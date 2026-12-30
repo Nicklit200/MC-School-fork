@@ -3,11 +3,12 @@
 import * as T from "three";
 import { apart, rand } from "./dice.js";
 
-const P = Math.PI, RUST = [0x9a5230, 0x7e4028, 0xb06a3c];
+// Thin bars need no more than six sides.
+const P = Math.PI, ROD = new T.CylinderGeometry(0.5, 0.5, 1, 6), RUST = [0x9a5230, 0x7e4028, 0xb06a3c];
 // A bar from one point to another, seen through a frame: every point is laid down or turned first.
 const pen = (g, k, at = (v) => v) => (a, b, r, hex, kind = "shiny") => {
   const p = at(new T.Vector3(...a)), q = at(new T.Vector3(...b)), d = q.clone().sub(p), l = d.length(), e = new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()), "YXZ");
-  g.add(kind, k.cyl, hex, p.add(q).multiplyScalar(0.5).toArray(), [r, l, r], [e.x, e.y, e.z]);
+  g.add(kind, ROD, hex, p.add(q).multiplyScalar(0.5).toArray(), [r, l, r], [e.x, e.y, e.z]);
 };
 // A wheel with thin spokes in the plane of x and y. bent: how far it is out of true.
 function wheel(bar, [x, y, z], r, { tyre = 0x1a1b1d, rim = 0xaab4b8, spoke = 0xc3ccd0, n = 12, thick = 0.035, bent = 0, flat = false } = {}) {
@@ -40,11 +41,11 @@ export function part(g, what, k) {
   for (let i = 1; i < line.length; i++) way.push(way[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
   links(g, k, (t) => line[way.findIndex((v) => v >= t * way.at(-1))], 16, { size: 1.5 });
 }
-// Dry grass that has grown through and around it.
+// Grass has grown through and around it: high tufts at the edge, thinner ones in between.
 function weeds(g, k, n, far, high) {
   for (let i = 0; i < n; i++) {
-    const a = i * 2.4 + rand(), r = far * Math.sqrt(rand()), x = Math.cos(a) * r, z = Math.sin(a) * r * 0.8;
-    for (let j = 0; j < 4; j++) g.add("plain", k.blade, [0xb3933f, 0x8d8238, 0xcfae57, 0x74702f, 0x7f8b45][(i + j) % 5], [x + rand() * 0.08, 0, z + rand() * 0.08], [0.075, high * (0.55 + rand() * 0.6), 0.6], [-0.08 - rand() * 0.4, rand() * 6.3, 0]);
+    const a = i * 2.4 + rand() * 0.5, edge = i % 3 > 0, r = far * (edge ? 0.75 + rand() * 0.45 : 0.6 * Math.sqrt(rand())), x = Math.cos(a) * r, z = Math.sin(a) * r * 0.72;
+    for (let j = 0; j < (edge ? 6 : 4); j++) g.add("plain", k.blade, [0xb3933f, 0x7c8a3a, 0xcfae57, 0x74702f, 0x8fa050][(i + j) % 5], [x + (rand() - 0.5) * 0.16, 0, z + (rand() - 0.5) * 0.16], [0.085, high * (edge ? 0.7 + rand() * 0.6 : 0.4 + rand() * 0.4), 0.7], [-0.08 - rand() * 0.45, rand() * 6.3, 0]);
   }
 }
 // fill: { cart, got }. It lies on its side, so that somebody who looks down from above sees at once what it was.
@@ -63,7 +64,7 @@ export const wreck = (g, { cart, got } = {}, k, seed = 1) => apart(seed % 214748
       const turn = (v) => at(new T.Vector3(x + v.z, v.y - 0.06, v.x + 0.05));
       wheel(pen(g, k, turn), [0, 0, 0], 0.4, { rim: 0x9a7a62, spoke: 0x8f7a68, bent: x > 0 ? 0 : 0.02, n: 10 });
     }
-    return void weeds(g, k, 26, 1.05, 0.62);
+    return void weeds(g, k, 42, 1.1, 0.8);
   }
   // On its side: what was its height lies along z now, a hand above the ground.
   const at = (v) => v.applyAxisAngle(new T.Vector3(1, 0, 0), P / 2 - 0.16).add(new T.Vector3(0, 0.2, -0.42)), bar = pen(g, k, at), hub = { rear: [-0.56, 0.36, 0], front: [0.6, 0.36, 0] }, foot = [-0.08, 0.36, 0], seat = [-0.24, 0.8, 0], head = [0.42, 0.84, 0];
@@ -79,5 +80,5 @@ export const wreck = (g, { cart, got } = {}, k, seed = 1) => apart(seed % 214748
   bar([-0.08, 0.36, 0.08], [0.05, 0.24, 0.1], 0.03, RUST[1]);
   g.add("plain", k.box, 0x2a2624, at(new T.Vector3(0.06, 0.23, 0.13)).toArray(), [0.1, 0.05, 0.08]);
   if (got !== "chain") { bar([-0.08, 0.47, 0.055], [-0.56, 0.41, 0.055], 0.022, 0x4a3a30); bar([-0.08, 0.25, 0.055], [-0.56, 0.31, 0.055], 0.022, 0x4a3a30); }
-  weeds(g, k, 24, 0.95, 0.5);
+  weeds(g, k, 44, 1, 0.62);
 });

@@ -8,7 +8,7 @@ import { createBuilder } from "./builder.js";
 import { aside, barred, crumble, novel, repairs, scrap, titleOf } from "./yard.js";
 import { glyph, MARKS } from "./icons.js";
 import { ROADS, RUN, RUNS, firstLock, left, lockOf, opensWith, trip } from "./roads.js";
-import { BACK, NEWS, WHY, depart, grounded } from "./cycle.js";
+import { BACK, NEWS, WHY, depart, grounded, lack } from "./cycle.js";
 import { createParts } from "./parts.js";
 import { PAUSE, bestGun, broke, calm, isGun, low, num, rateOf, salvage, shots, shotsOf, spareGun, sureOf, wanted } from "./guns.js";
 import { createRunner } from "./runner.js";
@@ -1254,7 +1254,7 @@ function openStore(o) {
     // The first look makes a storehouse of it: what he carries goes onto the shelves, and he is told so.
     return panel.open("stock", { onClose: () => { const first = !s.count["open:chest"]; event("open:chest"); if (first) brought(unload(s), true); changed(); } });
   }
-  panel.open("store", { name: o.t === "corpse" ? o.name : o.name || NODES[o.t]?.name || { crate: "Старый ящик", cache: "Красный ящик" }[o.t], list, loot: !!o.loot || o.t === "corpse", only: o.store === "closet" ? WEARS : null, onClose: () => {
+  panel.open("store", { ...(o.t === "bike" ? { art: "bike" } : {}), name: o.t === "bike" ? "Багажник" : o.t === "corpse" ? o.name : o.name || NODES[o.t]?.name || { crate: "Старый ящик", cache: "Красный ящик" }[o.t], list, loot: !!o.loot || o.t === "corpse", only: o.store === "closet" ? WEARS : null, onClose: () => {
     if ((o.loot || o.t === "corpse") && !list.some(Boolean)) finish(o);
     if (key) event(key);
     if (o.store !== "closet") onwards(had);
@@ -1414,7 +1414,7 @@ function place(t) {
 // Whatever his hands and feet were doing stops.
 function rest() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = using = firing = false; job = way = null; }
 // The rare parts of the bicycle and the moment he finds one, see parts.js.
-const parts = createParts({ s, play, speak, banner, changed, bring, burst, fail, art: (k) => panel.art(k), float: (text) => float(s, text), busy: () => !!panel.mode || placing || away || !!runner, get world() { return world; } });
+const parts = createParts({ s, play, speak, changed, bring, burst, fail, art: (k) => panel.art(k), float: (text) => float(s, text), task: () => current(s)?.tasks[0].key, busy: () => !!panel.mode || placing || away || !!runner, get world() { return world; } });
 const builder = createBuilder({
   s, R, cam, sun, scene, say, burst, changed, improve,
   gainXp: (n) => { if (novel(s, s.built.at(-1)?.t)) gainXp(n); }, art: (k) => panel.art(k), eye: () => camAt, graded: () => event("up"),
@@ -2022,11 +2022,11 @@ function goal() {
   if (arm) lock = locked((g = arm));
   return lock ? { zone: s.zone === lock.to ? lock.from : lock.to, clear: lock, ...(g.tip ? { tip: g.tip } : {}) } : g;
 }
-// It stands at home, or he still has to build it: then to what is missing for it, or to the bench.
+// It stands at home, or he still has to build it: then first to its rare parts, then to everything else, and to the bench.
 function toBike(why) {
   if (why === "home") return { zone: 0, tip: WHY.home };
-  const w = want("bike", true), tip = "Сначала велосипед: пешком туда не дойти";
-  return w.src === undefined ? { ...w, tip } : { ...spot(...w.src.split(":")), tip };
+  const [k] = lack(s), w = k ? { src: sourceOf(k), k } : want("bike", true), to = w.src === undefined ? w : spot(...w.src.split(":"));
+  return { ...to, tip: to.tip || (k ? "Сначала велосипед: " + (k === "wheel" ? "нужны колёса" : "нужна цепь") : ITEMS[w.k] ? "Для велосипеда нужно: " + ITEMS[w.k].name.toLowerCase() : "Сначала соберите велосипед на верстаке") };
 }
 // With nothing to shoot: first the home made gun, or what is still missing for it. Nothing as long as he has a gun.
 function unarmed() {

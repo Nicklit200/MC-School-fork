@@ -8,7 +8,7 @@ import { ROADS, RUN, isClear, left, lockOf, opensWith, progressOf, total } from 
 import * as pit from "./campfire.js";
 import { arrange, many, most, room, stow, unload, used } from "./stock.js";
 import { lines } from "./people.js";
-import { WHY, afar, grounded, lack } from "./cycle.js";
+import { NEAR, PARTS, WHY, afar, grounded, lack } from "./cycle.js";
 
 // What lies at home by its use: the round buttons beside the shelves.
 const KINDS = { all: ["Все вещи", "all"], raw: ["Материалы", "logs"], arms: ["Оружие и инструменты", "sword"], food: ["Еда и лекарства", "food"], wear: ["Одежда и броня", "shirt"] };
@@ -30,7 +30,7 @@ export function createPanel(g) {
   const same = (a, b) => a && b && a[0] === b[0] && String(a[1]) === String(b[1]);
   function cell(where, i, o, locked, hint) {
     const it = o && ITEMS[o.k], chosen = same(sel, [where, i]);
-    return '<button class="cell' + (locked ? " locked" : "") + (chosen ? " chosen" : "") + '" data-slot="' + where + ":" + i + '" aria-label="' + (it ? it.name + (o.n > 1 ? ", " + o.n : isGun(o.k) ? ", " + shots(o.w) : "") : locked ? "Нужен рюкзак" : "Пусто") + '"' + (locked ? " disabled" : "") + ">" +
+    return '<button class="cell' + (locked ? " locked" : "") + (chosen ? " chosen" : "") + (PARTS.includes(o?.k) ? " rare" : "") + '" data-slot="' + where + ":" + i + '" aria-label="' + (it ? it.name + (o.n > 1 ? ", " + o.n : isGun(o.k) ? ", " + shots(o.w) : "") : locked ? "Нужен рюкзак" : "Пусто") + '"' + (locked ? " disabled" : "") + ">" +
       (o ? art(o.k) + (it.max > 1 ? "<b>" + o.n + "</b>" : isGun(o.k) ? '<b class="' + (low(o) ? "few" : "") + '">' + o.w + "</b>" : "") + (it.wear ? '<em><i style="width:' + Math.min(100, (100 * o.w) / it.wear) + '%"></i></em>' : "") : hint || "") + "</button>";
   }
   const grid = (where, list, from, n, lock) => '<div class="cells">' + Array.from({ length: n }, (_, i) => cell(where, from + i, list[from + i], lock)).join("") + "</div>";
@@ -69,7 +69,7 @@ export function createPanel(g) {
   }
   function container() {
     const n = store.list.length;
-    return '<section class="store' + (n > 15 ? " deep" : "") + '"><header>' + art(store.only ? "jacket" : "crate") + "<h2>" + store.name + "</h2><span>" + store.list.filter(Boolean).length + " / " + n + '</span></header><div class="bin">' + grid("store", store.list, 0, n) + "</div>" +
+    return '<section class="store' + (n > 15 ? " deep" : "") + '"><header>' + art(store.only ? "jacket" : store.art || "crate") + "<h2>" + store.name + "</h2><span>" + store.list.filter(Boolean).length + " / " + n + '</span></header><div class="bin">' + grid("store", store.list, 0, n) + "</div>" +
       '<p class="note">' + (at(sel) ? ready(at(sel)) + about(at(sel).k) : store.only ? "Сюда кладут одежду, броню и рюкзаки. Коснитесь вещи дважды, чтобы переложить её." : "Коснитесь вещи дважды, чтобы переложить её.") + "</p><footer>" + (store.only ? btn("dress", "Надеть лучшее", "teal wide", ![...store.list, ...s.bag].some((o) => o && ITEMS[o.k].def)) : btn("takeall", "Взять всё", "teal wide", !store.list.some(Boolean))) + btn("sortstore", glyph("sort"), "square teal") + (store.find ? "" : btn("putall", "Сложить всё", "teal wide", !s.bag.some((o) => o && (!store.only || store.only.includes(ITEMS[o.k].slot))))) + "</footer></section>";
   }
   // The storehouse: everything at home in one list, always in order, and a round button for every kind of thing. The
@@ -227,11 +227,11 @@ export function createPanel(g) {
   }
   // Too far for somebody on foot: why, and what the bicycle still takes. What lies at home counts wherever he looks at the map.
   function tooFar(z, { ride }) {
-    const home = { ...s, zone: 0 }, { cost } = BUILDS.bike, rare = lack(s).length, lock = lockOf(s, place), ready = !missing(home, cost).length;
-    return '<section class="plan far"><small class="risk' + place + '">' + z.risk + "</small><h1>" + z.name + '</h1><p class="trail">' + glyph("bike") + WHY[ride] + "</p>" +
-      (ride === "home" ? "" : '<div class="mats"><div class="head"><span>Для велосипеда</span><b>есть / нужно</b></div>' + Object.entries(cost).map(([k, n]) => { const own = count(home, k); return '<div class="' + (own < n ? "short" : "") + '">' + art(k) + "<span>" + ITEMS[k].name + "</span><b>" + own + " / " + n + "</b></div>"; }).join("") + "</div>") +
-      (ride === "home" ? "" : '<p class="note">' + (rare ? "Колёса и цепь изредка попадаются в бору и карьере: в ящиках и в траве." : ready ? "Всё есть. Соберите его дома на верстаке." : "Соберите его дома на верстаке.") + (lock ? " И очистите дорогу " + ZONES[lock.to].to.toLowerCase() + "." : "") + "</p>") +
-      "<footer>" + (ride === "home" ? btn("place:0", ZONES[0].name, "wide") : rare ? [1, 2].filter((i) => !lockOf(s, i)).map((i) => btn("place:" + i, ZONES[i].name, "wide")).join("") : "") + "</footer></section>";
+    const home = { ...s, zone: 0 }, lock = lockOf(s, place), rare = lack(s).length, ready = !missing(home, BUILDS.bike.cost).length, head = '<section class="plan far"><small class="risk' + place + '">' + z.risk + "</small><h1>" + z.name + '</h1><p class="trail">' + glyph("bike") + WHY[ride] + "</p>";
+    if (ride === "home") return head + "<footer>" + btn("place:0", "Домой", "gold wide") + "</footer></section>";
+    return head + '<div class="tiles"><p><span>Для велосипеда</span>есть / нужно</p>' + Object.entries(BUILDS.bike.cost).map(([k, n]) => { const own = count(home, k); return '<i class="' + (own < n ? "short" : "") + '" aria-label="' + ITEMS[k].name + ": " + own + " из " + n + '">' + art(k) + "<b>" + own + " / " + n + "</b></i>"; }).join("") + "</div>" +
+      '<p class="note">' + (rare ? "Колёса и цепь изредка попадаются в бору и карьере: в ящиках и в траве." : ready ? "Всё есть. Соберите его дома на верстаке." : "Всё редкое есть. Соберите его дома на верстаке.") + (lock ? " И очистите дорогу " + ZONES[lock.to].to.toLowerCase() + "." : "") + "</p>" +
+      "<footer>" + (rare ? [[1, "В бор"], [2, "В карьер"]].filter(([i]) => i !== s.zone && !lockOf(s, i)).map(([i, name]) => btn("place:" + i, name, "wide")).join("") : "") + "</footer></section>";
   }
   // A small bicycle beside every road that is ridden. In per cent of the map.
   const RIDES = { 3: [25.5, 24], 4: [37, 63.5], 6: [60.5, 62], 5: [79.5, 67.5] };
@@ -287,7 +287,7 @@ export function createPanel(g) {
     return '<section class="atlas"><svg viewBox="0 0 160 90" preserveAspectRatio="none" aria-hidden="true"><rect width="160" height="90" fill="#26352f"/><ellipse cx="80" cy="46" rx="15" ry="9" fill="#2f4538"/><path d="M160 34Q143 38 147 48T160 60Z" fill="#1d3942"/><path d="M160 36.500Q146 40 149.500 48T160 57.500" fill="none" stroke="#6d9aa055" stroke-width=".7"/><g fill="none" stroke="#c9d8b51c" stroke-width=".5">' +
       [8, 12, 17, 22].map((r) => '<ellipse cx="112" cy="22" rx="' + r * 1.4 + '" ry="' + r + '"/><ellipse cx="48" cy="68" rx="' + r * 1.5 + '" ry="' + r * 0.8 + '"/>').join("") + '</g><g fill="#3d5a43">' + wood + '</g><g fill="none" stroke-width="1.300" stroke="#d8b45a55"><path d="M29 54l13 3M28 57l13 3M27 60l13 3"/><path d="M52 70l11 2.500M51 73l11 2.500M50 76l11 2.500M49 79l11 2.500" stroke="#8fb35a55"/></g><path d="M128 63h8v5h-8ZM144 64h9v6h-9ZM147 74h8v7h-8ZM126 80h8v6h-8ZM144 84h8v4h-8Z" fill="#9a90825c"/><path d="M119 55h4v4h4v4h-4v4h-4v-4h-4v-4h4Z" fill="#d0686866"/><path d="M11 3h24v16h-24Z" fill="#5d666a55"/><path d="M8 21h30M8 22.500h30" fill="none" stroke="#9a90825c" stroke-width=".6"/>' + roads() + "</svg>" + rides() +
       ZONES.map((v, i) => '<button data-op="place:' + i + '" style="left:' + v.at[0] + "%;top:" + v.at[1] + '%" class="pin ' + (closed(i) ? "shut" : "risk" + i) + (i === place ? " on" : "") + '"><i>' + (closed(i) ? glyph("lock") : "") + "</i><span>" + v.name + "</span>" + (i === s.zone ? "<small>Вы здесь</small>" : "") + "</button>").join("") + '<button data-op="far" class="pin shut' + (place < 0 ? " on" : "") + '" style="left:16%;top:84%"><i>' + glyph("lock") + "</i><span>" + ROADS.air.name + "</span></button></section>" +
-      (place < 0 ? beyond() : lock?.ride ? tooFar(z, lock) : lock ? barred(z, lock) : '<section class="plan"><small class="risk' + place + '">' + z.risk + "</small><h1>" + z.name + "</h1><p>" + z.info + ".</p>" + way(t) + (run ? "" : '<div class="legend">' + z.marks.map((k) => "<span>" + mark(k) + MARKS[k][0] + "</span>").join("") + "</div>") +
+      (place < 0 ? beyond() : lock?.ride ? tooFar(z, lock) : lock ? barred(z, lock) : '<section class="plan"><small class="risk' + place + '">' + z.risk + "</small><h1>" + z.name + "</h1><p>" + z.info + ".</p>" + way(t) + (run ? "" : '<div class="legend">' + z.marks.map((k) => "<span>" + mark(k) + MARKS[k][0] + "</span>").join("") + (NEAR.includes(place) && lack(s).length ? "<span>" + mark("bike") + "Части велосипеда, очень редко</span>" : "") + "</div>") +
       (road ? "" : '<p class="note aside">' + (place > 3 ? "Враги возвращаются к каждой вылазке, полки наполняются через полчаса игры, за досками и решётками дольше." : "Враги и ящики с добычей возвращаются к каждой вылазке, а деревья, кусты и руда отрастают не сразу.") + "</p>") +
       "<footer>" + btn("go", place === s.zone ? "Остаться здесь" : packs() ? "Собраться" : road ? "Перейти" : "Отправиться", "gold wide", (!!s.wave || !!t.wait) && place !== s.zone) + "</footer></section>");
   }

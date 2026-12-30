@@ -1,22 +1,31 @@
 // The moment he holds a part of the bicycle in his hands: a bell, a word of the hero, and a card with what there is by now.
 // And the wreck in the grass it may come from. The rules are in cycle.js.
-import { ITEMS } from "./data.js";
-import { PARTS, SAYS, chance, loot, needs, news, own } from "./cycle.js";
+import { ITEMS, ZONES } from "./data.js";
+import { lockOf } from "./roads.js";
+import { PARTS, SAYS, chance, isFar, loot, needs, news, own } from "./cycle.js";
 
 export function createParts(g) {
   const { s } = g;
   let card = null, rang = -9;
   const now = () => performance.now() / 1000;
-  function show(k, n, all) {
+  // Between the tasks and the map, like everything he is told of there, and it goes by itself.
+  function hang(html, long) {
     card?.remove();
-    const mine = (card = document.createElement("div")), slots = PARTS.flatMap((v) => Array.from({ length: needs(v) }, (_, i) => [v, i < own(s, v), v === k && i === n - 1]));
+    const mine = (card = document.createElement("div")), side = (id, at) => document.getElementById(id)?.getBoundingClientRect()[at] || 0, from = Math.max(side("quest", "right"), side("me", "right")), to = side("map", "left");
     mine.className = "brought part";
-    mine.innerHTML = "<h3>" + ITEMS[k].name + "</h3>" + '<span class="shine">' + g.art(k) + "</span><strong>" + (needs(k) > 1 ? n + " из " + needs(k) : "Найдена") + "</strong>" +
-      "<div>" + slots.map(([v, have, fresh]) => '<i class="' + (have ? "have" : "") + (fresh ? " new" : "") + '">' + g.art(v) + "</i>").join("") + "</div>" + (all ? "<p>Остальное для велосипеда сделаете сами.</p>" : "");
+    mine.innerHTML = html;
+    if (to - from > 120) mine.style.left = (from + to) / 2 + "px";
     document.body.append(mine);
-    setTimeout(() => mine.classList.add("gone"), all ? 7000 : 5200);
-    setTimeout(() => mine.remove(), all ? 7700 : 5900);
+    setTimeout(() => mine.classList.add("gone"), long);
+    setTimeout(() => mine.remove(), long + 700);
   }
+  function show(k, n, all) {
+    const slots = PARTS.flatMap((v) => Array.from({ length: needs(v) }, (_, i) => [v, i < own(s, v), v === k && i === n - 1]));
+    hang('<span class="shine">' + g.art(k) + "</span><h3>" + ITEMS[k].name + "</h3><div><strong>" + (needs(k) > 1 ? n + " из " + needs(k) : "Есть") + "</strong>" +
+      slots.map(([v, have, fresh]) => '<i class="' + (have ? "have" : "") + (fresh ? " new" : "") + '">' + g.art(v) + "</i>").join("") + "</div>" + (all ? "<p>Теперь велосипед можно собрать</p>" : ""), all ? 7000 : 5200);
+  }
+  // It stands in the yard: where he can get with it from now on.
+  const ready = () => { const open = ZONES.filter((z, i) => isFar(i) && !lockOf(s, i)).map((z) => z.name); hang('<span class="shine">' + g.art("bike") + "</span><h3>Велосипед готов</h3><div><p>" + (open.length ? "Можно ехать: " + open.join(", ") : "Осталось очистить дорогу до бора") + "</p></div>", 7000); };
   return {
     // Asked after everything that changes what he has. Tells him of a new part once, as soon as no window is in the way.
     tell() {
@@ -25,10 +34,17 @@ export function createParts(g) {
       if (!got) return;
       g.play(now() - rang < 60 ? "level" : "bell");
       rang = -9;
-      if (got.k === "bike") { g.banner("Велосипед готов", "Дальние места открыты"); return void setTimeout(() => g.speak(SAYS.bike), 1200); }
+      // When the story has just gone on, it has a title and words of its own.
+      const story = document.getElementById("banner")?.className === "on" || g.task() === "build:bike";
+      if (got.k === "bike") {
+        // First the title of the new chapter and what he says to it.
+        setTimeout(() => { if (!g.busy()) ready(); }, story ? 3600 : 500);
+        if (!story) setTimeout(() => g.speak(SAYS.bike), 1500);
+        return;
+      }
       show(got.k, got.n, got.all);
       const words = SAYS[got.k];
-      setTimeout(() => g.speak(got.all ? SAYS.all : words[Math.min(words.length, got.n) - 1]), 700);
+      if (!(got.all && story)) setTimeout(() => g.speak(got.all ? SAYS.all : words[Math.min(words.length, got.n) - 1]), 700);
     },
     // He opens a box: if there is one of them in it, he hears it before he sees it.
     look(o) { if (o.t === "crate" && chance(s, o.loot)) { rang = now(); g.play("bell"); } },
@@ -48,7 +64,8 @@ export function createParts(g) {
       g.world.restyle(o);
       g.burst(o.x, 0.4, o.z, [0x9a5a34, 0x6e4a34, 0x8d8238], 9, 0.8, 0.07);
       g.play("clang");
-      g.float("+" + n + " " + ITEMS[k].name);
+      // Of a part the card tells him.
+      if (k === "bolts") g.float("+" + n + " " + ITEMS[k].name);
       g.changed();
     },
   };

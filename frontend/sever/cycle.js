@@ -22,10 +22,11 @@ export const own = (s, k) => lists(s).reduce((a, l) => a + l.reduce((n, o) => n 
 export const lack = (s) => (bike(s) ? [] : PARTS.flatMap((k) => Array(Math.max(0, needs(k) - own(s, k))).fill(k)));
 
 // How likely a part is in the next box, after so many he has looked into for nothing. It starts from zero after every
-// find, so nobody has two of them from one trip, and it grows, so nobody waits for ever: at the end it is certain.
-export const odds = (dry) => (dry < 3 ? 0 : Math.min(1, 0.02 + (dry - 3) ** 1.5 * 0.0105));
+// find, so nobody has two of them from one trip, and it grows, so nobody waits for ever: the fifteenth box has one for
+// certain. With the wrecks a player who opens two boxes out of three has all of them after nine to twelve trips.
+export const odds = (dry) => (dry < 3 ? 0 : Math.min(1, (dry - 2) ** 2 * 0.008));
 // The same for a wreck on his way in. Nobody has to find it, so there may be one now and then from the start.
-export const omen = (dry) => Math.min(0.5, 0.1 + dry * 0.022);
+export const omen = (dry) => Math.min(0.5, 0.1 + dry * 0.02);
 const any = (list, r) => list[Math.min(list.length - 1, Math.floor(r * list.length))];
 // He looks into a box of the wood or the quarry. Sometimes there is a part in it, and never while another one waits for
 // him on the same trip. Returns the part.
@@ -61,10 +62,11 @@ export function loot(s, w) {
   return miss.length ? any(miss, random(w.seed ^ 77)()) : "bolts";
 }
 // Did he get one since the last time he was told? Returns { k, n, all } or nothing. all: nothing rare is missing any more.
+// The bicycle itself is news as well.
 export function news(s) {
-  const q = s.cycle, k = PARTS.find((v) => own(s, v) > (q.had[v] || 0)), built = !!bike(s);
-  if (built !== !!q.had.bike) { q.had.bike = built; if (built) return { k: "bike" }; }
-  for (const v of PARTS) q.had[v] = own(s, v);
+  const q = s.cycle, k = PARTS.find((v) => own(s, v) > (q.had[v] || 0)), built = !!bike(s), turned = built !== !!q.had.bike;
+  q.had = { ...Object.fromEntries(PARTS.map((v) => [v, own(s, v)])), bike: built };
+  if (turned) return built ? { k: "bike" } : null;
   if (!k || built) return null;
   q.dry = 0;
   return { k, n: Math.min(needs(k), own(s, k)), all: !lack(s).length };
@@ -89,7 +91,7 @@ export function errand(s) {
   if (!k) return { line, title, id: "bike", text: "Собрать велосипед", goal: "build:bike" };
   return { line, title, id: k, text: k === "wheel" ? "Найти колёса" : "Найти цепь", ...(needs(k) > 1 ? { p: own(s, k), n: needs(k) } : {}), goal: "own:" + k };
 }
-export const NEWS = "До депо, фермы, больницы и городка пешком теперь не дойти: зомби там слишком быстрые, нужен велосипед. Колёса и цепь изредка попадаются в бору и карьере.", BACK = "Вы снова дома, добыча на складе.";
+export const NEWS = "До депо, фермы, больницы и городка теперь только на велосипеде: зомби там слишком быстрые для пешего.", BACK = "Вы снова дома, добыча на складе.";
 
 // ---------- older games ----------
 const whole = (v, top) => Math.min(top, Math.max(0, Math.floor(+v) || 0));
