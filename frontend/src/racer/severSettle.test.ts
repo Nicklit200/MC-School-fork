@@ -111,10 +111,10 @@ describe('Sever settlement in the game', () => {
     expect(document.querySelectorAll('.wants li')).toHaveLength(3)
     // A tap on the tins, and nobody takes them any more. The dish and the honey are his anyway.
     op('town:lock:can')
-    expect([s.village.lock, text('.tiles3 b')]).toEqual([{ can: 1 }, '50'])
+    expect([s.village.lock, text('.tiles3 b')]).toEqual([{ berry: 1, can: 1 }, '50'])
     expect([...document.querySelectorAll('.strip .cell')].map((c) => (c as HTMLButtonElement).disabled)).toEqual([true, false, false, true])
     op('town:lock:can')
-    expect([s.village.lock, text('.tiles3 b')]).toEqual([{}, '140'])
+    expect([s.village.lock, text('.tiles3 b')]).toEqual([{ berry: 1 }, '140'])
     // The first thing that would help leads straight to it.
     op('town:go:craft:pot')
     expect([g.panel.mode, text('.plan h2')]).toEqual(['craft', 'Общий котёл'])

@@ -39,7 +39,7 @@ const id = (n, i) => "cab:" + n + ":" + i;
 // Everybody has a name of his own: whoever has fallen on this trip stays away, also after a new start of the page.
 export const gang = (s, n) => { const { go, hunt } = CROWD[n]; return [...go.map((kind) => ({ kind, go: true })), ...hunt.map((kind) => ({ kind, go: false }))].map((q, i) => ({ ...q, id: id(n, i) })).filter((q) => !s.dead.includes(q.id)); };
 // Those who are there when he comes, seen from its middle. again: it has done its work, only a few of them are left.
-export const crowd = (s, again) => (again ? [[1.2, 4.6], [-3.6, 3.4], [-4.8, -2.4]].map(([x, z], i) => ({ id: "again:" + i, kind: F, x, z })) : gang(s, 0).map((q, i) => ({ id: q.id, kind: q.kind, x: POSTS[i][0], z: POSTS[i][1] })));
+export const crowd = (s, again) => (again ? [[1.2, 4.6], [-5.4, 1.6], [-4.8, -2.4]].map(([x, z], i) => ({ id: "again:" + i, kind: F, x, z })) : gang(s, 0).map((q, i) => ({ id: q.id, kind: q.kind, x: POSTS[i][0], z: POSTS[i][1] })));
 
 // How near he has to be for the man to see him, and from where he is heard calling. AWAY: farther than that nobody works.
 export const NEAR = 7.6, HAIL = 20, AWAY = 24;

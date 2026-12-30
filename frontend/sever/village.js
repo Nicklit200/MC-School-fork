@@ -31,11 +31,13 @@ export const spared = (k) => !!ITEMS[k].buff || k === "honey";
 export const locked = (s, k) => !!s.village?.lock?.[k];
 // Cold out of the tin, or something one can look forward to.
 const tasty = (k) => MEATY.includes(k) || k === "jam" || k === "apple";
+// What he needs for bandages and for petrol they take last. LOCK: that they leave alone until he says something else.
+const LAST = { berry: 2, corn: 1 }, LOCK = { berry: 1 };
 // All food on the shelves, in the order in which they take it: what the hero gets the least from comes first. free: they may.
 export function larder(s) {
   const all = {};
   for (const o of s.chest) if (o && ITEMS[o.k]?.food) all[o.k] = (all[o.k] || 0) + o.n;
-  return Object.entries(all).map(([k, n]) => ({ k, n, units: n * unitOf(k), free: !spared(k) && !locked(s, k) })).sort((a, b) => ITEMS[a.k].food - ITEMS[b.k].food);
+  return Object.entries(all).map(([k, n]) => ({ k, n, units: n * unitOf(k), free: !spared(k) && !locked(s, k) })).sort((a, b) => (LAST[a.k] || 0) - (LAST[b.k] || 0) || ITEMS[a.k].food - ITEMS[b.k].food);
 }
 export const stock = (s) => larder(s).reduce((a, o) => a + (o.free ? o.units : 0), 0);
 function cut(s, k, n) {
@@ -99,11 +101,10 @@ export function cook(s, id) {
   return list.reduce((a, [k, n]) => a + n * unitOf(k), 0);
 }
 // Every day by itself: what he has chosen, and when there is not enough for that, something simpler.
+const next = (s) => (s.village.auto && built(s, "pot") ? Object.keys(DISHES).slice(0, Object.keys(DISHES).indexOf(s.village.auto) + 1).reverse().find((id) => !recipe(s, id).lack) || "" : "");
 function kettle(s, v) {
-  if (!v.auto || !built(s, "pot") || v.pot.length) return 0;
-  const ids = Object.keys(DISHES);
-  for (let i = ids.indexOf(v.auto); i >= 0; i--) { const n = cook(s, ids[i]); if (n) return n; }
-  return 0;
+  const id = v.pot.length ? "" : next(s);
+  return id ? cook(s, id) : 0;
 }
 
 // ---------- who lives here, and since when they eat ----------
@@ -111,7 +112,7 @@ export const souls = (s) => Object.keys(s.folk || {}).filter((k) => FOLK[k] && l
 // The first one has just moved in, or the game is older than the settlement: everybody has a full first day before him, and
 // nothing is asked for the time before. t: the last meal that has been counted, had: what lay there when he was last seen at home.
 function begin(s) {
-  return (s.village = { t: s.time + DAY - MEAL, at: s.time, go: s.trips, had: stock(s), over: 0, log: [], same: ["", 0], mood: {}, lock: {}, pot: [], late: [], auto: "", hungry: 0, grown: {}, won: [s.hordes || 0, -DAY] });
+  return (s.village = { t: s.time + DAY - MEAL, at: s.time, go: s.trips, had: stock(s), over: 0, log: [], same: ["", 0], mood: {}, lock: { ...LOCK }, pot: [], late: [], auto: "", hungry: 0, grown: {}, won: [s.hordes || 0, -DAY] });
 }
 export const idle = (s) => (s.village?.hungry || 0) >= TIMES;
 // One meal for all of them, out of the pot or from the shelves. out: the sum of it, for whoever asked.
@@ -217,11 +218,11 @@ export function dine(s) {
 }
 
 // ---------- in numbers ----------
-// Everything the plate in the corner says. day: what they eat, made: what they make, days: how long it lasts.
+// Everything the plate in the corner says. day: what they eat, with the dish that can really be cooked the next time, made: what they make, days: how long it lasts.
 export function status(s, list = PRODUCE) {
   const heads = souls(s).length;
   if (!heads || !s.village) return null;
-  const v = s.village, hot = built(s, "pot") ? v.pot.length : 0, food = stock(s), day = heads * (v.auto && built(s, "pot") ? DISHES[v.auto].need : EATS), made = madeOf(s, list).reduce((a, p) => a + p.units, 0);
+  const v = s.village, hot = built(s, "pot") ? v.pot.length : 0, food = stock(s), day = heads * (DISHES[next(s)]?.need || EATS), made = madeOf(s, list).reduce((a, p) => a + p.units, 0);
   // Whoever makes more than they eat never runs out.
   const days = made >= day ? Infinity : food / (day - made) + hot / TIMES;
   return { heads, food, day, made, balance: made - day, days, hot, mood: spirit(s), idle: idle(s), tone: !food && !hot ? "none" : days < 2 ? "low" : "" };
