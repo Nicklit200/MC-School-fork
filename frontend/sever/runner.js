@@ -47,7 +47,7 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
   }
   // Second fingers that have fired. One that stays on the screen takes over the wheel. A finger that stays on the button
   // goes on firing, whoever was missed gets the next one as soon as the gun is ready.
-  const late = new Map();
+  const late = new Map(), taps = new Map();
   let trigger = null;
   function down(e) {
     const b = e.target.closest("[data-run]");
@@ -63,17 +63,19 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
     if (paused || over) return;
     if (run.held) { wantStab = true; return; }
     const f = armed() > 0 ? view.pick(e.clientX, e.clientY, run, innerWidth, innerHeight) : null;
-    // A finger that fired does not steer, and one that steers does not fire.
-    if (f) { wantShot = f.id; return; }
+    // A finger that fired does not steer. But the field is full of them, and the thumb that wants to steer lands on somebody
+    // all the time: alone it steers at once, and only a short tap on him is a shot. Low down, where thumbs lie, not even that.
+    if (f && (fingers.size || e.pointerType === "mouse")) { wantShot = f.id; return; }
+    if (f && e.clientY < innerHeight * 0.62) taps.set(e.pointerId, { id: f.id, x: e.clientX, at: performance.now() });
     const side = sideOf(e.clientX, innerWidth), near = fingers.size && gun ? target() : null;
     // One finger steers, the other one shoots, wherever it lands.
     // With a broken gun as well: his thumb goes on tapping, and that must not turn the hero.
     if (near) { if (armed() > 0) wantShot = near.id; else play("empty"); late.set(e.pointerId, { side, at: performance.now() }); return; }
     fingers.set(e.pointerId, side);
   }
-  const slide = (e) => { const side = sideOf(e.clientX, innerWidth); if (fingers.has(e.pointerId)) fingers.set(e.pointerId, side); else if (late.has(e.pointerId)) late.get(e.pointerId).side = side; };
-  const up = (e) => { fingers.delete(e.pointerId); late.delete(e.pointerId); if (trigger === e.pointerId) trigger = null; };
-  const letGo = () => { fingers.clear(); late.clear(); keys.clear(); trigger = null; wantShot = null; wantStab = wantHeal = false; };
+  const slide = (e) => { const side = sideOf(e.clientX, innerWidth), tap = taps.get(e.pointerId); if (tap && Math.abs(e.clientX - tap.x) > 14) taps.delete(e.pointerId); if (fingers.has(e.pointerId)) fingers.set(e.pointerId, side); else if (late.has(e.pointerId)) late.get(e.pointerId).side = side; };
+  const up = (e) => { const tap = taps.get(e.pointerId); if (tap && e.type === "pointerup" && performance.now() - tap.at < 180) wantShot = tap.id; taps.delete(e.pointerId); fingers.delete(e.pointerId); late.delete(e.pointerId); if (trigger === e.pointerId) trigger = null; };
+  const letGo = () => { fingers.clear(); late.clear(); taps.clear(); keys.clear(); trigger = null; wantShot = null; wantStab = wantHeal = false; };
   function key(e) {
     const on = e.type === "keydown";
     if (e.code === "Space") { if (on && !paused && !over) keys.add("Space"); else keys.delete("Space"); }
