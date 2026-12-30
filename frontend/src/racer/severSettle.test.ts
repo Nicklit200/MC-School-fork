@@ -178,7 +178,7 @@ describe('Sever settlement in the game', () => {
     yard(['carpenter', 'smelter'], {}, [], [3.4, 2.6])
     s.village.hungry = 2
     const said = new Set<string>()
-    run(village.MEAL + 60, () => { const c = $('#chatter'); if (c && !c.hidden) said.add(c.lastChild!.textContent!) })
+    run(village.MEAL + 60, () => { const c = $('#chatter'); if (c && !c.hidden) said.add(c.querySelector('p > span')!.textContent!) })
     expect(village.idle(s)).toBe(true)
     for (const p of g.life.list) expect([p.at?.id, p.sit > 0.9 || !!p.way], p.k).toEqual(['fire', true])
     expect([...said].some((t) => t.startsWith('Есть охота'))).toBe(true)
@@ -195,7 +195,7 @@ describe('Sever settlement in the game', () => {
     yard(['carpenter'], { can: 20 }, [], [-1.4, -4.6])
     let said = false
     // Whenever he comes by.
-    for (let i = 0; i < 60 && !said; i++) run(6, () => { const c = $('#chatter'); if (c && !c.hidden && c.lastChild!.textContent === village.WORDS.eats.carpenter) said = true; expect(g.panel.mode).toBeNull() })
+    for (let i = 0; i < 60 && !said; i++) run(6, () => { const c = $('#chatter'); if (c && !c.hidden && c.querySelector('p > span')!.textContent === village.WORDS.eats.carpenter) said = true; expect(g.panel.mode).toBeNull() })
     expect([s.count['once:eats'], said]).toEqual([1, true])
   }, 60000)
 
