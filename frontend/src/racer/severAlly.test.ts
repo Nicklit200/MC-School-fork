@@ -140,27 +140,29 @@ describe('Sever companion', () => {
     expect(words('gunsmith', 'pack', 3, 4)).toBe('Встречают. Четверо.')
   })
 
-  it('he does not talk all the time, and what comes too late is not said at all', () => {
-    const host = document.createElement('div'), cry = createCry({ host, spot: () => [400, 200] }), m = { k: 'smelter', x: 0, z: 0 }, said: number[] = []
-    let last = ''
-    for (let t = 0; t < 60; t += 0.1) {
-      cry.say(m, ['kill', 'two', 'back'][Math.floor(t * 10) % 3])
-      cry.tick(0.1)
-      if (cry.text && cry.text !== last) said.push(t)
-      last = cry.text
-    }
-    const gaps = said.slice(1).map((v, i) => v - said[i])
+  it('he does not talk all the time, never into a question, and what comes too late is not said at all', () => {
+    let t = 0, asks = false, busy = false
+    const said: [number, string][] = [], bubble = { say: (_: unknown, text: string) => said.push([t, text]), asks: () => asks, get busy() { return busy } }, cry = createCry({ bubble }), m = { k: 'smelter', x: 0, z: 0 }
+    const run = (sec: number, each?: () => void) => { for (let q = 0; q < sec; q += 0.1) { each?.(); cry.tick(0.1); t += 0.1 } }
+    run(60, () => cry.say(m, ['kill', 'two', 'back'][Math.floor(t * 10) % 3]))
+    const gaps = said.slice(1).map((v, i) => v[0] - said[i][0])
     expect(said.length).toBeGreaterThan(5)
-    expect(Math.min(...gaps)).toBeGreaterThan(6)
+    expect(Math.min(...gaps)).toBeGreaterThan(7)
     // Asked for in the middle of the pause: it is dropped.
-    cry.hush(); cry.say(m, 'kill'); cry.tick(1); cry.say(m, 'two')
-    for (let t = 0; t < 8; t += 0.1) cry.tick(0.1)
-    expect(cry.text).toBe('')
-    // What changes everything comes sooner.
-    cry.hush(); cry.say(m, 'kill'); for (let t = 0; t < 2; t += 0.1) cry.tick(0.1)
-    cry.say(m, 'pack', { n: 6, now: true })
-    let waited = 0
-    while (!/естеро/.test(cry.text) && waited < 5) { cry.tick(0.1); waited += 0.1 }
-    expect(waited).toBeLessThan(2.5)
+    cry.hush(); said.length = 0
+    cry.say(m, 'kill'); run(1); cry.say(m, 'two'); run(8)
+    expect(said.length).toBe(1)
+    // What changes everything comes sooner, but not at once.
+    cry.hush(); said.length = 0
+    cry.say(m, 'kill'); run(2); cry.say(m, 'pack', { n: 6, now: true }); run(3)
+    expect(said.map((v) => /естеро/.test(v[1]))).toEqual([false, true])
+    expect(said[1][0] - said[0][0]).toBeGreaterThan(3)
+    // He is asking something, or somebody else is speaking.
+    cry.hush(); said.length = 0
+    asks = true; cry.say(m, 'pack', { n: 3, now: true })
+    asks = false; busy = true; cry.say(m, 'kill')
+    expect(said).toEqual([])
+    cry.say(m, 'down', { now: true })
+    expect(said.length).toBe(1)
   })
 })

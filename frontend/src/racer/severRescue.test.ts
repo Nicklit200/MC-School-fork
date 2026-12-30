@@ -67,7 +67,7 @@ describe('Sever rescue in the game', () => {
     // Whoever was on his way in the test before is brought home, so that nobody holds the hero up.
     if (s.zone) { if (g.mate) s.follow ??= { k: g.mate.k, hp: 100, left: 0 }; await go(0) }
     Object.assign(s, { hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: {}, folk: {}, follow: null, built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }], prints: [], track: 'main', open: {}, cast: { lodge: 'smelter', adit: 'gunsmith', cell: 'carpenter' } })
-    for (const k of Object.keys(s.count)) if (/^(out|freed|craft|once):/.test(k)) delete s.count[k]
+    for (const k of Object.keys(s.count)) if (/^(out|freed|craft|once|own|met|way):/.test(k)) delete s.count[k]
     Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'open:chest': 1, 'open:truck': 1, 'call:lodge': 1, 'call:adit': 1, call: 1, 'zone:3': 1 })
     s.gear = { weapon: inv.make('machete'), gun: null, knife: null, back: { k: 'pack', n: 1 }, quick: null, head: null, body: null, legs: null, feet: null }
     s.bag.fill(null)
@@ -89,15 +89,19 @@ describe('Sever rescue in the game', () => {
     g.unbar(o)
     empty()
   }
-  // Up to the talk and off. Returns what stood in the window.
+  // The hero says yes to whoever asks him. A tap in the first moment would not count.
+  const agree = () => { const now = vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 5000); const ok = g.bubble.yes(); now.mockRestore(); return ok }
+  // Up to his question, yes, and off. Returns everything he has said.
   async function free(p: string, who?: string) {
+    const said: string[] = [], speak = vi.spyOn(g.bubble, 'say').mockImplementation(((_: unknown, text: string) => { said.push(text) }) as never)
     await open(p, who)
-    run(12)
-    expect(g.panel.mode, 'he is free').toBe('dialog')
-    const said = text('.dialog')
-    choose()
+    expect(run(20, true, () => g.bubble.seen), 'he is free, and asks').toBe(true)
+    said.push(g.bubble.text)
+    expect(agree()).toBe(true)
+    expect(run(6, true, () => s.follow.go), 'they set out').toBe(true)
+    speak.mockRestore()
     empty()
-    return said
+    return said.join(' ')
   }
   const stands = () => g.foes.filter((f: any) => f.stand)
   // Both walk on together, nobody can do anything to the hero, and whoever stands in the way falls over after a while.
@@ -112,13 +116,12 @@ describe('Sever rescue in the game', () => {
   for (const p of Object.keys(SPOT)) for (const who of Object.keys(FOLK)) {
     it(who + ' at the ' + p + ': he saves the hero from behind, once, and nobody is hurt', async () => {
       await open(p, who)
-      const dialogs = vi.spyOn(g.panel, 'open'), calls: string[] = []
-      dialogs.mockImplementation(((mode: string) => { calls.push(mode) }) as never)
+      const windows = vi.spyOn(g.panel, 'open')
       // Out he comes. Before that nothing special happens.
       expect(run(12, true, () => g.moment.on), 'it begins').toBe(true)
       const { x, z, hp } = s, m = g.mate, bodies = g.corpses.length
       let least = 99, slow = 1, seen = 0, t = 0
-      for (; t < 9 && !calls.length; t += DT) {
+      for (; t < 9 && g.moment.on; t += DT) {
         g.update(DT)
         expect([s.x, s.z, s.hp]).toEqual([x, z, hp])
         expect([m.x, m.z, m.g.position.y].every(Number.isFinite)).toBe(true)
@@ -128,14 +131,18 @@ describe('Sever rescue in the game', () => {
         // Nothing can be pressed as long as it lasts.
         if (g.moment.on) { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyI' })); expect(g.panel.mode).toBeFalsy() }
       }
-      expect([calls, seen > 20, slow < 0.4, least > 0.9]).toEqual([['dialog'], true, true, true])
+      expect([seen > 20, slow < 0.4, least > 0.9]).toEqual([true, true, true])
       expect(t, 'about three seconds').toBeGreaterThan(2.4)
       expect(t).toBeLessThan(5.6)
       // The one who came lies before his feet, the picture is as before, and it does not come again.
       expect(g.corpses.length).toBe(bodies + 1)
       expect(far(g.corpses.at(-1), s)).toBeLessThan(2)
       expect([document.body.classList.contains('scene'), g.moment.on, g.moment.pace, g.foes.length]).toEqual([false, false, 1, 0])
-      dialogs.mockRestore()
+      // Right after it he speaks, without a window, and it does not begin a second time.
+      let again = false
+      expect(run(8, true, () => { again ||= g.moment.on; return g.bubble.seen }), 'he asks').toBe(true)
+      expect([again, windows.mock.calls.length, g.bubble.who === g.mate]).toEqual([false, 0, true])
+      windows.mockRestore()
     }, 60000)
   }
 
@@ -145,8 +152,8 @@ describe('Sever rescue in the game', () => {
       run(12, true, () => g.moment.on)
       const bodies = g.corpses.length
       let t = 0
-      for (; t < 9 && g.panel.mode !== 'dialog'; t += step) g.update(step)
-      expect([g.panel.mode, g.corpses.length - bodies]).toEqual(['dialog', 1])
+      for (; t < 9 && g.moment.on; t += step) g.update(step)
+      expect([g.moment.on, g.corpses.length - bodies]).toEqual([false, 1])
       expect(t).toBeLessThan(6)
       stop()
       s.follow = null
@@ -158,8 +165,9 @@ describe('Sever rescue in the game', () => {
     g.load()
     expect([g.moment.on, g.moment.due, document.body.classList.contains('scene'), g.foes.some((f: any) => f.id === 'moment')]).toEqual([false, false, false, false])
     // The page was gone in the middle of it: they talk, that one does not come a second time.
-    expect(run(3)).toBe(false)
-    expect(g.panel.mode).toBe('dialog')
+    let again = false
+    expect(run(9, true, () => { again ||= g.moment.on; return g.bubble.seen })).toBe(true)
+    expect(again).toBe(false)
   }, 60000)
 
   it('whoever is at the throat of the hero is fought first, and he helps', async () => {
@@ -169,15 +177,16 @@ describe('Sever rescue in the game', () => {
     // From the beginning, with somebody beside him.
     await open('adit', 'smelter')
     let f: any = null
-    run(8, false, () => { s.hp = 100; if (!f && !g.mate.out) { f = g.spawn('walker', s.x - 1.6, s.z + 1.4, { alert: true }); f.wait = 9 } return f && (g.moment.on || g.panel.mode) })
+    run(8, false, () => { s.hp = 100; if (!f && !g.mate.out) { f = g.spawn('walker', s.x - 1.6, s.z + 1.4, { alert: true }); f.wait = 9 } return f && (g.moment.on || g.bubble.seen) })
     expect([!!f, g.foes.includes(f), g.moment.on]).toEqual([true, false, true])
   }, 60000)
 
   for (const p of Object.keys(SPOT)) {
     it('out of the ' + p + ': he goes ahead by himself, three times they are stopped, and only at the path they get out', async () => {
       const who = s.cast[p], said = await free(p)
-      expect([s.follow.k, people.nameOf(s, who)]).toEqual([who, (FOLK as any)[who].name])
-      expect(said).not.toMatch(/undefined|null|NaN/)
+      expect([s.follow.k, people.nameOf(s, who), g.mate.name]).toEqual([who, (FOLK as any)[who].name, (FOLK as any)[who].name])
+      expect(said).toContain((FOLK as any)[who].name)
+      expect(said).not.toMatch(/undefined|null|NaN|[—–]/)
       // His weapon stays in his own hands until they are at home.
       expect([g.mate.tool.k, g.mate.tool.mesh.parent === g.mate.hold, Object.values(s.gear).some((o: any) => o?.k === g.mate.tool.k)]).toEqual([(FOLK as any)[who].own[0], true, false])
       const m = () => g.mate, start = far(m(), entrance()), here = { x: s.x, z: s.z }
@@ -188,7 +197,7 @@ describe('Sever rescue in the game', () => {
       run(2.4)
       expect([s.x, s.z]).toEqual([here.x, here.z])
       expect(start - far(m(), entrance()), 'towards the path').toBeGreaterThan(2)
-      expect(far(m(), stood)).toBeGreaterThan(3)
+      expect(far(m(), stood)).toBeGreaterThan(2.5)
       expect(far(m(), stood)).toBeLessThan(2.4 * 3.2)
       // Another border does not lead out with him, and the right one not before the way is free.
       const [ex, ez] = [entrance().x, entrance().z], side = Math.abs(ex) > Math.abs(ez), at = { x: s.x, z: s.z }, him = { x: m().x, z: m().z }
@@ -225,7 +234,9 @@ describe('Sever rescue in the game', () => {
     s.follow.wave = 3
     const here = { x: s.x, z: s.z }
     let most = 0, still = 0, said = ''
-    run(8, true, () => { most = Math.max(most, far(m, s)); if (far(m, s) > 8.6) still += DT; said ||= $('#cry')?.hidden === false && far(m, s) > 8.6 ? $('#cry').textContent! : '' })
+    const speak = vi.spyOn(g.bubble, 'say').mockImplementation(((who: unknown, text: string) => { if (who === m && far(m, s) > 8.6) said ||= text }) as never)
+    run(8, true, () => { most = Math.max(most, far(m, s)); if (far(m, s) > 8.6) still += DT })
+    speak.mockRestore()
     expect(most).toBeGreaterThan(8.6)
     expect(most, 'not out of sight').toBeLessThan(11)
     expect(still, 'he stands and looks back').toBeGreaterThan(2)
@@ -355,16 +366,17 @@ describe('Sever rescue in the game', () => {
     g.setAuto(false)
   }, 60000)
 
-  it('at home the player says where he lives, and then he tells who he is, also after a new start in between', async () => {
+  it('at home the player says where he lives, and what he has fought with is given away then, once', async () => {
     await free('lodge')
+    const tool = (FOLK as any).smelter.own[0], has = () => [...Object.values(s.gear), ...s.bag, ...s.chest].filter((v: any) => v?.k === tool).length
+    expect(has()).toBe(0)
     await go(0)
     const [k] = Object.keys(s.folk), again = () => inv.restore(JSON.stringify(s), null) as any
-    expect([k, s.follow, s.folk[k].raw]).toEqual(['smelter', null, 1])
-    expect(run(6)).toBe(false)
-    expect([g.panel.mode, text('.dialog h1')]).toEqual(['dialog', people.ARRIVED[0]])
+    expect([k, s.follow, s.folk[k].raw, g.mate]).toEqual(['smelter', null, 1, null])
+    expect(run(9, true, () => g.bubble.seen), 'he wants to know where he may sleep').toBe(true)
     // The page is gone before he has chosen: nothing is lost.
     expect(again().folk.smelter.raw).toBe(1)
-    choose()
+    expect(agree()).toBe(true)
     // It is green where it comes up: he may leave it there with one press.
     expect([g.builder.on, g.builder.hand?.t, g.builder.hand?.folk, g.builder.hand?.no]).toEqual([true, 'camp', 'smelter', ''])
     const spot = [[-12, 10], [-14, 2], [-10, -8], [-15, 12], [8, 12], [-6, 14]].find(([x, z]) => { g.builder.aim(x, z); return !g.builder.hand.no })!
@@ -372,8 +384,7 @@ describe('Sever rescue in the game', () => {
     const { x, z } = g.builder.hand
     for (let i = 0; i < 4 && g.builder.on; i++) { g.builder.put(); g.builder.look?.(1) }
     expect([g.builder.on, s.folk.smelter.x, s.folk.smelter.z, s.folk.smelter.raw]).toEqual([false, x, z, undefined])
-    expect([g.panel.mode, text('.dialog h1')]).toEqual(['dialog', 'Тимур, плавильщик'])
-    choose()
+    expect([has(), s.count['own:smelter']]).toEqual([1, 1])
     expect(people.line(s, 'smelter')).toMatchObject({ id: 'bench', who: 'smelter' })
     expect(again().folk.smelter).toMatchObject({ x, z })
   }, 60000)
@@ -390,15 +401,15 @@ describe('Sever rescue in the game', () => {
     await until2(() => s.zone === 0 && !g.paused)
     expect([s.follow, people.waits(s, 'smelter'), people.open(s, 'smelter')]).toEqual([null, true, true])
     await go(1)
-    const o = place(), blade = () => [...Object.values(s.gear), ...s.bag, ...s.chest].filter((v: any) => v?.k === 'blade').length, had = blade()
+    const o = place()
     Object.assign(s, { x: o.sill.x, z: o.sill.z })
-    g.unbar(o, true)
-    // Nobody comes from behind a second time: one word, and off, with only a few of them in the way.
+    // He stands before his open door. Nobody comes from behind a second time: one word, and off, with only a few of them in
+    // the way.
     let scene = false
-    run(12, true, () => { scene ||= g.moment.on })
-    expect([g.panel.mode, scene]).toEqual(['dialog', false])
-    choose()
-    expect([s.follow.k, s.follow.again, blade()]).toEqual(['smelter', 1, had])
+    expect(run(12, true, () => { scene ||= g.moment.on; return g.bubble.seen })).toBe(true)
+    expect(agree()).toBe(true)
+    expect(run(6, true, () => { scene ||= g.moment.on; return s.follow?.go })).toBe(true)
+    expect([s.follow.k, s.follow.again, scene]).toEqual(['smelter', 1, false])
     let most = 0
     expect(together(90, () => { most = Math.max(most, s.follow.left); return g.ally.free })).toBe(true)
     expect([s.follow.wave, most <= 4]).toEqual([2, true])

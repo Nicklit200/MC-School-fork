@@ -345,8 +345,6 @@ export function createAlly(g) {
       cry.tick(dt);
     },
     waves,
-    // In every picture: his words over his head.
-    show(titled) { cry.place(2.35, titled); },
     // Another place, or he is not there any more.
     leave() { raised = far = idle = 0; rest = []; cry.hush(); },
   };

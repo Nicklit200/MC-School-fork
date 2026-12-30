@@ -125,10 +125,12 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #floats .good { color: #7fe57c; }
 #floats .warn { color: #f0a23a; }
 #floats .miss { background: none; color: #dfe4e2; font-size: 1.15em; text-shadow: 0 1px 3px #000; }
-#speech { background: #0c1412cc; padding: 0.55em 0.9em; max-width: 24em; white-space: normal; width: max-content; }
-/* Words through the door of the lodge: warm, as the light behind it. */
-.voice { position: absolute; left: 0; top: 0; margin: 0; width: max-content; max-width: min(19em, 40vw); padding: 0.5em 0.85em; background: #1d140be0; border: 1px solid #ffb45a88; color: #ffe9c4; text-align: center; text-wrap: balance; }
-.voice:after { content: ""; position: absolute; left: 50%; bottom: -0.42em; width: 0.7em; height: 0.7em; margin-left: -0.35em; background: #1d140b; border: solid #ffb45a88; border-width: 0 1px 1px 0; transform: rotate(45deg); }
+#speech { white-space: normal; width: max-content; }
+/* Words through the door of the lodge: a plate like all the others, see .plate below, in the colour of the light behind it. */
+.voice { position: absolute; left: 0; top: 0; margin: 0; width: max-content; max-width: min(15.5em, 40vw); padding: 0.32em 0.7em 0.4em; background: #101a18e8; border-bottom: 2px solid #ffb45a; font-size: 1.14em; line-height: 1.22; color: #ffe9c4; text-wrap: balance; }
+.voice:after { content: ""; position: absolute; left: 50%; top: 100%; margin: 2px 0 0 -6px; border: 6px solid transparent; border-top-color: #ffb45a; border-bottom: 0; }
+/* From the other end of the wood. */
+.voice.distant { font-size: 0.86em; opacity: 0.8; }
 #waypoint { width: 1em; height: 1em; }
 #waypoint:not(.off):before { content: ""; position: absolute; inset: 0; background: var(--gold); transform: rotate(45deg); box-shadow: 0 0 0 2px #2b1f0899, 0 0 12px #ffbe3c; }
 #waypoint i { position: absolute; inset: -0.4em; }
@@ -294,7 +296,6 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .stack { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 0.8); }
 .dialog { text-align: center; }
 .dialog .stack { grid-template-columns: 1fr; width: 70%; align-self: center; }
-#speech.wait, .building #speech { visibility: hidden; }
 /* A long message scrolls, its buttons stay in sight. */
 .dialog > h1, .dialog > .stack { flex: none; }
 .dialog > p, .tell { flex: 0 1 auto; min-height: 0; overflow-y: auto; touch-action: pan-y; }
@@ -566,7 +567,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .pin.shut i svg { width: 0.85em; height: 0.85em; }
 
 /* The yard from above: a line on top, the tools below. */
-.building #hud > :not(#banner, #floats, #speech) { display: none !important; }
+.building #hud > :not(#banner, #floats) { display: none !important; }
 .building canvas { cursor: grab; }
 .building #toast { bottom: auto; top: calc(var(--st) + 66px); }
 #builder { position: fixed; inset: var(--st) var(--sr) calc(var(--sb) * 0.6) var(--sl); z-index: 5; pointer-events: none; text-shadow: 0 1px 2px #000b; animation: rise 0.3s ease-out; }
@@ -704,6 +705,12 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .brought { position: fixed; left: 50%; width: max-content; max-width: 92vw; top: max(8px, var(--st)); transform: translateX(-50%); z-index: 6; padding: 0.6em 0.9em 0.7em; background: #0d1614e8; border-top: 2px solid var(--teal); pointer-events: none; transition: opacity 0.6s; text-align: center; animation: come 0.35s ease-out; }
 @keyframes come { from { opacity: 0; transform: translate(-50%, -14px); } }
 .brought.gone { opacity: 0; }
+/* It can be touched: the first tap keeps it. */
+.brought.told { pointer-events: auto; cursor: pointer; max-height: calc(100vh - 90px); overflow: hidden auto; line-height: 1.3; }
+.brought.told .tell { gap: 2px; margin: 0; font-size: 1em; }
+.brought.told .tell li { gap: 0.6em; padding: 0.3em 0.6em; }
+.brought.told > :last-child { margin-bottom: 0; }
+.brought.kept { border-top-color: var(--gold); }
 .running .brought, .building .brought { display: none; }
 .brought h3 { margin: 0 0 0.35em; font-size: 0.95em; font-weight: 500; text-transform: uppercase; color: #bff5ea; }
 .brought div { display: grid; grid-template-columns: repeat(var(--row), 3.5em); gap: 0.35em 0.2em; justify-content: center; }
@@ -784,11 +791,26 @@ h1, h2, p { margin: 0; font-weight: 500; }
 }
 @media (max-height: 350px) { .view-settings .plan, .view-settings .stack { gap: 5px; } .view-settings .slide input { height: 26px; } }
 
-/* What the people at home say: a small bubble over the head, --tail is where the head is. */
-#chatter { --tail: 50%; --own: #d9a46a; position: fixed; left: 0; top: 0; width: max-content; max-width: 17em; padding: 0.3em 0.7em 0.38em; background: #101a18e0; border-bottom: 2px solid var(--own); font-size: 1em; line-height: 1.24; pointer-events: none; text-shadow: 0 1px 2px #000b; animation: chatter 0.16s ease-out; }
-#chatter::after { content: ""; position: absolute; left: var(--tail); top: 100%; margin: 2px 0 0 -6px; border: 6px solid transparent; border-top-color: var(--own); border-bottom: 0; }
-#chatter b { display: block; font-size: 0.86em; font-weight: 500; line-height: 1.15; color: var(--own); }
-#chatter.carpenter { --own: #e8795a; }
-#chatter.smelter { --own: #86bdd2; }
+/* Whatever is said, by whom ever, see bubble.js: a plate over the head. --own is his colour, --tail where his head is. */
+.plate { --tail: 50%; --own: #d9a46a; position: fixed; left: 0; top: 0; z-index: 4; width: max-content; max-width: 15.5em; font-size: 1.14em; line-height: 1.22; color: var(--ink); pointer-events: none; text-shadow: 0 1px 2px #000b; animation: chatter 0.16s ease-out; }
+.plate p { padding: 0.32em 0.7em 0.4em; background: #101a18e8; border-bottom: 2px solid var(--own); text-wrap: balance; }
+.plate b { display: block; font-size: 0.84em; font-weight: 500; line-height: 1.15; color: var(--own); }
+.plate::after { content: ""; position: absolute; left: var(--tail); top: 100%; margin-left: -6px; border: 6px solid transparent; border-top-color: var(--own); border-bottom: 0; }
+.plate[data-k="hero"] { --own: var(--teal); }
+.plate[data-k="carpenter"] { --own: #e8795a; }
+.plate[data-k="smelter"] { --own: #86bdd2; }
+.plate[data-k="mechanic"] { --own: #b9c46a; }
+.plate.wait, .plate.loose::after { visibility: hidden; }
+#hint { max-width: 12em; text-align: center; font-weight: 600; }
+/* Something has to be decided: two buttons right under his words. */
+.plate.asks { max-width: none; min-width: 14.5em; }
+.asks p { max-width: 19em; width: 0; min-width: 100%; }
+.asks div { display: flex; gap: 5px; margin-top: 5px; }
+.asks button { flex: 1 1 auto; min-height: 46px; height: auto; padding: 0 0.7em; gap: 0.5em; white-space: nowrap; font-size: 1.02em; pointer-events: auto; background: #101a18f2; border: 1px solid #ffffff3a; text-shadow: inherit; }
+.asks .gold { flex-grow: 2; text-transform: none; background: #98741a; border-color: #f0c050; color: #fff3cf; font-weight: 600; }
+.asks button:active { filter: brightness(1.35); }
+.asks kbd { display: none; padding: 0 0.4em; border: 1px solid currentColor; border-radius: 3px; font: inherit; font-size: 0.8em; opacity: 0.75; }
+@media (hover: hover) and (pointer: fine) { .asks kbd { display: block; } .asks button:hover { background: #24453f; } .asks .gold:hover { background: #b08a24; } }
 @keyframes chatter { from { opacity: 0; } }
-#overlay:not([hidden]) ~ #chatter, .building #chatter, .running #chatter { display: none; }
+#overlay:not([hidden]) ~ .plate, .building .plate, .running .plate, #overlay:not([hidden]) ~ .brought.told { display: none; }
+@media (prefers-reduced-motion: reduce) { .plate { animation: none; } }

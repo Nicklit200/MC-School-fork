@@ -1,9 +1,9 @@
 // What he shouts while they fight their way out: short, now and then, and only what fits. Everybody in his own way: Семён is
 // dry and exact, Егор warm, Тимур jokes without a smile, Михалыч grumbles.
-import { FOLK } from "./data.js";
 
-// Seconds between two of them. LATE: what could not be said within this time is not said at all.
-export const GAP = 6.5, LATE = 1.6;
+// Seconds between two of them, and at least so many when something has changed: nobody likes to read while he fights. LATE:
+// what could not be said within this time is not said at all.
+export const GAP = 7.5, SOON = 3.2, LATE = 1.6;
 // back: somebody comes from behind the hero. two: two of them are on him. hurt: the hero is in a bad way. pack: the next ones
 // come, {n} is how many. kill: he has got one. clear: it is quiet again. near: the path is in sight. free: nobody stands in
 // the way any more. wait: the hero is far behind. come: he goes back to him. down, up: he falls, and is on his feet again.
@@ -83,67 +83,30 @@ export function words(k, what, nth, n = 0) {
   return list.length ? first(list[nth % list.length].replace("{n}", howMany(n)).replace(/([.!?] )(\p{Ll})/gu, (_, a, b) => a + b.toUpperCase())) : "";
 }
 
-// ---------- the bubble over his head ----------
-// spot: where a point of the world is on the screen.
-export function createCry({ host, spot }) {
-  const el = document.createElement("p"), nth = {};
-  let who = null, left = 0, quiet = 0, due = null, html = "", measured = 0, room = [0, 1];
-  // From where to where there is room for him between the tasks on the left and the buttons on the right.
-  const free = (w) => {
-    const all = (ids) => ids.map((id) => document.getElementById(id)?.getBoundingClientRect()).filter((b) => b?.width), a = Math.max(w * 0.2, ...all(["quest", "stick"]).map((b) => b.right - 8)), b = Math.min(w * 0.8, ...all(["fire", "hit", "map"]).map((v) => v.left - 6));
-    return b - a > 160 ? [a, b] : [w * 0.25, w * 0.75];
-  };
-  el.id = "cry";
-  el.hidden = true;
-  host.append(el);
-  function show(m, text, long, loud) {
-    who = m;
-    left = long ?? 1.5 + text.length * 0.05;
-    quiet = GAP;
-    due = null;
-    el.className = (FOLK[m.k] ? m.k : "") + (loud ? " loud" : "");
-    if (html !== text) el.textContent = html = text;
-    el.hidden = false;
-    // It pops up anew each time.
-    el.style.animation = "none";
-    void el.offsetWidth;
-    el.style.animation = "";
-  }
+// ---------- when he says it ----------
+// The plate over his head is the same as for everybody else, see bubble.js.
+export function createCry({ bubble }) {
+  const nth = {};
+  let quiet = 0, due = null;
+  function show(m, text, long) { bubble.say(m, text, long ?? 1.5 + text.length * 0.05); quiet = GAP; due = null; }
+  const wait = (now) => (now ? GAP - SOON : 0);
   return {
-    get text() { return el.hidden ? "" : html; },
-    get silent() { return quiet <= 0; },
-    // Right now, whatever he has said before. loud: larger, in the first moment.
-    shout(m, text, long, loud) { show(m, text, long, loud); },
-    // As soon as it is his turn to speak, or never. now: what cannot wait so long.
+    // Right now, whatever he has said before.
+    shout(m, text, long) { show(m, text, long); },
+    // As soon as it is his turn to speak, or never. n: a number for his words. now: something has changed, that cannot wait so
+    // long. Never into a question of his own, and small talk not while somebody else speaks.
     say(m, what, { n = 0, now = false } = {}) {
-      if (due?.now && !now) return;
-      if (quiet > (now ? GAP - 2.2 : 0)) { if (now || quiet < LATE) due = { m, what, n, now, t: LATE + (now ? GAP - 2.2 : 0) }; return; }
+      if ((due?.now && !now) || bubble.asks(m) || (!now && bubble.busy)) return;
+      if (quiet > wait(now)) { if (now || quiet < LATE) due = { m, what, n, now, t: LATE + wait(now) }; return; }
       const at = (nth[what] = (nth[what] ?? Math.floor(Math.random() * 5)) + 1), text = words(m.k, what, at, n);
       if (text) show(m, text);
     },
     tick(dt) {
       quiet -= dt;
-      left -= dt;
-      if (left <= 0) el.hidden = true;
       if (!due) return;
       if ((due.t -= dt) < 0) return void (due = null);
-      if (quiet <= (due.now ? GAP - 2.2 : 0)) { const { m, what, n, now } = due; due = null; this.say(m, what, { n, now }); }
+      if (quiet <= wait(due.now)) { const { m, what, n, now } = due; due = null; this.say(m, what, { n, now }); }
     },
-    // Follows his head, and stays off the tasks, the stick, the buttons, a title in the middle and what the hero says himself.
-    // titled: a title stands there.
-    place(high = 2.3, titled = false) {
-      if (el.hidden || !who) return;
-      const now = performance.now(), w = innerWidth, h = innerHeight;
-      if (now > measured) { measured = now + 400; room = free(w); el.style.maxWidth = Math.round(room[1] - room[0]) + "px"; }
-      const [x, y] = spot(who.x, high + (who.high || 0) + (el.classList.contains("loud") ? 0.75 : 0), who.z), half = (el.offsetWidth || 120) / 2, tall = el.offsetHeight || 24;
-      const cx = Math.max(room[0] + half, Math.min(room[1] - half, x)), own = document.getElementById("speech"), said = own && !own.hidden && own.getBoundingClientRect();
-      let cy = Math.max(titled ? h * 0.44 : h * 0.13 + tall, Math.min(h * 0.62, y));
-      if (said?.width && Math.abs(cx - (said.left + said.right) / 2) < half + said.width / 2 && cy > said.top - 4 && cy - tall < said.bottom + 4) cy = said.top - 5 > h * 0.13 + tall && !titled ? said.top - 5 : said.bottom + tall + 5;
-      el.style.transform = "translate(" + (cx - half).toFixed(1) + "px," + (cy - tall).toFixed(1) + "px)";
-      el.style.setProperty("--tail", Math.max(12, Math.min(half * 2 - 12, x - cx + half)).toFixed(0) + "px");
-      // He is not where the bubble is: then it points to nobody.
-      el.classList.toggle("far", Math.abs(y - cy) > 26 || Math.abs(x - cx) > half);
-    },
-    hush() { el.hidden = true; who = due = null; left = quiet = 0; },
+    hush() { due = null; quiet = 0; },
   };
 }

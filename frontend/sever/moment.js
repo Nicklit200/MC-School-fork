@@ -150,7 +150,7 @@ export function createMoment(g) {
   function saviour(dt) {
     const { t, m, hit, list, dash, seen, f, at } = on, w = arm(m), go = hit - 0.07 - dash, u = Math.max(0, Math.min(1, (t - go) / dash)), x = at(MEET, 0), all = long(list);
     m.idle = (m.idle || 0) + dt;
-    if (once("seen", seen)) { g.cry.shout(m, w.save, hit - LEAP - seen + 0.04, true); g.play("attack", 0.9); }
+    if (once("seen", seen)) { g.cry.shout(m, w.save, hit - LEAP - seen + 0.04); g.play("attack", 0.9); }
     const runs = u > 0 && u < 1, p = along(list, all * (w.way === "gun" ? ease(u) : u ** 1.35));
     if (u > 0 && t < hit + 0.5) Object.assign(m, { x: p.x, z: p.z });
     m.phase += runs ? (dt / dash) * all * 2.5 : 0;
