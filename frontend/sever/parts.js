@@ -19,14 +19,16 @@ export function createParts(g) {
     setTimeout(() => mine.classList.add("gone"), long);
     setTimeout(() => mine.remove(), long + 700);
   }
-  function show(k, n, all) {
+  function show(k, n) {
     const slots = PARTS.flatMap((v) => Array.from({ length: needs(v) }, (_, i) => [v, i < own(s, v), v === k && i === n - 1]));
     hang('<span class="shine">' + g.art(k) + "</span><h3>" + ITEMS[k].name + "</h3><div><strong>" + (needs(k) > 1 ? n + " из " + needs(k) : "Есть") + "</strong>" +
-      slots.map(([v, have, fresh]) => '<i class="' + (have ? "have" : "") + (fresh ? " new" : "") + '">' + g.art(v) + "</i>").join("") + "</div>" + (all ? "<p>Теперь велосипед можно собрать</p>" : ""), all ? 7000 : 5200);
+      slots.map(([v, have, fresh]) => '<i class="' + (have ? "have" : "") + (fresh ? " new" : "") + '">' + g.art(v) + "</i>").join("") + "</div>", 5600);
   }
   // It stands in the yard: where he can get with it from now on.
   const ready = () => { const open = ZONES.filter((z, i) => isFar(i) && !lockOf(s, i)).map((z) => z.name); hang('<span class="shine">' + g.art("bike") + "</span><h3>Велосипед готов</h3><div><p>" + (open.length ? "Можно ехать: " + open.join(", ") : "Осталось очистить дорогу до бора") + "</p></div>", 7000); };
   return {
+    // On the way to another place: there he may be told something else.
+    hide() { card?.remove(); },
     // Asked after everything that changes what he has. Tells him of a new part once, as soon as no window is in the way.
     tell() {
       if (g.busy()) return;
@@ -42,7 +44,7 @@ export function createParts(g) {
         if (!story) setTimeout(() => g.speak(SAYS.bike), 1500);
         return;
       }
-      show(got.k, got.n, got.all);
+      show(got.k, got.n);
       const words = SAYS[got.k];
       if (!(got.all && story)) setTimeout(() => g.speak(got.all ? SAYS.all : words[Math.min(words.length, got.n) - 1]), 700);
     },

@@ -155,6 +155,13 @@ describe('Sever parts of the bicycle', () => {
     // He left it in the box: the next one has none. Once he goes away without it, his luck is as good as before.
     s.rests['1:0'] = list
     expect(cycle.chance(s, box(), luck)).toBeNull()
+    // In the quarry that one is out of reach.
+    Object.assign(s, { zone: 2 })
+    s.cycle.dry = 14
+    expect(cycle.chance(s, box(), luck)).toBe('wheel')
+    Object.assign(s, { zone: 1 })
+    s.cycle.dry = 14
+    expect(cycle.chance(s, box(), luck)).toBeNull()
     s.rests = {}
     expect(s.cycle.dry).toBeGreaterThan(14)
     Object.assign(s.bag, { 0: { k: 'wheel', n: 2 } })
@@ -391,7 +398,13 @@ describe('Sever bicycle in the game', () => {
     Object.assign(s.chest, { 2: { k: 'ingot', n: 6 }, 3: { k: 'bolts', n: 4 } })
     expect(mark()).toEqual([1, 'Для велосипеда нужно: изолента'])
     s.chest[4] = { k: 'tape', n: 2 }
-    expect(mark()).toEqual(['bench', 'bike', 'Сначала соберите велосипед на верстаке'])
+    expect(mark()).toEqual(['bench', 'bike', 'Соберите велосипед на верстаке'])
+    // The task of the story says the same.
+    s.step = step('build:bike')
+    expect(mark()).toEqual(['bench', 'bike', 'Соберите велосипед на верстаке'])
+    s.chest[4] = null
+    expect(mark()).toEqual([1, 'Для велосипеда нужно: изолента'])
+    s.step = step('kill:boss')
     s.built.push(bike())
     expect(mark()).toEqual([3])
   })
@@ -420,7 +433,7 @@ describe('Sever bicycle in the game', () => {
     expect([document.querySelectorAll('.part i.have').length, cycle.lack(s).length]).toEqual([2, 1])
     s.bag[20] = { k: cycle.lack(s)[0], n: 1 }
     g.changed()
-    expect([text('.part p'), s.step]).toEqual(['Теперь велосипед можно собрать', step('build:bike')])
+    expect([document.querySelectorAll('.part i.have').length, s.step]).toEqual([3, step('build:bike')])
     // The next box has nothing more for him.
     s.cycle.dry = 15
     open(boxes[2])

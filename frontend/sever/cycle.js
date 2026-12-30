@@ -33,7 +33,7 @@ const any = (list, r) => list[Math.min(list.length - 1, Math.floor(r * list.leng
 export function chance(s, list, dice = Math.random) {
   const q = s.cycle, miss = lack(s);
   if (!NEAR.includes(s.zone) || !miss.length) return null;
-  const left = Object.values(s.rests).some((l) => l.some?.((o) => PARTS.includes(o?.k))) || (q.wreck && !q.wreck.got), hit = !left && dice() < odds(q.dry++), at = hit ? list.indexOf(null) : -1;
+  const left = Object.entries(s.rests).some(([id, l]) => id.startsWith(s.zone + ":") && l.some?.((o) => PARTS.includes(o?.k))) || (q.wreck && !q.wreck.got), dry = q.dry++, at = !left && dice() < odds(dry) ? list.indexOf(null) : -1;
   if (at < 0) return null;
   const k = any(miss, dice());
   list[at] = { k, n: 1 };
