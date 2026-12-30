@@ -139,9 +139,11 @@ export function edges(k) {
 const LOOKS = {
   field: { art: ["hay", "wheat", "grass", "meadow"], tones: [0xd8b878, 0xc89a58, 0xe0c890, 0xb0a058, 0xc8a868, 0xa8a05c], tall: 1 },
   wood: { art: ["fern", "grass", "meadow", "hay"], tones: [0xa8b070, 0x8a9a58, 0xb8a868, 0x7f9458, 0xc09a58, 0x98a068], tall: 0.85 },
+  // What grows out of the cracks of a road.
+  cracks: { art: ["hay", "grass", "hay", "meadow"], tones: [0xa89878, 0x948868, 0xb8a884, 0x868060, 0x9a9070], tall: 0.44 },
   dry: { art: ["hay", "wheat", "hay", "grass"], tones: [0xe8dcb8, 0xd8c8a0, 0xf0e4bc, 0xc8b890, 0xe0d0a8, 0xd0c0a0], tall: 0.75 },
 };
-export const TURF = { bor: [LOOKS.field, LOOKS.wood, 150, 215], farm: [LOOKS.field, LOOKS.field, 1e4, 1e4], quarry: [LOOKS.dry, LOOKS.dry, 1e4, 1e4], depot: [LOOKS.wood, LOOKS.field, 180, 260], hospital: [LOOKS.field, LOOKS.wood, 200, 300], town: [LOOKS.wood, LOOKS.field, 1e4, 1e4], bunker: [LOOKS.dry, LOOKS.wood, 1e4, 1e4], city: [LOOKS.dry, LOOKS.dry, 1e4, 1e4] };
+export const TURF = { bor: [LOOKS.field, LOOKS.wood, 150, 215], farm: [LOOKS.field, LOOKS.field, 1e4, 1e4], quarry: [LOOKS.dry, LOOKS.dry, 1e4, 1e4], depot: [LOOKS.wood, LOOKS.field, 180, 260], hospital: [LOOKS.field, LOOKS.wood, 200, 300], town: [LOOKS.wood, LOOKS.field, 1e4, 1e4], bunker: [LOOKS.dry, LOOKS.wood, 1e4, 1e4], city: [LOOKS.cracks, LOOKS.cracks, 1e4, 1e4] };
 // deep: how far ahead it reaches.
 export function turf(road, { mild = false, back = false, deep = 38 } = {}) {
   const CELL = [40, Math.round(deep)], N = Math.round((mild ? 16 : 30) * deep), g = new T.InstancedBufferGeometry(), pos = [], uv = [], idx = [];
