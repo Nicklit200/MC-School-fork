@@ -1120,7 +1120,7 @@ function siren() {
 }
 
 // Interacting. Boxes with loot count too, emptied ones and bare corpses do not.
-const actionable = (o) => !o.empty && (o.t === "door" || o.who || o.t === "find" || o.node || o.store || o.loot || isFort(o.built) || ((o.hole || o.ruin) && repairs(world, s, o)[0]?.o === o) || ["fire", "well", "bench", "radio", "corpse", "furnace", "saw", "gunbench", "siren", "print", "friend", "stove", "sofa", "board"].includes(o.t) || (o.t === "mate" && o.down));
+const actionable = (o) => !o.empty && ((o.t === "arrow" && !!den.o?.node) || o.t === "door" || o.who || o.t === "find" || o.node || o.store || o.loot || isFort(o.built) || ((o.hole || o.ruin) && repairs(world, s, o)[0]?.o === o) || ["fire", "well", "bench", "radio", "corpse", "furnace", "saw", "gunbench", "siren", "print", "friend", "stove", "sofa", "board"].includes(o.t) || (o.t === "mate" && o.down));
 const reachOf = (o) => (o.hole || o.ruin ? 1.7 : o.t === "fire" ? 2.2 : o.node && !o.node.tool && !o.loot ? 1.35 : (o.hw ? Math.max(o.hw, o.hd) : o.r * (o.size || 1)) + 1.15);
 const gap = (o) => (o.sill ? dist(o.sill) + Math.max(o.hw, o.hd) + 0.15 : apart(o, s)) + (o.sill ? 0 : o.hw ? Math.hypot(Math.max(0, Math.abs(s.x - o.x) - o.hw), Math.max(0, Math.abs(s.z - o.z) - o.hd)) + Math.max(o.hw, o.hd) : dist(o));
 const things = () => (mate ? [...world.objects, ...corpses, mate] : [...world.objects, ...corpses]);
@@ -1139,7 +1139,7 @@ function nearest() {
     if (!actionable(o) || (o.t === "corpse" && o.fall < 1)) continue;
     const g = gap(o);
     if (g > reachOf(o)) continue;
-    const ahead = Math.cos(Math.atan2(o.x - s.x, o.z - s.z) - facing), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" ? (pit.most(s) ? 0.45 : 1.05) : 0) + (isFort(o.built) || o.hole || o.ruin ? 1.1 : o.t === "corpse" ? 0.25 : 0);
+    const ahead = Math.cos(Math.atan2(o.x - s.x, o.z - s.z) - facing), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" ? (pit.most(s) ? 0.45 : 1.05) : 0) + (isFort(o.built) || o.hole || o.ruin || o.t === "arrow" ? 1.1 : o.t === "corpse" ? 0.25 : 0);
     if (d < bd) { bd = d; best = o; }
   }
   return best;
@@ -1153,7 +1153,7 @@ function use(o = nearest()) {
   if (o.t === "corpse" || o.store || o.loot) return openStore(o);
   if (isFort(o.built)) return panel.open("wall", { wall: o.built, obj: o });
   if (o.hole || o.ruin) return hunted(6) ? fail("Сначала отбейтесь от зомби") : panel.open("mend", { title: titleOf(o), jobs: repairs(world, s, o).map((q) => ({ ...q, no: barred(world, s, q) })), run: builder.restore });
-  if (o.sill) return breakIn(o);
+  if (o.sill) return void (o.empty || breakIn(o));
   if (o.node) {
     if (o.node.tool && !findTool(s, o.node.tool)) return fail(o.node.tool === "axe" ? "Нужен топор" : "Нужна кирка");
     job = { o, t: 0 };
@@ -1162,6 +1162,7 @@ function use(o = nearest()) {
   if (o.t === "friend") return s.wave ? say("Сначала отбейте атаку") : chat(o.folk);
   if (o.t === "mate") return void (job = { o, t: 0, long: 2, done: () => { s.follow.hp = 60; say(mate.name + " снова на ногах"); play("bandage"); } });
   if (o.who) return breakIn(o);
+  if (o.t === "arrow") { s.track = FOLK.carpenter.line; hudAt = 0; return speak(TALK.carpenter.smell); }
   if (o.t === "print") {
     s.prints.push(s.zone);
     finish(o);
@@ -2282,6 +2283,7 @@ function hud() {
   $("tip").textContent = label;
   if (!job && said(s, near)) $("tip").textContent = said(s, near);
   if (near?.sill && needs && !job) $("tip").textContent = TALK[near.who].need;
+  if (near?.t === "arrow" && !job) $("tip").textContent = TALK.carpenter.post;
   $("tip").classList.toggle("busy", !!toil);
   if (toil) $("tip").style.setProperty("--p", Math.min(100, (100 * job.t) / job.long).toFixed(0) + "%");
   if (job?.o.sill) $("tip").style.setProperty("--p", (100 * ((s.open.lodge || 0) + (swing > 0 && !struck ? 0.5 : 0))) / BLOWS + "%");
@@ -2586,7 +2588,7 @@ function animate(dt) {
   const way2 = $("waypoint"), g = aim.at && dist(aim.at) > 1.5 && !placing ? aim.at : null;
   way2.hidden = !g;
   if (g) {
-    project(way2, g.x, (g.spec ? 2.3 * g.spec.size : isTree(g.t) ? 3 : 1.5) + Math.sin(clock * 3) * 0.08 + (big && g.l !== undefined ? foot(g) : 0), g.z);
+    project(way2, g.x, (g.spec ? 2.3 * g.spec.size : isTree(g.t) ? 3 : g.high || 1.5) + Math.sin(clock * 3) * 0.08 + (big && g.l !== undefined ? foot(g) : 0), g.z);
     // Off screen goals become an arrow on the border.
     const x = Math.max(-0.86, Math.min(0.86, v3.x)), y = Math.max(-0.62, Math.min(0.72, v3.y)), off = x !== v3.x || y !== v3.y;
     way2.className = off ? "off" : "";

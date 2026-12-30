@@ -32,7 +32,8 @@ export function createSmoke(root, clock, { pot, to }) {
           float u = fract(time / 95. + lot.x), far = u * length(way);
           vec2 at = pot.xz + along * (far + 1.) + side * (lot.y * (1.2 + u * 3.) + sin(far * .22 + lot.z) * 1.3) + (along * position.x * 4.6 + side * position.y * (1.5 + .5 * lot.y));
           vUp = position.yx;
-          vThick = smoothstep(0., .06, u) * (1. - smoothstep(.86, 1., u)) * mix(.4, .3, u);
+          // Not before the door: there he has to see what he does.
+          vThick = smoothstep(5., 10., far) * (1. - smoothstep(.88, 1., u)) * .34;
           gl_Position = projectionMatrix * viewMatrix * vec4(at.x, .55 + .5 * fract(lot.z * 3.) + .35 * sin(position.x * 1.5 + lot.z), at.y, 1.);
         }
       }`,

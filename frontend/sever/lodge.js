@@ -193,6 +193,30 @@ function set(g, blows, open) {
   light.visible = !!open;
 }
 
+// ---------- the one who lives here ----------
+// What human() in models.js does not know: a checked shirt with rolled up sleeves, braces, a belt with a hammer, and a beard
+// like a shovel. k: the pieces of this part of him.
+export function woodsman(k, part, w) {
+  const DARK = 0x4a1712, STRAP = 0xd8a24a, deep = 0.66 * 1.15;
+  if (part === "torso") {
+    // How thick he is at every height.
+    const ring = (y, r, h, hex, out) => k.add("plain", cyl, hex, [0, y, 0], [2 * r * w * out, h, 2 * r * deep * out]);
+    for (const [y, r] of [[0.04, 0.177], [0.13, 0.177], [0.22, 0.177], [0.31, 0.196], [0.4, 0.209]]) ring(y, r, 0.026, DARK, 1.012);
+    for (const z of [-1, 1]) for (const x of [-0.13, 0, 0.13]) k.add("plain", box, DARK, [x * w, 0.22, z * deep * (0.183 - Math.abs(x) * 0.36)], [0.024, 0.44, 0.03], [z * -0.03, 0, 0]);
+    // Braces: straight in front, crossed on his back, over both shoulders.
+    for (const i of [-1, 1]) {
+      k.add("plain", box, STRAP, [i * 0.088 * w, 0.22, deep * 0.186], [0.036, 0.47, 0.03], [-0.03, 0, i * 0.03]).add("plain", box, STRAP, [i * 0.045, 0.24, -deep * 0.193], [0.036, 0.5, 0.03], [0.03, 0, i * 0.24]);
+      k.add("plain", box, STRAP, [i * 0.098 * w, 0.476, 0], [0.036, 0.03, deep * 0.36], [0, 0, i * -0.5]).add("shiny", box, 0xd8c070, [i * 0.088 * w, 0.03, deep * 0.2], [0.04, 0.045, 0.02]);
+    }
+    ring(-0.03, 0.18, 0.055, 0x5c3a22, 1.05);
+    k.add("shiny", box, 0xc8b070, [0, -0.03, deep * 0.19], [0.06, 0.045, 0.02]).add("plain", box, 0x7a5030, [-0.19 * w, -0.08, 0.05], [0.06, 0.13, 0.12]);
+    k.add("wood", cyl, 0xd8b078, [0.205 * w, -0.1, 0.03], [0.026, 0.24, 0.026], [0.1, 0, 0]).add("shiny", box, 0x8a949a, [0.205 * w, 0.02, 0.03], [0.045, 0.045, 0.13], [0.1, 0, 0]);
+  }
+  if (part === "sleeve") for (const y of [-0.07, -0.15, -0.22]) k.add("plain", cyl, DARK, [0, y, 0], [0.16, 0.022, 0.16]);
+  if (part === "arm") k.add("plain", cyl, 0xc84a34, [0, 0.005, 0], [0.165, 0.06, 0.165]).add("plain", cyl, DARK, [0, -0.02, 0], [0.168, 0.016, 0.168]);
+  if (part === "head") k.add("plain", ball, 0xb4541c, [0, 0.012, 0.062], [0.205, 0.2, 0.17]).add("plain", ball, 0xa34a18, [0, -0.05, 0.085], [0.145, 0.17, 0.12]).add("plain", box, 0xc4642a, [0, 0.082, 0.128], [0.12, 0.03, 0.03]);
+}
+
 // ---------- the post that shows the way ----------
 // An arrow of wood with a small cabin burnt into it. It points along its own x and leans back: he looks at it from above.
 export function pointer() {
@@ -252,7 +276,7 @@ export function createDen({ play, burst, spot, host }) {
       o = world.objects.find((v) => v.t === "lodge") || null;
       if (!o) return;
       // One works at the door and not at a wall, and never by himself.
-      o.sill = here(SILL);
+      o.sill = { ...here(SILL), high: 2.9 };
       o.skip = Infinity;
       if (o.empty) return;
       smoke = createSmoke(world.root, clock, { pot: [o.x + POT[0], POT[1], o.z + POT[2]], to: world.start });
@@ -300,15 +324,21 @@ export function createDen({ play, burst, spot, host }) {
     fetch(m, then) { Object.assign(m, here([DOOR.x, FRONT - 0.62]), { dir: 0, move: 0, then, out: [[DOOR.x + 0.04, FRONT + 0.55], STEP].map(here) }); },
     // True when he stands outside.
     step(m, dt) {
-      if (wing !== null && wing < 0.2) return false;
-      const p = m.out[0], d = Math.hypot(p.x - m.x, p.z - m.z), v = Math.min(d, dt * 2.1), a = Math.atan2(p.x - m.x, p.z - m.z) - m.dir;
+      // First the door has to be out of his way.
+      if ((m.late = (m.late || 0) + dt) < 0.2) return false;
+      const p = m.out[0], d = Math.hypot(p.x - m.x, p.z - m.z), v = Math.min(d, dt * 1.8), a = Math.atan2(p.x - m.x, p.z - m.z) - m.dir;
       if (d > 0.01) { m.x += ((p.x - m.x) / d) * v; m.z += ((p.z - m.z) / d) * v; m.dir += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 9); m.phase += v * 2.6; }
       m.move += (0.6 - m.move) * Math.min(1, dt * 9);
       m.high = m.z < o.z + FRONT + 0.6 ? 0.13 : Math.max(0, m.high - dt);
-      if (d <= v + 0.01) m.out.shift();
-      if (m.out.length) return false;
-      m.out = null;
+      if (d <= v + 0.01 && m.out.length > 1) m.out.shift();
+      if (m.out.length > 1 || d > 0.02) return false;
+      // Outside he turns to the hero, and takes a breath.
+      m.move = Math.max(0, m.move - dt * 8);
       m.high = 0;
+      const b = Math.atan2(s.x - m.x, s.z - m.z) - m.dir;
+      m.dir += Math.atan2(Math.sin(b), Math.cos(b)) * Math.min(1, dt * 9);
+      if ((m.wait = (m.wait || 0) + dt) < 0.45) return false;
+      m.out = null;
       return true;
     },
     // In every frame: whatever moves here.
