@@ -178,7 +178,7 @@ export function createLife(g) {
       if (!o) return [];
       p.turn = (p.turn || 0) + 1;
       // In the garage every place has its own work. Between two of them he is drawn to the old car.
-      if (b.t === "garage") { const all = jobs(o, b.grade || 0, !!built(s, "moto"), p.turn), car = g.world.objects.find((v) => v.t === "truck"); return [...(car && !seat && p.turn % 4 === 1 ? under(car, homed(s) < 0).map((q) => ({ ...q, bench: car })) : []), ...all.map((q) => ({ ...q, bench: o }))]; }
+      if (b?.t === "garage") { const all = jobs(o, b.grade || 0, !!built(s, "moto"), p.turn), car = g.world.objects.find((v) => v.t === "truck"); return [...(car && !seat && p.turn % 4 === 1 ? under(car, homed(s) < 0).map((q) => ({ ...q, bench: car })) : []), ...all.map((q) => ({ ...q, bench: o }))]; }
       // In the big houses everything has its place.
       if (isBig(o.t)) return inside(o, p.turn).map((q) => ({ ...q, bench: o }));
       const deep = (o.r || 0) + 0.5, hands = CRAFT[p.k][p.turn % 2];
@@ -242,7 +242,7 @@ export function createLife(g) {
     }
     // An order comes before everything else, and he stays at it.
     const seat = busy(p.k), bench = seat && find(p, "work");
-    if (bench) return go(p, { id: "work", seat, ...bench });
+    if (bench) return go(p, { id: "work", duty: seat, ...bench });
     // Nobody lets him to his station: he tries again in a moment.
     if (seat) p.again = now + 4;
     const due = hush < 30 && far(p.o, s) < 16, order = Object.entries(ROUND).filter(([id]) => id !== p.was).map(([id, [often]]) => [id, dice() * often * (id === "chat" && due ? 4 : id === "work" ? (busy(p.k) ? 4 : KEEN[p.k] || 1) : 1)]).sort((a, b) => b[1] - a[1]);
@@ -381,7 +381,7 @@ export function createLife(g) {
         p.duty = busy(p.k);
         p.thing = d < SHY && !p.way && !(p.duty && at?.id === "work") ? blocking(p) : null;
         // He has an order and is somewhere else: he leaves what he does and goes to his station.
-        if (p.duty && at && (at.id !== "work" || at.seat !== p.duty) && !["hide", "table", "meal", "side"].includes(at.id) && !at.low && !council && !(p.again > now) && !talk?.who.includes(p)) {
+        if (p.duty && at && (at.id !== "work" || at.duty !== p.duty) && !["hide", "table", "meal", "side"].includes(at.id) && !at.low && !council && !(p.again > now) && !talk?.who.includes(p)) {
           if (p.pal) p.pal = p.pal.pal = null;
           Object.assign(p, { at: null, way: null, aside: null, was: null });
           return void (p.v += (0 - p.v) * Math.min(1, dt * 10));
@@ -674,7 +674,7 @@ export function createLife(g) {
         const seat = !guest(p) && busy(p.k);
         if (seat) all.unshift("work");
         const id = all.find((id) => (p.at = find(p, id, 2.2))), look = p.at?.look;
-        if (p.at) { Object.assign(p.at, { id, ...(seat && id === "work" ? { seat } : {}) }); Object.assign(o, { x: p.at.x, z: p.at.z }); p.left = guest(p) ? (id === "side" ? 40 : 1e9) : between(5, 16); }
+        if (p.at) { Object.assign(p.at, { id, ...(seat && id === "work" ? { duty: seat } : {}) }); Object.assign(o, { x: p.at.x, z: p.at.z }); p.left = guest(p) ? (id === "side" ? 40 : 1e9) : between(5, 16); }
         if (look) p.dir = Math.atan2(look.x - o.x, look.z - o.z);
         place(p);
       }
@@ -741,7 +741,7 @@ export function createLife(g) {
     there: () => list.filter((p) => !guest(p) && !p.inside && !p.way && p.at?.id === "fire").sort((a, b) => b.o.x + b.o.z - a.o.x - a.o.z).map((p) => p.o),
     many: () => list.filter((p) => !guest(p) && !p.inside).length,
     // His master has something to do now: he leaves what he does and goes there.
-    hurry(k) { const p = list.find((v) => v.k === k); if (!p || p.inside || p.out || p.seat || alarm || council || (p.at?.id === "work" && (p.at.seat || null) === busy(k))) return; if (p.pal) p.pal = p.pal.pal = null; Object.assign(p, { rush: true, look: 0, again: 0, at: null, way: null, aside: null, was: null }); },
+    hurry(k) { const p = list.find((v) => v.k === k); if (!p || p.inside || p.out || p.seat || alarm || council || (p.at?.id === "work" && (p.at.duty || null) === busy(k))) return; if (p.pal) p.pal = p.pal.pal = null; Object.assign(p, { rush: true, look: 0, again: 0, at: null, way: null, aside: null, was: null }); },
     // Somebody comes through this gate.
     near: (o, r = 1.3) => list.some((p) => !p.inside && far(p.o, o) < r),
     // The one the hero could talk to, if there is nothing else for his hand.

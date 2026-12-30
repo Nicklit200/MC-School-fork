@@ -51,6 +51,9 @@ import { createOrders } from "./orders.js";
 import { TINT, isBig as isHouse, under } from "./halls.js";
 import { stir } from "./hallview.js";
 import * as works from "./works.js";
+import * as labor from "./labor.js";
+import { HIGH, createToil } from "./toil.js";
+import { PLANS, knows as drawn, seek } from "./prints.js";
 import { createKinds, recruits } from "./kinds.js";
 import { createCars, spot as beside2 } from "./cars.js";
 import { car, twin } from "./car.js";
@@ -319,7 +322,7 @@ function float(at, text, cls = "") {
   el.textContent = text;
   floats.append(el);
   const same = live.filter((l) => l.at === at && l.t < 0.45).length;
-  live.push({ el, at, x: at.x, z: at.z, t: 0, y: (at.spec ? 2.1 * at.spec.size : 1.5) + same * 0.42 + (at === s ? 0 : foot(at)) });
+  live.push({ el, at, x: at.x, z: at.z, t: 0, y: (at.spec ? 2.1 * at.spec.size : at.high || 1.5) + same * 0.42 + (at === s ? 0 : foot(at)) });
 }
 let toastTimer;
 function say(text, ms = 2300) {
@@ -590,7 +593,7 @@ function arrive(i) {
   // Back home the outing is over, and what he brought lies on the shelves.
   if (!i) s.risen = false;
   const got = i || !s.count["open:chest"] ? null : { ...unload(s), from: homeMade() };
-  if (tow && got) got.from.unshift([FOLK.mechanic.name, "притащил «Гром» на тросе, нужна сталь"]);
+  if (tow && got) got.from.unshift({ who: FOLK.mechanic.name, things: [], more: "притащил «Гром» на тросе, нужна сталь", lack: [] });
   if (got?.lack.length && s.news) s.news.full = true;
   regrow(s, i);
   load(true);
@@ -625,8 +628,15 @@ function smell() {
 }
 // What was made at home while he was away: [whose, things in words].
 function homeMade() {
-  const words = (list) => list.map(([k, n]) => ITEMS[k].name.toLowerCase() + (n > 1 ? ", " + n : "")).join("; "), got = income(s);
-  return [...town.home(), ...orders.told(), ...presents(s).map(([who, k, n]) => [FOLK[who].name, words([[k, n]])]), ...[["mine", "Из шахты"], ["pump", "Насос"]].filter(([id]) => got[id]).map(([id, name]) => [name, words(Object.entries(got[id]))])].filter(Boolean);
+  const got = income(s), all = [];
+  // One line for each of them, whatever he has made and why.
+  const add = ({ who, things = [], more = "", lack = [] }) => {
+    const e = all.find((v) => v.who === who) || all[all.push({ who, things: [], more: "", lack: [] }) - 1];
+    for (const [k, n] of things) { const o = e.things.find((v) => v[0] === k); if (o) o[1] += n; else e.things.push([k, n]); }
+    if (more) Object.assign(e, { more, lack });
+  };
+  for (const v of [...town.home(), ...orders.told(), ...presents(s).map(([who, k, n]) => ({ who: FOLK[who].name, things: [[k, n]] })), ...[["mine", "Шахта"], ["pump", "Насос"]].filter(([id]) => got[id]).map(([id, who]) => ({ who, things: Object.entries(got[id]) }))]) if (v) add(Array.isArray(v) ? { who: v[0], more: v[1] } : v);
+  return all;
 }
 // What came home with him, on a card that goes away by itself. first: the shelves are new to him.
 function brought({ moved, lack, from = [] }, first) {
@@ -1272,7 +1282,10 @@ function nearest() {
 }
 // wish: he has pressed the hand button while his arm was still in a blow. It counts for a moment.
 let wish = 0;
-function use(o) {
+// own: he wants to look into the window of a station, not to go on with what he has begun there.
+function use(o, own) {
+  // While he works at a station the hand means its window.
+  if (!o && job?.craft && !paused) { if (job.t < 0.5) return; const at = job.o; job = null; return use(at, true); }
   if (!o && swing > 0 && !paused && !placing && !job) wish = 0.7;
   if (paused || placing || job || swing > 0) return;
   wish = 0;
@@ -1285,6 +1298,7 @@ function use(o) {
   if (o.deed) return circuit.use(o);
   if (o.t === "door") return force(o);
   if (o.t === "patrol") return void (job = patrol.use() || null);
+  if (!own && !s.zone && labor.waits(s, o.t)) return toilAt(o);
   if (o.piece) return void (job = { o, t: 0, long: 2.2, sound: "rummage", loud: 4, word: LIE[o.piece].busy, done: () => parts.lift(o) });
   if (o.t === "find") return search(o);
   if (o.t === "corpse" || o.store || o.loot) return openStore(o);
@@ -1512,6 +1526,7 @@ const JUNK = { tuber: [0xe0b070, 0x5fa84c], kale: [0xc6e59a, 0x5fae86], titan: [
 function work(dt) {
   const { o } = job, n = o.node;
   job.t += dt;
+  if (job.craft) return craftsman(dt);
   if (o.sill) facing = den.site.face ?? Math.PI;
   if (job.motor && power.work(o, job.motor)) job.t += dt;
   if (job.rest) {
@@ -1629,7 +1644,58 @@ function heal() {
   cd = 0.7;
   consume(...at);
 }
-// Everything is made at once. times: how many of them.
+// ---------- his own work at a station, see labor.js ----------
+// He goes on with what lies there. When he is too far away he walks there first.
+function toilAt(o) {
+  const q = labor.mineOf(s, o.t);
+  if (!q) return;
+  if (hunted(6)) return fail("Сначала отбейтесь от зомби");
+  if (gap(o) > reachOf(o)) { setAuto(false); return walkTo(o, o); }
+  const at = o.desk || o;
+  facing = Math.atan2(at.x - s.x, at.z - s.z);
+  job = { o, t: 0, craft: true, k: q.k, word: labor.doing(o.t, q.k) };
+}
+// So long as he stands there. When it is done, or when there is no room for it, he stops.
+function craftsman(dt) {
+  const { o } = job, { got, end } = labor.toil(s, o.t, dt);
+  for (const v of got) gained(o.t, o, v);
+  if (!end) return;
+  if (job?.o === o) job = null;
+  if (end === "full") return play("full"), say(nowhere());
+  if (end === "short") return fail("Материал кончился");
+  play("craft");
+  changed();
+}
+// The fire of furnace and stove goes on alone, as long as he is at home.
+function burn(dt) {
+  for (const t of labor.fires(s)) {
+    const o = standing(t), was = labor.mineOf(s, t).full, { got, end } = labor.toil(s, t, dt);
+    if (o) o.hot = clock + 0.5;
+    for (const v of got) gained(t, o, v);
+    if (end === "full" && was === undefined) say(nowhere());
+    if (end && end !== "full") changed();
+  }
+}
+// One piece is ready. It flies up over the station, and an open window tells it by itself.
+function gained(t, o, { k, n, home }) {
+  if (panel.mode) panel.ready(k, n, home); else if (o && dist(o) < 14) { const at = o.desk || o; float({ x: at.x, z: at.z, high: (HIGH[o.t] || 1.9) + 0.75 }, "+" + n + " " + ITEMS[k].name, "good"); }
+  if (!o || dist(o) < 14) play(labor.isFire(t) ? (t === "stove" ? "fire" : "smelt") : "pick", 0.8);
+  gainXp(taught(k, n));
+  event("craft:" + k, n);
+  changed();
+}
+// From the window of a station: so many more of it, or on with what lies there. Over the fire it burns before his eyes, with
+// his hands he works outside, where one can see him.
+function toil(t, k, n) {
+  if (k && !labor.start(s, t, k, n)) return play("full");
+  const o = standing(t);
+  if (labor.isFire(t)) { play(t === "stove" ? "fire" : "smelt"); return changed(); }
+  panel.close();
+  changed();
+  if (o) toilAt(o);
+}
+const toils = createToil({ s, play, burst, station: (t) => standing(t), dist: (o) => dist(o), art: (k) => panel.art(k), floor: () => floorY, get facing() { return facing; }, panes: () => panes, top: () => ($("settle").hidden ? null : $("settle").getBoundingClientRect()), spot(x, y, z) { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; } });
+// One piece is ready that takes no time at a station: made by hand, or put together on the table. times: how many of them.
 function craft(k, times = 1) {
   const r = RECIPES[k];
   if (hasOne(s, k)) { play("full"); return say(ITEMS[k].name + (sumOf(s.bag, k) ? " у вас уже есть" : s.gear.knife?.k === k ? " уже на поясе" : " уже лежит на складе")); }
@@ -1834,7 +1900,7 @@ const life = createLife({
 // What the people of the settlement eat and how they feel about it, see village.js and settle.js.
 // Orders in the big buildings, see orders.js.
 const orders = createOrders({
-  s, views, play, say, get world() { return world; }, float: (at, text) => dist(at) < 14 && float(at, text), open: (id, o) => (id === "field" ? plots.open() : panel.open(id, o)), hurry: (k) => life.hurry(k),
+  s, views, play, say, get world() { return world; }, float: (at, text) => dist(at) < 14 && float(at, text), open: (id, o) => (id === "field" ? plots.open() : panel.open(id, o)), hurry: (k) => life.hurry(k), station: (t) => standing(t),
   // Over his head if the hero can hear him.
   tell(k, text) { const p = life.list.find((v) => v.k === k); if (!text || !p || p.inside || dist(p.o) > 9) return false; bubble.say(p.o, text, 0, true); return true; },
 });
@@ -1847,7 +1913,15 @@ const panel = createPanel({
   views, settle: town, plots, orders, garage: (what) => garage(what), get trade() { return circuit.trade; },
   // A big place starts to load as soon as it is picked on the map.
   warm: (i) => prepare(i, sharp()).catch(() => {}),
-  s, icon, figure: setFigure, say, changed, consume, begin: () => current(s)?.say && speak(current(s).say), craft, roast, place, travel,
+  s, icon, figure: setFigure, say, changed, consume, begin: () => current(s)?.say && speak(current(s).say), craft, toil, roast, place, travel,
+  // The world stands still while a window is open. The fire and the masters go on, as long as nobody is after him.
+  flow(dt) {
+    if (s.zone || s.wave || combat > 0 || hunted(14)) return false;
+    s.time += dt;
+    burn(dt);
+    if ((incomeAt -= dt) < 0) { mastered(works.work(s)); incomeAt = 0.5; }
+    return true;
+  },
   improve,
   // The old house gets better: whoever stands in it sees it at once.
   strengthen() { if (s.zone || s.wave || !raise(s, s.home)) return play("full"); changed(); panel.close(true); raising.start(); }, demolish(b) { const o = world.objects.find((v) => v.built === b), no = scrap(world, s, o); if (no) return fail(no); play("crumble"); burst(b.x, 0.8, b.z, [0xb98a5c, 0x8f6843], 14, 1.2, 0.14); save(); },
@@ -2434,16 +2508,24 @@ function survey() {
 // shelves counts wherever he is.
 function want(k, build, times = 1) {
   const up = build === "up", r = up ? { ...nextLevel(built(s, k)), at: k } : (build ? BUILDS : RECIPES)[k], spot = up ? k : madeAt(k);
+  // First somebody has to know how it is built.
+  if (!up && !build && !drawn(s, k)) return { zone: PLANS[k].from.find((z) => ZONES[z] && !lockOf(s, z)) ?? PLANS[k].from[0], tip: seek(k) };
   if (!up && !staffed(s, r)) return want(r.at, built(s, r.at) ? "up" : true);
-  const cost = fold(r.cost, times), need = Object.keys(lacking(s, cost)), from = need.map(sourceOf);
+  // What is on its way already, by order or over his fire, nobody has to fetch once more.
+  const made = works.due(s), home = { ...s, zone: 0 }, cost = fold(r.cost, times), need = Object.keys(lacking(s, cost, Object.fromEntries(Object.entries(made).map(([q, v]) => [q, count(home, q) + v.n])))), from = need.map(sourceOf);
   // What this place has comes first, then what has grown again by now.
   if (need.length) { const i = [isHere, (v) => !dry(v), () => true].map((fits) => from.findIndex(fits)).find((v) => v >= 0); return { src: from[i], k: need[i] }; }
-  const [part] = missing({ ...s, zone: 0 }, cost);
+  const short = missing(home, cost), part = short.find(([q, n]) => !(made[q]?.n >= n));
   if (part) return want(part[0], false, Math.ceil(part[1] / (RECIPES[part[0]].n || 1)));
+  if (short.length) return coming(short[0][0], made[short[0][0]]);
   // By hand he makes it on the spot, if he has all of it with him.
   if (s.zone && (build || r.at || missing(s, cost).length)) return { zone: 0 };
   return spot === "items" || spot === "build" ? { button: spot === "build" ? "build" : "craft", k } : { at: spot === "house" ? world.objects.find((o) => o.t === "board") : standing(spot), k: up ? "up" : k, n: times };
 }
+// Somebody makes it already, or it lies over his own fire, and that burns only while he is at home.
+const coming = (k, { who, t, sec }) => ({ ...(who || !s.zone ? {} : { zone: 0 }), tip: (who ? FOLK[who].name + " делает: " : t === "stove" ? "На плите: " : "В печи: ") + ITEMS[k].name.toLowerCase() + ", ещё " + (who ? works.span(sec) : labor.secs(labor.rest(labor.mineOf(s, t)))) });
+// So many as the task still asks for are being made.
+const making = (task) => { const [a, k] = (task.key || "").split(":"), q = a === "craft" ? works.due(s)[k] : null; return q && q.n >= task.n - progress(s, task) ? coming(k, q) : null; };
 // The station where something is made, or the big building that has taken its place.
 const standing = (t) => { const kind = built(s, t)?.t || t; return world.objects.find((o) => o.t === kind); };
 // Which of the two task lists the marker follows.
@@ -2488,12 +2570,14 @@ function unarmed() {
 // All shelves are the same storehouse: the nearest one will do.
 const shelves = () => world.objects.filter((o) => o.store === "chest").reduce((a, o) => (!a || dist(o) < dist(a) ? o : a), null);
 function target() {
-  const open = current(s)?.tasks.filter((t) => progress(s, t) < t.n) || [], task = sideways() ? errand(s) : open[0];
+  const open = current(s)?.tasks.filter((t) => progress(s, t) < t.n) || [], task = sideways() ? errand(s) : open.find((t) => !making(t)) || open[0];
   if (!task) return {};
+  const soon = making(task);
+  if (soon) return soon;
   let [g, z] = task.goal.split(":");
   if (g === "bag") return { button: "pack" };
-  // The first order: to the next big building with a master in it.
-  if (g === "hall") return s.zone ? { zone: 0 } : { at: world.objects.filter((o) => works.isHall(o.t)).sort((a, b) => dist(a) - dist(b))[0], tip: "Закажите мастеру вещь: он сделает её, пока вас нет" };
+  // The first order: to the station of whoever could make this, or to the next big building.
+  if (g === "hall") return s.zone ? { zone: 0 } : { at: z ? standing(works.standOf(s, z)) : world.objects.filter((o) => works.isHall(o.t)).sort((a, b) => dist(a) - dist(b))[0], ...(z ? { k: z, n: 10 } : {}), tip: "Выберите, сколько сделать, и нажмите «Заказать»" };
   if (g === "skill") return { button: "skills" };
   if (task.goal === "build:bike") return toBike();
   if (g === "craft" || g === "build" || g === "up") {
@@ -2812,6 +2896,7 @@ function update(dt) {
   cars.step(dt);
   if (paused) return;
   if ((incomeAt -= dt) < 0) { earned(); incomeAt = Math.min(2, until(s) + 0.05); }
+  burn(dt);
   for (const q of later.splice(0)) if ((q.t -= dt) > 0) later.push(q); else q.then();
   cd -= dt;
   combat -= dt;
@@ -2833,7 +2918,7 @@ function update(dt) {
     swing -= dt;
     if (!struck && swing < swingLen * 0.52) { struck = true; if (swingAt?.node) chop(swingAt); else strike(); }
     if (swing <= 0 && !(job && job.o.node?.tool)) hold(inHand());
-  } else if (!job) hold(inHand());
+  } else if (!job) hold(inHand()); else if (job.craft) hold(null);
   if (ducking > 0 && (ducking -= dt) <= 0) setSneak(true);
   if ((eager -= dt) > 0 && !roll && winded <= 0) { eager = 0; dive(); }
   if (roll) tumble(dt); else moveHero(dt);
@@ -2855,11 +2940,12 @@ function update(dt) {
     if ((tideAt -= dt) < 0 && !hunt) { tideAt = 0.4; hunt = world.chase({ x: s.x, z: s.z, l: s.l || 0 }); tide ||= hunt.maps; }
     if (hunt?.work(dt * (foes.some((f) => f.alert && !hidden(f)) ? 170 : 50))) { tide = hunt.maps; hunt = null; }
   }
-  crouch += ((sneaking || (job && !job.o.node?.tool) ? 1 : 0) - crouch) * Math.min(1, dt * 11);
+  crouch += ((sneaking || (job && !job.craft && !job.o.node?.tool) ? 1 : 0) - crouch) * Math.min(1, dt * 11);
   const toil = job && !way && ["pry", "grind"].includes(job.sound);
   if (toil) hold(job.sound === "pry" ? "crowbar" : "cutter");
-  pose(hero, { phase, move: hero.move, crouch: job?.rest ? 1 : toil ? 0.12 : job && !job.o.node?.tool ? Math.max(crouch, 0.4) * 1.05 : crouch, act: swing > 0 ? 1 - swing / swingLen : toil && job.sound === "pry" ? 0.3 + Math.sin(clock * 7) * 0.16 : 0, idle: clock, aim: toil && job.sound === "grind" ? 1 + Math.random() * 0.12 : gunAt > 0 && swing <= 0 && !job ? 1 + recoil : 0, chop: !!s.gear.weapon || !!swingAt?.node });
+  pose(hero, { phase, move: hero.move, crouch: job?.rest ? 1 : toil ? 0.12 : job && !job.craft && !job.o.node?.tool ? Math.max(crouch, 0.4) * 1.05 : crouch, act: swing > 0 ? 1 - swing / swingLen : toil && job.sound === "pry" ? 0.3 + Math.sin(clock * 7) * 0.16 : 0, idle: clock, aim: toil && job.sound === "grind" ? 1 + Math.random() * 0.12 : gunAt > 0 && swing <= 0 && !job ? 1 + recoil : 0, chop: !!s.gear.weapon || !!swingAt?.node });
   power.brace(hero, held?.k, held?.m, { step: phase, move: hero.move, crouch });
+  toils.pose(hero, job?.craft && !way ? job : null, dt);
   floorY += (foot(s) - floorY) * Math.min(1, dt * 14);
   hero.g.position.set(s.x, floorY, s.z);
   // He rests on the sofa, not in front of it.
@@ -3002,8 +3088,10 @@ function animate(dt) {
     if (o.t === "garage" || o.t === "carbay") workshop.live(o, paused ? 0 : dt, life.list);
     if (isHouse(o.t)) halls(o, paused ? 0 : dt);
     if (o.t === "gate") { const leaf = o.g.userData.leaf, open = dist(o) < 1.5 || life.near(o) ? -1.45 : 0; if (leaf) leaf.rotation.y += (open - leaf.rotation.y) * Math.min(1, dt * 9); }
+    // Something cooks on the stove.
+    if (o.t === "stove" && (o.hot > clock || works.active(s, o.t)) && dist(o) < 12 && (o.steam = (o.steam || 0) - dt) < 0) { o.steam = 0.45; puffs.add(o.x + (Math.random() - 0.5) * 0.4, 1.15, o.z + (Math.random() - 0.5) * 0.3, 0xf0f2ec, 0.8, 1.4); }
     if (o.t === "furnace") {
-      const hot = o.hot > clock;
+      const hot = o.hot > clock || works.active(s, o.t);
       o.flame ??= o.g.add(new T.Sprite(flames[0].material.clone())).children.at(-1);
       o.flame.visible = !!hot;
       o.flame.position.set(0, 0.55, 0.72);
@@ -3046,6 +3134,7 @@ function animate(dt) {
   glints(world.objects, clock, dist);
   puffs.move(dt);
   life.show(dt, placing, clock);
+  toils.show(dt, !placing && !moment.on, job?.craft ? job : null);
   for (let i = live.length - 1; i >= 0; i--) {
     const l = live[i];
     l.t += dt;
@@ -3083,6 +3172,7 @@ function loop(now) {
   if (runner) return runner.frame(Math.min(0.1, real));
   if (panel.mode) {
     if (figure) drawFigure(dt);
+    panel.tick(dt);
     return;
   }
   // In the moment of the first heavy blow everything is slow, he himself as well.

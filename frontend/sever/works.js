@@ -12,6 +12,7 @@ import { GLAD, idle, moodOf, souls } from "./village.js";
 import { shotsOf, isGun } from "./guns.js";
 import { isFire, all as mines, sane as sound, shelve, batch } from "./labor.js";
 import { TIMES, learned } from "./table.js";
+import { knows, seek } from "./prints.js";
 
 // ---------- the numbers ----------
 // So many have to live here, and so far the border of the yard lies then: a third more room than before.
@@ -26,7 +27,7 @@ export const LESS = 0.8, SLOW = 2, SWIFT = 1.2, ROW = 3, MOST = 60, STOCK = 20;
 const SEC = {
   plank: 2.5, birchplank: 2.5, oakplank: 4, mapleplank: 4, beam: 18, chainsaw: 60,
   ingot: 4, copperbar: 4, steel: 10, titanbar: 10, spring: 7, tube: 14, receiver: 18, plate: 7, disc: 10, armorplate: 18,
-  machete: 20, crowbar: 16, vest: 30, helmet: 30, armor: 90, pads: 30, berets: 25, bigpack: 30, cutter: 45, titanpick: 30, blade: 45,
+  machete: 20, crowbar: 16, vest: 30, helmet: 30, armor: 90, pads: 30, berets: 25, bigpack: 30, cutter: 45,
   powder: 5, pistol: 60, shotgun: 90, rifle: 90, crossbow: 90, smg: 120, minigun: 240, section: 18, titanarmor: 180, cararmor: 180,
   wrench: 20, fuel: 10,
   skewer: 7, omelet: 7, broth: 8, ragout: 10, porridge: 10, soup: 12, pie: 15,
@@ -130,12 +131,15 @@ export function plan(s, k, n) { const t = standOf(s, k), { sec, lack } = piece(s
 const who = (x) => WHO[x] || x, NONE = { jobs: [] };
 export const dutyOf = (s, x) => s.orders?.[who(x)] || NONE;
 export const jobsOf = (s, x) => dutyOf(s, x).jobs;
+// Where the blueprint of a weapon has to be looked for, as long as he has not got it. Nothing for everything else.
+export const unknown = (s, k) => (knows(s, k) ? "" : seek(k));
 // What is taught by hand first: how often he has put this weapon together himself, and how often it takes.
-export const lesson = (s, k) => (isGun(k) && TIMES[k] && !learned(s, k) ? [s.hands?.[k] || 0, TIMES[k]] : null);
+export const lesson = (s, k) => (isGun(k) && knows(s, k) && TIMES[k] && !learned(s, k) ? [s.hands?.[k] || 0, TIMES[k]] : null);
 // Why it cannot be ordered now, or nothing.
 export function refuses(s, k, n = 1) {
   const t = standOf(s, k), r = RECIPES[k], home = lives(s, masterOf(t));
   if (!t) return "Это делают руками";
+  if (!knows(s, k)) return "Нужен чертёж";
   if (!stands(s, t)) return "Сначала " + BUILDS[t].name.toLowerCase();
   if (!home) return "Нужен " + FOLK[masterOf(t)].job;
   if (!able(s, k)) return r.lvl > 1 ? "Сначала улучшите: " + BUILDS[t].name.toLowerCase() : "Этого здесь пока не делают";

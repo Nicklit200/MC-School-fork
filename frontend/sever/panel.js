@@ -19,8 +19,8 @@ import * as bay from "./bayview.js";
 import * as car from "./gromview.js";
 import { addTrunk, berthOf } from "./bay.js";
 import { partIn, where as lying } from "./wheels.js";
-import { DAY, EATS, TOWN } from "./village.js";
-import { WHO, isHall } from "./works.js";
+import { DAY, EATS } from "./village.js";
+import { CROWD, MOST, WHO, isHall, unknown } from "./works.js";
 import * as labor from "./labor.js";
 
 // What lies at home by its use: the round buttons beside the shelves.
@@ -144,8 +144,7 @@ export function createPanel(g) {
   // Who and what the next level takes, with the button.
   function takes(next, b) {
     const who = FOLK[next.who], home = lives(s, next.who), need = (ok, text) => '<li class="' + (ok ? "ok" : "") + '">' + glyph(ok ? "check" : "lock") + text + "</li>";
-    return '<ul class="needs">' + need(home, home ? who.name + ", " + who.job + ", живёт у вас" : "Нужен " + who.job + ". " + SEEK) +
-      (next.prints ? need(s.prints.length >= next.prints, "Части схемы: " + s.prints.length + " из " + next.prints) : "") + "</ul>" + mats(next.cost) + "<footer>" + btn(b === s.home ? "strengthen" : b?.t === "barn" ? "enlarge" : "raise", "Улучшить", "gold wide", !canRaise(s, b) || !!s.zone || !!s.wave) + "</footer>";
+    return '<ul class="needs">' + need(home, home ? who.name + ", " + who.job + ", живёт у вас" : "Нужен " + who.job + ". " + SEEK) + "</ul>" + mats(next.cost) + "<footer>" + btn(b === s.home ? "strengthen" : b?.t === "barn" ? "enlarge" : "raise", "Улучшить", "gold wide", !canRaise(s, b) || !!s.zone || !!s.wave) + "</footer>";
   }
   // The board with the plans, see plans.js.
   const homely = () => plans(s, { art, btn, mats, views: g.views });
@@ -172,7 +171,7 @@ export function createPanel(g) {
     if (tab === "carbay") { if (!car.RECIPES.includes(recipe)) recipe = "grom"; const n = car.able(s); return '<section class="recipes"><header>' + glyph("gears") + "<h2>" + STATION.carbay[1] + "</h2>" + (n ? "<span>можно: " + n + "</span>" : "") + '</header><div class="list">' + car.cards(s, recipe, art) + "</div></section>" + car.plan(s, recipe, { art, btn, mats, part }); }
     const garage = tab === "garage", extra = garage && bay.EXTRA.includes(recipe);
     if (!all[recipe] && !(recipe === "up" && next) && !extra) recipe = Object.keys(all)[0];
-    let cards = Object.entries(all).map(([k, v]) => { const n = able(k, v); return '<button data-op="recipe:' + k + '" class="card' + (k === recipe ? " on" : "") + (n ? " ready" : "") + (first(k) ? " up" : "") + '">' + art(k) + "<span>" + (BUILDS[k] || ITEMS[k]).name + "</span>" + (n ? "<em>" + (RECIPES[k] && many(k) ? n : glyph("check")) + "</em>" : "") + (RECIPES[k] ? g.orders.badge(k) : "") + (!staffed(s, v) ? "<u>" + glyph("lock") + (v.lvl > 1 ? "<b>" + v.lvl + "</b>" : "") + "</u>" : "") + "</button>"; }).join("");
+    let cards = Object.entries(all).map(([k, v]) => { const n = able(k, v), dark = RECIPES[k] && unknown(s, k); return '<button data-op="recipe:' + k + '" class="card' + (k === recipe ? " on" : "") + (n ? " ready" : "") + (first(k) ? " up" : "") + (dark ? " dark" : "") + '">' + art(k) + "<span>" + (BUILDS[k] || ITEMS[k]).name + "</span>" + (n ? "<em>" + (RECIPES[k] && many(k) ? n : glyph("check")) + "</em>" : "") + (RECIPES[k] ? g.orders.badge(k) : "") + (!staffed(s, v) || dark ? "<u>" + glyph("lock") + (!staffed(s, v) && v.lvl > 1 ? "<b>" + v.lvl + "</b>" : "") + "</u>" : "") + "</button>"; }).join("");
     if (garage) cards = bay.cards(s, recipe, art, cards);
     cards = (tab === "build" && nextLevel(s.home) ? '<button data-op="house" class="card up' + (canRaise(s, s.home) ? " ready" : "") + '">' + art("manor") + "<span>Крепкий дом</span></button>" : "") + (next ? '<button data-op="recipe:up" class="card up' + (recipe === "up" ? " on" : "") + (canRaise(s, bench) ? " ready" : "") + '">' + art(tab) + "<span>Улучшить до " + (levelOf(s, tab) + 1) + " уровня</span></button>" : "") + cards;
     const can = Object.entries(all).filter(([k, v]) => able(k, v)).length + (garage ? bay.ready(s) : 0);
@@ -330,7 +329,7 @@ export function createPanel(g) {
     return '<section class="creator"><div class="sex">' + btn("sex:0", "Мужчина", look.sex ? "" : "on") + btn("sex:1", "Женщина", look.sex ? "on" : "") + '</div><div class="side">' + row("skin", "Цвет кожи", "hand", LOOKS.skin.length) + row("tone", "Цвет волос", "brush", LOOKS.tone.length) + '</div><div class="figure"></div><div class="side">' + row("hair", "Причёска", "hair", LOOKS.hair.length) + (look.sex ? "" : row("beard", "Борода", "beard", LOOKS.beard.length)) + '</div><div class="sign"><input id="nick" maxlength="14" aria-label="Имя героя" value="' + cap(look.name) + '" />' + btn("accept", "Принять", "gold") + "</div></section>";
   }
   HELP.splice(1, 0, ["Толпа в тумане", "Кто стоит спиной, вас ещё не заметил. Кто поднял руки, идёт к вам. В последний миг он уже не свернёт: тогда и уходите в сторону. Бегуна слышно раньше, чем видно. В траве могут ползти и лежать. О бревно можно споткнуться, а за стогом могут ждать. Убитые идут в счёт дороги, только если вы добрались до конца. На велосипеде всё быстрее: догоняют и сбоку, а руль слушается не сразу"]);
-  HELP.unshift(["Большие здания", "Когда у вас живут " + CROWD + " человек, двор становится посёлком: места больше, и в окне стройки появляются большой склад, плавильня, кузница и лесопилка. Каждое здание встаёт вместо старых полок и станков. Их разберут сами, материал вернётся целиком, вещи и уровни останутся. Старые станки никто не заставляет менять"], ["Заказы", "В плавильне, кузнице и на лесопилке вещь можно сделать сразу, как раньше, или заказать мастеру. Заказ дешевле на пятую часть, и делают его, пока вас нет: до трёх заказов подряд, до " + MOST + " штук в каждом. Материалы мастер берёт со склада сам, готовое кладёт туда же. Бронеплиты, балки, стальной забор и титановую броню делают только на заказ. Кто чем занят и чего не хватает, видно в окне «Посёлок», на странице «Работа»"]);
+  HELP.unshift(["Большие здания", "Когда у вас живут " + CROWD + " человек, двор становится посёлком: места больше, и в окне стройки появляются большой склад, плавильня, кузница и лесопилка. Каждое здание встаёт вместо старых полок и станков. Их разберут сами, материал вернётся целиком, вещи и уровни останутся. Старые станки никто не заставляет менять"], ["Заказы", "Каждый, кто живёт у вас, берёт заказы на своём станке: плотник пилит, шахтёр плавит, оружейник куёт, Галина готовит, механик возится в гараже. Скажите только, сколько нужно: до трёх заказов подряд, до " + MOST + " штук в каждом. Мастер работает и тогда, когда вас нет. Материалы он берёт со склада и из рюкзака, готовое кладёт на склад. Кнопка «Держать»: столько штук всегда будет лежать наготове. В больших зданиях посёлка заказ вдвое быстрее и на пятую часть дешевле. Оружие оружейник собирает тогда, когда вы сами собрали его пару раз. Кто чем занят и чего не хватает, видно в окне «Посёлок», на странице «Работа»"], ["Работа", "Руками вещь готова за пару секунд. За верстаком и столярным столом герой работает сам, пока стоит рядом. Отойдёте, и начатое подождёт: нажмите кнопку руки, и работа пойдёт дальше. В печи и на плите огонь работает один, но только пока вы дома"]);
   HELP.unshift(["Посёлок", "Каждый, кто живёт у вас, тоже ест: " + EATS + " еды в день, а день длится " + DAY / 60 + " минут игры. Еду они сами берут со склада, сначала ту, что проще. Вверху справа видно, сколько у вас людей, сколько еды и на сколько её хватит. Коснитесь этих чисел: там видно, кто чего хочет, и можно закрыть еду, которую нельзя брать. Довольные чаще делают подарки, голодные перестают работать, но никто не уходит"], ["Грядки и куры", "Грядку разбивают в окне стройки, до четырёх. Подойдите к ней и выберите, что посеять: картошка, капуста, кукуруза или тыква, одна штука на семена. Семена растут на Тихой ферме. Урожай созревает за день посёлка, растёт и без вас. Одному достаётся половина, с Галиной весь: она сама собирает и сеет снова. Зомби вытаптывают грядки, прячьте их за стенами. Курятник ставят там же: пять кур несут яйца, пока на складе есть кукуруза"], ["Общий котёл", "Собирается на верстаке. Горячее из котла нравится всем больше, чем еда из банки, и продуктов уходит меньше. Включите «Каждый день», и он будет варить сам"]);
   HELP.unshift(["Выжившие", "Дым, стук, гудки, голос в эфире или мигающий свет: где-то рядом живой человек. Освободите его и позовите к себе: к тропе вы прорвётесь вдвоём, он сражается рядом с вами. Если он упадёт, подойдите и нажмите кнопку с рукой. Скажете «Не сейчас», и он подождёт у своей двери. Дома покажите ему место для палатки. Подойдите к нему и нажмите кнопку с рукой, и он скажет, что ему нужно"]);
   HELP.unshift(["Велосипед", "До депо, фермы, больницы и городка пешком не дойти, туда едут на велосипеде. Два колеса и цепь очень редко попадаются в ящиках Соснового бора и карьера, а иногда в траве ржавеет старый велосипед или тележка. Собирают его на верстаке. Он стоит дома и ждёт у границы, когда вы на нём приехали. В багажнике 15 ячеек"]);
@@ -339,7 +338,7 @@ export function createPanel(g) {
   HELP.unshift(["Мотоцикл", "Он вдвое вместительнее велосипеда и намного быстрее. Одна канистра бензина уходит на всю вылазку, туда и обратно. Где дорога уже свободна, бензин не тратится. Канистры попадаются в багажниках, в гаражах и в ящиках депо. Перед дальней дорогой в окне сборов выберите, на чём ехать. В тумане мотоцикл сбивает мелких зомби, но каждый удар отнимает немного здоровья. Громилу и дерево объезжайте: вылетите из седла"]);
   HELP.unshift(["«Гром»", "Постройте автобокс и закатите туда машину со двора: держите кнопку руки и ведите. Ей нужны шесть деталей, они лежат в карьере, депо, на ферме, в городке и в больнице, а для двигателя ещё и схема. Ставят их у самой машины, в любом порядке, когда гараж 3 уровня и механик живёт у вас. На поездку сквозь туман уходят две канистры, зато мест 60. В тумане машина давит мелких, а громилы, деревья и камни мнут железо. Если она заглохнет, дальше вы бежите сами, а механик привезёт её домой. Чинят её сталью. Там же вешают таран, броню и всё остальное"]);
   HELP.unshift(["Сборы", "Перед каждой вылазкой слева лежит всё, что есть дома, по классам: лучшее первым, а число показывает выстрелы, запас прочности или сколько штук. Одно касание берёт вещь, справа касание возвращает её домой. Коснитесь пустого места, и слева останется только то, что туда подходит. Нож нужен только в тумане: он спасёт от захвата один раз"]);
-  HELP.unshift(["Кувырок", "Быстро нажмите «Пригнуться» два раза (X или Ctrl): герой катится туда, куда тянет джойстик, и удар проходит мимо. Когда враг замахивается, вокруг него растёт красный круг. Успейте, пока он не заполнился. Кувырок стоит немного воды и еды: сейчас %WATER и %FOOD. Без сил не получится, поэтому ешьте и пейте. Полторы секунды после кувырка герой не приседает, чтобы лишнее нажатие не мешало в бою"], ["Склад", "Всё, что вы приносите домой, само ложится на полки. То, что вы взяли с собой из дома, остаётся в рюкзаке. По полкам видно, сколько занято. Подойдите к любой: круглые кнопки покажут только материалы, оружие, еду или одежду. Чтобы взять вещь, коснитесь её дважды или перетащите. Нет места: поставьте ещё полку"], ["Костёр", "Подойдите и нажмите кнопку с огнём. Нужно сырое мясо и любое бревно, одного хватает на три куска. Мясо готово сразу. Жареное сытно и лечит, от сырого плохо"]);
+  HELP.unshift(["Кувырок", "Быстро нажмите «Пригнуться» два раза (X или Ctrl): герой катится туда, куда тянет джойстик, и удар проходит мимо. Когда враг замахивается, вокруг него растёт красный круг. Успейте, пока он не заполнился. Кувырок стоит немного воды и еды: сейчас %WATER и %FOOD. Без сил не получится, поэтому ешьте и пейте. Полторы секунды после кувырка герой не приседает, чтобы лишнее нажатие не мешало в бою"], ["Склад", "Всё, что вы приносите домой, само ложится на полки. То, что вы взяли с собой из дома, остаётся в рюкзаке. По полкам видно, сколько занято. Подойдите к любой: круглые кнопки покажут только материалы, оружие, еду или одежду. Чтобы взять вещь, коснитесь её дважды или перетащите. Нет места: поставьте ещё полку"], ["Костёр", "Подойдите и нажмите кнопку с огнём. Нужно сырое мясо и любое бревно, одного хватает на три куска. Жареное сытно и лечит, от сырого плохо"]);
   function dialog() {
     const d = store;
     // list: several short pieces of news, each with its sign.
@@ -360,14 +359,14 @@ export function createPanel(g) {
     if (!b) return;
     b.disabled = false;
     b.classList.add("busy");
-    if (h.op.startsWith("kit")) b.insertAdjacentHTML("afterbegin", '<i class="fill"></i>');
-    else b.innerHTML = '<i class="fill"></i><span>' + (h.k === "roast" ? "Жарю" : h.k === "trunk" ? "Собираю" : "Делаю") + (h.n > 1 && h.k !== "roast" ? ": " + (h.done + 1) + " из " + h.n : "") + "<small>стоп</small></span>";
+    if (h.op.startsWith("kit")) b.insertAdjacentHTML("afterbegin", '<i class="flow"></i>');
+    else b.innerHTML = '<i class="flow"></i><span>' + (h.k === "roast" ? "Жарю" : h.k === "trunk" ? "Собираю" : "Делаю") + (h.n > 1 && h.k !== "roast" ? ": " + (h.done + 1) + " из " + h.n : "") + "<small>стоп</small></span>";
   }
   function work(dt) {
     const h = hand;
     h.t += dt;
     if ((knock -= dt) < 0) { knock = 0.55; play(SOFT[h.k] || "nail", 0.35); }
-    const fill = root.querySelector(".busy .fill");
+    const fill = root.querySelector(".busy .flow");
     if (fill) fill.style.width = Math.min(100, (100 * h.t) / h.all).toFixed(1) + "%";
     // The window is not drawn anew under a finger.
     if (h.t < h.all || pressed) return;
@@ -792,7 +791,8 @@ export function createPanel(g) {
     play("open");
     hang(mine, long);
   }
-  // extra: what was made at home meanwhile, and by whom. title: if it has not been brought by him.
+  // extra: what was made at home meanwhile, one line for everybody: { who, things: [what, how many], more: in words, lack }. title: if
+  // it has not been brought by him.
   function brought(moved, first, lack = [], extra = [], title = "Принесли на склад") {
     card?.remove();
     const mine = document.createElement("div"), side = (id, k) => document.getElementById(id)?.getBoundingClientRect()[k] || 0, em = parseFloat(getComputedStyle(document.body).fontSize) || 14;
@@ -800,9 +800,11 @@ export function createPanel(g) {
     const list = [...moved].sort(([a], [b]) => (ITEMS[a].max || 1) - (ITEMS[b].max || 1)), shown = list.length > fits ? list.slice(0, fits - 1) : list;
     mine.className = "brought";
     if (room > 0) Object.assign(mine.style, { left: from + room / 2 + "px", maxWidth: room + "px" });
-    mine.innerHTML = "<h3>" + (first ? "Теперь это ваш склад" : moved.length ? title : lack.length ? "Склад полон" : extra.some(([who]) => who !== TOWN) ? "На складе прибавилось" : "Пока вас не было") + '</h3><div style="--row:' + Math.min(row, list.length) + '">' + shown.map(([k, n], i) => '<i style="--i:' + i + '">' + art(k) + "<b>+" + n + "</b></i>").join("") + (shown.length < list.length ? '<i class="rest" style="--i:' + shown.length + '">ещё<b>' + (list.length - shown.length) + "</b></i>" : "") + "</div>" +
+    mine.innerHTML = "<h3>" + (first ? "Теперь это ваш склад" : moved.length ? title : lack.length ? "Склад полон" : extra.some((v) => v.things.length) ? "На складе прибавилось" : "Пока вас не было") + '</h3><div style="--row:' + Math.min(row, list.length) + '">' + shown.map(([k, n], i) => '<i style="--i:' + i + '">' + art(k) + "<b>+" + n + "</b></i>").join("") + (shown.length < list.length ? '<i class="rest" style="--i:' + shown.length + '">ещё<b>' + (list.length - shown.length) + "</b></i>" : "") + "</div>" +
       (lack.length ? "<p>" + (moved.length ? "Склад полон, часть вещей осталась " : "Всё осталось ") + where(lack) + ". " + wider(s) + ".</p>" : first ? "<p>Всё, что вы приносите домой, само ложится на полки.</p>" : "");
-    if (extra.length) mine.innerHTML += "<ul>" + extra.map(([who, what]) => "<li><b>" + who + ":</b> " + what + "</li>").join("") + "</ul>";
+    // Pictures with numbers: more than so many of one kind nobody looks at, and more than four lines would hang over the hero.
+    const goods = (list, n) => list.slice(0, n).map(([k, m]) => "<i>" + art(k) + "<b>" + m + "</b></i>").join("") + (list.length > n ? "<small>и ещё " + (list.length - n) + "</small>" : ""), told = [...extra].sort((a, b) => !!b.things.length - !!a.things.length).slice(0, 4);
+    if (extra.length) mine.innerHTML += '<ul class="deeds">' + told.map((v) => "<li><b>" + v.who + "</b><span>" + goods(v.things, 5) + (v.more ? "<small" + (v.lack.length ? ' class="lack">' : ">") + v.more + "</small>" + goods(v.lack, 2) : "") + "</span></li>").join("") + "</ul>";
     hang(mine, first || lack || extra.length ? 6500 : 3800 + 130 * shown.length);
   }
   // For the words beside the button with the hand: a station, and how many things can be made there now.

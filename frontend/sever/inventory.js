@@ -63,6 +63,8 @@ export function fresh() {
     sheath: null,
     // The campfire in the yard, see campfire.js: so many pieces the last log is still good for.
     fire: { t: "fire", heat: 0 },
+    // What lies on the stove, see labor.js, the orders of those who live here and what they keep ready by themselves, see works.js.
+    stove: { t: "stove" }, orders: {}, keep: {},
     // What was broken open and emptied in the big places, and the doors opened on this trip.
     places: {}, open: {},
     // The bicycle, see cycle.js: boxes without a part of it since the last one, what he was told of, the wreck of this trip, and
@@ -302,7 +304,7 @@ export const enough = (s, t) => { const { once, most } = BUILDS[t], n = s.built.
 // Stations keep their level in "grade", like walls do.
 export const levelOf = (s, t) => { const b = built(s, t); return (b?.grade || 0) + (b && b.t !== t && STANDS[t] ? STANDS[t][1] : 1); };
 export const nextLevel = (b) => LEVELS[b?.t]?.[b.grade || 0] || null;
-export const canRaise = (s, b) => { const n = nextLevel(b); return !!n && lives(s, n.who) && s.prints.length >= (n.prints || 0) && !missing(s, n.cost).length; };
+export const canRaise = (s, b) => { const n = nextLevel(b); return !!n && lives(s, n.who) && !missing(s, n.cost).length; };
 export function raise(s, b) {
   if (!canRaise(s, b)) return false;
   for (const [k, n] of Object.entries(nextLevel(b).cost)) take(s, k, n);

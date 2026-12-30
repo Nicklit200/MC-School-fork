@@ -57,6 +57,8 @@ const at = (t: string, more: object = {}) => ({ t, x: 0, z: 0, rot: 0, ...more }
 const of = (s: any, k: string) => inv.sumOf(s.chest, k) + inv.sumOf(s.closet, k)
 // Time passes in steps, as in the game.
 const pass = (s: any, sec: number, step = 2) => { const out: any[] = []; for (let t = 0; t < sec; t += step) { s.time += step; out.push(...works.work(s)) } return out }
+// What this one has to do.
+const jobs1 = (s: any, k = 'smelter') => works.dutyOf(s, k).jobs as any[]
 const again = (s: any) => inv.restore(JSON.stringify(s), null) as any
 const dice = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 const plain = (t: any) => String(t ?? '').replace(/\u00a0/g, ' ').replace(/\u2011/g, '-')
@@ -71,6 +73,9 @@ describe('Sever settlement: the big buildings', () => {
     expect(works.grown(s)).toBe(false)
     delete s.folk[ALL[4]].raw
     expect(works.grown(s)).toBe(true)
+    // Until he has ordered something for the first time he is told that he can, by whoever could do it.
+    expect(works.errand(s)).toMatchObject({ line: 'works', id: 'order', text: 'Заказать обед у Галины', goal: 'hall:broth' })
+    s.count['once:order'] = 1
     expect(works.errand(s)).toBeNull()
     works.found(s)
     expect([works.grown(s), s.town, again(s).town]).toEqual([false, { at: 5000 }, { at: 5000 }])
@@ -207,7 +212,7 @@ describe('Sever settlement: orders', () => {
     expect(of(s, 'ingot')).toBe(had.ingot)
     const got = pass(s, 14 * works.secOf('steel'))
     expect([had.ingot - of(s, 'ingot'), had.coal - of(s, 'coal'), of(s, 'steel') - had.steel]).toEqual([16, 16, 10])
-    expect([got.length, got.at(-1), s.built[1].jobs]).toEqual([10, { t: 'smeltery', k: 'steel', n: 1, all: true, sum: 10 }, []])
+    expect([got.length, got.at(-1), jobs1(s)]).toEqual([10, { t: 'smeltery', who: 'smelter', k: 'steel', n: 1, all: true, sum: 10 }, []])
     expect(s.count['craft:steel']).toBe(10)
   })
 
@@ -224,15 +229,21 @@ describe('Sever settlement: orders', () => {
 
   it('stand in a row of three, the same thing twice is one bigger order, and what is refused says why', () => {
     const s = game(RAW, { built: [at('barn'), at('smeltery')] })
-    expect(works.refuses(s, 'plank')).toMatch(/Сначала лесопилка/)
+    expect(works.refuses(s, 'plank')).toMatch(/Сначала столярный стол/)
     expect([works.order(s, 'steel', 10), works.order(s, 'steel', 5), works.order(s, 'steel', works.MOST + 1), works.order(s, 'steel', 0)]).toEqual([true, true, false, false])
     // What does not fit into the last one any more becomes an order of its own.
     expect([works.order(s, 'steel', works.MOST), works.order(s, 'spring', 2)]).toEqual([true, true])
     expect([works.order(s, 'tube', 1), works.refuses(s, 'tube'), works.order(s, 'spring', 3)]).toEqual([false, 'Уже три заказа, больше не взять', true])
-    expect(s.built[1].jobs.map((q: any) => [q.k, q.n])).toEqual([['steel', 15], ['steel', works.MOST], ['spring', 5]])
+    expect(jobs1(s).map((q: any) => [q.k, q.n])).toEqual([['steel', 15], ['steel', works.MOST], ['spring', 5]])
     // The minigun waits for its plan.
-    const g = game({}, { built: [at('smithy')] })
-    expect(works.refuses(g, 'minigun')).toMatch(/улучшите кузницу/)
+    const g = game({}, { built: [at('smithy')], hands: { pistol: 2, minigun: 1 } })
+    expect(works.refuses(g, 'minigun')).toBe('Нужен чертёж')
+    g.plans = { minigun: 1 }
+    expect(works.refuses(g, 'minigun')).toBe('Сначала улучшите: кузница')
+    // What he has not put together himself often enough the gunsmith cannot know.
+    expect([works.refuses(g, 'pistol'), works.lesson(g, 'pistol')]).toEqual(['', null])
+    g.hands = { pistol: 1 }
+    expect([works.refuses(g, 'pistol'), works.lesson(g, 'pistol'), works.order(g, 'pistol')]).toEqual(['Сначала соберите сами: 1 из 2', [1, 2], false])
     delete g.folk.gunsmith
     expect(works.refuses(g, 'pistol')).toMatch(/оружейник/)
   })
@@ -242,24 +253,24 @@ describe('Sever settlement: orders', () => {
     works.order(s, 'steel', 4)
     works.order(s, 'plate', 2)
     pass(s, 1.3 * works.secOf('steel'), 1)
-    expect([s.built[1].jobs[0].done, s.built[1].jobs[1].done]).toEqual([1, 0])
+    expect([jobs1(s)[0].done, jobs1(s)[1].done]).toEqual([1, 0])
     // The page is closed for a night: the clock of the game stands still.
     const next = again(s)
     expect(works.work(next)).toEqual([])
-    expect([next.built[1].jobs[0].done, next.time]).toEqual([1, s.time])
+    expect([jobs1(next)[0].done, next.time]).toEqual([1, s.time])
     // On an outing it goes on.
     next.zone = 2
     next.trips++
     const steel = of(next, 'steel')
     pass(next, 3.5 * works.secOf('steel'), 1)
-    expect([of(next, 'steel') - steel >= 3, next.built[1].jobs.length]).toEqual([true, 1])
+    expect([of(next, 'steel') - steel >= 3, jobs1(next).length]).toEqual([true, 1])
     // In one step or in many: the same.
     const a = game(RAW, { built: [at('barn'), at('smeltery')] }), b = JSON.parse(JSON.stringify(a))
     for (const q of [a, b]) { works.order(q, 'steel', 6); works.order(q, 'tube', 3) }
     pass(a, 9 * works.secOf('steel'))
     b.time += 9 * works.secOf('steel')
     works.work(b)
-    expect(b.built[1].jobs.map((q: any) => [q.k, q.done, Math.round(q.now?.t || 0)])).toEqual(a.built[1].jobs.map((q: any) => [q.k, q.done, Math.round(q.now?.t || 0)]))
+    expect(jobs1(b).map((q: any) => [q.k, q.done, Math.round(q.now?.t || 0)])).toEqual(jobs1(a).map((q: any) => [q.k, q.done, Math.round(q.now?.t || 0)]))
     expect([of(b, 'ingot'), of(b, 'steel')]).toEqual([of(a, 'ingot'), of(a, 'steel')])
     // Ten bars of steel are ready after one small outing, also when he only finds ore.
     expect(works.plan(game(RAW, { built: [at('smeltery')] }), 'steel', 10).sec).toBeLessThan(270)
@@ -281,9 +292,12 @@ describe('Sever settlement: orders', () => {
     lay(s, { titan: 4, coal: 4 })
     pass(s, 100)
     expect([of(s, 'titanbar'), works.stateOf(s, 'smeltery').free, works.alarm(s)]).toEqual([2, true, 'free'])
-    // Nobody is blamed before there is a settlement.
+    // Before there is a settlement nobody is reminded of somebody who has nothing to do, only of what is missing.
     delete s.town
     expect(works.alarm(s)).toBe('')
+    works.order(s, 'titanbar', 9)
+    pass(s, 200)
+    expect(works.alarm(s)).toBe('short')
   })
 
   it('go down to the raw things that are melted in the same house, and what is left over of a batch is his', () => {
@@ -292,7 +306,7 @@ describe('Sever settlement: orders', () => {
     works.order(s, 'steel', 10)
     pass(s, 900)
     // Sixteen bars of iron out of thirty two pieces of ore at most, with a fifth less for them as well.
-    expect([of(s, 'steel'), of(s, 'ingot'), s.built[1].jobs]).toEqual([10, 0, []])
+    expect([of(s, 'steel'), of(s, 'ingot'), jobs1(s)]).toEqual([10, 0, []])
     expect(60 - of(s, 'iron')).toBeLessThanOrEqual(32)
     // What another house makes has to be there.
     const g = game({ titanbar: 4, kevlar: 4, hide: 2, steel: 9 }, { built: [at('smithy'), at('smeltery')] })
@@ -312,7 +326,7 @@ describe('Sever settlement: orders', () => {
     s.zone = 1
     pass(s, 200)
     s.zone = 0
-    const b = s.built[0]
+    const b = works.dutyOf(s, 'smelter')
     expect([b.ready, works.stateOf(s, 'smeltery').full, b.jobs[0].done, works.alarm(s)]).toEqual([[{ k: 'plate', n: 1 }], true, 1, 'short'])
     expect(works.harvest(s)[0].slice(0, 2)).toEqual(['smelter', [['plate', 1]]])
     // A place is free: everything goes on.
@@ -322,12 +336,12 @@ describe('Sever settlement: orders', () => {
   })
 
   it('are taken back without a loss, and a house that is taken apart gives back what its master had in his hands', () => {
-    const s = game(RAW, { built: [at('barn'), at('smithy')] }), had = JSON.stringify(stock.tally(s.chest))
+    const s = game(RAW, { built: [at('barn'), at('smithy')], hands: { pistol: 2 } }), had = JSON.stringify(stock.tally(s.chest))
     works.order(s, 'pistol', 1)
     lay(s, RECIPES.pistol.cost)
     pass(s, 20)
     // He pays as an order costs, and gets back what the master took, not what it would have cost by hand.
-    expect(s.built[1].jobs[0].now.took).toEqual(works.price('pistol', 1))
+    expect(jobs1(s, 'gunsmith')[0].now.took).toEqual(works.price('pistol', 1))
     expect(works.cancel(s, 'smithy', 0)).toBe(true)
     const now = stock.tally(s.chest)
     for (const [k, n] of Object.entries(RECIPES.pistol.cost) as [string, number][]) now[k] -= n
@@ -335,14 +349,16 @@ describe('Sever settlement: orders', () => {
     expect(JSON.stringify(Object.entries(now).sort())).toBe(JSON.stringify(Object.entries(JSON.parse(had)).sort()))
     works.order(s, 'section', 3)
     pass(s, 10)
-    expect(works.held(s.built[1])).toEqual({ steel: 1, ingot: 1, bolts: 1 })
+    expect(jobs1(s, 'gunsmith')[0].now.took).toEqual({ steel: 1, ingot: 1, bolts: 1 })
     const world = createWorld(new Group(), s, true), o = world.objects.find((v: any) => v.t === 'smithy'), steel = of(s, 'steel')
     expect(yard.scrap(world, s, o)).toBe('')
-    expect(of(s, 'steel') - steel).toBe(1 + Math.ceil(BUILDS.smithy.cost.steel / 2))
+    // His station is gone, so he gives back what he had in his hands, and nothing more is ordered from it.
+    works.work(s)
+    expect([of(s, 'steel') - steel, jobs1(s, 'gunsmith')]).toEqual([1 + Math.ceil(BUILDS.smithy.cost.steel / 2), []])
   })
 
   it('go faster with happy masters and not at all with hungry ones', () => {
-    const time = (mood: number, hungry = 0) => { const s = game(RAW, { built: [at('barn'), at('smeltery')] }); village.live(s); s.village.mood = Object.fromEntries(ALL.map((k) => [k, mood])); s.village.hungry = hungry; works.order(s, 'steel', 5); let t = 0; for (; t < 400 && s.built[1].jobs.length; t++) { s.time++; works.work(s) } return t }
+    const time = (mood: number, hungry = 0) => { const s = game(RAW, { built: [at('barn'), at('smeltery')] }); village.live(s); s.village.mood = Object.fromEntries(ALL.map((k) => [k, mood])); s.village.hungry = hungry; works.order(s, 'steel', 5); let t = 0; for (; t < 400 && jobs1(s).length; t++) { s.time++; works.work(s) } return t }
     const calm = time(50), five = 5 * works.secOf('steel')
     expect(calm).toBe(five)
     expect(Math.abs(time(90) - five / 1.2)).toBeLessThanOrEqual(1)
@@ -353,7 +369,7 @@ describe('Sever settlement: orders', () => {
     works.order(s, 'plate', 3)
     s.wave = 1
     pass(s, 60)
-    expect(s.built[0].jobs[0]).toEqual({ k: 'plate', n: 3, done: 0 })
+    expect(jobs1(s)[0]).toEqual({ k: 'plate', n: 3, done: 0 })
     s.wave = 0
     pass(s, 60)
     expect(of(s, 'plate')).toBe(3)
@@ -381,10 +397,16 @@ describe('Sever settlement: orders', () => {
   })
 
   it('are open to everything he had before: also with damaged games', () => {
-    const s = game(RAW, { built: [at('barn'), at('smeltery', { jobs: [{ k: 'steel', n: 5, done: 1, now: { t: 3, all: 10, took: { ingot: 2, coal: 2, junk: 4 } } }, { k: 'pistol', n: 1, done: 0 }, { k: 'plate', n: -3, done: 0 }, null, { k: 'spring', n: 99, done: 2 }], ready: [{ k: 'nothing', n: 3 }], at: 1e9, made: { steel: 'x', plate: 2 } })], town: 'yes' }), v = again(s), b = v.built[1]
+    // In the first version of the settlement the orders lay in the buildings.
+    const s = game(RAW, { built: [at('barn'), at('smeltery', { jobs: [{ k: 'steel', n: 5, done: 1, now: { t: 3, all: 10, took: { ingot: 2, coal: 2, junk: 4 } } }, { k: 'pistol', n: 1, done: 0 }, { k: 'plate', n: -3, done: 0 }, null, { k: 'spring', n: 99, done: 2 }], ready: [{ k: 'nothing', n: 3 }], at: 1e9, made: { steel: 'x', plate: 2 } })], town: 'yes', orders: undefined }), v = again(s), b = works.dutyOf(v, 'smelter')
     expect([v.town, b.jobs, b.ready, b.at, b.made]).toEqual([undefined, [{ k: 'steel', n: 5, done: 1, now: { t: 3, all: 10, took: { ingot: 2, coal: 2 } } }, { k: 'spring', n: works.MOST, done: 2 }], undefined, v.time, { plate: 2 }])
+    expect(v.built[1]).toEqual(at('smeltery'))
     pass(v, 100)
     expect(b.jobs[0].done).toBeGreaterThan(1)
+    // Whatever stands there, only what makes sense is used, and a game that was opened twice is the same.
+    const odd = again({ ...game(RAW, { built: [at('saw')] }), orders: { carpenter: { at: 'x', jobs: [{ k: 'plank', n: 3, done: 3 }, { k: 'steel', n: 2, done: 0 }, { k: 'plank', n: 4, done: 1 }], extra: { k: 'plank', done: 0, now: { t: 1, all: 5, took: { log: 1 } } }, ready: 7 }, nobody: { jobs: [] }, smelter: null }, keep: { plank: 20, pistol: 3, steel: -1, ingot: 'x', nothing: 4 } })
+    expect([odd.orders, odd.keep]).toEqual([{ carpenter: { at: odd.time, jobs: [{ k: 'plank', n: 4, done: 1 }], extra: { k: 'plank', n: 1, done: 0, keep: 1, now: { t: 1, all: 5, took: { log: 1 } } } } }, { plank: 20 }])
+    expect(again(odd).orders).toEqual(odd.orders)
   })
 
   it('are told on the card when he comes home, once', () => {
@@ -400,12 +422,12 @@ describe('Sever settlement: orders', () => {
     pass(s, 200)
     expect([of(s, 'steel'), works.harvest(s)]).toEqual([3, []])
     // Nothing to tell: no line.
-    s.built[1].jobs = []
+    jobs1(s).length = 0
     expect(works.harvest(s)).toEqual([])
   })
 
   it('lead him: four buildings, the first order, the second level of the storehouse', () => {
-    const s = game({}, { built: [] }), ids = () => works.errand(s)?.id
+    const s = game({}, { built: [], folk: folk(...ALL) }), ids = () => works.errand(s)?.id
     expect([ids(), works.errand(s)]).toEqual(['barn', { line: 'works', title: 'Посёлок', id: 'barn', text: 'Построить большой склад', p: 0, n: 4, goal: 'build:barn' }])
     for (const [i, t] of BIG.entries()) { s.built.push(at(t)); expect(ids(), t).toBe(BIG[i + 1] || 'order') }
     s.count['once:order'] = 1
@@ -419,10 +441,11 @@ describe('Sever settlement: orders', () => {
     const texts = [works.SPOKEN, works.PLAN, ...Object.values(works.REPLY), ...Object.values(works.SAYS).flatMap((v: any) => Object.values(v).flat())] as string[]
     for (const t of texts) { expect(t.length, t).toBeLessThanOrEqual(48); expect(t).not.toMatch(/[\u2013\u2014]/) }
     expect(plain(works.SPOKEN)).toBe('Это уже не двор. Это посёлок.')
-    for (const k of works.HALLS.map(works.masterOf)) for (const what of ['took', 'done', 'lack']) expect(works.says(what, k), k).toBeTruthy()
+    for (const k of ALL) for (const what of ['took', 'done', 'lack']) for (const n of [0, 1]) { const t = works.says(what, k, n, { mapleplank: 12 }); expect(t, k).toBeTruthy(); expect(t).not.toContain('%'); expect(t.length, t).toBeLessThanOrEqual(48) }
+    expect(works.says('lack', 'carpenter', 0, { log: 4 })).toBe('Стою. Мне бы: сосновое бревно, 4')
     for (const k of ALL) expect(works.REPLY[k], k).toBeTruthy()
     for (const t of BIG) expect(JSON.stringify(BUILDS[t])).not.toMatch(/[\u2013\u2014]/)
-    for (const k of Object.keys(RECIPES).filter((q) => works.placeOf(q))) expect(works.doing(works.placeOf(k), k), k).toMatch(/^[А-Я][а-яё]+: [а-яё«]/)
+    for (const k of Object.keys(RECIPES).filter((q) => RECIPES[q].at)) for (const t of [works.placeOf(k), RECIPES[k].at]) if (t) expect(works.doing(t, k), k).toMatch(/^[А-Я][а-яё]+: [а-яё«]/)
     expect([works.span(8), works.span(44), works.span(70), works.span(400)].map(plain)).toEqual(['10 с', '50 с', '1 мин', '7 мин'])
   })
 })

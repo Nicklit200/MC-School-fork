@@ -11,13 +11,13 @@ const FOR = { powder: "stir", fuel: "stir", bigpack: "sew", pads: "sew", berets:
 export const moveOf = (t, k) => FOR[k] || AT[t] || "nail";
 // On a bench of steel it rings.
 const METAL = (t, k) => t === "smithy" || t === "gunbench" || (t === "bench" && !["cutter"].includes(k));
-// How high the plate hangs over the ground.
-const HIGH = { furnace: 2.75, stove: 1.75, saw: 1.75, bench: 1.85, gunbench: 1.95, garage: 1.9, smeltery: 2.3, smithy: 2.1, sawmill: 2.2 };
+// How high the plate hangs over the ground, and what is ready flies up from there.
+export const HIGH = { furnace: 2.75, stove: 1.75, saw: 1.75, bench: 1.85, gunbench: 1.95, garage: 1.9, smeltery: 2.3, smithy: 2.1, sawmill: 2.2 };
 // So near he has to be to see a plate of his own, and one of a master.
 const NEAR = 15, CLOSE = 8;
 
-// g: what the game lends it. station(t): where it stands, spot(x, y, z): where that is on the screen, or nothing when it is
-// out of the picture, art(k): a small picture, dist(o), play, burst, floor().
+// g: what the game lends it. station(t): where it stands, spot(x, y, z): where that is on the screen, panes(): what stands there
+// already on the left side, top(): the plate of the settlement, art(k): a small picture, dist(o), play, burst, floor().
 export function createToil(g) {
   const { s } = g, plates = new Map(), host = document.createElement("div");
   host.id = "toils";
@@ -87,9 +87,18 @@ export function createToil(g) {
       }
     }
     for (const [t, p] of plates) {
-      const at = p.o.desk || p.o, q = g.spot(at.x, HIGH[t] || 1.9, at.z);
-      p.el.hidden = !q;
-      if (q) p.el.style.transform = "translate(" + q[0].toFixed(1) + "px," + q[1].toFixed(1) + "px) translate(-50%,-100%)";
+      const at = p.o.desk || p.o, [x0, y0] = g.spot(at.x, 0.5, at.z);
+      // As long as the station itself can be seen its plate stays in the picture, and beside his tasks.
+      p.el.hidden = x0 < 0 || x0 > innerWidth || y0 < 0 || y0 > innerHeight;
+      if (p.el.hidden) continue;
+      if (slow || !p.w) { p.w = p.el.offsetWidth; p.h = p.el.offsetHeight; }
+      let [x, y] = g.spot(at.x, HIGH[t] || 1.9, at.z);
+      y = Math.max(p.h + 6, y);
+      for (const b of g.panes()) if (y > b.top - 2 && y - p.h < b.bottom + 2) x = Math.max(x, b.right + p.w / 2 + 6);
+      // Under the plate of the settlement, not over it.
+      const b = g.top();
+      if (b && y - p.h < b.bottom + 3 && x + p.w / 2 > b.left - 4 && x - p.w / 2 < b.right + 4) y = b.bottom + p.h + 4;
+      p.el.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) translate(-50%,-100%)";
     }
   }
   return { pose, show, get plates() { return plates; } };
