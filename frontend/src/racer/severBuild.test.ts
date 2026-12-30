@@ -109,7 +109,7 @@ describe('Sever build mode', () => {
     // There is nothing to be done with yet: he puts it down or lets it be.
     expect([!!btn('done'), !!btn('back'), !!btn('put'), !!btn('turn')]).toEqual([false, true, true, true])
     // What it costs, and what he has.
-    expect(root().querySelector('.price')!.textContent).toBe('60/560/2')
+    expect(root().querySelector('.price')!.textContent).toBe(Object.values(BUILDS.box.cost).map((n) => '60/' + n).join(''))
     for (let i = 0; i < 4; i++) { press('far'); frames(20) }
     expect(B.view.d).toBeCloseTo(58, 0)
     press('near'); frames(20)
@@ -285,8 +285,8 @@ describe('Sever build mode', () => {
     expect([said.at(-1), s.built.length, inv.sumOf(s.chest, 'steel')]).toEqual(['На складе слишком много вещей: освободите мест 2', 1, 340])
     s.chest.length = 12
     press('scrap'); press('scrap')
-    // Two logs of the wall and two of the shelf.
-    expect([s.built.length, inv.sumOf(s.chest, 'steel'), inv.count(s, 'log')]).toEqual([0, 240, 4])
+    // Logs of the wall and of the shelf.
+    expect([s.built.length, inv.sumOf(s.chest, 'steel'), inv.count(s, 'log')]).toEqual([0, 240, yard.half('wall').log + yard.half('smallbox').log])
   })
 
   it('puts broken walls together with a tap: those of the house and what is left of his own', () => {

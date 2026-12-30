@@ -403,34 +403,45 @@ describe('Sever storehouse in the game', () => {
     expect([...document.querySelectorAll('#floats span')].at(-1)?.textContent).toBe('+1 Сосновое бревно')
   })
 
-  it('has everything he brings home, and asks at the door for what he left there', async () => {
+  it('has everything he brings home, and what he had taken along stays with him', async () => {
     free('bor')
-    s.chest[0] = { k: 'bandage', n: 7 }
     s.gear.gun = { k: 'pistol', n: 1, w: 20 }
-    g.travel(1)
-    expect([g.panel.mode, $('.dialog').textContent]).toEqual(['dialog', expect.stringMatching(/Ничего не забыли\?.*бинт/)])
-    $('[data-op="choose:0"]').click()
-    expect(s.gear.quick).toEqual({ k: 'bandage', n: 5 })
-    await until(() => s.zone === 1 && !g.paused)
-    empty()
+    s.gear.quick = { k: 'bandage', n: 5 }
+    await go(1)
     expect(s.took).toEqual({ bat: 1, pistol: 1, bandage: 5 })
     for (const [k, n] of [['birchlog', 6], ['hide', 2], ['bandage', 1], ['spear', 1]] as const) g.give(k, n)
     s.gear.quick.n = 3
     await go(0)
-    // He leaves with five bandages and has five again as far as they go, the rest is loot.
+    // Two bandages are used up, the one he found takes the place of one of them. The rest is loot.
     expect(s.bag.filter(Boolean)).toEqual([{ k: 'bandage', n: 1 }])
-    expect(['birchlog', 'hide', 'bandage', 'spear'].map((k) => of(s.chest, k))).toEqual([6, 2, 2, 1])
+    expect(['birchlog', 'hide', 'bandage', 'spear'].map((k) => of(s.chest, k))).toEqual([6, 2, 0, 1])
     expect($('.brought').textContent).toMatch(/склад/i)
     expect(s.took).toBeUndefined()
-    // Asked once: who goes without it is not asked again for the same things.
-    s.gear.quick = null
-    s.bag.fill(null)
-    g.travel(1)
+  }, 30000)
+
+  it('asks at the door for the tool he will need and left on the shelf, but only once', async () => {
+    free('bor', 'quarry')
+    Object.assign(s, { step: step('get:coal'), base: {} })
+    s.count['get:coal'] = 0
+    s.chest[0] = { k: 'pick', n: 1, w: 30 }
+    g.travel(2)
+    expect([g.panel.mode, $('.dialog').textContent]).toEqual(['dialog', expect.stringMatching(/Ничего не забыли\?.*кирка/)])
     $('[data-op="choose:1"]').click()
-    await until(() => s.zone === 1 && !g.paused)
+    await until(() => s.zone === 2 && !g.paused)
+    expect(of(s.bag, 'pick')).toBe(0)
     await go(0)
-    g.travel(1)
+    // He knows it now.
+    g.travel(2)
     expect(g.panel.mode).toBeNull()
+    await until(() => s.zone === 2 && !g.paused)
+    await go(0)
+    // Another time, another tool: one tap, and off he goes with it.
+    s.step = step('cut:tree')
+    s.count['cut:tree'] = 0
+    s.chest[1] = { k: 'axe', n: 1, w: 12 }
+    g.travel(1)
+    $('[data-op="choose:0"]').click()
+    expect(s.bag.find((o: any) => o?.k === 'axe')).toEqual({ k: 'axe', n: 1, w: 12 })
     await until(() => s.zone === 1 && !g.paused)
     await go(0)
   }, 30000)

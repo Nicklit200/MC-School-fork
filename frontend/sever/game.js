@@ -8,12 +8,13 @@ import { createBuilder } from "./builder.js";
 import { aside, barred, crumble, novel, repairs, scrap, titleOf } from "./yard.js";
 import { glyph, MARKS } from "./icons.js";
 import { ROADS, firstLock, left, lockOf, opensWith, trip } from "./roads.js";
-import { PAUSE, bestGun, broke, calm, isGun, low, rateOf, salvage, shots, shotsOf, spareGun, sureOf, wanted } from "./guns.js";
+import { PAUSE, broke, calm, isGun, low, rateOf, salvage, shots, shotsOf, spareGun, sureOf, wanted } from "./guns.js";
 import { createRunner } from "./runner.js";
 import { loadArt } from "./batch.js";
 import { wake, play, setVolume, setMood, setDanger } from "./sound.js";
 import * as pit from "./campfire.js";
 import { arrange, bring, carry, fillOf, forgot, grant, isLoot, knows, lacking, pack, produce, room, stow, tally, taught, times as fold, unload, used as taken } from "./stock.js";
+import { bestGun } from "./guns.js";
 import { createSpit } from "./flames.js";
 import { touched } from "./finger.js";
 import { ROLL, covered, pairs, somersault, upright } from "./roll.js";
@@ -160,10 +161,6 @@ function hold(k = null) {
   if (held.m) held.m.rotation.x = ITEMS[k].slot === "gun" ? Math.PI : Math.PI / 2 - 0.25;
 }
 const inHand = () => (gunAt > 0 && s.gear.gun ? s.gear.gun.k : s.gear.weapon?.k);
-// The shelves show how much lies on them, whatever has changed it.
-function restock() {
-  if (world && !s.zone) for (const o of world.objects) if (o.store === "chest") { const n = fillOf(s, o.built || null); if (n !== o.fill) { o.fill = n; world.restyle(o); } }
-}
 let outfit = "";
 function changed(force) {
   const now = JSON.stringify([s.look, s.gear.head?.k, s.gear.body?.k, s.gear.legs?.k, s.gear.feet?.k, s.gear.back?.k]);
@@ -173,7 +170,7 @@ function changed(force) {
   // The wardrobe shows what hangs in it, also after a recipe took something out.
   const rail = world?.objects.find((o) => o.store === "closet"), hung = s.closet.filter(Boolean).map((v) => v.k);
   if (rail && String(rail.fill) !== String(hung)) { rail.fill = hung; world.restyle(rail); }
-  restock();
+  if (world && !s.zone) for (const o of world.objects) if (o.store === "chest") { const n = fillOf(s, o.built || null); if (n !== o.fill) { o.fill = n; world.restyle(o); } }
   hudAt = 0;
   quests();
   save();
@@ -439,7 +436,8 @@ async function runRoad(i, road, { back = false, trial = null } = {}) {
 }
 // Whoever he leads knows a path home around the fog, nobody has to run with him. All other trips have to wait.
 const journey = (i) => (mate && i !== s.zone ? { road: null, back: false, stop: i, free: 1, [i ? "wait" : "guide"]: mate.name } : trip(s, s.zone, i));
-// Something he will miss on the way lies on the shelves: he is asked once, and one tap takes it along.
+// A tool he needs for what he is after lies on the shelves: he is asked once, and one tap takes it along. What he fights
+// and heals with is offered in the window before.
 let refused = "";
 function remind(i) {
   const list = forgot(s, goal().tools), known = list.join();
@@ -512,8 +510,7 @@ function arrive(i) {
 }
 // What came home with him, on a card that goes away by itself. first: the shelves are new to him.
 function brought({ moved, lack }, first) {
-  if (moved.length || first) panel.brought(moved, first);
-  if (lack) setTimeout(() => fail("Склад полон: часть вещей осталась в рюкзаке. Поставьте ещё полку"), moved.length ? 2600 : 600);
+  if (moved.length || first || lack) panel.brought(moved, first, lack);
 }
 function spawn(kind, x, z, o = {}) {
   const spec = FOES[kind], r = spec.animal ? beast(kind) : infected(kind), at = { x, z, l: o.l || 0 };
@@ -584,7 +581,7 @@ function hordeWon() {
   s.raid = null;
   const lv = s.hordes, prize = { receiver: 1, powder: 4 + lv, steel: 1 + Math.floor(lv / 2), bandage: 3, bolts: 4 };
   for (const [k, n] of Object.entries(prize)) grant(s, k, n);
-  restock();
+  changed();
   gainXp(60 + lv * 30);
   event("horde");
   play("chapter");
@@ -1135,7 +1132,8 @@ function roast(times) {
   spitted = n;
   gainXp(3 * n);
   play("fire");
-  say("Пожарено мяса: " + n);
+  // An open window tells it by itself.
+  if (!panel.mode) say("Пожарено мяса: " + n);
   event("roast", n);
   save();
   return n;
@@ -1272,8 +1270,8 @@ function collect(o, { n: amount, home }) {
   // An apple tree stays where it is, only its apples are gone.
   if (o.t === "fruit") { s.taken[o.id] = s.time; o.empty = true; world.restyle(o); } else finish(o);
   event("get:" + k, amount);
-  restock();
-  save();
+  // The shelves show it.
+  changed();
 }
 function consume(list, i) {
   const o = list[i], it = ITEMS[o.k];
@@ -1315,7 +1313,7 @@ function craft(k, times = 1) {
   const o = ["saw", "furnace"].includes(r.at) && world.objects.find((v) => v.t === r.at);
   if (o) { o.hot = clock + 2.5; if (r.at === "saw") burst(o.x, 1, o.z, [0xe6cfae, 0xb8946c], 12, 0.9, 0.06); }
   play(r.at === "stove" ? "fire" : r.at === "furnace" ? "smelt" : "craft");
-  say((r.at === "stove" ? "Готово: " : "Создано: ") + ITEMS[k].name + (got.n > 1 ? ", " + got.n : "") + (got.hand && isGun(k) ? ", уже в руках" : ""));
+  if (!panel.mode) say((r.at === "stove" ? "Готово: " : "Создано: ") + ITEMS[k].name + (got.n > 1 ? ", " + got.n : "") + (got.hand && isGun(k) ? ", уже в руках" : ""));
   gainXp(taught(k, got.n));
   event("craft:" + k, got.n);
   save();

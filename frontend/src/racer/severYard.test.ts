@@ -263,7 +263,8 @@ describe('Sever yard', () => {
   it('takes a shelf away only as long as the others can hold everything', () => {
     const { s, world } = home(), of = (b: any) => world.objects.find((o: any) => o.built === b), sum = () => stock.tally([...s.bag, ...s.chest])
     s.count['open:chest'] = 1
-    s.chest = [{ k: 'plank', n: 5 }, { k: 'nails', n: 2 }, ...Array(13).fill(null)] as never
+    const price = Object.entries(BUILDS.box.cost) as [string, number][]
+    s.chest = [...price.map(([k, n]) => ({ k, n })), ...Array(15 - price.length).fill(null)] as never
     const box = yard.build(world, s, { t: 'box', x: -12, z: 12, rot: 0 })
     expect([stock.room(s), stock.used(s), s.chest.length]).toEqual([30, 0, 30])
     for (let i = 0; i < 18; i++) stock.stow(s, 'stone', 20)
@@ -271,11 +272,11 @@ describe('Sever yard', () => {
     // Moving and turning it changes nothing on it.
     expect(yard.move(world, s, of(box), { x: -12, z: 16, rot: Q })).toBe(true)
     expect([box, stock.used(s)]).toEqual([{ t: 'box', x: -12, z: 16, rot: Q }, 18])
-    inv.take(s, 'stone', 80)
+    inv.take(s, 'stone', 100)
     const before = sum()
     expect([yard.over(s, box), yard.scrap(world, s, of(box)), s.built.includes(box), stock.room(s)]).toEqual([0, '', false, 15])
-    // Half of its price is back: three boards and a nail. For the nail there was a place left, nothing else is gone.
-    expect(sum()).toEqual({ ...before, plank: 3, nails: 1 })
+    // Half of its price is back, nothing else is gone.
+    expect(sum()).toEqual({ ...before, ...yard.half('box') })
     // The bicycle has a box of its own, and that has to be empty.
     const bike = { t: 'bike', x: -6, z: 12, rot: 0, store: [{ k: 'iron', n: 3 }, ...Array(14).fill(null)] }
     expect([yard.holds(bike), yard.scrap(world, s, { built: bike })]).toEqual([true, 'Сначала заберите вещи'])
