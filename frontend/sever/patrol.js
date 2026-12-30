@@ -197,7 +197,7 @@ export function createPatrol(g) {
     },
     // Where the golden mark stands: before the shop, over the car, over the back door.
     mark() { return !on ? null : !seen ? { ...FRONT, high: 2.6 } : howling(s) ? { ...SILL, high: 2.5 } : spent(s) ? null : car; },
-    get tip() { return !on || !seen || howling(s) ? "" : spent(s) ? "Попробуйте в следующую вылазку" : s.open.rest > 0 ? "Подождите, пока сирена отдохнёт" : ""; },
+    get tip() { return !on || !seen || howling(s) || spent(s) ? "" : s.open.rest > 0 ? "Подождите, пока сирена отдохнёт" : ""; },
     // The door is open. From now on the siren howls until they are half way home.
     opened() {
       if (!o) return;

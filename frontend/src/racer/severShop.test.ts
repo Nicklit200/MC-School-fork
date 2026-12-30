@@ -258,7 +258,7 @@ describe('The shop in the game', () => {
     s.open.rest = 0.05; at(-2, 24); run(0.2)
     for (const n of [2, 3]) { howl(); at(-2, 24); s.open.howl = 0.05; run(0.3); expect(s.open.times).toBe(n); if (n < 3) { s.open.rest = 0.05; run(0.2) } }
     beside(); g.use(car())
-    expect([g.job, lure.spent(s), people.signal(s, 'shop').text, g.goal().zone]).toEqual([null, true, 'Сирена села. Вернуться позже', 0])
+    expect([g.job, lure.spent(s), people.signal(s, 'shop').text, g.goal().zone]).toEqual([null, true, 'Сирена села до следующей вылазки', 0])
     // On the next trip everybody is there again and so is the battery.
     await go(0); await go(5)
     expect([crowd().length, lure.ready(s), lure.spent(s)]).toEqual([lure.size, true, false])
