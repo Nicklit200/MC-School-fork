@@ -82,6 +82,10 @@ export const TALKS = [
   talk(null, [S, "Порядок в стволе, порядок в голове."]),
   talk(null, [S, "Руки помнят. Глаза уже врут."]),
   talk(null, [S, "Мертвец тоже человек. Был."]),
+  talk(null, [S, "Масло, ветошь и тишина. Больше ничего не надо."]),
+  talk(null, [S, "Кто рано встаёт, тот первый стреляет."]),
+  talk(null, [S, "В депо я спал сидя. Тут хоть лечь можно."]),
+  talk(null, [S, "Не свисти. Денег у нас и так нет."]),
   talk((q) => q.hungry, [S, "Твой живот у ворот слышно. Поешь."]),
   talk((q) => q.thirsty, [S, "Колодец рядом. Пей, пока цел."]),
   talk((q) => q.hurt, [S, "Перевяжись. Кровь они за версту чуют."]),
@@ -109,6 +113,10 @@ export const TALKS = [
   talk(null, [E, "Не спеши. Дерево спешки не любит."]),
   talk(null, [E, "Дед мерил семь раз. Я восемь."]),
   talk(null, [E, "Птицы вернулись. Значит, жить можно."]),
+  talk(null, [E, "Стружку не выметай. Мягче ходить."]),
+  talk(null, [E, "Хороший двор. Сюда бы качели."]),
+  talk(null, [E, "Топор любит, когда его по имени зовут."]),
+  talk(null, [E, "Щепка в пальце, зато дело в руках."]),
   talk((q) => q.hungry, [E, "Садись к огню, поешь. Силы нужны."]),
   talk((q) => q.thirsty, [E, "Водички попей. Колодец добрый."]),
   talk((q) => q.hurt, [E, "Рана не сучок, сама не зарастёт. Перевяжи."]),
@@ -131,6 +139,10 @@ export const TALKS = [
   talk(null, [T, "Камень не спорит. Уважаю."]),
   talk(null, [T, "Это была шутка. Смеяться не обязательно."]),
   talk(null, [T, "Дым вверх, металл вниз. Всё по плану."]),
+  talk(null, [T, "Обед по расписанию. Расписания нет."]),
+  talk(null, [T, "Руки чистые. Непорядок."]),
+  talk(null, [T, "Под землёй было тише. И темнее."]),
+  talk(null, [T, "Говорят, огонь успокаивает. Проверяю."]),
   talk((q) => q.hungry, [T, "Человек как печь. Без топлива гаснет."]),
   talk((q) => q.thirsty, [T, "Воды в тебе мало. Колодец вон там."]),
   talk((q) => q.hurt, [T, "Из тебя течёт. Это не по чертежу."]),
@@ -148,14 +160,15 @@ export const TALKS = [
 ];
 export const partners = (t) => [...new Set(t.say.map(([k]) => k))];
 // What these people could say now. said: when each talk was heard last, a map that belongs to the caller. What has just
-// happened comes first, then what fits to the day, and nothing comes twice before everything else has been heard.
-export function choose(who, q, said, dice = Math.random) {
+// happened comes first, then what fits to the day. Nothing comes twice while there is something new, and an old one only
+// when it was heard before the time given in "old": better nobody says a word than the same again.
+export function choose(who, q, said, dice = Math.random, old = Infinity) {
   const same = (t) => { const p = partners(t); return p.length === who.length && p.every((k) => who.includes(k)); };
   const list = TALKS.filter((t) => same(t) && (!t.when || t.when(q))), fresh = list.filter((t) => !said.has(t)), any = (l) => l[Math.floor(dice() * l.length)];
   if (!list.length) return null;
   const hot = q.news ? fresh.filter((t) => t.when && !t.when({ ...q, news: "" })) : [];
   if (hot.length) return any(hot);
-  if (!fresh.length) return list.reduce((a, t) => (said.get(t) < said.get(a) ? t : a));
+  if (!fresh.length) { const t = list.reduce((a, t) => (said.get(t) < said.get(a) ? t : a)); return said.get(t) < old ? t : null; }
   const now = fresh.filter((t) => t.when);
   return any(now.length && dice() < 0.65 ? now : fresh);
 }

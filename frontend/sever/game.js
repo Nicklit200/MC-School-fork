@@ -2400,7 +2400,7 @@ function animate(dt) {
   for (const m of sparks) if (m.life > 0) { m.life -= dt; m.visible = m.life > 0; m.material.opacity = Math.min(1, m.life / 0.05); }
   // Trees never hide the hero, an enemy or a box nearby.
   const seen = [s, ...(mate ? [mate] : []), ...foes.filter((o) => dist(o) < 10), ...world.objects.filter((o) => o.loot && dist(o) < 7), ...corpses.filter((o) => !o.empty && dist(o) < 5)];
-  seen.push(...life.list.map((p) => p.o).filter((o) => !o.empty && dist(o) < 8));
+  for (const { o } of life.list) if (!o.empty && dist(o) < 8) seen.push(o);
   for (const o of world.objects) {
     if (isTree(o.t)) world.fade(o, placing || dist(o) < 15 && seen.some((v, i) => { const x = o.x - v.x, z = o.z - v.z, along = x * SIN + z * COS, side = Math.abs(x * COS - z * SIN); return along > (i ? 0.2 : -0.4) && along < 5.6 && side < (i ? 1.3 : 2.1); }));
     if (o.t === "gate") { const leaf = o.g.userData.leaf, open = dist(o) < 1.5 || life.near(o) ? -1.45 : 0; if (leaf) leaf.rotation.y += (open - leaf.rotation.y) * Math.min(1, dt * 9); }

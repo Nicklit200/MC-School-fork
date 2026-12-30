@@ -10,7 +10,8 @@ import { ways, push, pop } from "./ways.js";
 import * as places from "./places.js";
 import { mist } from "./mist.js";
 import { things, tumble } from "./shelves.js";
-import { M, soil, crackTex, tileTex, tree, scenery, human, FACES, houseWall, floorPiece, rand, reseed, leafFade, broadFade, barkFade } from "./models.js";
+import { villager } from "./homes.js";
+import { M, soil, crackTex, tileTex, tree, scenery, houseWall, floorPiece, rand, reseed, leafFade, broadFade, barkFade } from "./models.js";
 
 export const SETTLE = 240;
 // Where people wait to be found: in which place, behind what, and who walks around it.
@@ -342,7 +343,7 @@ export function createWorld(scene, s, arrive) {
   if (!zone) for (const [k, h] of Object.entries(s.folk)) {
     // First a tent and a heap of boards, later a house of their own.
     add(s.time - h.t > SETTLE ? "hut" : "camp", h.x, h.z, h.rot, { folk: k, fill: k });
-    add("friend", ...doorstep(h), h.rot, { folk: k, rig: human(FACES[k]), name: FOLK[k].name });
+    add("friend", ...doorstep(h), h.rot, { folk: k, rig: villager(k), name: FOLK[k].name });
   }
   plan.length = 0;
   if (zone && !place) { const bike = s.built.find((b) => b.t === "bike"); if (bike) add("bike", spots[0][0] + 1.6, spots[0][1] + 0.4, 0.6, { built: bike, store: bike, name: BUILDS.bike.name }); }

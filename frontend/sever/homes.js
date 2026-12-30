@@ -1,7 +1,7 @@
 // The homes of the people. First a tent, and around it a house of his own that grows log by log, every trade in its own way:
 // the gunsmith builds plain and dark, the carpenter the finest log house of the yard, the smelter with stone and sheet metal.
 import * as T from "three";
-import { Kit, ball, box, cone, cyl, torus } from "./models.js";
+import { FACES, Kit, M, ball, box, clone, cone, cyl, fuse, human, torus } from "./models.js";
 import { apart, rand } from "./dice.js";
 
 const P = Math.PI, any = (a) => a[Math.floor(rand() * a.length)];
@@ -11,6 +11,17 @@ export const HOMES = {
   carpenter: { door: -0.22, top: [-0.85, 3.3, -0.55] },
   smelter: { door: -0.2, top: [0.62, 3.2, -0.45] },
 };
+// Whoever lives here is drawn with one mesh instead of fifteen, like the crowd. The cloth of his vest has no picture then,
+// only the colour it has on the whole.
+const bodies = {}, CLOTH = [0.1, 0.09, 0.054];
+export function villager(k) {
+  if (!bodies[k]) {
+    const r = human(FACES[k]);
+    r.g.traverse((m) => { if (m.isMesh && m.material === M.atlas) { const { array } = m.geometry.attributes.color; for (let i = 0; i < array.length; i++) array[i] *= CLOTH[i % 3]; } });
+    bodies[k] = fuse(r);
+  }
+  return clone(bodies[k]);
+}
 const kindOf = (k) => (HOMES[k] ? k : "gunsmith");
 
 function floor(g, w, x = 0) { for (let i = 0; i < 7; i++) g.add("wood", box, any([0x9b8767, 0x8a775a, 0xa8926e]), [x - w / 2 + ((i + 0.5) * w) / 7, 0.08, 0], [w / 7 - 0.02, 0.08, 2.36]); }
@@ -112,17 +123,17 @@ const TRIM = {
     g.add("wood", box, 0x8a6448, [X, 0.06, 1.36], [0.9, 0.1, 0.34]);
   },
   smelter(g) {
-    const X = -0.2;
+    const X = -0.2, lump = new T.IcosahedronGeometry(0.5, 1);
     // A window like the eye of a furnace.
     g.add("glow", cyl, 0xff9a3c, [X + 0.8, 1.05, 1.21], [0.34, 0.03, 0.34], [P / 2, 0, 0]).add("metal", torus, 0x5b6b74, [X + 0.8, 1.05, 1.22], [0.42, 0.42, 0.45]).add("shiny", box, 0x4d565a, [X + 0.8, 1.05, 1.24], [0.03, 0.36, 0.03]).add("shiny", box, 0x4d565a, [X + 0.8, 1.05, 1.24], [0.36, 0.03, 0.03]);
     g.add("glow", box, 0xff9a3c, [X + 1.215, 1.15, -0.2], [0.03, 0.26, 0.5]).add("metal", box, 0x5b6b74, [X + 1.22, 1.31, -0.2], [0.06, 0.06, 0.6]).add("metal", box, 0x5b6b74, [X + 1.22, 0.99, -0.2], [0.06, 0.06, 0.6]);
-    for (const [x, z, k] of [[-1.05, -0.85, 1], [-0.5, 0.75, 0.8], [0.25, 0.4, 1.1], [0.95, -0.95, 0.9], [-1.1, 0.5, 0.75]]) g.add("rock", ball, 0xb8b0b4, [x, 2.05 - z * 0.115, z], [0.3 * k, 0.2 * k, 0.26 * k], [0, x * 5, 0]);
+    for (const [x, z, k] of [[-1.05, -0.85, 1], [-0.5, 0.75, 0.8], [0.25, 0.4, 1.1], [0.95, -0.95, 0.9], [-1.1, 0.5, 0.75]]) g.add("rock", lump, 0xb8b0b4, [x, 2.05 - z * 0.115, z], [0.3 * k, 0.2 * k, 0.26 * k], [0, x * 5, 0]);
     g.add("plain", torus, 0x222326, [0.2, 2.13, -0.75], [0.6, 0.6, 1], [P / 2 + 0.115, 0, 0]);
     g.add("metal", cone, 0x7a858a, [0.62, 3.3, -0.45], [0.42, 0.16, 0.42]);
     for (const [a, b] of [[0.1, 0], [-0.1, 0]]) g.add("shiny", cyl, 0x4a5358, [0.62 + a, 3.22, -0.45 + b], [0.025, 0.14, 0.025]);
     // Coal, a bucket and the last castings beside the wall, under a sheet of their own.
     g.add("metal", box, 0xb07a58, [1.2, 1.42, -0.35], [0.5, 0.04, 1.6], [0, 0, -0.32], 0.5).add("shiny", cyl, 0x59666e, [1.36, 0.68, 0.4], [0.05, 1.32, 0.05]).add("shiny", cyl, 0x59666e, [1.36, 0.68, -1.1], [0.05, 1.32, 0.05]);
-    for (let i = 0; i < 9; i++) g.add("shiny", ball, any([0x17181c, 0x26272d, 0x33343a]), [1.2 + (rand() - 0.5) * 0.24, 0.1 + (i % 3) * 0.1, -0.85 + rand() * 0.55], [0.24, 0.2, 0.24], [i, i, 0]);
+    for (let i = 0; i < 9; i++) g.add("shiny", lump, any([0x17181c, 0x26272d, 0x33343a]), [1.2 + (rand() - 0.5) * 0.24, 0.1 + (i % 3) * 0.1, -0.85 + rand() * 0.55], [0.24, 0.2, 0.24], [i, i, 0]);
     for (let y = 0; y < 3; y++) for (let i = 0; i < 3 - y; i++) g.add("shiny", box, y === 1 ? 0xc9703c : 0xaab6bd, [1.2, 0.06 + y * 0.1, 0.02 + i * 0.15 + y * 0.075], [0.34, 0.09, 0.13]);
     g.add("metal", cyl, 0x7a868a, [1.2, 0.17, 0.72], [0.3, 0.32, 0.3]).add("plain", cyl, 0x2b4a56, [1.2, 0.31, 0.72], [0.26, 0.02, 0.26]);
     g.add("rock", box, 0xa39a9e, [X, 0.06, 1.38], [0.9, 0.12, 0.34]);
