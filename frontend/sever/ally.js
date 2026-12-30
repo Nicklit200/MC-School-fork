@@ -18,7 +18,9 @@ const turned = (a) => Math.atan2(Math.sin(a), Math.cos(a)), gap = (a, b) => Math
 const W = "walker", R = "runner", H = "heavy";
 export const PACKS = {
   first: [[[H, W, W], [R]], [[H, W, W], [R, R, W]], [[W, H, W, H], [R, R]]],
-  hard: [[[H, W, W], [R, R]], [[W, H, W, W], [H, R, R]], [[W, H, W, H], [R, R, W, R]]],
+  far: [[[H, W, W], [R, R]], [[W, H, W, W], [H, R, R]], [[W, H, W, H], [R, R, W, R]]],
+  // Machete, vest and a pistol full of shots: whoever has all that has to use it as well.
+  late: [[[H, W, W, H], [R, R, R]], [[W, H, W, H, W], [H, R, R, R]], [[H, W, H, W, H, W], [R, R, H, R, R, H]]],
   // Who has been out before finds only a few of them.
   again: [[[W, W], [R]], [[W, W, W], [R]]],
 };
@@ -28,7 +30,7 @@ export const PACKS = {
 export const THEN = 3.5, RUSH = 1.6, FURY = 1.75;
 // How often he steps out of the red circle of a heavy one: he has fought for his life before.
 export const DODGE = 0.7;
-export const packsOf = (s, again) => PACKS[again ? "again" : s.zone > 1 || seasoned(s) ? "hard" : "first"];
+export const packsOf = (s, again) => PACKS[again ? "again" : seasoned(s) ? "late" : s.zone > 1 ? "far" : "first"];
 // After which part of the way they come. The last ones stand before the path itself: they come LAST metres from it.
 export const MARKS = { 3: [0.2, 0.47, 2], 2: [0.34, 2] }, LAST = 11.5;
 // How many have come already when somebody has got so far, for a game that was saved before there were any.
@@ -70,12 +72,15 @@ export function createAlly(g) {
   const gateway = () => ({ x: g.world.start[0], z: g.world.start[1] });
   const brink = () => { const { x, z } = gateway(), out = g.world.edge + 0.9; return Math.abs(x) > Math.abs(z) ? { x: Math.sign(x) * out, z } : { x, z: Math.sign(z || 1) * out }; };
   const awake = (v) => !v.sleep && v.alert && !v.spec.timid && !g.hidden(v), alive = (v) => !!v && v.hp > 0 && g.foes.includes(v);
-  const hard = () => s.zone > 1 || seasoned(s), free = () => { const f = s.follow; return !!f?.go && f.wave >= packsOf(s, f.again).length && !(f.left > 0); };
+  // How far on the hero is: 0 in the wood, 1 further away, 2 well armed. might: how much harder his companion strikes then,
+  // weak: how much more of a blow he feels (on the first way out he is still weak: he has been in there for days), fury: how
+  // much harder the others hit.
+  const GRADE = { might: [1, 1.35, 1.9], weak: [1.25, 1, 0.75], fury: [1, 1, 1.75] }, of = (what) => GRADE[what][seasoned(s) ? 2 : s.zone > 1 ? 1 : 0], free = () => { const f = s.follow; return !!f?.go && f.wave >= packsOf(s, f.again).length && !(f.left > 0); };
 
   // ---------- the stands ----------
   function enter(m, kinds, last, side) {
     const to = gateway(), lead = gap(m, to) <= gap(s, to) ? m : s;
-    front(g.world, s, lead, to, kinds.length, { gate: last, side, taken: g.foes }).forEach((p, i) => { const f = g.spawn(kinds[i], p.x, p.z, { id: "stand" + s.follow.wave + "." + g.foes.length + "." + Math.floor(s.time), alert: true }); Object.assign(f, { stand: true, lost: 0, wait: 0.3 + i * 0.12, rush: RUSH, fury: FURY, fond: (turn = (turn + 1) % 5) % 3 === 1 ? -1 : 1 }); });
+    front(g.world, s, lead, to, kinds.length, { gate: last, side, taken: g.foes }).forEach((p, i) => { const f = g.spawn(kinds[i], p.x, p.z, { id: "stand" + s.follow.wave + "." + g.foes.length + "." + Math.floor(s.time), alert: true }); Object.assign(f, { stand: true, lost: 0, wait: 0.3 + i * 0.12, rush: RUSH, fury: FURY * of("fury"), fond: (turn = (turn + 1) % 5) % 3 === 1 ? -1 : 1 }); });
     g.play("groan", 1);
     g.play("rustle");
   }
@@ -216,7 +221,7 @@ export function createAlly(g) {
   }
   // One bite of his blow, or one bullet.
   function bite(m, v) {
-    const w = m.tool, f = s.follow, n = w.harm * mightOf(f.his || 0, Math.max(0, s.kills - (f.from ?? s.kills))) * (hard() ? 1.35 : 1);
+    const w = m.tool, f = s.follow, n = w.harm * mightOf(f.his || 0, Math.max(0, s.kills - (f.from ?? s.kills))) * of("might");
     if (w.way === "gun") {
       if (!alive(v) || !clean(m, v)) return;
       const d = Math.max(0.3, gap(v, m)), hit = Math.random() < 0.88 - d * 0.03, off = hit ? 0.12 : 0.9, x = v.x + (Math.random() - 0.5) * off, z = v.z + (Math.random() - 0.5) * off;
@@ -299,8 +304,7 @@ export function createAlly(g) {
       Object.assign(m, { name: nameOf(s, m.k), breath: 0, way: null, think: 0, stay: 0, back: false, there: false, told: false });
     },
     hurt(m, hit) {
-      // On his first way out he is still weak: he has been in there for days.
-      const f = s.follow, n = Math.max(1, Math.round(hit * arm(m).hide * (hard() ? 1 : 1.25)));
+      const f = s.follow, n = Math.max(1, Math.round(hit * arm(m).hide * of("weak")));
       f.hp -= n;
       m.sore = 0.3;
       g.play("hurt");
