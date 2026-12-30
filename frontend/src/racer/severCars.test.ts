@@ -347,7 +347,7 @@ describe('«Гром» in the yard', () => {
     g.press(false); g.stick(0, 0)
     run(7)
     expect([s.built[0].car, g.cars.busy, near(c().x, -9.88), near(c().z, -4.64), c().rot, room.g.children.at(-1).visible]).toEqual([1, false, true, true, 0, true])
-    expect(document.getElementById('speech')!.textContent).toBe('Вот теперь ты дома.')
+    expect(document.getElementById('speech')!.textContent!.replace(/\u00a0/g, ' ')).toBe('Вот теперь ты дома.')
     // Nobody pushes it out again, but one can still sit in it and open the boot.
     beside(0, 2.95); run(0.2)
     expect(g.nearest()?.what).toBeUndefined()
