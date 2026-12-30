@@ -1,18 +1,21 @@
 // Everything that stands at home: where a thing fits, how it is built, moved, turned, taken away and put together again.
 // Rules without a screen, so that tests can cover them.
-import { BUILDS, FOLK, FORT, GRADES, LEVELS, LOOSE, MEND, NODES, ORES } from "./data.js";
+import { BUILDS, FOLK, FORT, GRADES, LEVELS, LOOSE, MEND, NODES, ORES, TRUNK } from "./data.js";
 import { built, fortHp, isFort, missing, note, staffed } from "./inventory.js";
 import { lives } from "./people.js";
 import { arrange, attempt, bring, cellsOf, isShelf, pay, room as places, used } from "./stock.js";
 import { dispose } from "./models.js";
 import { doorstep, footprint } from "./world.js";
 import { PARTS, needs } from "./cycle.js";
+import { PARKED, covers, driveOf, park, partsOf, berthOf } from "./bay.js";
+import { SET } from "./wheels.js";
 
 const Q = Math.PI / 2, low = (t) => t[0].toLowerCase() + t.slice(1);
 const RUBBLE = { wall: "Обломки стены", loop: "Обломки бойницы", gate: "Обломки ворот" }, FIXED = { well: "Колодец", truck: "Разбитый пикап" };
 export const titleOf = (o) => (o.ruin ? RUBBLE[o.ruin.t] : o.hole ? "Сломанная стена" : o.built ? BUILDS[o.t].name : o.spot ? LOOSE[o.t] : o.folk ? (o.rig ? o.name : o.guest ? "Палатка гостя" : FOLK[o.folk].home[+(o.t === "hut")]) : (o.t === "well" && o.fresh ? "Насос" : FIXED[o.t]) || NODES[o.t]?.name || "");
 // What can be put elsewhere: all he built, all that came with the house, and the homes of those who live with him.
-export const movable = (o) => !!(o.built || o.spot || (o.folk && !o.rig));
+// Bicycle and motorcycle in the garage go with it and not alone.
+export const movable = (o) => !!((o.built && !o.housed) || o.spot || (o.folk && !o.rig));
 
 // Turning goes in quarters. Walls, floors and the carpet look the same from both sides.
 export const quarter = (rot) => (((Math.round((rot || 0) / Q) % 4) + 4) % 4);
@@ -37,18 +40,23 @@ const LOW = ["junk", "stump", "rubble"], FLAT = ["floor", "rug"];
 const room = (o) => (o.hw ? { x: o.x, z: o.z, hw: o.hw, hd: o.hd } : o.r ? { x: o.x, z: o.z, r: o.r * o.size } : { x: o.x, z: o.z, ...footprint(o.t, o.rot) });
 // Would this close the last way in or out? "any": as if his own walls were not there, because they can be broken and taken
 // down. Furniture and the walls of the house cannot, so behind them nobody would ever get through again.
-const sealed = (world, spot, ...who) => who.some((w) => world.lost(spot, w) > 60);
+// own: so many of the places it takes away are under it.
+const sealed = (world, spot, ...who) => who.some((w) => world.lost(spot, w) > 60 + (spot.own || 0));
 // Why a thing may not stand there, or nothing. o: the thing itself when it stands already.
 export function hindrance(world, s, { t, x, z, rot = 0, o = null, folk }) {
   const fort = FORT.includes(t), flat = FLAT.includes(t), side = across(rot), size = footprint(t, rot);
   if (Math.max(Math.abs(x), Math.abs(z)) > 19) return "Слишком близко к границе";
   if (fort && fortAt(s, { x, z }, o?.built)) return "Здесь уже стоит стена";
   if (t === "floor" && [-0.9, 0.9].some((i) => [-0.9, 0.9].some((j) => world.inHouse(x + i, z + j)))) return "В доме пол уже есть";
-  if (t === "mine" && [-1, 1].some((i) => [-1, 1].some((j) => world.inHouse(x + i * size.hw, z + j * size.hd)))) return "Шахту роют под открытым небом";
+  if (["mine", "garage"].includes(t) && [-1, 1].some((i) => [-1, 1].some((j) => world.inHouse(x + i * size.hw, z + j * size.hd)))) return t === "mine" ? "Шахту роют под открытым небом" : "Гараж ставят под открытым небом";
+  const bay = t === "garage", drive = bay && driveOf({ x, z, rot });
+  if (bay && Math.max(Math.abs(x) + size.hw, Math.abs(z) + size.hd, Math.abs(drive.x), Math.abs(drive.z)) > 20.6) return "Слишком близко к границе";
   // Things may touch, and walls may meet at a corner or in the middle of another one.
   const me = { x, z, ...(fort ? (side ? { hw: -0.02, hd: 0.65 } : { hw: 0.65, hd: -0.02 }) : size.r ? { r: size.r - 0.04 } : { hw: size.hw - 0.04, hd: size.hd - 0.04 }) };
   const minds = (v) => {
     if (v === o || v.hole || (folk && v.folk === folk)) return false;
+    // What has its place in it moves in with it.
+    if (bay && PARKED.includes(v.t)) return false;
     // A shaft needs the bare ground, and nobody lays a floor over it.
     if (t === "mine" ? FLAT.includes(v.t) : flat && v.t === "mine") return true;
     // A floor lies under everything that can be lifted, a carpet under furniture. What has fallen down makes room for a new wall.
@@ -62,10 +70,13 @@ export function hindrance(world, s, { t, x, z, rot = 0, o = null, folk }) {
   const gap = fort && world.openings.find((v) => v.x === x && v.z === z);
   if (gap && gap.along === side) return "Поверните, чтобы закрыть проход";
   if (t !== "floor" && !gap && world.walls.some((w) => meet(me, w))) return "Здесь стена дома";
+  // The front of the garage stays open: neither does it look at something, nor is anything put down before it.
+  if (bay) { const no = world.objects.find((v) => minds(v) && meet(drive, room(v))); if (no || world.walls.some((w) => meet(drive, w))) return "Перед гаражом мешает: " + (no ? (no.t === "rubble" ? "обломки" : no.rig ? no.name : low(titleOf(no))) : "дом"); }
+  else if (!flat && !LOW.includes(t)) { const g = world.objects.find((v) => v.t === "garage"); if (g && meet(me, driveOf(g))) return "Здесь выезд из гаража"; }
   // Whoever lives there needs the place before his door as well.
   if (folk) { const [px, pz] = doorstep({ x, z, rot }), man = { x: px, z: pz, r: 0.3 }; if (world.walls.some((w) => meet(man, w)) || world.objects.some((v) => minds(v) && meet(man, room(v)))) return "Перед входом нет места"; }
   // Furniture must not seal a doorway: only walls do that, and walls can be broken. The own gates are open for him alone.
-  if (!fort && !flat && !LOW.includes(t) && sealed(world, { x, z, ...size }, "foe", "hero", "any")) return "Так вы загородите проход";
+  if (!fort && !flat && !LOW.includes(t) && sealed(world, bay ? { parts: partsOf({ x, z, rot }, o?.built.grade), own: 45 } : { x, z, ...size }, "foe", "hero", "any")) return "Так вы загородите проход";
   return "";
 }
 // Where somebody goes who stands where this was put down: to the nearest free spot on his own side of every wall.
@@ -83,6 +94,8 @@ export function aside(world, { x, z }, but) {
 }
 // The nearest place where it fits, looking around in rings.
 export function nearby(world, s, spot, x, z, far = 9) {
+  // A garage is big: it looks through the whole yard, and first for a place where its front is open to the eye.
+  if (spot.t === "garage" && !spot.turned) { for (const rot of [0, Q, 3 * Q, 2 * Q]) { const at = nearby(world, s, { ...spot, rot, turned: true }, x, z, 30); if (!hindrance(world, s, { ...spot, ...at })) return at; } return snap(world, s, spot, x, z); }
   for (let r = 0; r <= far; r++) for (let i = 0; i < Math.max(1, r * 6); i++) {
     const a = (i / Math.max(1, r * 6)) * Math.PI * 2, at = snap(world, s, spot, x + Math.cos(a) * r, z + Math.sin(a) * r);
     if (!hindrance(world, s, { ...spot, ...at })) return at;
@@ -107,20 +120,35 @@ function raise(world, s, { t, x, z, rot = 0 }) {
   if (FORT.includes(t)) sweepAt(world, s, x, z);
   clear(world, x, z);
   if (t === "mine") clear(world, x, z, 2.5);
+  if (t === "garage") sweepGround(world, b);
   s.built.push(b);
   if (isShelf(b)) arrange(s);
-  world.add(t, x, z, rot, { built: b, ...(isShelf(b) ? { store: "chest" } : cells ? { store: b, name } : {}) });
+  world.add(t, x, z, rot, { built: b, ...world.lodge(t), ...(isShelf(b) ? { store: "chest" } : cells ? { store: b, name } : {}) });
+  if (t === "garage") moveIn(world, s);
   world.changed();
   return b;
 }
+// On the ground of the garage and before it nothing is left that grows and that he picks by hand.
+const sweepGround = (world, at) => { for (const v of [...world.objects]) if (v.node && !v.r && covers(at, v, 0.35)) drop(world, v); };
+// Bicycle and motorcycle stand where the garage stands. Without one they stay where they are, and he can put them elsewhere.
+export function moveIn(world, s) {
+  park(s);
+  for (const o of world.objects.filter((v) => PARKED.includes(v.t) && v.built)) {
+    const q = berthOf(s, o.t);
+    o.housed = !!q;
+    o.g.position.y = q?.y || 0;
+    if (q) world.set(o, q.x, q.z, q.rot);
+  }
+}
 // Puts up something new for its full price. Returns it, or nothing if that is not possible.
 export function build(world, s, spot) {
-  const { t } = spot, { cost } = BUILDS[t];
-  if (stands(s, t) || lacks(s, t) || missing(s, cost).length || hindrance(world, s, spot)) return null;
+  const { t } = spot, { cost } = BUILDS[t], own = berthOf(s, t);
+  // What has its place in the garage already is not put anywhere by hand.
+  if (stands(s, t) || lacks(s, t) || missing(s, cost).length || (!own && hindrance(world, s, spot))) return null;
   pay(s, cost);
   note(s, "build:" + t);
   if (FORT.includes(t)) note(s, "build:fort");
-  return raise(world, s, spot);
+  return raise(world, s, own ? { t, x: own.x, z: own.z, rot: own.rot } : spot);
 }
 // Puts something that stands already somewhere else, or turns it.
 export function move(world, s, o, { x, z, rot }) {
@@ -130,6 +158,7 @@ export function move(world, s, o, { x, z, rot }) {
   if (hindrance(world, s, { t: o.t, x, z, rot, o, folk: o.folk })) { world.set(o, ...old); return false; }
   clear(world, x, z);
   if (o.t === "mine") clear(world, x, z, 2.5);
+  if (o.t === "garage") sweepGround(world, { x, z, rot });
   // A wall that closes a breach stands on what is left of the old one.
   if (FORT.includes(o.t)) sweepAt(world, s, x, z);
   if (o.built) Object.assign(o.built, { x, z, rot });
@@ -140,6 +169,7 @@ export function move(world, s, o, { x, z, rot }) {
     if (man) world.set(man, ...doorstep({ x, z, rot }), rot);
   }
   world.set(o, x, z, rot);
+  if (o.t === "garage") moveIn(world, s);
   return true;
 }
 
@@ -149,7 +179,8 @@ export function refund(b) {
   const back = half(b.t), later = (isFort(b) ? GRADES.slice(1) : LEVELS[b.t] || []).slice(0, b.grade || 0);
   for (const { cost } of later) for (const [k, n] of Object.entries(cost)) if (n > 1) back[k] = (back[k] || 0) + Math.floor(n / 2);
   // What took him so long to find is not lost.
-  if (b.t === "bike") for (const k of PARTS) back[k] = needs(k);
+  if (b.t === "bike") { for (const k of PARTS) back[k] = needs(k); if (b.grade) for (const [k, n] of Object.entries(TRUNK.cost)) back[k] = (back[k] || 0) + Math.floor(n / 2); }
+  if (b.t === "moto") for (const k of [...SET, "battery"]) back[k] = BUILDS.moto.cost[k];
   return back;
 }
 // Does something lie in it? Shelves are only places in the storehouse.
@@ -159,6 +190,7 @@ export const over = (s, b) => (isShelf(b) ? Math.max(0, used(s) - (places(s) - c
 // Takes something apart. Returns why not, or nothing.
 export function scrap(world, s, o) {
   const b = o.built, much = over(s, b);
+  if (b.t === "garage" && built(s, "moto")) return "В гараже стоит мотоцикл, без крыши его не оставить";
   if (holds(b)) return "Сначала заберите вещи";
   if (much) return "На складе слишком много вещей: освободите мест " + much;
   const i = s.built.indexOf(b), back = refund(b), q = b.t === "mine" && s.income.mine;
@@ -170,6 +202,7 @@ export function scrap(world, s, o) {
   arrange(s);
   note(s, "scrap:" + b.t);
   drop(world, o);
+  if (b.t === "garage") moveIn(world, s);
   world.changed();
   return "";
 }

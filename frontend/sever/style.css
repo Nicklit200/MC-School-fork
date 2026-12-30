@@ -1,5 +1,6 @@
 @import "./plans.css";
 @import "./ally.css";
+@import "./cab.css";
 /* The page around the frame passes the safe area as --st, --sr, --sb and --sl. */
 :root { --st: 0px; --sr: 0px; --sb: 0px; --sl: 0px; --teal: #3fd0bb; --gold: #e8b23c; --ink: #e9efe9; --dim: #a9b7b0; --u: min(1vw, 1.95vh);
   /* The buttons: --k is one point on a phone that is 373 points high without its home bar, so all of them keep their
@@ -489,7 +490,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #run .life[data-k="low"] .line i { background: #ee4a35; }
 #run .life[data-k="low"] b { background: #a02a1c; color: #fff; }
 #run .life em { position: absolute; left: 3.2em; top: 0; font-size: 1.35em; font-style: normal; font-weight: 600; color: #ff6a55; opacity: 0; }
-#run.bite .life em { animation: loss 1.1s ease-out; }
+#run.bite .life em, #run.nick .life em { animation: loss 1.1s ease-out; }
 @keyframes loss { 0% { opacity: 0; transform: translateY(0.4em); } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-0.5em); } }
 #run .way { position: absolute; left: 50%; top: calc(var(--top) + var(--st)); width: min(42vw, 380px); transform: translateX(-50%); text-align: center; }
 #run .way b { font-size: 1.7em; font-weight: 500; line-height: 1.1; }
@@ -826,3 +827,13 @@ h1, h2, p { margin: 0; font-weight: 500; }
 @keyframes chatter { from { opacity: 0; } }
 #overlay:not([hidden]) ~ .plate, .building .plate, .running .plate, #overlay:not([hidden]) ~ .brought.told { display: none; }
 @media (prefers-reduced-motion: reduce) { .plate { animation: none; } }
+/* The garage: the five parts of the motorcycle, a tap on one tells where it lies. */
+.moto .tiles button { display: grid; justify-items: center; gap: 0.1em; min-height: 44px; padding: 0.3em 0 0.25em; background: #0c151390; border: 0; border-bottom: 2px solid #7fe08a; }
+.moto .tiles button.short { border-bottom-color: #ff8b6e; }
+.moto .tiles .art { width: 2.7em; height: 2.4em; }
+.moto .tiles b svg { width: 1.1em; height: 1.1em; display: block; }
+.moto .tiles button.next { background: #3a2c16; border-bottom-color: #ffc94f; }
+.moto .tiles button.next b { color: #ffc94f; }
+.plan .where { margin: 0; padding: 0.35em 0.7em; background: #0c151390; border-left: 3px solid #ffc94f; font-size: 1em !important; line-height: 1.25 !important; }
+.plan .where b { color: #ffc94f; font-weight: 500; }
+.pickup .needs { margin-bottom: 0; }

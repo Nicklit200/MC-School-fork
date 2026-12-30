@@ -403,14 +403,15 @@ export class Batch {
   }
 }
 
-// Shared by all materials: heights of the walls, who has to stay visible, the wind.
-export const U = { tilesMap: { value: null }, decorMap: { value: null }, cuts: { value: Array.from({ length: 64 }, () => new T.Vector4(99, 99, 99, 99)) }, focus: { value: Array.from({ length: 4 }, () => new T.Vector4()) }, wind: { value: 0 }, air: { value: new T.Color(0x9fb4c4) }, rough: { value: tiles.names.map((n) => LAYER[n][1]) } };
+// Shared by all materials: heights of the walls, who has to stay visible, the wind, and where plants are shaken: x, z, how
+// far around, how hard.
+export const U = { tilesMap: { value: null }, decorMap: { value: null }, cuts: { value: Array.from({ length: 64 }, () => new T.Vector4(99, 99, 99, 99)) }, focus: { value: Array.from({ length: 4 }, () => new T.Vector4()) }, wind: { value: 0 }, stir: { value: Array.from({ length: 7 }, () => new T.Vector4()) }, air: { value: new T.Color(0x9fb4c4) }, rough: { value: tiles.names.map((n) => LAYER[n][1]) } };
 // Walls keep the height they are cut at, 99 is a whole wall. Closed rooms keep the height of the dark
 // that covers them, OPENING is added while it sinks, and BRIGHT rooms are open.
 export const setCut = (id, v) => U.cuts.value[id >> 2].setComponent(id & 3, v);
 export const OPENING = 1000, BRIGHT = 1e4, PARTS = 255;
 
-const VERTEX = `attribute vec4 tint, part; uniform vec4 cuts[64], focus[4]; uniform float wind; varying vec4 vTint; varying vec2 vArt; varying vec3 vAt;`;
+const VERTEX = `attribute vec4 tint, part; uniform vec4 cuts[64], focus[4], stir[7]; uniform float wind; varying vec4 vTint; varying vec2 vArt; varying vec3 vAt;`;
 const PLACE = `
   vTint = tint; vArt = uv;
   int id = int(part.x + .5), room = int(part.w + .5);
@@ -434,6 +435,10 @@ const PLACE = `
     transformed.z += sway * .07 * sin(wind * 1.9 + position.x * .4);
     vec2 off = position.xz - focus[0].xz; float d = length(off), q = sway * smoothstep(1.15, .15, d);
     transformed.xz += off / max(d, .05) * q * .75; transformed.y -= q * .5;
+    for (int i = 0; i < 7; i++) if (stir[i].w > 0.) {
+      vec2 o = position.xz - stir[i].xy; float e = length(o), k = sway * stir[i].w * smoothstep(stir[i].z, .1, e);
+      transformed.xz += (o / max(e, .05) * .24 + vec2(sin(wind * 21. + position.x * 5.), cos(wind * 17. + position.z * 6.)) * .2) * k;
+    }
   }
   #endif
   vAt = (modelMatrix * vec4(transformed, 1.)).xyz;`;

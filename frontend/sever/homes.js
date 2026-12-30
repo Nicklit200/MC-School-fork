@@ -1,5 +1,6 @@
 // The homes of the people. First a tent, and around it a house of his own that grows log by log, every trade in its own way:
-// the gunsmith builds plain and dark, the carpenter the finest log house of the yard, the smelter with stone and sheet metal.
+// the gunsmith builds plain and dark, the carpenter the finest log house of the yard, the smelter with stone and sheet metal,
+// the mechanic from what is left of a bus.
 import * as T from "three";
 import { FACES, Kit, M, ball, box, clone, coarsely, cone, cyl, fuse, human, torus } from "./models.js";
 import { apart, rand } from "./dice.js";
@@ -10,6 +11,7 @@ export const HOMES = {
   gunsmith: { door: 0, top: [-0.9, 3.25, -0.5] },
   carpenter: { door: -0.22, top: [-0.85, 3.3, -0.55] },
   smelter: { door: -0.2, top: [0.62, 3.2, -0.45] },
+  mechanic: { door: -0.35, top: [0.85, 3.05, -0.7] },
 };
 // Whoever lives here is drawn with one mesh instead of fifteen, like the crowd. The cloth of his vest has no picture then,
 // only the colour it has on the whole.
@@ -22,7 +24,7 @@ export function villager(k) {
   }
   return clone(bodies[k]);
 }
-const kindOf = (k) => (HOMES[k] ? k : "gunsmith");
+const kindOf = (k) => (FRAME[k] ? k : "gunsmith");
 
 function floor(g, w, x = 0) { for (let i = 0; i < 7; i++) g.add("wood", box, any([0x9b8767, 0x8a775a, 0xa8926e]), [x - w / 2 + ((i + 0.5) * w) / 7, 0.08, 0], [w / 7 - 0.02, 0.08, 2.36]); }
 
@@ -82,6 +84,30 @@ const FRAME = {
       step();
     }
   },
+  mechanic(g, step) {
+    // Sheets of iron from everywhere on a frame of pipes, no two of the same colour. In front the side of a bus.
+    const IRON = 0x4a555c, SHEETS = [0x7f98a0, 0xb07a58, 0x5f8a92, 0xa9b2b4, 0xc9a65a, 0x8fa3ad, 0x9a5a40];
+    const sheet = (x, z, turn, i, h = 2) => {
+      const c = Math.cos(turn), n = Math.sin(turn), hex = SHEETS[i % 7];
+      g.add("metal", box, hex, [x, 0.12 + h / 2, z], [0.56, h, 0.04], [0, turn, 0], 0.5);
+      for (const u of [-0.19, 0, 0.19]) g.add("metal", box, hex, [x + u * c, 0.12 + h / 2, z - u * n], [0.05, h, 0.09], [0, turn, 0], 0.3);
+      step();
+    };
+    floor(g, 2.7); step();
+    for (const x of [-1.32, 1.32]) for (const z of [-1.1, 1.1]) { g.add("metal", cyl, IRON, [x, 1.1, z], [0.11, 2.2, 0.11]); step(); }
+    for (let i = 0; i < 5; i++) sheet(-1.1 + i * 0.55, -1.12, 0, i * 3 + 1);
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) sheet(s * 1.33, -0.83 + i * 0.55, P / 2, i * 2 + (s > 0 ? 3 : 0));
+    // The bus: red below, a white line, and a row of windows with rounded corners. The door comes last.
+    const BUS = 0xc9452e, side = (x, w) => {
+      g.add("shiny", box, BUS, [x, 0.52, 1.13], [w, 0.8, 0.09]).add("shiny", box, 0xf2e8d4, [x, 0.96, 1.135], [w, 0.09, 0.1]).add("shiny", box, 0xf2e8d4, [x, 1.86, 1.13], [w, 0.42, 0.09]); step();
+      g.add("shiny", box, 0x39434a, [x - w / 2 + 0.03, 1.33, 1.13], [0.06, 0.7, 0.1]).add("shiny", box, 0x39434a, [x + w / 2 - 0.03, 1.33, 1.13], [0.06, 0.7, 0.1]); step();
+    };
+    side(-1.05, 0.6); side(0.72, 1.28);
+    g.add("metal", box, IRON, [0, 2.12, 1.12], [2.8, 0.1, 0.12]).add("metal", box, IRON, [0, 2.3, -1.12], [2.8, 0.1, 0.12]); step();
+    g.add("metal", cyl, 0x59646b, [0.85, 2.55, -0.7], [0.17, 1, 0.17]).add("metal", cyl, 0x59646b, [0.85, 2.3, -0.7], [0.26, 0.1, 0.26]); step();
+    // A roof of sheets, higher at the back, so that the rain runs off over the door.
+    for (let i = 0; i < 5; i++) { g.add("metal", box, SHEETS[(i * 3) % 7], [-1.2 + i * 0.6, 2.28 + (i % 2) * 0.035, 0.05], [0.64, 0.04, 2.8], [0.075, 0, 0], 0.6); for (const u of [-0.2, 0, 0.2]) g.add("metal", box, SHEETS[(i * 3) % 7], [-1.2 + i * 0.6 + u, 2.31 + (i % 2) * 0.035, 0.05], [0.05, 0.04, 2.78], [0.075, 0, 0], 0.4); step(); }
+  },
 };
 
 // ---------- what comes last: windows, carving, what lies beside it ----------
@@ -138,14 +164,39 @@ const TRIM = {
     g.add("metal", cyl, 0x7a868a, [1.2, 0.17, 0.72], [0.3, 0.32, 0.3]).add("plain", cyl, 0x2b4a56, [1.2, 0.31, 0.72], [0.26, 0.02, 0.26]);
     g.add("rock", box, 0xa39a9e, [X, 0.06, 1.38], [0.9, 0.12, 0.34]);
   },
+  mechanic(g) {
+    const rod = new T.CylinderGeometry(0.5, 0.5, 1, 9), CHROME = 0xd6dee0;
+    // The windows of the bus are lit, beside the door are its number and its lamp, and hub caps hang all over the wall.
+    for (const [x, w] of [[0.42, 0.52], [1.02, 0.5], [-1.05, 0.42]]) g.add("glow", box, 0xffcf7a, [x, 1.34, 1.15], [w, 0.56, 0.03]).add("plain", box, 0x39434a, [x, 1.5, 1.17], [w, 0.03, 0.03]);
+    g.add("plain", box, 0x22282c, [0.3, 1.88, 1.18], [0.5, 0.22, 0.03]);
+    for (const [x, seg] of [[0.2, 1], [0.38, 7]]) { g.add("glow", box, 0xffb03a, [x, 1.88, 1.2], [seg === 1 ? 0.03 : 0.11, 0.15, 0.01]); if (seg > 1) g.add("plain", box, 0x22282c, [x - 0.02, 1.86, 1.21], [0.06, 0.08, 0.01]); }
+    for (const x of [1.18, -1.2]) g.add("shiny", rod, CHROME, [x, 0.42, 1.19], [0.2, 0.05, 0.2], [P / 2, 0, 0]).add("glow", rod, x > 0 ? 0xffe9b0 : 0xff5a3c, [x, 0.42, 1.215], [0.13, 0.02, 0.13], [P / 2, 0, 0]);
+    for (const [y, z, r] of [[1.55, 0.62, 0.21], [1.2, 0.12, 0.18], [1.66, -0.32, 0.17], [0.86, 0.66, 0.16], [1.18, -0.74, 0.19]]) g.add("shiny", rod, CHROME, [1.4, y, z], [r * 2, 0.05, r * 2], [0, 0, P / 2]).add("shiny", rod, 0x7d8a90, [1.43, y, z], [r, 0.03, r], [0, 0, P / 2]);
+    // A hat on the pipe, a tyre on the roof, an exhaust as a gutter, and a car seat before the door.
+    g.add("metal", cone, 0x6a747a, [0.85, 3.12, -0.7], [0.36, 0.15, 0.36]);
+    g.add("plain", torus, 0x222326, [-0.7, 2.42, -0.4], [0.64, 0.64, 1.05], [P / 2 + 0.075, 0, 0]);
+    g.add("shiny", rod, CHROME, [1.32, 1.1, 1.28], [0.08, 2, 0.08]).add("shiny", rod, CHROME, [1.32, 0.12, 1.36], [0.08, 0.24, 0.08], [P / 2, 0, 0]);
+    g.add("plain", box, 0x7a4632, [0.72, 0.26, 1.52], [0.56, 0.16, 0.46]).add("plain", box, 0x8a5238, [0.72, 0.56, 1.33], [0.54, 0.52, 0.13], [-0.2, 0, 0]).add("shiny", box, 0x4d565a, [0.72, 0.1, 1.52], [0.5, 0.14, 0.38]);
+    g.add("metal", box, 0x9aa3a6, [-0.35, 0.05, 1.42], [0.86, 0.09, 0.36]);
+  },
 };
 const LEAF = {
+  // The door of the bus: two narrow wings with high windows and a rubber edge.
+  mechanic(g) {
+    for (const x of [0.19, 0.57]) g.add("shiny", box, 0xc9452e, [x, 0.5, 0], [0.36, 0.76, 0.06]).add("shiny", box, 0xf2e8d4, [x, 0.93, 0.005], [0.36, 0.09, 0.06]).add("shiny", box, 0xc9452e, [x, 1.92, 0], [0.36, 0.1, 0.06]).add("glow", box, 0xffcf7a, [x, 1.42, 0], [0.26, 0.86, 0.03]).add("shiny", box, 0x39434a, [x - 0.155, 1.42, 0.005], [0.05, 0.92, 0.06]).add("shiny", box, 0x39434a, [x + 0.155, 1.42, 0.005], [0.05, 0.92, 0.06]);
+    g.add("plain", box, 0x1c2022, [0.38, 1, 0.01], [0.03, 1.8, 0.07]).add("shiny", cyl, 0xe0c060, [0.68, 1.1, 0.06], [0.035, 0.5, 0.035]);
+  },
   gunsmith: (g) => g.add("wood", box, 0x6a4a34, [0.46, 0.95, 0], [0.92, 1.75, 0.07]).add("shiny", ball, 0xe0b040, [0.78, 0.95, 0.06], [0.07, 0.07, 0.07]).add("shiny", box, 0x3f4a50, [0.4, 1.5, 0.045], [0.7, 0.07, 0.02]).add("shiny", box, 0x3f4a50, [0.4, 0.4, 0.045], [0.7, 0.07, 0.02]),
   carpenter(g) { g.add("plain", box, 0x3f8080, [0.42, 0.98, 0], [0.84, 1.76, 0.07]).add("shiny", ball, 0xe0b040, [0.72, 0.95, 0.06], [0.07, 0.07, 0.07]); for (const y of [0.55, 1.38]) g.add("plain", box, 0xf7ecd2, [0.42, y, 0.04], [0.6, 0.62, 0.02]).add("plain", box, 0x4a9090, [0.42, y, 0.045], [0.5, 0.52, 0.025]).add("plain", box, 0xf7ecd2, [0.42, y, 0.055], [0.17, 0.17, 0.02], [0, 0, P / 4]); },
   smelter(g) { g.add("metal", box, 0x76858d, [0.4, 0.86, 0], [0.8, 1.52, 0.07], [0, 0, 0], 0.7).add("shiny", torus, 0xc0c8ca, [0.56, 0.9, 0.07], [0.2, 0.2, 0.4]); for (const y of [0.2, 0.62, 1.1, 1.52]) for (const x of [0.08, 0.72]) g.add("shiny", ball, 0xc4d0d6, [x, y, 0.04], [0.06, 0.06, 0.05]); for (const y of [0.4, 1.32]) g.add("shiny", box, 0x4d565a, [0.36, y, 0.045], [0.68, 0.07, 0.02]); },
 };
 // The tent he sleeps in until then, and what he builds from.
 const TENT = {
+  mechanic(g) {
+    for (let i = 0; i < 4; i++) g.add("metal", box, [0x7f98a0, 0xb07a58, 0x5f8a92, 0xc9a65a][i], [0.95 + i * 0.03, 0.08 + i * 0.06, 0.05], [0.8, 0.045, 1.3], [0, i * 0.09 - 0.1, 0], 0.6);
+    g.add("shiny", box, 0xc9452e, [0.98, 0.36, -0.1], [0.36, 0.05, 1.2], [0, 0.2, 0.05]).add("shiny", cyl, 0xd6dee0, [0.75, 0.36, 0.5], [0.4, 0.05, 0.4], [0.3, 0, 0]);
+    return 0x8f9a7a;
+  },
   // Of somebody who has not said yet who he is nothing gives it away: a bedroll and a bag.
   guest(g) { g.add("canvas", cyl, 0xb8c0a0, [0.85, 0.15, -0.3], [0.3, 0.8, 0.3], [P / 2, 0.3, 0]).add("canvas", ball, 0x98a484, [0.95, 0.24, 0.42], [0.42, 0.5, 0.34]).add("plain", box, 0x3b2b1d, [0.95, 0.3, 0.59], [0.05, 0.34, 0.03]); return 0xa8a070; },
   gunsmith(g) { for (let i = 0; i < 6; i++) g.add("wood", box, i % 2 ? 0xe0c294 : 0xc9a878, [0.95, 0.06 + (i >> 1) * 0.1, (i % 2) * 0.28 - 0.14], [0.8, 0.08, 0.24], [0, 0.1 * i, 0]); return 0xa8a070; },
@@ -171,7 +222,7 @@ export function home(t, who) {
       const root = g.mesh(), leaf = new T.Group(), d = new Kit(), { door, top } = HOMES[k];
       LEAF[k](d);
       d.mesh(leaf);
-      leaf.position.set(door - (k === "gunsmith" ? 0.46 : k === "carpenter" ? 0.42 : 0.4), k === "smelter" ? 0.05 : 0, k === "gunsmith" ? 1.1 : 1.06);
+      leaf.position.set(door - (k === "gunsmith" ? 0.46 : k === "carpenter" ? 0.42 : k === "mechanic" ? 0.38 : 0.4), k === "smelter" ? 0.05 : 0, k === "gunsmith" ? 1.1 : 1.06);
       root.add(leaf);
       Object.assign(root.userData, { leaf, top });
       return root;

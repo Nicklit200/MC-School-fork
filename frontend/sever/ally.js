@@ -205,7 +205,10 @@ export function createAlly(g) {
   }
 
   // ---------- his hands ----------
-  function wound(m, o, n, dx, dz) {
+  function wound(m, o, blow, dx, dz) {
+    // A shield stops him as well, and whoever lies on the ground feels it twice, see kinds.js.
+    const n = g.takes(o, blow, m.tool.k, false, m);
+    if (!n) return;
     const w = m.tool, big = g.isBig(o), boss = g.isBoss(o), hurt = Math.max(1, Math.round(n * (1 - (o.spec.armor || 0) * 0.5) * (0.9 + Math.random() * 0.2))), k = w.push * (boss ? 0.12 : big ? 0.4 : 1);
     o.hp -= hurt;
     Object.assign(o, { alert: true, calm: 0, flash: 0.14, push: { x: dx * k, z: dz * k } });

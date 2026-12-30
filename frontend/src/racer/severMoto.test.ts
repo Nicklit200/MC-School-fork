@@ -1,0 +1,476 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+// @ts-ignore: three comes without types
+import { Group } from 'three'
+// @ts-ignore: plain JS game module
+import * as cycle from '../../sever/cycle.js'
+// @ts-ignore: plain JS game module
+import * as wheels from '../../sever/wheels.js'
+// @ts-ignore: plain JS game module
+import * as inv from '../../sever/inventory.js'
+// @ts-ignore: plain JS game module
+import * as stock from '../../sever/stock.js'
+// @ts-ignore: plain JS game module
+import * as pack from '../../sever/pack.js'
+// @ts-ignore: plain JS game module
+import { line } from '../../sever/people.js'
+// @ts-ignore: plain JS game module
+import { BUILDS, FOES, FROM, ITEMS, LOOT, ZONES } from '../../sever/data.js'
+// @ts-ignore: plain JS game module
+import { POOLS } from '../../sever/loot.js'
+// @ts-ignore: plain JS game module
+import { MOTO, RIDE, ROADS, RUN, feelOf, finishRun, foesOf, isRun, left, startRun, stepRun } from '../../sever/roads.js'
+// @ts-ignore: plain JS game module
+import { go } from '../../sever/tools/robot.js'
+// @ts-ignore: plain JS game module
+import { scenery } from '../../sever/models.js'
+// @ts-ignore: plain JS game module
+import { createWorld } from '../../sever/world.js'
+// @ts-ignore: plain JS game module
+import { refund } from '../../sever/yard.js'
+
+// The motorcycle: where its four parts lie, that each of them is there once, the petrol, which of his two vehicles comes
+// along, and the ride. The last part plays the real game without a picture: only the renderer is made of paper.
+vi.hoisted(() => {
+  const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
+  HTMLCanvasElement.prototype.getContext = (() => new Proxy({} as Record<string, unknown>, {
+    get: (t, k: string) => (k === 'getImageData' || k === 'createImageData' ? blank : /Gradient|Pattern/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 10 }) : k in t ? t[k] : () => undefined),
+    set: (t, k: string, v) => { t[k] = v; return true },
+  })) as never
+  HTMLCanvasElement.prototype.toDataURL = () => 'data:,'
+  Element.prototype.setPointerCapture = () => {}
+  Object.assign(globalThis, { Path2D: class {} })
+  window.requestAnimationFrame = () => 0
+})
+vi.mock('three', async (load) => {
+  const real = await load<Record<string, any>>()
+  class WebGLRenderer {
+    domElement = document.createElement('canvas'); shadowMap = {}; info = { render: {}, memory: {}, programs: [] }
+    getPixelRatio() { return 1 }
+    setPixelRatio() {} setSize() {} setViewport() {} setScissor() {} setScissorTest() {} setClearColor() {} clear() {} render() {} compile() {}
+  }
+  class TextureLoader {
+    constructor(private manager: any) {}
+    load(url: string) { this.manager.itemStart(url); setTimeout(() => this.manager.itemEnd(url)); return new real.Texture() }
+  }
+  return { ...real, WebGLRenderer, TextureLoader }
+})
+
+// The pictures of the big places are not needed for the rules, and here nothing can load them.
+vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
+
+const freed = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, { v: 2, been: true, dead: ROADS[id].groups.flatMap(foesOf) }]))
+const bike = () => ({ t: 'bike', x: 0, z: 0, rot: 0, store: Array(15).fill(null) }) as any, moto = () => ({ t: 'moto', x: 3, z: 6, rot: 0, store: Array(30).fill(null) }) as any
+const game = (more: object = {}) => Object.assign(inv.fresh(), more) as any, again = (s: any) => inv.restore(JSON.stringify(s), null) as any
+const cans = (n: number) => [...(n ? [{ k: 'fuel', n }] : []), ...Array(15 - (n ? 1 : 0)).fill(null)]
+const breathe = () => new Promise((done) => setTimeout(done))
+
+describe('Sever petrol and the choice', () => {
+  it('takes the motorcycle when there is petrol, the bicycle when he likes that better or the canisters are empty', () => {
+    const s = game({ built: [bike(), moto()], chest: cans(0) })
+    expect([cycle.steed(s), cycle.petrol(s), cycle.grounded(s, 4)]).toEqual(['bike', 0, ''])
+    s.chest[0] = { k: 'fuel', n: 2 }
+    expect([cycle.steed(s), cycle.petrol(s)]).toEqual(['moto', 2])
+    s.cycle.pick = 'bike'
+    expect(cycle.steed(s)).toBe('bike')
+    // A canister in the backpack or in one of the boxes counts as well.
+    const t = game({ built: [bike(), moto()], chest: cans(0) })
+    t.built[0].store[3] = { k: 'fuel', n: 1 }
+    expect(cycle.steed(t)).toBe('moto')
+    // Without a bicycle and without petrol he does not get far, and hears why.
+    const u = game({ built: [moto()], chest: cans(0) })
+    expect([cycle.steed(u), cycle.grounded(u, 4), cycle.grounded(u, 1)]).toEqual(['', 'dry', ''])
+    expect(cycle.WHY.dry).toMatch(/канистра/)
+    expect([cycle.grounded(game(), 4), cycle.grounded(game({ built: [moto()], chest: cans(1) }), 4)]).toEqual(['none', ''])
+  })
+
+  it('costs one canister for the way there and back, however many places he sees on it', () => {
+    const s = game({ built: [bike(), moto()], chest: cans(3) }), go = (i: number) => { if (!s.zone && i) cycle.mount(s, i); cycle.depart(s, i); s.zone = i }
+    go(4)
+    expect([s.cycle.out, cycle.petrol(s), cycle.rides(s), cycle.waiting(s)?.t]).toEqual(['moto', 2, 'moto', 'moto'])
+    go(6); go(5); go(6)
+    expect([s.cycle.out, cycle.petrol(s)]).toEqual(['moto', 2])
+    go(0)
+    expect([s.cycle.out, cycle.petrol(s), s.cycle.tank]).toEqual([false, 2, 0])
+    // To the wood he walks, and that costs nothing. On the way to the depot it waits for him there.
+    go(1)
+    expect([s.cycle.out, cycle.petrol(s), cycle.waiting(s), cycle.grounded(s, 3)]).toEqual([false, 2, null, 'home'])
+    go(0)
+    cycle.mount(s, 3); cycle.depart(s, 1); s.zone = 1
+    expect([s.cycle.out, cycle.petrol(s), cycle.waiting(s)?.t, cycle.grounded(s, 3)]).toEqual(['moto', 1, 'moto', ''])
+    // The bicycle leaves the petrol at home.
+    go(0)
+    s.cycle.pick = 'bike'
+    go(4)
+    expect([s.cycle.out, cycle.petrol(s), cycle.waiting(s)?.t]).toEqual([true, 1, 'bike'])
+  })
+
+  it('loses none to a run that went wrong or to a new start of the page, and is empty after he fainted', () => {
+    let s = game({ built: [bike(), moto()], chest: cans(2) })
+    // Three attempts on the same road, one of them after the page was loaded again.
+    cycle.mount(s, 4); cycle.mount(s, 4)
+    s = again(s)
+    expect([s.cycle.tank, s.cycle.out, cycle.petrol(s), cycle.steed(s)]).toEqual([1, 'moto', 1, 'moto'])
+    cycle.mount(s, 4)
+    expect(cycle.petrol(s)).toBe(1)
+    // The last canister is in the tank: he can still go. If he takes the bicycle instead, it stays in there.
+    s.chest = cans(0)
+    expect(cycle.steed(s)).toBe('moto')
+    s.cycle.pick = 'bike'
+    cycle.mount(s, 4); cycle.depart(s, 4); s.zone = 4
+    expect([s.cycle.out, s.cycle.tank]).toEqual([true, 1])
+    cycle.depart(s, 0); s.zone = 0
+    s.cycle.pick = 'moto'
+    cycle.mount(s, 4); cycle.depart(s, 4); s.zone = 4
+    expect([s.cycle.out, s.cycle.tank, cycle.petrol(s)]).toEqual(['moto', 2, 0])
+    // The page is loaded again far from home: it still stands there, and the way back is paid for.
+    s = again(s)
+    expect([s.zone, s.cycle.out, s.cycle.tank, cycle.waiting(s)?.t, cycle.grounded(s, 6)]).toEqual([4, 'moto', 2, 'moto', ''])
+    // He faints and is carried home: no departure, and still the tank is empty.
+    Object.assign(s, { zone: 0 })
+    expect(cycle.steed(s)).toBe('bike')
+    s.chest = cans(1)
+    cycle.mount(s, 4)
+    expect([s.cycle.tank, cycle.petrol(s)]).toEqual([1, 0])
+  })
+
+  it('shows both in the window before an outing only where there is something to choose', () => {
+    const s = game({ built: [bike(), moto()], chest: cans(2), roads: freed('bor', 'quarry') })
+    expect(pack.choice(s, 4)).toEqual({ on: 'moto', dry: false, fuel: '2 канистры' })
+    expect([pack.choice(s, 1), pack.choice({ ...s, zone: 4 }, 6), pack.choice({ ...s, built: [bike()] }, 4), pack.choice({ ...s, built: [moto()] }, 4)]).toEqual([null, null, null, null])
+    expect(pack.choice({ ...s, chest: cans(0) }, 4)).toEqual({ on: 'bike', dry: true, fuel: 'нет бензина' })
+    expect(pack.choice({ ...s, cycle: { ...s.cycle, tank: 1 } }, 4)?.fuel).toBe('бак полон, ещё 2')
+    const road = { road: ROADS.farm, stop: 4 }
+    expect([pack.route(road, 4, 0, 'moto').how, pack.route(road, 4, 0, 'bike').how, pack.route(road, 4).how]).toEqual(['На мотоцикле', 'На велосипеде', 'На велосипеде'])
+    // The first road to the depot is run on foot, whatever waits for him in the wood.
+    expect(pack.route({ road: ROADS.bor, stop: 1 }, 3, 0, 'moto')).toMatchObject({ how: 'Пешком', go: 'Бежать', goal: 3 })
+    // Nobody gets hold of him on a motorcycle: no word about the knife.
+    Object.assign(s.gear, { knife: null, gun: null, quick: { k: 'bandage', n: 2 }, weapon: inv.make('machete') })
+    expect([pack.lacks(s, true), pack.lacks(s, true, true)]).toEqual(['Без ножа захват отнимет здоровье', ''])
+  })
+
+  it('opens older games as before, and drops what makes no sense', () => {
+    const old = again({ ...game({ built: [bike()] }), cycle: { dry: 2, had: { wheel: 0, chain: 0, bike: true }, wreck: null, out: true }, zone: 4 })
+    expect([old.zone, old.cycle.out, old.cycle.tank, cycle.waiting(old)?.t]).toEqual([4, true, 0, 'bike'])
+    // Somebody says he rides what he does not have.
+    const odd = again({ ...game({ built: [bike()] }), cycle: { out: 'moto', tank: 7, pick: 'horse', parts: 3 }, zone: 4 })
+    expect([odd.cycle.out, odd.cycle.tank, odd.cycle.pick, cycle.waiting(odd)?.t]).toEqual([true, 0, undefined, 'bike'])
+    expect(wheels.found(odd)).toBe(null)
+    // With only a motorcycle he is not carried home like somebody on foot.
+    const far = again({ ...game({ built: [moto()] }), cycle: { out: 'moto', tank: 2 }, zone: 6 })
+    expect([far.zone, far.cycle.out, far.news]).toEqual([6, 'moto', undefined])
+  })
+
+  it('empties its box at home like that of the bicycle', () => {
+    const s = game({ built: [bike(), moto()] })
+    s.count['open:chest'] = 1
+    s.built[1].store[0] = { k: 'steel', n: 12 }; s.built[1].store[29] = { k: 'plastic', n: 7 }; s.built[0].store[1] = { k: 'nails', n: 4 }
+    const { moved, lack } = stock.unload(s)
+    expect(Object.fromEntries(moved)).toMatchObject({ steel: 12, plastic: 7, nails: 4 })
+    expect([lack, s.built[0].store.some(Boolean), s.built[1].store.some(Boolean)]).toEqual([[], false, false])
+    // No room left: it stays where it is, and he is told where.
+    for (let i = 0; i < s.chest.length; i++) s.chest[i] = { k: 'log', n: 20 }
+    s.built[1].store[2] = { k: 'steel', n: 3 }
+    const full = stock.unload(s)
+    expect([full.lack, stock.where(full.lack), s.built[1].store[2]]).toEqual([['moto'], 'в багажнике мотоцикла', { k: 'steel', n: 3 }])
+  })
+})
+
+describe('Sever parts of the motorcycle', () => {
+  it('lie in one place each, in nobody\'s pocket and in no box', () => {
+    expect(BUILDS.moto.cost).toMatchObject({ frame: 1, block: 1, gastank: 1, tyre: 2, battery: 1 })
+    expect(Object.fromEntries(wheels.SET.map((k: string) => [k, wheels.LIE[k].zone]))).toEqual({ frame: 4, gastank: 3, tyre: 6, block: 5 })
+    const lie = [...Object.values(LOOT), ...Object.values(FOES).map((f: any) => f.loot)].flatMap((t: any) => Object.keys(t)).concat(Object.values(POOLS).flatMap((p: any) => p.items.map((v: any) => v[0])))
+    for (const k of wheels.SET) { expect(lie, k).not.toContain(k); expect(ITEMS[k].keep).toBe(true); expect(FROM[k]).toContain(ZONES[wheels.LIE[k].zone].name) }
+    expect(lie).toContain('fuel')
+    for (const t of [...Object.values(wheels.LIE).flatMap((v: any) => [v.take, v.busy, v.spy]), ...wheels.SET.flatMap((k: string) => [wheels.says(game(), k), wheels.says(game({ folk: { mechanic: { x: 1, z: 1 } } }), k, true)]), wheels.RUNS]) expect(t).not.toMatch(/[—–]/)
+    expect(wheels.says(game(), 'frame')).toMatch(/Нужен механик/)
+    expect(wheels.says(game({ folk: { mechanic: { x: 1, z: 1 } } }), 'frame')).toMatch(/Михалыч/)
+  })
+
+  it('are there as long as he has none, never twice, and come back when one got lost', () => {
+    const s = game()
+    expect(wheels.SET.map((k: string) => wheels.lies(s, k))).toEqual([true, true, true, true])
+    s.bag[0] = { k: 'frame', n: 1 }; s.bag[1] = { k: 'tyre', n: 1 }
+    expect(wheels.SET.map((k: string) => wheels.lies(s, k))).toEqual([false, true, true, true])
+    expect(wheels.got(s)).toBe(2)
+    // It lies at home, in a box, or in a cupboard far away: still his.
+    s.bag[0] = null; s.chest[9] = { k: 'frame', n: 1 }
+    expect(wheels.lies(s, 'frame')).toBe(false)
+    s.chest[9] = null; s.places[4] = { loot: { '0:1:1': { t: 0, g: 0, s: [['frame', 1, 0]], k: 1 } } }
+    expect(wheels.lies(s, 'frame')).toBe(false)
+    s.places = {}
+    expect(wheels.lies(s, 'frame')).toBe(true)
+    // He faints: what is rare stays with him.
+    s.bag[0] = { k: 'frame', n: 1 }
+    inv.afterDeath(s)
+    expect(s.bag[0]).toEqual({ k: 'frame', n: 1 })
+    // It is built: nothing lies anywhere, and taking it apart gives all of them back.
+    s.bag.fill(null); s.built.push(moto())
+    expect([wheels.next(s), ...wheels.SET.map((k: string) => wheels.lies(s, k))]).toEqual([null, false, false, false, false])
+    expect(refund(s.built.at(-1))).toMatchObject({ frame: 1, block: 1, gastank: 1, tyre: 2, battery: 1, steel: 2 })
+  })
+
+  it('are told once each, one after the other, and he who had some already hears nothing', () => {
+    const s = again(game())
+    expect(wheels.found(s)).toBe(null)
+    s.bag[0] = { k: 'gastank', n: 1 }
+    expect([wheels.found(s), wheels.found(s)]).toEqual([{ k: 'gastank', n: 1 }, null])
+    s.bag[1] = { k: 'tyre', n: 2 }
+    expect([wheels.found(s), wheels.found(s)]).toEqual([{ k: 'tyre', n: 3 }, null])
+    expect(wheels.found(again(s))).toBe(null)
+    s.bag.fill(null); s.built.push(moto())
+    expect([wheels.found(s), wheels.found(s)]).toEqual([{ k: 'moto' }, null])
+    const had = game({ chest: [{ k: 'frame', n: 1 }, ...Array(14).fill(null)] })
+    delete had.cycle.parts
+    expect(wheels.found(again(had))).toBe(null)
+  })
+
+  it('make the way of the mechanic: what is next, how many there are, and the nearest one first', () => {
+    const s = game({ roads: freed('bor', 'quarry'), folk: { mechanic: { x: 1, z: 1, t: 0 } }, built: [bike(), { t: 'garage', x: 0, z: 0, rot: 0, grade: 1 }] })
+    expect(line(s, 'mechanic')).toMatchObject({ id: 'parts', text: 'Найти части мотоцикла', p: 0, n: 5, goal: 'part:frame' })
+    s.bag[0] = { k: 'frame', n: 1 }
+    expect(line(s, 'mechanic')).toMatchObject({ p: 1, goal: 'part:gastank' })
+    // Where he is right now comes first.
+    expect(line({ ...s, zone: 6 }, 'mechanic').goal).toBe('part:tyre')
+    s.bag[1] = { k: 'gastank', n: 1 }
+    // The town is closed until the hospital can be reached: that one lies nearer.
+    expect(line(s, 'mechanic').goal).toBe('part:tyre')
+    s.bag[2] = { k: 'tyre', n: 2 }; s.bag[3] = { k: 'block', n: 1 }
+    expect(line(s, 'mechanic')).toMatchObject({ id: 'moto', goal: 'build:moto' })
+    s.built.push(moto())
+    expect(line(s, 'mechanic')).toBe(null)
+  })
+})
+
+describe('Sever ride on the motorcycle', () => {
+  const { farm, depot, town, hospital, bor } = ROADS as any
+  // A road without a crowd: whoever is needed is put into the field by hand.
+  const empty = (hero: object = {}) => { const run = startRun({}, farm, false, 7, { by: 'moto', ...hero }) as any; return Object.assign(run, { next: Infinity, foes: [], near: [], things: [] }) }
+  const add = (run: any, x: number, away: number, look = 'walker', more: object = {}) => { const n = run.foes.length, f = { id: 'f' + n, n, look, do: 'stand', x, z: run.m + away, side: 1, vx: 0, state: 'hidden', hit: false, aim: null, t: 0, r: MOTO.touch, v: 1.5, wake: 0, deaf: true, turn: 0, closes: false, loud: false, close: false, gone: false, least: 9, fell: 0, from: 0, wide: 0, start: 0, ...more }; run.foes.push(f); run.near.push(f); return f as any }
+  const steps = (run: any, sec: number, input: any = {}) => { const log: any[] = []; for (let t = 0; t < sec && run.state === 'run'; t += RUN.step) log.push(...stepRun(run, input)); return log }
+
+  it('is chosen by what he rides, not by the road, and leaves the others as they are', () => {
+    expect([feelOf(farm), feelOf(farm, 'moto'), feelOf(farm, 'bike'), feelOf(bor, 'moto'), feelOf(ROADS.air)]).toEqual([RIDE, MOTO, RIDE, RUN, MOTO])
+    expect([MOTO.speed, MOTO.ram, MOTO.fall, MOTO.down]).toEqual([17, 6, 25, 2])
+    // The road to the airfield is known, belongs to the motorcycle and stays closed for now.
+    expect([ROADS.air.by, isRun(ROADS.air)]).toEqual(['moto', false])
+    for (const road of [farm, depot, hospital, town]) { const sec = road.length / MOTO.speed; expect(sec, road.id).toBeGreaterThan(30); expect(sec, road.id).toBeLessThan(50) }
+  })
+
+  it('knocks a small one aside for six health and a jolt, and he counts', () => {
+    const run = empty(), f = add(run, 0.2, 14), log = steps(run, 1.4)
+    expect(log.map((e) => e.t)).toEqual(['seen', 'grab', 'ram'])
+    expect([run.hp, f.state, run.rammed, run.killed.length, Math.abs(f.flung)]).toEqual([94, 'down', 1, 1, 1])
+    // A bicycle would have been held or bitten at the same spot, and he goes on.
+    expect(run.state).toBe('run')
+    const m = run.m
+    steps(run, 1)
+    expect(run.m - m).toBeGreaterThan(MOTO.speed * 0.8)
+    // Armour is made for teeth: here it helps half as much.
+    const hard = empty({ armor: 40 })
+    add(hard, 0, 10); steps(hard, 1)
+    expect(hard.hp).toBe(95)
+  })
+
+  it('is thrown by a big one: twenty five health, two seconds, and then he is safe for a moment', () => {
+    const run = empty({ knife: true }), f = add(run, 0.1, 12, 'heavy')
+    add(run, 0.4, 14)
+    const log = steps(run, 1.2)
+    expect(log.map((e) => e.t).filter((t) => t !== 'grab')).toEqual(['seen', 'seen', 'thrown'])
+    expect([run.hp, !!run.off, run.knife, run.held, f.state === 'down']).toEqual([75, true, 1, null, false])
+    const m = run.m
+    steps(run, 0.5, { dir: 1 })
+    expect([run.m, run.vx]).toEqual([m, 0])
+    const up = steps(run, 2)
+    expect(up.map((e) => e.t)).toContain('mount')
+    // Whoever stands right behind the big one flies aside, and it costs nothing now.
+    expect([run.off, run.hp, up.filter((e) => e.t === 'ram').length]).toEqual([null, 75, 1])
+    // A tree does the same. A log only shakes him.
+    const tree = empty()
+    tree.things = [{ k: 'tree', x: 0.1, z: 9, w: 0.3, d: 0.3, high: 6, hit: false, bumped: false, turn: 0, n: 0 }]
+    expect(steps(tree, 1).map((e) => e.t)).toEqual(['thrown'])
+    const wood = empty()
+    wood.things = [{ k: 'log', x: 0.1, z: 9, w: 1.7, d: 0.32, high: 0, hit: false, bumped: false, turn: 0, n: 0 }]
+    expect(steps(wood, 1).map((e) => e.t)).toEqual(['trip'])
+    expect(wood.hp).toBe(84)
+  })
+
+  it('leaves the bicycle as it is, only an oiled chain makes it a little quicker', () => {
+    expect([cycle.oiled(game({ built: [bike()] })), cycle.oiled(game({ built: [bike(), { t: 'garage', x: 0, z: 0, rot: 0 }] }))]).toEqual([1, 1.08])
+    const far = (smooth?: number) => { const run = Object.assign(startRun({}, farm, false, 7, smooth ? { smooth } : {}) as any, { next: Infinity, foes: [], near: [], things: [] }); steps(run, 2, { dir: 1 }); return [run.m, run.x] }
+    expect(far(1)).toEqual(far())
+    expect(far()[0]).toBeCloseTo(RIDE.speed * 2, 0)
+    expect(far(1.08)[0] / far()[0]).toBeCloseTo(1.08, 5)
+    expect(far(1.08)[1]).toBeGreaterThan(far()[1])
+  })
+
+  it('can be lost, and nobody who only holds one finger down comes through', () => {
+    const run = empty({ hp: 20 })
+    add(run, 0, 12, 'heavy')
+    expect(steps(run, 1.2).map((e) => e.t)).toEqual(['seen', 'grab', 'thrown', 'lost'])
+    for (const dir of [0, -1, 1]) for (let seed = 1; seed <= 4; seed++) expect(go(farm, { dir, seed, by: 'moto', armor: 17 }).run.state, dir + ' ' + seed).toBe('lost')
+  }, 60000)
+
+  it('makes the road emptier with everybody it takes along, and only once', () => {
+    const s: any = {}, { run } = go(town, { seed: 3, by: 'moto', hp: 1e4, max: 1e4, kind: 'normal' }), n = left(s, town).reduce((a: number, b: number) => a + b, 0)
+    expect(run.rammed).toBeGreaterThan(3)
+    const end = finishRun(s, run)
+    expect([end.killed, left(s, town).reduce((a: number, b: number) => a + b, 0)]).toEqual([run.killed.length, n - run.killed.length])
+    expect(finishRun(s, run)).toBe(end)
+  })
+
+  it('is as hard as it should be: with half armour a normal one comes through two times out of three', async () => {
+    const N = 40, share = async (kind: string) => { let ok = 0; for (let seed = 1; seed <= N; seed++, await breathe()) ok += go(farm, { kind, seed, by: 'moto', armor: 35 }).run.state === 'done' ? 1 : 0; return ok / N }
+    const sleepy = await share('sleepy'), normal = await share('normal'), good = await share('good')
+    expect(sleepy).toBeLessThan(0.45)
+    expect(normal).toBeGreaterThan(0.52)
+    expect(normal).toBeLessThan(0.92)
+    expect(good).toBeGreaterThan(0.75)
+  }, 120000)
+})
+
+describe('Sever motorcycle in the world', () => {
+  const world = (s: any, zone: number) => { const w = createWorld(new Group(), Object.assign(s, { zone }), true); const list = w.objects; return { w, list, at: (t: string) => list.filter((o: any) => o.t === t) } }
+
+  it('is drawn with four meshes and not too many corners, whole and without its parts', () => {
+    const size = (g: any) => { let n = 0, tris = 0; g.traverse((m: any) => { if (m.isMesh) { n++; tris += (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3 } }); return [n, tris] }
+    const [n, tris] = size(scenery('moto')), [m, rest] = size(scenery('oldmoto', { got: true })), [, more] = size(scenery('oldmoto', { got: false }))
+    expect(n).toBeLessThanOrEqual(4)
+    expect(tris).toBeLessThan(5000)
+    expect([m <= 4, rest < more]).toEqual([true, true])
+  })
+
+  it('waits at the border with its own box, and the wreck in the depot loses its tank', () => {
+    const s = game({ built: [bike(), moto()], cycle: { ...inv.fresh().cycle, out: 'moto', tank: 2 } }), one = world(s, 3)
+    expect([one.at('moto').length, one.at('bike').length, one.at('moto')[0].store.t]).toEqual([1, 0, 'moto'])
+    const alone = world(game({ built: [bike()] }), 3), [wreck] = alone.at('oldmoto')
+    expect([wreck.piece, wreck.empty]).toEqual(['gastank', false])
+    // As long as nobody has asked for the tank only two walk about there. Then a strong group, and it is gone with the tank.
+    const near = (w: any) => w.spawns.filter((f: any) => f.guard && Math.hypot(f.x - wreck.x, f.z - wreck.z) < 4).map((f: any) => f.kind)
+    expect(near(alone.w)).toEqual(['walker', 'walker'])
+    expect(near(world(game({ built: [bike()], folk: { mechanic: { x: 0, z: 0, t: 0 } } }), 3).w).sort()).toEqual(['heavy', 'heavy', 'runner', 'runner', 'walker', 'walker'])
+    const has = game({ built: [bike()] })
+    has.bag[0] = { k: 'gastank', n: 1 }
+    // And where the motorcycle stands already nobody has to look for anything.
+    for (const w of [one, world(has, 3)]) expect([w.at('oldmoto')[0].empty, near(w.w)]).toEqual([true, []])
+    // On foot in the wood nothing waits, with the bicycle that one does.
+    expect(world(game({ built: [bike(), moto()] }), 1).list.some((o: any) => o.t === 'moto' || o.t === 'bike')).toBe(false)
+    expect(world(game({ built: [bike(), moto()], cycle: { ...inv.fresh().cycle, out: true } }), 1).at('bike').length).toBe(1)
+  })
+})
+
+describe('Sever motorcycle in the game', () => {
+  let g: any, s: any
+  const DT = 1 / 30, empty = () => { g.foes.splice(0).forEach((f: any) => f.g.removeFromParent()) }, run = (seconds: number) => { for (let t = 0; t < seconds - 1e-9; t += DT) { empty(); g.update(DT) } }
+  const text = (q: string) => document.querySelector(q)?.textContent?.replace(/\s+/g, ' ').trim(), of = (list: any[], k: string) => inv.sumOf(list, k)
+  const until = async (fine: () => boolean) => { for (let i = 0; i < 900 && !fine(); i++) await new Promise((go) => setTimeout(go, 10)); expect(fine()).toBe(true) }
+  const travel = async (zone: number) => { g.travel(zone); await until(() => s.zone === zone && !g.paused); empty(); if (g.panel.mode) g.panel.close(true) }
+
+  beforeAll(async () => {
+    document.body.innerHTML = readFileSync(resolve(process.cwd(), 'sever/index.html')).toString().replace(/^[\s\S]*<body>/, '').replace(/<script[\s\S]*$/, '')
+    // @ts-ignore: plain JS game module
+    const play = await import('../../sever/game.js')
+    await play.ready
+    g = (window as any).sever
+    s = g.s
+    s.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' }
+  }, 60000)
+  beforeEach(async () => {
+    if (g.runner) g.runner.end(false, 'quit')
+    if (g.panel.mode) g.panel.close(true)
+    document.querySelectorAll('.brought').forEach((e) => e.remove())
+    if (s.zone) await travel(0)
+    empty()
+    Object.assign(s, { x: -4, z: -1, hp: 100, food: 100, water: 100, step: 24, base: {}, wave: 0, buff: null, track: 'wheels', prints: [], folk: { mechanic: { x: -9, z: 9, rot: 0, t: 0 } }, roads: freed('bor', 'quarry', 'depot', 'farm', 'hospital', 'town') })
+    Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, call: 1, 'open:chest': 1 })
+    s.gear = { weapon: { k: 'machete', n: 1, w: 60 }, gun: { k: 'pistol', n: 1, w: 30 }, knife: { k: 'knife', n: 1 }, back: { k: 'pack', n: 1 }, quick: null, head: null, body: null, legs: null, feet: null }
+    s.bag.fill(null)
+    s.chest = Array(45).fill(null)
+    s.chest[0] = { k: 'fuel', n: 2 }
+    s.built.length = 0
+    s.built.push(bike(), moto(), { t: 'garage', x: -14, z: -14, rot: 0, grade: 1 }, { t: 'box', x: 5, z: -9, rot: 0 }, { t: 'box', x: 7, z: -9, rot: 0 })
+    Object.assign(s, { rests: {}, places: {}, cycle: { ...inv.fresh().cycle, had: { wheel: 0, chain: 0, bike: true }, parts: { moto: true } } })
+    g.changed()
+  }, 60000)
+
+  it('lets him choose in the window before the outing, and tells why it stays at home without petrol', () => {
+    g.panel.open('map', { place: 4 })
+    ;(document.querySelector('[data-op=go]') as HTMLElement).click()
+    const button = (k: string) => document.querySelector('[data-op="kit:steed:' + k + '"]') as HTMLElement
+    expect([button('moto').className, button('bike').className, text('.steeds')]).toEqual(['on', '', 'Велосипедбез бензинаМотоцикл2 канистры'])
+    button('bike').click()
+    expect([s.cycle.pick, button('bike').className]).toEqual(['bike', 'on'])
+    s.chest[0] = null
+    g.panel.refresh()
+    button('moto').click()
+    expect([s.cycle.pick, button('moto').className, text('.goods .note')]).toEqual(['bike', ' dry', expect.stringMatching(/^Бензина нет\./)])
+    // To the wood he walks, there is nothing to choose.
+    g.panel.open('map', { place: 1 })
+    ;(document.querySelector('[data-op=go]') as HTMLElement).click()
+    expect(document.querySelector('.steeds')).toBeNull()
+  })
+
+  it('burns one canister for there and back, waits at the border, and empties its box at home', async () => {
+    await travel(3)
+    const stands = () => g.world.objects.filter((o: any) => o.t === 'moto' || o.t === 'bike').map((o: any) => o.t)
+    expect([stands(), of(s.chest, 'fuel'), s.cycle.out, s.cycle.tank]).toEqual([['moto'], 1, 'moto', 2])
+    const box = g.world.objects.find((o: any) => o.t === 'moto')
+    Object.assign(s, { x: box.x + 1.2, z: box.z + 0.4 })
+    g.use(box)
+    expect([g.panel.mode, text('.store h2'), document.querySelectorAll('.store .cell')]).toEqual(['store', 'Багажник мотоцикла', expect.objectContaining({ length: 30 })])
+    g.panel.close(true)
+    s.built[1].store[7] = { k: 'plastic', n: 11 }
+    await travel(0)
+    expect([of(s.chest, 'plastic'), s.built[1].store.some(Boolean), s.cycle.out, s.cycle.tank, of(s.chest, 'fuel')]).toEqual([11, false, false, 0, 1])
+  }, 60000)
+
+  it('takes the tank off the wreck in the depot, once, with a word and a card', async () => {
+    s.built.splice(1, 1)
+    s.cycle.parts = {}
+    g.changed()
+    expect([g.errand().text, g.errand().goal, g.goal().zone, g.goal().tip]).toEqual(['Найти части мотоцикла', 'part:frame', 4, 'Рама мотоцикла: Тихая ферма, гараж для техники'])
+    s.bag[0] = { k: 'frame', n: 1 }
+    g.changed()
+    expect([g.goal().zone, g.goal().tip]).toEqual([3, 'Бензобак: Грузовое депо, разбитый мотоцикл'])
+    await travel(3)
+    const wreck = g.world.objects.find((o: any) => o.piece)
+    expect([g.goal().at === wreck, wreck.t]).toEqual([true, 'oldmoto'])
+    Object.assign(s, { x: wreck.x + 1.3, z: wreck.z + 0.3 })
+    run(0.2)
+    expect([g.nearest() === wreck, text('#tip')]).toEqual([true, 'Снять бензобак'])
+    g.use()
+    run(0.3)
+    expect(text('#tip')).toBe('Откручиваю бензобак')
+    run(2.4)
+    expect([of(s.bag, 'gastank'), wreck.empty, g.nearest() === wreck]).toEqual([1, true, false])
+    expect(text('.brought h3')).toBe('Бензобак')
+    expect(text('.brought strong')).toBe('2 из 5')
+    // Without room for it he comes back later.
+    await travel(0)
+    await travel(3)
+    expect(g.world.objects.find((o: any) => o.piece).empty).toBe(true)
+  }, 60000)
+
+  it('is ridden where the road is not free: lost once, ridden again, and only one canister gone', async () => {
+    s.roads = freed('bor', 'quarry', 'depot')
+    g.changed()
+    g.travel(4)
+    await until(() => !!g.runner)
+    expect([g.runner.run.by, of(s.chest, 'fuel'), s.cycle.tank]).toEqual(['moto', 1, 1])
+    g.runner.run.hp = 4
+    for (let i = 0; i < 4000 && g.runner.run.state === 'run'; i++) g.runner.frame(1 / 30)
+    expect([g.runner.run.state, s.zone]).toEqual(['lost', 0])
+    ;(document.querySelector('[data-run=again]') as HTMLElement).click()
+    await until(() => g.runner?.run.state === 'run')
+    expect([of(s.chest, 'fuel'), s.cycle.tank, s.cycle.out]).toEqual([1, 1, 'moto'])
+    Object.assign(g.runner.run, { hp: 1e4, max: 1e4 })
+    for (let i = 0; i < 6000 && g.runner.run.state === 'run'; i++) g.runner.frame(1 / 30)
+    expect([g.runner.run.state, g.runner.run.rammed > 3, text('#run .slip')]).toEqual(['done', true, expect.stringMatching(/Проехали620 м.*Убито и сбито/)])
+    s.hp = 100
+    ;(document.querySelector('[data-run=next]') as HTMLElement).click()
+    await until(() => s.zone === 4 && !g.paused)
+    expect([s.cycle.tank, of(s.chest, 'fuel'), g.world.objects.some((o: any) => o.t === 'moto')]).toEqual([2, 1, true])
+  }, 90000)
+})

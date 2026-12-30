@@ -69,16 +69,16 @@ export function pack(s) {
 }
 // Home again: everything he brought goes to the shelves by itself. all: also what he had taken along, but never his
 // weapons and tools. Returns what was moved as [thing, how many] and how many places are missing for the rest.
-// lack: where something had to stay because the shelves are full, "bag" and "trunk".
+// lack: where something had to stay because the shelves are full, "bag", "trunk" and "moto".
 export function unload(s, all = false) {
   const moved = {}, list = s.bag, keep = { ...s.took }, lack = new Set();
   let gun = !!s.gear.gun;
   for (const o of held(s)) keep[o.k] = Math.max(0, (keep[o.k] || 0) - o.n);
   for (const k of WORK) if (s.gear.weapon?.k !== k) keep[k] = Math.max(1, keep[k] || 0);
-  const away = (from, i, n) => {
+  const away = (from, i, n, part = "bag") => {
     const o = from[i], rest = stow(s, o.k, n, o.w), gone = n - rest;
     if (gone) moved[o.k] = (moved[o.k] || 0) + gone;
-    if (rest) lack.add(from === list ? "bag" : "trunk");
+    if (rest) lack.add(part);
     if (!(o.n -= gone)) from[i] = null;
   };
   // The better one of two tools stays in his hands.
@@ -96,12 +96,12 @@ export function unload(s, all = false) {
     if (slot === "gun" && stay) gun = true;
     if (stay < n) away(list, i, n - stay);
   }
-  // The bicycle carries only what he put there on the way.
-  for (const b of s.built) if (b.store) b.store.forEach((o, i) => { if (o) away(b.store, i, o.n); });
+  // Bicycle and motorcycle carry only what he put there on the way.
+  for (const b of s.built) if (b.store) b.store.forEach((o, i) => { if (o) away(b.store, i, o.n, b.t === "moto" ? "moto" : "trunk"); });
   if (!all) delete s.took;
   return { moved: Object.entries(moved), lack: [...lack] };
 }
-export const where = (lack) => (lack.length > 1 ? "в рюкзаке и в багажнике" : lack[0] === "trunk" ? "в багажнике велосипеда" : "в рюкзаке");
+export const where = (lack) => (lack.length > 1 ? "в рюкзаке и в багажнике" : lack[0] === "trunk" ? "в багажнике велосипеда" : lack[0] === "moto" ? "в багажнике мотоцикла" : "в рюкзаке");
 
 // ---------- before he leaves ----------
 // The tools for what he is after that lie on the shelves, and he has none of them with him.

@@ -46,8 +46,8 @@ describe('Sever people', () => {
     for (const [p, v] of Object.entries(SPOT) as [string, any][]) {
       const t = people.WORDS[p]
       expect(t.call.map((q: string) => typeof q), p).toEqual(['string', 'string'])
-      // The lodge is won and not worked open: it has other words.
-      const own = p === 'lodge' ? [t.win, t.won, t.need, t.wait, t.hail, t.last, ...t.amid] : [t.open, t.busy]
+      // The lodge is won and not worked open, and in the combine somebody works at the engine: they have other words.
+      const own = p === 'lodge' ? [t.win, t.won, t.need, t.wait, t.hail, t.last, ...t.amid] : p === 'cab' ? [t.win, t.won, t.again, t.need, t.wait, t.hail, t.last, t.wheat, t.go, t.end, t.busy, t.held, t.news, ...t.stuck, ...t.amid] : [t.open, t.busy]
       expect([...own, t.enter, t.smell, t.afar, ...t.door].every((q) => typeof q === 'string' && q.length > 3), p).toBe(true)
       expect(t.door, p).toHaveLength(3)
       if (v.tool.length) expect(t.need, p).toMatch(/нуж/)
@@ -70,7 +70,9 @@ describe('Sever people', () => {
   })
 
   it('sit somewhere else in every game, and stay there once it is drawn', () => {
-    const seen: Record<string, Set<string>> = { lodge: new Set(), adit: new Set(), cell: new Set() }
+    const seen: Record<string, Set<string>> = Object.fromEntries(Object.keys(SPOT).map((p) => [p, new Set<string>()]))
+    // The mechanic is drawn with the others as soon as there is a place for him.
+    const all = Object.keys(FOLK).filter((k) => k !== 'mechanic' || Object.keys(SPOT).length > 3)
     for (let i = 0; i < 200; i++) {
       const s = game(), cast = people.draw(s)
       expect(new Set(Object.values(cast)).size).toBe(Object.keys(SPOT).length)
@@ -79,9 +81,9 @@ describe('Sever people', () => {
       expect(people.draw(s)).toEqual(cast)
       expect(again(s).cast).toEqual(cast)
     }
-    for (const p of Object.keys(SPOT)) expect([...seen[p]].sort(), p).toEqual(Object.keys(FOLK).sort())
+    for (const p of Object.keys(SPOT)) expect([...seen[p]].sort(), p).toEqual(all.sort())
     // Damaged ones do not matter.
-    for (const cast of [{ lodge: 'nobody', moon: 'carpenter' }, { lodge: 'carpenter', adit: 'carpenter' }, null]) expect(new Set(Object.values(people.draw(game({ cast })))).size).toBe(3)
+    for (const cast of [{ lodge: 'nobody', moon: 'carpenter' }, { lodge: 'carpenter', adit: 'carpenter' }, null]) expect(new Set(Object.values(people.draw(game({ cast })))).size).toBe(Object.keys(SPOT).length)
   })
 
   it('of games from before the draw: whoever is known already is where he was said to be', () => {
@@ -90,7 +92,7 @@ describe('Sever people', () => {
       for (const more of [{ folk: home('gunsmith') }, { follow: { k: 'gunsmith', hp: 100 } }, { count: { call: 1 } }]) {
         const cast = people.draw(game(more))
         expect(cast.cell).toBe('gunsmith')
-        expect([cast.lodge, cast.adit].sort()).toEqual(['carpenter', 'smelter'])
+        expect([cast.lodge, cast.adit, cast.cab].sort()).toEqual(['carpenter', 'mechanic', 'smelter'])
       }
     }
   })

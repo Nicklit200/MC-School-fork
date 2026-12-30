@@ -3,6 +3,7 @@ import { rand } from "./models.js";
 import { FLOOR } from "./houses.js";
 import { YARD } from "./outdoor.js";
 import { kit, pad, stone, PROPS } from "./props.js";
+import { lies } from "./wheels.js";
 
 const P = Math.PI, E = P / 2, { pick, wob, legs, wheel, goods, book } = kit;
 const WHITE = 0xe8ecea, TEAL = 0x4a9a94, MINT = 0xa9c6c0, RED = 0xb8382e, STEEL = 0x8a9294, SAGE = 0x6f7a5c;
@@ -218,7 +219,7 @@ export const hospital = {
           p("lockers", 19.7, 10.96, 0, { n: 4, hex: 0x8a9ab0 }); p("hooks", 22.7, 10.6, 0); p("desk", 19.12, 13.4, E, { on: true, lamp: true }); p("office", 20, 13.4, -E); p("desk", 19.12, 15.5, E, { pc: 0, loot: 0 }); p("chair", 20, 15.6, -E + 0.4); p("lightbox", 18.6, 14.4, E); p("sofa", 22.77, 14.6, -E, { hex: 0x6a7a9a, throw: true }); p("bookshelf", 18.9, 17.1, E, { w: 1.1, goods: ["books", "folders", "folders", "books", null] }); p("ficus", 22.76, 17.3, 0); p("mess", 21.2, 16.2, 0, { n: 4 });
           // The head doctor.
           p("bookshelf", 27.1, 10.9, 0, { w: 1.5 }); p("bookshelf", 23.74, 12.9, E, { w: 1.6, goods: ["books", "folders", "books", "bottles", "books"] }); p("rug", 25.8, 14.9, 0, { w: 3, d: 2.4, hex: 0x8a3c34 }); p("desk", 25.8, 14.2, 0, { lamp: true, on: true, hex: 0x6a3e2c }); p("office", 25.8, 15.1, P, { hex: 0x3a2420 }); p("chair", 25.3, 13.3, 0.2, { pad: 0x8a3c34 }); p("safe", 23.86, 16.7, E); p("files", 24, 15.2, E, { hex: 0x6a4a34 }); p("sofa", 27.38, 16.6, -E, { hex: 0x5a3428 }); p("picture", 23.4, 14.3, E, { art: "lake", w: 0.8, y: 1.5 }); p("floorlamp", 27.5, 12.6, 0); p("ficus", 25.8, 17.4, 0);
-          for (const [k, x, z] of [["patient", 4.2, 9], ["medic", 14.8, 9.6], ["patient", 21.4, 9.2], ["patient", 3.4, 4.2], ["patient", 5, 5.8], ["patient", 3.2, 6.9], ["sprinter", 10.2, 3.2], ["medic", 9.2, 6.2], ["medic", 16.6, 3.2], ["medic", 14.8, 6.6], ["patient", 24.4, 3.6], ["medic", 25.4, 5.8], ["patient", 2.2, 14.2], ["patient", 4, 13.2], ["patient", 10.9, 13.4], ["sprinter", 13.8, 14], ["medic", 21.4, 13], ["brute", 25, 16]]) f(k, x, z);
+          for (const [k, x, z] of [["patient", 4.2, 9], ["medic", 14.8, 9.6], ["patient", 21.4, 9.2], ["spitter", 3.4, 4.2], ["patient", 5, 5.8], ["patient", 3.2, 6.9], ["sprinter", 10.2, 3.2], ["medic", 9.2, 6.2], ["medic", 16.6, 3.2], ["medic", 14.8, 6.6], ["patient", 24.4, 3.6], ["medic", 25.4, 5.8], ["patient", 2.2, 14.2], ["patient", 4, 13.2], ["patient", 10.9, 13.4], ["sprinter", 13.8, 14], ["medic", 21.4, 13], ["brute", 25, 16]]) f(k, x, z);
         },
       }],
       below: {
@@ -246,7 +247,7 @@ export const hospital = {
           p("mains", 10, 10.6, 0, { l: 7 }); p("pipes", 6.4, 14.2, E, { l: 4 }); p("tank", 7.9, 13, P, { hex: 0x8a5a44 }); p("workbench", 12.3, 11.12, 0); p("toolbox", 11, 12.8, 0.5); p("generator", 12.9, 14.6, P, { lift: FLOOR + 0.03 }); p("barrel", 13.1, 12.9, 0, { hex: 0x5a7a5a }); p("barrel", 7, 16.4, 0, { hex: 0xa8543c }); p("spill", 9.4, 14.6, 0); p("spill", 11.4, 15.6, 0); p("bucket", 8.6, 16.5, 0);
           // Civil defence kept food and masks here for a war that never came.
           p("rack", 14.06, 13.6, E, { w: 3.6, goods: "tins" }); p("rack", 19.5, 11.06, 0, { w: 2.6 }); p("aid", 20.1, 13.4, 0); p("crates", 20.3, 15, 0.1, { title: "Ящик с противогазами", loot: "locker" }); p("crates", 19.1, 16.3, -0.1, { n: 1, loot: 0 }); p("sacks", 14.4, 16.2, 0); p("barrel", 15.6, 16.5, 0, { hex: 0x5a6a50 }); p("bunk", 17.5, 15.8, 0); p("lantern", 16.4, 14.6, 0, { lift: FLOOR });
-          f("zero", 10.2, 2.6); for (const [k, x, z] of [["patient", 15.4, 2.7], ["patient", 16.2, 6.4], ["patient", 10, 9.2], ["medic", 22.4, 9.2], ["patient", 24.6, 6.7], ["brute", 10.4, 14.2], ["sprinter", 17.8, 13.4]]) f(k, x, z);
+          f("zero", 10.2, 2.6); for (const [k, x, z] of [["patient", 15.4, 2.7], ["patient", 16.2, 6.4], ["listener", 10, 9.2], ["medic", 22.4, 9.2], ["patient", 24.6, 6.7], ["brute", 10.4, 14.2], ["sprinter", 17.8, 13.4]]) f(k, x, z);
           for (const [x, z, hex, power, far, k] of [[20.4, 1.6, 0xffe0b0, 14, 8, 0], [10, 9.9, 0xffd8a0, 13, 7, 0.4], [16.4, 9.9, 0xffd8a0, 14, 8, 0], [24.6, 9.8, 0xffd8a0, 12, 8, 0.2], [29.8, 4.6, 0xc8dcff, 14, 8, 0], [12.4, 3.6, 0xc8f0ff, 22, 10, 0.25], [25, 4, 0xffd090, 15, 8, 0], [9.6, 13.6, 0xff9a50, 14, 8, 0.3], [17.4, 13.8, 0xffe0a8, 15, 8, 0]]) W.lamp(X + x, 2.1, Z + z, hex, power, far, k);
         },
       },
@@ -289,7 +290,7 @@ export const hospital = {
         // The doctor's room.
         p("desk", 26, 13.4, 0, { lamp: true, on: true, hex: 0x8a5a3c }); p("office", 26, 14.3, P, { hex: 0x4a3028 }); p("bookshelf", 27.4, 10.98, 0, { w: 1, goods: ["books", "folders", "books", "bottles", null] }); p("skeleton", 27.4, 12.6, -0.5); p("gurney", 23.9, 15.6, 0); p("screenwall", 24.8, 16.9, 0.1, { hex: MINT }); p("poster", 23.4, 13.4, E, { art: "eyes", w: 0.56, h: 0.76, y: 1.2 }); p("medcab", 23.7, 12, E); p("bin", 27.5, 17.4, 0); p("rug", 26, 15.3, 0, { w: 1.9, d: 1.3 }); p("ficus", 24, 17.34, 0); p("lightbox", 26.32, 10.6, 0);
         // Who is left on this floor.
-        for (const [k, x, z] of [["medic", 2.4, 5.4], ["medic", 5.7, 6], ["patient", 8.7, 6.5], ["medic", 15.7, 2.3], ["sprinter", 13.6, 5.8], ["patient", 20.5, 1.6], ["patient", 24.6, 2.4], ["patient", 4.8, 9.1], ["medic", 14.6, 9.5], ["patient", 25.6, 9.2], ["patient", 3.4, 12.4], ["patient", 3.4, 15.4], ["medic", 8.6, 15.8], ["patient", 12.8, 13.2], ["patient", 14.8, 15.6], ["patient", 21.2, 13.2], ["medic", 25, 14.7]]) f(k, x, z);
+        for (const [k, x, z] of [["medic", 2.4, 5.4], ["medic", 5.7, 6], ["patient", 8.7, 6.5], ["medic", 15.7, 2.3], ["sprinter", 13.6, 5.8], ["patient", 20.5, 1.6], ["patient", 24.6, 2.4], ["patient", 4.8, 9.1], ["medic", 14.6, 9.5], ["patient", 25.6, 9.2], ["patient", 3.4, 12.4], ["spitter", 3.4, 15.4], ["medic", 8.6, 15.8], ["screamer", 12.8, 13.2], ["patient", 14.8, 15.6], ["patient", 21.2, 13.2], ["medic", 25, 14.7]]) f(k, x, z);
       },
     });
     W.lamp(-16.3, 2.5, -17.6, 0xd8f4ff, 16, 8, 0.2); W.lamp(-5.5, 2.7, -7, 0xffe0b0, 13, 9); W.lamp(9.6, 2.9, -12.4, 0xff6a50, 14, 8, 0.5);
@@ -311,7 +312,10 @@ export const hospital = {
       h: { 0: [["high", 3.6, 2.2], ["high", 8.8, 1.6]], 9.6: [["gate", 3.3, 4.6, { roll: true, top: 2.8, lock: "bar" }], ["door", 8.8, 1.3, { leaf: "metal", hex: 0x5a8a86, light: true, canopy: 0x5a6a70 }]] },
       v: { 0: [["high", 5, 2.4]], 6.6: [["door", 7.4, 1.2, { leaf: "metal", hex: 0x8a9a9c, lock: "bar" }]], 11: [["window", 3, 1.6, { metal: true }], ["window", 6.8, 1.6, { metal: true }]] },
       inside(p, f) {
-        p("car", 2.6, 4.4, P, { kind: "van", hex: 0xf0f2ee, side: "ambulance", bar: 0x2a5ad8, bare: 1, leaves: 0 }); p("workbench", 1.3, 0.55, 0, { sure: { battery: 1 } }); p("toolwall", 1.3, 0, 0, { w: 2 }); p("rack", 0.48, 7.4, E, { w: 2.2, goods: "parts" }); p("oxygen", 3.1, 0.4, 0); p("oxygen", 4.1, 0.4, 0); p("tires", 5.84, 3.4, 0.4); p("lockers", 5.6, 0.4, 0, { n: 4, hex: 0xb8483c, title: "Шкафчики водителей" }); p("gurney", 4.9, 7.5, 0.15); p("spill", 2.7, 7.6, 0); p("poster", 0, 4.6, E, { art: "redcross", w: 0.9, h: 0.9, y: 0.5 }); p("barrel", 0.5, 8.9, 0, { hex: 0x4a7a9a });
+        p("car", 2.6, 4.4, P, { kind: "van", hex: 0xf0f2ee, side: "ambulance", bar: 0x2a5ad8, bare: 1, leaves: 0, sure: { fuel: 1 } }); p("workbench", 1.3, 0.55, 0, { sure: { battery: 1 } }); p("toolwall", 1.3, 0, 0, { w: 2 }); p("rack", 0.48, 7.4, E, { w: 2.2, goods: "parts" }); p("oxygen", 3.1, 0.4, 0); p("oxygen", 4.1, 0.4, 0); p("tires", 5.84, 3.4, 0.4); p("lockers", 5.6, 0.4, 0, { n: 4, hex: 0xb8483c, title: "Шкафчики водителей" });
+        // Two wheels of a motorcycle beside the ambulance, and who keeps watch over them.
+        p("part", 4.35, 5.7, 0.5, { part: "tyre", w: 0.9, d: 0.9 });
+        if (lies(W.state, "tyre")) { f("soldier", 5.5, 5.6, { guard: true }); f("medic", 4.5, 2.4, { guard: true }); f("patient", 5.4, 6.7, { guard: true }); f("patient", 1.3, 8.3, { guard: true }); } p("gurney", 4.9, 7.5, 0.15); p("spill", 2.7, 7.6, 0); p("poster", 0, 4.6, E, { art: "redcross", w: 0.9, h: 0.9, y: 0.5 }); p("barrel", 0.5, 8.9, 0, { hex: 0x4a7a9a });
         for (let i = 0; i < 4; i++) p("washer", 7.2 + i * 0.95, 0.46, 0); p("linen", 6.94, 5.1, E); p("sheets", 8.25, 3.4, 0.03); p("basket", 7.4, 1.6, 0.4); p("basket", 9, 1.7, 1, { hex: 0xd88a4a }); p("ironing", 8.4, 5.6, 0.5); p("basket", 9.6, 6.6, 0.2); p("rack", 10.56, 4.9, -E, { goods: "bottles", w: 1.4, loot: 0 }); p("mess", 9, 7.8, 0, { n: 2, r: 0.6 }); f("medic", 4.8, 5.2); f("patient", 8.8, 8.2);
       },
     });

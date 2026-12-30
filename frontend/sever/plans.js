@@ -2,7 +2,7 @@
 // there for it, and what it takes. When it is built: what it gives now.
 import { FOLK, HEARTY, LEVELS, STURDY } from "./data.js";
 import { canRaise, isFort, maxHp, missing, nextLevel, sumOf } from "./inventory.js";
-import { SOURCES } from "./income.js";
+import { SOURCES, everyOf } from "./income.js";
 import { num } from "./guns.js";
 import { glyph } from "./icons.js";
 import { guest, lines, met } from "./people.js";
@@ -17,13 +17,13 @@ export const hindered = (s) => (s.wave ? "Сначала отбейте атак
 export const KEEPS = Array.from({ length: 50 }, (_, i) => i + 1).find((n) => SOURCES.pump.full?.({ chest: [{ k: "water", n }] })) || 0;
 // How much water lies on the shelves, whether that is enough, how much waits for a place there, and when the next one comes.
 export function water(s) {
-  const { every, most, full } = SOURCES.pump, q = s.income.pump || { t: s.time, wait: 0 }, past = s.time - q.t, part = (past % every) / every;
+  const { most, full } = SOURCES.pump, every = everyOf(s, "pump"), q = s.income.pump || { t: s.time, wait: 0 }, past = s.time - q.t, part = (past % every) / every;
   return { home: sumOf(s.chest, "water"), enough: !!full?.(s), wait: Math.min(most, q.wait + Math.floor(past / every)), part, next: every * (1 - part) };
 }
 // What the button with the hand says about the board and the pump, or nothing.
 export const said = (s, o) => (o?.t === "board" ? "Доска с планами" + (!hindered(s) && canRaise(s, s.home) ? ": можно построить крепкий дом" : " дома") : o?.t === "well" && s.home.grade ? "Напиться у насоса" : "");
 export function plans(s, { art, btn, mats, views }) {
-  const next = nextLevel(s.home), who = next && FOLK[next.who], here = next && !!s.folk[next.who] && !guest(s, next.who), every = SOURCES.pump.every;
+  const next = nextLevel(s.home), who = next && FOLK[next.who], here = next && !!s.folk[next.who] && !guest(s, next.who), every = everyOf(s, "pump");
   const paper = (inner, cls = "") => '<div class="sheet ' + cls + '">' + inner + "</div>", house = (grade, text) => "<figure>" + img(views.house(grade, s.mended)) + "<figcaption>" + text + "</figcaption></figure>";
   const boon = (pic, title, text) => "<li>" + pic + "<p><b>" + title + "</b>" + text + "</p></li>";
   const boons = '<ul class="boons">' + boon(art("med"), "+" + HEARTY + " здоровья", "дома и в пути") + boon(art("gate"), "+" + MORE + "% к стенам", "и к воротам") + boon(art("pump"), "Своя вода", KEEPS ? "до " + KEEPS + " бутылок" : "бутылка за " + Math.round(every / 60) + " мин") + "</ul>";

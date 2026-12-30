@@ -171,7 +171,8 @@ export function createPower(g) {
     bitAt = now;
     wood = false;
     for (const f of list) {
-      const hurt = harm(s, k, f, n), d = Math.max(0.2, Math.hypot(f.x - s.x, f.z - s.z)), dx = (f.x - s.x) / d, dz = (f.z - s.z) / d, push = g.isBoss(f) ? 0.15 : g.isBig(f) ? 0.5 : 1.5;
+      const hurt = g.takes(f, harm(s, k, f, n), k), d = Math.max(0.2, Math.hypot(f.x - s.x, f.z - s.z)), dx = (f.x - s.x) / d, dz = (f.z - s.z) / d, push = g.isBoss(f) ? 0.15 : g.isBig(f) ? 0.5 : 1.5;
+      if (!hurt) continue;
       f.hp -= hurt;
       f.alert = true;
       f.calm = 0;

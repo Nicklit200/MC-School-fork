@@ -5,6 +5,10 @@ import { Batch } from "./batch.js";
 import { FLOOR } from "./houses.js";
 import { crops, pumpkin } from "./outdoor.js";
 import { kit, stone, pad } from "./props.js";
+import { lies } from "./wheels.js";
+import { LANE } from "./combine.js";
+import { bale, field } from "./cab.js";
+import { open, waits } from "./people.js";
 
 const P = Math.PI, E = P / 2, { pick, wob, legs } = kit;
 const CREAM = 0xf2ead8, RED = 0xb8483a, WHITE = 0xf0ece2, GREEN = 0x5d7a62;
@@ -59,7 +63,7 @@ const THINGS = {
   // The way down from the yard: a stone rim and two leaves that lie open.
   hatch: [0, 0, 0, (b) => { b.box("concrete", 0xc8beae, 0.8, 0, 0.02, 0.26, 0.14, 3).box("concrete", 0xc0b6a6, 0.02, 0, -1.6, 1.82, 0.14, 0.26).box("concrete", 0xd0c6b6, 0, 0, 1.68, 1.7, 0.09, 0.46).box("plank", 0x7a8a72, -0.61, 0.12, 0, 0.05, 0.7, 2.8).frame(0.98, 0.1, 0, 0, 0, 0.1, () => b.box("plank", 0x7a8a72, 0.36, 0, 0, 0.7, 0.05, 2.8).ring("*metal", 0x3a3e40, 0.6, 0.08, 0.2, 0.08, 0.012, 0, 0, 0, 12, 4)); for (const z of [-1, 1]) b.box("wood", 0x8a9a82, -0.57, 0.16, z, 0.03, 0.62, 0.18).box("wood", 0x8a9a82, 1.34, 0.18, z, 0.64, 0.03, 0.18, 0, 0, 0.1); }],
   hose: [0, 0, 0, (b) => { for (let i = 0; i < 4; i++) b.ring("*plain", 0x3f7a4a, wob(0.05), 0.02 + i * 0.028, wob(0.05), 0.24 + wob(0.05), 0.018, 0, 0, 0, 16, 5); b.rod("*plain", 0x3f7a4a, 0.24, 0.02, 0, 0.75, 0.02, 0.5, 0.018, 5).rod("*metal", 0xc8a050, 0.75, 0.02, 0.5, 0.86, 0.03, 0.6, 0.026, 6); }],
-  jerry: [0.36, 0.2, 0.5, (b, o) => { const c = o.hex ?? 0xa83a2c; b.soft("*metal", c, 0, 0, 0, 0.34, 0.42, 0.17, 0.04).box("*metal", c, -0.03, 0.44, 0, 0.18, 0.025, 0.03).cyl("*metal", 0x2a2c2e, 0.12, 0.41, 0, 0.032, 0.06, 7); for (const s of [-1, 1]) b.bar("*metal", c, -0.12, 0.06, s * 0.09, 0.12, 0.34, s * 0.09, 0.025).bar("*metal", c, 0.12, 0.06, s * 0.09, -0.12, 0.34, s * 0.09, 0.025); }],
+  jerry: [0.36, 0.2, 0.5, (b, o) => { if (b.bare) return; const c = o.hex ?? 0xa83a2c; b.soft("*metal", c, 0, 0, 0, 0.34, 0.42, 0.17, 0.04).box("*metal", c, -0.03, 0.44, 0, 0.18, 0.025, 0.03).cyl("*metal", 0x2a2c2e, 0.12, 0.41, 0, 0.032, 0.06, 7); for (const s of [-1, 1]) b.bar("*metal", c, -0.12, 0.06, s * 0.09, 0.12, 0.34, s * 0.09, 0.025).bar("*metal", c, 0.12, 0.06, s * 0.09, -0.12, 0.34, s * 0.09, 0.025); }],
   ladder2: [0.7, 0.9, 1.9, (b) => { for (const s of [-1, 1]) b.bar("wood", 0xd8b48c, s * 0.3, 0, 0.42, s * 0.18, 1.9, 0, 0.07, 0.04).bar("wood", 0xc8a078, s * 0.26, 0, -0.42, s * 0.16, 1.86, -0.03, 0.05, 0.04); for (let i = 1; i < 7; i++) { const t = i / 7; b.box("wood", 0xd8b48c, 0, t * 1.9, 0.42 * (1 - t), 0.6 - t * 0.22, 0.03, 0.1); } b.lathe("wood", 0xb8946c, [[0.12, 0], [0.16, 0.2], [0.14, 0.2], [0, 0.14]], 0.02, 1.92, -0.02, 10); for (let i = 0; i < 5; i++) b.ball("*plain", 0xb8342a, 0.02 + Math.cos(i * 1.26) * 0.07, 2.1, -0.02 + Math.sin(i * 1.26) * 0.07, 0.05, 0.05, 0.05, 7, 4); }],
   // Whoever comes up the stairs behind this rail stays visible.
   loftrail: [0.12, 3.72, 1.3, (b, o, W) => b.on({ tall: true }, () => W.draw("stall", b, { l: 3.72 }))],
@@ -118,7 +122,7 @@ export const farm = {
     paint.road(2, [[0.4, 0], [-5, -1.6], [-10, -1.4], [-15, 1.4], [-18.4, 2]], 1.5, 1);
     paint.road(2, [[-15, 1], [-16, 8], [-17.4, 13.6]], 1.1, 0.9); paint.road(2, [[-0.4, -2.6], [-2.4, -3.8], [-3.15, -5.4]], 1, 0.8);
     paint.blob(0, 1.5, -0.6, 5.2); paint.blob(0, -6.5, -1.6, 2.6, 0.8); paint.blob(2, 12, -2.2, 5); paint.blob(2, 21, 11, 4.4); paint.blob(2, -9.6, 7, 3.4); paint.blob(2, 4, -7, 2.6, 0.7);
-    paint.area(1, -29, -29, -18, -13.5, 0.8); paint.area(2, 8, 13, 27, 27.6, 0.8); paint.area(2, -12.4, 11.4, -3.2, 20.6, 0.55);
+    paint.area(1, -29, -29, -18, -13.5, 0.8); paint.area(1, -18, -29, LANE.wheat + 0.4, -20.6, 0.8); paint.area(2, 8, 13, 27, 27.6, 0.8); paint.area(2, -12.4, 11.4, -3.2, 20.6, 0.55);
 
     // ---------- the farmhouse ----------
     // Down to the cellar from the pantry and from the yard, up to the attic from the living room.
@@ -270,8 +274,13 @@ export const farm = {
       rooms: [{ name: "Гараж для техники", r: [0, 0, 9, 6.6], floor: ["concrete", 0xc8c0b4], wall: ["sheet", 0xa8b4b4], skirt: 0 }],
       h: { 0: [["high", 2.2, 1.4], ["high", 6.8, 1.4]], 6.6: [["arch", 2.35, 4, { top: 2.5 }], ["arch", 6.65, 4, { top: 2.5 }]] },
       v: { 0: [["window", 4.6, 1.2, { broken: true }]], 9: [["high", 3.2, 1.4]] },
-      inside(p) {
-        p("tractor", 2.4, 3.3, 0.08); p("workbench", 7.2, 0.6, 0); p("toolwall", 7.2, 0, 0, { w: 2.2 }); p("rack", 3.62, 0.48, 0, { w: 1.6, goods: "parts" }); p("barrel", 8.5, 2.2, 0, { hex: 0xa8543c }); p("barrel", 8.5, 2.9, 0); p("tires", 8.3, 4.1, 0.4, { loot: 0 }); p("toolbox", 6.2, 1.6, 0.4); p("bike", 5.3, 0.55, E, { solid: 1 }); p("spill", 6.4, 3.8, 0); p("spill", 2.6, 5.2, 1); p("jerry", 8.45, 5.2, 0.3); p("picture", 5.35, 0, 0, { art: "plateA", w: 0.5, h: 0.12, y: 1.5, frame: 0 });
+      inside(p, f) {
+        const G = { guard: true };
+        p("tractor", 2.4, 3.3, 0.08); p("workbench", 7.2, 0.6, 0); p("toolwall", 7.2, 0, 0, { w: 2.2 }); p("rack", 3.62, 0.48, 0, { w: 1.6, goods: "parts" }); p("barrel", 8.5, 2.2, 0, { hex: 0xa8543c }); p("barrel", 8.5, 2.9, 0); p("tires", 8.3, 4.1, 0.4, { loot: 0 }); p("toolbox", 6.2, 1.6, 0.4); p("bike", 5.3, 0.55, E, { solid: 1 });
+        // The frame of the motorcycle, and those who stand around it as long as it is there.
+        p("part", 5.15, 3.55, 0.3, { part: "frame", w: 1.1, d: 1.9 });
+        if (lies(W.state, "frame")) { f("heavy", 6.7, 3.2, G); f("farmer", 4.4, 1.7, G); f("farmer", 6.4, 5.4, G); f("farmer", 7.6, 4.6, G); f("sprinter", 4.6, 5.6, G); }
+         p("spill", 6.4, 3.8, 0); p("spill", 2.6, 5.2, 1); p("jerry", 8.45, 5.2, 0.3, { sure: { fuel: 1 } }); p("picture", 5.35, 0, 0, { art: "plateA", w: 0.5, h: 0.12, y: 1.5, frame: 0 });
       },
     });
     put("tank", 27.6, 3.4, 0.05); put("car", 24.4, 11.4, 0.5, { hex: 0x7f9a92, kind: "pickup", flat: true, bare: -1, tilt: 0.02 }); put("tires", 27, 8.6, 1); put("roundbale", 8.4, 9.2, 0.5); put("crates", 27.6, 6.3, 0.2); put("barrel", 28.4, 7.4, 0, { hex: 0x5a7a5a }); put("barrel", 20.4, 12.4, 0, { hex: 0xa8543c });
@@ -327,9 +336,15 @@ export const farm = {
     for (const [x, z] of ripe) W.node("maize", x, z);
     put("campsite", 19, 20.4, 0.5); put("suitcase", 19.5, 19.1, 0.9, { hex: 0x4a6a58, title: "Вещи туриста", sure: { med: 1 } });
     for (let z = 13.6; z < 27.6; z += 0.72) for (const x of [6.2, 7.1]) if (rand() < 0.93) crops.sun(b, x + wob(0.2), z + wob(0.2), 0.5);
-    for (let z = -28.6; z < -14; z += 0.52) for (let x = -28.7; x < -18.4; x += 0.5) if (Math.hypot(x + 21.8, z + 18.4) > 2.1 && Math.hypot(x + 20.3, z + 19) > 1.35 && !(z > -17.6 && x > -24.6 && x < -22.8)) crops.wheat(b, x + wob(0.24), z + wob(0.24));
-    put("windmill", -21.8, -18.4, 0.5); put("toolbox", -20.4, -16.9, 0.4);
-    for (const [x, z, t] of [[-26.2, -11.6, 0.4], [-21.4, -11.2, 1.2], [-17.2, -20.6, 0.2], [-16.8, -25.4, 1]]) put("roundbale", x, z, t);
+    // The wheat, and in it the combine and the lane it is going to mow, see cab.js. It is drawn with dice of its own, but as many
+    // as ever are thrown here: everything behind it stays where it was.
+    const who = W.state.cast?.cab, done = !who || !waits(W.state, who) || open(W.state, who);
+    field(W, crops, done);
+    bale(W, done);
+    for (let z = -28.6; z < -14; z += 0.52) for (let x = -28.7; x < -18.4; x += 0.5) if (Math.hypot(x + 21.8, z + 18.4) > 2.1 && Math.hypot(x + 20.3, z + 19) > 1.35 && !(z > -17.6 && x > -24.6 && x < -22.8)) for (let i = 0; i < 8; i++) rand();
+    // It stands where it hides nothing of what goes on in the wheat.
+    put("windmill", -24.6, -9, 0.5); put("toolbox", -20.4, -16.9, 0.4);
+    for (const [x, z, t] of [[-26.2, -11.6, 0.4], [-21.4, -11.2, 1.2], [-16.4, -19.2, 0.2], [-11.2, -28, 1]]) put("roundbale", x, z, t);
     // The kitchen garden.
     for (let r = 0; r < 6; r++) {
       const z = 12.4 + r * 1.35;
@@ -367,8 +382,8 @@ export const farm = {
     put("mailbox", -0.4, 27.6, E); put("arch", 1.9, 24.4, 0); for (const [x, z] of [[-1.7, 25], [-3.4, 5.2], [5.6, 11.6], [15, 9.8]]) put("pole", x, z, x > 0 ? E : 0.2, { lamp: x < -3 });
 
     // ---------- who is left, and what grows at the edges ----------
-    const F = "farmer", C = "citizen", S = "sprinter";
-    for (const [x, z, list, r] of [[0, -1.8, [F, F], 2.2], [20.6, 9.6, [F, C], 1.6], [-7.4, 14.4, [F, F], 3], [-7.6, -24.8, [F, F], 3.4], [8.6, -25.4, [C], 1], [-24.4, -23.4, [F], 1], [-18.4, 11.2, [C], 1]]) W.pack(x, z, list, r);
+    const F = "farmer", C = "citizen", S = "sprinter", J = "leaper";
+    for (const [x, z, list, r] of [[0, -1.8, [F, "bloater"], 2.2], [20.6, 9.6, [F, C], 1.6], [-7.4, 14.4, [F, J], 3], [-7.6, -24.8, [J, F], 3.4], [8.6, -25.4, [C], 1], [-18.4, 11.2, [C], 1]]) W.pack(x, z, list, r);
     W.foe(S, 13.4, 23.2); W.foe(F, 20.6, 19.4);
     for (const [x, z] of [[26.6, -27.8], [28.2, -26.6], [-27.4, 27.2], [-25.6, 28.4], [28.6, 27.6]]) W.foe("wolf", x, z);
     for (const [t, x, z] of [["oak", -17.9, -2.2], ["oak", 5.6, 2.2], ["oak", -28, 14.2], ["oak", 13.4, 10.6], ["oak", 27.8, -5], ["oak", -28.2, -7.4], ["oak", -14.8, 26.4], ["oak", 15.4, -27], ["tree", -28.6, 4], ["tree", 28.4, -14.6], ["rock", -28.4, -11.6], ["rock", 28.4, -13.4], ["rock", -10.6, 28.6], ["rock", 15.6, -21.4],

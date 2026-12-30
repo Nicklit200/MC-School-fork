@@ -1,6 +1,6 @@
 // Roads that have to be run, seen through the eyes of the hero: numbers, progress and rules.
 // Who waits in the fog is in crowd.js, the picture in fog.js. Everything here works without a screen.
-import { act, cells, dice, lay, scatter, widthAt } from "./crowd.js";
+import { WILD, act, cells, dice, lay, scatter, widthAt } from "./crowd.js";
 
 // How a run on foot feels. Metres and seconds. side: how far he can go to each side of the middle, ease: until he is at full
 // speed sideways, brake: until he stands again. appear: a silhouette, clear: everything can be seen, heard: how far a
@@ -19,13 +19,21 @@ export const RUN = {
 };
 // The same on a bicycle: faster, heavier, and he sees further.
 export const RIDE = { ...RUN, speed: 11, strafe: 9, ease: 0.6, brake: 0.55, appear: 40, clear: 25, heard: 62, grab: 8.5, leap: 14, lunge: 1.9, range: 24, lay: 56, start: 40, quiet: 44, knock: 9, stumble: 0.6 };
-export const feelOf = (road) => (road.by === "cycle" ? RIDE : RUN);
+// And on the motorcycle: half as fast again, wide and heavy. He sees farther, and he has to. Whoever is small is knocked
+// aside, that costs him ram and a jolt, a big one throws him off: fall, and down seconds until he rides again. loud: they
+// hear it from so much farther away. gear: how quickly it is back at full speed, up: so long nobody can throw him again.
+// The crowd: long: how far a piece of it is drawn out along the way, air: how long the breaks are, few: how many wander about,
+// thin: up to so many of the rows are missing on a good day, big: how many of the others are big, rows: the same in the rows from edge to edge, which may have spare more than all others.
+export const MOTO = { ...RIDE, engine: true, speed: 17, strafe: 8.5, ease: 0.8, brake: 0.65, appear: 62, clear: 41, heard: 86, grab: 13, leap: 21, lunge: 3, range: 32, lay: 76, most: 44, spare: 16, start: 54, quiet: 58, knock: 16, stumble: 0.6, touch: 0.84, ram: 6, fall: 25, down: 2, up: 2.2, loud: 1.8, gear: 1.7, long: 0.8, air: 0.4, few: 0.7, big: 0.02, rows: 0.07, thin: 0.1 };
+// by: what he rides, "moto" or nothing. A road for his feet is run whatever waits for him at its end.
+export const feelOf = (road, by) => (road.by === "foot" ? RUN : by === "moto" || road.by === "moto" ? MOTO : road.by === "cycle" ? RIDE : RUN);
 // What a bite takes, before the armour. The hero has the same health here as everywhere else.
-export const BITE = { sprinter: 38, patient: 40, walker: 44, citizen: 44, farmer: 44, medic: 50, cop: 50, soldier: 55, heavy: 54 };
+export const BITE = { sprinter: 38, patient: 40, walker: 44, citizen: 44, farmer: 44, medic: 50, cop: 50, soldier: 55, heavy: 54, leaper: 42, bloater: 50 };
 // Four landmarks on every road: `at` counts from the near end, n of those who live on this road roam around it, look tells
 // who they are. hard: how fast and how many from the start, it grows along the way. field: what lies about, from, to, one
 // every so many metres. A road back is the same road. by: foot is run, cycle needs a bicycle.
 // after: the road that has to be free before this one opens. In the beginning only the forest can be reached.
+// wild: who else is among them, see WILD in crowd.js.
 export const ROADS = {
   // The first one of the game: over the field to the edge of the pines.
   bor: {
@@ -39,7 +47,7 @@ export const ROADS = {
     field: [[34, 92, 8, ["rail", "rail", "stump", "bale"]], [92, 158, 7, ["bale", "bale", "log"]], [158, 214, 6, ["log", "log", "tree", "stump"]], [200, 286, 5.5, ["tree", "tree", "tree", "log", "stump"]]],
   },
   farm: {
-    id: "farm", from: 0, to: 4, by: "cycle", after: "quarry", length: 620, hard: 0.35, link: "Ферма связана с домом.",
+    id: "farm", from: 0, to: 4, by: "cycle", after: "quarry", length: 620, hard: 0.35, wild: ["leaper"], link: "Ферма связана с домом.",
     groups: [
       { id: "fence", name: "Изгородь", at: 130, n: 13, look: ["citizen", "farmer", "walker"] },
       { id: "hay", name: "Сено", at: 255, n: 13, look: ["farmer", "farmer", "citizen"] },
@@ -49,7 +57,7 @@ export const ROADS = {
     field: [[60, 190, 15, ["rail", "stump", "bale"]], [190, 330, 13, ["bale", "bale", "log"]], [330, 450, 14, ["tree", "log", "stump"]], [450, 590, 13, ["bale", "rail", "tub", "crates"]]],
   },
   quarry: {
-    id: "quarry", from: 0, to: 2, by: "foot", after: "bor", length: 360, hard: 0.07, link: "Карьер связан с домом.",
+    id: "quarry", from: 0, to: 2, by: "foot", after: "bor", length: 360, hard: 0.07, wild: ["bloater"], link: "Карьер связан с домом.",
     groups: [
       { id: "rocks", name: "Валуны", at: 78, n: 10, look: ["walker", "citizen", "walker"] },
       { id: "poles", name: "Столбы", at: 152, n: 10, look: ["citizen", "walker", "farmer"] },
@@ -59,7 +67,7 @@ export const ROADS = {
     field: [[34, 112, 6.5, ["rock", "rock", "stump", "rail"]], [112, 190, 7.5, ["drum", "pole", "rock", "pipe"]], [190, 266, 6.5, ["rock", "tyres", "pipe", "drum"]], [266, 340, 6.5, ["tub", "rock", "pipe", "crates"]]],
   },
   depot: {
-    id: "depot", from: 1, to: 3, by: "cycle", after: "bor", length: 600, hard: 0.3, link: "Депо связано с бором.",
+    id: "depot", from: 1, to: 3, by: "cycle", after: "bor", length: 600, hard: 0.3, wild: ["bloater"], link: "Депо связано с бором.",
     groups: [
       { id: "timber", name: "Лесовоз", at: 125, n: 14, look: ["walker", "farmer", "citizen"] },
       { id: "bar", name: "Шлагбаум", at: 250, n: 14, look: ["cop", "walker", "citizen"] },
@@ -69,7 +77,7 @@ export const ROADS = {
     field: [[60, 185, 13, ["log", "tree", "stump"]], [185, 310, 14, ["barrier", "pallets", "drum"]], [310, 440, 14, ["box", "crates", "pallets", "barrier"]], [440, 570, 13, ["drum", "pipe", "crates", "box"]]],
   },
   hospital: {
-    id: "hospital", from: 0, to: 6, by: "cycle", after: "farm", length: 680, hard: 0.5, link: "Больница связана с домом.",
+    id: "hospital", from: 0, to: 6, by: "cycle", after: "farm", length: 680, hard: 0.5, wild: ["leaper", "bloater"], link: "Больница связана с домом.",
     groups: [
       { id: "ambulance", name: "Скорая", at: 145, n: 15, look: ["medic", "patient", "citizen"] },
       { id: "stop", name: "Остановка", at: 285, n: 15, look: ["citizen", "patient", "citizen"] },
@@ -79,7 +87,7 @@ export const ROADS = {
     field: [[60, 210, 14, ["wreck", "tyres", "barrier"]], [210, 350, 14, ["wreck", "wreck", "crates"]], [350, 490, 12, ["barrier", "barrier", "wreck", "tyres"]], [490, 640, 13, ["crates", "barrier", "pallets"]]],
   },
   town: {
-    id: "town", from: 6, to: 5, by: "cycle", after: "hospital", length: 740, hard: 0.65, link: "Городок связан с больницей.",
+    id: "town", from: 6, to: 5, by: "cycle", after: "hospital", length: 740, hard: 0.65, wild: ["leaper", "bloater"], link: "Городок связан с больницей.",
     groups: [
       { id: "crash", name: "Авария", at: 155, n: 18, look: ["citizen", "walker", "citizen", "cop"] },
       { id: "board", name: "Щит", at: 310, n: 18, look: ["citizen", "walker", "citizen"] },
@@ -89,7 +97,7 @@ export const ROADS = {
     field: [[60, 230, 13, ["wreck", "wreck", "barrier"]], [230, 390, 13, ["wreck", "tyres", "crates"]], [390, 540, 12, ["wreck", "barrier", "wreck"]], [540, 700, 12, ["wreck", "barrier", "tyres", "crates"]]],
   },
   // The next one. Nobody walks that far.
-  air: { id: "air", from: 4, to: null, by: "bike", length: 900, groups: [], name: "Старый аэродром", needs: ["Мотоцикл", "Его соберёт механик, когда вы его найдёте"] },
+  air: { id: "air", from: 4, to: null, by: "moto", length: 900, groups: [], name: "Старый аэродром", needs: ["Мотоцикл", "Его соберёт механик, когда вы его найдёте"] },
 };
 // The roads that have to be run, whatever he runs them on.
 export const isRun = (road) => road.by === "foot" || road.by === "cycle";
@@ -165,16 +173,19 @@ export const opensWith = (road) => Object.values(ROADS).filter((r) => isRun(r) &
 // A new attempt. The crowd comes piece by piece behind the fog, the same one for the same seed and the same way of running.
 // Bare hands do nothing. A knife is good for one grip, then it is gone.
 // hp, max, armor: the hero as he is. rise: he gets up once after a deadly bite. quick: how fast he steps aside.
-// aim: tells how sure a shot is, out of a hundred, for a distance as a part of what he can see. Without it every shot hits. rate: seconds
+// smooth: how well what he rides runs, see oiled() in cycle.js. aim: tells how sure a shot is, out of a hundred, for a distance as a part of what he can see. Without it every shot hits. rate: seconds
 // between two shots. calm: after so many seconds without a shot the next one always hits. noisy: how far a shot is heard.
-export function startRun(s, road, back = false, seed = 1, { knife = false, hp = 100, max = 100, armor = 0, rise = false, quick = 1, aim = null, rate = 0, calm = 0, noisy = 13 } = {}) {
-  const feel = feelOf(road), rnd = dice(seed * 7919 + 13), living = left(s, road).reduce((a, b) => a + b, 0), share = living / total(road);
+export function startRun(s, road, back = false, seed = 1, { by = "", knife = false, hp = 100, max = 100, armor = 0, rise = false, quick = 1, aim = null, rate = 0, calm = 0, noisy = 13, smooth = 1 } = {}) {
+  const feel = feelOf(road, by), rnd = dice(seed * 7919 + 13), living = left(s, road).reduce((a, b) => a + b, 0), share = living / total(road);
   const run = {
-    id: "run" + seed, road: road.id, back, m: 0, x: 0, vx: 0, hp: Math.max(1, Math.min(max, hp)), max, armor, rise, quick, mercy: 0, balm: 0, slow: 0, t: 0, wait: 0, shots: 0, aim, rate: rate || RUN.rate, calm, noisy, last: -1e3, luck: dice(seed ^ 0x5bd1e995), knife: knife ? 1 : 0, held: null, killed: [], state: "run", free: false,
+    id: "run" + seed, road: road.id, by, back, smooth, m: 0, x: 0, vx: 0, hp: Math.max(1, Math.min(max, hp)), max, armor, rise, quick, mercy: 0, balm: 0, slow: 0, t: 0, wait: 0, shots: 0, aim, rate: rate || RUN.rate, calm, noisy, last: -1e3, luck: dice(seed ^ 0x5bd1e995), knife: knife ? 1 : 0, held: null, killed: [], state: "run", free: false,
     // living: so many are left on this road. With each of them the crowd gets a little thinner, but it stays a crowd.
     living, dense: living ? 0.6 + 0.4 * share : 0, hard: road.hard || 0, rnd, foes: [], near: [], things: scatter(road, feel.side, rnd, back), beat: 0, pattern: "", song: [], next: living ? feel.start : Infinity, sure: feel.start - 4, reach: cells(), alive: 0,
-    kinds: [...new Set((back ? [...road.groups].reverse() : road.groups).flatMap((g) => g.look))], fast: "sprinter",
+    kinds: [...new Set((back ? [...road.groups].reverse() : road.groups).flatMap((g) => g.look))], fast: "sprinter", wild: road.wild || [],
   };
+  // Big ones wait for a motorcycle on every road, but only half as much stands in its way that nobody gets over. pace: the part of its speed it has now, off: he lies on the ground.
+  // The two special kinds are meant for his feet and for the bicycle.
+  if (feel.engine) Object.assign(run, { wild: [], kinds: [...run.kinds.filter((k) => k !== "heavy"), "heavy"], pace: 1, off: null, rammed: 0, thin: rnd() * feel.thin, things: run.things.filter((o, i) => !o.high || i % 2) });
   ahead(run, road, feel);
   return run;
 }
@@ -215,9 +226,16 @@ function drop(run, f) {
 // One step of the clock. input: dir -1, 0 or 1, shoot with the id of a zombie, stab while one of them
 // holds the hero, heal with what a bandage gives. Returns what happened.
 export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, heal = 0 } = {}, dt = RUN.step) {
-  const out = [], road = ROADS[run.road], feel = feelOf(road);
+  const out = [], road = ROADS[run.road], feel = feelOf(road, run.by);
   if (run.state !== "run") return out;
   run.t += dt;
+  // Thrown off: nothing else moves until he has picked it up again, as in a grip.
+  if (run.off) {
+    if ((run.off.t += dt) < feel.down) return out;
+    Object.assign(run, { off: null, mercy: feel.up, pace: 0.2, slow: 0 });
+    say(run, out, "mount");
+    return out;
+  }
   // In his grip nothing else moves: the knife, or a bite.
   if (run.held) {
     const f = run.near.find((o) => o.id === run.held.id) || run.foes.find((o) => o.id === run.held.id);
@@ -244,15 +262,17 @@ export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, h
       run.last = run.t;
       run.shots++;
       if (hit) drop(run, f);
+      if (hit && f.look === "bloater") blast(run, out, f);
       say(run, out, hit ? "shot" : "miss", f);
       wake(run, f.x, f.z, run.noisy, tell);
     }
   }
   // Sideways he has a weight: a moment until he is at full speed, a moment until he stands again.
-  const most = feel.strafe * run.quick, want = dir * most * (run.slow > 0 ? 0.55 : 1), stop = !dir || dir * run.vx < 0, push = (most / (stop ? feel.brake : feel.ease)) * dt, x0 = run.x, m0 = run.m, W = widthAt(road, m0, feel.side);
+  const most = feel.strafe * run.quick * run.smooth, want = dir * most * (run.slow > 0 ? 0.55 : 1), stop = !dir || dir * run.vx < 0, push = (most / (stop ? feel.brake : feel.ease)) * dt, x0 = run.x, m0 = run.m, W = widthAt(road, m0, feel.side);
   run.vx += Math.max(-push, Math.min(push, want - run.vx));
   run.x += run.vx * dt;
-  run.m += feel.speed * (run.slow > 0 ? 0.42 : 1) * dt;
+  if (feel.engine) run.pace += ((run.slow > 0 ? 0.55 : 1) - run.pace) * Math.min(1, dt * (run.slow > 0 ? 6 : feel.gear));
+  run.m += feel.speed * run.smooth * (feel.engine ? run.pace : run.slow > 0 ? 0.42 : 1) * dt;
   // At the edge something grows or lies that lets nobody through.
   if (Math.abs(run.x) > W) { const s = Math.sign(run.x); run.x = s * W; if (run.vx * s > 0) { if (run.vx * s > 2) say(run, out, "edge"); run.vx = 0; } }
   for (const o of run.things) {
@@ -265,6 +285,9 @@ export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, h
     if (o.high && m0 > in0 + 0.25) { run.x = o.x + (Math.sign(dx) || 1) * (o.w + 0.29); run.vx = 0; continue; }
     if (!o.bumped) {
       o.bumped = true;
+      // At this speed nobody stops at a tree: it throws him like a big one does.
+      // Whoever only catches its edge is pushed aside.
+      if (feel.engine && o.high && run.mercy <= 0 && Math.abs(dx) < o.w - 0.05) { fall(run, out, o, feel); run.m = Math.min(run.m, in0); run.x = o.x + (Math.sign(dx) || 1) * (o.w + 0.4); return out; }
       run.slow = feel.stumble;
       if (run.mercy <= 0) { run.hp = Math.max(1, run.hp - Math.max(1, Math.round(feel.knock * (1 - run.armor / 100)))); }
       say(run, out, "trip");
@@ -290,6 +313,7 @@ export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, h
     // The whole stretch of this step counts, so nobody runs through a zombie between two pictures.
     if (!f.hit && gap(x0 - fx, fz - m0, run.x - f.x, f.z - run.m) <= f.r && !(f.do === "rise" && f.t < 0.3)) {
       f.hit = true;
+      if (feel.engine) { if (ram(run, out, f, feel)) return out; continue; }
       if (run.mercy > 0) continue;
       if (run.knife) { run.held = { id: f.id, t: 0 }; run.vx = 0; say(run, out, "held", f); return out; }
       bite(run, out, f);
@@ -300,9 +324,45 @@ export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, h
   else if (run.m >= road.length) { run.m = road.length; run.state = "done"; say(run, out, "done"); }
   return out;
 }
-function bite(run, out, f) {
+// He is off: what it costs, and that he lies there for a while. Armour is made for teeth: against the ground and against his
+// own handlebar it helps only half as much.
+function fall(run, out, f, feel) {
+  const n = Math.max(1, Math.round(feel.fall * (1 - run.armor / 200)));
+  run.hp = Math.max(0, run.hp - n);
+  Object.assign(run, { off: { t: 0, id: f.id }, vx: 0 });
+  say(run, out, "thrown", f);
+  Object.assign(out.at(-1), { n, thing: f.k });
+  if (!run.hp && run.rise) { run.rise = false; run.hp = Math.round(run.max / 2); say(run, out, "rise"); }
+  if (run.hp <= 0) { run.state = "lost"; say(run, out, "lost"); }
+}
+// He rides into somebody. A small one flies aside and stays there, a big one throws him. True when he is off.
+function ram(run, out, f, feel) {
+  const big = f.look === "heavy", n = Math.max(1, Math.round(feel.ram * (1 - run.armor / 200)));
+  f.flung = Math.sign(f.x - run.x) || f.side;
+  if (!big) { drop(run, f); run.rammed++; }
+  // Whoever gets up again right now is not thrown twice.
+  if (run.mercy > 0) { say(run, out, "ram", f); return false; }
+  if (big) { fall(run, out, f, feel); return true; }
+  run.hp = Math.max(0, run.hp - n);
+  run.slow = Math.max(run.slow, 0.22);
+  run.vx -= f.flung * 2.4;
+  say(run, out, "ram", f);
+  out.at(-1).n = n;
+  if (!run.hp && run.rise) { run.rise = false; run.hp = Math.round(run.max / 2); say(run, out, "rise"); }
+  return false;
+}
+// He bursts and takes everybody around him along. Too near, and the hero gets his share.
+function blast(run, out, f) {
+  say(run, out, "blast", f);
+  for (const o of run.near) if (o.state !== "down" && o.state !== "past" && o !== f && Math.hypot(o.x - f.x, o.z - f.z) < WILD.blast) { drop(run, o); say(run, out, "torn", o); }
+  if (f.z - run.m > WILD.clear || run.mercy > 0) return;
+  bite(run, out, f, WILD.share);
+  // It is no shelter: the next one may bite soon.
+  run.mercy = 0.35;
+}
+function bite(run, out, f, part = 1) {
   // Who lies in the grass only gets his leg.
-  const n = Math.max(1, Math.round((BITE[f.look] || BITE.walker) * (f.do === "crawl" ? 0.6 : 1) * (1 - run.armor / 100)));
+  const n = Math.max(1, Math.round((BITE[f.look] || BITE.walker) * (f.do === "crawl" ? 0.6 : part) * (1 - run.armor / 100)));
   run.hp = Math.max(0, run.hp - n);
   // For a moment he is thrown out of his step.
   run.slow = Math.max(run.slow, 0.35);
@@ -315,7 +375,7 @@ function gap(ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz, t = l ? Math.max(0, Math.min(1, -(ax * dx + az * dz) / l)) : 0;
   return Math.hypot(ax + dx * t, az + dz * t);
 }
-export const canShoot = (run, f) => { const away = f.z - run.m; return (f.state === "seen" || f.state === "grab") && away > 0 && away <= feelOf(ROADS[run.road]).range && f.do !== "lurk"; };
+export const canShoot = (run, f) => { const away = f.z - run.m; return (f.state === "seen" || f.state === "grab") && away > 0 && away <= feelOf(ROADS[run.road], run.by).range && f.do !== "lurk"; };
 
 // The end of an attempt. Only a run to the far end counts, and it counts once. Everybody he has got is one less, around
 // the landmark where he fell or, if nobody is left there, around the next one.

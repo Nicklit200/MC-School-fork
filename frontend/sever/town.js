@@ -3,6 +3,7 @@ import { rand } from "./models.js";
 import { FLOOR, hinge } from "./houses.js";
 import { YARD } from "./outdoor.js";
 import { kit, stone, PROPS } from "./props.js";
+import { lies } from "./wheels.js";
 
 const P = Math.PI, E = P / 2, { pick, wob, legs, wheel, goods, cup, bottle } = kit;
 const WHITE = 0xf0ece2, STEEL = 0x8a9294, DARK = 0x2a2e30;
@@ -31,12 +32,6 @@ const THINGS = {
   island: [3.4, 0.9, 0.2, (b, o, W) => { b.box("concrete", 0xd8d2c8, 0, 0, 0, 3.6, 0.16, 1).box("*plain", 0xe0b838, 0, 0.02, 0.5, 3.6, 0.1, 0.02); }],
   lift: [0.4, 3, 2, (b, o) => { for (const s of [-1, 1]) { b.box("*metal", 0x2f6ea0, s * 1.38, 0, 0, 0.3, 2.7, 0.34).box("*metal", 0x26323a, s * 1.38, 0, 0, 0.5, 0.04, 0.8).box("plain", 0xe0b838, s * 1.38, 0.3, 0.172, 0.2, 0.7, 0.01); for (const z of [-1, 1]) b.bar("*metal", 0x4a5054, s * 1.24, 1.42, z * 0.1, s * 0.5, 1.42, z * 1.05, 0.12, 0.08); } b.box("*metal", 0x2f6ea0, 0, 2.66, 0, 3, 0.1, 0.16); }],
   hoist: [0.9, 1.5, 1.7, (b) => { const c = 0xd87a2a; for (const s of [-1, 1]) b.bar("*metal", c, s * 0.36, 0.1, -0.6, s * 0.3, 0.1, 0.75, 0.09).cyl("plain", 0x2a2c2e, s * 0.36, 0, -0.6, 0.06, 0.06, 8).cyl("plain", 0x2a2c2e, s * 0.3, 0, 0.75, 0.06, 0.06, 8); b.box("*metal", c, 0, 0.1, -0.55, 0.72, 0.09, 0.1).bar("*metal", c, 0, 0.12, -0.5, 0, 1.55, -0.46, 0.11).bar("*metal", c, 0, 1.5, -0.46, 0, 1.75, 0.72, 0.1).bar("*metal", STEEL, 0, 0.5, -0.38, 0, 1.52, 0, 0.05).rod("*metal", 0x5a6266, 0, 1.72, 0.7, 0, 1.12, 0.7, 0.014, 4); b.soft("*metal", 0x6a6e70, 0, 0.62, 0.7, 0.5, 0.44, 0.56, 0.06).box("*metal", 0x8a4a34, 0, 1.02, 0.7, 0.34, 0.1, 0.44); for (let i = 0; i < 4; i++) b.cyl("*metal", 0xa8aeb0, 0.27, 0.72, 0.52 + i * 0.12, 0.035, 0.09, 7, 0.035, 0, 0, E); }],
-  moto: [0.6, 1.9, 1.1, (b, o) => {
-    const c = o.hex ?? 0xa83a2c; for (const z of [-0.66, 0.68]) { b.ring("plain", 0x17181a, 0, 0.33, z, 0.27, 0.065, 0, 0, E, 18, 7).ring("*metal", 0xa8b0b2, 0, 0.33, z, 0.2, 0.02, 0, 0, E, 16, 4).cyl("*metal", 0x6a7276, 0, 0.27, z, 0.07, 0.14, 8, 0.07, 0, 0, E); for (let i = 0; i < 8; i++) b.rod("*metal", 0xb0b8ba, 0, 0.33, z, 0, 0.33 + Math.sin(i * 0.785) * 0.2, z + Math.cos(i * 0.785) * 0.2, 0.006, 3); }
-    b.soft("*plain", c, 0, 0.66, 0.14, 0.28, 0.24, 0.52, 0.09).soft("plain", 0x241c18, 0, 0.68, -0.38, 0.28, 0.11, 0.64, 0.05, 0.06).soft("*plain", c, 0, 0.58, -0.68, 0.2, 0.06, 0.5, 0.02, 0.25).soft("*plain", c, 0, 0.6, 0.72, 0.17, 0.05, 0.4, 0.02, -0.2);
-    b.soft("*metal", 0x8a9092, 0, 0.26, 0.04, 0.28, 0.3, 0.36, 0.05); for (let i = 0; i < 4; i++) b.box("*metal", 0xb0b6b8, 0, 0.5 + i * 0.035, 0.12, 0.3, 0.014, 0.26); b.rod("*metal", 0xb8a890, 0.15, 0.36, 0.2, 0.17, 0.26, -0.82, 0.035, 7, 0.045);
-    for (const s of [-1, 1]) b.rod("*metal", 0xb0b8ba, s * 0.09, 0.33, 0.7, s * 0.08, 0.98, 0.42, 0.02, 5); b.rod("*metal", 0x3a3e40, -0.34, 1.02, 0.34, 0.34, 1.02, 0.34, 0.017, 5).lathe("*plain", 0xe8ecdf, [[0, 0], [0.09, 0.03], [0.1, 0.1], [0, 0.12]], 0, 0.86, 0.52, 11, E); b.rod("*metal", 0x3a3e40, 0.1, 0.3, -0.1, 0.3, 0, -0.16, 0.014, 4);
-  }],
 
   // ---------- indoors ----------
   mess: [0, 0, 0, (b, o) => { const n = o.n || 9, r = o.r || 0.9; for (let i = 0; i < n; i++) { const a = rand() * 6.3, q = Math.sqrt(rand()) * r, x = Math.cos(a) * q, z = Math.sin(a) * q, c = pick([0xd86a4a, 0x4a8ab0, 0xe8c860, 0xe8e2d6, 0x5a9a6a, 0xb87ab0]); if (i % 3 === 0) b.cyl("*metal", c, x, 0.0, z, 0.05, 0.12, 9, 0.05, i % 2 ? E : 0, rand() * 6); else b.box("*plain", c, x, 0, z, 0.13 + rand() * 0.1, 0.05 + rand() * 0.08, 0.1 + rand() * 0.08, 0, rand() * 6); } if (o.paper !== 0) b.mark("papers", 0xffffff, 0, 0, r * 1.7, r * 1.7, rand() * 6, 0.9); }],
@@ -179,7 +174,7 @@ export const town = {
         // Behind the grille nobody was before: full shelves up to the ceiling.
         p("rack", 1.98, 0.5, 0, { w: 3.5 }); p("rack", 5.62, 0.5, 0, { w: 3.5, goods: "tins" }); p("aid", 0.85, 2.3, 0); p("crates", 2.2, 2.6, 0.2); p("sacks", 3.6, 2.65, 0); p("handcart", 7.1, 2.3, -0.6);
         p("desk", 9.3, 0.7, 0, { lamp: true }); p("office", 9.2, 1.5, P + 0.4); p("files", 11.9, 0.45, 0, { loot: 0 }); p("safe", 8.1, 2.6, E); p("board", 11, 0, 0, { w: 1 }); p("mess", 10.4, 2.2, 0, { n: 3 });
-        f("citizen", 2, 9.4); f("citizen", 6.2, 8.6); f("citizen", 11.2, 7.6); f("citizen", 5.9, 4.6); f("sprinter", 10.4, 4.4); f("brute", 1.6, 5.2);
+        f("citizen", 2, 9.4); f("citizen", 6.2, 8.6); f("citizen", 11.2, 7.6); f("bloater", 5.9, 4.6); f("sprinter", 10.4, 4.4); f("brute", 1.6, 5.2);
       },
     });
     put("tag", -20.5, -5, -E, { art: "tagShelter", w: 2.6, h: 0.81, y: 0.9 });
@@ -227,7 +222,7 @@ export const town = {
       },
       v: { 0: [["window", 9, 1.4, { metal: true, bars: 4 }]], 5: [["arch", 9.4, 1.8]], 8.2: [], 12: [["window", 9, 1.5, { metal: true, bars: 5 }], ["window", 3.4, 1.5, { metal: true }]] },
       inside(p, f) {
-        f("cop", 3.4, 9.6); f("cop", 7.6, 10); f("cop", 10.8, 9.8); f("cop", 2.4, 5); f("citizen", 1.2, 2.4); f("cop", 10, 5);
+        f("riot", 3.4, 9.6); f("cop", 7.6, 10); f("cop", 10.8, 9.8); f("cop", 2.4, 5); f("citizen", 1.2, 2.4); f("cop", 10, 5);
         p("frontdesk", 1.9, 7.5, 0); p("office", 1.9, 6.95, 0, { solid: 0 }); p("seats", 0.45, 10.3, E, { n: 3, hex: BLUE }); p("ficus", 4.5, 10.9, 0); p("board", 1.8, 6.6, 0, { w: 1.5 }); p("picture", 5, 7.6, -E, { art: "plan", w: 1, h: 0.72, frame: 0, y: 1.2 }); p("mess", 3.6, 9, 0, { n: 4 });
         p("cellfront", 1.25, 3.4, 0, { l: 2.5 }); p("cellfront", 3.75, 3.4, 0, { l: 2.5 }); p("cellfront", 2.5, 1.75, E, { l: 3.2, solid2: true });
         p("bunk", 0.56, 1.2, 0); p("bunk", 3.02, 1.2, 0); p("toilet", 1.95, 0.5, 0); p("toilet", 4.4, 0.5, 0); p("desk", 0.6, 5.3, E, { pc: 0, lamp: true }); p("chair", 1.35, 5.3, -E); p("tag", 0, 1.4, E, { art: "tagExit", w: 1.6, h: 0.59, y: 1.1 });
@@ -454,7 +449,10 @@ export const town = {
       v: { 0: [], 3.7: [], 7.4: [], 11.1: [["high", 3, 1]] },
       inside(p, f) {
         p("car", 1.3, 2.75, 0, { hex: 0xc8a868, flat: true, bare: 1, leaves: 0 }); p("shelf", 3.7, 2.6, -E, { w: 1.8, goods: "jars" }); p("tires", 3.2, 0.6, 0);
-        p("moto", 4.9, 2.8, 0.15); p("workbench", 6.1, 0.55, 0, { loot: "parts", sure: { battery: 1 } }); p("drafts", 3.7, 1.8, E); p("barrel", 7, 2.4, 0); p("toolbox", 5.6, 3.6, 0.7); p("tires", 6.9, 4.6, 0, { n: 3 }); p("spill", 5, 3.2, 0);
+        // The old motorcycle. Its engine is what he is after, the rest of it stays where it is.
+        p("part", 4.95, 2.8, 0.2, { part: "block", w: 0.85, d: 2.1 });
+        if (lies(W.state, "block")) { f("cop", 5.9, 3.4, { guard: true }); f("brute", 4.7, 5.1, { guard: true }); f("citizen", 6.6, 1.7, { guard: true }); }
+        p("workbench", 6.1, 0.55, 0, { loot: "parts", sure: { battery: 1 } }); p("drafts", 3.7, 1.8, E); p("barrel", 7, 2.4, 0); p("toolbox", 5.6, 3.6, 0.7); p("tires", 6.9, 4.6, 0, { n: 3 }); p("spill", 5, 3.2, 0);
         // Somebody turned the last one into a pantry.
         p("rack", 9.25, 0.5, 0, { goods: "jars", w: 3.2 }); p("rack", 7.88, 3, E, { goods: "tins", w: 3 }); p("cask", 10.7, 2.2, 0); p("cask", 10.7, 3, 0.4); p("sacks", 10.4, 4.2, 0); p("lantern", 9.4, 2.4, 0, { lift: FLOOR }); W.lamp(22.5 + 9.3, 2, -27.4 + 2.6, 0xffd090, 14, 7);
         f("citizen", 2.8, 4.4); f("citizen", 5.4, 4.4); f("citizen", 6.4, 2.6);
@@ -553,7 +551,7 @@ export const town = {
     for (const [x, z, list, r] of [
       [-2.4, 19.6, [C, C], 2], [-1, 9.6, [C, C], 2.2], [-2, 3.8, [C, C, R, C], 3.2], [-1.6, -5.4, [C, C], 2.2], [-2, -15, [C, R], 2.2], [-2, -27, [C, C], 2.2],
       [-11, 4.4, [C, C], 2.4], [-19.6, 4, [C, R], 2.4], [-28.4, 3.4, [O, C], 2], [10, 1.6, [C, C], 2.4], [18, 4.6, [C, C, R], 2.8], [25, 4.6, [B, C], 2],
-      [-16.6, 24.6, [C, C, R], 3.2], [-28.6, 22.4, [C, C], 2.2], [-9, 12.6, [C], 0], [12.4, 15, [C, C, C], 3.2], [7, 24, [C], 0], [17.6, 27.6, [C, C], 2], [28.6, 26.4, [C, C], 2],
+      [-16.6, 24.6, [C, C, R], 3.2], [-28.6, 22.4, [C, C], 2.2], [-9, 12.6, [C], 0], [12.4, 15, [C, "screamer", C], 3.2], [7, 24, [C], 0], [17.6, 27.6, [C, C], 2], [28.6, 26.4, [C, C], 2],
       [-28.6, -26.6, [C, C], 2.4], [-15.6, -18.4, [C, B, C], 2.8], [-8.6, -13, [C], 0], [11.6, -19.6, [O, O, C], 3.2], [12, -30, [C, C, R], 3.2], [27.4, -17.6, [C, B], 2.2], [20.8, -8.6, [C, C], 2],
     ]) W.pack(x, z, list, r);
     for (const [t, x, z] of [["maple", -23.4, -23.6], ["maple", 25.4, 29.4], ["maple", 5.6, 13], ["maple", 16.4, 13.4], ["maple", 5.4, 23.2], ["maple", 18.6, 29], ["maple", -15.6, 31], ["maple", -30.4, 30.6], ["maple", 33, -13], ["maple", -32.4, -10], ["bush", 4.6, 16.4], ["bush", -32, -15.6], ["bush", 30.4, 11.4], ["stick", 6.4, 21.4], ["stick", -30.4, -20.6], ["stick", -12, 31.6], ["stick", 24.6, -31.8], ["pebble", 21, -12], ["pebble", -23.4, -15], ["pebble", 5, -34], ["pebble", 26.6, 31]]) W.node(t, x, z);
