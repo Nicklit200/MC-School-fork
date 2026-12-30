@@ -260,7 +260,7 @@ export function lurk(world, s, n, { by = s, taken = [], aspect = innerWidth / in
 // ---------- what goes on at the door ----------
 // play, burst: sounds and splinters. spot: where a point of the world is on the screen. host: where words can be shown.
 export function createDen({ play, burst, spot, host }) {
-  let o = null, s = null, smoke = null, jolt = 0, still = true, wing = null, told = 0, words = 0, speaker = null;
+  let o = null, s = null, smoke = null, jolt = 0, still = true, wing = null, told = 0, words = 0, quiet = 0, speaker = null;
   const bubble = document.createElement("p"), here = ([x, z]) => ({ x: o.x + x, z: o.z + z, l: 0 });
   bubble.className = "voice";
   bubble.hidden = true;
@@ -318,7 +318,8 @@ export function createDen({ play, burst, spot, host }) {
     say(text, who = null) { bubble.textContent = text; bubble.hidden = false; words = 2.4 + text.length * 0.045; speaker = who; },
     // What he says at the first blow, half way, and when it is quiet again. part: 1, 2, 3.
     once(part, text) { if (told >= part) return; told = part; this.say(text); },
-    get told() { return told; },
+    // The two are gone and he has not taken up the axe again: a word through the door. busy: he works, or somebody is near.
+    listen(dt, busy, text) { if (told !== 2 || !o?.node) return; quiet = busy ? 0 : quiet + dt; if (quiet > 1.1) this.once(3, text); },
     // The door flies open.
     open() { wing = 0; smoke?.fade(); o.g.userData.light.visible = true; bubble.hidden = true; },
     // The way out for somebody who has been inside: over the threshold and one step aside.

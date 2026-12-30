@@ -776,7 +776,7 @@ function chat(k) {
 const BREAKOUT = {
   cell: { long: 4.6, sound: "clang", loud: 9, chips: [0xe0b040, 0x9aa6ac], rush: [0.3, 0.7], chase: 18 },
   // Here every blow counts, see splinter(). In the middle two come, and when the door is open five.
-  lodge: { loud: 9, chips: [0xffe2b0, 0xe6cfae, 0xb8946c], rush: ["runner", "walker"], last: ["runner", "walker", "runner", "walker", "walker"], chase: 12 },
+  lodge: { loud: 9, chips: [0xffe2b0, 0xe6cfae, 0xb8946c], rush: ["runner", "runner"], last: ["runner", "walker", "runner", "walker", "heavy"], chase: 12 },
   adit: { long: 6.4, sound: "mine", loud: 9, chips: [0xa9a3ad, 0x77757e], rush: [0.3, 0.7], chase: 15 },
 };
 function breakIn(o) {
@@ -799,7 +799,7 @@ function splinter(o, tool) {
   const n = (s.open.lodge = (s.open.lodge || 0) + 1), { loud, chips, rush } = BREAKOUT.lodge, { door } = WORDS.lodge, at = den.hit(n);
   shake = 0.09;
   if (!powered(tool.k)) play(tool.k === "crowbar" ? "pry" : "chop");
-  play("snap", 0.4);
+  play("splinter");
   burst(at.x, at.y, at.z, chips, 9, 1, 0.075);
   noise(loud);
   if (n < BLOWS) { den.once(1, door[0]); if (n === BLOWS / 2) { den.once(2, door[1]); rally(rush); } return save(); }
@@ -818,7 +818,8 @@ function unbar(o, again) {
   Object.assign(o, { empty: true, open: true, node: null });
   s.count["out:" + k] = 1;
   s.follow = { k, hp: 100, left: again ? 5 : BREAKOUT.lodge.chase, ...(again ? {} : { own: 1 }) };
-  chaseAt = 3;
+  // The five have their moment first, then the small packs begin.
+  chaseAt = again ? 3 : 8;
   den.open();
   escort();
   play("door");
@@ -2517,6 +2518,7 @@ function update(dt) {
   for (const f of [...foes]) { moveFoe(f, dt); if (paused) return; }
   // How he is stands over his head, or the hero would learn too late that he is in trouble.
   if (mate) { moveMate(dt); if (mate) { gauge(mate, s.follow.hp / 100, !mate.down && !mate.out, 1.2); chase(dt); } }
+  den.listen(dt, !!job || hunted(12), WORDS.lodge.door[2]);
   life.update(dt);
   if (roll) somersault(hero, roll.t, facing);
   setDanger(combat > 0 && foes.some((f) => f.alert && !f.spec.timid));
