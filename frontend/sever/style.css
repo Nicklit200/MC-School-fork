@@ -716,6 +716,24 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .brought ul b { margin-right: 0.5em; font-weight: 500; color: #bff5ea; }
 .brought p { max-width: 26em; margin: 0.5em auto 0; font-size: 0.95em; line-height: 1.25; }
 @media (prefers-reduced-motion: reduce) { .brought, .brought i { animation: none; } }
+/* A rare part for the bicycle: the thing itself, how many there are, and below it everything that is needed. */
+.part { padding: 0.7em 1.6em 0.8em; border-top-color: var(--gold); }
+.part h3 { margin: 0; color: #ffe2a0; }
+.part .shine { display: grid; place-items: center; height: 5.4em; margin: 0.1em 0; background: radial-gradient(closest-side, #ffc94f66, #ffc94f1c 62%, transparent); animation: pop 0.45s 0.1s backwards ease-out; }
+.part .shine .art { width: 5em; height: 5em; }
+.part strong { display: block; font-size: 1.7em; line-height: 1.1; font-weight: 500; }
+.part div { grid-template-columns: repeat(3, 2.7em); gap: 0.45em; margin-top: 0.55em; }
+.part i { padding: 0.15em 0; background: #ffffff0f; border-bottom: 2px solid #ffffff24; }
+.part i .art { width: 2.1em; height: 1.9em; padding: 0; background-color: transparent; border: 0; filter: grayscale(1) brightness(0.55); opacity: 0.6; }
+.part i.have { border-bottom-color: #7fe08a; }
+.part i.have .art { filter: none; opacity: 1; }
+.part i.new { background: #ffc94f2e; }
+@media (prefers-reduced-motion: reduce) { .part .shine { animation: none; } }
+@media (max-height: 380px) { .part .shine { height: 4.4em; } .part .shine .art { width: 4em; height: 4em; } }
+/* The roads that are ridden, on the map of the district. */
+.ride { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 1.85em; height: 1.85em; border-radius: 50%; background: #131e1bd8; color: #ffe2a0; pointer-events: none; }
+.ride svg { width: 1.35em; height: 1.35em; }
+.ride.shut { color: #a9b7b0; }
 
 /* Phones: every button is big enough for a thumb, what is left goes to the pictures. */
 @media (max-height: 520px) {

@@ -5,6 +5,7 @@ import tiles from "./tiles.json";
 import { LOOKS } from "./data.js";
 import { apart, rand, reseed } from "./dice.js";
 import { SHELVES, shelf } from "./shelves.js";
+import { part, wreck } from "./wreck.js";
 export { rand, reseed };
 
 const manager = new T.LoadingManager(), loader = new T.TextureLoader(manager);
@@ -590,7 +591,7 @@ export function item(k) {
   if (k === "motor") { g.add("shiny", cyl, 0x3f7a9a, [0, 0.28, 0], [0.48, 0.62, 0.48], [0, 0, P / 2]).add("shiny", cyl, 0xc8d0d4, [0.42, 0.28, 0], [0.09, 0.3, 0.09], [0, 0, P / 2]).add("shiny", box, 0x2f3a40, [0, 0.03, 0], [0.5, 0.06, 0.46]).add("shiny", box, 0x2f5a74, [0, 0.55, 0], [0.24, 0.12, 0.2]); for (let i = 0; i < 5; i++) g.add("shiny", torus, 0x2f5a74, [-0.22 + i * 0.1, 0.28, 0], [0.5, 0.5, 0.2], [0, P / 2, 0]); }
   if (k === "battery") { g.add("plain", box, 0x23272b, [0, 0.24, 0], [0.76, 0.46, 0.42]).add("plain", box, 0xc8342a, [0, 0.24, 0.212], [0.6, 0.16, 0.01]).add("plain", box, 0x33393e, [0, 0.49, 0], [0.8, 0.05, 0.46]); for (const [x, c] of [[-0.24, 0xc8342a], [0.24, 0x7a8a94]]) g.add("shiny", cyl, c, [x, 0.55, 0.06], [0.11, 0.09, 0.11]); }
   if (k === "disc") { g.add("shiny", new T.CylinderGeometry(0.44, 0.44, 0.05, 26), 0xaeb8bd, [0, 0.42, 0], [1, 1, 1], [P / 2, 0, 0]).add("plain", new T.CylinderGeometry(0.17, 0.17, 0.06, 18), 0xc8342a, [0, 0.42, 0], [1, 1, 1], [P / 2, 0, 0]).add("plain", cyl, 0x15181a, [0, 0.42, 0.005], [0.09, 0.065, 0.09], [P / 2, 0, 0]); for (let i = 0; i < 14; i++) g.add("shiny", box, 0xd8e0e4, [Math.cos(i * 0.449) * 0.44, 0.42 + Math.sin(i * 0.449) * 0.44, 0], [0.08, 0.06, 0.045], [0, 0, i * 0.449]); }
-  if (k === "wheel") { g.add("plain", new T.TorusGeometry(0.36, 0.11, 9, 26), 0x1d1f22, [0, 0.46, 0]).add("shiny", new T.CylinderGeometry(0.26, 0.26, 0.09, 20), 0xaab4b8, [0, 0.46, 0], [1, 1, 1], [P / 2, 0, 0]).add("shiny", cyl, 0x5a6266, [0, 0.46, 0.05], [0.14, 0.05, 0.14], [P / 2, 0, 0]); for (let i = 0; i < 5; i++) g.add("plain", cyl, 0x2a3034, [Math.cos(i * 1.257) * 0.16, 0.46 + Math.sin(i * 1.257) * 0.16, 0.05], [0.07, 0.02, 0.07], [P / 2, 0, 0]); }
+  if (k === "wheel" || k === "chain") part(g, k, { cyl, box });
   if (k === "crowbar") g.add("shiny", cyl, 0xb83a2c, [0, 0.3, 0], [0.055, 0.84, 0.055]).add("shiny", cyl, 0xb83a2c, [0, 0.75, 0.04], [0.055, 0.14, 0.055], [0.6, 0, 0]).add("shiny", box, 0xc8d0d4, [0, 0.79, 0.12], [0.07, 0.04, 0.13], [0.5, 0, 0]).add("shiny", box, 0xc8d0d4, [0, -0.16, 0.02], [0.075, 0.12, 0.025], [0.25, 0, 0]);
   if (k === "cutter") g.add("shiny", box, 0xe0a030, [0, 0.2, 0.02], [0.24, 0.42, 0.3]).add("plain", box, 0x24282c, [0, -0.06, 0.1], [0.12, 0.26, 0.12], [0.3, 0, 0]).add("plain", torus, 0x24282c, [0, 0.36, -0.2], [0.3, 0.34, 0.3], [0, P / 2, 0]).add("shiny", box, 0x3c464c, [0, 0.5, 0.02], [0.12, 0.24, 0.12]).add("shiny", new T.CylinderGeometry(0.27, 0.27, 0.03, 24), 0xc2ccd2, [0.09, 0.72, 0.04], [1, 1, 1], [0, 0, P / 2]).add("shiny", new T.CylinderGeometry(0.29, 0.29, 0.07, 24, 1, false, 0, P), 0xb83a2c, [0.09, 0.72, 0.04], [1, 1, 1], [0, 0, P / 2]).add("plain", cyl, 0x24282c, [0.11, 0.72, 0.04], [0.12, 0.05, 0.12], [0, 0, P / 2]);
   if (k === "helmet") g.add("plain", new T.SphereGeometry(0.44, 20, 10, 0, P * 2, 0, P * 0.56), 0x55654c, [0, 0.16, 0], [1, 0.94, 1.12]).add("plain", torus, 0x3c4836, [0, 0.1, 0], [0.86, 0.96, 0.3], [P / 2, 0, 0]).add("plain", box, 0x2a2e2a, [0.3, -0.06, 0.1], [0.03, 0.34, 0.05], [0, 0, 0.25]).add("plain", box, 0x2a2e2a, [-0.3, -0.06, 0.1], [0.03, 0.34, 0.05], [0, 0, -0.25]);
@@ -834,6 +835,7 @@ export function scenery(t, grade = 0, seed) {
     for (const x of [-1, 1]) g.add("canvas", box, 0xa8a878, [x * 0.24, 0.58, -0.66], [0.14, 0.36, 0.42]);
     rod(0.06, 0.4, -0.1, 0.26, 0.02, -0.14, 0.025, 0x3a3e40);
   }
+  if (t === "wreck") wreck(g, grade || {}, { cyl, box, ball, blade }, seed);
   // What zombies leave of a wall: two stumps and a low heap, easy to step over.
   if (t === "rubble") {
     const level = grade.g || 0, far = (i, k) => Math.sin(i * 12.9 + k * 7.3), stub = (x, h, lean) => g.add(["wood", "brick", "metal"][level], box, [0xd89a6c, 0xb99aa0, 0x5f7079][level], [x, h / 2, 0], [0.16, h, 0.3], [lean, 0, x * 0.2], 0.4);

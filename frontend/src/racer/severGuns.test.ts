@@ -297,15 +297,15 @@ describe('Sever games from before', () => {
 
   it('stay at their step of the story: there are as many as before, in the same order', () => {
     const keys = STEPS.map((v: any) => v.tasks[0].key)
-    expect(keys.length).toBe(37)
-    expect(['once:gate', 'clear:bor', 'get:coal', 'craft:steel', 'craft:pistol', 'horde', 'signal'].map((k) => keys.indexOf(k))).toEqual([14, 19, 26, 27, 29, 33, 35])
+    expect(keys.length).toBe(39)
+    expect(['once:gate', 'clear:bor', 'get:coal', 'craft:steel', 'craft:pistol', 'horde', 'signal'].map((k) => keys.indexOf(k))).toEqual([14, 19, 28, 29, 31, 35, 37])
     // The task that asked for rounds asks for powder now, and that is at hand where the pistol is made.
-    expect(STEPS[29].tasks.map((t: any) => t.key)).toEqual(['craft:pistol', 'craft:powder'])
+    expect(STEPS[31].tasks.map((t: any) => t.key)).toEqual(['craft:pistol', 'craft:powder'])
     expect([RECIPES.powder.at, RECIPES.pistol.at]).toEqual(['gunbench', 'gunbench'])
-    const s = open({ step: 29, count: { 'craft:ammo': 6, 'craft:pistol': 1 } })
+    const s = open({ step: 31, count: { 'craft:ammo': 6, 'craft:pistol': 1 } })
     expect(inv.advance(s)).toBe(false)
     inv.note(s, 'craft:powder', 3)
-    expect([inv.advance(s), s.step]).toEqual([true, 30])
+    expect([inv.advance(s), s.step]).toEqual([true, 32])
   })
 })
 

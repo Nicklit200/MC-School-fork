@@ -268,6 +268,8 @@ const SOUNDS = {
   wolf(t, v) { growl(t, 178, 0.55, 0.34 * v, 1.12); },
   roar(t) { growl(t, 58, 1.9, 1, 0.62); growl(t + 0.05, 87, 1.7, 0.7, 0.6); },
   task(t) { bell(t, [523, 659, 784], 0.1); },
+  // The bell of a bicycle: two short rings.
+  bell(t) { for (const a of [0, 0.3]) for (let i = 0; i < 5; i++) for (const [f, v] of [[2350, 0.07], [3140, 0.045], [4710, 0.02]]) tone(f, t + a + i * 0.045, 0.32, v * (1 - i * 0.12), "sine", sfx, 0.002).connect(echo); },
   chapter(t) { bell(t, [392, 523, 659, 784, 1047], 0.12, 0.1); },
   level(t) { bell(t, [440, 554, 659, 880], 0.08); },
   full(t) { tone(210, t, 0.12, 0.17, "square", sfx, 0.004, 0.8); tone(168, t + 0.13, 0.16, 0.15, "square", sfx, 0.004, 0.8); },

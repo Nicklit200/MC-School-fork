@@ -5,6 +5,7 @@ import { built, fortHp, isFort, missing, note, staffed } from "./inventory.js";
 import { arrange, attempt, bring, cellsOf, isShelf, pay, room as places, used } from "./stock.js";
 import { dispose } from "./models.js";
 import { doorstep, footprint } from "./world.js";
+import { PARTS, needs } from "./cycle.js";
 
 const Q = Math.PI / 2, low = (t) => t[0].toLowerCase() + t.slice(1);
 const RUBBLE = { wall: "Обломки стены", loop: "Обломки бойницы", gate: "Обломки ворот" }, FIXED = { well: "Колодец", truck: "Разбитый пикап" };
@@ -141,6 +142,8 @@ export const half = (t) => Object.fromEntries(Object.entries(BUILDS[t].cost).map
 export function refund(b) {
   const back = half(b.t), later = (isFort(b) ? GRADES.slice(1) : LEVELS[b.t] || []).slice(0, b.grade || 0);
   for (const { cost } of later) for (const [k, n] of Object.entries(cost)) if (n > 1) back[k] = (back[k] || 0) + Math.floor(n / 2);
+  // What took him so long to find is not lost.
+  if (b.t === "bike") for (const k of PARTS) back[k] = needs(k);
   return back;
 }
 // Does something lie in it? Shelves are only places in the storehouse.
