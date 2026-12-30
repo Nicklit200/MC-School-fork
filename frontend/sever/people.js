@@ -101,7 +101,7 @@ const WAY = {
 };
 // What this one is after now, or nothing.
 export function line(s, k) {
-  if (s.follow?.k === k) return { line: "lead", title: nameOf(s, k), who: k, id: "lead", text: s.follow.go ? "Пробиться к тропе вместе" : "Позвать " + whom(s, k) + " в поселение", goal: "zone:0" };
+  if (s.follow?.k === k) return { line: "lead", title: nameOf(s, k), who: k, id: "lead", text: s.follow.go ? (s.zone > 3 ? "Выбраться отсюда вместе" : "Пробиться к тропе вместе") : "Позвать " + whom(s, k) + " в поселение", goal: "zone:0" };
   const p = FOLK[k];
   // His tent lies in the yard, and he waits for a word.
   if (guest(s, k)) return { line: p.line, title: nameOf(s, k), who: k, id: "tent", text: "Показать, где ставить палатку", goal: "folk:" + k };
@@ -160,11 +160,11 @@ export const WORDS = {
   },
   // The crowd before the shop has to be led away. hail: from afar, see: through the hatch, when the hero has seen them. gone:
   // they follow the siren, yard: at the back door, push: when he stands before it, half, back: they come back before it is
-  // open, dead: the battery is empty. task: what stands in the list. early: what the hand says at the back door as long as
-  // they stand before the shop, open, busy: at the work, with the crowbar and without. call and hint: what the hero says.
+  // open, dead: the battery is empty, silent: when both are half way home. task: what stands in the list. early: what the hand says at the back door as long as
+  // they stand before the shop, open, bare: at the work, with the crowbar and without.
   shop: {
     call: ["Свет в магазине", "В городке мигает лампа. Там живой человек!"],
-    smell: "Лампа мигает. Кто-то зовёт на помощь.", post: "", afar: "В городке мигает лампа. Там кто-то живой",
+    smell: "Где-то мигает лампа. Зовут на помощь.", post: "", afar: "В городке мигает лампа. Там кто-то живой",
     enter: "Позвать", hail: "Эй! Тихо! Не подходи!",
     see: ["Их тут два десятка! Уведи их шумом!", "Вон милицейская машина! Сирена!"],
     gone: "Пошли! Все пошли! Давай с чёрного хода!", yard: "Сюда! Я у задней двери!", push: "Завалила я дверь, одна не сдвину. Толкай!",
@@ -173,8 +173,8 @@ export const WORDS = {
     door: ["", "", "Открыто! Выхожу!"],
     task: { far: "Увести толпу от магазина", start: "Включить сирену в машине", go: "К чёрному ходу, пока воет", rest: "Сирена отдыхает: ", dead: "Сирена села. Вернуться позже" },
     early: "Услышат. Сначала уведите их сиреной", open: "Отжать дверь ломом", bare: "Навалиться на дверь", busy: "Отжимаю дверь...", saw: "Сдвигаю завал...",
-    need: "", start: "Включить сирену", starting: "Включаю сирену", hunted: "Сначала отбейтесь от зомби", rest: "Аккумулятор отдыхает: ", spent: "Аккумулятор сел до следующей вылазки", howls: "Воет. Уходите отсюда",
-    hint: "Теперь в сторону и пригнуться.", last: "Садится!",
+    need: "", start: "Включить сирену", starting: "Включаю сирену", hunted: "Сначала отбейтесь от зомби", rest: "Аккумулятор отдыхает: ", spent: "Аккумулятор сел до следующей вылазки", howls: "Они идут сюда. В сторону и пригнуться",
+    silent: "Сирена сдохла! Сейчас пойдут за нами!", last: "Садится!",
   },
 };
 // What belongs to the person, never more than fits into a plate. tent: he asks for his place, who: whoever has not said it

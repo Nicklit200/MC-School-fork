@@ -35,6 +35,8 @@ vi.mock('three', async (load) => {
   }
   return { ...real, WebGLRenderer, TextureLoader }
 })
+// The pictures of the farm never come here.
+vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 
 
 const DT = 1 / 25

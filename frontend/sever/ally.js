@@ -23,7 +23,7 @@ export const PACKS = {
   late: [[[H, W, W, H], [R, R, R]], [[W, H, W, H, W], [H, R, R, R]], [[H, W, H, W, H, W], [R, R, H, R, R, H]]],
   // Out of the shop in the town they slip away while the siren howls: fewer of them, but the strong ones of the town. When the
   // second ones come it has fallen silent.
-  town: [[[C, C], [Q]], [[C, O, C], [Q, C]], [[O, C, B], [C, Q]]],
+  town: [[[C, C, C], [Q]], [[C, O, C], [Q, Q]], [[O, B, C], [Q, C, Q]]],
   // Who has been out before finds only a few of them.
   again: [[[W, W], [R]], [[W, W, W], [R]]],
 };
@@ -94,7 +94,7 @@ export function createAlly(g) {
     enter(m, now1, last);
     s.follow.left = g.foes.filter((f) => f.stand).length + rest.length;
     raised = s.follow.wave;
-    if (last) { g.play("roar"); g.shake(0.16); g.banner("Они стоят у самой тропы", "Прорыв"); cry.say(m, "near", { now: true }); }
+    if (last) { g.play("roar"); g.shake(0.16); g.banner(s.zone > 3 ? "Они стоят у самого выхода" : "Они стоят у самой тропы", "Прорыв"); cry.say(m, "near", { now: true }); }
     else cry.say(m, "pack", { n: s.follow.left, now: true });
     g.save();
   }
@@ -296,7 +296,7 @@ export function createAlly(g) {
     // For the list on the left: how many still stand in the way, or how often they will still have to break through.
     get tip() {
       const f = s.follow, n = packsOf(s, f.again).length, more = n - (f.wave || 0);
-      return f.left > 0 ? "Отбейтесь вдвоём: осталось " + f.left : free() ? "Путь свободен, выходите вместе" : more === 1 ? "Впереди последние, у самой тропы" : "Держитесь рядом";
+      return f.left > 0 ? "Отбейтесь вдвоём: осталось " + f.left : free() ? "Путь свободен, выходите вместе" : more === 1 ? (s.zone > 3 ? "Впереди последние, у самого выхода" : "Впереди последние, у самой тропы") : "Держитесь рядом";
     },
     // They have agreed: from now on he goes, and those who have heard them come.
     go(m, again) {

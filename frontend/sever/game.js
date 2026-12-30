@@ -1613,8 +1613,8 @@ const invite = createInvite({
 // The crowd before the shop in the town, and the siren that leads it away, see patrol.js.
 const patrol = createPatrol(Object.setPrototypeOf({
   den, host: $("floats"), fail, hunted, get job() { return job?.o; }, get sneaking() { return sneaking; }, get busy() { return placing || moment.on || !!panel.mode; },
-  // Where a point is in the picture, or at its edge where nothing of the game stands: [x, y, whether it is out of the picture].
-  edge(x, y, z) { v3.set(x, y, z).project(cam); const u = Math.max(-0.8, Math.min(0.72, v3.x)), v = Math.max(-0.5, Math.min(0.62, v3.y)), out = u !== v3.x || v !== v3.y; return [((u + 1) * innerWidth) / 2, ((1 - v) * innerHeight) / 2, out]; },
+  // Where a point is in the picture, or a place above in the middle when it is out of it: [x, y, whether it is].
+  over(x, y, z) { v3.set(x, y, z).project(cam); const out = Math.abs(v3.x) > 0.66 || v3.y > 0.76 || v3.y < -0.45; return out ? [innerWidth * 0.5, innerHeight * 0.15, true] : [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2, false]; },
 }, helpers));
 // Those who ask for another answer than a blow, see kinds.js.
 const kinds = createKinds(Object.setPrototypeOf({

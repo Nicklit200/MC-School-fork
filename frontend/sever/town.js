@@ -556,7 +556,7 @@ export const town = {
     // ---------- street furniture ----------
     for (const [x, z, t, o] of [[-28, 8.3, P, {}], [-13.6, 8.3, P, { basket: true }], [6, 8.3, P, { basket: true }], [18.3, 8.3, P, {}], [30.6, 8.3, P, { off: true }], [-5.6, -13, E, {}], [1.7, -31, -E, { off: true }], [1.7, 26, -E, {}], [-5.6, 15.6, E, { off: true }], [1.7, -6.4, -E, {}]]) put("lamp", x, z, t, o);
     for (const [x, z, t, on] of [[-5.7, 8.2, 0, 1], [1.7, 8.2, E, 1], [1.7, -0.2, P, 1], [-5.7, -0.2, -E, 1]]) put("traffic", x, z, t, { on });
-    for (const [x, z] of [[-10.6, 9.2], [26.6, 9.2], [2.2, -10]]) { put("treepit", x, z); W.node("maple", x, z); }
+    for (const [x, z] of [[-8.6, 15.6], [26.6, 9.2], [2.2, -10]]) { put("treepit", x, z); W.node("maple", x, z); }
     put("kiosk", -8.9, -1.4, 0.05); put("phone", 4.2, -1.3, 0.2); put("letterbox", 5.6, -0.6, 0); put("hydrant", -22.6, -0.5); put("hydrant", 16.6, 8.3, 0, { hex: 0xd8a030 }); put("bench", -17, 8.9, P); put("bench", 23.2, 9.1, P); put("bin", -18.4, 8.9); put("bin", 3.6, 8.4); put("planter", -11.2, -2.5, 0, { w: 1.6 }); put("planter", -17.9, -2.5, 0, { w: 1.6 }); put("bike", 6.4, -2.2, 0.4, { hex: 0x4a8a5c });
     // Its battery still has some life in it, see patrol.js.
     put("car", CAR.x, CAR.z, E, { hex: 0xe4e8ea, bar: 0x2a5ad8, side: "copcar", leaves: 0 });

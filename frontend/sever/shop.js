@@ -83,7 +83,7 @@ export const moved = (g) => g.userData.share;
 // What den.js has to know of it. It has a way of its own: nobody works here as long as the crowd stands before the shop.
 export const SHOP = {
   lure: true, blows: HEAVES, sign: "once:lamp", chase: 0, tool: "bar",
-  force: (k) => (k === "crowbar" ? 1 : BARE), loud: 6, chips: [0xe6cfae, 0xb8966c, 0x8a969a], spark: [6, 0.9, 0.06], crack: (k) => (k === "crowbar" ? "pry" : "shove"), split: () => "drag",
+  force: (k) => (k === "crowbar" ? 1 : BARE), loud: 9, chips: [0xe6cfae, 0xb8966c, 0x8a969a], spark: [6, 0.9, 0.06], crack: (k) => (k === "crowbar" ? "pry" : "shove"), split: () => "drag",
   rush: [], sill: [0, -1.02], face: 0, high: 2.5, mouth: [X, 2.2, Z + 0.3],
   dust: [0xb8b2a8, 0x9a948a],
   inside: [0, 1], way: [[0, -0.75], [-1.25, -1.25]], late: 0.55, pace: 1.9, swing: 0.5, tread: (z, high, dt) => (z > -0.1 ? FLOOR : Math.max(0, high - dt * 0.8)),

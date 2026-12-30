@@ -5,7 +5,7 @@
 import { WORDS, heard } from "./people.js";
 import { pose } from "./models.js";
 import { villager } from "./homes.js";
-import { BACK, CAR, DOOR, FAINT, HATCH, HOWL, LISTEN, LOOK, LOW, NEAR, PACE, REST, SHUT, SILL, START, TIMES, YARD, duty, howling, lamp, left, ready, spent } from "./lure.js";
+import { BACK, CAR, DOOR, FAINT, FEW, HATCH, HOWL, LISTEN, LOOK, LOW, NEAR, PACE, REST, SHUT, SILL, START, TIMES, TOUCH, YARD, duty, howling, lamp, left, ready, spent } from "./lure.js";
 import { beacon, flash, glow, moved, shine } from "./shop.js";
 import { wail } from "./wail.js";
 
@@ -34,7 +34,7 @@ export function createPatrol(g) {
   // who waits for his way, they are looked for one after the other. her: the one inside.
   let o = null, car = null, door = null, on = false, crowd = [], todo = [], her = null, at = 0, clock = 0, since = 0, seen = false, hail = false, lines = [], chat = 6, turn = 0, freed = false;
   // The camera leans over to a point: for so many seconds, so much wider, and how far it has got.
-  let look = 0, zoom = 0, lean = 0, aim = LOOK, feet = 0, tired = false, pushed = false, called = false, lit = false, save = 0;
+  let look = 0, zoom = 0, lean = 0, aim = LOOK, feet = 0, tired = false, pushed = false, called = false, lit = false, save = 0, woken = 0;
   const deaf = () => howling(s) || freed;
   const speak = (text, wait = 0) => lines.push({ text, wait });
   const camera = ([long, wide], to) => { look = long; zoom = wide; aim = to; };
@@ -97,7 +97,7 @@ export function createPatrol(g) {
     g.play("relay");
     camera(s.count["once:howl"] ? AGAIN : FIRST, LOOK);
     lines = [];
-    if (!s.count["once:howl"]) { s.count["once:howl"] = 1; g.speak(W.hint); }
+    s.count["once:howl"] = 1;
     speak(W.gone, 1.5);
     pushed = called = false;
     g.save();
@@ -107,7 +107,8 @@ export function createPatrol(g) {
     s.open.howl = 0;
     g.play("dies", Math.max(0.25, 1 - gap(CAR, s) / 45));
     lines = [];
-    if (freed) return void send("home", true);
+    // Half way home, and none of them follows the siren any more.
+    if (freed) { if (g.mate && s.follow?.go) g.bubble.say(g.mate, W.silent, 2.6); return void send("home", true); }
     s.open.rest = n < TIMES ? REST : 0;
     send("home", true);
     speak(n < TIMES ? W.back : W.dead, 1.1);
@@ -180,7 +181,7 @@ export function createPatrol(g) {
     get car() { return car; },
     get early() { return early(); },
     // From how near one of them notices the hero now, or nothing: then it is as with everybody else.
-    eyes: (f) => (f.lured && deaf() ? (g.sneaking ? LOW : NEAR) : undefined),
+    eyes: (f) => (f.lured && deaf() ? (woken >= FEW ? TOUCH : g.sneaking ? LOW : NEAR) : undefined),
     deaf: (f) => !!f.lured && deaf(),
     lead,
     // What the hand button says beside the car, and whether it can do anything there.
@@ -194,7 +195,7 @@ export function createPatrol(g) {
     },
     // Where the golden mark stands: before the shop, over the car, over the back door.
     mark() { return !on ? null : !seen ? { ...FRONT, high: 2.6 } : howling(s) ? { ...SILL, high: 2.5 } : spent(s) ? null : car; },
-    get tip() { return !on || !seen || howling(s) ? "" : spent(s) ? W.task.dead : s.open.rest > 0 ? "Подождите, пока сирена отдохнёт" : ""; },
+    get tip() { return !on || !seen || howling(s) ? "" : spent(s) ? "Попробуйте в следующую вылазку" : s.open.rest > 0 ? "Подождите, пока сирена отдохнёт" : ""; },
     // The door is open. From now on the siren howls until they are half way home.
     opened() {
       if (!o) return;
@@ -213,6 +214,7 @@ export function createPatrol(g) {
       clock += dt;
       if (!o) return;
       crowd = crowd.filter((f) => g.foes.includes(f));
+      woken = crowd.reduce((n, f) => n + !!f.alert, 0);
       // Two of them find their way in every step, so that nobody feels it.
       for (let i = 0; i < 2 && todo.length; i++) { const f = todo.shift(); if (f.lured && !f.alert && g.foes.includes(f)) f.lured.way = g.world.path(f, f.lured.to, 9000, "foe"); }
       if (howling(s)) {
@@ -252,7 +254,8 @@ export function createPatrol(g) {
     // What the camera looks at, and how much wider: he shall see all of it, and himself.
     gaze(p) {
       if (lean < 0.004) return p;
-      const x = aim.x - p.x, z = aim.z - p.z, l = Math.hypot(x, z), k = lean * Math.min(1, (zoom > 0.45 ? 9 : 11) / Math.max(0.1, l));
+      // Never so far that he himself is out of it: across and down the picture there is so much room.
+      const x = aim.x - p.x, z = aim.z - p.z, u = Math.abs(x * COS - z * SIN), v = Math.abs(x * SIN + z * COS), k = lean * Math.min(1, 8.6 / Math.max(0.1, u), 5.6 / Math.max(0.1, v));
       return { x: p.x + x * k, z: p.z + z * k };
     },
     get wide() { return 1 + lean * zoom; },
@@ -279,10 +282,10 @@ export function createPatrol(g) {
       shine(o.g, on && at < 1.2 && seenFrom() ? lamp(clock) : 0);
       // The leaf of the back door gives way with the heap behind it.
       if (on && door && !door.free) door.leaves[0].g.rotation.y = door.leaves[0].home - moved(o.g) * 0.62 + (g.job === o ? Math.sin(clock * 40) * 0.012 : 0);
-      // How long it will last, over the car or at the edge of the picture.
+      // How long it will last: over the car, or above in the middle when the car is out of the picture.
       bar.hidden = !on || !k || g.busy;
       if (bar.hidden) return;
-      const [x, y, off] = g.edge(CAR.x - 0.3, 2.55, CAR.z), q = s.open.howl / HOWL;
+      const [x, y, off] = g.over(CAR.x - 0.3, 2.55, CAR.z), q = s.open.howl / HOWL;
       bar.className = (off ? "off " : "") + (s.open.howl < FAINT ? "low" : "");
       bar.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) translate(-50%,-50%)";
       bar.firstElementChild.style.setProperty("--q", (q * 100).toFixed(1) + "%");

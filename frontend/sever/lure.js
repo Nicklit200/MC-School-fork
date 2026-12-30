@@ -10,8 +10,9 @@ const P = Math.PI, SOUTH = 0, NORTH = P, EAST = P / 2, WEST = -P / 2;
 // stand there for a while before they go back.
 export const HOWL = 45, REST = 60, TIMES = 3, START = 2, FAINT = 9, LISTEN = [1.6, 4.2];
 // As long as it howls they have eyes and ears for nothing else: so near he may come to one of them, and so near when he
-// crouches. PACE: how fast they go for it, BACK: how fast they go home.
-export const NEAR = 2, LOW = 1.15, PACE = [2, 2.5], BACK = 1.45;
+// crouches. FEW: no more of them than that turn away from it at the same time, the others only when he touches them. PACE: how
+// fast they go for it, BACK: how fast they go home.
+export const NEAR = 2, LOW = 1.15, FEW = 3, TOUCH = 0.75, PACE = [2, 2.5], BACK = 1.45;
 // What is remembered of it as long as he stays in the town, in s.open: howl: seconds it still howls, rest: seconds until it
 // can howl again, times: how often it has, shop: how far the back door is.
 export const howling = (s) => (s.open?.howl || 0) > 0;
