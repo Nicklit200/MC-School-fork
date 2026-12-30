@@ -137,7 +137,7 @@ export function createLife(g) {
   const PLACES = {
     // At any side of the house he builds.
     build: (p) => (done(p) ? [] : [[-0.75, 1.68], [0.8, 1.68], [1.86, 0.4], [1.86, -0.5], [-1.86, 0.3], [-1.86, -0.5], [0.5, -1.68], [-0.6, -1.68]].map(([x, z]) => ({ ...beside(p.home, x, z), look: beside(p.home, x * 0.6, z * 0.6), hands: "nail" })).sort((a, b) => b.x + b.z - a.x - a.z + (dice() - 0.5) * 3)),
-    // What he builds from next lies at the saw, and as long as there is none, at the old pickup.
+    // What he builds from next lies at the saw, and as long as there is none, at the old car.
     fetch(p) {
       if (done(p) || p.load) return [];
       const o = g.world.objects.find((v) => v.t === "saw") || g.world.objects.find((v) => v.t === "truck");
@@ -147,7 +147,7 @@ export function createLife(g) {
       const b = built(s, FOLK[p.k].at), o = b && g.world.objects.find((v) => v.built === b);
       if (!o) return [];
       p.turn = (p.turn || 0) + 1;
-      // In the garage every place has its own work. Between two of them he is drawn to the old pickup.
+      // In the garage every place has its own work. Between two of them he is drawn to the old car.
       if (b.t === "garage") { const all = jobs(o, b.grade || 0, !!built(s, "moto"), p.turn), car = g.world.objects.find((v) => v.t === "truck"); return [...(car && p.turn % 4 === 1 ? under(car, homed(s) < 0).map((q) => ({ ...q, bench: car })) : []), ...all.map((q) => ({ ...q, bench: o }))]; }
       const deep = (o.r || 0) + 0.5, hands = CRAFT[p.k][p.turn % 2];
       return [[0.3, 0.98], [-0.35, 0.98], [0, 0.98], [0.75, 0.98]].map(([x, z]) => beside(o, o.r ? x * 0.5 : x, o.r ? deep + 0.02 : z)).concat([beside(o, 1.45, 0), beside(o, -1.45, 0), beside(o, 0, -1)]).map((q) => ({ ...q, look: o, hands, bench: o }));

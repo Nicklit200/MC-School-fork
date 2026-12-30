@@ -99,6 +99,11 @@ describe('a car on paper', () => {
     expect(meshes).toBeLessThan(18)
     expect(tris).toBeLessThan(32000)
   })
+  it('has sounds of its own and takes none away from anybody', () => {
+    const read = (f: string) => readFileSync(resolve(process.cwd(), 'sever/' + f)).toString(), names = (text: string) => [...text.matchAll(/^ {2}(\w+)\(t(?:,|\))/gm)].map((m) => m[1]), own = names(read('cars.js'))
+    expect(own.length).toBeGreaterThan(5)
+    for (const f of ['sound.js', 'workshop.js', 'saw.js', 'moto.js', 'crowd.js', 'cage.js', 'adit.js', 'lodge.js', 'mine.js']) expect(names(read(f)).filter((k) => own.includes(k)), f).toEqual([])
+  })
   it('is locked or not for good, and whoever burnt out has no seat', () => {
     const zone = 5, list = Array.from({ length: 60 }, (_, i) => ({ id: '0:' + i * 7 + ':3', o: {}, kind: 'sedan' })), locked = list.filter((c) => rules.nature(c, zone).locked)
     expect(list.every((c) => rules.nature(c, zone).pocket[1] > 0)).toBe(true)

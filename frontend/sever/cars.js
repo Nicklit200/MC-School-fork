@@ -23,7 +23,7 @@ more(({ tone, hiss, rnd, sfx }) => ({
   shut(t, v) { tone(92, t, 0.16, 0.42 * v, "sine", sfx(), 0.002, 0.5); hiss(t, 0.07, 900, 0.4 * v); hiss(t + 0.02, 0.12, 320, 0.3 * v, { type: "lowpass" }); },
   latch(t, v) { for (const d of [0, 0.11, 0.2]) { hiss(t + d, 0.03, 2600, 0.24 * v, { q: 2 }); tone(rnd(420, 480), t + d, 0.03, 0.06 * v, "square", sfx(), 0.001, 0.8); } },
   // Old springs and dry axles while it rolls.
-  groan(t, v) { tone(rnd(120, 165), t, 0.42, 0.05 * v, "sawtooth", sfx(), 0.12, rnd(0.8, 1.25)); tone(rnd(480, 620), t + rnd(0, 0.12), 0.24, 0.016 * v, "sawtooth", sfx(), 0.08, rnd(0.75, 1.3)); hiss(t, 0.45, 210, 0.13 * v, { type: "lowpass", attack: 0.12 }); },
+  axle(t, v) { tone(rnd(120, 165), t, 0.42, 0.05 * v, "sawtooth", sfx(), 0.12, rnd(0.8, 1.25)); tone(rnd(480, 620), t + rnd(0, 0.12), 0.24, 0.016 * v, "sawtooth", sfx(), 0.08, rnd(0.75, 1.3)); hiss(t, 0.45, 210, 0.13 * v, { type: "lowpass", attack: 0.12 }); },
   // A fist against sheet metal.
   dent(t, v) { tone(rnd(140, 175), t, 0.22, 0.4 * v, "triangle", sfx(), 0.002, 0.6); hiss(t, 0.1, 620, 0.42 * v); for (const f of [390, 710]) tone(f * rnd(0.96, 1.04), t, 0.3, 0.05 * v, "sine", sfx(), 0.002); },
   honk(t, v, high = 1) { for (const f of [392, 494]) for (const q of [1, 2.01]) tone(f * high * q, t, 0.85, (q > 1 ? 0.05 : 0.13) * v, "sawtooth", sfx(), 0.02, 0.985); hiss(t, 0.8, 1400, 0.05 * v, { attack: 0.02 }); },
@@ -311,7 +311,7 @@ export function createCars(g) {
         place(c, to.x, to.z, to.rot);
         if (rolls(c)) return true;
         grip.stuck = 0;
-        if ((grip.sound -= dt) < 0) { grip.sound = 0.62; g.play("groan", 0.5 + min(1, abs(c.v)) * 0.5); g.noise(4.5); }
+        if ((grip.sound -= dt) < 0) { grip.sound = 0.62; g.play("axle", 0.5 + min(1, abs(c.v)) * 0.5); g.noise(4.5); }
         if ((grip.path = (grip.path || 0) - dt) < 0) { grip.path = 0.5; g.world.parked(grip.from, c); Object.assign(grip.from, { x: c.x, z: c.z }); }
       } else { if (abs(c.v) > 0.3) { g.play("dent", 0.5); c.shake = 0.1; } c.v = 0; grip.stuck += dt; }
     }
@@ -332,7 +332,7 @@ export function createCars(g) {
     if (!way) return false;
     release();
     dock = { c, way, room, t: 0, long: 2.6, from: { x: c.x, z: c.z, rot: c.rot }, to: berth(s, room, way), sound: 0 };
-    g.play("groan");
+    g.play("axle");
     return true;
   }
   function docking(dt) {
@@ -344,7 +344,7 @@ export function createCars(g) {
     shove(c, q);
     place(c, q.x, q.z, around(q.rot));
     c.spin -= (hypot(c.x - was.x, c.z - was.z) / 0.34) * way;
-    if ((dock.sound -= dt) < 0) { dock.sound = 0.5; g.play("groan", 0.8); }
+    if ((dock.sound -= dt) < 0) { dock.sound = 0.5; g.play("axle", 0.8); }
     // He goes after it, and stands beside its nose when the lamps come on.
     const far = c.m.hd + 0.75, by = spot(c, -1.55, way > 0 ? far : -far), [u, v] = seen(c, s), l = hypot(by.x - s.x, by.z - s.z);
     if (abs(u) < c.m.hw + 0.3 && abs(v) < c.m.hd + 0.3) { const p = spot(c, sign(u || 1) * (c.m.hw + 0.32), v); s.x = p.x; s.z = p.z; }
@@ -551,8 +551,12 @@ export function createCars(g) {
 
   return {
     enter, leave, hand, use, hold, step, animate, posture, bang, reach, key, release, hull, out, wakeUp, place, climb, grab,
-    // Whoever pushes wants to see where the other end goes.
-    gaze(eye) { const c = grip?.c || dock?.c, k = dock ? 0.62 : 0.8; return c ? { x: eye.x + (c.x - eye.x) * k, z: eye.z + (c.z - eye.z) * k } : eye; },
+    // Whoever pushes wants to see where the other end goes. And in his first minute, before he has looked into its boot, the
+    // picture has room for him and for the whole car.
+    gaze(eye) {
+      const held = grip?.c || dock?.c, first = !held && !s.zone && !s.count["open:truck"] && list.find((q) => q.kind === "grom" && hypot(q.x - s.x, q.z - s.z) < 9), c = held || first, k = dock ? 0.62 : held ? 0.8 : 0.36;
+      return c ? { x: eye.x + (c.x - eye.x) * k, z: eye.z + (c.z - eye.z) * k } : eye;
+    },
     get list() { return list; }, get sat() { return sat; }, get grip() { return grip; }, get dock() { return dock; }, get zoom() { return zoom; },
     // Is he out of sight in it? And are his hands full?
     get hides() { return sat?.way === "sit"; }, get busy() { return !!sat || !!grip || !!dock; },
