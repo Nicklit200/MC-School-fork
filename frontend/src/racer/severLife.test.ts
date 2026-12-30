@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 // The people at home, in yards of paper and in the real game. Only the renderer is missing, and time passes when the test says so.
 vi.hoisted(() => {
@@ -43,6 +43,10 @@ import { TALKS, choose, mood, partners } from '../../sever/gossip.js'
 import { HOMES, home as house } from '../../sever/homes.js'
 // @ts-ignore: plain JS game module
 import { BUILDS, FOLK } from '../../sever/data.js'
+
+// Hours of play in one go: on a busy machine they take more than a minute, and vitest takes a run that has not listened to it
+// for so long for dead. Between two tests it is heard.
+afterEach(() => new Promise<void>((r) => { setImmediate(r) }))
 
 const ALL = Object.keys(FOLK), DONE = -9999
 const HOMES_AT: Record<string, [number, number]> = { gunsmith: [-8, 14], carpenter: [-13, 8], smelter: [-14, 0], mechanic: [14, 8] }
