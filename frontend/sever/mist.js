@@ -30,5 +30,13 @@ export function mist(root, edge, tone, wind) {
   mesh.frustumCulled = false;
   mesh.renderOrder = 3;
   root.add(mesh);
-  return () => m.dispose();
+  // The border has moved: so have the four strips.
+  const move = (e) => {
+    const n = e + 0.4, r = n + far, p = g.attributes.position;
+    let i = 0;
+    for (const y of [0.3, 1.2, 2.3]) for (const [x0, z0, x1, z1] of [[-r, -r, r, -n], [-r, n, r, r], [-r, -n, -n, n], [n, -n, r, n]]) for (const [x, z] of [[x0, z0], [x0, z1], [x1, z1], [x1, z0]]) p.setXYZ(i++, x, y, z);
+    p.needsUpdate = true;
+    m.uniforms.edge.value = e;
+  };
+  return Object.assign(() => m.dispose(), { move });
 }

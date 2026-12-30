@@ -1,14 +1,18 @@
 // The storehouse at home, and making things. All he brings lies in one list, s.chest: the shelves only say how much of it
 // there can be. Whatever a station needs comes from there, and what it makes is ready at once.
 // Rules without a screen, so that tests can cover them.
-import { BUILDS, ITEMS, RECIPES, WEARS } from "./data.js";
+import { BUILDS, ITEMS, LEVELS, RECIPES, WEARS } from "./data.js";
 import { STORE, count, give, hasOne, make, missing, note, put, slotCount, staffed, take, tidy } from "./inventory.js";
 
 // ---------- the shelves ----------
 export const isShelf = (b) => !!BUILDS[b?.t]?.shelf;
 // They fill one after the other. The first one came with the house and is no building of his: null.
 export const shelves = (s) => [null, ...s.built.filter(isShelf)];
-export const cellsOf = (b) => (b ? BUILDS[b.t].cells : STORE);
+// The big storehouse of a settlement counts the old shelf in the house among its own places.
+export const cellsOf = (b) => (b?.t === "barn" ? (LEVELS.barn[(b.grade || 0) - 1]?.cells || BUILDS.barn.cells) - STORE : b ? BUILDS[b.t].cells : STORE);
+export const barnOf = (s) => s.built.find((b) => b.t === "barn") || null;
+// What to do when nothing goes in any more, as a word to him.
+export const wider = (s) => (!barnOf(s) ? "Поставьте ещё полку" : barnOf(s).grade ? "Уберите лишнее" : "Улучшите склад");
 export const room = (s) => shelves(s).reduce((a, b) => a + cellsOf(b), 0);
 export const used = (s) => s.chest.reduce((a, o) => a + (o ? 1 : 0), 0);
 // What can be seen on a shelf: 0 nothing, 1 something, 2 half, 3 three quarters, 4 full.
@@ -120,7 +124,8 @@ export function carry(s, list) {
 
 // ---------- making things ----------
 // So often it can be made with what there is.
-export const most = (s, k) => (hasOne(s, k) ? 0 : Math.min(ITEMS[k].one || ITEMS[k].slot ? 1 : 99, ...Object.entries(RECIPES[k].cost).map(([i, n]) => Math.floor(count(s, i) / n))));
+// What has to be ordered nobody makes with his own hands.
+export const most = (s, k) => (hasOne(s, k) || RECIPES[k].order ? 0 : Math.min(ITEMS[k].one || ITEMS[k].slot ? 1 : 99, ...Object.entries(RECIPES[k].cost).map(([i, n]) => Math.floor(count(s, i) / n))));
 // Does several things of a kind at once make sense?
 export const many = (k) => (ITEMS[k].max || 1) > 1;
 // Tries something with his things and puts everything back if it does not work out.
