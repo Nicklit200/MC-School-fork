@@ -29,10 +29,11 @@ export function doing(s, k, p, nameOf = (q) => FOLK[q]?.name) {
   if (p.inside) return "Дома, за закрытой дверью";
   const { at } = p;
   if (!at || at.id === "wait") return "Гуляет по двору";
+  if (at.tells) return at.tells;
   if (at.id === "table") return "Ест за общим столом";
   if (at.id === "meal") return "Ест у костра";
   if (at.id === "chat") { const who = p.pal?.k || at.pal?.k; return who ? "Болтает: " + nameOf(who) : "Болтает с соседом"; }
-  return { build: "Строит себе дом", fetch: "Носит материал для дома", work: "Работает: " + low({ bench: "Верстак", saw: "столярный стол", furnace: "плавильная печь", gunbench: "оружейный верстак", garage: "гараж" }[FOLK[k].at] || "у станка"), fire: "Греется у костра", well: "Пьёт у колодца", door: "Стоит у своей двери", hide: "Прячется" }[at.id] || "Гуляет по двору";
+  return { build: "Строит себе дом", fetch: "Носит материал для дома", work: "Работает: " + low({ bench: "Верстак", saw: "столярный стол", furnace: "плавильная печь", gunbench: "оружейный верстак", garage: "гараж", field: "грядки" }[FOLK[k].at] || "у станка"), fire: "Греется у костра", well: "Пьёт у колодца", door: "Стоит у своей двери", hide: "Прячется" }[at.id] || "Гуляет по двору";
 }
 
 // g: what the game lends it. people(): how life.js has them, tell(words): somebody near says it over his head, table(hot): it is
@@ -107,7 +108,9 @@ export function createSettle(g) {
     const made = village.madeOf(s), tile = (n, text, cls = "") => '<li class="' + cls + '"><b>' + n + "</b>" + text + "</li>", food = village.larder(s);
     const cell = ({ k, n, free }) => { const his = village.spared(k); return '<button data-op="town:lock:' + k + '" class="cell' + (free ? "" : his ? " his" : " locked2") + '" aria-label="' + ITEMS[k].name + ", " + n + (his ? ", только для вас" : free ? ", берут" : ", не трогают") + '" aria-pressed="' + !free + '"' + (his ? " disabled" : "") + ">" + art(k) + "<b>" + n + "</b><u>" + (free ? "" : glyph("lock")) + "</u></button>"; };
     const right = '<section class="larder"><header>' + sign("bowl") + '<h2>Еда</h2><span class="' + st.tone + '">' + (st.tone === "none" ? "Есть нечего" : st.days === Infinity ? "Всегда хватит" : st.days < 1 ? "Хватит меньше чем на день" : "Хватит " + village.lasting(st)) + "</span></header>" +
-      '<ul class="tiles3">' + tile(st.food, "на складе", st.tone) + tile(st.day, "едят в день") + tile(st.made, made.length ? made.map((p) => p.name.toLowerCase()).join(", ") : "делают сами") + "</ul>" +
+      '<ul class="tiles3">' + tile(st.food, "на складе", st.tone) + tile(st.day, "едят в день") + tile(st.made, made.length ? "делают в день" : "делают сами") + "</ul>" +
+      // Who makes how much of it.
+      (made.length ? '<p class="makes"><span>За день</span>' + made.map((p) => '<i aria-label="' + p.name + (p.n > 1 ? ", грядок: " + p.n : "") + ": " + p.units + '">' + art(p.what) + "<b>" + signed(p.units) + "</b></i>").join("") + "</p>" : "") +
       (food.length ? '<div class="cells strip">' + food.map(cell).join("") + '</div><p class="note tip2">' + glyph("lock") + "Коснитесь еды, чтобы её не брали.</p>" : '<p class="note none">На складе нет никакой еды.</p>') +
       '<h3>Что их порадует</h3><ol class="wants">' + village.advice(s).map(([id, what, how, go]) => "<li>" + (go ? '<button data-op="town:go:' + go + '">' : "<div>") + "<span><b>" + what + "</b>" + how + "</span>" + (go ? glyph("next") + "</button>" : "</div>") + "</li>").join("") + "</ol></section>";
     return left + right;

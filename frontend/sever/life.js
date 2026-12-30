@@ -11,6 +11,7 @@ import { SETTLE } from "./world.js";
 import { choose, mood } from "./gossip.js";
 import { jobs, under } from "./bay.js";
 import { arms, hang, laid, posture, spotOf, strokes, tools } from "./workshop.js";
+import * as farm from "./farmwork.js";
 import { createPlate } from "./bubble.js";
 import { SEATS, SIT, beside as access } from "./pot.js";
 import { idle } from "./village.js";
@@ -52,8 +53,8 @@ const ARMS = {
   // His thumbs in the straps of his overall.
   mechanic() { hold(-0.32, 0, -0.42, -1.72, 0, 0.62, -0.32, 0, 0.42, -1.72, 0, -0.62, -0.04, 0); },
   smelter() { hold(0.38, 0, -0.16, -0.6, 0, 0.75, 0.38, 0, 0.16, -0.6, 0, -0.75, 0, 0.03); },
-  // What only the mechanic does, see workshop.js.
-  ...arms(hold),
+  // What only the mechanic does, see workshop.js, and what only the farmer does, see farmwork.js.
+  ...arms(hold), ...farm.arms(hold),
 };
 // What he holds while he works. The handle points along the forearm or up from it.
 const TOOLS = {
@@ -66,9 +67,9 @@ const TOOLS = {
   drink: () => new Kit().add("shiny", cyl, 0xb9c4c8, [0, 0.03, 0.03], [0.1, 0.12, 0.1]),
   spoon: () => new Kit().add("wood", cyl, 0xe8cfa0, [0, 0.08, 0], [0.02, 0.2, 0.02]).add("wood", cyl, 0xe8cfa0, [0, 0.2, 0], [0.055, 0.02, 0.07]),
   tin: () => new Kit().add("shiny", cyl, 0xd8dcd8, [0, 0.03, 0.03], [0.12, 0.15, 0.12]).add("plain", cyl, 0xb8432c, [0, 0.03, 0.03], [0.125, 0.09, 0.125]),
-  ...tools,
+  ...tools, ...farm.tools,
 };
-const HANG = { ...hang, spoon: Math.PI / 2, tin: Math.PI / 2, nail: Math.PI / 2, saw: Math.PI * 0.86, file: Math.PI * 0.9, poke: Math.PI * 0.94, drink: Math.PI / 2 };
+const HANG = { ...hang, ...farm.hang, spoon: Math.PI / 2, tin: Math.PI / 2, nail: Math.PI / 2, saw: Math.PI * 0.86, file: Math.PI * 0.9, poke: Math.PI * 0.94, drink: Math.PI / 2 };
 // What he carries to the house he builds.
 const loadOf = (p) => (p.k === "smelter" ? "stone" : "log");
 // What everybody does at his station, one after the other.
@@ -79,10 +80,10 @@ const STROKE = {
   saw: { every: 0.873, at: 0.2, pause: (n) => (n * 0.873) % 9 > 6.4, sound: "handsaw", chips: [0xf0d8a8, 0xe2c188], n: 3, size: 0.035 },
   file: { every: 0.698, at: 0.2, pause: (n) => (n * 0.698) % 8 > 5.8, sound: "rasp", chips: [0xffd060, 0xff9030], n: 1, size: 0.022 },
   poke: { every: 2.03, at: 0.25, pause: (n) => (n * 2.03) % 7 > 4.8, sound: "poke", chips: [0xff9030, 0xffd060, 0xff5a20], n: 4, size: 0.03 },
-  ...strokes,
+  ...strokes, ...farm.strokes,
 };
-// The mechanic is at his work all day: so much more often than the others, and so much longer.
-const KEEN = { mechanic: 1.6 };
+// The mechanic is at his work all day: so much more often than the others, and so much longer. The farmer as well.
+const KEEN = { mechanic: 1.6, farmer: 2.4 };
 
 // The smoke over the chimneys: one drawing for all of them, moved by the graphics chip.
 function smoke() {
@@ -150,6 +151,7 @@ export function createLife(g) {
       return o ? [beside(o, 1.5, 0.5), beside(o, 1.5, -0.4), beside(o, -1.5, 0.4), beside(o, 0.6, 1), beside(o, -0.5, -1), beside(o, 1.6, 3), beside(o, -1.6, 3)].map((q) => ({ ...q, look: o })) : [];
     },
     work(p) {
+      if (p.k === "farmer") return farm.chores(g.world, s, (p.turn = (p.turn || 0) + 1), g.take);
       const b = built(s, FOLK[p.k].at), o = b && g.world.objects.find((v) => v.built === b);
       if (!o) return [];
       p.turn = (p.turn || 0) + 1;
@@ -207,6 +209,8 @@ export function createLife(g) {
       return;
     }
     const due = hush < 30 && far(p.o, s) < 16, order = Object.entries(ROUND).filter(([id]) => id !== p.was).map(([id, [often]]) => [id, dice() * often * (id === "chat" && due ? 4 : id === "work" ? KEEN[p.k] || 1 : 1)]).sort((a, b) => b[1] - a[1]);
+    // What is ripe does not wait until she has warmed her hands.
+    if (p.k === "farmer" && farm.urgent(s)) order.unshift(["work"]);
     // With a log on his shoulder there is only one way.
     if (p.load && !done(p)) order.unshift(["build"]);
     else p.load = false;
@@ -223,11 +227,22 @@ export function createLife(g) {
       way.push((from = all[(i = j)]));
     }
     const [, a, b] = ROUND[at.id] || [0, 4, 7];
-    p.pal = null;
-    Object.assign(p, { at, way: [...way, at], speed, left: between(a, b) * (at.id === "work" ? KEEN[p.k] || 1 : 1), late: 5 + ((way.length + 1) * 2 + all.length * 0.6) / speed, stuck: 0, t: 0, n: 0 });
+    p.pal = p.carry = null;
+    Object.assign(p, { at, way: [...way, at], speed, left: at.long || between(a, b) * (at.id === "work" ? KEEN[p.k] || 1 : 1), late: 5 + ((way.length + 1) * 2 + all.length * 0.6) / speed, stuck: 0, t: 0, n: 0 });
     // Whoever gets a visit does not run away meanwhile.
     if (at.pal) at.pal.left = Math.max(at.pal.left, p.late + 6);
   }
+
+  // One thing leads to the other: from the well to the bed, from the bed to the shelves. See farmwork.js.
+  function onward(p) {
+    const to = p.at.then?.(), at = to && to.list.find((q) => free(q) && !taken(p, q) && g.world.joined(p.o, q, "hero"));
+    if (!at) return false;
+    go(p, { id: "work", ...at });
+    p.carry = to.carry;
+    p.tools[p.carry] ??= TOOLS[p.carry]().mesh(p.rig.torso);
+    return true;
+  }
+  const loaded = (p) => p.carry || (p.load ? loadOf(p) : null);
 
   // ---------- one step ----------
   const turn = (p, a, k) => { p.dir += angle(a - p.dir) * Math.min(1, k); };
@@ -364,6 +379,7 @@ export function createLife(g) {
     if (p.at.id === "hide") return;
     p.way = null;
     p.t = p.n = 0;
+    if (p.carry) { if (p.carry !== "yoke") g.play("drop", loud(p, 0.4)); p.carry = null; }
     if (p.load) { p.load = false; g.play("drop", loud(p, 0.4)); if (far(p.o, s) < 13) g.burst(p.at.x, 0.3, p.at.z, [0xe6cfae, 0xb8946c], 3, 0.5, 0.05); }
     if (["table", "meal"].includes(p.at.id)) p.fed = true;
     if (p.at.seat) { p.seat = { ...p.at.seat, back: { x: p.o.x, z: p.o.z } }; g.play("eat", loud(p, 0.35)); }
@@ -383,12 +399,13 @@ export function createLife(g) {
     // Something has grown up where he stands.
     if ((p.check = (p.check || 0) - dt) < 0) { p.check = 1; if (g.world.blocked(o.x, o.z, 0.16)) { const q = nearby(o); if (q) return go(p, { id: "wait", ...q }); } }
     p.t += dt;
+    if (p.k === "farmer" && at.id !== "work" && p.left > 1 && farm.urgent(s)) p.left = 1;
     // As long as he talks or the hero stands before him he does not leave.
     if (!(talk?.who.includes(p)) && !(d < 1.9 && !at.bench) && (p.left -= dt) < 0) {
       if (p.pal) { p.pal.pal = null; p.pal = null; }
       p.was = at.id;
       if (at.id === "fetch") { p.load = true; p.tools[loadOf(p)] ??= TOOLS[loadOf(p)]().mesh(p.rig.torso); }
-      return next(p);
+      return (at.then && onward(p)) || next(p);
     }
     if (p.pal && (p.pal.way || p.pal.inside)) p.pal = null;
     const speaks = talk?.who.includes(p), to = speaks ? talk.who.find((q) => q !== p)?.o || s : p.pal ? p.pal.o : d < 2.6 && !at.bench && at.id !== "build" && at.id !== "well" ? s : at.look;
@@ -437,7 +454,7 @@ export function createLife(g) {
       for (const { up, low: shin } of rig.legs) { up.rotation.x = mix(up.rotation.x, p.deep ? -1.95 : -1.48, p.sit); shin.rotation.x = mix(shin.rotation.x, p.deep ? 1.75 : 1.5, p.sit); }
     }
     // What his hands do comes and goes softly.
-    const speaks = talk && talk.who[talk.i] === p && talk.text, name = speaks ? "tell" : p.lit ? p.at.hands : p.load ? loadOf(p) : p.v < 0.2 && !p.aside ? p.k : null;
+    const speaks = talk && talk.who[talk.i] === p && talk.text, name = speaks ? "tell" : p.lit ? p.at.hands : loaded(p) ? loaded(p).split("_")[0] : p.v < 0.2 && !p.aside ? p.k : null;
     if (name && name !== p.hands) { if (p.w > 0.05) p.w -= dt * 6; else { p.hands = name; p.w = 0; } } else p.w += ((name ? 1 : 0) - p.w) * Math.min(1, dt * 7);
     if (p.hands) {
       const w = Math.max(0, Math.min(1, p.w));
@@ -451,8 +468,8 @@ export function createLife(g) {
     const d = far(o, s), eye = p.lit && d > 1.8 ? 0 : d < 5 ? Math.max(-1, Math.min(1, angle(Math.atan2(s.x - o.x, s.z - o.z) - p.dir))) : 0;
     rig.head.rotation.y += ((Math.abs(eye) > 0.95 && !p.aside ? 0 : eye) - rig.head.rotation.y) * Math.min(1, dt * 5);
     const tool = p.lit && TOOLS[p.at.hands] ? p.at.hands : null;
-    if (tool && !p.tools[tool]) { const m = (p.tools[tool] = TOOLS[tool]().mesh(rig.hold)); m.rotation.x = HANG[tool]; }
-    for (const k in p.tools) p.tools[k].visible = k === loadOf(p) ? p.load : k === tool && p.w > 0.3 && p.hands === tool;
+    if (tool && !p.tools[tool]) { const own = farm.WORN.includes(tool), m = (p.tools[tool] = TOOLS[tool]().mesh(own ? rig.torso : rig.hold)); m.rotation.x = own ? 0 : HANG[tool]; }
+    for (const k in p.tools) p.tools[k].visible = k === loaded(p) || (k === tool && p.w > 0.3 && p.hands === tool);
     place(p);
   }
   function place(p) { const { o } = p, y = floor(o); o.g.position.set(o.x, y, o.z); o.g.rotation.y = p.dir; if (p.low !== undefined) laid(p, y); }

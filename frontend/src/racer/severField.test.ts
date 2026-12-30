@@ -17,8 +17,8 @@ const { CROPS, EGGS, FEED, NEST, RIPE, TREAD, WAIT, beds, choose, collect, coopO
 const { DAY, EATS, live, status, stock: food } = village
 const KINDS = Object.keys(CROPS), HER = { farmer: { x: 0, z: 0, t: 0 } }
 type Food = Record<string, number>
-const bed = (more: object = {}) => ({ t: 'field', x: 0, z: 0, rot: 0, crop: '', grown: 0, at: 5000, ...more })
-const coop = (more: object = {}) => ({ t: 'coop', x: 5, z: 0, rot: 0, feed: 2, egg: 0, eggs: 0, at: 5000, ...more })
+const bed = (more: object = {}): any => ({ t: 'field', x: 0, z: 0, rot: 0, crop: '', grown: 0, at: 5000, ...more })
+const coop = (more: object = {}): any => ({ t: 'coop', x: 5, z: 0, rot: 0, feed: 2, egg: 0, eggs: 0, at: 5000, ...more })
 const yard = (built: object[], on: Food = {}, folk: object = {}, more: object = {}) => {
   const s = Object.assign(inv.fresh(), { time: 5000, built, folk, chest: Array(60).fill(null), ...more }) as any
   s.count['open:chest'] = 1

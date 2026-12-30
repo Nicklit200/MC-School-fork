@@ -125,7 +125,7 @@ export function createPlots(g) {
     if (!o.flock) {
       o.flock = new T.Group();
       o.hens = Array.from({ length: FLOCK }, (_, i) => { const m = hen(i); o.flock.add(m); return { m, x: 0.2 + (i % 3) * 0.45, z: -0.1 + (i % 2) * 0.6, a: i * 1.7, t: i * 0.5, go: false, peck: 0, phase: i, y: 0 }; });
-      o.eggs = EGG.map((hex, i) => { const m = new Kit().add("shiny", ball, hex, [0, 0, 0], [0.11, 0.1, 0.145], [0, i, 0]).mesh(o.flock); m.position.set(NESTS.x + (i % 2) * 0.1 - 0.04, 0.6, NESTS.z - 0.26 + i * 0.13); return m; });
+      o.eggs = EGG.map((hex, i) => { const m = new Kit().add("plain", ball, hex, [0, 0, 0], [0.11, 0.1, 0.145], [0, i, 0]).mesh(o.flock); m.position.set(NESTS.x + (i % 2) * 0.1 - 0.04, 0.6, NESTS.z - 0.26 + i * 0.13); return m; });
     }
     if (o.flock.parent !== o.g) o.g.add(o.flock);
   }

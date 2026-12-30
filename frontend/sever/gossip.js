@@ -1,24 +1,26 @@
 // What the people say to each other and to him while they go about their day. Only words and when they fit, no picture.
 // Семён is a gruff gunsmith, Егор a warm and slow carpenter, Тимур a dry smelter, Михалыч a cheerful grumbler who talks to
-// engines as if they were people. They say "ты". Nothing here may depend on
+// engines as if they were people, Галина bossy and warm: she talks to people as if they were her chickens. They say "ты". Nothing here may depend on
 // whether the hero is a man or a woman.
 import { FORT } from "./data.js";
 import { built, current, fortHp, levelOf, maxHp } from "./inventory.js";
 import { room, used } from "./stock.js";
 import { line } from "./people.js";
+import { beds, coopOf, ripe, starving } from "./field.js";
 
-const S = "gunsmith", E = "carpenter", T = "smelter", M = "mechanic";
+const S = "gunsmith", E = "carpenter", T = "smelter", M = "mechanic", G = "farmer";
 // What is going on, read from the state once for every talk. news: what has just happened, homes: who is still building his.
 // fought: who has broken through to the path side by side with the hero, and not only walked home as in older games.
 export function mood(s, news = "", homes = []) {
   // Where somebody was found is another place in every game.
-  const from = (k) => Object.keys(s.cast || {}).find((p) => s.cast[p] === k) || { [S]: "cell", [E]: "lodge", [T]: "adit", [M]: "cab" }[k];
+  const from = (k) => Object.keys(s.cast || {}).find((p) => s.cast[p] === k) || { [S]: "cell", [E]: "lodge", [T]: "adit", [M]: "cab", [G]: "shop" }[k];
   const all = room(s), n = used(s), forts = s.built.filter((b) => FORT.includes(b.t)), made = (k) => s.count["craft:" + k] > 0, step = (k) => (s.folk[k] ? line(s, k)?.id : "");
   return {
     news, full: !!s.count["open:chest"] && n >= all * 0.9, empty: !!s.count["open:chest"] && n <= Math.max(3, all * 0.2),
     hungry: s.food < 40, thirsty: s.water < 40, hurt: s.hp < maxHp(s) * 0.6, strong: s.home.grade > 0, chainsaw: made("chainsaw"), minigun: made("minigun"), mine: !!built(s, "mine"), titan: made("titanbar"),
     walls: forts.length > 0, cracked: forts.some((b) => b.hp < fortHp(b, s) * 0.6), won: s.hordes > 0, siren: !!built(s, "siren"), bare: !s.gear.gun, few: !!s.gear.gun && s.gear.gun.w < 8,
     garage: !!built(s, "garage"), lift: levelOf(s, "garage") > 1, bike: !!built(s, "bike"), moto: !!built(s, "moto"), trunk: !!built(s, "bike")?.grade,
+    beds: beds(s).length, green: beds(s).some((b) => b.crop), ripe: beds(s).some(ripe), flat: beds(s).some((b) => b.flat), hens: !!coopOf(s), starving: starving(s), pot: !!built(s, "pot"), grows: (k) => beds(s).some((b) => b.crop === k),
     furnace: !!built(s, "furnace"), builds: (k) => homes.includes(k), step, from, here: (k) => !!s.folk[k] && !s.folk[k].raw, fought: (k) => !!s.count["way:" + k], task: (k) => !!current(s)?.tasks.some((t) => t.key === k),
   };
 }
@@ -122,6 +124,28 @@ export const TALKS = [
   talk((q) => q.mine, [M, "Вагонетке бы колёса смазать."], [T, "Не трогай. Она поёт."]),
   talk((q) => q.fire, [M, "Помню, ехали мы на море."], [S, "Доехали?"], [M, "Почти."], [T, "Мотор?"], [M, "Тёща."], [E, "Бывает."]),
   talk(null, [E, "Четыре дома. Уже улица."], [T, "Назовём?"], [M, "Гаражная."], [S, "Кто бы сомневался."]),
+
+  // ---------- the farmer with each of them, and with several around the fire ----------
+  talk((q) => q.green, [G, "Семён, сними сапоги. Там посеяно."], [S, "Я думал, это окоп."]),
+  talk((q) => q.grows("cabbage"), [S, "Капуста? Опять?"], [G, "Опять. И добавка."]),
+  talk(null, [G, "Семён, ты когда ел в последний раз?"], [S, "Вчера."], [G, "Сядь. Молчи. Ешь."]),
+  talk((q) => q.flat, [S, "По грядке прошли двое. Хромые."], [G, "Ещё раз пройдут, и я выйду с вилами."]),
+  talk((q) => q.hens, [E, "Забор курам повыше сделать?"], [G, "Не надо. Пусть мир видят."]),
+  talk(null, [E, "Черенок тебе вырезал. С узором."], [G, "Узором землю не копают. Но красиво."]),
+  talk((q) => !q.builds(G), [E, "Кот. Теперь двор настоящий."], [G, "Он сам пришёл. На запах пирога."]),
+  talk((q) => q.grows("corn"), [E, "Кукуруза выше меня вымахала."], [G, "Так она стоит, а ты сидишь."]),
+  talk((q) => q.hens, [G, "Тимур, улыбнись. Куры пугаются."], [T, "Я улыбаюсь. Внутри."]),
+  talk((q) => q.beds > 0, [T, "Зола для грядки нужна?"], [G, "Неси. Будет от печки польза."]),
+  talk((q) => q.grows("potato"), [T, "Картошка печётся при двухстах градусах."], [G, "Она печётся, пока не готова."]),
+  talk((q) => q.hens, [M, "Рыжая стучит. Клапана?"], [G, "Это она яйцо снесла, механик."]),
+  talk((q) => q.lift && q.grows("corn"), [M, "Кукурузу на бензин дашь?"], [G, "Сначала людей накормлю."]),
+  talk(null, [G, "Руки покажи."], [M, "Это уже цвет такой."], [G, "К столу пойдёшь другого цвета."]),
+  talk(null, [G, "Все поели?"], [E, "Все."], [S, "А добавка?"], [G, "Вот это разговор."]),
+  talk((q) => q.fire, [G, "Сидите, как цыплята под крылом."], [E, "Тепло же."], [T, "Тысяча градусов."]),
+  talk((q) => q.hens, [M, "Кто кукарекает в пять утра?"], [G, "Петуха у нас нет."], [M, "А кто тогда?"], [S, "Я. Подъём."]),
+  talk((q) => q.pot, [G, "Кто котёл не вымыл?"], [M, "Он отмокает."], [T, "Третий день."], [G, "Сама вижу. Мой, механик."]),
+  talk(null, [E, "Пять домов. Прямо деревня."], [M, "Улица Гаражная."], [G, "Садовая."], [S, "Строевая."], [T, "Доменная."]),
+  talk((q) => q.fire, [G, "Все пятеро дома. Сосчитала."], [S, "По одному не ходим."], [T, "Пять. Сходится."], [E, "Как пальцы на руке."], [M, "Моя рука помасленее."]),
 
   // ---------- the gunsmith alone, with the hero in sight ----------
   talk(null, [S, "Тихо сегодня. Не нравится мне это."]),
@@ -254,6 +278,40 @@ export const TALKS = [
   talk((q) => q.builds(M), [M, "Стены есть, двери есть. Осталось сигналить."]),
   talk((q) => q.news === "home", [M, "С возвращением. Транспорт цел, водитель тоже."]),
   talk((q) => q.news === "won", [M, "Отбились? А я под машиной лежал, думал, гроза."]),
+  // ---------- the farmer alone ----------
+  talk(null, [G, "С землёй разговаривать надо. Она всё слышит."]),
+  talk(null, [G, "Один кочан в землю, восемь из земли."]),
+  talk(null, [G, "Цыплятки мои. Всех накормлю."]),
+  talk(null, [G, "Без завтрака за ворота не пускаю."]),
+  talk(null, [G, "Дождя бы. Или хоть два ведра."]),
+  talk(null, [G, "Сорняк как мертвец: не доглядишь, и полон двор."]),
+  talk(null, [G, "Кто сытый, тот и добрый."]),
+  talk(null, [G, "Платок в цветочек, а вилы наготове."]),
+  talk(null, [G, "Тишина. Слышно, как укроп растёт."]),
+  talk((q) => q.from(G) === "shop", [G, "В магазине одни консервы были. Тоска."]),
+  talk((q) => q.from(G) === "cell", [G, "В клетке я сидела, как несушка. Хватит."]),
+  talk((q) => q.from(G) === "lodge", [G, "В сторожке мыши меня боялись. И правильно."]),
+  talk((q) => q.from(G) === "adit", [G, "В штольне ничего не растёт. Пробовала."]),
+  talk((q) => q.from(G) === "cab", [G, "Комбайн был старый, а косил, как молодой."]),
+  talk((q) => q.fought(G), [G, "Хорошо мы тогда их проредили. Как морковь."]),
+  talk((q) => q.hungry, [G, "Щёки впалые. Живо за стол."]),
+  talk((q) => q.thirsty, [G, "Попей водички. Вянешь, как рассада."]),
+  talk((q) => q.hurt, [G, "Ну и царапина. Перевяжи, пока я вижу."]),
+  talk((q) => q.full, [G, "Полки ломятся. Вот это я понимаю."]),
+  talk((q) => q.empty, [G, "Пустые полки. Сердце кровью обливается."]),
+  talk((q) => q.ripe, [G, "Созрело. Где моя корзина?"]),
+  talk((q) => q.flat, [G, "Все сапоги на моей грядке. Ничего, посеем."]),
+  talk((q) => q.hens && !q.starving, [G, "Рыжая сегодня два снесла. Гордость моя."]),
+  talk((q) => q.starving, [G, "Курам клевать нечего. Кукурузы бы."]),
+  talk((q) => q.grows("gourd"), [G, "Тыква растёт. На троих, не меньше."]),
+  talk((q) => q.pot, [G, "Котёл есть, значит, и семья есть."]),
+  talk((q) => q.step(G) === "bench", [G, "Руки по земле соскучились. Грядку бы."]),
+  talk((q) => q.step(G) === "sow", [G, "Грядка без семян как люлька без дитя."]),
+  talk((q) => q.step(G) === "coop", [G, "Двор без кур пустой. Послушай, как тихо."]),
+  talk((q) => q.step(G) === "fields", [G, "Ещё бы грядку. Земли полно."]),
+  talk((q) => q.builds(G), [G, "Побелю стены, и будет дом, а не сарай."]),
+  talk((q) => q.news === "home", [G, "С возвращением. Мой руки, и за стол."]),
+  talk((q) => q.news === "won", [G, "Ушли? А грядки целы?"]),
 ];
 export const partners = (t) => [...new Set(t.say.map(([k]) => k))];
 // What these people could say now. said: when each talk was heard last, a map that belongs to the caller. What has just
