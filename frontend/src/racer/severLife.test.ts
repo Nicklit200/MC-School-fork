@@ -113,11 +113,11 @@ describe('Sever people at home', () => {
       v.run(1200, (t) => {
         if (!way.length) way = path({ x: v.s.x, z: v.s.z }, { x: dice() * 36 - 18, z: dice() * 36 - 18 })
         const to = way[0]
-        if (to) { const l = Math.hypot(to.x - v.s.x, to.z - v.s.z), k = Math.min(1, 0.7 / Math.max(l, 0.01)); v.s.x += (to.x - v.s.x) * k; v.s.z += (to.z - v.s.z) * k; if (l < 0.5) way.shift() }
+        if (to) { const l = Math.hypot(to.x - v.s.x, to.z - v.s.z), k = Math.min(1, 1.05 / Math.max(l, 0.01)); v.s.x += (to.x - v.s.x) * k; v.s.z += (to.z - v.s.z) * k; if (l < 0.5) way.shift() }
         if (t - grown > 5) { grown = t; v.world.sprout() }
         // Whatever has just come up under him, he is out of it at once.
-        for (const p of v.life.list) { sick[p.k] = stuckIn(v.world, p) ? (sick[p.k] || 0) + 1 : 0; if (sick[p.k] > 12) inside++ }
-      }, 0.16)
+        for (const p of v.life.list) { sick[p.k] = stuckIn(v.world, p) ? (sick[p.k] || 0) + 1 : 0; if (sick[p.k] > 8) inside++ }
+      }, 0.24)
       expect(inside, 'yard ' + n).toBe(0)
       // A new way is looked for when somebody sets out, and not in every picture.
       expect(searches / 20 / 3, 'searches for one of them in a minute').toBeLessThan(9)
@@ -246,6 +246,38 @@ describe('Sever people at home', () => {
     v.run(120, () => expect([Math.abs(p.o.x + 2) < 2, Math.abs(p.o.z - 14) < 2, stuckIn(v.world, p)]).toEqual([true, true, false]))
   })
 
+  it('wait at the fire as long as nobody has told them where they may live', () => {
+    const all = folk(ALL) as any
+    // The tent was put somewhere for the time being, long ago, and the game was opened again since then.
+    all.smelter = { ...all.smelter, t: 0, raw: 1 }
+    const v = village({ folk: all, time: 5000, x: -1.4, z: 3.6 }), p = v.of('smelter'), fire = v.world.objects.find((o: any) => o.t === 'fire')
+    // Nothing about his tent tells who he is.
+    expect([p.home.t, p.home.fill, v.of('gunsmith').home.fill]).toEqual(['camp', 'guest', 'gunsmith'])
+    let talks = 0
+    v.run(1500, () => {
+      if (v.life.talk) { talks++; expect(v.life.talk.who).not.toContain(p) }
+      expect(v.life.list.some((q: any) => q !== p && q.at?.pal === p)).toBe(false)
+      expect([stuckIn(v.world, p), p.at?.id === 'fire' || !p.at]).toEqual([false, true])
+      expect(Math.hypot(p.o.x - fire.x, p.o.z - fire.z)).toBeLessThan(4)
+    }, 0.1)
+    expect([talks > 0, p.logs, p.home.t]).toEqual([true, 0, 'camp'])
+    // In a fight he is in his tent like everybody else.
+    v.s.wave = 1
+    v.run(16)
+    expect(p.inside).toBe(true)
+    v.s.wave = 0
+    v.run(30)
+    expect([p.inside, p.at?.id]).toEqual([false, 'fire'])
+    // Now it stands where the player wants it, and he begins to live like the others.
+    expect(yard.move(v.world, v.s, p.home, { x: 5, z: 14, rot: 0 })).toBe(true)
+    delete v.s.folk.smelter.raw
+    v.s.folk.smelter.t = v.s.time
+    v.life.show(0.05, true, 1)
+    const did = new Set<string>()
+    v.run(SETTLE - 8, () => { if (p.at && !p.way) did.add(p.at.id) }, 0.1)
+    expect([did.has('build'), p.logs > 25, p.home.fill]).toEqual([true, true, 'smelter'])
+  })
+
   it('leave no trace in the saved game', () => {
     const v = village({ x: 2, z: 13 }), keys = JSON.stringify(Object.keys(v.s)), people = JSON.stringify(v.s.folk)
     v.run(200)
@@ -349,6 +381,13 @@ describe('Sever talks', () => {
     s.chest = s.chest.map(() => ({ k: 'cloth', n: 20 }))
     expect(all(['gunsmith'], mood(s))).toMatch(/живот.*|Перевяжись/)
     expect(all(['gunsmith'], mood(s))).toMatch(/Склад забит/)
+    // Everybody speaks only of the place where he was found himself, and of those who are there.
+    expect(all(['gunsmith'], mood(s))).toMatch(/В клетке я спал/)
+    s.cast = { cell: 'smelter', lodge: 'gunsmith', adit: 'carpenter' }
+    expect(all(['gunsmith'], mood(s))).not.toMatch(/клетк|штольн/)
+    expect(all(['gunsmith'], mood(s))).toMatch(/В сторожке/)
+    expect(all(['carpenter', 'smelter'], mood(s))).toMatch(/на какую сторону/)
+    expect(all(['carpenter', 'smelter'], mood({ ...s, folk: folk(['carpenter', 'smelter']) }))).not.toMatch(/на какую сторону/)
     expect(all(['carpenter', 'gunsmith'], mood(s))).not.toMatch(/сто лет простоит|От твоей пилы/)
     s.home.grade = 1
     s.count['craft:chainsaw'] = 1

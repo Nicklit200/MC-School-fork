@@ -54,7 +54,8 @@ export function widen(b, road) {
   };
   b.card = single(card);
   b.mark = single(mark);
-  return { shift };
+  // Where something has gone that was put at x and m.
+  return (x, m) => { const n = m + shift(m); return [out(x, n), n]; };
 }
 
 // ---------- the edges ----------
@@ -67,16 +68,18 @@ const EDGES = {
   hospital: [[-6, 260, "hedge", { tone: "dark" }], [256, 686, "blocks"]],
   town: [[-6, 746, "blocks"]],
 };
+// Where a landmark stands the edge draws back a little and leaves room for it.
+const line = (road, m) => { let far = 99; for (const g of road.groups) far = min(far, abs(g.at - m)); const t = max(0, min(1, (11 - far) / 4)); return edgeAt(road, m) + 1.5 + 4.6 * t * t * (3 - 2 * t); };
 const DRAW = {
   hedge(k, x, m, s, o) {
     const { b } = k, z = 2.4;
-    const x2 = s * (edgeAt(k.road, m + z) + 1.6 + wob(0.4));
+    const x2 = s * (line(k.road, m + z) + wob(0.4));
     hedge(b, x, -m, x2, -(m + z), { h: 1.35 + rand() * 0.75, w: 1.2 + rand() * 0.4, tone: rand() < 0.25 ? pick(["red", "gold", "green"]) : o.tone });
     if (rand() < 0.16) k.tree(s * (abs(x) + 2.2 + rand() * 2), m + wob(1), { tone: pick(["gold", "red", "olive"]), h: 2.8 + rand(), r: 1.6, k: 1 + rand() * 0.3 });
     return z;
   },
   wood(k, x, m, s) {
-    k.pine(x + s * (0.9 + rand() * 0.6), m, 0.95 + rand() * 0.45, false);
+    k.pine(x + s * (0.9 + rand() * 0.6), m, 0.95 + rand() * 0.45, rand() < 0.5);
     k.pine(x + s * (2.8 + rand() * 1.6), m + 0.8 + wob(0.8), 1.2 + rand() * 0.5, true);
     if (rand() < 0.55) k.bush(x - s * 0.35 + wob(0.4), m + 0.9, { tone: pick(["olive", "dark", "green"]), k: 0.9 + rand() * 0.5 });
     return 1.75 + rand() * 0.5;
@@ -109,9 +112,9 @@ export function edges(k) {
   b.raw = true;
   reseed(907);
   for (const [from, to, kind, o = {}] of EDGES[road.id]) for (const s of [-1, 1]) for (let m = from; m < to; ) {
-    // Both ends of the field are narrower: the edge runs at an angle there.
-    const turn = -Math.atan2(s * (edgeAt(road, m + 2) - edgeAt(road, m)), 2);
-    m += DRAW[kind](k, s * (edgeAt(road, m) + 1.5 + wob(0.3)), m, s, o, turn) * cos(turn);
+    // Both ends of the field are narrower: the edge runs at an angle there, and around a landmark as well.
+    const turn = -Math.atan2(s * (line(road, m + 2) - line(road, m)), 2);
+    m += DRAW[kind](k, s * (line(road, m) + wob(0.3)), m, s, o, turn) * cos(turn);
   }
   b.raw = false;
 }
