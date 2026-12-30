@@ -8,7 +8,7 @@ const P = Math.PI, SOUTH = 0, NORTH = P, EAST = P / 2, WEST = -P / 2;
 // It howls for so many seconds, the battery needs so many to come round again, and it does that so often on one trip. START:
 // how long it takes to get it going. FAINT: from here on one can hear that it will not last. LISTEN: when it is silent they
 // stand there for a while before they go back.
-export const HOWL = 45, REST = 60, TIMES = 3, START = 2, FAINT = 9, LISTEN = [1.6, 4.2];
+export const HOWL = 45, REST = 28, TIMES = 3, START = 2, FAINT = 9, LISTEN = [1.6, 4.2];
 // As long as it howls they have eyes and ears for nothing else: so near he may come to one of them, and so near when he
 // crouches. FEW: no more of them than that turn away from it at the same time, the others only when he touches them. PACE: how
 // fast they go for it, BACK: how fast they go home.

@@ -22,6 +22,7 @@
 .crops .in b { position: absolute; right: 6px; bottom: 3px; font-weight: 500; font-size: 0.92em; color: #dfe8e3; text-shadow: 0 1px 2px #000; }
 .crops p { margin: 0; color: var(--dim); font-size: 0.92em; min-height: 3.5em; }
 .crops p b { display: block; font-size: 1.12em; font-weight: 500; color: var(--ink); }
+.crops p b small { margin-left: 0.5em; font-size: 0.82em; font-weight: 400; color: var(--dim); }
 .crops .short h3, .crops .short .art { opacity: 0.55; }
 .crops .short .in b { color: #ff9a80; }
 .window .crops button { flex: none; height: 44px; padding: 0 0.3em; font-size: 0.98em; white-space: nowrap; }

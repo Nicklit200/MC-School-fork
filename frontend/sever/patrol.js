@@ -15,12 +15,14 @@ const P = Math.PI, W = WORDS.shop, turned = (a) => Math.atan2(Math.sin(a), Math.
 const FRONT = { x: -15.2, z: -1.2 }, SEEN = 16.5, HAIL = 25;
 // What the camera shows him then: all of them, left of the middle, so that there is room for her words beside them.
 const VIEW = { x: -12.8, z: -2.9 };
+// And then the car with the siren, right of the tasks, with some of them beside it.
+const POINT = { x: -18.6, z: 3.4 };
 // One blow of a fist takes so long.
 const PUNCH = 0.34;
 // The way of the one inside: from the window past the shelves and through the office to the back door.
 const INSIDE = [[-18, -4.35], [-18, -5.6], [-9.8, -5.6], [-9.85, -10.9], [-9.75, -11.75]].map(([x, z]) => ({ x, z })), STEP = 3.1;
 // The camera: how much wider and for how long, when he sees them, when the siren begins, and when the door opens.
-const SIGHT = [5, 0.8], FIRST = [6.4, 0.5], AGAIN = [3.6, 0.36], EXIT = [4, -0.08];
+const SIGHT = [5.6, 0.8], THERE = [3.2, 0.55], FIRST = [6.4, 0.5], AGAIN = [3.6, 0.36], EXIT = [4, -0.08];
 const COS = Math.cos(0.62), SIN = Math.sin(0.62);
 
 // g: what it needs of the game, see game.js.
@@ -36,17 +38,18 @@ export function createPatrol(g) {
   // who waits for his way, they are looked for one after the other. her: the one inside.
   let o = null, car = null, door = null, on = false, crowd = [], todo = [], chase = [], her = null, at = 0, clock = 0, since = 0, seen = false, hail = false, lines = [], chat = 6, turn = 0, freed = false;
   // The camera leans over to a point: for so many seconds, so much wider, and how far it has got.
-  let look = 0, zoom = 0, lean = 0, aim = LOOK, feet = 0, tired = false, pushed = false, called = false, lit = false, save = 0, woken = 0;
+  let look = 0, zoom = 0, lean = 0, aim = LOOK, shown = 0, horned = -99, feet = 0, tired = false, pushed = false, called = false, lit = false, save = 0, woken = 0;
   const deaf = () => howling(s) || freed;
-  const speak = (text, wait = 0) => lines.push({ text, wait });
-  const camera = ([long, wide], to) => { look = long; zoom = wide; aim = to; };
+  // show: what the picture turns to when it is said.
+  const speak = (text, wait = 0, show = null) => lines.push({ text, wait, show });
+  const camera = ([long, wide], to) => { look = long; zoom = wide; aim = to; shown = 0; };
 
   // ---------- the crowd ----------
   // Everybody to his place at the car, or back to the one before the shop. slow: they listen for a while first.
   function send(what, slow) {
     for (const f of crowd) {
       const c = f.lured;
-      Object.assign(c, { to: c[what], way: null, here: false, what, tries: 0, wait: slow ? rnd(...LISTEN) : 0.12 + Math.random() * 0.55 + gap(f, what === "car" ? FRONT : CAR) * 0.03 });
+      Object.assign(c, { to: c[what], way: null, here: false, what, tries: 0, ear: null, wait: slow ? rnd(...LISTEN) : 0.12 + Math.random() * 0.55 + gap(f, what === "car" ? FRONT : CAR) * 0.03 });
       if (what === "car") f.dir += turned(Math.atan2(CAR.x - f.x, CAR.z - f.z) - f.dir) * 0.25;
     }
     todo = [];
@@ -58,7 +61,7 @@ export function createPatrol(g) {
     f.beat = 0;
     // The siren is all they hear.
     f.busy = deaf();
-    if (c.wait > 0) { c.wait -= dt; f.dir += turned(Math.atan2(far.x - f.x, far.z - f.z) - f.dir) * Math.min(1, dt * 2.4); return [null, 0]; }
+    if (c.wait > 0) { const to = c.ear || far; if ((c.wait -= dt) <= 0) c.ear = null; f.dir += turned(Math.atan2(to.x - f.x, to.z - f.z) - f.dir) * Math.min(1, dt * (c.ear ? 5 : 2.4)); return [null, 0]; }
     if (!c.here) {
       if (d < 0.32 || (d < 1.25 && f.still > 0.35)) { c.here = true; f.still = 0; }
       else {
@@ -193,6 +196,13 @@ export function createPatrol(g) {
     eyes: (f) => (f.lured && deaf() ? (woken >= FEW ? TOUCH : g.sneaking ? LOW : NEAR) : undefined),
     deaf: (f) => !!f.lured && deaf(),
     lead,
+    // The horn of another car near by. Those who beat against the glass hear nothing, some of those behind them turn round for
+    // a moment, and she tells him what it takes.
+    horn(c) {
+      if (!on || howling(s) || gap(c, FRONT) > 34) return;
+      for (const f of crowd) if (!f.alert && f.lured.here && !f.lured.to.wall) Object.assign(f.lured, { wait: 1.2 + Math.random() * 1.3, ear: { x: c.x, z: c.z } });
+      if (seen && !lines.length && clock - horned > 7) { horned = clock; speak(W.horn, 0.6); }
+    },
     // What the hand button says beside the car, and whether it can do anything there.
     get label() { return howling(s) ? W.howls : spent(s) ? W.spent : s.open.rest > 0 ? W.rest + Math.ceil(s.open.rest) + " с" : W.start; },
     get able() { return ready(s) && !g.hunted(9); },
@@ -204,7 +214,8 @@ export function createPatrol(g) {
     },
     // Where the golden mark stands: before the shop, over the car, over the back door.
     mark() { return !on ? null : !seen ? { ...FRONT, high: 2.6 } : howling(s) ? { ...SILL, high: 2.5 } : spent(s) ? null : car; },
-    get tip() { return !on || !seen || howling(s) || spent(s) ? "" : s.open.rest > 0 ? "Подождите, пока сирена отдохнёт" : ""; },
+    // While it rests: his work at the door is kept, and there is something better to do than to wait.
+    get tip() { if (!on || !seen || howling(s) || !(s.open.rest > 0)) return ""; const n = Math.round(g.den.share(false)); return n > 4 ? "Дверь сдвинута на " + n + "%, это сохранится" : "Спрячьтесь или обыщите дома рядом"; },
     // The door is open. From now on the siren howls until they are half way home.
     opened() {
       if (!o) return;
@@ -256,8 +267,8 @@ export function createPatrol(g) {
         s.track = "shop";
         lines = [];
         // First he sees them, then somebody tells him.
-        speak(W.see[0], 1.3);
-        speak(W.see[1], 3.4);
+        speak(W.see[0], 0.9);
+        speak(W.see[1], 0.2, [THERE, POINT]);
         g.save();
       }
       // The voice comes out of where she is.
@@ -267,14 +278,14 @@ export function createPatrol(g) {
       g.den.site.mouth = p;
       if (howling(s) && !called && at >= LONG && gap(s, SILL) < 26 && since > 8) { called = true; if (gap(s, SILL) > 3) speak(W.yard); }
       if (howling(s) && !pushed && gap(s, SILL) < 3.4) { pushed = called = true; lines = []; speak(W.push); }
-      if (lines.length && (lines[0].wait -= dt) <= 0 && !g.den.speaks) g.den.say(lines.shift().text);
+      if (lines.length && (lines[0].wait -= dt) <= 0 && !g.den.speaks) { const { text, show } = lines.shift(); if (show) camera(...show); g.den.say(text); }
       if (seen && !howling(s) && !lines.length && d < 15 && (chat -= dt) < 0) { chat = 11 + Math.random() * 6; g.den.say(W.amid[turn++ % W.amid.length]); }
     },
     // What the camera looks at, and how much wider: he shall see all of it, and himself.
     gaze(p) {
       if (lean < 0.004) return p;
       // Never so far that he himself is out of it: across and down the picture there is so much room.
-      const x = aim.x - p.x, z = aim.z - p.z, hold = (v, most) => Math.max(-most, Math.min(most, v)) * lean, u = hold(x * COS - z * SIN, 8.6), v = hold(x * SIN + z * COS, aim === VIEW ? 7.4 : 5.6);
+      const x = aim.x - p.x, z = aim.z - p.z, hold = (v, most) => Math.max(-most, Math.min(most, v)) * lean, u = hold(x * COS - z * SIN, aim === LOOK ? 5.5 : aim === POINT ? 13 : 8.6), v = hold(x * SIN + z * COS, aim === VIEW || aim === POINT ? 7.4 : 5.6);
       return { x: p.x + u * COS + v * SIN, z: p.z - u * SIN + v * COS };
     },
     get wide() { return 1 + lean * zoom; },
@@ -294,6 +305,9 @@ export function createPatrol(g) {
     show(dt) {
       if (!o) return;
       look -= dt;
+      shown += dt;
+      // Somebody is after him, or he wants to go: then the picture comes back to him.
+      if (look > 0.3 && (g.hunted(6) || (shown > 1.6 && (aim === LOOK || aim === POINT) && g.pull > 0.3))) look = 0.3;
       lean += ((look > 0 ? 1 : 0) - lean) * Math.min(1, dt * (look > 0 ? 2.4 : 1.7));
       const k = howling(s) ? power() : 0;
       glow(light, flash(since), k);

@@ -312,7 +312,7 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
     set($(".way b"), "textContent", Math.ceil(road.length - run.m) + " м");
     // Everybody he gets is one less on this road.
     const more = Math.max(0, living - run.killed.length), few = $(".way small");
-    set(few, "textContent", tour ? "Дорога свободна" : living ? (more ? "Зомби на дороге: " + more : "Дорога пуста") : "");
+    set(few, "textContent", tour ? "Дорога свободна" : living ? (more ? "Зомби на дороге: " + more : run.near.some((f) => f.state !== "down" && f.z > run.m) ? "Последние на этой дороге" : "Дорога пуста") : "");
     flash = Math.max(0, flash - 0.03);
     few.classList.toggle("hit", flash > 0);
     $(".way .line i").style.width = (p * 100).toFixed(1) + "%";

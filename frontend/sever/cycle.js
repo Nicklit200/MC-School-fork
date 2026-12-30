@@ -97,11 +97,13 @@ export function chance(s, list, dice = Math.random) {
   return k;
 }
 // He leaves his yard for this place: what he rides comes along when it is a far one, also where the first road is run on foot.
-export function mount(s, place) {
+// ride: is there a road to ride through the fog? Where the road is free already a drop in the tank is enough.
+export function mount(s, place, ride = true) {
   const by = isFar(place) && steed(s, place);
   s.cycle.out = ENGINES.includes(by) ? by : !!by;
-  if (by === "moto" && s.cycle.tank !== 1) { pour(s); s.cycle.tank = 1; }
-  if (by === "grom" && s.grom.tank !== 1) { pour(s, CANS); s.grom.tank = 1; }
+  s.cycle.drop = ENGINES.includes(by) && !ride;
+  if (by === "moto" && ride && s.cycle.tank !== 1) { pour(s); s.cycle.tank = 1; }
+  if (by === "grom" && ride && s.grom.tank !== 1) { pour(s, CANS); s.grom.tank = 1; }
 }
 // He sets out. Is there a wreck in the grass this time? What it looks like and where it lies follows from its number, so that
 // it is still there when the page is loaded again. A cart has no chain. Called while he is still where he came from.
@@ -109,9 +111,9 @@ export function depart(s, place) {
   const q = s.cycle, r = random(hash([s.trips, place, s.time, s.xp].join())), miss = lack(s);
   q.out = !!place && (ENGINES.includes(q.out) ? q.out : isFar(place) || q.out);
   // He is out there with it now, and at home again the canister has done its work.
-  if (q.out === "moto") q.tank = 2;
+  if (q.out === "moto" && !q.drop) q.tank = 2;
   else if (!place && q.tank === 2) q.tank = 0;
-  if (s.grom) { if (q.out === "grom") s.grom.tank = 2; else if (!place && s.grom.tank === 2) s.grom.tank = 0; }
+  if (s.grom) { if (q.out === "grom" && !q.drop) s.grom.tank = 2; else if (!place && s.grom.tank === 2) s.grom.tank = 0; }
   // Wherever it had stopped: at home it stands in its room again.
   if (s.grom) s.grom.left = place && q.out === "grom" && dead(s) ? 1 : 0;
   q.wreck = NEAR.includes(place) && miss.length && s.count["zone:" + place] && r() < omen(q.dry) ? { zone: place, seed: Math.floor(r() * 1e9), cart: miss.includes("wheel") && r() < 0.45, got: "" } : null;
@@ -169,7 +171,7 @@ const whole = (v, top) => Math.min(top, Math.max(0, Math.floor(+v) || 0));
 // and nobody is left behind out there: he gets home with all he has.
 export function saddle(s) {
   const old = !s.cycle, v = s.cycle && typeof s.cycle === "object" ? s.cycle : {}, w = v.wreck, has = bike(s), big = moto(s), out = isFar(s.zone) || isFar(s.due), on = big && v.out === "moto" ? "moto" : runs(s) && v.out === "grom" ? "grom" : !!has && !!v.out;
-  s.cycle = { dry: whole(v.dry, 99), had: { ...Object.fromEntries(PARTS.map((k) => [k, old ? own(s, k) : whole(v.had?.[k], 99)])), bike: !!has }, wreck: w && NEAR.includes(w.zone) && Number.isFinite(w.seed) ? { zone: w.zone, seed: w.seed, cart: !!w.cart, got: PARTS.includes(w.got) || w.got === "bolts" ? w.got : "" } : null, out: on, tank: big ? Math.min(2, whole(v.tank, 2)) : 0, ...(FLEET.includes(v.pick) ? { pick: v.pick } : {}), parts: null };
+  s.cycle = { dry: whole(v.dry, 99), had: { ...Object.fromEntries(PARTS.map((k) => [k, old ? own(s, k) : whole(v.had?.[k], 99)])), bike: !!has }, wreck: w && NEAR.includes(w.zone) && Number.isFinite(w.seed) ? { zone: w.zone, seed: w.seed, cart: !!w.cart, got: PARTS.includes(w.got) || w.got === "bolts" ? w.got : "" } : null, out: on, tank: big ? Math.min(2, whole(v.tank, 2)) : 0, ...(FLEET.includes(v.pick) ? { pick: v.pick } : {}), ...(v.drop && s.zone ? { drop: true } : {}), parts: null };
   s.cycle.parts = settle(s, v.parts);
   if (has) { if (old && out) s.cycle.out = true; s.count["build:bike"] ||= 1; return s; }
   // Without a bicycle he may still have got there on the motorcycle or in the car.

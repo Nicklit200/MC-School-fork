@@ -24,7 +24,7 @@ export function plan(s, recipe, { art, btn, mats, answer, part }) {
   if (recipe === "grom") return car(s, recipe, { art, btn, mats, part });
   if (recipe === "trunk") {
     const no = trunkNo(s), done = hasTrunk(s);
-    return '<section class="plan make"><div class="blue">' + art("trunk") + "<h2>" + TRUNK.name + "</h2><small>" + (answer || "мест: " + TRUNK.cells + " вместо " + BUILDS.bike.cells) + "</small></div><p>" + TRUNK.note + "</p>" + mats(TRUNK.cost) + (no && !done ? '<p class="warn">' + no + ".</p>" : "") + "<footer>" + btn("trunk", done ? "Уже на велосипеде" : "Собрать", "gold wide", !canTrunk(s)) + "</footer></section>";
+    return '<section class="plan make"><div class="blue">' + art("trunk") + "<h2>" + TRUNK.name + "</h2><small>" + (answer || "мест: " + TRUNK.cells + " вместо " + BUILDS.bike.cells) + "</small></div><p>" + TRUNK.note + "</p>" + (done ? "" : mats(TRUNK.cost)) + (no && !done ? '<p class="warn">' + no + ".</p>" : "") + "<footer>" + btn("trunk", done ? "Уже на велосипеде" : "Собрать", "gold wide", !canTrunk(s)) + "</footer></section>";
   }
   // The motorcycle: a tile for each of its five parts, and under the one that is still missing where it lies.
   const { cost, name, note, cells } = BUILDS.moto, done = !!built(s, "moto"), short = missing(s, cost), home = lives(s, "mechanic"), lvl = levelOf(s, "garage") > 1, next = FIVE.includes(part) ? part : FIVE.find((k) => count(s, k) < cost[k]);

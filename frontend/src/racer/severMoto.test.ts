@@ -348,9 +348,10 @@ describe('Sever motorcycle in the world', () => {
     expect([one.at('moto').length, one.at('bike').length, one.at('moto')[0].store.t]).toEqual([1, 0, 'moto'])
     const alone = world(game({ built: [bike()] }), 3), [wreck] = alone.at('oldmoto')
     expect([wreck.piece, wreck.empty]).toEqual(['gastank', false])
-    // A strong group stands around it, and it is gone with the tank.
+    // As long as nobody has asked for the tank only two walk about there. Then a strong group, and it is gone with the tank.
     const near = (w: any) => w.spawns.filter((f: any) => f.guard && Math.hypot(f.x - wreck.x, f.z - wreck.z) < 4).map((f: any) => f.kind)
-    expect(near(alone.w).sort()).toEqual(['heavy', 'heavy', 'runner', 'runner', 'walker', 'walker'])
+    expect(near(alone.w)).toEqual(['walker', 'walker'])
+    expect(near(world(game({ built: [bike()], folk: { mechanic: { x: 0, z: 0, t: 0 } } }), 3).w).sort()).toEqual(['heavy', 'heavy', 'runner', 'runner', 'walker', 'walker'])
     const has = game({ built: [bike()] })
     has.bag[0] = { k: 'gastank', n: 1 }
     // And where the motorcycle stands already nobody has to look for anything.
@@ -413,10 +414,11 @@ describe('Sever motorcycle in the game', () => {
     expect(document.querySelector('.steeds')).toBeNull()
   })
 
-  it('burns one canister for there and back, waits at the border, and empties its box at home', async () => {
+  it('burns one canister for there and back where there is a road to ride, waits at the border, and empties its box at home', async () => {
+    // All roads are free here: he is there at once, and that costs no petrol. The rule for the others is below.
     await travel(3)
     const stands = () => g.world.objects.filter((o: any) => o.t === 'moto' || o.t === 'bike').map((o: any) => o.t)
-    expect([stands(), of(s.chest, 'fuel'), s.cycle.out, s.cycle.tank]).toEqual([['moto'], 1, 'moto', 2])
+    expect([stands(), of(s.chest, 'fuel'), s.cycle.out, s.cycle.tank]).toEqual([['moto'], 2, 'moto', 0])
     const box = g.world.objects.find((o: any) => o.t === 'moto')
     Object.assign(s, { x: box.x + 1.2, z: box.z + 0.4 })
     g.use(box)
@@ -424,10 +426,28 @@ describe('Sever motorcycle in the game', () => {
     g.panel.close(true)
     s.built[1].store[7] = { k: 'plastic', n: 11 }
     await travel(0)
-    expect([of(s.chest, 'plastic'), s.built[1].store.some(Boolean), s.cycle.out, s.cycle.tank, of(s.chest, 'fuel')]).toEqual([11, false, false, 0, 1])
+    expect([of(s.chest, 'plastic'), s.built[1].store.some(Boolean), s.cycle.out, s.cycle.tank, of(s.chest, 'fuel')]).toEqual([11, false, false, 0, 2])
+    // Through the fog: one canister goes into the tank, it is used up when he is home again.
+    const q = JSON.parse(JSON.stringify(s))
+    cycle.mount(q, 3, true)
+    expect([q.cycle.out, q.cycle.tank, of(q.chest, 'fuel')]).toEqual(['moto', 1, 1])
+    cycle.depart(q, 3)
+    expect(q.cycle.tank).toBe(2)
+    q.zone = 3
+    cycle.depart(q, 0)
+    expect([q.cycle.out, q.cycle.tank]).toEqual([false, 0])
+    // A tank that is full from a ride he has lost stays full on a free road.
+    Object.assign(q, { zone: 0 })
+    q.cycle.tank = 1
+    cycle.mount(q, 3, false)
+    cycle.depart(q, 3)
+    q.zone = 3
+    cycle.depart(q, 0)
+    expect([q.cycle.tank, of(q.chest, 'fuel')]).toEqual([1, 1])
   }, 60000)
 
   it('takes the tank off the wreck in the depot, once, with a word and a card', async () => {
+    document.querySelectorAll('.brought').forEach((e) => e.remove())
     s.built.splice(1, 1)
     s.cycle.parts = {}
     g.changed()

@@ -2,7 +2,7 @@
 // common pot. What counts and what is said comes from village.js, how it looks is in settle.css.
 import { FOLK, ITEMS } from "./data.js";
 import { built } from "./inventory.js";
-import { form } from "./people.js";
+import { form, nameOf } from "./people.js";
 import { glyph } from "./icons.js";
 import { LID, lick } from "./pot.js";
 import { play } from "./sound.js";
@@ -41,7 +41,7 @@ export function doing(s, k, p, nameOf = (q) => FOLK[q]?.name) {
 // time to eat, open(id, o): opens a window.
 export function createSettle(g) {
   const { s } = g, plate = document.getElementById("settle");
-  let shown = "", asked = -1e9, tone = null, fresh = 0;
+  let shown = "", asked = -1e9, tone = null, fresh = 0, begun = false;
   const set = (html, cls) => { if (shown === html + cls) return; shown = html + cls; plate.innerHTML = html; plate.className = cls; };
   plate.onclick = () => g.open("village");
   // With the thumb on the joystick a second finger counts at once, like at all the other buttons.
@@ -64,11 +64,13 @@ export function createSettle(g) {
     fresh -= 2;
     // From the beds and the hens something lies on the shelves now, and she was not seen bringing it.
     if (Object.keys(e.grown).length) g.changed();
-    // Said once, also in a game that is older than the settlement.
-    if (!s.count["once:eats"]) {
-      s.count["once:eats"] = 1;
-      fresh = 24;
-      g.tell((k) => village.word("eats", k), 600);
+    // Said once, also in a game that is older than the settlement. It counts only when somebody has really said it: he may be
+    // far away from all of them, or close the game before.
+    const first = !s.count["once:food"];
+    if (first && !g.waits()) {
+      if (!begun) fresh = 24;
+      begun = true;
+      g.tell((k) => village.word("eats", k), 600, () => (s.count["once:food"] = 1));
     }
     if (e.meals) {
       if (e.fed) g.table(e.hot);
@@ -77,8 +79,10 @@ export function createSettle(g) {
       g.changed();
     }
     const st = village.status(s);
-    if (st.idle ? s.time - asked > 70 : st.tone === "low" && tone !== "low" && s.time - asked > 240) { asked = s.time; g.tell((k) => village.word(st.idle ? "hungry" : "low", k), 40); }
-    tone = st.tone;
+    const low = st.tone === "low" && tone !== "low", wait = s.time - asked, due = !first && (st.idle ? wait > 70 : low && wait > 240);
+    if (due) { asked = s.time; g.tell((k) => village.word(st.idle ? "hungry" : "low", k), 40); }
+    // That there is little left waits until this has been read.
+    if (due || (!low && !first)) tone = st.tone;
     return e;
   }
   // He has just come home, and what he brought lies on the shelves. For the card that tells what was going on meanwhile.
@@ -106,12 +110,12 @@ export function createSettle(g) {
   function view({ art, btn }) {
     const st = village.status(s);
     if (!st) return '<section class="plan narrow"><h1>Посёлок</h1><p>Здесь пока никто не живёт.</p></section>';
-    const people = village.souls(s), guests = Object.keys(s.folk).filter((k) => FOLK[k] && !people.includes(k)), mood = st.idle ? "Голодные: никто не работает. Накормите их, и всё пойдёт как раньше." : MOODS[village.faceOf(st.mood)];
-    const left = '<section class="folks"><header>' + glyph("people") + "<h2>Посёлок</h2><span>Людей: " + st.heads + "</span></header><ul>" + people.map(row).join("") + guests.map(() => '<li class="guest"><i class="pic">' + glyph("people") + "</i><div><p><b>Незнакомец</b></p><p>Ждёт, где ему поставить палатку</p></div></li>").join("") + '</ul><p class="note ' + village.faceOf(st.mood) + '">' + face(st.mood) + mood + "</p></section>";
+    const people = village.souls(s), guests = Object.keys(s.folk).filter((k) => FOLK[k] && !people.includes(k)), mood = st.idle ? "Голодные: никто не работает. Накормите их, и всё пойдёт как раньше." : st.tone === "none" ? "Есть нечего. Без еды они скоро перестанут работать." : MOODS[village.faceOf(st.mood)];
+    const left = '<section class="folks"><header>' + glyph("people") + "<h2>Посёлок</h2><span>Людей: " + st.heads + "</span></header><ul>" + people.map(row).join("") + guests.map((k) => '<li class="guest"><i class="pic">' + glyph("people") + "</i><div><p><b>" + nameOf(s, k) + "</b></p><p>Ждёт, где " + form(k, "ему", "ей") + " поставить палатку</p></div></li>").join("") + '</ul><p class="note ' + village.faceOf(st.mood) + '">' + face(st.mood) + mood + "</p></section>";
     const made = village.madeOf(s), tile = (n, text, cls = "") => '<li class="' + cls + '"><b>' + n + "</b>" + text + "</li>", food = village.larder(s);
     const cell = ({ k, n, free }) => { const his = village.spared(k); return '<button data-op="town:lock:' + k + '" class="cell' + (free ? "" : his ? " his" : " locked2") + '" aria-label="' + ITEMS[k].name + ", " + n + (his ? ", только для вас" : free ? ", берут" : ", не трогают") + '" aria-pressed="' + !free + '"' + (his ? " disabled" : "") + ">" + art(k) + "<b>" + n + "</b><u>" + (free ? "" : glyph("lock")) + "</u></button>"; };
     const right = '<section class="larder"><header>' + sign("bowl") + '<h2>Еда</h2><span class="' + st.tone + '">' + (st.tone === "none" ? "Есть нечего" : st.days === Infinity ? "Всегда хватит" : st.days < 1 ? "Хватит меньше чем на день" : "Хватит " + village.lasting(st)) + "</span></header>" +
-      '<ul class="tiles3">' + tile(st.food, "на складе", st.tone) + tile(st.day, "едят в день") + tile(st.made, "делают сами") + "</ul>" +
+      '<ul class="tiles3">' + tile(st.food, "на складе", st.tone) + tile(st.day, "едят за день, " + village.DAY / 60 + " минут") + tile(st.made, "делают сами") + "</ul>" +
       // Who makes how much of it.
       (made.length ? '<p class="makes">' + made.map((p) => '<i aria-label="' + p.name + (p.n > 1 ? ", грядок: " + p.n : "") + ": " + p.units + '">' + art(p.what) + "<b>" + signed(p.units) + "</b></i>").join("") + "</p>" : "") +
       (food.length ? '<div class="cells strip">' + food.map(cell).join("") + '</div><p class="note tip2">' + glyph("lock") + "Коснитесь еды, чтобы её не брали.</p>" : '<p class="note none">На складе нет никакой еды.</p>') +
