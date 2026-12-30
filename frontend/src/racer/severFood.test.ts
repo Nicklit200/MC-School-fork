@@ -220,7 +220,7 @@ describe('Sever settlement: the common pot', () => {
     expect([cook(s, 'dinner'), all - village.stock(s), s.village.pot.length]).toEqual([49, 49, TIMES])
     expect(49).toBeLessThan(EATS * 3)
     expect(village.recipe(yard(['smelter'], { berry: 40 }), 'soup').lack).toMatch(/еды/)
-    expect([village.recipe(with3({ can: 90 }), 'dinner').lack, village.recipe(with3({ meat: 90 }), 'dinner').lack]).toEqual(['мяса или тушёнки: есть 0 из 24', 'ещё другой еды: есть 0 из 24'])
+    expect([village.recipe(with3({ can: 90 }), 'dinner').lack, village.recipe(with3({ meat: 90 }), 'dinner').lack]).toEqual(['мяса, тушёнки или яиц: есть 0 из 24', 'ещё другой еды: есть 0 из 24'])
     // What he has locked does not go in.
     s.village.lock = { stew: 1, can: 1 }
     expect(village.recipe(s, 'soup').list).toEqual([])
@@ -265,7 +265,7 @@ describe('Sever settlement: the common pot', () => {
     pass(s, MEAL)
     expect(s.village.pot[0]).toEqual(['soup', 'can'])
     // And with nothing that will do it stays cold, and the shelves have to do.
-    lie(s, { crackers: 18 })
+    lie(s, { crackers: 14 })
     s.village.pot = []
     pass(s, MEAL)
     expect([s.village.pot, has(s, 'crackers')]).toEqual([[], 0])
@@ -282,7 +282,8 @@ describe('Sever settlement: the common pot', () => {
 describe('Sever settlement: what they make themselves', () => {
   it('comes from a list, and every number follows from it', () => {
     const hens = { id: 'hens', name: 'Куры', what: 'gourd', day: 6, runs: (s: any) => !!s.hens }, s = later(yard(['carpenter'], { can: 50 }))
-    expect(village.PRODUCE).toEqual([])
+    // The beds and the hens are such a list as well, see severField.test.ts.
+    expect(village.PRODUCE.map((p: any) => p.id)).toEqual(['farm'])
     expect([status(s, [hens]).made, status(s, [hens]).balance]).toEqual([0, -EATS])
     s.hens = true
     expect(status(s, [hens])).toMatchObject({ made: 18, balance: 18 - EATS })

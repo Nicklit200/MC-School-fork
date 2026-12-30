@@ -1,6 +1,6 @@
 // The homes of the people. First a tent, and around it a house of his own that grows log by log, every trade in its own way:
 // the gunsmith builds plain and dark, the carpenter the finest log house of the yard, the smelter with stone and sheet metal,
-// the mechanic from what is left of a bus.
+// the mechanic from what is left of a bus, the farmer white and blue under a roof of straw.
 import * as T from "three";
 import { FACES, Kit, M, ball, box, clone, coarsely, cone, cyl, fuse, human, torus } from "./models.js";
 import { apart, rand } from "./dice.js";
@@ -12,6 +12,7 @@ export const HOMES = {
   carpenter: { door: -0.22, top: [-0.85, 3.3, -0.55] },
   smelter: { door: -0.2, top: [0.62, 3.2, -0.45] },
   mechanic: { door: -0.35, top: [0.85, 3.05, -0.7] },
+  farmer: { door: -0.2, top: [0.75, 3.3, -0.5] },
 };
 // Whoever lives here is drawn with one mesh instead of fifteen, like the crowd. The cloth of his vest has no picture then,
 // only the colour it has on the whole.
@@ -110,6 +111,43 @@ const FRAME = {
   },
 };
 
+// Straw in bundles, laid from the eaves up to the ridge. Everybody else has sheets or boards: hers can be told from afar.
+const STRAW = [0xe8c468, 0xd2a848, 0xf4d884, 0xc79c40, 0xdfba5a], sheaf = new T.CylinderGeometry(0.42, 0.56, 1, 5);
+function thatch(g, step) {
+  const X = -0.1, W = 3.02, HIGH = 3.0, EDGE = 1.44, LOW = 1.84, slope = Math.atan2(HIGH - LOW, EDGE), long = Math.hypot(HIGH - LOW, EDGE), N = 15;
+  // One dark layer under it, so that nobody sees through.
+  for (const s of [-1, 1]) g.add("plain", box, 0xb8923e, [X, (HIGH + LOW) / 2 - 0.05, s * EDGE * 0.5], [W - 0.06, 0.05, long], [s * slope, 0, 0]);
+  step();
+  for (let r = 0; r < 4; r++) for (const s of [-1, 1]) {
+    const u = 1 - (r + 0.36) / 4, z = s * EDGE * u, y = HIGH - (HIGH - LOW) * u + 0.08 + r * 0.02;
+    for (let i = 0; i < N; i++) g.add("plain", sheaf, any(STRAW), [X - W / 2 + ((i + 0.5) * W) / N + rand() * 0.03, y + rand() * 0.035, z + s * rand() * 0.07], [W / N + 0.05, long / 4 + 0.2 + rand() * 0.12, 0.15], [s * (slope - P / 2), 0, rand() * 0.1 - 0.05]);
+    step();
+  }
+  // The ridge: bundles across, and sticks that hold them down.
+  for (let i = 0; i < 11; i++) for (const s of [-1, 1]) g.add("plain", sheaf, any(STRAW), [X - W / 2 + 0.14 + i * 0.274, HIGH + 0.08, s * 0.11], [0.3, 0.42, 0.14], [s * -0.94, 0, rand() * 0.16 - 0.08]);
+  for (const s of [-1, 1]) g.add("wood", cyl, 0x8a6840, [X, HIGH - 0.06, s * 0.34], [0.05, W - 0.1, 0.05], [0, 0, P / 2]);
+  step();
+}
+FRAME.farmer = (g, step) => {
+  const X = -0.2, WHITE = [0xf6f0e2, 0xece4d2, 0xfbf7ec], CLAY = 0xb8906a;
+  floor(g, 2.3, X); step();
+  // Posts and beams first, then clay between them, brick by brick, and every row is whitewashed.
+  for (const x of [-1.17, 1.17]) for (const z of [-1.02, 1.02]) { g.add("wood", box, 0xa8845a, [X + x, 1, z], [0.14, 2, 0.14]); step(); }
+  for (let y = 0; y < 6; y++) {
+    const h = 0.17 + y * 0.31, tone = y ? any(WHITE) : 0x4f7fa8, put = (x, z, w, d) => g.add("plain", box, tone, [x, h, z], [w, 0.3, d]);
+    put(X, -1.05, 2.3, 0.2); step();
+    for (const i of [-1, 1]) put(X + i * 1.12, 0, 0.2, 2.0);
+    step();
+    for (const i of [-1, 1]) put(X + i * 0.795, 1.05, 0.71, 0.2);
+    step();
+  }
+  g.add("wood", box, 0x3f78a8, [X, 1.86, 1.06], [2.5, 0.14, 0.26]).add("wood", box, CLAY, [X, 1.92, -1.05], [2.5, 0.1, 0.24]); step();
+  // The gables, white as well.
+  for (const x of [-1.12, 1.12]) { for (let i = 0; i < 4; i++) g.add("plain", box, WHITE[i % 3], [X + x, 2.02 + i * 0.25, 0], [0.18, 0.26, 2.1 - i * 0.56]); step(); }
+  g.add("plain", box, 0xf2ead8, [0.75, 2.8, -0.5], [0.36, 0.9, 0.36]).add("plain", box, 0x4f7fa8, [0.75, 3.24, -0.5], [0.46, 0.09, 0.46]).add("plain", box, 0x2a221e, [0.75, 3.29, -0.5], [0.24, 0.03, 0.24]); step();
+  thatch(g, step);
+};
+
 // ---------- what comes last: windows, carving, what lies beside it ----------
 const window = (g, x, y, z, turn, frame, glass = 0xffc870) => {
   const c = Math.cos(turn), n = Math.sin(turn), at = (u, v, out) => [x + u * c + out * n, y + v, z - u * n + out * c];
@@ -180,7 +218,39 @@ const TRIM = {
     g.add("metal", box, 0x9aa3a6, [-0.35, 0.05, 1.42], [0.86, 0.09, 0.36]);
   },
 };
+// Blue shutters with a white heart, boxes full of flowers, a bench with somebody on it who sleeps all day, sunflowers.
+TRIM.farmer = (g) => {
+  const X = -0.2, BLUE = 0x3f86bc, WHITE = 0xfbf7ec, bead = new T.OctahedronGeometry(0.5, 0), FLOWERS = [0xe8453a, 0xffc83a, 0xf28ab0, 0xfdf6f0, 0xe8453a];
+  for (const [x, y, z, turn] of [[X + 0.8, 1.16, 1.16, 0], [X + 1.225, 1.2, -0.1, P / 2], [X - 1.225, 1.2, -0.1, -P / 2]]) {
+    const at = window(g, x, y, z, turn, WHITE);
+    for (const i of [-1, 1]) { g.add("plain", box, BLUE, at(i * 0.36, 0, 0.03), [0.22, 0.52, 0.04], [0, turn, 0]); for (const v of [-0.16, 0, 0.16]) g.add("plain", box, 0x63a4d2, at(i * 0.36, v, 0.055), [0.17, 0.035, 0.02], [0, turn, 0]); }
+    g.add("plain", box, BLUE, at(0, 0.3, 0.05), [0.62, 0.07, 0.07], [0, turn, 0]).add("wood", box, 0xb98a5a, at(0, -0.34, 0.13), [0.66, 0.15, 0.17], [0, turn, 0]);
+    for (let i = 0; i < 9; i++) g.add("plain", bead, i % 3 ? 0x5fa04a : 0x4a8a3c, at(-0.28 + i * 0.07, -0.24, 0.13 + (i % 2) * 0.05), [0.13, 0.11, 0.13]);
+    for (let i = 0; i < 8; i++) g.add("plain", bead, FLOWERS[i % 5], at(-0.27 + i * 0.077, -0.17 + (i % 2) * 0.045, 0.14 + (i % 3) * 0.04), [0.1, 0.085, 0.1]);
+  }
+  // White boards along the edge of the roof, blue dots on them.
+  for (const x of [X - 1.4, X + 1.62]) for (const s of [-1, 1]) g.add("plain", box, BLUE, [x + (x > 0 ? -0.02 : 0), 2.44, s * 0.7], [0.06, 0.12, 1.86], [s * 0.685, 0, 0]);
+  for (const s of [-1, 1]) g.add("plain", box, BLUE, [X + s * 1.225, 2.34, 0], [0.03, 0.34, 0.34], [P / 4, 0, 0]).add("glow", box, 0xffc870, [X + s * 1.24, 2.34, 0], [0.03, 0.24, 0.24], [P / 4, 0, 0]);
+  // The bench beside the door, a cat on it, a pot on the fence.
+  g.add("wood", box, 0xd8ae78, [0.72, 0.42, 1.52], [0.86, 0.06, 0.34]).add("wood", box, 0x9a7448, [0.4, 0.2, 1.52], [0.07, 0.4, 0.3]).add("wood", box, 0x9a7448, [1.04, 0.2, 1.52], [0.07, 0.4, 0.3]);
+  const CAT = 0xe08a3a;
+  g.add("plain", ball, CAT, [0.78, 0.53, 1.52], [0.36, 0.18, 0.24]).add("plain", bead, CAT, [0.62, 0.57, 1.56], [0.16, 0.14, 0.15]).add("plain", box, 0xc8702a, [0.86, 0.47, 1.66], [0.26, 0.05, 0.05], [0, 0.25, 0]);
+  for (const s of [-1, 1]) g.add("plain", cone, CAT, [0.6 + s * 0.045, 0.655, 1.56], [0.05, 0.07, 0.04]);
+  for (let i = 0; i < 3; i++) g.add("plain", box, 0xf6d8b0, [0.74 + i * 0.07, 0.625, 1.52], [0.025, 0.015, 0.14]);
+  for (let i = 0; i < 6; i++) g.add("wood", box, any([0xb08a5a, 0x9a7648]), [1.32, 0.34, -1 + i * 0.24], [0.045, 0.68 + (i % 2) * 0.1, 0.045]);
+  for (const y of [0.22, 0.44]) for (let i = 0; i < 5; i++) g.add("wood", box, 0xc09a64, [1.32 + (i % 2 ? 0.03 : -0.03), y + (i % 2) * 0.05, -0.88 + i * 0.24], [0.04, 0.04, 0.27]);
+  g.add("plain", sheaf, 0xb8603a, [1.32, 0.84, -0.52], [0.2, 0.22, 0.2]).add("plain", sheaf, 0xa85430, [1.32, 0.96, -0.52], [0.14, 0.05, 0.14]);
+  // Sunflowers at the corner, higher than the window.
+  for (const [x, z, h] of [[1.34, 0.72, 1.55], [1.28, 1.0, 1.25], [-1.52, 1.12, 1.4]]) {
+    g.add("plain", box, 0x5f8f3c, [x, h / 2, z], [0.04, h, 0.04]);
+    for (let i = 0; i < 4; i++) g.add("plain", bead, 0x5a9a40, [x + Math.cos(i * 2.2) * 0.13, h * (0.25 + i * 0.15), z + Math.sin(i * 2.2) * 0.13], [0.26, 0.035, 0.15], [0, -i * 2.2, 0.35]);
+    for (let i = 0; i < 9; i++) g.add("plain", bead, 0xffc52a, [x + Math.cos(i * 0.7) * 0.13, h + 0.03 + Math.sin(i * 0.7) * 0.07, z + 0.06 + Math.sin(i * 0.7) * 0.1], [0.12, 0.05, 0.05], [-0.9, 0, i * 0.7]);
+    g.add("plain", bead, 0x5a3418, [x, h + 0.05, z + 0.08], [0.17, 0.13, 0.12], [-0.6, 0, 0]);
+  }
+  g.add("wood", box, 0xc8a070, [X, 0.06, 1.38], [0.9, 0.1, 0.34]);
+};
 const LEAF = {
+  farmer(g) { g.add("plain", box, 0x2f74aa, [0.4, 0.94, 0], [0.8, 1.7, 0.07]).add("shiny", ball, 0xe0b040, [0.7, 0.92, 0.06], [0.07, 0.07, 0.07]); for (const y of [0.5, 1.02]) g.add("plain", box, 0x5fa0d0, [0.4, y, 0.04], [0.58, 0.42, 0.02]); g.add("glow", box, 0xffcf80, [0.4, 1.5, 0.04], [0.5, 0.32, 0.02]).add("plain", box, 0xfbf7ec, [0.4, 1.5, 0.055], [0.03, 0.34, 0.02]).add("plain", box, 0xfbf7ec, [0.4, 1.5, 0.055], [0.52, 0.03, 0.02]); for (const s of [-1, 1]) g.add("plain", ball, 0xfbf7ec, [0.4 + s * 0.05, 1.05, 0.055], [0.13, 0.13, 0.02]); g.add("plain", box, 0xfbf7ec, [0.4, 1.0, 0.055], [0.12, 0.12, 0.02], [0, 0, P / 4]); },
   // The door of the bus: two narrow wings with high windows and a rubber edge.
   mechanic(g) {
     for (const x of [0.19, 0.57]) g.add("shiny", box, 0xc9452e, [x, 0.5, 0], [0.36, 0.76, 0.06]).add("shiny", box, 0xf2e8d4, [x, 0.93, 0.005], [0.36, 0.09, 0.06]).add("shiny", box, 0xc9452e, [x, 1.92, 0], [0.36, 0.1, 0.06]).add("glow", box, 0xffcf7a, [x, 1.42, 0], [0.26, 0.86, 0.03]).add("shiny", box, 0x39434a, [x - 0.155, 1.42, 0.005], [0.05, 0.92, 0.06]).add("shiny", box, 0x39434a, [x + 0.155, 1.42, 0.005], [0.05, 0.92, 0.06]);
@@ -192,6 +262,12 @@ const LEAF = {
 };
 // The tent he sleeps in until then, and what he builds from.
 const TENT = {
+  farmer(g) {
+    for (const [x, z, s] of [[0.86, -0.34, 1], [1.14, -0.02, 0.86], [0.84, 0.2, 0.72]]) g.add("plain", ball, 0xb8603a, [x, 0.19 * s, z], [0.36 * s, 0.38 * s, 0.36 * s]).add("plain", cyl, 0xa85430, [x, 0.38 * s, z], [0.24 * s, 0.07, 0.24 * s]);
+    g.add("canvas", ball, 0xe0d0a8, [1.05, 0.2, 0.52], [0.5, 0.42, 0.36]);
+    for (let i = 0; i < 12; i++) g.add("plain", box, any(STRAW), [0.95 + rand() * 0.4, 0.05 + (i % 3) * 0.05, -0.75 + rand() * 0.22], [0.5, 0.03, 0.04], [0, rand() * 0.5 - 0.25, 0]);
+    return 0xb8b088;
+  },
   mechanic(g) {
     for (let i = 0; i < 4; i++) g.add("metal", box, [0x7f98a0, 0xb07a58, 0x5f8a92, 0xc9a65a][i], [0.95 + i * 0.03, 0.08 + i * 0.06, 0.05], [0.8, 0.045, 1.3], [0, i * 0.09 - 0.1, 0], 0.6);
     g.add("shiny", box, 0xc9452e, [0.98, 0.36, -0.1], [0.36, 0.05, 1.2], [0, 0.2, 0.05]).add("shiny", cyl, 0xd6dee0, [0.75, 0.36, 0.5], [0.4, 0.05, 0.4], [0.3, 0, 0]);

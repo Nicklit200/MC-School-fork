@@ -65,6 +65,12 @@ body:has(.brought:not(.gone)) #settle { opacity: 0; pointer-events: none; }
 .tiles3 b { display: block; font-size: 1.7em; font-weight: 500; line-height: 1.05; color: var(--ink); }
 .tiles3 .low b { color: #ffb04a; }
 .tiles3 .none b { color: #ff7a62; }
+/* Who makes how much of it a day: a picture and a number for every bed and for the hens. */
+.window .larder .makes { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 0.3em; min-height: 0; margin: 5px 0 0; padding: 0 0.6em; height: 30px; background: #0c151380; border: 0; overflow: hidden; }
+.makes i { display: flex; align-items: center; gap: 0.15em; font-style: normal; white-space: nowrap; }
+.makes .art { width: 25px; height: 25px; flex: none; }
+.makes b { font-weight: 500; color: #7fe08a; }
+@media (max-height: 520px) { .larder:has(.makes) .strip { max-height: 47px; } }
 .window .strip { flex: none; min-height: 46px; max-height: 98px; margin-top: 6px; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px; overflow: hidden auto; }
 .strip .cell { aspect-ratio: auto; height: 46px; opacity: 1 !important; }
 .strip .cell .art { width: 34px; height: 34px; }

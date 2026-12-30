@@ -49,9 +49,9 @@ import { BUILDS, FOLK } from '../../sever/data.js'
 afterEach(() => new Promise<void>((r) => { setImmediate(r) }))
 
 const ALL = Object.keys(FOLK), DONE = -9999
-const HOMES_AT: Record<string, [number, number]> = { gunsmith: [-8, 14], carpenter: [-13, 8], smelter: [-14, 0], mechanic: [14, 8] }
+const HOMES_AT: Record<string, [number, number]> = { gunsmith: [-8, 14], carpenter: [-13, 8], smelter: [-14, 0], mechanic: [14, 8], farmer: [-8, -8] }
 const folk = (who = ALL, t = DONE) => Object.fromEntries(who.map((k) => [k, { x: HOMES_AT[k][0], z: HOMES_AT[k][1], t }]))
-const STATIONS = [{ t: 'bench', x: -3, z: 5, rot: 0 }, { t: 'saw', x: -6, z: 5, rot: 0 }, { t: 'furnace', x: -8.5, z: 2, rot: 0 }, { t: 'gunbench', x: -3, z: 9, rot: 0 }, { t: 'garage', x: 7, z: 7, rot: 0 }]
+const STATIONS = [{ t: 'bench', x: -3, z: 5, rot: 0 }, { t: 'saw', x: -6, z: 5, rot: 0 }, { t: 'furnace', x: -8.5, z: 2, rot: 0 }, { t: 'gunbench', x: -3, z: 9, rot: 0 }, { t: 'garage', x: 7, z: 7, rot: 0 }, { t: 'field', x: -3, z: -5, rot: 0, crop: 'cabbage', grown: 0.3 }, { t: 'coop', x: -4, z: 13, rot: 0, feed: 2, egg: 0, eggs: 0 }]
 // The same luck in every run.
 const luck = (n: number) => () => ((n = (n * 16807) % 2147483647) / 2147483647)
 function village(more: object = {}, extra: Record<string, unknown> = {}) {
@@ -70,7 +70,7 @@ const stuckIn = (world: any, p: any) => !doorway(p) && world.blocked(p.o.x, p.o.
 describe('Sever people at home', () => {
   it('have their round: work, fire, well, door and a word with each other, calmly and never through anything', () => {
     const v = village(), seen: Record<string, Set<string>> = Object.fromEntries(ALL.map((k) => [k, new Set()])), last: Record<string, [number, number]> = {}
-    v.run(1800, () => {
+    const watch = () => {
       for (const p of v.life.list) {
         expect(stuckIn(v.world, p), p.k + ' at ' + p.o.x + ':' + p.o.z).toBe(false)
         if (p.at && !p.way) seen[p.k].add(p.at.id)
@@ -79,7 +79,10 @@ describe('Sever people at home', () => {
         expect(Math.hypot(p.o.x - x, p.o.z - z), p.k).toBeLessThan(0.1 * 2.6)
         last[p.k] = [p.o.x, p.o.z]
       }
-    }, 0.1)
+    }
+    v.run(2700, watch, 0.1)
+    // The mechanic is so much at his work that he comes to the well only now and then.
+    for (let i = 0; i < 12 && ALL.some((k) => seen[k].size < 5); i++) v.run(100, watch, 0.1)
     for (const k of ALL) expect([...seen[k]].sort(), k).toEqual(['chat', 'door', 'fire', 'well', 'work'])
     // He stood somewhere else the whole time, and nobody touched him.
     expect([v.s.x, v.s.z]).toEqual([14, 14])
@@ -348,14 +351,14 @@ describe('Sever talks', () => {
     Object.assign(v.s, { zone: 0 })
     v.life.start()
     const hello = (TALKS as any[]).filter((t) => t.when?.({ ...mood(v.s), news: 'home' }) && !t.when(mood(v.s))).map((t) => t.say.map(([, x]: string[]) => x).join(' / '))
-    expect(hello.length).toBe(4)
+    expect(hello.length).toBe(ALL.length)
     expect(hello).toContain(first())
     v.run(10)
     v.s.wave = 3
     v.run(14)
     Object.assign(v.s, { wave: 0, hordes: 1 })
     v.life.hush = 5
-    expect(first()).toMatch(/отбились|Отбились|Тишина|Шумные у тебя/)
+    expect(first()).toMatch(/отбились|Отбились|Тишина|Шумные у тебя|Ушли/)
   })
 
   it('are shown over the head of the one who speaks, one line after the other', () => {
@@ -372,7 +375,9 @@ describe('Sever talks', () => {
     for (const [a, b] of [['gunsmith', 'carpenter'], ['carpenter', 'smelter'], ['gunsmith', 'smelter']]) expect(count(a, b), a + b).toBeGreaterThan(11)
     // The mechanic has come last: a few words with each of them, and with all of them around the fire.
     for (const k of ['gunsmith', 'carpenter', 'smelter']) expect(count('mechanic', k), k).toBeGreaterThan(3)
+    for (const k of ['gunsmith', 'carpenter', 'smelter', 'mechanic']) expect(count('farmer', k), k).toBeGreaterThan(2)
     expect(count('gunsmith', 'carpenter', 'smelter')).toBeGreaterThan(1)
+    expect(count('gunsmith', 'carpenter', 'smelter', 'mechanic')).toBeGreaterThan(1)
     expect(count(...ALL)).toBeGreaterThan(1)
     for (const t of TALKS as any[]) for (const [k, text] of t.say) {
       expect(ALL, text).toContain(k)

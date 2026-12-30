@@ -30,8 +30,9 @@ describe('Sever people', () => {
     for (const [k, p] of Object.entries(FOLK) as [string, any][]) {
       const t = people.TALK[k]
       expect([p.name, p.job, p.title, p.line, p.home.length].every(Boolean), k).toBe(true)
-      expect(BUILDS[p.at] && LEVELS[p.at][0].who, k).toBe(k)
-      expect([t.tent, t.who, t.gives, t.bench, t.up2, t.last, t.gifts['']].every((v) => typeof v === 'string' && v.length > 3), k).toBe(true)
+      // The beds of the farmer have no levels: everybody else makes his station better.
+      expect(BUILDS[p.at] && (LEVELS[p.at] ? LEVELS[p.at][0].who : 'farmer'), k).toBe(k)
+      expect([t.tent, t.who, t.gives, t.bench, k === 'farmer' ? t.sow : t.up2, t.last, t.gifts['']].every((v) => typeof v === 'string' && v.length > 3), k).toBe(true)
       for (const [i, n] of [...p.gifts, ...(p.brings || [])]) expect([!!ITEMS[i], n > 0], k + i).toEqual([true, true])
       // What he gives away is a used one of what he can make later.
       expect([ITEMS[p.own[0]].wear > p.own[1], ['weapon', 'gun'].includes(ITEMS[p.own[0]].slot)], k).toEqual([true, true])
@@ -42,12 +43,12 @@ describe('Sever people', () => {
   })
 
   it('are nobody as long as they are out there: no name and no trade in anything that is said about the places', () => {
-    const names = Object.values(FOLK).flatMap((p: any) => [p.name.toLowerCase().slice(0, 4), p.job.slice(0, -1)])
+    const names = Object.values(FOLK).flatMap((p: any) => [p.name.toLowerCase().slice(0, 4), p.job === 'фермер' ? p.job : p.job.slice(0, -1)])
     for (const [p, v] of Object.entries(SPOT) as [string, any][]) {
       const t = people.WORDS[p]
       expect(t.call.map((q: string) => typeof q), p).toEqual(['string', 'string'])
       // The lodge is won and not worked open, and in the combine somebody works at the engine: they have other words.
-      const own = p === 'lodge' ? [t.win, t.won, t.need, t.wait, t.hail, t.last, ...t.amid] : p === 'cab' ? [t.win, t.won, t.again, t.need, t.wait, t.hail, t.last, t.wheat, t.go, t.end, t.busy, t.held, t.news, ...t.stuck, ...t.amid] : [t.open, t.busy]
+      const own = p === 'shop' ? [t.hail, ...t.see, t.gone, t.yard, t.push, t.back, t.dead, t.silent, t.early, t.bare, t.open, t.busy, ...t.amid, ...Object.values(t.task)] : p === 'lodge' ? [t.win, t.won, t.need, t.wait, t.hail, t.last, ...t.amid] : p === 'cab' ? [t.win, t.won, t.again, t.need, t.wait, t.hail, t.last, t.wheat, t.go, t.end, t.busy, t.held, t.news, ...t.stuck, ...t.amid] : [t.open, t.busy]
       expect([...own, t.enter, t.smell, t.afar, ...t.door].every((q) => typeof q === 'string' && q.length > 3), p).toBe(true)
       expect(t.door, p).toHaveLength(3)
       if (v.tool.length) expect(t.need, p).toMatch(/нуж/)
@@ -71,8 +72,8 @@ describe('Sever people', () => {
 
   it('sit somewhere else in every game, and stay there once it is drawn', () => {
     const seen: Record<string, Set<string>> = Object.fromEntries(Object.keys(SPOT).map((p) => [p, new Set<string>()]))
-    // The mechanic is drawn with the others as soon as there is a place for him.
-    const all = Object.keys(FOLK).filter((k) => k !== 'mechanic' || Object.keys(SPOT).length > 3)
+    // The mechanic is drawn with the others as soon as there is a fourth place, the farmer with the fifth.
+    const all = Object.keys(FOLK).slice(0, Object.keys(SPOT).length)
     for (let i = 0; i < 200; i++) {
       const s = game(), cast = people.draw(s)
       expect(new Set(Object.values(cast)).size).toBe(Object.keys(SPOT).length)
@@ -92,7 +93,7 @@ describe('Sever people', () => {
       for (const more of [{ folk: home('gunsmith') }, { follow: { k: 'gunsmith', hp: 100 } }, { count: { call: 1 } }]) {
         const cast = people.draw(game(more))
         expect(cast.cell).toBe('gunsmith')
-        expect([cast.lodge, cast.adit, cast.cab].sort()).toEqual(['carpenter', 'mechanic', 'smelter'])
+        expect([cast.lodge, cast.adit, cast.cab, cast.shop].sort()).toEqual(['carpenter', 'farmer', 'mechanic', 'smelter'])
       }
     }
   })

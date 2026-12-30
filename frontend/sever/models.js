@@ -8,10 +8,12 @@ import { SHELVES, shelf } from "./shelves.js";
 import { lodge, pointer, woodsman } from "./lodge.js";
 import { adit, signpost } from "./adit.js";
 import { cage } from "./cage.js";
+import { shop } from "./shop.js";
 import { combine, signpost as ear } from "./cab.js";
 import { chainsaw } from "./saw.js";
 import { mine } from "./mine.js";
 import { garage, overall } from "./garage.js";
+import { FACE, fork } from "./galina.js";
 import { pot } from "./pot.js";
 import { forge, isTitan, thing, vein } from "./titan.js";
 import { home } from "./homes.js";
@@ -19,6 +21,9 @@ import { part, wreck } from "./wreck.js";
 import { Batch } from "./batch.js";
 import { ICONS, parked, wrecked } from "./moto.js";
 import { brood, known } from "./brood.js";
+import { bed, coop, fruit, isFruit } from "./beds.js";
+import { car } from "./car.js";
+import { carhall } from "./carhall.js";
 export { rand, reseed };
 
 const manager = new T.LoadingManager(), loader = new T.TextureLoader(manager);
@@ -207,7 +212,7 @@ export class Kit {
 // ends: up to which corner every thing of the drawing reaches; each mesh remembers the same for its own corners, and frame:
 // how much of it is the first one, the shelf itself.
 const SURFACE = { wood: ["atlas", 0, 0, 2.1], grain: ["atlas", 0, 0, 3], bark: ["atlas", 0, 1, 1.5], rock: ["atlas", 1, 1, 1.35], canvas: ["atlas", 1, 0, 1.9], metal: ["metal", undefined, 0, 1.5] };
-function unpack(b, ends, seed = 1) {
+export function unpack(b, ends, seed = 1) {
   const root = new T.Group(), parts = {};
   for (const { solid: q } of b.squares.values()) {
     const { v: n, i: m, idx, uv } = q, own = Int32Array.from({ length: n }, (_, i) => i), at = new Int32Array(n), lo = new Float32Array(n * 2).fill(1e9), hi = new Float32Array(n * 2).fill(-1e9);
@@ -359,6 +364,7 @@ export const FACES = {
   carpenter: { skin: 0xe4b08c, hairColor: 0xb4541c, hair: 0, beard: 2, top: 0xb23a28, pants: 0x46536a, boots: 0x54391f, wide: 1.17, bare: true, more: woodsman },
   mechanic: { skin: 0xd8a184, hairColor: 0x9a968e, hair: 1, beard: 3, top: 0x3c4650, trim: 0x26384f, pants: 0x32507a, boots: 0x2a2624, cap: 0xd8702a, capTrim: 0xb8581c, wide: 1.1, more: overall },
   smelter: { skin: 0xa8714d, hairColor: 0x1d1a18, hair: 5, beard: 3, top: 0x5a5148, trim: 0x2e2a26, vest: true, pants: 0x35383c, boots: 0x26211e },
+  farmer: FACE,
 };
 // A crowd is drawn with one mesh per head instead of fifteen: every corner follows exactly one joint.
 const SKIN = std({});
@@ -528,6 +534,7 @@ const metalwork = (draw, seed) => { const b = new Batch(); b.at(0, 0); draw(b); 
 export function item(k) {
   if (ICONS[k]) return { mesh: (at) => { const m = metalwork(ICONS[k][0]), g = new T.Group(); m.rotation.y = ICONS[k][1]; g.add(m); at?.add(g); return g; } };
   if (isTitan(k)) return thing(k);
+  if (isFruit(k)) return fruit(k);
   // Stand-ins until these have a picture of their own.
   const like = { engine: "motor", titanpick: "pick", blade: "machete", titan: "lead" }[k];
   if (like) return item(like);
@@ -541,6 +548,7 @@ export function item(k) {
   if (k === "pick") { handle(0.9); for (let i = -3; i <= 3; i++) g.add("shiny", box, 0x7f8a90, [0, 0.72 - i * i * 0.016, i * 0.1], [0.06 - Math.abs(i) * 0.008, 0.08 - Math.abs(i) * 0.012, 0.115], [i * 0.2, 0, 0]); }
   if (k === "knife") g.add("wood", box, 0xd8b48a, [0, 0.02, 0], [0.055, 0.24, 0.075]).add("plain", torus, 0xb39a68, [0, 0.12, 0], [0.075, 0.095, 0.12], [P / 2, 0, 0]).add("shiny", box, 0x9aa6aa, [0, 0.32, 0.005], [0.024, 0.36, 0.09]).add("shiny", box, 0xd4dcde, [0, 0.31, 0.052], [0.012, 0.34, 0.03]).add("shiny", box, 0x9aa6aa, [0, 0.51, 0.02], [0.022, 0.1, 0.07], [0.55, 0, 0]);
   if (k === "spear") { handle(1.7, 0.03); g.add("shiny", cone, 0xc4cbca, [0, 1.68, 0], [0.11, 0.3, 0.05]).add("plain", cyl, 0xb39a68, [0, 1.5, 0], [0.075, 0.12, 0.075]); }
+  if (k === "fork") fork(g);
   if (k === "machete") g.add("plain", box, 0x33241b, [0, 0, 0], [0.045, 0.2, 0.06]).add("shiny", box, 0xc2ccd0, [0, 0.36, 0.015], [0.018, 0.54, 0.1]).add("shiny", box, 0xc2ccd0, [0, 0.63, 0.03], [0.018, 0.13, 0.1], [0.5, 0, 0]);
   if (k === "fiber") for (let i = 0; i < 16; i++) g.add("plain", blade, [0xb79a4e, 0x9d8a3f, 0xcdb465][i % 3], [Math.sin(i * 2) * 0.03, 0, Math.cos(i * 2) * 0.03], [0.05, 0.7 + (i % 4) * 0.09, 0.55], [-0.08, i * 2.4, 0]).add("plain", torus, 0x7a6330, [0, 0.12, 0], [0.13, 0.13, 0.18], [P / 2, 0, 0]);
   if (k === "rope") { for (let i = 0; i < 5; i++) g.add("plain", torus, i % 2 ? 0xcaa768 : 0xb08c50, [Math.sin(i * 2) * 0.03, i * 0.06, Math.cos(i * 2) * 0.03], [0.62, 0.62, 0.5], [P / 2, 0, 0]); g.add("plain", cyl, 0xcaa768, [0.32, 0.03, 0.15], [0.07, 0.4, 0.07], [P / 2, 0.6, 0]); }
@@ -639,7 +647,7 @@ export function item(k) {
   if (k === "pot") return { mesh: (at) => { const m = pot(1); m.rotation.set(0.35, -0.95, 0, "XYZ"); at?.add(m); return m; } };
   if (k === "mine") return { mesh: (at) => { const m = mine(); m.rotation.set(0.22, -1.12, 0, "XYZ"); at?.add(m); return m; } };
   if (k === "trunk") return { mesh: (at) => { const m = scenery("bike", 1); at?.add(m); return m; } };
-  if (k === "garage" || k === "pickup") return { mesh: (at) => { const m = k === "garage" ? garage(0) : scenery("truck"); m.rotation.set(0.34, -1.12, 0, "XYZ"); at?.add(m); return m; } };
+  if (k === "garage" || k === "grom" || k === "carbay") return { mesh: (at) => { const m = k === "grom" ? scenery("truck") : k === "garage" ? garage(0) : carhall(true); m.rotation.set(k === "grom" ? 0.44 : 0.34, k === "grom" ? -0.72 : k === "carbay" ? -0.9 : -1.12, 0, "XYZ"); at?.add(m); return m; } };
   // A shelf half full: so one sees at once what it is for.
   if (SHELVES[k]) return { mesh: (at) => { const m = scenery(k, 2, 5); at?.add(m); return m; } };
   return g;
@@ -757,12 +765,17 @@ export function scenery(t, grade = 0, seed) {
   if (t === "mine") return mine();
   if (t === "garage") return garage(grade);
   if (t === "pot") return pot(grade);
+  if (t === "field") return bed(grade || {});
+  if (t === "coop") return coop(grade);
+  if (t === "truck") return car();
+  if (t === "carbay") return carhall(!!grade);
   if (t === "titan") return vein();
   if (t === "furnace" && grade > 0) return forge();
   if (t === "adit") return adit(grade);
   if (t === "moto") return metalwork(parked);
   if (t === "oldmoto") return metalwork((b) => wrecked(b, grade || {}));
   if (t === "cell") return cage(grade);
+  if (t === "shop") return shop(grade);
   if (t === "cab") return combine();
   if (t === "ear") return ear();
   if (["wall", "loop", "gate"].includes(t)) return fort(t, grade);
@@ -908,7 +921,6 @@ export function scenery(t, grade = 0, seed) {
   if (t === "fence") { for (const x of [-1, 1]) g.add("metal", cyl, 0x76838a, [x, 0.9, 0], [0.08, 1.8, 0.08]); for (let i = 0; i < 7; i++) g.add("metal", box, 0x8b979c, [0, 0.25 + i * 0.24, 0], [2, 0.022, 0.022]); for (let i = 0; i < 9; i++) g.add("metal", box, 0x8b979c, [-0.9 + i * 0.225, 0.9, 0], [0.02, 1.7, 0.02]); }
   if (t === "sign") g.add("wood", box, 0xab8a62, [0, 0.8, 0], [0.12, 1.6, 0.12]).add("wood", box, 0xe2bc84, [0.12, 1.35, 0.07], [1.2, 0.36, 0.06], [0, 0, 0.06]);
   if (t === "stump") g.add("bark", cyl, 0xe0a080, [0, 0.14, 0], [0.62, 0.3, 0.62]).add("wood", cyl, 0xffdca8, [0, 0.3, 0], [0.56, 0.02, 0.56]);
-  if (t === "truck") truck(g);
   return g.mesh();
 }
 // Wall along x, 2 units wide, centred.
@@ -944,22 +956,6 @@ export function floorPiece(w, d, tile) {
     }
   }
   return g.mesh();
-}
-function truck(g) {
-  const paint = 0x9fbccb, P = Math.PI;
-  const side = (pts, w, x = 0) => new T.ExtrudeGeometry(new T.Shape(pts.map((p) => new T.Vector2(...p))), { depth: w - 0.1, bevelSize: 0.06, bevelThickness: 0.05, bevelSegments: 2, steps: 1 }).translate(0, 0, -(w - 0.1) / 2 + x).rotateY(-P / 2);
-  // Side profile: +z is the nose.
-  g.add("metal", side([[2.55, 0.55], [2.6, 1.02], [2.45, 1.16], [1.05, 1.26], [0.95, 1.3], [-0.75, 1.3], [-0.75, 0.5], [2.4, 0.45]], 1.95), paint, [0, 0, 0], [1, 1, 1], [0, 0, 0], 0.4);
-  g.add("metal", side([[1, 1.28], [0.42, 1.96], [-0.62, 2], [-0.72, 1.28]], 1.68), paint, [0, 0, 0], [1, 1, 1], [0, 0, 0], 0.4);
-  for (const x of [-0.87, 0.87]) g.add("shiny", side([[0.78, 1.36], [0.36, 1.86], [-0.52, 1.88], [-0.6, 1.36]], 0.12, 0), 0x1b2830, [x, 0, 0]);
-  g.add("shiny", box, 0x24353e, [0, 1.63, 0.77], [1.45, 0.82, 0.05], [-0.7, 0, 0]).add("shiny", box, 0x1b2830, [0, 1.62, -0.72], [1.35, 0.5, 0.05]);
-  g.add("metal", box, 0x5c6a71, [0, 0.62, -1.9], [1.9, 0.14, 2.3], [0, 0, 0], 0.5);
-  for (const x of [-0.95, 0.95]) g.add("metal", box, paint, [x, 0.93, -1.9], [0.12, 0.62, 2.35], [0, 0, x > 0 ? -0.05 : 0.02], 0.5);
-  g.add("metal", box, paint, [0, 0.93, -3.03], [1.85, 0.6, 0.1], [0, 0, 0], 0.5).add("canvas", box, 0x565a4a, [0.12, 1.05, -1.95], [1.6, 0.5, 1.9], [0.05, 0.08, 0.04]);
-  g.add("shiny", box, 0x31393c, [0, 0.8, 2.6], [1.45, 0.3, 0.08]).add("shiny", box, 0x8d979a, [0, 0.52, 2.66], [2, 0.17, 0.16], [0, 0, 0.04]);
-  for (const x of [-0.78, 0.78]) g.add("shiny", cyl, 0xe9e2c4, [x, 0.84, 2.62], [0.26, 0.09, 0.26], [P / 2, 0, 0]);
-  for (const [x, z] of [[-0.92, 1.72], [0.92, 1.72], [-0.92, -2.05], [0.92, -2.05]]) g.add("plain", cyl, 0x1a1b1d, [x, 0.38, z], [0.8, 0.27, 0.8], [0, 0, P / 2]).add("metal", cyl, 0x9a7a62, [x * 1.03, 0.38, z], [0.42, 0.26, 0.42], [0, 0, P / 2]).add("plain", cyl, 0x14181a, [x, 0.52, z], [1, 0.2, 1], [0, 0, P / 2]);
-  g.add("metal", box, paint, [1.35, 0.98, 0.35], [0.08, 0.72, 1.05], [0, 0.75, 0], 0.4);
 }
 export function dispose(o) {
   o.traverse((m) => { if (m.isSkinnedMesh) m.skeleton.dispose(); if (m.isMesh && !m.userData.shared) m.geometry.dispose(); });

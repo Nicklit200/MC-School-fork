@@ -6,7 +6,7 @@ import { rekindle } from "./campfire.js";
 import { line, lines, lives } from "./people.js";
 import { settled } from "./income.js";
 import { errand as ride, own, saddle } from "./cycle.js";
-import { FOLK, ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STURDY } from "./data.js";
+import { BUILDS, FOLK, ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STURDY } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 15;
 export const BIGPACK = 25;
@@ -49,7 +49,7 @@ export function fresh() {
     chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("water", 2), make("bolts", 3), ...Array(STORE - 5).fill(null)],
     built: [], taken: {}, rests: {}, dead: [], trips: 0, pace: 2, buff: null, closet: Array(12).fill(null), wave: 0, raid: null, hordes: 0, won: false,
     // cast: who sits in the lodge, in the adit, in the cage, drawn when the game begins, see people.js.
-    folk: {}, follow: null, allied: 1, cast: {}, prints: [], track: "main",
+    folk: {}, follow: null, allied: 1, autos: 1, cast: {}, prints: [], track: "main",
     // The fields between the places are as wide as they are since the second version of the fog.
     fog: 2,
     // The old house has a level like a station. What the base brings by itself is counted in income.
@@ -287,6 +287,8 @@ export function afterDeath(s) {
 }
 
 export const built = (s, t) => (t === "house" ? s.home : s.built.find((b) => b.t === t)) || null;
+// Of some things there is only one, of the beds there are four at most.
+export const enough = (s, t) => { const { once, most } = BUILDS[t], n = s.built.filter((b) => b.t === t).length; return n >= (once ? 1 : most || Infinity); };
 // Stations keep their level in "grade", like walls do.
 export const levelOf = (s, t) => (built(s, t)?.grade || 0) + 1;
 export const nextLevel = (b) => LEVELS[b?.t]?.[b.grade || 0] || null;
@@ -441,6 +443,8 @@ export function restore(raw, oldRaw) {
       }
       // From before there was a combine on the farm: he is told once, as soon as somebody can be heard from there.
       if (s.cast && Object.keys(s.cast).length > 2 && !s.cast.cab) s.news = { ...s.news, horn: true };
+      // From before cars were things: once he is told what has become of the pickup in his yard.
+      if (!s.autos) { if (s.trips) s.news = { ...s.news, car: true }; s.autos = 1; }
       // From before the wide fields: once, everybody on the roads has come back.
       if (s.fog !== 2 && returned(s)) s.news = { ...s.news, fog: true };
       // A place this version does not know: start at home.

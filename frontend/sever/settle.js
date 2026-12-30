@@ -2,6 +2,7 @@
 // common pot. What counts and what is said comes from village.js, how it looks is in settle.css.
 import { FOLK, ITEMS } from "./data.js";
 import { built } from "./inventory.js";
+import { form, nameOf } from "./people.js";
 import { glyph } from "./icons.js";
 import { LID, lick } from "./pot.js";
 import { play } from "./sound.js";
@@ -25,14 +26,15 @@ const heads = (n) => ({ 1: "одного", 2: "двоих", 3: "троих", 4: 
 // What he is doing right now, in a few words. p: how life.js has him, nothing when he cannot be seen from here.
 export function doing(s, k, p, nameOf = (q) => FOLK[q]?.name) {
   if (village.idle(s)) return "Не работает, сидит у костра";
-  if (!p) return village.housed(s, k) ? "Занят своими делами" : "Строит себе дом";
+  if (!p) return village.housed(s, k) ? form(k, "Занят", "Занята") + " своими делами" : "Строит себе дом";
   if (p.inside) return "Дома, за закрытой дверью";
   const { at } = p;
   if (!at || at.id === "wait") return "Гуляет по двору";
+  if (at.tells) return at.tells;
   if (at.id === "table") return "Ест за общим столом";
   if (at.id === "meal") return "Ест у костра";
   if (at.id === "chat") { const who = p.pal?.k || at.pal?.k; return who ? "Болтает: " + nameOf(who) : "Болтает с соседом"; }
-  return { build: "Строит себе дом", fetch: "Носит материал для дома", work: "Работает: " + low({ bench: "Верстак", saw: "столярный стол", furnace: "плавильная печь", gunbench: "оружейный верстак", garage: "гараж" }[FOLK[k].at] || "у станка"), fire: "Греется у костра", well: "Пьёт у колодца", door: "Стоит у своей двери", hide: "Прячется" }[at.id] || "Гуляет по двору";
+  return { build: "Строит себе дом", fetch: "Носит материал для дома", work: "Работает: " + low({ bench: "Верстак", saw: "столярный стол", furnace: "плавильная печь", gunbench: "оружейный верстак", garage: "гараж", field: "грядки" }[FOLK[k].at] || "у станка"), fire: "Греется у костра", well: "Пьёт у колодца", door: "Стоит у своей двери", hide: "Прячется" }[at.id] || "Гуляет по двору";
 }
 
 // g: what the game lends it. people(): how life.js has them, tell(words): somebody near says it over his head, table(hot): it is
@@ -60,6 +62,8 @@ export function createSettle(g) {
     const e = village.live(s);
     if (!e) return null;
     fresh -= 2;
+    // From the beds and the hens something lies on the shelves now, and she was not seen bringing it.
+    if (Object.keys(e.grown).length) g.changed();
     // Said once, also in a game that is older than the settlement. It counts only when somebody has really said it: he may be
     // far away from all of them, or close the game before.
     const first = !s.count["once:food"];
@@ -75,17 +79,18 @@ export function createSettle(g) {
       g.changed();
     }
     const st = village.status(s);
-    const low = st.tone === "low" && tone !== "low", wait = s.time - asked, due = !first && (st.idle ? wait > 70 : low && wait > 240);
-    if (due) { asked = s.time; g.tell((k) => village.word(st.idle ? "hungry" : "low", k), 40); }
-    // That there is little left waits until this has been read.
-    if (due || (!low && !first)) tone = st.tone;
+    const low = st.tone === "low" && tone !== "low", wait = s.time - asked, due = !first && !g.waits() && (st.idle ? wait > 70 : low && wait > 240);
+    // It counts only when it has been said. As long as nobody is near they try it again, and never with old news.
+    if (due) g.tell((k) => { const t = village.status(s); return t?.idle ? village.word("hungry", k) : t?.tone === "low" ? village.word("low", k) : ""; }, 40, () => { asked = s.time; tone = village.status(s)?.tone; });
+    // That there is little left waits until the first word has been read.
+    if (!low && !first) tone = st.tone;
     return e;
   }
   // He has just come home, and what he brought lies on the shelves. For the card that tells what was going on meanwhile.
   function home() {
     const e = village.live(s);
     tone = null;
-    return e && village.report(s, e);
+    return [village.harvest(e), e && village.report(s, e)];
   }
   // Something is cooking: they come at once.
   function serve(id) {
@@ -107,11 +112,13 @@ export function createSettle(g) {
     const st = village.status(s);
     if (!st) return '<section class="plan narrow"><h1>Посёлок</h1><p>Здесь пока никто не живёт.</p></section>';
     const people = village.souls(s), guests = Object.keys(s.folk).filter((k) => FOLK[k] && !people.includes(k)), mood = st.idle ? "Голодные: никто не работает. Накормите их, и всё пойдёт как раньше." : st.tone === "none" ? "Есть нечего. Без еды они скоро перестанут работать." : MOODS[village.faceOf(st.mood)];
-    const left = '<section class="folks"><header>' + glyph("people") + "<h2>Посёлок</h2><span>Людей: " + st.heads + "</span></header><ul>" + people.map(row).join("") + guests.map(() => '<li class="guest"><i class="pic">' + glyph("people") + "</i><div><p><b>Незнакомец</b></p><p>Ждёт, где ему поставить палатку</p></div></li>").join("") + '</ul><p class="note ' + village.faceOf(st.mood) + '">' + face(st.mood) + mood + "</p></section>";
+    const left = '<section class="folks"><header>' + glyph("people") + "<h2>Посёлок</h2><span>Людей: " + st.heads + "</span></header><ul>" + people.map(row).join("") + guests.map((k) => '<li class="guest"><i class="pic">' + glyph("people") + "</i><div><p><b>" + nameOf(s, k) + "</b></p><p>Ждёт, где " + form(k, "ему", "ей") + " поставить палатку</p></div></li>").join("") + '</ul><p class="note ' + village.faceOf(st.mood) + '">' + face(st.mood) + mood + "</p></section>";
     const made = village.madeOf(s), tile = (n, text, cls = "") => '<li class="' + cls + '"><b>' + n + "</b>" + text + "</li>", food = village.larder(s);
     const cell = ({ k, n, free }) => { const his = village.spared(k); return '<button data-op="town:lock:' + k + '" class="cell' + (free ? "" : his ? " his" : " locked2") + '" aria-label="' + ITEMS[k].name + ", " + n + (his ? ", только для вас" : free ? ", берут" : ", не трогают") + '" aria-pressed="' + !free + '"' + (his ? " disabled" : "") + ">" + art(k) + "<b>" + n + "</b><u>" + (free ? "" : glyph("lock")) + "</u></button>"; };
     const right = '<section class="larder"><header>' + sign("bowl") + '<h2>Еда</h2><span class="' + st.tone + '">' + (st.tone === "none" ? "Есть нечего" : st.days === Infinity ? "Всегда хватит" : st.days < 1 ? "Хватит меньше чем на день" : "Хватит " + village.lasting(st)) + "</span></header>" +
-      '<ul class="tiles3">' + tile(st.food, "на складе", st.tone) + tile(st.day, "едят за день, " + village.DAY / 60 + " минут") + tile(st.made, made.length ? made.map((p) => p.name.toLowerCase()).join(", ") : "делают сами") + "</ul>" +
+      '<ul class="tiles3">' + tile(st.food, "на складе", st.tone) + tile(st.day, "едят за день, " + village.DAY / 60 + " минут") + tile(st.made, "делают сами") + "</ul>" +
+      // Who makes how much of it.
+      (made.length ? '<p class="makes">' + made.map((p) => '<i aria-label="' + p.name + (p.n > 1 ? ", грядок: " + p.n : "") + ": " + p.units + '">' + art(p.what) + "<b>" + signed(p.units) + "</b></i>").join("") + "</p>" : "") +
       (food.length ? '<div class="cells strip">' + food.map(cell).join("") + '</div><p class="note tip2">' + glyph("lock") + "Коснитесь еды, чтобы её не брали.</p>" : '<p class="note none">На складе нет никакой еды.</p>') +
       '<h3>Что их порадует</h3><ol class="wants">' + village.advice(s).map(([id, what, how, go]) => "<li>" + (go ? '<button data-op="town:go:' + go + '">' : "<div>") + "<span><b>" + what + "</b>" + how + "</span>" + (go ? glyph("next") + "</button>" : "</div>") + "</li>").join("") + "</ol></section>";
     return left + right;

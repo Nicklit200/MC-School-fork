@@ -1,5 +1,5 @@
 // What goes on in the garage: how it grows piece by piece, the moment the motorcycle stands on the lift, the light of the
-// welding, and how the mechanic works there: with a spanner, with his ear on an engine, on his back under the old pickup.
+// welding, and how the mechanic works there: with a spanner, with his ear on an engine, on his back under the old car.
 import * as T from "three";
 import { Kit, box, cyl } from "./models.js";
 import { mow } from "./mine.js";
@@ -15,7 +15,7 @@ more(({ tone, hiss, rnd, sfx }) => ({
 }));
 
 // ---------- what he does with his hands and with himself ----------
-// Under the pickup he slides out now and then, looks at the sky for a moment and slides back in. From 0, under it, to 1.
+// Under the car he slides out now and then, looks at the sky for a moment and slides back in. From 0, under it, to 1.
 const ROLL = 13, outOf = (t) => { const u = t % ROLL; return part(u, 7.5, 8.5) * (1 - part(u, 11.4, 12.4)); };
 const KICK = 3.8, WELD = 3.6, arc = (t) => t % WELD < 2.5;
 // hold: both arms, back and head, see life.js.
@@ -140,8 +140,9 @@ export function createWorkshop(g) {
     // In every picture, for the one in the yard. people: who works there, see life.js.
     live(o, dt, people) {
       if (o.mown !== o.x + ":" + o.z + ":" + o.rot) { o.mown = o.x + ":" + o.z + ":" + o.rot; mow(o.g.parent, o); }
-      if (rise) build(dt);
-      if (birth) born(dt);
+      if (rise?.o === o) build(dt);
+      if (birth && o.t === "garage") born(dt);
+      if (o.t !== "garage") return;
       const p = people.find((v) => v.lit && v.at?.hands === "weld" && v.w > 0.6 && !v.inside), on = !!p && arc(p.t);
       flash.forEach((m, i) => {
         m.visible = on;

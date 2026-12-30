@@ -10,6 +10,7 @@ import { LODGE } from "./lodge.js";
 import { ADIT } from "./adit.js";
 import { CAGE } from "./cage.js";
 import { COMBINE } from "./cab.js";
+import { SHOP } from "./shop.js";
 import { fit, tie } from "./bubble.js";
 import { RING, RUSH, duty, fallen, reserve, turning, vacant, wild } from "./siege.js";
 
@@ -25,9 +26,10 @@ import { RING, RUSH, duty, fallen, reserve, turning, vacant, wild } from "./sieg
 //   call: how he can be heard from afar. guest: where he stands as long as he is in there, and what he does.
 //   set, hit, open, move: the picture after so many blows, one blow, the door flies open, and everything that moves.
 // And a place that is besieged, instead of blows, tools and those who come running:
+//   lure: true: a place with a life of its own, see patrol.js: nobody comes running for the work at it.
 //   siege: true. eaves: how high the dust falls from, live: what moves in it all the time, however quiet it is.
 //   Or a place with rules of its own: somebody who knows them joins the den, see combine.js. seat: what he sits in.
-export const SITES = { lodge: LODGE, adit: ADIT, cell: CAGE, cab: COMBINE };
+export const SITES = { lodge: LODGE, adit: ADIT, cell: CAGE, cab: COMBINE, shop: SHOP };
 
 // Whoever waits has a lamp beside him.
 const lamplit = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, emissive: 0xffc890, emissiveIntensity: 0.035 });
@@ -156,6 +158,7 @@ export function createDen({ play, burst, spot, host, send, puff }) {
       if (own) { if (!o.open) o.node = { siege: true }; return own.enter(this, WORDS[o.t], !!o.open); }
       if (o.open) return;
       if (site.siege) return besiege();
+      if (site.lure) return void (o.node = { name: "" });
       o.node = { tool: site.tool, name: WORDS[o.t].open, hits: site.blows };
       // Two of those who have smelled him beat against it.
       const near = foes.filter((f) => f.guard && !f.spec.animal && Math.hypot(f.x - o.sill.x, f.z - o.sill.z) < 6).slice(0, 2);
@@ -188,9 +191,11 @@ export function createDen({ play, burst, spot, host, send, puff }) {
     share: (half) => (100 * ((s.open[o.t] || 0) + (half ? 0.5 : 0))) / site.blows,
     // Words out of the door, or over the one who says them.
     // afar: he hears it from the other side of the wood.
-    say(text, who = null, afar = false) { bubble.textContent = tie(text); bubble.className = afar ? "voice distant" : "voice"; bubble.hidden = false; fit(bubble); words = 2.4 + text.length * 0.045; speaker = who; const map = document.getElementById("radar")?.getBoundingClientRect(), half = bubble.offsetWidth / 2; edge = map?.width ? map.left - 8 - half : innerWidth * 0.68; },
+    say(text, who = null, afar = false) { if (!text) return; bubble.textContent = tie(text); bubble.className = afar ? "voice distant" : "voice"; bubble.hidden = false; fit(bubble); words = 2.4 + text.length * 0.045; speaker = who; const map = document.getElementById("radar")?.getBoundingClientRect(), half = bubble.offsetWidth / 2; edge = map?.width ? map.left - 8 - half : innerWidth * 0.68; },
     // Words stand over the door now: the mark would lie on them.
     get speaks() { return words > 0 && !speaker; },
+    // Where they stand in the picture, for signs that may not lie on them.
+    get box() { return words > 0 && !bubble.hidden ? bubble.getBoundingClientRect() : null; },
     // How far down on the screen they stand.
     get talk() { return this.speaks ? high : 0; },
     // What he says at the first blow, half way, and when it is quiet again. part: 1, 2, 3.

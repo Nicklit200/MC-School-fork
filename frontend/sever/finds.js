@@ -172,7 +172,7 @@ const POOL_OF = { medicine: "medicine", jars: "preserves", tins: "preserves", pa
 const SQUARE = 12;
 // Registers one thing to search. It gets its content when somebody can see it.
 export function stock(W, kind, name, x, z, turn, o, R, [w, d], lift, line) {
-  const c = Math.abs(Math.cos(turn)), s = Math.abs(Math.sin(turn)), l = W.l, id = [l, Math.round(x * 5), Math.round(z * 5)].join(":"), spots = kind.spots?.(o) || kind.cells(o);
+  const c = Math.abs(Math.cos(turn)), s = Math.abs(Math.sin(turn)), l = W.l, id = o.id || [l, Math.round(x * 5), Math.round(z * 5)].join(":"), spots = kind.spots?.(o) || kind.cells(o);
   const f = {
     t: "find", find: true, kind, id, o, x, z, y: W.batch.base + lift, l, turn, R, line, name: o.title || (o.kind === "pickup" ? "Кузов пикапа" : kind.name), pool: typeof o.loot === "string" ? o.loot : (name === "rack" || name === "shelf" || name === "wallshelf") && POOL_OF[o.goods] || kind.pool,
     hw: (w * c + d * s) / 2, hd: (w * s + d * c) / 2, r: 0, spots, list: null, at: new Map(), seen: !!kind.open || o.kind === "pickup", lock: o.lock ?? kind.lock ?? null, sure: o.sure || {}, once: o.once || null, piece: o.part || null, empty: false,
@@ -228,22 +228,38 @@ function render(W, view) {
   for (const f of view.finds) {
     reseed(hash(f.id) % 90000 + 7);
     if (f.seen) { fill(W, f); settle(f); }
-    b.at(f.x, f.z, f.turn, f.y).on(f.line ? { part: f.line, hung: 1 } : {}, () => {
-      if (f.seen && !f.kind.open) f.kind.lid?.(b, f.o);
+    (view.at ? b.at(0, 0) : b.at(f.x, f.z, f.turn, f.y)).on(f.line ? { part: f.line, hung: 1 } : {}, () => {
+      if (f.seen && !f.kind.open && !view.at) f.kind.lid?.(b, f.o);
       if (f.lock === "bar" && f.kind.boards) { const [w, z, low] = f.kind.boards; for (const [y, r] of [[low, 0.12], [low + 0.42, -0.1]]) b.box("wood", 0xdcc09a, 0, y, z, w, 0.18, 0.04, 0, 0, r); }
       if (f.piece) { if (f.list.length) STANDS[f.piece].part(b, f.list[0].n); }
       else if (f.seen) for (const o of f.list) if (o && f.at.has(o)) pile(b, o, f.spots[f.at.get(o)], f.kind.loose || !f.kind.open);
     });
   }
   const g = b.mesh();
-  if (view.mesh) { view.mesh.removeFromParent(); dispose(view.mesh); if (view.l) view.h.own.splice(view.h.own.indexOf(view.mesh), 1); }
+  if (view.mesh) { view.mesh.removeFromParent(); dispose(view.mesh); if (view.l && !view.at) view.h.own.splice(view.h.own.indexOf(view.mesh), 1); }
   view.mesh = g;
-  (view.l < 0 ? W.deep : W.root).add(g);
+  (view.at || (view.l < 0 ? W.deep : W.root)).add(g);
+  if (view.at) return;
   if (view.l) { view.h.own.push(g); g.visible = view.h.shown; }
 }
 // A room opens: its shelves appear. Without a room: everything in the yard.
 export function show(W, R) { for (const [key, v] of W.views || []) if (R ? key === R : !v.R) render(W, v); }
 export const redraw = (W, f) => render(W, f.view);
+// A car that moves takes along what lies in it: its things are drawn inside of it from now on.
+export function carry(W, f, body) {
+  const { view } = f;
+  view.finds.splice(view.finds.indexOf(f), 1);
+  if (f.seen) render(W, view);
+  f.view = { R: null, l: f.l, h: null, finds: [f], mesh: null, at: body };
+  render(W, f.view);
+}
+// The small models on their own, all in one drawing, for a boot at home, see unpack() in models.js: [stack, x, y, z] each.
+export const tiny = (k) => !!LOOSE[k];
+export function laid(list) {
+  const b = new Batch();
+  for (const [o, x, y, z] of list) b.at(x, z, 0, y).on({}, () => pile(b, o, [0, 0, 0.15, 0.3, 0.3, 0.3], true));
+  return b;
+}
 // Remembers what is left. Boxes the hero uses for his own things are never filled again.
 export function remember(W, f, mine) {
   if (f.list) settle(f);

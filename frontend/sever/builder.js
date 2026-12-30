@@ -2,6 +2,7 @@
 // here. The same view opens for what stands already: move, turn, mend and take away. What may stand where is in yard.js.
 import * as T from "three";
 import { BUILDS, FORT, GRADES, ITEMS } from "./data.js";
+import { form } from "./people.js";
 import { count, fortHp, isFort, missing, repair, upgrade } from "./inventory.js";
 import { dispose, scenery } from "./models.js";
 import { whole } from "./manor.js";
@@ -10,6 +11,7 @@ import { play } from "./sound.js";
 import { footprint } from "./world.js";
 import * as yard from "./yard.js";
 import { SLOTS } from "./bay.js";
+import { BERTH, homed } from "./carbay.js";
 
 const YAW = 0.62, SIN = Math.sin(YAW), COS = Math.cos(YAW), Q = Math.PI / 2, GLIDE = 0.5, NEAR = 14, CLOSE = 23, OVER = 42;
 const GREEN = 0x5cf0a0, RED = 0xff5a48, TEAL = 0x6ff0d8, GOLD = 0xffc94f;
@@ -243,10 +245,10 @@ export function createBuilder(g) {
     choose(null);
     hand = { t, o, folk: o?.folk, x: o?.x, z: o?.z, rot: o ? o.rot : 0, no: "", aimed: false };
     // What stands in the garage comes along.
-    hand.along = o?.t === "garage" ? g.world.objects.filter((v) => v.housed) : [];
+    hand.along = o?.t === "garage" ? g.world.objects.filter((v) => v.housed) : o?.t === "carbay" && homed(s) ? g.world.objects.filter((v) => v.t === "truck") : [];
     if (o) {
       const all = copy(o.g);
-      for (const v of hand.along) { const m = copy(v.g), q = SLOTS[v.t]; m.position.set(q.x, v.g.position.y, q.z); m.rotation.set(0, q.rot, 0); all.add(m); g.world.remove(v); v.g.visible = false; }
+      for (const v of hand.along) { const m = copy(v.g), q = v.t === "truck" ? { ...BERTH, rot: homed(s) > 0 ? 0 : 2 * Q } : SLOTS[v.t]; m.position.set(q.x, v.g.position.y, q.z); m.rotation.set(0, q.rot, 0); all.add(m); g.world.remove(v); v.g.visible = false; }
       g.world.remove(o);
       show(all, false);
       o.g.visible = false;
@@ -392,7 +394,7 @@ export function createBuilder(g) {
       return aim(p.x, p.z);
     }
     const o = hit(x, y);
-    if (o && !yard.movable(o) && !o.hole && !o.ruin) { choose(null); play("click"); g.say(yard.titleOf(o) + ": останется на своём месте"); return draw(); }
+    if (o && !yard.movable(o) && !o.hole && !o.ruin) { choose(null); play("click"); g.say(yard.titleOf(o) + (o.t === "truck" ? (homed(s) ? ": стоит в автобоксе" : ": его толкают руками") : ": останется на своём месте")); return draw(); }
     if (o || picked) play("click");
     choose(o);
     draw();
@@ -579,7 +581,7 @@ export function createBuilder(g) {
     if (!on) return;
     // Whoever came to put one thing up is done when it stands. Only a row of walls, or going round the yard, ends here.
     const done = (!fresh && !guest) || last;
-    root.innerHTML = "<header><h2>" + glyph("wall") + (guest ? "Где ему жить?" : fresh ? "Стройка" : "Переставить вещи") + "</h2><p></p>" + (done ? tool("done", glyph("check"), "Готово", "gold") : "") + '</header><div class="lens">' + tool("near", glyph("plus"), "Ближе") + tool("far", glyph("minus"), "Дальше") + "</div>" + (hand || picked ? tray() : "");
+    root.innerHTML = "<header><h2>" + glyph("wall") + (guest ? form(guest.folk, "Где ему жить?", "Где ей жить?") : fresh ? "Стройка" : "Переставить вещи") + "</h2><p></p>" + (done ? tool("done", glyph("check"), "Готово", "gold") : "") + '</header><div class="lens">' + tool("near", glyph("plus"), "Ближе") + tool("far", glyph("minus"), "Дальше") + "</div>" + (hand || picked ? tray() : "");
     hint();
   }
   // "Отмена": what stood goes back, something new was not paid for yet.

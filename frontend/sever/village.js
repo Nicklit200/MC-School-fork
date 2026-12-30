@@ -2,8 +2,9 @@
 // that. Rules and words without a screen, so that tests can cover them. All numbers of it are here.
 import { FOLK, ITEMS, LEVELS } from "./data.js";
 import { built, missing, nextLevel } from "./inventory.js";
-import { lives } from "./people.js";
+import { form, lives } from "./people.js";
 import { arrange, stow } from "./stock.js";
+import { beds, hers, kept, made as growing, ripe, starving, tend } from "./field.js";
 
 // ---------- the numbers ----------
 // A day of the settlement in seconds of play, the meals in it, and how much food one person needs for all of them. One unit
@@ -22,22 +23,25 @@ const POOR = 15, STEP = 20, FIRST = 60, LONG = 300, RECENT = 6;
 const OWN = 8, STRONG = 6, WON = 10, LIKED = 6;
 
 // ---------- what there is to eat ----------
-const MEATY = ["meat", "roast", "stew"], SOUPY = ["can", "corn", "gourd", "crackers", ...MEATY], FRUIT = ["berry", "apple"];
+const MEATY = ["meat", "roast", "stew", "egg"], SOUPY = ["can", "corn", "gourd", "crackers", "potato", "cabbage", ...MEATY], FRUIT = ["berry", "apple"];
 export const SWEET = ["jam", "choco"];
 // Raw meat they roast themselves.
 export const unitOf = (k) => (k === "meat" ? 3 : Math.max(1, Math.round((ITEMS[k]?.food || 0) / 10)));
 // Dishes of the stove and honey are for the hero alone.
 export const spared = (k) => !!ITEMS[k].buff || k === "honey";
 export const locked = (s, k) => !!s.village?.lock?.[k];
-// Cold out of the tin, or something one can look forward to.
-const tasty = (k) => MEATY.includes(k) || k === "jam" || k === "apple";
+// Cold out of the tin, or something one can look forward to. A potato they bake in the ashes.
+const tasty = (k) => MEATY.includes(k) || ["jam", "apple", "potato"].includes(k);
 // What he needs for bandages and for petrol they take last. LOCK: that they leave alone until he says something else.
 const LAST = { berry: 2, corn: 1 }, LOCK = { berry: 1 };
+// Corn of their own is there to be eaten.
+const last = (s, k) => (k === "corn" && s.built.some((b) => b.t === "field" && b.crop === k) ? 0 : LAST[k] || 0);
 // All food on the shelves, in the order in which they take it: what the hero gets the least from comes first. free: they may.
+// kept: so many of it stay there for the next sowing and for the hens, see field.js, and count for nothing.
 export function larder(s) {
   const all = {};
   for (const o of s.chest) if (o && ITEMS[o.k]?.food) all[o.k] = (all[o.k] || 0) + o.n;
-  return Object.entries(all).map(([k, n]) => ({ k, n, units: n * unitOf(k), free: !spared(k) && !locked(s, k) })).sort((a, b) => (LAST[a.k] || 0) - (LAST[b.k] || 0) || ITEMS[a.k].food - ITEMS[b.k].food);
+  return Object.entries(all).map(([k, n]) => { const own = Math.min(n, kept(s, k)); return { k, n, kept: own, units: (n - own) * unitOf(k), free: !spared(k) && !locked(s, k) }; }).sort((a, b) => last(s, a.k) - last(s, b.k) || ITEMS[a.k].food - ITEMS[b.k].food);
 }
 export const stock = (s) => larder(s).reduce((a, o) => a + (o.free ? o.units : 0), 0);
 function cut(s, k, n) {
@@ -51,12 +55,14 @@ function cut(s, k, n) {
 }
 
 // ---------- what they make themselves ----------
-// Fields and hens come here later: { id, name, what: which food, day: how many pieces a day, runs(s) }. All the rest, the
-// numbers in the window as well, follows from this list.
-export const PRODUCE = [];
-export const madeOf = (s, list = PRODUCE) => list.filter((p) => p.runs(s)).map((p) => ({ id: p.id, name: p.name, what: p.what, units: Math.round(p.day * unitOf(p.what)) }));
+// What brings the same every day: { id, name, what: which food, day: how many pieces a day, runs(s) }. What has a life of its
+// own, like the beds and the hens: list(s, speed): who makes how much, tend(s, speed): moves it on and says what has come to
+// the shelves. All the rest, the numbers in the window as well, follows from this list.
+export const PRODUCE = [{ id: "farm", list: (s, speed) => growing(s, speed), tend: (s, speed) => tend(s, speed) }];
+export const madeOf = (s, list = PRODUCE) => list.flatMap((p) => (p.list ? p.list(s, pace(s)) : p.runs(s) ? [{ id: p.id, name: p.name, what: p.what, n: 1, units: Math.round(p.day * unitOf(p.what)) }] : []));
 function grow(s, v, times, list) {
   for (const p of list) {
+    if (p.tend) continue;
     if (!p.runs(s)) { delete v.grown[p.id]; continue; }
     // What finds no room stays where it grows, one day of it.
     const n = Math.min(p.day, (v.grown[p.id] || 0) + (p.day * times) / TIMES), whole = Math.floor(n + 1e-6);
@@ -68,17 +74,18 @@ function grow(s, v, times, list) {
 // need: units for one person and a whole day. parts: what goes in, each [what fits, which share of it]. good: how good it is.
 export const DISHES = {
   soup: { name: "Похлёбка", note: "Из того, что есть", need: 16, good: 3, parts: [[SOUPY, 1]] },
-  dinner: { name: "Сытный обед", note: "Мясо или тушёнка и ещё один вид", need: 16, good: 3, parts: [[MEATY, 0.5], [SOUPY, 0.5]] },
+  dinner: { name: "Сытный обед", note: "Мясо, тушёнка или яйца и ещё один вид", need: 16, good: 3, parts: [[MEATY, 0.5], [SOUPY, 0.5]] },
   feast: { name: "Пир", note: "Три вида еды и сладкое", need: 30, good: 4, parts: [[SWEET, 0.2], [MEATY, 0.27], [[...SOUPY, ...FRUIT], 0.27], [[...SOUPY, ...FRUIT], 0.26]] },
 };
-const LACK = { [SWEET]: "сладкого", [MEATY]: "мяса или тушёнки" };
+const LACK = { [SWEET]: "сладкого", [MEATY]: "мяса, тушёнки или яиц" };
 // What would go into it for everybody who lives here now: list of [what, how many], or lack: what is missing, in words and in
 // the same numbers as on the plate. What was in the pot the last time comes last, so that every day tastes different as long
 // as there is a choice.
-export function recipe(s, id) {
+// meals: for so many of them, a whole day if nothing else is said.
+export function recipe(s, id, meals = TIMES) {
   const { need, parts } = DISHES[id], heads = Math.max(1, souls(s).length), all = larder(s).filter((o) => o.free), old = s.village?.late || [], list = [];
   for (const [fits, share] of parts) {
-    const units = heads * need * share, much = (k) => Math.max(1, Math.round(units / unitOf(k))), left = all.filter((v) => fits.includes(v.k) && v.units && !list.some(([k]) => k === v.k));
+    const units = (heads * need * share * meals) / TIMES, much = (k) => Math.max(1, Math.round(units / unitOf(k))), left = all.filter((v) => fits.includes(v.k) && v.units && !list.some(([k]) => k === v.k));
     const o = left.filter((v) => v.units >= much(v.k) * unitOf(v.k)).sort((a, b) => old.includes(a.k) - old.includes(b.k))[0];
     // No kind of food is enough for all of them alone: then there is a little of several in it.
     const mix = o ? [[o.k, much(o.k)]] : blend(left, units);
@@ -98,24 +105,28 @@ function blend(all, units) {
 // So many meals can be ready in it: two days of them.
 export const HOLDS = TIMES * 2;
 export const roomy = (s) => (s.village?.pot.length || 0) + TIMES <= HOLDS;
-// Cooks for a day. Returns how much food went in, or nothing.
-export function cook(s, id) {
+// Cooks for a day, or for so many meals. Returns how much food went in, or nothing.
+export function cook(s, id, meals = TIMES) {
   const v = s.village;
   if (!v || s.zone || !DISHES[id] || !built(s, "pot") || !roomy(s)) return 0;
-  const { list } = recipe(s, id);
+  const { list } = recipe(s, id, meals);
   if (!list.length) return 0;
   for (const [k, n] of list) cut(s, k, n);
   arrange(s);
   const kinds = list.map(([k]) => k);
   v.late = kinds;
-  for (let i = 0; i < TIMES; i++) v.pot.push([id, ...kinds]);
+  for (let i = 0; i < meals; i++) v.pot.push([id, ...kinds]);
   return list.reduce((a, [k, n]) => a + n * unitOf(k), 0);
 }
 // Every day by itself: what he has chosen, and when there is not enough for that, something simpler.
 const next = (s) => (s.village.auto && built(s, "pot") ? Object.keys(DISHES).slice(0, Object.keys(DISHES).indexOf(s.village.auto) + 1).reverse().find((id) => !recipe(s, id).lack) || "" : "");
 function kettle(s, v) {
-  const id = v.pot.length ? "" : next(s);
-  return id ? cook(s, id) : 0;
+  if (!v.auto || !built(s, "pot") || v.pot.length) return 0;
+  const id = next(s);
+  if (id) return cook(s, id);
+  // Not enough for the whole day: then for two meals, or for one.
+  for (let i = TIMES - 1; i; i--) { const n = cook(s, Object.keys(DISHES)[0], i); if (n) return n; }
+  return 0;
 }
 
 // ---------- who lives here, and since when they eat ----------
@@ -142,9 +153,9 @@ function meal(s, v, out) {
     // than they need, a tin is a tin. The next time they take less.
     const need = whole - v.over, plate = {}, tired = v.same[1] > 1 ? v.same[0] : "";
     let got = 0;
-    for (const { k, n } of larder(s).filter((o) => o.free).sort((a, b) => (a.k === tired) - (b.k === tired))) {
+    for (const { k, n, kept: own } of larder(s).filter((o) => o.free && o.n > o.kept).sort((a, b) => (a.k === tired) - (b.k === tired))) {
       if (got >= need) break;
-      const m = Math.min(n, Math.ceil((need - got) / unitOf(k)));
+      const m = Math.min(n - own, Math.ceil((need - got) / unitOf(k)));
       cut(s, k, m);
       plate[k] = m * unitOf(k);
       got += plate[k];
@@ -202,8 +213,11 @@ export const pace = (s) => (s.village && !idle(s) && spirit(s) >= GLAD ? SWIFT :
 // deserve the name, what was hot, whether this is the very first time.
 export function live(s, list = PRODUCE) {
   if (s.zone) return null;
+  // The beds and the hens do not wait for somebody to live here. grown: what has come from there to the shelves by itself.
+  const grown = {};
+  for (const p of list) for (const [k, n] of Object.entries(p.tend?.(s, pace(s)) || {})) grown[k] = (grown[k] || 0) + n;
   if (!souls(s).length) { delete s.village; return null; }
-  const first = !s.village, v = s.village || begin(s), out = { ate: 0, meals: 0, fed: 0, hot: "", first }, was = v.hungry, back = v.go !== s.trips;
+  const first = !s.village, v = s.village || begin(s), out = { ate: 0, meals: 0, fed: 0, hot: "", grown, first }, was = v.hungry, back = v.go !== s.trips;
   let due = Math.max(0, Math.floor((s.time - v.t) / MEAL));
   v.t += due * MEAL;
   if (due) grow(s, v, due, list);
@@ -242,6 +256,8 @@ const num = (n, one, few, many) => n + " " + (n % 10 === 1 && n % 100 !== 11 ? o
 export const lasting = ({ days, tone }) => (tone === "none" ? "пусто" : days === Infinity ? "всегда хватит" : days < 1 ? "меньше дня" : "на " + num(Math.min(99, Math.floor(days)), "день", "дня", "дней"));
 // For the card that tells what was going on at home meanwhile.
 export const TOWN = "Посёлок";
+const bill = (list) => Object.entries(list).map(([k, n]) => ITEMS[k].name.toLowerCase() + ", " + n).join("; ");
+export const harvest = (out) => (Object.keys(out?.grown || {}).length ? ["Урожай", bill(out.grown)] : null);
 export const report = (s, out) => (!out?.meals ? null : [TOWN, (out.ate ? "съели " + out.ate + " еды" : out.hot ? "ели из котла" : "есть было нечего") + (stock(s) ? ", осталось " + stock(s) : out.ate ? ", и на складе больше ничего нет" : "")]);
 
 // ---------- in words ----------
@@ -251,6 +267,7 @@ export const TASTE = {
   carpenter: { kinds: ["jam"], of: "варенья", it: "варенье", to: "Егору", whom: "Егора" },
   smelter: { kinds: ["meat", "roast"], of: "мяса", it: "мясо", to: "Тимуру", whom: "Тимура" },
   mechanic: { kinds: ["choco"], of: "шоколада", it: "шоколад", to: "Михалычу", whom: "Михалыча" },
+  farmer: { kinds: ["apple"], of: "яблок", it: "яблоки", to: "Галине", whom: "Галины" },
 };
 const eaten = (s, kinds) => s.village.log.some(([, ...list]) => list.some((k) => kinds.includes(k)));
 // What he would like now, in a few words.
@@ -261,19 +278,25 @@ export function wish(s, k) {
   if (!v) return "";
   if (t && !eaten(s, t.kinds)) return "Хочет " + t.of;
   if (!v.pot.length && !v.auto) return built(s, "pot") ? "Хочет горячего" : "Хочет горячего, а котла нет";
-  return moodOf(s, k) >= GLAD ? "Всем доволен" : "Хочет чего-нибудь нового";
+  return moodOf(s, k) >= GLAD ? form(k, "Всем доволен", "Всем довольна") : "Хочет чего-нибудь нового";
 }
-const SOURCE = { meat: "Дичь в Сосновом бору", stew: "Погреб на ферме, магазины", jam: "Погреба, кухни, магазины", choco: "Магазины и шкафчики" };
+const SOURCE = { meat: "Дичь в Сосновом бору", stew: "Погреб на ферме, магазины", jam: "Погреба, кухни, магазины", choco: "Магазины и шкафчики", apple: "Сад на Тихой ферме" };
 // Three things that would make them happier now, the most important one first: [id, what, how, where a tap leads].
 export function advice(s) {
   const st = status(s), v = s.village, list = [], people = souls(s), pot = built(s, "pot"), open = larder(s), free = open.filter((o) => o.free), shut = open.filter((o) => locked(s, o.k) && !spared(o.k)), add = (...a) => list.push(a);
   if (!st) return list;
+  // What is ripe and finds no place: a shelf is all that is missing.
+  if (beds(s).some((b) => b.left !== undefined)) add("shelf", "Поставить ещё полку", "На складе нет места, урожай ждёт на грядках", "");
   if (st.tone && shut.length) add("unlock", "Снять замок с еды", "Закрыто: " + shut.map((o) => ITEMS[o.k].name.toLowerCase()).slice(0, 2).join(", "), "");
   if (st.tone) add("food", "Привезти еды", s.count["zone:4"] ? "Больше всего её на Тихой ферме и в городке" : "Дичь в Сосновом бору, консервы в ящиках", "");
+  // What only waits for his hand.
+  if (!hers(s) && beds(s).some(ripe)) add("reap", "Собрать урожай", "На грядках всё созрело", "");
+  if (beds(s).some((b) => !b.crop && !(hers(s) && b.was))) add("sow", "Посеять на грядке", "Одна картофелина или один кочан на семена", "field");
+  if (starving(s)) add("feed", "Привезти кукурузу", "Курам нечего клевать, яиц не будет", "");
   if (!pot) add("pot", "Построить общий котёл", "Горячее любят все, и еды уходит меньше", "craft:pot");
   else if (!v.auto && v.pot.length < 2 && Object.keys(DISHES).some((id) => !recipe(s, id).lack)) add("cook", v.pot.length ? "Сварить ещё" : "Сварить обед", "Или включить «Готовить каждый день»", "pot");
   const raw = people.find((k) => !housed(s, k));
-  if (raw) add("house", "Дать " + (TASTE[raw]?.to || FOLK[raw].name) + " достроить дом", "Ещё пара минут, он строит сам", "");
+  if (raw) add("house", "Дать " + (TASTE[raw]?.to || FOLK[raw].name) + " достроить дом", "Ещё пара минут, " + form(raw, "он строит сам", "она строит сама"), "");
   if (!st.tone && free.length === 1) add("mix", "Привезти другую еду", "Одно и то же три раза подряд надоедает", "");
   for (const k of people) { const t = TASTE[k]; if (t && !eaten(s, t.kinds) && !open.some((o) => t.kinds.includes(o.k))) add("taste:" + k, "Привезти " + t.it, "Для " + t.whom + ". " + SOURCE[t.kinds[0]], ""); }
   if (pot && !free.some((o) => SWEET.includes(o.k))) add("sweet", "Привезти сладкое", "Шоколад или варенье: без них не бывает пира", "");
@@ -287,13 +310,13 @@ export function advice(s) {
 }
 // What they say over their heads. eats: the first one of them has moved in, hungry: nothing to eat for a day.
 export const WORDS = {
-  eats: { gunsmith: "Паёк возьму с твоей полки. Лишнего не съем.", carpenter: "Поем с твоих полок, ладно? Я немного.", smelter: "Еду беру с полки. Печь без дров не горит.", mechanic: "Мотору бензин, а мне паёк. Возьму с полки." },
-  low: { gunsmith: "Припасов совсем мало.", carpenter: "Полки с едой пустеют.", smelter: "Еда кончается. Считал дважды.", mechanic: "Бак почти пустой. Я про еду." },
-  hungry: { gunsmith: "Есть охота... Руки не слушаются.", carpenter: "Есть охота... Топор тяжёлый стал.", smelter: "Есть охота... Какая тут печь.", mechanic: "Есть охота... Мотор мой заглох." },
-  soup: { gunsmith: "Горячее. Почти забыл, как это.", carpenter: "Ох, хорошо! Спасибо за котёл.", smelter: "Градусов восемьдесят. В самый раз.", mechanic: "Густая. Как хорошее масло." },
-  dinner: { gunsmith: "Вот это паёк. Сытно.", carpenter: "Добавки можно?", smelter: "Мясо. Теперь до вечера хватит.", mechanic: "Полный бак! Хоть сейчас в гору." },
-  feast: { gunsmith: "Как в мирное время. Спасибо.", carpenter: "Вот это пир! Спеть, что ли?", smelter: "Сладкое? Я сейчас улыбнусь.", mechanic: "Песня, а не обед!" },
-  back: { gunsmith: "Еда. Теперь за работу.", carpenter: "Поели, и жить можно. За дело!", smelter: "Сыт. Разжигаю печь.", mechanic: "Заправился. Поехали!" },
+  eats: { gunsmith: "Паёк возьму с твоей полки. Лишнего не съем.", carpenter: "Поем с твоих полок, ладно? Я немного.", smelter: "Еду беру с полки. Печь без дров не горит.", mechanic: "Мотору бензин, а мне паёк. Возьму с полки.", farmer: "Кормить буду я. Продукты беру с полки." },
+  low: { gunsmith: "Припасов совсем мало.", carpenter: "Полки с едой пустеют.", smelter: "Еда кончается. Считал дважды.", mechanic: "Бак почти пустой. Я про еду.", farmer: "Еды на пару дней. Чем кормить буду?" },
+  hungry: { gunsmith: "Есть охота... Руки не слушаются.", carpenter: "Есть охота... Топор тяжёлый стал.", smelter: "Есть охота... Какая тут печь.", mechanic: "Есть охота... Мотор мой заглох.", farmer: "Есть охота... Кастрюля пустая, стыд какой." },
+  soup: { gunsmith: "Горячее. Почти забыл, как это.", carpenter: "Ох, хорошо! Спасибо за котёл.", smelter: "Градусов восемьдесят. В самый раз.", mechanic: "Густая. Как хорошее масло.", farmer: "Ешьте, пока горячее. Добавка есть." },
+  dinner: { gunsmith: "Вот это паёк. Сытно.", carpenter: "Добавки можно?", smelter: "Мясо. Теперь до вечера хватит.", mechanic: "Полный бак! Хоть сейчас в гору.", farmer: "Вот это обед. Чтоб тарелки блестели!" },
+  feast: { gunsmith: "Как в мирное время. Спасибо.", carpenter: "Вот это пир! Спеть, что ли?", smelter: "Сладкое? Я сейчас улыбнусь.", mechanic: "Песня, а не обед!", farmer: "Кто не доест, тот курица." },
+  back: { gunsmith: "Еда. Теперь за работу.", carpenter: "Поели, и жить можно. За дело!", smelter: "Сыт. Разжигаю печь.", mechanic: "Заправился. Поехали!", farmer: "Накормлены? Тогда по местам, цыплятки." },
 };
 export const word = (id, k) => WORDS[id]?.[k] || "";
 

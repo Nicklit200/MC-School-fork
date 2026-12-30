@@ -141,6 +141,15 @@ describe('Sever inventory', () => {
     expect([s.folk, s.follow, s.prints, inv.levelOf(s, 'gunbench')]).toEqual([{}, null, [], 1])
   })
 
+  it('tells an old game once what has become of the pickup in the yard, and a new one nothing', () => {
+    const { autos, ...old } = inv.fresh()
+    expect(autos).toBe(1)
+    const s = inv.restore(JSON.stringify({ ...old, trips: 3 }), null)
+    expect([s.news?.car, s.autos]).toEqual([true, 1])
+    expect(inv.restore(JSON.stringify({ ...inv.fresh(), trips: 3 }), null).news?.car).toBeUndefined()
+    expect(inv.restore(JSON.stringify(old), null).news?.car, 'he has never been away').toBeUndefined()
+  })
+
   it('keeps what an older furnace was melting', () => {
     const old = { ...inv.fresh(), built: [{ t: 'furnace', x: 0, z: 0, rot: 0, line: [{ k: 'ingot', n: 1, left: 0 }, { k: 'ingot', n: 1, left: 5 }, { k: 'steel', n: 1, left: 14 }] }] }
     const s = inv.restore(JSON.stringify(old), null)

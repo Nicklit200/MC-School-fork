@@ -42,7 +42,7 @@ vi.mock('three', async (load) => {
   return { ...real, WebGLRenderer, TextureLoader }
 })
 
-const DT = 1 / 20, HOMES: Record<string, [number, number]> = { carpenter: [-12, 8], smelter: [-13, 2], gunsmith: [-6, 14], mechanic: [4, 15] }, ALL = Object.keys(FOLK)
+const DT = 1 / 20, HOMES: Record<string, [number, number]> = { carpenter: [-12, 8], smelter: [-13, 2], gunsmith: [-6, 14], mechanic: [4, 15], farmer: [-8, -8] }, ALL = Object.keys(FOLK)
 const POT = { t: 'pot', x: 0.5, z: 7, rot: 0 }
 
 describe('Sever settlement in the game', () => {
@@ -204,7 +204,7 @@ describe('Sever settlement in the game', () => {
     delete s.count['once:food']
     yard(['carpenter'], { can: 2 }, [], [-1.4, -4.6])
     const heard: string[] = []
-    for (let i = 0; i < 60 && heard.length < 2; i++) run(6, () => { const c = $('#chatter'), t = c && !c.hidden ? plain(c.querySelector('p > span')!.textContent) : ''; if ([village.WORDS.eats.carpenter, village.WORDS.low.carpenter].includes(t) && !heard.includes(t)) heard.push(t) })
+    for (let i = 0; i < 160 && heard.length < 2; i++) run(6, () => { const c = $('#chatter'), t = c && !c.hidden ? plain(c.querySelector('p > span')!.textContent) : ''; if ([village.WORDS.eats.carpenter, village.WORDS.low.carpenter].includes(t) && !heard.includes(t)) heard.push(t) })
     expect(heard).toEqual([village.WORDS.eats.carpenter, village.WORDS.low.carpenter])
     // As long as he is far away from everybody nothing of it is lost: they wait for him, however long it takes.
     delete s.count['once:food']
@@ -216,7 +216,7 @@ describe('Sever settlement in the game', () => {
     expect(s.count['once:food'], 'nobody has said it').toBeUndefined()
     Object.assign(s, near)
     const late: string[] = []
-    for (let i = 0; i < 60 && !late.length; i++) run(6, () => { const c = $('#chatter'), t = c && !c.hidden ? plain(c.querySelector('p > span')!.textContent) : ''; if ([village.WORDS.eats.carpenter, village.WORDS.low.carpenter].includes(t)) late.push(t) })
+    for (let i = 0; i < 160 && !late.length; i++) run(6, () => { const c = $('#chatter'), t = c && !c.hidden ? plain(c.querySelector('p > span')!.textContent) : ''; if ([village.WORDS.eats.carpenter, village.WORDS.low.carpenter].includes(t)) late.push(t) })
     expect(late[0]).toBe(village.WORDS.eats.carpenter)
   }, 60000)
 

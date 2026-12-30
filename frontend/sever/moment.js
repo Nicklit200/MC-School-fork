@@ -39,7 +39,8 @@ export function along(list, far) {
 // From where he can come running at the hero: out of the fog or from behind a tree, over free ground, out of the hero's back
 // and never past the man. The last metres are straight, he jumps there. Returns the way, or the best there is.
 export function lane(world, s, m, taken = [], aspect = innerWidth / innerHeight) {
-  const l = s.l || 0, man = Math.atan2(m.x - s.x, m.z - s.z), open = (x, z) => Math.max(Math.abs(x), Math.abs(z)) < world.edge - 0.4 && !world.blocked(x, z, 0.3, null, l), at = (a, d) => ({ x: s.x + Math.sin(a) * d, z: s.z + Math.cos(a) * d });
+  // Out of a house only when they stand in it themselves.
+  const l = s.l || 0, man = Math.atan2(m.x - s.x, m.z - s.z), indoors = world.inHouse?.(s.x, s.z, l), open = (x, z) => Math.max(Math.abs(x), Math.abs(z)) < world.edge - 0.4 && !world.blocked(x, z, 0.3, null, l) && (indoors || !world.inHouse?.(x, z, l)), at = (a, d) => ({ x: s.x + Math.sin(a) * d, z: s.z + Math.cos(a) * d });
   const list = [], worth = (a, hid, far) => 2.2 * Math.min(1, Math.abs(turned(a - man)) / 2.4) + (hid ? 2 : 0) - far * 0.05;
   for (let i = 0; i < 64; i++) {
     const a = (i / 64) * 2 * P;
@@ -146,13 +147,13 @@ export function createMoment(g) {
     g.shake(0.34);
     g.burst(x.x, 1.35, x.z, BLOOD, 40, 1.3, 0.062, w.way === "gun" ? { x: e.x * 2.6, z: e.z * 2.6 } : { x: to.z * 2.2, z: -to.x * 2.2 });
     if (w.way !== "gun") g.burst(x.x, 1.3, x.z, SPARK, 12, 1.7, 0.045);
-    g.play(w.way === "saw" ? "rip" : w.way === "gun" ? "hit" : "hew");
+    g.play(w.way === "saw" ? "rip" : w.way === "gun" ? "hit" : w.way === "thrust" ? "stab" : "hew");
   }
   // The one who has been freed: he sees him first, and is past the hero before anybody can turn round.
   function saviour(dt) {
     const { t, m, hit, list, dash, seen, f, at } = on, w = arm(m), go = hit - 0.07 - dash, u = Math.max(0, Math.min(1, (t - go) / dash)), x = at(MEET, 0), all = long(list);
     m.idle = (m.idle || 0) + dt;
-    if (once("seen", seen)) { g.cry.shout(m, w.save, hit - LEAP - seen + 0.04); g.play("attack", 0.9); }
+    if (once("seen", seen)) { g.cry.shout(m, w.save, Math.max(1.3, hit + 0.5 - seen)); g.play("attack", 0.9); }
     const runs = u > 0 && u < 1, p = along(list, all * (w.way === "gun" ? ease(u) : u ** 1.35));
     if (u > 0 && t < hit + 0.5) Object.assign(m, { x: p.x, z: p.z });
     m.phase += runs ? (dt / dash) * all * 2.5 : 0;
@@ -166,7 +167,7 @@ export function createMoment(g) {
     // His weapon: the motor catches at once and dies away afterwards, the gun fires while that one is in the air.
     const long2 = w.way === "saw" ? 0.62 : 0.95, act = w.way === "gun" ? 0 : Math.max(0, Math.min(1, 0.5 + (t - hit) / long2));
     if (w.way === "saw") { motor(m, g, dt, t < seen + 0.05 || t > hit + 0.95 ? 0 : t > hit + 0.3 ? 1 : 2); if (t > hit - 0.1 && t < hit + 0.2) w.bit = 0.12; }
-    if (w.way === "cleave" && once("heave", hit - 0.4)) g.play("heave");
+    if ((w.way === "cleave" || w.way === "thrust") && once("heave", hit - 0.4)) g.play("heave");
     if (w.way === "gun") {
       while (on.shots < 6 && t >= hit - 0.1 + on.shots * 0.045) {
         const q = on.shots++, c = f.g.position;
