@@ -10,6 +10,7 @@ import { PARTS, needs } from "./cycle.js";
 import { PARKED, covers, driveOf, park, partsOf, berthOf } from "./bay.js";
 import * as hall from "./carbay.js";
 import { SET } from "./wheels.js";
+import { hers, ripe, yieldOf } from "./field.js";
 
 const Q = Math.PI / 2, low = (t) => t[0].toLowerCase() + t.slice(1);
 const RUBBLE = { wall: "Обломки стены", loop: "Обломки бойницы", gate: "Обломки ворот" }, FIXED = { well: "Колодец", truck: "«Гром»" };
@@ -215,6 +216,8 @@ export function scrap(world, s, o) {
   if (much) return "На складе слишком много вещей: освободите мест " + much;
   const i = s.built.indexOf(b), back = refund(b), q = b.t === "mine" && s.income.mine;
   if (b.t === "coop" && b.eggs) back.egg = b.eggs;
+  // What stands on a bed is his as well: the harvest, or the one he has sown.
+  if (b.t === "field" && b.crop) back[b.crop] = (back[b.crop] || 0) + (b.left ?? (ripe(b) ? yieldOf(b.crop, !hers(s)) : 1));
   // What still waits in the cart is his.
   for (let j = 0; j < (q ? q.wait : 0); j++) { const k = ORES[(q.n + j) % ORES.length]; back[k] = (back[k] || 0) + 1; }
   s.built.splice(i, 1);

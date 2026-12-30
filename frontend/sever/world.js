@@ -425,6 +425,9 @@ export function createWorld(scene, s, arrive) {
   const wind = { value: 0 }, land = place ? null : ground(root, zone, mood, patches, wind), thin = mist(place?.root || root, edge, scene.fog?.color || new T.Color(mood.fog), wind);
   const blocked = (x, z, r, skip, l = 0) => objects.some((o) => o.l === l && o !== skip && !(skip === "hero" && o.t === "gate") && !(skip === "any" && FORT.includes(o.t)) && (o.parts ? o.parts.some((p) => Math.abs(p.x - x) < p.hw + r && Math.abs(p.z - z) < p.hd + r) : o.turned ? leans(o, x, z, r) : o.hw ? Math.abs(o.x - x) < o.hw + r && Math.abs(o.z - z) < o.hd + r : o.r && Math.hypot(o.x - x, o.z - z) < o.r * o.size + r)) || (place ? !!place.hits(x, z, r, skip, l) : walls.some((w) => Math.abs(w.x - x) < w.hw + r && Math.abs(w.z - z) < w.hd + r));
 
+  // What it is that stands there, or nothing: the same question, but he wants to know its name.
+  const meets = (x, z, r, skip, l = 0) => objects.find((o) => o.l === l && o !== skip && (o.parts ? o.parts.some((p) => Math.abs(p.x - x) < p.hw + r && Math.abs(p.z - z) < p.hd + r) : o.turned ? leans(o, x, z, r) : o.hw ? Math.abs(o.x - x) < o.hw + r && Math.abs(o.z - z) < o.hd + r : o.r && Math.hypot(o.x - x, o.z - z) < o.r * o.size + r)) || (place ? place.hits(x, z, r, skip, l) : blocked(x, z, r, skip, l) ? { wall: true } : null);
+
   // Path grid with half-unit cells.
   const half = place ? Math.ceil(edge + 2) : SIZE, N = half * 4, cell = (v) => Math.max(0, Math.min(N - 1, Math.floor((v + half) * 2))), pos = (i) => i / 2 - half + 0.25;
   // Gates are open for the hero only, so there are two grids. A third one, "any", knows none of the walls he put up.
@@ -569,7 +572,7 @@ export function createWorld(scene, s, arrive) {
     cars, roll,
     // The ways around a car are looked at again, where it was and where it is.
     parked(...at) { grids = {}; for (const p of at) routes[p.l || 0]?.forget(p, 3.4); },
-    house, root, objects, walls, spawns, mood, wind, lodge, blocked, between, joined, openings, outside: () => Math.max(...areas().sizes), set, mend, path: place ? (from, to, limit, who = "hero") => wayIn(from, to, who) : path, chase, ends, centre, add, free, start: spots[0], edge, place,
+    house, root, objects, walls, spawns, mood, wind, lodge, blocked, meets, between, joined, openings, outside: () => Math.max(...areas().sizes), set, mend, path: place ? (from, to, limit, who = "hero") => wayIn(from, to, who) : path, chase, ends, centre, add, free, start: spots[0], edge, place,
     // At home things come up again while he is there, but not before his eyes.
     sprout() {
       yard.forEach((q, i) => {

@@ -285,6 +285,8 @@ const SOURCE = { meat: "Дичь в Сосновом бору", stew: "Погр�
 export function advice(s) {
   const st = status(s), v = s.village, list = [], people = souls(s), pot = built(s, "pot"), open = larder(s), free = open.filter((o) => o.free), shut = open.filter((o) => locked(s, o.k) && !spared(o.k)), add = (...a) => list.push(a);
   if (!st) return list;
+  // What is ripe and finds no place: a shelf is all that is missing.
+  if (beds(s).some((b) => b.left !== undefined)) add("shelf", "Поставить ещё полку", "На складе нет места, урожай ждёт на грядках", "");
   if (st.tone && shut.length) add("unlock", "Снять замок с еды", "Закрыто: " + shut.map((o) => ITEMS[o.k].name.toLowerCase()).slice(0, 2).join(", "), "");
   if (st.tone) add("food", "Привезти еды", s.count["zone:4"] ? "Больше всего её на Тихой ферме и в городке" : "Дичь в Сосновом бору, консервы в ящиках", "");
   // What only waits for his hand.

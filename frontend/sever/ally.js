@@ -180,7 +180,11 @@ export function createAlly(g) {
     const n = m.way?.[0] || to, l = Math.max(0.01, gap(n, m)), x = m.x, z = m.z, v = Math.min(l, speed * dt);
     let dx = (n.x - m.x) / l, dz = (n.z - m.z) / l;
     const h = gap(m, s);
-    if (h < 0.85 && h > 0.01 && to !== s) { const k = (0.85 - h) * 1.8; dx += ((m.x - s.x) / h) * k; dz += ((m.z - s.z) / h) * k; const q = Math.max(1, Math.hypot(dx, dz)); dx /= q; dz /= q; }
+    // Between the hero and a door frame that would push him back again and again: if he gets no further he slips past him.
+    const last = (m.probe ||= { x: m.x, z: m.z, t: 1, thin: 0 });
+    last.thin -= dt;
+    if ((last.t -= dt) < 0) { if (gap(last, m) < 0.5 && !aside) last.thin = 1.5; Object.assign(last, { x: m.x, z: m.z, t: 1 }); }
+    if (last.thin <= 0 && h < 0.85 && h > 0.01 && to !== s) { const k = (0.85 - h) * 1.8; dx += ((m.x - s.x) / h) * k; dz += ((m.z - s.z) / h) * k; const q = Math.max(1, Math.hypot(dx, dz)); dx /= q; dz /= q; }
     g.slide(m, dx * v, dz * v, 0.24, "hero");
     g.world.place?.step(m);
     m.phase += dt * speed * 2.6;

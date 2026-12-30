@@ -406,6 +406,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
   #me { left: var(--el); top: calc(var(--k) * 9); }
   #quest { top: calc(var(--k) * 60); max-width: calc(250px + var(--sl)); padding-left: calc(var(--el) + var(--sl)); padding-right: 1.6em; }
   #tip { bottom: calc(var(--eb) + var(--k) * 56); }
+  /* A message stands above the line of the hand button and not on it. */
+  #toast { bottom: calc(var(--eb) + var(--k) * 84); }
   #overlay { padding: max(10px, var(--st)) max(66px, calc(var(--sr) + 30px)) max(10px, calc(var(--sb) * 0.7)) max(24px, calc(var(--sl) + 6px)); }
   .list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .list button { font-size: 0.86em; overflow-wrap: anywhere; hyphens: auto; }

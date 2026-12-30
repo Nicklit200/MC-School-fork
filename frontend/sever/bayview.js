@@ -13,13 +13,13 @@ export const EXTRA = ["trunk", "grom"];
 // The five things that make a motorcycle of it. The rest is material like everywhere.
 export const FIVE = ["frame", "block", "gastank", "tyre", "battery"];
 const GROM = "«Гром»";
-// What it takes to make the car run again, and where each of it lies. Nobody can find it yet: the far places bring it.
-export const WHOLE = [["Двигатель", "Грузовое депо"], ["Радиатор", "Тихая ферма"], ["Четыре колеса", "Пустой городок, автосервис"], ["Коробка передач", "Пустой городок, гаражи"], ["Бензонасос", "Старая больница"]];
+// What it takes to make the car run again. None of it can be found yet, so nobody is sent anywhere for it.
+export const WHOLE = ["Двигатель", "Радиатор", "Четыре колеса", "Коробка передач", "Бензонасос"];
 const card = (k, name, on, { ready, done, lock }, art) => '<button data-op="recipe:' + k + '" class="card' + (on ? " on" : "") + (ready || done ? " ready" : "") + '">' + art(k) + "<span>" + name + "</span>" + (ready || done ? "<em>" + glyph("check") + "</em>" : "") + (lock ? "<u>" + glyph("lock") + "<b>" + lock + "</b></u>" : "") + "</button>";
 // before: the cards of everything else that is made here.
 export const cards = (s, recipe, art, before) => card("trunk", TRUNK.name, recipe === "trunk", { ready: canTrunk(s), done: hasTrunk(s) }, art) + before + grom(s, recipe, art);
 // The card of the car alone: all there is to see in its own room.
-export const grom = (s, recipe, art) => card("grom", GROM, recipe === "grom", { done: !!homed(s) }, art);
+export const grom = (s, recipe, art) => card("grom", GROM, recipe === "grom", { lock: homed(s) ? "Позже" : "" }, art);
 // How many of them he can make now, for the number on top.
 export const ready = (s) => +canTrunk(s);
 
@@ -29,7 +29,7 @@ export function plan(s, recipe, { art, btn, mats, answer, part }) {
   if (recipe === "grom") {
     const home = homed(s), room = hallOf(s);
     return '<section class="plan make grom"><div class="blue">' + art("grom") + "<h2>" + GROM + "</h2><small>" + (home ? "стоит в автобоксе" : room ? "закатите его в автобокс" : "ржавеет во дворе") + "</small></div>" +
-      '<ul class="needs parts">' + WHOLE.map(([name, where]) => "<li>" + glyph("lock") + "<b>" + name + "</b><span>" + where + "</span></li>").join("") + '</ul><p class="note">' + (home ? "Детали появятся вместе с дальними местами." : room ? "Толкайте его к воротам: держите кнопку руки и ведите." : "Сначала автобокс: его строят в окне «Стройка». Детали появятся вместе с дальними местами.") + "</p></section>";
+      '<ul class="needs parts">' + WHOLE.map((name) => "<li>" + glyph("lock") + "<b>" + name + "</b><span>узнаете позже</span></li>").join("") + '</ul><p class="note">' + (home ? "Починка откроется позже, деталей пока нигде нет." : room ? "Толкайте его к воротам: держите кнопку руки и ведите." : "Сначала автобокс: его строят в окне «Стройка». Детали появятся вместе с дальними местами.") + "</p></section>";
   }
   if (recipe === "trunk") {
     const no = trunkNo(s), done = hasTrunk(s);

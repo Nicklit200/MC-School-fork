@@ -254,7 +254,7 @@ export const BUILDS = {
   // Everybody who lives here eats out of it, see village.js.
   pot: { name: "Общий котёл", cost: { ingot: 3, log: 6, stone: 6 }, note: "Горячая еда для всех, кто живёт у вас, и длинный стол со скамьями. Горячему все рады, и продуктов уходит меньше.", once: true, at: "bench" },
   // Food of his own, see field.js. most: so many of them. What grows there he chooses at the bed itself.
-  field: { name: "Грядка", cost: { plank: 4, stone: 4 }, note: "Картошка, капуста, кукуруза или тыква: одна штука на семена. Созревает за день, с Галиной урожай вдвое больше. До четырёх грядок.", most: 4 },
+  field: { name: "Грядка", cost: { plank: 4, stone: 4 }, note: "Картошка, капуста, кукуруза или тыква: одна штука на семена. Созревает за день, с фермером урожай вдвое больше. До четырёх грядок.", most: 4 },
   coop: { name: "Курятник", cost: { plank: 10, nails: 8, cloth: 2, corn: 4 }, note: "Пять кур придут на кукурузу. Несут яйца, пока им есть что клевать: две кукурузы в день.", once: true },
   radio: { name: "Радиостанция", cost: { chip: 3, ingot: 4, bolts: 4, tape: 2 }, note: "Передайте координаты спасателям.", once: true, at: "bench" },
 };

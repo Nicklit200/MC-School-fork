@@ -83,6 +83,8 @@ export function createKinds(g) {
   // Somebody or something reaches the hero. In the middle of a roll it does not. Returns whether it has.
   function reach(n, from) {
     if (g.safe) { g.dodged(); return false; }
+    // Whoever sits in a car is hit only when it has been beaten open: it takes this for him.
+    if (g.hides) { g.dent(); return false; }
     g.damage(n, from);
     return true;
   }
@@ -120,6 +122,8 @@ export function createKinds(g) {
     if (m && !m.down && !m.out && scorched <= 0 && pools.some((p) => stands(p, m))) { scorched = K.beat * 2; g.hurtMate(m, K.burn); }
     if (burnt > 0 || g.safe || !pools.some((p) => stands(p, s))) return;
     burnt = K.beat;
+    // The car he sits in stands in it, and not he.
+    if (g.hides) return;
     g.play("sizzle", 0.8);
     g.damage(K.burn, "кислота плевуна");
   }
@@ -397,6 +401,8 @@ export function createKinds(g) {
 
   return {
     hurtAround,
+    // Rings that run out over the ground from a noise, or from what stands in the way. hue: their colour, longs: how long each.
+    ring(o, y, r, hue, longs = [0.6, 0.85, 1.1]) { for (const long of longs) waves.push({ hue, x: o.x, z: o.z, y, r, t: 0, long, own: 0.1 }); },
     // What he does now, or nothing: then he does what all of them do. A blow that has begun he finishes.
     act(f, dt, d, prey) {
       if (!DO[f.kind] || (f.act > 0 && !f.do && f.kind !== "riot")) return;

@@ -143,11 +143,12 @@ export const starving = (s) => { const b = coopOf(s); return !!b && b.feed < 1e-
 export const kept = (s, k) => +(!!CROPS[k] && beds(s).length > 0) + (k === "corn" && coopOf(s) ? FEED * 2 : 0);
 
 // ---------- in numbers ----------
+// A bed whose harvest finds no place on the shelves makes nothing.
 // Who makes how much, in units of food a day: [{ id, name, what, units, n }]. The corn of the hens is taken off already.
 export function made(s, speed = 1) {
   const she = hers(s), list = [];
   for (const k of Object.keys(CROPS)) {
-    const n = beds(s).filter((b) => b.crop === k && (she || !ripe(b))).length;
+    const n = beds(s).filter((b) => b.crop === k && b.left === undefined && (she || !ripe(b))).length;
     if (n) list.push({ id: k, name: ITEMS[k].name, what: k, n, units: Math.round(n * unit(k) * (she ? CROPS[k].day * speed : yieldOf(k, true) - 1)) });
   }
   if (coopOf(s) && !starving(s)) list.push({ id: "coop", name: "Куры", what: "egg", n: 1, units: Math.round(EGGS * unit("egg") * (she ? speed : HALF)) - FEED * unit("corn") });
@@ -168,7 +169,8 @@ export function label(s, b, speed = 1) {
   if (!b.crop) return b.flat ? "Грядку затоптали: посеять заново" : "Грядка: что посеять?";
   if (b.left !== undefined) return "Склад полон, на грядке ждёт " + low(b.crop) + ", " + b.left;
   if (ripe(b)) return hers(s) ? ITEMS[b.crop].name + " созрела, Галина соберёт" : "Собрать урожай: " + low(b.crop);
-  return ITEMS[b.crop].name + ": созреет через " + min(until(b, speed));
+  const rest = until(b, speed);
+  return ITEMS[b.crop].name + (rest < 50 ? " вот-вот созреет" : ": созреет через " + min(rest));
 }
 export const WHEN = min;
 

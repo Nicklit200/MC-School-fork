@@ -5,8 +5,11 @@ const { hypot, atan2, sin, cos, random } = Math;
 export const SEEK = 26, STAY = [5, 9];
 
 // foes: whoever can come. Whoever hunts him already has better things to do. now: the time of the game.
+// Returns all who have heard it.
 export function horn(foes, c, far, now) {
-  for (const f of foes) if (!f.alert && hypot(f.x - c.x, f.z - c.z) < far) f.lure = { c, until: now + SEEK, stay: STAY[0] + random() * (STAY[1] - STAY[0]), from: now + random() * 0.8, leave: 0, way: null, look: 0 };
+  const all = foes.filter((f) => !f.alert && hypot(f.x - c.x, f.z - c.z) < far);
+  for (const f of all) f.lure = { c, until: now + SEEK, stay: STAY[0] + random() * (STAY[1] - STAY[0]), from: now + random() * 0.8, leave: 0, way: null, look: 0 };
+  return all;
 }
 // The next step of somebody who goes to the noise: where to, or nothing when he stands there. hull: how far he is from it,
 // path: the ways of this place, strike: he lifts his arms.
