@@ -453,11 +453,11 @@ export function createCars(g) {
     c.cargo = key;
     if (c.heap) { c.heap.removeFromParent(); dispose(c.heap); }
     c.heap = new T.Group();
-    // What is long lies across, everything else stands before it in a row, not so near to the edge that it would hide it.
+    // What is long lies across the middle, where neither the lid nor the edge hides it, everything else stands in a row before it.
     const size = new T.Vector3(), mid = new T.Vector3(), b = new T.Box3(), few = [];
     let n = 0;
     for (const o of all) {
-      const long = ["weapon", "gun"].includes(ITEMS[o.k].slot), at = long ? [0, 0, 0.25] : [0.45 - (n % 4) * 0.3, 0, n++ > 3 ? 0.2 : -0.04], m = long || !tiny(o.k) ? item(o.k).mesh(c.heap) : null;
+      const long = ["weapon", "gun"].includes(ITEMS[o.k].slot), at = long ? [0, 0, 0.06] : [0.45 - (n % 4) * 0.3, 0, n++ > 3 ? 0.24 : -0.15], m = long || !tiny(o.k) ? item(o.k).mesh(c.heap) : null;
       if (!m || b.setFromObject(m).isEmpty()) { few.push([o, ...at]); continue; }
       if (long) m.rotation.set(P / 2, 0, 1.35, "YXZ");
       b.setFromObject(m).getSize(size);
