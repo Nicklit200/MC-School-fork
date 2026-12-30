@@ -43,7 +43,7 @@ describe('Sever guns without rounds', () => {
   })
 
   it('fire so often and break', () => {
-    expect(Object.fromEntries(GUNS.map((k) => [k, ITEMS[k].wear]))).toEqual({ zipgun: 8, pistol: 50, shotgun: 24, rifle: 45, crossbow: 35, smg: 180, minigun: 500 })
+    expect(Object.fromEntries(GUNS.map((k) => [k, ITEMS[k].wear]))).toEqual({ zipgun: 8, pistol: 50, shotgun: 24, rifle: 45, crossbow: 35, smg: 180, minigun: 500, carbine: 60 })
     expect([guns.wanted('pistol'), guns.wanted('rifle')]).toEqual(['Пистолет сломался. Нужен новый', 'Винтовка сломалась. Нужна новая'])
     expect([1, 2, 5, 11, 21, 34].map(guns.shots)).toEqual(['1 выстрел', '2 выстрела', '5 выстрелов', '11 выстрелов', '21 выстрел', '34 выстрела'])
     // Red below a fifth.
