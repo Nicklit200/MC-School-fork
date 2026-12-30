@@ -17,6 +17,8 @@ export function createCircuits(g) {
     // Who wants to tell him something as soon as he has a quiet moment at home.
     calling(since) { voice = all.filter((c) => c.calling(since))[0] || null; return !!voice; },
     call: () => voice?.call(),
+    // The picture leans over to the one he meets for the first time: who that is does not matter to circuit.js.
+    meet: (f) => under.meet(f), gaze: (eye) => under.gaze(eye), exit: () => here().exit(), mined: (...a) => under.mined(...a), crosses: (...a) => under.crosses(...a),
     // line: which of the two stories the mark belongs to.
     goal: (k, line) => (line === "city" ? mall : under).goal(k),
     step(dt) { for (const c of all) c.step(dt); },

@@ -24,6 +24,8 @@ export const PACKS = {
   // Out of the shop in the town they slip away while the siren howls: fewer of them, but the strong ones of the town. When the
   // second ones come it has fallen silent.
   town: [[[C, C, C], [Q]], [[C, O, C], [Q, Q]], [[O, B, C, C], [Q, C, Q]]],
+  // On the way out of the farm, see spent().
+  tired: [[[W, W, W], [R]], [[W, H, W], [R, R]], [[W, H, W, W], [R, R]]],
   // Who has been out before finds only a few of them.
   again: [[[W, W], [R]], [[W, W, W], [R]]],
 };
@@ -33,7 +35,10 @@ export const PACKS = {
 export const THEN = 3.5, RUSH = 1.6, FURY = 1.75;
 // How often he steps out of the red circle of a heavy one: he has fought for his life before.
 export const DODGE = 0.7;
-export const packsOf = (s, again) => PACKS[again ? "again" : s.zone === SPOT.shop.zone ? "town" : seasoned(s) ? "late" : s.zone > 1 ? "far" : "first"];
+// On the farm he has just held the combine for a minute and a half, and has little left in his hands: fewer come, and they
+// hit less hard.
+const spent = (s) => s.zone === SPOT.cab.zone;
+export const packsOf = (s, again) => PACKS[again ? "again" : s.zone === SPOT.shop.zone ? "town" : spent(s) ? "tired" : seasoned(s) ? "late" : s.zone > 1 ? "far" : "first"];
 // After which part of the way they come. The last ones stand before the path itself: they come LAST metres from it.
 export const MARKS = { 3: [0.2, 0.47, 2], 2: [0.34, 2] }, LAST = 11.5;
 // How many have come already when somebody has got so far, for a game that was saved before there were any.
@@ -78,7 +83,7 @@ export function createAlly(g) {
   // How far on the hero is: 0 in the wood, 1 further away, 2 well armed. might: how much harder his companion strikes then,
   // weak: how much more of a blow he feels (on the first way out he is still weak: he has been in there for days), fury: how
   // much harder the others hit.
-  const GRADE = { might: [1, 1.35, 1.9], weak: [1.25, 1, 0.75], fury: [1, 1, 1.75] }, of = (what) => GRADE[what][seasoned(s) ? 2 : s.zone > 1 ? 1 : 0], free = () => { const f = s.follow; return !!f?.go && f.wave >= packsOf(s, f.again).length && !(f.left > 0); };
+  const GRADE = { might: [1, 1.35, 1.9], weak: [1.25, 1, 0.75], fury: [1, 1, 1.75] }, of = (what) => (what === "fury" && spent(s) ? 1.15 : GRADE[what][seasoned(s) ? 2 : s.zone > 1 ? 1 : 0]), free = () => { const f = s.follow; return !!f?.go && f.wave >= packsOf(s, f.again).length && !(f.left > 0); };
 
   // ---------- the stands ----------
   function enter(m, kinds, last, side) {
@@ -175,7 +180,11 @@ export function createAlly(g) {
     const n = m.way?.[0] || to, l = Math.max(0.01, gap(n, m)), x = m.x, z = m.z, v = Math.min(l, speed * dt);
     let dx = (n.x - m.x) / l, dz = (n.z - m.z) / l;
     const h = gap(m, s);
-    if (h < 0.85 && h > 0.01 && to !== s) { const k = (0.85 - h) * 1.8; dx += ((m.x - s.x) / h) * k; dz += ((m.z - s.z) / h) * k; const q = Math.max(1, Math.hypot(dx, dz)); dx /= q; dz /= q; }
+    // Between the hero and a door frame that would push him back again and again: if he gets no further he slips past him.
+    const last = (m.probe ||= { x: m.x, z: m.z, t: 1, thin: 0 });
+    last.thin -= dt;
+    if ((last.t -= dt) < 0) { if (gap(last, m) < 0.5 && !aside) last.thin = 1.5; Object.assign(last, { x: m.x, z: m.z, t: 1 }); }
+    if (last.thin <= 0 && h < 0.85 && h > 0.01 && to !== s) { const k = (0.85 - h) * 1.8; dx += ((m.x - s.x) / h) * k; dz += ((m.z - s.z) / h) * k; const q = Math.max(1, Math.hypot(dx, dz)); dx /= q; dz /= q; }
     g.slide(m, dx * v, dz * v, 0.24, "hero");
     g.world.place?.step(m);
     m.phase += dt * speed * 2.6;

@@ -183,6 +183,8 @@ export function createWorks(g) {
       } });
     },
     muster() {},
+    // From the roof the lift is the way down to the car, once it runs. Nothing: then it is the stairs, like everywhere.
+    exit: () => (here() && L() === 2 && !lifts(s) ? { ...SPOTS8.top } : null),
     // ---------- the story ----------
     calling(since) {
       if (!calls(s)) { waits = null; return false; }

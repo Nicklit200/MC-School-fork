@@ -88,8 +88,9 @@ describe('Sever fields in the fog', () => {
     expect(twice[0]).toEqual(twice[1])
     // All kinds of trouble come up somewhere.
     for (const seed of [1, 2, 3, 4, 5, 6]) go(town, { seed, hp: 1e5, max: 1e5 }).run.song.forEach((n: string) => names.add(n))
-    // Two of them come only for a motorcycle, see severMoto.test.ts.
+    // Two of them come only for a motorcycle, see severMoto.test.ts, and three only for a car, see severGrom.test.ts.
     for (const seed of [1, 2, 3]) go(town, { seed, by: 'moto', hp: 1e5, max: 1e5 }).run.song.forEach((n: string) => names.add(n))
+    for (const seed of [1, 2, 3]) go(town, { seed, by: 'grom', car: { hp: 100, kit: { ram: 1, plates: 1 } } }).run.song.forEach((n: string) => names.add(n))
     expect([...names].sort()).toEqual([...PATTERN_NAMES].sort())
   }, 60000)
 
@@ -323,7 +324,7 @@ describe('Sever roads that get free', () => {
   }
   it('count everybody he gets, whoever it was, and only when he arrives', () => {
     const s = {}
-    expect(runs.map(total)).toEqual([24, 52, 40, 56, 60, 72, 64, 72])
+    expect(runs.map(total)).toEqual([24, 52, 40, 56, 60, 72, 52, 72])
     // The story asks for all of them on the first road, not for half.
     expect(STEPS.flatMap((v: any) => v.tasks).find((v: any) => v.key === 'clear:bor').n).toBe(total(bor))
     const lost = startRun(s, bor, false, 5)

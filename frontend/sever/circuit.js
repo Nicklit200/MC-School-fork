@@ -20,7 +20,7 @@ const LONG = { lever: 3, blue: 0.9, red: 0.9, hoist: 1.3, top: 1.3, plan: 1.2, c
 
 export function createCircuit(g) {
   const { s } = g;
-  let W = null, place = null, deeds = [], cards = {}, field = null, live = [], clock = 0, humAt = 0, puffAt = 0, mood = "", talk = 0, won = false, seen = {}, waits = null;
+  let W = null, place = null, deeds = [], cards = {}, field = null, live = [], clock = 0, humAt = 0, puffAt = 0, mood = "", talk = 0, won = false, seen = {}, waits = null, want = [], look = 0, lean = 0, aim = null;
   // Steam and gas have puffs of their own, or they would take those of the dust away.
   // Below there is no sun that would make them shine.
   const clouds = createPuffs(g.scene, g.halo, 30), tone = new T.Color(), smoke = (x, y, z, hex, wide, long, glow = 0.42, rise) => clouds.add(x, y, z, y < 0 ? tone.setHex(hex).multiplyScalar(glow).getHex() : hex, wide, long, rise);
@@ -28,6 +28,8 @@ export function createCircuit(g) {
   const mark = (k) => { s.count[DID[k]] = max(1, s.count[DID[k]] || 0); };
   // Said once, and only when nothing else is going on.
   const says = (k) => { if (seen[k] || s.count["said7:" + k]) return false; if (g.bubble.busy || g.combat > 0) return false; seen[k] = true; s.count["said7:" + k] = 1; g.speak(SAYS7[k]); return true; };
+  // What cannot be said now is tried again for a while: most of it falls into the middle of a fight.
+  const tell = (k, sec = 12) => { if (!says(k) && !seen[k] && !s.count["said7:" + k]) want.push({ k, until: clock + sec }); };
   const fuel = () => count(s, "fuel") > 0;
   const readers = () => { for (const q of W?.readers || []) { const door = place.doors.filter((d) => d.l === q.l && isCard(d.lock || q.card) && hypot(d.x - q.x, d.z - q.z) < 2.4)[0], open = !!door?.free, on = lit(s) && place.grid.on; setCut(q.shut, on && !open && !(q.blink > 0 && q.blink % 0.2 < 0.1) ? BRIGHT : 0); setCut(q.open, on && open ? BRIGHT : 0); } };
 
@@ -55,7 +57,7 @@ export function createCircuit(g) {
     for (const [y, x] of [[1.9, -1.6], [2.3, -1.2], [1.6, -1.9]]) smoke(SPOTS.lever.x + x, foot(-1) + y, SPOTS.lever.z - 1.4, 0x5a5650, 2.2, 1.2);
     const long = place.power(SPOTS.lever, (R) => { const d = hypot((R.r[0] + R.r[2]) / 2 - s.x, (R.r[1] + R.r[3]) / 2 - s.z); if (R.l === L() && d < 24) g.play("relay", max(0.15, 1 - d / 26)); });
     readers();
-    g.later(900, () => { if (!here()) return; g.play("siren7", 0.9); says("power"); });
+    g.later(900, () => { if (!here()) return; g.play("siren7", 0.9); tell("power"); });
     g.later(1700, () => { if (here()) rouse(); });
     g.gainXp(80); g.event("power7"); g.changed();
     return long;
@@ -72,10 +74,10 @@ export function createCircuit(g) {
   function pick(k, name) {
     const [t] = [CARD[k]];
     mark(k);
-    if (!count(s, t)) give(s, t, 1);
+    // The card itself he does not carry about: whoever had it once can open with it for good.
     taken(k);
     g.play("bell"); g.float("+1 " + ITEMS[t].name, "good"); g.gainXp(40);
-    g.later(700, () => says(k));
+    g.later(700, () => tell(k, 20));
     g.changed();
   }
   function ride(to) {
@@ -87,7 +89,7 @@ export function createCircuit(g) {
     mark("plan"); taken("plan");
     g.play("chapter"); g.float("+1 " + ITEMS.plan.name, "good"); g.gainXp(150);
     g.banner("Часть 1 из 3", "Схема мотора");
-    g.later(3600, () => says("plan"));
+    g.later(3600, () => tell("plan", 20));
     g.changed();
   }
   // key: what the hand button says, no: why it does not work now, busy: while he is at it.
@@ -180,6 +182,8 @@ export function createCircuit(g) {
   function lead(p) {
     const to = p.l || 0, l = L();
     if (to === l) return { ...p, l };
+    // The lift is quicker than three floors, once it runs.
+    if (!lifts(s) && ((l === 0 && to === -3) || (l === -3 && to === 0))) return { ...(l ? SPOTS.hoist : SPOTS.top), l };
     const next = to < l ? l - 1 : l + 1, f = place.stairs.find((q) => (q.a === l && q.b === next) || (q.b === l && q.a === next));
     if (!f) return { ...p, l };
     const [near] = g.world.ends(f, l);
@@ -190,7 +194,9 @@ export function createCircuit(g) {
   return {
     // He has come to a place, or the page was loaded again.
     enter() {
-      deeds = []; cards = {}; field = null; W = place = null; seen = {}; mood = ""; beam.visible = false;
+      deeds = []; cards = {}; field = null; W = place = null; seen = {}; mood = ""; beam.visible = false; want = []; look = lean = 0; aim = null;
+      // At home with the drawing: that was the last of it.
+      if (s.zone === 0 && did(s, "plan") && !did(s, "home")) { mark("home"); g.later(2600, () => { if (s.zone === 0) g.speak(SAYS7.home); }); g.gainXp(60); g.changed(); }
       if (s.zone !== OBJECT || !g.world.place) return;
       place = g.world.place; W = place.W;
       for (const k of Object.keys(DEED)) deed(k, SPOTS[k], DEED[k]());
@@ -257,7 +263,8 @@ export function createCircuit(g) {
     },
     call() {
       mark("call");
-      if (s.track === "main" || !s.track || s.track === "wheels") s.track = "bunker";
+      // Also when what he follows has nothing left to do.
+      if (["main", "wheels", "bunker"].includes(s.track || "main") || g.follows() !== s.track) s.track = "bunker";
       g.play("bell"); g.banner(...CALL7);
       g.later(900, () => g.speak(SAYS7.call));
       g.event("call7");
@@ -265,9 +272,10 @@ export function createCircuit(g) {
     // Where the mark leads for a step of the line.
     goal(k) {
       if (s.zone !== OBJECT || !W) return { zone: OBJECT };
+      if (k === "home") return { zone: 0 };
       if (k === "go") return { at: lead(SPOTS.lever) };
       if (k === "power") return fuel() ? { at: lead(SPOTS.lever), tip: "Залейте бензин в генератор" } : { at: lead(SPOTS.fuel), tip: "Найдите канистру бензина" };
-      if (k === "boss") { const f = g.foes.find((v) => v.kind === "commandant"); return { at: f && (f.l || 0) === L() && far(f) < 14 ? f : lead(SPOTS.hall) }; }
+      if (k === "boss") { const f = g.foes.find((v) => v.kind === "commandant"); return { at: f && (f.l || 0) === L() && far(f) < 14 ? f : lead(f?.woken ? { x: f.x, z: f.z, l: f.l } : SPOTS.hall) }; }
       return { at: lead(SPOTS[k]) };
     },
     step(dt) {
@@ -282,21 +290,46 @@ export function createCircuit(g) {
       if ((talk -= dt) < 0) {
         talk = 0.5;
         const R = roomOf();
-        if (L() === -1 && !lit(s)) says("dark");
+        // He finds his way already: then it need not be said.
+        if (L() === -1 && !lit(s) && !fuel() && far(SPOTS.lever) > 6) says("dark");
         if (lit(s) && L() === -2) { if (R === "Кинозал") says("film"); if (R === "Продсклад") says("food"); }
-        if (L() === -3 && g.foes.some((f) => f.kind === "commandant" && f.g.visible && far(f) < 9)) { if (!seen.boss && !s.count["said7:boss"]) { seen.boss = true; s.count["said7:boss"] = 1; g.speak(SAYS7.boss); } }
+        if (want.length) want = want.filter((q) => clock < q.until && !says(q.k));
+        // From now on the lift brings him back to here.
+        if (L() === -3 && !did(s, "deep")) { mark("deep"); g.play("grant"); g.float("Лифт наверх работает", "good"); g.changed(); }
       }
-      if (!won && did(s, "boss")) { won = true; g.later(3600, () => says("won")); }
+      if (!won && did(s, "boss")) { won = true; g.later(3600, () => tell("won", 20)); }
     },
     // For every picture: cards that shine, the fan of the torch.
     show(dt, dark, facing, floor) {
       clouds.move(dt);
+      look -= dt; lean += ((look > 0 ? 1 : 0) - lean) * min(1, dt * (look > 0 ? 3 : 2));
       if (!here()) return void (beam.visible = false);
       // Behind a closed door nothing shines.
       for (const m of Object.values(cards)) { m.visible = m.userData.l === L() && !!m.userData.R?.open; m.userData.light.material.opacity = 0.5 + 0.25 * sin(clock * 3.4); }
       const k = dark * max(0, 1 - place.gloom(s));
       beam.visible = k > 0.04;
       if (beam.visible) { spread(facing); beam.material.opacity = 0.34 * k; beam.position.set(s.x, floor + 0.12, s.z); beam.rotation.y = facing; }
+    },
+    // He hears the hero for the first time: the picture leans over to him, so that one sees who that is.
+    meet(f) { aim = f; look = 2; },
+    gaze(eye) {
+      if (lean < 0.004 || !aim) return eye;
+      const x = aim.x - eye.x, z = aim.z - eye.z, d = max(0.01, hypot(x, z)), k = (min(d * 0.6, 5) * lean) / d;
+      return { x: eye.x + x * k, z: eye.z + z * k };
+    },
+    // Out of the third floor the lift is the way, if it runs. Nothing: then it is the stairs, like everywhere.
+    exit: () => (here() && L() === -3 && !lifts(s) ? { ...SPOTS.hoist } : null),
+    // Would he tread on a mine on this way? And does something lie too close to one? For the automatic mode, which has no eyes.
+    mined: (o, r = 1.1) => here() && !(o.l || 0) && live.some(([x, z]) => hypot(o.x - x, o.z - z) < r),
+    crosses(from, list) {
+      if (!here() || L() || !live.length) return false;
+      let a = from;
+      for (const b of list) {
+        const dx = b.x - a.x, dz = b.z - a.z, q = dx * dx + dz * dz || 1e-6;
+        if (live.some(([x, z]) => { const t = max(0, min(1, ((x - a.x) * dx + (z - a.z) * dz) / q)); return hypot(a.x + dx * t - x, a.z + dz * t - z) < MINE.near + 0.35; })) return true;
+        a = b;
+      }
+      return false;
     },
     get mines() { return live; }, get deeds() { return deeds; }, get on7() { return !!W; }, power: start, rouse, smoke,
   };

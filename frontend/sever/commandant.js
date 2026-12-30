@@ -16,12 +16,15 @@ export const HUE = 0xb7e04a;
 // so far his fist throws the hero: far enough to run at him. open: whoever strikes while he lies there does so many times as much.
 export const CHIEF = {
   run: 15, walk: 7, wall: 0.7, keen: 0.5, search: 0.8,
-  near: 1.3, far: 8.5, coil: 0.95, lock: 0.42, lead: 0.55, pace: 11.5, way: 13, wide: 0.95, hurt: 74, reel: 0.5, drag: 0.4, lie: 2.5, slip: 1.1,
+  near: 1.3, far: 8.5, coil: 0.95, lock: 0.42, lead: 0.55, pace: 11.5, way: 13, wide: 0.95, hurt: 64, reel: 0.5, drag: 0.4, lie: 2.5, slip: 1.1,
   gas: { from: 3.5, to: 10, bend: 0.75, air: 0.75, wide: 2.3, lasts: 6.5, burn: 16, beat: 0.7, hit: 20 },
-  rest: [1.3, 2.2], call: 1.3, push: 2.8, open: 3,
+  // meet: so long he only stands there when he hears the hero for the first time: one has to have seen him.
+  meet: 2.2, rest: [1.3, 2.2], call: 1.3, push: 2.8, open: 3,
 };
-export const TOLD_CHIEF = ["Комендант", "Бежит по прямой: перекат вбок, и пока он лежит у стены, бейте. Из зелёного газа уходите сразу"];
+export const TOLD_CHIEF = ["Комендант", "Бежит по прямой: уйдите вбок"];
 
+// The line of his charge is red like every blow, green is only his gas.
+const RUSH = 0xff4a2a;
 // g: what kinds.js lends: cry, reach, stagger, slip through walls and all that.
 export function createCommandant(g) {
   const { s } = g, K = CHIEF, G = K.gas, clouds = [], shells = [];
@@ -87,12 +90,14 @@ export function createCommandant(g) {
     clouds.push({ x: b.x, z: b.z, l: b.l, y: b.y, t: 0, puff: 0, n: random() * 9 });
     g.cry("gas7", b, 1.2);
     g.burst(b.x, 0.2, b.z, [HUE, 0x6a8a2a], 8, 1.2, 0.07);
-    if (far(b, s) < G.wide * 0.8) g.reach(G.hit, "газ");
+    if (far(b, s) < G.wide * 0.8 && !g.world.between(b, s, true)) g.reach(G.hit, "газ");
   }
 
   return {
     // What he does now, or nothing: then he comes and strikes like every big one.
     act(f, dt, d, prey) {
+      // The third floor is his, he does not come up the stairs. Whoever has run away finds him down there again.
+      if ((prey.l || 0) !== (f.l || 0)) { if (f.do && f.do !== "lie") end(f); f.face = undefined; return STAY; }
       f.rest = (f.rest ?? 1.2) - dt;
       if (f.do === "lie") { f.u = min(1, (f.n += dt) / f.long); if (f.n >= f.long) { end(f, 0.9); g.cry("rouse7", f, 0.7); } return STAY; }
       if (f.do === "charge") return charge(f, dt);
@@ -110,6 +115,7 @@ export function createCommandant(g) {
       if (f.do === "call") { f.u = min(1, (f.n += dt) / K.call); if (f.n >= K.call * 0.4 && !f.blown) { f.blown = true; g.cry("whistle7", f, 1.2); g.muster(); } if (f.n >= K.call) end(f, 1); return STAY; }
       if (!f.alert || f.stun > 0) { f.ear = f.trail = null; f.face = undefined; return; }
       g.fight(1.5);
+      if ((f.met = (f.met || 0) + dt) < K.meet && f.hp >= f.spec.hp) { if (f.met <= dt) { g.cry("mask", f, 1.2); g.meet?.(f); } face(f, prey, dt, 3); return STAY; }
       if (!f.called && f.hp < f.spec.hp / 2) { f.called = true; begin(f, "call"); g.float(f, "Ко мне!", "warn"); return STAY; }
       if (random() < dt * 0.35) g.cry("mask", f, 0.8);
       // He has lost him: he goes to where the last sound came from, stands there and holds his breath.
@@ -148,14 +154,14 @@ export function createCommandant(g) {
         if ((c.t += dt) > G.lasts) { clouds.splice(i, 1); continue; }
         if ((c.puff -= dt) < 0 && c.t < G.lasts - 1 && c.l === (s.l || 0)) { c.puff = 0.13; const a = random() * 6.3, r = Math.sqrt(random()) * G.wide * 0.8 * min(1, c.t * 2 + 0.3); g.smoke(c.x + cos(a) * r, c.y + 0.35 + random() * 0.7, c.z + sin(a) * r, random() < 0.5 ? 0x86b030 : 0xb4d860, 3, 1.7, 0.8); }
       }
-      if (burnt > 0 || g.safe || !clouds.some((c) => c.l === (s.l || 0) && c.t > 0.3 && c.t < G.lasts - 0.6 && hypot(c.x - s.x, c.z - s.z) < G.wide * 0.94)) return;
+      if (burnt > 0 || g.safe || !clouds.some((c) => c.l === (s.l || 0) && c.t > 0.3 && c.t < G.lasts - 0.6 && hypot(c.x - s.x, c.z - s.z) < G.wide * 0.94 && !g.world.between(c, s, true))) return;
       burnt = G.beat;
       g.cry("cough7", s, 0.8);
       g.damage(G.burn, "газ Коменданта");
     },
     marks(f, y, omens) {
-      if (f.do === "brace") omens.put(LINE, HUE, f.x + (sin(f.dir) * f.long) / 2, y, f.z + (cos(f.dir) * f.long) / 2, K.wide * 0.95, { fill: f.u, light: 0.5 + 0.5 * min(1, f.n / (K.coil - K.lock)), long: f.long / 2, turn: f.dir, own: f.long });
-      else if (f.do === "charge") omens.put(LINE, HUE, f.sx + (sin(f.dir) * f.long) / 2, y, f.sz + (cos(f.dir) * f.long) / 2, K.wide * 0.95, { fill: 1, light: 0.9 - f.u * 0.6, long: f.long / 2, turn: f.dir, own: f.long });
+      if (f.do === "brace") omens.put(LINE, RUSH, f.x + (sin(f.dir) * f.long) / 2, y, f.z + (cos(f.dir) * f.long) / 2, K.wide * 0.95, { fill: f.u, light: 0.5 + 0.5 * min(1, f.n / (K.coil - K.lock)), long: f.long / 2, turn: f.dir, own: f.long });
+      else if (f.do === "charge") omens.put(LINE, RUSH, f.sx + (sin(f.dir) * f.long) / 2, y, f.sz + (cos(f.dir) * f.long) / 2, K.wide * 0.95, { fill: 1, light: 0.9 - f.u * 0.6, long: f.long / 2, turn: f.dir, own: f.long });
       else if (f.do === "gas") omens.put(RING, HUE, f.aimed.x, y, f.aimed.z, G.wide, { fill: (f.u * G.bend) / (G.bend + G.air), light: min(1, f.n / 0.12) });
     },
     show(omens) {

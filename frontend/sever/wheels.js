@@ -13,12 +13,19 @@ export const LIE = {
   gastank: { zone: 3, take: "Снять бензобак", busy: "Откручиваю бензобак", spy: "Мотоцикл всмятку, а бак целый." },
   tyre: { zone: 6, bar: true, take: "Забрать мотоколёса", busy: "Собираю колёса", spy: "У скорой стоят колёса от мотоцикла." },
   block: { zone: 5, bar: true, take: "Снять двигатель", busy: "Снимаю двигатель", spy: "Старый мотоцикл. Двигатель на месте." },
+  // The same for the car, see grom.js.
+  bigwheel: { zone: 2, car: 4, take: "Забрать широкие колёса", busy: "Собираю колёса", spy: "Широкие колёса. «Грому» как раз." },
+  v8: { zone: 3, car: 1, take: "Забрать двигатель «Грома»", busy: "Снимаю цепи с двигателя", spy: "Восемь цилиндров на поддоне. Это для «Грома»!" },
+  radiator: { zone: 4, car: 1, take: "Забрать радиатор", busy: "Отсоединяю шланги", spy: "Радиатор. Кто-то снял и не донёс." },
+  pump: { zone: 6, bar: true, car: 1, take: "Забрать бензонасос", busy: "Откручиваю бензонасос", spy: "Бензонасос со скорой. «Грому» подойдёт." },
+  gearbox: { zone: 5, car: 1, take: "Забрать коробку передач", busy: "Снимаю коробку передач", spy: "Коробка передач. И вроде целая." },
 };
-export const SET = Object.keys(LIE), WHOLE = 5;
-export const due = (k) => BUILDS.moto.cost[k];
+// The four of the motorcycle.
+export const SET = Object.keys(LIE).filter((k) => !LIE[k].car), WHOLE = 5;
+export const due = (k) => LIE[k]?.car || BUILDS.moto.cost[k];
 // He may have left it in a cupboard far away, or in a box of the yard.
 const put = (s, k) => Object.values(s.places || {}).some((p) => Object.values(p?.loot || {}).some((v) => v?.s?.some?.((o) => o?.[0] === k))) || Object.values(s.rests || {}).some((l) => l?.some?.((o) => o?.k === k));
-export const lies = (s, k) => !moto(s) && own(s, k) < due(k) && !put(s, k);
+export const lies = (s, k) => (LIE[k].car ? !s.grom?.on?.[k] : !moto(s)) && own(s, k) < due(k) && !put(s, k);
 // So many of the five he has, and which one he is after now: one that lies right here, else the first he can get to.
 export const got = (s) => SET.reduce((a, k) => a + Math.min(due(k), own(s, k)), 0);
 export function next(s) {

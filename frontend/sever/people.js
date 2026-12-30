@@ -2,12 +2,13 @@
 // anew in every game, and nobody knows his name and his trade before he has said it himself.
 // Only rules and words, no picture, so that tests can cover them.
 import { FOLK, PRINTS, SPOT, STEPS } from "./data.js";
-import { built, levelOf } from "./inventory.js";
+import { built, levelOf, replaced } from "./inventory.js";
 import { lockOf } from "./roads.js";
 import { WHOLE, got, next } from "./wheels.js";
 import { fallen, size } from "./siege.js";
 import { PARTS, part } from "./combine.js";
 import { howling, ready, spent } from "./lure.js";
+import { task as car } from "./grom.js";
 
 // ---------- who sits where ----------
 // Whoever is at home already, or is on his way, is no longer drawn. Those the player has been told about stay where they
@@ -73,7 +74,7 @@ const WAY = {
     if (levelOf(s, "gunbench") < 2) return { id: "up2", text: "Улучшить оружейный верстак", goal: "up:gunbench" };
     if (!made(s, "crossbow") && !made(s, "smg")) return { id: "arm", text: "Собрать арбалет или автомат", goal: "craft:crossbow" };
     if (s.prints.length < PRINTS) return { id: "prints", text: "Найти части схемы минигана", p: s.prints.length, n: PRINTS, goal: "print:" + [1, 2, 3].find((z) => !s.prints.includes(z)) };
-    if (levelOf(s, "gunbench") < 3) return { id: "up3", text: "Улучшить верстак до 3 уровня", goal: "up:gunbench" };
+    if (levelOf(s, "gunbench") < 3) return { id: "up3", text: replaced(s, "gunbench") ? "Улучшить кузницу" : "Улучшить верстак до 3 уровня", goal: "up:gunbench" };
     return made(s, "minigun") ? null : { id: "mini", text: "Собрать миниган", goal: "craft:minigun" };
   },
   carpenter(s) {
@@ -93,7 +94,8 @@ const WAY = {
     if (!built(s, "garage")) return { id: "bench", text: "Построить гараж", goal: "build:garage" };
     if (levelOf(s, "garage") < 2) return { id: "up2", text: "Улучшить гараж", goal: "up:garage" };
     if (next(s)) return { id: "parts", text: "Найти части мотоцикла", p: got(s), n: WHOLE, goal: "part:" + next(s) };
-    return built(s, "moto") ? null : { id: "moto", text: "Собрать мотоцикл", goal: "build:moto" };
+    // Then there is only one left that he wants to hear.
+    return built(s, "moto") ? car(s) : { id: "moto", text: "Собрать мотоцикл", goal: "build:moto" };
   },
   farmer(s) {
     const beds = s.built.filter((b) => b.t === "field");
@@ -192,9 +194,9 @@ export const WORDS = {
     call: ["Свет в магазине", "В городке мигает лампа. Там живой человек!"],
     smell: "Где-то мигает лампа. Зовут на помощь.", post: "", afar: "В городке мигает лампа. Там кто-то живой",
     enter: "Позвать", hail: "Эй! Тихо! Не подходи!",
-    see: ["Их тут два десятка! Уведи их шумом!", "Вон милицейская машина! Сирена!"],
+    see: ["Их тут два десятка! Отвлеки их!", "Вон милицейская машина! Сирена!"],
     gone: "Пошли! Все пошли! Давай с чёрного хода!", yard: "Сюда! Я у задней двери!", push: "Дверь завалена, без тебя не сдвинуть. Толкай!",
-    back: "Стихло. Возвращаются! Прячься!", dead: "Всё, села. Приходи в другой раз!",
+    horn: "Гудка им мало! Нужна сирена!", back: "Стихло. Возвращаются! Прячься!", dead: "Всё, села. Приходи в другой раз!",
     amid: ["Не стой на виду!", "Стекло трещит! Быстрее!", "Сирена! Там, в машине!"],
     door: ["Толкай! Я тяну!", "Пошло! Ещё немного!", "Открыто! Выхожу!"],
     task: { far: "Увести толпу от магазина", start: "Включить сирену в машине", go: "К чёрному ходу, пока воет", rest: "Сирена отдыхает: ", dead: "Сирена села до следующей вылазки" },
@@ -209,12 +211,13 @@ export const WORDS = {
 // says to a thing he has put on the shelf, "" for all the others. His words on the way here: invite.js.
 export const TALK = {
   gunsmith: {
+    // forge: the same as up3, when the smithy stands in the place of his bench.
     tent: "Где мне палатку ставить?", who: "Семён я, оружейник.", gives: "Держи мой автомат. Береги.",
     bench: "Поставь оружейный верстак, тогда и начнём.",
     up2: "Неси сталь, дуб, пластик и болты.",
     arm: "Верстак готов. Собери арбалет или автомат.",
     prints: "Ищи схему минигана: три синих тубуса.",
-    up3: "Схема целая! Осталось улучшить верстак.",
+    up3: "Схема целая! Осталось улучшить верстак.", forge: "Схема целая! Осталось улучшить кузницу.",
     mini: "Всё готово. Собирай миниган, он зверь.",
     last: "Лучше этого я уже ничего не соберу.",
     gifts: { "": "Выточил тебе деталь. Лежит на полке." },
@@ -235,6 +238,12 @@ export const TALK = {
     up2: "Неси сталь, дуб, пластик, болты и изоленту.",
     parts: "Рама, бак, колёса, мотор. Найдёшь, соберу зверя.",
     moto: "Части на месте. Неси сталь, болты и аккумулятор.",
+    up3: "Теперь «Гром». Для него улучшим гараж ещё раз.",
+    carbay: "Построй бокс для «Грома». Там им и займусь.",
+    roll: "Закатывай «Гром» в бокс, посмотрю на него.",
+    hunt: "Ищи железо для «Грома», я подготовлю бокс.",
+    mount: "Детали есть. Неси их к машине.",
+    plan: "Без схемы мотор не соберу. Она в бункере.",
     last: "Мурлычет, слышишь? Не мотор, а кот.",
     gifts: { tape: "Изоленту нашёл. На ней полмира держится.", fuel: "Слил тебе канистру. Не спрашивай откуда.", "": "Болтов тебе насыпал. Лежат на полке." },
   },

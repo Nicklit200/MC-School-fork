@@ -2,6 +2,7 @@
 // seeing to doing, how well he judges a distance. He knows nothing that is not in the picture.
 import { dice, widthAt } from "../crowd.js";
 import { ROADS, canShoot, feelOf, startRun, stepRun } from "../roads.js";
+import { LIGHT, SOFT } from "../ramming.js";
 
 export const KINDS = { sleepy: { react: 0.8, sees: 12, err: 0.55 }, normal: { react: 0.45, sees: 18, err: 0.3 }, good: { react: 0.3, sees: 22, err: 0.15 } };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -14,7 +15,7 @@ export function robot({ react, sees, err = 0.2, seed = 1, shoots = false }) {
   const N = 40, X = new Float64Array(N), Z = new Float64Array(N), V = new Float64Array(N), R = new Float64Array(N), A = new Float64Array(N), S = new Float64Array(N), K = new Uint8Array(N), x = new Float64Array(N), z = new Float64Array(N), v = new Float64Array(N), a = new Float64Array(N), k = new Uint8Array(N), least = new Float64Array(N), when = new Float64Array(N), H = new Float64Array(N);
   function choose(run, road, feel) {
     // On wheels the fog is thinner, so everybody sees further.
-    const far = (sees * feel.appear) / 27, W = widthAt(road, run.m, feel.side) - 0.3, top = feel.strafe * run.quick, dt = 0.1;
+    const far = (sees * feel.appear) / 27, W = widthAt(road, run.m, feel.side) - 0.3, top = feel.strafe * run.quick, dt = feel.car ? 0.05 : 0.1, { car } = run, ram = feel.car && (car.kit.ram || car.boost > 0);
     let n = 0;
     for (const f of run.near) {
       const away = f.z - run.m;
@@ -25,7 +26,8 @@ export function robot({ react, sees, err = 0.2, seed = 1, shoots = false }) {
       K[n] = f.do === "chase" ? 4 : f.do === "drift" || f.do === "charge" || f.do === "cut" ? 1 : f.state === "grab" ? 3 : f.do === "hunt" || f.do === "turn" || f.do === "step" || f.do === "rise" ? 2 : 0;
       // On a motorcycle the small ones only cost a little, a big one everything. In the fog he sees that somebody stands
       // there before he can tell how big he is.
-      H[n] = !feel.engine ? 1 : f.look === "heavy" && away < far * 0.85 ? 1.2 : 0.24;
+      // In a car he hardly minds the small ones, and with the ram on it nobody at all.
+      H[n] = !feel.engine ? 1 : f.look === "heavy" && away < far * 0.85 ? (ram ? 0.12 : 1.2) : feel.car ? 0.07 : 0.24;
       V[n] = f.vx; when[n] = f.do === "charge" ? f.v : f.do === "hunt" ? f.v * 0.4 : 0;
       n++;
     }
@@ -55,17 +57,17 @@ export function robot({ react, sees, err = 0.2, seed = 1, shoots = false }) {
       for (let i = 0; i < n; i++) if (least[i] > -5) cost += H[i] * (least[i] < 0.7 ? (0.7 - least[i]) * 4 : least[i] < 1.8 ? (1.8 - least[i]) * 0.4 : 0) / (0.45 + Z[i] / feel.speed);
       for (const o of run.things) {
         const away = o.z - o.d - run.m;
-        if (away > 18 || away > far) break;
+        if (away > Math.max(18, feel.car ? feel.speed * 2.6 : 0) || away > far) break;
         if (o.z + o.d < run.m || o.hit) continue;
-        const t = Math.max(0, away) / feel.speed, reach = top * 0.92 * Math.max(0, t - 0.14), d = Math.abs(run.x + clamp(c - run.x, -reach, reach) - o.x) - o.w;
-        cost += (d < 0.4 ? 5 : d < 0.8 ? 1.2 : 0) / (0.45 + t);
+        const t = Math.max(0, away) / feel.speed, reach = top * 0.92 * Math.max(0, t - 0.14), d = Math.abs(run.x + clamp(c - run.x, -reach, reach) - o.x) - o.w - (feel.car ? 0.75 : 0);
+        cost += feel.car && (SOFT.includes(o.k) || (ram && LIGHT.includes(o.k)) || !o.high) ? (d < 0.4 ? 0.6 : 0) / (0.45 + t) : (d < 0.4 ? 5 : d < 0.8 ? 1.2 : 0) / (0.45 + t);
       }
       if (cost < lowest) { lowest = cost; best = c; }
     }
     return best;
   }
   return (run, armed = 0) => {
-    const road = ROADS[run.road], feel = feelOf(road, run.by);
+    const road = ROADS[run.road], feel = run.feel || feelOf(road, run.by);
     if (run.t >= next) {
       next = run.t + 0.13;
       plans.push([run.t + react, choose(run, road, feel)]);
@@ -75,7 +77,7 @@ export function robot({ react, sees, err = 0.2, seed = 1, shoots = false }) {
     while (shots.length && shots[0][0] <= run.t) fire = shots.shift()[1];
     // He lets go a little before he is there.
     const d = goal - run.x, slide = (run.vx * Math.abs(run.vx) * feel.brake) / (2 * feel.strafe);
-    return { dir: Math.abs(d - slide) < 0.35 ? 0 : Math.sign(d - slide), shoot: run.wait <= 0 ? fire : null, armed, stab: !!run.held && run.held.t > react };
+    return { ...(feel.car && run.car.kit.turbo && !run.car.cool && run.near.some((f) => f.look === "heavy" && f.state === "seen" && Math.abs(f.x - run.x) < 2 && f.z - run.m < 40 && f.z > run.m) ? { boost: true } : {}), dir: Math.abs(d - slide) < 0.35 ? 0 : Math.sign(d - slide), shoot: run.wait <= 0 ? fire : null, armed, stab: !!run.held && run.held.t > react };
   };
 }
 

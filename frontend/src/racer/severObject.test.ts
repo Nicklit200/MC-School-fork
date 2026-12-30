@@ -171,7 +171,8 @@ describe('Sever bunker: what works in it', () => {
       expect(g.nearest()?.k, k).toBe(k)
       expect(tip()).toBe(word)
       work(2)
-      expect([has(item), s.count[(DID as any)[k]]]).toEqual([1, 1])
+      // It opens for good, and takes no place in his backpack.
+      expect([has(item), s.count[(DID as any)[k]]]).toEqual([0, 1])
       expect(g.nearest()?.k).not.toBe(k)
     }
     s.bag.fill(null)
@@ -195,9 +196,43 @@ describe('Sever bunker: what works in it', () => {
     inv.give(s, 'fuel', 1)
     t = goal()
     expect(D(t.x - SPOTS.lever.x, t.z - SPOTS.lever.z)).toBeLessThan(0.1)
-    for (const [k, next] of [['power', 'blue'], ['blue', 'red'], ['red', 'boss'], ['boss', 'vault'], ['vault', 'plan']] as const) { s.count[(DID as any)[k]] = 1; expect(errand(s).id).toBe(next) }
-    s.count[(DID as any).plan] = 1
-    expect(errand(s)).toBeNull()
+    for (const [k, next] of [['power', 'blue'], ['blue', 'red'], ['red', 'arms'], ['boss', 'vault'], ['vault', 'plan'], ['plan', 'home'], ['home', undefined]] as const) { s.count[(DID as any)[k]] = 1; expect(errand(s)?.id).toBe(next) }
+    // Whoever has a good gun with something left in it, or knows the way down already, is not sent to the armoury.
+    for (const k of ['boss', 'vault', 'plan', 'home']) delete s.count[(DID as any)[k]]
+    expect(errand(s).id).toBe('arms')
+    s.gear.gun = inv.make('shotgun')
+    expect(errand(s).id, 'against him a shotgun loses').toBe('arms')
+    s.gear.gun = inv.make('smg')
+    expect(errand(s).id).toBe('boss')
+    s.gear.gun.w = 3
+    expect(errand(s).id).toBe('arms')
+    s.count[(DID as any).deep] = 1
+    expect(errand(s).id).toBe('boss')
+    s.gear.gun = null
+  })
+
+  it('fills no shelf behind a card door again on every trip', async () => {
+    arrive()
+    for (const k of ['power', 'blue', 'red', 'boss', 'vault', 'plan', 'deep']) s.count[(DID as any)[k]] = 1
+    g.load()
+    alone()
+    const { W } = g.world.place, deep = W.finds.filter((f: any) => f.l === -3 && f.pool === 'vault7')
+    expect(deep.length).toBeGreaterThan(2)
+    // He takes everything out of them.
+    s.time = 1e5
+    const loot = ((s.places[7] ??= {}).loot ??= {})
+    for (const f of W.finds) loot[f.id] = { t: s.time, g: 3, s: [] }
+    for (const wait of [0, 1200]) {
+      s.time += wait
+      arrive({}, true)
+      const now = g.world.place.W.finds.filter((f: any) => f.l === -3)
+      expect(now.every((f: any) => f.seen), 'on the way back after ' + wait).toBe(true)
+    }
+    // And where he stands down there he still stands after a new start of the page.
+    Object.assign(s, { x: SPOTS.vault.x, z: SPOTS.vault.z - 2, l: -3 })
+    const at = [s.x, s.z, s.l]
+    g.load()
+    expect([s.x, s.z, s.l]).toEqual(at)
   })
 
   it('gives the lift and the vault free when the Commandant is dead, and the plan only once', async () => {
@@ -206,7 +241,13 @@ describe('Sever bunker: what works in it', () => {
     expect(g.nearest()?.k).toBe('hoist')
     expect(tip()).toBe('Лифт без питания')
     for (const k of ['power', 'blue', 'red']) s.count[(DID as any)[k]] = 1
-    expect(tip()).toBe('Лифт заблокирован Комендантом')
+    // He is down here: from now on it runs, so that nobody who faints has to fight his way through all the floors again.
+    expect([tip(), s.count[(DID as any).deep]]).toEqual(['Подняться на поверхность', 1])
+    delete s.count[(DID as any).deep]
+    stand(SPOTS.top, 0.4, 0)
+    expect(tip()).toBe('Лифт отпирают с нижнего этажа')
+    s.count[(DID as any).deep] = 1
+    expect(tip()).toBe('Спуститься на лифте')
     const v = door('vault', -3)
     const front = () => { Object.assign(s, { x: v.x, z: v.z + 0.9, l: -3 }); return tip() }
     expect(front()).toBe('Код хранилища у Коменданта')
@@ -221,7 +262,13 @@ describe('Sever bunker: what works in it', () => {
     stand(SPOTS.plan, 0, 0)
     expect(tip()).toBe('Забрать схему')
     work(3)
-    expect([has('plan'), s.count[(DID as any).plan], errand(s)]).toEqual([1, 1, null])
+    expect([has('plan'), s.count[(DID as any).plan], errand(s).id, g.goal().zone]).toEqual([1, 1, 'home', 0])
+    // The mark leads to the lift now, and from the second floor to the stairs, not to a wall of the cellar.
+    g.hud()
+    expect(D(g.aim.at.x - SPOTS.hoist.x, g.aim.at.z - SPOTS.hoist.z)).toBeLessThan(0.1)
+    Object.assign(s, { x: SPOTS.door2.x, z: SPOTS.door2.z, l: -2 })
+    g.hud()
+    expect([g.aim.at.l, g.world.place.stairs.some((f: any) => D(f.x0 - g.aim.at.x, f.z0 - g.aim.at.z) < 9)]).toEqual([-2, true])
     // Up with the lift, and down again.
     stand(SPOTS.hoist, 0.4, 0)
     expect(tip()).toBe('Подняться на поверхность')
@@ -236,6 +283,24 @@ describe('Sever bunker: what works in it', () => {
     expect(door('vault', -3)).toBeUndefined()
     stand(SPOTS.plan, 0, 0)
     expect(g.nearest()?.k).not.toBe('plan')
+  })
+
+  it('is not walked over its mines by the automatic mode', () => {
+    arrive()
+    alone()
+    const [x, z] = MINES[3], left = g.circuit.mines.length
+    // Straight across the field, along the rows, and to something that lies right beside a mine.
+    expect(g.circuit.crosses({ x: x - 5, z }, [{ x: x + 5, z }])).toBe(true)
+    expect(g.circuit.crosses({ x: x - 5, z: z - 14 }, [{ x: x + 5, z: z - 14 }])).toBe(false)
+    expect([g.circuit.mined({ x: x + 0.5, z }), g.circuit.mined({ x: x + 5, z: z - 14 })]).toEqual([true, false])
+    for (const [a, b] of [[7, 6], [20, 7], [14, 13]]) {
+      Object.assign(s, { x: a, z: b, l: 0, hp: 100, food: 100, water: 100 })
+      if (g.world.blocked(a, b, 0.3, 'hero', 0)) continue
+      g.setAuto(true)
+      run(14, () => { alone(); return false })
+      g.setAuto(false)
+      expect([g.circuit.mines.length, s.hp > 90], 'from ' + a + ',' + b).toEqual([left, true])
+    }
   })
 
   it('has mines that hurt him, kill who follows him, and lie there again on the next outing', () => {
@@ -261,7 +326,7 @@ describe('Sever bunker: the Commandant', () => {
   // Both in the middle of the hall, with nobody else on the floor. He knows already that somebody is there.
   function arena(x = 4.6, z = -5, X = 4.6, Z = -10, o = {}) {
     arrive({}, false)
-    for (const k of ['power', 'blue', 'red']) s.count[(DID as any)[k]] = 1
+    for (const k of ['power', 'blue', 'red', 'deep']) s.count[(DID as any)[k]] = 1
     for (const k of Object.keys(SAYS7)) s.count['said7:' + k] = 1
     s.count['met:commandant'] = 1
     g.load(true)
@@ -269,8 +334,9 @@ describe('Sever bunker: the Commandant', () => {
     for (const R of g.world.place.W.rooms) if (R.l === -3) g.world.place.W.openRoom(R, true)
     Object.assign(s, { x, z, l: -3, hp: 1e4 })
     s.gear.weapon = { k: 'machete', n: 1, w: 999 }
+    // met: he has shown himself already.
     const f = g.spawn('commandant', X, Z, { l: -3, id: 'boss', ...o })
-    return f
+    return Object.assign(f, { met: 9, ...o })
   }
   const hears = (f: any) => Object.assign(f, { alert: true, since: 0, rest: 9 })
   const quiet = (f: any) => Object.assign(f, { rest: 9 })
@@ -279,9 +345,11 @@ describe('Sever bunker: the Commandant', () => {
     arrive()
     g.load(true)
     const f = g.foes.filter((v: any) => v.kind === 'commandant')
-    expect([f.length, f[0].l, f[0].hp, g.world.place.roomAt(f[0].x, f[0].z, -3).name]).toEqual([1, -3, 1000, 'Зал командования'])
+    expect([f.length, f[0].l, f[0].hp, g.world.place.roomAt(f[0].x, f[0].z, -3).name]).toEqual([1, -3, 900, 'Зал командования'])
     const xp = s.xp
     g.kill(f[0])
+    // His gas goes with him.
+    expect(g.kinds.clouds.length).toBe(0)
     expect([s.count[(DID as any).boss], s.xp > xp, document.getElementById('banner')!.textContent]).toEqual([1, true, expect.stringContaining('Комендант повержен')])
     arrive({}, true)
     g.load(true)
@@ -322,6 +390,36 @@ describe('Sever bunker: the Commandant', () => {
     expect(g.kinds.takes(f, 10)).toBe(10)
   })
 
+  it('comes when somebody shoots at him from the door, and stays on his floor', () => {
+    const f = arena(4.6, -4.6, 4.6, -9.6, { met: 0 })
+    Object.assign(f, { den: g.world.place.roomAt(f.x, f.z, -3), woken: false, alert: false })
+    Object.assign(s, { x: SPOTS.door2.x, z: 20, l: -3 })
+    expect(g.kinds.takes(f, 10)).toBe(10)
+    expect([f.woken, f.alert]).toEqual([true, true])
+    // He runs up the stairs: he is rid of him.
+    Object.assign(s, { x: f.x, z: f.z + 3, l: -2 })
+    run(12, () => { f.alert = true; return false })
+    expect(f.l).toBe(-3)
+    // The mark leads down again.
+    expect(g.goal().at?.l ?? -2).toBe(-2)
+  })
+
+  it('shows himself before he strikes for the first time, and only then', () => {
+    const f = arena(4.6, -4.6, 4.6, -9.6, { met: 0 })
+    hears(f)
+    run(0.1)
+    Object.assign(f, { rest: 0, turn7: 0, since: 0 })
+    const t = run(6, () => { f.since = 0; return !!f.do })!
+    expect(t).toBeGreaterThan(1.8)
+    expect(t).toBeLessThan(3.5)
+    // Whoever strikes first gets his answer at once.
+    const q = arena(4.6, -4.6, 4.6, -9.6, { met: 0 })
+    hears(q)
+    run(0.1)
+    Object.assign(q, { rest: 0, turn7: 0, since: 0, hp: 880 })
+    expect(run(6, () => { q.since = 0; return !!q.do })!).toBeLessThan(1.2)
+  })
+
   it('hits hard whoever stays on that line', () => {
     const f = arena(4.6, -4.6, 4.6, -9.6)
     hears(f)
@@ -330,7 +428,7 @@ describe('Sever bunker: the Commandant', () => {
     run(1.5, () => { f.since = 0; return f.do === 'brace' })
     const hp = s.hp
     run(2, () => { f.since = 0; return s.hp < hp })
-    expect(hp - s.hp).toBe(74)
+    expect(hp - s.hp).toBe(64)
   })
 
   it('throws gas: a ring shows where, the cloud burns whoever stays in it, and is gone after a while', () => {
@@ -361,7 +459,7 @@ describe('Sever bunker: the Commandant', () => {
     hears(f)
     const gates = g.world.place.doors.filter((d: any) => d.lock === 'guard')
     expect(gates.length).toBe(2)
-    f.hp = 499
+    f.hp = 449
     expect(run(1, () => { f.since = 0; return f.do === 'call' })).not.toBeNull()
     run(1.6, () => { f.since = 0; quiet(f) })
     expect(gates.every((d: any) => d.free)).toBe(true)
@@ -455,14 +553,14 @@ describe('Sever bunker: words and old saves', () => {
     s.chest.fill(null)
     s.chest[0] = { k: 'fuel', n: 1 }
     g.load()
-    g.travel(7)
-    await until(() => s.zone === 7 && !g.paused, 8000)
-    expect([s.cycle.out, inv.sumOf(s.chest, 'fuel'), g.world.objects.some((o: any) => o.t === 'moto')]).toEqual(['moto', 0, true])
+    // Where the road is free he is there after a short ride, or at once with one tap.
+    const ride = async (to: number) => { g.travel(to); await until(() => !!g.runner || (s.zone === to && !g.paused), 8000); expect(g.runner?.run.tour ?? true).toBe(true); g.runner?.act('skip'); await until(() => s.zone === to && !g.paused, 8000) }
+    await ride(7)
+    // Over a free road it costs nothing.
+    expect([s.cycle.out, inv.sumOf(s.chest, 'fuel'), g.world.objects.some((o: any) => o.t === 'moto')]).toEqual(['moto', 1, true])
     expect([s.x, s.z]).toEqual(g.world.start)
     alone()
-    // One canister lasts there and back.
-    g.travel(0)
-    await until(() => s.zone === 0 && !g.paused, 8000)
+    await ride(0)
     expect(s.cycle.out).toBe(false)
     // Now the road is full: he has to ride through them himself.
     if (g.panel.mode) g.panel.close(true)

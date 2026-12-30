@@ -1,0 +1,67 @@
+/* The ride in «Гром»: how whole it is in the corner, the fire button of the turbine, and what is shouted when many fly at once. */
+#run .life.car { width: min(24vw, 190px, calc(29vw - var(--sl) - var(--el) - 10px)); }
+#run .life.car b { background: #8a3a10d0; white-space: nowrap; }
+#run .life.car .line { height: 7px; }
+#run .life.car .line i { background: #ff9a3c; }
+#run .life.car[data-k="low"] .line i { background: #ee4a35; }
+#run .life.car em { left: 6.6em; }
+#run.driving .haze { background: radial-gradient(ellipse at 50% 46%, transparent 58%, #0f120f80 118%); }
+#run .boost { position: absolute; right: calc(var(--sr) + var(--er) + var(--k) * 82); bottom: calc(var(--sb) + var(--k) * 20); width: calc(var(--k) * 64); height: calc(var(--k) * 64); border-radius: 50%; background: radial-gradient(closest-side, #3a1808d0 79%, #3a180800 81.5%); display: grid; place-items: center; align-content: center; color: #ffd8a8; opacity: 0.6; transition: opacity 0.15s; }
+#run .boost[hidden], #run .combo[hidden] { display: none; }
+#run .boost > svg:first-child { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); fill: none; stroke: #ffb04a; stroke-width: 5; }
+#run .boost .v { stroke-dasharray: 289; }
+#run .boost > svg:nth-child(2) { width: calc(var(--k) * 27); height: calc(var(--k) * 27); }
+#run .boost b { font-size: max(10px, 0.78em); font-weight: 600; line-height: 1; }
+#run .boost.on { opacity: 1; color: #fff0d0; box-shadow: 0 0 22px #ff7a1c80; }
+#run .boost.burns { opacity: 1; background: radial-gradient(closest-side, #c8501ae0 79%, #c8501a00 81.5%); }
+#run .boost:active { transform: scale(0.93); }
+#run .combo { position: absolute; left: 50%; top: 36%; transform: translateX(-50%); display: flex; gap: 0.35em; align-items: baseline; font-size: 1.9em; font-weight: 700; color: #ffd27a; text-shadow: 0 2px 8px #000c; animation: combo 0.32s ease-out; }
+#run .combo b { font-size: 1.25em; color: #ff9a3c; }
+@keyframes combo { from { transform: translateX(-50%) scale(1.5); opacity: 0.2; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+
+/* Its window: six tiles in one row, green what is in it, gold what lies at home and can be put in. */
+.make.grom .tiles.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.grom .tiles button { display: grid; justify-items: center; gap: 0.1em; min-width: 0; min-height: 44px; padding: 0.3em 0 0.25em; background: #0c151390; border: 0; border-bottom: 2px solid #ff8b6e; }
+.grom .tiles button.in { border-bottom-color: #7fe08a; }
+.grom .tiles button.here { border-bottom-color: #ffc94f; }
+.grom .tiles button.next { background: #3a2c16; }
+.grom .tiles .art { width: 2.5em; height: 2.3em; }
+.grom .tiles b { color: #ff8b6e; font-size: 0.95em; }
+.grom .tiles .in b { color: #8fe6a0; }
+.grom .tiles .here b { color: #ffc94f; }
+.grom .tiles b svg { width: 1.1em; height: 1.1em; display: block; }
+.make.grom .blue { flex: 1 1000 calc(var(--u) * 13); }
+.make.grom .hold { margin: 0; }
+.grom .facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.grom .facts li { display: grid; grid-template-columns: 1.4em 1fr auto; align-items: center; gap: 0.5em; padding: 0.3em 0.6em; background: #0c151380; }
+.grom .facts svg { width: 1.2em; height: 1.2em; color: #ffc94f; }
+.grom .facts b { font-weight: 500; }
+.grom .facts .low b { color: #ff8b6e; }
+.tin { display: block; width: 100%; height: 1.5em; border-radius: 3px; box-shadow: inset 0 0 0 1px #ffffff30, inset 0 0.5em 0.5em -0.3em #ffffff50; }
+.card .tins { display: grid; align-content: center; gap: 3px; padding: 0 0.6em; }
+.card .tins .tin { height: calc(var(--u) * 0.85); }
+.grom .tones .tin { width: 78%; }
+.grom .tones b { color: var(--dim); font-weight: 400; font-size: 0.86em; }
+.grom .tones .next b { color: #ffc94f; }
+.grom .tones button { border-bottom-color: transparent; }
+.grom .tones button.next { border-bottom-color: #ffc94f; }
+/* On the map: what each of his vehicles can do, and which of them get there. */
+.fleet { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; flex: none; }
+.fleet li { min-width: 0; padding: 0.3em 0.4em 0.35em; background: #0c151380; border-bottom: 2px solid #ffffff20; line-height: 1.15; font-size: max(10px, 0.8em); letter-spacing: -0.01em; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fleet li b { display: flex; align-items: center; gap: 0.25em; font-weight: 500; color: var(--ink); }
+.fleet svg { flex: none; width: 1.7em; height: 1.7em; color: #ffc94f; }
+.fleet svg + svg, .fleet b svg:last-child { width: 1.15em; height: 1.15em; color: inherit; opacity: 0.75; }
+.fleet .on { background: #1f7268; border-bottom-color: var(--teal); color: #d5fff6; }
+.fleet .off { opacity: 0.5; }
+.fleet .off svg { color: inherit; }
+.fleet .dry { color: #ffb27a; }
+.steeds.three { grid-template-columns: 1fr 1fr 1fr; }
+.steeds.three svg { width: 1.8em; height: 1.8em; }
+.window .steeds.three button { gap: 0.3em; padding: 0 0.35em; }
+/* Five buttons in the car: the one that leads to the map glows. */
+#carbar .go { right: calc(var(--er) + var(--k) * 66); bottom: calc(var(--eb) + var(--k) * 74); border-color: #ffc94f; color: #ffe2a0; box-shadow: 0 0 14px #ffc94f50; }
+
+/* A free road: one small button takes him there at once. */
+#run .skip { position: absolute; right: calc(var(--sr) + var(--er)); top: calc(var(--k) * 11 + var(--st) + var(--k) * 34 + 8px); min-height: 30px; padding: 0 0.9em; border-radius: 15px; background: #14201cb8; color: #dfe9e2; font-size: 0.95em; line-height: 30px; white-space: nowrap; }
+#run .skip::after { content: ""; position: absolute; inset: -7px 0; }
+#run .skip:active { background: #1f7268; }

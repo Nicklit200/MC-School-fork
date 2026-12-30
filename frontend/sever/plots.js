@@ -4,13 +4,14 @@
 import * as T from "three";
 import { ITEMS } from "./data.js";
 import { enough } from "./inventory.js";
+import { wider } from "./stock.js";
 import { glyph } from "./icons.js";
 import { CROPS, FLOCK, NEST, RIPE, WHEN, beds, choose, collect, hers, label, made, reap, ripe, seeds, seen, starving, tread, until, yieldOf } from "./field.js";
 import { HOUSE, NESTS, RUN, TROUGH, hen, sway } from "./beds.js";
 import { Kit, ball } from "./models.js";
 import { mow } from "./mine.js";
 import { more } from "./sound.js";
-import { pace } from "./village.js";
+import { pace, unitOf } from "./village.js";
 
 more(({ tone, hiss, rnd, sfx }) => ({
   // Leaves that rustle and something that comes out of the ground.
@@ -39,7 +40,7 @@ export function createPlots(g) {
   function told(o, k, n) { g.float({ x: o.x, z: o.z }, "+" + n + " " + ITEMS[k].name + " на склад"); g.gainXp(4); g.event("get:" + k, n); g.changed(); }
   function harvest(o) {
     const b = o.built, k = b.crop, n = reap(s, b, !hers(s));
-    if (!n) return g.fail("Склад полон. Поставьте ещё полку");
+    if (!n) return g.fail("Склад полон. " + wider(s));
     g.play("pluck");
     g.burst(o.x, 0.35, o.z, JUICE[k], 16, 1.1, 0.09);
     told(o, k, n);
@@ -47,7 +48,7 @@ export function createPlots(g) {
   }
   function gather(o) {
     const n = collect(s, o.built), q = turned(o, NESTS.x, NESTS.z);
-    if (!n) return g.fail("Склад полон. Поставьте ещё полку");
+    if (!n) return g.fail("Склад полон. " + wider(s));
     g.play("pick");
     g.burst(q.x, 0.6, q.z, [0xf2d890, 0xfdf3e2], 7, 0.5, 0.05);
     told(o, "egg", n);
@@ -79,7 +80,7 @@ export function createPlots(g) {
     const card = (k) => {
       const have = seeds(s, k), here = b.crop === k && !ripe(b), next = b.next === k, later = her && b.crop && !here, n = yieldOf(k, !her);
       const go = here && !b.next ? ["Растёт", ""] : here ? ["Оставить", ""] : next ? ["Будет следующей", "on"] : !have ? ["Нет семян", ""] : later ? ["Следующей", "teal"] : b.crop && !ripe(b) ? [sure === k ? "Точно?" : "Вместо этой", sure === k ? "red" : "teal"] : ["Посеять", "gold"];
-      return '<article class="' + (here ? "here" : next ? "next" : "") + (have || here || next ? "" : " short") + '"><h3>' + ITEMS[k].name + '</h3><div class="in">' + art(k) + "<b>" + (have ? "есть " + have : "нет") + "</b></div><p><b>" + n + (her ? " в день" : " с грядки") + "</b>" + (have || here || next ? FOR[k] : WHERE[k]) + "</p>" + btn("plot:sow:" + k, go[0], go[1] + " wide", (here && !b.next) || (!have && !next && !here)) + "</article>";
+      return '<article class="' + (here ? "here" : next ? "next" : "") + (have || here || next ? "" : " short") + '"><h3>' + ITEMS[k].name + '</h3><div class="in">' + art(k) + "<b>" + (have ? "есть " + have : "нет") + "</b></div><p><b>+" + Math.round(n * unitOf(k)) + " еды" + (her ? " в день" : "") + "<small>" + n + " шт.</small></b>" + (have || here || next ? FOR[k] : WHERE[k]) + "</p>" + btn("plot:sow:" + k, go[0], go[1] + " wide", (here && !b.next) || (!have && !next && !here)) + "</article>";
     };
     const sum = made(s, v).filter((p) => p.id !== "coop").reduce((a, p) => a + p.units, 0);
     return '<section class="plots"><header>' + glyph("sprout") + "<h2>Грядки</h2><span>" + state + '</span></header><div class="patch"><nav>' + all.map(tab).join("") + more + '</nav><div class="crops">' + Object.keys(CROPS).map(card).join("") + "</div></div>" +
@@ -183,7 +184,7 @@ export function createPlots(g) {
       if (!on.length || !tread(o.built, step * on.reduce((a, f) => a + (f.spec.big || f.kind === "heavy" ? 2 : 1), 0))) { if (on.length && Math.random() < 0.3) g.burst(on[0].x, 0.2, on[0].z, JUICE[k], 2, 0.5, 0.05); continue; }
       g.burst(o.x, 0.3, o.z, [...JUICE[k], ...CLOD], 18, 1.2, 0.09);
       g.play("crumble");
-      g.say("Грядку затоптали: " + ITEMS[k].name.toLowerCase());
+      g.say("Урожай пропал: " + ITEMS[k].name.toLowerCase());
       g.changed();
     }
   }

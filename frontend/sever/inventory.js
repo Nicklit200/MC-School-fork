@@ -6,9 +6,11 @@ import { rekindle } from "./campfire.js";
 import { line, lines, lives } from "./people.js";
 import { settled } from "./income.js";
 import { errand as ride, own, saddle } from "./cycle.js";
+import { blank, revive, runs } from "./grom.js";
 import { errand as below } from "./vault.js";
 import { errand as shopping } from "./mall.js";
-import { BUILDS, FOLK, ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STURDY } from "./data.js";
+import { errand as works } from "./works.js";
+import { BUILDS, FOLK, ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STANDS, STURDY } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 15;
 export const BIGPACK = 25;
@@ -52,7 +54,7 @@ export function fresh() {
     chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("water", 2), make("bolts", 3), ...Array(STORE - 5).fill(null)],
     built: [], taken: {}, rests: {}, dead: [], trips: 0, pace: 2, buff: null, closet: Array(12).fill(null), wave: 0, raid: null, hordes: 0, won: false,
     // cast: who sits in the lodge, in the adit, in the cage, drawn when the game begins, see people.js.
-    folk: {}, follow: null, allied: 1, cast: {}, prints: [], track: "main",
+    folk: {}, follow: null, allied: 1, autos: 1, cast: {}, prints: [], track: "main",
     // The fields between the places are as wide as they are since the second version of the fog.
     fog: 2,
     // The old house has a level like a station. What the base brings by itself is counted in income.
@@ -66,6 +68,8 @@ export function fresh() {
     // The bicycle, see cycle.js: boxes without a part of it since the last one, what he was told of, the wreck of this trip, and
     // whether he rides it on this outing, or the motorcycle: "moto". tank: a canister of petrol that is in it already.
     cycle: { dry: 0, had: { wheel: 0, chain: 0, bike: false }, wreck: null, out: false, tank: 0 },
+    // The car, see grom.js: what has been mounted on it, how whole it is, what hangs on it.
+    grom: blank(),
     // At home: where he put the things of the old house, which of its walls he mended, what is left of his own ones.
     spots: {}, mended: [], ruins: [],
     count: {}, base: {}, step: 0, sound: { music: 0.7, sfx: 0.9 },
@@ -95,7 +99,7 @@ export const give = (s, k, n = 1, w) => put(s.bag, slotCount(s), k, n, w);
 export const sumOf = (list, k) => list.reduce((a, o) => a + (o?.k === k ? o.n : 0), 0);
 // At home everything is at hand: the storehouse first, then what he carries.
 export function stores(s) {
-  return s.zone ? [s.bag] : [s.chest, s.bag, s.closet, ...s.built.filter((o) => o.store).map((o) => o.store)];
+  return s.zone ? [s.bag] : [s.chest, s.bag, s.closet, ...s.built.filter((o) => o.store).map((o) => o.store), ...(runs(s) ? [s.truck] : [])];
 }
 export const count = (s, k) => stores(s).reduce((a, l) => a + sumOf(l, k), 0);
 export function take(s, k, n) {
@@ -209,7 +213,7 @@ export function tire(s) {
 }
 // Out of a hundred, so much of a wound never arrives: clothes, armour and a good meal.
 export const guard = (s) => Math.round(100 - (100 - defence(s)) * (buffed(s, "hard") ? 0.8 : 1));
-export const defence = (s) => Math.min(70, Object.values(s.gear).reduce((a, o) => a + (ITEMS[o?.k]?.def || 0), 0));
+export const defence = (s) => { const all = Object.values(s.gear).map((o) => ITEMS[o?.k] || {}); return Math.min(Math.max(70, ...all.map((it) => it.cap || 0)), all.reduce((a, it) => a + (it.def || 0), 0)); };
 // What a level costs. Every next one costs more: 80 on the first, 300 on the fifth, 800 on the tenth, 2550 on the twentieth.
 export const needOf = (l) => 80 + 35 * (l - 1) + 5 * (l - 1) ** 2;
 export const level = (s) => {
@@ -289,11 +293,14 @@ export function afterDeath(s) {
   s.open = {};
 }
 
-export const built = (s, t) => (t === "house" ? s.home : s.built.find((b) => b.t === t)) || null;
-// Of some things there is only one, of the beds there are four at most.
-export const enough = (s, t) => { const { once, most } = BUILDS[t], n = s.built.filter((b) => b.t === t).length; return n >= (once ? 1 : most || Infinity); };
+// In a settlement one of the big buildings does the work of an old station: whoever asks for the furnace gets the smeltery.
+export const built = (s, t) => (t === "house" ? s.home : s.built.find((b) => b.t === t) || (STANDS[t] && s.built.find((b) => b.t === STANDS[t][0]))) || null;
+export const replaced = (s, t) => s.built.some((b) => BUILDS[b.t]?.instead?.includes(t));
+// Of some things there is only one, of the beds there are four at most. What a big building has taken the place of is not
+// needed again.
+export const enough = (s, t) => { const { once, most } = BUILDS[t], n = s.built.filter((b) => b.t === t).length; return n >= (once ? 1 : most || Infinity) || replaced(s, t); };
 // Stations keep their level in "grade", like walls do.
-export const levelOf = (s, t) => (built(s, t)?.grade || 0) + 1;
+export const levelOf = (s, t) => { const b = built(s, t); return (b?.grade || 0) + (b && b.t !== t && STANDS[t] ? STANDS[t][1] : 1); };
 export const nextLevel = (b) => LEVELS[b?.t]?.[b.grade || 0] || null;
 export const canRaise = (s, b) => { const n = nextLevel(b); return !!n && lives(s, n.who) && s.prints.length >= (n.prints || 0) && !missing(s, n.cost).length; };
 export function raise(s, b) {
@@ -309,7 +316,7 @@ export function raise(s, b) {
 export const staffed = (s, r) => (!r.who || lives(s, r.who)) && (!r.at || r.at === "stove" || (!!built(s, r.at) && levelOf(s, r.at) >= (r.lvl || 1)));
 // The side lines run beside the campaign and are read from the state, so any save can join: the people, see people.js,
 // and the closed doors.
-export const errands = (s) => { const list = [ride(s), ...lines(s), burglarLine(s), below(s), shopping(s)].filter(Boolean); return s.zone > 3 ? list.reverse() : list; };
+export const errands = (s) => { const list = [ride(s), works(s), ...lines(s), burglarLine(s), below(s), shopping(s)].filter(Boolean); return s.zone > 3 ? list.reverse() : list; };
 // The one that is followed: a tap on the list goes through all of them.
 // Whoever walks at his side comes first: until he is home, there is no way to any other place.
 export function errand(s) { const all = errands(s); return (s.follow && all.find((e) => e.who === s.follow.k)) || all.find((e) => e.line === s.track) || all[0] || null; }
@@ -355,7 +362,7 @@ export function spend(s) {
 // Whatever a save says about the yard, only what makes sense is used.
 function yard(s) {
   const fine = (...v) => v.every(Number.isFinite), list = (v) => (Array.isArray(v) ? v : []);
-  s.spots = Object.fromEntries(Object.entries(s.spots || {}).filter(([, v]) => list(v).length === 3 && fine(...v) && Math.max(Math.abs(v[0]), Math.abs(v[1])) < 21));
+  s.spots = Object.fromEntries(Object.entries(s.spots || {}).filter(([, v]) => list(v).length === 3 && fine(...v) && Math.max(Math.abs(v[0]), Math.abs(v[1])) < (s.town ? 24.5 : 21)));
   s.mended = list(s.mended).filter((k) => typeof k === "string");
   s.ruins = list(s.ruins).filter((q) => FORT.includes(q?.t) && fine(q.x, q.z, q.rot));
   s.sheath = ITEMS[s.sheath]?.slot === "weapon" ? s.sheath : null;
@@ -446,12 +453,14 @@ export function restore(raw, oldRaw) {
       }
       // From before there was a combine on the farm: he is told once, as soon as somebody can be heard from there.
       if (s.cast && Object.keys(s.cast).length > 2 && !s.cast.cab) s.news = { ...s.news, horn: true };
+      // From before cars were things: once he is told what has become of the pickup in his yard.
+      if (!s.autos) { if (s.trips) s.news = { ...s.news, car: true }; s.autos = 1; }
       // From before the wide fields: once, everybody on the roads has come back.
       if (s.fog !== 2 && returned(s)) s.news = { ...s.news, fog: true };
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
-      return saddle(settled(gather(rekindle(yard(rearm(repace(retell({ ...base, story: 1, cleared: 0, rides: 0, cycle: null, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } })), { put, slotCount, points }))))));
+      return saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell({ ...base, story: 1, cleared: 0, rides: 0, cycle: null, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } })), { put, slotCount, points })))))));
     }
   } catch { /* A damaged save starts a new game. */ }
   try {

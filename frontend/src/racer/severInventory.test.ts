@@ -99,8 +99,9 @@ describe('Sever inventory', () => {
       s.bag[0] = { k: log, n: 3 * n } as never
       expect([produce(s, board, 3), inv.count(s, log), inv.sumOf(s.chest, board)], board).toEqual([{ n: 3, hand: false }, 0, 3])
     }
-    // Nothing works on its own and nothing has to be waited for: a recipe is only a price and a place.
-    for (const [k, r] of Object.entries(RECIPES)) expect(Object.keys(r as object).filter((v) => !['cost', 'at', 'n', 'lvl', 'who'].includes(v)), k).toEqual([])
+    // Nothing works on its own and nothing has to be waited for: a recipe is only a price and a place. Only the things of a
+    // settlement say that somebody has to make them for him, see works.js.
+    for (const [k, r] of Object.entries(RECIPES) as [string, any][]) expect(Object.keys(r).filter((v) => !['cost', 'at', 'n', 'lvl', 'who'].includes(v)), k).toEqual(r.order ? ['order'] : [])
     inv.give(s, 'iron', 4)
     inv.give(s, 'log', 2)
     expect([produce(s, 'ingot', 5), inv.count(s, 'iron'), inv.count(s, 'log')]).toEqual([{ n: 2, hand: false }, 0, 0])
@@ -139,6 +140,15 @@ describe('Sever inventory', () => {
     const { folk, follow, prints, track, cast, ...old } = inv.fresh()
     const s = inv.restore(JSON.stringify({ ...old, built: [{ t: 'gunbench', x: 1, z: 1, rot: 0 }] }), null)
     expect([s.folk, s.follow, s.prints, inv.levelOf(s, 'gunbench')]).toEqual([{}, null, [], 1])
+  })
+
+  it('tells an old game once what has become of the pickup in the yard, and a new one nothing', () => {
+    const { autos, ...old } = inv.fresh()
+    expect(autos).toBe(1)
+    const s = inv.restore(JSON.stringify({ ...old, trips: 3 }), null)
+    expect([s.news?.car, s.autos]).toEqual([true, 1])
+    expect(inv.restore(JSON.stringify({ ...inv.fresh(), trips: 3 }), null).news?.car).toBeUndefined()
+    expect(inv.restore(JSON.stringify(old), null).news?.car, 'he has never been away').toBeUndefined()
   })
 
   it('keeps what an older furnace was melting', () => {

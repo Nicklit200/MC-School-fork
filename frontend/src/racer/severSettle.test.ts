@@ -80,7 +80,7 @@ describe('Sever settlement in the game', () => {
     // All roads are free: nobody has to run through the fog.
     s.roads = Object.fromEntries(Object.keys(g.ROADS).map((id) => [id, { v: 1, been: true, dead: g.ROADS[id].groups.flatMap((v: any) => Array.from({ length: v.n }, (_, i) => v.id + (i + 1))) }]))
     Object.assign(s, { step: 99, skills: {}, prints: [], track: 'main', cast: { lodge: 'carpenter', adit: 'smelter', cell: 'gunsmith' } })
-    Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, kill: 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'open:chest': 1, 'open:truck': 1, 'call:lodge': 1, 'call:adit': 1, call: 1, called: 1e9, 'once:mine': 1, 'once:eats': 1 })
+    Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, kill: 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'open:chest': 1, 'open:truck': 1, 'call:lodge': 1, 'call:adit': 1, call: 1, called: 1e9, 'once:mine': 1, 'once:food': 1 })
   })
 
   it('has a plate in the corner at home, from the first person who lives there', () => {
@@ -183,7 +183,10 @@ describe('Sever settlement in the game', () => {
     const said = new Set<string>()
     run(village.MEAL + 60, () => { const c = $('#chatter'); if (c && !c.hidden) said.add(plain(c.querySelector('p > span')!.textContent)!) })
     expect(village.idle(s)).toBe(true)
-    for (const p of g.life.list) expect([p.at?.id, p.sit > 0.9 || !!p.way], p.k).toEqual(['fire', true])
+    // One of them may just be sitting down.
+    const settled = (p: any) => p.at?.id === 'fire' && (p.sit > 0.9 || !!p.way)
+    run(20, () => g.life.list.every(settled))
+    for (const p of g.life.list) expect([p.at?.id, settled(p)], p.k).toEqual(['fire', true])
     expect([...said].some((t) => t.startsWith('Есть охота'))).toBe(true)
     // He puts some tins on the shelf.
     s.chest[0] = { k: 'can', n: 10 }
@@ -194,12 +197,31 @@ describe('Sever settlement in the game', () => {
   }, 60000)
 
   it('says once that the first one eats too now, over his head and not in a window', () => {
-    delete s.count['once:eats']
+    delete s.count['once:food']
     yard(['carpenter'], { can: 20 }, [], [-1.4, -4.6])
     let said = false
     // Whenever he comes by.
     for (let i = 0; i < 60 && !said; i++) run(6, () => { const c = $('#chatter'); if (c && !c.hidden && plain(c.querySelector('p > span')!.textContent) === village.WORDS.eats.carpenter) said = true; expect(g.panel.mode).toBeNull() })
-    expect([s.count['once:eats'], said]).toEqual([1, true])
+    expect([s.count['once:food'], said]).toEqual([1, true])
+    // With little on the shelves he says that first, too, and only then that there is little.
+    delete s.count['once:food']
+    yard(['carpenter'], { can: 2 }, [], [-1.4, -4.6])
+    const heard: string[] = []
+    // As long as it takes: what they eat meanwhile comes back, so that there is always a little.
+    for (let i = 0; i < 160 && heard.length < 2; i++) run(6, () => { if (!s.chest.some((o: any) => o?.k === 'can')) s.chest[0] = { k: 'can', n: 2 }; const c = $('#chatter'), t = c && !c.hidden ? plain(c.querySelector('p > span')!.textContent) : ''; if ([village.WORDS.eats.carpenter, village.WORDS.low.carpenter].includes(t) && !heard.includes(t)) heard.push(t) })
+    expect(heard).toEqual([village.WORDS.eats.carpenter, village.WORDS.low.carpenter])
+    // As long as he is far away from everybody nothing of it is lost: they wait for him, however long it takes.
+    delete s.count['once:food']
+    yard(['carpenter'], { can: 2 }, [], [-1.4, -4.6])
+    const near = { x: s.x, z: s.z }
+    Object.assign(s, { x: 17, z: 17 })
+    for (const p of g.life.list) Object.assign(p.o, { x: -12, z: -10 })
+    run(100, () => { s.x = 17; s.z = 17 })
+    expect(s.count['once:food'], 'nobody has said it').toBeUndefined()
+    Object.assign(s, near)
+    const late: string[] = []
+    for (let i = 0; i < 160 && !late.length; i++) run(6, () => { if (!s.chest.some((o: any) => o?.k === 'can')) s.chest[0] = { k: 'can', n: 2 }; const c = $('#chatter'), t = c && !c.hidden ? plain(c.querySelector('p > span')!.textContent) : ''; if ([village.WORDS.eats.carpenter, village.WORDS.low.carpenter].includes(t)) late.push(t) })
+    expect(late[0]).toBe(village.WORDS.eats.carpenter)
   }, 60000)
 
   it('tells on the card at home what they ate while he was out', async () => {
