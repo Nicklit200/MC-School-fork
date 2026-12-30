@@ -2709,15 +2709,19 @@ function loop(now) {
 }
 // Said once to somebody who played before the guns without rounds and the six skills.
 function news() {
-  const { guns, points: n, store, folk, ride, back } = s.news, far = (back ? BACK + " " : "") + (ride ? NEWS : "");
+  const { guns, points: n, store, folk, ride, back, fog } = s.news, due = folk && calling(s, "lodge"), list = [];
   delete s.news;
+  if (back) list.push(BACK);
+  if (fog) list.push("На дорогах снова зомби, и теперь их толпы. Открытые места остались открыты.");
+  if (ride) list.push(NEWS);
+  if (store) list.push("Ящики дома стали полками, и теперь это один большой склад: всё ваше лежит на нём, а новый лут ложится туда сам. Печь, столярный стол и костёр больше не нужно загружать, вещи готовы сразу.");
+  if (guns) list.push("Патронов больше нет. У каждого оружия свой запас выстрелов: число видно на кнопке. Когда он кончится, оружие сломается, и нужно будет сделать новое. Ваши патроны стали выстрелами, порохом и свинцом.");
+  if (n) list.push("Навыков теперь шесть. Все ваши очки вернулись, их " + n + ": раздайте их заново.");
   // Somebody new can be found. If it is time for his call, this is the call.
-  if (!guns && !n && !store && (folk || !far)) {
-    const due = calling(s, "lodge"), t = WORDS.lodge;
-    if (due) Object.assign(s.count, { [heard("lodge")]: 1, called: s.time });
-    return panel.open("dialog", { title: "Пока вас не было", text: (due ? t.news : t.soon) + (far && "<br><br>" + far), actions: due ? [["Показать дорогу", () => { s.track = "lodge"; hudAt = 0; }], ["Позже", null]] : [["Понятно", null]] });
-  }
-  panel.open("dialog", { title: "Пока вас не было", text: (far && far + " ") + (store ? "Ящики дома стали полками, и теперь это один большой склад: всё ваше лежит на нём, а новый лут ложится туда сам. Печь, столярный стол и костёр больше не нужно загружать, вещи готовы сразу. " : "") + (guns ? "Патронов больше нет. У каждого оружия свой запас выстрелов: число видно на кнопке. Когда он кончится, оружие сломается, и нужно будет сделать новое. Ваши патроны стали выстрелами, порохом и свинцом. " : "") + (n ? "Навыков теперь шесть. Все ваши очки вернулись, их " + n + ": раздайте их заново." : ""), actions: n ? [["Раздать очки", () => panel.open("skills")], ["Позже", null]] : [["Понятно", null]] });
+  if (folk) list.push(WORDS.lodge[due ? "news" : "soon"]);
+  if (due) Object.assign(s.count, { [heard("lodge")]: 1, called: s.time });
+  if (!list.length) return;
+  panel.open("dialog", { title: "Пока вас не было", text: list.join("<br><br>"), actions: n ? [["Раздать очки", () => panel.open("skills")], ["Позже", null]] : due ? [["Показать дорогу", () => { s.track = "lodge"; hudAt = 0; }], ["Позже", null]] : [["Понятно", null]] });
 }
 // Icons need the textures, so the first frame waits for them.
 export const ready = textures.then(async () => {

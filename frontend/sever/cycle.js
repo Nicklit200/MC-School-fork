@@ -91,7 +91,7 @@ export function errand(s) {
   if (!k) return { line, title, id: "bike", text: "Собрать велосипед", goal: "build:bike" };
   return { line, title, id: k, text: k === "wheel" ? "Найти колёса" : "Найти цепь", ...(needs(k) > 1 ? { p: own(s, k), n: needs(k) } : {}), goal: "own:" + k };
 }
-export const NEWS = "До депо, фермы, больницы и городка теперь только на велосипеде: зомби там слишком быстрые для пешего.", BACK = "Вы снова дома, добыча на складе.";
+export const NEWS = "В депо, на ферму, в больницу и городок теперь ездят на велосипеде. Колёса и цепь для него изредка попадаются в бору и карьере.", BACK = "Вы снова дома, добыча на складе.";
 
 // ---------- older games ----------
 const whole = (v, top) => Math.min(top, Math.max(0, Math.floor(+v) || 0));

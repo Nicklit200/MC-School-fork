@@ -1,11 +1,15 @@
 // A road through the fog, seen through the eyes of the hero. The rules are in roads.js, this is the picture.
 import * as T from "three";
 import { Batch, U, tileOf } from "./batch.js";
-import { infected, pose, item, rand, reseed, dispose, soil } from "./models.js";
-import { RUN } from "./roads.js";
+import { item, rand, reseed, dispose, soil } from "./models.js";
+import { feelOf } from "./roads.js";
+import { createMob } from "./mob.js";
+import { handlebar } from "./handlebar.js";
 import { kit } from "./roadside/kit.js";
 import { ENDS, raise, shape } from "./roadside/ends.js";
 import { SIDES } from "./roadside/index.js";
+import { edges, turf } from "./roadside/wide.js";
+import { rock, things } from "./roadside/things.js";
 
 const P = Math.PI, AIR = 0xaebcb4, WARM = new T.Color(0xffc77a), EYE = 1.65;
 const pick = (l) => l[Math.floor(rand() * l.length)], wob = (n) => (rand() - 0.5) * n;
@@ -126,14 +130,14 @@ function hand(gun) {
 
 // mild: fewer leaves and rags of fog for a weak device. steady: the camera does not nod with the steps.
 // How far he sees at all, and how near the end is when its shape in the fog is as large as the real thing.
-const BLIND = 70, SAME = 41;
+const SAME = 41;
 export function createFog({ road, back = false, gun = null, quiet = false, mild = false, steady = false }) {
-  const side = SIDES[road.id], FOG = side.air ?? AIR;
-  const scene = new T.Scene(), cam = new T.PerspectiveCamera(65, 1, 0.06, 130), root = new T.Group(), length = road.length, fog = new T.Color(FOG), junk = [];
+  const side = SIDES[road.id], FOG = side.air ?? AIR, feel = feelOf(road), thick = 1.27 / feel.appear, BLIND = feel.appear * 2.1;
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(road.by === "cycle" ? 69 : 65, 1, 0.06, 150), root = new T.Group(), length = road.length, fog = new T.Color(FOG), junk = [];
   U.cuts.value.forEach((v) => v.set(99, 99, 99, 99));
   U.focus.value.forEach((v) => v.set(0, -99, 0, 0));
   U.air.value.set(FOG);
-  scene.fog = new T.FogExp2(FOG, 0.052);
+  scene.fog = new T.FogExp2(FOG, thick);
   // A road back is the same road, looked at from the other end.
   if (back) { root.rotation.y = P; root.position.z = -length; }
   scene.add(root, cam);
@@ -151,6 +155,8 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
   const goals = new Set(root.children.slice(soil));
   ends[back ? 0 : 1]();
   side.build(tools);
+  tools.rock = (...a) => rock(tools.b, a[0], 0, 0, ...a.slice(1));
+  edges(tools);
   faces += tools.build();
   // Everything else is lost in the fog when it is far away, but would still be drawn as a flat shape before the sky.
   root.updateMatrixWorld(true);
@@ -210,35 +216,43 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
   blade.scale.x = -1;
   blade.visible = false;
   cam.add(left, right, flash, blade);
+  // On a bicycle both hands lie on the bar, unless one of them holds a gun.
+  const bike = road.by === "cycle" ? handlebar() : null;
+  if (bike) { bike.all.position.set(0, -0.3, -0.62); bike.all.scale.setScalar(1.12); cam.add(bike.all); }
 
-  // Whoever waits in the fog is there from the start, but nobody sees him.
-  const bodies = new Map();
+  // The grass he runs through, and everybody who comes out of the fog.
+  const lawn = turf(road, { mild, back, deep: feel.appear * 1.4 });
+  scene.add(lawn.mesh);
+  let mob = null;
+  // The run is known: what lies in the field is built, and the bodies wait behind the fog.
   function meet(run) {
-    for (const f of run.foes) {
-      const r = infected(f.look), mats = [];
-      r.g.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0; o.frustumCulled = false; o.castShadow = false; mats.push(o.material); } });
-      const spot = new T.Mesh(new T.CircleGeometry(0.5, 18).rotateX(-P / 2), new T.MeshBasicMaterial({ color: 0x1c1612, transparent: true, opacity: 0, depthWrite: false, map: soft }));
-      r.g.add(spot);
-      spot.position.y = 0.03;
-      spot.scale.setScalar(1.7);
-      r.g.visible = false;
-      scene.add(r.g);
-      bodies.set(f.id, { r, mats, spot, seen: 0, phase: rand() * 6, idle: rand() * 20, act: 0, fall: 0, turn: 0, x: f.x });
-    }
+    const field = new T.Group();
+    scene.add(field);
+    things(tools, run.things);
+    faces += tools.build(field);
+    field.updateMatrixWorld(true);
+    for (const o of field.children) sights.push({ o, edge: new T.Box3().setFromObject(o).max.z, goal: false });
+    mob = createMob(scene, { kinds: run.kinds, fast: run.fast, most: feel.most + 3, soft, far: feel.appear * 1.36 });
+    mob.size(tall);
   }
-  let kick = 0, thrust = 0, step = 0, sway = 0, clock = 0, shake = 0;
+  const lean = road.by === "cycle" ? 0.13 : 0;
+  let kick = 0, thrust = 0, step = 0, sway = 0, clock = 0, shake = 0, jolt = 0, hop = 0, roll = 0, tall = 390;
   // ahead: metres run, x: sideways, from the rules. Draws nothing, only moves things.
   function move(run, dt) {
     clock += dt;
     U.wind.value = clock;
     const { m, x, vx } = run, z = -m, on = run.state === "run" ? 1 : 0;
-    step += dt * on * 2.75 * P;
+    step += dt * on * 2.75 * P * (run.slow > 0 ? 0.6 : 1);
     kick = Math.max(0, kick - dt * 5);
     shake = Math.max(0, shake - dt * 2.6);
-    sway += (vx / RUN.strafe - sway) * Math.min(1, dt * 9);
-    const bob = Math.abs(Math.sin(step)) * 0.02 * (steady ? 0 : 1);
-    cam.position.set(x + Math.sin(clock * 53) * shake * 0.05, EYE + bob + Math.sin(clock * 47) * shake * 0.04, z);
-    cam.rotation.set(-0.055 + kick * 0.018, 0, 0);
+    sway += (vx / feel.strafe - sway) * Math.min(1, dt * 9);
+    // On wheels he leans into it when he swerves, on foot the horizon stays level. His head goes down when he stumbles.
+    roll += ((steady ? 0 : -vx / feel.strafe) * lean - roll) * Math.min(1, dt * 7);
+    jolt = Math.max(0, jolt - dt * 1.9);
+    const bob = Math.abs(Math.sin(step)) * 0.035 * (steady ? 0.3 : 1), trip = Math.sin(Math.min(1, (1 - jolt) * 1.25) * P) * (jolt > 0 ? 1 : 0);
+    cam.position.set(x + Math.sin(clock * 53) * shake * 0.05, EYE + bob + Math.sin(clock * 47) * shake * 0.04 + trip * (hop ? 0.28 : -0.22), z);
+    cam.rotation.set(-0.055 + kick * 0.018 - trip * (hop ? 0.1 : 0.17), 0, roll + trip * 0.05 * (hop ? 1 : -1), "YXZ");
+    lawn.move(x, z, m);
     U.focus.value[0].set(x, 0, z, 0);
     for (const v of sights) v.o.visible = v.goal ? length - m < SAME : z - v.edge < BLIND;
     far.position.set(x * 0.94, 0, z);
@@ -283,6 +297,16 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
       right.position.set(0.3 * wide + 0.02 + c * 0.012 + sway * 0.02, -0.285 + Math.max(0, -a) * 0.075 * on - (1 - on) * 0.1, -0.56 + a * 0.1 * on);
       right.rotation.set(0.18 - a * 0.22 * on, 0.42 - sway * 0.08, -0.1);
     }
+    if (bike) {
+      const w = bike.all.position, wob = jolt * (hop ? 0.5 : 1) + shake * 0.35;
+      bike.move(sway, wob, m, clock);
+      w.y = -0.3 + Math.sin(clock * 31) * 0.0025 * on - trip * 0.02;
+      // The hands follow the grips.
+      const a = bike.all.rotation.y, tilt = bike.all.rotation.z, reach = 0.36;
+      left.position.set(-reach * Math.cos(a), w.y + 0.028 - Math.sin(tilt) * reach, w.z + 0.1 + Math.sin(a) * reach);
+      left.rotation.set(-0.12, -0.3 + a, 0.16 + tilt);
+      if (!gun) { right.position.set(reach * Math.cos(a), w.y + 0.028 + Math.sin(tilt) * reach, w.z + 0.1 - Math.sin(a) * reach); right.rotation.set(-0.12, 0.3 + a, -0.16 + tilt); }
+    }
     flash.material.opacity = kick > 0.72 && !quiet ? 1 : 0;
     trail = Math.max(0, trail - dt * 11);
     streak.material.opacity = trail * (quiet ? 0.35 : 0.9);
@@ -296,70 +320,20 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
     const hit = thrust > 0 ? Math.sin(Math.min(1, (1 - thrust) * 2.2) * P) : 0;
     blade.position.set(0.27 * wide - hit * 0.2, -0.17 + hit * 0.05 + Math.sin(clock * 9) * 0.006, -0.5 - hit * 0.24);
     blade.rotation.set(0.5 - hit * 0.35, 0.35 + hit * 0.2, 0);
-    for (const f of run.foes) body(f, run, dt);
-  }
-  function body(f, run, dt) {
-    const o = bodies.get(f.id), g = o.r.g, away = f.z - run.m;
-    // Who was stabbed lies where he fell.
-    if (o.near && f.state === "down") o.fell ??= [run.x, run.m];
-    g.visible = f.state !== "hidden" && (away > -1.2 || o.fell?.[1] > run.m - 2.4 || run.held?.id === f.id) && !(f.state === "past" && away < -1);
-    if (!g.visible) return;
-    if (!o.seen) o.x = f.x;
-    const dx = run.x - f.x, speed = Math.abs(f.x - o.x) / Math.max(dt, 1e-4), down = f.state === "down";
-    o.x = f.x;
-    o.seen = Math.min(1, Math.max(o.seen, (RUN.appear - away) / (RUN.appear - RUN.clear)));
-    for (const m of o.mats) { m.opacity = o.seen; m.transparent = o.seen < 1; m.depthWrite = o.seen > 0.35; }
-    o.spot.material.opacity = 0.5 * o.seen * (1 - o.fall * 0.5);
-    o.idle += dt;
-    o.phase += dt * (speed * 2.6 + 0.9);
-    // Turns to the road first, then to the hero.
-    const held = run.held?.id === f.id;
-    const want = held ? 0 : Math.atan2(dx * (f.state === "grab" ? 1 : 0.6) + (f.state === "seen" ? Math.sign(f.aim - f.x || dx) * 1.4 : 0), Math.max(1.2, away)), turn = Math.atan2(Math.sin(want - o.turn), Math.cos(want - o.turn));
-    o.turn += turn * Math.min(1, dt * 6);
-    if (down) o.fall = Math.min(1, o.fall + dt * 2.6);
-    const lunge = held ? 1 : f.state === "grab" || f.state === "past" ? Math.max(0, Math.min(1, (RUN.grab - away) / 4.2)) : 0;
-    pose(o.r, { phase: o.phase, move: down ? 0 : Math.min(1, 0.25 + speed * 0.6), idle: o.idle, undead: true, act: 0 });
-    // The arms hang until he has chosen his spot. That is the sign to step aside: from now on he does not follow.
-    o.up = held || f.state === "grab" ? Math.min(1, (o.up || 0) + dt * 5) : o.up || 0;
-    // Reaching out: both arms to the hero, the body after them.
-    const [l, r] = o.r.arms, claw = Math.sin(o.idle * 8) * 0.12 * lunge, near = dx > 0 ? 1 : -1;
-    // The arm on the side of the hero reaches further.
-    l.up.rotation.set(-0.35 - 1.1 * o.up - 0.62 * lunge - (near > 0 ? 0.16 * lunge : 0) + claw, 0, -0.1 - 0.12 * lunge); l.low.rotation.set(-0.62 + 0.5 * lunge, 0, 0);
-    r.up.rotation.set(-0.5 - 1.1 * o.up - 0.5 * lunge - (near < 0 ? 0.16 * lunge : 0) - claw, 0, 0.1 + 0.12 * lunge); r.low.rotation.set(-0.5 + 0.4 * lunge, 0, 0);
-    const e = o.fall * o.fall;
-    if (lunge) {
-      // Eyes and hands stay on the hero although the body leans.
-      const a = Math.max(-0.9, Math.min(0.9, Math.atan2(dx, Math.max(0.4, away)) - o.turn)), look = Math.min(1, lunge * 3), h = o.r.head.rotation;
-      h.x += (-(0.12 + lunge * 0.3) - o.r.torso.rotation.x - h.x) * look;
-      h.y = a * look;
-      if (!held) { l.up.rotation.z = -0.1 + lunge * (0.04 + a + (near > 0 ? 0.35 : 0)); r.up.rotation.z = 0.1 + lunge * (a - 0.04 - (near < 0 ? 0.35 : 0)); }
-    }
-    if (down) for (const [arm, k] of [[l, -1], [r, 1]]) { arm.up.rotation.x *= 1 - e * 0.94; arm.up.rotation.z += k * e * 0.75; arm.low.rotation.x *= 1 - e * 0.8; }
-    // In his grip they stand face to face, and he shakes the hero.
-    if (held) { shake = Math.max(shake, 0.45); o.near = 1; }
-    else if (o.near && !down) o.near = 0;
-    if (o.near) { const [ax, am] = o.fell || [run.x, run.m]; g.position.set(ax + Math.sin(clock * 31) * 0.02 * (held ? 1 : 0), 0.12 * e, -am - 0.98 - e * 0.5); g.rotation.set(down ? -1.5 * e : 0.06 + Math.sin(clock * 23) * 0.03, down ? o.turn : 0, 0, "YXZ"); return; }
-    // Whoever is run into stays in front of the eyes and is pushed aside, without a jump.
-    if (!down) {
-      if (!(o.push > 0.4)) o.slip = Math.sign(-dx - run.vx * 0.2) || f.side;
-      o.push = (f.hit ? 1 : Math.max(0, Math.min(1, (1.3 - Math.abs(dx)) / 0.5))) * Math.max(0, 1.25 - away);
-    }
-    g.position.set(f.x + (o.slip || 0) * Math.max(0, (o.push || 0) - 0.4) * 1.6, down ? 0.12 * e : 0, -f.z + lunge * 0.25 - (o.push || 0));
-    g.rotation.set(down ? -1.5 * e : 0.12 + lunge * 0.2, o.turn, down ? 0.25 * e * f.side : 0, "YXZ");
+    mob?.move(run, dt, clock);
   }
   // The zombie under a finger: a box around his body, never narrower than a fingertip.
   const A = new T.Vector3(), B = new T.Vector3();
   function pickAt(px, py, run, w, h) {
     let best = null, bz = 1e9;
-    for (const f of run.foes) {
+    for (const f of run.near) {
       if (f.state !== "seen" && f.state !== "grab") continue;
       const away = f.z - run.m;
-      if (away <= 0.3 || away > RUN.range) continue;
+      if (away <= 0.3 || away > feel.range) continue;
       // The box follows the body that is drawn, whatever it does.
-      const r = bodies.get(f.id).r;
-      r.g.updateWorldMatrix(true, true);
-      A.setFromMatrixPosition(r.head.matrixWorld).y += 0.35;
-      A.project(cam); B.setFromMatrixPosition(r.g.matrixWorld).project(cam);
+      if (!mob.head(f, A) || !mob.feet(f, B)) continue;
+      A.y += 0.35;
+      A.project(cam); B.project(cam);
       const top = ((1 - A.y) * h) / 2, foot = ((1 - B.y) * h) / 2, ax = ((A.x + 1) * w) / 2, bx = ((B.x + 1) * w) / 2, half = Math.max(32, (foot - top) * 0.24), tall = Math.max(26, (foot - top) / 2), cy = (top + foot) / 2;
       if (px >= Math.min(ax, bx) - half && px <= Math.max(ax, bx) + half && Math.abs(py - cy) <= tall + 6 && away < bz) { best = f; bz = away; }
     }
@@ -371,12 +345,17 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
     shot(run, f, hit) { kick = 1; bullet(f, hit, run); },
     disarm() { gun = null; right.userData.gun.visible = false; },
     // Where the head of a zombie is on the screen.
-    spot(f, w, h) { A.setFromMatrixPosition(bodies.get(f.id).r.head.matrixWorld).y += 0.3; A.project(cam); return [((A.x + 1) * w) / 2, ((1 - A.y) * h) / 2]; },
+    spot(f, w, h) { if (!mob.head(f, A)) A.set(f.x, 1.7, -f.z); A.y += 0.3; A.project(cam); return [((A.x + 1) * w) / 2, ((1 - A.y) * h) / 2]; },
     stab() { thrust = 1; },
     hurt() { shake = 1; },
+    // He has run into something: over a low thing he hops, a high one stops him.
+    trip(high) { jolt = 1; hop = high ? 0 : 1; if (high) shake = Math.max(shake, 0.7); },
+    get drawn() { return mob?.drawn || 0; },
+    // Everybody is drawn once behind the curtain, so that nobody costs a picture when he comes out of the fog.
+    warm(R) { mob.show(true); R.render(scene, cam); mob.show(false); },
     // Where a zombie is on the picture, from -1 to 1. Outside of that he needs an arrow.
     side(f) { A.set(f.x, 1.1, -f.z).project(cam); return A.x; },
-    size(w, h) { cam.aspect = w / h; cam.updateProjectionMatrix(); },
-    clear() { dispose(scene); scene.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); soft.dispose(); junk.forEach((t) => t.dispose()); },
+    size(w, h) { tall = h * (globalThis.devicePixelRatio || 1); cam.aspect = w / h; cam.updateProjectionMatrix(); mob?.size(tall); },
+    clear() { mob?.clear(); lawn.mesh.geometry.dispose(); dispose(scene); scene.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); soft.dispose(); junk.forEach((t) => t.dispose()); },
   };
 }
