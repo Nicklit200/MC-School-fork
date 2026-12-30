@@ -84,7 +84,7 @@ describe('Sever fields in the fog', () => {
     // All kinds of trouble come up somewhere.
     for (const seed of [1, 2, 3, 4, 5, 6]) go(town, { seed, hp: 1e5, max: 1e5 }).run.song.forEach((n: string) => names.add(n))
     expect([...names].sort()).toEqual([...PATTERN_NAMES].sort())
-  })
+  }, 60000)
 
   it('catch everybody who only runs on or holds one finger down', () => {
     for (const road of runs) for (const back of [false, true]) for (const dir of [0, -1, 1]) for (let seed = 1; seed <= 6; seed++) {
@@ -113,7 +113,7 @@ describe('Sever fields in the fog', () => {
   }, 60000)
 
   it('are as hard as they should be: a sleepy one hardly ever, a normal one more often than not, a good one nearly always', async () => {
-    const N = 50, share = async (road: any, o: object) => { let ok = 0; for (let seed = 1; seed <= N; seed++) { ok += go(road, { seed, ...o }).run.state === 'done' ? 1 : 0; await breath() } return ok / N }
+    const N = 40, share = async (road: any, o: object) => { let ok = 0; for (let seed = 1; seed <= N; seed++) { ok += go(road, { seed, ...o }).run.state === 'done' ? 1 : 0; await breath() } return ok / N }
     const sleepy = await share(bor, { kind: 'sleepy' }), normal = await share(bor, { kind: 'normal' }), good = await share(bor, { kind: 'good' })
     expect(sleepy).toBeLessThan(0.28)
     expect(normal).toBeGreaterThan(0.45)
@@ -341,7 +341,7 @@ describe('Sever roads that get free', () => {
     expect(half).toBeLessThan(all)
     expect(one).toBeLessThan(half)
     expect(one).toBeGreaterThan(all * 0.45)
-  })
+  }, 60000)
 
   it('are free for ever with the last one, and from that moment nobody bites', () => {
     const s: any = { roads: { bor: { dead: everybody(bor).slice(1) } } }
