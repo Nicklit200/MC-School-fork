@@ -4,6 +4,7 @@
 import { FOLK, PRINTS, SPOT, STEPS } from "./data.js";
 import { built, levelOf } from "./inventory.js";
 import { lockOf } from "./roads.js";
+import { WHOLE, got, next } from "./wheels.js";
 
 // ---------- who sits where ----------
 // Whoever is at home already, or is on his way, is no longer drawn. Those the player has been told about stay where they
@@ -73,6 +74,7 @@ const WAY = {
   mechanic(s) {
     if (!built(s, "garage")) return { id: "bench", text: "Построить гараж", goal: "build:garage" };
     if (levelOf(s, "garage") < 2) return { id: "up2", text: "Улучшить гараж", goal: "up:garage" };
+    if (next(s)) return { id: "parts", text: "Найти части мотоцикла", p: got(s), n: WHOLE, goal: "part:" + next(s) };
     return built(s, "moto") ? null : { id: "moto", text: "Собрать мотоцикл", goal: "build:moto" };
   },
 };
@@ -164,7 +166,8 @@ export const TALK = {
     bare: "«Ну, хозяйство вижу. Михалыч я, механик. Всё, что ездит, у меня поедет. Поставь гараж, под открытым небом я гайки терять не буду». Когда гараж будет стоять, его можно будет улучшить и собрать в нём мотоцикл.",
     bench: "Гараж нужен. Крыша, стены и чтобы ключи не ржавели.",
     up2: "Подъёмник, лампа, верстак. Неси сталь, дубовые доски, пластик, болты и изоленту.",
-    moto: "Рама на ферме, бак в депо, колёса в больнице, двигатель в городке. Привезёшь, соберу зверя.",
+    parts: "Рама на ферме, бак в депо, колёса в больнице, двигатель в городке. Привезёшь, соберу зверя.",
+    moto: "Всё на месте, я уже примерил. Неси сталь, болты, изоленту и аккумулятор, и он зарычит.",
     last: "Мурлычет, слышишь? Не мотор, а кот.",
     horde: "Отбились? А я под машиной лежал, думал, гроза.",
     ask: "Что нужно для гаража", gifts: { tape: "Изоленту нашёл. На ней полмира держится.", fuel: "Слил тебе канистру. Не спрашивай откуда.", "": "Болтов тебе насыпал. Лежат на полке." },

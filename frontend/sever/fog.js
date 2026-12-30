@@ -5,6 +5,7 @@ import { item, rand, reseed, dispose, soil } from "./models.js";
 import { feelOf } from "./roads.js";
 import { createMob } from "./mob.js";
 import { handlebar } from "./handlebar.js";
+import { cockpit } from "./cockpit.js";
 import { kit } from "./roadside/kit.js";
 import { ENDS, raise, shape } from "./roadside/ends.js";
 import { SIDES } from "./roadside/index.js";
@@ -131,9 +132,12 @@ function hand(gun) {
 // mild: fewer leaves and rags of fog for a weak device. steady: the camera does not nod with the steps.
 // How far he sees at all, and how near the end is when its shape in the fog is as large as the real thing.
 const SAME = 41;
-export function createFog({ road, back = false, gun = null, quiet = false, mild = false, steady = false }) {
-  const side = SIDES[road.id], FOG = side.air ?? AIR, feel = feelOf(road), thick = 1.27 / feel.appear, BLIND = feel.appear * 2.1;
-  const scene = new T.Scene(), cam = new T.PerspectiveCamera(road.by === "cycle" ? 69 : 65, 1, 0.06, 150), root = new T.Group(), length = road.length, fog = new T.Color(FOG), junk = [];
+// by: what he rides, see feelOf().
+export function createFog({ road, by = "", back = false, gun = null, quiet = false, mild = false, steady = false }) {
+  const side = SIDES[road.id], FOG = side.air ?? AIR, feel = feelOf(road, by), thick = 1.27 / feel.appear, BLIND = feel.appear * 2.1, rides = road.by !== "foot", engine = !!feel.engine;
+  // From a motorcycle he sees the place he is heading for from further away as well.
+  const near41 = engine ? feel.appear * 0.98 : SAME;
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(engine ? 73 : rides ? 69 : 65, 1, 0.06, 150), root = new T.Group(), length = road.length, fog = new T.Color(FOG), junk = [];
   U.cuts.value.forEach((v) => v.set(99, 99, 99, 99));
   U.focus.value.forEach((v) => v.set(0, -99, 0, 0));
   U.air.value.set(FOG);
@@ -217,11 +221,12 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
   blade.visible = false;
   cam.add(left, right, flash, blade);
   // On a bicycle both hands lie on the bar, unless one of them holds a gun.
-  const bike = road.by === "cycle" ? handlebar() : null;
+  const bike = !rides ? null : engine ? cockpit(soft) : handlebar();
+  if (engine) scene.add(bike.beam, bike.pool);
   if (bike) { bike.all.position.set(0, -0.3, -0.62); bike.all.scale.setScalar(1.12); cam.add(bike.all); }
 
   // The grass he runs through, and everybody who comes out of the fog.
-  const lawn = turf(road, { mild, back, deep: feel.appear * 1.4 });
+  const lawn = turf(road, { mild, back, deep: Math.min(64, feel.appear * 1.4) });
   scene.add(lawn.mesh);
   let mob = null;
   // The run is known: what lies in the field is built, and the bodies wait behind the fog.
@@ -235,8 +240,8 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
     mob = createMob(scene, { kinds: run.kinds, fast: run.fast, most: feel.most + 3, soft, far: feel.appear * 1.36 });
     mob.size(tall);
   }
-  const lean = road.by === "cycle" ? 0.13 : 0;
-  let kick = 0, thrust = 0, step = 0, sway = 0, clock = 0, shake = 0, jolt = 0, hop = 0, roll = 0, tall = 390;
+  const lean = engine ? 0.2 : rides ? 0.13 : 0;
+  let kick = 0, thrust = 0, step = 0, sway = 0, clock = 0, shake = 0, jolt = 0, hop = 0, roll = 0, tall = 390, down = 0, bump = 0, fallen = 0, revs = 0;
   // ahead: metres run, x: sideways, from the rules. Draws nothing, only moves things.
   function move(run, dt) {
     clock += dt;
@@ -249,24 +254,33 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
     // On wheels he leans into it when he swerves, on foot the horizon stays level. His head goes down when he stumbles.
     roll += ((steady ? 0 : -vx / feel.strafe) * lean - roll) * Math.min(1, dt * 7);
     jolt = Math.max(0, jolt - dt * 1.9);
-    const bob = Math.abs(Math.sin(step)) * 0.035 * (steady ? 0.3 : 1), trip = Math.sin(Math.min(1, (1 - jolt) * 1.25) * P) * (jolt > 0 ? 1 : 0);
+    bump = Math.max(0, bump - dt * 3.4);
+    const bob = engine ? (Math.sin(m * 0.83) * 0.014 + Math.sin(m * 2.1) * 0.007) * (steady ? 0.3 : 1) - 0.1 + Math.sin(bump * P) * 0.05 : Math.abs(Math.sin(step)) * 0.035 * (steady ? 0.3 : 1), trip = Math.sin(Math.min(1, (1 - jolt) * 1.25) * P) * (jolt > 0 ? 1 : 0);
     cam.position.set(x + Math.sin(clock * 53) * shake * 0.05, EYE + bob + Math.sin(clock * 47) * shake * 0.04 + trip * (hop ? 0.28 : -0.22), z);
-    cam.rotation.set(-0.055 + kick * 0.018 - trip * (hop ? 0.1 : 0.17), 0, roll + trip * 0.05 * (hop ? 1 : -1), "YXZ");
+    cam.rotation.set(-0.055 + kick * 0.018 - trip * (hop ? 0.1 : 0.17) - Math.sin(bump * P) * 0.035, 0, roll + trip * 0.05 * (hop ? 1 : -1), "YXZ");
+    // Thrown off: over the handlebar into the grass, he looks at the sky, and gets up again.
+    if (run.off) {
+      const t = run.off.t, ease = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); }, lies = ease(t / 0.42) * (1 - ease((t - 1.25) / 0.75)), way = down < 0 ? -1 : 1, spin = Math.sin(Math.min(1, t / 0.6) * P);
+      cam.position.y += (0.34 - EYE) * lies + spin * 0.3;
+      cam.position.x += way * lies * 0.5;
+      cam.rotation.set(cam.rotation.x + lies * 0.5 - spin * 0.75, way * lies * -0.3, roll + way * (lies * 0.95 + spin * 0.25), "YXZ");
+      fallen = lies;
+    } else fallen = Math.max(0, fallen - dt * 4);
     lawn.move(x, z, m);
     U.focus.value[0].set(x, 0, z, 0);
-    for (const v of sights) v.o.visible = v.goal ? length - m < SAME : z - v.edge < BLIND;
+    for (const v of sights) v.o.visible = v.goal ? length - m < near41 : z - v.edge < BLIND;
     far.position.set(x * 0.94, 0, z);
     dome.position.set(x * 0.06, EYE, 0);
     // The lights of the place he runs to come closer, everything behind them hardly moves.
     const rest = Math.max(4, length - m), k = Math.min(1, 40 / (rest + 14)), side = back ? -1 : 1, gx = side * (7 - 2 * k) - x * k * 0.7;
     // The shape is as large and in the same place as the real thing as soon as that is near enough. Then it fades.
-    const end = goalAt, near = 46 / (rest + 6), size = Math.max(0.55 + 0.6 * k, near);
+    const end = goalAt, near = 46 / (rest + 6), size = engine ? near * (1 + 0.27 * Math.max(0, Math.min(1, (rest - near41) / 60))) : Math.max(0.55 + 0.6 * k, near);
     goal.position.set(end.at * size - x * near * 1.174 + x * 0.06, 1.65 - 2.25 * size, -54);
     goal.scale.setScalar((size * end.wide) / 26);
     // Most shapes fade behind the real thing. A wide front is simply replaced by it.
-    goal.visible = !(end.swap && rest < SAME);
+    goal.visible = !(end.swap && rest < near41);
     goal.material.opacity = rest < 26 ? Math.max(0, (rest - 12) / 14) : 1;
-    goal.material.color.copy(fog).lerp(C.set(0x44524a), 0.36 * Math.max(0, Math.min(1, (rest - 48) / 30)));
+    goal.material.color.copy(fog).lerp(C.set(0x44524a), 0.36 * Math.max(0, Math.min(1, (rest - near41 - 7) / 30)));
     // The light ends in the lantern beside the road.
     const flicker = 0.9 + Math.sin(clock * 9) * 0.04 + Math.sin(clock * 23) * 0.03, t = Math.max(0, Math.min(1, (110 - rest) / 60)), way = length - m, d = Math.min(53, way + 0.8), q = d / (way + 1), p = lamp.position, small = (d / 53) ** 0.7;
     p.set(gx - side * 1.6, 2.6 + k * 2.2, -d);
@@ -298,11 +312,15 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
       right.rotation.set(0.18 - a * 0.22 * on, 0.42 - sway * 0.08, -0.1);
     }
     if (bike) {
-      const w = bike.all.position, wob = jolt * (hop ? 0.5 : 1) + shake * 0.35;
-      bike.move(sway, wob, m, clock);
-      w.y = -0.3 + Math.sin(clock * 31) * 0.0025 * on - trip * 0.02;
+      const w = bike.all.position, wob = jolt * (hop ? 0.5 : 1) + shake * 0.35 + bump * 0.3;
+      // An engine turns faster with every gear, and drops back when he shifts up.
+      const pace = engine ? (run.off ? 0 : run.pace * on) : 0, gear = pace < 0.34 ? 0 : pace < 0.68 ? 1 : 2;
+      if (engine) revs += ((run.off ? 0.12 : [0.35 + pace * 1.7, 0.3 + (pace - 0.34) * 1.6, 0.45 + (pace - 0.68) * 0.9][gear]) - revs) * Math.min(1, dt * 7);
+      const swing = bike.move(sway, wob, m, clock, pace, revs) ?? bike.all.rotation.y;
+      w.y = -0.3 + Math.sin(clock * 31) * 0.0025 * on - trip * 0.02 - fallen * 0.75;
+      if (engine) { const q = Math.sin(clock * 0.7) * 0.01; bike.beam.position.set(x + swing * -0.2, 0.98, z - 1.1); bike.beam.rotation.set(-0.045 + q - Math.sin(bump * P) * 0.05, swing * 0.8 - sway * 0.05, 0); bike.pool.position.set(x - swing * 12, 0.05, z - 15.5); bike.pool.rotation.y = swing * 0.8; bike.beam.visible = bike.pool.visible = fallen < 0.5; }
       // The hands follow the grips.
-      const a = bike.all.rotation.y, tilt = bike.all.rotation.z, reach = 0.36;
+      const a = swing, tilt = bike.all.rotation.z, reach = bike.reach || 0.36;
       left.position.set(-reach * Math.cos(a), w.y + 0.028 - Math.sin(tilt) * reach, w.z + 0.1 + Math.sin(a) * reach);
       left.rotation.set(-0.12, -0.3 + a, 0.16 + tilt);
       if (!gun) { right.position.set(reach * Math.cos(a), w.y + 0.028 + Math.sin(tilt) * reach, w.z + 0.1 - Math.sin(a) * reach); right.rotation.set(-0.12, 0.3 + a, -0.16 + tilt); }
@@ -316,7 +334,8 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
     // The knife is in his hand while he is held, and strikes once.
     thrust = Math.max(0, thrust - dt * 3.2);
     blade.visible = (!!run.held && run.knife > 0) || thrust > 0;
-    right.visible = !blade.visible;
+    right.visible = !blade.visible && fallen < 0.4;
+    left.visible = fallen < 0.4;
     const hit = thrust > 0 ? Math.sin(Math.min(1, (1 - thrust) * 2.2) * P) : 0;
     blade.position.set(0.27 * wide - hit * 0.2, -0.17 + hit * 0.05 + Math.sin(clock * 9) * 0.006, -0.5 - hit * 0.24);
     blade.rotation.set(0.5 - hit * 0.35, 0.35 + hit * 0.2, 0);
@@ -348,6 +367,10 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
     spot(f, w, h) { if (!mob.head(f, A)) A.set(f.x, 1.7, -f.z); A.y += 0.3; A.project(cam); return [((A.x + 1) * w) / 2, ((1 - A.y) * h) / 2]; },
     stab() { thrust = 1; },
     hurt() { shake = 1; },
+    // Somebody small flies aside, or a big one throws him. side: where that one is.
+    ram() { bump = 1; shake = Math.max(shake, 0.45); },
+    thrown(side) { down = -side || 1; shake = 1; },
+    get revs() { return revs; },
     // He has run into something: over a low thing he hops, a high one stops him.
     trip(high) { jolt = 1; hop = high ? 0 : 1; if (high) shake = Math.max(shake, 0.7); },
     get drawn() { return mob?.drawn || 0; },
@@ -356,6 +379,6 @@ export function createFog({ road, back = false, gun = null, quiet = false, mild 
     // Where a zombie is on the picture, from -1 to 1. Outside of that he needs an arrow.
     side(f) { A.set(f.x, 1.1, -f.z).project(cam); return A.x; },
     size(w, h) { tall = h * (globalThis.devicePixelRatio || 1); cam.aspect = w / h; cam.updateProjectionMatrix(); mob?.size(tall); },
-    clear() { mob?.clear(); lawn.mesh.geometry.dispose(); dispose(scene); scene.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); soft.dispose(); junk.forEach((t) => t.dispose()); },
+    clear() { bike?.drop?.(); mob?.clear(); lawn.mesh.geometry.dispose(); dispose(scene); scene.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); soft.dispose(); junk.forEach((t) => t.dispose()); },
   };
 }

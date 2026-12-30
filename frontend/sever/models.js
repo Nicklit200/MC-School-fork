@@ -13,6 +13,8 @@ import { mine } from "./mine.js";
 import { forge, isTitan, thing, vein } from "./titan.js";
 import { home } from "./homes.js";
 import { part, wreck } from "./wreck.js";
+import { Batch } from "./batch.js";
+import { ICONS, parked, wrecked } from "./moto.js";
 export { rand, reseed };
 
 const manager = new T.LoadingManager(), loader = new T.TextureLoader(manager);
@@ -513,11 +515,14 @@ export function pose(r, { phase = 0, move = 0, crouch = 0, act = 0, idle = 0, un
   r.head.rotation.x = -lean * 0.55;
 }
 
+// The motorcycle and what belongs to it, see moto.js.
+const metalwork = (draw, seed) => { const b = new Batch(); b.at(0, 0); draw(b); return unpack(b, [Infinity], seed); };
 // Items double as icons and as things in the hero's hand. Handles point up.
 export function item(k) {
+  if (ICONS[k]) return { mesh: (at) => { const m = metalwork(ICONS[k][0]), g = new T.Group(); m.rotation.y = ICONS[k][1]; g.add(m); at?.add(g); return g; } };
   if (isTitan(k)) return thing(k);
   // Stand-ins until these have a picture of their own.
-  const like = { frame: "wheel", block: "motor", gastank: "motor", tyre: "wheel", fuel: "motor", wrench: "crowbar", engine: "motor", titanpick: "pick", blade: "machete", titan: "lead" }[k];
+  const like = { engine: "motor", titanpick: "pick", blade: "machete", titan: "lead" }[k];
   if (like) return item(like);
   // The home of one of the people: "hut:carpenter".
   if (k.includes(":")) return { mesh: (at) => { const m = home(...k.split(":")); at?.add(m); return m; } };
@@ -743,6 +748,8 @@ export function scenery(t, grade = 0, seed) {
   if (t === "titan") return vein();
   if (t === "furnace" && grade > 0) return forge();
   if (t === "adit") return adit(grade);
+  if (t === "moto") return metalwork(parked);
+  if (t === "oldmoto") return metalwork((b) => wrecked(b, grade || {}));
   if (t === "cell") return cage(grade);
   if (["wall", "loop", "gate"].includes(t)) return fort(t, grade);
   if (t === "camp" || t === "hut") return home(t, grade);

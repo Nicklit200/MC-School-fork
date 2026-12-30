@@ -388,5 +388,7 @@ export function play(name, v = 1, extra, pan = 0) {
   try { SOUNDS[name]?.(ac.currentTime + 0.005, v, extra); } finally { sfx = out; }
 }
 export const soundNames = Object.keys(SOUNDS);
+// For somebody who builds a motor of his own, see fogsound.js: as long as nothing can be heard there is nothing.
+export const desk = () => (ac && ac.state === "running" ? { ac, sfx, noise } : null);
 // Another file may bring sounds of its own, made with the same tools.
 export const more = (make) => Object.assign(SOUNDS, make({ tone, hiss, growl, rnd, sfx: () => sfx, echo: () => echo }));

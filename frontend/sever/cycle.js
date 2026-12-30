@@ -4,13 +4,32 @@
 import { BUILDS, ITEMS, RECIPES, STEPS, ZONES } from "./data.js";
 import { ROADS } from "./roads.js";
 import { hash, random } from "./loot.js";
+import { settle } from "./wheels.js";
 
 // ---------- how far he gets ----------
 export const isFar = (place) => Object.values(ROADS).some((r) => r.by === "cycle" && r.to === place);
 export const bike = (s) => s.built?.find((b) => b.t === "bike") || null;
-// Why he cannot set out for a place now: "none", he has no bicycle, or "home", it stands in the yard and he is out on foot.
-export const grounded = (s, place) => (!isFar(place) ? "" : !bike(s) ? "none" : s.zone && !isFar(s.zone) && !s.cycle?.out ? "home" : "");
-export const WHY = { none: "Пешком не дойти: зомби там слишком быстрые. Нужен велосипед", home: "Велосипед стоит дома, вернитесь за ним" };
+export const moto = (s) => s.built?.find((b) => b.t === "moto") || null;
+// Why he cannot set out for a place now: "none", he has nothing to ride, "home", it stands in the yard and he is out on foot,
+// or "dry", all he has is a motorcycle without petrol.
+export const grounded = (s, place) => (!isFar(place) ? "" : !bike(s) && !moto(s) ? "none" : s.zone ? (!isFar(s.zone) && !s.cycle?.out ? "home" : "") : steed(s) ? "" : "dry");
+export const WHY = { none: "Пешком не дойти: зомби там слишком быстрые. Нужен велосипед", home: "Велосипед стоит дома, вернитесь за ним", dry: "Мотоциклу нужна канистра бензина. Велосипед ездит и без неё" };
+
+// ---------- the motorcycle ----------
+// s.cycle.out: what he rides on this outing, true for the bicycle, "moto" for the motorcycle. pick: what he chose last.
+// tank: one canister lasts there and back. 1: it is in the tank and nothing has come of it yet, 2: he is out with it.
+// So neither a lost run nor a new start of the page costs a second one, and back home, however he got there, it is empty.
+export const petrol = (s) => own(s, "fuel");
+export const fuelled = (s) => s.cycle?.tank === 1 || petrol(s) > 0;
+// What he would take for a far place if he set out from home now: "moto", "bike", or "" when he has neither.
+export const steed = (s) => (moto(s) && fuelled(s) && (s.cycle?.pick !== "bike" || !bike(s)) ? "moto" : bike(s) ? "bike" : "");
+// What he is with now: far from home what he came on, at home what he would take.
+export const rides = (s) => (!s.zone ? steed(s) : s.cycle?.out === "moto" ? "moto" : s.cycle?.out ? "bike" : "");
+// It waits at the border with its own box. Whoever is far out has come on something, also in games that do not say on what.
+export const waiting = (s) => (s.cycle?.out === "moto" ? moto(s) : s.cycle?.out || isFar(s.zone) ? bike(s) : null);
+function pour(s) {
+  for (const l of lists(s)) for (let i = l.length; i--; ) if (l[i]?.k === "fuel") { if (!--l[i].n) l[i] = null; s.cycle.tank = 1; return; }
+}
 
 // ---------- the parts ----------
 // They lie nowhere else, and he needs them for nothing else.
@@ -39,13 +58,20 @@ export function chance(s, list, dice = Math.random) {
   list[at] = { k, n: 1 };
   return k;
 }
-// He leaves his yard for this place: the bicycle comes along when it is a far one, also where the first road is run on foot.
-export const mount = (s, place) => { s.cycle.out = isFar(place) && !!bike(s); };
+// He leaves his yard for this place: what he rides comes along when it is a far one, also where the first road is run on foot.
+export function mount(s, place) {
+  const by = isFar(place) && steed(s);
+  s.cycle.out = by === "moto" ? by : !!by;
+  if (by === "moto" && s.cycle.tank !== 1) pour(s);
+}
 // He sets out. Is there a wreck in the grass this time? What it looks like and where it lies follows from its number, so that
 // it is still there when the page is loaded again. A cart has no chain. Called while he is still where he came from.
 export function depart(s, place) {
   const q = s.cycle, r = random(hash([s.trips, place, s.time, s.xp].join())), miss = lack(s);
-  q.out = !!place && (isFar(place) || q.out);
+  q.out = !!place && (q.out === "moto" ? "moto" : isFar(place) || q.out);
+  // He is out there with it now, and at home again the canister has done its work.
+  if (q.out === "moto") q.tank = 2;
+  else if (!place && q.tank === 2) q.tank = 0;
   q.wreck = NEAR.includes(place) && miss.length && s.count["zone:" + place] && r() < omen(q.dry) ? { zone: place, seed: Math.floor(r() * 1e9), cart: miss.includes("wheel") && r() < 0.45, got: "" } : null;
 }
 // Where it lies: far from where he comes in, near the edge, and with room around it.
@@ -100,9 +126,12 @@ const whole = (v, top) => Math.min(top, Math.max(0, Math.floor(+v) || 0));
 // Whatever a game says about it, only what makes sense is used. Who has been far out on foot is told once how it is now,
 // and nobody is left behind out there: he gets home with all he has.
 export function saddle(s) {
-  const old = !s.cycle, v = s.cycle && typeof s.cycle === "object" ? s.cycle : {}, w = v.wreck, has = bike(s), out = isFar(s.zone) || isFar(s.due);
-  s.cycle = { dry: whole(v.dry, 99), had: { ...Object.fromEntries(PARTS.map((k) => [k, old ? own(s, k) : whole(v.had?.[k], 99)])), bike: !!has }, wreck: w && NEAR.includes(w.zone) && Number.isFinite(w.seed) ? { zone: w.zone, seed: w.seed, cart: !!w.cart, got: PARTS.includes(w.got) || w.got === "bolts" ? w.got : "" } : null, out: !!has && !!v.out };
+  const old = !s.cycle, v = s.cycle && typeof s.cycle === "object" ? s.cycle : {}, w = v.wreck, has = bike(s), big = moto(s), out = isFar(s.zone) || isFar(s.due), on = big && v.out === "moto" ? "moto" : !!has && !!v.out;
+  s.cycle = { dry: whole(v.dry, 99), had: { ...Object.fromEntries(PARTS.map((k) => [k, old ? own(s, k) : whole(v.had?.[k], 99)])), bike: !!has }, wreck: w && NEAR.includes(w.zone) && Number.isFinite(w.seed) ? { zone: w.zone, seed: w.seed, cart: !!w.cart, got: PARTS.includes(w.got) || w.got === "bolts" ? w.got : "" } : null, out: on, tank: big ? Math.min(2, whole(v.tank, 2)) : 0, ...(v.pick === "bike" || v.pick === "moto" ? { pick: v.pick } : {}), parts: null };
+  s.cycle.parts = settle(s, v.parts);
   if (has) { if (old && out) s.cycle.out = true; s.count["build:bike"] ||= 1; return s; }
+  // Without a bicycle he may still have got there on the motorcycle.
+  if (big && (on || !out)) return s;
   const been = ZONES.some((z, i) => isFar(i) && s.count?.["zone:" + i] > 0);
   if (out) Object.assign(s, { zone: 0, x: 4.6, z: 4.4, l: 0, due: 0 });
   if ((old && been) || out) s.news = { ...s.news, ride: true, ...(out ? { back: true } : {}) };

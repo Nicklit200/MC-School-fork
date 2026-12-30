@@ -35,7 +35,7 @@ export const POOLS = {
   drawer: { items: [["tape", 1, 1, 3], ["nails", 2, 4, 3], ["bandage", 1, 1, 3], ["cloth", 1, 1, 2], ["bolts", 1, 2, 2], ["powder", 1, 2, 0.6], ["pistol", 1, 1, 0.12], ["choco", 1, 1, 1], ["battery", 1, 1, 0.25]] },
   desk: { items: [["tape", 1, 2, 4], ["nails", 1, 4, 2], ["bandage", 1, 1, 2], ["powder", 1, 2, 0.8], ["pistol", 1, 1, 0.18], ["choco", 1, 2, 2], ["chip", 1, 1, 0.3, 1], ["battery", 1, 1, 0.5]] },
   toolbox: { items: TOOLS },
-  car: { items: [["water", 1, 2, 3], ["can", 1, 1, 2], ["tape", 1, 1, 3], ["cloth", 1, 2, 3], ["bandage", 1, 1, 2], ["rope", 1, 1, 2], ["plastic", 1, 2, 2], ["battery", 1, 1, 0.5], ["crowbar", 1, 1, 0.5], ["pistol", 1, 1, 0.12], ["zipgun", 1, 1, 0.3]] },
+  car: { items: [["water", 1, 2, 3], ["can", 1, 1, 2], ["tape", 1, 1, 3], ["cloth", 1, 2, 3], ["bandage", 1, 1, 2], ["rope", 1, 1, 2], ["plastic", 1, 2, 2], ["battery", 1, 1, 0.5], ["crowbar", 1, 1, 0.5], ["pistol", 1, 1, 0.12], ["zipgun", 1, 1, 0.3], ["fuel", 1, 1, 1.6]] },
   wreck: { items: [["iron", 2, 4, 5], ["plastic", 1, 2, 3], ["bolts", 1, 3, 3], ["ingot", 1, 2, 2], ["copper", 1, 3, 2]] },
   suitcase: { items: [["cloth", 1, 3, 5], ["choco", 1, 2, 2], ["bandage", 1, 1, 2], ["water", 1, 1, 2], ["cap", 1, 1, 0.7], ["jeans", 1, 1, 0.7], ["boots", 1, 1, 0.5], ["tape", 1, 1, 1]] },
   trash: { items: [["cloth", 1, 1, 4], ["plastic", 1, 2, 4], ["nails", 1, 3, 2], ["can", 1, 1, 1.5], ["rope", 1, 1, 1]] },
@@ -50,6 +50,7 @@ export const POOLS = {
   army: { shelf: true, full: 0.5, items: [["powder", 3, 8, 3], ["lead", 3, 8, 2], ["spring", 1, 2, 1], ["pistol", 1, 1, 0.6], ["smg", 1, 1, 0.3], ["stew", 1, 3, 4], ["water", 2, 4, 3], ["kit", 1, 1, 1], ["kevlar", 1, 2, 2], ["helmet", 1, 1, 0.7]] },
   apples: { shelf: true, full: 0.9, items: [["apple", 3, 7, 1]] },
   honey: { items: [["honey", 1, 2, 1]] },
+  petrol: { items: [["fuel", 1, 1, 1]] },
   tires: { items: [["bolts", 1, 3, 4], ["rope", 1, 1, 2], ["tape", 1, 1, 2], ["steel", 1, 1, 1]] },
 };
 const EMPTY = [0.36, 0.12, 0], FULL = [0.07, 0.38, 1];

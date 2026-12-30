@@ -3,7 +3,7 @@ import { createFog } from "./fog.js";
 import { RUN, canShoot, feelOf, finishRun, foesOf, left, startRun, stepRun, total } from "./roads.js";
 import { glyph } from "./icons.js";
 import { play } from "./sound.js";
-import "./fogsound.js";
+import { rev } from "./fogsound.js";
 import { num } from "./guns.js";
 
 // Half of the screen is a direction. A narrow strip in the middle means straight on.
@@ -13,8 +13,9 @@ export const sideOf = (x, w) => { const u = x / w - 0.5; return Math.abs(u) < 0.
 // balm: what heals him, { art, hp, left() }. gun: its key or null, shots(): how often it still fires, few: below that
 // the number turns red, aim, rate and calm: see startRun, sound: how it fires. onShot and onStab take a shot and the
 // knife away, keep() writes the progress down and tells whether that worked, onEnd(done, how, result) is called once.
-export function createRunner({ R, s, road, back = false, gun = null, art = "", sound = "shot", quiet = false, shots = () => 0, few = 0, aim = null, rate = 0, calm = 0, knife = false, balm = null, hp = 100, max = 100, armor = 0, rise = false, quick = 1, retry = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, onShot, onStab, onHeal, onHurt, onLost, onEnd }) {
-  const feel = feelOf(road), view = createFog({ road, back, gun, quiet, mild, steady }), run = startRun(s, road, back, seed, { knife, hp, max, armor, rise, quick, aim, rate, calm, noisy: quiet ? 5 : 13 }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
+// by: "moto" when he rides the motorcycle.
+export function createRunner({ R, s, road, by = "", back = false, gun = null, art = "", sound = "shot", quiet = false, shots = () => 0, few = 0, aim = null, rate = 0, calm = 0, knife = false, balm = null, hp = 100, max = 100, armor = 0, rise = false, quick = 1, retry = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, onShot, onStab, onHeal, onHurt, onLost, onEnd }) {
+  const feel = feelOf(road, by), wheels = road.by !== "foot", engine = !!feel.engine, view = createFog({ road, by, back, gun, quiet, mild, steady }), run = startRun(s, road, back, seed, { by, knife, hp, max, armor, rise, quick, aim, rate, calm, noisy: quiet ? 5 : 13 }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
   view.meet(run);
   // Everything is prepared before the first step, so nothing jerks when somebody comes out of the fog.
   R.compile(view.scene, view.cam);
@@ -151,6 +152,10 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
       if (run.t - slowAt > 7 && !steady) { slow = 0.34; slowAt = run.t; }
     }
     else if (e.t === "trip") { view.trip(e.high); play("thud"); onHurt?.(run.hp); }
+    // The motorcycle takes the small ones along, the big ones and the trees take him off it.
+    else if (e.t === "ram") { view.ram(); play("ram", e.n ? 1 : 0.6, undefined, pan * 0.4); if (e.n) { onHurt?.(run.hp); flash = 1; lose(e.n, true); } }
+    else if (e.t === "thrown") { seized(); view.thrown(Math.sign(pan)); play("crash"); onHurt?.(run.hp); lose(e.n); say(e.thing ? "Вы вылетели из седла. Поднимаю мотоцикл" : "Громила сбил вас. Поднимаю мотоцикл", 2.2); }
+    else if (e.t === "mount") play("kick");
     else if (e.t === "edge") play("rustle", 0.6, undefined, Math.sign(run.x) * 0.8);
     else if (e.t === "shot" || e.t === "miss") {
       const hit = e.t === "shot";
@@ -165,7 +170,7 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
     else if (e.t === "rise") { onHurt?.(run.hp, true); play("level"); say("Ещё не конец: вы поднялись на ноги"); }
     else if (e.t === "held") { seized(); view.hurt(); play("attack", 1); }
     else if (e.t === "stab") { view.stab(); onStab?.(); play("hit"); play("die"); flash = 1; say("Нож сломался, зато вы живы"); }
-    else if (e.t === "hurt") { onHurt?.(run.hp); view.hurt(); play("hurt"); $(".life em").textContent = "−" + e.n; box.classList.remove("bite"); void box.offsetWidth; box.classList.add("bite"); }
+    else if (e.t === "hurt") { onHurt?.(run.hp); view.hurt(); play("hurt"); lose(e.n); }
     else if (e.t === "lost") {
       over = true;
       play("death");
@@ -173,6 +178,8 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
       card("<h1>Вас повалили</h1><p>До цели оставалось " + num(Math.ceil(road.length - run.m), "метр", "метра", "метров") + ". " + (retry ? "" : "Вы доползли назад и отдышались, половина здоровья при вас. ") + "Зомби этого забега остались в тумане.</p>" + '<footer><button data-run="again" class="gold">Ещё раз</button><button data-run="quit">Вернуться</button></footer>');
     } else if (e.t === "done") finish();
   }
+  // The number that goes off his health.
+  function lose(n, little) { $(".life em").textContent = "−" + n; box.classList.remove("bite", "nick"); void box.offsetWidth; box.classList.add(little ? "nick" : "bite"); }
   let result = null;
   function finish() {
     over = true;
@@ -183,8 +190,8 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
   function report() {
     const rest = result.left.reduce((a, b) => a + b, 0), cell = (name, v, k = "") => '<li class="' + k + '">' + name + "<b>" + v + "</b></li>";
     play(result.freed ? "chapter" : "task");
-    const text = result.freed ? "Дорога свободна. " + names.link + " Теперь туда и обратно можно " + (road.by === "cycle" ? "ездить спокойно." : "ходить без забега.") + (names.opens || "") : names.advice || (result.killed ? "С каждым убитым толпа в тумане редеет." : "");
-    card("<h1>" + names.here + "</h1>" + (text ? "<p>" + text + "</p>" : "") + '<ul class="fields three">' + cell(road.by === "cycle" ? "Проехали" : "Пробежали", road.length + " м", "far") + cell("Убито", result.killed, result.killed ? "ok" : "") + cell("Осталось", rest ? rest + "<small> из " + total(road) + "</small>" : glyph("check"), rest ? "" : "ok") + '</ul><footer><button data-run="next" class="gold">Дальше</button></footer>');
+    const text = result.freed ? "Дорога свободна. " + names.link + " Теперь туда и обратно можно " + (wheels ? "ездить спокойно." : "ходить без забега.") + (names.opens || "") : names.advice || (result.killed ? "С каждым убитым толпа в тумане редеет." : "");
+    card("<h1>" + names.here + "</h1>" + (text ? "<p>" + text + "</p>" : "") + '<ul class="fields three">' + cell(wheels ? "Проехали" : "Пробежали", road.length + " м", "far") + cell(run.rammed ? "Убито и сбито" : "Убито", result.killed, result.killed ? "ok" : "") + cell("Осталось", rest ? rest + "<small> из " + total(road) + "</small>" : glyph("check"), rest ? "" : "ok") + '</ul><footer><button data-run="next" class="gold">Дальше</button></footer>');
   }
   function end(done, how) {
     if (closed) return;
@@ -221,7 +228,8 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
         if (wantShot && events.some((e) => e.t === "shot" || e.t === "miss")) wantShot = null;
         wantStab = wantHeal = false;
         walked += run.m - at;
-        if (road.by === "cycle") { if (walked > 2.3) { walked = 0; play("chain", 1); } }
+        if (engine) walked = 0;
+        else if (wheels) { if (walked > 2.3) { walked = 0; play("chain", 1); } }
         else if (walked > 2.18) { walked = 0; play("step", 0.8, 0); }
         events.forEach(event);
       }
@@ -230,7 +238,7 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
       if (stepped && !(run.wait > 0 && run.wait < 0.3)) wantShot = null;
     }
     if (closed) return;
-    if (!paused && !over) { heart(dt); if (road.by === "cycle") rush(); }
+    if (!paused && !over) { heart(dt); if (wheels) rush(); if (engine) rev(run.off ? (run.off.t > 1.4 ? 0.1 : 0) : 0.12 + view.revs * 0.88, run.pace, Math.abs(run.vx) / feel.strafe); }
     view.move(run, paused ? 0 : dt * (slow > 0 ? 0.42 : 1));
     R.setClearColor(view.scene.fog.color, 1);
     R.render(view.scene, view.cam);
@@ -246,7 +254,7 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
   // On wheels the wind blows in his ears, and somebody who runs beside him can be heard breathing.
   let gustAt = 1.5, pantAt = 0;
   function rush() {
-    if (run.t > gustAt) { gustAt = run.t + 1.9 + Math.random() * 1.6; play("gust", 0.7 + Math.random() * 0.4, undefined, Math.random() - 0.5); }
+    if (run.t > gustAt) { gustAt = run.t + (engine ? 3.4 : 1.9) + Math.random() * 1.6; play("gust", 0.7 + Math.random() * 0.4, undefined, Math.random() - 0.5); }
     if (run.t < pantAt) return;
     for (const f of run.near) if (f.do === "chase" && f.loud && f.state !== "down" && f.t < 5.2 && Math.abs(f.z - run.m) < 9) { pantAt = run.t + 0.36; play("pant", 1, undefined, Math.sign(f.x - run.x) * 0.8); return; }
   }
@@ -267,14 +275,15 @@ export function createRunner({ R, s, road, back = false, gun = null, art = "", s
     // Red is only where somebody still waits.
     dots.forEach((d, i) => d.classList.toggle("off", marks[i].m < run.m || !quietAt[road.groups.indexOf(marks[i].g)]));
     const fire = $(".fire");
-    fire.hidden = !gun || over;
+    fire.hidden = !gun || over || !!run.off;
     // The button lights up while somebody is near enough.
     if (gun) { set($(".fire b"), "textContent", String(n)); fire.classList.toggle("empty", !n); fire.classList.toggle("few", n < few); fire.classList.toggle("on", !!n && !run.held && run.wait <= 0 && !!target()); }
     const cure = $(".balm"), rest = balm?.left() || 0;
-    cure.hidden = !rest || over;
+    cure.hidden = !rest || over || !!run.off;
     if (rest) { set($(".balm b"), "textContent", rest > 1 ? String(rest) : ""); cure.classList.toggle("on", run.max - run.hp >= Math.min(balm.hp, run.max / 2) && !run.held); }
-    $(".blade").hidden = !run.knife || !!run.held;
-    const tip = over ? "" : run.t < noteUntil ? note : run.t < tipUntil && !run.held ? (gun && n && !dry ? (mouse ? "A и D: уклониться, пробел: выстрел" : "Один палец уклоняется, второй стреляет в ближайшего") : mouse ? "A и D или стрелки, чтобы уклониться" : "Держите палец слева или справа, чтобы уклониться") : "";
+    // Nobody gets hold of him on a motorcycle, the knife stays on his belt.
+    $(".blade").hidden = !run.knife || !!run.held || engine;
+    const tip = over ? "" : run.t < noteUntil ? note : run.t < tipUntil && !run.held ? (engine ? "Мелких мотоцикл сбивает. Громил и деревья объезжайте" : gun && n && !dry ? (mouse ? "A и D: уклониться, пробел: выстрел" : "Один палец уклоняется, второй стреляет в ближайшего") : mouse ? "A и D или стрелки, чтобы уклониться" : "Держите палец слева или справа, чтобы уклониться") : "";
     set($(".tip"), "textContent", tip);
     // Somebody close who is out of the picture and can still reach him.
     let l = false, r = false;

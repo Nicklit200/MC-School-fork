@@ -3,6 +3,7 @@ import { rand } from "./models.js";
 import { FLOOR } from "./houses.js";
 import { YARD } from "./outdoor.js";
 import { kit, pad, stone, PROPS } from "./props.js";
+import { lies } from "./wheels.js";
 
 const P = Math.PI, E = P / 2, { pick, wob, legs, wheel, goods, book } = kit;
 const WHITE = 0xe8ecea, TEAL = 0x4a9a94, MINT = 0xa9c6c0, RED = 0xb8382e, STEEL = 0x8a9294, SAGE = 0x6f7a5c;
@@ -311,7 +312,10 @@ export const hospital = {
       h: { 0: [["high", 3.6, 2.2], ["high", 8.8, 1.6]], 9.6: [["gate", 3.3, 4.6, { roll: true, top: 2.8, lock: "bar" }], ["door", 8.8, 1.3, { leaf: "metal", hex: 0x5a8a86, light: true, canopy: 0x5a6a70 }]] },
       v: { 0: [["high", 5, 2.4]], 6.6: [["door", 7.4, 1.2, { leaf: "metal", hex: 0x8a9a9c, lock: "bar" }]], 11: [["window", 3, 1.6, { metal: true }], ["window", 6.8, 1.6, { metal: true }]] },
       inside(p, f) {
-        p("car", 2.6, 4.4, P, { kind: "van", hex: 0xf0f2ee, side: "ambulance", bar: 0x2a5ad8, bare: 1, leaves: 0 }); p("workbench", 1.3, 0.55, 0, { sure: { battery: 1 } }); p("toolwall", 1.3, 0, 0, { w: 2 }); p("rack", 0.48, 7.4, E, { w: 2.2, goods: "parts" }); p("oxygen", 3.1, 0.4, 0); p("oxygen", 4.1, 0.4, 0); p("tires", 5.84, 3.4, 0.4); p("lockers", 5.6, 0.4, 0, { n: 4, hex: 0xb8483c, title: "Шкафчики водителей" }); p("gurney", 4.9, 7.5, 0.15); p("spill", 2.7, 7.6, 0); p("poster", 0, 4.6, E, { art: "redcross", w: 0.9, h: 0.9, y: 0.5 }); p("barrel", 0.5, 8.9, 0, { hex: 0x4a7a9a });
+        p("car", 2.6, 4.4, P, { kind: "van", hex: 0xf0f2ee, side: "ambulance", bar: 0x2a5ad8, bare: 1, leaves: 0, sure: { fuel: 1 } }); p("workbench", 1.3, 0.55, 0, { sure: { battery: 1 } }); p("toolwall", 1.3, 0, 0, { w: 2 }); p("rack", 0.48, 7.4, E, { w: 2.2, goods: "parts" }); p("oxygen", 3.1, 0.4, 0); p("oxygen", 4.1, 0.4, 0); p("tires", 5.84, 3.4, 0.4); p("lockers", 5.6, 0.4, 0, { n: 4, hex: 0xb8483c, title: "Шкафчики водителей" });
+        // Two wheels of a motorcycle beside the ambulance, and who keeps watch over them.
+        p("part", 4.35, 5.7, 0.5, { part: "tyre", w: 0.9, d: 0.9 });
+        if (lies(W.state, "tyre")) { f("soldier", 5.5, 5.6, { guard: true }); f("medic", 4.5, 2.4, { guard: true }); f("patient", 5.4, 6.7, { guard: true }); f("patient", 1.3, 8.3, { guard: true }); } p("gurney", 4.9, 7.5, 0.15); p("spill", 2.7, 7.6, 0); p("poster", 0, 4.6, E, { art: "redcross", w: 0.9, h: 0.9, y: 0.5 }); p("barrel", 0.5, 8.9, 0, { hex: 0x4a7a9a });
         for (let i = 0; i < 4; i++) p("washer", 7.2 + i * 0.95, 0.46, 0); p("linen", 6.94, 5.1, E); p("sheets", 8.25, 3.4, 0.03); p("basket", 7.4, 1.6, 0.4); p("basket", 9, 1.7, 1, { hex: 0xd88a4a }); p("ironing", 8.4, 5.6, 0.5); p("basket", 9.6, 6.6, 0.2); p("rack", 10.56, 4.9, -E, { goods: "bottles", w: 1.4, loot: 0 }); p("mess", 9, 7.8, 0, { n: 2, r: 0.6 }); f("medic", 4.8, 5.2); f("patient", 8.8, 8.2);
       },
     });

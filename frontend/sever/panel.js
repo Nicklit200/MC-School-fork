@@ -12,7 +12,8 @@ import { arrange, many, most, room, stow, unload, used, where } from "./stock.js
 import { WORDS, caller, guest, heard, lines, lives, nameOf } from "./people.js";
 import { plans } from "./plans.js";
 import { createPack, route } from "./pack.js";
-import { NEAR, PARTS, WHY, afar, grounded, lack } from "./cycle.js";
+import { NEAR, PARTS, WHY, afar, grounded, lack, rides as mounted } from "./cycle.js";
+import { partIn, where as lying } from "./wheels.js";
 
 // What lies at home by its use: the round buttons beside the shelves.
 const KINDS = { all: ["Все вещи", "all"], raw: ["Материалы", "logs"], arms: ["Оружие и инструменты", "sword"], food: ["Еда и лекарства", "food"], wear: ["Одежда и броня", "shirt"] };
@@ -224,7 +225,7 @@ export function createPanel(g) {
     if (guide && place !== s.zone) return '<p class="trail free">' + glyph("check") + guide + " знает тропу в обход тумана</p>";
     if (!road) return free ? '<p class="trail free">' + glyph("check") + "Дорога свободна. Безопасно в обе стороны</p>" : "";
     const rest = left(s, road), n = rest.reduce((a, b) => a + b, 0), been = progressOf(s, road).been;
-    return (stop === place ? "" : '<p class="note">Дорога туда идёт не прямо. Сначала ' + ZONES[stop].to.toLowerCase() + ".</p>") + '<p class="trail"><b>' + road.length + " м</b>около " + Math.round(road.length / feelOf(road).speed) + " с, опасно. " + (been || n < total(road) ? "В тумане " + (n === 1 ? "остался " : "осталось ") + n + " из " + total(road) : "В тумане кто-то бродит") + "</p>" +
+    return (stop === place ? "" : '<p class="note">Дорога туда идёт не прямо. Сначала ' + ZONES[stop].to.toLowerCase() + ".</p>") + '<p class="trail"><b>' + road.length + " м</b>около " + Math.round(road.length / feelOf(road, mounted(s)).speed) + " с, опасно. " + (been || n < total(road) ? "В тумане " + (n === 1 ? "остался " : "осталось ") + n + " из " + total(road) : "В тумане кто-то бродит") + "</p>" +
       (been || n < total(road) ? '<ul class="fields">' + road.groups.map((v, i) => '<li class="' + (rest[i] ? "" : "ok") + '">' + v.name + "<b>" + (rest[i] || glyph("check")) + "</b></li>").join("") + "</ul>" : "") + reward(road);
   }
   // Why it is worth clearing.
@@ -257,9 +258,11 @@ export function createPanel(g) {
     if (!s.zone) arrange(s);
     return true;
   }
-  const signOf = (i) => { const t = WORDS[caller(s, i)]?.afar; return t ? '<p class="afar">' + mark("friend") + t + ".</p>" : ""; };
+  // The mechanic has told him what to look for: then the map knows where it lies.
+  const partOf = (i) => { const k = lives(s, "mechanic") && partIn(s, i); return k ? '<p class="afar">' + mark("moto") + lying(k) + ".</p>" : ""; };
+  const signOf = (i) => { const t = WORDS[caller(s, i)]?.afar; return (t ? '<p class="afar">' + mark("friend") + t + ".</p>" : "") + partOf(i); };
   // Packing before an outing, see pack.js.
-  const kit = createPack({ g, s, root, art, btn, facts, tracked, render, trip: () => route(g.journey(place), place, s.zone) });
+  const kit = createPack({ g, s, root, art, btn, facts, tracked, render, trip: () => route(g.journey(place), place, s.zone, mounted(s)) });
   function district() {
     const z = ZONES[place], t = place < 0 ? {} : g.journey(place), run = !!t.road, road = run || t.free, lock = closed(place);
     const wood = Array.from({ length: 66 }, (_, i) => { const r = Math.sqrt(i / 66), a = i * 2.4; return '<path d="M' + (49 + Math.cos(a) * r * 25).toFixed(1) + " " + (21 + Math.sin(a) * r * 16).toFixed(1) + 'l1.700 4h-3.400Z"/>'; }).join("");

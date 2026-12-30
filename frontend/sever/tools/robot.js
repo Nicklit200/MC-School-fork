@@ -11,7 +11,7 @@ export function robot({ react, sees, err = 0.2, seed = 1, shoots = false }) {
   let goal = 0, next = 0, fire = null;
   // What he sees: where they are, how they move, whether they come for him. Then he imagines for every spot of the field how
   // it would go if he ran there, a tenth of a second after the other.
-  const N = 40, X = new Float64Array(N), Z = new Float64Array(N), V = new Float64Array(N), R = new Float64Array(N), A = new Float64Array(N), S = new Float64Array(N), K = new Uint8Array(N), x = new Float64Array(N), z = new Float64Array(N), v = new Float64Array(N), a = new Float64Array(N), k = new Uint8Array(N), least = new Float64Array(N), when = new Float64Array(N);
+  const N = 40, X = new Float64Array(N), Z = new Float64Array(N), V = new Float64Array(N), R = new Float64Array(N), A = new Float64Array(N), S = new Float64Array(N), K = new Uint8Array(N), x = new Float64Array(N), z = new Float64Array(N), v = new Float64Array(N), a = new Float64Array(N), k = new Uint8Array(N), least = new Float64Array(N), when = new Float64Array(N), H = new Float64Array(N);
   function choose(run, road, feel) {
     // On wheels the fog is thinner, so everybody sees further.
     const far = (sees * feel.appear) / 27, W = widthAt(road, run.m, feel.side) - 0.3, top = feel.strafe * run.quick, dt = 0.1;
@@ -22,6 +22,9 @@ export function robot({ react, sees, err = 0.2, seed = 1, shoots = false }) {
       X[n] = f.x + (rnd() + rnd() - 1) * err * 1.5; Z[n] = away; R[n] = f.r; A[n] = f.aim ?? f.x; S[n] = f.v;
       // 0 stands, 1 goes his own way, 2 comes for him, 3 has chosen his spot, 4 draws level and cuts in.
       K[n] = f.do === "chase" ? 4 : f.do === "drift" || f.do === "charge" || f.do === "cut" ? 1 : f.state === "grab" ? 3 : f.do === "hunt" || f.do === "turn" || f.do === "step" || f.do === "rise" ? 2 : 0;
+      // On a motorcycle the small ones only cost a little, a big one everything. In the fog he sees that somebody stands
+      // there before he can tell how big he is.
+      H[n] = !feel.engine ? 1 : f.look === "heavy" && away < far * 0.85 ? 1.2 : 0.24;
       V[n] = f.vx; when[n] = f.do === "charge" ? f.v : f.do === "hunt" ? f.v * 0.4 : 0;
       n++;
     }
@@ -44,11 +47,11 @@ export function robot({ react, sees, err = 0.2, seed = 1, shoots = false }) {
           z[i] -= when[i] * dt;
           const q = Math.hypot(me - x[i], Math.max(0, Math.abs(away) - 0.35)) - R[i];
           if (q < least[i]) least[i] = q;
-          if (q < 0.1 && least[i] > -5) { cost += 9 / (0.45 + t); least[i] = -9; }
+          if (q < 0.1 && least[i] > -5) { cost += (9 * H[i]) / (0.45 + t); least[i] = -9; }
         }
         if (cost > lowest) break;
       }
-      for (let i = 0; i < n; i++) if (least[i] > -5) cost += (least[i] < 0.7 ? (0.7 - least[i]) * 4 : least[i] < 1.8 ? (1.8 - least[i]) * 0.4 : 0) / (0.45 + Z[i] / feel.speed);
+      for (let i = 0; i < n; i++) if (least[i] > -5) cost += H[i] * (least[i] < 0.7 ? (0.7 - least[i]) * 4 : least[i] < 1.8 ? (1.8 - least[i]) * 0.4 : 0) / (0.45 + Z[i] / feel.speed);
       for (const o of run.things) {
         const away = o.z - o.d - run.m;
         if (away > 18 || away > far) break;
@@ -61,7 +64,7 @@ export function robot({ react, sees, err = 0.2, seed = 1, shoots = false }) {
     return best;
   }
   return (run, armed = 0) => {
-    const road = ROADS[run.road], feel = feelOf(road);
+    const road = ROADS[run.road], feel = feelOf(road, run.by);
     if (run.t >= next) {
       next = run.t + 0.13;
       plans.push([run.t + react, choose(run, road, feel)]);

@@ -5,6 +5,7 @@ import { Batch } from "./batch.js";
 import { FLOOR } from "./houses.js";
 import { crops, pumpkin } from "./outdoor.js";
 import { kit, stone, pad } from "./props.js";
+import { lies } from "./wheels.js";
 
 const P = Math.PI, E = P / 2, { pick, wob, legs } = kit;
 const CREAM = 0xf2ead8, RED = 0xb8483a, WHITE = 0xf0ece2, GREEN = 0x5d7a62;
@@ -59,7 +60,7 @@ const THINGS = {
   // The way down from the yard: a stone rim and two leaves that lie open.
   hatch: [0, 0, 0, (b) => { b.box("concrete", 0xc8beae, 0.8, 0, 0.02, 0.26, 0.14, 3).box("concrete", 0xc0b6a6, 0.02, 0, -1.6, 1.82, 0.14, 0.26).box("concrete", 0xd0c6b6, 0, 0, 1.68, 1.7, 0.09, 0.46).box("plank", 0x7a8a72, -0.61, 0.12, 0, 0.05, 0.7, 2.8).frame(0.98, 0.1, 0, 0, 0, 0.1, () => b.box("plank", 0x7a8a72, 0.36, 0, 0, 0.7, 0.05, 2.8).ring("*metal", 0x3a3e40, 0.6, 0.08, 0.2, 0.08, 0.012, 0, 0, 0, 12, 4)); for (const z of [-1, 1]) b.box("wood", 0x8a9a82, -0.57, 0.16, z, 0.03, 0.62, 0.18).box("wood", 0x8a9a82, 1.34, 0.18, z, 0.64, 0.03, 0.18, 0, 0, 0.1); }],
   hose: [0, 0, 0, (b) => { for (let i = 0; i < 4; i++) b.ring("*plain", 0x3f7a4a, wob(0.05), 0.02 + i * 0.028, wob(0.05), 0.24 + wob(0.05), 0.018, 0, 0, 0, 16, 5); b.rod("*plain", 0x3f7a4a, 0.24, 0.02, 0, 0.75, 0.02, 0.5, 0.018, 5).rod("*metal", 0xc8a050, 0.75, 0.02, 0.5, 0.86, 0.03, 0.6, 0.026, 6); }],
-  jerry: [0.36, 0.2, 0.5, (b, o) => { const c = o.hex ?? 0xa83a2c; b.soft("*metal", c, 0, 0, 0, 0.34, 0.42, 0.17, 0.04).box("*metal", c, -0.03, 0.44, 0, 0.18, 0.025, 0.03).cyl("*metal", 0x2a2c2e, 0.12, 0.41, 0, 0.032, 0.06, 7); for (const s of [-1, 1]) b.bar("*metal", c, -0.12, 0.06, s * 0.09, 0.12, 0.34, s * 0.09, 0.025).bar("*metal", c, 0.12, 0.06, s * 0.09, -0.12, 0.34, s * 0.09, 0.025); }],
+  jerry: [0.36, 0.2, 0.5, (b, o) => { if (b.bare) return; const c = o.hex ?? 0xa83a2c; b.soft("*metal", c, 0, 0, 0, 0.34, 0.42, 0.17, 0.04).box("*metal", c, -0.03, 0.44, 0, 0.18, 0.025, 0.03).cyl("*metal", 0x2a2c2e, 0.12, 0.41, 0, 0.032, 0.06, 7); for (const s of [-1, 1]) b.bar("*metal", c, -0.12, 0.06, s * 0.09, 0.12, 0.34, s * 0.09, 0.025).bar("*metal", c, 0.12, 0.06, s * 0.09, -0.12, 0.34, s * 0.09, 0.025); }],
   ladder2: [0.7, 0.9, 1.9, (b) => { for (const s of [-1, 1]) b.bar("wood", 0xd8b48c, s * 0.3, 0, 0.42, s * 0.18, 1.9, 0, 0.07, 0.04).bar("wood", 0xc8a078, s * 0.26, 0, -0.42, s * 0.16, 1.86, -0.03, 0.05, 0.04); for (let i = 1; i < 7; i++) { const t = i / 7; b.box("wood", 0xd8b48c, 0, t * 1.9, 0.42 * (1 - t), 0.6 - t * 0.22, 0.03, 0.1); } b.lathe("wood", 0xb8946c, [[0.12, 0], [0.16, 0.2], [0.14, 0.2], [0, 0.14]], 0.02, 1.92, -0.02, 10); for (let i = 0; i < 5; i++) b.ball("*plain", 0xb8342a, 0.02 + Math.cos(i * 1.26) * 0.07, 2.1, -0.02 + Math.sin(i * 1.26) * 0.07, 0.05, 0.05, 0.05, 7, 4); }],
   // Whoever comes up the stairs behind this rail stays visible.
   loftrail: [0.12, 3.72, 1.3, (b, o, W) => b.on({ tall: true }, () => W.draw("stall", b, { l: 3.72 }))],
@@ -270,8 +271,13 @@ export const farm = {
       rooms: [{ name: "Гараж для техники", r: [0, 0, 9, 6.6], floor: ["concrete", 0xc8c0b4], wall: ["sheet", 0xa8b4b4], skirt: 0 }],
       h: { 0: [["high", 2.2, 1.4], ["high", 6.8, 1.4]], 6.6: [["arch", 2.35, 4, { top: 2.5 }], ["arch", 6.65, 4, { top: 2.5 }]] },
       v: { 0: [["window", 4.6, 1.2, { broken: true }]], 9: [["high", 3.2, 1.4]] },
-      inside(p) {
-        p("tractor", 2.4, 3.3, 0.08); p("workbench", 7.2, 0.6, 0); p("toolwall", 7.2, 0, 0, { w: 2.2 }); p("rack", 3.62, 0.48, 0, { w: 1.6, goods: "parts" }); p("barrel", 8.5, 2.2, 0, { hex: 0xa8543c }); p("barrel", 8.5, 2.9, 0); p("tires", 8.3, 4.1, 0.4, { loot: 0 }); p("toolbox", 6.2, 1.6, 0.4); p("bike", 5.3, 0.55, E, { solid: 1 }); p("spill", 6.4, 3.8, 0); p("spill", 2.6, 5.2, 1); p("jerry", 8.45, 5.2, 0.3); p("picture", 5.35, 0, 0, { art: "plateA", w: 0.5, h: 0.12, y: 1.5, frame: 0 });
+      inside(p, f) {
+        const G = { guard: true };
+        p("tractor", 2.4, 3.3, 0.08); p("workbench", 7.2, 0.6, 0); p("toolwall", 7.2, 0, 0, { w: 2.2 }); p("rack", 3.62, 0.48, 0, { w: 1.6, goods: "parts" }); p("barrel", 8.5, 2.2, 0, { hex: 0xa8543c }); p("barrel", 8.5, 2.9, 0); p("tires", 8.3, 4.1, 0.4, { loot: 0 }); p("toolbox", 6.2, 1.6, 0.4); p("bike", 5.3, 0.55, E, { solid: 1 });
+        // The frame of the motorcycle, and those who stand around it as long as it is there.
+        p("part", 5.15, 3.55, 0.3, { part: "frame", w: 1.1, d: 1.9 });
+        if (lies(W.state, "frame")) { f("heavy", 6.7, 3.2, G); f("farmer", 4.4, 1.7, G); f("farmer", 6.4, 5.4, G); f("farmer", 7.6, 4.6, G); f("sprinter", 4.6, 5.6, G); }
+         p("spill", 6.4, 3.8, 0); p("spill", 2.6, 5.2, 1); p("jerry", 8.45, 5.2, 0.3, { sure: { fuel: 1 } }); p("picture", 5.35, 0, 0, { art: "plateA", w: 0.5, h: 0.12, y: 1.5, frame: 0 });
       },
     });
     put("tank", 27.6, 3.4, 0.05); put("car", 24.4, 11.4, 0.5, { hex: 0x7f9a92, kind: "pickup", flat: true, bare: -1, tilt: 0.02 }); put("tires", 27, 8.6, 1); put("roundbale", 8.4, 9.2, 0.5); put("crates", 27.6, 6.3, 0.2); put("barrel", 28.4, 7.4, 0, { hex: 0x5a7a5a }); put("barrel", 20.4, 12.4, 0, { hex: 0xa8543c });

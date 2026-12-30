@@ -8,7 +8,7 @@ const P = Math.PI, { sin, cos, abs, min, max, sign, atan2 } = Math, clamp = (v, 
 export function createMob(scene, { kinds, fast, most = 26, soft, far = 36, quick = null }) {
   const free = new Map(), all = [];
   function grow(look) {
-    const r = infected(look), b = { r, look, f: null, idle: Math.random() * 20, phase: Math.random() * 6, up: 0, yaw: 0, lean: 0, fall: 0, push: 0, slip: 0, x: 0, limp: 0.7 + Math.random() * 0.6, seen: false, swing: 0 };
+    const r = infected(look), b = { r, look, f: null, idle: Math.random() * 20, phase: Math.random() * 6, fly: 0, up: 0, yaw: 0, lean: 0, fall: 0, push: 0, slip: 0, x: 0, limp: 0.7 + Math.random() * 0.6, seen: false, swing: 0 };
     r.g.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.frustumCulled = false; } });
     r.g.visible = false;
     r.g.rotation.order = "YXZ";
@@ -47,7 +47,7 @@ export function createMob(scene, { kinds, fast, most = 26, soft, far = 36, quick
     if (!b) return null;
     b.f = f;
     f.body = b;
-    b.up = b.fall = b.push = b.slip = b.lean = b.swing = 0;
+    b.up = b.fall = b.push = b.slip = b.lean = b.swing = b.fly = 0;
     b.seen = false;
     b.x = f.x;
     b.yaw = facing(f, null);
@@ -136,6 +136,14 @@ export function createMob(scene, { kinds, fast, most = 26, soft, far = 36, quick
     if (!down && did !== "crawl") {
       if (!(b.push > 0.4)) b.slip = sign(-dx - run.vx * 0.1) || f.side;
       b.push = (f.hit ? 1 : clamp((1.2 - abs(dx)) / 0.5, 0, 1)) * max(0, 1.25 - away);
+    }
+    // Hit by a motorcycle: he is carried along for a moment, turns over in the air and comes down beside the way.
+    if (f.flung && down) {
+      b.fly += dt;
+      const t = min(1, b.fly / 0.85), out = 1 - (1 - t) * (1 - t), s1 = f.flung;
+      g.position.set(f.x + s1 * out * (2.6 + (f.n % 3) * 0.7), max(0.12, sin(min(1, t * 1.15) * P) * (1.1 + (f.n % 4) * 0.16)), -f.z - out * (5.5 + (f.n % 5) * 0.7));
+      g.rotation.set(-1.5 * min(1, t * 2.2) - (1 - t) * sin(t * P) * 1.1, b.yaw + s1 * out * 2.6, s1 * -0.5 * sin(t * P));
+      return;
     }
     const x = f.x + b.slip * max(0, b.push - 0.4) * 1.8;
     if (held) { g.position.set(run.x + sin(clock * 31) * 0.02, 0, -run.m - 0.98); g.rotation.set(0.06 + sin(clock * 23) * 0.03, 0, 0); return; }
