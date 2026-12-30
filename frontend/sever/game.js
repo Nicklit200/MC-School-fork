@@ -7,7 +7,7 @@ import { createPanel } from "./panel.js";
 import { createBuilder } from "./builder.js";
 import { aside, barred, crumble, novel, repairs, scrap, titleOf } from "./yard.js";
 import { glyph, MARKS } from "./icons.js";
-import { ROADS, RUN, RUNS, firstLock, left, lockOf, opensWith, trip } from "./roads.js";
+import { ROADS, RUN, firstLock, isRun, left, lockOf, opensWith, trip } from "./roads.js";
 import { BACK, NEWS, WHY, depart, grounded, lack } from "./cycle.js";
 import { createParts } from "./parts.js";
 import { PAUSE, bestGun, broke, calm, isGun, low, num, rateOf, salvage, shots, shotsOf, spareGun, sureOf, wanted } from "./guns.js";
@@ -1606,7 +1606,7 @@ const panel = createPanel({
     if (s.wave) return say("Сначала отбейте атаку");
     if (s.zone) return say("Пробный забег запускается дома");
     const go = (road, trial) => () => runRoad(road.to, road, { trial }), kit = (road) => () => panel.open("dialog", { title: ZONES[road.to].name, text: road.length + " метров сквозь туман. Ничего не сохраняется, вещи дают на время.", actions: [["Без всего", go(road, { gun: null, knife: false })], ["Пистолет, нож и аптечка", go(road, { gun: "pistol", shots: 20, knife: true, balm: { k: "med", n: 1 } })], ["Только нож", go(road, { gun: null, knife: true })], ["Отмена"]] });
-    panel.open("dialog", { title: "Проба забега", text: "Какую дорогу посмотреть?", actions: [...RUNS.map((r) => [ZONES[r.to].name, kit(r)]), ["Отмена"]] });
+    panel.open("dialog", { title: "Проба забега", text: "Какую дорогу посмотреть?", actions: [...Object.values(ROADS).filter(isRun).map((r) => [ZONES[r.to].name, kit(r)]), ["Отмена"]] });
   },
   async fullscreen() {
     try {

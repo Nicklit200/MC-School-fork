@@ -100,7 +100,7 @@ export const foesOf = (g) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1
 // If a dangerous one is on the way it has to be run: `back` tells from which end, `stop` where he comes out,
 // that is as far as nothing else is in the way. `free` counts the roads he has cleared and can simply walk.
 export function trip(s, a, b) {
-  const roads = RUNS, links = roads.map((road) => ({ p: road.from, q: road.to, w: isClear(s, road) ? 0 : 1, road }));
+  const roads = Object.values(ROADS).filter(isRun), links = roads.map((road) => ({ p: road.from, q: road.to, w: isClear(s, road) ? 0 : 1, road }));
   const best = new Map([[a, { n: 0, way: [] }]]), open = [a];
   while (open.length) {
     open.sort((x, y) => best.get(x).n - best.get(y).n);
@@ -157,7 +157,7 @@ export function firstLock(s, place) {
   return lock;
 }
 // What opens as soon as this road is free.
-export const opensWith = (road) => RUNS.filter((r) => r.after === road.id).map((r) => r.to);
+export const opensWith = (road) => Object.values(ROADS).filter((r) => isRun(r) && r.after === road.id).map((r) => r.to);
 
 // A new attempt. The crowd comes piece by piece behind the fog, the same one for the same seed and the same way of running.
 // Bare hands do nothing. A knife is good for one grip, then it is gone.

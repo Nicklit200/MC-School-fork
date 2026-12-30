@@ -14,7 +14,7 @@ import { BUILDS, CHAPTERS, FOES, FROM, ITEMS, LEVELS, LOOT, NODES, RECIPES, STEP
 // @ts-ignore: plain JS game module
 import { POOLS } from '../../sever/loot.js'
 // @ts-ignore: plain JS game module
-import { ROADS, RUNS, lockOf } from '../../sever/roads.js'
+import { ROADS, isRun, lockOf } from '../../sever/roads.js'
 // @ts-ignore: plain JS game module
 import { createWorld } from '../../sever/world.js'
 // @ts-ignore: plain JS game module
@@ -56,7 +56,7 @@ const dice = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = M
 describe('Sever far places', () => {
   it('can only be reached on the bicycle, the wood and the quarry on foot', () => {
     const s = game()
-    expect(RUNS.map((r: any) => [r.to, r.by])).toEqual([[1, 'foot'], [4, 'cycle'], [2, 'foot'], [3, 'cycle'], [6, 'cycle'], [5, 'cycle']])
+    expect((Object.values(ROADS) as any[]).filter(isRun).map((r) => [r.to, r.by])).toEqual([[1, 'foot'], [4, 'cycle'], [2, 'foot'], [3, 'cycle'], [6, 'cycle'], [5, 'cycle']])
     expect([0, 1, 2, 3, 4, 5, 6].map((i) => cycle.grounded(s, i))).toEqual(['', '', '', 'none', 'none', 'none', 'none'])
     s.built.push(bike())
     expect([0, 1, 2, 3, 4, 5, 6].map((i) => cycle.grounded(s, i))).toEqual(['', '', '', '', '', '', ''])
