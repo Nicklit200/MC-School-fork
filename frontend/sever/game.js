@@ -23,7 +23,6 @@ import { blow, createGlints, lie } from "./titan.js";
 import { arrange, bring, fillOf, grant, isLoot, knows, lacking, pack, produce, room, stow, tally, taught, times as fold, unload, used as taken, where as stayed } from "./stock.js";
 import { createSpit } from "./flames.js";
 import { createLife } from "./life.js";
-import { touched } from "./finger.js";
 import { ROLL, covered, pairs, somersault, upright } from "./roll.js";
 import { rollCost, tire, weak } from "./inventory.js";
 import { createPuffs } from "./puffs.js";
@@ -1696,65 +1695,6 @@ window.addEventListener("keyup", (e) => keys.delete(e.code));
 window.addEventListener("blur", () => { keys.clear(); hitting = using = false; save(); });
 window.addEventListener("pagehide", save);
 for (const t of ["pointerdown", "pointerup", "touchend"]) window.addEventListener(t, wake);
-const ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 1, 0), 0), point = new T.Vector3();
-function ground(e) {
-  plane.constant = -floorY;
-  ray.setFromCamera({ x: (e.clientX / innerWidth) * 2 - 1, y: 1 - (e.clientY / innerHeight) * 2 }, cam);
-  return ray.ray.intersectPlane(plane, point);
-}
-// On a flight of stairs a finger on its steps, or on the floor that shows through the opening, means up or down.
-function onFlight() {
-  const p = world.place, l = s.l || 0, q = p?.stairAt(s.x, s.z, l);
-  if (!q) return null;
-  const { origin: o, direction: d } = ray.ray, along = (x, z) => (x - q.x0) * q.dx + (z - q.z0) * q.dz, mine = along(s.x, s.z);
-  const at = (y) => { const t = (y - o.y) / d.y; return { x: o.x + d.x * t, z: o.z + d.z * t }; }, end = (e) => world.ends(q, e)[0], top = at(q.y1);
-  // Close to the end he came from, as if its floor were still in the picture: turn back.
-  const far = end(l === q.b ? q.a : q.b), c = at(l === q.b ? q.y0 : q.y1);
-  if (Math.hypot(c.x - far.x, c.z - far.z) < 1.2) return [far];
-  if (l === q.b && p.stairAt(top.x, top.z, l) !== q) return null;
-  for (let y = q.y1; y > q.y0; y -= 0.05) {
-    const c = at(y), u = along(c.x, c.z);
-    if (p.stairAt(c.x, c.z, l) === q && q.y0 + ((q.y1 - q.y0) * u) / q.run >= y) return [end(u < mine ? q.a : q.b)];
-  }
-  if (l !== q.b) return null;
-  const foot = end(q.a), low = { ...at(q.y0), l: q.a };
-  return [foot, ...(world.blocked(low.x, low.z, 0.2, "hero", q.a) ? [] : world.path(foot, low))];
-}
-// In the big places the finger stops at the first wall or piece of furniture under it.
-function aimed() {
-  const { origin: o, direction: d } = ray.ray;
-  let last = null;
-  for (let y = 2.5; y > 0; y -= 0.05) {
-    const t = (floorY + y - o.y) / d.y, x = o.x + d.x * t, z = o.z + d.z * t, thing = world.place.thing(x, z, s.l || 0);
-    if (thing && y < thing.high) return last || { x, z };
-    last = { x, z };
-  }
-  return last;
-}
-// Of a tree only the trunk counts, its crown hides too much.
-const tallOf = (o) => (o.tall ??= isTree(o.t) ? 1.5 : o.spec ? 1.7 * o.spec.size : Math.min(2.2, new T.Box3().setFromObject(o.g).max.y - floorY));
-function pointed(e, list, at) {
-  const shown = (o, y) => { v3.set(o.x, y, o.z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; };
-  return touched(e.clientX, e.clientY, list.filter((o) => Math.hypot(o.x - at.x, o.z - at.z) < 3.4).map((o) => {
-    const y = foot(o), [x0, y0] = shown(o, y), [x1, y1] = shown(o, y + tallOf(o));
-    // Pixels for one metre at that distance.
-    const metre = innerHeight / (2 * Math.tan((cam.fov * Math.PI) / 360) * Math.hypot(cam.position.x - o.x, cam.position.y - y, cam.position.z - o.z));
-    return { o, x0, y0, x1, y1, r: (o.hw ? (o.hw + o.hd) / 2 : (o.r || 0.3) * (o.size || 1)) * metre * 0.8 };
-  }));
-}
-R.domElement.addEventListener("pointerdown", (e) => {
-  if (paused || !ground(e)) return;
-  const { x, z } = world.place ? aimed() : point;
-  setAuto(false);
-  const at = { x, z, l: s.l || 0 }, near = (list, r) => list.reduce((b, o) => { const d = dist(o, at) - (o.r || 0) * 0.6 - (o.hw || 0) * 0.7; return d < (b ? b.d : r) ? { o, d } : b; }, null)?.o;
-  const p = world.place, seen = p ? [...things(), ...p.finds.filter((f) => !f.R || f.R.open), ...locks.filter((q) => !q.door.free)] : things();
-  const awake = foes.filter((f) => !f.sleep && !hidden(f)), useful = seen.filter(actionable), under = (list) => (p ? null : pointed(e, list, at));
-  const foe = under(awake) || near(awake, 1.1), o = foe || under(useful) || near(useful, p ? 0.45 : 0.8);
-  const flight = !o && onFlight();
-  job = null;
-  if (flight) way = { list: flight, o: null, to: flight.at(-1), age: 0 };
-  else walkTo(o || at, o);
-});
 // A little slimmer where rooms are full, or corners would catch him.
 const girth = () => (world.place ? 0.25 : 0.27);
 // Snagged on a corner: step back to the middle of the free cell and look for the way again.
@@ -1799,11 +1739,18 @@ let roll = null, rolledAt = -9, winded = 0, eager = 0;
 const twice = pairs();
 // Two quick taps on this button are for him and not for the browser, which likes to enlarge the page.
 $("sneak").addEventListener("touchend", (e) => e.preventDefault());
-// The first press crouches at once. A second one right after it takes that back, and he rolls.
+// Seconds until he crouches after a press in the middle of a fight.
+let ducking = 0;
+// One press crouches, a second one right after it makes him roll. In a fight he waits with the crouching until it is clear
+// that no second press follows. After a roll he stays on his feet for a while: a press too many, or one that comes a little
+// too late, must not bring him to his knees among them.
 function duck(at) {
-  setSneak(!sneaking);
-  if (twice(at) && !placing) dive();
-  else play("click");
+  ducking = 0;
+  if (twice(at) && !placing) { setSneak(false); return dive(); }
+  play("click");
+  if (clock - rolledAt < ROLL.stand) return;
+  if (sneaking || combat <= 0) return setSneak(!sneaking);
+  ducking = ROLL.twice;
 }
 function dive() {
   // A little too early: he rolls as soon as he has his breath back.
@@ -2513,6 +2460,7 @@ function update(dt) {
     if (!struck && swing < swingLen * 0.52) { struck = true; if (swingAt?.node) chop(swingAt); else strike(); }
     if (swing <= 0 && !(job && job.o.node?.tool)) hold(inHand());
   } else if (!job) hold(inHand());
+  if (ducking > 0 && (ducking -= dt) <= 0) setSneak(true);
   if ((eager -= dt) > 0 && !roll && winded <= 0) { eager = 0; dive(); }
   if (roll) tumble(dt); else moveHero(dt);
   if (paused) return;

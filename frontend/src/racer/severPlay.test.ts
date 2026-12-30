@@ -88,6 +88,65 @@ describe('Sever roll in the game', () => {
     expect([sneaks(), moved() - at, water - s.water < 0.2]).toEqual([false, 0, true])
   })
 
+  it('leaves him on his feet for three seconds after it, whatever is pressed too often or too late', () => {
+    crouch()
+    run(0.5)
+    expect(s.count.roll).toBeGreaterThan(0)
+    // A third press, and single ones that are too slow for another roll.
+    for (const wait of [0.05, 0.6, 0.7, 0.7]) {
+      run(wait)
+      now += 600
+      press('KeyX')
+      expect(sneaks(), 'after ' + wait).toBe(false)
+    }
+    // Two quick ones still make him roll.
+    const water = s.water
+    now += 5000
+    crouch()
+    run(0.5)
+    expect([water - s.water > 3, sneaks()]).toEqual([true, false])
+    // Then crouching is there again.
+    run(3)
+    now += 5000
+    press('KeyX')
+    expect(sneaks()).toBe(true)
+  })
+
+  it('does not bring him to his knees before it in a fight, and lifts him up if he was crouching', () => {
+    const [f] = [g.spawn('walker', s.x + 6, s.z)]
+    f.alert = true
+    run(0.1)
+    press('KeyX')
+    expect(sneaks()).toBe(false)
+    run(0.2)
+    expect(sneaks()).toBe(false)
+    now += 200
+    press('KeyX')
+    run(0.3)
+    expect([sneaks(), moved() > 1]).toEqual([false, true])
+    // One press alone: he waits a moment, then he crouches.
+    run(3.2, () => { s.hp = 100; Object.assign(f, { x: s.x + 6, z: s.z }); return false })
+    now += 5000
+    press('KeyX')
+    expect(sneaks()).toBe(false)
+    run(0.5, () => { Object.assign(f, { x: s.x + 6, z: s.z }); return false })
+    expect(sneaks()).toBe(true)
+    // Out of the crouch he rolls onto his feet.
+    now += 5000
+    crouch()
+    run(0.5)
+    expect(sneaks()).toBe(false)
+  })
+
+  it('is one of the buttons, and buttons are all there is: a finger on the ground leads him nowhere', () => {
+    const canvas = document.querySelector('canvas')!, at = [s.x, s.z]
+    for (const [x, y, kind] of [[0.7, 0.3, 'touch'], [0.3, 0.6, 'touch'], [0.6, 0.5, 'mouse']] as const) {
+      for (const type of ['pointerdown', 'pointerup', 'click']) canvas.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: innerWidth * x, clientY: innerHeight * y }), { pointerId: 9, pointerType: kind }))
+      run(0.6)
+    }
+    expect([s.x, s.z]).toEqual(at)
+  })
+
   it('works with the button under the thumb, also while the other thumb holds the joystick', () => {
     const b = $('#sneak') as any, tap = (t: number) => { b.onpointerdown({ pointerId: 2, timeStamp: t }); b.onlostpointercapture() }
     press('KeyW')
