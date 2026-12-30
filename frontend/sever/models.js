@@ -6,6 +6,8 @@ import { LOOKS } from "./data.js";
 import { apart, rand, reseed } from "./dice.js";
 import { SHELVES, shelf } from "./shelves.js";
 import { lodge, pointer, woodsman } from "./lodge.js";
+import { adit, signpost } from "./adit.js";
+import { cage } from "./cage.js";
 import { chainsaw } from "./saw.js";
 import { mine } from "./mine.js";
 import { forge, isTitan, thing, vein } from "./titan.js";
@@ -731,11 +733,12 @@ function fort(t, grade) {
 export function scenery(t, grade = 0, seed) {
   if (t === "lodge") return lodge(grade);
   if (t === "arrow") return pointer();
+  if (t === "rails") return signpost();
   if (t === "mine") return mine();
   if (t === "titan") return vein();
   if (t === "furnace" && grade > 0) return forge();
-  // Stand-ins until these have a picture of their own.
-  if (t === "adit" || t === "mine") return scenery("hut", grade, seed);
+  if (t === "adit") return adit(grade);
+  if (t === "cell") return cage(grade);
   if (["wall", "loop", "gate"].includes(t)) return fort(t, grade);
   if (t === "camp" || t === "hut") return home(t, grade);
   if (SHELVES[t]) { const { b, ends } = shelf(t, grade, seed); return unpack(b, ends, seed); }
@@ -818,12 +821,6 @@ export function scenery(t, grade = 0, seed) {
     const [a, b] = ROCKS[t], bright = t === "lead" ? 0xaab4c0 : t === "titan" ? 0xbfe8ff : 0xffe45a;
     rock(0x77757e, [0, 0.4, 0], [1.35, 1.15, 1.2]); rock(a, [0.5, 0.35, 0.3], [0.75, 0.75, 0.7]); rock(b, [-0.5, 0.25, 0.35], [0.7, 0.6, 0.65]); rock(a, [-0.1, 0.9, -0.05], [0.7, 0.55, 0.65]);
     for (let i = 0; i < 6; i++) g.add("shiny", stones[i % stones.length], bright, [Math.sin(i * 1.9) * 0.55, 0.45 + (i % 3) * 0.28, Math.cos(i * 1.9) * 0.5], [0.2, 0.24, 0.2], [i, i, 0]);
-  }
-  if (t === "cell") {
-    g.add("metal", box, 0x5b6b74, [0, 0.06, 0], [2.2, 0.12, 2.2]).add("metal", box, 0x9c5a34, [0, 2.32, 0], [2.4, 0.12, 2.4], [0.05, 0, 0]).add("metal", box, 0x6d7d86, [0, 1.2, -1.04], [2.1, 2.2, 0.08]);
-    for (const x of [-1.04, 1.04]) g.add("metal", box, 0x6d7d86, [x, 1.2, 0], [0.08, 2.2, 2.1]);
-    for (let i = 0; i < 8; i++) g.add("shiny", cyl, 0x9aa6ac, [-0.96 + i * 0.274, 1.2, 1.04], [0.06, 2.2, 0.06]);
-    g.add("shiny", box, 0x9aa6ac, [0, 1.15, 1.04], [2.1, 0.08, 0.07]).add("shiny", box, 0xe0b040, [0.1, 1.1, 1.12], [0.2, 0.24, 0.1]).add("glow", ball, 0xffb04a, [0, 2.05, 0.2], [0.14, 0.14, 0.14]);
   }
   if (t === "print") {
     g.add("wood", box, 0x9b8767, [0, 0.3, 0], [0.8, 0.6, 0.6]).add("shiny", cyl, 0x2f6fae, [0, 0.72, 0], [0.2, 0.9, 0.2], [0, 0.4, P / 2]).add("plain", box, 0x7fc4ff, [0, 0.62, 0.2], [0.55, 0.02, 0.3], [0.1, 0.3, 0]).add("glow", ball, 0x7fd0ff, [0, 1.15, 0], [0.12, 0.12, 0.12]);
