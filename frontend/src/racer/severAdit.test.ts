@@ -232,7 +232,7 @@ describe('Sever shaft and cage', () => {
     expect(heard.filter(([k]) => k === 'mine').length).toBe(7)
   })
 
-  it('he calls at the first blow, half way and when it is quiet again, two come half way and five at the end', () => {
+  it('he calls at the first blow, half way and when it is quiet again, two come half way, and then he asks without a window', () => {
     for (const [p, half] of [['adit', 5], ['cell', 3]] as const) {
       enter(p)
       const voice = () => ($('.voice').hidden ? '' : $('.voice').textContent), [first, middle, last] = WORDS[p].door
@@ -249,15 +249,15 @@ describe('Sever shaft and cage', () => {
       expect(run(4, () => voice() === last), p).toBe(true)
       work(99)
       expect(g.mate, p).toBeTruthy()
-      expect(run(8, () => g.panel.mode === 'dialog'), p).toBe(true)
+      expect(run(20, () => g.bubble.seen), p).toBe(true)
       const o = place(), m = g.mate
-      expect([Math.hypot(m.x - o.sill.x, m.z - o.sill.z) < 1.6, $('.dialog h1').textContent, !!s.follow.own], p).toEqual([true, 'Он свободен', false])
-      expect(Object.values(s.gear).some((v: any) => v?.k === FOLK[s.follow.k].own[0]), p).toBe(true)
+      expect([Math.hypot(m.x - o.sill.x, m.z - o.sill.z) < 2.6, g.bubble.who === m, g.panel.mode], p).toEqual([true, true, null])
+      // What is his own he still needs himself.
+      expect(Object.values(s.gear).some((v: any) => v?.k === FOLK[s.follow.k].own[0]), p).toBe(false)
       const now = vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 5000)
-      ;($('[data-op="choose:0"]') as HTMLButtonElement).click()
+      expect(g.bubble.yes(), p).toBe(true)
       now.mockRestore()
-      // So far in the story he is well armed, and more of them come after the two.
-      expect([g.foes.length, s.follow.left], p).toEqual([5, g.den.site.chase + 6])
+      expect(run(4, () => s.follow.go), p).toBe(true)
     }
   })
 
@@ -268,13 +268,13 @@ describe('Sever shaft and cage', () => {
       expect(bodies(), p).toBe(1)
       work(99)
       expect([bodies(), Math.hypot(g.mate.x - o.x - x, g.mate.z - o.z - z) < 0.2], p).toEqual([0, true])
-      // The hero has lost him on the way: he waits in there again, and the way in is free.
+      // The hero has lost him on the way: he stands at his open door, and there is only one of him.
       s.follow = null
       enter(p, { keep: true })
-      expect([bodies(), place().open, !!place().node, g.foes.some((f: any) => f.post)], p).toEqual([1, true, false, false])
+      expect([bodies(), g.invite.host?.k, place().open, !!place().node, g.foes.some((f: any) => f.post)], p).toEqual([0, s.cast[p], true, false, false])
       before()
       run(0.2)
-      expect($('#tip').textContent, p).toBe('Позвать его')
+      expect($('#tip').textContent, p).toMatch(/^Позвать/)
       // Once he is at home the place is empty.
       s.folk[s.cast[p]] = { x: 0, z: 0, t: 0 }
       enter(p, { keep: true })

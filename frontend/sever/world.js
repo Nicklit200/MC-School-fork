@@ -6,6 +6,7 @@ import { put } from "./inventory.js";
 import { fillOf, isShelf } from "./stock.js";
 import { calling, guest, nameOf, open, waits } from "./people.js";
 import { WRECK, lair } from "./cycle.js";
+import { crowd } from "./siege.js";
 import { worn } from "./guns.js";
 import { ways, push, pop } from "./ways.js";
 import * as places from "./places.js";
@@ -22,9 +23,9 @@ export const WAITS = {
   // Far from every border: nobody shall think that he only has to take a step to be out.
   cell: { at: [9.3, -9.7, 0], glade: [10.4, -6.6, 2.6], guard: [["walker", 10, -7.8], ["walker", 10.8, -7.8], ["runner", 8.2, -6.8]] },
   // glade: middle and size of the ground before the door on which nothing big grows, and where nobody walks about but those
-  // who have smelled him.
-  lodge: { at: [11, -13, 0], glade: [11.4, -8.7, 4.4], guard: [["walker", 10.4, -11], ["walker", 11.2, -11], ["runner", 8, -8.6]] },
-  // block: what stands before it and is in the way.
+  // who have smelled him. yard: the same all around it. siege: who stands there is told by siege.js.
+  // block: what stands before it and is in the way, there the water butt they have pushed over.
+  lodge: { at: [11, -13, 0], glade: [11.4, -8.7, 4.6], yard: [11, -13, 4.3], block: [[8.66, -11.08, 0.36], [8.88, -11.33, 0.2]], siege: true },
   adit: { at: [...AT, 0], glade: [2, -13.4, 3.4], block: [[4.35, -13.85, 0.62]], guard: [["heavy", 2.8, -15], ["walker", 1.2, -15], ["runner", -1.6, -12.6]] },
 };
 export const EDGE = 21.5;
@@ -155,8 +156,8 @@ export function createWorld(scene, s, arrive) {
   const plan = [], holes = [];
   let falling = [];
   let kept = null;
-  const glade = Object.entries(WAITS).find(([p]) => SPOT[p].zone === zone)?.[1].glade;
-  const free = (x, z, d) => !(zone === 2 && onTrack(x, z, 0.75 + d * 0.5)) && !(glade && d > 1.25 && Math.hypot(glade[0] - x, glade[1] - z) < glade[2] + d * 0.3) && !(kept && Math.hypot(kept[0] - x, kept[1] - z) < d + RADIUS.print) && !plan.some((o) => Math.hypot(o.x - x, o.z - z) < d + (RADIUS[o.t] || 0)) && !objects.some((o) => Math.hypot(o.x - x, o.z - z) < d + (o.r || (o.hw ? Math.max(o.hw, o.hd) : 0))) && !walls.some((w) => Math.abs(w.x - x) < w.hw + d && Math.abs(w.z - z) < w.hd + d);
+  const { glade, yard: ring } = Object.entries(WAITS).find(([p]) => SPOT[p].zone === zone)?.[1] || {};
+  const free = (x, z, d) => !(zone === 2 && onTrack(x, z, 0.75 + d * 0.5)) && !(d > 1.25 && [glade, ring].some((q) => q && Math.hypot(q[0] - x, q[1] - z) < q[2] + d * 0.3)) && !(kept && Math.hypot(kept[0] - x, kept[1] - z) < d + RADIUS.print) && !plan.some((o) => Math.hypot(o.x - x, o.z - z) < d + (RADIUS[o.t] || 0)) && !objects.some((o) => Math.hypot(o.x - x, o.z - z) < d + (o.r || (o.hw ? Math.max(o.hw, o.hd) : 0))) && !walls.some((w) => Math.abs(w.x - x) < w.hw + d && Math.abs(w.z - z) < w.hd + d);
   function add(t, x, z, rot = 0, extra = {}) {
     // No two shelves carry the same things: which ones depends on the place.
     if (extra.store === "chest") extra.seed = 1 + Math.round(x * 2 + 60) * 211 + Math.round(z * 2 + 60);
@@ -254,7 +255,8 @@ export function createWorld(scene, s, arrive) {
     const k = s.cast[p];
     const o = add(p, ...w.at, { who: k, empty: !waits(s, k), open: open(s, k) });
     for (const [x, z, r] of w.block || []) objects.push({ t: "block", g: o.g, x, z, l: 0, rot: 0, r, size: 1 });
-    if (waits(s, k) && !open(s, k) && (p === "lodge" || calling(s, p))) for (const [kind, x, z] of w.guard) foe(kind, x, z, { guard: true });
+    if (waits(s, k) && w.siege) for (const q of crowd(s, open(s, k))) spawns.push({ ...q, x: w.at[0] + q.x, z: w.at[1] + q.z, guard: true });
+    else if (waits(s, k) && !open(s, k) && calling(s, p)) for (const [kind, x, z] of w.guard) foe(kind, x, z, { guard: true });
   }
   if (place) {
     spots.push(place.start);
@@ -315,8 +317,10 @@ export function createWorld(scene, s, arrive) {
     add("ruin", -8, -9.6, 0); add("stump", 3, 8); add("stump", -4, 4);
     scatter("birch", 13, null, 5, 2.6); scatter("tree", 17, null, 5, 2.4);
     scatter("rock", 7, null, 4, 1.4); scatter("stick", 16); scatter("grass", 18); scatter("bush", 11); scatter("pebble", 7);
-    for (const [x, z] of [[-6, 9], [8, 11], [13, -6], [-15, 0], [-3, -3]]) foe("deer", x, z);
-    for (const [k, x, z] of [["walker", 5, 5], ["walker", -11, -5], ["runner", 9, -2], ["walker", -4, -11], ["walker", 12, -12], ["runner", -15, -14], ["wolf", 17, 9], ["wolf", 0, -8], ["walker", -16, 7]]) if (!waits(s, s.cast.lodge) || open(s, s.cast.lodge) || Math.hypot(x - glade[0], z - glade[1]) > 7.8) foe(k, x, z);
+    // Around the lodge nobody grazes or walks about as long as it is besieged.
+    const busy = waits(s, s.cast.lodge);
+    for (const [x, z] of [[-6, 9], [8, 11], busy ? [15, 3] : [13, -6], [-15, 0], [-3, -3]]) foe("deer", x, z);
+    for (const [k, x, z] of [["walker", 5, 5], ["walker", -11, -5], ["runner", 9, -2], ["walker", -4, -11], ["walker", 12, -12], ["runner", -15, -14], ["wolf", 17, 9], ["wolf", 0, -8], ["walker", -16, 7]]) if (!busy || Math.hypot(x - glade[0], z - glade[1]) > 7.8) foe(k, x, z);
   } else if (zone === 2) {
     spots.push([-17, 14]);
     // Where the rails end that lead to the old gallery.

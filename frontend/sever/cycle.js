@@ -76,7 +76,7 @@ export function news(s) {
 
 // ---------- words ----------
 // The hero, when he holds one of them in his hands.
-export const SAYS = { wheel: ["Колесо от велосипеда. Обод ровный, поедет.", "Второе колесо. Теперь пара."], chain: ["Цепь ржавая, но не порвана. Смажу и поедет."], all: "Всё, что трудно найти, есть. Остальное сделаю на верстаке.", bike: "Скрипит, но едет. Теперь и до депо недалеко.", wreck: "Там что-то ржавое торчит из травы." };
+export const SAYS = { wheel: ["Колесо от велосипеда. Обод ровный, поедет.", "Второе колесо. Теперь пара."], chain: ["Цепь ржавая, но не порвана. Смажу и поедет."], all: "Самое редкое есть. Остальное сделаю на верстаке.", bike: "Скрипит, но едет. Теперь и до депо недалеко.", wreck: "Там что-то ржавое торчит из травы." };
 const small = (k) => ITEMS[k].name.toLowerCase();
 // Beside a thing he lacks: from home it cannot be had on foot. Boards tell which tree they come from.
 const BEYOND = ["oaklog", "maplelog", "chip", "apple", "corn", "gourd", "honey", "jam", "stew", "crackers", "choco", "soda", "kit", "kevlar", "motor", "battery"], TREE = { oaklog: "дуб растёт на ферме", maplelog: "клён растёт в городке" };

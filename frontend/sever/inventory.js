@@ -6,7 +6,7 @@ import { rekindle } from "./campfire.js";
 import { line, lines, lives } from "./people.js";
 import { settled } from "./income.js";
 import { errand as ride, own, saddle } from "./cycle.js";
-import { ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STURDY } from "./data.js";
+import { FOLK, ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STURDY } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 15;
 export const BIGPACK = 25;
@@ -49,7 +49,7 @@ export function fresh() {
     chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("water", 2), make("bolts", 3), ...Array(STORE - 5).fill(null)],
     built: [], taken: {}, rests: {}, dead: [], trips: 0, pace: 2, buff: null, closet: Array(12).fill(null), wave: 0, raid: null, hordes: 0, won: false,
     // cast: who sits in the lodge, in the adit, in the cage, drawn when the game begins, see people.js.
-    folk: {}, follow: null, cast: {}, prints: [], track: "main",
+    folk: {}, follow: null, allied: 1, cast: {}, prints: [], track: "main",
     // The fields between the places are as wide as they are since the second version of the fog.
     fog: 2,
     // The old house has a level like a station. What the base brings by itself is counted in income.
@@ -220,9 +220,7 @@ export const maxHp = (s) => Math.round(100 * (1 + bonus(s, "health"))) + (buffed
 // Better ones do the same work: the one in his hand, else the first of them in the backpack. The saw stands last: its cuts
 // are too good for a tree that the axe fells as well, so it goes into wood only when he holds it.
 export const KIN = { axe: ["axe", "chainsaw"], pick: ["titanpick", "pick"],
-  // What boards give way to.
-  boards: ["axe", "crowbar", "chainsaw"],
-  // And a rusty lock. A disc saw does as well, see below.
+  // What a rusty lock gives way to. A disc saw does as well, see below.
   lock: ["crowbar"] };
 export function findTool(s, k) {
   const kin = KIN[k] || [k], bag = s.bag.slice(0, slotCount(s));
@@ -431,6 +429,16 @@ export function restore(raw, oldRaw) {
       const base = fresh();
       // From before there was a carpenter: he is told once that somebody can be found.
       if (!s.home && s.count?.["open:chest"]) s.news = { ...s.news, folk: true };
+      // From before the freed ones talked and fought: who is on his way goes on, and tells who he is at home, as it was then.
+      // What was his has been given away. Whoever has heard of somebody and has not got everybody home is told what is new.
+      if (!s.allied) {
+        if (s.follow) { Object.assign(s.follow, { met: 0, go: 1 }); s.count["way:" + s.follow.k] = 1; }
+        for (const k of Object.keys(FOLK)) if ((s.count?.["out:" + k] || s.folk?.[k]) && !(s.follow?.k === k && s.follow.own)) s.count["own:" + k] = 1;
+        // Who was lost on the way waits at his open door.
+        for (const k of Object.keys(FOLK)) if (s.count?.["out:" + k] && !s.folk?.[k] && s.follow?.k !== k) s.count["way:" + k] = 1;
+        if (Object.keys(s.count || {}).some((k) => /^call/.test(k)) && Object.keys(FOLK).some((k) => !s.folk?.[k] && s.follow?.k !== k)) s.news = { ...s.news, allies: true };
+        s.allied = 1;
+      }
       // From before the wide fields: once, everybody on the roads has come back.
       if (s.fog !== 2 && returned(s)) s.news = { ...s.news, fog: true };
       // A place this version does not know: start at home.
