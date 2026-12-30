@@ -2,7 +2,7 @@ import * as T from "three";
 import { ITEMS, BUFFS, WEARS, RECIPES, BUILDS, SKILLS, madeAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FOLK, SPOT, PRINTS, HEAVY, SAFES, REGROW } from "./data.js";
 import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, guard, buffed, feast, lasts, level, maxHp, cureOf, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isFort, fortHp, rank, bonus, points, canLearn, effort, spend, errand, errands, raise, KIN, staffed, nextLevel, gone, leaves, regrow, replaced } from "./inventory.js";
 import { survivor, human, FACES, infected, beast, pose, item, dispose, textures } from "./models.js";
-import { createWorld, prepare, lootFor } from "./world.js";
+import { createWorld, footprint, prepare, lootFor } from "./world.js";
 import { createPanel } from "./panel.js";
 import { createBuilder } from "./builder.js";
 import { createAlly, seasoned } from "./ally.js";
@@ -47,7 +47,7 @@ import { hasTrunk, berthOf } from "./bay.js";
 import { createWorkshop } from "./workshop.js";
 import { createFounding } from "./founding.js";
 import { createOrders } from "./orders.js";
-import { isBig as isHouse, under } from "./halls.js";
+import { TINT, isBig as isHouse, under } from "./halls.js";
 import { stir } from "./hallview.js";
 import * as works from "./works.js";
 import { createKinds, recruits } from "./kinds.js";
@@ -2573,7 +2573,7 @@ function radar() {
   const poly = (pts, color) => { c.fillStyle = color; c.beginPath(); pts.forEach((p, i) => c[i ? "lineTo" : "moveTo"](...spot({ x: p[0], z: p[1] }))); c.fill(); };
   const E = world.edge, F = 60;
   if (L >= 0) for (const p of [[[-F, -F], [F, -F], [F, -E], [-F, -E]], [[-F, E], [F, E], [F, F], [-F, F]], [[-F, -E], [-E, -E], [-E, E], [-F, E]], [[E, -E], [F, -E], [F, E], [E, E]]]) poly(p, "#35a53ca8");
-  if (!s.zone) { poly([[3, -12], [11, -12], [11, -4], [3, -4]], "#9a6a48c0"); poly([[11, -8], [17, -8], [17, -2], [11, -2]], "#8a6f86c0"); }
+  if (!s.zone) { poly([[3, -12], [11, -12], [11, -4], [3, -4]], "#9a6a48c0"); poly([[11, -8], [17, -8], [17, -2], [11, -2]], "#8a6f86c0"); for (const o of world.objects) if (isHouse(o.t)) { const { hw, hd } = footprint(o.t, o.rot); poly([[o.x - hw, o.z - hd], [o.x + hw, o.z - hd], [o.x + hw, o.z + hd], [o.x - hw, o.z + hd]], TINT[o.t]); } }
   c.strokeStyle = "#cfe5dc30";
   c.lineWidth = 2;
   for (const r of [50, 97]) { c.beginPath(); c.arc(150, 150, r, 0, 7); c.stroke(); }

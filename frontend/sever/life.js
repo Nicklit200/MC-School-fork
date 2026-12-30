@@ -12,7 +12,7 @@ import { choose, mood } from "./gossip.js";
 import { jobs, under } from "./bay.js";
 import { homed } from "./carbay.js";
 import { isBig, jobs as inside } from "./halls.js";
-import { hall, hallOf, stateOf } from "./works.js";
+import { active, hallOf } from "./works.js";
 import { arms, hang, laid, posture, spotOf, strokes, tools } from "./workshop.js";
 import * as farm from "./farmwork.js";
 import { createPlate } from "./bubble.js";
@@ -208,7 +208,7 @@ export function createLife(g) {
     return true;
   }
   // Somebody has given him something to do: that is why he goes there now, and stays longer than usual.
-  const busy = (k) => { const t = hallOf(k); return !!t && !!hall(s, t) && !!stateOf(s, t).at; };
+  const busy = (k) => { const t = hallOf(k); return !!t && active(s, t); };
   function next(p) {
     if (council && !guest(p) && call(p)) return;
     if (supper && now < supper.until && !p.fed && !guest(p) && eat(p)) return;
@@ -242,7 +242,7 @@ export function createLife(g) {
     }
     const [, a, b] = ROUND[at.id] || [0, 4, 7];
     p.pal = p.carry = null;
-    Object.assign(p, { at, way: [...way, at], speed, left: at.long || between(a, b) * (at.id === "work" ? (busy(p.k) ? 3 : KEEN[p.k] || 1) : 1), late: 5 + ((way.length + 1) * 2 + all.length * 0.6) / speed, stuck: 0, t: 0, n: 0 });
+    Object.assign(p, { at, way: [...way, at], speed, left: at.long || between(a, b) * (at.id === "work" ? (busy(p.k) ? 5 : KEEN[p.k] || 1) : 1), late: 5 + ((way.length + 1) * 2 + all.length * 0.6) / speed, stuck: 0, t: 0, n: 0 });
     // Whoever gets a visit does not run away meanwhile.
     if (at.pal) at.pal.left = Math.max(at.pal.left, p.late + 6);
   }

@@ -2,8 +2,9 @@
 import * as T from "three";
 
 export function mist(root, edge, tone, wind) {
-  // Four strips around the place on three heights, so it has some depth from above.
-  const at = [], index = [], far = 30, near = edge + 0.4, reach = near + far;
+  // Four strips around the place on three heights, so it has some depth from above. So wide that they end outside of the
+  // picture, also when he looks at the whole yard of a settlement.
+  const at = [], index = [], far = 46, near = edge + 0.4, reach = near + far;
   for (const y of [0.3, 1.2, 2.3]) for (const [x0, z0, x1, z1] of [[-reach, -reach, reach, -near], [-reach, near, reach, reach], [-reach, -near, -near, near], [near, -near, reach, near]]) {
     const i = at.length / 3;
     at.push(x0, y, z0, x0, y, z1, x1, y, z1, x1, y, z0);

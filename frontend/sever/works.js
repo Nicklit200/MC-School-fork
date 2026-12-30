@@ -271,7 +271,8 @@ export function sane(s) {
   if (s.town) s.town = { at: fine(s.town.at) ? s.town.at : s.time };
   for (const b of halls(s)) {
     b.at = fine(b.at) ? Math.min(b.at, s.time) : s.time;
-    b.jobs = arr(b.jobs).filter((q) => q && placeOf(q.k) === b.t && fine(q.n) && q.n >= 1 && fine(q.done) && q.done >= 0 && q.done < q.n).slice(0, ROW).map(({ k, n, done, now }) => ({ k, n: Math.min(MOST, Math.floor(n)), done: Math.floor(done), ...(now && fine(now.t) && fine(now.all) && now.all > 0 ? { now: { t: Math.max(0, Math.min(now.t, now.all)), all: now.all, took: bag(now.took), ...(now.more ? { more: bag(now.more) } : {}) } } : {}) }));
+    const jobs = arr(b.jobs).filter((q) => q && placeOf(q.k) === b.t && fine(q.n) && q.n >= 1 && fine(q.done) && q.done >= 0 && q.done < q.n).slice(0, ROW).map(({ k, n, done, now }) => ({ k, n: Math.min(MOST, Math.floor(n)), done: Math.floor(done), ...(now && fine(now.t) && fine(now.all) && now.all > 0 ? { now: { t: Math.max(0, Math.min(now.t, now.all)), all: now.all, took: bag(now.took), ...(now.more ? { more: bag(now.more) } : {}) } } : {}) }));
+    if (jobs.length) b.jobs = jobs; else delete b.jobs;
     const ready = arr(b.ready).filter((o) => ITEMS[o?.k] && fine(o.n) && o.n > 0);
     if (ready.length) b.ready = ready; else delete b.ready;
     if (b.made) b.made = bag(b.made);

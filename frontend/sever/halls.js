@@ -59,6 +59,8 @@ export const PLAN = {
   },
 };
 export const isBig = (t) => !!PLAN[t];
+// Their ground on the small map, in the colour of roof or walls.
+export const TINT = { barn: "#c2402ed0", smeltery: "#d07a3cd0", smithy: "#64809cd0", sawmill: "#d2a552d0" };
 export const partsOf = (at) => PLAN[at.t].solid.map((q) => inYard(at, q));
 export const deskOf = (at) => inYard(at, PLAN[at.t].desk);
 // What has to stay free before it: only as wide as one walks in.
