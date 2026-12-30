@@ -80,12 +80,14 @@ export { wire };
 const tint = new T.Color(), pale = new T.Color();
 // k: the Kit it goes into. Everything a part is made of comes from these few. top: what is drawn is not seen from the side but
 // from above, as the crossbow lies: then x says how deep below the paper something is.
-function tools(k, own, top) {
+// bent: turned around a point of the belly view, for the two halves of the bow.
+function tools(k, own, top, bent) {
   // worn: how bright the edges are rubbed, fade: how much darker it is below than above. Both are painted on, so a part looks
   // like metal wherever it is seen, without a mirror around it.
   const put = (kind, geo, hex, { worn = 0.6, fade = 0.3 } = {}) => {
     const wood = kind === "wood";
     if (top) geo.rotateY(-P / 2);
+    if (bent) geo.translate(0, -bent.at[0], 0).rotateZ(bent.by).translate(0, bent.at[0], 0);
     k.add(kind, geo.index ? geo.toNonIndexed() : geo, hex);
     const g = k.parts[wood ? "atlas" : kind].at(-1), { position: p, normal: n, color: c } = g.attributes;
     let lo = 1e9, hi = -1e9;
@@ -106,12 +108,12 @@ function tools(k, own, top) {
     // The same with a shape of its own: [how thick, how far along].
     lathe: (kind, hex, pts, z, { x = 0, seg = 16 } = {}) => put(kind, turned(pts, seg).translate(x, 0, z), hex, { worn: 0.1, fade: 0.1 }),
     // The dark end of a barrel.
-    bore: (y, z, r, x = 0) => put("plain", new T.CircleGeometry(r, 12).rotateX(-P / 2).translate(x, y + 0.0008, z), DARK, { worn: 0, fade: 0 }),
+    bore: (y, z, r, x = 0) => put("shiny", new T.CircleGeometry(r, 12).rotateX(-P / 2).translate(x, y + 0.0008, z), DARK, { worn: 0, fade: 0 }),
     // A round thing across: a pin, a button, the head of a screw with its slot. Seen on both sides.
     pin: (kind, hex, y, z, r, thick, { x = 0, seg = 12 } = {}) => put(kind, turned([[0, -thick / 2], [r - 0.003, -thick / 2], [r, -thick / 2 + 0.003], [r, thick / 2 - 0.003], [r - 0.003, thick / 2], [0, thick / 2]], seg).rotateZ(-P / 2).translate(x, y, z), hex, { worn: 0.5, fade: 0 }),
     screw: (y, z, r, thick, hex = BRASS, turn = 0.6) => { t.pin("shiny", hex, y, z, r, thick); return t.mark(DARK, [[-0.72, -0.14], [0.72, -0.14], [0.72, 0.14], [-0.72, 0.14]].map(([a, b]) => [y + r * (a * cos(turn) - b * sin(turn)), z + r * (a * sin(turn) + b * cos(turn))]), thick); },
     // A flat mark on both faces of something that is so thick.
-    mark: (hex, pts, thick, { kind = "plain", x = 0, both = true } = {}) => { const s = new T.ShapeGeometry(new T.Shape(round(pts).map((p) => new T.Vector2(...p)))), h = thick / 2 + 0.0008; for (const side of both ? [-1, 1] : [-1]) { const g = s.clone(), p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { p.setXYZ(i, side * h + x, p.getX(i), p.getY(i)); n.setXYZ(i, side, 0, 0); } if (side < 0) { const q = g.index.array; for (let i = 0; i < q.length; i += 3) [q[i], q[i + 1]] = [q[i + 1], q[i]]; } put(kind, g, hex, { worn: 0, fade: 0 }); } s.dispose(); return t; },
+    mark: (hex, pts, thick, { kind = "shiny", x = 0, both = true } = {}) => { const s = new T.ShapeGeometry(new T.Shape(round(pts).map((p) => new T.Vector2(...p)))), h = thick / 2 + 0.0008; for (const side of both ? [-1, 1] : [-1]) { const g = s.clone(), p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { p.setXYZ(i, side * h + x, p.getX(i), p.getY(i)); n.setXYZ(i, side, 0, 0); } if (side < 0) { const q = g.index.array; for (let i = 0; i < q.length; i += 3) [q[i], q[i + 1]] = [q[i + 1], q[i]]; } put(kind, g, hex, { worn: 0, fade: 0 }); } s.dispose(); return t; },
     // A line of a certain width as such a mark.
     line: (hex, [a, b], [c, d], w, thick, more) => { const l = hypot(c - a, d - b), x = (-(d - b) / l) * w * 0.5, y = ((c - a) / l) * w * 0.5; return t.mark(hex, [[a + x, b + y], [c + x, d + y], [c - x, d - y], [a - x, b - y]], thick, more); },
     // Steel wire wound around something.
@@ -120,7 +122,7 @@ function tools(k, own, top) {
     ball: (kind, hex, y, z, r, { x = 0, flat = 1 } = {}) => put(kind, new T.SphereGeometry(r, 12, 9).scale(flat, 1, 1).translate(x, y, z), hex, { worn: 0, fade: 0.2 }),
     // Something that moves by itself: at: the point it turns around or grows from, [along, down, across].
     own,
-    top: () => tools(k, own, true),
+    top: () => tools(k, own, true, bent),
   };
   return t;
 }
@@ -185,7 +187,7 @@ const GUNS = {
       draw(o) { o.lathe("shiny", PALE, [[0, 0.15], [0.021, 0.15], [0.0205, 0.4], [0.025, 0.403], [0.0265, 0.408], [0.0265, 0.424], [0.023, 0.428], [0, 0.428]], -0.024).slab("shiny", BRIGHT, [[0.055, -0.052, 0.008], [0.155, -0.052, 0.006], [0.165, -0.04, 0.006], [0.165, 0.0, 0.006], [0.075, 0.004, 0.006], [0.055, -0.012, 0.006]], 0.054).bore(0.428, -0.024, 0.0135).line(DARK, [0.075, -0.024], [0.13, -0.024], 0.006, 0.054); },
     },
     spring: {
-      sound: "spring", act: "spring", from: [0.12, 0],
+      sound: "spring", act: "spring", from: [0.12, 0], inside: true,
       draw(o) { o.coil(BRIGHT, 0.17, 0.385, -0.024, 0.0275, 0.0052, 10); },
     },
     slide: {
@@ -194,7 +196,7 @@ const GUNS = {
         o.slab("shiny", STEEL, [[-0.048, -0.03, 0.006], [-0.03, -0.066, 0.012], [0.398, -0.068, 0.012], [0.413, -0.05, 0.012], [0.413, 0.008, 0.01], [0.395, 0.018, 0.008], [-0.048, 0.018, 0.006]], 0.086, { bevel: 0.009 });
         o.slab("shiny", PALE, [[-0.026, -0.07, 0.006], [0.39, -0.072, 0.006], [0.394, -0.054, 0.004], [-0.03, -0.052, 0.004]], 0.07, { bevel: 0.007 });
         // The window, with a piece of the barrel in it.
-        o.mark(DARK, box(0.108, -0.05, 0.205, -0.017, 0.006), 0.086).mark(BRIGHT, box(0.122, -0.043, 0.199, -0.026, 0.004), 0.0872, { kind: "shiny" });
+        o.mark(DARK, box(0.108, -0.05, 0.205, -0.017, 0.006), 0.086).mark(BRIGHT, box(0.122, -0.043, 0.199, -0.026, 0.004), 0.0872);
         for (let i = 0; i < 6; i++) o.line(DARK, [-0.028 + i * 0.0145, -0.042], [-0.034 + i * 0.0145, 0.01], 0.0055, 0.086);
         for (let i = 0; i < 3; i++) o.line(DARK, [0.338 + i * 0.0145, -0.042], [0.332 + i * 0.0145, 0.01], 0.0045, 0.086);
         o.slab("shiny", BLACK, [[0.345, -0.066], [0.36, -0.086, 0.004], [0.374, -0.086, 0.004], [0.38, -0.066]], 0.018, { bevel: 0.003 }).slab("shiny", BLACK, [[-0.022, -0.064], [-0.018, -0.084, 0.004], [0.006, -0.084, 0.004], [0.014, -0.064]], 0.046, { bevel: 0.003 }).pin("plain", 0xf2ead8, 0.367, -0.0785, 0.0042, 0.0195).pin("plain", 0xf2ead8, -0.006, -0.0755, 0.0042, 0.0475);
@@ -212,7 +214,7 @@ const GUNS = {
         // Two brass tips look out at the top.
         for (const [a, b] of [[0.004, 0.062], [0.004, 0.079]]) { const [y, z] = q(a, b); o.rod("shiny", BRASS, y - 0.022, y + 0.014, z, 0.0095, { seg: 10 }).lathe("shiny", 0xb0683c, [[0.0088, y + 0.013], [0.0075, y + 0.022], [0.004, y + 0.03], [0, y + 0.032]], z, { seg: 10 }); }
         o.slab("shiny", 0x5d6a72, pts([[-0.027, 0.076, 0.004], [0.027, 0.072, 0.004], [0.027, 0.24], [-0.027, 0.24]]), 0.036);
-        for (let i = 0; i < 4; i++) { const [y, z] = q(0.002, 0.112 + i * 0.028); o.mark(DARK, ring(y, z, 0.0068, 0.3), 0.036).mark(BRASS, ring(y, z, 0.0044, 0.3), 0.0372, { kind: "shiny" }); }
+        for (let i = 0; i < 4; i++) { const [y, z] = q(0.002, 0.112 + i * 0.028); o.mark(DARK, ring(y, z, 0.0068, 0.3), 0.036).mark(BRASS, ring(y, z, 0.0044, 0.3), 0.0372); }
         o.slab("shiny", BLACK, pts([[-0.036, 0.236, 0.006], [0.036, 0.236, 0.006], [0.04, 0.262, 0.009], [-0.036, 0.262, 0.009]]), 0.066, { bevel: 0.007 });
       },
     },
@@ -232,7 +234,7 @@ const GUNS = {
       // The jaw in front is open: there the barrels hang.
       draw(o) {
         o.slab("shiny", STEEL, [[0.0, -0.046, 0.008], [0.17, -0.052, 0.02], [0.212, -0.036, 0.012], [0.212, 0.022, 0.004], [0.35, 0.026, 0.008], [0.358, 0.054, 0.014], [0.3, 0.07, 0.02], [0.03, 0.078, 0.014], [0.0, 0.06, 0.01]], 0.09, { bevel: 0.009 });
-        o.mark(PALE, [[0.018, -0.03, 0.012], [0.165, -0.034, 0.02], [0.19, -0.018, 0.012], [0.19, 0.03, 0.02], [0.03, 0.056, 0.014]], 0.09, { kind: "shiny" }).line(STEEL, [0.04, 0.034], [0.09, -0.01], 0.005, 0.0912).line(STEEL, [0.09, -0.01], [0.165, 0.006], 0.005, 0.0912).screw(0.036, 0.0, 0.011, 0.096, BRIGHT, 1.1).screw(0.172, 0.018, 0.011, 0.096, BRIGHT, 0.2);
+        o.mark(PALE, [[0.018, -0.03, 0.012], [0.165, -0.034, 0.02], [0.19, -0.018, 0.012], [0.19, 0.03, 0.02], [0.03, 0.056, 0.014]], 0.09).line(STEEL, [0.04, 0.034], [0.09, -0.01], 0.005, 0.0912).line(STEEL, [0.09, -0.01], [0.165, 0.006], 0.005, 0.0912).screw(0.036, 0.0, 0.011, 0.096, BRIGHT, 1.1).screw(0.172, 0.018, 0.011, 0.096, BRIGHT, 0.2);
         o.slab("shiny", STEEL, [[0.02, 0.066], [0.16, 0.066], [0.154, 0.122, 0.036], [0.062, 0.134, 0.036], [0.02, 0.1, 0.01]], 0.024, { hole: [[[0.042, 0.078, 0.008], [0.14, 0.078, 0.008], [0.136, 0.108, 0.024], [0.07, 0.119, 0.024], [0.042, 0.096, 0.01]]] });
         for (const y of [0.074, 0.106]) o.slab("shiny", BRASS, [[y, 0.07], [y + 0.014, 0.07], [y + 0.006, 0.09, 0.01], [y + 0.014, 0.112, 0.004], [y, 0.106, 0.008], [y - 0.004, 0.088, 0.01]], 0.013, { bevel: 0.003 });
         o.slab("shiny", 0x8d9aa1, [[0.0, -0.044], [-0.014, -0.078, 0.008], [0.004, -0.086, 0.006], [0.028, -0.06, 0.012], [0.04, -0.044]], 0.03, { bevel: 0.005 }).pin("shiny", BRIGHT, 0.316, 0.043, 0.0165, 0.1);
@@ -287,7 +289,7 @@ const GUNS = {
       draw(o) {
         o.slab("shiny", STEEL, [[-0.03, -0.028, 0.012], [0.0, -0.046, 0.016], [0.29, -0.048, 0.008], [0.318, -0.036, 0.01], [0.318, 0.018, 0.008], [0.25, 0.028, 0.008], [-0.02, 0.028, 0.008]], 0.08, { bevel: 0.01 });
         // Open on the side: there the spring and the bolt can be seen.
-        o.mark(DARK, box(0.012, -0.03, 0.248, 0.006, 0.01), 0.08).line(PALE, [0.016, -0.034], [0.244, -0.034], 0.0035, 0.08, { kind: "shiny" }).line(PALE, [0.016, 0.0105], [0.244, 0.0105], 0.0035, 0.08, { kind: "shiny" });
+        o.mark(DARK, box(0.012, -0.03, 0.248, 0.006, 0.01), 0.08).line(PALE, [0.016, -0.034], [0.244, -0.034], 0.0035, 0.08).line(PALE, [0.016, 0.0105], [0.244, 0.0105], 0.0035, 0.08);
         o.lathe("shiny", PALE, [[0, 0.31], [0.03, 0.31], [0.031, 0.35], [0.0245, 0.4], [0.0195, 0.95], [0.0245, 0.953], [0.0245, 0.996], [0.021, 1.0], [0, 1.0]], -0.014).bore(1.0, -0.014, 0.0115);
         o.slab("shiny", BLACK, [[0.89, -0.03], [0.905, -0.064, 0.005], [0.918, -0.064, 0.005], [0.93, -0.03]], 0.012, { bevel: 0.003 }).pin("plain", 0xf2ead8, 0.911, -0.056, 0.0042, 0.0135);
         for (const y of [0.963, 0.976]) o.lathe("shiny", DARK, [[0.0247, y], [0.0252, y + 0.001], [0.0252, y + 0.006], [0.0247, y + 0.007]], -0.014);
@@ -336,12 +338,12 @@ const GUNS = {
         // A ring for the foot in front, a groove for the arrow, a well for the spring.
         t.slab("shiny", STEEL, [[0.488, -0.05, 0.01], [0.56, -0.056, 0.03], [0.6, -0.034, 0.024], [0.6, 0.034, 0.024], [0.56, 0.056, 0.03], [0.488, 0.05, 0.01]], 0.022, { x: 0.006, hole: [[[0.512, -0.034, 0.008], [0.554, -0.038, 0.02], [0.578, -0.022, 0.014], [0.578, 0.022, 0.014], [0.554, 0.038, 0.02], [0.512, 0.034, 0.008]]] });
         t.line(0x2c1b10, [0.2, 0], [0.486, 0], 0.013, 0.076, { x: 0.012 }).mark(0x1c1410, box(0.014, -0.029, 0.156, 0.029, 0.008), 0.076, { x: 0.012 }).slab("plain", 0x2b2320, box(-0.386, -0.052, -0.364, 0.052, 0.012), 0.084, { x: 0.02, bevel: 0.01 });
-        for (const b of [-0.024, 0.024]) t.line(BRASS, [0.2, b], [0.44, b], 0.0045, 0.0762, { x: 0.012, kind: "shiny" });
+        for (const b of [-0.024, 0.024]) t.line(BRASS, [0.2, b], [0.44, b], 0.0045, 0.0762, { x: 0.012 });
         t.screw(-0.075, 0, 0.012, 0.0785, BRASS, 0.9).screw(-0.3, 0, 0.012, 0.0785, BRASS, 0.3);
       },
     },
     spring: {
-      sound: "spring", act: "spring", from: [0.12, 0, -0.04],
+      sound: "spring", act: "spring", from: [0.12, 0, -0.04], inside: true,
       draw(o) { o.top().coil(BRIGHT, 0.022, 0.148, 0, 0.0215, 0.0054, 7, { x: -0.034 }); },
     },
     hook: {
@@ -350,7 +352,7 @@ const GUNS = {
       draw(o) {
         const t = o.top(), claw = [[-0.006, 0.043, 0.01], [0.15, 0.043, 0.008], [0.162, 0.036, 0.004], [0.192, 0.036, 0.006], [0.196, 0.024, 0.005], [0.18, 0.014, 0.004], [0.166, 0.012, 0.004]];
         t.slab("shiny", STEEL, [...claw.map(([a, b, r]) => [a, -b, r]), ...[...claw].reverse()], 0.046, { x: -0.044, bevel: 0.008 });
-        t.mark(PALE, box(0.012, -0.03, 0.136, 0.03, 0.01), 0.046, { x: -0.044, kind: "shiny" }).screw(0.03, 0, 0.0115, 0.0, BRIGHT).pin("shiny", BRASS, 0.03, 0, 0.0125, 0.05, { x: -0.044 }).pin("shiny", BRASS, 0.118, 0, 0.0125, 0.05, { x: -0.044 }).pin("plain", RED, 0.074, 0, 0.009, 0.053, { x: -0.044 }).line(DARK, [0.022, 0.005], [0.038, -0.005], 0.0035, 0.0502, { x: -0.044 }).line(DARK, [0.11, -0.005], [0.126, 0.005], 0.0035, 0.0502, { x: -0.044 });
+        t.mark(PALE, box(0.012, -0.03, 0.136, 0.03, 0.01), 0.046, { x: -0.044 }).screw(0.03, 0, 0.0115, 0.0, BRIGHT).pin("shiny", BRASS, 0.03, 0, 0.0125, 0.05, { x: -0.044 }).pin("shiny", BRASS, 0.118, 0, 0.0125, 0.05, { x: -0.044 }).pin("plain", RED, 0.074, 0, 0.009, 0.053, { x: -0.044 }).line(DARK, [0.022, 0.005], [0.038, -0.005], 0.0035, 0.0502, { x: -0.044 }).line(DARK, [0.11, -0.005], [0.126, 0.005], 0.0035, 0.0502, { x: -0.044 });
       },
     },
     bow: {
@@ -393,7 +395,7 @@ const GUNS = {
         for (let i = 0; i < 6; i++) o.line(0x15191c, [-0.044 - i * 0.004, 0.126 + i * 0.0135], [0.024 - i * 0.003, 0.134 + i * 0.0135], 0.0035, 0.07);
         o.slab("shiny", STEEL, [[0.034, 0.06], [0.2, 0.06], [0.194, 0.12, 0.034], [0.09, 0.136, 0.034], [0.034, 0.11, 0.01]], 0.026, { hole: [[[0.056, 0.076, 0.008], [0.178, 0.076, 0.008], [0.174, 0.106, 0.022], [0.092, 0.12, 0.022], [0.056, 0.1, 0.01]]] });
         o.slab("shiny", BRIGHT, [[0.098, 0.068], [0.12, 0.068], [0.11, 0.09, 0.014], [0.121, 0.112, 0.005], [0.103, 0.108, 0.01], [0.093, 0.088, 0.014]], 0.017, { bevel: 0.003 });
-        o.screw(-0.07, 0.036, 0.0115, 0.097, BRIGHT, 0.9).screw(0.17, 0.034, 0.0115, 0.097, BRIGHT, 0.2).pin("shiny", 0x9aa7ad, 0.05, 0.034, 0.016, 0.1).pin("plain", RED, 0.05, 0.034, 0.0065, 0.106).line(PALE, [0.226, 0.082], [0.326, 0.079], 0.006, 0.0922, { kind: "shiny" });
+        o.screw(-0.07, 0.036, 0.0115, 0.097, BRIGHT, 0.9).screw(0.17, 0.034, 0.0115, 0.097, BRIGHT, 0.2).pin("shiny", 0x9aa7ad, 0.05, 0.034, 0.016, 0.1).pin("plain", RED, 0.05, 0.034, 0.0065, 0.106).line(PALE, [0.226, 0.082], [0.326, 0.079], 0.006, 0.0922);
       },
     },
     barrel: {
@@ -464,7 +466,7 @@ const GUNS = {
       },
     },
     motor: {
-      sound: "steel", act: "hum", from: [0, -0.05, -0.12],
+      sound: "steel", act: "hum", from: [0, -0.05, -0.12], inside: true,
       draw(o) {
         o.lathe("shiny", 0x3f7a9a, [[0, -0.21], [0.05, -0.21], [0.066, -0.2], [0.072, -0.186], [0.072, -0.154], [0.066, -0.15], [0.066, -0.088], [0.072, -0.084], [0.072, -0.05], [0.064, -0.038], [0, -0.036]], 0, { seg: 20 });
         for (let i = 0; i < 6; i++) o.lathe("shiny", i % 2 ? 0xd0803c : 0xb0642c, [[0.066, -0.149 + i * 0.0102], [0.0715, -0.1465 + i * 0.0102], [0.0715, -0.1415 + i * 0.0102], [0.066, -0.139 + i * 0.0102]], 0, { seg: 20 });
@@ -472,11 +474,11 @@ const GUNS = {
       },
     },
     spring: {
-      sound: "spring", act: "spring", from: [0.03, -0.05, -0.12],
+      sound: "spring", act: "spring", from: [0.03, -0.05, -0.12], inside: true,
       draw(o) { o.coil(BRIGHT, -0.022, 0.066, 0, 0.041, 0.0075, 4); },
     },
     bolt: {
-      sound: "bolt", act: "settle", from: [0.02, -0.05, -0.12],
+      sound: "bolt", act: "settle", from: [0.02, -0.05, -0.12], inside: true,
       // A wheel with six seats, one for every barrel.
       draw(o) {
         o.lathe("shiny", 0xa3b0b6, [[0, 0.062], [0.05, 0.062], [0.054, 0.066], [0.054, 0.078], [0.076, 0.08], [0.082, 0.085], [0.082, 0.1], [0.07, 0.104], [0.07, 0.114], [0.082, 0.118], [0.082, 0.13], [0.077, 0.135], [0, 0.135]], 0, { seg: 24 });
@@ -503,7 +505,7 @@ const GUNS = {
         for (let i = 0; i < 5; i++) o.line(DARK, [-0.03 + i * 0.026, -0.07], [-0.03 + i * 0.026, 0.0], 0.0095, 0.026, { x });
         for (let i = 0; i < 7; i++) o.mark(i % 2 ? 0x1f2326 : 0xe0a62c, [[-0.21 + i * 0.05, 0.078], [-0.16 + i * 0.05, 0.078], [-0.176 + i * 0.05, 0.1], [-0.226 + i * 0.05, 0.1]], 0.026, { x });
         for (const [a, b] of [[-0.228, -0.094], [-0.228, 0.06], [0.136, -0.098], [0.142, 0.06]]) o.pin("shiny", BRIGHT, a, b, 0.009, 0.031, { x }).line(DARK, [a - 0.006, b - 0.003], [a + 0.006, b + 0.003], 0.0028, 0.031, { x });
-        o.slab("plain", BLACK, [[-0.166, -0.104], [-0.146, -0.186, 0.03], [-0.116, -0.206, 0.03], [0.034, -0.206, 0.03], [0.064, -0.186, 0.03], [0.084, -0.104]], 0.05, { x: -0.06, bevel: 0.013, steps: 3, worn: 0.35, hole: [[[-0.134, -0.11], [-0.118, -0.164, 0.018], [-0.1, -0.174, 0.018], [0.018, -0.174, 0.018], [0.036, -0.164, 0.018], [0.052, -0.11]]] });
+        o.slab("plain", BLACK, [[-0.176, -0.104], [-0.152, -0.196, 0.03], [-0.12, -0.222, 0.03], [0.038, -0.222, 0.03], [0.07, -0.196, 0.03], [0.094, -0.104]], 0.05, { x: -0.06, bevel: 0.013, steps: 3, worn: 0.35, hole: [[[-0.142, -0.106], [-0.124, -0.174, 0.018], [-0.104, -0.19, 0.018], [0.022, -0.19, 0.018], [0.042, -0.174, 0.018], [0.06, -0.106]]] });
       },
     },
     barrels: {
@@ -541,6 +543,7 @@ const GUNS = {
 export const isArm = (k) => Object.hasOwn(GUNS, k);
 export const partOf = (k, id) => GUNS[k][id];
 export const partsOf = (k) => PARTS[k].map(([id]) => id);
+export { round };
 // One part by itself: its body, and whatever moves on it: [name, where it turns, what is drawn]. A name with a line before it is
 // only there as long as the part lies loose.
 export function pieces(k, id) {
@@ -548,9 +551,9 @@ export function pieces(k, id) {
   GUNS[k][id].draw(tools(main, own));
   return { main, more };
 }
-// All of them in their places: the weapon as he carries it, in as few pieces as the renderer needs.
+// All of them in their places: the weapon as he carries it, in as few pieces as the renderer needs. The bow is bent.
 export function arm(k) {
-  const kit = new Kit(), own = (name) => tools(name[0] === "_" ? new Kit() : kit, own);
-  for (const id of partsOf(k)) GUNS[k][id]?.draw(tools(kit, own));
+  const kit = new Kit(), own = (name, at = [0, 0, 0], drawn = 0) => tools(name[0] === "_" ? new Kit() : kit, own, false, drawn && { at, by: -BEND * drawn });
+  for (const id of partsOf(k)) if (!GUNS[k][id].inside) GUNS[k][id].draw(tools(kit, own));
   return kit;
 }
