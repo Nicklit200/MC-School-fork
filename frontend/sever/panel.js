@@ -19,7 +19,8 @@ import * as car from "./gromview.js";
 import { addTrunk, berthOf } from "./bay.js";
 import { partIn, where as lying } from "./wheels.js";
 import { DAY, EATS, TOWN } from "./village.js";
-import { CROWD, MOST, isHall } from "./works.js";
+import { WHO, isHall } from "./works.js";
+import * as labor from "./labor.js";
 
 // What lies at home by its use: the round buttons beside the shelves.
 const KINDS = { all: ["Все вещи", "all"], raw: ["Материалы", "logs"], arms: ["Оружие и инструменты", "sword"], food: ["Еда и лекарства", "food"], wear: ["Одежда и броня", "shirt"] };
@@ -147,9 +148,12 @@ export function createPanel(g) {
   }
   // The board with the plans, see plans.js.
   const homely = () => plans(s, { art, btn, mats, views: g.views });
-  // One of the big buildings of a settlement, see orders.js: everything there can be made at once or ordered.
+  // What a thing is for, over what it takes.
+  const tale = (k) => { const it = ITEMS[k]; return "<p" + (it.buff ? ' class="tale"' : "") + ">" + about(k, true) + "</p>" + (it.buff ? '<p class="gain">' + glyph(BUFFS[it.buff].icon) + "<b>" + BUFFS[it.buff].name + ", " + it.long / 60 + " минут</b>" + BUFFS[it.buff].note + "</p>" : ""); };
+  const lent = { art, btn, facts, have, answer, able: (k, v) => able(k, v), num, source, tale, seek: SEEK };
+  // One of the big buildings of a settlement, see orders.js: whatever is made there he makes himself, or he orders it.
   function hall() {
-    const lent = { art, btn, facts, have, answer, able, num, source }, look = () => g.orders.view(tab, recipe, times, lent), b = built(s, tab), next = nextLevel(b);
+    const look = () => g.orders.view(tab, recipe, times, lent), b = built(s, tab), next = nextLevel(b);
     let v = look();
     if (!v.all.includes(recipe) && !(recipe === "up" && next)) { recipe = v.all[0]; v = look(); }
     if (recipe === "up") return v.left + '<section class="plan"><h1>' + BUILDS[tab].name + ", уровень " + (levelOf(s, tab) + 1) + "</h1><p>Откроется: " + next.gives.map((k) => ITEMS[k].name).join(", ").toLowerCase() + ".</p>" + takes(next, b) + "</section>";
@@ -167,16 +171,17 @@ export function createPanel(g) {
     if (tab === "carbay") { if (!car.RECIPES.includes(recipe)) recipe = "grom"; const n = car.able(s); return '<section class="recipes"><header>' + glyph("gears") + "<h2>" + STATION.carbay[1] + "</h2>" + (n ? "<span>можно: " + n + "</span>" : "") + '</header><div class="list">' + car.cards(s, recipe, art) + "</div></section>" + car.plan(s, recipe, { art, btn, mats, part }); }
     const garage = tab === "garage", extra = garage && bay.EXTRA.includes(recipe);
     if (!all[recipe] && !(recipe === "up" && next) && !extra) recipe = Object.keys(all)[0];
-    let cards = Object.entries(all).map(([k, v]) => { const n = able(k, v); return '<button data-op="recipe:' + k + '" class="card' + (k === recipe ? " on" : "") + (n ? " ready" : "") + (first(k) ? " up" : "") + '">' + art(k) + "<span>" + (BUILDS[k] || ITEMS[k]).name + "</span>" + (n ? "<em>" + (RECIPES[k] && many(k) ? n : glyph("check")) + "</em>" : "") + (!staffed(s, v) ? "<u>" + glyph("lock") + (v.lvl > 1 ? "<b>" + v.lvl + "</b>" : "") + "</u>" : "") + "</button>"; }).join("");
+    let cards = Object.entries(all).map(([k, v]) => { const n = able(k, v); return '<button data-op="recipe:' + k + '" class="card' + (k === recipe ? " on" : "") + (n ? " ready" : "") + (first(k) ? " up" : "") + '">' + art(k) + "<span>" + (BUILDS[k] || ITEMS[k]).name + "</span>" + (n ? "<em>" + (RECIPES[k] && many(k) ? n : glyph("check")) + "</em>" : "") + (RECIPES[k] ? g.orders.badge(k) : "") + (!staffed(s, v) ? "<u>" + glyph("lock") + (v.lvl > 1 ? "<b>" + v.lvl + "</b>" : "") + "</u>" : "") + "</button>"; }).join("");
     if (garage) cards = bay.cards(s, recipe, art, cards);
     cards = (tab === "build" && nextLevel(s.home) ? '<button data-op="house" class="card up' + (canRaise(s, s.home) ? " ready" : "") + '">' + art("manor") + "<span>Крепкий дом</span></button>" : "") + (next ? '<button data-op="recipe:up" class="card up' + (recipe === "up" ? " on" : "") + (canRaise(s, bench) ? " ready" : "") + '">' + art(tab) + "<span>Улучшить до " + (levelOf(s, tab) + 1) + " уровня</span></button>" : "") + cards;
     const can = Object.entries(all).filter(([k, v]) => able(k, v)).length + (garage ? bay.ready(s) : 0);
-    const shelf = '<section class="recipes"><header>' + glyph(STATION[tab][0]) + "<h2>" + STATION[tab][1] + "</h2><span>" + [bench && (next || bench.grade) && "Ур. " + levelOf(s, tab), can && (bench && (next || bench.grade) ? "можно: " : "Можно сделать: ") + can].filter(Boolean).join(", ") + '</span></header><div class="list">' + cards + "</div>" + (tab === "build" ? "<footer>" + btn("arrange", glyph("move") + "Переставить вещи", "teal wide", !!(s.zone || s.wave)) + "</footer>" : "") + "</section>";
+    const shelf = '<section class="recipes"><header>' + glyph(STATION[tab][0]) + "<h2>" + STATION[tab][1] + "</h2><span>" + [bench && (next || bench.grade) && "Ур. " + levelOf(s, tab), can && (bench && (next || bench.grade) ? "можно: " : "Можно сделать: ") + can].filter(Boolean).join(", ") + "</span></header>" + (WHO[tab] ? g.orders.rows(tab, art) : "") + '<div class="list">' + cards + "</div>" + (tab === "build" ? "<footer>" + btn("arrange", glyph("move") + "Переставить вещи", "teal wide", !!(s.zone || s.wave)) + "</footer>" : "") + "</section>";
     if (recipe === "up") {
       return shelf + '<section class="plan"><h1>Уровень ' + (levelOf(s, tab) + 1) + "</h1><p>Откроется: " + [...Object.values(BUILDS).filter((v) => v.at === tab && v.lvl === levelOf(s, tab) + 1).map((v) => v.name), ...next.gives.map((k) => ITEMS[k].name), ...(next.opens ? [next.opens] : [])].join(", ").replace(/^./, (c) => c.toLowerCase()).replace(/, [А-Я]/g, (c) => c.toLowerCase()) + ".</p>" + takes(next, bench) + "</section>";
     }
     if (extra || (garage && recipe === "moto")) return shelf + bay.plan(s, recipe, { art, btn, mats, answer: made?.k === recipe ? '<b class="won">Готово</b>' : "", part });
-    return shelf + paper(all[recipe]);
+    // At a station with its own time and its own master, see orders.js. By hand it is ready in a moment.
+    return shelf + (RECIPES[recipe] && WHO[tab] ? g.orders.plan(tab, recipe, times, lent) : paper(all[recipe]));
   }
   // The right side: one thing, what it takes, how many, and the button.
   function paper(r) {
@@ -340,19 +345,65 @@ export function createPanel(g) {
     return '<section class="plan narrow dialog' + (d.list ? " told" : "") + '"><h1>' + d.title + "</h1>" + told + '<div class="stack">' + d.actions.map(([label], i) => btn("choose:" + i, label, i ? "" : "gold")).join("") + "</div></section>";
   }
   const VIEWS = { home: homely, packing: () => kit.view(), bag: () => inventory() + hero(), store: () => inventory() + container(), craft: crafting, journal, map: district, settings, look: creator, dialog, wall: fortress, mend: broken, village: () => g.settle.view({ art, btn }), pot: () => g.settle.pot({ art, btn }), field: () => g.plots.view({ art, btn }), stock: () => inventory() + stock(), bigger, fire: hearth, skills, help: () => '<section class="plan help"><header>' + glyph("journal") + "<h2>Как играть</h2></header><dl>" + HELP.map(([a, b]) => "<dt>" + a + "</dt><dd>" + b.replace("%WATER", rollCost(s).water).replace("%FOOD", rollCost(s).food) + "</dd>").join("") + "</dl></section>" };
-  // Makes what the gold button says. Two quick taps are one.
+  // ---------- by hand ----------
+  // Out of the backpack a thing takes him about two seconds, see labor.js: the window stays open, the button fills, and the next
+  // tap on it stops him. Nothing is taken before a piece is ready, so nothing is lost whatever he does.
+  // hand: { op: the button, k, n: so many times, done, t, all: seconds for one, then: what happens then }.
+  let hand = null, knock = 0;
+  const SOFT = { bandage: "bandage", cloth: "rummage", rope: "rummage", pack: "rummage", cap: "rummage", med: "bandage", roast: "fire", axe: "rasp", pick: "rasp", spear: "rasp", knife: "rasp" };
+  function begin(op, k, n, all, then) { hand = { op, k, n, done: 0, t: 0, all, then }; knock = 0; }
+  // The button he works with: it fills, and says what the next tap does.
+  function dress() {
+    const h = hand, b = h && root.querySelector('[data-op="' + h.op + '"]');
+    if (!b) return;
+    b.disabled = false;
+    b.classList.add("busy");
+    if (h.op.startsWith("kit")) b.insertAdjacentHTML("afterbegin", '<i class="fill"></i>');
+    else b.innerHTML = '<i class="fill"></i><span>' + (h.k === "roast" ? "Жарю" : h.k === "trunk" ? "Собираю" : "Делаю") + (h.n > 1 && h.k !== "roast" ? ": " + (h.done + 1) + " из " + h.n : "") + "<small>стоп</small></span>";
+  }
+  function work(dt) {
+    const h = hand;
+    h.t += dt;
+    if ((knock -= dt) < 0) { knock = 0.55; play(SOFT[h.k] || "nail", 0.35); }
+    const fill = root.querySelector(".busy .fill");
+    if (fill) fill.style.width = Math.min(100, (100 * h.t) / h.all).toFixed(1) + "%";
+    // The window is not drawn anew under a finger.
+    if (h.t < h.all || pressed) return;
+    h.t = 0;
+    const was = spots(h.k), n = h.then(h);
+    // There is no room for it, or he does something else now.
+    if (hand !== h || !mode) return;
+    if (!n || ++h.done >= h.n) hand = null;
+    if (n) finished(h.k, n, was);
+    render();
+    if (n) fly();
+  }
+  // What the gold button does: by hand at once, at a station so long as it takes him, see labor.js. Two quick taps are one.
   function make() {
-    const now = performance.now(), was = spots(recipe), n = now - lately < 260 ? 0 : g.craft(recipe, many(recipe) ? Math.max(1, Math.min(times, most(s, recipe) || 1)) : 1);
-    if (!n) return;
+    const now = performance.now(), quick = now - lately < 260;
     lately = now;
-    times = 1;
-    finished(recipe, n, was);
+    if (quick) return;
+    if (hand) return void (hand = null);
+    const k = recipe, n = RECIPES[k] && many(k) ? Math.max(1, Math.min(times, most(s, k) || 1)) : 1;
+    if (BUILDS[k]) {
+      const set = () => { close(); g.place(k); };
+      return BUILDS[k].hand ? begin("make", k, 1, labor.handOf(k), set) : set();
+    }
+    // A weapon he puts together himself, on the table.
+    if (g.table?.has(k)) return g.table.open(k);
+    if (!WHO[tab]) return begin("make", k, n, labor.handOf(k), () => { times = Math.max(1, times - 1); return g.craft(k, 1); });
+    if (labor.ownOf(k)) { times = 1; return g.toil(tab, k, n); }
+    const was = spots(k), got = g.craft(k, 1);
+    if (got) { finished(k, got, was); render(); fly(); }
   }
   // The answer stays for a moment: how many, and where they lie now.
   let fading = 0;
   function finished(k, n, was) {
     const now = spots(k);
-    made = { k, n, to: Object.keys(now).filter((w) => now[w] > was[w]) };
+    answered(k, n, Object.keys(now).filter((w) => now[w] > was[w]));
+  }
+  function answered(k, n, to) {
+    made = { k, n, to };
     clearTimeout(fading);
     fading = setTimeout(() => { made = null; if (["craft", "fire"].includes(mode)) redraw(); }, 2400);
   }
@@ -374,7 +425,7 @@ export function createPanel(g) {
     settle();
   }
   // A list of materials that is longer than its place shows that it goes on.
-  const settle = () => root.querySelectorAll(".mats").forEach((e) => e.classList.toggle("rolls", e.scrollHeight > e.clientHeight + 10));
+  const settle = () => { root.querySelectorAll(".mats").forEach((e) => e.classList.toggle("rolls", e.scrollHeight > e.clientHeight + 10)); dress(); };
   function render() {
     const scroll = root.querySelector(".list,.bin")?.scrollTop;
     const lockedOpen = mode === "look" || mode === "dialog";
@@ -387,7 +438,23 @@ export function createPanel(g) {
     const figure = root.querySelector(".figure");
     if (figure) g.figure(figure, mode === "look" ? look : null);
     if (mode === "packing") kit.after();
+    seen = busy() ? g.orders.sum(tab) : "";
   }
+  // ---------- time in a window ----------
+  // The world stands still while a window is open, but not his hands, and at home not the fire and the masters either: at a
+  // station he sees how it goes on. Only the numbers change, and the window is drawn anew when something has become ready.
+  let seen = "", glance = 0, pressed = false;
+  const busy = () => mode === "craft" && !!WHO[tab];
+  root.addEventListener("pointerdown", () => (pressed = true), true);
+  for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, () => (pressed = false));
+  function tick(dt) {
+    if (hand) work(dt);
+    if (!["craft", "fire"].includes(mode) || !g.flow(dt) || !busy() || (glance -= dt) > 0) return;
+    glance = 0.2;
+    if (g.orders.sum(tab) === seen) g.orders.live(tab, root); else if (!pressed && !hold) render();
+  }
+  // Something of his own has become ready over the fire while he looks at it.
+  function ready2(k, n, home) { if (busy() && recipe === k) answered(k, n, [home ? "chest" : "bag"]); }
   let fresh = false, since = 0;
   function open(id, o = {}) {
     g.pause();
@@ -399,6 +466,7 @@ export function createPanel(g) {
     onClose = null;
     done?.();
     mode = id;
+    hand = null;
     sel = tapped = made = null;
     trash = false;
     sift = "all";
@@ -419,7 +487,7 @@ export function createPanel(g) {
   function close(force) {
     if (!mode || (!force && (mode === "look" || mode === "dialog"))) return;
     const done = onClose, was = mode;
-    mode = store = onClose = null;
+    mode = store = onClose = hand = null;
     root.hidden = true;
     root.innerHTML = "";
     g.figure(null);
@@ -515,11 +583,16 @@ export function createPanel(g) {
     word = "";
     tapped = null;
     if (cmd === "close") return close();
+    // What he makes by hand he leaves as soon as he does something else.
+    if (hand && op !== hand.op) hand = null;
+    if (cmd === "kit" && a === "make" && RECIPES[b]) { if (hand) hand = null; else begin(op, b, 1, labor.handOf(b), () => { hand = null; kit.run(a, b); }); return render(); }
     if (cmd === "kit") return kit.run(a, b);
     if (cmd === "town" && !g.settle.run(a, b, n)) return;
     if (cmd === "plot" && !g.plots.run(a, b)) return;
-    // The orders of a big building, see orders.js. What he has touched once is forgotten with the next tap elsewhere.
-    if (cmd === "order") { g.orders.run(a, b, { recipe, times, tab }); g.changed(); return mode && render(); }
+    // The orders at a station, see orders.js. What he has touched once is forgotten with the next tap elsewhere. What waits half
+    // done at it he goes on with.
+    if (cmd === "order" && a === "go") return g.toil(tab);
+    if (cmd === "order") { g.orders.run(a, b, n, { recipe, times, tab }); g.changed(); return mode && render(); }
     g.orders.calm();
     if (cmd === "use") useItem(sel);
     else if (cmd === "split") { if (split(listOf(sel[0]), sel[0] === "bag" ? slotCount(s) : listOf(sel[0]).length, +sel[1])) play("drop"); else g.say("Нет свободной ячейки"); }
@@ -547,12 +620,13 @@ export function createPanel(g) {
     // The second bay of the garage grows before his eyes: the window makes room for it.
     else if (cmd === "raise" && tab === "garage") { if (!g.improve(built(s, tab), raise)) return void play("full"); close(); return g.grown(true); }
     else if (cmd === "raise") { if (g.improve(built(s, tab), raise)) { play("level"); g.say(BUILDS[tab].name + ": уровень " + levelOf(s, tab)); } }
-    else if (cmd === "trunk") { if (addTrunk(s)) { g.fitted(); made = { k: "trunk", n: 1, to: [] }; clearTimeout(fading); fading = setTimeout(() => { made = null; if (mode === "craft") redraw(); }, 2400); } }
+    else if (cmd === "trunk") { if (hand) hand = null; else begin("trunk", "trunk", 1, labor.FIT, () => { if (!addTrunk(s)) return 0; g.fitted(); return 1; }); }
     else if (cmd === "strengthen") g.strengthen();
     else if (cmd === "seek") { s.track = a; close(); return g.changed(); }
     // Only the plan changes, the list stays where it is.
     else if (cmd === "times") { times = Math.max(1, +a); play("click"); return redraw(); }
-    else if (cmd === "roast") { const was = spots("roast"), n = g.roast(Math.min(times, pit.most(s))); times = 1; if (n) finished("roast", n, was); }
+    // Five pieces fit on the spit.
+    else if (cmd === "roast") { if (hand) hand = null; else { let left = Math.min(times, pit.most(s)); begin("roast", "roast", Math.ceil(left / 5), labor.ROAST, () => { const n = g.roast(Math.min(5, left)); left -= 5; times = Math.max(1, left); return typeof n === "number" ? n : 0; }); } }
     else if (cmd === "unload") { const { lack } = tracked(() => unload(s, true)); play(lack.length ? "full" : "drop"); word = lack.length ? "<b>Склад полон.</b> Часть вещей осталась " + where(lack) + ". " + wider(s) + "." : "<b>Всё на складе.</b> Оружие и инструменты остались при вас."; sel = null; }
     else if (cmd === "sift") { sift = a; if (sel && sel[0] !== "bag") sel = null; }
     else if (cmd === "fetch") { quick(sel); sel = null; }
@@ -563,7 +637,7 @@ export function createPanel(g) {
     else if (cmd === "learn") { if (learn(s, a)) play(rank(s, a) % 5 ? "task" : "level"); }
     else if (cmd === "mend") play(mend(s, at(sel)) ? "craft" : "full");
     else if (cmd === "arrange") { close(); return g.place(); }
-    else if (cmd === "make") { if (BUILDS[recipe]) { const t = recipe; close(); return g.place(t); } make(); }
+    else if (cmd === "make") { make(); if (!mode) return; }
     else if (cmd === "grade") { if (g.improve(store.wall, upgrade)) { play("build"); g.graded(); } }
     else if (cmd === "fix") { if (g.improve(store.wall, repair)) play("build"); }
     else if (cmd === "fixall") {
@@ -597,7 +671,6 @@ export function createPanel(g) {
     if (!["make", "use", "split", "sort", "trash", "learn", "mend", "raise", "trunk", "roast", "unload", "fetch", "eat"].includes(cmd)) play("click");
     g.changed();
     if (mode) render();
-    if (made && ["make", "roast"].includes(cmd)) fly();
   }
   // The finger that opened a window is still on the glass. What it leaves behind when it goes up is no tap on the button
   // that has just appeared under it, and neither is the second of two quick taps. Keys and tests have no finger: detail is 0.
@@ -644,7 +717,7 @@ export function createPanel(g) {
     mine.timer = setTimeout(on, 360);
   });
   const release = () => { clearTimeout(hold?.timer); hold = null; };
-  const top = () => (mode === "fire" ? pit.most(s) : !RECIPES[recipe] ? 0 : isHall(tab) ? Math.max(MOST, most(s, recipe)) : most(s, recipe));
+  const top = () => (mode === "fire" ? pit.most(s) : !RECIPES[recipe] ? 0 : WHO[tab] ? g.orders.top(recipe) : most(s, recipe));
   for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, (e) => { if (hold?.id === e.pointerId) clearTimeout(hold.timer); });
   // Tap selects, a second tap acts, dragging moves.
   let drag = null;
@@ -732,10 +805,13 @@ export function createPanel(g) {
   // For the words beside the button with the hand: a station, and how many things can be made there now.
   function station(t) {
     if (!STATION[t]) return "";
-    if (isHall(t)) return g.orders.label(t);
+    // What he has begun there himself, then what its master does.
+    const mine = labor.label(s, t), his = WHO[t] ? g.orders.label(t) : "";
+    if (mine) return (labor.isFire(t) ? STATION[t][1] + ": " : "") + mine;
+    if (his) return his;
     const n = [...Object.entries(BUILDS), ...Object.entries(RECIPES)].filter(([k, v]) => madeAt(k) === t && able(k, v)).length + (t === "garage" ? bay.ready(s) : 0);
     if (t === "carbay") { const m = car.able(s); return STATION[t][1] + (m ? ": можно поработать" : ""); }
     return STATION[t][1] + (n ? ": можно " + (t === "stove" ? "приготовить " + num(n, "блюдо", "блюда", "блюд") : "сделать " + num(n, "вещь", "вещи", "вещей")) : "");
   }
-  return { open, close, art, station, tell, get mode() { return mode; }, refresh: () => mode && render(), brought, sumOf };
+  return { open, close, art, station, tell, tick, ready: ready2, get mode() { return mode; }, refresh: () => mode && render(), brought, sumOf };
 }
