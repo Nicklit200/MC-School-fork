@@ -124,7 +124,7 @@ describe('Who sits in the shop', () => {
 
 describe('Words at the shop', () => {
   it('fit into a plate, without long dashes, and nothing depends on who the hero is', () => {
-    const w = people.WORDS.shop, plates = [w.hail, ...w.see, w.gone, w.yard, w.push, w.half, w.back, w.dead, ...w.amid, w.silent, w.smell, w.call[1], ...w.door.filter(Boolean)]
+    const w = people.WORDS.shop, plates = [w.hail, ...w.see, w.gone, w.yard, w.push, w.back, w.dead, ...w.amid, w.silent, w.smell, w.call[1], ...w.door.filter(Boolean)]
     for (const t of plates) { expect(t.length, t).toBeLessThanOrEqual(MOST); expect(t).not.toMatch(/undefined|[—–]/) }
     const hers = [...Object.values(CRIES.farmer as Record<string, string[]>).flat(), ...Object.values(PLEA.farmer as Record<string, string>)]
     for (const t of hers) { expect(t.length, t).toBeLessThanOrEqual(MOST); expect(t).not.toMatch(/[—–]|\bуспел\b|\bсам\b|\bжив\b|\bцел\b/i) }

@@ -85,7 +85,7 @@ describe('Sever combine: the rules', () => {
   })
 
   it('what is said there fits into a plate, and nobody knows who it is', () => {
-    const w = people.WORDS.cab, said = [w.call[1], w.smell, w.hail, w.wheat, w.go, w.end, w.last, ...w.door, ...w.stuck, ...w.amid], names = Object.values(FOLK).flatMap((p: any) => [p.name.toLowerCase().slice(0, 4), p.job.slice(0, -1)])
+    const w = people.WORDS.cab, said = [w.call[1], w.smell, w.hail, w.wheat, w.go, w.end, w.last, ...w.door, ...w.stuck, ...w.amid], names = Object.values(FOLK).flatMap((p: any) => [p.name.toLowerCase().slice(0, 4), p.job === 'фермер' ? p.job : p.job.slice(0, -1)])
     for (const t of said) { expect(t.length, t).toBeLessThanOrEqual(MOST); expect(t, t).toMatch(/^[А-ЯЁ].*[.!?]$/) }
     const all = JSON.stringify([SPOT.cab, w]).toLowerCase()
     expect(all).not.toMatch(/[–—]/)
@@ -120,14 +120,14 @@ describe('Sever combine: the rules', () => {
     expect(task().text).toBe('Позвать механика в поселение')
   })
 
-  it('any of the four may sit in it, and a game that has drawn three already gives it to the fourth', () => {
+  it('any of them may sit in it, and a game that has drawn three already gives it to the fourth', () => {
     const seen = new Set<string>()
-    for (let i = 0; i < 200; i++) { const cast = people.draw(inv.fresh()); expect(Object.keys(cast).sort()).toEqual([...PLACES].sort()); expect(new Set(Object.values(cast)).size).toBe(4); seen.add(cast.cab as string) }
+    for (let i = 0; i < 200; i++) { const cast = people.draw(inv.fresh()); expect(Object.keys(cast).sort()).toEqual([...PLACES].sort()); expect(new Set(Object.values(cast)).size).toBe(PLACES.length); seen.add(cast.cab as string) }
     expect([...seen].sort()).toEqual([...ALL].sort())
     const three = ['carpenter', 'smelter', 'gunsmith']
     for (const a of three) for (const b of three.filter((k) => k !== a)) {
       const c = three.find((k) => k !== a && k !== b)!, old = { ...inv.fresh(), cast: { lodge: a, adit: b, cell: c } }
-      expect(people.draw(again(old))).toEqual({ lodge: a, adit: b, cell: c, cab: 'mechanic' })
+      expect(people.draw(again(old))).toEqual({ lodge: a, adit: b, cell: c, cab: 'mechanic', shop: 'farmer' })
       // Whoever lives there already, waits at his door or is on his way stays what he is.
       for (const more of [{ folk: { [a]: { x: 0, z: 0, t: 0 } } }, { count: { ['out:' + b]: 1 } }, { follow: { k: c, hp: 50, left: 2 } }]) { const s = again({ ...old, ...more }); s.cast = people.draw(s); expect([s.cast.cab, !!s.folk[a], people.spotOf(s, b), s.follow?.k]).toEqual(['mechanic', !!(more as any).folk, 'adit', (more as any).follow?.k]) }
     }

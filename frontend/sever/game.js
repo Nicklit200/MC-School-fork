@@ -1616,7 +1616,7 @@ const invite = createInvite({
 const patrol = createPatrol(Object.setPrototypeOf({
   den, host: $("floats"), fail, hunted, get job() { return job?.o; }, get sneaking() { return sneaking; }, get busy() { return placing || moment.on || !!panel.mode; },
   // Where a point is in the picture, or a place above in the middle when it is out of it: [x, y, whether it is].
-  over(x, y, z) { v3.set(x, y, z).project(cam); const out = Math.abs(v3.x) > 0.66 || v3.y > 0.76 || v3.y < -0.45; return out ? [innerWidth * 0.5, innerHeight * 0.15, true] : [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2, false]; },
+  over(x, y, z) { v3.set(x, y, z).project(cam); const out = Math.abs(v3.x) > 0.66 || v3.y > 0.76 || v3.y < -0.45; return out ? [innerWidth * 0.5, Math.max(46, innerHeight * 0.13), true] : [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2, false]; },
 }, helpers));
 // Those who ask for another answer than a blow, see kinds.js.
 const kinds = createKinds(Object.setPrototypeOf({

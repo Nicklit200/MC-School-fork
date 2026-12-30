@@ -43,12 +43,12 @@ describe('Sever people', () => {
   })
 
   it('are nobody as long as they are out there: no name and no trade in anything that is said about the places', () => {
-    const names = Object.values(FOLK).flatMap((p: any) => [p.name.toLowerCase().slice(0, 4), p.job.slice(0, -1)])
+    const names = Object.values(FOLK).flatMap((p: any) => [p.name.toLowerCase().slice(0, 4), p.job === 'фермер' ? p.job : p.job.slice(0, -1)])
     for (const [p, v] of Object.entries(SPOT) as [string, any][]) {
       const t = people.WORDS[p]
       expect(t.call.map((q: string) => typeof q), p).toEqual(['string', 'string'])
       // The lodge is won and not worked open, and in the combine somebody works at the engine: they have other words.
-      const own = p === 'lodge' ? [t.win, t.won, t.need, t.wait, t.hail, t.last, ...t.amid] : p === 'cab' ? [t.win, t.won, t.again, t.need, t.wait, t.hail, t.last, t.wheat, t.go, t.end, t.busy, t.held, t.news, ...t.stuck, ...t.amid] : [t.open, t.busy]
+      const own = p === 'shop' ? [t.hail, ...t.see, t.gone, t.yard, t.push, t.back, t.dead, t.silent, t.early, t.bare, t.open, t.busy, ...t.amid, ...Object.values(t.task)] : p === 'lodge' ? [t.win, t.won, t.need, t.wait, t.hail, t.last, ...t.amid] : p === 'cab' ? [t.win, t.won, t.again, t.need, t.wait, t.hail, t.last, t.wheat, t.go, t.end, t.busy, t.held, t.news, ...t.stuck, ...t.amid] : [t.open, t.busy]
       expect([...own, t.enter, t.smell, t.afar, ...t.door].every((q) => typeof q === 'string' && q.length > 3), p).toBe(true)
       expect(t.door, p).toHaveLength(3)
       if (v.tool.length) expect(t.need, p).toMatch(/нуж/)
@@ -93,7 +93,7 @@ describe('Sever people', () => {
       for (const more of [{ folk: home('gunsmith') }, { follow: { k: 'gunsmith', hp: 100 } }, { count: { call: 1 } }]) {
         const cast = people.draw(game(more))
         expect(cast.cell).toBe('gunsmith')
-        expect([cast.lodge, cast.adit, cast.cab].sort()).toEqual(['carpenter', 'mechanic', 'smelter'])
+        expect([cast.lodge, cast.adit, cast.cab, cast.shop].sort()).toEqual(['carpenter', 'farmer', 'mechanic', 'smelter'])
       }
     }
   })

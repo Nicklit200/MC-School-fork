@@ -183,7 +183,7 @@ export const WORDS = {
     busy: "Заводит мотор", held: "Мешают!",
   },
   // The crowd before the shop has to be led away. hail: from afar, see: through the hatch, when the hero has seen them. gone:
-  // they follow the siren, yard: at the back door, push: when he stands before it, half, back: they come back before it is
+  // they follow the siren, yard: at the back door, push: when he stands before it, door: at the first heave, half way, and when it is open, back: they come back before it is
   // open, dead: the battery is empty, silent: when both are half way home. task: what stands in the list. early: what the hand says at the back door as long as
   // they stand before the shop, open, bare: at the work, with the crowbar and without.
   shop: {
@@ -191,10 +191,10 @@ export const WORDS = {
     smell: "Где-то мигает лампа. Зовут на помощь.", post: "", afar: "В городке мигает лампа. Там кто-то живой",
     enter: "Позвать", hail: "Эй! Тихо! Не подходи!",
     see: ["Их тут два десятка! Уведи их шумом!", "Вон милицейская машина! Сирена!"],
-    gone: "Пошли! Все пошли! Давай с чёрного хода!", yard: "Сюда! Я у задней двери!", push: "Завалила я дверь, одна не сдвину. Толкай!",
-    half: "Идёт! Ещё немного!", back: "Стихло. Возвращаются! Прячься!", dead: "Всё, села. Приходи в другой раз!",
+    gone: "Пошли! Все пошли! Давай с чёрного хода!", yard: "Сюда! Я у задней двери!", push: "Дверь завалена, без тебя не сдвинуть. Толкай!",
+    back: "Стихло. Возвращаются! Прячься!", dead: "Всё, села. Приходи в другой раз!",
     amid: ["Не стой на виду!", "Стекло трещит! Быстрее!", "Сирена! Там, в машине!"],
-    door: ["", "", "Открыто! Выхожу!"],
+    door: ["Толкай! Я тяну!", "Пошло! Ещё немного!", "Открыто! Выхожу!"],
     task: { far: "Увести толпу от магазина", start: "Включить сирену в машине", go: "К чёрному ходу, пока воет", rest: "Сирена отдыхает: ", dead: "Сирена села. Вернуться позже" },
     early: "Услышат. Сначала уведите их сиреной", open: "Отжать дверь ломом", bare: "Навалиться на дверь", busy: "Отжимаю дверь...", saw: "Сдвигаю завал...",
     need: "", start: "Включить сирену", starting: "Включаю сирену", hunted: "Сначала отбейтесь от зомби", rest: "Аккумулятор отдыхает: ", spent: "Аккумулятор сел до следующей вылазки", howls: "Они идут сюда. В сторону и пригнуться",

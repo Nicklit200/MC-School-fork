@@ -273,7 +273,7 @@ export function createWorld(scene, s, arrive) {
   for (const [p, w] of Object.entries(WAITS)) if (SPOT[p].zone === zone) {
     const k = s.cast[p];
     // As long as nobody has seen her lamp there is nobody in the shop yet.
-    const o = add(p, ...(w.moved && (!waits(s, k) || open(s, k)) ? w.moved : w.at), { who: k, empty: !waits(s, k) || (w.lure && !open(s, k) && !calling(s, p)), open: open(s, k) });
+    const o = add(p, ...(w.moved && (!waits(s, k) || open(s, k)) ? w.moved : w.at), { who: k, empty: !waits(s, k) || (!!w.lure && !open(s, k) && !calling(s, p)), open: open(s, k) });
     if (w.lure) { Object.assign(o, { hw: 0, hd: 0 }); if (!o.empty) spawns.push(...(o.open ? rear() : mob()).map((q) => ({ ...q, guard: true }))); continue; }
     for (const [x, z, r] of w.block || []) objects.push({ t: "block", g: o.g, x, z, l: 0, rot: 0, r, size: 1 });
     if (waits(s, k) && w.siege) for (const q of crowd(s, open(s, k))) spawns.push({ ...q, x: w.at[0] + q.x, z: w.at[1] + q.z, guard: true });

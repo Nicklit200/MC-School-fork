@@ -18,7 +18,7 @@ const PUNCH = 0.34;
 // The way of the one inside: from the window past the shelves and through the office to the back door.
 const INSIDE = [[-18, -4.35], [-18, -5.6], [-9.8, -5.6], [-9.85, -10.9], [-9.75, -11.75]].map(([x, z]) => ({ x, z })), STEP = 3.1;
 // The camera: how much wider and for how long, when he sees them, when the siren begins, and when the door opens.
-const SIGHT = [4.6, 0.42], FIRST = [6.4, 0.5], AGAIN = [3.6, 0.36], EXIT = [4, -0.08];
+const SIGHT = [4.6, 0.6], FIRST = [6.4, 0.5], AGAIN = [3.6, 0.36], EXIT = [4, -0.08];
 const COS = Math.cos(0.62), SIN = Math.sin(0.62);
 
 // g: what it needs of the game, see game.js.
@@ -244,7 +244,8 @@ export function createPatrol(g) {
         g.save();
       }
       // The voice comes out of where she is.
-      const p = at > LONG / 2 ? [0, 2.6, -0.6] : [HATCH.x - o.x, 2.2, HATCH.z - o.z + 0.3];
+      // At the window from above the roof, or it would lie over all of them.
+      const p = at > LONG / 2 ? [2.7, 2.2, 0.3] : [HATCH.x - o.x, look > 0 ? 5.4 : 3.4, HATCH.z - o.z + 0.3];
       g.den.site.mouth = p;
       if (howling(s) && !called && at >= LONG && gap(s, SILL) < 26 && since > 8) { called = true; if (gap(s, SILL) > 3) speak(W.yard); }
       if (howling(s) && !pushed && gap(s, SILL) < 3.4) { pushed = called = true; lines = []; speak(W.push); }
@@ -255,7 +256,7 @@ export function createPatrol(g) {
     gaze(p) {
       if (lean < 0.004) return p;
       // Never so far that he himself is out of it: across and down the picture there is so much room.
-      const x = aim.x - p.x, z = aim.z - p.z, u = Math.abs(x * COS - z * SIN), v = Math.abs(x * SIN + z * COS), k = lean * Math.min(1, 8.6 / Math.max(0.1, u), 5.6 / Math.max(0.1, v));
+      const x = aim.x - p.x, z = aim.z - p.z, u = Math.abs(x * COS - z * SIN), v = Math.abs(x * SIN + z * COS), k = lean * Math.min(1, 8.6 / Math.max(0.1, u), (aim === FRONT ? 6.6 : 5.6) / Math.max(0.1, v));
       return { x: p.x + x * k, z: p.z + z * k };
     },
     get wide() { return 1 + lean * zoom; },
@@ -284,9 +285,11 @@ export function createPatrol(g) {
       if (on && door && !door.free) door.leaves[0].g.rotation.y = door.leaves[0].home - moved(o.g) * 0.62 + (g.job === o ? Math.sin(clock * 40) * 0.012 : 0);
       // How long it will last: over the car, or above in the middle when the car is out of the picture.
       bar.hidden = !on || !k || g.busy;
-      if (bar.hidden) return;
+      if (bar.hidden) return void g.host.style.removeProperty("--voice");
       const [x, y, off] = g.over(CAR.x - 0.3, 2.55, CAR.z), q = s.open.howl / HOWL;
       bar.className = (off ? "off " : "") + (s.open.howl < FAINT ? "low" : "");
+      // What she says keeps clear of it.
+      g.host.style.setProperty("--voice", off ? "2.4em" : "0px");
       bar.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) translate(-50%,-50%)";
       bar.firstElementChild.style.setProperty("--q", (q * 100).toFixed(1) + "%");
       const text = String(Math.ceil(s.open.howl));

@@ -8,3 +8,5 @@
 #howl.low i::before { background: #ff5a3c; }
 @keyframes howl { 0% { box-shadow: 0 0 0 2px #2a62ffcc, 0 0 14px #2a62ff88; } 50% { box-shadow: 0 0 0 2px #ff3a28cc, 0 0 14px #ff3a2888; } }
 .scene #howl { display: none; }
+#howl.off { font-size: 1em; }
+#floats .voice { margin-top: var(--voice, 0px); }
