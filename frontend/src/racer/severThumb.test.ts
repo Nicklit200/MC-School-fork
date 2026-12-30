@@ -86,17 +86,55 @@ describe('Sever thumbs in the fog', () => {
     expect(r.run.x).toBeLessThan(at - 0.4)
   })
 
-  it('steer when they land on somebody, and only a short tap on him is a shot', () => {
+  // Somebody stands right in front of him, so every shot would find a target.
+  const meet = () => { for (let i = 0; i < 1500 && !document.querySelector('.fire')!.classList.contains('on'); i++) r.frame(0.02); expect(document.querySelector('.fire')!.className).toContain('on') }
+  const button = (type: string, id = 9) => document.querySelector('.fire')!.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true }), { pointerId: id, pointerType: 'touch' }))
+
+  it('never fire, wherever they land and however many there are', () => {
     start({ gun: 'pistol' })
-    for (let i = 0; i < 900 && !r.run.near.some((f: any) => f.z - r.run.m < 16 && f.z - r.run.m > 6); i++) r.frame(0.02)
-    const hit = () => { for (let y = 0.2; y < 0.6; y += 0.02) for (let x = 0.03; x < 0.48; x += 0.01) if (r.view.pick(W() * x, H() * y, r.run, W(), H())) return [W() * x, H() * y]; return null }
-    let at = hit()
-    for (let i = 0; i < 900 && !at; i++) { r.frame(0.02); at = hit() }
-    expect(at).toBeTruthy()
+    meet()
+    for (let k = 0; k < 40 && !r.run.held; k++) {
+      const x = W() * (0.04 + ((k * 7) % 12) / 13), y = H() * (0.15 + (k % 5) * 0.18)
+      thumb('pointerdown', W() - x, H() - 30, 2)
+      thumb('pointerdown', x, y, 3)
+      r.frame(0.02)
+      thumb('pointerup', x, y, 3)
+      thumb('pointerup', W() - x, H() - 30, 2)
+      r.frame(0.02)
+    }
+    expect(shots).toBe(0)
+  })
+
+  it('fire with the button, as long as it is held, and steer at the same time', () => {
+    start({ gun: 'pistol' })
+    meet()
     const from = r.run.x
-    thumb('pointerdown', at![0], at![1])
+    thumb('pointerdown', 20, H() - 40)
+    button('pointerdown')
     frames(0.5)
-    expect([shots, r.run.x < from - 0.5]).toEqual([0, true])
-    thumb('pointerup', at![0], at![1])
+    expect([shots > 0, r.run.x < from - 0.5]).toEqual([true, true])
+    button('pointerup')
+    frames(0.4)
+    const so = shots
+    frames(0.6)
+    expect(shots).toBe(so)
+    thumb('pointerup', 20, H() - 40)
+  })
+
+  it('take turns: the last one down decides, and the first goes on when it is lifted', () => {
+    start({ gun: 'pistol' })
+    const down = () => [...document.querySelectorAll('.pad.down')].map((e) => e.className.includes(' l') ? 'left' : 'right')
+    thumb('pointerdown', 20, H() - 40)
+    frames(0.06)
+    expect(down()).toEqual(['left'])
+    thumb('pointerdown', W() - 20, H() - 40, 2)
+    frames(0.06)
+    expect(down()).toEqual(['right'])
+    thumb('pointerup', W() - 20, H() - 40, 2)
+    frames(0.06)
+    expect(down()).toEqual(['left'])
+    thumb('pointerup', 20, H() - 40)
+    frames(0.06)
+    expect(down()).toEqual([])
   })
 })
