@@ -42,10 +42,13 @@ export function hindrance(world, s, { t, x, z, rot = 0, o = null, folk }) {
   if (Math.max(Math.abs(x), Math.abs(z)) > 19) return "Слишком близко к границе";
   if (fort && fortAt(s, { x, z }, o?.built)) return "Здесь уже стоит стена";
   if (t === "floor" && [-0.9, 0.9].some((i) => [-0.9, 0.9].some((j) => world.inHouse(x + i, z + j)))) return "В доме пол уже есть";
+  if (t === "mine" && [-1, 1].some((i) => [-1, 1].some((j) => world.inHouse(x + i * size.hw, z + j * size.hd)))) return "Шахту роют под открытым небом";
   // Things may touch, and walls may meet at a corner or in the middle of another one.
   const me = { x, z, ...(fort ? (side ? { hw: -0.02, hd: 0.65 } : { hw: 0.65, hd: -0.02 }) : size.r ? { r: size.r - 0.04 } : { hw: size.hw - 0.04, hd: size.hd - 0.04 }) };
   const minds = (v) => {
     if (v === o || v.hole || (folk && v.folk === folk)) return false;
+    // A shaft needs the bare ground, and nobody lays a floor over it.
+    if (t === "mine" ? FLAT.includes(v.t) : flat && v.t === "mine") return true;
     // A floor lies under everything that can be lifted, a carpet under furniture. What has fallen down makes room for a new wall.
     if (t === "floor") return v.t === "floor" || (!movable(v) && !!(v.r || v.hw));
     if (flat) return !!(v.r || v.hw) && (!movable(v) || isFort(v.built) || v.t === "fire");
@@ -96,11 +99,12 @@ export function lacks(s, t) {
 }
 const drop = (world, o) => { world.remove(o); o.g.removeFromParent(); dispose(o.g); };
 // Twigs, stones and grass make room at once. They would be gone after the next start anyway.
-const clear = (world, x, z) => { for (const v of [...world.objects]) if (v.node && !v.r && Math.hypot(v.x - x, v.z - z) < 1.5) drop(world, v); };
+const clear = (world, x, z, far = 1.5) => { for (const v of [...world.objects]) if (v.node && !v.r && Math.hypot(v.x - x, v.z - z) < far) drop(world, v); };
 function raise(world, s, { t, x, z, rot = 0 }) {
   const { cells, name } = BUILDS[t], b = { t, x, z, rot, ...(cells && !isShelf({ t }) ? { store: Array(cells).fill(null) } : {}), ...(FORT.includes(t) ? { grade: 0, hp: fortHp({}, s) } : {}) };
   if (FORT.includes(t)) sweepAt(world, s, x, z);
   clear(world, x, z);
+  if (t === "mine") clear(world, x, z, 2.5);
   s.built.push(b);
   if (isShelf(b)) arrange(s);
   world.add(t, x, z, rot, { built: b, ...(isShelf(b) ? { store: "chest" } : cells ? { store: b, name } : {}) });
@@ -123,6 +127,7 @@ export function move(world, s, o, { x, z, rot }) {
   world.remove(o);
   if (hindrance(world, s, { t: o.t, x, z, rot, o, folk: o.folk })) { world.set(o, ...old); return false; }
   clear(world, x, z);
+  if (o.t === "mine") clear(world, x, z, 2.5);
   // A wall that closes a breach stands on what is left of the old one.
   if (FORT.includes(o.t)) sweepAt(world, s, x, z);
   if (o.built) Object.assign(o.built, { x, z, rot });
