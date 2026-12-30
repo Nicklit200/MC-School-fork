@@ -60,7 +60,7 @@ const PAINT = [0x7f9aa6, 0xb0483a, 0xd8cfba, 0x55735c, 0x8a8f92, 0xc89a48, 0x3f5
 // drawn by chance comes in the same order, so that it looks as it did.
 export function car(b, o = {}) {
   const live = o.live, up = live?.roof || b;
-  const c = o.hex ?? pick(PAINT), kind = o.kind || "sedan", van = kind === "van", truck = kind === "pickup", burnt = o.burnt, skin = burnt ? "metal" : "*plain", w = van ? 0.95 : 0.86, dark = burnt ? 0x14100e : 0x1b282e, col = burnt ? 0x4a3a32 : c;
+  const c = o.hex ?? pick(PAINT), kind = o.kind || "sedan", van = kind === "van", truck = kind === "pickup", burnt = o.burnt, skin = burnt || o.old ? "metal" : "*plain", w = van ? 0.95 : 0.86, dark = burnt ? 0x14100e : 0x1b282e, col = burnt ? 0x4a3a32 : c;
   const L = van ? 2.55 : 2.12, ax = van ? 1.55 : 1.32, lift = o.flat ? -0.12 : 0;
   // Sections from the back to the front: position, height, width.
   const body = van ? [[-L, 0.9, 0.95], [-L + 0.05, 1.98, 0.97], [0.95, 2.0, 0.97], [1.2, 1.9, 0.97], [1.75, 1.05, 0.98], [L - 0.1, 0.92, 0.94], [L, 0.6, 0.9]] : [[-L, 0.6, 0.9], [-L + 0.07, 0.86, 0.96], [-1.32, 0.94, 1], [0.86, 0.93, 1], [1.72, 0.81, 0.97], [L - 0.05, 0.68, 0.92], [L, 0.5, 0.88]];

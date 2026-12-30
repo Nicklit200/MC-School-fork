@@ -348,7 +348,7 @@ export function createWorld(scene, s, arrive) {
     patches.push([0, 0, 5], [-12, 10, 5], [10, -10, 5], [9, 9, 4], [-12, -8, 4]);
     for (const [x, z] of [[-8, -12], [11, 9], [15, -14], [-1, 3]]) node("crate", x, z, rand());
     for (const [x, z, r] of [[-3, 9, 0.2], [8, -4, 1.5], [-12, -4, 0]]) add("ruin", x, z, r);
-    add("pickup", 5, 13, 2.2, { name: "Старый пикап", dead: true, body: chassis("car", { kind: "pickup", hex: 0x9fbccb, flat: true, bare: -1 }, { seed: 77, yard: true }) });
+    add("pickup", 5, 13, 2.2, { name: "Старый пикап", dead: true, body: chassis("car", { kind: "pickup", hex: 0x7d9cad, flat: true, old: true }, { seed: 77, yard: true }) });
     add("tire", 2, 10); add("barrel", 6, -6); add("barrel", 6.8, -5.4); add("lamp", -14, 11, 0.7);
     scatter("ore", 14, null, 6, 1.5); scatter("copper", 8, null, 6, 1.5); scatter("coal", 9, null, 5, 1.5); scatter("rock", 11, null, 5, 1.4);
     scatter("tree", 5, (x, z) => Math.hypot(x, z) > 13, 5, 3); scatter("pebble", 14); scatter("stick", 7); scatter("grass", 8); scatter("bush", 4);
@@ -368,7 +368,7 @@ export function createWorld(scene, s, arrive) {
     }
     for (const [x, z] of [[0, -15], [-10.5, 12.5], [15.5, 1], [-16, -9]]) node("cache", x, z, 0);
     for (const [x, z] of [[5.5, 12], [-15, 3], [16.8, -13.2], [2, -2]]) node("crate", x, z, rand());
-    add("barrel", 5, 6.5); add("barrel", 5.8, 7); add("tire", -4.6, 7); add("junk", 3, -7); add("pickup", 15, 13, -0.4, { name: "Старый пикап", dead: true, body: chassis("car", { kind: "pickup", hex: 0x8a5a4a, open: true }, { seed: 91, yard: true }) });
+    add("barrel", 5, 6.5); add("barrel", 5.8, 7); add("tire", -4.6, 7); add("junk", 3, -7); add("pickup", 15, 13, -0.4, { name: "Старый пикап", dead: true, body: chassis("car", { kind: "pickup", hex: 0xa87860, open: true, old: true }, { seed: 91, yard: true }) });
     scatter("tree", 4, (x, z) => Math.abs(x) > 15, 5, 3); scatter("pebble", 7); scatter("grass", 9); scatter("stick", 6); scatter("bush", 3);
     for (const [k, x, z] of [["walker", 0, 7], ["runner", -4.6, 1], ["walker", 5, 1.8], ["heavy", -15, 9], ["runner", 15, -2], ["walker", 10.5, 7], ["heavy", 3.4, -4.6], ["walker", -9.5, -9], ["runner", -14, -13]]) foe(k, x, z);
     if (!s.count["kill:boss"]) foe("boss", 0, -11.5, { guard: true });

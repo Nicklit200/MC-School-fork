@@ -35,7 +35,7 @@ export function chassis(name, o = {}, { seed = 1, yard = false } = {}) {
   const roof = sheet(), ground = sheet(), live = { roof, ground, hex: 0 }, lower = sheet();
   apart(seed, () => (kind === "tractor" ? YARD.tractor[3] : car)(lower, { ...o, live }));
   body.add(mesh(lower));
-  const top = mesh(roof), hex = live.hex, skin = o.burnt ? "metal" : "*plain", w = van ? 0.95 : 0.86, L = van ? 2.55 : 2.12, dark = 0x0c0d0e;
+  const top = mesh(roof), hex = live.hex, skin = o.burnt || o.old ? "metal" : "*plain", w = van ? 0.95 : 0.86, L = van ? 2.55 : 2.12, dark = 0x0c0d0e;
   body.add(top);
   const soot = ground.squares.size ? mesh(ground) : null;
   if (!yard) root.add(mesh(sheet((b) => b.shade(hw * 2, hd * 2, 0.5))));

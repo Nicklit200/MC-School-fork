@@ -2648,7 +2648,7 @@ function animate(dt) {
   if (fire) fireLight.position.set(fire.x, 1.1, fire.z);
   else if (dark) fireLight.position.set(s.x + Math.sin(facing) * 0.7, floorY + 2, s.z + Math.cos(facing) * 0.7);
   // The lamps of a car light up what stands before it.
-  else if (cars.lamp) { const { x, y, z } = cars.lamp; fireLight.intensity = 34; fireLight.position.set(x, y, z); }
+  else if (cars.lamp) { const { x, y, z } = cars.lamp; fireLight.intensity = 11; fireLight.position.set(x, y, z); }
   if (fire) {
     // It burns low until there is something to roast.
     glow = Math.max(0, glow - dt);

@@ -469,13 +469,13 @@ export function createCars(g) {
       y.fillStyle = h;
       y.fillRect(0, 0, 32, 32);
       const map = new T.CanvasTexture(dot);
-      cone.userData.stars = [0, 1, 2].map(() => { const m = new T.Sprite(new T.SpriteMaterial({ map, blending: T.AdditiveBlending, depthWrite: false, fog: false })); m.scale.setScalar(0.7); cone.add(m); return m; });
+      cone.userData.stars = [0, 1, 2].map(() => { const m = new T.Sprite(new T.SpriteMaterial({ map, blending: T.AdditiveBlending, depthWrite: false, fog: false })); m.scale.setScalar(0.5); cone.add(m); return m; });
     }
     const u = c.model.userData, k = c.is.weak ? max(0, c.fade / 2.2) * (0.5 + 0.5 * Math.random()) : 1;
     if (cone.parent !== c.model) c.model.add(cone);
     cone.visible = true;
     cone.position.set(0, 0.07, u.nose + 0.05);
-    cone.material.opacity = 0.85 * k;
+    cone.material.opacity = 0.42 * k;
     cone.userData.stars.forEach((m, i) => { const q = u.lamps[i]; m.visible = !!q; if (q) { m.position.set(q[0], q[1] - 0.07, 0.06); m.material.opacity = k; } });
   }
   function step(dt) {
