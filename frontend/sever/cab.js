@@ -263,9 +263,10 @@ function createFumes(root, n = 54) {
       float dots(vec2 p) { p = fract(p * vec2(.1031, .1127)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.y * 17.); }
       float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(dots(i), dots(i + vec2(1, 0)), f.x), mix(dots(i + vec2(0, 1)), dots(i + 1.), f.x), f.y); }
       void main() {
-        float n = soft(vAt * 1.8 + vSeed * 40.) * .65 + soft(vAt * 4.1 - vSeed * 23.) * .35, d = length(vAt) + (.5 - n) * .8, a = smoothstep(1., .25, d) * vTone.a;
+        float n = soft(vAt * 1.7 + vSeed * 40.) * .6 + soft(vAt * 4.3 - vSeed * 23.) * .4, d = length(vAt) + (.5 - n) * 1.15, a = smoothstep(.95, .2, d) * vTone.a, lit = clamp(.42 + vAt.y * .4 - vAt.x * .26 + (n - .5) * 1.1, 0., 1.);
         if (a < .01) discard;
-        gl_FragColor = vec4(vTone.rgb * (.72 + .5 * n + .22 * vAt.y), a);
+        // The sun stands at the upper left: there even black smoke is brown.
+        gl_FragColor = vec4(vTone.rgb * (.6 + .7 * lit) + vec3(.1, .078, .055) * lit * lit, a);
         #include <colorspace_fragment>
       }`,
   });

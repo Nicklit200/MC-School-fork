@@ -300,12 +300,12 @@ export function createCombine(g) {
     if (v.cough) {
       const t = (v.cough += dt);
       v.turns = t < 1 ? 0.45 + 0.35 * sin(t * 34) : 0;
-      if (t < 1.1 && (v.puff = (v.puff || 0) - dt) < 0) { v.puff = 0.05; smoke(0x14110d, { wide: 1.9, long: 1.9, thick: 0.85, way: [(random() - 0.3) * 0.9, 1.9, (random() - 0.5) * 0.8] }); }
+      if (t < 1.1 && (v.puff = (v.puff || 0) - dt) < 0) { v.puff = 0.05; smoke(0x14110d, { wide: 1.7, long: 2.1, thick: 0.8, from: 0.16, way: [(random() - 0.3) * 1.1, 2.3 + random() * 0.8, (random() - 0.5) * 1] }); }
       if (t > 1.05 && !v.bang) { v.bang = true; play("backfire"); g.shake(0.16); const [x, y, z] = site.pipe; g.burst(o.x + x, y - 0.1, o.z + z, [0xffd060, 0xff7a20, 0xfff0b0], 14, 1.1, 0.07); v.shiver = 1; }
       if (t > 1.35) { v.cough = 0; v.light = 0; v.turns = 0; }
     }
     if (v.phase === "work") { v.shiver = max(0, v.shiver - dt * 1.5); v.spin = max(0, v.spin - dt * 1.1); if (!v.cough) v.light = 0; }
-    if (v.turns > 0 && v.phase !== "work" && (v.puff = (v.puff || 0) - dt) < 0) { const hard = v.phase === "roar" || v.t < 1.2; v.puff = hard ? 0.035 : 0.075; smoke(hard ? 0x100e0b : 0x2a2622, { wide: hard ? 2.5 : 1.7, long: 1.9, thick: hard ? 0.9 : 0.6, way: [-0.5 + (random() - 0.5) * 0.9, 2.3, (random() - 0.5) * 0.8] }); }
+    if (v.turns > 0 && v.phase !== "work" && (v.puff = (v.puff || 0) - dt) < 0) { const hard = v.phase === "roar" || v.t < 1.2; v.puff = hard ? 0.05 : 0.08; smoke(hard ? 0x120f0c : 0x2a2622, { wide: hard ? 2.1 : 1.6, long: 2.3, thick: hard ? 0.82 : 0.55, from: 0.14, way: [-0.4 + (random() - 0.5) * 1.3, 2.6 + random(), (random() - 0.5) * 1.2] }); }
     if (v.phase === "drive" && (v.dust = (v.dust || 0) - dt) < 0) { v.dust = 0.07; fog?.add(o.x + 2 + random() * 2.4, 0.3, o.z + (random() < 0.5 ? -1 : 1) * (1.5 + random()), 0xd0ac70, { wide: 2, long: 1.3, thick: 0.36, way: [-0.4, 0.5, 0] }); }
     site.drive(o.g, idle, dt, { far: v.ran || 0, spin: v.spin, shiver: v.shiver, light: v.light, pitch: v.phase === "drive" && v.t < 0.5 ? -0.012 : v.phase === "end" ? 0.03 * Math.exp(-v.t * 5) * cos(v.t * 24) : 0 });
     v.ran = 0;
