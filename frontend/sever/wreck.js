@@ -11,7 +11,7 @@ const pen = (g, k, at = (v) => v) => (a, b, r, hex, kind = "shiny") => {
   g.add(kind, ROD, hex, p.add(q).multiplyScalar(0.5).toArray(), [r, l, r], [e.x, e.y, e.z]);
 };
 // A wheel with thin spokes in the plane of x and y. bent: how far it is out of true.
-function wheel(bar, [x, y, z], r, { tyre = 0x1a1b1d, rim = 0xaab4b8, spoke = 0xc3ccd0, n = 12, thick = 0.035, bent = 0, flat = false } = {}) {
+function wheel(bar, [x, y, z], r, { tyre = 0x2c2f32, rim = 0xc4ced2, spoke = 0xd6dee1, n = 12, thick = 0.035, bent = 0, flat = false } = {}) {
   const N = 22, on = (a, q) => [x + Math.cos(a) * q, y + Math.sin(a) * q, z + Math.sin(a * 2) * bent];
   for (let i = 0; i < N; i++) {
     const a = (i / N) * 2 * P, b = ((i + 1.08) / N) * 2 * P;

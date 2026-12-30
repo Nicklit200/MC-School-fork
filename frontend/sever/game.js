@@ -492,6 +492,7 @@ function arrive(i) {
   delete s.due;
   away = false;
   depart(s, i);
+  parts.hide();
   s.zone = i;
   s.l = 0;
   s.open = {};
@@ -1975,7 +1976,7 @@ function smash(b) {
 }
 
 // What the campaign asks for, translated into a place on the map or a button.
-const HOME = ["truck", "house", "chest", "fire", "radio", "siren", "furnace", "fort"], CRATES = ["crate:1", "crate:2", "crate:3"], SOURCE = { log: ["stick", "tree"], birchlog: ["birch:1"], oaklog: ["oak:4"], maplelog: ["maple:5"], stone: ["pebble", "rock"], iron: ["ore:2"], copper: ["copper:2"], coal: ["coal:2"], powder: ["crate:2", "crate:3"], fiber: ["grass"], hide: ["deer:1"], meat: ["deer:1"], nails: CRATES, tape: CRATES, bolts: CRATES, chip: ["cache:3"], lead: ["lead:2"], titan: ["titan:2"], sulfur: ["sulfur:2"], plastic: ["crate:3", "crate:2"], berry: ["bush"], motor: ["find:4"], battery: ["find:6"], wheel: ["find:5"], kevlar: ["find:5"] };
+const HOME = ["truck", "house", "chest", "fire", "radio", "siren", "furnace", "fort"], CRATES = ["crate:1", "crate:2", "crate:3"], SOURCE = { log: ["stick", "tree"], birchlog: ["birch:1"], oaklog: ["oak:4"], maplelog: ["maple:5"], stone: ["pebble", "rock"], iron: ["ore:2"], copper: ["copper:2"], coal: ["coal:2"], powder: ["crate:2", "crate:3"], fiber: ["grass"], hide: ["deer:1"], meat: ["deer:1"], nails: CRATES, tape: CRATES, bolts: CRATES, chip: ["cache:3"], lead: ["lead:2"], titan: ["titan:2"], sulfur: ["sulfur:2"], plastic: ["crate:3", "crate:2"], berry: ["bush"], motor: ["find:4"], battery: ["find:6"], kevlar: ["find:5"] };
 // The rare parts of the bicycle lie in boxes he can walk to. A wreck in the grass he has to find himself.
 SOURCE.wheel = SOURCE.chain = ["crate:1", "crate:2"];
 // Can he get it right where he is?
@@ -2026,7 +2027,7 @@ function goal() {
 function toBike(why) {
   if (why === "home") return { zone: 0, tip: WHY.home };
   const [k] = lack(s), w = k ? { src: sourceOf(k), k } : want("bike", true), to = w.src === undefined ? w : spot(...w.src.split(":"));
-  return { ...to, tip: to.tip || (k ? "Сначала велосипед: " + (k === "wheel" ? "нужны колёса" : "нужна цепь") : ITEMS[w.k] ? "Для велосипеда нужно: " + ITEMS[w.k].name.toLowerCase() : "Сначала соберите велосипед на верстаке") };
+  return { ...to, tip: to.tip || (k ? "Сначала велосипед: " + (k === "wheel" ? "нужны колёса" : "нужна цепь") : ITEMS[w.k] ? "Для велосипеда нужно: " + ITEMS[w.k].name.toLowerCase() : "Соберите велосипед на верстаке") };
 }
 // With nothing to shoot: first the home made gun, or what is still missing for it. Nothing as long as he has a gun.
 function unarmed() {
@@ -2049,6 +2050,7 @@ function target() {
   let [g, z] = task.goal.split(":");
   if (g === "bag") return { button: "pack" };
   if (g === "skill") return { button: "skills" };
+  if (task.goal === "build:bike") return toBike();
   if (g === "craft" || g === "build" || g === "up") {
     const w = want(z, g === "up" ? "up" : g === "build", task.key === "craft:" + z ? Math.ceil((task.n - progress(s, task)) / (RECIPES[z].n || 1)) : 1);
     if (w.src === undefined) return w;
@@ -2425,7 +2427,7 @@ function animate(dt) {
   if (flash.life > 0) flash.life -= dt;
   for (const m of sparks) if (m.life > 0) { m.life -= dt; m.visible = m.life > 0; m.material.opacity = Math.min(1, m.life / 0.05); }
   // Trees never hide the hero, an enemy or a box nearby.
-  const seen = [s, ...(mate ? [mate] : []), ...foes.filter((o) => dist(o) < 10), ...world.objects.filter((o) => o.loot && dist(o) < 7), ...corpses.filter((o) => !o.empty && dist(o) < 5)];
+  const seen = [s, ...(mate ? [mate] : []), ...foes.filter((o) => dist(o) < 10), ...world.objects.filter((o) => (o.loot || (o.t === "wreck" && !o.empty)) && dist(o) < 7), ...corpses.filter((o) => !o.empty && dist(o) < 5)];
   for (const o of world.objects) {
     if (isTree(o.t)) world.fade(o, placing || dist(o) < 15 && seen.some((v, i) => { const x = o.x - v.x, z = o.z - v.z, along = x * SIN + z * COS, side = Math.abs(x * COS - z * SIN); return along > (i ? 0.2 : -0.4) && along < 5.6 && side < (i ? 1.3 : 2.1); }));
     if (o.rig) {
