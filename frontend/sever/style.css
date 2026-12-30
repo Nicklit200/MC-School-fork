@@ -61,7 +61,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .round svg { width: 48%; height: 48%; }
 .round.small { width: calc(var(--k) * 40.7); height: calc(var(--k) * 40.7); border-color: #ffffff33; }
 /* Small to look at, but a thumb finds them. */
-.round::after { content: ""; position: absolute; inset: calc(var(--k) * -5); border-radius: 50%; }
+.round::after { content: ""; position: absolute; inset: min(calc(var(--k) * -5), -6px); border-radius: 50%; }
 .round.on { border-color: var(--teal); }
 .round.down { background: radial-gradient(closest-side, #2c6b61d0 79%, #2c6b6160 100%); border-color: var(--teal); box-shadow: 0 0 calc(var(--k) * 12) #3fd0bb90; }
 .round.dim { opacity: 0.45; }
@@ -509,13 +509,13 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #run .kit span { display: flex; align-items: center; gap: 0.25em; }
 /* Where the thumbs lie. The whole half steers, these two only show it, and the button that fires is not among them. */
 #run .pad { position: absolute; bottom: calc(var(--sb) + var(--k) * 26); width: calc(var(--k) * 58.4); height: calc(var(--k) * 58.4); border-radius: 50%; display: grid; place-items: center; background: radial-gradient(closest-side, #1a252366 79%, #1a252300 81.5%); border: max(1.4px, calc(var(--k) * 1.4)) solid #ffffff3d; color: #ffffffb8; }
-#run .pad svg { width: 38%; height: 38%; }
+#run .pad svg { width: calc(var(--k) * 23); height: calc(var(--k) * 23); }
 #run .pad.l { left: calc(var(--sl) + var(--el) + var(--k) * 12); }
 #run .pad.r { right: calc(var(--sr) + var(--er) + var(--k) * 6); }
 #run .pad.down { background: radial-gradient(closest-side, #ffffff38 79%, #ffffff10 100%); border-color: #ffffffa0; color: #fff; }
 #run .fire { position: absolute; right: calc(var(--sr) + var(--er) + var(--k) * 82); bottom: calc(var(--sb) + var(--k) * 20); width: calc(var(--k) * 61.3); height: calc(var(--k) * 61.3); border-radius: 50%; background: radial-gradient(closest-side, #1a2523c0 79%, #1a252300 81.5%); border: max(1.4px, calc(var(--k) * 1.4)) solid #ffffff5c; display: grid; place-items: center; transition: border-color 0.12s, box-shadow 0.12s, transform 0.08s; }
 #run .fire[hidden] { display: none; }
-#run .fire > :first-child { width: 68%; height: 68%; margin-top: -12%; }
+#run .fire > :first-child { width: calc(var(--k) * 42); height: calc(var(--k) * 42); margin-top: calc(var(--k) * -8); }
 #run .fire b { position: absolute; bottom: 9%; left: 0; right: 0; text-align: center; font-size: 1.1em; font-weight: 500; line-height: 1; }
 #run .fire.on { border-color: #ffc94f; box-shadow: 0 0 0 4px #ffc94f33, 0 0 22px #ffc94f66; }
 #run .fire.few b { color: #ff7a5e; }
@@ -525,7 +525,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #run .fire.empty b { color: #ff7a5e; }
 #run .balm { position: absolute; right: calc(var(--sr) + var(--er) + var(--k) * 90.6); bottom: calc(var(--sb) + var(--k) * 97); width: calc(var(--k) * 43.9); height: calc(var(--k) * 43.9); border-radius: 50%; background: radial-gradient(closest-side, #1a2523c0 79%, #1a252300 81.5%); border: max(1.4px, calc(var(--k) * 1.4)) solid #ffffff5c; display: grid; place-items: center; transition: border-color 0.12s, box-shadow 0.12s, transform 0.08s; }
 #run .balm[hidden] { display: none; }
-#run .balm > :first-child { width: 68%; height: 68%; }
+#run .balm > :first-child { width: calc(var(--k) * 30); height: calc(var(--k) * 30); }
 #run .balm b { position: absolute; right: 4%; bottom: 0; font-size: 1.05em; font-weight: 500; line-height: 1; }
 #run .balm.on { border-color: #ff7a6a; box-shadow: 0 0 0 4px #ff7a6a33, 0 0 20px #ff7a6a66; }
 #run .fire:active, #run .balm:active { transform: scale(0.93); }
