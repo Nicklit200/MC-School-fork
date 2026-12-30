@@ -74,7 +74,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
       }
       const each = o.n && { lockers: 0.4, files: 0.5, seats: 0.5 }[name];
       const lift = o.lift ?? floorAt(x, z, W.l) - batch.base, hw = (o.w || (each ? each * o.n : w)) / 2, hd = (o.d || d) / 2;
-      const seed = dice(), drawn = (name === "car" || name === "tractor") && !o.lift ? traces(batch) : null;
+      const seed = dice(), drawn = (name === "car" || name === "tractor") && !o.lift && !o.still ? traces(batch) : null;
       // What hangs above a head, like the car on its lift, may not hide the hero either.
       batch.at(x, z, turn, lift).on({ room: R?.id || 0, ...(o.lift > 1 && { tall: true }) }, () => {
         if (w && o.shade !== 0) batch.shade(hw * 2, hd * 2, o.shade ?? 0.5);
