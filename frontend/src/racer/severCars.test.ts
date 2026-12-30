@@ -244,7 +244,7 @@ describe('«Гром» in the yard', () => {
     expect(run(2, () => g.cars.hides)).toBeLessThan(1.2)
     const p = rules.seen(c(), s)
     expect([near(p[0], 0.36, 0.05), near(p[1], -0.1, 0.05), document.body.classList.contains('seated'), document.querySelectorAll('#carbar:not([hidden]) button').length]).toEqual([true, true, true, 4])
-    expect([far.alert, tip() || 'Вас не видно', g.nearest()]).toEqual([false, 'Вас не видно', null])
+    expect([far.alert, tip() || 'Вас не видно', !!g.nearest()]).toEqual([false, 'Вас не видно', false])
     // Its roof is only a shadow now.
     expect(c().model.userData.roof.find((m: any) => m.name === 'paint').material.opacity).toBeLessThan(0.3)
     // Somebody walks past his window and sees nothing.
@@ -254,7 +254,7 @@ describe('«Гром» in the yard', () => {
     expect([by.alert, s.hp]).toEqual([false, 100])
     // The stick takes him out, beside the door he has come through.
     g.stick(0, 1); run(1.2); g.stick(0, 0)
-    expect([g.cars.sat, document.body.classList.contains('seated')]).toEqual([null, false])
+    expect([!!g.cars.sat, document.body.classList.contains('seated')]).toEqual([false, false])
     expect(rules.hull(c(), s)).toBeGreaterThan(0.2)
     run(1.5)
     expect(door.j.rotation.y).toBeCloseTo(door.rest, 2)
@@ -269,7 +269,10 @@ describe('«Гром» in the yard', () => {
     expect(most).toBeGreaterThanOrEqual(rules.BLOWS)
     expect(t).toBeGreaterThan(rules.HOLD)
     expect(t).toBeLessThan(14)
-    expect([s.hp, g.cars.sat]).toEqual([90, null])
+    expect([s.hp, !!g.cars.sat]).toEqual([90, false])
+    // They have let go of him for a moment.
+    run(0.6)
+    expect(s.hp).toBe(90)
   })
   it('draws everybody within twenty metres with its horn, and they stay at the car when he is gone', () => {
     beside(1.4, 0.1); run(0.2)
@@ -313,7 +316,7 @@ describe('«Гром» in the yard', () => {
     expect(rules.hull(c(), w)).toBeGreaterThan(0.5)
     expect(tip()).toBe('Дальше не едет')
     hands(false); g.stick(0, 0); run(0.2)
-    expect([g.cars.grip, near(s.spots.truck[0], c().x), near(s.spots.truck[1], c().z)]).toEqual([null, true, true])
+    expect([!!g.cars.grip, near(s.spots.truck[0], c().x), near(s.spots.truck[1], c().z)]).toEqual([false, true, true])
     const at = [c().x, c().z]
     g.load(); empty()
     expect([near(c().x, at[0]), near(c().z, at[1])]).toEqual([true, true])
@@ -329,7 +332,7 @@ describe('«Гром» in the yard', () => {
     beside(-1.9, 3); run(0.1)
     g.press(true); const x = c().x
     pull(-Math.sin(c().rot), -Math.cos(c().rot)); run(2)
-    expect([g.cars.grip, c().x]).toEqual([null, x])
+    expect([!!g.cars.grip, c().x]).toEqual([false, x])
     g.press(false); g.stick(0, 0)
   })
   it('comes home: before the gate it rolls in by itself, the lamps go on, and it stays there', () => {
@@ -340,7 +343,7 @@ describe('«Гром» in the yard', () => {
     expect(room.g.userData.lights).toBeTypeOf('function')
     beside(0.2, 3); run(0.2)
     hands(true); pull(0, -1)
-    expect(run(9, () => g.cars.dock)).not.toBeNull()
+    expect(run(9, () => !!g.cars.dock)).not.toBeNull()
     g.press(false); g.stick(0, 0)
     run(7)
     expect([s.built[0].car, g.cars.busy, near(c().x, -9.88), near(c().z, -4.64), c().rot, room.g.children.at(-1).visible]).toEqual([1, false, true, true, 0, true])
