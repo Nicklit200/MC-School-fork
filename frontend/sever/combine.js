@@ -45,7 +45,7 @@ export const crowd = (s, again) => (again ? [[1.2, 4.6], [-3.6, 3.4], [-4.8, -2.
 export const NEAR = 7.6, HAIL = 20, AWAY = 24;
 // How far one sees who is after the combine, how fast they all come, how fast somebody creeps through the wheat, and how
 // much harder they strike than somebody who strolls about on a farm: the noise has made them wild.
-const BLIND = 1.6, DAZED = 0, HURRY = 3.1, RUSH = 1.25, CREEP = 2.9, FURY = 1.18;
+const BLIND = 1.6, DAZED = 0, HURRY = 3.1, RUSH = 1.25, CREEP = 2.9, FURY = 1.05;
 // Its last way: seconds from the first stroke of the engine until it moves, how fast it gets, and how fast that comes.
 const ROAR = 2.5, TOP = 3.7, PULL = 2.5;
 
