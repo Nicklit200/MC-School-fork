@@ -37,7 +37,7 @@ export function createOrders(g) {
     const lack = q.lacks[i], text = sure === i ? "<b>Отменить?</b>" : "<b>" + pieces(job.k, job.done) + " / " + pieces(job.k, job.n) + "</b><small>" + (lack ? "ждёт" : works.span(works.rest(s, t, job))) + "</small>";
     return '<button data-op="order:drop:' + i + '" class="job' + (job === q.at ? " now" : "") + (lack ? " lack" : "") + (sure === i ? " sure" : "") + '" aria-label="' + ITEMS[job.k].name + ", готово " + pieces(job.k, job.done) + " из " + pieces(job.k, job.n) + '">' + art(job.k) + "<span>" + text + '</span><i class="line"><i style="width:' + share(job).toFixed(1) + '%"></i></i></button>';
   }
-  const state = (t, q) => { const k = works.masterOf(t); return q.off ? "Голодный, не работает" : q.full ? "Склад полон, готовое ждёт" : q.at ? "Ещё " + works.span(q.sum) : q.stuck ? "Не хватает: " + works.list(q.stuck) : form(k, "Свободен", "Свободна"); };
+  const state = (t, q) => { const k = works.masterOf(t); return q.off ? "Голодный, не работает" : q.full ? "Склад полон, готовое ждёт" : q.stuck ? "Не хватает: " + works.list(q.stuck) : q.jobs.length ? "Ещё " + works.span(q.sum) : form(k, "Свободен", "Свободна"); };
   function row(t, art) {
     const q = works.stateOf(s, t), k = works.masterOf(t);
     return '<div class="queue' + (q.stuck || q.full || q.off ? " short" : "") + '"><i class="pic" style="background-image:url(' + g.views.face(k) + ')"></i><p><b>' + FOLK[k].name + "</b>" + state(t, q) + '</p><div class="jobs">' + [0, 1, 2].map((i) => slot(t, q, i, art)).join("") + "</div></div>";

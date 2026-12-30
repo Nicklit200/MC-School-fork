@@ -226,6 +226,8 @@ describe('Sever settlement of five in the game', () => {
     op('order:put')
     const b = s.built.find((v: any) => v.t === 'smeltery')
     expect([b.jobs.map((q: any) => [q.k, q.n]), s.count['once:order'], text('.recipes header span')]).toEqual([[['steel', 10]], 1, 'Заказов: 1 из 3'])
+    // He has not begun yet, but he is not free any more either.
+    expect(text('.queue p')).toBe('ТимурЕщё 2 мин')
     // Two taps take it back.
     op('order:drop:0')
     expect(text('.job.sure')).toMatch(/Отменить/)
