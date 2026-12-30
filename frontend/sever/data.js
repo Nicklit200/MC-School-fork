@@ -83,9 +83,8 @@ export const ITEMS = {
   axe: { name: "Топор", slot: "weapon", dmg: 16, rate: 0.7, reach: 1.7, wear: 45, note: "Рубит деревья. При добыче герой сам берёт его из рюкзака." },
   pick: { name: "Кирка", slot: "weapon", she: true, dmg: 15, rate: 0.75, reach: 1.7, wear: 45, note: "Разбивает валуны и железные жилы. При добыче герой сам берёт её из рюкзака." },
   // Power tools run as long as the button is held. power: what they cut besides zombies. bite: how many blows of a simple
-  // tool one of theirs is worth. slow: how fast he walks while they run. wear: so many cuts, one in a tree counts only
-  // "ease" of it. loud: how far away they are heard.
-  chainsaw: { name: "Бензопила", slot: "weapon", power: "wood", she: true, dmg: 15, rate: 0.16, reach: 1.7, wear: 75, bite: 0.5, ease: 0.31, slow: 0.7, loud: 14, note: "Валит дерево за секунду и режет всех, кто перед вами. Пилит, пока держите кнопку. Слышно на весь лес." },
+  // tool one of theirs is worth. slow: how fast he walks while they run. wear: so many cuts. loud: how far they are heard.
+  chainsaw: { name: "Бензопила", slot: "weapon", power: "wood", she: true, dmg: 14, rate: 0.2, reach: 2, wear: 160, slow: 0.65, loud: 12, note: "Валит дерево за секунду и режет всех, кто перед вами. Пилит, пока держите кнопку. Слышно на весь лес." },
   drill: { name: "Отбойный молоток", slot: "weapon", power: "stone", dmg: 12, rate: 0.14, reach: 1.5, wear: 240, bite: 0.6, slow: 0.6, note: "Крошит камень и руду, пока держите кнопку. Грохот слышат все вокруг." },
   titanaxe: { name: "Титановый топор", slot: "weapon", dmg: 24, rate: 0.62, reach: 1.75, wear: 200, bite: 1.5, note: "Рубит быстрее обычного и служит впятеро дольше." },
   titanpick: { name: "Титановая кирка", slot: "weapon", she: true, dmg: 22, rate: 0.66, reach: 1.75, wear: 200, bite: 1.5, note: "Бьёт быстрее обычной и служит впятеро дольше." },

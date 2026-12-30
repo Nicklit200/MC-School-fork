@@ -2,7 +2,7 @@
 // goes into whatever is in front of him, also while he walks. First the rules, then the motor, then its life in the game.
 import { ITEMS } from "./data.js";
 import { bonus, buffed, equip, make, rank, slotCount, unequip, wearOut } from "./inventory.js";
-import { broke, num } from "./guns.js";
+import { broke, num, shots } from "./guns.js";
 import { grant, knows } from "./stock.js";
 import { brace, loosen, spin } from "./saw.js";
 import { hush, throttle } from "./sound.js";
@@ -19,14 +19,18 @@ export const paceOf = (s, k) => ITEMS[k].rate / (1 + bonus(s, "melee") / 2);
 // What gives way to it besides zombies, named by the tool that it takes otherwise.
 const EATS = { wood: "axe", stone: "pick" };
 
+// In wood: so many seconds for what is one blow of an axe, and what a whole tree costs of its cuts.
+export const WOOD = { beat: 0.25, wear: 2 };
+
 // ---------- whom it catches ----------
-// Everybody in an arc in front of him, the nearest first. arc: how far to each side, most: no more at once than that.
-export const ARC = 1.05, MOST = 3;
+// Everybody in an arc in front of him, the nearest first. ARC: how far to each side, MOST: no more at once than that.
+// STOP: how often a cut spoils the blow of a small one who is just lifting his arms.
+export const ARC = 0.9, MOST = 3, STOP = 0.35;
 const turned = (s, f, facing) => { const a = Math.atan2(f.x - s.x, f.z - s.z) - facing; return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); };
 export function caught(s, foes, facing, reach, fine = () => true) {
   const far = (f) => Math.hypot(f.x - s.x, f.z - s.z);
   // Whoever stands on his toes cannot be missed.
-  return foes.filter((f) => !f.sleep && far(f) <= reach + f.spec.size * 0.45 && turned(s, f, facing) <= ARC + (far(f) < 0.8 ? 0.5 : 0) && fine(f)).sort((a, b) => far(a) - far(b)).slice(0, MOST);
+  return foes.filter((f) => !f.sleep && far(f) <= reach + f.spec.size * 0.45 && turned(s, f, facing) <= ARC + (far(f) < 0.8 ? 0.6 : 0) && fine(f)).sort((a, b) => far(a) - far(b)).slice(0, MOST);
 }
 // What one cut takes from him. n: how many there have been, a master makes every fourth one count.
 export const harm = (s, k, f, n = 1) => Math.max(1, Math.round(ITEMS[k].dmg * (1 + bonus(s, "melee")) * (buffed(s, "fierce") ? 1.25 : 1) * (rank(s, "melee") >= 10 && n % 4 === 0 ? 1.8 : 1) * (1 - (f.spec.armor || 0)) * (0.92 + Math.random() * 0.16)));
@@ -51,21 +55,24 @@ export function toggle(s) {
   if (!away && w) s.sheath = w.k;
   return s.gear.weapon.k;
 }
-// Somebody gives him his own old saw, right into the hand. What he had there goes into the backpack, or home when there is
-// no room for it. Returns what he should be told, or "" when he has a saw already and gets none.
+// Somebody gives him what was his own, an old saw most of all: right into the hand, or where else such a thing belongs.
+// What he had there goes into the backpack, or home when there is no room for it. w: how much of it is left. Returns what
+// he should be told, or "" when he has a saw already: a second one he does not get.
 export const OLD = 40;
 export function handOver(s, k = "chainsaw", w = OLD) {
-  const old = s.gear.weapon;
-  if ([old, ...s.bag, ...s.chest].some((o) => o?.k === k)) return "";
-  s.gear.weapon = { ...make(k), w };
-  s.sheath = old?.k || null;
-  s.count["once:" + k] = 1;
+  const it = ITEMS[k], old = s.gear[it.slot], own = [...Object.values(s.gear), ...s.bag, ...s.chest].some((o) => o?.k === k), some = it.wear ? { w } : {};
+  if (powered(k) && own) return "";
+  const lies = (q) => (s.bag.some((o) => o?.k === q) ? " в рюкзаке" : " ждёт дома на складе"), much = !it.wear ? "" : powered(k) ? ": " + cuts(w) : it.slot === "gun" ? ": " + shots(w) : "";
   // It is his own from now on and stays with him at home, like everything he took along.
   if (s.took) s.took[k] = (s.took[k] || 0) + 1;
-  const told = ITEMS[k].name + " в руках: " + cuts(w);
+  // No place on him for it, or the same thing is there already.
+  if (!it.slot || old?.k === k) { grant(s, k, 1, some.w); return it.name + lies(k) + much; }
+  s.gear[it.slot] = { ...make(k), ...some };
+  if (powered(k)) { s.sheath = old?.k || s.sheath; s.count["once:" + k] = 1; }
+  const told = it.name + (["weapon", "gun"].includes(it.slot) ? " в руках" : " на вас") + much;
   if (!old) return told;
-  grant(s, old.k, 1, old.w);
-  return told + ". " + ITEMS[old.k].name + (s.bag.some((o) => o?.k === old.k) ? " в рюкзаке" : " ждёт дома на складе");
+  grant(s, old.k, old.n, old.w);
+  return told + ". " + ITEMS[old.k].name + lies(old.k);
 }
 
 // ---------- the motor ----------
@@ -101,13 +108,14 @@ const BLOOD = [0x6b1010, 0x861a14, 0x450a0a], DUST = [0xe9d3a8, 0xd4ab74, 0xb98a
 // g: what it needs of the game, see game.js.
 export function createPower(g) {
   const { s } = g, m = createMotor(), look = { run: 0, fell: 0, load: 0, sway: 0, pull: 0, step: 0, move: 0, crouch: 0 };
-  // tool: what runs, prey: whom he turns to, trunk: the tree in front of him, job: the one he works on with the other button.
-  let tool = null, prey = null, trunk = null, job = null, jobAt = -9, bitAt = -9, wood = false, jam = 0, loud = 0, turn = 0, far = 0, smoke = 0, n = 0, now = 0, known = s.gear.weapon;
+  // tool: what runs, prey: whom he turns to, trunk: the tree in front of him, job: the one he works on with the other
+  // button, log: the one of both that it is in.
+  let tool = null, prey = null, trunk = null, job = null, log = null, jobAt = -9, bitAt = -9, wood = false, jam = 0, loud = 0, turn = 0, far = 0, smoke = 0, dust = 0, n = 0, now = 0, known = s.gear.weapon;
   const mine = () => (powered(s.gear.weapon?.k) ? s.gear.weapon : null), has = (o) => s.gear.weapon === o || s.bag.includes(o);
   const near = (v, to, k) => v + (to - v) * Math.min(1, k), size = (f) => f.spec.size;
 
   function press(o) { if (tool !== o) { m.stop(); tool = o; } m.press(); }
-  function stop() { m.stop(); tool = prey = trunk = job = null; hush(); }
+  function stop() { m.stop(); tool = prey = trunk = job = log = null; hush(); }
   // The nearest one, but he does not jump between two of them.
   function seek(reach) {
     let best = null, bd = 1e9;
@@ -140,16 +148,22 @@ export function createPower(g) {
     g.changed();
     return true;
   }
-  // Into the wood: chips fly back along the bar.
+  // Chips fly out of the cut and back along the bar.
+  function chips(o) {
+    const d = Math.max(0.3, Math.hypot(s.x - o.x, s.z - o.z)), dx = (s.x - o.x) / d, dz = (s.z - o.z) / d, r = o.hw ? 0.3 : (o.r || 0.3) * 0.9;
+    g.burst(o.x + dx * r, 0.92, o.z + dz * r, DUST, 3, 0.8, 0.065, { x: dx * 1.7 - dz * 1.6, z: dz * 1.7 + dx * 1.6 });
+    g.shake(0.03);
+  }
+  // As far into the wood as one blow of an axe.
   function eat(o) {
-    const it = ITEMS[tool.k], d = Math.max(0.3, Math.hypot(s.x - o.x, s.z - o.z)), dx = (s.x - o.x) / d, dz = (s.z - o.z) / d, r = o.hw ? 0.3 : (o.r || 0.3) * 0.9;
     bitAt = now;
     wood = true;
-    o.shake = 0.12;
-    g.shake(0.035);
-    g.burst(o.x + dx * r, 0.92, o.z + dz * r, DUST, 8, 0.8, 0.06, { x: dx * 1.7 - dz * 1.5, z: dz * 1.7 + dx * 1.5 });
-    if (o.node && g.chop(o) === false) { jam = 1.2; m.gas = 0; return; }
-    if (tool) wear(it.ease);
+    o.shake = 0.2;
+    if (!o.node) return;
+    const done = g.chop(o);
+    // No room for what it gives: he waits a moment before he tries again.
+    if (done === false) { jam = 1.2; m.gas = 0; }
+    if (done) wear(WOOD.wear);
   }
   // Into whoever is there. The one cut goes through all of them and counts once.
   function slash(list) {
@@ -163,8 +177,8 @@ export function createPower(g) {
       f.calm = 0;
       f.flash = 0.13;
       f.push = { x: dx * push, z: dz * push };
-      // Nobody lifts his arms with a saw in his chest, except for the biggest.
-      if (f.act && !g.isBoss(f) && !g.isBig(f)) { f.act = 0; f.wait = 0.45; }
+      // A small one often cannot finish his blow with a saw in his chest, a big one always can.
+      if (f.act && !g.isBoss(f) && !g.isBig(f) && Math.random() < STOP) { f.act = 0; f.wait = 0.55; }
       g.burst(f.x - dx * 0.2, 1.12 * size(f), f.z - dz * 0.2, BLOOD, 3, 0.75, 0.075, { x: dz * 1.5, z: -dx * 1.5 });
       // One number for a few cuts: six in a second cannot be read. Whoever falls says it with his experience.
       f.cut = (f.cut || 0) + hurt;
@@ -200,7 +214,7 @@ export function createPower(g) {
       if (held && own) { press(own); job = null; }
       if (now - jobAt > 0.12) job = null;
       if (tool && !has(tool)) stop();
-      const due = tool ? m.step(dt, paceOf(s, tool.k)) : 0;
+      let due = tool ? m.step(dt, log ? WOOD.beat : paceOf(s, tool.k)) : 0;
       if (was === "off" && m.on === "cord") g.play("cord");
       // Every new roar is heard at once.
       if (was !== "run") loud = 0;
@@ -208,17 +222,20 @@ export function createPower(g) {
         const it = ITEMS[tool.k];
         prey = job ? null : seek(it.reach);
         trunk = job || prey || jam > 0 ? null : timber(EATS[it.power]);
-        const to = job || prey || trunk;
+        const to = job || prey || trunk, wooden = job || trunk;
+        // It takes a moment until it is in a new trunk.
+        if (wooden !== log) { log = wooden; if (log) { m.due = WOOD.beat; due = 0; bitAt = now; wood = true; } }
+        if (log && (dust -= dt) < 0) { dust = 0.07; chips(log); }
         if (to) { const a = Math.atan2(to.x - s.x, to.z - s.z) - g.facing, d = Math.atan2(Math.sin(a), Math.cos(a)); g.facing += Math.max(-15 * dt, Math.min(15 * dt, d)); }
-        if ((loud -= dt) <= 0) { loud = 0.7; g.noise(it.loud); }
+        if ((loud -= dt) <= 0) { loud = 0.7; g.noise(it.loud || 12); }
         if (due) {
           n++;
           const list = job ? [] : caught(s, g.foes, g.facing, it.reach, (f) => !g.hidden(f) && g.dist(f) < 9 && !g.world.between(s, f));
-          if (list.length) slash(list); else if (job || trunk) eat(job || trunk);
+          if (list.length) slash(list); else if (log) eat(log);
         }
-      } else prey = trunk = null;
+      } else prey = trunk = log = null;
       // What can be heard and seen of it.
-      const on = m.on, run = on === "run", bites = run && now - bitAt < 0.24;
+      const on = m.on, run = on === "run", bites = run && now - bitAt < 0.33;
       if (on === "run") throttle(1, look.load, wood); else if (on === "idle") throttle(0, 0); else if (was === "idle" && on === "off") hush(true);
       look.run = near(look.run, run ? 1 : on === "off" ? 0 : 0.45, dt * 9);
       look.load = near(look.load, bites ? 1 : 0, dt * 11);
