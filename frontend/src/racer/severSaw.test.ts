@@ -304,6 +304,37 @@ describe('Sever saw in the game', () => {
     expect($('#saw').hidden).toBe(true)
   })
 
+  it('its motor outlives it and goes back to him, once there is such a part', () => {
+    const real = ITEMS.engine
+    ITEMS.engine ??= { name: 'Бензомотор', max: 5, keep: true }
+    try {
+      s.gear.weapon.w = 1
+      g.spawn('boss', s.x + 1.4, s.z, { alert: true })
+      press('Space')
+      run(1.5, () => !s.gear.weapon)
+      free('Space')
+      expect(inv.count(s, 'engine')).toBe(1)
+      expect([...document.querySelectorAll('#floats .warn')].at(-1)?.textContent).toBe('Пила кончилась, мотор цел')
+    } finally { if (!real) delete ITEMS.engine }
+  })
+
+  it('a pack falls much faster than to a machete and hurts him less', () => {
+    const fight = (weapon: string) => {
+      let time = 0, lost = 0
+      for (let i = 0; i < 3; i++) {
+        stage(weapon)
+        ;['walker', 'walker', 'runner', 'walker', 'heavy', 'walker', 'runner'].forEach((k, j) => g.spawn(k, s.x + 2.4 + (j % 3) * 0.8, s.z + (j % 4) * 0.9 - 1.3, { alert: true }))
+        press('Space')
+        time += run(40, () => { lost += 100 - Math.min(100, s.hp); s.hp = 100; for (const f of g.foes) f.alert = true; return !g.foes.length }) ?? 40
+        free('Space')
+      }
+      return { time, lost }
+    }
+    const saw = fight('chainsaw'), machete = fight('machete')
+    expect(saw.time).toBeLessThan(machete.time * 0.65)
+    expect(saw.lost).toBeLessThan(machete.lost)
+  }, 30000)
+
   it('a tree falls in about a second with it, with either button, and costs it two cuts', () => {
     const fell = (key: string, weapon: string, bag: string | null) => {
       stage(weapon)
@@ -428,7 +459,7 @@ describe('Sever saw in the game', () => {
     free('Space')
   })
 
-  it('is started with one pull when it comes into his hand, and a new start of the page is silent', () => {
+  it('is started with one pull when it comes into his hand, and then it is ready at once', () => {
     s.gear.weapon = inv.make('machete')
     s.bag[0] = inv.make('chainsaw')
     run(0.2)
@@ -459,5 +490,48 @@ describe('Sever saw in the game', () => {
     expect(s.gear.gun.w).toBeLessThan(ITEMS.pistol.wear)
     s.gear.gun = null
     expect(hands()).toMatchObject({ gun: null, shots: 0, knife: false })
+  })
+})
+
+describe('Sever saw, the sound', () => {
+  it('dies away by itself when nobody asks for it any more, and at once when it has to', async () => {
+    // Paper instruments: they only write down what they are told, and when.
+    const made: any[] = []
+    let now = 1
+    const param = () => { const p: any = { value: 0, list: [] as [number, number][] }; for (const k of ['setTargetAtTime', 'setValueAtTime', 'linearRampToValueAtTime', 'exponentialRampToValueAtTime']) p[k] = (v: number, t: number) => p.list.push([v, t]); p.cancelScheduledValues = (t: number) => { p.list = p.list.filter((e: any) => e[1] < t) }; return p }
+    const node = (kind: string) => { const n: any = { kind, ends: null, connect: (to: any) => to, start() {}, stop(t: number) { n.ends = t } }; for (const k of ['gain', 'frequency', 'Q', 'threshold', 'detune']) n[k] = param(); made.push(n); return n }
+    class Paper {
+      state = 'running'; sampleRate = 100; destination = {}
+      get currentTime() { return now }
+      createBuffer() { return { getChannelData: () => new Float32Array(300) } }
+      resume() {} suspend() {}
+    }
+    for (const k of ['Gain', 'BiquadFilter', 'Oscillator', 'BufferSource', 'WaveShaper', 'Convolver', 'DynamicsCompressor']) (Paper.prototype as any)['create' + k] = () => node(k)
+    const old = (window as any).AudioContext, every = vi.spyOn(window, 'setInterval').mockReturnValue(0 as any)
+    ;(window as any).AudioContext = Paper
+    try {
+      const real: any = await vi.importActual('../../sever/sound.js')
+      real.wake()
+      const before = made.length
+      real.throttle(1, 1, true)
+      const parts = made.slice(before), out = parts.find((n) => n.kind === 'Gain').gain, waves = parts.filter((n) => n.kind === 'Oscillator')
+      expect([out.list.at(-1)[0], +(out.list.at(-1)[1] - now).toFixed(2), out.list.at(-2)[0] > 0.1]).toEqual([0, 0.35, true])
+      // Every new call pushes the end further, and makes no new instruments.
+      const all = made.length
+      for (let i = 0; i < 60; i++) { now += 1 / 60; real.throttle(1, 1, true) }
+      expect(made.length).toBe(all)
+      expect(out.list.filter(([v, t]: any) => !v && t > now)).toHaveLength(1)
+      expect(out.list.at(-1)[1] - now).toBeGreaterThan(0.25)
+      expect(waves.every((n) => n.ends === null)).toBe(true)
+      real.hush()
+      expect([out.list.at(-1), waves.every((n) => n.ends < now + 0.5)]).toEqual([[0, now], true])
+      // Hidden pages are silent as well.
+      real.throttle(0, 0)
+      const again = made.slice(all).filter((n) => n.kind === 'Oscillator'), hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+      document.dispatchEvent(new Event('visibilitychange'))
+      expect(again.length > 0 && again.every((n) => n.ends !== null)).toBe(true)
+      hidden.mockRestore()
+      for (const k of ['cord', 'stall']) expect(real.soundNames).toContain(k)
+    } finally { (window as any).AudioContext = old; every.mockRestore() }
   })
 })
