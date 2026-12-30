@@ -496,7 +496,7 @@ function travel(i) {
   if (!s.zone && i) {
     // A new outing begins at his own door, also after a run that went wrong.
     s.risen = false;
-    mount(s, i);
+    mount(s, i, !!journey(i).road);
     // In a strong house there is always water at hand.
     if (s.home.grade) s.water = 100;
     pack(s);
@@ -1155,6 +1155,8 @@ function around(far = 4.5) {
   for (const o of locks) if (!o.door.free && near(o) && (o.door.a === R || o.door.b === R || (!R && (!o.door.a || !o.door.b)))) list.push(o);
   return list;
 }
+// At home there is nothing in the boxes of what he rides, everything lies on the shelves. So the bench beside them comes first.
+const empty = (o) => !s.zone && ["bike", "moto"].includes(o.t) && !o.built?.store?.some(Boolean);
 function nearest() {
   let best = null, bd = 9;
   for (const o of around()) {
@@ -1163,7 +1165,7 @@ function nearest() {
     if (!actionable(o) || (o.t === "corpse" && o.fall < 1)) continue;
     const g = gap(o);
     if (g > reachOf(o)) continue;
-    const ahead = Math.cos(Math.atan2((o.desk || o).x - s.x, (o.desk || o).z - s.z) - facing), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" ? (pit.most(s) ? 0.45 : 1.05) : 0) - (o.piece ? 0.8 : 0) + (isFort(o.built) || o.hole || o.ruin || o.leads ? 1.1 : o.t === "corpse" ? 0.25 : 0);
+    const ahead = Math.cos(Math.atan2((o.desk || o).x - s.x, (o.desk || o).z - s.z) - facing), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" ? (pit.most(s) ? 0.45 : 1.05) : 0) - (o.piece ? 0.8 : 0) + (isFort(o.built) || o.hole || o.ruin || o.leads || empty(o) ? 1.1 : o.t === "corpse" ? 0.25 : 0);
     if (d < bd) { bd = d; best = o; }
   }
   return bubble.hand(best) ? bubble.who : best || life.close();
@@ -1546,7 +1548,7 @@ function assemble(t) {
   if (!o) return play("full");
   gainXp(t === "moto" ? 120 : 8);
   workshop.assemble(o);
-  setTimeout(() => t === "moto" ? banner(FOLK.mechanic.name + ": «" + TALK.mechanic.last.replace(/\.$/, "") + "»", "Мотоцикл собран") : say(BUILDS[t].name + ": стоит в гараже"), 1300);
+  setTimeout(() => t === "moto" ? resident("mechanic") && bubble.say(resident("mechanic"), TALK.mechanic.last) : say(BUILDS[t].name + ": стоит в гараже"), 1300);
   changed();
 }
 const workshop = createWorkshop({
@@ -2315,7 +2317,7 @@ function goalFor(g, z, task) {
   const full = (o) => !o.empty && !(o.t === "crate" && o.seen), at = pickOf(world.objects.filter((o) => o.t === g && full(o)));
   const mark = at && den.mark(at);
   // In the middle of a fight that is about something else than a place there is no mark.
-  if (at) return mark === false ? {} : { at: mark || at.sill || at };
+  if (at) return mark === false ? {} : { at: mark || at.sill || (at.t === "garage" && at.desk) || at };
   if (world.place) return { zone: 0 };
   // Everything of this kind is gone here: a smaller source will do, and if there is none, another place.
   const base = (v) => v.split(":")[0], kin = Object.values(SOURCE).find((l) => l.some((v) => base(v) === g));
@@ -2697,7 +2699,7 @@ function animate(dt) {
     if (isTree(o.t)) world.fade(o, placing || dist(o) < 15 && seen.some((v, i) => { const x = o.x - v.x, z = o.z - v.z, along = x * SIN + z * COS, side = Math.abs(x * COS - z * SIN); return along > (i ? 0.2 : -0.4) && along < 5.6 && side < (i ? 1.3 : 2.1); }));
     if (o.t === "pot") town.simmer(o, clock, dt);
     // Neither does a container the hero, nor whoever goes with him.
-    if (o.t === "container") world.fade(o, dist(o) < 9 && [s, ...(mate ? [mate] : [])].some((v) => [0.4, 1, 1.6, 2.2].some((t) => Math.abs(v.x + SIN * t - o.x) < o.hw && Math.abs(v.z + COS * t - o.z) < o.hd)));
+    if (o.t === "container" || o.t === "garage") world.fade(o, !placing && dist(o) < 9 && [s, ...(mate ? [mate] : [])].some((v) => [0.4, 1, 1.6, 2.2].some((t) => Math.abs(v.x + SIN * t - o.x) < o.hw && Math.abs(v.z + COS * t - o.z) < o.hd)));
     if (o.t === "mine") unloaded(o, haul(o, s, paused ? 0 : dt, dist(o), play));
     if (o.t === "garage") workshop.live(o, paused ? 0 : dt, life.list);
     if (o.t === "gate") { const leaf = o.g.userData.leaf, open = dist(o) < 1.5 || life.near(o) ? -1.45 : 0; if (leaf) leaf.rotation.y += (open - leaf.rotation.y) * Math.min(1, dt * 9); }
@@ -2758,6 +2760,8 @@ function animate(dt) {
   way2.hidden = !g;
   if (g) {
     project(way2, g.x, (g.spec ? 2.3 * g.spec.size : isTree(g.t) ? 3 : g.high || 1.5) + Math.sin(clock * 3) * 0.08 + (big && g.l !== undefined ? foot(g) : 0), g.z);
+    // What lies behind the camera comes out mirrored: its true side is the other one, and it is far out of the picture.
+    if (v3.z > 1) v3.multiplyScalar(-9 / Math.max(1e-6, Math.hypot(v3.x, v3.y)));
     // Off screen goals become an arrow on the border.
     const x = Math.max(-0.86, Math.min(0.86, v3.x)), y = Math.max(-0.62, Math.min(0.72, v3.y)), off = x !== v3.x || y !== v3.y;
     way2.className = off ? "off" : "";
@@ -2808,8 +2812,10 @@ function news() {
   if (folk) list.push(["friend", WORDS.lodge[due ? "news" : "soon"]]);
   if (due) { Object.assign(s.count, { [heard("lodge")]: 1, called: s.time }); s.track = "lodge"; hudAt = 0; }
   // The same for the one in the combine, unless he is after somebody else already.
-  if (horn && !due && !s.count[heard("cab")] && calling(s, "cab")) { list.push(["friend", WORDS.cab.news]); Object.assign(s.count, { [heard("cab")]: 1, called: s.time }); if (s.track === "main" || !errand(s)) s.track = "cab"; hudAt = 0; }
-  if (list.length) panel.tell("Пока вас не было", '<ul class="tell">' + list.map(([k, t]) => "<li>" + sign(k) + "<span>" + t + "</span></li>").join("") + "</ul>");
+  if (horn && !due && !s.count[heard("cab")] && calling(s, "cab")) { list.push(["friend", WORDS.cab.news]); Object.assign(s.count, { [heard("cab")]: 1, called: s.time }); s.track = "cab"; hudAt = 0; }
+  // What has happened to his things comes first, then the newest. More than three lines nobody reads.
+  const own = ([k]) => k === "home", most = [...list.filter(own), ...list.filter((v) => !own(v)).reverse()].slice(0, 3);
+  if (list.length) panel.tell("Пока вас не было", '<ul class="tell">' + most.map(([k, t]) => "<li>" + sign(k) + "<span>" + t + "</span></li>").join("") + "</ul>");
 }
 // Icons need the textures, so the first frame waits for them.
 export const ready = textures.then(async () => {
