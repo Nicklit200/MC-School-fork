@@ -15,6 +15,7 @@ import { wake, play, setVolume, setMood, setDanger } from "./sound.js";
 import * as pit from "./campfire.js";
 import { TALK, heard, line, waits } from "./people.js";
 import { income } from "./income.js";
+import { boxAt, haul } from "./mine.js";
 import { arrange, bring, carry, fillOf, forgot, grant, isLoot, knows, lacking, pack, produce, room, stow, tally, taught, times as fold, unload, used as taken } from "./stock.js";
 import { createSpit } from "./flames.js";
 import { touched } from "./finger.js";
@@ -759,10 +760,18 @@ let incomeAt = 1;
 function earned() {
   const got = Object.entries(income(s));
   for (const [id, list] of got) {
+    // That is read where the cart tips it out, see unloaded().
+    if (id === "mine") continue;
     const o = world.objects.find((v) => v.t === (id === "pump" ? "well" : id));
     if (o && dist(o) < 12) Object.entries(list).forEach(([k, n], i) => float({ x: o.x, z: o.z + i * 0.5 }, "+" + n + " " + ITEMS[k].name + " на склад"));
   }
   if (got.length) changed();
+}
+// What the cart of the mine tips out lies on the shelves already. Who stands near reads it there.
+function unloaded(o, list) {
+  if (!list || dist(o) > 12) return;
+  const at = boxAt(o);
+  Object.entries(tally(list.map((k) => ({ k, n: 1 })))).forEach(([k, n], i) => float({ x: at.x, z: at.z + i * 0.5 }, "+" + n + " " + ITEMS[k].name + " на склад"));
 }
 
 function removeCorpse(c) {
@@ -2395,6 +2404,7 @@ function animate(dt) {
       o.g.visible = !s.wave;
     }
     if (o.t === "camp" && s.time - s.folk[o.folk].t > SETTLE) { o.t = "hut"; world.restyle(o); play("build"); burst(o.x, 1, o.z, [0xc79a6a, 0x9c8f90], 16, 1.4); say(FOLK[o.folk].name + " достроил свой дом"); }
+    if (o.t === "mine") unloaded(o, haul(o, s, dt));
     if (o.t === "gate") { const leaf = o.g.userData.leaf, open = dist(o) < 1.5 ? -1.45 : 0; if (leaf) leaf.rotation.y += (open - leaf.rotation.y) * Math.min(1, dt * 9); }
     if (o.t === "furnace") {
       const hot = o.hot > clock;
