@@ -179,7 +179,7 @@ describe('Sever shots in the fog', () => {
         let gun = arms.filter((g) => g.w > 0).sort((a, b) => b.w - a.w)[0]
         if (!gun && n && Object.keys(parts).every((k) => parts[k] >= cost[k])) { for (const k of Object.keys(parts)) parts[k] -= cost[k]; arms.push((gun = { k: 'zipgun', w: ITEMS.zipgun.wear })) }
         // A knife is made by hand again after every trip.
-        const { run, shots }: { run: any, shots: number } = go(ROADS.bor, { s, back: there, seed: game * 100 + n + 1, armor: 17, knife: blade, shots: gun?.w || 0, ...(gun ? { aim: (p: number) => guns.sureOf(hero, gun.k, p), rate: ITEMS[gun.k].rate } : {}) })
+        const { run, shots }: any = go(ROADS.bor, { s, back: there, seed: game * 100 + n + 1, armor: 17, knife: blade, shots: gun?.w || 0, ...(gun ? { aim: (p: number) => guns.sureOf(hero, gun.k, p), rate: ITEMS[gun.k].rate } : {}) })
         if (gun) gun.w = shots
         blade = run.knife > 0 || !there
         finishRun(s, run)
