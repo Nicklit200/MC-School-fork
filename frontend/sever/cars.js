@@ -235,7 +235,8 @@ export function createCars(g) {
       sat = null;
       c.shutting = 0.3;
       g.unstick(s);
-      if (by) { g.hurt(PULL); g.shake(0.4); for (const f of g.foes) if (f.alert && hypot(f.x - s.x, f.z - s.z) < 3) f.wait = max(f.wait, 0.7); }
+      // That is their blow: whoever was about to strike has his hands full of him, and he has a moment to run.
+      if (by) { g.hurt(PULL); g.shake(0.4); for (const f of g.foes) if (f.alert && hypot(f.x - s.x, f.z - s.z) < 3) { f.done = true; f.wait = max(f.wait, 0.7); } }
     }
   }
   // Somebody beats against it. After a few blows they have him by his collar.
@@ -581,8 +582,8 @@ export function createCars(g) {
       return c ? { x: eye.x + (c.x - eye.x) * k, z: eye.z + (c.z - eye.z) * k } : eye;
     },
     get list() { return list; }, get sat() { return sat; }, get grip() { return grip; }, get dock() { return dock; }, get zoom() { return zoom; },
-    // Is he out of sight in it? And are his hands full?
-    get hides() { return sat?.way === "sit"; }, get busy() { return !!sat || !!grip || !!dock; },
+    // Does the car take the blows for him, also while they drag him out? And are his hands full?
+    get hides() { return sat?.way === "sit" || !!sat?.by; }, get busy() { return !!sat || !!grip || !!dock; },
     get line() { return dock ? (dock.done ? "" : "Сам пошёл") : !sat ? (grip ? (grip.stuck > 0.25 ? "Дальше не едет" : "Толкаю") : "") : sat.way !== "sit" ? "" : sat.hits ? "Вас сейчас вытащат!" : "Вас не видно"; },
     // Where the light of its lamps falls, for a lamp the game has to spare.
     get lamp() { const c = sat?.c; return c?.lit && sat.way === "sit" ? { ...spot(c, 0, c.m.hd + 3), y: 1.3 } : null; },
