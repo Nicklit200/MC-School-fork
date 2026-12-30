@@ -549,7 +549,7 @@ export function item(k) {
   if (isTitan(k)) return thing(k);
   if (isFruit(k)) return fruit(k);
   // Stand-ins until these have a picture of their own.
-  const like = { engine: "motor", titanpick: "pick", blade: "machete", titan: "lead" }[k];
+  const like = { engine: "motor", titanpick: "pick", sledge: "pick", titan: "lead" }[k];
   if (like) return item(like);
   // The home of one of the people: "hut:carpenter".
   if (k.includes(":")) return { mesh: (at) => { const m = home(...k.split(":")); at?.add(m); return m; } };

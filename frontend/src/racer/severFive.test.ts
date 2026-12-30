@@ -288,7 +288,7 @@ describe('Sever settlement of five in the game', () => {
     op('town:page:work')
     const rows = [...document.querySelectorAll('.works li')].map((e) => plain(e.textContent).replace(/\s+/g, ' '))
     expect(rows).toHaveLength(5)
-    expect(rows[0]).toMatch(/^Тимур, плавильщикПлавит: слиток стали, ещё .*0 \/ 10.*0 \/ 1/)
+    expect(rows[0]).toMatch(/^Тимур, шахтёрПлавит: слиток стали, ещё .*0 \/ 10.*0 \/ 1/)
     expect(rows[1]).toMatch(/^Семён, оружейник.*КузницаПостроить/)
     expect(rows[2]).toMatch(/^Егор, плотник.*0 \/ 2.*Не хватает/)
     expect(document.querySelectorAll('.works button.short, .works button.busy, .works button.free')).toHaveLength(2)

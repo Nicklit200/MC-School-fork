@@ -17,7 +17,7 @@ export const FIT = 3, ROAST = 2.4;
 const OWN = {
   plank: 3, birchplank: 3, oakplank: 5, mapleplank: 5, chainsaw: 75,
   ingot: 5, copperbar: 5, titanbar: 12, steel: 12, spring: 8, tube: 16, receiver: 20, plate: 8, disc: 12,
-  crowbar: 25, machete: 30, vest: 45, helmet: 45, armor: 90, pads: 45, berets: 40, bigpack: 45, cutter: 60, 
+  crowbar: 25, machete: 30, vest: 45, helmet: 45, armor: 90, pads: 45, berets: 40, bigpack: 45, cutter: 60, sledge: 45,
   powder: 6, wrench: 30, fuel: 15,
   skewer: 8, omelet: 8, broth: 10, ragout: 12, porridge: 12, soup: 15, pie: 18,
 };

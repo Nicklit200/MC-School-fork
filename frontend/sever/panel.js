@@ -807,6 +807,15 @@ export function createPanel(g) {
     if (extra.length) mine.innerHTML += '<ul class="deeds">' + told.map((v) => "<li><b>" + v.who + "</b><span>" + goods(v.things, 5) + (v.more ? "<small" + (v.lack.length ? ' class="lack">' : ">") + v.more + "</small>" + goods(v.lack, 2) : "") + "</span></li>").join("") + "</ul>";
     hang(mine, first || lack || extra.length ? 6500 : 3800 + 130 * shown.length);
   }
+  // The blueprint he has found: a blue sheet with the weapon on it. draw: what the table of the gunsmith has as its picture, see table.js.
+  function sheet(k) {
+    const own = g.sheet?.(k), home = lives(s, "gunsmith");
+    card?.remove();
+    const mine = document.createElement("div");
+    mine.className = "brought sheet";
+    mine.innerHTML = "<h3>Чертёж найден</h3>" + (own ? '<img alt="" src="' + own + '">' : '<span class="blueprint">' + art(k) + "</span>") + "<b>" + ITEMS[k].name + "</b><p>" + (built(s, "gunbench") ? "Теперь его можно собрать на верстаке" : "Собирают на оружейном верстаке") + (home ? ". " + FOLK.gunsmith.name + " тоже сможет" : "") + ".</p>";
+    hang(mine, 7600);
+  }
   // For the words beside the button with the hand: a station, and how many things can be made there now.
   function station(t) {
     if (!STATION[t]) return "";
@@ -818,5 +827,5 @@ export function createPanel(g) {
     if (t === "carbay") { const m = car.able(s); return STATION[t][1] + (m ? ": можно поработать" : ""); }
     return STATION[t][1] + (n ? ": можно " + (t === "stove" ? "приготовить " + num(n, "блюдо", "блюда", "блюд") : "сделать " + num(n, "вещь", "вещи", "вещей")) : "");
   }
-  return { open, close, art, station, tell, tick, ready: ready2, get mode() { return mode; }, refresh: () => mode && render(), brought, sumOf };
+  return { open, close, art, station, tell, sheet, tick, ready: ready2, get mode() { return mode; }, refresh: () => mode && render(), brought, sumOf };
 }

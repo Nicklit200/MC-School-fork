@@ -1,7 +1,7 @@
 // The cart of the mine and what is said about the mine. Both are read from the state, the rule itself is in income.js.
 // No picture here, so that tests can cover it.
 import { ITEMS, ORES } from "./data.js";
-import { SOURCES, everyOf } from "./income.js";
+import { SOURCES, everyOf, manned } from "./income.js";
 import { idle } from "./village.js";
 import { wider } from "./stock.js";
 
@@ -53,6 +53,7 @@ const next = (s) => SOURCES.mine.what(s.income.mine.n);
 export function label(s) {
   const q = s.income.mine;
   if (!q) return "Шахта";
+  if (!manned(s) && !q.wait) return "Шахта стоит: нужен шахтёр";
   if (idle(s) && !q.wait) return "Шахта стоит: люди голодные";
   return "Шахта: " + (q.wait ? "склад полон, в вагонетке " + q.wait : rests(s) ? "вагонетка ждёт вашей вылазки" : low(next(s)) + " через " + sec(s));
 }
@@ -61,7 +62,7 @@ export function tale(s, art = () => "") {
   const q = s.income.mine, { trip, most } = SOURCES.mine, often = {};
   for (const k of ORES) often[k] = (often[k] || 0) + 1;
   const kinds = Object.keys(often).sort((a, b) => often[b] - often[a]).map(low);
-  const now = !q ? "" : q.wait ? "<b>Склад полон.</b> В вагонетке ждёт: " + q.wait + " из " + most + ". " + wider(s) + ", и она разгрузится." : rests(s) ? "<b>Вагонетка полная.</b> Её разгрузят, когда вы вернётесь из следующей вылазки." : idle(s) ? "<b>Сейчас никто не работает:</b> люди голодные." : "<b>На подъёме:</b> " + low(next(s)) + ", будет через " + sec(s) + ".";
-  return "Сама поднимает руду и возит её на склад, до " + trip + " кусков между вылазками. Чаще всего " + kinds.slice(0, 2).join(" и ") + ", реже " + kinds.slice(2).join(", ") + "." +
+  const now = !q ? "" : q.wait ? "<b>Склад полон.</b> В вагонетке ждёт: " + q.wait + " из " + most + ". " + wider(s) + ", и она разгрузится." : rests(s) ? "<b>Вагонетка полная.</b> Её разгрузят, когда вы вернётесь из следующей вылазки." : !manned(s) ? "<b>Шахта стоит.</b> Нужен шахтёр: ищите живых людей, кто-то из них знает это дело." : idle(s) ? "<b>Сейчас никто не работает:</b> люди голодные." : "<b>На подъёме:</b> " + low(next(s)) + ", будет через " + sec(s) + ".";
+  return "Шахтёр поднимает руду, вагонетка возит её на склад, до " + trip + " кусков между вылазками. Чаще всего " + kinds.slice(0, 2).join(" и ") + ", реже " + kinds.slice(2).join(", ") + "." +
     (q ? '<span class="belt' + (q.wait || rests(s) ? "" : " on") + '">' + nth(q.n, q.wait || FULL).map((k) => art(k)).join("") + "</span>" : "<br>") + now;
 }

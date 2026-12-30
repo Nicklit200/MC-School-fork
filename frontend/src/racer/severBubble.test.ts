@@ -160,7 +160,7 @@ describe('Sever talks in the game', () => {
       let t = 0.1 + run(5, () => asked())
       expect([asked(), button('yes').textContent, button('no').textContent, t < 3]).toEqual([w.take, 'Пойдём со мнойE', 'Не сейчасQ', true])
       run(1)
-      expect([f.alert, s.hp, people.line(s, k).text]).toEqual([false, 100, 'Позвать ' + { carpenter: 'плотника', gunsmith: 'оружейника', smelter: 'плавильщика' }[k] + ' в поселение'])
+      expect([f.alert, s.hp, people.line(s, k).text]).toEqual([false, 100, 'Позвать ' + { carpenter: 'плотника', gunsmith: 'оружейника', smelter: 'шахтёра' }[k] + ' в поселение'])
       await sleep(320)
       button('yes').click()
       expect([plates(), s.follow.go]).toEqual([[need(s, k)], 0])

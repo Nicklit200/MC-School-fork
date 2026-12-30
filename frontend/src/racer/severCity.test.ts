@@ -135,7 +135,7 @@ describe('Sever trading city: its rules', () => {
     // The line of the story, step by step, in whatever order he does it.
     expect(errand(done())).toBeNull()
     const step = (...k: string[]) => errand(done('call', ...k))?.id ?? null
-    expect([step(), step('power'), step('power', 'boss'), step('power', 'boss', 'plan'), step('power', 'boss', 'plan', 'roof'), step('roof')]).toEqual(['go', 'boss', 'plan', 'roof', null, 'go'])
+    expect([step(), step('power'), step('power', 'boss'), step('power', 'boss', 'plan'), step('power', 'boss', 'plan', 'roof'), step('power', 'boss', 'plan', 'roof', 'home'), step('roof')]).toEqual(['go', 'boss', 'plan', 'roof', 'home', null, 'go'])
     // It begins as soon as the car runs, and only once.
     const parts = { bigwheel: 1, v8: 1, radiator: 1, gearbox: 1, pump: 1, battery: 1 }
     expect([calls({ count: {} }), calls({ count: {}, grom: { on: { v8: 1 } } }), calls({ count: {}, grom: { on: parts } }), calls({ count: { 'call:city': 1 }, grom: { on: parts } })]).toEqual([false, false, true, false])
@@ -218,17 +218,17 @@ describe('Sever trading city: the market on its roof', () => {
     expect(thing).toEqual(inv.make(got.give))
   })
 
-  it('sells the part of a drawing only to somebody who still lacks one', () => {
+  it('sells a blueprint only to somebody who still lacks one, the simplest first', () => {
     const with1 = (o: object) => Array.from({ length: 300 }, (_, i) => offers(shopper({ trips: i, ...o }), 'maps')).flat().filter((o: any) => o.give === PRINT).length
-    expect(with1({ prints: [1, 2, 3] })).toBe(0)
-    expect(with1({ folk: {} })).toBe(0)
-    expect(with1({ prints: [2] })).toBeGreaterThan(40)
-    const trips = Array.from({ length: 300 }, (_, i) => i).find((i) => offers(shopper({ trips: i, prints: [2] }), 'maps').some((o: any) => o.give === PRINT))!, s = shopper({ trips, prints: [2] }), i = offers(s, 'maps').findIndex((o: any) => o.give === PRINT), o = offers(s, 'maps')[i]
+    const all = { shotgun: 1, crossbow: 1, rifle: 1, smg: 1, minigun: 1 }, few = { shotgun: 1, crossbow: 1 }
+    expect(with1({ plans: all })).toBe(0)
+    expect(with1({ plans: few })).toBeGreaterThan(40)
+    const trips = Array.from({ length: 300 }, (_, i) => i).find((i) => offers(shopper({ trips: i, plans: { ...few } }), 'maps').some((o: any) => o.give === PRINT))!, s = shopper({ trips, plans: { ...few } }), i = offers(s, 'maps').findIndex((o: any) => o.give === PRINT), o = offers(s, 'maps')[i]
     inv.give(s, o.take, o.n)
     expect(deal(s, 'maps', i)).toBeTruthy()
-    expect([s.prints, lackPrints(s)]).toEqual([[2, 1], [3]])
+    expect([s.plans, lackPrints(s)]).toEqual([{ ...few, rifle: 1 }, ['smg', 'minigun']])
     // The rest of the table is what it was.
-    expect(offers(s, 'maps').map((v: any) => v.give)).toEqual(offers(shopper({ trips, prints: [2] }), 'maps').map((v: any) => v.give))
+    expect(offers(s, 'maps').map((v: any) => v.give)).toEqual(offers(shopper({ trips, plans: { ...few } }), 'maps').map((v: any) => v.give))
     expect(offers(s, 'maps')[i].left).toBe(0)
   })
 
