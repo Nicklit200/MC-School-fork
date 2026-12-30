@@ -47,9 +47,9 @@
 .grom .tones button.next { border-bottom-color: #ffc94f; }
 /* On the map: what each of his vehicles can do, and which of them get there. */
 .fleet { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; flex: none; }
-.fleet li { display: flex; align-items: center; gap: 0.4em; min-width: 0; padding: 0.25em 0.45em; background: #0c151380; border-bottom: 2px solid #ffffff20; line-height: 1.12; font-size: max(10.5px, 0.84em); color: var(--dim); }
-.fleet li b { display: block; font-weight: 500; color: var(--ink); white-space: nowrap; }
-.fleet svg { flex: none; width: 1.9em; height: 1.9em; color: #ffc94f; }
+.fleet li { min-width: 0; padding: 0.3em 0.4em 0.35em; background: #0c151380; border-bottom: 2px solid #ffffff20; line-height: 1.15; font-size: max(10px, 0.8em); letter-spacing: -0.01em; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fleet li b { display: flex; align-items: center; gap: 0.3em; font-weight: 500; color: var(--ink); }
+.fleet svg { flex: none; width: 1.7em; height: 1.7em; color: #ffc94f; }
 .fleet .on { background: #1f7268; border-bottom-color: var(--teal); color: #d5fff6; }
 .fleet .off { opacity: 0.5; }
 .fleet .off svg { color: inherit; }
@@ -59,3 +59,8 @@
 .window .steeds.three button { gap: 0.3em; padding: 0 0.35em; }
 /* Five buttons in the car: the one that leads to the map glows. */
 #carbar .go { right: calc(var(--er) + var(--k) * 66); bottom: calc(var(--eb) + var(--k) * 74); border-color: #ffc94f; color: #ffe2a0; box-shadow: 0 0 14px #ffc94f50; }
+
+/* A free road: one small button takes him there at once. */
+#run .skip { position: absolute; right: calc(var(--sr) + var(--er)); top: calc(var(--k) * 11 + var(--st) + var(--k) * 34 + 8px); min-height: 30px; padding: 0 0.9em; border-radius: 15px; background: #14201cb8; color: #dfe9e2; font-size: 0.95em; line-height: 30px; white-space: nowrap; }
+#run .skip::after { content: ""; position: absolute; inset: -7px 0; }
+#run .skip:active { background: #1f7268; }

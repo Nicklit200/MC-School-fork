@@ -258,6 +258,19 @@ const PATTERNS = {
 };
 export const PATTERN_NAMES = Object.keys(PATTERNS);
 
+// On a road that is free there are only a few who have strayed onto it: single ones, small, and they do not look round. Every
+// other one stands right in his way.
+export function stroll(run, road, feel, from) {
+  const step = feel.speed * 1.15, c = maker(run, road, feel, from);
+  c.long = 1;
+  for (let z = from + feel.speed * 1.7, i = 0; z < road.length - feel.quiet * 0.55; z += step * (0.75 + run.rnd() * 0.5), i++) {
+    c.laid.length = 0;
+    const pair = i % 3 === 2 ? 2 : 1, x = i % 2 ? (run.rnd() < 0.5 ? -1 : 1) * (2 + run.rnd() * 3) : (run.rnd() - 0.5) * 1.4;
+    for (let j = 0; j < pair; j++) c.put(i % 4 === 1 ? "drift" : "stand", x + j * 1.5, z + j * 1.2, { look: c.small(), deaf: true, full: true, vx: i % 4 === 1 ? -Math.sign(x) * 0.7 : 0 });
+    run.near.push(...c.laid);
+  }
+}
+
 // Puts the next piece of the way behind the fog. Everything that comes is known before he can see it.
 export function lay(run, road, feel) {
   const z = run.next, last = road.length - feel.quiet;

@@ -7,19 +7,19 @@ const { abs, min, max, sign } = Math;
 export const break8 = { OUT: 2.2, FIRE: 3, COOL: 8, FAST: 1.45 };
 // What is so soft that a car goes through it, and what the ram throws aside as well.
 export const SOFT = ["bale", "crates", "pallets"], LIGHT = [...SOFT, "drum", "tub", "wreck", "stump"];
-// How much of a blow the car feels.
-const share = (car) => (car.kit.plates ? 0.5 : 1);
+// How much of a blow the car feels. On a road that is free it is only for fun.
+const share = (run) => (run.tour ? 0 : run.car.kit.plates ? 0.5 : 1);
 // Takes it from the car. True when that was the end of it.
 function dent(run, n, tell) {
   const { car } = run;
-  car.hp = max(0, car.hp - n * share(car));
+  car.hp = max(0, car.hp - n * share(run));
   if (car.hp > 0) return false;
   run.wreck = { t: 0 };
   car.boost = 0;
   tell("broken", 0);
   return true;
 }
-const cost = (run, n) => Math.round(n * share(run.car) * 10) / 10;
+const cost = (run, n) => Math.round(n * share(run) * 10) / 10;
 
 // f: whom it hits. drop(f): he is done for, tell(what, how much, hard). True when the car has had enough.
 export function plough(run, f, feel, drop, tell) {

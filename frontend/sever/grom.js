@@ -95,7 +95,7 @@ export function shape(s) {
 export const KIT = {
   ram: { name: "Таран", cost: { steel: 10, bolts: 8 }, plan: 2, gives: "Громилы летят, а не стоят", note: "Плуг из труб и шипов перед решёткой. Здоровяки больше не останавливают машину." },
   plates: { name: "Броня", cost: { plate: 8, bolts: 10 }, plan: 2, gives: "Вдвое меньше урона машине", note: "Стальные листы по бортам и решётки на стёклах." },
-  rack: { name: "Багажник и прожектор", cost: { ingot: 8, bolts: 6, battery: 1, plastic: 3 }, gives: "Ещё " + MORE + " мест, в тумане видно дальше", note: "Рама на крыше и четыре фары в ряд." },
+  rack: { name: "Рама с фарами", cost: { ingot: 8, bolts: 6, battery: 1, plastic: 3 }, gives: "Ещё " + MORE + " мест, в тумане видно дальше", note: "Решётка на крыше для груза и четыре фары в ряд." },
   spikes: { name: "Шипы на колёсах", cost: { steel: 4, nails: 12 }, gives: "Кто стоит рядом, тот падает", note: "Заточенные прутья на колёсах и порогах." },
   turbo: { name: "Турбина", cost: { steel: 6, copperbar: 6, motor: 1, chip: 1 }, plan: 3, gives: "Кнопка «Форсаж»: 3 секунды огня", note: "Трубы вдоль порогов и через капот. На форсаже летят все." },
 };

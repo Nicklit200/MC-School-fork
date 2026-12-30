@@ -9,9 +9,9 @@ import { createAlly, seasoned } from "./ally.js";
 import { createMoment } from "./moment.js";
 import { aside, barred, build, crumble, hindrance, novel, repairs, scrap, titleOf } from "./yard.js";
 import { glyph, MARKS, sign } from "./icons.js";
-import { ROADS, RUN, firstLock, isRun, left, lockOf, opensWith, trip } from "./roads.js";
+import { ROADS, RUN, firstLock, isRun, left, lockOf, opensWith, leg, trip } from "./roads.js";
 import { BACK, NEWS, TIGHT, WHY, depart, grounded, lack, mount, oiled } from "./cycle.js";
-import { ROAR, TITLE as LOUD, chore, dents, done as mounted, fit, hang, mend as steelIt, paint, runs, shape, towed } from "./grom.js";
+import { PAINTS, ROAR, TITLE as LOUD, chore, dents, done as mounted, fit, hang, mend as steelIt, paint, runs, shape, towed } from "./grom.js";
 import { LIE, where as whereabouts } from "./wheels.js";
 import { createParts } from "./parts.js";
 import { PAUSE, bestGun, broke, calm, isGun, low, num, rateOf, salvage, shots, shotsOf, spareGun, sureOf, wanted } from "./guns.js";
@@ -48,6 +48,7 @@ import { hasTrunk, berthOf } from "./bay.js";
 import { createWorkshop } from "./workshop.js";
 import { createKinds, recruits } from "./kinds.js";
 import { createCars, spot as beside2 } from "./cars.js";
+import { car, twin } from "./car.js";
 import { follow } from "./parking.js";
 
 // The version of the friends keeps its game under names of its own, see kent/saves.js.
@@ -132,13 +133,22 @@ function shoot(object, canvas, w, h, frame) {
 }
 // The house, the pump and the faces, see manor.js.
 const views = createViews(shoot, studioCam);
+// How the car would look with one thing more on it, or in another colour.
+function dressed(how, k) {
+  const o = shape(s);
+  if (how === "tone") { const p = PAINTS[k]; return { ...o, hex: p.hex, ink: p.ink }; }
+  return { ...o, kit: { ...o.kit, ...(k === "rack" ? { rack: true, lamps: true } : k === "turbo" ? { pipes: true } : { [k]: true }) } };
+}
+// Its pictures are taken anew as soon as something has been done to it.
+const repose = () => { for (const k of Object.keys(iconCache)) if (/^(grom$|with-|tone-)/.test(k)) delete iconCache[k]; };
 const iconCache = {}, TILT = { bat: 0.75, machete: 0.75, crowbar: 0.7, fork: 0.72, water: 0.3, fiber: 0.15 };
 function icon(k) {
   if (iconCache[k]) return iconCache[k];
   if (views[k]) return views[k]();
-  // The car in the window is the one that stands in the yard, with everything that has been done to it.
-  const own = k === "grom" && cars?.grom?.model, holder = new T.Group(), m = own ? own.clone() : item(k).mesh(holder);
-  if (own) { m.position.set(0, 0, 0); m.scale.setScalar(1); holder.add(m); }
+  // The car in the window is the one that stands in the yard, with everything that has been done to it. "with-ram", "tone-2": the
+  // same with what he could hang on it, or in another colour.
+  const [how, one] = k.split("-"), auto = k === "grom" || how === "with" || how === "tone", own = k === "grom" && cars?.grom?.model, holder = new T.Group(), m = own ? twin(own) : auto && k !== "grom" ? car(dressed(how, one)) : item(k).mesh(holder);
+  if (auto && !m.parent) { m.position.set(0, 0, 0); m.scale.setScalar(1); holder.add(m); }
   if (k === "bat" || k === "machete") m.rotation.set(0, 0.9, 0);
   holder.rotation.set(0.42, ["box", "smallbox", "chest", "crate", "plank", "birchplank", "oakplank", "mapleplank", "wardrobe", "cloth", "furnace", "saw", "gunbench", "loop", "gate", "siren"].includes(k) ? -0.6 : ["bat", "machete", "hide", "jeans", "jacket", "water"].includes(k) ? 0 : 0.5, -(TILT[k] ?? 0), "XYZ");
   if (["hide", "jacket", "jeans"].includes(k)) holder.rotation.x = 0.1;
@@ -150,11 +160,11 @@ function icon(k) {
   if (k === "nailbat") holder.rotation.set(0.3, 0.4, -0.75);
   lie(k, holder, m);
   // The car in its best light, on a picture of its own shape.
-  const [w, h] = k === "grom" ? [440, 260] : [160, 160];
-  if (k === "grom") { m.rotation.set(0, -0.86, 0); holder.rotation.set(0.4, 0, 0); }
+  const [w, h] = auto ? [440, 260] : [160, 160];
+  if (auto) { m.rotation.set(0, -0.86, 0); holder.rotation.set(0.4, 0, 0); }
   const bounds = new T.Box3().setFromObject(holder, true), size = bounds.getSize(new T.Vector3()), mid = bounds.getCenter(new T.Vector3()), c = document.createElement("canvas");
   shoot(holder, c, w, h, () => {
-    studioCam.position.set(mid.x, mid.y, mid.z + size.z / 2 * (k === "grom" ? 0.4 : 1) + (Math.max((size.x * h) / w, size.y) * 0.56) / Math.tan(0.21));
+    studioCam.position.set(mid.x, mid.y, mid.z + size.z / 2 * (auto ? 0.4 : 1) + (Math.max((size.x * h) / w, size.y) * 0.56) / Math.tan(0.21));
     studioCam.lookAt(mid);
   });
   // Its body belongs to the one in the yard.
@@ -440,7 +450,8 @@ const opened = (road) => {
 };
 // i: where he comes out, back: he starts at the far end.
 // trial: only a try with things that are lent, nothing of it is kept.
-async function runRoad(i, road, { back = false, trial = null } = {}) {
+// tour: the road is free, he only rides the last stretch of it.
+async function runRoad(i, road, { back = false, trial = null, tour = false } = {}) {
   const veil = $("fade");
   away = paused = true;
   veil.firstElementChild.textContent = "Сквозь туман";
@@ -460,7 +471,7 @@ async function runRoad(i, road, { back = false, trial = null } = {}) {
   $("tip").textContent = "";
   document.body.classList.add("running");
   runner = createRunner({
-    R, s: trial ? {} : s, road, by, back, mild: ratio < 1.3, steady: !!s.steady,
+    R, s: trial ? {} : s, road, by, back, tour, mild: ratio < 1.3, steady: !!s.steady,
     car: by !== "grom" ? null : trial ? { hp: 100, kit: trial.kit || {}, look: { ...shape(s), rust: 0, flat: false, gone: false, crack: false, drop: false, dent: false, door: 0, worn: 0, bay: { v8: true }, kit: { ram: !!trial.kit?.ram, plates: !!trial.kit?.plates, spikes: !!trial.kit?.spikes, rack: !!trial.kit?.rack, lamps: !!trial.kit?.rack, pipes: !!trial.kit?.turbo } } } : { hp: s.grom.hp, kit: s.grom.kit, look: shape(s) },
     // What the car has lost is lost at once.
     onDent(hp) { if (trial) return; dents(s, hp); save(); },
@@ -484,7 +495,9 @@ async function runRoad(i, road, { back = false, trial = null } = {}) {
       document.body.classList.remove("running");
       last = performance.now();
       if (how === "again") return void runRoad(i, road, { back, trial });
+      if (done && tour) { away = paused = true; veil.firstElementChild.textContent = "В пути: " + ZONES[i].name; veil.className = "on"; return void setTimeout(() => arrive(i), 420); }
       if (done && !trial) { save(); return arrive(i); }
+      if (tour) delete s.due;
       // Back to where he started from. A trial leaves everything as it was.
       if (!trial && !s.zone) delete s.took;
       load(!trial);
@@ -497,6 +510,8 @@ async function runRoad(i, road, { back = false, trial = null } = {}) {
       changed(true);
     },
   });
+  // On a free road he is as good as there: also when the page is loaded again on the way.
+  if (tour) { s.due = i; save(); }
   away = false;
   last = performance.now();
   veil.className = "";
@@ -520,6 +535,9 @@ function travel(i) {
     pack(s);
   }
   if (road) return void runRoad(stop, road, { back });
+  // All of it is free. On the motorcycle or in the car he rides the last stretch, one tap takes him there at once.
+  const lap = !mate && !towed(s) && ["moto", "grom"].includes(s.cycle.out) && leg(s, s.zone, i);
+  if (lap) return void runRoad(i, lap.road, { back: lap.back, tour: true });
   const veil = $("fade"), text = (t) => (veil.firstElementChild.textContent = t);
   away = paused = true;
   text("В пути: " + ZONES[i].name);
@@ -1603,6 +1621,7 @@ const workshop = createWorkshop({
     if (o?.t === "carbay") return void (s.count["once:carbay"] || ((s.count["once:carbay"] = 1), speak("Места хватит. Осталось закатить сюда «Гром».")));
     if (what === "new") { if (!s.count["once:garage"]) { s.count["once:garage"] = 1; speak(built(s, "bike") ? "Теперь у велосипеда есть крыша. И у инструментов тоже." : "Крыша, верстак. Не хватает того, кто умеет чинить."); } return; }
     play("chapter");
+    if (o?.built.grade > 1) return banner(FOLK.mechanic.name + ": «Здесь и старый зверь оживёт»", "Гараж: уровень 3");
     banner(FOLK.mechanic.name + ": «Вот это мастерская. Неси железо»", "Гараж: уровень 2");
   },
 });
@@ -1653,7 +1672,7 @@ const cars = createCars({
 function garage(what) {
   const [cmd, k] = what.split(":"), was = runs(s), ok = cmd === "fit" ? fit(s, k) : cmd === "kit" ? hang(s, k) : cmd === "paint" ? paint(s, +k) : steelIt(s);
   if (!ok) return void play("full");
-  delete iconCache.grom;
+  repose();
   if (cmd !== "mend") gainXp(cmd === "paint" ? 10 : 35);
   arrange(s);
   const first = !was && runs(s), n = mounted(s);

@@ -1,7 +1,7 @@
 // Roads that have to be run, seen through the eyes of the hero: numbers, progress and rules.
 // Who waits in the fog is in crowd.js, the picture in fog.js. Everything here works without a screen.
-import { WILD, act, cells, dice, lay, scatter, widthAt } from "./crowd.js";
-import { alight, break8, bumped, plough, runOver } from "./ramming.js";
+import { WILD, act, cells, dice, lay, scatter, stroll, widthAt } from "./crowd.js";
+import { SOFT, alight, break8, bumped, plough, runOver } from "./ramming.js";
 
 // How a run on foot feels. Metres and seconds. side: how far he can go to each side of the middle, ease: until he is at full
 // speed sideways, brake: until he stands again. appear: a silhouette, clear: everything can be seen, heard: how far a
@@ -116,6 +116,18 @@ export const foesOf = (g) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1
 // If a dangerous one is on the way it has to be run: `back` tells from which end, `stop` where he comes out,
 // that is as far as nothing else is in the way. `free` counts the roads he has cleared and can simply walk.
 export function trip(s, a, b) {
+  const way = path(s, a, b), i = way.findIndex((l) => l.w), free = way.filter((l) => l.road && !l.w).length;
+  if (i < 0) return { road: null, back: false, stop: b, free };
+  let stop = way[i].to;
+  for (const l of way.slice(i + 1)) { if (l.w) break; stop = l.to; }
+  return { road: way[i].road, back: way[i].to === way[i].road.from, stop, free };
+}
+// The last road on the way there, and from which end he comes: that is the one he sees when all of them are free.
+export function leg(s, a, b) {
+  const l = path(s, a, b).at(-1);
+  return l ? { road: l.road, back: l.to === l.road.from } : null;
+}
+function path(s, a, b) {
   const roads = Object.values(ROADS).filter(isRun), links = roads.map((road) => ({ p: road.from, q: road.to, w: isClear(s, road) ? 0 : 1, road }));
   const best = new Map([[a, { n: 0, way: [] }]]), open = [a];
   while (open.length) {
@@ -128,11 +140,7 @@ export function trip(s, a, b) {
       open.push(to);
     }
   }
-  const way = best.get(b)?.way || [], i = way.findIndex((l) => l.w), free = way.filter((l) => l.road && !l.w).length;
-  if (i < 0) return { road: null, back: false, stop: b, free };
-  let stop = way[i].to;
-  for (const l of way.slice(i + 1)) { if (l.w) break; stop = l.to; }
-  return { road: way[i].road, back: way[i].to === way[i].road.from, stop, free };
+  return best.get(b)?.way || [];
 }
 
 // What the player has done on a road. Unknown or damaged entries are dropped. of: how many lived here when that was
@@ -183,7 +191,10 @@ export const opensWith = (road) => Object.values(ROADS).filter((r) => isRun(r) &
 // hp, max, armor: the hero as he is. rise: he gets up once after a deadly bite. quick: how fast he steps aside.
 // smooth: how well what he rides runs, see oiled() in cycle.js. aim: tells how sure a shot is, out of a hundred, for a distance as a part of what he can see. Without it every shot hits. rate: seconds
 // between two shots. calm: after so many seconds without a shot the next one always hits. noisy: how far a shot is heard.
-export function startRun(s, road, back = false, seed = 1, { by = "", knife = false, hp = 100, max = 100, armor = 0, rise = false, quick = 1, aim = null, rate = 0, calm = 0, noisy = 13, smooth = 1, car = null } = {}) {
+// tour: the road is free, and he rides the last stretch of it for the joy of it. Nothing can happen to him there: no tree stands
+// in his way, nobody gets hold of him, no blow counts. TOUR: so many seconds.
+export const TOUR = 12;
+export function startRun(s, road, back = false, seed = 1, { by = "", knife = false, hp = 100, max = 100, armor = 0, rise = false, quick = 1, aim = null, rate = 0, calm = 0, noisy = 13, smooth = 1, car = null, tour = false } = {}) {
   const feel = feelOf(road, by, car?.kit), rnd = dice(seed * 7919 + 13), living = left(s, road).reduce((a, b) => a + b, 0), share = living / total(road);
   const run = {
     id: "run" + seed, road: road.id, by, back, smooth, m: 0, x: 0, vx: 0, hp: Math.max(1, Math.min(max, hp)), max, armor, rise, quick, mercy: 0, balm: 0, slow: 0, t: 0, wait: 0, shots: 0, aim, rate: rate || RUN.rate, calm, noisy, last: -1e3, luck: dice(seed ^ 0x5bd1e995), knife: knife ? 1 : 0, held: null, killed: [], state: "run", free: false,
@@ -197,6 +208,11 @@ export function startRun(s, road, back = false, seed = 1, { by = "", knife = fal
   // feel: how it drives. boost: seconds of fire that are left, cool: until the next ones.
   run.feel = feel;
   if (feel.car) run.car = { hp: Math.max(1, car?.hp ?? 100), max: 100, kit: car?.kit || {}, boost: 0, cool: 0, row: 0, rowAt: -9 };
+  if (tour) {
+    const from = Math.max(0, road.length - feel.speed * TOUR);
+    Object.assign(run, { tour: true, from, m: from, living: 0, dense: 0, next: Infinity, wild: [], things: feel.car ? run.things.filter((o) => SOFT.includes(o.k) && o.z > from + 20) : [] });
+    stroll(run, road, feel, from);
+  }
   ahead(run, road, feel);
   return run;
 }
@@ -232,7 +248,7 @@ function drop(run, f) {
   f.fell = f.z;
   run.killed.push(f.id);
   // The last one of this road: nobody else has a heart for it. They all turn away.
-  if (run.killed.length >= run.living) run.free = true;
+  if (run.living && run.killed.length >= run.living) run.free = true;
 }
 // One step of the clock. input: dir -1, 0 or 1, shoot with the id of a zombie, stab while one of them
 // holds the hero, heal with what a bandage gives. Returns what happened.
@@ -367,7 +383,7 @@ function fall(run, out, f, feel) {
 }
 // He rides into somebody. A small one flies aside and stays there, a big one throws him. True when he is off.
 function ram(run, out, f, feel) {
-  const big = f.look === "heavy", n = Math.max(1, Math.round(feel.ram * (1 - run.armor / 200)));
+  const big = f.look === "heavy", n = run.tour ? 0 : Math.max(1, Math.round(feel.ram * (1 - run.armor / 200)));
   f.flung = Math.sign(f.x - run.x) || f.side;
   if (!big) { drop(run, f); run.rammed++; }
   // Whoever gets up again right now is not thrown twice.

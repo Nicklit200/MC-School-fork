@@ -285,8 +285,8 @@ export const farm = {
     });
     put("tank", 27.6, 3.4, 0.05); put("car", 24.4, 11.4, 0.5, { hex: 0x7f9a92, kind: "pickup", flat: true, bare: -1, tilt: 0.02 });
     // Its radiator stands before its nose: somebody has taken it out. «Гром» needs it, see grom.js.
-    put("part", 26.1, 14.6, 0.35, { part: "radiator", w: 0.9, d: 0.5 });
-    if (lies(W.state, "radiator")) for (const [k, x, z] of [["heavy", 27.4, 13.2], ["farmer", 24.6, 15.6], ["farmer", 27.6, 15.8], ["sprinter", 22.6, 14.2]]) W.foe(k, x, z, { guard: true });
+    put("part", 27.3, 12.8, 0.7, { part: "radiator", w: 0.9, d: 0.5 });
+    if (lies(W.state, "radiator")) for (const [k, x, z] of [["heavy", 28.6, 11.6], ["farmer", 25.4, 14.8], ["farmer", 28.4, 14.8], ["sprinter", 22.6, 14.2]]) W.foe(k, x, z, { guard: true });
      put("tires", 27, 8.6, 1); put("roundbale", 8.4, 9.2, 0.5); put("crates", 27.6, 6.3, 0.2); put("barrel", 28.4, 7.4, 0, { hex: 0x5a7a5a }); put("barrel", 20.4, 12.4, 0, { hex: 0xa8543c });
 
     // ---------- the tool shed ----------

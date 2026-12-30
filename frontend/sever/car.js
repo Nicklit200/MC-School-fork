@@ -621,6 +621,29 @@ const KITS = {
 export const ARMOUR = Object.keys(KITS);
 // A piece of it alone: for its picture in the window, and for the moment it is hung on.
 export const piece = (k) => { const h = new Heap({}); KITS[k](h); return h.mesh(); };
+// The same for a small picture, where a row of spikes alone says nothing: a wheel with them, a riveted plate with bars above it,
+// three pipes that spit fire.
+export function emblem(k) {
+  const h = new Heap({}), g = new T.Group();
+  if (k === "spikes") {
+    tyre(h, [0, 0, 0, 1], 0.26, { rust: 0 });
+    rim(h, 0, 0.26, 1);
+    h.add(rod(0.06, 0.3, 7, 0.003), 0xd4dadc, 0.6, [0.24, 0, 0], [0, 0, -E]);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * P * 2; h.add(rod(0.03, 0.17, 6, 0.002), 0xd4dadc, 0.6, [0.17, cos(a) * 0.27, sin(a) * 0.27], [0, 0, -E]); }
+  } else if (k === "plates") {
+    h.add(soft(0.05, 0.42, 0.86, 0.02), 0x7a8288, 0.35, [0, 0.21, 0]).add(soft(0.03, 0.34, 0.4, 0.015), 0x5c6468, 0.3, [0.035, 0.24, 0.12], [0.12, 0, 0]);
+    for (const y of [0.06, 0.36]) for (const z of [-0.36, -0.12, 0.12, 0.36]) h.add(new T.SphereGeometry(0.026, 8, 6), 0xd4dadc, 0.6, [0.035, y, z]);
+    for (const y of [0.46, 0.8]) h.add(soft(0.04, 0.04, 0.86, 0.012), 0x9aa2a8, 0.5, [0, y, 0]);
+    for (let i = 0; i < 7; i++) h.add(rod(0.017, 0.34, 6), 0xb8c0c4, 0.6, [0, 0.63, -0.39 + i * 0.13]);
+  } else if (k === "turbo") {
+    for (let i = 0; i < 3; i++) { const z = (i - 1) * 0.2; h.add(tube([[-0.3, 0, z], [-0.06, 0.05, z], [0.08, 0.24, z], [0.16, 0.44, z]], 0.066, 10), 0xd8d2c4, 0.8).add(new T.TorusGeometry(0.068, 0.014, 6, 14), 0x8a8478, 0.6, [0.162, 0.445, z], [0, E, 0.4 - E]); for (const [r, l, hex] of [[0.062, 0.3, 0xff6a1c], [0.036, 0.19, 0xffd65a]]) h.add(new T.ConeGeometry(r, l, 9), hex, 0, [0.162 + (l / 2) * 0.36, 0.445 + (l / 2) * 0.93, z + (hex & 1 ? 0 : 0.0)], [0, 0, -0.37]); }
+    h.add(soft(0.12, 0.14, 0.7, 0.03), 0x3a3f43, 0.3, [-0.32, 0, 0]);
+  } else for (const v of k === "rack" ? ["rack", "lamps"] : [k]) KITS[v](h);
+  h.mesh(g);
+  return g;
+}
+// The same body once more, for its picture in a window: what belongs to the rules stays with the one in the yard.
+export function twin(o) { const { userData } = o; o.userData = {}; const c = o.clone(false); o.userData = userData; for (const k of o.children) c.add(twin(k)); return c; }
 
 // ---------- the whole of it ----------
 // Where something hit the front wing on the side of the driver: the metal is pushed in and thrown into folds.
