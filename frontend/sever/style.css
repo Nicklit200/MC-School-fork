@@ -296,6 +296,9 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .pin span { color: var(--ink); white-space: nowrap; }
 .view-map h1 { font-size: 2em; }
 .pin small { color: var(--teal); }
+/* Somebody waits there. */
+.pin .who { position: absolute; left: 50%; top: -0.95em; margin-left: 0.5em; box-sizing: border-box; width: 1.6em; height: 1.6em; padding: 0.2em; font-size: 0.9em; border-radius: 50%; background: #0f2a22; border: 2px solid #7be08a; color: #7be08a; box-shadow: 0 1px 4px #000a; }
+.pin .who svg { position: static; display: block; width: 100%; height: 100%; }
 .pin.on i { outline: 3px solid var(--teal); outline-offset: 3px; }
 .pin:after { content: ""; position: absolute; inset: -14px; }
 /* Smoke over the wood: somebody is alive there. */

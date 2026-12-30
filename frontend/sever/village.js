@@ -67,22 +67,33 @@ function grow(s, v, times, list) {
 // ---------- the common pot ----------
 // need: units for one person and a whole day. parts: what goes in, each [what fits, which share of it]. good: how good it is.
 export const DISHES = {
-  soup: { name: "Похлёбка", note: "Один вид еды", need: 16, good: 3, parts: [[SOUPY, 1]] },
+  soup: { name: "Похлёбка", note: "Из того, что есть", need: 16, good: 3, parts: [[SOUPY, 1]] },
   dinner: { name: "Сытный обед", note: "Мясо или тушёнка и ещё один вид", need: 16, good: 3, parts: [[MEATY, 0.5], [SOUPY, 0.5]] },
   feast: { name: "Пир", note: "Три вида еды и сладкое", need: 30, good: 4, parts: [[SWEET, 0.2], [MEATY, 0.27], [[...SOUPY, ...FRUIT], 0.27], [[...SOUPY, ...FRUIT], 0.26]] },
 };
 const LACK = { [SWEET]: "сладкого", [MEATY]: "мяса или тушёнки" };
-// What would go into it for everybody who lives here now: list of [what, how many], or lack: what is missing, in words.
-// What was in the pot the last time comes last, so that every day tastes different as long as there is a choice.
+// What would go into it for everybody who lives here now: list of [what, how many], or lack: what is missing, in words and in
+// the same numbers as on the plate. What was in the pot the last time comes last, so that every day tastes different as long
+// as there is a choice.
 export function recipe(s, id) {
   const { need, parts } = DISHES[id], heads = Math.max(1, souls(s).length), all = larder(s).filter((o) => o.free), old = s.village?.late || [], list = [];
   for (const [fits, share] of parts) {
-    const units = heads * need * share, much = (k) => Math.max(1, Math.round(units / unitOf(k)));
-    const o = all.filter((v) => fits.includes(v.k) && !list.some(([k]) => k === v.k) && v.n >= much(v.k)).sort((a, b) => old.includes(a.k) - old.includes(b.k))[0];
-    if (!o) return { list: [], lack: LACK[fits] || (list.length ? "ещё одного вида еды" : "еды одного вида") };
-    list.push([o.k, much(o.k)]);
+    const units = heads * need * share, much = (k) => Math.max(1, Math.round(units / unitOf(k))), left = all.filter((v) => fits.includes(v.k) && v.units && !list.some(([k]) => k === v.k));
+    const o = left.filter((v) => v.units >= much(v.k) * unitOf(v.k)).sort((a, b) => old.includes(a.k) - old.includes(b.k))[0];
+    // No kind of food is enough for all of them alone: then there is a little of several in it.
+    const mix = o ? [[o.k, much(o.k)]] : blend(left, units);
+    if (!mix) return { list: [], lack: (LACK[fits] || (list.length ? "ещё другой еды" : "еды")) + ": есть " + left.reduce((a, v) => a + v.units, 0) + " из " + Math.ceil(units) };
+    list.push(...mix);
   }
   return { list, lack: "" };
+}
+// So much of everything that it is enough, as much of the one as of the other. Nothing if there is too little of all of it.
+function blend(all, units) {
+  const list = [...all].sort((a, b) => b.units - a.units).slice(0, 4).sort((a, b) => a.units - b.units), out = [];
+  if (list.reduce((a, o) => a + o.units, 0) < units) return null;
+  let rest = units;
+  list.forEach((o, i) => { const n = Math.min(o.units / unitOf(o.k), Math.ceil(rest / (list.length - i) / unitOf(o.k))); if (rest > 0 && n) { out.push([o.k, n]); rest -= n * unitOf(o.k); } });
+  return out;
 }
 // So many meals can be ready in it: two days of them.
 export const HOLDS = TIMES * 2;
@@ -260,7 +271,7 @@ export function advice(s) {
   if (st.tone && shut.length) add("unlock", "Снять замок с еды", "Закрыто: " + shut.map((o) => ITEMS[o.k].name.toLowerCase()).slice(0, 2).join(", "), "");
   if (st.tone) add("food", "Привезти еды", s.count["zone:4"] ? "Больше всего её на Тихой ферме и в городке" : "Дичь в Сосновом бору, консервы в ящиках", "");
   if (!pot) add("pot", "Построить общий котёл", "Горячее любят все, и еды уходит меньше", "craft:pot");
-  else if (!v.auto && v.pot.length < 2) add("cook", v.pot.length ? "Сварить ещё" : "Сварить обед", "Или включить «Готовить каждый день»", "pot");
+  else if (!v.auto && v.pot.length < 2 && Object.keys(DISHES).some((id) => !recipe(s, id).lack)) add("cook", v.pot.length ? "Сварить ещё" : "Сварить обед", "Или включить «Готовить каждый день»", "pot");
   const raw = people.find((k) => !housed(s, k));
   if (raw) add("house", "Дать " + (TASTE[raw]?.to || FOLK[raw].name) + " достроить дом", "Ещё пара минут, он строит сам", "");
   if (!st.tone && free.length === 1) add("mix", "Привезти другую еду", "Одно и то же три раза подряд надоедает", "");
@@ -277,7 +288,7 @@ export function advice(s) {
 // What they say over their heads. eats: the first one of them has moved in, hungry: nothing to eat for a day.
 export const WORDS = {
   eats: { gunsmith: "Паёк возьму с твоей полки. Лишнего не съем.", carpenter: "Поем с твоих полок, ладно? Я немного.", smelter: "Еду беру с полки. Печь без дров не горит.", mechanic: "Мотору бензин, а мне паёк. Возьму с полки." },
-  low: { gunsmith: "Припасов на пару дней.", carpenter: "Полки с едой пустеют.", smelter: "Еда кончается. Считал дважды.", mechanic: "Бак почти пустой. Я про еду." },
+  low: { gunsmith: "Припасов совсем мало.", carpenter: "Полки с едой пустеют.", smelter: "Еда кончается. Считал дважды.", mechanic: "Бак почти пустой. Я про еду." },
   hungry: { gunsmith: "Есть охота... Руки не слушаются.", carpenter: "Есть охота... Топор тяжёлый стал.", smelter: "Есть охота... Какая тут печь.", mechanic: "Есть охота... Мотор мой заглох." },
   soup: { gunsmith: "Горячее. Почти забыл, как это.", carpenter: "Ох, хорошо! Спасибо за котёл.", smelter: "Градусов восемьдесят. В самый раз.", mechanic: "Густая. Как хорошее масло." },
   dinner: { gunsmith: "Вот это паёк. Сытно.", carpenter: "Добавки можно?", smelter: "Мясо. Теперь до вечера хватит.", mechanic: "Полный бак! Хоть сейчас в гору." },

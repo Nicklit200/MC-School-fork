@@ -3,10 +3,12 @@ import { isTree } from "./data.js";
 
 // The picture of the hero from above, see animate() in game.js: is a place on the ground in it?
 const YAW = 0.62, COS = Math.cos(YAW), SIN = Math.sin(YAW), LENS = Math.tan(Math.PI / 12);
-export function inView(dx, dz, aspect) {
+export function inView(dx, dz, aspect, all = false) {
   const far = aspect < 1.6 ? 19.5 : 17, a = Math.atan2(0.8 * far - 0.7, 0.6 * far), v = 0.6 * far - (dx * SIN + dz * COS), u = dx * COS - dz * SIN;
-  return [0, 1.7].some((y) => { const h = 0.8 * far - y, deep = v * Math.cos(a) + h * Math.sin(a); return Math.abs(u) < deep * LENS * aspect * 1.06 && Math.abs(v * Math.sin(a) - h * Math.cos(a)) < deep * LENS * 1.08; });
+  return [0, 1.7][all ? "every" : "some"]((y) => { const h = 0.8 * far - y, deep = v * Math.cos(a) + h * Math.sin(a); return Math.abs(u) < deep * LENS * aspect * (all ? 1 : 1.06) && Math.abs(v * Math.sin(a) - h * Math.cos(a)) < deep * LENS * (all ? 1 : 1.08); });
 }
+// All of him, from his feet to his head.
+export const whole = (dx, dz, aspect) => inView(dx, dz, aspect, true);
 // Places from which n of them can come running: behind trees out of his picture, then anywhere out of it, and only if
 // there is nothing else behind a tree that he can see. Never near him, never in something, and with a way to him.
 // by: whom they come for, if that is not the hero himself.

@@ -4,7 +4,7 @@
 // What is remembered of it: met: he has said his name, way: they have been on their way together, both in s.count.
 // s.follow.yes: the hero has agreed, but they have not set out yet.
 import { FOLK } from "./data.js";
-import { NEAR } from "./bubble.js";
+import { NEAR, long } from "./bubble.js";
 import { pose } from "./models.js";
 import { lives, open, waits } from "./people.js";
 
@@ -22,7 +22,7 @@ const big = (t) => t[0].toUpperCase() + t.slice(1);
 export const many = (s) => Object.keys(FOLK).some((k) => lives(s, k));
 export const need = (s, k) => (many(s) ? "У нас поселение. " + big(FOLK[k].job) + " нам нужен." : "Строю поселение. " + big(FOLK[k].job) + " мне нужен.");
 // How long the first words, and those of the hero, can be read, in seconds. And what it is worth to have found him.
-export const FIRST = 2.2, ANSWER = 2, AGREED = 25;
+export const read = (text) => Math.min(2.8, long(text)), AGREED = 25;
 // So near nobody may be who has noticed the hero, or they fight first. STUCK: but nobody waits longer than that for one who
 // cannot get to them. LEFT: so far away the hero has said no without a word. ANEW: so far he has to go before he is asked again.
 // CLOSE: and so near he has to come then. PEACE: so many seconds nobody disturbs them, and not longer, or he could stand there for ever.
@@ -47,8 +47,9 @@ export function createInvite(g) {
     s.count["met:" + k] = 1;
     m.name = FOLK[k].name;
     // His first words are about what he has just done. If the page was gone in between, only his name is left of them.
-    bubble.say(m, g.scene() ? w.who : w.who.replace(/^.*?[.!?] /, ""), FIRST);
-    then(FIRST, () => plea(m, w.take));
+    const who = g.scene() ? w.who : w.who.replace(/^.*?[.!?] /, "");
+    bubble.say(m, who, read(who));
+    then(read(who), () => plea(m, w.take));
     g.changed();
   }
   function plea(m, text) {
@@ -68,8 +69,8 @@ export function createInvite(g) {
     s.follow.yes = 1;
     g.changed();
     if (been(k)) return off(m);
-    bubble.say(s, need(s, k), ANSWER - 0.1);
-    then(ANSWER, () => off(m));
+    bubble.say(s, need(s, k), read(need(s, k)) - 0.1);
+    then(read(need(s, k)), () => off(m));
   }
   // They set out at once, while his words can still be read.
   function off(m) {

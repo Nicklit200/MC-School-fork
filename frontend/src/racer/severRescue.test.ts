@@ -207,6 +207,14 @@ describe('Sever rescue in the game', () => {
       for (const q of [side ? { x: -Math.sign(ex) * (g.world.edge + 1), z: 0 } : { x: 0, z: -Math.sign(ez) * (g.world.edge + 1) }, { x: ex, z: ez }, out]) { Object.assign(s, q); run(0.1); expect(g.panel.mode).toBeFalsy() }
       Object.assign(s, at); Object.assign(m(), him); empty()
       Object.assign(s.follow, { wave: 0, left: 0 }); g.ally.go(m())
+      // The golden arrow at the edge of the picture leads there, also when the path lies far below it, behind the camera.
+      const goal = g.goal().at, dx = goal.x - s.x, dz = goal.z - s.z, YAW = 0.62
+      expect(Math.hypot(goal.x - ex, goal.z - ez), 'the path is his goal').toBeLessThan(7)
+      // The picture needs a moment to come after him.
+      for (let i = 0; i < 150; i++) g.animate(1 / 30)
+      const [px, py] = $('#waypoint').style.transform.match(/-?[\d.]+(?=px)/g)!.map(Number), right = dx * Math.cos(YAW) - dz * Math.sin(YAW), down = dx * Math.sin(YAW) + dz * Math.cos(YAW)
+      if (Math.abs(right) > 8) expect(Math.sign(px - innerWidth / 2), p + ' right ' + right.toFixed(0)).toBe(Math.sign(right))
+      if (Math.abs(down) > 8) expect(Math.sign(py - innerHeight / 2), p + ' down ' + down.toFixed(0)).toBe(Math.sign(down))
       // One stand after the other, each of them bigger, and none of them comes before the one before is over.
       const came: number[] = []
       let wave = 0

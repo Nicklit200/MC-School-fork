@@ -1,6 +1,6 @@
 // Whoever has been freed: he goes to the path by which they came in and fights beside the hero, with what is his own. Three
 // times somebody stands in their way, and they have to break through together. First the rules, then his life in the game.
-import { STEPS } from "./data.js";
+import { SPOT, STEPS } from "./data.js";
 import { maxHp } from "./inventory.js";
 import { heavy, reach } from "./blows.js";
 import { inView, lurk } from "./lurk.js";
@@ -21,6 +21,8 @@ export const PACKS = {
   far: [[[H, W, W], [R, R]], [[W, H, W, W], [H, R, R]], [[W, H, W, H], [R, R, W, R]]],
   // Machete, vest and a pistol full of shots: whoever has all that has to use it as well.
   late: [[[H, W, W, H], [R, R, R]], [[W, H, W, H, W], [H, R, R, R]], [[H, W, H, W, H, W], [R, R, H, R, R, H]]],
+  // On the way out of the farm, see spent().
+  tired: [[[W, W, W], [R]], [[W, H, W], [R, R]], [[W, H, W, W], [R, R]]],
   // Who has been out before finds only a few of them.
   again: [[[W, W], [R]], [[W, W, W], [R]]],
 };
@@ -30,7 +32,10 @@ export const PACKS = {
 export const THEN = 3.5, RUSH = 1.6, FURY = 1.75;
 // How often he steps out of the red circle of a heavy one: he has fought for his life before.
 export const DODGE = 0.7;
-export const packsOf = (s, again) => PACKS[again ? "again" : seasoned(s) ? "late" : s.zone > 1 ? "far" : "first"];
+// On the farm he has just held the combine for a minute and a half, and has little left in his hands: fewer come, and they
+// hit less hard.
+const spent = (s) => s.zone === SPOT.cab.zone;
+export const packsOf = (s, again) => PACKS[again ? "again" : spent(s) ? "tired" : seasoned(s) ? "late" : s.zone > 1 ? "far" : "first"];
 // After which part of the way they come. The last ones stand before the path itself: they come LAST metres from it.
 export const MARKS = { 3: [0.2, 0.47, 2], 2: [0.34, 2] }, LAST = 11.5;
 // How many have come already when somebody has got so far, for a game that was saved before there were any.
@@ -75,7 +80,7 @@ export function createAlly(g) {
   // How far on the hero is: 0 in the wood, 1 further away, 2 well armed. might: how much harder his companion strikes then,
   // weak: how much more of a blow he feels (on the first way out he is still weak: he has been in there for days), fury: how
   // much harder the others hit.
-  const GRADE = { might: [1, 1.35, 1.9], weak: [1.25, 1, 0.75], fury: [1, 1, 1.75] }, of = (what) => GRADE[what][seasoned(s) ? 2 : s.zone > 1 ? 1 : 0], free = () => { const f = s.follow; return !!f?.go && f.wave >= packsOf(s, f.again).length && !(f.left > 0); };
+  const GRADE = { might: [1, 1.35, 1.9], weak: [1.25, 1, 0.75], fury: [1, 1, 1.75] }, of = (what) => (what === "fury" && spent(s) ? 1.15 : GRADE[what][seasoned(s) ? 2 : s.zone > 1 ? 1 : 0]), free = () => { const f = s.follow; return !!f?.go && f.wave >= packsOf(s, f.again).length && !(f.left > 0); };
 
   // ---------- the stands ----------
   function enter(m, kinds, last, side) {
