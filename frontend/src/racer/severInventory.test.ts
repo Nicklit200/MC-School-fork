@@ -212,7 +212,7 @@ describe('Sever inventory', () => {
     expect(inv.progress(s, task)).toBe(0)
     s.roads = { bor: { dead: ['fence1', 'hay2', 'logs3'] } }
     expect(inv.progress(s, task)).toBe(3)
-    s.roads.bor.dead = ['fence', 'hay', 'logs', 'tower'].flatMap((g) => [1, 2, 3].map((i) => g + i))
+    s.roads = freed('bor')
     expect(inv.progress(s, task)).toBe(task.n)
     // Nobody is thrown back, nobody has to begin again, and nobody jumps over a task.
     const at = (step: number) => { const r = inv.restore(JSON.stringify({ ...inv.fresh(), story: 3, cleared: undefined, step }), null); expect([r.story, r.cleared]).toEqual([3, 1]); return key(r.step) ?? 'end' }
