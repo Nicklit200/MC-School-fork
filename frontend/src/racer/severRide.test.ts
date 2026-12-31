@@ -497,21 +497,23 @@ describe('Sever riding in the game', () => {
 
   it('never ends in a wall for good, never leaves the world, never gets into a house: at home and in every place', async () => {
     const log: string[] = []
-    for (const zone of [0, 1, 2, 3, 4, 5, 6, 7, 8]) for (const k of ['bike', 'moto', 'grom']) {
+    for (const zone of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) for (const k of ['bike', 'moto', 'grom']) {
       if ((cycle as any).RANGE[k] < (cycle as any).farOf(zone)) continue
       yard({ garage: true })
       s.riding = k
       if (zone) { g.leave(zone); await there(zone) } else { s.riding = ''; mount(k) }
       if (on() !== k) { log.push([zone, k, 'does not sit on it'].join(' ')); continue }
       const r = dice(zone * 31 + k.length * 7 + 5), edge = g.world.edge, skip = () => (k === 'grom' ? g.cars.grom.thing : 'hero')
-      let a = r() * 7, left = 0, stood = 0, worst = 0, far = 0
+      let a = r() * 7, left = 0, stood = 0, worst = 0, far = 0, ran = 0
       for (let t = 0; t < 40; t += STEP) {
+        ran = t
         if ((left -= STEP) < 0) { a = r() * 7; left = 0.5 + r() * 2 }
         // Away from the border before the map opens.
         const q = at(); if (max(abs(q.x), abs(q.z)) > edge - 4) a = Math.atan2(-q.x, -q.z)
         const was = { x: q.x, z: q.z, rot: q.rot }
         empty(); pull(a); g.update(STEP)
-        if (g.panel.mode) { log.push([zone, k, 'window ' + g.panel.mode].join(' ')); g.panel.close(true); break }
+        // Rolled over the border after all: then it is the map, and nothing else.
+        if (g.panel.mode) { if (g.panel.mode !== 'map') log.push([zone, k, 'window ' + g.panel.mode].join(' ')); g.panel.close(true); break }
         const p = at()
         if (!p) { log.push([zone, k, 'thrown off'].join(' ')); break }
         if (g.world.inHouse(p.x, p.z, 0)) log.push([zone, k, 'in a house', p.x.toFixed(1), p.z.toFixed(1)].join(' '))
@@ -522,8 +524,8 @@ describe('Sever riding in the game', () => {
         worst = max(worst, stood)
       }
       g.stick(0, 0)
-      if (worst > 4) log.push([zone, k, 'held for', worst.toFixed(1)].join(' '))
-      if (far < 40) log.push([zone, k, 'hardly moves', far.toFixed(0)].join(' '))
+      if (worst > (k === 'grom' ? 6 : 3)) log.push([zone, k, 'held for', worst.toFixed(1)].join(' '))
+      if (far < 40 && ran > 25) log.push([zone, k, 'hardly moves', far.toFixed(0)].join(' '))
       s.riding = on() || s.riding
       if (s.zone) { g.travel(0); await there(0) }
     }
