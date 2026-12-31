@@ -102,7 +102,7 @@ describe('Sever words before an outing', () => {
     // Where nobody waits in the fog the knife is of no use.
     expect(said(false)).toBe('Лечиться в пути будет нечем')
     s.gear.knife = inv.make('knife')
-    expect(said()).toMatch(/^Без оружия/)
+    expect(said()).toMatch(/^Огнестрела нет/)
     s.gear.gun = inv.make('pistol')
     s.gear.quick = inv.make('bandage', 5)
     expect(said()).toMatch(/^В руке пусто/)

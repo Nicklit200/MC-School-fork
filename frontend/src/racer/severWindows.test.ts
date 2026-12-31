@@ -484,7 +484,7 @@ describe('Sever packing before an outing', () => {
     expect([s.gear.knife, op('kit:make:knife').classList.contains('busy')]).toEqual([null, true])
     pass(3.1)
     expect([s.gear.knife, names(s.chest), op('kit:make:knife')]).toEqual([{ k: 'knife', n: 1 }, [], null])
-    expect(text('.lack')).toBe('Без оружия в тумане можно только уклоняться')
+    expect(text('.lack')).toBe('Огнестрела нет: в тумане только уклоняться')
   })
 
   it('fills every empty place with one button and puts on the better armour', () => {
@@ -595,7 +595,7 @@ describe('Sever packing before an outing', () => {
 
   it('says where he goes, how far, how dangerous it is, and lets him go or stay', () => {
     pack()
-    expect([text('.leave h1'), text('.leave h1 + p'), op('depart').textContent]).toEqual(['Сосновый борЛегко', expect.stringMatching(/^Пешком через туман, \d+ м$/), 'Бежать'])
+    expect([text('.leave h1'), text('.leave h1 + p'), op('depart').textContent]).toEqual(['Северный борЛегко', expect.stringMatching(/^Пешком через туман, \d+ м$/), 'Бежать'])
     // Back to the map, or out of the window: that is going nowhere.
     op('tomap').click()
     expect(g.panel.mode).toBe('map')

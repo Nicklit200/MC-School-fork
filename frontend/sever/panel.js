@@ -9,6 +9,7 @@ import * as pit from "./campfire.js";
 import { arrange, barnOf, many, most, room, stow, unload, used, where, wider } from "./stock.js";
 import { form, guest, heard, jobOf, lines, lives, met, nameOf, open as led } from "./people.js";
 import { plans } from "./plans.js";
+import { isWild, spotOf as pointOf } from "./atlas.js";
 import { createPack, route } from "./pack.js";
 import { PARTS, afar, rides as mounted } from "./cycle.js";
 import { WHOLE7, errand as object, heard as calledUp } from "./vault.js";
@@ -268,7 +269,7 @@ export function createPanel(g) {
     return true;
   }
   // Packing before an outing, see pack.js.
-  const kit = createPack({ g, s, root, art, btn, facts, tracked, render, trip: () => route(chart.trip(place, spot), place, s.zone, mounted(s, place)) });
+  const kit = createPack({ g, s, root, art, btn, facts, tracked, render, trip: () => ({ ...route(chart.trip(place, spot), place, s.zone, mounted(s, place)), wood: isWild(place) ? pointOf(spot)?.name : "" }) });
   function settings() {
     const bar = (k, label) => '<label class="slide">' + label + '<input type="range" min="0" max="1" step="0.05" value="' + s.sound[k] + '" data-volume="' + k + '" /></label>';
     return '<section class="plan narrow"><header>' + glyph("gear") + "<h2>Настройки</h2></header>" + bar("music", "Музыка и природа") + bar("sfx", "Звуки") +

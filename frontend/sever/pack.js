@@ -153,7 +153,7 @@ export function lacks(s, fog, engine, to = 0) {
   const { knife, gun, quick, weapon } = s.gear;
   if (s.hp < maxHp(s) / 2) return "Здоровья мало, сначала подлечитесь";
   if (fog && !knife) return "Без ножа захват отнимет здоровье";
-  if (fog && !gun) return "Без оружия в тумане можно только уклоняться";
+  if (fog && !gun) return "Огнестрела нет: в тумане только уклоняться";
   if (to === OBJECT && !armed(s, GOOD)) return "Туда лучше с дробовиком или автоматом";
   if (!quick) return "Лечиться в пути будет нечем";
   return weapon ? "" : "В руке пусто, вблизи драться нечем";
@@ -236,7 +236,7 @@ export function createPack({ g, s, root, art, btn, facts, tracked, render, trip 
     if (order.length !== free) order = [...bag.keys()].sort((a, b) => !bag[a] - !bag[b]);
     const cells = s.zone ? "" : '<div class="load"><p class="sum">' + glyph("pack") + "<b>" + (free - full) + "</b>место</p><div class=\"cells\">" + order.map((i) => slot("bag:" + i, bag[i])).join("") + "</div></div>";
     return '<section class="self' + (s.zone ? " outside" : "") + '" data-drop="' + (s.zone ? "gear" : "bag") + '"><div class="hands">' + big + '</div><div class="worn"><p class="sum">' + glyph("shield") + "<b>" + guard(s) + "%</b>защита</p>" + body + "</div>" + cells +
-      '<div class="leave"><h1>' + ZONES[to].name + '<small class="risk' + way.risk + '">' + way.word + "</small></h1>" + (up ? '<p class="walk">' + lineOf(s, way.goal) : "<p>" + way.how + (way.more ? "<span>" + way.more + "</span>" : "") + ", " + way.far + seat(way)) + (buffed(s) ? '<u>' + glyph(BUFFS[s.buff.k].icon) + lasts(s) + "</u>" : "") + "</p>" + '<p class="lack' + (lack ? "" : " ok") + '">' + (lack ? ALAS : glyph("check")) + (lack || "Всё нужное с вами") + "</p><footer>" + btn("tomap", glyph("map"), "square") +
+      '<div class="leave"><h1>' + ((to === way.goal && way.wood) || ZONES[to].name) + '<small class="risk' + way.risk + '">' + way.word + "</small></h1>" + (up ? '<p class="walk">' + lineOf(s, way.goal) : "<p>" + way.how + (way.more ? "<span>" + way.more + "</span>" : "") + ", " + way.far + seat(way)) + (buffed(s) ? '<u>' + glyph(BUFFS[s.buff.k].icon) + lasts(s) + "</u>" : "") + "</p>" + '<p class="lack' + (lack ? "" : " ok") + '">' + (lack ? ALAS : glyph("check")) + (lack || "Всё нужное с вами") + "</p><footer>" + btn("tomap", glyph("map"), "square") +
       (hurt ? '<button data-op="kit:heal" class="square health' + (s.hp < maxHp(s) / 2 ? " low" : "") + '" aria-label="Здоровье ' + Math.ceil(s.hp) + " из " + maxHp(s) + (cure ? ". Подлечиться" : "") + '"' + (cure ? "" : " disabled") + ">" + glyph("heart") + "<b>" + Math.ceil(s.hp) + "</b>" + (cure ? "<i>" + glyph("plus") + "</i>" : "") + "</button>" : "") +
       (more ? btn("kit:best", "Взять лучшее", "teal") : "") + btn("depart", up ? LEAD[up] : way.go, "gold wide") + "</footer></div></section>";
   }
