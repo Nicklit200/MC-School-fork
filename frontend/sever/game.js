@@ -90,6 +90,8 @@ try {
     anew = true;
   }
 } catch { /* Storage may be blocked. */ }
+// The game as it was before its yard became one house is kept once, in case something of it is missed. Without room there is no copy.
+try { const raw = localStorage.getItem(KEY); if (raw && !raw.includes('"estate":{') && !localStorage.getItem(KEY + ".yard")) localStorage.setItem(KEY + ".yard", raw); } catch { /* No room, or storage is blocked. */ }
 try { s = restore(localStorage.getItem(KEY), localStorage.getItem(OLD)); } catch { storage = false; s = fresh(); }
 // Who sits where: drawn once in every game, and written down with it.
 s.cast = draw(s);
@@ -855,7 +857,7 @@ function housed(k) {
   note(s, "housed");
   gainXp(60);
   play("chapter");
-  banner(FOLK[k].name + ", " + FOLK[k].job, "Новый житель");
+  banner(FOLK[k].name + ", " + FOLK[k].job, form(k, "Новый житель", "Новая жительница"));
   // What he has fought with is for the hero now, once.
   const [own] = FOLK[k].own, given = !s.count["own:" + k] && handOver(s, ...FOLK[k].own);
   s.count["own:" + k] = 1;
