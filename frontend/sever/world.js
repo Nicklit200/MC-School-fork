@@ -421,11 +421,22 @@ export function createWorld(scene, s, arrive) {
   const cell = (v) => Math.max(0, Math.min(N - 1, Math.floor((v + half) * 2))), pos = (i) => i / 2 - half + 0.25;
   // Gates are open for the hero only, so there are two grids. A third one, "any", knows none of the walls he put up.
   const bake = (who) => {
-    const grid = new Uint8Array(N * N);
-    if (place) for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) grid[z * N + x] = blocked(pos(x), pos(z), 0.3, who) ? 1 : 0;
-    else for (const o of [...objects, ...walls]) if ((o.hw || o.r) && !(who === "hero" && o.t === "gate") && !(who === "any" && FORT.includes(o.t))) for (const p of o.parts || [o]) stamp(grid, p);
+    const grid = place ? firm(who).slice() : new Uint8Array(N * N);
+    for (const o of place ? objects.filter((v) => !v.l) : [...objects, ...walls]) if ((o.hw || o.r) && !(who === "hero" && o.t === "gate") && !(who === "any" && FORT.includes(o.t))) for (const p of o.parts || [o]) stamp(grid, p);
     return grid;
   };
+  // Of a place the walls and everything that is drawn with it: asked cell by cell, that takes its time, so it is kept until a door
+  // or a car there has changed. What comes and goes, trees, boxes, the pieces of his fence, is stamped into a copy of it.
+  let solid = {};
+  function firm(who) {
+    const k = who === "hero" ? "hero" : "foe", now = (place.doors || []).map((d) => (d.free ? 1 : 0) + (d.lock ? 2 : 0)).join("");
+    if (solid[k]?.now !== now) {
+      const grid = new Uint8Array(N * N);
+      for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) if (place.hits(pos(x), pos(z), 0.3, k)) grid[z * N + x] = 1;
+      solid[k] = { now, grid };
+    }
+    return solid[k].grid;
+  }
   // Marks the cells where nobody fits beside a thing. The same as asking blocked() for every cell, only much quicker.
   function stamp(grid, o, m = 0.3) {
     const { x, z, r, size = 1, hw, hd } = o;
@@ -569,7 +580,7 @@ export function createWorld(scene, s, arrive) {
   return {
     cars, roll,
     // The ways around a car are looked at again, where it was and where it is.
-    parked(...at) { grids = {}; for (const p of at) routes[p.l || 0]?.forget(p, 3.4); },
+    parked(...at) { grids = {}; solid = {}; for (const p of at) routes[p.l || 0]?.forget(p, 3.4); },
     root, objects, walls, spawns, mood, wind, lodge, blocked, taps, meets, between, joined, openings, outside: () => Math.max(...areas().sizes), set, path: place ? (from, to, limit, who = "hero") => wayIn(from, to, who) : path, lead, chase, ends, centre, add, free, start: spots[0], edge, place, wear,
     // At home things come up again while he is there, but not before his eyes.
     sprout() {
@@ -588,7 +599,9 @@ export function createWorld(scene, s, arrive) {
     },
     // A piece of the fence stands again.
     post(b) { const o = add(b.t, b.x, b.z, b.rot, { built: b, ...looks(b) }); grids = {}; routes[0]?.forget(o, reachOf(o)); return o; },
-    changed() { grids = {}; for (const r of Object.values(routes)) r.forget(); },
+    // The cells nobody fits in, for the tests: the same as asking blocked() for every one of them.
+    grid: (who) => ({ cells: bake(who), N, at: pos }),
+    changed() { grids = {}; solid = {}; for (const r of Object.values(routes)) r.forget(); },
     // A new grade swaps the model, everything else stays. was: how full a shelf was before, what is new falls onto it.
     restyle(o, was) {
       // The big storehouse shows and hides what lies in it, and stays what it is.
