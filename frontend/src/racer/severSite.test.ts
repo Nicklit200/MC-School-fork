@@ -68,7 +68,7 @@ describe('Sever building site', () => {
 
   it('takes half of what is left when he has lent a hand, once, and his part of that when he goes away in the middle', () => {
     const whole = rich(), twice = rich()
-    for (const s of [whole, twice]) { site.begin(s, 'house'); pass(s, 100) }
+    for (const s of [whole, twice]) { site.begin(s, 'kitchen'); pass(s, 160) }
     expect([site.left(whole), site.mayHelp(whole)]).toEqual([200, true])
     expect([Math.round(site.lend(whole, 1)), Math.round(site.left(whole)), site.mayHelp(whole)]).toEqual([100, 100, false])
     // Nothing more to be had from it.
@@ -91,12 +91,12 @@ describe('Sever building site', () => {
   it('says how long in words that fit, and nothing is left of it after a new start of the page but what is true', () => {
     expect([4, 31, 49, 60, 89, 200, 1800].map(site.span)).toEqual(['5 с', '35 с', '50 с', '1 мин', '1 мин', '3 мин', '30 мин'])
     const s = rich()
-    expect(site.promise(s, 'house')).toBe('5 мин')
-    site.begin(s, 'house')
-    expect(site.begun(s)).toBe('Стройка на 5 мин')
-    pass(s, 60)
+    expect([site.promise(s, 'house'), site.promise(s, 'kitchen')]).toEqual(['2 мин', '6 мин'])
+    site.begin(s, 'kitchen')
+    expect(site.begun(s)).toBe('Стройка на 6 мин')
+    pass(s, 120)
     site.lend(s, 0.5)
-    expect([site.label(s), site.waits(s)]).toEqual(['Помочь строить: ещё 3 мин', 'Стройка: починенный дом, ещё 3 мин'])
+    expect([site.label(s), site.waits(s)]).toEqual(['Помочь строить: ещё 3 мин', 'Стройка: кухня, ещё 3 мин'])
     for (const id of IDS) for (let to = 1; to <= topOf(id); to++) for (const text of ['Стройка: ' + site.titleOf({ id, to }) + ', ещё 30 мин', site.told({ id, to }), 'Сначала достроим: ' + site.titleOf({ id, to })]) expect([text.length <= 48, /[\u2013\u2014]/.test(text)], text).toEqual([true, false])
     const open = (more: any) => (settleIn({ ...JSON.parse(JSON.stringify(s)), ...more }) as any).site
     expect(open({})).toEqual(s.site)
@@ -108,6 +108,6 @@ describe('Sever building site', () => {
     expect(open({ site: { ...s.site, at: Date.now() * 2 } }).at / Date.now()).toBeCloseTo(1, 3)
     expect(open({ site: { ...s.site, at: 'x' } }).at / Date.now()).toBeCloseTo(1, 3)
     for (const bad of [null, 5, {}, { id: 'moon', to: 1 }, { id: 'house', to: 3, t: 1 }, { id: 'house', to: 0 }]) expect(open({ site: bad }), JSON.stringify(bad)).toBeUndefined()
-    expect(open({ site: { id: 'house', to: 1, t: 'x', all: 7, hand: 9 } })).toEqual({ id: 'house', to: 1, t: 0, all: 300, hand: 1, at: expect.any(Number) })
+    expect(open({ site: { id: 'house', to: 1, t: 'x', all: 7, hand: 9 } })).toEqual({ id: 'house', to: 1, t: 0, all: 120, hand: 1, at: expect.any(Number) })
   })
 })
