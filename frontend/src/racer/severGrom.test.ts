@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { intoHouse } from './severHouse'
+// @ts-ignore: plain JS game module
+import { WINGS } from '../../sever/plot.js'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
@@ -78,9 +81,9 @@ describe('the repair of the car', () => {
 
   it('asks for its room, for the car in it, for the mechanic and for the third level, one after the other', () => {
     const s = put(game({ built: [], folk: {} }), all), why = () => grom.fitNo(s, 'pump')
-    expect(why()).toBe('Сначала постройте автобокс')
+    expect(why()).toBe('Сначала постройте гараж с воротами')
     s.built.push({ ...room, car: 0 })
-    expect(why()).toBe('Сначала закатите «Гром» в автобокс')
+    expect(why()).toBe('Сначала закатите «Гром» в гараж')
     s.built[0].car = 1
     expect(why()).toMatch(/^Нужен механик/)
     s.folk.mechanic = { x: 1, z: 1, t: 0 }
@@ -338,6 +341,8 @@ describe('«Гром» in the game', () => {
     s.bag.fill(null); s.chest = Array(60).fill(null); s.truck.fill(null)
     s.built.splice(0, 99, { t: 'garage', x: 12, z: 12, rot: 0, grade: 2 }, { t: 'carbay', x: -10, z: -5, rot: 0, car: 1 }, { t: 'moto', x: 8, z: 9, rot: 0, store: Array(30).fill(null) }, { t: 'bike', x: 8, z: 6, rot: 0, store: Array(15).fill(null) }, { t: 'box', x: 5, z: -9, rot: 0 }, { t: 'box', x: 7, z: -9, rot: 0 })
     s.cycle = { ...inv.fresh().cycle, had: { wheel: 0, chain: 0, bike: true }, parts: { frame: 0, gastank: 0, tyre: 0, block: 0, moto: true } }
+    // Garage and room of the car are the wing of the great house now.
+    intoHouse(s)
     g.load(true)
     empty()
   }, 60000)
@@ -353,7 +358,7 @@ describe('«Гром» in the game', () => {
     g.panel.close(true)
     // Through the wall of its room nobody works on it.
     const q = g.cars.grom
-    Object.assign(s, { x: q.x, z: -5 - 3.2 - 0.3 }); run(0.1)
+    Object.assign(s, { x: q.x, z: WINGS.garage[1] - 0.4 }); run(0.1)
     expect(g.cars.hand()?.what).toBeUndefined()
     const looks = new Set([g.cars.grom.model])
     for (const [i, k] of ['radiator', 'bigwheel', 'battery', 'gearbox', 'pump'].entries()) {

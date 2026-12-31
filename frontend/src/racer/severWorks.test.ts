@@ -17,6 +17,7 @@ vi.mock('three', async (load) => {
 })
 // @ts-ignore: three comes without types
 import { Group } from 'three'
+import { intoHouse } from './severHouse'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
@@ -28,13 +29,11 @@ import * as village from '../../sever/village.js'
 // @ts-ignore: plain JS game module
 import * as people from '../../sever/people.js'
 // @ts-ignore: plain JS game module
-import * as yard from '../../sever/yard.js'
-// @ts-ignore: plain JS game module
 import { PLAN, jobs, partsOf } from '../../sever/halls.js'
 // @ts-ignore: plain JS game module
 import { machine } from '../../sever/fittings.js'
 // @ts-ignore: plain JS game module
-import { EDGE, createWorld, footprint } from '../../sever/world.js'
+import { createWorld } from '../../sever/world.js'
 // @ts-ignore: plain JS game module
 import { BUILDS, FOLK, ITEMS, LEVELS, RECIPES, STANDS } from '../../sever/data.js'
 
@@ -123,59 +122,13 @@ describe('Sever settlement: the big buildings', () => {
     expect([inv.built(old, 'furnace').t, inv.levelOf(old, 'furnace'), inv.built(old, 'saw'), inv.enough(old, 'saw')]).toEqual(['furnace', 1, null, false])
   })
 
-  it('is put up where it fits, in the place of the old one, and is walked into however it is turned', () => {
-    const s = game({}, { built: [at('furnace', { x: -5, z: 13, grade: 1 })] }) as any, world = createWorld(new Group(), s, true)
-    expect(world.edge).toBeGreaterThan(EDGE + 3)
-    for (const t of BIG) lay(s, BUILDS[t].cost)
-    expect(yard.hindrance(world, s, { t: 'smeltery', x: 7, z: -8, rot: 0 })).toBe('Плавильню ставят под открытым небом')
-    expect(yard.lacks(game({}, { town: undefined }), 'barn')).toMatch(/посёлок/)
-    // The furnace is no hindrance for the smeltery, for all the others it is.
-    expect(yard.hindrance(world, s, { t: 'smithy', x: -5, z: 13.5, rot: 0 })).toMatch(/печь/)
-    const spot = { t: 'smeltery', x: -5, z: 13.5, rot: 0 }
-    expect(yard.hindrance(world, s, spot)).not.toMatch(/печь/)
-    for (const t of BIG) for (const rot of TURNS) {
-      const me = game({}, { built: [] }) as any, yardOf = createWorld(new Group(), me, true), q = yard.nearby(yardOf, me, { t, rot, turned: true }, -8, -10, 30)
-      expect(yard.hindrance(yardOf, me, { t, ...q }), t + rot).toBe('')
-      me.built.push({ t, ...q })
-      const w = createWorld(new Group(), me, true), o = w.objects.find((v: any) => v.t === t), out = { x: 2, z: 5 }
-      expect([o.parts.length, footprint(t, rot).hw > 2], t).toEqual([PLAN[t].solid.length, true])
-      for (const p of jobs(o)) expect([w.blocked(p.x, p.z, 0.27), w.joined(p, out, 'hero'), w.joined(p, out, 'foe')], t + rot + JSON.stringify(p)).toEqual([false, true, true])
-      // Its walls stop him, it has a floor, and its front stays free.
+  it('stands in its wing of the great house, and everybody gets to his work in it', () => {
+    for (const t of BIG) {
+      const me = intoHouse(game({}, { built: [at(t)], town: { at: 1 } })) as any, w = createWorld(new Group(), me, true), o = w.objects.find((v: any) => v.t === t), out = { x: 2, z: 5 }
+      expect([!!o, o.parts.length], t).toEqual([true, PLAN[t].solid.length])
+      for (const p of jobs(o)) expect([w.blocked(p.x, p.z, 0.22), w.joined(p, out, 'hero'), w.joined(p, out, 'foe')], t + JSON.stringify(p)).toEqual([false, true, true])
+      // What stands in it stops him.
       expect(w.blocked(partsOf(o)[0].x, partsOf(o)[0].z, 0.1), t).toBe(true)
-      expect([w.floor(o.x, o.z), w.hard(o.x, o.z)], t).toEqual([0.05, 2])
-    }
-  }, 60000)
-
-  it('takes down what it stands for: the whole price comes back, and not one thing gets lost', () => {
-    const r = dice(77), pick = <T,>(l: T[]) => l[Math.floor(r() * l.length)]
-    for (let n = 0; n < 24; n++) {
-      const things: Goods = {}
-      for (let i = 0; i < 30; i++) things[pick(Object.keys(ITEMS))] = 1 + Math.floor(r() * 30)
-      const grades = { furnace: n % 2, saw: (n >> 1) % 2, gunbench: n % 3 }, s = game(things, { built: [], prints: [1, 2, 3], home: { t: 'house', grade: 1 } }) as any, shelves = Array.from({ length: n % 6 }, () => pick(['smallbox', 'box', 'wardrobe']))
-      s.built.push(at('bench', { x: -14, z: -14 }), ...Object.entries(grades).map(([t, grade], i) => at(t, { x: -14 + i * 3, z: -17, grade })), ...shelves.map((t, i) => at(t, { x: 4 + i * 1.4, z: -6 })))
-      const t = pick(BIG), world = createWorld(new Group(), s, true), gone = s.built.filter((b: any) => BUILDS[t].instead.includes(b.t))
-      lay(s, BUILDS[t].cost)
-      const before: Goods = {}, sum = () => { const m: Goods = {}; for (const l of [s.chest, s.closet, s.bag]) for (const o of l) if (o) m[o.k] = (m[o.k] || 0) + o.n; return m }
-      Object.assign(before, sum())
-      // What they had cost, with every level.
-      const back: Goods = {}
-      for (const b of gone) { for (const [k, v] of Object.entries(BUILDS[b.t].cost) as [string, number][]) back[k] = (back[k] || 0) + v; for (const { cost } of (LEVELS[b.t] || []).slice(0, b.grade || 0)) for (const [k, v] of Object.entries(cost) as [string, number][]) back[k] = (back[k] || 0) + v }
-      const q = yard.nearby(world, s, { t, rot: 0 }, -6, 4), b = yard.build(world, s, { t, ...q })
-      expect(b, t).toBeTruthy()
-      const after = sum(), want = { ...before }
-      for (const [k, v] of Object.entries(BUILDS[t].cost) as [string, number][]) want[k] -= v
-      for (const [k, v] of Object.entries(back)) want[k] = (want[k] || 0) + v
-      for (const k of new Set([...Object.keys(want), ...Object.keys(after)])) expect(after[k] || 0, t + ' ' + k).toBe(want[k] || 0)
-      expect(yard.cameBack(b), t).toEqual(back)
-      // They are gone, from the game and from the yard, and for the story they have been built.
-      expect(s.built.some((v: any) => BUILDS[t].instead.includes(v.t)), t).toBe(false)
-      expect(world.objects.some((o: any) => o.built && BUILDS[t].instead.includes(o.t)), t).toBe(false)
-      for (const k of BUILDS[t].instead) expect(s.count['build:' + k] > 0, k).toBe(true)
-      // The third level of the gun bench is not lost.
-      if (t === 'smithy') expect(inv.levelOf(s, 'gunbench')).toBe(Math.max(2, (grades.gunbench || 0) + 1))
-      const v = again(s), saved: Goods = {}
-      for (const l of [v.chest, v.closet, v.bag]) for (const o of l) if (o) saved[o.k] = (saved[o.k] || 0) + o.n
-      expect(saved).toEqual(sum())
     }
   }, 60000)
 
