@@ -66,7 +66,7 @@ import { createOrders } from "./orders.js";
 import { isBig as isHouse } from "./halls.js";
 import { stir } from "./fittings.js";
 import * as works from "./works.js";
-import { ARRIVE, DOOR } from "./plot.js";
+import { ARRIVE, DOOR, RECOVER } from "./plot.js";
 import * as labor from "./labor.js";
 import { HIGH, createToil } from "./toil.js";
 import { createKinds, recruits } from "./kinds.js";
@@ -781,8 +781,9 @@ function reinforce(dt) {
   const { k, i } = reserve.shift();
   let x, z;
   if (!s.zone || s.raid === "horde") {
-    // From the border: the horde from one side, those who have heard the signal from all four in turn. Nobody begins inside the fence.
-    const [, nx, nz] = SIDES[s.raid === "horde" ? side() : i % 4], across = (Math.random() - 0.5) * 24;
+    // From the border: the horde from one side, those who have heard the signal from two opposite ones, every wave from the next two.
+    // Nobody begins inside the fence.
+    const [, nx, nz] = SIDES[s.raid === "horde" ? side() : (s.wave + (i % 2) * 2) % 4], across = (Math.random() - 0.5) * 24;
     [x, z] = nx ? [nx * (world.edge - 1.5), across] : [across, nz * (world.edge - 1.5)];
   } else { const a = i * 2.4 + s.wave; [x, z] = [s.x + Math.cos(a) * 14, s.z + Math.sin(a) * 14]; }
   const far = world.edge - 1.5;
@@ -1156,8 +1157,8 @@ function aimAt(range) {
 function improvise() {
   if (s.count["once:zipgun"] || s.gear.gun || spareGun(s) >= 0 || built(s, "gunbench")) return;
   s.count["once:zipgun"] = 1;
-  // Not under the card that tells him what he brought home.
-  setTimeout(() => speak("Соберу самопал: бревно, гвозди, болт, изолента."), document.querySelector(".brought") ? 7000 : 1200);
+  // Not under the card that tells him what he brought home, and not into his own words.
+  setTimeout(() => speak("Соберу самопал: бревно, гвозди, болт, изолента."), document.querySelector(".brought") || s.zone ? 7000 : 1200);
 }
 // The gun in his hand is used up. If another one is in the backpack, he takes that.
 // The gun that has just broken stays on its button for a moment: the next tap of his thumb is still meant for it, and not
@@ -1320,7 +1321,7 @@ function die(from) {
   // What is left of the loot lies on the shelves as well.
   const home = s.count["open:chest"] ? unload(s) : null;
   save();
-  panel.open("dialog", { title: "Вы потеряли сознание", text: "Причина: " + from + ". Кто-то дотащил вас до дома. Снаряжение цело, но половина припасов из рюкзака пропала." + (!home ? "" : home.lack.length ? " Склад полон, остальное осталось " + stayed(home.lack) + ". " + wider(s) + "." : " Что уцелело, уже на складе.") + (horde ? " Орда ушла, но стены остались побитыми." : lost ? " Сигнал прервался, передачу придётся начать заново." : "") + (left ? " " + left + form(mate?.k, " отбился и ждёт вас там, где вы его нашли.", " отбилась и ждёт вас там, где вы её нашли.") : ""), actions: [["Очнуться дома", () => { load(); [s.x, s.z] = [6, -7]; unstick(s); camAt.set(s.x, 0, s.z); banner("Дом", ZONES[0].name); }]] });
+  panel.open("dialog", { title: "Вы потеряли сознание", text: "Причина: " + from + ". Кто-то дотащил вас до дома. Снаряжение цело, но половина припасов из рюкзака пропала." + (!home ? "" : home.lack.length ? " Склад полон, остальное осталось " + stayed(home.lack) + ". " + wider(s) + "." : " Что уцелело, уже на складе.") + (horde ? " Орда ушла" + (battered() ? ", но забор побит." : ".") : lost ? " Сигнал прервался, передачу придётся начать заново." : "") + (left ? " " + left + form(mate?.k, " отбился и ждёт вас там, где вы его нашли.", " отбилась и ждёт вас там, где вы её нашли.") : ""), actions: [["Очнуться дома", () => { load(); [s.x, s.z] = RECOVER; unstick(s); camAt.set(s.x, 0, s.z); banner("Дом", ZONES[0].name); }]] });
 }
 function victory() {
   if (current(s)) quests();
@@ -1336,10 +1337,12 @@ function signal() {
   panel.open("dialog", { title: "Последний сеанс", text: "На сигнал сбегутся три волны заражённых. Проверьте оружие, бинты и воду. Уйти из дома до конца боя не получится.", actions: [["Начать передачу", () => { event("signal"); startRaid("signal"); }], ["Подготовиться", null]] });
 }
 
+// Is anything of the fence broken or damaged?
+const battered = () => s.ruins.some((v) => v.mod === "fence") || s.built.some((b) => isFort(b) && b.hp < fortHp(b, s));
 function siren() {
   if (s.wave) return say("Орда уже здесь. Держитесь!");
-  const forts = s.built.filter(isFort), weak = forts.filter((b) => b.hp < fortHp(b, s)).length, arms = [s.gear.gun, ...s.bag.slice(0, inv()), ...(knows(s) ? s.chest : [])].filter((o) => isGun(o?.k)), loads = arms.reduce((a, o) => a + o.w, 0);
-  panel.open("dialog", { title: "Орда " + (s.hordes + 1), text: "Три волны придут к дому и будут ломать стены. Стен: " + forts.length + (weak ? ", из них повреждено " + weak : "") + ". " + (loads ? "В вашем оружии " + shots(loads) : "Огнестрела у вас нет") + ". Бинтов: " + (count(s, "bandage") + (s.gear.quick?.n || 0)) + ". Уйти из дома до конца боя не получится.", actions: [["Созвать Орду", () => startRaid("horde")], ["Подготовиться", null]] });
+  const forts = s.built.filter(isFort), weak = forts.filter((b) => b.hp < fortHp(b, s)).length, gaps = s.ruins.filter((v) => v.mod === "fence").length, arms = [s.gear.gun, ...s.bag.slice(0, inv()), ...(knows(s) ? s.chest : [])].filter((o) => isGun(o?.k)), loads = arms.reduce((a, o) => a + o.w, 0);
+  panel.open("dialog", { title: "Орда " + (s.hordes + 1), text: "Три волны придут к дому" + (forts.length ? " и будут ломать забор. " + (battered() ? [gaps ? "Проломов: " + gaps : "", weak ? "повреждено секций: " + weak : ""].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase()) : "Он цел") : ", а забора нет") + ". " + (loads ? "В вашем оружии " + shots(loads) : "Огнестрела у вас нет") + ". Бинтов: " + (count(s, "bandage") + (s.gear.quick?.n || 0)) + ". Уйти из дома до конца боя не получится.", actions: [["Созвать Орду", () => startRaid("horde")], ["Подготовиться", null]] });
 }
 
 // Interacting. Boxes with loot count too, emptied ones and bare corpses do not.
@@ -1419,7 +1422,7 @@ function use(o, own) {
   if (o.t === "wreck") return void (job = { o, t: 0, long: 2.4, deep: true, sound: "scrap", loud: 3, word: "Обыскиваю велосипед", done: () => parts.strip(o) });
   if (o.leads) { s.track = o.leads; hudAt = 0; return speak(WORDS[o.leads].smell); }
   if (o.t === "mine") return panel.tell("Шахта", tale(s, panel.art));
-  if (o.t === "rig") return void (s.wave ? fail("Сначала отбейте атаку") : rigs.open(o.k));
+  if (o.t === "rig") { if (s.wave) return void fail("Сначала отбейте атаку"); bubble.quiet(s); return void rigs.open(o.k); }
   if (o.t === "fire") panel.open("fire");
   else if (o.t === "well") {
     if (cd > 0) return;
@@ -1860,7 +1863,7 @@ function place(t) {
   if (s.zone) return fail("Строить можно только дома");
   if (s.wave) return fail("Сначала отбейте атаку");
   if (hunted(10)) return fail("Сначала отбейтесь от зомби");
-  if (t && rig.has(t)) return rigs.open(t);
+  if (t && rig.has(t)) { bubble.quiet(s); return rigs.open(t); }
   base.open(partOf(t));
 }
 // The last thing is on, see rigview.js: it is his, and stands in its place. Seen and told is it when he has closed the picture.
@@ -1877,7 +1880,7 @@ function born(t) {
   // He stands beside it and looks at it.
   const at = [[-1.15, 0.2], [1.15, 0.2], [-1.15, -0.8], [1.15, -0.8], [0, 1.9]].map(([u, v]) => ({ x: o.x + u * Math.cos(o.rot) + v * Math.sin(o.rot), z: o.z + v * Math.cos(o.rot) - u * Math.sin(o.rot) })).find((q) => !world.blocked(q.x, q.z, 0.28, "hero"));
   if (at) { Object.assign(s, at); facing = Math.atan2(o.x - s.x, o.z - s.z); }
-  gainXp(t === "moto" ? 120 : 8);
+  gainXp(t === "moto" ? 120 : 40);
   workshop.assemble(o);
   setTimeout(() => t === "moto" ? resident("mechanic") ? bubble.say(resident("mechanic"), TALK.mechanic.last) : speak("Завёлся! Теперь и до фермы недалеко.") : say(BUILDS[t].name + (built(s, "garage") ? ": стоит в гараже" : ": стоит у дома")), 1300);
   changed();
@@ -2007,7 +2010,7 @@ const cars = createCars({
   puff: puffs.add,
   // His hand at the car in its room: he puts in what he has, or he sees what is still missing.
   // As long as it does not run he puts it together in its own picture, see rigview.js.
-  fix() { if (!runs(s)) return rigs.open("grom"); if (!chore(s).k) return panel.open("craft", { tab: "carbay", recipe: "grom" }); garage("mend"); },
+  fix() { if (!runs(s)) { bubble.quiet(s); return rigs.open("grom"); } if (!chore(s).k) return panel.open("craft", { tab: "carbay", recipe: "grom" }); garage("mend"); },
   // He sits in it and wants to go.
   drive() { if (s.wave) return say("Сначала отбейте атаку"); halt(); const to = goalZone(); panel.open("map", { place: s.zone ? 0 : isFar(to) ? to : Math.max(1, ZONES.findIndex((z, i) => isFar(i) && !lockOf(s, i))) }); },
   // Everybody can see how far the horn reaches, and who has heard it.
@@ -2140,7 +2143,8 @@ const table = createTable({ R, scene, s, play, say, gainXp, save, changed, nowhe
 const racks = createStands({ s, get world() { return world; }, free: () => unstick(s) });
 const rigs = createRig({
   R, scene, s, play, say, save, changed, resize, rest, resume() { paused = away; hudAt = 0; last = performance.now(); }, mild: () => ratio < 1.3, panel: () => panel, art: (k) => panel.art(k), garage: () => !!built(s, "garage"),
-  finish: assembled, born, left: (k) => k === "grom" && redress(), pin(id) { if (pins.toggle(s, id)) say(pins.said(pins.pinned(s).name)); play("click"); save(); },
+  // What he learns from it: a lot from every part of the car, for the last one see roars().
+  finish: assembled, born, learned: (k) => k === "grom" && !runs(s) && gainXp(35), left: (k) => k === "grom" && redress(), pin(id) { if (pins.toggle(s, id)) say(pins.said(pins.pinned(s).name)); play("click"); save(); },
   // The window in which this can be made: the bench, or the furnace for a bar of iron.
   workshop(p) { const t = madeAt(p), o = standing(t); if (o) panel.open("craft", { tab: o.t, recipe: p }); else fail("Сначала постройте: " + BUILDS[t].name.toLowerCase()); },
 });
@@ -2343,6 +2347,8 @@ function advanceAuto() {
     const d = dist(o) - (wanted.includes(o.t) ? 6 : 0) + (foes.some((e) => !e.spec.timid && !e.sleep && dist(e, o) < 5) ? 9 : 0) + (o.node?.tool ? 2 : 0);
     if (d < bd) { bd = d; best = o; }
   }
+  // Upstairs at home there is nothing for him to do: first down into the yard.
+  if (!best && !s.zone && s.l) return walkTo({ x: ARRIVE[0], z: ARRIVE[1], l: 0 });
   if (!best) { setAuto(false); return say(fits("log") ? "Рядом больше нечего собирать" : nowhere()); }
   walkTo(best, best);
 }
@@ -2875,7 +2881,7 @@ function toBike(why) {
 // What he has found goes on piece by piece. For nuts, tape and iron he does not walk to and fro, they wait until all of them are there.
 function toRig(k) {
   const { at, rare } = rig.RIG[k], home = { ...s, zone: 0, wave: 0 }, can = rig.ready(home, k).filter((p) => rare.includes(p) || rig.have(s, k, p) >= rig.rest(s, k)[p]), miss = rig.missing(s, k).map(([p]) => p);
-  if (!rig.stands(home, k)) return want(at, true);
+  if (!rig.stands(home, k)) { const w = want(at, true); return w.src === undefined ? w : spot(...w.src.split(":")); }
   // Out there only a rare thing in his backpack sends him home.
   if (s.zone ? can.some((p) => rare.includes(p) && s.bag.some((o) => o?.k === p)) : can.length) return s.zone ? { zone: 0, tip: "Есть деталь, несите её домой" } : { at: world.objects.find((o) => o.t === "rig" && o.k === k), tip: rig.label(s, k) + (rig.done(s, k) ? ": " + rig.progress(s, k) : "") };
   const p = (k === "moto" && nextPart(s)) || miss.find((q) => rare.includes(q));

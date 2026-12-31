@@ -110,6 +110,8 @@ export function rigged(s) {
     const fine = Object.fromEntries(list(k).map((p) => [p, Math.min(needs(k)[p], Math.max(0, Math.floor(+book[p]) || 0))]).filter(([, n]) => n > 0));
     // Without its frame nothing could hang there: what was on it lies at home again.
     if (Object.keys(fine).length && !fine[RIG[k].first]) { for (const [p, n] of Object.entries(fine)) s.chest.push({ k: p, n }); continue; }
+    // The last piece always makes it whole. A save in which everything is on and it still is not there gives one piece back.
+    if (list(k).every((p) => fine[p] >= needs(k)[p])) { const p = list(k).at(-1); s.chest.push({ k: p, n: 1 }); if (!--fine[p]) delete fine[p]; }
     if (Object.keys(fine).length) s.rig[k] = fine;
   }
   // Whoever stands in a pine wood at this moment finds the frame there as well, as if he had just come in.

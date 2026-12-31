@@ -183,6 +183,7 @@ export function createRig(g) {
       tray();
       bump(p);
       if (full(s, k)) { phase = "last"; g.finish(k); }
+      g.learned?.(k);
       g.save();
       kit.prepare?.();
       lot.forEach((q, i) => { q.in = true; q.job = { t: -i * (!little ? 0.34 : q.small ? STEP : STEP * 1.7), see: little && i > 0, way: "fly", u: 0, how: lot.length > 1 ? "" : q.how, from: null, tile: p, long: q.small ? 0.42 : 0.58, alone: 0, down: false }; dress(q); last = q; });

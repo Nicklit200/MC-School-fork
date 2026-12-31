@@ -116,7 +116,7 @@ export function createParts(g) {
         g.float("Пусто");
         g.play("drop");
         const n = (s.count["once:rust"] = (s.count["once:rust"] || 0) + 1);
-        if (n % 3 === 1) setTimeout(() => g.speak(SAYS.empty[Math.floor(n / 3) % SAYS.empty.length]), 500);
+        if (n % 3 === 1) setTimeout(() => g.speak(SAYS.empty[Math.floor(n / 3) % SAYS.empty.length]), 1500);
         return g.changed();
       }
       const had = s.bag.reduce((a, v) => a + (v?.k === k ? v.n : 0), 0);

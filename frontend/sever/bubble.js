@@ -196,6 +196,8 @@ export function createBubble(g) {
     // Is he asking, whether it can be seen now or not?
     asks: (who) => !!q && (!who || q.who === who),
     drop(who) { if (q && (!who || q.who === who)) drop(); },
+    // Only what this one is saying: he has turned to something else.
+    quiet(who) { const v = said.find((p) => p.who === who); if (v) { hush(v); v.who = null; } },
     // Somebody else was put into his place: a page that was loaded again, or the yard laid out anew.
     hush() { drop(); this.calm(); for (const v of said) { hush(v); v.who = null; } },
     // Can the question be seen, who is it that speaks to the hero, and does anybody say anything?

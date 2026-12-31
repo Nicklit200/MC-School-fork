@@ -30,7 +30,7 @@ const KINDS = {
   build: {
     ok: (s, k) => Object.hasOwn(BUILDS, k) && !partOf(k), name: (s, k) => BUILDS[k].name, art: (k) => k,
     // Bicycle and motorcycle are put together part by part: what is on the stand already is not looked for any more.
-    cost: (s, k) => (rig.has(k) ? rig.rest(s, k) : BUILDS[k].cost),
+    cost: (s, k) => (rig.has(k) ? rig.rest(s, k) : BUILDS[k].cost), on: (s, k, i) => (rig.has(k) ? rig.on(s, k, i) : 0),
     no: (s, k) => (BUILDS[k].who && !lives(s, BUILDS[k].who) ? lacking(BUILDS[k]) : ""), to: (s, k) => (rig.has(k) ? "к подставке" : TO[BUILDS[k].at] || "можно строить"),
     so: (s, k) => s.built.filter((b) => b.t === k).length, over: (s, k) => enough(s, k),
   },
@@ -40,7 +40,7 @@ const KINDS = {
     so: (s, k) => levelOf(s, k) + (s.site?.id === k ? 1 : 0), over: (s, k) => !next(s, k),
   },
   // The six parts the old car needs, and what can be hung on it.
-  car: { ok: (s, k) => k === "grom", name: () => "«Гром»", art: () => "grom", cost: (s) => rig.rest(s, "grom"), no: () => "", to: () => "в гараж", so: (s) => +!!runs(s), over: (s) => !!runs(s) },
+  car: { ok: (s, k) => k === "grom", name: () => "«Гром»", art: () => "grom", cost: (s) => rig.rest(s, "grom"), on: (s, k, i) => rig.on(s, "grom", i), no: () => "", to: () => "в гараж", so: (s) => +!!runs(s), over: (s) => !!runs(s) },
   kit: { ok: (s, k) => Object.hasOwn(KIT, k), name: (s, k) => KIT[k].name, art: (k) => "kit-" + k, cost: (s, k) => priceOf(s, k), no: () => "", to: () => "в гараж", so: (s, k) => +!!hung(s, k), over: (s, k) => !!hung(s, k) },
 };
 const split = (id) => { const i = id.indexOf(":"), q = id.slice(0, i); return [Object.hasOwn(KINDS, q) ? KINDS[q] : null, id.slice(i + 1)]; };
@@ -58,10 +58,11 @@ export function toggle(s, id) {
   s.pin = { id, so: q.so(s, k) };
   return true;
 }
-// What is pinned: { id, name, art, no, to, need: [[thing, has, needs]] }, what is missing first. Nothing if nothing is.
+// What is pinned: { id, name, art, no, to, need: [[thing, has, needs]] }, what is missing first. Nothing if nothing is. What already
+// sits on a vehicle counts as his, or the numbers would fall with every piece he puts on: 2/5 on the tile is 2/5 here.
 export function pinned(s) {
   if (!s.pin) return null;
-  const [q, k] = split(s.pin.id), need = Object.entries(q.cost(s, k)).map(([i, n]) => [i, owned(s, i), n]).sort((a, b) => (a[1] >= a[2]) - (b[1] >= b[2]));
+  const [q, k] = split(s.pin.id), need = Object.entries(q.cost(s, k)).map(([i, n]) => { const on = q.on?.(s, k, i) || 0; return [i, owned(s, i) + on, n + on]; }).sort((a, b) => (a[1] >= a[2]) - (b[1] >= b[2]));
   return { id: s.pin.id, name: q.name(s, k), art: q.art(k), no: q.no(s, k), to: q.to(s, k), need, lack: need.filter(([, has, n]) => has < n) };
 }
 // It has been made in the meantime: the pin comes off. Returns the name of what it was.

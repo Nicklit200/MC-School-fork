@@ -110,12 +110,17 @@ describe('Sever rig, the rules', () => {
     expect(cycle.lack(s)).toEqual(['chain', 'bikebar', 'bikeseat'])
   })
 
-  it('tells the pinned recipe only what is not on the stand yet, and counts nothing twice', () => {
+  it('tells the pinned recipe only what is not complete on the stand yet, and counts like the tiles do', () => {
     const s = game({ built: [BENCH], rig: { bike: { bikeframe: 1, wheel: 1, bolts: 2 } }, chest: [{ k: 'wheel', n: 1 }, { k: 'bolts', n: 1 }, ...Array(13).fill(null)] })
     expect(pins.toggle(s, 'build:bike')).toBe(true)
     const p = pins.pinned(s)
     expect(p.need.some(([k]: string[]) => k === 'bikeframe')).toBe(false)
-    expect(p.need.find(([k]: string[]) => k === 'wheel')).toEqual(['wheel', 1, 1])
+    // One wheel is on, the other one lies at home. Two nuts are on, one lies there, two are missing.
+    expect(p.need.find(([k]: string[]) => k === 'wheel')).toEqual(['wheel', 2, 2])
+    expect(p.need.find(([k]: string[]) => k === 'bolts')).toEqual(['bolts', 3, 5])
+    // Whatever he puts on, the number on his screen does not fall.
+    rig.put(s, 'bike', 'bolts')
+    expect(pins.pinned(s).need.find(([k]: string[]) => k === 'bolts')).toEqual(['bolts', 3, 5])
     expect(p.lack.map(([k, has, n]: [string, number, number]) => [k, n - has])).toEqual(expect.arrayContaining(rig.missing(s, 'bike')))
     expect(p.lack.length).toBe(rig.missing(s, 'bike').length)
     s.built.push(bike())

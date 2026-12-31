@@ -12,5 +12,6 @@ const metal = (turn, lean, draw) => () => ({ mesh(at) { const g = new T.Group(),
 Object.assign(MORE, {
   frame: metal(P / 2 - 0.35, 0.1, MOTO.pieces[0].batch),
   bikeframe: show(P / 2 - 0.3, 0.12, of("bikeframe").draw), wheel: show(P / 2 - 0.5, 0.1, of("wheel").draw), bikebar: show(0.42, 0.34, of("bikebar").draw), bikeseat: show(P / 2 + 0.55, 0.3, of("bikeseat").draw),
-  pedals: show(P / 2 - 0.42, -0.2, ...of("pedals").halves), carrier: show(P / 2 + 0.7, 0.3, of("carrier").draw),
+  // Seen from the front and above, one up and one down: only like this are they pedals to everybody.
+  pedals: show(0.42, 0.62, ...of("pedals").halves), carrier: show(P / 2 + 0.7, 0.3, of("carrier").draw),
 });

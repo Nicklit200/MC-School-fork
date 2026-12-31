@@ -28,6 +28,9 @@
 #rig nav { position: absolute; left: var(--sl); right: var(--sr); bottom: calc(var(--sb) * 0.6 + 6px); display: flex; justify-content: center; gap: 5px; }
 #rig nav button { position: relative; flex: none; width: var(--tile); height: calc(var(--tile) + 8px); padding: 2px 0 0; display: grid; justify-items: center; align-content: start; background: #17100cc4; border: 1px solid #ffffff14; border-radius: 4px; color: #a99c88; transition: background 0.2s, border-color 0.2s; }
 #rig nav .art { width: calc(var(--tile) - 6px); height: calc(var(--tile) - 12px); filter: brightness(0.42) saturate(0.35); transition: filter 0.25s; }
+/* A little light behind each thing: black iron on black is seen by nobody. */
+#rig nav button::before { content: ""; position: absolute; left: 0; right: 0; top: 0; bottom: 16px; pointer-events: none; background: radial-gradient(circle at 50% 50%, #ffe9c638, transparent 66%); }
+#rig nav .art { position: relative; }
 #rig nav b { display: block; height: 16px; font-size: 13px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
 #rig nav b svg { width: 15px; height: 15px; color: #8fd06a; }
 #rig nav u { position: absolute; right: -3px; top: -6px; min-width: 20px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: #e0a62a; color: #1d1206; font-size: 12px; line-height: 17px; font-weight: 600; text-decoration: none; text-align: center; }

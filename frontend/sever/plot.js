@@ -62,6 +62,8 @@ export const BAGS = Object.fromEntries(Object.keys(CHAMBERS).map((k, i) => { con
 
 // Into this corner of the hall whoever has no chamber yet runs when the horde comes.
 export const SHELTER = [-2.6, -9.2];
+// Here in the hall he comes to himself after a fall.
+export const RECOVER = [-2.6, -8.6];
 
 // What he brings home for the garden stands here, one after the other.
 export const GARDEN = [[-2.2, 11.6, 0.3], [3.1, 15.6, -0.4], [-2.1, 16.2, 0.4], [3.2, 9.4, -0.5], [6.4, 1.2, -0.3], [-5.4, -2.6, 0.3], [-9.2, 9.6, 0.6], [11.6, 6, -0.6]];
