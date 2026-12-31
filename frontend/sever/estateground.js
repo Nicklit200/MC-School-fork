@@ -98,7 +98,8 @@ function court(c) {
   if (st.house > 1) for (const [x0, x1] of [[-3.9, -0.9], [2, 4.9]]) for (let x = x0 + 0.35; x < x1; x += 0.5) b.at(x, -1.32 + wob(0.1)).on({ vary: 0.2 }, () => (rand() < 0.55 ? b.plant("bloom", pick(BLOOM), 0, 0, 0.55, 0.5, rand() * 3, 2, 0.3) : b.tuft("clump", pick([0x7aa050, 0x90b868]), 0, 0.18, 0, 0.5, 0.42, 2, 0.12)));
   if (stage > 3) {
     W.hedge(-1.05, 7, -1.05, 11.6, { h: 0.55, w: 0.5 }); W.hedge(2.05, 7, 2.05, 9.8, { h: 0.55, w: 0.5 }); W.hedge(-1.05, 13.1, -1.05, 17, { h: 0.55, w: 0.5 }); W.hedge(2.05, 12.2, 2.05, 15.6, { h: 0.55, w: 0.5 });
-    if (st.garage) W.hedge(12, 9, 12, 16.6, { h: 0.7, w: 0.55 });
+    // As long as his old car lies where he has found it the hedge begins behind it.
+    if (st.garage) W.hedge(12, W.state.built?.some((b) => b.t === "carbay" && b.car) ? 9 : 15.1, 12, 16.6, { h: 0.7, w: 0.55 });
   }
   // Tubs with flowers left and right of the door, a bench in the sun.
   if (stage > 2) for (const [x, z] of [[-1.05, -0.9], [2.05, -0.9]]) { b.at(x, z).lathe("claytile", 0xd89a78, [[0.24, 0], [0.34, 0.42], [0.37, 0.44], [0.33, 0.44], [0.3, 0.36], [0, 0.36]], 0, 0, 0, 12); for (let i = 0; i < 5; i++) b.plant("bloom", pick(BLOOM), wob(0.3), wob(0.3), 0.42, 0.42, rand() * 3, 2, 0.3, 0.4); W.solids.push({ x, z, hw: 0.32, hd: 0.32, turn: 0 }); }

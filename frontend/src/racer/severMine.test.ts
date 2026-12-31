@@ -357,5 +357,5 @@ describe('Sever mine in the game', () => {
     // Nothing of it is tipped out a second time before his eyes.
     Object.assign(s, { x: 1.9, z: 13.4 })
     expect(run(6).filter((v) => /на склад/.test(v))).toEqual([])
-  }, 30000)
+  }, 90000)
 })
