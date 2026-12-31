@@ -3112,11 +3112,11 @@ function radar() {
     for (const { door: d } of locks) if (!d.free && d.l === L && (!d.a || !d.b || d.a.open || d.b.open)) { const [x, y] = spot(d); stamp(x, y, "locked", 26, d.lock === "saw" ? "#ff7a5a" : circuit.hue[d.lock] || null); }
     for (const f of big.finds) if (f.l === L && !f.empty && (!f.R || f.R.open) && f.kind.prize) { const [x, y] = spot(f); stamp(x, y, "crate", 26); }
   }
-  // Whoever waits for him stays on the rim while he is far away.
+  // Whoever waits for him stays on the rim while he is far away, and so does what he rides: the old car as well.
   const pinned = ([x, y]) => { const q = Math.min(1, 128 / Math.max(1, Math.hypot(x - 150, y - 150))); return [150 + (x - 150) * q, 150 + (y - 150) * q]; };
   if (!L) for (const o of world.objects) {
     // Whoever stands at his open door is seen. Who is still behind it nobody knows.
-    const k = KIND[o.t] || (o.who && o.open && !o.hid ? "friend" : ""), [x, y] = o.who && !o.empty ? pinned(spot(o)) : spot(o);
+    const k = KIND[o.t] || (o.who && o.open && !o.hid ? "friend" : ""), [x, y] = (o.who && !o.empty) || (["truck", "bike", "moto"].includes(o.t) && (!s.zone || o.built)) ? pinned(spot(o)) : spot(o);
     if (k && !(o.empty && (o.who || o.t === "wreck" || o.piece))) stamp(x, y, k, isTree(k) ? 27 : k === "crate" ? 34 : 30, o.t === "cache" ? "#ff6a4a" : o.t === "pickup" ? "#b9c4c8" : null);
     else if (o.t === "container") { c.fillStyle = "#8296a0a0"; c.fillRect(x - 11, y - 11, 22, 22); }
   }
