@@ -365,6 +365,7 @@ describe('Sever map: under a finger', () => {
   })
 
   it('leaves nothing behind when it closes, and draws only when something moves', async () => {
+    // @ts-ignore: no types for it
     const T: any = await import('three'), kinds: [string, any][] = [['geometry', T.BufferGeometry], ['material', T.Material], ['texture', T.Texture]], made: Record<string, number> = {}
     for (const [k, F] of kinds) { const real = F.prototype.dispose; made[k] = 0; vi.spyOn(F.prototype, 'dispose').mockImplementation(function (this: any) { gone.push(k); return real.call(this) }) }
     let n = 0
