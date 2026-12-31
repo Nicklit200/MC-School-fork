@@ -24,6 +24,8 @@ export const ROOMS = {
   ward1: { zone: 6, door: "0:-60:-46", room: "Палата № 1", lock: "latch" },
   ward4: { zone: 6, door: "1:-60:-46", room: "Палата № 4", lock: "latch" },
   children: { zone: 6, door: "0:6:-46", room: "Детская палата", lock: "latch" },
+  lounge: { zone: 12, door: "0:86:-114", room: "Зал для важных гостей", lock: "bar" },
+  guardroom: { zone: 12, door: "0:-117:60", room: "Караульная", lock: "latch" },
   doctor: { zone: 6, door: "0:20:-46", room: "Кабинет врача", lock: "latch" },
 };
 export const roomsIn = (zone) => Object.keys(ROOMS).filter((k) => ROOMS[k].zone === zone);

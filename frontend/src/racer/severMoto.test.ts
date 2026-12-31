@@ -318,12 +318,12 @@ describe('Sever ride on the motorcycle', () => {
   const steps = (run: any, sec: number, input: any = {}) => { const log: any[] = []; for (let t = 0; t < sec && run.state === 'run'; t += RUN.step) log.push(...stepRun(run, input)); return log }
 
   it('is chosen by what he rides, not by the road, and leaves the others as they are', () => {
-    expect([feelOf(farm), feelOf(farm, 'moto'), feelOf(farm, 'bike'), feelOf(ROADS.air)]).toEqual([MOTO, MOTO, RIDE, MOTO])
+    expect([feelOf(farm), feelOf(farm, 'moto'), feelOf(farm, 'bike'), feelOf(ROADS.air)]).toEqual([MOTO, MOTO, RIDE, CAR])
     // A road for his feet as well: he sits on what he sits on. Only when nobody says it the road has what it was made for.
     expect([feelOf(bor), feelOf(bor, 'foot'), feelOf(bor, 'bike'), feelOf(bor, 'moto'), feelOf(bor, 'grom'), feelOf(farm, 'foot')]).toEqual([RUN, RUN, RIDE, MOTO, CAR, RUN])
     expect([MOTO.speed, MOTO.ram, MOTO.fall, MOTO.down]).toEqual([17, 6, 25, 2])
-    // The road to the airfield is known, belongs to the motorcycle and stays closed for now.
-    expect([ROADS.air.by, isRun(ROADS.air)]).toEqual(['moto', false])
+    // The road to the airfield is one for the car.
+    expect([ROADS.air.by, isRun(ROADS.air)]).toEqual(['car', true])
     for (const road of [farm, depot, hospital, town]) { const sec = road.length / MOTO.speed; expect(sec, road.id).toBeGreaterThan(30); expect(sec, road.id).toBeLessThan(50) }
   })
 

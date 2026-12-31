@@ -33,6 +33,7 @@ const TEAMS = {
   1: [[W], [R], [W, W], [W, R]], 2: [[W, W], [R], [W, R], [H]],
   3: [[W, R], [H], [W, W, R], [R, R]], 9: [[W, R], [F, F], [H], [F, R]], 10: [[H], [W, R], [W, W, R], [H, R]], 11: [[X], [H, R], [C, C], [R, R, W]],
   4: [[F, F], [F, S], [F, F, F], [S]], 5: [[C, C], [C, S], [O], [C, C, S]], 6: [[P, P], [P, M], [P, P, P], [M]],
+  12: [["passenger", "passenger"], ["loader"], ["passenger", S], ["passenger", "passenger", "passenger"]],
 };
 const pick = (l, dice) => l[Math.min(l.length - 1, Math.floor(dice() * l.length))];
 // The doors that can be knocked at in this place. boxes: what stands there that has a door of its own.
@@ -124,7 +125,7 @@ const PRIZE = {
   middle: [["pistol", 0.4, 0.7], ["fuel"], ["battery"], ["motor"], ["spring"], ["shotgun", 0.2, 0.4]],
   far: [["shotgun", 0.4, 0.7], ["rifle", 0.3, 0.6], ["motor"], ["disc"], ["fuel"], ["helmet"], ["receiver"], ["smg", 0.15, 0.3]],
 };
-const ringOf = (zone) => (zone < 3 ? "near" : [4, 5, 6, 11].includes(zone) ? "far" : "middle");
+const ringOf = (zone) => (zone < 3 ? "near" : [4, 5, 6, 11, 12].includes(zone) ? "far" : "middle");
 // [[thing, how many, how much is left of it]]. make(k, part) is up to the caller: only he knows how things look in a box.
 export function bag(zone, dice = Math.random) {
   const ring = ringOf(zone), list = { near: NEAR, middle: MIDDLE, far: FAR }[ring].filter((v) => dice() < v[3]).slice(0, 8).map(([k, a, b]) => [k, a + Math.floor(dice() * (b - a + 1))]);

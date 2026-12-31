@@ -2,7 +2,7 @@
 // clay, see clay.js. It is made anew every time the map opens and thrown away when it closes. Nothing here needs a screen
 // except the picture of the ground, that is painted on a canvas. How it is lit and moved is in mapview.js.
 import { FIRE, GATES, SHEDS, WELL, WINGS, WRECK, YARD as YARD_ } from "./plot.js";
-import { AIRFIELD, RINGS, SITES, SPOTS, WAYS, spotOf } from "./atlas.js";
+import { RINGS, SITES, SPOTS, WAYS, spotOf } from "./atlas.js";
 import { Clay, KIND } from "./clay.js";
 import { apart, rand } from "./dice.js";
 
@@ -37,7 +37,7 @@ export const lengths = (line) => { let l = 0; return line.map((p, i) => (l += i 
 // Hills: where, how high, how wide.
 const PEAKS = [[47.6, -24.4, 7, 4.9], [52.6, -22, 3.4, 4], [57, -30, 5, 8], [40, -37, 5, 9], [62, -52, 13, 15], [30, -78, 15, 17], [2, -70, 11, 16], [-30, -66, 13, 15], [-62, -58, 14, 17], [-78, -30, 10, 14], [-86, 2, 9, 15], [-70, 34, 8, 14], [-52, 58, 7, 14], [88, -14, 9, 13], [92, 46, 8, 15], [84, 78, 9, 17], [40, 72, 5, 13], [-40, 86, 8, 17], [-13, -46, 4, 8], [-27, 4, 2.6, 7], [31, 1, 2.2, 5], [-8, 44, 2.4, 7], [-58, -8, 5, 10], [6, 27, 1.7, 5]];
 // Ground that somebody has made level: where, how wide, how high. The first ones are the places themselves.
-const FLATS = [[0, 0, 8.6, 0.55], [SITES[3][0], SITES[3][1], 8.6, 0.6], [SITES[4][0], SITES[4][1], 9.6, 0.6], [SITES[5][0], SITES[5][1], 9.4, 0.7], [SITES[6][0], SITES[6][1], 8.4, 0.6], [SITES[7][0] - 0.4, SITES[7][1] + 4.6, 4.4, 0.8], [SITES[8][0], SITES[8][1], 10.4, 0.5], [AIRFIELD[0], AIRFIELD[1], 11, 0.5],
+const FLATS = [[0, 0, 8.6, 0.55], [SITES[3][0], SITES[3][1], 8.6, 0.6], [SITES[4][0], SITES[4][1], 9.6, 0.6], [SITES[5][0], SITES[5][1], 9.4, 0.7], [SITES[6][0], SITES[6][1], 8.4, 0.6], [SITES[7][0] - 0.4, SITES[7][1] + 4.6, 4.4, 0.8], [SITES[8][0], SITES[8][1], 10.4, 0.5], [SITES[12][0], SITES[12][1], 11, 0.5],
   ...SPOTS.map(({ zone, at }) => [at[0], at[1], { 1: 3, 2: 5.2, 9: 4, 10: 6, 11: 4 }[zone], { 1: 0.7, 2: 0.7, 9: 0.8, 10: 0.7, 11: 0.4 }[zone]])];
 const [MINE1, MINE2, DEEP] = ["mine1", "mine2", "deep1"].map((id) => spotOf(id).at);
 // An open pit goes down in steps.
@@ -449,7 +449,7 @@ function city({ m, stand, keep }) {
   const HUE = [0xb8b4a8, 0x3f6a80, 0x9a3a30, 0x54605a, 0xd0a040, 0x7a8288]; for (let i = 0; i < 15; i++) { if (i % 5 === 3) continue; stand(x - 5.6 + (i % 8) * 1.45, z + 4.4 + (i > 7 ? 2.1 : 0), PI / 2 * (i % 7 ? 0 : 0.3), 0.78); car(m, HUE[i % 6]); }
 }
 function airfield({ m, stand, keep, ground }) {
-  const [x, z] = AIRFIELD, turn = -0.22, at = (u, v) => [x + u * cos(turn) + v * sin(turn), z + v * cos(turn) - u * sin(turn)];
+  const [x, z] = SITES[12], turn = -0.22, at = (u, v) => [x + u * cos(turn) + v * sin(turn), z + v * cos(turn) - u * sin(turn)];
   for (let u = -11; u <= 11; u += 2) { keep(...at(u, 1.6), 3); keep(...at(u * 0.7, -2.4), 3); }
   // The strip with its marks.
   const strip = (u, v, w, d, y, hex) => { const p = (a, b) => { const [c, e] = at(a, b); return [c, ground(c, e) + y, e]; }; m.at(0, 0, 0); const n = max(1, Math.round(w / 1.2)); for (let i = 0; i < n; i++) { const a = u - w / 2 + (w * i) / n, b = a + w / n; m.quad(p(a, v + d / 2), p(b, v + d / 2), p(b, v - d / 2), p(a, v - d / 2), hex); } };
@@ -571,7 +571,7 @@ export function paintGround(c, n, state = {}) {
   patch(...SITES[3], 10.6, 0x8c8a84, 1); patch(...SITES[3], 7, 0x9c988e, 0.9);
   patch(...SITES[4], 12, 0xa8a050, 1); patch(SITES[4][0] - 1, SITES[4][1] - 1, 5, 0xb09468, 1);
   patch(...SITES[5], 12.4, 0x9a9468, 1); patch(...SITES[6], 11, 0x9aa07c, 1); patch(SITES[6][0], SITES[6][1] + 2.6, 5.6, 0xa4a49c, 1); patch(SITES[7][0], SITES[7][1] + 3, 6.4, 0xa29c84, 1);
-  patch(...SITES[8], 15, 0x8e8c84, 1); patch(...SITES[8], 11, 0x8a8c8c, 1); patch(...AIRFIELD, 15, 0xa8a860, 1);
+  patch(...SITES[8], 15, 0x8e8c84, 1); patch(...SITES[8], 11, 0x8a8c8c, 1); patch(...SITES[12], 15, 0xa8a860, 1);
   // The banks of the river, sand first, then wet earth.
   c.lineCap = c.lineJoin = "round";
   const line = (list, w, colour, dash = []) => { c.strokeStyle = colour; c.lineWidth = w; c.setLineDash(dash); c.beginPath(); list.forEach(([x, z], i) => (i ? c.lineTo(x, z) : c.moveTo(x, z))); c.stroke(); c.setLineDash([]); };

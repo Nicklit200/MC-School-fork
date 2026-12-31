@@ -68,6 +68,10 @@ export const MOODS = [
   { sun: 0xffc8a8, power: 3.5, dir: [-10, 9.5, 8], sky: 0xa8c0e4, earth: 0x5c646c, fill: 3, fog: 0x1d2a34, near: 25, far: 45, grass: 0x84a08c, air: 0.6 },
   { sun: 0xe0d8d0, power: 3, dir: [-9, 11, 7.5], sky: 0xa8b8cc, earth: 0x545a54, fill: 2.7, fog: 0x1c2428, near: 24, far: 43, grass: 0x98a080, air: 0.55 },
   { sun: 0xffb274, power: 4.2, dir: [-8.5, 10.5, 5], sky: 0xb0b8dc, earth: 0x6c625c, fill: 2.6, fog: 0x2c2a34, near: 26, far: 46, grass: 0xa89c78, air: 0.85 },
+  // The woods and the deep mine have moods of their own, see wild.js.
+  null, null, null,
+  // The old airfield in the evening: the sun stands low, so everything throws a long shadow over the concrete.
+  { sun: 0xffac68, power: 5.2, dir: [-13.5, 7.2, 4.6], sky: 0xb0bae0, earth: 0x786a5c, fill: 2.5, fog: 0x342a2c, near: 27, far: 50, grass: 0xc8b67e, air: 0.85 },
 ];
 const RADIUS = { gnome: 0.24, flamingo: 0.24, owl: 0.28, tree: 0.36, birch: 0.3, oak: 0.5, maple: 0.4, fruit: 0.3, saw: 0.7, bike: 0.35, moto: 0.55, oldmoto: 0.8, v8stand: 0.7, wheelstand: 0.75, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, lead: 0.78, sulfur: 0.78, titan: 0.78, print: 0.3, friend: 0.3, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, cabinet: 0.5, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15, gift: 0.5 };
 const BOXES = { cab: [3.5, 1.4], cell: [2.7, 1.25], ...Object.fromEntries(Object.entries(CABINS).map(([t, q]) => [t, [q.hw, q.hd]])), mine: [1.4, 1.95], hut: [1.4, 1.2], camp: [1.4, 1.2], sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [0.98, 2.5], pickup: [0.9, 2.15], wardrobe: [0.88, 0.36], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], steelfence: [1, 0.15], fence: [1, 0.1], ...Object.fromEntries(Object.entries(BIG).map(([t, p]) => [t, p.half])),

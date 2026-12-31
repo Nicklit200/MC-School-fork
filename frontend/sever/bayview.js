@@ -1,10 +1,9 @@
 // What the window of the garage shows besides its recipes: the bigger box of the bicycle, the motorcycle with its five parts
-// and where each of them is found, and «Гром», see gromview.js. And the page of the old airfield.
+// and where each of them is found, and «Гром», see gromview.js.
 import { BUILDS, FROM, ITEMS, TRUNK } from "./data.js";
 import { built, count, levelOf, missing } from "./inventory.js";
 import { glyph } from "./icons.js";
 import { airway, canTrunk, hasTrunk, trunkNo } from "./bay.js";
-import { ROADS } from "./roads.js";
 import { able, one, plan as car } from "./gromview.js";
 import { farOf, filled, petrol } from "./cycle.js";
 import { PARTS, dead, done as fitted, runs } from "./grom.js";
@@ -41,11 +40,4 @@ export function beyond(s, z, place, why, foot) {
   // What only the car reaches: how it is built up is told in its own room, see gromview.js.
   const list = farOf(place) > 2 ? [[!!homed(s), "«Гром» в гараже"], [runs(s) && !dead(s), runs(s) ? "«Гром» на ходу" : "Детали «Грома»: " + fitted(s) + " из " + PARTS.length], [filled(s), "Две канистры бензина на дорогу"]] : [...airway(s), [petrol(s) > 0 || s.cycle?.tank === 1, "Канистра бензина на дорогу"]];
   return '<section class="plan"><small class="risk' + place + '">' + z.risk + "</small><h1>" + z.name + "</h1><p>" + z.info + '.</p><p class="trail">' + glyph("lock") + why + '</p><ul class="needs">' + list.map(([ok, text]) => '<li class="' + (ok ? "ok" : "") + '">' + glyph(ok ? "check" : "next") + text + "</li>").join("") + "</ul>" + foot + "</section>";
-}
-
-// The old airfield: what it takes to get there, with ticks for what is there already.
-export function airfield(s) {
-  const list = airway(s), all = list.every(([ok]) => ok);
-  return '<section class="plan"><small>Далеко</small><h1>' + ROADS.air.name + '</h1><p class="trail">' + glyph(all ? "check" : "lock") + (all ? "Всё для дороги есть" : "Нужен мотоцикл") + "</p><p>Пешком туда не дойти: дорога длинная, и бродят по ней большие стаи.</p>" +
-    '<ul class="needs">' + list.map(([ok, text]) => '<li class="' + (ok ? "ok" : "") + '">' + glyph(ok ? "check" : "next") + text + "</li>").join("") + '</ul><p class="note">Эта дорога откроется позже.</p></section>';
 }

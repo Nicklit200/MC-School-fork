@@ -360,7 +360,7 @@ export function survivor(s) {
   const body = gear.body?.k;
   return human({
     female: !!l.sex, skin: LOOKS.skin[l.skin], hairColor: LOOKS.tone[l.tone], hair: l.hair, beard: l.sex ? 0 : l.beard,
-    top: body === "jacket" ? 0x5a6142 : body === "vest" ? 0x4a5257 : body === "armor" ? 0x4b5648 : body === "titanarmor" ? 0x252d33 : body === "suit" ? 0x4e5c36 : 0xb9b4a4, trim: 0x8a7656, jacket: body === "jacket", vest: body === "vest", armor: body === "armor" ? 0x2e3833 : body === "suit" ? 0x56653a : 0, pouch: 0x4a5444, more: body === "titanarmor" ? titanium : null, bare: !body,
+    top: body === "jacket" ? 0x5a6142 : body === "flightjacket" ? 0x6b4126 : body === "vest" ? 0x4a5257 : body === "armor" ? 0x4b5648 : body === "titanarmor" ? 0x252d33 : body === "suit" ? 0x4e5c36 : 0xb9b4a4, trim: body === "flightjacket" ? 0xe4d2a4 : 0x8a7656, jacket: body === "jacket" || body === "flightjacket", vest: body === "vest", armor: body === "armor" ? 0x2e3833 : body === "suit" ? 0x56653a : 0, pouch: 0x4a5444, more: body === "titanarmor" ? titanium : null, bare: !body,
     pants: gear.legs?.k === "pads" ? 0x4a5240 : gear.legs ? 0x3d4e63 : 0x7e3b34, pads: gear.legs?.k === "pads", shorts: !gear.legs, boots: gear.feet?.k === "berets" ? 0x23221f : gear.feet ? 0x5e4028 : LOOKS.skin[l.skin],
     cap: gear.head?.k === "cap" ? 0x7d4231 : 0, capTrim: 0x9c5a40, helmet: gear.head?.k === "helmet" ? 0x4d5c46 : gear.head?.k === "visor" ? 0x2c3a46 : 0, more: gear.head?.k === "visor" || body === "suit" ? clad(gear, { ball, box, cyl, torus }) : null, pack: ["bigpack", "armypack"].includes(gear.back?.k) ? 2 : gear.back ? 1 : 0,
   });
@@ -454,11 +454,12 @@ function dead(kind, v) {
   return human({ ...base, top: pick([0x6a4a44, 0x4f5a4c, 0x5a5548, 0x475566, 0x74624c]) });
 }
 export function beast(kind) {
-  const deer = kind === "deer", g = new T.Group(), body = joint(g, 0, deer ? 0.95 : 0.62), fur = deer ? 0x8d5f3c : 0x5d5f62, pale = deer ? 0xcdb393 : 0x8f8f8c;
+  const deer = kind === "deer", g = new T.Group(), body = joint(g, 0, deer ? 0.95 : 0.62), black = kind === "hound", fur = deer ? 0x8d5f3c : black ? 0x1b1b20 : 0x5d5f62, pale = deer ? 0xcdb393 : black ? 0x5c3820 : 0x8f8f8c;
   const k = new Kit();
   k.add("plain", ball, fur, [0, 0, 0], deer ? [0.38, 0.45, 1.05] : [0.32, 0.38, 0.95]).add("plain", ball, fur, [0, 0.04, deer ? 0.3 : 0.26], deer ? [0.36, 0.47, 0.5] : [0.36, 0.44, 0.48]);
   k.add("plain", ball, pale, [0, -0.09, 0], deer ? [0.31, 0.34, 0.86] : [0.25, 0.28, 0.75]);
   k.add("plain", deer ? ball : cone, deer ? 0xe8dcc8 : fur, [0, deer ? 0.1 : 0.02, deer ? -0.53 : -0.62], deer ? [0.1, 0.17, 0.1] : [0.15, 0.55, 0.15], [deer ? 0.4 : -2, 0, 0]);
+  if (black) k.add("shiny", torus, 0xd8301c, [0, 0.09, 0.42], [0.3, 0.33, 0.5], [0.5, 0, 0]);
   k.mesh(body);
   const head = joint(body, 0, deer ? 0.13 : 0.1, deer ? 0.44 : 0.42), n = new Kit();
   if (deer) n.add("plain", capsule(0.09, 0.4), fur, [0, 0.2, 0.11], [1, 1, 1.15], [0.5, 0, 0]);
@@ -669,7 +670,7 @@ function planks(g, w, d, y, tint, n = Math.round(w / 0.4)) {
   }
 }
 // The wardrobe in the house. With something inside, one door stands open and the clothes can be seen.
-const CLOTH = { jacket: 0x6a7250, vest: 0x4a5257, armor: 0x34403a, titanarmor: 0x6fa9cc, jeans: 0x4c6382, pads: 0x3f4a44, boots: 0x744d30, berets: 0x2e2a26, cap: 0x7d4231, helmet: 0x55654c, visor: 0x2c3a46, suit: 0x56653a, pack: 0x6a6a44, bigpack: 0x55603c, armypack: 0x4a5438 };
+const CLOTH = { jacket: 0x6a7250, flightjacket: 0x6b4126, vest: 0x4a5257, armor: 0x34403a, titanarmor: 0x6fa9cc, jeans: 0x4c6382, pads: 0x3f4a44, boots: 0x744d30, berets: 0x2e2a26, cap: 0x7d4231, helmet: 0x55654c, visor: 0x2c3a46, suit: 0x56653a, pack: 0x6a6a44, bigpack: 0x55603c, armypack: 0x4a5438 };
 function closet(g, list) {
   const wood = 0x8a5f3e, dark = 0x3a2a1e, edge = 0x6f4a30, front = 0x9c7048, open = list.length > 0;
   for (const x of [-0.53, 0.53]) g.add("wood", box, wood, [x, 0.98, 0], [0.05, 1.96, 0.56]);
@@ -682,7 +683,7 @@ function closet(g, list) {
   door(-0.5, open ? 1.9 : 0);
   if (!open) return;
   g.add("shiny", cyl, 0xaab2b5, [0, 1.47, 0], [0.025, 1.02, 0.025], [0, 0, Math.PI / 2]);
-  const hung = list.filter((k) => ["jacket", "vest", "armor", "titanarmor", "suit"].includes(k)), low = list.filter((k) => ["jeans", "pads", "boots", "berets", "pack", "bigpack", "armypack"].includes(k)), high = list.filter((k) => ["cap", "helmet", "visor"].includes(k));
+  const hung = list.filter((k) => ["jacket", "flightjacket", "vest", "armor", "titanarmor", "suit"].includes(k)), low = list.filter((k) => ["jeans", "pads", "boots", "berets", "pack", "bigpack", "armypack"].includes(k)), high = list.filter((k) => ["cap", "helmet", "visor"].includes(k));
   hung.slice(0, 4).forEach((k, i) => { const x = -0.42 + i * 0.16; g.add("plain", box, CLOTH[k], [x, 1.08, 0.02], [0.11, 0.62, 0.42]).add("plain", box, CLOTH[k], [x, 1.36, 0.02], [0.1, 0.1, 0.3]).add("shiny", torus, 0xaab2b5, [x, 1.45, 0.02], [0.06, 0.08, 0.06]); });
   low.slice(0, 4).forEach((k, i) => { const x = -0.38 + (i % 2) * 0.26, y = 0.19 + Math.floor(i / 2) * 0.16; g.add("plain", box, CLOTH[k], [x, y, 0.06], [0.22, 0.14, 0.34]); });
   high.slice(0, 2).forEach((k, i) => g.add("plain", ball, CLOTH[k], [-0.34 + i * 0.28, 1.66, 0.04], [0.24, 0.2, 0.26]));

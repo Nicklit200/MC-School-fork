@@ -81,7 +81,7 @@ function desk(s: any, where: [number, string?], extra: any = {}) {
 describe('Sever map: what it says', () => {
   it('in the beginning only the woods around the house are open, and every other pin shows what he needs', () => {
     const s = game(), { view, card } = desk(s, [1, 'pine1']), pins = [...view().querySelectorAll<HTMLElement>('.pin')], of = (q: string) => pins.filter((e) => e.matches(q)).map((e) => e.dataset.pin)
-    expect(pins).toHaveLength(A.PINS.length + 1)
+    expect(pins).toHaveLength(A.PINS.length)
     expect(of(':not(.shut)')).toEqual(['0', '1:pine1', '1:pine2', '1:pine3'])
     expect([of('.me'), of('.on')]).toEqual([['0'], ['1:pine1']])
     const c = card()
@@ -205,7 +205,7 @@ describe('Sever map: what it says', () => {
       if (riding === undefined) delete s.riding; else s.riding = riding
       s.wild = zone % 2 ? { spot: A.spotsOf(zone)[0]?.id } : undefined
       const { chart, at } = desk(s, [zone])
-      for (const p of [...A.PINS, { zone: M.AIR, spot: null }]) {
+      for (const p of A.PINS) {
         at[0] = p.zone; at[1] = p.spot
         const html = chart.card(), words = html.replace(/<path[^>]*>/g, '')
         if (!/<h1>[^<]{4,}<\/h1>/.test(html) || BAD.test(words) || html.split('class="gold').length > 2) throw new Error('from ' + zone + ' to ' + p.zone + ' on ' + riding + ': ' + words)
@@ -235,10 +235,10 @@ describe('Sever map: the land', () => {
 
   it('has every place on it, on dry and level ground, and a bridge wherever a road crosses the river', () => {
     const { ground } = L.build(state()), inside = ([x, z]: number[]) => x > L.LAND.x + 25 && x < L.LAND.x + L.LAND.w - 25 && z > L.LAND.z + 25 && z < L.LAND.z + L.LAND.d - 25
-    for (const p of [...A.PINS, { key: 'far', at: A.AIRFIELD }]) { expect(inside(p.at), p.key).toBe(true); expect(ground(p.at[0], p.at[1]), p.key).toBeGreaterThan(-2.1); expect(ground(p.at[0] - 2, p.at[1] + 2), p.key).toBeLessThan(2.5) }
+    for (const p of A.PINS) { expect(inside(p.at), p.key).toBe(true); expect(ground(p.at[0], p.at[1]), p.key).toBeGreaterThan(-2.1); expect(ground(p.at[0] - 2, p.at[1] + 2), p.key).toBeLessThan(2.5) }
     let wet = 0
     for (const w of A.WAYS) {
-      const line = L.curve(w.path, 0.3), end = A.PINS.find((p: any) => p.key === w.key)?.at || A.AIRFIELD, over = L.crossings(line)
+      const line = L.curve(w.path, 0.3), end = A.PINS.find((p: any) => p.key === w.key)?.at || [99, 99], over = L.crossings(line)
       expect(Math.hypot(line.at(-1)[0] - end[0], line.at(-1)[1] - end[1]), w.key).toBeLessThan(10)
       for (const [x, z] of line) if (ground(x, z) < 0) { wet++; expect(over.some((b: any) => Math.hypot(b.x - x, b.z - z) < b.long / 2 + 0.2), w.key + ' at ' + x.toFixed(0) + ',' + z.toFixed(0)).toBe(true) }
     }
@@ -382,7 +382,7 @@ describe('Sever map: under a finger', () => {
     const plan = root.querySelector('.plan') as HTMLElement
     Object.defineProperties(plan, { offsetLeft: { value: 500 }, offsetWidth: { value: 226 } })
     view.redraw()
-    for (const { key } of [...A.PINS, { key: 'far' }]) { view.show(key); steps(3); const p = places()[key]; expect([p.x - p.w / 2 > 0, p.x + p.w / 2 < 500, p.y > 10, p.y < 365], key + ' ' + Math.round(p.x) + ',' + Math.round(p.y)).toEqual([true, true, true, true]) }
+    for (const { key } of A.PINS) { view.show(key); steps(3); const p = places()[key]; expect([p.x - p.w / 2 > 0, p.x + p.w / 2 < 500, p.y > 10, p.y < 365], key + ' ' + Math.round(p.x) + ',' + Math.round(p.y)).toEqual([true, true, true, true]) }
   })
 
   it('leaves nothing behind when it closes, and draws only when something moves', async () => {
@@ -427,8 +427,9 @@ describe('Sever map in the game', () => {
     const land = $('.atlas')
     tap('place:1:pine2')
     expect([$('.atlas') === land, text('.plan h1'), $('.pin.on').dataset.pin]).toEqual([true, 'Западный бор', '1:pine2'])
-    tap('far')
-    expect([text('.plan h1'), text('.plan .note')]).toEqual(['Старый аэродром', 'Эта дорога откроется позже.'])
+    // The old airfield is a place like every other one now: he needs the car for it.
+    tap('place:12')
+    expect([text('.plan h1'), document.querySelectorAll('.plan .needs li').length, text('.plan .trail')]).toEqual(['Старый аэродром', 3, 'Туда доедет только «Гром»'])
     // Nothing is meant: the card goes away and he sees more of the map.
     ;(window as any).land.look(-30, 45)
     tap('ground')

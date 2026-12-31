@@ -59,11 +59,11 @@ const game = (more: object = {}) => Object.assign(inv.fresh(), more) as any, aga
 const dice = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 
 describe('Sever far places', () => {
-  it('can only be reached on the bicycle, the wood and the quarry on foot, the bunker on the motorcycle, the trading city in the car', () => {
+  it('can only be reached on the bicycle, the wood and the quarry on foot, the bunker on the motorcycle, the trading city and the airfield in the car', () => {
     const s = game()
     // The rings of the district: his feet, the bicycle, the motorcycle, the car.
     const by = (kind: string) => (Object.values(ROADS) as any[]).filter((r) => isRun(r) && r.by === kind).map((r) => r.to).sort((a, b) => a - b)
-    expect(['foot', 'cycle', 'moto', 'car'].map(by)).toEqual([[1, 2], [3, 9, 10], [4, 5, 7, 11], [6, 8]])
+    expect(['foot', 'cycle', 'moto', 'car'].map(by)).toEqual([[1, 2], [3, 9, 10], [4, 5, 7, 11], [6, 8, 12]])
     const all = ZONES.map((_: any, i: number) => i), no = (q: any) => all.map((i: number) => cycle.grounded(q, i)), ring = (a: string, b: string, c: string) => all.map((i: number) => ['', a, b, c][cycle.farOf(i)])
     expect(no(s)).toEqual(ring('none', 'beast', 'car'))
     s.built.push(bike())

@@ -691,7 +691,7 @@ describe('The new kinds in the run through the fog', () => {
   const add = (r: any, how: string, away: number, x = 0, o = {}): any => { const n = r.foes.length, f = { id: 'f' + n, n, look: 'walker', do: how, x, z: r.m + away, side: 1, vx: 0, state: 'seen', hit: false, aim: null, t: 0, r: RUN.touch, v: 1.5, wake: 1, deaf: true, turn: 0, closes: false, loud: false, close: false, gone: false, least: 9, fell: 0, from: 0, wide: 0, start: 0, ...o }; r.foes.push(f); r.near.push(f); return f }
 
   it('are met only on roads that come later, and never the one before the other', () => {
-    expect(Object.fromEntries(RUNS.map((r: any) => [r.id, r.wild || []]))).toEqual({ bor: [], quarry: ['bloater'], depot: ['bloater'], farm: ['leaper'], hospital: ['leaper', 'bloater'], town: ['leaper', 'bloater'], oak: ['leaper'], deep: ['bloater'], black: [], bunker: [], city: [] })
+    expect(Object.fromEntries(RUNS.map((r: any) => [r.id, r.wild || []]))).toEqual({ bor: [], quarry: ['bloater'], depot: ['bloater'], farm: ['leaper'], hospital: ['leaper', 'bloater'], town: ['leaper', 'bloater'], oak: ['leaper'], deep: ['bloater'], black: [], bunker: [], city: [], air: [] })
     for (const road of RUNS) {
       const seen = new Set<string>()
       // Two of these roads are for an engine now, and there they do not jump: whoever has only his bicycle would still meet them.
