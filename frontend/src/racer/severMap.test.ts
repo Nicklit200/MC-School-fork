@@ -96,7 +96,7 @@ describe('Sever map: what it says', () => {
     const s = game(), { card } = desk(s, [2, 'mine2'])
     let c = card()
     expect([c.name, c.way, c.e.querySelector('footer button')?.getAttribute('data-op'), c.button]).toEqual(['Старый рудник', 'Пока закрыто', 'place:1:pine1', null])
-    expect(c.text).toContain('Сначала очистите дорогу до бора: в тумане осталось 24 из 24.')
+    expect(c.text).toContain('Сначала очистите дорогу до бора: в тумане осталось 16 из 16.')
     clear(s, 'bor')
     c = card()
     expect([c.button?.textContent, c.way]).toEqual(['Собраться', '360 мпешком, около 60 с. В тумане кто-то бродит'])
@@ -159,11 +159,11 @@ describe('Sever map: what it says', () => {
     c = card(1, 'pine3')
     expect([c.way, c.button?.textContent, c.button?.dataset.op]).toEqual(['Дорога свободна. Безопасно в обе стороны', 'Перейти', 'go'])
     // Where somebody still waits on the road he has to pass his own door first.
-    s.roads.bor.dead = s.roads.bor.dead.slice(0, 20)
+    s.roads.bor.dead = s.roads.bor.dead.slice(0, 12)
     c = card()
     expect([c.text.includes('Сначала до дома'), c.button?.textContent, c.button?.dataset.op]).toEqual([true, 'Домой', 'place:0'])
     c = card(0, null)
-    expect([c.button?.textContent, c.way]).toEqual(['Собраться', '300 мпешком, около 50 с. В тумане осталось 4 из 24'])
+    expect([c.button?.textContent, c.way]).toEqual(['Собраться', '300 мпешком, около 50 с. В тумане осталось 4 из 16'])
     expect([...c.e.querySelectorAll('.fields li')].map((e) => e.textContent)).toEqual(['Изгородь', 'Сено', 'Бурелом', 'Вышка4'])
   })
 

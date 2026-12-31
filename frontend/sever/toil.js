@@ -8,7 +8,7 @@ import { ITEMS } from "./data.js";
 
 // What his hands do, by the station and by the thing.
 const AT = { saw: "saw", sawmill: "saw", bench: "nail", smithy: "nail", gunbench: "file", garage: "turn" };
-const FOR = { powder: "stir", fuel: "stir", bigpack: "sew", pads: "sew", berets: "sew", chainsaw: "turn", cutter: "turn", wrench: "file", blade: "file" };
+const FOR = { powder: "stir", fuel: "stir", bigpack: "sew", armypack: "sew", pads: "sew", berets: "sew", chainsaw: "turn", cutter: "turn", wrench: "file", blade: "file" };
 export const moveOf = (t, k) => FOR[k] || AT[t] || "nail";
 // On a bench of steel it rings.
 const METAL = (t, k) => t === "smithy" || t === "gunbench" || (t === "bench" && !["cutter"].includes(k));

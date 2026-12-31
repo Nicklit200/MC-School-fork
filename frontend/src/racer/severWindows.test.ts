@@ -426,7 +426,7 @@ describe('Sever packing before an outing', () => {
     expect(tiles()).toEqual(['Сосновое бревно|12'])
     // On the right the four big places, the knife first, then clothes and the backpack with its free cells.
     expect($$('.self [data-slot]').slice(0, 9).map((e) => e.dataset.slot)).toEqual(['gear:knife', 'gear:gun', 'gear:quick', 'gear:weapon', 'gear:head', 'gear:body', 'gear:legs', 'gear:feet', 'gear:back'])
-    expect([text('.load .sum'), $$('.load .cell').length]).toEqual(['25место', 25])
+    expect([text('.load .sum'), $$('.load .cell').length]).toEqual(['15место', 15])
   })
 
   it('takes a thing with one tap, more of a pile with the next one, and puts it back with a tap on the right', () => {
@@ -573,15 +573,15 @@ describe('Sever packing before an outing', () => {
     expect([note(), JSON.stringify([s.chest, s.bag, s.gear])]).toEqual(['Места нет. Сначала уберите что-нибудь из карманов.', before])
     // The backpack stays on his back as long as more is in it than his pockets can take.
     s.gear.back = g.make('pack')
-    s.bag[20] = g.make('stone', 20)
+    s.bag[12] = g.make('stone', 20)
     g.panel.refresh()
     tap('gear:back')
     expect([s.gear.back?.k, note()]).toEqual(['pack', 'В рюкзаке вещи. Сначала уберите их, коснитесь каждой.'])
     // Full shelves take nothing more.
     for (let i = 0; i < 15; i++) s.chest[i] = g.make('log', 20)
     g.panel.refresh()
-    tap('bag:20')
-    expect([s.bag[20].n, note()]).toEqual([20, 'Склад полон. Улучшите склад, и места станет больше.'])
+    tap('bag:12')
+    expect([s.bag[12].n, note()]).toEqual([20, 'Склад полон. Улучшите склад, и места станет больше.'])
   })
 
   it('heals him with the weakest that lies at home, and says what is missing in one line', () => {
