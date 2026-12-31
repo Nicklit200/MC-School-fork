@@ -44,6 +44,7 @@ const empty = () => { g.foes.splice(0).forEach((f: any) => f.g.removeFromParent(
 // A clean stage in the yard, away from everything that could be in the way.
 function stage(o = {}) {
   if (g.panel.mode) g.panel.close(true)
+  if (g.base.on) { g.base.close(); for (let i = 0; i < 30; i++) g.animate(1 / 30) }
   empty()
   for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space']) press(k, 'keyup')
   Object.assign(s, { x: -4, z: -1, hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null }, o)
@@ -224,8 +225,7 @@ describe('Sever roll in the game', () => {
     expect([moved(), Math.ceil(s.water)]).toEqual([0, 100])
     s.bag[0] = { k: 'log', n: 20 }
     g.panel.open('craft', { tab: 'build', recipe: 'floor' })
-    $('[data-op=make]').click()
-    expect(g.placing).toBeTruthy()
+    expect([g.placing, g.base.on]).toEqual([true, true])
     crouch()
     run(0.5)
     expect([moved(), Math.ceil(s.water)]).toEqual([0, 100])

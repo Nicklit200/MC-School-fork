@@ -238,7 +238,7 @@ describe('Sever settlement of five in the game', () => {
     expect([of('steel'), $('.queue.own')]).toEqual([had[0] + 1, null])
     // The new one: ten of them, and a fifth of it stays on the shelves.
     op('times:10')
-    expect([...document.querySelectorAll('.mats.duo > div:not(.head)')].map((e) => [...e.querySelectorAll('b')].map((b) => b.textContent))).toEqual([['38', '20', '16'], ['38', '20', '16']])
+    expect([...document.querySelectorAll('.mats.duo > div:not(.head)')].map((e) => [...e.querySelectorAll('b')].map((b) => b.textContent))).toEqual([[String(had[1] - 2), '20', '16'], [String(had[2] - 2), '20', '16']])
     expect(text('[data-op="order:put"]')).toMatch(/^Заказать, 10/)
     op('order:put')
     const b = works.dutyOf(s, 'smelter')

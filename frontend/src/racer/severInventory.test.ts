@@ -197,7 +197,7 @@ describe('Sever inventory', () => {
   it('carries a save from before the furnace into the new story', () => {
     const old = { v: 2, look: {}, step: 8, xp: 420, count: {}, base: {}, bag: inv.fresh().bag, gear: { weapon: { k: 'bat', n: 1, w: 20 } }, built: [{ t: 'wall', x: 1, z: 1, rot: 0, hp: 5 }] }
     const s = inv.restore(JSON.stringify(old), null)
-    expect([s.step, inv.level(s).l, s.gear.weapon.k, s.gear.gun, s.built[0].hp]).toEqual([8, 4, 'bat', null, GRADES[0].hp])
+    expect([s.step, inv.level(s).l, s.gear.weapon.k, s.gear.gun, s.built.length, inv.sumOf(s.chest, 'log')]).toEqual([8, 4, 'bat', null, 0, 3])
     const late = inv.restore(JSON.stringify({ ...old, step: 23, won: true }), null)
     expect(STEPS[late.step].tasks[0].key).toBe('get:coal')
     expect(inv.restore(JSON.stringify(s), null).step).toBe(8)

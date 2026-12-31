@@ -75,6 +75,7 @@ export const WORK = [
   { lvl: 2, x: 12.25, z: -1.6, look: [11.4, -1.6], hands: "turn" },
   { lvl: 2, x: 16.8, z: -1.15, look: [17.6, -1.15], hands: "weld" },
   { lvl: 2, x: 12.6, z: 1.9, look: [11.8, 1.9], hands: "wipe" },
+  { lvl: 2, x: 11.7, z: -4.55, look: [11.65, -5.4], hands: "kick" },
   { lvl: 2, x: 13.4, z: -4.75, look: [13.4, -5.6], hands: "listen" },
   { lvl: 3, x: 16.6, z: 3, look: [17.4, 3.2], hands: "listen" },
   { moto: true, x: 8.75, z: 3.1, look: [9.5, 3.1], hands: "wipe" },
