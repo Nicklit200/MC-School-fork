@@ -57,7 +57,7 @@ import { car, twin } from "./car.js";
 import { follow } from "./parking.js";
 import { createCircuits } from "./circuits.js";
 import { isWild, placeOf as pointOf, setOut, titleOf as woodOf, wake as wakeWild } from "./wild.js";
-import { createHappening, prize } from "./events.js";
+import { KINDS as HAPPENED, createHappening, prize } from "./events.js";
 import { createRadio } from "./radio.js";
 
 // The version of the friends keeps its game under names of its own, see kent/saves.js.
@@ -645,7 +645,8 @@ function brought({ moved, lack, from = [] }, first) {
   if (moved.length || first || lack.length || from.length) panel.brought(moved, first, lack, from);
 }
 function spawn(kind, x, z, o = {}) {
-  const spec = FOES[kind], r = spec.animal ? beast(kind) : infected(kind, o.v), at = { x, z, l: o.l || 0 };
+  // as: he is not quite like the others of his kind, see den in eventprops.js.
+  const spec = o.as ? { ...FOES[kind], ...o.as } : FOES[kind], r = spec.animal ? beast(kind) : infected(kind, o.v), at = { x, z, l: o.l || 0 };
   unstick(at);
   scene.add(r.g);
   r.g.scale.setScalar(spec.size);
@@ -2781,6 +2782,9 @@ function radar() {
   }
   for (const o of world.objects) if (isFort(o.built) || o.ruin) { const q = o.ruin ? 0 : o.built.hp / fortHp(o.built, s), a = Math.abs(Math.cos(o.rot)) > 0.5 ? (o.ruin ? [0.4, 0] : [1, 0]) : o.ruin ? [0, 0.4] : [0, 1]; c.strokeStyle = q > 0.6 ? "#e8d9b0" : q > 0.3 ? "#ffb03a" : "#ff5140"; c.lineWidth = 6; c.beginPath(); c.moveTo(...spot({ x: o.x - a[0], z: o.z - a[1] })); c.lineTo(...spot({ x: o.x + a[0], z: o.z + a[1] })); c.stroke(); }
   for (const f of foes) { if (hidden(f) || f.dormant || (f.l || 0) !== L) continue; const [x, y] = spot(f); stamp(x, y, f.spec.animal ? f.kind : "zombie", isBoss(f) ? 44 : big ? 30 : 34, f.spec.hue || (!f.spec.animal && !f.alert ? "#e0705f" : null)); }
+  // What has happened here, from the moment he knows of it.
+  const what = !L && happening.mark();
+  if (what) stamp(...pinned(spot(what)), HAPPENED[what.kind].icon, 40);
   // Whoever knocks can be seen as well: rings go out from him.
   if (den.wave) { const [x, y] = pinned(spot(den.o)); for (const u of [den.wave, den.wave - 0.28, den.wave - 0.56]) if (u > 0) { c.strokeStyle = "rgba(143,232,180," + 0.9 * (1 - u) + ")"; c.lineWidth = 4; c.beginPath(); c.arc(x, y, 12 + u * 34, 0, 7); c.stroke(); } }
   if (mate) { const [x, y] = spot(mate); stamp(x, y, "friend", 34); }

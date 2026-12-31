@@ -80,7 +80,8 @@ export function setVolume(v) {
   sfx.gain.setTargetAtTime(v.sfx, ac.currentTime, 0.05);
 }
 document.addEventListener("visibilitychange", () => ac && (document.hidden ? ac.suspend() : ac.resume()));
-export function setMood(zone) { mood = zone; }
+// The woods and the mines farther out sound like the ones near by, only the black wood is as uneasy as the depot.
+export function setMood(zone) { mood = { 9: 1, 10: 2, 11: 3 }[zone] ?? zone; }
 export function setDanger(on) {
   if (!ac || danger === on) return;
   danger = on;

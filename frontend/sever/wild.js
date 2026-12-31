@@ -14,10 +14,10 @@ import { ZONES } from "./data.js";
 export const SKIES = {
   day: { sun: 0xffd49c, power: 3.7, dir: [-9, 12, 8], sky: 0xb4d8d8, earth: 0x647564, fill: 2.6, fog: 0x1d302c, near: 21, far: 40, grass: 0x9ab492, air: 0.8 },
   mist: { sun: 0xfff0d8, power: 2.5, dir: [-12, 8, 5], sky: 0xd0dce0, earth: 0x7c8a84, fill: 3.1, fog: 0x45565a, near: 13, far: 33, grass: 0x9cb09c, air: 1.1, mist: 1 },
-  low: { sun: 0xff9a50, power: 5, dir: [-15, 6.4, 1.5], sky: 0xa8a8d4, earth: 0x6a5c54, fill: 2.1, fog: 0x2a2024, near: 20, far: 40, grass: 0xb0a478, air: 0.9 },
+  low: { sun: 0xffb26c, power: 4.9, dir: [-15, 6.8, 2.5], sky: 0xb0b6dc, earth: 0x68625c, fill: 2.5, fog: 0x2a2428, near: 20, far: 40, grass: 0x9cae82, air: 0.9 },
   rain: { sun: 0xb4c8e0, power: 1.5, dir: [-5, 14, 6], sky: 0x9cb4c6, earth: 0x56625e, fill: 2.7, fog: 0x1c262c, near: 17, far: 36, grass: 0x7c9c80, air: 1, wet: 1, rain: 0.8 },
   dusk: { sun: 0x8ca0ec, power: 1.8, dir: [-9, 11, 6], sky: 0x7c8cc0, earth: 0x434c58, fill: 2.3, fog: 0x0f141e, near: 18, far: 36, grass: 0x7c9290, air: 0.8, dark: true },
-  gold: { sun: 0xffbe6a, power: 4.8, dir: [-11, 9.5, 6], sky: 0xc4ccd8, earth: 0x7e6a4c, fill: 2.5, fog: 0x2c2618, near: 21, far: 41, grass: 0xbca868, air: 0.9 },
+  gold: { sun: 0xffc884, power: 4.5, dir: [-11, 9.5, 6], sky: 0xc4ccd8, earth: 0x766a50, fill: 2.6, fog: 0x2a281c, near: 21, far: 41, grass: 0xb0ae76, air: 0.9 },
   grey: { sun: 0xdcdcd8, power: 2.4, dir: [-7, 13, 7], sky: 0xb8c4cc, earth: 0x66686a, fill: 3, fog: 0x24282b, near: 19, far: 39, grass: 0xa09c84, air: 0.8 },
   dust: { sun: 0xffc890, power: 4.6, dir: [-10, 12, 3], sky: 0xd4c8c4, earth: 0x8a7258, fill: 2.5, fog: 0x3a2c20, near: 20, far: 40, grass: 0xc0ac84, air: 0.8 },
   night: { sun: 0x86a4f4, power: 1.7, dir: [-7, 13, 7], sky: 0x64789c, earth: 0x2c363c, fill: 2, fog: 0x080c12, near: 15, far: 32, grass: 0x6c8886, air: 0.7, dark: true },
@@ -62,6 +62,9 @@ export const GROUNDS = [...new Set(Object.values(LANDS).flatMap((l) => Object.ke
 // What the first trip of a new game looks like: friendly, and nothing has happened there.
 const FIRST = { ground: "glade", sky: "day" };
 
+// No fire has gone through a wood under fresh snow, and no planks can be seen there.
+const CLASH = { burnt: ["snow", "storm", "rain"], bog: ["snow"] };
+
 // One of them by weight, but none of `not` as long as there is something else.
 export function draw(weights, r, not = []) {
   let list = Object.entries(weights).filter(([k]) => !not.includes(k));
@@ -78,7 +81,8 @@ export const mark = (w) => w.zone + ":" + w.seed.toString(36) + ":";
 // marked on the map stays as he left it, see events.js: that is kept with its mark.
 export function sweep(s) {
   const w = s.wild, sign = w?.seed && (s.signs || []).find((q) => q.seed === w.seed), own = sign ? mark(w) : null;
-  if (sign) sign.kept = { taken: Object.fromEntries(Object.entries(s.taken).filter(([k]) => k.startsWith(own))), place: s.places?.[w.zone] || null };
+  // At home it is kept already.
+  if (sign && !sign.kept) sign.kept = { taken: Object.fromEntries(Object.entries(s.taken).filter(([k]) => k.startsWith(own))), place: s.places?.[w.zone] || null };
   for (const list of [s.taken, s.rests]) for (const k of Object.keys(list || {})) if (WILD.test(k)) delete list[k];
   for (const zone of Object.keys(LANDS)) if (s.places) delete s.places[zone];
 }
@@ -95,7 +99,7 @@ export function setOut(s, zone, dice = Math.random) {
   const seed = again || 1 + Math.floor(dice() * 2147483000), r = random(seed), event = sign ? sign.kind : first ? null : happens(s, zone, old, dice);
   const last = (old.last || []).filter(Boolean), kept = again ? sign : null;
   // What has happened may ask for its own ground: an aeroplane needs the aisle it has cut, a train its rails.
-  const ground = kept?.ground || (event && KINDS[event].ground?.(zone)) || (first ? FIRST.ground : draw(land.grounds, r, last.map((v) => v.split("/")[0]))), sky = kept?.sky || (first ? FIRST.sky : draw(land.skies, r, last.slice(-1).map((v) => v.split("/")[1])));
+  const ground = kept?.ground || (event && KINDS[event].ground?.(zone)) || (first ? FIRST.ground : draw(land.grounds, r, last.map((v) => v.split("/")[0]))), sky = kept?.sky || (first ? FIRST.sky : draw(land.skies, r, [...last.slice(-1).map((v) => v.split("/")[1]), ...(CLASH[ground] || [])]));
   s.wild = { zone, spot, seed, ground, sky, event, dry: event ? 0 : (old.dry || 0) + (first ? 0 : 1), was: event || old.was || null, last: [...last, ground + "/" + sky].slice(-3), trips: (old.trips || 0) + 1 };
   if (sign) {
     Object.assign(sign, { seed, ground, sky });
@@ -111,6 +115,9 @@ export function wake(s, dice) {
   if (!isWild(s.zone) || fits(s.wild, s.zone)) return false;
   setOut(s, s.zone, dice);
   s.dead = [];
+  s.open = {};
+  // Who is on his way home with him stands beside him.
+  if (s.follow) { delete s.follow.x; delete s.follow.z; }
   return true;
 }
 const fits = (w, zone) => !!w && w.zone === zone && Number.isFinite(w.seed) && !!SKIES[w.sky] && typeof w.ground === "string" && spotOf(w.spot)?.zone === zone;
@@ -123,7 +130,7 @@ export function settleWild(s) {
 }
 
 // ---------- for the game ----------
-export const moodOf = (s) => SKIES[s.wild?.sky] || SKIES.day;
+export const moodOf = (s) => ({ ...(SKIES[s.wild?.sky] || SKIES.day) });
 // What this wood is called: the name of its point on the map.
 export const titleOf = (s, zone) => (isWild(zone) && s.wild?.zone === zone ? spotOf(s.wild.spot)?.name : null) || ZONES[zone].name;
 export const placeOf = (spot) => spotOf(spot)?.name || "";

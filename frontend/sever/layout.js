@@ -22,7 +22,7 @@ const BIG = { tree: 0.44, birch: 0.36, oak: 0.6, maple: 0.5, rock: 0.95, ore: 0.
 export function lay(w, E) {
   const dice = random(w.seed), q = SIDES[floor(dice() * SIDES.length)], m = dice() < 0.5 ? -1 : 1, [c, s] = QUARTER[q], sx = dice() * 11 - 5.5;
   const to = (x, z) => [m * x * c + z * s, -m * x * s + z * c], back = (X, Z) => [m * (X * c - Z * s), X * s + Z * c];
-  const sheet = { E, sx, q, m, to, back, turn: (t = 0) => (q * P) / 2 + m * t, way: (x, z) => to(x, z), open: (W, paint, wood, state) => open(sheet, W, paint, wood, state) };
+  const sheet = { E, sx, q, m, to, back, turn: (t = 0) => (q * P) / 2 + m * t, way: (x, z) => to(x, z), open: (W, paint, wood, state, mood) => open(sheet, W, paint, wood, state, mood) };
   return sheet;
 }
 
@@ -36,14 +36,16 @@ export function line(pts, step = 0.8) {
   return out;
 }
 
-function open(sheet, W, paint, w, s) {
+function open(sheet, W, paint, w, s, mood = {}) {
   const { E, sx, to, turn } = sheet, b = W.batch, dice = random(w.seed ^ 0x5a5a5a), r = (a = 0, c = 1) => a + dice() * (c - a);
-  const ways = [], kept = [], nooks = [], placed = [], start = [sx, E - 2.6], wild = (W.wild = { smokes: [], mood: null });
+  const ways = [], kept = [], nooks = [], placed = [], start = [sx, E - 2.6], wild = (W.wild = { smokes: [], mood });
   const L = {
-    ...sheet, W, b, paint, r, line, trees: () => 1, small: () => 1, veins: null, site: null, stage: null, start,
+    ...sheet, W, b, paint, r, line, mood, trees: () => 1, small: () => 1, veins: null, site: null, stage: null, start,
     // ---------- drawing ----------
     at(x, z, t = 0, y = 0, k = 1) { const [X, Z] = to(x, z); return b.at(X, Z, turn(t), y, k); },
     on: (o, draw) => b.on(o, draw),
+    // The turn on the sheet for something that shall look at the camera. And how far a direction on the sheet points to it.
+    front: sheet.m * (0.62 - (sheet.q * P) / 2), toward(x, z) { const [X, Z] = to(x, z); return (X * 0.58 + Z * 0.81) / (hypot(x, z) || 1); },
     // Drawings that count metres along a road: they take the way as minus z.
     raw(draw, x, z, t = 0, ...more) { const [X, Z] = to(x, z); draw(b, X, -Z, turn(t), ...more); },
     put(name, x, z, t = 0, o = {}) { const [X, Z] = to(x, z); W.put(name, X, Z, turn(t), o); },
@@ -155,7 +157,7 @@ function open(sheet, W, paint, w, s) {
       ways.push({ list: line([[x0, z], [0, z], [x1, z]], 0.9), r: 2.2 });
     },
     stone(x, z, k, y = 0) { this.at(x, z, rand() * 6, y); rock(b, 0, -k * 0.2, 0, k * 2, k * 1.3, k * 1.7, { n: 7, hex: pick([0xb4b0aa, 0xa29e98, 0xc0b8ac]), top: pick([0xb8b4a8, 0x9c9c80]) }); },
-    boulder(x, z, k, o) { if (!this.free(x, z, k * 0.62) || !this.clear(x, z, k * 0.5) || hypot(x - sx, z - start[1]) < k + 2.4) return false; const h = k * (0.62 + rand() * 0.3), d = k * (0.75 + rand() * 0.3), t = rand() * 6; this.at(x, z, t); boulder(b, k * 1.15, h, d * 1.15, { n: 12 + floor(k * 3), ...o }); this.round(x, z, k * 0.52, { tall: h > 1.35, h }); return true; },
+    boulder(x, z, k, o) { if (!this.free(x, z, k * 0.62) || !this.clear(x, z, k * 0.5) || hypot(x - sx, z - start[1]) < k + 2.4) return false; const h = k * (0.62 + rand() * 0.3), d = k * (0.75 + rand() * 0.3), t = rand() * 6; this.at(x, z, t); boulder(b, k * 1.15, h, d * 1.15, { n: 12 + floor(k * 3), ...o, ...(mood.snow ? { moss: 0xeef4fa } : {}) }); this.round(x, z, k * 0.52, { tall: h > 1.35, h }); return true; },
     // A tree that lies there: turn 0 has its roots at the lower end of the sheet.
     windfall(x, z, t, l = 6.5, q = 0.25) { this.at(x, z, t); windfall(b, l, q, w.zone === 11 ? 0 : 1); this.box(x, z, q + 0.06, l / 2 - 0.2, t); this.keep(x, z, l * 0.32); },
     // Barbed wire between posts that lean.
@@ -175,7 +177,6 @@ function open(sheet, W, paint, w, s) {
     prize(name, x, z, t, o) { this.put(name, x, z, t, { ...o, prize: 1 }); },
     settle(land, look) { fill(L, land, look, { ways, kept, nooks, placed, s, w }); },
   };
-  wild.mood = L.mood = w.mood || null;
   return L;
 }
 
@@ -228,7 +229,8 @@ function fill(L, land, { mine, dark, snow }, { kept, nooks, placed, s, w }) {
   // A part of the motorcycle or of the car that lies in this kind of place. Its spot is always the same, whether it is still
   // there or not, so nothing else moves when he takes it.
   for (const k of Object.keys(LIE).filter((v) => LIE[v].zone === w.zone)) {
-    let at = null;
+    // Where somebody has crashed they lie beside his motorcycle, see eventprops.js.
+    let at = L.partSpots?.find((p) => there(...p, 0.7) && !placed.some((q) => hypot(q[0] - p[0], q[1] - p[1]) < q[2] + 0.6)) || null;
     for (let i = 0; i < 400 && !at; i++) { const [x, z] = anywhere(3.4); if (far(x, z, i < 300 ? 15 : 9) && there(x, z, i < 250 ? 1.7 : 1.1) && apart2(x, z, 1.6) && L.clear(x, z, 0.4)) at = [x, z]; }
     if (!at) continue;
     placed.push([...at, 1.5]);

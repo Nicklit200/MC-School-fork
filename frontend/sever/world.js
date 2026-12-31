@@ -204,6 +204,17 @@ function ground(root, zone, mood, patches, wind, edge) {
   return { rimAt, dispose() { [mat, grassMat, rim, maskTex].forEach((d) => d.dispose()); turf.dispose(); } };
 }
 
+// A wood is built anew on every trip. What there are many of in it is drawn a few times only and then used again and again, also
+// in the next wood: that saves half of the time. Whatever is shared is never thrown away.
+const MOULD = 4, FLAT_ONES = ["grass", "stick", "pebble"], moulds = new Map();
+function cast(t, i, make) {
+  const key = t + (i % MOULD);
+  let g = moulds.get(key);
+  if (!g) { moulds.set(key, (g = make())); g.traverse((m) => { if (m.isMesh) { m.userData.shared = true; if (FLAT_ONES.includes(t)) m.castShadow = false; } }); }
+  const twin = g.clone();
+  g.children.forEach((m, k) => { if (m.customDepthMaterial) twin.children[k].customDepthMaterial = m.customDepthMaterial; });
+  return twin;
+}
 const fades = [[M.atlas, barkFade], [M.leaf, leafFade], [M.broad, broadFade], [M.metal, metalFade]];
 export function createWorld(scene, s, arrive) {
   const zone = s.zone, wild = isWild(zone), mood = wild ? moodOf(s) : MOODS[zone], root = new T.Group(), objects = [], walls = [], spawns = [], spots = [];
@@ -220,7 +231,7 @@ export function createWorld(scene, s, arrive) {
   function add(t, x, z, rot = 0, extra = {}) {
     // No two shelves carry the same things: which ones depends on the place.
     if (extra.store === "chest") extra.seed = 1 + Math.round(x * 2 + 60) * 211 + Math.round(z * 2 + 60);
-    const g = extra.rig ? extra.rig.g : extra.body || place?.model(t, extra.empty) || (isTree(t) ? tree(Math.floor(rand() * 4), t) : isBig(t) ? bighouse(t, extra.built?.grade, extra.fill) : scenery(t, extra.who ? +!!(extra.empty || extra.open) : extra.ruin || extra.fill || extra.built?.grade, extra.seed)), size = isTree(t) ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal", "lead", "sulfur"].includes(t) ? 0.9 + rand() * 0.3 : 1;
+    const g = extra.rig ? extra.rig.g : extra.mould !== undefined ? cast(t, extra.mould, () => place.model(t) || scenery(t, 0, extra.seed)) : extra.body || place?.model(t, extra.empty) || (isTree(t) ? tree(Math.floor(rand() * 4), t) : isBig(t) ? bighouse(t, extra.built?.grade, extra.fill) : scenery(t, extra.who ? +!!(extra.empty || extra.open) : extra.ruin || extra.fill || extra.built?.grade, extra.seed)), size = isTree(t) ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal", "lead", "sulfur"].includes(t) ? 0.9 + rand() * 0.3 : 1;
     g.scale.setScalar(size);
     g.rotation.y = rot;
     g.position.set(x, extra.lift || 0, z);
@@ -264,7 +275,7 @@ export function createWorld(scene, s, arrive) {
     const bare = at !== undefined && t === "fruit";
     if (at !== undefined && !bare && (zone || s.time - at < REGROW)) return;
     if (bare) { reseed(1000 + i * 77); return void add(t, x, z, rot, { id, node: NODES[t], seed: 1000 + i * 77, empty: true }); }
-    if (place && t !== "crate") { reseed(1000 + i * 77); return void add(t, x, z, rot, { id, node: NODES[t], seed: 1000 + i * 77 }); }
+    if (place && t !== "crate") { reseed(1000 + i * 77); return void add(t, x, z, rot, { id, node: NODES[t], seed: 1000 + i * 77, ...(wild ? { mould: i } : {}) }); }
     if (!zone && [...s.built, ...s.ruins, ...objects.filter((o) => s.spots[o.spot])].some((b) => Math.hypot(b.x - x, b.z - z) < 1.5)) return;
     // Nothing grows into a car.
     if (!zone && objects.some((o) => o.turned && leans(o, x, z, 0.6))) return;

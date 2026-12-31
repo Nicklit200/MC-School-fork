@@ -43,7 +43,7 @@ const LIGHTS = 6, TIER = { bar: 1, saw: 2, yard: 1, held: 2, blue: 1, red: 2, va
 // Everything pushed into such a list remembers the storey it was built in.
 const storeyed = (W) => { const list = []; list.push = (...more) => Array.prototype.push.apply(list, more.map((o) => ({ l: W.l, ...o }))); return list; };
 export function createPlace(zone, { root: scene, walls, openings, mood, state, arrive }) {
-  const plan = isWild(zone) ? wild(zone, state) : PLACES[zone], ALL = { ...PROPS, ...YARD, ...plan.things }, E = plan.edge, half = E + 16, batch = new Batch(), movers = [], junk = [];
+  const plan = isWild(zone) ? wild(zone, state, mood) : PLACES[zone], ALL = { ...PROPS, ...YARD, ...plan.things }, E = plan.edge, half = E + 16, batch = new Batch(), movers = [], junk = [];
   reseed(plan.seed ?? 4000 + zone * 77);
   U.cuts.value.forEach((v) => v.set(99, 99, 99, 99));
   U.air.value.setHex(mood.sky).multiplyScalar(mood.air ?? 0.8);

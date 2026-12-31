@@ -291,7 +291,7 @@ const WOODS = {
   },
   // The aisle something big has torn when it came down: see plane in eventprops.js.
   swath: {
-    paint: [["gravel", 0x8c847a], NEEDLES, ["dirt", 0x8a7460]], herbs: HERBS, tufts: 1200, drift: { n: 34, tones: [0xd8942e, 0x3a3632, 0xb8502a, 0x8a9a5c] },
+    paint: [["gravel", 0x8c847a], NEEDLES, ["dirt", 0xa8a090]], herbs: HERBS, tufts: 1200, drift: { n: 34, tones: [0xd8942e, 0x3a3632, 0xb8502a, 0x8a9a5c] },
     build(L) {
       const { E, r, sx, b } = L, lean = r(-0.12, 0.12), at = (z) => sx * 0.5 * ((z + E) / (2 * E)) + lean * (E - z) * 0.3;
       L.path([[sx, E + 8], [sx * 0.8, E - 5], [at(6), 6], [at(-6), -6]], 5.4, { soft: 2.4, keep: 4 });
@@ -399,18 +399,22 @@ function grave(L, x, z, i) {
 }
 
 // ---------- the plan for places.js ----------
+const SNOW = ["plain", 0xd8e2ec];
 const THINGS = { ...hospital.things, ...bunker.things, ...town.things, ...farm.things, bag: [0.5, 0.4, 0.6, (b, o) => rucksack(b, o.hex)] };
-export function plan(zone, s) {
-  const w = s.wild, land = LANDS[zone], E = land.edge, sheet = lay(w, E), ground = { ...WOODS, ...MINES }[w.ground], mood = moodOf(s), mine = !!MINES[w.ground];
-  const dark = zone === 11;
+export function plan(zone, s, mood = moodOf(s)) {
+  const w = s.wild, land = LANDS[zone], E = land.edge, sheet = lay(w, E), ground = { ...WOODS, ...MINES }[w.ground], mine = !!MINES[w.ground];
+  const dark = zone === 11, paint = [...(ground.floor?.[zone] || ground.paint)];
+  if (ground.slab) paint[0] = ground.slab;
+  // The first snow lies in patches on whatever is there.
+  if (mood.snow) paint[1] = SNOW;
   return {
     edge: E, seed: w.seed % 90000 + 7, things: THINGS, start: sheet.to(sheet.sx, E - 2.6), bike: sheet.way(1.9, 0.5), wild: true,
-    paint: ground.slab ? [ground.slab, ...(ground.floor?.[zone] || ground.paint).slice(1)] : ground.floor?.[zone] || ground.paint, turf: Math.round((ground.turf ?? (mine ? 2600 : 7000)) * (E / 26)), tufts: Math.round((ground.tufts || 1000) * (E / 26)), herbs: dark ? DARK : ground.herbs, litter: mine ? 6 : 26,
+    paint, turf: Math.round((ground.turf ?? (mine ? 2600 : 7000)) * (E / 26)), tufts: Math.round((ground.tufts || 1000) * (E / 26)), herbs: dark ? DARK : ground.herbs, litter: mine ? 6 : 26,
     blades: mood.snow ? [0xc8d4d4, 0xa8b4a8, 0xd8dcd4, 0x98a498] : dark ? [0x64744c, 0x4c5c3c, 0x7a7850, 0x465440] : null,
     drift: mood.rain ? { n: 8 } : mood.snow ? { n: 0 } : ground.drift || { n: mine ? 14 : 26, ...(mine ? { tones: [0xc8b090, 0xb89c78, 0xd8c4a4] } : {}) }, wet: mood.wet ? 0.95 : ground.wet ? 0.3 : 0, sky: mood,
-    build(W, paint) {
-      const L = sheet.open(W, paint, w, s);
-      if (mood.snow) times(26, () => paint.blob(1, wob(E * 2.1), wob(E * 2.1), 2.5 + rand() * 4, 0.8));
+    build(W, brush) {
+      const L = sheet.open(W, brush, w, s, mood);
+      if (mood.snow) times(34, () => brush.blob(1, wob(E * 2.1), wob(E * 2.1), 2.2 + rand() * 4.4, 0.75));
       ground.build(L, w);
       if (w.event) STAGES[w.event](L, w, s);
       L.settle(land, { mine, dark, snow: !!mood.snow });

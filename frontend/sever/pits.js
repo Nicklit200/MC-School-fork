@@ -219,7 +219,8 @@ export const MINES = {
       L.track(z0, -E - 10, E + 10);
       L.path([[sx, E + 8], [sx, E - 4], [cross, z0 + 3], [cross, z0 - 3], [r(-6, 6), -9], [r(-7, 7), -E - 8]], 2.6, { ch: 2 });
       const cx = -s * -1 * r(9, 12), cz = z0 - 7.4;
-      L.at(cx, cz).on({ dark: 0.8, tall: true }, () => crusher(b)); both((p) => both((q) => L.box(cx + p * 2, cz + q * 2, 0.4, 0.4, 0, { tall: true, h: 4 }))); L.round(cx, cz, 1.7, { h: 1 }); L.box(cx + (L.m > 0 ? 6 : 6), cz - 0.4, 0.7, 0.9); L.round(cx + 10.4, cz - 0.4, 3); L.keep(cx + 8, cz, 5.4); L.keep(cx, cz, 3.4);
+      // Where a train lies across everything there is no room for the bunker.
+      if (w.event === "train") { mound(L, cx, cz - 2, 3, 2.2, T.heap); mound(L, cx + 6, cz + 1, 2.2, 1.4, T.dirt, "dirt"); } else { L.at(cx, cz).on({ dark: 0.8, tall: true }, () => crusher(b)); both((p) => both((q) => L.box(cx + p * 2, cz + q * 2, 0.4, 0.4, 0, { tall: true, h: 4 }))); L.round(cx, cz, 1.7, { h: 1 }); L.box(cx + (L.m > 0 ? 6 : 6), cz - 0.4, 0.7, 0.9); L.round(cx + 10.4, cz - 0.4, 3); L.keep(cx + 8, cz, 5.4); L.keep(cx, cz, 3.4); }
       mound(L, -s * -1 * -10, z0 - 6.4, 2.7, 1.9, w.zone === 10 ? 0x58565a : 0xa87450, "dirt"); mound(L, s * 13, z0 + 7, 2.2, 1.4, T.heap);
       post(L, cross + s * 2.6, z0 + 3); post(L, cross - s * 6, z0 - 3.4);
       L.veins = veins(L, [[-s * -1 * -10, z0 - 6.4, 2.7]]); L.trees = (x, z) => (max(abs(x), abs(z)) > E * 0.62 && abs(z - z0) > 3 ? 1 : 0.04); L.small = (x, z) => (abs(z - z0) < 1.8 ? 0 : 1);

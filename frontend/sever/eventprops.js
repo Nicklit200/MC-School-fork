@@ -91,20 +91,20 @@ const chest = (L, name, x, z, t, title, loot, sure, more = {}) => L.prize(name, 
 export const STAGES = {
   // He came around the bend too fast. The tree is still there.
   moto(L, w) {
-    const { b, W } = L, [x, z] = ground(L, 3.6), t = L.r(0, 6), k = ring(w), back = [x + sin(t) * 1.9, z + cos(t) * 1.9];
+    const { b, W } = L, [x, z] = ground(L, 3.6), t = L.front + L.r(-0.7, 0.7), k = ring(w), back = [x + sin(t) * 1.9, z + cos(t) * 1.9];
     place(L, "moto", x, z, 3.4);
     // A tree that no axe has ever dared to touch, and what he left on its bark.
-    const [X, Z] = L.to(x, z); b.on({}, () => tree(b, X, Z, w.zone === 1 ? { kind: "pine", k: 1.35 } : { kind: "round", tone: w.zone === 11 ? "olive" : "gold", k: 1.65, r: 1.7 }));
+    const [X, Z] = L.to(x, z); b.on({}, () => tree(b, X, Z, { kind: "round", tone: { 1: "green", 11: "olive" }[w.zone] || "gold", k: 1.5, h: 3.1, r: 1.75 }));
     L.at(x, z).rod("bark", 0xc8a48c, 0, 0, 0, 0, 1.7, 0, 0.42, 9, 0.34); times(5, (i) => { const a = i * 1.25; b.rod("bark", 0xb8947c, sin(a) * 0.3, 0.3, cos(a) * 0.3, sin(a) * 0.95, -0.04, cos(a) * 0.95, 0.13, 6, 0.04); }); L.round(x, z, 0.52, { tall: true });
     L.at(x, z, t).box("grain", 0xf4dcb0, 0.05, 0.42, 0.36, 0.34, 0.5, 0.06, -0.1, 0.1);
     // Its front has folded, one wheel has rolled away.
     L.at(...back, t + P).shade(0.9, 2, 0.5); b.frame(0, 0.02, 0.35, 0.06, 0.12, 0.62, () => motorcycle(b, { hex: 0x8c3428, front: false, bent: 0.75, dirt: 0.6, load: false })); L.box(x + sin(t) * 2, z + cos(t) * 2, 0.5, 0.95, t);
-    L.at(x + sin(t + 1.1) * 2.6, z + cos(t + 1.1) * 2.6, t).frame(0, 0.09, 0, 0, 0.4, E2 - 0.1, () => wheel(b));
+    L.at(x + sin(t - 0.9) * 2.8, z + cos(t - 0.9) * 2.8, t).frame(0, 0.09, 0, 0, 0.4, E2 - 0.1, () => wheel(b));
     for (let i = 1; i < 6; i++) L.at(x + sin(t + 0.05 * i) * (2.6 + i * 1.3), z + cos(t + 0.05 * i) * (2.6 + i * 1.3), t).mark("tyres", 0x2a2018, 0, 0, 0.5, 1.7, 0, 0.8 - i * 0.1, 0.014);
     L.at(...back).mark("oil", 0xffffff, 0.3, 0.2, 1.9, 1.9, 1, 0.9, 0.013).mark("shards", 0xffffff, -0.5, -0.8, 1.4, 1.4, 2, 1, 0.014);
     if (w.sky !== "day") L.glow(x + sin(t) * 1.2, 0.8, z + cos(t) * 1.2, 0xfff0c8, 8, 6, 0.9);
     // Who rode it flew on over the bar. His bag is still on his back.
-    const rx = x + sin(t + 2.5) * 2.2, rz = z + cos(t + 2.5) * 2.2; L.at(rx, rz, t + 2.2); dead(b, { coat: 0x26282c, legs: 0x3a4456, helmet: 0xc84028, up: true });
+    const rx = x + sin(t + 1.35) * 2.5, rz = z + cos(t + 1.35) * 2.5; L.at(rx, rz, t + 2.2); dead(b, { coat: 0x26282c, legs: 0x3a4456, helmet: 0xc84028, up: true });
     chest(L, "bag", rx + 0.02, rz + 0.04, t + 2.2, "Рюкзак мотоциклиста", "suitcase", { bandage: 2, water: 1, [k > 1 ? "fuel" : "tape"]: 1, ...(k > 1 ? { med: 1 } : { can: 1 }) }, { lift: 0.24 });
     // As long as he looks for parts of a motorcycle in this kind of place they lie here, see layout.js.
     const own = Object.keys(LIE).filter((v) => LIE[v].zone === w.zone); L.partSpots = own.map((_, i) => [x + sin(t - 1.2 - i * 1.1) * 2.7, z + cos(t - 1.2 - i * 1.1) * 2.7]);
@@ -121,7 +121,7 @@ export const STAGES = {
     // Logs to sit on, a table that is still laid, the washing, a lantern, a board with a letter for whoever comes later.
     for (const a of [2.3, -2.2]) { const p = at(a, 1.65); L.at(...p, t + a + E2).shade(0.4, 1.7, 0.4).rod("bark", BARK, 0, 0.17, -0.8, 0, 0.17, 0.8, 0.17, 8); L.box(...p, 0.2, 0.8, t + a + E2, { h: 0.35 }); }
     const T = at(3.1, 4.1); L.put("picnic", ...T, t + 0.2, { loot: "table", sure: { can: 1, water: 1 } });
-    const B = at(2.35, 4.6); L.at(...B, face(2.35)).shade(1.3, 0.3, 0.4); both((s) => b.box("wood", WOOD, s * 0.55, 0, 0, 0.08, 1.55, 0.08)); b.box("wood", 0xd8b890, 0, 0.72, 0, 1.4, 0.86, 0.05).sign("tagAlive", 0, 1.16, 0.03, 1.2, 0.36, 0, { hex: 0xd8483a }).sign("note2", -0.4, 0.78, 0.032, 0.34, 0.34, 0, { roll: 0.06 }).sign("missing", 0.36, 0.76, 0.032, 0.3, 0.38, 0, { roll: -0.05 }); L.box(...B, 0.7, 0.08, face(2.35));
+    const B = at(2.35, 4.6); L.at(...B, L.front).shade(1.3, 0.3, 0.4); both((s) => b.box("wood", WOOD, s * 0.55, 0, 0, 0.08, 1.55, 0.08)); b.box("wood", 0xd8b890, 0, 0.72, 0, 1.4, 0.86, 0.05).sign("tagAlive", 0, 1.16, 0.03, 1.2, 0.36, 0, { hex: 0xd8483a }).sign("note2", -0.4, 0.78, 0.032, 0.34, 0.34, 0, { roll: 0.06 }).sign("missing", 0.36, 0.76, 0.032, 0.3, 0.38, 0, { roll: -0.05 }); L.box(...B, 0.7, 0.08, L.front);
     const C = at(-2.4, 4.5); L.put("laundry", ...C, t + 0.7, { l: 3.4, solid: 0 });
     const M = at(0.72, 2.9); L.at(...M).rod("bark", BARK, 0, 0, 0, 0.05, 1.5, 0, 0.045, 6).bar("*metal", IRON, 0.04, 1.46, 0, 0.3, 1.46, 0, 0.02).frame(0.3, 1.18, 0, 0, 0, 0, () => L.W.draw("lantern", b)); L.glow(M[0] + 0.3, 1.4, M[1] + 0.2, 0xffb868, 11, 7.5, 0.3);
     times(3, (i) => { const p = at(-0.55 - i * 0.22, 2.5 + i * 0.3); L.at(...p, wob(3)); if (i < 2) b.lathe("*metal", [0x8a9294, 0xb8483a][i], [[0.05, 0], [0.05, 0.12], [0, 0.12]], 0, 0, 0, 8); else b.soft("fabric", 0x9a4a3a, 0, 0, 0, 0.7, 0.1, 1.5, 0.04); });
@@ -175,7 +175,7 @@ export const STAGES = {
     const fx = x - s * 6.4, fz = zc + 7.4; L.at(fx, fz, s > 0 ? 0.9 : P - 0.9).shade(7, 2.4, 0.4); b.frame(-3.4, 0.16, 0, 0, 0, 0.05, () => wing()); L.box(fx, fz, 3.7, 1.1, s > 0 ? 0.9 : P - 0.9, { h: 0.5 }); L.keep(fx, fz, 3.2);
     L.at(fx + s * 2.6, fz + 2.8, 0.7).shade(1.1, 1.8, 0.5); engine(); L.box(fx + s * 2.6, fz + 2.8, 0.55, 1, 0.7);
     // The tail stands where it broke off: the first thing he sees.
-    const tz = min(E - 9.4, z1 + 6.6), tx = S.at(tz) + s * 2.7, tt = P + s * 0.5; L.at(tx, tz, tt).shade(2.2, 5, 0.5).on({ tall: true }, () => b.frame(0, 0.1, 0, 0.09, 0, s * 0.14, () => {
+    const tz = E - 8.8, tx = S.at(tz) + s * 2.9, tt = P + s * 0.5; L.at(tx, tz, tt).shade(2.2, 5, 0.5).on({ tall: true }, () => b.frame(0, 0.1, 0, 0.09, 0, s * 0.14, () => {
       const ringOf2 = (z, r, y) => Array.from({ length: 14 }, (_, i) => { const a = (i / 14) * 2 * P; return [-cos(a) * r, y + sin(a) * r, z]; }), rows = [[-1.9, 1.4, 1.4], [-1.4, 1.38, 1.42], [0.6, 1.05, 1.5], [2.6, 0.5, 1.75], [3.3, 0.14, 1.9]].map((v) => ringOf2(...v));
       b.loft("metal", 0xf0f2f0, rows, { closed: true, caps: false, crease: 0.4 }).loft("metal", 0x5a6466, rows.slice(0, 3).map((r) => [...r].reverse().map(([X, Y, Z]) => [X * 0.97, 1.42 + (Y - 1.42) * 0.97, Z])), { closed: true, caps: false, crease: 0.4 }).loft("*plain", RED, [ringOf2(-0.6, 1.3, 1.44), ringOf2(-0.1, 1.2, 1.46)], { closed: true, caps: false, crease: 0.4 });
       const fin = [[0.9, 2.3], [3.2, 2], [3.7, 4.5], [2.7, 4.6]]; both((q) => b.face("metal", 0xf0f2f0, (q > 0 ? fin : [...fin].reverse()).map(([z, y]) => [q * 0.07, y, z]), 2, 1)); b.bar("*metal", RED, 0, 2.3, 0.9, 0, 4.6, 2.7, 0.16, 0.1).bar("*metal", RED, 0, 4.55, 2.7, 0, 4.5, 3.7, 0.16, 0.16); both((q) => b.sign("redcross", q * 0.09, 2.95, 2.75, 0.95, 0.95, q * E2));

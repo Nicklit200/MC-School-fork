@@ -3,6 +3,8 @@
 // is told by SKIES in wild.js.
 import * as T from "three";
 import { U } from "./batch.js";
+import { desk, play } from "./sound.js";
+import "./alarms.js";
 
 const NOISE = `
   float dots(vec2 p) { p = fract(p * vec2(.1031, .1127)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.y * 17.); }
@@ -102,9 +104,40 @@ function smoke(W, list) {
     }`, {}, (i) => [Math.floor(i / PUFFS), (i % PUFFS) / PUFFS + rnd(i, 2) * 0.04, rnd(i, 3), rnd(i, 4)]);
 }
 
+// What one hears of it: rain on leaves as long as he is there, and thunder a moment after the sky was bright.
+function patter(W, much) {
+  let src = null, g = null;
+  W.movers.push(() => {
+    const d = !src && desk();
+    if (!d) return;
+    const f = d.ac.createBiquadFilter(), low = d.ac.createBiquadFilter();
+    src = d.ac.createBufferSource(); g = d.ac.createGain();
+    Object.assign(src, { buffer: d.noise, loop: true });
+    f.type = "highpass"; f.frequency.value = 900; low.type = "lowpass"; low.frequency.value = 5200;
+    g.gain.value = 0; g.gain.setTargetAtTime(0.045 * much, d.ac.currentTime, 0.8);
+    src.connect(f).connect(low).connect(g).connect(d.sfx);
+    src.start();
+  });
+  W.junk.push({ material: { dispose() { if (!src) return; g.gain.setTargetAtTime(0, g.context.currentTime, 0.25); src.stop(g.context.currentTime + 1.5); } } });
+}
+function lightning(W, sky) {
+  const { power, fill } = sky;
+  let next = 9 + Math.random() * 14, t = 0;
+  W.movers.push((_, dt) => {
+    if ((next -= dt) < 0) { next = 16 + Math.random() * 26; t = 0.42; setTimeout(() => W.wild && play("boom", 0.3), 700 + Math.random() * 1500); }
+    if (t <= 0) return;
+    t -= dt;
+    // Twice in a row, and dark again.
+    const k = t > 0.3 ? 1 : t > 0.2 ? 0.1 : t > 0 ? t * 4 : 0;
+    sky.power = power + k * 2.4; sky.fill = fill + k * 3.4;
+  });
+  W.junk.push({ material: { dispose() { W.wild = null; } } });
+}
+
 export function weather(W, plan) {
   const { rain: r, snow: s, mist: m } = plan.sky, fires = W.wild?.smokes || [];
-  if (r) rain(W, r);
+  if (r) { rain(W, r); patter(W, r); }
+  if (r > 1) lightning(W, plan.sky);
   if (s) snow(W, s);
   if (m) fog(W, m, plan.sky.haze ?? 0x8fa4a6);
   if (fires.length) smoke(W, fires.slice(0, 8));

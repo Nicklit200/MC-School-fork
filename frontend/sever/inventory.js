@@ -7,6 +7,7 @@ import { line, lines, lives } from "./people.js";
 import { settled } from "./income.js";
 import { errand as ride, own, saddle } from "./cycle.js";
 import { blank, revive, runs } from "./grom.js";
+import { settleWild } from "./wild.js";
 import { errand as below } from "./vault.js";
 import { errand as shopping } from "./mall.js";
 import { errand as works } from "./works.js";
@@ -65,6 +66,8 @@ export function fresh() {
     fire: { t: "fire", heat: 0 },
     // What was broken open and emptied in the big places, and the doors opened on this trip.
     places: {}, open: {},
+    // What the radio has told him of and what he has found himself, see events.js. Which wood he is in: wild, see wild.js.
+    signs: [],
     // The bicycle, see cycle.js: boxes without a part of it since the last one, what he was told of, the wreck of this trip, and
     // whether he rides it on this outing, or the motorcycle: "moto". tank: a canister of petrol that is in it already.
     cycle: { dry: 0, had: { wheel: 0, chain: 0, bike: false }, wreck: null, out: false, tank: 0 },
@@ -460,7 +463,7 @@ export function restore(raw, oldRaw) {
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
-      return saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell({ ...base, story: 1, cleared: 0, rides: 0, cycle: null, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } })), { put, slotCount, points })))))));
+      return settleWild(saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell({ ...base, story: 1, cleared: 0, rides: 0, cycle: null, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } })), { put, slotCount, points }))))))));
     }
   } catch { /* A damaged save starts a new game. */ }
   try {
