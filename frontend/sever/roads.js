@@ -273,7 +273,7 @@ export const opensWith = (road) => Object.values(ROADS).filter((r) => isRun(r) &
 // A new attempt. The crowd comes piece by piece behind the fog, the same one for the same seed and the same way of running.
 // Bare hands do nothing. A knife is good for one grip, then it is gone.
 // hp, max, armor: the hero as he is. rise: he gets up once after a deadly bite. quick: how fast he steps aside.
-// smooth: how well what he rides runs, see oiled() in cycle.js. aim: tells how sure a shot is, out of a hundred, for a distance as a part of what he can see. Without it every shot hits. rate: seconds
+// smooth: how well what he rides runs, see oiled() in cycle.js, on foot how fast his legs are, see fleet() in skills.js. aim: tells how sure a shot is, out of a hundred, for a distance as a part of what he can see. Without it every shot hits. rate: seconds
 // between two shots. calm: after so many seconds without a shot the next one always hits. noisy: how far a shot is heard.
 // tour: the road is free, and he rides the last stretch of it for the joy of it. Nothing can happen to him there: no tree stands
 // in his way, nobody gets hold of him, no blow counts. TOUR: so many seconds.

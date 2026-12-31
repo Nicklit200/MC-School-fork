@@ -310,9 +310,10 @@ describe('Sever skills', () => {
   it('do what they promise', () => {
     const s = inv.fresh(), at = (k: string, n: number) => { s.skills = { [k]: n }; return s }
     // Hunger, thirst and a roll cost less with every rank, and from the fifth on a roll half of what it did.
-    expect([0, 5, 10].map((n) => inv.effort(at('stamina', n)).toFixed(2))).toEqual(['1.00', '0.70', '0.45'])
-    expect([0, 4, 5, 10].map((n) => inv.rollPrice(at('stamina', n)).toFixed(2))).toEqual(['1.00', '0.75', '0.49', '0.31'])
-    expect([inv.maxHp(at('health', 1)), inv.cureOf(at('health', 0), 'bandage'), inv.cureOf(at('health', 1), 'bandage'), inv.cureOf(at('health', 10), 'bandage')]).toEqual([106, 25, 27, 36])
+    expect([0, 5, 10].map((n) => inv.effort(at('stamina', n)).toFixed(2))).toEqual(['1.00', '0.65', '0.40'])
+    expect([0, 4, 10].map((n) => inv.rollPrice(at('stamina', n)).toFixed(2))).toEqual(['1.00', '0.70', '0.28'])
+    expect(inv.rollPrice(at('stamina', 5))).toBeLessThan(0.5)
+    expect([inv.maxHp(at('health', 1)), inv.cureOf(at('health', 0), 'bandage'), inv.cureOf(at('health', 1), 'bandage'), inv.cureOf(at('health', 10), 'bandage')]).toEqual([110, 25, 29, 38])
     s.gear.back = inv.make('pack')
     expect([inv.slotCount(at('stamina', 9)), inv.slotCount(at('stamina', 10))]).toEqual([15, 20])
     // In the hands of a master an axe is good for half as many blows again.

@@ -4,8 +4,8 @@
 import { ITEMS, RANKS, SAFES, SKILLS } from "./data.js";
 
 export const rank = (s, k) => (SKILLS[k] && s.skills?.[k]) || 0;
-// The very first rank counts twice: he has to feel the first point he spends.
-export const bonus = (s, k) => { const n = rank(s, k); return n ? (n + 1) * (SKILLS[k].step || 0) : 0; };
+// The very first rank brings the most: he has to feel the first point he spends.
+export const bonus = (s, k) => { const n = rank(s, k); return n ? SKILLS[k].first + (n - 1) * SKILLS[k].step : 0; };
 const has = (s, k, n) => rank(s, k) >= n;
 
 // ---------- the one who gathers ----------
@@ -31,7 +31,7 @@ export const solid = (s) => (has(s, "smith", 5) ? SOLID : 1);
 // ---------- his legs ----------
 // fleet: so many times as fast he is on his feet, on the maps and in the fog. leap: so many times as far he rolls.
 export const fleet = (s) => 1 + bonus(s, "legs");
-export const leap = (s) => 1 + bonus(s, "legs") * 2;
+export const leap = (s) => 1 + bonus(s, "legs") * 2.4;
 // How he rolls: how far, how long it takes, and the pause before the next one. r: the roll of a beginner, see roll.js.
 export const rollOf = (s, r) => ({ way: r.way * leap(s), time: r.time * (1 - bonus(s, "legs") * 0.75), rest: r.rest * (1 - bonus(s, "legs") * 4) });
 // What is left of his pace while he strikes or takes aim. v: that of a beginner.
@@ -79,7 +79,7 @@ export const mighty = (s) => has(s, "melee", 10);
 // ---------- his health ----------
 export const life = (s) => Math.round(100 * (1 + bonus(s, "health")));
 // care: so many times as much a bandage heals, and in the fog it is on so much sooner.
-export const care = (s) => 1 + (bonus(s, "health") * 4) / 3;
+export const care = (s) => 1 + bonus(s, "health") * 1.6;
 export const heals = (s, k) => Math.round((ITEMS[k].hp || 0) * (ITEMS[k].quick ? care(s) : 1));
 export const tend = (s, sec) => sec * (2 - care(s));
 export const hale = (s) => (has(s, "health", 5) ? 2 : 1);

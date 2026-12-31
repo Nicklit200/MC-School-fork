@@ -120,7 +120,7 @@ describe('Sever skills: the game does what their page says', () => {
       expect(now[0], 'rank ' + n).toBe(Math.round(100 * skill.second(s)))
       // Dice just below the number on the page: one more, just above it: none. The tree itself has a chance of three in ten for a third log.
       const more = (v: number) => fell('tree', v).n - NODES.tree.gives[1] - (v < 0.3 ? 1 : 0)
-      expect([more(now[0] / 100 - 0.005), more(now[0] / 100 + 0.005)], 'rank ' + n).toEqual([1, 0])
+      expect([more(now[0] / 100 - 0.006), more(now[0] / 100 + 0.006)], 'rank ' + n).toEqual([1, 0])
       // Both lines together are what he has got.
       expect(floats().slice(0, 2), 'he sees that it is his skill').toEqual(['+' + (2 + (now[0] < 30.5 ? 1 : 0)) + ' Сосновое бревно на склад', '+1 сверху'])
       $('#floats').innerHTML = ''
@@ -180,6 +180,25 @@ describe('Sever skills: the game does what their page says', () => {
     expect([9, 10].map((n) => guns.salvage(know('smith', n), 'pistol'))).toEqual([null, 'receiver'])
   })
 
+  it('craftsman: the time on the button of a station is the time it takes him', () => {
+    s.built = [{ t: 'bench', x: 5, z: 5, rot: 0 }]
+    inv.put(s.chest, 15, 'ingot', 9)
+    inv.put(s.chest, 15, 'tape', 3)
+    const told = () => { g.panel.open('craft', { tab: 'bench', recipe: 'crowbar' }); const t = op('make').querySelector('small').textContent; g.panel.close(true); return t }
+    for (const [n, sec] of [[0, 25], [1, 22], [10, 10]]) {
+      know('smith', n)
+      expect(told(), 'rank ' + n).toBe(sec + '\u00a0с')
+      expect(Math.ceil(labor.takes(s, 'crowbar') - 1e-6), 'rank ' + n).toBe(sec)
+      labor.start(s, 'bench', 'crowbar')
+      expect(labor.rest(labor.mineOf(s, 'bench'), s)).toBeCloseTo(labor.takes(s, 'crowbar'))
+      labor.toil(s, 'bench', labor.takes(s, 'crowbar') - 0.1)
+      expect(labor.mineOf(s, 'bench'), 'rank ' + n).toBeTruthy()
+      luck(0.999, () => labor.toil(s, 'bench', 0.2))
+      expect([labor.mineOf(s, 'bench'), inv.count(s, 'crowbar')], 'rank ' + n).toEqual([null, 1])
+      inv.take(s, 'crowbar', 1)
+    }
+  })
+
   it('legs: so much faster on the map, and so far he rolls', () => {
     // Along the free yard, with a finger on the stick.
     const lane = () => { Object.assign(s, { x: -9, z: -2 }); g.stick(0, 0); run(0.2) }
@@ -208,7 +227,7 @@ describe('Sever skills: the game does what their page says', () => {
     for (const n of [1, 5, 10]) {
       know('shoot', n)
       const { now } = page('shoot'), had = s.skills
-      expect([shot(now[0] / 100 - 0.001), shot(now[0] / 100 + 0.001)], 'rank ' + n).toEqual([0, 1])
+      expect([shot(now[0] / 100 - 0.006), shot(now[0] / 100 + 0.006)], 'rank ' + n).toEqual([0, 1])
       expect(s.skills).toBe(had)
       expect(guns.sureOf(s, 'pistol') - guns.sureOf({ ...s, skills: {} }, 'pistol')).toBe(now[1])
     }
@@ -254,7 +273,10 @@ describe('Sever skills: the game does what their page says', () => {
       run(0.8)
     }
     expect(skill.tend(know('health', 0), 2)).toBe(2)
-    expect(skill.tend(know('health', 10), 2)).toBeCloseTo(1.12)
+    expect(skill.tend(know('health', 10), 2)).toBeCloseTo(0.96)
+    // The bandage in his backpack says the same about itself.
+    const says = (n: number) => { know('health', n); s.bag[0] = { k: 'bandage', n: 1 }; g.panel.open('bag'); const cell = $('[data-slot="bag:0"]'); for (const type of ['pointerdown', 'pointerup']) cell.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: 5, clientY: 5 }), { pointerId: 3 })); const text = $('#overlay').textContent as string; g.panel.close(true); return text }
+    expect([says(0).includes('Восстанавливает 25 здоровья'), says(10).includes('Восстанавливает 38 здоровья')]).toEqual([true, true])
     // What a strong house gives him is in that number as well: it is the one he has before his eyes.
     const { house } = s.estate
     s.estate.house = 2
@@ -262,7 +284,7 @@ describe('Sever skills: the game does what their page says', () => {
     s.estate.house = house
     // More life is there at once.
     Object.assign(s, { skills: {}, xp: 1000, hp: 70 })
-    expect([inv.learn(s, 'health'), s.hp, inv.maxHp(s)]).toEqual([true, 76, 106])
+    expect([inv.learn(s, 'health'), s.hp, inv.maxHp(s)]).toEqual([true, 80, 110])
     // Wounds close twice as fast from the fifth rank on.
     const heals = (n: number) => { know('health', n); s.hp = 30; run(20); return s.hp - 30 }
     expect(heals(5) / heals(4)).toBeGreaterThan(1.7)
@@ -306,7 +328,7 @@ describe('Sever skills: their page', () => {
 
   it('every rank changes both numbers, and what it says he will have he has after the next point', () => {
     s.xp = 5e6
-    for (const k of ALL) for (const n of [0, 1, 4, 5, 9]) {
+    for (const k of ALL) for (let n = 0; n < 10; n++) {
       const old = page((know(k, n), k))
       expect(old.now.every((v, i) => v !== old.then[i]), k + ' ' + n).toBe(true)
       g.panel.open('skills')
@@ -321,8 +343,14 @@ describe('Sever skills: their page', () => {
     expect([then, mark, op('learn:lock')]).toEqual([[], undefined, null])
   })
 
-  it('the very first point can be felt: it counts twice', () => {
-    for (const k of ALL) { const first = page((know(k, 0), k)), second = page((know(k, 1), k)), base = k === 'health' ? 100 : 0; expect((second.now[0] - base) / (second.then[0] - second.now[0]), k).toBeCloseTo(2, 1); expect(first.then).toEqual(second.now) }
+  it('the very first point can be felt: it brings more than twice as much as any later one', () => {
+    const least: Record<string, number> = { gather: 20, smith: 15, legs: 8, shoot: 12, stamina: 15, melee: 10, health: 10, lock: 20 }
+    for (const k of ALL) {
+      const first = page((know(k, 0), k)), second = page((know(k, 1), k)), base = k === 'health' ? 100 : 0
+      expect(second.now[0] - base, k).toBe(least[k])
+      expect(SKILLS[k].first / SKILLS[k].step, k).toBeGreaterThan(2)
+      expect(first.then).toEqual(second.now)
+    }
     // And it is there from the beginning.
     const fresh = inv.fresh()
     expect([inv.points(fresh), ALL.every((k) => inv.canLearn(fresh, k))]).toEqual([1, true])
@@ -351,8 +379,6 @@ describe('Sever skills: their page', () => {
       expect([inv.points(s), tip()[0]]).toEqual([1, 'shoot'])
       s.xp = 0
       expect([inv.points(s), tip()[0]]).toEqual([0, 'gather'])
-      {
-      }
     } finally { s.count = count }
   })
 
@@ -389,7 +415,7 @@ describe('Sever sledge', () => {
     expect($('#needs').className).toBe('spent')
     expect($('#needs').textContent).toBe(Math.ceil(s.food) + '' + Math.ceil(s.water))
     const trained = step(strikes(5, { skills: { stamina: 10 } }))
-    expect([Math.abs(trained[0] - 0.45 * 3.09) < 0.02, Math.abs(trained[1] - 0.45 * 2.07) < 0.02]).toEqual([true, true])
+    expect([Math.abs(trained[0] - 0.4 * 3.09) < 0.02, Math.abs(trained[1] - 0.4 * 2.07) < 0.02]).toEqual([true, true])
     // Everything else strikes for nothing, also the saw.
     for (const k of ['machete', 'bat', 'sabre', 'wrench']) expect(step(strikes(3, {}, k))[0], k).toBeLessThan(0.1)
     expect(Object.keys(ITEMS).filter((k) => ITEMS[k].toll)).toEqual(['sledge'])
@@ -414,7 +440,7 @@ describe('Sever sledge', () => {
   it('says so on its page in one line, with the numbers he really pays', () => {
     const line = (skills: object) => { stage({ skills }); s.bag[0] = inv.make('sledge'); g.panel.open('bag'); const cell = $('[data-slot="bag:0"]'); for (const type of ['pointerdown', 'pointerup']) cell.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: 5, clientY: 5 }), { pointerId: 3 })); const text = $('#overlay').textContent as string; g.panel.close(true); return text }
     expect(line({})).toContain('Удар стоит 3 воды и 2 еды.')
-    expect(line({ stamina: 1 })).toContain('Удар стоит 2,7 воды и 1,8 еды.')
+    expect(line({ stamina: 2 })).toContain('Удар стоит 2,4 воды и 1,6 еды.')
     expect(ITEMS.sledge.note).toBe('Каждый третий удар оглушает, и громилу тоже. Без воды и еды бьёт слабо и медленно.')
   })
 

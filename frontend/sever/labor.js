@@ -43,8 +43,9 @@ export const mineOf = (s, t) => desk(s, t)?.mine || null;
 export const waits = (s, t) => { const q = mineOf(s, t); return !!q && !burns(t, q); };
 // All that is under way, as [station, mine].
 export const all = (s) => [...s.built, ...(s.stove ? [s.stove] : [])].filter((b) => b.mine).map((b) => [b.t, b.mine]);
-// Seconds until all of it is ready: a trained hand is quicker than the clock of the station.
-export const rest = (q, s) => ((q.n - q.done) * ownOf(q.k) - q.t) * (1 - brisk(s));
+// Seconds he needs for so many of them, and until all of it is ready: a trained hand is quicker than the clock of the station.
+export const takes = (s, k, n = 1) => ownOf(k) * n * (1 - brisk(s));
+export const rest = (q, s) => takes(s, q.k, q.n - q.done - q.t / ownOf(q.k));
 export const batch = (k) => RECIPES[k].n || 1;
 
 // What is his is never lost: without a free place it lies on top of the full shelves.
