@@ -50,6 +50,49 @@ export function createGestures(h) {
   const clouds = Array.from({ length: 7 }, () => { const o = new T.Sprite(h.keep(new T.SpriteMaterial({ map: h.light.steam, depthWrite: false, fog: false, transparent: true, opacity: 0 }))); o.visible = false; o.renderOrder = 8; scene.add(o); return { o, t: 1, all: 1 }; });
   function cloud(p, hex, { size = 60, up = 0.12, sec = 1.1, thick = 0.4 } = {}) { const c = clouds.reduce((a, b) => (a.t / a.all > b.t / b.all ? a : b)); Object.assign(c, { t: 0, all: sec, p: p.clone(), up, size, thick, side: (Math.random() - 0.5) * 0.05 }); c.o.material.color.setHex(hex); c.o.material.rotation = Math.random() * 6; }
 
+  // ---------- how a thing changes ----------
+  // Every corner of a group on the paper, [along, down], as it was drawn; g: a group of the part q.
+  const m5 = new T.Matrix4(), p5 = V();
+  function each(g, q, fn) { g?.traverse((m) => { if (!m.isMesh) return; if (!m.userData.spots) { m5.identity(); for (let o = m; o && o !== q.body; o = o.parent) { o.updateMatrix(); m5.premultiply(o.matrix); } const p = m.geometry.attributes.position, l = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { p5.fromBufferAttribute(p, i).applyMatrix4(m5); l[i * 2] = p5.y + q.c.y; l[i * 2 + 1] = p5.z + q.c.z; } m.userData.spots = l; } fn(m, m.userData.spots); }); }
+  // How far along the way from a to b each of them lies, from 0 to 1 between the first and the last of the whole group.
+  function rank(g, q, [a, b]) {
+    const key = [...a, ...b].join(), d = [b[0] - a[0], b[1] - a[1]], list = [];
+    let lo = 1e9, hi = -1e9;
+    each(g, q, (m, l) => { if (m.userData.way !== key) { m.userData.way = key; m.userData.far = Float32Array.from({ length: l.length / 2 }, (_, i) => l[i * 2] * d[0] + l[i * 2 + 1] * d[1]); m.userData.order = null; } list.push(m); for (const v of m.userData.far) { lo = min(lo, v); hi = max(hi, v); } });
+    return [list, lo, hi - lo || 1];
+  }
+  // Another colour, all over or creeping over it along a line. The light and the shade that are painted on stay.
+  function dye(g, q, hex, u, line, soft = 0.12) {
+    const to = new T.Color(hex), [list, lo, all] = line ? rank(g, q, line) : [[], 0, 1];
+    if (!line) each(g, q, (m) => list.push(m));
+    let mean = 0, n = 0;
+    for (const m of list) { const c = m.geometry.attributes.color; if (!c) continue; m.userData.hue ??= c.array.slice(); const h = m.userData.hue; for (let i = 0; i < h.length; i += 3) { mean += h[i] * 0.3 + h[i + 1] * 0.59 + h[i + 2] * 0.11; n++; } }
+    mean = mean / n || 1;
+    for (const m of list) { const c = m.geometry.attributes.color, h = m.userData.hue; if (!h) continue; for (let i = 0; i < c.count; i++) { const j = i * 3, v = line ? clamp((u * (1 + soft) - (m.userData.far[i] - lo) / all) / soft) : u, k = min(1.7, (h[j] * 0.3 + h[j + 1] * 0.59 + h[j + 2] * 0.11) / mean); c.array[j] = h[j] + (to.r * k - h[j]) * v; c.array[j + 1] = h[j + 1] + (to.g * k - h[j + 1]) * v; c.array[j + 2] = h[j + 2] + (to.b * k - h[j + 2]) * v; } c.needsUpdate = true; }
+  }
+  // It comes up, or goes, along a line: its triangles are put in order once, then only so many of them are drawn.
+  function along(g, q, u, line, gone) {
+    const [list, lo, all] = rank(g, q, line);
+    for (const m of list) {
+      const { geometry: geo, userData: d } = m;
+      if (!d.order) {
+        const f = d.far, x = geo.index?.array, n = (x ? x.length : f.length) / 3, at = (i, j) => (x ? x[i * 3 + j] : i * 3 + j), mid = Float32Array.from({ length: n }, (_, i) => (f[at(i, 0)] + f[at(i, 1)] + f[at(i, 2)]) / 3), o = [...mid.keys()].sort((a, b) => mid[a] - mid[b]), idx = new Uint32Array(n * 3);
+        o.forEach((i, k) => { for (let j = 0; j < 3; j++) idx[k * 3 + j] = at(i, j); });
+        geo.setIndex(new T.BufferAttribute(idx, 1));
+        d.order = Float32Array.from(o, (i) => mid[i]);
+      }
+      const edge = lo + all * u, n = d.order.length;
+      let a = 0, b = n;
+      while (a < b) { const c = (a + b) >> 1; if (d.order[c] < edge) a = c + 1; else b = c; }
+      if (u >= 1) a = n;
+      if (u <= 0) a = 0;
+      geo.setDrawRange(gone ? a * 3 : 0, gone ? (n - a) * 3 : a * 3);
+      m.visible = gone ? a < n : a > 0;
+    }
+  }
+  const clear = new Map();
+  function fade(g, v) { g?.traverse((m) => { if (!m.isMesh) return; const own = (m.userData.solid ??= m.material); if (v >= 1) { m.material = own; m.visible = true; return; } let c = clear.get(m); if (!c) { c = h.keep(own.clone()); c.transparent = true; c.depthWrite = false; clear.set(m, c); } c.opacity = v; m.material = c; m.visible = v > 0.01; }); }
+
   // ---------- what a recipe may do ----------
   let live = false;
   const pets = new WeakMap();
@@ -63,6 +106,11 @@ export function createGestures(h) {
       slide(g, a, b, x = 0) { if (!g) return; const at = (g.userData.home ??= g.position.clone()); g.position.set(at.x + x, at.y + a, at.z + b); },
       spin(g, angle, axis = "up") { if (g) g.rotation.set(axis === "up" ? angle : 0, axis === "along" ? angle : 0, axis === "down" ? angle : 0); },
       hide(g, off) { if (g) g.visible = !off; },
+      tint: (g, hex, u, line, soft) => dye(g, q, hex, u, line, soft),
+      come: (g, u, line) => along(g, q, u, line, false),
+      go: (g, u, line) => along(g, q, u, line, true),
+      fade: (g, v) => fade(g, v),
+      quake: when((n = 1) => { h.quake(n); h.buzz(20); }),
       sparks: when((a, b, n = 6, hex = 0xffd890) => h.fly(...world(a, b, top()).toArray(), n, 190 / S, hex)),
       chip: when((a, b, n = 2, hex = 0xe0b67c, more) => chip(world(a, b, top()), n, hex, more)),
       dust: when((a, b, n = 1, hex = 0xd8c8a8) => { for (let i = 0; i < n; i++) cloud(world(a, b, top()), hex, { size: 46, up: 0.03, sec: 0.7, thick: 0.34 }); }),
@@ -110,14 +158,18 @@ export function createGestures(h) {
     return v;
   }
 
-  // How a step looks after so much of it: from 0, before he has begun, to 1.
+  // How a step looks after so much of it: from 0, before he has begun, to 1. What a part does by itself is told in the same way.
   function set(step, q, u) {
-    if (!step?.do) return;
-    trace(step, q).set(u);
+    if (step.do) trace(step, q).set(u);
     step.show?.(u, ctx(q));
-    const off = step.falls && q.own[step.falls];
-    if (off) { q.cut = u >= 1; off.visible = !q.cut; if (off.userData.home) off.position.copy(off.userData.home); }
+    fall(step, q, u);
   }
+
+  // The same while it happens, with everything that flies and sounds.
+  function play(step, q, u) { live = true; step.show?.(u, ctx(q)); fall(step, q, u); live = false; }
+  // What a movement takes away: a cut lets it go at its end, everything else rubs it off bit by bit, in the order of the names.
+  const loose = (step, q) => [step.falls].flat().filter((n) => n && q.own[n]);
+  function fall(step, q, u) { const l = loose(step, q); l.forEach((n, i) => { const g = q.own[n], gone = step.do === "cut" ? u >= 1 : u >= (i + 0.7) / l.length; (q.gone ??= {})[n] = gone; g.visible = !gone; if (g.userData.home) g.position.copy(g.userData.home); }); }
 
   // ---------- his hand ----------
   const arrow = (list) => new T.Mesh(new T.ShapeGeometry(new T.Shape(list.map(([a, b]) => new T.Vector2(a / S, b / S)))).rotateX(P / 2), h.keep(new T.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0, depthWrite: false, depthTest: false, fog: false, toneMapped: false, side: T.DoubleSide })));
@@ -145,7 +197,7 @@ export function createGestures(h) {
       spec.draw(brush(kit, own));
       kit.mesh(hinge);
       for (const m of more) { const w = new T.Group(); w.position.set(m.at[2], m.at[0], m.at[1]); m.k.mesh(w).children.forEach((o) => o.geometry.translate(-m.at[2], -m.at[0], -m.at[1])); hinge.add(w); limbs[m.name] = w; }
-      if (spec.blows) { hinge.position.y = 0.34; hinge.children.forEach((o) => { o.position.y -= 0.34; }); }
+      if (step.do === "hit") { hinge.position.y = 0.34; hinge.children.forEach((o) => { o.position.y -= 0.34; }); }
     }
     const lean = new T.Group();
     lean.add(hinge);
@@ -177,6 +229,7 @@ export function createGestures(h) {
       live = true;
       trace(step, q).set(u);
       step.show?.(u, c);
+      if (step.do !== "cut") fall(step, q, u);
       live = false;
     }
     function done() {
@@ -184,16 +237,17 @@ export function createGestures(h) {
       over = true;
       grip = null;
       progress(1);
-      const off = step.falls && q.own[step.falls];
+      const cut = step.do === "cut" ? loose(step, q) : [], off = cut.length;
       h.play("desk-good", 0.8);
       h.buzz(12);
       const p = path ? path.at(1) : step.to || (step.do === "hit" ? step.at.at(-1) : step.at) || [q.c.y, q.c.z];
       h.fly(...world(p[0], p[1], top).toArray(), 6, 170 / S);
       ringEl.hidden = markEl.hidden = finger.hidden = true;
-      if (off) {
+      for (const name of cut) {
         // What was cut off slides away from the rest and is gone.
-        const from = (off.userData.home ??= off.position.clone()).clone(), m = path.at(0.5), w = path.way(0.5), mid = new T.Box3().setFromObject(off).getCenter(V()), side = gun.worldToLocal(mid), s = Math.sign((side.y - m[0]) * -sin(w) + (side.z - m[1]) * cos(w)) || 1;
-        off.visible = q.cut = true;
+        const off = q.own[name], from = (off.userData.home ??= off.position.clone()).clone(), m = path.at(0.5), w = path.way(0.5), mid = new T.Box3().setFromObject(off).getCenter(V()), side = gun.worldToLocal(mid), s = Math.sign((side.y - m[0]) * -sin(w) + (side.z - m[1]) * cos(w)) || 1;
+        off.visible = true;
+        (q.gone ??= {})[name] = true;
         h.move(0.42, (v) => { const d = 0.16 * out(v); off.position.set(from.x + 0.01 * v, from.y - sin(w) * s * d, from.z + cos(w) * s * d); off.scale.setScalar(max(0.01, 1 - hard(span(v, 0.45, 1)))); }, () => { off.visible = false; off.scale.setScalar(1); off.position.copy(from); });
       }
       h.move(0.16, (v) => { holder.scale.multiplyScalar(1 - 0.12 * v); holder.position.y += (3 * v) / S; }, () => close());
@@ -239,14 +293,14 @@ export function createGestures(h) {
         turned += go;
         angle += d || go;
         progress(turned / (2 * P * (step.turns || 3)));
-        if (turned - said > (step.do === "wind" ? 1.5 : 1.1)) { said = turned; h.play(step.do === "wind" ? "desk-wind" : ["spoon", "whisk"].includes(tool) ? "desk-stir" : "desk-screw", 0.8, u); h.buzz(5); }
+        if (turned - said > (step.do === "wind" ? 1.5 : 1.1)) { said = turned; h.play(step.sound || (step.do === "wind" ? "desk-wind" : ["spoon", "whisk"].includes(tool) ? "desk-stir" : "desk-screw"), 0.8, u); h.buzz(5); }
         if (u >= 1) done();
       }
       if (step.do === "pull") {
         const [a, b] = [spots(...step.from, top), spots(...step.to, top)], w = [b[0] - a[0], b[1] - a[1]], l = hypot(...w) || 1, long = max(44, l * 0.92), d = ((grip.x - grip.x0) * w[0] + (grip.y - grip.y0) * w[1]) / l, v = clamp((d - 3) / long);
         if (d > long * 0.4 && want) seen.add(kindOf(want));
         u = 0; progress(max(v, 0.0001));
-        if (floor(v * 6) > said) h.play("desk-pull", 0.7, v);
+        if (floor(v * 6) > said) h.play(step.sound || "desk-pull", 0.7, v);
         said = floor(v * 6);
         if (v >= 0.94) done();
       }
@@ -255,7 +309,7 @@ export function createGestures(h) {
       if (!grip) return;
       grip = null;
       if (over) return;
-      if (step.do === "pull" && u > 0) { const from = u; h.move(0.2, (v) => { if (over || grip) return; u = from * (1 - out(v)); live = false; trace(step, q).set(u); step.show?.(u, c); }); }
+      if (step.do === "pull" && u > 0) { const from = u; h.move(0.2, (v) => { if (over || grip) return; u = from * (1 - out(v)); live = false; set(step, q, u); }); }
     }
     function strike() {
       if (blow > 0) return;
@@ -265,7 +319,7 @@ export function createGestures(h) {
       const s0 = raise;
       h.move(0.065, (v) => { raise = s0 * (1 - hard(v)); }, () => {
         spot = min(step.at.length, good ? floor(spot + 0.01) + 1 : spot + 0.5);
-        h.play("desk-hit", good ? 1 : 0.55, tool === "mallet" ? 1 : tool === "rock" ? 2 : 0);
+        h.play(step.sound || "desk-hit", good ? 1 : 0.55, tool === "mallet" ? 1 : tool === "rock" ? 2 : 0);
         h.buzz(good ? 16 : 7);
         h.push(0, good ? 90 : 40, 0.1);
         progress(spot / step.at.length);
@@ -288,7 +342,7 @@ export function createGestures(h) {
           for (let i = 0; i <= 24; i++) { const v = u + (i / 24) * 0.34, w = path.at(v), d = hypot(w[0] - at[0], w[1] - at[1]); if (d < bd - 1e-5 && v <= 1.001) { bd = d; best = v; } }
           if (bd * S * f < 90) progress(u + clamp(best - u, 0, dt * 1.25));
           const n = floor(u * (step.do === "sew" ? step.n || 8 : 9));
-          if (n > said) { said = n; h.play(step.do === "sew" ? "desk-stitch" : "desk-snip", 0.8, tool === "scissors" ? 1 : tool === "saw" ? 2 : 0); h.buzz(5); if (step.do === "cut" && tool === "saw") c.chip(...path.at(u), 0); }
+          if (n > said) { said = n; h.play(step.sound || (step.do === "sew" ? "desk-stitch" : "desk-snip"), 0.8, tool === "scissors" ? 1 : tool === "saw" ? 2 : 0); h.buzz(5); if (step.do === "cut" && tool === "saw") c.chip(...path.at(u), 0); }
           if (limbs.one) { const w = 0.28 * abs(sin(u * 26)); limbs.one.rotation.x = -w; limbs.two.rotation.x = w; }
           if (u >= 0.985) return done();
         }
@@ -308,7 +362,7 @@ export function createGestures(h) {
           if (abs(d) > 0.0005) dir = Math.sign(d);
           progress(lately / (step.times || 3));
           angle += d * path.all;
-          if (lately - said > 0.3) { said = lately; h.play("desk-rub", clamp(0.4 + (abs(d) / dt) * 0.12, 0.4, 1), FEEL[tool] ?? 0); h.buzz(4); }
+          if (lately - said > 0.3) { said = lately; h.play(step.sound || "desk-rub", clamp(0.4 + (abs(d) / dt) * 0.12, 0.4, 1), FEEL[tool] ?? 0); h.buzz(4); }
           if (limbs.spin) limbs.spin.rotation.y = -angle / 0.036;
           if (u >= 1) return done();
         }
@@ -343,7 +397,7 @@ export function createGestures(h) {
         want = blow ? null : { how: "tap", at: p, good: hot, due: max(0, 0.62 - t) };
       } else if (step.do === "hold") {
         const p = spots(...step.at, top), sec = step.sec || 1.1;
-        if (grip) { u = clamp(u + dt / sec); live = true; step.show?.(u, c); live = false; if (floor(u * 6) > said) { said = floor(u * 6); h.play("desk-press", 0.6, u); } if (u >= 1) return done(); } else if (u > 0) { u = max(0, u - dt * 0.5); step.show?.(u, c); said = floor(u * 6); }
+        if (grip) { u = clamp(u + dt / sec); live = true; step.show?.(u, c); live = false; if (floor(u * 6) > said) { said = floor(u * 6); h.play(step.sound || "desk-press", 0.6, u); } if (u >= 1) return done(); } else if (u > 0) { u = max(0, u - dt * 0.5); step.show?.(u, c); said = floor(u * 6); }
         setAt(step.at[0], step.at[1], top + (grip ? 0.006 : -0.02)); aim(spec?.turn ?? 0);
         markEl.hidden = false; put(markEl, p); markEl.style.setProperty("--u", u.toFixed(3)); markEl.classList.toggle("down", !!grip);
         want = { how: "hold", at: p };
@@ -355,7 +409,7 @@ export function createGestures(h) {
     function hint(dt) { if (grip) { idle = show = 0; finger.hidden = true; return; } idle += dt; show = small(want, idle, show, dt); }
     set(step, q, 0);
     if (step.text) h.line(step.text, 1e9);
-    return { step, down, move, up, tick, close, cancel() { up(); }, get id() { return grip?.id; }, get want() { return over ? null : want; }, get u() { return u; }, get over() { return over; } };
+    return { step, of: q, down, move, up, tick, close, cancel() { up(); }, get id() { return grip?.id; }, get want() { return over ? null : want; }, get u() { return u; }, get over() { return over; } };
   }
 
   // The small hand that shows a movement. Returns for how long it has been seen.
@@ -393,5 +447,5 @@ export function createGestures(h) {
     if (any) heap.instanceMatrix.needsUpdate = true;
     for (const q of clouds) { if (q.t >= q.all) { q.o.visible = false; continue; } q.t += dt; const v = min(1, q.t / q.all); q.o.visible = true; q.o.position.set(q.p.x + q.side * v, q.p.y + q.up * v, q.p.z - q.up * 0.4 * v); q.o.scale.setScalar((q.size * (0.5 + v)) / S); q.o.material.opacity = q.thick * sin(v * P); }
   }
-  return { start, set, tick, small, ctx, seen: (w) => seen.add(kindOf(w)), dispose() { heap.geometry.dispose(); heap.material.dispose(); heap.dispose(); } };
+  return { start, set, play, tick, small, ctx, seen: (w) => seen.add(kindOf(w)), dispose() { heap.geometry.dispose(); heap.material.dispose(); heap.dispose(); } };
 }

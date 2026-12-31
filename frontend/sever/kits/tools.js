@@ -12,9 +12,9 @@ export const KIT = {
         // A branch with its bark still on: the plane takes that off, and pale wood comes out.
         draw(o) {
           o.lathe("wood", PALE, [[0, -0.13], [0.022, -0.128], [0.028, -0.1], [0.022, -0.04], [0.021, 0.2], [0.023, 0.46], [0.026, 0.64], [0.024, 0.7], [0, 0.704]], 0, { seg: 14 });
-          for (let i = 0; i < 4; i++) o.own("bark" + i, [-0.02 + i * 0.17, 0, 0]).lathe("bark", BARK, [[0.024, -0.1 + i * 0.17], [0.031, -0.09 + i * 0.17], [0.034, -0.02 + i * 0.17], [0.031, 0.06 + i * 0.17], [0.026, 0.07 + i * 0.17]], 0, { seg: 12 });
+          for (let i = 0; i < 4; i++) o.own("_bark" + i, [-0.02 + i * 0.17, 0, 0]).lathe("bark", BARK, [[0.024, -0.1 + i * 0.17], [0.031, -0.09 + i * 0.17], [0.034, -0.02 + i * 0.17], [0.031, 0.06 + i * 0.17], [0.026, 0.07 + i * 0.17]], 0, { seg: 12 });
         },
-        then: { do: "rub", text: "Обстругайте ветку", tool: "plane", path: [[-0.02, 0], [0.54, 0]], times: 4, show(u, c) { for (let i = 0; i < 4; i++) { const v = Math.max(0, Math.min(1, (u - i * 0.22) / 0.26)); c.hide(c.own("bark" + i), v >= 1); if (v > 0 && v < 1) c.chip(-0.02 + i * 0.17, 0.03, 1, 0xe6c190); } } },
+        then: { do: "rub", text: "Обстругайте ветку", tool: "plane", path: [[-0.02, 0], [0.54, 0]], times: 4, falls: ["_bark0", "_bark1", "_bark2", "_bark3"], show(u, c) { if (Math.random() < 0.5) c.chip(-0.02 + u * 0.56, 0.02, 1, 0xe6c190); } },
       },
       {
         id: "head", name: "Камень", at: [236, 92, 12], from: [0, 0.12], sound: "stone",

@@ -42,9 +42,9 @@ function lines(k, id, loose) {
   // What hangs under the crossbow cannot be seen from above.
   const own = (name) => pen(belly ? null : (more[name] ??= []), belly ? main : null, own);
   partOf(k, id).draw(pen(belly ? null : main, belly ? main : null, own));
-  const roll = Object.keys(more).find((n) => n[0] === "_"), rest = Object.keys(more).filter((n) => n !== roll).flatMap((n) => more[n]);
+  const roll = Object.keys(more).find((n) => n[0] === "_"), rest = Object.keys(more).filter((n) => n[0] !== "_" && !(loose && n[0] === "+")).flatMap((n) => more[n]);
   // Everything but a weapon: what is cut off later is still on it, and at the end one sees what his hand has done.
-  if (KITS[k]) { if (!loose) { remains(pen(main, null, own), partOf(k, id).then); if (id === partsOf(k).at(-1)) remains(pen(main, null, own), KITS[k].last); } return [...main, ...rest, ...(loose && roll ? more[roll] : [])].sort((a, b) => a.top - b.top); }
+  if (KITS[k]) { if (!loose) { remains(pen(main, null, own), partOf(k, id).then); if (id === partsOf(k).at(-1)) remains(pen(main, null, own), KITS[k].last); } return [...main, ...rest, ...(loose ? Object.keys(more).filter((n) => n[0] === "_").flatMap((n) => more[n]) : [])].sort((a, b) => a.top - b.top); }
   return (loose && roll ? more[roll] : [...main, ...rest]).sort((a, b) => a.top - b.top);
 }
 const ACROSS = ["bow", "string"], across = (list) => list.map((q) => ({ ...q, path: q.path.map(([a, b]) => [b, -a]), holes: q.holes?.map((h) => h.map(([a, b]) => [b, -a])) }));

@@ -552,9 +552,9 @@ export const partOf = (k, id) => GUNS[k]?.[id] || KITS[k].parts.find((p) => p.id
 export const partsOf = (k) => PARTS[k].map(([id]) => id);
 export { round };
 // The same tools for whoever wants to draw something that belongs beside them.
-export const brush = (kit) => { const own = () => tools(kit, own); return tools(kit, own); };
+export const brush = (kit, own = () => tools(kit, own)) => tools(kit, own);
 // One part by itself: its body, and whatever moves on it: [name, where it turns, what is drawn]. A name with a line before it is
-// only there as long as the part lies loose.
+// only there as long as the part lies loose, one with a plus only once it is in its place.
 export function pieces(k, id) {
   const main = new Kit(), more = [], own = (name, at = [0, 0, 0], drawn = 0) => { const kit = new Kit(); more.push({ name, at, kit, drawn }); return tools(kit, own); };
   partOf(k, id).draw(tools(main, own));

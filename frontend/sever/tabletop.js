@@ -141,10 +141,12 @@ export function createTable(g) {
     scene.add(gun);
     const whole = new T.Box3(), corners = (b) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => V(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z));
     const parts = partsOf(k).map((id, i) => {
-      const spec = partOf(k, id), { main, more } = pieces(k, id), box = new T.Box3(), loose = new T.Box3(), q = { id, i, spec, g: new T.Group(), body: new T.Group(), own: {}, job: null };
+      const spec = partOf(k, id), { main, more } = pieces(k, id), box = new T.Box3(), loose = new T.Box3(), firm = new T.Box3(), q = { id, i, spec, g: new T.Group(), body: new T.Group(), own: {}, job: null };
       const fit = (kit, b) => { for (const l of Object.values(kit.parts)) for (const o of l) { o.computeBoundingBox(); b.union(o.boundingBox); } };
       fit(main, box);
-      for (const m of more) fit(m.kit, m.name[0] === "_" ? loose : box);
+      fit(main, firm);
+      // "_name" is only there while it lies loose, or until his hand takes it away, "+name" only once the part is in its place.
+      for (const m of more) { fit(m.kit, m.name[0] === "_" ? loose : box); if (!"_+".includes(m.name[0])) fit(m.kit, firm); }
       // The string is measured as it hangs before anybody draws it.
       if (id === "string") box.set(V(-0.316, 0.372, -0.04), V(0.316, 0.404, -0.026));
       whole.union(box);
@@ -156,7 +158,7 @@ export function createTable(g) {
       q.box = box;
       q.lie = LIE[spec.lie] || lie0;
       // How far its middle is above the cloth, and how thick it is as it lies there.
-      if (kit && !loose.isEmpty()) loose.union(box);
+      if (kit) loose.union(firm);
       const b = loose.isEmpty() ? box.clone() : loose;
       q.shape = { size: b.getSize(V()), off: b.getCenter(V()).sub(q.c) };
       if (spec.floor !== undefined) b.max.z = spec.floor;
@@ -196,19 +198,28 @@ export function createTable(g) {
     // Puts a part where it belongs, for as long as fn needs it there.
     function seated(list, fn) {
       const old = list.map((q) => [q.g.parent, q.g.position.clone(), q.g.quaternion.clone()]);
-      list.forEach((q) => { q.host.add(q.g); q.g.position.copy(q.local); q.g.quaternion.identity(); for (const [name, h] of Object.entries(q.own)) if (!kit || name[0] === "_") h.visible = name[0] !== "_"; });
+      list.forEach((q) => { q.host.add(q.g); q.g.position.copy(q.local); q.g.quaternion.identity(); for (const [name, h] of Object.entries(q.own)) if (!kit || "_+".includes(name[0])) h.visible = name[0] !== "_"; });
       gun.updateMatrixWorld(true);
       const r = fn();
       list.forEach((q, i) => { const [p, a, b] = old[i]; if (p) p.add(q.g); else q.g.removeFromParent(); q.g.position.copy(a); q.g.quaternion.copy(b); dressed(q); });
       return r;
     }
     // Loose it is a roll of tape, in its place it is two turns of it.
-    // In a recipe such a thing stays until his hand takes it away.
-    const dressed = (q) => { for (const [name, h] of Object.entries(q.own)) if (kit) { if (name[0] === "_") h.visible = q.spec.then?.falls === name ? !q.cut : !q.in; } else h.visible = !q.spec.act || q.spec.act !== "wind" || (name[0] === "_") === !q.in; };
+    // In a recipe such a thing stays until a movement of his hand takes it away, see "falls" in gestures.js.
+    const dressed = (q) => { for (const [name, h] of Object.entries(q.own)) if (kit) { if (name[0] === "_") h.visible = q.gone?.[name] === undefined ? !q.in : !q.gone[name]; else if (name[0] === "+") h.visible = !!q.in; } else h.visible = !q.spec.act || q.spec.act !== "wind" || (name[0] === "_") === !q.in; };
     const strip = (list, w, y, mat) => { const b = band(list, w / S, y), geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(b.pos, 3)); geo.setAttribute("at", new T.Float32BufferAttribute(b.at, 3)); geo.setIndex(b.idx); const m = new T.Mesh(geo, mat); m.frustumCulled = false; return m; };
     const chalk = ink(outside ? 0xf6f0d6 : 0xf4f6f2, { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), dots = ink(outside ? 0xf6f0d6 : 0xf4f6f2, { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
     Object.assign(chalk.uniforms, { grain: { value: S * 0.85 }, ink: { value: 0.88 } });
     Object.assign(dots.uniforms, { grain: { value: S * 0.5 }, ink: { value: 0.42 }, dash: { value: 15 / S } });
+    // Everything that changes a thing of kits.js, in the order in which it happens: what a part does by itself, what his hand does with
+    // it, the last touch. made: what is done. all: as it will be at the very end, for the outline.
+    const made = new Set(), paced = (step) => { if (!sure || !["rub", "wind", "turn"].includes(step.do)) return step; if (!quick.has(step)) quick.set(step, { ...step, ...(step.do === "rub" ? { times: max(1, (step.times || 3) * 0.6) } : step.do === "turn" ? { turns: (step.turns || 2) * 0.6 } : {}) }); return quick.get(step); };
+    const quick = new Map(), chain = !kit ? [] : [...parts.flatMap((q) => [q.spec.act, q.spec.then].filter((o) => typeof o === "object" && o).map((o) => [paced(o), q])), [paced(kit.last), of(kit.last.on) || parts.at(-1)]];
+    function restate(all) {
+      for (const [o, q] of [...chain].reverse()) if (!all && !made.has(o)) hands.set(o, q, 0);
+      for (const [o, q] of chain) if (all || made.has(o)) hands.set(o, q, 1);
+      if (!all && work && !work.over && !made.has(work.step)) hands.set(work.step, work.of, work.u);
+    }
     // The chalk line of the finished weapon, and thinner ones for its parts.
     function draw() {
       for (const m of [...lines.children]) { m.geometry.dispose(); m.removeFromParent(); }
@@ -216,8 +227,10 @@ export function createTable(g) {
       hinge.rotation.x = 0;
       const y = 2.6 / S, cell = 2 / S, wave = pull.wave;
       if (string) { pull.wave = 0; strung(); }
+      restate(true);
       lines.add(strip(rings(mask(seated(parts, () => shadowOf(parts)), cell, 5.5 / S)), 3.4, y, chalk));
       for (const q of parts) if (!q.spec.inside || k === "pistol") lines.add(strip(rings(mask(seated([q], () => shadowOf([q])), cell, q.spec.sound === "spring" ? 6 / S : 0)), 1.7, y, dots));
+      restate();
       hinge.rotation.x = swing;
       if (string) { pull.wave = wave; strung(); }
       gun.updateMatrixWorld(true);
@@ -434,7 +447,7 @@ export function createTable(g) {
         glint(q);
         const p = target(q).p;
         fly(p.x - (w.x * 26) / S, p.y + q.tall / 2, p.z - (w.z * 26) / S, 7, 150 / S);
-        const act = typeof q.spec.act === "function" ? (q2, end) => q2.spec.act(hands.ctx(q2), end) : ACTS[q.spec.act] || ACTS.rest;
+        const act = typeof q.spec.act === "object" ? byItself : ACTS[q.spec.act] || ACTS.rest;
         act(q, () => (q.spec.then ? handle(q) : onward()));
       };
       move(0.14, (u) => { if (q.job !== job) return; const to = target(q, way), w = soft(u); q.g.position.lerpVectors(from, to.p, w); q.g.position.y = from.y + (max(to.p.y, height() + q.tall * 0.35) - from.y) * w; q.g.quaternion.slerpQuaternions(a, to.a, w); }, () => {
@@ -452,10 +465,15 @@ export function createTable(g) {
     function handle(q) {
       phase = "hand";
       still2 = 0;
-      work = hands.start(paced(q.spec.then), q, () => { work = null; phase = "build"; told = 0; keep(s, k, n, bad); g.save(); measure(); draw(); onward(); });
+      const step = paced(q.spec.then);
+      work = hands.start(step, q, () => { made.add(step); work = null; phase = "build"; told = 0; keep(s, k, n, bad); g.save(); measure(); draw(); onward(); });
     }
-    // Whoever has done it often needs less of it.
-    const quick = new Map(), paced = (step) => { if (!sure || !["rub", "wind", "turn"].includes(step.do)) return step; if (!quick.has(step)) quick.set(step, { ...step, ...(step.do === "rub" ? { times: max(1, (step.times || 3) * 0.6) } : step.do === "turn" ? { turns: (step.turns || 2) * 0.6 } : {}) }); return quick.get(step); };
+    // What a part does by itself as soon as it is in: it takes "sec" seconds and is told like a movement of his hand, see kits.js.
+    function byItself(q, end) {
+      const o = q.spec.act;
+      if (o.sound) g.play(...[o.sound].flat());
+      move(o.sec || 0.6, (u) => { if (u < 1) hands.play(o, q, u); }, () => { hands.play(o, q, 1); made.add(o); end(); });
+    }
 
     // ---------- what every part does once it is in ----------
     const jump = (u, times, soften = 3) => Math.exp(-u * soften) * sin(u * times * P);
@@ -519,7 +537,7 @@ export function createTable(g) {
     function last() {
       phase = "last";
       shineFor = 0;
-      if (kit) { still2 = 0; work = hands.start(paced(kit.last), of(kit.last.on) || parts.at(-1), () => { work = null; done(); }); return; }
+      if (kit) { still2 = 0; const step = paced(kit.last); work = hands.start(step, of(kit.last.on) || parts.at(-1), () => { made.add(step); work = null; done(); }); return; }
       line(L.text, 1e9);
       const q = of(L.id), src = q.own.spin || q.own.cord || q.body;
       for (const o of (src === q.body ? src.children[0] : src.children[0]).children) { const m = new T.Mesh(o.geometry, hot); m.renderOrder = 6; m.userData.lent = true; halo.add(m); }
@@ -825,7 +843,7 @@ export function createTable(g) {
     }
 
     // ---------- everything is laid out ----------
-    const hands = createGestures({ S, scene, gun, whole, light, ink, keep: keepJunk, move, wait, play: (...a) => g.play(...a), buzz, fly, push, line, el, lie: lie0, height, of, scale: () => f, pixel: (p) => { const [u, w] = point(p); return [px(u), py(w)]; }, paper: (x, y, high) => { const p = gun.worldToLocal(ground(x, y, high)); return [p.y, p.z]; } });
+    const hands = createGestures({ S, scene, gun, whole, light, ink, keep: keepJunk, move, wait, play: (...a) => g.play(...a), buzz, fly, push, quake: (v) => { quake = max(quake, v); }, line, el, lie: lie0, height, of, scale: () => f, pixel: (p) => { const [u, w] = point(p); return [px(u), py(w)]; }, paper: (x, y, high) => { const p = gun.worldToLocal(ground(x, y, high)); return [p.y, p.z]; } });
     // What a good finger does now, for the small hand and for a robot.
     const undone2 = () => phase !== "build";
     const wants = () => { const q = of(next(k, n)); if (!q || q.job) return null; const a = out0(q), [c, d] = point(target(q).p); return { how: "drag", from: a, to: [px(c), py(d) + 15 * f], lift: 0, free: true }; };
@@ -840,7 +858,7 @@ export function createTable(g) {
     strung();
     gun.updateMatrixWorld(true);
     // What he has done before is done, what comes later has not begun.
-    if (kit) { for (const q of parts) if (q.spec.then) hands.set(q.spec.then, q, q.in && !(undone && q.i === n - 1) ? 1 : 0); hands.set(kit.last, of(kit.last.on) || parts.at(-1), 0); draw(); }
+    if (kit) { for (const [o, q] of chain) if (q.in && o !== paced(kit.last) && !(undone && q.i === n - 1 && q.spec.then && o === paced(q.spec.then))) made.add(o); draw(); }
     measure();
     warm = outside || day ? 0 : 0.42;
     if (!outside && !day) {
