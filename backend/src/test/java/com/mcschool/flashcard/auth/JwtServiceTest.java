@@ -79,7 +79,7 @@ class JwtServiceTest {
     void refusesToStartWithTheInsecureDefaultWhenGuardIsOn() {
         JwtProperties insecure = new JwtProperties(JwtService.KNOWN_INSECURE_SECRET, 60);
 
-        assertThatThrownBy(() -> new JwtService(insecure, true, ""))
+        assertThatThrownBy(() -> new JwtService(insecure, true))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("insecure");
     }
@@ -89,13 +89,7 @@ class JwtServiceTest {
         JwtProperties insecure = new JwtProperties(JwtService.KNOWN_INSECURE_SECRET, 60);
 
         // Constructs (with a logged warning) so local development is not blocked.
-        assertThat(new JwtService(insecure, false, "")).isNotNull();
+        assertThat(new JwtService(insecure, false)).isNotNull();
     }
 
-    @Test
-    void theHostedSiteNeverStartsWithTheSecretFromTheSourceCode() {
-        JwtProperties insecure = new JwtProperties(JwtService.KNOWN_INSECURE_SECRET, 60);
-        assertThatThrownBy(() -> new JwtService(insecure, false, "production")).isInstanceOf(IllegalStateException.class);
-        assertThat(new JwtService(new JwtProperties(SECRET, 60), false, "production")).isNotNull();
-    }
 }

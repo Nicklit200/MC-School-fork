@@ -11,7 +11,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import javax.crypto.SecretKey;
@@ -37,7 +36,7 @@ public class JwtService {
      * public (in the repo), so tokens signed with it are forgeable — it must never
      * be used in a real deployment.
      */
-    static final String KNOWN_INSECURE_SECRET = "local-dev-only-jwt-secret-change-me-1234567890";
+    static final String KNOWN_INSECURE_SECRET = JwtProperties.KNOWN_INSECURE_SECRET;
 
     /** What we trust from a verified token. */
     public record TokenClaims(UUID userId, Role role, Instant issuedAt) {
@@ -48,18 +47,16 @@ public class JwtService {
 
     @Autowired
     public JwtService(JwtProperties properties,
-                      @Value("${app.security.jwt.fail-on-insecure-secret:false}") boolean failOnInsecureSecret,
-                      @Value("${RAILWAY_ENVIRONMENT_NAME:}") String hostedEnvironment) {
+                      @Value("${app.security.jwt.fail-on-insecure-secret:false}") boolean failOnInsecureSecret) {
         String secret = properties.secret();
         if (secret == null || secret.length() < 32) {
             throw new IllegalStateException(
                     "app.security.jwt.secret (JWT_SECRET) must be at least 32 characters long");
         }
-        if (isInsecure(secret)) {
+        if (JwtProperties.isInsecure(secret)) {
             String message = "app.security.jwt.secret is set to the built-in insecure development value; "
                     + "set a strong random JWT_SECRET before exposing this service.";
-            // On the hosting platform nobody may be able to sign tokens with a value from the source code.
-            if (failOnInsecureSecret || !hostedEnvironment.isBlank()) {
+            if (failOnInsecureSecret) {
                 throw new IllegalStateException(message);
             }
             log.warn("SECURITY WARNING: {}", message);
@@ -70,12 +67,7 @@ public class JwtService {
 
     /** Convenience constructor for tests (never fails on the insecure default). */
     JwtService(JwtProperties properties) {
-        this(properties, false, "");
-    }
-
-    private static boolean isInsecure(String secret) {
-        return secret.equals(KNOWN_INSECURE_SECRET)
-                || secret.toLowerCase(Locale.ROOT).contains("change-me");
+        this(properties, false);
     }
 
     public String generateToken(User user) {

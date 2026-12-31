@@ -6,8 +6,6 @@ on:
       - 'backend/src/main/resources/owner-workbook-generator/**'
       - '.github/workflows/workbook-layout.yml'
   workflow_dispatch:
-permissions:
-  contents: read
 jobs:
   layout:
     runs-on: ubuntu-latest
