@@ -2,7 +2,8 @@
 // tapped. Rules and words only: the landscape itself is in mapland.js, how it moves in mapview.js.
 import { BUILDS, ITEMS, ZONES } from "./data.js";
 import { AIRFIELD, PINS, RINGS, WAYS, isWild, spotOf, spotsOf } from "./atlas.js";
-import { count, missing } from "./inventory.js";
+import { count } from "./inventory.js";
+import * as rig from "./rig.js";
 import { MARKS, glyph, mark } from "./icons.js";
 import { ROADS, feelOf, isClear, left, lockOf, opensWith, progressOf, total } from "./roads.js";
 import { WORDS, caller, lives } from "./people.js";
@@ -48,7 +49,7 @@ export function createChart({ g, s, btn, art, at }) {
   const told = (spot) => signsAt(s, spot).map((q) => { const v = kindOf(q.kind); return '<p class="told"><i>' + happenedSign(q.kind) + "</i><span>" + (v.hint || v.name || "Там что-то случилось") + "<b>" + trips(q.left) + "</b></span></p>"; }).join("");
   const head = (i, name, cls = "") => '<section class="plan ' + cls + '"><small class="risk' + i + '">' + ZONES[i].risk + "</small><h1>" + name + "</h1>";
   // What is to be found there, in pictures. The rarest thing of all comes first.
-  const finds = (i) => '<div class="marks">' + (NEAR.includes(i) && lack(s).length ? '<i class="rare" role="img" aria-label="Части велосипеда, очень редко">' + mark("bike") + "</i>" : "") + ZONES[i].marks.map((k) => '<i role="img" aria-label="' + MARKS[k][0] + '">' + mark(k) + "</i>").join("") + "</div>";
+  const finds = (i) => '<div class="marks">' + (NEAR.includes(i) && lack(s).length ? '<i class="rare" role="img" aria-label="Части велосипеда, на старых велосипедах">' + mark("bike") + "</i>" : "") + ZONES[i].marks.map((k) => '<i role="img" aria-label="' + MARKS[k][0] + '">' + mark(k) + "</i>").join("") + "</div>";
   // How he goes, how far it is and how long it takes, and what waits on the way.
   // sit: what he could go on, as soon as he sits on it.
   function way({ road, stop, free, guide, wait, tow }, place, spot, sit) {
@@ -70,10 +71,10 @@ export function createChart({ g, s, btn, art, at }) {
   // Too far for him: why, and what he still needs. What lies at home counts wherever he looks at the map.
   function tooFar(place, name, { ride }) {
     if (isBeyond(place)) return bay.beyond(s, { ...ZONES[place], name }, place, WHY[ride], ride === "stable" || ride === "boxed" ? "<footer>" + btn("place:0", "Домой", "gold wide") + "</footer>" : "").replace("</h1><p>", "</h1>" + finds(place) + '<p class="info">');
-    const home = { ...s, zone: 0 }, lock = lockOf(s, place), rare = lack(s).length, ready = !missing(home, BUILDS.bike.cost).length, top = head(place, name, "far") + finds(place) + '<p class="info">' + ZONES[place].info + '.</p><p class="trail">' + glyph("bike") + WHY[ride] + "</p>", road = lock ? '<p class="note">И очистите дорогу ' + ZONES[lock.to].to.toLowerCase() + ".</p>" : "";
+    const home = { ...s, zone: 0 }, lock = lockOf(s, place), rare = lack(s).length, ready = !rig.missing(s, "bike").length, top = head(place, name, "far") + finds(place) + '<p class="info">' + ZONES[place].info + '.</p><p class="trail">' + glyph("bike") + WHY[ride] + "</p>", road = lock ? '<p class="note">И очистите дорогу ' + ZONES[lock.to].to.toLowerCase() + ".</p>" : "";
     if (ride !== "none") return top + road + "<footer>" + (s.zone ? btn("place:0", "Домой", "gold wide") : "") + "</footer></section>";
-    return top + '<div class="tiles"><p><span>Для велосипеда</span>есть / нужно</p>' + Object.entries(BUILDS.bike.cost).map(([k, n]) => { const own = count(home, k); return '<i class="' + (own < n ? "short" : "") + '" aria-label="' + ITEMS[k].name + ": " + own + " из " + n + '">' + art(k) + "<b>" + own + " / " + n + "</b></i>"; }).join("") + "</div>" +
-      '<p class="note">' + (rare ? (lock ? "Колёса и цепь ищите в лесу и на рудниках." : "Колёса и цепь изредка попадаются в лесу и на рудниках: в ящиках и в траве.") : ready ? "Всё есть. Соберите его дома на верстаке." : "Всё редкое есть. Соберите его дома на верстаке.") + (lock ? " И очистите дорогу " + ZONES[lock.to].to.toLowerCase() + "." : "") + "</p>" +
+    return top + '<div class="tiles"><p><span>Для велосипеда</span>есть / нужно</p>' + Object.entries(BUILDS.bike.cost).map(([k, n]) => { const own = count(home, k) + rig.on(s, "bike", k); return '<i class="' + (own < n ? "short" : "") + '" aria-label="' + ITEMS[k].name + ": " + own + " из " + n + '">' + art(k) + "<b>" + own + " / " + n + "</b></i>"; }).join("") + "</div>" +
+      '<p class="note">' + (rare ? "Обыщите старые велосипеды." : ready ? "Всё есть. Соберите его дома." : "Всё редкое есть. Соберите его дома.") + (lock ? " И очистите дорогу " + ZONES[lock.to].to.toLowerCase() + "." : "") + "</p>" +
       "<footer>" + (rare ? [[1, "В лес"], [2, "На рудник"]].filter(([i]) => i !== s.zone && !lockOf(s, i)).map(([i, word]) => btn("place:" + keyOf(i), word, "wide")).join("") : "") + "</footer></section>";
   }
   // Before a run, and before every trip from home, he packs. On a safe way back nobody needs that.

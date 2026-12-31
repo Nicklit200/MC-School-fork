@@ -35,6 +35,8 @@ import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
 import * as stock from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
+import * as rig from '../../sever/rig.js'
+// @ts-ignore: plain JS game module
 import { BUILDS, ITEMS, RECIPES, STEPS } from '../../sever/data.js'
 
 // The machine of the checks is a slow one: a long game in a test may take its time.
@@ -112,6 +114,8 @@ describe('Sever first hour', () => {
           if (left <= 0) continue
           if (a === 'own') { lay({ [k]: left }); continue }
           if (a === 'get') { lay({ [k]: left }); g.event(t.key, left); continue }
+          // For the bicycle he brings everything raw that is not on its stand yet, and for what he makes himself what that takes.
+          if (t.key === 'build:bike') { lay(stock.lacking(s, rig.rest(s, k))); continue }
           const own = a === 'build' && aimOf(s, t.goal)
           if (own) { lay(stock.lacking(s, nextOf(s, own.id).cost)); continue }
           const r = RECIPES[k] || BUILDS[k]
@@ -145,6 +149,17 @@ describe('Sever first hour', () => {
       // A station: what the task asks for is chosen already.
       go(o)
       if (!g.panel.mode) g.use(o)
+      if (g.rigs.on) {
+        // The picture of the bicycle: he puts on whatever he has, one after the other. His thumb is busy there, so nobody stands about.
+        const view = (seconds: number) => { for (let t = 0; t < seconds && g.rigs.on; t += DT) { wall += DT * 1000; g.rigs.now.step(DT); still('window', DT, '') } }, had = rig.progress(s, 'bike')
+        $('#rig').dispatchEvent(new Event('pointerdown', { bubbles: true }))
+        view(1)
+        for (let j = 0; j < 40 && g.rigs.on && g.rigs.now.phase === 'work' && rig.ready(s, 'bike')[0]; j++) { ($('#rig [data-p="' + rig.ready(s, 'bike')[0] + '"]') as HTMLElement).click(); view(0.7); g.rigs.now?.thumb(); view(0.7) }
+        if (inv.built(s, 'bike')) view(9)
+        log.push('rig: from ' + had + ' to ' + (inv.built(s, 'bike') ? 'the end' : rig.progress(s, 'bike')))
+        if (g.rigs.on) g.rigs.close()
+        continue
+      }
       if (g.panel.mode) {
         look()
         if (aim.k && $('[data-op="recipe:' + aim.k + '"]')) { op('recipe:' + aim.k); while (aim.n > 1 && +$('.dial b').textContent! < aim.n && !($('[data-op="times:' + (+$('.dial b').textContent! + 1) + '"]') as HTMLButtonElement)?.disabled) op('times:' + (+$('.dial b').textContent! + 1)) }

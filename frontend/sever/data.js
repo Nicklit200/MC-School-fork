@@ -102,8 +102,15 @@ export const ITEMS = {
   flamingo: { name: "Розовый фламинго", max: 1, keep: true, note: "Весёлая птица для сада. Дома сама найдёт себе место." },
   owl: { name: "Каменная сова", max: 1, keep: true, note: "Сторожит сад и никогда не моргает. Дома сама найдёт себе место." },
   disc: { name: "Отрезной диск", max: 10, keep: true, carry: true, note: "Одного диска хватает на одну решётку." },
-  wheel: { name: "Велосипедное колесо", max: 4, keep: true, note: "На велосипед нужно два. Попадаются очень редко." },
-  chain: { name: "Велосипедная цепь", max: 2, keep: true, note: "Без неё педали крутятся впустую. Попадается очень редко." },
+  wheel: { name: "Велосипедное колесо", max: 4, keep: true, note: "На велосипед нужно два. Их снимают со старых велосипедов." },
+  chain: { name: "Велосипедная цепь", max: 2, keep: true, note: "Без неё педали крутятся впустую. Ищите на старых велосипедах." },
+  // The rest of the bicycle, see rig.js: three more to be found, two he makes himself.
+  bikeframe: { name: "Рама велосипеда", max: 1, keep: true, note: "С неё всё начинается. Её ставят на подставку дома." },
+  bikebar: { name: "Руль велосипеда", max: 1, keep: true, note: "Со звонком. Ищите на старых велосипедах." },
+  bikeseat: { name: "Седло велосипеда", max: 1, keep: true, note: "Кожа потёрта, пружины целы. Ищите на старых велосипедах." },
+  // one: he needs only one of it. With a name: for that thing, and what sits on it already counts as well, see hasOne().
+  pedals: { name: "Педали", max: 1, keep: true, one: "bike", note: "Пара педалей с шатунами. Делают на верстаке." },
+  carrier: { name: "Багажник велосипеда", max: 1, keep: true, one: "bike", note: "Ящик над задним колесом: 15 ячеек. Делают на верстаке." },
   crowbar: { name: "Лом", slot: "weapon", dmg: 27, rate: 0.66, reach: 1.75, wear: 60, note: "Отрывает доски с заколоченных дверей. Герой сам берёт его из рюкзака. Годится и для драки." },
   cutter: { name: "Дисковая пила", keep: true, carry: true, note: "Режет решётки и засовы. На каждую дверь уходит один отрезной диск. Очень громкая." },
   bat: { name: "Бита", slot: "weapon", dmg: 20, rate: 0.62, reach: 1.75, wear: 60, note: "Надёжная, пока не треснет." },
@@ -223,6 +230,8 @@ export const RECIPES = {
   soup: { cost: { gourd: 2, corn: 2, log: 1 }, at: "stove" },
   omelet: { cost: { egg: 3, potato: 1, log: 1 }, at: "stove" },
   machete: { cost: { ingot: 3, log: 2, tape: 1 }, at: "bench" },
+  pedals: { cost: { ingot: 2, bolts: 2 }, at: "bench" },
+  carrier: { cost: { plank: 3, nails: 4 }, at: "bench" },
   vest: { cost: { ingot: 5, hide: 2, tape: 2 }, at: "bench" },
   crowbar: { cost: { ingot: 3, tape: 1 }, at: "bench" },
   cutter: { cost: { motor: 1, battery: 1, disc: 2, steel: 3, plastic: 2 }, at: "bench" },
@@ -291,7 +300,7 @@ export const BUILDS = {
   sawmill: { name: "Лесопилка", cost: { log: 24, plank: 16, ingot: 8, steel: 4, bolts: 6, rope: 4 }, once: true, town: true, who: "carpenter", instead: ["saw"], note: "Вместо столярного стола. Егор пилит на заказ и сушит доски." },
   mine: { name: "Шахта", cost: { log: 12, plank: 10, steel: 3, bolts: 6, rope: 4 }, note: "Даёт руду, камень и уголь, вагонетка везёт их прямо на склад. Работает, только когда у вас живёт шахтёр.", once: true, hands: "smelter" },
   siren: { name: "Сирена", cost: { ingot: 2, copperbar: 1, tape: 1 }, note: "Созывает Орду, когда вы готовы. За победу есть награда.", once: true, at: "bench" },
-  bike: { name: "Велосипед с багажником", cost: { wheel: 2, chain: 1, ingot: 6, bolts: 4, tape: 2 }, note: "На нём доезжают до депо, дубового леса и глубокого рудника. В багажнике 15 ячеек, дома всё из него само ложится на склад.", cells: 15, once: true, at: "bench" },
+  bike: { name: "Велосипед с багажником", cost: { bikeframe: 1, wheel: 2, chain: 1, bikebar: 1, bikeseat: 1, pedals: 1, carrier: 1, bolts: 5, tape: 10, ingot: 5 }, note: "На нём доезжают до депо, дубового леса и глубокого рудника. В багажнике 15 ячеек, дома всё из него само ложится на склад.", cells: 15, once: true, at: "bench" },
   garage: { name: "Гараж", cost: { plank: 16, ingot: 8, stone: 10, nails: 12, bolts: 6 }, note: "Крыша для велосипеда и место для работы. Здесь собирают мотоцикл.", once: true },
   // The room for the car. He builds it with his own hands, nobody has to live here for it, see carbay.js.
   carbay: { name: "Место для «Грома»", cost: { plank: 20, ingot: 10, stone: 16, nails: 16, bolts: 8 }, note: "Большой гараж для «Грома»: ворота, яма, свет. Закатите машину внутрь, руками, и Михалыч её починит.", once: true },
@@ -398,7 +407,7 @@ export const FROM = {
   log: "ветки на земле, сосны топором", birchlog: "берёзы в ближнем бору, топор", oaklog: "дубы в Дубовом лесу и на ферме, топор", maplelog: "клёны в Чёрном лесу и в городке, топор", stone: "камни на земле, валуны киркой", iron: "рыжие жилы в карьере, кирка", copper: "зелёные жилы в карьере, кирка", coal: "чёрные глыбы в карьере, кирка",
   fiber: "сухая трава", hide: "олени и волки в бору", meat: "олени и волки в бору", nails: "ящики, карманы зомби", tape: "ящики в бору, карьере и депо", bolts: "ящики, громилы", powder: "ящики карьера и депо, громилы", lead: "серые глыбы в Глубоком руднике, кирка", sulfur: "жёлтые глыбы в Глубоком руднике, кирка", plastic: "ящики депо и карьера",
   jeans: "шкафы и чемоданы", boots: "шкафы и чемоданы", stew: "магазины, склады и подвалы городка", crackers: "магазины и кухни", choco: "магазины, столы, шкафчики", jam: "погреба и кухни", honey: "ульи на ферме", apple: "яблони на ферме", corn: "поле на ферме, своя грядка", gourd: "огород на ферме, своя грядка", potato: "огород на ферме, своя грядка", cabbage: "огород на ферме, своя грядка", egg: "свой курятник", soda: "магазины, холодильники", kit: "карантин больницы, сейфы, солдаты",
-  kevlar: "полиция, карантин больницы, полицейские и солдаты", motor: "запчасти автосервиса в городке, сарай на ферме", battery: "ящики депо, разбитые мотоциклы, автосервис", disc: "гаражи, котельная больницы, печь", wheel: "ящики и старые велосипеды в бору и карьере, очень редко", chain: "ящики и старые велосипеды в бору и карьере, очень редко", helmet: "полиция, солдаты", pads: "шкафы за закрытыми дверями", berets: "полиция, армейские грузовики",
+  kevlar: "полиция, карантин больницы, полицейские и солдаты", motor: "запчасти автосервиса в городке, сарай на ферме", battery: "ящики депо, разбитые мотоциклы, автосервис", disc: "гаражи, котельная больницы, печь", wheel: "старые велосипеды в бору и карьере, изредка ящики", chain: "старые велосипеды в бору и карьере, изредка ящики", bikeframe: "в траве ближнего бора, её видно издалека", bikebar: "старые велосипеды в бору и карьере, изредка ящики", bikeseat: "старые велосипеды в бору и карьере, изредка ящики", helmet: "полиция, солдаты", pads: "шкафы за закрытыми дверями", berets: "полиция, армейские грузовики",
   gold: "торговый город, ювелирный", gem: "торговый город, ювелирный", jacket: "торговый город, магазин одежды", carbine: "Барс на крыше торгового города", sabre: "Барс на крыше торгового города", visor: "Барс на крыше торгового города", suit: "Барс на крыше торгового города", gnome: "Матвей на крыше торгового города", flamingo: "Матвей на крыше торгового города", owl: "Матвей на крыше торгового города",
   bluecard: "бункер, на офицере в душевых", redcard: "бункер, у дежурного в кинозале",
   plan: "старый бункер, хранилище на нижнем этаже", plan2: "торговый город, автосалон", plan3: "старый аэродром, ангар",
@@ -521,8 +530,9 @@ export const CHAPTERS = [
     { tasks: [t("craft:machete", 1, "Выковать мачете", "craft:machete")] },
   ] },
   { title: "На двух колёсах", story: "До депо пешком не дойти: зомби там слишком быстрые. От велосипеда они отстанут.", steps: [
-    { say: "Колёса и цепь. Где-то же они ржавеют.", tasks: [t("own:wheel", 2, "Найти колёса", "own:wheel"), t("own:chain", 1, "Найти цепь", "own:chain")] },
-    { say: "Железо, болты, изолента. И к верстаку.", tasks: [t("build:bike", 1, "Собрать велосипед", "build:bike")] },
+    // Two steps, as many as there have always been here: running games know the later ones by their number.
+    { say: "Начну с рамы. Где-то же хоть одна ржавеет.", tasks: [t("own:bikeframe", 1, "Найти раму велосипеда", "own:bikeframe"), t("rig:bikeframe", 1, "Поставить раму дома", "build:bike")] },
+    { say: "Дальше деталь за деталью.", tasks: [t("build:bike", 1, "Собрать велосипед", "build:bike")] },
   ] },
   // The first part of the game is over: until here he has done everything with his own hands. with: what counts is the first human
   // being, whoever it is and wherever he was found, see inventory.js.

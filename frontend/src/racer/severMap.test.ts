@@ -89,7 +89,7 @@ describe('Sever map: what it says', () => {
     expect(c.way).toBe('300 мпешком, около 50 с. В тумане кто-то бродит')
     expect(c.text).toContain('Очистите дорогу, и откроется: Ржавый карьер, Грузовое депо (нужен велосипед), Дубовый лес (нужен велосипед).')
     // The rarest thing first.
-    expect([...c.e.querySelectorAll('.marks i')].map((e) => e.getAttribute('aria-label')).slice(0, 2)).toEqual(['Части велосипеда, очень редко', 'Берёзы'])
+    expect([...c.e.querySelectorAll('.marks i')].map((e) => e.getAttribute('aria-label')).slice(0, 2)).toEqual(['Части велосипеда, на старых велосипедах', 'Берёзы'])
   })
 
   it('names the road that has to be free first, and what is still on it', () => {
@@ -105,7 +105,7 @@ describe('Sever map: what it says', () => {
   it('says for every place far out what gets him there: the bicycle with all it takes, the motorcycle, the car', () => {
     const s = game(), { card } = desk(s, [3])
     let c = card()
-    expect([!!c.e.querySelector('.far'), c.way, c.e.querySelectorAll('.tiles i[aria-label]').length, c.button]).toEqual([true, C.WHY.none, 5, null])
+    expect([!!c.e.querySelector('.far'), c.way, c.e.querySelectorAll('.tiles i[aria-label]').length, c.button]).toEqual([true, C.WHY.none, 10, null])
     expect([...c.e.querySelectorAll('footer button')].map((e) => e.getAttribute('data-op'))).toEqual(['place:1:pine1'])
     c = card(4)
     expect([c.name, c.way, c.button]).toEqual(['Тихая ферма', C.WHY.beast, null])

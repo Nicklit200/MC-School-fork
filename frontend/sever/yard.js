@@ -1,9 +1,9 @@
 // What he rides stands at home in its place: how it is put together there, and what the things at home are called. The house
 // itself and everything that belongs to it grows by itself, see estate.js.
 import { BUILDS, FOLK, LOOSE, NODES } from "./data.js";
-import { built, enough, isFort, missing, note, staffed } from "./inventory.js";
+import { built, enough, isFort, note, staffed } from "./inventory.js";
 import { lives } from "./people.js";
-import { pay } from "./stock.js";
+import { full } from "./rig.js";
 import { berthOf } from "./bay.js";
 
 const low = (t) => t[0].toLowerCase() + t.slice(1), FIXED = { well: "Колодец", truck: "«Гром»" };
@@ -17,11 +17,11 @@ export function lacks(s, t) {
   if (staffed(s, BUILDS[t])) return "";
   return built(s, at) ? "Нужен " + low(BUILDS[at].name) + " " + lvl + " уровня" : "Сначала " + low(BUILDS[at].name);
 }
-// Bicycle or motorcycle for its full price. Returns it, or nothing if that is not possible.
+// Bicycle or motorcycle, as soon as everything it takes has been put on it, see rig.js. Returns it, or nothing if that is not
+// possible.
 export function build(world, s, { t }) {
-  const { cost, cells, name } = BUILDS[t], own = berthOf(s, t);
-  if (!own || stands(s, t) || lacks(s, t) || missing(s, cost).length) return null;
-  pay(s, cost);
+  const { cells, name } = BUILDS[t], own = berthOf(s, t);
+  if (!own || stands(s, t) || !full(s, t)) return null;
   note(s, "build:" + t);
   const b = { t, x: own.x, z: own.z, rot: own.rot, store: Array(cells).fill(null) };
   s.built.push(b);

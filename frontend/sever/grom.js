@@ -138,14 +138,13 @@ export function paint(s, i) {
   return true;
 }
 
-// What his hand means beside the car in its room: the next part that is there, then steel, then the window. Nothing has to be
-// looked for in a list, he puts in what he has.
-const FITS = { bigwheel: "колёса", v8: "двигатель", radiator: "радиатор", gearbox: "коробку передач", pump: "бензонасос", battery: "аккумулятор" };
+// What his hand means beside the car in its room: the picture in which he puts it together, then steel, then the window. sub: in
+// small letters how far it is.
 export function chore(s) {
-  const k = next(s);
-  if (k) return { k, text: "Поставить " + FITS[k] };
+  // As long as it does not run all its parts are put in in one picture, see rigview.js.
+  if (!runs(s)) return { k: next(s) || "", text: "Собирать «Гром»", sub: done(s) + " из " + PARTS.length };
   if (hurt(s)) return mendNo(s) ? { k: "", text: "«Гром» побит, нужна сталь: " + bars(s) } : { k: "mend", text: "Починить «Гром», уйдёт стали: " + Math.min(bars(s), count(s, "steel")) };
-  return { k: "", text: runs(s) ? "Обвес и покраска «Грома»" : "Чего не хватает «Грому»" };
+  return { k: "", text: "Обвес и покраска «Грома»" };
 }
 
 // ---------- its boot ----------

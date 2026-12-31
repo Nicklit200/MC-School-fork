@@ -544,7 +544,10 @@ export function pose(r, { phase = 0, move = 0, crouch = 0, act = 0, idle = 0, un
 const metalwork = (draw, seed) => { const b = new Batch(); b.at(0, 0); draw(b); return unpack(b, [Infinity], seed); };
 // Items double as icons and as things in the hero's hand. Handles point up.
 const ICONS = { ...RIDES, ...UPRIGHT, ...CURIOS };
+// What is drawn elsewhere with the tools of this file, and told here once that is there: the parts of the bicycle, see rigicons.js.
+export const MORE = {};
 export function item(k) {
+  if (MORE[k]) return MORE[k]();
   // What can be hung on the car, for its window.
   if (k.startsWith("kit-")) return { mesh: (at) => { const g = new T.Group(), m = emblem(k.slice(4)); m.rotation.y = { ram: -0.9, rack: -0.7, spikes: -1.15, plates: -1.2, turbo: -0.35 }[k.slice(4)]; g.add(m); at?.add(g); return g; } };
   if (ICONS[k]) return { mesh: (at) => { const m = metalwork(ICONS[k][0]), g = new T.Group(); m.rotation.y = ICONS[k][1]; g.add(m); at?.add(g); return g; } };
@@ -573,7 +576,12 @@ export function item(k) {
   if (k === "hide") { const s = new T.Shape([[0, 0.44], [0.16, 0.3], [0.38, 0.4], [0.27, 0.12], [0.28, -0.14], [0.4, -0.38], [0.14, -0.3], [0, -0.42], [-0.14, -0.3], [-0.4, -0.38], [-0.28, -0.14], [-0.27, 0.12], [-0.38, 0.4], [-0.16, 0.3]].map((p) => new T.Vector2(...p))); const e = new T.ExtrudeGeometry(s, { depth: 0.03, bevelSize: 0.03, bevelThickness: 0.02, bevelSegments: 2 }); g.add("plain", e, 0x9a673f).add("plain", e, 0xc99f70, [0, 0.01, 0.03], [0.74, 0.74, 1]); }
   if (k === "nails") for (let i = 0; i < 7; i++) { const a = i * 1.3, x = Math.sin(i * 5) * 0.14, z = Math.cos(i * 3) * 0.14; g.add("shiny", cyl, 0xa9b2b6, [x, 0.05 + i * 0.03, z], [0.04, 0.55, 0.04], [P / 2, a, 0]).add("shiny", cyl, 0xc4cccf, [x + Math.sin(a) * 0.28, 0.05 + i * 0.03, z + Math.cos(a) * 0.28], [0.12, 0.025, 0.12], [P / 2, a, 0]); }
   if (k === "bolts") for (const [x, z, a] of [[-0.12, 0.05, 0.5], [0.17, -0.1, 2], [0.05, 0.22, 3.6]]) g.add("shiny", new T.CylinderGeometry(0.13, 0.13, 0.1, 6), 0x8b9499, [x, 0.13, z], [1, 1, 1], [P / 2 - 0.3, a, 0]).add("shiny", cyl, 0xb4bcbf, [x - Math.sin(a) * 0.16, 0.12, z - Math.cos(a) * 0.16], [0.12, 0.28, 0.12], [P / 2 - 0.3, a, 0]);
-  if (k === "tape") g.add("shiny", new T.TorusGeometry(0.27, 0.1, 4, 26), 0x2f6fb0, [0, 0, 0], [1, 1, 1.5], [0.2, 0.5, 0]).add("plain", new T.TorusGeometry(0.19, 0.03, 4, 26), 0xc8a873, [0, 0, 0], [1, 1, 4], [0.2, 0.5, 0]);
+  if (k === "tape") {
+    // A roll of insulating tape around its cardboard core, with the loose end, seen a little from the side.
+    const turn = [0.16, 0.66, 0], tilt = new T.Euler(...turn), at = (...p) => new T.Vector3(...p).applyEuler(tilt).toArray();
+    const ring = (r, R, d) => { const s = new T.Shape().absarc(0, 0, R, 0, P * 2, false); s.holes.push(new T.Path().absarc(0, 0, r, 0, P * 2, true)); return new T.ExtrudeGeometry(s, { depth: d, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 1, curveSegments: 22 }).translate(0, 0, -d / 2); };
+    g.add("shiny", ring(0.19, 0.3, 0.2), 0x2f6fb0, [0, 0, 0], [1, 1, 1], turn).add("plain", ring(0.15, 0.178, 0.22), 0xd0b485, [0, 0, 0], [1, 1, 1], turn).add("shiny", box, 0x4a8fd2, at(0.2, -0.313, 0), [0.44, 0.02, 0.2], turn);
+  }
   if (k === "meat" || k === "roast") { const raw = k === "meat"; g.add("plain", ball, raw ? 0xb13233 : 0x7a4320, [0, 0, 0], [0.8, 0.2, 0.55]).add("plain", torus, raw ? 0xeed3bd : 0x5a2e15, [0, 0.01, 0], [0.76, 0.52, 0.55], [P / 2, 0, 0]).add("plain", ball, 0xf0e6d2, [0.16, 0.08, 0.04], [0.16, 0.07, 0.13]); for (let i = 0; i < 3; i++) g.add("plain", box, raw ? 0xe2a294 : 0x3d1e0e, [-0.2 + i * 0.12, 0.1, 0], [0.025, 0.02, 0.3], [0, 0.5, 0]); }
   if (k === "can") g.add("shiny", cyl, 0xb9c0c2, [0, 0.3, 0], [0.42, 0.62, 0.42]).add("plain", cyl, 0xb8512a, [0, 0.3, 0], [0.43, 0.44, 0.43]).add("plain", cyl, 0xe7c16a, [0, 0.3, 0], [0.435, 0.17, 0.435]).add("shiny", torus, 0xd6dbdc, [0, 0.61, 0], [0.37, 0.37, 0.2], [P / 2, 0, 0]);
   if (k === "water") g.add("shiny", lathe([[0.001, 0], [0.15, 0.01], [0.16, 0.12], [0.145, 0.2], [0.16, 0.28], [0.16, 0.5], [0.06, 0.68], [0.055, 0.74], [0.001, 0.75]]), 0x5fb4d6).add("plain", cyl, 0x2b63a8, [0, 0.76, 0], [0.14, 0.08, 0.14]).add("plain", cyl, 0xe4eef2, [0, 0.38, 0], [0.327, 0.17, 0.327]);

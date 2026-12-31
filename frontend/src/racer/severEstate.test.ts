@@ -8,7 +8,7 @@ import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
 import * as E from '../../sever/estate.js'
 // @ts-ignore: plain JS game module
-import { AT, CHAMBERS, GATES, LINE, PINES, STONES, TRAIL, LAWN, WINGS, YARD, inside } from '../../sever/plot.js'
+import { AT, CHAMBERS, GATES, LINE, PINES, RECOVER, STONES, TRAIL, LAWN, WINGS, YARD, inside } from '../../sever/plot.js'
 // @ts-ignore: plain JS game module
 import { BUILDS, FOLK, FORT, GRADES, ITEMS, LEVELS } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
@@ -181,6 +181,11 @@ describe.each(Object.entries(STAGES))('Sever estate: the ways when it is %s', (_
   it('lets everybody get to his bed and out of the gates', () => {
     for (const k of ALL) { const h = E.homeOf(s, k).spot, near = [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].map(([x, z]) => ({ x: h[0] + x, z: h[1] + z })).find((q) => !w.blocked(q.x, q.z, 0.24, 'hero')); expect(near, k).toBeTruthy(); expect(w.joined({ x: 4.6, z: 4.4 }, near, 'hero'), k).toBe(true) }
     for (const x of [GATES.path.x, GATES.drive.x]) expect(w.joined({ x: 4.6, z: 4.4 }, { x, z: 20.3 }, 'hero')).toBe(true)
+  })
+  it('lets him come to himself in the hall after a fall, not in the grass', () => {
+    expect(w.blocked(RECOVER[0], RECOVER[1], 0.28, 'hero')).toBe(false)
+    expect(w.joined({ x: RECOVER[0], z: RECOVER[1] }, { x: 4.6, z: 4.4 }, 'hero')).toBe(true)
+    expect(inside(RECOVER[0], RECOVER[1], WINGS.house)).toBe(true)
   })
   it('keeps the horde out as long as the fence is whole, and not longer', () => {
     const at = { x: -20.3, z: 3 }, hero = { x: 4.6, z: 4.4 }, shut = !!(levels as any).fence

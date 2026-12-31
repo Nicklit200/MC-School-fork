@@ -15,7 +15,8 @@ import { item, dispose, unpack } from "./models.js";
 import { more } from "./sound.js";
 import { horn } from "./parking.js";
 import { berth, catches, covers, garaged, glide, hallOf, homed, house } from "./carbay.js";
-import { chore, dead, dents, runs } from "./grom.js";
+import { chore, dead, dents, runs, shape } from "./grom.js";
+import { car } from "./car.js";
 import { createFitting } from "./fitting.js";
 import { v8 } from "./roar.js";
 import { AFIELD, FEEL, chassis as chassis2, coming, ride, seen, spot } from "./drive.js";
@@ -176,8 +177,8 @@ export function createCars(g) {
     Object.assign(h, q, { r: 0.3, l: best.l, what, lock: what === "boot" ? f?.lock || null : null, name: f?.name, kind: f?.kind, seen: f?.seen });
     h.label = what === "boot" ? (f ? (burnt ? (f.seen ? "Взять вещи" : "Сгоревшая машина") : pickup(best) ? "Осмотреть кузов" : f.seen ? "Багажник: взять вещи" : "Открыть багажник") : best.is.alive ? "Багажник: занято " + s[best.thing.store].filter(Boolean).length + " из " + s[best.thing.store].length : best.lid > 0.5 ? "Багажник" : "Открыть багажник") : what === "seat" ? (best.is.locked ? "Дверь заперта" : best.kind === "tractor" ? "Залезть на трактор" : best.kind === "grom" ? "Сесть в «Гром»" : "Сесть в машину") : what === "fix" ? chore(s).text : best.kind === "grom" ? "Толкать «Гром»: держите и ведите" : "Толкать: держите и ведите";
     // Two things in one place: what a tap does, and in small letters under it what holding does.
-    h.sub = what === "boot" && both(best) ? "держать: толкать" : "";
-    if (h.sub && !h.lock && !best.is.alive) h.label = burnt ? "Сгоревшая машина" : pickup(best) ? "Кузов" : "Багажник";
+    h.sub = what === "boot" && both(best) ? "держать: толкать" : what === "fix" ? chore(s).sub || "" : "";
+    if (what === "boot" && h.sub && !h.lock && !best.is.alive) h.label = burnt ? "Сгоревшая машина" : pickup(best) ? "Кузов" : "Багажник";
     h.sign = what === "boot" ? (h.lock ? "lock" : "hand") : what === "seat" ? (best.is.locked ? "lock" : "wheel") : what === "fix" ? "gears" : "push";
     return (at = h);
   }
@@ -516,6 +517,8 @@ export function createCars(g) {
         c.spin += (c.v * dt) / 0.34;
         place(c, to.x, to.z, to.rot, dt);
         if (rolls(c)) return true;
+        // Pushed out of its room by hand it is out as well: the light goes off, and it stays where he leaves it.
+        if (c.kind === "grom" && !s.zone && homed(s)) { const h = hallOf(s); if (hypot(c.x - h.x, c.z - h.z) > 1.2) { h.car = 0; light(c); } }
         grip.stuck = 0;
         grip.by = null;
         if ((grip.sound -= dt) < 0) { grip.sound = 0.62; g.play("axle", 0.5 + min(1, abs(c.v)) * 0.5); g.noise(4.5); }
@@ -536,7 +539,8 @@ export function createCars(g) {
   // Before the gate it needs him no longer: it rolls in by itself and stands straight.
   function rolls(c) {
     const room = c.kind === "grom" && !s.zone && hallOf(s), way = room && !homed(s) && catches(room, c);
-    if (!way) return false;
+    // Only on its way in: whoever pushes it out of there does not want it back.
+    if (!way || (sin(c.rot) * (room.x - c.x) + cos(c.rot) * (room.z - c.z)) * c.v <= 0) return false;
     release();
     dock = { c, way, room, t: 0, long: 2.6, from: { x: c.x, z: c.z, rot: c.rot }, to: berth(s, room, way), sound: 0 };
     g.play("axle");
@@ -659,7 +663,7 @@ export function createCars(g) {
 
   // ---------- the work in its room ----------
   // Another body for the same car: with one more part in it, or in another colour.
-  const fitting = createFitting(g, (c, m) => {
+  const swap = (c, m) => {
     const old = c.model;
     m.position.copy(old.position);
     m.rotation.copy(old.rotation);
@@ -674,7 +678,8 @@ export function createCars(g) {
     c.veiled = false;
     c.turned = undefined;
     rest(c);
-  });
+  };
+  const fitting = createFitting(g, swap), his = () => list.find((q) => q.kind === "grom");
 
   // ---------- in every picture ----------
   const roofs = (m) => { if (!thin.has(m)) thin.set(m, Object.assign(m === MAT.solid ? fading() : m.clone(), { transparent: true, depthWrite: false })); return thin.get(m); };
@@ -830,9 +835,11 @@ export function createCars(g) {
     get list() { return list; }, get sat() { return sat; }, get grip() { return grip; }, get dock() { return dock; }, get zoom() { return zoom; },
     // Does the car take the blows for him, also while they drag him out? And are his hands full?
     get hides() { return sat?.way === "sit" || !!sat?.by; }, get busy() { return !!sat || !!grip || !!dock || fitting.on; },
-    // Something is mounted on «Гром», painted or mended, see fitting.js. alive: it runs for the first time, then what is told.
+    // Something is hung on «Гром», it is painted or mended, see fitting.js.
     work(k, then) { const c = list.find((q) => q.kind === "grom"); if (c) fitting.begin(c, k, then); else then?.(); },
-    alive(then) { const c = list.find((q) => q.kind === "grom"); if (c) { c.is = nature(c, s.zone, true); fitting.start(c, then); } else then?.(); },
+    // After he has put something in: it looks like that out here as well. wake: from now on it runs.
+    dress() { const c = his(); if (c) swap(c, car(shape(s))); },
+    wake(then) { const c = his(); if (c) { c.is = nature(c, s.zone, true); c.glow = 5; } then?.(); },
     // It looks another way than when the yard was laid out.
     get grom() { return list.find((q) => q.kind === "grom") || null; },
     get line() { return fitting.word ? fitting.word : sat?.body ? (sat.hits ? "Вас сейчас вытащат!" : "") : dock ? (dock.done ? "" : "Сам пошёл") : !sat ? (grip ? (grip.stuck > 0.25 ? "Дальше не едет" + (grip.by?.name ? ": " + grip.by.name : "") : "Толкаю") : "") : sat.way !== "sit" ? "" : sat.hits ? "Вас сейчас вытащат!" : g.known() ? "Вас заметили" : "Вас не видно"; },

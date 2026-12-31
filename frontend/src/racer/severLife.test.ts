@@ -46,6 +46,8 @@ import { TALKS, choose, mood, partners } from '../../sever/gossip.js'
 import { HOMES, home as house } from '../../sever/homes.js'
 // @ts-ignore: plain JS game module
 import { BUILDS, FOLK } from '../../sever/data.js'
+// @ts-ignore: plain JS game module
+import { SHELTER } from '../../sever/plot.js'
 
 // The machine of the checks is a slow one: a long game in a test may take its time.
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
@@ -517,5 +519,28 @@ describe('Sever people in the game', () => {
     let free = false
     for (let i = 0; i < 20 * 30 && !free; i++) { s.hp = 100; g.update(1 / 30); free = g.life.list.every((q: any) => !q.inside) }
     expect(free).toBe(true)
+  })
+
+  it('hide in the hall when their wing is only a roof, and those who hear the signal come from two sides', () => {
+    // Everybody has a bed, but no walls around it yet.
+    Object.assign(s.estate, { workshop: 1, smeltery: 1, carpentry: 1, garage: 1, kitchen: 1 })
+    sync(s)
+    g.load()
+    g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
+    Object.assign(s, { x: 1, z: 3, hp: 100, wave: 0, raid: null })
+    const shed = g.life.list.filter((q: any) => q.home.home?.shed)
+    expect(shed.length).toBeGreaterThan(1)
+    g.startRaid('signal')
+    const from = new Map<any, [number, number]>()
+    for (let i = 0; i < 14 * 30; i++) { s.hp = 100; g.update(1 / 30); for (const f of g.foes) if (!from.has(f)) from.set(f, [f.x, f.z]) }
+    for (const q of shed) expect([q.inside, Math.hypot(q.o.x - SHELTER[0], q.o.z - SHELTER[1]) < 2.6], q.k).toEqual([true, true])
+    // The first wave: some from the east, the others from the west, nobody from in between.
+    const all = [...from.values()], edge = g.world.edge
+    expect(all.length).toBeGreaterThan(4)
+    expect(all.every(([x]) => Math.abs(x) > edge - 3)).toBe(true)
+    expect(new Set(all.map(([x]) => Math.sign(x))).size).toBe(2)
+    Object.assign(s, { wave: 0, raid: null })
+    g.reserve.length = 0
+    g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
   })
 })

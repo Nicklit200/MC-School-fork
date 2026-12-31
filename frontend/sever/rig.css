@@ -1,0 +1,73 @@
+/* Bicycle, motorcycle and car put together with his own hands, see rigview.js. The picture is drawn by the game, this is only what
+   stands above it: a name, the cross, the tray with the things, one line, and the sign for his thumb. */
+#rig { position: fixed; inset: 0; z-index: 12; color: #fff3dc; touch-action: none; overflow: hidden; cursor: grab; --tile: clamp(50px, calc((100vw - var(--sl) - var(--sr) - 62px) / 10), 64px); }
+#rig:active { cursor: grabbing; }
+/* The light of one lamp, dark where it does not reach. */
+#rig::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 66% 86% at 47% 42%, transparent 46%, #0b060470 86%, #0b0604c8 118%), linear-gradient(0deg, #0b0604d8, #0b060400 calc(var(--tile) * 1.7)); }
+#rig .dark { position: absolute; inset: 0; background: #0d0906; pointer-events: none; animation: rigged 0.34s ease-out forwards; }
+#rig.out .dark { animation: rigout 0.36s ease-in forwards; }
+@keyframes rigged { to { opacity: 0; } }
+@keyframes rigout { from { opacity: 0; } to { opacity: 1; } }
+/* Whatever else the game has on the screen is behind it now. */
+.rigging > :not(canvas, #rig, #toast, #rotate, #fade) { display: none !important; }
+.rigging #toast { bottom: auto; top: max(8px, var(--st)); }
+
+#rig header { position: absolute; left: calc(max(10px, var(--sl)) + 6px); top: calc(var(--st) + 8px); pointer-events: none; text-shadow: 0 1px 5px #000; }
+#rig h1 { font-size: 20px; line-height: 1.1; font-weight: 500; }
+#rig header small { display: block; margin-top: 1px; font-size: 14px; line-height: 1.2; color: #ffd36a; font-variant-numeric: tabular-nums; }
+/* The pin: what is missing for it stays on his screen. */
+#rig .keep { position: absolute; left: calc(max(10px, var(--sl)) + 4px); top: calc(var(--st) + 51px); }
+#rig .keep .pinner { position: relative; min-height: 32px; margin: 0; padding: 0 11px 0 7px; background: #140c0799; }
+#rig .keep .pinner::after { content: ""; position: absolute; inset: -6px -8px -8px; }
+#rig.won .keep { opacity: 0; pointer-events: none; transition: opacity 0.35s; }
+#rig .shut { position: absolute; z-index: 2; top: calc(var(--st) + 4px); right: max(calc(var(--sr) - 12px), 6px); width: 46px; height: 46px; border-radius: 50%; color: #f3e6cd; filter: drop-shadow(0 1px 3px #000c); }
+#rig .shut svg { width: 22px; height: 22px; }
+#rig .shut::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: #140c0780; z-index: -1; }
+
+/* The tray: one tile for each kind of thing. Lit when he has one, dark when not. */
+#rig nav { position: absolute; left: var(--sl); right: var(--sr); bottom: calc(var(--sb) * 0.6 + 6px); display: flex; justify-content: center; gap: 5px; }
+#rig nav button { position: relative; flex: none; width: var(--tile); height: calc(var(--tile) + 8px); padding: 2px 0 0; display: grid; justify-items: center; align-content: start; background: #17100cc4; border: 1px solid #ffffff14; border-radius: 4px; color: #a99c88; transition: background 0.2s, border-color 0.2s; }
+#rig nav .art { width: calc(var(--tile) - 6px); height: calc(var(--tile) - 12px); filter: brightness(0.42) saturate(0.35); transition: filter 0.25s; }
+/* A little light behind each thing: black iron on black is seen by nobody. */
+#rig nav button::before { content: ""; position: absolute; left: 0; right: 0; top: 0; bottom: 16px; pointer-events: none; background: radial-gradient(circle at 50% 50%, #ffe9c638, transparent 66%); }
+#rig nav .art { position: relative; }
+#rig nav b { display: block; height: 16px; font-size: 13px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
+#rig nav b svg { width: 15px; height: 15px; color: #8fd06a; }
+#rig nav u { position: absolute; right: -3px; top: -6px; min-width: 20px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: #e0a62a; color: #1d1206; font-size: 12px; line-height: 17px; font-weight: 600; text-decoration: none; text-align: center; }
+#rig nav .lit { background: linear-gradient(#5a4316e0, #2c1f0ce0); border-color: #e8b23c; color: #ffe3a0; box-shadow: 0 0 12px #ffb63a52; animation: riglit 1.9s ease-in-out infinite; }
+#rig nav .lit .art, #rig nav .done .art { filter: none; }
+#rig nav .wait .art { filter: brightness(0.7) saturate(0.7); }
+#rig nav .done { background: #16211acc; border-color: #5f8a4a80; }
+#rig nav .done .art { opacity: 0.72; }
+#rig nav .bump { animation: rigbump 0.3s ease-out; }
+#rig nav .no { animation: rigno 0.3s ease-out; }
+#rig nav button:active { transform: scale(0.95); }
+#rig nav .out .art { opacity: 0.25; }
+#rig nav button { touch-action: none; }
+@keyframes riglit { 50% { box-shadow: 0 0 20px #ffc24a96; border-color: #ffdc86; } }
+@keyframes rigbump { 35% { transform: scale(1.14); } }
+@keyframes rigno { 25% { transform: translateX(-4px); } 60% { transform: translateX(4px); } }
+
+/* One short line over the tray, sometimes with a button that leads to where the thing is made. */
+#rig .line { position: absolute; left: 50%; bottom: calc(var(--sb) * 0.6 + var(--tile) + 24px); transform: translate(-50%, 8px); margin: 0; display: flex; align-items: center; gap: 12px; min-height: 30px; padding: 0 16px; background: #150d08e0; border-bottom: 2px solid #e8b23c; font-size: 15.5px; line-height: 1.2; white-space: nowrap; opacity: 0; transition: opacity 0.18s, transform 0.24s cubic-bezier(0.2, 1.3, 0.5, 1); pointer-events: none; }
+#rig .line.on { opacity: 1; transform: translate(-50%, 0); }
+#rig .line button { height: 34px; margin: 4px -9px 4px 0; padding: 0 14px; background: #846412; border: 1px solid #e8b23c; color: #ffe39a; font-size: 14px; pointer-events: auto; position: relative; }
+#rig .line button::after { content: ""; position: absolute; inset: -8px -8px; }
+#rig .line:not(.on) button { pointer-events: none; }
+
+/* The sign for his thumb: a ring where it goes in, and the way it goes. */
+#rig .hint { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; will-change: transform; }
+#rig .hint[hidden] { display: none; }
+#rig .hint > i { position: absolute; left: -31px; top: -31px; width: 62px; height: 62px; border-radius: 50%; background: conic-gradient(#ffd36a calc(var(--u, 0) * 360deg), #ffe3a43c 0); -webkit-mask: radial-gradient(circle, transparent 25px, #000 26px); mask: radial-gradient(circle, transparent 25px, #000 26px); animation: rigask 1.1s ease-in-out infinite; }
+#rig .hint > svg { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; color: #ffe3a4; transform: rotate(var(--turn, 90deg)); filter: drop-shadow(0 1px 3px #000); animation: rigway 0.9s ease-in-out infinite; }
+#rig .hint.hold > svg { display: none; }
+#rig .hint.hold::after { content: ""; position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; background: #ffe3a4; opacity: 0.85; }
+@keyframes rigask { 50% { transform: scale(1.1); opacity: 0.75; } }
+@keyframes rigway { 0% { translate: 0 calc(var(--way, 1) * -7px); opacity: 0.35; } 60% { opacity: 1; } 100% { translate: 0 calc(var(--way, 1) * 7px); opacity: 0.35; } }
+
+/* It is done. */
+#rig .won { position: absolute; left: 0; right: 0; bottom: calc(var(--sb) * 0.6 + 26px); text-align: center; font-size: 27px; font-weight: 500; color: #ffe3a4; text-shadow: 0 2px 10px #000, 0 0 24px #ff9a2a80; animation: rigwon 0.5s cubic-bezier(0.2, 1.4, 0.5, 1); }
+#rig .won[hidden] { display: none; }
+#rig.won nav, #rig.won .shut, #rig.won .line, #rig.won header { opacity: 0; pointer-events: none; transition: opacity 0.35s; }
+@keyframes rigwon { from { opacity: 0; transform: translateY(14px) scale(0.92); } }
+@media (prefers-reduced-motion: reduce) { #rig nav .lit, #rig .hint > i, #rig .hint > svg { animation: none; } }
