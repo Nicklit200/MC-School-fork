@@ -45,7 +45,7 @@ vi.mock('three', async (load) => {
 vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 
 const ALL = Object.entries(PARTS as Record<string, { levels: unknown[] }>).flatMap(([id, p]) => p.levels.map((_, i) => [id, i + 1] as [string, number]))
-const SIZES: At[] = [[734, 373], [844, 390], [667, 375]], FILES = ['handiwork', 'scripts', 'worksite', 'palms', 'handtools', 'deeds', 'chores', 'layers', 'labours', 'handsound']
+const SIZES: At[] = [[734, 373], [844, 390], [667, 375]], FILES = ['handiwork', 'scripts', 'worksite', 'palms', 'handtools', 'deeds', 'chores', 'layers', 'labours', 'handsound', 'crafts', 'foundry', 'melt', 'sawing', 'rip', 'craftsound']
 const source = (n: string) => readFileSync(resolve(process.cwd(), 'sever/' + n + '.js')).toString()
 // Three houses: he has hardly begun, he is half way, and there is nothing left but this.
 const HOUSES: Record<string, object> = {

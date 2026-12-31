@@ -74,11 +74,24 @@ describe('Sever crafts in the game', () => {
     lay(things); g.load(); g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
   }
   const beside = (t: string) => { const o = g.world.objects.find((v: any) => v.t === t); Object.assign(s, { x: (o.desk || o).x + 1.1, z: (o.desk || o).z, l: 0 }); g.unstick(s); return o }
+  // What one picture costs the phone: every visible thing once, and once more for its shadow.
+  const price = { calls: 0, faces: 0 }
+  const weigh = () => {
+    let calls = 0, faces = 0
+    now()?.scene.traverseVisible((m: any) => {
+      if (!(m.isMesh || m.isPoints || m.isSprite) || !m.geometry || m.count === 0) return
+      const q = m.geometry, all = q.index ? q.index.count : q.attributes.position?.count || 0, drawn = Math.min(all, q.drawRange.count), times = m.castShadow ? 2 : 1
+      if (!drawn) return
+      calls += times; if (m.isMesh) faces += (drawn / 3) * (m.isInstancedMesh ? m.count : 1) * times
+    })
+    price.calls = Math.max(price.calls, calls); price.faces = Math.max(price.faces, Math.round(faces))
+  }
   function play(thumb: (dt: number) => void, most = 200, until?: () => boolean, what = '') {
-    let t = 0, asked = '', still = 0
-    fresh()
+    let t = 0, asked = '', still = 0, seenAt = 0
+    fresh(); Object.assign(price, { calls: 0, faces: 0 })
     const dt = 1 / 60
     for (; t < most && g.crafts.on; t += dt) {
+      if (seenAt++ % 20 === 0) weigh()
       const n = now(), how = n.want?.how || ''
       if (how !== asked) { asked = how; still = how ? 0.3 : 0 }
       if (still > 0 && (still -= dt) <= 0) seen(what)
@@ -118,11 +131,13 @@ describe('Sever crafts in the game', () => {
       void o
       const sec = play(thumb, 240, undefined, k)
       const after = goods(), got = (after[k] || 0) - (before[k] || 0), extra = got / labor.batch(k) - n
-      console.info([t, k, n, who].join(' ').padEnd(28), sec.toFixed(1) + ' s', 'extra', extra)
+      console.info([t, k, n, who].join(' ').padEnd(28), sec.toFixed(1) + ' s', 'extra', extra, '|', price.calls, 'calls', price.faces, 'faces')
       expect([g.crafts.on, shouts]).toEqual([false, []])
       for (const [q, c] of Object.entries(cost)) expect(before[q] - (after[q] || 0), q).toBe((c as number) * n)
       expect(extra).toBeGreaterThanOrEqual(0); expect(extra).toBeLessThanOrEqual(Math.floor(n / (t === 'saw' ? 6 : 5)))
       expect([labor.mineOf(s, t), (s.count['craft:' + k] || 0) - made]).toEqual([null, got])
+      // Not more than his phone draws without effort. What lies beside the picture is counted here as well, on the glass it is less.
+      expect(price.calls, 'calls').toBeLessThanOrEqual(80); expect(price.faces, 'faces').toBeLessThanOrEqual(75000)
     })
   }
   it('is left at any moment, and nothing is lost', () => {
