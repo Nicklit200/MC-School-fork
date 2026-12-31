@@ -13,7 +13,7 @@ export function createParts(g) {
   // Between the tasks and the map, like everything he is told of there, and it goes by itself.
   function hang(html, long) {
     card?.remove();
-    const mine = (card = document.createElement("div")), side = (id, at) => document.getElementById(id)?.getBoundingClientRect()[at] || 0, from = Math.max(side("quest", "right"), side("me", "right")), to = side("map", "left");
+    const mine = (card = document.createElement("div")), side = (id, at) => document.getElementById(id)?.getBoundingClientRect()[at] || 0, from = Math.max(side("quest", "right"), side("me", "right")), to = (side("kit", "left") || side("map", "left"));
     mine.className = "brought part";
     mine.innerHTML = html;
     if (to - from > 120) mine.style.left = (from + to) / 2 + "px";

@@ -4,7 +4,7 @@
 // that he leaves in a box there.
 import { ITEMS } from "./data.js";
 import { laid } from "./finds.js";
-import { leaves } from "./inventory.js";
+import { leaves, make } from "./inventory.js";
 import { unpack } from "./models.js";
 
 const NAME = /^(\d+):fell:(-?[\d.]+),(-?[\d.]+),(-?\d+):/;
@@ -18,7 +18,7 @@ export function createDropped(g) {
     body.scale.setScalar(1.3);
     return o;
   }
-  const full = (list) => list.map(([k, n, w]) => ({ k, n, ...(w === undefined ? {} : { w }) }));
+  const full = (list) => list.map(([k, n, w]) => ({ ...make(k, n), ...(w === undefined ? {} : { w }) }));
   return {
     // He has come to a place, or the page was loaded again.
     enter() { for (const [id, list] of Object.entries(s.rests)) if (+NAME.exec(id)?.[1] === s.zone && list?.length && list.every(Boolean)) put(id, list); },

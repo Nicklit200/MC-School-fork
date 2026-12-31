@@ -9,6 +9,7 @@ import { STANDS, small } from "./moto.js";
 import { PAPERS } from "./papers.js";
 import { isWild } from "./atlas.js";
 import { due, lies } from "./wheels.js";
+import { make } from "./inventory.js";
 import { GOODS12, furniture } from "./stores12.js";
 
 const P = Math.PI, E = P / 2, { goods, bottle, wob } = kit;
@@ -233,7 +234,7 @@ export function fill(W, f) {
   if (f.piece) { f.list = lies(W.state, f.piece) ? [{ k: f.piece, n: due(f.piece) }] : []; f.empty = !f.list.length; return f.list; }
   if (f.list) return f.list;
   const old = W.state.places[W.zone]?.loot?.[f.id], list = Array(f.spots.length).fill(null);
-  if (old) (old.s || []).forEach(([k, n, c, w], i) => { if (!ITEMS[k] || i >= list.length) return; list[i] = { k, n, ...(w ? { w } : {}) }; f.at.set(list[i], c); });
+  if (old) (old.s || []).forEach(([k, n, c, w], i) => { if (!ITEMS[k] || i >= list.length) return; list[i] = { ...make(k, n), ...(w ? { w } : {}) }; f.at.set(list[i], c); });
   else {
     const seed = hash(W.zone + f.id + Math.floor(W.state.time / AGAIN[tierOf(f)])), got = roll(f.pool, tierOf(f), seed, list.length, f.once && W.state.count["once:" + f.once] ? {} : f.sure);
     // Few things lie scattered, but on the side that can be seen.

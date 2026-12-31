@@ -2,7 +2,7 @@
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import tiles from "./tiles.json";
-import { LOOKS } from "./data.js";
+import { ITEMS, LOOKS, RAGS } from "./data.js";
 import { apart, rand, reseed } from "./dice.js";
 import { SHELVES, shelf } from "./shelves.js";
 import { woodsman } from "./egor.js";
@@ -294,6 +294,7 @@ export function human(o) {
     for (const i of [-1, 1]) b.add("plain", box, 0x3b2b1d, [i * 0.115, 0.27, 0.11], [0.04, 0.42, 0.045], [0.06, 0, 0]);
   }
   o.more?.(b, "torso", w);
+  o.rags?.(b, "torso", w);
   b.mesh(torso);
   // Long coats and gowns hang from the hips.
   if (o.coat) new Kit().add("plain", lathe([[0.17, 0.06], [0.19, -0.1], [0.225, -0.42], [0.235, -0.5], [0.001, -0.48]]), o.coat, [0, 0, 0], [w * 1.02, 1, 0.8]).mesh(hips);
@@ -328,6 +329,7 @@ export function human(o) {
   if (o.beard === 2) h.add("plain", ball, c, [0, 0.04, 0.045], [0.18, 0.16, 0.18]);
   if (o.beard > 1) h.add("plain", box, c, [0, 0.084, 0.118], [0.082, 0.02, 0.022]);
   o.more?.(h, "head", w);
+  o.rags?.(h, "head", w);
   h.mesh(head);
   const arms = [], legs = [];
   for (const i of [-1, 1]) {
@@ -335,20 +337,25 @@ export function human(o) {
     const fat = o.jacket ? 1.18 : o.wide ? 1.25 : 1;
     const u = new Kit().add("plain", capsule(0.062, 0.2), top, [0, -0.13, 0], [fat, 1.12, fat]).add("plain", ball, top, [0, -0.005, 0], [0.135 * fat, 0.15, 0.15 * fat]);
     o.more?.(u, "sleeve", w);
+    o.rags?.(u, "sleeve", i);
     u.mesh(up);
     const bare = o.bare || (o.torn && i > 0);
     const l = new Kit().add("plain", capsule(0.05, 0.19), bare ? skin : top, [0, -0.11, 0], [bare ? 0.92 : fat, 1, bare ? 0.92 : fat]);
     if (o.jacket) l.add("plain", cyl, o.trim, [0, -0.22, 0], [0.12, 0.045, 0.12]);
     o.more?.(l, "arm", w);
+    o.rags?.(l, "arm", i);
     l.mesh(low);
     new Kit().add("plain", ball, o.gloves ?? skin, [0, -0.02, 0.01], [0.075, 0.115, 0.095]).add("plain", ball, o.gloves ?? skin, [i * -0.03, -0.005, 0.045], [0.032, 0.075, 0.035]).mesh(hand);
     arms.push({ up, low, hand });
     const thigh = joint(hips, i * 0.095 * (o.wide || 1), -0.03), shin = joint(thigh, 0, -0.43);
-    new Kit().add("plain", capsule(0.082, 0.3), o.pants, [0, -0.2, 0], [1.12 * (o.wide || 1), 1.06, 1.2]).add("plain", ball, o.pants, [0, -0.42, 0.002], [0.158, 0.17, 0.175]).mesh(thigh);
+    const t = new Kit().add("plain", capsule(0.082, 0.3), o.pants, [0, -0.2, 0], [1.12 * (o.wide || 1), 1.06, 1.2]).add("plain", ball, o.pants, [0, -0.42, 0.002], [0.158, 0.17, 0.175]);
+    o.rags?.(t, "thigh", i);
+    t.mesh(thigh);
     const s = new Kit().add("plain", capsule(0.062, 0.28), o.shorts ? skin : o.pants, [0, -0.17, -0.005], [1.2, 1.1, 1.3]);
     s.add("plain", ball, o.boots, [0, -0.415, 0.05], [0.122, 0.12, 0.27]).add("plain", box, 0x15120f, [0, -0.448, 0.055], [0.11, 0.035, 0.265]);
     if (!o.shorts) s.add("plain", cyl, o.boots, [0, -0.33, 0], [0.145, 0.15, 0.155]);
     if (o.pads) s.add("plain", ball, 0x22262a, [0, -0.02, 0.065], [0.15, 0.17, 0.08]);
+    o.rags?.(s, "shin", i);
     s.mesh(shin);
     legs.push({ up: thigh, low: shin });
   }
@@ -360,10 +367,39 @@ export function survivor(s) {
   const body = gear.body?.k;
   return human({
     female: !!l.sex, skin: LOOKS.skin[l.skin], hairColor: LOOKS.tone[l.tone], hair: l.hair, beard: l.sex ? 0 : l.beard,
-    top: body === "jacket" ? 0x5a6142 : body === "flightjacket" ? 0x6b4126 : body === "vest" ? 0x4a5257 : body === "armor" ? 0x4b5648 : body === "titanarmor" ? 0x252d33 : body === "suit" ? 0x4e5c36 : 0xb9b4a4, trim: body === "flightjacket" ? 0xe4d2a4 : 0x8a7656, jacket: body === "jacket" || body === "flightjacket", vest: body === "vest", armor: body === "armor" ? 0x2e3833 : body === "suit" ? 0x56653a : 0, pouch: 0x4a5444, more: body === "titanarmor" ? titanium : null, bare: !body,
+    top: body === "jacket" ? 0x5a6142 : body === "flightjacket" ? 0x6b4126 : body === "vest" ? 0x4a5257 : body === "armor" ? 0x4b5648 : body === "titanarmor" ? 0x252d33 : body === "suit" ? 0x4e5c36 : 0xb9b4a4, trim: body === "flightjacket" ? 0xe4d2a4 : 0x8a7656, jacket: body === "jacket" || body === "flightjacket", vest: body === "vest", armor: body === "armor" ? 0x2e3833 : body === "suit" ? 0x56653a : 0, pouch: 0x4a5444, bare: !body,
     pants: gear.legs?.k === "pads" ? 0x4a5240 : gear.legs ? 0x3d4e63 : 0x7e3b34, pads: gear.legs?.k === "pads", shorts: !gear.legs, boots: gear.feet?.k === "berets" ? 0x23221f : gear.feet ? 0x5e4028 : LOOKS.skin[l.skin],
-    cap: gear.head?.k === "cap" ? 0x7d4231 : 0, capTrim: 0x9c5a40, helmet: gear.head?.k === "helmet" ? 0x4d5c46 : gear.head?.k === "visor" ? 0x2c3a46 : 0, more: gear.head?.k === "visor" || body === "suit" ? clad(gear, { ball, box, cyl, torus }) : null, pack: ["bigpack", "armypack"].includes(gear.back?.k) ? 2 : gear.back ? 1 : 0,
+    cap: gear.head?.k === "cap" ? 0x7d4231 : 0, capTrim: 0x9c5a40, helmet: gear.head?.k === "helmet" ? 0x4d5c46 : gear.head?.k === "visor" ? 0x2c3a46 : 0, more(k, part, w) { if (body === "titanarmor") titanium(k, part, w); if (gear.head?.k === "visor" || body === "suit") clad(gear, { ball, box, cyl, torus })(k, part, w); }, rags: rags(gear, LOOKS.skin[l.skin]), pack: ["bigpack", "armypack"].includes(gear.back?.k) ? 2 : gear.back ? 1 : 0,
   });
+}
+// What hangs on him by a thread: from a third downwards one can see it on him, see wear.js. Holes in cloth with a dark rim and what is
+// under it, cracks in what is hard. i: on which side the arm or the leg is.
+function rags(gear, skin) {
+  const torn = (slot) => { const o = gear[slot]; return o?.w < ITEMS[o?.k]?.wear * RAGS ? o.k : ""; }, head = torn("head"), body = torn("body"), legs = torn("legs"), feet = torn("feet");
+  if (!head && !body && !legs && !feet) return null;
+  const RIM = 0x15110e, SHIRT = 0xd2cbb6, hard = !["jacket", "flightjacket"].includes(body);
+  // Flat on the front or the back of a round body: where, how wide and how high, how far it is turned.
+  const hole = (k, [x, y, z], w, h, turn, inside, lean = 0) => { const out = Math.sign(z) * 0.008; k.add("plain", ball, RIM, [x, y, z], [w, h, 0.026], [0, lean, turn]).add("plain", ball, inside, [x * 1.03, y - h * 0.06, z + out], [w * 0.68, h * 0.66, 0.024], [0, lean, turn]); };
+  const crack = (k, list, z, hex = 0x0c0e10) => { for (const [x, y, l, turn] of list) k.add("plain", box, hex, [x, y, z], [0.024, l, 0.02], [0, 0, turn]); };
+  return (k, part, i) => {
+    if (part === "torso" && body && !hard) {
+      for (const [x, y, w, h, t, z] of [[-0.085, 0.31, 0.12, 0.15, 0.5, 0.137], [0.1, 0.1, 0.13, 0.11, -0.4, 0.131], [0.09, 0.4, 0.13, 0.1, 0.3, -0.13], [-0.1, 0.12, 0.14, 0.17, -0.3, -0.128]]) hole(k, [x, y, z], w, h, t, SHIRT, x * (z > 0 ? 2.6 : -2.6));
+      for (const [x, z, t] of [[-0.12, 0.1, 0.3], [0.04, 0.118, -0.25], [0.15, -0.06, 0.4]]) k.add("plain", box, RIM, [x, -0.09, z], [0.04, 0.1, 0.014], [0, 0, t]);
+    } else if (part === "torso" && body) {
+      const z = { vest: 0.18, armor: 0.187, suit: 0.206, titanarmor: 0.172 }[body];
+      crack(k, [[-0.02, 0.34, 0.15, 0.7], [0.05, 0.24, 0.14, -0.5], [0.0, 0.14, 0.13, 0.55]], z);
+      for (const [x, y] of [[-0.1, 0.24], [0.11, 0.36]]) k.add("plain", ball, 0x0c0e10, [x, y, z - 0.012], [0.07, 0.07, 0.03]);
+      crack(k, [[0.08, 0.4, 0.14, 0.6], [-0.05, 0.2, 0.18, -0.5]], -z + 0.012);
+    }
+    if (part === "sleeve" && body && !hard) hole(k, [0.02 * i, -0.13, 0.076], 0.09, 0.12, 0.4 * i, SHIRT);
+    if (part === "arm" && body && !hard) hole(k, [0, -0.06, -0.062], 0.08, 0.11, 0.2, skin);
+    if (part === "thigh" && legs) { hole(k, [0.015, -0.42, 0.092], 0.12, 0.12, 0.3 * i, skin); if (i > 0) hole(k, [0.01, -0.2, 0.1], 0.09, 0.13, -0.5, skin); else hole(k, [0, -0.26, -0.1], 0.11, 0.12, 0.4, skin); }
+    if (part === "shin" && legs && i < 0) hole(k, [0, -0.16, 0.084], 0.07, 0.1, 0.5, skin);
+    // A toe looks out, and the sole hangs down.
+    if (part === "shin" && feet) k.add("plain", ball, RIM, [0.012 * i, -0.39, 0.15], [0.1, 0.07, 0.1]).add("plain", ball, SHIRT, [0.012 * i, -0.383, 0.16], [0.07, 0.055, 0.085]).add("plain", box, 0x0d0b0a, [0, -0.455, 0.15], [0.11, 0.02, 0.12], [0.35, 0, 0]);
+    if (part === "head" && head === "cap") for (const [x, y, z, w, d] of [[0.06, 0.285, 0.05, 0.11, 0.1], [-0.07, 0.265, -0.07, 0.1, 0.12]]) k.add("plain", ball, RIM, [x, y, z], [w, 0.05, d]).add("plain", ball, 0xb98a63, [x * 1.04, y + 0.008, z * 1.04], [w * 0.64, 0.045, d * 0.64]);
+    else if (part === "head" && head) for (const [x, z, l, t] of [[0.02, 0.06, 0.13, 0.5], [-0.012, -0.03, 0.12, -0.6], [0.03, -0.1, 0.1, 0.4]]) k.add("plain", box, 0x0a0c0d, [x, 0.322 - Math.abs(z) * 0.14, z], [0.022, 0.016, l], [0, t, 0]);
+  };
 }
 // The armour of titanium on whoever wears it: plates over the chest, one below the other, and shells on the shoulders.
 function titanium(k, part, w = 1) {

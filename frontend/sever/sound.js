@@ -293,6 +293,12 @@ const SOUNDS = {
   clang(t) { for (const f of [410, 987, 1520]) tone(f * rnd(0.96, 1.04), t, 0.4, 0.09, "triangle", sfx, 0.001); hiss(t, 0.1, 900, 0.4); },
   smelt(t) { hiss(t, 1.1, 700, 0.4, { attack: 0.2, bend: 1.6 }); for (let i = 0; i < 6; i++) hiss(t + rnd(0.1, 0.9), 0.03, 3000, 0.25); },
   break(t) { hiss(t, 0.18, 1900, 0.5, { bend: 0.4 }); tone(330, t, 0.18, 0.3, "square", sfx, 0.002, 0.3); },
+  // Cloth rips: one thread after the other, faster and higher, and what is left of it flaps.
+  rend(t) { for (let i = 0; i < 12; i++) hiss(t + i * 0.027 + rnd(0, 0.009), 0.045, 1200 + i * 210 + rnd(-140, 140), 0.2 + i * 0.014, { q: 1.5, attack: 0.002 }); hiss(t, 0.36, 2100, 0.28, { q: 0.7, attack: 0.05, bend: 1.9 }); hiss(t + 0.35, 0.14, 820, 0.15, { attack: 0.02, bend: 0.6 }); },
+  // A helmet cracks: a dry blow, the crack runs on, and a piece of it jumps over the ground.
+  shell(t) { tone(410, t, 0.09, 0.32, "triangle", sfx, 0.001, 0.5); hiss(t, 0.05, 2600, 0.5, { wet: 0.2 }); for (let i = 0; i < 4; i++) hiss(t + 0.045 + i * 0.03, 0.022, rnd(2200, 4300), 0.26); for (const [d, v] of [[0.24, 0.07], [0.37, 0.045], [0.45, 0.028]]) tone(rnd(1180, 1320), t + d, 0.12, v, "triangle", sfx, 0.001); },
+  // Under the cloth of a vest the plates give way.
+  plates(t) { tone(116, t, 0.17, 0.44, "sine", sfx, 0.002, 0.5); for (const f of [520, 1130, 1780]) tone(f * rnd(0.97, 1.03), t + 0.02, 0.28, 0.08, "triangle", sfx, 0.001); hiss(t + 0.04, 0.26, 1700, 0.26, { attack: 0.02, bend: 1.5 }); },
   fire(t) { hiss(t, 0.9, 1500, 0.26, { attack: 0.14, bend: 0.5 }); for (let i = 0; i < 5; i++) hiss(t + rnd(0.1, 0.8), 0.02, 3400, 0.3); },
   hurt(t) { tone(168, t, 0.24, 0.25, "sawtooth", sfx, 0.012, 0.6); hiss(t, 0.11, 500, 0.4); },
   groan(t, v) { growl(t, rnd(68, 96), rnd(0.8, 1.4), 0.34 * v); },

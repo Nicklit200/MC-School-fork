@@ -1,9 +1,9 @@
 // Packing before an outing, as in games about raids: on the left all he owns at home by its use, on the right he himself.
 // First the rules without a screen, so that tests can cover them, then the window.
-import { BUFFS, BUILDS, ITEMS, RECIPES, WEARS, ZONES } from "./data.js";
-import { KIN, POCKETS, buffed, cureOf, findTool, guard, lasts, maxHp, missing, packSize, put, shift, slotCount, slotOf, sumOf } from "./inventory.js";
+import { BUFFS, BUILDS, ITEMS, RAGS, RECIPES, WEARS, ZONES } from "./data.js";
+import { KIN, POCKETS, buffed, cureOf, findTool, guard, lasts, leftOf, maxHp, missing, packSize, put, shift, slotCount, slotOf, sumOf } from "./inventory.js";
 import { arrange, attempt, carry, forgot, stow, wider } from "./stock.js";
-import { isGun, lineOf as wearLine, num, shots, sureOf, tone } from "./guns.js";
+import { isGun, num, shots, sureOf } from "./guns.js";
 import { cuts, might, powered } from "./power.js";
 import { bike, lineOf, moto, rides } from "./cycle.js";
 import { GOOD, OBJECT, armed } from "./vault.js";
@@ -11,6 +11,7 @@ import { cleared } from "./roads.js";
 import { bar as strip, how } from "./clearing.js";
 import { glyph } from "./icons.js";
 import { play } from "./sound.js";
+import { lineOf as wearLine, share } from "./wear.js";
 
 // ---------- what there is ----------
 // The big buttons, in the order in which he needs them: the name, its glyph, a short name. He seldom takes materials.
@@ -23,11 +24,13 @@ export const PLACES = ["knife", "gun", "quick", "weapon", "head", "body", "legs"
 const high = (k) => ITEMS[k].max || 1, HOME = { chest: (s) => s.chest, closet: (s) => s.closet, mine: (s) => s.bag, bag: (s) => s.bag };
 // How good something is in its place. A gun: the hits it is good for, a dozen of them is enough for a road. A blade that is
 // about to break is no good any more, and what was made for fighting comes before a tool.
+// Clothes hold off as much as ever until they are through, but of two of a kind the one in rags is the worse one.
 export function worth(s, { k, w }) {
   const it = ITEMS[k], slot = slotOf(k);
+  if (it.def) return it.def + 0.9 * Math.min(1, leftOf({ k, w }) / RAGS);
   if (slot === "gun") return Math.min(12, w) * sureOf(s, k);
   if (slot === "weapon") return it.dmg * Math.min(1, w / 8) * (TOOLS.includes(k) ? 0.5 : 1);
-  return (slot === "back" ? it.cells : it.def || it.hp) || 0;
+  return (slot === "back" ? it.cells : it.hp) || 0;
 }
 // With this nobody runs through the fog: it is for the horde before his own fence. On the page he sees it, but it stays at home.
 export const isHeavy = (k) => !!ITEMS[k]?.heavy;
@@ -193,11 +196,10 @@ export function createPack({ g, s, root, art, btn, facts, tracked, render, trip 
   // moves under a quick finger. rolled: how far the backpack is rolled down.
   let cls = "arms", fit = null, said = "", moved = [], fresh = [], last = null, seen = [], order = [], rolled = 0;
   const name = (k, n = 1) => ITEMS[k].name + (n > 1 ? ", " + n : ""), bagged = () => (s.gear.back ? "в рюкзаке" : "в карманах");
-  // How much of it is left, for the words that are read aloud. On the glass it is only a line, see guns.js.
-  const part = (o) => Math.min(100, Math.ceil((100 * o.w) / ITEMS[o.k].wear)), state = (o) => (ITEMS[o.k].wear ? tone(o) : "");
-  const bar = wearLine;
+  // How much of it is left, for the words that are read aloud. On the glass it is only a line, see lineOf() in wear.js.
+  const part = share, state = () => "", bar = wearLine;
   const number = (o) => { const it = ITEMS[o.k]; return high(o.k) > 1 || o.n > 1 ? o.n : it.def ? glyph("shield") + it.def : it.cells ? "+" + it.cells : ""; };
-  const label = (o) => name(o.k, o.n) + (isGun(o.k) ? ", " + shots(o.w) : powered(o.k) ? ", " + cuts(o.w) : ITEMS[o.k].wear ? ", цело на " + part(o) + "%" : "");
+  const label = (o) => name(o.k, o.n) + (isGun(o.k) ? ", " + shots(o.w) : powered(o.k) ? ", " + cuts(o.w) : ITEMS[o.k].wear ? (ITEMS[o.k].def ? ", защита " + ITEMS[o.k].def + "%" : "") + ", цело на " + part(o) + "%" : "");
   const pop = (ref) => (fresh.includes(ref) ? " pop" : "");
 
   // ---------- on the left ----------

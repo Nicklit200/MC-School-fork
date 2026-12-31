@@ -145,20 +145,22 @@ export const ITEMS = {
   knife: { name: "Нож", slot: "knife", max: 1, one: true, note: "Спасает один раз, если зомби схватит вас в тумане. После удара ломается, драться им нельзя." },
   spear: { name: "Копьё", slot: "weapon", dmg: 24, rate: 0.72, reach: 2.5, wear: 50, note: "Достаёт раньше, чем враг успеет ударить." },
   machete: { name: "Мачете", slot: "weapon", dmg: 34, rate: 0.52, reach: 1.8, wear: 80, note: "Надёжный клинок, быстрый и острый." },
-  cap: { name: "Шапка", slot: "head", def: 4, note: "Тёплая вязаная шапка." },
-  helmet: { name: "Каска", slot: "head", def: 12, note: "Стальная. Горожане бьют по голове." },
-  visor: { name: "Шлем с забралом", slot: "head", def: 18, note: "Закрывает и лицо. Такие носил спецназ." },
-  suit: { name: "Костюм сапёра", slot: "body", def: 52, note: "Плиты от шеи до пояса. С ним хватит и лёгкой обуви." },
-  jacket: { name: "Куртка", slot: "body", def: 8, note: "Старая куртка на меху." },
-  flightjacket: { name: "Куртка пилота", slot: "body", def: 22, fleet: 1.08, note: "Кожа на меху. Тепло, и ноги будто сами несут." },
-  vest: { name: "Бронежилет", slot: "body", def: 26, note: "Железные пластины под тканью." },
-  armor: { name: "Тяжёлый бронежилет", slot: "body", def: 40, note: "Сталь и кевлар. В городке и больнице без него тяжело." },
+  // def: out of a hundred so much of a blow never arrives. wear: so many blows it takes before it is through, see wear.js. Every blow
+  // hits one place of his body, and only what he wears there takes it.
+  cap: { name: "Шапка", slot: "head", def: 4, wear: 20, note: "Тёплая вязаная шапка." },
+  helmet: { name: "Каска", slot: "head", def: 12, wear: 60, note: "Стальная. Горожане бьют по голове." },
+  visor: { name: "Шлем с забралом", slot: "head", def: 18, wear: 90, note: "Закрывает и лицо. Такие носил спецназ." },
+  suit: { name: "Костюм сапёра", slot: "body", def: 52, wear: 160, note: "Плиты от шеи до пояса. С ним хватит и лёгкой обуви." },
+  jacket: { name: "Куртка", slot: "body", def: 8, wear: 35, note: "Старая куртка на меху." },
+  flightjacket: { name: "Куртка пилота", slot: "body", def: 22, wear: 90, fleet: 1.08, note: "Кожа на меху. Тепло, и ноги будто сами несут." },
+  vest: { name: "Бронежилет", slot: "body", def: 26, wear: 80, note: "Железные пластины под тканью." },
+  armor: { name: "Тяжёлый бронежилет", slot: "body", def: 40, wear: 130, note: "Сталь и кевлар. В городке и больнице без него тяжело." },
   // cap: whoever wears it may be guarded better than all the others.
-  titanarmor: { name: "Титановая броня", slot: "body", def: 52, cap: 78, note: "Титан, бронеплиты и кевлар. Крепче ничего не бывает. Куют в кузнице на заказ." },
-  jeans: { name: "Джинсы", slot: "legs", def: 5, note: "Потёртые, но крепкие." },
-  pads: { name: "Штаны с наколенниками", slot: "legs", def: 12, note: "Кевлар и пластиковые щитки." },
-  boots: { name: "Ботинки", slot: "feet", def: 4, note: "Не промокают." },
-  berets: { name: "Берцы", slot: "feet", def: 8, note: "Высокие армейские ботинки." },
+  titanarmor: { name: "Титановая броня", slot: "body", def: 52, wear: 200, cap: 78, note: "Титан, бронеплиты и кевлар. Крепче ничего не бывает. Куют в кузнице на заказ." },
+  jeans: { name: "Джинсы", slot: "legs", def: 5, wear: 30, note: "Потёртые, но крепкие." },
+  pads: { name: "Штаны с наколенниками", slot: "legs", def: 12, wear: 60, note: "Кевлар и пластиковые щитки." },
+  boots: { name: "Ботинки", slot: "feet", def: 4, wear: 30, note: "Не промокают." },
+  berets: { name: "Берцы", slot: "feet", def: 8, wear: 60, note: "Высокие армейские ботинки." },
   pack: { name: "Рюкзак", slot: "back", cells: 5, note: "Ещё одна строка, 5 мест. Для начала хватит." },
   bigpack: { name: "Большой рюкзак", slot: "back", cells: 10, note: "Ещё две строки, 10 мест. Шьют на верстаке." },
   armypack: { name: "Армейский рюкзак", slot: "back", cells: 20, note: "Ещё четыре строки, 20 мест. Кевлар для него есть только далеко от дома." },
@@ -418,11 +420,18 @@ export const SKILLS = {
   health: { name: "Здоровье", art: "med", step: 0.03, gives: [["Здоровье", (v) => Math.round(100 + v * 100), ""]], five: "Бинты и аптечки +25%", ten: "Второй шанс раз за вылазку" },
   smith: { name: "Оружейник", art: "gunbench", step: 0.05, gives: [["Новое оружие крепче", more, "%"], ["Износ вещей", less, "%"]], five: "Чините инструменты и биты", ten: "Затвор из обломков" },
 };
-// What a worn thing needs to be as good as new. Guns are not repaired: a used up one breaks.
+// What a worn thing needs to be as good as new. Guns are not repaired: a used up one breaks. Tools take a trained smith, clothes and
+// armour anybody can mend, with a little of what they are made of.
 export const FIXES = {
   axe: { log: 1, stone: 1 }, pick: { log: 1, stone: 1 }, spear: { log: 1, stone: 1 }, bat: { log: 1 }, nailbat: { log: 1, nails: 2 }, machete: { ingot: 1 },
   crowbar: { ingot: 1 }, wrench: { ingot: 1 }, fork: { log: 1, ingot: 1 }, titanpick: { steel: 1 }, sledge: { steel: 1 },
+  cap: { cloth: 1 }, jacket: { cloth: 2 }, jeans: { cloth: 2 }, boots: { hide: 1 }, berets: { hide: 1 }, flightjacket: { hide: 1 },
+  pads: { plastic: 1 }, vest: { ingot: 1 }, helmet: { steel: 1 }, visor: { steel: 1 }, armor: { steel: 1 }, suit: { kevlar: 1 }, titanarmor: { titanbar: 1 },
 };
+// What is sewn, with needle and thread. All the rest is mended.
+export const SEWN = ["cap", "jacket", "flightjacket", "jeans", "pads"];
+// Less than this part of it is left: from here on one sees it on him as well.
+export const RAGS = 1 / 3;
 // Where raw things come from. Recipes add their own workplace.
 export const FROM = {
   log: "ветки на земле, сосны топором", birchlog: "берёзы в ближнем бору, топор", oaklog: "дубы в Дубовом лесу и на ферме, топор", maplelog: "клёны в Чёрном лесу и в городке, топор", stone: "камни на земле, валуны киркой", iron: "рыжие жилы в карьере, кирка", copper: "зелёные жилы в карьере, кирка", coal: "чёрные глыбы в карьере, кирка",
