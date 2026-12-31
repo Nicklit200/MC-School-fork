@@ -7,7 +7,7 @@ import { enough } from "./inventory.js";
 import { wider } from "./stock.js";
 import { glyph } from "./icons.js";
 import { glass, CROPS, FLOCK, NEST, RIPE, WHEN, beds, choose, collect, hers, label, made, reap, ripe, seeds, seen, starving, tread, until, yieldOf } from "./field.js";
-import { HOUSE, NESTS, RUN, TROUGH, hen, sway } from "./beds.js";
+import { HOUSE, NESTS, RUN, TROUGH, hen, raise } from "./beds.js";
 import { Kit, ball } from "./models.js";
 import { mow } from "./mine.js";
 import { more } from "./sound.js";
@@ -119,7 +119,7 @@ export function createPlots(g) {
     }
     o.pop = Math.max(0, (o.pop || 0) - dt * 1.6);
     const [from, to] = [[0, 0.12], [0.12, 0.5], [0.5, 1], [1, 2]][now.step];
-    if (far(o) < 26) sway(o.g, now, Math.min(1, (b.grown - from) / (to - from)), clock + o.x, Math.sin(o.pop * Math.PI) * 0.22);
+    if (far(o) < 26) raise(o.g, now, Math.min(1, (b.grown - from) / (to - from)), Math.sin(o.pop * Math.PI) * 0.22);
   }
 
   // ---------- the hens ----------
