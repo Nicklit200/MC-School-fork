@@ -58,8 +58,8 @@ export const roomy = (s) => has(s, "stamina", 10);
 export const SIP = 10, LIMP = { slow: 1.7, weak: 0.4 };
 export const tollOf = (s, k) => { const t = ITEMS[k]?.toll; return t ? { water: t.water * effort(s), food: t.food * effort(s) } : null; };
 export const limp = (s, k) => { const t = tollOf(s, k); return !!t && (s.water - t.water < SIP || s.food - t.food < SIP); };
-// The same in words, for the page of the thing.
-const plain = (v) => v.toFixed(1).replace(/\.0$/, "").replace(".", ",");
+// The same in words, for the page of the thing. plain: a number as one reads it.
+export const plain = (v) => v.toFixed(1).replace(/\.0$/, "").replace(".", ",");
 export const costs = (s, k) => { const t = tollOf(s, k); return "удар стоит " + plain(t.water) + " воды и " + plain(t.food) + " еды"; };
 // He has struck. True if it took something out of him.
 export function exert(s, k) {

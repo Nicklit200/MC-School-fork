@@ -24,9 +24,9 @@ export function createCrafts(g) {
     const { k } = q, key = "go:" + shop.id;
     if (!labor.reach(s, t)) { labor.piece(s, t); g.fail("Материал кончился"); return false; }
     if (!labor.fits(s, k)) { g.play("full"); g.say(g.nowhere()); return false; }
-    let n = 0, end = "";
+    let n = 0, end = "", top = 0;
     spent = 0;
-    const credit = (v) => { n += v.n; fresh = true; g.made(v.k, v.n); s.count["by:" + v.k] = (s.count["by:" + v.k] || 0) + v.n; }, goes = s.count[key] || 0;
+    const credit = (v) => { n += v.n; if (v.top) top += v.n; fresh = true; g.made(v.k, v.n); s.count["by:" + v.k] = (s.count["by:" + v.k] || 0) + v.n; }, goes = s.count[key] || 0;
     const job = {
       t, k, first: !(s.count["by:" + k] > 0), talk: goes < READS || !(s.count["by:" + k] > 0), deft: goes >= DEFT, hot: s.time - (warm[t] ?? -HOT) < HOT, brief: 1 - brisk(s),
       // So many he can still make, and the same in words, as the plate over the station says it.
@@ -40,7 +40,7 @@ export function createCrafts(g) {
     broken = true;
     const ok = eyes.open(shop.id, Math.min(2, Math.max(1, s.estate?.[shop.id] || 1)), {
       script: { shift: true, room: { only: [shop.only] }, sun: [96, 12, 96, 12], from: 0.55, deeds: { job: (k2) => shop.deed(k2, job) }, rounds: [{ do: [["job"]] }] },
-      done: () => { if (!broken) g.after({ t, k, n, spent, end, goes: s.count[key] || 0 }); },
+      done: () => { if (!broken) g.after({ t, k, n, top, spent, end, goes: s.count[key] || 0 }); },
     });
     broken = false;
     if (!ok) g.alone(t);
