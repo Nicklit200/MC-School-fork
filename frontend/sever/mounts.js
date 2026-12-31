@@ -5,6 +5,7 @@ import * as T from "three";
 import { Batch } from "./batch.js";
 import { Kit, ball, box, cyl, unpack } from "./models.js";
 import { FORE, HEAD, HUB, REAR, motorcycle, wheel as tyred } from "./moto.js";
+import { grip } from "./people3d.js";
 
 const P = Math.PI, { sin, cos, max, min, hypot, atan2, acos } = Math, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -133,6 +134,8 @@ export function sit(r, m, k, pedal, { hurry = 0, look = 0, over = 0, sway = 0 } 
     mix(arm.up.rotation, "x", u - bend);
     mix(arm.low.rotation, "x", v);
     mix(arm.up.rotation, "z", s * 0.08 + (x - s * 0.212) * 0.9);
+    // A real hand closes around the grip, his thumbs point to the middle, see people3d.js.
+    if (r.fine) grip(r, i, [x, gy, z - sz], [-s * cos(t), 0, s * sin(t)], k);
   });
   return hy;
 }

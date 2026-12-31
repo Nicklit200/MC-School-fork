@@ -65,7 +65,7 @@ class Frame extends T.Skeleton {
 let kit = null;
 // The words that are true of somebody, and whether a piece is worn then: one of its lines has to be true, and all the words of it.
 export function words({ body, legs, feet, head, back, weapon }, look) {
-  const w = new Set(["always", "sex:" + (look.sex ? "lady" : "man"), look.sex ? "lady" : "man", "hair:" + (look.hair ?? 0), "beard:" + (look.sex ? 0 : look.beard ?? 0), "hold:" + (weapon ? "yes" : "no")]);
+  const w = new Set(["always", "sex:" + (look.sex ? "lady" : "man"), look.sex ? "lady" : "man", "hair:" + (look.hair ?? 0), "beard:" + (look.sex ? 0 : look.beard ?? 0), "hold:" + (weapon ? "yes" : "no"), "grip:no"]);
   for (const [slot, o] of Object.entries({ body, legs, feet, head, back })) w.add(slot + ":" + (o?.k || "none"));
   // Some of what he wears brings its own gloves, as soon as there is a pair of them for it.
   const gloves = "hands:gloves", pair = kit.pieces.some((p) => p.on.some((v) => v.includes(gloves) && v.every((q) => q === gloves || w.has(q))));
@@ -81,7 +81,7 @@ function near(w, lady) {
 
 // What was put on once stays ready: the list of corners of every set of pieces, the last ones he wore. All of them share the same
 // corners on the graphics chip, so nothing is sent there again but the list.
-const kept = new Map(), MOST = 12;
+const kept = new Map(), MOST = 16;
 export const sets = () => kept.size;
 function wear(w, lady) {
   const list = kit.pieces.filter((p) => fits(p.on, w)), key = lady + ":" + list.map((p) => p.n).join();
@@ -271,12 +271,23 @@ export function person(gear, look) {
   Object.assign(mesh, { castShadow: true, receiveShadow: true, frustumCulled: false, customDepthMaterial: SHADE });
   mesh.userData.shared = true;
   g.add(mesh);
+  // His hands close around whatever they hold and open again: only another list of corners. The left one is the one with his tool.
+  let closed = "";
+  const fists = (left, right) => {
+    const now = (left ? "yes" : "no") + (right ? "yes" : "no");
+    if (now === closed) return;
+    closed = now;
+    for (const v of ["hold:yes", "hold:no", "grip:yes", "grip:no"]) w.delete(v);
+    mesh.geometry = wear(w.add("hold:" + (left ? "yes" : "no")).add("grip:" + (right ? "yes" : "no")), look.sex ? 1 : 0);
+  };
   const hold = new T.Group(), of = (name) => bones[BONES[name]];
   hold.userData.joint = true;
   hold.position.set(...HOLD);
   of("hand1").add(hold);
+  // First around the arm, then the wrist, see clasp().
+  for (const i of [0, 1]) of("hand" + i).rotation.order = "YXZ";
   of("load").position.z += mesh.geometry.userData.near;
-  return { g, hips: of("hips"), torso: of("torso"), head: of("head"), arms: [0, 1].map((i) => ({ up: of("up" + i), low: of("low" + i), hand: of("hand" + i) })), legs: [0, 1].map((i) => ({ up: of("thigh" + i), low: of("shin" + i) })), hold, load: of("load"), fine: mesh };
+  return { g, hips: of("hips"), torso: of("torso"), head: of("head"), arms: [0, 1].map((i) => ({ up: of("up" + i), low: of("low" + i), hand: of("hand" + i) })), legs: [0, 1].map((i) => ({ up: of("thigh" + i), low: of("shin" + i) })), hold, load: of("load"), fine: mesh, fists };
 }
 
 // ---------- how he stands ----------
@@ -326,6 +337,121 @@ export function stand(r, t, k = 1, { tool = "", taken = false, gaze = null } = {
   r.head.rotation.y = look * k;
   mixed(r.head.rotation, "x", (0.05 + sin(t * 0.52) * 0.05) * (1 - at) - 0.02 * at, k);
   r.head.rotation.z = (tilt * 0.7 - look * 0.07) * k;
+}
+
+// ---------- what his hands do ----------
+// Both of them lie on what he holds: on the shaft when he strikes, on the gun when he aims, on the handlebar when he rides. Everything here
+// comes after his usual pose. UP, FIST: from the shoulder to the elbow, from there to the middle of his fist.
+const UP = 0.27, FIST = 0.312, X = new T.Vector3(1, 0, 0), Y = new T.Vector3(0, 1, 0), Z = new T.Vector3(0, 0, 1);
+const V = () => new T.Vector3(), Q = () => new T.Quaternion(), aim = V(), pole = V(), third = V(), down = V(), across = V(), off = V(), goal = V(), spot = V(), line = V(), ahead = V(), basis = new T.Matrix4(), arm1 = Q(), arm0 = Q(), fore = Q(), total = Q(), trunk = Q(), lie = Q(), rolled = Q();
+const twoBones = (a, b) => basis.makeBasis(a, b, third.crossVectors(a, b));
+// One arm: the middle of its fist comes to a place, and what it holds goes through it along a line, both as his trunk sees them. The elbow
+// hangs down and to its side. k: how much of it.
+export function clasp(r, i, at, along, k = 1) {
+  const s = i ? 1 : -1, { up, low, hand } = r.arms[i];
+  let roll = 0, bend = 0, tilt = 0;
+  goal.copy(at);
+  for (let n = 0; n < 2; n++) {
+    aim.copy(goal).sub(up.position);
+    const d = clamp(aim.length(), 0.14, UP + FIST - 0.004);
+    bend = P - acos(clamp((UP * UP + FIST * FIST - d * d) / (2 * UP * FIST), -1, 1));
+    aim.normalize();
+    pole.set(s * 0.75, -1, -0.3).addScaledVector(aim, -pole.dot(aim)).normalize();
+    arm1.setFromRotationMatrix(twoBones(aim, pole));
+    // The same directions as long as the upper arm hangs straight down.
+    aim.set(0, -(UP + FIST * cos(bend)), FIST * sin(bend)).normalize();
+    pole.set(0, -1, 0).addScaledVector(aim, aim.y).normalize();
+    arm1.multiply(arm0.setFromRotationMatrix(twoBones(aim, pole)).invert());
+    fore.setFromAxisAngle(X, -bend).premultiply(arm1);
+    down.set(0, -1, 0).applyQuaternion(fore);
+    const slope = along.dot(down);
+    across.copy(along).addScaledVector(down, -slope).normalize();
+    roll = atan2(across.dot(off.copy(X).applyQuaternion(fore)), across.dot(off.copy(Z).applyQuaternion(fore)));
+    tilt = clamp(Math.asin(clamp(slope, -1, 1)) * 0.6, -0.6, 0.6);
+    // His fist is a little in front of the bones of his arm.
+    goal.copy(at).sub(off.set(sin(roll / 2) * 0.01 + sin(roll) * 0.026, 0, cos(roll / 2) * 0.01 + cos(roll) * 0.026).applyQuaternion(fore));
+  }
+  up.quaternion.slerp(arm1, k);
+  mixed(low.rotation, "x", -bend, k); mixed(low.rotation, "y", roll / 2, k); mixed(low.rotation, "z", 0, k);
+  mixed(hand.rotation, "x", tilt, k); mixed(hand.rotation, "y", roll / 2, k); mixed(hand.rotation, "z", 0, k);
+}
+// The arm stays where it is, only the fist turns until what it holds goes through it along a line.
+function wring(r, i, along) {
+  const { up, low, hand } = r.arms[i];
+  low.rotation.y = 0;
+  fore.copy(up.quaternion).multiply(low.quaternion);
+  const slope = along.dot(down.set(0, -1, 0).applyQuaternion(fore)), roll = atan2(along.dot(off.copy(X).applyQuaternion(fore)), along.dot(off.copy(Z).applyQuaternion(fore)));
+  low.rotation.y = roll / 2;
+  hand.rotation.set(clamp(Math.asin(clamp(slope, -1, 1)) * 0.6, -0.6, 0.6), roll / 2, 0);
+}
+// His palms lie flat on what he pushes, the fingers upwards.
+function flat(r) {
+  inward(r);
+  for (const i of [0, 1]) { const { up, low, hand } = r.arms[i], s = i ? -1 : 1; total.copy(up.quaternion).multiply(low.quaternion).invert().multiply(trunk); hand.quaternion.copy(total).multiply(lie.setFromRotationMatrix(basis.makeBasis(aim.set(0, 0, s), pole.set(0, -1, 0), third.set(s, 0, 0)))); }
+}
+// What he holds lies in the world as it should, however his hand is turned. to: how it lies as his trunk sees it.
+function point(r, to, k) {
+  const { up, low, hand } = r.arms[1], m = r.hold.children.at(-1);
+  if (!m) return;
+  total.copy(up.quaternion).multiply(low.quaternion).multiply(hand.quaternion).invert().multiply(to).multiply(rolled.copy(m.quaternion).invert());
+  r.hold.quaternion.identity().slerp(total, k);
+  r.turned = true;
+}
+// From where he looks to how his trunk sees it.
+const inward = (r) => trunk.copy(r.hips.quaternion).multiply(r.torso.quaternion).invert();
+const place = (r, v) => v.sub(r.hips.position).applyQuaternion(trunk);
+// A handle that belongs to something else, as the world sees both when he stands in the middle of it and looks forward.
+export function grip(r, i, at, along, k = 1) { inward(r); clasp(r, i, place(r, spot.fromArray(at)), line.fromArray(along).applyQuaternion(trunk), k); }
+// What wants two hands: how far apart they are on the shaft. A long one is thrust.
+const BOTH = { axe: 0.19, pick: 0.19, titanpick: 0.2, sledge: 0.21, bat: 0.1, nailbat: 0.1, crowbar: 0.2, spear: 0.4, fork: 0.42 }, SHORT = ["pistol", "zipgun"];
+export const both = (tool) => tool in BOTH;
+// tool: what is in his left hand. act: how far a blow is, as in pose(). gun: how much he aims, more than 1 when it has just gone off. rides,
+// drives, pushes: what his hands lie on. power: a tool with a motor, its grips are found in saw.js.
+export function hands(r, { tool = "", act = 0, gun = 0, rides = false, drives = false, pushes = false, power = false } = {}) {
+  if (r.turned) { r.hold.quaternion.identity(); r.turned = false; }
+  const holds = !!tool, two = act > 0 && both(tool);
+  r.fists(!pushes && (holds || rides || drives), !pushes && (rides || drives || (holds && (power || two || gun > 0))));
+  if (rides) return;
+  if (drives) { for (const i of [0, 1]) wring(r, i, across.set(i ? -0.5 : 0.5, 0.8, 0.2).normalize()); return; }
+  if (pushes) return flat(r);
+  if (power) return;
+  if (act > 0) {
+    // As in pose(): he winds up, strikes and comes back.
+    const v = act < 0.38 ? act / 0.38 : act < 0.56 ? 1 - ((act - 0.38) / 0.18) * 1.75 : -0.75 * (1 - (act - 0.56) / 0.44), u = clamp((1 - v) / 1.75), k = ease(act / 0.14) * (1 - ease((act - 0.8) / 0.2));
+    if (!two) { const o = r.arms[0]; mixed(o.up.rotation, "x", 0.12 + 0.4 * v, k); mixed(o.up.rotation, "z", -0.3, k); mixed(o.low.rotation, "x", -0.62, k); return; }
+    inward(r);
+    if (tool === "spear" || tool === "fork") {
+      // Drawn back along his side, then forward through the hand in front.
+      const far = act < 0.38 ? 0 : u, l = 1.2 + 0.06 * far;
+      spot.set(0.2 - 0.05 * far, l, -0.16 + 0.55 * far); line.set(-0.2 + 0.12 * far, 0.05 - 0.1 * far, 1).normalize();
+      lie.setFromUnitVectors(Y, line);
+      ahead.copy(spot).addScaledVector(line, BOTH[tool] - 0.3 * far);
+    } else {
+      // Over his head and down before his feet. The heavy end comes a little later than his hands.
+      const a = 0.3 + 1.85 * u, b = -1.35 + 3.2 * u ** 1.25, w = 0.49 - 0.03 * u;
+      spot.set(0.07, 1.37 + cos(a) * w, 0.02 + sin(a) * w); lie.setFromAxisAngle(X, b); line.copy(Y).applyQuaternion(lie);
+      ahead.copy(spot).addScaledVector(line, BOTH[tool]);
+    }
+    grab(r, k);
+  } else if (gun > 0 && holds) {
+    // A long one lies at his shoulder, that side goes back and the other hand carries it in front. A short one is held with both.
+    const kick = max(0, gun - 1), short = SHORT.includes(tool), side = short ? 0.3 : 0.78;
+    r.torso.rotation.y = side; r.head.rotation.y = -side;
+    inward(r);
+    spot.set(short ? 0.06 : 0.13, 1.37, (short ? 0.47 : 0.38) - 0.045 * kick); lie.setFromAxisAngle(X, P / 2 - 0.16 * kick);
+    if (tool === "minigun") { spot.y = 1.2; }
+    ahead.copy(spot).add(short ? off.set(-0.012, -0.062, 0.004) : off.set(-0.01, tool === "minigun" ? 0.17 : -0.02, 0.22));
+    line.set(0, 1, 0);
+    place(r, spot); place(r, ahead); line.applyQuaternion(trunk); lie.premultiply(trunk);
+    clasp(r, 1, spot, line);
+    // Below the barrel his palm looks up.
+    clasp(r, 0, ahead, short ? line : line.set(0, 0, 1).applyQuaternion(trunk));
+    point(r, lie, 1);
+  }
+}
+function grab(r, k) {
+  place(r, spot); place(r, ahead); line.applyQuaternion(trunk); lie.premultiply(trunk);
+  clasp(r, 1, spot, line, k); clasp(r, 0, ahead, line, k); point(r, lie, k);
 }
 
 // ---------- where it all comes from ----------
