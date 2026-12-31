@@ -74,10 +74,11 @@ export function sawing(k, o) {
   // logs: the one that is sawn and those whose boards lie on the pile. piece: the slice before the blade, x: how much of it is through.
   const logs = [], view = F.view({ look: [0.17, 1.0], c: 0.02, far: 0.8, side: 0.01, eye: 1.5 });
   const at = (p) => F.at(p.x, p.y, p.z);
-  let log = null, piece = 0, x = 0, turn = 0.8, spin = 20, held = false, now = null, load = 0, high = 0, lean = 0, tremble = 0, given = 0, laid = 0, gild = 0, clean = 0;
+  let log = null, piece = 0, x = 0, turn = 0.8, spin = 20, held = false, now = null, load = 0, high = 0, lean = 0, tremble = 0, given = 0, laid = 0, gild = 0, clean = 0, rush = null;
   const flying = [], born = new Set();
   // A log of m boards, spare: one more is in it. And it is gone again.
   const grow = (m, spare, list) => { const L = new Timber(o.k, m, spare, list.map((q) => ({ ...q, off: BEHIND })), { axle: TOP - BY, reach: BR }); born.add(L); logs.push(L); g.add(L.mesh); return L; }, gone = (L) => { born.delete(L); L.dispose(); };
+  // rush: while the hours fly it saws all by itself, there.
   // For the robots of the tests: what lies where just now.
   k.saw = { logs, get log() { return log; }, get piece() { return piece; }, get x() { return x; }, get turn() { return turn; }, get laid() { return laid; }, get knots() { return knots; }, get flying() { return flying.length; }, blade: saw.mesh, at };
   const X = () => FROM + LEN / 2 - x * LEN, way = (a, b, c) => V().addScaledVector(F.u, a).addScaledVector(UP, b).addScaledVector(F.h, c);
@@ -178,15 +179,14 @@ export function sawing(k, o) {
   let knots = [];
 
   // ---------- one cut ----------
-  // The log goes with his thumb, one to one, as fast as the blade can take it. q: the cut, see rip.js. counts: does it matter how clean it is.
+  // The log goes with his thumb wherever that lies, as fast as the blade can take it. q: the cut, see rip.js.
   function* pass(q) {
-    const width = () => { const a = k.pixels(F.at(0, TOP + 0.1, 0)), b = k.pixels(F.at(0.5, TOP + 0.1, 0)); return ((b[0] - a[0]) / 0.5) * LEN; };
     const pinch = w.pinch ? w.pinch[0] + Math.random() * (w.pinch[1] - w.pinch[0]) : 9, a = [k.W * 0.82, k.H * 0.78]; let was = 0, shut = pinch, mark = "", since = 0, wide = -1;
     now = q; q.turn = turn;
     for (;;) {
-      const dt = yield, W = width(), one = W / SWEEP;
+      const dt = yield;
       if (thumb.hit) was = thumb.x;
-      const move = thumb.down ? ((was - thumb.x) * one) / W : 0; was = thumb.x;
+      const move = thumb.down ? (was - thumb.x) / SWEEP : 0; was = thumb.x;
       const done = feed(q, dt, move, thumb.down), near = max(...[0, 0.03, 0.06].map((v) => hardAt(w, q.knots, min(LONG, q.x + v)))) / w.hard, pace = (0.62 / w.hard ** 0.9) / (1 + 0.55 * (near - 1));
       turn = q.turn; x = q.x; high = -X();
       // What he does to the wood stays on it, where he did it: the first and the last notch, one torn place, a burn from here to there.
@@ -254,7 +254,8 @@ export function sawing(k, o) {
     spin += ((held ? 0 : 1.6 + 33 * speed ** 2.6) - spin) * min(1, dt * (held ? 26 : 11));
     saw.step(dt, spin, now && turn < 0.6 ? clamp((0.6 - turn) * 4) : 0);
     saw.mesh.position.x = tremble * 0.6 * sin(t * 160);
-    const v = now && !(now.jam > 0) ? now.v : 0;
+    if (rush) spray(dt, 0.9, rush);
+    const v = rush ? 0.45 + 0.35 * sin(t * 30) : now && !(now.jam > 0) ? now.v : 0;
     voice("blade", held ? 0.02 : 0.3 + 0.34 * turn + 0.2 * load, speed);
     voice("cut", v > 0.02 ? clamp(0.12 + v * 1.25 + 0.3 * load) : 0, clamp(0.4 + 0.45 * v - 0.42 * load), load);
     voice("ring", held ? 0 : turn * (1 - min(1, v * 6)), turn);
@@ -309,7 +310,7 @@ export function sawing(k, o) {
     // All of it is his before it is shown.
     for (let j = 0; j < all - own; j++) o.piece();
     for (let j = (gift && more ? 1 : 0) + (gift && all === 2 * LOT ? 1 : 0); j > 0; j--) o.gift();
-    while (flying.length) yield;
+    while (flying.some((q) => q.board)) yield;
     gild = 0; k.line("Дальше сам"); away();
     const list = [], add = (L, i, end) => {
       const n = laid++, fly = toPile(L, i, n, V(FROM - LEN / 2, TOP + L.R, -L.edges[i + 1])), rest2 = V(0, TOP + L.R); let over2 = false;
@@ -327,11 +328,8 @@ export function sawing(k, o) {
       const m = all - LOT, spare = gift && m === LOT, L = grow(m, spare, knotsOf(o.k, Math.random));
       for (let i = 1; i <= m + (spare ? 1 : 0); i++) add(L, i, m + (spare ? 1 : 0));
     }
-    const mouth = lip();
-    held = false; turn = 1; stick.visible = false; piece = log.n;
-    let t = 0; const stop = k.clock() + 1.7;
-    k.alive.push((_, dt) => { if (k.clock() < stop) { t += dt; given = min(1, given + dt * 0.12); spray(dt, 0.8, mouth); voice("cut", 0.8, 0.5 + 0.3 * sin(t * 30)); } });
+    rush = lip(); held = false; turn = 1; stick.visible = false; piece = log.n;
     yield* k.lapse(list, { sec: 1.6, tool: null, hour2: k.script.from, view: { p: V().copy(view.p).addScaledVector(F.h, 0.12), at: V().copy(view.at).addScaledVector(F.u, -0.1) } });
-    stick.visible = true;
+    rush = null; stick.visible = true;
   }
 }
