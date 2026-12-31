@@ -13,8 +13,6 @@ import { BUILDS, FOLK, HEARTY, ITEMS, LEVELS, ORES, RECIPES, SPOT, STEPS, STURDY
 import { handOver } from '../../sever/power.js'
 // @ts-ignore: plain JS game module
 import { ROADS } from '../../sever/roads.js'
-// @ts-ignore: plain JS game module
-import * as siege from '../../sever/siege.js'
 
 // The rules of the village: who can be found, what he opens, what the strong house and the mine bring by themselves.
 const freed = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, { v: 1, been: true, dead: ROADS[id].groups.flatMap((g: any) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1))) }]))
@@ -22,8 +20,8 @@ const home = (k: string) => ({ [k]: { x: 0, z: 0, t: 0 } })
 const rich = (s: any, cost: Record<string, number>) => { s.count['open:chest'] = 1; for (const [k, n] of Object.entries(cost)) { let rest = n; while ((rest = stock.stow(s, k, rest)) > 0) s.built.push({ t: 'wardrobe', x: 0, z: 0, rot: 0 }) } }
 const game = (more: object = {}) => Object.assign(inv.fresh(), more) as any
 const again = (s: any) => inv.restore(JSON.stringify(s), null) as any
-// Everybody in his old place: the carpenter in the lodge, the smelter in the adit, the gunsmith in the cage.
-const FIRST = Object.fromEntries(Object.entries(SPOT).map(([p, v]: any) => [p, v.first])) as Record<string, string>
+// One of many draws, see severRooms.test.ts for all of them.
+const FIRST = { cell: 'carpenter', trailer9: 'smelter', cab: 'mechanic', shop: 'farmer', ward: 'gunsmith' } as Record<string, string>
 
 describe('Sever people', () => {
   it('have everything that is asked of them: a name, words for every step, a station, and things to give', () => {
@@ -47,11 +45,11 @@ describe('Sever people', () => {
     for (const [p, v] of Object.entries(SPOT) as [string, any][]) {
       const t = people.WORDS[p]
       expect(t.call.map((q: string) => typeof q), p).toEqual(['string', 'string'])
-      // The lodge is won and not worked open, and in the combine somebody works at the engine: they have other words.
-      const own = p === 'shop' ? [t.hail, ...t.see, t.gone, t.yard, t.push, t.back, t.dead, t.silent, t.early, t.bare, t.open, t.busy, ...t.amid, ...Object.values(t.task)] : p === 'lodge' ? [t.win, t.won, t.need, t.wait, t.hail, t.last, ...t.amid] : p === 'cab' ? [t.win, t.won, t.again, t.need, t.wait, t.hail, t.last, t.wheat, t.go, t.end, t.busy, t.held, t.news, ...t.stuck, ...t.amid] : [t.open, t.busy]
-      expect([...own, t.enter, t.smell, t.afar, ...t.door].every((q) => typeof q === 'string' && q.length > 3), p).toBe(true)
-      expect(t.door, p).toHaveLength(3)
-      if (v.tool.length) expect(t.need, p).toMatch(/нуж/)
+      // Behind a locked door nobody says anything: who knocks could be dead as well. In the shop and in the combine somebody is busy.
+      const own = p === 'shop' ? [t.hail, ...t.see, t.gone, t.yard, t.push, t.back, t.dead, t.silent, t.early, t.bare, t.open, t.busy, ...t.amid, ...Object.values(t.task)] : p === 'cab' ? [t.win, t.won, t.again, t.need, t.wait, t.hail, t.last, t.wheat, t.go, t.end, t.busy, t.held, t.news, ...t.stuck, ...t.amid] : p === 'cell' ? [t.open, t.busy] : []
+      expect([...own, t.enter, t.smell, t.afar, ...(t.door || [])].every((q) => typeof q === 'string' && q.length > 3), p).toBe(true)
+      if (v.room || v.box) expect(t.door, p).toBeUndefined(); else expect(t.door, p).toHaveLength(3)
+      if (p === 'cell') expect(t.need, p).toMatch(/нуж/)
       const all = JSON.stringify([v.title, v.text, t]).toLowerCase()
       for (const n of names) expect(all.includes(n), p + ' ' + n).toBe(false)
       expect(all, p).not.toMatch(/[\u2013\u2014]/)
@@ -70,116 +68,6 @@ describe('Sever people', () => {
     expect([people.nameOf(s, 'carpenter'), people.jobOf(s, 'carpenter')]).toEqual(['Егор', 'плотник'])
   })
 
-  it('sit somewhere else in every game, and stay there once it is drawn', () => {
-    const seen: Record<string, Set<string>> = Object.fromEntries(Object.keys(SPOT).map((p) => [p, new Set<string>()]))
-    // The mechanic is drawn with the others as soon as there is a fourth place, the farmer with the fifth.
-    const all = Object.keys(FOLK).slice(0, Object.keys(SPOT).length)
-    for (let i = 0; i < 200; i++) {
-      const s = game(), cast = people.draw(s)
-      expect(new Set(Object.values(cast)).size).toBe(Object.keys(SPOT).length)
-      for (const p of Object.keys(SPOT)) seen[p].add(cast[p])
-      s.cast = cast
-      expect(people.draw(s)).toEqual(cast)
-      expect(again(s).cast).toEqual(cast)
-    }
-    // The first one he finds, in the depot, is somebody whose work he has had to do himself until then.
-    for (const p of Object.keys(SPOT)) expect([...seen[p]].sort(), p).toEqual(p === 'cell' ? ['carpenter', 'smelter'] : all.sort())
-    // A game whose draw is older, but who has not heard of anybody yet, begins like a new one. Whoever has been heard of stays.
-    const drawn = { lodge: 'carpenter', adit: 'smelter', cell: 'gunsmith', cab: 'mechanic', shop: 'farmer' }
-    for (let i = 0; i < 20; i++) {
-      const cast = people.draw(game({ cast: drawn }))
-      expect([['carpenter', 'smelter'].includes(cast.cell), cast.cab, cast.shop, new Set(Object.values(cast)).size]).toEqual([true, 'mechanic', 'farmer', 5])
-      for (const more of [{ count: { call: 1 } }, { count: { 'call:lodge': 1 } }, { count: { 'out:gunsmith': 1 } }, { folk: home('smelter') }, { follow: { k: 'carpenter', hp: 100 } }]) expect(people.draw(game({ cast: drawn, ...more }))).toEqual(drawn)
-    }
-    // Damaged ones do not matter.
-    for (const cast of [{ lodge: 'nobody', moon: 'carpenter' }, { lodge: 'carpenter', adit: 'carpenter' }, null]) expect(new Set(Object.values(people.draw(game({ cast })))).size).toBe(Object.keys(SPOT).length)
-  })
-
-  it('of games from before the draw: whoever is known already is where he was said to be', () => {
-    for (let i = 0; i < 40; i++) {
-      // Saved, on his way, or only heard on the radio: he told his name then.
-      for (const more of [{ folk: home('gunsmith') }, { follow: { k: 'gunsmith', hp: 100 } }, { count: { call: 1 } }]) {
-        const cast = people.draw(game(more))
-        expect(cast.cell).toBe('gunsmith')
-        expect([cast.lodge, cast.adit, cast.cab, cast.shop].sort()).toEqual(['carpenter', 'farmer', 'mechanic', 'smelter'])
-      }
-    }
-  })
-
-  it('leave him alone in the beginning: the first one is found where only a bicycle gets him', () => {
-    const s = game({ cast: { ...FIRST, lodge: 'gunsmith', cell: 'carpenter' }, step: 99 }), on = () => Object.keys(SPOT).filter((p) => people.calling(s, p)), near = () => ['lodge', 'adit'].map((p) => people.there(s, p))
-    s.built.push({ t: 'saw' }, { t: 'furnace' }, { t: 'bench' })
-    s.roads = freed('bor', 'quarry')
-    // He may have every station: as long as he has no bicycle nobody is heard, and in the wood and in the quarry there is nobody.
-    expect([on(), near()]).toEqual([[], [false, false]])
-    s.built.push({ t: 'bike' })
-    // Both can be reached now. The voice from the depot is told first, and the farm waits until he is out.
-    expect([on(), near()]).toEqual([['cell', 'cab'], [false, false]])
-    s.count.call = 1
-    expect(on()).toEqual(['cell'])
-    // He is on his way, he has put up his tent, he has told who he is: only then somebody makes a fire in the wood.
-    s.follow = { k: 'carpenter', hp: 100 }
-    expect(on()).toEqual(['cab'])
-    s.follow = null
-    s.folk = home('carpenter')
-    s.folk.carpenter.raw = 1
-    expect(near()).toEqual([false, false])
-    delete s.folk.carpenter.raw
-    expect([on(), near()]).toEqual([['lodge', 'cab'], [true, true]])
-    // An older game has told him of the smoke: there it stays as it was.
-    const old = game({ cast: FIRST, count: { 'call:lodge': 1 } })
-    expect([people.calling(old, 'lodge'), people.there(old, 'lodge'), people.there(old, 'adit')]).toEqual([true, true, false])
-  })
-
-  it('make themselves heard one after the other: smoke, knocking, a voice on the radio', () => {
-    const s = game({ cast: FIRST, count: { 'call:lodge': 1 } }), on = () => Object.keys(SPOT).filter((p) => people.calling(s, p))
-    expect(on()).toEqual(['lodge'])
-    expect(people.lines(s)).toMatchObject([{ id: 'find', line: 'lodge', spot: 'lodge', goal: 'lodge:1' }])
-    s.built.push({ t: 'furnace' }, { t: 'bench' }, { t: 'bike' })
-    s.roads = freed('bor')
-    expect(on()).toEqual(['lodge'])
-    s.follow = { k: 'carpenter', hp: 100 }
-    expect(people.line(s, 'carpenter')).toMatchObject({ id: 'lead', goal: 'zone:0' })
-    // Whoever is on his way comes first, whatever he follows otherwise.
-    s.track = 'cell'
-    expect(inv.errand(s).who).toBe('carpenter')
-    inv.afterDeath(s)
-    expect(on()).toEqual(['lodge'])
-    s.folk = home('carpenter')
-    expect(on()).toEqual(['adit', 'cell'])
-    s.built = s.built.filter((b: any) => b.t !== 'bike')
-    expect(on()).toEqual(['adit'])
-    s.count['zone:3'] = 1
-    expect(on()).toEqual(['adit', 'cell'])
-  })
-
-  it('are besieged in the lodge: how many are left is read from those who have fallen on this trip, and it stands in the list of tasks', () => {
-    const early = STEPS.findIndex((v: any) => v.tasks.some((t: any) => t.key === 'craft:spear')), s = game({ cast: FIRST, step: early, zone: 1, count: { 'call:lodge': 1 } }), task = () => people.signal(s, 'lodge') as any
-    const near = siege.crowd(s), later = siege.reserve(s), names = [...near, ...later].map((q: any) => q.id)
-    expect([near.length >= 8, later.length >= 4, new Set(names).size, siege.size(s), siege.fallen(s)]).toEqual([true, true, names.length, names.length, 0])
-    expect([near, later].map((l: any[]) => l.some((q) => q.kind === 'heavy'))).toEqual([false, false])
-    expect(later[0].kind).toBe('runner')
-    // Before he has seen them nobody tells him about them.
-    expect([task().text, task().n]).toEqual([SPOT.lodge.text, undefined])
-    s.count['once:siege'] = 1
-    expect(task()).toMatchObject({ id: 'find', goal: 'lodge:1', text: people.WORDS.lodge.win, p: 0, n: names.length })
-    s.dead.push('1:deer:-6:9', undefined, null, near[0].id, near[3].id, later[1].id)
-    expect([siege.fallen(s), task().p, siege.reserve(s).map((q: any) => q.id), siege.vacant(s).length]).toEqual([3, 3, later.filter((_: any, i: number) => i !== 1).map((q: any) => q.id), 2])
-    // At home he reads what he has to do, but no number of a trip that is over.
-    s.zone = 0
-    expect([task().text, task().n]).toEqual([people.WORDS.lodge.win, undefined])
-    s.zone = 1
-    s.dead = [...names]
-    expect([task().text, task().n, siege.reserve(s)]).toEqual([people.WORDS.lodge.won, undefined, []])
-    // Who has been let out once and got lost is not besieged any more: a few stand around, with names of their own.
-    s.count['out:carpenter'] = 1
-    const rest = siege.crowd(s, true)
-    expect([task().text, rest.length >= 3 && rest.length <= 4, rest.some((q: any) => names.includes(q.id))]).toEqual(['Позвать его в поселение', true, false])
-    // Past the chapter of the bicycle there are more of them, and big ones.
-    const late = game({ cast: FIRST, step: STEPS.findIndex((v: any) => v.tasks[0].key === 'build:bike') + 1, zone: 1, count: { 'call:lodge': 1 } })
-    expect([siege.size(late) > names.length + 2, siege.crowd(late).some((q: any) => q.kind === 'heavy'), siege.reserve(late).some((q: any) => q.kind === 'heavy')]).toEqual([true, true, true])
-  })
-
   it('each have a way of their own, wherever they come from', () => {
     const s = game({ cast: FIRST, folk: home('carpenter') }), id = (k: string) => people.line(s, k)?.id
     expect(people.line(s, 'carpenter')).toMatchObject({ id: 'bench', goal: 'build:saw', line: 'wood', title: 'Егор', who: 'carpenter' })
@@ -195,16 +83,15 @@ describe('Sever people', () => {
     s.built = []
     expect(id('carpenter')).toBe('bench')
     Object.assign(s.folk, home('smelter'))
+    // A miner without a mine wants a mine before anything else.
+    expect(people.line(s, 'smelter')).toMatchObject({ id: 'mine', goal: 'build:mine' })
+    s.built.push({ t: 'mine' })
     expect(id('smelter')).toBe('bench')
     s.built.push({ t: 'furnace' })
     expect(id('smelter')).toBe('up2')
-    s.built[0].grade = 1
+    s.built[1].grade = 1
     expect(id('smelter')).toBe('titan')
     s.count['craft:titanbar'] = 1
-    expect(id('smelter')).toBe('tool')
-    s.count['craft:blade'] = 1
-    expect(id('smelter')).toBe('mine')
-    s.built.push({ t: 'mine' })
     expect(id('smelter')).toBeUndefined()
   })
 
@@ -223,7 +110,7 @@ describe('Sever people', () => {
 describe('Sever levels', () => {
   it('make a station better for the full price, only with the one who can do it', () => {
     for (const [t, list] of Object.entries(LEVELS) as [string, any][]) {
-      const s = game({ prints: [1, 2, 3], built: t === 'house' ? [] : [{ t, x: 0, z: 0, rot: 0 }] }), b = inv.built(s, t)
+      const s = game({ built: t === 'house' ? [] : [{ t, x: 0, z: 0, rot: 0 }] }), b = inv.built(s, t)
       s.chest.fill(null)
       for (const [i, { who, cost, gives }] of list.entries()) {
         rich(s, cost)
@@ -277,7 +164,7 @@ describe('Sever income', () => {
   const s0 = (more: object = {}) => { const s = game(more); s.count['open:chest'] = 1; s.chest.fill(null); return s }
 
   it('the mine brings a piece now and then right onto the shelves, and only so many wait while he is away', () => {
-    const s = s0({ built: [{ t: 'mine', x: 0, z: 0, rot: 0 }] }), { every, most, away } = SOURCES.mine
+    const s = s0({ built: [{ t: 'mine', x: 0, z: 0, rot: 0 }], folk: { smelter: { x: 0, z: 0, t: 0 } } }), { every, most, away } = SOURCES.mine
     const all = () => Object.values((income(s).mine || {}) as Record<string, number>).reduce((a, n) => a + n, 0)
     // The first one comes out at once, so that he sees what he has built.
     expect(income(s)).toEqual({ mine: { [ORES[0]]: 1 } })
@@ -303,7 +190,7 @@ describe('Sever income', () => {
   })
 
   it('waits when the shelves are full, and goes on where it stopped after a new start', () => {
-    const s = s0({ built: [{ t: 'mine', x: 0, z: 0, rot: 0 }] }), { every, most } = SOURCES.mine
+    const s = s0({ built: [{ t: 'mine', x: 0, z: 0, rot: 0 }], folk: { smelter: { x: 0, z: 0, t: 0 } } }), { every, most } = SOURCES.mine
     income(s)
     s.chest.fill({ k: 'cloth', n: 20 })
     s.time += every * 3

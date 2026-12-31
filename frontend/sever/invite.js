@@ -14,7 +14,7 @@ import { lives, open, waits } from "./people.js";
 export const PLEA = {
   gunsmith: { who: "Чисто. Я Семён, оружейник.", take: "Один тут долго не протяну. Возьмёшь к себе?", off: "Договорились. Прорываемся.", stay: "Понял. Буду здесь.", again: "Я ещё здесь. Возьмёшь к себе?", lost: "Второй раз будем умнее. Идём?" },
   carpenter: { who: "Не задело? Я Егор, плотник.", take: "Один я тут пропаду. Возьмёшь к себе?", off: "Тогда прорываемся!", stay: "Понял. Буду здесь.", again: "Ну что, возьмёшь к себе?", lost: "Опять за мной? Ну что, идём?" },
-  smelter: { who: "Этот остыл. Я Тимур, плавильщик.", take: "Тут холодно и скучно. Возьмёшь к себе?", off: "Прорываемся. Заодно согреемся.", stay: "Понял. Остываю дальше.", again: "Я почти остыл. Возьмёшь к себе?", lost: "План тот же. Пробуем ещё раз?" },
+  smelter: { who: "Этот остыл. Я Тимур, шахтёр.", take: "Тут холодно и скучно. Возьмёшь к себе?", off: "Прорываемся. Заодно согреемся.", stay: "Понял. Остываю дальше.", again: "Я почти остыл. Возьмёшь к себе?", lost: "План тот же. Пробуем ещё раз?" },
   mechanic: { who: "Ух, зараза! Михалыч я, механик.", take: "Ни одной гайки тут. Возьмёшь к себе?", off: "Вот это дело! Прорываемся!", stay: "Эх! Ладно, буду здесь.", again: "Ну как, возьмёшь к себе?", lost: "Заводим по новой? Идём?" },
   farmer: { who: "Не поели тебя? Я Галина, фермер.", take: "Засиделась я тут. Возьмёшь к себе?", off: "Тогда живо, живо! За мной!", stay: "Ладно. Посижу ещё, дверь закрою.", again: "Ну что, возьмёшь к себе?", lost: "Опять за мной? Ну, теперь вместе!" },
 };
@@ -37,7 +37,7 @@ export function createInvite(g) {
   // on: whom he speaks to for the first time. due: what comes next, and in how many seconds. host: who stays at his door.
   let on = null, due = null, held = 0, host = null, mute = false, peace = 0;
   const been = (k) => !!s.count["way:" + k], then = (t, fn) => (due = { t, fn }), quiet = () => !g.hunted(UPON) || held > STUCK;
-  const door = () => { const o = g.den.o, [x, z] = g.den.site.way.at(-1); return { x: o.x + x, z: o.z + z }; };
+  const door = () => g.den.step1;
 
   // He says his name once, then he only asks.
   function start(m) {
@@ -87,6 +87,8 @@ export function createInvite(g) {
     g.changed();
   }
   function no(m, silent) {
+    // The place he has come from is no more, see draw() in people.js: then he does not stay there either.
+    if (!g.den.o) return off(m);
     on = due = null;
     held = 0;
     if (!silent) bubble.say(m, PLEA[m.k].stay);
@@ -98,7 +100,7 @@ export function createInvite(g) {
     mute = true;
     g.changed();
   }
-  // From now on he stands at his door. The way in stays open, and nobody besieges it again.
+  // From now on he stands at his door, and the way in stays open.
   function stay(m) {
     host = Object.assign(m, { way: null, think: 0, still: 0, post: door(), lie: 0, act: 0 });
     Object.assign(g.den.o, { empty: false, open: true });
@@ -118,13 +120,14 @@ export function createInvite(g) {
       m.still = Math.hypot(m.x - x, m.z - z) < v * 0.15 ? m.still + dt : 0;
       if (m.still > 1.2) { m.still = 0; m.x = n.x; m.z = n.z; g.unstick(m); }
     }
-    m.dir += turned((go ? Math.atan2(go[0], go[1]) : d < 10 ? Math.atan2(s.x - m.x, s.z - m.z) : 0) - m.dir) * Math.min(1, dt * (go ? 7 : 4));
+    m.dir += turned((go ? Math.atan2(go[0], go[1]) : d < 10 ? Math.atan2(s.x - m.x, s.z - m.z) : g.den.o.turn || 0) - m.dir) * Math.min(1, dt * (go ? 7 : 4));
     m.move += ((go ? 0.55 : 0) - m.move) * Math.min(1, dt * 10);
     if (g.ally.bear) g.ally.bear(m, dt); else pose(m.rig, { phase: m.phase, move: m.move, idle: m.idle, crouch: 0 });
     m.g.position.set(m.x, g.foot(m), m.z);
     m.g.rotation.set(0, m.dir, 0, "YXZ");
+    m.g.visible = g.seen(m);
     if (d > ANEW) mute = false;
-    if (!mute && !due && d < CLOSE && !bubble.asks() && !g.hunted(UPON)) start(m);
+    if (!mute && !due && d < CLOSE && (m.l || 0) === (s.l || 0) && !bubble.asks() && !g.hunted(UPON)) start(m);
   }
   return {
     get host() { return host; },
@@ -163,7 +166,7 @@ export function createInvite(g) {
       // He is not in there any more.
       g.den.fetch(m);
       delete m.out;
-      Object.assign(m, { ...door(), dir: 0, high: 0, move: 0 });
+      Object.assign(m, { ...door(), dir: o.turn || 0, high: 0, move: 0 });
       g.unstick(m);
       stay(m);
     },

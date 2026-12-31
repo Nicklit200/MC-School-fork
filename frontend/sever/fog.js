@@ -138,7 +138,7 @@ const SAME = 41;
 // heard inside of it.
 export function createFog({ road, by = "", back = false, gun = null, quiet = false, mild = false, steady = false, car = null, play = () => {} }) {
   let feel = feelOf(road, by, car?.kit), BLIND = feel.appear * 2.1, dash = null;
-  const side = SIDES[road.id], FOG = side.air ?? AIR, thick = 1.27 / feel.appear, rides = road.by !== "foot", engine = !!feel.engine;
+  const side = SIDES[road.id], FOG = side.air ?? AIR, thick = 1.27 / feel.appear, rides = feel !== RUN, engine = !!feel.engine;
   // From a motorcycle he sees the place he is heading for from further away as well.
   let near41 = engine ? Math.min(66, feel.appear * 0.98) : SAME;
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(feel.car ? 66 : engine ? 73 : rides ? 69 : 65, 1, 0.06, 150), root = new T.Group(), length = road.length, fog = new T.Color(FOG), junk = [];
@@ -246,7 +246,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     loose.forEach((o, i) => { const g = new T.Group(), inner = new T.Group(); things(tools, [o], 77 + i * 13); faces += tools.build(inner); inner.position.set(-o.x, 0, o.z); g.position.set(o.x, 0, -o.z); g.add(inner); field.add(g); o.body = g; });
     field.updateMatrixWorld(true);
     for (const o of field.children) sights.push({ o, edge: new T.Box3().setFromObject(o).max.z, goal: false });
-    mob = createMob(scene, { kinds: run.kinds, fast: run.fast, wild: run.wild, most: feel.most + 3, soft, far: feel.appear * 1.36 });
+    mob = createMob(scene, { kinds: run.kinds, fast: run.fast, wild: run.wild, most: feel.most + 3, soft, far: feel.appear * 1.36, brute: engine ? 1.34 : 0, sign: !car?.kit?.ram });
     mob.size(tall);
   }
   const lean = engine ? 0.2 : rides ? 0.13 : 0;

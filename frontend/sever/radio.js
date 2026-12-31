@@ -1,0 +1,53 @@
+// The little radio at home. Now and then, when nothing else is going on, it crackles, and a voice says that something has happened
+// somewhere: an aeroplane has come down, a camp does not answer. No window, nothing to choose: from then on it is marked on his
+// map for two or three trips, and it really is there. What can happen, and what becomes of the mark, is told by events.js.
+import { more } from "./sound.js";
+import { MOST, announce, voice } from "./events.js";
+import { MOST as FITS } from "./bubble.js";
+
+more(({ tone, hiss, rnd, sfx }) => ({
+  // Static, and behind it somebody who speaks too far away to be understood by his voice alone.
+  ether(t, v) {
+    v *= 0.8;
+    hiss(t, 0.07, 3200, 0.5 * v); hiss(t + 0.05, 3.1, 2400, 0.16 * v, { attack: 0.05, q: 0.6 });
+    for (let i = 0; i < 9; i++) hiss(t + rnd(0, 3), rnd(0.03, 0.09), rnd(1600, 4200), 0.3 * v);
+    for (let i = 0, a = t + 0.35; i < 15; i++) { const l = rnd(0.09, 0.19), f = rnd(105, 175); tone(f, a, l, 0.16 * v, "sawtooth", sfx(), 0.02, rnd(0.8, 1.12)); hiss(a, l, rnd(700, 1500), 0.2 * v, { q: 4, attack: 0.02 }); a += l + (i % 5 === 4 ? rnd(0.12, 0.26) : rnd(0.01, 0.05)); }
+    hiss(t + 3.12, 0.05, 2800, 0.5 * v);
+  },
+}));
+
+// How often there is something on the air when he comes home, how long it has to be quiet for it, and the table it stands on.
+export const OFTEN = 0.5, HUSH = [5, 11], TABLE = { x: 9.3, z: -6.6 };
+// Sentences for the plates over a head: two short ones go on one, long ones one after the other.
+export const plates = (text) => { const list = []; for (const v of text.match(/[^.!?]+[.!?]+/g)?.map((q) => q.trim()) || [text]) { if (list.length && (list.at(-1) + " " + v).length <= FITS) list[list.length - 1] += " " + v; else list.push(v); } return list; };
+
+export function createRadio(g) {
+  const { s } = g, dice = g.dice || Math.random, near = () => Math.hypot(TABLE.x - s.x, TABLE.z - s.z) < 8;
+  // The voice comes from the table when he is near it, else from the small one on his belt.
+  const table = { ...TABLE, l: 0, name: "Рация", k: "radio" }, belt = { get x() { return s.x; }, get z() { return s.z; }, get l() { return s.l || 0; }, name: "Рация", k: "radio" };
+  let hush = null, said = 0;
+  return {
+    // Asked again and again as long as he is at home and nobody wants anything from him. since: for so many seconds. True when it
+    // has just begun to speak.
+    call(since) {
+      const w = s.wild;
+      // Whoever has not been in a wood twice does not know yet what he should do with it. And only once for every time he has been out.
+      if (!w || (w.trips || 0) < 2 || w.air === s.trips) return false;
+      if ((s.signs || []).length >= MOST) return false;
+      if (hush === null) { if (dice() >= OFTEN) { w.air = s.trips; return false; } hush = HUSH[0] + dice() * (HUSH[1] - HUSH[0]); }
+      if (since < hush) return false;
+      hush = null;
+      w.air = s.trips;
+      const sign = announce(s, g.can, dice);
+      if (!sign) return false;
+      const list = plates(voice(sign, s.trips));
+      list[0] = "Кшш... " + list[0];
+      g.play("ether");
+      g.say(near() ? table : belt, list, 3.6);
+      // The first time he says what he makes of it.
+      if (!s.count["once:air"]) { s.count["once:air"] = 1; g.after(list.length * 3600 + 500, () => g.speak("Отмечу на карте. Может, кто-то ещё жив.")); } else if (said++ % 3 === 1) g.after(list.length * 3600 + 500, () => g.speak("Надо бы глянуть, пока другие не нашли."));
+      g.save();
+      return true;
+    },
+  };
+}

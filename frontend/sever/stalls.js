@@ -8,7 +8,8 @@ import { count } from "./inventory.js";
 import { FACES, ball, beast, box, clone, coarsely, cyl, dispose, fuse, human, pose } from "./models.js";
 import { apart } from "./dice.js";
 import { DOG, DWELLERS, STALLS, behind } from "./rooftop.js";
-import { PRINT, TRADERS, deal, dealNo, offers } from "./market.js";
+import { PRINT, TRADERS, deal, dealNo, lackPrints, offers } from "./market.js";
+import { title } from "./prints.js";
 import "./market.css";
 
 const { hypot, sin, cos, atan2, min, max, random, PI } = Math, turned = (a) => atan2(sin(a), cos(a)), ease = (t) => { const v = max(0, min(1, t)); return v * v * (3 - 2 * v); };
@@ -62,8 +63,8 @@ export function createStalls(g) {
   function view({ art, glyph }) {
     const k = open, t = TRADERS[k];
     if (!t) return "";
-    const thing = (i, n, own) => { const p = i === PRINT; return "<span>" + (p ? '<i class="tube8"></i>' : art(i)) + "<b>" + (n > 1 ? "×" + n : "") + "</b><small>" + (p ? "Часть схемы минигана" : ITEMS[i].name) + (own === undefined ? "" : '<em class="' + (own < n ? "few" : "") + '">у вас ' + own + "</em>") + "</small></span>"; };
-    const rows = offers(s, k).map((o, i) => { const no = dealNo(s, o), own = count(s, o.take); return '<li><button data-op="trade:' + i + '" class="' + (no ? "off" : "") + (last === k + i ? " done" : "") + '" aria-label="Отдать: ' + ITEMS[o.take].name + ", " + o.n + ". Получить: " + (o.give === PRINT ? "часть схемы минигана" : ITEMS[o.give].name + ", " + o.m) + (no ? ". " + no : "") + '">' + thing(o.take, o.n, own) + '<u class="arrow8"></u>' + thing(o.give, o.m) + '<s aria-hidden="true">' + (o.left ? "<i></i>".repeat(min(4, o.left)) : "нет") + "</s></button></li>"; }).join("");
+    const thing = (i, n, own) => { const p = i === PRINT; return "<span>" + (p ? '<i class="tube8"></i>' : art(i)) + "<b>" + (n > 1 ? "×" + n : "") + "</b><small>" + (p ? title(lackPrints(s)[0] || "minigun") : ITEMS[i].name) + (own === undefined ? "" : '<em class="' + (own < n ? "few" : "") + '">у вас ' + own + "</em>") + "</small></span>"; };
+    const rows = offers(s, k).map((o, i) => { const no = dealNo(s, o), own = count(s, o.take); return '<li><button data-op="trade:' + i + '" class="' + (no ? "off" : "") + (last === k + i ? " done" : "") + '" aria-label="Отдать: ' + ITEMS[o.take].name + ", " + o.n + ". Получить: " + (o.give === PRINT ? title(lackPrints(s)[0] || "minigun").toLowerCase() : ITEMS[o.give].name + ", " + o.m) + (no ? ". " + no : "") + '">' + thing(o.take, o.n, own) + '<u class="arrow8"></u>' + thing(o.give, o.m) + '<s aria-hidden="true">' + (o.left ? "<i></i>".repeat(min(4, o.left)) : "нет") + "</s></button></li>"; }).join("");
     return '<section class="bazaar ' + k + '"><header>' + face(k) + "<h2>" + t.name + "</h2><span>" + t.trade + '</span></header><p class="heads"><b>Отдаёте</b><b>Получаете</b></p><ul>' + rows + '</ul><p class="note">' + t.note + " К следующей вылазке всё сменится.</p></section>";
   }
   // One tap on a row.

@@ -131,10 +131,10 @@ describe('Sever talks in the game', () => {
     if (g.builder.on) g.builder.close()
     empty()
     if (s.zone) { s.follow = null; g.load(); await go(0) }
-    Object.assign(s, { hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: {}, folk: {}, follow: null, built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }], prints: [], track: 'main', open: {}, cast: { lodge: 'carpenter', adit: 'smelter', cell: 'gunsmith' }, hordes: 0, risen: false })
+    Object.assign(s, { hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: {}, folk: {}, follow: null, built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }], prints: [], track: 'main', open: {}, cast: { trailer9: 'carpenter', wagon10: 'smelter', cell: 'gunsmith' }, hordes: 0, risen: false })
     for (const k of Object.keys(s.count)) if (/^(out|met|way|own|craft|once|part|parts):/.test(k)) delete s.count[k]
     // What he thinks when he has no gun comes on a clock of its own, and would lie among the words that are looked at here.
-    Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'once:zipgun': 1, 'open:chest': 1, 'open:truck': 1, 'call:lodge': 1, 'call:adit': 1, call: 1, 'zone:3': 1 })
+    Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'once:zipgun': 1, 'open:chest': 1, 'open:truck': 1, 'call:trailer9': 1, 'call:wagon10': 1, call: 1, 'zone:3': 1 })
     s.gear = { weapon: inv.make('machete'), gun: null, knife: null, back: { k: 'pack', n: 1 }, quick: null, head: null, body: null, legs: null, feet: null }
     s.bag.fill(null)
     s.bag[0] = inv.make('axe'); s.bag[1] = inv.make('pick'); s.bag[2] = inv.make('crowbar')
@@ -146,9 +146,10 @@ describe('Sever talks in the game', () => {
     windows = []
   })
 
-  for (const [p, k] of [['lodge', 'carpenter'], ['adit', 'gunsmith'], ['cell', 'smelter']]) {
+  for (const [p, k] of [['trailer9', 'carpenter'], ['wagon10', 'gunsmith'], ['cell', 'smelter']]) {
     it('out of the ' + p + ' comes the ' + k + ': a name, a question, and off they go, all within seven seconds and without a window', async () => {
-      s.cast = { lodge: 'carpenter', adit: 'gunsmith', cell: 'smelter' }
+      s.cast = { trailer9: 'carpenter', wagon10: 'gunsmith', cell: 'smelter' }
+      if (p !== 'cell') s.folk = { farmer: { x: -12, z: 12, t: 0 } }
       await free(p)
       const w = PLEA[k], xp = s.xp
       run(0.1)
@@ -158,9 +159,9 @@ describe('Sever talks in the game', () => {
       run(0.1)
       expect([plates(), asked(), g.mate.name]).toEqual([[w.who], '', FOLK[k].name])
       let t = 0.1 + run(5, () => asked())
-      expect([asked(), button('yes').textContent, button('no').textContent, t < 3]).toEqual([w.take, 'Пойдём со мнойE', 'Не сейчасQ', true])
+      expect([asked(), button('yes').textContent, button('no').textContent, t < 3]).toEqual([w.take, '' + (p === 'cell' ? 'Пойдём со мной' : 'Пойдём с нами') + 'E', 'Не сейчасQ', true])
       run(1)
-      expect([f.alert, s.hp, people.line(s, k).text]).toEqual([false, 100, 'Позвать ' + { carpenter: 'плотника', gunsmith: 'оружейника', smelter: 'плавильщика' }[k] + ' в поселение'])
+      expect([f.alert, s.hp, people.line(s, k).text]).toEqual([false, 100, 'Позвать ' + { carpenter: 'плотника', gunsmith: 'оружейника', smelter: 'шахтёра' }[k] + ' в поселение'])
       await sleep(320)
       button('yes').click()
       expect([plates(), s.follow.go]).toEqual([[need(s, k)], 0])
@@ -173,7 +174,7 @@ describe('Sever talks in the game', () => {
   }
 
   it('the first moment counts for nothing, and E is yes, Q is no, but only while the question can be seen', async () => {
-    await free('lodge')
+    await free('trailer9')
     s.gear.gun = inv.make('pistol')
     run(5, () => asked())
     button('yes').click()
@@ -191,7 +192,7 @@ describe('Sever talks in the game', () => {
   })
 
   it('is hidden from seven metres on and as long as somebody attacks, and there again afterwards', async () => {
-    await free('lodge')
+    await free('trailer9')
     run(5, () => asked())
     const m = g.mate, { take } = PLEA.carpenter
     Object.assign(s, { x: m.x, z: m.z + 7.6 })
@@ -221,8 +222,8 @@ describe('Sever talks in the game', () => {
   })
 
   it('no: he goes back to his door and stays, also after a new start, a trip home and a faint', async () => {
-    await free('lodge')
-    const { sill } = place(), door = () => { const h = g.invite.host, [x, z] = g.den.site.way.at(-1); return [h?.k, Math.hypot(h.x - place().x - x, h.z - place().z - z) < 0.4] }
+    await free('trailer9')
+    const { sill } = place(), door = () => { const h = g.invite.host, at = g.den.step1; return [h?.k, Math.hypot(h.x - at.x, h.z - at.z) < 0.4] }
     // In front of the door, a few steps away.
     Object.assign(g.mate, { x: sill.x + 1, z: sill.z + 4 })
     Object.assign(s, { x: sill.x, z: sill.z + 4 })
@@ -233,19 +234,19 @@ describe('Sever talks in the game', () => {
     run(5, empty)
     expect([door(), asked(), g.den.o.empty]).toEqual([['carpenter', true], '', false])
     // The journal knows what is left to do, and every other way is open to the hero.
-    expect(people.lines(s).find((e: any) => e.line === 'lodge')).toMatchObject({ title: 'Егор', text: 'Позвать плотника в поселение', goal: 'lodge:1' })
+    expect(people.lines(s).find((e: any) => e.line === 'trailer9')).toMatchObject({ title: 'Егор', text: 'Позвать плотника в поселение', goal: 'trailer9:9' })
     const again = async () => { before(3); run(0.4, empty); expect([asked(), door()]).toEqual([PLEA.carpenter.again, ['carpenter', true]]) }
     before(13)
     run(0.3, empty)
     await again()
-    // Exactly one of him: nobody stands in the lodge any more.
+    // Exactly one of him: nobody stands in the trailer any more.
     g.load()
     empty()
     await again()
     expect(inv.restore(JSON.stringify(s), null)).toMatchObject({ follow: null, count: { 'out:carpenter': 1, 'met:carpenter': 1 } })
     await go(0)
-    expect(people.signal(s, 'lodge').text).toBe('Позвать плотника в поселение')
-    await go(1)
+    expect(people.signal(s, 'trailer9').text).toBe('Позвать плотника в поселение')
+    await go(9)
     expect(g.world.objects.some((o: any) => o.who && o.open && !o.empty)).toBe(true)
     await again()
     // Beside him the hand button does the same as yes.
@@ -263,7 +264,7 @@ describe('Sever talks in the game', () => {
     expect(text('.dialog p')).toMatch(/Егор отбился и ждёт вас/)
     $('[data-op="choose:0"]').click()
     await until(() => s.zone === 0 && !g.paused)
-    await go(1)
+    await go(9)
     before(3)
     run(0.4, empty)
     expect([asked(), button('yes').textContent]).toEqual([PLEA.carpenter.lost, 'ИдёмE'])
@@ -276,7 +277,7 @@ describe('Sever talks in the game', () => {
     s.built.push({ t: 'saw', x: -9, z: 6, rot: 0 })
     s.gear.gun = inv.make('pistol')
     Object.assign(s.count, { 'met:carpenter': 1, 'way:carpenter': 1, 'out:carpenter': 1 })
-    Object.assign(s, { follow: { k: 'carpenter', hp: 100, left: 0, met: 1, go: 1 }, track: 'lodge', zone: 1, x: 0, z: 0 })
+    Object.assign(s, { follow: { k: 'carpenter', hp: 100, left: 0, met: 1, go: 1 }, track: 'trailer9', zone: 1, x: 0, z: 0 })
     g.load()
     await go(0)
     windows = []
@@ -326,7 +327,7 @@ describe('Sever talks in the game', () => {
   })
 
   it('the mechanic too: he asks where he may sleep, gives away the wrench he has fought with, and says step by step what he needs', async () => {
-    s.cast = { lodge: 'carpenter', adit: 'smelter', cell: 'gunsmith', cab: 'mechanic' }
+    s.cast = { trailer9: 'carpenter', wagon10: 'smelter', cell: 'gunsmith', cab: 'mechanic' }
     s.gear.weapon = inv.make('machete')
     s.built = [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }]
     Object.assign(s.count, { 'met:mechanic': 1, 'way:mechanic': 1, 'out:mechanic': 1 })
@@ -362,22 +363,22 @@ describe('Sever talks in the game', () => {
   })
 
   it('a new trace, news of an older game, a beaten horde and the first gun open no window either', async () => {
-    delete s.count['call:lodge']
-    // Somebody lives here already: before that nobody makes a fire in the wood.
+    delete s.count['call:trailer9']
+    // Somebody lives here already: before that nobody knocks in the wood.
     Object.assign(s, { x: 0, z: 8, folk: { mechanic: { x: -12, z: 12, t: 0 } } })
     quiet()
-    run(4, () => { empty(); return s.count['call:lodge'] })
-    expect([text('#banner'), s.track, g.goal().zone]).toEqual(['Где-то рядом живой человек' + people.WORDS.lodge.call[0], 'lodge', 1])
+    run(4, () => { empty(); return s.count['call:trailer9'] })
+    expect([text('#banner'), s.track, g.goal().zone]).toEqual(['Где-то рядом живой человек' + people.WORDS.trailer9.call[0], 'trailer9', 9])
     await sleep(700)
-    expect(plain(text('#speech'))).toBe(people.WORDS.lodge.call[1])
+    expect(plain(text('#speech'))).toBe(people.WORDS.trailer9.call[1])
     // Whoever is after somebody else's wishes stays with them.
     s.folk = { smelter: { x: -12, z: 12, t: 0 } }
     s.track = 'ore'
-    delete s.count['call:lodge']
+    delete s.count['call:trailer9']
     s.count.called = -1e9
     quiet()
-    run(4, () => { empty(); return s.count['call:lodge'] })
-    expect([s.count['call:lodge'], s.track]).toEqual([1, 'ore'])
+    run(4, () => { empty(); return s.count['call:trailer9'] })
+    expect([s.count['call:trailer9'], s.track]).toEqual([1, 'ore'])
     s.news = { back: true, fog: true, guns: true, points: 3 }
     g.news()
     expect([text('.brought h3'), document.querySelectorAll('.brought li').length, s.news]).toEqual(['Пока вас не было', 3, undefined])

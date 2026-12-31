@@ -106,7 +106,7 @@ describe('a car on paper', () => {
   it('has sounds of its own and takes none away from anybody', () => {
     const read = (f: string) => readFileSync(resolve(process.cwd(), 'sever/' + f)).toString(), names = (text: string) => [...text.matchAll(/^ {2}(\w+)\(t(?:,|\))/gm)].map((m) => m[1]), own = names(read('cars.js'))
     expect(own.length).toBeGreaterThan(5)
-    for (const f of ['sound.js', 'workshop.js', 'saw.js', 'moto.js', 'crowd.js', 'cage.js', 'adit.js', 'lodge.js', 'mine.js']) expect(names(read(f)).filter((k) => own.includes(k)), f).toEqual([])
+    for (const f of ['sound.js', 'workshop.js', 'saw.js', 'moto.js', 'crowd.js', 'cage.js', 'knocker.js', 'mine.js']) expect(names(read(f)).filter((k) => own.includes(k)), f).toEqual([])
   })
   it('is locked or not for good, and whoever burnt out has no seat', () => {
     const zone = 5, list = Array.from({ length: 60 }, (_, i) => ({ id: '0:' + i * 7 + ':3', o: {}, kind: 'sedan' })), locked = list.filter((c) => rules.nature(c, zone).locked)
@@ -226,7 +226,8 @@ describe('«Гром» in the yard', () => {
   it('behind it a short tap opens the boot, and whoever keeps his thumb on the button pushes', () => {
     s.count['open:truck'] = 1
     beside(0, -2.9); run(0.2)
-    expect([g.nearest()?.what, tip()]).toEqual(['boot', 'Нажать: багажник. Держать: толкать'])
+    // Two things in one place: what a tap does, and in small letters what holding does.
+    expect([g.nearest()?.what, tip(), document.querySelector<HTMLElement>('#tip')!.dataset.sub]).toEqual(['boot', 'Багажник', 'держать: толкать'])
     hands(true); run(0.1)
     expect([g.cars.grip, g.panel.mode]).toEqual([null, null])
     g.press(false); run(1.2)
@@ -240,11 +241,15 @@ describe('«Гром» in the yard', () => {
     const far = (c().x - from.x) * way.x + (c().z - from.z) * way.z
     g.press(false); g.stick(0, 0); run(1)
     expect([far > 0.3, g.cars.grip, g.panel.mode]).toEqual([true, null, null])
-    // A thumb that comes with the stick already pulled is a tap as well, as long as it is short.
+    // Whoever pulls the stick while his thumb is on the button does not want its boot: it moves at once.
     beside(0, -2.9); run(0.2)
-    pull(way.x, way.z); hands(true); run(0.08); g.press(false); g.stick(0, 0); run(1.2)
-    expect(g.panel.mode).toBe('store')
-    g.panel.close()
+    const next = { x: c().x, z: c().z }
+    hands(true); run(0.03); pull(way.x, way.z); run(0.12)
+    expect(g.cars.grip?.c).toBe(c())
+    run(0.9)
+    expect((c().x - next.x) * way.x + (c().z - next.z) * way.z).toBeGreaterThan(0.1)
+    g.press(false); g.stick(0, 0); run(1)
+    expect([g.cars.grip, g.panel.mode]).toEqual([null, null])
   })
   it('opens its boot: the lid goes up, the window comes, and it counts for the first task', () => {
     beside(0, -2.9); run(0.2)
@@ -466,7 +471,8 @@ describe('the cars of the big places', () => {
     g.load(true); empty()
     const q = g.cars.list.find((v: any) => v.kind === 'sedan' && !v.is.burnt && v.find && !v.find.R), { m } = q
     beside(0, -m.hd - 0.45, q); run(0.3)
-    expect([g.nearest()?.what, tip()]).toEqual(['boot', 'Нажать: багажник. Держать: толкать'])
+    // Two things in one place: what a tap does, and in small letters what holding does.
+    expect([g.nearest()?.what, tip(), document.querySelector<HTMLElement>('#tip')!.dataset.sub]).toEqual(['boot', 'Багажник', 'держать: толкать'])
     hands(true); g.press(false); run(1.2)
     expect(q.find.seen).toBe(true)
     if (g.panel.mode) g.panel.close()
