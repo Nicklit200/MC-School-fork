@@ -241,12 +241,13 @@ describe('Sever rescue in the game', () => {
       const [px, py] = $('#waypoint').style.transform.match(/-?[\d.]+(?=px)/g)!.map(Number), right = dx * Math.cos(YAW) - dz * Math.sin(YAW), down = dx * Math.sin(YAW) + dz * Math.cos(YAW)
       if (Math.abs(right) > 8) expect(Math.sign(px - innerWidth / 2), p + ' right ' + right.toFixed(0)).toBe(Math.sign(right))
       if (Math.abs(down) > 8) expect(Math.sign(py - innerHeight / 2), p + ' down ' + down.toFixed(0)).toBe(Math.sign(down))
-      // One stand after the other, each of them bigger, and none of them comes before the one before is over.
+      // One stand after the other, each of them bigger. On a short way the last one comes while somebody of the one before is still
+      // there: only where the new ones begin counts, far enough from both of them.
       const came: number[] = []
       let wave = 0
       if (room) g.setAuto(true)
       expect(together(room ? 170 : 110, () => {
-        if (s.follow.wave !== wave) { wave = s.follow.wave; came.push(s.follow.left); for (const f of stands()) { expect(far(f, s)).toBeGreaterThan(7); expect(far(f, m())).toBeGreaterThan(6) } }
+        if (s.follow.wave !== wave) { wave = s.follow.wave; came.push(s.follow.left); for (const f of stands()) if (String(f.id).startsWith('stand' + wave + '.')) { expect(far(f, s)).toBeGreaterThan(7); expect(far(f, m())).toBeGreaterThan(6) } }
         return g.ally.free
       }), 'they get through').toBe(true)
       if (room) g.setAuto(false)
