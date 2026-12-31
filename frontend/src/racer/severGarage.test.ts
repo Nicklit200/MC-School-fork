@@ -232,7 +232,7 @@ describe('Sever garage in the game', () => {
     op('part:tyre').click()
     expect(text('.plan .where')).toBe('Мотоколесо: Дубовый лес')
     op('part:battery').click()
-    expect(text('.plan .where')).toBe('Аккумулятор: уже на складе')
+    expect(text('.plan .where')).toBe('Аккумулятор: лежит дома')
     // He puts it together in its own picture, part by part, so nothing here has to be complete.
     expect([text('.plan .warn'), op('make'), op('rig:moto').disabled]).toEqual([undefined, null, false])
     op('recipe:grom').click()

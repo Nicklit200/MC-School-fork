@@ -147,7 +147,8 @@ describe('Sever parts of the bicycle', () => {
     expect(cycle.chance(s, box(), luck)).toBeNull()
     s.rests = {}
     s.cycle.dry = 14
-    // He has taken two: a card, and on this trip there is no other one for him.
+    // Of the frame he has been told already. Now he has taken two wheels: a card, and on this trip there is no other part for him.
+    s.cycle.had.bikeframe = 1
     s.bag[0] = { k: 'wheel', n: 2 }
     expect(cycle.news(s)).toEqual({ k: 'wheel', n: 2, sum: 3, all: false })
     expect([s.cycle.dry, cycle.news(s), cycle.lack(s), cycle.chance(s, box(), luck)]).toEqual([0, null, ['chain', 'bikebar', 'bikeseat'], null])
@@ -369,8 +370,8 @@ describe('Sever bicycle in the game', () => {
 
   it('leads the story to the bicycle first: its stand, the frame, what he finds, and then the rest', () => {
     const mark = () => { const m = g.goal(); return [m.zone, m.at?.t, m.k, m.tip].filter((v) => v !== undefined) }, sorted = () => Object.assign(s.chest, { 0: null, 1: null, 2: null, 3: null, 4: null })
-    // The boss waits in the depot, and Семён too. Without a bench there is no stand yet: first what that one is made of.
-    expect(mark()[0]).toBe(1)
+    // The boss waits in the depot, and Семён too. Without a bench there is no stand yet: first the wood for that one.
+    expect(mark()).toEqual(['log'])
     s.built.push({ ...BENCH })
     g.world.add('bench', -14, -14, 0, { built: s.built[0] })
     g.changed()
@@ -457,7 +458,7 @@ describe('Sever bicycle in the game', () => {
     g.use(o)
     // He crouches at it for two or three seconds, and nothing opens.
     run(1.2)
-    expect([$('#tip').textContent, g.panel.mode, o.empty]).toEqual(['Обыскиваю велосипед', null, false])
+    expect([$('#tip').textContent, g.panel.mode, !!o.empty]).toEqual(['Обыскиваю велосипед', null, false])
     run(1.4)
     const k = cycle.PARTS.find((v: string) => of(s.bag, v))!
     expect([!!k, o.empty, s.cycle.wrecks[0].got, g.panel.mode, floats()]).toEqual([true, true, k, null, ['+1 ' + ITEMS[k].name]])

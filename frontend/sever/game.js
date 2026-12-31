@@ -2338,7 +2338,7 @@ function advanceAuto() {
   const free = (list, k) => list.some((o) => !o || (o.k === k && o.n < ITEMS[k].max)), fits = (k) => free(s.bag.slice(0, inv()), k) || (knows(s) && free(s.chest, k));
   let best = null, bd = 17;
   for (const o of around(14)) {
-    if (o.skip > clock || o.empty || circuit.mined(o) || (o.l || 0) !== (s.l || 0) || !(o.node || o.loot || o.t === "corpse" || (o.t === "find" && !o.lock)) || (o.node?.tool && !findTool(s, o.node.tool)) || (o.node?.gives && !fits(o.node.gives[0]))) continue;
+    if (o.skip > clock || o.empty || circuit.mined(o) || (o.l || 0) !== (s.l || 0) || !(o.node || o.loot || o.t === "corpse" || o.t === "wreck" || (o.t === "find" && !o.lock)) || (o.node?.tool && !findTool(s, o.node.tool)) || (o.node?.gives && !fits(o.node.gives[0]))) continue;
     if (Math.max(Math.abs(o.x), Math.abs(o.z)) > world.edge - 0.6) continue;
     const d = dist(o) - (wanted.includes(o.t) ? 6 : 0) + (foes.some((e) => !e.spec.timid && !e.sleep && dist(e, o) < 5) ? 9 : 0) + (o.node?.tool ? 2 : 0);
     if (d < bd) { bd = d; best = o; }
@@ -2872,16 +2872,16 @@ function toBike(why) {
   return toRig("bike");
 }
 // To the stand as soon as he has something for it, else to what is still missing: first what has to be found, then everything else.
+// What he has found goes on piece by piece. For nuts, tape and iron he does not walk to and fro, they wait until all of them are there.
 function toRig(k) {
-  const { at, rare } = rig.RIG[k], home = { ...s, zone: 0, wave: 0 }, can = rig.ready(home, k), miss = rig.missing(s, k).map(([p]) => p);
+  const { at, rare } = rig.RIG[k], home = { ...s, zone: 0, wave: 0 }, can = rig.ready(home, k).filter((p) => rare.includes(p) || rig.have(s, k, p) >= rig.rest(s, k)[p]), miss = rig.missing(s, k).map(([p]) => p);
   if (!rig.stands(home, k)) return want(at, true);
-  // Out there only a rare thing in his hands sends him home.
-  if (can.length && (!s.zone || can.some((p) => rare.includes(p)))) return s.zone ? { zone: 0, tip: "Есть деталь, несите её домой" } : { at: world.objects.find((o) => o.t === "rig" && o.k === k), tip: rig.label(s, k) + ": " + rig.progress(s, k) };
+  // Out there only a rare thing in his backpack sends him home.
+  if (s.zone ? can.some((p) => rare.includes(p) && s.bag.some((o) => o?.k === p)) : can.length) return s.zone ? { zone: 0, tip: "Есть деталь, несите её домой" } : { at: world.objects.find((o) => o.t === "rig" && o.k === k), tip: rig.label(s, k) + ": " + rig.progress(s, k) };
   const p = (k === "moto" && nextPart(s)) || miss.find((q) => rare.includes(q));
   if (LIE[p]) return toPart(p);
   const w = p ? { src: sourceOf(p), k: p } : want(k, true), to = w.src === undefined ? w : spot(...w.src.split(":"));
-  // The old bicycles of this trip are all searched: in another wood there are others.
-  return { ...to, tip: to.tip || (to.at?.t === "wreck" ? (to.at.fill.frame ? "Рама рядом, в траве" : "Рядом старый велосипед, обыщите его") : p && s.zone && !to.zone && !to.at ? "Здесь всё обыскано. В другой раз повезёт" : ITEMS[w.k] ? rig.whence(k, w.k) : "") };
+  return { ...to, tip: to.tip || (to.at?.t === "wreck" ? (to.at.fill.frame ? "Рама рядом, в траве" : "Рядом старый велосипед, обыщите его") : ITEMS[w.k] ? rig.whence(k, w.k) : "") };
 }
 // With nothing to shoot: first the home made gun, or what is still missing for it. Nothing as long as he has a gun.
 function unarmed() {

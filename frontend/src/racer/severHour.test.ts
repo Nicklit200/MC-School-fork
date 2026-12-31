@@ -114,8 +114,8 @@ describe('Sever first hour', () => {
           if (left <= 0) continue
           if (a === 'own') { lay({ [k]: left }); continue }
           if (a === 'get') { lay({ [k]: left }); g.event(t.key, left); continue }
-          // Of the bicycle he brings what has to be found, and for everything he can make himself what that takes.
-          if (t.key === 'build:bike') { for (const [p, n] of rig.missing(s, k)) lay(RECIPES[p] ? stock.lacking(s, stock.times(RECIPES[p].cost, n)) : { [p]: n }); continue }
+          // For the bicycle he brings everything raw that is not on its stand yet, and for what he makes himself what that takes.
+          if (t.key === 'build:bike') { lay(stock.lacking(s, rig.rest(s, k))); continue }
           const own = a === 'build' && aimOf(s, t.goal)
           if (own) { lay(stock.lacking(s, nextOf(s, own.id).cost)); continue }
           const r = RECIPES[k] || BUILDS[k]
