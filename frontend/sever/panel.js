@@ -373,6 +373,8 @@ export function createPanel(g) {
     if (id === "look") look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: "Выживший", ...s.look };
     root.hidden = false;
     render();
+    // It takes a moment to knead the land: the finger that opened the map may still be on the glass after that.
+    if (id === "map") since = performance.now();
   }
   // The land goes away with the window. While he packs it stays: he may come back to it.
   const unfold = () => { if (mode !== "map" && mode !== "packing") chartview?.close(); document.body.classList.toggle("mapping", mode === "map"); };

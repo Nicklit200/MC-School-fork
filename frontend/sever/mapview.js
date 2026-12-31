@@ -20,7 +20,7 @@ const AFAR = { 0: 0.6, 3: -6 };
 const WIDE = { 0: 5, 3: 7, 4: 8, 5: 8, 6: 6, 7: 5, 8: 9, far: 9 };
 
 export function createMapView({ renderer: R, soil, shadow, chart, size = () => [innerWidth, innerHeight], calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches }) {
-  let stage = null, host = null, layer = null, pins = [], rings = [], eye = { x: 0, z: 0, px: NEAR }, goal = null, run = null, still = 0, drawn = "", full = null, tapped = null, moved = false, last = "";
+  let stage = null, host = null, layer = null, pins = [], rings = [], eye = { x: 0, z: 0, px: NEAR }, goal = null, run = null, still = 0, drawn = "", full = null, tapped = null, moved = false, last = "", born = 0;
   const fingers = new Map(), v = new T.Vector3();
   const near = () => { const [, h] = size(); return hold((NEAR * h) / HIGH, 10, 20); };
   // What the card leaves free of the screen: left, top, right, bottom.
@@ -185,8 +185,8 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
       const [x, y] = at(e);
       if (!moved) {
         tapped = [x, y];
-        // While another finger rests on the glass the browser makes no click.
-        if (e.type === "pointerup" && !e.isPrimary && e.pointerType !== "mouse") f.on?.click();
+        // While another finger rests on the glass the browser makes no click. What came down before he could see the map is no tap.
+        if (e.type === "pointerup" && !e.isPrimary && e.pointerType !== "mouse" && performance.now() - born > 400) f.on?.click();
         return;
       }
       if (fingers.size) return;
@@ -265,6 +265,7 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
         eye = { x: 0, z: 0, px: near() };
         aim();
         this.fresh = true;
+        born = performance.now();
       }
       attach(root);
       if (!this.fresh) return;
