@@ -256,10 +256,10 @@ describe('Sever parts of the motorcycle', () => {
     expect(wheels.says(game(), 'frame', true)).toMatch(/Соберу в гараже/)
   })
 
-  it('lie there by luck and one at a time, as long as he has none, never twice, and can come back when one got lost', () => {
-    const s = game(), lies = (v: any, k: string) => wheels.lies({ ...v, zone: wheels.LIE[k].zone, luck: { big: k } }, k)
-    // Without that luck, and in every other place, there is nothing.
-    expect(wheels.SET.map((k: string) => wheels.lies({ ...s, zone: wheels.LIE[k].zone, luck: { big: '' } }, k) || wheels.lies({ ...s, zone: 1, luck: { big: k } }, k))).toEqual([false, false, false, false])
+  it('lie there by luck, as long as he has none, never twice, and can come back when one got lost', () => {
+    // Out on an outing on which this one lies in its place, see lucky().
+    const s = game(), trip = (k: string) => { let n = 1; while (!wheels.lucky({ trips: n }, k)) n++; return n }, lies = (v: any, k: string) => wheels.lies({ ...v, trips: trip(k) }, k)
+    expect([...Array(400)].filter((_, n) => wheels.SET.some((k: string) => wheels.lies({ ...s, trips: n }, k))).length).toBeLessThan(140)
     expect(wheels.SET.map((k: string) => lies(s, k))).toEqual([true, true, true, true])
     s.bag[0] = { k: 'frame', n: 1 }; s.bag[1] = { k: 'tyre', n: 1 }
     expect(wheels.SET.map((k: string) => lies(s, k))).toEqual([false, true, true, true])
@@ -296,10 +296,9 @@ describe('Sever parts of the motorcycle', () => {
     expect(wheels.found(again(had))).toBe(null)
   })
 
-  it('are no way of the mechanic any more: he sends nobody out for one, only what lies right there is next', () => {
+  it('are no way of the mechanic any more: he sends nobody out for one', () => {
     const s = game({ roads: freed('bor', 'quarry'), folk: { mechanic: { x: 1, z: 1, t: 0 } }, built: [bike(), { t: 'garage', x: 0, z: 0, rot: 0, grade: 1 }] })
     expect([wheels.next(s), line(s, 'mechanic').goal]).toEqual([null, 'build:moto'])
-    expect(wheels.next({ ...s, zone: 10, luck: { big: 'block' } })).toBe('block')
     s.bag[0] = { k: 'frame', n: 1 }; s.bag[1] = { k: 'gastank', n: 1 }; s.bag[2] = { k: 'tyre', n: 2 }; s.bag[3] = { k: 'block', n: 1 }
     expect(line(s, 'mechanic')).toMatchObject({ id: 'moto', goal: 'build:moto' })
     s.built.push(moto())
@@ -411,17 +410,17 @@ describe('Sever motorcycle in the world', () => {
   it('waits at the border with its own box, and the wreck in the depot loses its tank', () => {
     const s = game({ built: [bike(), moto()], cycle: { ...inv.fresh().cycle, out: 'moto', tank: 2 } }), one = world(s, 3)
     expect([one.at('moto').length, one.at('bike').length, one.at('moto')[0].store.t]).toEqual([1, 0, 'moto'])
-    // By luck: as good as always the wreck has been taken apart long ago, and nobody stands around it.
-    const luck = { seed: 7, not: [], last: [], sum: {}, t: 0, gifts: [], big: 'gastank' }
-    const bare = world(game({ built: [bike()] }), 3)
-    expect([bare.at('oldmoto')[0].empty, bare.w.spawns.filter((f: any) => f.guard && Math.hypot(f.x - bare.at('oldmoto')[0].x, f.z - bare.at('oldmoto')[0].z) < 4).length]).toEqual([true, 0])
-    const alone = world(game({ built: [bike()], luck }), 3), [wreck] = alone.at('oldmoto')
+    // As good as always it has been taken apart long ago, and nobody stands around it. Now and then he is lucky.
+    let trips = 1; while (!wheels.lucky({ trips }, 'gastank')) trips++
+    const bare = world(game({ built: [bike()], trips: trips - 1 }), 3), [old] = bare.at('oldmoto')
+    expect([old.empty, bare.w.spawns.filter((f: any) => f.guard && Math.hypot(f.x - old.x, f.z - old.z) < 4).length]).toEqual([true, 0])
+    const alone = world(game({ built: [bike()], trips }), 3), [wreck] = alone.at('oldmoto')
     expect([wreck.piece, wreck.empty]).toEqual(['gastank', false])
     // As long as nobody has asked for the tank only two walk about there. Then a strong group, and it is gone with the tank.
     const near = (w: any) => w.spawns.filter((f: any) => f.guard && Math.hypot(f.x - wreck.x, f.z - wreck.z) < 4).map((f: any) => f.kind)
     expect(near(alone.w)).toEqual(['walker', 'walker'])
-    expect(near(world(game({ built: [bike()], luck, folk: { mechanic: { x: 0, z: 0, t: 0 } } }), 3).w).sort()).toEqual(['heavy', 'heavy', 'runner', 'runner', 'walker', 'walker'])
-    const has = game({ built: [bike()], luck })
+    expect(near(world(game({ built: [bike()], trips, folk: { mechanic: { x: 0, z: 0, t: 0 } } }), 3).w).sort()).toEqual(['heavy', 'heavy', 'runner', 'runner', 'walker', 'walker'])
+    const has = game({ built: [bike()], trips })
     has.bag[0] = { k: 'gastank', n: 1 }
     // And where the motorcycle stands already nobody has to look for anything.
     for (const w of [one, world(has, 3)]) expect([w.at('oldmoto')[0].empty, near(w.w)]).toEqual([true, []])
@@ -537,15 +536,13 @@ describe('Sever motorcycle in the game', () => {
     s.built.splice(1, 1)
     s.cycle.parts = {}
     g.changed()
-    // Nobody is sent out for one of the big parts. Today he is lucky.
+    // Nobody is sent out for one of the big parts. On this outing he is lucky.
     expect(g.errand().goal).not.toMatch(/^part:/)
     s.bag[0] = { k: 'frame', n: 1 }
     g.changed()
-    let luck: any = s.luck
-    Object.defineProperty(s, 'luck', { configurable: true, enumerable: true, get: () => luck, set(v) { luck = { ...v, big: 'gastank' } } })
+    while (!wheels.lucky({ trips: s.trips + 1 }, 'gastank')) s.trips++
     await travel(3)
-    const wreck = g.world.objects.find((o: any) => o.piece)
-    Object.defineProperty(s, 'luck', { configurable: true, enumerable: true, writable: true, value: luck })
+    const wreck = g.world.objects.find((o: any) => o.piece && !o.empty)
     expect(wreck.t).toBe('oldmoto')
     Object.assign(s, { x: wreck.x + 1.3, z: wreck.z + 0.3 })
     run(0.2)

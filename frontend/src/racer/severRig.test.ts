@@ -131,9 +131,11 @@ describe('Sever rig, the rules', () => {
     // @ts-ignore: plain JS game module
     const wheels = await import('../../sever/wheels.js')
     const s = game({ built: [{ t: 'garage', x: 0, z: 0, rot: 0 }], rig: { moto: { frame: 1, tyre: 1 } } })
-    expect([wheels.lies(s, 'frame'), wheels.lies(s, 'tyre'), wheels.lies(s, 'block'), wheels.got(s)]).toEqual([false, true, true, 2])
+    // On an outing on which it lies in its place at all, that is luck now.
+    const lies = (k: string) => { let trips = 1; while (!wheels.lucky({ trips }, k)) trips++; return wheels.lies({ ...s, trips }, k) }
+    expect([lies('frame'), lies('tyre'), lies('block'), wheels.got(s)]).toEqual([false, true, true, 2])
     s.bag[0] = { k: 'tyre', n: 1 }
-    expect([wheels.lies(s, 'tyre'), wheels.got(s), wheels.next(s)]).toEqual([false, 3, 'gastank'])
+    expect([lies('tyre'), wheels.got(s)]).toEqual([false, 3])
   })
 
   it('puts the parts of the car into the car, all four wheels at once, and says in few words what is in the way', () => {

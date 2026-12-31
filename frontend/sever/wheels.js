@@ -4,6 +4,7 @@
 // pictures in moto.js.
 import { BUILDS, FROM, ITEMS } from "./data.js";
 import { moto, own } from "./cycle.js";
+import { hash, random } from "./loot.js";
 import { on } from "./rig.js";
 
 // In the order in which the places open one after the other. bar: it lies behind a gate that takes the crowbar.
@@ -27,14 +28,15 @@ export const due = (k) => LIE[k]?.car || BUILDS.moto.cost[k];
 export const kept = (s, k) => own(s, k) + (LIE[k]?.car || moto(s) ? 0 : on(s, "moto", k));
 // He may have left it in a cupboard far away, or in a box of the yard.
 const put = (s, k) => Object.values(s.places || {}).some((p) => Object.values(p?.loot || {}).some((v) => v?.s?.some?.((o) => o?.[0] === k))) || Object.values(s.rests || {}).some((l) => l?.some?.((o) => o?.k === k));
-export const could = (s, k) => (LIE[k].car ? !s.grom?.on?.[k] : !moto(s)) && kept(s, k) < due(k) && !put(s, k);
-// Motorcycle and car grow out of small parts, see nodes.js. One of these in one piece is a stroke of luck now: about one outing in
-// fifteen has one, see turn() in haul.js, and it lies at the spot that has always been its own in that place.
-export const SPOTS_OF = { 2: ["bigwheel"], 3: ["gastank", "v8"], 4: ["frame", "radiator"], 5: ["gearbox", "block"], 6: ["pump", "tyre"], 9: ["frame", "tyre"], 10: ["block", "bigwheel"], 11: ["pump"] };
-export const lies = (s, k) => s.luck?.big === k && !!SPOTS_OF[s.zone]?.includes(k) && could(s, k);
+// Motorcycle and car grow out of small parts, see nodes.js. One of these in one piece is a stroke of luck: about one outing in fifteen has
+// one, and it lies at the spot that has always been its own.
+// The number of the outing settles it, so neither a new start of the page nor going in and out of a door changes anything.
+export const LUCK = 0.06;
+export const lucky = (s, k) => random(hash(["big", k, s.trips || 0].join()))() < LUCK;
+export const lies = (s, k) => lucky(s, k) && (LIE[k].car ? !s.grom?.on?.[k] : !moto(s)) && kept(s, k) < due(k) && !put(s, k);
 // So many of the five he has, and the one that lies right here. Nobody is sent out for one of them any more.
 export const got = (s) => SET.reduce((a, k) => a + Math.min(due(k), kept(s, k)), 0);
-export const next = (s) => SET.find((k) => lies(s, k)) || null;
+export const next = (s) => SET.find((k) => LIE[k].zone === s.zone && lies(s, k)) || null;
 // The one that lies in this place, for the map.
 export const partIn = (s, zone) => SET.find((k) => LIE[k].zone === zone && lies(s, k)) || null;
 export const where = (k) => ITEMS[k].name + ": " + FROM[k];

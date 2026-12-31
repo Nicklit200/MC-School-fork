@@ -18,7 +18,7 @@ import { SMALL, total } from '../../sever/nodes.js'
 // @ts-ignore: plain JS game module
 import { farOf } from '../../sever/cycle.js'
 // @ts-ignore: plain JS game module
-import { LIE, SPOTS_OF, lies, next } from '../../sever/wheels.js'
+import { LIE, lies, lucky } from '../../sever/wheels.js'
 // @ts-ignore: plain JS game module
 import { LANDS, setOut } from '../../sever/wild.js'
 // @ts-ignore: plain JS game module
@@ -45,6 +45,8 @@ function leave(s: any, zone: number, r: () => number) {
   s.trips++; s.time += 1900; s.zone = zone; s.bound = spotsOf(zone)[0]?.id
   setOut(s, zone, r); regrow(s, zone)
 }
+// An outing on which this big part lies in its place.
+const trip = (k: string) => { let n = 1; while (!lucky({ trips: n }, k)) n++; return n }
 const boxes = (zone: number) => (zone === 3 ? [4, 4] : [PLACES[zone].n || LANDS[zone].crates, 0])
 const sums = (lists: any[][]) => { const n: Record<string, number> = {}; for (const o of lists.flat()) if (o) n[o.k] = (n[o.k] || 0) + o.n; return n }
 const all = (h: any) => [...h.boxes.map((b: any) => b.list), ...h.reds]
@@ -175,13 +177,12 @@ describe('Sever: what an outing brings', () => {
       expect(look(world(again))).toEqual(before)
     }
     // A game that knows nothing of it, and one that says nonsense about it.
-    for (const luck of [undefined, null, 7, 'x', {}, { seed: -4 }, { seed: 5, not: 'all', last: [1, 'spring'], sum: 3, gifts: {}, big: 'v8', t: 'now' }] as any[]) {
+    for (const luck of [undefined, null, 7, 'x', {}, { seed: -4 }, { seed: 5, not: 'all', last: [1, 'spring'], sum: 3, gifts: {}, t: 'now' }] as any[]) {
       const s = game(); s.zone = 2; s.wild = { zone: 2, spot: spotsOf(2)[0].id, seed: 77, ground: 'pit', sky: 'day', event: null, trips: 3 }; s.luck = luck
       const back = restore(JSON.stringify(s)), w = world(back)
       expect(luckOf(back).seed).toBeGreaterThan(0)
       expect(w.objects.filter((o: any) => o.box).length).toBe(4)
       expect(Array.isArray(back.luck.not) && Array.isArray(back.luck.last) && Array.isArray(back.luck.gifts)).toBe(true)
-      expect(back.luck.big).toBe('')
     }
     // What he has left in a box he has looked into is still there.
     const s = game(); leave(s, 1, dice(3)); const box = world(s).objects.find((o: any) => o.box); s.rests[box.id] = [{ k: 'gasket', n: 7 }, null]
@@ -233,18 +234,20 @@ describe('Sever: the boxes in the big places', () => {
 
 describe('Sever: the big parts are luck now', () => {
   it('lie somewhere about once in fifteen outings, and no task asks for one', () => {
-    let n = 0, sum = 0
-    for (const z of ALL) { const s = game(), r = dice(z * 9 + 4); for (let i = 0; i < 400; i++) { leave(s, z, r); sum++; const own = Object.keys(LIE).filter((k) => lies(s, k)); expect(own.length).toBeLessThanOrEqual(1); if (own.length) { n++; expect(SPOTS_OF[z]).toContain(own[0]) } else expect(next(s)).toBeNull() } }
-    expect(sum / n).toBeGreaterThan(11); expect(sum / n).toBeLessThan(20)
+    // What has a spot in which place, see layout.js, world.js and the plans of farm, town and hospital.
+    const spots: Record<number, string[]> = { 2: ['bigwheel'], 3: ['gastank', 'v8'], 4: ['frame', 'radiator'], 5: ['gearbox', 'block'], 6: ['pump', 'tyre'], 9: ['frame', 'tyre'], 10: ['block', 'bigwheel'], 11: ['pump'] }
+    let n = 0
+    for (const z of ALL) for (let i = 0; i < 400; i++) if ((spots[z] || []).some((k) => lies({ ...fresh(), zone: z, trips: i }, k))) n++
+    expect(ALL.length * 400 / n).toBeGreaterThan(11); expect(ALL.length * 400 / n).toBeLessThan(21)
   })
   it('lies at its old spot then, and nowhere in all other outings', () => {
     for (const [z, k] of [[3, 'v8'], [3, 'gastank'], [9, 'frame'], [10, 'block'], [4, 'radiator'], [5, 'gearbox']] as [number, string][]) {
       const s = game(); leave(s, z, dice(8))
       const there = (w: any) => [...w.objects, ...(w.place?.finds || [])].filter((o: any) => o.piece && (o.find ? w.place.fill(o).some(Boolean) : !o.empty)).map((o: any) => o.piece)
-      s.luck.big = ''; expect(there(world(s)), k).toEqual([])
-      s.luck.big = k; expect(there(world(s)), k).toEqual([k])
+      s.trips = 0; while (Object.keys(LIE).some((q) => lucky(s, q))) s.trips++; expect(there(world(s)), k).toEqual([])
+      s.trips = trip(k); expect(there(world(s)), k).toContain(k)
       // He has it: then it lies nowhere any more.
-      s.chest[0] = { k, n: LIE[k].car || 1 }; if (k !== 'tyre') expect(there(world(s)), k).toEqual([])
+      s.chest[0] = { k, n: LIE[k].car || 1 }; if (k !== 'tyre') expect(there(world(s)), k).not.toContain(k)
     }
   })
 })

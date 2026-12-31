@@ -9,12 +9,11 @@ import { SPECIAL, hash, random } from "./loot.js";
 import { usesOf } from "./nodes.js";
 import { RIG, whole as stands } from "./rig.js";
 import { lockOf } from "./roads.js";
-import { SPOTS_OF, could } from "./wheels.js";
+import { LIE } from "./wheels.js";
 
 const special = (k) => SPECIAL.includes(k);
-// How likely something is that he brought home last time, and how seldom one of the big parts lies whole and in one piece where it has
-// a spot: over all places that is about one outing in fifteen.
-export const AGAIN = 0.3, LUCKY = 1 / 9;
+// How likely something is that he brought home last time.
+export const AGAIN = 0.3;
 const whole = (v, top) => Math.min(top, Math.max(0, Math.floor(+v) || 0)), some = (r, [k, a, b]) => ({ k, n: a + Math.floor(r() * (b - a + 1)) });
 const sum = (o) => Object.values(o).reduce((a, n) => a + n, 0);
 // One of them by weight: [thing, least, most, weight].
@@ -24,7 +23,7 @@ const mix = (list, r) => { const a = [...list]; for (let i = a.length - 1; i > 0
 // ---------- he sets out ----------
 // s.luck: seed: the number everything follows from, not: the special things that do not lie there this time, last: what he brought
 // home from the outing before, sum: how many of each he had found in his life when he left, t: when he came to this place, gifts: the
-// last surprises, big: the big part that lies there, home: he has been at home since.
+// last surprises, home: he has been at home since.
 const sums = (s) => Object.fromEntries(SPECIAL.map((k) => [k, s.count?.["get:" + k] || 0]));
 const brought = (s, L) => SPECIAL.filter((k) => (s.count?.["get:" + k] || 0) > (L.sum?.[k] ?? 1e9));
 // The story asks for them, so they lie there until he has them.
@@ -32,22 +31,21 @@ const must = (s, k) => k === "chip" && !s.count?.["build:radio"];
 // He comes to a place. Between two places without his own door in between it is still the same outing. Called by setOut() in wild.js.
 export function turn(s, zone, dice = Math.random) {
   const old = s.luck && typeof s.luck === "object" ? s.luck : {};
-  if (!zone) return void (s.luck = { ...old, last: old.home ? old.last || [] : brought(s, old), home: 1, big: "" });
+  if (!zone) return void (s.luck = { ...old, last: old.home ? old.last || [] : brought(s, old), home: 1 });
   const fresh = !old.seed || !!old.home, last = (fresh ? old.last : null) || [], seed = 1 + Math.floor(dice() * 2147483000), r = random(seed ^ 0x2f6b);
   const not = SPECIAL.filter((k) => !must(s, k) && (last.includes(k) ? r() >= AGAIN : !fresh && (old.not?.includes(k) || brought(s, old).includes(k))));
-  const lie = (SPOTS_OF[zone] || []).filter((k) => could(s, k)), big = r() < LUCKY && lie.length ? lie[Math.floor(r() * lie.length)] : "";
-  s.luck = { seed, not, last, sum: fresh ? sums(s) : old.sum || sums(s), t: s.time || 0, gifts: old.gifts || [], big };
+  s.luck = { seed, not, last, sum: fresh ? sums(s) : old.sum || sums(s), t: s.time || 0, gifts: old.gifts || [] };
 }
 // Games from before do not know it: then it follows from what they do know, so that it stays the same until he leaves.
 export function luckOf(s) {
-  if (!s.luck?.seed) s.luck = { seed: 1 + (hash([s.zone, s.trips, s.xp].join()) % 2147483000), not: [], last: [], sum: sums(s), t: s.time || 0, gifts: [], big: "", ...(s.zone ? {} : { home: 1 }) };
+  if (!s.luck?.seed) s.luck = { seed: 1 + (hash([s.zone, s.trips, s.xp].join()) % 2147483000), not: [], last: [], sum: sums(s), t: s.time || 0, gifts: [], ...(s.zone ? {} : { home: 1 }) };
   return s.luck;
 }
 // Whatever a game says about it, only what makes sense is used.
 export function settleLuck(s) {
   const v = s.luck, kinds = (l) => (Array.isArray(l) ? l.filter(special) : []);
   if (!v || typeof v !== "object" || !(whole(v.seed, 2147483647) > 0)) { delete s.luck; return s; }
-  s.luck = { seed: whole(v.seed, 2147483647), not: kinds(v.not), last: kinds(v.last), sum: v.sum && typeof v.sum === "object" ? Object.fromEntries(SPECIAL.map((k) => [k, whole(v.sum[k], 1e6)])) : sums(s), t: Number.isFinite(v.t) ? v.t : s.time || 0, gifts: (Array.isArray(v.gifts) ? v.gifts : []).filter((k) => ITEMS[k]).slice(-3), big: SPOTS_OF[s.zone]?.includes(v.big) ? v.big : "", ...(v.home ? { home: 1 } : {}) };
+  s.luck = { seed: whole(v.seed, 2147483647), not: kinds(v.not), last: kinds(v.last), sum: v.sum && typeof v.sum === "object" ? Object.fromEntries(SPECIAL.map((k) => [k, whole(v.sum[k], 1e6)])) : sums(s), t: Number.isFinite(v.t) ? v.t : s.time || 0, gifts: (Array.isArray(v.gifts) ? v.gifts : []).filter((k) => ITEMS[k]).slice(-3), ...(v.home ? { home: 1 } : {}) };
   return s;
 }
 
@@ -165,7 +163,7 @@ export function goesInto(s, k, others = 0) {
   return [list.map((v) => VEHICLE[v]).join(" и ") + (others || list.length > 1 ? "" : ", " + low(most.name))];
 }
 // One of the big parts in one piece: nobody can count on where it lies.
-export const windfall = (k) => Object.values(SPOTS_OF).some((l) => l.includes(k));
+export const windfall = (k) => !!LIE[k];
 // What he says when he holds one of them for the first time in his life.
 export const WONDER = {
   gasket: "Резиновые кольца. От чего они?", rubber: "Кусок покрышки. Протектор ещё живой.", spoke: "Спицы. Ровные, без ржавчины.", wire: "Провод. Внутри ещё медь.", bulb: "Лампочка. И целая, надо же.", fuse: "Предохранитель. Откуда он тут?", lever: "Рычаг с ручкой. Тормоз, что ли?",

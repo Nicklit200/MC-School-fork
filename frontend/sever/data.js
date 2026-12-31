@@ -1,9 +1,10 @@
 // Static rules of the game: items, recipes, enemies, places and the campaign.
-import { PLACES, places } from "./boxes.js";
 export const SHEET = [
   "axe", "pick", "spear", "vest", "log", "stone", "iron", "berry",
   "med", "chip", "bench", "radio", "floor", "wall", "bandage", "pack",
 ];
+// Whose boxes stand where, and which small parts lie there.
+import { PLACES, places } from "./boxes.js";
 
 export const ITEMS = {
   log: { name: "Сосновое бревно", max: 20, note: "Ветки можно поднять с земли. Чтобы свалить сосну, нужен топор." },
