@@ -112,7 +112,8 @@ describe('Sever crafts in the game', () => {
     Object.assign(s.count, { 'open:chest': 1, 'equip:weapon': 1 })
   }, 60000)
   beforeEach(() => { size(SIZES[0]); if (g.panel.mode) g.panel.close(true); Object.assign(s, { zone: 0, step: 99, wave: 0, time: 5000, hp: 90, food: 90, water: 90 }); fresh(7); shouts = []; for (const k of ['error', 'warn'] as const) vi.spyOn(console, k).mockImplementation((...a) => { shouts.push(a.map(String).join(' ').slice(0, 400)) }) })
-  afterEach(() => { vi.restoreAllMocks(); if (g.crafts.on) { g.crafts.close(); for (let i = 0; i < 30 && g.crafts.on; i++) g.crafts.frame(0.05) } })
+  // A breath after every go: a minute without one, and the runner takes this file for dead.
+  afterEach(async () => { vi.restoreAllMocks(); if (g.crafts.on) { g.crafts.close(); for (let i = 0; i < 30 && g.crafts.on; i++) g.crafts.frame(0.05) } await new Promise((r) => setTimeout(r, 0)) })
 
   const ALL2: [string, string, number][] = [['furnace', 'ingot', 1], ['furnace', 'copperbar', 1], ['furnace', 'steel', 1], ['furnace', 'titanbar', 2], ['furnace', 'tube', 1], ['furnace', 'disc', 2], ['saw', 'plank', 1], ['saw', 'birchplank', 1], ['saw', 'oakplank', 2], ['saw', 'mapleplank', 1]]
   for (const [i, [t, k, level]] of ALL2.entries()) for (const n of [1, t === 'saw' ? 6 : 5, 13]) for (const [who, thumb] of [['good', good], ['clumsy', clumsy]] as const) {
