@@ -243,15 +243,23 @@ function setFigure(host, look) {
   figure = { rig, canvas, host, spin: !!look, t: 0 };
 }
 function drawFigure(dt) {
-  const f = figure, b = f.host.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
+  const f = figure, { fine } = f.rig, b = f.host.getBoundingClientRect(), d = Math.min(fine ? 3 : 2, devicePixelRatio || 1);
   if (b.width < 20 || b.height < 20) return;
   f.t += dt;
   pose(f.rig, { idle: f.t });
   f.rig.g.rotation.y = 0.25 + Math.sin(f.t * 0.5) * (f.spin ? 0.9 : 0.35);
-  if (f.rig.fine) relax(f.rig, f.t + 2, 1, { tool: f.spin ? "" : s.gear.weapon?.k, taken: !f.spin && powered(s.gear.weapon?.k), gaze: -f.rig.g.rotation.y });
+  if (fine) relax(f.rig, f.t + 2, 1, { tool: f.spin ? "" : s.gear.weapon?.k, taken: !f.spin && powered(s.gear.weapon?.k), gaze: -f.rig.g.rotation.y });
   else if (s.gear.weapon && !f.spin) { f.rig.arms[1].up.rotation.x = 0.1; f.rig.arms[1].low.rotation.x = -0.9; }
   if (powered(s.gear.weapon?.k) && !f.spin) power.brace(f.rig, s.gear.weapon.k, f.rig.hold.children.at(-1), STILL);
-  shoot(f.rig.g, f.canvas, b.width * d, b.height * d, () => { studioCam.position.set(0, 1.25, 5.3); studioCam.lookAt(0, 0.93, 0); });
+  shoot(f.rig.g, f.canvas, b.width * d, b.height * d, () => {
+    if (!fine) { studioCam.position.set(0, 1.25, 5.3); studioCam.lookAt(0, 0.93, 0); return; }
+    // He fills his window from the soles to the top of his hair, and to its sides with what he carries. The lamps go round him: a warm one
+    // from the front, a cool one from behind that draws his outline.
+    const far = Math.max(4.75, (2.45 * b.height) / b.width);
+    studioCam.position.set(0, 1.2, far); studioCam.lookAt(0, 0.93, 0);
+    key.position.set(-3.4, 3.6, 4); key.intensity = 3.1; rimLight.position.set(3.4, 3.4, -4.4); rimLight.intensity = 5.2;
+  });
+  if (fine) { key.position.set(-3, 4, 5); key.intensity = 3.4; rimLight.position.set(4, 2, -4); rimLight.intensity = 2.2; }
 }
 
 let hero, world, foes = [], corpses = [], held, clock = 0, paused = false, placing = false, joy = { x: 0, z: 0 }, facing = 2.4, sneaking = false, crouch = 0, auto = false, hitting = false, using = false;

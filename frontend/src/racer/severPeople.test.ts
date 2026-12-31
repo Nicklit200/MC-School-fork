@@ -198,7 +198,7 @@ describe.each([['a sheet of the test', true], ['the sheet of the game', false]])
     expect([people.tornBy({ body: { k: 'jacket', w: edge - 0.01 } }).body, people.tornBy({ body: { k: 'jacket', w: edge + 0.01 } }).body, people.tornBy({ body: { k: 'jacket' } }).body, people.tornBy({}).body]).toEqual([1, 0, 0, 0])
     // Only what he wears can be torn, never his skin.
     const r = survivor({ look: LOOK, gear: wearing(FULL, 1) }), m = r.fine.geometry.attributes.mark.array, parts = new Set<number>()
-    for (const i of new Set<number>(r.fine.geometry.index.array)) { if (m[i * 2 + 1]) expect(m[i * 2]).toBe(0); parts.add(m[i * 2 + 1]) }
+    for (const i of new Set<number>(r.fine.geometry.index.array)) { if (m[i * 2 + 1]) expect([0, 3]).toContain(m[i * 2]); parts.add(m[i * 2 + 1]) }
     expect([...parts].sort()).toEqual([0, 1, 2, 3, 4, 5])
     dispose(r.g)
   })

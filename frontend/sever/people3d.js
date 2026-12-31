@@ -144,8 +144,8 @@ export function tears() {
     }
     for (const [a, y, long] of CRACKS[name]) {
       let x0 = r ? a * r : a, y0 = y, dir = -P / 2 + (dice() - 0.5) * 0.8; const pts = [[x0, y0]], thin = (w) => (t) => w * (1 - 0.8 * t);
-      for (let q = 0; q < 6; q++) { dir += (q % 2 ? 1 : -1) * (0.5 + dice() * 0.5); x0 += (cos(dir) * long) / 5; y0 += (sin(dir) * long) / 5; pts.push([x0, y0]); if (q === 1 || q === 3) line(1, [[x0, y0], [x0 + cos(dir + 1) * long * 0.16, y0 + sin(dir + 1) * long * 0.16], [x0 + cos(dir + 0.4) * long * 0.32, y0 + sin(dir + 0.7) * long * 0.3]], thin(0.0032)); }
-      line(1, pts, thin(0.0052));
+      for (let q = 0; q < 6; q++) { dir += (q % 2 ? 1 : -1) * (0.5 + dice() * 0.5); x0 += (cos(dir) * long) / 5; y0 += (sin(dir) * long) / 5; pts.push([x0, y0]); if (q === 1 || q === 3) line(1, [[x0, y0], [x0 + cos(dir + 1) * long * 0.16, y0 + sin(dir + 1) * long * 0.16], [x0 + cos(dir + 0.4) * long * 0.32, y0 + sin(dir + 0.7) * long * 0.3]], thin(0.004)); }
+      line(1, pts, thin(0.0064));
     }
   });
   for (let i = 0; i < LINE * rows; i++) d[i * 4 + 2] = dice() * 255;
@@ -154,13 +154,15 @@ export function tears() {
   return paper;
 }
 // What a worn down thing shows, by slot: 1 claws through cloth and leather, 2 cracks in what is hard.
-const HARD = ["vest", "armor", "suit", "titanarmor", "helmet", "visor"];
+const HARD = ["armor", "titanarmor", "helmet", "visor"];
+// What is below: his shirt, the kevlar of a vest, the wadding of the suit.
+const SHIRT = 0xcfc6ae, BELOW = { vest: 0xb59a4e, suit: 0xd8cda6 };
 export const tornBy = (gear) => Object.fromEntries(["body", "legs", "feet", "head"].map((slot) => { const o = gear[slot], wear = ITEMS[o?.k]?.wear; return [slot, wear && o.w < wear * RAGS ? (HARD.includes(o.k) ? 2 : 1) : 0]; }));
 
 // ---------- the material ----------
 // One for everybody. What makes somebody himself comes with his bones, in the place of one more matrix: the colours of his skin, his
-// hair and what is below his jacket, and how torn everything is. mark: with every corner, 1 skin or 2 hair, then the part of him it
-// belongs to (1 trunk, 2 arm, 3 leg, 4 shoe, 5 head), nothing for what cannot be torn.
+// hair and what is below his jacket, and how torn everything is. mark: with every corner, 1 skin, 2 hair or 3 something hard on soft
+// cloth, then the part of him it belongs to (1 trunk, 2 arm, 3 leg, 4 shoe, 5 head), nothing for what cannot be torn.
 const VERTEX = [["#include <common>", `#include <common>
   attribute vec2 mark;
   varying vec3 vDye, vUnder, vRest;
@@ -168,9 +170,10 @@ const VERTEX = [["#include <common>", `#include <common>
 ["#include <skinbase_vertex>", `#include <skinbase_vertex>
   {
     mat4 own = getBoneMatrix(${LOOK}.);
-    vDye = mark.x < .5 ? vec3(1.) : mark.x < 1.5 ? own[0].rgb : own[1].rgb;
+    vDye = mark.x < .5 || mark.x > 2.5 ? vec3(1.) : mark.x < 1.5 ? own[0].rgb : own[1].rgb;
     vTorn = vec2(mark.y, mark.y < .5 ? 0. : mark.y < 2.5 ? own[0].a : mark.y < 3.5 ? own[1].a : mark.y < 4.5 ? own[2].a : own[3].a);
-    vUnder = mark.y > 4.5 ? own[1].rgb * .5 : mark.y > 3.5 ? vec3(.012, .009, .007) : mark.y > 2.5 || (mark.y > 1.5 && position.y < 1.06) ? own[0].rgb * .8 : own[2].rgb;
+    if (mark.x > 2.5) vTorn.y = min(vTorn.y * 2., 2.);
+    vUnder = mark.y > 4.5 ? own[1].rgb * .5 : mark.y > 3.5 ? vec3(.012, .009, .007) : mark.y > 2.5 || (mark.y > 1.5 && position.y < 1.06 && own[3].r < .5) ? own[0].rgb * .8 : own[2].rgb;
     vRest = position;
   }`]];
 const FRAGMENT = [["#include <common>", `#include <common>
@@ -195,7 +198,7 @@ const FRAGMENT = [["#include <common>", `#include <common>
     at.y = (row + clamp(at.y, .02, .98)) * k7.y;
     vec4 t = textureGrad(tears, at, dx * k7, dy * k7);
     float grain = texture2D(tears, vRest.xy * 1.9 + vRest.z * 1.3).b - .5;
-    return torn.y > 1.5 ? (t.g - .5) * .064 + grain * .0016 : (t.r - .5) * .064 + grain * .0052;
+    return torn.y > 1.5 ? (t.g - .5) * .064 - .0016 + grain * .0022 : (t.r - .5) * .064 + grain * .0052;
   }`],
 ["#include <map_fragment>", `#include <map_fragment>
   // Red and green are the relief, blue is how much it shines: cloth not at all, metal most.
@@ -205,7 +208,7 @@ const FRAGMENT = [["#include <common>", `#include <common>
     gash = edgeOf(vTorn);
     float soft = fwidth(gash) * .7 + .0004, hard = step(1.5, vTorn.y);
     gashed = smoothstep(soft, -soft, gash);
-    lip = hard > .5 ? 0. : exp(-pow(max(gash, 0.) / .0045, 2.)) * (1. - gashed);
+    lip = exp(-pow(max(gash, 0.) / mix(.0045, .0032, hard), 2.)) * (1. - gashed);
     // Dark where it goes down, what is below it in the middle, pale threads on the edge.
     vec3 below = hard > .5 ? vec3(.006, .007, .008) : vUnder * mix(.12, 1., smoothstep(-.0015, -.0095, gash));
     diffuseColor.rgb = mix(diffuseColor.rgb * mix(.42, 1., smoothstep(.0, .009, gash)), diffuseColor.rgb * 1.5 + .035, lip * .55);
@@ -235,7 +238,7 @@ const FRAGMENT = [["#include <common>", `#include <common>
     reflectedLight.indirectDiffuse *= mix(vec3(1.42, 1.24, 1.08), vec3(1.16), high);
     reflectedLight.indirectDiffuse += air * edge * (.15 + .85 * high) * (diffuseColor.rgb * .8 + .018) * .85;
     vec3 mirror = mix(hemisphereLights[0].groundColor * .3, air, smoothstep(-.15, .35, away.y)) * (.5 + .9 * smoothstep(.5, .95, away.y));
-    reflectedLight.indirectSpecular += mirror * mix(vec3(.05), diffuseColor.rgb * .9 + .06, smoothstep(.7, .95, shine)) * shine * shine * (.35 + edge);
+    reflectedLight.indirectSpecular += mirror * mix(vec3(.05), diffuseColor.rgb * .35 + .03, smoothstep(.7, .95, shine)) * shine * shine * (.3 + edge * .7);
   }
   #endif`]];
 let cloth = null;
@@ -254,7 +257,7 @@ function fabric() {
 const SHADE = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
 
 // ---------- himself ----------
-const tone = new T.Color(), SHIRT = 0xcfc6ae;
+const tone = new T.Color();
 // The rig of a hero with these things on: the same one as human() gives, { g, hips, torso, head, arms, legs, hold }. Nothing when his
 // pictures are not there, or one of his things has not been sculpted yet.
 export function person(gear, look) {
@@ -266,7 +269,7 @@ export function person(gear, look) {
   const torn = tornBy(gear), own = new Float32Array(16);
   tone.setHex(LOOKS.skin[look.skin] ?? LOOKS.skin[0]).toArray(own, 0); own[3] = torn.body;
   tone.setHex(LOOKS.tone[look.tone] ?? LOOKS.tone[0]).toArray(own, 4); own[7] = torn.legs;
-  tone.setHex(SHIRT).toArray(own, 8); own[11] = torn.feet;
+  tone.setHex(BELOW[gear.body?.k] ?? SHIRT).toArray(own, 8); own[12] = gear.body?.k === "suit" ? 1 : 0; own[11] = torn.feet;
   own[15] = torn.head;
   const mesh = new T.SkinnedMesh(wear(w, look.sex ? 1 : 0), fabric());
   // The bones in between hang on nothing: they are worked out just before he is drawn, see Frame.
@@ -372,7 +375,7 @@ export function take({ unit, bones, pieces }, buffer, sheet, relief) {
         for (let j = 0; j < 3; j++) if (weights[i * 3 + j]) { const b = joints[i * 3 + j]; who.push([name[side < 0 && b > 2 ? b + 5 : b], weights[i * 3 + j]]); }
         who.sort((a, b) => b[1] - a[1]);
         follow(who).forEach(([b, w], j) => { own[c * 4 + j] = b; share[c * 4 + j] = w; });
-        mark[c * 2] = dye;
+        mark[c * 2] = dye || (/knee|buckle|badge|plate/.test(p.id) ? 3 : 0);
         mark[c * 2 + 1] = slot === 1 && /up|low|hand/.test(JOINTS[who[0]?.[0] ?? 0][0]) ? 2 : slot;
       }
       for (let i = 0; i < p.m; i += 3) corners.push(at + tris[i], at + tris[i + (side < 0 ? 2 : 1)], at + tris[i + (side < 0 ? 1 : 2)]);
