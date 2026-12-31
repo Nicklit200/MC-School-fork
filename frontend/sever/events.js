@@ -2,6 +2,7 @@
 // It is there for a few trips and then it is gone. Half of it he hears of on the radio at home, see radio.js, and finds it marked
 // on the map. The other half he runs into. Rules and words without a screen; what it looks like is drawn by eventprops.js.
 import { SPOTS, spotOf } from "./atlas.js";
+import { chance, learn, title } from "./prints.js";
 
 // How far out a place lies: 1 his feet get him there, 2 the bicycle, 3 the motorcycle. Everything here grows with it.
 export const ringOf = (zone) => ({ 1: 1, 2: 1, 9: 2, 10: 2, 11: 3 })[zone] || 1;
@@ -120,6 +121,18 @@ export const voice = (sign, n = 0) => { const l = KINDS[sign.kind].line; return 
 export const spy = (kind, n = 0) => { const l = KINDS[kind].spy; return l[n % l.length]; };
 // "ещё 2 вылазки", for the map.
 export const leftOf = ({ left }) => (left > 1 ? "ещё " + left + " вылазки" : left === 1 ? "ещё 1 вылазка" : "последний раз");
+
+// ---------- a blueprint ----------
+// He has opened the best box of it for the first time. worth: see KINDS. Returns the weapon he can build from now on, or nothing.
+export function prize(g, worth, dice) {
+  const k = chance(g.s, g.s.zone, worth, dice);
+  if (!k || !learn(g.s, k)) return null;
+  g.play("level");
+  g.gainXp(40);
+  g.banner("Теперь вы умеете это собирать", title(k));
+  g.save();
+  return k;
+}
 
 // ---------- in the wood ----------
 // What goes on around the thing itself while he is there: he sees it, those who lie there stand up, and when everything is taken

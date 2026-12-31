@@ -57,7 +57,8 @@ import { car, twin } from "./car.js";
 import { follow } from "./parking.js";
 import { createCircuits } from "./circuits.js";
 import { isWild, placeOf as pointOf, setOut, titleOf as woodOf, wake as wakeWild } from "./wild.js";
-import { createHappening } from "./events.js";
+import { createHappening, prize } from "./events.js";
+import { createRadio } from "./radio.js";
 
 // The version of the friends keeps its game under names of its own, see kent/saves.js.
 const $ = (id) => document.getElementById(id), KEY = "mindcrafti.sever.v2", OLD = "mindcrafti.sever.v1", BEFORE = "mindcrafti.sever.before";
@@ -919,6 +920,8 @@ function chores() {
   if (new1) { if (!bubble.asks(resident(new1))) meet(new1); return; }
   // Another voice, from under the ground: see circuit.js.
   if (quiet && circuit.calling(clock - homeAt) && !bubble.busy) return circuit.call();
+  // And the little radio, which knows what has happened in the woods: see radio.js.
+  if (read && !bubble.busy && radio.call(clock - homeAt)) return;
   for (const p of Object.keys(SPOT)) if (read && clock - homeAt > 0.5 && rested(s) && calling(s, p) && !s.count[heard(p)] && s.time - (s.count.called ?? -1e9) > 300) return call(p);
   for (const k of Object.keys(FOLK)) {
     const id = line(s, k)?.id || "", was = lately[k], done = "errand:" + (k === "gunsmith" ? "" : k + ":") + was;
@@ -1414,6 +1417,8 @@ function inspect(f) {
   world.place.remember(f);
   world.place.redraw(f);
   event("search");
+  // The best box of an aeroplane or of a column of the army may hold a blueprint, see prints.js.
+  if (f.o.print) prize({ s, banner, play, gainXp, save }, f.o.print);
   openFind(f);
 }
 // The first gun of the game: he takes it into his hand, and is told that it does not last for ever.
@@ -1826,6 +1831,8 @@ const kinds = createKinds(Object.setPrototypeOf({
 }, helpers));
 
 // What works in the bunker and in the trading city, see circuits.js. land: a lift brings him somewhere else in the same place.
+// What the radio at home tells of, see radio.js. can: a place he could go to now.
+const radio = createRadio({ s, play, save, speak, say: (who, list, long) => bubble.say(who, list, long), can: (i) => !lockOf(s, i) && !grounded(s, i), after: (ms, fn) => setTimeout(() => { if (!s.zone && !paused) fn(); }, ms) });
 // What has happened in this wood, see events.js.
 const happening = createHappening({ s, get world() { return world; }, get foes() { return foes; }, speak, save, busy: () => bubble.busy || paused || combat > 0 || $("banner").className === "on" });
 const circuit = createCircuits(Object.setPrototypeOf({
@@ -2424,7 +2431,7 @@ function smash(b) {
 }
 
 // What the campaign asks for, translated into a place on the map or a button.
-const HOME = ["truck", "house", "chest", "fire", "radio", "siren", "furnace", "fort", "field"], CRATES = ["crate:1", "crate:2", "crate:3"], SOURCE = { log: ["stick", "tree"], birchlog: ["birch:1"], oaklog: ["oak:4"], maplelog: ["maple:5"], stone: ["pebble", "rock"], iron: ["ore:2"], copper: ["copper:2"], coal: ["coal:2"], potato: ["tuber:4"], cabbage: ["kale:4"], corn: ["maize:4"], gourd: ["patch:4"], powder: ["crate:2", "crate:3"], fiber: ["grass"], hide: ["deer:1"], meat: ["deer:1"], nails: CRATES, tape: CRATES, bolts: CRATES, chip: ["cache:3"], lead: ["lead:2"], titan: ["titan:2"], sulfur: ["sulfur:2"], plastic: ["crate:3", "crate:2"], berry: ["bush"], motor: ["find:4"], battery: ["find:6"], kevlar: ["find:5"] };
+const HOME = ["truck", "house", "chest", "fire", "radio", "siren", "furnace", "fort", "field"], CRATES = ["crate:1", "crate:2", "crate:3", "crate:9", "crate:10", "crate:11"], SOURCE = { log: ["stick", "tree"], birchlog: ["birch:1", "birch:9"], oaklog: ["oak:9", "oak:11", "oak:4"], maplelog: ["maple:11", "maple:5"], stone: ["pebble", "rock"], iron: ["ore:2", "ore:10"], copper: ["copper:2"], coal: ["coal:2", "coal:10"], potato: ["tuber:4"], cabbage: ["kale:4"], corn: ["maize:4"], gourd: ["patch:4"], powder: ["crate:2", "crate:3"], fiber: ["grass"], hide: ["deer:1", "deer:9"], meat: ["deer:1", "deer:9"], nails: CRATES, tape: CRATES, bolts: CRATES, chip: ["cache:3"], lead: ["lead:10"], titan: ["titan:10"], sulfur: ["sulfur:10"], plastic: ["crate:3", "crate:2", "crate:10"], berry: ["bush"], motor: ["find:4"], battery: ["find:6"], kevlar: ["find:5"] };
 // The rare parts of the bicycle lie in boxes he can walk to. A wreck in the grass he has to find himself.
 SOURCE.wheel = SOURCE.chain = ["crate:1", "crate:2"];
 // Can he get it right where he is?
@@ -2434,7 +2441,7 @@ const isHere = (v) => { const [t, z] = v.split(":"), tool = NODES[t]?.tool; retu
 const placeOf = (v) => +v.split(":")[1] || 0, inReach = (v) => !grounded(s, placeOf(v));
 const sourceOf = (k) => { const all = SOURCE[k] || []; return all.filter(isHere).at(-1) || all.find((v) => inReach(v) && !firstLock(s, placeOf(v))) || all.find(inReach) || all[0] || ""; };
 // What had not grown again yet when he came to a place. Until it has, everything else that is missing comes first.
-const bare = {}, dry = (v) => s.time - bare[v] < REGROW;
+const bare = {}, dry = (v) => !isWild(placeOf(v)) && s.time - bare[v] < REGROW;
 function survey() {
   for (const v of new Set(Object.values(SOURCE).flat())) {
     const [t, z] = v.split(":");
@@ -2546,7 +2553,7 @@ function toPart(k) {
 const opens = (g) => { const l = SPOT[g]?.tool || []; return !l.length || led(s, s.cast[g]) || l.some((k) => has(k) && (k !== "cutter" || has("disc"))) ? [] : [l[0]]; };
 // Where something of this kind is: the nearest one here, or the place where it can be found.
 function spot(g, z, task = {}) {
-  if (g === "deer") z = 1;
+  if (g === "deer") z = s.zone === 9 ? 9 : 1;
   if (g === "zone") return { zone: +z };
   // What he needs for it: without the pick he would stand before the vein for nothing.
   let tools = [], tip;
@@ -2592,12 +2599,12 @@ function goalFor(g, z, task) {
   if (own && !mark) return { zone: 0, tip };
   // In the middle of a fight that is about something else than a place there is no mark.
   if (at) return mark === false ? {} : { at: mark || at.sill || (at.t === "garage" && at.desk) || at, ...(tip ? { tip } : {}) };
-  if (world.place) return { zone: 0 };
+  if (world.place && !isWild(s.zone)) return { zone: 0 };
   // Everything of this kind is gone here: a smaller source will do, and if there is none, another place.
   const base = (v) => v.split(":")[0], kin = Object.values(SOURCE).find((l) => l.some((v) => base(v) === g));
   if (!kin) return { at };
   const other = pickOf(world.objects.filter((o) => kin.some((v) => base(v) === o.t) && full(o) && (!o.node?.tool || findTool(s, o.node.tool))));
-  return other ? { at: other } : { zone: s.zone ? 0 : 1, tip: ["crate", "cache"].includes(g) ? "Ящики здесь пусты. К новой вылазке они снова полны" : "Здесь всё собрано, новое отрастает не сразу" };
+  return other ? { at: other } : { zone: s.zone ? 0 : 1, tip: ["crate", "cache"].includes(g) ? (isWild(s.zone) ? "Ящики здесь пусты. В другом месте найдутся новые" : "Ящики здесь пусты. К новой вылазке они снова полны") : isWild(s.zone) ? "Здесь всё собрано. В следующий раз будет другое место" : "Здесь всё собрано, новое отрастает не сразу" };
 }
 const goalZone = () => goal().zone;
 // What is still missing for the meat over the campfire: meat, wood, or only the way to it.
@@ -2607,7 +2614,7 @@ function stoke() {
     // Whoever has just shot a deer often forgets to look what it carries.
     const prey = closest(corpses.filter((c) => !c.empty && c.store.list.some((v) => v?.k === "meat")));
     if (prey) return { at: prey, tip: "Заберите мясо" };
-    return s.zone === 1 ? { at: closest(foes.filter((f) => f.kind === "deer")) || closest(foes.filter((f) => f.kind === "wolf")), tip: "Нужно сырое мясо" } : { zone: 1, tip: "Сырое мясо дают олени и волки" };
+    return s.zone === 1 || s.zone === 9 ? { at: closest(foes.filter((f) => f.kind === "deer")) || closest(foes.filter((f) => f.kind === "wolf")), tip: "Нужно сырое мясо" } : { zone: 1, tip: "Сырое мясо дают олени и волки" };
   }
   if (!pit.most(home)) {
     const wood = closest(world.objects.filter((o) => o.t === "stick" || (isTree(o.t) && findTool(s, "axe"))));

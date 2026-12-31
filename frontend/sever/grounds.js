@@ -4,17 +4,17 @@
 // grows, who walks about and where the boxes lie: only where somebody can walk to. What a wood is made of is told by wild.js.
 import { rand } from "./dice.js";
 import { kit } from "./props.js";
-import { BARK, WOOD, bare, snag, stack } from "./woodprops.js";
+import { BARK, WOOD, bare, snag, stack, windfall } from "./woodprops.js";
 import { LANDS, moodOf } from "./wild.js";
 import { MINES } from "./pits.js";
-import { STAGES } from "./eventprops.js";
+import { STAGES, rucksack } from "./eventprops.js";
 import { lay } from "./layout.js";
 import { farm } from "./farm.js";
 import { town } from "./town.js";
 import { hospital } from "./hospital.js";
 import { bunker } from "./bunker.js";
 import { bags, hedgehog } from "./roadside/hospital.js";
-import { fallen, stand } from "./roadside/bor.js";
+import { stand } from "./roadside/bor.js";
 import { warning } from "./roadside/bunker.js";
 
 const P = Math.PI, { pick, wob } = kit, { sin, cos, hypot, abs, max, min, round } = Math;
@@ -22,7 +22,7 @@ const times = (n, draw) => { for (let i = 0; i < n; i++) draw(i, i / max(1, n - 
 
 // ---------- what it is painted with ----------
 // Three surfaces lie on the soil: roads, a layer of its own, paths. See brush() in places.js.
-const LEAVES = ["leafage", 0x9c7a52], NEEDLES = ["leafage", 0x7c6248], PATH = ["dirt", 0xc0b098];
+const LEAVES = ["leafage", 0x9c7a52], NEEDLES = ["leafage", 0x7c6248], PATH = ["dirt", 0x9ca094];
 const WET = [["grass", 0xd8e8c0, 0.6, 0.42], ["reed", 0xd8dcb0, 0.5, 0.75], ["fern", 0xc8dcb0, 0.8, 0.5], ["meadow", 0xe8f0d0, 0.6, 0.46]];
 const HERBS = [["grass", 0xe0ecc0, 0.6, 0.42], ["fern", 0xd4e4bc, 0.85, 0.52], ["meadow", 0xf0f0d8, 0.62, 0.48], ["hay", 0xe8dcb4, 0.55, 0.44]];
 const DARK = [["fern", 0xa8bc98, 0.9, 0.55], ["grass", 0xa8b890, 0.6, 0.42], ["twigs", 0xb8a898, 0.8, 0.6], ["hay", 0xb0a688, 0.55, 0.44]];
@@ -70,7 +70,7 @@ const WOODS = {
         L.put("stop", q[0] - side * 5, q[1] - 1.5, -side * P / 2); L.put("busstop", q[0] - side * 3.2, q[1] - 3.9, 0); L.put("bin", q[0] - side * 3.7, q[1] + 1, 0);
         L.nook(q[0] - side * 5.2, q[1] - 4.6);
       } else L.site = { x: at(1)[0], z: 1, turn: at(1)[2], side };
-      L.raw(fallen, at(-19)[0] + side * 4.4, -19, side * 1.9, 6.4, 0.25); L.box(at(-19)[0] + side * 4.4, -19, 0.3, 3.1, side * 1.9);
+      L.windfall(at(-19)[0] + side * 4.4, -19, side * 1.9, 6.4, 0.25);
       L.put("post", at(E - 5)[0] + side * 3.3, E - 6, 0.1, { art: pick(["stopsign", "noentry"]) });
       L.nook(c[0] - side * 4.6, c[1] - 1.5);
       L.lamp(q[0] - side * 4.4, q[1] - 1.4, 2.1);
@@ -80,7 +80,7 @@ const WOODS = {
   pond: {
     paint: [["gravel", 0xc4b8a8], NEEDLES, PATH], herbs: WET, tufts: 1500, wet: true,
     build(L) {
-      const { E, r, sx } = L, cx = -r(4.4, 6), cz = r(3.6, 6), R = r(5.4, 6.6);
+      const { E, r, sx } = L, R = r(5.4, 6.6), side = sx > 0 ? -1 : 1, cx = min(E - R - 5, abs(sx) + r(1, 2.4)) * -1, cz = E - R - r(6.4, 7.6);
       const pier = L.pond(cx, cz, R, { pier: 1 });
       L.path([[sx, E + 8], [sx, E - 3], [cx + R + 3.4, cz + 5], [cx + R + 2.4, cz - 2], [cx + 3, cz - R - 3], [-6, -14], [r(-8, 2), -E - 8]], 1.5);
       L.path([[cx + R + 2.6, cz - 1], [12, -6], [E + 6, r(-12, -4)]], 1.1);
@@ -88,7 +88,7 @@ const WOODS = {
       const [px, pz] = pier;
       L.put("seat", px + 1.9, pz + 1.5, -1.9); L.put("bucket", px + 1.2, pz + 2.4, 0); L.put("rod", px - 1.6, pz + 0.2, -P / 2 - 0.3, { solid: 0, lift: 0.1 });
       L.at(cx - R * 0.35, cz - R * 0.5, 2.1).shade(1.2, 3, 0.5); boat(L, cx - R * 0.35, cz + R * 0.2, 0.7);
-      L.raw(fallen, cx + 2.2, cz - R - 1.2, 2.5, 6.4, 0.24); L.box(cx + 2.2, cz - R - 1.2, 0.3, 3, 2.5);
+      L.windfall(cx + 2.2, cz - R - 1.2, 2.5, 6.4, 0.24);
       L.nook(px + 2.8, pz - 1.6); L.nook(-12, -11);
       L.lamp(px + 0.6, pz + 1.2, 1.4);
     },
@@ -114,7 +114,7 @@ const WOODS = {
       for (const t of [-0.95, -0.3, 0.35, 1]) { L.at(far + wob(0.2), q + t * 1.05, rand() * 3).cyl("rock", 0xc8c4bc, 0, -0.42, 0, 0.44, 0.5, 9, 0.38); }
       L.floor(far - 0.8, q - 1.5, far + 0.8, q + 1.5, 0.08);
       times(3, (i) => { const x = r(-14, 14), z = -4 - i * 5.5; L.boulder(x, z, r(1.5, 2.6)); });
-      L.raw(fallen, -sx * 0.5 - 6, -6, 1.1, 7, 0.27); L.box(-sx * 0.5 - 6, -6, 0.32, 3.4, 1.1);
+      L.windfall(-sx * 0.5 - 6, -6, 1.1, 7, 0.27);
       L.nook(far + 2.4, q - 3.4); L.nook(-far, -11); L.lamp(sx + 1.5, y + hd + 0.4, 1.6);
     },
   },
@@ -235,7 +235,7 @@ const WOODS = {
   trenches: {
     paint: [["gravel", 0x9c948a], LEAVES, ["dirt", 0xa08c78]], herbs: HERBS, tufts: 1200,
     build(L) {
-      const { E, r, sx, b } = L, z1 = r(6, 8.5), z2 = r(-9, -6.5), g1 = r(-4, 4), g2 = g1 > 0 ? r(-14, -10) : r(10, 14), g3 = r(-6, 6);
+      const { E, r, sx, b } = L, z1 = E - r(11.4, 12.6), z2 = r(-8, -5), g1 = r(-4, 4), g2 = g1 > 0 ? r(-14, -10) : r(10, 14), g3 = r(-6, 6);
       const zig = (z, a) => [-E - 6, -17, -12.5, -7.5, -3, 2, 6.5, 11.5, 16, E + 6].map((x, i) => [x, z + (i % 2 ? a : -a)]);
       const one = L.trench(zig(z1, 1.5), [[g1, 0.95], [g2, 0.95]]), two = L.trench(zig(z2, 1.3).map(([x, z]) => [x * 0.98 + 1, z]), [[g3, 0.95], [-g2, 0.95]]);
       L.path([[sx, E + 8], [sx, E - 3], [g1, z1 + 4], [g1, z1 - 4], [g3, z2 + 4], [g3, z2 - 4], [r(-6, 6), -E - 8]], 1.3);
@@ -258,8 +258,8 @@ const WOODS = {
   ruins: {
     paint: [["paving", 0xb4ac9c], LEAVES, PATH], herbs: HERBS, tufts: 1300,
     build(L) {
-      const { E, r, sx, b } = L, hx = r(-9, -6) * (sx > 0 ? 1 : -1), hz = r(2, 5), gx = -hx * 0.8, gz = r(-12, -8);
-      L.path([[sx, E + 8], [sx, E - 4], [0, 8], [r(-2, 2), -3], [r(-6, 6), -E - 8]], 1.6); L.path([[0, 6], [hx, hz + 5], [hx, hz + 2]], 1.1); L.path([[0, -3], [gx, gz + 5]], 1.1);
+      const { E, r, sx, b } = L, hx = sx + (sx > 0 ? -1 : 1) * r(6.6, 8), hz = E - r(10, 11.4), gx = -hx * 0.8 + 1, gz = r(-7, -3);
+      L.path([[sx, E + 8], [sx, E - 4], [sx * 0.8, 9], [r(-2, 2), -3], [r(-6, 6), -E - 8]], 1.6); L.path([[sx, E - 5], [hx, hz + 5], [hx, hz + 2]], 1.1); L.path([[sx * 0.5, 2], [gx, gz + 5]], 1.1);
       L.trees = (x, z) => (hypot(x - hx, z - hz) < 6 || hypot(x - gx, z - gz) < 5.4 ? 0.05 : 1);
       ruin(L, hx, hz, 7.4, 6); ruin(L, hx * 0.8 + (hx > 0 ? -1 : 1), hz - 13, 5, 4.4, true);
       L.put("well", hx + (hx > 0 ? -7 : 7), hz - 3.4, 0.3);
@@ -274,7 +274,7 @@ const WOODS = {
   railway: {
     paint: [["gravel", 0xb0a89c], LEAVES, PATH], herbs: HERBS, tufts: 1300,
     build(L, w) {
-      const { E, r, sx, b } = L, z0 = r(3.5, 6), cross = sx + r(-2, 2);
+      const { E, r, sx, b } = L, z0 = E - r(9.6, 11), cross = sx + r(-1.5, 1.5);
       L.track(z0, -E - 10, E + 10);
       L.path([[sx, E + 8], [sx, E - 4], [cross, z0 + 3], [cross, z0 - 3], [r(-6, 6), -9], [r(-7, 7), -E - 8]], 1.6);
       L.trees = (x, z) => (abs(z - z0) < 3.4 ? 0 : 1); L.small = (x, z) => (abs(z - z0) < 1.8 ? 0 : 1);
@@ -299,7 +299,7 @@ const WOODS = {
       L.trees = (x, z) => min(1, max(0, (abs(x - at(z)) - 6.4) / 2.4));
       // Trees that were in its way: snapped, and their tops lie where they were thrown.
       times(17, (i, t) => { const z = E - 4 - t * 27, s = i % 2 ? 1 : -1, x = at(z) + s * (3.7 + rand() * 2.4); if (abs(x) > E - 1.5 || hypot(x - sx, z - E + 2.6) < 2.4 || !L.free(x, z, 0.7)) return; L.at(x, z, rand() * 6); snag(b, 0.5 + rand() * 1.9, 0.19 + rand() * 0.08); L.round(x, z, 0.28); L.keep(x, z, 0.8);
-        if (i % 3 === 0 && abs(x + s * 2.6) < E - 1) { const X = x + s * 2.6, Z = z - 2, a = s * (0.7 + rand() * 0.5) + P; L.raw(fallen, X, Z, a, 5, 0.2); L.box(X, Z, 0.24, 2.4, a); L.keep(X, Z, 1.7); } });
+        if (i % 3 === 0 && abs(x + s * 2.6) < E - 1) { const X = x + s * 2.6, Z = z - 2, a = s * (0.7 + rand() * 0.5) + P; L.windfall(X, Z, a, 5, 0.2); L.keep(X, Z, 1.7); } });
       times(9, () => { const z = r(-8, E - 6); L.at(at(z) + wob(4), z, rand() * 6).mark(pick(["soot", "smear", "sand"]), pick([0x5a4a3c, 0x6a5846]), 0, 0, 2.4, 3, 0, 0.6, 0.013); });
       L.site = { at, z: -4, lean };
       L.nook(-12, -12); L.nook(13, 4);
@@ -399,13 +399,13 @@ function grave(L, x, z, i) {
 }
 
 // ---------- the plan for places.js ----------
-const THINGS = { ...hospital.things, ...bunker.things, ...town.things, ...farm.things };
+const THINGS = { ...hospital.things, ...bunker.things, ...town.things, ...farm.things, bag: [0.5, 0.4, 0.6, (b, o) => rucksack(b, o.hex)] };
 export function plan(zone, s) {
   const w = s.wild, land = LANDS[zone], E = land.edge, sheet = lay(w, E), ground = { ...WOODS, ...MINES }[w.ground], mood = moodOf(s), mine = !!MINES[w.ground];
   const dark = zone === 11;
   return {
     edge: E, seed: w.seed % 90000 + 7, things: THINGS, start: sheet.to(sheet.sx, E - 2.6), bike: sheet.way(1.9, 0.5), wild: true,
-    paint: ground.paint, turf: Math.round((ground.turf ?? (mine ? 2600 : 7000)) * (E / 26)), tufts: Math.round((ground.tufts || 1000) * (E / 26)), herbs: dark ? DARK : ground.herbs, litter: mine ? 6 : 26,
+    paint: ground.slab ? [ground.slab, ...(ground.floor?.[zone] || ground.paint).slice(1)] : ground.floor?.[zone] || ground.paint, turf: Math.round((ground.turf ?? (mine ? 2600 : 7000)) * (E / 26)), tufts: Math.round((ground.tufts || 1000) * (E / 26)), herbs: dark ? DARK : ground.herbs, litter: mine ? 6 : 26,
     blades: mood.snow ? [0xc8d4d4, 0xa8b4a8, 0xd8dcd4, 0x98a498] : dark ? [0x64744c, 0x4c5c3c, 0x7a7850, 0x465440] : null,
     drift: mood.rain ? { n: 8 } : mood.snow ? { n: 0 } : ground.drift || { n: mine ? 14 : 26, ...(mine ? { tones: [0xc8b090, 0xb89c78, 0xd8c4a4] } : {}) }, wet: mood.wet ? 0.95 : ground.wet ? 0.3 : 0, sky: mood,
     build(W, paint) {

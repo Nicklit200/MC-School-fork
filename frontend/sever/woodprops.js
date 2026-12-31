@@ -40,3 +40,11 @@ export function boulder(b, w, h, d, { hex = pick(GREY), moss = 0x8c9a5c, n = 16 
   b.shade(w * 0.95, d * 0.95, 0.55);
   rock(b, 0, 0, 0, w, h, d, { n, hex, top: moss });
 }
+// A tree that the wind has thrown over, along z: roots full of earth at one end, a crown that is still green at the other.
+export function windfall(b, l = 6.5, r = 0.25, tone = 1) {
+  b.shade(1.2, l, 0.5).rod("bark", BARK, 0, r + 0.08, l / 2, 0.12, r * 0.8, -l / 2, r, 9, r * 0.45);
+  times(8, (i) => { const a = i * 0.8 + wob(0.4), q = i ? 0.4 + rand() * 0.22 : 0; b.ball("dirt", pick([0xb89c80, 0xa08a70, 0x94806a]), cos(a) * q, 0.6 + sin(a) * q * 0.85, l / 2 + wob(0.12), 0.32 + rand() * 0.14, 0.28 + rand() * 0.12, 0.2, 7, 5); });
+  times(11, (i) => { const a = i * 0.571 + wob(0.3), q = 0.95 + rand() * 0.5, c = cos(a), d = sin(a), z = l / 2 + 0.1 + rand() * 0.25; b.rod("bark", 0xb89c84, c * 0.3, 0.6 + d * 0.3, z - 0.1, c * q * 0.85, max(0.05, 0.6 + d * q * 0.7), z + 0.2 + wob(0.2), 0.06, 5, 0.014); });
+  times(6, (i) => { const z = l * (0.14 - i * 0.09), a = wob(1.6); b.rod("bark", 0xa08872, 0, r, z, sin(a) * 0.9, r + 0.5 + rand() * 0.5, z - 0.4, 0.032, 5, 0.01); });
+  times(15, (i) => { const z = -l * (0.08 + (i / 15) * 0.46), s = i % 2 ? 1 : -1; b.card("spruce", pick(tone ? [0xa8c898, 0x94b888, 0xb8d4a0] : [0x7f9c80, 0x6c8a70]), s * 0.12, 0.14 + (i % 3) * 0.12, z, 1.1, 1.35, s * (1.25 + rand() * 0.5), { sway: 0.08, lean: 1.15 + rand() * 0.35, up: 0.8 }); });
+}

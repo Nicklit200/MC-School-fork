@@ -7,7 +7,7 @@ import { kit, bush } from "./props.js";
 import { waterMat } from "./places.js";
 import { random } from "./loot.js";
 import { LIE, lies } from "./wheels.js";
-import { boulder, mushrooms, sapling } from "./woodprops.js";
+import { boulder, mushrooms, sapling, windfall } from "./woodprops.js";
 import { rock, weed } from "./roadside/quarry.js";
 
 const P = Math.PI, { pick, wob } = kit, { sin, cos, hypot, abs, max, min, floor, ceil, round, atan2 } = Math;
@@ -92,8 +92,8 @@ function open(sheet, W, paint, w, s) {
       W.chart.push({ t: "area", hex: wall ? "#5a4a3ac0" : "#4a8a92b0", pts: [...mid.map((_, i) => to(...side(i, wide[i]))), ...mid.map((_, i) => to(...side(i, -wide[i]))).reverse()] });
       return { run, mid, wide, side, rows };
     },
-    loft(tile, hex, rows, crease = 0.5) { b.at(0, 0).loft(tile, hex, sheet.m > 0 ? rows : rows.map((q) => [...q].reverse()), { closed: false, caps: false, crease }); },
-    stream(pts, half, { gaps = [], hex = 0x24504a } = {}) {
+    loft(tile, hex, rows, crease = 0.5) { b.at(0, 0).loft(tile, hex, sheet.m < 0 ? rows : rows.map((q) => [...q].reverse()), { closed: false, caps: false, crease }); },
+    stream(pts, half, { gaps = [], hex = 0x182e2a } = {}) {
       const { run, mid, wide, side, rows } = this.cutting(pts, half, gaps), y = -0.24;
       this.loft("dirt", 0x9c8a74, rows([[-1, -0.7, -0.03], [-1, -0.16, -0.06], [-1, 0.12, -0.36], [-0.5, 0, -0.62], [0.5, 0, -0.62], [1, -0.12, -0.36], [1, 0.16, -0.06], [1, 0.7, -0.03]]), 0.3);
       const pos = [], shore = [], deep = [], idx = [], tone = new T.Color(hex), cols = [-1, -0.72, 0, 0.72, 1];
@@ -123,7 +123,7 @@ function open(sheet, W, paint, w, s) {
       return run;
     },
     // Still water. keep: dry ground inside of it. pier: a jetty that goes out from its right side; returns where it begins.
-    pond(x, z, R0, { hex = 0x1c4038, reeds = 0.6, stones = 0.6, deep = 0.7, pier = 0, keep = null } = {}) {
+    pond(x, z, R0, { hex = 0x16302c, reeds = 0.6, stones = 0.6, deep = 0.7, pier = 0, keep = null } = {}) {
       const [X, Z] = to(x, z), p1 = rand() * 6, p2 = rand() * 6, R = (a) => R0 * (1 + 0.13 * sin(2 * a + p1) + 0.07 * sin(3 * a + p2) + 0.03 * sin(5 * a)), n = max(16, round(R0 * 8)), pt = (i, k, plus = 0) => { const a = (i / n) * 2 * P, q = R(a) * k + plus; return [X + cos(a) * q, Z + sin(a) * q]; };
       paint.cut(Array.from({ length: n }, (_, i) => pt(i, 1, 0.16)));
       const ring = (k, plus, y) => Array.from({ length: n }, (_, i) => { const [a, c] = pt(n - 1 - i, k, plus); return [a, y, c]; });
@@ -156,6 +156,8 @@ function open(sheet, W, paint, w, s) {
     },
     stone(x, z, k, y = 0) { this.at(x, z, rand() * 6, y); rock(b, 0, -k * 0.2, 0, k * 2, k * 1.3, k * 1.7, { n: 7, hex: pick([0xb4b0aa, 0xa29e98, 0xc0b8ac]), top: pick([0xb8b4a8, 0x9c9c80]) }); },
     boulder(x, z, k, o) { if (!this.free(x, z, k * 0.62) || !this.clear(x, z, k * 0.5) || hypot(x - sx, z - start[1]) < k + 2.4) return false; const h = k * (0.62 + rand() * 0.3), d = k * (0.75 + rand() * 0.3), t = rand() * 6; this.at(x, z, t); boulder(b, k * 1.15, h, d * 1.15, { n: 12 + floor(k * 3), ...o }); this.round(x, z, k * 0.52, { tall: h > 1.35, h }); return true; },
+    // A tree that lies there: turn 0 has its roots at the lower end of the sheet.
+    windfall(x, z, t, l = 6.5, q = 0.25) { this.at(x, z, t); windfall(b, l, q, w.zone === 11 ? 0 : 1); this.box(x, z, q + 0.06, l / 2 - 0.2, t); this.keep(x, z, l * 0.32); },
     // Barbed wire between posts that lean.
     wire(x0, z0, x1, z1) {
       const l = hypot(x1 - x0, z1 - z0), n = max(1, round(l / 2.3)), t = atan2(z0 - z1, x1 - x0);
@@ -164,9 +166,11 @@ function open(sheet, W, paint, w, s) {
     },
     // ---------- who is there ----------
     foe(kind, x, z, o = {}) { const [X, Z] = to(x, z); W.foe(kind, X, Z, o); },
+    // Is there room for somebody, whatever was meant to be kept free there?
+    bare: (x, z, q) => { const [X, Z] = to(x, z); return max(abs(x), abs(z)) < E - 1 && !placed.some((k) => hypot(k[0] - x, k[1] - z) < k[2] + q) && !W.solids.some((v) => gapTo(v, X, Z) < q) && !W.walls.some((v) => gapTo(v, X, Z) < q) && !W.rooms.some((R) => X > R.r[0] && X < R.r[2] && Z > R.r[1] && Z < R.r[3]); },
     // Those who keep watch around a point: each on a free spot of his own.
     guard(list, x, z, q, o = {}) {
-      list.forEach((kind, i) => { for (let k = 0; k < 40; k++) { const a = i * 2.4 + k * 0.7 + r(0, 0.5), d = q * (0.75 + (k % 5) * 0.16), u = x + sin(a) * d, v = z + cos(a) * d; if (this.free(u, v, 0.45) && hypot(u - sx, v - start[1]) > 9) { placed.push([u, v, 0.5]); return this.foe(kind, u, v, { guard: true, ...o }); } } });
+      list.forEach((kind, i) => { for (let k = 0; k < 40; k++) { const a = i * 2.4 + k * 0.7 + r(0, 0.5), d = q * (0.75 + (k % 5) * 0.16), u = x + sin(a) * d, v = z + cos(a) * d; if (this.bare(u, v, 0.42) && hypot(u - sx, v - start[1]) > 9) { placed.push([u, v, 0.5]); return this.foe(kind, u, v, { guard: true, ...o }); } } });
     },
     prize(name, x, z, t, o) { this.put(name, x, z, t, { ...o, prize: 1 }); },
     settle(land, look) { fill(L, land, look, { ways, kept, nooks, placed, s, w }); },
@@ -233,7 +237,7 @@ function fill(L, land, { mine, dark, snow }, { kept, nooks, placed, s, w }) {
 
   // Boxes: at the spots a place has for them, then anywhere. Never two close together, never at the way in.
   let left = land.crates;
-  const box = (x, z, q) => { if (!there(x, z, q) || !far(x, z, 6) || !apart2(x, z, 0.8) || placed.some((k) => k[3] && hypot(k[0] - x, k[1] - z) < 7)) return false; placed.push([x, z, 0.9, 1]); W.node("crate", ...to(x, z)); left--; return true; };
+  const box = (x, z, q) => { if (!there(x, z, max(q, 0.72)) || !far(x, z, 6) || !apart2(x, z, 0.8) || placed.some((k) => k[3] && hypot(k[0] - x, k[1] - z) < 7)) return false; placed.push([x, z, 0.9, 1]); W.node("crate", ...to(x, z)); left--; return true; };
   for (const [x, z] of nooks.sort((a, c) => c[2] - a[2])) for (let k = 0; left && k < 9; k++) if (box(x + (k ? wob(0.4 * k) : 0), z + (k ? wob(0.4 * k) : 0), 0.62)) break;
   for (let i = 0; left > 0 && i < 500; i++) box(...anywhere(2), i < 300 ? 0.9 : 0.6);
 
@@ -273,9 +277,9 @@ function fill(L, land, { mine, dark, snow }, { kept, nooks, placed, s, w }) {
   // And what is only to be looked at. None of it stops anybody.
   const loose = (n, need, fn, m = 0.4) => { for (let i = 0, k = 0; k < n && i < n * 14; i++) { const [x, z] = anywhere(0.8); if (!need(x, z) || room[look(x, z)] < m || !far(x, z, 2)) continue; fn(x, z, k); k++; } };
   if (!mine) {
-    loose(dark ? 22 : 26, (x, z) => L.clear(x, z, 0.5) && r() < L.trees(x, z) * noise(x, z) * 1.3 && apart2(x, z, 0.35), (x, z) => { L.at(x, z, rand() * 6); sapling(b, 0.5 + rand() * 0.42, dark ? 0 : 1); });
+    loose(dark ? 34 : 38, (x, z) => L.clear(x, z, 0.5) && r() < L.trees(x, z) * noise(x, z) * 1.3 && apart2(x, z, 0.35), (x, z) => { L.at(x, z, rand() * 6); sapling(b, 0.42 + rand() ** 1.5 * 0.7, dark ? 0 : 1); });
     loose(13, (x, z) => L.clear(x, z, 0.2) && L.trees(x, z) > 0.3, (x, z) => { L.at(x, z, rand() * 6); mushrooms(b, pick([0xb8402c, 0xc89048, 0x9a6a44])); }, 0.3);
-    loose(10, (x, z) => L.clear(x, z, 0.4) && apart2(x, z, 0.5), (x, z) => bush(b, ...to(x, z), { tone: pick(dark ? ["dark", "olive"] : ["dark", "green", "olive", "gold"]), k: 0.6 + rand() * 0.4 }));
+    loose(18, (x, z) => L.clear(x, z, 0.4) && apart2(x, z, 0.5) && r() < noise(x, z), (x, z) => bush(b, ...to(x, z), { tone: pick(dark ? ["dark", "olive"] : ["dark", "green", "olive", "gold"]), k: 0.6 + rand() * 0.8 }));
     loose(8, (x, z) => L.clear(x, z, 0.4), (x, z) => L.stone(x, z, 0.16 + rand() * 0.2), 0.5);
     loose(16, () => true, (x, z) => L.at(x, z, rand() * 6).mark("moss", pick([0x9aa868, 0x86985a, 0x788c50]), 0, 0, 1.4 + rand() * 1.6, 1.2 + rand() * 1.4, 0, 0.75, 0.012), 0);
     loose(7, (x, z) => L.clear(x, z, 0.3), (x, z) => L.at(x, z, rand() * 6).rod("bark", 0xc0a088, -0.8, 0.08, 0, 0.8 + rand() * 0.6, 0.07, 0.2, 0.09, 6, 0.05), 0.7);
