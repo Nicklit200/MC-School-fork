@@ -57,8 +57,6 @@ export function bend(group, skins, more) {
   }
   list.forEach((l, i) => { const m = meshes[i], { position: p, normal: n } = m.geometry.attributes; let k = 0; for (const { pos, nor } of l) { p.array.set(pos, k); n.array.set(nor, k); k += pos.length; } p.needsUpdate = n.needsUpdate = true; m.frustumCulled = false; });
 }
-// Only while it really happens, not when a saved game is laid out again: chips are asked for, and none come.
-export const happens = (c) => { let on = false; c.chip(0, 0, 0, 0, { get far() { on = true; return 0; } }); return on; };
 // A row of n stitches along points: one long skin that shrinks to nothing between two of them. flat: without a back, where there are many.
 export function stitch(pts, n, wide, { lift = 0.002, share = 0.64, flat = false } = {}) {
   const far = [0], all = () => far.at(-1), on = flat ? [-1, 1] : [-1, 0, 1], rows = on.map(() => []);
