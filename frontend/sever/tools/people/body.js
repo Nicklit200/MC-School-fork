@@ -25,8 +25,8 @@ const folds = (a, b, wide, seed, long = 3.2) => {
 };
 // Cloth goes straight over the hollows of the body, see form.js.
 const OVER = [{ lady: 0, cloth: 1 }, { lady: 1, cloth: 1 }], over = (o) => OVER[o?.lady ? 1 : 0];
-// Large and slow: how cloth hangs.
-const hang = (x, y, z, seed = 0) => fbm(x * 9 + seed, y * 6, z * 9, 2);
+// Large and slow: how cloth hangs. around: the same on a sleeve or a leg, by its angle.
+const hang = (x, y, z, seed = 0) => fbm(x * 9 + seed, y * 6, z * 9, 2), around = (t, y, seed) => fbm(sin(t) * 1.1 + seed, y * 9, cos(t) * 1.1, 2);
 const DUST = lin(0x8d8066), SOOT = lin(0x14100c), MUD = lin(0x5a4630);
 // The look of woven stuff: faded in some places, rubbed pale where it stands out, dirt in the folds and lower down. pale: its colour where
 // it is worn; grain: how much the threads can be told apart; dusty: how much of the ground is on it; twill: slanted lines.
@@ -72,7 +72,7 @@ function skin(S, p, n, { red = 0, vein = 0, hair = 0, dirt = 0.3, sweat = 0.1 } 
   S.bump = (a, b, c) => noise(a * 420, b * 420, c * 420); S.amp = 0.00022;
 }
 const neck = { id: "neck", for: "always", tint: "skin", grid: [24, 5], size: [320, 80], ring: true, bones: (u, v, p) => bonesTorso(p),
-  at(u, v, o) { const y = mix(1.385, 1.496, v), k = smooth(1.455, 1.496, y); return torsoAt(u, torsoV(y), -0.001 - 0.024 * k, o); },
+  at(u, v, o) { const y = mix(1.385, 1.503, v), k = smooth(1.468, 1.503, y); return torsoAt(u, torsoV(y), -0.001 - 0.026 * k, o); },
   shade(S, p, n, u) { skin(S, p, n, { red: 0.22 * smooth(0.5, 1.4, abs(ang(u))) + 0.1, dirt: 0.45, sweat: 0.25 }); tone(S, [1.0, 0.8, 0.7], 0.3); } };
 const arm = { id: "arm", for: "body:none", tint: "skin", grid: { u: 12, v: [0, 0.07, 0.16, 0.25, 0.32, 0.38, 0.44, 0.52, 0.62, 0.74, 0.88, 1] }, size: [208, 256], ring: true, sides: true, bones: (u, v, p) => bonesArm(p),
   at: (u, v, o) => armAt(u, armV(mix(0.852, 1.235, v)), 0, o),
@@ -82,7 +82,7 @@ const arm = { id: "arm", for: "body:none", tint: "skin", grid: { u: 12, v: [0, 0
     // The crook of the arm: two fine lines.
     for (const q of [1.083, 1.092]) { const d = y - q - 0.006 * cos(t * 2), k = hill(d, t, 0.0015, 0.9); dim(S, 1 - 0.3 * k); S.high -= k * 0.0008; }
   } };
-const leg = { id: "leg", for: "legs:none", tint: "skin", grid: { u: 14, v: [0, 0.07, 0.15, 0.24, 0.33, 0.42, 0.5, 0.56, 0.61, 0.66, 0.71, 0.77, 0.86, 1] }, size: [256, 416], ring: true, sides: true, bones: (u, v, p) => bonesLeg(p),
+const leg = { id: "leg", for: "legs:none", tint: "skin", with: { feet: "none" }, grid: { u: 14, v: [0, 0.07, 0.15, 0.24, 0.33, 0.42, 0.5, 0.56, 0.61, 0.66, 0.71, 0.77, 0.86, 1] }, size: [256, 416], ring: true, sides: true, bones: (u, v, p) => bonesLeg(p),
   at: (u, v, o) => legAt(u, legV(mix(0.062, 0.7, v)), 0, o),
   shade(S, p, n, u, v) {
     const t = ang(u), y = p[1], knee = hill(y - 0.468, t, 0.035, 0.75);
@@ -126,9 +126,9 @@ function sweat(S, t, y, x) {
   const n = fbm(x * 14 + 3, y * 14, t * 1.4, 4) * 0.05, front = smooth(0.05, -0.02, hypot(x * 0.95, (1.445 - y) * 0.52) - 0.052 + n) * smooth(0.2, 0.6, cos(t)), pits = smooth(0.025, -0.02, hypot((abs(x) - 0.175) * 0.8, (y - 1.325) * 0.72) - 0.05 + n), spine = smooth(0.03, -0.02, hypot(x * 1.05, (1.3 - y) * 0.36) - 0.055 + n) * smooth(-0.2, -0.6, cos(t)), k = max(front, pits, spine * 0.9);
   tone(S, [0.7, 0.67, 0.6], k * 0.85); S.rough -= k * 0.12;
 }
-const neckline = (t) => mix(1.472, 1.431, smooth(-0.55, 0.95, cos(t)) ** 1.3);
+const neckline = (t) => mix(1.489, 1.445, smooth(-0.35, 0.98, cos(t)) ** 1.6);
 // In front it is stuck behind the belt, so that one sees the buckle.
-const tuck = (t) => smooth(0.62, 0.16, abs(t + 0.05)), shirtY = (u, v) => mix(0.868 + 0.083 * tuck(ang(u)), neckline(ang(u)), v);
+const tuck = (t) => smooth(0.78, 0.27, abs(t + 0.03)), shirtY = (u, v) => mix(0.87 + 0.075 * tuck(ang(u)), neckline(ang(u)), v);
 export const shirtPuff = (u, y) => {
   const t = ang(u), x = 0.17 * sin(t), c = cos(t), side = abs(sin(t)), s = t * 0.15;
   let h = 0.009 + 0.004 * smooth(1.2, 1.0, y) + 0.011 * smooth(1.0, 0.9, y) + 0.003 * hang(x, y, c * 0.1, 3);
@@ -137,7 +137,8 @@ export const shirtPuff = (u, y) => {
   h += 0.0046 * folds(s, y + 0.12 * abs(x) * (c > 0 ? 1 : -1), 0.03, 11) * hill(y - 0.985, 0, 0.07) * (0.55 + 0.45 * side);
   h += 0.004 * folds((abs(x) + y) * 0.7, (y - abs(x) * 0.9) * 0.75, 0.026, 23 + (x > 0 ? 4 : 0)) * hill(abs(x) - 0.13, y - 1.28, 0.05, 0.075);
   h += 0.0032 * folds(y, s + 0.1 * (y - 1.1) * Math.sign(x), 0.034, 37, 4) * smooth(1.26, 1.12, y) * smooth(0.93, 1.02, y);
-  return h;
+  // Behind the belt it lies close.
+  return mix(h, 0.003, tuck(t) * smooth(0.985, 0.968, y));
 };
 const shirt = { id: "shirt", for: "body:none", grid: { u: 28, v: [0, 0.018, 0.09, 0.17, 0.25, 0.33, 0.41, 0.49, 0.57, 0.64, 0.71, 0.77, 0.83, 0.88, 0.925, 0.955, 0.985, 1] }, size: [640, 336], ring: true, bones: (u, v, p) => bonesTorso(p),
   at(u, v, o) {
@@ -156,12 +157,12 @@ const shirt = { id: "shirt", for: "body:none", grid: { u: 28, v: [0, 0.018, 0.09
     if (p[2] > 0 && abs(a) < 0.03) { const k = exp(-((b / 0.0018) ** 2)) * smooth(0.03, 0.024, abs(a)); dim(S, 1 - 0.6 * k); S.high -= k * 0.001; const f = abs(((a / 0.0085) % 1 + 1) % 1 - 0.5); if (f < 0.13 && abs(b) < 0.0065) { set(S, lin(0x3a3530)); S.high += 0.001; } }
     tone(S, [0.62, 0.5, 0.36], 0.55 * smooth(0.12, 0.5, fbm(p[0] * 13 + 8, y * 13, p[2] * 13, 4) - 0.25 * smooth(0.95, 1.2, y)));
   } };
-const shirtSleeve = { id: "shirt-sleeve", for: "body:none", grid: { u: 14, v: [0, 0.03, 0.14, 0.27, 0.39, 0.48, 0.56, 0.64, 0.72, 0.8, 0.88, 1] }, size: [272, 192], ring: true, sides: true, bones: (u, v, p) => bonesArm(p),
+const shirtSleeve = { id: "shirt-sleeve", for: "body:none", grid: { u: 14, v: [0, 0.03, 0.14, 0.27, 0.39, 0.485, 0.545, 0.605, 0.665, 0.725, 0.79, 0.87, 1] }, size: [272, 192], ring: true, sides: true, bones: (u, v, p) => bonesArm(p),
   at(u, v, o) {
     const h = mix(1.158, 1.45, v), t = ang(u), low = smooth(0.022, 0, v), s = t * 0.06, inner = smooth(0.2, -0.9, sin(t));
-    let k = 0.0115 + 0.006 * smooth(0.5, 0, v) + 0.0025 * hang(s * 4, h, t, 9);
+    let k = 0.0095 + 0.004 * smooth(0.5, 0, v) + 0.0025 * around(t, h, 9);
     k += 0.0042 * folds(s + h * 0.4, h * 0.8 + s * 0.75, 0.024, 51) * (0.35 + 0.65 * inner) * smooth(0, 0.12, v) * smooth(1, 0.7, v);
-    return armAt(u, armV(h), k * (1 - smooth(0.62, 0.85, v) * 0.75) * (1 - low) - 0.003 * low, o);
+    return armAt(u, armV(h), k * (1 - smooth(0.7, 0.95, v) * 0.3) * (1 - low) - 0.003 * low, o);
   },
   shade(S, p, n, u, v) {
     const t = ang(u);
@@ -186,7 +187,7 @@ const shortsSeat = { id: "shorts-seat", for: "legs:none", grid: { u: 24, v: [0, 
       if (d < 0.006) { const k = smooth(0.0036, 0.0022, d); blend(S, lin(0xd9cdb4), k); if (k > 0.3) dim(S, 0.85 + 0.2 * sin((y + p[0]) * 1500)); S.high += k * 0.0026; dim(S, 1 - 0.4 * hill(d - 0.0046, 0, 0.0014)); }
     }
   } };
-const shortsLeg = { id: "shorts-leg", for: "legs:none", grid: { u: 16, v: [0, 0.03, 0.13, 0.26, 0.39, 0.52, 0.65, 0.78, 0.9, 1] }, size: [352, 256], ring: true, sides: true, bones: (u, v, p) => bonesLeg(p),
+const shortsLeg = { id: "shorts-leg", for: "legs:none", with: { feet: "none" }, grid: { u: 16, v: [0, 0.03, 0.13, 0.26, 0.39, 0.52, 0.65, 0.78, 0.9, 1] }, size: [352, 256], ring: true, sides: true, bones: (u, v, p) => bonesLeg(p),
   at(u, v, o) {
     const y = mix(0.575, 0.965, v), t = ang(u), s = t * 0.09, low = smooth(0.02, 0, v), wide = smooth(0.62, 0, v);
     let k = 0.009 + 0.017 * wide * (1 + 0.25 * sin(t * 3 + 1)) + 0.004 * folds(y, s, 0.036, 71, 4) * smooth(1, 0.7, v) + 0.004 * folds(s + y * 0.3, y * 0.9 - s * 0.5, 0.03, 77) * smooth(0.45, 0.8, v) * smooth(0.2, 0.9, cos(t + 0.6));
@@ -206,7 +207,7 @@ const OLIVE = { hex: 0x5a6142, pale: 0xa9a680, deep: 0x3f4630, fade: 0.17, worn:
 const jacketY = (u, v) => mix(0.818, 1.468, v), yoke = (t, x) => (cos(t) > 0 ? 1.352 - 0.12 * abs(x) : 1.338);
 const jacketPuff = (u, y) => {
   const t = ang(u), c = cos(t), x = 0.19 * sin(t), s = t * 0.17, side = abs(sin(t)), front = smooth(0.1, 0.5, c);
-  let h = 0.02 + 0.004 * hill(y - 1.24, 0, 0.1) + 0.007 * smooth(0.97, 0.87, y) + 0.004 * hill(y - 1.405, side - 1, 0.03, 0.4) - 0.004 * smooth(1.41, 1.46, y) + 0.0035 * hang(x, y, c * 0.1, 17);
+  let h = 0.02 + 0.004 * hill(y - 1.24, 0, 0.1) + 0.007 * smooth(0.97, 0.87, y) - 0.005 * smooth(1.33, 1.39, y) + 0.0035 * hang(x, y, c * 0.1, 17);
   // Drawn together by the string in the waist: above it the cloth hangs over, small gathers run into it.
   h += -0.007 * hill(y - 1.045, 0, 0.018) + 0.006 * hill(y - 1.09, 0, 0.03) + 0.0022 * folds(y, s, 0.021, 81, 2.4) * hill(y - 1.045, 0, 0.045);
   h += 0.0062 * folds(s, y + 0.1 * abs(x), 0.036, 83, 3) * hill(y - 1.11, 0, 0.055) * (0.35 + 0.65 * side);
@@ -244,7 +245,7 @@ const jacket = { id: "jacket", for: "body:jacket", grid: { u: 30, v: [0, 0.02, 0
 // The sleeve. Inner side of the elbow: folds that run together, towards the shoulder they are drawn from the arm pit.
 const sleevePuff = (u, h) => {
   const t = ang(u), s = t * 0.066, c = cos(t), inner = smooth(0.25, -0.9, sin(t)), cuff = smooth(0.912, 0.908, h);
-  let k = 0.015 + 0.003 * hang(s * 5, h, t, 31) + 0.003 * hill(h - 1.0, 0, 0.05) + 0.003 * hill(h - 0.94, 0, 0.022) - 0.011 * smooth(1.3, 1.4, h);
+  let k = 0.0125 + 0.003 * around(t, h, 31) + 0.003 * hill(h - 1.0, 0, 0.05) + 0.003 * hill(h - 0.94, 0, 0.022) - 0.001 * smooth(1.26, 1.37, h);
   k += 0.0072 * folds(s, h - 0.16 * abs(s) * 2, 0.027, 111, 2.6) * hill(h - 1.085, 0, 0.05) * (0.3 + 0.7 * smooth(-0.4, 0.7, c));
   k += 0.005 * folds(s - h * 0.35, h * 0.92 + s * 0.42, 0.033, 117) * hill(h - 0.985, 0, 0.055) + 0.0055 * folds(s + h * 0.6, h * 0.75 - s * 0.7, 0.032, 123) * hill(h - 1.24, 0, 0.085) * (0.35 + 0.65 * inner);
   k += 0.0026 * folds(h, s, 0.016, 129, 2.2) * hill(h - 0.925, 0, 0.018);
@@ -252,7 +253,7 @@ const sleevePuff = (u, h) => {
   const patchOn = smooth(1.03, 0.97, hypot(wrap(t - PI) / 0.95, (h - 1.085) / 0.066));
   return mix(k + 0.0016 * patchOn, 0.0125, cuff) + 0.002 * cuff * smooth(0.862, 0.866, h) * smooth(0.862, 0.87, h);
 };
-const jacketSleeve = { id: "jacket-sleeve", for: "body:jacket", grid: { u: 14, v: [0, 0.015, 0.075, 0.09, 0.15, 0.21, 0.27, 0.33, 0.38, 0.43, 0.49, 0.55, 0.61, 0.67, 0.73, 0.785, 0.835, 0.885, 0.94, 1] }, size: [368, 512], ring: true, sides: true, bones: (u, v, p) => bonesArm(p),
+const jacketSleeve = { id: "jacket-sleeve", for: "body:jacket", grid: { u: 14, v: [0, 0.015, 0.075, 0.09, 0.15, 0.21, 0.27, 0.33, 0.38, 0.43, 0.49, 0.55, 0.61, 0.67, 0.72, 0.76, 0.795, 0.825, 0.855, 0.885, 0.925, 1] }, size: [368, 512], ring: true, sides: true, bones: (u, v, p) => bonesArm(p),
   at(u, v, o) { const h = mix(0.862, 1.45, v), low = smooth(0.012, 0, v); return armAt(u, armV(h), sleevePuff(u, h) * (1 - low) + 0.002 * low, o); },
   shade(S, p, n, u, v) {
     const t = ang(u), h = mix(0.862, 1.45, v), s = t * 0.07, w = wrap(t - PI), e = hypot(w / 0.95, (h - 1.085) / 0.066);
@@ -310,13 +311,15 @@ const collar = { id: "jacket-collar", for: "body:jacket", grid: { u: [0, 0.05, 0
 // ---------------------------------------------------------------- the jeans
 const DENIM = { hex: 0x3d4e63, pale: 0x9fb0bf, deep: 0x232f42, fade: 0.2, worn: 0.85, grain: 0.13, dusty: 0.18, thick: 0.0006, twill: 1 }, ORANGE = 0xd08a3c;
 const legPuff = (u, y) => {
-  const t = ang(u), s = t * 0.08, c = cos(t), behind = smooth(0.1, -0.8, c), K = 0.012 + 0.0025 * hang(s * 5, y, t, 41);
+  const t = ang(u), s = t * 0.08, c = cos(t), behind = smooth(0.1, -0.8, c), K = 0.012 + 0.003 * around(t, y, 41);
   // Wide over the knee, tight behind it; above the shoe the cloth lies in rolls.
-  let k = K + 0.006 * hill(y - 0.44, t, 0.07, 1.1) + 0.007 * hill(y - 0.255, 0, 0.055) - 0.009 * smooth(0.215, 0.17, y);
+  let k = K + 0.006 * hill(y - 0.44, t, 0.07, 1.1) + 0.008 * hill(y - 0.262, 0, 0.05);
   k += 0.0085 * folds(s, y + 0.05 * sin(t * 2 + 1), 0.029, 151, 3.4) * hill(y - 0.262, 0, 0.05) + 0.0032 * folds(s, y - 0.1 * s, 0.03, 155) * hill(y - 0.35, 0, 0.045);
   k += 0.0072 * folds(s, y + 0.35 * abs(wrap(t - PI)) * 0.07, 0.026, 161, 2.4) * hill(y - 0.462, 0, 0.055) * behind + 0.004 * folds(s, y - 0.04 * t * t, 0.03, 165) * hill(y - 0.52, 0, 0.04) * smooth(-0.1, 0.7, c);
   k += 0.0055 * folds(s * 0.7 + y * 0.7, y * 0.75 - s * 0.75, 0.031, 171) * hill(y - 0.84, 0, 0.075) * smooth(-0.2, 0.6, cos(t + 0.35)) + 0.0045 * folds(y, s + y * 0.12, 0.05, 175, 4) * hill(y - 0.68, 0, 0.1);
-  return k + 0.004 * folds(s, y - s * 0.3, 0.036, 181) * hill(y - 0.8, 0, 0.05) * behind;
+  k += 0.004 * folds(s, y - s * 0.3, 0.036, 181) * hill(y - 0.8, 0, 0.05) * behind;
+  // Inside of the boot it lies close to the leg.
+  return mix(0.0035, k, smooth(0.203, 0.226, y));
 };
 const jeansLeg = { id: "jeans-leg", for: "legs:jeans", grid: { u: 16, v: [0, 0.05, 0.11, 0.155, 0.185, 0.215, 0.245, 0.28, 0.33, 0.38, 0.42, 0.46, 0.51, 0.57, 0.64, 0.71, 0.78, 0.84, 0.89, 0.94, 1] }, size: [448, 760], ring: true, sides: true, bones: (u, v, p) => bonesLeg(p),
   at(u, v, o) { const y = mix(0.072, 0.968, v), low = smooth(0.008, 0, v); return legAt(u, legV(y), legPuff(u, y) * (1 - low * 0.8), o); },
@@ -422,7 +425,7 @@ const boot = { id: "boot", for: "feet:boots", grid: { u: [0, 0.07, 0.14, 0.21, 0
     const m = fbm(p[0] * 40 + 5, p[1] * 40, p[2] * 40, 4), low = smooth(0.06, 0.018, p[1] + m * 0.05); blend(S, MUD, low * 0.7); S.coat *= 1 - low * 0.8; S.rough = mix(S.rough, 0.95, low);
   } };
 // The sole: around the foot (u) from the middle below (v 0) out to its edge and up. Blocks of tread, a pale welt with stitches on top.
-const outline = (t) => { const s = sin(t), c = cos(t), z = c > 0 ? 0.1445 * c ** 0.8 : -0.147 * abs(c) ** 0.76, q = z / 0.147, w = 0.0545 - 0.012 * hill(q + 0.2, 0, 0.36) - 0.0075 * smooth(-0.3, -0.9, q) - 0.002 * smooth(0.5, 1, q); return [0.0945 + w * Math.sign(s) * abs(s) ** 0.78 - 0.0035 * smooth(0.3, 1, q), 0.046 + z]; };
+const outline = (t) => { const s = sin(t), c = cos(t), z = c > 0 ? 0.142 * c ** 0.74 : -0.147 * abs(c) ** 0.76, q = z / 0.147, w = 0.0572 - 0.0135 * hill(q + 0.22, 0, 0.38) - 0.0085 * smooth(-0.3, -0.9, q); return [0.0945 + w * Math.sign(s) * abs(s) ** 0.78 - 0.0035 * smooth(0.3, 1, q), 0.046 + z]; };
 const soleAt = (u, v) => {
   const t = ang(u), [x, z] = outline(t), cx = 0.0945, cz = 0.046, heel = smooth(0.012, 0.0, z) * smooth(-0.2, 0.0, 0), lug = smooth(-0.25, 0.25, sin(t * 21)), P = [[0, 0, 0.004], [0.3, 0.86, 0.002], [0.42, 0.98, 0.001], [0.55, 1.01, 0.006], [0.72, 1.005, 0.019], [0.8, 1.035, 0.0215], [0.92, 1.03, 0.0275], [1, 0.9, 0.0295]];
   let i = 0; while (i < P.length - 2 && v > P[i + 1][0]) i++; const f = (v - P[i][0]) / (P[i + 1][0] - P[i][0]), r = mix(P[i][1], P[i + 1][1], f), y = mix(P[i][2], P[i + 1][2], f), cut = 0.04 * (1 - lug) * smooth(0.25, 0.4, v) * smooth(0.76, 0.7, v);
@@ -436,7 +439,7 @@ const sole = { id: "boot-sole", for: "feet:boots", grid: { u: 22, v: [0, 0.36, 0
   } };
 // The sock: thick grey wool, turned over the edge of the boot.
 const sock = { id: "boot-sock", for: "feet:boots", grid: [14, 5], size: [208, 64], ring: true, sides: true, bones: (u, v, p) => bonesLeg(p),
-  at(u, v, o) { const t = ang(u), [r, y] = [[0.02, 0.196], [0.0245, 0.2045], [0.0235, 0.218], [0.0175, 0.2275], [0.0085, 0.2255], [0.002, 0.212]].reduce((a, q, i, l) => { const k = v * 5, f = max(0, 1 - abs(k - i)); return [a[0] + q[0] * f, a[1] + q[1] * f]; }, [0, 0]), rib = 0.0012 * sin(t * 26) * smooth(0, 0.2, v) * smooth(1, 0.7, v); return legAt(u, legV(y + 0.004 * sin(t * 2 + 0.6)), r + rib + 0.0015 * hang(t, y * 3, 2, 3), o); },
+  at(u, v, o) { const t = ang(u), [r, y] = [[0.02, 0.196], [0.0245, 0.2045], [0.0235, 0.218], [0.0175, 0.2275], [0.0085, 0.2255], [0.002, 0.212]].reduce((a, q, i, l) => { const k = v * 5, f = max(0, 1 - abs(k - i)); return [a[0] + q[0] * f, a[1] + q[1] * f]; }, [0, 0]), rib = 0.0012 * sin(t * 26) * smooth(0, 0.2, v) * smooth(1, 0.7, v); return legAt(u, legV(y + 0.004 * sin(t * 2 + 0.6)), r + rib + 0.0015 * around(t, y, 3), o); },
   shade(S, p, n, u, v) { const t = ang(u), r = sin(t * 26), k = abs((((v * 9 + r * 0.25) % 1) + 1) % 1 - 0.5) * 2; set(S, lin(0xb9ab8c)); dim(S, 1 + 0.16 * r - 0.22 * smooth(0.75, 1, k) + 0.2 * fbm(p[0] * 60, p[1] * 60, p[2] * 60, 3)); const b = abs(v - 0.36); if (b < 0.075) blend(S, lin(0x8a3a2c), 0.85); blend(S, MUD, 0.35 * smooth(0, 0.4, fbm(p[0] * 30, p[1] * 30, p[2] * 30, 3))); S.rough = 0.95; S.high += 0.0008 * (1 - smooth(0.6, 1, k)); } };
 
 export const PIECES = [neck, arm, leg, toes, back, ...digits, shirt, shirtSleeve, shortsSeat, shortsLeg, jacket, jacketSleeve, pocketBig, pocketChest, collar, jeansSeat, jeansLeg, belt, buckle, boot, sole, sock];

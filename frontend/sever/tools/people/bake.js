@@ -44,7 +44,7 @@ class Around {
   }
 }
 // For the darkness he stands with his arms and legs away from himself: an arm that hangs down never leaves its shadow on the body.
-const APART = posed((r) => { r.arms[1].up.rotation.z = 0.75; r.arms[0].up.rotation.z = -0.75; r.legs[1].up.rotation.z = 0.13; r.legs[0].up.rotation.z = -0.13; });
+const APART = posed((r) => { r.arms[1].up.rotation.z = 0.5; r.arms[0].up.rotation.z = -0.5; r.legs[1].up.rotation.z = 0.13; r.legs[0].up.rotation.z = -0.13; });
 // What else he wears while he wears this piece: the plain things, so that nothing is painted dark that may lie open.
 const USUAL = { ...DRESS, legs: "jeans", feet: "boots" };
 export function outfit(p) {
@@ -125,7 +125,7 @@ export function paint(p, r, all, { looks = 4, rays = 20 } = {}) {
     const n = I(i, j), inX = i - L, inY = j - L, seen = inX >= 0 && inY >= 0 && inX < X && inY < Y;
     // The relief is needed one point further than the colour.
     if (inX < -1 || inY < -1 || inX > X || inY > Y) continue;
-    const deep = deepAt(i, j), turn = bent[j * W + i], out = smooth(0.12, 0.75, turn), cave = smooth(0.1, 0.8, -turn), nx = Q[n], ny = Q[n + 1], nz = Q[n + 2], I1 = I(right(i, 1), j), I0 = I(left(i, 1), j), J1 = I(i, high(j, 1)), J0 = I(i, low(j, 1));
+    const deep = deepAt(i, j) * (1 - 0.5 * smooth(0.25, 0.9, Q[n + 1])), turn = bent[j * W + i], out = smooth(0.12, 0.75, turn), cave = smooth(0.1, 0.8, -turn), nx = Q[n], ny = Q[n + 1], nz = Q[n + 2], I1 = I(right(i, 1), j), I0 = I(left(i, 1), j), J1 = I(i, high(j, 1)), J0 = I(i, low(j, 1));
     let cr = 0, cg = 0, cb = 0, cs = 0;
     for (let k = 0; k < (seen ? looks : 1); k++) {
       const [a, b] = looks > 1 ? spot[k & 3] : [0.5, 0.5], fa = (a - 0.5) / 2, fb = (b - 0.5) / 2;
