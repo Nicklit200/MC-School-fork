@@ -22,6 +22,8 @@ on:
       - '.github/workflows/school-month-calendar.yml'
   push:
     branches: [feat/skills-school-monthly-plans-20261120]
+permissions:
+  contents: read
 jobs:
   school-calendar:
     runs-on: ubuntu-latest

@@ -55,6 +55,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         userRepository.findById(claims.userId())
                 .filter(user -> user.getStatus() == UserStatus.ACTIVE)
                 .filter(user -> !user.isArchived())
+                .filter(user -> !user.isRevoked(claims.issuedAt()))
                 .filter(user -> {
                     if (!user.isTrialGuest()) return true;
                     java.util.UUID classId = jwtService.trialClassId(token).orElse(null);

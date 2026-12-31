@@ -104,13 +104,13 @@ public class EmailNotificationService implements NotificationService {
                     .build();
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                log.error("Brevo API email send failed for {}: status={} error={}", toEmail, response.statusCode(), response.body());
+                log.error("Brevo API email send failed: status={}", response.statusCode());
             }
         } catch (IOException e) {
-            log.error("Brevo API email send failed for {}: {}", toEmail, e.getMessage());
+            log.error("Brevo API email send failed: type={}", e.getClass().getSimpleName());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            log.error("Brevo API email send interrupted for {}: {}", toEmail, e.getMessage());
+            log.error("Brevo API email send interrupted");
         }
     }
 

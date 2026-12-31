@@ -145,7 +145,8 @@ public class McpOAuthService {
         if (refreshToken == null || refreshToken.isBlank()) throw new IllegalArgumentException("refresh_token is required");
 
         List<TokenRow> rows = jdbcTemplate.query(
-                "SELECT client_id, scope, resource, expires_at, revoked, user_id FROM mcp_oauth_tokens " +
+                "SELECT client_id, scope, resource, expires_at, revoked OR EXISTS (SELECT 1 FROM users u WHERE u.id = mcp_oauth_tokens.user_id " +
+                        "AND u.credentials_changed_at > mcp_oauth_tokens.created_at) AS revoked, user_id FROM mcp_oauth_tokens " +
                         "WHERE token_hash = ? AND token_kind = 'refresh'",
                 (rs, rowNum) -> new TokenRow(
                         rs.getString("client_id"),
@@ -173,7 +174,8 @@ public class McpOAuthService {
     public Optional<User> resolveAccessToken(String bearerToken) {
         if (bearerToken == null || bearerToken.isBlank()) return Optional.empty();
         List<TokenRow> rows = jdbcTemplate.query(
-                "SELECT client_id, scope, resource, expires_at, revoked, user_id FROM mcp_oauth_tokens " +
+                "SELECT client_id, scope, resource, expires_at, revoked OR EXISTS (SELECT 1 FROM users u WHERE u.id = mcp_oauth_tokens.user_id " +
+                        "AND u.credentials_changed_at > mcp_oauth_tokens.created_at) AS revoked, user_id FROM mcp_oauth_tokens " +
                         "WHERE token_hash = ? AND token_kind = 'access'",
                 (rs, rowNum) -> new TokenRow(
                         rs.getString("client_id"),

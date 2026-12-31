@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { ApiRequestError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { useProductMode } from '../product/productMode';
 import { homePathForRole } from '../auth/roleRoutes';
@@ -16,7 +17,7 @@ export function LoginPage() {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<'wrong' | 'wait' | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   if (user) {
@@ -25,13 +26,13 @@ export function LoginPage() {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    setError(false);
+    setError(null);
     setSubmitting(true);
     try {
       const loggedIn = await login(identifier, password);
       navigate(homePathForRole(loggedIn.role), { replace: true });
-    } catch {
-      setError(true);
+    } catch (failure) {
+      setError(failure instanceof ApiRequestError && failure.status === 429 ? 'wait' : 'wrong');
     } finally {
       setSubmitting(false);
     }
@@ -57,7 +58,8 @@ export function LoginPage() {
             : language === 'UK' ? 'Увійдіть, щоб продовжити роботу в системі' : 'Войдите, чтобы продолжить работу в системе'}
         </p>
 
-        {error && <div className="banner banner--error">{t('login.error')}</div>}
+        {error && <div className="banner banner--error" role="alert">{error === 'wrong' ? t('login.error')
+          : language === 'DE' ? 'Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.' : language === 'UK' ? 'Забагато невдалих спроб. Спробуйте через 15 хвилин.' : 'Слишком много неудачных попыток. Попробуйте через 15 минут.'}</div>}
 
         <label className="field login-field">
           <span className="field__label">{language === 'DE' ? 'Login oder E-Mail' : language === 'UK' ? 'Логін або email' : 'Логин или email'}</span>

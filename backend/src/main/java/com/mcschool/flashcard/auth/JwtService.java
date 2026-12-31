@@ -40,7 +40,7 @@ public class JwtService {
     static final String KNOWN_INSECURE_SECRET = "local-dev-only-jwt-secret-change-me-1234567890";
 
     /** What we trust from a verified token. */
-    public record TokenClaims(UUID userId, Role role) {
+    public record TokenClaims(UUID userId, Role role, Instant issuedAt) {
     }
 
     private final SecretKey key;
@@ -48,7 +48,8 @@ public class JwtService {
 
     @Autowired
     public JwtService(JwtProperties properties,
-                      @Value("${app.security.jwt.fail-on-insecure-secret:false}") boolean failOnInsecureSecret) {
+                      @Value("${app.security.jwt.fail-on-insecure-secret:false}") boolean failOnInsecureSecret,
+                      @Value("${RAILWAY_ENVIRONMENT_NAME:}") String hostedEnvironment) {
         String secret = properties.secret();
         if (secret == null || secret.length() < 32) {
             throw new IllegalStateException(
@@ -57,7 +58,8 @@ public class JwtService {
         if (isInsecure(secret)) {
             String message = "app.security.jwt.secret is set to the built-in insecure development value; "
                     + "set a strong random JWT_SECRET before exposing this service.";
-            if (failOnInsecureSecret) {
+            // On the hosting platform nobody may be able to sign tokens with a value from the source code.
+            if (failOnInsecureSecret || !hostedEnvironment.isBlank()) {
                 throw new IllegalStateException(message);
             }
             log.warn("SECURITY WARNING: {}", message);
@@ -68,7 +70,7 @@ public class JwtService {
 
     /** Convenience constructor for tests (never fails on the insecure default). */
     JwtService(JwtProperties properties) {
-        this(properties, false);
+        this(properties, false, "");
     }
 
     private static boolean isInsecure(String secret) {
@@ -143,7 +145,8 @@ public class JwtService {
             Claims claims = parseClaims(token);
             UUID userId = UUID.fromString(claims.getSubject());
             Role role = Role.valueOf(claims.get("role", String.class));
-            return Optional.of(new TokenClaims(userId, role));
+            Date issuedAt = claims.getIssuedAt();
+            return Optional.of(new TokenClaims(userId, role, issuedAt == null ? null : issuedAt.toInstant()));
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }

@@ -24,12 +24,15 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    /** Checked when there is no such account, so that the answer takes as long as for a wrong password. */
+    private final String nobody;
 
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
                        JwtService jwtService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.nobody = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
     @Transactional(readOnly = true)
@@ -37,10 +40,10 @@ public class AuthService {
         String identifier = request.email().trim();
         User user = userRepository.findByEmail(identifier.toLowerCase(Locale.ROOT))
                 .or(() -> userRepository.findByUsernameIgnoreCase(identifier))
-                .orElseThrow(AuthService::invalidCredentials);
-        if (user.isArchived()
-                || user.getPasswordHash() == null
-                || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+                .filter(found -> !found.isArchived() && found.getPasswordHash() != null)
+                .orElse(null);
+        boolean matches = passwordEncoder.matches(request.password(), user == null ? nobody : user.getPasswordHash());
+        if (user == null || !matches) {
             throw invalidCredentials();
         }
         return issueToken(user);

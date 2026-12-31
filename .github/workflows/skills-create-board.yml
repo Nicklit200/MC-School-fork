@@ -8,6 +8,8 @@ on:
       - 'backend/src/test/java/com/mcschool/flashcard/skills/**'
       - 'frontend/public/skills-board/**'
       - '.github/workflows/skills-create-board.yml'
+permissions:
+  contents: read
 jobs:
   verify:
     runs-on: ubuntu-latest

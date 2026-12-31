@@ -12,6 +12,8 @@ on:
       - "mobile/**"
       - ".github/workflows/mobile-ci.yml"
 
+permissions:
+  contents: read
 jobs:
   mobile-typecheck:
     runs-on: ubuntu-latest

@@ -29,16 +29,19 @@ public class McpOAuthController {
     private final McpOAuthService oauthService;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final LoginThrottle throttle;
     private final String publicBaseUrl;
 
     public McpOAuthController(
             McpOAuthService oauthService,
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
+            LoginThrottle throttle,
             @Value("${MINDCRAFTI_PUBLIC_BASE_URL:https://mindcrafti-school-production.up.railway.app}") String publicBaseUrl) {
         this.oauthService = oauthService;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.throttle = throttle;
         this.publicBaseUrl = stripTrailingSlash(publicBaseUrl);
     }
 
@@ -115,13 +118,23 @@ public class McpOAuthController {
             @RequestParam("code_challenge") String codeChallenge,
             @RequestParam(value = "resource", defaultValue = "") String resource,
             @RequestParam("identifier") String identifier,
-            @RequestParam("password") String password) {
+            @RequestParam("password") String password,
+            jakarta.servlet.http.HttpServletRequest http) {
         String validationError = validateAuthorizationRequest(clientId, redirectUri, "code", codeChallenge, "S256", resource);
         if (validationError != null) {
             return html(HttpStatus.BAD_REQUEST, errorPage(validationError));
         }
 
+        String address = LoginThrottle.addressOf(http);
+        try {
+            throttle.check(identifier, address);
+        } catch (LoginThrottle.TooManyAttempts tooMany) {
+            return html(HttpStatus.TOO_MANY_REQUESTS, loginPage(clientId, redirectUri, scope, state, codeChallenge, resource,
+                    "Слишком много неудачных попыток. Попробуйте через 15 минут."));
+        }
         User user = authenticate(identifier, password);
+        if (user == null) throttle.failed(identifier, address);
+        else throttle.succeeded(identifier, address);
         if (user == null || (user.getRole() != Role.ADMIN && user.getRole() != Role.TEACHER)) {
             return html(HttpStatus.UNAUTHORIZED,
                     loginPage(clientId, redirectUri, scope, state, codeChallenge, resource,
