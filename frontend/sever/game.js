@@ -2230,7 +2230,7 @@ const helpers = {
 };
 // The bicycle and the motorcycle: he sits on them and rides himself, see saddle.js.
 const saddle = createSaddle(Object.setPrototypeOf({
-  fail, puff: puffs.add, store: (o) => openStore(o), note: (k) => event(k), hurt: (n, from) => damage(n, from), get time() { return clock; }, going: driving.going, folk: driving.folk, ram, pull: driving.pull, hush: driving.hush,
+  fail, puff: puffs.add, store: (o) => openStore(o), tune: () => panel.open("craft", { tab: "garage", recipe: "moto" }), note: (k) => event(k), hurt: (n, from) => damage(n, from), get time() { return clock; }, going: driving.going, folk: driving.folk, ram, pull: driving.pull, hush: driving.hush,
 }, helpers));
 const ally = createAlly(helpers), moment = createMoment(helpers);
 // Somebody knocks at a locked door from inside, see knocker.js.
@@ -3657,7 +3657,7 @@ function animate(dt) {
   fireLight.intensity = fire ? 26 + Math.sin(clock * 13) * 4 + Math.sin(clock * 7.3) * 4 : dark * (torch ? torch.power * (1.25 - big.gloom(s) * 0.7) : 24);
   if (fire) fireLight.position.set(fire.x, 1.1, fire.z);
   // The lamps of a car light up what stands before it.
-  else if (cars.lamp || saddle.lamp) { const { x, y, z } = cars.lamp || saddle.lamp; fireLight.intensity = 11; fireLight.position.set(x, y, z); }
+  else if (cars.lamp || saddle.lamp) { const { x, y, z, power = 11 } = cars.lamp || saddle.lamp; fireLight.intensity = power; fireLight.position.set(x, y, z); }
   else if (!dark && !placing) patrol.beam(fireLight);
   // It hangs a little on the side of the camera, or he would be a black shape against his own light.
   else if (dark) { const k = torch ? torch.ahead : 0.7, q = torch ? 0.8 : 0; fireLight.position.set(s.x + Math.sin(facing) * k + q * 0.45, floorY + (torch?.high ?? 2), s.z + Math.cos(facing) * k + q); }

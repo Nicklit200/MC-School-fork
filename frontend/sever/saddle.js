@@ -12,6 +12,7 @@ import { beam, mount, moves, sit } from "./mounts.js";
 import { ahead, bumps, BLOW } from "./bumper.js";
 import { dispose } from "./models.js";
 import { createHanging } from "./hanging.js";
+import { KITS, many } from "./outfit.js";
 import { glyph } from "./icons.js";
 import { more } from "./sound.js";
 import { rev } from "./fogsound.js";
@@ -102,18 +103,21 @@ export function createSaddle(g) {
       if (abs(o.x - s.x) > 3 || abs(o.z - s.z) > 3 || s.l) continue;
       const f = FEEL[o.t], [, v] = seen(o, s), q = spot(o, 0, clamp(v, -f.long, f.long)), d = hypot(q.x - s.x, q.z - s.z);
       if (d >= bd || (world().place ? world().place.parted(s, q, 0) : apart(s, q))) continue;
-      const box = o.built.store, n = box ? box.filter(Boolean).length : 0, back = !!box && v < -f.long * 0.62 && (!!s.zone || n > 0), no = still(s, o.t);
+      const box = o.built.store, n = box ? box.filter(Boolean).length : 0, aft = v < -f.long * 0.62, back = !!box && aft && (!!s.zone || n > 0), no = still(s, o.t);
+      // At home the bags are empty, and behind it his hand means what can be hung on it, see outfit.js.
+      const tune = o.t === "moto" && aft && !back && !o.down && !s.zone && !s.wave && !!garageOf(s);
       bd = d;
-      best = Object.assign((o.hand ??= { t: "saddle", r: 0.35, size: 1, l: 0, of: o }), back ? spot(o, 0, -0.75) : { x: o.x, z: o.z }, { what: back ? "box" : "sit", gap: d, no });
-      best.label = back ? BOX[o.t] + ": " + n + " из " + box.length : no ? NAME[o.t] + ": бак пуст" : o.down ? "Поднять и сесть" : ON[o.t];
-      best.sub = back || !box ? "" : s.zone ? "сзади " + BOX[o.t].toLowerCase() + ": " + n + " из " + box.length : "";
-      best.sign = back ? "pack" : o.t;
+      best = Object.assign((o.hand ??= { t: "saddle", r: 0.35, size: 1, l: 0, of: o }), back || tune ? spot(o, 0, -0.75) : { x: o.x, z: o.z }, { what: back ? "box" : tune ? "tune" : "sit", gap: d, no });
+      best.label = back ? BOX[o.t] + ": " + n + " из " + box.length : tune ? "Улучшить мотоцикл" : no ? NAME[o.t] + ": бак пуст" : o.down ? "Поднять и сесть" : ON[o.t];
+      best.sub = tune ? "стоит улучшений: " + many(s) + " из " + KITS.length : back || !box ? "" : s.zone ? "сзади " + BOX[o.t].toLowerCase() + ": " + n + " из " + box.length : "";
+      best.sign = back ? "pack" : tune ? "gears" : o.t;
     }
     return best;
   }
   function use(h) {
     const o = h.of;
     if (h.what === "box") return g.store(o);
+    if (h.what === "tune") return g.tune();
     const no = still(s, o.t);
     if (no) { g.play("cough"); return void g.say(WHY[no], 3800); }
     climb(o);
@@ -420,7 +424,7 @@ export function createSaddle(g) {
     // While he flies nobody hits him again.
     get safe() { return on?.way === "fall"; },
     // Where his lamp shines, for a light the game has to spare.
-    get lamp() { return on?.k === "moto" && on.way === "ride" ? { ...spot(on.body, 0, 4), y: 1.3 } : null; },
+    get lamp() { return on?.k === "moto" && on.way === "ride" ? { ...spot(on.body, 0, on.o.built.kit?.lamp ? 6 : 4), y: on.o.built.kit?.lamp ? 1.7 : 1.3, power: on.o.built.kit?.lamp ? 20 : 11 } : null; },
     get tidy() { return !!tidy; },
   };
 }

@@ -293,6 +293,8 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
   }
   function frame(dt) {
     if (closed) return;
+    // The first time there is fire behind him: what the button is good for.
+    if (run.t > 4.6 && !seated() && torch()) teach("nitro", "Кнопка с огнём: три секунды летят все");
     // The first picture after the road was built can bear a time from before that: nothing runs backwards here.
     dt = Math.max(0, dt);
     if (!paused && !over) {
