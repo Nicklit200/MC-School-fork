@@ -85,7 +85,7 @@ import { createCars, spot as beside2 } from "./cars.js";
 import { createSaddle } from "./saddle.js";
 import * as gear from "./outfit.js";
 import { createTurntable, ridden } from "./turntable.js";
-import { both, hands, jolt, stand as relax } from "./people3d.js";
+import { both as twoHanded, doze, hands as grasp, jolt, stand as relax } from "./people3d.js";
 import { car, twin } from "./car.js";
 import { follow } from "./parking.js";
 import { createCircuits } from "./circuits.js";
@@ -306,7 +306,7 @@ function atEase(dt, busy) {
 function handle(toil) {
   if (!hero.fine || roll) return;
   const k = held?.m ? held.k : "", on = saddle.way;
-  hands(hero, { tool: k, act: swing > 0 ? 1 - swing / swingLen : 0, gun: gunAt > 0 && swing <= 0 && !job && ITEMS[k]?.slot === "gun" ? 1 + recoil : 0, power: powered(k) || (toil && job.sound === "grind"), rides: !!on && on !== "fall", drives: !!cars.sat, pushes: !!cars.grip });
+  grasp(hero, { tool: k, act: swing > 0 ? 1 - swing / swingLen : 0, gun: gunAt > 0 && swing <= 0 && !job && ITEMS[k]?.slot === "gun" ? 1 + recoil : 0, power: powered(k) || (toil && job.sound === "grind"), rides: !!on && on !== "fall", drives: !!cars.sat, pushes: !!cars.grip });
 }
 // His hands and feet belong to what he sits on or pushes.
 const taken2 = () => cars.busy || saddle.busy;
@@ -3615,7 +3615,7 @@ function update(dt) {
     swing -= dt;
     if (!struck && swing < swingLen * 0.52) { struck = true; if (swingAt?.node) chop(swingAt); else strike(); }
     if (swing <= 0 && !(job && job.o.node?.tool)) hold(inHand());
-  } else if (!job) hold(inHand()); else if (job.craft) hold(null);
+  } else if (!job) hold(inHand()); else if (job.craft || job.rest) hold(null);
   if (ducking > 0 && (ducking -= dt) <= 0) setSneak(true);
   if ((eager -= dt) > 0 && !roll && winded <= 0) { eager = 0; dive(); }
   if (roll) tumble(dt); else moveHero(dt);
@@ -3642,7 +3642,7 @@ function update(dt) {
   crouch += ((sneaking || (job && !job.craft && !job.o.node?.tool) ? 1 : 0) - crouch) * Math.min(1, dt * 11);
   const toil = job && !way && ["pry", "grind"].includes(job.sound);
   if (toil) hold(job.sound === "pry" ? "crowbar" : "cutter");
-  pose(hero, { phase, move: hero.move, crouch: job?.rest ? 1 : job?.deep ? Math.max(crouch, Math.min(1, job.t * 4, (job.long - job.t) * 4)) : toil ? 0.12 : job && !job.craft && !job.o.node?.tool ? Math.max(crouch, 0.4) * 1.05 : crouch, act: swing > 0 ? 1 - swing / swingLen : (toil && job.sound === "pry") || job?.deep ? 0.3 + Math.sin(clock * 7) * 0.16 : 0, idle: clock, aim: toil && job.sound === "grind" ? 1 + Math.random() * 0.12 : gunAt > 0 && swing <= 0 && !job ? 1 + recoil : 0, chop: hero.fine ? both(held?.k) : !!s.gear.weapon || !!swingAt?.node });
+  pose(hero, { phase, move: hero.move, crouch: job?.rest ? 1 : job?.deep ? Math.max(crouch, Math.min(1, job.t * 4, (job.long - job.t) * 4)) : toil ? 0.12 : job && !job.craft && !job.o.node?.tool ? Math.max(crouch, 0.4) * 1.05 : crouch, act: swing > 0 ? 1 - swing / swingLen : (toil && job.sound === "pry") || job?.deep ? 0.3 + Math.sin(clock * 7) * 0.16 : 0, idle: clock, aim: toil && job.sound === "grind" ? 1 + Math.random() * 0.12 : gunAt > 0 && swing <= 0 && !job ? 1 + recoil : 0, chop: hero.fine ? twoHanded(held?.k) : !!s.gear.weapon || !!swingAt?.node });
   if (hero.fine) atEase(dt, toil);
   power.brace(hero, held?.k, held?.m, { step: phase, move: hero.move, crouch });
   toils.pose(hero, job?.craft && !way ? job : null, dt);
@@ -3654,7 +3654,7 @@ function update(dt) {
   saddle.posture(hero);
   saddle.upright(hero);
   handle(toil);
-  if (job?.rest) { const { x, z, rot } = job.o, c = Math.cos(rot), n = Math.sin(rot); hero.g.position.set(x - 0.36 * c + 0.1 * n, floorY - 0.02, z + 0.1 * c + 0.36 * n); hero.g.rotation.y = rot; }
+  if (job?.rest) { const { x, z, rot } = job.o, c = Math.cos(rot), n = Math.sin(rot); hero.g.position.set(x - 0.36 * c + 0.1 * n, floorY - 0.02, z + 0.1 * c + 0.36 * n); hero.g.rotation.y = rot; if (hero.fine) doze(hero, clock); }
   for (const f of [...foes]) { moveFoe(f, dt); if (paused) return; }
   plots.tick(dt);
   kinds.tick(dt);

@@ -410,7 +410,7 @@ export const both = (tool) => tool in BOTH;
 export function hands(r, { tool = "", act = 0, gun = 0, rides = false, drives = false, pushes = false, power = false } = {}) {
   if (r.turned) { r.hold.quaternion.identity(); r.turned = false; }
   const holds = !!tool, two = act > 0 && both(tool);
-  r.fists(!pushes && (holds || rides || drives), !pushes && (rides || drives || (holds && (power || two || gun > 0))));
+  r.fists(!pushes && (holds || rides || drives || act > 0), !pushes && (rides || drives || (holds && (power || two || gun > 0))));
   if (rides) return;
   if (drives) { for (const i of [0, 1]) wring(r, i, across.set(i ? -0.5 : 0.5, 0.8, 0.2).normalize()); return; }
   if (pushes) return flat(r);
@@ -452,6 +452,16 @@ export function hands(r, { tool = "", act = 0, gun = 0, rides = false, drives = 
 function grab(r, k) {
   place(r, spot); place(r, ahead); line.applyQuaternion(trunk); lie.premultiply(trunk);
   clasp(r, 1, spot, line, k); clasp(r, 0, ahead, line, k); point(r, lie, k);
+}
+
+// Asleep on a sofa: leaning back, his chin on his chest, his hands on his thighs. t: the clock.
+export function doze(r, t) {
+  const breath = sin(t * 1.1);
+  r.fists(false, false);
+  r.hips.position.set(0, 0.655, 0); r.hips.rotation.set(0, 0, 0);
+  r.torso.rotation.set(-0.3 - breath * 0.014, 0.05, 0.04); r.head.rotation.set(0.5 + breath * 0.02, 0.1, 0.2);
+  r.legs.forEach((leg, i) => { leg.up.rotation.set(i ? -1.16 : -1.02, 0, (i ? 1 : -1) * 0.13); leg.low.rotation.set(i ? 1.16 : 0.84, 0, 0); });
+  for (const i of [0, 1]) { grip(r, i, [i ? 0.1 : -0.13, 0.735, 0.22], [i ? -0.75 : 0.75, 0, 0.6]); r.arms[i].hand.rotation.x = 0.35; }
 }
 
 // ---------- where it all comes from ----------
