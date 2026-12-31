@@ -414,7 +414,9 @@ describe('Sever work in the game', () => {
   it('lets the furnace burn while he does something else, and only at home', async () => {
     home([], { iron: 20, log: 20 })
     g.use(stand('furnace'))
-    op('times:2')
+    // The window comes with as many bars as his bicycle still needs. Today he wants only two.
+    expect(text('.dial b')).toBe('5')
+    for (const n of [4, 3, 2]) op('times:' + n)
     op('make')
     // He sees it burn, closes the window, and saws meanwhile.
     run(2)
