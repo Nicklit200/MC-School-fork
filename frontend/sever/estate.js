@@ -214,14 +214,19 @@ const broken = (s) => s.ruins.filter((v) => v.mod === "fence");
 // What a piece needs to be whole again, and what one costs that has fallen.
 export const fixOf = (b) => GRADES[b.grade || 0].fix;
 // Whoever has a section of steel from the forge takes that.
-export const riseOf = (level, s) => (s && level > 1 && count(s, "section") ? { section: 1 } : [{ log: 3, nails: 1 }, { stone: 4, ingot: 1 }, { stone: 4, plate: 1 }][level - 1]);
+// used: so many of them are meant for other pieces already.
+export const riseOf = (level, s, used = 0) => (s && level > 1 && count(s, "section") > used ? { section: 1 } : [{ log: 3, nails: 1 }, { stone: 4, ingot: 1 }, { stone: 4, plate: 1 }][level - 1]);
 export const hurt = (s) => fence(s).filter((b) => b.hp < fortHp(b, s) - 0.5);
 // All of it: what is hurt and what has fallen. n: so many pieces.
 export function damage(s) {
   const cost = {}, add = (c) => { for (const [k, n] of Object.entries(c)) cost[k] = (cost[k] || 0) + n; }, a = hurt(s), f = broken(s);
-  a.forEach((b) => add(fixOf(b))); f.forEach(() => add(riseOf(levelOf(s, "fence"), s)));
+  let used = 0;
+  a.forEach((b) => add(fixOf(b)));
+  f.forEach(() => { const c = riseOf(levelOf(s, "fence"), s, used); used += c.section || 0; add(c); });
   return { n: a.length + f.length, fallen: f.length, cost };
 }
+// Is there enough for a single piece of it?
+export const mendable = (s) => hurt(s).some((b) => !missing(s, fixOf(b)).length) || (broken(s).length > 0 && !missing(s, riseOf(levelOf(s, "fence"), s)).length);
 export function fix(s, b) {
   if (!(b.hp < fortHp(b, s)) || missing(s, fixOf(b)).length) return false;
   pay(s, fixOf(b));

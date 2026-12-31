@@ -412,14 +412,14 @@ function quests() {
 const event = (k, n) => { note(s, k, n); quests(); hudAt = 0; };
 
 // Travelling and spawning.
-function load(arrive) {
+// keep: only the house has changed, and the dead lie in the yard with what they carry.
+function load(arrive, keep) {
   world?.clear();
   // From before the woods were different every time: he wakes up in a new one, where one comes in.
   if (wakeWild(s)) arrive = true;
   foes.forEach((f) => { scene.remove(f.g); dispose(f.g); });
-  corpses.forEach((c) => removeCorpse(c));
+  if (!keep) { corpses.forEach((c) => removeCorpse(c)); corpses = []; }
   foes = [];
-  corpses = [];
   job = way = swingAt = null;
   swing = 0;
   power.stop();
@@ -1863,7 +1863,9 @@ function raisePart(id) {
   if (!l) { play("full"); return false; }
   gainXp(30 + rankOf(s, id) * 15);
   const { x, y, z } = camAt, at = cam.position.clone(), way = cam.quaternion.clone(), stood = new Map(life.list.map((p) => [p.k, [p.o.x, p.o.z, p.dir]]));
-  load();
+  load(false, true);
+  // Whoever lies where a wall stands now lies beside it.
+  for (const c of corpses) if (world.blocked(c.x, c.z, 0.2)) { unstick(c); for (const m of [c.g, c.stain]) if (m) Object.assign(m.position, { x: c.x, z: c.z }); }
   // Everybody is still where he was, unless a wall stands there now.
   for (const p of life.list) { const q = stood.get(p.k); if (q && !world.blocked(q[0], q[1], 0.2)) { Object.assign(p.o, { x: q[0], z: q[1] }); Object.assign(p, { dir: q[2], at: null, way: null }); } }
   camAt.set(x, y, z);

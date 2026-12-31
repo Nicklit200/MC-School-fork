@@ -215,6 +215,22 @@ describe('Sever estate: the fence', () => {
   })
 })
 
+describe('Sever estate: the bill of the fence', () => {
+  it('takes every section from the forge once, and says when there is nothing to mend with', () => {
+    const s = rich()
+    Object.assign(s.estate, { house: 1, workshop: 2, fence: 3 })
+    E.sync(s)
+    const f = E.fence(s)
+    s.chest = [{ k: 'section', n: 2 }]
+    for (const b of f.slice(3, 8)) { s.built.splice(s.built.indexOf(b), 1); s.ruins.push({ t: b.t, mod: 'fence', i: b.i, x: b.x, z: b.z, rot: b.rot, g: b.grade }) }
+    // Two of the five are lying ready, the others are made of stone and plates.
+    expect(E.damage(s)).toEqual({ n: 5, fallen: 5, cost: { section: 2, stone: 12, plate: 3 } })
+    expect(E.mendable(s)).toBe(true)
+    s.chest = [{ k: 'stone', n: 3 }]
+    expect(E.mendable(s)).toBe(false)
+  })
+})
+
 describe('Sever estate: older games', () => {
   const old = (built: object[], more: object = {}) => { const s = Object.assign(inv.fresh(), { zone: 0, x: 3, z: 9, folk: {}, built }, more) as any; delete s.estate; return s }
   it('turns every station into its part and keeps its level', () => {
