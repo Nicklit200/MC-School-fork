@@ -22,6 +22,8 @@ function cap(o, ring, left, { hex = CUT, n = 2 } = {}) {
   const rows = at.map(([q]) => ring.map((p) => p.map((c, k) => mix(mid[k], c, q)))), m = at.length - 1;
   return o.skin("plain", hex, left ? rows : rows.reverse(), { tone: (i) => at[left ? i : m - i][1], worn: 0, fade: 0.1 });
 }
+// A light that flashes on something sharp: a star with four points. Until it is wanted it lies inside the thing, as small as a crumb.
+const star = (o, name, a, b, r = 0.062) => o.own(name, [a, b, 0]).mark(0xffffff, Array.from({ length: 8 }, (_, i) => { const q = r * (i % 2 ? 0.11 : i % 4 ? 0.68 : 1), w = (i / 8) * TURN; return [a + cos(w) * q, b + sin(w) * q]; }), 0.02, { kind: "glow", both: false });
 
 // ---------- the bat: drawn once, for the one he turns and for the one he drives nails into ----------
 // How thick it is, from the hand to its round end: [along, down, how thick].
@@ -69,7 +71,7 @@ function curl(o, turns, r, wide) {
 // The two of a pair stand close together at the top, so that one blow has them both, and spread below like the teeth of a trap.
 const PLACES = [0.365, 0.535, 0.7], LONG = 0.27, NAILS = PLACES.flatMap((a, i) => [-1, 1].map((s) => {
   const r = thick(a), w = s * 0.075 + 0.22 * (die(i * 2 + s + 11) - 0.5), t = (i % 2 ? -s : s) * (0.12 + 0.16 * die(i * 3 + s)), l = hypot(sin(w), cos(w), t), way = [sin(w) / l, cos(w) / l, t / l], up = -t * r, from = [a + s * 0.0235, 0.001 - sqrt(r * r - up * up), up], deep = (2 * r) / way[1];
-  return { from, way, out: LONG - deep + 0.012, exit: from.map((c, k) => c + way[k] * deep) };
+  return { from, way, out: LONG - deep + 0.012, exit: from.map((c, k) => c + way[k] * deep), tip: from.map((c, k) => c + way[k] * LONG) };
 }));
 const TALL = PLACES.map((a, i) => thick(a) + (NAILS[i * 2].out + NAILS[i * 2 + 1].out) / 2 + 0.006);
 // A nail from its head on, a = [along, down, up], that way.
@@ -98,7 +100,17 @@ function drive(c, k, was, w) {
     c.play("tool-crack");
     c.play("desk-steel", 0.5);
     for (const i of two) { const { exit: [a, b], way } = NAILS[i]; c.chip(a, b, 8, 0xf6d49c, { far: 0.5, size: 5, long: 3.2 }); c.sparks(a + way[0] * 0.1, b + way[1] * 0.1, 3, 0xffffff); }
-    c.move(0.24, (v) => { both(1, -0.016 * Math.exp(-v * 4) * cos(v * 15)); two.forEach((i) => c.grow(c.own("+t" + i), min(1, 0.4 + v * 3))); }, () => { both(1); c.body.userData.busy = -1; });
+    // They tremble for a moment, the wood gapes, and a light flashes on both points.
+    c.move(0.26, (v) => {
+      both(1, -0.016 * Math.exp(-v * 4) * cos(v * 15));
+      two.forEach((i, k) => {
+        const [a, b, up] = NAILS[i].tip, light = c.own("_flash" + k);
+        c.grow(c.own("+t" + i), min(1, 0.4 + v * 3));
+        c.grow(light, sin(PI * v) ** 0.7);
+        c.slide(light, a - 0.54, b - 0.066, -up - 0.02);
+        c.spin(light, v * 0.9 + k);
+      });
+    }, () => { both(1); for (const k of [0, 1]) c.grow(c.own("_flash" + k), 0); c.body.userData.busy = -1; });
   });
 }
 
@@ -179,7 +191,7 @@ export const KIT = {
           const q = o.own("_crack", [0.48, 0.01, -0.08]);
           for (const l of CRACKS) q.wire("plain", 0x22303a, l.map(([a, b]) => [-dome(a, b) - 0.001, a, b]), 0.0024, 4);
           SHARDS.forEach((l, i) => shard(o.own("_s" + i, [...middle(l), -0.05]), l, i));
-          o.own("_glint", [0.37, 0.01, 0]).mark(0xffffff, Array.from({ length: 8 }, (_, i) => { const r = i % 2 ? 0.007 : i % 4 ? 0.042 : 0.062, w = (i / 8) * TURN; return [0.37 + cos(w) * r, 0.01 + sin(w) * r]; }), 0.02, { kind: "glow", both: false });
+          star(o, "_glint", 0.37, 0.01);
         },
       },
     ],
@@ -209,10 +221,10 @@ export const KIT = {
           c.tint(c.own("blade"), 0xffffff, 1 - span(v, 0.05, 0.4));
           wrap(span(v, 0.3, 1));
           // The light runs once along what cuts, up to the point.
-          const k = span(v, 0.42, 0.95), at = mix(0.2, 0.606, k), star = c.own("_glint");
-          c.grow(star, k < 1 ? 1.2 * sin(PI * k) : 0);
-          c.slide(star, at - 0.37, on(BELLY, at) - 0.016, -0.06);
-          star.rotation.x = k * 1.2;
+          const k = span(v, 0.42, 0.95), at = mix(0.2, 0.606, k), light = c.own("_glint");
+          c.grow(light, k < 1 ? 1.2 * sin(PI * k) : 0);
+          c.slide(light, at - 0.37, on(BELLY, at) - 0.016, -0.06);
+          c.spin(light, k * 1.2);
           if (v > 0.3 + said * 0.23 && said < 3) c.play("tool-zip", 0.7, said++ / 3);
           if (k > 0 && !rang) { rang = true; c.play("tool-ring", 0.8); }
         };
@@ -323,19 +335,20 @@ export const KIT = {
       },
       {
         id: "nails", name: "Гвозди", at: [236, 121, 0], from: [0, -0.1], sound: "steel",
-        // Pair after pair they drop in and stand there, only their points in the wood: tick, tick, tick.
+        // They stand there, only their points in the wood, and pair after pair hops once and sits: tick, tick, tick.
         act: {
           sec: 0.42,
           show(u, c) {
             PLACES.forEach((_, k) => {
-              const v = u ? span(u, k * 0.24, k * 0.24 + 0.3) : 1, up = 0.1 * (1 - v * v) + 0.012 * sin(PI * span(u, k * 0.24 + 0.3, k * 0.24 + 0.5));
-              for (const i of [k * 2, k * 2 + 1]) { stand(c, i, 0, up); if (u) c.hide(c.own("+n" + i), !v); }
-              if (c.live && v >= 1 && u < 1 && !((c.body.userData.up ?? -1) >= k)) { c.body.userData.up = k; c.play("desk-click", 0.9); c.push(0, 26, 0); }
+              const v = span(u, k * 0.27, k * 0.27 + 0.4), up = 0.036 * sin(PI * v);
+              for (const i of [k * 2, k * 2 + 1]) stand(c, i, 0, up);
+              if (c.live && v >= 1 && (c.body.userData.sat ?? -1) < k) { c.body.userData.sat = k; c.play("desk-click", 0.9); c.push(0, 26, 0); }
             });
           },
         },
         draw(o) {
           NAILS.forEach((q, i) => { nail(o.own("+n" + i, q.from), q.from, q.way, LONG); torn(o.own("+t" + i, q.exit), q, i * 7); });
+          for (const i of [0, 1]) star(o, "_flash" + i, 0.54, 0.05, 0.07);
           // As they lie there: fanned out like a hand of cards.
           const q = o.own("_fan", [0.54, 0.05, 0]);
           for (let i = 0; i < 6; i++) { const w = (i - 2.5) * 0.17, l = 0.225; nail(q, [0.54 + sin(w) * (l + 0.03), 0.17 - cos(w) * (l + 0.03) + 0.008 * (i % 2), i * 0.005], [-sin(w), cos(w), 0], l, 0.95); }
@@ -345,7 +358,8 @@ export const KIT = {
     last: {
       do: "hit", text: "Забейте гвозди", on: "nails", at: PLACES.map((a, i) => [a, -TALL[i]]),
       show(u, c) {
-        const b = (c.body.userData.in ??= [0, 0, 0]), busy = c.body.userData.busy;
+        const b = (c.body.userData.in ??= [0, 0, 0]), busy = c.body.userData.busy ?? -1;
+        if (busy < 0) for (const i of [0, 1]) c.grow(c.own("_flash" + i), 0);
         PLACES.forEach((_, k) => {
           const w = span(u * 3, k, k + 1), was = b[k];
           b[k] = w;
