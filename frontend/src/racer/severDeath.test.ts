@@ -301,6 +301,15 @@ describe('Sever: dying in the game', () => {
     expect([s.gear.quick.n, s.hp, run.hp, $('#run')!.classList.contains('tending'), parseFloat((button().querySelector('.ring') as SVGElement).style.strokeDashoffset) < 180]).toEqual([2, 30, 30, true, true])
     wait(1.2)
     expect([s.gear.quick.n, s.hp, run.hp, $('#run')!.classList.contains('tending')]).toEqual([1, 55, 55, false])
+    // Whoever falls meanwhile lets go of it, and it is not used up.
+    wait(1.3)
+    g.runner.act('heal')
+    wait(0.3)
+    expect($('#run')!.classList.contains('tending')).toBe(true)
+    run.state = 'lost'
+    wait(0.05)
+    expect([$('#run')!.classList.contains('tending'), run.cure, s.gear.quick.n]).toEqual([false, null, 1])
+    run.state = 'run'
     g.runner.end(false, 'quit')
     await until(() => !g.runner && !g.paused)
   })

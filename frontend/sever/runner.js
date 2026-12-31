@@ -365,6 +365,8 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
     const cure = $(".balm"), rest = balm?.left() || 0;
     cure.hidden = !rest || over || !!run.off || inside || tour;
     // As long as he puts it on: the ring closes, the bar shows how far it will go, and his gun is down.
+    // Whoever has fallen binds nothing any more.
+    if (run.state !== "run" || over) run.cure = null;
     const done = run.cure ? Math.min(1, run.cure.t / run.cure.long) : 0;
     box.classList.toggle("tending", !!run.cure);
     if (run.cure) {
