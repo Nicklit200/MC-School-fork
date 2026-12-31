@@ -445,7 +445,7 @@ export function createTable(g) {
         buzz(9);
         const l = hypot(way[0], way[1], way[2] || 0) || 1, w = V(0, -way[0] / l, -way[1] / l).applyQuaternion(gun.quaternion);
         push(w.x * 70, w.z * 70, (w.x * 0.12 + w.z * 0.2) * (q.i ? 1 : 0));
-        glint(q);
+        if (typeof q.spec.act !== "object") glint(q);
         const p = target(q).p;
         fly(p.x - (w.x * 26) / S, p.y + q.tall / 2, p.z - (w.z * 26) / S, 7, 150 / S);
         const act = typeof q.spec.act === "object" ? byItself : ACTS[q.spec.act] || ACTS.rest;
@@ -473,7 +473,7 @@ export function createTable(g) {
     function byItself(q, end) {
       const o = q.spec.act;
       if (o.sound) g.play(...[o.sound].flat());
-      move(o.sec || 0.6, (u) => { if (u < 1) hands.play(o, q, u); }, () => { hands.play(o, q, 1); made.add(o); end(); });
+      move(o.sec || 0.6, (u) => { if (u < 1) hands.play(o, q, u); }, () => { hands.play(o, q, 1); made.add(o); glint(q); end(); });
     }
 
     // ---------- what every part does once it is in ----------
