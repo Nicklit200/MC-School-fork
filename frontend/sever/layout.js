@@ -243,7 +243,9 @@ function fill(L, land, { mine, dark, snow }, { kept, nooks, placed, s, w }) {
 
   // Boxes: at the spots a place has for them, then anywhere. Never two close together, never at the way in.
   let left = land.crates;
-  const box = (x, z, q) => { if (!there(x, z, max(q, 0.72)) || !far(x, z, 6) || !apart2(x, z, 0.8) || placed.some((k) => k[3] && hypot(k[0] - x, k[1] - z) < 7)) return false; placed.push([x, z, 0.9, 1]); W.node("crate", ...to(x, z)); left--; return true; };
+  // Its corners stick out: here the exact distance counts, not the one of the half metres.
+  const snug = (x, z, q) => { const [X, Z] = to(x, z); return shut.some((o) => (o.test ? o.test(X, Z, q) : gapTo(o, X, Z) < q)); };
+  const box = (x, z, q) => { if (!there(x, z, max(q, 0.72)) || snug(x, z, 0.7) || !far(x, z, 6) || !apart2(x, z, 0.8) || placed.some((k) => k[3] && hypot(k[0] - x, k[1] - z) < 7)) return false; placed.push([x, z, 0.9, 1]); W.node("crate", ...to(x, z)); left--; return true; };
   for (const [x, z] of nooks.sort((a, c) => c[2] - a[2])) for (let k = 0; left && k < 9; k++) if (box(x + (k ? wob(0.4 * k) : 0), z + (k ? wob(0.4 * k) : 0), 0.62)) break;
   for (let i = 0; left > 0 && i < 500; i++) box(...anywhere(2), i < 300 ? 0.9 : 0.6);
 
@@ -271,7 +273,8 @@ function fill(L, land, { mine, dark, snow }, { kept, nooks, placed, s, w }) {
 
   // Who walks about: deer and wolves keep together, the others come by ones and twos. Nobody near the way in, and nobody where
   // something has happened: those there are told by the drawing of it.
-  const st = L.stage, list = Object.entries(land.foes).flatMap(([k, n]) => { const pack = { deer: 3, wolf: 3, walker: 2, citizen: 2, soldier: 2 }[k] || 1, out = []; for (let i = 0; i < n; i += pack) out.push([k, min(pack, n - i)]); return out; }), camps = [];
+  // Where the wolves have their den all of them are there.
+  const st = L.stage, list = Object.entries(land.foes).filter(([k]) => k !== "wolf" || w.event !== "den").flatMap(([k, n]) => { const pack = { deer: 3, wolf: 3, walker: 2, citizen: 2, soldier: 2 }[k] || 1, out = []; for (let i = 0; i < n; i += pack) out.push([k, min(pack, n - i)]); return out; }), camps = [];
   for (const [kind, n] of list) {
     let at = null;
     for (let i = 0; i < 500 && !at; i++) { const [x, z] = anywhere(2.6); if (there(x, z, 0.7) && far(x, z, kind === "deer" ? 8 : i < 300 ? 11.5 : 9.5) && !camps.some((c) => hypot(c[0] - x, c[1] - z) < (i < 250 ? 6 : 3.4)) && !(st && hypot(st.at[0] - x, st.at[1] - z) < st.r + 4)) at = [x, z]; }
