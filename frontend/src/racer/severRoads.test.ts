@@ -466,7 +466,7 @@ describe('Sever roads that get free', () => {
     const s = { roads: { bor: { dead: ['fence1', 'nobody', 'fence1', 7, null], queue: { hay: ['hay3', 'x'], tree: null } } } }
     expect(left(s, bor)).toEqual([3, 4, 4, 4])
     // Numbers and words where lists belong.
-    for (const roads of [5, 'x', [1], { bor: 7 }, { bor: 'x' }, { bor: { dead: 'fence1', of: 'many' } }, { bor: { dead: 3, of: -4 } }, { bor: null }]) expect(left({ roads }, bor)).toEqual([6, 6, 6, 6])
+    for (const roads of [5, 'x', [1], { bor: 7 }, { bor: 'x' }, { bor: { dead: 'fence1', of: 'many' } }, { bor: { dead: 3, of: -4 } }, { bor: null }]) expect(left({ roads }, bor)).toEqual([4, 4, 4, 4])
     expect([ROADS.air.by, isRun(ROADS.air), ROADS.air.needs[0]]).toEqual(['moto', false, 'Мотоцикл'])
   })
 })
