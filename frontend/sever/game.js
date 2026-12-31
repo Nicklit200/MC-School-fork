@@ -94,6 +94,8 @@ try {
     anew = true;
   }
 } catch { /* Storage may be blocked. */ }
+// The game as it was before its yard became one house is kept once, in case something of it is missed. Without room there is no copy.
+try { const raw = localStorage.getItem(KEY); if (raw && !raw.includes('"estate":{') && !localStorage.getItem(KEY + ".yard")) localStorage.setItem(KEY + ".yard", raw); } catch { /* No room, or storage is blocked. */ }
 try { s = restore(localStorage.getItem(KEY), localStorage.getItem(OLD)); } catch { storage = false; s = fresh(); }
 // Who sits where: drawn once in every game, and written down with it.
 s.cast = draw(s);
@@ -464,7 +466,14 @@ function load(arrive, keep) {
   life.start();
   // Whoever sits on something stays where that is.
   if (!taken2()) unstick(s);
+  // A new wall and what stands before it may have shut him in: then he stands before his door.
+  if (!s.zone && !s.l && !taken2() && shutIn(s)) [s.x, s.z] = ARRIVE;
   save();
+}
+// Does no way lead from here to the door of the house? Only the end of a real way tells it: a gap may be as wide as he is.
+function shutIn(o) {
+  const [x, z] = ARRIVE, end = world.path({ x: o.x, z: o.z, l: 0 }, { x, z, l: 0 }, 30000, "hero").at(-1) || o;
+  return Math.hypot(end.x - x, end.z - z) > 1.5;
 }
 function unstick(o) {
   // Nobody is pushed through a wall into another room.
@@ -559,7 +568,7 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
       // He has crawled back: at home on his feet, and what he rode is home as well. Out there it waits where it stood.
       if (!trial) { if (s.zone) s.riding = ""; else carried(s); }
       load(!trial);
-      if (!trial) [s.x, s.z] = s.zone ? world.start : [4.6, 4.4];
+      if (!trial) [s.x, s.z] = s.zone ? world.start : ARRIVE;
       unstick(s);
       beside();
       camAt.set(s.x, 0, s.z);
@@ -661,7 +670,7 @@ function arrive(i, spot = null) {
   const garden = i ? [] : plant(s);
   load(true);
   survey();
-  [s.x, s.z] = i ? world.start : [4.6, 4.4];
+  [s.x, s.z] = i ? world.start : ARRIVE;
   if (mate && !i) settle();
   // The last metres he rolls in on it.
   if (by === "grom") { repose(); cars.come(); } else if (by) saddle.come(by, [s.x, s.z], !i);
@@ -841,8 +850,8 @@ function settle() {
 const resident = (k) => life.list.find((v) => v.k === k)?.o || world.objects.find((v) => v.folk === k);
 // A guest stands in the yard. First he asks where he may sleep: in his own wing, or by the fire until it is built.
 function meet(k) {
-  const { bag, part } = homeOf(s, k);
-  bubble.ask(resident(k), TALK[k].tent, [bag ? "Пока у костра" : PARTS[part].name + ": там комната", () => housed(k)]);
+  const { bag, part, shed } = homeOf(s, k);
+  bubble.ask(resident(k), TALK[k].tent, [bag ? "Пока у костра" : PARTS[part].name + (shed ? ": койка под навесом" : ": там комната"), () => housed(k)]);
 }
 // He knows where he sleeps: he gives away what he has fought with, and tells what he needs. Who has not said yet who he is says it
 // first.
@@ -857,7 +866,7 @@ function housed(k) {
   note(s, "housed");
   gainXp(60);
   play("chapter");
-  banner(FOLK[k].name + ", " + FOLK[k].job, "Новый житель");
+  banner(FOLK[k].name + ", " + FOLK[k].job, form(k, "Новый житель", "Новая жительница"));
   // What he has fought with is for the hero now, once.
   const [own] = FOLK[k].own, given = !s.count["own:" + k] && handOver(s, ...FOLK[k].own);
   s.count["own:" + k] = 1;
@@ -1905,9 +1914,7 @@ function relay() {
   load(false, true);
   // Whoever lies where a wall stands now lies beside it.
   for (const c of corpses) if (world.blocked(c.x, c.z, 0.2)) { unstick(c); for (const m of [c.g, c.stain]) if (m) Object.assign(m.position, { x: c.x, z: c.z }); }
-  // Nobody is shut in between a new wall and an old car: from everywhere a way leads to the door.
-  const free = (x, z) => !world.blocked(x, z, 0.2) && world.joined({ x, z }, { x: ARRIVE[0], z: ARRIVE[1] }, "hero");
-  if (!s.l && !taken2() && !free(s.x, s.z)) [s.x, s.z] = ARRIVE;
+  const free = (x, z) => !world.blocked(x, z, 0.2) && !shutIn({ x, z });
   // Everybody is still where he was, unless a wall stands there now.
   for (const p of life.list) { const q = stood.get(p.k); if (q && free(q[0], q[1])) { Object.assign(p.o, { x: q[0], z: q[1] }); Object.assign(p, { dir: q[2], at: null, way: null }); } }
   camAt.set(x, y, z);
@@ -2758,10 +2765,12 @@ function wantPart(id) {
   if (l.at && !built(s, l.at)) return want(l.at, true);
   if (who) { const p = spotOf(s, who), q = p && sounded(s, p); return { ...(s.folk[who] ? { at: resident(who) } : q ? spot(...q.goal.split(":")) : {}), tip: "Для этого нужен " + FOLK[who].job }; }
   if (l.town && !s.town) return { tip: "Для этого нужно пять жителей" };
-  const need = Object.keys(lacking(s, l.cost)), from = need.map(sourceOf);
+  // What is on its way already, by order or over his fire, nobody has to fetch once more.
+  const made = works.due(s), home = { ...s, zone: 0 }, need = Object.keys(lacking(s, l.cost, Object.fromEntries(Object.entries(made).map(([q, v]) => [q, count(home, q) + v.n])))), from = need.map(sourceOf);
   if (need.length) { const i = [isHere, (v) => !dry(v), () => true].map((fits) => from.findIndex(fits)).find((v) => v >= 0); return { src: from[i], k: need[i] }; }
-  const [made] = missing({ ...s, zone: 0 }, l.cost);
-  if (made) return want(made[0], false, Math.ceil(made[1] / (RECIPES[made[0]]?.n || 1)));
+  const short = missing(home, l.cost), part = short.find(([q, n]) => !(made[q]?.n >= n));
+  if (part) return want(part[0], false, Math.ceil(part[1] / (RECIPES[part[0]]?.n || 1)));
+  if (short.length) return coming(short[0][0], made[short[0][0]]);
   return s.zone ? { zone: 0 } : { button: "build", k: id };
 }
 // Somebody makes it already, or it lies over his own fire, and that burns only while he is at home.
@@ -3478,7 +3487,7 @@ function news() {
   delete s.news;
   if (back) list.push(["home", full ? TIGHT : BACK]);
   // His yard has become one great house: everything he had built is a part of it.
-  if (estate) { list.push(["home", "Двор стал одним большим домом. Всё, что вы построили, теперь его части."]); if (estate.length) list.push(["home", "Стены и полки разобрали. На склад вернулось: " + estate.sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => ITEMS[k].name.toLowerCase() + ", " + n).join("; ") + (estate.length > 4 ? " и ещё" : "") + "."]); }
+  if (estate) { list.push(["home", "Двор стал одним большим домом, всё построенное теперь его части. Новые комнаты растут сами: нажмите кнопку с домиком."]); if (estate.length) list.push(["home", "Стены и полки разобрали. На склад вернулось: " + estate.sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => ITEMS[k].name.toLowerCase() + ", " + n).join("; ") + (estate.length > 4 ? " и ещё" : "") + "."]); }
   if (fog) list.push(["zombie", "На дорогах снова толпы зомби. Открытые места открыты."]);
   if (ride) list.push(["bike", NEWS]);
   if (store) list.push(["shelf", "Ящики стали полками: лут сам ложится на склад."]);
@@ -3499,7 +3508,7 @@ function news() {
 }
 // Icons need the textures, so the first frame waits for them.
 export const ready = textures.then(async () => {
-  try { await prepare(ZONES[s.due] ? s.due : s.zone, sharp()); } catch { delete s.due; s.zone = 0; [s.x, s.z] = [4.6, 4.4]; }
+  try { await prepare(ZONES[s.due] ? s.due : s.zone, sharp()); } catch { delete s.due; s.zone = 0; [s.x, s.z] = ARRIVE; }
   // He had reached the end of the road when the page went away.
   if (ZONES[s.due]) arrive(s.due, s.dueAt); else load();
   changed(true);

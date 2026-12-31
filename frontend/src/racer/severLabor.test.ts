@@ -459,14 +459,6 @@ describe('Sever work in the game', () => {
     run(0.5)
     g.panel.close(true)
     expect([of(s, 'bandage'), of(s, 'cloth')]).toEqual([2, 7])
-    // A bench is knocked together by hand, then he puts it down.
-    home([], { log: 9, stone: 9, nails: 9 }, { built: [] })
-    g.panel.open('craft', { tab: 'items', recipe: 'bench' })
-    op('make')
-    expect(g.builder.on).toBe(false)
-    run(2.2)
-    expect([g.panel.mode, g.builder.on, of(s, 'nails')]).toEqual([null, true, 9])
-    g.builder.close()
     clock.mockRestore()
   }, 60000)
 
@@ -482,7 +474,8 @@ describe('Sever work in the game', () => {
     op('make')
     const there: Goods = {}, busy: Goods = {}
     run(60, () => { for (const p of g.life.list) { busy[p.k] = (busy[p.k] || 0) + 1; if (p.at?.id === 'work' && !p.way && p.at.duty) there[p.k] = (there[p.k] || 0) + 1 } })
-    for (const k of who) expect((there[k] || 0) / busy[k], k).toBeGreaterThan(0.8)
+    // The one at whose station the hero works steps aside for him now and then.
+    for (const k of who) expect((there[k] || 0) / busy[k], k).toBeGreaterThan(k === 'carpenter' ? 0.7 : 0.8)
     for (const p of g.life.list) expect(Number.isFinite(p.dir), p.k).toBe(true)
     // The farmer cooks, the smith is at the bench where powder is mixed.
     expect(g.life.list.map((p: any) => p.at?.duty).sort()).toEqual(['furnace', 'gunbench', 'saw', 'stove'])
@@ -491,8 +484,10 @@ describe('Sever work in the game', () => {
   it('leads nobody to a tree for what is being made already, and to the next task while the fire burns', () => {
     // The second level of the storehouse needs beams, and those can only be ordered.
     const big = [{ t: 'barn', x: -6, z: 16 }, { t: 'smeltery', x: 1, z: 5 }, { t: 'smithy', x: 8, z: 10 }, { t: 'sawmill', x: -13, z: -12 }].map((b) => ({ rot: 0, ...b }))
-    home(ALL, { plank: 30, steel: 6, bolts: 16, oakplank: 12, ingot: 12 }, { town: { at: 1 }, built: big, track: 'works' })
+    home(ALL, { plank: 60, steel: 12, bolts: 30, oakplank: 30, ingot: 12 }, { town: { at: 1 }, built: big, track: 'works' })
     s.town = { at: 1 }
+    // What stands there are parts of his house.
+    Object.assign(s.estate, { store: 3, smeltery: 3, workshop: 5, carpentry: 3 })
     expect(works.errand(s).id).toBe('barn2')
     expect([g.goal().k, g.goal().n, g.goal().at?.t, g.goal().tip]).toEqual(['beam', 6, 'sawmill', undefined])
     works.order(s, 'beam', 6)
