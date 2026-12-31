@@ -27,7 +27,7 @@ vi.mock('three', async (load) => {
   class WebGLRenderer {
     domElement = document.createElement('canvas'); shadowMap = {}; info = { render: {}, memory: {}, programs: [] }
     getPixelRatio() { return 1 }
-    setPixelRatio() {} setSize() {} setViewport() {} setScissor() {} setScissorTest() {} setClearColor() {} clear() {} render() {}
+    setPixelRatio() {} setSize() {} setViewport() {} setScissor() {} setScissorTest() {} setClearColor() {} clear() {} render() {} compile() {}
   }
   class TextureLoader {
     constructor(private manager: any) {}
@@ -46,7 +46,16 @@ describe('Sever rescue in the game', () => {
   const $ = (q: string) => document.querySelector(q) as HTMLElement, text = (q: string) => $(q)?.textContent?.replace(/\s+/g, ' ').trim() || ''
   const empty = () => g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
   const until2 = async (fine: () => boolean) => { for (let i = 0; i < 700 && !fine(); i++) await new Promise((go) => setTimeout(go, 10)); expect(fine()).toBe(true) }
-  const go = async (zone: number) => { if (g.panel.mode) g.panel.close(true); g.travel(zone); await until2(() => s.zone === zone && !g.paused); empty() }
+  // To the farm and into the town only an engine gets him, to the hospital only the car. One tap ends the last stretch of the road.
+  const CAR = { bigwheel: 1, v8: 1, radiator: 1, gearbox: 1, pump: 1, battery: 1 }
+  const go = async (zone: number) => {
+    if (g.panel.mode) g.panel.close(true)
+    if (zone > 3 && zone < 7) s.built.push({ t: 'moto', x: 12, z: 15, rot: 0, store: Array(30).fill(null) })
+    if (zone === 6) { s.built.push({ t: 'garage', x: 0, z: 14, rot: 0, grade: 2 }, { t: 'carbay', x: -10, z: -5, rot: 0, car: 1 }); Object.assign(s.grom, { on: { ...CAR }, hp: 100 }) }
+    g.travel(zone)
+    await until2(() => { g.runner?.act('skip'); return s.zone === zone && !g.paused })
+    empty()
+  }
   // Plays on for a while. alone: nobody disturbs them, the hero is never hungry.
   const run = (sec: number, alone = true, each?: () => unknown) => { for (let t = 0; t < sec && g.panel.mode !== 'dialog'; t += DT) { if (alone) empty(); Object.assign(s, { food: 100, water: 100 }); if (!alone) s.hp = 100; g.update(DT); if (each?.()) return true } return false }
   const choose = () => { const b = $('[data-op="choose:0"]'); expect(b, 'a window with a button').toBeTruthy(); b.click() }
@@ -68,6 +77,7 @@ describe('Sever rescue in the game', () => {
     empty()
     // Whoever was on his way in the test before is brought home, so that nobody holds the hero up.
     if (s.zone) { if (g.mate) s.follow ??= { k: g.mate.k, hp: 100, left: 0 }; await go(0) }
+    s.grom = { ...s.grom, on: {} }
     Object.assign(s, { hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: {}, folk: {}, follow: null, built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }], prints: [], track: 'main', open: {}, cast: { trailer9: 'smelter', wagon10: 'gunsmith', cell: 'carpenter', cab: 'mechanic', shop: 'farmer' } })
     for (const k of Object.keys(s.count)) if (/^(out|freed|craft|once|own|met|way):/.test(k)) delete s.count[k]
     Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'once:zipgun': 1, 'open:chest': 1, 'open:truck': 1, call: 1, 'zone:3': 1 })
@@ -75,7 +85,7 @@ describe('Sever rescue in the game', () => {
     s.bag.fill(null)
     s.bag[0] = inv.make('axe'); s.bag[1] = inv.make('pick'); s.bag[2] = inv.make('crowbar')
     s.chest.fill(null)
-    s.roads = Object.fromEntries(Object.keys(g.ROADS).map((id) => [id, { v: 1, been: true, dead: g.ROADS[id].groups.flatMap((v: any) => Array.from({ length: v.n }, (_, i) => v.id + (i + 1))) }]))
+    s.roads = Object.fromEntries(Object.keys(g.ROADS).map((id) => [id, { v: 2, been: true, open: true, dead: g.ROADS[id].groups.flatMap((v: any) => Array.from({ length: v.n }, (_, i) => v.id + (i + 1))) }]))
     g.setAuto(false)
   })
 

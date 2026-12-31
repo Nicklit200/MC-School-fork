@@ -35,7 +35,7 @@ vi.mock('three', async (load) => {
   class WebGLRenderer {
     domElement = document.createElement('canvas'); shadowMap = {}; info = { render: {}, memory: {}, programs: [] }
     getPixelRatio() { return 1 }
-    setPixelRatio() {} setSize() {} setViewport() {} setScissor() {} setScissorTest() {} setClearColor() {} clear() {} render() {}
+    setPixelRatio() {} setSize() {} setViewport() {} setScissor() {} setScissorTest() {} setClearColor() {} clear() {} render() {} compile() {}
   }
   class TextureLoader {
     constructor(private manager: any) {}

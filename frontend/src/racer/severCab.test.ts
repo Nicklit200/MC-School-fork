@@ -32,7 +32,7 @@ vi.mock('three', async (load) => {
   class WebGLRenderer {
     domElement = document.createElement('canvas'); shadowMap = {}; info = { render: {}, memory: {}, programs: [] }
     getPixelRatio() { return 1 }
-    setPixelRatio() {} setSize() {} setViewport() {} setScissor() {} setScissorTest() {} setClearColor() {} clear() {} render() {}
+    setPixelRatio() {} setSize() {} setViewport() {} setScissor() {} setScissorTest() {} setClearColor() {} clear() {} render() {} compile() {}
   }
   class TextureLoader {
     constructor(private manager: any) {}
@@ -135,19 +135,20 @@ describe('Sever combine in the game', () => {
   const fell = (after = 1.2) => { s.hp = 100; for (const f of crew()) if (!f.low && (f.aged = (f.aged || 0) + DT) > after) { f.hp = 0; g.kill(f) } }
   async function farm(o: any = {}) {
     if (g.panel.mode) g.panel.close(true)
-    if (s.zone) { s.follow = null; g.travel(0); for (let n = 0; n < 300 && (s.zone || g.paused); n++) await sleep(10); if (g.panel.mode) g.panel.close(true) }
+    if (s.zone) { s.follow = null; g.travel(0); for (let n = 0; n < 300 && (s.zone || g.paused); n++) { g.runner?.act('skip'); await sleep(10) } if (g.panel.mode) g.panel.close(true) }
     const who = o.who || 'mechanic', rest = ALL.filter((k) => k !== who), free = PLACES.filter((p) => p !== 'cab')
-    Object.assign(s, { hp: 100, food: 100, water: 100, step: STEPS.findIndex((v: any) => v.tasks[0].key === 'build:bike') + 1, skills: {}, track: 'main', wave: 0, follow: null, folk: {}, cast: { cab: who, ...Object.fromEntries(free.map((p, i) => [p, rest[i]])) }, open: {}, dead: [], built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }] })
+    Object.assign(s, { hp: 100, food: 100, water: 100, step: STEPS.findIndex((v: any) => v.tasks[0].key === 'build:bike') + 1, skills: {}, track: 'main', wave: 0, follow: null, folk: {}, cast: { cab: who, ...Object.fromEntries(free.map((p, i) => [p, rest[i]])) }, open: {}, dead: [], built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }, { t: 'moto', x: 12, z: 15, rot: 0, store: Array(30).fill(null) }] })
     for (const k of Object.keys(s.count)) if (/^(out|own|met|way|once:hold)/.test(k)) delete s.count[k]
-    Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'open:chest': 1, 'once:gate': 1, 'once:smoke': 1, 'once:cab': 1, call: 1, 'call:lodge': 1, 'call:adit': 1, 'call:cab': 1, called: 1e9, 'zone:3': 1, 'zone:4': 1 }, o.count)
+    Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'open:chest': 1, 'once:gate': 1, 'once:smoke': 1, 'once:cab': 1, call: 1, 'call:cab': 1, called: 1e9, 'zone:3': 1, 'zone:4': 1 }, o.count)
     s.chest.fill(null)
     s.bag = s.bag.map(() => null)
     s.gear = { weapon: g.make('machete'), gun: null, knife: null, back: { k: 'pack', n: 1 }, quick: null, head: null, body: null, legs: null, feet: null }
     s.cycle.had = { wheel: 2, chain: 1, bike: true }
-    s.roads = Object.fromEntries(Object.keys(g.ROADS).map((id) => [id, { v: 1, been: true, dead: g.ROADS[id].groups.flatMap((v: any) => Array.from({ length: v.n }, (_, i) => v.id + (i + 1))) }]))
+    s.roads = Object.fromEntries(Object.keys(g.ROADS).map((id) => [id, { v: 2, been: true, open: true, dead: g.ROADS[id].groups.flatMap((v: any) => Array.from({ length: v.n }, (_, i) => v.id + (i + 1))) }]))
     g.setAuto(false)
+    // Only an engine gets there. The last stretch of the road is a ride that one tap ends.
     g.travel(4)
-    for (let n = 0; n < 500 && (s.zone !== 4 || g.paused); n++) await sleep(10)
+    for (let n = 0; n < 500 && (s.zone !== 4 || g.paused); n++) { g.runner?.act('skip'); await sleep(10) }
     expect(s.zone).toBe(4)
     heard.length = 0
     alone()
