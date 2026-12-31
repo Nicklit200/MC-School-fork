@@ -79,15 +79,22 @@ describe('Sever inventory', () => {
     expect(inv.current(s)).toBeNull()
   })
 
-  it('keeps circuit boards and gear after death', () => {
+  it('loses the whole backpack when he dies out there, and nothing when it happens at home', () => {
     const s = inv.fresh()
-    inv.give(s, 'chip', 2)
-    inv.give(s, 'axe')
-    inv.give(s, 'log', 10)
-    inv.afterDeath(s)
-    expect(inv.sumOf(s.bag, 'chip')).toBe(2)
-    expect(inv.findTool(s, 'axe')).toBeTruthy()
-    expect(inv.sumOf(s.bag, 'log')).toBeLessThan(10)
+    s.gear.weapon = inv.make('bat') as never
+    s.gear.quick = inv.make('bandage', 3) as never
+    const fill = () => { s.bag.fill(null); inv.give(s, 'chip', 2); inv.give(s, 'axe'); inv.give(s, 'log', 10) }, gear = JSON.stringify(s.gear)
+    fill()
+    s.zone = 1
+    expect(inv.afterDeath(s).sort()).toEqual([['axe', 1], ['chip', 2], ['log', 10]])
+    // What he has in his hands and on himself stays.
+    expect([s.bag.filter(Boolean), JSON.stringify(s.gear)]).toEqual([[], gear])
+    // In the fog between two places it is the same, also when he had set out from home.
+    fill()
+    s.zone = 0
+    expect([inv.afterDeath(s, true).length, s.bag.filter(Boolean)]).toEqual([3, []])
+    fill()
+    expect([inv.afterDeath(s), inv.sumOf(s.bag, 'chip'), inv.sumOf(s.bag, 'log'), !!inv.findTool(s, 'axe')]).toEqual([[], 2, 10, true])
   })
 
   it('makes every item reachable from raw things found in the world', () => {

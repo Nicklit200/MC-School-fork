@@ -173,7 +173,9 @@ export const STAYS = [
   "plan", "plan2", "plan3",
   // The set from the tower of the airfield and the jacket out of the locker of its pilots: both places are empty from then on.
   "airradio", "flightjacket",
-  // A pick from an older version of this game: nobody makes one any more, nobody sells one, and it lies nowhere.
+  // The pitchfork Galina has fought with: she gives it away once, and nobody makes or sells another one.
+  "fork",
+  // A pick from an older version of this game: the same, and it lies nowhere any more.
   "titanpick",
   // The two cards of the bunker, from games in which he still carried them about. Their doors stay open for him anyway, see vault.js.
   "bluecard", "redcard",

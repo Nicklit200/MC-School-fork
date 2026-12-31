@@ -269,10 +269,11 @@ describe('Sever parts of the motorcycle', () => {
     expect(wheels.lies(s, 'frame')).toBe(false)
     s.places = {}
     expect(wheels.lies(s, 'frame')).toBe(true)
-    // He faints: what is rare stays with him.
+    // He dies with it in his backpack: it is gone, and it lies in its old place again.
     s.bag[0] = { k: 'frame', n: 1 }
-    inv.afterDeath(s)
-    expect(s.bag[0]).toEqual({ k: 'frame', n: 1 })
+    s.zone = 9
+    expect([wheels.lies(s, 'frame'), inv.afterDeath(s), s.bag[0], wheels.lies(s, 'frame')]).toEqual([false, [['frame', 1]], null, true])
+    s.zone = 0
     // It is built: nothing lies anywhere, and taking it apart gives all of them back.
     s.bag.fill(null); s.built.push(moto())
     expect([wheels.next(s), ...wheels.SET.map((k: string) => wheels.lies(s, k))]).toEqual([null, false, false, false, false])

@@ -617,7 +617,7 @@ describe('Sever packing before an outing', () => {
     expect([g.panel.mode, s.zone, g.paused]).toEqual([null, 0, false])
     s.roads = { bor: { been: true, dead: g.ROADS.bor.groups.flatMap((v: any) => Array.from({ length: v.n }, (_, i) => v.id + (i + 1))) } }
     pack()
-    expect([text('.leave h1 + p'), op('depart').textContent]).toEqual(['Пешком, дорога свободна', 'В путь'])
+    expect([text('.leave h1 + p'), text('.leave .cleared'), document.querySelector('.leave .how'), op('depart').textContent]).toEqual(['Пешком', 'Трасса свободна', null, 'В путь'])
   })
 
   it.each([1, 2, 3])('loses nothing and doubles nothing, whatever he touches, game %i', (seed) => {
