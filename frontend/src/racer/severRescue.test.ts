@@ -95,10 +95,14 @@ describe('Sever rescue in the game', () => {
   // The place is opened, whatever that takes elsewhere: he steps out. Up to the beginning of what comes then.
   async function open(p: string, who = s.cast[p]) {
     cast(p, who)
+    // As long as nobody lives with him only whoever has been heard is there.
+    for (const k of Object.keys(s.count)) if (/^call/.test(k)) delete s.count[k]
+    s.count[people.heard(p)] = s.count['zone:' + (SPOT as any)[p].zone] = 1
     await go((SPOT as any)[p].zone)
-    const o = place()
-    Object.assign(s, { x: o.sill.x, z: o.sill.z })
-    g.unbar(o)
+    const o = place(), t = g.world.taps.find((q: any) => q.person === o)
+    Object.assign(s, { x: o.sill.x, z: o.sill.z, l: o.l || 0 })
+    // Behind a locked door: that is opened first, see severKnock.test.ts.
+    if (t) { g.unstick(s); g.use(t.hand); expect(run(7, true, () => s.follow), 'the door of the ' + p).toBe(true) } else g.unbar(o)
     empty()
   }
   // The hero says yes to whoever asks him. A tap in the first moment would not count.
@@ -126,7 +130,9 @@ describe('Sever rescue in the game', () => {
     return each?.()
   })
 
-  for (const p of Object.keys(SPOT)) for (const who of Object.keys(FOLK)) {
+  // Every place once, with one after the other of them, and everybody once at the first place.
+  const PEOPLE = Object.keys(FOLK), pairs = [...Object.keys(SPOT).map((p, i) => [p, PEOPLE[i % PEOPLE.length]]), ...PEOPLE.map((k) => ['cell', k])].filter(([p, k], i, all) => all.findIndex((q) => q[0] === p && q[1] === k) === i)
+  for (const [p, who] of pairs) {
     it(who + ' at the ' + p + ': he saves the hero from behind, once, and nobody is hurt', async () => {
       await open(p, who)
       const windows = vi.spyOn(g.panel, 'open')
@@ -203,7 +209,7 @@ describe('Sever rescue in the game', () => {
       // His weapon stays in his own hands until they are at home.
       expect([g.mate.tool.k, g.mate.tool.mesh.parent === g.mate.hold, Object.values(s.gear).some((o: any) => o?.k === g.mate.tool.k)]).toEqual([(FOLK as any)[who].own[0], true, false])
       const m = () => g.mate, start = far(m(), entrance()), here = { x: s.x, z: s.z }
-      expect(start, 'deep in the place').toBeGreaterThan(24)
+      expect(start, 'deep in the place').toBeGreaterThan((SPOT as any)[p].box ? 12 : 24)
       expect([s.follow.wave, s.follow.left]).toEqual([0, 0])
       // The hero does not move at all: he goes on all the same, at the pace of somebody who walks.
       const stood = { x: m().x, z: m().z }

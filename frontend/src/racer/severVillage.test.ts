@@ -11,11 +11,8 @@ import * as stock from '../../sever/stock.js'
 import { BUILDS, FOLK, HEARTY, ITEMS, LEVELS, ORES, RECIPES, SPOT, STEPS, STURDY } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { handOver } from '../../sever/power.js'
-// @ts-ignore: plain JS game module
-import { ROADS } from '../../sever/roads.js'
 
 // The rules of the village: who can be found, what he opens, what the strong house and the mine bring by themselves.
-const freed = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, { v: 1, been: true, dead: ROADS[id].groups.flatMap((g: any) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1))) }]))
 const home = (k: string) => ({ [k]: { x: 0, z: 0, t: 0 } })
 const rich = (s: any, cost: Record<string, number>) => { s.count['open:chest'] = 1; for (const [k, n] of Object.entries(cost)) { let rest = n; while ((rest = stock.stow(s, k, rest)) > 0) s.built.push({ t: 'wardrobe', x: 0, z: 0, rot: 0 }) } }
 const game = (more: object = {}) => Object.assign(inv.fresh(), more) as any

@@ -73,8 +73,9 @@ export function lane(world, s, m, taken = [], aspect = innerWidth / innerHeight)
       if (gap(q, s) >= MEET + 0.55 && long(way) > JUMP + 1 && Math.abs(turned(a - man)) > 0.7) list.push({ way, a, hid: true, worth: worth(a, true, long(way)) });
     }
   }
-  // Nowhere is room for it, on a narrow landing or before a wall: then nothing happens.
-  return list.sort((v, w) => w.worth - v.worth)[0] || null;
+  // Under the open sky he is right behind him then, over a fence if need be. In a house he would come out of the wall: on a narrow
+  // landing nothing happens.
+  return list.sort((v, w) => w.worth - v.worth)[0] || (indoors ? null : { way: [at(man + P, JUMP + 0.4), { x: s.x, z: s.z }], a: turned(man + P), hid: false });
 }
 
 // g: what it needs of the game, see game.js.
