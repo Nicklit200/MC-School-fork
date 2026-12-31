@@ -14,6 +14,8 @@ import { createAlly, seasoned } from "./ally.js";
 import { createMoment } from "./moment.js";
 import { build, titleOf } from "./yard.js";
 import { glyph, MARKS, sign } from "./icons.js";
+import { arm } from "./gunparts.js";
+import { KITS } from "./kits.js";
 import { ROADS, RUN, firstLock, isRun, left, lockOf, opensWith, leg, trip } from "./roads.js";
 import { BACK, FORGOT, NEWS, SIT, TIGHT, WHY, afoot, came, carried, depart, grounded, isBeyond, isFar, lack, lineOf, mount, needOf, oiled } from "./cycle.js";
 import { PAINTS, ROAR, TITLE as LOUD, chore, dents, hang, mend as steelIt, paint, runs, shape, towed } from "./grom.js";
@@ -177,6 +179,9 @@ function dressed(how, k) {
 }
 // Its pictures are taken anew as soon as something has been done to it.
 const repose = () => { for (const k of Object.keys(iconCache)) if (/^(grom$|with-|tone-)/.test(k)) delete iconCache[k]; };
+// What he makes at the table is shown as it lies there when it is ready, a little tilted: tools across the picture, clothes from
+// the front, whatever something is in from above.
+const POSE = { roll: [0.3, -0.35, 0.62], sway: [0.1, -0.28, 0], turn: [-0.92, 0, 0.12] }, onTable = (k) => (KITS[k] && !SHEET.includes(k) ? KITS[k] : null);
 const iconCache = {}, TILT = { bat: 0.75, machete: 0.75, crowbar: 0.7, fork: 0.72, water: 0.3, fiber: 0.15 };
 function icon(k) {
   if (iconCache[k]) return iconCache[k];
@@ -184,7 +189,7 @@ function icon(k) {
   if (views[k] && !ITEMS[k]) return views[k]();
   // The car in the window is the one that stands in the yard, with everything that has been done to it. "with-ram", "tone-2": the
   // same with what he could hang on it, or in another colour.
-  const [how, one] = k.split("-"), auto = k === "grom" || how === "with" || how === "tone", own = k === "grom" && cars?.grom?.model, holder = new T.Group(), m = own ? twin(own) : auto && k !== "grom" ? car(dressed(how, one)) : item(k).mesh(holder);
+  const [how, one] = k.split("-"), auto = k === "grom" || how === "with" || how === "tone", own = k === "grom" && cars?.grom?.model, holder = new T.Group(), kit = onTable(k), m = own ? twin(own) : auto && k !== "grom" ? car(dressed(how, one)) : (kit ? arm(k) : item(k)).mesh(holder);
   if (auto && !m.parent) { m.position.set(0, 0, 0); m.scale.setScalar(1); holder.add(m); }
   if (k === "bat" || k === "machete") m.rotation.set(0, 0.9, 0);
   holder.rotation.set(0.42, ["box", "smallbox", "chest", "crate", "plank", "birchplank", "oakplank", "mapleplank", "wardrobe", "cloth", "furnace", "saw", "gunbench", "loop", "gate", "siren"].includes(k) ? -0.6 : ["bat", "machete", "hide", "jeans", "jacket", "water"].includes(k) ? 0 : 0.5, -(TILT[k] ?? 0), "XYZ");
@@ -196,6 +201,7 @@ function icon(k) {
   if (powered(k)) holder.rotation.set(0.34, -0.5, 0.72);
   if (k === "nailbat") holder.rotation.set(0.3, 0.4, -0.75);
   lie(k, holder, m);
+  if (kit) { m.setRotationFromMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(1, 0, 0), new T.Vector3(0, -1, 0))); m.position.set(0, 0, 0); holder.position.set(0, 0, 0); holder.rotation.set(...POSE[kit.show]); }
   // The car in its best light, on a picture of its own shape.
   const [w, h] = auto ? [440, 260] : [160, 160];
   if (auto) { m.rotation.set(0, -0.86, 0); holder.rotation.set(0.4, 0, 0); }
