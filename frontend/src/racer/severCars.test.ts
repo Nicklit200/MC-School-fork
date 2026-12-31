@@ -416,7 +416,7 @@ describe('«Гром» in the yard', () => {
     expect(document.getElementById('speech')!.textContent!.replace(/\u00a0/g, ' ')).toBe('Вот теперь ты дома.')
     // Nobody pushes it out again: in here it is worked on, see severGrom.test.ts. One can still sit in it and open the boot.
     beside(0, 2.95); run(0.2)
-    expect([g.nearest()?.what, g.nearest()?.label]).toEqual(['fix', 'Чего не хватает «Грому»'])
+    expect([g.nearest()?.what, g.nearest()?.label]).toEqual(['fix', 'Собирать «Гром»'])
     beside(1.4, 0.1); run(0.2)
     expect(g.nearest()?.what).toBe('seat')
     g.panel.open('craft', { tab: 'carbay', recipe: 'grom' })
