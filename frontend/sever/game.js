@@ -1287,10 +1287,10 @@ function kill(f) {
   scene.add(f.g);
   f.g.visible = true;
   const c = { t: "corpse", g: f.g, rig: f.rig, beast: f.spec.animal || f.spec.low, x: f.x, z: f.z, l: f.l || 0, y: foot(f), r: 0, fall: 0, name: f.spec.name, age: 0, store: { list: lootFor(f.spec.loot) }, size: f.spec.size };
-  pockets(s, f.spec, c.store.list, world.odd);
   c.stain = new T.Mesh(new T.PlaneGeometry(1.7, 1.7), new T.MeshBasicMaterial({ map: stain, transparent: true, depthWrite: false, opacity: 0 }));
   c.stain.rotation.x = -Math.PI / 2;
   c.stain.position.set(f.x, c.y + 0.035, f.z);
+  pockets(s, f.spec, c.store.list, world.odd);
   scene.add(c.stain);
   corpses.push(c);
   if (corpses.length > (world.place ? 14 : 10)) removeCorpse(corpses.shift());
