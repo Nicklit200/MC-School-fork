@@ -5,7 +5,7 @@ import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
 import * as site from '../../sever/site.js'
 // @ts-ignore: plain JS game module
-import { IDS, PARTS, levelOf, topOf } from '../../sever/estate.js'
+import { IDS, PARTS, hindered, levelOf, settleIn, topOf } from '../../sever/estate.js'
 // @ts-ignore: plain JS game module
 import { FOLK, ITEMS } from '../../sever/data.js'
 
@@ -19,6 +19,8 @@ const rich = (more: any = {}) => {
   s.chest = Object.keys(ITEMS).flatMap((k) => [1, 2, 3].map(() => ({ k, n: Math.min(99, ITEMS[k].max || 1) })))
   return inv.restore(JSON.stringify(s), null) as any
 }
+// So many seconds of play go by. Says whether the site is ready.
+const pass = (s: any, sec: number) => { s.time += sec; return site.work(s) }
 const sum = (s: any) => s.chest.reduce((a: number, o: any) => a + (o?.n || 0), 0)
 
 describe('Sever building site', () => {
@@ -36,16 +38,17 @@ describe('Sever building site', () => {
     const s = rich(), was = sum(s), cost = Object.values(PARTS.workshop.levels[0].cost as Record<string, number>).reduce((a, n) => a + n, 0)
     expect(site.begin(s, 'workshop')).toMatchObject({ id: 'workshop', to: 1, t: 0, all: 90, hand: 0 })
     expect([was - sum(s), levelOf(s, 'workshop'), !!inv.built(s, 'bench')]).toEqual([cost, 0, false])
-    expect([site.part(s), site.left(s), site.busy(s)]).toEqual([0, 90, 'Сначала достроим: верстак'])
+    expect([site.part(s), site.left(s), hindered(s)]).toEqual([0, 90, 'Сначала достроим: верстак'])
     // One at a time.
     expect(site.begin(s, 'store')).toBeNull()
-    expect(site.work(s, 60)).toBeNull()
+    expect(pass(s, 60)).toBe(false)
     expect([+site.part(s).toFixed(2), site.left(s)]).toEqual([0.67, 30])
     // Nobody holds a hammer while they are attacked.
     s.wave = 1
-    expect([site.work(s, 500), site.left(s)]).toEqual([null, 30])
+    expect([pass(s, 500), site.left(s)]).toEqual([false, 30])
     s.wave = 0
-    expect(site.work(s, 31)).toEqual({ id: 'workshop', to: 1 })
+    expect([pass(s, 31), levelOf(s, 'workshop'), site.due(s)]).toEqual([true, 0, true])
+    expect(site.finish(s)).toEqual({ id: 'workshop', to: 1 })
     expect([s.site, levelOf(s, 'workshop'), !!inv.built(s, 'bench'), s.count['build:bench']]).toEqual([undefined, 1, true, 1])
     expect(site.told({ id: 'workshop', to: 1 })).toBe('Готово: верстак')
     // And the next one can begin.
@@ -63,7 +66,7 @@ describe('Sever building site', () => {
 
   it('takes half of what is left when he has lent a hand, once, and his part of that when he goes away in the middle', () => {
     const whole = rich(), twice = rich()
-    for (const s of [whole, twice]) { site.begin(s, 'house'); site.work(s, 100) }
+    for (const s of [whole, twice]) { site.begin(s, 'house'); pass(s, 100) }
     expect([site.left(whole), site.mayHelp(whole)]).toEqual([200, true])
     expect([Math.round(site.lend(whole, 1)), Math.round(site.left(whole)), site.mayHelp(whole)]).toEqual([100, 100, false])
     // Nothing more to be had from it.
@@ -74,9 +77,13 @@ describe('Sever building site', () => {
     expect(Math.round(site.left(twice))).toBe(160)
     site.lend(twice, 1)
     expect(Math.round(site.left(twice))).toBe(100)
-    // It is never finished by that alone, and for the last few seconds it is not worth it.
-    expect(site.work(twice, 95)).toBeNull()
-    expect(site.mayHelp(Object.assign(twice, { site: { ...twice.site, hand: 0 } }))).toBe(false)
+    expect(pass(twice, 95)).toBe(false)
+    // If only a moment would be left after his work, it is ready.
+    Object.assign(twice.site, { hand: 0, t: twice.site.all - 30 })
+    site.lend(twice, 0.9)
+    expect([Math.round(site.left(twice)), site.due(twice)]).toEqual([17, false])
+    site.lend(twice, 1)
+    expect([site.due(twice), site.mayHelp(twice)]).toEqual([true, false])
   })
 
   it('says how long in words that fit, and nothing is left of it after a new start of the page but what is true', () => {
@@ -84,13 +91,14 @@ describe('Sever building site', () => {
     const s = rich()
     expect(site.promise(s, 'house')).toBe('5 мин')
     site.begin(s, 'house')
-    site.work(s, 60)
+    expect(site.begun(s)).toBe('Починенный дом: стройка на 5 мин')
+    pass(s, 60)
     site.lend(s, 0.5)
-    expect([site.label(s), site.sub(s)]).toEqual(['Помочь строить', 'ещё 3 мин, с вами вдвое быстрее'])
-    for (const id of IDS) for (let to = 1; to <= topOf(id); to++) for (const text of ['Стройка: ' + site.titleOf({ id, to }), site.told({ id, to }), 'Сначала достроим: ' + site.titleOf({ id, to })]) expect([text.length <= 48, /[\u2013\u2014]/.test(text)], text).toEqual([true, false])
-    const again = site.settle(JSON.parse(JSON.stringify(s)))
-    expect(again.site).toEqual(s.site)
-    for (const bad of [null, 5, {}, { id: 'moon', to: 1 }, { id: 'house', to: 3, t: 1 }, { id: 'house', to: 0 }]) expect(site.settle({ ...s, site: bad }).site, JSON.stringify(bad)).toBeUndefined()
-    expect(site.settle({ ...s, site: { id: 'house', to: 1, t: 'x', all: 7, hand: 9 } }).site).toEqual({ id: 'house', to: 1, t: 0, all: 300, hand: 1 })
+    expect([site.label(s), site.waits(s)]).toEqual(['Помочь строить: ещё 3 мин', 'Стройка: починенный дом, ещё 3 мин'])
+    for (const id of IDS) for (let to = 1; to <= topOf(id); to++) for (const text of ['Стройка: ' + site.titleOf({ id, to }) + ', ещё 30 мин', site.told({ id, to }), site.titleOf({ id, to }) + ': стройка на 30 мин', 'Сначала достроим: ' + site.titleOf({ id, to })]) expect([text.length <= 48, /[\u2013\u2014]/.test(text)], text).toEqual([true, false])
+    const open = (more: any) => (settleIn({ ...JSON.parse(JSON.stringify(s)), ...more }) as any).site
+    expect(open({})).toEqual(s.site)
+    for (const bad of [null, 5, {}, { id: 'moon', to: 1 }, { id: 'house', to: 3, t: 1 }, { id: 'house', to: 0 }]) expect(open({ site: bad }), JSON.stringify(bad)).toBeUndefined()
+    expect(open({ site: { id: 'house', to: 1, t: 'x', all: 7, hand: 9 } })).toEqual({ id: 'house', to: 1, t: 0, all: 300, hand: 1, at: 0 })
   })
 })
