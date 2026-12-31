@@ -250,6 +250,19 @@ describe('Sever rig, older games', () => {
     expect([rig.stands(s, 'bike'), rig.whole(s, 'bike'), cycle.news(s), cycle.errand(s)]).toEqual([false, true, null, null])
   })
 
+  it('are told once how it goes now, if they were in the middle of it', () => {
+    const { rig: _r, ...old } = game({ step: at('build:bike'), built: [BENCH] })
+    const s = again(old)
+    expect(s.news).toEqual({ rig: true })
+    expect(rig.NEWS).not.toMatch(/[\u2013\u2014!]/)
+    // The game tells it and forgets it, see news() in game.js.
+    delete s.news
+    expect(again(s).news).toBeUndefined()
+    // Not somebody who has not come so far yet, who has it already, or who begins anew.
+    for (const more of [{ step: at('own:bikeframe') - 1 }, { step: at('craft:crowbar'), built: [BENCH, bike()] }]) expect(again({ ...old, ...more }).news, JSON.stringify(more)).toBeUndefined()
+    expect(again(inv.fresh()).news).toBeUndefined()
+  })
+
   it('count what he has collected, and lose nothing of it', () => {
     // Two wheels and a chain, in the middle of the chapter, in both of its steps.
     for (const step of [at('own:bikeframe'), at('build:bike')]) {

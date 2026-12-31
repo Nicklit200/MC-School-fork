@@ -3561,7 +3561,7 @@ function loop(now) {
 // Said once to somebody who played before something was changed: a card, one line for every thing. What there is to do about
 // it follows by itself: the star glows as long as there are points, and the new trace is the one he is after.
 function news() {
-  const { guns, points: n, store, folk, ride, back, full, fog, allies, horn, car, district, moved, estate, pack } = s.news, list = [];
+  const { guns, points: n, store, folk, ride, back, full, fog, allies, horn, car, district, moved, estate, pack, rig: parted } = s.news, list = [];
   delete s.news;
   if (back) list.push(["home", full ? TIGHT : BACK]);
   // His yard has become one great house: everything he had built is a part of it.
@@ -3579,6 +3579,7 @@ function news() {
   if (folk) list.push(["friend", "За запертыми дверями есть живые люди. Слушайте, где стучат."]);
   // The same for the one in the combine, unless he is after somebody else already.
   if (horn && !s.count[heard("cab")] && calling(s, "cab")) { list.push(["friend", WORDS.cab.news]); Object.assign(s.count, { [heard("cab")]: 1, called: s.time }); s.track = "cab"; hudAt = 0; }
+  if (parted) list.push(["bike", rig.NEWS]);
   // Whom he has been told of sits somewhere else now, see draw() in people.js.
   for (const t of moved || []) list.push(["friend", t]);
   // What has happened to his things comes first, then the newest. More than three lines nobody reads.

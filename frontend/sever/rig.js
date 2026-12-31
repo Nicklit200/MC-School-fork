@@ -2,7 +2,7 @@
 // part. What belongs to each of them, what is on already, what he can put on right now, and where the rest is to be had.
 // Rules and words without a screen, so that tests can cover them. The large picture: rigview.js, the stand in the yard:
 // rigstand.js. The car keeps its own book, s.grom.on, see grom.js.
-import { BUILDS, FROM, ITEMS, RECIPES } from "./data.js";
+import { BUILDS, FROM, ITEMS, RECIPES, STEPS } from "./data.js";
 import { built } from "./inventory.js";
 import { bike, lists, moto, own } from "./cycle.js";
 import { NEED, PARTS, fit, fitNo, isOn, runs } from "./grom.js";
@@ -97,8 +97,11 @@ export const label = (s, k) => (!on(s, k, RIG[k].first) && k !== "grom" ? (own(s
 export const DONE = "Готово. Поехали!";
 
 // ---------- older games ----------
-// Whatever a game says about it, only what makes sense is used. Whoever has it already has nothing on a stand.
+// Whatever a game says about it, only what makes sense is used. Whoever has it already has nothing on a stand. Whoever was in the
+// middle of collecting for his bicycle when there were no stands yet is told once how it goes now.
+export const NEWS = "Велосипед теперь собирают сами, по деталям. Подставка у дома, а рама лежит в ближнем бору.";
 export function rigged(s) {
+  if (!s.rig && !bike(s) && s.step >= STEPS.findIndex((v) => v.tasks[0].key === "own:" + RIG.bike.first)) s.news = { ...s.news, rig: true };
   const v = s.rig && typeof s.rig === "object" && !Array.isArray(s.rig) ? s.rig : {};
   s.rig = {};
   for (const k of ["bike", "moto"]) {

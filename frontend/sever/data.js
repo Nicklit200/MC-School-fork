@@ -531,7 +531,7 @@ export const CHAPTERS = [
   { title: "На двух колёсах", story: "До депо пешком не дойти: зомби там слишком быстрые. От велосипеда они отстанут.", steps: [
     // Two steps, as many as there have always been here: running games know the later ones by their number.
     { say: "Начну с рамы. Где-то же хоть одна ржавеет.", tasks: [t("own:bikeframe", 1, "Найти раму велосипеда", "own:bikeframe"), t("rig:bikeframe", 1, "Поставить раму дома", "build:bike")] },
-    { say: "Рама стоит. Теперь всё остальное.", tasks: [t("build:bike", 1, "Собрать велосипед", "build:bike")] },
+    { say: "Дальше деталь за деталью.", tasks: [t("build:bike", 1, "Собрать велосипед", "build:bike")] },
   ] },
   // The first part of the game is over: until here he has done everything with his own hands. with: what counts is the first human
   // being, whoever it is and wherever he was found, see inventory.js.
