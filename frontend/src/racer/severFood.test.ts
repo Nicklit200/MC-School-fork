@@ -201,7 +201,10 @@ describe('Sever settlement: mood', () => {
     s.village.mood.carpenter = 60
     expect(everyOf(s, 'pump')).toBe(SOURCES.pump.every)
     s.village.mood.carpenter = 80
-    expect([everyOf(s, 'pump'), everyOf(s, 'mine')]).toEqual([SOURCES.pump.every / 1.25, SOURCES.mine.every / 1.25])
+    // Nobody works in the mine as long as there is no miner.
+    expect([everyOf(s, 'pump'), everyOf(s, 'mine')]).toEqual([SOURCES.pump.every / 1.25, Infinity])
+    s.folk.smelter = { x: 0, z: 0, t: 0 }
+    expect(everyOf(s, 'mine')).toBe(SOURCES.mine.every / 1.25)
   })
 })
 

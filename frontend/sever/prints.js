@@ -18,15 +18,16 @@ export const knows = (s, k) => !PLANS[k] || !!s.plans?.[k];
 export const known = (s) => Object.keys(PLANS).filter((k) => knows(s, k)).length;
 // The ones that may lie in this place and that he does not know yet.
 export const open = (s, zone) => Object.keys(PLANS).filter((k) => !knows(s, k) && PLANS[k].from.includes(zone));
-// dry: so many good chests since the last one. The first eight are only luck, then it gets likelier with every one of them, and
-// after thirty he has it for certain.
+// dry: so much he has looked into since the last one, an ordinary crate is half a point, a safe two. The first eight are only luck,
+// then it gets likelier with every one of them, and after thirty he has it for certain.
 export const odds = (k, dry) => Math.min(1, PLANS[k].rare + Math.max(0, dry - 8) ** 2 * 0.0021);
-// He has looked into a chest that may hold one: a crate of soldiers, a safe, a locked wagon, the bag of a pilot. worth: how good
-// it is, 1 is an ordinary one, 0 never holds one, 9 always does. Returns the weapon, or nothing.
+// He has looked into something that may hold one: a crate of soldiers, a safe, a locked wagon, the bag of a pilot. worth: how good
+// a place it is for that, 0 never holds one, 9 always does: that is what those who rule a place carry with them. Returns the
+// weapon, or nothing.
 export function chance(s, zone, worth = 1, dice = Math.random) {
   const list = open(s, zone);
   if (!list.length || !(worth > 0)) return null;
-  const dry = (s.count["print:dry"] = (s.count["print:dry"] || 0) + 1), k = list[Math.min(list.length - 1, Math.floor(dice() * list.length))];
+  const dry = (s.count["print:dry"] = (s.count["print:dry"] || 0) + Math.min(2, worth)), k = list[Math.min(list.length - 1, Math.floor(dice() * list.length))];
   if (worth < 9 && dice() >= odds(k, dry) * worth) return null;
   return k;
 }
@@ -43,7 +44,7 @@ export const seek = (k) => "Чертёж: " + PLANS[k].from.map((z) => ZONES[z].
 export const title = (k) => "Чертёж: " + ITEMS[k].name.toLowerCase();
 // Older games: what somebody has made himself he knows, and so he does what his bench could make already.
 export function recall(s) {
-  const v = s.plans && typeof s.plans === "object" && !Array.isArray(s.plans) ? s.plans : {}, bench = Math.max(0, ...(s.built || []).filter((b) => b.t === "gunbench").map((b) => (b.grade || 0) + 1), ...(s.built || []).filter((b) => b.t === "smithy").map((b) => (b.grade || 0) + 2));
+  const v = s.plans && typeof s.plans === "object" && !Array.isArray(s.plans) ? s.plans : {}, bench = Math.max(0, ...(s.built || []).map((b) => (b?.t === "gunbench" ? (b.grade || 0) + 1 : b?.t === "smithy" ? (b.grade || 0) + 2 : 0)));
   const old = !s.plans;
   s.plans = Object.fromEntries(Object.keys(PLANS).filter((k) => v[k] || s.count?.["craft:" + k] > 0 || (old && ((["crossbow", "smg"].includes(k) && bench > 1) || (["shotgun", "rifle"].includes(k) && bench > 0) || (k === "minigun" && s.prints?.length > 2)))).map((k) => [k, 1]));
   return s;

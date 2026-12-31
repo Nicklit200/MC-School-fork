@@ -15,9 +15,11 @@
 #run .boost.on { opacity: 1; color: #fff0d0; box-shadow: 0 0 22px #ff7a1c80; }
 #run .boost.burns { opacity: 1; background: radial-gradient(closest-side, #c8501ae0 79%, #c8501a00 81.5%); }
 #run .boost:active { transform: scale(0.93); }
-#run .combo { position: absolute; left: 50%; top: 36%; transform: translateX(-50%); display: flex; gap: 0.35em; align-items: baseline; font-size: 1.9em; font-weight: 700; color: #ffd27a; text-shadow: 0 2px 8px #000c; animation: combo 0.32s ease-out; }
+/* Beside the road and not over it: what stands ahead is more important than any praise. */
+#run .combo { position: absolute; right: calc(var(--sr) + 16px); top: 27%; display: flex; gap: 0.35em; align-items: baseline; font-size: 1.9em; font-weight: 700; color: #ffd27a; text-shadow: 0 2px 8px #000c; animation: combo 0.32s ease-out; }
 #run .combo b { font-size: 1.25em; color: #ff9a3c; }
-@keyframes combo { from { transform: translateX(-50%) scale(1.5); opacity: 0.2; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+@keyframes combo { from { transform: scale(1.5); opacity: 0.2; } to { transform: none; opacity: 1; } }
+#run .combo { transform-origin: 100% 50%; }
 
 /* Its window: six tiles in one row, green what is in it, gold what lies at home and can be put in. */
 .make.grom .tiles.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
@@ -55,11 +57,8 @@
 .fleet .off { opacity: 0.5; }
 .fleet .off svg { color: inherit; }
 .fleet .dry { color: #ffb27a; }
-.steeds.three { grid-template-columns: 1fr 1fr 1fr; }
-.steeds.three svg { width: 1.8em; height: 1.8em; }
-.window .steeds.three button { gap: 0.3em; padding: 0 0.35em; }
 /* Five buttons in the car: the one that leads to the map glows. */
-#carbar .go { right: calc(var(--er) + var(--k) * 66); bottom: calc(var(--eb) + var(--k) * 74); border-color: #ffc94f; color: #ffe2a0; box-shadow: 0 0 14px #ffc94f50; }
+.carbar .go { right: calc(var(--er) + var(--k) * 66); bottom: calc(var(--eb) + var(--k) * 74); border-color: #ffc94f; color: #ffe2a0; box-shadow: 0 0 14px #ffc94f50; }
 
 /* A free road: one small button takes him there at once. */
 #run .skip { position: absolute; right: calc(var(--sr) + var(--er)); top: calc(var(--k) * 11 + var(--st) + var(--k) * 34 + 8px); min-height: 30px; padding: 0 0.9em; border-radius: 15px; background: #14201cb8; color: #dfe9e2; font-size: 0.95em; line-height: 30px; white-space: nowrap; }

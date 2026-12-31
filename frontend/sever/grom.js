@@ -13,7 +13,7 @@ import { lockOf } from "./roads.js";
 // on: the parts that are in it. hp: how whole it is, out of a hundred. kit: what hangs on it. paint: which of the colours.
 // plans: the pieces of the drawing the mechanic has seen. tank: like the one of the motorcycle, see cycle.js: 1, it is full and
 // nothing has come of it yet, 2, he is out with it. left: it stands on the road somewhere and he is out on foot. had: what he
-// was told of.
+// was told of. from: where in the yard he has taken it from, [x, z, rot, how it stood in its room], as long as he drives about.
 export const blank = () => ({ on: {}, hp: 100, kit: {}, paint: 0, plans: [], tank: 0, left: 0, had: {} });
 export const HP = 100, CELLS = 60, MORE = 15, CANS = 2;
 const g = (s) => s.grom || blank();
@@ -76,19 +76,23 @@ export function wanted(s) {
 }
 
 // ---------- how it looks by now ----------
-// Every part that is in it takes away some of the rust, and something of its own can be seen: see car.js.
-const RUST = [1, 0.82, 0.66, 0.5, 0.33, 0.16, 0];
+// Every part that is in it takes away some of the rust, and something of its own can be seen: see car.js. Once it runs, what the
+// road has done to it can be seen as well: first the windscreen, then the wing, a lamp and a tyre, and in the end it stands there
+// like a wreck.
+const RUST = [1, 0.82, 0.66, 0.5, 0.33, 0.16, 0], SCARS = [[75, "crack"], [50, "dent"], [35, "drop"], [20, "gone"], [0, "flat"]];
 // Paint: the old orange first. ink: the stripes and the bolt.
 export const PAINTS = [
   { name: "Огонь", hex: 0xa83a08, ink: "#121010" }, { name: "Вишня", hex: 0x7a0d12, ink: "#e8e2d2" }, { name: "Гроза", hex: 0x123a78, ink: "#e8e2d2" },
   { name: "Уголь", hex: 0x17191c, ink: "#c8501a" }, { name: "Болото", hex: 0x3a4a18, ink: "#121010" },
 ];
 export function shape(s) {
-  const q = g(s), n = done(s), { on, kit } = q, p = PAINTS[q.paint] || PAINTS[0], fresh = n === PARTS.length;
+  const q = g(s), n = done(s), { on, kit } = q, p = PAINTS[q.paint] || PAINTS[0], fresh = n === PARTS.length, hp = fresh ? q.hp : HP;
   return {
     rust: RUST[n], hex: n || q.paint ? p.hex : undefined, ink: p.ink, flat: !on.bigwheel, worn: on.bigwheel ? 0 : 1, gone: !on.radiator, crack: !on.pump, drop: !on.pump, dent: !on.gearbox, door: on.gearbox ? 0 : 0.42,
     bay: { v8: !!on.v8, radiator: !!on.radiator, battery: !!on.battery }, lit: fresh,
     kit: { ram: !!kit.ram, plates: !!kit.plates, spikes: !!kit.spikes, rack: !!kit.rack, lamps: !!kit.rack, pipes: !!kit.turbo },
+    // Scratched to the bare metal, the more the less is left of it.
+    ...(hp < HP ? { rust: hp > 75 ? 0.08 : hp > 40 ? 0.2 : hp > 0 ? 0.34 : 0.5, ...Object.fromEntries(SCARS.filter(([at]) => hp <= at).map(([, k]) => [k, true])), ...(hp ? {} : { door: 0.2, lit: false }) } : {}),
   };
 }
 
@@ -167,6 +171,7 @@ export function mend(s) {
 // On the way: whatever it has lost is lost at once, so that neither a run that is broken off nor a new start brings it back.
 export function dents(s, hp) {
   s.grom.hp = Math.max(0, Math.min(HP, Math.round(hp)));
+  if (!s.grom.hp && s.riding === "grom") s.riding = "";
   // It stands on the road, and he goes on by foot. From home nobody has to fetch it far.
   if (!s.grom.hp && s.zone) s.grom.left = 1;
 }
@@ -184,7 +189,7 @@ export function found(s) {
 // ---------- words ----------
 const known = (s) => !!s.folk?.mechanic && !s.folk.mechanic.raw;
 const SAYS = { bigwheel: "Все четыре круглые. Уже хорошо.", v8: "Восемь цилиндров. Вот это сердце!", radiator: "Соты целые, течь не будет.", gearbox: "Тяжёлая, зато передачи щёлкают.", pump: "Качает. Мелочь, а без неё никуда." };
-export const says = (s, k, n) => (n === PARTS.length && known(s) ? "Для «Грома» есть всё." : SAYS[k]);
+export const says = (s, k, n) => (n === PARTS.length && known(s) && drawn(s, 1) ? "Для «Грома» есть всё." : SAYS[k]);
 // What the mechanic says when it starts, and what stands in the title.
 export const ROAR = "Поёт!", TITLE = ["Гром на ходу", "мест: " + CELLS + ", две канистры на поездку"];
 // What comes next with the car, for the list of the mechanic, see people.js. Nothing when it runs.
@@ -194,9 +199,11 @@ export function task(s) {
   if (levelOf(s, "garage") < GARAGE) return { id: "up3", text: "Улучшить гараж до 3 уровня", goal: "up:garage" };
   if (!hallOf(s)) return { id: "carbay", text: "Построить автобокс для «Грома»", goal: "build:carbay" };
   if (!homed(s)) return { id: "roll", text: "Закатить «Гром» в автобокс", goal: "grom:roll" };
-  if (next(s)) return { id: "mount", text: "Поставить детали на «Гром»", p: done(s), n: all, goal: "grom:mount" };
+  // What he can do about it at home counts wherever he is, and in the middle of an attack as well.
+  if (next({ ...s, zone: 0, wave: 0 })) return { id: "mount", text: "Поставить детали на «Гром»", p: done(s), n: all, goal: "grom:mount" };
   if (missed(s).length) return { id: "hunt", text: "Найти детали для «Грома»", p: n, n: all, goal: "part:" + wanted(s) };
-  return { id: "plan", text: "Найти схему двигателя в бункере", goal: "grom:plan" };
+  // Everything is found: only the drawing can still be missing. Else it is the people or the room he lacks, and that is told at the car.
+  return drawn(s, 1) ? { id: "mount", text: "Поставить детали на «Гром»", p: done(s), n: all, goal: "grom:mount" } : { id: "plan", text: "Найти схему двигателя в бункере", goal: "grom:plan" };
 }
 
 // ---------- older games ----------
@@ -212,6 +219,7 @@ export function revive(s) {
   q.tank = runs(s) ? whole(v.tank, 2) : 0;
   q.had = v.had && typeof v.had === "object" ? Object.fromEntries(PARTS.map((k) => [k, whole(v.had[k], 99)])) : Object.fromEntries(PARTS.map((k) => [k, own(s, k)]));
   q.left = runs(s) && s.zone && v.left ? 1 : 0;
+  if (!s.zone && Array.isArray(v.from) && v.from.length > 2 && v.from.every(Number.isFinite)) q.from = v.from.slice(0, 4);
   if (!Array.isArray(s.truck)) s.truck = [];
   while (s.truck.length < 15) s.truck.push(null);
   roomy(s);
