@@ -163,17 +163,58 @@ describe('Sever building site in the game', () => {
     open.mockRestore()
   })
 
-  it('is finished while he is out there, and he hears of it at home', () => {
+  it('gets ready while he is out there, and stands before his eyes when he comes home', () => {
     house({ house: 1, workshop: 1 })
     build('smeltery')
     s.site.t = s.site.all - 0.5
     g.arrive(1)
     run(2)
-    expect([s.zone, s.site, s.ready, levelOf(s, 'smeltery')]).toEqual([1, undefined, { id: 'smeltery', to: 1 }, 1])
+    // Out there he only reads that it waits for him.
+    expect([s.zone, g.site.due(s), levelOf(s, 'smeltery'), g.site.waits(s)]).toEqual([1, true, 0, 'Построено: печь, ждёт вас дома'])
     g.arrive(0)
-    run(1)
-    expect([s.zone, s.ready, g.world.objects.some((o: any) => o.t === 'furnace')]).toEqual([0, undefined, true])
-    expect(document.body.textContent).toMatch(/Печь[^]*построено|Готово: печь/)
+    document.querySelectorAll('.brought').forEach((e) => e.remove())
+    expect(run(4, () => g.growth.on)).toBeLessThan(3)
+    run(14, () => !g.growth.on && !g.paused)
+    expect([s.zone, s.site, levelOf(s, 'smeltery'), g.world.objects.some((o: any) => o.t === 'furnace')]).toEqual([0, undefined, 1, true])
+  })
+
+  it('gives a new storehouse its places before he puts away what he brings', () => {
+    house({ house: 1, workshop: 1 })
+    s.count['open:chest'] = 1
+    build('store')
+    s.chest = Array.from({ length: 15 }, () => ({ k: 'log', n: 20 }))
+    s.site.t = s.site.all
+    g.arrive(1)
+    s.bag[0] = { k: 'iron', n: 5 }
+    g.arrive(0)
+    expect([levelOf(s, 'store'), s.bag[0], s.chest.some((o: any) => o?.k === 'iron' && o.n === 5)]).toEqual([1, null, true])
+    // It is told first of all, however many have made something meanwhile.
+    expect(text('.brought .deeds li')).toBe('Построенополки в доме')
+    document.querySelectorAll('.brought').forEach((e) => e.remove())
+  })
+
+  it('keeps what he has done with his own hands when the page goes away in the middle of it', () => {
+    house({ house: 1, workshop: 1 })
+    build('kitchen')
+    const was = g.site.left(s), on = vi.spyOn(g.handiwork, 'on', 'get').mockReturnValue(true), now = vi.spyOn(g.handiwork, 'now', 'get').mockReturnValue({ share: 0.8 } as never)
+    window.dispatchEvent(new Event('pagehide'))
+    on.mockRestore()
+    now.mockRestore()
+    expect([s.site.hand, Math.round((g.site.left(s) / was) * 100)]).toEqual([0.8, 60])
+    expect(JSON.parse(localStorage['mindcrafti.sever.v3']).site.hand).toBe(0.8)
+  })
+
+  it('does not stop the hero who works by himself', () => {
+    const push = (q: string) => ($(q) as any).onpointerdown({ pointerId: 1 })
+    house({ house: 1, workshop: 1 })
+    build('smeltery')
+    s.site.t = s.site.all
+    push('#auto')
+    expect($('#auto').getAttribute('aria-pressed')).toBe('true')
+    run(4, () => g.growth.on)
+    run(14, () => !g.growth.on && !g.paused)
+    expect([levelOf(s, 'smeltery'), $('#auto').getAttribute('aria-pressed')]).toEqual([1, 'true'])
+    push('#auto')
   })
 
   it('shows the way to it while the story waits for it', () => {

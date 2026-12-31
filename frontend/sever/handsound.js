@@ -51,6 +51,8 @@ more(({ tone, hiss, rnd, sfx, echo }) => {
     "hand-crackle"(t, v) { for (let i = 0; i < 3; i++) hiss(t + rnd(0, 0.3), 0.012, rnd(2400, 4600), 0.2 * v); },
     "hand-bellows"(t, v) { hiss(t, 0.46, 560, 0.44 * v, { attack: 0.09, bend: 1.9, q: 0.7 }); tone(198, t, 0.16, 0.05 * v, "sawtooth", sfx(), 0.05, 0.8); hiss(t + 0.12, 0.5, 340, 0.34 * v, { type: "lowpass", attack: 0.12 }); },
     "hand-anvil"(t, v) { ring(t, [1046, 2093, 2794, 4186, 5588], 0.7, 0.075 * v, true); hiss(t, 0.02, 3800, 0.6 * v, { wet: 0.25 }); thud(t, 122, 0.6 * v, 0.1); },
+    // Red iron in water: a roar that boils away.
+    "hand-steam"(t, v) { hiss(t, 1.5, 2600, 0.6 * v, { attack: 0.02, bend: 0.55, q: 0.5, wet: 0.3 }); hiss(t, 0.9, 5200, 0.24 * v, { attack: 0.02, bend: 0.7 }); hiss(t + 0.05, 1.2, 520, 0.3 * v, { type: "lowpass", attack: 0.05 }); for (let i = 0; i < 12; i++) tone(rnd(240, 620), t + 0.05 + rnd(0, 1.1), 0.06, 0.05 * v, "sine", sfx(), 0.006, rnd(1.4, 2)); },
     "hand-sheet"(t, v) { ring(t, [318, 497, 742, 1130, 1684], 0.34, 0.07 * v, true); hiss(t, 0.06, 1500, 0.4 * v, { wet: 0.2 }); thud(t, 94, 0.4 * v, 0.14); },
     "hand-post"(t, v, deep = 0.5) { thud(t, 84 - deep * 14, 0.95 * v, 0.2); tone(212 - deep * 46, t, 0.12, 0.46 * v, "triangle", sfx(), 0.001, 0.6); hiss(t, 0.045, 1000, 0.5 * v, { wet: 0.25 }); hiss(t + 0.02, 0.12, 380, 0.3 * v, { type: "lowpass" }); },
     "hand-stone"(t, v) { thud(t, 88, 0.7 * v, 0.16); tone(rnd(392, 440), t, 0.05, 0.16 * v, "triangle", sfx(), 0.001, 0.7); for (let i = 0; i < 4; i++) hiss(t + i * 0.022, 0.03, rnd(900, 2300), 0.24 * v * (1 - i * 0.2)); },

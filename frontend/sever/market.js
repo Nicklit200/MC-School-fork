@@ -15,7 +15,7 @@ export const WORTH = {
   berry: 0.8, meat: 3, can: 4, stew: 7, crackers: 2.2, choco: 3, jam: 4, honey: 6, apple: 1.6, corn: 1.6, gourd: 4, potato: 1.8, cabbage: 1.8, egg: 2.2, roast: 5, soda: 3, water: 3, skewer: 9, broth: 9.5, ragout: 13, porridge: 13, pie: 16, soup: 12, omelet: 9,
   bandage: 2.3, med: 10, kit: 26,
   axe: 5, pick: 5, crowbar: 14, cutter: 75, bat: 6, nailbat: 10, spear: 7, machete: 16, wrench: 28, fork: 22, titanpick: 24, sledge: 44, chainsaw: 130, knife: 4, zipgun: 7, pistol: 60, shotgun: 80, rifle: 110, crossbow: 45, smg: 140, minigun: 330, sabre: 105, carbine: 170,
-  cap: 5, helmet: 30, visor: 95, jacket: 8, vest: 32, armor: 110, suit: 200, jeans: 5, pads: 32, boots: 5, berets: 24, pack: 14, bigpack: 42, armypack: 130,
+  cap: 5, helmet: 30, visor: 95, jacket: 8, vest: 32, armor: 110, suit: 200, jeans: 5, pads: 32, boots: 5, berets: 24, pack: 14, bigpack: 42, armypack: 96,
   gold: 20, gem: 65, gnome: 45, flamingo: 45, owl: 60,
 };
 // Of everything he brings so much comes back to him.

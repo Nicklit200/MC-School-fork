@@ -126,9 +126,12 @@ export function createHandiwork(g) {
       rest(sec = 9) { for (const h of hands) { free.set(h, true); h.stiff = sec; } for (const t of tools.values()) { t.visible = false; t.userData.goal = null; } },
       busy(h) { free.set(h, false); },
       line,
+      // A place for his thumb: that of p, but never over the edge of the glass, neither here nor so much further, and never under the
+      // cross.
+      safe(p, dx = 0, dy = 0) { const [a, b] = pixels(p), m = 34, x = clamp(a, max(m, m - dx), min(W - m, W - m - dx)), y = clamp(b, max(m + 14, m + 14 - dy), min(H - m, H - m - dy)); return [x > W - 84 ? min(x, y < 84 ? W - 84 : x) : x, y]; },
       // Where the ring closes, and how far it is. hot: now.
       ring(p, u = 0, hot = false) { ringEl.hidden = !p; if (!p) return; const [x, y] = pixels(p); ringEl.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)"; ringEl.lastChild.style.transform = "translate(-50%,-50%) scale(" + (2.5 - 1.5 * u).toFixed(3) + ")"; ringEl.lastChild.style.opacity = (0.25 + 0.75 * u).toFixed(2); ringEl.classList.toggle("hot", hot); },
-      mark(p, u = 0, down = false) { markEl.hidden = !p; if (!p) return; const [x, y] = pixels(p); markEl.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)"; markEl.style.setProperty("--u", clamp(u).toFixed(3)); markEl.classList.toggle("down", down); },
+      mark(p, u = 0, down = false) { markEl.hidden = !p; if (!p) return; const [x, y] = Array.isArray(p) ? p : pixels(p); markEl.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)"; markEl.style.setProperty("--u", clamp(u).toFixed(3)); markEl.classList.toggle("down", down); },
       glow(o, shown) { if (o) { o.visible = shown; o.userData.on = shown; } },
       // A blow goes through his arms.
       jolt(f, n, tilt = 0) { eye.jv.addScaledVector(n, f * 0.16); eye.jv.y -= f * 0.09; eye.tv += tilt * f * rnd(0.16, 0.26) * (Math.random() < 0.5 ? -1 : 1); },
@@ -149,6 +152,9 @@ export function createHandiwork(g) {
       get W() { return W; }, get H() { return H; },
     };
 
+    // He comes from a step or two behind, but never through a wall.
+    const crosses = (a, b) => site.W.houses.some((h) => !h.l && (h.lines || []).some((l) => { const [u, v, x, y] = l.dir === "h" ? [a.z, b.z, a.x, b.x] : [a.x, b.x, a.z, b.z]; if ((u - l.at) * (v - l.at) > 0 || u === v) return false; const at = x + ((l.at - u) / (v - u)) * (y - x); return at > l.from - 0.4 && at < l.to + 0.4; }));
+    const behind = (view) => { for (const d of [1.1, 0.75, 0.4]) { const q = view.p.clone().addScaledVector(view.n, d); if (!crosses(view.p, V().copy(q).addScaledVector(view.n, 0.25))) return q; } return view.p.clone().addScaledVector(view.n, 0.12); };
     k.lampAt = (p) => lampAt(p);
     k.oven = apartOven;
     // Goes there on his own feet: steps are heard, the picture sways.
@@ -209,7 +215,8 @@ export function createHandiwork(g) {
     // Everything in the room that is still to come is made ready first: one sees from the beginning what is missing.
     day(script.from ?? 0);
     // Parts that he carries himself are cut out of the thing they belong to. carve: [[thing, its new name, the box it lies in], ...].
-    for (const [name, label, box] of script.carve || []) try { const it = carve(site, name, label, box).parent; it.used = true; k.keep.push(it); } catch (e) { console.warn("Not carved:", id, level, label, e.message); }
+    // Without a name it is gone: something of his own comes there.
+    for (const [name, label, box] of script.carve || []) try { const c = carve(site, name, label || "gone", box), it = c.parent; if (!label) { c.used = true; c.g.visible = false; } else { it.used = true; k.keep.push(it); } } catch (e) { console.warn("Not carved:", id, level, label, e.message); }
     // A deed whose place is not to be found in this house is left out, and the others are done.
     const skipped = [], chores = script.rounds.map((r, i) => r.do.flatMap((c) => { const [name, o = {}] = Array.isArray(c) ? c : [c]; try { if (!DO[name]) throw new Error("No chore " + name); return [DO[name](k, { ...o, i })]; } catch (e) { skipped.push(name + ": " + e.message); console.warn("Left out:", id, level, name, e.message); return []; } }));
     if (!chores.flat().length) throw new Error("Nothing to do in " + id + " " + level);
@@ -218,7 +225,7 @@ export function createHandiwork(g) {
     const spare = site.items.filter((q) => !q.used && !k.keep.includes(q)), turns = max(1, chores.flat().filter((c) => c.rest).length);
     for (const q of site.items) { q.g.visible = k.keep.includes(q); scene.add(q.g); }
     // Nothing grows where he stands just now: that waits until he has gone on.
-    const inWay = (q) => q.box && eye.p.x > q.box.min.x - 0.75 && eye.p.x < q.box.max.x + 0.75 && eye.p.z > q.box.min.z - 0.75 && eye.p.z < q.box.max.z + 0.75;
+    const vast = (q) => q.size.x * q.size.z > 12, inWay = (q) => !vast(q) && q.box && eye.p.x > q.box.min.x - 0.75 && eye.p.x < q.box.max.x + 0.75 && eye.p.z > q.box.min.z - 0.75 && eye.p.z < q.box.max.z + 0.75;
     k.spare = (last) => { if (last) return spare.splice(0); const n = Math.ceil(spare.length / turns), got = []; for (let i = 0; i < spare.length && got.length < n;) if (inWay(spare[i])) i++; else got.push(...spare.splice(i, 1)); return got; };
     // As long as it has no roof the sky looks in.
     const roofed = (on2) => { for (const m of site.roofs) m.visible = on2; };
@@ -239,7 +246,7 @@ export function createHandiwork(g) {
           // He comes in and looks around.
           if (!came) {
             came = true;
-            const a = script.enter && !was ? V(script.enter[0], EYE + site.W.floorAt(script.enter[0], script.enter[1], script.enter[2] || 0), script.enter[1]) : view.p.clone().addScaledVector(view.n, 1.1), b = script.look && !was ? V(...script.look) : view.at;
+            const a = script.enter && !was ? V(script.enter[0], EYE + site.W.floorAt(script.enter[0], script.enter[1], script.enter[2] || 0), script.enter[1]) : behind(view), b = script.look && !was ? V(...script.look) : view.at;
             eye.p.copy(a); eye.at.copy(b); eye.pp.copy(a); eye.aa.copy(b);
             goal = 0;
             yield* wait(0.5);
@@ -278,7 +285,7 @@ export function createHandiwork(g) {
     // sound }]: go moves a piece from where it comes from (0) to its place (1).
     k.lapse = function* (list, { sec = 3.4, view, tool: name, hour2, front: f = front, also = [], quiet = false } = {}) {
       if (past.on) { list.forEach((q) => q.go(1)); for (const q of also) k.pop(q, 1); return void day(hour2 ?? min(1, hour + 0.24)); }
-      const n = list.length, h0 = hour, h1 = hour2 ?? min(1, hour + 0.24), start2 = eye.p.clone(), at0 = eye.at.clone(), extra = [...also], pops = extra.map((q, i) => ({ q, t: sec * (0.12 + (0.62 * i) / max(1, extra.length)), long: q.size.x * q.size.y * q.size.z > 0.6 ? 1.1 : 0.6, on: false }));
+      const n = list.length, h0 = hour, h1 = hour2 ?? min(1, hour + 0.24), start2 = eye.p.clone(), at0 = eye.at.clone(), extra = [...also], pops = extra.map((q, i) => ({ q, t: vast(q) ? sec * 0.06 : sec * (0.12 + (0.62 * i) / max(1, extra.length)), long: vast(q) ? sec * 0.85 : q.size.x * q.size.y * q.size.z > 0.6 ? 1.1 : 0.6, on: false }));
       let last = -1, beat = 0, flip = 0;
       eye.soft = 9;
       k.play("hand-rush", 1);
@@ -356,10 +363,11 @@ export function createHandiwork(g) {
       for (const c of chores.flat()) try { c.last?.(); } catch (e) { console.error(e); }
       const h0 = hour, a = script.end || {}, [x0, z0, x1, z1] = site.area, y = EYE + (a.roof ? topOfHouse(site.st.house || 0) - 0.45 : site.W.floorAt(a.at?.[0] ?? (x0 + x1) / 2, a.at?.[1] ?? (z0 + z1) / 2, a.at?.[2] || 0)), mid = V(a.at?.[0] ?? (x0 + x1) / 2, y, a.at?.[1] ?? (z0 + z1) / 2), turn0 = Math.atan2(eye.at.x - eye.p.x, eye.at.z - eye.p.z), p0 = eye.p.clone(), low0 = eye.at.y - eye.p.y, far = hypot(eye.at.x - eye.p.x, eye.at.z - eye.p.z) || 1;
       // Once around, whatever he looks at then: face: [x, z, height] is what he sees last.
-      let all = (a.turn ?? 360) * (P / 180) * (a.way || 1), low = a.low ?? -0.09;
-      if (a.face) {
-        const [fx, fz, fy] = a.face, d = (((Math.atan2(fx - mid.x, fz - mid.z) - turn0) % (2 * P)) + 2 * P) % (2 * P);
-        all = [d, d + 2 * P, d - 2 * P, d - 4 * P].filter((v) => !a.way || v * a.way > 0).sort((p, q) => abs(abs(p) - 5.9) - abs(abs(q) - 5.9))[0];
+      let all = 2 * P, low = a.low ?? -0.1;
+      {
+        // On the roof heights are told from the ridge.
+        const [fx, fz, up] = a.face || best(mid), fy = up !== undefined && a.roof ? topOfHouse(site.st.house || 0) + up : up, d = (((Math.atan2(fx - mid.x, fz - mid.z) - turn0) % (2 * P)) + 2 * P) % (2 * P);
+        all = [d, d + 2 * P, d - 2 * P, d - 4 * P].sort((p, q) => abs(abs(p) - 5.9) - abs(abs(q) - 5.9))[0];
         if (fy !== undefined) low = (fy - y) / hypot(fx - mid.x, fz - mid.z);
       }
       site.lamps.forEach((_, i) => { if (!a.lamps || a.lamps.includes(i)) setLater(0.25 + i * 0.4, () => { if (!lit.has(i)) k.play("hand-lamp", 0.5); lamp(i); }); });
@@ -379,6 +387,13 @@ export function createHandiwork(g) {
       yield* wait(0.9);
       goal = 1;
       yield* wait(0.45);
+    }
+    // Where most of what he has built can be seen from there: things count by their size, and what he has set up himself most.
+    function best(p) {
+      const all = [...site.items.map((q) => ({ x: q.mid.x, z: q.mid.z, w: min(1.6, Math.sqrt(q.size.x * q.size.y + q.size.z * q.size.y)) * (q.used ? 2.4 : 0.5) })), ...chores.flat().map((c) => c.view().at).filter((q) => q.y < p.y + 0.9).map((q) => ({ x: q.x, z: q.z, w: 1.7 }))].map((q) => ({ ...q, d: hypot(q.x - p.x, q.z - p.z), an: Math.atan2(q.x - p.x, q.z - p.z) })).filter((q) => q.d > 0.9 && q.d < 10);
+      let top = -1, an = 0;
+      for (let i = 0; i < 48; i++) { const a = (i / 48) * 2 * P, sum = all.reduce((t, q) => { const e = abs(((q.an - a + 5 * P) % (2 * P)) - P); return t + (e < 0.74 ? q.w * cos(e * 1.7) * (q.d < 1.5 ? 0.5 : q.d > 6 ? 0.6 : 1) : 0); }, 0); if (sum > top) { top = sum; an = a; } }
+      return [p.x + sin(an) * 3, p.z + cos(an) * 3];
     }
     const later = [];
     const setLater = (t, f) => later.push({ t, f });
