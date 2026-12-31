@@ -115,12 +115,15 @@ describe('Sever skills: the game does what their page says', () => {
     const plain = fell('tree')
     expect(plain.n).toBe(NODES.tree.gives[1])
     for (const n of [1, 4, 10]) {
+      $('#floats').innerHTML = ''
       const { now } = page((know('gather', n), 'gather'))
       expect(now[0], 'rank ' + n).toBe(Math.round(100 * skill.second(s)))
       // Dice just below the number on the page: one more, just above it: none. The tree itself has a chance of three in ten for a third log.
       const more = (v: number) => fell('tree', v).n - NODES.tree.gives[1] - (v < 0.3 ? 1 : 0)
       expect([more(now[0] / 100 - 0.005), more(now[0] / 100 + 0.005)], 'rank ' + n).toEqual([1, 0])
-      expect(floats().filter((v) => v === '+1 сверху').length, 'he sees that it is his skill').toBeGreaterThan(0)
+      // Both lines together are what he has got.
+      expect(floats().slice(0, 2), 'he sees that it is his skill').toEqual(['+' + (2 + (now[0] < 30.5 ? 1 : 0)) + ' Сосновое бревно на склад', '+1 сверху'])
+      $('#floats').innerHTML = ''
     }
     // Four blows, and with the fifth rank one less.
     const beat = 0.58, half = 0.05

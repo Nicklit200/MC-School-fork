@@ -1902,8 +1902,8 @@ function gain(k, n, more = "") {
 function collect(o, { n: amount, home, more }) {
   const [k] = o.node.gives;
   if (!o.node.tool) { play("pick"); burst(o.x, 0.35, o.z, JUNK[o.t], 5, 0.6, 0.06); }
-  gain(k, amount, home ? " на склад" : "");
-  // Above that line, in gold: his skill has brought it.
+  gain(k, amount - (more ? 1 : 0), home ? " на склад" : "");
+  // One more in gold above that line: his skill has brought it.
   if (more) float({ x: s.x, z: s.z, l: s.l, high: 2.25 }, "+1 сверху", "top");
   gainXp(o.node.xp);
   // An apple tree stays where it is, only its apples are gone.
