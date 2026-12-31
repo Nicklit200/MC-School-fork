@@ -143,6 +143,18 @@ describe('Sever: every wood is another one', () => {
     expect(s.signs).toEqual([{ spot: 'pine1', kind: 'camp', left: 2 }])
   }, 30000)
 
+  it('knows the cells nobody fits in without asking for every one of them again when something goes', () => {
+    // At home, in a wood, in the town and in the city: the quick way says the same as the slow one, for the hero and for the others.
+    for (const zone of [0, 1, 5, 8]) {
+      const s = Object.assign(fresh(), { zone, trips: 3 }), world = zone === 1 ? wood(1, 3).world : createWorld(new Group(), s, true), slow = (who: string) => { const { N, at } = world.grid(who), out = new Uint8Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) out[j * N + i] = world.blocked(at(i), at(j), 0.3, who) ? 1 : 0; return out }
+      const same = (what: string) => { for (const who of ['hero', 'foe', 'any']) { const a = world.grid(who).cells, b = slow(who); let wrong = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) wrong++; expect(wrong, zone + ' ' + who + ' ' + what).toBe(0) } }
+      same('at first')
+      // Something is taken away, something new stands there.
+      for (const o of world.objects.filter((v: any) => v.r && v.node).slice(0, 4)) world.remove(o)
+      same('after four are gone')
+    }
+  }, 60000)
+
   it('shows everything he can gather: no tree is there only for the axe', () => {
     // Twice the same wood: what was drawn once is used again, and that must be a picture, too.
     for (const zone of ZONES) for (const seed of [3, 3, 8]) {
