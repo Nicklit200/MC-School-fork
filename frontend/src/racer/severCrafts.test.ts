@@ -207,6 +207,38 @@ describe('Sever crafts in the game', () => {
     expect([g.crafts.on, labor.mineOf(s, 'furnace'), goods().iron]).toEqual([false, null, 40])
     s.wave = 0
   })
+  it('says so when the material has run out in the middle', () => {
+    home(1, { iron: 40, log: 40 }); beside('furnace')
+    labor.start(s, 'furnace', 'ingot', 10)
+    s.chest = s.chest.filter((o: any) => o?.k !== 'iron')
+    document.querySelector('#toast')?.replaceChildren()
+    g.crafts.open('furnace')
+    expect(g.crafts.on).toBe(true)
+    play(good, 60)
+    expect([g.crafts.on, labor.mineOf(s, 'furnace'), goods().ingot]).toEqual([false, null, 1])
+    expect(document.body.textContent).toContain('Материал кончился')
+  })
+  it('goes on with the next finger when the glass has lost the first one', () => {
+    home(1, { iron: 40, log: 40 }); beside('saw')
+    labor.start(s, 'saw', 'plank', 3)
+    g.crafts.open('saw')
+    play(good, 30, () => !!now()?.want && now().want.how === 'swipe')
+    const el = now().el, put = (type: string, [x, y]: At, id: number, first?: boolean) => el.dispatchEvent(Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true }), { pointerId: id, pointerType: 'touch', isPrimary: first }))
+    // The first finger goes down, somebody rings, and nobody ever says that it is up again.
+    put('pointerdown', at(now().want.next), 11, true)
+    for (let i = 0; i < 20; i++) g.crafts.frame(1 / 60)
+    // A second finger beside it counts for nothing, the next first one does.
+    const made = () => goods().plank || 0
+    let id = 12
+    for (let t = 0; t < 40 && made() < 2 && g.crafts.on; t += 1 / 60) {
+      const w = now().want
+      if (!w && id > 12) { put('pointerup', [300, 300], id, true); id = 12 }
+      else if (w && id === 12) { put('pointerdown', at(w.next), 90, false); put('pointerup', at(w.next), 90, false); id = 13; put('pointerdown', at(w.next), id, true) }
+      else if (w) put('pointermove', at(w.next), id, true)
+      g.crafts.frame(1 / 60)
+    }
+    expect(made()).toBeGreaterThanOrEqual(2)
+  })
   it('writes down every piece as soon as it is ready', () => {
     home(1, { iron: 40, log: 40 }); beside('furnace')
     labor.start(s, 'furnace', 'ingot', 5)
@@ -260,6 +292,9 @@ describe('Sever crafts in the game', () => {
     expect([told.news?.crafts, told.crafts]).toEqual([true, 1])
     delete told.news
     expect(inv.restore(JSON.stringify(told), null).news?.crafts).toBe(undefined)
+    // Whoever has somebody for it goes on giving orders, and hears nothing of it.
+    const says = (folk: string[]) => { s.folk = Object.fromEntries(folk.map((k) => [k, { x: -11, z: 0, rot: 0 }])); s.news = { crafts: true }; g.news(); const t = document.querySelector('.tell')?.textContent || ''; if (g.panel.mode) g.panel.close(true); document.querySelector('.tell')?.remove(); return t }
+    expect([says([]), says(['smelter']), says(['carpenter']), says(['smelter', 'carpenter'])]).toEqual(['Плавить и пилить теперь нужно своими руками.', 'Пилить доски теперь нужно своими руками.', 'Плавить металл теперь нужно своими руками.', ''])
   })
   it('keeps the window of the station open to him while something is begun there: go on, take it back, choose something else', () => {
     home(1, { iron: 40, log: 40, copper: 9 })

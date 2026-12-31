@@ -403,8 +403,9 @@ export function createHandiwork(g) {
     const tale = script.shift ? shift() : story();
 
     // ---------- fingers and keys ----------
+    // A finger that is down stays the one. But when somebody rings, the glass may never tell that it has gone: the next first finger takes over.
     const touch = {
-      pointerdown(e) { if (e.target.closest?.(".shut")) return; e.preventDefault(); if (e.button > 0 || (thumb.id !== null && !k.swap)) return; if (thumb.id !== null) queue.push(["up"]); thumb.id = e.pointerId; queue.push(["down", e.clientX, e.clientY]); try { el.setPointerCapture?.(e.pointerId); } catch { /* The finger is up again already. */ } },
+      pointerdown(e) { if (e.target.closest?.(".shut")) return; e.preventDefault(); if (e.button > 0 || (thumb.id !== null && !k.swap && e.isPrimary !== true)) return; if (thumb.id !== null) queue.push(["up"]); thumb.id = e.pointerId; queue.push(["down", e.clientX, e.clientY]); try { el.setPointerCapture?.(e.pointerId); } catch { /* The finger is up again already. */ } },
       pointermove(e) { if (thumb.id === e.pointerId) queue.push(["move", e.clientX, e.clientY]); },
       pointerup(e) { if (thumb.id === e.pointerId) { thumb.id = null; queue.push(["up", e.clientX, e.clientY]); } },
       pointercancel(e) { if (thumb.id === e.pointerId) { thumb.id = null; queue.push(["up"]); } },
