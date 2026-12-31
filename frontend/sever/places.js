@@ -158,7 +158,8 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
       return g;
     },
     // ---------- doors and rooms ----------
-    openRoom(R, now) { if (R.open) return; R.open = true; R.sink = now ? 1 : 0; show(W, R); grid2.look(R); R.next.forEach((q) => W.openRoom(q, now)); },
+    // While the place is being built nothing is put on a shelf yet: first deal() has to know what lies where, then all open rooms are shown.
+    openRoom(R, now) { if (R.open) return; R.open = true; R.sink = now ? 1 : 0; if (W.dealt) show(W, R); grid2.look(R); R.next.forEach((q) => W.openRoom(q, now)); },
     openDoor(d, side = 1, now) {
       Object.assign(d, { free: true, lock: null, still: false, to: d.side ? -d.side : side });
       if (now) d.now = d.roll ? 0.96 : d.slide ? 1 : d.to * (d.wide || 1.5) * 0.99;
@@ -232,6 +233,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
   grade(W, "sealed");
   for (const f of W.finds) recall(W, f);
   deal(W);
+  W.dealt = true;
   const home = !arrive && state.zone === zone && W.roomAt(state.x, state.z, state.l || 0);
   // Who comes from elsewhere starts at the entrance. So does a save of an earlier version that stands
   // behind a lock that was not there. At home the game says where he steps in.

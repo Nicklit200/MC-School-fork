@@ -156,6 +156,22 @@ describe('Sever: what an outing brings', () => {
       }
     }
   })
+  it('has no second handful where he has broken the doors open before, and the same things after a new start of the page', () => {
+    for (const z of BIG) {
+      const s = game(), r = dice(z * 29 + 5), lay = (W: any) => Object.fromEntries(W.place.finds.filter((f: any) => !f.piece).map((f: any) => [f.id, W.place.fill(f).filter(Boolean).map((v: any) => v.k + ' ' + v.n).sort().join(', ')]))
+      for (let visit = 0; visit < 3; visit++) {
+        leave(s, z, r); s.open = {}
+        const W = world(s), here = lay(W), n: Record<string, number> = {}
+        for (const text of Object.values(here) as string[]) for (const k of SPECIAL) if (text.split(', ').some((v) => v.startsWith(k + ' '))) n[k] = (n[k] || 0) + 1
+        for (const [k, many] of Object.entries(n)) expect(many, ZONES[z].name + ' ' + k + ' on visit ' + (visit + 1)).toBe(1)
+        // He opens all the doors, and the page is loaded again while he is there.
+        for (const d of W.place.doors) if (!d.free && d.lock !== 'held') s.open[d.id] = 1
+        expect(lay(world(s)), ZONES[z].name + ' after a new start').toEqual(here)
+        // The locks stay broken for a while, also for the next outing.
+        for (const d of W.place.doors) if (d.lock && d.lock !== 'held') ((s.places[z] ??= {}).cut ??= {})[d.id] = { t: s.time, g: d.lock === 'saw' ? 2 : 1 }
+      }
+    }
+  })
   it('puts something else into the rucksack behind a door when the place has that already', () => {
     for (const z of ALL) for (let i = 0; i < 200; i++) {
       const s = game(), r = dice(z * 997 + i * 13 + 1), odd = new Set(['spring', 'battery']); luckOf(s).not = ['motor']
