@@ -143,7 +143,9 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
     paused = on;
     letGo();
     // Whoever turns round is no dead man: he is back where he set out, with all he carries, but whom he has got on this run does not count.
-    card(on ? "<h1>Пауза</h1><p>" + names.to + ": ещё " + num(Math.ceil(road.length - run.m), "метр", "метра", "метров") + "." + (retry || tour ? "" : " Если повернуть назад, рюкзак цел, но убитые не в счёт.") + '</p><footer><button data-run="on" class="gold">Продолжить</button><button data-run="quit">' + (retry || tour ? "Вернуться" : "Повернуть назад") + "</button></footer>" : null);
+    // Out of a grip nobody turns round, and badly hurt he would not get far either: this is no door out of his death.
+    const stuck = retry || tour ? "" : run.held ? "Вас держат, назад не повернуть." : run.hp <= run.max / 4 ? "Вы ранены, назад не добежать." : "";
+    card(on ? "<h1>Пауза</h1><p>" + names.to + ": ещё " + num(Math.ceil(road.length - run.m), "метр", "метра", "метров") + ". " + (retry || tour ? "" : stuck || "Если повернуть назад, рюкзак цел, но убитые не в счёт.") + '</p><footer><button data-run="on" class="gold">Продолжить</button>' + (stuck ? "" : '<button data-run="quit">' + (retry || tour ? "Вернуться" : "Повернуть назад") + "</button>") + "</footer>" : null);
   }
   function card(html) { const c = $(".slip"); if (html && c.hidden) shown = performance.now(); c.hidden = !html; c.innerHTML = html || ""; c.querySelector("button")?.focus({ preventScroll: true }); }
   // So many of them groan that the ear needs a rest between two.
@@ -339,11 +341,11 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
     life.dataset.k = part <= 0.35 ? "low" : part <= 0.65 ? "mid" : "";
     set($(".way b"), "textContent", Math.ceil(road.length - run.m) + " м");
     // Everybody he gets brings it a little further.
-    const few = $(".way small");
+    const told = $(".way small");
     // The card at the end says it itself, and would cover half of this.
-    set(few, "textContent", over ? "" : tour ? "Дорога свободна" : "Зачищено " + soon() + "%");
+    set(told, "textContent", over ? "" : tour ? "Дорога свободна" : "Зачищено " + soon() + "%");
     flash = Math.max(0, flash - 0.03);
-    few.classList.toggle("hit", flash > 0);
+    told.classList.toggle("hit", flash > 0);
     $(".way .line i").style.width = (p * 100).toFixed(1) + "%";
     // Red is only where somebody still waits, and nowhere any more when he has got the last of them.
     dots.forEach((d, i) => d.classList.toggle("off", marks[i].m < run.m || soon() >= 100 || !quietAt[road.groups.indexOf(marks[i].g)]));

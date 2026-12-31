@@ -108,6 +108,25 @@ describe('Sever what is too heavy for the way', () => {
     out.zone = 1
     expect([pack.lighten(out), worn(out).gun]).toEqual([[], 'minigun'])
   })
+  it('does not ride along in a box either, and is back in his hands when he closes the page and stays', () => {
+    const s = game({ pistol: 1 })
+    s.truck = [null, { k: 'minigun', n: 1, w: 300 }, { k: 'log', n: 5 }]
+    s.built.push({ t: 'moto', x: 3, z: 3, store: [{ k: 'minigun', n: 1, w: 200 }, null] })
+    expect(pack.lighten(s)).toEqual(['minigun', 'minigun'])
+    expect([s.truck.map((o: Stack | null) => o?.k), s.built.at(-1).store, s.chest.filter((o: Stack | null) => o?.k === 'minigun').map((o: any) => o.w).sort()]).toEqual([[undefined, undefined, 'log'], [null, null], [200, 300]])
+    const root = document.createElement('div'), t = game({ pistol: 1, minigun: 1 }, {}, { gun: 'minigun' })
+    t.gear.gun.w = 77
+    const kit = pack.createPack({ s: t, root, g: {}, art: () => '', btn: () => '', facts: () => '', tracked: (fn: () => unknown) => fn(), render() {}, trip: () => ({}) })
+    kit.begin()
+    expect(t.gear.gun).toBeNull()
+    kit.undo()
+    expect([t.gear.gun, t.chest.filter((o: Stack | null) => o?.k === 'minigun').length]).toEqual([{ k: 'minigun', n: 1, w: 77 }, 1])
+    // Whoever has taken another one keeps that one.
+    kit.begin()
+    t.gear.gun = { k: 'pistol', n: 1, w: 9 }
+    kit.undo()
+    expect([t.gear.gun.w, t.chest.filter((o: Stack | null) => o?.k === 'minigun').length]).toEqual([9, 2])
+  })
 })
 
 describe('Sever words before an outing', () => {

@@ -59,7 +59,8 @@ export function toggle(s) {
 // What he had there goes into the backpack, or home when there is no room for it. w: how much of it is left. Returns what
 // he should be told, or "" when he has a saw already: a second one he does not get.
 export const OLD = 40;
-export function handOver(s, k = "chainsaw", w = OLD) {
+// What one wears has been worn before as well, but it is no rag.
+export function handOver(s, k = "chainsaw", w = ITEMS[k].def ? Math.round(ITEMS[k].wear * 0.6) : OLD) {
   const it = ITEMS[k], old = s.gear[it.slot], own = [...Object.values(s.gear), ...s.bag, ...s.chest].some((o) => o?.k === k), some = it.wear ? { w } : {};
   if (powered(k) && own) return "";
   const lies = (q) => (s.bag.some((o) => o?.k === q) ? " в рюкзаке" : " ждёт дома на складе");

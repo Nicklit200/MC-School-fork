@@ -13,9 +13,9 @@ describe('Sever rarity', () => {
   })
   it('calls the better thing of one kind never the more ordinary one', () => {
     for (const row of [['zipgun', 'pistol', 'rifle', 'minigun'], ['bat', 'nailbat', 'wrench', 'sledge'], ['axe', 'chainsaw'], ['pick', 'titanpick'], ['cap', 'helmet', 'visor'], ['jacket', 'vest', 'armor', 'titanarmor'], ['jeans', 'pads'], ['boots', 'berets'], ['pack', 'bigpack', 'armypack'], ['bandage', 'med', 'kit'], ['iron', 'ingot', 'steel', 'titanbar'], ['log', 'oaklog']])
-      row.reduce((a, b) => { expect(rareOf(b), a + ' < ' + b).toBeGreaterThan(a === 'jacket' ? 1 : rareOf(a) - 1); return b })
+      row.reduce((a: string, b: string) => { expect(rareOf(b), a + ' < ' + b).toBeGreaterThan(a === 'jacket' ? 1 : rareOf(a) - 1); return b })
     // And what is made is never more ordinary than all of what it is made from.
-    for (const [k, r] of Object.entries<any>(RECIPES)) expect(rareOf(k), k).toBeGreaterThanOrEqual(Math.min(...Object.keys(r.cost).map(rareOf)))
+    for (const [k, r] of Object.entries<any>(RECIPES)) expect(rareOf(k), k).toBeGreaterThanOrEqual(Math.min(...Object.keys(r.cost).map((v) => rareOf(v) as number)))
   })
   it('takes longer over the rare ones when he makes them by hand', () => {
     expect([longOf('rope'), longOf('axe'), longOf('pack'), longOf('helmet'), longOf('armor'), longOf('minigun')]).toEqual([4.5, 6.5, 10, 16, 24, 32])

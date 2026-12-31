@@ -27,9 +27,7 @@
 .ware b svg, .view-packing .cell b svg { width: 0.8em; height: 0.8em; color: #d9c88f; filter: drop-shadow(0 1px 1px #000); }
 .view-packing .cell b:has(+ em) { bottom: 9%; }
 .ware em { flex: none; width: 74%; height: 3px; background: #0009; }
-.ware em i, .place em i, .view-packing .cell em i { display: block; height: 100%; background: #62d37a; }
-.view-packing em.some i { background: #f0c14a; }
-.view-packing em.few i { background: #ff6a4c; }
+.ware em i, .place em i, .view-packing .cell em i { display: block; height: 100%; background: var(--tone, #62d37a); }
 .view-packing .few { color: #ff9a6a; }
 /* It is in the backpack already. */
 .ware u { position: absolute; left: 4px; top: 4px; color: #9fe6da; }

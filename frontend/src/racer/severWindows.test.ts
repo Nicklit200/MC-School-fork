@@ -127,7 +127,7 @@ describe('Sever storehouse window', () => {
     open('chest')
     const line = (i: number) => { const e = cell('store:' + i).querySelector('em')!; return [e.className, (e.firstElementChild as HTMLElement).style.width, cell('store:' + i).textContent] }
     // The shelves put guns before tools.
-    expect([0, 1, 2].map(line)).toEqual([['', '100%', ''], ['few', '20%', ''], ['some', '52%', '']])
+    expect([0, 1, 2].map(line)).toEqual([['good', '100%', ''], ['bad', '20%', ''], ['worn', '52%', '']])
     tap('store:1')
     expect(text('.stock .note')).not.toMatch(/выстрел|100|500|ресурс/)
     // Nor anywhere else: not on the page of a gun, not on the page before an outing.

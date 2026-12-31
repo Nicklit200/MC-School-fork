@@ -134,6 +134,15 @@ describe('Sever clothes wear out', () => {
     expect(best[1] / mean).toBeGreaterThan(2.5)
   })
 
+  it('never tears to nothing what there is only once: the jacket of the pilot hangs on him in rags until he mends it', () => {
+    const s = game()
+    s.gear.body = { k: 'flightjacket', n: 1, w: 2 }
+    expect([wear.tear(s, 1, 0), wear.tear(s, 3, 0), wear.tear(s, 3, 0)].map((v: any) => [v.slot, v.gone])).toEqual([['body', false], ['body', false], ['body', false]])
+    expect([s.gear.body, wear.toneOf(inv.leftOf(s.gear.body)), inv.canMend(s, s.gear.body)]).toEqual([{ k: 'flightjacket', n: 1, w: 0 }, 'bad', true])
+    s.gear.body = { k: 'jacket', n: 1, w: 1 }
+    expect([wear.tear(s, 1, 0)!.gone, s.gear.body]).toEqual([true, null])
+  })
+
   it('and has a word of its own for the end, in its own gender, and a sound', () => {
     expect(Object.fromEntries(CLOTHES.map((k) => [k, wear.endOf(k)]))).toEqual({
       cap: 'Шапка порвалась', jacket: 'Куртка порвалась', flightjacket: 'Куртка пилота порвалась', jeans: 'Джинсы порвались', pads: 'Штаны с наколенниками порвались', boots: 'Ботинки развалились', berets: 'Берцы развалились',
