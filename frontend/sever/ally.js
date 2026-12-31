@@ -84,7 +84,7 @@ export function createAlly(g) {
   const { s } = g, cry = (g.cry = createCry(g));
   // raised: the stand whose people are here. rest, soon: who is still to come, and in how many seconds. idle: for how long
   // none of them has been near. far: how long the whole way is.
-  let raised = 0, rest = [], soon = 0, idle = 0, far = 0, now = 0, spoken = 0, turn = 0;
+  let raised = 0, rest = [], soon = 0, idle = 0, far = 0, now = 0, spoken = 0, turn = 0, late = 0;
   // The path that leads out, and the point of the border behind it. On another storey than that he takes the stairs.
   const gateway = () => ({ x: g.world.start[0], z: g.world.start[1], l: 0 }), storey = (a, b) => (a.l || 0) === (b.l || 0), town = () => s.zone > 3 && !isWild(s.zone);
   const brink = () => { const { x, z } = gateway(), out = g.world.edge + 0.9; return Math.abs(x) > Math.abs(z) ? { x: Math.sign(x) * out, z } : { x, z: Math.sign(z || 1) * out }; };
@@ -95,17 +95,20 @@ export function createAlly(g) {
   const GRADE = { might: [1, 1.35, 1.9], weak: [1.25, 1, 0.75], fury: [1, 1, 1.75] }, of = (what) => (what === "fury" && spent(s) ? 1.15 : GRADE[what][seasoned(s) && s.zone !== 3 ? 2 : s.zone > 1 ? 1 : 0]), free = () => { const f = s.follow; return !!f?.go && f.wave >= packsOf(s, f.again).length && !(f.left > 0); };
 
   // ---------- the stands ----------
+  // Returns those for whom there was no place out of his sight: on a wide screen, or right beside a house.
   function enter(m, kinds, last, side) {
     const to = gateway(), lead = gap(m, to) <= gap(s, to) ? m : s;
-    front(g.world, s, lead, to, kinds.length, { gate: last, side, taken: g.foes }).forEach((p, i) => { const f = g.spawn(kinds[i], p.x, p.z, { id: "stand" + s.follow.wave + "." + g.foes.length + "." + Math.floor(s.time), alert: true }); Object.assign(f, { pack: true, lost: 0, wait: 0.3 + i * 0.12, rush: RUSH, fury: FURY * of("fury"), fond: (turn = (turn + 1) % 5) % 3 === 1 ? -1 : 1 }); });
+    const at = front(g.world, s, lead, to, kinds.length, { gate: last, side, taken: g.foes });
+    at.forEach((p, i) => { const f = g.spawn(kinds[i], p.x, p.z, { id: "stand" + s.follow.wave + "." + g.foes.length + "." + Math.floor(s.time), alert: true }); Object.assign(f, { pack: true, lost: 0, wait: 0.3 + i * 0.12, rush: RUSH, fury: FURY * of("fury"), fond: (turn = (turn + 1) % 5) % 3 === 1 ? -1 : 1 }); });
     g.play("groan", 1);
     g.play("rustle");
+    return kinds.slice(at.length);
   }
   // They stand in the way. halves: who comes at once, and who comes after them.
   function raise(m, [now1, later], last) {
-    rest = later;
+    late = 0;
     soon = THEN;
-    enter(m, now1, last);
+    rest = [...enter(m, now1, last), ...later];
     s.follow.left = g.foes.filter((f) => f.pack).length + rest.length;
     raised = s.follow.wave;
     if (last) { g.play("roar"); g.shake(0.16); g.banner(town() ? "Они стоят у самого выхода" : "Они стоят у самой тропы", "Прорыв"); cry.say(m, "near", { now: true }); }
@@ -138,7 +141,8 @@ export function createAlly(g) {
     idle = !here.length || here.some((v) => Math.min(gap(v, s), gap(v, m)) < 6) ? 0 : idle + dt;
     if (idle > 14) { idle = 0; for (const v of here) v.pack = false; return; }
     if (raised === f.wave) {
-      if (rest.length && ((soon -= dt) < 0 || here.length < 2)) { enter(m, rest, false, true); rest = []; return; }
+      // Whoever finds no place comes a second later, when they have gone on a little.
+      if (rest.length && ((soon -= dt) < 0 || (here.length < 2 && !late))) { const more = enter(m, rest, false, true); rest = ++late < 6 ? more : []; soon = 1; return; }
       if (here.length + rest.length !== f.left) { f.left = here.length + rest.length; if (!f.left && f.wave) broken(m); }
     // The page has been loaded again in the middle of it: as many as were left come once more.
     } else if (f.left > 0) { const all = list[f.wave - 1].flat().slice(-f.left); return raise(m, [all.slice(0, -2), all.slice(-2)], f.wave === list.length); }

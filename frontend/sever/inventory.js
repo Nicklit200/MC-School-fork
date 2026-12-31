@@ -56,7 +56,7 @@ export function fresh() {
     // The storehouse, see stock.js. It bears the name of the box that once was all of it.
     chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("water", 2), make("bolts", 3), ...Array(STORE - 5).fill(null)],
     built: [], taken: {}, rests: {}, dead: [], trips: 0, pace: 2, buff: null, closet: Array(12).fill(null), wave: 0, raid: null, hordes: 0, won: false,
-    // cast: who sits in the lodge, in the adit, in the cage, drawn when the game begins, see people.js.
+    // cast: who sits behind which locked door, drawn when the game begins, see people.js.
     folk: {}, follow: null, allied: 1, autos: 1, cast: {}, plans: {}, track: "main",
     // The fields between the places are as wide as they are since the second version of the fog.
     fog: 2,

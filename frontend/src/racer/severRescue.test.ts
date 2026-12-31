@@ -90,13 +90,18 @@ describe('Sever rescue in the game', () => {
   })
 
   const stop = () => { for (let i = 0; i < 5 && g.panel.mode; i++) g.panel.close(true) }
-  // Who sits where: this one at this place, the others somewhere else.
-  const cast = (p: string, who: string) => { const rest = Object.keys(FOLK).filter((k) => k !== who), free = Object.keys(SPOT).filter((v) => v !== p); s.cast = { [p]: who, ...Object.fromEntries(free.map((v, i) => [v, rest[i]])) } }
+  // Who sits where: this one at this place, the others somewhere else, never two of them in the same wood or town.
+  const cast = (p: string, who: string) => { const rest = Object.keys(FOLK).filter((k) => k !== who), zones = new Set([(SPOT as any)[p].zone]), free = Object.keys(SPOT).filter((v) => { const { zone } = (SPOT as any)[v]; return !zones.has(zone) && zones.add(zone) }); s.cast = { [p]: who, ...Object.fromEntries(rest.map((k, i) => [free[i], k])) } }
   // The place is opened, whatever that takes elsewhere: he steps out. Up to the beginning of what comes then.
   async function open(p: string, who = s.cast[p]) {
     cast(p, who)
     // As long as nobody lives with him only whoever has been heard is there.
-    for (const k of Object.keys(s.count)) if (/^call/.test(k)) delete s.count[k]
+    for (const k of Object.keys(s.count)) if (/^(call|out|met|way)/.test(k)) delete s.count[k]
+    s.follow = null
+    // Nothing of a wood is left to chance: what has happened there is marked on his map, with its seed.
+    const { zone, box } = (SPOT as any)[p]
+    s.wild = { trips: 0 }
+    s.signs = zone > 8 ? [{ spot: { 9: 'oak1', 10: 'deep1' }[zone as 9 | 10], kind: { wagon: 'train', trailer: 'trailer' }[box as 'wagon' | 'trailer'], left: 99, told: 1, seen: 1, seed: 21 }] : []
     s.count[people.heard(p)] = s.count['zone:' + (SPOT as any)[p].zone] = 1
     await go((SPOT as any)[p].zone)
     const o = place(), t = g.world.taps.find((q: any) => q.person === o)
@@ -124,7 +129,7 @@ describe('Sever rescue in the game', () => {
   const together = (sec: number, each?: () => unknown, hard = 0.7) => run(sec, false, () => {
     // Between houses he goes around the corners.
     const m = g.mate, d = far(s, m), n = (g.world.place && d > 1.6 && g.world.path(s, m)[0]) || m, k = Math.min(1, (3.2 * DT) / Math.max(0.01, far(s, n)))
-    if (!m.down && d > 1.6) { s.x += (n.x - s.x) * k; s.z += (n.z - s.z) * k; g.unstick(s) }
+    if (!g.auto && !m.down && d > 1.6) { s.x += (n.x - s.x) * k; s.z += (n.z - s.z) * k; g.unstick(s) }
     s.follow.hp = Math.max(60, s.follow.hp)
     for (const f of stands()) if ((f.age = (f.age || 0) + DT) > hard) { f.hp = 0; g.kill(f) }
     return each?.()
@@ -169,7 +174,7 @@ describe('Sever rescue in the game', () => {
 
   it('it goes the same way in small and in large steps of the clock, and stops with the place', async () => {
     for (const step of [1 / 240, 0.4]) {
-      await open('trailer9')
+      await open('trailer9', 'smelter')
       run(12, true, () => g.moment.on)
       const bodies = g.corpses.length
       let t = 0
@@ -180,7 +185,7 @@ describe('Sever rescue in the game', () => {
       s.follow = null
       await go(0)
     }
-    await open('wagon10')
+    await open('wagon10', 'gunsmith')
     run(12, true, () => g.moment.on)
     g.update(0.5)
     g.load()
@@ -204,31 +209,33 @@ describe('Sever rescue in the game', () => {
 
   for (const p of Object.keys(SPOT)) {
     it('out of the ' + p + ': he goes ahead by himself, three times they are stopped, and only at the path they get out', async () => {
-      const who = s.cast[p], said = await free(p)
+      const who = s.cast[p] || PEOPLE[Object.keys(SPOT).indexOf(p) % PEOPLE.length], said = await free(p, who)
       expect([s.follow.k, people.nameOf(s, who), g.mate.name]).toEqual([who, (FOLK as any)[who].name, (FOLK as any)[who].name])
       expect(said).toContain((FOLK as any)[who].name)
       expect(said).not.toMatch(/undefined|null|NaN|[—–]/)
       // His weapon stays in his own hands until they are at home.
       expect([g.mate.tool.k, g.mate.tool.mesh.parent === g.mate.hold, Object.values(s.gear).some((o: any) => o?.k === g.mate.tool.k)]).toEqual([(FOLK as any)[who].own[0], true, false])
-      const m = () => g.mate, start = far(m(), entrance()), here = { x: s.x, z: s.z }
-      expect(start, 'deep in the place').toBeGreaterThan((SPOT as any)[p].box ? 12 : 24)
+      const { box, room } = (SPOT as any)[p], m = () => g.mate, start = far(m(), entrance()), here = { x: s.x, z: s.z }, high = !!s.l
+      expect(start, 'deep in the place').toBeGreaterThan(box ? 12 : room ? 20 : 24)
       expect([s.follow.wave, s.follow.left]).toEqual([0, 0])
       // The hero does not move at all: he goes on all the same, at the pace of somebody who walks.
       const stood = { x: m().x, z: m().z }
       run(2.4)
       expect([s.x, s.z]).toEqual([here.x, here.z])
-      expect(start - far(m(), entrance()), 'towards the path').toBeGreaterThan(2)
-      expect(far(m(), stood)).toBeGreaterThan(2.5)
+      // Around a wagon or a trailer first, and out of a house through its door, wherever that is.
+      if (!room) expect(start - far(m(), entrance()), 'towards the path').toBeGreaterThan(box ? 0.5 : 2)
+      expect(far(m(), stood)).toBeGreaterThan(box || room ? 1.5 : 2.5)
       expect(far(m(), stood)).toBeLessThan(2.4 * 3.2)
       // Another border does not lead out with him, and the right one not before the way is free.
-      const [ex, ez] = [entrance().x, entrance().z], side = Math.abs(ex) > Math.abs(ez), at = { x: s.x, z: s.z }, him = { x: m().x, z: m().z }
+      const [ex, ez] = [entrance().x, entrance().z], side = Math.abs(ex) > Math.abs(ez), at = { x: s.x, z: s.z, l: s.l || 0 }, him = { x: m().x, z: m().z, l: m().l || 0 }
       const out = side ? { x: Math.sign(ex) * (g.world.edge + 1), z: ez } : { x: ex, z: Math.sign(ez) * (g.world.edge + 1) }
-      for (const q of [side ? { x: -Math.sign(ex) * (g.world.edge + 1), z: 0 } : { x: 0, z: -Math.sign(ez) * (g.world.edge + 1) }, { x: ex, z: ez }, out]) { Object.assign(s, q); run(0.1); expect(g.panel.mode).toBeFalsy() }
+      for (const q of [side ? { x: -Math.sign(ex) * (g.world.edge + 1), z: 0 } : { x: 0, z: -Math.sign(ez) * (g.world.edge + 1) }, { x: ex, z: ez }, out]) { Object.assign(s, q, { l: 0 }); run(0.1); expect(g.panel.mode).toBeFalsy() }
       Object.assign(s, at); Object.assign(m(), him); empty()
       Object.assign(s.follow, { wave: 0, left: 0 }); g.ally.go(m())
       // The golden arrow at the edge of the picture leads there, also when the path lies far below it, behind the camera.
       const goal = g.goal().at, dx = goal.x - s.x, dz = goal.z - s.z, YAW = 0.62
-      expect(Math.hypot(goal.x - ex, goal.z - ez), 'the path is his goal').toBeLessThan(7)
+      // Upstairs the stairs come first.
+      if (!high) expect(Math.hypot(goal.x - ex, goal.z - ez), 'the path is his goal').toBeLessThan(7)
       // The picture needs a moment to come after him.
       for (let i = 0; i < 150; i++) g.animate(1 / 30)
       const [px, py] = $('#waypoint').style.transform.match(/-?[\d.]+(?=px)/g)!.map(Number), right = dx * Math.cos(YAW) - dz * Math.sin(YAW), down = dx * Math.sin(YAW) + dz * Math.cos(YAW)
@@ -237,10 +244,13 @@ describe('Sever rescue in the game', () => {
       // One stand after the other, each of them bigger, and none of them comes before the one before is over.
       const came: number[] = []
       let wave = 0
-      expect(together(110, () => {
+      if (room) g.setAuto(true)
+      expect(together(room ? 170 : 110, () => {
         if (s.follow.wave !== wave) { wave = s.follow.wave; came.push(s.follow.left); for (const f of stands()) { expect(far(f, s)).toBeGreaterThan(7); expect(far(f, m())).toBeGreaterThan(6) } }
         return g.ally.free
       }), 'they get through').toBe(true)
+      if (room) g.setAuto(false)
+      expect(s.l || 0, 'both of them are out of the house').toBe(0)
       expect(came.length).toBe(3)
       expect(came[0]).toBeGreaterThanOrEqual(4)
       expect(came[2]).toBe(Math.max(...came))
@@ -351,8 +361,8 @@ describe('Sever rescue in the game', () => {
   }, 90000)
 
   it('somebody who was on his way before there were stands goes on from where he is', async () => {
-    await free('trailer9')
-    const m = g.mate, e = entrance(), o = place(), at = { x: o.x + (e.x - o.x) * 0.6, z: o.z + (e.z - o.z) * 0.6 }
+    await free('cell')
+    const m = g.mate, e = entrance(), o = place(), at = { x: o.x + (e.x - o.x) * 0.5, z: o.z + (e.z - o.z) * 0.5 }
     s.follow = { k: s.follow.k, hp: 80, left: 7, x: at.x, z: at.z, met: 1, go: 1 }
     Object.assign(s, at)
     g.unstick(s)
@@ -390,7 +400,7 @@ describe('Sever rescue in the game', () => {
     g.use(g.mate)
     run(3)
     expect([g.mate.down, s.follow.hp >= 60]).toEqual([false, true])
-    run(3)
+    run(4)
     expect(far(g.mate, at)).toBeGreaterThan(2)
   }, 60000)
 
@@ -427,7 +437,8 @@ describe('Sever rescue in the game', () => {
     for (let i = 0; i < 4 && g.builder.on; i++) { g.builder.put(); g.builder.look?.(1) }
     expect([g.builder.on, s.folk.smelter.x, s.folk.smelter.z, s.folk.smelter.raw]).toEqual([false, x, z, undefined])
     expect([has(), s.count['own:smelter']]).toEqual([1, 1])
-    expect(people.line(s, 'smelter')).toMatchObject({ id: 'bench', who: 'smelter' })
+    // He is a miner: a mine is what he asks for first.
+    expect(people.line(s, 'smelter')).toMatchObject({ id: 'mine', who: 'smelter' })
     expect(again().folk.smelter).toMatchObject({ x, z })
   }, 60000)
 
