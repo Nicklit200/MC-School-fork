@@ -7,8 +7,8 @@ const { abs, min, max, sin, cos, hypot, sign } = Math;
 // speed is left, stun: how long he lies there. big: the same for a big one, off: from this speed on that one throws him out of the
 // saddle, hurt: what the fall costs. dent: what a small one and a big one take from the car.
 export const BLOW = {
-  bike: { from: 3.2, small: 0, keep: 0.45, stun: 1.2, big: 0, off: 5, hurt: 6 },
-  moto: { from: 3, small: 3.2, keep: 0.72, stun: 1.6, big: 2, off: 4.5, hurt: 12 },
+  bike: { from: 2.1, small: 0, keep: 0.35, stun: 0.7, big: 0, off: 2.3, hurt: 6 },
+  moto: { from: 3, small: 3.2, keep: 0.72, stun: 1.6, big: 2, off: 4.2, hurt: 12 },
   grom: { from: 1.4, small: 9, keep: 0.94, stun: 1.5, big: 7, dent: [0.8, 9] },
 };
 const RAM = { small: 14, keep: 0.98, big: 16, dent: [0, 1.5] };
@@ -39,10 +39,11 @@ export function bumps(g, b, k, [hw, hd], dt, kit = null) {
       } else b.v *= ram ? RAM.keep : q.keep;
       continue;
     }
-    // Nobody is under it: he is pushed out to the nearer side.
+    // Nobody is under it: he is pushed out to the nearer side. Only before it he has to catch himself: whoever runs beside or behind two
+    // wheels goes on striking.
     // What he pushes before him goes on before the car as well, and holds it.
     if (at && ahead) { const x = f.x, z = f.z, m = speed * way * dt * 1.05; g.slide(f, sin(b.rot) * m, cos(b.rot) * m, 0.3, "foe"); b.v *= 1 - min(1, dt * (hypot(f.x - x, f.z - z) < speed * dt * 0.5 ? 12 : 2.6)); }
-    if (!f.spec.boss) { const l = hypot(to.x - f.x, to.z - f.z), m = min(1, (dt * 7) / max(l, 0.01)); g.slide(f, (to.x - f.x) * m, (to.z - f.z) * m, 0.2, "foe"); f.stun = max(f.stun || 0, 0.12); }
+    if (!f.spec.boss) { const l = hypot(to.x - f.x, to.z - f.z), m = min(1, (dt * 7) / max(l, 0.01)); g.slide(f, (to.x - f.x) * m, (to.z - f.z) * m, 0.2, "foe"); if (ahead || k === "grom") f.stun = max(f.stun || 0, 0.12); }
   }
   // His own people make room as soon as it comes near, with a quick step.
   for (const p of g.folk()) {

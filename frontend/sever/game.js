@@ -2615,6 +2615,8 @@ function tumble(dt) {
 // the enemy took aim, he has to be out of its reach by now, or at its side.
 const slipped = (f, d) => (roll && roll.t < ROLL.safe) || (rolledAt >= f.sign && (d >= reach(f.spec) || flank(f, s)));
 // How fast he throws himself forward while his arms come down. TRACK: up to this stage of the blow he still turns to the hero.
+// Beside a bicycle he runs along while he strikes, so nobody simply rolls out from under the blow. Only a bend at the last moment helps.
+const along = () => (s.riding === "bike" ? Math.abs(saddle.body?.v || 0) : 0);
 const TRACK = 0.3, leapOf = (f) => (isBoss(f) ? 0 : heavy(f) ? 1.7 : quick(f) ? 4.4 : 2.5);
 // The blow begins: from here on it strikes at what it looks at.
 function lunge(f) {
@@ -2847,7 +2849,7 @@ function moveFoe(f, dt) {
       else play("swing");
     }
     // He throws himself forward with it: a step back is not enough to get away.
-    else if (!f.done && !f.at && f.act < 0.5 && d > 0.95 * spec.size && !(place && f.act < 0.02 && world.between(f, prey))) { const t2 = f.act < TRACK; go = t2 ? [(prey.x - f.x) / d, (prey.z - f.z) / d] : [Math.sin(f.dir), Math.cos(f.dir)]; speed = leapOf(f); }
+    else if (!f.done && !f.at && f.act < 0.5 && d > 0.95 * spec.size && !(place && f.act < 0.02 && world.between(f, prey))) { const t2 = f.act < TRACK; go = t2 ? [(prey.x - f.x) / d, (prey.z - f.z) / d] : [Math.sin(f.dir), Math.cos(f.dir)]; speed = leapOf(f) + (leapOf(f) && prey === s ? along() : 0); }
     if (f.act >= 1) f.act = 0;
   } else if (f.alert && spec.timid) {
     const a = Math.atan2(f.x - s.x, f.z - s.z);
