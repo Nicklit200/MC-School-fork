@@ -160,7 +160,7 @@ function lid(now) {
   list.push(["leather", LEATHER, tube(rim(1, 0.001), 0.0095, 6), { ring: true, fine: true }]);
   list.push(["plain", THREAD, stitch(rim(0.9, 0.0065), 34, 0.005, { flat: true, lift: 0.0012 }), { fine: true }]);
   // Two straps with a tongue each, which jump into their buckles one after the other.
-  [-1, 1].forEach((e, i) => { const { open = 1, shut = 1 } = now, q = (now.in ?? [1, 1])[i]; hide(list, row(9, 4.7, 9).map((v) => { const k = clamp((v - 7) / 2); return flap(e * BELT, min(v, 7) + k * mix(0.7, 2, max(q, 1 - open, 1 - shut)), now, 0.01 + (1 - q) * 0.03 * k, (1 - q) * 0.03 * k - 0.012 * k * q); }), (u) => 0.034 * (u > 0.9 ? 0.62 : 1), 10); });
+  [-1, 1].forEach((e, i) => { const { open = 1, shut = 1 } = now, q = (now.in ?? [1, 1])[i]; hide(list, row(9, 4.7, 9).map((v) => { const k = clamp((v - 7) / 2); return flap(e * BELT, min(v, 7) + k * mix(0.7, 2, max(q, 1 - open, 1 - shut)), now, 0.01 + (1 - q) * 0.03 * k + (e < 0 ? 0.012 * clamp((7 - v) / 1.5) : 0), (1 - q) * 0.03 * k - 0.012 * k * q); }), (u) => 0.034 * (u > 0.9 ? 0.62 : 1), 10); });
   return list;
 }
 
