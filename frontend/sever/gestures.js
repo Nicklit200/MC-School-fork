@@ -95,12 +95,14 @@ export function createGestures(h) {
 
   // ---------- what a recipe may do ----------
   let live = false;
-  const pets = new WeakMap();
+  const pets = new WeakMap(), alive = (fn, v) => { const was = live; live = true; fn(v); live = was; };
   // q: the part it belongs to. Everything that only happens while he works is quiet when a saved game is laid out again.
   function ctx(q) {
     if (pets.has(q)) return pets.get(q);
     const when = (fn) => (...a) => { if (live) fn(...a); }, top = () => q.box.min.x;
     const c = {
+      // live: it happens now, under his finger. tool: where that is on the paper, [along, down], see progress().
+      get live() { return live; }, tool: null,
       T, S, q, body: q.body, own: (name) => q.own[name], part: (id) => { const p = h.of(id); return { body: p.body, own: (name) => p.own[name] }; }, world,
       grow(g, v) { if (!g) return; g.visible = v > 0.01; g.scale.setScalar(max(0.01, v)); },
       slide(g, a, b, x = 0) { if (!g) return; const at = (g.userData.home ??= g.position.clone()); g.position.set(at.x + x, at.y + a, at.z + b); },
@@ -116,7 +118,8 @@ export function createGestures(h) {
       dust: when((a, b, n = 1, hex = 0xd8c8a8) => { for (let i = 0; i < n; i++) cloud(world(a, b, top()), hex, { size: 46, up: 0.03, sec: 0.7, thick: 0.34 }); }),
       steam: when((a, b) => cloud(world(a, b, top()), 0xffffff, { size: 74, up: 0.16, sec: 1.5, thick: 0.3 })),
       play: when((name, v, x) => h.play(name, v, x)),
-      move: h.move, wait: h.wait, push: h.push,
+      // Whatever he sets going may still be heard and throw chips, however long it takes.
+      move: (sec, fn, then) => h.move(sec, (v) => alive(fn, v), then && (() => alive(then))), wait: (sec, then) => h.wait(sec, () => alive(then)), push: h.push,
     };
     pets.set(q, c);
     return c;
@@ -227,6 +230,7 @@ export function createGestures(h) {
       if (v <= u && v < 1) return;
       u = v;
       live = true;
+      if (path) c.tool = path.at(step.do === "rub" ? turned : u);
       trace(step, q).set(u);
       step.show?.(u, c);
       if (step.do !== "cut") fall(step, q, u);
