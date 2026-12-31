@@ -5,6 +5,7 @@ import { HIGH as H, FLOOR } from "./houses.js";
 import { rand } from "./dice.js";
 import { kit } from "./props.js";
 import { AT, CHAMBERS, PORT, SHEDS, TERRACE, WINGS } from "./plot.js";
+import { roomy } from "./estate.js";
 import { TONE, chimney, dormer, gable, lean, pane, skylight, solar } from "./roofs.js";
 
 const P = Math.PI, E = P / 2, { pick, wob } = kit;
@@ -23,15 +24,23 @@ const SKIN = {
 export function wings(W, st, only) {
   W.smokes = [];
   const b = W.batch, on = (id) => !only || only.includes(id), plan = { rooms: [], h: {}, v: {}, roofs: [], porches: [], stairs: [], above: [], inside: [], after: [] };
-  const c = {
+  // site: these rooms are only being built.
+  const hand = (plan, site) => ({
     W, b, st, plan, on, put: W.put,
-    room: (name, r, o) => plan.rooms.push({ name, r, bare: true, ...o }),
+    room: (name, r, o) => plan.rooms.push({ name, r, bare: true, site, ...o }),
     // An opening in the wall that runs along x at z, or along z at x.
     h: (z, ...q) => (plan.h[z] ??= []).push(q), v: (x, ...q) => (plan.v[x] ??= []).push(q),
     roof: (id, r, draw) => plan.roofs.push({ id, r, draw }),
     lives: (k) => !!st.folk?.[k],
+  }), c = hand(plan);
+  // Of what is only being built there are the walls and the roof, and in it stays what stood there before, see scaffold.js.
+  const rough = (id, draw, from) => {
+    draw(hand({ ...plan, inside: [], after: [], stairs: [], above: [] }, true), st[id]);
+    const was = { ...plan, rooms: [], h: {}, v: {}, roofs: [], stairs: [], above: [], after: from > 1 || id === "kitchen" ? plan.after : [] };
+    if (from || id === "house") if (roomy(id, from) || id === "house") draw(hand(was), from);
+    if (id === "garage" && from === 1) plan.after.push(() => port(c, 1));
   };
-  for (const [id, draw] of Object.entries(PARTS)) if (on(id)) draw(c, st[id] || 0);
+  for (const [id, draw] of Object.entries(PARTS)) if (on(id)) { if (!only && st.site?.id === id && roomy(id, st[id])) rough(id, draw, st.site.from); else draw(c, st[id] || 0); }
   // Rooms next to each other get a door between them.
   if (!only) doors(c);
   if (plan.rooms.length) {

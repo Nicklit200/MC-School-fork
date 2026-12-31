@@ -3,7 +3,7 @@
 import { farm } from "./farm.js";
 import { FIT } from "./fittings.js";
 import { YARDS, back, fence, grounds, paintGround } from "./estateground.js";
-import { START, stageOf, stations } from "./estate.js";
+import { START, plan, stageOf, stations } from "./estate.js";
 import { machine } from "./fittings.js";
 import { isBig } from "./halls.js";
 import { scenery } from "./models.js";
@@ -22,7 +22,7 @@ export const homestead = {
   drift: { n: 18 },
   things: { ...farm.things, ...FIT, ...YARDS },
   build(W, paint) {
-    const { estate = {}, folk = {}, town } = W.state, st = { ...estate, folk, town: !!town }, stage = stageOf(estate);
+    const { estate = {}, folk = {}, town, site } = W.state, st = { ...plan(W.state), folk, town: !!town, site: site && { id: site.id, from: estate[site.id] || 0 } }, stage = stageOf(estate);
     paintGround(paint, st, stage);
     wings(W, st);
     grounds(W, paint, st, stage);

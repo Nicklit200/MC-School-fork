@@ -11,6 +11,7 @@ import { sketch } from "./places.js";
 import { drawPart } from "./homestead.js";
 import { IDS, PARTS, can, damage, hindered, levelOf, needs, next, open as many, topOf } from "./estate.js";
 import { site } from "./growth.js";
+import * as works from "./site.js";
 
 const YAW = 0.62, TILT = 0.86, GLIDE = 0.55, TURN = 0.95, ease = (k) => k * k * (3 - 2 * k), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // The pale shape: a body of light, brighter at its edges.
@@ -63,9 +64,14 @@ export function createBase(g) {
     const who = list.filter((q) => !q.ok).map((q) => '<p class="who">' + (q.folk ? face(q) : glyph(q.icon || "craft")) + "<span>" + q.text + "</span></p>").join(""), crew = list.filter((q) => q.ok && q.folk).map((q) => '<i class="crew" aria-label="' + q.text + '">' + face(q) + glyph("check") + "</i>").join("");
     // The fence remembers what the horde has done to it.
     const mend = hurt?.n ? '<div class="hurt"><p>' + (hurt.fallen ? "Проломов: " + hurt.fallen + ", повреждено: " + (hurt.n - hurt.fallen) : "Повреждено секций: " + hurt.n) + "</p>" + chips(hurt.cost) + '<button data-op="fix" class="teal">Починить</button></div>' : "";
+    // It is being built just now: how long still, who is at it, and that he can take a hand in it himself.
+    if (s.site?.id === id) return "<header><small>" + p.name + (l ? ", уровень " + (l + 1) : "") + "</small><h2>" + cur.name + '</h2><div class="rank">' + pips(l, top) + "</div></header>" +
+      '<div class="body"><div class="going"><p>Стройка идёт<b class="left"></b></p><i class="line"><i></i></i><p class="crew2">' + (works.crew(s, id).map((k) => '<i class="face" style="background-image:url(' + g.face(k) + ')" aria-label="' + FOLK[k].name + '"></i>').join("") || "<span>Идёт сама, пока вы играете</span>") + "</p></div>" +
+      '<ul class="gives">' + cur.gives.map(([q, w]) => "<li>" + glyph(q) + "<span>" + w + "</span></li>").join("") + "</ul></div>" +
+      (works.mayHelp(s) ? '<footer><button data-op="help" class="gold">Помочь строить<small>время вдвое меньше</small></button></footer>' : '<p class="done">' + glyph("check") + "Вы уже помогли</p>");
     return "<header><small>" + p.name + (n ? l ? ", уровень " + (l + 1) : "" : "") + "</small><h2>" + cur.name + '</h2><div class="rank">' + pips(l, top) + crew + "</div></header>" +
       '<div class="body">' + (who || '<p class="say">' + cur.say + "</p>") + '<ul class="gives">' + cur.gives.map(([q, w]) => "<li>" + glyph(q) + "<span>" + w + "</span></li>").join("") + "</ul>" + mend + (n ? chips(n.cost) : "") + "</div>" +
-      (n ? '<footer><button data-op="build" class="gold"' + (can(s, id) ? "" : " disabled") + ">" + (l ? "Улучшить" : "Построить") + "</button></footer>" : '<p class="done">' + glyph("check") + "Лучше уже не сделать</p>") + (stop ? '<p class="stop">' + stop + "</p>" : "");
+      (n ? '<footer><button data-op="build" class="gold"' + (can(s, id) ? "" : " disabled") + ">" + (l ? "Улучшить" : "Построить") + "<small>" + works.promise(s, id) + "</small></button></footer>" : '<p class="done">' + glyph("check") + "Лучше уже не сделать</p>") + (stop ? '<p class="stop">' + stop + "</p>" : "");
   }
   function draw() {
     const ready = many(s);
@@ -76,13 +82,22 @@ export function createBase(g) {
     }
     const html = text();
     if (html !== card) root.querySelector("aside").innerHTML = card = html;
+    tick();
     root.querySelectorAll("nav button").forEach((b, n) => {
       const i = IDS[n], l = levelOf(s, i), pic = shots.get(key(i));
-      b.className = (i === id ? "on" : "") + (l ? "" : " none") + (ready.includes(i) ? " ready" : "") + (l >= topOf(i) ? " full" : "") + (i === "fence" && damage(s).n ? " bad" : "");
+      b.className = (i === id ? "on" : "") + (l ? "" : " none") + (ready.includes(i) ? " ready" : "") + (l >= topOf(i) ? " full" : "") + (s.site?.id === i ? " going" : "") + (i === "fence" && damage(s).n ? " bad" : "");
       if (b.dataset.l !== String(l)) { b.dataset.l = l; b.querySelector(".pips")?.remove(); b.insertAdjacentHTML("beforeend", pips(l, topOf(i))); }
       const p = b.firstChild; if (pic && p.dataset.k !== key(i)) { p.dataset.k = key(i); p.style.backgroundImage = "url(" + pic + ")"; }
     });
     todo = IDS.filter((i) => !shots.has(key(i)));
+  }
+  // What changes while he looks at it. The button under his finger stays the same one.
+  function tick() {
+    const q = s.site?.id === id && root.querySelector(".going .left");
+    if (!q) return;
+    const text = works.due(s) ? "готово" : "ещё " + works.span(works.left(s));
+    if (q.textContent !== text) q.textContent = text;
+    root.querySelector(".going .line i").style.width = (works.part(s) * 100).toFixed(1) + "%";
   }
   // The signs over what can be built now.
   function flags() {
@@ -134,6 +149,7 @@ export function createBase(g) {
     if (op === "shut") return close();
     if (op === "part") return choose(a);
     if (op === "fix") { const n = g.fix(); if (n) { g.play("build"); draw(); } return; }
+    if (op === "help") { close(); return g.help(); }
     if (op === "build" && can(s, id)) { const i = id; if (g.build(i)) leave(); else draw(); }
   });
   root.addEventListener("pointerdown", (e) => { if (e.target.closest("aside, nav, button")) return; grab = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, a: aim, far: 0 }; root.setPointerCapture?.(e.pointerId); });
@@ -164,7 +180,7 @@ export function createBase(g) {
     g.still(true);
     root.hidden = false;
     const ready = many(s);
-    choose(i && PARTS[i] ? i : ready[0] || (next(s, id) ? id : IDS.find((q) => next(s, q)) || "house"), true);
+    choose(i && PARTS[i] ? i : s.site ? s.site.id : ready[0] || (next(s, id) ? id : IDS.find((q) => next(s, q)) || "house"), true);
     mid.copy(goal);
     far = want + 6;
     g.play("open");
@@ -191,6 +207,7 @@ export function createBase(g) {
     if (!k) { cam.clearViewOffset(); g.still(false); return; }
     t += dt;
     if (on) g.frame(dt);
+    if (on && beat % 20 === 0) { if (!s.site && card.includes('class="going"')) draw(); else tick(); }
     const e = ease(k), m = 1 - Math.exp(-dt * 6), home = g.eye(), { dir } = g.world.mood, { fog } = scene;
     yaw += (aim - yaw) * (1 - Math.exp(-dt * 12));
     far += (want - far) * m;
