@@ -511,6 +511,8 @@ export function createWorld(scene, s, arrive) {
     return way;
   }
   // In the big places every storey has its own ways, and stairs join them.
+  // So far around a thing the ways have to be looked at again when it comes or goes: a piece of the fence is long.
+  const reachOf = (o) => Math.max(o.r || 0, o.hw || 0, o.hd || 0) + 1.2;
   const routes = {}, route = (l) => (routes[l] ??= ways(half, (x, z, r, who) => blocked(x, z, r, who, l), (a, b) => place.parted(a, b, l))), centre = (o) => (place ? route(o.l || 0).spot(o) : { x: pos(cell(o.x)), z: pos(cell(o.z)) });
   place?.onchange((x, z, l) => routes[l]?.forget({ x, z }));
   // The end of a flight of stairs that belongs to a storey, and the other one.
@@ -584,7 +586,7 @@ export function createWorld(scene, s, arrive) {
       return Math.max(...sizes) - Math.max(...number(g).sizes);
     },
     // A piece of the fence stands again.
-    post(b) { const o = add(b.t, b.x, b.z, b.rot, { built: b, ...looks(b) }); grids = {}; return o; },
+    post(b) { const o = add(b.t, b.x, b.z, b.rot, { built: b, ...looks(b) }); grids = {}; routes[0]?.forget(o, reachOf(o)); return o; },
     changed() { grids = {}; for (const r of Object.values(routes)) r.forget(); },
     // A new grade swaps the model, everything else stays. was: how full a shelf was before, what is new falls onto it.
     restyle(o, was) {
@@ -612,7 +614,7 @@ export function createWorld(scene, s, arrive) {
     remove(o) {
       const i = objects.indexOf(o);
       if (i >= 0) objects.splice(i, 1);
-      if (o.r || o.hw) { grids = {}; routes[o.l || 0]?.forget(o); }
+      if (o.r || o.hw) { grids = {}; routes[o.l || 0]?.forget(o, reachOf(o)); }
     },
     fade(o, on) {
       if (o.faded === on) return;
