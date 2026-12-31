@@ -227,7 +227,8 @@ function fill(L, land, { mine, dark, snow }, { kept, nooks, placed, s, w }) {
   const anywhere = (m = 1.2) => [r(-E + m, E - m), r(-E + m, E - m)];
   // What he came on needs its room beside him, and so does the box at the path on his first trip.
   placed.push([sx, start[1], 2], [sx + 1.9, start[1] + 0.5, 1.5]);
-  const gift = [sx - 2.3, start[1] - 2];
+  // The box stands beside him, wherever there is room for it: he may come back for it when a train lies there.
+  const gift = [[-2.3, -2], [-2.6, -4], [2.4, -3.8], [-3.6, -0.6], [3, -5.6]].map(([x, z]) => [sx + x, start[1] + z]).find((p) => there(...p, 0.75)) || [sx - 2.3, start[1] - 2];
   if (w.zone === 1) { placed.push([...gift, 0.8]); W.gift = to(...gift); }
 
   // A part of the motorcycle or of the car that lies in this kind of place. Its spot is always the same, whether it is still
