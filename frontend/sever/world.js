@@ -5,21 +5,24 @@ import { ITEMS, LOOT, NODES, REGROW, FORT, BUILDS, LOOSE, SPOT, isTree } from ".
 import { put } from "./inventory.js";
 import { fillOf, isShelf } from "./stock.js";
 import { calling, guest, nameOf, open, shutIn, there, waits } from "./people.js";
+import { isWild } from "./atlas.js";
+import { knockAt } from "./knock.js";
+import { furnish } from "./knocker.js";
+import { BOOTH, BOXES as CABINS } from "./rooms.js";
 import { WRECK, lair, waiting } from "./cycle.js";
 import { shape } from "./grom.js";
 import { car } from "./car.js";
 import { lies } from "./wheels.js";
-import { crowd } from "./siege.js";
 import { LANE, crowd as gang } from "./combine.js";
 import { boxes } from "./cab.js";
 import { DOOR, mob, rear, within } from "./lure.js";
 import { worn } from "./guns.js";
 import { ways, push, pop } from "./ways.js";
 import * as places from "./places.js";
+import { mark, moodOf, wake } from "./wild.js";
 import { mist } from "./mist.js";
 import { things, tumble } from "./shelves.js";
 import { dwell, whole } from "./manor.js";
-import { AT, onTrack } from "./adit.js";
 import { villager } from "./homes.js";
 import { PARKED, besides, covers, deskOf, park, partsOf, berthOf } from "./bay.js";
 import * as hall from "./carbay.js";
@@ -32,17 +35,14 @@ import { seen } from "./field.js";
 import { M, soil, crackTex, tileTex, tree, scenery, houseWall, floorPiece, rand, reseed, leafFade, broadFade, barkFade, metalFade } from "./models.js";
 
 export const SETTLE = 240;
-// Where people wait to be found: in which place, behind what, and who walks around it.
+// Where people wait to be found in a place with rules of its own, behind what, and who walks around it. Everybody else sits behind a
+// locked door, see rooms.js and knocker.js.
 export const WAITS = {
-  // Far from every border: nobody shall think that he only has to take a step to be out.
+  // Far from every border: nobody shall think that he only has to take a step to be out. glade: middle and size of the ground before
+  // it on which nothing big grows, guard: those who have smelled him.
   cell: { at: [9.3, -9.7, 0], glade: [10.4, -6.6, 2.6], guard: [["walker", 10, -7.8], ["walker", 10.8, -7.8], ["runner", 8.2, -6.8]] },
-  // glade: middle and size of the ground before the door on which nothing big grows, and where nobody walks about but those
-  // who have smelled him. yard: the same all around it. siege: who stands there is told by siege.js.
-  // block: what stands before it and is in the way, there the water butt they have pushed over.
-  lodge: { at: [11, -13, 0], glade: [11.4, -8.7, 4.6], yard: [11, -13, 4.3], block: [[8.66, -11.08, 0.36], [8.88, -11.33, 0.2]], siege: true },
   // It is a house of the town, only its back door belongs to the scene, see town.js. lure: who stands there is told by lure.js.
   shop: { at: [DOOR.x, DOOR.z, 0], lure: true },
-  adit: { at: [...AT, 0], glade: [2, -13.4, 3.4], block: [[4.35, -13.85, 0.62]], guard: [["heavy", 2.8, -15], ["walker", 1.2, -15], ["runner", -1.6, -12.6]] },
   // moved: where it stands once it has driven. Who comes to it is told by combine.js.
   cab: { at: [LANE.from, LANE.z, 0], moved: [LANE.from + LANE.far, LANE.z, 0], hold: true },
 };
@@ -55,7 +55,7 @@ export const EDGE = 21.5;
 export const SIZE = 24;
 // The pictures of the big places come when somebody first goes there. Their code comes with the game: a
 // page that was open before a release would not find it any more.
-export const prepare = async (zone, sharp) => { if (zone > 3) await places.prepare(sharp); };
+export const prepare = async (zone, sharp) => { if (zone > 3 || isWild(zone)) await places.prepare(sharp); };
 // Light and colour of every place.
 export const MOODS = [
   { sun: 0xffb27a, power: 4.1, dir: [-12, 10.5, 6], sky: 0xb9c4e6, earth: 0x6d7566, fill: 2.5, fog: 0x1b2622, near: 21, far: 40, grass: 0x9db894, stone: 0xa79fae, crack: 0.5 },
@@ -69,7 +69,7 @@ export const MOODS = [
   { sun: 0xffb274, power: 4.2, dir: [-8.5, 10.5, 5], sky: 0xb0b8dc, earth: 0x6c625c, fill: 2.6, fog: 0x2c2a34, near: 26, far: 46, grass: 0xa89c78, air: 0.85 },
 ];
 const RADIUS = { gnome: 0.24, flamingo: 0.24, owl: 0.28, tree: 0.36, birch: 0.3, oak: 0.5, maple: 0.4, fruit: 0.3, saw: 0.7, bike: 0.35, moto: 0.55, oldmoto: 0.8, v8stand: 0.7, wheelstand: 0.75, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, lead: 0.78, sulfur: 0.78, titan: 0.78, print: 0.3, friend: 0.3, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, cabinet: 0.5, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15, gift: 0.5 };
-const BOXES = { cab: [3.5, 1.4], cell: [2.7, 1.25], lodge: [1.9, 1.45], adit: [4.6, 2.5], mine: [1.4, 1.95], hut: [1.4, 1.2], camp: [1.4, 1.2], sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [0.98, 2.5], pickup: [0.9, 2.15], wardrobe: [0.88, 0.36], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], steelfence: [1, 0.15], fence: [1, 0.1], ...Object.fromEntries(Object.entries(BIG).map(([t, p]) => [t, p.half])),
+const BOXES = { cab: [3.5, 1.4], cell: [2.7, 1.25], ...Object.fromEntries(Object.entries(CABINS).map(([t, q]) => [t, [q.hw, q.hd]])), mine: [1.4, 1.95], hut: [1.4, 1.2], camp: [1.4, 1.2], sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [0.98, 2.5], pickup: [0.9, 2.15], wardrobe: [0.88, 0.36], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], steelfence: [1, 0.15], fence: [1, 0.1], ...Object.fromEntries(Object.entries(BIG).map(([t, p]) => [t, p.half])),
   // What is longer than deep, so that it matters which way it is turned.
   garage: [2.3, 1.8], carbay: hall.HALF, coop: [1.6, 1.3], moto: [0.46, 1.12], pot: [1.6, 0.9], bench: [1, 0.5], gunbench: [1, 0.5], saw: [1, 0.5], box: [0.55, 0.36], chest: [0.55, 0.36], smallbox: [0.39, 0.25], radio: [0.65, 0.42], stove: [0.46, 0.37], cabinet: [0.59, 0.32], board: [0.8, 0.12], bike: [0.3, 1] };
 // Nobody runs into these, but they need their room when he puts something down.
@@ -84,8 +84,9 @@ function sized(o) {
   const b = BOXES[o.t], c = Math.abs(Math.cos(o.rot)), n = Math.abs(Math.sin(o.rot));
   if (b && !(o.r && c > 0.01 && n > 0.01)) Object.assign(o, { hw: b[0] * c + b[1] * n, hd: b[1] * c + b[0] * n });
   else delete o.hw, delete o.hd;
-  // A car stands as it was pushed: what stops somebody is turned with it, for everything else its bounding box will do.
-  if (CARS[o.t]) o.turned = { hw: b[0], hd: b[1], c: Math.cos(o.rot), s: Math.sin(o.rot) };
+  // A car stands as it was pushed, and a booth, a wagon or a trailer as it fell: what stops somebody is turned with it. For everything
+  // else its bounding box will do.
+  if (CARS[o.t] || CABINS[o.t]) o.turned = { hw: b[0], hd: b[1], c: Math.cos(o.rot), s: Math.sin(o.rot) };
   // Into a garage one can go: only what stands in it stops somebody. desk: what his hand means in there.
   if (o.t === "cab" && o.x !== undefined) Object.assign(o, { parts: boxes(o.x, o.z), high: 3.4 });
   if (o.t === "garage" && o.x !== undefined) Object.assign(o, { parts: partsOf(o, o.built?.grade), desk: deskOf(o), high: 3.2 });
@@ -203,23 +204,36 @@ function ground(root, zone, mood, patches, wind, edge) {
   return { rimAt, dispose() { [mat, grassMat, rim, maskTex].forEach((d) => d.dispose()); turf.dispose(); } };
 }
 
+// A wood is built anew on every trip. What there are many of in it is drawn a few times only and then used again and again, also
+// in the next wood: that saves half of the time. Whatever is shared is never thrown away.
+const MOULD = 4, FLAT_ONES = ["grass", "stick", "pebble"], moulds = new Map();
+function cast(t, i, make) {
+  const key = t + (i % MOULD);
+  let g = moulds.get(key);
+  if (!g) { moulds.set(key, (g = make())); g.traverse((m) => { if (m.isMesh) { m.userData.shared = true; if (FLAT_ONES.includes(t)) m.castShadow = false; } }); }
+  const twin = g.clone();
+  g.children.forEach((m, k) => { if (m.customDepthMaterial) twin.children[k].customDepthMaterial = m.customDepthMaterial; });
+  return twin;
+}
 const fades = [[M.atlas, barkFade], [M.leaf, leafFade], [M.broad, broadFade], [M.metal, metalFade]];
 export function createWorld(scene, s, arrive) {
-  const zone = s.zone, mood = MOODS[zone], root = new T.Group(), objects = [], walls = [], spawns = [], spots = [];
+  // Whoever comes into a wood that nobody has drawn yet starts where one comes in.
+  if (wake(s)) arrive = true;
+  const zone = s.zone, wild = isWild(zone), mood = wild ? moodOf(s) : MOODS[zone], root = new T.Group(), objects = [], walls = [], spawns = [], spots = [];
   scene.add(root);
   let next = 0, grids = {}, rooms = {};
   const plan = [], holes = [];
   let falling = [];
   let kept = null;
-  const { glade, yard: ring } = Object.entries(WAITS).find(([p]) => SPOT[p].zone === zone)?.[1] || {};
+  const { glade, yard: ring } = (!wild && Object.entries(WAITS).find(([p]) => SPOT[p].zone === zone)?.[1]) || {};
   // In the depot a wrecked motorcycle lies between the containers and an engine stands on its pallet, in the quarry four wheels
   // lie beside the old pickup. So nothing grows there.
-  const scraps = [...(zone === 3 ? [[8.3, 4.4]] : []), ...HEAPS.filter((q) => q.zone === zone).map((q) => q.at)];
-  const free = (x, z, d) => !scraps.some((q) => Math.hypot(q[0] - x, q[1] - z) < d + 1.2) && !(zone === 2 && onTrack(x, z, 0.75 + d * 0.5)) && !(d > 1.25 && [glade, ring].some((q) => q && Math.hypot(q[0] - x, q[1] - z) < q[2] + d * 0.3)) && !(kept && Math.hypot(kept[0] - x, kept[1] - z) < d + RADIUS.print) && !plan.some((o) => Math.hypot(o.x - x, o.z - z) < d + (RADIUS[o.t] || 0)) && !objects.some((o) => Math.hypot(o.x - x, o.z - z) < d + (o.wide || o.r || (o.hw ? Math.max(o.hw, o.hd) : 0))) && !walls.some((w) => Math.abs(w.x - x) < w.hw + d && Math.abs(w.z - z) < w.hd + d);
+  const scraps = [...(zone === 3 ? [[8.3, 4.4]] : []), ...HEAPS.filter((q) => q.zone === zone && !wild).map((q) => q.at)];
+  const free = (x, z, d) => !(wild && place.hits(x, z, d)) && !scraps.some((q) => Math.hypot(q[0] - x, q[1] - z) < d + 1.2) && !(d > 1.25 && [glade, ring].some((q) => q && Math.hypot(q[0] - x, q[1] - z) < q[2] + d * 0.3)) && !(kept && Math.hypot(kept[0] - x, kept[1] - z) < d + RADIUS.print) && !plan.some((o) => Math.hypot(o.x - x, o.z - z) < d + (RADIUS[o.t] || 0)) && !objects.some((o) => Math.hypot(o.x - x, o.z - z) < d + (o.wide || o.r || (o.hw ? Math.max(o.hw, o.hd) : 0))) && !walls.some((w) => Math.abs(w.x - x) < w.hw + d && Math.abs(w.z - z) < w.hd + d);
   function add(t, x, z, rot = 0, extra = {}) {
     // No two shelves carry the same things: which ones depends on the place.
     if (extra.store === "chest") extra.seed = 1 + Math.round(x * 2 + 60) * 211 + Math.round(z * 2 + 60);
-    const g = extra.rig ? extra.rig.g : extra.body || place?.model(t, extra.empty) || (isTree(t) ? tree(Math.floor(rand() * 4), t) : isBig(t) ? bighouse(t, extra.built?.grade, extra.fill) : scenery(t, extra.who ? +!!(extra.empty || extra.open) : extra.ruin || extra.fill || extra.built?.grade, extra.seed)), size = isTree(t) ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal", "lead", "sulfur"].includes(t) ? 0.9 + rand() * 0.3 : 1;
+    const g = extra.rig ? extra.rig.g : extra.mould !== undefined ? cast(t, extra.mould, () => place.model(t) || scenery(t, 0, extra.seed)) : extra.body || place?.model(t, extra.empty) || (isTree(t) ? tree(Math.floor(rand() * 4), t) : isBig(t) ? bighouse(t, extra.built?.grade, extra.fill) : scenery(t, extra.who ? +!!(extra.empty || extra.open) : extra.ruin || extra.fill || extra.built?.grade, extra.seed)), size = isTree(t) ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal", "lead", "sulfur"].includes(t) ? 0.9 + rand() * 0.3 : 1;
     g.scale.setScalar(size);
     g.rotation.y = rot;
     g.position.set(x, extra.lift || 0, z);
@@ -256,23 +270,22 @@ export function createWorld(scene, s, arrive) {
   // Resources get stable ids, so a reload does not bring them back.
   function node(t, x, z, rot = rand() * 6) {
     // Every node keeps its place in the plan, harvested or not.
-    plan.push({ t, x, z, rot, id: zone + ":" + next++ });
+    plan.push({ t, x, z, rot, id: (wild ? mark(s.wild) : zone + ":") + next++ });
   }
   function grow({ t, x, z, rot, id }, i) {
     const at = s.taken[id];
     const bare = at !== undefined && t === "fruit";
     if (at !== undefined && !bare && (zone || s.time - at < REGROW)) return;
     if (bare) { reseed(1000 + i * 77); return void add(t, x, z, rot, { id, node: NODES[t], seed: 1000 + i * 77, empty: true }); }
-    if (place) { reseed(1000 + i * 77); return void add(t, x, z, rot, { id, node: NODES[t], seed: 1000 + i * 77 }); }
+    if (place && t !== "crate") { reseed(1000 + i * 77); return void add(t, x, z, rot, { id, node: NODES[t], seed: 1000 + i * 77, ...(wild ? { mould: i } : {}) }); }
     // What he rides stands today here and tomorrow there: before it only its own ground stays free.
     if (!zone && [...s.built, ...s.ruins, ...objects.filter((o) => s.spots[o.spot])].some((b) => (PARKED.includes(b.t) ? besides(b, x, z) < 0.5 : Math.hypot(b.x - x, b.z - z) < 1.5))) return;
     // Nothing grows into a car.
     if (!zone && objects.some((o) => o.turned && leans(o, x, z, 0.6))) return;
     if (!zone && Object.values(s.folk).some((h) => Math.hypot(h.x - x, h.z - z) < 2.8)) return;
     if (!zone && s.built.some((b) => (b.t === "mine" || b.t === "coop" ? Math.hypot(b.x - x, b.z - z) < 2.6 : b.t === "field" ? Math.hypot(b.x - x, b.z - z) < (["tree", "rock"].includes(t) ? 2.1 : 1.7) : b.t === "garage" ? covers(b, { x, z }, 0.5) : b.t === "carbay" ? hall.covers(b, { x, z }, 0.5) : isBig(b.t) && within2(b, { x, z }, 0.5)))) return;
-    if (t === "rock" && zone === 2) t = [t, "lead", "sulfur", t][i % 4];
     reseed(1000 + i * 77);
-    add(t, x, z, rot, { id, node: NODES[t], loot: s.rests[id] ? s.rests[id] : t === "crate" ? lootFor(zone > 2 ? LOOT.depot : zone > 1 ? LOOT.army : lockOf(s, 2) ? LOOT.field : LOOT.crate) : t === "cache" ? lootFor({ chip: [1, 1, 1], bolts: [1, 3, 0.8], tape: [1, 2, 0.6], bandage: [1, 2, 0.6] }) : null });
+    add(t, x, z, rot, { id, node: NODES[t], loot: s.rests[id] ? s.rests[id] : t === "crate" ? lootFor(zone === 11 ? LOOT.black : zone > 2 ? LOOT.depot : zone > 1 ? LOOT.army : lockOf(s, 2) ? LOOT.field : LOOT.crate) : t === "cache" ? lootFor({ chip: [1, 1, 1], bolts: [1, 3, 0.8], tape: [1, 2, 0.6], bandage: [1, 2, 0.6] }) : null });
   }
   function scatter(t, n, near, ring = 3, gap = 1.2) {
     for (let i = 0, tries = 0; i < n && tries < n * 30; tries++) {
@@ -304,21 +317,17 @@ export function createWorld(scene, s, arrive) {
   reseed(712 + zone * 627 + (zone ? s.trips * 37 : 0));
   const patches = [];
 
-  const place = zone > 3 ? places.createPlace(zone, { root, walls, openings, mood, state: s, arrive }) : null;
+  const place = zone > 3 || wild ? places.createPlace(zone, { root, walls, openings, mood, state: s, arrive, knocks: knockAt(s, zone) }) : null;
   // The yard of a settlement is wider. It may grow while he looks at it.
   let edge = place?.edge ?? (zone ? EDGE : edgeOf(s, EDGE));
   // Whoever has not been found yet, with those who have smelled him. The empty place stays.
-  for (const [p, w] of Object.entries(WAITS)) if (SPOT[p].zone === zone) {
+  for (const [p, w] of Object.entries(WAITS)) if (SPOT[p].zone === zone && !wild) {
     const k = s.cast[p];
-    // As long as nobody has seen her lamp there is nobody in the shop yet.
-    const o = add(p, ...(w.moved && (!waits(s, k) || open(s, k)) ? w.moved : w.at), { who: k, empty: !waits(s, k) || !there(s, p) || (!!w.lure && !open(s, k) && !calling(s, p)), open: open(s, k) });
-    // Nobody has come here yet: shut and dark, see den.js.
-    if (waits(s, k) && !there(s, p)) o.still = true;
+    // As long as nobody has seen her lamp there is nobody in the shop yet. The combine stands where it has driven, if it ever has.
+    const o = add(p, ...(w.moved && k && (!waits(s, k) || open(s, k)) ? w.moved : w.at), { who: k, empty: !waits(s, k) || !there(s, p) || (!!w.lure && !open(s, k) && !calling(s, p)), open: open(s, k) });
     if (w.lure) { Object.assign(o, { hw: 0, hd: 0 }); if (!o.empty) spawns.push(...(o.open ? rear() : mob()).map((q) => ({ ...q, guard: true }))); continue; }
-    for (const [x, z, r] of w.block || []) objects.push({ t: "block", g: o.g, x, z, l: 0, rot: 0, r, size: 1 });
     if (o.empty) continue;
-    if (waits(s, k) && w.siege) for (const q of crowd(s, open(s, k))) spawns.push({ ...q, x: w.at[0] + q.x, z: w.at[1] + q.z, guard: true });
-    else if (w.hold) { if (waits(s, k)) for (const q of gang(s, open(s, k))) spawns.push({ ...q, x: o.x + q.x, z: o.z + q.z, guard: true }); }
+    if (w.hold) { if (waits(s, k)) for (const q of gang(s, open(s, k))) spawns.push({ ...q, x: o.x + q.x, z: o.z + q.z, guard: true }); }
     else if (waits(s, k) && !open(s, k) && calling(s, p)) for (const [kind, x, z] of w.guard) foe(kind, x, z, { guard: true });
   }
   if (place) {
@@ -326,6 +335,13 @@ export function createWorld(scene, s, arrive) {
     // Those who stood around the shop belong to the crowd before it now.
     spawns.push(...(zone === SPOT.shop.zone && shutIn(s) ? place.spawns.filter((q) => !within(q)) : place.spawns));
     for (const q of place.nodes) node(q.t, q.x, q.z);
+    // The box at the path, as long as something lies in it. And what the drawing has put there as a thing of its own.
+    if (place.W.gift && (!s.count["open:gift"] || s.gift.some(Boolean))) {
+      // Whoever found the pistol at the farm finds nothing more.
+      if (s.count["once:gate"] && !s.count["open:gift"]) s.gift.forEach((o, i) => { if (o?.k === "pistol") s.gift[i] = null; });
+      add("gift", ...place.W.gift, 0.45, { store: "gift", name: "Ящик у тропы" });
+    }
+    for (const q of place.W.marks || []) add(q.t, q.x, q.z, q.rot || 0, { body: new T.Group(), r: 0, ...q });
     // At the gate of the farm a post points to the wheat.
     if (zone === SPOT.cab.zone) { const [x, z] = [0.05, 21.4]; add("ear", x, z, Math.atan2(z - LANE.z, LANE.from - x), { r: 0.15, leads: "cab" }); }
     // What he came on waits where he came in, with everything that lies in its box.
@@ -372,41 +388,13 @@ export function createWorld(scene, s, arrive) {
     scatter("stick", 9); scatter("pebble", 9); scatter("grass", 14); scatter("bush", 6);
     if (!s.count["kill"]) foe("walker", -9, 7.4, { sleep: true });
     if (!s.count["kill:home"]) foe("walker", 7.4, -9.2, { guard: true });
-  } else if (zone === 1) {
-    spots.push([0, 18]);
-    patches.push([0, 14, 3], [-8, -6, 3], [10.9, -10, 1.3], [10.7, -7.9, 0.8], [10, -6.1, 0.9], [9.6, -4.1, 0.7]);
-    // It points to the lodge.
-    add("arrow", 2.2, 17.4, Math.atan2(28.1, 8.7), { r: 0.15, leads: "lodge" });
-    // Where he comes out of the fog for the first time. Whoever found the pistol at the farm finds nothing more.
-    if (s.count["once:gate"] && !s.count["open:gift"]) s.gift.forEach((o, i) => { if (o?.k === "pistol") s.gift[i] = null; });
-    add("gift", -2.1, 16.2, 0.45, { store: "gift", name: "Ящик у тропы" });
-    for (const [x, z] of [[-9, -7], [10, 3], [2, -14], [-14, 9]]) node("crate", x, z, rand());
-    add("ruin", -8, -9.6, 0); add("stump", 3, 8); add("stump", -4, 4);
-    scatter("birch", 13, null, 5, 2.6); scatter("tree", 17, null, 5, 2.4);
-    scatter("rock", 7, null, 4, 1.4); scatter("stick", 16); scatter("grass", 18); scatter("bush", 11); scatter("pebble", 7);
-    // Around the lodge nobody grazes or walks about as long as it is besieged.
-    const busy = waits(s, s.cast.lodge);
-    for (const [x, z] of [[-6, 9], [8, 11], busy ? [15, 3] : [13, -6], [-15, 0], [-3, -3]]) foe("deer", x, z);
-    for (const [k, x, z] of [["walker", 5, 5], ["walker", -11, -5], ["runner", 9, -2], ["walker", -4, -11], ["walker", 12, -12], ["runner", -15, -14], ["wolf", 17, 9], ["wolf", 0, -8], ["walker", -16, 7]]) if (!busy || Math.hypot(x - glade[0], z - glade[1]) > 7.8) foe(k, x, z);
-  } else if (zone === 2) {
-    spots.push([-17, 14]);
-    // Where the rails end that lead to the old gallery.
-    add("rails", -14.7, 13.2, Math.atan2(28.8, 16.7), { r: 0.15, leads: "adit" });
-    patches.push([0, 0, 5], [-12, 10, 5], [10, -10, 5], [9, 9, 4], [-12, -8, 4]);
-    for (const [x, z] of [[-8, -12], [11, 9], [15, -14], [-1, 3]]) node("crate", x, z, rand());
-    for (const [x, z, r] of [[-3, 9, 0.2], [8, -4, 1.5], [-12, -4, 0]]) add("ruin", x, z, r);
-    add("pickup", 5, 13, 2.2, { name: "Старый пикап", dead: true, body: chassis("car", { kind: "pickup", hex: 0x7d9cad, flat: true, old: true }, { seed: 77, yard: true }) });
-    add("tire", 2, 10); add("barrel", 6, -6); add("barrel", 6.8, -5.4); add("lamp", -14, 11, 0.7);
-    scatter("ore", 14, null, 6, 1.5); scatter("copper", 8, null, 6, 1.5); scatter("coal", 9, null, 5, 1.5); scatter("rock", 11, null, 5, 1.4);
-    scatter("tree", 5, (x, z) => Math.hypot(x, z) > 13, 5, 3); scatter("pebble", 14); scatter("stick", 7); scatter("grass", 8); scatter("bush", 4);
-    // Last, so that everything else keeps its number.
-    if (s.folk.smelter) scatter("titan", 3, null, 9, 1.8);
-    for (const [k, x, z] of [["walker", -8, 6], ["runner", -2, -4], ["heavy", 5, 2], ["spitter", 9, 6], ["runner", 13, -4], ["heavy", -10, -13], ["walker", 3, -13], ["walker", 16, 14], ["wolf", -16, -8], ["wolf", -14, -9.5]]) foe(k, x, z);
   } else {
     spots.push([0, 18]);
     patches.push([0, 4, 19], [0, -10, 16], [13, 8, 9], [-13, 8, 9]);
     for (const [x, z, r] of [[-8, 10, 0], [-8, 3.6, 0], [-12, 8, 0], [8, 10, 0], [12, 4.5, 0], [8, 0, Math.PI / 2], [-13, -5, 0], [13.7, -13.6, 0], [-6, -4.5, Math.PI / 2]]) add("container", x, z, r);
     for (let i = -9; i < 10; i++) if (Math.abs(i) > 1) add("fence", i * 2, -18.5);
+    // The booth of the guards: always locked, and sometimes somebody is in it.
+    add("booth", ...BOOTH);
     for (const [x, z, r] of [[-3, 13, 0.7], [4, 4, -0.8], [-4, -9, 2.4], [6, -12, 0.75]]) {
       const o = add("lamp", x, z, r), l = new T.PointLight(0xffc27a, 30, 12, 1.7);
       l.position.set(x + Math.sin(r) * 0.95, 4.2, z + Math.cos(r) * 0.95);
@@ -450,7 +438,7 @@ export function createWorld(scene, s, arrive) {
   if (at) add("wreck", at.x, at.z, at.rot, { r: 0.7, fill: w, empty: !!w.got, name: WRECK[w.cart] });
   if (zone === 3) { const fill = { got: !lies(s, "gastank") }; add("oldmoto", ...scraps[0], 0.9, { piece: "gastank", fill, empty: fill.got, name: "Разбитый мотоцикл" }); }
   // What the car needs lies there until he has it, and so long somebody stands around it.
-  for (const q of HEAPS) if (q.zone === zone) {
+  for (const q of HEAPS) if (q.zone === zone && !wild) {
     const fill = { got: !lies(s, q.piece) };
     add(q.t, ...q.at, q.rot, { piece: q.piece, fill, empty: fill.got, name: ITEMS[q.piece].name });
     if (!fill.got) for (const [k, x, z] of q.guard) foe(k, q.at[0] + x, q.at[1] + z, { guard: true });
@@ -458,6 +446,8 @@ export function createWorld(scene, s, arrive) {
   plan.length = 0;
   // To the wood and the quarry he walks: what he rides comes along only when he has been further out on the same outing.
   if (zone && !place) { const ride = s.cycle?.out && waiting(s); if (ride && ride.t !== "truck") add(ride.t, spots[0][0] + 1.6, spots[0][1] + 0.4, 0.6, { built: ride, store: ride, name: BUILDS[ride.t].name }); }
+  // Doors somebody knocks at from inside, and who or what is behind them.
+  const taps = furnish({ s, zone, place, root, objects, spawns, add, start: spots[0], edge });
   const wind = { value: 0 }, land = place ? null : ground(root, zone, mood, patches, wind, edge), thin = mist(place?.root || root, edge, scene.fog?.color || new T.Color(mood.fog), wind);
   // Around a settlement stands a fence. Nobody ever touches it: it stands beyond the line where the map begins.
   let fence = !zone && s.town ? palisade(root, edge) : null;
@@ -520,7 +510,7 @@ export function createWorld(scene, s, arrive) {
     return !A.size || !B.size || [...A].some((n) => B.has(n));
   }
   // First barrier on the straight line between two points. Shots pass windows and slits.
-  const TALL = ["container", "truck", "pickup", "ruin", "well", "garage", "carbay", "cab", ...Object.keys(BIG)];
+  const TALL = ["container", ...Object.keys(CABINS), "truck", "pickup", "ruin", "well", "garage", "carbay", "cab", ...Object.keys(BIG)];
   const AFAR = { t: "storey" };
   function between(a, b, shot) {
     const floor = a.l || 0;
@@ -572,8 +562,19 @@ export function createWorld(scene, s, arrive) {
   place?.onchange((x, z, l) => routes[l]?.forget({ x, z }));
   // The end of a flight of stairs that belongs to a storey, and the other one.
   const ends = (f, l) => { const low = { x: f.x0 - f.dx * 0.35, z: f.z0 - f.dz * 0.35, l: f.a }, top = { x: f.x1 + f.dx * 0.35, z: f.z1 + f.dz * 0.35, l: f.b }; return l === f.a ? [low, top] : [top, low]; };
+  // The nearest flight of stairs that leads towards another storey, with its near and its far end.
+  function flight(from, to) {
+    const l = from.l || 0, next = l + Math.sign((to.l || 0) - l), all = place.stairs.filter((f) => (f.a === l && f.b === next) || (f.b === l && f.a === next)).map((f) => ends(f, l)), cost = ([near, far]) => Math.hypot(near.x - from.x, near.z - from.z) + Math.hypot(far.x - to.x, far.z - to.z);
+    return all.sort((a, b) => cost(a) - cost(b))[0] || null;
+  }
+  const lead = (from, to) => (place && to.l !== undefined && (from.l || 0) !== (to.l || 0) ? { ...(flight(from, to)?.[0] || to), l: from.l || 0, high: 1.5 } : to);
   function wayIn(from, to, who) {
     const l = from.l || 0, stair = place.stairAt(to.x, to.z, l);
+    // Somebody is on another storey: to the stairs, and over them.
+    if (to.l !== undefined && to.l !== l) {
+      const q = flight(from, to), on = place.stairAt(from.x, from.z, l);
+      return !q ? [] : on && on.along(q[1].x - (q[1].x - q[0].x) * 0.2, q[1].z - (q[1].z - q[0].z) * 0.2) !== null ? [q[1]] : [...route(l).path(from, q[0], who), ...q];
+    }
     // A step onto the stairs means to go all the way.
     if (stair && !place.stairAt(from.x, from.z, l)) { const [near, far] = ends(stair, l); return [...route(l).path(from, near, who), near, far]; }
     return route(l).path(from, to, who);
@@ -617,7 +618,7 @@ export function createWorld(scene, s, arrive) {
     cars, roll,
     // The ways around a car are looked at again, where it was and where it is.
     parked(...at) { grids = {}; for (const p of at) routes[p.l || 0]?.forget(p, 3.4); },
-    house, root, objects, walls, spawns, mood, wind, lodge, blocked, meets, between, joined, openings, outside: () => Math.max(...areas().sizes), set, mend, path: place ? (from, to, limit, who = "hero") => wayIn(from, to, who) : path, chase, ends, centre, add, free, start: spots[0], get edge() { return edge; }, place, get fence() { return fence; },
+    house, root, objects, walls, spawns, mood, wind, lodge, blocked, taps, meets, between, joined, openings, outside: () => Math.max(...areas().sizes), set, mend, path: place ? (from, to, limit, who = "hero") => wayIn(from, to, who) : path, lead, chase, ends, centre, add, free, start: spots[0], get edge() { return edge; }, place, get fence() { return fence; },
     // The yard gets a third more room: from now on for everybody, and to be seen as far as step() says. See founding.js.
     widen() {
       const from = edge;

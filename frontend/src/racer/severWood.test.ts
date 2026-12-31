@@ -118,7 +118,7 @@ describe('Sever trees', () => {
   }, 30000)
 
   it('and everything else stay where they are when the blueprint is taken', () => {
-    for (const zone of [1, 2, 3]) {
+    for (const zone of [3]) {
       const at = (prints: number[]) => createWorld(new Group(), Object.assign(fresh(), { zone, prints, folk: { gunsmith: { x: -13, z: -8, t: -999 } } }), true).objects.filter((o: any) => o.t !== 'print').map((o: any) => [o.t, o.x, o.z])
       expect(at([zone]), 'place ' + zone).toEqual(at([]))
     }

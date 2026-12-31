@@ -1,0 +1,163 @@
+// What has happened in a wood or a mine: an aeroplane has come down, a train has left its rails, somebody has pitched tents there.
+// It is there for a few trips and then it is gone. Half of it he hears of on the radio at home, see radio.js, and finds it marked
+// on the map. The other half he runs into. Rules and words without a screen; what it looks like is drawn by eventprops.js.
+import { SPOTS, spotOf } from "./atlas.js";
+import { chance, learn, title } from "./prints.js";
+
+// How far out a place lies: 1 his feet get him there, 2 the bicycle, 3 the motorcycle. Everything here grows with it.
+export const ringOf = (zone) => ({ 1: 1, 2: 1, 9: 2, 10: 2, 11: 3 })[zone] || 1;
+const wood = (zone) => ![2, 10].includes(zone);
+// name, icon, hint: what stands on the map, see icons.js. zones: where it can happen, often: how likely there. line: what the
+// voice on the radio says, one of them, % is the direction as he sees it from home. spy: what the hero says when he sees it.
+// ground: the ground it needs, else any will do. worth: how good its best box is when it comes to blueprints, see prints.js.
+// guard: who keeps watch over it, by ring.
+export const KINDS = {
+  moto: {
+    name: "Разбитый мотоцикл", icon: "moto", hint: "Кто-то разбился на мотоцикле", often: { 1: 3, 2: 1.5, 9: 2, 11: 1 }, worth: 0,
+    line: ["Мотоциклист не доехал. Искать % от вас.", "Слышали рёв, потом удар. Это % от вас."],
+    spy: ["Мотоцикл. Влетел прямо в дерево.", "Не вписался. А рюкзак ещё на нём."],
+    guard: { 1: ["walker", "walker"], 2: ["runner", "farmer", "leaper"], 3: ["leaper", "leaper", "citizen"] },
+  },
+  camp: {
+    name: "Лагерь выживших", icon: "camp", hint: "Здесь ставили палатки", often: { 1: 3, 2: 1.5, 9: 3, 10: 1, 11: 1 }, worth: 1,
+    line: ["Нас шестеро, палатки % от старого дома. Приём!", "Лагерь % от вас замолчал ещё вчера."],
+    spy: ["Палатки. Костёр ещё дымит. Эй, кто живой?", "Тут жили люди. Где же они?"],
+    guard: { 1: ["walker", "walker", "runner", "walker"], 2: ["citizen", "citizen", "runner", "citizen"], 3: ["citizen", "citizen", "screamer", "citizen", "leaper"] },
+  },
+  plane: {
+    name: "Упавший самолёт", icon: "plane", hint: "Борт упал, виден дым", often: { 1: 1.6, 9: 2.4, 11: 3 }, worth: 2, ground: () => "swath",
+    line: ["Борт упал % от вас. Дым виден с дороги.", "Теряем высоту, садимся на лес % от посёлка!"],
+    spy: ["Самолёт! Вон какую просеку прорубил.", "Крыло. Настоящий самолёт. И ещё горит."],
+    guard: { 1: ["walker", "walker", "runner", "walker", "heavy"], 2: ["citizen", "citizen", "runner", "citizen", "heavy"], 3: ["soldier", "citizen", "leaper", "soldier", "citizen", "screamer"] },
+  },
+  train: {
+    name: "Поезд сошёл с рельсов", icon: "train", hint: "Товарный состав на боку", often: { 1: 1.2, 2: 2.4, 9: 1.4, 10: 2.4 }, worth: 1, ground: (zone) => (wood(zone) ? "railway" : "siding"),
+    line: ["Товарный сошёл с рельсов % от вас. Вагоны целы.", "Грохот был % от вас. Похоже, состав."],
+    spy: ["Целый состав на боку. Вот это грохнуло.", "Тепловоз. А за ним вагоны, и не все пустые."],
+    guard: { 1: ["walker", "heavy", "walker", "runner"], 2: ["heavy", "walker", "citizen", "spitter", "heavy"], 3: ["heavy", "soldier", "citizen", "leaper"] },
+  },
+  convoy: {
+    name: "Брошенная колонна", icon: "convoy", hint: "Военные не вышли на связь", often: { 9: 2, 10: 2, 11: 3 }, worth: 2, ground: (zone) => (wood(zone) ? "road" : "canyon"),
+    line: ["Колонна молчит вторые сутки. Последняя точка % от вас.", "Гранит, Гранит, ответьте! Они где-то % от вас."],
+    spy: ["Военные. Оба грузовика брошены.", "Мешки с песком, гильзы. Кого они тут ждали?"],
+    // The last ones of them lie there and stand up when he comes near.
+    guard: { 1: ["walker", "walker"], 2: ["walker", "citizen", "runner"], 3: ["citizen", "leaper", "heavy"] }, dead: { 1: 1, 2: 2, 3: 4 },
+  },
+  trailer: {
+    name: "Трейлер в лесу", icon: "trailer", hint: "Прицеп с закрытой дверью", often: { 1: 2, 2: 2, 9: 3, 10: 2, 11: 1 }, worth: 0,
+    line: ["Прицеп стоит % от вас. Дверь закрыта изнутри.", "Кто-то стучал в прицепе % от вас. Мы не открыли."],
+    spy: ["Трейлер. Дверь закрыта. Странно.", "Кто-то неплохо устроился. Шезлонг, жаровня."],
+    guard: { 1: ["walker", "walker"], 2: ["farmer", "heavy"], 3: ["leaper", "citizen", "leaper"] },
+  },
+  den: {
+    name: "Волчье логово", icon: "den", hint: "Волки натаскали костей", often: { 1: 1, 9: 2, 11: 2 }, worth: 0,
+    line: ["Стая ушла % от вас и там залегла. Не суйтесь.", "Волки утащили рюкзак % от вас. Прямо в нору."],
+    spy: ["Кости. Много костей. Это логово.", "Волчица. И она меня уже видит."],
+    guard: { 1: ["wolf"], 2: ["wolf", "wolf"], 3: ["wolf", "wolf", "wolf"] },
+  },
+};
+for (const k of Object.values(KINDS)) k.zones = Object.keys(k.often).map(Number);
+
+// ---------- whether something has happened ----------
+// A place nobody has told him about. About every second trip there is something, but never on his first one, never the same
+// twice in a row, and whoever has had bad luck three times gets one for certain. What he has heard of is somewhere else.
+export const LUCK = 0.38, PATIENCE = 3;
+export function happens(s, zone, old, dice = Math.random) {
+  if (!old?.trips) return null;
+  const chance = (old.dry || 0) >= PATIENCE ? 1 : LUCK, fits = (n) => Object.entries(KINDS).filter(([k, v]) => v.often[zone] && !(old.past || []).slice(-n).includes(k) && !(s.signs || []).some((q) => q.kind === k)), two = fits(2), list = two.length ? two : fits(1);
+  if (dice() >= chance || !list.length) return null;
+  let v = dice() * list.reduce((a, [, k]) => a + k.often[zone], 0);
+  return (list.find(([, k]) => (v -= k.often[zone]) < 0) || list[0])[0];
+}
+
+// ---------- the marks on the map ----------
+// s.signs: [{ spot, kind, left, told, seen, seed }]. left: for so many trips it is still there. told: the radio said so, seen: he
+// has stood before it. seed: which wood it is, as soon as he has been there: until it is gone he comes back into the same one.
+export const MOST = 2, STAY = [2, 3], AGAIN = 2;
+export const signsOn = (s, spot) => (s.signs || []).filter((q) => q.spot === spot && q.left > 0);
+// He comes to a place: time goes by for all of them. spot: null at home, there it stands still. Returns what waits for him here.
+export function arriving(s, spot) {
+  const list = (s.signs || []).filter((q) => q.left > 0), here = spot && list.find((q) => q.spot === spot);
+  if (spot) for (const q of list) q.left--;
+  // The one he has come for is there for this trip, also when it is the last one.
+  s.signs = list.filter((q) => q.left > 0 || q === here);
+  return here || null;
+}
+// He has found something nobody has told him about: from now on it is marked as well, or he would never find his way back.
+export function find(s) {
+  const w = s.wild, signs = (s.signs ??= []);
+  if (!w?.event) return null;
+  w.seen = 1;
+  const old = signs.find((q) => q.seed === w.seed);
+  if (old) { old.seen = 1; return old; }
+  if (signs.length >= MOST) signs.splice(signs.findIndex((q) => q.seen) < 0 ? 0 : signs.findIndex((q) => q.seen), 1);
+  const sign = { spot: w.spot, kind: w.event, left: AGAIN, told: 0, seen: 1, seed: w.seed, ground: w.ground, sky: w.sky };
+  signs.push(sign);
+  return sign;
+}
+// There is nothing left for him there.
+export function finish(s) { const w = s.wild; s.signs = (s.signs || []).filter((q) => q.seed !== w?.seed || !w); }
+// The radio tells of something. can: whether he could get to this place of the map now. Better things happen farther out, so
+// the farthest places he can get to come up a little more often. Returns the new mark, or nothing.
+export function announce(s, can, dice = Math.random) {
+  const signs = (s.signs ??= []);
+  if (signs.length >= MOST) return null;
+  const free = SPOTS.filter((p) => can(p.zone) && !signs.some((q) => q.spot === p.id) && p.id !== s.wild?.spot), list = [];
+  for (const p of free) for (const [k, v] of Object.entries(KINDS)) if (v.often[p.zone] && k !== s.wild?.past?.at(-1) && !signs.some((q) => q.kind === k)) list.push([p.id, k, v.often[p.zone] * (0.7 + ringOf(p.zone) * 0.3)]);
+  if (!list.length) return null;
+  let v = dice() * list.reduce((a, q) => a + q[2], 0);
+  const [spot, kind] = list.find((q) => (v -= q[2]) < 0) || list[0], sign = { spot, kind, left: STAY[Math.floor(dice() * STAY.length)], told: 1 };
+  signs.push(sign);
+  return sign;
+}
+
+// ---------- words ----------
+// Where it lies when one looks from the house: the map has north at its top.
+export function whither(spot) {
+  const [x, z] = spotOf(spot)?.at || [0, -1];
+  return Math.abs(x) > Math.abs(z) ? (x < 0 ? "к западу" : "к востоку") : z < 0 ? "к северу" : "к югу";
+}
+export const voice = (sign, n = 0) => { const l = KINDS[sign.kind].line; return l[n % l.length].replace("%", whither(sign.spot)); };
+export const spy = (kind, n = 0) => { const l = KINDS[kind].spy; return l[n % l.length]; };
+// "ещё 2 вылазки", for the map.
+export const leftOf = ({ left }) => (left > 1 ? "ещё " + left + " вылазки" : left === 1 ? "ещё 1 вылазка" : "последний раз");
+
+// ---------- a blueprint ----------
+// He has opened the best box of it for the first time. worth: see KINDS. Returns the weapon he can build from now on, or nothing.
+export function prize(g, worth, dice) {
+  const k = chance(g.s, g.s.zone, worth, dice);
+  if (!k || !learn(g.s, k)) return null;
+  g.play("level");
+  g.gainXp(40);
+  g.banner("Теперь вы умеете это собирать", title(k));
+  g.save();
+  return k;
+}
+
+// ---------- in the wood ----------
+// What goes on around the thing itself while he is there: he sees it, those who lie there stand up, and when everything is taken
+// it has done its time. stage: { kind, x, z, r } from the drawing.
+export function createHappening(g) {
+  const { s } = g;
+  let stage = null, told = 0, look = 0;
+  const far = (o) => Math.hypot(o.x - s.x, o.z - s.z);
+  return {
+    enter() { stage = g.world.place?.W.stage || null; told = s.wild?.seen ? 1 : 0; look = 0; },
+    // The mark on the small map: from 25 m on, or from the start when the radio has told him.
+    mark: () => (stage && (s.wild?.told || s.wild?.seen || far(stage) < 25 + stage.r) ? stage : null),
+    get stage() { return stage; },
+    tick(dt) {
+      if (!stage || (look -= dt) > 0) return;
+      look = 0.2;
+      if (!told && far(stage) < stage.r + 6.5 && !g.busy()) { told = 1; find(s); g.speak(spy(stage.kind, s.wild.seed)); g.save(); }
+      // One after the other, and only those he has come near to.
+      for (const f of g.foes) if (f.dormant && Math.hypot(f.x - s.x, f.z - s.z) < 4.6) { f.dormant = false; f.rise = 0.6 - Math.random() * 1.4; }
+    },
+    // He goes away. Has he taken everything that is worth it?
+    leave() {
+      const boxes = g.world?.place?.finds.filter((f) => f.o.prize) || [];
+      if (stage && s.wild?.event && boxes.length && boxes.every((f) => f.empty)) finish(s);
+      stage = null;
+    },
+  };
+}
