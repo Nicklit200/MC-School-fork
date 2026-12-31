@@ -57,6 +57,9 @@ export const lacks = (s, k) => missing(s, KIT[k].cost).sort(([a, n], [b, m]) => 
 const MAKES = { furnace: "плавят в печи", saw: "пилят на столярном столе", smithy: "куют в кузнице" };
 export const whence = (k) => FROM[k] || (RECIPES[k] ? MAKES[RECIPES[k].at] || (RECIPES[k].at ? "делают на верстаке" : "делают руками") : "ящики и старые машины");
 
+// What a thing is good for on the motorcycle once that stands: [{ id, name, n }], for its page. Those that hang there already want nothing more.
+export const usesOf = (part, s = null) => KITS.filter((k) => KIT[k].cost[part] && !(s && hung(s, k))).map((k) => ({ id: k, name: KIT[k].name, n: KIT[k].cost[part] }));
+
 // ---------- older games ----------
 // Whatever a game says about it, only what makes sense is used: and the motorcycle of an older one gets its bigger bags.
 export function fitted(s) {

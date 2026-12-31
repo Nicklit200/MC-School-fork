@@ -185,8 +185,8 @@ function dressed(how, k) {
   if (how === "tone") { const p = PAINTS[k]; return { ...o, hex: p.hex, ink: p.ink }; }
   return { ...o, kit: { ...o.kit, ...(k === "rack" ? { rack: true, lamps: true } : k === "turbo" ? { pipes: true } : { [k]: true }) } };
 }
-// Its pictures are taken anew as soon as something has been done to it.
-const repose = () => { for (const k of Object.keys(iconCache)) if (/^(grom$|with-|tone-|moto$|ride)/.test(k)) delete iconCache[k]; };
+// Its pictures are taken anew as soon as something has been done to it, and that of the motorcycle as well.
+const repose = () => { for (const k of Object.keys(iconCache)) if (/^(grom$|with-|tone-|moto$)/.test(k)) delete iconCache[k]; };
 // What he makes at the table is shown as it lies there when it is ready, a little tilted: tools across the picture, clothes from
 // the front, whatever something is in from above.
 const POSE = { roll: [0.3, -0.35, 0.62], sway: [0.1, -0.28, 0], turn: [-0.92, 0, 0.12] }, onTable = (k) => (KITS[k] && !SHEET.includes(k) ? KITS[k] : null);
@@ -197,8 +197,7 @@ function icon(k) {
   if (views[k] && !ITEMS[k]) return views[k]();
   // The car in the window is the one that stands in the yard, with everything that has been done to it. "with-ram", "tone-2": the
   // same with what he could hang on it, or in another colour.
-  // His motorcycle with all that hangs on it, and "ride-ram": with one thing more, see outfit.js.
-  const [how, one] = k.split("-"), ride = how === "ride", auto = k === "grom" || how === "with" || how === "tone", own = k === "grom" && cars?.grom?.model, holder = new T.Group(), kit = onTable(k), m = own ? twin(own) : auto && k !== "grom" ? car(dressed(how, one)) : (ride || k === "moto" ? ridden({ ...gear.kitOf(s), ...(one ? { [one]: 1 } : {}) }, ride) : kit ? arm(k) : item(k)).mesh(holder);
+  const [how, one] = k.split("-"), auto = k === "grom" || how === "with" || how === "tone", own = k === "grom" && cars?.grom?.model, holder = new T.Group(), kit = onTable(k), m = own ? twin(own) : auto && k !== "grom" ? car(dressed(how, one)) : (k === "moto" ? ridden(gear.kitOf(s)) : kit ? arm(k) : item(k)).mesh(holder);
   if (auto && !m.parent) { m.position.set(0, 0, 0); m.scale.setScalar(1); holder.add(m); }
   if (k === "bat" || k === "machete") m.rotation.set(0, 0.9, 0);
   holder.rotation.set(0.42, ["box", "smallbox", "chest", "crate", "plank", "birchplank", "oakplank", "mapleplank", "wardrobe", "cloth", "furnace", "saw", "gunbench", "loop", "gate", "siren"].includes(k) ? -0.6 : ["bat", "machete", "hide", "jeans", "jacket", "water"].includes(k) ? 0 : 0.5, -(TILT[k] ?? 0), "XYZ");
@@ -212,12 +211,11 @@ function icon(k) {
   lie(k, holder, m);
   if (kit) { m.setRotationFromMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(1, 0, 0), new T.Vector3(0, -1, 0))); m.position.set(0, 0, 0); holder.position.set(0, 0, 0); holder.rotation.set(...POSE[kit.show]); }
   // The car in its best light, on a picture of its own shape.
-  const [w, h] = auto || ride ? [440, 260] : [160, 160];
-  if (ride) holder.rotation.set(0.3, 0, 0);
+  const [w, h] = auto ? [440, 260] : [160, 160];
   if (auto) { m.rotation.set(0, -0.86, 0); holder.rotation.set(0.4, 0, 0); }
   const bounds = new T.Box3().setFromObject(holder, true), size = bounds.getSize(new T.Vector3()), mid = bounds.getCenter(new T.Vector3()), c = document.createElement("canvas");
   shoot(holder, c, w, h, () => {
-    studioCam.position.set(mid.x, mid.y, mid.z + size.z / 2 * (auto || ride ? 0.4 : 1) + (Math.max((size.x * h) / w, size.y) * 0.56) / Math.tan(0.21));
+    studioCam.position.set(mid.x, mid.y, mid.z + size.z / 2 * (auto ? 0.4 : 1) + (Math.max((size.x * h) / w, size.y) * 0.56) / Math.tan(0.21));
     studioCam.lookAt(mid);
   });
   // Its body belongs to the one in the yard.

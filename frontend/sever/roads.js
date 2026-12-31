@@ -502,7 +502,7 @@ function fall(run, out, f, feel) {
 function ram(run, out, f, feel) {
   const { kit, boost } = run.trim, huge = f.look === "heavy", hot = boost > 0, big = huge && !kit.ram && !hot, n = run.tour || hot ? 0 : Math.max(1, Math.round((huge ? feel.shove : feel.ram) * (feel.hurt || 1) * (1 - run.armor / 200)));
   f.flung = Math.sign(f.x - run.x) || f.side;
-  if (!big) { drop(run, f); run.rammed++; if (huge || hot) Object.assign(f, { over: 0, high: huge ? 1.15 : 0.9, speed: run.pace * 0.8 }); }
+  if (!big) { drop(run, f); run.rammed++; if (huge || hot) Object.assign(f, { over: 0, high: huge ? 1.3 : 0.9, speed: huge ? 1.28 : run.pace }); }
   // Whoever gets up again right now is not thrown twice.
   if (run.mercy > 0) { say(run, out, "ram", f); return false; }
   if (big) { fall(run, out, f, feel); return true; }
