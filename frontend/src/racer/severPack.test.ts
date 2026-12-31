@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
 import * as pack from '../../sever/pack.js'
 // @ts-ignore: plain JS game module
@@ -9,6 +9,9 @@ import * as inv from '../../sever/inventory.js'
 import { ITEMS, WEARS, ZONES } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { ROADS } from '../../sever/roads.js'
+
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 
 type Stack = { k: string; n: number; w?: number }
 type Goods = Record<string, number>

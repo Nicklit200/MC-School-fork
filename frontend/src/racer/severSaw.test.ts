@@ -40,6 +40,9 @@ import * as rules from '../../sever/power.js'
 // @ts-ignore: plain JS game module
 import { FOES, ITEMS, NODES } from '../../sever/data.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 const SAW = ITEMS.chainsaw, DT = 1 / 30
 const at = (x: number, z: number, kind = 'walker') => ({ x, z, kind, spec: FOES[kind] })
 

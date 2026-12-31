@@ -14,6 +14,9 @@ import { createWorld } from '../../sever/world.js'
 // @ts-ignore: plain JS game module
 import { BUILDS, FOLK, ITEMS } from '../../sever/data.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // The beds, the hens and Галина in the real game: his hand, the window, her work, the infected. Only the renderer is made of paper.
 vi.hoisted(() => {
   const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }

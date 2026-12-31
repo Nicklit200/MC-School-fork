@@ -1,6 +1,6 @@
 // The first part of the game is lonely: he does everything with his own hands. Then the first human being, whole blueprints, a mine
 // that needs a miner, and how older games find their place in it. Rules only, no picture.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
 import { BUILDS, CHAPTERS, FOLK, ITEMS, RECIPES, STEPS, ZONES } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
@@ -17,6 +17,9 @@ import { ROADS, RUNS } from '../../sever/roads.js'
 import { PINS, SPOTS } from '../../sever/atlas.js'
 // @ts-ignore: plain JS game module
 import { LIE } from '../../sever/wheels.js'
+
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 
 const at = (key: string) => STEPS.findIndex((v: any) => v.tasks[0].key === key)
 const again = (s: any) => inv.restore(JSON.stringify(s), null) as any

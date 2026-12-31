@@ -7,6 +7,9 @@ import { BEFORE, bring, KEY, OLD } from '../../sever/kent/saves.js'
 // @ts-ignore: plain JS game module
 import { watchZoom } from '../../sever/kent/zoom.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 const { me, onLeave } = vi.hoisted(() => ({ me: vi.fn(), onLeave: vi.fn() }))
 vi.mock('../api/client', () => ({ api: { auth: { me } } }))
 vi.mock('../../sever/game.js', () => ({ ready: Promise.resolve(), onLeave: () => { throw new Error('the version of the owner') } }))

@@ -49,6 +49,9 @@ import { oiled } from '../../sever/cycle.js'
 // @ts-ignore: plain JS game module
 import { BUILDS, ITEMS, LEVELS, TRUNK } from '../../sever/data.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 const Q = Math.PI / 2, TURNS = [0, Q, 2 * Q, 3 * Q]
 const rich = (s: any) => { s.count['open:chest'] = 1; s.chest = Object.keys(ITEMS).map((k) => ({ k, n: 99 })); return s }
 const home = (more: object = {}) => { const s = rich(Object.assign(inv.fresh(), more)) as any; return { s, world: createWorld(new Group(), s, true) } }

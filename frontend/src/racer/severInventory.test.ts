@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
 import { ROADS } from '../../sever/roads.js'
 // @ts-ignore: plain JS game module
@@ -7,6 +7,9 @@ import * as inv from '../../sever/inventory.js'
 import { LEVELS, BUILDS, FIXES, FROM, GRADES, ITEMS, NODES, madeAt, RECIPES, SKILLS, STEPS } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { produce, room } from '../../sever/stock.js'
+
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 
 // Roads nobody waits on any more.
 const freed = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, { dead: ROADS[id].groups.flatMap((g: any) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1))) }]))

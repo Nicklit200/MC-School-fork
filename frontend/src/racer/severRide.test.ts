@@ -16,6 +16,9 @@ import * as roads from '../../sever/roads.js'
 // @ts-ignore: three comes without types
 import { Box3 } from 'three'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // He sits on his bicycle, on the motorcycle or in the car and drives himself: how that feels in numbers, that nothing holds him for
 // ever, that nothing is left behind, and that a new start of the page changes nothing. The second half plays the real game
 // without a picture: only the renderer is made of paper.

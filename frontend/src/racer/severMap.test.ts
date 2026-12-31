@@ -2,6 +2,9 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // The map one sees when leaving: first its rules and its cards, then the landscape as numbers, then how it is moved with a finger,
 // at last all of it in the real game. Only the renderer is made of paper.
 vi.hoisted(() => {

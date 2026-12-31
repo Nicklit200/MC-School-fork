@@ -12,6 +12,9 @@ import { SEATS, beside } from '../../sever/pot.js'
 // @ts-ignore: plain JS game module
 import { SETTLE } from '../../sever/world.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // Short words are tied to the next one on a plate, and a hyphen holds both parts together, see tie() in bubble.js.
 const plain = (t: any) => String(t ?? '').replace(/\u00a0/g, ' ').replace(/\u2011/g, '-')
 

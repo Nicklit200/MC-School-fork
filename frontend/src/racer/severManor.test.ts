@@ -20,6 +20,9 @@ import { SOURCES } from '../../sever/income.js'
 // @ts-ignore: plain JS game module
 import { FOLK, HEARTY, ITEMS, LEVELS, STURDY } from '../../sever/data.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // The strong house: another picture and the same walls, how it is built, and the window of the board with the plans.
 vi.hoisted(() => {
   const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }

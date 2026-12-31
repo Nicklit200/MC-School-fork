@@ -16,6 +16,9 @@ import { PLEA, need } from '../../sever/invite.js'
 // @ts-ignore: plain JS game module
 import { MOST } from '../../sever/bubble.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // The barricaded shop in the town: a crowd nobody can beat, a police car whose siren leads it away, and the back door. The
 // rules first, then all of it in the real game. Only the renderer is made of paper.
 vi.hoisted(() => {

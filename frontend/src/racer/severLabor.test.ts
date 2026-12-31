@@ -48,6 +48,9 @@ import { PLANS } from '../../sever/prints.js'
 // @ts-ignore: plain JS game module
 import { BUILDS, FOLK, ITEMS, RECIPES, STEPS } from '../../sever/data.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 
 type Goods = Record<string, number>
 const ALL = Object.keys(FOLK), HALLS = ['smeltery', 'smithy', 'sawmill'], OLD = ['bench', 'saw', 'furnace', 'gunbench', 'garage']

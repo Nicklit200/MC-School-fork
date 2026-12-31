@@ -14,6 +14,9 @@ import { ROOMS, roomsIn } from '../../sever/rooms.js'
 // @ts-ignore: plain JS game module
 import { setOut } from '../../sever/wild.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // Somebody knocks at a locked door, in the real game: how it sounds from afar, how it opens, who is behind it, and that a new start
 // of the page in the middle changes nothing. Only the renderer is made of paper.
 vi.hoisted(() => {

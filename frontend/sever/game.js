@@ -2122,7 +2122,9 @@ press("auto", () => { setAuto(!auto); play("click"); });
 press("quick", heal);
 press("saw", () => power.swap());
 press("fire", () => { firing = true; fire(); }, () => (firing = false));
-const openBuild = () => (s.zone ? fail("Строить можно только на базе") : panel.open("craft", { tab: "build", recipe: aim.button === "build" ? aim.k : "wall" })), OPEN = { pack: () => panel.open("bag"), craft: () => panel.open("craft", aim.button === "craft" ? { tab: "items", recipe: aim.k } : { tab: "items" }), journal: () => panel.open("journal"), skills: () => panel.open("skills") };
+// What the task wants out of his hands: the window opens there, also as long as something for it is missing.
+const asked = () => current(s)?.tasks.filter((t) => progress(s, t) < t.n && t.key.startsWith("craft:")).map((t) => t.key.slice(6)).find((k) => madeAt(k) === "items");
+const openBuild = () => (s.zone ? fail("Строить можно только на базе") : panel.open("craft", { tab: "build", recipe: aim.button === "build" ? aim.k : "wall" })), OPEN = { pack: () => panel.open("bag"), craft: () => panel.open("craft", aim.button === "craft" ? { tab: "items", recipe: aim.k } : { tab: "items", ...(asked() ? { recipe: asked() } : {}) }), journal: () => panel.open("journal"), skills: () => panel.open("skills") };
 $("dock").innerHTML = [["skills", "Навыки"], ["journal", "Журнал"], ["craft", "Крафт"], ["pack", "Рюкзак"]].map(([k, t]) => '<button data-k="' + k + '" aria-label="' + t + '">' + glyph(k) + "</button>").join("");
 $("dock").onclick = (e) => OPEN[e.target.closest("[data-k]")?.dataset.k]?.();
 // With two task lists a tap picks the one to follow, otherwise it opens the journal.

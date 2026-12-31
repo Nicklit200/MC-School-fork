@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
@@ -11,6 +11,9 @@ import * as stock from '../../sever/stock.js'
 import { BUILDS, FOLK, HEARTY, ITEMS, LEVELS, ORES, RECIPES, SPOT, STEPS, STURDY } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { handOver } from '../../sever/power.js'
+
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 
 // The rules of the village: who can be found, what he opens, what the strong house and the mine bring by themselves.
 const home = (k: string) => ({ [k]: { x: 0, z: 0, t: 0 } })

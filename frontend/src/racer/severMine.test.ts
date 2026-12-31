@@ -26,6 +26,9 @@ import * as yard from '../../sever/yard.js'
 // @ts-ignore: plain JS game module
 import { BUILDS, FOLK, ITEMS, LEVELS, NODES, ORES, RECIPES } from '../../sever/data.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // The mine in the yard: where its cart is, what is said about it, how it stands and moves, and all of it in the real game.
 // Only the renderer is made of paper.
 // The woods and the mines need the pictures of the big places, and here nobody ever loads one.

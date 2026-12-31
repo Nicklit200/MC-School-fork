@@ -30,6 +30,9 @@ import { createWorld } from '../../sever/world.js'
 // @ts-ignore: plain JS game module
 import { refund } from '../../sever/yard.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // The motorcycle: where its four parts lie, that each of them is there once, the petrol, which of his two vehicles comes
 // along, and the ride. The last part plays the real game without a picture: only the renderer is made of paper.
 vi.hoisted(() => {

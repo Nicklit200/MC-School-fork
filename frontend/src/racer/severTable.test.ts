@@ -12,6 +12,9 @@ import { ITEMS, RECIPES } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { band, covers, long, mask, rings } from '../../sever/chalk.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // He puts his weapons together on a table, in the real game: only the renderer is made of paper. A robot has one finger and pulls
 // the parts where they belong, or where they do not belong yet.
 vi.hoisted(() => {

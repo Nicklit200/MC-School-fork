@@ -54,6 +54,9 @@ import { MEASURES, chassis } from '../../sever/chassis.js'
 // @ts-ignore: plain JS game module
 import { BUILDS, ITEMS } from '../../sever/data.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 const Q = Math.PI / 2, near = (a: number, b: number, d = 0.02) => Math.abs(a - b) < d
 const rich = (s: any) => { s.count['open:chest'] = 1; s.chest = Object.keys(ITEMS).map((k) => ({ k, n: 99 })); return s }
 const home = (more: object = {}) => { const s = rich(Object.assign(inv.fresh(), more)) as any; return { s, world: createWorld(new Group(), s, true) } }

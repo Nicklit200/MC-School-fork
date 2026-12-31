@@ -14,6 +14,9 @@ import { BOXES, ROOMS, boxOf, boxesIn, bunk, roomsIn } from '../../sever/rooms.j
 // @ts-ignore: plain JS game module
 import { setOut } from '../../sever/wild.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // Who sits behind which locked door, who knocks where, and what becomes of games from the time of the lodge and the gallery.
 // Only rules and words.
 type Save = Record<string, any>

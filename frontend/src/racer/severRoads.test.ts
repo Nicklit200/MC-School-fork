@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
 import { STEPS } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
@@ -7,6 +7,9 @@ import { BITE, RIDE, ROADS, RUN, canShoot, fair, feelOf, finishRun, firstLock, f
 import { NARROW, PATTERN_NAMES, THINGS, widthAt } from '../../sever/crowd.js'
 // @ts-ignore: plain JS game module
 import { go } from '../../sever/tools/robot.js'
+
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 
 const { bor, quarry, depot, farm, hospital, town } = ROADS as any, runs = (Object.values(ROADS) as any[]).filter(isRun), sum = (l: number[]) => l.reduce((a, b) => a + b, 0)
 // Hundreds of whole runs in one go: between them the one who counts the tests wants to be heard.

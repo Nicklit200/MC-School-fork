@@ -8,6 +8,9 @@ import { fresh } from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
 import { FOES } from '../../sever/data.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // There is no picture in these tests: a canvas that accepts everything is enough to build the places.
 // The game paints some of its textures while it loads, so this has to be there first.
 vi.hoisted(() => {

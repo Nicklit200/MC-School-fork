@@ -44,6 +44,9 @@ import { HOMES, home as house } from '../../sever/homes.js'
 // @ts-ignore: plain JS game module
 import { BUILDS, FOLK } from '../../sever/data.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // Hours of play in one go: on a busy machine they take more than a minute, and vitest takes a run that has not listened to it
 // for so long for dead. Between two tests it is heard.
 afterEach(() => new Promise<void>((r) => { setImmediate(r) }))

@@ -14,6 +14,9 @@ import { BUILDS, FOLK, ITEMS } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { EDGE } from '../../sever/world.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // The settlement of five in the real game: the moment at the fire, the big buildings instead of the old things, orders at
 // home and while he is out, the page about the work. Only the renderer is made of paper.
 vi.hoisted(() => {

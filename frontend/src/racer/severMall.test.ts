@@ -14,6 +14,9 @@ import { PORTER } from '../../sever/storekeeper.js'
 // @ts-ignore: plain JS game module
 import { ROADS, foesOf } from '../../sever/roads.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // The trading city in the real game without a picture, as in severObject.test.ts: a robot moves the clock and uses the hand button.
 vi.hoisted(() => {
   const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }

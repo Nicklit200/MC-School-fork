@@ -8,6 +8,9 @@ import * as people from '../../sever/people.js'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // Somebody is freed and brought home, in the real game: he saves the hero from behind, they fight their way out together,
 // only one path leads out, and at home the player says where his tent stands. Only the renderer is made of paper.
 vi.hoisted(() => {

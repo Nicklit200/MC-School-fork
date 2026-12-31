@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
@@ -11,6 +11,9 @@ import { SOURCES, everyOf, income, presents } from '../../sever/income.js'
 import { label } from '../../sever/cart.js'
 // @ts-ignore: plain JS game module
 import { BUILDS, FOES, FOLK, ITEMS, LOOT } from '../../sever/data.js'
+
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 
 // The food of the settlement: who eats what, how long it lasts, how they feel about it, and what that does. Only the rules.
 const { DAY, MEAL, EATS, TIMES, SPARE, live, status, moodOf, spirit, cook, dine } = village

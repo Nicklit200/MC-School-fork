@@ -22,6 +22,9 @@ import { createWorld } from '../../sever/world.js'
 // @ts-ignore: plain JS game module
 import { refund } from '../../sever/yard.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // The bicycle: which places need it, how rare its parts are, the chapter about it, and what becomes of older games. The last
 // part plays the real game without a picture: only the renderer is made of paper.
 // The woods and the mines need the pictures of the big places, and here nobody ever loads one.

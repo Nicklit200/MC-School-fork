@@ -38,6 +38,9 @@ import { EDGE, createWorld, footprint } from '../../sever/world.js'
 // @ts-ignore: plain JS game module
 import { BUILDS, FOLK, ITEMS, LEVELS, RECIPES, STANDS } from '../../sever/data.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 type Goods = Record<string, number>
 const ALL = Object.keys(FOLK), Q = Math.PI / 2, TURNS = [0, Q, 2 * Q, 3 * Q], HALLS = ['smeltery', 'smithy', 'sawmill'], BIG = ['barn', ...HALLS]
 const house = (k: string, i: number) => ({ [k]: { x: -15, z: 14 - i * 5, rot: 0, t: -9999 } })

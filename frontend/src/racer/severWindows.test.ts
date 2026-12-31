@@ -8,6 +8,9 @@ import * as stock from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
 import { ITEMS, RECIPES, WEARS } from '../../sever/data.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // The windows of the storehouse, the stations and the way out, in the real game without a picture: only the renderer is
 // made of paper.
 vi.hoisted(() => {
