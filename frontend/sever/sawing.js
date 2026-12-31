@@ -20,6 +20,7 @@ const SWEEP = 231, TOP = 0.885, BR = 0.4, BY = 0.87, FROM = 0.405;
 const BEHIND = -0.04;
 // Where the pile grows, and where the slab goes over the edge.
 const PILE = (n) => [-0.5 + ((n * 7) % 5) * 0.006, TOP + (n + 0.5) * TH, 0.345 + ((n * 3) % 4) * 0.004, (((n * 5) % 7) - 3) * 0.007];
+const GOLD = new T.Color(1, 0.8, 0.52);
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 // The light of this place: the sun stands low and to his left, where the shed is open, and falls in through boards with gaps. They are not
@@ -29,7 +30,8 @@ function shine(k, F, g, big) {
   light.set = (u, e = 0) => {
     const r = set(u, e + az - 96), a = A + (e * P) / 180;
     light.dir.set(sin(a) * cos(L), sin(L), cos(a) * cos(L)); light.sun.position.copy(light.sun.target.position).addScaledVector(light.dir, 26);
-    light.sky.intensity *= 1.45;
+    // More gold than red, and enough light from everywhere: he plays outside as well.
+    light.sun.color.lerp(GOLD, 0.45); light.sky.intensity *= 1.5;
     return r;
   };
   k.day(k.script.from ?? 0.55);
@@ -71,9 +73,12 @@ export function sawing(k, o) {
   // ---------- what there is just now ----------
   // logs: the one that is sawn and those whose boards lie on the pile. piece: the slice before the blade, x: how much of it is through.
   const logs = [], view = F.view({ look: [0.17, 1.0], c: 0.02, far: 0.8, side: 0.01, eye: 1.5 });
-  let log = null, piece = 0, x = 0, side = 0, turn = 0.8, spin = 20, held = false, now = null, load = 0, high = 0, lean = 0, tremble = 0, given = 0, laid = 0, gild = 0, clean = 0, busy = false;
+  const at = (p) => F.at(p.x, p.y, p.z);
+  let log = null, piece = 0, x = 0, turn = 0.8, spin = 20, held = false, now = null, load = 0, high = 0, lean = 0, tremble = 0, given = 0, laid = 0, gild = 0, clean = 0;
   const flying = [];
-  const at = (p) => F.at(p.x, p.y, p.z), X = () => FROM + LEN / 2 - x * LEN, way = (a, b, c) => V().addScaledVector(F.u, a).addScaledVector(UP, b).addScaledVector(F.h, c);
+  // For the robots of the tests: what lies where just now.
+  k.saw = { logs, get log() { return log; }, get piece() { return piece; }, get x() { return x; }, get turn() { return turn; }, get laid() { return laid; }, get knots() { return knots; }, get flying() { return flying.length; }, blade: saw.mesh, at };
+  const X = () => FROM + LEN / 2 - x * LEN, way = (a, b, c) => V().addScaledVector(F.u, a).addScaledVector(UP, b).addScaledVector(F.h, c);
   // What comes out of the wood behind the teeth gives way, and more and more the less still holds it.
   const bow = (tooth, much) => (v) => { const s = tooth - v; return s > 0 ? 0.003 * min(1, s * 40) + much * s * s : 0; };
   // The log lies so that the next cut meets the blade.
@@ -81,13 +86,13 @@ export function sawing(k, o) {
     const p = V(FROM + LEN / 2 - u * LEN, TOP + L.R, z), q = roll || yaw ? EU(roll, yaw, 0) : I, t = tremble;
     if (t > 0) { p.x += t * sin(k.clock() * 171); p.y += abs(t * sin(k.clock() * 233)); }
     L.bend(i, much || u > 0.01 ? bow(BR * 0.86 - p.x, much) : null);
-    for (let j = i; j < L.n; j++) L.put(j, p, q);
+    for (let j = i; j < L.n; j++) L.put(j, p, q, j === L.gold && j > i ? V(1, 1 + 0.13 * L.uni.gold.value.y, 1) : undefined);
   }
   // His right hand holds the stick, the stick the end of the log. pull: so far it is drawn back.
   function grip(pull = 0) {
     const m = V(X() + LEN / 2 + 0.002 + pull, TOP + max(0.05, (log?.R || 0.1) * 1.05), -0.035), a = V(cos(TILT), sin(TILT), 0);
     m.x += tremble * sin(k.clock() * 171) * 1.4; m.y += tremble * sin(k.clock() * 190) * 1.4;
-    stick.position.copy(m);
+    stick.position.copy(m); stick.rotation.z = 0;
     const [p, q] = around(at(m.clone().addScaledVector(a, 0.25)), way(-a.x, -a.y, 0), k.right.elbow, 1, 0.03, 0.02);
     k.busy(k.right); k.right.stiff = 30; k.right.aim(p, q, "fist");
   }
@@ -97,14 +102,14 @@ export function sawing(k, o) {
   const paint = new T.Color(bed.userData.uni.pale.value).lerp(new T.Color(1, 0.9, 0.7), 0.35);
   jet.hue.copy(paint).multiplyScalar(0.92); jet.mesh.rotation.y = -0.32;
   let due = 0, blown = 0;
-  function spray(dt, v) {
-    blown = min(1, v * 2.1); jet.mesh.position.copy(lip()).add(V(-0.03, -0.02, 0.004));
+  function spray(dt, v, mouth = lip()) {
+    blown = min(1, v * 2.1); jet.mesh.position.copy(mouth).add(V(-0.03, -0.02, 0.004));
     given = min(1, given + v * dt * 0.1);
     for (due += dt * (60 + 760 * v) * min(1, v * 6); due > 0; due--) {
-      const low = Math.random() < 0.25, p = low ? V(BR + rnd(-0.02, 0.03), TOP + 0.012, 0.012) : lip().add(V(rnd(-0.03, 0.01), rnd(-0.01, 0.01), rnd(-0.004, 0.006))), f = 0.55 + 0.9 * min(1, v * 1.5), an = rnd(0.35, 1.25), fast = rnd(0.5, 2.1) * f, q = low ? way(rnd(0.1, 0.9) * f, rnd(0.1, 0.6), rnd(0.2, 1.1) * f) : way(cos(an) * fast, sin(an) * fast, rnd(-0.12, 0.5) * f), cloud = Math.random() < 0.09, r = at(p), hue = rnd(0.72, 1.02);
+      const low = Math.random() < 0.25, p = low ? V(BR + rnd(-0.02, 0.03), TOP + 0.012, 0.012) : mouth.clone().add(V(rnd(-0.03, 0.01), rnd(-0.01, 0.01), rnd(-0.004, 0.006))), f = 0.55 + 0.9 * min(1, v * 1.5), an = rnd(0.35, 1.25), fast = rnd(0.5, 2.1) * f, q = low ? way(rnd(0.1, 0.9) * f, rnd(0.1, 0.6), rnd(0.2, 1.1) * f) : way(cos(an) * fast, sin(an) * fast, rnd(-0.12, 0.5) * f), cloud = Math.random() < 0.09, r = at(p), hue = rnd(0.72, 1.02);
       dust.add({ x: r.x, y: r.y, z: r.z, vx: q.x, vy: q.y, vz: q.z, life: cloud ? rnd(0.5, 1.1) : rnd(0.35, 0.8), s: cloud ? 0.03 : rnd(0.0022, 0.0052), grow: cloud ? 0.16 : 0, a: cloud ? 0.085 : 0.96, r: paint.r * hue, g: paint.g * hue, b: paint.b * hue * rnd(0.8, 1), fall: cloud ? 0.5 : 5.6, drag: cloud ? 2.6 : 1.5, low: TOP + F.org.y + 0.004 });
     }
-    if (Math.random() < dt * 14 * v) k.chips(at(lip()), way(0.7, 0.4, 0.8).normalize(), 1, 0.7);
+    if (Math.random() < dt * 14 * v) k.chips(at(mouth), way(0.7, 0.4, 0.8).normalize(), 1, 0.7);
   }
 
   const smoke = (p, n = 1, f = 1) => { for (let i = 0; i < n; i++) dust.add({ x: p.x + rnd(-0.02, 0.02), y: p.y + rnd(-0.01, 0.03), z: p.z + rnd(-0.02, 0.02), vx: rnd(-0.06, 0.12), vy: rnd(0.16, 0.42) * f, vz: rnd(-0.05, 0.08), life: rnd(0.8, 1.7), s: 0.035 * f, grow: 0.17 * f, a: rnd(0.05, 0.1), r: 0.3, g: 0.28, b: 0.27, drag: 0.7 }); };
@@ -154,13 +159,13 @@ export function sawing(k, o) {
     const old = logs.splice(0); knots = o.knots || knotsOf(o.k, Math.random);
     log = new Timber(o.k, m, spare, knots.map((q) => ({ ...q, off: BEHIND })), { axle: TOP - BY, reach: BR });
     logs.push(log); g.add(log.mesh);
-    piece = 0; x = 0; turn = max(turn, 0.8); clean = 0; busy = true;
+    piece = 0; x = 0; turn = max(turn, 0.8); clean = 0; let down = false;
     const far = 0.86; k.play("craft-roll");
     yield* over(0.62, (u) => {
       const e = u < 0.8 ? 1.0 - (1 - u / 0.8) ** 1.7 : 1, s = far * (1 - e) + (u > 0.8 ? 0.012 * sin((u - 0.8) * 5 * P) : 0);
       lay(log, 0, 0, { z: -log.edges[1] + s, roll: s / log.R, yaw: 0.62 * max(0, s) });
       for (const l of old) l.mesh.position.set(-1.5 * ease(clamp(u * 1.6)), 0, 0.12 * u);
-      if (u > 0.8 && busy) { busy = false; k.play("craft-log"); k.jolt(0.75, F.h, 0.4); for (const d of [0.5, 0.75, 1]) k.puff(F.at(d, TOP + 0.01, 0.05), F.h, 1, 0.9, [0.42, 0.32, 0.22]); }
+      if (u > 0.8 && !down) { down = true; k.play("craft-log"); k.jolt(0.75, F.h, 0.4); for (const d of [0.5, 0.75, 1]) k.puff(F.at(d, TOP + 0.01, 0.05), F.h, 1, 0.9, [0.42, 0.32, 0.22]); }
       k.busy(k.right); k.right.stiff = 26; stick.visible = false;
       k.right.aim(F.at(0.98, TOP + log.R * 1.3 + 0.03, -log.edges[1] + s + log.R + 0.045), Hand.turn(way(-0.35, 0.75, -0.55), way(0.2, 0.55, 0.8)), "flat");
     });
@@ -173,22 +178,22 @@ export function sawing(k, o) {
   // The log goes with his thumb, one to one, as fast as the blade can take it. q: the cut, see rip.js. counts: does it matter how clean it is.
   function* pass(q) {
     const width = () => { const a = k.pixels(F.at(0, TOP + 0.1, 0)), b = k.pixels(F.at(0.5, TOP + 0.1, 0)); return ((b[0] - a[0]) / 0.5) * LEN; };
-    const pinch = w.pinch ? w.pinch[0] + Math.random() * (w.pinch[1] - w.pinch[0]) : 9, a = [k.W * 0.82, k.H * 0.78]; let was = 0, shut = pinch, mark = "", since = 0, wide = 0;
-    now = q; q.turn = turn; busy = false;
+    const pinch = w.pinch ? w.pinch[0] + Math.random() * (w.pinch[1] - w.pinch[0]) : 9, a = [k.W * 0.82, k.H * 0.78]; let was = 0, shut = pinch, mark = "", since = 0, wide = -1;
+    now = q; q.turn = turn;
     for (;;) {
       const dt = yield, W = width(), one = W / SWEEP;
       if (thumb.hit) was = thumb.x;
       const move = thumb.down ? ((was - thumb.x) * one) / W : 0; was = thumb.x;
       const done = feed(q, dt, move, thumb.down), near = max(...[0, 0.03, 0.06].map((v) => hardAt(w, q.knots, min(LONG, q.x + v)))) / w.hard, pace = (0.62 / w.hard ** 0.9) / (1 + 0.55 * (near - 1));
       turn = q.turn; x = q.x; high = -X();
-      // What he does to the wood stays on it, where he did it.
-      if (q.scar && q.scar !== mark) { mark = q.scar; since = high - (mark === "burnt" ? 0.1 : 0); }
-      if (mark && (q.stuck || mark !== "stuck")) log.scar(piece + 1, mark, q.stuck ? high : since, mark === "burnt" ? (q.slow > 0 ? (wide = high) : wide) : 0);
+      // What he does to the wood stays on it, where he did it: the first and the last notch, one torn place, a burn from here to there.
+      if (q.stuck) { if (mark !== "stuck") { mark = "stuck"; since = high; } log.scar(piece + 1, mark, since, high); }
+      else if (q.scar && mark !== "stuck") { if (!mark) { mark = q.scar; since = high - (mark === "burnt" ? 0.09 : 0); } if (q.slow > 0) wide = high; log.scar(piece + 1, mark, since, mark === "burnt" ? wide : since); }
       load += (clamp((q.hard - 1) * 0.55 * min(1, q.v * 5) + max(0, 0.62 - turn) * 2.6) - load) * min(1, dt * 14);
       tremble = 0.0021 * load; lean += (span(near, 1.25, 2.8) - lean) * min(1, dt * 5);
       k.stand(V().copy(view.p).lerp(view.at, 0.055 * lean), view.at, 6);
       if (load > 0.35 && Math.random() < dt * 22) k.jolt(0.1 * load, F.u, 0.3);
-      const free = 0.02 + 0.045 * x * x + 0.075 * span(x, 0.84, 1) ** 2;
+      const free = 0.03 + 0.075 * x * x + 0.09 * span(x, 0.84, 1) ** 2;
       lay(log, piece, x, { much: free + (wedge.visible ? 0.02 : 0) });
       grip(-0.006 * load);
       if (wedge.visible) wedge.position.x = X() + wedge.userData.x;
@@ -214,6 +219,8 @@ export function sawing(k, o) {
     const top = lip().y, spot = V(X() - LEN / 2 + 0.15, top + 0.052, 0.012), show = (d) => { wedge.position.set(spot.x, spot.y - 0.05 * d, spot.z); };
     yield* over(0.22, (u) => { tremble = 0.004 * (1 - u); lay(log, piece, x, { much: 0.03 * (1 - ease(u)) + 0.001 }); grip(); });
     tremble = 0; wedge.visible = true; show(0);
+    // He needs that hand: the stick lies down behind the log.
+    stick.position.set(X() + LEN / 2 + 0.03, TOP + 0.026, -0.02); stick.rotation.z = -TILT; k.play("hand-wood", 0.4);
     if (o.talk) k.line("Вбейте клин");
     const pinch = Hand.turn(way(0.85, -0.35, -0.35), way(0.1, 0.5, 0.85));
     k.busy(k.left); k.left.stiff = 24; k.left.aim(at(spot.clone().add(V(-0.085, -0.028, 0.045))), pinch, "pinch");
@@ -226,9 +233,9 @@ export function sawing(k, o) {
   // Back to the beginning, and over by the thickness of a board: the next cut waits.
   function* draws(i) {
     const L = log, a = -L.edges[i + 1], b = -(L.edges[i + 2] ?? L.edges[i + 1]);
-    piece = i + 1; busy = true;
+    piece = i + 1;
     yield* over(0.36, (u) => { const e = ease(u); x = LONG * (1 - e); lay(L, piece, x, { z: a + (b - a) * e }); grip(0.03 * sin(u * P)); });
-    x = 0; busy = false;
+    x = 0;
   }
 
   // ---------- all of it ----------
@@ -256,8 +263,9 @@ export function sawing(k, o) {
         const all = min(2 * LOT, o.left), lot = min(LOT, all), own = min(lot, o.deft ? 3 : w.own), most = own > 3 ? 1 : 0, spare = lot === LOT, t0 = k.clock(), passes = [], say = (text) => { if (!goes && o.talk) k.line(text); }; let bad = 0;
         k.stand(view.p, view.at, 7);
         if (goes) k.line(o.words());
+        log = null;
         yield* comes(lot, spare);
-        gild = spare ? 0.55 : 0; log.uni.gold.value.x = lot + 1;
+        gild = spare ? 1 : 0; log.gold = lot + 1; log.uni.gold.value.x = lot + 1;
         say("Толкайте бревно");
         for (let j = 0; j <= own; j++) {
           const q = cut(o.k, knots, o.first), t1 = k.clock();
@@ -272,7 +280,7 @@ export function sawing(k, o) {
         const gift = spare && bad <= most;
         if (gift && own === lot) {
           k.play("craft-gold"); gild = 1; if (o.talk) k.line("Хватит ещё на доску");
-          yield* pass(cut(o.k, knots, o.first)); o.gift(); gild = 0.2; falls(lot + 1, ""); yield* draws(lot + 1);
+          yield* pass(cut(o.k, knots, o.first)); o.gift(); gild = 0.35; falls(lot + 1, ""); yield* draws(lot + 1);
         }
         told.push({ lot, take: all, own, passes, gift, all: +(k.clock() - t0).toFixed(1) });
         yield* rest(all, lot, own, gift);
@@ -308,9 +316,10 @@ export function sawing(k, o) {
       logs.push(L); g.add(L.mesh);
       for (let i = 1; i <= m + (spare ? 1 : 0); i++) add(L, i, m + (spare ? 1 : 0));
     }
-    held = false; turn = 1; stick.visible = false;
+    const mouth = lip();
+    held = false; turn = 1; stick.visible = false; piece = log.n;
     let t = 0; const stop = k.clock() + 1.7;
-    k.alive.push((_, dt) => { if (k.clock() < stop) { t += dt; given = min(1, given + dt * 0.12); spray(dt, 0.8); voice("cut", 0.8, 0.5 + 0.3 * sin(t * 30)); } });
+    k.alive.push((_, dt) => { if (k.clock() < stop) { t += dt; given = min(1, given + dt * 0.12); spray(dt, 0.8, mouth); voice("cut", 0.8, 0.5 + 0.3 * sin(t * 30)); } });
     yield* k.lapse(list, { sec: 1.6, tool: null, hour2: k.script.from, view: { p: V().copy(view.p).addScaledVector(F.h, 0.12), at: V().copy(view.at).addScaledVector(F.u, -0.1) } });
     stick.visible = true;
   }

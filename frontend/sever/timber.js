@@ -13,8 +13,8 @@ export const LEN = 0.9, TH = 0.026, SLAB = 0.024;
 const LOOK = {
   plank: { pale: 0xeec07a, late: 0x9c5418, core: 0xc87634, rind: 0xe8bc9c, ring: [84, 0.78, 0, 0] },
   birchplank: { pale: 0xf4e4c4, late: 0xb88c58, core: 0xd6b080, rind: 0xf4efe4, ring: [80, 0.42, 1, 0] },
-  oakplank: { pale: 0xbc8850, late: 0x5e3418, core: 0x8a5628, rind: 0xb8a088, ring: [112, 0.66, 0, 1] },
-  mapleplank: { pale: 0xe6a068, late: 0x984624, core: 0xb45e32, rind: 0xc4b0a0, ring: [72, 0.46, 0, 2] },
+  oakplank: { pale: 0xa8784a, late: 0x4c2a14, core: 0x7a4a26, rind: 0xb8a088, ring: [112, 0.66, 0, 1] },
+  mapleplank: { pale: 0xecac78, late: 0x9c4a28, core: 0xb86438, rind: 0xc4b0a0, ring: [72, 0.46, 0, 2] },
 };
 
 // ---------- the paint ----------
@@ -37,15 +37,15 @@ const WOOD = `
   vec3 kc = mix(vec3(.05, .015, .006), vec3(.17, .058, .022), .5 + .5 * sin(eye * 11. + G * 5.)) * (.35 + .8 * smoothstep(.05, .5, eye));
   c = mix(c, c * vec3(.66, .4, .22), smoothstep(1.9, .95, eye) * .9); c = mix(c, kc, smoothstep(1.04, .9, eye));
   if (part < .5 && place < 10.) {
-    // What the blade has done to it. 1: torn, 2: it stuck here, 3: burnt on the way from y to z.
+    // What the blade has done to it. 1: torn at y, 2: it stuck at y and at z, 3: burnt on the way from y to z.
     vec4 s = scars[int(place)];
-    if (s.x > .5 && s.x < 1.5) { float a = smoothstep(.03, 0., abs(arc - s.y)); c *= 1. - a * (.35 + .4 * step(.1, sin(arc * 900. + G * 5.))); high -= a * .003 * G; }
-    else if (s.x > 1.5 && s.x < 2.5) { float a = abs(arc - s.y); c *= mix(vec3(1.), vec3(.42, .24, .14), smoothstep(.085, .012, a + (G - .5) * .03)); c *= 1. - .94 * smoothstep(.0085, .005, a); high -= smoothstep(.01, .004, a) * .006; }
-    else if (s.x > 2.5) { float a = smoothstep(s.y - .03, s.y + .02, arc) * smoothstep(s.z + .03, s.z - .02, arc), b = .5 + .5 * sin(arc * 160. + G * 3.); c *= mix(vec3(1.), vec3(.4, .21, .11), a * (.45 + .5 * b)); }
+    if (s.x > .5 && s.x < 1.5) { float a = smoothstep(.034, .004, abs(arc - s.y)), b = step(.05, sin(arc * 620. + sin(p.y * 90.) * 2.)) * step(.42, G + .2 * sin(p.y * 210.)); c *= mix(vec3(1.), vec3(.62, .42, .28), a * .75); c *= 1. - a * .62 * b; high -= a * b * .0022; }
+    else if (s.x > 1.5 && s.x < 2.5) { float a = min(abs(arc - s.y), abs(arc - s.z)); c *= mix(vec3(1.), vec3(.42, .24, .14), smoothstep(.085, .012, a + (G - .5) * .03)); c *= 1. - .94 * smoothstep(.0085, .005, a); high -= smoothstep(.01, .004, a) * .006; }
+    else if (s.x > 2.5) { float a = smoothstep(s.y - .03, s.y + .02, arc) * smoothstep(s.z + .03, s.z - .02, arc), b = .5 + .5 * sin(arc * 150. + G * 3. + 2.2 * sin(arc * 31. + seed * 40.)); c *= mix(vec3(1.), vec3(.36, .18, .09), a * (.3 + .62 * b * (.55 + .45 * sin(arc * 17. + p.y * 9. + seed * 60.)))); }
   }
   if (skin) {
     c = mix(B, vec3(B.g), .22) * rind * 1.75;
-    if (ring.z > .5) { float row = floor(p.x * 64. + seed * 9.), a = fract(sin(row * 78.23) * 437.58), b = smoothstep(.62, .8, sin(turn * (2. + floor(a * 3.)) + a * 50.)) * smoothstep(.5, .3, abs(fract(p.x * 64. + seed * 9.) - .5)) * step(.3, a); c = mix(rind * (.66 + .42 * G), vec3(.045, .04, .038), max(b, smoothstep(.62, .3, B.g * 3.) * .5)); high = -b * .002; rough *= .2; }
+    if (ring.z > .5) { float u = p.x * 88. + seed * 9. + .16 * sin(turn * 9. + p.x * 40.), row = floor(u), a = fract(sin(row * 78.23) * 437.58), dash = sin(turn * (2. + floor(a * 3.)) + a * 50.), b = smoothstep(.5, .86, dash) * smoothstep(.1 + .4 * smoothstep(.5, 1., dash), .04, abs(fract(u) - .5) * (1.7 - a)) * step(.28, a); c = mix(rind * (.66 + .42 * G), vec3(.045, .04, .038), max(b, smoothstep(.62, .3, B.g * 3.) * .5)); high = -b * .002; rough *= .2; }
     // Where a branch was: its pale end in a dark ring. So he sees from the first moment where the knots are.
     c = mix(c, vec3(.035, .018, .01), smoothstep(1.42, 1.2, eye)); vec3 stub = mix(late, pale, .55 + .45 * sin(eye * 19.)) * (.5 + .2 * G); c = mix(c, mix(kc, stub, smoothstep(.04, .26, eye)), smoothstep(1.06, .98, eye)); high += .004 * smoothstep(1.3, 1., eye);
   } else if (part < .5) { float b = smoothstep(.0078, .0062, vL.x - round1); c = mix(c, rind * vec3(.16, .11, .085) * (.5 + G), ring.z > .5 ? b * .8 : b); high -= line * .0002; }
@@ -58,7 +58,7 @@ const RELIEF = `
 // gold: that piece glows as much. gleam: a light runs over it.
 const GLOW = `
   totalEmissiveRadiance += diffuseColor.rgb * vec3(.95, .56, .22) * max(0., dot(normal, normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz))) * warm;
-  if (part < 1.5 && abs(vL.w - gold.x) < .5) totalEmissiveRadiance += vec3(1., .6, .17) * gold.y * (.2 + .5 * pow(1. - abs(dot(normal, normalize(vViewPosition))), 1.5)) * (.75 + .25 * sin(gold.z * 4.4));
+  if (part < 1.5 && abs(vL.w - gold.x) < .5) { float edge = skin ? .8 : smoothstep(.024, .004, vL.x - round1), beat = .72 + .28 * sin(gold.z * 4.4 - p.x * 5.); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, .74, .26), gold.y); totalEmissiveRadiance += vec3(1., .47, .05) * gold.y * beat * (.07 + 1.1 * edge); }
   if (part < 1.5 && abs(vL.w - gleam.x) < .5) { float g = (p.x + p.y * .8 - gleam.y) / .03; totalEmissiveRadiance += vec3(1., .74, .36) * exp(-g * g) * gleam.z; }`;
 // The paints are kept: another one would have to be mixed anew every time he comes. There are never more than three logs at once.
 const POTS = [];
@@ -123,13 +123,13 @@ export class Timber extends Puppet {
   }
   // What happened on this cut, and where along the log: see scars above.
   scar(cut, kind, from = 0, to = 0) { this.uni.scars.value[cut].set({ rough: 1, stuck: 2, burnt: 3 }[kind] || 0, from, to, 1); }
-  // f(x): so far it gives way there, towards him.
+  // f(x): so far it gives way there, towards him. Its foot stands on the table and stays behind, its upper edge goes ahead.
   bend(i, f) { this.bows[i] = f || null; }
   set(i, m) {
     const f = this.bows?.[i];
     if (!f) return super.set(i, m);
     const { rest: R, lay: N } = this, a = this.from[i], b = this.from[i + 1], z = R.slice(a * 3, b * 3), n = N.slice(a * 4, b * 4);
-    for (let v = a; v < b; v++) { const x = R[v * 3], d = f(x), e = (f(x + 0.01) - d) / 0.01; R[v * 3 + 2] += d; N[v * 4] = max(-127, min(127, N[v * 4] - e * N[v * 4 + 2])); }
+    for (let v = a; v < b; v++) { const x = R[v * 3], up = 0.55 + (0.6 * R[v * 3 + 1]) / this.R, d = f(x) * up, e = (f(x + 0.01) * up - d) / 0.01; R[v * 3 + 2] += d; N[v * 4] = max(-127, min(127, N[v * 4] - e * N[v * 4 + 2])); }
     super.set(i, m);
     R.set(z, a * 3); N.set(n, a * 4);
   }
