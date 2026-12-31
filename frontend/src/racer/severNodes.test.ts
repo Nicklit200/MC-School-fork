@@ -156,8 +156,10 @@ describe('Sever nodes, the rules', () => {
   })
 })
 
-// What the places give, as the boxes have it on 31.12.: so many of each small part one outing brings to somebody who searches well.
-const PLACES: Record<number, Record<string, number>> = { 1: { spoke: 5.5, rubber: 2.6, bulb: 1.5, lever: 1.2 }, 2: { gasket: 3.4, cog: 2.4, bearing: 2.3, hose: 1.6, belt: 1.1 }, 3: { wire: 4.6, gasket: 3, plug: 1.8, fuse: 1.8, filter: 1.3 }, 4: { rubber: 4.6, valve: 4, hose: 3, piston: 2.5, belt: 1.5 }, 5: { gasket: 5.4, bulb: 3, jet: 2.6, cog: 2.6, float: 1.2 }, 7: { wire: 5, gasket: 4, fuse: 3, bearing: 2.6, filter: 1.8 }, 9: { rubber: 3.2, jet: 2.4, gasket: 2.4, float: 1.2, lever: 1.2, plug: 0.9 }, 10: { valve: 3.8, cog: 3, bearing: 2.4, piston: 1.9, gasket: 1.8, filter: 0.8 }, 11: { rubber: 5.4, bearing: 3.4, plug: 2.6, piston: 2.2, belt: 1.2, filter: 1.2 } }
+// What the places give: so many of each small part one outing brings to somebody who searches well. The tables of the places themselves as soon
+// as they are there, see boxes.js, until then what stood in them on 31.12.
+const [BOXES] = Object.values(import.meta.glob('../../sever/boxes.js', { eager: true })) as { PLACES: Record<string, { parts: Record<string, number> }> }[]
+const PLACES: Record<number, Record<string, number>> = BOXES ? Object.fromEntries(Object.entries(BOXES.PLACES).map(([zone, v]) => [zone, v.parts])) : { 1: { spoke: 5.5, rubber: 2.6, bulb: 1.5, lever: 1.2 }, 2: { gasket: 3.4, cog: 2.4, bearing: 2.3, hose: 1.6, belt: 1.1 }, 3: { wire: 4.6, gasket: 3, plug: 1.8, fuse: 1.8, filter: 1.3 }, 4: { rubber: 4.6, valve: 4, hose: 3, piston: 2.5, belt: 1.5 }, 5: { gasket: 5.4, bulb: 3, jet: 2.6, cog: 2.6, float: 1.2 }, 7: { wire: 5, gasket: 4, fuse: 3, bearing: 2.6, filter: 1.8 }, 9: { rubber: 3.2, jet: 2.4, gasket: 2.4, float: 1.2, lever: 1.2, plug: 0.9 }, 10: { valve: 3.8, cog: 3, bearing: 2.4, piston: 1.9, gasket: 1.8, filter: 0.8 }, 11: { rubber: 5.4, bearing: 3.4, plug: 2.6, piston: 2.2, belt: 1.2, filter: 1.2 } }
 const dice = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 
 describe('Sever nodes, how long it takes', () => {
@@ -184,17 +186,21 @@ describe('Sever nodes, how long it takes', () => {
     const first = until('moto', [1, 2, 3, 9, 10])
     // It stands, and farther places are open.
     rig.finish(s, 'moto'); s.built.push(moto())
-    return { moto: first, grom: until('grom', [1, 2, 3, 4, 5, 7, 9, 10, 11]), grown }
+    const all = until('grom', [1, 2, 3, 4, 5, 7, 9, 10, 11])
+    // grom: counted from the garage, with those of the motorcycle. alone: only those for the car.
+    return { moto: first, grom: all, alone: all - first, grown }
   }
 
-  it('is about eleven outings for the motorcycle and twenty odd for the car, and nearly every one of them brings it further', () => {
-    const all = Array.from({ length: 120 }, (_, i) => play(i + 1)), at = (k: 'moto' | 'grom', p: number) => all.map((v) => v[k]).sort((a, b) => a - b)[Math.floor(120 * p)], shown = ['moto', 'grom'].map((k) => k + ' ' + [0.05, 0.25, 0.5, 0.75, 0.95].map((p) => at(k as 'moto', p)).join(' ')).join(', ')
+  it('is about eleven outings until the motorcycle stands and twenty odd until the car runs as well, and nearly every one of them brings it further', () => {
+    const all = Array.from({ length: 120 }, (_, i) => play(i + 1)), at = (k: 'moto' | 'grom' | 'alone', p: number) => all.map((v) => v[k]).sort((a, b) => a - b)[Math.floor(120 * p)], shown = ['moto', 'grom', 'alone'].map((k) => k + ' ' + [0.05, 0.25, 0.5, 0.75, 0.95].map((p) => at(k as 'moto', p)).join(' ')).join(', ')
     expect(at('moto', 0.5), shown).toBeGreaterThanOrEqual(9)
     expect(at('moto', 0.5), shown).toBeLessThanOrEqual(12)
     expect(at('moto', 0.95), shown).toBeLessThanOrEqual(17)
     expect(at('grom', 0.5), shown).toBeGreaterThanOrEqual(20)
     expect(at('grom', 0.5), shown).toBeLessThanOrEqual(25)
-    // So he sees it grow: hardly ever he comes home and nothing fits.
+    // The car is never the easier one of the two.
+    expect(at('alone', 0.5), shown).toBeGreaterThanOrEqual(at('moto', 0.5))
+    // So he sees it grow: of ten outings at most one brings nothing that fits.
     const grown = all.flatMap((v) => v.grown)
     expect(grown.filter((u) => u <= 0).length / grown.length).toBeLessThan(0.1)
   })
@@ -210,11 +216,12 @@ describe('Sever nodes, older games', () => {
     expect(nodesOf('moto').filter((v: any) => rig.isIn(s, 'moto', v.id)).map((v: any) => v.id)).toEqual(['frame', 'block', 'carb', 'tyre', 'battery'])
     expect([cycle.own(s, 'bolts'), cycle.own(s, 'tape'), cycle.own(s, 'steel')]).toEqual([8, 2, 8])
     expect(nodesOf('grom').filter((v: any) => rig.isIn(s, 'grom', v.id)).map((v: any) => v.id)).toEqual(['v8', 'carb', 'pump', 'battery'])
-    expect([s.grom.paint, s.grom.plans, s.nodes, s.news.nodes]).toEqual([1, [1], 1, true])
+    expect([s.grom.paint, s.grom.plans, s.nodes, s.news.nodes]).toEqual([1, [1], 2, true])
     // The tank he has found goes on as it is.
     expect([rig.fillBig(s, 'moto', 'gastank', 'gastank'), rig.percent(s, 'moto') > 75]).toEqual([{}, true])
-    // Told once, and nothing changes any more.
-    delete s.news
+    // The page is loaded again before he has read it: he is told then. Told once, and nothing changes any more.
+    expect([again(s).nodes, again(s).news.nodes]).toEqual([2, true])
+    delete s.news; s.nodes = 1
     const twice = again(s)
     expect([twice.news, twice.rig, twice.grom.on, twice.chest]).toEqual([undefined, s.rig, s.grom.on, s.chest])
   })

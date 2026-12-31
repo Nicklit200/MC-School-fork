@@ -220,7 +220,8 @@ const ONCE = ["steel", "bolts", "tape"];
 export const KNOTS = "Мотоцикл и «Гром» теперь собирают из мелких деталей. Они лежат в ящиках везде, а что уже стояло, стоит.";
 function knots(s, k, book) {
   if (!s.nodes && !whole(s, k) && ((book && Object.keys(book).length) || (k === "grom" && Object.keys(s.grom.on).length) || Object.values(BIG[k]).some((v) => Object.keys(v).some((p) => own(s, p))))) s.news = { ...s.news, nodes: true };
-  if (k === "grom") s.nodes = 1;
+  // 2: he has still to be told, 1: he knows it.
+  if (k === "grom" && !s.nodes) s.nodes = s.news?.nodes ? 2 : 1;
   if (whole(s, k) || !book || typeof book !== "object") return;
   for (const p of ONCE) if (Math.floor(+book[p]) > 0) s.chest.push({ k: p, n: Math.min(99, Math.floor(+book[p])) });
   for (const { id, need } of nodesOf(k)) {

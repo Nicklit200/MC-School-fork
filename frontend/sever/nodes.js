@@ -1,8 +1,9 @@
 // Motorcycle and car are not built from one lucky find: each of them has nodes, and every node takes many small parts. He brings a
 // handful of them home from every outing, and each time it gets a little further. Only names and numbers, so that everybody can read them:
 // what is on already and how it is put on, see rig.js.
-// Tuned so that whoever searches most of what he comes across has the motorcycle after about eleven outings and the car after twenty odd, see
-// severNodes.test.ts.
+// Tuned for somebody who searches well, counted from the day the garage stands: the motorcycle after about eleven outings, the car after about
+// twenty three, the eleven of the motorcycle among them, see severNodes.test.ts. On its own the car takes about twelve. Should it take twenty
+// and more on its own: everything of it but battery, motor, belt and lever times 1.8.
 export const NODES = {
   moto: [
     { id: "frame", name: "Рама", need: { ingot: 6, steel: 2, bolts: 6, bearing: 1 } },

@@ -3810,7 +3810,6 @@ function loop(now) {
 // Said once to somebody who played before something was changed: a card, one line for every thing. What there is to do about
 // it follows by itself: the star glows as long as there are points, and the new trace is the one he is after.
 function news() {
-  const { nodes: knots } = s.news;
   const { guns, points: n, store, folk, ride, back, full, fog, allies, horn, car, district, moved, estate, pack, rig: parted, crafts: hands, death, died } = s.news, list = [];
   delete s.news;
   if (back) list.push(["home", full ? TIGHT : BACK]);
@@ -3835,7 +3834,8 @@ function news() {
   const melts = hands && !lives(s, "smelter"), saws = hands && !lives(s, "carpenter");
   if (melts || saws) list.push(["fire", (melts && saws ? "Плавить и пилить" : melts ? "Плавить металл" : "Пилить доски") + " теперь нужно своими руками."]);
   if (parted) list.push(["bike", parted === "laid" ? rig.LAID : rig.NEWS]);
-  if (knots) list.push(["moto", rig.KNOTS]);
+  // 2: he has not been told yet, see rigged() in rig.js.
+  if (s.nodes === 2) { s.nodes = 1; list.push(["moto", rig.KNOTS]); }
   // Whom he has been told of sits somewhere else now, see draw() in people.js.
   for (const t of moved || []) list.push(["friend", t]);
   // What has happened to his things comes first, then the newest. More than three lines nobody reads.
