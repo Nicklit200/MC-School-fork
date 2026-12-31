@@ -1,7 +1,7 @@
 // Lays out each place: ground, scenery, resources and who waits there.
 import * as T from "three";
 import { lockOf } from "./roads.js";
-import { ITEMS, LOOT, NODES, REGROW, FORT, BUILDS, LOOSE, SPOT, isTree } from "./data.js";
+import { ITEMS, LOOT, NODES, REGROW, FORT, BUILDS, SPOT, isTree } from "./data.js";
 import { put } from "./inventory.js";
 import { fillOf, isShelf } from "./stock.js";
 import { calling, guest, nameOf, open, shutIn, there, waits } from "./people.js";
@@ -18,7 +18,6 @@ import { ways, push, pop } from "./ways.js";
 import * as places from "./places.js";
 import { mist } from "./mist.js";
 import { things, tumble } from "./shelves.js";
-import { dwell, whole } from "./manor.js";
 import { AT, onTrack } from "./adit.js";
 import { villager } from "./homes.js";
 import { covers, deskOf, park, partsOf, berthOf } from "./bay.js";
@@ -29,6 +28,7 @@ import { house as bighouse } from "./hallview.js";
 import { palisade } from "./fence.js";
 import { MEASURES, chassis } from "./chassis.js";
 import { seen } from "./field.js";
+import { ARRIVE, AT as PLACED, CLEAR, FIRE, PINES, STONES, TRAIL, WAKE, WELL, WRECK as CRASH, inside as within3 } from "./plot.js";
 import { M, soil, crackTex, tileTex, tree, scenery, houseWall, floorPiece, rand, reseed, leafFade, broadFade, barkFade, metalFade } from "./models.js";
 
 export const SETTLE = 240;
@@ -55,7 +55,7 @@ export const EDGE = 21.5;
 export const SIZE = 24;
 // The pictures of the big places come when somebody first goes there. Their code comes with the game: a
 // page that was open before a release would not find it any more.
-export const prepare = async (zone, sharp) => { if (zone > 3) await places.prepare(sharp); };
+export const prepare = async (zone, sharp) => { if (zone > 3 || !zone) await places.prepare(sharp); };
 // Light and colour of every place.
 export const MOODS = [
   { sun: 0xffb27a, power: 4.1, dir: [-12, 10.5, 6], sky: 0xb9c4e6, earth: 0x6d7566, fill: 2.5, fog: 0x1b2622, near: 21, far: 40, grass: 0x9db894, stone: 0xa79fae, crack: 0.5 },
@@ -207,7 +207,7 @@ export function createWorld(scene, s, arrive) {
   const zone = s.zone, mood = MOODS[zone], root = new T.Group(), objects = [], walls = [], spawns = [], spots = [];
   scene.add(root);
   let next = 0, grids = {}, rooms = {};
-  const plan = [], holes = [];
+  const plan = [];
   let falling = [];
   let kept = null;
   const { glade, yard: ring } = Object.entries(WAITS).find(([p]) => SPOT[p].zone === zone)?.[1] || {};
@@ -222,7 +222,7 @@ export function createWorld(scene, s, arrive) {
     g.scale.setScalar(size);
     g.rotation.y = rot;
     g.position.set(x, extra.lift || 0, z);
-    (place?.root || root).add(g);
+    (zone && place?.root || root).add(g);
     const o = sized({ t, g, x, z, l: 0, rot, r: RADIUS[t] || 0, size, ...extra });
     objects.push(o);
     return o;
@@ -239,19 +239,6 @@ export function createWorld(scene, s, arrive) {
     grids = {};
   }
   const scrub = (g) => { g.removeFromParent(); g.traverse((m) => m.isMesh && !m.userData.shared && m.geometry.dispose()); };
-  // A broken wall of the house becomes a whole one.
-  function mend(o) {
-    const { x, z, along, part } = o, g = whole(s, o.brick);
-    g.position.copy(o.g.position);
-    g.rotation.copy(o.g.rotation);
-    root.add(g);
-    scrub(o.g);
-    Object.assign(o, { g, whole: true });
-    Object.assign(part, { x, z, see: false, hw: along ? 1 : 0.15, hd: along ? 0.15 : 1 });
-    openings.splice(openings.findIndex((v) => v.x === x && v.z === z), 1);
-    objects.splice(objects.indexOf(o), 1);
-    grids = {};
-  }
   // Resources get stable ids, so a reload does not bring them back.
   function node(t, x, z, rot = rand() * 6) {
     // Every node keeps its place in the plan, harvested or not.
@@ -275,34 +262,18 @@ export function createWorld(scene, s, arrive) {
   function scatter(t, n, near, ring = 3, gap = 1.2) {
     for (let i = 0, tries = 0; i < n && tries < n * 30; tries++) {
       const x = rand() * 39 - 19.5, z = rand() * 39 - 19.5;
-      if (Math.hypot(x - spots[0][0], z - spots[0][1]) < ring || (near && !near(x, z)) || (!zone && x > 2 && x < 18 && z > -13 && z < -1) || !free(x, z, gap)) continue;
+      if (Math.hypot(x - spots[0][0], z - spots[0][1]) < ring || (near && !near(x, z)) || (!zone && CLEAR.some((q) => within3(x, z, q, 0.6))) || !free(x, z, gap)) continue;
       node(t, x, z);
       i++;
     }
   }
   const foe = (kind, x, z, extra) => spawns.push({ kind, x, z, id: [zone, kind, x, z].join(":"), ...extra });
-  // The inner passage of the house has no wall piece of its own.
-  const openings = zone ? [] : [{ x: 11, z: -7, along: false }];
-  // The pictures of the house, piece by piece: a strong one looks different, see manor.js.
-  const shell = [];
-  const wall = (x, z, along, type, brick) => {
-    const g = houseWall(type, brick);
-    g.position.set(x, 0, z);
-    if (!along) g.rotation.y = Math.PI / 2;
-    root.add(g);
-    shell.push({ g, x, z, type });
-    if (type === "door" || type === "broken") openings.push({ x, z, along });
-    const put2 = (dx, len) => walls.push({ see: type === "window" || type === "broken", ...(along ? { x: x + dx, z, hw: len, hd: 0.15 } : { x, z: z - dx, hw: 0.15, hd: len }) });
-    if (type === "door") { put2(-0.82, 0.18); put2(0.82, 0.18); }
-    // Wide enough for the ways, which keep to the middle of half metre cells: whoever wants in comes through here too.
-    else if (type === "broken") { put2(-0.53, 0.47); holes.push({ t: "breach", hole: x + ":" + z, g, x, z, l: 0, rot: g.rotation.y, r: 0, size: 1, along, brick, part: walls.at(-1) }); }
-    else put2(0, 1);
-  };
+  const openings = [];
   for (let i = 0; i < 4; i++) tree(i);
   reseed(712 + zone * 627 + (zone ? s.trips * 37 : 0));
   const patches = [];
 
-  const place = zone > 3 ? places.createPlace(zone, { root, walls, openings, mood, state: s, arrive }) : null;
+  const place = zone > 3 || !zone ? places.createPlace(zone, { root, walls, openings, mood, state: s, arrive }) : null;
   // The yard of a settlement is wider. It may grow while he looks at it.
   let edge = place?.edge ?? (zone ? EDGE : edgeOf(s, EDGE));
   // Whoever has not been found yet, with those who have smelled him. The empty place stays.
@@ -319,7 +290,25 @@ export function createWorld(scene, s, arrive) {
     else if (w.hold) { if (waits(s, k)) for (const q of gang(s, open(s, k))) spawns.push({ ...q, x: o.x + q.x, z: o.z + q.z, guard: true }); }
     else if (waits(s, k) && !open(s, k) && calling(s, p)) for (const [kind, x, z] of w.guard) foe(kind, x, z, { guard: true });
   }
-  if (place) {
+  if (!zone) {
+    spots.push([...ARRIVE]);
+    // What he can use at home. Where it stands is told by the plan of the house, see plot.js; all the rest is drawn with it.
+    add("cabinet", ...PLACED.closet, { store: "closet", name: "Шкаф для одежды", fill: s.closet.filter(Boolean).map((o) => o.k) });
+    add("stove", ...PLACED.stove[s.estate?.kitchen || 0]);
+    add("chest", ...PLACED.chest, { store: "chest", fill: fillOf(s) });
+    add("sofa", ...PLACED.sofa);
+    add("board", ...PLACED.board);
+    add("truck", ...CRASH, { store: "truck", name: "«Гром»", wide: 2.84826, body: car(shape(s)) });
+    add("well", ...WELL, 0);
+    add("fire", ...FIRE, 0);
+    // A trail of supplies from the wreck to the door, and what grows around the yard.
+    for (const [t, x, z] of TRAIL) node(t, x, z);
+    for (const [x, z] of PINES) node("tree", x, z);
+    for (const [x, z] of STONES) node("rock", x, z);
+    scatter("stick", 12); scatter("pebble", 11); scatter("grass", 16); scatter("bush", 7);
+    if (!s.count["kill"]) foe("walker", WAKE[0] + 1.9, WAKE[1] - 2.6, { sleep: true });
+    if (!s.count["kill:home"]) foe("walker", 3.4, -8.6, { guard: true });
+  } else if (place) {
     spots.push(place.start);
     // Those who stood around the shop belong to the crowd before it now.
     spawns.push(...(zone === SPOT.shop.zone && shutIn(s) ? place.spawns.filter((q) => !within(q)) : place.spawns));
@@ -329,47 +318,6 @@ export function createWorld(scene, s, arrive) {
     // What he came on waits where he came in, with everything that lies in its box.
     const ride = waiting(s);
     if (ride && ride.t !== "truck") add(ride.t, place.start[0] + (place.bike?.[0] ?? 2), place.start[1] + (place.bike?.[1] ?? 0.6), 0.6, { built: ride, store: ride, name: BUILDS[ride.t].name });
-  } else if (zone === 0) {
-    spots.push([-7.2, 9.4]);
-    patches.push([-9, 7, 5.5], [1.5, 0, 3.4], [14, 3, 4], [-15, -8, 3]);
-    // The house: a timber room and a tiled brick workshop.
-    const wood = floorPiece(8, 8), tiles = floorPiece(6, 6, true);
-    wood.position.set(7, 0, -8);
-    tiles.position.set(14, 0, -5);
-    root.add(wood, tiles);
-    shell.push({ g: wood, x: 7, z: -8 }, { g: tiles, x: 14, z: -5 });
-    wall(4, -12, true, "wood"); wall(6, -12, true, "window"); wall(8, -12, true, "wood"); wall(10, -12, true, "wood");
-    wall(3, -11, false, "wood"); wall(3, -9, false, "window"); wall(3, -7, false, "wood"); wall(3, -5, false, "wood");
-    wall(4, -4, true, "wood"); wall(6, -4, true, "door"); wall(8, -4, true, "broken"); wall(10, -4, true, "window");
-    wall(11, -11, false, "wood"); wall(11, -9, false, "wood"); wall(11, -5, false, "window");
-    wall(12, -8, true, "wood", true); wall(14, -8, true, "window", true); wall(16, -8, true, "wood", true);
-    wall(17, -7, false, "wood", true); wall(17, -5, false, "wood", true); wall(17, -3, false, "broken", true);
-    add("rug", 6.4, -8.2);
-    add("sofa", 4.6, -11.2);
-    add("table", 9.3, -6.6);
-    add("chair", 8.3, -6.2, 1.8);
-    add("chair", 9.9, -7.6, 3.4);
-    add("cabinet", 10.2, -11.5, 0, { store: "closet", name: "Шкаф для одежды", fill: s.closet.filter(Boolean).map((o) => o.k) });
-    add("stove", 8.3, -11.4);
-    add("chest", 3.8, -6.2, Math.PI / 2, { store: "chest", fill: fillOf(s) });
-    add("board", 16.2, -7.4, -0.35);
-    add("junk", 13, -7);
-    add("tire", 15.8, -5.4);
-    add("barrel", 12, -3.1);
-    // wide: so much room was kept for it when the yard was laid out for the first time. Every tree stays where it was.
-    add("truck", -11.2, 5, -0.4, { store: "truck", name: "«Гром»", wide: 2.84826, body: car(shape(s)) });
-    add("well", -0.8, -7.8);
-    add("fire", 1.4, 0.6);
-    add("junk", 8.8, -2.6);
-    add("stump", -4.5, 1.6);
-    // A guaranteed trail of supplies from the wreck to the house.
-    for (const [t, x, z] of [["bush", -3.4, 5.6], ["bush", -1.6, 7.6], ["bush", 1.6, -3.6], ["stick", 1.2, 3.4], ["stick", 4.4, 1.6], ["stick", -3.2, -2.2], ["stick", 9.2, 1.4], ["stick", 0.6, -12.4], ["pebble", 3.4, 3.8], ["pebble", -1.8, 2.8], ["pebble", 6.8, 2.6], ["pebble", -4.6, -5], ["pebble", 12.4, 1], ["grass", 2, -2], ["grass", -2.6, 0.4], ["grass", 5.4, -1.8], ["grass", -5.4, 4.4], ["grass", 11.6, -0.6], ["grass", -4, -9]]) node(t, x, z);
-    // Only pines at home. For every other wood he has to go further.
-    scatter("tree", 12, (x, z) => Math.hypot(x + 3, z) > 8, 6, 3.1);
-    scatter("rock", 8, null, 6, 1.4);
-    scatter("stick", 9); scatter("pebble", 9); scatter("grass", 14); scatter("bush", 6);
-    if (!s.count["kill"]) foe("walker", -9, 7.4, { sleep: true });
-    if (!s.count["kill:home"]) foe("walker", 7.4, -9.2, { guard: true });
   } else if (zone === 1) {
     spots.push([0, 18]);
     patches.push([0, 14, 3], [-8, -6, 3], [10.9, -10, 1.3], [10.7, -7.9, 0.8], [10, -6.1, 0.9], [9.6, -4.1, 0.7]);
@@ -422,15 +370,10 @@ export function createWorld(scene, s, arrive) {
     const near = [["walker", 8.6, 6.3], ["walker", 10.2, 5.4], ["heavy", 9.9, 3.2], ["heavy", 6.6, 5.6], ["runner", 6.8, 2.8], ["runner", 9, 2.4]];
     if (lies(s, "gastank")) for (const [k, x, z] of near.slice(0, s.count["met:mechanic"] || s.folk.mechanic ? 6 : 2)) foe(k, x, z, { guard: true });
   }
-  // What he changed at the house comes after the yard is laid out, so every tree stays where it was.
   if (!zone) {
-    const n = {};
-    for (const o of objects) if (LOOSE[o.t]) o.spot = o.t + ((n[o.t] = (n[o.t] || 0) + 1) > 1 ? n[o.t] : "");
-    for (const o of [...objects]) if (s.spots[o.spot]) set(o, ...s.spots[o.spot]);
-    // And where he has pushed the car to, or the room where it stands now.
+    // Where he has pushed the car to, or the room where it stands now.
     hall.house(s);
     if (s.spots.truck) set(objects.find((o) => o.t === "truck"), ...s.spots.truck);
-    for (const o of holes) { objects.push(o); if (s.mended.includes(o.hole)) mend(o); }
     for (const q of s.ruins) add("rubble", q.x, q.z, q.rot, { ruin: q });
   }
   plan.forEach(grow);
@@ -609,13 +552,11 @@ export function createWorld(scene, s, arrive) {
     if (c.solid) place.shift(c.solid, x, z, rot);
     if (c.thing) sized(Object.assign(c.thing, { x, z, rot }));
   }
-  const house = zone ? null : dwell(root, shell, holes, objects);
-  if (s.home.grade) house?.wear();
   return {
     cars, roll,
     // The ways around a car are looked at again, where it was and where it is.
     parked(...at) { grids = {}; for (const p of at) routes[p.l || 0]?.forget(p, 3.4); },
-    house, root, objects, walls, spawns, mood, wind, lodge, blocked, meets, between, joined, openings, outside: () => Math.max(...areas().sizes), set, mend, path: place ? (from, to, limit, who = "hero") => wayIn(from, to, who) : path, chase, ends, centre, add, free, start: spots[0], get edge() { return edge; }, place, get fence() { return fence; },
+    root, objects, walls, spawns, mood, wind, lodge, blocked, meets, between, joined, openings, outside: () => Math.max(...areas().sizes), set, path: place ? (from, to, limit, who = "hero") => wayIn(from, to, who) : path, chase, ends, centre, add, free, start: spots[0], get edge() { return edge; }, place, get fence() { return fence; },
     // The yard gets a third more room: from now on for everybody, and to be seen as far as step() says. See founding.js.
     widen() {
       const from = edge;

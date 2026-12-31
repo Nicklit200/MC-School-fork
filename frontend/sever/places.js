@@ -12,11 +12,12 @@ import { town } from "./town.js";
 import { hospital } from "./hospital.js";
 import { bunker } from "./bunker.js";
 import { city } from "./city.js";
+import { homestead } from "./homestead.js";
 import { createGrid } from "./grid.js";
 
 const P = Math.PI;
 export const prepare = (sharp) => loadArt(sharp);
-const PLACES = { 4: farm, 5: town, 6: hospital, 7: bunker, 8: city };
+const PLACES = { 0: homestead, 4: farm, 5: town, 6: hospital, 7: bunker, 8: city };
 
 const waterMat = new T.MeshStandardMaterial({ roughness: 0.1, transparent: true });
 waterMat.onBeforeCompile = (sh) => {
@@ -255,6 +256,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
     bike: plan.bike, carry: (f, body) => carry(W, f, body), fill: (f) => fill(W, f), redraw: (f) => redraw(W, f), remember: (f, mine) => remember(W, f, mine),
     // Things that grow here look like the rest of the place.
     model(t, bare) {
+      if (plan.wild) return null;
       const b = new Batch();
       b.name = "thing";
       if (t === "tree") tree(b, 0, 0, { kind: "pine", k: 0.86 });

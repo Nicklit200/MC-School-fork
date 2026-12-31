@@ -89,7 +89,7 @@ export function house(W, o) {
   const cellars = [o.below || []].flat(), H = o.high || HIGH, deep = cellars[0]?.deep || 2.9, yOf = (l) => (l < 0 ? deep * l : l ? H + (l - 1) * STOREY : 0), flights = (o.stairs || []).map((q) => flight(o, q, yOf)), plan = { ...o, flights };
   W.stairs.push(...flights);
   for (const f of flights) if (f.b === 0) W.pits.push(f.box);
-  const main = storey(W, plan, 0, 0, H), more = (f) => ({ ...plan, roof: null, porches: null, h: {}, v: {}, inside: null, wells: null, ...f });
+  const main = storey(W, plan, 0, 0, H), more = (f) => ({ ...plan, roof: null, roofs: null, porches: null, h: {}, v: {}, inside: null, wells: null, ...f });
   (o.above || []).forEach((f, i) => storey(W, more(f), i + 1, yOf(i + 1), f.high || HIGH));
   cellars.forEach((f, i) => storey(W, more({ skin: ["rock", 0x6a6460], base: null, plinth: 0, trim: 0x8a7a68, post: ["rock", 0xa89e92], ...f }), -1 - i, yOf(-1 - i), f.high || 2.6));
   return main;
@@ -146,7 +146,9 @@ function storey(W, o, l, y, H) {
 
   for (const r of list) {
     const id = part(r), outer = !r.before || !r.after, th = r.th, flat = r.dir === "h";
-    const mat = (room) => (room ? room.wall || ["plaster", 0xffffff] : skin), out = r.before ? 1 : -1, mid = (r.from + r.to) / 2;
+    // A big house grows wing by wing: every one of them may have a skin and a base of its own.
+    const own2 = r.before || r.after, face = own2.skin || skin, foot = own2.base || base;
+    const mat = (room) => (room ? room.wall || ["plaster", 0xffffff] : face), out = r.before ? 1 : -1, mid = (r.from + r.to) / 2;
     // One skin: front, top and, over an opening, the lower side.
     const slab = (a, c, y0, y1, ends) => {
       b.at(X, Z);
@@ -172,20 +174,20 @@ function storey(W, o, l, y, H) {
       for (const n of [-1, 1]) {
         const room = n < 0 ? r.before : r.after;
         if (room) { if (room.skirt !== 0) b.box("grain", room.skirt ?? trim, 0, FLOOR, n * (th + 0.015), c - a, 0.12, 0.03); }
-        else if (o.plinth !== 0 && !l) b.box(base[0], base[1], 0, 0, n * (th + 0.03), c - a + 0.1, o.plinth ?? 0.3, 0.07);
+        else if (o.plinth !== 0 && own2.plinth !== 0 && !l) b.box(foot[0], foot[1], 0, 0, n * (th + 0.03), c - a + 0.1, own2.plinth ?? o.plinth ?? 0.3, 0.07);
       }
     };
     const solid = (a, c, see) => { if (c - a > 0.02) W.walls.push({ see, l, house: h, line: parts.get(r.dir + r.chain), ...(flat ? { x: X + (a + c) / 2, z: Z + r.line, hw: (c - a) / 2, hd: th } : { x: X + r.line, z: Z + (a + c) / 2, hw: th, hd: (c - a) / 2 }) }); };
     let at = r.from, low = r.from;
     for (const [type, c, w, q = {}] of holesOf(r)) {
-      const kind = OPEN[type], a = c - w / 2, e = c + w / 2, sill = q.sill ?? kind.sill, top = Math.min(H - 0.04, q.top ?? kind.top);
+      const kind = OPEN[type], a = c - w / 2, e = c + w / 2, sill = q.sill ?? kind.sill, top = kind.whole ? H : Math.min(H - 0.04, q.top ?? kind.top);
       if (a > at) { slab(at, a, 0, H, true); solid(at, a, false); }
       if (sill > 0) { slab(a, e, 0, sill); solid(a, e, true); }
       if (top < H) slab(a, e, top, H);
       if (sill <= 0.02) { strip(low, a); low = e; }
       const wx = X + (flat ? c : r.line), wz = Z + (flat ? r.line : c), turn = flat ? 0 : P2;
       b.at(wx, wz, turn);
-      b.on({ part: id }, () => kind.draw(b, { W, w, sill, top, th, out, outer: outer && !l, trim, id, wx, wz, turn, H, a: own.get(r.before), b: own.get(r.after), ...q }));
+      b.on({ part: id }, () => kind.draw(b, { W, w, sill, top, th, out, outer: outer && !l, trim: own2.trim ?? trim, id, wx, wz, turn, H, a: own.get(r.before), b: own.get(r.after), ...q }));
       if (sill <= 0.02 && !l) W.openings.push({ x: wx, z: wz, along: flat });
       at = e;
     }
@@ -211,10 +213,10 @@ function storey(W, o, l, y, H) {
   // Posts close the corners. Each belongs to the wall that stays up longer.
   const has = (x, z) => rooms.some((r) => x > r.r[0] && x < r.r[2] && z > r.r[1] && z < r.r[3]);
   for (const key of new Set(rooms.flatMap(({ r }) => [[r[0], r[1]], [r[2], r[1]], [r[0], r[3]], [r[2], r[3]]].map(String)))) {
-    const [x, z] = key.split(",").map(Number), q = [[-1, -1], [1, -1], [-1, 1], [1, 1]].filter(([a, c]) => has(x + a * 0.05, z + c * 0.05));
+    const [x, z] = key.split(",").map(Number), q = [[-1, -1], [1, -1], [-1, 1], [1, 1]].filter(([a, c]) => has(x + a * 0.05, z + c * 0.05)), own3 = rooms.filter((v) => (v.r[0] === x || v.r[2] === x) && (v.r[1] === z || v.r[3] === z)), post = own3.find((v) => v.post)?.post || o.post;
     if (q.length !== 1 && q.length !== 3) continue;
     const west = q.length === 1 && q[0][0] === 1 && q[0][1] === -1, r = list.find((l) => (west ? l.dir === "v" && l.line === x && l.from <= z && l.to >= z : l.dir === "h" && l.line === z && l.from <= x && l.to >= x));
-    b.at(X + x, Z + z).on({ part: part(r) }, () => b.box(o.post?.[0] || "grain", o.post?.[1] ?? trim, 0, 0, 0, o.post?.[2] || 0.32, H, o.post?.[2] || 0.32));
+    b.at(X + x, Z + z).on({ part: part(r) }, () => b.box(post?.[0] || "grain", post?.[1] ?? trim, 0, 0, 0, post?.[2] || 0.32, H, post?.[2] || 0.32));
   }
   // Stairs that start here, and the holes of those that end here.
   for (const f of o.flights) {
@@ -237,6 +239,7 @@ function storey(W, o, l, y, H) {
   if (!l) {
     const top = (name, box, draw) => { const q = { name: name + o.id, box, shown: 1, high: 0 }; h.tops.push(q); b.on({ name: q.name }, () => { b.at(X, Z); q.high = draw(); }); };
     if (o.roof) top("roof:", h.box, () => H + roof(b, { x0, z0, x1, z1, H, skin, trim, ...o.roof }));
+    for (const q of o.roofs || []) top("roof:" + q.id + ":", [X + q.r[0], Z + q.r[1], X + q.r[2], Z + q.r[3]], () => q.draw(b));
     for (const [i, p] of (o.porches || []).entries()) porch(W, b, h, { X, Z, trim, ...p }, (box, draw) => top("porch" + i + ":", box, draw));
   }
   W.chart.push({ t: "house", l, house: h, hex: o.map || "#8a6f5c" });
@@ -255,9 +258,19 @@ const OPEN = {
   shop: { sill: 0.35, top: 2.3, draw: windowIn },
   high: { sill: 1.5, top: 2.1, draw: windowIn },
   door: { sill: 0, top: 2.12, draw: doorIn },
+  // Where a wall has fallen: what is left of it on both sides, and nothing over it.
+  breach: { sill: 0, whole: true, draw: breachIn },
   arch: { sill: 0, top: 2.2, draw(b, o) { frame(b, o, 0, o.top); b.box(o.metal ? "*metal" : "grain", o.metal ? 0x4e585b : 0x7c6a58, 0, 0, 0, o.w, FLOOR + 0.012, o.th * 2 + 0.06); } },
   gate: { sill: 0, top: 2.42, draw: gateIn },
 };
+function breachIn(b, o) {
+  const { w, H } = o, n = Math.round(w / 0.17);
+  for (let i = 0; i < n; i++) {
+    const x = -w / 2 + (w * (i + 0.5)) / n, u = Math.abs(x) / (w / 2), h = H * Math.max(0.05, (u - 0.32) / 0.68) ** 1.25 * (0.75 + rand() * 0.3);
+    b.box("wood", [0xd8c4a8, 0xbfa88c, 0xc9b498][i % 3], x, 0, (rand() - 0.5) * 0.06, w / n - 0.015, Math.max(0.1, h), 0.09, (rand() - 0.5) * 0.05, 0, (rand() - 0.5) * 0.07);
+  }
+  for (let i = 0; i < 5; i++) b.box("wood", [0xc9b498, 0xa8927a][i % 2], (rand() - 0.5) * w * 0.8, 0.01 + i * 0.012, o.out * (0.4 + rand() * 0.7), 0.16, 0.04, 0.9 + rand() * 0.6, 0, rand() * 3, 0);
+}
 function windowIn(b, o) {
   const { w, sill, top, out, trim } = o, h = top - sill, bars = o.bars ?? (sill < 0.5 ? Math.max(1, Math.round(w / 1.1)) : w > 1.7 ? 3 : 2), m = o.metal ? "metal" : "grain";
   frame(b, o, sill, top);
