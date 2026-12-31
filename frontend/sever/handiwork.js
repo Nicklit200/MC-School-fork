@@ -8,7 +8,7 @@
 import * as T from "three";
 import { Batch, U, fading } from "./batch.js";
 import { glyph } from "./icons.js";
-import { daylight, glimmer, motes, raise } from "./worksite.js";
+import { assemble, carve, daylight, glimmer, motes, raise } from "./worksite.js";
 import { Hand, Puppet, V, around } from "./palms.js";
 import { tool } from "./handtools.js";
 import { clamp, ease, over, past, span, wait } from "./deeds.js";
@@ -208,6 +208,8 @@ export function createHandiwork(g) {
     // ---------- the story ----------
     // Everything in the room that is still to come is made ready first: one sees from the beginning what is missing.
     day(script.from ?? 0);
+    // Parts that he carries himself are cut out of the thing they belong to. carve: [[thing, its new name, the box it lies in], ...].
+    for (const [name, label, box] of script.carve || []) try { const it = carve(site, name, label, box).parent; it.used = true; k.keep.push(it); } catch (e) { console.warn("Not carved:", id, level, label, e.message); }
     // A deed whose place is not to be found in this house is left out, and the others are done.
     const skipped = [], chores = script.rounds.map((r, i) => r.do.flatMap((c) => { const [name, o = {}] = Array.isArray(c) ? c : [c]; try { if (!DO[name]) throw new Error("No chore " + name); return [DO[name](k, { ...o, i })]; } catch (e) { skipped.push(name + ": " + e.message); console.warn("Left out:", id, level, name, e.message); return []; } }));
     if (!chores.flat().length) throw new Error("Nothing to do in " + id + " " + level);
@@ -242,6 +244,7 @@ export function createHandiwork(g) {
             goal = 0;
             yield* wait(0.5);
           }
+          c.begin?.();
           yield* walk(view.p, view.at, 1.25, view.via);
           if (r.say && c === chores[i][0]) line(r.say); else if (c.say) line(c.say);
           // Whatever goes wrong with one deed: it counts, and he goes on to the next.
@@ -275,7 +278,7 @@ export function createHandiwork(g) {
     // sound }]: go moves a piece from where it comes from (0) to its place (1).
     k.lapse = function* (list, { sec = 3.4, view, tool: name, hour2, front: f = front, also = [], quiet = false } = {}) {
       if (past.on) { list.forEach((q) => q.go(1)); for (const q of also) k.pop(q, 1); return void day(hour2 ?? min(1, hour + 0.24)); }
-      const n = list.length, h0 = hour, h1 = hour2 ?? min(1, hour + 0.24), start2 = eye.p.clone(), at0 = eye.at.clone(), extra = [...also], pops = extra.map((q, i) => ({ q, t: sec * (0.18 + (0.7 * i) / max(1, extra.length)), on: false }));
+      const n = list.length, h0 = hour, h1 = hour2 ?? min(1, hour + 0.24), start2 = eye.p.clone(), at0 = eye.at.clone(), extra = [...also], pops = extra.map((q, i) => ({ q, t: sec * (0.12 + (0.62 * i) / max(1, extra.length)), long: q.size.x * q.size.y * q.size.z > 0.6 ? 1.1 : 0.6, on: false }));
       let last = -1, beat = 0, flip = 0;
       eye.soft = 9;
       k.play("hand-rush", 1);
@@ -293,7 +296,7 @@ export function createHandiwork(g) {
         const cur = list[clamp(Math.floor(at), 0, n - 1)];
         if (cur) spot.lerp(cur.at, 0.6);
         for (const p of pops) if (!p.on && t > p.t) { p.on = true; k.pop(p.q); }
-        for (const p of pops) if (p.on) k.pop(p.q, (t - p.t) / 0.22);
+        for (const p of pops) if (p.on) k.pop(p.q, (t - p.t) / (p.q.grow ? p.long : 0.22));
         // One hand holds, the other one strikes, and both change their place all the time.
         if ((beat -= k.dt) < 0) { beat = 0.085 - 0.03 * sin(u * P); flip++; if (!quiet) k.play("hand-roll", 0.55 + 0.45 * sin(u * P), sin(u * P)); else if (flip % 5 === 0) k.play("hand-brush", 0.5); eye.tv += rnd(-0.05, 0.05); if (cur && flip % 3 === 0 && !quiet) k.chips(cur.at, f, 2, 0.7, list.stone); }
         const j = (flip % 2) * 2 - 1;
@@ -336,7 +339,14 @@ export function createHandiwork(g) {
     };
     k.facing = (axis, fr) => { const y = V().copy(axis).normalize(), z = V().copy(fr).negate(), x = V().crossVectors(y, z).normalize(); z.crossVectors(x, y); return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z)); };
     // A thing stands in the room all at once, with a small hop. u: how far that is.
-    k.pop = (q, u = 0) => { if (!q.g.visible) { q.g.visible = true; k.puff(q.mid, UP, 3, 1.2); } const e = u >= 1 ? 1 : 1 - (1 - clamp(u)) ** 3 * cos(clamp(u) * 5); q.g.scale.set(1, max(0.02, e), 1); };
+    // A thing comes: what is large and made of many pieces grows from the ground up, the rest rises.
+    k.pop = (q, u = 0) => {
+      if (!q.g.visible) { q.g.visible = true; k.puff(q.mid, UP, 3, 1.2); }
+      if (q.grow === undefined) q.grow = u < 1 && !q.whole && q.size.y > 0.5 && q.size.x * q.size.z > 0.25 ? assemble(q.g) : null;
+      if (q.grow) return void q.grow(ease(clamp(u)));
+      const e = u >= 1 ? 1 : 1 - (1 - clamp(u)) ** 3 * cos(clamp(u) * 5);
+      q.g.scale.set(1, max(0.02, e), 1);
+    };
     // It is done: evening, all lamps on, he turns around once.
     function* finale() {
       phase = "done";
@@ -344,15 +354,22 @@ export function createHandiwork(g) {
       line(null);
       for (const q of k.spare(true)) k.pop(q, 1);
       for (const c of chores.flat()) try { c.last?.(); } catch (e) { console.error(e); }
-      const h0 = hour, a = script.end || {}, [x0, z0, x1, z1] = site.area, y = EYE + (a.roof ? topOfHouse(site.st.house || 0) - 0.45 : site.W.floorAt(a.at?.[0] ?? (x0 + x1) / 2, a.at?.[1] ?? (z0 + z1) / 2, a.at?.[2] || 0)), mid = V(a.at?.[0] ?? (x0 + x1) / 2, y, a.at?.[1] ?? (z0 + z1) / 2), turn0 = Math.atan2(eye.at.x - eye.p.x, eye.at.z - eye.p.z), all = (a.turn ?? 360) * (P / 180), p0 = eye.p.clone(), low0 = eye.at.y - eye.p.y, far = hypot(eye.at.x - eye.p.x, eye.at.z - eye.p.z) || 1;
+      const h0 = hour, a = script.end || {}, [x0, z0, x1, z1] = site.area, y = EYE + (a.roof ? topOfHouse(site.st.house || 0) - 0.45 : site.W.floorAt(a.at?.[0] ?? (x0 + x1) / 2, a.at?.[1] ?? (z0 + z1) / 2, a.at?.[2] || 0)), mid = V(a.at?.[0] ?? (x0 + x1) / 2, y, a.at?.[1] ?? (z0 + z1) / 2), turn0 = Math.atan2(eye.at.x - eye.p.x, eye.at.z - eye.p.z), p0 = eye.p.clone(), low0 = eye.at.y - eye.p.y, far = hypot(eye.at.x - eye.p.x, eye.at.z - eye.p.z) || 1;
+      // Once around, whatever he looks at then: face: [x, z, height] is what he sees last.
+      let all = (a.turn ?? 360) * (P / 180) * (a.way || 1), low = a.low ?? -0.09;
+      if (a.face) {
+        const [fx, fz, fy] = a.face, d = (((Math.atan2(fx - mid.x, fz - mid.z) - turn0) % (2 * P)) + 2 * P) % (2 * P);
+        all = [d, d + 2 * P, d - 2 * P, d - 4 * P].filter((v) => !a.way || v * a.way > 0).sort((p, q) => abs(abs(p) - 5.9) - abs(abs(q) - 5.9))[0];
+        if (fy !== undefined) low = (fy - y) / hypot(fx - mid.x, fz - mid.z);
+      }
       site.lamps.forEach((_, i) => { if (!a.lamps || a.lamps.includes(i)) setLater(0.25 + i * 0.4, () => { if (!lit.has(i)) k.play("hand-lamp", 0.5); lamp(i); }); });
       k.play("hand-breath", 1);
       eye.soft = 12;
-      yield* over(a.sec || 6.2, (u, t) => {
-        const w = ease(u), an = turn0 + all * w * (a.way || 1);
-        day(h0 + (1 - h0) * ease(min(1, t / 1.8)));
+      yield* over(a.sec || clamp((6.2 * abs(all)) / (2 * P), 4.4, 7), (u, t) => {
+        const w = ease(u), an = turn0 + all * w;
+        day(h0 + ((a.hour ?? 1) - h0) * ease(min(1, t / 1.8)));
         eye.p.lerpVectors(p0, mid, ease(min(1, u * 1.6)));
-        const drop = (low0 / far) * (1 - ease(min(1, u * 3))) + (a.low ?? -0.09) * ease(min(1, u * 3));
+        const drop = (low0 / far) * (1 - ease(min(1, u * 3))) + -0.09 * ease(min(1, u * 3)) * (1 - ease(max(0, u * 2 - 1))) + low * ease(max(0, u * 2 - 1));
         eye.at.set(eye.p.x + sin(an) * 3, eye.p.y + drop * 3, eye.p.z + cos(an) * 3);
         eye.bob += k.dt * 3; eye.steps = 0.25 * sin(u * P);
       });

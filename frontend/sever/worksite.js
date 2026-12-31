@@ -10,7 +10,7 @@ import { START, stageOf, stations } from "./estate.js";
 import { machine } from "./fittings.js";
 import { isBig } from "./halls.js";
 import { scenery } from "./models.js";
-import { wings } from "./wings.js";
+import { topOfHouse, wings } from "./wings.js";
 import { tree } from "./props.js";
 import { FARM, PINES, PIT, PORT, SHEDS, TERRACE, VERANDA, WINGS } from "./plot.js";
 
@@ -93,11 +93,17 @@ export function raise(g, id, level, o = {}) {
     W.lamp = (x, y, z, hex, power = 18, far = 9, flicker = 0) => { if (mine(x, z, 0.4)) lamps.push({ x, y: y + W.batch.base, z, hex, power, far, flicker }); void lamp; };
     // Flames have a drawing of their own, and burn when he has lit them.
     W.fire = (b, x, y, z) => { rest.push({ b, x, y, z, at: [b.X, b.Y, b.Z] }); };
-    wings(W, st);
+    wings(W, id === "mast" ? { ...st, mast: level - 1 } : st);
     const under = level > 1 || ["house", "kitchen"].includes(id) ? ROOF[id]?.(e, level) : null;
     if (under && !o.bare) timber(W.batch, id === "store" ? area : WINGS[id], under);
     grounds(W, paint, st, stage);
   }));
+  // On the ridge there is only a box with a post at first, and the ropes of the mast come when it stands.
+  if (id === "mast") {
+    const top = topOfHouse(st.house || 0), b = new Batch(), iron = 0x4a565d;
+    if (level < 2) { b.on({ name: "stub" }, () => b.at(3.2, -7.5).box("*metal", iron, 0, top - 0.25, 0, 0.5, 0.3, 0.6).cyl("*metal", 0x59646b, 0, top, 0, 0.06, 0.8, 8).box("*metal", iron, 0, top + 0.72, 0, 0.22, 0.2, 0.2)); root.add(b.mesh()); }
+    else { b.on({ name: "ropes" }, () => { for (const [x, z] of [[2.6, 2.2], [-2.6, 2.2], [0, -2.6]]) b.at(0, 0).rod("*metal", 0x8c979c, 0, 3.52, 0, x, -1.5, z, 0.008, 3); }); const g3 = b.mesh(); g3.position.set(1.6, top, -7.5); items.push({ name: "ropes", turn: 0, q: {}, l: 0, x: 1.6, z: -7.5, g: g3, home: g3.position.clone(), wall: true, box: new T.Box3(), size: V(1, 1, 1), mid: V(1.6, top + 1, -7.5), fires: [], glow: glimmer(g3), prims: [], whole: true }); }
+  }
   // The stations of this part are things of their own as well: machines, beds, shelves, hens, the shaft.
   for (const q of stations({ ruins: [] }, { ...START, [id]: level })) {
     if (q.mod !== id || id === "fence" || !(isBig(q.t) || SCENE.includes(q.t))) continue;
@@ -105,9 +111,12 @@ export function raise(g, id, level, o = {}) {
     g3.position.set(q.x, W.floorAt(q.x, q.z, 0), q.z);
     g3.rotation.y = q.rot;
     g3.updateMatrixWorld(true);
+    // No fire and no shine before he has lit it.
+    if (g3.userData.flame) g3.userData.flame.visible = false;
+    const shine = []; g3.traverse((m) => { if (m.isSprite) shine.push(m); }); for (const m of shine) m.visible = false;
     if (was) { root.add(g3); continue; }
     const box = new T.Box3().setFromObject(g3);
-    items.push({ name: q.t, i: q.i, turn: q.rot, q: {}, l: 0, x: q.x, z: q.z, g: g3, home: g3.position.clone(), wall: false, box, size: box.getSize(V()), mid: box.getCenter(V()), fires: [], glow: glimmer(g3), prims: [], station: true });
+    items.push({ name: q.t, i: q.i, turn: q.rot, q: {}, l: 0, x: q.x, z: q.z, g: g3, home: g3.position.clone(), wall: false, box, size: box.getSize(V()), mid: box.getCenter(V()), fires: [], glow: glimmer(g3), prims: [], station: true, shine });
   }
   // Under a roof on posts there is no lamp yet: a lantern on a hook.
   if (level < 2 && SHEDS[id]) { const b = new Batch(); b.on({ name: "lanterns" }, () => { for (const l of lamps) if (within(l.x, l.z, SHEDS[id])) b.at(l.x, l.z).rod("plain", 0x2a2622, 0, l.y + 0.24, 0, 0, l.y + 1.1, 0, 0.006, 4).cyl("*metal", 0x4a4038, 0, l.y - 0.1, 0, 0.08, 0.04, 11).cyl("!plain", 0xffc870, 0, l.y - 0.06, 0, 0.05, 0.14, 10).cyl("*metal", 0x4a4038, 0, l.y + 0.08, 0, 0.075, 0.05, 11, 0.03).ring("*metal", 0x4a4038, 0, l.y + 0.18, 0, 0.055, 0.006, P / 2, 0, 0, 12, 4); }); if (b.squares.size) root.add(b.mesh()); }
@@ -121,7 +130,7 @@ export function raise(g, id, level, o = {}) {
   }
   // The forest throws no shadows, or the low sun would never come in.
   const wood = new Batch(), far = new T.Group(), mx = (area[0] + area[2]) / 2, mz = (area[1] + area[3]) / 2;
-  apart(4100, () => trees(wood));
+  apart(4100, () => trees(wood, o.fell));
   wood.build(far);
   for (const m of far.children) m.castShadow = false;
   root.add(far);
@@ -161,6 +170,67 @@ export function pieces(b) {
   for (const m of ["box", "soft", "lathe", "loft", "face", "geo"]) { const f = b[m]; b[m] = (...a) => { const from = solid()?.i || 0; f.apply(b, a); list.push([from, solid()?.i || 0]); return b; }; }
   return list;
 }
+// What a finished drawing is made of: every box, log and stone in it for itself, with its corners. Corners at the same place belong
+// together. Told in the space of g.
+export function shards(g) {
+  g.updateMatrixWorld(true);
+  const inv = g.matrixWorld.clone().invert(), M = new T.Matrix4(), out = [], a = V();
+  g.traverse((m) => {
+    if (!m.isMesh || m.isInstancedMesh) return;
+    const p = m.geometry.attributes.position, n = p.count, index = m.geometry.index, arr = index ? index.array : Uint32Array.from({ length: n }, (_, i) => i), up = Int32Array.from({ length: n }, (_, i) => i), at = new Map(), all = new Map();
+    const find = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+    for (let i = 0; i < n; i++) { const key = (Math.round(p.getX(i) * 2000) * 73856093) ^ (Math.round(p.getY(i) * 2000) * 19349663) ^ (Math.round(p.getZ(i) * 2000) * 83492791), j = at.get(key); if (j === undefined) at.set(key, i); else up[find(i)] = find(j); }
+    for (let t = 0; t < arr.length; t += 3) { const r = find(arr[t]); up[find(arr[t + 1])] = r; up[find(arr[t + 2])] = r; }
+    M.multiplyMatrices(inv, m.matrixWorld);
+    for (let t = 0; t < arr.length; t += 3) {
+      const r = find(arr[t]);
+      let q = all.get(r);
+      if (!q) all.set(r, (q = { m, M: M.clone(), tri: [], box: new T.Box3() }));
+      for (let e = 0; e < 3; e++) { q.tri.push(arr[t + e]); q.box.expandByPoint(a.fromBufferAttribute(p, arr[t + e]).applyMatrix4(M)); }
+    }
+    out.push(...all.values());
+  });
+  return out;
+}
+const subset = (m, tri, own = true) => { const g = new T.BufferGeometry(); for (const [name, at] of Object.entries(m.geometry.attributes)) g.setAttribute(name, own ? at.clone() : at); g.setIndex(tri); return g; };
+// A part of a thing becomes a thing of its own that he can carry: everything in it that lies in this box, [x0, y0, z0, x1, y1, z1].
+// Its middle is where its own middle is.
+export function carve(site, name, label, [x0, y0, z0, x1, y1, z1]) {
+  const it = site.items.find((q) => q.name === name);
+  if (!it) throw new Error("Nothing called " + name);
+  const inside = new T.Box3(V(x0, y0, z0), V(x1, y1, z1)), g = new T.Group(), by = new Map(), box = new T.Box3();
+  for (const q of shards(it.g)) { const own = inside.containsBox(q.box), l = by.get(q.m) || { out: [], rest: [], M: q.M }; by.set(q.m, l); l[own ? "out" : "rest"].push(...q.tri); if (own) box.union(q.box); }
+  if (box.isEmpty()) throw new Error("Nothing of " + name + " in there");
+  const mid = box.getCenter(V());
+  for (const [m, l] of by) {
+    if (!l.out.length) continue;
+    const c = new T.Mesh(subset(m, l.out).applyMatrix4(l.M).translate(-mid.x, -mid.y, -mid.z), m.material);
+    c.castShadow = m.castShadow; c.receiveShadow = m.receiveShadow; c.customDepthMaterial = m.customDepthMaterial; Object.assign(c.userData, m.userData);
+    g.add(c);
+    // It keeps its own points: nobody else must see that something is missing.
+    m.geometry = subset(m, l.rest);
+  }
+  const q = new T.Quaternion().setFromAxisAngle(V(0, 1, 0), it.turn), home = mid.clone().applyQuaternion(q).add(it.home), size = box.getSize(V());
+  g.position.copy(home); g.quaternion.copy(q); it.g.parent?.add(g);
+  const one = { name: label, of: name, turn: it.turn, q: {}, l: it.l, g, home, wall: true, box: new T.Box3().setFromObject(g), size, mid: home.clone(), fires: [], glow: glimmer(g), prims: [], part: true, parent: it };
+  site.items.push(one);
+  return one;
+}
+// A thing that comes together piece by piece, from the ground up. Returns set(u).
+export function assemble(g) {
+  const list = shards(g).map((q) => ({ ...q, y: q.box.min.y + (q.box.max.y - q.box.min.y) * 0.12 + (abs(q.box.min.x + q.box.max.x) + abs(q.box.min.z + q.box.max.z)) * 0.015 })).sort((a, b) => a.y - b.y), by = new Map();
+  if (list.length < 3) return null;
+  list.forEach((q, i) => { const l = by.get(q.m) || { tri: [], ends: [] }; by.set(q.m, l); l.tri.push(...q.tri); l.ends.push([i, l.tri.length]); });
+  for (const [m, l] of by) { const geo = new T.BufferGeometry(); for (const [name, at] of Object.entries(m.geometry.attributes)) geo.setAttribute(name, at); geo.setIndex(l.tri); geo.boundingSphere = m.geometry.boundingSphere; geo.boundingBox = m.geometry.boundingBox; m.geometry = geo; }
+  let last = -1;
+  return (u) => {
+    const n = Math.round(clamp01(u) * list.length);
+    if (n === last) return;
+    last = n;
+    for (const [m, l] of by) { let c = 0; for (const [i, e] of l.ends) { if (i >= n) break; c = e; } m.geometry.setDrawRange(0, c); }
+  };
+}
+const clamp01 = (u) => max(0, min(1, u));
 // The timber under a roof as he sees it from below: beams from wall to wall, a post in the middle, braces, rafters, and boards
 // where the roof goes on over the next wing. roof: [along which axis the ridge runs, how high it rises, where it begins], ends: which
 // ends are closed here.
@@ -201,8 +271,8 @@ export function wallAt(W, x, z, turn) {
 }
 const inWing = (x, z) => Object.values(WINGS).some((r) => within(x, z, r, -0.05));
 // The forest around the yard: pines near the fence, others behind them, and the light between the trunks.
-function trees(b) {
-  for (const [x, z] of PINES) tree(b, x, z, { kind: "pine", k: 1.05 + rand() * 0.35, far: true });
+function trees(b, fell = []) {
+  for (const [x, z] of PINES) if (!fell.some(([a, c, r]) => hypot(x - a, z - c) < r)) tree(b, x, z, { kind: "pine", k: 1.05 + rand() * 0.35, far: true });
   for (let i = 0; i < 34; i++) { const a = (i / 34) * 2 * P + rand() * 0.12, r = 27 + rand() * 9; tree(b, sin(a) * r, cos(a) * r, { kind: "pine", k: 1.2 + rand() * 0.6, far: true }); }
 }
 
