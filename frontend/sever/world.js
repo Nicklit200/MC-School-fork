@@ -72,7 +72,7 @@ export const MOODS = [
 const RADIUS = { gnome: 0.24, flamingo: 0.24, owl: 0.28, tree: 0.36, birch: 0.3, oak: 0.5, maple: 0.4, fruit: 0.3, saw: 0.7, bike: 0.35, moto: 0.55, oldmoto: 0.8, v8stand: 0.7, wheelstand: 0.75, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, lead: 0.78, sulfur: 0.78, titan: 0.78, print: 0.3, friend: 0.3, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, cabinet: 0.5, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15, gift: 0.5 };
 const BOXES = { cab: [3.5, 1.4], cell: [2.7, 1.25], ...Object.fromEntries(Object.entries(CABINS).map(([t, q]) => [t, [q.hw, q.hd]])), mine: [1.4, 1.95], hut: [1.4, 1.2], camp: [1.4, 1.2], sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [0.98, 2.5], pickup: [0.9, 2.15], wardrobe: [0.88, 0.36], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], steelfence: [1, 0.15], fence: [1, 0.1], ...Object.fromEntries(Object.entries(BIG).map(([t, p]) => [t, p.half])),
   // What is longer than deep, so that it matters which way it is turned.
-  garage: [2.3, 1.8], carbay: hall.HALF, coop: [1.6, 1.3], moto: [0.46, 1.12], pot: [1.6, 0.9], bench: [1, 0.5], gunbench: [1, 0.5], saw: [1, 0.5], box: [0.55, 0.36], chest: [0.55, 0.36], smallbox: [0.39, 0.25], radio: [0.65, 0.42], stove: [0.46, 0.37], cabinet: [0.59, 0.32], board: [0.8, 0.12], bike: [0.3, 1] };
+  garage: [2.3, 1.8], coop: [1.6, 1.3], moto: [0.46, 1.12], pot: [1.6, 0.9], bench: [1, 0.5], gunbench: [1, 0.5], saw: [1, 0.5], box: [0.55, 0.36], chest: [0.55, 0.36], smallbox: [0.39, 0.25], radio: [0.65, 0.42], stove: [0.46, 0.37], cabinet: [0.59, 0.32], board: [0.8, 0.12], bike: [0.3, 1] };
 // Nobody runs into these, but they need their room when he puts something down.
 const FLAT = { floor: [1, 1], field: [1.3, 0.9], rug: [1.15, 0.75], junk: [0.75, 0.75], stump: [0.32, 0.32], rubble: [0.95, 0.3] };
 // The cars at home and in the quarry and the depot, and what they are measured by.
@@ -179,10 +179,8 @@ function ground(root, zone, mood, patches, wind, edge) {
   const blade = new T.PlaneGeometry(0.05, 1, 1, 2).translate(0, 0.5, 0), bp = blade.attributes.position;
   for (let i = 0; i < bp.count; i++) { bp.setX(i, bp.getX(i) * (1 - bp.getY(i) * 0.9)); bp.setZ(i, bp.getY(i) ** 2 * 0.3); }
   const grassMat = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 1 });
-  grassMat.onBeforeCompile = (sh) => {
-    sh.uniforms.wind = wind;
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float wind;").replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.x += position.y * position.y * .22 * sin(wind * 1.6 + instanceMatrix[3].x * .5 + instanceMatrix[3].z * .3);");
-  };
+  // Every blade leans its own way and stays like that: the air is calm.
+  grassMat.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.x += position.y * position.y * .16 * sin(instanceMatrix[3].x * .5 + instanceMatrix[3].z * .3);"); };
   const total = [5200, 6500, 2600, 2200][zone], turf = new T.InstancedMesh(blade, grassMat, total), m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), col = new T.Color();
   const data = c.getImageData(0, 0, 256, 256).data;
   let used = 0;

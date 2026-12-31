@@ -17,8 +17,8 @@ import { arrange, isShelf, pay, stow } from "./stock.js";
 export const PARTS = {
   house: { name: "Дом", levels: [
     { name: "Починенный дом", say: "Крыша не течёт, стены целые", cost: { log: 8, stone: 4, nails: 4 }, gives: [["heart", "+5 здоровья"], ["home", "Стены и крыша"]], marks: ["build:home"], goal: ["house", "build:home"] },
-    { name: "Крепкий дом", say: "Веранда, балки, свой насос", who: "carpenter", cost: { plank: 20, birchplank: 16, stone: 24, nails: 16, bolts: 8, steel: 4 }, gives: [["heart", "+15 здоровья"], ["shield", "Забор на 40% крепче"], ["drop", "Своя вода"]], goal: ["up:house"] },
-    { name: "Усадьба", say: "Второй этаж, стекло и терраса", who: "carpenter", cost: { oakplank: 14, mapleplank: 8, stone: 20, steel: 8, plastic: 8, copperbar: 6, bolts: 12 }, gives: [["heart", "+25 здоровья"], ["home", "Второй этаж"], ["mend", "Дома раны заживают вдвое быстрее"]] },
+    { name: "Крепкий дом", say: "Веранда, балки, свой насос", who: "carpenter", cost: { plank: 20, birchplank: 16, stone: 24, nails: 16, bolts: 8, steel: 4 }, gives: [["heart", "Ещё +10 здоровья"], ["shield", "Забор на 40% крепче"], ["drop", "Своя вода"]], goal: ["up:house"] },
+    { name: "Усадьба", say: "Второй этаж, стекло и терраса", who: "carpenter", cost: { oakplank: 14, mapleplank: 8, stone: 20, steel: 8, plastic: 8, copperbar: 6, bolts: 12 }, gives: [["heart", "Ещё +10 здоровья"], ["home", "Второй этаж"], ["mend", "Дома раны заживают вдвое быстрее"]] },
   ] },
   workshop: { name: "Мастерская", folk: "gunsmith", levels: [
     { name: "Верстак", say: "Навес и верстак для первых вещей", cost: { log: 6, stone: 4, nails: 4 }, gives: [["craft", "Лом, мачете, броня, велосипед"]], marks: ["build:bench"], goal: ["build:bench"] },
@@ -67,14 +67,14 @@ export const PARTS = {
     { name: "Радиостанция", say: "Антенна и рация в доме", at: "bench", cost: { chip: 3, ingot: 4, bolts: 4, tape: 2 }, gives: [["sound", "Связь со спасателями"]], marks: ["build:radio"], goal: ["build:radio"] },
   ] },
   mine: { name: "Шахта", folk: "smelter", levels: [
-    { name: "Шахта", say: "Под двором руда. Копает шахтёр", cost: { log: 12, plank: 10, steel: 3, bolts: 6, rope: 4 }, gives: [["gears", "Руда, камень и уголь сами"]], marks: ["build:mine"], goal: ["build:mine"] },
+    { name: "Шахта", who: "smelter", say: "Под двором руда. Копает шахтёр", cost: { log: 12, plank: 10, steel: 3, bolts: 6, rope: 4 }, gives: [["gears", "Руда, камень и уголь сами"]], marks: ["build:mine"], goal: ["build:mine"] },
   ] },
 };
 export const IDS = Object.keys(PARTS);
 // Seconds of play it takes to build it with one pair of hands, level by level. The first things stand soon, a storey takes half
 // an hour. The site itself: site.js.
 export const SECS = {
-  house: [300, 900, 1800], workshop: [90, 480, 900, 1200, 1800], carpentry: [90, 600, 1500], smeltery: [90, 600, 1500], store: [60, 360, 900, 1800],
+  house: [120, 900, 1800], workshop: [90, 480, 900, 1200, 1800], carpentry: [90, 600, 1500], smeltery: [90, 600, 1500], store: [60, 360, 900, 1800],
   garage: [420, 1200, 1500], kitchen: [360, 480], farm: [180, 480, 1200], fence: [600, 1200, 1800], mast: [180, 600], mine: [900],
 };
 export const levelOf = (s, id) => s.estate?.[id] || 0;

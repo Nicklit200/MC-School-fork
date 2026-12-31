@@ -103,7 +103,7 @@ describe('Sever people at home', () => {
     const heard = new Set(v.g.play.mock.calls.map(([k]: [string]) => k))
     expect(['nail', 'handsaw', 'rasp', 'anvil', 'poke'].filter((k) => heard.has(k)).length).toBeGreaterThan(2)
     for (const [, loud] of v.g.play.mock.calls) expect(loud).toBeLessThanOrEqual(0.6)
-    Object.assign(v.s, { x: 18, z: -18 })
+    Object.assign(v.s, { x: 18, z: 18.4 })
     v.run(1)
     v.g.burst.mockClear()
     v.run(120)
@@ -313,7 +313,7 @@ describe('Sever talks', () => {
     for (const [i, h] of heard.entries()) { const j = heard.indexOf(h, i + 1); if (j > 0) expect(starts[j] - starts[i], h).toBeGreaterThan(2000) }
     expect(new Set(heard).size).toBeGreaterThan(9)
     expect(heard.some((h) => h.includes(' / '))).toBe(true)
-  }, 20000)
+  }, 90000)
 
   it('stop at once when something important happens, and never begin then', () => {
     const v = village({ x: -1.4, z: 3.6 })

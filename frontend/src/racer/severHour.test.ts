@@ -29,6 +29,8 @@ vi.mock('three', async (load) => {
 // The house is drawn with pictures from a file, and nobody loads them here.
 vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 // @ts-ignore: plain JS game module
+import { aimOf, next as nextOf } from '../../sever/estate.js'
+// @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
 import * as stock from '../../sever/stock.js'
@@ -71,16 +73,36 @@ describe('Sever first hour', () => {
     let row = 0, why = '', trips = 0, other = 0
     // Two seconds of something else end a pause.
     const still = (what: string, sec: number, name: string) => { spent[what] += sec; if (['hands', 'bench', 'wait'].includes(what)) { row += sec; other = 0; why = why || name } else if ((other += sec) > 2) { if (row) pauses.push([why, row]); row = 0; why = '' } }
-    const tick = (what: string, name = '') => { g.foes.splice(0).forEach((f: any) => f.g.removeFromParent()); Object.assign(s, { food: 90, water: 90, hp: 100 }); if (g.panel.mode) g.panel.tick(DT); else { g.update(DT); g.animate(DT) } still(what, DT, name) }
+    // The clock on the wall goes as fast as the game: by it goes what is being built.
+    let wall = Date.now()
+    g.site.clock.now = () => wall
+    const tick = (what: string, name = '') => { wall += DT * 1000; g.foes.splice(0).forEach((f: any) => f.g.removeFromParent()); Object.assign(s, { food: 90, water: 90, hp: 100 }); if (g.panel.mode) g.panel.tick(DT); else { g.update(DT); g.animate(DT) } still(what, DT, name) }
     const op = (name: string) => { const b = $('[data-op="' + name + '"]') as HTMLButtonElement; expect(b, name).toBeTruthy(); expect(b.disabled, name + ' ' + $('#overlay').textContent).toBe(false); b.click() }
     // A look at a window takes a person two seconds.
     const look = () => { for (let t = 0; t < 2; t += DT) tick('window') }
     const go = (o: any) => { if (Math.hypot(o.x - s.x, o.z - s.z) > 1.3) g.walkTo(o, o); for (let i = 0; i < 900 && g.way && !g.panel.mode && !g.job; i++) tick('walk') }
-    const put = () => { for (let i = 0; i < 4 && g.builder.on; i++) { g.builder.put(); spent.build += 1.5; g.animate(0.5) } expect(g.builder.on).toBe(false) }
+    const grows = () => { for (let j = 0; j < 600 && (g.growth.on || (g.paused && !g.panel.mode)); j++) { wall += DT * 1000; g.animate(DT); still('build', DT, '') } }
+    // A part of the house: one look at the window of the base, one button, and a site begins.
+    const raise = (id: string) => {
+      g.base.open(id)
+      for (let t = 0; t < 2; t += DT) { g.animate(DT); still('window', DT, '') }
+      const b = document.querySelector('#base [data-op="build"]') as HTMLButtonElement
+      expect(b?.disabled, id + ' ' + document.querySelector('#base aside')?.textContent).toBe(false)
+      b.click()
+      grows()
+      expect(g.growth.on).toBe(false)
+      // It takes its time, so he takes a hand in it at once: half a minute, and then what is left takes half as long.
+      expect(g.site.mayHelp(s)).toBe(true)
+      for (let t = 0; t < 32; t += DT) { wall += DT * 1000; g.site.work(s); still('build', DT, '') }
+      g.site.lend(s, 1)
+    }
     // One thing after the other, as the mark says it.
     for (let i = 0; i < 400 && s.step < to; i++) {
       if (g.panel.mode) g.panel.close(true)
+      document.querySelectorAll('.brought').forEach((e) => e.remove())
+      grows()
       const aim = g.goal(), step = STEPS[s.step]
+      if (s.site && (!aim.at || aim.at.t === 'site')) { for (let j = 0; j < 10; j++) tick('wait', 'site ' + s.site?.id); continue }
       const raw = aim.zone !== undefined || (aim.tip && /^Попадаются редко/.test(aim.tip))
       if (raw) {
         // He goes out and brings everything that is still missing for this step.
@@ -90,6 +112,8 @@ describe('Sever first hour', () => {
           if (left <= 0) continue
           if (a === 'own') { lay({ [k]: left }); continue }
           if (a === 'get') { lay({ [k]: left }); g.event(t.key, left); continue }
+          const own = a === 'build' && aimOf(s, t.goal)
+          if (own) { lay(stock.lacking(s, nextOf(s, own.id).cost)); continue }
           const r = RECIPES[k] || BUILDS[k]
           if (r) lay(stock.lacking(s, stock.times(r.cost, RECIPES[k] ? Math.ceil(left / (r.n || 1)) : 1)))
         }
@@ -100,6 +124,7 @@ describe('Sever first hour', () => {
         still('walk', 5, '')
         continue
       }
+      if (aim.button === 'build') { raise(aim.k); log.push('built ' + aim.k); continue }
       if (aim.button) {
         // By hand, in the open window.
         g.panel.open('craft', { tab: 'items', recipe: aim.k })
@@ -107,7 +132,6 @@ describe('Sever first hour', () => {
         op('make')
         for (let j = 0; j < 200 && g.panel.mode; j++) { tick('hands', aim.k); if (!$('.busy')) break }
         log.push('by hand ' + aim.k)
-        put()
         continue
       }
       const o = aim.at
@@ -126,7 +150,6 @@ describe('Sever first hour', () => {
         if (aim.k && $('[data-op="recipe:' + aim.k + '"]')) { op('recipe:' + aim.k); while (aim.n > 1 && +$('.dial b').textContent! < aim.n && !($('[data-op="times:' + (+$('.dial b').textContent! + 1) + '"]') as HTMLButtonElement)?.disabled) op('times:' + (+$('.dial b').textContent! + 1)) }
         op('make')
         log.push(o.t + ': ' + aim.k + ' x' + (aim.n || 1))
-        put()
         if (g.panel.mode) g.panel.close(true)
       }
       for (let j = 0; j < 4000 && g.job?.craft; j++) tick('bench', aim.k)

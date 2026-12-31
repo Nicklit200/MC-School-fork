@@ -69,7 +69,7 @@ export function createBase(g) {
   // Nobody knows who it is that calls for help: it may be the one he needs. Whoever has said his name is known.
   function caller(k) {
     const known = met(s, k), unknown = Object.keys(s.folk).some((q) => guest(s, q) && !met(s, q));
-    return !(known && s.folk[k]) && !unknown && !s.follow && !hindered(s) ? lines(s).find((e) => e.id === "find" && (!known || s.cast[e.spot] === k)) : null;
+    return !(known && s.folk[k]) && !unknown && !s.follow && !s.wave ? lines(s).find((e) => e.id === "find" && (!known || s.cast[e.spot] === k)) : null;
   }
   const hint = (k, call) => (call ? "Кто-то зовёт на помощь" : s.follow ? "С вами идёт человек" : Object.keys(s.folk).some((q) => guest(s, q)) ? "Поговорите с гостем во дворе" : "Ищите живых людей");
   function text() {
@@ -79,15 +79,16 @@ export function createBase(g) {
     // What is missing for it is said in words. Whoever is there already looks on from the row of the levels.
     const who = list.filter((q) => !q.ok).map((q) => '<p class="who">' + (q.folk ? face(q) : glyph(q.icon || "craft")) + "<span>" + q.text + (q.folk ? "<small>" + hint(q.folk, call) + "</small>" : "") + "</span></p>").join(""), crew = list.filter((q) => q.ok && q.folk).map((q) => '<i class="crew" aria-label="' + q.text + '">' + face(q) + glyph("check") + "</i>").join("");
     // The fence remembers what the horde has done to it.
-    const mend = hurt?.n ? '<div class="hurt"><p>' + (hurt.fallen ? "Проломов: " + hurt.fallen + ", повреждено: " + (hurt.n - hurt.fallen) : "Повреждено секций: " + hurt.n) + "</p>" + chips(hurt.cost) + '<button data-op="fix" class="teal"' + (mendable(s) ? "" : " disabled") + ">Починить</button></div>" : "";
+    const harm = hurt?.n ? hurt.fallen ? "Проломов: " + hurt.fallen + ", повреждено: " + (hurt.n - hurt.fallen) : "Повреждено секций: " + hurt.n : "", head = "<header><small>" + p.name + (n ? l ? ", уровень " + (l + 1) : "" : "") + "</small><h2>" + cur.name + '</h2><div class="rank">' + pips(l, top) + crew + "</div></header>", named = (cost) => (pick && cost?.[pick] ? '<p class="say thing"><b>' + ITEMS[pick].name + "</b> " + (g.from(pick) || "") + "</p>" : "");
+    // As long as there is something to mend with, that comes before anything better.
+    if (harm && mendable(s) && !s.wave) return head + '<div class="body"><div class="hurt"><p>' + harm + "</p>" + named(hurt.cost) + chips(hurt.cost) + '</div></div><footer><button data-op="fix" class="gold">Починить</button></footer>';
     // It is being built just now: how long still, who is at it, and that he can take a hand in it himself.
-    if (s.site?.id === id) return "<header><small>" + p.name + (l ? ", уровень " + (l + 1) : "") + "</small><h2>" + cur.name + '</h2><div class="rank">' + pips(l, top) + "</div></header>" +
+    if (s.site?.id === id) return head +
       '<div class="body"><div class="going"><p>Стройка идёт<b class="left"></b></p><i class="line"><i></i></i><p class="crew2">' + (works.crew(s, id).map((k) => '<i class="face" style="background-image:url(' + g.face(k) + ')" aria-label="' + FOLK[k].name + '"></i>').join("") || "<span>Идёт сама, даже пока вас нет</span>") + "</p></div>" +
       '<ul class="gives">' + cur.gives.map(([q, w]) => "<li>" + glyph(q) + "<span>" + w + "</span></li>").join("") + "</ul></div>" +
       (works.mayHelp(s) ? '<footer><button data-op="help" class="gold">Помочь строить<small>время вдвое меньше</small></button></footer>' : '<p class="done">' + glyph("check") + "Вы уже помогли</p>");
-    return "<header><small>" + p.name + (n ? l ? ", уровень " + (l + 1) : "" : "") + "</small><h2>" + cur.name + '</h2><div class="rank">' + pips(l, top) + crew + "</div></header>" +
-      '<div class="body">' + (pick && n?.cost[pick] ? '<p class="say thing"><b>' + ITEMS[pick].name + "</b> " + (g.from(pick) || "") + "</p>" : who || '<p class="say">' + cur.say + "</p>") + '<ul class="gives">' + cur.gives.map(([q, w]) => "<li>" + glyph(q) + "<span>" + w + "</span></li>").join("") + "</ul>" + mend + (n ? chips(n.cost) : "") + "</div>" +
-      (call ? '<footer><button data-op="seek:' + call.line + '" class="gold">Показать дорогу</button></footer>' : n ? '<footer><button data-op="build" class="gold"' + (can(s, id) ? "" : " disabled") + ">" + (l ? "Улучшить" : "Построить") + "<small>" + works.promise(s, id) + "</small></button></footer>" : '<p class="done">' + glyph("check") + "Лучше уже не сделать</p>") + (stop ? '<p class="stop">' + stop + "</p>" : "");
+    return head + '<div class="body">' + (stop ? '<p class="stop">' + stop + "</p>" : named(n?.cost) || who || '<p class="say">' + (harm || cur.say) + "</p>") + '<ul class="gives">' + cur.gives.map(([q, w]) => "<li>" + glyph(q) + "<span>" + w + "</span></li>").join("") + "</ul>" + (n ? chips(n.cost) : "") + "</div>" +
+      (call ? '<footer><button data-op="seek:' + call.line + '" class="gold">Показать дорогу</button></footer>' : n ? '<footer><button data-op="build" class="gold"' + (can(s, id) ? "" : " disabled") + ">" + (l ? "Улучшить" : "Построить") + "<small>" + works.promise(s, id) + "</small></button></footer>" : '<p class="done">' + glyph("check") + "Лучше уже не сделать</p>");
   }
   function draw() {
     const ready = many(s);

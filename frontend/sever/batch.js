@@ -296,7 +296,7 @@ export class Batch {
     return this;
   }
 
-  // Cut out picture, standing on y and looking along +z. `sway` moves its top in the wind.
+  // Cut out picture, standing on y and looking along +z. `sway`: how much its top gives way when it is touched.
   card(name, hex, x, y, z, w, h, turn = 0, { sway = 0, lean = 0, up = 0, flip = false, glow = 0, roll = 0, part } = {}) {
     const q = this.buffer("cut", y), c = this.paint(hex), r = part ? this.piece(rect(name), part) : rect(name), M = spin(lean, turn, roll), a = q.v;
     q.need(4, 6);
@@ -411,9 +411,9 @@ export class Batch {
 
 // rise: in this box of the ground nothing is drawn above lift, because it is only growing. mark: this one glows as much as lure
 // says: he has chosen it.
-// Shared by all materials: heights of the walls, who has to stay visible, the wind, and where plants are shaken: x, z, how
-// far around, how hard.
-export const U = { tilesMap: { value: null }, decorMap: { value: null }, wordsMap: { value: null }, cuts: { value: Array.from({ length: 64 }, () => new T.Vector4(99, 99, 99, 99)) }, focus: { value: Array.from({ length: 4 }, () => new T.Vector4()) }, wind: { value: 0 }, stir: { value: Array.from({ length: 7 }, () => new T.Vector4()) }, air: { value: new T.Color(0x9fb4c4) }, rise: { value: new T.Vector4() }, lift: { value: 99 }, heat: { value: 1 }, mark: { value: new T.Vector4() }, lure: { value: 0 }, hollow: { value: 0 }, rough: { value: tiles.names.map((n) => LAYER[n][1]) } };
+// Shared by all materials: heights of the walls, who has to stay visible, wind: the seconds that whatever moves by itself goes
+// by, and where plants are shaken: x, z, how far around, how hard. The air is calm: a plant moves only where it is touched.
+export const U = { tilesMap: { value: null }, decorMap: { value: null }, wordsMap: { value: null }, cuts: { value: Array.from({ length: 64 }, () => new T.Vector4(99, 99, 99, 99)) }, focus: { value: Array.from({ length: 4 }, () => new T.Vector4()) }, wind: { value: 0 }, stir: { value: Array.from({ length: 7 }, () => new T.Vector4(0, 0, 0, 0)) }, air: { value: new T.Color(0x9fb4c4) }, rise: { value: new T.Vector4() }, lift: { value: 99 }, heat: { value: 1 }, mark: { value: new T.Vector4() }, lure: { value: 0 }, hollow: { value: 0 }, rough: { value: tiles.names.map((n) => LAYER[n][1]) } };
 // Walls keep the height they are cut at, 99 is a whole wall. Closed rooms keep the height of the dark
 // that covers them, OPENING is added while it sinks, and BRIGHT rooms are open.
 export const setCut = (id, v) => U.cuts.value[id >> 2].setComponent(id & 3, v);
@@ -439,8 +439,6 @@ const PLACE = `
   #ifdef PLANTS
   float sway = tint.a < .5 ? max(0., tint.a * 255. - 1.) / 120. : 0.;
   if (sway > 0.) {
-    transformed.x += sway * .16 * (sin(wind * 1.5 + position.x * .6 + position.z * .35) + .4 * sin(wind * 3.7 + position.z * 1.3));
-    transformed.z += sway * .07 * sin(wind * 1.9 + position.x * .4);
     vec2 off = position.xz - focus[0].xz; float d = length(off), q = sway * smoothstep(1.15, .15, d);
     transformed.xz += off / max(d, .05) * q * .75; transformed.y -= q * .5;
     for (int i = 0; i < 7; i++) if (stir[i].w > 0.) {
