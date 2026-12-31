@@ -41,7 +41,7 @@ export function* carry(k, o) {
   for (;;) {
     const dt = yield;
     t += dt;
-    k.want = { how: "drag", from: g1.copy(p).add(grip), to: g2.copy(to.p).add(grip), free: t > 0.12 };
+    k.want = { how: "drag", from: k.safe(g1.copy(p).add(grip)), to: g2.copy(to.p).add(grip), free: t > 0.12 };
     was.copy(p);
     if (thumb.hit) {
       const m = k.ray(thumb.x, thumb.y, face, n);
@@ -196,7 +196,9 @@ export function* pull(k, o) {
   for (;;) {
     const dt = yield;
     t += dt;
-    k.want = { how: "pull", at: o.at, dir, long: long * 1.15, free: t > 0.1 };
+    // Wherever he takes hold: there has to be room for the whole pull.
+    const grab = k.safe(o.at, dir[0] * long * 1.15, dir[1] * long * 1.15);
+    k.want = { how: "pull", at: grab, dir, long: long * 1.15, free: t > 0.1 };
     if (thumb.hit) { base = sum; now = 0; k.play(o.grab || "hand-lift", 0.5); }
     if (thumb.down) {
       const d = (thumb.x - thumb.x0) * dir[0] + (thumb.y - thumb.y0) * dir[1], v = clamp(d / long, 0, 1.15), want = base + max(now, min(v, 1));
@@ -207,7 +209,7 @@ export function* pull(k, o) {
     } else { if (now > 0) { base = sum = Math.max(sum, base + (now > 0.8 ? 1 : now)); if (now > 0.8) sum = Math.min(sum, base); now = 0; o.free?.(sum / all); } }
     const u = clamp(sum / all);
     o.step(u, dt, thumb.down, clamp(sum - Math.floor(min(sum, all - 1e-3))));
-    k.mark(thumb.down ? null : o.at, u);
+    k.mark(thumb.down ? null : grab, u);
     if (sum >= all - 0.06) break;
   }
   k.want = null;

@@ -282,10 +282,10 @@ export const LAYERS = {
     let top = from;
     const grow = (u) => { top = max(top, u); set(top); };
     return {
-      weight: 0.8 + n * 0.45, view: () => F.view({ look: at[0], ...o.view }),
+      weight: 0.8 + n * 0.45, view: () => F.view({ look: at[0], c: at[0][2], ...o.view }),
       *own() {
         for (const [j, p] of at.entries()) {
-          const w = F.view({ look: p, ...o.view });
+          const w = F.view({ look: p, c: p[2], ...o.view });
           k.stand(w.p, w.at);
           k.play(o.sound || "hand-board"); k.jolt(0.3, UP);
           yield* over(0.5, (u) => grow(from + ((to - from) * (j + u)) / n));

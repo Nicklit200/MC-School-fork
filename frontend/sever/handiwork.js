@@ -126,9 +126,12 @@ export function createHandiwork(g) {
       rest(sec = 9) { for (const h of hands) { free.set(h, true); h.stiff = sec; } for (const t of tools.values()) { t.visible = false; t.userData.goal = null; } },
       busy(h) { free.set(h, false); },
       line,
+      // A place for his thumb: that of p, but never over the edge of the glass, neither here nor so much further, and never under the
+      // cross.
+      safe(p, dx = 0, dy = 0) { const [a, b] = pixels(p), m = 34, x = clamp(a, max(m, m - dx), min(W - m, W - m - dx)), y = clamp(b, max(m + 14, m + 14 - dy), min(H - m, H - m - dy)); return [x > W - 84 ? min(x, y < 84 ? W - 84 : x) : x, y]; },
       // Where the ring closes, and how far it is. hot: now.
       ring(p, u = 0, hot = false) { ringEl.hidden = !p; if (!p) return; const [x, y] = pixels(p); ringEl.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)"; ringEl.lastChild.style.transform = "translate(-50%,-50%) scale(" + (2.5 - 1.5 * u).toFixed(3) + ")"; ringEl.lastChild.style.opacity = (0.25 + 0.75 * u).toFixed(2); ringEl.classList.toggle("hot", hot); },
-      mark(p, u = 0, down = false) { markEl.hidden = !p; if (!p) return; const [x, y] = pixels(p); markEl.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)"; markEl.style.setProperty("--u", clamp(u).toFixed(3)); markEl.classList.toggle("down", down); },
+      mark(p, u = 0, down = false) { markEl.hidden = !p; if (!p) return; const [x, y] = Array.isArray(p) ? p : pixels(p); markEl.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)"; markEl.style.setProperty("--u", clamp(u).toFixed(3)); markEl.classList.toggle("down", down); },
       glow(o, shown) { if (o) { o.visible = shown; o.userData.on = shown; } },
       // A blow goes through his arms.
       jolt(f, n, tilt = 0) { eye.jv.addScaledVector(n, f * 0.16); eye.jv.y -= f * 0.09; eye.tv += tilt * f * rnd(0.16, 0.26) * (Math.random() < 0.5 ? -1 : 1); },

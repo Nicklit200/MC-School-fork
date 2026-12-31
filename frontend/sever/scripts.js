@@ -194,8 +194,8 @@ export const SCRIPTS = {
     // A fence with wire, the house of the hens, and grain: they come at once.
     { sun: [98, 28, 120, 9], end: { at: [14.3, -6.7], face: [16.1, -9.3, 0.6], hour: 0.76 }, rounds: [
       { say: "Вбейте колышек", do: [["series", { what: "pale", on: [13.2, -10.2, 0, 0], thick: 0, size: [0.09, 1.1], places: [[-1.5, 0.52], [-0.9, 0.52], [-0.3, 0.62], [0.3, 0.62], [0.9, 0.62], [1.4, 0.62]], done: 2, own: 2, fix: { by: "knock", at: [[0, 0]], top: true, tool: "mallet", sink: 0.1, sound: "hand-post", blows: 2 }, back: null, view: { eye: 1.6, far: 0.95, up: 0.16 } }]] },
-      { say: "Натяните проволоку", do: [["cable", { on: [13.2, -10.13, 0, 0], path: [[-1.2, 0.82, 0.02], [-0.9, 0.8, 0.02], [-0.3, 0.82, 0.02], [0.3, 0.8, 0.02], [0.9, 0.82, 0.02], [1.3, 0.8, 0.02]], hex: 0x9aa6ac, r: 0.005, view: { eye: 1.55, far: 1.05 } }]] },
-      { say: "Поставьте курятник", do: [["build", { item: "coop", start: 0.4, to: 0.5, fix: { by: "nail", at: [[-0.4, 0.42, 1.33], [0.2, 0.42, 1.33]], say: "Прибейте доску" }, view: { eye: 1.45, far: 2.15 }, wide: { eye: 1.6, far: 2.7 } }]] },
+      { say: "Натяните проволоку", do: [["cable", { on: [13.2, -10.13, 0, 0], path: [[-1.2, 0.82, 0.02], [-0.9, 0.8, 0.02], [-0.3, 0.82, 0.02], [0.3, 0.8, 0.02], [0.9, 0.82, 0.02], [1.3, 0.8, 0.02]], hex: 0x9aa6ac, r: 0.005, view: { eye: 1.55, far: 1.3 } }]] },
+      { say: "Поставьте курятник", do: [["build", { item: "coop", start: 0.4, to: 0.5, fix: { by: "nail", at: [[-0.4, 0.42, 1.33], [0.2, 0.42, 1.33]], say: "Прибейте доску" }, view: { eye: 1.4, far: 0.95 }, wide: { eye: 1.6, far: 2.7, c: 0 } }]] },
       { say: "Поставьте фонарь", do: [["fit", { what: "lamppost", on: [14.7, -7.6, 0, 0], thick: 0, at: [0, 0.95, 0], size: [0.2, 1.9], from: [0.12, 0.05, 0.4], hold: "sides", heavy: 0.8, sound: "hand-post", glow: { power: 26, far: 11, up: 0.6 }, view: { eye: 1.6, far: 1.1 } }]] },
       { say: "Насыпьте зерна", do: [["feed", { on: [16.6, -7.3, 0, 0] }]] },
     ] },

@@ -38,6 +38,8 @@ function skin(k, w, h, fill, basic) {
   };
 }
 
+// What of a field lies on the glass, where his thumb can get to: the rest of it goes by itself.
+const onGlass = (k, list) => { const ok = list.filter((p) => { const [x, y] = k.pixels(p); return x > 44 && x < innerWidth - 44 && y > 46 && y < innerHeight - 36 && (x < innerWidth - 92 || y > 86); }); return ok.length > 5 ? ok : list; };
 export const LABOURS = {
   // ---------- rope ----------
   // Something heavy goes up on a rope: he pulls it hand over hand. what, size: how it is drawn, or item: a thing of the room. at: where
@@ -212,8 +214,8 @@ export const LABOURS = {
         yield* carry(k, { from: { p: F.at(a + 0.1, b - 0.3, c + 0.42), q: F.q.clone().multiply(EU(-0.24, 0.16, 0.03)) }, to: { p: to, q: F.q }, n: F.n, ghost, near: 0.2, weight: 0.4, sound: "hand-glass", stiff: 0.4, put: (p, q) => { wrap.position.copy(p); wrap.quaternion.copy(q); }, hold: (p, q) => grasp(k, "sides", F, p, q, min(w, 0.95), h, 0.04) });
         k.share(0.45); k.rest(9);
         k.line(o.say || "Протрите стекло");
-        const spots = cells.map(([x, y]) => F.at(a + x, b + y, c + 0.02)), at = V(), prev = [null, null];
-        yield* draw(k, { spots, n: F.n, reach: max(w / cols, h / rows) * 0.62, enough: 0.72, sound: "hand-squeak", every: 0.22, rest: F.at(a, b - h * 0.2, c + 0.08), path: [spots[0], spots[cols - 1], spots[Math.min(spots.length - 1, cols)], spots[Math.min(spots.length - 1, cols * 2 - 1)]],
+        const spots = onGlass(k, cells.map(([x, y]) => F.at(a + x, b + y, c + 0.02))), at = V(), prev = [null, null], turns = spots.filter((p, i) => !i || i === spots.length - 1 || abs(p.y - spots[i - 1].y) > 0.02 || abs(p.y - spots[i + 1].y) > 0.02).slice(0, 4);
+        yield* draw(k, { spots, n: F.n, reach: max(w / cols, h / rows) * 0.62, enough: 0.72, sound: "hand-squeak", every: 0.22, rest: F.at(a, b - h * 0.2, c + 0.08), path: turns,
           touch: () => {}, move: (p, u, down) => { const l = F.local(p), x = l.x - a, y = l.y - b; if (down && prev[0] !== null) film.stroke(prev[0], prev[1], x, y, 0.1, { off: true, hair: 0 }); prev[0] = down ? x : null; prev[1] = y; at.copy(p).addScaledVector(F.n, 0.02); k.show(k.tool("rag"), k.right, at, F.q); k.busy(k.right); k.right.stiff = 26; k.right.aim(...against(V().copy(at).addScaledVector(F.n, 0.012), F.n, V(-0.35, 1, 0).applyQuaternion(F.q), 0.02), "flat"); } });
         // The rest of it he wipes in one go.
         yield* over(0.35, (u) => { film.m.material.opacity = 1 - u; });
