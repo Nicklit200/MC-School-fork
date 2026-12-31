@@ -19,10 +19,11 @@ const rings = (line, n = 12, { lump, cut } = {}) => line.map(([a, b, r, h = r], 
   const m = line.length - 1, p = line[max(0, i - 1)], q = line[min(m, i + 1)], l = hypot(q[0] - p[0], q[1] - p[1]) || 1, c = (q[0] - p[0]) / l, s = (q[1] - p[1]) / l;
   return Array.from({ length: n + 1 }, (_, j) => { const w = P * 1.5 - (2 * P * (j % n)) / n, k = lump ? lump(i, j % n, a, w) : 1, u = cos(w) * r * k, up = sin(w) * h * k; return [cut ? max(line[0][0] + cut[0] * (up + h), min(line[m][0] - cut[1] * (up + h), i === 0 ? -9 : i === m ? 9 : a - s * u)) : a - s * u, b + c * u, up]; });
 });
-// The cut end of a stick with its year rings. The right one looks away from the lamp.
-function cap(o, ring, left, hex = PALE) {
-  const mid = [0, 1, 2].map((c) => ring.slice(1).reduce((a, p) => a + p[c], 0) / (ring.length - 1)), rows = [0, 0.3, 0.36, 0.62, 0.68, 1].map((q) => ring.map((p) => p.map((c, k) => mid[k] + (c - mid[k]) * q)));
-  return o.skin("plain", hex, left ? rows : rows.reverse(), { tone: (i) => [1.06, 0.98, 0.8, 0.96, 0.78, 0.92][left ? i : 5 - i] * (left ? 1 : 1.55), worn: 0, fade: 0.1 });
+// The cut end of a stick with its year rings and the dark rim of the bark. The right one looks away from the lamp: it is painted
+// warmer and brighter, or it would have the colour of the cloth.
+function cap(o, ring, left) {
+  const mid = [0, 1, 2].map((c) => ring.slice(1).reduce((a, p) => a + p[c], 0) / (ring.length - 1)), rows = [0, 0.3, 0.36, 0.6, 0.66, 0.88, 1].map((q) => ring.map((p) => p.map((c, k) => mid[k] + (c - mid[k]) * q))), light = [1.06, 0.98, 0.72, 0.96, 0.7, 0.95, 0.4];
+  return o.skin("plain", left ? PALE : 0xf6b466, left ? rows : rows.reverse(), { tone: (i) => (left ? light[i] : light[6 - i] * 1.7), worn: 0, fade: 0.1 });
 }
 function stick(o, kind, hex, line, { n, lump, cut, ends = [1, 1], ...more } = {}) { const r = rings(line, n, { lump, cut }); o.skin(kind, hex, r, more); ends.forEach((yes, i) => yes && cap(o, i ? r.at(-1) : r[0], !i)); return o; }
 // What is left of a twig: a stump that leans up to him, so that he sees its pale cut. side: over the far edge, -1, or over the near one, 1.
@@ -121,7 +122,7 @@ export const KIT = {
         draw(o) {
           o.flint("metal", FLINT, HEAD, thick, { size: (a, b) => (b > 0.2 ? 0.03 : b > 0.12 ? 0.04 : 0.047), stretch: [1, 0.78], seed: 3, tilt: 0.2 });
           // Ground hollow: steel blue at its inner line, white at the edge, the marks of the whetstone across, and a light that lies on it.
-          const keen = (from, to) => COLS.slice(1).flatMap((s, i) => [COLS[i], s - 1e-4].map((v) => [from, (from + to) / 2, to].map((q) => { const p = rim(v, q); return [...p, 0.001 + q * 0.0158 * tipped(...p)]; }))), shine = (from, to) => (i, j) => sheen(mix(from, to, j / 2)) * (0.86 + 0.28 * die(floor(i / 2) * 3)) * (1 + 0.3 * cos((i / 60) * 11 - 2.6));
+          const keen = (from, to) => COLS.slice(1).flatMap((s, i) => [COLS[i], s - 1e-4].map((v) => [from, (from + to) / 2, to].map((q) => { const p = rim(v, q); return [...p, 0.001 + q * 0.0158 * tipped(...p)]; }))), shine = (from, to) => (i, j) => sheen(mix(from, to, j / 2)) * (0.92 + 0.16 * die(floor(i / 2) * 3 + 1)) * (1 + 0.3 * cos((i / 60) * 11 - 2.6));
           o.own("edge", [...rim(0.5, 0.2), 0]).skin("shiny", KEEN, keen(0.46, 0), { both: true, worn: 0, fade: 0, tone: shine(0.46, 0) });
           o.own("band", [...rim(0.5, 0.7), 0]).skin("shiny", KEEN, keen(1, 0.46), { both: true, worn: 0, fade: 0, tone: shine(1, 0.46) });
           // The rough stone that still stands out over it: his first stroke takes the outer half of it, the second one the rest.
