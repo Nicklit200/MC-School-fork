@@ -61,7 +61,8 @@ afterAll(() => { if (soon) FOLK.smelter.soon = soon })
 const { every, trip, most, what } = SOURCES.mine, Q = Math.PI / 2, DT = 0.05
 const sum = (list: Record<string, number> = {}) => Object.values(list).reduce((a, n) => a + n, 0), kinds = (n: number, many: number) => Array.from({ length: many }, (_, i) => what(n + i))
 const old = (more: object = {}) => { const s = Object.assign(inv.fresh(), more) as any; s.count['open:chest'] = 1; s.chest.fill(null); return s }
-const game = (more: object = {}) => old({ built: [{ t: 'mine', x: 0, z: 13, rot: 0 }], ...more })
+// It runs only with somebody who goes down into it.
+const game = (more: object = {}) => old({ built: [{ t: 'mine', x: 0, z: 13, rot: 0 }], folk: { smelter: { x: -15, z: 14, t: 0 } }, ...more })
 const again = (s: any) => inv.restore(JSON.stringify(s), null) as any
 // Time goes on: the rule books a piece when it is due, the cart follows. Returns what was tipped out, and when.
 function live(s: any, m: any, sec: number) {
@@ -239,7 +240,8 @@ describe('Sever mine: the picture', () => {
 
   it('is put up, moved, turned and taken apart like everything else', () => {
     const s = rich(old({ folk: { smelter: { x: -15, z: 14, t: 0 } } })), w = world(s)
-    expect(yard.lacks({ ...s, folk: {} }, 'mine')).toBe('Нужен плавильщик')
+    // Nobody has to live here for building it, only for working in it.
+    expect(yard.lacks({ ...s, folk: {} }, 'mine')).toBe('')
     const at = yard.nearby(w, s, { t: 'mine', rot: 0 }, 0, 13)
     const b = yard.build(w, s, { t: 'mine', ...at })
     expect(b).toMatchObject({ t: 'mine' })
@@ -303,11 +305,11 @@ describe('Sever mine: its place', () => {
 describe('Sever titanium', () => {
   const used = (g: any) => { const all = new Set<string>(); g.traverse((m: any) => m.isMesh && all.add(m.material.emissiveIntensity === 0.6 ? 'titan' : 'other')); return all }
   it('has a picture of its own everywhere, and nothing else looks like it', () => {
-    for (const k of ['titan', 'titanbar', 'titanpick', 'blade']) { expect([!!ITEMS[k], titan.isTitan(k)], k).toEqual([true, true]); expect(used(item(k).mesh()).has('titan'), k).toBe(true) }
-    for (const k of ['lead', 'steel', 'pick', 'machete']) expect([titan.isTitan(k), used(item(k).mesh()).has('titan')], k).toEqual([false, false])
+    for (const k of ['titan', 'titanbar', 'titanpick']) { expect([!!ITEMS[k], titan.isTitan(k)], k).toEqual([true, true]); expect(used(item(k).mesh()).has('titan'), k).toBe(true) }
+    for (const k of ['lead', 'steel', 'pick', 'machete', 'sledge']) expect(used(item(k).mesh()).has('titan'), k).toBe(false)
     expect([used(scenery('titan')).has('titan'), used(scenery('lead')).has('titan')]).toEqual([true, false])
     // Everything that is made of it is really in the game.
-    for (const k of ['titanbar', 'titanpick', 'blade']) expect(Object.keys(RECIPES[k].cost).some(titan.isTitan), k).toBe(true)
+    for (const k of ['titanbar', 'titanarmor']) expect(Object.keys(RECIPES[k].cost).some(titan.isTitan), k).toBe(true)
   })
 
   it('lies in three veins of the quarry once the smelter lives with him, and they sparkle when he is near', () => {

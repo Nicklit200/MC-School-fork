@@ -382,7 +382,7 @@ function quests() {
     play("chapter");
     banner(part ? "Часть " + ["первая", "вторая", "третья"][no - 1] + ": " + part : "Глава " + (next.chapter + 1), title);
     // He has built it all alone: what that was.
-    if (next.tasks[0].key === "craft:crowbar") setTimeout(() => { if (!panel.mode) panel.brought(alone(s), false, [], [], "Сделано своими руками"); }, 3400);
+    if (next.tasks[0].key === "craft:crowbar") setTimeout(() => { if (!panel.mode) panel.brought(alone(s), false, [], [], "Сделано своими руками", ""); }, 3400);
   }
   // What he says is a plan: nothing to plan when it is done already.
   if (next?.say && next.tasks.some((task) => progress(s, task) < task.n)) setTimeout(() => speak(next.say), 900);
@@ -3235,7 +3235,7 @@ function news() {
   if (n) list.push(["skills", "Навыков теперь шесть. Раздайте очки заново, их " + n + "."]);
   if (allies) list.push(["friend", "Спасённые теперь дерутся рядом с вами."]);
   if (car) list.push(["car", "Во дворе стоит «Гром». Его можно толкать, а в «Стройке» для него есть автобокс."]);
-  if (district) list.push(["print", "Оружие собирают по целым чертежам. Их ищут в сейфах и ящиках военных."], ["zone", "Карта стала больше: лес и рудники вокруг дома, ферма и городок дальше."]);
+  if (district) list.push(["print", "Оружие собирают по целым чертежам. Их ищут в сейфах и ящиках военных."], ["map", "Карта стала больше: лес и рудники вокруг дома, ферма и городок дальше."]);
   // Somebody new can be found.
   if (folk) list.push(["friend", "За запертыми дверями есть живые люди. Слушайте, где стучат."]);
   // The same for the one in the combine, unless he is after somebody else already.

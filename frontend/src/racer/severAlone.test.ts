@@ -173,3 +173,13 @@ describe('Sever district', () => {
     for (const [k, v] of Object.entries(LIE) as any) expect([k, far(v.zone) < (v.car ? 3 : 2)]).toEqual([k, true])
   })
 })
+
+describe('Sever news', () => {
+  it('has a sign for every line', async () => {
+    // @ts-ignore: plain JS game module
+    const { sign } = await import('../../sever/icons.js'), { readFileSync } = await import('node:fs'), { resolve } = await import('node:path')
+    const text = readFileSync(resolve(process.cwd(), 'sever/game.js'), 'utf8'), from = text.indexOf('\nfunction news() {'), body = text.slice(from, text.indexOf('\n}\n', from)), all = [...body.matchAll(/\["(\w+)", /g)].map((m) => m[1])
+    expect(all.length).toBeGreaterThan(8)
+    for (const k of all) expect(() => sign(k), k).not.toThrow()
+  })
+})

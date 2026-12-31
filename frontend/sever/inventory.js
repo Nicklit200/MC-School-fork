@@ -1,5 +1,5 @@
 // Pure state logic without the DOM or WebGL, so unit tests can cover it.
-import { ROADS, left, lockOf, returned, total } from "./roads.js";
+import { ROADS, left, lockOf, returned, total, widened } from "./roads.js";
 import { rearm } from "./rearm.js";
 import { gather } from "./stock.js";
 import { rekindle } from "./campfire.js";
@@ -43,7 +43,7 @@ export const make = (k, n = 1) => (ITEMS[k].wear ? { k, n, w: ITEMS[k].wear } : 
 
 export function fresh() {
   return {
-    v: 2, story: 3, cleared: 1, rides: 1, parts: 1, arms: 2, look: null, zone: 0, x: -7.2, z: 9.4, l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
+    v: 2, story: 3, begun: BEGUN, cleared: 1, rides: 1, parts: 1, arms: 2, look: null, zone: 0, x: -7.2, z: 9.4, l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
     skills: {}, risen: false,
     bag: Array(POCKETS + BIGPACK + ROW).fill(null),
     gear: { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: make("jacket"), legs: make("jeans"), feet: make("boots") },
@@ -436,13 +436,14 @@ function lonely(s) {
   if (s.parts) return s;
   const at = (key) => STEPS.findIndex((v) => v.tasks[0].key === key), voice = at("craft:crowbar"), boss = at("kill:boss"), motor = at("own:frame"), fort = at("build:fort"), more = boss - voice, two = fort - motor;
   s.parts = 1;
+  widened(s);
   if (s.step >= motor - more) s.step += more + two;
   else if (s.step > voice || (s.step === voice && WITH.home(s))) s.step += more;
   return s;
 }
 // The sword of titanium has become a hammer: nobody fights the dead with a sword.
 function reforge(s) {
-  const lists = [s.bag, s.chest, s.truck, s.gift, s.closet, ...(s.built || []).flatMap((b) => [b.store, b.ready]), ...Object.values(s.rests || {}), Object.values(s.gear || {})];
+  const lists = [s.bag, s.chest, s.truck, s.gift, s.closet, ...(Array.isArray(s.built) ? s.built : []).flatMap((b) => [b?.store, b?.ready]), ...Object.values(s.rests || {}), Object.values(s.gear || {})];
   for (const l of lists) if (Array.isArray(l)) for (const o of l) if (o?.k === "blade") { o.k = "sledge"; if (o.w > ITEMS.sledge.wear) o.w = ITEMS.sledge.wear; }
   return s;
 }
@@ -505,7 +506,9 @@ export function restore(raw, oldRaw) {
   } catch { /* Same here. */ }
   return fresh();
 }
-// The player asked to begin again when the road through the field came into the story. Saves from before are put aside once.
-export const outdated = (raw) => { try { const s = JSON.parse(raw); return !!s && s.story !== 3; } catch { return false; } };
+// The player asked to begin again, twice: when the road through the field came into the story, and when the game got a beginning in
+// which he is alone. Saves from before are put aside once. begun: how often he has begun.
+const BEGUN = 2;
+export const outdated = (raw) => { try { const s = JSON.parse(raw); return !!s && (s.story !== 3 || s.begun !== BEGUN); } catch { return false; } };
 // Of some things one is enough.
 export const hasOne = (s, k) => !!ITEMS[k]?.one && (count({ ...s, zone: 0 }, k) > 0 || Object.values(s.gear).some((o) => o?.k === k));
