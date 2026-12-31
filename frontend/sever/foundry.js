@@ -39,7 +39,7 @@ const SHAPE = {
   plate: { high: 0.016, draw: (b, hex) => b.soft("*plain", hex, 0, 0, 0, 0.11, 0.012, 0.27, 0.004) },
 };
 // The wall of the crucible from the middle of its foot up over the thick rim and down inside: how far from the middle, how high. Its lip looks to him.
-const WALL = [[0, -0.135], [0.082, -0.135], [0.102, -0.122], [0.129, -0.045], [0.14, 0.035], [0.142, 0.066], [0.152, 0.072], [0.156, 0.096], [0.151, 0.114], [0.14, 0.121], [0.13, 0.116], [0.126, 0.1], [0.124, 0.06], [0.119, 0], [0.104, -0.06], [0.078, -0.095], [0, -0.1]], INSIDE = 9, ROUND = 30, LIP = V(0, 0.104, 0.187), MOUTH = 0.131;
+const WALL = [[0, -0.135], [0.082, -0.135], [0.102, -0.122], [0.129, -0.045], [0.14, 0.035], [0.142, 0.066], [0.152, 0.072], [0.156, 0.096], [0.151, 0.114], [0.14, 0.121], [0.13, 0.116], [0.126, 0.1], [0.124, 0.06], [0.119, 0], [0.104, -0.06], [0.078, -0.095], [0, -0.1]], INSIDE = 9, ROUND = 30, LIP = V(0, 0.104, 0.187), EDGE = 0.168;
 const lipped = (x, y, z) => { const w = exp(-((atan2(x, z) / 0.33) ** 2)) * smooth(0.02, 0.11, y); return [x * (1 + 0.03 * w), y - 0.014 * w, z * (1 + 0.25 * w)]; };
 function crucible() {
   const g = mesh((b) => b.lathe("concrete", 0x4e4946, WALL, 0, 0, 0, ROUND)), geo = g.children[0].geometry, p = geo.attributes.position;
@@ -113,7 +113,7 @@ export function foundry(k, o) {
   // The lamps of the furnace: before its mouth, where the stream falls, and over the moulds. They are asked in every picture, so a breath is seen at once.
   const WARM = new T.Color(0xffa060), GREEN = new T.Color(0x8cf09a), lampOf = (p, power, far, hex) => ({ p, far, get hex() { return typeof hex === "function" ? hex() : hex; }, u: 1, get power() { return power(); } }), C1 = new T.Color();
   k.glows.length = 0;
-  k.glows.push(lampOf(F.at(0, 0.9, front + 0.34), () => 1.5 * live(k.clock()), 4.2, () => C1.copy(WARM).lerp(GREEN, S.green * 0.5).getHex()), lampOf(foot, () => 0.04 + 1.7 * S.run, 2.4, 0xffb560), lampOf(over2, () => 0.02 + 0.55 * S.row + 0.55 * S.pile, 2, () => (S.pile > 0.1 ? 0xffd2a8 : 0xff7a30)), lampOf(F.at(0, big ? 0.76 : 0.68, front - 0.2), () => 0.36 * live(k.clock()), 1.1, 0xff7a2c), lampOf(F.at(-0.25, 1.55, front + 1.35), () => 0.5 * live(k.clock()), 3.4, 0xff9a5c));
+  k.glows.push(lampOf(F.at(0, 0.9, front + 0.34), () => 1.5 * live(k.clock()), 4.2, () => C1.copy(WARM).lerp(GREEN, S.green * 0.5).getHex()), lampOf(foot, () => 0.04 + 1.7 * S.run, 2.4, 0xffb560), lampOf(over2, () => 0.02 + 0.55 * S.row + 0.55 * S.pile, 2, () => (S.pile > 0.1 ? 0xffd2a8 : 0xff7a30)), lampOf(F.at(0, big ? 0.76 : 0.68, front - 0.2), () => 0.36 * live(k.clock()), 1.1, 0xff7a2c), lampOf(F.at(-0.15, 1.2, front + 2.05), () => 1.05 * live(k.clock()), 4.4, 0xff9a5c));
   // The sun is down. What is left of the day comes from above, and its lamp, the only one that throws shadows, stands in the mouth of the furnace.
   const { light } = k, { sun, sky } = light, set0 = light.set, from = F.at(0, 1.05, front - 0.06), to = F.at(0, 0.2, front + 1.2), hills = k.scene.children.filter((q) => q.userData.k);
   sun.shadow.mapSize.set(1024, 1024);
@@ -138,13 +138,13 @@ export function foundry(k, o) {
   const seen = V();
   k.alive.push(() => { for (const h of k.hands) { seen.copy(h.p).applyMatrix4(k.cam.matrixWorldInverse); h.shown = seen.y > seen.z * 0.95 - 0.04; } });
   // Sparks of his own, without the grey dust that comes with those of a hammer. p, where they fly, how many, how hot, how far.
-  const sparks = motes(120, true), HOT = [[1, 0.42, 0.1], [1, 0.68, 0.28], [1, 0.93, 0.78]], spray = (p, n, many, hot = 1, wide = 1) => { for (let i = 0; i < many; i++) { const a = Math.random() * 7, r = (0.15 + Math.random() * 0.75) * wide, c = HOT[min(2, floor(hot + Math.random() * 0.8))], v = 0.5 + Math.random() * 1.1; sparks.add({ x: p.x, y: p.y, z: p.z, vx: n.x * v * wide + cos(a) * r, vy: n.y * v * (0.6 + 0.5 * wide) + Math.random() * 0.4, vz: n.z * v * wide + sin(a) * r, life: 0.2 + Math.random() * 0.4, s: 0.003 + Math.random() * 0.005, r: c[0], g: c[1], b: c[2], fall: 5.2, drag: 1.1, low: 0.02 }); } };
+  const sparks = motes(120, true), HOT = [[1, 0.42, 0.1], [1, 0.68, 0.28], [1, 0.93, 0.78]], spray = (p, n, many, hot = 1, wide = 1) => { for (let i = 0; i < many; i++) { const a = Math.random() * 7, r = (0.15 + Math.random() * 0.75) * wide, c = HOT[min(2, floor(hot + Math.random() * 0.8))], v = 0.5 + Math.random() * 1.1; sparks.add({ x: p.x, y: p.y, z: p.z, vx: n.x * v * wide + cos(a) * r, vy: n.y * v * (0.6 + 0.5 * wide) + Math.random() * 0.4, vz: n.z * v * wide + sin(a) * r, life: 0.2 + Math.random() * 0.4, s: 0.0022 + Math.random() * 0.0042, r: c[0], g: c[1], b: c[2], fall: 5.2, drag: 1.1, low: 0.02 }); } };
   k.scene.add(sparks.m); k.drops.push(() => sparks.dispose());
   const rays = halos(5), mouth = F.at(0, big ? 0.72 : 0.64, front - 0.02), SOFT = [new T.Color(1, 0.46, 0.13), new T.Color(0.5, 0.9, 0.42), new T.Color(1, 0.7, 0.34)], soft = new T.Color();
   k.scene.add(rays.m); k.drops.push(() => rays.m.dispose());
 
   // The coals around the crucible: every breath goes through them.
-  const floorOf = big ? 0.42 : 0.36, wideOf = big ? 0.33 : 0.265, COALS = 46, bedOf = apart(81, () => Array.from({ length: COALS }, () => { const x = (rand() * 2 - 1) * wideOf, c = front - 0.045 - rand() * 0.4, near = Math.hypot(x, (c - front + 0.12) * 0.9), r = 0.022 + rand() * 0.022; return { x, c, r, y: floorOf + 0.02 + rand() * 0.05 + 0.05 * exp(-(((near - 0.15) / 0.07) ** 2)), k: clamp(1.15 - near * 1.9 + wob(0.7)), f: rand() * 7, a: [rand() * 6, rand() * 6] }; })), coals = apart(82, () => new Puppet(bedOf.map((q) => (b) => b.ball("*plain", 0x2a2624, 0, 0, 0, q.r, q.r * (0.62 + rand() * 0.3), q.r * (0.8 + rand() * 0.5), 6, 4)), { cast: false })), hotCoal = bedOf.map((q, i) => { coals.put(i, F.at(q.x, q.y, q.c), EU(q.a[0], q.a[1], 0)); return warm(coals.mesh.geometry, coals.from[i], coals.from[i + 1]); }), base = F.at(0, 0, 0).y;
+  const floorOf = big ? 0.42 : 0.36, wideOf = big ? 0.33 : 0.265, COALS = 46, bedOf = apart(81, () => Array.from({ length: COALS }, () => { const x = (rand() * 2 - 1) * wideOf, c = front - 0.045 - rand() * 0.4, near = Math.hypot(x, (c - front + 0.12) * 0.9), r = 0.022 + rand() * 0.022; return { x, c, r, y: floorOf + 0.02 + rand() * 0.05 + 0.05 * exp(-(((near - 0.15) / 0.07) ** 2)), k: clamp(1.15 - near * 1.9 + wob(0.7)), f: rand() * 7, a: [rand() * 6, rand() * 6] }; })), coals = apart(82, () => new Puppet(bedOf.map((q) => (b) => b.ball("rock", 0x4a4340, 0, 0, 0, q.r, q.r * (0.62 + rand() * 0.3), q.r * (0.8 + rand() * 0.5), 6, 4)), { cast: false })), hotCoal = bedOf.map((q, i) => { coals.put(i, F.at(q.x, q.y, q.c), EU(q.a[0], q.a[1], 0)); return warm(coals.mesh.geometry, coals.from[i], coals.from[i + 1]); }), base = F.at(0, 0, 0).y;
   // Two tongues beside the crucible, so that it stands in the fire and not before it.
   const tongues = [-1, 1].map((s) => { const q = flames(big ? 0.3 : 0.26, big ? 0.52 : 0.46); q.g.position.copy(F.at(s * (big ? 0.2 : 0.17), floorOf + 0.07, front - 0.1)); k.scene.add(q.g); return q; });
   let half2 = 0;
@@ -178,22 +178,23 @@ export function foundry(k, o) {
   k.scene.add(bed);
   const table = mesh((b) => {
     const x = STEP / 2, w = wide + 0.06;
-    b.box("wood", 0x8c6444, x, 0.37, 0, w, 0.1, 0.5).box("dirt", 0xa8927a, x, 0.45, 0, w - 0.05, 0.05, 0.45);
+    b.box("wood", 0x8c6444, x, 0.37, 0, w, 0.1, 0.5).box("dirt", 0xc8b294, x, 0.45, 0, w - 0.05, 0.05, 0.45);
     for (const s of [-1, 1]) { b.box("wood", 0x9a7048, x, 0.44, s * 0.243, w + 0.02, 0.082, 0.035).box("wood", 0x9a7048, x + s * (w / 2 - 0.005), 0.44, 0, 0.035, 0.082, 0.47); for (const c of [-1, 1]) b.box("wood", 0x7a563a, x + s * (w / 2 - 0.09), 0, c * 0.17, 0.09, 0.37, 0.085); b.box("*metal", 0x5a5f63, x + s * (w / 2 - 0.16), 0.365, 0.2435, 0.05, 0.16, 0.045); }
     // Where the hammer falls: a block of iron at its end.
     b.soft("*concrete", 0x5a5e62, x + w / 2 - 0.045, 0.49, 0.11, 0.075, 0.065, 0.16, 0.01);
-    apart(77, () => { for (let i = 0; i < 26; i++) b.ball("dirt", 0x927c66, x + wob(w - 0.12), 0.498, (rand() < 0.5 ? -1 : 1) * (0.19 + rand() * 0.025), 0.012 + rand() * 0.02, 0.006, 0.012 + rand() * 0.014, 6, 3); });
+    apart(77, () => { for (let i = 0; i < 26; i++) b.ball("dirt", 0xb49c7e, x + wob(w - 0.12), 0.498, (rand() < 0.5 ? -1 : 1) * (0.19 + rand() * 0.025), 0.012 + rand() * 0.02, 0.006, 0.012 + rand() * 0.014, 6, 3); });
   });
   table.position.copy(F.at(0, 0, z)); table.quaternion.copy(F.q); bed.add(table);
-  const forms = new Puppet(Array.from({ length: LOT + 1 }, (_, i) => (b) => trough(b, i < LOT ? 0x57534f : 0xb98a3a, half, 0.15))), hotForm = Array.from({ length: LOT + 1 }, (_, i) => warm(forms.mesh.geometry, forms.from[i], forms.from[i + 1])), cast = castings(LOT + 1); bed.add(forms.mesh, cast.m); k.drops.push(() => { forms.dispose(); cast.m.dispose(); }); cast.u.tone.value = tone;
+  const forms = new Puppet(Array.from({ length: LOT + 1 }, (_, i) => (b) => trough(b, i < LOT ? 0x57534f : 0xb98a3a, half, 0.15))), hotForm = Array.from({ length: LOT + 1 }, (_, i) => warm(forms.mesh.geometry, forms.from[i], forms.from[i + 1], undefined, true)), cast = castings(LOT + 1); bed.add(forms.mesh, cast.m); k.drops.push(() => { forms.dispose(); cast.m.dispose(); }); cast.u.tone.value = tone;
   // The rim of the golden one shines as long as it can be won.
-  const rim = halo(k, (b) => { for (const s of [-1, 1]) b.box("plain", 0xffffff, 0, 0, s * 0.161, half * 2 + 0.036, 0.018, 0.02).box("plain", 0xffffff, s * (half + 0.0085), 0, 0, 0.018, 0.018, 0.33); });
+  const rim = halo(k, (b) => { for (const s of [-1, 1]) b.box("plain", 0xffffff, 0, 0, s * 0.161, half * 2 + 0.036, 0.018, 0.02).box("plain", 0xffffff, s * (half + 0.0085), 0, 0, 0.018, 0.018, 0.301); });
   // Metal in a mould: how full, how hot, how much it trembles.
   const M = new T.Matrix4(), S1 = V(), fill = (i, n, u, heat, wave = 0, at = 0, slide = 0) => {
     if (u <= 0.004) { cast.hide(i); hotForm[i](0); return; }
     const v = clamp(u), over2 = max(0, u - 1), w = half * (0.76 + 0.24 * v) + 0.002 + over2 * 0.06, l = 0.15 * (0.88 + 0.12 * v) + 0.002 + over2 * 0.06;
     M.compose(F.at(X(i, n), SAND + 0.013 + 0.053 * v + over2 * 0.06, z + slide), F.q, S1.set(w * 2, 1, l * 2)); cast.set(i, M, heat, wave, at + i * 0.31);
-    hotForm[i]((_, x, y) => (y < HIGH - 0.003 && abs(x) < half + 0.003 ? heat * 0.66 : heat * 0.3 * smooth(0.03, HIGH, y)));
+    // Only its inside, see trough(): the corners from the rim on, and the floor.
+    hotForm[i]((j, _, y) => ((j >= 128 && j < 192) || j >= 200 ? heat * 0.66 : heat * 0.34 * smooth(0.045, HIGH, y)));
   };
   // What falls beside the moulds lies on the sand until he begins again.
   const DROPS = 8, drops = new Puppet(Array.from({ length: DROPS }, (_, i) => (b) => b.ball("*plain", 0x5c5a58, 0, 0, 0, 0.017 + (i % 3) * 0.004, 0.006, 0.014 + (i % 2) * 0.005, 8, 4)), { cast: false }), hotDrop = Array.from({ length: DROPS }, (_, i) => warm(drops.mesh.geometry, drops.from[i], drops.from[i + 1])), spilt = Array.from({ length: DROPS }, () => 0); for (let i = 0; i < DROPS; i++) drops.hide(i); bed.add(drops.mesh); k.drops.push(() => drops.dispose());
@@ -234,7 +235,7 @@ export function foundry(k, o) {
     if (Math.random() < S.gust * dt * 46) k.ember(V().copy(mouth).addScaledVector(UP, -0.12), 1.2 + S.gust);
     // Coals glow from below, on top they have ash. Half of them in every picture is enough.
     half2 ^= 1;
-    for (let i = half2; i < COALS; i += 2) { const q = bedOf[i], h = q.k * (0.4 + 0.42 * S.T + 0.55 * S.gust) + 0.05 * sin(t * 1.7 + q.f) + 0.16 * S.gust; hotCoal[i]((_, x, y) => clamp(h * (1.06 - 0.62 * smooth(-0.3, 1, (y - base - q.y) / q.r)), 0, 0.95)); }
+    for (let i = half2; i < COALS; i += 2) { const q = bedOf[i], h = q.k * (0.5 + 0.44 * S.T + 0.5 * S.gust) + 0.05 * sin(t * 1.7 + q.f) + 0.16 * S.gust; hotCoal[i]((_, x, y) => clamp(h * (1.1 - 0.5 * smooth(-0.2, 1, (y - base - q.y) / q.r)), 0, 0.95)); }
     tongues.forEach((q, i) => { q.set(clamp((0.26 + 0.42 * S.T) * (0.86 + 0.14 * sin(t * 4.3 + i * 2)) + 0.4 * S.gust), t * 1.1 + i * 3); if (m.green) q.hue(S.green); });
     for (const q of hotBar) if (q.h > 0) { q.h = max(0, q.h - dt * 0.36); q.set(q.h, 0.8); }
     for (let i = 0; i < DROPS; i++) if (spilt[i] > 0) { spilt[i] = max(0, spilt[i] - dt * 0.2); hotDrop[i](spilt[i]); }
@@ -317,7 +318,7 @@ export function foundry(k, o) {
         for (let i = 0; i <= LOT; i++) { if (i < lot || i === LOT) forms.put(i, F.at(X(i, lot), SAND, z), F.q); else forms.hide(i); fill(i, lot, 0, 0); }
         rim.position.copy(F.at(X(LOT), SAND + HIGH - 0.006, z)); rim.quaternion.copy(F.q); rim.visible = c.gift;
         // How far it has to be tipped so that it just runs over: the less there is in it, the further.
-        const tilt0 = atan((LIP.y - full) / 0.15), lean = () => tilt0 + (1.16 - tilt0) * clamp(c.lv.reduce((s, v) => s + v, 0) / (lot + (c.gift ? 1 : 0.4))) ** 0.9, mouthAt = (x) => F.at(x, SAND + 0.36, z - 0.055), p0 = ladle.position.clone(), q1 = V();
+        const tilt0 = atan((LIP.y - full) / EDGE), lean = () => tilt0 + (1.16 - tilt0) * clamp(c.lv.reduce((s, v) => s + v, 0) / (lot + (c.gift ? 1 : 0.4))) ** 0.9, mouthAt = (x) => F.at(x, SAND + 0.36, z - 0.055), p0 = ladle.position.clone(), q1 = V();
         k.stand(view.pour.p, view.pour.at, 6);
         for (const l of pairs) l.doll.mesh.castShadow = false;
         ladle.quaternion.copy(EU(tilt0 - 0.16, 0, 0)).premultiply(F.q); q1.copy(mouthAt(X(0, lot) - 0.1)).sub(V().copy(LIP).applyQuaternion(ladle.quaternion));
@@ -349,7 +350,7 @@ export function foundry(k, o) {
           const i = round(v.x), lx = v.x > LOT - 0.5 && v.n > LOT ? X(LOT) + (v.x - LOT) * STEP : (v.x - (lot - 1) / 2) * STEP, run = v.on >= 1, into = i >= 0 && i < v.n && abs(v.x - i) < m.wide / 2, y = into ? SAND + 0.013 + 0.053 * min(1, v.lv[i]) : SAND + HIGH * (abs(v.x - i) < m.wide / 2 + 0.09 ? 1 : 0.02);
           // It goes ahead of the stream a little and leans the way it goes: it is heavy.
           off.v += ((lx - off.x) / max(dt, 1e-3) - off.v) * (1 - exp(-dt * 12)); off.x = lx; const goal = lean() - (v.on > 0.01 ? 0 : 0.17); off.tilt += (goal - off.tilt) * (1 - exp(-dt * (v.on > 0.01 ? 22 : 9)));
-          level = LIP.y - 0.15 * tan(lean());
+          level = LIP.y - EDGE * tan(lean());
           tip(mouthAt(lx + clamp(off.v * 0.035, -0.03, 0.03)), off.tilt, clamp(-off.v * 0.14, -0.13, 0.13)); tongs(ladle.position);
           bath.u.heat.value = hot; bath.u.skin.value = 0.12; pot.heat(min(q.T, 0.92) * 0.95, level, off.tilt);
           // The stream itself: thin and bright, and where it falls it splashes.

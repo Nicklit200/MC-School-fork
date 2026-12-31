@@ -28,8 +28,8 @@ const free = (m, order = 0) => { m.frustumCulled = false; m.renderOrder = order;
 // ---------- the colours of a drawing ----------
 // The corners from..to of it get as hot as they are told: a number, or a function of (which corner, x, y, z). Cold they are lit by the room like
 // everything else, from a dark red on they give light of their own. The metal itself stays to be seen under it. strip: so many corners belong
-// together: whether a surface gives light is one word for all of them, or it would fray where hot and cold meet.
-export function warm(g, from = 0, to = g.attributes.tint.count, strip = to - from) {
+// together: whether a surface gives light is one word for all of them, or it would fray where hot and cold meet. own: it keeps its colour.
+export function warm(g, from = 0, to = g.attributes.tint.count, strip = to - from, own = false) {
   const t = g.attributes.tint, a = t.array, was = a.slice(from * 4, to * 4), p = g.attributes.position.array.slice(from * 3, to * 3), heat = new Float32Array(to - from);
   t.setUsage(T.DynamicDrawUsage);
   let last = NaN;
@@ -45,7 +45,7 @@ export function warm(g, from = 0, to = g.attributes.tint.count, strip = to - fro
         if (!lit && h <= 0.02) { a[w] = was[o]; a[w + 1] = was[o + 1]; a[w + 2] = was[o + 2]; a[w + 3] = code; continue; }
         glow(h);
         // What gives light of its own shows less of the room. While it cools it is browner than it will be: iron has scale on it.
-        const hot = step(0.12, 0.44, h), left = lit ? 0.17 * (1 - hot) + 0.012 : 1 - 0.8 * step(0.02, 0.3, h), e = (lit ? 0.52 * k : 1) * hot, scale = step(0.02, 0.24, h), b0 = was[o] / 255, b1 = was[o + 1] / 255, b2 = was[o + 2] / 255, gray = 0.3 * b0 * b0 + 0.6 * b1 * b1 + 0.1 * b2 * b2;
+        const hot = step(0.12, 0.44, h), left = lit ? 0.17 * (1 - hot) + 0.012 : 1 - 0.8 * step(0.02, 0.3, h), e = (lit ? 0.52 * k : 1) * hot, scale = own ? 0 : step(0.02, 0.24, h), b0 = was[o] / 255, b1 = was[o + 1] / 255, b2 = was[o + 2] / 255, gray = 0.3 * b0 * b0 + 0.6 * b1 * b1 + 0.1 * b2 * b2;
         a[w] = min(255, 255 * sqrt(left * (b0 * b0 + (gray * 1.15 - b0 * b0) * scale) + e * C.r)); a[w + 1] = min(255, 255 * sqrt(left * (b1 * b1 + (gray * 0.86 - b1 * b1) * scale) + e * C.g)); a[w + 2] = min(255, 255 * sqrt(left * (b2 * b2 + (gray * 0.7 - b2 * b2) * scale) + e * C.b)); a[w + 3] = lit ? code | 64 : code;
       }
     }
