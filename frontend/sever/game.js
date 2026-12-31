@@ -3596,7 +3596,7 @@ function news() {
   if (folk) list.push(["friend", "За запертыми дверями есть живые люди. Слушайте, где стучат."]);
   // The same for the one in the combine, unless he is after somebody else already.
   if (horn && !s.count[heard("cab")] && calling(s, "cab")) { list.push(["friend", WORDS.cab.news]); Object.assign(s.count, { [heard("cab")]: 1, called: s.time }); s.track = "cab"; hudAt = 0; }
-  if (parted) list.push(["bike", rig.NEWS]);
+  if (parted) list.push(["bike", parted === "laid" ? rig.LAID : rig.NEWS]);
   // Whom he has been told of sits somewhere else now, see draw() in people.js.
   for (const t of moved || []) list.push(["friend", t]);
   // What has happened to his things comes first, then the newest. More than three lines nobody reads.

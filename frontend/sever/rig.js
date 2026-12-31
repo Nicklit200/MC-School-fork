@@ -101,9 +101,11 @@ export const DONE = "Готово. Поехали!";
 // ---------- older games ----------
 // Whatever a game says about it, only what makes sense is used. Whoever has it already has nothing on a stand. Whoever was in the
 // middle of collecting for his bicycle when there were no stands yet is told once how it goes now.
-export const NEWS = "Велосипед теперь собирают сами, по деталям. Подставка у дома, а рама лежит в ближнем бору.";
+export const NEWS = "Велосипед теперь собирают сами, по деталям. Подставка у дома, а рама лежит в ближнем бору.", LAID = "Велосипед теперь собирают сами, по деталям. Подставка у дома, а раму вы уже нашли: она на складе.";
 export function rigged(s) {
   if (!s.rig && !bike(s) && s.step >= STEPS.findIndex((v) => v.tasks[0].key === "own:" + RIG.bike.first)) s.news = { ...s.news, rig: true };
+  // Both wheels and the chain were all that was asked for before. Whoever had them together is not sent back to the beginning.
+  if (!s.rig && !bike(s) && own(s, "wheel") >= 2 && own(s, "chain") >= 1 && !own(s, FRAME)) { s.chest.push({ k: FRAME, n: 1 }); s.cycle.had[FRAME] = 1; if (s.news?.rig) s.news.rig = "laid"; }
   const v = s.rig && typeof s.rig === "object" && !Array.isArray(s.rig) ? s.rig : {};
   s.rig = {};
   for (const k of ["bike", "moto"]) {
