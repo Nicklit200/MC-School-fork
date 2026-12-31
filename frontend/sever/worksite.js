@@ -109,6 +109,8 @@ export function raise(g, id, level, o = {}) {
     const box = new T.Box3().setFromObject(g3);
     items.push({ name: q.t, i: q.i, turn: q.rot, q: {}, l: 0, x: q.x, z: q.z, g: g3, home: g3.position.clone(), wall: false, box, size: box.getSize(V()), mid: box.getCenter(V()), fires: [], glow: glimmer(g3), prims: [], station: true });
   }
+  // Under a roof on posts there is no lamp yet: a lantern on a hook.
+  if (level < 2 && SHEDS[id]) { const b = new Batch(); b.on({ name: "lanterns" }, () => { for (const l of lamps) if (within(l.x, l.z, SHEDS[id])) b.at(l.x, l.z).rod("plain", 0x2a2622, 0, l.y + 0.24, 0, 0, l.y + 1.1, 0, 0.006, 4).cyl("*metal", 0x4a4038, 0, l.y - 0.1, 0, 0.08, 0.04, 11).cyl("!plain", 0xffc870, 0, l.y - 0.06, 0, 0.05, 0.14, 10).cyl("*metal", 0x4a4038, 0, l.y + 0.08, 0, 0.075, 0.05, 11, 0.03).ring("*metal", 0x4a4038, 0, l.y + 0.18, 0, 0.055, 0.006, P / 2, 0, 0, 12, 4); }); if (b.squares.size) root.add(b.mesh()); }
   // What he builds himself is left out of the big drawing: boxes of the yard, [x0, y0, z0, x1, y1, z1].
   for (const [a, b, c, d, e2, f] of o.clear || []) for (const m of root.children) {
     if (!m.isMesh || !m.geometry.index) continue;

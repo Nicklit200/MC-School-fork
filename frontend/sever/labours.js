@@ -45,7 +45,9 @@ export const LABOURS = {
   hoist(k, o) {
     const F = frame(k, { free: true, ...o, item: undefined }), [a, b, c = 0, ry = 0] = o.at, [w, h] = o.size || [2.6, 0.18], it = o.item ? k.site.items.filter((q) => q.name === o.item)[o.n || 0] : null, g = it ? it.g : new T.Group(), low = o.low ?? 1.5, top = F.at(a, b + (o.reel ?? 0.75), c), q = F.q.clone().multiply(EU(0, ry, 0)), glow = o.glow ? lightOf(k, g, o.glow) : null;
     if (it) it.used = true;
-    if (!it) { const parts = o.what === "chandelier" ? CHANDELIER : (v) => DRAW[o.what || "beam"](v, w, h, { hex: o.hex, thick2: o.thick2 }, 0); g.add(mesh(parts)); k.scene.add(g); }
+    // Until then it is missing there.
+    if (o.into) { const m = k.site.items.find((q) => q.name === o.into.item); if (!m) throw new Error("Nothing called " + o.into.item); if (!m.used) { m.used = true; k.keep.push(m); } if (o.into.child !== undefined) m.g.children.at(o.into.child).visible = false; if (o.into.oven) k.oven(m, o.into.oven); }
+    if (!it) { const parts = o.what === "chandelier" ? CHANDELIER : o.what === "hood" ? (v) => v.lathe("*plain", 0xb8703c, [[(o.wide || 0.7), 0], [(o.wide || 0.7) * 0.385, 0.5], [(o.wide || 0.7) * 0.31, 0.52], [0, 0.52]], 0, 0, 0, 4, 0, P / 4) : (v) => DRAW[o.what || "beam"](v, w, h, { hex: o.hex, thick2: o.thick2 }, 0); g.add(mesh(parts)); k.scene.add(g); }
     const lines = new Puppet([(v) => v.rod("fabric", 0xd8c49a, 0, 0, 0, 0, 1, 0, 0.009, 7), (v) => v.rod("fabric", 0xd8c49a, 0, 0, 0, 0, 1, 0, 0.009, 7), (v) => { v.rod("fabric", 0xe0cca0, 0, 0, 0, 0, 1, 0, 0.0125, 8); for (let i = 0; i < 22; i++) v.box("fabric", 0xa88a5c, 0, i / 22, 0, 0.027, 0.012, 0.027, 0, i * 0.4); }, (v) => v.cyl("*metal", 0x59646b, 0, -0.025, 0, 0.075, 0.05, 18, 0.075, 0, 0, E).cyl("*metal", 0xd0a040, 0, -0.035, 0, 0.02, 0.07, 10, 0.02, 0, 0, E).box("*metal", IRON, 0, 0.02, 0, 0.03, 0.16, 0.03), (v) => { for (let i = 0; i < 4; i++) v.ring("fabric", 0xd8c49a, wob(0.04), 0.014 + i * 0.02, wob(0.04), 0.15 - i * 0.012, 0.0115, 0, 0, 0, 18, 6); }]);
     k.scene.add(lines.mesh); k.drops.push(() => lines.dispose());
     const he = F.view({ look: [a, b - low * 0.55], far: o.far ?? 1.5, side: o.side || 0, eye: o.eye }), hand = V().copy(he.p).addScaledVector(F.h, -0.46).addScaledVector(F.u, o.rope ?? 0.17), y0 = (o.ground ?? k.site.W.floorAt(he.p.x, he.p.z, o.l || 0)), M = new T.Matrix4(), Y = V(), X = V(), Z = V(), eyelets = [-1, 1].map((s) => s * (o.span ?? w * 0.36));
@@ -79,6 +81,8 @@ export const LABOURS = {
         k.play(o.sound || "hand-heavy"); k.jolt(0.5, UP); k.buzz(18); k.puff(F.at(a, b, c), UP, 6, 1.1);
         k.share(1 / n2);
         k.rest(8);
+        // From the rope it goes over to its real place, and is a part of the thing that stands there.
+        if (o.into) { const e = o.into, m = k.site.items.find((q) => q.name === e.item), p0 = g.position.clone(), q0 = g.quaternion.clone(), qm = new T.Quaternion().setFromAxisAngle(UP, m.turn), p1 = V(...e.to).applyQuaternion(qm).add(m.home), q1 = qm.clone().multiply(EU(0, e.ry || 0, 0)); lines.mesh.visible = false; yield* over(0.7, (u) => { const v = ease(u); g.position.lerpVectors(p0, p1, v).addScaledVector(UP, 0.12 * sin(u * P)); g.quaternion.slerpQuaternions(q0, q1, v); }); if (e.child !== undefined) m.g.children.at(e.child).visible = true; if (e.step) m.show?.(e.step); g.visible = false; k.play(o.sound || "hand-heavy"); k.jolt(0.6, UP); k.buzz(18); k.puff(p1, UP, 6, 1.1); }
         if (o.fix) { lines.mesh.visible = o.keepRope || false; for (const [j, at] of o.fix.at.entries()) { if (!j && o.fix.say) k.line(o.fix.say); const w2 = F.view({ look: at, eye: 1.6, ...(o.fix.view || {}) }); k.stand(w2.p, w2.at); yield* wait(0.35); yield* fasten(k, F, o.fix.by, at, o.fix); k.share((2 + j) / n2); k.rest(9); } }
         if (glow) { k.play("hand-click"); yield* over(0.4, (u) => glow(u)); k.play("hand-lamp"); }
         yield* wait(0.4);
@@ -121,7 +125,7 @@ export const LABOURS = {
   // The plane goes over a rough board, curls fly off, and it is smooth.
   plane(k, o) {
     const F = frame(k, { free: true, ...o }), [a, b, c = 0] = o.at || [0, 0.95, 0.1], L = o.long || 1.2, N = 9, g = F.group(), curls = [];
-    g.add(mesh((v) => v.box("grain", 0xf4d6a0, a, b - 0.045, c, L, 0.043, 0.2)));
+    g.add(mesh((v) => { v.box("grain", 0xf4d6a0, a, b - 0.045, c, L, 0.043, 0.2); if (o.stand) for (const x of [-L * 0.32, L * 0.32]) { for (const s of [-1, 1]) for (const e of [-1, 1]) v.bar("wood", 0xc09868, a + x + e * 0.1, 0, c + s * 0.24, a + x, b - 0.12, c + s * 0.06, 0.05, 0.045); v.box("wood", 0xd0a878, a + x, b - 0.12, c, 0.09, 0.075, 0.46); } }));
     const rough = new Puppet(Array.from({ length: N }, (_, i) => (v) => v.box("wood", [0xc8a680, 0xb89670, 0xd0b088][i % 3], 0, -0.0015, 0, L / N + 0.001, 0.003, 0.2)));
     for (let i = 0; i < N; i++) rough.put(i, V(a - L / 2 + ((i + 0.5) * L) / N, b, c));
     g.add(rough.mesh);
@@ -317,7 +321,7 @@ export const LABOURS = {
         k.play("hand-switch"); k.buzz(18); k.jolt(0.35, V(0, 1, 0)); k.burst(F.at(a, b + 0.02, 0.09), F.n, 7);
         glow(1); k.rest(8);
         want = 1;
-        for (const i of e.lamps || []) k.later(0.15 + i * 0.12, () => k.kindle(i));
+        (e.lamps || []).forEach((q, i) => k.later(0.15 + i * 0.14, () => k.kindle(q)));
         if (e.sound) k.later(e.late ?? 0.2, () => k.play(e.sound, e.loud || 1, e.extra));
         e.glows?.forEach((id, i) => k.later(0.2 + i * 0.18, () => k.lights?.[id]?.(1)));
         if (e.look) { const [x, y, z] = e.look; k.stand(V().copy(F.view({ look: [a, b], far: 0.7, ...o.view }).p).addScaledVector(F.h, 0.25), V(x, y, z)); yield* wait(e.stay ?? 1.6); } else yield* wait(0.6);
@@ -432,7 +436,7 @@ export const LABOURS = {
       *own() {
         const spots = Array.from({ length: N }, (_, i) => { const p = curve.getPointAt((i + 0.5) / N); return F.at(p.x, p.y, p.z + 0.01); }), h = k.right;
         let got = 0;
-        yield* draw(k, { spots, n: F.n, reach: 0.11, enough: 0.84, sound: o.sound || "hand-rope", every: 0.3, rest: spots[0], path: [0, 0.25, 0.5, 0.75, 1].map((u) => spots[Math.min(N - 1, Math.floor(u * N))]),
+        yield* draw(k, { spots, n: F.n, deep: true, reach: 0.09, enough: 0.84, sound: o.sound || "hand-rope", every: 0.3, rest: spots[0], path: [0, 0.25, 0.5, 0.75, 1].map((u) => spots[Math.min(N - 1, Math.floor(u * N))]),
           // It lies up to where he has been.
           touch: (i, p, still) => { for (let j = still ? i : got; j <= i; j++) { lay(j); us.forEach((u, c) => { if (u >= 0 && (j + 1) / N >= u - 1e-3) { us[c] = -1; clips.put(c, pts[c]); if (!still && !past.on) { k.play("hand-notch", 0.8); k.burst(F.at(pts[c].x, pts[c].y, pts[c].z), F.n, 3); } } }); } got = max(got, i + 1); },
           move: (p, u, down) => { k.busy(h); h.stiff = 24; h.aim(V().copy(p).addScaledVector(F.n, 0.05).addScaledVector(UP, -0.03), Hand.turn(V().copy(F.n).negate().addScaledVector(UP, 0.5).addScaledVector(F.u, -0.3), V().copy(UP).multiplyScalar(0.6).addScaledVector(F.n, 0.8)), down ? "pinch" : "rest"); } });

@@ -26,7 +26,7 @@ export function frame(k, o) {
   const F = { it, n, u, v, h, q, org, base, tilt: t, at: (a, b, c = 0) => V().copy(org).addScaledVector(u, a).addScaledVector(v, b).addScaledVector(n, c), local: (p) => V().copy(p).sub(org).applyQuaternion(back), turned: (r) => back.clone().multiply(r), group() { const g = new T.Group(); g.position.copy(org); g.quaternion.copy(q); k.scene.add(g); return g; } };
   // Where he stands and where he looks. eye: how high his eyes are over the ground, far: how far away from it, side, look: [a, b].
   F.view = (w = {}) => {
-    const [a, b] = w.look || [0, 0], s = w.side || 0, aim = F.at(a, b, 0), eye = base2(k, o, base) + (w.eye ?? (t < -0.5 ? 1.28 : 1.6)), far = w.far ?? (t < -0.5 ? 0.62 : t > 0.5 ? 0.5 : 0.86), p = V().copy(aim).addScaledVector(h, far).addScaledVector(u, s);
+    const [a, b] = w.look || [0, 0], s = w.side || 0, aim = F.at(a, b, w.c || 0), eye = base2(k, o, base) + (w.eye ?? (t < -0.5 ? 1.28 : 1.6)), far = w.far ?? (t < -0.5 ? 0.62 : t > 0.5 ? 0.5 : 0.86), p = V().copy(aim).addScaledVector(h, far).addScaledVector(u, s);
     p.y = eye;
     return { p, at: V().copy(aim).addScaledVector(UP, w.up || 0), n: h };
   };
@@ -40,16 +40,16 @@ export const DRAW = {
   plank: (b, w, h, o, i) => { b.box(o.old ? "wood" : "grain", o.hex ?? FRESH[(i * 3 + 1) % 5], 0, -h / 2 + 0.003, 0, w, h - 0.006, o.thick2 || 0.028); if (!o.mine) for (const x of o.heads || [-w * 0.42, 0, w * 0.42]) b.cyl("*metal", 0x8c979c, x, -0.0015, 0.0145, 0.0062, 0.003, 8, 0.0062, E); },
   beam: (b, w, h, o) => b.box("grain", o.hex ?? 0x8a5c3a, 0, -h / 2, 0, w, h, o.thick2 || h),
   brick: (b, w, h, o, i) => b.soft("concrete", (o.tones || CLAY)[(i * 5 + (i >> 2)) % 6], 0, -h / 2 + 0.006, 0, w - 0.012, h - 0.012, o.thick2 || 0.1, 0.007),
-  stone: (b, w, h, o, i) => b.geo("rock", STONE[(i * 3) % 5], stone(i), 0, 0, 0, [w * 0.54, h * 0.56, (o.thick2 || 0.26) * 0.55], 0.2 * (i % 3), i * 1.3 * 0, 0.1 * ((i % 5) - 2), 1.6),
+  stone: (b, w, h, o, i) => b.soft("rock", STONE[(i * 3) % 5], 0, -h / 2 + 0.008, 0, w - 0.016 - (i % 3) * 0.012, h - 0.016 - (i % 2) * 0.012, (o.thick2 || 0.26) - (i % 4) * 0.014, 0.045, 0.02 * ((i % 3) - 1), 0, 0.022 * ((i % 5) - 2)),
   tile: (b, w, h, o, i) => b.soft("*plain", (o.tones || [0xf2ecdc, 0xe8e2d2, 0xf6f0e2, 0x3f8a80])[i % 7 === 3 ? 3 : i % 3], 0, -h / 2 + 0.002, 0, w - 0.005, h - 0.005, 0.014, 0.004),
   slab: (b, w, h, o, i) => b.soft("concrete", [0xd8ccb8, 0xc4b8a4, 0xe2d6c2, 0xb8ac9a, 0xcfc2ae][(i * 3) % 5], 0, -h / 2 + 0.006, 0, w - 0.014, h - 0.014, 0.07, 0.012),
-  sheet: (b, w, h, o, i) => { b.box("*metal", o.hex ?? [0x9aa8ae, 0x8d9ba2, 0xa4b1b6][i % 3], 0, -h / 2, 0, w, h, 0.008); const m = Math.round(w / 0.075); for (let j = 0; j <= m; j++) b.rod("*metal", o.hex ?? [0xa8b5ba, 0x99a7ad][j % 2], -w / 2 + (j * w) / m, -h / 2, 0.004, -w / 2 + (j * w) / m, h / 2, 0.004, 0.0125, 5); },
+  sheet: (b, w, h, o, i) => { b.box("*plain", o.hex ?? [0x93a2a9, 0x86959d, 0x9dabb1][i % 3], 0, -h / 2, 0, w, h, 0.008); const m = Math.round(w / 0.075); for (let j = 0; j <= m; j++) b.rod("*plain", o.hex ?? [0xa8b5ba, 0x99a7ad][j % 2], -w / 2 + (j * w) / m, -h / 2, 0.004, -w / 2 + (j * w) / m, h / 2, 0.004, 0.0125, 5); },
   pale: (b, w, h, o, i) => b.lathe("bark", [0xe8b890, 0xd8a47c, 0xf0c8a0, 0xc8966e][i % 4], [[0, -h / 2], [w * 0.47, -h / 2], [w * 0.44, h / 2 - 0.24]], 0, 0, 0, 9).lathe("wood", 0xf6d8a4, [[w * 0.44, h / 2 - 0.24], [0, h / 2]], 0, 0, 0, 9),
   bar: (b, w, h) => b.box("*metal", 0x3b464c, 0, -h / 2, 0, w, h, w).lathe("*metal", 0xd8a848, [[w * 1.05, 0], [w * 0.55, 0.05], [0, 0.14]], 0, h / 2, 0, 4),
   tread: (b, w, h, o, i) => b.box("grain", [0xc4925e, 0xb98654][i % 2], 0, -h / 2, 0, w, h, o.thick2 || 0.3).box("grain", 0x6a4630, 0, h / 2 - 0.004, (o.thick2 || 0.3) / 2 - 0.02, w - 0.02, 0.008, 0.035),
   sleeper: (b, w, h, o, i) => b.box("wood", [0xb8906a, 0xa88060][i % 2], 0, -h / 2, 0, w, h, 0.1),
   shelfboard: (b, w, h, o, i) => b.box("grain", o.hex ?? FRESH[i % 5], 0, -h / 2, 0, w, h, o.thick2 || 0.28),
-  duct: (b, w, h) => { b.cyl("*metal", 0xaab6bc, 0, -h / 2, 0, w / 2, h, 16); for (const e of [-1, 1]) b.ring("*metal", 0xc8d2d6, 0, e * (h / 2 - 0.012), 0, w / 2 + 0.004, 0.011, 0, 0, 0, 16, 5); },
+  duct: (b, w, h) => { b.cyl("*plain", 0xa9b6bd, 0, -h / 2, 0, w / 2, h, 18); for (const e of [-1, 1]) b.ring("*plain", 0xc6d0d5, 0, e * (h / 2 - 0.012), 0, w / 2 + 0.004, 0.011, 0, 0, 0, 16, 5); },
   jar: (b, w, h, o, i) => { b.lathe("*plain", [0xc8482e, 0xd89a34, 0x7a9a44, 0x8a3a5a][i % 4], [[w * 0.44, 0], [w * 0.48, h * 0.1], [w * 0.48, h * 0.7], [w * 0.36, h * 0.8], [0, h * 0.8]], 0, -h / 2, 0, 12).cyl("*metal", 0xe0c070, 0, h * 0.28, 0, w * 0.4, h * 0.13, 12); },
   crate: (b, w, h) => { b.box("grain", 0xe0b880, 0, -h / 2, 0, w, h, w * 0.8); for (const y of [-h / 2 + 0.01, h / 2 - 0.06]) b.box("grain", 0xb98a54, 0, y, 0, w * 1.03, 0.05, w * 0.84); },
   // Things that come one by one.
@@ -58,7 +58,7 @@ export const DRAW = {
   dish: (b) => b.lathe("*plain", 0xe8ece8, [[0, 0], [0.3, 0.06], [0.44, 0.2], [0.42, 0.21], [0.28, 0.09], [0, 0.04]], 0, 0, 0, 20, E).rod("*metal", IRON, 0, 0, 0.04, 0, 0, 0.36, 0.014, 6).ball("*metal", 0xd8402c, 0, 0, 0.37, 0.03, 0.03, 0.03, 9, 6),
   lantern: (b) => b.cyl("*metal", 0x4a4038, 0, -0.17, 0, 0.085, 0.045, 11).cyl("!plain", 0xffc870, 0, -0.125, 0, 0.052, 0.15, 10).cyl("*metal", 0x4a4038, 0, 0.025, 0, 0.078, 0.055, 11, 0.03).ring("*metal", 0x4a4038, 0, 0.13, 0, 0.06, 0.006, E, 0, 0, 14, 5),
   streetlamp: (b) => b.box("*metal", IRON, 0, -0.2, 0, 0.2, 0.05, 0.2).box("!plain", 0xf0a848, 0, -0.15, 0, 0.17, 0.24, 0.17).lathe("*metal", IRON, [[0.2, 0], [0.03, 0.13], [0, 0.13]], 0, 0.09, 0, 4, 0, P / 4).box("*metal", IRON, 0, 0.21, 0, 0.03, 0.05, 0.03),
-  blade: (b) => { b.cyl("*metal", 0xdfe7ea, 0, -0.006, 0, 0.3, 0.012, 40, 0.3, E); for (let i = 0; i < 26; i++) { const a = (i / 26) * 2 * P; b.box("*metal", 0xdfe7ea, cos(a) * 0.306, sin(a) * 0.306 - 0.012, 0, 0.042, 0.024, 0.011, 0, 0, a + 0.7); } b.cyl("*plain", 0xb8342a, 0, -0.009, 0.004, 0.1, 0.018, 20, 0.1, E); },
+  blade: (b) => { b.cyl("*plain", 0xc4ced3, 0, -0.006, 0, 0.3, 0.012, 40, 0.3, E); for (let i = 0; i < 26; i++) { const a = (i / 26) * 2 * P; b.box("*plain", 0xc4ced3, cos(a) * 0.306, sin(a) * 0.306 - 0.012, 0, 0.042, 0.024, 0.011, 0, 0, a + 0.7); } b.cyl("*plain", 0xb8342a, 0, -0.009, 0.004, 0.1, 0.018, 20, 0.1, E); },
   wheel: (b) => { b.ring("*metal", 0x59646b, 0, 0, 0, 0.28, 0.026, E, 0, 0, 30, 7); for (let i = 0; i < 6; i++) b.rod("*metal", 0x8c979c, 0, 0, 0, cos((i * P) / 3) * 0.28, sin((i * P) / 3) * 0.28, 0, 0.011, 6); b.cyl("*metal", 0xd0a040, 0, -0.04, 0, 0.045, 0.08, 12, 0.045, E); },
   sign: (b, w, h, o) => { b.box("grain", 0x6a4630, 0, -h / 2 - 0.03, -0.008, w + 0.06, h + 0.06, 0.03).sign(o.art || "garage", 0, -h / 2, 0.01, w, h); },
   board: (b, w, h) => b.box("grain", 0xb98a5c, 0, -h / 2, 0, w, h, 0.02),
@@ -184,7 +184,7 @@ export const LAYERS = {
   // Many of one kind: some lie there already (done), some he lays himself (own), the rest comes while the hours fly. fix: { by, at: [[a,
   // b], ...] }: what holds each of his own, told from its middle. All the rest may be told and need not.
   series(k, o) {
-    const F = frame(k, o), H = { ...HOW[o.what], ...o }, L = places(o), done = o.done ?? 0, own = o.own ?? 2, g = F.group(), mine = L.map((_, i) => i).slice(done, done + own), solid = !["herbs"].includes(o.what), place = (i) => V(L[i].a, L[i].b, L[i].c + H.out), qs = L.map((v) => EU(0, o.ry || 0, v.r)), lumps = [];
+    const F = frame(k, o), H = { sound: "hand-hook", tool: null, out: 0, hold: "sides", d: 0.1, ...HOW[o.what], ...o }, L = places(o), done = o.done ?? 0, own = o.own ?? 2, g = F.group(), mine = L.map((_, i) => i).slice(done, done + own), solid = !["herbs"].includes(o.what), place = (i) => V(L[i].a, L[i].b, L[i].c + H.out), qs = L.map((v) => EU(0, o.ry || 0, v.r)), lumps = [];
     const lo = [min(...L.map((v) => v.a - v.w / 2)), min(...L.map((v) => v.b - v.h / 2))], hi = [max(...L.map((v) => v.a + v.w / 2)), max(...L.map((v) => v.b + v.h / 2))], BG = o.back === undefined ? H.back : o.back;
     let doll = null, singles = null;
     if (BG) g.add(mesh((b) => BACKS[BG](b, lo[0], lo[1], hi[0], hi[1])));
@@ -237,7 +237,7 @@ export const LAYERS = {
             const [a, b] = at, s = V(a, b, 0).applyQuaternion(qs[i]), c = H.out + H.d / 2;
             if (o.fix.say && !(j + o.fix.at.indexOf(at))) k.line(o.fix.say);
             if (!o.still) { const w2 = view(v); k.stand(V().copy(w2.p).addScaledVector(F.u, a * 0.5), V().copy(w2.at).addScaledVector(F.u, a * 0.7)); }
-            const top = o.fix.top ? { frame: { ...F, n: UP, v: V().copy(F.h).negate(), tilt: -E, q: new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(F.u, V().copy(F.h).negate(), UP)), at: (x, y, z) => F.at(v.a + a + x, v.b + h / 2 + z, H.out + (o.fix.out || 0) - y) } } : null;
+            const top = o.fix.top ? { frame: { ...F, n: UP, v: V().copy(F.h).negate(), tilt: -E, q: new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(F.u, V().copy(F.h).negate(), UP)), at: (x, y, z) => F.at(v.a + a + x, v.b + h / 2 + z, H.out + v.c + (o.fix.out || 0) - y) } } : null;
             if (top) yield* fasten(k, top.frame, o.fix.by, [0, 0, 0], { ...o.fix, move: (deep) => put(i, V(to.x, to.y - (o.fix.sink || 0) * deep, to.z), qs[i]) }); else yield* fasten(k, F, o.fix.by, [v.a + s.x, v.b + s.y, v.c + c], { ...o.fix, move: (deep) => put(i, V(to.x, to.y, to.z - (o.fix.sink || 0) * deep), qs[i]) });
             if (top) L[i].sunk = o.fix.sink || 0;
             step(1);
@@ -265,7 +265,7 @@ export const LAYERS = {
     ghost.position.copy(to); ghost.quaternion.copy(q1);
     const put = (p, q) => { g.position.copy(p); g.quaternion.copy(q); };
     return {
-      weight: o.weight2 ?? 0.8 + (o.fix?.at.length || 0) * 0.45, view: () => F.view({ look: [a * 0.8, b], ...o.view }),
+      weight: o.weight2 ?? 0.8 + (o.fix?.at.length || 0) * 0.45, view: () => F.view({ look: [a * 0.8, b], c: max(0, c - 0.12), ...o.view }),
       *own() {
         g.visible = true;
         yield* carry(k, { from: { p: F.at(a + fa, b + fb, c + fc), q: q1.clone().multiply(EU(-0.2, 0.2, 0.06)) }, to: { p: to, q: q1 }, n: o.plane === "up" ? UP : F.n, ghost, near: o.near || clamp(max(w, h) * 0.3, 0.13, 0.22), lift: 0.08, high: o.hop === "up" ? 0.1 : 0.04, hop: o.hop === "up" ? UP : null, weight: o.heavy ?? 0.6, sound: o.sound || "hand-hook", above: o.above ?? 18, stiff: 0.7,

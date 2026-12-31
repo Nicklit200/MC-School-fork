@@ -220,6 +220,9 @@ export function* pull(k, o) {
 export function* draw(k, o) {
   if (past.on) { o.spots.forEach((v, i) => o.touch(i, v, true)); return void o.move(o.spots[o.spots.length - 1], 1, false, 0); }
   const { thumb } = k, left = new Set(o.spots.map((_, i) => i)), p = V().copy(o.rest || o.spots[0]), goal = V(), all = left.size, enough = Math.ceil(all * (o.enough || 0.9)), was = V().copy(p);
+  // How near he is, seen on the surface: a cable may lie a little higher here and there.
+  const gap = (a, b) => { const d = V().copy(a).sub(b); return d.addScaledVector(o.n, -d.dot(o.n)).length(); };
+  const near = (q) => { const [x, y] = k.pixels(q); return hypot(x - thumb.x, y - thumb.y) < 30; };
   let t = 0, gone = 0;
   for (;;) {
     const dt = yield;
@@ -227,11 +230,11 @@ export function* draw(k, o) {
     const next = o.spots.find((_, i) => left.has(i)) || o.spots[all - 1];
     k.want = { how: "swipe", path: o.path || [o.spots[0], o.spots[all - 1]], next, spots: o.spots, left };
     was.copy(p);
-    if (thumb.down) goal.copy(k.ray(thumb.x, thumb.y - (o.above ?? 0), o.spots[0], o.n)); else goal.copy(o.rest || next).addScaledVector(o.n, 0.05);
+    if (thumb.down) goal.copy(k.ray(thumb.x, thumb.y - (o.above ?? 0), o.deep ? next : o.spots[0], o.n)); else goal.copy(o.rest || next).addScaledVector(o.n, 0.05);
     if (thumb.down && o.line) { const a = o.spots[0], d = V().copy(o.spots[all - 1]).sub(a), l = d.length(); const along = clamp(V().copy(goal).sub(a).dot(d.divideScalar(l)), -0.04, l + 0.04); goal.copy(a).addScaledVector(d, along); }
     p.lerp(goal, 1 - exp(-dt * (thumb.down ? 26 : 8)));
     const step = p.distanceTo(was);
-    if (thumb.down) for (const i of [...left]) if (o.spots[i].distanceTo(p) < o.reach || (step > 1e-4 && lineTo(o.spots[i], was, p) < o.reach)) { left.delete(i); o.touch(i, p); }
+    if (thumb.down) for (const i of [...left]) if (gap(o.spots[i], p) < o.reach || (step > 1e-4 && lineTo(V().copy(o.spots[i]).addScaledVector(o.n, V().copy(p).sub(o.spots[i]).dot(o.n)), was, p) < o.reach) || (o.deep && near(o.spots[i]))) { left.delete(i); o.touch(i, p); }
     if (thumb.down && (gone += step) > (o.every || 0.16)) { gone = 0; k.play(o.sound, 0.9); k.buzz(4); }
     o.move(p, 1 - left.size / all, thumb.down, step / max(dt, 0.004));
     if (all - left.size >= enough) break;

@@ -12,7 +12,7 @@ import { daylight, glimmer, motes, raise } from "./worksite.js";
 import { Hand, Puppet, V, around } from "./palms.js";
 import { tool } from "./handtools.js";
 import { clamp, ease, over, past, span, wait } from "./deeds.js";
-import { CHORES } from "./chores.js";
+import { CHORES, apartOven } from "./chores.js";
 import { LAYERS } from "./layers.js";
 import { LABOURS } from "./labours.js";
 import { LOOKS } from "./data.js";
@@ -39,14 +39,21 @@ export function createHandiwork(g) {
     const script = SCRIPTS[id]?.[level - 1];
     if (on || !script) return false;
     g.rest?.();
-    on = work(id, level, script, o);
+    undo.length = 0;
+    // Whatever goes wrong in here: he stands in his yard again, and nothing is lost.
+    try { const w = work(id, level, script, o); on = w.over ? null : w; } catch (e) { console.error(e); on = null; tidy(); o.done?.(clamp(+o.from || 0)); return false; }
     return true;
   }
+  // What has to be put back when the picture belongs to the game again, the last thing first.
+  const undo = [];
+  function tidy() { for (const f of undo.splice(0).reverse()) try { f(); } catch (e) { console.error(e); } }
 
   function work(id, level, script, { done, from: begun = 0 }) {
     const start = performance.now(), { R } = g, scene = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 2, 0.05, 130), junk = [], tools = new Map();
     // What all drawings share is put back as it was when he goes.
     const lent = { rise: U.rise.value.clone(), lift: U.lift.value, mark: U.mark.value.clone(), lure: U.lure.value, air: U.air.value.clone(), focus: U.focus.value.map((v) => v.clone()), wind: U.wind.value };
+    undo.push(() => { g.resize?.(); g.resume?.(); });
+    undo.push(() => { U.rise.value.copy(lent.rise); U.lift.value = lent.lift; U.mark.value.copy(lent.mark); U.lure.value = lent.lure; U.air.value.copy(lent.air); U.focus.value.forEach((q, i) => q.copy(lent.focus[i])); U.wind.value = lent.wind; });
     U.rise.value.set(0, 0, 0, 0); U.lift.value = 99; U.mark.value.set(0, 0, 0, 0); U.lure.value = 0;
     U.focus.value.forEach((v) => v.set(0, -99, 0, 0));
     const site = raise(g, id, level, script.room), light = daylight(scene, site, script);
@@ -54,6 +61,14 @@ export function createHandiwork(g) {
     // The ground of the yard is lent as it is.
     const lawn = borrow(g.world?.());
     if (lawn.length) scene.add(...lawn);
+    undo.push(() => {
+      for (const m of lawn) m.removeFromParent();
+      const mats = new Set();
+      scene.traverse((m) => { if (m.isMesh || m.isPoints || m.isSprite) { m.geometry?.dispose(); if (m.userData.own) mats.add(m.material); } });
+      for (const m of mats) m.dispose();
+      for (const j of junk) j.dispose();
+      light.dispose();
+    });
     // As many lamps as the materials know already: another number would make all of them compile anew.
     let many = 0;
     g.scene?.traverseVisible((l) => { if (l.isPointLight) many++; });
@@ -134,6 +149,8 @@ export function createHandiwork(g) {
       get W() { return W; }, get H() { return H; },
     };
 
+    k.lampAt = (p) => lampAt(p);
+    k.oven = apartOven;
     // Goes there on his own feet: steps are heard, the picture sways.
     function* walk(p, at, sec = 1.5, via) {
       if (past.on) return void k.stand(p, at);
@@ -157,7 +174,9 @@ export function createHandiwork(g) {
     function day(u, extra) { hour = u; light.set(u, extra); }
     // A lamp of the room: it gives light with a small flicker at the beginning.
     const lit = new Map();
-    function lamp(i, power = 1) { const l = site.lamps[i]; if (!l || lit.has(i)) return; lit.set(i, { t: 0, power }); }
+    // Told as [x, z] it is the nearest one.
+    function lampAt(p) { if (!Array.isArray(p)) return p; let best = -1, bd = 2.6; site.lamps.forEach((l, i) => { const d = hypot(l.x - p[0], l.z - p[1]); if (d < bd) { bd = d; best = i; } }); return best; }
+    function lamp(i, power = 1) { i = lampAt(i); const l = site.lamps[i]; if (!l || lit.has(i)) return; lit.set(i, { t: 0, power }); }
 
     // ---------- the picture fits the screen ----------
     function fit() {
@@ -182,19 +201,23 @@ export function createHandiwork(g) {
       sunny.u = max(0, 1 - max(0, hour - 0.6) / 0.35); sunny.p.set(eye.pp.x + front.x * 0.35, eye.pp.y - 0.75, eye.pp.z + front.z * 0.35);
       // The nearest of them get real light.
       const list = [...lit].map(([i, o]) => { o.t += dt; const l = site.lamps[i], u = min(1, o.t / 0.5), f = u < 1 ? u * (0.55 + 0.45 * sin(o.t * 46)) : 1 - (l.flicker || 0) * (0.3 + 0.3 * sin(clock * 11) * sin(clock * 7.3)); dark[i]?.set(max(0, f)); return { l, f: f * o.power }; }), extra = [...k.glows.filter((q) => q.u > 0.01), sunny];
-      slots = [...extra.map((q) => ({ x: q.p.x, y: q.p.y, z: q.p.z, hex: q.hex, power: q.power * q.u, far: q.far })), ...list.sort((a, b) => hypot(a.l.x - eye.pp.x, a.l.z - eye.pp.z) - hypot(b.l.x - eye.pp.x, b.l.z - eye.pp.z)).map(({ l, f }) => ({ x: l.x, y: l.y, z: l.z, hex: l.hex, power: l.power * f, far: l.far }))].slice(0, bulbs.length);
+      slots = [...extra.map((q) => ({ x: q.p.x, y: q.p.y, z: q.p.z, hex: q.hex, power: q.power * q.u, far: q.far })), ...list.sort((a, b) => hypot(a.l.x - eye.pp.x, a.l.z - eye.pp.z) - hypot(b.l.x - eye.pp.x, b.l.z - eye.pp.z)).map(({ l, f }) => ({ x: l.x, y: l.y, z: l.z, hex: l.hex, power: l.power * f * 1.35, far: l.far }))].slice(0, bulbs.length);
       bulbs.forEach((b, i) => { const q = slots[i]; if (!q) { b.intensity = 0; return; } b.position.set(q.x, q.y, q.z); b.color.setHex(q.hex); b.distance = q.far; b.intensity = q.power; });
     }
 
     // ---------- the story ----------
     // Everything in the room that is still to come is made ready first: one sees from the beginning what is missing.
     day(script.from ?? 0);
-    const chores = script.rounds.map((r, i) => r.do.map((c) => { const [name, o = {}] = Array.isArray(c) ? c : [c]; if (!DO[name]) throw new Error("No chore " + name); return DO[name](k, { ...o, i }); }));
+    // A deed whose place is not to be found in this house is left out, and the others are done.
+    const skipped = [], chores = script.rounds.map((r, i) => r.do.flatMap((c) => { const [name, o = {}] = Array.isArray(c) ? c : [c]; try { if (!DO[name]) throw new Error("No chore " + name); return [DO[name](k, { ...o, i })]; } catch (e) { skipped.push(name + ": " + e.message); console.warn("Left out:", id, level, name, e.message); return []; } }));
+    if (!chores.flat().length) throw new Error("Nothing to do in " + id + " " + level);
     const weights = chores.flat().map((c) => c.weight ?? 1), sum = weights.reduce((a, b) => a + b, 0);
     // What nobody carries in by hand comes in by itself, a few things every time the hours fly.
     const spare = site.items.filter((q) => !q.used && !k.keep.includes(q)), turns = max(1, chores.flat().filter((c) => c.rest).length);
     for (const q of site.items) { q.g.visible = k.keep.includes(q); scene.add(q.g); }
-    k.spare = (last) => { const n = last ? spare.length : Math.ceil(spare.length / turns); return spare.splice(0, n); };
+    // Nothing grows where he stands just now: that waits until he has gone on.
+    const inWay = (q) => q.box && eye.p.x > q.box.min.x - 0.75 && eye.p.x < q.box.max.x + 0.75 && eye.p.z > q.box.min.z - 0.75 && eye.p.z < q.box.max.z + 0.75;
+    k.spare = (last) => { if (last) return spare.splice(0); const n = Math.ceil(spare.length / turns), got = []; for (let i = 0; i < spare.length && got.length < n;) if (inWay(spare[i])) i++; else got.push(...spare.splice(i, 1)); return got; };
     // As long as it has no roof the sky looks in.
     const roofed = (on2) => { for (const m of site.roofs) m.visible = on2; };
     if (script.roof !== undefined) roofed(false);
@@ -209,7 +232,7 @@ export function createHandiwork(g) {
           run = to;
           // What he has done the last time is done.
           past.on = to <= was + 1e-4;
-          if (past.on) { try { yield* c.own(); if (c.rest) yield* c.rest(); c.end?.(); } finally { past.on = false; } k.rest(); if (script.roof === i) roofed(true); continue; }
+          if (past.on) { try { yield* c.own(); if (c.rest) yield* c.rest(); c.end?.(); } catch (e) { console.warn(e); } finally { past.on = false; } k.rest(); if (script.roof === i) roofed(true); continue; }
           const view = c.view();
           // He comes in and looks around.
           if (!came) {
@@ -221,11 +244,12 @@ export function createHandiwork(g) {
           }
           yield* walk(view.p, view.at, 1.25, view.via);
           if (r.say && c === chores[i][0]) line(r.say); else if (c.say) line(c.say);
-          yield* c.own();
+          // Whatever goes wrong with one deed: it counts, and he goes on to the next.
+          try { yield* c.own(); } catch (e) { console.error(e); }
           k.share(1);
           k.ring(null); k.mark(null); k.want = null;
-          if (c.rest) { line(r.then ?? "Дальше сам"); yield* c.rest(); }
-          c.end?.();
+          try { if (c.rest) { line(r.then ?? "Дальше сам"); yield* c.rest(); } c.end?.(); } catch (e) { console.error(e); el.classList.remove("fast"); fast = 0; }
+          k.rest();
           bar.classList.remove("on");
           if (script.roof === i && c === chores[i].at(-1)) yield* roofing();
         }
@@ -319,7 +343,7 @@ export function createHandiwork(g) {
       k.rest(5);
       line(null);
       for (const q of k.spare(true)) k.pop(q, 1);
-      for (const c of chores.flat()) c.last?.();
+      for (const c of chores.flat()) try { c.last?.(); } catch (e) { console.error(e); }
       const h0 = hour, a = script.end || {}, [x0, z0, x1, z1] = site.area, y = EYE + (a.roof ? topOfHouse(site.st.house || 0) - 0.45 : site.W.floorAt(a.at?.[0] ?? (x0 + x1) / 2, a.at?.[1] ?? (z0 + z1) / 2, a.at?.[2] || 0)), mid = V(a.at?.[0] ?? (x0 + x1) / 2, y, a.at?.[1] ?? (z0 + z1) / 2), turn0 = Math.atan2(eye.at.x - eye.p.x, eye.at.z - eye.p.z), all = (a.turn ?? 360) * (P / 180), p0 = eye.p.clone(), low0 = eye.at.y - eye.p.y, far = hypot(eye.at.x - eye.p.x, eye.at.z - eye.p.z) || 1;
       site.lamps.forEach((_, i) => { if (!a.lamps || a.lamps.includes(i)) setLater(0.25 + i * 0.4, () => { if (!lit.has(i)) k.play("hand-lamp", 0.5); lamp(i); }); });
       k.play("hand-breath", 1);
@@ -354,12 +378,8 @@ export function createHandiwork(g) {
       click(e) { if (e.target.closest?.(".shut")) { g.play("click"); leave(); } },
       contextmenu(e) { e.preventDefault(); },
     };
-    for (const [name, fn] of Object.entries(touch)) el.addEventListener(name, fn);
     const key = (e) => { if (e.type === "keydown" && e.code === "Escape") { g.play("click"); leave(); } e.stopImmediatePropagation(); if (e.code !== "F5" && !e.ctrlKey && !e.metaKey) e.preventDefault(); };
-    addEventListener("keydown", key, true);
-    addEventListener("keyup", key, true);
     const away = () => { if (thumb.id !== null) { thumb.id = null; queue.push(["up"]); } };
-    addEventListener("blur", away);
 
     // ---------- one picture ----------
     // What the finger has done since the last picture. A tap that was shorter than a picture is still a tap.
@@ -459,31 +479,29 @@ export function createHandiwork(g) {
     function finish(u) {
       if (over2) return;
       over2 = true;
+      try { tale.return?.(); } catch { /* It was over already. */ }
+      tidy();
+      on = null;
+      done?.(clamp(u));
+    }
+
+    undo.push(() => {
       for (const [name, fn] of Object.entries(touch)) el.removeEventListener(name, fn);
       removeEventListener("keydown", key, true);
       removeEventListener("keyup", key, true);
       removeEventListener("blur", away);
-      tale.return?.();
-      for (const c of chores.flat()) c.drop?.();
-      for (const f of k.drops) f();
-      for (const m of lawn) m.removeFromParent();
-      const mats = new Set();
-      scene.traverse((m) => { if (m.isMesh || m.isPoints || m.isSprite) { m.geometry?.dispose(); if (m.userData.own) mats.add(m.material); } });
-      for (const m of mats) m.dispose();
-      for (const h of hands) h.dispose();
-      for (const j of junk) j.dispose();
-      chips.dispose(); soft.dispose(); glow.dispose();
-      light.dispose();
-      for (const b of bulbs) b.dispose();
-      U.rise.value.copy(lent.rise); U.lift.value = lent.lift; U.mark.value.copy(lent.mark); U.lure.value = lent.lure; U.air.value.copy(lent.air); U.focus.value.forEach((q, i) => q.copy(lent.focus[i])); U.wind.value = lent.wind;
       el.remove();
       document.body.classList.remove("handmade");
-      on = null;
-      g.resize?.();
-      g.resume?.();
-      done?.(clamp(u));
-    }
-
+      for (const c of chores.flat()) c.drop?.();
+      for (const f of k.drops) f();
+      for (const h of hands) h.dispose();
+      chips.dispose(); soft.dispose(); glow.dispose();
+      for (const b of bulbs) b.dispose();
+    });
+    for (const [name, fn] of Object.entries(touch)) el.addEventListener(name, fn);
+    addEventListener("keydown", key, true);
+    addEventListener("keyup", key, true);
+    addEventListener("blur", away);
     document.body.classList.add("handmade");
     document.body.append(el);
     fit();
@@ -491,8 +509,8 @@ export function createHandiwork(g) {
     if (!over2) paint();
     const now = {
       id, level, k, scene, cam, site, took: performance.now() - start, step, paint, leave, el, eye,
-      frame(dt) { g.flow?.(min(dt, 0.1)); if (over2) return; step(min(dt, 0.05)); if (!over2) paint(); },
-      get share() { return share; }, get phase() { return phase; }, get want() { return k.want; }, get clock() { return clock; }, get line() { return told > 0 ? bar.textContent : ""; }, get over() { return over2; }, get quit() { return quit; },
+      frame(dt) { g.flow?.(min(dt, 0.1)); if (over2) return; try { step(min(dt, 0.05)); if (!over2) paint(); } catch (e) { console.error(e); finish(share); } },
+      get share() { return share; }, get phase() { return phase; }, get want() { return k.want; }, skipped, get clock() { return clock; }, get line() { return told > 0 ? bar.textContent : ""; }, get over() { return over2; }, get quit() { return quit; },
       pixels,
     };
     return now;

@@ -108,6 +108,7 @@ export const CHORES = {
   // the wall behind it comes when it stands.
   place(k, o) {
     const it = take(k, o.item, o.n), [fu, fo] = o.from || [0.4, 0.8], turn = it.turn, yaw = o.yaw ?? turn, n = V(sin(yaw), 0, cos(yaw)), u = V(cos(yaw), 0, -sin(yaw)), side = abs(cos(yaw)) > 0.5, w = side ? it.size.x : it.size.z, d = side ? it.size.z : it.size.x, h = it.size.y, q = new T.Quaternion().setFromAxisAngle(UP, turn), high = o.high ?? min(h * 0.72, 0.84), far = o.far ?? 0.78 + max(0, w - 1.4) * 0.3 + max(0, h - 1.4) * 0.35, mid = V((it.box.min.x + it.box.max.x) / 2, it.home.y, (it.box.min.z + it.box.max.z) / 2), off = V().copy(mid).sub(it.home), late = o.wall ? behind(it, ...o.wall) : null;
+    if (o.parts) steps(it, TESTS[o.parts]);
     it.g.updateMatrixWorld(true);
     const ghost = shape(k, it);
     ghost.position.copy(it.home); ghost.rotation.y = turn;
@@ -153,7 +154,9 @@ export const CHORES = {
   },
   // The cord of a lamp: one pull, a click, and there is light. lamp: which of the lamps of the room.
   cord(k, o) {
-    const l = k.site.lamps[o.lamp || 0], g = new T.Group(), y0 = l.y - 0.04, y1 = o.y ?? 1.5, [dx, dz] = o.beside || [0.13, 0.02], c = mesh((b) => { b.rod("fabric", 0xe8dcc0, 0, 0, 0, 0, y0 - y1, 0, 0.0035, 5).lathe("*plain", 0xc8502c, [[0, -0.05], [0.012, -0.044], [0.0165, -0.02], [0.009, 0.002], [0, 0.004]], 0, 0, 0, 11); });
+    const l = k.site.lamps[k.lampAt(o.lamp || 0)];
+    if (!l) throw new Error("No lamp at " + o.lamp);
+    const g = new T.Group(), y0 = l.y - 0.04, y1 = o.y ?? 1.5, [dx, dz] = o.beside || [0.13, 0.02], c = mesh((b) => { b.rod("fabric", 0xe8dcc0, 0, 0, 0, 0, y0 - y1, 0, 0.0035, 5).lathe("*plain", 0xc8502c, [[0, -0.05], [0.012, -0.044], [0.0165, -0.02], [0.009, 0.002], [0, 0.004]], 0, 0, 0, 11); });
     g.add(c); g.position.set(l.x + dx, y1, l.z + dz); k.scene.add(g);
     const turn = o.turn ?? 0, n = V(sin(turn), 0, cos(turn)), at = V().copy(g.position);
     return {
@@ -308,6 +311,8 @@ export const CHORES = {
           k.share((1 + (j + 1) * 0.6) / (1 + o.bolts.length * 0.6));
           k.rest(9);
         }
+        // A blade runs, to see whether it does.
+        if (o.spin) { k.play("handsaw", 0.7); let a = 0; yield* over(1.5, (u) => { a += k.dt * 26 * sin(min(1, u * 1.1) * P); g.quaternion.copy(r1).multiply(EU(0, 0, -a)); if (Math.random() < 0.3) k.chips(W(o.at[0], o.at[1] + 0.3, o.at[2]), n, 1, 0.8); }); }
         // A door swings on its hinge, to see whether it does.
         if (o.swing) { k.play("hand-squeak"); k.stand(W(o.at[0] * 0.4, 1.5, o.at[2] + 1.15), W(o.at[0] * 0.3, o.look ?? o.at[1], o.at[2])); yield* over(0.95, (u) => { g.quaternion.copy(q).multiply(EU(0, (o.at[3] || 0) + o.swing * (1 - (1 - u) ** 3 * cos(u * 4)), 0)); }); }
         yield* wait(0.15);
@@ -319,6 +324,8 @@ export const CHORES = {
   kindle(k, o) {
     const it = take(k, o.item, o.n, true), q = new T.Quaternion().setFromAxisAngle(UP, it.turn), W = (x, y, z) => V(x, y, z).applyQuaternion(q).add(it.home), n = V(0, 0, 1).applyQuaternion(q), u = V(1, 0, 0).applyQuaternion(q), at = W(...o.at), f = [[0, 0, 1], [-0.12, -0.08, 0.8], [0.13, -0.06, 0.86]].map(([x, z, v]) => { const q2 = flames(0.44 * (o.big || 1) * v, 0.5 * (o.big || 1) * v); q2.g.position.set(x, 0, z); return q2; }), all = new T.Group(), light = { p: V().copy(at).addScaledVector(n, 0.62).addScaledVector(UP, 0.12), hex: 0xff8434, power: o.power || 15, far: o.far2 || 7, u: 0 }, tip = flames(0.05, 0.085), glows = [it.glow, k.hearth?.glow].filter(Boolean);
     f.forEach((q2) => all.add(q2.g));
+    // A furnace that he has not built brick by brick has a real hearth all the same. hearth: [its body, half the hole, from, to].
+    if (o.hearth) { const [[bw, bh, bd], gap, y0, y1] = o.hearth, body = shell(bw, bh, bd, -0.1, gap, y0, y1), pit = hearth(gap * 2 - 0.02, y0, y1, bd / 2 - 0.1); if (!it.show) steps(it, OVEN(bw, bh, bd), FLAT(bw, bh, bd)); if (!o.late) it.show(3); it.g.add(body, pit); glows.push(glimmer(pit)); }
     let burn = 0, want = 0, lit = 0, blow = 0;
     glows.forEach((v) => v.set(0));
     all.position.copy(at).addScaledVector(UP, -0.02); all.quaternion.copy(q); k.scene.add(all, tip.g);
@@ -327,15 +334,15 @@ export const CHORES = {
     (k.alive ??= []).push((t, dt) => {
       burn += (want - burn) * (1 - exp(-dt * 1.7)); blow *= exp(-dt * 2.2);
       const live = burn * (0.86 + 0.09 * sin(t * 11) + 0.07 * sin(t * 17.3)) + blow * 0.5;
-      glows.forEach((v) => v.set(min(1, burn * (0.8 + 0.12 * sin(t * 5.3)) + blow * 0.3))); light.u = live; f.forEach((v, i) => v.set(burn * (0.72 + 0.1 * sin(t * 3.1 + i * 2) + blow * 0.5), t + i * 1.7)); tip.set(lit * 0.9, t);
+      glows.forEach((v) => v.set(min(1, burn * (0.8 + 0.12 * sin(t * 5.3)) + blow * 0.3) * (o.dim || 1))); light.u = live; f.forEach((v, i) => v.set(burn * (0.72 + 0.1 * sin(t * 3.1 + i * 2) + blow * 0.5), t + i * 1.7)); tip.set(lit * 0.9, t);
       if (burn > 0.2 && Math.random() < dt * (3 + blow * 40)) k.ember(V().copy(at).addScaledVector(n, 0.1), 0.8 + blow);
       if (burn > 0.3 && Math.random() < dt * 1.6) k.play("hand-crackle", 0.5);
     });
     k.fire = { set: (v) => { want = v; }, blow: (v) => { blow = max(blow, v); }, now: (v) => { want = burn = v; } };
     return {
-      weight: 1, view: () => ({ p: W(o.at[0] - 0.12, o.eye ?? 1.2, o.at[2] + 0.95), at: W(o.at[0], o.at[1] + 0.02, o.at[2]), n }),
+      weight: 1, view: () => ({ p: W(o.at[0] - 0.12 + (o.side || 0), o.eye ?? 1.2, o.at[2] + (o.far ?? 0.95)), at: W(o.at[0], o.at[1] + 0.02, o.at[2]), n }),
       *own() {
-        const h = k.right, a = W(o.at[0] - 0.02, o.at[1] + 0.16, o.at[2] + 0.42), box = mesh((b) => b.box("grain", 0xc89a58, 0, -0.02, 0, 0.11, 0.04, 0.016).box("plain", 0x5a3226, 0, 0.0195, 0, 0.108, 0.002, 0.015).box("plain", 0xb8342a, 0, -0.014, 0.0085, 0.07, 0.026, 0.001)), pose = (p, tilt = 0) => { k.wield(h, "match", p, V().copy(u).multiplyScalar(-0.85).addScaledVector(UP, 0.35 + tilt), V().copy(n).negate(), "pinch", 0.05, 0.05); h.stiff = 26; };
+        const h = k.right, a = o.far ? V().copy(k.eye.p).lerp(at, 0.5 / k.eye.p.distanceTo(at)).addScaledVector(UP, -0.06) : W(o.at[0] - 0.02, o.at[1] + 0.16, o.at[2] + 0.42), box = mesh((b) => b.box("grain", 0xc89a58, 0, -0.02, 0, 0.11, 0.04, 0.016).box("plain", 0x5a3226, 0, 0.0195, 0, 0.108, 0.002, 0.015).box("plain", 0xb8342a, 0, -0.014, 0.0085, 0.07, 0.026, 0.001)), pose = (p, tilt = 0) => { k.wield(h, "match", p, V().copy(u).multiplyScalar(-0.85).addScaledVector(UP, 0.35 + tilt), V().copy(n).negate(), "pinch", 0.05, 0.05); h.stiff = 26; };
         box.position.copy(a).addScaledVector(UP, -0.026); box.quaternion.copy(q).multiply(EU(0.5, 0, 0)); k.scene.add(box);
         k.busy(k.left); k.left.stiff = 12;
         k.left.aim(V().copy(a).addScaledVector(u, -0.07).addScaledVector(UP, -0.04).addScaledVector(n, 0.02), Hand.turn(V().copy(u).addScaledVector(n, -0.6).addScaledVector(UP, 0.3), V(0, -0.5, 0).addScaledVector(n, 0.9)), "pinch");
@@ -355,7 +362,7 @@ export const CHORES = {
         for (let i = 0; i < 14; i++) k.ember(at, 1);
         k.jolt(0.2, n);
         k.rest(6);
-        yield* over(0.9, (t) => k.stand(W(o.at[0] - 0.1, (o.eye ?? 1.2) + 0.1 * t, o.at[2] + 0.95 + 0.25 * ease(t)), at));
+        yield* over(0.9, (t) => k.stand(W(o.at[0] - 0.1 + (o.side || 0), (o.eye ?? 1.2) + 0.1 * t, o.at[2] + (o.far ?? 0.95) + 0.25 * ease(t)), at));
       },
       last() { want = 1; },
     };
@@ -423,6 +430,8 @@ export const CHORES = {
 // What of a furnace comes when: the hood and the pipe, the open door, what stands around it. Its body is built of bricks here, and
 // the fire has a real hearth, so the flat ones are not needed.
 const OVEN = (w, h, d) => [(x, y, z) => y > h + 0.08 && z < d / 2 - 0.2, (x, y, z) => z > d / 2 - 0.13 && abs(x) < w * 0.85 && y > 0.17, (x) => abs(x) > w / 2 + 0.11];
+// Of other things: the round blade of the saw bench comes last.
+const TESTS = { saw: [(x, y, z) => abs(z) < 0.05 && y > 0.45 && y < 1.22 && abs(x) < 0.4] };
 const FLAT = (w, h, d) => (x, y, z, q) => (q.x > w * 0.9 && q.y > h * 0.8) || (z > d / 2 - 0.13 && y > 0.17 && y < 1.05 && abs(x) < w * 0.2 && q.x > 0.2) || (y < 0.3 && q.y < 0.12 && z > d / 2 && q.x < 0.2);
 // The hole for the fire: dark brick around it, an iron frame, a bed of coal. Everything that glows in it is lit by kindle().
 function hearth(w, y0, y1, front, deep = 0.55) {
@@ -434,10 +443,13 @@ function hearth(w, y0, y1, front, deep = 0.55) {
     apart(501, () => { for (let i = 0; i < 46; i++) { const a = wob(w * 0.86), c = front - 0.1 - rand() * (deep - 0.2), hot = i % 3 === 0, r = 0.032 + rand() * 0.028; b.ball(hot ? "!plain" : "plain", hot ? pick([0xff6a1c, 0xe0480c, 0xffa040]) : pick([0x2a2422, 0x1c1816, 0x3a302c]), a, y0 + 0.015 + rand() * 0.06 + (hot ? 0.012 : 0), c, r, r * 0.72, r, 6, 4); } });
   });
 }
+// The brick body of a furnace with a hole in its front.
+const shell = (w, h, d, z0, gap, y0, y1) => mesh((b) => { const hex = 0xe4ccc0, z = z0 + d / 2 - 0.12, side2 = (w - gap * 2) / 2; for (const s of [-1, 1]) b.box("brick", hex, s * (gap + side2 / 2), y0, z, side2, y1 - y0, 0.24).box("brick", hex, s * (w / 2 - 0.09), 0, z0 - 0.12, 0.18, h, d - 0.24); b.box("brick", hex, 0, 0, z, w, y0, 0.24).box("brick", hex, 0, y1, z, w, h - y1, 0.24); });
 // Parts that are carried by hand: how they are drawn, how far apart his hands are, how they hold.
 const BITS = {
   hood: [(b) => b.lathe("*metal", 0xb8703c, [[0.702, 0], [0.27, 0.5], [0.216, 0.52], [0, 0.52]], 0, 0, 0, 4, 0, P / 4), 0.44, "claw"],
   pipe: [(b) => b.cyl("*metal", 0x59646b, 0, 0, 0, 0.172, 0.9, 14).ring("*metal", 0x8c979c, 0, 0.88, 0, 0.176, 0.012, 0, 0, 0, 14, 5), 0.19, "claw"],
+  sawblade: [(b) => { b.cyl("*plain", 0xc4ced3, 0, -0.009, 0, 0.318, 0.018, 40, 0.318, E); for (let i = 0; i < 24; i++) { const a = (i / 24) * 2 * P; b.box("*plain", 0xc4ced3, cos(a) * 0.324, sin(a) * 0.324 - 0.014, 0, 0.046, 0.028, 0.017, 0, 0, a + 0.7); } b.cyl("*plain", 0xb8342a, 0, -0.012, 0, 0.12, 0.034, 20, 0.12, E); }, 0.3, "claw"],
   // Its hinge is where it is drawn around.
   ovendoor: [(b) => b.box("*metal", 0x59646b, -0.28, 0, 0, 0.56, 0.66, 0.05).box("*metal", 0x6d797f, -0.28, 0.06, 0.027, 0.44, 0.54, 0.012).box("*metal", 0xe0ac3c, -0.5, 0.32, 0.04, 0.04, 0.12, 0.05).box("*metal", IRON, -0.06, 0.1, 0.03, 0.16, 0.05, 0.02).box("*metal", IRON, -0.06, 0.5, 0.03, 0.16, 0.05, 0.02), 0.26, "edge", -0.28],
 };
@@ -470,7 +482,9 @@ const behind = (it, y, z) => { const show = steps(it, [(a, b, c) => b > y && c <
 function take(k, name, n = 0, there) {
   const list = k.site.items.filter((q) => q.name === name), it = list[n];
   if (!it) throw new Error("Nothing called " + name + " in " + k.id + " " + k.level + ", only " + k.site.items.map((q) => q.name).join(", "));
-  if (!there) it.used = true;
+  if (!there) it.used = true; else if (!it.used) { it.used = true; k.keep.push(it); }
   return it;
 }
+// Another file takes a furnace apart with it.
+export const apartOven = (it, [w, h, d]) => { if (!it.show) steps(it, OVEN(w, h, d), FLAT(w, h, d)); };
 export { glimmer, flames, clamp, span, hypot, press, draw, taps, facing, min, E, Y, CLAY, GOLD, IRON };
