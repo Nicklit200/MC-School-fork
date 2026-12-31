@@ -2,6 +2,7 @@
 // edge, a bundle of grass. They belong to the tools of gunparts.js and speak the same language: [along, down] on the paper, x is
 // depth, and minus is towards his eyes. pens() are the same ones for the drawing on the page, see blueprint.js.
 import * as T from "three";
+import { mask, rings } from "./chalk.js";
 
 const P = Math.PI, { sin, cos, max, min, hypot, round: whole, ceil } = Math;
 // A die of its own, so that a thing looks the same every time.
@@ -24,7 +25,28 @@ export function steps(pts, gap, closed = false) {
   return out;
 }
 
-// put(kind, geometry, colour, { worn, fade }) and the rest come from gunparts.js, self() is the whole brush: everything can be chained.
+// A skin through rows of points [along, down, x], all of them equally long: { pos, nor }, always in the same order, so whoever bends it
+// later only has to lay new rows over the old ones. Rows from the left to the right, one below the other, look into his eyes, flip: the
+// other way. ring: every row closes. thick: a plate on both sides of the rows with a round edge. A fourth number is how deep a point lies
+// in truth: what is pressed flat on the table is lit as if it were as deep as that, like the picture on a coin.
+export function hull(rows, { thick = 0, ring = false, flip = false } = {}) {
+  const n = rows.length, m = rows[0].length, s = flip ? 1 : -1, pos = [], nor = [], at = (l, i, j) => l[max(0, min(n - 1, i))][ring ? (j + m) % m : max(0, min(m - 1, j))];
+  const way = (i, j, k, l) => { const a = at(rows, i, j), b = at(rows, k, l); return [(a[3] ?? a[2] ?? 0) - (b[3] ?? b[2] ?? 0), a[0] - b[0], a[1] - b[1]]; }, cross = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], unit = (v, k = 1) => { const l = k / (hypot(v[0], v[1], v[2]) || 1); return [v[0] * l, v[1] * l, v[2] * l]; };
+  // Where a row shrinks to a point, the one beside it knows in which direction it goes.
+  const N = rows.map((r, i) => r.map((_, j) => { let u = way(i, j + 1, i, j - 1), v = way(i + 1, j, i - 1, j); if (hypot(u[0], u[1], u[2]) < 1e-5) { const k = i ? i - 1 : 1; u = way(k, j + 1, k, j - 1); } if (hypot(v[0], v[1], v[2]) < 1e-5) { const k = j ? j - 1 : 1; v = way(i + 1, k, i - 1, k); } return unit(cross(u, v), s); }));
+  const add = (p, q) => { pos.push(p[0], p[1], p[2]); nor.push(q[0], q[1], q[2]); }, on = (i, j, d) => { const p = at(rows, i, j), q = at(N, i, j); return [[(p[2] || 0) + q[0] * d, p[0] + q[1] * d, p[1] + q[2] * d], d < 0 ? [-q[0], -q[1], -q[2]] : q]; }, tri = (a, b, c) => { add(...a); add(...b); add(...c); };
+  for (const d of thick ? [thick / 2, -thick / 2] : [0]) for (let i = 0; i < n - 1; i++) for (let j = 0; j < (ring ? m : m - 1); j++) { const a = on(i, j, d), b = on(i, j + 1, d), c = on(i + 1, j + 1, d), e = on(i + 1, j, d); if (d < 0 !== flip) { tri(a, b, c); tri(a, c, e); } else { tri(a, e, c); tri(a, c, b); } }
+  if (!thick) return { pos, nor };
+  // Once around its edge.
+  const top = rows[0].map((_, j) => [0, j]), low = top.map(([, j]) => [n - 1, m - 1 - j]);
+  for (const l of ring ? [top, low] : [[...top, ...rows.slice(1).map((_, i) => [i + 1, m - 1]), ...low.slice(1), ...rows.slice(2).map((_, i) => [n - 2 - i, 0])]]) {
+    const edge = l.map(([i, j], k) => { const a = l[(k || l.length) - 1], b = l[(k + 1) % l.length], q = N[i][j], o = unit(cross(q, way(b[0], b[1], a[0], a[1])), -s), p = at(rows, i, j), d = thick * 0.35, half = (e) => { const [v, w] = on(i, j, (e * thick) / 2); return [v, unit([w[0] + o[0], w[1] + o[1], w[2] + o[2]])]; }; return [half(1), [[(p[2] || 0) + o[0] * d, p[0] + o[1] * d, p[1] + o[2] * d], o], half(-1)]; });
+    edge.forEach((a, k) => { const b = edge[(k + 1) % edge.length]; for (const e of [0, 1]) { if (flip) { tri(a[e], b[e + 1], b[e]); tri(a[e], a[e + 1], b[e + 1]); } else { tri(a[e], b[e], b[e + 1]); tri(a[e], b[e + 1], a[e + 1]); } } });
+  }
+  return { pos, nor };
+}
+
+// put(kind, geometry, colour, { worn, fade, ink }) and the rest come from gunparts.js, self() is the whole brush: everything can be chained.
 export const brushes = ({ put, shape, round, wire, area, turned, stones, self }) => ({
   // Cloth, leather, dough: full like a cushion, its edges run out to nothing. puff: how far in from the edge it goes on rising.
   // seam: the colour of the stitches along its edge, deep: how far in they lie.
@@ -43,6 +65,9 @@ export const brushes = ({ put, shape, round, wire, area, turned, stones, self })
     if (seam !== undefined) self().stitches(seam, inset(l, n, deep), { closed: true, gap, x: x - half * 0.9, back: x + half * 0.9 });
     return self();
   },
+  // Any form at all, told by rows of points, see hull(). ink(colour, along, down, x): paints on it, corner by corner. On the page
+  // it is its outline, thin: a thin one, fine: too small to be seen there.
+  skin(kind, hex, rows, { worn = 0, fade = 0.2, ink, ...more } = {}) { const { pos, nor } = hull(rows, more); return put(kind, shape(pos, nor), hex, { worn, fade, ink }); },
   // A row of stitches. back: the same ones on the other side.
   stitches(hex, pts, { closed = false, gap = 0.034, x = 0, back, r = 0.0032, share = 0.62 } = {}) {
     for (const [a, b, h, w] of steps(pts, gap, closed)) { const d = (gap * share) / 2; for (const at of back === undefined ? [x + h] : [x + h, back]) put("plain", wire([[at, a - cos(w) * d, b - sin(w) * d], [at + (at < 0 ? -1 : 1) * r * 0.7, a, b], [at, a + cos(w) * d, b + sin(w) * d]], r, 5), hex, { worn: 0, fade: 0 }); }
@@ -88,6 +113,7 @@ export function remains(o, step) {
 // The same as lines on paper. add(how high, path, { thin, open, fat }), ring(along, down, r).
 export const pens = ({ add, ring, round, self }) => ({
   soft: (kind, hex, pts, thick, { x = 0, seam, deep = 0.018 } = {}) => { let l = round(pts); if (l.reduce((a, [p, q], i) => a + p * l[(i + 1) % l.length][1] - l[(i + 1) % l.length][0] * q, 0) < 0) l = [...l].reverse(); add(thick / 2 - x, l); return seam === undefined ? self() : add(thick / 2 - x + 0.0005, inset(l, inwards(l), deep), { thin: true }); },
+  skin: (kind, hex, rows, { thin, fine } = {}) => { if (fine) return self(); const { pos } = hull(rows), l = []; let top = 1e9; for (let i = 0; i < pos.length; i += 3) { l.push(pos[i + 1], pos[i + 2]); top = min(top, pos[i]); } const [path] = rings(mask(l, 0.004)); return path ? add(-top, path, { thin }) : self(); },
   stitches: (hex, pts, { closed = false, x = 0 } = {}) => add(-x, pts.map(([a, b]) => [a, b]), { thin: true, open: !closed }),
   dish: (kind, hex, pts, a, b, { x = 0 } = {}) => add(max(...pts.map(([, h]) => h)) - x, ring(a, b, max(...pts.map(([r]) => r)))),
   lump: (kind, hex, a, b, [w, h, up], { x = 0, turn = 0, seed = 0 } = {}) => add(up / 2 - x, Array.from({ length: 11 }, (_, i) => { const v = (i / 11) * 2 * P, r = 0.44 + 0.07 * sin(i * 2.7 + seed), p = cos(v) * w * r, q = sin(v) * h * r; return [a + p * cos(turn) - q * sin(turn), b + p * sin(turn) + q * cos(turn)]; })),
