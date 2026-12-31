@@ -502,21 +502,21 @@ function water(W, x, z, shape, y, hex) {
   return m;
 }
 
-// Leaves and dust drift around the hero.
+// Now and then a leaf comes down around the hero. The air is calm: it sinks where it is and only rocks a little.
 function leaves(W, plan) {
-  const n = plan.drift?.n ?? 26, tones = plan.drift?.tones || [0xd8942e, 0xc8702a, 0xb8502a, 0xe0b048], g = new T.PlaneGeometry(0.13, 0.09), m = new T.InstancedMesh(g, new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 1 }), n), list = [], M = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3(), one = new T.Vector3(1, 1, 1), c = new T.Color();
+  const n = Math.ceil((plan.drift?.n ?? 26) / 2), tones = plan.drift?.tones || [0xd8942e, 0xc8702a, 0xb8502a, 0xe0b048], g = new T.PlaneGeometry(0.13, 0.09), m = new T.InstancedMesh(g, new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 1 }), n), list = [], M = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3(), one = new T.Vector3(1, 1, 1), c = new T.Color();
   for (let i = 0; i < n; i++) { list.push({ x: rand() * 24, y: rand() * 6, z: rand() * 20, a: rand() * 6, v: 0.5 + rand() * 0.5 }); m.setColorAt(i, c.setHex(tones[i % tones.length])); }
   m.frustumCulled = false;
   W.root.add(m);
   W.movers.push((t, dt, hero) => {
     list.forEach((l, i) => {
-      l.y -= dt * l.v * 0.75;
-      l.x += dt * (0.7 + Math.sin(t * 0.9 + l.a) * 0.6);
-      l.z += dt * Math.sin(t * 0.7 + l.a * 2) * 0.5;
+      l.y -= dt * l.v * 0.5;
+      l.x += dt * Math.sin(t * 0.9 + l.a) * 0.2;
+      l.z += dt * Math.sin(t * 0.7 + l.a * 2) * 0.16;
       if (l.y < 0.03) l.y = 6;
       // Indoors nothing falls from the sky.
       const x = hero.x - 12 + ((((l.x - hero.x) % 24) + 24) % 24), z = hero.z - 9 + ((((l.z - hero.z) % 20) + 20) % 20), hide = W.houses.some((h) => x > h.box[0] - 0.4 && x < h.box[2] + 0.4 && z > h.box[1] - 0.4 && z < h.box[3] + 0.4);
-      m.setMatrixAt(i, M.compose(v.set(x, hide ? -3 : l.y, z), q.setFromEuler(e.set(t * 1.7 * l.v + l.a, t * l.v + l.a, Math.sin(t + l.a))), one));
+      m.setMatrixAt(i, M.compose(v.set(x, hide ? -3 : l.y, z), q.setFromEuler(e.set(Math.sin(t * 0.8 + l.a) * 0.7, t * l.v * 0.4 + l.a, Math.sin(t * 0.6 + l.a) * 0.6)), one));
     });
     m.instanceMatrix.needsUpdate = true;
   });
