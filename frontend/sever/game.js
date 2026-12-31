@@ -2405,7 +2405,7 @@ function rim() {
   // One step back too far in a fight does not lay the map over it. Who goes on running over the border wants to get away.
   const pushes = (Math.abs(at.x) > world.edge + 0.6 ? going[0] * Math.sign(at.x) : 0) + (Math.abs(at.z) > world.edge + 0.6 ? going[1] * Math.sign(at.z) : 0) > 0.5;
   if (!out || !pushes) fleeAt = clock;
-  if (out && !stuck && atEdge !== true && !s.wave && (!hunted(7) || clock - fleeAt > FLEE)) { atEdge = true; halt(); panel.open("map", { place: goalZone() ?? next2() }); }
+  if (out && !stuck && atEdge !== true && !s.wave && (!hunted(7) || clock - fleeAt > FLEE)) { atEdge = true; halt(); $("toast").className = ""; panel.open("map", { place: goalZone() ?? next2() }); }
   if (!out && Math.max(Math.abs(at.x), Math.abs(at.z)) < world.edge) atEdge = false;
 }
 function slide(o, dx, dz, r, who) {
