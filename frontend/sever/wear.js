@@ -1,7 +1,7 @@
 // Clothes and armour wear out. One blow hits one place of his body, what he wears there takes it, and when nothing of it is left it
 // is gone. How much is left of it he sees by colour in a small column to the left of the round map. First the rules and the words
 // without a screen, so that tests can cover them, then the column.
-import { ITEMS, RAGS, SEWN } from "./data.js";
+import { ITEMS, RAGS, SEWN, STAYS } from "./data.js";
 import { leftOf } from "./inventory.js";
 
 // ---------- what a blow does ----------
@@ -26,8 +26,10 @@ export function tear(s, n = 1, dice = Math.random()) {
   if (!ITEMS[o?.k]?.wear) return null;
   const was = ragged(o), rest = (o.w ?? ITEMS[o.k].wear) - n;
   o.w = Math.max(0, rest);
-  if (rest <= 0) s.gear[slot] = null;
-  return { slot, k: o.k, gone: rest <= 0, rags: !was && ragged(o) };
+  // What there is only once in the whole game hangs on him in rags until he mends it.
+  const gone = rest <= 0 && !STAYS.includes(o.k);
+  if (gone) s.gear[slot] = null;
+  return { slot, k: o.k, gone, rags: !was && ragged(o) };
 }
 
 // ---------- words ----------

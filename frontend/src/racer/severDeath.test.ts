@@ -261,9 +261,30 @@ describe('Sever: dying in the game', () => {
     for (const f of run.near.slice(0, 2)) { f.state = 'down'; f.fell = f.z; run.killed.push(f.id) }
     g.runner.act('pause')
     expect([text('#run .slip')!.includes('Если повернуть назад, рюкзак цел, но убитые не в счёт.'), text('#run [data-run=quit]')]).toEqual([true, 'Повернуть назад'])
+    // But this is no door out of his death: not out of a grip, and not when he is badly hurt.
+    const card = () => { g.runner.act('on'); g.runner.act('pause'); return [text('#run .slip p')!.replace(/^.*? метр\S*\. /, ''), !!$('#run [data-run=quit]')] }, hp = run.hp
+    run.held = { id: run.near[2]?.id || 'x', t: 0 }
+    expect(card()).toEqual(['Вас держат, назад не повернуть.', false])
+    run.held = null
+    run.hp = Math.floor(run.max / 4)
+    expect(card()).toEqual(['Вы ранены, назад не добежать.', false])
+    run.hp = hp
+    expect(card()[1]).toBe(true)
     g.runner.act('quit')
     await until(() => !g.runner && !g.paused)
     expect([s.zone, has(s.bag), s.roads.bor?.dead || [], s.due]).toEqual([0, [['log', 11]], [], undefined])
+  })
+
+  it('the line on the button of his gun is as long as what is left of it, yellow and then red', async () => {
+    for (const [part, wide, tone] of [[1, '100%', ''], [0.5, '50%', 'some'], [0.2, '20%', 'few']] as const) {
+      s.gear.gun = { ...inv.make('pistol'), w: part * ITEMS.pistol.wear }
+      await setOut(1)
+      g.runner.frame(DT)
+      const e = $('#run .fire')!
+      expect([(e.querySelector('b i') as HTMLElement).style.width, ['some', 'few'].filter((c) => e.classList.contains(c)).join(), /\d/.test(e.textContent || '')]).toEqual([wide, tone, false])
+      g.runner.end(false, 'quit')
+      await until(() => !g.runner && !g.paused)
+    }
   })
 
   it('a try with things that are lent costs nothing and can be done again', async () => {

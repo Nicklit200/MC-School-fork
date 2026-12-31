@@ -40,6 +40,8 @@ export function lighten(s) {
   const out = [], look = (list, i) => { const o = list[i]; if (!o || !isHeavy(o.k)) return; list[i] = null; shelve(s, o); out.push(o.k); };
   for (const p of Object.keys(s.gear)) look(s.gear, p);
   s.bag.forEach((_, i) => look(s.bag, i));
+  // Nor does it ride along in the box of his bicycle or in the boot of the car.
+  for (const list of [s.truck, ...s.built.map((b) => b.store)]) if (Array.isArray(list)) list.forEach((_, i) => look(list, i));
   if (out.length) arrange(s);
   return out;
 }
@@ -363,6 +365,9 @@ export function createPack({ g, s, root, art, btn, facts, tracked, render, trip 
     });
   }
   // A new outing: the weapons lie on top.
-  const begin = () => { cls = "arms"; fit = last = null; said = ""; moved = []; seen = []; order = []; const left = tracked(() => lighten(s)); if (left?.length) said = "<b>" + ITEMS[left[0]].name + " остаётся дома.</b> С ним не побежишь, возьмите что-нибудь легче."; };
-  return { begin, tap, move, run, after, view: () => { fresh = moved.map((v) => v.to).filter(Boolean); rolled = root.querySelector(".load .cells")?.scrollTop || 0; return (s.zone ? carried() : home()) + self(); } };
+  let heavy = null;
+  const begin = () => { cls = "arms"; fit = last = null; said = ""; moved = []; seen = []; order = []; heavy = isHeavy(s.gear.gun?.k) ? { ...s.gear.gun } : null; const left = tracked(() => lighten(s)); if (left?.length) said = "<b>" + ITEMS[left[0]].name + " остаётся дома.</b> С ним не побежишь, возьмите что-нибудь легче."; };
+  // He closes the page and stays at home: what was too heavy to come along is in his hands again, for the horde may be near.
+  const undo = () => { const i = heavy && !s.zone && !s.gear.gun ? s.chest.findIndex((o) => o?.k === heavy.k && o.w === heavy.w) : -1; heavy = null; if (i < 0) return; tracked(() => { s.gear.gun = s.chest[i]; s.chest[i] = null; arrange(s); }); };
+  return { begin, undo, tap, move, run, after, view: () => { fresh = moved.map((v) => v.to).filter(Boolean); rolled = root.querySelector(".load .cells")?.scrollTop || 0; return (s.zone ? carried() : home()) + self(); } };
 }

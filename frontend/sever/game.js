@@ -85,8 +85,9 @@ import { isWild, placeOf as pointOf, setOut, titleOf as woodOf, wake as wakeWild
 import { KINDS as HAPPENED, createHappening } from "./events.js";
 import { createRadio } from "./radio.js";
 
-// The version of the friends keeps its game under names of its own, see kent/saves.js.
-const $ = (id) => document.getElementById(id), KEY = "mindcrafti.sever.v3", LAST = "mindcrafti.sever.v2", OLD = "mindcrafti.sever.v1", BEFORE = "mindcrafti.sever.before";
+import { BEFORE, KEY, LAST, OLD, TRIP } from "./saves.js";
+
+const $ = (id) => document.getElementById(id);
 const YAW = 0.62, COS = Math.cos(YAW), SIN = Math.sin(YAW);
 let storage = true, s, anew = false;
 // He asked to begin again: the game he had is kept beside the new one, and this happens only once. The new one has a name of its own:
@@ -100,7 +101,7 @@ try {
     try { localStorage.setItem(BEFORE, raw); } catch { clear(); try { localStorage.setItem(BEFORE, raw); } catch { /* No room at all. */ } }
     clear();
     // A trip the page was loaded again for belonged to the old game.
-    sessionStorage.removeItem("sever.go");
+    sessionStorage.removeItem(TRIP);
     anew = true;
   }
 } catch { /* Storage may be blocked. */ }
@@ -518,7 +519,7 @@ async function renew(i, how = null, spot = null) {
   try {
     if (!(await fetch(location.href, { cache: "no-store" })).ok) return false;
     save();
-    sessionStorage.setItem("sever.go", JSON.stringify([i, how, spot]));
+    sessionStorage.setItem(TRIP, JSON.stringify([i, how, spot]));
   } catch { return false; }
   location.reload();
   return true;
@@ -1401,7 +1402,10 @@ let trunk = null;
 function doom(why, { lost, home, more }, then) {
   trunk = home;
   document.body.classList.add("dead");
-  panel.open("dialog", { look: "doom", title: "Вы погибли", body: verdict({ why, lost, more, art: (k) => panel.art(k) }), actions: [["Домой", then]], onClose() { grave = null; document.body.classList.remove("dead"); } });
+  // Whatever else may close the card: he is dead, and from here there is only the way home.
+  let gone = false;
+  const home2 = () => { if (!gone) { gone = true; then(); } };
+  panel.open("dialog", { look: "doom", title: "Вы погибли", body: verdict({ why, lost, more, art: (k) => panel.art(k) }), actions: [["Домой", home2]], onClose() { grave = null; document.body.classList.remove("dead"); setTimeout(home2); } });
   // With a keyboard one key is enough as soon as the card is there, and not before: he may still be hammering on it.
   if (window.matchMedia?.("(hover: hover) and (pointer: fine)").matches) setTimeout(() => document.querySelector("#overlay.doom .stack button")?.focus({ preventScroll: true }), 1500);
 }
@@ -1469,7 +1473,7 @@ const battered = () => s.ruins.some((v) => v.mod === "fence") || s.built.some((b
 function siren() {
   if (s.wave) return say("Орда уже здесь. Держитесь!");
   const forts = s.built.filter(isFort), weak = forts.filter((b) => b.hp < fortHp(b, s)).length, gaps = s.ruins.filter((v) => v.mod === "fence").length, arms = [s.gear.gun, ...s.bag.slice(0, inv()), ...(knows(s) ? s.chest : [])].filter((o) => isGun(o?.k)), loads = arms.reduce((a, o) => a + o.w, 0);
-  panel.open("dialog", { title: "Орда " + (s.hordes + 1), text: "Три волны придут к дому" + (forts.length ? " и будут ломать забор. " + (battered() ? [gaps ? "Проломов: " + gaps : "", weak ? "повреждено секций: " + weak : ""].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase()) : "Он цел") : ", а забора нет") + ". " + (loads ? (loads > 60 ? "Оружия хватит" : "Оружия мало, возьмите ещё") : "Огнестрела у вас нет") + ". Бинтов: " + (count(s, "bandage") + (s.gear.quick?.n || 0)) + ". Уйти из дома до конца боя не получится.", actions: [["Созвать Орду", () => startRaid("horde")], ["Подготовиться", null]] });
+  panel.open("dialog", { title: "Орда " + (s.hordes + 1), text: "Три волны придут к дому" + (forts.length ? " и будут ломать забор. " + (battered() ? [gaps ? "Проломов: " + gaps : "", weak ? "повреждено секций: " + weak : ""].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase()) : "Он цел") : ", а забора нет") + ". " + (!loads ? "Огнестрела у вас нет" : !s.gear.gun ? "Возьмите огнестрел в руки" : loads > 60 ? "Оружия хватит" : "Оружия мало, возьмите ещё") + ". Бинтов: " + (count(s, "bandage") + (s.gear.quick?.n || 0)) + ". Уйти из дома до конца боя не получится.", actions: [["Созвать Орду", () => startRaid("horde")], ["Подготовиться", null]] });
 }
 
 // Interacting. Boxes with loot count too, emptied ones and bare corpses do not.
@@ -2368,6 +2372,8 @@ const panel = createPanel({
     } catch { if (!document.fullscreenElement) say("Полный экран недоступен в этом браузере"); }
   },
 });
+// Would it hurt to load the page anew right now? On the road he would begin again, and in a fight he needs his hands.
+export const midway = () => !!runner || !!s.wave || combat > 0 || !!panel.mode;
 export const onLeave = (fn) => $("overlay").addEventListener("leave", fn);
 
 // Controls.
@@ -3737,7 +3743,7 @@ function animate(dt) {
     way2.className = off ? "off" : "";
     way2.innerHTML = off ? '<i style="transform:rotate(' + Math.atan2(v3.x - x, v3.y - y) + 'rad)"></i>' : "";
     // Not over his numbers, the tasks and the stick, nor over his clothes and the map.
-    if (off) { const top = ((1 - y) * innerHeight) / 2, left = panes.reduce((a, b) => (top > b.top - 14 && top < b.bottom + 14 ? Math.max(a, b.right + 16) : a), wall?.height && top < wall.bottom + 12 ? Math.min(wall.left - 14, ((x + 1) * innerWidth) / 2) : ((x + 1) * innerWidth) / 2); const [mx, my] = bubble.aside(left, top, 13, [den.box]); way2.style.transform = "translate(" + (left + mx) + "px," + (top + my) + "px) translate(-50%,-50%)"; }
+    if (off) { const top = ((1 - y) * innerHeight) / 2, left = panes.reduce((a, b) => (top > b.top - 14 && top < b.bottom + 14 ? Math.max(a, b.right + 16) : a), wall?.height && top < wall.bottom + 12 ? Math.min(wall.left - 14, ((x + 1) * innerWidth) / 2) : ((x + 1) * innerWidth) / 2); const [mx, my] = bubble.aside(left, top, 13, [den.box]), under = !wall?.height || top + my > wall.bottom + 12; way2.style.transform = "translate(" + (under ? left + mx : Math.min(wall.left - 14, left + mx)) + "px," + (top + my) + "px) translate(-50%,-50%)"; }
   }
   $("shade").style.setProperty("--hurt", Math.max(0, hurt) * 2.2 + (s.hp < maxHp(s) * 0.25 ? 0.3 + Math.sin(clock * 4) * 0.12 : 0));
 }
@@ -3819,7 +3825,7 @@ export const ready = textures.then(async () => {
   else if (current(s)?.say) speak(current(s).say);
   if (anew) say("Прохождение сброшено, всё начинается заново");
   document.body.classList.add("ready");
-  try { const go = sessionStorage.getItem("sever.go"); sessionStorage.removeItem("sever.go"); if (go !== null) { const [i, how, spot] = [].concat(JSON.parse(go)); renewed = true; if (how) runRoad(i, ROADS[how.road], how); else travel(i, spot); } } catch { /* A private window without storage. */ }
+  try { const go = sessionStorage.getItem(TRIP); sessionStorage.removeItem(TRIP); if (go !== null) { const [i, how, spot] = [].concat(JSON.parse(go)); renewed = true; if (how) runRoad(i, ROADS[how.road], how); else travel(i, spot); } } catch { /* A private window without storage. */ }
   last = performance.now();
   requestAnimationFrame(loop);
 });
