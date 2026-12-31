@@ -380,7 +380,7 @@ function quests() {
     play("chapter");
     banner(part ? "Часть " + ["первая", "вторая", "третья"][no - 1] + ": " + part : "Глава " + (next.chapter + 1), title);
     // He has built it all alone: what that was.
-    if (next.tasks[0].key === "craft:crowbar") setTimeout(() => { if (!panel.mode) panel.brought(alone(s), false, [], [], "Сделано своими руками"); }, 3400);
+    if (next.tasks[0].key === "craft:crowbar") setTimeout(() => { if (!panel.mode) panel.brought(alone(s), false, [], [], "Сделано своими руками", ""); }, 3400);
   }
   // What he says is a plan: nothing to plan when it is done already.
   if (next?.say && next.tasks.some((task) => progress(s, task) < task.n)) setTimeout(() => speak(next.say), 900);

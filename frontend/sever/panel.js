@@ -719,14 +719,14 @@ export function createPanel(g) {
     hang(mine, long);
   }
   // extra: what was made at home meanwhile, and by whom. title: if it has not been brought by him.
-  function brought(moved, first, lack = [], extra = [], title = "Принесли на склад") {
+  function brought(moved, first, lack = [], extra = [], title = "Принесли на склад", plus = "+") {
     card?.remove();
     const mine = document.createElement("div"), side = (id, k) => document.getElementById(id)?.getBoundingClientRect()[k] || 0, em = parseFloat(getComputedStyle(document.body).fontSize) || 14;
     const from = Math.max(side("quest", "right"), side("me", "right")) + 8, room = side("map", "left") - 8 - from, row = Math.max(5, Math.min(8, Math.floor((room - 2 * em) / (3.7 * em)))), fits = row * (first || lack.length || extra.length ? 1 : 2);
     const list = [...moved].sort(([a], [b]) => (ITEMS[a].max || 1) - (ITEMS[b].max || 1)), shown = list.length > fits ? list.slice(0, fits - 1) : list;
     mine.className = "brought";
     if (room > 0) Object.assign(mine.style, { left: from + room / 2 + "px", maxWidth: room + "px" });
-    mine.innerHTML = "<h3>" + (first ? "Теперь это ваш склад" : moved.length ? title : lack.length ? "Склад полон" : extra.some(([who]) => who !== TOWN) ? "На складе прибавилось" : "Пока вас не было") + '</h3><div style="--row:' + Math.min(row, list.length) + '">' + shown.map(([k, n], i) => '<i style="--i:' + i + '">' + art(k) + "<b>+" + n + "</b></i>").join("") + (shown.length < list.length ? '<i class="rest" style="--i:' + shown.length + '">ещё<b>' + (list.length - shown.length) + "</b></i>" : "") + "</div>" +
+    mine.innerHTML = "<h3>" + (first ? "Теперь это ваш склад" : moved.length ? title : lack.length ? "Склад полон" : extra.some(([who]) => who !== TOWN) ? "На складе прибавилось" : "Пока вас не было") + '</h3><div style="--row:' + Math.min(row, list.length) + '">' + shown.map(([k, n], i) => '<i style="--i:' + i + '">' + art(k) + "<b>" + plus + n + "</b></i>").join("") + (shown.length < list.length ? '<i class="rest" style="--i:' + shown.length + '">ещё<b>' + (list.length - shown.length) + "</b></i>" : "") + "</div>" +
       (lack.length ? "<p>" + (moved.length ? "Склад полон, часть вещей осталась " : "Всё осталось ") + where(lack) + ". " + wider(s) + ".</p>" : first ? "<p>Всё, что вы приносите домой, само ложится на полки.</p>" : "");
     if (extra.length) mine.innerHTML += "<ul>" + extra.map(([who, what]) => "<li><b>" + who + ":</b> " + what + "</li>").join("") + "</ul>";
     hang(mine, first || lack || extra.length ? 6500 : 3800 + 130 * shown.length);
@@ -736,7 +736,7 @@ export function createPanel(g) {
     const own = g.sheet?.(k), home = lives(s, "gunsmith");
     card?.remove();
     const mine = document.createElement("div");
-    mine.className = "brought sheet";
+    mine.className = "brought drawn";
     mine.innerHTML = "<h3>Чертёж найден</h3>" + (own ? '<img alt="" src="' + own + '">' : '<span class="blueprint">' + art(k) + "</span>") + "<b>" + ITEMS[k].name + "</b><p>" + (built(s, "gunbench") ? "Теперь его можно собрать на верстаке" : "Собирают на оружейном верстаке") + (home ? ". " + FOLK.gunsmith.name + " тоже сможет" : "") + ".</p>";
     hang(mine, 7600);
   }
