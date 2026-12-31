@@ -310,9 +310,9 @@ describe('Sever leaving home', () => {
 })
 
 describe('Sever stations', () => {
-  // The yard as it is before it becomes a settlement. The big buildings, and what is made by order only: severWorks.test.ts.
+  // The yard as it is before it becomes a settlement, and before he has a bicycle: with one he makes no pedals for it any more. The big buildings, and what is made by order only: severWorks.test.ts.
   const HAND = Object.keys(RECIPES).filter((k) => !RECIPES[k].order)
-  const ready = (more: object = {}) => game({}, {}, { built: Object.keys(BUILDS).filter((t) => BUILDS[t].once && !BUILDS[t].town).map((t) => ({ t, x: 0, z: 0, rot: 0, ...(LEVELS[t] ? { grade: LEVELS[t].length } : {}) })), folk: { gunsmith: { x: 0, z: 0, t: 0 }, carpenter: { x: 0, z: 0, t: 0 }, smelter: { x: 0, z: 0, t: 0 }, mechanic: { x: 0, z: 0, t: 0 } }, ...more })
+  const ready = (more: object = {}) => game({}, {}, { built: Object.keys(BUILDS).filter((t) => BUILDS[t].once && !BUILDS[t].town && t !== 'bike').map((t) => ({ t, x: 0, z: 0, rot: 0, ...(LEVELS[t] ? { grade: LEVELS[t].length } : {}) })), folk: { gunsmith: { x: 0, z: 0, t: 0 }, carpenter: { x: 0, z: 0, t: 0 }, smelter: { x: 0, z: 0, t: 0 }, mechanic: { x: 0, z: 0, t: 0 } }, ...more })
   const stocked = (k: string, times = 1) => { const s = ready(); s.plans = Object.fromEntries(HAND.map((q) => [q, 1])); s.built.push(shelf('wardrobe')); for (const [i, n] of Object.entries(stock.times(RECIPES[k].cost, times))) stock.stow(s, i, n as number); return s }
 
   it('make everything at once from what lies on the shelves, for the full price', () => {
@@ -335,7 +335,7 @@ describe('Sever stations', () => {
       const s = stocked(k, 3), several = (ITEMS[k].max || 1) > 1
       expect([stock.many(k), stock.most(s, k)], k).toEqual([several, ITEMS[k].slot || ITEMS[k].one ? 1 : 3])
       const got = stock.produce(s, k, 99)
-      expect(got.n, k).toBe((stock.many(k) || !ITEMS[k].slot ? 3 : 1) * (RECIPES[k].n || 1))
+      expect(got.n, k).toBe((stock.many(k) || !(ITEMS[k].slot || ITEMS[k].one) ? 3 : 1) * (RECIPES[k].n || 1))
     }
     const s = stocked('ingot', 5)
     expect([stock.produce(s, 'ingot', 2), of(s.chest, 'ingot'), of(s.chest, 'iron'), stock.produce(s, 'ingot', 0), stock.produce(s, 'ingot', -3), stock.produce(s, 'ingot', NaN)]).toEqual([{ n: 2, hand: false }, 2, 6, null, null, null])
