@@ -44,7 +44,7 @@ import { flank, createSigns, heavy, leadOf, reach, stage, tempo, threaten } from
 import { createPower, powered, handOver } from "./power.js";
 import { EAR, HEED, createDen } from "./den.js";
 import { createKnocks } from "./knocker.js";
-import { told } from "./knock.js";
+import { told, needs } from "./knock.js";
 import { createCombine } from "./combine.js";
 import { createPatrol } from "./patrol.js";
 import { lurk } from "./lurk.js";
@@ -640,7 +640,7 @@ function arrive(i, spot = null) {
   const got = i || !s.count["open:chest"] ? null : { ...unload(s), from: homeMade() };
   if (tow && got) got.from.unshift({ who: FOLK.mechanic.name, things: [], more: "притащил «Гром» на тросе, нужна сталь", lack: [] });
   if (got?.lack.length && s.news) s.news.full = true;
-  setOut(s, i);
+  setOut(s, i, Math.random, needs(s, i)?.event);
   regrow(s, i);
   load(true);
   survey();

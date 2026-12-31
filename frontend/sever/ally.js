@@ -26,8 +26,9 @@ export const PACKS = {
   // second ones come it has fallen silent.
   town: [[[C, C, C], [Q]], [[C, O, C], [Q, Q]], [[O, B, C, C], [Q, C, Q]]],
   // From behind a door of the farm, of a flat or of a ward. The hero has a motorcycle or a car by then, and what belongs to it.
-  farm: [[[F, F, F], [Q]], [[F, H, F], [Q, F]], [[F, H, F, F], [Q, Q, F]]],
-  street: [[[C, C, C], [Q]], [[C, O, C], [Q, Q]], [[O, B, C, C], [Q, C, Q]]],
+  // In the town so many others hear them that no brute has to come as well.
+  farm: [[[F, H, F], [Q]], [[F, H, F], [Q, Q]], [[H, F, H, F], [Q, Q, F]]],
+  street: [[[C, C, C], [Q]], [[C, O, C], [Q, C]], [[O, C, C], [Q, C, Q]]],
   clinic: [[[P1, P1, C], [Q]], [[P1, M, P1], [Q, P1]], [[M, B, P1, P1], [Q, P1, Q]]],
   // Out of the combine, see spent().
   tired: [[[W, W, W], [R]], [[W, H, W], [R, R]], [[W, H, W, W], [R, R]]],

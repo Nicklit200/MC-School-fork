@@ -10,7 +10,9 @@ import * as knock from '../../sever/knock.js'
 // @ts-ignore: plain JS game module
 import * as people from '../../sever/people.js'
 // @ts-ignore: plain JS game module
-import { BOXES, ROOMS, bunk, roomsIn } from '../../sever/rooms.js'
+import { BOXES, ROOMS, boxOf, boxesIn, bunk, roomsIn } from '../../sever/rooms.js'
+// @ts-ignore: plain JS game module
+import { setOut } from '../../sever/wild.js'
 
 // Who sits behind which locked door, who knocks where, and what becomes of games from the time of the lodge and the gallery.
 // Only rules and words.
@@ -228,6 +230,29 @@ describe('Sever knocking', () => {
     s.folk = {}
     delete s.count['call:wagon10']
     expect(knock.needs(s, 9), 'as long as he is alone nobody is there').toBe(null)
+  })
+  it('so that has happened there: a train or a trailer, on every trip until he is out, unless a sign on the map says something else', () => {
+    for (const [p, event] of [['trailer9', 'trailer'], ['wagon9', 'train'], ['wagon10', 'train'], ['trailer10', 'trailer']]) {
+      const z = zone(p), s = been(z, { cast: { cell: 'carpenter', [p]: 'gunsmith' } }), r = dice(z)
+      for (let i = 0; i < 40; i++) { s.trips++; setOut(s, z, r, knock.needs(s, z)?.event); expect(s.wild.event, p).toBe(event) }
+      const spot = s.wild.spot
+      s.signs = [{ spot, kind: 'plane', left: 2 }]
+      s.bound = spot
+      setOut(s, z, r, knock.needs(s, z)?.event)
+      expect(s.wild.event, 'he goes to what is marked on his map').toBe('plane')
+      // He is at home: now anything may have happened, or nothing.
+      s.signs = []
+      s.folk.gunsmith = home('gunsmith').gunsmith
+      const seen = new Set<string | null>()
+      for (let i = 0; i < 60; i++) { s.trips++; setOut(s, z, r, knock.needs(s, z)?.event); seen.add(s.wild.event) }
+      expect(seen.size, p).toBeGreaterThan(3)
+    }
+  })
+  it('of a train only the second wagon counts, and a box is found by whoever is meant to sit in it', () => {
+    const things = [{ t: 'tree' }, { t: 'wagon', first: true, n: 1 }, { t: 'wagon', n: 2 }, { t: 'trailer', n: 3 }]
+    expect([boxesIn(things), boxesIn(things.slice(0, 2)), boxesIn([])]).toEqual([['wagon', 'trailer'], [], []])
+    expect(['wagon9', 'wagon10', 'box:wagon', 'trailer9', 'box:trailer'].map((id) => boxOf(things, id)?.n)).toEqual([2, 2, 2, 3, 3])
+    expect([boxOf(things, 'office'), boxOf(things.slice(0, 2), 'box:wagon')]).toEqual([null, null])
   })
   it('strangers: nine of them, all take their turn, and each gives something or shows a place that he can get to', () => {
     const all = Object.keys(knock.GUESTS), s = been(5, { ...MOTO, folk: home('carpenter') }), k: Save = { met: [] }, r = dice(4), seen: string[] = []
