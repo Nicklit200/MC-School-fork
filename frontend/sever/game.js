@@ -77,9 +77,12 @@ let storage = true, s, anew = false;
 try {
   const raw = localStorage.getItem(KEY);
   if (outdated(raw)) {
-    try { localStorage.setItem(BEFORE, raw); } catch { /* No room for a copy. */ }
+    // Without room for two of them it takes the place of the one that goes.
+    try { localStorage.setItem(BEFORE, raw); } catch { localStorage.removeItem(KEY); try { localStorage.setItem(BEFORE, raw); } catch { /* No room at all. */ } }
     localStorage.removeItem(KEY);
     localStorage.removeItem(OLD);
+    // A trip the page was loaded again for belonged to the old game.
+    sessionStorage.removeItem("sever.go");
     anew = true;
   }
 } catch { /* Storage may be blocked. */ }
@@ -2408,10 +2411,22 @@ function rim() {
   if (out && !stuck && atEdge !== true && !s.wave && (!hunted(7) || clock - fleeAt > FLEE)) { atEdge = true; halt(); $("toast").className = ""; panel.open("map", { place: goalZone() ?? next2() }); }
   if (!out && Math.max(Math.abs(at.x), Math.abs(at.z)) < world.edge) atEdge = false;
 }
+// lean: to which side the hero got past the last thing that stood at an angle.
+let lean = 1;
 function slide(o, dx, dz, r, who) {
-  const l = o.l || 0, inside = world.blocked(o.x, o.z, r * 0.9, who, l);
+  const l = o.l || 0, inside = world.blocked(o.x, o.z, r * 0.9, who, l), X = o.x, Z = o.z;
   if (inside || !world.blocked(o.x + dx, o.z, r, who, l)) o.x += dx;
   if (inside || !world.blocked(o.x, o.z + dz, r, who, l)) o.z += dz;
+  if (who !== "hero" || inside) return;
+  // Along the hull of a car that stands askew he slides like along a straight wall. Whoever walks right against something stops.
+  const want = Math.hypot(dx, dz), got = Math.hypot(o.x - X, o.z - Z);
+  if (want < 1e-4 || got > want * 0.6) return;
+  for (const a of [0.4, 0.8, 1.15]) for (const k of [lean, -lean]) {
+    const c = Math.cos(a), n = Math.sin(a) * k, x = (dx * c + dz * n) * c, z = (dz * c - dx * n) * c;
+    if (world.blocked(X + x, Z + z, r, who, l)) continue;
+    if (want * c > got) { o.x = X + x; o.z = Z + z; lean = k; }
+    return;
+  }
 }
 
 // Can this one walk straight to a point?
@@ -2733,7 +2748,9 @@ function target() {
   // The first order: to the station of whoever could make this, or to the next big building.
   if (g === "hall") return s.zone ? { zone: 0 } : { at: z ? standing(works.standOf(s, z)) : world.objects.filter((o) => works.isHall(o.t)).sort((a, b) => dist(a) - dist(b))[0], ...(z ? { k: z, n: 10 } : {}), tip: "Выберите, сколько сделать, и нажмите «Заказать»" };
   if (g === "skill") return { button: "skills" };
-  // The first human being: he has been heard, he wants to know where he may sleep, he has nothing to do yet.
+  // The first human being: he has been heard, he wants to know where he may sleep, he has nothing to do yet. Whoever was lost on the
+  // way home, or was not wanted, waits where he was found.
+  if (task.key === "with:home" && !s.follow) g = "voice";
   if (g === "voice") { const q = Object.keys(SPOT).map((p) => sounded(s, p)).find(Boolean); [g, z] = (q?.goal || "zone:3").split(":"); if (g === "zone") return { zone: +z }; }
   if (g === "guest") { const k = Object.keys(s.folk).find((v) => guest(s, v)); return s.zone ? { zone: 0 } : { at: k && !bubble.speaker ? resident(k) : null }; }
   if (g === "order") { const k = Object.keys(s.folk).find((v) => !guest(s, v) && built(s, FOLK[v].at)), o = k && world.objects.find((v) => v.t === FOLK[k].at); return s.zone ? { zone: 0 } : { at: o, ...(k ? { k: works.WANT[k], n: 10 } : {}), tip: k ? "Закажите работу: " + nameOf(s, k) + " сделает её, пока вас нет" : "" }; }

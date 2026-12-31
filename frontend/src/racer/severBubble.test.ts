@@ -244,6 +244,11 @@ describe('Sever talks in the game', () => {
     expect([door(), asked(), g.den.o.empty]).toEqual([['carpenter', true], '', false])
     // The journal knows what is left to do, and every other way is open to the hero.
     expect(people.lines(s).find((e: any) => e.line === 'trailer9')).toMatchObject({ title: 'Егор', text: 'Позвать плотника в поселение', goal: 'trailer9:9' })
+    // As long as the story wants the first one at home the mark leads back to him, not to an empty yard.
+    s.step = STEPS.findIndex((v: any) => v.tasks[0].key === 'with:home')
+    s.track = 'main'
+    { const q = g.goal(); expect([!!q.at, q.zone ?? 9]).toEqual([true, 9]) }
+    s.step = 99
     const again = async () => { before(3); run(0.4, empty); expect([asked(), door()]).toEqual([PLEA.carpenter.again, ['carpenter', true]]) }
     before(13)
     run(0.3, empty)
