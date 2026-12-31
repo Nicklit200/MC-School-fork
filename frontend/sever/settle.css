@@ -1,7 +1,7 @@
 /* The settlement, see settle.js: the plate in the corner, the window "Посёлок" and the window of the common pot. */
 
 /* Beside the round map: plain signs, no frame. Only at home, and only as long as somebody lives there. */
-#settle { position: absolute; top: calc(var(--k) * 11); right: calc(var(--er) + var(--k) * 118); display: grid; grid-template-columns: auto auto auto auto; column-gap: calc(var(--k) * 8); align-items: center; height: calc(var(--k) * 40); padding: 0 calc(var(--k) * 6) 0 calc(var(--k) * 14); font-size: calc(var(--k) * 12.5); line-height: 1.12; text-align: left; white-space: nowrap; background: linear-gradient(90deg, transparent, #0a15128a 16%, #0a15128a 84%, transparent); transition: opacity 0.3s; }
+#settle { position: absolute; top: calc(var(--k) * 11); right: calc(var(--er) + var(--k) * 150); display: grid; grid-template-columns: auto auto auto auto; column-gap: calc(var(--k) * 8); align-items: center; height: calc(var(--k) * 40); padding: 0 calc(var(--k) * 6) 0 calc(var(--k) * 14); font-size: calc(var(--k) * 12.5); line-height: 1.12; text-align: left; white-space: nowrap; background: linear-gradient(90deg, transparent, #0a15128a 16%, #0a15128a 84%, transparent); transition: opacity 0.3s; }
 /* Small to look at, but a thumb finds it. */
 #settle::after { content: ""; position: absolute; inset: min(calc(var(--k) * -4), calc((var(--k) * 40 - 46px) / 2)) calc(var(--k) * -3); }
 #settle span { display: flex; align-items: center; gap: 0.28em; }

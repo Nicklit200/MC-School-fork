@@ -1,7 +1,7 @@
 // Pure state logic without the DOM or WebGL, so unit tests can cover it.
 import { START, settleIn } from "./estate.js";
 import { WAKE } from "./plot.js";
-import { ROADS, left, lockOf, returned, total, widened } from "./roads.js";
+import { ROADS, cleared, left, lockOf, returned, total, widened } from "./roads.js";
 import { rearm } from "./rearm.js";
 import { gather } from "./stock.js";
 import { rekindle } from "./campfire.js";
@@ -18,7 +18,7 @@ import { errand as flight } from "./flight.js";
 import { errand as works } from "./works.js";
 import { handy } from "./table.js";
 import { check } from "./pins.js";
-import { BUILDS, FOLK, ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STANDS, STURDY } from "./data.js";
+import { BUILDS, FOLK, ITEMS, REGROW, ZONES, STAYS, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STANDS, STURDY, WEARS } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 5;
 // The largest there is: so many places the list has for it.
@@ -48,11 +48,15 @@ export const packSize = (s, back = s.gear.back) => (ITEMS[back?.k]?.cells || PAC
 export const slotCount = (s) => POCKETS + (s.gear.back ? packSize(s) : 0);
 const max = (k) => ITEMS[k].max || 1;
 export const make = (k, n = 1) => (ITEMS[k].wear ? { k, n, w: ITEMS[k].wear } : { k, n });
+// So much of a thing is left, from 0 to 1. What a master smith has made may have more than a new one, and what never wears is whole.
+export const leftOf = (o) => { const all = ITEMS[o?.k]?.wear; return !o ? 0 : all ? Math.max(0, Math.min(1, (o.w ?? all) / all)) : 1; };
 
 export function fresh() {
   return {
     v: 2, story: 3, begun: BEGUN, cleared: 1, rides: 1, parts: 1, arms: 2, crafts: 1, look: null, zone: 0, x: WAKE[0], z: WAKE[1], l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
     skills: {}, risen: false,
+    // Whoever dies out there loses his backpack: in this game that has been so from the beginning, see restore().
+    mortal: 1,
     bag: Array(POCKETS + BIGPACK + ROW).fill(null),
     gear: { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: make("jacket"), legs: make("jeans"), feet: make("boots") },
     // The box where the path comes out of the fog for the first time: an old pistol that somebody left behind.
@@ -122,17 +126,25 @@ export function stores(s) {
   return s.zone ? [s.bag] : [s.chest, s.bag, s.closet, ...s.built.filter((o) => o.store).map((o) => o.store), ...(runs(s) || s.count?.["open:truck"] ? [s.truck] : [])];
 }
 export const count = (s, k) => stores(s).reduce((a, l) => a + sumOf(l, k), 0);
-export function take(s, k, n) {
+// worn: here is noted how much is left of what was taken, if it is not new, for whoever may have to give it back.
+export function take(s, k, n, worn) {
   if (count(s, k) < n) return false;
-  for (const list of stores(s))
-    for (let i = list.length - 1; i >= 0 && n; i--) {
-      if (list[i]?.k !== k) continue;
-      const cut = Math.min(n, list[i].n);
-      list[i].n -= cut;
-      n -= cut;
-      if (!list[i].n) list[i] = null;
-    }
+  pull(stores(s), k, n, worn);
   return true;
+}
+// So many of a thing out of these lists, from the end of each. Of what wears the worst one goes first: whoever makes something out of his
+// old jeans wants to keep the new ones.
+export function pull(lists, k, n, worn) {
+  const from = lists.flatMap((list) => list.map((o, i) => (o?.k === k ? [list, i] : null)).filter(Boolean).reverse());
+  if (ITEMS[k]?.wear) from.sort(([a, i], [b, j]) => leftOf(a[i]) - leftOf(b[j]));
+  for (const [list, i] of from) {
+    if (n <= 0) break;
+    const cut = Math.min(n, list[i].n);
+    n -= cut;
+    if (worn && leftOf(list[i]) < 1) worn[k] = Math.min(worn[k] ?? Infinity, list[i].w);
+    if (!(list[i].n -= cut)) list[i] = null;
+  }
+  return n;
 }
 export const missing = (s, cost) => Object.entries(cost).filter(([k, n]) => count(s, k) < n).map(([k, n]) => [k, n - count(s, k)]);
 export function shift(from, i, to, j) {
@@ -191,10 +203,12 @@ export function equip(s, list, i) {
   list[i] = old || null;
   return true;
 }
+// How good a piece of clothing is: what it holds off, and of two of a kind the one that is more whole.
+export const warmth = (o) => (ITEMS[o?.k]?.def || 0) + 0.9 * leftOf(o);
 // Puts on the best of what hangs in the wardrobe, lies in the backpack or, when both are full, on the shelves. What he wore
 // before takes its place there.
 export function dress(s) {
-  const def = (o) => ITEMS[o?.k]?.def || 0;
+  const def = warmth;
   let n = 0;
   for (const slot of ["head", "body", "legs", "feet"]) {
     let from = null, best = -1;
@@ -261,7 +275,8 @@ export function findTool(s, k) {
 }
 // The tools and blades of a smith sometimes take no wear at all.
 export const spared = (s) => Math.random() < bonus(s, "smith");
-export const canMend = (s, o) => !!FIXES[o?.k] && rank(s, "smith") >= 5;
+// Tools and blades he can only mend as a trained smith, clothes and armour anybody can.
+export const canMend = (s, o) => !!FIXES[o?.k] && (WEARS.includes(ITEMS[o.k].slot) || rank(s, "smith") >= 5);
 export function mend(s, o) {
   if (!canMend(s, o) || o.w >= ITEMS[o.k].wear || missing(s, FIXES[o.k]).length) return false;
   for (const [k, n] of Object.entries(FIXES[o.k])) take(s, k, n);
@@ -286,8 +301,9 @@ export const WITH = {
   order: (s) => s.count["once:order"] > 0 || !some(s, (k) => lives(s, k) && !!built(s, FOLK[k].at)),
   mechanic: (s) => met(s, "mechanic"),
 };
+const roadOf = (task) => (task.key.startsWith("clear:") && ROADS[task.key.slice(6)]) || null;
 export const progress = (s, task) => {
-  const road = task.key.startsWith("clear:") && ROADS[task.key.slice(6)];
+  const road = roadOf(task);
   // How many of those on a road are gone.
   if (road) return total(road) - left(s, road).reduce((a, b) => a + b, 0);
   // Parts of the bicycle and of the motorcycle count wherever they lie, also on their stand, and as soon as it stands he has them all.
@@ -299,6 +315,9 @@ export const progress = (s, task) => {
   // A mended wall of the house is as strong as it gets.
   return Math.min(task.n, (s.count[task.key] || 0) - (task.fresh ? s.base[task.key] || 0 : 0) + (task.key === "up" ? s.mended?.length || 0 : 0));
 };
+// The same for his eyes: so many of so many, nothing where one is all there is to do, and of a road only how far it is cleared. p: how
+// far he is, where somebody knows better.
+export const howFar = (s, task, gap = "/", p = Math.max(0, progress(s, task))) => (roadOf(task) ? (p >= task.n ? 100 : cleared(s, roadOf(task))) + "%" : task.n > 1 ? p + gap + task.n : "");
 export const current = (s) => STEPS[s.step] || null;
 export function note(s, key, n = 1) {
   s.count[key] = (s.count[key] || 0) + n;
@@ -313,11 +332,15 @@ export function advance(s) {
   return true;
 }
 
-export function afterDeath(s) {
-  s.bag.forEach((o, i) => {
-    if (!o || o.k === "chip" || ITEMS[o.k].slot || ITEMS[o.k].keep) return;
-    o.n = Math.floor(o.n / 2);
-    if (!o.n) s.bag[i] = null;
+// He has died. out: not at home, that is on a map or on the way through the fog. Then everything in his backpack is gone but for what
+// nobody finds twice, see STAYS in data.js. What he has in his hands and on himself stays, and what lies in the box of whatever he has
+// come on is not in the backpack. At home he loses nothing. Returns what is gone: [thing, how many].
+export function afterDeath(s, out = !!s.zone) {
+  const lost = {};
+  if (out) s.bag.forEach((o, i) => {
+    if (!o || STAYS.includes(o.k)) return;
+    lost[o.k] = (lost[o.k] || 0) + o.n;
+    s.bag[i] = null;
   });
   s.hp = Math.round(maxHp(s) * 0.7);
   s.food = Math.max(s.food, 45);
@@ -327,6 +350,7 @@ export function afterDeath(s) {
   s.follow = null;
   s.l = 0;
   s.open = {};
+  return Object.entries(lost);
 }
 
 // In a settlement one of the big buildings does the work of an old station: whoever asks for the furnace gets the smeltery.
@@ -531,6 +555,8 @@ export function restore(raw, oldRaw) {
       if (!s.autos) { if (s.trips) s.news = { ...s.news, car: true }; s.autos = 1; }
       // From before metal and boards had a game of their own: whoever has made some is told once.
       if (!s.crafts) { if (s.count?.["craft:ingot"] || s.count?.["craft:plank"]) s.news = { ...s.news, crafts: true }; s.crafts = 1; }
+      // From before he could really die out there: he is told once what it costs him now.
+      if (!s.mortal) { if (s.trips) s.news = { ...s.news, death: true }; s.mortal = 1; }
       // From before the wide fields: once, everybody on the roads has come back.
       if (s.fog !== 2 && returned(s)) s.news = { ...s.news, fog: true };
       // From before the district was as wide as it is now, and a blueprint was one whole sheet.

@@ -241,17 +241,18 @@ describe('Sever coming home', () => {
     expect([stock.unload(s).lack, bike.store[0]]).toEqual([['trunk'], { k: 'iron', n: 6 }])
   })
 
-  it('brings home what is left after he fell', () => {
-    const s = game({ bandage: 4, axe: 1 })
+  it('brings home what lay in the box of his bicycle after he has died, and nothing out of the backpack', () => {
+    const s = game({ bandage: 4, axe: 1 }), bike = { t: 'bike', x: 0, z: 0, rot: 0, store: [{ k: 'oaklog', n: 6 }, ...Array(14).fill(null)] }
+    s.built.push(bike as never)
     stock.pack(s)
     s.zone = 2
     inv.give(s, 'iron', 9)
     inv.give(s, 'ingot', 3)
-    inv.afterDeath(s)
+    expect(Object.fromEntries(inv.afterDeath(s))).toEqual({ bandage: 4, axe: 1, iron: 9, ingot: 3 })
     s.zone = 0
-    // Half of the ore is gone, good parts are not. He has no more than he had taken along.
-    expect(Object.fromEntries(stock.unload(s).moved)).toEqual({ iron: 4, ingot: 3 })
-    expect(stock.tally(s.bag)).toEqual({ bandage: 2, axe: 1 })
+    // What he had put into its box is not in his backpack, so it is not lost.
+    expect(Object.fromEntries(stock.unload(s).moved)).toEqual({ oaklog: 6 })
+    expect([stock.tally(s.bag), bike.store.some(Boolean), of(s.chest, 'oaklog')]).toEqual([{}, false, 6])
   })
 
   it('counts anew when a run was broken off and he leaves once more', () => {
@@ -272,11 +273,14 @@ describe('Sever coming home', () => {
     for (const [k, n] of [['receiver', 1], ['powder', 25], ['bandage', 3]] as const) stock.grant(s, k, n)
     expect([of(s.chest, 'receiver'), of(s.chest, 'powder'), of(s.chest, 'bandage')]).toEqual([1, 25, 3])
     sound(s)
-    // On the way it goes into the backpack, and what does not fit there waits at home.
-    const t = game({}, {}, { zone: 5, skills: { smith: 10 } })
+    // On the way it goes into the backpack. What does not fit there never flies home: it stays where the gun broke.
+    const t = game({}, {}, { zone: 5, skills: { smith: 10 } }), ground: string[] = []
     expect([guns.salvage(t, 'pistol'), of(t.bag, 'receiver'), of(t.chest, 'receiver')]).toEqual(['receiver', 1, 0])
     for (let i = 0; i < inv.slotCount(t); i++) t.bag[i] = { k: 'iron', n: 20 } as never
-    expect([guns.salvage(t, 'pistol'), of(t.chest, 'receiver')]).toEqual(['receiver', 1])
+    expect([guns.salvage(t, 'pistol', true, (k: string) => ground.push(k)), of(t.chest, 'receiver'), ground]).toEqual([null, 0, ['receiver']])
+    // On the road from home he is out already.
+    const u = game({}, {}, { skills: { smith: 10 }, count: { 'open:chest': 1 } })
+    expect([guns.salvage(u, 'pistol', true), of(u.bag, 'receiver'), of(u.chest, 'receiver')]).toEqual(['receiver', 1, 0])
   })
 })
 

@@ -1,6 +1,6 @@
 // Guns without rounds: how sure a shot is, how many a new one has, what is left of a broken one. Pure rules, no picture.
 import { ITEMS, RECIPES } from "./data.js";
-import { bonus, rank, slotCount } from "./inventory.js";
+import { bonus, give, rank, slotCount } from "./inventory.js";
 import { grant } from "./stock.js";
 
 export const isGun = (k) => ITEMS[k]?.slot === "gun";
@@ -20,8 +20,9 @@ export const PAUSE = 4;
 export const calm = (s, pause) => rank(s, "shoot") >= 10 && pause >= PAUSE;
 // A gun that he makes himself: a smith gets more shots out of it.
 export const shotsOf = (s, k) => Math.round(ITEMS[k].wear * (1 + bonus(s, "smith")));
-// Whoever carried a gun before has used it: so many shots are left, from the worst to the best. Nothing for other things.
-export const worn = (k, worst = 0.15, best = 0.4) => (isGun(k) ? Math.max(1, Math.round(ITEMS[k].wear * (worst + Math.random() * (best - worst)))) : undefined);
+// Whoever carried a gun before has used it: so many shots are left, from the worst to the best. What he wore has seen better days as
+// well. Nothing for other things.
+export const worn = (k, worst = isGun(k) ? 0.15 : 0.4, best = isGun(k) ? 0.4 : 0.75) => (isGun(k) || ITEMS[k].def ? Math.max(1, Math.round(ITEMS[k].wear * (worst + Math.random() * (best - worst)))) : undefined);
 // Less than a fifth is left.
 export const low = (o) => !!o && o.w < ITEMS[o.k].wear / 5;
 export const broke = (k) => ITEMS[k].name + (ITEMS[k].she ? " сломалась" : " сломался");
@@ -34,11 +35,14 @@ export function bestGun(s, list) {
 }
 // In his backpack.
 export const spareGun = (s) => bestGun(s, s.bag.slice(0, slotCount(s)));
-// A master smith takes one whole part out of a broken gun. Returns what, or nothing.
-export function salvage(s, k) {
+// A master smith takes one whole part out of a broken gun. Returns what he has got, or nothing. out: he is not at home, or on the
+// road there: then it goes into his backpack. Without any room in it it stays where the gun broke, lay(part) puts it on the
+// ground, and in the middle of a run nobody bends down for it.
+export function salvage(s, k, out = !!s.zone, lay = null) {
   if (rank(s, "smith") < 10) return null;
   const cost = RECIPES[k]?.cost || {}, part = ["receiver", "spring", "bolts"].find((v) => cost[v]);
   if (!part) return null;
-  grant(s, part);
+  if (!out) grant(s, part);
+  else if (give(s, part)) { lay?.(part); return null; }
   return part;
 }

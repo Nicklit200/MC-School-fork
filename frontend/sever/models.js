@@ -2,7 +2,7 @@
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import tiles from "./tiles.json";
-import { LOOKS } from "./data.js";
+import { ITEMS, LOOKS, RAGS } from "./data.js";
 import { apart, rand, reseed } from "./dice.js";
 import { SHELVES, shelf } from "./shelves.js";
 import { woodsman } from "./egor.js";
@@ -294,6 +294,7 @@ export function human(o) {
     for (const i of [-1, 1]) b.add("plain", box, 0x3b2b1d, [i * 0.115, 0.27, 0.11], [0.04, 0.42, 0.045], [0.06, 0, 0]);
   }
   o.more?.(b, "torso", w);
+  o.rags?.(b, "torso", w);
   b.mesh(torso);
   // Long coats and gowns hang from the hips.
   if (o.coat) new Kit().add("plain", lathe([[0.17, 0.06], [0.19, -0.1], [0.225, -0.42], [0.235, -0.5], [0.001, -0.48]]), o.coat, [0, 0, 0], [w * 1.02, 1, 0.8]).mesh(hips);
@@ -328,6 +329,7 @@ export function human(o) {
   if (o.beard === 2) h.add("plain", ball, c, [0, 0.04, 0.045], [0.18, 0.16, 0.18]);
   if (o.beard > 1) h.add("plain", box, c, [0, 0.084, 0.118], [0.082, 0.02, 0.022]);
   o.more?.(h, "head", w);
+  o.rags?.(h, "head", w);
   h.mesh(head);
   const arms = [], legs = [];
   for (const i of [-1, 1]) {
@@ -335,20 +337,25 @@ export function human(o) {
     const fat = o.jacket ? 1.18 : o.wide ? 1.25 : 1;
     const u = new Kit().add("plain", capsule(0.062, 0.2), top, [0, -0.13, 0], [fat, 1.12, fat]).add("plain", ball, top, [0, -0.005, 0], [0.135 * fat, 0.15, 0.15 * fat]);
     o.more?.(u, "sleeve", w);
+    o.rags?.(u, "sleeve", i);
     u.mesh(up);
     const bare = o.bare || (o.torn && i > 0);
     const l = new Kit().add("plain", capsule(0.05, 0.19), bare ? skin : top, [0, -0.11, 0], [bare ? 0.92 : fat, 1, bare ? 0.92 : fat]);
     if (o.jacket) l.add("plain", cyl, o.trim, [0, -0.22, 0], [0.12, 0.045, 0.12]);
     o.more?.(l, "arm", w);
+    o.rags?.(l, "arm", i);
     l.mesh(low);
     new Kit().add("plain", ball, o.gloves ?? skin, [0, -0.02, 0.01], [0.075, 0.115, 0.095]).add("plain", ball, o.gloves ?? skin, [i * -0.03, -0.005, 0.045], [0.032, 0.075, 0.035]).mesh(hand);
     arms.push({ up, low, hand });
     const thigh = joint(hips, i * 0.095 * (o.wide || 1), -0.03), shin = joint(thigh, 0, -0.43);
-    new Kit().add("plain", capsule(0.082, 0.3), o.pants, [0, -0.2, 0], [1.12 * (o.wide || 1), 1.06, 1.2]).add("plain", ball, o.pants, [0, -0.42, 0.002], [0.158, 0.17, 0.175]).mesh(thigh);
+    const t = new Kit().add("plain", capsule(0.082, 0.3), o.pants, [0, -0.2, 0], [1.12 * (o.wide || 1), 1.06, 1.2]).add("plain", ball, o.pants, [0, -0.42, 0.002], [0.158, 0.17, 0.175]);
+    o.rags?.(t, "thigh", i);
+    t.mesh(thigh);
     const s = new Kit().add("plain", capsule(0.062, 0.28), o.shorts ? skin : o.pants, [0, -0.17, -0.005], [1.2, 1.1, 1.3]);
     s.add("plain", ball, o.boots, [0, -0.415, 0.05], [0.122, 0.12, 0.27]).add("plain", box, 0x15120f, [0, -0.448, 0.055], [0.11, 0.035, 0.265]);
     if (!o.shorts) s.add("plain", cyl, o.boots, [0, -0.33, 0], [0.145, 0.15, 0.155]);
     if (o.pads) s.add("plain", ball, 0x22262a, [0, -0.02, 0.065], [0.15, 0.17, 0.08]);
+    o.rags?.(s, "shin", i);
     s.mesh(shin);
     legs.push({ up: thigh, low: shin });
   }
@@ -360,10 +367,44 @@ export function survivor(s) {
   const body = gear.body?.k;
   return human({
     female: !!l.sex, skin: LOOKS.skin[l.skin], hairColor: LOOKS.tone[l.tone], hair: l.hair, beard: l.sex ? 0 : l.beard,
-    top: body === "jacket" ? 0x5a6142 : body === "flightjacket" ? 0x6b4126 : body === "vest" ? 0x4a5257 : body === "armor" ? 0x4b5648 : body === "titanarmor" ? 0x252d33 : body === "suit" ? 0x4e5c36 : 0xb9b4a4, trim: body === "flightjacket" ? 0xe4d2a4 : 0x8a7656, jacket: body === "jacket" || body === "flightjacket", vest: body === "vest", armor: body === "armor" ? 0x2e3833 : body === "suit" ? 0x56653a : 0, pouch: 0x4a5444, more: body === "titanarmor" ? titanium : null, bare: !body,
+    top: body === "jacket" ? 0x5a6142 : body === "flightjacket" ? 0x6b4126 : body === "vest" ? 0x4a5257 : body === "armor" ? 0x4b5648 : body === "titanarmor" ? 0x252d33 : body === "suit" ? 0x4e5c36 : 0xb9b4a4, trim: body === "flightjacket" ? 0xe4d2a4 : 0x8a7656, jacket: body === "jacket" || body === "flightjacket", vest: body === "vest", armor: body === "armor" ? 0x2e3833 : body === "suit" ? 0x56653a : 0, pouch: 0x4a5444, bare: !body,
     pants: gear.legs?.k === "pads" ? 0x4a5240 : gear.legs ? 0x3d4e63 : 0x7e3b34, pads: gear.legs?.k === "pads", shorts: !gear.legs, boots: gear.feet?.k === "berets" ? 0x23221f : gear.feet ? 0x5e4028 : LOOKS.skin[l.skin],
-    cap: gear.head?.k === "cap" ? 0x7d4231 : 0, capTrim: 0x9c5a40, helmet: gear.head?.k === "helmet" ? 0x4d5c46 : gear.head?.k === "visor" ? 0x2c3a46 : 0, more: gear.head?.k === "visor" || body === "suit" ? clad(gear, { ball, box, cyl, torus }) : null, pack: ["bigpack", "armypack"].includes(gear.back?.k) ? 2 : gear.back ? 1 : 0,
+    cap: gear.head?.k === "cap" ? 0x7d4231 : 0, capTrim: 0x9c5a40, helmet: gear.head?.k === "helmet" ? 0x4d5c46 : gear.head?.k === "visor" ? 0x2c3a46 : 0, more(k, part, w) { if (body === "titanarmor") titanium(k, part, w); if (gear.head?.k === "visor" || body === "suit") clad(gear, { ball, box, cyl, torus })(k, part, w); }, rags: rags(gear, LOOKS.skin[l.skin]), pack: ["bigpack", "armypack"].includes(gear.back?.k) ? 2 : gear.back ? 1 : 0,
   });
+}
+// What hangs on him by a thread: from a third downwards one sees it on him. Claws have gone through cloth, with a dark edge and what is
+// under it, and what is hard has cracks. All of it lies on the round of the body: around it (0 in front, half a turn at the back) and
+// up and down. i: on which side the arm or the leg is.
+function rags(gear, skin) {
+  const torn = (slot) => { const o = gear[slot]; return o?.w < ITEMS[o?.k]?.wear * RAGS ? o.k : ""; }, head = torn("head"), body = torn("body"), legs = torn("legs"), feet = torn("feet");
+  if (!head && !body && !legs && !feet) return null;
+  const EDGE = 0x14100d, SHIRT = 0xcfc6ae, BLACK = 0x07090a, soft = ["jacket", "flightjacket"].includes(body);
+  // A line from point to point, narrow at its ends. on: how wide and how deep the body is there; a head is a ball: cy, b.
+  const line = (k, on, pts, wide, hex, out = 0) => {
+    const at = ([a, y]) => { const r = on.b ? Math.sqrt(Math.max(0.05, 1 - ((y - on.cy) / on.b) ** 2)) : 1; return [Math.sin(a) * (on.rx * r + out), y, Math.cos(a) * (on.rz * r + out) + (on.cz || 0)]; }, n = pts.length - 1, m = Math.max(1, Math.round(5 / n));
+    for (let s = 0; s < n * m; s++) {
+      const mix = (u) => { const v = Math.min(n - 1, Math.floor(u)), f = u - v; return pts[v].map((q, c) => q + (pts[v + 1][c] - q) * f); }, a = mix(s / m), b = mix((s + 1) / m), p = at(a), q = at(b), mid = at([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+      const lean = Math.atan2(Math.sin((a[0] + b[0]) / 2) / on.rx, Math.cos((a[0] + b[0]) / 2) / on.rz), across = (q[0] - p[0]) * Math.cos(lean) - (q[2] - p[2]) * Math.sin(lean), up = q[1] - p[1], end = 1 - Math.abs(((s + 0.5) / (n * m)) * 2 - 1);
+      k.add("plain", box, hex, mid, [wide * (0.35 + 0.65 * Math.min(1, end * 1.8)), Math.hypot(across, up) * 1.18, 0.014], [0, lean, Math.atan2(-across, up)]);
+    }
+  };
+  // So many claws side by side, from here to there, and what looks out between the edges.
+  const claw = (k, on, [a, y], [da, dy], n, wide, inside, gap = 0.062) => { for (let j = 0; j < n; j++) { const v = y - (j - (n - 1) / 2) * gap, c = a + (j % 2 ? 0.1 : -0.05), l = j === 1 || n < 3 ? 1 : 0.76; line(k, on, [[c - (da * l) / 2, v - (dy * l) / 2], [c + (da * l) / 2, v + (dy * l) / 2]], wide, EDGE, 0.004); line(k, on, [[c - da * l * 0.33, v - dy * l * 0.33], [c + da * l * 0.33, v + dy * l * 0.33]], wide * 0.46, inside, 0.009); } };
+  const crack = (k, on, a, y, h, s = 1) => { line(k, on, [[a, y], [a + 0.16 * s, y - h * 0.3], [a - 0.05 * s, y - h * 0.55], [a + 0.2 * s, y - h]], 0.02, BLACK, 0.004); line(k, on, [[a + 0.14 * s, y - h * 0.3], [a + 0.42 * s, y - h * 0.42]], 0.014, BLACK, 0.004); };
+  const P = Math.PI, chest = { rx: { vest: 0.221, armor: 0.227, suit: 0.215, titanarmor: 0.196 }[body] || 0.207, rz: { vest: 0.166, armor: 0.175, suit: 0.196, titanarmor: 0.163 }[body] || 0.139 };
+  return (k, part, i) => {
+    if (part === "torso" && soft) {
+      claw(k, chest, [0.5, 0.27], [1, -0.17], 3, 0.034, SHIRT); claw(k, chest, [P + 0.35, 0.3], [1.05, 0.18], 3, 0.034, SHIRT); claw(k, chest, [-0.95, 0.13], [0.6, 0.12], 2, 0.03, SHIRT);
+    } else if (part === "torso" && body) { crack(k, chest, -0.35, 0.42, 0.24); crack(k, chest, 0.5, 0.26, 0.17, -1); crack(k, chest, P - 0.3, 0.4, 0.26); crack(k, chest, P + 0.6, 0.25, 0.16, -1); }
+    if (part === "sleeve" && soft) claw(k, { rx: 0.078, rz: 0.078 }, [0.9 * i, -0.13], [1.5, 0.08], 2, 0.03, SHIRT, 0.055);
+    if (part === "arm" && soft) claw(k, { rx: 0.063, rz: 0.063 }, [1.1 * i, -0.1], [1.4, -0.06], 1, 0.036, skin);
+    if (part === "thigh" && legs) { const on = { rx: 0.095, rz: 0.102 }; claw(k, on, [0.3 * i, -0.2], [1.6, 0.09 * i], i > 0 ? 3 : 2, 0.03, skin, 0.055); claw(k, on, [P - 0.4 * i, -0.24], [1.4, 0.1], 2, 0.03, skin, 0.055); claw(k, { rx: 0.082, rz: 0.091 }, [0, -0.425], [1.5, 0.03 * i], 2, 0.042, skin, 0.05); }
+    if (part === "shin" && legs && i < 0) claw(k, { rx: 0.078, rz: 0.084 }, [0.2, -0.17], [1.4, -0.08], 2, 0.028, skin, 0.05);
+    // The leather gapes over the toes, and the sole hangs down.
+    if (part === "shin" && feet) k.add("plain", box, EDGE, [0, -0.404, 0.168], [0.1, 0.018, 0.05], [0.5, 0, 0.1 * i]).add("plain", box, EDGE, [0.03 * i, -0.36, 0.11], [0.026, 0.016, 0.1], [0.32, 0.3 * i, 0]).add("plain", box, 0x0d0b0a, [0, -0.462, 0.17], [0.112, 0.018, 0.1], [0.42, 0, 0]);
+    if (part === "head" && head === "cap") { const on = { rx: 0.1275, rz: 0.1375, cy: 0.2, b: 0.115, cz: -0.008 }; claw(k, on, [0.75, 0.262], [0.7, 0.05], 2, 0.026, 0x3a2a20, 0.036); claw(k, on, [P + 0.3, 0.25], [0.8, -0.05], 2, 0.026, 0x3a2a20, 0.036); }
+    else if (part === "head" && head) { const on = { rx: 0.145, rz: 0.16, cy: 0.2, b: 0.125, cz: -0.005 }; crack(k, on, 0.5, 0.305, 0.09); crack(k, on, P + 0.4, 0.3, 0.09, -1); crack(k, on, -1.2, 0.28, 0.07); }
+  };
 }
 // The armour of titanium on whoever wears it: plates over the chest, one below the other, and shells on the shoulders.
 function titanium(k, part, w = 1) {

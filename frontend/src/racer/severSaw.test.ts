@@ -124,7 +124,7 @@ describe('Sever saw, the rules', () => {
     s.zone = 1
     s.took = { machete: 1 }
     s.gear.weapon = { ...inv.make('machete'), w: 33 }
-    expect(rules.handOver(s)).toBe('Бензопила в руках: 40 резов. Мачете в рюкзаке')
+    expect(rules.handOver(s)).toBe('Бензопила в руках. Мачете в рюкзаке')
     expect([s.gear.weapon, s.bag[0], s.sheath, s.took]).toEqual([{ k: 'chainsaw', n: 1, w: 40 }, { k: 'machete', n: 1, w: 33 }, 'machete', { machete: 1, chainsaw: 1 }])
     // He has one already.
     expect([rules.handOver(s), s.gear.weapon.w]).toEqual(['', 40])
@@ -132,9 +132,9 @@ describe('Sever saw, the rules', () => {
     full.zone = 1
     full.gear.weapon = { ...inv.make('bat'), w: 7 }
     full.bag.fill({ k: 'log', n: 20 })
-    expect(rules.handOver(full)).toBe('Бензопила в руках: 40 резов. Бита ждёт дома на складе')
+    expect(rules.handOver(full)).toBe('Бензопила в руках. Бита ждёт дома на складе')
     expect(full.chest.find((o: any) => o?.k === 'bat')).toEqual({ k: 'bat', n: 1, w: 7 })
-    expect(rules.handOver(inv.fresh())).toBe('Бензопила в руках: 40 резов')
+    expect(rules.handOver(inv.fresh())).toBe('Бензопила в руках')
   })
 
   it('hands over other things as well, each where it belongs', () => {
@@ -142,14 +142,14 @@ describe('Sever saw, the rules', () => {
     s.zone = 1
     s.gear.weapon = inv.make('machete')
     s.gear.gun = { ...inv.make('pistol'), w: 12 }
-    expect(rules.handOver(s, 'smg')).toBe('Автомат в руках: 40 выстрелов. Пистолет в рюкзаке')
+    expect(rules.handOver(s, 'smg')).toBe('Автомат в руках. Пистолет в рюкзаке')
     expect([s.gear.gun, s.gear.weapon.k, s.bag[0]]).toEqual([{ k: 'smg', n: 1, w: 40 }, 'machete', { k: 'pistol', n: 1, w: 12 }])
     expect(rules.handOver(s, 'sledge', 60)).toBe('Кувалда в руках. Мачете в рюкзаке')
     expect(s.gear.weapon).toEqual({ k: 'sledge', n: 1, w: 60 })
     // The same gun again goes into the backpack, a jacket on his back, and a thing for no place at all as well.
-    expect(rules.handOver(s, 'smg')).toBe('Автомат в рюкзаке: 40 выстрелов')
+    expect(rules.handOver(s, 'smg')).toBe('Автомат в рюкзаке')
     expect(rules.handOver(s, 'armor')).toBe('Тяжёлый бронежилет на вас. Куртка в рюкзаке')
-    expect(s.gear.body).toEqual({ k: 'armor', n: 1 })
+    expect(s.gear.body).toEqual({ k: 'armor', n: 1, w: Math.round(ITEMS.armor.wear * 0.6) })
     expect(rules.handOver(s, 'motor')).toBe(ITEMS.motor.name + ' в рюкзаке')
     expect(s.bag.filter(Boolean).map((o: any) => o.k)).toEqual(['pistol', 'machete', 'smg', 'jacket', 'motor'])
     // The saw takes the place of the blade and knows whom to give it back to.
@@ -292,10 +292,10 @@ describe('Sever saw in the game', () => {
     s.bag[1] = { ...inv.make('chainsaw'), w: 4 }
     g.changed()
     run(0.2)
-    expect([$('#saw').hidden, $('#saw b').textContent, $('#saw').getAttribute('aria-label')]).toEqual([false, '4', 'Взять пилу'])
+    expect([$('#saw').hidden, $('#saw b'), $('#saw').getAttribute('aria-label')]).toEqual([false, null, 'Взять пилу'])
     $('#saw').onpointerdown({ pointerId: 3 })
     run(0.2)
-    expect([s.gear.weapon.k, $('#hit b').textContent, $('#saw b'), $('#saw').getAttribute('aria-label')]).toEqual(['chainsaw', '4', null, 'Убрать пилу'])
+    expect([s.gear.weapon.k, $('#hit b'), $('#saw b'), $('#saw').getAttribute('aria-label')]).toEqual(['chainsaw', null, null, 'Убрать пилу'])
     const f = g.spawn('boss', s.x + 1.4, s.z, { alert: true }), sum = () => [s.gear.weapon, ...s.bag].filter((o: any) => o?.k === 'chainsaw').length
     press('Space')
     run(2.5, () => sum() === 0)

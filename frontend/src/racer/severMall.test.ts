@@ -398,7 +398,7 @@ describe('Sever trading city: how he gets there', () => {
     Object.assign(s, { risen: true, hp: 1 })
     g.spawn('storekeeper', s.x + 1, s.z, { l: 0, id: 'x', alert: true })
     expect(run(12, () => s.zone === 0)).toBeTruthy()
-    expect(plain(document.querySelector('.panel, #panel, .window')?.textContent || document.body.textContent!)).toContain('Вы потеряли сознание')
+    expect(plain(document.querySelector('.panel, #panel, .window')?.textContent || document.body.textContent!)).toContain('Вы погибли')
     g.panel.close(true)
     expect([s.count[(DID8 as any).power], s.count[(DID8 as any).roof], errand(s).id]).toEqual([1, 1, 'boss'])
   }, 30000)
