@@ -142,7 +142,7 @@ describe('Sever: what an outing brings', () => {
         const w = world(s), stacks: Record<string, number> = {}, see = (l: any[]) => { for (const o of l) if (o && SPECIAL.includes(o.k)) stacks[o.k] = (stacks[o.k] || 0) + 1 }
         for (const o of w.objects) if (o.loot) see(o.loot)
         for (const f of w.place?.finds || []) if (!f.piece) see(w.place.fill(f))
-        for (let k = 0; k < 30; k++) for (const kind of ['soldier', 'cop', 'riot']) see(pockets(s, FOES[kind], w.odd, lootFor))
+        for (let k = 0; k < 30; k++) for (const kind of ['soldier', 'cop', 'riot']) { const l = lootFor(FOES[kind].loot); pockets(s, FOES[kind], l, w.odd); expect(l.some(Boolean)).toBe(true); see(l) }
         for (const [k, n] of Object.entries(stacks)) expect(n, ZONES[z].name + ' ' + k).toBe(1)
       }
     }

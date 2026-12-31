@@ -3,8 +3,6 @@ export const SHEET = [
   "axe", "pick", "spear", "vest", "log", "stone", "iron", "berry",
   "med", "chip", "bench", "radio", "floor", "wall", "bandage", "pack",
 ];
-// Whose boxes stand where, and which small parts lie there.
-import { PLACES, places } from "./boxes.js";
 
 export const ITEMS = {
   log: { name: "Сосновое бревно", max: 20, note: "Ветки можно поднять с земли. Чтобы свалить сосну, нужен топор." },
@@ -531,6 +529,7 @@ export const ZONES = [
   { name: "Старый аэродром", to: "До аэродрома", here: "Вы на аэродроме", risk: "Смертельно", info: "Полоса, где «Гром» разгонится, дюраль и бензин", at: [80, 82], marks: ["zombie", "locked", "stairs", "crate"] }
 ];
 
+import { PLACES, places } from "./boxes.js";
 // Where the small parts lie is told by the places themselves, see boxes.js: the two nearest ones, so that it is one line. All the others
 // show it on their cards on the map.
 for (const k of new Set(Object.values(PLACES).flatMap((p) => Object.keys(p.parts)))) FROM[k] = places(k).slice(0, 2).map((i) => ZONES[i].name).join(", ");

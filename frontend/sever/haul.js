@@ -140,12 +140,13 @@ export function share(s, zone, finds, rolled) {
   return { held, inside, more };
 }
 // ---------- pockets ----------
-// What one of them has on him. odd: the special things of this place, see haul(). Those who lead the others have what they always had.
-export function pockets(s, spec, odd, make) {
-  if (spec.boss) return make(spec.loot);
-  const L = luckOf(s), gone = brought(s, L), no = (k) => special(k) && (L.not.includes(k) || gone.includes(k) || odd?.has(k)), list = make(Object.fromEntries(Object.entries(spec.loot).filter(([k]) => !no(k))));
-  for (const o of list) if (o && special(o.k)) odd?.add(o.k);
-  return list;
+// What one of them has on him, before anybody looks. odd: the special things of this place, see haul(): a second one is not there. Those
+// who lead the others keep what they always had.
+export function pockets(s, spec, list, odd) {
+  if (spec.boss) return;
+  const L = luckOf(s), gone = brought(s, L);
+  list.forEach((o, i) => { if (!o || !special(o.k)) return; if (L.not.includes(o.k) || gone.includes(o.k) || odd?.has(o.k)) list[i] = null; else odd?.add(o.k); });
+  if (!list.some(Boolean)) put(list, list.length, "cloth", 1);
 }
 
 // ---------- what it is good for ----------
