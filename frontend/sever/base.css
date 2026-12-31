@@ -19,17 +19,18 @@
 #base .body * { touch-action: pan-y; }
 #base .say { color: #cfdcd5; line-height: 1.25; }
 #base ul { list-style: none; margin: 0; padding: 0; }
-#base .gives { display: grid; gap: 3px; }
-#base .gives li { display: flex; gap: 7px; align-items: center; line-height: 1.2; color: #bfe7a9; }
-#base .gives svg { width: 17px; height: 17px; color: #8fd06a; }
-#base .cost { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: auto; }
+#base .gives { display: grid; gap: 4px; }
+#base .gives li { display: flex; gap: 7px; align-items: center; min-height: 0; padding: 0; background: none; border: 0; line-height: 1.15; color: #bfe7a9; }
+#base .gives svg { width: 16px; height: 16px; color: #8fd06a; }
+/* All of it in one row, however many things it takes. */
+#base .cost { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 64px); gap: 3px; margin-top: auto; }
 #base .cost li { display: grid; justify-items: center; padding: 2px 0 3px; background: #00000038; border: 1px solid #ffffff12; border-radius: 3px; }
-#base .cost .art { width: 30px; height: 28px; }
-#base .cost b { font-weight: 500; font-size: 0.98em; line-height: 1.1; color: #9fe07f; }
+#base .cost .art { width: min(30px, 90%); height: 27px; }
+#base .cost b { font-weight: 500; font-size: max(11px, 0.88em); line-height: 1.1; letter-spacing: -0.02em; white-space: nowrap; color: #9fe07f; }
 #base .cost small { color: var(--dim); font-size: 0.9em; }
 #base .cost .short { background: #5a1c1238; border-color: #ff7a5a40; }
 #base .cost .short b { color: #ff8b6e; }
-#base .who { display: flex; align-items: center; gap: 8px; color: #ff9a80; line-height: 1.2; }
+#base .who { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0; background: none; border: 0; margin: 0; color: #ff9a80; line-height: 1.2; }
 #base .who.ok { color: #d5e5dc; }
 #base .who svg { width: 18px; height: 18px; color: inherit; }
 #base .who.ok > svg:last-child { color: #62d86c; margin-left: auto; }
@@ -60,9 +61,9 @@
 #base nav .ready:after { content: ""; position: absolute; right: 4px; top: 9px; width: 9px; height: 9px; border-radius: 50%; background: #7be25a; box-shadow: 0 0 7px #7be25a; animation: basebeat 1.3s ease-in-out infinite; }
 #base nav .bad { border-color: #ff7a5a; }
 #base nav .on { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold), 0 0 10px #e8b23c55; }
-#base .flags button { position: absolute; left: 0; top: 0; width: 34px; height: 34px; border-radius: 50%; color: #14210f; background: radial-gradient(#b4f58c, #63c23f); border: 2px solid #0c1a0c; box-shadow: 0 2px 8px #0008; }
+#base .flags button { position: absolute; left: 0; top: 0; width: 31px; height: 31px; border-radius: 50%; color: #14210f; background: radial-gradient(#b4f58c, #63c23f); border: 2px solid #0c1a0c; box-shadow: 0 2px 8px #0008; }
 #base .flags button:after { content: ""; position: absolute; inset: -7px; }
-#base .flags svg { width: 19px; height: 19px; }
+#base .flags svg { width: 17px; height: 17px; }
 .basing #hud { opacity: 0; pointer-events: none; }
 .basing #hud * { pointer-events: none !important; }
 .basing #hud, .growing #hud { transition: opacity 0.25s; }

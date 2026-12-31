@@ -37,7 +37,7 @@ export function createBase(g) {
   function shot(i) {
     const c = document.createElement("canvas"), l = Math.max(1, levelOf(s, i)), { root: m } = sketch(0, s, (W) => drawPart(W, i, { ...s.estate, [i]: l }, {})), box3 = new T.Box3().setFromObject(m), size = box3.getSize(new T.Vector3()), centre = box3.getCenter(new T.Vector3());
     g.shoot(m, c, 168, 116, (q) => {
-      const d = (Math.max(size.x * 0.82 + size.z * 0.58, (size.y * 0.75 + (size.x * 0.58 + size.z * 0.82) * 0.62) * 1.45) * (i === "fence" ? 0.5 : 0.56)) / Math.tan(0.21) / 1.45;
+      const d = (Math.max(size.x * 0.82 + size.z * 0.58, (size.y * 0.75 + (size.x * 0.58 + size.z * 0.82) * 0.62) * 1.45) * (i === "fence" || i === "farm" ? 0.42 : i === "mine" || i === "mast" ? 0.5 : 0.52)) / Math.tan(0.21) / 1.45;
       q.position.set(centre.x + Math.sin(YAW) * d * 0.72, centre.y + d * 0.66, centre.z + Math.cos(YAW) * d * 0.72);
       q.lookAt(centre);
       q.far = 400;
@@ -69,7 +69,7 @@ export function createBase(g) {
     const ready = many(s);
     if (!root.firstChild) {
       root.innerHTML = '<div class="view"></div><h1>База</h1><div class="flags"></div><aside></aside><nav></nav><button data-op="close" class="x" aria-label="Закрыть">' + glyph("close") + "</button>";
-      root.querySelector("nav").innerHTML = IDS.map((i) => '<button data-op="part:' + i + '" aria-label="' + PARTS[i].name + '"><i class="pic"></i><span>' + PARTS[i].name + "</span></button>").join("");
+      root.querySelector("nav").innerHTML = IDS.map((i) => '<button data-op="part:' + i + '" aria-label="' + PARTS[i].name + '"><i class="pic"></i><span>' + (PARTS[i].short || PARTS[i].name) + "</span></button>").join("");
       root.querySelector(".flags").innerHTML = IDS.map((i) => '<button data-op="part:' + i + '" data-flag="' + i + '" aria-label="' + PARTS[i].name + '" hidden>' + glyph("craft") + "</button>").join("");
     }
     const html = text();

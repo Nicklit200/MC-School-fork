@@ -300,7 +300,7 @@ export function createWorld(scene, s, arrive) {
     add("stove", ...stoveAt(s.estate));
     add("chest", ...chestAt(s.estate), { store: "chest", fill: fillOf(s) });
     add("sofa", ...PLACED.sofa);
-    add("board", ...PLACED.board);
+    add("board", ...PLACED.board, { body: new T.Group(), r: 0.34 });
     add("truck", ...CRASH, { store: "truck", name: "«Гром»", wide: 2.84826, body: car(shape(s)) });
     // With a strong house he has a pump of his own.
     add("well", ...WELL, 0, s.home?.grade ? { fresh: true, body: pumped() } : {});

@@ -51,7 +51,7 @@ export const PARTS = {
     { name: "Кухня", say: "Плита у окна и дверь на задний двор", cost: { plank: 10, stone: 10, nails: 6 }, gives: [["fire", "Своя кухня"], ["people", "Комната для повара"]], marks: ["build:kitchen"], goal: ["build:kitchen"] },
     { name: "Большая кухня", say: "Котёл и длинный стол на террасе", at: "bench", cost: { ingot: 3, log: 6, stone: 6, plank: 6 }, gives: [["food", "Общий котёл: еды уходит меньше"]], marks: ["build:pot"], goal: ["build:pot"] },
   ] },
-  farm: { name: "Задний двор", folk: "farmer", levels: [
+  farm: { name: "Задний двор", short: "Двор", folk: "farmer", levels: [
     { name: "Две грядки", say: "Земля за кухней", cost: { plank: 8, stone: 8 }, gives: [["sprout", "Своя еда"]], marks: ["build:field", "build:field"], goal: ["build:field"] },
     { name: "Огород и куры", say: "Четыре грядки и курятник", cost: { plank: 18, stone: 8, nails: 8, cloth: 2, corn: 4 }, gives: [["sprout", "Вдвое больше грядок"], ["egg", "Яйца"]], marks: ["build:field", "build:field", "build:coop"], goal: ["build:coop", "build:field"] },
     { name: "Теплица", say: "Стекло, тепло и свет", who: "farmer", cost: { plank: 10, steel: 6, plastic: 10, copperbar: 3, bolts: 6 }, gives: [["sprout", "Всё созревает в полтора раза быстрее"]] },

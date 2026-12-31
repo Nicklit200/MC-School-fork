@@ -145,6 +145,7 @@ const PARTS = {
       put("table", 2.5, -7.1, 0, { hex: l ? 0xb08258 : 0x94806c, cloth: l > 1 ? "plaid" : 0, set: l ? 4 : 2 });
       for (const [x, z, t] of [[2.1, -7.85, 0], [2.9, -7.85, 0.1], [2.1, -6.35, P], [2.95, -6.3, P + 0.3]].slice(0, l ? 4 : 2)) put("chair", x, z, t, { hex: l ? 0x8a6040 : 0x8c7c6a, pad: l > 1 ? 0x3f7a74 : 0 });
       if (l) { put("boots", 1.7, -4.35, P); put("hooks", -0.7, z1, P); }
+      put("easel", ...AT.board, { solid: 0 });
       if (c.st.mast) put("sirenbox", AT.siren[0], z1, 0);
       if (c.st.mast > 1) put("radiodesk", ...AT.radio, { solid: 0 });
       if (l > 2) put("ficus", -3.5, -4.6, 0);
