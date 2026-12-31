@@ -208,7 +208,7 @@ export function foundry(k, o) {
   // What falls beside the moulds lies on the sand until he begins again.
   const DROPS = 8, drops = new Puppet(Array.from({ length: DROPS }, (_, i) => (b) => b.ball("*plain", 0x5c5a58, 0, 0, 0, 0.017 + (i % 3) * 0.004, 0.006, 0.014 + (i % 2) * 0.005, 8, 4)), { cast: false }), hotDrop = Array.from({ length: DROPS }, (_, i) => warm(drops.mesh.geometry, drops.from[i], drops.from[i + 1])), spilt = Array.from({ length: DROPS }, () => 0); for (let i = 0; i < DROPS; i++) drops.hide(i); bed.add(drops.mesh); k.drops.push(() => drops.dispose());
   // Titanium goes into the water: a long tub before the table.
-  const tub = m.dip ? mesh((b) => { const w = wide - 0.02; b.box("*plain", 0x4c565c, 0, 0, 0, w, 0.03, 0.34); for (const s of [-1, 1]) b.box("*plain", 0x5e6a70, 0, 0, s * 0.175, w, 0.31, 0.02).box("*plain", 0x5e6a70, s * (w / 2), 0, 0, 0.02, 0.31, 0.35).rod("*plain", 0x747f85, -w / 2, 0.31, s * 0.175, w / 2, 0.31, s * 0.175, 0.013, 7); b.box("*plain", 0x173038, 0, 0.235, 0, w - 0.02, 0.006, 0.33); }) : null;
+  const tub = m.dip ? mesh((b) => { const w = wide - 0.02; b.box("*plain", 0x4c565c, 0, 0, 0, w, 0.03, 0.34); for (const s of [-1, 1]) b.box("*plain", 0x5e6a70, 0, 0, s * 0.175, w, 0.31, 0.02).box("*plain", 0x5e6a70, s * (w / 2), 0, 0, 0.02, 0.31, 0.35).rod("*plain", 0x747f85, -w / 2, 0.31, s * 0.175, w / 2, 0.31, s * 0.175, 0.013, 7); b.box("*plain", 0x2f6c7e, 0, 0.262, 0, w - 0.02, 0.006, 0.33); for (let i = 0; i < 7; i++) b.box("*plain", 0x44889b, -w * 0.42 + i * w * 0.14, 0.267, 0.1 * sin(i * 2.4), 0.09 + 0.03 * sin(i * 5), 0.002, 0.007); }) : null;
   if (tub) { tub.position.copy(F.at(STEP / 2, 0.11, z + 0.47)); tub.quaternion.copy(F.q); k.scene.add(tub); }
   // Dark plates that float on the copper.
   const PLATES = 8, slag = m.slag ? new Puppet(Array.from({ length: PLATES }, (_, i) => (b) => b.soft("rock", [0x4a403c, 0x5a4c44, 0x3c3431][i % 3], 0, -0.006, 0, 0.056 + (i % 3) * 0.014, 0.012, 0.048 + (i % 2) * 0.018, 0.005, 0, i * 1.3, 0)), { cast: false }) : null, raft = Array.from({ length: PLATES }, (_, i) => [cos(i * 2.4 + 0.4) * 0.037 * Math.sqrt(i + 0.2), sin(i * 2.4 + 0.4) * 0.037 * Math.sqrt(i + 0.2)]);
@@ -339,7 +339,7 @@ export function foundry(k, o) {
           // ---------- the slag, off the copper ----------
           say("Снимите шлак");
           const plates = raft.map(([x, y]) => ({ x, y, fall: 0 })), sweep = (u, dt) => {
-            const x = -0.16 + 0.36 * u, at = V().copy(ladle.position).addScaledVector(F.u, x + 0.4).addScaledVector(F.n, 0.2).addScaledVector(UP, 0.27), to2 = V().copy(ladle.position).addScaledVector(F.u, x).addScaledVector(UP, 0.085).sub(at).normalize(), up = V().crossVectors(V().crossVectors(to2, UP), to2).normalize();
+            const x = -0.16 + 0.36 * u, at = V().copy(ladle.position).addScaledVector(F.u, x + 0.55).addScaledVector(F.n, 0.22).addScaledVector(UP, 0.29), to2 = V().copy(ladle.position).addScaledVector(F.u, x).addScaledVector(UP, 0.085).sub(at).normalize(), up = V().crossVectors(V().crossVectors(to2, UP), to2).normalize();
             k.show(k.tool("skimmer"), k.right, at, k.facing(up, to2)); hold(k.right, at, V().copy(to2), "fist");
             plates.forEach((p, i) => { if (p.x < x - 0.02) { p.x = x - 0.02; if (p.x > 0.115) { if (!p.fall) { k.play("hand-brick", 0.35); spray(V(p.x, 0.12, p.y).applyMatrix4(ladle.matrixWorld), F.u, 4, 0, 0.5); } p.fall += dt; } } slag.put(i, V(p.x + p.fall * 0.34, level + 0.012 + (p.x > 0.115 ? 0.06 : 0) - 2.8 * p.fall * p.fall, p.y), EU(0, 0, -p.fall * 5)); });
           };

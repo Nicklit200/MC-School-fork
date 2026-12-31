@@ -1855,7 +1855,7 @@ function gained(t, o, { k, n, home }) {
 // his hands he works outside, where one can see him.
 function toil(t, k, n) {
   // Nobody stands at the fire while they come over the fence.
-  if (s.wave && labor.played(t, k || labor.mineOf(s, t)?.k)) return fail("Сначала отбейте атаку");
+  if (s.wave && labor.played(t, k || labor.mineOf(s, t)?.k)) { panel.close(); return fail("Сначала отбейте атаку"); }
   if (k && !labor.start(s, t, k, n)) return play("full");
   const o = standing(t);
   if (!labor.waits(s, t)) { play(t === "stove" ? "fire" : "smelt"); return changed(); }

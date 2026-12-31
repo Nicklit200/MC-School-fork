@@ -21,7 +21,7 @@ const single = (k) => !!ITEMS[k].one || ITEMS[k].slot === "gun" || (ITEMS[k].max
 const GROUPS = { smithy: [["Только на заказ", (k) => RECIPES[k]?.order], ["Оружие", (k) => ["weapon", "gun"].includes(ITEMS[k]?.slot) || k === "powder"], ["Броня и вещи", (k) => !!ITEMS[k]], ["Для двора", (k) => !!BUILDS[k]]] };
 export const LOGO = { barn: "shelf", smeltery: "fire", smithy: "craft", sawmill: "logs" };
 // What his own button says, and where something is made: "to the furnace".
-const DO = { gunbench: "Собрать", stove: "Приготовить", saw: "Распилить", furnace: "Выплавить" };
+const DO = { gunbench: "Собрать", stove: "Приготовить", saw: "Распилить", furnace: "Выплавить", sawmill: "Распилить", smeltery: "Выплавить" };
 const INTO = { bench: "К верстаку", gunbench: "К верстаку", saw: "К столярному столу", furnace: "К печи", stove: "К плите", garage: "В гараж", smeltery: "В плавильню", smithy: "В кузницу", sawmill: "На лесопилку" };
 const secs = (v) => (v < 100 ? labor.secs(v) : works.span(v));
 

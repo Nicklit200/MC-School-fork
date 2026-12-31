@@ -180,6 +180,7 @@ export function sawing(k, o) {
 
   // ---------- one cut ----------
   // The log goes with his thumb wherever that lies, as fast as the blade can take it. q: the cut, see rip.js.
+  let jams = 0;
   function* pass(q) {
     const pinch = w.pinch ? w.pinch[0] + Math.random() * (w.pinch[1] - w.pinch[0]) : 9, a = [k.W * 0.82, k.H * 0.78]; let was = 0, shut = pinch, mark = "", since = 0, wide = -1;
     now = q; q.turn = turn;
@@ -206,6 +207,8 @@ export function sawing(k, o) {
       k.want = { how: "swipe", path: [a, [a[0] - SWEEP * 0.98, a[1]]], next: q.jam > 0 ? [thumb.down ? thumb.x : a[0], thumb.down ? thumb.y : a[1]] : thumb.down ? [thumb.x - (pace * SWEEP) / 9, thumb.y] : a };
       if (q.v > 0.03) spray(dt, q.v);
       const mouth = lip();
+      // Whoever goes on forcing it is told why it stands, once in every go.
+      if (q.stuck && ++jams === 2) k.line("Тише, пила вязнет");
       if (q.stuck) { k.play("craft-stuck"); k.jolt(1, F.u, 1); k.halt(0.05); saw.stain(); smoke(at(mouth), 12); k.burst(at(mouth), way(0.6, 0.8, 0.4), 12, "hot", 1); }
       if (q.jam > 0 && Math.random() < dt * 26) smoke(at(mouth), 1, 0.8);
       if (q.slow > 0.15 && Math.random() < dt * 34) smoke(at(mouth), 1, 0.8);
@@ -272,7 +275,7 @@ export function sawing(k, o) {
       const told = (k.log = []); let goes = 0;
       while (o.left > 0) {
         // The first log by his own hands, or as many boards of it as this wood asks for, the rest goes by itself.
-        const all = min(2 * LOT, o.left), lot = min(LOT, all), own = min(lot, o.deft ? 3 : w.own), most = own > 3 ? 1 : 0, spare = lot === LOT, t0 = k.clock(), passes = [], say = (text) => { if (!goes && o.talk) k.line(text); }; let bad = 0;
+        const all = min(2 * LOT, o.left), lot = min(LOT, all), own = min(lot, o.deft ? 3 : w.own), most = own > 3 ? 1 : 0, spare = lot === LOT, t0 = k.clock(), passes = [], say = (text) => { if (!goes && o.talk) k.line(text); }, mild = o.first || o.talk; let bad = 0; jams = 0;
         k.stand(view.p, view.at, 7);
         if (goes) k.line(o.words());
         log = null;
@@ -280,7 +283,7 @@ export function sawing(k, o) {
         gild = spare ? 1 : 0; log.gold = lot + 1; log.uni.gold.value.x = lot + 1;
         say("Толкайте бревно");
         for (let j = 0; j <= own; j++) {
-          const q = cut(o.k, knots, o.first), t1 = k.clock();
+          const q = cut(o.k, knots, mild), t1 = k.clock();
           yield* pass(q);
           passes.push([+(k.clock() - t1).toFixed(2), q.scar]);
           // What is through is his at once.
@@ -292,7 +295,7 @@ export function sawing(k, o) {
         const gift = spare && bad <= most;
         if (gift && own === lot) {
           k.play("craft-gold"); gild = 1; if (o.talk) k.line("Хватит ещё на доску");
-          yield* pass(cut(o.k, knots, o.first)); o.gift(); gild = 0.35; falls(lot + 1, ""); yield* draws(lot + 1);
+          yield* pass(cut(o.k, knots, mild)); o.gift(); gild = 0.35; falls(lot + 1, ""); yield* draws(lot + 1);
         }
         told.push({ lot, take: all, own, passes, gift, all: +(k.clock() - t0).toFixed(1) });
         yield* rest(all, lot, own, gift);

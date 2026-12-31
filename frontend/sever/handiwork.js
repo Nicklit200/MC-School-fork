@@ -26,7 +26,8 @@ const DO = { ...CHORES, ...LAYERS, ...LABOURS };
 // What he wears is on his arms; whoever wears nothing warm works in his shirt.
 const CLOTH = { jacket: [0x98a26e, 0x7e8a5a], vest: [0x7e8a92, 0x626e76], armor: [0x7c8a78, 0x5e6c5c], titanarmor: [0x59656e, 0x434e56], suit: [0x8a9a62, 0x6c7a4a] };
 const wearOf = (s) => { const c = CLOTH[s.gear?.body?.k]; return c ? { hex: c[0], trim: c[1] } : { bare: LOOKS.skin[s.look?.skin || 0] }; };
-// The small hands that show what to do. They are shown once, and again when nothing happens for a while.
+// The small hands that show what to do. They are shown until he has done it once, and again when nothing happens for a while. A pull
+// that way is another one than a pull this way.
 const seen = new Set(), kindOf = (w) => w.how + (w.how === "pull" ? " " + w.dir : "");
 const FINGER = '<svg viewBox="0 0 48 60"><path d="M17 33V9.5a4.6 4.6 0 0 1 9.2 0V25l12.4 3.2c3.4.9 5.4 3.4 5 6.9l-1.4 11.4c-.8 6.4-5.4 10.4-11.8 10.4h-4.6c-4.6 0-7.8-1.6-10.6-5.2L5.4 39.4c-1.7-2.3-1.2-5.2 1-6.7 2-1.4 4.5-1 6.3.9z"/></svg>';
 
@@ -422,11 +423,11 @@ export function createHandiwork(g) {
       let far = false;
       while (queue.length) {
         const [what, x, y] = queue[0];
-        if (what === "down") { if (thumb.down) { thumb.down = false; return; } queue.shift(); Object.assign(thumb, { down: true, hit: true, x, y, x0: x, y0: y, t: 0 }); finger.hidden = true; idle = 0; if (k.want) seen.add(kindOf(k.want)); return; }
+        if (what === "down") { if (thumb.down) { thumb.down = false; return; } queue.shift(); Object.assign(thumb, { down: true, hit: true, x, y, x0: x, y0: y, t: 0 }); finger.hidden = true; idle = 0; if (k.want && k.want.how !== "pull") seen.add(kindOf(k.want)); return; }
         // A quick pull counts to its very end: he has let go only in the next picture.
         if (what === "up" && thumb.down && (far || (x !== undefined && Math.hypot(x - thumb.x, y - thumb.y) > 2))) { if (x !== undefined) { thumb.x = x; thumb.y = y; } return; }
         queue.shift();
-        if (what === "move") { far ||= Math.hypot(x - thumb.x, y - thumb.y) > 2; thumb.x = x; thumb.y = y; } else { if (x !== undefined) { thumb.x = x; thumb.y = y; } thumb.down = false; }
+        if (what === "move") { far ||= Math.hypot(x - thumb.x, y - thumb.y) > 2; thumb.x = x; thumb.y = y; const w = k.want; if (w?.how === "pull" && (x - thumb.x0) * w.dir[0] + (y - thumb.y0) * w.dir[1] > w.long * 0.4) seen.add(kindOf(w)); } else { if (x !== undefined) { thumb.x = x; thumb.y = y; } thumb.down = false; }
       }
     }
     let idle = 0, show = 0;
