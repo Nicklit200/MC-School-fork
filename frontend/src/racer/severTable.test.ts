@@ -190,6 +190,8 @@ describe('Sever table in the game', () => {
 
   it('tells him nothing the first time he is wrong, and what comes first the second time', () => {
     open('pistol')
+    expect(t().told).toBe('Соберите по порядку')
+    run(2.5)
     pull('grip')
     pull('slide')
     expect(t().told).toBe('')

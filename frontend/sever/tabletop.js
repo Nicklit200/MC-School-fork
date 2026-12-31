@@ -13,7 +13,7 @@ import { shotsOf } from "./guns.js";
 import { knows, seek } from "./prints.js";
 import { PARTS, did, doneOf, has, keep, known, learned, nameOf, next, shotsFor, stateOf, twice, word } from "./table.js";
 import { BEND, cord, partOf, partsOf, pieces, wire } from "./gunparts.js";
-import { band, mask, rings } from "./chalk.js";
+import { band, covers, mask, rings } from "./chalk.js";
 import { desk, glows } from "./desk.js";
 import "./tablesound.js";
 
@@ -36,7 +36,7 @@ export const SET = {
   rifle: { scale: 340, at: [0, -16], parts: { stock: [-130, 130, -1], trigger: [90, 130, -7], barrel: [44, -134, 0.8], spring: [262, -106, -9], bolt: [224, 154, 7], scope: [246, 102, -4], mag: [148, 128, 8] } },
   crossbow: { scale: 362, at: [-22, 0], parts: { stock: [-120, 150, -1.5], spring: [-50, 76, -12], hook: [-150, 78, 8], bow: [286, -6, 2], string: [198, 148, -87], arrow: [34, -138, -2] } },
   smg: { scale: 374, at: [-4, -24], parts: { body: [-218, 120, -3], barrel: [-62, -134, 1.5], spring: [88, 102, -12], bolt: [90, 148, 7], cover: [144, -135, -1], fore: [266, 110, 6], stock: [-38, 126, 5], mag: [172, 116, -5] } },
-  minigun: { scale: 316, at: [2, -14], parts: { body: [-216, 132, -2], motor: [140, -136, 4], spring: [118, 92, -14], bolt: [118, 146, 8], chip: [286, 96, -5], handle: [20, 122, 2], barrels: [-34, -138, 1], ring: [-82, 142, 0], box: [200, 128, -4] } },
+  minigun: { scale: 316, at: [2, -14], parts: { body: [-227, 134, -2], motor: [138, -138, 4], spring: [130, 92, -14], bolt: [130, 147, 8], chip: [220, -132, -5], handle: [35, 119, 2], barrels: [-34, -141, 1], ring: [-77, 144, 0], box: [218, 128, -4] } },
 };
 // The last touch: which part he takes, what he does with it, and what stands above the table.
 export const LAST = {
@@ -298,6 +298,7 @@ export function createTable(g) {
       for (const q of parts) {
         const [u, w, turn] = set.parts[q.id], to = ground(px(u), py(w), q.low);
         q.rest = { p: V(to.x, q.low, to.z), a: new T.Quaternion().setFromAxisAngle(V(0, 1, 0), (-turn * P) / 180).multiply(q.lie) };
+        q.rim = null;
         if (!q.in) { q.job = null; q.g.position.copy(q.rest.p); q.g.quaternion.copy(q.rest.a); }
       }
       draw();
@@ -317,10 +318,21 @@ export function createTable(g) {
     }
     // How far a point is from it, 0 if it is on it.
     const away = (o, x, y) => { const dx = x - o.mid[0], dy = y - o.mid[1]; return hypot(max(0, abs(dx * o.a[0] + dy * o.a[1]) - o.w), max(0, abs(dx * o.b[0] + dy * o.b[1]) - o.h)); };
+    // Its true shape on the table, once somebody asks for it.
+    const shapeOf = (q) => { if (!q.rim) { q.g.updateWorldMatrix(true, true); const m = mask(shadowOf([q]), 3 / S), rim = []; for (let z = 1; z < m.h - 1; z++) for (let x = 1; x < m.w - 1; x++) { const k0 = z * m.w + x; if (m.on[k0] && !(m.on[k0 - 1] && m.on[k0 + 1] && m.on[k0 - m.w] && m.on[k0 + m.w])) rim.push(m.x0 + (x + 0.5) * m.cell, m.z0 + (z + 0.5) * m.cell); } q.rim = rim; q.cover = m; } return q; };
     function at(x, y) {
       const u = (x - cx) / f, w = (y - cy) / f;
-      let best = null, bd = 9;
-      for (const q of parts) if (!q.in) { const o = outline(q), d = away(o, u, w) || -1 / (1 + hypot(u - o.mid[0], w - o.mid[1])); if (d < bd) { bd = d; best = q; } }
+      let best = null, bd = 1e9;
+      for (const q of parts) {
+        if (q.in) continue;
+        // One that is still sliding back can be caught on its way.
+        if (q.job) { const [a, b] = point(q.g.position), d = hypot(a - u, b - w) + 5; if (d < min(40, bd)) { bd = d; best = q; } continue; }
+        const { rim, cover } = shapeOf(q), p = ground(x, y, q.low), o = outline(q), small = min(o.w, o.h) < 24 / f;
+        // What he touches is what he means. Beside it a small part has more room around it than a large one.
+        let d = covers(cover, p.x, p.z) ? -1 : 1e9;
+        if (d > 0) { for (let i = 0; i < rim.length; i += 2) d = min(d, hypot(rim[i] - p.x, rim[i + 1] - p.z)); d *= S; const beside = away(o, u, w); if (small ? beside > 9 : d > 9) { if (small || beside || d > 34) continue; d += 14; } if (small) d *= 0.45; }
+        if (d < bd) { bd = d; best = q; }
+      }
       return best;
     }
     // Is this point where the weapon comes together?
@@ -407,7 +419,7 @@ export function createTable(g) {
         glint(q);
         const p = target(q).p;
         fly(p.x - (w.x * 26) / S, p.y + q.tall / 2, p.z - (w.z * 26) / S, 7, 150 / S);
-        (ACTS[q.spec.act] || ACTS.rest)(q, () => { if (n >= parts.length) wait(0.22, last); else if (first) wait(0.25, () => { if (phase === "build" && !held) shine(of(next(k, n)), 2.2); }); });
+        (ACTS[q.spec.act] || ACTS.rest)(q, () => { if (n >= parts.length) wait(0.22, last); else if (first) wait(0.25, () => { if (phase === "build" && !held && n < parts.length) shine(of(next(k, n)), 2.2); }); });
       };
       move(0.14, (u) => { if (q.job !== job) return; const to = target(q, way), w = soft(u); q.g.position.lerpVectors(from, to.p, w); q.g.position.y = from.y + (max(to.p.y, height() + q.tall * 0.35) - from.y) * w; q.g.quaternion.slerpQuaternions(a, to.a, w); }, () => {
         const up = q.g.position.clone();
@@ -778,7 +790,7 @@ export function createTable(g) {
       k, parts, scene, cam, gun, hinge, SET: set, took: performance.now() - start, frame(dt) { step(min(dt, 0.1)); if (!over) paint(); }, step, paint, shut, at, outline, zone, point, look, el,
       get n() { return n; }, get bad() { return bad; }, get phase() { return phase; }, get f() { return f; }, get mid() { return [cx, cy]; }, get table() { return table; }, get read() { return read; }, get told() { return told > 0 ? bar.textContent : ""; }, get held() { return held?.q.id || null; }, get given() { return given; },
       // Where a part lies, and where it belongs, as points of the screen: for a robot that plays it.
-      from: (id) => { const o = outline(of(id)); return [px(o.mid[0]), py(o.mid[1])]; }, to: (id) => { const [u, w] = point(target(of(id)).p); return [px(u), py(w)]; },
+      from: (id) => { const q = shapeOf(of(id)), o = outline(q), m = ground(px(o.mid[0]), py(o.mid[1]), q.low); let best = m, bd = 1e9; if (!covers(q.cover, m.x, m.z)) for (let i = 0; i < q.rim.length; i += 2) { const d = hypot(q.rim[i] - m.x, q.rim[i + 1] - m.z); if (d < bd) { bd = d; best = V(q.rim[i], q.low, q.rim[i + 1]); } } const [u, w] = point(best); return [px(u), py(w)]; }, to: (id) => { const [u, w] = point(target(of(id)).p); return [px(u), py(w)]; },
     };
   }
 

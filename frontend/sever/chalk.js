@@ -12,11 +12,11 @@ export function mask(tris, cell = 0.005, more = 0) {
     const p = Array.from({ length: 6 }, (_, j) => (tris[i + j] - (j % 2 ? z0 : x0)) / cell), [ax, az, bx, bz, cx, cz] = p, all = (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
     if (Math.abs(all) < 1e-9) continue;
     const s = Math.sign(all), a = Math.max(0, Math.floor(Math.min(ax, bx, cx))), b = Math.min(w - 1, Math.ceil(Math.max(ax, bx, cx))), c = Math.max(0, Math.floor(Math.min(az, bz, cz))), d = Math.min(h - 1, Math.ceil(Math.max(az, bz, cz)));
-    // A square counts when its middle lies in the triangle, or nearly: thin things must not fall through the grid.
-    const slack = -0.35 * Math.max(Math.hypot(bx - ax, bz - az), Math.hypot(cx - bx, cz - bz), Math.hypot(ax - cx, az - cz));
+    // A square counts when its middle lies in the triangle or just beside it: thin things must not fall through the grid.
+    const near = (u, v) => -0.35 * Math.hypot(u, v), n0 = near(bx - ax, bz - az), n1 = near(cx - bx, cz - bz), n2 = near(ax - cx, az - cz);
     for (let z = c; z <= d; z++) for (let x = a; x <= b; x++) {
       const u = x + 0.5, v = z + 0.5;
-      if (((bx - ax) * (v - az) - (bz - az) * (u - ax)) * s >= slack && ((cx - bx) * (v - bz) - (cz - bz) * (u - bx)) * s >= slack && ((ax - cx) * (v - cz) - (az - cz) * (u - cx)) * s >= slack) on[z * w + x] = 1;
+      if (((bx - ax) * (v - az) - (bz - az) * (u - ax)) * s >= n0 && ((cx - bx) * (v - bz) - (cz - bz) * (u - bx)) * s >= n1 && ((ax - cx) * (v - cz) - (az - cz) * (u - cx)) * s >= n2) on[z * w + x] = 1;
     }
   }
   const m = { on, w, h, x0, z0, cell };
