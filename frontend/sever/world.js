@@ -179,10 +179,8 @@ function ground(root, zone, mood, patches, wind, edge) {
   const blade = new T.PlaneGeometry(0.05, 1, 1, 2).translate(0, 0.5, 0), bp = blade.attributes.position;
   for (let i = 0; i < bp.count; i++) { bp.setX(i, bp.getX(i) * (1 - bp.getY(i) * 0.9)); bp.setZ(i, bp.getY(i) ** 2 * 0.3); }
   const grassMat = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 1 });
-  grassMat.onBeforeCompile = (sh) => {
-    sh.uniforms.wind = wind;
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float wind;").replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.x += position.y * position.y * .22 * sin(wind * 1.6 + instanceMatrix[3].x * .5 + instanceMatrix[3].z * .3);");
-  };
+  // Every blade leans its own way and stays like that: the air is calm.
+  grassMat.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.x += position.y * position.y * .16 * sin(instanceMatrix[3].x * .5 + instanceMatrix[3].z * .3);"); };
   const total = [5200, 6500, 2600, 2200][zone], turf = new T.InstancedMesh(blade, grassMat, total), m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), col = new T.Color();
   const data = c.getImageData(0, 0, 256, 256).data;
   let used = 0;

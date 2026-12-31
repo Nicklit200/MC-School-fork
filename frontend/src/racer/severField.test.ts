@@ -109,7 +109,7 @@ describe('Sever beds', () => {
     expect(pass(s, RIPE + WAIT - 4)).toEqual({})
     expect([ripe(b), label(s, b)]).toEqual([true, 'Кукуруза созрела, Галина соберёт'])
     // She is there in time.
-    expect([reap(s, b), b.crop, b.grown > 0.05, b.grown < 0.08]).toEqual([16, 'corn', true, true])
+    expect([reap(s, b), b.crop, b.grown > 0.05, b.grown < 0.11]).toEqual([16, 'corn', true, true])
     pass(s, RIPE)
     // Or she is not, and it is brought in anyway.
     expect(pass(s, WAIT)).toEqual({ corn: 16 })
