@@ -248,10 +248,10 @@ describe('Sever estate: older games', () => {
   it('keeps what he has bought for his garden, when a game is opened again and when the house grows', () => {
     const s = again(old([{ t: 'bench', x: 1, z: 1, rot: 0 }, { t: 'gnome', x: 5, z: 9, rot: 0 }], { chest: [{ k: 'flamingo', n: 1 }, { k: 'log', n: 20 }, { k: 'nails', n: 20 }] })), decor = (v: any) => v.built.filter((b: any) => b.mod === 'garden').map((b: any) => b.t + b.i).sort()
     expect(decor(s)).toEqual(['gnome0'])
-    expect(plant(s)).toEqual(['flamingo'])
+    expect(E.plant(s)).toEqual(['flamingo'])
     expect(decor(s)).toEqual(['flamingo1', 'gnome0'])
     expect(decor(again(again(s)))).toEqual(['flamingo1', 'gnome0'])
-    expect(build(s, 'store')).toBeTruthy()
+    expect(E.build(s, 'store')).toBeTruthy()
     expect(decor(s)).toEqual(['flamingo1', 'gnome0'])
     const w = world(s)
     for (const t of ['gnome', 'flamingo']) expect(w.objects.filter((o: any) => o.t === t).length, t).toBe(1)
