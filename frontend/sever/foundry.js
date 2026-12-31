@@ -32,7 +32,7 @@ const shade = new T.Color(), tint = (hex, k) => shade.setHex(hex).multiplyScalar
 // The bars, and the parts that are cast. Clean metal: dark flanks, bright edges, a stamp. high: how much room one of them takes on the pile.
 const SHAPE = {
   bar: { high: 0.052, draw: (b, hex) => b.loft("*plain", tint(hex, 0.5), [block(0.05, 0.13, 0, 0.012), block(0.053, 0.133, 0.007, 0.013), block(0.0425, 0.1195, 0.044, 0.011)], { crease: 0.9 }).loft("*plain", tint(hex, 1.15), [block(0.0425, 0.1195, 0.044, 0.011), block(0.037, 0.114, 0.0505, 0.01)], { crease: 0.9, caps: false }).loft("*plain", tint(hex, 0.72), [block(0.037, 0.114, 0.0504, 0.01), block(0.034, 0.111, 0.0508, 0.01)], { crease: 0.9 }).box("*plain", tint(hex, 0.36), 0, 0.0508, 0.03, 0.03, 0.0012, 0.046).box("*plain", tint(hex, 0.9), 0, 0.0514, 0.03, 0.022, 0.0012, 0.038) },
-  spring: { high: 0.076, draw: (b, hex) => { for (let i = 0; i < 6; i++) b.ring("*plain", hex, 0, 0.007 + i * 0.0135, 0, 0.042, 0.0065, 0.07, 0, 0, 15, 5); } },
+  spring: { high: 0.078, draw: (b, hex) => { for (let i = 0; i < 5; i++) b.ring("*plain", hex, 0, 0.008 + i * 0.016, 0, 0.042, 0.0078, 0.09, 0, 0, 10, 3); } },
   tube: { high: 0.05, draw: (b, hex) => b.lathe("*plain", hex, [[0.011, 0], [0.017, 0], [0.018, 0.21], [0.025, 0.215], [0.025, 0.3], [0.011, 0.3], [0.011, 0.2]], 0, 0.025, -0.15, 12, E) },
   receiver: { high: 0.054, draw: (b, hex) => b.soft("*plain", hex, 0, 0, 0, 0.056, 0.05, 0.2, 0.007).box("*plain", 0x2c3034, 0, 0.042, -0.02, 0.026, 0.009, 0.09).soft("*plain", hex, 0, 0.004, 0.115, 0.036, 0.034, 0.05, 0.006).cyl("*plain", 0x2c3034, 0, 0.018, -0.1, 0.012, 0.004, 9, 0.012, E) },
   disc: { high: 0.018, draw: (b, hex) => { for (const s of [-1, 1]) b.cyl("*plain", hex, 0, 0, s * 0.052, 0.05, 0.012, 20, 0.05).cyl("*plain", 0x2c3034, 0, 0.012, s * 0.052, 0.012, 0.002, 9); } },
@@ -185,7 +185,7 @@ export function foundry(k, o) {
     apart(77, () => { for (let i = 0; i < 26; i++) b.ball("dirt", 0xb49c7e, x + wob(w - 0.12), 0.498, (rand() < 0.5 ? -1 : 1) * (0.19 + rand() * 0.025), 0.012 + rand() * 0.02, 0.006, 0.012 + rand() * 0.014, 6, 3); });
   });
   table.position.copy(F.at(0, 0, z)); table.quaternion.copy(F.q); bed.add(table);
-  const forms = new Puppet(Array.from({ length: LOT + 1 }, (_, i) => (b) => trough(b, i < LOT ? 0x57534f : 0xb98a3a, half, 0.15))), hotForm = Array.from({ length: LOT + 1 }, (_, i) => warm(forms.mesh.geometry, forms.from[i], forms.from[i + 1], undefined, true)), cast = castings(LOT + 1); bed.add(forms.mesh, cast.m); k.drops.push(() => { forms.dispose(); cast.m.dispose(); }); cast.u.tone.value = tone;
+  const forms = new Puppet(Array.from({ length: LOT + 1 }, (_, i) => (b) => trough(b, i < LOT ? 0x57534f : 0xb98a3a, half, 0.15))), hotForm = Array.from({ length: LOT + 1 }, (_, i) => warm(forms.mesh.geometry, forms.from[i], forms.from[i + 1], undefined, true)), cast = castings(LOT + 1); forms.mesh.castShadow = false; bed.add(forms.mesh, cast.m); k.drops.push(() => { forms.dispose(); cast.m.dispose(); }); cast.u.tone.value = tone;
   // The rim of the golden one shines as long as it can be won.
   const rim = halo(k, (b) => { for (const s of [-1, 1]) b.box("plain", 0xffffff, 0, 0, s * 0.161, half * 2 + 0.036, 0.018, 0.02).box("plain", 0xffffff, s * (half + 0.0085), 0, 0, 0.018, 0.018, 0.301); });
   // Metal in a mould: how full, how hot, how much it trembles.
@@ -237,7 +237,7 @@ export function foundry(k, o) {
     half2 ^= 1;
     for (let i = half2; i < COALS; i += 2) { const q = bedOf[i], h = q.k * (0.5 + 0.44 * S.T + 0.5 * S.gust) + 0.05 * sin(t * 1.7 + q.f) + 0.16 * S.gust; hotCoal[i]((_, x, y) => clamp(h * (1.1 - 0.5 * smooth(-0.2, 1, (y - base - q.y) / q.r)), 0, 0.95)); }
     tongues.forEach((q, i) => { q.set(clamp((0.26 + 0.42 * S.T) * (0.86 + 0.14 * sin(t * 4.3 + i * 2)) + 0.4 * S.gust), t * 1.1 + i * 3); if (m.green) q.hue(S.green); });
-    for (const q of hotBar) if (q.h > 0) { q.h = max(0, q.h - dt * 0.36); q.set(q.h, 0.8); }
+    for (const q of hotBar) if (q.h > 0) { q.h = max(0, q.h - dt * 0.5); q.set(q.h, 0.8); }
     for (let i = 0; i < DROPS; i++) if (spilt[i] > 0) { spilt[i] = max(0, spilt[i] - dt * 0.2); hotDrop[i](spilt[i]); }
   });
 
@@ -273,7 +273,7 @@ export function foundry(k, o) {
           for (const [i, l] of pairs.entries()) {
             const a = v.p[i], push = (a - max(0, l.a)) / max(dt, 1e-3) / AIR.down;
             // Every stroke is answered at once: the breath, the flames, the light, and he leans into it.
-            if (push > 0.05) { if (!l.air) { l.air = true; k.play("craft-breath", 0.8); k.jolt(0.2, IN); } S.gust = max(S.gust, min(1, push * (0.45 + 0.55 * a))); l.far = max(l.far, a); k.eye.jv.addScaledVector(IN, 0.5 * push * dt); }
+            if (push > 0.05) { if (!l.air) { l.air = true; k.play("craft-breath", 0.8); k.jolt(0.85, IN); k.buzz(7); } S.gust = max(S.gust, min(1, push * (0.45 + 0.55 * a))); l.far = max(l.far, a); k.eye.jv.addScaledVector(IN, 0.5 * push * dt); }
             if (l.air && a < 0.05) { l.air = false; if (l.far > 0.3) k.play("craft-clap", 0.6 * l.far); l.far = 0; }
             squeeze(l, a); hold(l.h, l.grip, l.s < 0 ? F.u : OUT);
           }
@@ -288,7 +288,7 @@ export function foundry(k, o) {
           spots.forEach((s, i) => { const late = i - (LUMPS - n), w = late >= 0 ? (v.dips > late ? 1 : 0.12 * v.melt) : clamp(v.melt * 1.75 - i * 0.075), e = (sink[i] += (w - sink[i]) * (1 - exp(-dt * (late >= 0 ? 9 : 30)))); ore.put(i, V(s.p.x * (1 - 0.3 * e), max(s.p.y - 0.03 * v.melt - 0.16 * e, level - sizes[i] * 1.1) + (late >= 0 ? 0 : 0.02 * v.melt * (1 - e)), s.p.z * (1 - 0.3 * e)), s.q, max(0.01, 1 - 0.75 * e)); hotOre[i](clamp(v.T * 0.55 + 0.6 * v.melt * v.T + e * 0.3, 0, 0.8)); });
           stand(home); pot.heat(min(v.T, 0.92), level, 0, 1);
           rays.set(1, V().copy(home).addScaledVector(UP, 0.1), 0.24, 0.42 * v.melt * (0.4 + v.T), 0.13, SOFT[2]);
-          if (v.fell) { k.play("craft-lump"); k.jolt(0.12, UP); for (let i = 0; i < 10; i++) k.ember(V().copy(home).addScaledVector(UP, 0.1), 1.3); spray(V().copy(home).addScaledVector(UP, 0.13), UP, 9, 1, 0.6); }
+          if (v.fell) { k.play("craft-lump"); k.jolt(0.5, DOWN); k.buzz(9); for (let i = 0; i < 10; i++) k.ember(V().copy(home).addScaledVector(UP, 0.1), 1.3); spray(V().copy(home).addScaledVector(UP, 0.13), UP, 9, 1, 0.6); }
           // Too hot: it boils, and white sparks jump out.
           if (v.over > 0.1 && Math.random() < dt * (14 + 30 * boil)) spray(V().copy(home).addScaledVector(UP, 0.12), UP, 3, 2, 0.8);
         } });
@@ -296,7 +296,7 @@ export function foundry(k, o) {
         k.swap = false; S.good = 0; k.rest(9);
         // All of it is liquid: for a blink it lies there like a mirror.
         spots.forEach((_, i) => ore.hide(i));
-        k.play("craft-mirror"); S.flash = 1; k.jolt(0.3, IN); k.halt(0.05);
+        k.play("craft-mirror"); S.flash = 1; k.jolt(1, IN); k.halt(0.05); k.buzz(14);
         yield* over(0.3, (u) => { bath.u.flash.value = 1 - u; bath.u.skin.value *= 0.8; bath.u.boil.value *= 0.8; for (const l of pairs) squeeze(l, l.a * 0.8); needle(q.T, 0, k.dt); S.T = q.T; });
         bath.u.flash.value = 0;
         // ---------- coal, for what has to be hard ----------
@@ -323,7 +323,7 @@ export function foundry(k, o) {
         for (const l of pairs) l.doll.mesh.castShadow = false;
         ladle.quaternion.copy(EU(tilt0 - 0.16, 0, 0)).premultiply(F.q); q1.copy(mouthAt(X(0, lot) - 0.1)).sub(V().copy(LIP).applyQuaternion(ladle.quaternion));
         yield* over(0.66, (u) => {
-          const w = ease(clamp((u - 0.2) / 0.8)); if (u > 0.2 && !rest[0]) { rest[0] = 1; k.play("hand-tight"); k.jolt(0.2, UP); S.gust = 0.5; }
+          const w = ease(clamp((u - 0.2) / 0.8)); if (u > 0.2 && !rest[0]) { rest[0] = 1; k.play("hand-tight"); k.jolt(0.6, UP); S.gust = 0.5; }
           stand(V().lerpVectors(p0, q1, w).addScaledVector(UP, 0.1 * sin(w * P)), (tilt0 - 0.16) * w, 0.1 * sin(w * P)); tongs(ladle.position, 0.3 * (1 - ease(clamp(u * 5))));
           reach.u = w; S.roar = 1 - 0.55 * w; S.green *= 0.95; pot.heat(min(q.T, 0.92), level, (tilt0 - 0.16) * w, 1 - w); rays.set(1, V(0, 0.1, 0).applyMatrix4(ladle.matrixWorld), 0.22, 0.42, 0.15, SOFT[2]); shine(0.45 * w);
         });
@@ -373,7 +373,7 @@ export function foundry(k, o) {
           hiss -= dt; bad = v.bad;
           if (!v.gift && rim.visible) { rim.visible = false; k.play("craft-lost"); }
           if (v.n > v.lot && !told) { told = 1; if (o.talk) k.line("Хватит ещё на один"); k.play("craft-gold"); }
-          v.lv.forEach((l, j) => { if (l >= FULL && !paid[j]) { paid[j] = true; if (j < lot) o.piece(); else o.gift(); k.play("craft-full", 1, j); spray(F.at(X(j, lot), SAND + HIGH, z), UP, 8, 1, 0.6); } });
+          v.lv.forEach((l, j) => { if (l >= FULL && !paid[j]) { paid[j] = true; if (j < lot) o.piece(); else o.gift(); k.play("craft-full", 1, j); k.buzz(6); spray(F.at(X(j, lot), SAND + HIGH, z), UP, 8, 1, 0.6); } });
           S.row = 0;
           v.lv.forEach((l, j) => { if (l <= 0) return; const here = run && into && j === i; cool[j] = here ? max(0, cool[j] - dt * 2) : cool[j] + dt; const h = max(0.45, hot + 0.04 - 0.125 * cool[j] ** 0.8); S.row += h * 0.2; fill(j, lot, l, h, here ? 1 : exp(-cool[j] * 2.6) * 0.6, here ? clamp((v.x - i) * 5, -0.7, 0.7) : 0); });
           needle(q.T, 0, dt);
@@ -408,7 +408,10 @@ export function foundry(k, o) {
         } else {
           say(kind === SHAPE.bar ? "Выбейте слитки" : "Выбейте отливки");
           const hit = F.at(STEP / 2 + wide / 2 - 0.015, 0.556, z + 0.11), flies = c.lv.map((_, j) => fly(j, 0.44));
-          yield* strike(k, { tool: "smith", blows: 1, beat: 0.56, at: () => hit, axis: V().copy(IN).addScaledVector(F.u, -0.35), front: DOWN, show: () => {}, sound: "craft-knock", last: "craft-knock", dull: true, spark: "hot", force: 2.2, blow: (_, good2) => { k.halt(good2 ? 0.07 : 0.03); k.puff(hit, UP, 4, 0.9, [0.6, 0.5, 0.42]); for (let j = 0; j < 5; j++) k.puff(F.at(X(j), SAND + 0.02, z + 0.2), F.n, 1, 0.7, [0.6, 0.5, 0.42]); } });
+          // The light goes with his eyes: to the hammer now, to the pile afterwards.
+          over2.copy(hit).addScaledVector(UP, 0.42).addScaledVector(F.n, 0.24).addScaledVector(F.u, -0.1); S.pile = 0.6;
+          k.busy(k.right);
+          yield* strike(k, { tool: "smith", blows: 1, beat: 0.56, at: () => hit, axis: V().copy(IN).addScaledVector(F.u, -0.35), front: DOWN, show: () => {}, sound: "craft-knock", last: "craft-knock", dull: true, spark: "hot", force: 2.2, blow: (_, good2) => { k.halt(good2 ? 0.07 : 0.03); k.puff(hit, UP, 3, 0.8, [0.36, 0.27, 0.2]); for (let j = 0; j < 5; j++) k.puff(F.at(X(j), SAND + 0.02, z + 0.2), F.n, 1, 0.7, [0.42, 0.32, 0.24]); } });
           // They leap out of their moulds all at once, still dark red, and then onto the pile, one after the other.
           for (let j = 0; j <= LOT; j++) fill(j, lot, 0, 0);
           k.play("hand-anvil", 0.7);
@@ -425,9 +428,10 @@ export function foundry(k, o) {
           k.line("Дальше сам");
           const list = Array.from({ length: extra }, (_, j) => ({ go: fly(j % (LOT + 1)), at: F.at(X(j % LOT, LOT), SAND + HIGH, z) }));
           // His hands are everywhere then, and their shadows would be too much for a phone.
-          for (const h of k.hands) h.mesh.castShadow = false;
+          const dark = [...k.hands.map((h) => h.mesh), ...ladle.children];
+          for (const q2 of dark) q2.castShadow = false;
           yield* k.lapse(list, { sec: 1.6, hour2: 1 });
-          for (const h of k.hands) h.mesh.castShadow = true;
+          for (const q2 of dark) q2.castShadow = q2 !== ore.mesh && q2 !== slag?.mesh;
         }
         log.push({ lot, go, fire: a, pour: b, all: k.clock() - t0, bad: c.bad, gift: c.n > c.lot, made: made + extra });
         o.went(); turn++;

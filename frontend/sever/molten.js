@@ -46,7 +46,9 @@ export function warm(g, from = 0, to = g.attributes.tint.count, strip = to - fro
         glow(h);
         // What gives light of its own shows less of the room. While it cools it is browner than it will be: iron has scale on it.
         const hot = step(0.12, 0.44, h), left = lit ? 0.17 * (1 - hot) + 0.012 : 1 - 0.8 * step(0.02, 0.3, h), e = (lit ? 0.52 * k : 1) * hot, scale = own ? 0 : step(0.02, 0.24, h), b0 = was[o] / 255, b1 = was[o + 1] / 255, b2 = was[o + 2] / 255, gray = 0.3 * b0 * b0 + 0.6 * b1 * b1 + 0.1 * b2 * b2;
-        a[w] = min(255, 255 * sqrt(left * (b0 * b0 + (gray * 1.15 - b0 * b0) * scale) + e * C.r)); a[w + 1] = min(255, 255 * sqrt(left * (b1 * b1 + (gray * 0.86 - b1 * b1) * scale) + e * C.g)); a[w + 2] = min(255, 255 * sqrt(left * (b2 * b2 + (gray * 0.7 - b2 * b2) * scale) + e * C.b)); a[w + 3] = lit ? code | 64 : code;
+        // The room is warm: what shines by itself has to bring that along.
+        const wr = lit ? 1.35 : 1, wg = lit ? 0.84 : 1, wb = lit ? 0.5 : 1;
+        a[w] = min(255, 255 * sqrt(left * wr * (b0 * b0 + (gray * 1.15 - b0 * b0) * scale) + e * C.r)); a[w + 1] = min(255, 255 * sqrt(left * wg * (b1 * b1 + (gray * 0.86 - b1 * b1) * scale) + e * C.g)); a[w + 2] = min(255, 255 * sqrt(left * wb * (b2 * b2 + (gray * 0.7 - b2 * b2) * scale) + e * C.b)); a[w + 3] = lit ? code | 64 : code;
       }
     }
     t.needsUpdate = true;

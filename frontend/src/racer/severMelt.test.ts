@@ -229,7 +229,7 @@ describe('Sever furnace in the game', () => {
   it('stays light enough for a phone in every phase', () => {
     let most = { calls: 0, faces: 0 }
     const note: string[] = []
-    for (const [k, level, n] of [['ingot', 1, 10], ['copperbar', 1, 5], ['titanbar', 2, 10]] as const) {
+    for (const [k, level, n] of [['ingot', 1, 10], ['copperbar', 1, 5], ['spring', 1, 10], ['titanbar', 2, 10]] as const) {
       const top = { calls: 0, faces: 0 }
       open(k, n, level)
       let i = 0
