@@ -74,7 +74,8 @@ export function raise(g, id, level, o = {}) {
     W.put = (name, x, z, turn = 0, q = {}) => {
       if (!mine(x, z)) { if (!W.l && !inWing(x, z)) put(name, x, z, turn, q); return; }
       // What stood there before stays where it is.
-      if (old.has(key({ name, x, z, l: W.l })) || o.keep?.includes(name)) { put(name, x, z, turn, q); return; }
+      // renew: except for this one, he brings it anew.
+      if ((old.has(key({ name, x, z, l: W.l })) && !o.renew?.includes(name)) || o.keep?.includes(name)) { put(name, x, z, turn, q); return; }
       items.push(thing(W, name, x, z, turn, q));
     };
     W.house = (h) => {

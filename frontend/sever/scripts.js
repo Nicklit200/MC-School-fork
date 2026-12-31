@@ -23,10 +23,11 @@ export const SCRIPTS = {
       { say: "Повесьте картину", do: [["hang", { item: "picture", via: [0.5, 1.7, -4] }]] },
     ] },
     // Stairs to the upper floor, a great pane, and a chandelier that goes up and shines.
-    { sun: [-14, 16, 8, 6], room: { stairs: false }, end: { at: [0.2, -6.9] }, rounds: [
+    { sun: [-14, 16, 8, 6], room: { stairs: false, renew: ["rug", "coffee"] }, end: { at: [0.2, -6.9] }, rounds: [
       { say: "Уложите ступень", do: [["series", { what: "tread", on: [4.36, -4.5, W, 0.1], thick: 0, ry: E, size: [1.02, 0.05], thick2: 0.27, places: Array.from({ length: 14 }, (_, i) => [-(i + 0.5) * 0.236, 0.19 * (i + 1) - 0.03, 0]), back: null, done: 3, own: 2, fix: { by: "nail", at: [[0.02, 0]], out: 0.4, top: true, say: "Прибейте ступень" }, from: [0.06, -0.12, 0.42], view: { far: 1.2, eye: 1.6 }, stringers: true }]] },
       { say: "Вставьте стекло", do: [["pane", { on: [2.72, -4, N], size: [1.2, 1.5], at: [0, 1.22, 0.03], hex: 0x33393d }]] },
-      { say: "Поднимите люстру", do: [["hoist", { on: [-1.2, -7.4, 0, 0.1], what: "chandelier", at: [0, 2.05, 0], size: [0.9, 0.3], low: 1.2, reel: 0.42, span: 0.02, far: 1.35, rope: 0.52, glow: { power: 16, far: 9 } }]] },
+      { say: "Расстелите ковёр", do: [["unroll", { item: "rug", then: ["coffee"] }]] },
+      { say: "Поднимите люстру", do: [["hoist", { on: [-1.2, -7.4, 0, 0.1], what: "chandelier", at: [0, 2.05, 0], size: [0.9, 0.3], low: 1.2, late: true, reel: 0.42, span: 0.02, far: 1.35, rope: 0.52, glow: { power: 16, far: 9 } }]] },
     ] },
   ],
   // ---------- the workshop ----------
@@ -61,10 +62,11 @@ export const SCRIPTS = {
       { say: "Включите цех", do: [["lever", { on: [-7, -9.3, E], at: [0, 1.42], then: { lamps: [[-7.4, -6.2], [-5.5, -9.6]], sound: "hand-hum", look: [-6.6, 1.7, -6], stay: 1.4 } }]] },
     ] },
     // Stone for the forge, its fire, and four blows on the glowing iron.
-    { sun: [10, 12, -16, 5], end: { at: [-8.2, -5.4] }, rounds: [
+    { carve: [["smithy", null, [-0.4, 0.88, -0.14, 0.5, 1.02, 0.16]]], sun: [10, 12, -16, 5], end: { at: [-8.2, -5.4] }, rounds: [
       { do: [["series", { what: "stone", on: [-5.5, -9.58, 0, 0.1], thick: 0.02, grid: [5, 3, 0.38, 0.26], odd: true, at: [0, 0.14], thick2: 0.2, out: 0.06, d: 0.2, done: 6, own: 2, view: { eye: 1.35, far: 0.95 } }]] },
       { say: "Разожгите горн", do: [["kindle", { item: "smithy", at: [1.5, 1.02, -3.6], eye: 1.55, big: 1.3, power: 20, far2: 8 }]] },
       { say: "Куйте железо", do: [["anvil", { item: "smithy", at: [0, 0.892, 0.02] }]] },
+      { say: "Закалите железо", do: [["quench", { item: "smithy", from: [0.02, 0.905, 0.02], at: [1.15, 0.6, 0.35] }]] },
     ] },
   ],
   // ---------- the carpentry ----------
@@ -87,6 +89,7 @@ export const SCRIPTS = {
       { say: "Поднимите бревно", do: [["hoist", { on: [-13.2, 4.9, N, 0.1], what: "log", at: [0.1, 1.25, 0.2], size: [2, 0.52], low: 0.95, far: 1.6, rope: 0.34, into: { item: "sawmill", child: -2, to: [-1.2, 0.64, 0] } }]] },
       { say: "Наденьте пилу", do: [["fit", { what: "blade", item: "sawmill", at: [0.3, 1.3, 0.72], size: [0.6, 0.6], fix: { by: "bolt", at: [[0.3, 1.3, 0.76]], say: "Затяните гайку" }, view: { far: 0.95 } }]] },
       { say: "Включите пилораму", do: [["lever", { on: [-10, 3.1, W], at: [0, 1.42], then: { machine: "sawmill", beat: "handsaw", lamps: [[-13.2, 5]], look: [-13.8, 0.9, 5.9], stay: 2.4 } }]] },
+      { say: "Сложите доски", do: [["series", { what: "plank", on: [-12.9, 3.45, N], tilt: -90, size: [1.9, 0.24], thick2: 0.05, out: 0.03, d: 0.05, back: null, places: [[0, -0.26, 0], [0, 0, 0], [0, 0.26, 0], [0, -0.26, 0.054], [0, 0, 0.054], [0, 0.26, 0.054], [0, -0.26, 0.108], [0, 0, 0.108], [0, 0.26, 0.108], [0, -0.13, 0.162], [0, 0.13, 0.162]], done: 3, own: 2, hold: "top", from: [0.1, -0.2, 0.36], with: null, view: { eye: 1.4, far: 0.8, look: [0, 0.1] }, sec: 2.4 }]] },
     ] },
   ],
   // ---------- the smeltery ----------
@@ -112,6 +115,7 @@ export const SCRIPTS = {
       { say: "Закрепите кран", do: [["fit", { what: "bracket", item: "smeltery", at: [-1.5, 1.5, -0.98], size: [0.3, 0.3], from: [0.1, -0.3, 0.4], fix: { by: "bolt", at: [[-1.57, 1.57, -0.95], [-1.43, 1.43, -0.95]] }, view: { far: 0.8 } }]] },
       { say: "Разожгите печь", do: [["kindle", { item: "smeltery", at: [0, 0.34, -1.4], side: 1.15, far: 1.25, eye: 1.5, big: 1.7, power: 20, far2: 10, dim: 0.62 }]] },
       { say: "Пустите металл", do: [["lever", { on: [-10, -0.28, W], at: [0, 1.42], then: { machine: "smeltery", sound: "smelt", look: [-13.2, 0.7, -2.4], stay: 2.4 } }]] },
+      { say: "Выбейте слитки", do: [["eject", { item: "smeltery", size: [0.15, 0.06, 0.5], at: [[0.75, 0.38, 0.44], [0.45, 0.38, 0.44]], to: [[1.24, 0.06, 0.34, 0.12], [1.46, 0.06, 0.44, -0.14]] }]] },
     ] },
   ],
   // ---------- the store ----------
@@ -203,6 +207,7 @@ export const SCRIPTS = {
     { sun: [98, 24, 120, 7], end: { at: [9.9, -13.4] }, rounds: [
       { say: "Вставьте стекло", do: [["pane", { on: [8.2, -12.25, 0, 0], thick: 0.09, size: [1.05, 1.25], at: [0, 1.15, 0.03], hex: 0xe8ece4, view: { eye: 1.6 } }]] },
       { say: "Подключите трубу", do: [["fit", { what: "duct", on: [6.35, -14.6, E, 0], thick: 0.12, at: [0, 0.5, 0.12, 0, E], size: [0.16, 0.9], fix: { by: "bolt", at: [[-0.36, 0.5, 0.21], [0.36, 0.5, 0.21]] }, more: [[-0.92, 0.5, 0.12, 0, E], [0.92, 0.5, 0.12, 0, E]], view: { eye: 1.2, far: 0.8 } }]] },
+      { say: "Расставьте рассаду", do: [["series", { what: "seedling", on: [6.35, -14.3, E, 0], thick: 0.12, size: [0.17, 0.3], places: [[-0.62, 1.12, 0.16], [-0.38, 1.12, 0.16], [-0.14, 1.12, 0.16], [0.1, 1.12, 0.16], [0.34, 1.12, 0.16], [0.58, 1.12, 0.16]], sill: [0.97, 0.26], own: 2, sec: 1.8, view: { eye: 1.6, far: 0.85 } }]] },
       { say: "Включите свет", do: [["lever", { on: [6.35, -15.8, E, 0], thick: 0.12, at: [0, 1.35], then: { lamps: [[8.3, -15.4], [11.5, -15.4]], sound: "hand-hum", look: [9.8, 0.8, -15.2], stay: 1.6 } }]] },
     ] },
   ],
@@ -216,7 +221,7 @@ export const SCRIPTS = {
     ] },
     // A post of brick, bars of steel between them, a stone cap and a lamp.
     { sun: [-36, 18, -12, 6], room: { fell: [[-2.6, 20.4, 3.4]], clear: [[-5, 0.02, 17.6, -0.75, 3, 18.5]] }, end: { at: [-3.2, 20.2], face: [-2.6, 18, 1.7], hour: 0.9 }, rounds: [
-      { do: [["series", { what: "brick", on: [-2.8, 18, 0, 0], thick: 0.02, grid: [2, 19, 0.24, 0.1], odd: true, at: [0, 0.08], thick2: 0.44, out: 0, d: 0.44, done: 26, own: 2, back: null, view: { eye: 1.65, far: 0.85 }, wide: { eye: 1.8, far: 1.25, up: 0.3 } }]] },
+      { do: [["series", { what: "brick", on: [-2.8, 18, 0, 0], thick: 0.02, grid: [2, 19, 0.24, 0.1], odd: true, at: [0, 0.08], thick2: 0.44, out: 0, d: 0.44, done: 26, own: 3, back: null, view: { eye: 1.65, far: 0.85 }, wide: { eye: 1.8, far: 1.25, up: 0.3 } }]] },
       { say: "Вставьте прутья", do: [["series", { what: "bar", on: [-1.55, 18, 0, 0], thick: 0, size: [0.045, 1.5], places: Array.from({ length: 9 }, (_, i) => [-0.92 + i * 0.23, 1.0]), done: 2, own: 2, rails: true, view: { eye: 1.6, far: 0.95 } }]] },
       { say: "Поставьте фонарь", do: [["fit", { what: "streetlamp", look2: { cap: true }, on: [-2.8, 18, 0, 0], thick: 0, at: [0, 2.36, 0], size: [0.36, 0.5], hop: "up", from: [0.1, -0.2, 0.5], heavy: 0.9, sound: "hand-stone", glow: { power: 15, far: 9 }, view: { eye: 2.15, far: 1.05 } }]] },
     ] },
@@ -224,6 +229,7 @@ export const SCRIPTS = {
     { sun: [-38, 17, -14, 5], room: { fell: [[-2.6, 20.4, 3.4], [8, 20.4, 3.6], [4.6, 16.7, 1]], clear: [[-5, 0.02, 17.4, -0.82, 2.2, 18.6], [-0.7, 2.495, 17.8, -0.3, 2.8, 18.2]] }, end: { at: [-2.4, 20.4], face: [-1.3, 18, 1.6], hour: 0.9 }, rounds: [
       { do: [["series", { what: "stone", on: [-2.8, 18, 0, 0], thick: 0.1, grid: [6, 7, 0.44, 0.26], odd: true, at: [0, 0.14], thick2: 0.34, done: 20, own: 2, back: null, view: { eye: 1.6, far: 0.95 } }]] },
       { say: "Поставьте фонарь", do: [["fit", { what: "streetlamp", on: [-0.5, 18, 0, 0], thick: 0, at: [0, 2.7, 0], size: [0.3, 0.46], hop: "up", from: [0.1, -0.3, 0.5], glow: { power: 15, far: 9 }, view: { eye: 2.3, far: 1 } }]] },
+      { say: "Навесьте ворота", do: [["fit", { what: "gateleaf", look2: { steel: true }, on: [0.5, 18, 0, 0], thick: 0, at: [-0.37, 1.02, 0.02], size: [0.7, 1.94], from: [0.1, -0.04, 0.5], heavy: 1, sound: "hand-gate", fix: { by: "bolt", at: [[-0.6, 1.5, 0.08], [-0.6, 0.72, 0.08]], view: { eye: 1.6, far: 0.95 } }, more: [[0.37, 1.02, 0.02, 0, 0]], view: { eye: 1.65, far: 1.15 }, sec: 1.5 }]] },
       { say: "Поднимите флаг", do: [["flag", { on: [9.3, 17.7, 0, 1.2], high: 2.7, ground: 0 }]] },
     ] },
   ],
@@ -238,7 +244,7 @@ export const SCRIPTS = {
     ] },
     // Piece by piece the mast grows into the sky, the dish looks to the south, and somebody answers.
     { sun: [-64, 17, -44, 5], end: { at: [2.2, -5.6, 0], roof: true, face: [1.6, -7.5, 1.9], hour: 0.86 }, rounds: [
-      { say: "Поставьте секцию", do: [["series", { roof: [1.6, -7.5], what: "antenna", size: [0.44, 1.76], places: [[0, 0.58, 0], [0, 2.34, 0], [0, 3.81, 0]], back: null, done: 0, own: 1, fix: { by: "bolt", at: [[-0.13, -0.42], [0.13, -0.42]] }, from: [0.12, -0.02, 0.55], view: { eye: 1.5, far: 1.2 }, wide: { eye: 1.5, far: 1.9, up: 0.9 }, sec: 2.6 }]] },
+      { say: "Поставьте секцию", do: [["series", { roof: [1.6, -7.5], what: "antenna", size: [0.44, 1.76], places: [[0, 0.58, 0], [0, 2.34, 0], [0, 3.81, 0]], back: null, done: 0, own: 2, fix: { by: "bolt", at: [[-0.13, -0.42], [0.13, -0.42]] }, from: [0.12, -0.02, 0.55], view: { eye: 1.5, far: 1.2 }, wide: { eye: 1.5, far: 1.9, up: 0.9 }, sec: 2.6 }]] },
       { say: "Закрепите тарелку", do: [["fit", { roof: [1.6, -7.5], what: "dish", at: [0.34, 1.35, 0.2], size: [0.84, 0.8], deep: 0.3, sound: "hand-sheet", from: [0.1, -0.2, 0.4], fix: { by: "bolt", at: [[0.1, 1.2, 0.2]] }, view: { eye: 1.6, far: 1.1 } }]] },
       { say: "Протяните провод", do: [["cable", { roof: [1.6, -7.5], path: [[0.05, 0.9, 0.18], [0.12, 0.5, 0.2], [0.0, 0.1, 0.24], [0.45, 0.06, 0.3], [0.9, 0.1, 0.24]] }]] },
       { say: "Включите станцию", do: [["lever", { roof: [2.5, -7.5], at: [0, 0.55], then: { sound: "desk-beep", stay: 1.8, look: [1.7, 2, -7.5] } }]] },
