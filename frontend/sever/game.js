@@ -16,7 +16,7 @@ import { build, titleOf } from "./yard.js";
 import { glyph, MARKS, sign } from "./icons.js";
 import { ROADS, RUN, firstLock, isRun, left, lockOf, opensWith, leg, trip } from "./roads.js";
 import { BACK, FORGOT, NEWS, SIT, TIGHT, WHY, afoot, came, carried, depart, grounded, isBeyond, isFar, lack, lineOf, mount, needOf, oiled } from "./cycle.js";
-import { PAINTS, ROAR, TITLE as LOUD, chore, dents, done as mounted, fit, hang, mend as steelIt, paint, runs, shape, towed } from "./grom.js";
+import { PAINTS, ROAR, TITLE as LOUD, chore, dents, hang, mend as steelIt, paint, runs, shape, towed } from "./grom.js";
 import { LIE, next as nextPart, where as whereabouts } from "./wheels.js";
 import { createParts } from "./parts.js";
 import { PAUSE, bestGun, broke, calm, isGun, low, num, rateOf, salvage, shots, shotsOf, spareGun, sureOf, wanted } from "./guns.js";
@@ -2001,7 +2001,7 @@ const cars = createCars({
   puff: puffs.add,
   // His hand at the car in its room: he puts in what he has, or he sees what is still missing.
   // As long as it does not run he puts it together in its own picture, see rigview.js.
-  fix() { if (!runs(s)) return rigs.open("grom"); const { k } = chore(s); if (!k) return panel.open("craft", { tab: "carbay", recipe: "grom" }); garage(k === "mend" ? k : "fit:" + k); },
+  fix() { if (!runs(s)) return rigs.open("grom"); if (!chore(s).k) return panel.open("craft", { tab: "carbay", recipe: "grom" }); garage("mend"); },
   // He sits in it and wants to go.
   drive() { if (s.wave) return say("Сначала отбейте атаку"); halt(); const to = goalZone(); panel.open("map", { place: s.zone ? 0 : isFar(to) ? to : Math.max(1, ZONES.findIndex((z, i) => isFar(i) && !lockOf(s, i))) }); },
   // Everybody can see how far the horn reaches, and who has heard it.
@@ -2029,28 +2029,18 @@ function roars() {
 }
 // What he has put in can be seen on the one in the yard as well, and on its pictures.
 function redress() { repose(); cars.dress(); }
-// Something is done to «Гром»: "fit:v8", "kit:rack", "paint:2", "mend". First it is written down, then it can be seen, see
-// fitting.js. When the last part is in it, it runs.
+// Something is done to «Гром»: "kit:rack", "paint:2", "mend". First it is written down, then it can be seen, see fitting.js. How
+// its parts get into it: rigview.js.
 function garage(what) {
-  const [cmd, k] = what.split(":"), was = runs(s), ok = cmd === "fit" ? fit(s, k) : cmd === "kit" ? hang(s, k) : cmd === "paint" ? paint(s, +k) : steelIt(s);
+  const [cmd, k] = what.split(":"), ok = cmd === "kit" ? hang(s, k) : cmd === "paint" ? paint(s, +k) : steelIt(s);
   if (!ok) return void play("full");
   repose();
   arrange(s);
-  const first = !was && runs(s), n = mounted(s);
-  // Should that be a new level, its title is gone before the one of the car.
-  if (cmd !== "mend") gainXp(first ? 155 : cmd === "paint" ? 10 : 35);
+  if (cmd !== "mend") gainXp(cmd === "paint" ? 10 : 35);
   changed();
-  cars.work(cmd === "paint" || cmd === "mend" ? cmd : k, () => {
+  cars.work(cmd === "kit" ? k : cmd, () => {
     repose();
-    if (first) return cars.alive(() => {
-      play("chapter");
-      banner(FOLK.mechanic.name + ": «" + ROAR + "»", LOUD[0]);
-      const he = resident("mechanic");
-      if (he) bubble.say(he, ROAR, 2.6);
-      later.push({ t: TITLE + 0.4, then: () => { speak("Вот теперь поедем."); toward("grom"); } });
-      changed();
-    });
-    float(cars.grom || s, cmd === "fit" ? n + " из 6" : cmd === "mend" ? "«Гром»: " + s.grom.hp + " из 100" : "Готово", "good");
+    float(cars.grom || s, cmd === "mend" ? "«Гром»: " + s.grom.hp + " из 100" : "Готово", "good");
   });
 }
 const helpers = {

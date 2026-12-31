@@ -89,7 +89,7 @@ describe('Sever map: what it says', () => {
     expect(c.way).toBe('300 мпешком, около 50 с. В тумане кто-то бродит')
     expect(c.text).toContain('Очистите дорогу, и откроется: Ржавый карьер, Грузовое депо (нужен велосипед), Дубовый лес (нужен велосипед).')
     // The rarest thing first.
-    expect([...c.e.querySelectorAll('.marks i')].map((e) => e.getAttribute('aria-label')).slice(0, 2)).toEqual(['Части велосипеда, очень редко', 'Берёзы'])
+    expect([...c.e.querySelectorAll('.marks i')].map((e) => e.getAttribute('aria-label')).slice(0, 2)).toEqual(['Части велосипеда, на старых велосипедах', 'Берёзы'])
   })
 
   it('names the road that has to be free first, and what is still on it', () => {

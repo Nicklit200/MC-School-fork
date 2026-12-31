@@ -832,12 +832,11 @@ export function createCars(g) {
     get list() { return list; }, get sat() { return sat; }, get grip() { return grip; }, get dock() { return dock; }, get zoom() { return zoom; },
     // Does the car take the blows for him, also while they drag him out? And are his hands full?
     get hides() { return sat?.way === "sit" || !!sat?.by; }, get busy() { return !!sat || !!grip || !!dock || fitting.on; },
-    // Something is mounted on «Гром», painted or mended, see fitting.js. alive: it runs for the first time, then what is told.
+    // Something is hung on «Гром», it is painted or mended, see fitting.js.
     work(k, then) { const c = list.find((q) => q.kind === "grom"); if (c) fitting.begin(c, k, then); else then?.(); },
     // After he has put something in: it looks like that out here as well. wake: from now on it runs.
     dress() { const c = his(); if (c) swap(c, car(shape(s))); },
     wake(then) { const c = his(); if (c) { c.is = nature(c, s.zone, true); c.glow = 5; } then?.(); },
-    alive(then) { const c = list.find((q) => q.kind === "grom"); if (c) { c.is = nature(c, s.zone, true); fitting.start(c, then); } else then?.(); },
     // It looks another way than when the yard was laid out.
     get grom() { return list.find((q) => q.kind === "grom") || null; },
     get line() { return fitting.word ? fitting.word : sat?.body ? (sat.hits ? "Вас сейчас вытащат!" : "") : dock ? (dock.done ? "" : "Сам пошёл") : !sat ? (grip ? (grip.stuck > 0.25 ? "Дальше не едет" + (grip.by?.name ? ": " + grip.by.name : "") : "Толкаю") : "") : sat.way !== "sit" ? "" : sat.hits ? "Вас сейчас вытащат!" : g.known() ? "Вас заметили" : "Вас не видно"; },

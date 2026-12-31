@@ -1,6 +1,6 @@
 // What the window of the garage shows besides its recipes: the bigger box of the bicycle, the motorcycle with its five parts
 // and where each of them is found, and «Гром», see gromview.js. And the page of the old airfield.
-import { BUILDS, ITEMS, TRUNK } from "./data.js";
+import { BUILDS, FROM, ITEMS, TRUNK } from "./data.js";
 import { built } from "./inventory.js";
 import { glyph } from "./icons.js";
 import { airway, canTrunk, hasTrunk, trunkNo } from "./bay.js";
@@ -34,7 +34,7 @@ export function plan(s, recipe, { art, btn, mats, answer = "", part, pin }) {
 export function kit(s, k, { art, btn, part, pin }) {
   const { name, note, cells } = BUILDS[k], done = rig.whole(s, k), all = rig.list(k), next = done ? null : all.includes(part) ? part : rig.missing(s, k)[0]?.[0] || rig.ready(s, k)[0];
   const tile = (p) => { const n = rig.on(s, k, p), need = rig.needs(k)[p], own = rig.have(s, k, p), ok = n >= need; return '<button data-op="part:' + p + '" class="' + (ok ? "in" : own + n < need ? "short" : "") + (p === next ? " next" : "") + '" aria-label="' + ITEMS[p].name + ": " + (n + own) + " из " + need + '">' + art(p) + "<b>" + (ok ? glyph("check") : n + own + " / " + need) + "</b></button>"; };
-  const where = next && (rig.on(s, k, next) >= rig.needs(k)[next] ? "уже стоит" : rig.have(s, k, next) + rig.on(s, k, next) >= rig.needs(k)[next] ? "лежит дома" : rig.whence(k, next).split(": ")[1]);
+  const where = next && (rig.on(s, k, next) >= rig.needs(k)[next] ? "уже стоит" : rig.have(s, k, next) + rig.on(s, k, next) >= rig.needs(k)[next] ? "лежит дома" : FROM[next] || rig.whence(k, next).split(": ")[1]);
   return '<section class="plan make moto rig"><div class="blue">' + art(k) + "<h2>" + name + "</h2><small>" + (done ? "мест: " + cells : "на месте: " + rig.progress(s, k)) + "</small>" + (done ? "" : pin(k)) + "</div>" + (done ? "<p>" + note + "</p>" : '<div class="tiles">' + all.map(tile).join("") + '</div><p class="where"><b>' + ITEMS[next].name + ":</b> " + where + "</p>") +
     "<footer>" + btn("rig:" + k, done ? "Уже собран" : "Собирать", "gold wide", done || !rig.opens(s, k)) + "</footer></section>";
 }

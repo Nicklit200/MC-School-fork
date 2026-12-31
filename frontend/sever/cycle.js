@@ -256,7 +256,7 @@ export function errand(s) {
   const line = "ride", title = "Велосипед";
   return lack(s)[0] === FRAME ? { line, title, id: FRAME, text: "Найти раму велосипеда", goal: "own:" + FRAME } : { line, title, id: "bike", text: "Собрать велосипед", p: done(s, "bike"), n: all("bike"), goal: "build:bike" };
 }
-export const NEWS = "В депо, на ферму, в больницу и городок теперь ездят на велосипеде. Его части изредка попадаются в бору и карьере.", BACK = "Вы снова дома, добыча на складе.", TIGHT = "Вы снова дома. Склад полон: что не поместилось, осталось в рюкзаке.";
+export const NEWS = "В депо, на ферму, в больницу и городок теперь ездят на велосипеде. Его части снимают со старых велосипедов в бору и карьере.", BACK = "Вы снова дома, добыча на складе.", TIGHT = "Вы снова дома. Склад полон: что не поместилось, осталось в рюкзаке.";
 
 // ---------- older games ----------
 const spotted = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite) && Math.max(Math.abs(v[0]), Math.abs(v[1])) < 90;

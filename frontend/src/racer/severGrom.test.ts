@@ -347,15 +347,27 @@ describe('«Гром» in the game', () => {
     empty()
   }, 60000)
 
-  it('is repaired by the hand button, part by part, and every part changes how it looks', () => {
+  it('is put together in its own picture, part by part, and every part changes how it looks', () => {
+    // The hand at the car opens the picture, and his thumb puts in what he taps, see rigview.js.
+    const $ = (q: string) => document.querySelector(q) as HTMLElement, look = (seconds: number) => { for (let t = 0; t < seconds && g.rigs.on; t += DT) g.rigs.now.step(DT) }
+    const tap = (k: string) => { $('#rig').dispatchEvent(new Event('pointerdown', { bubbles: true })); $('#rig [data-p="' + k + '"]').click() }, put = (k: string) => { tap(k); look(0.8); g.rigs.now.thumb(); look(1.6) }
     before()
-    expect([g.nearest()?.what, plain(g.nearest()?.label)]).toEqual(['fix', 'Чего не хватает «Грому»'])
+    expect([g.nearest()?.what, plain(g.nearest()?.label), g.nearest()?.sub]).toEqual(['fix', 'Собирать «Гром»', '0 из 6'])
     g.use()
-    // With nothing at home it is the window that helps: six parts, and where the first one lies.
-    expect([g.panel.mode, text('.plan h2'), text('.plan small'), text('.plan .where'), op('grom:fit:bigwheel').disabled]).toEqual(['craft', '«Гром»', '0 из 6 деталей на месте', 'Широкое колесо: ' + FROM.bigwheel, true])
+    // With nothing at home the picture says where each of the six lies.
+    expect([g.rigs.on, text('#rig header'), document.querySelectorAll('#rig nav button').length]).toEqual([true, '«Гром»0 из 6', 6])
+    tap('bigwheel')
+    expect([g.rigs.now.told, s.grom.on]).toEqual(['Колёса: Глубокий рудник', {}])
+    $('#rig .shut').click()
+    // The window about it says the same in more words, and its button leads to the picture.
+    g.panel.open('craft', { tab: 'carbay', recipe: 'grom' })
+    expect([text('.plan h2'), text('.plan small'), text('.plan .where')]).toEqual(['«Гром»', '0 из 6 деталей на месте', 'Широкое колесо: ' + FROM.bigwheel])
     op('grom:see:v8').click()
     expect(text('.plan .where')).toMatch(/^Двигатель «Грома»: /)
-    g.panel.close(true)
+    op('rig:grom').click()
+    expect(g.rigs.on).toBe(true)
+    g.rigs.close()
+    if (g.panel.mode) g.panel.close(true)
     // Through the wall of its room nobody works on it.
     const q = g.cars.grom
     Object.assign(s, { x: q.x, z: WINGS.garage[1] - 0.4 }); run(0.1)
@@ -364,26 +376,33 @@ describe('«Гром» in the game', () => {
     for (const [i, k] of ['radiator', 'bigwheel', 'battery', 'gearbox', 'pump'].entries()) {
       inv.give(s, k, (grom.NEED as any)[k])
       g.changed(); before()
-      expect([k, g.nearest()?.what, /^Поставить /.test(g.nearest()?.label)]).toEqual([k, 'fix', true])
+      expect([k, g.nearest()?.what, g.nearest()?.sub]).toEqual([k, 'fix', i + ' из 6'])
       g.use()
+      tap(k)
       // Written down at once, whatever happens to the picture.
-      expect([grom.isOn(s, k), own(k), grom.done(s), g.cars.busy]).toEqual([true, 0, i + 1, true])
-      run(4)
-      expect(g.cars.busy).toBe(false)
+      expect([grom.isOn(s, k), own(k), grom.done(s)]).toEqual([true, 0, i + 1])
+      look(0.8); g.rigs.now.thumb(); look(1.6)
+      $('#rig .shut').click()
+      expect(g.rigs.on).toBe(false)
       looks.add(g.cars.grom.model)
     }
     expect(looks.size).toBe(6)
     // The engine waits for its drawing, and he is told where that lies.
     inv.give(s, 'v8', 1); g.changed(); before()
-    expect(plain(g.nearest()?.label)).toBe('Чего не хватает «Грому»')
+    g.use()
+    tap('v8')
+    expect([g.rigs.now.told, grom.isOn(s, 'v8')]).toEqual(['Нужна схема двигателя из бункера', false])
+    g.rigs.close()
     g.panel.open('craft', { tab: 'carbay', recipe: 'grom' })
-    expect([text('.plan .where'), op('grom:fit:v8').disabled]).toEqual([expect.stringMatching(/часть 1 из 3.*бункер/), true])
+    expect(text('.plan .where')).toMatch(/часть 1 из 3.*бункер/)
     g.panel.close(true)
     inv.give(s, 'plan', 1); g.changed(); before()
     g.use()
-    run(3.4)
+    put('v8')
     expect([grom.runs(s), s.truck.length, s.grom.plans]).toEqual([true, 60, [1]])
-    run(3)
+    look(8)
+    expect(g.rigs.on).toBe(false)
+    run(1)
     expect([text('#banner b') || text('#banner'), s.grom.hp]).toEqual([expect.stringMatching(/Гром на ходу/), 100])
     run(8)
   }, 60000)

@@ -15,7 +15,7 @@ import { button, idOf } from "./pins.js";
 import "./rigicons.js";
 import "./rigsound.js";
 
-const P = Math.PI, { sin, cos, max, min, abs, hypot, exp, atan2, sign } = Math, FOV = 30, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+const P = Math.PI, { sin, cos, max, min, abs, hypot, exp } = Math, FOV = 30, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const soft = (u) => u * u * (3 - 2 * u), out = (u) => 1 - (1 - u) ** 3, hard = (u) => u * u, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), near = (a, b) => { let d = (b - a) % (2 * P); if (d > P) d -= 2 * P; if (d < -P) d += 2 * P; return d; };
 // How far he can tip it: a little from below, and well from above. How long his thumb pushes or holds, and when it goes in by itself.
 const LOW = -0.06, HIGH = 0.72, PUSH = 58, HOLD = 0.85, ALONE = 3.4;
@@ -34,7 +34,7 @@ export function createRig(g) {
   }
 
   function show(k) {
-    const start = performance.now(), { R } = g, kit = typeof MODELS[k] === "function" ? MODELS[k](g) : MODELS[k], scene = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 2, 0.05, 60), junk = [], hall = room({ style: g.garage() ? "garage" : "shed", ...kit.room }), many = list(k);
+    const start = performance.now(), { R } = g, kit = typeof MODELS[k] === "function" ? MODELS[k](g) : MODELS[k], scene = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 2, 0.05, 60), hall = room({ style: g.garage() ? "garage" : "shed", ...kit.room }), many = list(k);
     let clock = 0, W = 0, H = 0, size = "", over = false, phase = "work", told = 0, left = 0;
 
     // ---------- light ----------
@@ -315,7 +315,7 @@ export function createRig(g) {
         if (turn.how === "push" && j?.way === "hand") { j.down = true; j.alone = 0; j.u = clamp((Y * last.way[1] - 6) / PUSH, 0, 1); return; }
         if (turn.how !== "turn") return;
         // The stage follows his finger, and keeps some of its run when he lets go.
-        if (!to || to.at === null || hold < 1e8) { to = null; if (eye.f > 0.02 || eye.zoom > 1.02) to = null; }
+        if (!to || to.at === null || hold < 1e8) to = null;
         const a = (dx / W) * 6.4, c = (dy / H) * 1.5;
         eye.yaw += a; eye.pitch = clamp(eye.pitch + c, LOW, HIGH);
         eye.w = clamp(eye.w * 0.5 + (a / dt) * 0.5, -9, 9); eye.p = clamp(eye.p * 0.5 + (c / dt) * 0.5, -2, 2);
@@ -372,7 +372,6 @@ export function createRig(g) {
       for (const q of pieces) { q.g.traverse((m) => { if (m.isMesh && !m.userData.lent) m.geometry.dispose(); if (m.isInstancedMesh) m.dispose(); }); }
       base.traverse((m) => m.isMesh && m.geometry.dispose());
       hall.dispose(); dust.dispose(); glow.dispose(); kit.dispose?.();
-      for (const j of junk) j.dispose();
       sun.dispose(); for (const l of lamps) l.dispose();
       LAMP.value = 1;
       el.remove();
@@ -411,4 +410,3 @@ export function createRig(g) {
     close() { on?.shut(); },
   };
 }
-export { sign, atan2 };

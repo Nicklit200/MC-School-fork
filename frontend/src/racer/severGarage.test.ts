@@ -228,12 +228,13 @@ describe('Sever garage in the game', () => {
     s.chest = s.chest.filter((o: any) => !['frame', 'tyre', 'block'].includes(o.k))
     op('recipe:moto').click()
     expect(text('.plan .where')).toBe('Рама мотоцикла: Дубовый лес, разбитый мотоцикл')
-    expect(document.querySelectorAll('.moto .tiles button').length).toBe(5)
+    expect(document.querySelectorAll('.moto .tiles button').length).toBe(8)
     op('part:tyre').click()
     expect(text('.plan .where')).toBe('Мотоколесо: Дубовый лес')
     op('part:battery').click()
     expect(text('.plan .where')).toBe('Аккумулятор: уже на складе')
-    expect([text('.plan .warn'), op('make').disabled]).toEqual([undefined, true])
+    // He puts it together in its own picture, part by part, so nothing here has to be complete.
+    expect([text('.plan .warn'), op('make'), op('rig:moto').disabled]).toEqual([undefined, null, false])
     op('recipe:grom').click()
     // The car: what it takes, and where each of it will be found.
     expect([text('.plan h2'), document.querySelectorAll('.plan .tiles button').length, text('.plan .where'), text('.plan .warn')]).toEqual(['«Гром»', 6, 'Широкое колесо: лежит дома', 'Сначала постройте гараж с воротами.'])
