@@ -194,7 +194,13 @@ const metal = [
 ];
 const nuts = [[-0.094, ...REAR.slice(1), -1], [-0.09, ...FORE.slice(1), -1], [0.03, 0.878, -0.262, 1], [0.094, ...REAR.slice(1), 1], [0.09, ...FORE.slice(1), 1]];
 // Around the tubes of the frame first, and around the grips as soon as there is a handlebar, see AFTER in rig.js.
-const grip = (s) => [[s * 0.268, 1.1335, 0.246], [s * 0.306, 1.1205, 0.174], 0.0205], tapes = [[mix(PEDAL, [0, 0.8, 0.49], 0.42), mix(PEDAL, [0, 0.8, 0.49], 0.6), 0.0245], [mix(PEDAL, SEAT, 0.6), mix(PEDAL, SEAT, 0.76), 0.0215], [[0, 0.8835, 0.06], [0, 0.889, 0.17], 0.021], grip(-1), grip(1)];
+const grip = (s) => [[s * 0.268, 1.1335, 0.246], [s * 0.306, 1.1205, 0.174], 0.0205], strut = (s) => { const a = [s * 0.044, 0.77, -0.285], c = [s * 0.062, 0.56, -0.478]; return [mix(a, c, 0.3), mix(a, c, 0.62), 0.0112]; };
+const LOWER = [0, 0.8, 0.49], UPPER = [mix(PEDAL, SEAT, 0.95), [0, 0.895, 0.451]];
+// Where the tape goes and from where one sees it best: eight times around the worn tubes, then around both grips.
+const tapes = [
+  [mix(PEDAL, LOWER, 0.42), mix(PEDAL, LOWER, 0.6), 0.0245, 72], [mix(PEDAL, SEAT, 0.6), mix(PEDAL, SEAT, 0.76), 0.0215, 96], [mix(...UPPER, 0.4), mix(...UPPER, 0.56), 0.0215, 66], [mix(PEDAL, LOWER, 0.74), mix(PEDAL, LOWER, 0.87), 0.0245, 68],
+  [mix(PEDAL, SEAT, 0.26), mix(PEDAL, SEAT, 0.42), 0.0215, 94], [mix(...UPPER, 0.72), mix(...UPPER, 0.86), 0.0215, 60], [...strut(-1), 108], [...strut(1), -108], [...grip(-1), 52], [...grip(1), -52],
+];
 
 // ---------- the pieces ----------
 // k: which thing, at: what it turns around, and where one looks at it, see: [how far the stand is turned, how high one looks down,
@@ -214,7 +220,7 @@ export const BIKE = {
     { k: "pedals", at: PEDAL, see: [side(76), 0.1, 1.7], from: [-0.3, 0, 0], how: "hold", sound: "pedal", crank: true, halves: [(b) => crank(b, -1), (b) => crank(b, 1)] },
     { k: "carrier", at: [0, 0.9, -0.71], see: [side(128), 0.3, 1.25], from: [0, 0.5, -0.1], how: "push", way: [0, 1], sound: "wood", draw: carrier },
     ...nuts.map(([x, y, z, s], i) => ({ k: "bolts", at: [x, y, z], see: [side([80, 74, -72, -80, -76][i]), 0.12, 2.1], from: [s * 0.24, 0, 0], sound: "nut", nut: s, small: true, local: true, draw: (b) => b.nut([0, 0, 0], s) })),
-    ...tapes.map(([a, c, r], i) => ({ k: "tape", at: mix(a, c, 0.5), see: [side([72, 96, 66, 52, -52][i]), i > 2 ? 0.34 : 0.14, 1.9], from: [0, 0.2, 0.1], sound: "tape", wind: true, small: true, local: true, draw: (b) => b.wound(a.map((v, j) => v - mix(a, c, 0.5)[j]), c.map((v, j) => v - mix(a, c, 0.5)[j]), r) })),
+    ...tapes.map(([a, c, r, from], i) => ({ k: "tape", at: mix(a, c, 0.5), see: [side(from), i > 7 ? 0.34 : 0.14, 1.9], from: [0, 0.2, 0.1], sound: "tape", wind: true, small: true, local: true, draw: (b) => b.wound(a.map((v, j) => v - mix(a, c, 0.5)[j]), c.map((v, j) => v - mix(a, c, 0.5)[j]), r) })),
     ...metal.map((draw, i) => ({ k: "ingot", at: [[0, 0.72, -0.72], [0, 0.72, 0.66], [RINGS.x, 0.47, -0.33], [0.12, 0.26, -0.18], [0, 0.98, 0.53]][i], see: [side([108, 60, 90, -72, 26][i]), [0.2, 0.18, 0.08, 0.1, 0.12][i], [1.3, 1.3, 1.6, 1.7, 2][i]], from: [[0, 0.3, -0.16], [0, 0.3, 0.16], [-0.3, 0, 0], [0.24, -0.1, 0], [0, 0.06, 0.34]][i], sound: "iron", lamp: i === 4, draw, whole: true })),
   ],
 };

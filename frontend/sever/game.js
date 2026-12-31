@@ -415,8 +415,9 @@ function quests() {
     const { title, part } = CHAPTERS[next.chapter], no = CHAPTERS.slice(0, next.chapter + 1).filter((c) => c.part).length;
     play("chapter");
     banner(part ? "Часть " + ["первая", "вторая", "третья"][no - 1] + ": " + part : "Глава " + (next.chapter + 1), title);
-    // He has built it all alone: what that was. The card about his bicycle has the first word, see parts.js.
-    if (next.tasks[0].key === "craft:crowbar") setTimeout(() => { if (!panel.mode) panel.brought(alone(s), false, [], [], "Сделано своими руками", ""); }, 12200);
+    // He has built it all alone: what that was. The card about his bicycle has the first word, see parts.js. If he rides off on it at
+    // once, he reads it when he is at home again.
+    if (next.tasks[0].key === "craft:crowbar") setTimeout(function tell() { if (panel.mode || runner || s.zone || s.riding || document.querySelector(".brought:not(.gone)")) return void setTimeout(tell, 2500); panel.brought(alone(s), false, [], [], "Сделано своими руками", ""); }, 12200);
   }
   // What he says is a plan: nothing to plan when it is done already.
   if (next?.say && next.tasks.some((task) => progress(s, task) < task.n)) setTimeout(() => speak(next.say), 900);
@@ -2781,7 +2782,7 @@ function smash(b) {
 }
 
 // What the campaign asks for, translated into a place on the map or a button.
-const HOME = ["truck", "house", "chest", "fire", "radio", "siren", "furnace", "fort", "field"], CRATES = ["crate:1", "crate:2", "crate:3", "crate:9", "crate:10", "crate:11"], SOURCE = { log: ["stick", "tree"], birchlog: ["birch:1", "birch:9"], oaklog: ["oak:9", "oak:11", "oak:4"], maplelog: ["maple:11", "maple:5"], stone: ["pebble", "rock"], iron: ["ore:2", "ore:10"], copper: ["copper:2"], coal: ["coal:2", "coal:10"], potato: ["tuber:4"], cabbage: ["kale:4"], corn: ["maize:4"], gourd: ["patch:4"], powder: ["crate:2", "crate:3"], fiber: ["grass"], hide: ["deer:1", "deer:9"], meat: ["deer:1", "deer:9"], nails: CRATES, tape: CRATES, bolts: CRATES, chip: ["cache:3"], lead: ["lead:10"], titan: ["titan:10"], sulfur: ["sulfur:10"], plastic: ["crate:3", "crate:2", "crate:10"], berry: ["bush"], motor: ["find:4"], battery: ["crate:3", "find:5", "find:6"], kevlar: ["find:5"] };
+const HOME = ["truck", "house", "chest", "fire", "radio", "siren", "furnace", "fort", "field"], CRATES = ["crate:1", "crate:2", "crate:3", "crate:9", "crate:10", "crate:11"], SOURCE = { log: ["stick", "tree"], birchlog: ["birch:1", "birch:9"], oaklog: ["oak:9", "oak:11", "oak:4"], maplelog: ["maple:11", "maple:5"], stone: ["pebble", "rock"], iron: ["ore:2", "ore:10", "ore:1"], copper: ["copper:2"], coal: ["coal:2", "coal:10"], potato: ["tuber:4"], cabbage: ["kale:4"], corn: ["maize:4"], gourd: ["patch:4"], powder: ["crate:2", "crate:3"], fiber: ["grass"], hide: ["deer:1", "deer:9"], meat: ["deer:1", "deer:9"], nails: CRATES, tape: CRATES, bolts: CRATES, chip: ["cache:3"], lead: ["lead:10"], titan: ["titan:10"], sulfur: ["sulfur:10"], plastic: ["crate:3", "crate:2", "crate:10"], berry: ["bush"], motor: ["find:4"], battery: ["crate:3", "find:5", "find:6"], kevlar: ["find:5"] };
 // The rare parts of the bicycle are on the old bicycles he can walk to. In a box there is one only now and then.
 SOURCE.wheel = SOURCE.chain = SOURCE.bikebar = SOURCE.bikeseat = ["wreck:1", "wreck:2"];
 SOURCE.bikeframe = ["wreck:1"];
@@ -2886,9 +2887,19 @@ function toRig(k) {
   // Out there only a rare thing in his backpack sends him home.
   if (s.zone ? can.some((p) => rare.includes(p) && s.bag.some((o) => o?.k === p)) : can.length) return s.zone ? { zone: 0, tip: "Есть деталь, несите её домой" } : { at: world.objects.find((o) => o.t === "rig" && o.k === k), tip: rig.label(s, k) + (rig.done(s, k) ? ": " + rig.progress(s, k) : "") };
   const p = (k === "moto" && nextPart(s)) || miss.find((q) => rare.includes(q));
+  const lead = (w) => { const to = w.src === undefined ? w : spot(...w.src.split(":")); return { ...to, tip: to.tip || (to.at?.t === "wreck" ? (to.at.fill.frame ? "Рама рядом, в траве" : "Рядом старый велосипед, обыщите его") : ITEMS[w.k] ? rig.whence(k, w.k) : "") }; };
+  const small = rig.missing(s, k).filter(([q]) => !rare.includes(q)), way = ([q, n]) => (RECIPES[q] ? want(q, false, Math.ceil(n / (RECIPES[q].n || 1))) : { src: sourceOf(q), k: q });
+  // At home first whatever can be made of what lies there: iron in the furnace, boards, the pedals, the carrier. Or he would go out
+  // for the rare parts again and again and have nothing to put them together with.
+  if (!s.zone) for (const v of small) if (RECIPES[v[0]]) { const w = way(v); if (w.at || w.button) return lead(w); }
   if (LIE[p]) return toPart(p);
-  const w = p ? { src: sourceOf(p), k: p } : want(k, true), to = w.src === undefined ? w : spot(...w.src.split(":"));
-  return { ...to, tip: to.tip || (to.at?.t === "wreck" ? (to.at.fill.frame ? "Рама рядом, в траве" : "Рядом старый велосипед, обыщите его") : ITEMS[w.k] ? rig.whence(k, w.k) : "") };
+  if (!p) return lead(want(k, true));
+  // Iron comes from the quarry, and old bicycles lie there as well: as long as he lacks the iron one way is good for both.
+  const dig = !s.zone && !firstLock(s, 2) && SOURCE[p]?.includes("wreck:2") && small.some((v) => way(v).src?.endsWith(":2"));
+  const first = lead({ src: dig ? "wreck:2" : sourceOf(p), k: p });
+  // Out there, when nothing rare is left: what else this place has for it.
+  if (s.zone && !first.at) for (const v of small) { const w = way(v), to = w.src === undefined ? null : lead(w); if (to?.at) return to; }
+  return first;
 }
 // With nothing to shoot: first the home made gun, or what is still missing for it. Nothing as long as he has a gun.
 function unarmed() {
@@ -3114,7 +3125,7 @@ function hud() {
   const boards = (o) => o?.t === "door" || o?.kind?.boards;
   const toil = { pry: boards(job?.o) ? "Отрываю доски" : "Вскрываю ломом", grind: "Пилю решётку", dial: "Вскрываю сейф", rummage: "Обыскиваю" }[!job?.bite && job?.sound] || (job?.o.who && WORDS[job.o.t][job.bite ? "saw" : "busy"].replace("...", "")), opens = { bar: boards(near) ? "Оторвать доски ломом" : "Вскрыть ломом", saw: "Распилить решётку", safe: "Вскрыть сейф", ...circuit.says };
   const label = cars.line ? cars.line : job ? job.word || toil || (job.rest ? "Отдыхаю" : "") : !near ? "" : near.deed ? circuit.label(near) : knocks.owns(near) ? knocks.label(near) : near.t === "saddle" || near.t === "rig" ? near.label : near.t === "pouch" ? "Осмотреть: " + near.name.toLowerCase() : near.t === "car" ? near.label + (bar ? ": " + bar.replace(/^[^:]*: /, "") : shut ? ": " + opens[shut].toLowerCase() : "") : near.piece ? LIE[near.piece].take : near.t === "patrol" ? patrol.label : said(s, near) ? said(s, near) : near.hole ? "Стена сломана: собрать" : near.ruin ? titleOf(near) + ": собрать заново" : near.t === "door" ? bar || opens[shut] : near.t === "find" ? (shut ? near.name + ": " + (bar ? bar.replace(/^[^:]*: /, "") : opens[shut].toLowerCase()) : (near.seen ? "Взять вещи: " : "Обыскать: ") + near.name.toLowerCase()) : near.t === "corpse" ? (near.empty ? "" : "Обыскать: " + near.name) : near.node ? (needs ? near.node.name + (near.node.tool === "axe" ? ": нужен топор" : ": нужна кирка") : near.node.name) : near.store === "chest" ? shelfLine() : near.who ? WORDS[near.t].enter : near.store ? near.name : { print: "Забрать часть схемы", friend: "Поговорить: " + near.name, mate: "Поднять: " + near.name, fire: "Костёр" + (pit.most(s) ? ": пожарить мясо" : count(s, "meat") ? ": нужны дрова" : ""), well: "Напиться из колодца", sofa: "Отдохнуть на диване", board: "Доска с планами дома", siren: "Сирена: позвать Орду", pot: town.said(), ...(near.t === "field" || near.t === "coop" ? { [near.t]: plots.said(near) } : {}),  radio: "Радиостанция" }[near.t] || panel.station(near.t) || (isFort(near.built) ? BUILDS[near.t].name + ": " + Math.ceil(near.built.hp) + " из " + fortHp(near.built, s) : "") || { crate: "Старый ящик", cache: "Красный ящик" }[near.t] || "";
-  $("tip").textContent = label || (job ? "" : said(s, near) || (near?.t === "mine" ? mineLine(s) : near?.t === "wreck" ? "Обыскать велосипед" : ""));
+  $("tip").textContent = label || (job ? "" : said(s, near) || (near?.t === "mine" ? mineLine(s) : near?.t === "wreck" ? (near.fill?.frame ? "Забрать раму" : "Обыскать велосипед") : ""));
   // The second thing his hand can do there, in small letters.
   if ((near?.t === "car" || near?.t === "saddle" || near?.t === "rig") && near.sub && !job && !cars.line) $("tip").dataset.sub = near.sub; else delete $("tip").dataset.sub;
   if (!job && (near?.sill || near?.leads) && asks(near)) $("tip").textContent = asks(near);

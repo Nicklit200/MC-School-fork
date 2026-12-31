@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import com.mcschool.flashcard.auth.LoginThrottle;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -44,6 +45,11 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleInvalidInvitation(InvalidInvitationException ex,
                                                                     HttpServletRequest request) {
         return error(HttpStatus.BAD_REQUEST, "INVALID_INVITATION", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(LoginThrottle.TooManyAttempts.class)
+    public ResponseEntity<ApiErrorResponse> handleTooManyAttempts(HttpServletRequest request) {
+        return error(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_ATTEMPTS", "Too many failed sign-ins, try again in 15 minutes", request);
     }
 
     @ExceptionHandler(BadCredentialsException.class)

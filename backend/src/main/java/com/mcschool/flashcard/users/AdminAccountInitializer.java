@@ -51,6 +51,6 @@ public class AdminAccountInitializer implements ApplicationRunner {
         User admin = User.bootstrapAdmin(adminName, adminEmail.trim().toLowerCase(),
                 passwordEncoder.encode(adminPassword));
         userRepository.save(admin);
-        log.info("Created initial admin account for {}", admin.getEmail());
+        log.info("Created initial admin account");
     }
 }

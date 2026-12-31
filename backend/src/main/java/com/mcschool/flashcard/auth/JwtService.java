@@ -11,7 +11,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import javax.crypto.SecretKey;
@@ -37,10 +36,10 @@ public class JwtService {
      * public (in the repo), so tokens signed with it are forgeable — it must never
      * be used in a real deployment.
      */
-    static final String KNOWN_INSECURE_SECRET = "local-dev-only-jwt-secret-change-me-1234567890";
+    static final String KNOWN_INSECURE_SECRET = JwtProperties.KNOWN_INSECURE_SECRET;
 
     /** What we trust from a verified token. */
-    public record TokenClaims(UUID userId, Role role) {
+    public record TokenClaims(UUID userId, Role role, Instant issuedAt) {
     }
 
     private final SecretKey key;
@@ -54,7 +53,7 @@ public class JwtService {
             throw new IllegalStateException(
                     "app.security.jwt.secret (JWT_SECRET) must be at least 32 characters long");
         }
-        if (isInsecure(secret)) {
+        if (JwtProperties.isInsecure(secret)) {
             String message = "app.security.jwt.secret is set to the built-in insecure development value; "
                     + "set a strong random JWT_SECRET before exposing this service.";
             if (failOnInsecureSecret) {
@@ -69,11 +68,6 @@ public class JwtService {
     /** Convenience constructor for tests (never fails on the insecure default). */
     JwtService(JwtProperties properties) {
         this(properties, false);
-    }
-
-    private static boolean isInsecure(String secret) {
-        return secret.equals(KNOWN_INSECURE_SECRET)
-                || secret.toLowerCase(Locale.ROOT).contains("change-me");
     }
 
     public String generateToken(User user) {
@@ -143,7 +137,8 @@ public class JwtService {
             Claims claims = parseClaims(token);
             UUID userId = UUID.fromString(claims.getSubject());
             Role role = Role.valueOf(claims.get("role", String.class));
-            return Optional.of(new TokenClaims(userId, role));
+            Date issuedAt = claims.getIssuedAt();
+            return Optional.of(new TokenClaims(userId, role, issuedAt == null ? null : issuedAt.toInstant()));
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }

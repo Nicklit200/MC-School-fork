@@ -44,7 +44,7 @@ export function rigged(s, k) {
   post(b, { shut: n("bikeframe") > 0 });
   b.mesh(g, { yard: true });
   const all = new Kit(), none = new Kit(), if2 = (v) => (v ? all : none);
-  bicycle({ frame: if2(n("bikeframe")), bar: if2(n("bikebar")), fork: if2(n("bikeframe")), rear: if2(n("wheel")), fore: if2(n("wheel") > 1), crank: if2(n("pedals")), chain: if2(n("chain")), seat: if2(n("bikeseat")), rack: if2(n("carrier")), guard: [if2(n("ingot")), if2(n("ingot") > 1)], hood: if2(n("ingot") > 2), stand: if2(n("ingot") > 3), lamp: if2(n("ingot") > 4), tape: if2(n("tape") > 4) });
+  bicycle({ frame: if2(n("bikeframe")), bar: if2(n("bikebar")), fork: if2(n("bikeframe")), rear: if2(n("wheel")), fore: if2(n("wheel") > 1), crank: if2(n("pedals")), chain: if2(n("chain")), seat: if2(n("bikeseat")), rack: if2(n("carrier")), guard: [if2(n("ingot")), if2(n("ingot") > 1)], hood: if2(n("ingot") > 2), stand: if2(n("ingot") > 3), lamp: if2(n("ingot") > 4), tape: if2(n("tape") > 8) });
   for (const l of Object.values(none.parts)) for (const o of l) o.dispose();
   if (Object.keys(all.parts).length) { const m = all.mesh(g); m.position.y = LIFT + 0.05; }
   g.children[1].position.y = LIFT + 0.05;

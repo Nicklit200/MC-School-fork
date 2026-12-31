@@ -13,6 +13,9 @@ export const LIFT = 0.16;
 const FORE = 1.5, REAR = -1.36, WIDE = 0.83, HUB = 0.345;
 // What lies inside or below shines through the sheet metal.
 let through = null;
+// The same in green for what is in it already.
+let inside = null;
+const within = () => (inside ??= Object.assign(GHOST.clone(), { depthTest: false, depthWrite: false, uniforms: { t: GHOST.uniforms.t, k: { value: 0.5 } }, fragmentShader: GHOST.fragmentShader.replace(/vec3\(\.24, [^)]*\)/, "vec3(.34, .7, .28)").replace("vec3(.78, .95, 1.)", "vec3(.84, 1., .7)") }));
 const xray = () => (through ??= Object.assign(GHOST.clone(), { depthTest: false, depthWrite: false, uniforms: { t: GHOST.uniforms.t, k: { value: 0.62 } } }));
 
 // Four stands of iron under the sills: a foot of four legs, a pin with teeth, a head that holds the car.
@@ -41,11 +44,11 @@ export function grom({ s }) {
       { k: "radiator", at: [0, 0.64, 2.12], see: see(28, 0.4, 1.7), from: [0, 0.55, 0.15], how: "push", way: [0, 1], sound: "iron", batch: (b) => b.frame(0, 0.4, 2.12, 0, 0, 0, () => radiator(b), 0.98) },
       { k: "gearbox", at: [0, 0.3, 0.42], see: see(84, 0.02, 1.45), from: [-1.7, 0, 0], how: "hold", sound: "block", hidden: true, batch: (b) => b.frame(0, 0.13, 0.42, 0, 0, 0, () => gearbox(b)) },
       { k: "pump", at: [0.76, 0.86, -1.78], see: see(-112, 0.4, 1.9), from: [0.5, 0.3, 0], sound: "pedal", hidden: true, batch: (b) => b.frame(0.68, 0.74, -1.78, 0, 0.4, 0, () => pump(b), 1.25) },
-      { k: "battery", at: [-0.56, 0.52, 2.0], see: see(52, 0.5, 1.8), from: [0, 0.6, 0.1], sound: "spark", object() { const m = polish(item("battery").mesh()); m.scale.setScalar(0.34); m.position.set(-0.56, 0.42, 2); return m; } },
+      { k: "battery", at: [-0.56, 0.52, 2.0], see: see(52, 0.5, 1.8), from: [0, 0.6, 0.1], hidden: true, sound: "spark", object() { const m = polish(item("battery").mesh()); m.scale.setScalar(0.34); m.position.set(-0.56, 0.42, 2); return m; } },
     ],
     // The car itself. Its bonnet is still shut and opens as soon as he looks at it.
     base(to) { holder = to; show(draw()); },
-    veil: (q) => (q.hidden ? xray() : GHOST),
+    veil: (q) => (q.hidden ? xray() : GHOST), within,
     // He has put something in: its new look is made ready while the part is on its way.
     prepare() { if (soon) wipe(soon); soon = draw(); },
     seated(q, last) { if (!soon || !last) return; show(soon); soon = null; for (const at of [[0, 0.75, 1.4], [-0.9, 0.5, 0], [0.9, 0.5, -0.4]]) dust?.(at, 5, 1.9); },

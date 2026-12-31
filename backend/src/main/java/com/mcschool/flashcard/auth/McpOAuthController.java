@@ -29,16 +29,19 @@ public class McpOAuthController {
     private final McpOAuthService oauthService;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final LoginThrottle throttle;
     private final String publicBaseUrl;
 
     public McpOAuthController(
             McpOAuthService oauthService,
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
+            LoginThrottle throttle,
             @Value("${MINDCRAFTI_PUBLIC_BASE_URL:https://mindcrafti-school-production.up.railway.app}") String publicBaseUrl) {
         this.oauthService = oauthService;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.throttle = throttle;
         this.publicBaseUrl = stripTrailingSlash(publicBaseUrl);
     }
 
@@ -115,13 +118,23 @@ public class McpOAuthController {
             @RequestParam("code_challenge") String codeChallenge,
             @RequestParam(value = "resource", defaultValue = "") String resource,
             @RequestParam("identifier") String identifier,
-            @RequestParam("password") String password) {
+            @RequestParam("password") String password,
+            jakarta.servlet.http.HttpServletRequest http) {
         String validationError = validateAuthorizationRequest(clientId, redirectUri, "code", codeChallenge, "S256", resource);
         if (validationError != null) {
             return html(HttpStatus.BAD_REQUEST, errorPage(validationError));
         }
 
+        String address = LoginThrottle.addressOf(http);
+        try {
+            throttle.check(identifier, address);
+        } catch (LoginThrottle.TooManyAttempts tooMany) {
+            return html(HttpStatus.TOO_MANY_REQUESTS, loginPage(clientId, redirectUri, scope, state, codeChallenge, resource,
+                    "Слишком много неудачных попыток. Попробуйте через 15 минут."));
+        }
         User user = authenticate(identifier, password);
+        if (user == null) throttle.failed(identifier, address);
+        else throttle.succeeded(identifier, address);
         if (user == null || (user.getRole() != Role.ADMIN && user.getRole() != Role.TEACHER)) {
             return html(HttpStatus.UNAUTHORIZED,
                     loginPage(clientId, redirectUri, scope, state, codeChallenge, resource,
@@ -231,15 +244,23 @@ public class McpOAuthController {
         String errorHtml = error == null ? "" : "<p><strong>" + escapeHtml(error) + "</strong></p>";
         return "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
                 "<title>Вход в Mindcrafti</title></head><body>" +
-                "<main><h1>Mindcrafti</h1><p>Войдите в аккаунт школы, чтобы разрешить ChatGPT работать с вашими уроками.</p>" +
+                "<main><h1>Mindcrafti</h1><p>Войдите в аккаунт школы, чтобы разрешить доступ к вашим урокам. Доступ получит: <strong>" + escapeHtml(hostOf(redirectUri)) + "</strong></p>" +
                 errorHtml +
                 "<form method=\"post\" action=\"/api/v1/mcp/oauth/authorize\">" +
                 hidden("client_id", clientId) + hidden("redirect_uri", redirectUri) + hidden("scope", scope) +
                 hidden("state", state) + hidden("code_challenge", codeChallenge) + hidden("resource", resource) +
                 "<p><label>Логин или email<br><input name=\"identifier\" autocomplete=\"username\" required></label></p>" +
                 "<p><label>Пароль<br><input type=\"password\" name=\"password\" autocomplete=\"current-password\" required></label></p>" +
-                "<p><button type=\"submit\">Разрешить ChatGPT</button></p>" +
+                "<p><button type=\"submit\">Разрешить доступ</button></p>" +
                 "</form><p>Доступ получают только администраторы и преподаватели Mindcrafti.</p></main></body></html>";
+    }
+
+    private static String hostOf(String redirectUri) {
+        try {
+            return String.valueOf(URI.create(redirectUri).getHost());
+        } catch (IllegalArgumentException e) {
+            return "";
+        }
     }
 
     private static String errorPage(String message) {

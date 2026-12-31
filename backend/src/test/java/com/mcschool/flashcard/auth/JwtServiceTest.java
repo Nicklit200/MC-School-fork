@@ -91,4 +91,5 @@ class JwtServiceTest {
         // Constructs (with a logged warning) so local development is not blocked.
         assertThat(new JwtService(insecure, false)).isNotNull();
     }
+
 }

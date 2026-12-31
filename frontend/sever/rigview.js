@@ -18,7 +18,7 @@ import "./rigsound.js";
 const P = Math.PI, { sin, cos, max, min, abs, hypot, exp } = Math, FOV = 30, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const soft = (u) => u * u * (3 - 2 * u), out = (u) => 1 - (1 - u) ** 3, hard = (u) => u * u, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), near = (a, b) => { let d = (b - a) % (2 * P); if (d > P) d -= 2 * P; if (d < -P) d += 2 * P; return d; };
 // How far he can tip it: a little from below, and well from above. How long his thumb pushes or holds, and when it goes in by itself.
-const LOW = -0.06, HIGH = 0.72, PUSH = 58, HOLD = 0.85, ALONE = 3.4;
+const LOW = -0.06, HIGH = 0.72, PUSH = 42, HOLD = 0.85, ALONE = 3.4;
 const seen = new Set();
 
 // g: what the game lends: { R, scene, s, play, say, save, changed, resize, mild, panel, rest, resume, art(k), finish(k), born(k), left(k),
@@ -79,7 +79,8 @@ export function createRig(g) {
       dress(q);
       return q;
     });
-    function dress(q) { q.real.visible = q.in || !!q.job; q.ghost.visible = !q.in && !q.job; }
+    // What disappears inside the car shines through the metal once it is in, so that he sees that it is there.
+    function dress(q) { q.real.visible = q.in || !!q.job; q.ghost.visible = !q.job && (!q.in || !!q.hidden); if (q.hidden && kit.within) for (const m of q.ghost.children) m.material = q.in ? kit.within() : kit.veil(q); }
     // What turns when he is through: wheels and pedals, and the chain between them.
     const turning = () => { for (const q of pieces) if (q.in && !q.job) { if (q.spin) q.real.rotation.x = -spins.far / 0.4; if (q.crank) q.real.rotation.x = -spins.far / 0.92; if (q.chain) { q.chain.front.rotation.x = -spins.far / 0.92; q.chain.back.rotation.x = -spins.far / 0.4; q.chain.run(spins.far / (0.92 * 0.0254 / 0.094)); } } };
 
@@ -98,9 +99,8 @@ export function createRig(g) {
       for (const b of el.querySelectorAll("nav button")) {
         const p = b.dataset.p, n = onIt(s, k, p), all = needs(k)[p], own = min(all - n, have(s, k, p)), can = !no(s, k, p);
         b.className = n >= all ? "done" : can ? "lit" : own ? "wait" : "none";
-        // Of the wheels of the car he needs all four at once: so many he has.
-        b.querySelector("b").innerHTML = n >= all ? glyph("check") : (k === "grom" ? own : n) + "/" + all;
-        const u = b.querySelector("u"); u.hidden = !own || all < 2 || k === "grom"; u.textContent = "+" + own;
+        b.querySelector("b").innerHTML = n >= all ? glyph("check") : n + "/" + all;
+        const u = b.querySelector("u"); u.hidden = !own || all < 2; u.textContent = "+" + own;
         b.setAttribute("aria-label", ITEMS[p].name + ": " + n + " из " + all + (can ? ", можно поставить" : ""));
       }
     }
@@ -166,6 +166,8 @@ export function createRig(g) {
     const from = (q, u, to2) => to2.copy(q.local).add(v2.set(...(q.from || [0, 0.3, 0])).multiplyScalar(1 - u));
     // by: he has pulled it there with his finger and lets go at x and y: from there it goes straight to its place.
     function tap(p, by = null) {
+      // What still hangs in the air goes in first. A second tap on its tile, or any tap after the last part, means just that.
+      if (last?.job?.how && last.job.u < 1 && (phase === "last" || (last.k === p && no(s, k, p)))) return void (last.job.alone = 1e9);
       if (phase !== "work") return;
       const why = no(s, k, p);
       if (why) {
@@ -224,8 +226,8 @@ export function createRig(g) {
       } else if (j.way === "hand") {
         // His thumb brings it in. Left alone for a while it finds its way by itself.
         j.alone += dt;
-        if (j.how === "hold") { if (j.down) { j.u = min(1, j.u + dt / HOLD); if ((j.tick = (j.tick || 0) - dt) < 0) { j.tick = q.chain ? 0.17 : 0.12; g.play(q.chain ? "hand-chain" : "hand-notch", 0.6, j.u); } } else j.u = max(0, j.u - dt * 0.8); }
-        else if (!j.down && j.u > 0 && j.u < 0.78) j.u = max(0, j.u - dt * 2.4);
+        if (j.how === "hold") { if (j.down) { j.u = min(1, j.u + dt / HOLD); if ((j.tick = (j.tick || 0) - dt) < 0) { j.tick = q.chain ? 0.17 : 0.12; g.play(q.chain ? "hand-chain" : "hand-notch", 0.6, j.u); } } else if (j.alone <= ALONE) j.u = max(0, j.u - dt * 0.8); }
+        else if (!j.down && j.alone <= ALONE && j.u > 0 && j.u < 0.78) j.u = max(0, j.u - dt * 2.4);
         else if (!j.down && j.u >= 0.78) j.u = min(1, j.u + dt * 5);
         if (!j.down && j.alone > ALONE) j.u = min(1, j.u + dt * (j.alone > 1e6 ? 9 : 2.2));
         const w = j.how === "hold" ? soft(j.u) : j.u;
@@ -301,7 +303,7 @@ export function createRig(g) {
     }
 
     // ---------- the small sign for his thumb ----------
-    function ask(q) { hint.hidden = false; hint.className = "hint " + q.how; hint.style.setProperty("--turn", (q.way?.[1] < 0 ? -90 : 90) + "deg"); hint.style.setProperty("--way", q.way?.[1] < 0 ? -1 : 1); if (!seen.has(q.how)) { seen.add(q.how); line(q.how === "push" ? (q.way?.[1] < 0 ? "Толкните вверх" : "Прижмите вниз") : "Держите палец", 2.6); } }
+    function ask(q) { hint.hidden = false; hint.className = "hint " + q.how; hint.style.setProperty("--turn", (q.way?.[1] < 0 ? -90 : 90) + "deg"); hint.style.setProperty("--way", q.way?.[1] < 0 ? -1 : 1); const way = q.how + (q.way?.[1] < 0 ? " up" : ""); if (!seen.has(way)) { seen.add(way); line(q.how === "push" ? (q.way?.[1] < 0 ? "Толкните вверх" : "Прижмите вниз") : "Держите палец", 2.6); } }
     function guide(q) { body.updateWorldMatrix(true, false); const [x, y] = pixels(body.localToWorld(v2.copy(q.g.position))); hint.style.transform = "translate(" + clamp(x, 60, W - 60).toFixed(1) + "px," + clamp(y, 46, H - 120).toFixed(1) + "px)"; hint.style.setProperty("--u", q.job.u.toFixed(3)); }
 
     // ---------- the lamp in front ----------
@@ -322,7 +324,8 @@ export function createRig(g) {
     }
     function celebrate(dt) {
       const t = (kit.long || 3.9) - left;
-      left -= dt;
+      // As long as he turns it with his finger it stays.
+      if (left > 1 || turn?.how !== "turn") left -= dt;
       if (t > 0.42 && won.hidden) { won.textContent = DONE; won.hidden = false; }
       const up = soft(min(1, t / 0.7));
       LAMP.value = 1 + up * 0.26;
@@ -343,17 +346,17 @@ export function createRig(g) {
       pointerdown(e) {
         awake = true;
         const put = e.target.closest?.('[data-r="put"]');
-        if (put && !(e.button > 0) && !turn && !pull && !over && phase === "work") { pull = { id: e.pointerId, p: put.dataset.p, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; return; }
+        // Also while his other thumb rests on the picture: the browser makes no click of such a tap.
+        if (put && !(e.button > 0) && !pull && !over && phase === "work") { pull = { id: e.pointerId, p: put.dataset.p, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; return; }
         if (e.target.closest?.("[data-r], [data-op]") || e.button > 0 || turn || pull || over) return;
         e.preventDefault();
-        if (phase === "won") { left = min(left, 0.42); return; }
         turn = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), how: "" };
         const j = last?.job;
         if (j?.way === "hand") { j.alone = 0; if (j.how === "hold") { j.down = true; turn.how = "hold"; } }
         try { el.setPointerCapture?.(e.pointerId); } catch { /* The finger is up again already. */ }
       },
       pointermove(e) {
-        if (pull?.id === e.pointerId) { pull.x = e.clientX; pull.y = e.clientY; if (!pull.q && !pull.off && pull.y0 - pull.y > 18) lift(); return; }
+        if (pull && pull.id === e.pointerId) { pull.x = e.clientX; pull.y = e.clientY; if (!pull.q && !pull.off && pull.y0 - pull.y > 18) lift(); return; }
         if (turn?.id !== e.pointerId) return;
         const dx = e.clientX - turn.x, dy = e.clientY - turn.y, X = e.clientX - turn.x0, Y = e.clientY - turn.y0, j = last?.job, now = performance.now(), dt = max(0.004, (now - turn.t) / 1000);
         turn.x = e.clientX; turn.y = e.clientY; turn.t = now;
@@ -370,10 +373,15 @@ export function createRig(g) {
       },
       pointerup(e) {
         // Let go where he has pressed, even if his thumb has slipped a little: a tap. The click that may still come is the same one.
-        if (pull?.id === e.pointerId) { const { p, x0, y0, off } = pull; told2 = performance.now(); if (!drop() && !off && hypot(e.clientX - x0, e.clientY - y0) < 34) tap(p); return; }
-        if (turn?.id !== e.pointerId) return; const j = last?.job; if (j) j.down = false; if (performance.now() - turn.t > 90) eye.w = eye.p = 0; turn = null;
+        if (pull && pull.id === e.pointerId) { const { p, x0, y0, off } = pull; told2 = performance.now(); if (!drop() && !off && hypot(e.clientX - x0, e.clientY - y0) < 34) tap(p); return; }
+        if (turn?.id !== e.pointerId) return;
+        const j = last?.job;
+        if (j) j.down = false;
+        // A plain tap on the glass: what hangs there goes in, and the finish is over once he has seen it.
+        if (!turn.how && phase === "won") { if ((kit.long || 3.9) - left > 2.5) left = min(left, 0.42); } else if (!turn.how && j?.way === "hand") j.alone = 1e9;
+        if (performance.now() - turn.t > 90) eye.w = eye.p = 0; turn = null;
       },
-      pointercancel(e) { if (pull?.id === e.pointerId) drop(true); else touch.pointerup(e); },
+      pointercancel(e) { if (pull && pull.id === e.pointerId) drop(true); else touch.pointerup(e); },
       // The finger that has opened all this is still on the glass: where it lets go nothing is meant.
       click(e) { const b = awake ? e.target.closest?.("[data-r], [data-op]") : null; if (b?.dataset.op) { g.pin(b.dataset.op.slice(4)); tray(); } else if (b && !(b.dataset.r === "put" && e.detail && performance.now() - told2 < 700)) press(b); },
       contextmenu(e) { e.preventDefault(); },

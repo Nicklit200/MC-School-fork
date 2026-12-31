@@ -111,8 +111,9 @@ export const ITEMS = {
   bikeframe: { name: "Рама велосипеда", max: 1, keep: true, note: "С неё всё начинается. Её ставят на подставку дома." },
   bikebar: { name: "Руль велосипеда", max: 1, keep: true, note: "Со звонком. Ищите на старых велосипедах." },
   bikeseat: { name: "Седло велосипеда", max: 1, keep: true, note: "Кожа потёрта, пружины целы. Ищите на старых велосипедах." },
-  pedals: { name: "Педали", max: 1, keep: true, note: "Пара педалей с шатунами. Делают на верстаке." },
-  carrier: { name: "Багажник велосипеда", max: 1, keep: true, note: "Ящик над задним колесом: 15 ячеек. Делают на верстаке." },
+  // one: he needs only one of it. With a name: for that thing, and what sits on it already counts as well, see hasOne().
+  pedals: { name: "Педали", max: 1, keep: true, one: "bike", note: "Пара педалей с шатунами. Делают на верстаке." },
+  carrier: { name: "Багажник велосипеда", max: 1, keep: true, one: "bike", note: "Ящик над задним колесом: 15 ячеек. Делают на верстаке." },
   crowbar: { name: "Лом", slot: "weapon", dmg: 27, rate: 0.66, reach: 1.75, wear: 60, note: "Отрывает доски с заколоченных дверей. Герой сам берёт его из рюкзака. Годится и для драки." },
   cutter: { name: "Дисковая пила", keep: true, carry: true, note: "Режет решётки и засовы. На каждую дверь уходит один отрезной диск. Очень громкая." },
   bat: { name: "Бита", slot: "weapon", dmg: 20, rate: 0.62, reach: 1.75, wear: 60, note: "Надёжная, пока не треснет." },
@@ -303,7 +304,7 @@ export const BUILDS = {
   sawmill: { name: "Лесопилка", cost: { log: 24, plank: 16, ingot: 8, steel: 4, bolts: 6, rope: 4 }, once: true, town: true, who: "carpenter", instead: ["saw"], note: "Вместо столярного стола. Егор пилит на заказ и сушит доски." },
   mine: { name: "Шахта", cost: { log: 12, plank: 10, steel: 3, bolts: 6, rope: 4 }, note: "Даёт руду, камень и уголь, вагонетка везёт их прямо на склад. Работает, только когда у вас живёт шахтёр.", once: true, hands: "smelter" },
   siren: { name: "Сирена", cost: { ingot: 2, copperbar: 1, tape: 1 }, note: "Созывает Орду, когда вы готовы. За победу есть награда.", once: true, at: "bench" },
-  bike: { name: "Велосипед с багажником", cost: { bikeframe: 1, wheel: 2, chain: 1, bikebar: 1, bikeseat: 1, pedals: 1, carrier: 1, bolts: 5, tape: 5, ingot: 5 }, note: "На нём доезжают до депо, дубового леса и глубокого рудника. В багажнике 15 ячеек, дома всё из него само ложится на склад.", cells: 15, once: true, at: "bench" },
+  bike: { name: "Велосипед с багажником", cost: { bikeframe: 1, wheel: 2, chain: 1, bikebar: 1, bikeseat: 1, pedals: 1, carrier: 1, bolts: 5, tape: 10, ingot: 5 }, note: "На нём доезжают до депо, дубового леса и глубокого рудника. В багажнике 15 ячеек, дома всё из него само ложится на склад.", cells: 15, once: true, at: "bench" },
   garage: { name: "Гараж", cost: { plank: 16, ingot: 8, stone: 10, nails: 12, bolts: 6 }, note: "Крыша для велосипеда и место для работы. Здесь собирают мотоцикл.", once: true },
   // The room for the car. He builds it with his own hands, nobody has to live here for it, see carbay.js.
   carbay: { name: "Место для «Грома»", cost: { plank: 20, ingot: 10, stone: 16, nails: 16, bolts: 8 }, note: "Большой гараж для «Грома»: ворота, яма, свет. Закатите машину внутрь, руками, и Михалыч её починит.", once: true },

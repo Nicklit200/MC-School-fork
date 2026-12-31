@@ -108,8 +108,8 @@ export const MOTO = {
   lift: LIFT, mid: [0, 0.58, 0.02], wide: 1.14, high: 1.5,
   pieces: [
     { k: "frame", at: [0, 0.55, 0], see: [64 * D, 0.16, 1.08], from: [0, 0.5, 0], how: "push", way: [0, 1], sound: "frame", batch: chassis },
-    { k: "tyre", at: [0, HUB, REAR], see: [80 * D, 0.12, 1.35], from: [0, -0.3, -0.12], how: "push", way: [0, -1], sound: "wheel", spin: true, local: true, batch: (b) => wheel(b, { knobs: true }) },
-    { k: "tyre", at: [0, HUB, FORE], see: [58 * D, 0.12, 1.35], from: [0, -0.3, 0.08], how: "push", way: [0, -1], sound: "wheel", spin: true, local: true, batch: (b) => wheel(b, { knobs: true }) },
+    { k: "tyre", at: [0, HUB, REAR], see: [80 * D, 0.12, 1.35], from: [0, -0.1, -0.38], how: "push", way: [0, -1], sound: "wheel", spin: true, local: true, batch: (b) => wheel(b, { knobs: true }) },
+    { k: "tyre", at: [0, HUB, FORE], see: [58 * D, 0.12, 1.35], from: [0, -0.1, 0.4], how: "push", way: [0, -1], sound: "wheel", spin: true, local: true, batch: (b) => wheel(b, { knobs: true }) },
     { k: "block", at: [0, 0.36, 0.02], see: [66 * D, 0.16, 1.5], from: [-0.62, 0.06, 0], how: "hold", sound: "block", batch: engine },
     { k: "gastank", at: [0, 0.86, 0.13], see: [56 * D, 0.3, 1.5], from: [0, 0.34, 0], how: "push", way: [0, 1], sound: "iron", batch: petrol },
     { k: "battery", at: [0, 0.52, -0.31], see: [84 * D, 0.2, 1.8], from: [-0.34, 0.04, 0], sound: "spark", batch: battery },
