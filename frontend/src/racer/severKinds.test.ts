@@ -508,6 +508,27 @@ describe('Щитоносец', () => {
     expect(p.hp).toBe(130)
   })
 
+  it('is always hurt in whole points, whatever the special ones make of a blow', () => {
+    stage()
+    for (const kind of ['burner', 'tug', 'commandant']) {
+      const f = g.spawn(kind, s.x + 2.5, s.z, { alert: true })
+      for (const dir of [0, 1.6, 3.1, 4.7]) for (const n of [1, 13, 17, 34]) { f.dir = f.face = dir; const v = g.kinds.takes(f, n, 'axe', false, s); expect(Number.isInteger(v ?? 0) && (v ?? 1) !== 0, kind + ' ' + n + ' ' + v).toBe(true) }
+      empty()
+    }
+  })
+
+  it('the one with the tug: in the mud a blade counts more than a shot, on the concrete neither does', () => {
+    stage()
+    const f = g.spawn('tug', s.x + 2.5, s.z, { alert: true })
+    Object.assign(f, { do: 'stuck', dir: 0 })
+    const [blade, shot] = [g.kinds.takes(f, 20, 'machete', false, s), g.kinds.takes(f, 20, 'pistol', false, s)]
+    expect([blade, shot]).toEqual([40, 30])
+    // From the front, on firm ground.
+    Object.assign(f, { do: '', dir: Math.atan2(s.x - f.x, s.z - f.z) })
+    expect([g.kinds.takes(f, 20, 'machete', false, s), g.kinds.takes(f, 20, 'pistol', false, s)]).toEqual([4, 4])
+    empty()
+  })
+
   it('is covered against whoever strikes, not only against the hero', () => {
     const f = face(), mate = { x: f.x + 1.4, z: f.z, l: 0 }
     expect([g.kinds.takes(f, 20, 'axe', false, mate), g.kinds.takes(f, 20, 'axe', false, s), f.shield]).toEqual([40, undefined, 2])
@@ -691,7 +712,7 @@ describe('The new kinds in the run through the fog', () => {
   const add = (r: any, how: string, away: number, x = 0, o = {}): any => { const n = r.foes.length, f = { id: 'f' + n, n, look: 'walker', do: how, x, z: r.m + away, side: 1, vx: 0, state: 'seen', hit: false, aim: null, t: 0, r: RUN.touch, v: 1.5, wake: 1, deaf: true, turn: 0, closes: false, loud: false, close: false, gone: false, least: 9, fell: 0, from: 0, wide: 0, start: 0, ...o }; r.foes.push(f); r.near.push(f); return f }
 
   it('are met only on roads that come later, and never the one before the other', () => {
-    expect(Object.fromEntries(RUNS.map((r: any) => [r.id, r.wild || []]))).toEqual({ bor: [], quarry: ['bloater'], depot: ['bloater'], farm: ['leaper'], hospital: ['leaper', 'bloater'], town: ['leaper', 'bloater'], oak: ['leaper'], deep: ['bloater'], black: [], bunker: [], city: [] })
+    expect(Object.fromEntries(RUNS.map((r: any) => [r.id, r.wild || []]))).toEqual({ bor: [], quarry: ['bloater'], depot: ['bloater'], farm: ['leaper'], hospital: ['leaper', 'bloater'], town: ['leaper', 'bloater'], oak: ['leaper'], deep: ['bloater'], black: [], bunker: [], city: [], air: [] })
     for (const road of RUNS) {
       const seen = new Set<string>()
       // Two of these roads are for an engine now, and there they do not jump: whoever has only his bicycle would still meet them.

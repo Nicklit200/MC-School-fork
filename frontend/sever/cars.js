@@ -349,7 +349,9 @@ export function createCars(g) {
   // How much of it would be in something there.
   const solid = (c) => { const w = g.world, skip = c.thing || c.solid || c, far = w.edge + 1.25; return chassis2([c.m.hw, c.m.hd], (x, z, r) => w.blocked(x, z, r, skip, 0) || max(abs(x), abs(z)) > far - r || (w.inHouse(x, z, 0) && !garaged(s, x, z))); };
   function drive(dt) {
-    const { c, body: b } = sat, f = s.zone ? AFIELD : FEEL.grom, bad = solid(c);
+    const { c, body: b } = sat, bad = solid(c), hard = g.world.hard(b.x, b.z, 0);
+    // Where there is a runway it may run, and beside it the ground holds it: a place may have a feel of its own.
+    const own = s.zone && g.world.place?.plan.feel?.(b, hard), f = own ? { ...AFIELD, ...own } : s.zone ? AFIELD : FEEL.grom;
     sat.wait = g.pull() < 0.1 ? 0 : max(0, sat.wait - dt);
     const dir = sat.pull && !sat.wait && !sat.halt ? { ...sat.pull, k: min(1, g.pull()) } : null, v0 = b.v, got = ride(b, dir, dt, f, bad);
     if (got.far > 0) {
@@ -819,7 +821,8 @@ export function createCars(g) {
 
   return {
     // Something hits the car and not him: acid, for example. Nobody pulls him out for that.
-    dent() { if (sat) { sat.c.shake = 0.3; g.play("dent", 0.7); } },
+    // n: so much of it is felt by the car. One that has broken down is no place to sit any longer when somebody hits it like that.
+    dent(n = 0) { if (!sat) return; sat.c.shake = 0.3; g.play("dent", 0.7); if (n && sat.body) scratch(sat.c, n * (s.grom.kit.plates ? 0.5 : 1)); else if (n) out(); },
     enter, leave, hand, use, hold, step, animate, posture, bang, reach, key, release, hull, out, wakeUp, place, climb, grab, come,
     // Which end of the car goes first: that is what comes over the border.
     get front() { const b = sat?.body; return b && !dock ? { ...spot(sat.c, 0, sat.c.m.hd * (b.v < -0.2 || (b.v < 0.2 && b.gear < 0) ? -1 : 1)), hold: () => { b.v = 0; } } : null; },

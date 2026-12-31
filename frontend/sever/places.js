@@ -13,6 +13,7 @@ import { hospital } from "./hospital.js";
 import { bunker } from "./bunker.js";
 import { city } from "./city.js";
 import { homestead } from "./homestead.js";
+import { airfield } from "./airfield.js";
 import { plan as wild } from "./grounds.js";
 import { isWild } from "./atlas.js";
 import { weather } from "./weather.js";
@@ -21,7 +22,7 @@ import { ROOMS, boxOf, doorAt } from "./rooms.js";
 
 const P = Math.PI;
 export const prepare = (sharp) => loadArt(sharp);
-const PLACES = { 0: homestead, 4: farm, 5: town, 6: hospital, 7: bunker, 8: city };
+const PLACES = { 0: homestead, 4: farm, 5: town, 6: hospital, 7: bunker, 8: city, 12: airfield };
 
 export const waterMat = new T.MeshStandardMaterial({ roughness: 0.1, transparent: true });
 waterMat.onBeforeCompile = (sh) => {

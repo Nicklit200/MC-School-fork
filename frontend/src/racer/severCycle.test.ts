@@ -57,11 +57,11 @@ const bike = () => ({ t: 'bike', x: 0, z: 0, rot: 0, store: Array(15).fill(null)
 const game = (more: object = {}) => Object.assign(inv.fresh(), more) as any, again = (s: any) => inv.restore(JSON.stringify(s), null) as any
 
 describe('Sever far places', () => {
-  it('can only be reached on the bicycle, the wood and the quarry on foot, the bunker on the motorcycle, the trading city in the car', () => {
+  it('can only be reached on the bicycle, the wood and the quarry on foot, the bunker on the motorcycle, the trading city and the airfield in the car', () => {
     const s = game()
     // The rings of the district: his feet, the bicycle, the motorcycle, the car.
     const by = (kind: string) => (Object.values(ROADS) as any[]).filter((r) => isRun(r) && r.by === kind).map((r) => r.to).sort((a, b) => a - b)
-    expect(['foot', 'cycle', 'moto', 'car'].map(by)).toEqual([[1, 2], [3, 9, 10], [4, 5, 7, 11], [6, 8]])
+    expect(['foot', 'cycle', 'moto', 'car'].map(by)).toEqual([[1, 2], [3, 9, 10], [4, 5, 7, 11], [6, 8, 12]])
     const all = ZONES.map((_: any, i: number) => i), no = (q: any) => all.map((i: number) => cycle.grounded(q, i)), ring = (a: string, b: string, c: string) => all.map((i: number) => ['', a, b, c][cycle.farOf(i)])
     expect(no(s)).toEqual(ring('none', 'beast', 'car'))
     s.built.push(bike())

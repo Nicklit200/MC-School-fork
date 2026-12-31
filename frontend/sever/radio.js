@@ -17,7 +17,8 @@ more(({ tone, hiss, rnd, sfx }) => ({
 }));
 
 // How often there is something on the air when he comes home, how long it has to be quiet for it, and the table it stands on.
-export const OFTEN = 0.5, HUSH = [5, 11], TABLE = { x: 9.3, z: -6.6 };
+// MORE: with the set from the tower of the airfield, which hears further.
+export const OFTEN = 0.5, MORE = 0.85, HUSH = [5, 11], TABLE = { x: 9.3, z: -6.6 };
 // Sentences for the plates over a head: two short ones go on one, long ones one after the other.
 export const plates = (text) => { const list = []; for (const v of text.match(/[^.!?]+[.!?]+/g)?.map((q) => q.trim()) || [text]) { if (list.length && (list.at(-1) + " " + v).length <= FITS) list[list.length - 1] += " " + v; else list.push(v); } return list; };
 
@@ -34,7 +35,7 @@ export function createRadio(g) {
       // Whoever has not been in a wood twice does not know yet what he should do with it. And only once for every time he has been out.
       if (!w || (w.trips || 0) < 2 || w.air === s.trips) return false;
       if ((s.signs || []).length >= MOST) return false;
-      if (hush === null) { if (dice() >= OFTEN) { w.air = s.trips; return false; } hush = HUSH[0] + dice() * (HUSH[1] - HUSH[0]); }
+      if (hush === null) { if (dice() >= (s.count["once:radio12"] ? MORE : OFTEN)) { w.air = s.trips; return false; } hush = HUSH[0] + dice() * (HUSH[1] - HUSH[0]); }
       if (since < hush) return false;
       hush = null;
       w.air = s.trips;

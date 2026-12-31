@@ -197,8 +197,9 @@ export function createWorks(g) {
     },
     call() {
       mark("call");
-      // As with the bunker: as long as the story goes on the mark stays with that.
-      if (!current(s) && (["main", "wheels"].includes(s.track || "main") || g.follows() !== s.track)) s.track = "city";
+      // As with the bunker: as long as the story goes on the mark stays with that. In the city it leads through the city.
+      if (s.zone === MALL) s.count.led = 1;
+      if ((!current(s) || s.zone === MALL) && (["main", "wheels"].includes(s.track || "main") || g.follows() !== s.track)) s.track = "city";
       g.play("bell"); g.banner(...CALL8);
       g.later(900, () => g.speak(SAYS8.call));
       g.event("call8");

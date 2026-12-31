@@ -22,7 +22,7 @@ const D = {
 const own = (k) => '<svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="' + D[k] + '"/></svg>';
 const plain = (k) => mark(k).replace(/ style="[^"]*"/, ' fill="currentColor" aria-hidden="true"');
 // The sign of a kind of place: what one would draw for a child.
-const OF = { 1: () => plain("tree"), 9: () => plain("oak"), 11: () => own("dead"), 2: () => own("mine"), 10: () => own("mine"), 0: () => glyph("home"), 3: () => own("depot"), 4: () => own("farm"), 5: () => own("town"), 6: () => own("hospital"), 7: () => own("bunker"), 8: () => own("city"), far: () => own("plane") };
+const OF = { 12: () => own("plane"), 1: () => plain("tree"), 9: () => plain("oak"), 11: () => own("dead"), 2: () => own("mine"), 10: () => own("mine"), 0: () => glyph("home"), 3: () => own("depot"), 4: () => own("farm"), 5: () => own("town"), 6: () => own("hospital"), 7: () => own("bunker"), 8: () => own("city"), far: () => own("plane") };
 export const placeSign = (zone) => (OF[zone] || (() => glyph("map")))();
 export const mapGlyph = own;
 // What gets him somewhere, as a sign and in a word: feet, bicycle, motorcycle, car.

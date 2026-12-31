@@ -264,8 +264,9 @@ export function createCircuit(g) {
     call() {
       mark("call");
       // The mark only when nothing else has it: as long as the story goes on it stays with that. Also when what he follows has
-      // nothing left to do.
-      if (!current(s) && (["main", "wheels", "bunker"].includes(s.track || "main") || g.follows() !== s.track)) s.track = "bunker";
+      // nothing left to do. Down there it leads through this place.
+      if (s.zone === OBJECT) s.count.led = 1;
+      if ((!current(s) || s.zone === OBJECT) && (["main", "wheels", "bunker"].includes(s.track || "main") || g.follows() !== s.track)) s.track = "bunker";
       g.play("bell"); g.banner(...CALL7);
       g.later(900, () => g.speak(SAYS7.call));
       g.event("call7");

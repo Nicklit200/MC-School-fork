@@ -159,9 +159,8 @@ describe('the car on its way', () => {
 
 describe('a road that only the car can take', () => {
   it('is told apart from the others: who has nothing for it, whose car is broken, dry or stands at home', () => {
-    const air = (ROADS as any).air, was = [air.to, air.by]
-    try {
-      Object.assign(air, { to: 8, by: 'car' })
+    expect([(ROADS as any).city.by, (ROADS as any).air.by, cycle.farOf(12)]).toEqual(['car', 'car', 3])
+    {
       const mine = (more: object = {}, hp = 100) => { const s = whole({ ...more }); s.built.push(moto()); s.grom.hp = hp; inv.put(s.chest, s.chest.length, 'fuel', 2); return s }
       const no = game({ built: [moto()] })
       inv.put(no.chest, no.chest.length, 'fuel', 2)
@@ -173,10 +172,13 @@ describe('a road that only the car can take', () => {
       const out = Object.assign(mine(), { zone: 4 })
       out.cycle.out = 'moto'
       expect(cycle.grounded(out, 8)).toBe('boxed')
+      // For a road that is not free it takes a canister, also from out there.
       out.cycle.out = 'grom'
+      expect(cycle.grounded(out, 8)).toBe('thirst')
+      inv.put(out.bag, out.bag.length, 'fuel', 2)
       expect(cycle.grounded(out, 8)).toBe('')
       for (const k of ['car', 'boxed', 'broken', 'thirst', 'tow']) expect((cycle.WHY as any)[k], k).toMatch(/Гром/)
-    } finally { Object.assign(air, { to: was[0], by: was[1] }) }
+    }
   })
 })
 
@@ -556,5 +558,24 @@ describe('«Гром» in the game', () => {
     s.hp = 0.5; s.food = 0; s.water = 0
     for (let i = 0; i < 3000 && s.zone; i++) { empty(); g.update(DT) }
     expect([s.zone, g.panel.mode, own('chip'), s.truck.some(Boolean), s.grom.hp]).toEqual([0, 'dialog', had, false, 100])
+  }, 60000)
+
+  it('is led through the place he has come to, and by the story again at home', () => {
+    if (g.panel.mode) g.panel.close(true)
+    // The story still has something to do at home, and somebody has called him to the airfield.
+    Object.assign(s, { hp: 100, food: 100, water: 100, step: g.STEPS.findIndex((v: any) => v.tasks[0].key === 'horde'), track: 'main', follow: null })
+    s.count['call:air'] = 1
+    g.arrive(12)
+    empty()
+    expect([s.zone, s.track]).toEqual([12, 'air'])
+    expect(g.goal().zone).not.toBe(0)
+    // One tap on the list, and the mark is with the story: it stays so when the page is opened again out there.
+    s.track = 'main'
+    g.load()
+    expect(s.track).toBe('main')
+    s.track = 'air'
+    g.arrive(0)
+    empty()
+    expect([s.zone, s.track]).toEqual([0, 'main'])
   }, 60000)
 })

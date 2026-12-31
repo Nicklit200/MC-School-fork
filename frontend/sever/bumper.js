@@ -20,13 +20,16 @@ export function bumps(g, b, k, [hw, hd], dt, kit = null) {
   const q = BLOW[k], ram = kit?.ram, out = { thrown: null, dent: 0, hits: 0 }, speed = abs(b.v), way = sign(b.v) || 1, near = hd + 3;
   for (const f of [...g.foes]) {
     if (f.sleep || (f.l || 0) || f.hp <= 0 || abs(f.x - b.x) > near || abs(f.z - b.z) > near) continue;
-    const t = touched(b, f, [hw, hd], 0.28 * (f.spec.size || 1));
+    // Who pushes something before him says himself which part of it the car meets, and what comes of it, see tug.js.
+    const at = k === "grom" ? f.shell?.(b) : null, t = touched(b, at || f, [hw, hd], at?.r ?? 0.28 * (f.spec.size || 1));
     if (!t.on) continue;
     const to = beside(b, t, [hw, hd]), big = isBig(f), ahead = t.v * way > hd * 0.4;
     // Whoever stands beside it is only pushed. Whoever has been hit just now flies already.
     if (speed > q.from && ahead && !(f.rammed > g.time)) {
       f.rammed = g.time + 0.7;
       out.hits++;
+      const own = at && f.rams?.(b, speed, kit);
+      if (own) { g.ram(f, own.n, 0, 0, 0, 0); out.dent += own.dent * (kit?.plates ? 0.5 : 1); b.v *= own.keep; continue; }
       const n = Math.round((big ? (ram ? RAM.big : q.big) : ram ? RAM.small : q.small) * speed), side = sign(t.u) || (Math.random() < 0.5 ? -1 : 1), s = sin(b.rot) * way, c = cos(b.rot) * way, x = s * 0.75 + c * side * 0.65, z = c * 0.75 - s * side * 0.65;
       g.ram(f, n, x, z, big ? 2.4 : 3 + speed * 0.55, big && !ram ? 0.6 : q.stun);
       if (q.dent) out.dent += (ram ? RAM.dent : q.dent)[big ? 1 : 0] * (kit?.plates ? 0.5 : 1) * min(1.4, speed / 5);
@@ -37,6 +40,8 @@ export function bumps(g, b, k, [hw, hd], dt, kit = null) {
       continue;
     }
     // Nobody is under it: he is pushed out to the nearer side.
+    // What he pushes before him goes on before the car as well, and holds it.
+    if (at && ahead) { const x = f.x, z = f.z, m = speed * way * dt * 1.05; g.slide(f, sin(b.rot) * m, cos(b.rot) * m, 0.3, "foe"); b.v *= 1 - min(1, dt * (hypot(f.x - x, f.z - z) < speed * dt * 0.5 ? 12 : 2.6)); }
     if (!f.spec.boss) { const l = hypot(to.x - f.x, to.z - f.z), m = min(1, (dt * 7) / max(l, 0.01)); g.slide(f, (to.x - f.x) * m, (to.z - f.z) * m, 0.2, "foe"); f.stun = max(f.stun || 0, 0.12); }
   }
   // His own people make room as soon as it comes near, with a quick step.

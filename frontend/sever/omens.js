@@ -3,7 +3,7 @@
 // the air in a second one. When something is about to happen is told by kinds.js.
 import * as T from "three";
 
-const MOST = 40, BALLS = 10;
+const MOST = 40, BALLS = 110;
 export const RING = 0, LINE = 1, PUDDLE = 2, WAVE = 3;
 export function createOmens(scene) {
   const plane = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), tint = new T.InstancedBufferAttribute(new Float32Array(MOST * 3), 3), state = new T.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
