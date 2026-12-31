@@ -37,6 +37,8 @@ vi.mock('three', async (load) => {
   }
   return { ...real, WebGLRenderer, TextureLoader }
 })
+// The house is drawn with pictures from a file, and nobody loads them here.
+vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 
 let g: any, s: any
 const $ = (q: string) => document.querySelector(q) as HTMLElement, $$ = (q: string) => [...document.querySelectorAll(q)] as HTMLElement[]

@@ -26,6 +26,8 @@ vi.mock('three', async (load) => {
   class TextureLoader { constructor(private manager: any) {} load(url: string) { this.manager.itemStart(url); setTimeout(() => this.manager.itemEnd(url)); return new real.Texture() } }
   return { ...real, WebGLRenderer, TextureLoader }
 })
+// The house is drawn with pictures from a file, and nobody loads them here.
+vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module

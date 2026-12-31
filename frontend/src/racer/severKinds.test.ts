@@ -48,6 +48,8 @@ vi.mock('three', async (load) => {
   }
   return { ...real, WebGLRenderer, TextureLoader }
 })
+// The house is drawn with pictures from a file, and nobody loads them here.
+vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 
 let g: any, s: any
 const DT = 1 / 60, D = Math.hypot, near = (o: any, q: any = s) => D(o.x - q.x, o.z - q.z)

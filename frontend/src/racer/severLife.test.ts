@@ -27,6 +27,8 @@ vi.mock('three', async (load) => {
   }
   return { ...real, WebGLRenderer, TextureLoader }
 })
+// The house is drawn with pictures from a file, and nobody loads them here.
+vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 // @ts-ignore: three comes without types
 import { Group } from 'three'
 // @ts-ignore: plain JS game module
