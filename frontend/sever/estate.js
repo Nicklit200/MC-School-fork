@@ -174,7 +174,7 @@ export function sync(s) {
     now.push(b);
   }
   // What lay in them, and what lay half done on them, is his. The orders belong to the master and go on by themselves.
-  for (const b of left) for (const o of [...(b.store || []), ...Object.entries(held(b)).map(([k, n]) => ({ k, n }))]) if (o) shelve(s, o.k, o.n, o.w);
+  for (const b of left) for (const o of [...(b.store || []), ...Object.entries(held(b)).map(([k, n]) => ({ k, n, w: b.mine.worn?.[k] }))]) if (o) shelve(s, o.k, o.n, o.w);
   // What he rides stays where he has left it, unless a wall stands there now.
   for (const b of s.built) if (b.loose && s.riding !== b.t && Object.entries(WINGS).some(([id, r]) => (p[id] || id === "house") && inside(b.x, b.z, r, 0.8))) delete b.loose;
   // What he has bought for his garden stands where it stood.

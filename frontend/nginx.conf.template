@@ -96,6 +96,20 @@ server {
         add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
     }
 
+    # The open link of the game: the very same page as the one of the owner, always the newest version, same rules. Nobody needs an
+    # account there, see frontend/sever/open.js.
+    location ~ ^/sever/play(/|/index\.html)?$ {
+        try_files /sever/index.html =404;
+        expires -1;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Permissions-Policy "geolocation=(), camera=(), microphone=(), display-capture=(), payment=(), usb=(), serial=(), bluetooth=(), midi=(), accelerometer=(), gyroscope=(), magnetometer=(), interest-cohort=()" always;
+        add_header X-XSS-Protection "0" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'none'" always;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    }
+
     # One more version by a link, same rules.
     location = /sever/vip/index.html {
         try_files $uri =404;

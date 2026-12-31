@@ -88,7 +88,7 @@ export function createBurner(g) {
       if (burnt > 0 || g.safe || !fires.some((q) => q.t > 0.15 && far(q, s) < K.r * 0.95)) return;
       burnt = K.beat;
       if (g.hides) return;
-      g.play("sizzle", 0.7); g.damage(K.burn, "огонь");
+      g.play("sizzle", 0.7); g.damage(K.burn, "огонь", 0);
     },
     marks(f, y, omens) {
       if (f.do === "lift") omens.put(LINE, FLAME, f.x + (sin(f.dir) * f.long) / 2, y, f.z + (cos(f.dir) * f.long) / 2, K.wide, { fill: f.u, light: 0.5 + 0.5 * min(1, f.n / (K.bend - K.lock)), long: f.long / 2, turn: f.dir, own: f.long });

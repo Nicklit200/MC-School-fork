@@ -10,9 +10,13 @@ export function mask(tris, cell = 0.005, more = 0) {
   const pad = Math.ceil(more / cell) + 2, w = Math.ceil((x1 - x0) / cell) + 2 * pad, h = Math.ceil((z1 - z0) / cell) + 2 * pad, on = new Uint8Array(w * h);
   x0 -= pad * cell; z0 -= pad * cell;
   for (let i = 0; i < tris.length; i += 6) {
-    const p = Array.from({ length: 6 }, (_, j) => (tris[i + j] - (j % 2 ? z0 : x0)) / cell), [ax, az, bx, bz, cx, cz] = p, all = (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
+    const ax = (tris[i] - x0) / cell, az = (tris[i + 1] - z0) / cell, bx = (tris[i + 2] - x0) / cell, bz = (tris[i + 3] - z0) / cell, cx = (tris[i + 4] - x0) / cell, cz = (tris[i + 5] - z0) / cell, all = (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
     if (Math.abs(all) < 1e-9) continue;
     const s = Math.sign(all), a = Math.max(0, Math.floor(Math.min(ax, bx, cx))), b = Math.min(w - 1, Math.ceil(Math.max(ax, bx, cx))), c = Math.max(0, Math.floor(Math.min(az, bz, cz))), d = Math.min(h - 1, Math.ceil(Math.max(az, bz, cz)));
+    // What lies on something else adds nothing: stitches, buckles, ropes.
+    let bare = false;
+    for (let z = c; z <= d && !bare; z++) for (let x = a; x <= b; x++) if (!on[z * w + x]) { bare = true; break; }
+    if (!bare) continue;
     // A square counts when its middle lies in the triangle or just beside it: thin things must not fall through the grid.
     const near = (u, v) => -0.35 * Math.hypot(u, v), n0 = near(bx - ax, bz - az), n1 = near(cx - bx, cz - bz), n2 = near(ax - cx, az - cz);
     for (let z = c; z <= d; z++) for (let x = a; x <= b; x++) {

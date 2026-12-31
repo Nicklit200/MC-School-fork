@@ -5,7 +5,7 @@
 // buildings look and where one stands in them: halls.js and hallview.js, the windows: orders.js, the moment itself: founding.js,
 // what he makes with his own hands: labor.js.
 import { BUILDS, FOLK, ITEMS, LEVELS, RECIPES, STANDS } from "./data.js";
-import { built, count, levelOf, missing, nextLevel, note, sumOf } from "./inventory.js";
+import { built, count, levelOf, missing, nextLevel, note, pull, sumOf } from "./inventory.js";
 import { form, lives } from "./people.js";
 import { arrange, barnOf, isLoot, stow } from "./stock.js";
 import { GLAD, idle, moodOf, souls } from "./village.js";
@@ -76,7 +76,7 @@ export function inherit(s, b, list) {
   for (const t of BUILDS[b.t].instead) if (!(s.count["build:" + t] > 0)) note(s, "build:" + t);
   for (const v of list) if (v.store) for (const o of v.store) if (o) shelve(s, o.k, o.n, o.w);
   // What lay half done at the old ones is his. The orders go on in the new building by themselves.
-  for (const v of list) for (const [k, n] of Object.entries(held(v))) shelve(s, k, n);
+  for (const v of list) for (const [k, n] of Object.entries(held(v))) shelve(s, k, n, v.mine.worn?.[k]);
   arrange(s);
   const back = comes(list);
   for (const [k, n] of Object.entries(back)) shelve(s, k, n);
@@ -88,15 +88,7 @@ export function inherit(s, b, list) {
 // for what they make by themselves.
 const lists = (s, own) => [s.chest, s.closet, ...(own && !s.zone ? [s.bag] : [])];
 const lying = (s, k, own = true) => lists(s, own).reduce((a, l) => a + sumOf(l, k), 0);
-function cut(s, k, n) {
-  for (const list of lists(s, true)) for (let i = list.length - 1; i >= 0 && n > 0; i--) {
-    const o = list[i];
-    if (o?.k !== k) continue;
-    const m = Math.min(n, o.n);
-    n -= m;
-    if (!(o.n -= m)) list[i] = null;
-  }
-}
+const cut = (s, k, n, worn) => pull(lists(s, true), k, n, worn);
 // So much of one thing for the i-th piece, the first is 0: all of them together cost a fifth less, rounded once.
 const share = (n, i, many, less) => Math.round(n * (i + many) * less) - Math.round(n * i * less);
 export const lessAt = (t) => (isHall(t) ? LESS : 1);
@@ -126,7 +118,7 @@ export function plan(s, k, n) { const t = standOf(s, k), { sec, lack } = piece(s
 // ---------- giving orders ----------
 // s.orders: for every one of them { at, jobs, extra, ready, made }, wherever he works: whoever has two benches is still one man.
 // jobs: [{ k, n, done, now }]. n: so many pieces or batches, done: so many of them are ready, now: the one he is at:
-// { t, all: seconds, took: what he took for it, more }. extra: what he makes by himself, so that enough of it lies there.
+// { t, all: seconds, took: what he took for it, worn: how much was left of what was not new, more }. extra: what he makes by himself, so that enough of it lies there.
 // Whoever is asked for may be named by his station as well.
 const who = (x) => WHO[x] || x, NONE = { jobs: [] };
 export const dutyOf = (s, x) => s.orders?.[who(x)] || NONE;
@@ -160,7 +152,7 @@ export function order(s, k, n = 1) {
   return true;
 }
 // What he had taken for a piece lies on the shelves again.
-const giveBack = (s, now) => { for (const [k, n] of Object.entries(now?.took || {})) shelve(s, k, n); arrange(s); };
+const giveBack = (s, now) => { for (const [k, n] of Object.entries(now?.took || {})) shelve(s, k, n, now.worn?.[k]); arrange(s); };
 export function cancel(s, x, i) {
   const [job] = jobsOf(s, x).splice(i, 1);
   if (job) giveBack(s, job.now);
@@ -183,10 +175,11 @@ export const speedOf = (s, k) => (!lives(s, k) || idle(s) ? 0 : moodOf(s, k) >= 
 // What he would make by himself now: of what he keeps ready the emptiest first.
 const low1 = (s, w) => Object.keys(s.keep || {}).filter((k) => WHO[standOf(s, k)] === w && able(s, k) && sumOf(s.chest, k) < s.keep[k]).sort((a, b) => sumOf(s.chest, a) / s.keep[a] - sumOf(s.chest, b) / s.keep[b]);
 const take1 = (s, job, bill1) => {
-  for (const [k, n] of Object.entries(bill1.take)) cut(s, k, n);
+  const worn = {};
+  for (const [k, n] of Object.entries(bill1.take)) cut(s, k, n, worn);
   arrange(s);
   const t = standOf(s, job.k), { more, sec, take } = bill1;
-  job.now = { t: 0, all: secOf(job.k, t) + sec, took: take, ...(Object.keys(more).length ? { more } : {}) };
+  job.now = { t: 0, all: secOf(job.k, t) + sec, took: take, ...(Object.keys(worn).length ? { worn } : {}), ...(Object.keys(more).length ? { more } : {}) };
   return job;
 };
 // The first order that has everything it takes. He begins with the next one if there is nothing for the first, and with none of
@@ -350,7 +343,7 @@ export function sane(s) {
   // The orders lay in the big buildings once.
   const old = {};
   for (const b of s.built) if (isHall(b.t)) { if (b.jobs || b.ready || b.made) old[WHO[b.t]] = { at: b.at, jobs: b.jobs, ready: b.ready, made: b.made }; for (const k of ["at", "jobs", "ready", "made"]) delete b[k]; }
-  const now = (q) => (q && fine(q.t) && fine(q.all) && q.all > 0 ? { now: { t: Math.max(0, Math.min(q.t, q.all)), all: q.all, took: bag(q.took), ...(q.more ? { more: bag(q.more) } : {}) } } : {});
+  const now = (q) => (q && fine(q.t) && fine(q.all) && q.all > 0 ? { now: { t: Math.max(0, Math.min(q.t, q.all)), all: q.all, took: bag(q.took), ...(q.worn ? { worn: bag(q.worn) } : {}), ...(q.more ? { more: bag(q.more) } : {}) } } : {});
   const all = { ...old, ...obj(s.orders) };
   s.orders = {};
   for (const [w, o] of Object.entries(all)) {

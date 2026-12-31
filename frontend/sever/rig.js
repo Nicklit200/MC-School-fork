@@ -4,7 +4,7 @@
 // rigstand.js. The car keeps its own book, s.grom.on, see grom.js.
 import { BUILDS, FROM, ITEMS, RECIPES, STEPS } from "./data.js";
 import { built } from "./inventory.js";
-import { FRAME, NEAR, bike, lack, lists, moto, own, seeks } from "./cycle.js";
+import { FRAME, NEAR, awaits, bike, lack, lists, moto, owed, own, seeks } from "./cycle.js";
 import { NEED, PARTS, fit, fitNo, isOn, runs } from "./grom.js";
 import { arrange } from "./stock.js";
 
@@ -54,7 +54,8 @@ export function no(s, k, p) {
   const { first } = RIG[k];
   if (p !== first && !on(s, k, first)) return own(s, first) ? "Сначала рама" : "Сначала рама: " + LIES[first];
   const after = AFTER[k]?.[p]?.[on(s, k, p)];
-  return !own(s, p) ? whence(k, p) : after && !on(s, k, after) ? "Сначала " + WORD[after].toLowerCase() : "";
+  const late = k === "bike" && owed(s).find((w) => w.got === p);
+  return !own(s, p) ? (late ? awaits(p, late.zone) : whence(k, p)) : after && !on(s, k, after) ? "Сначала " + WORD[after].toLowerCase() : "";
 }
 // What he can put on right now, what makes the greatest difference first.
 export const ready = (s, k) => (whole(s, k) ? [] : list(k).filter((p) => !no(s, k, p)));

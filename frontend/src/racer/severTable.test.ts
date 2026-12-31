@@ -226,7 +226,7 @@ describe('Sever table in the game', () => {
   it('gives fifteen in a hundred more for a work without a mistake', () => {
     open('pistol')
     build('pistol')
-    expect([s.gear.gun.w, text('#table .clean')]).toEqual([Math.round(ITEMS.pistol.wear * 1.15), 'Без ошибок: +15% выстрелов'])
+    expect([s.gear.gun.w, text('#table .clean')]).toEqual([Math.round(ITEMS.pistol.wear * 1.15), 'Без ошибок: на 15% прочнее'])
     // A smith gets more out of it as well.
     press('have')
     s.skills = { smith: 10 }

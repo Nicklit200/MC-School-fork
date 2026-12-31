@@ -9,28 +9,28 @@ export const ITEMS = {
   birchlog: { name: "Берёзовое бревно", max: 20, note: "Светлое дерево. На столярном столе становится берёзовой доской." },
   oaklog: { name: "Дубовое бревно", max: 20, note: "Тяжёлое и прочное, из Дубового леса. На столярном столе становится дубовой доской." },
   maplelog: { name: "Кленовое бревно", max: 20, note: "Твёрдое дерево из Чёрного леса и городка. На столярном столе становится кленовой доской." },
-  plank: { name: "Сосновая доска", max: 20, keep: true, note: "Обычная доска для стройки и верстаков." },
-  birchplank: { name: "Берёзовая доска", max: 20, keep: true, note: "Гладкая и лёгкая. Из неё режут рукояти оружия." },
-  oakplank: { name: "Дубовая доска", max: 20, keep: true, note: "Самая прочная доска. Для ворот и приклада винтовки." },
-  mapleplank: { name: "Кленовая доска", max: 20, keep: true, note: "Ровная и твёрдая. Из неё собирают большой стеллаж." },
+  plank: { name: "Сосновая доска", max: 20, note: "Обычная доска для стройки и верстаков." },
+  birchplank: { name: "Берёзовая доска", max: 20, note: "Гладкая и лёгкая. Из неё режут рукояти оружия." },
+  oakplank: { name: "Дубовая доска", max: 20, note: "Самая прочная доска. Для ворот и приклада винтовки." },
+  mapleplank: { name: "Кленовая доска", max: 20, note: "Ровная и твёрдая. Из неё собирают большой стеллаж." },
   stone: { name: "Известняк", max: 20, note: "Мелкие камни собирают руками. Валуны разбивают киркой." },
   iron: { name: "Железная руда", max: 20, note: "Рыжие жилы в карьере. В печи превращается в слитки." },
   copper: { name: "Медная руда", max: 20, note: "Зелёные жилы в карьере. Медь идёт на огнестрел и сирену." },
   coal: { name: "Уголь", max: 20, note: "Чёрные глыбы в карьере. Нужен для стали." },
-  ingot: { name: "Слиток железа", max: 20, keep: true, note: "Основа для мачете, брони и оружейного верстака." },
-  copperbar: { name: "Слиток меди", max: 20, keep: true, note: "Мягкий металл для огнестрела и сирены." },
-  steel: { name: "Слиток стали", max: 20, keep: true, note: "Прочный сплав железа и угля. Из него отливают части оружия." },
+  ingot: { name: "Слиток железа", max: 20, note: "Основа для мачете, брони и оружейного верстака." },
+  copperbar: { name: "Слиток меди", max: 20, note: "Мягкий металл для огнестрела и сирены." },
+  steel: { name: "Слиток стали", max: 20, note: "Прочный сплав железа и угля. Из него отливают части оружия." },
   titan: { name: "Титановая руда", max: 20, note: "Серебристые жилы в Глубоком руднике. Плавится только в печи 2 уровня." },
-  titanbar: { name: "Слиток титана", max: 20, keep: true, note: "Лёгкий и очень прочный. Для лучшей брони." },
-  spring: { name: "Пружина", max: 10, keep: true, note: "Часть оружия. Отливается в печи." },
-  tube: { name: "Ствол", max: 10, keep: true, note: "Часть оружия. Уходит много стали." },
-  receiver: { name: "Затвор", max: 10, keep: true, note: "Часть оружия. Самая сложная отливка." },
-  plate: { name: "Стальной лист", max: 20, keep: true, note: "Для стен, которые выдержат Орду." },
+  titanbar: { name: "Слиток титана", max: 20, note: "Лёгкий и очень прочный. Для лучшей брони." },
+  spring: { name: "Пружина", max: 10, note: "Часть оружия. Отливается в печи." },
+  tube: { name: "Ствол", max: 10, note: "Часть оружия. Уходит много стали." },
+  receiver: { name: "Затвор", max: 10, note: "Часть оружия. Самая сложная отливка." },
+  plate: { name: "Стальной лист", max: 20, note: "Для стен, которые выдержат Орду." },
   // Only the masters in the big buildings of a settlement make these, and only when they are ordered, see works.js.
-  armorplate: { name: "Бронеплита", max: 10, keep: true, note: "Толстая и тяжёлая. Для титановой брони и для машины. Льют в плавильне на заказ." },
-  beam: { name: "Усиленная балка", max: 10, keep: true, note: "Дуб в железной оковке. На ней держится второй ярус склада. Делают на лесопилке на заказ." },
-  section: { name: "Секция стального забора", max: 10, keep: true, note: "Два метра стальных прутьев. Ею закрывают пролом в заборе. Куют в кузнице на заказ." },
-  cararmor: { name: "Броня для «Грома»", max: 1, keep: true, note: "Листы на борта и решётки на стёкла. Куют в кузнице на заказ, вешают на «Гром» в гараже." },
+  armorplate: { name: "Бронеплита", max: 10, note: "Толстая и тяжёлая. Для титановой брони и для машины. Льют в плавильне на заказ." },
+  beam: { name: "Усиленная балка", max: 10, note: "Дуб в железной оковке. На ней держится второй ярус склада. Делают на лесопилке на заказ." },
+  section: { name: "Секция стального забора", max: 10, note: "Два метра стальных прутьев. Ею закрывают пролом в заборе. Куют в кузнице на заказ." },
+  cararmor: { name: "Броня для «Грома»", max: 1, note: "Листы на борта и решётки на стёкла. Куют в кузнице на заказ, вешают на «Гром» в гараже." },
   powder: { name: "Порох", max: 20, note: "Без него не собрать огнестрел. Смешивается из серы и угля." },
   lead: { name: "Свинец", max: 20, note: "Серые тяжёлые глыбы в Глубоком руднике. Для автомата и минигана." },
   sulfur: { name: "Сера", max: 20, note: "Жёлтые глыбы в Глубоком руднике. С углём даёт порох." },
@@ -42,7 +42,7 @@ export const ITEMS = {
   nails: { name: "Гвозди", max: 20, note: "Лежат в ящиках и карманах заражённых." },
   tape: { name: "Изолента", max: 20, note: "Для сложных вещей. Ищите в ящиках." },
   bolts: { name: "Болты", max: 20, note: "Для верстака и рации. Ищите в ящиках." },
-  chip: { name: "Плата", max: 5, note: "Из красных ящиков в депо. Нужна для рации. При гибели сохраняется." },
+  chip: { name: "Плата", max: 5, note: "Из красных ящиков в депо. Нужна для рации." },
   berry: { name: "Ягоды", max: 20, note: "Немного еды и воды.", food: 8, water: 5, hp: 2, sound: "eat" },
   meat: { name: "Сырое мясо", max: 10, note: "Пожарьте на костре у дома. Сырым есть опасно: отнимает 6 здоровья.", food: 10, hp: -6, sound: "eat" },
   roast: { name: "Жареное мясо", max: 10, note: "Сытная еда с костра: 36 еды и 12 здоровья.", food: 36, hp: 12, sound: "eat" },
@@ -72,50 +72,50 @@ export const ITEMS = {
   bandage: { name: "Бинт", max: 10, note: "Восстанавливает 25 здоровья.", hp: 25, quick: true, sound: "bandage" },
   med: { name: "Аптечка", max: 5, note: "Восстанавливает 60 здоровья.", hp: 60, quick: true, sound: "bandage" },
   kit: { name: "Армейская аптечка", max: 3, note: "Восстанавливает 120 здоровья. Лежит в карантине, сейфах и у солдат.", hp: 120, quick: true, sound: "bandage" },
-  kevlar: { name: "Кевларовая ткань", max: 10, keep: true, note: "Для брони, которая держит удары горожан." },
-  motor: { name: "Электромотор", max: 5, keep: true, note: "Сердце дисковой пилы." },
-  engine: { name: "Бензомотор", max: 1, keep: true, note: "Из старой бензопилы. Пила ломается, а он остаётся." },
-  battery: { name: "Аккумулятор", max: 5, keep: true, note: "Без него пила не заведётся." },
+  kevlar: { name: "Кевларовая ткань", max: 10, note: "Для брони, которая держит удары горожан." },
+  motor: { name: "Электромотор", max: 5, note: "Сердце дисковой пилы." },
+  engine: { name: "Бензомотор", max: 1, note: "Из старой бензопилы. Пила ломается, а он остаётся." },
+  battery: { name: "Аккумулятор", max: 5, note: "Без него пила не заведётся." },
   // The four parts of the motorcycle: each of them lies in one place only.
-  frame: { name: "Рама мотоцикла", max: 1, keep: true, note: "Тяжёлая, но целая. С мотоцикла, который влетел в дуб." },
-  gastank: { name: "Бензобак", max: 1, keep: true, note: "Помят, но не течёт. С разбитого мотоцикла в депо." },
-  tyre: { name: "Мотоколесо", max: 2, keep: true, note: "На мотоцикл нужно два. Резина ещё живая." },
-  block: { name: "Двигатель мотоцикла", max: 1, keep: true, note: "Две банки, ещё живой. Крутил лебёдку на руднике." },
-  fuel: { name: "Канистра бензина", max: 5, keep: true, note: "Одной хватает на поездку на мотоцикле туда и обратно, «Грому» нужны две." },
+  frame: { name: "Рама мотоцикла", max: 1, note: "Тяжёлая, но целая. С мотоцикла, который влетел в дуб." },
+  gastank: { name: "Бензобак", max: 1, note: "Помят, но не течёт. С разбитого мотоцикла в депо." },
+  tyre: { name: "Мотоколесо", max: 2, note: "На мотоцикл нужно два. Резина ещё живая." },
+  block: { name: "Двигатель мотоцикла", max: 1, note: "Две банки, ещё живой. Крутил лебёдку на руднике." },
+  fuel: { name: "Канистра бензина", max: 5, note: "Одной хватает на поездку на мотоцикле туда и обратно, «Грому» нужны две." },
   // The three pieces of a drawing: the engine, the armour, the turbine. The first one lies in the bunker.
-  plan: { name: "Схема, часть 1 из 3", max: 1, keep: true, dear: true, note: "Чертёж форсированного двигателя. Михалыч поймёт." },
-  plan2: { name: "Схема, часть 2 из 3", max: 1, keep: true, dear: true, note: "Чертёж тарана и брони для «Грома»." },
-  plan3: { name: "Схема, часть 3 из 3", max: 1, keep: true, dear: true, note: "Чертёж турбины для «Грома»." },
+  plan: { name: "Схема, часть 1 из 3", max: 1, dear: true, note: "Чертёж форсированного двигателя. Михалыч поймёт." },
+  plan2: { name: "Схема, часть 2 из 3", max: 1, dear: true, note: "Чертёж тарана и брони для «Грома»." },
+  plan3: { name: "Схема, часть 3 из 3", max: 1, dear: true, note: "Чертёж турбины для «Грома»." },
   // What «Гром» needs to run again, see grom.js: each of them lies in one place only.
-  v8: { name: "Двигатель «Грома»", max: 1, keep: true, note: "Восемь цилиндров. С таким «Гром» обгонит всё, что ещё бегает." },
-  radiator: { name: "Радиатор", max: 1, keep: true, note: "Соты целые. Для «Грома»." },
-  gearbox: { name: "Коробка передач", max: 1, keep: true, note: "Четыре передачи, и все щёлкают. Для «Грома»." },
-  pump: { name: "Бензонасос", max: 1, keep: true, note: "Снят с фуры в чёрном лесу. Для «Грома»." },
-  bigwheel: { name: "Широкое колесо", max: 4, keep: true, note: "На «Гром» нужно четыре." },
+  v8: { name: "Двигатель «Грома»", max: 1, note: "Восемь цилиндров. С таким «Гром» обгонит всё, что ещё бегает." },
+  radiator: { name: "Радиатор", max: 1, note: "Соты целые. Для «Грома»." },
+  gearbox: { name: "Коробка передач", max: 1, note: "Четыре передачи, и все щёлкают. Для «Грома»." },
+  pump: { name: "Бензонасос", max: 1, note: "Снят с фуры в чёрном лесу. Для «Грома»." },
+  bigwheel: { name: "Широкое колесо", max: 4, note: "На «Гром» нужно четыре." },
   // The bunker, see vault.js. Whoever has had a card in his hands once can open its doors for ever.
-  bluecard: { name: "Синяя карта", max: 1, keep: true, carry: true, note: "Пропуск офицера. Открывает синие двери в бункере." },
-  redcard: { name: "Красная карта", max: 1, keep: true, carry: true, note: "Пропуск дежурного. Открывает красные двери в бункере." },
+  bluecard: { name: "Синяя карта", max: 1, carry: true, note: "Пропуск офицера. Открывает синие двери в бункере." },
+  redcard: { name: "Красная карта", max: 1, carry: true, note: "Пропуск дежурного. Открывает красные двери в бункере." },
   // The trading city, see mall.js. Gold and stones are good for nothing but the market on its roof.
-  gold: { name: "Золото", max: 10, keep: true, note: "Кольца и цепочки. Торговцы на крыше торгового города берут их охотно." },
-  gem: { name: "Самоцвет", max: 5, keep: true, note: "Рубины и сапфиры. За такие отдают лучшее, что есть под прилавком." },
+  gold: { name: "Золото", max: 10, note: "Кольца и цепочки. Торговцы на крыше торгового города берут их охотно." },
+  gem: { name: "Самоцвет", max: 5, note: "Рубины и сапфиры. За такие отдают лучшее, что есть под прилавком." },
   // The old airfield, see stores12.js. fleet: how much faster whoever wears it is on his feet.
-  dural: { name: "Дюраль", max: 20, keep: true, note: "Лёгкий металл с самолётов. На рынке торгового города его меняют на еду." },
-  airradio: { name: "Авиационная рация", max: 1, keep: true, note: "С вышки. Дома слышит дальше: голоса в эфире будут чаще." },
-  gnome: { name: "Садовый гном", max: 1, keep: true, note: "Стоит в саду и держит фонарь. Дома сам найдёт себе место." },
-  flamingo: { name: "Розовый фламинго", max: 1, keep: true, note: "Весёлая птица для сада. Дома сама найдёт себе место." },
-  owl: { name: "Каменная сова", max: 1, keep: true, note: "Сторожит сад и никогда не моргает. Дома сама найдёт себе место." },
-  disc: { name: "Отрезной диск", max: 10, keep: true, carry: true, note: "Одного диска хватает на одну решётку." },
-  wheel: { name: "Велосипедное колесо", max: 4, keep: true, note: "На велосипед нужно два. Их снимают со старых велосипедов." },
-  chain: { name: "Велосипедная цепь", max: 2, keep: true, note: "Без неё педали крутятся впустую. Ищите на старых велосипедах." },
+  dural: { name: "Дюраль", max: 20, note: "Лёгкий металл с самолётов. На рынке торгового города его меняют на еду." },
+  airradio: { name: "Авиационная рация", max: 1, note: "С вышки. Дома слышит дальше: голоса в эфире будут чаще." },
+  gnome: { name: "Садовый гном", max: 1, note: "Стоит в саду и держит фонарь. Дома сам найдёт себе место." },
+  flamingo: { name: "Розовый фламинго", max: 1, note: "Весёлая птица для сада. Дома сама найдёт себе место." },
+  owl: { name: "Каменная сова", max: 1, note: "Сторожит сад и никогда не моргает. Дома сама найдёт себе место." },
+  disc: { name: "Отрезной диск", max: 10, carry: true, note: "Одного диска хватает на одну решётку." },
+  wheel: { name: "Велосипедное колесо", max: 4, note: "На велосипед нужно два. Их снимают со старых велосипедов." },
+  chain: { name: "Велосипедная цепь", max: 2, note: "Без неё педали крутятся впустую. Ищите на старых велосипедах." },
   // The rest of the bicycle, see rig.js: three more to be found, two he makes himself.
-  bikeframe: { name: "Рама велосипеда", max: 1, keep: true, note: "С неё всё начинается. Её ставят на подставку дома." },
-  bikebar: { name: "Руль велосипеда", max: 1, keep: true, note: "Со звонком. Ищите на старых велосипедах." },
-  bikeseat: { name: "Седло велосипеда", max: 1, keep: true, note: "Кожа потёрта, пружины целы. Ищите на старых велосипедах." },
+  bikeframe: { name: "Рама велосипеда", max: 1, note: "С неё всё начинается. Её ставят на подставку дома." },
+  bikebar: { name: "Руль велосипеда", max: 1, note: "Со звонком. Ищите на старых велосипедах." },
+  bikeseat: { name: "Седло велосипеда", max: 1, note: "Кожа потёрта, пружины целы. Ищите на старых велосипедах." },
   // one: he needs only one of it. With a name: for that thing, and what sits on it already counts as well, see hasOne().
-  pedals: { name: "Педали", max: 1, keep: true, one: "bike", note: "Пара педалей с шатунами. Делают на верстаке." },
-  carrier: { name: "Багажник велосипеда", max: 1, keep: true, one: "bike", note: "Ящик над задним колесом: 15 ячеек. Делают на верстаке." },
+  pedals: { name: "Педали", max: 1, one: "bike", note: "Пара педалей с шатунами. Делают на верстаке." },
+  carrier: { name: "Багажник велосипеда", max: 1, one: "bike", note: "Ящик над задним колесом: 15 ячеек. Делают на верстаке." },
   crowbar: { name: "Лом", slot: "weapon", dmg: 27, rate: 0.66, reach: 1.75, wear: 60, note: "Отрывает доски с заколоченных дверей. Герой сам берёт его из рюкзака. Годится и для драки." },
-  cutter: { name: "Дисковая пила", keep: true, carry: true, note: "Режет решётки и засовы. На каждую дверь уходит один отрезной диск. Очень громкая." },
+  cutter: { name: "Дисковая пила", carry: true, note: "Режет решётки и засовы. На каждую дверь уходит один отрезной диск. Очень громкая." },
   bat: { name: "Бита", slot: "weapon", dmg: 20, rate: 0.62, reach: 1.75, wear: 60, note: "Надёжная, пока не треснет." },
   nailbat: { name: "Бита с гвоздями", slot: "weapon", dmg: 31, rate: 0.66, reach: 1.75, wear: 70, note: "Для неё нужна целая бита, в рюкзаке или на складе. Надетую сначала снимите." },
   // Guns need no rounds. wear: how often a new one can fire, then it breaks. aim: how many shots of a hundred hit,
@@ -128,7 +128,7 @@ export const ITEMS = {
   smg: { name: "Автомат", slot: "gun", dmg: 27, rate: 0.13, range: 11, aim: 68, auto: true, sound: "burst", wear: 180, note: "Стреляет очередью, пока держите кнопку." },
   // Only the armourer on the roof of the trading city has these.
   carbine: { name: "Тихий карабин", slot: "gun", dmg: 66, rate: 0.8, range: 14, aim: 90, fade: 6, pierce: 2, quiet: true, sound: "bow", wear: 60, note: "На стволе глушитель. Бьёт дальше винтовки, а слышно не дальше соседней комнаты." },
-  minigun: { name: "Миниган", slot: "gun", dmg: 25, rate: 0.07, range: 11, aim: 64, auto: true, spin: 0.8, slow: 0.4, pierce: 2, sound: "burst", wear: 500, note: "Раскручивается почти секунду и замедляет вас, зато косит толпу." },
+  minigun: { name: "Миниган", slot: "gun", dmg: 25, rate: 0.07, range: 11, aim: 64, auto: true, spin: 0.8, slow: 0.4, pierce: 2, sound: "burst", wear: 500, heavy: true, note: "Раскручивается почти секунду, зато косит толпу. Тяжёлый: в поход его не взять, он для Орды у дома." },
   axe: { name: "Топор", slot: "weapon", dmg: 16, rate: 0.7, reach: 1.7, wear: 45, note: "Рубит деревья. При добыче герой сам берёт его из рюкзака." },
   pick: { name: "Кирка", slot: "weapon", she: true, dmg: 15, rate: 0.75, reach: 1.7, wear: 45, note: "Разбивает валуны и железные жилы. При добыче герой сам берёт её из рюкзака." },
   // Power tools run as long as the button is held. power: what they cut besides zombies. bite: how many blows of a simple
@@ -145,24 +145,44 @@ export const ITEMS = {
   knife: { name: "Нож", slot: "knife", max: 1, one: true, note: "Спасает один раз, если зомби схватит вас в тумане. После удара ломается, драться им нельзя." },
   spear: { name: "Копьё", slot: "weapon", dmg: 24, rate: 0.72, reach: 2.5, wear: 50, note: "Достаёт раньше, чем враг успеет ударить." },
   machete: { name: "Мачете", slot: "weapon", dmg: 34, rate: 0.52, reach: 1.8, wear: 80, note: "Надёжный клинок, быстрый и острый." },
-  cap: { name: "Шапка", slot: "head", def: 4, note: "Тёплая вязаная шапка." },
-  helmet: { name: "Каска", slot: "head", def: 12, note: "Стальная. Горожане бьют по голове." },
-  visor: { name: "Шлем с забралом", slot: "head", def: 18, note: "Закрывает и лицо. Такие носил спецназ." },
-  suit: { name: "Костюм сапёра", slot: "body", def: 52, note: "Плиты от шеи до пояса. С ним хватит и лёгкой обуви." },
-  jacket: { name: "Куртка", slot: "body", def: 8, note: "Старая куртка на меху." },
-  flightjacket: { name: "Куртка пилота", slot: "body", def: 22, fleet: 1.08, note: "Кожа на меху. Тепло, и ноги будто сами несут." },
-  vest: { name: "Бронежилет", slot: "body", def: 26, note: "Железные пластины под тканью." },
-  armor: { name: "Тяжёлый бронежилет", slot: "body", def: 40, note: "Сталь и кевлар. В городке и больнице без него тяжело." },
+  // def: out of a hundred so much of a blow never arrives. wear: so many blows it takes before it is through, see wear.js. Every blow
+  // hits one place of his body, and only what he wears there takes it. Measured with a robot: on one outing a clumsy player takes about
+  // twenty-two blows in the wood or the quarry and three more on the road there, in the town and the hospital two or three times that.
+  cap: { name: "Кепка", slot: "head", def: 4, wear: 25, note: "С волком на лбу. Солнце больше не слепит." },
+  helmet: { name: "Каска", slot: "head", def: 12, wear: 75, note: "Стальная. Горожане бьют по голове." },
+  visor: { name: "Шлем с забралом", slot: "head", def: 18, wear: 110, note: "Закрывает и лицо. Такие носил спецназ." },
+  suit: { name: "Костюм сапёра", slot: "body", def: 52, wear: 210, note: "Плиты от шеи до пояса. С ним хватит и лёгкой обуви." },
+  jacket: { name: "Куртка", slot: "body", def: 8, wear: 50, note: "Старая куртка на меху." },
+  flightjacket: { name: "Куртка пилота", slot: "body", def: 22, wear: 100, fleet: 1.08, note: "Кожа на меху. Тепло, и ноги будто сами несут." },
+  vest: { name: "Бронежилет", slot: "body", def: 26, wear: 100, note: "Железные пластины под тканью." },
+  armor: { name: "Тяжёлый бронежилет", slot: "body", def: 40, wear: 160, note: "Сталь и кевлар. В городке и больнице без него тяжело." },
   // cap: whoever wears it may be guarded better than all the others.
-  titanarmor: { name: "Титановая броня", slot: "body", def: 52, cap: 78, note: "Титан, бронеплиты и кевлар. Крепче ничего не бывает. Куют в кузнице на заказ." },
-  jeans: { name: "Джинсы", slot: "legs", def: 5, note: "Потёртые, но крепкие." },
-  pads: { name: "Штаны с наколенниками", slot: "legs", def: 12, note: "Кевлар и пластиковые щитки." },
-  boots: { name: "Ботинки", slot: "feet", def: 4, note: "Не промокают." },
-  berets: { name: "Берцы", slot: "feet", def: 8, note: "Высокие армейские ботинки." },
+  titanarmor: { name: "Титановая броня", slot: "body", def: 52, wear: 280, cap: 78, note: "Титан, бронеплиты и кевлар. Крепче ничего не бывает. Куют в кузнице на заказ." },
+  jeans: { name: "Джинсы", slot: "legs", def: 5, wear: 35, note: "Потёртые, но крепкие." },
+  pads: { name: "Штаны с наколенниками", slot: "legs", def: 12, wear: 90, note: "Кевлар и пластиковые щитки." },
+  boots: { name: "Ботинки", slot: "feet", def: 4, wear: 25, note: "Не промокают." },
+  berets: { name: "Берцы", slot: "feet", def: 8, wear: 65, note: "Высокие армейские ботинки." },
   pack: { name: "Рюкзак", slot: "back", cells: 5, note: "Ещё одна строка, 5 мест. Для начала хватит." },
   bigpack: { name: "Большой рюкзак", slot: "back", cells: 10, note: "Ещё две строки, 10 мест. Шьют на верстаке." },
   armypack: { name: "Армейский рюкзак", slot: "back", cells: 20, note: "Ещё четыре строки, 20 мест. Кевлар для него есть только далеко от дома." },
 };
+// Whoever dies out there loses his backpack with all that is in it, see afterDeath() in inventory.js. Everything can be found or made
+// again: the red boxes in the depot have a new board on every trip, the parts of the bicycle hang on other old ones, the parts of the
+// motorcycle and of the car lie in their old places again, and Egor has another motor for the saw. Only these stay with him, because
+// there is one of each and it is found once:
+export const STAYS = [
+  // The three sheets of the drawing: taken out of the vault, the safe and the hangar for good. Without them «Гром» gets no engine, no ram
+  // and no turbine.
+  "plan", "plan2", "plan3",
+  // The set from the tower of the airfield and the jacket out of the locker of its pilots: both places are empty from then on.
+  "airradio", "flightjacket",
+  // The pitchfork Galina has fought with: she gives it away once, and nobody makes or sells another one.
+  "fork",
+  // A pick from an older version of this game: the same, and it lies nowhere any more.
+  "titanpick",
+  // The two cards of the bunker, from games in which he still carried them about. Their doors stay open for him anyway, see vault.js.
+  "bluecard", "redcard",
+];
 // What a good dish does. Only one works at a time, the next one takes its place.
 export const BUFFS = {
   swift: { name: "Лёгкие ноги", icon: "sneak", note: "бег на 15% быстрее, в забеге уклоняетесь проворнее" },
@@ -399,13 +419,20 @@ export const SKILLS = {
   lock: { name: "Взломщик", art: "crowbar", step: 0.05, gives: [["Скорость взлома", more, "%"]], three: "Режете решётки пилой", five: "Вскрываете сейфы", ten: "Взлом почти бесшумный" },
   stamina: { name: "Выносливость", art: "water", step: 0.04, gives: [["Голод и жажда", less, "%"], ["Еда и вода дают", more, "%"]], five: "Кувырок вдвое дешевле", ten: "Ещё один ряд в рюкзаке" },
   health: { name: "Здоровье", art: "med", step: 0.03, gives: [["Здоровье", (v) => Math.round(100 + v * 100), ""]], five: "Бинты и аптечки +25%", ten: "Второй шанс раз за вылазку" },
-  smith: { name: "Оружейник", art: "gunbench", step: 0.05, gives: [["Пистолет, выстрелов", (v) => Math.round(ITEMS.pistol.wear * (1 + v)), ""], ["Износ вещей", less, "%"]], five: "Чините инструменты и биты", ten: "Затвор из обломков" },
+  smith: { name: "Оружейник", art: "gunbench", step: 0.05, gives: [["Новое оружие крепче", more, "%"], ["Износ вещей", less, "%"]], five: "Чините инструменты и биты", ten: "Затвор из обломков" },
 };
-// What a worn thing needs to be as good as new. Guns are not repaired: a used up one breaks.
+// What a worn thing needs to be as good as new. Guns are not repaired: a used up one breaks. Tools take a trained smith, clothes and
+// armour anybody can mend, with a little of what they are made of.
 export const FIXES = {
   axe: { log: 1, stone: 1 }, pick: { log: 1, stone: 1 }, spear: { log: 1, stone: 1 }, bat: { log: 1 }, nailbat: { log: 1, nails: 2 }, machete: { ingot: 1 },
   crowbar: { ingot: 1 }, wrench: { ingot: 1 }, fork: { log: 1, ingot: 1 }, titanpick: { steel: 1 }, sledge: { steel: 1 },
+  cap: { cloth: 1 }, jacket: { cloth: 2 }, jeans: { cloth: 2 }, boots: { hide: 1 }, berets: { hide: 1 }, flightjacket: { hide: 1 },
+  pads: { plastic: 1 }, vest: { ingot: 1 }, helmet: { steel: 1 }, visor: { steel: 1 }, armor: { steel: 1 }, suit: { kevlar: 1 }, titanarmor: { titanbar: 1 },
 };
+// What is sewn, with needle and thread. All the rest is mended.
+export const SEWN = ["cap", "jacket", "flightjacket", "jeans", "pads"];
+// Less than this part of it is left: from here on one sees it on him as well.
+export const RAGS = 1 / 3;
 // Where raw things come from. Recipes add their own workplace.
 export const FROM = {
   log: "ветки на земле, сосны топором", birchlog: "берёзы в ближнем бору, топор", oaklog: "дубы в Дубовом лесу и на ферме, топор", maplelog: "клёны в Чёрном лесу и в городке, топор", stone: "камни на земле, валуны киркой", iron: "рыжие жилы в карьере, кирка", copper: "зелёные жилы в карьере, кирка", coal: "чёрные глыбы в карьере, кирка",

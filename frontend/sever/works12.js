@@ -110,7 +110,7 @@ export function createField(g) {
   function fill() {
     if (give(s, "fuel", 1)) return g.fail("Канистры больше некуда класть");
     s.count.pump12 = (s.trips || 0) * 100 + poured() + 1;
-    g.float("+1 " + ITEMS.fuel.name, "good"); g.play("pour12"); g.changed();
+    g.float("+1 " + ITEMS.fuel.name, "good", "fuel"); g.play("pour12"); g.changed();
     says("store");
     const o = deeds.find((q) => q.k === "pump");
     g.later(260, () => { if (here() && poured() < TANK && far(o) < 1.9 && !g.busyJob && g.pull() < 0.1 && !(g.combat > 0)) use(o); });
@@ -119,7 +119,7 @@ export function createField(g) {
     if (give(s, "plan3", 1)) return g.fail("Ваш рюкзак полон");
     mark("plan");
     if (sheet) { sheet.removeFromParent(); dispose(sheet); sheet = null; }
-    g.play("chapter"); g.float("+1 " + ITEMS.plan3.name, "good"); g.gainXp(150);
+    g.play("chapter"); g.float("+1 " + ITEMS.plan3.name, "good", "plan3"); g.gainXp(150);
     g.banner("Часть 3 из 3", "Чертёж турбины");
     g.later(3600, () => tell("plan", 25));
     g.changed();
@@ -128,7 +128,7 @@ export function createField(g) {
     if (give(s, "airradio", 1)) return g.fail("Ваш рюкзак полон");
     mark("radio");
     if (W.set12) { const m = W.set12, h = W.houses.find((q) => q.own.includes(m)); if (h) h.own.splice(h.own.indexOf(m), 1); m.removeFromParent(); dispose(m); W.set12 = null; }
-    g.play("bell"); g.float("+1 " + ITEMS.airradio.name, "good"); g.gainXp(40); g.changed();
+    g.play("bell"); g.float("+1 " + ITEMS.airradio.name, "good", "airradio"); g.gainXp(40); g.changed();
   }
   // key: what the hand button says, no: why it does not work now, busy: while he is at it.
   const DEED = {
@@ -190,10 +190,12 @@ export function createField(g) {
     const picture = (i, open) => { const b = new Batch(), hex = TONES[i % TONES.length]; b.at(0, 0); if (!open) bag(b, hex); else { b.soft("*plain", hex, 0, 0, 0, 0.62, 0.13, 0.42, 0.04).box("plain", 0x1a1412, 0, 0.125, 0, 0.54, 0.012, 0.34).frame(0, 0.13, -0.2, -1.95, 0, 0, () => b.soft("*plain", hex, 0, 0, 0.21, 0.62, 0.1, 0.42, 0.04)); } return b.mesh(); };
     const put = (c) => { const [x, z, a] = pos(c.u), up = c.fall > 0 ? BELT.drop * (c.fall / 0.4) ** 2 : 0; c.x = at.x + x; c.z = at.z + z; c.m.position.set(c.x, at.y + up, c.z); c.m.rotation.y = -a + c.tilt; if (c.q) { c.q.x = c.x; c.q.z = c.z; } };
     function take12(c) {
-      const got = inside(c.i, p.cases.trip, dice); let lost = 0;
+      const left = (p.cases.left ??= {}), got = left[c.i] || inside(c.i, p.cases.trip, dice), rest = [];
+      got.forEach(([k, n], j) => { const no = give(s, k, n); if (no) rest.push([k, no]); if (n - no > 0) g.later(j * 330, () => g.float("+" + (n - no) + " " + ITEMS[k].name, "good", k)); });
+      // What finds no room stays in it and goes round once more.
+      if (rest.length) { left[c.i] = rest; hold = null; g.fail("Рюкзак полон. Чемодан едет дальше"); return g.changed(); }
+      delete left[c.i];
       p.cases.got.push(c.i);
-      got.forEach(([k, n], j) => { const no = give(s, k, n); lost += no; if (n - no > 0) g.later(j * 330, () => g.float("+" + (n - no) + " " + ITEMS[k].name, "good")); });
-      if (lost) g.later(700, () => g.say("Рюкзак полон, остальное уехало"));
       g.play("latch"); g.gainXp(6);
       const old = c.m; c.m = W.own(picture(c.i, true), 0, 0, 0); old.removeFromParent(); dispose(old); put(c);
       const i = g.world.objects.indexOf(c.q); if (i >= 0) g.world.objects.splice(i, 1); deeds.splice(deeds.indexOf(c.q), 1); c.q = null; hold = null;

@@ -157,7 +157,7 @@ export function createCommandant(g) {
       if (burnt > 0 || g.safe || !clouds.some((c) => c.l === (s.l || 0) && c.t > 0.3 && c.t < G.lasts - 0.6 && hypot(c.x - s.x, c.z - s.z) < G.wide * 0.94 && !g.world.between(c, s, true))) return;
       burnt = G.beat;
       g.cry("cough7", s, 0.8);
-      g.damage(G.burn, "газ Коменданта");
+      g.damage(G.burn, "газ Коменданта", 0);
     },
     marks(f, y, omens) {
       if (f.do === "brace") omens.put(LINE, RUSH, f.x + (sin(f.dir) * f.long) / 2, y, f.z + (cos(f.dir) * f.long) / 2, K.wide * 0.95, { fill: f.u, light: 0.5 + 0.5 * min(1, f.n / (K.coil - K.lock)), long: f.long / 2, turn: f.dir, own: f.long });

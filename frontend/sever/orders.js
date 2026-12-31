@@ -2,6 +2,7 @@
 // two ways to get a thing, by his own hands or ordered, and the page "Работа" in the window "Посёлок": who has what to do, for
 // how long, and what is missing. What an order costs and how the masters work comes from works.js, what his own work costs
 // him from labor.js, how it looks is in orders.css.
+import { gradeTag } from "./rarity.js";
 import { PARTS as GUNPARTS, stateOf as onTable } from "./table.js";
 import { BUILDS, FOLK, ITEMS, RECIPES, madeAt } from "./data.js";
 import { built, count, replaced, sumOf } from "./inventory.js";
@@ -94,7 +95,7 @@ export function createOrders(g) {
   function plan(t, k, times, { art, btn, facts, have, answer, num, source, tale, pin, seek }) {
     const r = RECIPES[k], it = ITEMS[k], hall = works.isHall(t), who = works.masterOf(t), home = works.stateOf(s, t).home, one = single(k), begun = labor.mineOf(s, t), hands = !r.order && works.able(s, k), gun = isGun(k), dark = works.unknown(s, k);
     // He has never seen how it is built: only its shape, and where the blueprint may be.
-    if (dark) return '<section class="plan make dark"><div class="blue">' + art(k) + "<h2>" + it.name + "</h2><small>" + facts(k) + "</small>" + pin(k) + "</div>" + tale(k) + '<p class="wait">' + glyph("lock") + "<span><b>Нужен чертёж.</b> " + dark.replace("Чертёж: ", "Искать: ") + "</span></p></section>";
+    if (dark) return '<section class="plan make dark"><div class="blue">' + art(k) + "<h2>" + it.name + "</h2><small>" + [gradeTag(k), facts(k)].filter(Boolean).join(", ") + "</small>" + pin(k) + "</div>" + tale(k) + '<p class="wait">' + glyph("lock") + "<span><b>Нужен чертёж.</b> " + dark.replace("Чертёж: ", "Искать: ") + "</span></p></section>";
     const can = hands ? most(s, k) : 0, n = one ? 1 : Math.max(1, Math.min(times, top(k) || 1)), mineN = Math.min(n, Math.max(1, can)), m = Math.min(n, works.MOST), p = works.plan(s, k, m), no = home ? works.refuses(s, k, m) : "", lack = Object.keys(p.lack), cheap = works.price(k, m, t);
     const line = (i) => {
       // What lies in his backpack counts as well: at home the masters take it from there, too.
@@ -116,7 +117,7 @@ export function createOrders(g) {
     const put = home ? btn("order:put", "<span>Заказать" + many(m) + small(lesson ? "сначала сами: " + lesson[0] + " из " + lesson[1] : works.span(p.sec) + (less ? ", дешевле" : "")) + "</span>", (lesson ? "teal" : "gold wide") + (no || s.count["once:order"] ? "" : " first"), !!no || !!s.wave) : "";
     // Beside the order: so many of it always lie ready, if he says so once.
     const kept = works.kept(s, k), keep = home && works.piles(k) && works.able(s, k) && !lesson ? btn("order:keep", "<span>" + (kept || (n > 1 ? pieces(k, n) : works.STOCK)) + small(kept ? "держит" : "держать") + "</span>", "keep" + (kept ? " on" : "")) : "";
-    return '<section class="plan make' + (home || hall ? " hall" : "") + (word ? " told" : "") + '"><div class="blue">' + art(k) + "<h2>" + it.name + "</h2><small>" + (answer(k) || [r.n > 1 && num(r.n, "штука", "штуки", "штук") + " за раз", facts(k)].filter(Boolean).join(", ")) + "</small>" + have(k) + pin(k) + "</div>" + tale(k) + mats + word + dial + (own1 + put ? "<footer" + (keep ? ' class="trio">' : ">") + own1 + put + keep + "</footer>" : "") + "</section>";
+    return '<section class="plan make' + (home || hall ? " hall" : "") + (word ? " told" : "") + '"><div class="blue">' + art(k) + "<h2>" + it.name + "</h2><small>" + (answer(k) || [gradeTag(k), r.n > 1 && num(r.n, "штука", "штуки", "штук") + " за раз", facts(k)].filter(Boolean).join(", ")) + "</small>" + have(k) + pin(k) + "</div>" + tale(k) + mats + word + dial + (own1 + put ? "<footer" + (keep ? ' class="trio">' : ">") + own1 + put + keep + "</footer>" : "") + "</section>";
   }
 
   // ---------- the page about the work ----------

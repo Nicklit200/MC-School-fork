@@ -16,7 +16,7 @@ import * as pack from '../../sever/pack.js'
 // @ts-ignore: plain JS game module
 import { line } from '../../sever/people.js'
 // @ts-ignore: plain JS game module
-import { BUILDS, FOES, FROM, ITEMS, LOOT, ZONES } from '../../sever/data.js'
+import { BUILDS, FOES, FROM, LOOT, STAYS, ZONES } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { POOLS } from '../../sever/loot.js'
 // @ts-ignore: plain JS game module
@@ -248,7 +248,7 @@ describe('Sever parts of the motorcycle', () => {
     expect(BUILDS.moto.cost).toMatchObject({ frame: 1, block: 1, gastank: 1, tyre: 2, battery: 1 })
     expect(Object.fromEntries(wheels.SET.map((k: string) => [k, wheels.LIE[k].zone]))).toEqual({ frame: 9, gastank: 3, tyre: 9, block: 10 })
     const lie = [...Object.values(LOOT), ...Object.values(FOES).map((f: any) => f.loot)].flatMap((t: any) => Object.keys(t)).concat(Object.values(POOLS).flatMap((p: any) => p.items.map((v: any) => v[0])))
-    for (const k of wheels.SET) { expect(lie, k).not.toContain(k); expect(ITEMS[k].keep).toBe(true); expect(FROM[k]).toContain(ZONES[wheels.LIE[k].zone].name) }
+    for (const k of wheels.SET) { expect(lie, k).not.toContain(k); expect(STAYS, k).not.toContain(k); expect(FROM[k]).toContain(ZONES[wheels.LIE[k].zone].name) }
     expect(lie).toContain('fuel')
     for (const t of [...Object.values(wheels.LIE).flatMap((v: any) => [v.take, v.busy, v.spy]), ...wheels.SET.flatMap((k: string) => [wheels.says(game(), k), wheels.says(game({ folk: { mechanic: { x: 1, z: 1 } } }), k, true)]), wheels.RUNS]) expect(t).not.toMatch(/[—–]/)
     // The motorcycle he puts together himself, nobody is needed for it.
@@ -269,10 +269,11 @@ describe('Sever parts of the motorcycle', () => {
     expect(wheels.lies(s, 'frame')).toBe(false)
     s.places = {}
     expect(wheels.lies(s, 'frame')).toBe(true)
-    // He faints: what is rare stays with him.
+    // He dies with it in his backpack: it is gone, and it lies in its old place again.
     s.bag[0] = { k: 'frame', n: 1 }
-    inv.afterDeath(s)
-    expect(s.bag[0]).toEqual({ k: 'frame', n: 1 })
+    s.zone = 9
+    expect([wheels.lies(s, 'frame'), inv.afterDeath(s).map(([k]: [string]) => k).includes('frame'), s.bag[0], wheels.lies(s, 'frame')]).toEqual([false, true, null, true])
+    s.zone = 0
     // It is built: nothing lies anywhere, and taking it apart gives all of them back.
     s.bag.fill(null); s.built.push(moto())
     expect([wheels.next(s), ...wheels.SET.map((k: string) => wheels.lies(s, k))]).toEqual([null, false, false, false, false])
@@ -587,7 +588,7 @@ describe('Sever motorcycle in the game', () => {
     expect([s.hp, s.cycle.out]).toEqual([61, false])
   }, 60000)
 
-  it('is ridden where the road is not free: lost once, ridden again, and only one canister gone', async () => {
+  it('is ridden where the road is not free: he dies on it once, rides again, and only one canister is gone', async () => {
     s.roads = freed('bor', 'quarry', 'depot')
     g.changed()
     g.travel(4)
@@ -596,9 +597,15 @@ describe('Sever motorcycle in the game', () => {
     g.runner.run.hp = 4
     for (let i = 0; i < 4000 && g.runner.run.state === 'run'; i++) g.runner.frame(1 / 30)
     expect([g.runner.run.state, s.zone]).toEqual(['lost', 0])
-    ;(document.querySelector('[data-run=again]') as HTMLElement).click()
+    // There is no once more: he is dead, and at home. The motorcycle stands there as well, with the canister still in its tank.
+    expect(document.querySelector('[data-run=again]')).toBe(null)
+    ;(document.querySelector('[data-op="choose:0"]') as HTMLElement).click()
+    await until(() => !g.runner && !g.paused)
+    expect([s.zone, of(s.chest, 'fuel'), s.cycle.tank, s.cycle.out, s.riding, g.world.objects.some((o: any) => o.t === 'moto')]).toEqual([0, 1, 1, false, '', true])
+    empty()
+    g.travel(4)
     await until(() => g.runner?.run.state === 'run')
-    expect([of(s.chest, 'fuel'), s.cycle.tank, s.cycle.out]).toEqual([1, 1, 'moto'])
+    expect([g.runner.run.by, of(s.chest, 'fuel'), s.cycle.tank, s.cycle.out]).toEqual(['moto', 1, 1, 'moto'])
     Object.assign(g.runner.run, { hp: 1e4, max: 1e4 })
     for (let i = 0; i < 6000 && g.runner.run.state === 'run'; i++) g.runner.frame(1 / 30)
     expect([g.runner.run.state, g.runner.run.rammed > 3, text('#run .slip')]).toEqual(['done', true, expect.stringMatching(/Проехали620 м.*Убито и сбито/)])
