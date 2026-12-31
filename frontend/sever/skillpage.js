@@ -1,10 +1,30 @@
 // The page of the skills: all eight at once on the left, on the right the one he looks at: what it does for him now, what it will do with the
-// next rank, and what that costs. Its numbers come out of skills.js, from where the game has them as well. How it looks: skills.css.
+// next rank, and what that costs. Every number comes out of the function that the game asks as well: once as he is, and once as he will be.
+// How it looks: skills.css.
 import { RANKS, SKILLS, TOP } from "./data.js";
-import { canLearn, errand, learn, level, points, price, rank } from "./inventory.js";
-import { SHOWS, advice, read, step, won as has } from "./skills.js";
+import { canLearn, cureOf, errand, learn, level, maxHp, points, price, rank } from "./inventory.js";
+import { advice, brisk, deft, effort, eye, fleet, force, hush, pick, plain, rollOf, rollPrice, second, sparing, step, tempo, twin, won as has } from "./skills.js";
+import { ROLL } from "./roll.js";
 import { glyph } from "./icons.js";
 import { num } from "./guns.js";
+
+const pct = (v) => Math.round(v * 100) + "%", more = (v) => (v ? "+" : "") + pct(v), less = (v) => (v ? "−" : "") + pct(v);
+// The numbers of each skill, the one it is all about first. of: what the game asks, tell: how it is read, text: what it is, art: a picture of
+// that, a thing or, with an @, a sign, see below.
+const SHOWS = {
+  gather: [{ of: second, tell: pct, text: "шанс на ещё одно бревно", art: "log" }, { of: deft, tell: pct, text: "добыча быстрее", art: "@clock" }],
+  smith: [{ of: brisk, tell: pct, text: "работа быстрее", art: "@clock" }, { of: twin, tell: pct, text: "шанс на вторую вещь", art: "plank" }],
+  legs: [{ of: (s) => fleet(s) - 1, tell: more, text: "скорость бега", art: "boots" }, { of: (s) => rollOf(s, ROLL).way, tell: (v) => plain(v) + " м", text: "перекат", art: "@roll" }],
+  shoot: [{ of: sparing, tell: pct, text: "выстрелов даром", art: "pistol" }, { of: (s) => eye(s) / 100, tell: more, text: "точность", art: "@aim" }],
+  stamina: [{ of: (s) => 1 - effort(s), tell: less, text: "голод и жажда", art: "water" }, { of: (s) => 1 - rollPrice(s), tell: less, text: "цена переката", art: "@roll" }],
+  melee: [{ of: (s) => force(s) - 1, tell: more, text: "сила удара", art: "machete" }, { of: (s) => tempo(s) - 1, tell: more, text: "скорость удара", art: "@clock" }],
+  health: [{ of: maxHp, tell: String, text: "здоровье", art: "@heart" }, { of: (s) => cureOf(s, "bandage"), tell: (v) => "+" + v, text: "лечит бинт", art: "bandage" }],
+  lock: [{ of: pick, tell: pct, text: "взлом быстрее", art: "@clock" }, { of: hush, tell: pct, text: "взлом тише", art: "@ear" }],
+};
+// He as he will be with one rank more.
+const next = (s, k) => ({ ...s, skills: { ...s.skills, [k]: rank(s, k) + 1 } });
+// One of these numbers twice, as words: as it is now, and as it will be, or nothing when he knows it all.
+const read = (s, k, v) => [v.tell(v.of(s)), rank(s, k) < RANKS ? v.tell(v.of(next(s, k))) : null];
 
 // Each of them in two words, for whoever only looks.
 const BRIEF = { gather: "Больше добычи", smith: "Делать быстрее", legs: "Бег и перекат", shoot: "Беречь выстрелы", stamina: "Меньше голода", melee: "Сильнее удар", health: "Больше жизни", lock: "Замки и сейфы" };
@@ -36,7 +56,7 @@ export function createSkillpage({ s, art, play }) {
   }
   return {
     view() {
-      const free = points(s), l = level(s), tip = advice(s);
+      const free = points(s), l = level(s), tip = advice(s, (k) => canLearn(s, k));
       // Whoever opens it looks at what he needs right now for the thing he is after, or else at what would be good for him.
       if (!SKILLS[at]) { const [what, k] = String(errand(s)?.goal || "").split(":"); at = what === "skill" && SKILLS[k] ? k : tip?.[0] || Object.keys(SKILLS)[0]; }
       const html = '<section class="tree"><header>' + glyph("skills") + "<h2>Навыки</h2><span>Уровень " + l.l + '</span><b class="purse' + (free ? " some" : "") + '">' + (free ? num(free, "очко", "очка", "очков") : "Очков нет") + '</b></header><div class="eight">' + Object.keys(SKILLS).map((k) => card(k, tip?.[0] === k)).join("") + "</div></section>" + plan(at, tip?.[0] === at ? tip[1] : "");

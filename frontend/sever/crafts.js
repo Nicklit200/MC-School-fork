@@ -26,7 +26,8 @@ export function createCrafts(g) {
     if (!labor.fits(s, k)) { g.play("full"); g.say(g.nowhere()); return false; }
     let n = 0, end = "", top = 0;
     spent = 0;
-    const credit = (v) => { n += v.n; if (v.top) top += v.n; fresh = true; g.made(v.k, v.n); s.count["by:" + v.k] = (s.count["by:" + v.k] || 0) + v.n; }, goes = s.count[key] || 0;
+    // top: what his trained hand has got out of it besides, it is no work of his.
+    const credit = (v) => { n += v.n; if (v.top) { top += v.n; fresh = true; return; } fresh = true; g.made(v.k, v.n); s.count["by:" + v.k] = (s.count["by:" + v.k] || 0) + v.n; }, goes = s.count[key] || 0;
     const job = {
       t, k, first: !(s.count["by:" + k] > 0), talk: goes < READS || !(s.count["by:" + k] > 0), deft: goes >= DEFT, hot: s.time - (warm[t] ?? -HOT) < HOT, brief: 1 - brisk(s),
       // So many he can still make, and the same in words, as the plate over the station says it.

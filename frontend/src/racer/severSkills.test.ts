@@ -252,6 +252,11 @@ describe('Sever skills: the game does what their page says', () => {
     }
     expect(skill.tend(know('health', 0), 2)).toBe(2)
     expect(skill.tend(know('health', 10), 2)).toBeCloseTo(1.12)
+    // What a strong house gives him is in that number as well: it is the one he has before his eyes.
+    const { house } = s.estate
+    s.estate.house = 2
+    expect([page('health').now[0], inv.maxHp(s)]).toEqual([148, 148])
+    s.estate.house = house
     // More life is there at once.
     Object.assign(s, { skills: {}, xp: 1000, hp: 70 })
     expect([inv.learn(s, 'health'), s.hp, inv.maxHp(s)]).toEqual([true, 76, 106])
@@ -336,6 +341,14 @@ describe('Sever skills: their page', () => {
         s.skills = { [k]: 10 }
         expect(tip()[0], k).not.toBe(k)
         s.skills = {}
+      }
+      // Two points for the sixth rank he has not got: then the next best thing he can have at once.
+      only({ 'cut:tree': 900, shot: 40 })
+      Object.assign(s, { skills: { gather: 5 }, xp: [1, 2, 3, 4, 5].reduce((a, l) => a + inv.needOf(l), 0) })
+      expect([inv.points(s), tip()[0]]).toEqual([1, 'shoot'])
+      s.xp = 0
+      expect([inv.points(s), tip()[0]]).toEqual([0, 'gather'])
+      {
       }
     } finally { s.count = count }
   })
