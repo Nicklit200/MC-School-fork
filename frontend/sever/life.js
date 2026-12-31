@@ -11,6 +11,8 @@ import { SETTLE } from "./world.js";
 import { choose, mood } from "./gossip.js";
 import { jobs, under } from "./bay.js";
 import { homed } from "./carbay.js";
+import { isBig, jobs as inside } from "./halls.js";
+import { busyAt } from "./works.js";
 import { arms, hang, laid, posture, spotOf, strokes, tools } from "./workshop.js";
 import * as farm from "./farmwork.js";
 import { createPlate } from "./bubble.js";
@@ -48,6 +50,9 @@ const ARMS = {
   // A spoon to the mouth and back, and now and then he only chews. Out of a tin it is the same.
   spoon(t) { const n = t % 2.6, u = t % 13 > 10.4 ? 0 : n < 1 ? Math.sin((n * Math.PI) / 2) : n < 1.5 ? 1 : Math.max(0, 1 - (n - 1.5) * 1.6); hold(-0.62, 0, 0.12, -1.25, 0, 0.35, -0.62 - u * 0.62, 0, -0.06, -0.95 - u, 0, -0.18, 0.16 - u * 0.1, 0.16 - u * 0.14); },
   tin(t) { ARMS.spoon(t); },
+  // A long spoon goes round in the pot, now and then he tastes it. A needle goes through leather and far out to the side.
+  stir(t) { const taste = t % 11 > 9.4, a = t * 3.4; if (taste) hold(-0.5, 0, 0.1, -0.9, 0, 0.3, -1.05, 0, -0.1, -1.9, 0, -0.1, 0.02, -0.1); else hold(-0.72, 0, -0.06, -0.85, 0, 0.35, -0.86 + Math.sin(a) * 0.13, 0, -0.1 + Math.cos(a) * 0.14, -0.78 - Math.sin(a) * 0.1, 0, 0, 0.24, 0.22); },
+  sew(t) { const u = t % 1.6 / 1.6, out = Math.sin(Math.min(1, u * 1.4) * Math.PI); hold(-0.82, 0, -0.05, -1.2, 0, 0.55, -0.82 - out * 0.12, 0, 0.02 + out * 0.42, -1.2 + out * 0.32, 0, -0.55 + out * 0.4, 0.2, 0.32); },
   // How each of them just stands there.
   gunsmith() { hold(-0.62, 0, 0.2, -1.5, 0, 0.95, -0.62, 0, -0.2, -1.38, 0, -0.95, 0, 0); },
   carpenter() { hold(0.32, 0, -0.62, -1.25, 0, 0.9, 0.32, 0, 0.62, -1.25, 0, -0.9, 0.02, 0); },
@@ -68,27 +73,41 @@ const TOOLS = {
   drink: () => new Kit().add("shiny", cyl, 0xb9c4c8, [0, 0.03, 0.03], [0.1, 0.12, 0.1]),
   spoon: () => new Kit().add("wood", cyl, 0xe8cfa0, [0, 0.08, 0], [0.02, 0.2, 0.02]).add("wood", cyl, 0xe8cfa0, [0, 0.2, 0], [0.055, 0.02, 0.07]),
   tin: () => new Kit().add("shiny", cyl, 0xd8dcd8, [0, 0.03, 0.03], [0.12, 0.15, 0.12]).add("plain", cyl, 0xb8432c, [0, 0.03, 0.03], [0.125, 0.09, 0.125]),
+  stir: () => new Kit().add("wood", cyl, 0xe0c090, [0, 0.24, 0], [0.028, 0.62, 0.028]).add("wood", cyl, 0xe0c090, [0, 0.55, 0.01], [0.09, 0.05, 0.09]),
   ...tools, ...farm.tools,
 };
-const HANG = { ...hang, ...farm.hang, spoon: Math.PI / 2, tin: Math.PI / 2, nail: Math.PI / 2, saw: Math.PI * 0.86, file: Math.PI * 0.9, poke: Math.PI * 0.94, drink: Math.PI / 2 };
+const HANG = { ...hang, ...farm.hang, stir: Math.PI * 0.94, spoon: Math.PI / 2, tin: Math.PI / 2, nail: Math.PI / 2, saw: Math.PI * 0.86, file: Math.PI * 0.9, poke: Math.PI * 0.94, drink: Math.PI / 2 };
 // What he carries to the house he builds.
 const loadOf = (p) => (p.k === "smelter" ? "stone" : "log");
 // What everybody does at his station, one after the other.
-const CRAFT = { gunsmith: ["file", "nail"], carpenter: ["saw", "nail"], smelter: ["poke", "poke"], mechanic: ["turn", "turn"] };
+const CRAFT = { gunsmith: ["file", "nail"], carpenter: ["saw", "nail"], smelter: ["poke", "poke"], mechanic: ["turn", "turn"], farmer: ["stir", "stir"] };
 // One stroke of it: seconds between two, the sound, what flies about, and how far in front of him.
 const STROKE = {
   nail: { every: 1 / 1.75, at: 0.76, pause: (n) => n % 9 > 4, sound: "nail", chips: [0xe6cfae, 0xb8946c], n: 2, size: 0.045, metal: [0xffd060, 0xffb040] },
   saw: { every: 0.873, at: 0.2, pause: (n) => (n * 0.873) % 9 > 6.4, sound: "handsaw", chips: [0xf0d8a8, 0xe2c188], n: 3, size: 0.035 },
   file: { every: 0.698, at: 0.2, pause: (n) => (n * 0.698) % 8 > 5.8, sound: "rasp", chips: [0xffd060, 0xff9030], n: 1, size: 0.022 },
   poke: { every: 2.03, at: 0.25, pause: (n) => (n * 2.03) % 7 > 4.8, sound: "poke", chips: [0xff9030, 0xffd060, 0xff5a20], n: 4, size: 0.03 },
+  stir: { every: 1.85, at: 0.3, pause: (n) => (n * 1.85) % 11 > 8.6, sound: "poke", chips: [], n: 0, size: 0.03 },
+  sew: { every: 1.6, at: 0.55, pause: () => false, sound: "rummage", chips: [], n: 0, size: 0.03 },
   ...strokes, ...farm.strokes,
 };
+// The same for the hero, when he works at a station himself, see toil.js. A gesture is laid over the pose of somebody who just
+// stands there, w: from 0 to 1, how far he is into it.
+export function gesture(rig, name, t, w = 1) {
+  ARMS[name](t);
+  for (let i = 0; i < 2; i++) { const { up, low } = rig.arms[i], j = i * 6; up.rotation.set(mix(up.rotation.x, J[j], w), J[j + 1] * w, mix(up.rotation.z, J[j + 2], w)); low.rotation.set(mix(low.rotation.x, J[j + 3], w), J[j + 4] * w, J[j + 5] * w); }
+  rig.torso.rotation.x = mix(rig.torso.rotation.x, J[12] + 0.04, w);
+  rig.head.rotation.x = mix(rig.head.rotation.x, J[13] - J[12] * 0.4, w);
+}
+export const strokeOf = (name) => STROKE[name] || null;
+export const toolOf = (name) => (TOOLS[name] ? { make: (hand) => TOOLS[name]().mesh(hand), hang: HANG[name] ?? 0 } : null);
 // The mechanic is at his work all day: so much more often than the others, and so much longer. The farmer as well.
 const KEEN = { mechanic: 1.6, farmer: 2.4 };
 
 // The smoke over the chimneys: one drawing for all of them, moved by the graphics chip.
 function smoke() {
-  const each = 9, most = Object.keys(FOLK).length, g = new T.BufferGeometry(), pos = new Float32Array(each * most * 12), at = new Float32Array(each * most * 12), idx = [];
+  // The homes, and the smeltery and the smithy while somebody works there.
+  const each = 9, most = Object.keys(FOLK).length + 2, g = new T.BufferGeometry(), pos = new Float32Array(each * most * 12), at = new Float32Array(each * most * 12), idx = [];
   for (let i = 0; i < each * most; i++) {
     for (let c = 0; c < 4; c++) { pos.set([(c & 1) - 0.5, (c >> 1) - 0.5, (i % each) / each], (i * 4 + c) * 3); }
     idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3);
@@ -148,16 +167,20 @@ export function createLife(g) {
     // What he builds from next lies at the saw, and as long as there is none, at the old car.
     fetch(p) {
       if (done(p) || p.load) return [];
-      const o = g.world.objects.find((v) => v.t === "saw") || g.world.objects.find((v) => v.t === "truck");
+      const o = g.world.objects.find((v) => v.t === "saw" || v.t === "sawmill") || g.world.objects.find((v) => v.t === "truck");
+      if (o?.t === "sawmill") return [beside(o, 1.3, 2.7), beside(o, 0.3, 2.7), beside(o, -0.8, 2.7), beside(o, 3.9, 1)].map((q) => ({ ...q, look: o }));
       return o ? [beside(o, 1.5, 0.5), beside(o, 1.5, -0.4), beside(o, -1.5, 0.4), beside(o, 0.6, 1), beside(o, -0.5, -1), beside(o, 1.6, 3), beside(o, -1.6, 3)].map((q) => ({ ...q, look: o })) : [];
     },
     work(p) {
-      if (p.k === "farmer") return farm.chores(g.world, s, (p.turn = (p.turn || 0) + 1), g.take);
-      const b = built(s, FOLK[p.k].at), o = b && g.world.objects.find((v) => v.built === b);
+      // Whoever has an order works at the station where that is made, everybody else at his own.
+      const seat = busy(p.k), b = seat === "stove" ? null : built(s, seat || FOLK[p.k].at), o = seat === "stove" ? g.world.objects.find((v) => v.t === seat) : b && g.world.objects.find((v) => v.built === b);
+      if (p.k === "farmer" && !seat) return farm.chores(g.world, s, (p.turn = (p.turn || 0) + 1), g.take);
       if (!o) return [];
       p.turn = (p.turn || 0) + 1;
       // In the garage every place has its own work. Between two of them he is drawn to the old car.
-      if (b.t === "garage") { const all = jobs(o, b.grade || 0, !!built(s, "moto"), p.turn), car = g.world.objects.find((v) => v.t === "truck"); return [...(car && p.turn % 4 === 1 ? under(car, homed(s) < 0).map((q) => ({ ...q, bench: car })) : []), ...all.map((q) => ({ ...q, bench: o }))]; }
+      if (b?.t === "garage") { const all = jobs(o, b.grade || 0, built(s, "moto")?.loose === undefined && !!built(s, "moto"), p.turn), car = g.world.objects.find((v) => v.t === "truck"); return [...(car && !seat && p.turn % 4 === 1 ? under(car, homed(s) < 0).map((q) => ({ ...q, bench: car })) : []), ...all.map((q) => ({ ...q, bench: o }))]; }
+      // In the big houses everything has its place.
+      if (isBig(o.t)) return inside(o, p.turn).map((q) => ({ ...q, bench: o }));
       const deep = (o.r || 0) + 0.5, hands = CRAFT[p.k][p.turn % 2];
       return [[0.3, 0.98], [-0.35, 0.98], [0, 0.98], [0.75, 0.98]].map(([x, z]) => beside(o, o.r ? x * 0.5 : x, o.r ? deep + 0.02 : z)).concat([beside(o, 1.45, 0), beside(o, -1.45, 0), beside(o, 0, -1)]).map((q) => ({ ...q, look: o, hands, bench: o }));
     },
@@ -174,11 +197,15 @@ export function createLife(g) {
     },
   };
   const taken = (p, q) => list.some((v) => v !== p && !v.inside && far(v.way ? v.at || v.o : v.o, q) < 0.8);
-  // The first place of this kind that is free, that he can reach, and where nobody stands. shy: so far from the hero.
-  const find = (p, id, shy = ["work", "fire", "well"].includes(id) ? SHY + 0.2 : 1.2) => PLACES[id](p).find((q) => free(q) && far(q, s) > shy && !taken(p, q) && g.world.joined(p.o, q, "hero"));
+  // The first place of this kind that is free, that he can reach, and where nobody stands. shy: so far from the hero. Whoever
+  // has an order works beside him at the same station.
+  const find = (p, id, shy = id === "work" && busy(p.k) ? 0.75 : ["work", "fire", "well"].includes(id) ? SHY + 0.2 : 1.2) => PLACES[id](p).find((q) => free(q) && far(q, s) > shy && !taken(p, q) && g.world.joined(p.o, q, "hero"));
 
   // It is time to eat. Whoever finds a seat at the common table comes there when something hot is ready, all the others stand
   // around the fire with a tin in their hands.
+  // All of them are called to the fire, see founding.js.
+  let council = false;
+  const call = (p) => { const q = find(p, "fire", 0.9); if (!q) return false; if (p.pal) p.pal = p.pal.pal = null; Object.assign(p, { aside: null, load: false, carry: null }); go(p, { id: "fire", ...q }, 2.5); p.left = 60; return true; };
   let supper = null;
   const table = () => g.world.objects.find((v) => v.t === "pot");
   function gather(hot) {
@@ -198,7 +225,11 @@ export function createLife(g) {
     p.left = between(17, 25);
     return true;
   }
+  // Somebody has given him something to do: that is why he goes there now, and stays longer than usual.
+  // Where he has something in his hands now, or nothing.
+  const busy = (k) => busyAt(s, k);
   function next(p) {
+    if (council && !guest(p) && call(p)) return;
     if (supper && now < supper.until && !p.fed && !guest(p) && eat(p)) return;
     // Nobody works with an empty stomach: they sit down at the fire and wait.
     const hungry = !guest(p) && idle(s) && find(p, "fire");
@@ -209,7 +240,13 @@ export function createLife(g) {
       if (q) { go(p, { id: by ? "side" : "fire", ...q }); p.left = by ? 40 : 1e9; } else Object.assign(p, { at: { id: "wait", x: p.o.x, z: p.o.z }, left: 5, way: null });
       return;
     }
-    const due = hush < 30 && far(p.o, s) < 16, order = Object.entries(ROUND).filter(([id]) => id !== p.was).map(([id, [often]]) => [id, dice() * often * (id === "chat" && due ? 4 : id === "work" ? KEEN[p.k] || 1 : 1)]).sort((a, b) => b[1] - a[1]);
+    // An order comes before everything else, and he stays at it.
+    const seat = busy(p.k), bench = seat && find(p, "work");
+    if (bench) return go(p, { id: "work", duty: seat, ...bench });
+    // Nobody lets him to his station: he tries again in a moment.
+    if (seat) p.again = now + 4;
+    const due = hush < 30 && far(p.o, s) < 16, order = Object.entries(ROUND).filter(([id]) => id !== p.was).map(([id, [often]]) => [id, dice() * often * (id === "chat" && due ? 4 : id === "work" ? (busy(p.k) ? 4 : KEEN[p.k] || 1) : 1)]).sort((a, b) => b[1] - a[1]);
+    if (p.rush) { p.rush = false; order.unshift(["work"]); }
     // What is ripe does not wait until she has warmed her hands.
     if (p.k === "farmer" && farm.urgent(s)) order.unshift(["work"]);
     // With a log on his shoulder there is only one way.
@@ -229,7 +266,7 @@ export function createLife(g) {
     }
     const [, a, b] = ROUND[at.id] || [0, 4, 7];
     p.pal = p.carry = null;
-    Object.assign(p, { at, way: [...way, at], speed, left: at.long || between(a, b) * (at.id === "work" ? KEEN[p.k] || 1 : 1), late: 5 + ((way.length + 1) * 2 + all.length * 0.6) / speed, stuck: 0, t: 0, n: 0 });
+    Object.assign(p, { at, way: [...way, at], speed, left: at.long || between(a, b) * (at.id === "work" ? (busy(p.k) ? 5 : KEEN[p.k] || 1) : 1), late: 5 + ((way.length + 1) * 2 + all.length * 0.6) / speed, stuck: 0, t: 0, n: 0 });
     // Whoever gets a visit does not run away meanwhile.
     if (at.pal) at.pal.left = Math.max(at.pal.left, p.late + 6);
   }
@@ -284,7 +321,7 @@ export function createLife(g) {
     // From a thing he goes only if there is a place further away, out of his way in any case.
     if (best && (bd < 5 || !thing)) p.aside = { ...best, until: now + 1.4 };
   }
-  const FIXED = ["fire", "well", "bench", "saw", "furnace", "gunbench", "stove", "sofa", "board", "radio", "siren", "bike", "garage", "carbay"];
+  const FIXED = ["fire", "well", "bench", "saw", "furnace", "gunbench", "stove", "sofa", "board", "radio", "siren", "bike", "garage", "carbay", "smeltery", "smithy", "sawmill"];
   // The thing he stands at, if the hero could use it.
   const blocking = (p) => g.world.objects.find((o) => o !== p.o && (FIXED.includes(o.t) || o.store) && edge(o.desk || o, p.o) < 1.25 && (g.usable?.(o) ?? true));
 
@@ -338,9 +375,20 @@ export function createLife(g) {
       if (p.way) p.stop = now + 0.5;
     } else {
       // Has the hero come to the very thing he works at, warms himself at or drinks from?
-      const { at } = p, his = !!at && ["work", "fire", "well"].includes(at.id) && far(at, s) < SHY + 0.4;
-      if ((p.look -= dt) < 0) { p.look = 0.3; p.thing = d < SHY && !p.way ? blocking(p) : null; }
-      if (p.aside ? now > p.aside.until + 4 : p.way && his && far(o, at) < 3.5) Object.assign(p, { aside: null, at: null, way: null, was: at?.id });
+      const { at } = p, his = !!at && ["work", "fire", "well"].includes(at.id) && !(p.duty && at.id === "work") && far(at, s) < SHY + 0.4;
+      if ((p.look -= dt) < 0) {
+        p.look = 0.3;
+        p.duty = busy(p.k);
+        p.thing = d < SHY && !p.way && !(p.duty && at?.id === "work") ? blocking(p) : null;
+        // He has an order and is somewhere else: he leaves what he does and goes to his station.
+        if (p.duty && at && (at.id !== "work" || at.duty !== p.duty) && !["hide", "table", "meal", "side"].includes(at.id) && !at.low && !council && !(p.again > now) && !talk?.who.includes(p)) {
+          if (p.pal) p.pal = p.pal.pal = null;
+          Object.assign(p, { at: null, way: null, aside: null, was: null });
+          return void (p.v += (0 - p.v) * Math.min(1, dt * 10));
+        }
+      }
+      // The hero stays where he worked: with an order he looks for another place at the same station at once.
+      if (p.aside ? now > p.aside.until + (p.duty ? 0.2 : 4) : p.way && his && far(o, at) < 3.5) Object.assign(p, { aside: null, at: null, way: null, was: at?.id });
       else if (p.aside && now > p.aside.until && !his && d > 1.3) back(p);
       // For a thing he makes room once. If the hero is about to run into him, whenever that is.
       if (p.aside ? far(o, p.aside) < 0.15 && rushed(p) : rushed(p) || (p.thing && d < SHY - 0.15)) giveWay(p, p.aside || !p.thing ? 1 : SHY + 0.1, p.thing);
@@ -424,7 +472,7 @@ export function createLife(g) {
     if (k.hit) return k.hit(g, { ...spotOf(p), loud: loud(p, 1), near: far(o, s) < 13 });
     if (hands === "poke" && at.bench) at.bench.hot = g.clock() + 1.6;
     if (far(o, s) > 13) return;
-    const x = o.x + Math.sin(p.dir) * 0.58, z = o.z + Math.cos(p.dir) * 0.58, metal = hands === "nail" && at.bench?.t === "gunbench";
+    const x = o.x + Math.sin(p.dir) * 0.58, z = o.z + Math.cos(p.dir) * 0.58, metal = hands === "nail" && ["gunbench", "smithy", "bench"].includes(at.bench?.t);
     g.play(metal ? "anvil" : k.sound, loud(p, 0.4));
     if (hands !== "file" || n % 3 === 0) g.burst(x, hands === "poke" ? 0.75 : 1.02, z, metal ? k.metal : k.chips, k.n, 0.5, metal ? 0.025 : k.size);
   }
@@ -458,11 +506,7 @@ export function createLife(g) {
     const speaks = talk && talk.who[talk.i] === p && talk.text, name = speaks ? "tell" : p.lit ? p.at.hands : loaded(p) ? loaded(p).split("_")[0] : p.v < 0.2 && !p.aside ? p.k : null;
     if (name && name !== p.hands) { if (p.w > 0.05) p.w -= dt * 6; else { p.hands = name; p.w = 0; } } else p.w += ((name ? 1 : 0) - p.w) * Math.min(1, dt * 7);
     if (p.hands) {
-      const w = Math.max(0, Math.min(1, p.w));
-      ARMS[p.hands](p.lit ? p.t : now);
-      for (let i = 0; i < 2; i++) { const { up, low } = rig.arms[i], j = i * 6; up.rotation.set(mix(up.rotation.x, J[j], w), J[j + 1] * w, mix(up.rotation.z, J[j + 2], w)); low.rotation.set(mix(low.rotation.x, J[j + 3], w), J[j + 4] * w, J[j + 5] * w); }
-      rig.torso.rotation.x = mix(rig.torso.rotation.x, J[12] + 0.04, w);
-      rig.head.rotation.x = mix(rig.head.rotation.x, J[13] - J[12] * 0.4, w);
+      gesture(rig, p.hands, p.lit ? p.t : now, Math.max(0, Math.min(1, p.w)));
     }
     if (p.k === "mechanic") { p.dt = dt; posture(p, p.t, Math.max(0, Math.min(1, p.w))); }
     // His head follows whoever is near.
@@ -503,10 +547,13 @@ export function createLife(g) {
       }
       if (h.g.userData.top && h.g.visible) sum += 1 + h.x * 7.13 + h.z * 0.317 + (h.rot || 0) * 0.0131;
     }
+    // Where metal is melted or forged it smokes as well.
+    const stacks = g.world.objects.filter((o) => o.g?.userData.smoke && o.busy > 0.4);
+    for (const o of stacks) sum += 3 + o.x * 5.3 + o.z * 0.71 + (o.rot || 0) * 0.017;
     // Only when a chimney is new or stands somewhere else.
     if (sum === roofs) return;
     roofs = sum;
-    puff.set(list.map((p) => p.home).filter((h) => h.g.userData.top && h.g.visible).map((h) => { const [x, y, z] = h.g.userData.top, q = beside(h, x, z); return [q.x, y, q.z]; }));
+    puff.set([...list.map((p) => p.home).filter((h) => h.g.userData.top && h.g.visible).map((h) => [h, h.g.userData.top]), ...stacks.map((o) => [o, o.g.userData.smoke])].map(([h, [x, y, z]]) => { const q = beside(h, x, z); return [q.x, y, q.z]; }));
   }
 
   // ---------- what they say ----------
@@ -597,6 +644,7 @@ export function createLife(g) {
     // The yard was laid out anew: everybody is somewhere on his round already.
     start() {
       stop(EVERY / 2);
+      council = false;
       for (const p of list) dispose(p.o.g);
       list = [];
       // Ready from the beginning, so that nothing stops when the first chimney begins to smoke.
@@ -623,8 +671,11 @@ export function createLife(g) {
         const o = p.o, new_ = s.time - s.folk[p.k].t < 5, all = new_ ? ["door"] : Object.keys(ROUND).filter((id) => id !== "chat").sort(() => dice() - 0.5);
         if (guest(p)) all.splice(0, 9, "side", "fire", "door");
         if (g.world.blocked(o.x, o.z, 0.2)) Object.assign(o, step(p));
+        // Whoever has an order is found at it.
+        const seat = !guest(p) && busy(p.k);
+        if (seat) all.unshift("work");
         const id = all.find((id) => (p.at = find(p, id, 2.2))), look = p.at?.look;
-        if (p.at) { Object.assign(p.at, { id }); Object.assign(o, { x: p.at.x, z: p.at.z }); p.left = guest(p) ? (id === "side" ? 40 : 1e9) : between(5, 16); }
+        if (p.at) { Object.assign(p.at, { id, ...(seat && id === "work" ? { duty: seat } : {}) }); Object.assign(o, { x: p.at.x, z: p.at.z }); p.left = guest(p) ? (id === "side" ? 40 : 1e9) : between(5, 16); }
         if (look) p.dir = Math.atan2(look.x - o.x, look.z - o.z);
         place(p);
       }
@@ -679,6 +730,19 @@ export function createLife(g) {
     tell(words, seconds = 60, done = null) { if (word && word.until > now + seconds) return; word = { words, until: now + seconds, done }; look = Math.min(look, 0.6); },
     get waits() { return !!word; },
     table: gather,
+    // A station of theirs has gone, or stands somewhere else now: everybody looks again what there is to do.
+    refresh() { for (const p of list) if (!p.inside && !p.seat && !p.out && !alarm && !guest(p)) p.at = p.way = null; },
+    // on: all of them come to the fire and stay there, off: everybody goes on with his day.
+    council(on) {
+      if (council === on) return;
+      council = on;
+      for (const p of list) if (!guest(p) && !p.inside && !p.out && !p.seat && !alarm) { if (on) call(p); else p.at = p.way = null; }
+    },
+    // Those who have come, the one the hero sees best first.
+    there: () => list.filter((p) => !guest(p) && !p.inside && !p.way && p.at?.id === "fire").sort((a, b) => b.o.x + b.o.z - a.o.x - a.o.z).map((p) => p.o),
+    many: () => list.filter((p) => !guest(p) && !p.inside).length,
+    // His master has something to do now: he leaves what he does and goes there.
+    hurry(k) { const p = list.find((v) => v.k === k); if (!p || p.inside || p.out || p.seat || alarm || council || (p.at?.id === "work" && (p.at.duty || null) === busy(k))) return; if (p.pal) p.pal = p.pal.pal = null; Object.assign(p, { rush: true, look: 0, again: 0, at: null, way: null, aside: null, was: null }); },
     // Somebody comes through this gate.
     near: (o, r = 1.3) => list.some((p) => !p.inside && far(p.o, o) < r),
     // The one the hero could talk to, if there is nothing else for his hand.

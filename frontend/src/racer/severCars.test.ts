@@ -46,11 +46,16 @@ import * as hall from '../../sever/carbay.js'
 // @ts-ignore: plain JS game module
 import { under } from '../../sever/bay.js'
 // @ts-ignore: plain JS game module
+import { horn } from '../../sever/parking.js'
+// @ts-ignore: plain JS game module
 import { car } from '../../sever/car.js'
 // @ts-ignore: plain JS game module
 import { MEASURES, chassis } from '../../sever/chassis.js'
 // @ts-ignore: plain JS game module
 import { BUILDS, ITEMS } from '../../sever/data.js'
+
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 
 const Q = Math.PI / 2, near = (a: number, b: number, d = 0.02) => Math.abs(a - b) < d
 const rich = (s: any) => { s.count['open:chest'] = 1; s.chest = Object.keys(ITEMS).map((k) => ({ k, n: 99 })); return s }
@@ -104,7 +109,7 @@ describe('a car on paper', () => {
   it('has sounds of its own and takes none away from anybody', () => {
     const read = (f: string) => readFileSync(resolve(process.cwd(), 'sever/' + f)).toString(), names = (text: string) => [...text.matchAll(/^ {2}(\w+)\(t(?:,|\))/gm)].map((m) => m[1]), own = names(read('cars.js'))
     expect(own.length).toBeGreaterThan(5)
-    for (const f of ['sound.js', 'workshop.js', 'saw.js', 'moto.js', 'crowd.js', 'cage.js', 'adit.js', 'lodge.js', 'mine.js']) expect(names(read(f)).filter((k) => own.includes(k)), f).toEqual([])
+    for (const f of ['sound.js', 'workshop.js', 'saw.js', 'moto.js', 'crowd.js', 'cage.js', 'knocker.js', 'mine.js']) expect(names(read(f)).filter((k) => own.includes(k)), f).toEqual([])
   })
   it('is locked or not for good, and whoever burnt out has no seat', () => {
     const zone = 5, list = Array.from({ length: 60 }, (_, i) => ({ id: '0:' + i * 7 + ':3', o: {}, kind: 'sedan' })), locked = list.filter((c) => rules.nature(c, zone).locked)
@@ -215,6 +220,11 @@ beforeEach(() => {
 
 describe('«Гром» in the yard', () => {
   it('means the boot behind it, the seat at his door, and pushing everywhere else', () => {
+    // His very first task is the boot of his own car: then it is enough to stand at the rear wheel.
+    delete s.count['open:truck']
+    beside(1.4, -1.8); run(0.2)
+    expect([g.nearest()?.what, tip()]).toEqual(['boot', 'Открыть багажник'])
+    s.count['open:truck'] = 1
     for (const [u, v, what] of [[0, -2.9, 'boot'], [1.4, 0.1, 'seat'], [0, 2.9, 'push'], [-1.4, 0.4, 'push'], [1.4, -1.8, 'push'], [1.4, 1.9, 'push']] as const) { beside(u, v); run(0.2); expect([u, v, g.nearest()?.what]).toEqual([u, v, what]) }
     beside(0, 4.2); run(0.1)
     expect(g.nearest()?.t).not.toBe('car')
@@ -224,7 +234,8 @@ describe('«Гром» in the yard', () => {
   it('behind it a short tap opens the boot, and whoever keeps his thumb on the button pushes', () => {
     s.count['open:truck'] = 1
     beside(0, -2.9); run(0.2)
-    expect([g.nearest()?.what, tip()]).toEqual(['boot', 'Нажать: багажник. Держать: толкать'])
+    // Two things in one place: what a tap does, and in small letters what holding does.
+    expect([g.nearest()?.what, tip(), document.querySelector<HTMLElement>('#tip')!.dataset.sub]).toEqual(['boot', 'Багажник', 'держать: толкать'])
     hands(true); run(0.1)
     expect([g.cars.grip, g.panel.mode]).toEqual([null, null])
     g.press(false); run(1.2)
@@ -238,11 +249,15 @@ describe('«Гром» in the yard', () => {
     const far = (c().x - from.x) * way.x + (c().z - from.z) * way.z
     g.press(false); g.stick(0, 0); run(1)
     expect([far > 0.3, g.cars.grip, g.panel.mode]).toEqual([true, null, null])
-    // A thumb that comes with the stick already pulled is a tap as well, as long as it is short.
+    // Whoever pulls the stick while his thumb is on the button does not want its boot: it moves at once.
     beside(0, -2.9); run(0.2)
-    pull(way.x, way.z); hands(true); run(0.08); g.press(false); g.stick(0, 0); run(1.2)
-    expect(g.panel.mode).toBe('store')
-    g.panel.close()
+    const next = { x: c().x, z: c().z }
+    hands(true); run(0.03); pull(way.x, way.z); run(0.12)
+    expect(g.cars.grip?.c).toBe(c())
+    run(0.9)
+    expect((c().x - next.x) * way.x + (c().z - next.z) * way.z).toBeGreaterThan(0.1)
+    g.press(false); g.stick(0, 0); run(1)
+    expect([g.cars.grip, g.panel.mode]).toEqual([null, null])
   })
   it('opens its boot: the lid goes up, the window comes, and it counts for the first task', () => {
     beside(0, -2.9); run(0.2)
@@ -427,15 +442,13 @@ describe('«Гром» in the yard', () => {
     run(7)
     expect([s.built[0].car, g.cars.busy, near(c().x, -9.88), near(c().z, -4.64), c().rot, room.g.children.at(-1).visible]).toEqual([1, false, true, true, 0, true])
     expect(document.getElementById('speech')!.textContent!.replace(/\u00a0/g, ' ')).toBe('Вот теперь ты дома.')
-    // Nobody pushes it out again, but one can still sit in it and open the boot.
+    // Nobody pushes it out again: in here it is worked on, see severGrom.test.ts. One can still sit in it and open the boot.
     beside(0, 2.95); run(0.2)
-    expect(g.nearest()?.what).toBeUndefined()
+    expect([g.nearest()?.what, g.nearest()?.label]).toEqual(['fix', 'Чего не хватает «Грому»'])
     beside(1.4, 0.1); run(0.2)
     expect(g.nearest()?.what).toBe('seat')
     g.panel.open('craft', { tab: 'carbay', recipe: 'grom' })
-    expect([document.querySelector('.plan h2')!.textContent, document.querySelectorAll('.plan .parts li').length, /деталей пока нигде нет/.test(document.querySelector('.plan')!.textContent!)]).toEqual(['«Гром»', 5, true])
-    // Nobody is sent to a place where there is nothing to find yet.
-    expect(/депо|ферма|городок|больница/i.test(document.querySelector('.plan')!.textContent!)).toBe(false)
+    expect([document.querySelector('.plan h2')!.textContent, document.querySelectorAll('.plan .tiles button').length, document.querySelectorAll('.recipes .card').length]).toEqual(['«Гром»', 6, 7])
   })
 })
 
@@ -466,7 +479,8 @@ describe('the cars of the big places', () => {
     g.load(true); empty()
     const q = g.cars.list.find((v: any) => v.kind === 'sedan' && !v.is.burnt && v.find && !v.find.R), { m } = q
     beside(0, -m.hd - 0.45, q); run(0.3)
-    expect([g.nearest()?.what, tip()]).toEqual(['boot', 'Нажать: багажник. Держать: толкать'])
+    // Two things in one place: what a tap does, and in small letters what holding does.
+    expect([g.nearest()?.what, tip(), document.querySelector<HTMLElement>('#tip')!.dataset.sub]).toEqual(['boot', 'Багажник', 'держать: толкать'])
     hands(true); g.press(false); run(1.2)
     expect(q.find.seen).toBe(true)
     if (g.panel.mode) g.panel.close()

@@ -1,6 +1,7 @@
 // Roads that have to be run, seen through the eyes of the hero: numbers, progress and rules.
 // Who waits in the fog is in crowd.js, the picture in fog.js. Everything here works without a screen.
-import { WILD, act, cells, dice, lay, scatter, widthAt } from "./crowd.js";
+import { WILD, act, cells, dice, lay, scatter, stroll, widthAt } from "./crowd.js";
+import { SOFT, alight, break8, bumped, plough, runOver } from "./ramming.js";
 
 // How a run on foot feels. Metres and seconds. side: how far he can go to each side of the middle, ease: until he is at full
 // speed sideways, brake: until he stands again. appear: a silhouette, clear: everything can be seen, heard: how far a
@@ -25,8 +26,17 @@ export const RIDE = { ...RUN, speed: 11, strafe: 9, ease: 0.6, brake: 0.55, appe
 // The crowd: long: how far a piece of it is drawn out along the way, air: how long the breaks are, few: how many wander about,
 // thin: up to so many of the rows are missing on a good day, big: how many of the others are big, rows: the same in the rows from edge to edge, which may have spare more than all others.
 export const MOTO = { ...RIDE, engine: true, speed: 17, strafe: 8.5, ease: 0.8, brake: 0.65, appear: 62, clear: 41, heard: 86, grab: 13, leap: 21, lunge: 3, range: 32, lay: 76, most: 44, spare: 16, start: 54, quiet: 58, knock: 16, stumble: 0.6, touch: 0.84, ram: 6, fall: 25, down: 2, up: 2.2, loud: 1.8, gear: 1.7, long: 0.8, air: 0.4, few: 0.7, big: 0.02, rows: 0.07, thin: 0.1 };
-// by: what he rides, "moto" or nothing. A road for his feet is run whatever waits for him at its end.
-export const feelOf = (road, by) => (road.by === "foot" ? RUN : by === "moto" || road.by === "moto" ? MOTO : road.by === "cycle" ? RIDE : RUN);
+// And in the car: half as fast again, heavy and wide. It does not dodge the small ones, they fly over its bonnet, and what that
+// costs is paid by the car, see ramming.js. bump, wall, crash, hop: what a small one, a big one, something high and something low
+// take from it, out of a hundred. nose: so far its front is before the one who drives.
+export const CAR = { ...MOTO, car: true, speed: 25.5, strafe: 8.5, ease: 0.95, brake: 0.8, appear: 80, clear: 54, heard: 104, grab: 19, leap: 30, lay: 96, lane: 10.5, most: 56, spare: 4, start: 78, quiet: 86, touch: 1.2, stumble: 0.4, gear: 1.15, loud: 1.5, long: 1.1, air: 0.3, few: 1.25, big: 0.14, rows: 0.28, thin: 0.12, bump: 2.2, wall: 28, crash: 28, hop: 4, nose: 1.25 };
+// With the searchlight on its roof he sees further.
+export const BEAM = { ...CAR, appear: 100, clear: 70, lay: 116 };
+// by: what he rides: "bike", "moto", "grom", or "foot", also when he has had to get out. That is how it feels on every road, on
+// those for his feet as well. Only when nobody says it (a try, a robot) the road has what it was made for. kit: what hangs on
+// the car.
+const MADE = { foot: "foot", cycle: "bike", moto: "moto", car: "grom" };
+export const feelOf = (road, by, kit) => ({ foot: RUN, bike: RIDE, moto: MOTO, grom: kit?.rack ? BEAM : CAR })[by || MADE[road.by]] || RUN;
 // What a bite takes, before the armour. The hero has the same health here as everywhere else.
 export const BITE = { sprinter: 38, patient: 40, walker: 44, citizen: 44, farmer: 44, medic: 50, cop: 50, soldier: 55, heavy: 54, leaper: 42, bloater: 50 };
 // Four landmarks on every road: `at` counts from the near end, n of those who live on this road roam around it, look tells
@@ -47,7 +57,7 @@ export const ROADS = {
     field: [[34, 92, 8, ["rail", "rail", "stump", "bale"]], [92, 158, 7, ["bale", "bale", "log"]], [158, 214, 6, ["log", "log", "tree", "stump"]], [200, 286, 5.5, ["tree", "tree", "tree", "log", "stump"]]],
   },
   farm: {
-    id: "farm", from: 0, to: 4, by: "cycle", after: "quarry", length: 620, hard: 0.35, wild: ["leaper"], link: "Ферма связана с домом.",
+    id: "farm", from: 0, to: 4, by: "moto", after: "depot", length: 620, hard: 0.35, wild: ["leaper"], link: "Ферма связана с домом.",
     groups: [
       { id: "fence", name: "Изгородь", at: 130, n: 13, look: ["citizen", "farmer", "walker"] },
       { id: "hay", name: "Сено", at: 255, n: 13, look: ["farmer", "farmer", "citizen"] },
@@ -77,7 +87,7 @@ export const ROADS = {
     field: [[60, 185, 13, ["log", "tree", "stump"]], [185, 310, 14, ["barrier", "pallets", "drum"]], [310, 440, 14, ["box", "crates", "pallets", "barrier"]], [440, 570, 13, ["drum", "pipe", "crates", "box"]]],
   },
   hospital: {
-    id: "hospital", from: 0, to: 6, by: "cycle", after: "farm", length: 680, hard: 0.5, wild: ["leaper", "bloater"], link: "Больница связана с домом.",
+    id: "hospital", from: 0, to: 6, by: "car", after: "town", length: 680, hard: 0.5, wild: ["leaper", "bloater"], link: "Больница связана с домом.",
     groups: [
       { id: "ambulance", name: "Скорая", at: 145, n: 15, look: ["medic", "patient", "citizen"] },
       { id: "stop", name: "Остановка", at: 285, n: 15, look: ["citizen", "patient", "citizen"] },
@@ -87,7 +97,7 @@ export const ROADS = {
     field: [[60, 210, 14, ["wreck", "tyres", "barrier"]], [210, 350, 14, ["wreck", "wreck", "crates"]], [350, 490, 12, ["barrier", "barrier", "wreck", "tyres"]], [490, 640, 13, ["crates", "barrier", "pallets"]]],
   },
   town: {
-    id: "town", from: 6, to: 5, by: "cycle", after: "hospital", length: 740, hard: 0.65, wild: ["leaper", "bloater"], link: "Городок связан с больницей.",
+    id: "town", from: 0, to: 5, by: "moto", after: "farm", length: 740, hard: 0.65, wild: ["leaper", "bloater"], link: "Городок связан с домом.",
     groups: [
       { id: "crash", name: "Авария", at: 155, n: 18, look: ["citizen", "walker", "citizen", "cop"] },
       { id: "board", name: "Щит", at: 310, n: 18, look: ["citizen", "walker", "citizen"] },
@@ -95,6 +105,39 @@ export const ROADS = {
       { id: "wall", name: "Баррикада", at: 620, n: 18, look: ["cop", "citizen", "cop", "walker"] },
     ],
     field: [[60, 230, 13, ["wreck", "wreck", "barrier"]], [230, 390, 13, ["wreck", "tyres", "crates"]], [390, 540, 12, ["wreck", "barrier", "wreck"]], [540, 700, 12, ["wreck", "barrier", "tyres", "crates"]]],
+  },
+  // Where the pines end: a forest road between old oaks.
+  oak: {
+    id: "oak", from: 0, to: 9, by: "cycle", after: "bor", length: 560, hard: 0.25, wild: ["leaper"], link: "Дубовый лес связан с домом.",
+    groups: [
+      { id: "ford", name: "Брод", at: 118, n: 12, look: ["walker", "farmer", "citizen"] },
+      { id: "trunk", name: "Упавший дуб", at: 232, n: 12, look: ["farmer", "walker", "walker"] },
+      { id: "caravan", name: "Трейлер", at: 348, n: 12, look: ["citizen", "walker", "citizen"] },
+      { id: "stand", name: "Засидка", at: 462, n: 12, look: ["walker", "heavy", "farmer"] },
+    ],
+    field: [[60, 175, 13, ["log", "stump", "tree"]], [175, 290, 13, ["log", "log", "tree", "rock"]], [290, 405, 14, ["tree", "stump", "crates"]], [405, 530, 13, ["tree", "tree", "log", "rail"]]],
+  },
+  // Along the ore railway, behind the first mines.
+  deep: {
+    id: "deep", from: 0, to: 10, by: "cycle", after: "quarry", length: 640, hard: 0.35, wild: ["bloater"], link: "Глубокий рудник связан с домом.",
+    groups: [
+      { id: "sidings", name: "Тупик", at: 135, n: 13, look: ["walker", "citizen", "walker"] },
+      { id: "wagons", name: "Вагонетки", at: 268, n: 13, look: ["walker", "heavy", "citizen"] },
+      { id: "slag", name: "Отвал", at: 402, n: 13, look: ["heavy", "walker", "farmer"] },
+      { id: "headframe", name: "Копёр", at: 535, n: 13, look: ["walker", "heavy", "walker"] },
+    ],
+    field: [[60, 200, 14, ["rock", "pole", "drum"]], [200, 335, 13, ["tub", "tub", "rock", "pipe"]], [335, 470, 13, ["rock", "rock", "pipe"]], [470, 610, 14, ["tub", "pole", "rock", "crates"]]],
+  },
+  // Into the wood nobody comes back from. The fog is thicker there.
+  black: {
+    id: "black", from: 0, to: 11, by: "moto", after: "oak", length: 900, hard: 0, link: "Чёрный лес связан с домом.",
+    groups: [
+      { id: "crosses", name: "Кресты", at: 185, n: 14, look: ["walker", "farmer", "walker"] },
+      { id: "swamp", name: "Гать", at: 375, n: 14, look: ["walker", "citizen", "walker"] },
+      { id: "masts", name: "Вышки", at: 565, n: 14, look: ["soldier", "walker", "walker"] },
+      { id: "gate", name: "Заслон", at: 755, n: 14, look: ["soldier", "walker", "heavy"] },
+    ],
+    field: [[70, 275, 16, ["tree", "tree", "log"]], [275, 470, 16, ["log", "stump", "tree"]], [470, 660, 17, ["tree", "barrier", "rock"]], [660, 850, 16, ["tree", "barrier", "log", "crates"]]],
   },
   // The old road of the army, from the quarry to the bunker. Only the motorcycle gets that far.
   bunker: {
@@ -106,6 +149,18 @@ export const ROADS = {
       { id: "lights", name: "Прожекторы", at: 755, n: 13, look: ["soldier", "walker", "walker"] },
     ],
     field: [[70, 275, 17, ["barrier", "tyres", "drum"]], [275, 470, 16, ["wreck", "tyres", "crates"]], [470, 660, 18, ["barrier", "pallets", "rock"]], [660, 850, 17, ["drum", "crates", "barrier", "pipe"]]],
+  },
+  // The old motorway to the trading city. Only the car gets that far, and the first time it has no ram: so there are longer breaks
+  // between them here, and fewer big ones.
+  city: {
+    id: "city", from: 4, to: 8, by: "car", length: 1100, hard: 0, mild: { air: 2.2, big: 0.03, rows: 0.05, few: 0.8 }, link: "Торговый город связан с фермой.",
+    groups: [
+      { id: "jam", name: "Пробка", at: 230, n: 18, look: ["citizen", "citizen", "walker"] },
+      { id: "span", name: "Мост", at: 460, n: 18, look: ["citizen", "cop", "walker"] },
+      { id: "tanker", name: "Бензовоз", at: 690, n: 18, look: ["walker", "citizen", "heavy"] },
+      { id: "boards", name: "Щиты", at: 920, n: 18, look: ["citizen", "cop", "citizen"] },
+    ],
+    field: [[90, 340, 18, ["wreck", "wreck", "tyres"]], [340, 570, 19, ["barrier", "wreck", "drum"]], [570, 800, 18, ["wreck", "tyres", "drum"]], [800, 1040, 19, ["barrier", "wreck", "crates"]]],
   },
   // The next one. Nobody walks that far.
   air: { id: "air", from: 4, to: null, by: "moto", length: 900, groups: [], name: "Старый аэродром", needs: ["Мотоцикл", "Его соберёт механик, когда вы его найдёте"] },
@@ -119,6 +174,18 @@ export const foesOf = (g) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1
 // If a dangerous one is on the way it has to be run: `back` tells from which end, `stop` where he comes out,
 // that is as far as nothing else is in the way. `free` counts the roads he has cleared and can simply walk.
 export function trip(s, a, b) {
+  const way = path(s, a, b), i = way.findIndex((l) => l.w), free = way.filter((l) => l.road && !l.w).length;
+  if (i < 0) return { road: null, back: false, stop: b, free };
+  let stop = way[i].to;
+  for (const l of way.slice(i + 1)) { if (l.w) break; stop = l.to; }
+  return { road: way[i].road, back: way[i].to === way[i].road.from, stop, free };
+}
+// The last road on the way there, and from which end he comes: that is the one he sees when all of them are free.
+export function leg(s, a, b) {
+  const l = path(s, a, b).at(-1);
+  return l ? { road: l.road, back: l.to === l.road.from } : null;
+}
+function path(s, a, b) {
   const roads = Object.values(ROADS).filter(isRun), links = roads.map((road) => ({ p: road.from, q: road.to, w: isClear(s, road) ? 0 : 1, road }));
   const best = new Map([[a, { n: 0, way: [] }]]), open = [a];
   while (open.length) {
@@ -131,11 +198,7 @@ export function trip(s, a, b) {
       open.push(to);
     }
   }
-  const way = best.get(b)?.way || [], i = way.findIndex((l) => l.w), free = way.filter((l) => l.road && !l.w).length;
-  if (i < 0) return { road: null, back: false, stop: b, free };
-  let stop = way[i].to;
-  for (const l of way.slice(i + 1)) { if (l.w) break; stop = l.to; }
-  return { road: way[i].road, back: way[i].to === way[i].road.from, stop, free };
+  return best.get(b)?.way || [];
 }
 
 // What the player has done on a road. Unknown or damaged entries are dropped. of: how many lived here when that was
@@ -149,6 +212,14 @@ export function progressOf(s, road) {
   delete p.queue;
   return p;
 }
+// From before the farm, the town and the hospital lay farther out: they opened one after the other in another order then. Whatever
+// was open stays open.
+const THEN = { farm: "quarry", hospital: "farm", town: "hospital" };
+const stood = (s, id) => !!THEN[id] && (isClear(s, ROADS[THEN[id]]) || isClear(s, ROADS[id]) || !!progressOf(s, ROADS[id]).open);
+export function widened(s) {
+  for (const id of Object.keys(THEN)) if (stood(s, id)) progressOf(s, ROADS[id]).open = true;
+  return s;
+}
 // Once, for a game from before the fields were as wide as they are now: the fog has brought them all back, also where the
 // road was free. Places that were open stay open. True if he has been on one of these roads.
 // So many lived on each of them then: whoever had got them all had freed it, though it takes more of them now.
@@ -156,7 +227,7 @@ const ONCE = { bor: 12, farm: 12, quarry: 12, depot: 13, hospital: 15, town: 16 
 export function returned(s) {
   const old = s.roads && typeof s.roads === "object" && !Array.isArray(s.roads) ? s.roads : {}, runs = Object.values(ROADS).filter(isRun);
   for (const { id } of runs) if (old[id] && typeof old[id] === "object" && !(old[id].of > 0)) old[id].of = ONCE[id];
-  const open = runs.filter((r) => !lockOf(s, r.to)).map((r) => r.id), known = runs.some((r) => old[r.id] && (old[r.id].been || old[r.id].dead?.length));
+  const open = runs.filter((r) => !lockOf(s, r.to) || stood(s, r.id)).map((r) => r.id), known = runs.some((r) => old[r.id] && (old[r.id].been || old[r.id].dead?.length));
   s.roads = Object.fromEntries(runs.filter((r) => old[r.id] || open.includes(r.id)).map((r) => [r.id, { ...(old[r.id]?.been ? { been: true } : {}), ...(known && open.includes(r.id) ? { open: true } : {}) }]));
   s.fog = 2;
   return known;
@@ -186,8 +257,13 @@ export const opensWith = (road) => Object.values(ROADS).filter((r) => isRun(r) &
 // hp, max, armor: the hero as he is. rise: he gets up once after a deadly bite. quick: how fast he steps aside.
 // smooth: how well what he rides runs, see oiled() in cycle.js. aim: tells how sure a shot is, out of a hundred, for a distance as a part of what he can see. Without it every shot hits. rate: seconds
 // between two shots. calm: after so many seconds without a shot the next one always hits. noisy: how far a shot is heard.
-export function startRun(s, road, back = false, seed = 1, { by = "", knife = false, hp = 100, max = 100, armor = 0, rise = false, quick = 1, aim = null, rate = 0, calm = 0, noisy = 13, smooth = 1 } = {}) {
-  const feel = feelOf(road, by), rnd = dice(seed * 7919 + 13), living = left(s, road).reduce((a, b) => a + b, 0), share = living / total(road);
+// tour: the road is free, and he rides the last stretch of it for the joy of it. Nothing can happen to him there: no tree stands
+// in his way, nobody gets hold of him, no blow counts. TOUR: so many seconds.
+export const TOUR = 12;
+export function startRun(s, road, back = false, seed = 1, { by = "", knife = false, hp = 100, max = 100, armor = 0, rise = false, quick = 1, aim = null, rate = 0, calm = 0, noisy = 13, smooth = 1, car = null, tour = false } = {}) {
+  // mild: what is different on this road for the car, so that it gets there without a ram as well.
+  let feel = feelOf(road, by, car?.kit); if (feel.car && road.mild) feel = { ...feel, ...road.mild };
+  const rnd = dice(seed * 7919 + 13), living = left(s, road).reduce((a, b) => a + b, 0), share = living / total(road);
   const run = {
     id: "run" + seed, road: road.id, by, back, smooth, m: 0, x: 0, vx: 0, hp: Math.max(1, Math.min(max, hp)), max, armor, rise, quick, mercy: 0, balm: 0, slow: 0, t: 0, wait: 0, shots: 0, aim, rate: rate || RUN.rate, calm, noisy, last: -1e3, luck: dice(seed ^ 0x5bd1e995), knife: knife ? 1 : 0, held: null, killed: [], state: "run", free: false,
     // living: so many are left on this road. With each of them the crowd gets a little thinner, but it stays a crowd.
@@ -197,6 +273,14 @@ export function startRun(s, road, back = false, seed = 1, { by = "", knife = fal
   // Big ones wait for a motorcycle on every road, but only half as much stands in its way that nobody gets over. pace: the part of its speed it has now, off: he lies on the ground.
   // The two special kinds are meant for his feet and for the bicycle.
   if (feel.engine) Object.assign(run, { wild: [], kinds: [...run.kinds.filter((k) => k !== "heavy"), "heavy"], pace: 1, off: null, rammed: 0, thin: rnd() * feel.thin, things: run.things.filter((o, i, all) => !o.high || (back ? all.length - 1 - i : i) % 2) });
+  // feel: how it drives. boost: seconds of fire that are left, cool: until the next ones.
+  run.feel = feel;
+  if (feel.car) run.car = { hp: Math.max(1, car?.hp ?? 100), max: 100, kit: car?.kit || {}, boost: 0, cool: 0, row: 0, rowAt: -9 };
+  if (tour) {
+    const from = Math.max(0, road.length - feel.speed * TOUR);
+    Object.assign(run, { tour: true, from, m: from, living: 0, dense: 0, next: Infinity, wild: [], things: feel.car ? run.things.filter((o) => SOFT.includes(o.k) && o.z > from + 20) : [] });
+    stroll(run, road, feel, from);
+  }
   ahead(run, road, feel);
   return run;
 }
@@ -232,14 +316,28 @@ function drop(run, f) {
   f.fell = f.z;
   run.killed.push(f.id);
   // The last one of this road: nobody else has a heart for it. They all turn away.
-  if (run.killed.length >= run.living) run.free = true;
+  if (run.living && run.killed.length >= run.living) run.free = true;
 }
 // One step of the clock. input: dir -1, 0 or 1, shoot with the id of a zombie, stab while one of them
 // holds the hero, heal with what a bandage gives. Returns what happened.
-export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, heal = 0 } = {}, dt = RUN.step) {
-  const out = [], road = ROADS[run.road], feel = feelOf(road, run.by);
+export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, heal = 0, boost = false } = {}, dt = RUN.step) {
+  const out = [], road = ROADS[run.road], feel = run.feel || feelOf(road, run.by), { car } = run;
   if (run.state !== "run") return out;
   run.t += dt;
+  // It has had enough: it rolls out in its own steam, and from there he runs.
+  if (run.wreck) {
+    run.wreck.t += dt;
+    run.pace *= Math.exp(-dt * 2.6);
+    run.vx *= Math.exp(-dt * 4);
+    run.m = Math.min(road.length - 1, run.m + feel.speed * run.pace * dt);
+    if (run.wreck.t >= break8.OUT) { alight(run, road, RUN, cells); say(run, out, "alight"); }
+    return out;
+  }
+  if (car) {
+    car.boost = Math.max(0, car.boost - dt);
+    car.cool = Math.max(0, car.cool - dt);
+    if (boost && car.kit.turbo && !car.cool) { car.boost = break8.FIRE; car.cool = break8.FIRE + break8.COOL; run.slow = 0; say(run, out, "boost"); }
+  }
   // Thrown off: nothing else moves until he has picked it up again, as in a grip.
   if (run.off) {
     if ((run.off.t += dt) < feel.down) return out;
@@ -279,10 +377,11 @@ export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, h
     }
   }
   // Sideways he has a weight: a moment until he is at full speed, a moment until he stands again.
-  const most = feel.strafe * run.quick * run.smooth, want = dir * most * (run.slow > 0 ? 0.55 : 1), stop = !dir || dir * run.vx < 0, push = (most / (stop ? feel.brake : feel.ease)) * dt, x0 = run.x, m0 = run.m, W = widthAt(road, m0, feel.side);
+  // A car that hardly moves does not get to the side either.
+  const most = feel.strafe * (car && feel.car ? Math.min(1, 0.25 + run.pace) : run.quick) * run.smooth, want = dir * most * (run.slow > 0 ? 0.55 : 1), stop = !dir || dir * run.vx < 0, push = (most / (stop ? feel.brake : feel.ease)) * dt, x0 = run.x, m0 = run.m, W = widthAt(road, m0, feel.side);
   run.vx += Math.max(-push, Math.min(push, want - run.vx));
   run.x += run.vx * dt;
-  if (feel.engine) run.pace += ((run.slow > 0 ? 0.55 : 1) - run.pace) * Math.min(1, dt * (run.slow > 0 ? 6 : feel.gear));
+  if (feel.engine) run.pace += ((run.slow > 0 && !feel.car ? 0.55 : feel.car && car.boost ? break8.FAST : 1) - run.pace) * Math.min(1, dt * (run.slow > 0 && !feel.car ? 6 : feel.gear * (feel.car && car.boost ? 2.4 : 1)));
   run.m += feel.speed * run.smooth * (feel.engine ? run.pace : run.slow > 0 ? 0.42 : 1) * dt;
   // At the edge something grows or lies that lets nobody through.
   if (Math.abs(run.x) > W) { const s = Math.sign(run.x); run.x = s * W; if (run.vx * s > 0) { if (run.vx * s > 2) say(run, out, "edge"); run.vx = 0; } }
@@ -290,8 +389,9 @@ export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, h
     if (o.z + o.d < run.m - 1) continue;
     if (o.z - o.d > run.m + 2) break;
     if (o.hit) continue;
-    const dx = run.x - o.x, in0 = o.z - o.d - 0.3;
-    if (Math.abs(dx) > o.w + 0.28 || run.m < in0 || run.m > o.z + o.d + 0.2) continue;
+    const dx = run.x - o.x, in0 = o.z - o.d - (feel.car ? feel.nose : 0.3);
+    if (Math.abs(dx) > o.w + (feel.car ? 0.86 : 0.28) || run.m < in0 || run.m > o.z + o.d + 0.2) continue;
+    if (feel.car) { if (bumped(run, o, dx, in0, m0, feel, (t, n) => { say(run, out, t); Object.assign(out.at(-1), { n, thing: o.k, high: !!o.high, side: Math.sign(o.x - run.x) || 1, o }); })) return out; continue; }
     // He came from the side and only brushes past it.
     if (o.high && m0 > in0 + 0.25) { run.x = o.x + (Math.sign(dx) || 1) * (o.w + 0.29); run.vx = 0; continue; }
     if (!o.bumped) {
@@ -324,6 +424,7 @@ export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, h
     // The whole stretch of this step counts, so nobody runs through a zombie between two pictures.
     if (!f.hit && gap(x0 - fx, fz - m0, run.x - f.x, f.z - run.m) <= f.r && !(f.do === "rise" && f.t < 0.3)) {
       f.hit = true;
+      if (feel.car) { if (plough(run, f, feel, (q) => drop(run, q), (t, n, hard) => { say(run, out, t, f); Object.assign(out.at(-1), { n, hard }); })) return out; continue; }
       if (feel.engine) { if (ram(run, out, f, feel)) return out; continue; }
       if (run.mercy > 0) continue;
       if (run.knife) { run.held = { id: f.id, t: 0 }; run.vx = 0; say(run, out, "held", f); return out; }
@@ -331,6 +432,8 @@ export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, h
       run.mercy = RUN.mercy;
     } else if (!f.hit && !f.close && away < 0 && f.least < f.r + 0.42) { f.close = true; say(run, out, "close", f); }
   }
+  // Whoever stands right beside it meets the spikes.
+  if (feel.car && car.kit.spikes) for (const f of run.near) if (runOver(run, f, feel)) { drop(run, f); run.rammed++; say(run, out, "spiked", f); }
   if (run.hp <= 0) { run.state = "lost"; say(run, out, "lost"); }
   else if (run.m >= road.length) { run.m = road.length; run.state = "done"; say(run, out, "done"); }
   return out;
@@ -348,7 +451,7 @@ function fall(run, out, f, feel) {
 }
 // He rides into somebody. A small one flies aside and stays there, a big one throws him. True when he is off.
 function ram(run, out, f, feel) {
-  const big = f.look === "heavy", n = Math.max(1, Math.round(feel.ram * (1 - run.armor / 200)));
+  const big = f.look === "heavy", n = run.tour ? 0 : Math.max(1, Math.round(feel.ram * (1 - run.armor / 200)));
   f.flung = Math.sign(f.x - run.x) || f.side;
   if (!big) { drop(run, f); run.rammed++; }
   // Whoever gets up again right now is not thrown twice.
@@ -386,7 +489,7 @@ function gap(ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz, t = l ? Math.max(0, Math.min(1, -(ax * dx + az * dz) / l)) : 0;
   return Math.hypot(ax + dx * t, az + dz * t);
 }
-export const canShoot = (run, f) => { const away = f.z - run.m; return (f.state === "seen" || f.state === "grab") && away > 0 && away <= feelOf(ROADS[run.road], run.by).range && f.do !== "lurk"; };
+export const canShoot = (run, f) => { const away = f.z - run.m; return !run.feel?.car && (f.state === "seen" || f.state === "grab") && away > 0 && away <= feelOf(ROADS[run.road], run.by).range && f.do !== "lurk"; };
 
 // The end of an attempt. Only a run to the far end counts, and it counts once. Everybody he has got is one less, around
 // the landmark where he fell or, if nobody is left there, around the next one.

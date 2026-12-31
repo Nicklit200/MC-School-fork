@@ -3,6 +3,7 @@
 import { FOLK, HEARTY, LEVELS, STURDY } from "./data.js";
 import { canRaise, isFort, maxHp, missing, nextLevel, sumOf } from "./inventory.js";
 import { SOURCES, everyOf } from "./income.js";
+import { wider } from "./stock.js";
 import { num } from "./guns.js";
 import { glyph } from "./icons.js";
 import { guest, lines, met } from "./people.js";
@@ -37,7 +38,7 @@ export function plans(s, { art, btn, mats, views }) {
       row(art("med"), "Ваше здоровье", maxHp(s), "<span>дом добавил " + HEARTY + "</span>") +
       row(art("gate"), "Стены и ворота", "+" + MORE + "%", "<span>" + (forts ? "стоят на базе: " + forts : "пока не построены") + "</span>") +
       row(art("pump"), "Вода на складе", home, "<span>" + (enough ? "запас полон" : full ? "ждёт места: " + bottles(wait) : "следующая через " + minutes(rest)) + "</span>") + "</ul>" +
-      '<i class="line drip' + (full ? " full" : "") + '"><i style="width:' + Math.round(100 * (enough || full ? 1 : part)) + '%"></i></i>' + (full ? '<p class="note bad">На складе нет места. Поставьте ещё полку, и вода придёт сама.</p>' : '<p class="note">Насос сам приносит бутылку за ' + minutes(every) + (KEEPS ? ", пока на складе их меньше " + KEEPS : "") + ". Пить у насоса можно всегда.</p>") + "</section>";
+      '<i class="line drip' + (full ? " full" : "") + '"><i style="width:' + Math.round(100 * (enough || full ? 1 : part)) + '%"></i></i>' + (full ? '<p class="note bad">На складе нет места. ' + wider(s) + ", и вода придёт сама.</p>" : '<p class="note">Насос сам приносит бутылку за ' + minutes(every) + (KEEPS ? ", пока на складе их меньше " + KEEPS : "") + ". Пить у насоса можно всегда.</p>") + "</section>";
   }
   // Nobody knows who it is that calls for help: it may be the one he needs. Whoever has said his name is known, and so is his
   // trade; only guests of an older game and somebody who was led out by them have not said it yet.

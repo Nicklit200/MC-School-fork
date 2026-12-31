@@ -313,6 +313,9 @@ export const hospital = {
       v: { 0: [["high", 5, 2.4]], 6.6: [["door", 7.4, 1.2, { leaf: "metal", hex: 0x8a9a9c, lock: "bar" }]], 11: [["window", 3, 1.6, { metal: true }], ["window", 6.8, 1.6, { metal: true }]] },
       inside(p, f) {
         p("car", 2.6, 4.4, P, { kind: "van", hex: 0xf0f2ee, side: "ambulance", bar: 0x2a5ad8, bare: 1, leaves: 0, sure: { fuel: 1 } }); p("workbench", 1.3, 0.55, 0, { sure: { battery: 1 } }); p("toolwall", 1.3, 0, 0, { w: 2 }); p("rack", 0.48, 7.4, E, { w: 2.2, goods: "parts" }); p("oxygen", 3.1, 0.4, 0); p("oxygen", 4.1, 0.4, 0); p("tires", 5.84, 3.4, 0.4); p("lockers", 5.6, 0.4, 0, { n: 4, hex: 0xb8483c, title: "Шкафчики водителей" });
+        // The petrol pump of the ambulance lies on a box behind it, for «Гром», see grom.js.
+        p("part", 5.75, 2.1, 0.4, { part: "pump", w: 0.6, d: 0.6 });
+        if (lies(W.state, "pump")) { f("medic", 4.9, 1.3, { guard: true }); f("patient", 4.4, 3.6, { guard: true }); }
         // Two wheels of a motorcycle beside the ambulance, and who keeps watch over them.
         p("part", 4.35, 5.7, 0.5, { part: "tyre", w: 0.9, d: 0.9 });
         if (lies(W.state, "tyre")) { f("soldier", 5.5, 5.6, { guard: true }); f("medic", 4.5, 2.4, { guard: true }); f("patient", 5.4, 6.7, { guard: true }); f("patient", 1.3, 8.3, { guard: true }); } p("gurney", 4.9, 7.5, 0.15); p("spill", 2.7, 7.6, 0); p("poster", 0, 4.6, E, { art: "redcross", w: 0.9, h: 0.9, y: 0.5 }); p("barrel", 0.5, 8.9, 0, { hex: 0x4a7a9a });

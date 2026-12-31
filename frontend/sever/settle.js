@@ -7,6 +7,7 @@ import { glyph } from "./icons.js";
 import { LID, lick } from "./pot.js";
 import { play } from "./sound.js";
 import * as village from "./village.js";
+import * as works from "./works.js";
 
 // Signs of its own: a bowl, three faces, two small arrows, an open lock.
 const ROUND = "M12 1.500a10.500 10.500 0 1 1 0 21 10.500 10.500 0 0 1 0-21ZM8.300 7.300a1.700 1.700 0 1 0 0 3.400 1.700 1.700 0 0 0 0-3.400ZM15.700 7.300a1.700 1.700 0 1 0 0 3.400 1.700 1.700 0 0 0 0-3.400Z";
@@ -34,7 +35,11 @@ export function doing(s, k, p, nameOf = (q) => FOLK[q]?.name) {
   if (at.id === "table") return "Ест за общим столом";
   if (at.id === "meal") return "Ест у костра";
   if (at.id === "chat") { const who = p.pal?.k || at.pal?.k; return who ? "Болтает: " + nameOf(who) : "Болтает с соседом"; }
-  return { build: "Строит себе дом", fetch: "Носит материал для дома", work: "Работает: " + low({ bench: "Верстак", saw: "столярный стол", furnace: "плавильная печь", gunbench: "оружейный верстак", garage: "гараж", field: "грядки" }[FOLK[k].at] || "у станка"), fire: "Греется у костра", well: "Пьёт у колодца", door: "Стоит у своей двери", hide: "Прячется" }[at.id] || "Гуляет по двору";
+  // He has an order, or in a big building nothing to do yet, and tidies up.
+  const seat = at.id === "work" && works.busyAt(s, k), job = seat && works.hands(s, k);
+  if (job) return works.doing(seat, job.k);
+  const t = built(s, FOLK[k].at)?.t || FOLK[k].at;
+  return { build: "Строит себе дом", fetch: "Носит материал для дома", work: works.isHall(t) ? works.TIDY[t] : "Работает: " + low({ bench: "Верстак", saw: "столярный стол", furnace: "плавильная печь", gunbench: "оружейный верстак", garage: "гараж", field: "грядки", smeltery: "плавильня", smithy: "кузница", sawmill: "лесопилка" }[t] || "у станка"), fire: "Греется у костра", well: "Пьёт у колодца", door: "Стоит у своей двери", hide: "Прячется" }[at.id] || "Гуляет по двору";
 }
 
 // g: what the game lends it. people(): how life.js has them, tell(words): somebody near says it over his head, table(hot): it is
@@ -48,12 +53,14 @@ export function createSettle(g) {
   plate.addEventListener("pointerdown", (e) => { if (e.isPrimary || e.pointerType === "mouse") return; e.preventDefault(); plate.click(); });
 
   // Only at home, and only as long as somebody lives there.
+  // work: a small sign when somebody of the masters has nothing to do, or something is missing for him.
+  const MARK = { short: "Мастеру чего-то не хватает", free: "Мастер свободен" };
   function hud() {
-    const st = s.zone ? null : village.status(s);
+    const st = s.zone ? null : village.status(s), work = st ? g.works?.sign() || "" : "";
     plate.hidden = !st;
     if (!st) return;
-    plate.setAttribute("aria-label", "Посёлок: людей " + st.heads + ", еды " + st.food + ", " + village.lasting(st));
-    set('<span class="n">' + glyph("people") + st.heads + '</span><span class="food">' + sign("bowl") + st.food + "</span><small>" + village.lasting(st) + '</small><span class="day ' + (st.balance < 0 ? "less" : "more") + '">' + sign(st.balance < 0 ? "less" : "more") + signed(st.balance) + "</span>" + face(st.mood), [st.tone, fresh > 0 ? "glow" : ""].filter(Boolean).join(" "));
+    plate.setAttribute("aria-label", "Посёлок: людей " + st.heads + ", еды " + st.food + ", " + village.lasting(st) + (work ? ". " + MARK[work] : ""));
+    set('<span class="n">' + glyph("people") + st.heads + '</span><span class="food">' + sign("bowl") + st.food + "</span><small>" + village.lasting(st) + '</small><span class="day ' + (st.balance < 0 ? "less" : "more") + '">' + sign(st.balance < 0 ? "less" : "more") + signed(st.balance) + "</span>" + face(st.mood) + (work ? '<u class="' + work + '">' + glyph("craft") + "</u>" : ""), [st.tone, fresh > 0 ? "glow" : ""].filter(Boolean).join(" "));
   }
 
   // ---------- what happens at home ----------
@@ -90,7 +97,7 @@ export function createSettle(g) {
   function home() {
     const e = village.live(s);
     tone = null;
-    return [village.harvest(e), e && village.report(s, e)];
+    return [Object.keys(e?.grown || {}).length ? { who: "Урожай", things: Object.entries(e.grown) } : null, e && village.report(s, e)];
   }
   // Something is cooking: they come at once.
   function serve(id) {
@@ -103,6 +110,9 @@ export function createSettle(g) {
   }
 
   // ---------- the window "Посёлок" ----------
+  // Two pages: who lives here and what they eat, and what they work at.
+  let page = "folk";
+  const tabs = () => '<nav class="tabs">' + [["folk", "people", "Жители"], ["work", "craft", "Работа"]].map(([id, pic, name]) => '<button data-op="town:page:' + id + '"' + (page === id ? ' class="on"' : "") + ' aria-pressed="' + (page === id) + '">' + glyph(pic) + name + (id === "work" && g.works.sign() ? '<u class="' + g.works.sign() + '"></u>' : "") + "</button>").join("") + "</nav>";
   const MOODS = { glad: "Все довольны: подарки вдвое чаще, насос и шахта работают быстрее.", calm: "Спокойно. Станут довольнее, и подарков будет вдвое больше.", sad: "Недовольны: подарков пока не будет." };
   function row(k) {
     const m = village.moodOf(s, k), wish = village.wish(s, k);
@@ -111,8 +121,9 @@ export function createSettle(g) {
   function view({ art, btn }) {
     const st = village.status(s);
     if (!st) return '<section class="plan narrow"><h1>Посёлок</h1><p>Здесь пока никто не живёт.</p></section>';
+    if (g.works && page === "work") return g.works.page(art, tabs(), (k) => doing(s, k, g.people().find((p) => p.k === k)));
     const people = village.souls(s), guests = Object.keys(s.folk).filter((k) => FOLK[k] && !people.includes(k)), mood = st.idle ? "Голодные: никто не работает. Накормите их, и всё пойдёт как раньше." : st.tone === "none" ? "Есть нечего. Без еды они скоро перестанут работать." : MOODS[village.faceOf(st.mood)];
-    const left = '<section class="folks"><header>' + glyph("people") + "<h2>Посёлок</h2><span>Людей: " + st.heads + "</span></header><ul>" + people.map(row).join("") + guests.map((k) => '<li class="guest"><i class="pic">' + glyph("people") + "</i><div><p><b>" + nameOf(s, k) + "</b></p><p>Ждёт, где " + form(k, "ему", "ей") + " поставить палатку</p></div></li>").join("") + '</ul><p class="note ' + village.faceOf(st.mood) + '">' + face(st.mood) + mood + "</p></section>";
+    const left = '<section class="folks"><header>' + (g.works ? tabs() : glyph("people") + "<h2>Посёлок</h2>") + "<span>Людей: " + st.heads + "</span></header><ul>" + people.map(row).join("") + guests.map((k) => '<li class="guest"><i class="pic">' + glyph("people") + "</i><div><p><b>" + nameOf(s, k) + "</b></p><p>Ждёт, где " + form(k, "ему", "ей") + " поставить палатку</p></div></li>").join("") + '</ul><p class="note ' + village.faceOf(st.mood) + '">' + face(st.mood) + mood + "</p></section>";
     const made = village.madeOf(s), tile = (n, text, cls = "") => '<li class="' + cls + '"><b>' + n + "</b>" + text + "</li>", food = village.larder(s);
     const cell = ({ k, n, free }) => { const his = village.spared(k); return '<button data-op="town:lock:' + k + '" class="cell' + (free ? "" : his ? " his" : " locked2") + '" aria-label="' + ITEMS[k].name + ", " + n + (his ? ", только для вас" : free ? ", берут" : ", не трогают") + '" aria-pressed="' + !free + '"' + (his ? " disabled" : "") + ">" + art(k) + "<b>" + n + "</b><u>" + (free ? "" : glyph("lock")) + "</u></button>"; };
     const right = '<section class="larder"><header>' + sign("bowl") + '<h2>Еда</h2><span class="' + st.tone + '">' + (st.tone === "none" ? "Есть нечего" : st.days === Infinity ? "Всегда хватит" : st.days < 1 ? "Хватит меньше чем на день" : "Хватит " + village.lasting(st)) + "</span></header>" +
@@ -137,7 +148,9 @@ export function createSettle(g) {
   }
   // A tap in one of the two windows.
   function run(op, a, b) {
-    if (op === "lock") { const { lock } = s.village; if (lock[a]) delete lock[a]; else lock[a] = 1; }
+    if (op === "page") page = a === "work" ? "work" : "folk";
+    else if (op === "hall") return void g.works.go(a);
+    else if (op === "lock") { const { lock } = s.village; if (lock[a]) delete lock[a]; else lock[a] = 1; }
     else if (op === "cook") serve(a);
     else if (op === "auto") s.village.auto = s.village.auto === a ? "" : a;
     else if (op === "go") return void (a === "craft" ? g.open("craft", { tab: "bench", recipe: b }) : g.open(a));

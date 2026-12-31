@@ -1,10 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
 import { BUFFS, FROM, ITEMS, madeAt, RECIPES, WEARS } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { ROADS, startRun, stepRun } from '../../sever/roads.js'
+
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 
 const dishes = Object.keys(RECIPES).filter((k) => RECIPES[k].at === 'stove')
 

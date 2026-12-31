@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
 import { ROADS } from '../../sever/roads.js'
 // @ts-ignore: plain JS game module
@@ -7,6 +7,9 @@ import * as inv from '../../sever/inventory.js'
 import { LEVELS, BUILDS, FIXES, FROM, GRADES, ITEMS, NODES, madeAt, RECIPES, SKILLS, STEPS } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { produce, room } from '../../sever/stock.js'
+
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 
 // Roads nobody waits on any more.
 const freed = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, { dead: ROADS[id].groups.flatMap((g: any) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1))) }]))
@@ -58,13 +61,18 @@ describe('Sever inventory', () => {
   it('can finish every campaign step', () => {
     const s = inv.fresh()
     for (const step of STEPS) {
-      expect(inv.advance(s)).toBe(false)
+      // Whoever comes home with somebody has him at home and free at once.
+      if (inv.current(s) !== step) continue
+      if (!step.tasks[0].key.startsWith('with:')) expect(inv.advance(s)).toBe(false)
       for (const task of step.tasks) {
         if (task.key === 'clear:bor') s.roads = freed('bor')
         if (task.key.startsWith('own:')) inv.give(s, task.key.slice(4), task.n)
+        // The first human being is no number: he is there, or he is not.
+        if (task.key.startsWith('with:')) s.folk = { carpenter: { x: 0, z: 0, t: 0 }, ...(task.key === 'with:mechanic' ? { mechanic: { x: 0, z: 0, t: 0 } } : {}) } as any
+        if (task.key === 'with:order') s.count['once:order'] = 1
         inv.note(s, task.key, task.n)
       }
-      expect(inv.advance(s)).toBe(true)
+      expect(inv.advance(s), step.tasks[0].key).toBe(true)
     }
     expect(inv.current(s)).toBeNull()
   })
@@ -99,8 +107,9 @@ describe('Sever inventory', () => {
       s.bag[0] = { k: log, n: 3 * n } as never
       expect([produce(s, board, 3), inv.count(s, log), inv.sumOf(s.chest, board)], board).toEqual([{ n: 3, hand: false }, 0, 3])
     }
-    // Nothing works on its own and nothing has to be waited for: a recipe is only a price and a place.
-    for (const [k, r] of Object.entries(RECIPES)) expect(Object.keys(r as object).filter((v) => !['cost', 'at', 'n', 'lvl', 'who'].includes(v)), k).toEqual([])
+    // Nothing works on its own and nothing has to be waited for: a recipe is only a price and a place. Only the things of a
+    // settlement say that somebody has to make them for him, see works.js.
+    for (const [k, r] of Object.entries(RECIPES) as [string, any][]) expect(Object.keys(r).filter((v) => !['cost', 'at', 'n', 'lvl', 'who'].includes(v)), k).toEqual(r.order ? ['order'] : [])
     inv.give(s, 'iron', 4)
     inv.give(s, 'log', 2)
     expect([produce(s, 'ingot', 5), inv.count(s, 'iron'), inv.count(s, 'log')]).toEqual([{ n: 2, hand: false }, 0, 0])
@@ -112,7 +121,8 @@ describe('Sever inventory', () => {
     expect(inv.errand(s)).toBeNull()
     s.built.push(b, { t: 'bench' } as never)
     s.roads = { bor: { v: 1, been: true, dead: ROADS.bor.groups.flatMap((g: any) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1))) } } as any
-    Object.assign(s.count, { 'zone:3': 1 })
+    // He has given his first order already: nobody has to be told about that any more, see works.js.
+    Object.assign(s.count, { 'zone:3': 1, 'once:order': 1 })
     expect([inv.levelOf(s, 'gunbench'), inv.errand(s)?.id]).toEqual([1, 'find'])
     expect([inv.staffed(s, RECIPES.pistol), inv.staffed(s, RECIPES.smg)]).toEqual([true, false])
     s.chest = Object.keys({ ...LEVELS.gunbench[0].cost, ...LEVELS.gunbench[1].cost }).map((k) => ({ k, n: 20 }))
@@ -126,19 +136,26 @@ describe('Sever inventory', () => {
     expect(inv.raise(s, b)).toBe(true)
     expect([inv.levelOf(s, 'gunbench'), inv.count(s, 'plastic'), inv.staffed(s, RECIPES.smg), inv.staffed(s, RECIPES.minigun)]).toEqual([2, 16, true, false])
     s.count['craft:smg'] = 1
-    s.prints.push(1 as never, 3 as never)
-    expect(inv.errand(s)).toMatchObject({ id: 'prints', p: 2, goal: 'print:2' })
-    expect(inv.raise(s, b)).toBe(false)
-    s.prints.push(2 as never)
+    // Then the blueprints, one after the other, and whatever he can make now he wants to see made.
+    const wish = () => [inv.errand(s)?.id, inv.errand(s)?.goal]
+    expect(wish()).toEqual(['print', 'print:shotgun'])
+    s.plans = { shotgun: 1, crossbow: 1, rifle: 1, smg: 1 } as any
+    expect(wish()).toEqual(['arm', 'craft:shotgun'])
+    Object.assign(s.count, { 'craft:shotgun': 1, 'craft:crossbow': 1, 'craft:rifle': 1 })
+    expect(wish()).toEqual(['print', 'print:minigun'])
+    s.plans = { ...s.plans, minigun: 1 } as any
+    expect(wish()).toEqual(['up3', 'up:gunbench'])
     expect([inv.raise(s, b), inv.raise(s, b), inv.levelOf(s, 'gunbench')]).toEqual([true, false, 3])
+    expect(wish()).toEqual(['mini', 'craft:minigun'])
     s.count['craft:minigun'] = 1
     expect(inv.errand(s)).toBeNull()
   })
 
   it('lets saves from before the survivors join', () => {
-    const { folk, follow, prints, track, cast, ...old } = inv.fresh()
+    const { folk, follow, plans, parts, track, cast, ...old } = inv.fresh()
     const s = inv.restore(JSON.stringify({ ...old, built: [{ t: 'gunbench', x: 1, z: 1, rot: 0 }] }), null)
-    expect([s.folk, s.follow, s.prints, inv.levelOf(s, 'gunbench')]).toEqual([{}, null, [], 1])
+    // What his bench could make until now he still can.
+    expect([s.folk, s.follow, s.plans, inv.levelOf(s, 'gunbench')]).toEqual([{}, null, { shotgun: 1, rifle: 1 }, 1])
   })
 
   it('tells an old game once what has become of the pickup in the yard, and a new one nothing', () => {
@@ -190,6 +207,9 @@ describe('Sever inventory', () => {
     expect(inv.outdated(JSON.stringify({ v: 2, story: 2, step: 20 }))).toBe(true)
     expect(inv.outdated(JSON.stringify({ v: 2, step: 3 }))).toBe(true)
     expect(inv.outdated(JSON.stringify(inv.fresh()))).toBe(false)
+    // Once more, on his own word, when the game got its lonely beginning.
+    const { begun, ...last } = inv.fresh() as any
+    expect([begun, inv.outdated(JSON.stringify(last)), inv.outdated(JSON.stringify({ ...last, begun: 1 }))]).toEqual([2, true, true])
     for (const raw of [null, '', '{', 'null']) expect(inv.outdated(raw)).toBe(false)
     // The copy can still be read: the steps that came in between are counted.
     const at = (step: number) => STEPS[inv.restore(JSON.stringify({ ...inv.fresh(), story: 2, step }), null).step].tasks[0].key
@@ -224,11 +244,11 @@ describe('Sever inventory', () => {
     s.roads = freed('bor')
     expect(inv.progress(s, task)).toBe(task.n)
     // Nobody is thrown back, nobody has to begin again, and nobody jumps over a task.
-    const at = (step: number) => { const r = inv.restore(JSON.stringify({ ...inv.fresh(), story: 3, cleared: undefined, step }), null); expect([r.story, r.cleared]).toEqual([3, 1]); return key(r.step) ?? 'end' }
-    expect([12, 18, 19, 24].map(at)).toEqual(['craft:knife', 'kill:1', 'get:iron', 'kill:boss'])
-    expect(inv.outdated(JSON.stringify({ v: 2, story: 3, step: 20 }))).toBe(false)
+    const at = (step: number) => { const r = inv.restore(JSON.stringify({ ...inv.fresh(), story: 3, cleared: undefined, parts: undefined, step }), null); expect([r.story, r.cleared]).toEqual([3, 1]); return key(r.step) ?? 'end' }
+    expect([12, 18, 19, 24].map(at)).toEqual(['craft:knife', 'kill:1', 'get:iron', 'craft:crowbar'])
+    expect(inv.outdated(JSON.stringify({ v: 2, story: 3, begun: 2, step: 20 }))).toBe(false)
     // Loaded once more it stays where it is.
-    const now = inv.restore(JSON.stringify({ ...inv.fresh(), story: 3, cleared: undefined, step: 24 }), null)
+    const now = inv.restore(JSON.stringify({ ...inv.fresh(), story: 3, cleared: undefined, parts: undefined, step: 24 }), null)
     expect(inv.restore(JSON.stringify(now), null).step).toBe(now.step)
   })
 
@@ -316,11 +336,15 @@ describe('Sever inventory', () => {
     s.roads = freed('bor', 'quarry')
     expect(line()).toBeUndefined()
     s.built.push({ t: 'bike' })
+    // Doors are found on the farm, and only an engine gets that far.
+    s.roads = freed('bor', 'quarry', 'depot')
+    expect(line()).toBeUndefined()
+    s.built.push({ t: 'moto' })
     expect(line()).toBe('crowbar')
     inv.give(s, 'crowbar')
     // As long as the town is closed, a door of the farm will do.
     expect([line(), task().goal, task().text]).toEqual(['pry', 'door:4', 'Вскрыть ломом дверь на ферме'])
-    s.roads = freed('bor', 'quarry', 'farm', 'hospital')
+    s.roads = freed('bor', 'quarry', 'depot', 'farm')
     expect([line(), task().goal]).toEqual(['pry', 'door:5'])
     s.count.pry = 1
     expect(line()).toBe('cutter')

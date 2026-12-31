@@ -1,6 +1,6 @@
 // Things that fill the big places. Every one is drawn around the origin with its front to the south.
 import * as T from "three";
-import { rand } from "./dice.js";
+import { apart, rand } from "./dice.js";
 import { STANDS } from "./moto.js";
 
 const P = Math.PI, sheet = new T.PlaneGeometry(1, 1), pick = (a) => a[Math.floor(rand() * a.length)], wob = (v) => (rand() - 0.5) * v;
@@ -48,8 +48,8 @@ export const kit = { legs, doors, drawers, cup, plate, bottle, pot, book, vase, 
 // name: [width, depth, height, draw]. Without a width nobody bumps into it.
 // Height above 1.3 also blocks the view of enemies. `wall` things hang on the nearest wall.
 export const PROPS = {
-  // Where one of the four parts of the motorcycle lies: what stands around it, see moto.js. The part itself comes and goes.
-  part: [1, 1, 0.8, (b, o) => STANDS[o.part].around(b)],
+  // Where a part of the motorcycle or of the car lies: what stands around it, see moto.js. The part itself comes and goes.
+  part: [1, 1, 0.8, (b, o) => apart(771, () => STANDS[o.part].around(b))],
   // ---------- living rooms ----------
   bed: [1.5, 2.15, 0.7, (b, o) => {
     const w = o.w || 1.5, f = o.frame ?? 0x8a6244;

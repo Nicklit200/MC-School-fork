@@ -225,9 +225,9 @@ export function createPatrol(g) {
     mark() { return !on ? null : !seen ? { ...FRONT, high: 2.6 } : howling(s) ? { ...SILL, high: 2.5 } : spent(s) ? null : car; },
     // While it rests: his work at the door is kept, and there is something better to do than to wait.
     get tip() { if (!on || !seen || howling(s) || !(s.open.rest > 0)) return ""; const n = Math.round(g.den.share(false)); return n > 4 ? "Дверь сдвинута на " + n + "%, это сохранится" : "Спрячьтесь или обыщите дома рядом"; },
-    // The door is open. From now on the siren howls until they are half way home.
+    // The door is open. From now on the siren howls until they are half way home. Or it was another door of the town.
     opened() {
-      if (!o) return;
+      if (!on) return;
       freed = true;
       on = false;
       s.count["once:yard"] = 1;

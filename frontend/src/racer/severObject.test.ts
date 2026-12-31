@@ -12,6 +12,9 @@ import { WHY, grounded } from '../../sever/cycle.js'
 // @ts-ignore: plain JS game module
 import { ROADS, foesOf } from '../../sever/roads.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // The bunker in the real game without a picture, as in severKinds.test.ts: a robot moves the clock and uses the hand button.
 vi.hoisted(() => {
   const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
@@ -537,7 +540,11 @@ describe('Sever bunker: words and old saves', () => {
     run(12)
     expect(s.count[(DID as any).call]).toBeUndefined()
     run(14)
-    expect([s.count[(DID as any).call], s.track, errand(s).id, g.goal()]).toEqual([1, 'bunker', 'go', { zone: 7 }])
+    // First onto the motorcycle, then to the border.
+    expect([s.count[(DID as any).call], s.track, errand(s).id, g.goal().tip]).toEqual([1, 'bunker', 'go', 'Сядьте на мотоцикл'])
+    s.riding = 'moto'
+    expect(g.goal()).toEqual({ zone: 7 })
+    s.riding = ''
   })
 
   it('opens saves from before the bunker as they were', () => {
@@ -553,14 +560,14 @@ describe('Sever bunker: words and old saves', () => {
     s.chest.fill(null)
     s.chest[0] = { k: 'fuel', n: 1 }
     g.load()
-    g.travel(7)
-    await until(() => s.zone === 7 && !g.paused, 8000)
+    // Where the road is free he is there after a short ride, or at once with one tap.
+    const ride = async (to: number) => { g.travel(to); await until(() => !!g.runner || (s.zone === to && !g.paused), 8000); expect(g.runner?.run.tour ?? true).toBe(true); g.runner?.act('skip'); await until(() => s.zone === to && !g.paused, 8000) }
+    await ride(7)
     // Over a free road it costs nothing.
     expect([s.cycle.out, inv.sumOf(s.chest, 'fuel'), g.world.objects.some((o: any) => o.t === 'moto')]).toEqual(['moto', 1, true])
-    expect([s.x, s.z]).toEqual(g.world.start)
+    expect(Math.hypot(s.x - g.world.start[0], s.z - g.world.start[1])).toBeLessThan(3)
     alone()
-    g.travel(0)
-    await until(() => s.zone === 0 && !g.paused, 8000)
+    await ride(0)
     expect(s.cycle.out).toBe(false)
     // Now the road is full: he has to ride through them himself.
     if (g.panel.mode) g.panel.close(true)

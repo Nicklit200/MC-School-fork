@@ -336,6 +336,9 @@ export const town = {
       inside(p, f) {
         f("citizen", 2, 6.4); f("citizen", 5, 7.6); f("brute", 4.6, 2); f("citizen", 8.2, 6.8);
         p("lift", 3.2, 4.1, 0, { solid: 0, w: 3.2, d: 0.6 }); p("car", 3.2, 4.1, 0, { lift: 1.5, hex: 0x3f6a8a, leaves: 0, bare: 1 }); p("workbench", 1.5, 0.56, 0); p("toolwall", 1.5, 0, 0, { w: 2.2 }); p("tires", 5.7, 0.7, 0.3); p("tires", 0.62, 8.1, 2, { n: 5 }); p("barrel", 0.5, 2, 0, { hex: 0x3f6a9a }); p("barrel", 0.5, 2.7, 0, { hex: 0xa8543c }); p("hoist", 5.4, 5, -0.2); p("toolbox", 4.7, 7, 0.4); p("spill", 3.2, 4.6, 0); p("spill", 2.2, 7.4, 0);
+        // A gearbox on two blocks, for «Гром», see grom.js. Those who worked here have not gone away.
+        p("part", 0.95, 5.35, 0.25, { part: "gearbox", w: 0.7, d: 0.95 });
+        if (lies(W.state, "gearbox")) { f("cop", 1.6, 6.9, { guard: true }); f("citizen", 0.9, 4, { guard: true }); }
         p("picture", 0, 6.8, E, { art: "stopsign", w: 0.9, h: 0.45, frame: 0, y: 1.2 });
         p("rack", 7.85, 0.48, 0, { goods: "parts", w: 2.6, sure: { motor: 1, disc: 2 } }); p("crates", 8.9, 2.4, 0.1); p("tires", 6.95, 3.5, 0, { n: 3, lean: 0 });
         p("desk", 6.95, 5.3, E, { on: true }); p("office", 7.8, 5.35, -E); p("files", 9.1, 6.3, -E, { loot: 0 }); p("seats", 6.9, 8.4, P, { n: 2, hex: 0xc89a38, solid: 1 }); p("picture", 7.1, 4, 0, { art: "price", w: 0.8, h: 0.61, frame: 0, y: 1.3 }); p("ficus", 9, 8.6, 0);

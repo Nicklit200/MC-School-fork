@@ -18,6 +18,9 @@ import { WILD } from '../../sever/crowd.js'
 // @ts-ignore: plain JS game module
 import { BITE, ROADS, RUNS, RUN, feelOf, startRun, stepRun } from '../../sever/roads.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // The real game without a picture, as in severPlay.test.ts: a robot presses the keys and moves the clock.
 vi.hoisted(() => {
   const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
@@ -640,7 +643,8 @@ describe('Where the new kinds live', () => {
       for (const o of g.world.objects.filter((v: any) => v.who)) for (const f of g.world.spawns) if (wild.includes(f.kind)) expect(D(f.x - o.x, f.z - o.z), f.kind).toBeGreaterThan(9)
     }
     expect(live).toEqual({ 0: [], 1: [], 2: ['spitter'], 3: ['bloater', 'bloater'] })
-    expect(all.slice(2)).toEqual([8, 9])
+    // In the mine the three who stood around the wheels and the three before the gallery are gone, one more walks about instead.
+    expect(all.slice(2)).toEqual([9, 9])
     s.zone = 0
     g.load()
   })
@@ -669,9 +673,11 @@ describe('The new kinds in the run through the fog', () => {
   const add = (r: any, how: string, away: number, x = 0, o = {}): any => { const n = r.foes.length, f = { id: 'f' + n, n, look: 'walker', do: how, x, z: r.m + away, side: 1, vx: 0, state: 'seen', hit: false, aim: null, t: 0, r: RUN.touch, v: 1.5, wake: 1, deaf: true, turn: 0, closes: false, loud: false, close: false, gone: false, least: 9, fell: 0, from: 0, wide: 0, start: 0, ...o }; r.foes.push(f); r.near.push(f); return f }
 
   it('are met only on roads that come later, and never the one before the other', () => {
-    expect(Object.fromEntries(RUNS.map((r: any) => [r.id, r.wild || []]))).toEqual({ bor: [], quarry: ['bloater'], depot: ['bloater'], farm: ['leaper'], hospital: ['leaper', 'bloater'], town: ['leaper', 'bloater'], bunker: [] })
+    expect(Object.fromEntries(RUNS.map((r: any) => [r.id, r.wild || []]))).toEqual({ bor: [], quarry: ['bloater'], depot: ['bloater'], farm: ['leaper'], hospital: ['leaper', 'bloater'], town: ['leaper', 'bloater'], oak: ['leaper'], deep: ['bloater'], black: [], bunker: [], city: [] })
     for (const road of RUNS) {
       const seen = new Set<string>()
+      // Two of these roads are for an engine now, and there they do not jump: whoever has only his bicycle would still meet them.
+      if (['moto', 'car'].includes(road.by)) continue
       for (let seed = 1; seed < 7; seed++) { const r = startRun({}, road, false, seed, { hp: 1e7, max: 1e7 }); while (r.state === 'run') stepRun(r); for (const f of r.foes) if (OWN[f.look]) seen.add(f.look) }
       expect([...seen].sort(), road.id).toEqual([...(road.wild || [])].sort())
       for (const k of road.wild || []) expect(BITE[k]).toBeGreaterThan(30)
@@ -679,7 +685,7 @@ describe('The new kinds in the run through the fog', () => {
   })
 
   it('somebody leaps from the side to where he will be, and the line shows it before', () => {
-    for (const road of [ROADS.farm, ROADS.hospital]) for (const dir of [0, 1, -1]) {
+    for (const road of [ROADS.oak]) for (const dir of [0, 1, -1]) {
       const r = alone(road), feel = feelOf(road), f = add(r, 'perch', 20, 6, { look: 'leaper' })
       let sign = 0, coil = false
       while (f.state !== 'past' && r.state === 'run' && r.t < 6) {

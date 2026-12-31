@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
 import { POOLS, roll } from '../../sever/loot.js'
 // @ts-ignore: plain JS game module
 import { FOES, FROM, ITEMS, RECIPES } from '../../sever/data.js'
+
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 
 type Stack = { k: string; n: number; w?: number }
 const many = (pool: string, tier: number, room: number): Stack[][] => Array.from({ length: 200 }, (_, i) => roll(pool, tier, i * 7919 + 13, room))

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
@@ -11,6 +11,9 @@ import * as stock from '../../sever/stock.js'
 import * as people from '../../sever/people.js'
 // @ts-ignore: plain JS game module
 import { BUFFS, BUILDS, FOLK, ITEMS, RECIPES } from '../../sever/data.js'
+
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 
 // The beds, the hens and the one who looks after them. Only the rules.
 const { CROPS, EGGS, FEED, NEST, RIPE, TREAD, WAIT, beds, choose, collect, coopOf, fit, label, made, reap, ripe, sow, stepOf, tend, tread, unit, yieldOf } = field

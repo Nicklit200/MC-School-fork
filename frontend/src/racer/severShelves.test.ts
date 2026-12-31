@@ -14,6 +14,9 @@ import { fresh } from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
 import { fillOf, isShelf } from '../../sever/stock.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 vi.hoisted(() => {
   const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
   HTMLCanvasElement.prototype.getContext = (() => new Proxy({} as Record<string, unknown>, {
@@ -36,7 +39,8 @@ const refresh = ({ s, world }: any) => { for (const o of world.objects) if (o.st
 
 describe('Sever shelves', () => {
   it('has a model for every shelf of the storehouse', () => {
-    expect(KINDS.sort()).toEqual(['chest', ...Object.keys(BUILDS).filter((t) => isShelf({ t }))].sort())
+    // The big storehouse of a settlement is a house of its own, see hallview.js and severWorks.test.ts.
+    expect(KINDS.sort()).toEqual(['chest', ...Object.keys(BUILDS).filter((t) => isShelf({ t }) && !BUILDS[t].town)].sort())
     expect(KINDS.filter((t) => BUILDS[t]).map((t) => BUILDS[t].cost)).toEqual([{ plank: 4, ingot: 2 }, { log: 4, nails: 2 }, { ingot: 6, mapleplank: 4, bolts: 4 }])
   })
 

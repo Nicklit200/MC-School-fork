@@ -7,6 +7,7 @@ import { LINE, PUDDLE, RING, WAVE, createOmens } from "./omens.js";
 import { leadOf } from "./blows.js";
 import { whole } from "./lurk.js";
 import { TOLD_CHIEF, createCommandant } from "./commandant.js";
+import { TOLD_PORTER, createStorekeeper } from "./storekeeper.js";
 import "./howls.js";
 
 const { hypot, sin, cos, atan2, min, max, abs, sign, random } = Math, clamp = (v, a, b) => max(a, min(b, v)), turned = (a) => atan2(sin(a), cos(a)), P = Math.PI;
@@ -46,6 +47,7 @@ export const TOLD = {
   riot: ["Щитоносец", "Щит спереди. Перекатитесь ему за спину"],
   listener: ["Слухач", "Слепой, но слышит шаги. Пригнитесь"],
   commandant: TOLD_CHIEF,
+  storekeeper: TOLD_PORTER,
 };
 // Who comes with a horde, and in whose place: lv hordes have been beaten, wave: 1 to 3. The first one is as it always was, then
 // come those who burst, those who leap and spit, and at last the one who calls.
@@ -379,7 +381,7 @@ export function createKinds(g) {
     const [name, text] = TOLD[f.kind], hue = "#" + HUES[f.kind].toString(16).padStart(6, "0");
     s.count["met:" + f.kind] = 1;
     // The one who has a bar of his own above needs no plate as well.
-    named = f.kind === "commandant" ? null : { f, t: 3.4 };
+    named = BOSS[f.kind] ? null : { f, t: 3.4 };
     plate.textContent = name;
     line.innerHTML = "<b>" + name + "</b>" + text;
     for (const el of [plate, line]) { el.style.setProperty("--hue", hue); el.hidden = el === plate && !named; }
@@ -390,8 +392,10 @@ export function createKinds(g) {
     g.play("open", 0.7);
   }
   // The one from the bunker brings what he does with him, see commandant.js.
-  const chief = createCommandant(Object.setPrototypeOf({ cry, reach, open, pace: () => [vx, vz], stagger(long, k, way) { stagger(long, k); if (way) shove = { ...way }; } }, g));
-  const DO = { leaper, bloater, spitter, screamer, riot, listener, commandant: chief.act }, shy = (f) => f.kind === "spitter" || f.kind === "screamer";
+  const lent = Object.setPrototypeOf({ cry, reach, open, pace: () => [vx, vz], stagger(long, k, way) { stagger(long, k); if (way) shove = { ...way }; } }, g), chief = createCommandant(lent);
+  // And so does the one from the trading city, see storekeeper.js.
+  const porter = createStorekeeper(lent), BOSS = { commandant: chief, storekeeper: porter };
+  const DO = { leaper, bloater, spitter, screamer, riot, listener, commandant: chief.act, storekeeper: porter.act }, shy = (f) => f.kind === "spitter" || f.kind === "screamer";
   const marks = {
     leaper(f, y) {
       const K = OWN.leaper;
@@ -440,8 +444,9 @@ export function createKinds(g) {
     // How much of a blow or a shot he feels, or nothing at all. k: with what, mighty: with the whole weight, by: who strikes, if
     // that is not the hero.
     takes(f, n, k, mighty = false, by = s) {
-      // Whoever hits him from the door has woken him.
-      if (f.kind === "commandant") Object.assign(f, { woken: true, sleep: false, alert: true, calm: 0 });
+      // Whoever hits him from a door has woken him.
+      if (["commandant", "storekeeper"].includes(f.kind)) Object.assign(f, { woken: true, sleep: false, alert: true, calm: 0 });
+      if (f.kind === "storekeeper") return porter.takes(f, n, by);
       if (f.do === "lie") { const q = f.kind === "commandant" ? chief.open : 2; g.float(f, "×" + q, "crit"); return n * q; }
       // Whoever is hit has to begin again.
       if (f.do === "coil" || f.do === "spit") { end(f); f.rest = f.kind === "leaper" ? 0.8 : 1.3; }
@@ -456,7 +461,7 @@ export function createKinds(g) {
       return n * 2;
     },
     // His blow has reached the hero.
-    lands(f) { if (f.kind === "commandant") { shove = { x: sin(f.dir), z: cos(f.dir), d: chief.push }; f.rest = min(f.rest, 0.35); cry("shove", f); } if (f.kind === "riot" && !f.bare) { shove = { x: sin(f.dir), z: cos(f.dir), d: OWN.riot.push }; cry("shove", f); } },
+    lands(f) { if (BOSS[f.kind]) { shove = { x: sin(f.dir), z: cos(f.dir), d: BOSS[f.kind].push }; f.rest = min(f.rest, 0.35); cry("shove", f); } if (f.kind === "riot" && !f.bare) { shove = { x: sin(f.dir), z: cos(f.dir), d: OWN.riot.push }; cry("shove", f); } },
     // The last blow has fallen. True: he is not quite dead yet.
     last(f) {
       if (f.kind !== "bloater" || f.spent) return false;
@@ -485,6 +490,8 @@ export function createKinds(g) {
       if (g.gone) return;
       chief.tick(dt);
       if (g.gone) return;
+      porter.tick(dt);
+      if (g.gone) return;
       if (tip > 0 && (tip -= dt) <= 0) line.hidden = true;
       if (named && (named.t -= dt) <= 0) { named = null; plate.hidden = true; }
       // Of the one who only hears he should know before he is heard.
@@ -497,10 +504,11 @@ export function createKinds(g) {
       for (const f of g.foes) {
         if (!f.g.visible) continue;
         if (f.do) marks[f.kind]?.(f, g.foot(f));
-        if (f.do && f.kind === "commandant") chief.marks(f, g.foot(f), omens);
+        if (f.do && BOSS[f.kind]) BOSS[f.kind].marks(f, g.foot(f), omens);
         if (f.haste > 0) omens.put(WAVE, HUES.screamer, f.x, g.foot(f), f.z, 0.8, { fill: (f.haste * 1.6) % 1 ? 1 - ((f.haste * 1.6) % 1) : 0, light: 0.9 * min(1, f.haste) });
       }
       chief.show(omens);
+      porter.show(omens, dt);
       for (const b of balls) { const [x, y, z] = fly(b); omens.ball(HUES.spitter, x, y, z, 0.34); omens.ball(0xdcff9a, x, y + 0.05, z, 0.19); aimed(b.x, b.to, b.z, (b.wait + b.t) / (b.wait + b.long), 1); }
       for (const w of waves) omens.put(w.full ? RING : WAVE, w.hue, w.x, w.y, w.z, w.r, { fill: w.full ? 1 : w.t / w.long, light: (w.full ? 1.6 : 1.2) * (1 - w.t / w.long), own: w.own });
       omens.end();
@@ -516,10 +524,10 @@ export function createKinds(g) {
     },
     // Another place, or the same one again.
     // He is dead: his gas goes with him.
-    gone(f) { if (f.kind === "commandant") chief.clear(); },
-    clear() { chief.clear(); waves.length = balls.length = pools.length = 0; shove = named = null; burnt = scorched = 0; reel = tip = 0; plate.hidden = line.hidden = true; px = s.x; pz = s.z; vx = vz = 0; },
+    gone(f) { if (f.kind === "commandant") chief.clear(); if (f.kind === "storekeeper") porter.gone(f); },
+    clear() { chief.clear(); porter.clear(); waves.length = balls.length = pools.length = 0; shove = named = null; burnt = scorched = 0; reel = tip = 0; plate.hidden = line.hidden = true; px = s.x; pz = s.z; vx = vz = 0; },
     get puddles() { return pools; },
-    get clouds() { return chief.clouds; },
+    get clouds() { return chief.clouds; }, get porter() { return porter; },
     // Noise does not call him out of his room, see commandant.js.
     stays: (f) => f.kind === "commandant" && chief.waits(f),
     get balls() { return balls; },

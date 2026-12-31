@@ -4,6 +4,7 @@ import { ITEMS, ZONES } from "./data.js";
 import { lockOf } from "./roads.js";
 import { PARTS, SAYS, chance, isBeyond, isFar, loot, needs, news, own } from "./cycle.js";
 import { LIE, RUNS, SET, WHOLE, due, found, got as whole, says } from "./wheels.js";
+import * as grom from "./grom.js";
 
 export function createParts(g) {
   const { s } = g;
@@ -25,21 +26,31 @@ export function createParts(g) {
     hang('<span class="shine">' + g.art(k) + "</span><h3>" + ITEMS[k].name + "</h3><div><strong>" + (needs(k) > 1 ? n + " из " + needs(k) : "Есть") + "</strong>" +
       slots.map(([v, have, fresh]) => '<i class="' + (have ? "have" : "") + (fresh ? " new" : "") + '">' + g.art(v) + "</i>").join("") + "</div>", 5600);
   }
-  // It stands in the yard: where he can get with it from now on.
-  const ready = () => { const open = ZONES.filter((z, i) => isFar(i) && !isBeyond(i) && !lockOf(s, i)).map((z) => z.name); hang('<span class="shine">' + g.art("bike") + "</span><h3>Велосипед готов</h3><div><p>" + (open.length ? "Можно ехать: " + open.join(", ") : "Осталось очистить дорогу до бора") + "</p></div>", 7000); };
+  // It stands in the yard: that he has to sit on it and ride over the border himself, and where he can get with it from now on. The
+  // mark stands over it until he does.
+  const ready = () => { const open = ZONES.filter((z, i) => isFar(i) && !isBeyond(i) && !lockOf(s, i)).map((z) => z.name); hang('<span class="shine">' + g.art("bike") + "</span><h3>Велосипед готов</h3><div><p>" + (open.length ? "Сядьте на него и выезжайте за зелёную границу. Доедет: " + open.join(", ") : "Осталось очистить дорогу до бора") + "</p></div>", 7600); if (open.length) g.toward?.("bike"); };
   // One of the four parts of the motorcycle: all five pieces in a row, and how many of them there are by now.
   function piece(k, n) {
     const slots = SET.flatMap((v) => Array.from({ length: due(v) }, (_, i) => [v, i < own(s, v), v === k]));
     hang('<span class="shine">' + g.art(k) + "</span><h3>" + ITEMS[k].name + "</h3><div><strong>" + n + " из " + WHOLE + "</strong>" + slots.map(([v, have, fresh]) => '<i class="' + (have ? "have" : "") + (have && fresh ? " new" : "") + '">' + g.art(v) + "</i>").join("") + "</div>", 6200);
   }
-  // The motorcycle: he has found a part of it, or it stands. Told like the parts of the bicycle.
-  function heavy() {
-    const got = found(s);
+  // One of the parts of the car: all six in a row, what is in it already counts as well.
+  function motor() {
+    const got = grom.found(s);
     if (!got) return;
     g.play("clang");
     setTimeout(() => g.play("level"), 260);
+    hang('<span class="shine">' + g.art(got.k) + "</span><h3>" + ITEMS[got.k].name + "</h3><div><strong>" + got.n + " из " + grom.PARTS.length + "</strong>" + grom.PARTS.map((k) => { const have = grom.isOn(s, k) || grom.ready(s, k); return '<i class="' + (have ? "have" : "") + (k === got.k ? " new" : "") + '">' + g.art(k) + "</i>"; }).join("") + "</div>", 6200);
+    setTimeout(() => g.speak(grom.says(s, got.k, got.n)), 700);
+  }
+  // The motorcycle: he has found a part of it, or it stands. Told like the parts of the bicycle.
+  function heavy() {
+    const got = found(s);
+    if (!got) return motor();
+    g.play("clang");
+    setTimeout(() => g.play("level"), 260);
     if (got.k === "moto") {
-      setTimeout(() => { if (!g.busy()) hang('<span class="shine">' + g.art("moto") + "</span><h3>Мотоцикл готов</h3><div><p>Увозит 30 ячеек. На поездку сквозь туман нужна канистра бензина</p></div>", 7600); }, 500);
+      setTimeout(() => { if (!g.busy()) hang('<span class="shine">' + g.art("moto") + "</span><h3>Мотоцикл готов</h3><div><p>Увозит 30 ячеек. Сядьте на него и выезжайте за границу. На дорогу сквозь туман нужна канистра</p></div>", 7600); g.toward?.("moto"); }, 500);
       // The mechanic has the first word.
       return void setTimeout(() => g.speak(RUNS), 5000);
     }
@@ -72,15 +83,15 @@ export function createParts(g) {
     look(o) { if (o.t === "crate" && chance(s, o.loot)) { rang = now(); g.play("bell"); } },
     // The first time he comes near enough on this trip, he sees something in the grass.
     glimpse() {
-      // A part of the motorcycle: he sees it before he can reach it.
-      const at = g.world.objects.find((v) => v.piece) || g.world.place?.finds.find((v) => v.piece && (!v.R || v.R.open));
-      if (at && !at.empty && !at.told && !(s.l || 0) && Math.hypot(at.x - s.x, at.z - s.z) < 7) { at.told = true; g.speak(LIE[at.piece].spy); }
+      // A part of the motorcycle or of the car: he sees it before he can reach it.
+      const near = (v) => v.piece && !v.empty && !v.told && (!v.R || v.R.open) && !(s.l || 0) && Math.hypot(v.x - s.x, v.z - s.z) < 7, at = g.world.objects.find(near) || g.world.place?.finds.find(near);
+      if (at) { at.told = true; g.speak(LIE[at.piece].spy); }
       const o = g.world.objects.find((v) => v.t === "wreck");
       if (!o || o.empty || o.told || Math.hypot(o.x - s.x, o.z - s.z) > 7.5) return;
       o.told = true;
       g.speak(SAYS.wreck);
     },
-    // He takes one of the four parts of the motorcycle from where it lies. Both wheels fit into one cell.
+    // He takes a part of the motorcycle or of the car from where it lies. Wheels of one kind fit into one cell.
     lift(o) {
       const k = o.piece, all = due(k) - own(s, k), n = all - g.bring(s, k, all);
       if (!n) return g.fail("Ваш инвентарь полон");

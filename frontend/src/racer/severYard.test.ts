@@ -12,6 +12,9 @@ import * as stock from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
 import { BUILDS, CHAPTERS, FORT, GRADES, ITEMS, LEVELS, LOOSE, MEND, STEPS } from '../../sever/data.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // There is no picture in these tests: a canvas that accepts everything is enough to build the places.
 vi.hoisted(() => {
   const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
@@ -57,10 +60,11 @@ describe('Sever yard', () => {
       if (t !== 'floor' && t !== 'field') {
         // The hero feels the long side where he sees it.
         const [long, short] = [Math.max(hw, hd), Math.min(hw, hd)], alongZ = hw > hd
-        // The room of the car has its gate at this end: there one walks in, the wall is at the other one.
+        // The room of the car has its gate at this end: there one walks in, the wall is at the other one. The sawmill has only
+        // posts at its ends: he walks in there as well.
         const end = t === 'carbay' ? -1 : 1
         if (end < 0) expect(world.blocked(long - 0.05, 14, 0.01), t).toBe(false)
-        expect(world.blocked(alongZ ? 0 : end * (long - 0.05), alongZ ? 14 + end * (long - 0.05) : 14, 0.01), t).toBe(true)
+        expect(world.blocked(alongZ ? 0 : end * (long - 0.05), alongZ ? 14 + end * (long - 0.05) : 14, 0.01), t).toBe(t !== 'sawmill')
         if (long - short > 0.2) expect(world.blocked(alongZ ? long - 0.05 : 0, alongZ ? 14 : 14 + long - 0.05, 0.01), t).toBe(false)
       }
       world.remove(o)

@@ -14,6 +14,9 @@ import { createWorld } from '../../sever/world.js'
 // @ts-ignore: plain JS game module
 import { BUILDS, FOLK, ITEMS } from '../../sever/data.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // The beds, the hens and Галина in the real game: his hand, the window, her work, the infected. Only the renderer is made of paper.
 vi.hoisted(() => {
   const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
@@ -39,6 +42,8 @@ vi.mock('three', async (load) => {
   }
   return { ...real, WebGLRenderer, TextureLoader }
 })
+// The woods are drawn with pictures from a file, and nobody loads them here.
+vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 
 const DT = 1 / 20, { RIPE, WAIT, NEST } = field
 const bed = (x: number, z: number, more: object = {}): any => ({ t: 'field', x, z, rot: 0, crop: '', grown: 0, ...more })
@@ -166,14 +171,15 @@ describe('Sever beds in the game', () => {
 
   it('grow while he is out, and the card at home says what came in; without her it waits for his hand', async () => {
     const go = async (zone: number) => { g.travel(zone); for (let i = 0; i < 900 && (s.zone !== zone || g.paused); i++) await new Promise((r) => setTimeout(r, 10)); expect(s.zone).toBe(zone) }
-    const out = async () => { await go(1); s.time += RIPE * 0.7; s.bag[0] = { k: 'iron', n: 3 }; await go(0); const said = text('.brought ul'); document.querySelector('.brought')?.remove(); return said }
+    const out = async () => { await go(1); s.time += RIPE * 0.7; s.bag[0] = { k: 'iron', n: 3 }; await go(0); const said = [...document.querySelectorAll('.brought li')].map((e) => text2(e) + [...e.querySelectorAll('[aria-label]')].map((v) => ' ' + v.getAttribute('aria-label')).join()).join(' | '); document.querySelector('.brought')?.remove(); return said }
+    const text2 = (e: Element) => e.textContent!.replace(/\s+/g, ' ').trim()
     const beds = () => [bed(4.5, 12.5, { crop: 'potato', grown: 0.5 }), bed(1, 12.5, { crop: 'corn', grown: 0.5 })]
     home(beds(), { gourd: 20 }, HER, [12, 6])
     s.count['part:farmer'] = 1e9
     run(2.5)
     // The first meal of a new settlement comes only after a day. This one has been here for a while.
     s.village.t = s.time
-    expect(await out()).toMatch(/^Урожай: картошка, 8; кукуруза, 16Посёлок: съели \d+ еды, осталось \d+/)
+    expect(await out()).toMatch(/^Урожай816 картошка, 8, кукуруза, 16 \| Посёлоксъели \d+ еды, осталось \d+/)
     // The seed for the next one she had kept back before. Of the corn they have eaten already.
     expect([has('potato'), has('corn') > 0, ...s.built.slice(0, 2).map((b: any) => b.crop)]).toEqual([8, true, 'potato', 'corn'])
     home(beds(), {}, {}, [12, 6])

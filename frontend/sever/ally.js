@@ -1,6 +1,7 @@
 // Whoever has been freed: he goes to the path by which they came in and fights beside the hero, with what is his own. Three
 // times somebody stands in their way, and they have to break through together. First the rules, then his life in the game.
 import { SPOT, STEPS } from "./data.js";
+import { isWild } from "./atlas.js";
 import { maxHp } from "./inventory.js";
 import { heavy, reach } from "./blows.js";
 import { inView, lurk } from "./lurk.js";
@@ -15,7 +16,7 @@ const turned = (a) => Math.atan2(Math.sin(a), Math.cos(a)), gap = (a, b) => Math
 
 // ---------- who stands in their way ----------
 // Every pack in two halves: those who come from ahead, and those who break out of the side when the first ones are there.
-const W = "walker", R = "runner", H = "heavy", C = "citizen", Q = "sprinter", O = "cop", B = "brute";
+const W = "walker", R = "runner", H = "heavy", C = "citizen", Q = "sprinter", O = "cop", B = "brute", F = "farmer", P1 = "patient", M = "medic";
 export const PACKS = {
   first: [[[H, W, W], [R]], [[H, W, W], [R, R, W]], [[W, H, W, H], [R, R]]],
   far: [[[H, W, W], [R, R]], [[W, H, W, W], [H, R, R]], [[W, H, W, H], [R, R, W, R]]],
@@ -24,7 +25,12 @@ export const PACKS = {
   // Out of the shop in the town they slip away while the siren howls: fewer of them, but the strong ones of the town. When the
   // second ones come it has fallen silent.
   town: [[[C, C, C], [Q]], [[C, O, C], [Q, Q]], [[O, B, C, C], [Q, C, Q]]],
-  // On the way out of the farm, see spent().
+  // From behind a door of the farm, of a flat or of a ward. The hero has a motorcycle or a car by then, and what belongs to it.
+  // In the town and in the hospital so many others hear them that no brute has to come as well.
+  farm: [[[F, H, F], [Q]], [[F, H, F], [Q, Q]], [[H, B, F, F], [Q, Q, F]]],
+  street: [[[C, C, C], [Q]], [[C, O, C], [Q, C]], [[O, C, C], [Q, C, Q]]],
+  clinic: [[[P1, P1, C], [Q]], [[P1, M, P1], [Q, P1]], [[M, P1, P1], [Q, P1, Q]]],
+  // Out of the combine, see spent().
   tired: [[[W, W, W], [R]], [[W, H, W], [R, R]], [[W, H, W, W], [R, R]]],
   // Who has been out before finds only a few of them.
   again: [[[W, W], [R]], [[W, W, W], [R]]],
@@ -35,26 +41,29 @@ export const PACKS = {
 export const THEN = 3.5, RUSH = 1.6, FURY = 1.75;
 // How often he steps out of the red circle of a heavy one: he has fought for his life before.
 export const DODGE = 0.7;
-// On the farm he has just held the combine for a minute and a half, and has little left in his hands: fewer come, and they
-// hit less hard.
-const spent = (s) => s.zone === SPOT.cab.zone;
-export const packsOf = (s, again) => PACKS[again ? "again" : s.zone === SPOT.shop.zone ? "town" : spent(s) ? "tired" : seasoned(s) ? "late" : s.zone > 1 ? "far" : "first"];
+// Where the one who walks with him has been found.
+const from = (s) => Object.keys(s.cast || {}).find((p) => s.cast[p] === s.follow?.k);
+// He has just held the combine for a minute and a half, and has little left in his hands: fewer come, and they hit less hard.
+const spent = (s) => from(s) === "cab";
+// The first human being of all sits in the depot, when the bicycle has just been built: there the hero is not well armed yet.
+const PLACES = { 3: "far", 4: "farm", 5: "street", 6: "clinic" };
+export const packsOf = (s, again) => PACKS[again ? "again" : from(s) === "shop" ? "town" : spent(s) ? "tired" : PLACES[s.zone] || (seasoned(s) ? "late" : s.zone > 1 ? "far" : "first")];
 // After which part of the way they come. The last ones stand before the path itself: they come LAST metres from it.
 export const MARKS = { 3: [0.2, 0.47, 2], 2: [0.34, 2] }, LAST = 11.5;
 // How many have come already when somebody has got so far, for a game that was saved before there were any.
 export const passed = (marks, part) => marks.filter((v) => v < part).length;
 // From where n of them come: out of the fog ahead of them, every third one from the side, never out of nothing before
-// his eyes. lead: the one of both who is further on. to: the path. gate: they stand around the path itself. side: all of
-// them come from the sides.
-export function front(world, s, lead, to, n, { gate = false, side = false, taken = [], aspect = innerWidth / innerHeight } = {}) {
+// his eyes. lead: the one of both who is further on. mate: the one who walks with the hero, so that nobody begins at his back
+// either when he is behind. to: the path. gate: they stand around the path itself. side: all of them come from the sides.
+export function front(world, s, lead, to, n, { gate = false, side = false, taken = [], mate = lead, aspect = innerWidth / innerHeight } = {}) {
   const way = Math.atan2(to.x - lead.x, to.z - lead.z), list = [];
-  const put = (x, z, off, worth) => { if (Math.max(Math.abs(x), Math.abs(z)) < world.edge - 0.8 && gap({ x, z }, s) > 8 && gap({ x, z }, lead) > 6.5 && !inView(x - s.x, z - s.z, aspect) && !world.blocked(x, z, 0.4)) list.push({ x, z, off, worth: worth + Math.random() * 1.6 }); };
+  const put = (x, z, off, worth) => { if (Math.max(Math.abs(x), Math.abs(z)) < world.edge - 0.8 && gap({ x, z }, s) > 8 && gap({ x, z }, lead) > 6.5 && gap({ x, z }, mate) > 6.5 && !inView(x - s.x, z - s.z, aspect) && !world.blocked(x, z, 0.4)) list.push({ x, z, off, worth: worth + Math.random() * 1.6 }); };
   if (gate) for (let r = 1; r < 9; r += 0.8) for (let a = 0; a < 6.2; a += 0.6) put(to.x + Math.sin(a + r) * r, to.z + Math.cos(a + r) * r, false, r * 0.4);
   else for (let r = 7; r < 16; r += 0.8) for (let i = -9; i <= 9; i++) { const a = way + i * 0.2; put(lead.x + Math.sin(a) * r, lead.z + Math.cos(a) * r, Math.abs(i) > 4, r * 0.35 + (Math.abs(i) > 4 ? 0 : Math.abs(i) * 0.12)); }
   list.sort((a, b) => a.worth - b.worth);
   const got = [], fits = (p) => [...got, ...taken].every((q) => gap(p, q) > 1.1) && world.joined(p, s);
   for (let i = 0; i < n; i++) { const off = !gate && (side || i % 3 === 2), p = list.find((q) => q.off === off && fits(q)) || list.find(fits); if (p) got.push(p); }
-  return got.length < n ? [...got, ...lurk(world, s, n - got.length, { by: lead, taken: [...taken, ...got], aspect })] : got;
+  return got.length < n ? [...got, ...lurk(world, s, n - got.length, { by: mate, taken: [...taken, ...got], aspect })] : got;
 }
 
 // ---------- how he behaves ----------
@@ -75,31 +84,34 @@ export function createAlly(g) {
   const { s } = g, cry = (g.cry = createCry(g));
   // raised: the stand whose people are here. rest, soon: who is still to come, and in how many seconds. idle: for how long
   // none of them has been near. far: how long the whole way is.
-  let raised = 0, rest = [], soon = 0, idle = 0, far = 0, now = 0, spoken = 0, turn = 0;
-  // The path that leads out, and the point of the border behind it.
-  const gateway = () => ({ x: g.world.start[0], z: g.world.start[1] });
+  let raised = 0, rest = [], soon = 0, idle = 0, far = 0, now = 0, spoken = 0, turn = 0, late = 0;
+  // The path that leads out, and the point of the border behind it. On another storey than that he takes the stairs.
+  const gateway = () => ({ x: g.world.start[0], z: g.world.start[1], l: 0 }), storey = (a, b) => (a.l || 0) === (b.l || 0), town = () => s.zone > 3 && !isWild(s.zone);
   const brink = () => { const { x, z } = gateway(), out = g.world.edge + 0.9; return Math.abs(x) > Math.abs(z) ? { x: Math.sign(x) * out, z } : { x, z: Math.sign(z || 1) * out }; };
   const awake = (v) => !v.sleep && v.alert && !v.spec.timid && !g.hidden(v), alive = (v) => !!v && v.hp > 0 && g.foes.includes(v);
   // How far on the hero is: 0 in the wood, 1 further away, 2 well armed. might: how much harder his companion strikes then,
   // weak: how much more of a blow he feels (on the first way out he is still weak: he has been in there for days), fury: how
   // much harder the others hit.
-  const GRADE = { might: [1, 1.35, 1.9], weak: [1.25, 1, 0.75], fury: [1, 1, 1.75] }, of = (what) => (what === "fury" && spent(s) ? 1.15 : GRADE[what][seasoned(s) ? 2 : s.zone > 1 ? 1 : 0]), free = () => { const f = s.follow; return !!f?.go && f.wave >= packsOf(s, f.again).length && !(f.left > 0); };
+  const GRADE = { might: [1, 1.35, 1.9], weak: [1.25, 1, 0.75], fury: [1, 1, 1.75] }, of = (what) => (what === "fury" && spent(s) ? 1.15 : GRADE[what][seasoned(s) && s.zone !== 3 ? 2 : s.zone > 1 ? 1 : 0]), free = () => { const f = s.follow; return !!f?.go && f.wave >= packsOf(s, f.again).length && !(f.left > 0); };
 
   // ---------- the stands ----------
+  // Returns those for whom there was no place out of his sight: on a wide screen, or right beside a house.
   function enter(m, kinds, last, side) {
     const to = gateway(), lead = gap(m, to) <= gap(s, to) ? m : s;
-    front(g.world, s, lead, to, kinds.length, { gate: last, side, taken: g.foes }).forEach((p, i) => { const f = g.spawn(kinds[i], p.x, p.z, { id: "stand" + s.follow.wave + "." + g.foes.length + "." + Math.floor(s.time), alert: true }); Object.assign(f, { pack: true, lost: 0, wait: 0.3 + i * 0.12, rush: RUSH, fury: FURY * of("fury"), fond: (turn = (turn + 1) % 5) % 3 === 1 ? -1 : 1 }); });
+    const at = front(g.world, s, lead, to, kinds.length, { gate: last, side, taken: g.foes, mate: m });
+    at.forEach((p, i) => { const f = g.spawn(kinds[i], p.x, p.z, { id: "stand" + s.follow.wave + "." + g.foes.length + "." + Math.floor(s.time), alert: true }); Object.assign(f, { pack: true, lost: 0, wait: 0.3 + i * 0.12, rush: RUSH, fury: FURY * of("fury"), fond: (turn = (turn + 1) % 5) % 3 === 1 ? -1 : 1 }); });
     g.play("groan", 1);
     g.play("rustle");
+    return kinds.slice(at.length);
   }
   // They stand in the way. halves: who comes at once, and who comes after them.
   function raise(m, [now1, later], last) {
-    rest = later;
+    late = 0;
     soon = THEN;
-    enter(m, now1, last);
+    rest = [...enter(m, now1, last), ...later];
     s.follow.left = g.foes.filter((f) => f.pack).length + rest.length;
     raised = s.follow.wave;
-    if (last) { g.play("roar"); g.shake(0.16); g.banner(s.zone > 3 ? "Они стоят у самого выхода" : "Они стоят у самой тропы", "Прорыв"); cry.say(m, "near", { now: true }); }
+    if (last) { g.play("roar"); g.shake(0.16); g.banner(town() ? "Они стоят у самого выхода" : "Они стоят у самой тропы", "Прорыв"); cry.say(m, "near", { now: true }); }
     else cry.say(m, "pack", { n: s.follow.left, now: true });
     g.save();
   }
@@ -129,7 +141,8 @@ export function createAlly(g) {
     idle = !here.length || here.some((v) => Math.min(gap(v, s), gap(v, m)) < 6) ? 0 : idle + dt;
     if (idle > 14) { idle = 0; for (const v of here) v.pack = false; return; }
     if (raised === f.wave) {
-      if (rest.length && ((soon -= dt) < 0 || here.length < 2)) { enter(m, rest, false, true); rest = []; return; }
+      // Whoever finds no place comes a second later, when they have gone on a little.
+      if (rest.length && ((soon -= dt) < 0 || (here.length < 2 && !late))) { const more = enter(m, rest, false, true); rest = ++late < 6 ? more : []; soon = 1; return; }
       if (here.length + rest.length !== f.left) { f.left = here.length + rest.length; if (!f.left && f.wave) broken(m); }
     // The page has been loaded again in the middle of it: as many as were left come once more.
     } else if (f.left > 0) { const all = list[f.wave - 1].flat().slice(-f.left); return raise(m, [all.slice(0, -2), all.slice(-2)], f.wave === list.length); }
@@ -154,7 +167,7 @@ export function createAlly(g) {
     m.bad = trouble();
     let best = null, bd = 1e9;
     for (const v of g.foes) {
-      if (!awake(v)) continue;
+      if (!awake(v) || !storey(v, m)) continue;
       const d = gap(v, m), h = gap(v, s);
       if (!(d < SEES || (h < SEES && d < SEES + 4) || (m.bad && h < 3.5) || (v.pack && m.tool.way === "gun" && d < m.tool.reach))) continue;
       // Who is on him comes first, then who is on the hero. In need it is the other way round.
@@ -170,7 +183,7 @@ export function createAlly(g) {
   }
 
   // ---------- his feet ----------
-  function open(m, to) { const d = gap(m, to); if (d > 9) return false; for (let i = 0.4; i < d - 0.4; i += 0.35) if (g.world.blocked(m.x + ((to.x - m.x) / d) * i, m.z + ((to.z - m.z) / d) * i, 0.26, "hero", m.l || 0)) return false; return true; }
+  function open(m, to) { const d = gap(m, to); if (d > 9 || (to.l ?? m.l ?? 0) !== (m.l || 0)) return false; for (let i = 0.4; i < d - 0.4; i += 0.35) if (g.world.blocked(m.x + ((to.x - m.x) / d) * i, m.z + ((to.z - m.z) / d) * i, 0.26, "hero", m.l || 0)) return false; return true; }
   // One step towards a point, around everything, and around the hero as well. Returns his direction. aside: only out of the
   // way of something, straight on and without looking for a path.
   function walk(m, to, speed, dt, aside) {
@@ -306,7 +319,7 @@ export function createAlly(g) {
     // For the list on the left: how many still stand in the way, or how often they will still have to break through.
     get tip() {
       const f = s.follow, n = packsOf(s, f.again).length, more = n - (f.wave || 0);
-      return f.left > 0 ? "Отбейтесь вдвоём: осталось " + f.left : free() ? "Путь свободен, выходите вместе" : more === 1 ? (s.zone > 3 ? "Впереди последние, у самого выхода" : "Впереди последние, у самой тропы") : "Держитесь рядом";
+      return f.left > 0 ? "Отбейтесь вдвоём: осталось " + f.left : free() ? "Путь свободен, выходите вместе" : more === 1 ? (town() ? "Впереди последние, у самого выхода" : "Впереди последние, у самой тропы") : "Держитесь рядом";
     },
     // They have agreed: from now on he goes, and those who have heard them come.
     go(m, again) {
@@ -333,7 +346,7 @@ export function createAlly(g) {
     prey(v, m) {
       // In the middle of a blow it stays with whom it has aimed at: he has seen the sign, and nobody else.
       if (v.act > 0 && v.prey && (v.prey === s || (v.prey === m && !m.down))) return v.prey;
-      return v.alert && !m.down && !m.out && !v.spec.timid && choose(v, gap(v, s), gap(v, m)) ? m : ((v.mark = false), s);
+      return v.alert && !m.down && !m.out && !v.spec.timid && storey(v, m) && choose(v, gap(v, s) + (storey(v, s) ? 0 : 7), gap(v, m)) ? m : ((v.mark = false), s);
     },
     move(m, dt) {
       const f = s.follow, w = arm(m);
@@ -356,12 +369,17 @@ export function createAlly(g) {
       // Where he looks: at whom he fights, where he goes, or at the hero.
       if (!m.down) { const at = v || (go ? null : s), to = at ? Math.atan2(at.x - m.x, at.z - m.z) : Math.atan2(go[0], go[1]); m.dir += turned(to - m.dir) * Math.min(1, dt * (v ? 11 : go ? 7 : 4)); }
       m.move += ((go ? Math.min(1, speed / 3.4) : 0) - m.move) * Math.min(1, dt * 10);
-      Object.assign(f, { x: +m.x.toFixed(2), z: +m.z.toFixed(2) });
+      Object.assign(f, { x: +m.x.toFixed(2), z: +m.z.toFixed(2), l: m.l || 0 });
       motor(m, g, dt, m.down ? 0 : m.act > 0 || (v && gap(m, v) < 3.4) ? 2 : v ? 1 : 0, within(1.25 - gap(m, s) / 14, 0.3, 1), g.motor !== "off");
       bear(m, dt, { ready: !!v, act: m.act || 0, crouch: m.lie * 0.4 });
       if (m.sore) m.rig.torso.rotation.x -= m.sore * 0.9;
+      // Over the green border he does not go without the hero, and he is not thrown over it either.
+      const rim = g.world.edge - 0.2;
+      m.x = within(m.x, -rim, rim);
+      m.z = within(m.z, -rim, rim);
       m.g.position.set(m.x, m.lie * 0.17 + g.foot(m), m.z);
       m.g.rotation.set(-m.lie * 1.5, m.dir, 0, "YXZ");
+      m.g.visible = g.seen(m);
       if (f.go && !m.down) talk(m, dt);
       cry.tick(dt);
     },

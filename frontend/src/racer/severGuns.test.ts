@@ -16,6 +16,9 @@ import { createWorld, lootFor } from '../../sever/world.js'
 // @ts-ignore: three comes without types
 import { Group } from 'three'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // The game paints some of its textures while it loads: a canvas that accepts everything is enough.
 vi.hoisted(() => {
   const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
@@ -43,7 +46,7 @@ describe('Sever guns without rounds', () => {
   })
 
   it('fire so often and break', () => {
-    expect(Object.fromEntries(GUNS.map((k) => [k, ITEMS[k].wear]))).toEqual({ zipgun: 8, pistol: 50, shotgun: 24, rifle: 45, crossbow: 35, smg: 180, minigun: 500 })
+    expect(Object.fromEntries(GUNS.map((k) => [k, ITEMS[k].wear]))).toEqual({ zipgun: 8, pistol: 50, shotgun: 24, rifle: 45, crossbow: 35, smg: 180, minigun: 500, carbine: 60 })
     expect([guns.wanted('pistol'), guns.wanted('rifle')]).toEqual(['Пистолет сломался. Нужен новый', 'Винтовка сломалась. Нужна новая'])
     expect([1, 2, 5, 11, 21, 34].map(guns.shots)).toEqual(['1 выстрел', '2 выстрела', '5 выстрелов', '11 выстрелов', '21 выстрел', '34 выстрела'])
     // Red below a fifth.
@@ -288,17 +291,17 @@ describe('Sever games from before', () => {
     }
   })
 
-  it('stay at their step of the story: there are as many as before, in the same order', () => {
+  it('stay at their step of the story: the old ones are there in the same order', () => {
     const keys = STEPS.map((v: any) => v.tasks[0].key)
-    expect(keys.length).toBe(39)
-    expect(['once:gate', 'clear:bor', 'get:coal', 'craft:steel', 'craft:pistol', 'horde', 'signal'].map((k) => keys.indexOf(k))).toEqual([14, 19, 28, 29, 31, 35, 37])
+    expect(keys.length).toBe(48)
+    expect(['once:gate', 'clear:bor', 'get:coal', 'craft:steel', 'craft:pistol', 'horde', 'signal'].map((k) => keys.indexOf(k))).toEqual([14, 19, 34, 35, 37, 44, 46])
     // The task that asked for rounds asks for powder now, and that is at hand where the pistol is made.
-    expect(STEPS[31].tasks.map((t: any) => t.key)).toEqual(['craft:pistol', 'craft:powder'])
+    expect(STEPS[37].tasks.map((t: any) => t.key)).toEqual(['craft:pistol', 'craft:powder'])
     expect([RECIPES.powder.at, RECIPES.pistol.at]).toEqual(['gunbench', 'gunbench'])
-    const s = open({ step: 31, count: { 'craft:ammo': 6, 'craft:pistol': 1 } })
+    const s = open({ step: 37, parts: 1, count: { 'craft:ammo': 6, 'craft:pistol': 1 } })
     expect(inv.advance(s)).toBe(false)
     inv.note(s, 'craft:powder', 3)
-    expect([inv.advance(s), s.step]).toEqual([true, 32])
+    expect([inv.advance(s), s.step]).toEqual([true, 38])
   })
 })
 

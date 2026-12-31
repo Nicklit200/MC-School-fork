@@ -1,11 +1,12 @@
 // What the base brings by itself while he plays: the pump of the strong house, the mine in the yard. It goes to the
 // shelves without him. What finds no room there waits at its source, and only so much can wait.
-import { FOLK, ORES } from "./data.js";
+import { BUILDS, FOLK, ORES } from "./data.js";
 import { built, sumOf } from "./inventory.js";
-import { guest } from "./people.js";
+import { guest, lives } from "./people.js";
 import { knows, stow } from "./stock.js";
 import { giving, idle, pace, sound } from "./village.js";
 import { fit } from "./field.js";
+import { sane } from "./works.js";
 
 // every: seconds of play for one piece. most: so many can wait. what: which piece is the next one. full: enough of it
 // lies at home. trip: so many between two trips, then it rests, so that nobody farms by standing at home.
@@ -15,7 +16,9 @@ export const SOURCES = {
   mine: { every: 90, most: 8, trip: 8, away: 5, first: true, runs: (s) => !!built(s, "mine"), what: (n) => ORES[n % ORES.length] },
 };
 // How long one piece takes now: happy people make everything run faster, hungry ones leave the mine alone, see village.js.
-export const everyOf = (s, id) => (id === "mine" && idle(s) ? Infinity : SOURCES[id].every / pace(s));
+// Nobody goes down into the mine but the miner: without him it stands still.
+export const manned = (s) => lives(s, BUILDS.mine.hands);
+export const everyOf = (s, id) => (id === "mine" && (idle(s) || !manned(s)) ? Infinity : SOURCES[id].every / pace(s));
 // Returns what has come to the shelves now, for every source: { mine: { iron: 2 } }. Away from home it only counts.
 export function income(s) {
   const got = {};
@@ -59,5 +62,5 @@ export function presents(s) {
 export function settled(s) {
   const fine = (v) => Number.isFinite(v) && v >= 0;
   s.income = Object.fromEntries(Object.entries(s.income && typeof s.income === "object" ? s.income : {}).filter(([id, q]) => SOURCES[id] && fine(q?.t) && fine(q.wait) && fine(q.n)).map(([id, q]) => [id, { t: Math.min(q.t, s.time), wait: Math.min(SOURCES[id].most, Math.floor(q.wait)), n: Math.floor(q.n), go: fine(q.go) ? q.go : 0, of: fine(q.of) ? q.of : 0 }]));
-  return sound(fit(s));
+  return sane(sound(fit(s)));
 }

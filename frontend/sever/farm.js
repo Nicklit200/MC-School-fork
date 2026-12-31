@@ -283,7 +283,11 @@ export const farm = {
          p("spill", 6.4, 3.8, 0); p("spill", 2.6, 5.2, 1); p("jerry", 8.45, 5.2, 0.3, { sure: { fuel: 1 } }); p("picture", 5.35, 0, 0, { art: "plateA", w: 0.5, h: 0.12, y: 1.5, frame: 0 });
       },
     });
-    put("tank", 27.6, 3.4, 0.05); put("car", 24.4, 11.4, 0.5, { hex: 0x7f9a92, kind: "pickup", flat: true, bare: -1, tilt: 0.02 }); put("tires", 27, 8.6, 1); put("roundbale", 8.4, 9.2, 0.5); put("crates", 27.6, 6.3, 0.2); put("barrel", 28.4, 7.4, 0, { hex: 0x5a7a5a }); put("barrel", 20.4, 12.4, 0, { hex: 0xa8543c });
+    put("tank", 27.6, 3.4, 0.05); put("car", 24.4, 11.4, 0.5, { hex: 0x7f9a92, kind: "pickup", flat: true, bare: -1, tilt: 0.02 });
+    // Its radiator stands before its nose: somebody has taken it out. «Гром» needs it, see grom.js.
+    put("part", 27.3, 12.8, 0.7, { part: "radiator", w: 0.9, d: 0.5 });
+    if (lies(W.state, "radiator")) for (const [k, x, z] of [["heavy", 28.6, 11.6], ["farmer", 25.4, 14.8], ["farmer", 28.4, 14.8], ["sprinter", 22.6, 14.2]]) W.foe(k, x, z, { guard: true });
+     put("tires", 27, 8.6, 1); put("roundbale", 8.4, 9.2, 0.5); put("crates", 27.6, 6.3, 0.2); put("barrel", 28.4, 7.4, 0, { hex: 0x5a7a5a }); put("barrel", 20.4, 12.4, 0, { hex: 0xa8543c });
 
     // ---------- the tool shed ----------
     // Somebody boarded it up with everything a workshop needs.
@@ -337,8 +341,8 @@ export const farm = {
     put("campsite", 19, 20.4, 0.5); put("suitcase", 19.5, 19.1, 0.9, { hex: 0x4a6a58, title: "Вещи туриста", sure: { med: 1 } });
     for (let z = 13.6; z < 27.6; z += 0.72) for (const x of [6.2, 7.1]) if (rand() < 0.93) crops.sun(b, x + wob(0.2), z + wob(0.2), 0.5);
     // The wheat, and in it the combine and the lane it is going to mow, see cab.js. It is drawn with dice of its own, but as many
-    // as ever are thrown here: everything behind it stays where it was.
-    const who = W.state.cast?.cab, done = !who || !waits(W.state, who) || open(W.state, who);
+    // as ever are thrown here: everything behind it stays where it was. Nobody has sat in it yet: then it has not driven either.
+    const who = W.state.cast?.cab, done = !!who && (!waits(W.state, who) || open(W.state, who));
     field(W, crops, done);
     bale(W, done);
     for (let z = -28.6; z < -14; z += 0.52) for (let x = -28.7; x < -18.4; x += 0.5) if (Math.hypot(x + 21.8, z + 18.4) > 2.1 && Math.hypot(x + 20.3, z + 19) > 1.35 && !(z > -17.6 && x > -24.6 && x < -22.8)) for (let i = 0; i < 8; i++) rand();

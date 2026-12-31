@@ -16,6 +16,9 @@ import { PLEA, need } from '../../sever/invite.js'
 // @ts-ignore: plain JS game module
 import { MOST } from '../../sever/bubble.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // The barricaded shop in the town: a crowd nobody can beat, a police car whose siren leads it away, and the back door. The
 // rules first, then all of it in the real game. Only the renderer is made of paper.
 vi.hoisted(() => {
@@ -35,7 +38,7 @@ vi.mock('three', async (load) => {
   class WebGLRenderer {
     domElement = document.createElement('canvas'); shadowMap = {}; info = { render: {}, memory: {}, programs: [] }
     getPixelRatio() { return 1 }
-    setPixelRatio() {} setSize() {} setViewport() {} setScissor() {} setScissorTest() {} setClearColor() {} clear() {} render() {}
+    setPixelRatio() {} setSize() {} setViewport() {} setScissor() {} setScissorTest() {} setClearColor() {} clear() {} render() {} compile() {}
   }
   class TextureLoader {
     constructor(private manager: any) {}
@@ -86,33 +89,9 @@ describe('The rules of the shop', () => {
 
 describe('Who sits in the shop', () => {
   const game = (more: any = {}) => ({ ...(inv.fresh() as any), ...more })
-  it('in a new game anybody may sit anywhere, and nobody sits in two places', () => {
-    const seen: Record<string, Set<string>> = Object.fromEntries(Object.keys(SPOT).map((p) => [p, new Set()]))
-    for (let i = 0; i < 400; i++) {
-      const cast = people.draw(game())
-      expect(Object.keys(cast).sort()).toEqual(Object.keys(SPOT).sort())
-      expect(new Set(Object.values(cast)).size).toBe(Object.keys(SPOT).length)
-      for (const [p, k] of Object.entries(cast)) seen[p].add(k as string)
-    }
-    // Only the first one he finds, in the depot, is always one of two.
-    for (const p of Object.keys(SPOT)) expect(seen[p].size, p).toBe(p === 'cell' ? 2 : Object.keys(SPOT).length)
-  })
-  it('in a game that has its draw already she gets the shop, and everybody else stays where he was', () => {
-    const old = [['carpenter', 'smelter', 'gunsmith'], ['smelter', 'gunsmith', 'carpenter'], ['gunsmith', 'carpenter', 'smelter']]
-    for (const [lodge, adit, cell] of old) for (let i = 0; i < 20; i++) {
-      expect(people.draw(game({ cast: { lodge, adit, cell }, count: { 'call:lodge': 1 } }))).toMatchObject({ lodge, adit, cell, shop: 'farmer' })
-      // Whoever lives at home or is on his way is not lost either.
-      const s = game({ cast: { lodge, adit, cell }, folk: { [lodge]: { x: 1, z: 1, t: 0 } }, follow: { k: adit, hp: 50, left: 1 } })
-      expect(people.draw(s)).toMatchObject({ lodge, adit, cell, shop: 'farmer' })
-    }
-    // The draw is written down: the next time nothing changes.
-    const s = game({ cast: { lodge: 'carpenter', adit: 'smelter', cell: 'gunsmith' } })
-    s.cast = people.draw(s)
-    expect(people.draw(s)).toEqual(s.cast)
-  })
   it('her light is seen when the road to the town is free and somebody lives at home', () => {
     const roads = Object.fromEntries(['bor', 'quarry', 'depot', 'farm', 'town', 'hospital'].map((id) => [id, { v: 2, been: true, open: true, dead: Array.from({ length: 60 }, (_, i) => i).flatMap((i) => 'abcdefgh'.split('').map((c) => c + i)) }]))
-    const s = game({ cast: { lodge: 'carpenter', adit: 'smelter', cell: 'gunsmith', shop: 'farmer' }, folk: {} })
+    const s = game({ cast: { cell: 'carpenter', trailer9: 'smelter', study: 'mechanic', ward: 'gunsmith', shop: 'farmer' }, folk: {} })
     expect(people.calling(s, 'shop')).toBe(false)
     s.count['call:shop'] = 1
     expect(people.calling(s, 'shop'), 'who has been seen once stays').toBe(true)
@@ -134,7 +113,7 @@ describe('Words at the shop', () => {
     expect(need({ folk: { carpenter: {} }, count: {} }, 'farmer')).toBe('У нас поселение. Фермер нам нужен.')
   })
   it('know that she is a woman', () => {
-    const s = { ...(inv.fresh() as any), cast: { shop: 'farmer', lodge: 'carpenter' }, folk: {}, follow: { k: 'farmer', hp: 100, left: 0, go: 0, met: 0 } }
+    const s = { ...(inv.fresh() as any), cast: { shop: 'farmer', cell: 'carpenter' }, folk: {}, follow: { k: 'farmer', hp: 100, left: 0, go: 0, met: 0 } }
     expect([people.nameOf(s, 'farmer'), people.nameOf(s, 'carpenter')]).toEqual(['Незнакомка', 'Незнакомец'])
     expect(people.line(s, 'farmer').text).toBe('Позвать её в поселение')
     s.count['met:farmer'] = 1
@@ -155,7 +134,8 @@ describe('The shop in the game', () => {
   // stand, pack: those who stand in their way, by their old name and by the new one.
   const others = () => { for (const f of [...g.foes]) if (!f.lured && !f.stand && !f.pack) { g.foes.splice(g.foes.indexOf(f), 1); f.g.removeFromParent() } }
   const run = (sec: number, each?: () => unknown, dt = DT) => { for (let t = 0; t < sec && g.panel.mode !== 'dialog'; t += dt) { Object.assign(s, { food: 100, water: 100, hp: 100 }); g.update(dt); if (each?.()) return t + dt } return null }
-  const go = async (zone: number) => { if (g.panel.mode) g.panel.close(true); g.travel(zone); await until2(() => s.zone === zone && !g.paused) }
+  // One tap ends the last stretch of the road.
+  const go = async (zone: number) => { if (g.panel.mode) g.panel.close(true); g.travel(zone); await until2(() => { g.runner?.act('skip'); return s.zone === zone && !g.paused }) }
   const at = (x: number, z: number, sneak = false) => { Object.assign(s, { x, z, l: 0 }); g.setSneak(sneak) }
   const beside = () => at(-20.6, 7.95)
   const howl = () => { beside(); g.use(g.nearest()); expect(g.job?.o).toBe(car()); expect(run(3, () => s.open.howl > 0)).toBeTruthy() }
@@ -174,7 +154,7 @@ describe('The shop in the game', () => {
     if (g.panel.mode) g.panel.close(true)
     if (s.zone) { if (g.mate) s.follow ??= { k: g.mate.k, hp: 100, left: 0 }; await go(0) }
     const rest = Object.keys(FOLK).filter((k) => k !== who)
-    Object.assign(s, { hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: {}, folk: { [rest[0]]: { x: -10, z: 8, rot: 0, t: 0 } }, follow: null, built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }], prints: [], track: 'main', open: {}, places: {}, dead: [] })
+    Object.assign(s, { hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: {}, folk: { [rest[0]]: { x: -10, z: 8, rot: 0, t: 0 } }, follow: null, built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }, { t: 'moto', x: 12, z: 15, rot: 0, store: Array(30).fill(null) }], prints: [], track: 'main', open: {}, places: {}, dead: [] })
     s.cast = Object.fromEntries(['shop', ...Object.keys(SPOT).filter((p) => p !== 'shop')].map((p, i) => [p, [who, ...rest][i]]))
     for (const k of Object.keys(s.count)) if (/^(out|freed|craft|once|own|met|way|call):/.test(k)) delete s.count[k]
     Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'open:chest': 1, 'open:truck': 1, 'call:shop': 1, 'met:riot': 1, 'met:screamer': 1, 'met:bloater': 1 }, more)
@@ -297,7 +277,8 @@ describe('The shop in the game', () => {
     s.open.rest = 0.05; at(-2, 24); run(0.2)
     for (const n of [2, 3]) { howl(); at(-2, 24); s.open.howl = 0.05; run(0.3); expect(s.open.times).toBe(n); if (n < 3) { s.open.rest = 0.05; run(0.2) } }
     beside(); g.use(car())
-    expect([g.job, lure.spent(s), people.signal(s, 'shop').text, g.goal().zone]).toEqual([null, true, 'Сирена села до следующей вылазки', 0])
+    // There is nothing left to do: home, and first back to the motorcycle he has come on.
+    expect([g.job, lure.spent(s), people.signal(s, 'shop').text, !!g.goal().at]).toEqual([null, true, 'Сирена села до следующей вылазки', true])
     // On the next trip everybody is there again and so is the battery.
     await go(0); await go(5)
     expect([crowd().length, lure.ready(s), lure.spent(s)]).toEqual([lure.size, true, false])

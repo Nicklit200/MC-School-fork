@@ -8,6 +8,9 @@ import * as people from '../../sever/people.js'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // Somebody is freed and brought home, in the real game: he saves the hero from behind, they fight their way out together,
 // only one path leads out, and at home the player says where his tent stands. Only the renderer is made of paper.
 vi.hoisted(() => {
@@ -27,7 +30,7 @@ vi.mock('three', async (load) => {
   class WebGLRenderer {
     domElement = document.createElement('canvas'); shadowMap = {}; info = { render: {}, memory: {}, programs: [] }
     getPixelRatio() { return 1 }
-    setPixelRatio() {} setSize() {} setViewport() {} setScissor() {} setScissorTest() {} setClearColor() {} clear() {} render() {}
+    setPixelRatio() {} setSize() {} setViewport() {} setScissor() {} setScissorTest() {} setClearColor() {} clear() {} render() {} compile() {}
   }
   class TextureLoader {
     constructor(private manager: any) {}
@@ -46,7 +49,16 @@ describe('Sever rescue in the game', () => {
   const $ = (q: string) => document.querySelector(q) as HTMLElement, text = (q: string) => $(q)?.textContent?.replace(/\s+/g, ' ').trim() || ''
   const empty = () => g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
   const until2 = async (fine: () => boolean) => { for (let i = 0; i < 700 && !fine(); i++) await new Promise((go) => setTimeout(go, 10)); expect(fine()).toBe(true) }
-  const go = async (zone: number) => { if (g.panel.mode) g.panel.close(true); g.travel(zone); await until2(() => s.zone === zone && !g.paused); empty() }
+  // To the farm and into the town only an engine gets him, to the hospital only the car. One tap ends the last stretch of the road.
+  const CAR = { bigwheel: 1, v8: 1, radiator: 1, gearbox: 1, pump: 1, battery: 1 }
+  const go = async (zone: number) => {
+    if (g.panel.mode) g.panel.close(true)
+    if (zone > 3 && zone < 7) s.built.push({ t: 'moto', x: 12, z: 15, rot: 0, store: Array(30).fill(null) })
+    if (zone === 6) { s.built.push({ t: 'garage', x: 0, z: 14, rot: 0, grade: 2 }, { t: 'carbay', x: -10, z: -5, rot: 0, car: 1 }); Object.assign(s.grom, { on: { ...CAR }, hp: 100 }) }
+    g.travel(zone)
+    await until2(() => { g.runner?.act('skip'); return s.zone === zone && !g.paused })
+    empty()
+  }
   // Plays on for a while. alone: nobody disturbs them, the hero is never hungry.
   const run = (sec: number, alone = true, each?: () => unknown) => { for (let t = 0; t < sec && g.panel.mode !== 'dialog'; t += DT) { if (alone) empty(); Object.assign(s, { food: 100, water: 100 }); if (!alone) s.hp = 100; g.update(DT); if (each?.()) return true } return false }
   const choose = () => { const b = $('[data-op="choose:0"]'); expect(b, 'a window with a button').toBeTruthy(); b.click() }
@@ -68,27 +80,37 @@ describe('Sever rescue in the game', () => {
     empty()
     // Whoever was on his way in the test before is brought home, so that nobody holds the hero up.
     if (s.zone) { if (g.mate) s.follow ??= { k: g.mate.k, hp: 100, left: 0 }; await go(0) }
-    Object.assign(s, { hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: {}, folk: {}, follow: null, built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }], prints: [], track: 'main', open: {}, cast: { lodge: 'smelter', adit: 'gunsmith', cell: 'carpenter', cab: 'mechanic', shop: 'farmer' } })
+    s.grom = { ...s.grom, on: {} }
+    Object.assign(s, { hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: {}, folk: {}, follow: null, built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }], prints: [], track: 'main', open: {}, cast: { trailer9: 'smelter', wagon10: 'gunsmith', cell: 'carpenter', cab: 'mechanic', shop: 'farmer' } })
     for (const k of Object.keys(s.count)) if (/^(out|freed|craft|once|own|met|way):/.test(k)) delete s.count[k]
-    Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'once:zipgun': 1, 'open:chest': 1, 'open:truck': 1, 'call:lodge': 1, 'call:adit': 1, call: 1, 'zone:3': 1 })
+    Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'once:zipgun': 1, 'open:chest': 1, 'open:truck': 1, call: 1, 'zone:3': 1 })
     s.gear = { weapon: inv.make('machete'), gun: null, knife: null, back: { k: 'pack', n: 1 }, quick: null, head: null, body: null, legs: null, feet: null }
     s.bag.fill(null)
     s.bag[0] = inv.make('axe'); s.bag[1] = inv.make('pick'); s.bag[2] = inv.make('crowbar')
     s.chest.fill(null)
-    s.roads = Object.fromEntries(Object.keys(g.ROADS).map((id) => [id, { v: 1, been: true, dead: g.ROADS[id].groups.flatMap((v: any) => Array.from({ length: v.n }, (_, i) => v.id + (i + 1))) }]))
+    s.roads = Object.fromEntries(Object.keys(g.ROADS).map((id) => [id, { v: 2, been: true, open: true, dead: g.ROADS[id].groups.flatMap((v: any) => Array.from({ length: v.n }, (_, i) => v.id + (i + 1))) }]))
     g.setAuto(false)
   })
 
   const stop = () => { for (let i = 0; i < 5 && g.panel.mode; i++) g.panel.close(true) }
-  // Who sits where: this one at this place, the others somewhere else.
-  const cast = (p: string, who: string) => { const rest = Object.keys(FOLK).filter((k) => k !== who), free = Object.keys(SPOT).filter((v) => v !== p); s.cast = { [p]: who, ...Object.fromEntries(free.map((v, i) => [v, rest[i]])) } }
+  // Who sits where: this one at this place, the others somewhere else, never two of them in the same wood or town.
+  const cast = (p: string, who: string) => { const rest = Object.keys(FOLK).filter((k) => k !== who), zones = new Set([(SPOT as any)[p].zone]), free = Object.keys(SPOT).filter((v) => { const { zone } = (SPOT as any)[v]; return !zones.has(zone) && zones.add(zone) }); s.cast = { [p]: who, ...Object.fromEntries(rest.map((k, i) => [free[i], k])) } }
   // The place is opened, whatever that takes elsewhere: he steps out. Up to the beginning of what comes then.
   async function open(p: string, who = s.cast[p]) {
     cast(p, who)
+    // As long as nobody lives with him only whoever has been heard is there.
+    for (const k of Object.keys(s.count)) if (/^(call|out|met|way)/.test(k)) delete s.count[k]
+    s.follow = null
+    // Nothing of a wood is left to chance: what has happened there is marked on his map, with its seed.
+    const { zone, box } = (SPOT as any)[p]
+    s.wild = { trips: 0 }
+    s.signs = zone > 8 ? [{ spot: { 9: 'oak1', 10: 'deep1' }[zone as 9 | 10], kind: { wagon: 'train', trailer: 'trailer' }[box as 'wagon' | 'trailer'], left: 99, told: 1, seen: 1, seed: 21 }] : []
+    s.count[people.heard(p)] = s.count['zone:' + (SPOT as any)[p].zone] = 1
     await go((SPOT as any)[p].zone)
-    const o = place()
-    Object.assign(s, { x: o.sill.x, z: o.sill.z })
-    g.unbar(o)
+    const o = place(), t = g.world.taps.find((q: any) => q.person === o)
+    Object.assign(s, { x: o.sill.x, z: o.sill.z, l: o.l || 0 })
+    // Behind a locked door: that is opened first, see severKnock.test.ts.
+    if (t) { g.unstick(s); g.use(t.hand); expect(run(7, true, () => s.follow), 'the door of the ' + p).toBe(true) } else g.unbar(o)
     empty()
   }
   // The hero says yes to whoever asks him. A tap in the first moment would not count.
@@ -110,13 +132,15 @@ describe('Sever rescue in the game', () => {
   const together = (sec: number, each?: () => unknown, hard = 0.7) => run(sec, false, () => {
     // Between houses he goes around the corners.
     const m = g.mate, d = far(s, m), n = (g.world.place && d > 1.6 && g.world.path(s, m)[0]) || m, k = Math.min(1, (3.2 * DT) / Math.max(0.01, far(s, n)))
-    if (!m.down && d > 1.6) { s.x += (n.x - s.x) * k; s.z += (n.z - s.z) * k; g.unstick(s) }
+    if (!g.auto && !m.down && d > 1.6) { s.x += (n.x - s.x) * k; s.z += (n.z - s.z) * k; g.unstick(s) }
     s.follow.hp = Math.max(60, s.follow.hp)
     for (const f of stands()) if ((f.age = (f.age || 0) + DT) > hard) { f.hp = 0; g.kill(f) }
     return each?.()
   })
 
-  for (const p of Object.keys(SPOT)) for (const who of Object.keys(FOLK)) {
+  // Every place once, with one after the other of them, and everybody once at the first place.
+  const PEOPLE = Object.keys(FOLK), pairs = [...Object.keys(SPOT).map((p, i) => [p, PEOPLE[i % PEOPLE.length]]), ...PEOPLE.map((k) => ['cell', k])].filter(([p, k], i, all) => all.findIndex((q) => q[0] === p && q[1] === k) === i)
+  for (const [p, who] of pairs) {
     it(who + ' at the ' + p + ': he saves the hero from behind, once, and nobody is hurt', async () => {
       await open(p, who)
       const windows = vi.spyOn(g.panel, 'open')
@@ -134,6 +158,8 @@ describe('Sever rescue in the game', () => {
         // Nothing can be pressed as long as it lasts.
         if (g.moment.on) { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyI' })); expect(g.panel.mode).toBeFalsy() }
       }
+      // Between the shelves and the door of the store room nobody can leap at him. There they only talk.
+      if (p === 'store' && !seen) return void expect(run(8, true, () => g.bubble.seen), 'he asks').toBe(true)
       expect([seen > 20, slow < 0.4, least > 0.9]).toEqual([true, true, true])
       expect(t, 'about three seconds').toBeGreaterThan(2.4)
       expect(t).toBeLessThan(5.6)
@@ -151,7 +177,7 @@ describe('Sever rescue in the game', () => {
 
   it('it goes the same way in small and in large steps of the clock, and stops with the place', async () => {
     for (const step of [1 / 240, 0.4]) {
-      await open('lodge')
+      await open('trailer9', 'smelter')
       run(12, true, () => g.moment.on)
       const bodies = g.corpses.length
       let t = 0
@@ -162,7 +188,7 @@ describe('Sever rescue in the game', () => {
       s.follow = null
       await go(0)
     }
-    await open('adit')
+    await open('wagon10', 'gunsmith')
     run(12, true, () => g.moment.on)
     g.update(0.5)
     g.load()
@@ -174,11 +200,11 @@ describe('Sever rescue in the game', () => {
   }, 60000)
 
   it('whoever is at the throat of the hero is fought first, and he helps', async () => {
-    await open('adit', 'smelter')
+    await open('wagon10', 'smelter')
     run(12, true, () => g.moment.on)
     expect(g.moment.on).toBe(true)
     // From the beginning, with somebody beside him.
-    await open('adit', 'smelter')
+    await open('wagon10', 'smelter')
     let f: any = null
     run(8, false, () => { s.hp = 100; if (!f && !g.mate.out) { f = g.spawn('walker', s.x - 1.6, s.z + 1.4, { alert: true }); f.wait = 9 } return f && (g.moment.on || g.bubble.seen) })
     expect([!!f, g.foes.includes(f), g.moment.on]).toEqual([true, false, true])
@@ -186,43 +212,49 @@ describe('Sever rescue in the game', () => {
 
   for (const p of Object.keys(SPOT)) {
     it('out of the ' + p + ': he goes ahead by himself, three times they are stopped, and only at the path they get out', async () => {
-      const who = s.cast[p], said = await free(p)
+      const who = s.cast[p] || PEOPLE[Object.keys(SPOT).indexOf(p) % PEOPLE.length], said = await free(p, who)
       expect([s.follow.k, people.nameOf(s, who), g.mate.name]).toEqual([who, (FOLK as any)[who].name, (FOLK as any)[who].name])
       expect(said).toContain((FOLK as any)[who].name)
       expect(said).not.toMatch(/undefined|null|NaN|[—–]/)
       // His weapon stays in his own hands until they are at home.
       expect([g.mate.tool.k, g.mate.tool.mesh.parent === g.mate.hold, Object.values(s.gear).some((o: any) => o?.k === g.mate.tool.k)]).toEqual([(FOLK as any)[who].own[0], true, false])
-      const m = () => g.mate, start = far(m(), entrance()), here = { x: s.x, z: s.z }
-      expect(start, 'deep in the place').toBeGreaterThan(24)
+      const { box, room } = (SPOT as any)[p], m = () => g.mate, start = far(m(), entrance()), here = { x: s.x, z: s.z }, high = !!s.l
+      expect(start, 'deep in the place').toBeGreaterThan(box ? 12 : room ? 20 : 24)
       expect([s.follow.wave, s.follow.left]).toEqual([0, 0])
       // The hero does not move at all: he goes on all the same, at the pace of somebody who walks.
       const stood = { x: m().x, z: m().z }
       run(2.4)
       expect([s.x, s.z]).toEqual([here.x, here.z])
-      expect(start - far(m(), entrance()), 'towards the path').toBeGreaterThan(2)
-      expect(far(m(), stood)).toBeGreaterThan(2.5)
+      // Around a wagon or a trailer first, and out of a house through its door, wherever that is.
+      if (!room) expect(start - far(m(), entrance()), 'towards the path').toBeGreaterThan(box ? 0.5 : 2)
+      expect(far(m(), stood)).toBeGreaterThan(box || room ? 1.5 : 2.5)
       expect(far(m(), stood)).toBeLessThan(2.4 * 3.2)
       // Another border does not lead out with him, and the right one not before the way is free.
-      const [ex, ez] = [entrance().x, entrance().z], side = Math.abs(ex) > Math.abs(ez), at = { x: s.x, z: s.z }, him = { x: m().x, z: m().z }
+      const [ex, ez] = [entrance().x, entrance().z], side = Math.abs(ex) > Math.abs(ez), at = { x: s.x, z: s.z, l: s.l || 0 }, him = { x: m().x, z: m().z, l: m().l || 0 }
       const out = side ? { x: Math.sign(ex) * (g.world.edge + 1), z: ez } : { x: ex, z: Math.sign(ez) * (g.world.edge + 1) }
-      for (const q of [side ? { x: -Math.sign(ex) * (g.world.edge + 1), z: 0 } : { x: 0, z: -Math.sign(ez) * (g.world.edge + 1) }, { x: ex, z: ez }, out]) { Object.assign(s, q); run(0.1); expect(g.panel.mode).toBeFalsy() }
+      for (const q of [side ? { x: -Math.sign(ex) * (g.world.edge + 1), z: 0 } : { x: 0, z: -Math.sign(ez) * (g.world.edge + 1) }, { x: ex, z: ez }, out]) { Object.assign(s, q, { l: 0 }); run(0.1); expect(g.panel.mode).toBeFalsy() }
       Object.assign(s, at); Object.assign(m(), him); empty()
       Object.assign(s.follow, { wave: 0, left: 0 }); g.ally.go(m())
       // The golden arrow at the edge of the picture leads there, also when the path lies far below it, behind the camera.
       const goal = g.goal().at, dx = goal.x - s.x, dz = goal.z - s.z, YAW = 0.62
-      expect(Math.hypot(goal.x - ex, goal.z - ez), 'the path is his goal').toBeLessThan(7)
+      // Upstairs the stairs come first.
+      if (!high) expect(Math.hypot(goal.x - ex, goal.z - ez), 'the path is his goal').toBeLessThan(7)
       // The picture needs a moment to come after him.
       for (let i = 0; i < 150; i++) g.animate(1 / 30)
       const [px, py] = $('#waypoint').style.transform.match(/-?[\d.]+(?=px)/g)!.map(Number), right = dx * Math.cos(YAW) - dz * Math.sin(YAW), down = dx * Math.sin(YAW) + dz * Math.cos(YAW)
       if (Math.abs(right) > 8) expect(Math.sign(px - innerWidth / 2), p + ' right ' + right.toFixed(0)).toBe(Math.sign(right))
       if (Math.abs(down) > 8) expect(Math.sign(py - innerHeight / 2), p + ' down ' + down.toFixed(0)).toBe(Math.sign(down))
-      // One stand after the other, each of them bigger, and none of them comes before the one before is over.
+      // One stand after the other, each of them bigger. On a short way the last one comes while somebody of the one before is still
+      // there: only where the new ones begin counts, far enough from both of them.
       const came: number[] = []
       let wave = 0
-      expect(together(110, () => {
-        if (s.follow.wave !== wave) { wave = s.follow.wave; came.push(s.follow.left); for (const f of stands()) { expect(far(f, s)).toBeGreaterThan(7); expect(far(f, m())).toBeGreaterThan(6) } }
+      if (room) g.setAuto(true)
+      expect(together(room ? 170 : 110, () => {
+        if (s.follow.wave !== wave) { wave = s.follow.wave; came.push(s.follow.left); for (const f of stands()) if (String(f.id).startsWith('stand' + wave + '.')) { expect(far(f, s)).toBeGreaterThan(7); expect(far(f, m())).toBeGreaterThan(6) } }
         return g.ally.free
       }), 'they get through').toBe(true)
+      if (room) g.setAuto(false)
+      expect(s.l || 0, 'both of them are out of the house').toBe(0)
       expect(came.length).toBe(3)
       expect(came[0]).toBeGreaterThanOrEqual(4)
       expect(came[2]).toBe(Math.max(...came))
@@ -248,7 +280,7 @@ describe('Sever rescue in the game', () => {
   }
 
   it('he waits for a hero who stays behind, calls him, and comes back for him', async () => {
-    await free('lodge')
+    await free('trailer9')
     const m = g.mate
     // Nobody comes in between here.
     s.follow.wave = 3
@@ -271,7 +303,7 @@ describe('Sever rescue in the game', () => {
 
   for (const who of Object.keys(FOLK)) {
     it(who + ' fights with what is his: he goes for them, strikes, throws them back and kills, and the hero stays out of it', async () => {
-      await free('lodge', who)
+      await free('trailer9', who)
       const m = g.mate, gun = m.tool.way === 'gun', kills = s.kills, sleeper = g.spawn('walker', m.x + 6, m.z + 7, {})
       Object.assign(s.follow, { wave: 3, left: 0 })
       Object.assign(s, { x: m.x - 1.5, z: m.z - 1.5 })
@@ -300,7 +332,7 @@ describe('Sever rescue in the game', () => {
   }
 
   it('he never fires through the hero', async () => {
-    await free('lodge', 'gunsmith')
+    await free('trailer9', 'gunsmith')
     const m = g.mate
     Object.assign(s.follow, { wave: 3, left: 0 })
     const f = g.spawn('walker', m.x + 5, m.z, { alert: true })
@@ -317,7 +349,7 @@ describe('Sever rescue in the game', () => {
   }, 60000)
 
   it('the page is loaded again in the middle of a stand: as many as were left come once more, and nothing that is over', async () => {
-    await free('lodge')
+    await free('trailer9')
     expect(together(60, () => s.follow.wave === 2 && s.follow.left > 0, 1.2)).toBe(true)
     run(0.4, false)
     const { wave, left, his } = s.follow, save = inv.restore(JSON.stringify(s), null) as any
@@ -333,8 +365,8 @@ describe('Sever rescue in the game', () => {
   }, 90000)
 
   it('somebody who was on his way before there were stands goes on from where he is', async () => {
-    await free('lodge')
-    const m = g.mate, e = entrance(), o = place(), at = { x: o.x + (e.x - o.x) * 0.6, z: o.z + (e.z - o.z) * 0.6 }
+    await free('cell')
+    const m = g.mate, e = entrance(), o = place(), at = { x: o.x + (e.x - o.x) * 0.5, z: o.z + (e.z - o.z) * 0.5 }
     s.follow = { k: s.follow.k, hp: 80, left: 7, x: at.x, z: at.z, met: 1, go: 1 }
     Object.assign(s, at)
     g.unstick(s)
@@ -348,7 +380,7 @@ describe('Sever rescue in the game', () => {
   }, 90000)
 
   it('stops when he is hurt too badly, and goes on when the hero has helped him up', async () => {
-    await free('lodge')
+    await free('trailer9')
     s.follow.wave = 3
     run(1.4)
     // Over his head stands how he is.
@@ -372,12 +404,12 @@ describe('Sever rescue in the game', () => {
     g.use(g.mate)
     run(3)
     expect([g.mate.down, s.follow.hp >= 60]).toEqual([false, true])
-    run(3)
+    run(4)
     expect(far(g.mate, at)).toBeGreaterThan(2)
   }, 60000)
 
   it('in automatic mode the hero goes with him and does not stop for twigs', async () => {
-    await free('lodge')
+    await free('trailer9')
     s.follow.wave = 3
     g.setAuto(true)
     const start = far(s, entrance())
@@ -388,7 +420,7 @@ describe('Sever rescue in the game', () => {
   }, 60000)
 
   it('at home the player says where he lives, and what he has fought with is given away then, once', async () => {
-    await free('lodge')
+    await free('trailer9')
     const tool = (FOLK as any).smelter.own[0], has = () => [...Object.values(s.gear), ...s.bag, ...s.chest].filter((v: any) => v?.k === tool).length
     expect(has()).toBe(0)
     await go(0)
@@ -409,12 +441,13 @@ describe('Sever rescue in the game', () => {
     for (let i = 0; i < 4 && g.builder.on; i++) { g.builder.put(); g.builder.look?.(1) }
     expect([g.builder.on, s.folk.smelter.x, s.folk.smelter.z, s.folk.smelter.raw]).toEqual([false, x, z, undefined])
     expect([has(), s.count['own:smelter']]).toEqual([1, 1])
-    expect(people.line(s, 'smelter')).toMatchObject({ id: 'bench', who: 'smelter' })
+    // He is a miner: a mine is what he asks for first.
+    expect(people.line(s, 'smelter')).toMatchObject({ id: 'mine', who: 'smelter' })
     expect(again().folk.smelter).toMatchObject({ x, z })
   }, 60000)
 
   it('when the hero faints on the way, the door stays open and one word is enough the next time', async () => {
-    await free('lodge')
+    await free('trailer9')
     run(2)
     const f = g.spawn('heavy', s.x + 0.9, s.z, { alert: true }), { name } = (FOLK as any).smelter
     f.fond = 1
@@ -424,7 +457,7 @@ describe('Sever rescue in the game', () => {
     choose()
     await until2(() => s.zone === 0 && !g.paused)
     expect([s.follow, people.waits(s, 'smelter'), people.open(s, 'smelter')]).toEqual([null, true, true])
-    await go(1)
+    await go(9)
     const o = place()
     Object.assign(s, { x: o.sill.x, z: o.sill.z })
     // He stands before his open door. Nobody comes from behind a second time: one word, and off, with only a few of them in

@@ -16,7 +16,7 @@ import { BERTH, homed } from "./carbay.js";
 const YAW = 0.62, SIN = Math.sin(YAW), COS = Math.cos(YAW), Q = Math.PI / 2, GLIDE = 0.5, NEAR = 14, CLOSE = 23, OVER = 42;
 const GREEN = 0x5cf0a0, RED = 0xff5a48, TEAL = 0x6ff0d8, GOLD = 0xffc94f;
 // These are laid one after the other as long as there is material.
-const SERIES = ["wall", "loop", "floor"];
+const SERIES = ["wall", "loop", "steelfence", "floor"];
 const REPAIR = { mend: "Собрать стену", rebuild: "Собрать заново", sweep: "Убрать" };
 const low = (t) => t[0].toLowerCase() + t.slice(1), list = (cost) => Object.entries(cost).map(([k, n]) => low(ITEMS[k].name) + " " + n).join(", ");
 
@@ -26,7 +26,8 @@ export function createBuilder(g) {
 
   // ---------- the camera ----------
   // From here almost the whole base fits on the screen, on a narrow one a little further away.
-  const far = () => Math.min(86, Math.max(58, 29 / (0.268 * cam.aspect)));
+  // A settlement is wider, see works.js.
+  const far = () => (s.town ? Math.min(98, Math.max(67, 33.5 / (0.268 * cam.aspect))) : Math.min(86, Math.max(58, 29 / (0.268 * cam.aspect))));
   const v = new T.Vector3(), eye = new T.Vector3(), usual = new T.Vector3(), ray = new T.Raycaster(), ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
   // The base never leaves the picture: the closer he looks, the further he may go.
   function clamp() {
@@ -36,7 +37,7 @@ export function createBuilder(g) {
     view.z = within(view.z);
   }
   function within(v) {
-    const reach = 12 + 8 * ((far() - view.d) / (far() - NEAR));
+    const reach = (s.town ? 14 : 12) + (s.town ? 9 : 8) * ((far() - view.d) / (far() - NEAR));
     return Math.max(-reach, Math.min(reach, v));
   }
   const stand = () => { cam.position.set(view.x + SIN * view.d * 0.6, view.d * 0.8, view.z + COS * view.d * 0.6); cam.lookAt(view.x, 0, view.z); cam.updateMatrixWorld(); };
@@ -75,7 +76,7 @@ export function createBuilder(g) {
   function frame(big) {
     if (wide === big) return;
     wide = big;
-    const f = big ? 31 : 19;
+    const f = big ? (s.town ? 35 : 31) : 19;
     Object.assign(sun.shadow.camera, { left: -f, right: f, top: f, bottom: -f });
     sun.shadow.camera.updateProjectionMatrix();
     cam.far = big ? 150 : 90;

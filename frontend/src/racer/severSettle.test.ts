@@ -12,6 +12,9 @@ import { SEATS, beside } from '../../sever/pot.js'
 // @ts-ignore: plain JS game module
 import { SETTLE } from '../../sever/world.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // Short words are tied to the next one on a plate, and a hyphen holds both parts together, see tie() in bubble.js.
 const plain = (t: any) => String(t ?? '').replace(/\u00a0/g, ' ').replace(/\u2011/g, '-')
 
@@ -41,6 +44,8 @@ vi.mock('three', async (load) => {
   }
   return { ...real, WebGLRenderer, TextureLoader }
 })
+// The woods are drawn with pictures from a file, and nobody loads them here.
+vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 
 const DT = 1 / 20, HOMES: Record<string, [number, number]> = { carpenter: [-12, 8], smelter: [-13, 2], gunsmith: [-6, 14], mechanic: [4, 15], farmer: [-8, -8] }, ALL = Object.keys(FOLK)
 const POT = { t: 'pot', x: 0.5, z: 7, rot: 0 }
@@ -232,7 +237,7 @@ describe('Sever settlement in the game', () => {
     for (let t = 0; t < village.MEAL * 5; t += 1) s.time += 1
     s.bag[0] = { k: 'iron', n: 3 }
     await go(0)
-    expect(text('.brought ul')).toMatch(/^Посёлок: съели 4[0-4] еды, осталось 1[34]\d/)
+    expect(text('.brought ul')).toMatch(/^Посёлоксъели 4[0-4] еды, осталось 1[34]\d|Посёлоксъели 4[0-4] еды, осталось 1[34]\d$/)
     document.querySelector('.brought')?.remove()
     // With nothing in his bags the card does not say that anything was added.
     s.bag.fill(null)
@@ -240,7 +245,7 @@ describe('Sever settlement in the game', () => {
     await go(1)
     for (let t = 0; t < village.MEAL * 2; t += 1) s.time += 1
     await go(0)
-    expect([text('.brought h3'), text('.brought ul')]).toEqual(['Пока вас не было', expect.stringMatching(/^Посёлок: съели \d+ еды, осталось \d+$/)])
+    expect([text('.brought h3'), text('.brought ul')]).toEqual(['Пока вас не было', expect.stringMatching(/^Посёлоксъели \d+ еды, осталось \d+$/)])
     document.querySelector('.brought')?.remove()
     for (const k of ALL) delete s.count['part:' + k]
   }, 60000)

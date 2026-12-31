@@ -11,13 +11,18 @@ import { farm } from "./farm.js";
 import { town } from "./town.js";
 import { hospital } from "./hospital.js";
 import { bunker } from "./bunker.js";
+import { city } from "./city.js";
+import { plan as wild } from "./grounds.js";
+import { isWild } from "./atlas.js";
+import { weather } from "./weather.js";
 import { createGrid } from "./grid.js";
+import { ROOMS, boxOf, doorAt } from "./rooms.js";
 
 const P = Math.PI;
 export const prepare = (sharp) => loadArt(sharp);
-const PLACES = { 4: farm, 5: town, 6: hospital, 7: bunker };
+const PLACES = { 4: farm, 5: town, 6: hospital, 7: bunker, 8: city };
 
-const waterMat = new T.MeshStandardMaterial({ roughness: 0.1, transparent: true });
+export const waterMat = new T.MeshStandardMaterial({ roughness: 0.1, transparent: true });
 waterMat.onBeforeCompile = (sh) => {
   Object.assign(sh.uniforms, { wind: U.wind, air: U.air });
   sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float shore; attribute vec3 deep; varying float vShore; varying vec3 vDeep; varying vec2 vPool;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvShore = shore; vDeep = deep; vPool = (modelMatrix * vec4(position, 1.)).xz;");
@@ -34,13 +39,15 @@ waterMat.onBeforeCompile = (sh) => {
 };
 
 // yard: stuffed up from inside, held: somebody sits behind it.
-// Cards count as well: blue is as good as a crowbar, red and the vault as good as a saw.
-const LIGHTS = 6, TIER = { bar: 1, saw: 2, yard: 1, held: 2, blue: 1, red: 2, vault: 2 };
+// Cards count as well: blue is as good as a crowbar, red and the vault as good as a saw. A shutter wants current.
+const LIGHTS = 6, TIER = { bar: 1, saw: 2, yard: 1, held: 2, blue: 1, red: 2, vault: 2, shutter: 1 };
 // Everything pushed into such a list remembers the storey it was built in.
 const storeyed = (W) => { const list = []; list.push = (...more) => Array.prototype.push.apply(list, more.map((o) => ({ l: W.l, ...o }))); return list; };
-export function createPlace(zone, { root: scene, walls, openings, mood, state, arrive }) {
-  const plan = PLACES[zone], ALL = { ...PROPS, ...YARD, ...plan.things }, E = plan.edge, half = E + 16, batch = new Batch(), movers = [], junk = [];
-  reseed(4000 + zone * 77);
+export function createPlace(zone, { root: scene, walls, openings, mood, state, arrive, knocks = () => [] }) {
+  const plan = isWild(zone) ? wild(zone, state, mood) : PLACES[zone], ALL = { ...PROPS, ...YARD, ...plan.things }, E = plan.edge, half = E + 16, batch = new Batch(), movers = [], junk = [];
+  reseed(plan.seed ?? 4000 + zone * 77);
+  // Where little stands bigger squares do: fewer of them have to be drawn.
+  if (plan.square) batch.square = plan.square;
   U.cuts.value.forEach((v) => v.set(99, 99, 99, 99));
   U.air.value.setHex(mood.sky).multiplyScalar(mood.air ?? 0.8);
   // Cellars hang under a node of their own: down there the yard is out of sight.
@@ -55,7 +62,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
     return y ?? W.houses.find((h) => h.l === l)?.y ?? 0;
   };
   const W = {
-    zone, edge: E, half, batch, root, deep, walls, openings, movers, stirs, junk, grid: grid2, state, cars: [], houses: [], rooms: [], doors: [], stairs: [], pits: [], chart: [], finds: [], spawns: [], nodes: [], parts: 1, l: 0, level: null, inside: null, floorAt,
+    zone, edge: E, half, batch, root, deep, walls, openings, movers, stirs, junk, grid: grid2, state, cars: [], beds: [], houses: [], rooms: [], doors: [], stairs: [], pits: [], chart: [], finds: [], spawns: [], nodes: [], parts: 1, l: 0, level: null, inside: null, floorAt,
     part() { if (W.parts > PARTS) throw new Error("Too many walls and rooms"); return W.parts++; },
     roomAt: (x, z, l = W.l) => W.rooms.find((R) => R.l === l && x > R.r[0] && x < R.r[2] && z > R.r[1] && z < R.r[3]) || null,
     // Places a thing: turn 0 looks south, a quarter turn looks east.
@@ -86,6 +93,8 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
       });
       batch.bare = false;
       if (w && o.solid !== 0) W.solids.push({ x, z, hw, hd, turn, h, tall: h > 1.3 });
+      // Where somebody can lie, for knocker.js: along its own x, his head at the left end.
+      if (name === "mattress") W.beds.push([x, z, turn - Math.PI / 2]);
       if (find) stock(W, find, name, x, z, turn, o, R, [hw * 2, hd * 2], lift, 0);
       // A car can be moved: then it needs a body of its own.
       if (drawn) W.cars.push({ name, o, x, z, rot: turn, l: W.l, y: batch.base + lift, seed, trace: drawn(), solid: W.solids.at(-1), find: find ? W.finds.at(-1) : null });
@@ -141,7 +150,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
       g.position.set(x, y, z);
       g.rotation.y = turn;
       (W.l < 0 ? deep : root).add(g);
-      if (W.l) { W.level.own.push(g); g.visible = false; }
+      if (W.l || W.level?.apart) { W.level.own.push(g); g.visible = W.level.shown; }
       return g;
     },
     // ---------- doors and rooms ----------
@@ -175,13 +184,15 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
   for (const [name, list] of built.groups) if (name.startsWith("lvl:")) for (const m of list) m.visible = false;
   junk.push(ground, turf);
   leaves(W, plan);
+  // Rain, snow, fog between the trees and the smoke of whatever burns, see weather.js.
+  if (plan.sky) weather(W, plan);
   // A fixed number of lights: another count would make every material compile again.
   const pool = Array.from({ length: LIGHTS }, () => { const l = new T.PointLight(0xffffff, 0, 9, 1.7); scene.add(l); return { l, lamp: null, k: 0 }; });
   let look = 0;
   function shine(t, dt, hero) {
     if ((look -= dt) < 0) {
       look = 0.25;
-      const L = hero.l || 0, near = lamps.filter((q) => (!q.live || q.R?.lit) && (L < 0 ? q.l === L : q.l === 0 || (q.l > 0 && q.l <= L && q.tower === W.inside?.tower)) && (!q.R || q.R.open)).map((q) => [Math.hypot(q.x - hero.x, q.z - hero.z), q]).filter(([d]) => d < 30).sort((a, b) => a[0] - b[0]).slice(0, LIGHTS).map((q) => q[1]);
+      const L = hero.l || 0, near = lamps.filter((q) => (!q.live || q.R?.lit) && (plan.single ? q.l === L : L < 0 ? q.l === L : q.l === 0 || (q.l > 0 && q.l <= L && q.tower === W.inside?.tower)) && (!q.R || q.R.open)).map((q) => [Math.hypot(q.x - hero.x, q.z - hero.z), q]).filter(([d]) => d < 30).sort((a, b) => a[0] - b[0]).slice(0, LIGHTS).map((q) => q[1]);
       for (const p of pool) p.on = near.includes(p.lamp);
       for (const q of near) if (!pool.some((p) => p.lamp === q)) { const p = pool.find((v) => !v.on && v.k <= 0.02); if (p) { Object.assign(p, { lamp: q, on: true }); p.l.color.copy(q.hex); p.l.distance = q.far; p.l.position.set(q.x, q.y, q.z); } }
     }
@@ -207,15 +218,26 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
   forget(memory, state.time);
   // Doors somebody has shut behind herself stay shut, whatever he has broken open there before.
   const shut = plan.shut?.(state) || [], free1 = new Map(plan.free?.(state) || []);
+  // So do those somebody knocks at from inside, until they are opened on this trip, see knocker.js. A bare door has a bolt then.
+  // Whether there is a wagon or a trailer in this wood is known only now that it stands there.
+  const marks = W.marks || [], taps = new Map(knocks(marks).map((K) => { const box = !ROOMS[K.id] && boxOf(marks, K.id); return [box ? doorAt(W.doors, box)?.id : ROOMS[K.id]?.door, K]; }));
   for (const d of W.doors) if (shut.includes(d.id)) Object.assign(d, { was: d.lock, lock: "held" });
-  for (const d of W.doors) if (free1.has(d.id)) W.openDoor(d, free1.get(d.id), true); else if (d.lock !== "held" && (memory.cut?.[d.id] || state.open?.[d.id])) W.openDoor(d, state.open?.[d.id] || 1, true);
+  for (const d of W.doors) if (taps.has(d.id)) { const K = taps.get(d.id); if (K.open) W.openDoor(d, K.open, true); else Object.assign(d, { was: d.lock, lock: K.lock }); } else if (free1.has(d.id)) W.openDoor(d, free1.get(d.id), true); else if (d.lock !== "held" && (memory.cut?.[d.id] || state.open?.[d.id])) W.openDoor(d, state.open?.[d.id] || 1, true);
   grade(W, "sealed");
   for (const f of W.finds) recall(W, f);
   const home = !arrive && state.zone === zone && W.roomAt(state.x, state.z, state.l || 0);
   // Who comes from elsewhere starts at the entrance. So does a save of an earlier version that stands
   // behind a lock that was not there.
   if (arrive || home?.sealed) { [state.x, state.z] = plan.start; state.l = 0; } else if (home) W.openRoom(home, true);
-  for (const R of [null, ...W.rooms.filter((q) => q.bare || q.open)]) show(W, R);
+  // lazy: so many rooms stand open that their goods come one room after the other, the nearest first.
+  const queue = W.rooms.filter((q) => q.bare || q.open), late = plan.lazy ? queue.splice(0) : [];
+  for (const R of [null, ...queue]) show(W, R);
+  let dusk = 1, wait = 0;
+  function goods(hero) {
+    if (!late.length || (wait = (wait + 1) % 3)) return;
+    const far = (R) => (R.l === (hero.l || 0) ? 0 : 100) + Math.hypot(Math.max(R.r[0] - hero.x, 0, hero.x - R.r[2]), Math.max(R.r[1] - hero.z, 0, hero.z - R.r[3])), i = late.reduce((a, R, k) => (far(R) < far(late[a]) ? k : a), 0);
+    if (far(late[i]) < 20) show(W, late.splice(i, 1)[0]);
+  }
 
   return {
     W, edge: E, start: plan.start, faces: built.faces, solids: W.solids, near: free.near, floor: floorAt, root, deep, spawns: W.spawns, nodes: W.nodes, finds: W.finds, doors: W.doors, stairs: W.stairs, roomAt: W.roomAt,
@@ -223,7 +245,9 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
     hits: free.hits,
     inHouse: (x, z, l = 0) => !!W.roomAt(x, z, l),
     // How bright it is under the ground where he stands, and how far his torch shines there.
-    gloom: (o) => (plan.gloom ? grid2.gloom(W.roomAt(o.x, o.z, o.l || 0)) : 0.95), torch: plan.torch || null, power: (...a) => grid2.power(W, ...a), grid: grid2,
+    gloom: (o) => (plan.gloom ? grid2.gloom(W.roomAt(o.x, o.z, o.l || 0)) : 0.95), torch: plan.torch || null, plan,
+    // How much of the sky gets to him under a roof, and whether o on storey l can be seen from the storey L.
+    get dusk() { return dusk; }, seen: (l, L, o) => (plan.single ? l === L || !!plan.sees?.(l, L, o) : L < 0 ? l === L : l >= 0 && l <= L), power: (...a) => grid2.power(W, ...a), grid: grid2,
     hard(x, z, l = 0) {
       if (W.stairs.some((f) => (l === f.a || l === f.b) && f.look === "grain" && f.along(x, z) !== null)) return 1;
       const f = W.floors.findLast((q) => q.l === l && x > q.box[0] && x < q.box[2] && z > q.box[1] && z < q.box[3]);
@@ -277,6 +301,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
       shine(t, dt, who[0]);
       grid2.step(t);
       if (plan.gloom) grid2.feel(here, dt);
+      if (plan.dusk) { dusk += (plan.dusk(here, W) - dusk) * Math.min(1, dt * 4); goods(who[0]); }
       for (const m of (who[0].l || 0) >= 0 ? movers : stirs) m(t, dt, who[0]);
       return swing(W, who, dt);
     },
@@ -296,8 +321,8 @@ function grade(W, key) {
   for (let again = true; again;) {
     again = false;
     const pass = (a, b, lock) => { const t = Math.max(a ? a[key] : 0, lock); if (b && t < b[key]) { b[key] = t; again = true; } };
-    // A door that opens for a card is no new lock on every trip: what lay behind it stays taken like everywhere.
-    for (const d of W.doors) { const k = key === "sealed" && ["blue", "red", "vault", "guard"].includes(d.lock) ? 0 : TIER[d.lock] || 0; pass(d.a, d.b, k); pass(d.b, d.a, k); }
+    // A door that opens for a card or by current is no new lock on every trip: what lay behind it stays taken like everywhere.
+    for (const d of W.doors) { const k = key === "sealed" && ["blue", "red", "vault", "guard", "shutter", "guard8"].includes(d.lock) ? 0 : TIER[d.lock] || 0; pass(d.a, d.b, k); pass(d.b, d.a, k); }
     for (const R of W.rooms) for (const q of R.next) pass(R, q, 0);
     for (const f of W.stairs) { const a = W.roomAt(f.x0 + f.dx * f.run * 0.5, f.z0 + f.dz * f.run * 0.5, f.a), b = W.roomAt(f.x0 + f.dx * f.run * 0.5, f.z0 + f.dz * f.run * 0.5, f.b); if (a && b) { pass(a, b, 0); pass(b, a, 0); } else if (a || b) pass(null, a || b, 0); }
   }
@@ -320,7 +345,8 @@ function grid(W) {
   const shift = (o, x, z, turn) => { for (const list of cells.values()) { const i = list.indexOf(o); if (i >= 0) list.splice(i, 1); } lay(Object.assign(o, { x, z, turn })); };
   const inside = (o, x, z, r) => { if (o.test) return o.test(x, z, r); const dx = x - o.x, dz = z - o.z; return Math.abs(dx * o.c - dz * o.s) < o.hw + r && Math.abs(dx * o.s + dz * o.c) < o.hd + r; };
   // The hero opens unlocked doors by himself, everybody else stops at a closed one.
-  const hits = (x, z, r, who, l = 0) => { for (const o of cells.get(key(x, z)) || []) if (o.l === l && o !== who && !(o.door && (o.door.free || (who === "hero" && !o.door.lock))) && inside(o, x, z, r)) return o; return null; };
+  // pass: he walks through it, and nobody else does.
+  const hits = (x, z, r, who, l = 0) => { for (const o of cells.get(key(x, z)) || []) if (o.l === l && o !== who && !(o.pass && who === "hero") && !(o.door && (o.door.free || (who === "hero" && !o.door.lock))) && inside(o, x, z, r)) return o; return null; };
   // What stands between two points and blocks the view.
   hits.near = (x, z, shot, l = 0) => { for (const o of cells.get(key(x, z)) || []) if (o.l === l && (o.door ? !o.door.free && !(shot && o.door.see) : o.wall ? !(shot && o.see) : o.tall && !o.manned) && inside(o, x, z, 0)) return o; return null; };
   // What a finger points at, with its present height, and whether two points lie on different sides of a wall.
@@ -343,8 +369,12 @@ function brush(half) {
   x.lineCap = x.lineJoin = "round";
   let data = null;
   const draw = (f) => { data = null; x.globalCompositeOperation = "lighter"; f(); };
+  const cuts = [];
   const api = {
     canvas: c, N, k, px,
+    // Where the ground is open: a brook, a trench. It is cut out when all the paint is on, see land().
+    cuts, cut(pts) { cuts.push(pts); },
+    dig() { if (!cuts.length) return; data = null; x.globalCompositeOperation = "destination-out"; x.fillStyle = "#000"; for (const pts of cuts) { x.beginPath(); pts.forEach((p, i) => x[i ? "lineTo" : "moveTo"](px(p[0]), px(p[1]))); x.fill(); } },
     // A line through points with soft shoulders.
     road(ch, pts, w, soft = 1) { draw(() => { for (let i = 0; i < 5; i++) { x.strokeStyle = tone(ch, 0.26); x.lineWidth = (w + (soft * (4 - i)) / 2) * k; x.beginPath(); pts.forEach((p, j) => (j && j < pts.length - 1 ? x.quadraticCurveTo(px(p[0]), px(p[1]), px((p[0] + pts[j + 1][0]) / 2), px((p[1] + pts[j + 1][1]) / 2)) : x[j ? "lineTo" : "moveTo"](px(p[0]), px(p[1])))); x.stroke(); } }); },
     area(ch, x0, z0, x1, z1, a = 1) { draw(() => { x.fillStyle = tone(ch, a); x.fillRect(px(x0), px(z0), (x1 - x0) * k, (z1 - z0) * k); }); },
@@ -358,6 +388,7 @@ function brush(half) {
 }
 
 function land(W, plan, paint, mood, hits) {
+  paint.dig();
   const H = W.half, tex = (paint.tex = new T.CanvasTexture(paint.canvas)), P3 = plan.paint.map(([n, hex, k]) => ({ ...tileOf(n), hex: new T.Color(hex), k }));
   tex.flipY = false;
   tex.anisotropy = 4;
@@ -375,7 +406,9 @@ function land(W, plan, paint, mood, hits) {
       for (int i = 0; i < 4; i++) if (vGround.x > pits[i].x && vGround.x < pits[i].z && vGround.y > pits[i].y && vGround.y < pits[i].w) discard;
       vec3 a = texture2D(map, vGround / 7.).rgb, b = texture2D(map, vGround.yx / 17. + .37).rgb, g = mix(a, b, .42);
       g = mix(vec3(dot(g, vec3(.33))), g, 1.25);
-      vec3 m = texture2D(maskMap, (vGround + ${H.toFixed(1)}) / ${(H * 2).toFixed(1)}).rgb;
+      vec4 paint = texture2D(maskMap, (vGround + ${H.toFixed(1)}) / ${(H * 2).toFixed(1)});
+      if (paint.a < .5) discard;
+      vec3 m = paint.rgb;
       float n = (g.g - .13) * 1.6, big = soft(vGround * .16) * .6 + soft(vGround * .47) * .4;
       vec3 col = g * grass * (1.18 + big * .62);
       col = mix(col, layer(2) * (.74 + big * .5), smoothstep(.3, .62, m.b + n + (big - .5) * .22));
@@ -405,7 +438,7 @@ function land(W, plan, paint, mood, hits) {
   }
 
   // Blades of grass in one draw call, tufts and flowers between them.
-  const open = (x, z, r = 0.1) => paint.at(x, z, 0) < 70 && paint.at(x, z, 1) < 70 && paint.at(x, z, 2) < 95 && !hits(x, z, r) && !W.pits.some((q) => x > q[0] - 0.05 && x < q[2] + 0.05 && z > q[1] - 0.05 && z < q[3] + 0.05) && !W.floors.some((f) => x > f.box[0] - 0.1 && x < f.box[2] + 0.1 && z > f.box[1] - 0.1 && z < f.box[3] + 0.1) && !plan.bare?.(x, z);
+  const open = (x, z, r = 0.1) => !(paint.cuts.length && paint.at(x, z, 3) < 200) && paint.at(x, z, 0) < 70 && paint.at(x, z, 1) < 70 && paint.at(x, z, 2) < 95 && !hits(x, z, r) && !W.pits.some((q) => x > q[0] - 0.05 && x < q[2] + 0.05 && z > q[1] - 0.05 && z < q[3] + 0.05) && !W.floors.some((f) => x > f.box[0] - 0.1 && x < f.box[2] + 0.1 && z > f.box[1] - 0.1 && z < f.box[3] + 0.1) && !plan.bare?.(x, z);
   const blade = new T.PlaneGeometry(0.05, 1, 1, 2).translate(0, 0.5, 0), bp = blade.attributes.position;
   for (let i = 0; i < bp.count; i++) { bp.setX(i, bp.getX(i) * (1 - bp.getY(i) * 0.9)); bp.setZ(i, bp.getY(i) ** 2 * 0.3); }
   const grassMat = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 1 });

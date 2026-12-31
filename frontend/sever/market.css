@@ -1,0 +1,35 @@
+/* The window of the market on the roof of the trading city, see stalls.js: on the left what is given, on the right what comes
+   for it. Every row is one button. */
+.window .bazaar { flex: 1; max-width: calc(var(--u) * 92); }
+.bazaar header .pic { flex: none; width: max(calc(var(--u) * 5.6), 40px); height: max(calc(var(--u) * 5.6), 40px); margin: -4px 0; background: #26443c center / cover no-repeat; border-bottom: 2px solid var(--hue); }
+.bazaar header > span { color: var(--dim); }
+.bazaar { --hue: #59b06a; }
+.bazaar.parts { --hue: #4a9ad8; }
+.bazaar.arms { --hue: #e0604a; }
+.bazaar.maps { --hue: #b080e0; }
+.bazaar .heads { display: grid; grid-template-columns: 1fr 1fr; margin: 6px 0 3px; padding: 0 0.7em; background: none; border: 0; min-height: 0; flex: none; }
+.bazaar .heads b { font-weight: 500; font-size: 0.95em; color: var(--dim); }
+.bazaar .heads b + b { padding-left: 1.6em; color: var(--gold); }
+.bazaar ul { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(50px, 1fr); gap: 5px; overflow: hidden auto; }
+.bazaar li { min-height: 0; max-height: 84px; }
+.bazaar li button { position: relative; width: 100%; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 1.6em minmax(0, 1fr); align-items: center; padding: 0 4.6em 0 0.5em; text-align: left; background: #0c1513b0; border: 1px solid #ffffff1c; border-left: 3px solid var(--hue); }
+.bazaar li button:active { background: #1c3a33; }
+.bazaar li span { display: flex; align-items: center; gap: 0.5em; min-width: 0; }
+.bazaar li .art, .bazaar .tube8 { flex: none; width: 44px; height: 44px; }
+.bazaar li b { font-size: 1.32em; font-weight: 500; color: var(--ink); white-space: nowrap; }
+.bazaar li small { min-width: 0; font-size: 0.98em; line-height: 1.16; color: #d4ded8; overflow: hidden; }
+.bazaar li em { display: block; font-style: normal; color: #8fd89a; font-size: 0.94em; }
+.bazaar li em.few { color: #ff9a80; }
+.bazaar .arrow8 { width: 0; height: 0; border: 0.5em solid transparent; border-left: 0.7em solid var(--gold); border-right: 0; margin: 0 auto; }
+/* How many times it is still there. */
+.bazaar li s { position: absolute; right: 0.8em; top: 0; bottom: 0; display: flex; align-items: center; gap: 4px; text-decoration: none; color: var(--dim); font-size: 0.95em; }
+.bazaar li s i { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
+.bazaar li .off { opacity: 0.55; }
+.bazaar li .off .arrow8 { border-left-color: #ffffff50; }
+.bazaar li .done { animation: sold8 0.7s ease-out; }
+@keyframes sold8 { 0% { background: #7a5c12; border-color: #ffe08a; } 100% { background: #0c1513b0; } }
+.window .bazaar > .note { flex: none; min-height: 0; margin: 5px 0 0; line-height: 1.25; }
+/* A blue tube, as they lie in the wood: a part of the drawing. */
+.bazaar .tube8 { background: radial-gradient(circle at 50% 24%, #e8f4ff 0 12%, transparent 13%), linear-gradient(90deg, transparent 32%, #2a62b0 33% 40%, #6aa8f0 50%, #2a62b0 60% 67%, transparent 68%); border-radius: 6px; transform: rotate(38deg) scale(0.86); }
+@media (max-height: 340px) { .bazaar ul { grid-auto-rows: minmax(46px, 1fr); gap: 3px; } .bazaar .heads { margin: 3px 0 1px; } .window .bazaar > .note { display: none; } }
+@media (prefers-reduced-motion: reduce) { .bazaar li .done { animation: none; } }

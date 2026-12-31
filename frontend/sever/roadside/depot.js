@@ -553,4 +553,4 @@ export const depot = {
   },
 };
 // One of them also stands in the field.
-export { container };
+export { container, log, reel, sleepers, stump as cutstump, timber, tyre as lorrytyre };

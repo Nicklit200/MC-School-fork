@@ -1,14 +1,20 @@
 // The storehouse at home, and making things. All he brings lies in one list, s.chest: the shelves only say how much of it
-// there can be. Whatever a station needs comes from there, and what it makes is ready at once.
+// there can be. Whatever a station needs comes from there. How long it takes: labor.js and works.js.
 // Rules without a screen, so that tests can cover them.
-import { BUILDS, ITEMS, RECIPES, WEARS } from "./data.js";
+import { BUILDS, ITEMS, LEVELS, RECIPES, WEARS } from "./data.js";
 import { STORE, count, give, hasOne, make, missing, note, put, slotCount, staffed, take, tidy } from "./inventory.js";
+import { runs } from "./grom.js";
+import { knows as drawn } from "./prints.js";
 
 // ---------- the shelves ----------
 export const isShelf = (b) => !!BUILDS[b?.t]?.shelf;
 // They fill one after the other. The first one came with the house and is no building of his: null.
 export const shelves = (s) => [null, ...s.built.filter(isShelf)];
-export const cellsOf = (b) => (b ? BUILDS[b.t].cells : STORE);
+// The big storehouse of a settlement counts the old shelf in the house among its own places.
+export const cellsOf = (b) => (b?.t === "barn" ? (LEVELS.barn[(b.grade || 0) - 1]?.cells || BUILDS.barn.cells) - STORE : b ? BUILDS[b.t].cells : STORE);
+export const barnOf = (s) => s.built.find((b) => b.t === "barn") || null;
+// What to do when nothing goes in any more, as a word to him.
+export const wider = (s, how = 0) => [["Поставьте ещё полку", "Поставить ещё полку"], ["Улучшите склад", "Улучшить склад"], ["Уберите лишнее", "Убрать лишнее"]][!barnOf(s) ? 0 : barnOf(s).grade ? 2 : 1][how];
 export const room = (s) => shelves(s).reduce((a, b) => a + cellsOf(b), 0);
 export const used = (s) => s.chest.reduce((a, o) => a + (o ? 1 : 0), 0);
 // What can be seen on a shelf: 0 nothing, 1 something, 2 half, 3 three quarters, 4 full.
@@ -98,10 +104,12 @@ export function unload(s, all = false) {
   }
   // Bicycle and motorcycle carry only what he put there on the way.
   for (const b of s.built) if (b.store) b.store.forEach((o, i) => { if (o) away(b.store, i, o.n, b.t === "moto" ? "moto" : "trunk"); });
+  // So does the car, since it runs. Before that its boot is a box in the yard like any other.
+  if (runs(s)) s.truck.forEach((o, i) => { if (o) away(s.truck, i, o.n, "grom"); });
   if (!all) delete s.took;
   return { moved: Object.entries(moved), lack: [...lack] };
 }
-export const where = (lack) => (lack.length > 1 ? "в рюкзаке и в багажнике" : lack[0] === "trunk" ? "в багажнике велосипеда" : lack[0] === "moto" ? "в багажнике мотоцикла" : "в рюкзаке");
+export const where = (lack) => (lack.length > 1 ? "в рюкзаке и в багажнике" : lack[0] === "trunk" ? "в багажнике велосипеда" : lack[0] === "moto" ? "в багажнике мотоцикла" : lack[0] === "grom" ? "в багажнике «Грома»" : "в рюкзаке");
 
 // ---------- before he leaves ----------
 // The tools for what he is after that lie on the shelves, and he has none of them with him.
@@ -120,18 +128,19 @@ export function carry(s, list) {
 
 // ---------- making things ----------
 // So often it can be made with what there is.
-export const most = (s, k) => (hasOne(s, k) ? 0 : Math.min(ITEMS[k].one || ITEMS[k].slot ? 1 : 99, ...Object.entries(RECIPES[k].cost).map(([i, n]) => Math.floor(count(s, i) / n))));
+// What has to be ordered nobody makes with his own hands, and a weapon only whoever has its blueprint.
+export const most = (s, k) => (hasOne(s, k) || RECIPES[k].order || !drawn(s, k) ? 0 : Math.min(ITEMS[k].one || ITEMS[k].slot ? 1 : 99, ...Object.entries(RECIPES[k].cost).map(([i, n]) => Math.floor(count(s, i) / n))));
 // Does several things of a kind at once make sense?
 export const many = (k) => (ITEMS[k].max || 1) > 1;
 // Tries something with his things and puts everything back if it does not work out.
 export function attempt(s, fn) {
-  const lists = [s.bag, s.chest, s.closet, ...s.built.filter((b) => b.store).map((b) => b.store)], old = lists.map((l) => l.map((o) => o && { ...o })), gear = { ...s.gear };
+  const lists = [s.bag, s.chest, s.closet, ...(s.truck ? [s.truck] : []), ...s.built.filter((b) => b.store).map((b) => b.store)], old = lists.map((l) => l.map((o) => o && { ...o })), gear = { ...s.gear };
   if (fn()) return true;
   lists.forEach((l, i) => l.splice(0, l.length, ...old[i]));
   Object.assign(s.gear, gear);
   return false;
 }
-// Makes it at once. w: the shots of a gun. Returns nothing if that is not possible, "full" if there is no place for it, or
+// One piece is ready, or several: what they cost is taken now. w: the shots of a gun. Returns nothing if that is not possible, "full" if there is no place for it, or
 // how many there are and whether it went into his hand.
 export function produce(s, k, times = 1, w) {
   const r = RECIPES[k], { slot } = ITEMS[k], n = Math.min(times, most(s, k));

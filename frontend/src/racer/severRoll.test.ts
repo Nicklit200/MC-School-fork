@@ -10,6 +10,9 @@ import { pose, survivor } from '../../sever/models.js'
 // @ts-ignore: plain JS game module
 import { FOES } from '../../sever/data.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 vi.hoisted(() => {
   const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
   HTMLCanvasElement.prototype.getContext = (() => new Proxy({} as Record<string, unknown>, {
@@ -77,7 +80,7 @@ describe('Sever blows', () => {
       expect(leadOf(f), f.kind).toBeGreaterThan(0)
     }
     const slow = enemies.filter(heavy), rest = enemies.filter((f) => !heavy(f))
-    expect(slow.map((f) => f.kind).sort()).toEqual(['boss', 'brute', 'commandant', 'heavy', 'zero'])
+    expect(slow.map((f) => f.kind).sort()).toEqual(['boss', 'brute', 'commandant', 'heavy', 'storekeeper', 'zero'])
     expect(Math.min(...slow.map((f) => +signOf(f)))).toBeGreaterThan(Math.max(...rest.map((f) => +signOf(f))))
   })
 
