@@ -295,31 +295,10 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .folk li small { color: var(--dim); }
 .folk li button { flex: none; min-width: 8em; min-height: 44px; font-size: max(11px, 0.86em); background: #16211eb0; }
 .folk li button.on { color: #ffe2a0; border: 1px solid var(--gold); }
-.atlas { position: relative; flex: 1; border: 1px solid #ffffff22; overflow: hidden; }
-.atlas > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.pin { position: absolute; transform: translate(-50%, -0.9em); flex-direction: column; text-shadow: 0 1px 3px #000; }
-.pin i { width: 1.5em; height: 1.5em; border-radius: 50%; border: 3px solid #fff; background: currentColor; box-shadow: 0 2px 8px #000a; margin-bottom: 0.25em; }
-.pin span { color: var(--ink); white-space: nowrap; }
-.view-map h1 { font-size: 2em; }
-.pin small { color: var(--teal); }
-/* Somebody waits there. */
-.pin .who { position: absolute; left: 50%; top: -0.95em; margin-left: 0.5em; box-sizing: border-box; width: 1.6em; height: 1.6em; padding: 0.2em; font-size: 0.9em; border-radius: 50%; background: #0f2a22; border: 2px solid #7be08a; color: #7be08a; box-shadow: 0 1px 4px #000a; }
-.pin .who svg { position: static; display: block; width: 100%; height: 100%; }
-.pin.on i { outline: 3px solid var(--teal); outline-offset: 3px; }
-.pin:after { content: ""; position: absolute; inset: -14px; }
-/* The name of the bunker is right above it: a finger there means the bunker. */
-.pin[data-op="place:8"]:after { top: 4px; }
-/* Smoke over the wood: somebody is alive there. */
-.plume { position: absolute; left: 50%; top: 0.2em; pointer-events: none; }
-.plume b { position: absolute; left: -0.6em; bottom: 0; width: 1.2em; height: 1.2em; border-radius: 50%; background: radial-gradient(circle at 42% 38%, #ebe7ddd9, #b9bab6a8 38%, #8f949200 70%); opacity: 0; animation: plume 5s linear infinite; }
-.plume b:nth-child(2) { animation-delay: -1s; } .plume b:nth-child(3) { animation-delay: -2s; } .plume b:nth-child(4) { animation-delay: -3s; } .plume b:nth-child(5) { animation-delay: -4s; }
-@keyframes plume { 0% { opacity: 0; transform: translate(0, 0) scale(0.35); } 12% { opacity: 0.85; } 60% { opacity: 0.55; } 100% { opacity: 0; transform: translate(0.9em, -3.6em) scale(1.9); } }
-@media (prefers-reduced-motion: reduce) { .plume b { animation-play-state: paused; } }
 .afar { display: flex; align-items: center; gap: 0.5em; color: #9fe8b4; }
 .afar svg { flex: none; width: 1.25em; height: 1.25em; }
 .risk0 { color: #47b4dd !important; } .risk1 { color: #5fcf62 !important; } .risk2, .risk4 { color: #f0a93a !important; } .risk3 { color: #ee5540 !important; }
 .risk5, .risk6 { color: #c79bff !important; } .risk7 { color: #ff6f91 !important; } .risk8 { color: #ffb04a !important; }
-.view-map .plan { width: calc(var(--u) * 27); padding-top: calc(var(--u) * 4); }
 .narrow { width: calc(var(--u) * 46); justify-content: center; }
 .stack { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 0.8); }
 .dialog { text-align: center; }
@@ -436,8 +415,6 @@ h1, h2, p { margin: 0; font-weight: 500; }
 /* A phone with the bars of the browser: things move closer, then only what he has to know stays. */
 @media (max-height: 380px) {
   .mine .cell { aspect-ratio: 1.18; }
-  .view-map .plan { padding-top: 0; gap: calc(var(--u) * 0.7); }
-  .view-map .aside { display: none; }
 }
 @media (max-height: 350px) {
   .plan { gap: calc(var(--u) * 0.7); }
@@ -481,11 +458,6 @@ h1, h2, p { margin: 0; font-weight: 500; }
   .blue small { font-size: 0.93em; white-space: nowrap; }
   .recipes header h2:not(:last-child) { font-size: 1.05em; }
 }
-/* The smallest phones. */
-@media (max-width: 800px) {
-  .view-map .plan { padding-top: 0; gap: calc(var(--u) * 0.6); }
-}
-
 /* The run through the fog. */
 .running #hud, .running #overlay { display: none; }
 #run { position: fixed; inset: 0; z-index: 30; touch-action: none; text-shadow: 0 1px 3px #0009; }
@@ -581,9 +553,6 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .plan .fields b { font-size: 1.3em; font-weight: 500; color: #ff8a6a; }
 .plan .fields .ok b { color: #62d86c; }
 .plan .fields svg { width: 1em; height: 1em; }
-.pin.shut { opacity: 0.8; }
-.pin.shut i { display: grid; place-items: center; background: #26352f; border-color: #9aa39c; color: #c9d2cb; }
-.pin.shut i svg { width: 0.85em; height: 0.85em; }
 
 /* The yard from above: a line on top, the tools below. */
 .building #hud > :not(#banner, #floats) { display: none !important; }
@@ -763,14 +732,9 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .part div p { max-width: 15em; margin: 0.1em 0 0; }
 @media (prefers-reduced-motion: reduce) { .part .shine { animation: none; } }
 .cell.rare { background-image: radial-gradient(closest-side, #ffc94f52, transparent); box-shadow: inset 0 0 0 1px #ffc94f70; }
-/* The roads that are ridden, on the map of the district. */
-.ride { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 1.85em; height: 1.85em; border-radius: 50%; background: #131e1bd8; color: #ffe2a0; pointer-events: none; }
-.ride svg { width: 1.35em; height: 1.35em; }
-.ride.shut { color: #a9b7b0; }
 /* What a bicycle takes, in one row of pictures. Of the place itself two lines are enough, on a low screen none. */
 .far .info { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .far .note { flex: 0 1 auto; min-height: 0; overflow: hidden; }
-@media (max-height: 440px) { .view-map .far { padding-top: 0; } }
 @media (max-height: 360px) { .far .info { display: none; } }
 .tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
 .tiles p { grid-column: 1 / -1; display: flex; justify-content: space-between; color: var(--dim); font-size: 0.92em; }

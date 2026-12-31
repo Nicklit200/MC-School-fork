@@ -1,0 +1,104 @@
+/* The map one sees when leaving: the landscape itself is drawn by the game behind this window, see mapview.js. Here are the names
+   over it, and the narrow card of the place that has been tapped. */
+.risk9, .risk10 { color: #ff8f4a !important; } .risk11 { color: #c79bff !important; }
+.mapping #hud { display: none; }
+#overlay.view-map { background: none; padding: 0; }
+.view-map .window { position: static; display: block; height: 100%; max-height: none; }
+.view-map .atlas { position: absolute; inset: 0; overflow: hidden; cursor: grab; }
+.view-map .atlas.drag { cursor: grabbing; }
+/* Darker towards the corners, so that the names can be read and it looks deep. */
+.view-map .atlas:before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 42% 48%, transparent 52%, #07100ea8 118%); }
+.pins { position: absolute; inset: 0; pointer-events: none; }
+/* A name with its sign in front of it. It is moved by mapview.js, all of it by its middle. */
+.pin { position: absolute; left: 0; top: 0; pointer-events: auto; gap: 5px; height: 24px; padding: 0 9px 0 3px; border-radius: 13px; background: #0d1815cf; box-shadow: 0 0 0 1px #ffffff1f, 0 2px 6px #0009; font-size: clamp(12px, calc(var(--k) * 12.4), 16px); line-height: 1; white-space: nowrap; will-change: transform; }
+.pin i { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: currentColor; }
+.pin i svg { width: 13px; height: 13px; color: #0d1815; }
+.pin span { color: var(--ink); }
+/* For a finger it is as big as it has to be. */
+.pin:after { content: ""; position: absolute; inset: -11px -5px; border-radius: 22px; }
+.pin small { position: absolute; left: 50%; top: calc(100% + 3px); transform: translateX(-50%); font-size: 11px; color: #8ff0e0; text-shadow: 0 1px 3px #000, 0 0 5px #000; }
+.pin u { display: grid; place-items: center; margin: 0 -4px 0 1px; color: #ffe2a0; text-decoration: none; }
+.pin u svg { width: 17px; height: 17px; }
+.pin.on { background: #173f39f2; box-shadow: 0 0 0 2px var(--teal), 0 2px 10px #000b; z-index: 3; }
+.pin.me { z-index: 2; }
+.pin.me i { background: var(--teal); }
+.pin.me:before { content: ""; position: absolute; left: 12px; top: 50%; width: 30px; height: 30px; margin: -15px; border-radius: 50%; border: 2px solid var(--teal); opacity: 0; animation: here 2.4s ease-out infinite; }
+@keyframes here { 0% { opacity: 0.9; transform: scale(0.55); } 70%, 100% { opacity: 0; transform: scale(1.5); } }
+/* He does not get there yet: what he needs stands before the name. */
+.pin.shut { background: #0f1a18a8; box-shadow: 0 0 0 1px #ffffff12; }
+.pin.shut i { background: none; }
+.pin.shut i svg { width: 17px; height: 17px; color: #c3ceca; }
+.pin.shut span { color: #b3c0bb; }
+/* No room for the name: only the sign. */
+.pin.bare { padding: 0 3px; }
+.pin.bare span, .pin.bare small, .pin.bare u { display: none; }
+.pin.bare:after { inset: -10px; }
+.pin .who { position: absolute; right: -7px; top: -12px; box-sizing: border-box; width: 21px; height: 21px; padding: 2px; border-radius: 50%; background: #0f2a22; border: 2px solid #7be08a; box-shadow: 0 0 8px #7be08a88; }
+.pin .who svg { display: block; width: 100%; height: 100%; }
+/* What has been announced: it glows, over the place where it has happened. */
+.news { position: absolute; left: 0; top: 0; pointer-events: auto; z-index: 2; gap: 5px; height: 28px; padding: 0 10px 0 2px; border-radius: 15px; background: linear-gradient(#4b3509f2, #33240af2); box-shadow: 0 0 0 1.5px #ffcf63, 0 0 16px 3px #ffb83c8c; color: #ffe9ae; font-size: clamp(11.5px, calc(var(--k) * 11.8), 15px); line-height: 1; white-space: nowrap; will-change: transform; }
+.news:before { content: ""; position: absolute; left: 14px; top: 50%; width: 32px; height: 32px; margin: -16px; border-radius: 50%; border: 2px solid #ffd36a; animation: glow 1.9s ease-out infinite; }
+.news:after { content: ""; position: absolute; inset: -9px -4px; border-radius: 22px; }
+.news i { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle at 40% 32%, #ffdc80, #d8961f 74%); color: #2a1a04; }
+.news i svg { width: 17px; height: 17px; }
+.small .news { padding: 0 2px; } .small .news span { display: none; }
+@keyframes glow { 0% { opacity: 0.95; transform: scale(0.82); } 100% { opacity: 0; transform: scale(1.75); } }
+/* Smoke from a chimney in the wood: somebody makes fire there. */
+.plume { position: absolute; left: 50%; top: 0; width: 0; height: 0; pointer-events: none; z-index: -1; }
+.plume b { position: absolute; left: -9px; bottom: 0; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 42% 38%, #ebe7ddd9, #b9bab6a8 38%, #8f949200 70%); opacity: 0; animation: plume 6s linear infinite; }
+.plume b:nth-child(2) { animation-delay: -1.2s; } .plume b:nth-child(3) { animation-delay: -2.4s; } .plume b:nth-child(4) { animation-delay: -3.6s; } .plume b:nth-child(5) { animation-delay: -4.8s; }
+@keyframes plume { 0% { opacity: 0; transform: translate(0, 0) scale(0.4); } 10% { opacity: 0.9; } 60% { opacity: 0.55; } 100% { opacity: 0; transform: translate(18px, -66px) scale(2.6); } }
+/* What gets him that far, written on the line of every ring. */
+.ring { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 4px; font-style: normal; font-size: 11px; line-height: 1; color: #ffe9bd; opacity: 0.92; text-shadow: 0 1px 3px #000, 0 0 6px #000; transition: opacity 0.25s; white-space: nowrap; }
+.ring svg { width: 15px; height: 15px; filter: drop-shadow(0 1px 2px #000); }
+.ring.off, .drag .ring { opacity: 0; }
+/* All of it, and back to where he is. */
+.whole { position: absolute; left: calc(var(--sl) + 10px); bottom: calc(var(--sb) * 0.6 + 10px); width: 44px; height: 44px; border-radius: 50%; background: #0d1815d9; box-shadow: 0 0 0 1px #ffffff2b, 0 2px 8px #0009; color: #dfe8e2; }
+.whole i { display: grid; place-items: center; }
+.whole svg { width: 21px; height: 21px; }
+.whole i + i, .whole.on i:first-child { display: none; }
+.whole.on i + i { display: grid; }
+@media (prefers-reduced-motion: reduce) { .pin.me:before, .news:before { display: none; } .plume b { animation-play-state: paused; } }
+
+/* The card: narrow, over the right edge of the map. What does not fit scrolls, its button stays. */
+.view-map .window .plan { position: absolute; right: calc(var(--sr) * 0.7 + 8px); bottom: calc(var(--sb) * 0.6 + 8px); max-height: calc(100% - var(--sb) * 0.6 - 16px); width: clamp(214px, calc(var(--k) * 226), 330px); padding: 11px 12px 0; gap: 7px; overflow: hidden auto; touch-action: pan-y; background: linear-gradient(165deg, #1c2d28f5, #0f1a17f5 70%); border: 1px solid #ffffff24; box-shadow: 0 6px 26px #000b; font-size: clamp(12px, calc(var(--k) * 12.6), 17px); }
+.view-map .plan * { touch-action: pan-y; }
+.view-map .plan > * { flex: none; }
+.view-map .plan.fresh { animation: card 0.2s ease-out; }
+@keyframes card { from { opacity: 0; transform: translateX(26px); } }
+.view-map .plan > small { font-size: 1em; line-height: 1.1; padding-right: 44px; }
+.view-map .plan h1 { margin-top: -3px; padding-right: 34px; font-size: 1.62em; line-height: 1.08; }
+.view-map .plan > p { font-size: 1em !important; line-height: 1.28 !important; }
+.view-map .plan .note { min-height: 0; }
+.view-map .plan .info { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; color: var(--dim); }
+.view-map .plan:has(.note, .fields) .info { -webkit-line-clamp: 3; }
+.view-map .plan:has(.told, .afar, .tiles, .needs, .sit) .info, .view-map .plan:has(.fields):has(.note) .info { -webkit-line-clamp: 2; }
+/* On a low screen the pictures of what he needs say more than words about the place. */
+@media (max-height: 410px) { .view-map .far .info { display: none; } }
+.view-map .far .note { overflow: visible; }
+.view-map .plan footer { position: sticky; bottom: 0; margin: auto -12px 0; padding: 7px 12px 11px; gap: 6px; background: linear-gradient(transparent, #0f1a17 7px); }
+.view-map .plan footer:empty { padding: 0 0 4px; }
+.view-map .plan:not(:has(footer)) { padding-bottom: 12px; }
+.view-map .plan footer button { height: 44px; padding: 0 0.4em; font-size: 1.06em; white-space: nowrap; }
+.view-map .marks { display: flex; flex-wrap: wrap; gap: 4px; }
+.view-map .marks i { display: grid; place-items: center; width: 25px; height: 25px; background: #0c151399; border-radius: 4px; }
+.view-map .marks svg { width: 17px; height: 17px; }
+.view-map .marks .rare { box-shadow: 0 0 0 1px #ffc94f, 0 0 8px #ffc94f66; }
+.view-map .afar { line-height: 1.22; }
+.told { display: flex; align-items: center; gap: 8px; padding: 5px 7px; background: #4a340e8c; border-left: 3px solid #ffc94f; line-height: 1.2; }
+.told i { flex: none; display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; background: #f0b43c; color: #2a1a04; }
+.told i svg { width: 17px; height: 17px; }
+.told b { display: block; font-weight: 500; font-size: 0.9em; color: #ffe2a0; }
+.view-map .trail svg { width: 1.45em; height: 1.45em; vertical-align: -0.36em; margin-right: 0.4em; }
+.view-map .trail.sit { padding: 6px 8px; background: #4a340e8c; border-left: 3px solid #ffc94f; color: #ffe2a0; }
+.view-map .fields { grid-template-columns: 1fr 1fr; gap: 3px; }
+.view-map .fields li { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 3px 6px; font-size: 0.9em; line-height: 1.15; }
+.view-map .fields b { font-size: 1.12em; }
+.view-map .tiles .art { width: 2.3em; height: 2em; }
+.view-map .needs { margin: 0; gap: 3px; line-height: 1.2; }
+.view-map ~ #toast { top: max(10px, var(--st)); }
+/* The way out of the map, over its card or, without one, in the corner. */
+.view-map #close { right: calc(var(--sr) * 0.7 + 12px); top: max(11px, var(--st)); width: 38px; min-width: 0; height: 38px; gap: 0; border-radius: 50%; background: #0d1815d9; box-shadow: 0 0 0 1px #ffffff2b, 0 2px 8px #0009; }
+.view-map #close:after { content: ""; position: absolute; inset: -4px; }
+.view-map #close span { display: none; }
+.view-map #close svg { width: 18px; height: 18px; min-width: 0; min-height: 0; }

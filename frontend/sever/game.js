@@ -35,6 +35,8 @@ import { rollCost, tire, weak } from "./inventory.js";
 import { createPuffs } from "./puffs.js";
 import { createRaising } from "./raising.js";
 import { createViews } from "./manor.js";
+import { createMapView } from "./mapview.js";
+import { soil } from "./models.js";
 import { createBubble, long } from "./bubble.js";
 import { createInvite } from "./invite.js";
 import { said } from "./plans.js";
@@ -183,6 +185,8 @@ function icon(k) {
   if (!own) dispose(holder);
   return (iconCache[k] = c.toDataURL());
 }
+// The map of the district, as long as its window is open.
+let land = null;
 let figure = null;
 function setFigure(host, look) {
   if (figure) dispose(figure.rig.g);
@@ -2011,6 +2015,9 @@ const panel = createPanel({
   grown(bay) { const o = world.objects.find((v) => v.t === "garage"); if (o) workshop.grow(o, bay); play("level"); changed(); },
   fitted() { const o = world.objects.find((v) => v.t === "bike"); if (o) { world.restyle(o); burst(o.x, 1, o.z, [0xe6cfae, 0xb8946c], 10, 0.9, 0.06); } play("craft"); gainXp(15); },
   saved: () => storage,
+  // The landscape one sees when leaving, see mapview.js: it is drawn with the renderer of the game, and the shadows of the yard lend
+  // it their place. The window opens and closes it.
+  mapview: (chart) => { land = createMapView({ renderer: R, soil, shadow: () => sun.shadow.map, chart }); if (import.meta.env.DEV) window.land = land; return land; },
   pause() { if (placing) builder.close(); rest(); },
   resume() { paused = away; hudAt = 0; if (!s.look) panel.open("look"); },
   leave: () => { save(); $("overlay").dispatchEvent(new Event("leave")); },
@@ -3299,6 +3306,7 @@ function loop(now) {
   if (runner) return runner.frame(Math.min(0.1, real));
   if (table.on) return table.frame(real);
   if (panel.mode) {
+    if (panel.mode === "map") land.frame(dt);
     if (figure) drawFigure(dt);
     panel.tick(dt);
     return;
