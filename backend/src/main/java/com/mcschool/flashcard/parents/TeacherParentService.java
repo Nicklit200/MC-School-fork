@@ -101,13 +101,14 @@ public class TeacherParentService {
         return new ParentCredentialsResponse(toResponse(parent, teacher.id()), temporaryPassword);
     }
 
-    /** A new password opens every child of the parent, so no child may belong to another teacher. */
+    /** A new password opens every child of the parent, so no child may belong to another teacher. The school owner may set it. */
     static void requireAllChildrenOf(UserRepository users, UUID teacherId, UUID parentId) {
+        if (com.mcschool.flashcard.common.FullVersionTeachers.OWNER.equals(teacherId)) return;
         boolean shared = users.findAllByParentIdAndArchivedFalseOrderByFullNameAsc(parentId).stream()
                 .anyMatch(child -> child.getTeacher() == null || !child.getTeacher().getId().equals(teacherId));
         if (shared) {
             throw new ConflictException("PARENT_OF_ANOTHER_TEACHER",
-                    "This parent also has children with another teacher; only the administrator can set the password");
+                    "This parent also has children with another teacher; only the school owner can set the password");
         }
     }
 
