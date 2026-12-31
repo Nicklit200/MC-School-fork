@@ -44,7 +44,7 @@ export function createOrders(g) {
   const slot = (id, op, k, [text, small, full], art, cls = "") => '<button data-op="' + op + '" data-live="' + id + '" class="job ' + cls + (sure === id ? " sure" : "") + '" aria-label="' + ITEMS[k].name + ", готово " + text.replace(" / ", " из ") + '">' + art(k) + "<span>" + (sure === id ? "<b>Отменить?</b>" : "<b>" + text + "</b><small>" + small + "</small>") + '</span><i class="line"><i style="width:' + full.toFixed(1) + '%"></i></i></button>';
   const missing = (lack, art) => '<i class="miss">' + Object.entries(lack).slice(0, 3).map(([k, n]) => art(k) + n).join("") + "</i>";
   // In words beside his face. What is missing is shown in pictures: words would push his name out of the row.
-  const state = (q, art) => (q.off ? "Голодный, не работает" : q.full ? "Склад полон" : q.stuck ? "Нет: " + missing(q.stuck, art) : q.jobs.length ? "Ещё " + works.span(q.sum) : q.extra ? "Делает запас" : form(q.who, "Свободен", "Свободна"));
+  const state = (q, art) => (q.off ? form(q.who, "Голодный", "Голодная") + ", не работает" : q.full ? "Склад полон" : q.stuck ? "Нет: " + missing(q.stuck, art) : q.jobs.length ? "Ещё " + works.span(q.sum) : q.extra ? "Делает запас" : form(q.who, "Свободен", "Свободна"));
   const face = (k) => '<i class="pic" style="background-image:url(' + g.views.face(k) + ')"></i>';
   // His own work at this station: over the fire it goes on while he looks, with his hands it waits until he is back at it.
   function mine(t, art) {

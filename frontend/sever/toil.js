@@ -22,7 +22,8 @@ const NEAR = 15, CLOSE = 8;
 export function createToil(g) {
   const { s } = g, plates = new Map(), host = document.createElement("div");
   host.id = "toils";
-  document.getElementById("hud")?.append(host);
+  // Under everything else: buttons, tasks and what flies up.
+  document.getElementById("hud")?.prepend(host);
   let tool = null, at = null, w = 0, n = 0;
 
   // ---------- the hero at work ----------

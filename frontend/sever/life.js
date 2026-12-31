@@ -387,7 +387,8 @@ export function createLife(g) {
           return void (p.v += (0 - p.v) * Math.min(1, dt * 10));
         }
       }
-      if (p.aside ? now > p.aside.until + 4 : p.way && his && far(o, at) < 3.5) Object.assign(p, { aside: null, at: null, way: null, was: at?.id });
+      // The hero stays where he worked: with an order he looks for another place at the same station at once.
+      if (p.aside ? now > p.aside.until + (p.duty ? 0.2 : 4) : p.way && his && far(o, at) < 3.5) Object.assign(p, { aside: null, at: null, way: null, was: at?.id });
       else if (p.aside && now > p.aside.until && !his && d > 1.3) back(p);
       // For a thing he makes room once. If the hero is about to run into him, whenever that is.
       if (p.aside ? far(o, p.aside) < 0.15 && rushed(p) : rushed(p) || (p.thing && d < SHY - 0.15)) giveWay(p, p.aside || !p.thing ? 1 : SHY + 0.1, p.thing);

@@ -454,7 +454,9 @@ export function createPanel(g) {
   function tick(dt) {
     const on = !!hand || (busy() && g.orders.alive(tab));
     if (hand) work(dt);
-    if (!on || !g.flow(dt) || !busy() || (glance -= dt) > 0) return;
+    if (on) g.flow(dt);
+    // The last piece ends it, and that is to be seen as well.
+    if (!busy() || (glance -= dt) > 0) return;
     glance = 0.2;
     if (g.orders.sum(tab) === seen) g.orders.live(tab, root); else if (!pressed() && !hold) render();
   }

@@ -118,7 +118,8 @@ describe('Sever inventory', () => {
     expect(inv.errand(s)).toBeNull()
     s.built.push(b, { t: 'bench' } as never)
     s.roads = { bor: { v: 1, been: true, dead: ROADS.bor.groups.flatMap((g: any) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1))) } } as any
-    Object.assign(s.count, { 'zone:3': 1 })
+    // He has given his first order already: nobody has to be told about that any more, see works.js.
+    Object.assign(s.count, { 'zone:3': 1, 'once:order': 1 })
     expect([inv.levelOf(s, 'gunbench'), inv.errand(s)?.id]).toEqual([1, 'find'])
     expect([inv.staffed(s, RECIPES.pistol), inv.staffed(s, RECIPES.smg)]).toEqual([true, false])
     s.chest = Object.keys({ ...LEVELS.gunbench[0].cost, ...LEVELS.gunbench[1].cost }).map((k) => ({ k, n: 20 }))
