@@ -40,8 +40,8 @@ function shine(k, F, g, big) {
   const FAR = 1.9, s = V(light.dir.dot(F.u), 0, light.dir.dot(F.h)).normalize(), side = V(s.z, 0, -s.x), slats = mesh((b) => { for (const [x, w] of [[-1.5, 0.5], [-0.98, 0.15], [-0.74, 0.13], [-0.52, 0.16], [-0.27, 0.12], [-0.05, 0.1]]) b.box("plain", 0x6a5038, x, 0, 0, w, 2.4, 0.03); });
   slats.position.copy(s).multiplyScalar(FAR); slats.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(side, UP, s));
   g.add(slats);
-  // Between them the light stands in the dusty air.
-  return [[-1.17, -0.89, -0.83, -0.62, -0.38, -0.33, -0.16, 0.04, 0.2].map((x) => [0.1, 2.3].map((y) => V().copy(s).multiplyScalar(FAR).addScaledVector(side, x).add(V(0, y, 0)))), V(-light.dir.dot(F.u), -light.dir.y, -light.dir.dot(F.h)).multiplyScalar(3.6)];
+  // Between them the light stands in the dusty air, but not on a weak device.
+  return [(k.g.mild?.() ? [] : [-1.1, -0.86, -0.62, -0.35, -0.13, 0.1]).map((x) => [0.1, 2.3].map((y) => V().copy(s).multiplyScalar(FAR).addScaledVector(side, x).add(V(0, y, 0)))), V(-light.dir.dot(F.u), -light.dir.y, -light.dir.dot(F.h)).multiplyScalar(3.6)];
 }
 
 export function sawing(k, o) {
@@ -90,12 +90,14 @@ export function sawing(k, o) {
     L.bend(i, much || u > 0.01 ? bow(BR * 0.86 - p.x, much) : null);
     for (let j = i; j < L.n; j++) L.put(j, p, q, j === L.gold && j > i ? V(1, 1 + 0.13 * L.uni.gold.value.y, 1) : undefined);
   }
-  // His right hand holds the stick, the stick the end of the log. pull: so far it is drawn back.
+  // His right hand holds the stick, the stick the end of the log. pull: so far it is drawn back. When he needs that hand, it lies behind the log.
+  let lying = false; const rests = () => { lying = true; stick.position.set(X() + LEN / 2 + 0.03, TOP + 0.026, -0.02); stick.rotation.z = -TILT; };
   function grip(pull = 0) {
     const m = V(X() + LEN / 2 + 0.002 + pull, TOP + max(0.05, (log?.R || 0.1) * 1.05), -0.035), a = V(cos(TILT), sin(TILT), 0);
     m.x += tremble * sin(k.clock() * 171) * 1.4; m.y += tremble * sin(k.clock() * 190) * 1.4;
-    stick.position.copy(m); stick.rotation.z = 0;
     const [p, q] = around(at(m.clone().addScaledVector(a, 0.25)), way(-a.x, -a.y, 0), k.right.elbow, 1, 0.03, 0.02);
+    // Where he has laid it down it lies until his hand is back.
+    if (lying && k.right.p.distanceTo(p) > 0.09) rests(); else { lying = false; stick.position.copy(m); stick.rotation.z = 0; }
     k.busy(k.right); k.right.stiff = 30; k.right.aim(p, q, "fist");
   }
   // Where the blade comes out of the top of the log: that is where it throws the dust from.
@@ -126,7 +128,7 @@ export function sawing(k, o) {
   // From where it stands to its place in the pile: it springs off, tips over to him and lies with its fresh side up. n: its place.
   function toPile(L, i, n, from) {
     const mid = (L.edges[i] + L.edges[i + 1]) / 2, [px, py, pz, yaw] = PILE(n), q1 = EU(E, yaw, 0), p1 = V(px, py, pz).sub(V(0, 0, mid).applyQuaternion(q1)), h = sqrt(max(0, L.R ** 2 - mid ** 2)), p = V(), q = new T.Quaternion();
-    return { h, mid, move(u) { const e = ease(clamp((u - 0.1) / 0.78)), jump = u > 0.88 ? 0.007 * sin((u - 0.88) * 26) * (1 - u) * 8 : 0; p.lerpVectors(from, p1, e).addScaledVector(UP, 0.13 * sin(e * P) + max(0, jump)); p.z += 0.05 * sin(min(1, u * 2.2) * P); q.slerpQuaternions(I, q1, e); L.put(i, p, q); return e; }, edge: (e) => V(-0.24, h * (1 - 0.35 * e), mid).applyQuaternion(q).add(p).add(V(0, 0.022 + 0.012 * (1 - e), 0.016 * (1 - e))) };
+    return { h, mid, move(u) { const e = ease(clamp((u - 0.1) / 0.78)), jump = u > 0.88 ? 0.007 * sin((u - 0.88) * 26) * (1 - u) * 8 : 0; p.lerpVectors(from, p1, e).addScaledVector(UP, 0.13 * sin(e * P) + max(0, jump)); p.z += 0.05 * sin(min(1, u * 2.2) * P); q.slerpQuaternions(I, q1, e); L.put(i, p, q); return e; }, edge: (e) => V(-0.24, h * (1 - 0.35 * e), mid).applyQuaternion(q).add(p).add(V(0, 0.022 + 0.014 * (1 - e), 0.05 * (1 - e))) };
   }
   function falls(i, scar) {
     const L = log, from = V(X(), TOP + L.R, -L.edges[i + 1]), n = laid++, F2 = toPile(L, i, n, from), tooth = BR * 0.86 - from.x; let down = false;
@@ -199,7 +201,7 @@ export function sawing(k, o) {
       grip(-0.006 * load);
       if (wedge.visible) wedge.position.x = X() + wedge.userData.x;
       // The board that will be free in a moment is waited for.
-      if (piece && x > 0.86) take(V(X() - LEN / 2 + 0.17, TOP + log.R * 1.9 + 0.03, 0.03 + free * 0.4), 0, 12);
+      if (piece && x > 0.86) take(V(X() - LEN / 2 + 0.19, TOP + log.R + sqrt(max(0, log.R ** 2 - log.edges[piece] ** 2)) + 0.034, 0.075 + free * 0.45), 0, 12);
       // Where a good thumb is a ninth of a second later.
       k.want = { how: "swipe", path: [a, [a[0] - SWEEP * 0.98, a[1]]], next: q.jam > 0 ? [thumb.down ? thumb.x : a[0], thumb.down ? thumb.y : a[1]] : thumb.down ? [thumb.x - (pace * SWEEP) / 9, thumb.y] : a };
       if (q.v > 0.03) spray(dt, q.v);
@@ -220,12 +222,11 @@ export function sawing(k, o) {
     const top = lip().y, spot = V(X() - LEN / 2 + 0.15, top + 0.052, 0.012), show = (d) => { wedge.position.set(spot.x, spot.y - 0.05 * d, spot.z); };
     yield* over(0.22, (u) => { tremble = 0.004 * (1 - u); lay(log, piece, x, { much: 0.03 * (1 - ease(u)) + 0.001 }); grip(); });
     tremble = 0; wedge.visible = true; show(0);
-    // He needs that hand: the stick lies down behind the log.
-    stick.position.set(X() + LEN / 2 + 0.03, TOP + 0.026, -0.02); stick.rotation.z = -TILT; k.play("hand-wood", 0.4);
+    rests(); k.play("hand-wood", 0.4);
     if (o.talk) k.line("Вбейте клин");
     const pinch = Hand.turn(way(0.85, -0.35, -0.35), way(0.1, 0.5, 0.85));
     k.busy(k.left); k.left.stiff = 24; k.left.aim(at(spot.clone().add(V(-0.085, -0.028, 0.045))), pinch, "pinch");
-    yield* strike(k, { tool: "mallet", blows: 1, beat: 0.5, at: (d) => F.at(spot.x, spot.y + 0.034 - 0.05 * d, spot.z), axis: way(0.35, 0.12, 1), front: V(0, -1, 0), show, sound: "hand-wood", last: "craft-wedge", dull: true, spark: "wood", force: 1.5 });
+    yield* strike(k, { tool: "mallet", blows: 1, beat: 0.5, at: (d) => F.at(spot.x, spot.y + 0.034 - 0.05 * d, spot.z), axis: way(-0.42, 0.16, -1), front: V(0, -1, 0), show, sound: "hand-wood", last: "craft-wedge", dull: true, spark: "wood", force: 1.5 });
     k.tool("mallet").visible = false; k.want = null;
     wedge.userData.x = spot.x - X();
     k.chips(at(spot), way(0, 0.6, 0.7), 8, 1); k.puff(at(spot), UP, 5, 0.8, [0.95, 0.84, 0.6]);
@@ -242,7 +243,11 @@ export function sawing(k, o) {
   }
 
   // ---------- all of it ----------
+  // The first picture is dark still. It shows the room, the blade comes with the second one, then the wood, then the air: so none of them has to
+  // mix all the paints, and his tap is answered at once.
+  let nth = 0;
   k.alive.push((t, dt) => {
+    if (nth < 5) { nth++; saw.mesh.visible = nth > 1; heap.visible = nth > 2; for (const l of logs) l.mesh.visible = nth > 2; if (air.beams) air.beams.visible = nth > 3; }
     for (const q of [...flying]) { q.t += dt; const u = min(1, q.t / q.sec); q.go(u); if (u >= 1) { flying.splice(flying.indexOf(q), 1); q.end?.(); } }
     // Its load is seen and heard: full speed melts the teeth, in a knot they can be counted and its voice is low.
     const speed = held ? 0 : clamp(turn - 0.27 * load);
@@ -255,7 +260,7 @@ export function sawing(k, o) {
     voice("ring", held ? 0 : turn * (1 - min(1, v * 6)), turn);
     if (log) { const q = log.uni.gold.value; q.z = t; q.y += (gild - q.y) * min(1, dt * 7); }
     bed.userData.uni.cover.value = given;
-    speck.position.copy(k.right.p); speck.quaternion.copy(k.right.q); speck.visible = given > 0.06;
+    speck.position.copy(k.right.p); speck.quaternion.copy(k.right.q); speck.visible = given > 0.06 && nth > 2;
     dust.m.material.uniforms.high.value = k.light.dust.m.material.uniforms.high.value;
     dust.step(dt); air.step(t, dt, blown); blown = 0;
   });
