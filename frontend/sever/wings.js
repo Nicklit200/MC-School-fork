@@ -243,7 +243,7 @@ const PARTS = {
     chamber(c, "smelter", l);
     const stone = { floor: ["paving", 0x9a928a], wall: ["brick", 0xc8aca0], ...s };
     c.room("Плавильня", [x0, -4.4, x1, z1], stone); c.room("Плавильня", [-13.6, z0, x1, -4.4], stone);
-    c.h(-4.4, "arch", -11.8, 2.9, { top: 2.3, trim: IRON, metal: true }); c.h(-4.4, "door", -14.75, 1.05, { hex: 0x5a6268, leaf: "metal", trim: IRON });
+    c.h(-4.4, "arch", -11.8, 2.9, { top: 2.3, trim: IRON, metal: true }); c.h(-4.4, "door", -14.25, 1.05, { hex: 0x5a6268, leaf: "metal", trim: IRON });
     c.v(x1, "gate", -2, 2.9, { hex: 0x4a5258, trim: IRON, swing: 2.7 }); c.v(x0, "window", -1.2, 1.2, { lit: 0xb0480e, metal: true }); if (!(c.st.carpentry > 1)) c.h(z1, "window", -13.4, 1.6, { lit: 0xb0480e, metal: true }); c.h(z0, "window", -11.8, 1.4, { lit: 0xb0480e, metal: true });
     c.roof("smeltery", R, (q) => gable(q, R, { kind: l > 2 ? "steel" : "slate", rise: 1.9, axis: "z", ends: [c.st.carpentry > 1 ? 0 : 1, 1], skin: s.skin, beams: 0xb8a094, trim: IRON, gutter: 0x4a5359, pipes: (e, z) => z < 0, more(r) {
       // A raised ridge lets out the heat: from above one sees it glow.

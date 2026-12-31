@@ -52,7 +52,7 @@ export const AT = {
 // cell of the ways, see world.js, or nobody would find through them.
 export const CHAMBERS = {
   gunsmith: { part: "workshop", r: [-10, -11, -7, -8.4], bed: [-9.2, -9.85, 0], spot: [-7.75, -9.1, 0], shed: [-8.95, -6.1, 0], by: [-8.15, -6.1] },
-  smelter: { part: "smeltery", r: [-16.5, -7, -13.6, -4.4], bed: [-15.7, -5.85, 0], spot: [-14.6, -5.1, 0], shed: [-11.2, -4.2, E], by: [-11.2, -3.35] },
+  smelter: { part: "smeltery", r: [-16.5, -7, -13.6, -4.4], bed: [-15.7, -5.85, 0], spot: [-14.35, -5.1, 0], shed: [-11.2, -4.2, E], by: [-11.2, -3.35] },
   carpenter: { part: "carpentry", r: [-16.5, 0, -13.6, 2.6], bed: [-15.7, 1.15, 0], spot: [-14.4, 1.9, 0], shed: [-11.4, 1.35, E], by: [-11.4, 2.2] },
   mechanic: { part: "garage", r: [15.2, -6, 18, -3.4], bed: [16, -4.85, 0], spot: [17.2, -4.2, 0], shed: [16.3, -1.5, 0], by: [15.45, -1.5] },
   farmer: { part: "kitchen", r: [8.1, -11, 11, -8.3], bed: [10.2, -9.85, 0], spot: [9.25, -9.1, 0], shed: [10.2, -9.85, 0], by: [9.25, -9.1] },

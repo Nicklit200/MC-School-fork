@@ -39,7 +39,7 @@ export function plan(s, recipe, { art, btn, mats, answer, part }) {
 // A place that only the motorcycle reaches, as long as it is closed: why, and what is there of what it takes.
 export function beyond(s, z, place, why, foot) {
   // What only the car reaches: how it is built up is told in its own room, see gromview.js.
-  const list = farOf(place) > 2 ? [[!!homed(s), "«Гром» в автобоксе"], [runs(s) && !dead(s), runs(s) ? "«Гром» на ходу" : "Детали «Грома»: " + fitted(s) + " из " + PARTS.length], [filled(s), "Две канистры бензина на дорогу"]] : [...airway(s), [petrol(s) > 0 || s.cycle?.tank === 1, "Канистра бензина на дорогу"]];
+  const list = farOf(place) > 2 ? [[!!homed(s), "«Гром» в гараже"], [runs(s) && !dead(s), runs(s) ? "«Гром» на ходу" : "Детали «Грома»: " + fitted(s) + " из " + PARTS.length], [filled(s), "Две канистры бензина на дорогу"]] : [...airway(s), [petrol(s) > 0 || s.cycle?.tank === 1, "Канистра бензина на дорогу"]];
   return '<section class="plan"><small class="risk' + place + '">' + z.risk + "</small><h1>" + z.name + "</h1><p>" + z.info + '.</p><p class="trail">' + glyph("lock") + why + '</p><ul class="needs">' + list.map(([ok, text]) => '<li class="' + (ok ? "ok" : "") + '">' + glyph(ok ? "check" : "next") + text + "</li>").join("") + "</ul>" + foot + "</section>";
 }
 

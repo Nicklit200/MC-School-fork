@@ -393,7 +393,7 @@ export function createCars(g) {
     show(true);
     g.play("boil");
     for (let i = 0; i < 6; i++) { const q = spot(c, (i - 2.5) * 0.25, c.m.hd - 0.5); g.puff(q.x, 0.9, q.z, 0xf0f2f0, 2.2, 1.6); }
-    g.say(s.zone ? "«Гром» заглох! Михалыч заберёт его, когда вы поедете домой" : "«Гром» заглох! Закатите его в автобокс и почините", 4600);
+    g.say(s.zone ? "«Гром» заглох! Михалыч заберёт его, когда вы поедете домой" : "«Гром» заглох! Закатите его в гараж и почините", 4600);
   }
   // Nose or tail first through its own gate: the last bit it finds by itself.
   function enters(c) {

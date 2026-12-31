@@ -136,7 +136,7 @@ export function createPanel(g) {
   // So many of it he can make now. A building counts once.
   const able = (k, v) => (!staffed(s, v) ? 0 : RECIPES[k] ? most(s, k) * (v.n || 1) : +(!missing(s, v.cost).length && !enough(s, k)));
   // The bricks of the build window, the fire of furnace and stove, and so on.
-  const STATION = { items: ["craft", "Сделать руками"], bench: ["craft", "Верстак"], gunbench: ["gun", "Оружейный верстак"], stove: ["fire", "Кухонная плита"], saw: ["craft", "Столярный стол"], furnace: ["fire", "Плавильная печь"], garage: ["gears", "Гараж"], carbay: ["gears", "Автобокс"], smeltery: ["fire", "Плавильня"], smithy: ["craft", "Кузница"], sawmill: ["logs", "Лесопилка"] };
+  const STATION = { items: ["craft", "Сделать руками"], bench: ["craft", "Верстак"], gunbench: ["gun", "Оружейный верстак"], stove: ["fire", "Кухонная плита"], saw: ["craft", "Столярный стол"], furnace: ["fire", "Плавильная печь"], garage: ["gears", "Гараж"], carbay: ["gears", "Гараж: «Гром»"], smeltery: ["fire", "Плавильня"], smithy: ["craft", "Кузница"], sawmill: ["logs", "Лесопилка"] };
   const DO = { gunbench: "Собрать", stove: "Приготовить", saw: "Распилить", furnace: "Выплавить", garage: "Сделать" };
   // Who and what the next level takes, with the button.
   function takes(next, b) {

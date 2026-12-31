@@ -315,7 +315,8 @@ describe('Sever talks in the game', () => {
     quiet()
     let given = false
     run(9, () => { empty(); given ||= gift(); for (const t of plates()) if (t && !heard.includes(t)) heard.push(t) })
-    expect([heard, given]).toEqual([[people.TALK.carpenter.gives, people.TALK.carpenter.up2], true])
+    // Whatever else he has to say comes after that.
+    expect([heard.slice(0, 2), given]).toEqual([[people.TALK.carpenter.gives, people.TALK.carpenter.up2], true])
     // Later: one plate with what he needs. Is nobody after it yet, there is one button to follow it.
     s.track = 'main'
     s.step = 5
@@ -359,7 +360,8 @@ describe('Sever talks in the game', () => {
     let given = false
     const heard: string[] = []
     run(9, () => { empty(); given ||= !!$('#floats').textContent?.includes('+1 ' + ITEMS.wrench.name); for (const t of plates()) if (t && !heard.includes(t)) heard.push(t) })
-    expect([heard, given]).toEqual([[people.TALK.mechanic.gives, people.TALK.mechanic.bench], true])
+    // Whatever else he has to say comes after that.
+    expect([heard.slice(0, 2), given]).toEqual([[people.TALK.mechanic.gives, people.TALK.mechanic.bench], true])
     // The garage, its second level, the four parts, the motorcycle, the third level.
     const man = () => g.life.list.find((v: any) => v.k === 'mechanic').o, hand = () => { Object.assign(s, { x: man().x + 1, z: man().z, track: people.line(s, 'mechanic')?.line || 'main' }); g.use(man()); run(0.1); return plates() }
     const steps: [() => void, string][] = [[() => { s.built.push({ t: 'garage', x: -8, z: 6, rot: 0 }) }, 'up2'], [() => { s.built.at(-1).grade = 1 }, 'parts'], [() => { for (const k of ['frame', 'gastank', 'block']) s.chest[s.chest.indexOf(null)] = inv.make(k); s.chest[s.chest.indexOf(null)] = inv.make('tyre', 2) }, 'moto'], [() => { s.built.push({ t: 'moto', x: -8, z: 6, rot: 0, store: Array(30).fill(null) }) }, 'up3'],

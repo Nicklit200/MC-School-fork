@@ -45,8 +45,8 @@ function study(s, n) {
 const away = (s) => (s.zone ? "Сначала вернитесь домой" : s.wave ? "Сначала отбейте атаку" : "");
 // What has to be there before anything can be done to it, or nothing: the room, the car in it, the man, the garage.
 export function barred(s) {
-  if (!hallOf(s)) return "Сначала постройте автобокс";
-  if (!homed(s)) return "Сначала закатите «Гром» в автобокс";
+  if (!hallOf(s)) return "Сначала постройте гараж с воротами";
+  if (!homed(s)) return "Сначала закатите «Гром» в гараж";
   if (!lives(s, "mechanic")) return "Нужен механик. Ищите живых людей: кто-то из них это умеет";
   return levelOf(s, "garage") < GARAGE ? "Сначала улучшите гараж до " + GARAGE + " уровня" : "";
 }
@@ -196,8 +196,8 @@ export function task(s) {
   if (runs(s)) return null;
   const n = got(s), all = PARTS.length;
   if (levelOf(s, "garage") < GARAGE) return { id: "up3", text: "Улучшить гараж до 3 уровня", goal: "up:garage" };
-  if (!hallOf(s)) return { id: "carbay", text: "Построить автобокс для «Грома»", goal: "build:carbay" };
-  if (!homed(s)) return { id: "roll", text: "Закатить «Гром» в автобокс", goal: "grom:roll" };
+  if (!hallOf(s)) return { id: "carbay", text: "Построить гараж с воротами для «Грома»", goal: "build:carbay" };
+  if (!homed(s)) return { id: "roll", text: "Закатить «Гром» в гараж", goal: "grom:roll" };
   // What he can do about it at home counts wherever he is, and in the middle of an attack as well.
   if (next({ ...s, zone: 0, wave: 0 })) return { id: "mount", text: "Поставить детали на «Гром»", p: done(s), n: all, goal: "grom:mount" };
   if (missed(s).length) return { id: "hunt", text: "Найти детали для «Грома»", p: n, n: all, goal: "part:" + wanted(s) };
