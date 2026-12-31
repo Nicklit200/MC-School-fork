@@ -20,10 +20,13 @@ const JOINTS = [
   ["load", 1, 0, 1.38, -0.12],
 ];
 const N = JOINTS.length, HOLD = [0, -0.03, 0.03], SOLE = 0.46;
+export { JOINTS, HOLD, half };
 export const BONES = Object.fromEntries(JOINTS.map(([name], i) => [name, i]));
 // A joint that is bent in one corner folds like a hose. So between every two bones stands a third one, turned by half of the angle,
 // and what belongs to both of them follows it: elbows and knees keep their volume. half(i): the one between bone i and its parent.
-const half = (i) => N - 1 + i, LOOK = 2 * N - 1;
+const half = (i) => N - 1 + i;
+// After them his colours, and then the joints that only some of the dead have, see crowd3d.js.
+export const LOOK = 2 * N - 1, MORE = LOOK + 1;
 // How much a bent joint swells, for each of them: the point of an elbow, the cap of a knee.
 const SWELL = JOINTS.map(([name]) => (/low|shin/.test(name) ? 0.1 : /up|thigh/.test(name) ? 0.05 : 0));
 const INVERSE = [...JOINTS.map(([, , x, y, z]) => new T.Matrix4().makeTranslation(-x, -y, -z)), ...JOINTS.slice(1).map(([, , x, y, z]) => new T.Matrix4().makeTranslation(-x, -y, -z)), new T.Matrix4()];
@@ -31,7 +34,7 @@ const INVERSE = [...JOINTS.map(([, , x, y, z]) => new T.Matrix4().makeTranslatio
 // Whom a corner follows: pairs of bone and share become up to four, with the bones in between. Shares are bytes, together 255.
 export function follow(list) {
   const l = list.filter(([, w]) => w > 0.004).sort((a, b) => b[1] - a[1]).slice(0, 3), sum = l.reduce((v, [, w]) => v + w, 0) || 1, out = new Map(), put = (i, w) => w > 0 && out.set(i, (out.get(i) || 0) + w / sum);
-  const [a, b] = l, child = b && (JOINTS[a[0]][1] === b[0] ? a : JOINTS[b[0]][1] === a[0] ? b : null);
+  const [a, b] = l, child = b && (JOINTS[a[0]]?.[1] === b[0] ? a : JOINTS[b[0]]?.[1] === a[0] ? b : null);
   if (child) {
     const parent = child === a ? b : a, both = a[1] + b[1], u = child[1] / both;
     put(parent[0], both * max(0, 1 - 2 * u)); put(child[0], both * max(0, 2 * u - 1)); put(half(child[0]), both * (1 - abs(1 - 2 * u)));
@@ -45,10 +48,10 @@ export function follow(list) {
 }
 
 const turn = new T.Quaternion(), wide = new T.Vector3();
-class Frame extends T.Skeleton {
+export class Frame extends T.Skeleton {
   // look: sixteen numbers that travel with his bones, see SHADER: so one material is enough for him in the yard, for him in the
   // window and, later, for everybody else.
-  constructor(bones, look) { super(bones, INVERSE); this.look = look; }
+  constructor(bones, look, inverse = INVERSE) { super(bones, inverse); this.look = look; }
   update() {
     const b = this.bones;
     for (let i = 1; i < N; i++) {
@@ -72,7 +75,7 @@ export function words({ body, legs, feet, head, back, weapon }, look) {
   const gloves = "hands:gloves", pair = kit.pieces.some((p) => p.on.some((v) => v.includes(gloves) && v.every((q) => q === gloves || w.has(q))));
   return w.add(pair ? gloves : "hands:bare");
 }
-const fits = (on, w) => on.some((v) => v.every((q) => w.has(q)));
+export const fits = (on, w) => on.some((v) => v.every((q) => w.has(q)));
 // A bag is made so that the thickest armour has room below it. How far it comes nearer when he wears less: until it touches his back.
 function near(w, lady) {
   const p = kit.bodies[lady].position.array, end = (list, best) => { let z; for (const o of list) for (const i of o.corners) if (abs(p[i * 3]) < 0.11 && p[i * 3 + 1] > 1.06 && p[i * 3 + 1] < 1.36) z = z === undefined ? p[i * 3 + 2] : best(z, p[i * 3 + 2]); return z; };
@@ -174,7 +177,7 @@ export const tornBy = (gear) => Object.fromEntries(["body", "legs", "feet", "hea
 // One for everybody. What makes somebody himself comes with his bones, in the place of one more matrix: the colours of his skin, his
 // hair and what is below his jacket, and how torn everything is. mark: with every corner, 1 skin, 2 hair or 3 something hard on soft
 // cloth, then the part of him it belongs to (1 trunk, 2 arm, 3 leg, 4 shoe, 5 head), nothing for what cannot be torn.
-const VERTEX = [["#include <common>", `#include <common>
+export const VERTEX = [["#include <common>", `#include <common>
   attribute vec2 mark;
   varying vec3 vDye, vUnder, vRest;
   varying vec2 vTorn;`],
@@ -187,7 +190,7 @@ const VERTEX = [["#include <common>", `#include <common>
     vUnder = mark.y > 4.5 ? own[1].rgb * .5 : mark.y > 3.5 ? vec3(.012, .009, .007) : mark.y > 2.5 || (mark.y > 1.5 && position.y < 1.06 && own[3].r < .5) ? own[0].rgb * .8 : own[2].rgb;
     vRest = position;
   }`]];
-const FRAGMENT = [["#include <common>", `#include <common>
+export const FRAGMENT = [["#include <common>", `#include <common>
   uniform sampler2D tears;
   varying vec3 vDye, vUnder, vRest;
   varying vec2 vTorn;
@@ -236,7 +239,7 @@ function fabric() {
   return cloth;
 }
 // A shadow of his own, see BONES in models.js.
-const SHADE = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
+export const SHADE = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
 
 // ---------- himself ----------
 const tone = new T.Color();
@@ -551,7 +554,7 @@ export const there = () => !!kit || open();
 export const drop = () => { kit = null; };
 
 // How one joint of the file is called here: there the side with x > 0 comes first and the other one has a minus.
-const ours = (name) => BONES[/^(hips|torso|head)$/.test(name) ? name : name.replace("-", "") + (name.endsWith("-") ? 0 : 1)];
+const ours = (name) => (/^x\d$/.test(name) ? MORE + +name[1] - 1 : BONES[/^(hips|torso|head)$/.test(name) ? name : name.replace("-", "") + (name.endsWith("-") ? 0 : 1)]);
 const SLOT = { body: 1, legs: 3, feet: 4, head: 5 };
 // A cage becomes facets: every field between four of its points is one, with four corners of its own. This is the arithmetic of facets() in
 // tools/people/cage.js, where the colours were painted for it. P: the points of a cage in metres, soft(i): how round it looks at a point,
@@ -586,7 +589,7 @@ export function unfold({ w: W, h: H, open, turned = 0, place: [x0, y0, wide, tal
   return { fields, pos, nor, uv, tris, points };
 }
 // All pieces become one long list of corners, for him and for her. What has two sides is in the file once: the other one is its mirror.
-export function take({ v, sheet: size, unit, bones, pieces }, buffer, sheet) {
+export function assemble({ v, sheet: size, unit, bones, pieces }, buffer) {
   if (v !== 3) throw new Error("people.json is an old one: node sever/tools/people/low.js");
   const name = bones.map(ours), known = new Set(), list = [], both = pieces.map((p) => {
     let o = p.at;
@@ -610,7 +613,7 @@ export function take({ v, sheet: size, unit, bones, pieces }, buffer, sheet) {
       // Whom every point of the cage follows.
       const who = Array.from({ length: p.w * p.h }, (_, i) => {
         const l = [];
-        for (let j = 0; j < 3; j++) if (weights[i * 3 + j]) { const b = joints[i * 3 + j]; l.push([bag && !strap && b === 1 ? BONES.load : name[side < 0 && b > 2 ? b + 5 : b], weights[i * 3 + j]]); }
+        for (let j = 0; j < 3; j++) if (weights[i * 3 + j]) { const b = joints[i * 3 + j]; l.push([bag && !strap && b === 1 ? BONES.load : name[side < 0 && b > 2 && b < 8 ? b + 5 : b], weights[i * 3 + j]]); }
         l.sort((a, b) => b[1] - a[1]);
         return follow(l);
       });
@@ -624,8 +627,12 @@ export function take({ v, sheet: size, unit, bones, pieces }, buffer, sheet) {
       for (let i = 0; i < a.tris.length; i += 3) corners.push(at + a.tris[i], at + a.tris[i + (side < 0 ? 2 : 1)], at + a.tris[i + (side < 0 ? 1 : 2)]);
       at += a.points.length;
     }
-    list.push({ n: list.length, id: p.id, on, corners, bag: bag && !strap, strap });
+    list.push({ n: list.length, id: p.id, on, corners, bag: bag && !strap, strap, tint: p.tint });
   }
+  return { list, known, total, pos, nor, uv, own, share, mark };
+}
+export function take(json, buffer, sheet) {
+  const { list, known, total, pos, nor, uv, own, share, mark } = assemble(json, buffer);
   for (const g of kept.values()) g.dispose();
   kept.clear(); cloth?.dispose(); shown?.dispose(); cloth = shown = null;
   const put = (l, size, norm = false) => new T.BufferAttribute(l, size, norm), same = { uv: put(uv, 2, true), skinIndex: put(own, 4), skinWeight: put(share, 4, true), mark: put(mark, 2) };
