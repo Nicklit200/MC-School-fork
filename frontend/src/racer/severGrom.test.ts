@@ -63,7 +63,7 @@ vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string,
 const room = { t: 'carbay', x: -10, z: -5, rot: 0, car: 1 }, garage = { t: 'garage', x: 0, z: 14, rot: 0, grade: 2 }, moto = () => ({ t: 'moto', x: 3, z: 6, rot: 0, store: Array(30).fill(null) })
 // Everything all its nodes take, out of nodes.js.
 const all = total('grom')
-const game = (more: object = {}) => Object.assign(inv.fresh(), { truck: Array(15).fill(null), folk: { mechanic: { x: 1, z: 1, t: 0 } }, built: [{ ...room }, { ...garage }] }, more) as any
+const game = (more: object = {}) => Object.assign(inv.fresh(), { truck: Array(15).fill(null), chest: Array(15).fill(null), folk: { mechanic: { x: 1, z: 1, t: 0 } }, built: [{ ...room }, { ...garage }] }, more) as any
 const again = (s: any) => inv.restore(JSON.stringify(s), null) as any
 const put = (s: any, list: Record<string, number>) => { for (const [k, n] of Object.entries(list)) s.chest.push({ k, n }); return s }
 const whole = (more: object = {}) => { const s = game(more); for (const k of grom.PARTS) grom.fitted(s, k); s.grom.plans = [1]; return s }

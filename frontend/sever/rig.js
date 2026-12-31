@@ -225,9 +225,9 @@ function knots(s, k, book) {
   for (const p of ONCE) if (Math.floor(+book[p]) > 0) s.chest.push({ k: p, n: Math.min(99, Math.floor(+book[p])) });
   for (const { id, need } of nodesOf(k)) {
     const q = book[id];
-    if (isIn(s, k, id) || !q) continue;
+    if (!q || (typeof q === "object" && isIn(s, k, id))) continue;
     if (typeof q === "object") add(s, k, id, Object.fromEntries(Object.keys(need).map((p) => [p, Math.min(need[p], Math.max(0, Math.floor(+q[p]) || 0))])));
-    else if (+q > 0 && k === "moto") add(s, k, id, need, +q === 2 ? 2 : 1);
+    else if (+q > 0 && k === "moto") (s.rig[k] ??= {})[id] = +q === 2 ? 2 : 1;
   }
   // Something that is empty is not kept.
   for (const [id, q] of Object.entries(s.rig[k] || {})) if (typeof q === "object" && !sum(q)) delete s.rig[k][id];
