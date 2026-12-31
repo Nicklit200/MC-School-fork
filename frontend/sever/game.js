@@ -1813,6 +1813,7 @@ function toilAt(o) {
   const q = labor.mineOf(s, o.t);
   if (!q) return;
   if (hunted(6)) return fail("Сначала отбейтесь от зомби");
+  if (s.wave && labor.played(o.t, q.k)) return fail("Сначала отбейте атаку");
   if (gap(o) > reachOf(o)) { setAuto(false); return walkTo(o, o); }
   const at = o.desk || o;
   facing = Math.atan2(at.x - s.x, at.z - s.z);
@@ -1852,6 +1853,8 @@ function gained(t, o, { k, n, home }) {
 // From the window of a station: so many more of it, or on with what lies there. Over the fire it burns before his eyes, with
 // his hands he works outside, where one can see him.
 function toil(t, k, n) {
+  // Nobody stands at the fire while they come over the fence.
+  if (s.wave && labor.played(t, k || labor.mineOf(s, t)?.k)) return fail("Сначала отбейте атаку");
   if (k && !labor.start(s, t, k, n)) return play("full");
   const o = standing(t);
   if (!labor.waits(s, t)) { play(t === "stove" ? "fire" : "smelt"); return changed(); }

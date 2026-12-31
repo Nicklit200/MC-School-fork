@@ -183,6 +183,15 @@ describe('Sever crafts in the game', () => {
       expect([t, labor.mineOf(s, t), goods()[k], shouts]).toEqual([t, null, 3, []])
     }
   })
+  it('does not send him to the fire while they attack, and takes nothing for it', () => {
+    home(1, { iron: 40, log: 40 }); beside('furnace')
+    g.panel.open('craft', { tab: 'furnace', recipe: 'ingot', times: 3 })
+    s.wave = 1
+    ;(document.querySelector('[data-op="make"]') as HTMLButtonElement)?.click()
+    for (let i = 0; i < 20; i++) g.crafts.frame(0.02)
+    expect([g.crafts.on, labor.mineOf(s, 'furnace'), goods().iron]).toEqual([false, null, 40])
+    s.wave = 0
+  })
   it('writes down every piece as soon as it is ready', () => {
     home(1, { iron: 40, log: 40 }); beside('furnace')
     labor.start(s, 'furnace', 'ingot', 5)
