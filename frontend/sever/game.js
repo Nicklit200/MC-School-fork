@@ -66,7 +66,7 @@ import { car, twin } from "./car.js";
 import { follow } from "./parking.js";
 import { createCircuits } from "./circuits.js";
 import { isWild, placeOf as pointOf, setOut, titleOf as woodOf, wake as wakeWild } from "./wild.js";
-import { KINDS as HAPPENED, createHappening, prize } from "./events.js";
+import { KINDS as HAPPENED, createHappening } from "./events.js";
 import { createRadio } from "./radio.js";
 
 // The version of the friends keeps its game under names of its own, see kent/saves.js.
@@ -1489,7 +1489,8 @@ const secret = (f) => (f.kind?.lock === "safe" ? 2 : f.kind?.prize ? 1 : f.kind?
 const CHESTS = { crate: 0.5, cache: 1, pouch: 1 };
 function inspect(f) {
   f.seen = true;
-  if (!s.places[s.zone]?.loot?.[f.id]) blueprint(secret(f));
+  // The best box of an aeroplane or of a column of the army says itself how good it is.
+  if (!s.places[s.zone]?.loot?.[f.id]) blueprint(Math.max(secret(f), f.o.print || 0));
   const list = world.place.fill(f);
   // Lids creak: whoever stands close comes to look.
   noise(sneaking ? 1.8 : 3.6);
@@ -1498,8 +1499,6 @@ function inspect(f) {
   world.place.remember(f);
   world.place.redraw(f);
   event("search");
-  // The best box of an aeroplane or of a column of the army may hold a blueprint, see prints.js.
-  if (f.o.print) prize({ s, banner, play, gainXp, save }, f.o.print);
   openFind(f);
 }
 // The first gun of the game: he takes it into his hand, and is told that it does not last for ever.

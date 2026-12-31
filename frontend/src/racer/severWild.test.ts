@@ -12,15 +12,13 @@ import { SPOTS, spotsOf } from '../../sever/atlas.js'
 // @ts-ignore: plain JS game module
 import { GROUNDS, LANDS, SKIES, draw, mark, setOut, sweep, titleOf, wake } from '../../sever/wild.js'
 // @ts-ignore: plain JS game module
-import { KINDS, MOST, announce, arriving, createHappening, find, finish, happens, leftOf, prize, ringOf, signsOn, voice, whither } from '../../sever/events.js'
+import { KINDS, MOST, announce, arriving, createHappening, find, finish, happens, leftOf, ringOf, signsOn, voice, whither } from '../../sever/events.js'
 // @ts-ignore: plain JS game module
 import { TABLE, createRadio, plates } from '../../sever/radio.js'
 // @ts-ignore: plain JS game module
 import { MARKS } from '../../sever/icons.js'
 // @ts-ignore: plain JS game module
 import { LIE } from '../../sever/wheels.js'
-// @ts-ignore: plain JS game module
-import { PLANS } from '../../sever/prints.js'
 // @ts-ignore: plain JS game module
 import { random } from '../../sever/loot.js'
 
@@ -276,15 +274,6 @@ describe('Sever: something has happened', () => {
       expect(Math.hypot(p.x - st.x, p.z - st.z)).toBeLessThan(4)
     } finally { LIE[k].zone = was }
   }, 60000)
-
-  it('the best boxes may hold a whole blueprint, and he learns it at once', () => {
-    const g = { s: Object.assign(fresh(), { zone: 9 }), banner: vi.fn(), play: vi.fn(), gainXp: vi.fn(), save: vi.fn() }
-    expect(prize(g, 2, () => 0.999)).toBeNull()
-    const k = prize(g, 2, () => 0)
-    expect(PLANS[k as string].from).toContain(9)
-    expect(g.s.plans[k as string]).toBe(1)
-    expect(g.banner).toHaveBeenCalledOnce()
-  })
 })
 
 describe('Sever: the marks on the map', () => {
