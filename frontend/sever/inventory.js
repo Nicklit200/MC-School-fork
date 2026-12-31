@@ -9,6 +9,7 @@ import { guest, line, lines, lives, met } from "./people.js";
 import { recall } from "./prints.js";
 import { settled } from "./income.js";
 import { errand as ride, own, saddle } from "./cycle.js";
+import { on, rigged } from "./rig.js";
 import { blank, revive, runs } from "./grom.js";
 import { settleWild } from "./wild.js";
 import { errand as below } from "./vault.js";
@@ -78,7 +79,9 @@ export function fresh() {
     signs: [],
     // The bicycle, see cycle.js: boxes without a part of it since the last one, what he was told of, the wreck of this trip, and
     // whether he rides it on this outing, or the motorcycle: "moto". tank: a canister of petrol that is in it already.
-    cycle: { dry: 0, had: { wheel: 0, chain: 0, bike: false }, wreck: null, out: false, tank: 0 },
+    cycle: { dry: 0, had: { bikeframe: 0, wheel: 0, chain: 0, bikebar: 0, bikeseat: 0, bike: false }, wreck: null, out: false, tank: 0 },
+    // What he has put together so far on the stands at home: { bike: { bikeframe: 1, wheel: 2 }, moto: {...} }, see rig.js.
+    rig: {},
     // What he sits on right now: "bike", "moto", "grom", or "" when he is on his feet, see saddle.js.
     riding: "",
     // The car, see grom.js: what has been mounted on it, how whole it is, what hangs on it.
@@ -284,8 +287,10 @@ export const progress = (s, task) => {
   const road = task.key.startsWith("clear:") && ROADS[task.key.slice(6)];
   // How many of those on a road are gone.
   if (road) return total(road) - left(s, road).reduce((a, b) => a + b, 0);
-  // Parts of the bicycle and of the motorcycle count wherever they lie, and as soon as it stands he has them all.
-  if (task.key.startsWith("own:")) return built(s, BUILDS.bike.cost[task.key.slice(4)] ? "bike" : "moto") ? task.n : Math.min(task.n, own(s, task.key.slice(4)));
+  // Parts of the bicycle and of the motorcycle count wherever they lie, also on their stand, and as soon as it stands he has them all.
+  if (task.key.startsWith("own:")) { const k = task.key.slice(4), t = BUILDS.bike.cost[k] ? "bike" : "moto"; return built(s, t) ? task.n : Math.min(task.n, own(s, k) + on(s, t, k)); }
+  // The frame is up: from now on the rest can go on it.
+  if (task.key.startsWith("rig:")) return Math.min(task.n, on(s, "bike", task.key.slice(4)));
   // The first human being: he is free, he is at home, he has a place of his own, he has something to do.
   if (task.key.startsWith("with:")) return WITH[task.key.slice(5)](s) ? task.n : 0;
   // A mended wall of the house is as strong as it gets.
@@ -429,7 +434,7 @@ export function regrow(s, zone) {
 }
 // Saves from before the furnace: their step numbers point into the old story.
 function retell(s) {
-  const from = s.story, clear = STEPS.findIndex((v) => v.tasks[0].key === "clear:bor"), wheels = STEPS.findIndex((v) => v.tasks[0].key === "own:wheel");
+  const from = s.story, clear = STEPS.findIndex((v) => v.tasks[0].key === "clear:bor"), wheels = STEPS.findIndex((v) => v.tasks[0].key === "own:bikeframe");
   if (from === 3 && s.cleared && s.rides) return lonely(s);
   if (from !== 2 && from !== 3) first(s);
   // The number stays what the version before knows, so that it could still open this game.
@@ -512,7 +517,7 @@ export function restore(raw, oldRaw) {
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
-      return settleIn(handy(recall(settleWild(saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell(reforge({ ...base, estate: undefined, story: 1, cleared: 0, rides: 0, parts: 0, plans: null, cycle: null, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }))), { put, slotCount, points })))))))))));
+      return settleIn(handy(recall(settleWild(rigged(saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell(reforge({ ...base, estate: undefined, story: 1, cleared: 0, rides: 0, parts: 0, plans: null, cycle: null, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }))), { put, slotCount, points }))))))))))));
     }
   } catch { /* A damaged save starts a new game. */ }
   try {

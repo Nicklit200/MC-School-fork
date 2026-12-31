@@ -2,8 +2,8 @@
 // And the wreck in the grass it may come from. The rules are in cycle.js.
 import { ITEMS, ZONES } from "./data.js";
 import { lockOf } from "./roads.js";
-import { PARTS, SAYS, chance, isBeyond, isFar, loot, needs, news, own } from "./cycle.js";
-import { LIE, RUNS, SET, WHOLE, due, found, got as whole, says } from "./wheels.js";
+import { ALL, PARTS, SAYS, chance, got as gathered, isBeyond, isFar, loot, needs, news, own } from "./cycle.js";
+import { LIE, RUNS, SET, WHOLE, due, found, got as whole, kept, says } from "./wheels.js";
 import * as grom from "./grom.js";
 
 export function createParts(g) {
@@ -21,9 +21,9 @@ export function createParts(g) {
     setTimeout(() => mine.classList.add("gone"), long);
     setTimeout(() => mine.remove(), long + 700);
   }
-  function show(k, n) {
-    const slots = PARTS.flatMap((v) => Array.from({ length: needs(v) }, (_, i) => [v, i < own(s, v), v === k && i === n - 1]));
-    hang('<span class="shine">' + g.art(k) + "</span><h3>" + ITEMS[k].name + "</h3><div><strong>" + (needs(k) > 1 ? n + " из " + needs(k) : "Есть") + "</strong>" +
+  function show(k, n, sum) {
+    const slots = PARTS.flatMap((v) => Array.from({ length: needs(v) }, (_, i) => [v, i < gathered(s, v), v === k && i === n - 1]));
+    hang('<span class="shine">' + g.art(k) + "</span><h3>" + ITEMS[k].name + "</h3><div><strong>" + sum + " из " + ALL + "</strong>" +
       slots.map(([v, have, fresh]) => '<i class="' + (have ? "have" : "") + (fresh ? " new" : "") + '">' + g.art(v) + "</i>").join("") + "</div>", 5600);
   }
   // It stands in the yard: that he has to sit on it and ride over the border himself, and where he can get with it from now on. The
@@ -31,7 +31,7 @@ export function createParts(g) {
   const ready = () => { const open = ZONES.filter((z, i) => isFar(i) && !isBeyond(i) && !lockOf(s, i)).map((z) => z.name); hang('<span class="shine">' + g.art("bike") + "</span><h3>Велосипед готов</h3><div><p>" + (open.length ? "Сядьте на него и выезжайте за зелёную границу. Доедет: " + open.join(", ") : "Осталось очистить дорогу до бора") + "</p></div>", 7600); if (open.length) g.toward?.("bike"); };
   // One of the four parts of the motorcycle: all five pieces in a row, and how many of them there are by now.
   function piece(k, n) {
-    const slots = SET.flatMap((v) => Array.from({ length: due(v) }, (_, i) => [v, i < own(s, v), v === k]));
+    const slots = SET.flatMap((v) => Array.from({ length: due(v) }, (_, i) => [v, i < kept(s, v), v === k]));
     hang('<span class="shine">' + g.art(k) + "</span><h3>" + ITEMS[k].name + "</h3><div><strong>" + n + " из " + WHOLE + "</strong>" + slots.map(([v, have, fresh]) => '<i class="' + (have ? "have" : "") + (have && fresh ? " new" : "") + '">' + g.art(v) + "</i>").join("") + "</div>", 6200);
   }
   // One of the parts of the car: all six in a row, what is in it already counts as well.
@@ -75,7 +75,7 @@ export function createParts(g) {
         if (!story) setTimeout(() => g.speak(SAYS.bike), 1500);
         return;
       }
-      show(got.k, got.n);
+      show(got.k, got.n, got.sum);
       const words = SAYS[got.k];
       if (!(got.all && story)) setTimeout(() => g.speak(got.all ? SAYS.all : words[Math.min(words.length, got.n) - 1]), 700);
     },
@@ -87,13 +87,13 @@ export function createParts(g) {
       const near = (v) => v.piece && !v.empty && !v.told && (!v.R || v.R.open) && !(s.l || 0) && Math.hypot(v.x - s.x, v.z - s.z) < 7, at = g.world.objects.find(near) || g.world.place?.finds.find(near);
       if (at) { at.told = true; g.speak(LIE[at.piece].spy); }
       const o = g.world.objects.find((v) => v.t === "wreck");
-      if (!o || o.empty || o.told || Math.hypot(o.x - s.x, o.z - s.z) > 7.5) return;
+      if (!o || o.empty || o.told || Math.hypot(o.x - s.x, o.z - s.z) > (o.fill.frame ? 9 : 7.5)) return;
       o.told = true;
-      g.speak(SAYS.wreck);
+      g.speak(o.fill.frame ? SAYS.frame : SAYS.wreck);
     },
     // He takes a part of the motorcycle or of the car from where it lies. Wheels of one kind fit into one cell.
     lift(o) {
-      const k = o.piece, all = due(k) - own(s, k), n = all - g.bring(s, k, all);
+      const k = o.piece, all = due(k) - kept(s, k), n = all - g.bring(s, k, all);
       if (!n) return g.fail("Ваш инвентарь полон");
       o.empty = true;
       if (o.find) g.world.place.redraw(o);
