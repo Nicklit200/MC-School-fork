@@ -3,6 +3,8 @@
 // windows are painted and come from somewhere else, see item() in models.js; what he holds while he builds is in handtools.js.
 // Every handle points up, along y, the hand lies at the origin, what is sharp looks to +z.
 import * as T from "three";
+import { running } from "./saw.js";
+import { metal } from "./titan.js";
 
 const { PI: P, abs, cos, hypot, max, min, sin } = Math;
 const WOOD = 0x935d31, PALE = 0xcfa068, ASH = 0xc99a5e, HIDE = 0x4a2c20, THONG = 0x6e4630, IRON = 0x56616a, STEEL = 0x7a8890, BRIGHT = 0xb2bec4, KEEN = 0xe6eef1, RED = 0xb02a20, BRASS = 0xc9983c, ROPE = 0xbf9c62, TITAN = 0x9ccbe6, BLUE = 0x4f94c4, FROST = 0xeaf7ff;
@@ -77,12 +79,12 @@ const TOOLS = {
     collar(g, 0.668, 0.802, 0.037, 0.048, IRON);
   },
   // Longer, of titanium: pale blue, with a ridge like frost, and dark leather between two blue rings.
-  titanpick(g) {
+  titanpick(g, titan) {
     shaft(g, 0.845, { hex: ASH, dark: [[0.66, 0.08]] });
     wrap(g, -0.075, 0.135, 0.0275, 0.034, { hex: 0x2b2320, other: 0x3d322d });
-    for (const y of [-0.094, 0.128]) g.body(stem(6, [[y, 0.03, 0.037], [y + 0.026, 0.03, 0.037]]), BLUE);
-    sickle(g, [0.06, 0.17, 0.29, 0.4, 0.49], { y: 0.79, drop: 1.05, h: 0.05, w: 0.036, hex: TITAN, low: BLUE, keen: FROST });
-    collar(g, 0.678, 0.845, 0.05, 0.068, 0x36434d, BLUE);
+    for (const y of [-0.094, 0.128]) titan.body(stem(6, [[y, 0.03, 0.037], [y + 0.026, 0.03, 0.037]]), BLUE);
+    sickle(titan, [0.06, 0.17, 0.29, 0.4, 0.49], { y: 0.79, drop: 1.05, h: 0.05, w: 0.036, hex: TITAN, low: BLUE, keen: FROST });
+    collar(g, 0.678, 0.832, 0.05, 0.068, 0x36434d, BLUE, titan);
   },
   // Flint and wood with a white cord between them, as he makes it at the table.
   knife(g) {
@@ -150,33 +152,80 @@ const TOOLS = {
       g.body([-0.012, 0.0075, 0.027, 0.0465, 0.066].map((z, i) => [[0.031, 0.523], [0.039, 0.535], [0.039, 0.552], [0.031, 0.564]].map(([x, y]) => [s * x, y + (i % 2 ? 0.0015 : -0.0015), z])), (j) => (j % 2 ? STEEL : KEEN), { open: true });
     }
   },
+  // Its chain runs around the bar, see saw.js: there is also where he holds it, so everything has to stay at its place. -z is its upper side.
+  chainsaw(g) {
+    const orange = (_, i) => [0xf27a2c, 0xe5641f, 0xd9561a, 0xd9561a, 0xb84614, 0xd9561a, 0xd9561a, 0xe5641f][i], black = 0x262b2f, grey = 0x4a545b;
+    // The tank, the housing, a pale stripe on it.
+    g.body(block([[0.06, -0.09, 0.09, -0.04, 0.15], [0.085, -0.105, 0.105, -0.06, 0.165], [0.125, -0.105, 0.105, -0.06, 0.165]]), grey);
+    g.body(block([[0.115, -0.108, 0.108, -0.085, 0.172, 0.03], [0.15, -0.125, 0.125, -0.112, 0.18, 0.036], [0.31, -0.125, 0.125, -0.122, 0.18, 0.036], [0.392, -0.112, 0.112, -0.085, 0.168, 0.034], [0.425, -0.088, 0.088, -0.05, 0.145, 0.03]]), orange);
+    g.body([[-0.05, 0.17, -0.112], [0.05, 0.17, -0.112], [0.05, 0.3, -0.1225], [-0.05, 0.3, -0.1225]].map(([x, y, z]) => [[x, y, z + 0.01], [x * 0.94, y, z - 0.005]]).reduce(([a, b], [p, q]) => [[...a, p], [...b, q]], [[], []]), 0xeee6d2);
+    // Behind: the grip with its trigger, closed below by the guard.
+    g.body(bent(6, [[0.1, 0.004, 0.027, 0.027], [-0.055, 0, 0.0265, 0.028], [-0.105, 0.02, 0.026, 0.026], [-0.122, 0.08, 0.025, 0.02], [-0.095, 0.132, 0.025, 0.02], [0.1, 0.142, 0.026, 0.018]]), black);
+    g.body([[0.062, 0.026], [0.052, 0.05], [0.02, 0.046], [0.012, 0.026]].map(([y, z]) => [[-0.011, y, z], [0.011, y, z]]).reduce(([a, b], [p, q]) => [[...a, p], [...b, q]], [[], []]), RED);
+    // On the left the starter, on the right the cover of the clutch.
+    g.body(lid(-1, disc(8, 0.265, 0.05, 0.092), 0.12, 0.146, 0.86), black); g.body(lid(-1, disc(6, 0.265, 0.05, 0.036), 0.14, 0.155, 0.8), BRIGHT);
+    g.body(lid(1, [[-0.03, 0.235], [0.135, 0.215], [0.16, 0.24], [0.16, 0.41], [0.13, 0.44], [-0.005, 0.44], [-0.03, 0.4]], 0.108, 0.149, 0.86), grey);
+    // In front the exhaust, the hoop for the other hand and the shield before it.
+    g.body(block([[0.4, -0.1, 0.0, -0.05, 0.06, 0.012], [0.47, -0.092, -0.006, -0.042, 0.052, 0.012]]), 0x77838a);
+    g.body(tube(5, [[-0.112, 0.29, 0.06], [-0.158, 0.29, 0.02], [-0.158, 0.29, -0.1], [-0.1, 0.29, -0.164], [0.1, 0.29, -0.164], [0.158, 0.29, -0.1], [0.158, 0.29, 0.02], [0.112, 0.29, 0.06]], 0.0205, [0, 1, 0]), black);
+    g.body([[0.392, -0.1, 0.085], [0.412, -0.15, 0.112], [0.452, -0.205, 0.1]].map(([y, z, w]) => [[w, y - 0.009, z - 0.006], [w, y + 0.009, z + 0.006], [-w, y + 0.009, z + 0.006], [-w, y - 0.009, z - 0.006]]), black);
+    // The bar, and a dark field on both sides of it.
+    const x = 0.02, z = 0.058;
+    g.body([[0.4, 0.066], [0.965, 0.067], [1.005, 0.053], [1.03, 0.024]].map(([y, w]) => [[x + 0.011, y, z - w], [x + 0.011, y, z + w], [x - 0.011, y, z + w], [x - 0.011, y, z - w]]), BRIGHT);
+    for (const s of [-1, 1]) { const flat = (y0, y1, w, hex) => g.body([0.0105, 0.0125].map((d) => [[x + s * d, y0, z - w], [x + s * d, y0, z + w], [x + s * d, y1, z + w], [x + s * d, y1, z - w]]), hex); flat(0.52, 0.72, 0.021, black); flat(0.75, 0.79, 0.021, 0xf27a2c); }
+  },
+  // For bars and grilles: a yellow motor behind a black grip, the disc at its right, its guard on the side of his hand.
+  cutter(g) {
+    const yellow = 0xdb9a26, black = 0x262b2f, y = 0.72, z = 0.02;
+    g.body(stem(6, [[-0.17, 0.026], [-0.155, 0.034], [0.06, 0.0305], [0.115, 0.042]]), black);
+    g.body(block([[0.1, -0.056, 0.056, -0.056, 0.056, 0.022], [0.135, -0.082, 0.082, -0.082, 0.082, 0.03], [0.3, -0.086, 0.086, -0.086, 0.086, 0.03], [0.33, -0.078, 0.078, -0.078, 0.078, 0.028], [0.36, -0.086, 0.086, -0.086, 0.086, 0.03], [0.425, -0.062, 0.062, -0.062, 0.062, 0.024]]), (j) => (j === 2 || j === 3 ? black : yellow));
+    g.body(block([[0.41, -0.05, 0.05, -0.055, 0.055, 0.018], [0.56, -0.054, 0.054, z - 0.062, z + 0.062, 0.02], [0.75, -0.05, 0.056, z - 0.06, z + 0.06, 0.02], [0.79, -0.03, 0.04, z - 0.04, z + 0.04, 0.014]]), IRON);
+    g.body(tube(5, [[0, 0.5, -0.03], [0, 0.505, -0.1], [0, 0.52, -0.2], [0, 0.535, -0.3]], 0.0235, [1, 0, 0]), black);
+    // Steel with a bright rim, a red label, the nut.
+    g.body(lid(1, disc(12, y, z, 0.262), 0.078, 0.084, 1.03).concat(lid(1, disc(12, y, z, 0.27), 0.092, 0.098, 0.97)), (j) => (j < 3 ? KEEN : BRIGHT), { ends: [STEEL, STEEL] });
+    g.body(lid(1, disc(8, y, z, 0.112), 0.096, 0.103, 0.94), RED); g.body(lid(1, disc(6, y, z, 0.034), 0.1, 0.122, 0.86), KEEN);
+    g.body([0, 1, 2, 3, 4, 5].map((i) => { const a = P * (0.56 + (0.88 * i) / 5); return [[0.06, 0.2], [0.06, 0.292], [0.116, 0.292], [0.116, 0.281]].map(([x, r]) => [x, y + r * cos(a), z + r * sin(a)]); }), 0x8f231b);
+  },
 };
+// Around something: a bar through some points that lie in one plane. axis: straight up from that plane.
+const tube = (n, pts, r, axis) => pts.map((p, i) => { const d = sub(pts[min(pts.length - 1, i + 1)], pts[max(0, i - 1)]), l = hypot(...d), s = cross(d, axis).map((v) => v / l); return Array.from({ length: n }, (_, k) => { const a = ((k + 0.5) / n) * 2 * P; return p.map((v, c) => v + (axis[c] * sin(a) + s[c] * cos(a)) * r); }); });
+// A box that stands along y, its corners broken: [height, left, right, top, bottom, how much is cut off].
+const block = (list) => list.map(([y, x0, x1, z0, z1, c = 0.02]) => [[x0 + c, z0], [x1 - c, z0], [x1, z0 + c], [x1, z1 - c], [x1 - c, z1], [x0 + c, z1], [x0, z1 - c], [x0, z0 + c]].map(([x, z]) => [x, y, z]));
+// Something flat on one side of a thing, s: on which one: its outline [z, y], how far out it begins and ends, and how much smaller it is there.
+const lid = (s, line, x0, x1, k = 0.88) => { const m = [0, 1].map((c) => line.reduce((a, p) => a + p[c], 0) / line.length); return [[x0, 1], [x1, k]].map(([x, q]) => line.map(([z, y]) => [s * x, m[1] + (y - m[1]) * q, m[0] + (z - m[0]) * q])); };
+const disc = (n, y, z, r) => Array.from({ length: n }, (_, i) => [z + r * sin(((i + 0.5) / n) * 2 * P), y + r * cos(((i + 0.5) / n) * 2 * P)]);
 // The head of a pick: a square bar on its edge that gets thinner to both points. half: where its rows are, on one side.
 function sickle(g, half, { y, drop, h, w, hex, low, keen }) {
   const far = half.at(-1), z = [...half.slice().reverse().map((v) => -v), ...half], n = z.length;
   g.body(z.map((v) => { const k = 1 - 0.93 * (abs(v) / far) ** 1.7, m = y - drop * v * v, up = max(0.003, h * k), side = max(0.003, w * (0.35 + 0.65 * k) * (abs(v) === far ? 0.2 : 1)); return [[0, m + up, v], [side, m, v], [0, m - up, v], [-side, m, v]]; }), (j, i) => (j === 0 || j === n - 2 ? keen : i === 0 || i === 3 ? hex : low));
 }
 // The iron around the end of a handle, its corners broken, with a stud on both sides if it has a colour of its own.
-function collar(g, from, to, w, d, hex, stud) {
+function collar(g, from, to, w, d, hex, stud, of = g) {
   const c = min(w, d) * 0.45, at = (y, k) => [[w, d - c], [w, c - d], [w - c, -d], [c - w, -d], [-w, c - d], [-w, d - c], [c - w, d], [w - c, d]].map(([x, z]) => [x * k, y, z * k]);
   g.body([at(from, 0.86), at(from + 0.014, 1), at(to - 0.014, 1), at(to, 0.86)], hex);
-  if (stud) for (const s of [-1, 1]) g.body([0.98, 1.2].map((k, i) => [0, 1, 2, 3, 4, 5].map((j) => [s * w * k, (from + to) / 2 + (i ? 0.018 : 0.027) * sin(j * 1.047), (i ? 0.018 : 0.027) * cos(j * 1.047)])), stud);
+  if (stud) for (const s of [-1, 1]) of.body([0.98, 1.2].map((k, i) => [0, 1, 2, 3, 4, 5].map((j) => [s * w * k, (from + to) / 2 + (i ? 0.018 : 0.027) * sin(j * 1.047), (i ? 0.018 : 0.027) * cos(j * 1.047)])), stud);
 }
 export const isTool = (k) => Object.hasOwn(TOOLS, k);
 
 // ---------- in his hand ----------
-// Wood and iron share one stuff: half as shiny as metal is, or a facet would be a mirror, and one thing is one mesh.
+// Wood and iron share one stuff: half as shiny as metal is, or a facet would be a mirror, and one thing is one mesh. Only titanium is another
+// one, it shines a little by itself.
 let stuff = null;
 // As item() gives them: mesh(where) hangs a new one there.
 export const tool = (k) => ({
   mesh(at) {
-    const c = new Cage(), g = new T.BufferGeometry(), root = new T.Group();
-    TOOLS[k](c);
-    for (const [name, list] of [["position", c.at], ["normal", c.to], ["color", c.tint]]) g.setAttribute(name, new T.Float32BufferAttribute(list, 3));
-    g.setIndex(c.tri);
-    const m = new T.Mesh(g, (stuff ??= new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.12 })));
-    m.castShadow = m.receiveShadow = true;
-    root.add(m);
+    const all = [new Cage(), new Cage()], root = new T.Group();
+    TOOLS[k](...all);
+    all.forEach((c, i) => {
+      if (!c.tri.length) return;
+      const g = new T.BufferGeometry();
+      for (const [name, list] of [["position", c.at], ["normal", c.to], ["color", c.tint]]) g.setAttribute(name, new T.Float32BufferAttribute(list, 3));
+      g.setIndex(c.tri);
+      const m = new T.Mesh(g, i ? metal() : (stuff ??= new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.12 })));
+      m.castShadow = m.receiveShadow = true;
+      root.add(m);
+    });
+    if (k === "chainsaw") root.add(running());
     at?.add(root);
     return root;
   },
