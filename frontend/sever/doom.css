@@ -4,8 +4,7 @@
 @keyframes doomed { from { opacity: 0; } }
 .running #overlay.doom { display: flex; }
 /* What was on the glass goes with him. */
-#hud, #run > *:not(.haze) { transition: opacity 0.3s; }
-.dead #hud, .dead #toast, .dead .brought, #run.dead > *:not(.haze) { opacity: 0; }
+.dead #hud, .dead #toast, .dead .brought, #run.dead > *:not(.haze) { opacity: 0; transition: opacity 0.3s; }
 /* The card comes when he lies there. Until then no finger finds it that was still busy with something else. */
 .doom .window { position: relative; height: auto; max-height: 100%; }
 .doom .dialog { width: min(100%, 460px); padding: 1em 1.4em 1.1em; gap: 0.5em; text-align: left; background: #150e0dee; border: 1px solid #ff8a7033; border-top: 2px solid #c8402c; animation: verdict 0.35s 1.05s ease-out both; }

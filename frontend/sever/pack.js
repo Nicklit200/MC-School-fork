@@ -226,9 +226,12 @@ export function createPack({ g, s, root, art, btn, facts, tracked, render, trip 
   }
   // What he sits on and how much its box holds: he has chosen it in the yard, by getting on.
   const seat = ({ on }) => (on ? '<span class="seat">' + glyph(on === "grom" ? "car" : on) + "<b>" + boxOf(s, on) + "</b>" + glyph("pack") + "</span>" : "");
-  // How far the road is cleared that he has before him, and as long as it is not free what clears it.
-  // up: what he has to sit on first.
-  const road = ({ road, on }, up) => { const n = road ? cleared(s, road) : 100; return strip(n) + (n < 100 ? '<p class="how">' + how({ on: on || (up !== "feet" && up) || "", gun: !!s.gear.gun, spare: !!best(s, "gun"), ram: !!s.grom?.kit?.ram, first: !s.count?.["once:gate"] }) + "</p>" : ""); };
+  // How far the road before him is cleared, and as long as it is not free what clears it. up: what he has to sit on first.
+  function clearing({ road, on }, up) {
+    const n = road ? cleared(s, road) : 100;
+    if (n >= 100) return strip(n);
+    return strip(n) + '<p class="how">' + how({ on: on || (up !== "feet" && up) || "", gun: !!s.gear.gun, spare: !!best(s, "gun"), ram: !!s.grom?.kit?.ram, first: !s.count?.["once:gate"] }) + "</p>";
+  }
   function self() {
     const way = trip(), { to, fog } = way, up = g.stand?.(way.goal), lack = lacks(s, fog, way.engine, way.goal || to), hurt = s.hp < maxHp(s), cure = hurt && remedy(), free = slotCount(s), bag = s.bag.slice(0, free), full = bag.filter(Boolean).length, more = PLACES.some((p) => offer(s, p));
     const few = (o) => '<span class="' + (low(o) ? "few" : "") + '">' + (powered(o.k) ? cuts : shots)(o.w) + "</span>";
@@ -241,7 +244,7 @@ export function createPack({ g, s, root, art, btn, facts, tracked, render, trip 
     if (order.length !== free) order = [...bag.keys()].sort((a, b) => !bag[a] - !bag[b]);
     const cells = s.zone ? "" : '<div class="load"><p class="sum">' + glyph("pack") + "<b>" + (free - full) + "</b>место</p><div class=\"cells\">" + order.map((i) => slot("bag:" + i, bag[i])).join("") + "</div></div>";
     return '<section class="self' + (s.zone ? " outside" : "") + '" data-drop="' + (s.zone ? "gear" : "bag") + '"><div class="hands">' + big + '</div><div class="worn"><p class="sum">' + glyph("shield") + "<b>" + guard(s) + "%</b>защита</p>" + body + "</div>" + cells +
-      '<div class="leave"><h1>' + ((to === way.goal && way.wood) || ZONES[to].name) + '<small class="risk' + way.risk + '">' + way.word + "</small></h1>" + (up ? '<p class="walk">' + lineOf(s, way.goal) : "<p>" + way.how + (way.more ? "<span>" + way.more + "</span>" : "") + (way.far && ", " + way.far) + seat(way)) + (buffed(s) ? '<u>' + glyph(BUFFS[s.buff.k].icon) + lasts(s) + "</u>" : "") + "</p>" + road(way, up) + '<p class="lack' + (lack ? "" : " ok") + '">' + (lack ? ALAS : glyph("check")) + (lack || "Всё нужное с вами") + "</p><footer>" + btn("tomap", glyph("map"), "square") +
+      '<div class="leave"><h1>' + ((to === way.goal && way.wood) || ZONES[to].name) + '<small class="risk' + way.risk + '">' + way.word + "</small></h1>" + (up ? '<p class="walk">' + lineOf(s, way.goal) : "<p>" + way.how + (way.more ? "<span>" + way.more + "</span>" : "") + (way.far && ", " + way.far) + seat(way)) + (buffed(s) ? '<u>' + glyph(BUFFS[s.buff.k].icon) + lasts(s) + "</u>" : "") + "</p>" + clearing(way, up) + '<p class="lack' + (lack ? "" : " ok") + '">' + (lack ? ALAS : glyph("check")) + (lack || "Всё нужное с вами") + "</p><footer>" + btn("tomap", glyph("map"), "square") +
       (hurt ? '<button data-op="kit:heal" class="square health' + (s.hp < maxHp(s) / 2 ? " low" : "") + '" aria-label="Здоровье ' + Math.ceil(s.hp) + " из " + maxHp(s) + (cure ? ". Подлечиться" : "") + '"' + (cure ? "" : " disabled") + ">" + glyph("heart") + "<b>" + Math.ceil(s.hp) + "</b>" + (cure ? "<i>" + glyph("plus") + "</i>" : "") + "</button>" : "") +
       (more ? btn("kit:best", "Взять лучшее", "teal") : "") + btn("depart", up ? LEAD[up] : way.go, "gold wide") + "</footer></div></section>";
   }
