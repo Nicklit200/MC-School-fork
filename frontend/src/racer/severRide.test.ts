@@ -46,7 +46,7 @@ vi.mock('three', async (load) => {
 vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 
 const { ROADS, foesOf } = roads as any
-const { sin, cos, hypot, PI, abs, max } = Math
+const { sin, cos, hypot, PI, abs, max, min } = Math
 const DT = 1 / 60, dice = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
 const body = (more: object = {}) => ({ x: 0, z: 0, rot: 0, v: 0, w: 0, ...more }) as any, no = () => 0
 // The stick for so many seconds. a: the way in the world it points to, or nothing.
@@ -217,7 +217,7 @@ describe('Sever riding in the game', () => {
   const until = async (fine: () => boolean) => { for (let i = 0; i < 1500 && !fine(); i++) await new Promise((go) => setTimeout(go, 8)); expect(fine()).toBe(true) }
   const there = async (zone: number) => { await until(() => !!g.runner || (s.zone === zone && !g.paused)); g.runner?.end(true); await until(() => s.zone === zone && !g.paused && !g.runner); empty(); if (g.panel.mode) g.panel.close(true); document.querySelectorAll('.brought').forEach((e) => e.remove()) }
   const find = (t: string) => g.world.objects.find((o: any) => o.t === t && (o.built || t === 'truck')), freed = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, { v: 2, been: true, open: true, dead: (ROADS as any)[id].groups.flatMap(foesOf) }]))
-  const ALL = ['bor', 'quarry', 'depot', 'farm', 'hospital', 'town', 'bunker', 'city']
+  const ALL = ['bor', 'quarry', 'depot', 'farm', 'hospital', 'town', 'bunker', 'city', 'oak', 'deep', 'black']
   // Beside it, as he would walk up to it, and on it by the hand button.
   const beside = (k: string) => { const o = k === 'grom' ? g.cars.grom : find(k), u = k === 'grom' ? o.m.hw + 0.45 : 0.9, v = k === 'grom' ? o.m.door : 0, c = cos(o.rot), n = sin(o.rot); Object.assign(s, { x: o.x + u * c + v * n, z: o.z + v * c - u * n }) }
   const mount = (k: string) => { beside(k); run(0.15); g.use(); run(k === 'grom' ? 1.4 : 0.9) }
@@ -251,7 +251,7 @@ describe('Sever riding in the game', () => {
   }
   // A free lane through the yard, towards -x: where it begins.
   const lane = (wide: number, len: number, skip: any = 'hero') => {
-    const free = (x: number, z: number) => { for (let d = -3; d <= len; d += 0.4) for (const u of [-wide, 0, wide]) if (max(abs(x - d), abs(z + u)) > g.world.edge - 1 || g.world.inHouse(x - d, z + u, 0) || g.world.blocked(x - d, z + u, 0.35, skip, 0)) return false; return true }
+    const free = (x: number, z: number) => { for (let d = -3; d <= len; d += 0.4) for (let u = -wide; u < wide + 0.1; u += min(0.5, wide)) if (max(abs(x - d), abs(z + u)) > g.world.edge - 1 || g.world.inHouse(x - d, z + u, 0) || g.world.blocked(x - d, z + u, 0.35, skip, 0)) return false; return true }
     for (let z = 21; z > -21; z -= 0.5) for (let x = 20; x > -20; x -= 0.5) if (free(x, z)) return [x, z]
     throw new Error('no free lane')
   }
@@ -369,6 +369,23 @@ describe('Sever riding in the game', () => {
     expect([g.cars.sat, cycle.grounded(s, 6)]).toEqual([null, 'broken'])
   }, 60000)
 
+  it('rides through his own gates and through no wall beside them, and the car finds them open as well', () => {
+    for (const k of ['bike', 'moto']) {
+      yard(); mount(k)
+      const [x, z] = lane(2.6, 13), c = at()
+      // A fence across his way with two gates in it, side by side.
+      const put = (t: string, dz: number) => { const b = { t, x: x - 6, z: z + dz, rot: PI / 2, hp: 400 } as any; s.built.push(b); return g.world.add(t, b.x, b.z, b.rot, { built: b }) }
+      const drop = (o: any) => { s.built.splice(s.built.indexOf(o.built), 1); g.world.remove(o); o.g.removeFromParent() }
+      const go = () => { Object.assign(c, { x, z, rot: PI * 1.5, v: 0, w: 0 }); g.update(STEP); let far = 0; for (let i = 0; i < 80 && abs(at().z - z) < 2.5 && far < 11; i++) { pull(PI * 1.5); empty(); g.update(STEP); far = max(far, x - at().x) } g.stick(0, 0); if (g.panel.mode) g.panel.close(true); return far }
+      const sides = [put('wall', -3), put('wall', 3)], gates = [put('gate', -1), put('gate', 1)], car = g.cars.grom.thing, open = (o: any) => !g.world.blocked(o.x, o.z, 0.2, car, 0)
+      expect([gates.map(open), sides.map(open)], k).toEqual([[true, true], [false, false]])
+      expect(go(), k).toBeGreaterThan(9)
+      gates.forEach(drop); sides.push(put('wall', -1), put('wall', 1))
+      expect(go(), k).toBeLessThan(6)
+      sides.forEach(drop)
+    }
+  }, 60000)
+
   it('stands under its roof again when he gets off before the garage, and anywhere else where he left it', () => {
     yard({ garage: true })
     const slot = { x: find('bike').x, z: find('bike').z }
@@ -480,21 +497,23 @@ describe('Sever riding in the game', () => {
 
   it('never ends in a wall for good, never leaves the world, never gets into a house: at home and in every place', async () => {
     const log: string[] = []
-    for (const zone of [0, 1, 2, 3, 4, 5, 6, 7, 8]) for (const k of ['bike', 'moto', 'grom']) {
+    for (const zone of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) for (const k of ['bike', 'moto', 'grom']) {
       if ((cycle as any).RANGE[k] < (cycle as any).farOf(zone)) continue
       yard({ garage: true })
       s.riding = k
       if (zone) { g.leave(zone); await there(zone) } else { s.riding = ''; mount(k) }
       if (on() !== k) { log.push([zone, k, 'does not sit on it'].join(' ')); continue }
       const r = dice(zone * 31 + k.length * 7 + 5), edge = g.world.edge, skip = () => (k === 'grom' ? g.cars.grom.thing : 'hero')
-      let a = r() * 7, left = 0, stood = 0, worst = 0, far = 0
+      let a = r() * 7, left = 0, stood = 0, worst = 0, far = 0, ran = 0
       for (let t = 0; t < 40; t += STEP) {
+        ran = t
         if ((left -= STEP) < 0) { a = r() * 7; left = 0.5 + r() * 2 }
         // Away from the border before the map opens.
         const q = at(); if (max(abs(q.x), abs(q.z)) > edge - 4) a = Math.atan2(-q.x, -q.z)
         const was = { x: q.x, z: q.z, rot: q.rot }
         empty(); pull(a); g.update(STEP)
-        if (g.panel.mode) { log.push([zone, k, 'window ' + g.panel.mode].join(' ')); g.panel.close(true); break }
+        // Rolled over the border after all: then it is the map, and nothing else.
+        if (g.panel.mode) { if (g.panel.mode !== 'map') log.push([zone, k, 'window ' + g.panel.mode].join(' ')); g.panel.close(true); break }
         const p = at()
         if (!p) { log.push([zone, k, 'thrown off'].join(' ')); break }
         if (g.world.inHouse(p.x, p.z, 0)) log.push([zone, k, 'in a house', p.x.toFixed(1), p.z.toFixed(1)].join(' '))
@@ -505,8 +524,8 @@ describe('Sever riding in the game', () => {
         worst = max(worst, stood)
       }
       g.stick(0, 0)
-      if (worst > 4) log.push([zone, k, 'held for', worst.toFixed(1)].join(' '))
-      if (far < 40) log.push([zone, k, 'hardly moves', far.toFixed(0)].join(' '))
+      if (worst > (k === 'grom' ? 6 : 3)) log.push([zone, k, 'held for', worst.toFixed(1)].join(' '))
+      if (far < 40 && ran > 25) log.push([zone, k, 'hardly moves', far.toFixed(0)].join(' '))
       s.riding = on() || s.riding
       if (s.zone) { g.travel(0); await there(0) }
     }

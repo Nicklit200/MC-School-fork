@@ -343,7 +343,8 @@ describe('Sever table in the game', () => {
       Object.assign(window, { innerWidth: w, innerHeight: h })
       s.table = undefined
       expect(g.table.open(k), k).toBe(true)
-      run(0.1)
+      // Until the last of them lies on the cloth.
+      run(1)
       t().scene.updateMatrixWorld(true)
       const what = (id: string) => k + ' ' + id + ' ' + w + 'x' + h, f = t().f, [cx, cy] = t().mid as At, W = w / f / 2, H = h / f / 2
       const shape = (q: any) => { const pts: number[] = []; q.g.traverseVisible((m: any) => { if (!m.isMesh) return; const a = m.geometry.attributes.position, v = q.g.position.clone(); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); pts.push(...t().point(v)) } }); return mask(pts, 3) }

@@ -266,7 +266,8 @@ describe('Sever trading city: the Storekeeper', () => {
     alone()
     Object.assign(s, { x: o.x ?? 0, z: o.z ?? -11.2, l: 0 })
     const f = g.spawn('storekeeper', o.fx ?? 4.6, o.fz ?? o.z ?? -11.2, { l: 0, id: 'b' + s.trips, alert: true })
-    Object.assign(f, { dir: Math.atan2(s.x - f.x, s.z - f.z), rest: 9 }); f.face = f.dir
+    // He has stood there for the first look already.
+    Object.assign(f, { dir: Math.atan2(s.x - f.x, s.z - f.z), rest: 9, met8: 9 }); f.face = f.dir
     step()
     return f
   }
@@ -380,11 +381,11 @@ describe('Sever trading city: how he gets there', () => {
     // Over the green border the map opens, and home is one tap away.
     s.roads = Object.fromEntries(Object.values(ROADS).filter((r: any) => r.groups.length).map((r: any) => [r.id, { v: 2, of: whole(r).length, been: true, open: true, dead: whole(r) }]))
     Object.assign(s, { x: g.world.start[0], z: g.world.edge + 1 })
+    // Nothing of his stands out there that he would have to sit on first.
+    s.cycle.out = false
     g.panel.open('map', { place: 0 })
     const go = document.querySelector('[data-op=go]') as HTMLButtonElement
     expect(go).toBeTruthy()
-    // He sits in what he has come in.
-    s.riding = 'grom'
     go.click()
     await until(() => s.zone === 0 && !g.paused, 9000)
     // And if he does not get out alive, everything that he has switched on stays on.

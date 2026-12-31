@@ -573,10 +573,11 @@ export function createTable(g) {
     const centre = V(), upTo = V(), veil = new T.Mesh(new T.PlaneGeometry(6, 4).rotateX(-P / 2), keepJunk(new T.MeshBasicMaterial({ color: 0x0c0906, transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false })));
     let aura = null;
     function rise() {
-      const at0 = gun.position.clone().add(middle.clone().applyQuaternion(lie0)), far = cam.position.length(), long = (whole.max.y - whole.min.y) * S, broad = k === "crossbow" ? whole.max.x - whole.min.x : whole.max.z - whole.min.z, grow = max(1.03, min(1.32, 590 / long, 200 / (broad * S))), high = far * (1 - 1 / grow) + 0.03;
-      upTo.copy(ground(px(0), py(-56), high));
+      const at0 = gun.position.clone().add(middle.clone().applyQuaternion(lie0)), far = cam.position.length(), long = (whole.max.y - whole.min.y) * S, broad = k === "crossbow" ? whole.max.x - whole.min.x : whole.max.z - whole.min.z, grow = max(1.03, min(1.32, 590 / long, 200 / (broad * S))), rolls = k !== "crossbow", dusk = 46 / S, high = max(far * (1 - 1 / grow) + 0.03, rolls ? dusk + 0.02 + max(...corners(whole).map((p) => hypot(p.x - middle.x, p.z - middle.z))) : 0.2);
+      upTo.copy(ground(px(0), py(rolls ? -56 : -50), high));
       for (const m of lines.children) m.visible = false;
-      veil.position.y = max(height(), 0.12) + 0.012;
+      // The table around it gets dark, but nothing of the weapon dips into that when it turns.
+      veil.position.y = dusk;
       veil.renderOrder = 7;
       scene.add(veil);
       gun.traverse((m) => { if (m.isMesh) m.castShadow = true; });
@@ -588,7 +589,9 @@ export function createTable(g) {
       scene.add(aura);
       g.play("desk-rise");
       shown = { t: 0, a: 0, p: at0 };
-      move(1.55, (u) => { const w = soft(min(1, u * 1.45)); shown.p = at0.clone().lerp(upTo, w); shown.a = 2 * P * soft(span(u, 0.12, 1)); veil.material.opacity = 0.62 * w; aura.material.opacity = 0.5 * w; }, () => { shown.a = 0; g.play("desk-done"); buzz(20); fly(upTo.x, upTo.y, upTo.z, 22, 420 / S, 0xffe0a0, 13); card(); });
+      move(1.55, (u) => { const w = soft(min(1, u * 1.45)); shown.p = at0.clone().lerp(upTo, w); const turn = soft(span(u, 0.12, 1));
+        // Once around. The bow is too wide for that: it is shown from one side and from the other.
+        shown.a = rolls ? 2 * P * turn : 0.5 * sin(turn * 2 * P); veil.material.opacity = 0.62 * span(w, 0.3, 1); aura.material.opacity = 0.5 * w; }, () => { shown.a = 0; g.play("desk-done"); buzz(20); fly(upTo.x, upTo.y, upTo.z, 22, 420 / S, 0xffe0a0, 13); card(); });
     }
     function card() {
       const it = ITEMS[k], t = twice(s, k), master = lives(s, "gunsmith") ? FOLK.gunsmith.name : "Оружейник", w = $(".prize"), more = room(k), now = learned(s, k);
@@ -673,6 +676,14 @@ export function createTable(g) {
         // As soon as it is near enough it goes by itself, or it knocks.
         if (held.t > 0.12 && mine && d < 30) { drop(); seat(q); }
         else if (held.t > 0.2 && !mine && d < 24) { drop(); refuse(q); }
+      }
+      // At the beginning they are laid out one after the other.
+      for (const q of parts) if (q.fall !== undefined) {
+        q.fall += dt;
+        if (q.in || q.job || held?.q === q || q.fall > 0.36) { if (!q.in && !q.job && held?.q !== q) q.g.position.y = q.rest.p.y; delete q.fall; continue; }
+        const u = span(q.fall, 0, 0.2);
+        q.g.position.y = q.rest.p.y + ((1 - hard(u)) * 40 + (u < 1 ? 0 : 4 * sin(span(q.fall, 0.2, 0.36) * P))) / S;
+        if (u === 1 && !q.fell) { q.fell = true; if (q.i % 2 === 0) g.play("desk-lay", 0.55); }
       }
       for (const m of moves.splice(0)) { m.t += dt; const u = min(1, m.t / m.sec); m.fn(u); if (over) return; if (u < 1) moves.push(m); else m.then?.(); if (over) return; }
       // The weapon swings back to where it lay.
@@ -778,6 +789,7 @@ export function createTable(g) {
       for (let i = 0; i < 3; i++) { const o = new T.Sprite(keepJunk(new T.SpriteMaterial({ map: light.steam, depthWrite: false, fog: false, opacity: 0 }))); steam.push(o); scene.add(o); }
     }
     for (let i = 0; i < 26; i++) { const o = new T.Sprite(keepJunk(new T.SpriteMaterial({ map: light.spark, blending: T.AdditiveBlending, depthWrite: false, fog: false }))); o.visible = false; o.renderOrder = 9; motes.push({ o, life: 0 }); scene.add(o); }
+    parts.filter((q) => !q.in).forEach((q, i) => { q.fall = -0.06 - i * 0.045; });
     document.body.classList.add("tabled");
     document.body.append(el);
     gun.updateMatrixWorld(true);
@@ -788,7 +800,7 @@ export function createTable(g) {
       if (!known(s, k) && !n) line("Соберите по порядку", 2.2);
       if (first) wait(0.55, () => { if (phase === "build" && !held) shine(of(next(k, n)), 2.6); });
     }
-    g.play("desk-lay");
+    g.play("desk-take");
     return {
       k, parts, scene, cam, gun, hinge, SET: set, took: performance.now() - start, frame(dt) { step(min(dt, 0.1)); if (!over) paint(); }, step, paint, shut, at, outline, zone, point, look, el,
       get n() { return n; }, get bad() { return bad; }, get phase() { return phase; }, get f() { return f; }, get mid() { return [cx, cy]; }, get table() { return table; }, get read() { return read; }, get told() { return told > 0 ? bar.textContent : ""; }, get held() { return held?.q.id || null; }, get given() { return given; },

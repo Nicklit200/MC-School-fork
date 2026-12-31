@@ -12,7 +12,7 @@ import * as stock from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
 import { line } from '../../sever/people.js'
 // @ts-ignore: plain JS game module
-import { ITEMS } from '../../sever/data.js'
+import { FROM, ITEMS } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { BEAM, CAR, MOTO, ROADS, RUN, canShoot, feelOf, finishRun, leg, startRun, stepRun } from '../../sever/roads.js'
 // @ts-ignore: plain JS game module
@@ -305,7 +305,7 @@ describe('the ride in the car', () => {
     }
     // The last road on the way there is the one he sees, from the end he comes from.
     const free = { roads: Object.fromEntries(Object.values(ROADS as any).filter((r: any) => r.groups.length).map((r: any) => [r.id, { dead: r.groups.flatMap((g: any) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1))) }])) }
-    expect([leg(free, 0, 5), leg(free, 5, 0), leg(free, 0, 3), leg(free, 4, 4)].map((l: any) => l && [l.road.id, l.back])).toEqual([['town', false], ['hospital', true], ['depot', false], null])
+    expect([leg(free, 0, 5), leg(free, 5, 0), leg(free, 0, 3), leg(free, 4, 4)].map((l: any) => l && [l.road.id, l.back])).toEqual([['town', false], ['town', true], ['depot', false], null])
   })
 })
 
@@ -344,7 +344,7 @@ describe('«Гром» in the game', () => {
     expect([g.nearest()?.what, plain(g.nearest()?.label)]).toEqual(['fix', 'Чего не хватает «Грому»'])
     g.use()
     // With nothing at home it is the window that helps: six parts, and where the first one lies.
-    expect([g.panel.mode, text('.plan h2'), text('.plan small'), text('.plan .where'), op('grom:fit:bigwheel').disabled]).toEqual(['craft', '«Гром»', '0 из 6 деталей на месте', 'Широкое колесо: Ржавый карьер, у старого пикапа', true])
+    expect([g.panel.mode, text('.plan h2'), text('.plan small'), text('.plan .where'), op('grom:fit:bigwheel').disabled]).toEqual(['craft', '«Гром»', '0 из 6 деталей на месте', 'Широкое колесо: ' + FROM.bigwheel, true])
     op('grom:see:v8').click()
     expect(text('.plan .where')).toMatch(/^Двигатель «Грома»: /)
     g.panel.close(true)
@@ -426,27 +426,27 @@ describe('«Гром» in the game', () => {
     go.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }))
     expect([g.panel.mode, text('.panel h1') || text('#overlay h1')]).toEqual(['map', 'Грузовое депо'])
     g.panel.close(true)
-    g.cars.leave(); run(1)
+    g.cars.out(); run(1.2)
+    expect(s.riding).toBe('')
   })
 
-  it('stands in the window before the outing when he sits in it, and the map tells what each vehicle can do', () => {
+  it('stands in the window before the outing when he sits in it, and the map says what he goes on', () => {
     s.chest[20] = { k: 'fuel', n: 1 }
-    g.panel.open('map', { place: 4 })
-    const fleet = () => [...document.querySelectorAll('.fleet li')].map((e) => [e.getAttribute('aria-label'), e.className])
-    // Over a free road all of them go without petrol.
-    expect(fleet()).toEqual([['Велосипед, мест: 15, не доедет', 'off'], ['Мотоцикл, мест: 30, без бензина', ''], ['«Гром», мест: 75, без бензина', '']])
-    // Through the fog it takes some.
     s.roads.farm.dead.pop()
-    g.panel.refresh()
-    expect(fleet()).toEqual([['Велосипед, мест: 15, не доедет', 'off'], ['Мотоцикл, мест: 30, бензин: 1', ''], ['«Гром», мест: 75, пустой бак', 'dry']])
+    g.panel.open('map', { place: 4 })
+    // On his feet: the card says what he has to sit on, and its button leads him there. There is nothing to choose any more.
+    expect([document.querySelector('.fleet'), plain(text('.trail.sit')), op('go')]).toEqual([null, expect.stringMatching(/Сядьте/), null])
     s.riding = 'grom'
-    g.panel.refresh()
-    expect(fleet()[2]).toEqual(['«Гром», мест: 75, пустой бак', 'dry on'])
     s.chest[20].n = 5
     g.panel.refresh()
+    expect(plain(text('.trail'))).toMatch(/на «Громе», около \d+ с/)
     op('go').click()
     expect([text('.leave .seat b'), document.querySelector('.steeds'), text('.leave p')]).toEqual(['75', null, expect.stringMatching(/^На «Громе» через туман/)])
+    // On his feet the same window leads him to it instead.
     s.riding = ''
+    s.cycle.pick = 'grom'
+    g.panel.refresh()
+    expect([text('.leave .walk'), text('.leave .gold')]).toEqual(['Пешком не дойти. Сядьте в «Гром»', 'К «Грому»'])
     g.panel.close(true)
   })
 

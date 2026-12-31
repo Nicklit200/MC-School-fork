@@ -40,6 +40,8 @@ vi.mock('three', async (load) => {
   }
   return { ...real, WebGLRenderer, TextureLoader }
 })
+// The wood is drawn with pictures from a file, and nobody loads them here.
+vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 
 const DT = 1 / 20, ALL = Object.keys(FOLK), HOMES: Record<string, [number, number]> = { carpenter: [-12, 8], smelter: [-13, 2], gunsmith: [-15, 14], mechanic: [-9, -14], farmer: [-15, -8] }
 const OLD = [{ t: 'bench', x: -3, z: 5 }, { t: 'saw', x: -6, z: 5 }, { t: 'furnace', x: -8.5, z: 1.5, grade: 1 }, { t: 'gunbench', x: -3, z: 8.5, grade: 1 }, { t: 'box', x: -4, z: -4 }, { t: 'wardrobe', x: -6, z: -4 }]

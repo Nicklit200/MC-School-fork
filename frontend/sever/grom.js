@@ -1,7 +1,7 @@
 // «Гром»: what it takes until the old car runs again, what can be hung on it, what it has gone through and what it carries.
 // Rules and words without a screen, so that tests can cover them. How it looks: car.js, its window: gromview.js, the work in
 // its room: fitting.js, the ride: roads.js and dash.js.
-import { ITEMS } from "./data.js";
+import { FROM, ITEMS } from "./data.js";
 import { count, levelOf, missing, take } from "./inventory.js";
 import { lives } from "./people.js";
 import { hallOf, homed } from "./carbay.js";
@@ -54,10 +54,9 @@ export function barred(s) {
 export function fitNo(s, k) {
   if (isOn(s, k)) return "Уже стоит";
   if (away(s)) return away(s);
-  if (have(s, k) < NEED[k]) return ITEMS[k].name + ": " + WHERE[k];
+  if (have(s, k) < NEED[k]) return ITEMS[k].name + ": " + FROM[k];
   return barred(s) || (k === "v8" && !drawn(s, 1) ? "Нужна схема, часть 1 из 3. " + PLANS[1][1] : "");
 }
-export const WHERE = { bigwheel: "Ржавый карьер, у старого пикапа", v8: "Грузовое депо, на поддоне", radiator: "Тихая ферма, у сломанного пикапа", gearbox: "Пустой городок, автосервис", pump: "Старая больница, гараж скорой", battery: "багажники, гаражи, автосервис" };
 export function fit(s, k) {
   if (fitNo(s, k)) return false;
   pull(s, k, NEED[k]);
@@ -92,7 +91,7 @@ export function shape(s) {
     bay: { v8: !!on.v8, radiator: !!on.radiator, battery: !!on.battery }, lit: fresh,
     kit: { ram: !!kit.ram, plates: !!kit.plates, spikes: !!kit.spikes, rack: !!kit.rack, lamps: !!kit.rack, pipes: !!kit.turbo },
     // Scratched to the bare metal, the more the less is left of it.
-    ...(hp < HP ? { rust: hp > 75 ? 0.08 : hp > 40 ? 0.2 : hp > 0 ? 0.34 : 0.5, ...Object.fromEntries(SCARS.filter(([at]) => hp <= at).map(([, k]) => [k, true])), ...(hp ? {} : { door: 0.2, lit: false }) } : {}),
+    ...(hp < HP ? { rust: hp > 75 ? 0.1 : hp > 40 ? 0.3 : hp > 0 ? 0.52 : 0.85, ...Object.fromEntries(SCARS.filter(([at]) => hp <= at).map(([, k]) => [k, true])), ...(hp ? {} : { door: 0.2, lit: false }) } : {}),
   };
 }
 

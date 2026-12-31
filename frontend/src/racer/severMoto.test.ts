@@ -512,6 +512,7 @@ describe('Sever motorcycle in the game', () => {
     expect([of(s.chest, 'plastic'), s.built[1].store.some(Boolean), s.cycle.out, s.cycle.tank, of(s.chest, 'fuel')]).toEqual([11, false, false, 0, 2])
     // Through the fog: one canister goes into the tank, it is used up when he is home again.
     const q = JSON.parse(JSON.stringify(s))
+    q.riding = 'moto'
     cycle.mount(q, 3, true)
     expect([q.cycle.out, q.cycle.tank, of(q.chest, 'fuel')]).toEqual(['moto', 1, 1])
     cycle.depart(q, 3)

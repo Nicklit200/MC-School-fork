@@ -9,7 +9,7 @@ import { lockOf } from "./roads.js";
 // In the order in which the places open one after the other. bar: it lies behind a gate that takes the crowbar.
 // take: what the hand says, busy: while he is at it, spy: what he says when he sees it for the first time on a trip.
 export const LIE = {
-  frame: { zone: 9, take: "Забрать раму мотоцикла", busy: "Снимаю раму с подпорок", spy: "Мотоцикл в дереве. Рама уцелела." },
+  frame: { zone: 9, take: "Забрать раму мотоцикла", busy: "Вытаскиваю раму", spy: "Рама от мотоцикла. И ровная!" },
   gastank: { zone: 3, take: "Снять бензобак", busy: "Откручиваю бензобак", spy: "Мотоцикл всмятку, а бак целый." },
   tyre: { zone: 9, take: "Забрать мотоколёса", busy: "Собираю колёса", spy: "Колёса от мотоцикла. Резина живая." },
   block: { zone: 10, take: "Снять двигатель", busy: "Снимаю двигатель", spy: "Мотор с лебёдки. Для мотоцикла в самый раз." },

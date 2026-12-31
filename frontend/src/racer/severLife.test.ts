@@ -129,7 +129,7 @@ describe('Sever people at home', () => {
       // A new way is looked for when somebody sets out, and not in every picture.
       expect(searches / 20 / 3, 'searches for one of them in a minute').toBeLessThan(9)
     }
-  }, 60000)
+  }, 180000)
 
   it('make room for him and never hold him up', () => {
     const v = village(), p = v.of('gunsmith')

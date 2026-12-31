@@ -41,6 +41,8 @@ vi.mock('three', async (load) => {
   }
   return { ...real, WebGLRenderer, TextureLoader }
 })
+// The woods are drawn with pictures from a file, and nobody loads them here.
+vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 
 const DT = 1 / 20, HOMES: Record<string, [number, number]> = { carpenter: [-12, 8], smelter: [-13, 2], gunsmith: [-6, 14], mechanic: [4, 15], farmer: [-8, -8] }, ALL = Object.keys(FOLK)
 const POT = { t: 'pot', x: 0.5, z: 7, rot: 0 }

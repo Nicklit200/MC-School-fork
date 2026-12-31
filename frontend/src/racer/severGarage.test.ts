@@ -401,6 +401,8 @@ describe('Sever garage in the game', () => {
     op('recipe:fuel').click()
     const had = inv.count(s, 'fuel')
     op('make').click()
+    // It takes its time, and he stands beside it.
+    run(17)
     expect([inv.count(s, 'fuel') - had, inv.count(s, 'corn')]).toEqual([1, 94])
     // And the page of the airfield has all its ticks.
     g.panel.close(true)

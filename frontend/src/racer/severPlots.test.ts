@@ -39,6 +39,8 @@ vi.mock('three', async (load) => {
   }
   return { ...real, WebGLRenderer, TextureLoader }
 })
+// The woods are drawn with pictures from a file, and nobody loads them here.
+vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 
 const DT = 1 / 20, { RIPE, WAIT, NEST } = field
 const bed = (x: number, z: number, more: object = {}): any => ({ t: 'field', x, z, rot: 0, crop: '', grown: 0, ...more })
