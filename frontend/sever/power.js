@@ -1,7 +1,8 @@
 // Tools with a motor: the chainsaw. They do not strike. As long as the button is held they run, and one cut after the other
 // goes into whatever is in front of him, also while he walks. First the rules, then the motor, then its life in the game.
 import { ITEMS } from "./data.js";
-import { bonus, buffed, equip, give, make, rank, slotCount, unequip, wearOut } from "./inventory.js";
+import { buffed, equip, give, make, slotCount, unequip, wearOut } from "./inventory.js";
+import { force, mighty, tempo } from "./skills.js";
 import { broke, num } from "./guns.js";
 import { grant, knows } from "./stock.js";
 import { brace, loosen, spin } from "./saw.js";
@@ -15,7 +16,7 @@ const few = (o) => o.w < ITEMS[o.k].wear / 5;
 // How strong it is in a second, for the windows: one cut alone does not say much.
 export const might = (k) => Math.round(powered(k) ? ITEMS[k].dmg / ITEMS[k].rate : ITEMS[k].dmg);
 // A quick hand works faster with it as well.
-export const paceOf = (s, k) => ITEMS[k].rate / (1 + bonus(s, "melee") / 2);
+export const paceOf = (s, k) => ITEMS[k].rate / tempo(s);
 // What gives way to it besides zombies, named by the tool that it takes otherwise.
 const EATS = { wood: "axe", stone: "pick" };
 
@@ -33,7 +34,7 @@ export function caught(s, foes, facing, reach, fine = () => true) {
   return foes.filter((f) => !f.sleep && far(f) <= reach + f.spec.size * 0.45 && turned(s, f, facing) <= ARC + (far(f) < 0.8 ? 0.6 : 0) && fine(f)).sort((a, b) => far(a) - far(b)).slice(0, MOST);
 }
 // What one cut takes from him. n: how many there have been, a master makes every fourth one count.
-export const harm = (s, k, f, n = 1) => Math.max(1, Math.round(ITEMS[k].dmg * (1 + bonus(s, "melee")) * (buffed(s, "fierce") ? 1.25 : 1) * (rank(s, "melee") >= 10 && n % 4 === 0 ? 1.8 : 1) * (1 - (f.spec.armor || 0)) * (0.92 + Math.random() * 0.16)));
+export const harm = (s, k, f, n = 1) => Math.max(1, Math.round(ITEMS[k].dmg * force(s) * (buffed(s, "fierce") ? 1.25 : 1) * (mighty(s) && n % 4 === 0 ? 1.8 : 1) * (1 - (f.spec.armor || 0)) * (0.92 + Math.random() * 0.16)));
 
 // ---------- into the hand and away ----------
 // Where in the backpack, or in another list, the best of those lies that fit, or -1.

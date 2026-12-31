@@ -195,7 +195,11 @@ h1, h2, p { margin: 0; font-weight: 500; }
 @keyframes road { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
 .art { display: block; background: center / contain no-repeat; filter: drop-shadow(0 2px 2px #0007); }
-.art.sheet { background-image: url("./items.webp"); background-size: 400% 400%; }
+/* Many pictures in one sheet, see art() in panel.js. The picture itself stays square in a box of any shape. */
+.art.sheet, .art.things { display: grid; place-items: center; container-type: size; }
+.art.sheet { background-size: 400% 400%; }
+.art.sheet::before, .art.things::before { content: ""; width: 100%; height: 100%; width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); background: url("./items.webp") no-repeat; background-position: inherit; background-size: inherit; }
+.art.things::before { background-image: url("./things.webp"); }
 
 /* Full screen windows */
 #overlay { position: fixed; inset: 0; z-index: 10; background: radial-gradient(ellipse at 72% 45%, #41574d, transparent 58%), linear-gradient(100deg, #3b3a31, #2f3a35 45%, #22302d); display: flex; justify-content: center; align-items: center; padding: max(calc(var(--u) * 1.6), var(--st)) max(calc(var(--side) * 2.4), calc(var(--sr) + 30px)) max(calc(var(--u) * 1.6), calc(var(--sb) * 0.7)) max(var(--side), var(--sl)); }
@@ -366,40 +370,9 @@ h1, h2, p { margin: 0; font-weight: 500; }
 /* The master survivor carries one more row. */
 .roomy .cell { aspect-ratio: 1.36; }
 .roomy .art { height: 96%; width: 72%; }
-.tree header b { color: var(--gold); font-weight: 500; }
-/* Six skills, each a card with its own button. */
-.tree { width: 100%; max-width: calc(var(--u) * 116); }
-.tree header .purse { margin-left: 1em; padding: 0.15em 0.7em; color: var(--dim); }
-.tree header .purse.some { background: #846412; color: #ffe39a; }
-.six { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: calc(var(--u) * 1); margin-top: calc(var(--u) * 0.6); }
-.skill { display: flex; flex-direction: column; justify-content: space-between; gap: 0.35em; min-width: 0; min-height: 0; padding: calc(var(--u) * 1.1) calc(var(--u) * 1.2); background: #0c1513a8; border: 1px solid #ffffff14; line-height: 1.22; }
-.skill.full { border-color: #e8b23c70; }
-.window .skill header { height: auto; gap: 0.55em; }
-.window .skill header .art { flex: none; width: max(calc(var(--u) * 5.4), 38px); height: max(calc(var(--u) * 5.4), 38px); }
-.skill header div { flex: 1; min-width: 0; }
-.skill h3 { margin: 0; font-size: 1.24em; font-weight: 500; line-height: 1.12; }
-.skill header small { color: var(--dim); }
-.skill header button { flex-direction: column; flex: none; min-width: max(calc(var(--u) * 7), 60px); height: max(calc(var(--u) * 5.2), 44px); background: #846412; border: 1px solid #e8b23c90; color: #ffe39a; line-height: 1; }
-.tree .skill header button b { color: inherit; font-size: 1.5em; line-height: 0.9; }
-.skill header button small { color: inherit; line-height: 1.1; }
-.skill header button:disabled { background: #ffffff10; border-color: #ffffff20; color: var(--ink); }
-.skill .done { display: grid; place-items: center; height: 44px; color: var(--gold) !important; }
 .pips { display: flex; gap: 3px; align-items: center; height: 11px; flex: none; }
 .pips i { flex: 1; height: 6px; background: #ffffff20; }
-.pips .big { height: 11px; }
 .pips .on { background: var(--teal); }
-.full .pips .on { background: var(--gold); }
-.skill p { display: flex; justify-content: space-between; gap: 0.4em; white-space: nowrap; }
-.skill p + p { margin-top: 0.1em; }
-.skill p i { font-style: normal; color: var(--dim); }
-.skill p b { font-weight: 500; color: #7fe6d6; }
-.skill ul { list-style: none; display: grid; gap: 0.12em; margin: 0; padding: 0; color: var(--dim); font-size: 0.94em; }
-.skill li { display: flex; gap: 0.45em; align-items: center; }
-.skill li i { flex: none; display: grid; place-items: center; width: 1.5em; height: 1.2em; background: #ffffff14; font-style: normal; font-size: 0.88em; line-height: 1; }
-.skill li svg { width: 0.95em; height: 0.95em; color: #62d86c; }
-.skill .ok { color: var(--ink); }
-.tree > header em { font-style: normal; }
-.skill .ok i { background: none; }
 #dock button { position: relative; }
 #dock [data-n]:not([data-n=""])::after { content: attr(data-n); position: absolute; left: 50%; top: calc(50% - var(--k) * 10); transform: translate(20%, -50%); min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: #0f8f86; color: #fff; font: 600 10px/14px system-ui; text-align: center; }
 
@@ -479,6 +452,11 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .pinner.on { border-color: #ffd76a; color: #ffd76a; }
 .make .blue { position: relative; }
 .make .blue .pinner { position: absolute; right: 0.4em; bottom: 0.4em; }
+/* What nobody expects in this box: it shines, now more and now less. */
+.cell.gift { z-index: 1; background: radial-gradient(circle, #ffd76a66, transparent 74%), #16211c; }
+.cell.gift::before { content: ""; position: absolute; inset: 0; box-shadow: 0 0 12px 3px #ffd76ab3; animation: gift 1.6s ease-in-out infinite; pointer-events: none; }
+@keyframes gift { 0%, 100% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .cell.gift::before { animation: none; } }
 .cell.want { box-shadow: inset 0 0 0 1.5px #ffd76ab0; }
 .cell.want::after { content: ""; position: absolute; right: 0; top: 0; border: 0.42em solid; border-color: #ffd76a #ffd76a transparent transparent; }
 .card.up { border-color: #ffd76a80; }
@@ -493,14 +471,6 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .recipes header h2 { white-space: nowrap; }
 @media (max-width: 1000px) { .recipes header h2 { font-size: 1.3em; } }
 @media (max-width: 800px), (max-height: 350px) {
-  .six { gap: 5px; margin-top: 3px; }
-  .skill { gap: 2px; padding: 5px 8px; font-size: 0.9em; line-height: 1.17; }
-  .window .skill header { gap: 5px; }
-  .window .skill header .art { width: 26px; height: 26px; }
-  .skill h3 { font-size: 1.1em; white-space: nowrap; }
-  .skill header button { min-width: 46px; }
-  .skill li { white-space: nowrap; }
-  .tree > header em { display: none; }
   .blue small { font-size: 0.93em; white-space: nowrap; }
   .recipes header h2:not(:last-child) { font-size: 1.05em; }
 }

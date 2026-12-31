@@ -23,7 +23,7 @@ import { TABLE, createRadio, plates } from '../../sever/radio.js'
 // @ts-ignore: plain JS game module
 import { MARKS } from '../../sever/icons.js'
 // @ts-ignore: plain JS game module
-import { LIE } from '../../sever/wheels.js'
+import { LIE, lucky } from '../../sever/wheels.js'
 // @ts-ignore: plain JS game module
 import { random } from '../../sever/loot.js'
 
@@ -46,6 +46,8 @@ const wood = (zone: number, seed: number, { ground = '', event = null as string 
   s.wild = { zone, spot: spotsOf(zone)[0].id, seed: seed * 7919 + 31, ground: needs || ground || Object.keys(LANDS[zone].grounds)[seed % Object.keys(LANDS[zone].grounds).length], sky: Object.keys(LANDS[zone].skies)[0], event, trips: 4, dry: 0, last: [] }
   return { s, world: createWorld(new Group(), s, true) }
 }
+// An outing on which this big part lies in its place in one piece: that is luck now, see wheels.js.
+const trip = (k: string) => { let n = 1; while (!lucky({ trips: n }, k)) n++; return n }
 const count = (world: any) => { const n: Record<string, number> = {}; for (const o of world.objects) if (o.node || o.loot) n[o.t] = (n[o.t] || 0) + 1; return n }
 // Everything one has to get to can be got to, and nothing stands in anything.
 function check({ s, world }: any, id: string) {
@@ -231,8 +233,11 @@ describe('Sever: something has happened', () => {
     expect(happens(s, zone, { ...old, past: ['moto'] }, random(3))).not.toBe('moto')
     s.count['zone:' + zone] = 1
     expect(new Set(Array.from({ length: 40 }, (_, i) => happens(s, zone, old, random(i + 1)))).size).toBeGreaterThan(3)
-    const w = wood(zone, 3, { event: 'moto' }), stage = w.world.place.W.stage
-    for (const k of ['frame', 'tyre']) { const f = w.world.place.finds.find((v: any) => v.piece === k); expect(Math.hypot(f.x - stage.x, f.z - stage.z), k).toBeLessThan(6) }
+    for (const k of ['frame', 'tyre']) {
+      const w = wood(zone, 3, { event: 'moto', trips: trip(k) }), stage = w.world.place.W.stage
+      const f = w.world.place.finds.find((v: any) => v.piece === k); expect(Math.hypot(f.x - stage.x, f.z - stage.z), k).toBeLessThan(6)
+    }
+    const w = wood(zone, 3, { event: 'moto' })
     // And in his bag the battery: without it nobody ever gets a motorcycle to run, and boxes have one only now and then.
     expect(w.world.place.finds.find((v: any) => v.o?.sure?.battery)?.o.title).toBe('Рюкзак мотоциклиста')
     expect(LOOT.depot.battery[2]).toBeGreaterThan(0.1)
@@ -289,11 +294,11 @@ describe('Sever: something has happened', () => {
     expect(s.signs).toMatchObject([{ kind: 'convoy', seen: 1, told: 0, left: 2 }])
   }, 30000)
 
-  it('parts of a motorcycle or of the car lie where they belong as long as he needs them', () => {
+  it('a part of a motorcycle or of the car that lies there by luck lies where it belongs, as long as he needs it', () => {
     const k = 'frame', was = LIE[k].zone
     LIE[k].zone = 9
     try {
-      const a = wood(9, 12).world, b = wood(9, 12, { bag: [{ k: 'frame', n: 1 }, ...Array(39).fill(null)] }).world, c = wood(9, 13, { event: 'moto' }).world
+      const trips = trip(k), a = wood(9, 12, { trips }).world, b = wood(9, 12, { trips, bag: [{ k: 'frame', n: 1 }, ...Array(39).fill(null)] }).world, c = wood(9, 13, { trips, event: 'moto' }).world
       const part = (w: any) => w.place.finds.find((f: any) => f.piece === k)
       expect(part(a)).toBeTruthy()
       expect(part(b)).toBeUndefined()

@@ -12,12 +12,14 @@ export const BLOW = {
   grom: { from: 1.4, small: 9, keep: 0.94, stun: 1.5, big: 7, dent: [0.8, 9] },
 };
 const RAM = { small: 14, keep: 0.98, big: 16, dent: [0, 1.5] };
+// The one before the wheel of the motorcycle is smaller: a big one is pushed aside and takes some of his speed, but not him.
+const PROW = { small: 6, keep: 0.88, big: 6, slow: 0.45 };
 const isBig = (f) => !!f.spec.big || !!f.spec.boss || f.kind === "heavy";
 
-// g: what the game lends. b: the body, hull: half as wide and half as long. kit: what hangs on the car.
+// g: what the game lends. b: the body, hull: half as wide and half as long. kit: what hangs on the car, or on the motorcycle.
 // Returns { thrown: who threw him off, dent: what the car has lost, hits: how many it was }.
 export function bumps(g, b, k, [hw, hd], dt, kit = null) {
-  const q = BLOW[k], ram = kit?.ram, out = { thrown: null, dent: 0, hits: 0 }, speed = abs(b.v), way = sign(b.v) || 1, near = hd + 3;
+  const q = BLOW[k], ram = kit?.ram && (k === "grom" ? RAM : PROW), out = { thrown: null, dent: 0, hits: 0 }, speed = abs(b.v), way = sign(b.v) || 1, near = hd + 3;
   for (const f of [...g.foes]) {
     if (f.sleep || (f.l || 0) || f.hp <= 0 || abs(f.x - b.x) > near || abs(f.z - b.z) > near) continue;
     // Who pushes something before him says himself which part of it the car meets, and what comes of it, see tug.js.
@@ -30,13 +32,13 @@ export function bumps(g, b, k, [hw, hd], dt, kit = null) {
       out.hits++;
       const own = at && f.rams?.(b, speed, kit);
       if (own) { g.ram(f, own.n, 0, 0, 0, 0); out.dent += own.dent * (kit?.plates ? 0.5 : 1); b.v *= own.keep; continue; }
-      const n = Math.round((big ? (ram ? RAM.big : q.big) : ram ? RAM.small : q.small) * speed), side = sign(t.u) || (Math.random() < 0.5 ? -1 : 1), s = sin(b.rot) * way, c = cos(b.rot) * way, x = s * 0.75 + c * side * 0.65, z = c * 0.75 - s * side * 0.65;
+      const n = Math.round((big ? (ram ? ram.big : q.big) : ram ? ram.small : q.small) * speed), side = sign(t.u) || (Math.random() < 0.5 ? -1 : 1), s = sin(b.rot) * way, c = cos(b.rot) * way, x = s * 0.75 + c * side * 0.65, z = c * 0.75 - s * side * 0.65;
       g.ram(f, n, x, z, big ? 2.4 : 3 + speed * 0.55, big && !ram ? 0.6 : q.stun);
-      if (q.dent) out.dent += (ram ? RAM.dent : q.dent)[big ? 1 : 0] * (kit?.plates ? 0.5 : 1) * min(1.4, speed / 5);
+      if (q.dent) out.dent += (ram ? ram.dent : q.dent)[big ? 1 : 0] * (kit?.plates ? 0.5 : 1) * min(1.4, speed / 5);
       if (big && !ram) {
         if (q.off && speed > q.off) { out.thrown = f; b.v = 0; return out; }
         b.v *= 0.08;
-      } else b.v *= ram ? RAM.keep : q.keep;
+      } else b.v *= ram ? (big && ram.slow) || ram.keep : q.keep;
       continue;
     }
     // Nobody is under it: he is pushed out to the nearer side. Only before it he has to catch himself: whoever runs beside or behind two

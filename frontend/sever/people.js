@@ -7,7 +7,7 @@ import { built, levelOf, replaced } from "./inventory.js";
 import { isWild } from "./atlas.js";
 import { lockOf } from "./roads.js";
 import { FLEET, RANGE, farOf, owns } from "./cycle.js";
-import { WHOLE, got, next } from "./wheels.js";
+import { fitsNow, percent } from "./rig.js";
 import { PARTS, part } from "./combine.js";
 import { howling, ready, spent } from "./lure.js";
 import { task as car } from "./grom.js";
@@ -169,9 +169,8 @@ const WAY = {
   mechanic(s) {
     if (!built(s, "garage")) return { id: "bench", text: "Построить гараж", goal: "build:garage" };
     if (levelOf(s, "garage") < 2) return { id: "up2", text: "Улучшить гараж", goal: "up:garage" };
-    if (next(s)) return { id: "parts", text: "Найти части мотоцикла", p: got(s), n: WHOLE, goal: "part:" + next(s) };
     // Then there is only one left that he wants to hear.
-    return built(s, "moto") ? car(s) : { id: "moto", text: "Собрать мотоцикл", goal: "build:moto" };
+    return built(s, "moto") ? car(s) : { id: fitsNow(s).moto ? "moto" : "parts", text: "Собрать мотоцикл", far: percent(s, "moto") + "%", goal: "build:moto" };
   },
   farmer(s) {
     const beds = s.built.filter((b) => b.t === "field");
@@ -297,14 +296,13 @@ export const TALK = {
     tent: "Где тут стоянка для меня?", who: "Михалыч я, механик.", gives: "Держи ключ. Гайки и черепа берёт одинаково.",
     bench: "Мне бы гараж. Под крышей ключи не ржавеют.",
     up2: "Неси сталь, дуб, пластик, болты и изоленту.",
-    parts: "Рама, бак, колёса, мотор. Найдёшь, соберу зверя.",
-    moto: "Части на месте. Неси сталь, болты и аккумулятор.",
+    parts: "Прокладки, спицы, свечи. Тащи, соберём зверя.",
+    moto: "Есть детали? Ставь на мотоцикл, не держи.",
     up3: "Теперь «Гром». Для него улучшим гараж ещё раз.",
     carbay: "Построй бокс для «Грома». Там им и займусь.",
     roll: "Закатывай «Гром» в бокс, посмотрю на него.",
-    hunt: "Ищи железо для «Грома», я подготовлю бокс.",
+    hunt: "Ищи детали для «Грома». Мелочь тоже нужна.",
     mount: "Детали есть. Неси их к машине.",
-    plan: "Без схемы мотор не соберу. Она в бункере.",
     last: "Мурлычет, слышишь? Не мотор, а кот.",
     gifts: { tape: "Изоленту нашёл. На ней полмира держится.", fuel: "Слил тебе канистру. Не спрашивай откуда.", "": "Болтов тебе насыпал. Лежат на полке." },
   },

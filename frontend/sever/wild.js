@@ -6,6 +6,7 @@
 import { isWild, spotOf, spotsOf } from "./atlas.js";
 import { KINDS, arriving, happens, signsOn } from "./events.js";
 import { random } from "./loot.js";
+import { settleLuck, turn } from "./haul.js";
 import { ZONES } from "./data.js";
 
 // ---------- light and weather ----------
@@ -93,6 +94,7 @@ export function sweep(s) {
 // knock.js. A sign on the map is stronger: then a box is put into the wood that is there, see knocker.js.
 export function setOut(s, zone, dice = Math.random, wanted = null) {
   sweep(s);
+  turn(s, zone, dice);
   const bound = s.bound, old = s.wild && typeof s.wild === "object" ? s.wild : {}, spot = spotOf(bound)?.zone === zone ? bound : isWild(zone) ? spotsOf(zone)[0].id : null;
   delete s.bound;
   const sign = arriving(s, zone ? spot || "far" : null);
@@ -126,6 +128,7 @@ export function wake(s, dice) {
 const fits = (w, zone) => !!w && w.zone === zone && Number.isFinite(w.seed) && !!SKIES[w.sky] && typeof w.ground === "string" && spotOf(w.spot)?.zone === zone;
 // Whatever a save says about it, only what makes sense is used.
 export function settleWild(s) {
+  settleLuck(s);
   const w = s.wild;
   s.signs = (Array.isArray(s.signs) ? s.signs : []).filter((q) => spotOf(q?.spot) && KINDS[q.kind] && q.left > 0).slice(0, 2);
   if (!w || typeof w !== "object" || !LANDS[w.zone] || !fits(w, w.zone)) { if (w) delete s.wild; } else if (w.event && !KINDS[w.event]) w.event = null;

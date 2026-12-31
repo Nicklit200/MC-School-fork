@@ -7,8 +7,8 @@ const P = Math.PI, E = P / 2, { sin, cos } = Math;
 const IRON = 0x6f7679, STEEL = 0xb8c0c2, DARK = 0x2b2e31, RUBBER = 0x1c1d1f, BRASS = 0xc9a24a, RED = 0xb5301e, RUST = 0x8a5234, WOOD = 0xb08a5c;
 const sides = (fn) => { fn(-1); fn(1); };
 
-// Eight cylinders in two banks. y 0 is the bottom of the sump, its belt looks to +z.
-export function v8(b, { dirt = 0 } = {}) {
+// Eight cylinders in two banks. y 0 is the bottom of the sump, its belt looks to +z. carb: with its carburettor and the filter on it.
+export function v8(b, { dirt = 0, carb = true } = {}) {
   const m = "*metal", hex = dirt ? 0x7c746a : IRON;
   b.soft(m, DARK, 0, 0, -0.02, 0.26, 0.16, 0.5, 0.03).soft(m, hex, 0, 0.13, 0, 0.32, 0.24, 0.6, 0.03);
   sides((s) => b.frame(s * 0.13, 0.26, 0, 0, 0, s * -0.76, () => {
@@ -19,11 +19,26 @@ export function v8(b, { dirt = 0 } = {}) {
     b.rod("*metal", dirt ? RUST : 0x9a8f86, s * 0.2, 0, -0.24, s * 0.2, 0, 0.24, 0.034, 7);
   }));
   // Between them the intake with a big round filter on it.
-  b.soft(m, 0x9aa2a4, 0, 0.35, 0, 0.24, 0.08, 0.44, 0.02).cyl(m, DARK, 0, 0.43, 0.02, 0.07, 0.07, 12).cyl("*metal", 0xd8dede, 0, 0.49, 0.02, 0.17, 0.075, 20).cyl("plain", 0x22262a, 0, 0.505, 0.02, 0.173, 0.04, 20).cyl("*metal", STEEL, 0, 0.565, 0.02, 0.02, 0.025, 8);
+  b.soft(m, 0x9aa2a4, 0, 0.35, 0, 0.24, 0.08, 0.44, 0.02);
+  if (carb) b.cyl(m, DARK, 0, 0.43, 0.02, 0.07, 0.07, 12).cyl("*metal", 0xd8dede, 0, 0.49, 0.02, 0.17, 0.075, 20).cyl("plain", 0x22262a, 0, 0.505, 0.02, 0.173, 0.04, 20).cyl("*metal", STEEL, 0, 0.565, 0.02, 0.02, 0.025, 8);
   // In front the belt with its wheels and the fan.
   for (const [x, y, r] of [[0, 0.16, 0.085], [-0.15, 0.36, 0.055], [0.14, 0.3, 0.06], [0, 0.33, 0.05]]) b.cyl("*metal", STEEL, x, y, 0.3, r, 0.04, 14, r, E).cyl("plain", DARK, x, y, 0.335, r * 0.5, 0.012, 10, r * 0.5, E);
   for (const [a, c] of [[[-0.085, 0.16], [-0.205, 0.36]], [[0.085, 0.16], [0.2, 0.3]], [[-0.13, 0.41], [0.12, 0.36]]]) b.rod("plain", 0x17181a, ...a, 0.322, ...c, 0.322, 0.011, 4);
   for (let i = 0; i < 5; i++) { const a = (i / 5) * P * 2; b.frame(0, 0.33, 0.37, 0, 0, a, () => b.box("*metal", 0x4a5054, 0, 0.03, 0, 0.055, 0.12, 0.012, 0, 0.5)); }
+}
+// What sits on it, seen from near: four barrels in one body with a bowl at each end, jets of brass, the lever of the throttle, two hoses, and
+// the round filter on top. In the measures of the engine.
+export function carburettor(b) {
+  const m = "*metal", y = 0.43, z = 0.02;
+  b.box(m, 0x868f93, 0, y, z, 0.15, 0.012, 0.19).soft(m, 0xb2a27c, 0, y + 0.012, z, 0.125, 0.05, 0.1, 0.012);
+  for (const s of [-1, 1]) {
+    b.soft(m, 0xb8bfc1, 0, y + 0.008, z + s * 0.075, 0.115, 0.045, 0.05, 0.012).cyl(m, BRASS, s * 0.03, y + 0.026, z + s * 0.099, 0.008, 0.012, 6, 0.008, s * E).cyl(m, BRASS, s * -0.03, y + 0.026, z + s * 0.099, 0.008, 0.012, 6, 0.008, s * E);
+    b.cyl(m, 0xf0c264, s * 0.062, y + 0.03, z + 0.02, 0.0085, 0.022, 6, 0.0085, 0, 0, s * -E).cyl(m, 0xf0c264, s * 0.062, y + 0.03, z - 0.02, 0.0085, 0.022, 6, 0.0085, 0, 0, s * -E);
+    b.rod("plain", RUBBER, s * 0.04, y + 0.03, z + s * 0.1, s * 0.075, y + 0.02, z + s * 0.15, 0.0125, 8).rod("plain", RUBBER, s * 0.075, y + 0.02, z + s * 0.15, s * 0.13, y - 0.02, z + s * 0.2, 0.0125, 8).ring(m, BRASS, s * 0.05, y + 0.027, z + s * 0.114, 0.014, 0.003, 0.4 * s, 0.6, 0, 12, 4);
+  }
+  b.bar(m, STEEL, 0.07, y + 0.05, z, 0.078, y - 0.012, z + 0.03, 0.014, 0.006).rod(m, STEEL, 0.078, y - 0.01, z + 0.03, 0.082, y - 0.012, z - 0.2, 0.0045, 6);
+  b.cyl(m, 0xd8dede, 0, 0.49, z, 0.17, 0.012, 24).cyl("plain", 0x9a4a24, 0, 0.502, z, 0.146, 0.05, 24).cyl(m, 0xd8dede, 0, 0.552, z, 0.17, 0.014, 24, 0.165).cyl(m, STEEL, 0, 0.566, z, 0.02, 0.022, 8);
+  for (let i = 0; i < 40; i++) { const a = (i / 40) * 2 * P; b.box("plain", 0xd07840, sin(a) * 0.148, 0.503, z + cos(a) * 0.148, 0.008, 0.048, 0.01, 0, a); }
 }
 // Standing upright: a tank above and below, fins between them.
 export function radiator(b, { dirt = 0 } = {}) {

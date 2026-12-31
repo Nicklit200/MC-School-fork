@@ -48,6 +48,28 @@
 @keyframes rigbump { 35% { transform: scale(1.14); } }
 @keyframes rigno { 25% { transform: translateX(-4px); } 60% { transform: translateX(4px); } }
 
+/* Motorcycle and car: first a card for every node with a thin line that shows how far it is, then the small parts of the one he stands before. */
+#rig nav [data-r="tile"], #rig nav .back { width: min(var(--tile), calc((100vw - var(--sl) - var(--sr) - 106px) / var(--n, 9) - 5px)); }
+#rig nav [data-r="tile"] b { white-space: nowrap; letter-spacing: -0.01em; }
+#rig nav .node s { position: absolute; left: 5px; right: 5px; bottom: 17px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, #e8b23c var(--u), #ffffff1c var(--u)); text-decoration: none; }
+#rig nav .node.done s { display: none; }
+#rig nav .node .art { filter: brightness(0.78) saturate(0.75); }
+#rig nav .node.lit .art, #rig nav .node.done .art { filter: none; }
+#rig nav .big b { font-size: 11px; color: #ffd98a; }
+#rig nav .back { min-width: 62px; display: grid; align-content: start; background: #241a11e0; border-color: #ffffff24; color: #f3e6cd; }
+#rig nav .back .art { filter: none; height: calc(var(--tile) - 22px); }
+#rig nav .back b { height: 25px; padding: 0 1px; display: grid; place-items: center; font-size: 10.5px; line-height: 11.5px; white-space: normal; letter-spacing: 0; }
+#rig nav .back i:not(.art) { position: absolute; left: 1px; top: 1px; width: 17px; height: 17px; display: grid; place-items: center; color: #ffd36a; transform: scaleX(-1); }
+#rig nav .back i svg { width: 15px; height: 15px; filter: drop-shadow(0 1px 2px #000); }
+/* Everything he has brought home, with one touch. It sits at the end of the tray. */
+#rig .all { position: absolute; z-index: 1; right: calc(var(--sr) + 8px); bottom: calc(var(--sb) * 0.6 + 6px); width: 88px; height: calc(var(--tile) + 8px); padding: 0 6px; background: linear-gradient(#a67c1c, #6d4f10); border: 1px solid #f0c04c; border-radius: 4px; color: #fff0c4; font-size: 14px; line-height: 1.15; font-weight: 500; }
+#rig .all[hidden] { display: none; }
+#rig .all:active { transform: scale(0.96); }
+#rig:has(.all) nav { right: calc(var(--sr) + 100px); }
+#rig.won .all { opacity: 0; pointer-events: none; transition: opacity 0.35s; }
+#rig header em { font-style: normal; color: #ffd36a; font-variant-numeric: tabular-nums; }
+#rig:has(.all) header small { font-size: 13.5px; color: #f0dcb4; }
+
 /* One short line over the tray, sometimes with a button that leads to where the thing is made. */
 #rig .line { position: absolute; left: 50%; bottom: calc(var(--sb) * 0.6 + var(--tile) + 24px); transform: translate(-50%, 8px); margin: 0; display: flex; align-items: center; gap: 12px; min-height: 30px; padding: 0 16px; background: #150d08e0; border-bottom: 2px solid #e8b23c; font-size: 15.5px; line-height: 1.2; white-space: nowrap; opacity: 0; transition: opacity 0.18s, transform 0.24s cubic-bezier(0.2, 1.3, 0.5, 1); pointer-events: none; }
 #rig .line.on { opacity: 1; transform: translate(-50%, 0); }
@@ -71,3 +93,12 @@
 #rig.won nav, #rig.won .shut, #rig.won .line, #rig.won header { opacity: 0; pointer-events: none; transition: opacity 0.35s; }
 @keyframes rigwon { from { opacity: 0; transform: translateY(14px) scale(0.92); } }
 @media (prefers-reduced-motion: reduce) { #rig nav .lit, #rig .hint > i, #rig .hint > svg { animation: none; } }
+
+/* The nodes in the windows of garage and car: four in a row, gold where something fits, green what is complete. What is not is nothing bad. */
+.make .tiles.nodes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.make .tiles.nodes button.short { border-bottom-color: #ffffff26; }
+.make .tiles.nodes button.short b { color: var(--dim); }
+.make .tiles.nodes button.here { border-bottom-color: #ffc94f; }
+.make .tiles.nodes button.here b { color: #ffc94f; }
+.make .tiles.nodes button.in b { color: #8fe6a0; }
+.make .tiles.nodes .art { width: 3em; height: 2.5em; }

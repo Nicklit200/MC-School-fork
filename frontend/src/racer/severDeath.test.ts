@@ -11,6 +11,8 @@ import * as wheels from '../../sever/wheels.js'
 import { card, fogged, shown } from '../../sever/doom.js'
 // @ts-ignore
 import { POOLS } from '../../sever/loot.js'
+// @ts-ignore: plain JS game module
+import { PLACES } from '../../sever/boxes.js'
 // @ts-ignore
 import { TRADERS } from '../../sever/market.js'
 // @ts-ignore
@@ -55,6 +57,7 @@ describe('Sever: what stays with him when he has died', () => {
     const again = new Set<string>(Object.keys(RECIPES)), add = (...l: string[]) => l.forEach((k) => again.add(k))
     for (const p of Object.values(POOLS) as any[]) add(...p.items.map((v: any[]) => v[0]))
     for (const t of Object.values(LOOT) as object[]) add(...Object.keys(t))
+    for (const p of Object.values(PLACES) as any[]) add(...Object.keys(p.parts))
     for (const f of Object.values(FOES) as any[]) add(...Object.keys(f.loot || {}))
     for (const n of Object.values(NODES) as any[]) if (n.gives) add(n.gives[0])
     for (const t of Object.values(TRADERS) as any[]) add(...t.gives.map((v: any[]) => v[0]))
@@ -161,6 +164,8 @@ describe('Sever: dying in the game', () => {
     const now = written()
     expect([now.zone, has(now.bag), now.due, now.took, now.trips, onHim(now.gear)]).toEqual([0, [], undefined, undefined, trips + 1, gear])
     expect([now.hp, now.food >= 45, now.water >= 45, now.risen, now.dead]).toEqual([70, true, true, false, []])
+    // The outing is over: what he had found and lost may lie there again the very next time, see fallen() in haul.js.
+    expect([now.luck.home, now.luck.last]).toEqual([1, []])
     // Whoever has not seen the card because the page went away is told at the next start.
     expect(now.news).toEqual({ died: true })
     expect([g.panel.mode, text('.dialog h1'), text('.dialog .why'), [...document.querySelectorAll('.gone li')].map((e) => e.getAttribute('aria-label')), $('#overlay').className]).toEqual(['dialog', 'Вы погибли', 'Причина: зомби', ['Велосипедная цепь', 'Сосновое бревно, 12', 'Топор'], 'view-dialog doom'])

@@ -83,8 +83,13 @@
 .view-map .plan:not(:has(footer)) { padding-bottom: 12px; }
 .view-map .plan footer button { height: 44px; padding: 0 0.4em; font-size: 1.06em; white-space: nowrap; }
 .view-map .marks { display: flex; flex-wrap: wrap; gap: 4px; }
-.view-map .marks i { display: grid; place-items: center; width: 25px; height: 25px; background: #0c151399; border-radius: 4px; }
+.view-map .marks > i { display: grid; place-items: center; width: 25px; height: 25px; background: #0c151399; border-radius: 4px; }
 .view-map .marks svg { width: 17px; height: 17px; }
+/* Six pictures in one row, however narrow the card is. */
+.view-map .marks:has(.thing) { flex-wrap: nowrap; gap: 3px; align-items: center; }
+.view-map .marks > .thing { flex: 0 1 30px; width: auto; height: auto; aspect-ratio: 1; }
+.view-map .marks > .rare { flex: none; }
+.view-map .marks .thing .art { width: 90%; height: 90%; }
 .view-map .marks .rare { box-shadow: 0 0 0 1px #ffc94f, 0 0 8px #ffc94f66; }
 .view-map .afar { line-height: 1.22; }
 .view-map .told { display: flex; align-items: center; gap: 8px; padding: 5px 7px; background: #4a340e8c; border-left: 3px solid #ffc94f; line-height: 1.2; }

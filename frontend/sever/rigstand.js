@@ -2,14 +2,16 @@
 // iron for the other, with a rag and a pump beside it. In the large picture and in the yard it is the same thing, and on it one
 // sees exactly what he has put on so far: up close with every spoke, from above drawn like everything else out there.
 import * as T from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Kit, box, dispose, unpack } from "./models.js";
 import { Batch } from "./batch.js";
+import { growth } from "./grow.js";
 import { Shop } from "./rigkit.js";
 import { bicycle } from "./mounts.js";
-import { RIG, label, needs, on, progress, stands } from "./rig.js";
+import { RIG, below, filled, isIn, label, needs, noded, on, share, stands } from "./rig.js";
 import { berthOf } from "./bay.js";
 import { LIFT } from "./rigbike.js";
-import * as moto from "./rigmoto.js";
+import { LIFT as HIGH, MOTO, trestle } from "./rigmoto.js";
 
 const IRON = 0x59646a, RED = 0xb8342a, WOOD = [0xa87e4c, 0x8f6a3e];
 
@@ -31,7 +33,33 @@ export function post(b, { shut = true } = {}) {
 
 // ---------- in the yard ----------
 // Which of the things are on it, as a word: when it changes the picture is drawn anew.
-export const look = (s, k) => Object.keys(needs(k)).map((p) => on(s, k, p)).join("");
+export const look = (s, k) => (noded(k) ? MOTO.nodes.map(({ id }) => filled(s, k, id)).join("-") : Object.keys(needs(k)).map((p) => on(s, k, p)).join(""));
+// The motorcycle as far as he has got with it: what is complete, and of every other node so much as there is of it. All of it ends up in
+// one mesh for each material, like everything else that stands about.
+function half(s) {
+  const all = new Batch(), bits = (q, fn) => q.bits.forEach((v) => fn(v.at || [0, 0, 0], v.low || v.batch));
+  all.at(0, 0);
+  trestle(all);
+  for (const q of MOTO.nodes) if (isIn(s, "moto", q.id)) bits(q, ([x, y, z], draw) => all.frame(x, y + HIGH, z, 0, 0, 0, () => draw(all)));
+  const g = unpack(all, [Infinity]), more = new Map();
+  for (const q of MOTO.nodes) {
+    const u = share(s, "moto", q.id);
+    if (!u || isIn(s, "moto", q.id)) continue;
+    const root = new T.Group();
+    bits(q, (at, draw) => { const b = new Batch(); b.at(0, 0); draw(b); const m = unpack(b, [Infinity]); m.position.set(...at); root.add(m); });
+    const grown = growth(root, q);
+    grown.set(u);
+    for (const { m, g: v } of grown.meshes) if (v.drawRange.count) { v.setIndex(new T.BufferAttribute(v.index.array.slice(0, v.drawRange.count), 1)); v.setDrawRange(0, Infinity); v.translate(m.parent.position.x, m.parent.position.y + HIGH, m.parent.position.z); if (!more.has(m.material)) more.set(m.material, []); more.get(m.material).push(v); } else v.dispose();
+  }
+  for (const [material, list] of more) {
+    const old = g.children.find((m) => m.material === material), m = new T.Mesh(mergeGeometries(old ? [old.geometry, ...list] : list), material);
+    if (old) { old.geometry.dispose(); old.removeFromParent(); }
+    list.forEach((v) => v.dispose());
+    m.castShadow = m.receiveShadow = true;
+    g.add(m);
+  }
+  return g;
+}
 // k: "bike" or "moto". Things that are not there yet are simply not drawn. Under it a few boards: one sees from afar that this is
 // a place where something is made.
 export function rigged(s, k) {
@@ -39,7 +67,7 @@ export function rigged(s, k) {
   for (let i = 0; i < 7; i++) floor.add("wood", box, [0xf0d2a0, 0xdcb684, 0xffe2b0, 0xe6c492][(i * 3) % 4], [((i + 0.5) / 7 - 0.5) * w, 0.03, ((i * 5) % 3) * 0.05 - 0.05], [w / 7 - 0.02, 0.05, l]);
   for (const z of [-0.8, 0.8]) floor.add("wood", box, 0x9a7a50, [0, 0.012, z * (l / 2.2)], [w, 0.03, 0.12]);
   floor.mesh(g);
-  if (k === "moto") { const b = new Batch(); b.at(0, 0); moto.yard(b, n); g.add(unpack(b, [Infinity])); return g; }
+  if (k === "moto") { g.add(half(s)); return g; }
   const b = new Shop();
   post(b, { shut: n("bikeframe") > 0 });
   b.mesh(g, { yard: true });
@@ -65,7 +93,7 @@ export function createStands(g) {
           const o = w.add("rig", q.x, q.z, q.rot, { k, key, body: rigged(s, k), r: 0.5, high: 1.7, name: RIG[k].name });
           Object.assign(o, k === "bike" ? { hw: 0.42, hd: 0.95 } : { hw: 0.5, hd: 1.1 });
           o.g.position.y = w.floor(q.x, q.z, 0);
-          Object.defineProperties(o, { label: { get: () => label(s, k) }, sub: { get: () => "деталей: " + progress(s, k) } });
+          Object.defineProperties(o, { label: { get: () => label(s, k) }, sub: { get: () => below(s, k) } });
         }
         w.changed();
         if (!old) g.free();

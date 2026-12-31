@@ -1,6 +1,7 @@
 // Guns without rounds: how sure a shot is, how many a new one has, what is left of a broken one. Pure rules, no picture.
 import { ITEMS, RECIPES } from "./data.js";
-import { bonus, give, rank, slotCount } from "./inventory.js";
+import { give, rank, slotCount } from "./inventory.js";
+import { eye, solid } from "./skills.js";
 import { grant } from "./stock.js";
 
 export const isGun = (k) => ITEMS[k]?.slot === "gun";
@@ -12,14 +13,14 @@ export const within = (v) => Math.max(LEAST, Math.min(MOST, Math.round(v)));
 // How sure a shot is, out of a hundred. part: how far away, as a part of the range. Near is surer. On the move a little
 // less, crouched a little more. Without the last three it is the number in the windows: that of half the range.
 export const slope = (k, part) => 8 - (8 + (ITEMS[k].fade ?? 14)) * Math.max(0, Math.min(1, (part - 0.2) / 0.8));
-export const sureOf = (s, k, part = null, moves = false, crouched = false) => within(ITEMS[k].aim + bonus(s, "shoot") + (part === null ? 0 : slope(k, part)) + (moves ? -8 : 0) + (crouched ? 8 : 0));
+export const sureOf = (s, k, part = null, moves = false, crouched = false) => within(ITEMS[k].aim + eye(s) + (part === null ? 0 : slope(k, part)) + (moves ? -8 : 0) + (crouched ? 8 : 0));
 // A trained shooter fires faster, and after a pause his first shot always hits.
 // least: nobody aims quicker than that while he runs. The skill counts on top of it.
 export const rateOf = (s, k, least = 0) => Math.max(least, ITEMS[k].rate) * (rank(s, "shoot") >= 5 ? 0.8 : 1);
 export const PAUSE = 4;
 export const calm = (s, pause) => rank(s, "shoot") >= 10 && pause >= PAUSE;
-// A gun that he makes himself: a smith gets more shots out of it.
-export const shotsOf = (s, k) => Math.round(ITEMS[k].wear * (1 + bonus(s, "smith")));
+// A gun that he makes himself: a trained hand gets more shots out of it.
+export const shotsOf = (s, k) => Math.round(ITEMS[k].wear * solid(s));
 // Whoever carried a gun before has used it: so many shots are left, from the worst to the best. What he wore has seen better days as
 // well. Nothing for other things.
 export const worn = (k, worst = isGun(k) ? 0.15 : 0.4, best = isGun(k) ? 0.4 : 0.75) => (isGun(k) || ITEMS[k].def ? Math.max(1, Math.round(ITEMS[k].wear * (worst + Math.random() * (best - worst)))) : undefined);

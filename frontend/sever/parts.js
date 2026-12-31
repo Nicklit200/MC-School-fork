@@ -2,8 +2,8 @@
 // And the wreck in the grass it may come from. The rules are in cycle.js.
 import { ITEMS, ZONES } from "./data.js";
 import { lockOf } from "./roads.js";
-import { ALL, FULL, PARTS, SAYS, STAYS, chance, got as gathered, isBeyond, isFar, loot, needs, news } from "./cycle.js";
-import { LIE, RUNS, SET, WHOLE, due, found, got as whole, kept, says } from "./wheels.js";
+import { ALL, FULL, PARTS, SAYS, STAYS, chance, got as gathered, isBeyond, isFar, loot, needs, news, own } from "./cycle.js";
+import { LIE, RUNS, due, found, says } from "./wheels.js";
 import * as grom from "./grom.js";
 
 export function createParts(g) {
@@ -29,33 +29,23 @@ export function createParts(g) {
   // It stands in the yard: that he has to sit on it and ride over the border himself, and where he can get with it from now on. The
   // mark stands over it until he does.
   const ready = () => { const open = ZONES.filter((z, i) => isFar(i) && !isBeyond(i) && !lockOf(s, i)).map((z) => z.name); hang('<span class="shine">' + g.art("bike") + "</span><h3>Велосипед готов</h3><div><p>" + (open.length ? "Сядьте на него и выезжайте за зелёную границу. Доедет: " + open.join(", ") : "Осталось очистить дорогу до бора") + "</p></div>", 7600); if (open.length) g.toward?.("bike"); };
-  // One of the four parts of the motorcycle: all five pieces in a row, and how many of them there are by now.
-  function piece(k, n) {
-    const slots = SET.flatMap((v) => Array.from({ length: due(v) }, (_, i) => [v, i < kept(s, v), v === k]));
-    hang('<span class="shine">' + g.art(k) + "</span><h3>" + ITEMS[k].name + "</h3><div><strong>" + n + " из " + WHOLE + "</strong>" + slots.map(([v, have, fresh]) => '<i class="' + (have ? "have" : "") + (have && fresh ? " new" : "") + '">' + g.art(v) + "</i>").join("") + "</div>", 6200);
+  // A whole big thing of the motorcycle or of the car: a rare stroke of luck, and what it is good for.
+  function piece(k) {
+    hang('<span class="shine">' + g.art(k) + "</span><h3>" + ITEMS[k].name + "</h3><div><p>Редкая удача: " + (LIE[k].car ? "на «Гром»" : "на мотоцикл") + " встанет целиком</p></div>", 6200);
   }
-  // One of the parts of the car: all six in a row, what is in it already counts as well.
-  function motor() {
-    const got = grom.found(s);
+  // The motorcycle stands, or he has come across something whole for it or for the car. Told like the parts of the bicycle.
+  function heavy() {
+    const mine = found(s), got = mine || grom.found(s);
     if (!got) return;
     g.play("clang");
     setTimeout(() => g.play("level"), 260);
-    hang('<span class="shine">' + g.art(got.k) + "</span><h3>" + ITEMS[got.k].name + "</h3><div><strong>" + got.n + " из " + grom.PARTS.length + "</strong>" + grom.PARTS.map((k) => { const have = grom.isOn(s, k) || grom.ready(s, k); return '<i class="' + (have ? "have" : "") + (k === got.k ? " new" : "") + '">' + g.art(k) + "</i>"; }).join("") + "</div>", 6200);
-    setTimeout(() => g.speak(grom.says(s, got.k, got.n)), 700);
-  }
-  // The motorcycle: he has found a part of it, or it stands. Told like the parts of the bicycle.
-  function heavy() {
-    const got = found(s);
-    if (!got) return motor();
-    g.play("clang");
-    setTimeout(() => g.play("level"), 260);
     if (got.k === "moto") {
-      setTimeout(() => { if (!g.busy()) hang('<span class="shine">' + g.art("moto") + "</span><h3>Мотоцикл готов</h3><div><p>Увозит 30 ячеек. Сядьте на него и выезжайте за границу. На дорогу сквозь туман нужна канистра</p></div>", 7600); g.toward?.("moto"); }, 500);
+      setTimeout(() => { if (!g.busy()) hang('<span class="shine">' + g.art("moto") + "</span><h3>Мотоцикл готов</h3><div><p>Увозит 45 ячеек. На дорогу сквозь туман нужна канистра. В гараже к нему делают таран, щитки и ещё пять улучшений</p></div>", 7600); g.toward?.("moto"); }, 500);
       // The mechanic has the first word.
       return void setTimeout(() => g.speak(RUNS), 5000);
     }
-    piece(got.k, got.n);
-    setTimeout(() => g.speak(says(s, got.k, got.n === WHOLE)), 700);
+    piece(got.k);
+    setTimeout(() => g.speak(mine ? says(got.k) : grom.says(got.k)), 700);
   }
   return {
     // On the way to another place: there he may be told something else.
@@ -96,7 +86,7 @@ export function createParts(g) {
     },
     // He takes a part of the motorcycle or of the car from where it lies. Wheels of one kind fit into one cell.
     lift(o) {
-      const k = o.piece, all = due(k) - kept(s, k), n = all - g.bring(s, k, all);
+      const k = o.piece, all = due(k) - own(s, k), n = all - g.bring(s, k, all);
       if (!n) return g.fail("Ваш инвентарь полон");
       g.gain(k, n);
       o.empty = true;

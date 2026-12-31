@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
+import * as rig from '../../sever/rig.js'
+// @ts-ignore: plain JS game module
 import { FOES } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { WINGS } from '../../sever/plot.js'
@@ -199,7 +201,7 @@ describe('Sever what he sits on, as rules', () => {
     const s = game({ grom: { on: {}, hp: 100, kit: {} } }); s.truck[0] = { k: 'battery', n: 1 }; delete s.count['open:truck']
     expect([(inv as any).count(s, 'battery'), (inv as any).take(s, 'battery', 1)]).toEqual([0, false])
     s.count['open:truck'] = 1
-    expect([(inv as any).count(s, 'battery'), G.ready(s, 'battery'), (inv as any).take(s, 'battery', 1), s.truck[0]]).toEqual([1, true, true, null])
+    expect([(inv as any).count(s, 'battery'), rig.fits(s, 'grom', 'battery', 'battery'), (inv as any).take(s, 'battery', 1), s.truck[0]]).toEqual([1, 1, true, null])
   })
 
   it('shows on the car what the road has done to it', () => {
@@ -211,7 +213,8 @@ describe('Sever what he sits on, as rules', () => {
   it('does not send him to the bunker for the drawing as long as there is something to do at the car, wherever he is', () => {
     const s = game({ built: [{ t: 'garage', x: -9, z: 8, rot: 0, grade: 2 }, { t: 'carbay', x: 9, z: 9, rot: 0, car: 1 }], folk: { mechanic: { x: 1, z: 1, rot: 0, t: -9e3 } } }); s.grom.on = {}; s.grom.plans = []
     s.count['open:truck'] = 1; s.chest[0] = { k: 'battery', n: 1 }
-    for (const zone of [0, 4, 6]) { s.zone = zone; expect([zone, G.task(s).id]).toEqual([zone, G.task({ ...s, zone: 0 }).id]) }
+    // At home he puts on what fits. Out there he goes on looking for the parts that are missing: neither home nor to the bunker.
+    for (const zone of [0, 4, 6]) { s.zone = zone; expect([zone, G.task(s).id, G.task(s).goal]).toEqual(zone ? [zone, 'hunt', 'part:grom'] : [0, 'mount', 'grom:mount']) }
     s.grom.plans = [1]; for (const k of G.PARTS) s.grom.on[k] = 1; delete s.grom.on.v8; s.zone = 4; s.chest[0] = null; s.bag[0] = { k: 'v8', n: 1 }
     expect(G.task(s).id).not.toBe('plan')
   })

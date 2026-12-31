@@ -4,9 +4,11 @@ import { Batch } from "./batch.js";
 import { rand, reseed, dispose } from "./models.js";
 import { kit } from "./props.js";
 import { ITEMS } from "./data.js";
-import { AGAIN, POOLS, hash, roll } from "./loot.js";
+import { AGAIN, POOLS, SPECIAL, hash, roll } from "./loot.js";
+import { luckOf, share } from "./haul.js";
 import { STANDS, small } from "./moto.js";
 import { PAPERS } from "./papers.js";
+import { PILES } from "./smallparts.js";
 import { isWild } from "./atlas.js";
 import { due, lies } from "./wheels.js";
 import { make } from "./inventory.js";
@@ -80,7 +82,7 @@ const LOOSE = {
   spring: (b, m) => some(b, m, (x, z) => b.cyl("*metal", 0x9aa6ac, x, 0, z, 0.03, 0.12, 8)),
 };
 LOOSE.rifle = LOOSE.shotgun;
-Object.assign(LOOSE, small, PAPERS, GOODS12);
+Object.assign(LOOSE, small, PAPERS, GOODS12, PILES);
 const cardboard = (b) => { b.box("plain", 0xb58a5c, 0, 0, 0, 0.3, 0.22, 0.24).box("plain", 0xd8c090, 0, 0.221, 0, 0.05, 0.003, 0.24); };
 // `cell`: x, y, z of the front edge below, then width, height and depth. Flat cells look upwards.
 // On top of a rack and on a pallet stand closed cartons: from above nobody sees into a row of tins. The label tells what is in it.
@@ -228,6 +230,15 @@ export function recall(W, f) {
   f.seen = true;
   if (old.u) f.lock = null;
 }
+// What this outing has put into the houses, see share() in haul.js. What he has looked into since he came counts as well, or another
+// cupboard would have the only motor as soon as the page is loaded again.
+export function deal(W) {
+  const { state: s, zone } = W, loot = s.places[zone]?.loot || {};
+  if (!zone || !W.finds.length) return;
+  const since = luckOf(s).t;
+  W.deal = share(s, zone, W.finds.filter((f) => !f.piece && (!loot[f.id] || loot[f.id].t >= since)), (f) => thrown(W, f));
+}
+const thrown = (W, f, keep) => roll(f.pool, tierOf(f), hash(W.zone + f.id + (W.state.luck ? "/" + W.state.luck.seed : Math.floor(W.state.time / AGAIN[tierOf(f)]))), f.spots.length, f.once && W.state.count["once:" + f.once] ? {} : f.sure, keep);
 const tierOf = (f) => Math.max(f.kind.tier ?? 0, f.R?.tier || 0, f.kind.lock === "safe" ? 1 : 0);
 // Fills the list: from memory if the hero was here lately, otherwise by the dice.
 export function fill(W, f) {
@@ -236,7 +247,9 @@ export function fill(W, f) {
   const old = W.state.places[W.zone]?.loot?.[f.id], list = Array(f.spots.length).fill(null);
   if (old) (old.s || []).forEach(([k, n, c, w], i) => { if (!ITEMS[k] || i >= list.length) return; list[i] = { ...make(k, n), ...(w ? { w } : {}) }; f.at.set(list[i], c); });
   else {
-    const seed = hash(W.zone + f.id + Math.floor(W.state.time / AGAIN[tierOf(f)])), got = roll(f.pool, tierOf(f), seed, list.length, f.once && W.state.count["once:" + f.once] ? {} : f.sure);
+    const seed = hash(W.zone + f.id + Math.floor(W.state.time / AGAIN[tierOf(f)])), { held, more } = W.deal || {}, had = new Set(), got = thrown(W, f, held && ((k) => held.get(k)?.id === f.id && !had.has(k) && !!had.add(k)));
+    if (held) for (const o of got) if (SPECIAL.includes(o.k)) o.n = held.get(o.k).n;
+    for (const o of more?.get(f.id) || []) { if (got.length >= list.length) got.pop(); got.push({ ...o }); }
     // Few things lie scattered, but on the side that can be seen.
     const front = f.order.slice(0, Math.max(got.length, Math.min(f.order.length, Math.ceil(f.order.length / (f.spots.some((c) => c[6]) ? 2 : 1)))));
     got.forEach((v, i) => { list[i] = v; f.at.set(v, front.splice((seed >>> (i % 13)) % front.length, 1)[0]); });

@@ -1,16 +1,17 @@
 // He opens what stands on its stand at home and sees it large: he turns it with a finger all around, below lie the things it takes,
 // and whatever he has he puts on. A wheel, and there is a wheel; a chain, and it runs. What is missing is a pale blue shape.
 // Which things there are and what goes on when: rig.js. How they look: rigbike.js, rigmoto.js, riggrom.js, the corner around them:
-// rigroom.js. The world stands still meanwhile, the page is drawn by the renderer of the game with a scene of its own that is gone
-// again as soon as he goes.
+// rigroom.js. The bicycle he puts together here part by part, motorcycle and car node by node, see rignodes.js. The world stands still
+// meanwhile, the page is drawn by the renderer of the game with a scene of its own that is gone again as soon as he goes.
 import * as T from "three";
 import { ITEMS } from "./data.js";
 import { glyph } from "./icons.js";
 import { has, have, list, made, needs, no, on as onIt, opens, progress, put, ready, RIG, DONE, WORD, full } from "./rig.js";
-import { GHOST, LAMP, Shop, forged } from "./rigkit.js";
+import { GHOST, LAMP, Shop } from "./rigkit.js";
 import { room } from "./rigroom.js";
 import { motes } from "./worksite.js";
 import { MODELS } from "./rigmodels.js";
+import { createNodes } from "./rignodes.js";
 import { button, idOf } from "./pins.js";
 import "./rigicons.js";
 import "./rigsound.js";
@@ -36,8 +37,8 @@ export function createRig(g) {
   }
 
   function show(k) {
-    const start = performance.now(), { R } = g, kit = typeof MODELS[k] === "function" ? MODELS[k](g) : MODELS[k], scene = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 2, 0.05, 60), hall = room({ style: g.garage() ? "garage" : "shed", ...kit.room }), many = list(k);
-    let clock = 0, W = 0, H = 0, size = "", over = false, phase = "work", told = 0, left = 0;
+    const start = performance.now(), { R } = g, kit = typeof MODELS[k] === "function" ? MODELS[k](g) : MODELS[k], scene = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 2, 0.05, 60), hall = room({ style: g.garage() ? "garage" : "shed", ...kit.room }), many = kit.nodes ? [] : list(k);
+    let clock = 0, W = 0, H = 0, size = "", over = false, phase = "work", told = 0, left = 0, work = null, waits = [];
 
     // ---------- light ----------
     // The same kinds of light as in the yard: with others the renderer would have to build all its programs anew.
@@ -61,41 +62,40 @@ export function createRig(g) {
     car.position.y = hall.high + kit.lift;
     car.add(base, body);
     kit.base?.(body);
-    { const b = new Shop(); kit.stand?.(b, { shut: onIt(s, k, RIG[k].first) > 0 }); if (Object.keys(b.parts).length) b.mesh(base); }
+    { const b = new Shop(); kit.stand?.(b, { shut: !kit.nodes && onIt(s, k, RIG[k].first) > 0 }); if (Object.keys(b.parts).length) b.mesh(base); }
     const tally = {}, spins = { wheel: [], crank: [], run: null, far: 0, w: 0 };
-    const pieces = kit.pieces.map((spec, i) => {
+    const pieces = (kit.pieces || []).map((spec, i) => {
       const n = (tally[spec.k] = (tally[spec.k] || 0) + 1), q = { ...spec, i, n, g: new T.Group(), real: new T.Group(), ghost: new T.Group(), job: null, flash: 0 };
       q.local = V(...spec.at);
-      q.in = onIt(s, k, spec.k) >= (k === "grom" ? 1 : n);
-      if (spec.object) { const h = new T.Group(); h.add(spec.object()); h.position.copy(q.local).negate(); q.real.add(h); }
-      else if (spec.chain) { const c = kit.chain(); q.chain = c; q.real.add(c.g); c.g.position.copy(q.local).negate(); }
-      else for (const draw of spec.halves || [spec.draw]) { const h = new T.Group(); if (spec.batch) h.add(forged(spec.batch)); else { const b = new Shop(); draw(b); b.mesh(h, { cast: !spec.small }); } if (!spec.halves && !spec.local) h.position.copy(q.local).negate(); q.real.add(h); }
+      q.in = onIt(s, k, spec.k) >= n;
+      if (spec.chain) { const c = kit.chain(); q.chain = c; q.real.add(c.g); c.g.position.copy(q.local).negate(); }
+      else for (const draw of spec.halves || [spec.draw]) { const h = new T.Group(), b = new Shop(); draw(b); b.mesh(h, { cast: !spec.small }); if (!spec.halves && !spec.local) h.position.copy(q.local).negate(); q.real.add(h); }
       // The same shape once more as pale light. It borrows the drawing, so it costs nothing but its picture.
-      const pale = kit.veil?.(q) || GHOST;
-      q.real.traverse((m) => { if (!m.isMesh) return; m.updateWorldMatrix(true, false); const o = m.isInstancedMesh ? Object.assign(new T.InstancedMesh(m.geometry, pale, m.count), { instanceMatrix: m.instanceMatrix, frustumCulled: false }) : new T.Mesh(m.geometry, pale); o.matrixAutoUpdate = false; o.matrix.copy(m.matrixWorld); o.matrixWorldNeedsUpdate = true; o.userData.lent = true; o.renderOrder = 4; q.ghost.add(o); });
+      q.real.traverse((m) => { if (!m.isMesh) return; m.updateWorldMatrix(true, false); const o = m.isInstancedMesh ? Object.assign(new T.InstancedMesh(m.geometry, GHOST, m.count), { instanceMatrix: m.instanceMatrix, frustumCulled: false }) : new T.Mesh(m.geometry, GHOST); o.matrixAutoUpdate = false; o.matrix.copy(m.matrixWorld); o.matrixWorldNeedsUpdate = true; o.userData.lent = true; o.renderOrder = 4; q.ghost.add(o); });
       q.g.add(q.real, q.ghost);
       q.g.position.copy(q.local);
       body.add(q.g);
       dress(q);
       return q;
     });
-    // What disappears inside the car shines through the metal once it is in, so that he sees that it is there.
-    function dress(q) { q.real.visible = q.in || !!q.job; q.ghost.visible = !q.job && (!q.in || !!q.hidden); if (q.hidden && kit.within) for (const m of q.ghost.children) m.material = q.in ? kit.within() : kit.veil(q); }
+    function dress(q) { q.real.visible = q.in || !!q.job; q.ghost.visible = !q.job && !q.in; }
     // What turns when he is through: wheels and pedals, and the chain between them.
-    const turning = () => { for (const q of pieces) if (q.in && !q.job) { if (q.spin) q.real.rotation.x = -spins.far / 0.4; if (q.crank) q.real.rotation.x = -spins.far / 0.92; if (q.chain) { q.chain.front.rotation.x = -spins.far / 0.92; q.chain.back.rotation.x = -spins.far / 0.4; q.chain.run(spins.far / (0.92 * 0.0254 / 0.094)); } } };
+    const turning = () => { work?.turn(spins.far); for (const q of pieces) if (q.in && !q.job) { if (q.spin) q.real.rotation.x = -spins.far / 0.4; if (q.crank) q.real.rotation.x = -spins.far / 0.92; if (q.chain) { q.chain.front.rotation.x = -spins.far / 0.92; q.chain.back.rotation.x = -spins.far / 0.4; q.chain.run(spins.far / (0.92 * 0.0254 / 0.094)); } } };
 
     // ---------- above the picture ----------
     const el = document.createElement("div");
     el.id = "rig";
-    el.innerHTML = '<header><h1>' + RIG[k].name + '</h1><small></small></header><div class="keep"></div><button class="shut" data-r="shut" aria-label="Закрыть">' + glyph("close") + '</button><p class="line" role="status"><span></span><button data-r="make" hidden>Сделать</button></p><i class="hint" hidden><i></i>' + glyph("next") + '</i><b class="won" hidden></b><nav>' +
+    el.innerHTML = '<header><h1>' + RIG[k].name + '</h1><small></small></header><div class="keep"></div><button class="shut" data-r="shut" aria-label="Закрыть">' + glyph("close") + '</button><p class="line" role="status"><span></span><button data-r="make" hidden>Сделать</button></p><i class="hint" hidden><i></i>' + glyph("next") + '</i><b class="won" hidden></b>' + (kit.nodes ? '<button class="all" data-r="all" hidden>Поставить всё</button>' : "") + "<nav>" +
       many.map((p) => '<button data-r="put" data-p="' + p + '">' + g.art(p) + "<b></b><u hidden></u></button>").join("") + '</nav><i class="dark"></i>';
     const $ = (q) => el.querySelector(q), bar = $(".line"), word = $(".line span"), make = $(".line button"), hint = $(".hint"), won = $(".won");
     let wants = "";
     function line(text, sec = 3, p = "") { word.textContent = text; wants = p; make.hidden = !p; bar.className = "line on"; told = sec; }
+    // What is still missing for it can stay on his screen, see pins.js.
+    const pin = () => { $(".keep").innerHTML = button(s, k === "grom" ? idOf(k) : "build:" + k, { glyph }); };
     function tray() {
+      if (work) return work.tray();
       $("header small").textContent = progress(s, k);
-      // What is still missing for it can stay on his screen, see pins.js.
-      $(".keep").innerHTML = button(s, k === "grom" ? idOf(k) : "build:" + k, { glyph });
+      pin();
       for (const b of el.querySelectorAll("nav button")) {
         const p = b.dataset.p, n = onIt(s, k, p), all = needs(k)[p], own = min(all - n, have(s, k, p)), can = !no(s, k, p);
         b.className = n >= all ? "done" : can ? "lit" : own ? "wait" : "none";
@@ -180,7 +180,7 @@ export function createRig(g) {
       if (last?.job && last.job.how && last.job.u < 1) last.job.alone = 1e9;
       // Nuts, tape and iron go on one after the other with a single tap, as many as he has: everything else piece by piece.
       const lot = [], same = pieces.filter((o) => o.k === p), little = same.length > 1 && !same.some((o) => o.how);
-      for (let n; (!lot.length || (little && !no(s, k, p))) && (n = put(s, k, p)); ) lot.push(...(k === "grom" ? pieces.filter((o) => o.k === p) : [pieces.find((o) => o.k === p && o.n === n)]));
+      for (let n; (!lot.length || (little && !no(s, k, p))) && (n = put(s, k, p)); ) lot.push(pieces.find((o) => o.k === p && o.n === n));
       if (!lot.length) return;
       told = min(told, 0.01);
       tray();
@@ -188,13 +188,12 @@ export function createRig(g) {
       if (full(s, k)) { phase = "last"; g.finish(k); }
       g.learned?.(k);
       g.save();
-      kit.prepare?.();
       lot.forEach((q, i) => { q.in = true; q.job = { t: -i * (!little ? 0.34 : q.small ? STEP : STEP * 1.7), see: little && i > 0, way: "fly", u: 0, how: by || lot.length > 1 ? "" : q.how, from: by && !i ? [by.x, by.y] : null, far: by && !i ? by.far : 0, tile: p, long: by && !i ? 0.3 : q.small ? 0.42 : 0.58, alone: 0, down: false }; dress(q); last = q; });
       const q = lot[0];
       look(...q.see, q.at, q.small ? 6.5 : 5);
       hold = 1e9;
       g.play("rig-take", 0.8);
-      if (p === RIG[k].first && k !== "grom") jaws(true);
+      if (p === RIG[k].first) jaws(true);
     }
     const tile = (p) => el.querySelector('nav [data-p="' + p + '"]');
     const again = (e, name) => { if (!e) return; e.classList.remove(name); void e.offsetWidth; e.classList.add(name); };
@@ -297,7 +296,6 @@ export function createRig(g) {
       if (heavy) puff(p, 6);
       kick(-(d[1] || 0) * (heavy ? 0.9 : 0.25), (heavy ? 0.5 : 0.18) * (Math.random() < 0.5 ? -1 : 1), d[0] * (heavy ? 1.6 : 0.6));
       if (q.lamp) lit(0.55);
-      kit.seated?.(q, !pieces.some((o) => o !== q && o.k === q.k && o.job && o.job.way !== "sit"));
       if (last === q) hold = phase === "last" ? 0.3 : q.small ? 0.75 : 0.95;
       if (heavy && !q.whole && WORD[q.k] && phase !== "last") line(ITEMS[q.k].name, 1.5);
     }
@@ -308,7 +306,7 @@ export function createRig(g) {
 
     // ---------- the lamp in front ----------
     let head = null;
-    function lit(power) { const q = pieces.find((o) => o.lamp && o.in); if (!q) return; if (!head) { head = hall.sprite(0.6, 0.6, { opacity: 0 }); head.position.set(0, 0.0, 0.06).add(V(...(q.shine || [0, 0.985, 0.525])).sub(q.local)); head.renderOrder = 8; q.g.add(head); } head.userData.goal = power; }
+    function lit(power) { const q = (work?.nodes || pieces).find((o) => o.lamp && (o.in || o.shown >= 1)); if (!q) return; if (!head) { head = hall.sprite(0.6, 0.6, { opacity: 0 }); head.position.set(0, 0.0, 0.06).add(V(...(q.shine || [0, 0.985, 0.525])).sub(q.local || V())); head.renderOrder = 8; q.g.add(head); } head.userData.goal = power; }
     if (pieces.some((o) => o.lamp && o.in && !o.job)) lit(0.4);
 
     // ---------- it is done ----------
@@ -341,10 +339,11 @@ export function createRig(g) {
 
     // ---------- fingers and keys ----------
     let turn = null, awake = false, told2 = -1e9;
-    const press = (b) => { const r = b.dataset.r; if (r === "shut") { g.play("click"); shut(); } else if (r === "put") tap(b.dataset.p); else if (r === "make" && wants) { g.play("click"); const p = wants; shut(); g.workshop(p); } };
+    const press = (b) => { const r = b.dataset.r; if (r === "shut") { g.play("click"); shut(); } else if (r === "put") tap(b.dataset.p); else if (r === "tile") work.tap(b.dataset.key); else if (r === "back") work.home(); else if (r === "all") work.everything(); else if (r === "make" && wants) { g.play("click"); const p = wants; shut(); g.workshop(p); } };
     const touch = {
       pointerdown(e) {
         awake = true;
+        if (work && !(e.button > 0) && !over && phase === "work" && work.down(e)) return;
         const put = e.target.closest?.('[data-r="put"]');
         // Also while his other thumb rests on the picture: the browser makes no click of such a tap.
         if (put && !(e.button > 0) && !pull && !over && phase === "work") { pull = { id: e.pointerId, p: put.dataset.p, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; return; }
@@ -356,6 +355,7 @@ export function createRig(g) {
         try { el.setPointerCapture?.(e.pointerId); } catch { /* The finger is up again already. */ }
       },
       pointermove(e) {
+        if (work?.move(e)) return;
         if (pull && pull.id === e.pointerId) { pull.x = e.clientX; pull.y = e.clientY; if (!pull.q && !pull.off && pull.y0 - pull.y > 18) lift(); return; }
         if (turn?.id !== e.pointerId) return;
         const dx = e.clientX - turn.x, dy = e.clientY - turn.y, X = e.clientX - turn.x0, Y = e.clientY - turn.y0, j = last?.job, now = performance.now(), dt = max(0.004, (now - turn.t) / 1000);
@@ -372,27 +372,29 @@ export function createRig(g) {
         if (to) { to.yaw = eye.yaw; to.pitch = eye.pitch; }
       },
       pointerup(e) {
+        if (work?.up(e)) { told2 = performance.now(); return; }
         // Let go where he has pressed, even if his thumb has slipped a little: a tap. The click that may still come is the same one.
         if (pull && pull.id === e.pointerId) { const { p, x0, y0, off } = pull; told2 = performance.now(); if (!drop() && !off && hypot(e.clientX - x0, e.clientY - y0) < 34) tap(p); return; }
         if (turn?.id !== e.pointerId) return;
         const j = last?.job;
         if (j) j.down = false;
         // A plain tap on the glass: what hangs there goes in, and the finish is over once he has seen it.
-        if (!turn.how && phase === "won") { if ((kit.long || 3.9) - left > 2.5) left = min(left, 0.42); } else if (!turn.how && j?.way === "hand") j.alone = 1e9;
+        if (work && !turn.how && phase !== "won") work.glass(e.clientX, e.clientY);
+        else if (!turn.how && phase === "won") { if ((kit.long || 3.9) - left > 2.5) left = min(left, 0.42); } else if (!turn.how && j?.way === "hand") j.alone = 1e9;
         if (performance.now() - turn.t > 90) eye.w = eye.p = 0; turn = null;
       },
-      pointercancel(e) { if (pull && pull.id === e.pointerId) drop(true); else touch.pointerup(e); },
+      pointercancel(e) { if (work?.off(e)) return; if (pull && pull.id === e.pointerId) drop(true); else { if (turn?.id === e.pointerId) turn.how ||= "turn"; touch.pointerup(e); } },
       // The finger that has opened all this is still on the glass: where it lets go nothing is meant.
-      click(e) { const b = awake ? e.target.closest?.("[data-r], [data-op]") : null; if (b?.dataset.op) { g.pin(b.dataset.op.slice(4)); tray(); } else if (b && !(b.dataset.r === "put" && e.detail && performance.now() - told2 < 700)) press(b); },
+      click(e) { const b = awake ? e.target.closest?.("[data-r], [data-op]") : null; if (b?.dataset.op) { g.pin(b.dataset.op.slice(4)); tray(); } else if (b && !(["put", "tile", "back", "all"].includes(b.dataset.r) && e.detail && performance.now() - told2 < (work ? 350 : 700))) press(b); },
       contextmenu(e) { e.preventDefault(); },
       wheel(e) { eye.w += clamp(e.deltaY, -60, 60) * 0.02; to = null; },
     };
     for (const [name, fn] of Object.entries(touch)) el.addEventListener(name, fn, name === "wheel" ? { passive: true } : undefined);
     // The game behind it hears no key.
-    const key = (e) => { if (e.type === "keydown" && !e.repeat) { if (e.code === "Escape") shut(); else if (e.code === "ArrowLeft" || e.code === "ArrowRight") { to = null; eye.w = e.code === "ArrowLeft" ? -3 : 3; } else if (["Enter", "Space"].includes(e.code)) { const p = ready(s, k)[0]; if (p) tap(p); } } e.stopImmediatePropagation(); if (e.code !== "F5" && !e.ctrlKey && !e.metaKey) e.preventDefault(); };
+    const key = (e) => { if (e.type === "keydown" && !e.repeat) { if (e.code === "Escape") shut(); else if (e.code === "ArrowLeft" || e.code === "ArrowRight") { to = null; eye.w = e.code === "ArrowLeft" ? -3 : 3; } else if (["Enter", "Space"].includes(e.code)) { const p = work ? "" : ready(s, k)[0]; if (work) work.enter(); else if (p) tap(p); } } e.stopImmediatePropagation(); if (e.code !== "F5" && !e.ctrlKey && !e.metaKey) e.preventDefault(); };
     addEventListener("keydown", key, true);
     addEventListener("keyup", key, true);
-    const away = () => { const j = last?.job; if (j) j.down = false; turn = null; if (pull) drop(true); };
+    const away = () => { const j = last?.job; if (j) j.down = false; turn = null; work?.off(); if (pull) drop(true); };
     addEventListener("blur", away);
 
     // ---------- one picture ----------
@@ -402,6 +404,8 @@ export function createRig(g) {
       if (hold < 1e8 && (hold -= dt) < 0) { hold = 1e9; if (phase === "work") rest(); }
       place(dt);
       for (const q of pieces) if (q.job) carry(q, dt);
+      for (const v of [...waits]) if ((v.t -= dt) <= 0) { waits.splice(waits.indexOf(v), 1); v.fn(); }
+      work?.step(dt);
       if (pull?.q) hang(dt);
       if (over) return;
       if (phase === "won") { celebrate(dt); if (over) return; turning(); }
@@ -425,12 +429,14 @@ export function createRig(g) {
     function shut() {
       if (over) return;
       if (pull) drop(true);
+      work?.off();
       over = true;
       for (const [name, fn] of Object.entries(touch)) el.removeEventListener(name, fn);
       removeEventListener("keydown", key, true);
       removeEventListener("keyup", key, true);
       removeEventListener("blur", away);
       for (const q of pieces) { q.g.traverse((m) => { if (m.isMesh && !m.userData.lent) m.geometry.dispose(); if (m.isInstancedMesh) m.dispose(); }); }
+      work?.dispose();
       base.traverse((m) => m.isMesh && m.geometry.dispose());
       hall.dispose(); dust.dispose(); glow.dispose(); kit.dispose?.();
       sun.dispose(); for (const l of lamps) l.dispose();
@@ -447,18 +453,23 @@ export function createRig(g) {
     // ---------- everything stands there ----------
     document.body.classList.add("rigging");
     document.body.append(el);
+    if (kit.nodes) {
+      work = createNodes({ g, k, kit, scene, body, cam, el, line, look, inside, pixels, sparks, puff, kick, lit, pin, through, play: g.play, phase: () => phase, last() { phase = "last"; }, hold(sec) { hold = sec; }, later: (sec, fn) => waits.push({ t: sec, fn }) });
+      if (work.nodes.some((q) => q.lamp && q.shown >= 1)) lit(0.4);
+    }
     tray();
     fit();
     look(kit.see[0], kit.see[1], 1, null, 2.6);
     step(0.0001);
     paint();
     g.play("rig-open");
-    const can = ready(s, k);
-    if (!can.length && phase === "work") line(no(s, k, many.find((p) => onIt(s, k, p) < needs(k)[p])), 3.4);
+    const can = work ? [] : ready(s, k);
+    if (work) work.start();
+    else if (!can.length && phase === "work") line(no(s, k, many.find((p) => onIt(s, k, p) < needs(k)[p])), 3.4);
     else if (!seen.has("turn")) { seen.add("turn"); line("Крутите пальцем, детали внизу", 3.2); }
     return {
-      k, pieces, scene, cam, eye, el, took: performance.now() - start, frame(dt) { step(min(dt, 0.1)); if (!over) paint(); }, step, paint, shut, tap, look, pixels, hall, body,
-      get phase() { return phase; }, get told() { return told > 0 ? word.textContent : ""; }, get held() { return last?.job?.way === "hand" ? last.k : null; }, get busy() { return pieces.some((q) => q.job); }, get to() { return to; }, get left() { return left; },
+      k, pieces, work, scene, cam, eye, el, took: performance.now() - start, frame(dt) { step(min(dt, 0.1)); if (!over) paint(); }, step, paint, shut, tap, look, pixels, hall, body,
+      get phase() { return phase; }, get told() { return told > 0 ? word.textContent : ""; }, get held() { return last?.job?.way === "hand" ? last.k : null; }, get busy() { return pieces.some((q) => q.job) || !!work?.busy; }, get to() { return to; }, get left() { return left; },
       // For a robot: the thumb does what is asked for.
       thumb() { const j = last?.job; if (j?.way === "hand") j.alone = 1e9; },
     };

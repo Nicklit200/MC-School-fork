@@ -4,7 +4,7 @@ import { soil, rand, reseed, dispose } from "./models.js";
 import { dice } from "./dice.js";
 import { Batch, MAT, U, PARTS, loadArt, tileOf } from "./batch.js";
 import { house, reveal, swing, bolt, FLOOR } from "./houses.js";
-import { findOf, stock, show, recall, forget, fill, redraw, remember, carry } from "./finds.js";
+import { deal, findOf, stock, show, recall, forget, fill, redraw, remember, carry } from "./finds.js";
 import { PROPS, kit, stone, tree, bush, hedge } from "./props.js";
 import { YARD, crops, fence, pumpkin } from "./outdoor.js";
 import { farm } from "./farm.js";
@@ -158,7 +158,8 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
       return g;
     },
     // ---------- doors and rooms ----------
-    openRoom(R, now) { if (R.open) return; R.open = true; R.sink = now ? 1 : 0; show(W, R); grid2.look(R); R.next.forEach((q) => W.openRoom(q, now)); },
+    // While the place is being built nothing is put on a shelf yet: first deal() has to know what lies where, then all open rooms are shown.
+    openRoom(R, now) { if (R.open) return; R.open = true; R.sink = now ? 1 : 0; if (W.dealt) show(W, R); grid2.look(R); R.next.forEach((q) => W.openRoom(q, now)); },
     openDoor(d, side = 1, now) {
       Object.assign(d, { free: true, lock: null, still: false, to: d.side ? -d.side : side });
       if (now) d.now = d.roll ? 0.96 : d.slide ? 1 : d.to * (d.wide || 1.5) * 0.99;
@@ -231,6 +232,8 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
   for (const d of W.doors) if (taps.has(d.id)) { const K = taps.get(d.id); if (K.open) W.openDoor(d, K.open, true); else Object.assign(d, { was: d.lock, lock: K.lock }); } else if (free1.has(d.id)) W.openDoor(d, free1.get(d.id), true); else if (d.lock !== "held" && (memory.cut?.[d.id] || state.open?.[d.id])) W.openDoor(d, state.open?.[d.id] || 1, true);
   grade(W, "sealed");
   for (const f of W.finds) recall(W, f);
+  deal(W);
+  W.dealt = true;
   const home = !arrive && state.zone === zone && W.roomAt(state.x, state.z, state.l || 0);
   // Who comes from elsewhere starts at the entrance. So does a save of an earlier version that stands
   // behind a lock that was not there. At home the game says where he steps in.
@@ -246,7 +249,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
   }
 
   return {
-    W, edge: E, start: plan.start, faces: built.faces, solids: W.solids, near: free.near, floor: floorAt, root, deep, spawns: W.spawns, nodes: W.nodes, finds: W.finds, doors: W.doors, stairs: W.stairs, roomAt: W.roomAt,
+    W, edge: E, start: plan.start, faces: built.faces, solids: W.solids, near: free.near, floor: floorAt, root, deep, spawns: W.spawns, nodes: W.nodes, finds: W.finds, deal: W.deal, doors: W.doors, stairs: W.stairs, roomAt: W.roomAt,
     chart: (l = 0) => (charts[l] ??= chart(W, paint, l)),
     hits: free.hits,
     inHouse: (x, z, l = 0) => !!W.roomAt(x, z, l),

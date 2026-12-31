@@ -12,17 +12,18 @@ export function pairs() {
     return second;
   };
 }
-// How far he has come. He throws himself forward and is as fast as a runner when he gets up.
-export function covered(t) {
-  const u = Math.min(1, t / ROLL.time);
-  return (ROLL.way * u * (4 - u)) / 3;
+// How far he has come. He throws himself forward and is as fast as a runner when he gets up. way, time: with trained legs he rolls
+// farther and faster, see rollOf() in skills.js.
+export function covered(t, { way, time } = ROLL) {
+  const u = Math.min(1, t / time);
+  return (way * u * (4 - u)) / 3;
 }
 const ease = (u) => { const v = Math.max(0, Math.min(1, u)); return v * v * (3 - 2 * v); };
 // The ball he makes of himself turns around this point: height and distance from the feet.
 const HIGH = 0.5, AHEAD = 0.2;
 // The somersault: he tucks himself in, goes over once and comes up again. Call it after the usual pose.
-export function somersault(r, t, facing) {
-  const u = t / ROLL.time, k = ease(u / 0.2) * (1 - ease((u - 0.72) / 0.28)), a = 2 * Math.PI * ease((u - 0.02) / 0.92), to = (o, axis, v) => { o[axis] += (v - o[axis]) * k; };
+export function somersault(r, t, facing, time = ROLL.time) {
+  const u = t / time, k = ease(u / 0.2) * (1 - ease((u - 0.72) / 0.28)), a = 2 * Math.PI * ease((u - 0.02) / 0.92), to = (o, axis, v) => { o[axis] += (v - o[axis]) * k; };
   r.hips.position.y += (0.47 - r.hips.position.y) * k;
   for (const l of r.legs) { to(l.up.rotation, "x", -2.05); to(l.low.rotation, "x", 2.25); }
   for (const l of r.arms) { to(l.up.rotation, "x", -1.05); to(l.up.rotation, "z", 0); to(l.low.rotation, "x", -1.5); }

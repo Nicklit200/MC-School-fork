@@ -34,6 +34,8 @@ vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string,
 import { Group } from 'three'
 import { intoHouse } from './severHouse'
 // @ts-ignore: plain JS game module
+import * as rig from '../../sever/rig.js'
+// @ts-ignore: plain JS game module
 import { sync } from '../../sever/estate.js'
 // @ts-ignore: plain JS game module
 import { WINGS } from '../../sever/plot.js'
@@ -224,20 +226,21 @@ describe('Sever garage in the game', () => {
     expect([box.store.length, op('trunk').classList.contains('busy')]).toEqual([15, true])
     for (let t = 0; t < 3.1; t += 0.05) g.panel.tick(0.05)
     expect([box.store.length, own.g !== was, op('trunk').disabled, text('.plan .won'), text('.plan footer button')]).toEqual([20, true, true, 'Готово', 'Уже на велосипеде'])
-    // The motorcycle tells where its next part lies, and where every other one of them.
-    s.chest = s.chest.filter((o: any) => !['frame', 'tyre', 'block'].includes(o.k))
+    // The motorcycle shows its nodes, how far each of them is, and where the next thing it lacks is found.
+    s.chest = s.chest.filter((o: any) => !['jet', 'spoke', 'fuse', 'frame', 'tyre', 'block', 'gastank'].includes(o.k))
+    s.rig = { moto: { carb: { gasket: 3 } } }
     op('recipe:moto').click()
-    expect(text('.plan .where')).toBe('Рама мотоцикла: Дубовый лес, разбитый мотоцикл')
-    expect(document.querySelectorAll('.moto .tiles button').length).toBe(8)
+    expect([text('.plan small'), text('.plan .where')]).toEqual(['готово: ' + rig.percent(s, 'moto') + '%', 'Электрика. ' + rig.whence('moto', 'fuse')])
+    expect([...document.querySelectorAll('.moto .tiles button')].map((e) => (e as HTMLElement).dataset.op)).toEqual(['carb', 'frame', 'block', 'tyre', 'gastank', 'battery', 'drive', 'seat'].map((id) => 'part:' + id))
     op('part:tyre').click()
-    expect(text('.plan .where')).toBe('Мотоколесо: Дубовый лес')
-    op('part:battery').click()
-    expect(text('.plan .where')).toBe('Аккумулятор: лежит дома')
-    // He puts it together in its own picture, part by part, so nothing here has to be complete.
+    expect(text('.plan .where')).toBe('Колёса. ' + rig.whence('moto', 'spoke'))
+    op('part:frame').click()
+    expect(text('.plan .where')).toBe('Рама. Всё для этого узла есть')
+    // He puts it together in its own picture, node by node, so nothing here has to be complete.
     expect([text('.plan .warn'), op('make'), op('rig:moto').disabled]).toEqual([undefined, null, false])
     op('recipe:grom').click()
-    // The car: what it takes, and where each of it will be found.
-    expect([text('.plan h2'), document.querySelectorAll('.plan .tiles button').length, text('.plan .where'), text('.plan .warn')]).toEqual(['«Гром»', 6, 'Широкое колесо: лежит дома', 'Сначала постройте гараж с воротами.'])
+    // The car: its nodes, and what has to be there first.
+    expect([text('.plan h2'), document.querySelectorAll('.plan .tiles button').length, text('.plan .warn')]).toEqual(['«Гром»', 7, 'Сначала постройте гараж с воротами.'])
     op('recipe:up').click()
     expect(text('.plan')).toMatch(/Откроется: разводной ключ, канистра бензина/)
     // It gets better in the window of the base only.

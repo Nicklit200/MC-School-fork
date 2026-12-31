@@ -3,13 +3,14 @@
 import { BUILDS, ITEMS, ZONES } from "./data.js";
 import { PINS, RINGS, WAYS, isWild, spotOf, spotsOf } from "./atlas.js";
 import { count } from "./inventory.js";
+import { fleet as legs } from "./skills.js";
 import * as rig from "./rig.js";
-import { MARKS, glyph, mark } from "./icons.js";
+import { glyph, mark } from "./icons.js";
+import { PLACES } from "./boxes.js";
 import { ROADS, cleared, clearedAt, feelOf, isClear, left, lockOf, opensWith, progressOf } from "./roads.js";
 import { bar, saying, shade } from "./clearing.js";
-import { WORDS, caller, lives } from "./people.js";
+import { WORDS, caller } from "./people.js";
 import * as cycle from "./cycle.js";
-import { partIn, where as lying } from "./wheels.js";
 import { BY, HAPPENED, NEED, happenedSign, mapGlyph, placeSign, trips } from "./mapsigns.js";
 import * as bay from "./bayview.js";
 
@@ -43,16 +44,14 @@ export function createChart({ g, s, btn, art, at }) {
   const fields = (road) => bar(cleared(s, road)) + '<ul class="fields">' + road.groups.map((v, i) => { const n = clearedAt(s, road)[i]; return '<li class="' + (n < 100 ? "" : "ok") + '" data-k="' + shade(n) + '" aria-label="' + v.name + ": " + saying(n).toLowerCase() + '">' + v.name + (n < 100 ? '<i style="width:' + n + '%"></i>' : "<b>" + glyph("check") + "</b>") + "</li>"; }).join("") + "</ul>";
   // Why it is worth clearing.
   const reward = (road) => { const list = opensWith(road).filter((i) => lockOf(s, i) === road).map((i) => ZONES[i].name + (grounded(s, i) ? " (нужен " + BY[NEED[farOf(i)]][1].replace("машина", "«Гром»") + ")" : "")); return list.length ? '<p class="note">Очистите дорогу, и откроется: ' + list.join(", ") + ".</p>" : ""; };
-  // The mechanic has told him what to look for: then the map knows where it lies.
-  const partOf = (i) => { const k = lives(s, "mechanic") && partIn(s, i); return k ? '<p class="afar">' + mark("moto") + lying(k) + ".</p>" : ""; };
   // Somebody has been heard. In a wood he sits where something has happened, or at the first of them.
   const heardAt = (i, spot) => { const who = caller(s, i); if (!who || !isWild(i)) return who; const box = spotsOf(i).find((p) => signsAt(s, p.id).some((q) => ["train", "trailer"].includes(q.kind))) || spotsOf(i)[0]; return box.id === (spot || spotsOf(i)[0].id) ? who : null; };
   const whoIn = (i, spot) => { const t = WORDS[heardAt(i, spot)]?.afar; return t ? '<p class="afar">' + mark("friend") + t + ".</p>" : ""; };
   const kindOf = (kind) => ({ ...HAPPENED[kind], ...g.events?.[kind] });
   const told = (spot) => signsAt(s, spot).map((q) => { const v = kindOf(q.kind); return '<p class="told"><i>' + happenedSign(q.kind) + "</i><span>" + (v.hint || v.name || "Там что-то случилось") + "<b>" + trips(q.left) + "</b></span></p>"; }).join("");
   const head = (i, name, cls = "") => '<section class="plan ' + cls + '"><small class="risk' + i + '">' + ZONES[i].risk + "</small><h1>" + name + "</h1>";
-  // What is to be found there, in pictures. The rarest thing of all comes first.
-  const finds = (i) => '<div class="marks">' + (NEAR.includes(i) && lack(s).length ? '<i class="rare" role="img" aria-label="Части велосипеда, на старых велосипедах">' + mark("bike") + "</i>" : "") + ZONES[i].marks.map((k) => '<i role="img" aria-label="' + MARKS[k][0] + '">' + mark(k) + "</i>").join("") + "</div>";
+  // What is to be found there and hardly anywhere else, in six pictures. The rarest thing of all comes first.
+  const finds = (i) => '<div class="marks">' + (NEAR.includes(i) && lack(s).length ? '<i class="rare" role="img" aria-label="Части велосипеда, на старых велосипедах">' + mark("bike") + "</i>" : "") + (PLACES[i]?.shows || []).map((k) => '<i class="thing" role="img" aria-label="' + ITEMS[k].name + '">' + art(k) + "</i>").join("") + "</div>";
   // How he goes, how far it is and how long it takes, and what waits on the way.
   // sit: what he could go on, as soon as he sits on it.
   function way({ road, stop, free, guide, wait, tow }, place, spot, sit) {
@@ -62,7 +61,7 @@ export function createChart({ g, s, btn, art, at }) {
     if (guide && !here) return '<p class="trail free">' + glyph("check") + guide + " знает тропу в обход тумана</p>";
     if (!road) return free && !here ? '<p class="trail free">' + glyph("check") + "Дорога свободна. Безопасно в обе стороны</p>" : "";
     const { been } = progressOf(s, road), known = been || cleared(s, road) > 0;
-    return (stop === place ? "" : '<p class="note">Дорога туда идёт не прямо. Сначала ' + ZONES[stop].to.toLowerCase() + ".</p>") + '<p class="trail">' + how + "<b>" + road.length + "\u00a0м</b>" + word.toLowerCase().replace("громе", "Громе") + ", около " + Math.round(road.length / feelOf(road, by || undefined).speed) + "\u00a0с" + (known ? "" : ". В тумане кто-то бродит") + "</p>" + (known ? fields(road) : "") + (sit ? "" : reward(road));
+    return (stop === place ? "" : '<p class="note">Дорога туда идёт не прямо. Сначала ' + ZONES[stop].to.toLowerCase() + ".</p>") + '<p class="trail">' + how + "<b>" + road.length + "\u00a0м</b>" + word.toLowerCase().replace("громе", "Громе") + ", около " + Math.round(road.length / (feelOf(road, by || undefined).speed * (road.by === "foot" || !by ? legs(s) : 1))) + "\u00a0с" + (known ? "" : ". В тумане кто-то бродит") + "</p>" + (known ? fields(road) : "") + (sit ? "" : reward(road));
   }
   const glyphOf = (by) => (CLASS[by] ? glyph(CLASS[by]) : mapGlyph("foot"));
   // Another road has to be free first.
@@ -93,7 +92,7 @@ export function createChart({ g, s, btn, art, at }) {
     const t = trip(place, spot), run = !!t.road, sit = t.wait || t.guide || t.tow ? "" : afoot(place), stay = here(place, spot), word = stay ? "Остаться здесь" : packs(place, spot) ? "Собраться" : place ? "Перейти" : "Домой";
     // The way to the other wood leads through his yard, and somebody still waits on it: first he goes home.
     const past = beside(place, spot) && run && !t.wait, line = sit ? '<p class="trail sit">' + glyphOf(sit) + (cycle.lineOf?.(s, place) || cycle.SIT?.[sit] || "") + "</p>" : "";
-    return head(place, name) + (place ? finds(place) : "") + '<p class="info">' + z.info + ".</p>" + told(spot) + whoIn(place, spot) + partOf(place) + line + way(t, place, spot, sit) +
+    return head(place, name) + (place ? finds(place) : "") + '<p class="info">' + z.info + ".</p>" + told(spot) + whoIn(place, spot) + line + way(t, place, spot, sit) +
       "<footer>" + (sit ? btn("sit:" + sit, SEEK[sit] || "Понятно", "gold wide") : past ? btn("place:0", "Домой", "gold wide") : btn("go", word, "gold wide", (!!s.wave || !!t.wait) && !stay)) + "</footer></section>";
   }
 

@@ -1,13 +1,13 @@
 // «Гром»: what it takes until the old car runs again, what can be hung on it, what it has gone through and what it carries.
 // Rules and words without a screen, so that tests can cover them. How it looks: car.js, its window: gromview.js, the work in
 // its room: fitting.js, the ride: roads.js and dash.js.
-import { FROM, ITEMS } from "./data.js";
 import { count, levelOf, missing, take } from "./inventory.js";
 import { lives } from "./people.js";
 import { hallOf, homed } from "./carbay.js";
 import { lists, own } from "./cycle.js";
-import { LIE } from "./wheels.js";
-import { lockOf } from "./roads.js";
+import { nodesOf } from "./nodes.js";
+import { below, fitsNow, percent, share } from "./rig.js";
+import { BIGS } from "./wheels.js";
 
 // ---------- what a game knows about it ----------
 // on: the parts that are in it. hp: how whole it is, out of a hundred. kit: what hangs on it. paint: which of the colours.
@@ -19,18 +19,21 @@ export const HP = 100, CELLS = 60, MORE = 15, CANS = 2;
 const g = (s) => s.grom || blank();
 
 // ---------- the repair ----------
-// Six things, each of them mounted on its own, in any order.
-export const PARTS = ["bigwheel", "v8", "radiator", "gearbox", "pump", "battery"];
-export const NEED = { bigwheel: 4, v8: 1, radiator: 1, gearbox: 1, pump: 1, battery: 1 };
+// Seven nodes, each of them out of many small parts, in any order: how they are filled is in rig.js. on: those that are complete, 1, it was
+// a whole one with everything that belongs to it, 2, he has put it together himself.
+export const PARTS = nodesOf("grom").map(({ id }) => id);
 export const GARAGE = 3;
-export const isOn = (s, k) => !!g(s).on[k];
+export const isOn = (s, k) => !!g(s).on[k] || (k === "carb" && !!g(s).on.v8 && g(s).on.v8 !== 2);
 export const done = (s) => PARTS.filter((k) => isOn(s, k)).length;
 export const runs = (s) => done(s) === PARTS.length;
-// How many of them there are, wherever they lie: on the shelves, in his backpack, in the boot of the car itself.
-export const have = (s, k) => Math.min(NEED[k], own(s, k));
-export const ready = (s, k) => !isOn(s, k) && have(s, k) >= NEED[k];
 function pull(s, k, n) {
   for (const l of lists(s)) for (let i = l.length; i-- && n; ) if (l[i]?.k === k) { const c = Math.min(n, l[i].n); n -= c; if (!(l[i].n -= c)) l[i] = null; }
+}
+// One of the nodes is complete. With the last one it runs: it is whole, its boot is as big as it gets, and it is the first he thinks of
+// when he wants to drive.
+export function fitted(s, k, how = 2) {
+  s.grom.on[k] = how;
+  if (runs(s)) { s.grom.hp = HP; roomy(s); delete s.cycle?.pick; }
 }
 // The pieces of the drawing: under which name each of them lies about, and where.
 export const PLANS = { 1: ["plan", "Старый бункер, хранилище на нижнем этаже"], 2: ["plan2", "Торговый город, автосалон"], 3: ["plan3", "Старый аэродром, ангар"] };
@@ -43,54 +46,30 @@ function study(s, n) {
 }
 // It is worked on in peace, and only at home.
 const away = (s) => (s.zone ? "Сначала вернитесь домой" : s.wave ? "Сначала отбейте атаку" : "");
-// What has to be there before anything can be done to it, or nothing: the room, the car in it, the man, the garage. k: this part: what
-// is light he puts on by himself as soon as the car stands in there, only what is heavy takes the mechanic and his hoist.
-export const HEAVY = ["v8", "gearbox"];
-export function barred(s, k) {
+// What has to be there before anything can be done to it, or nothing: the room, the car in it, the man, the garage. small: he puts small
+// parts into it. That he does by himself as soon as the car stands in there, only what hangs on it takes the mechanic and his hoist.
+export function barred(s, small) {
   if (!hallOf(s)) return "Сначала постройте гараж с воротами";
   if (!homed(s)) return "Сначала закатите «Гром» в гараж";
-  if (k && !HEAVY.includes(k)) return "";
+  if (small) return "";
   if (!lives(s, "mechanic")) return "Нужен механик. Ищите живых людей: кто-то из них это умеет";
   return levelOf(s, "garage") < GARAGE ? "Сначала улучшите гараж до " + GARAGE + " уровня" : "";
 }
-// Why this part cannot be mounted now, or nothing.
-export function fitNo(s, k) {
-  if (isOn(s, k)) return "Уже стоит";
-  if (away(s)) return away(s);
-  if (have(s, k) < NEED[k]) return ITEMS[k].name + ": " + FROM[k];
-  return barred(s, k) || (k === "v8" && !drawn(s, 1) ? "Нужна схема, часть 1 из 3. " + PLANS[1][1] : "");
-}
-export function fit(s, k) {
-  if (fitNo(s, k)) return false;
-  pull(s, k, NEED[k]);
-  if (k === "v8") study(s, 1);
-  s.grom.on[k] = 1;
-  // Now it runs: it is whole, its boot is as big as it gets, and it is the first he thinks of when he wants to drive.
-  if (runs(s)) { s.grom.hp = HP; roomy(s); delete s.cycle?.pick; }
-  return true;
-}
-// What he can mount right now, and what he is after: what lies where he is, then the first he can get to.
-export const next = (s) => PARTS.find((k) => !fitNo(s, k)) || null;
-export const missed = (s) => PARTS.filter((k) => !isOn(s, k) && own(s, k) < NEED[k]);
-export function wanted(s) {
-  const miss = missed(s), zone = (k) => LIE[k]?.zone;
-  return miss.find((k) => zone(k) !== undefined && zone(k) === s.zone) || miss.find((k) => zone(k) !== undefined && !lockOf(s, zone(k))) || miss[0] || null;
-}
 
 // ---------- how it looks by now ----------
-// Every part that is in it takes away some of the rust, and something of its own can be seen: see car.js. Once it runs, what the
-// road has done to it can be seen as well: first the windscreen, then the wing, a lamp and a tyre, and in the end it stands there
-// like a wreck.
-const RUST = [1, 0.82, 0.66, 0.5, 0.33, 0.16, 0], SCARS = [[75, "crack"], [50, "dent"], [35, "drop"], [20, "gone"], [0, "flat"]];
+// Every small part that is in it takes away some of the rust, and of every complete node something of its own can be seen: see car.js.
+// Once it runs, what the road has done to it can be seen as well: first the windscreen, then the wing, a lamp and a tyre, and in the end
+// it stands there like a wreck.
+const SCARS = [[75, "crack"], [50, "dent"], [35, "drop"], [20, "gone"], [0, "flat"]];
 // Paint: the old orange first. ink: the stripes and the bolt.
 export const PAINTS = [
   { name: "Огонь", hex: 0xa83a08, ink: "#121010" }, { name: "Вишня", hex: 0x7a0d12, ink: "#e8e2d2" }, { name: "Гроза", hex: 0x123a78, ink: "#e8e2d2" },
   { name: "Уголь", hex: 0x17191c, ink: "#c8501a" }, { name: "Болото", hex: 0x3a4a18, ink: "#121010" },
 ];
 export function shape(s) {
-  const q = g(s), n = done(s), { on, kit } = q, p = PAINTS[q.paint] || PAINTS[0], fresh = n === PARTS.length, hp = fresh ? q.hp : HP;
+  const q = g(s), { on, kit } = q, p = PAINTS[q.paint] || PAINTS[0], fresh = runs(s), n = share(s, "grom"), hp = fresh ? q.hp : HP;
   return {
-    rust: RUST[n], hex: n || q.paint ? p.hex : undefined, ink: p.ink, flat: !on.bigwheel, worn: on.bigwheel ? 0 : 1, gone: !on.radiator, crack: !on.pump, drop: !on.pump, dent: !on.gearbox, door: on.gearbox ? 0 : 0.42,
+    rust: Math.round((1 - n) * 25) / 25, hex: n || q.paint ? p.hex : undefined, ink: p.ink, flat: !on.bigwheel, worn: on.bigwheel ? 0 : 1, gone: !on.radiator, crack: !on.pump, drop: !on.pump, dent: !on.gearbox, door: on.gearbox ? 0 : 0.42,
     bay: { v8: !!on.v8, radiator: !!on.radiator, battery: !!on.battery }, lit: fresh,
     kit: { ram: !!kit.ram, plates: !!kit.plates, spikes: !!kit.spikes, rack: !!kit.rack, lamps: !!kit.rack, pipes: !!kit.turbo },
     // Scratched to the bare metal, the more the less is left of it.
@@ -144,8 +123,8 @@ export function paint(s, i) {
 // What his hand means beside the car in its room: the picture in which he puts it together, then steel, then the window. sub: in
 // small letters how far it is.
 export function chore(s) {
-  // As long as it does not run all its parts are put in in one picture, see rigview.js.
-  if (!runs(s)) return { k: next(s) || "", text: "Собирать «Гром»", sub: done(s) + " из " + PARTS.length };
+  // As long as it does not run it is put together in one picture, see rigview.js.
+  if (!runs(s)) return { k: fitsNow(s).grom ? "fit" : "", text: "Собирать «Гром»", sub: below(s, "grom") };
   if (hurt(s)) return mendNo(s) ? { k: "", text: "«Гром» побит, нужна сталь: " + bars(s) } : { k: "mend", text: "Починить «Гром», уйдёт стали: " + Math.min(bars(s), count(s, "steel")) };
   return { k: "", text: "Обвес и покраска «Грома»" };
 }
@@ -179,48 +158,42 @@ export function dents(s, hp) {
 export const towed = (s) => !!s.zone && s.cycle?.out === "grom" && !!g(s).left;
 
 // ---------- did he find something? ----------
-// The next thing nobody has told him yet: { k, n }: so many of the six he has or has mounted, or nothing.
-export const got = (s) => PARTS.filter((k) => isOn(s, k) || own(s, k) >= NEED[k]).length;
+// A whole big thing for it nobody has told him about yet, or nothing: a rare stroke of luck, see wheels.js.
 export function found(s) {
-  const q = s.grom, k = PARTS.find((v) => v !== "battery" && !q.on[v] && own(s, v) > (q.had[v] || 0));
-  q.had = Object.fromEntries(PARTS.map((v) => [v, own(s, v)]));
-  return k ? { k, n: got(s) } : null;
+  const q = s.grom, k = BIGS.grom.find((v) => !isOn(s, v) && own(s, v) > (q.had[v] || 0));
+  q.had = Object.fromEntries(BIGS.grom.map((v) => [v, own(s, v)]));
+  return k ? { k } : null;
 }
 
 // ---------- words ----------
-const known = (s) => !!s.folk?.mechanic && !s.folk.mechanic.raw;
 const SAYS = { bigwheel: "Все четыре круглые. Уже хорошо.", v8: "Восемь цилиндров. Вот это сердце!", radiator: "Соты целые, течь не будет.", gearbox: "Тяжёлая, зато передачи щёлкают.", pump: "Качает. Мелочь, а без неё никуда." };
-export const says = (s, k, n) => (n === PARTS.length && known(s) && drawn(s, 1) ? "Для «Грома» есть всё." : SAYS[k]);
+export const says = (k) => SAYS[k];
 // What the mechanic says when it starts, and what stands in the title.
 export const ROAR = "Поёт!", TITLE = ["Гром на ходу", "мест: " + CELLS + ", две канистры на поездку"];
-// What comes next with the car, for the list of the mechanic, see people.js. Nothing when it runs.
+// What comes next with the car, for the list of the mechanic, see people.js. Nothing when it runs. far: how far it is, for his eyes.
 export function task(s) {
   if (runs(s)) return null;
-  const n = got(s), all = PARTS.length;
-  // What he can put on by himself needs no better garage.
-  if (levelOf(s, "garage") < GARAGE && homed(s) && next({ ...s, zone: 0, wave: 0 })) return { id: "mount", text: "Поставить детали на «Гром»", p: done(s), n: all, goal: "grom:mount" };
-  if (levelOf(s, "garage") < GARAGE) return { id: "up3", text: "Улучшить гараж до 3 уровня", goal: "up:garage" };
-  if (!hallOf(s)) return { id: "carbay", text: "Построить гараж с воротами для «Грома»", goal: "build:carbay" };
-  if (!homed(s)) return { id: "roll", text: "Закатить «Гром» в гараж", goal: "grom:roll" };
-  // What he can do about it at home counts wherever he is, and in the middle of an attack as well.
-  if (next({ ...s, zone: 0, wave: 0 })) return { id: "mount", text: "Поставить детали на «Гром»", p: done(s), n: all, goal: "grom:mount" };
-  if (missed(s).length) return { id: "hunt", text: "Найти детали для «Грома»", p: n, n: all, goal: "part:" + wanted(s) };
-  // Everything is found: only the drawing can still be missing. Else it is the people or the room he lacks, and that is told at the car.
-  return drawn(s, 1) ? { id: "mount", text: "Поставить детали на «Гром»", p: done(s), n: all, goal: "grom:mount" } : { id: "plan", text: "Найти схему двигателя в бункере", goal: "grom:plan" };
+  const far = percent(s, "grom") + "%";
+  if (!homed(s)) {
+    if (levelOf(s, "garage") < GARAGE) return { id: "up3", text: "Улучшить гараж до 3 уровня", goal: "up:garage" };
+    return hallOf(s) ? { id: "roll", text: "Закатить «Гром» в гараж", goal: "grom:roll" } : { id: "carbay", text: "Построить гараж с воротами для «Грома»", goal: "build:carbay" };
+  }
+  // Out there he looks for the rest. What fits lies at home mostly, and iron or nuts always do: that is no reason to send him back.
+  return !s.zone && fitsNow(s).grom ? { id: "mount", text: "Поставить детали на «Гром»", far, goal: "grom:mount" } : { id: "hunt", text: "Найти детали для «Грома»", far, goal: "part:grom" };
 }
 
 // ---------- older games ----------
 const whole = (v, top) => Math.min(top, Math.max(0, Math.floor(+v) || 0));
 // Whatever a game says about it, only what makes sense is used.
 export function revive(s) {
-  const v = s.grom && typeof s.grom === "object" && !Array.isArray(s.grom) ? s.grom : {}, fine = (o, keys) => Object.fromEntries(keys.filter((k) => o && typeof o === "object" && o[k]).map((k) => [k, 1])), q = (s.grom = blank());
+  const v = s.grom && typeof s.grom === "object" && !Array.isArray(s.grom) ? s.grom : {}, fine = (o, keys) => Object.fromEntries(keys.filter((k) => o && typeof o === "object" && o[k]).map((k) => [k, o[k] === 2 ? 2 : 1])), q = (s.grom = blank());
   q.on = fine(v.on, PARTS);
   q.kit = runs(s) ? fine(v.kit, KITS) : {};
   q.hp = v.hp === undefined ? HP : whole(v.hp, HP);
   q.paint = PAINTS[v.paint] ? +v.paint : 0;
   q.plans = [1, 2, 3].filter((n) => Array.isArray(v.plans) && v.plans.includes(n));
   q.tank = runs(s) ? whole(v.tank, 2) : 0;
-  q.had = v.had && typeof v.had === "object" ? Object.fromEntries(PARTS.map((k) => [k, whole(v.had[k], 99)])) : Object.fromEntries(PARTS.map((k) => [k, own(s, k)]));
+  q.had = v.had && typeof v.had === "object" ? Object.fromEntries(BIGS.grom.map((k) => [k, whole(v.had[k], 99)])) : Object.fromEntries(BIGS.grom.map((k) => [k, own(s, k)]));
   q.left = runs(s) && s.zone && v.left ? 1 : 0;
   if (!s.zone && Array.isArray(v.from) && v.from.length > 2 && v.from.every(Number.isFinite)) q.from = v.from.slice(0, 4);
   if (!Array.isArray(s.truck)) s.truck = [];

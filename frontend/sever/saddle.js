@@ -11,6 +11,8 @@ import { isBig } from "./halls.js";
 import { beam, mount, moves, sit } from "./mounts.js";
 import { ahead, bumps, BLOW } from "./bumper.js";
 import { dispose } from "./models.js";
+import { createHanging } from "./hanging.js";
+import { KITS, many } from "./outfit.js";
 import { glyph } from "./icons.js";
 import { more } from "./sound.js";
 import { rev } from "./fogsound.js";
@@ -29,15 +31,19 @@ more(({ tone, hiss, rnd, sfx }) => ({
   skid(t, v) { hiss(t, 0.3, rnd(700, 900), 0.26 * v, { q: 0.8, attack: 0.03, bend: 0.6 }); },
 }));
 
-const KINDS = ["bike", "moto"], NAME = { bike: "Велосипед", moto: "Мотоцикл" }, ON = { bike: "Сесть на велосипед", moto: "Сесть на мотоцикл" };
+// The bicycle has a box behind the seat, the motorcycle its bags.
+const KINDS = ["bike", "moto"], BOX = { bike: "Багажник", moto: "Сумки" }, NAME = { bike: "Велосипед", moto: "Мотоцикл" }, ON = { bike: "Сесть на велосипед", moto: "Сесть на мотоцикл" };
 // Seconds until he sits, until he stands beside it, and until he is on his feet again after a fall.
 export const IN = 0.62, OUT = 0.42, FALL = 1.05;
 // From so far he reaches it, and from so far before its place in the garage it is rolled in by itself.
 const REACH = 1.5, TIDY = 2.6;
+// With studs in its tyres the motorcycle turns tighter and stands sooner, see outfit.js. It gets no faster.
+const STUDS = { push: 7, brake: 15, circle: 1.2, grip: 21, pivot: 3 };
 
 export function createSaddle(g) {
   const { s } = g;
   let on = null, bar = null, light = null, zoom = 1, tidy = null, eye = { x: 0, z: 0 };
+  const hanging = createHanging(g);
   // Should a place have none of its own for it, it is put down where one comes in.
   const lay = (k) => { const b = s.built.find((v) => v.t === k), [x, z] = world().start; return b ? world().add(k, x, z, 0, { built: b, store: b, name: BUILDS[k].name }) : null; };
   const world = () => g.world, find = (k) => world()?.objects.find((o) => o.t === k && o.built) || null, all = () => world()?.objects.filter((o) => KINDS.includes(o.t) && o.built) || [];
@@ -77,7 +83,7 @@ export function createSaddle(g) {
   }
   // The picture that only stands there makes room for the one that moves.
   function take(o) {
-    const k = o.t, m = mount(k, o.built.grade || 0), body = { x: o.x, z: o.z, rot: o.rot || 0, v: 0, w: 0, lean: 0 };
+    const k = o.t, m = mount(k, o.built.grade || 0, o.built.kit), body = { x: o.x, z: o.z, rot: o.rot || 0, v: 0, w: 0, lean: 0 };
     on = { k, o, m, body, way: "in", t: 0, far: 0, pedal: 0.6, lift: max(0, o.g.position.y - world().floor(o.x, o.z, 0) - (o.down ? 0.12 : 0)), tip: o.down || (k === "moto" ? 0.055 : 0), stuck: 0, deep: 0, sound: 0, dust: 0, bell: 0, y: world().floor(o.x, o.z, 0), from: { x: s.x, z: s.z }, dir: g.facing, parked: { x: o.x, z: o.z } };
     world().remove(o);
     o.g.visible = false;
@@ -85,7 +91,7 @@ export function createSaddle(g) {
     draw(0);
     return on;
   }
-  function leave() { if (on) { down(true); } forget(); }
+  function leave() { hanging.end(); if (on) { down(true); } forget(); }
   // The place it stood in is gone, and the picture with it.
   function forget() { if (on) { on.m.g.removeFromParent(); dispose(on.m.g); on = null; show(false); } light?.removeFromParent(); tidy = null; }
 
@@ -97,18 +103,21 @@ export function createSaddle(g) {
       if (abs(o.x - s.x) > 3 || abs(o.z - s.z) > 3 || s.l) continue;
       const f = FEEL[o.t], [, v] = seen(o, s), q = spot(o, 0, clamp(v, -f.long, f.long)), d = hypot(q.x - s.x, q.z - s.z);
       if (d >= bd || (world().place ? world().place.parted(s, q, 0) : apart(s, q))) continue;
-      const box = o.built.store, n = box ? box.filter(Boolean).length : 0, back = !!box && v < -f.long * 0.62 && (!!s.zone || n > 0), no = still(s, o.t);
+      const box = o.built.store, n = box ? box.filter(Boolean).length : 0, aft = v < -f.long * 0.62, back = !!box && aft && (!!s.zone || n > 0), no = still(s, o.t);
+      // At home the bags are empty, and behind it his hand means what can be hung on it, see outfit.js.
+      const tune = o.t === "moto" && aft && !back && !o.down && !s.zone && !s.wave && !!garageOf(s) && many(s) < KITS.length;
       bd = d;
-      best = Object.assign((o.hand ??= { t: "saddle", r: 0.35, size: 1, l: 0, of: o }), back ? spot(o, 0, -0.75) : { x: o.x, z: o.z }, { what: back ? "box" : "sit", gap: d, no });
-      best.label = back ? "Багажник: " + n + " из " + box.length : no ? NAME[o.t] + ": бак пуст" : o.down ? "Поднять и сесть" : ON[o.t];
-      best.sub = back || !box ? "" : s.zone ? "сзади багажник: " + n + " из " + box.length : "";
-      best.sign = back ? "pack" : o.t;
+      best = Object.assign((o.hand ??= { t: "saddle", r: 0.35, size: 1, l: 0, of: o }), back || tune ? spot(o, 0, -0.75) : { x: o.x, z: o.z }, { what: back ? "box" : tune ? "tune" : "sit", gap: d, no });
+      best.label = back ? BOX[o.t] + ": " + n + " из " + box.length : tune ? "Улучшить мотоцикл" : no ? NAME[o.t] + ": бак пуст" : o.down ? "Поднять и сесть" : ON[o.t];
+      best.sub = tune ? "стоит улучшений: " + many(s) + " из " + KITS.length : back || !box ? "" : s.zone ? "сзади " + BOX[o.t].toLowerCase() + ": " + n + " из " + box.length : "";
+      best.sign = back ? "pack" : tune ? "gears" : o.t;
     }
     return best;
   }
   function use(h) {
     const o = h.of;
     if (h.what === "box") return g.store(o);
+    if (h.what === "tune") return g.tune();
     const no = still(s, o.t);
     if (no) { g.play("cough"); return void g.say(WHY[no], 3800); }
     climb(o);
@@ -201,7 +210,7 @@ export function createSaddle(g) {
     show(true);
   }
   function rides(dt, dir) {
-    const { k, body, o } = on, base = FEEL[k], f = k === "bike" ? { ...base, fast: base.fast * oiled(s) } : base, no = bad(k), w = world();
+    const { k, body, o } = on, base = FEEL[k], kit = o.built.kit || {}, f = k === "bike" ? { ...base, fast: base.fast * oiled(s) } : kit.spikes ? { ...base, ...STUDS } : base, no = bad(k), w = world();
     if (on.halt) dir = null;
     const pull = dir ? { ...dir, k: min(1, g.pull()) } : null, v0 = body.v, got = ride(body, pull, dt, f, no), limit = w.edge + 1.1;
     // Off the lift and out of the garage: it belongs to the yard from now on.
@@ -223,7 +232,7 @@ export function createSaddle(g) {
     if (pull) on.pedal += (got.far / 0.36) * 0.42;
     on.y += (w.floor(body.x, body.z, 0) - on.y) * min(1, dt * 12);
     noises(dt, pull, v0);
-    const { thrown } = bumps(g, body, k, [base.wide + 0.08, base.long + 0.34], dt);
+    const { thrown } = bumps(g, body, k, [base.wide + 0.08, base.long + (kit.ram ? 0.5 : 0.34)], dt, kit);
     if (thrown) { g.hurt(BLOW[k].hurt, thrown.spec.name.toLowerCase()); fall(thrown); }
   }
   function noises(dt, pull, v0) {
@@ -328,22 +337,25 @@ export function createSaddle(g) {
     if (m.stand) m.stand.rotation.x = way === "ride" || way === "fall" ? -1.45 : way === "in" ? -1.45 * ease(t / IN) : -1.45 * (1 - ease(t / OUT));
   }
   function animate(dt) {
+    hanging.animate(dt);
     if (on) draw(dt);
     // The light of the motorcycle lies on the ground before it.
     const lit = on?.k === "moto" && on.way === "ride";
     if (!lit) light?.removeFromParent();
     else {
-      light ??= beam([0.3, 2.5], 8, 1);
+      const far = !!on.o.built.kit?.lamp;
+      if (light && light.userData.far !== far) { light.removeFromParent(); light = null; }
+      if (!light) { light = far ? beam([0.6, 4.6], 13, 1) : beam([0.3, 2.5], 8, 1); light.userData.far = far; }
       if (light.parent !== on.m.g) on.m.g.add(light);
       const [, y, z] = on.m.lamp;
       light.visible = true;
       light.position.set(0, 0.07, z + 0.1);
       light.rotation.y = on.turn * 0.7;
-      light.material.opacity = 0.4 + random() * 0.03;
+      light.material.opacity = (far ? 0.6 : 0.4) + random() * 0.03;
       light.userData.stars[0].position.set(0, y - 0.07, 0.02);
     }
     // From higher up while it runs, and the picture looks where it goes.
-    const v = on && on.way === "ride" ? abs(on.body.v) : 0, to = on ? 1.04 + min(0.16, v * 0.018) : 1, ax = on ? sin(on.body.rot) * v * 0.3 : 0, az = on ? cos(on.body.rot) * v * 0.3 : 0;
+    const v = on && on.way === "ride" ? abs(on.body.v) : 0, to = hanging.on ? 0.6 : on ? 1.04 + min(0.16, v * 0.018) : 1, ax = on ? sin(on.body.rot) * v * 0.3 : 0, az = on ? cos(on.body.rot) * v * 0.3 : 0;
     zoom += (to - zoom) * min(1, dt * 2.6);
     eye.x += (ax - eye.x) * min(1, dt * 3);
     eye.z += (az - eye.z) * min(1, dt * 3);
@@ -390,7 +402,7 @@ export function createSaddle(g) {
     bar.hidden = !yes;
     if (!yes) return;
     const b = (k, pic, name) => '<button class="round ' + k + '" data-c="' + k + '" aria-label="' + name + '">' + glyph(pic) + "</button>", store = on.o.built.store;
-    bar.innerHTML = b("out", "exit", "Слезть") + b("horn", on.k === "bike" ? "bell" : "horn", on.k === "bike" ? "Звонок" : "Сигнал") + (store && s.zone ? b("pocket", "pack", "Багажник") : "");
+    bar.innerHTML = b("out", "exit", "Слезть") + b("horn", on.k === "bike" ? "bell" : "horn", on.k === "bike" ? "Звонок" : "Сигнал") + (store && s.zone ? b("pocket", "pack", BOX[on.k]) : "");
   }
   function box() { if (on?.way !== "ride" || !s.zone) return; on.body.v = 0; g.store(on.o); }
   function key(k) {
@@ -405,12 +417,14 @@ export function createSaddle(g) {
     enter, leave, forget, tip, hand, use, hold, animate, posture, upright, come, fall, off, key, climb,
     // A place on it: for the mark over it, wherever it stands.
     where(k) { const o = find(k); return o ? { x: o.x, z: o.z, high: 1.75, l: 0 } : null; },
-    gaze: (at) => (on || abs(eye.x) + abs(eye.z) > 0.05 ? { x: at.x + eye.x, z: at.z + eye.z } : at),
-    get on() { return on?.k || ""; }, get busy() { return !!on; }, get way() { return on?.way || ""; }, get body() { return on?.body || null; }, get zoom() { return zoom; },
+    // Something is hung on the motorcycle, see hanging.js: he sees it from near by.
+    hang(k, then) { const o = find("moto"); if (o && !on) hanging.begin(o, k, then); else then?.(); },
+    gaze: (at) => (hanging.on ? hanging.gaze(at) : on || abs(eye.x) + abs(eye.z) > 0.05 ? { x: at.x + eye.x, z: at.z + eye.z } : at),
+    get on() { return on?.k || ""; }, get busy() { return !!on || hanging.on; }, get way() { return on?.way || ""; }, get body() { return on?.body || null; }, get zoom() { return zoom; },
     // While he flies nobody hits him again.
     get safe() { return on?.way === "fall"; },
     // Where his lamp shines, for a light the game has to spare.
-    get lamp() { return on?.k === "moto" && on.way === "ride" ? { ...spot(on.body, 0, 4), y: 1.3 } : null; },
+    get lamp() { return on?.k === "moto" && on.way === "ride" ? { ...spot(on.body, 0, on.o.built.kit?.lamp ? 6 : 4), y: on.o.built.kit?.lamp ? 1.7 : 1.3, power: on.o.built.kit?.lamp ? 20 : 11 } : null; },
     get tidy() { return !!tidy; },
   };
 }
