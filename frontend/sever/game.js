@@ -2344,7 +2344,8 @@ function advanceAuto() {
   // Danger first, then loot, then whatever the bag and tools allow.
   const f = closestFoe(4.2);
   if (f && !f.spec.timid && (f.alert || dist(f) < 2.4)) {
-    if (s.hp < maxHp(s) * 0.4) heal();
+    // Nothing left to heal him with, and they strike hard: from here on he needs his own hands, and room to roll away.
+    if (s.hp < maxHp(s) * 0.4) { if (cure()) heal(); else if (s.hp < maxHp(s) * 0.3) { setAuto(false); return fail("Мало здоровья: бейте и уходите сами"); } }
     // With the saw he fights only himself. In automatic mode he takes what he had before.
     if (!power.yields()) { setAuto(false); return fail("Рядом зомби: держите кнопку удара"); }
     if (dist(f) <= weapon().reach + 0.3) { way = null; return attack(); }

@@ -404,6 +404,33 @@ describe('Sever blows in the game', () => {
     expect(run(9, () => Math.hypot(f.x - s.x, f.z - s.z) < 2.5)).not.toBeNull()
   })
 
+  it('the automatic mode hands over when his life runs out and there is nothing to heal him with, and says it once', () => {
+    stage()
+    s.gear.weapon = { k: 'axe', n: 1, w: 999 }
+    const bag = [...s.bag], chest = [...s.chest]
+    for (const l of [s.bag, s.chest]) l.forEach((o: any, i: number) => { if (o && ['bandage', 'balm', 'med', 'medkit'].includes(o.k)) l[i] = null })
+    const f = g.spawn('walker', s.x + 1.6, s.z, { alert: true })
+    f.hp = 9999
+    document.querySelectorAll('#floats > *').forEach((e) => e.remove())
+    g.setAuto(true)
+    s.hp = 36
+    run(0.5)
+    expect([g.auto, s.hp > 30]).toEqual([true, true])
+    s.hp = 24
+    run(1.5)
+    expect(g.auto).toBe(false)
+    const said = [...document.querySelectorAll('#floats .warn')].map((e) => e.textContent)
+    expect(said).toEqual(['Мало здоровья: бейте и уходите сами'])
+    // With a bandage he goes on by himself.
+    s.gear.quick = { k: 'bandage', n: 2 }
+    s.hp = 24
+    g.setAuto(true)
+    run(1)
+    expect([g.auto, s.gear.quick?.n]).toEqual([true, 1])
+    s.bag.splice(0, bag.length, ...bag); s.chest.splice(0, chest.length, ...chest)
+    g.setAuto(false)
+  })
+
   it('the first heavy one brings a lesson, once, and only if he has the strength to follow it', () => {
     stage({ water: 2 })
     delete s.count['once:roll']
