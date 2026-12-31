@@ -85,7 +85,7 @@ import { createCars, spot as beside2 } from "./cars.js";
 import { createSaddle } from "./saddle.js";
 import * as gear from "./outfit.js";
 import { createTurntable, ridden } from "./turntable.js";
-import { both as twoHanded, doze, hands as grasp, jolt, stand as relax } from "./people3d.js";
+import { both as twoHanded, doze, garment, hands as grasp, jolt, stand as relax } from "./people3d.js";
 import { car, twin } from "./car.js";
 import { follow } from "./parking.js";
 import { createCircuits } from "./circuits.js";
@@ -202,6 +202,9 @@ function icon(k) {
   if (iconCache[k]) return iconCache[k];
   // The pump of his well has the same name as the one for petrol.
   if (views[k] && !ITEMS[k]) return views[k]();
+  // What he wears is shown as he wears it, unless he sewed it himself at the table.
+  const worn = onTable(k) ? null : garment(k);
+  if (worn) return (iconCache[k] = framed(worn, 160, 160, 0.7));
   // The car in the window is the one that stands in the yard, with everything that has been done to it. "with-ram", "tone-2": the
   // same with what he could hang on it, or in another colour.
   const [how, one] = k.split("-"), auto = k === "grom" || how === "with" || how === "tone", own = k === "grom" && cars?.grom?.model, holder = new T.Group(), kit = onTable(k), m = own ? twin(own) : auto && k !== "grom" ? car(dressed(how, one)) : (k === "moto" ? ridden(gear.kitOf(s)) : kit ? arm(k) : item(k, true)).mesh(holder);
@@ -220,14 +223,18 @@ function icon(k) {
   // The car in its best light, on a picture of its own shape.
   const [w, h] = auto ? [440, 260] : [160, 160];
   if (auto) { m.rotation.set(0, -0.86, 0); holder.rotation.set(0.4, 0, 0); }
+  // The body of the car belongs to the one in the yard.
+  return (iconCache[k] = framed(holder, w, h, auto ? 0.4 : 1, !own));
+}
+// Something as large as its picture allows. deep: how much of its depth lies before the camera.
+function framed(holder, w, h, deep = 1, gone = true) {
   const bounds = new T.Box3().setFromObject(holder, true), size = bounds.getSize(new T.Vector3()), mid = bounds.getCenter(new T.Vector3()), c = document.createElement("canvas");
   shoot(holder, c, w, h, () => {
-    studioCam.position.set(mid.x, mid.y, mid.z + size.z / 2 * (auto ? 0.4 : 1) + (Math.max((size.x * h) / w, size.y) * 0.56) / Math.tan(0.21));
+    studioCam.position.set(mid.x, mid.y, mid.z + (size.z / 2) * deep + (Math.max((size.x * h) / w, size.y) * 0.56) / Math.tan(0.21));
     studioCam.lookAt(mid);
   });
-  // Its body belongs to the one in the yard.
-  if (!own) dispose(holder);
-  return (iconCache[k] = c.toDataURL());
+  if (gone) dispose(holder);
+  return c.toDataURL();
 }
 // The motorcycle in its window, turned with a finger, see turntable.js.
 const turntable = createTurntable({ shoot, cam: studioCam, kit: () => gear.kitOf(s) });

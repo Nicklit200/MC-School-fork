@@ -276,6 +276,20 @@ describe.each([['a sheet of the test', true], ['the sheet of the game', false]])
     }
     dispose(r.g)
   })
+  it('every thing he wears has a picture of its own: where it is worn, with nobody in it', () => {
+    const LOW: Record<string, [number, number]> = { body: [0.6, 1.75], legs: [0, 1.1], feet: [-0.01, 0.35], head: [1.5, 2], back: [0.8, 1.75] }
+    for (const slot of SLOTS) for (const k of WEAR[slot].filter((k) => HAS[slot].includes(k))) {
+      const g = people.garment(k), m = g.children[0], p = m.geometry.attributes.position, ys = Array.from({ length: p.count }, (_, i) => p.getY(i)), all = [...p.array, ...m.geometry.attributes.normal.array, ...m.geometry.attributes.uv.array]
+      expect(all.every(Number.isFinite), k).toBe(true)
+      expect(p.count % 3, k).toBe(0)
+      expect(p.count, k).toBeGreaterThan(20)
+      expect([Math.min(...ys) >= LOW[slot][0], Math.max(...ys) <= LOW[slot][1]], k + ' ' + Math.min(...ys) + ' ' + Math.max(...ys)).toEqual([true, true])
+      dispose(g)
+    }
+    expect(people.garment('machete')).toBeNull()
+    expect(people.garment('nothing')).toBeNull()
+  })
+
   it('when he changes his clothes fifty times nothing is left behind', () => {
     const born = new Set<any>(), gone = new Set<any>(), skeletons: any[] = [], sets = [{}, FULL, { ...FULL, head: null }, { ...FULL, body: 'vest' }, { body: 'armor', legs: 'pads' }, { body: 'suit', head: 'visor' }, { feet: 'berets' }].map((v) => only(v as any))
     let shared = null as any, longest = 0, watching = true

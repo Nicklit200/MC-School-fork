@@ -278,6 +278,35 @@ export function person(gear, look) {
   return { g, hips: of("hips"), torso: of("torso"), head: of("head"), arms: [0, 1].map((i) => ({ up: of("up" + i), low: of("low" + i), hand: of("hand" + i) })), legs: [0, 1].map((i) => ({ up: of("thigh" + i), low: of("shin" + i) })), hold, load: of("load"), fine: mesh, fists };
 }
 
+// ---------- a garment for itself ----------
+// For the pictures in the bag: only what belongs to this one thing, as it hangs on him with his arms a little away from the body, and nobody
+// in it. Where the camera has to look from, by the place where it is worn: tip and turn.
+const SEEN = { body: [0.12, -0.46], legs: [0.08, -0.5], feet: [0.42, -0.78], head: [0.2, -0.62], back: [0.2, P - 0.55] };
+let shown = null;
+export function garment(k) {
+  const slot = ITEMS[k]?.slot, word = slot + ":" + k;
+  if (!SEEN[slot] || !there() || !kit.known.has(word)) return null;
+  const alone = { [slot]: { k, w: 1e9 } }, look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 0 }, r = person(alone, look), w = words(alone, look), { position, normal, uv, mark } = kit.bodies[0];
+  r.arms.forEach((arm, i) => { arm.up.rotation.z = (i ? 1 : -1) * 0.2; arm.low.rotation.x = -0.2; });
+  r.g.updateMatrixWorld(true);
+  r.fine.skeleton.update();
+  // Without his gloves, and without what is his own: the neck in the collar, the hair below the hat.
+  const list = kit.pieces.filter((p) => fits(p.on, w) && p.on.some((v) => v.includes(word)) && !p.on.some((v) => v.some((q) => q.startsWith("hands:"))) && [0, 3].includes(mark.getX(p.corners[0])));
+  const pos = [], nor = [], at = [], p = new T.Vector3(), q = new T.Vector3(), up = new T.Vector3();
+  for (const o of list) for (const i of o.corners) {
+    q.fromBufferAttribute(position, i).addScaledVector(up.fromBufferAttribute(normal, i), 0.01);
+    r.fine.getVertexPosition(i, p); r.fine.applyBoneTransform(i, q);
+    pos.push(p.x, p.y, p.z); q.sub(p).normalize(); nor.push(q.x, q.y, q.z); at.push(uv.getX(i), uv.getY(i));
+  }
+  r.fine.skeleton.dispose();
+  const g = new T.BufferGeometry(), put = (name, l, n) => g.setAttribute(name, new T.Float32BufferAttribute(l, n));
+  put("position", pos, 3); put("normal", nor, 3); put("uv", at, 2);
+  shown ??= new T.MeshStandardMaterial({ map: kit.sheet, roughness: 0.84 });
+  const m = new T.Mesh(g, shown), holder = new T.Group(), [tip, turn] = SEEN[slot];
+  m.rotation.y = turn; holder.rotation.x = tip; holder.add(m);
+  return holder;
+}
+
 // ---------- how he stands ----------
 const THIGH = 0.43, mixed = (o, axis, v, k) => { o[axis] += (v - o[axis]) * k; };
 // What he carries on his back is a little late: it goes up when he goes down, and the faster he runs the more. phase, move: as in pose().
@@ -598,7 +627,7 @@ export function take({ v, sheet: size, unit, bones, pieces }, buffer, sheet) {
     list.push({ n: list.length, id: p.id, on, corners, bag: bag && !strap, strap });
   }
   for (const g of kept.values()) g.dispose();
-  kept.clear(); cloth?.dispose(); cloth = null;
+  kept.clear(); cloth?.dispose(); shown?.dispose(); cloth = shown = null;
   const put = (l, size, norm = false) => new T.BufferAttribute(l, size, norm), same = { uv: put(uv, 2, true), skinIndex: put(own, 4), skinWeight: put(share, 4, true), mark: put(mark, 2) };
   kit = { sheet, pieces: list, known, Corners: total > 65535 ? Uint32Array : Uint16Array, bodies: pos.map((l, i) => ({ position: put(l, 3), normal: put(nor[i], 4, true), ...same })) };
 }
