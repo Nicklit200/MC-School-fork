@@ -1408,10 +1408,7 @@ let trunk = null;
 function doom(why, { lost, home, more }, then) {
   trunk = home;
   document.body.classList.add("dead");
-  // Whatever else may close the card: he is dead, and from here there is only the way home.
-  let gone = false;
-  const home2 = () => { if (!gone) { gone = true; then(); } };
-  panel.open("dialog", { look: "doom", title: "Вы погибли", body: verdict({ why, lost, more, art: (k) => panel.art(k) }), actions: [["Домой", home2]], onClose() { grave = null; document.body.classList.remove("dead"); setTimeout(home2); } });
+  panel.open("dialog", { look: "doom", title: "Вы погибли", body: verdict({ why, lost, more, art: (k) => panel.art(k) }), actions: [["Домой", then]], onClose() { grave = null; document.body.classList.remove("dead"); } });
   // With a keyboard one key is enough as soon as the card is there, and not before: he may still be hammering on it.
   if (window.matchMedia?.("(hover: hover) and (pointer: fine)").matches) setTimeout(() => document.querySelector("#overlay.doom .stack button")?.focus({ preventScroll: true }), 1500);
 }
