@@ -6,7 +6,7 @@ import * as rig from '../../sever/rig.js'
 // @ts-ignore: plain JS game module
 import * as cycle from '../../sever/cycle.js'
 // @ts-ignore: plain JS game module
-import * as grom from '../../sever/grom.js'
+import { total } from '../../sever/nodes.js'
 // @ts-ignore: plain JS game module
 import * as pins from '../../sever/pins.js'
 // @ts-ignore: plain JS game module
@@ -62,9 +62,8 @@ describe('Sever rig, the rules', () => {
     expect(cycle.ALL).toBe(6)
     for (const k of cycle.PARTS) { expect(RECIPES[k], k).toBeUndefined(); expect(STAYS, k).not.toContain(k) }
     for (const k of ['pedals', 'carrier']) expect(RECIPES[k].at, k).toBe('bench')
-    // The other two as they were.
-    expect(BUILDS.moto.cost).toEqual({ frame: 1, block: 1, gastank: 1, tyre: 2, battery: 1, steel: 4, bolts: 8, tape: 2 })
-    expect(rig.needs('grom')).toBe(grom.NEED)
+    // The other two are put together node by node, see severNodes.test.ts.
+    expect([BUILDS.moto.cost, rig.needs('grom')]).toEqual([total('moto'), total('grom')])
   })
 
   it('has a stand from the moment the bench or the garage is there, until the thing itself stands', () => {
@@ -127,33 +126,12 @@ describe('Sever rig, the rules', () => {
     expect(pins.done(s)).toBe(BUILDS.bike.name)
   })
 
-  it('leaves the parts of the motorcycle that are on it where they are: none of them lies out there again', async () => {
-    // @ts-ignore: plain JS game module
-    const wheels = await import('../../sever/wheels.js')
-    const s = game({ built: [{ t: 'garage', x: 0, z: 0, rot: 0 }], rig: { moto: { frame: 1, tyre: 1 } } })
-    expect([wheels.lies(s, 'frame'), wheels.lies(s, 'tyre'), wheels.lies(s, 'block'), wheels.got(s)]).toEqual([false, true, true, 2])
-    s.bag[0] = { k: 'tyre', n: 1 }
-    expect([wheels.lies(s, 'tyre'), wheels.got(s), wheels.next(s)]).toEqual([false, 3, 'gastank'])
-  })
-
-  it('puts the parts of the car into the car, all four wheels at once, and says in few words what is in the way', () => {
-    const s = game({ chest: [{ k: 'bigwheel', n: 3 }, { k: 'v8', n: 1 }, ...Array(13).fill(null)] })
-    expect(rig.no(s, 'grom', 'v8')).toBe('Сначала постройте гараж с воротами')
-    Object.assign(s, { folk: { mechanic: { l: 1 } } })
-    s.built.push({ t: 'garage', x: 0, z: 0, rot: 0, grade: 2 }, { t: 'carbay', x: 0, z: 0, rot: 0, car: 1 })
-    expect(rig.no(s, 'grom', 'v8')).toBe('Нужна схема двигателя из бункера')
-    expect(rig.no(s, 'grom', 'bigwheel')).toBe('Колёса: Глубокий рудник')
-    s.chest[0].n = 4
-    expect([rig.put(s, 'grom', 'bigwheel'), s.grom.on, cycle.own(s, 'bigwheel')]).toEqual([1, { bigwheel: 1 }, 0])
-    expect(rig.missing(s, 'grom').map(([k]: string[]) => k)).toEqual(['radiator', 'gearbox', 'pump', 'battery'])
-  })
-
   it('says everything in one line of his phone', () => {
     const s = game({ built: [BENCH] })
-    for (const k of rig.KINDS) for (const p of rig.list(k)) { fits(rig.whence(k, p)); fits(rig.WORD[p]); fits(ITEMS[p].name); fits(rig.no(s, k, p)) }
+    for (const k of rig.KINDS) for (const p of rig.list(k)) { fits(rig.whence(k, p)); fits(rig.WORD[p] || ITEMS[p].name); fits(ITEMS[p].name); fits(rig.no(s, k, p)) }
     for (const k of ['bike', 'moto']) { fits(rig.label(s, k)); fits(rig.no({ ...s, zone: 1 }, k, rig.list(k)[0])); fits(rig.no({ ...s, wave: 1 }, k, rig.list(k)[0])) }
     for (const t of [rig.DONE, ...Object.values(cycle.SAYS).flat() as string[], cycle.WRECK]) fits(t)
-    for (const f of ['rigview.js', 'rig.js']) for (const [t] of readFileSync(resolve(process.cwd(), 'sever', f), 'utf8').matchAll(/"[А-ЯЁ][^"]*"/g)) if (![rig.NEWS, rig.LAID].includes(t.slice(1, -1))) fits(t.slice(1, -1)) // Those two stand on a card with room for them.
+    for (const f of ['rigview.js', 'rignodes.js', 'rig.js']) for (const [t] of readFileSync(resolve(process.cwd(), 'sever', f), 'utf8').matchAll(/"[А-ЯЁ][^"]*"/g)) if (![rig.NEWS, rig.LAID, rig.KNOTS].includes(t.slice(1, -1))) fits(t.slice(1, -1)) // Those three stand on a card with room for them.
   })
 })
 
@@ -245,7 +223,7 @@ describe('Sever rig, older games', () => {
   it('find every task where it was: the chapter about the bicycle still has two steps', () => {
     // The first task of every step of the version before, by its number. A running game knows its place only by that.
     const WAS = ['open:truck', 'equip:weapon', 'kill', 'get:berry', 'eat', 'house', 'open:chest', 'get:stone', 'craft:axe', 'cut:tree', 'craft:pick', 'cut:rock', 'craft:knife', 'zone:1', 'once:gate', 'kill:deer', 'roast', 'craft:spear', 'kill:1', 'clear:bor', 'get:iron', 'build:bench', 'build:furnace', 'craft:ingot', 'craft:machete', 'own:wheel', 'build:bike', 'craft:crowbar', 'once:saddle', 'with:out', 'with:home', 'with:place', 'with:order', 'kill:boss', 'get:coal', 'craft:steel', 'build:gunbench', 'craft:pistol', 'own:frame', 'build:garage', 'with:mechanic', 'build:fort', 'up', 'build:siren', 'horde', 'build:radio', 'signal', 'wave']
-    expect(STEPS.map((v: any) => v.tasks[0].key)).toEqual(WAS.map((k) => (k === 'own:wheel' ? 'own:bikeframe' : k)))
+    expect(STEPS.map((v: any) => v.tasks[0].key)).toEqual(WAS.map((k) => (({ 'own:wheel': 'own:bikeframe', 'own:frame': 'bits:moto' }) as any)[k] || k))
     for (let step = 0; step < STEPS.length; step++) expect(again(game({ step })).step).toBe(step)
   })
 
@@ -382,7 +360,8 @@ describe('Sever rig in the game', () => {
     s.built.push({ t: 'garage', x: 13.6, z: -1.4, rot: 0 })
     g.load()
     empty()
-    for (const k of ['bike', 'moto']) {
+    // The motorcycle grows node by node: severNodes.test.ts.
+    for (const k of ['bike']) {
       s.rig = {}
       s.chest = [...things(k), ...Array(10).fill(null)]
       g.changed()

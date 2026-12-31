@@ -50,9 +50,12 @@ function exhaust(b) {
 }
 // The lamp in front: a pot in the colour of the tank, a ring of bright metal, a pale glass. The red one at the end.
 function lamps(b) {
+  lamp(b);
+  b.cyl("*metal", STEEL, 0, 0.588, -1.045, 0.043, 0.024, 14, 0.043, -E).cyl("*plain", 0xd03424, 0, 0.6, -1.062, 0.035, 0.03, 14, 0.028, -E);
+}
+function lamp(b) {
   b.lathe("*plain", OLIVE, [[0, 0], [0.05, 0.008], [0.085, 0.045], [0.106, 0.1], [0.112, 0.16], [0.1, 0.162]], 0, 0.88, 0.5, 26, E).ring("*metal", 0xe4eaea, 0, 0.88, 0.664, 0.107, 0.0105, E, 0, 0, 28, 7).lathe("*plain", 0xfff2c4, [[0.1, 0], [0.075, 0.018], [0.04, 0.028], [0, 0.031]], 0, 0.88, 0.66, 24, E);
   sides((s) => b.rod("*metal", IRON, s * 0.108, 0.88, 0.58, s * 0.1, 0.86, 0.47, 0.009, 7));
-  b.cyl("*metal", STEEL, 0, 0.588, -1.045, 0.043, 0.024, 14, 0.043, -E).cyl("*plain", 0xd03424, 0, 0.6, -1.062, 0.035, 0.03, 14, 0.028, -E);
 }
 // His saddle on its springs.
 function saddle(b) {
@@ -79,11 +82,14 @@ function petrol(b) {
   });
 }
 // The battery in its box, a fuse box beside it, both lamps and the wires that lead to them.
-function battery(b) {
+function electrics(b) {
   lamps(b);
+  battery(b);
   b.soft("*plain", 0x2a2d30, 0.128, 0.5, -0.37, 0.034, 0.07, 0.1, 0.008); for (const [i, hex] of [0xd8a02c, 0x3a78b8, 0xb8342a].entries()) b.box("*plain", hex, 0.149, 0.518, -0.4 + i * 0.03, 0.008, 0.032, 0.016);
   pipe(b, "plain", 0xb8302a, 0.0062, 6, [-0.1, 0.6, -0.16], [-0.062, 0.745, -0.1], [-0.05, 0.75, 0.2], [-0.045, 0.8, 0.42], [-0.04, 0.87, 0.51]); pipe(b, "plain", 0x2c66a4, 0.0062, 6, [0.105, 0.6, -0.2], [0.062, 0.742, -0.12], [0.05, 0.748, 0.2], [0.045, 0.8, 0.42], [0.04, 0.87, 0.51]);
   pipe(b, "plain", 0x2c66a4, 0.0062, 6, [0.11, 0.5, -0.38], [0.1, 0.66, -0.5], [0.06, 0.72, -0.72], [0.02, 0.68, -0.98], [0.01, 0.6, -1.04]);
+}
+function battery(b) {
   b.box("*metal", 0x59646a, 0, 0.425, -0.31, 0.2, 0.014, 0.19).soft("*plain", 0x23272b, 0, 0.439, -0.31, 0.17, 0.165, 0.155, 0.012).box("*plain", 0xd0382c, 0, 0.485, -0.31, 0.174, 0.06, 0.159).box("*plain", 0x3a4046, 0, 0.602, -0.31, 0.178, 0.016, 0.163);
   sides((s) => b.cyl("*metal", s < 0 ? 0xd8b060 : 0xc4cccf, s * 0.055, 0.616, -0.33, 0.012, 0.022, 10));
   pipe(b, "plain", 0xb8302a, 0.007, 6, [-0.055, 0.635, -0.33], [-0.09, 0.66, -0.25], [-0.1, 0.6, -0.16], [-0.08, 0.49, -0.1]); pipe(b, "plain", 0x1c1d1f, 0.007, 6, [0.055, 0.635, -0.33], [0.09, 0.655, -0.26], [0.105, 0.6, -0.2], [0.11, 0.5, -0.38]);
@@ -104,9 +110,9 @@ function engine(b) {
 }
 // One on each side, where the air goes in: the bowl with its float below, the slide under a ribbed cap, the jet as a small screw of brass,
 // the pleated filter behind, and the hose that comes from the tank.
-function carburettor(b) {
+function carburettor(b, which = [-1, 1]) {
   const BRASS = 0xd0a24e, GREY = 0xaab2b4;
-  sides((s) => {
+  which.forEach((s) => {
     b.frame(s * 0.205, 0.512, -0.098, 0, 0, 0, () => {
       b.cyl("*metal", GREY, 0, 0, 0.045, 0.026, 0.11, 14, 0.026, -E).cyl("*metal", 0x868f93, 0, 0, 0.055, 0.034, 0.012, 14, 0.034, -E).cyl("*metal", 0x868f93, 0, 0, -0.055, 0.033, 0.012, 14, 0.033, -E);
       b.lathe("*metal", BRASS, [[0, -0.078], [0.012, -0.078], [0.013, -0.07], [0.026, -0.066], [0.03, -0.058], [0.03, -0.022], [0.034, -0.02], [0.034, -0.013], [0, -0.012]], 0, 0, -0.004, 16);
@@ -124,7 +130,7 @@ function carburettor(b) {
 // From the engine to the rear wheel: two sprockets and the toothed belt around them. A drum with its arm at each hub, the pedal and the rod to
 // it, two levers at the handlebar with their cables, the kick starter.
 const DRIVE = [[HUB, REAR, 0.105], [0.345, -0.2, 0.052]];
-function drive(b) {
+function drive(b, all = true) {
   const X = 0.155, [[y0, z0, r0], [y1, z1, r1]] = DRIVE, len = Math.hypot(y1 - y0, z1 - z0), way = Math.atan2(y1 - y0, z1 - z0), tip = Math.asin((r0 - r1) / len);
   for (const [y, z, r] of DRIVE) {
     const n = Math.round(r * 150);
@@ -134,6 +140,8 @@ function drive(b) {
   // The belt: around both wheels, and straight between them.
   const ring = []; for (let i = 0; i <= 12; i++) { const q = way + P / 2 + tip + ((P - 2 * tip) * i) / 12 + 2 * tip * (i / 12); ring.push([y0 + sin(q) * r0, z0 + cos(q) * r0]); } for (let i = 0; i <= 8; i++) { const q = way - P / 2 - tip + ((P + 2 * tip) * i) / 8 - 0 * i; ring.push([y1 + sin(q) * r1, z1 + cos(q) * r1]); }
   for (let i = 0; i < ring.length; i++) { const [ya, za] = ring[i], [yb, zb] = ring[(i + 1) % ring.length], m = Math.max(1, Math.round(Math.hypot(yb - ya, zb - za) / 0.045)); for (let j = 0; j < m; j++) { const u = j / m, w = (j + 0.94) / m; b.bar("plain", j % 2 ? 0x34363a : 0x222326, X, ya + (yb - ya) * u, za + (zb - za) * u, X, ya + (yb - ya) * w, za + (zb - za) * w, 0.03, 0.01); } }
+  // For its picture that is enough: the levers are thin and far away.
+  if (!all) return;
   for (const [z, x] of [[REAR, -0.108], [FORE, -0.112]]) { b.lathe("*metal", 0x9aa2a4, [[0, -0.018], [0.088, -0.018], [0.092, -0.01], [0.092, 0.012], [0.078, 0.018], [0, 0.02]], x, HUB, z, 24, 0, 0, E); b.ring("*metal", 0x6f787c, x - 0.012, HUB, z, 0.07, 0.004, 0, 0, E, 24, 4).bar("*metal", IRON, x - 0.024, HUB, z, x - 0.026, HUB - 0.088, z + 0.018, 0.02, 0.008).ball("*metal", 0xe0ac3c, x - 0.028, HUB - 0.088, z + 0.018, 0.011, 0.011, 0.011, 8, 6); }
   b.rod("*metal", STEEL, -0.136, HUB - 0.088, REAR + 0.018, -0.2, 0.225, -0.2, 0.006, 7).bar("*metal", IRON, -0.2, 0.245, -0.2, -0.205, 0.232, -0.02, 0.018, 0.012).box("plain", 0x26241f, -0.205, 0.236, 0.01, 0.05, 0.014, 0.05);
   // The levers, and a cable from each of them.
@@ -147,19 +155,20 @@ const rest = (b) => { saddle(b); luggage(b); };
 // ---------- as rigview.js wants to have it ----------
 const D = P / 180;
 export const LIFT = 0.13;
-// at: where he looks when he works on it, see: from where. bits: what of it turns when he is through, each around its own middle. row, cell: in
-// which order it grows, see grow.js: a wheel from its hub outwards and then all around.
-const far = (p, z) => Math.hypot(p.y, p.z - z), spin = (at) => ({ at, spin: true, batch: (b) => wheel(b, { knobs: true }), low: (b) => wheel(b) });
+// at: where he looks when he works on it, see: from where, clear: what stands in the way then and becomes glass. bits: what of it turns when he
+// is through, each around its own middle. row, cell: in which order it grows, see grow.js: a wheel from its hub outwards and then all around.
+export const rim = (y, z, box) => Math.max(Math.hypot(y, z), Math.min((box.max.y - box.min.y) * 0.45, 0.3));
+const spin = (at) => ({ at, spin: true, batch: (b) => wheel(b, { knobs: true }), low: (b) => wheel(b) });
 export const MOTO = {
   lift: LIFT, mid: [0, 0.58, 0.02], wide: 1.14, high: 1.5,
   nodes: [
     { id: "frame", at: [0, 0.6, 0.05], see: [64 * D, 0.16, 1.06], sound: "frame", bits: [{ batch: chassis }] },
     { id: "block", at: [0, 0.34, 0.02], see: [66 * D, 0.14, 1.75], sound: "block", bits: [{ batch: motor }] },
-    { id: "carb", at: [0.2, 0.53, -0.12], see: [104 * D, 0.2, 3], sound: "pedal", bits: [{ batch: carburettor }] },
-    { id: "tyre", at: [0, HUB, 0.03], see: [78 * D, 0.1, 1.2], sound: "wheel", bits: [spin([0, HUB, REAR]), spin([0, HUB, FORE])], row: (m) => (m.z > 0 ? 10 : 0) + far({ y: m.y - HUB, z: m.z }, m.z > 0 ? FORE : REAR), cell: (p) => Math.atan2(p.y - HUB, p.z - (p.z > 0 ? FORE : REAR)) },
+    { id: "carb", at: [0.2, 0.53, -0.12], see: [104 * D, 0.2, 3.2], sound: "pedal", bits: [{ batch: (b) => carburettor(b) }], icon: (b) => carburettor(b, [1]) },
+    { id: "tyre", at: [0, HUB, 0.03], see: [78 * D, 0.1, 1.2], sound: "wheel", bits: [spin([0, HUB, REAR]), spin([0, HUB, FORE])], clear: ["seat"], row: (m, size, box) => (m.z > 0 ? 10 : 0) + rim(m.y - HUB, m.z - (m.z > 0 ? FORE : REAR), box), cell: (p) => Math.atan2(p.y - HUB, p.z - (p.z > 0 ? FORE : REAR)), icon: (b) => wheel(b, { knobs: true }) },
     { id: "gastank", at: [0, 0.86, 0.13], see: [56 * D, 0.3, 1.75], sound: "iron", bits: [{ batch: petrol }] },
-    { id: "battery", at: [0, 0.66, -0.05], see: [52 * D, 0.2, 1.3], sound: "spark", lamp: true, shine: [0, 0.88, 0.7], bits: [{ batch: battery }] },
-    { id: "drive", at: [0.1, 0.42, -0.36], see: [96 * D, 0.12, 1.5], sound: "chain", bits: [{ batch: drive }] },
+    { id: "battery", at: [0, 0.66, -0.05], see: [52 * D, 0.2, 1.3], sound: "spark", lamp: true, shine: [0, 0.88, 0.7], bits: [{ batch: electrics }], icon: (b) => { battery(b); b.frame(0.02, -0.33, -0.52, 0, 0.5, 0, () => lamp(b)); } },
+    { id: "drive", at: [0.1, 0.42, -0.3], see: [88 * D, 0.1, 1.55], sound: "chain", clear: ["seat"], bits: [{ batch: (b) => drive(b) }], icon: (b) => drive(b, false) },
     { id: "seat", at: [0, 0.76, -0.7], see: [122 * D, 0.26, 1.35], sound: "seat", bits: [{ batch: rest }] },
   ],
 };

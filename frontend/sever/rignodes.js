@@ -9,6 +9,7 @@ import { own } from "./cycle.js";
 import { glyph } from "./icons.js";
 import { item } from "./models.js";
 import { growth } from "./grow.js";
+import { nodesOf } from "./nodes.js";
 import { GHOST, forged } from "./rigkit.js";
 import { BIG, RIG, aim, bar, bigs, fill, fillBig, fits, full, into, isIn, lacks, made, nameOf, next, nodeOf, order, percent, ready, readyOf, share, size, whence } from "./rig.js";
 
@@ -21,7 +22,8 @@ const FLASH = new T.ShaderMaterial({ transparent: true, depthWrite: false, blend
 const seen = new Set();
 
 export function createNodes(t) {
-  const { g, k, kit, body, cam, el, line, look, play } = t, { s } = g, $ = (q) => el.querySelector(q), nav = $("nav"), all = $(".all"), where = $("header small");
+  // COUNT: so many pieces it takes in all.
+  const { g, k, kit, body, cam, el, line, look, play } = t, COUNT = nodesOf(k).reduce((a, { id }) => a + size(k, id), 0), { s } = g, $ = (q) => el.querySelector(q), nav = $("nav"), all = $(".all"), where = $("header small");
   // focus: the node he stands before, or nothing. row: the nodes as they lie in the tray: as long as he looks at them nothing changes places.
   let focus = null, row = order(s, k), flights = [], rush = null, pull = null, after = 0, asked = "", clock = 0;
 
@@ -48,8 +50,11 @@ export function createNodes(t) {
     q.real.visible = u > 0; q.ghost.visible = u < 1;
     if (q.inner) q.inner.visible = u > 0;
   }
-  // Which of the pale shapes shines: the one he stands before.
-  function tint() { for (const q of nodes) for (const m of q.ghost.children) m.material = q.hidden ? kit.veil(q) : !focus ? GHOST : q === focus ? HOT : FAINT; }
+  // Which of the pale shapes shines: the one he stands before. What stands in his way becomes glass for so long.
+  function tint() {
+    for (const q of nodes) { const glass = !!focus?.clear?.includes(q.id) && !focus.hidden; if (glass !== !!q.glass) { q.glass = glass; if (glass) { q.grown?.set(0); q.real.visible = false; q.ghost.visible = true; } else grow(q, q.shown); } }
+    for (const q of nodes) for (const m of q.ghost.children) m.material = q.hidden ? kit.veil(q) : !focus ? GHOST : q === focus ? HOT : FAINT;
+  }
 
   // ---------- the tray ----------
   const art = (id) => g.art("node-" + k + "-" + id), tile = (key) => nav.querySelector('[data-key="' + key + '"]'), again = (e, name) => { if (e) { e.classList.remove(name); void e.offsetWidth; e.classList.add(name); } };
@@ -64,7 +69,7 @@ export function createNodes(t) {
     } else {
       const { id } = focus, { need } = nodeOf(k, id);
       list.push('<button data-r="back" class="back" aria-label="Все узлы">' + art(id) + "<i>" + glyph("next") + "</i><b>" + nameOf(k, id) + "</b></button>");
-      for (const p of bigs(s, k, id)) list.push(card("big:" + p, "big " + (shut ? "wait" : "lit"), g.art(p), "целиком", own(s, p) > 1 ? "×" + own(s, p) : "", ITEMS[p].name));
+      for (const p of bigs(s, k, id)) list.push(card("big:" + p, "big " + (shut ? "wait" : "lit"), g.art(p), p === "plan" ? "схема" : own(s, p) < BIG[k][id][p] ? own(s, p) + " из " + BIG[k][id][p] : "целиком", "", ITEMS[p].name));
       for (const p of Object.keys(need)) { const n = into(s, k, id, p), more = max(0, fits(s, k, id, p)); list.push(card(p, n >= need[p] ? "done" : more && !shut ? "lit" : more ? "wait" : "none", g.art(p), n >= need[p] ? glyph("check") : n + " из " + need[p], more ? "+" + more : "", ITEMS[p].name + ": " + n + " из " + need[p])); }
     }
     nav.style.setProperty("--n", list.length);
@@ -74,11 +79,14 @@ export function createNodes(t) {
   }
   // The head line, and below it where the next missing thing is found: of the tile he has touched, else of what he is after.
   function head() {
-    $("header h1").innerHTML = RIG[k].name + " <em>" + percent(s, k) + "%</em>";
+    $("header h1").innerHTML = RIG[k].name + " <em></em>";
+    sum();
     const id = focus?.id || aim(s, k), miss = id ? lacks(s, k, id) : [], p = miss.some(([v]) => v === asked) ? asked : miss[0]?.[0];
     where.textContent = p ? whence(k, p) : "";
     t.pin();
   }
+  // What is still in the air is not on it yet: the number climbs with every click.
+  function sum() { const n = percent(s, k), up = flights.reduce((a, f) => a + f.w, 0); $("header em").textContent = (up ? min(n, Math.max(0, Math.floor((share(s, k) - up) * 100))) : n) + "%"; }
   // Only the numbers change while things are on their way.
   function count(q, p) {
     const e = !focus ? tile(q.id) : q === focus ? tile(p) : null;
@@ -107,7 +115,8 @@ export function createNodes(t) {
   const across = (px, far) => (px * far * 2 * Math.tan((cam.fov * P) / 360)) / innerHeight;
   const from = (key) => { const r = (tile(key) || nav).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height * 0.4]; }, goal = V(), here = V();
   // One piece for a node is on its way. at: where it comes from on the glass, u: how far the node is once it is there.
-  function send(q, p, u, wait, at, px = WIDE) { flights.push({ q, p, u, t: -wait, at, px, o: null, turn: Math.random() * 6, far: 0.9 + Math.random() * 0.6, in: false }); }
+  // w: so much of the whole vehicle it is.
+  function send(q, p, u, wait, at, px = WIDE, w = 1 / COUNT) { flights.push({ q, p, u, w, t: -wait, at, px, o: null, turn: Math.random() * 6, far: 0.9 + Math.random() * 0.6, in: false }); }
   function fly(f, dt) {
     f.t += dt;
     if (f.t < 0) return;
@@ -137,6 +146,7 @@ export function createNodes(t) {
     if (clock - rang > 0.034) { rang = clock; play("rig-tick", 0.8, f.u); }
     count(q, p);
     flights.splice(flights.indexOf(f), 1);
+    sum();
     if (!flights.some((v) => v.q === q)) arrived(q);
   }
   // Everything that was on its way to this node is there.
@@ -156,7 +166,9 @@ export function createNodes(t) {
       line(readyOf(k, q.id), 2);
       after = last ? 0.75 : 1.25;
     } else after = 0.35;
+    // As long as one node comes after the other nothing changes its place in the tray.
     if (!rush) tray();
+    else { const e = tile(q.id), done = isIn(s, k, q.id); if (e) { e.className = "node " + (done ? "done" : "none"); e.querySelector("u")?.remove(); if (done) e.querySelector("b").innerHTML = glyph("check"); } }
   }
 
   // ---------- he puts something on ----------
@@ -191,7 +203,7 @@ export function createNodes(t) {
     while (n < BIG[k][q.id][p]) { const got = fillBig(s, k, q.id, p); if (!got) break; n++; spare += Object.values(got).reduce((a, m) => a + m, 0); }
     if (!n) return false;
     const u = share(s, k, q.id), c = of("carb"), more = c && c !== q && isIn(s, k, "carb") && c.shown < 1 ? c : null;
-    if (u > was) for (let i = 0; i < n; i++) send(q, p, was + ((u - was) * (i + 1)) / n, i * 0.16, at || from(focus ? "big:" + p : q.id), 84);
+    if (u > was) for (let i = 0; i < n; i++) send(q, p, was + ((u - was) * (i + 1)) / n, i * 0.16, at || from(focus ? "big:" + p : q.id), 84, ((u - was) * size(k, q.id)) / COUNT / n);
     if (more) grow(more, 1);
     if (!q.grown && u < 1) grow(q, q.shown);
     play("rig-take", 0.8); play("rig-fly", 0.7);
@@ -332,11 +344,11 @@ export function createNodes(t) {
       // What comes after a node is as far as it gets for now: the next one, all of them again, or the great moment.
       if (after > 0 && after < 1e8 && !flights.length && (after -= dt) <= 0) {
         after = 0;
-        if (t.phase() === "last") return t.through();
+        if (t.phase() === "last") { focus = null; tint(); return t.through(); }
         if (focus && isIn(s, k, focus.id)) home();
         else if (!focus && !rush) { row = order(s, k); tray(); t.hold(0.4); }
       }
-      if (rush && !flights.length && after < 0.55) { after = 0; hurry(); }
+      if (rush && !flights.length && after < 0.75) { after = 0; hurry(); }
     },
     dispose() { for (const { wrap } of models.values()) wrap.traverse((m) => m.isMesh && m.geometry.dispose()); for (const q of nodes) q.g.traverse((m) => { if (m.isMesh && !m.userData.lent) m.geometry.dispose(); }); },
   };
