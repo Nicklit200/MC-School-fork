@@ -3,9 +3,9 @@
 import { ITEMS } from "./data.js";
 
 const STEPS = {
-  1: "log birchlog plank stone iron coal fiber rope cloth hide nails berry meat roast apple corn gourd potato cabbage egg can crackers soda water bandage axe pick knife spear bat zipgun cap jacket jeans boots",
-  2: "oaklog maplelog birchplank oakplank mapleplank copper copperbar ingot sulfur lead powder plastic tape bolts stew choco jam honey skewer broth porridge soup omelet med crowbar machete nailbat fork pack",
-  3: "steel spring tube receiver plate disc kevlar motor battery fuel wheel chain bikeframe bikebar bikeseat pedals carrier ragout pie kit pistol crossbow wrench helmet vest pads berets bigpack bluecard",
+  1: "log birchlog plank stone iron coal fiber rope cloth hide nails berry meat roast apple corn gourd potato cabbage egg can crackers soda water bandage axe pick knife spear bat zipgun cap jacket jeans boots gasket rubber spoke wire bulb fuse lever",
+  2: "oaklog maplelog birchplank oakplank mapleplank copper copperbar ingot sulfur lead powder plastic tape bolts stew choco jam honey skewer broth porridge soup omelet med crowbar machete nailbat fork pack hose bearing belt filter plug jet float valve cog",
+  3: "steel spring tube receiver plate disc kevlar motor battery fuel wheel chain bikeframe bikebar bikeseat pedals carrier ragout pie kit pistol crossbow wrench helmet vest pads berets bigpack bluecard piston",
   4: "titan titanbar armorplate beam section cararmor chip engine frame gastank tyre block bigwheel radiator pump gearbox gold redcard shotgun rifle smg chainsaw cutter sledge titanpick visor flightjacket armor armypack",
   5: "minigun carbine sabre v8 plan plan2 plan3 dural airradio gem gnome flamingo owl titanarmor suit",
 };

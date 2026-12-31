@@ -604,7 +604,7 @@ export function item(k) {
   if (isArm(k)) return arm(k);
   if (isFruit(k)) return fruit(k);
   // Stand-ins until these have a picture of their own.
-  const like = { engine: "motor", titanpick: "pick", sledge: "pick", titan: "lead" }[k];
+  const like = { engine: "motor", titanpick: "pick", sledge: "pick", titan: "lead", gasket: "disc", rubber: "hide", spoke: "nails", wire: "rope", bulb: "can", fuse: "bolts", lever: "crowbar", hose: "rope", bearing: "disc", belt: "rope", filter: "plate", plug: "bolts", jet: "bolts", float: "can", valve: "nails", cog: "disc", piston: "can" }[k];
   if (like) return item(like);
   // The home of one of the people: "hut:carpenter".
   if (k.includes(":")) return { mesh: (at) => { const m = home(...k.split(":")); at?.add(m); return m; } };
