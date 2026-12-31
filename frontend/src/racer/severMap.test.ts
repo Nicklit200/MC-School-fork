@@ -107,9 +107,23 @@ describe('Sever map: what it says', () => {
     s.riding = 'moto'
     const c = card(4)
     expect(c.way).toBe('620 мна мотоцикле, около 36 с. В тумане кто-то бродит')
-    // As long as nobody writes it, it is what he would take. There is nothing to choose here any more.
+    // There is nothing to choose here any more. As long as nobody writes what he sits on, it is what he would take.
+    expect(card(4).e.querySelector('.fleet')).toBeNull()
     delete s.riding
-    expect([card(4).way, card(4).e.querySelector('.fleet')]).toEqual([c.way, null])
+    if (!C.afoot) expect(card(4).way).toBe(c.way)
+  })
+
+  it('leads him to what stands in the yard, when that would get him there and he does not sit on it', () => {
+    // Written for the rules of the part that lets him ride, see afoot() in cycle.js. Without them he only has to have it.
+    if (!C.afoot) return
+    const s = own(clear(game({ riding: '' }), 'bor'), 'bike'), { card, view } = desk(s, [3])
+    let c = card()
+    expect([c.way, c.button?.dataset.op, c.button?.textContent, c.e.querySelector('.far')]).toEqual([C.lineOf(s, 3), 'sit:bike', 'К велосипеду', null])
+    expect(view().querySelectorAll('.pin u').length).toBeGreaterThan(1)
+    s.riding = 'bike'
+    c = card()
+    expect([c.way, c.button?.dataset.op]).toEqual(['600 мна велосипеде, около 55 с. В тумане кто-то бродит', 'go'])
+    expect(view().querySelectorAll('.pin u')).toHaveLength(0)
   })
 
   it('knows a free road, the way home, and a place where he is already', () => {
@@ -136,7 +150,7 @@ describe('Sever map: what it says', () => {
 
   it('leads home with somebody at his side, or behind the mechanic, and nowhere else', () => {
     const s = own(clear(game({ zone: 3 }), 'bor'), 'bike'), mate = (i: number) => (i !== s.zone ? { road: null, back: false, stop: i, free: 1, [i ? 'wait' : 'guide']: 'Егор' } : R.trip(s, s.zone, i))
-    s.cycle.out = true
+    Object.assign(s, { follow: { k: 'carpenter', hp: 100, left: 0, met: 1, go: 1, x: 0, z: 0 } }).cycle.out = true
     let { card } = desk(s, [1, 'pine1'], { journey: mate }), c = card()
     expect([c.way, c.button?.disabled]).toEqual(['Сначала вернитесь домой вдвоём', true])
     c = card(0, null)
@@ -380,7 +394,7 @@ describe('Sever map in the game', () => {
     tap('far')
     expect([text('.plan h1'), text('.plan .note')]).toEqual(['Старый аэродром', 'Эта дорога откроется позже.'])
     // Nothing is meant: the card goes away and he sees more of the map.
-    (window as any).land.look(-30, 45)
+    ;(window as any).land.look(-30, 45)
     tap('ground')
     expect([$('.plan'), $('.pin.on')]).toEqual([null, null])
     tap('place:0')

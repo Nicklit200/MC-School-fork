@@ -28,6 +28,7 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
     const [w, h] = size(), card = host?.querySelector(".plan")?.getBoundingClientRect?.();
     return { l: 0, t: 0, r: card?.width > 20 && card.left > w * 0.3 ? card.left : w, b: h };
   }
+  const inset = () => full?.offsetLeft || 0;
   // The farther away, the more it is seen from above.
   const tilt = (px) => mix(TALL, TILT, hold((px - 4.5) / (near() - 4.5), 0, 1)), far = (px) => size()[1] / 2 / px / HALF;
   function aim({ x, z, px } = eye) {
@@ -74,7 +75,8 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
   // No two names lie on top of each other: where there is no room for both, the less important one keeps only its sign. And the
   // line of every ring gets its word where one can read it.
   function settle() {
-    const area = free(), boxes = [], hit = (b) => boxes.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
+    // The two round buttons have their corners for themselves.
+    const area = free(), [w, h] = size(), boxes = [], corners = [[0, h - 66, 66 + inset(), h], [w - 62, 0, w, 62]], hit = (b) => boxes.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
     const rank = (p) => (p.news ? 0 : p.el.classList.contains("on") ? 1 : p.el.classList.contains("me") ? 2 : p.wild ? (p.el.classList.contains("shut") ? 5 : 4) : 3);
     const small = layer.classList.contains("small"), dot = (p) => (p.news ? (small ? [p.sx - 16, p.sy - 16, p.sx + 16, p.sy + 16] : [p.sx - p.w / 2 - 3, p.sy - 16, p.sx + p.w / 2 + 3, p.sy + 16]) : [p.sx - 13, p.sy - 13, p.sx + 13, p.sy + 13]), order = [...pins].sort((a, b) => rank(a) - rank(b));
     for (const p of order) {
@@ -84,6 +86,7 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
       p.el.classList.toggle("bare", bare);
       boxes.push(bare ? dot(p) : box);
     }
+    boxes.push(...corners);
     for (const r of rings) {
       let best = null;
       // First where it was, then lower left, where nothing lies over it.
@@ -266,8 +269,9 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
       attach(root);
       if (!this.fresh) return;
       this.fresh = false;
-      const here = chart.point(chart.me), there = chart.point(key || chart.me), d = hypot(there[0] - here[0], there[1] - here[1]), pull = d > 20 ? min(0.34, 9 / d) : 0.05, px = near();
-      go(centred([mix(here[0], there[0], pull), mix(here[1], there[1], pull)], px), true);
+      // It goes only so far that both can be seen, and as long as his own place stays in the picture.
+      const here = chart.point(chart.me), there = chart.point(key || chart.me), px = near(), f = free(), wide = (f.r - f.l) / px / 2 - 7, up = (f.b - f.t) / px / 2 / sin(TILT), pull = (d, a, b) => (d < 0 ? -min(max(0, -d - a), b) : min(max(0, d - b), a)) + d * 0.04;
+      go(centred([here[0] + pull(there[0] - here[0], wide, wide), here[1] + pull(there[1] - here[1], up - 4, up - 8)], px), true);
       if (!calm()) { const to = { ...eye }; Object.assign(eye, { px: px * 0.8, z: eye.z + 1.5 }); aim(); go(to); goal.long = 0.55; }
     },
     attach, show, under, overview, look: (x, z, px = eye.px) => go({ x, z, px }, true),

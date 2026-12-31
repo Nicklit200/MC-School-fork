@@ -57,7 +57,7 @@ export function createChart({ g, s, btn, art, at }) {
     if (guide && !here) return '<p class="trail free">' + glyph("check") + guide + " знает тропу в обход тумана</p>";
     if (!road) return free && !here ? '<p class="trail free">' + glyph("check") + "Дорога свободна. Безопасно в обе стороны</p>" : "";
     const rest = left(s, road), n = rest.reduce((a, b) => a + b, 0), been = progressOf(s, road).been, known = been || n < total(road);
-    return (stop === place ? "" : '<p class="note">Дорога туда идёт не прямо. Сначала ' + ZONES[stop].to.toLowerCase() + ".</p>") + '<p class="trail">' + how + "<b>" + road.length + " м</b>" + word.toLowerCase().replace("громе", "Громе") + ", около " + Math.round(road.length / feelOf(road, by || undefined).speed) + " с. " + (known ? "В тумане " + (n === 1 ? "остался " : "осталось ") + n + " из " + total(road) : "В тумане кто-то бродит") + "</p>" + (known ? fields(road) : "") + reward(road);
+    return (stop === place ? "" : '<p class="note">Дорога туда идёт не прямо. Сначала ' + ZONES[stop].to.toLowerCase() + ".</p>") + '<p class="trail">' + how + "<b>" + road.length + "\u00a0м</b>" + word.toLowerCase().replace("громе", "Громе") + ", около " + Math.round(road.length / feelOf(road, by || undefined).speed) + "\u00a0с. " + (known ? "В тумане " + (n === 1 ? "остался " : "осталось ") + n + " из " + total(road) : "В тумане кто-то бродит") + "</p>" + (known ? fields(road) : "") + reward(road);
   }
   const glyphOf = (by) => (CLASS[by] ? glyph(CLASS[by]) : mapGlyph("foot"));
   // Another road has to be free first.
@@ -68,7 +68,7 @@ export function createChart({ g, s, btn, art, at }) {
   }
   // Too far for him: why, and what he still needs. What lies at home counts wherever he looks at the map.
   function tooFar(place, name, { ride }) {
-    if (isBeyond(place)) return bay.beyond(s, { ...ZONES[place], name }, place, WHY[ride], ride === "stable" || ride === "boxed" ? "<footer>" + btn("place:0", "Домой", "gold wide") + "</footer>" : "");
+    if (isBeyond(place)) return bay.beyond(s, { ...ZONES[place], name }, place, WHY[ride], ride === "stable" || ride === "boxed" ? "<footer>" + btn("place:0", "Домой", "gold wide") + "</footer>" : "").replace("</h1><p>", "</h1>" + finds(place) + '<p class="info">');
     const home = { ...s, zone: 0 }, lock = lockOf(s, place), rare = lack(s).length, ready = !missing(home, BUILDS.bike.cost).length, top = head(place, name, "far") + finds(place) + '<p class="info">' + ZONES[place].info + '.</p><p class="trail">' + glyph("bike") + WHY[ride] + "</p>", road = lock ? '<p class="note">И очистите дорогу ' + ZONES[lock.to].to.toLowerCase() + ".</p>" : "";
     if (ride !== "none") return top + road + "<footer>" + (s.zone ? btn("place:0", "Домой", "gold wide") : "") + "</footer></section>";
     return top + '<div class="tiles"><p><span>Для велосипеда</span>есть / нужно</p>' + Object.entries(BUILDS.bike.cost).map(([k, n]) => { const own = count(home, k); return '<i class="' + (own < n ? "short" : "") + '" aria-label="' + ITEMS[k].name + ": " + own + " из " + n + '">' + art(k) + "<b>" + own + " / " + n + "</b></i>"; }).join("") + "</div>" +
@@ -82,10 +82,11 @@ export function createChart({ g, s, btn, art, at }) {
     const [place, spot] = at();
     if (place === NONE) return "";
     if (place === AIR) return bay.airfield(s);
-    const z = ZONES[place], name = spotOf(spot)?.name || z.name, lock = closed(place), sit = afoot(place);
+    const z = ZONES[place], name = spotOf(spot)?.name || z.name, lock = closed(place);
     if (lock?.ride) return tooFar(place, name, lock);
     if (lock) return barred(place, name, lock);
-    const t = trip(place, spot), run = !!t.road, stay = here(place, spot), word = stay ? "Остаться здесь" : packs(place, spot) ? "Собраться" : place ? "Перейти" : "Домой";
+    // Whoever leads somebody home, or waits for the mechanic, walks.
+    const t = trip(place, spot), run = !!t.road, sit = t.wait || t.guide || t.tow ? "" : afoot(place), stay = here(place, spot), word = stay ? "Остаться здесь" : packs(place, spot) ? "Собраться" : place ? "Перейти" : "Домой";
     // The way to the other wood leads through his yard, and somebody still waits on it: first he goes home.
     const past = beside(place, spot) && run && !t.wait, line = sit ? '<p class="trail sit">' + glyphOf(sit) + (cycle.lineOf?.(s, place) || cycle.SIT?.[sit] || "") + "</p>" : "";
     return head(place, name) + (place ? finds(place) : "") + '<p class="info">' + z.info + ".</p>" + told(spot) + whoIn(place, spot) + partOf(place) + line + way(t, place, spot) +
