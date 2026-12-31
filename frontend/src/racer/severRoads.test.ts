@@ -32,7 +32,7 @@ const steps = (run: any, sec: number, input: any = {}) => { const log: any[] = [
 describe('Sever fields in the fog', () => {
   it('are wide open, long enough for a minute, and closed only by what grows at their edges', () => {
     expect(RUN.side * 2).toBeGreaterThanOrEqual(32)
-    expect(runs.map((r) => r.by)).toEqual(['foot', 'moto', 'foot', 'cycle', 'car', 'moto', 'cycle', 'cycle', 'moto', 'moto', 'car'])
+    expect(runs.map((r) => r.by)).toEqual(['foot', 'moto', 'foot', 'cycle', 'car', 'moto', 'cycle', 'cycle', 'moto', 'moto', 'car', 'car'])
     for (const r of runs) {
       const sec = r.length / feelOf(r).speed
       // In the car everything goes by faster, and it cannot take so much of it.
@@ -329,7 +329,7 @@ describe('Sever roads that get free', () => {
   }
   it('count everybody he gets, whoever it was, and only when he arrives', () => {
     const s = {}
-    expect(runs.map(total)).toEqual([24, 52, 40, 56, 60, 72, 48, 52, 56, 52, 72])
+    expect(runs.map(total)).toEqual([24, 52, 40, 56, 60, 72, 48, 52, 56, 52, 72, 64])
     // The story asks for all of them on the first road, not for half.
     expect(STEPS.flatMap((v: any) => v.tasks).find((v: any) => v.key === 'clear:bor').n).toBe(total(bor))
     const lost = startRun(s, bor, false, 5)

@@ -4,7 +4,7 @@ import { kit } from "./props.js";
 import { write } from "./letters.js";
 
 const P = Math.PI, E = P / 2, { sin, cos, max, min, abs } = Math, { pick, wob } = kit;
-export const WHITE = 0xe9ebe6, TEAL = 0x2f8a88, CREAM = 0xe8dcb8, STEEL = 0x9aa6aa, DARKER = 0x3a4448, SOOT = 0x2a2624, GLASS = 0x18262e;
+export const WHITE = 0xe9ebe6, TEAL = 0x2f8a88, CREAM = 0xe8dcb8, STEEL = 0x9aa6aa, DARKER = 0x3a4448, GLASS = 0x18262e;
 const both = (draw) => { draw(-1); draw(1); };
 
 // A skin over rings along x: every ring { x, y, r, w }: how far along, how high its middle is, how high and how wide it is. a0, a1:
@@ -16,10 +16,6 @@ export function skin(b, m, hex, rings, a0 = -E, a1 = E, n = 12) {
     const s = a1 + ((a0 - a1) * k) / n, t = a1 + ((a0 - a1) * (k + 1)) / n, p = rings[i], q = rings[i + 1];
     b.face(m, typeof hex === "function" ? hex((s + t) / 2, i) : hex, [at(p, s), at(q, s), at(q, t), at(p, t)], 0, 1);
   }
-}
-// The same from inside, darker: whoever looks into the open end sees the ribs.
-export function lining(b, x0, x1, y, r, w, n = 10) {
-  for (let k = 0; k < n; k++) { const s = -E + (P * k) / n, t = -E + (P * (k + 1)) / n, at = (x, a) => [x, y + cos(a) * r, sin(a) * w]; b.face("plain", 0x6a7276, [at(x0, s), at(x1, s), at(x1, t), at(x0, t)], 0, 1); }
 }
 // A flat wing with a round nose: [x, z] of its corners, y how high, t how thick.
 export function wing(b, m, hex, pts, y, t, { tip = 0, under = 0x8a9498 } = {}) {

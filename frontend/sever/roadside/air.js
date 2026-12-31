@@ -8,7 +8,7 @@ import { write, span } from "../letters.js";
 import { skin, wing } from "../planes.js";
 import { P, pick, wob } from "./kit.js";
 
-const E = P / 2, STEEL = 0x9aa6aa, ORANGE = 0xe8701c, WHITE = 0xe9ebe6, TEAL = 0x2f8a88, PALE = 0xd4d0c4, { sin, cos, abs, max, min } = Math, both = (draw) => { draw(-1); draw(1); };
+const E = P / 2, ORANGE = 0xe8701c, WHITE = 0xe9ebe6, TEAL = 0x2f8a88, PALE = 0xd4d0c4, { sin, cos, abs, max, min } = Math, both = (draw) => { draw(-1); draw(1); };
 // raw: nothing is drawn out with the way, so here everything is as wide as it will be.
 const broad = (k, m, draw) => { const [, n] = k.moved(0, m); k.b.raw = true; k.b.at(0, -n); draw(k.b, n); k.b.raw = false; };
 

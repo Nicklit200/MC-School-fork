@@ -17,6 +17,8 @@ import "./airsounds.js";
 const { hypot, sin, cos, max, min, abs, floor, PI } = Math;
 // How long he works at each of them.
 const LONG = { gen: 3, pump: 1.5, lights: 1.6, radio: 1.1, plan: 1.2, case: 0.95, shop: 1.4 };
+// How big the thing is his hand reaches for: he may stand at any side of it.
+const SIZE = { gen: 0.95, pump: 0.6, lights: 0.4, radio: 0.3, plan: 0.5 };
 // The belt: metres in a second, how far one case is behind the other, how high it drops.
 const BELT = { pace: 0.62, gap: 2.1, drop: 1.1 };
 const TONES = [0x7a4a30, 0x3f5a6a, 0x8a3a4a, 0x4a6a4a, 0xc8a04a, 0x2f4a7a, 0xb8b0a0, 0xc8502c, 0x5a3a6a];
@@ -93,7 +95,7 @@ export function createField(g) {
     g.float("+1 " + ITEMS.fuel.name, "good"); g.play("pour12"); g.changed();
     says("store");
     const o = deeds.find((q) => q.k === "pump");
-    g.later(260, () => { if (here() && far(o) < 1.7 && !g.busyJob && g.pull() < 0.1 && !(g.combat > 0)) use(o); });
+    g.later(260, () => { if (here() && far(o) < 1.9 && !g.busyJob && g.pull() < 0.1 && !(g.combat > 0)) use(o); });
   }
   function fetch() {
     if (give(s, "plan3", 1)) return g.fail("Ваш рюкзак полон");
@@ -251,7 +253,7 @@ export function createField(g) {
       if (s.zone !== FIELD || !g.world.place) return;
       place = g.world.place; W = place.W;
       const m = g.world.mood; m.near12 ??= m.near; m.far12 ??= m.far;
-      for (const k of Object.keys(DEED)) deed(k, SPOTS12[k], DEED[k]());
+      for (const k of Object.keys(DEED)) deed(k, SPOTS12[k], DEED[k](), { r: SIZE[k] });
       if (!did(s, "plan")) paper();
       if (did(s, "radio") && W.set12) { const m = W.set12, h = W.houses.find((q) => q.own.includes(m)); if (h) h.own.splice(h.own.indexOf(m), 1); m.removeFromParent(); dispose(m); W.set12 = null; }
       shine();
@@ -308,7 +310,7 @@ export function createField(g) {
     tell12,
     // On top of the tower the picture goes far back and leans out over the field.
     get wide() { return wide; },
-    gaze: (eye) => (look > 0.01 && here() ? { x: eye.x + 11.5 * look, z: eye.z + 8 * look } : eye),
+    gaze: (eye) => (look > 0.01 && here() ? { x: eye.x + 9.8 * look, z: eye.z + 6.6 * look } : eye),
     step(dt) {
       if (!here()) return;
       clock += dt;

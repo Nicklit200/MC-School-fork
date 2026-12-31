@@ -67,7 +67,7 @@ export const FLIGHTS = [["07", "СЕВЕРНЫЙ", "ЗАДЕРЖАН"], ["12", "
 // ---------- what goes round on the belt ----------
 // So many cases are on it, one behind the other, and each of them holds something else. What has been opened is gone until the
 // belt has been loaded again: after so many seconds of play.
-export const CASES = 9, RELOAD = 5400;
+export const CASES = 9, RELOAD = 14400;
 const BAGS = [
   [["dural", 2, 4]], [["cloth", 2, 5], ["choco", 1, 3]], [["med", 1, 2], ["bandage", 1, 3]], [["gold", 1, 3]], [["jacket", 1, 1], ["soda", 1, 2]], [["chip", 1, 1], ["battery", 1, 1]], [["stew", 1, 3], ["crackers", 2, 6]], [["powder", 3, 8], ["tape", 1, 3]], [["kevlar", 1, 3], ["water", 1, 2]], [["gem", 1, 1], ["cloth", 1, 2]], [["dural", 1, 3], ["bolts", 2, 5]], [["rope", 1, 3], ["cap", 1, 1]],
 ];
