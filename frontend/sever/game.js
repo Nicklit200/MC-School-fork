@@ -1,6 +1,6 @@
 import * as T from "three";
 import { ITEMS, BUFFS, WEARS, RECIPES, BUILDS, SKILLS, madeAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FOLK, SPOT, HEAVY, SAFES, REGROW } from "./data.js";
-import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, guard, buffed, feast, lasts, level, maxHp, cureOf, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isFort, fortHp, rank, bonus, points, canLearn, effort, spend, errand, hereOf, errands, raise, KIN, staffed, nextLevel, gone, leaves, regrow, replaced, alone, voiced } from "./inventory.js";
+import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, guard, buffed, feast, lasts, level, maxHp, cureOf, findTool, wearOut, progress, howFar, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isFort, fortHp, rank, bonus, points, canLearn, effort, spend, errand, hereOf, errands, raise, KIN, staffed, nextLevel, gone, leaves, regrow, replaced, alone, voiced } from "./inventory.js";
 import { survivor, human, FACES, infected, beast, pose, item, dispose, textures } from "./models.js";
 import { createWorld, prepare, lootFor } from "./world.js";
 import { createPanel } from "./panel.js";
@@ -14,7 +14,7 @@ import { createAlly, seasoned } from "./ally.js";
 import { createMoment } from "./moment.js";
 import { build, titleOf } from "./yard.js";
 import { glyph, MARKS, sign } from "./icons.js";
-import { ROADS, RUN, firstLock, isRun, left, lockOf, opensWith, leg, trip } from "./roads.js";
+import { ROADS, RUN, cleared, firstLock, isRun, lockOf, opensWith, leg, trip } from "./roads.js";
 import { BACK, FORGOT, NEWS, SIT, TIGHT, WHY, afoot, came, carried, depart, grounded, isBeyond, isFar, lack, lineOf, mount, needOf, oiled } from "./cycle.js";
 import { PAINTS, ROAR, TITLE as LOUD, chore, dents, hang, mend as steelIt, paint, runs, shape, towed } from "./grom.js";
 import { LIE, next as nextPart, where as whereabouts } from "./wheels.js";
@@ -3212,13 +3212,13 @@ function hud() {
   if (job?.o.sill) $("tip").style.setProperty("--p", den.share(swing > 0 && !struck) + "%");
   $("tip").classList.toggle("shut", !!bar && !job);
   const step = current(s), chapter = step ? CHAPTERS[step.chapter] : null;
-  let html = step ? "<b>" + chapter.title + "</b>" + step.tasks.filter((t) => !(t.had && s.base[t.key])).map((t) => { const p = Math.max(0, progress(s, t)); return p >= t.n ? '<span class="ok">' + glyph("check") + t.text + "</span>" : "<span><i></i>" + t.text + (t.n > 1 ? "<em>" + p + "/" + t.n + "</em>" : "") + "</span>"; }).join("") : "<b>Свободная игра</b><span><i></i>Исследуйте район</span>";
+  let html = step ? "<b>" + chapter.title + "</b>" + step.tasks.filter((t) => !(t.had && s.base[t.key])).map((t) => { const p = Math.max(0, progress(s, t)); return p >= t.n ? '<span class="ok">' + glyph("check") + t.text + "</span>" : "<span><i></i>" + t.text + (howFar(s, t) && "<em>" + howFar(s, t) + "</em>") + "</span>"; }).join("") : "<b>Свободная игра</b><span><i></i>Исследуйте район</span>";
   const e = errand(s), side = sideways();
   if (e) html = '<div class="' + (side ? "off" : "") + '">' + (step || !side ? html : "") + '</div><div class="' + (side ? "" : "off") + '"><b>' + e.title + "</b><span><i></i>" + e.text + (e.n ? "<em>" + e.p + "/" + e.n + "</em>" : "") + "</span></div>";
   $("quest").classList.toggle("two", !!e && !!step);
   if (clock - doneAt < 3) html += '<span class="ok">' + glyph("check") + "Задание выполнено</span>";
   // The task to clear this very road says it already.
-  if (aim.clear && !s.wave && !(!side && step?.tasks.some((t) => t.goal === "road:" + aim.clear.id))) html += '<span class="hint">' + "Сначала очистить дорогу " + ZONES[aim.clear.to].to.toLowerCase() + ": осталось " + left(s, aim.clear).reduce((a, b) => a + b, 0) + "</span>";
+  if (aim.clear && !s.wave && !(!side && step?.tasks.some((t) => t.goal === "road:" + aim.clear.id))) html += '<span class="hint">' + "Сначала очистить дорогу " + ZONES[aim.clear.to].to.toLowerCase() + ": зачищено " + cleared(s, aim.clear) + "%</span>";
   if (aim.empty && !s.wave) html += '<span class="hint">Здесь больше никого. Они вернутся к следующей вылазке</span>';
   if (aim.tip && !s.wave) html += '<span class="hint tip">' + aim.tip + "</span>";
   if (aim.zone !== undefined && !s.wave) html += '<span class="hint">' + (aim.zone ? "К зелёной границе: " : "Домой через зелёную границу: ") + ZONES[aim.zone].name + "</span>";

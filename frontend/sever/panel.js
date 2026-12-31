@@ -1,6 +1,6 @@
 // Full screen windows: inventory, storehouse, stations, journal, map, settings.
 import { ITEMS, BUFFS, SLOTS, RECIPES, BUILDS, madeAt, ZONES, CHAPTERS, STEPS, LOOKS, SHEET, GRADES, FROM, SKILLS, RANKS, TOP, FIXES, FOLK, SPOT, WEARS, LEVELS, STANDS, FORT } from "./data.js";
-import { POCKETS, enough, hasOne, replaced, slotCount, shift, split, tidy, pour, equip, unequip, dress, slotOf, guard, buffed, lasts, level, maxHp, cureOf, count, missing, progress, note, sumOf, built, fortHp, upgrade, repair, isFort, packSize, rank, bonus, price, points, canLearn, learn, canMend, mend, staffed, levelOf, nextLevel, canRaise, raise, rollCost } from "./inventory.js";
+import { POCKETS, enough, hasOne, replaced, slotCount, shift, split, tidy, pour, equip, unequip, dress, slotOf, guard, buffed, lasts, level, maxHp, cureOf, count, missing, progress, howFar, note, sumOf, built, fortHp, upgrade, repair, isFort, packSize, rank, bonus, price, points, canLearn, learn, canMend, mend, staffed, levelOf, nextLevel, canRaise, raise, rollCost } from "./inventory.js";
 import { glyph, mark, sign } from "./icons.js";
 import { play, setVolume } from "./sound.js";
 import { isGun, low, num, shots, shotsOf, sureOf } from "./guns.js";
@@ -231,7 +231,7 @@ export function createPanel(g) {
     let first = STEPS.findIndex((x) => x.chapter === page);
     return '<section class="recipes"><header>' + glyph("journal") + '<h2>Журнал</h2></header><div class="chapters">' + btn("page:-1", "<b>" + glyph("people") + "</b>Выжившие", page < 0 ? "on" : "") + CHAPTERS.map((v, i) => btn("page:" + i, "<b>" + (over(i, now) ? glyph("check") : i + 1) + "</b>" + (i > now ? "Скоро" : v.title), (i === page ? "on" : "") + (i < now ? " done" : ""), i > now)).join("") + "</div></section>" + (page < 0 ? folk() :
       '<section class="plan story"><small>Глава ' + (page + 1) + " из " + CHAPTERS.length + "</small><h1>" + c.title + "</h1><p>" + c.story + "</p><ul>" +
-      c.steps.flatMap((step, i) => { const n = first + i; return n > s.step ? [] : step.tasks.map((t) => { const p = n < s.step && !skipped(t.key) ? t.n : Math.max(0, progress(s, t)); return '<li class="' + (p >= t.n ? "ok" : "") + '">' + glyph(p >= t.n ? "check" : "next") + t.text + (t.n > 1 ? "<b>" + p + " / " + t.n + "</b>" : "") + "</li>"; }); }).join("") + "</ul>" +
+      c.steps.flatMap((step, i) => { const n = first + i; return n > s.step ? [] : step.tasks.map((t) => { const p = n < s.step && !skipped(t.key) ? t.n : Math.max(0, progress(s, t)); return '<li class="' + (p >= t.n ? "ok" : "") + '">' + glyph(p >= t.n ? "check" : "next") + t.text + (howFar(s, t, " / ", p) && "<b>" + howFar(s, t, " / ", p) + "</b>") + "</li>"; }); }).join("") + "</ul>" +
       '<p class="note">Побеждено врагов: ' + s.kills + ". Опыт: " + s.xp + "." + (s.won ? " Кампания пройдена." : "") + "</p></section>");
   }
   // The map of the district: what is said about every place is in mapcard.js, the landscape and how it is moved in mapview.js.

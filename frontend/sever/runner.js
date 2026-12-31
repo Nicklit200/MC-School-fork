@@ -1,6 +1,7 @@
 // The run itself: keeps the clock, reads fingers and keys and shows what the rules in roads.js say.
 import { createFog } from "./fog.js";
-import { RUN, canShoot, feelOf, finishRun, foesOf, left, startRun, stepRun, total } from "./roads.js";
+import { RUN, canShoot, feelOf, finishRun, foesOf, left, percent, startRun, stepRun, total } from "./roads.js";
+import { bar, saying, shade } from "./clearing.js";
 import { glyph } from "./icons.js";
 import { play } from "./sound.js";
 import { rev } from "./fogsound.js";
@@ -29,8 +30,8 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
   const seated = () => !!run.feel?.car;
   let acc = 0, wantShot = null, wantStab = false, wantHeal = false, wantBoost = false, paused = false, over = false, closed = false, walked = 0, dry = false, tipUntil = 4.5, note = "", noteUntil = 0;
   const mouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
-  // How many live on this road, and at which landmarks nobody is left.
-  const living = run.living, quietAt = left(s, road);
+  // At which landmarks nobody is left, and how far the road will be cleared when he arrives with those he has got so far.
+  const all = total(road), gone = all - run.living, quietAt = left(s, road), soon = () => percent(gone + run.killed.length, all);
   const marks = (back ? [...road.groups].reverse() : road.groups).map((g) => ({ g, m: back ? road.length - g.at : g.at }));
   box.id = "run";
   box.className = (feel.car ? "driving" : "") + (tour ? " tour" : "");
@@ -232,11 +233,25 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
     if (!keep()) return card("<h1>Прогресс не записан</h1><p>Браузер не дал сохранить этот забег. Освободите место или разрешите хранение данных и попробуйте ещё раз.</p>" + '<footer><button data-run="keep" class="gold">Сохранить ещё раз</button><button data-run="next">Продолжить так</button></footer>');
     report();
   }
+  // The bar begins where it stood before this run and grows to where it stands now, the number with it.
+  let grown = null;
   function report() {
-    const rest = result.left.reduce((a, b) => a + b, 0), cell = (name, v, k = "") => '<li class="' + k + '">' + name + "<b>" + v + "</b></li>";
+    const cell = (name, v, k = "") => '<li class="' + k + '">' + name + "<b>" + v + "</b></li>";
     play(result.freed ? "chapter" : "task");
     const text = run.left && names.stuck ? names.stuck : result.freed ? "Дорога свободна. " + names.link + " Теперь туда и обратно можно " + (wheels ? "ездить спокойно." : "ходить без забега.") + (names.opens || "") : names.advice || (result.killed ? "С каждым убитым толпа в тумане редеет." : "");
-    card("<h1>" + names.here + "</h1>" + (text ? "<p>" + text + "</p>" : "") + '<ul class="fields three">' + cell(run.left ? "Проехали" : wheels ? "Проехали" : "Пробежали", (run.left ? Math.round(run.left) : road.length) + " м", "far") + cell(run.rammed ? (by === "grom" ? "Сбито" : "Убито и сбито") : "Убито", result.killed, result.killed ? "ok" : "") + cell("Осталось", rest ? rest + "<small> из " + total(road) + "</small>" : glyph("check"), rest ? "" : "ok") + '</ul><footer><button data-run="next" class="gold">Дальше</button></footer>');
+    card("<h1>" + names.here + "</h1>" + (text ? "<p>" + text + "</p>" : "") + bar(result.was) + '<ul class="fields two">' + cell(run.left ? "Проехали" : wheels ? "Проехали" : "Пробежали", (run.left ? Math.round(run.left) : road.length) + " м", "far") + cell(run.rammed ? (by === "grom" ? "Сбито" : "Убито и сбито") : "Убито", result.killed, result.killed ? "ok" : "") + '</ul><footer><button data-run="next" class="gold">Дальше</button></footer>');
+    grown = { t: -0.45, n: result.was };
+  }
+  function grow(dt) {
+    const { was, now } = result, u = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : Math.min(1, Math.max(0, (grown.t += dt) / 0.9)), n = Math.round(was + (now - was) * (1 - (1 - u) ** 3)), el = $(".slip .cleared");
+    if (u < 1 && n === grown.n) return;
+    grown = u < 1 ? { ...grown, n } : null;
+    if (!el) return;
+    // The last step brings the sign that it is free.
+    if (n >= 100) return void (el.outerHTML = bar(n));
+    el.dataset.k = shade(n);
+    el.firstChild.style.width = n + "%";
+    el.lastChild.textContent = saying(n);
   }
   function end(done, how) {
     if (closed) return;
@@ -283,6 +298,7 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
     }
     if (closed) return;
     if (!paused && !over) { if (!seated()) heart(dt); if (wheels && run.by !== "foot") rush(); if (seated()) { if (!run.wreck) v8(view.dash.revs, { load: run.pace < 0.9 || run.car.boost ? 1 : 0.55, blower: !!run.car.kit.turbo }); } else if (engine && run.by !== "foot") rev(run.off ? (run.off.t > 1.4 ? 0.1 : 0) : 0.12 + view.revs * 0.88, run.pace, Math.abs(run.vx) / feel.strafe); }
+    if (grown) grow(dt);
     view.move(run, paused ? 0 : dt * (slow > 0 ? 0.42 : 1));
     R.setClearColor(view.scene.fog.color, 1);
     R.render(view.scene, view.cam);
@@ -311,9 +327,10 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
     life.querySelector("i i").style.width = 100 * part + "%";
     life.dataset.k = part <= 0.35 ? "low" : part <= 0.65 ? "mid" : "";
     set($(".way b"), "textContent", Math.ceil(road.length - run.m) + " м");
-    // Everybody he gets is one less on this road.
-    const more = Math.max(0, living - run.killed.length), few = $(".way small");
-    set(few, "textContent", tour ? "Дорога свободна" : living ? (more ? "Зомби на дороге: " + more : run.near.some((f) => f.state !== "down" && f.z > run.m) ? "Последние на этой дороге" : "Дорога пуста") : "");
+    // Everybody he gets brings it a little further.
+    const few = $(".way small");
+    // The card at the end says it itself, and would cover half of this.
+    set(few, "textContent", over ? "" : tour ? "Дорога свободна" : "Зачищено " + soon() + "%");
     flash = Math.max(0, flash - 0.03);
     few.classList.toggle("hit", flash > 0);
     $(".way .line i").style.width = (p * 100).toFixed(1) + "%";

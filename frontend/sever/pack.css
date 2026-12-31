@@ -89,7 +89,7 @@ button.ware:active, .self .cell:active, .place:active { background: #24504a; }
 .outside .worn .cell { height: max(calc(var(--u) * 7.6), 46px); }
 
 /* Where he goes, what is still missing, and off. */
-.leave { flex: none; display: grid; gap: 1px; margin-top: auto; padding-top: calc(var(--u) * 0.5); border-top: 1px solid #ffffff1c; }
+.leave { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; margin-top: auto; padding-top: calc(var(--u) * 0.5); border-top: 1px solid #ffffff1c; }
 .leave h1 { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6em; font-size: 1.36em; line-height: 1.1; font-weight: 400; white-space: nowrap; }
 .leave h1 small { font-size: 0.72em; }
 /* Bicycle or motorcycle. Without petrol the motorcycle is grey, and a tap tells why. */
@@ -99,6 +99,9 @@ button.ware:active, .self .cell:active, .place:active { background: #24504a; }
 .leave p { display: flex; align-items: center; line-height: 1.25; color: var(--dim); white-space: nowrap; }
 .leave p > span { white-space: pre; }
 .leave .walk { color: #ffd34d; }
+/* How far the road before him is cleared, and what clears it, see clearing.js. */
+.leave .cleared { margin: 2px 0 1px; }
+.leave .how { font-size: 0.94em; line-height: 1.25; color: #c3cfc8; }
 .leave p u { display: flex; align-items: center; gap: 0.25em; margin-left: auto; text-decoration: none; color: var(--teal); }
 .leave p u svg { width: 1.1em; height: 1.1em; }
 .leave .lack { gap: 0.35em; color: #ffb27a; }
@@ -136,8 +139,14 @@ button.ware:active, .self .cell:active, .place:active { background: #24504a; }
   .self .worn, .self .load { gap: 3px; }
 }
 
+/* On a phone every line counts here: what is saved above lets him see that his backpack goes on below. */
+@media (max-height: 400px) { .place { height: 45px; } }
+
 /* What he sits on, and how much its box holds. */
 .leave .seat { display: inline-flex; align-items: center; gap: 0.25em; margin-left: 0.6em; color: var(--teal); white-space: nowrap; vertical-align: middle; }
 .leave .seat svg { width: 1.35em; height: 1.35em; }
-.leave .seat svg:first-child { width: 1.9em; height: 1.9em; }
+/* The picture is higher than the line it stands in, and must not make it higher. */
+.leave .seat svg:first-child { width: 1.9em; height: 1.9em; margin: -0.4em 0; }
+/* On the narrowest phones what he sits on, its box and a dish that still works would not fit beside all of the words. */
+@media (max-width: 700px) { .leave p:has(.seat) > span:not(.seat) { display: none; } }
 .leave .seat b { font-weight: 600; font-size: 1.1em; }

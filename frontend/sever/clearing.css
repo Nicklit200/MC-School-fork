@@ -1,0 +1,15 @@
+/* How far a road is cleared, see clearing.js: one line in a bar, everywhere the same. */
+p.cleared { position: relative; display: flex; align-items: center; height: max(1.62em, 20px); margin: 0; padding: 0 0.6em; overflow: hidden; background: #0a1210c8; border: 1px solid #ffffff1f; line-height: 1; white-space: nowrap; }
+p.cleared i { position: absolute; left: 0; top: 0; bottom: 0; background: #2f8542; }
+p.cleared[data-k="mid"] i { background: #9a6d18; }
+p.cleared[data-k="low"] i { background: #9c3a26; }
+p.cleared b { position: relative; display: flex; align-items: center; gap: 0.45em; font-weight: 500; color: #fff; text-shadow: 0 1px 2px #000c; }
+p.cleared svg { width: 0.95em; height: 0.95em; color: #9ff0a6; }
+/* The landmarks of a road on the card of a place: how far it is quiet around each of them. */
+.plan .fields li { position: relative; }
+.plan .fields li i { position: absolute; left: 0; bottom: 0; height: 2px; background: #62d36f; }
+.plan .fields li[data-k="mid"] i { background: #e0a030; }
+.plan .fields li[data-k="low"] i { background: #e2604a; }
+.view-map p.cleared { font-size: 0.95em; }
+/* After a run it is what the card is about: it grows from where it stood before. */
+#run .slip p.cleared { height: 30px; font-size: 1.12em; }

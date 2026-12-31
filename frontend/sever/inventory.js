@@ -1,7 +1,7 @@
 // Pure state logic without the DOM or WebGL, so unit tests can cover it.
 import { START, settleIn } from "./estate.js";
 import { WAKE } from "./plot.js";
-import { ROADS, left, lockOf, returned, total, widened } from "./roads.js";
+import { ROADS, cleared, left, lockOf, returned, total, widened } from "./roads.js";
 import { rearm } from "./rearm.js";
 import { gather } from "./stock.js";
 import { rekindle } from "./campfire.js";
@@ -286,8 +286,9 @@ export const WITH = {
   order: (s) => s.count["once:order"] > 0 || !some(s, (k) => lives(s, k) && !!built(s, FOLK[k].at)),
   mechanic: (s) => met(s, "mechanic"),
 };
+const roadOf = (task) => (task.key.startsWith("clear:") && ROADS[task.key.slice(6)]) || null;
 export const progress = (s, task) => {
-  const road = task.key.startsWith("clear:") && ROADS[task.key.slice(6)];
+  const road = roadOf(task);
   // How many of those on a road are gone.
   if (road) return total(road) - left(s, road).reduce((a, b) => a + b, 0);
   // Parts of the bicycle and of the motorcycle count wherever they lie, also on their stand, and as soon as it stands he has them all.
@@ -299,6 +300,9 @@ export const progress = (s, task) => {
   // A mended wall of the house is as strong as it gets.
   return Math.min(task.n, (s.count[task.key] || 0) - (task.fresh ? s.base[task.key] || 0 : 0) + (task.key === "up" ? s.mended?.length || 0 : 0));
 };
+// The same for his eyes: so many of so many, nothing where one is all there is to do, and of a road only how far it is cleared. p: how
+// far he is, where somebody knows better.
+export const howFar = (s, task, gap = "/", p = Math.max(0, progress(s, task))) => (roadOf(task) ? (p >= task.n ? 100 : cleared(s, roadOf(task))) + "%" : task.n > 1 ? p + gap + task.n : "");
 export const current = (s) => STEPS[s.step] || null;
 export function note(s, key, n = 1) {
   s.count[key] = (s.count[key] || 0) + n;
