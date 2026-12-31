@@ -167,7 +167,7 @@ describe('Sever ride with something on it', () => {
   it('changes only what it says, and nothing at all as long as nothing hangs on it', () => {
     expect([feelOf(farm, 'moto'), feelOf(farm, 'moto', {}), feelOf(farm, '', null), feelOf(farm, 'moto', { bags: 1, can: 1, turbo: 1 })]).toEqual([MOTO, MOTO, MOTO, MOTO])
     const more = (kit: object) => { const f = feelOf(farm, 'moto', kit); return Object.keys(f).filter((k) => f[k] !== (MOTO as any)[k]).sort() }
-    expect([more({ lamp: 1 }), more({ plates: 1 }), more({ spikes: 1 })]).toEqual([['appear', 'clear', 'lay'], ['hurt'], ['brake', 'drag', 'ease', 'gear', 'strafe', 'stumble']])
+    expect([more({ lamp: 1 }), more({ plates: 1 }), more({ spikes: 1 })]).toEqual([['appear', 'bodies', 'clear', 'lay', 'stretch'], ['hurt'], ['brake', 'drag', 'ease', 'gear', 'strafe', 'stumble']])
     // It never gets faster by itself: seventeen metres a second, with everything on it as well.
     expect(feelOf(farm, 'moto', Object.fromEntries(KITS.map((k) => [k, 1]))).speed).toBe(MOTO.speed)
     // The searchlight shows a brute most of a second earlier.
@@ -215,9 +215,27 @@ describe('Sever ride with something on it', () => {
     expect([!!run.off, names(steps(run, 0.5, { boost: true })), run.trim.boost]).toEqual([true, [], 0])
   })
 
+  it('leaves the crowd as it is: what hangs on it makes nobody disappear from the road', () => {
+    // A ghost whom nothing stops rides down the middle, so that everybody is laid out for the same ride. The searchlight once made one of
+    // seven vanish: it knew them from farther away, but no more of them at a time. top: so many have to be drawn at once, and there is a
+    // body for each of them, see mob.js, or he would be hit by somebody he cannot see.
+    const crowd = (kit: object) => {
+      let all = 0, big = 0, top = 0
+      for (let seed = 1; seed <= 12; seed++) {
+        const run = startRun({}, farm, false, seed, { by: 'moto', hp: 1e9, max: 1e9, kit }) as any
+        run.things = []
+        for (let i = 0; run.state === 'run'; i++) { Object.assign(run, { mercy: 9, slow: 0, off: null, pace: 1, vx: 0, x: 0 }); stepRun(run); if (i % 10 === 0) top = Math.max(top, run.near.filter((f: any) => f.z - run.m > -1.25 && f.z - run.m < run.feel.appear * 1.36).length) }
+        all += run.foes.length; big += run.foes.filter((f: any) => f.look === 'heavy').length
+      }
+      return [all, big, top]
+    }
+    const [all, big] = crowd({})
+    for (const k of KITS) { const [n, m, top] = crowd({ [k]: 1 }), f = feelOf(farm, 'moto', { [k]: 1 }); expect(top, k).toBeLessThanOrEqual(((f.bodies || f.most) + 3) * 1.25 + 5); expect(Math.abs(n / all - 1), k).toBeLessThan(0.05); expect(Math.abs(m / big - 1), k + ' big').toBeLessThan(0.12) }
+  })
+
   it('does on the road what it promises: with each of them a normal one gets there more often, with all of them always', async () => {
-    // Half armour, the road into the town: the same crowds for everybody. Measured with fifty: 38 of a hundred without anything, 54 with
-    // the fire, 64 with studs, 78 with the searchlight, 80 with the ram, 100 with the plates.
+    // Half armour, the road into the town: the same crowds for everybody. Measured with sixty rides and more, of a hundred get there: 36
+    // without anything, 57 with the fire, 59 with the searchlight, 63 with studs, 82 with the ram, all of them with the plates.
     const N = 12, share = async (kit: object) => { let far = 0, ok = 0, hp = 0; for (let seed = 1; seed <= N; seed++, await breathe()) { const { run } = go(town, { kind: 'normal', seed, by: 'moto', armor: 35, kit }); far += run.m / town.length; ok += run.state === 'done' ? 1 : 0; hp += run.hp } return { ok: ok / N, far: far / N, hp: hp / N } }
     const bare = await share({})
     for (const k of ['ram', 'plates', 'lamp', 'spikes', 'turbo']) { const q = await share({ [k]: 1 }); expect(q.hp, k).toBeGreaterThan(bare.hp); expect(q.far, k).toBeGreaterThan(bare.far) }
@@ -341,6 +359,21 @@ describe('Sever from the garage to the road', () => {
     g.panel.open('craft', { tab: 'garage', recipe: 'moto' })
     expect(document.querySelector('.facts')!.textContent).toContain('60 мест')
   })
+
+  it('burns on a road that is free as well, for the joy of it, on the motorcycle as in the car', async () => {
+    for (const by of ['moto', 'grom']) {
+      g.runRoad(4, ROADS.farm, { tour: true, trial: { by, kit: { turbo: 1 } } })
+      await until(() => g.runner?.run.state === 'run')
+      const { run } = g.runner, hot = () => document.querySelector('#run .boost') as HTMLElement
+      g.runner.frame(0)
+      expect([run.tour, hot().hidden, hot().classList.contains('on')], by).toEqual([true, false, true])
+      g.runner.act('boost')
+      for (let i = 0; i < 8; i++) g.runner.frame(1 / 30)
+      expect([(by === 'grom' ? run.car : run.trim).boost > 2, hot().classList.contains('burns')], by).toEqual([true, true])
+      g.runner.end(false, 'quit')
+      await until(() => !g.runner && !g.paused)
+    }
+  }, 60000)
 
   it('has its button in the fog beside the gun, only when the bottle hangs there, and it burns', async () => {
     const start = async (kit: object) => { s.built[1].kit = kit; g.changed(); s.riding = 'moto'; g.travel(4); await until(() => g.runner?.run.state === 'run'); g.runner.frame(0) }, fire = () => document.querySelector('#run .boost') as HTMLElement

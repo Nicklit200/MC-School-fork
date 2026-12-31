@@ -33,8 +33,9 @@ export const MOTO = { ...RIDE, engine: true, speed: 17, strafe: 8.5, ease: 0.8, 
 // much from him. ram: it meets the small ones before he does, and a big one flies aside instead of throwing him off: shove is what that
 // costs him, held: for so long it slows him. The fire: so long until the next one. The bags and the canister change nothing here.
 export const TRIM = {
-  // Known from farther away, so there are more of them at a time: the crowd stays as thick as it was.
-  lamp: { appear: 78, clear: 55, lay: 94, most: 52, spare: 19 },
+  // stretch: the crowd is counted over as many metres as without it. So the very same one stands there, he only knows it earlier. bodies: so many
+  // of them there are to draw then.
+  lamp: { appear: 78, clear: 55, lay: 92, stretch: 76, bodies: 57 },
   spikes: { strafe: 11, ease: 0.58, brake: 0.48, stumble: 0.36, gear: 2.8, drag: 0.78 },
   plates: { hurt: 0.5 },
   ram: { ram: 5, shove: 8, held: 0.4 },
@@ -331,7 +332,9 @@ function ahead(run, road, feel) {
     for (let i = 0; i < run.near.length; i++) { const f = run.near[i]; if (f.z > run.m - 4 || f.do === "chase") run.near[n++] = f; }
     run.near.length = n;
     run.alive = 0;
-    for (const f of run.near) if (f.state !== "down" && f.z > run.m - 1) run.alive++;
+    // How many stand on the stretch before the next piece: as far as he has laid it out, or only as far as feel.stretch says.
+    const from = Math.max(run.m, run.next - (feel.stretch || feel.lay)) - 1;
+    for (const f of run.near) if (f.state !== "down" && f.z > from) run.alive++;
     lay(run, road, feel);
   }
 }
