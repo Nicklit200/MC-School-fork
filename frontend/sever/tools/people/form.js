@@ -87,6 +87,9 @@ export const torsoAt = (u, v, puff = 0, o) => lift(trunk, u, v, puff, o);
 export const SEAT = [0.79, 1.04], seatV = (y) => (y - SEAT[0]) / (SEAT[1] - SEAT[0]);
 export function seat(u, v, o) {
   const y = mix(SEAT[0], SEAT[1], v), p = trunk(u, torsoV(max(0.862, y)), o), k = clamp((0.872 - y) / (0.872 - SEAT[0]));
+  // In front it slips softly below the thighs, behind it keeps its round.
+  if (p[2] > 0) p[2] *= 1 - 0.15 * smooth(0.955, 0.865, y) * smooth(0, 0.05, p[2]);
+  p[0] *= 1 - 0.05 * smooth(0.95, 0.865, y);
   if (k <= 0) return p;
   // Below the hips it runs together like a bowl, a little longer from front to back than across.
   const r = Math.sqrt(max(0, 1 - k * k));
