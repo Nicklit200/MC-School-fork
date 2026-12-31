@@ -448,7 +448,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #quest .wish em { color: #ffc08a; }
 #quest .wish .no { color: #ffb27a; }
 #quest .wish .no svg { width: 0.95em; height: 0.95em; }
-#quest .wish.open ul { flex-direction: column; flex-wrap: nowrap; gap: 0.25em; }
+#quest .wish.open ul { flex-direction: column; flex-wrap: nowrap; gap: 0.25em; max-height: var(--fit, 40vh); overflow: hidden auto; touch-action: pan-y; scrollbar-width: none; }
+#quest .wish.open li { flex: none; }
 #quest .wish.open li { gap: 0.5em; }
 #quest .wish.open li span { display: block; flex: 1; }
 #quest .wish.open small { display: block; color: var(--dim); font-size: 0.86em; line-height: 1.15; }

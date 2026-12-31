@@ -2993,6 +2993,8 @@ let panes = [];
 function trim() {
   const q = $("quest"), { top, height } = $("stick").getBoundingClientRect();
   q.classList.remove("brief", "briefer", "briefest");
+  // So much room the names of what he has pinned have above the stick. More of them can be pushed up with a finger.
+  if (height) q.style.setProperty("--fit", Math.max(70, top - q.getBoundingClientRect().top - 42) + "px");
   if (height) for (const c of ["brief", "briefer", "briefest"]) if (q.getBoundingClientRect().bottom > top - 4) q.classList.add(c);
   panes = ["me", "quest", "stick"].map((id) => $(id).getBoundingClientRect()).filter((b) => b.height);
 }
