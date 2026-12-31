@@ -285,9 +285,10 @@ export function person(gear, look) {
 const THIGH = 0.43, mixed = (o, axis, v, k) => { o[axis] += (v - o[axis]) * k; };
 // At ease: his weight on one leg, the other knee loose, his shoulders hanging the other way, breathing. After a while he shifts to the
 // other leg, and his feet stay where they are. Call it after pose(), in every frame and also with k at 0: what pose() does not touch
-// goes back to where it belongs. k: how much of it, t: the clock, hands: "free", "armed" when he holds something, "taken" when somebody else
-// moves his arms. gaze: where whoever looks at him stands, as an angle to the side; then he looks there now and then.
-export function stand(r, t, k = 1, { hands = "free", gaze = null } = {}) {
+// goes back to where it belongs. k: how much of it, t: the clock, tool: what he holds: it lies on his shoulder, a long one stands upright.
+// taken: somebody else moves his arms. gaze: where whoever looks at him stands, as an angle to the side; then he looks there now and then.
+const LONG = ["spear", "fork"];
+export function stand(r, t, k = 1, { tool = "", taken = false, gaze = null } = {}) {
   // From one leg to the other: long on each of them, quickly over. lazy: 1 on the side of +x.
   const lazy = ease(0.5 + sin(t * 0.21 + 1.1) * 3.2) * 2 - 1, breath = sin(t * 1.7), tilt = 0.052 * lazy, hx = 0.034 * lazy, feet = [[-0.128, 0.05], [0.112, -0.012]];
   const onto = (i) => { const s = i ? 1 : -1, c = cos(tilt), n = sin(tilt), x = feet[i][0] - hx, z = feet[i][1]; return { s, x: (h) => x * c - h * n - s * 0.095, y: (h) => -x * n - h * c + 0.03, z }; };
@@ -307,13 +308,13 @@ export function stand(r, t, k = 1, { hands = "free", gaze = null } = {}) {
   mixed(r.torso.rotation, "y", -0.06 * lazy, k);
   r.torso.rotation.z = -tilt * 1.75 * k;
   r.arms.forEach((arm, i) => {
-    const s = i ? 1 : -1, holds = hands === "armed" && i;
-    if (hands === "taken") { arm.up.rotation.y = 0; arm.hand.rotation.set(0, 0, 0); return; }
-    mixed(arm.up.rotation, "x", holds ? 0.1 : i ? 0.07 : 0.02, k);
-    arm.up.rotation.y = s * (holds ? 0.12 : -0.3) * k;
-    mixed(arm.up.rotation, "z", s * (0.085 + breath * 0.008) + tilt * 0.9, k);
-    mixed(arm.low.rotation, "x", (holds ? -0.62 : -0.27) - breath * 0.012, k);
-    arm.hand.rotation.set((holds ? 0.34 : -0.06) * k, (holds ? 0.5 : 0) * k, 0);
+    if (taken) { arm.up.rotation.y = 0; arm.hand.rotation.set(0, 0, 0); return; }
+    const s = i ? 1 : -1, [x, y, z, low, wrist, side] = !tool || !i ? [i ? 0.07 : 0.02, -0.3, 0.085, -0.27, -0.06, 0] : LONG.includes(tool) ? [-0.12, -0.1, 0.16, -1.02, -0.18, 0] : [-0.2, 0.1, 0.12, -2.05, 0.12, 0.2];
+    mixed(arm.up.rotation, "x", x, k);
+    arm.up.rotation.y = s * y * k;
+    mixed(arm.up.rotation, "z", s * (z + breath * 0.008) + tilt * 0.9, k);
+    mixed(arm.low.rotation, "x", low - breath * 0.012, k);
+    arm.hand.rotation.set(wrist * k, side * k, 0);
   });
   // He looks around, and at whoever stands before him.
   const u = (t * 0.115) % 1, at = gaze === null ? 0 : ease(u / 0.09) * (1 - ease((u - 0.42) / 0.12)), look = (sin(t * 0.37) * 0.34 + sin(t * 0.83 + 2) * 0.12) * (1 - at) + clamp((gaze ?? 0) - r.torso.rotation.y, -0.95, 0.95) * at;

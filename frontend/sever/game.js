@@ -85,7 +85,7 @@ import { createCars, spot as beside2 } from "./cars.js";
 import { createSaddle } from "./saddle.js";
 import * as gear from "./outfit.js";
 import { createTurntable, ridden } from "./turntable.js";
-import { stand } from "./people3d.js";
+import { stand as relax } from "./people3d.js";
 import { car, twin } from "./car.js";
 import { follow } from "./parking.js";
 import { createCircuits } from "./circuits.js";
@@ -248,7 +248,7 @@ function drawFigure(dt) {
   f.t += dt;
   pose(f.rig, { idle: f.t });
   f.rig.g.rotation.y = 0.25 + Math.sin(f.t * 0.5) * (f.spin ? 0.9 : 0.35);
-  if (f.rig.fine) stand(f.rig, f.t + 2, 1, { hands: f.spin || !s.gear.weapon ? "free" : powered(s.gear.weapon.k) ? "taken" : "armed", gaze: -f.rig.g.rotation.y });
+  if (f.rig.fine) relax(f.rig, f.t + 2, 1, { tool: f.spin ? "" : s.gear.weapon?.k, taken: !f.spin && powered(s.gear.weapon?.k), gaze: -f.rig.g.rotation.y });
   else if (s.gear.weapon && !f.spin) { f.rig.arms[1].up.rotation.x = 0.1; f.rig.arms[1].low.rotation.x = -0.9; }
   if (powered(s.gear.weapon?.k) && !f.spin) power.brace(f.rig, s.gear.weapon.k, f.rig.hold.children.at(-1), STILL);
   shoot(f.rig.g, f.canvas, b.width * d, b.height * d, () => { studioCam.position.set(0, 1.25, 5.3); studioCam.lookAt(0, 0.93, 0); });
@@ -276,9 +276,9 @@ function hold(k = null) {
 }
 // Whoever has nothing to do stands at ease, and the moment there is something he no longer does.
 function atEase(dt, busy) {
-  const calm = hero.move < 0.12 && crouch < 0.1 && swing <= 0 && gunAt <= 0 && !job && !busy && !roll && !taken2(), k = hero.calm || 0;
+  const calm = combat <= 0 && hero.move < 0.12 && crouch < 0.1 && swing <= 0 && gunAt <= 0 && !job && !busy && !roll && !taken2(), k = hero.calm || 0;
   hero.calm = Math.max(0, Math.min(1, k + (calm ? 2.6 : -7) * dt));
-  stand(hero, clock, hero.calm * hero.calm * (3 - 2 * hero.calm), { hands: powered(held?.k) ? "taken" : held?.k ? "armed" : "free" });
+  relax(hero, clock, hero.calm * hero.calm * (3 - 2 * hero.calm), { tool: held?.k, taken: powered(held?.k) });
 }
 // His hands and feet belong to what he sits on or pushes.
 const taken2 = () => cars.busy || saddle.busy;
@@ -2276,7 +2276,7 @@ const helpers = {
   get corpses() { return corpses; }, get motor() { return power.motor; }, host: floats, muzzle, spot: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, puff: (x, y, z, hex, wide, long) => puffs.add(x, y + floorY, z, hex, wide, long),
   // For a scene: the hero puts down whatever he was doing, and stands.
   still() { cars.leave(); saddle.leave(); rest(); getUp(); paused = false; swing = gunAt = 0; hold(inHand()); },
-  stance(more) { pose(hero, { phase, move: (hero.move = 0), idle: clock, ...more }); if (hero.fine) stand(hero, clock, (hero.calm = 0)); power.brace(hero, held?.k, held?.m, STILL); hero.g.position.set(s.x, floorY, s.z); hero.g.rotation.y = facing; },
+  stance(more) { pose(hero, { phase, move: (hero.move = 0), idle: clock, ...more }); if (hero.fine) relax(hero, clock, (hero.calm = 0)); power.brace(hero, held?.k, held?.m, STILL); hero.g.position.set(s.x, floorY, s.z); hero.g.rotation.y = facing; },
 };
 // The bicycle and the motorcycle: he sits on them and rides himself, see saddle.js.
 const saddle = createSaddle(Object.setPrototypeOf({
