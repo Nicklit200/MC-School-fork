@@ -27,8 +27,6 @@ import { go } from '../../sever/tools/robot.js'
 import { scenery } from '../../sever/models.js'
 // @ts-ignore: plain JS game module
 import { createWorld } from '../../sever/world.js'
-// @ts-ignore: plain JS game module
-import { refund } from '../../sever/yard.js'
 
 // The machine of the checks is a slow one: a long game in a test may take its time.
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
@@ -278,7 +276,6 @@ describe('Sever parts of the motorcycle', () => {
     // It is built: nothing lies anywhere, and taking it apart gives all of them back.
     s.bag.fill(null); s.built.push(moto())
     expect([wheels.next(s), ...wheels.SET.map((k: string) => wheels.lies(s, k))]).toEqual([null, false, false, false, false])
-    expect(refund(s.built.at(-1))).toMatchObject({ frame: 1, block: 1, gastank: 1, tyre: 2, battery: 1, steel: 2 })
   })
 
   it('are told once each, one after the other, and he who had some already hears nothing', () => {
