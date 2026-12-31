@@ -1,0 +1,96 @@
+// The building site: a new part of the house takes its time, goes on while he plays, faster with others, and half as long with his hands.
+import { describe, expect, it, vi } from 'vitest'
+// @ts-ignore: plain JS game module
+import * as inv from '../../sever/inventory.js'
+// @ts-ignore: plain JS game module
+import * as site from '../../sever/site.js'
+// @ts-ignore: plain JS game module
+import { IDS, PARTS, levelOf, topOf } from '../../sever/estate.js'
+// @ts-ignore: plain JS game module
+import { FOLK, ITEMS } from '../../sever/data.js'
+
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
+const live = (...who: string[]) => Object.fromEntries(who.map((k) => [k, { x: 0, z: 0, t: 0 }]))
+// Somebody who has everything for this level: enough of all things, everybody at home, what must stand before it.
+const rich = (more: any = {}) => {
+  const s = Object.assign(inv.fresh() as any, more)
+  s.chest = Object.keys(ITEMS).flatMap((k) => [1, 2, 3].map(() => ({ k, n: Math.min(99, ITEMS[k].max || 1) })))
+  return inv.restore(JSON.stringify(s), null) as any
+}
+const sum = (s: any) => s.chest.reduce((a: number, o: any) => a + (o?.n || 0), 0)
+
+describe('Sever building site', () => {
+  it('has a time for every level, the later the longer, minutes and not seconds, and never more than half an hour', () => {
+    for (const id of IDS) {
+      const all = PARTS[id].levels.map((_: any, i: number) => site.secsOf(id, i + 1))
+      expect([id, all.length, all.every((n: number, i: number) => n >= 60 && n <= 1800 && (!i || n > all[i - 1]))]).toEqual([id, topOf(id), true])
+    }
+    // The whole house is many hours of work for one man, and about half of that for five.
+    const total = IDS.reduce((a: number, id: string) => a + PARTS[id].levels.reduce((b: number, _: any, i: number) => b + site.secsOf(id, i + 1), 0), 0) / 3600
+    expect([total > 6, total < 9]).toEqual([true, true])
+  })
+
+  it('is paid at once, goes on while he plays, and then the part stands, with all that belongs to it', () => {
+    const s = rich(), was = sum(s), cost = Object.values(PARTS.workshop.levels[0].cost as Record<string, number>).reduce((a, n) => a + n, 0)
+    expect(site.begin(s, 'workshop')).toMatchObject({ id: 'workshop', to: 1, t: 0, all: 90, hand: 0 })
+    expect([was - sum(s), levelOf(s, 'workshop'), !!inv.built(s, 'bench')]).toEqual([cost, 0, false])
+    expect([site.part(s), site.left(s), site.busy(s)]).toEqual([0, 90, 'Сначала достроим: верстак'])
+    // One at a time.
+    expect(site.begin(s, 'store')).toBeNull()
+    expect(site.work(s, 60)).toBeNull()
+    expect([+site.part(s).toFixed(2), site.left(s)]).toEqual([0.67, 30])
+    // Nobody holds a hammer while they are attacked.
+    s.wave = 1
+    expect([site.work(s, 500), site.left(s)]).toEqual([null, 30])
+    s.wave = 0
+    expect(site.work(s, 31)).toEqual({ id: 'workshop', to: 1 })
+    expect([s.site, levelOf(s, 'workshop'), !!inv.built(s, 'bench'), s.count['build:bench']]).toEqual([undefined, 1, true, 1])
+    expect(site.told({ id: 'workshop', to: 1 })).toBe('Готово: верстак')
+    // And the next one can begin.
+    expect(site.begin(s, 'store')?.all).toBe(60)
+  })
+
+  it('goes faster with everybody who lives there, with the carpenter most of all, and twice as fast at the most', () => {
+    const at = (id: string, ...who: string[]) => +site.pace(rich({ folk: live(...who) }), id).toFixed(2)
+    expect([at('smeltery'), at('smeltery', 'carpenter'), at('smeltery', 'smelter'), at('smeltery', 'farmer')]).toEqual([1, 1.4, 1.25, 1.1])
+    expect([at('house', ...Object.keys(FOLK)), at('garage', ...Object.keys(FOLK))]).toEqual([1.8, 1.95])
+    // Whoever has no place of his own yet does not work.
+    expect(site.pace(rich({ folk: { carpenter: { x: 0, z: 0, t: 0, raw: 1 } } }), 'house')).toBe(1)
+    expect(site.crew(rich({ folk: live('farmer', 'smelter', 'carpenter') }), 'smeltery')).toEqual(['carpenter', 'smelter', 'farmer'])
+  })
+
+  it('takes half of what is left when he has lent a hand, once, and his part of that when he goes away in the middle', () => {
+    const whole = rich(), twice = rich()
+    for (const s of [whole, twice]) { site.begin(s, 'house'); site.work(s, 100) }
+    expect([site.left(whole), site.mayHelp(whole)]).toEqual([200, true])
+    expect([Math.round(site.lend(whole, 1)), Math.round(site.left(whole)), site.mayHelp(whole)]).toEqual([100, 100, false])
+    // Nothing more to be had from it.
+    expect([site.lend(whole, 1), Math.round(site.left(whole))]).toEqual([0, 100])
+    site.lend(twice, 0.4)
+    expect([Math.round(site.left(twice)), site.mayHelp(twice)]).toEqual([160, true])
+    site.lend(twice, 0.2)
+    expect(Math.round(site.left(twice))).toBe(160)
+    site.lend(twice, 1)
+    expect(Math.round(site.left(twice))).toBe(100)
+    // It is never finished by that alone, and for the last few seconds it is not worth it.
+    expect(site.work(twice, 95)).toBeNull()
+    expect(site.mayHelp(Object.assign(twice, { site: { ...twice.site, hand: 0 } }))).toBe(false)
+  })
+
+  it('says how long in words that fit, and nothing is left of it after a new start of the page but what is true', () => {
+    expect([4, 31, 49, 60, 89, 200, 1800].map(site.span)).toEqual(['5 с', '35 с', '50 с', '1 мин', '1 мин', '3 мин', '30 мин'])
+    const s = rich()
+    expect(site.promise(s, 'house')).toBe('5 мин')
+    site.begin(s, 'house')
+    site.work(s, 60)
+    site.lend(s, 0.5)
+    expect([site.label(s), site.sub(s)]).toEqual(['Помочь строить', 'ещё 3 мин, с вами вдвое быстрее'])
+    for (const id of IDS) for (let to = 1; to <= topOf(id); to++) for (const text of ['Стройка: ' + site.titleOf({ id, to }), site.told({ id, to }), 'Сначала достроим: ' + site.titleOf({ id, to })]) expect([text.length <= 48, /[\u2013\u2014]/.test(text)], text).toEqual([true, false])
+    const again = site.settle(JSON.parse(JSON.stringify(s)))
+    expect(again.site).toEqual(s.site)
+    for (const bad of [null, 5, {}, { id: 'moon', to: 1 }, { id: 'house', to: 3, t: 1 }, { id: 'house', to: 0 }]) expect(site.settle({ ...s, site: bad }).site, JSON.stringify(bad)).toBeUndefined()
+    expect(site.settle({ ...s, site: { id: 'house', to: 1, t: 'x', all: 7, hand: 9 } }).site).toEqual({ id: 'house', to: 1, t: 0, all: 300, hand: 1 })
+  })
+})

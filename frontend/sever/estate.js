@@ -182,6 +182,12 @@ export function build(s, id) {
   const l = next(s, id);
   if (!can(s, id)) return null;
   pay(s, l.cost);
+  return rise(s, id);
+}
+// It stands. For whoever has paid for it before, see site.js.
+export function rise(s, id) {
+  const l = next(s, id);
+  if (!l) return null;
   if (id === "fence") s.ruins = s.ruins.filter((v) => v.mod !== "fence");
   const was = HEARTS[levelOf(s, "house")], whole = fence(s).map((b) => [b, b.hp / fortHp(b, s)]);
   s.estate[id] = levelOf(s, id) + 1;
