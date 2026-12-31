@@ -20,7 +20,9 @@ export const png = (w, h, rgba) => {
 };
 // ---------- what is worn: "slot:value", several with & between them all have to be true ----------
 export const DRESS = { body: "none", legs: "none", feet: "none", head: "none", back: "none", hands: "bare", hair: "0", beard: "0", sex: "man" };
-export const worn = (piece, on) => [piece.for].flat().some((f) => f === "always" || f.split("&").every((q) => { const [k, v] = q.split(":"); return String(on[k]) === v; }));
+// "man" and "lady" alone are short for sex:man and sex:lady.
+export const when = (piece) => [piece.for].flat().map((f) => f.split(/[&+]/).map((q) => (q === "man" || q === "lady" ? "sex:" + q : q)).join("&"));
+export const worn = (piece, on) => when(piece).some((f) => f === "always" || f.split("&").every((q) => { const [k, v] = q.split(":"); return String(on[k]) === v; }));
 
 // ---------- his joints, moved by the pose() of the game itself ----------
 let POSE = null;
@@ -81,11 +83,18 @@ function draw(list, o) {
     g.setAttribute("position", new T.BufferAttribute(pos, 3)); g.setAttribute("normal", new T.BufferAttribute(nor, 3)); g.setAttribute("uv", new T.BufferAttribute(uv, 2)); g.setIndex(idx);
     s.add({ shade(S, u, v) {
       const a = at(u, v), n = normalOf(at, u, Math.min(0.998, Math.max(0.002, v)), q, 0.0015);
-      S.deep = S.dirt; S.worn = S.wear;
+      S.deep = S.dirt; S.worn = S.wear; S.high = 0; S.pt = 0.0015;
       p.shade(S, a, n, u, v);
       if (p.tint) { const c = p.tint === "skin" ? [0.72, 0.43, 0.29] : [0.05, 0.03, 0.02]; S.r *= c[0] * 1.25; S.g *= c[1] * 1.25; S.b *= c[2] * 1.25; }
-      // The tracer asks for the relief along x, y and z of the thing: here it lies in u and v, so it is measured first.
-      if (S.amp) { const h = S.bump, d = 0.0012, [x, y, z] = a, h0 = h(x, y, z, u, v), G = [((h(x + d, y, z, u, v) - h0) / d) * S.amp * side, ((h(x, y + d, z, u, v) - h0) / d) * S.amp, ((h(x, y, z + d, u, v) - h0) / d) * S.amp]; S.amp = 1; S.bump = (i, j, k2) => G[0] * i + G[1] * j + G[2] * k2; }
+      // The tracer asks for the relief along x, y and z of the thing: here it lies in u and v, so it is measured first. What a material
+      // only paints as relief (S.high) is asked at two places beside this one.
+      if (!S.bump) S.amp = 0;
+      const G0 = [0, 0, 0];
+      if (S.first) {
+        const du = 0.002, dv = 0.002, beside = (a2, b2) => { const Q = { ...S, high: 0 }, q2 = at(a2, b2); p.shade(Q, q2, n, a2, b2); return [q2, Q.high]; }, h0 = S.high, sv = v > 0.99 ? -1 : 1, [pu, hu] = beside(Math.min(p.ring ? 2 : 1, u + du) % (p.ring ? 1 : 2), v), [pv, hv] = beside(u, v + dv * sv);
+        for (const [q2, h2] of [[pu, hu], [pv, hv]]) { const x = q2[0] - a[0], y = q2[1] - a[1], z = q2[2] - a[2], l2 = x * x + y * y + z * z; if (l2 > 1e-10) { const g = (h2 - h0) / l2; G0[0] += x * g; G0[1] += y * g; G0[2] += z * g; } }
+      }
+      if (S.amp || G0[0] || G0[1] || G0[2]) { const h = S.amp ? S.bump : () => 0, d = 0.0012, [x, y, z] = a, h0 = h(x, y, z, u, v), G = [(((h(x + d, y, z, u, v) - h0) / d) * S.amp + G0[0]) * side, ((h(x, y + d, z, u, v) - h0) / d) * S.amp + G0[1], ((h(x, y, z + d, u, v) - h0) / d) * S.amp + G0[2]]; S.amp = 1; S.bump = (i, j, k2) => G[0] * i + G[1] * j + G[2] * k2; }
     } }, g, [0, 0, 0], 1, [0, 0, 0], { uv: [1, 1] });
   }
   const [a, b] = String(o.view).split(",").map(Number), f = s.finish([a, b, 0], 0.95, 9);
@@ -101,12 +110,12 @@ function draw(list, o) {
   return f;
 }
 const options = (args) => ({ size: 300, spp: 12, view: "0.12,0.45", out: "/tmp/look.png", fine: 1, threads: 2, expose: 1.15, ...Object.fromEntries(args.filter((a) => a.includes("=")).map((a) => { const i = a.indexOf("="), v = a.slice(i + 1); return [a.slice(0, i), v === "" || isNaN(v) ? v : +v]; })) });
-if (!isMainThread) {
+if (!isMainThread && workerData?.look) {
   const { o, files, seed } = workerData, on = { ...DRESS, ...Object.fromEntries(String(o.wear || "").split(",").filter(Boolean).map((q) => q.split(":"))), sex: +o.lady ? "lady" : "man" }, only = o.only && String(o.only).split(","), list = (await pieces(files)).filter((p) => (only ? only.some((k) => p.id === k || (k.endsWith("*") && p.id.startsWith(k.slice(0, -1)))) : worn(p, on))), f = draw(list, o), k = f.scale;
   parentPort.postMessage([render(f, { size: o.size, spp: Math.ceil(o.spp / o.threads), far: 9, dirtAt: 0.07 * k, wearAt: 0.011 * k, seed }), f.n, list.map((p) => p.id)]);
-} else if (process.argv[1] === fileURLToPath(import.meta.url)) {
+} else if (isMainThread && process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2), o = options(args), files = args.find((a) => !a.includes("=")) || "body.js", t = Date.now();
-  const all = await Promise.all(Array.from({ length: o.threads }, (_, i) => new Promise((done, bad) => { const w = new Worker(fileURLToPath(import.meta.url), { workerData: { o, files, seed: i + 1 } }); w.on("message", done); w.on("error", bad); })));
+  const all = await Promise.all(Array.from({ length: o.threads }, (_, i) => new Promise((done, bad) => { const w = new Worker(fileURLToPath(import.meta.url), { workerData: { look: true, o, files, seed: i + 1 } }); w.on("message", done); w.on("error", bad); })));
   const n = o.size * o.size, sum = new Float32Array(n * 4);
   // Where one of them saw something and the other did not, each counts as much as it saw.
   for (let i = 0; i < n; i++) { let a = 0; for (const [q] of all) { const w = q[i * 4 + 3]; a += w; for (let c = 0; c < 3; c++) sum[i * 4 + c] += q[i * 4 + c] * w; } if (a) for (let c = 0; c < 3; c++) sum[i * 4 + c] /= a; sum[i * 4 + 3] = a / all.length; }

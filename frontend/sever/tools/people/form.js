@@ -72,9 +72,11 @@ export function trunk(u, v, o) {
   const y = mix(TORSO[0], TORSO[1], v), L = o?.lady || 0, [w, front, back, k] = TRUNK(y, L), t = (u - 0.5) * TAU, s = sin(t), c = cos(t), q = (abs(s) ** k + abs(c) ** k) ** (-1 / k), f = smooth(-0.35, 0.55, c), b = 1 - f;
   // The front and the back half are of a different depth and still one round line.
   const d = mix(back, front, smooth(-1, 1, c)), x = w * s * q, X = abs(x);
+  // o.cloth: what lies over it goes straight across the hollows of the body.
+  const G = o?.cloth ? 0.12 : 1;
   let h = 0;
-  if (f > 0) h += f * ((1 - L) * (0.013 * hill(X - 0.078, y - 1.3, 0.062, 0.05) - 0.005 * hill(x, y - 1.3, 0.016, 0.07) + 0.004 * hill(X - 0.045, y - 1.12, 0.03, 0.09) - 0.004 * hill(x, y - 1.1, 0.012, 0.11)) + L * (0.05 * hill(X - 0.072, y - 1.268, 0.056, 0.05) + 0.018 * hill(X - 0.07, y - 1.33, 0.05, 0.05)) + 0.004 * hill(y - 1.437 - X * 0.08, X - 0.09, 0.012, 0.06) - 0.006 * hill(x, y - 1.445, 0.016, 0.016));
-  if (b > 0) h += b * (0.009 * hill(X - 0.085, y - 1.315, 0.05, 0.055) - 0.01 * hill(x, y - 1.2, 0.02, 0.2) + (0.02 + 0.006 * L) * hill(X - 0.078, y - 0.895, 0.06, 0.055) - 0.012 * hill(x, y - 0.89, 0.018, 0.05));
+  if (f > 0) h += f * ((1 - L) * (0.013 * hill(X - 0.078, y - 1.3, 0.062, 0.05) - 0.005 * G * hill(x, y - 1.3, 0.016, 0.07) + 0.004 * hill(X - 0.045, y - 1.12, 0.03, 0.09) - 0.004 * G * hill(x, y - 1.1, 0.012, 0.11)) + L * (0.05 * hill(X - 0.072, y - 1.268, 0.056, 0.05) + 0.018 * hill(X - 0.07, y - 1.33, 0.05, 0.05)) + 0.004 * hill(y - 1.437 - X * 0.08, X - 0.09, 0.012, 0.06) - 0.006 * hill(x, y - 1.445, 0.016, 0.016));
+  if (b > 0) h += b * (0.009 * hill(X - 0.085, y - 1.315, 0.05, 0.055) - 0.01 * G * hill(x, y - 1.2, 0.02, 0.2) + (0.02 + 0.006 * L) * hill(X - 0.078, y - 0.895, 0.06, 0.055) - 0.012 * G * hill(x, y - 0.89, 0.018, 0.05));
   // The two strong cords of the neck run down to the collar bones.
   h += (0.005 - 0.002 * L) * hill(X - mix(0.018, 0.05, smooth(1.45, 1.57, y)), y - 1.51, 0.012, 0.05) * f;
   return [x * (1 + h / hypot(w, d)), y, d * c * q + nape(y) + h * c];
