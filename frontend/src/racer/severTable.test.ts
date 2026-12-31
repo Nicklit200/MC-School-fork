@@ -301,6 +301,27 @@ describe('Sever table in the game', () => {
     say.mockRestore()
   }, 90000)
 
+  it('is told by the gunsmith himself, over his head, once', () => {
+    Object.assign(s, { folk: { gunsmith: { x: 6, z: 9, rot: 0, at: 0 } }, watched: 'pistol', hands: { pistol: 2 }, x: 3, z: 6, food: 90, water: 90, hp: 100, step: 99, wave: 0 })
+    g.load()
+    const he = g.life.list.find((v: any) => v.k === 'gunsmith')
+    expect(he).toBeTruthy()
+    let heard = 0
+    for (let i = 0; i < 2400 && heard < 40; i++) {
+      g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
+      // Nobody speaks into a message that is still to be read, and here they stay for ever.
+      for (const id of ['toast', 'banner']) document.getElementById(id)!.className = ''
+      if (i % 40 === 0 && !he.inside) { Object.assign(s, { x: he.o.x + 1.6, z: he.o.z + 1.2 }); g.unstick?.(s) }
+      g.update(1 / 20)
+      if (i % 4 === 0) g.animate(1 / 20)
+      if (/Понял, как ты его собираешь. Дальше я сам./.test(document.body.textContent!.replace(/\s+/g, ' '))) heard++
+    }
+    expect(heard).toBeGreaterThan(0)
+    expect(s.watched).toBeUndefined()
+    s.folk = {}
+    g.load()
+  }, 60000)
+
   it('does not open without the blueprint, without the parts and without a place for it', () => {
     s.plans = {}
     expect([g.table.open('rifle'), text('#toast')]).toEqual([false, expect.stringMatching(/^Чертёж: /)])
