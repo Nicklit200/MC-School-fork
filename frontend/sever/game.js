@@ -3830,6 +3830,8 @@ export const ready = textures.then(async () => {
   else if (current(s)?.say) speak(current(s).say);
   if (anew) say("Прохождение сброшено, всё начинается заново");
   document.body.classList.add("ready");
+  // The painted pictures are there before he opens the first window.
+  for (const at of [new URL("./items.webp", import.meta.url), new URL("./things.webp", import.meta.url)]) new Image().src = at.href;
   try { const go = sessionStorage.getItem(TRIP); sessionStorage.removeItem(TRIP); if (go !== null) { const [i, how, spot] = [].concat(JSON.parse(go)); renewed = true; if (how) runRoad(i, ROADS[how.road], how); else travel(i, spot); } } catch { /* A private window without storage. */ }
   last = performance.now();
   requestAnimationFrame(loop);

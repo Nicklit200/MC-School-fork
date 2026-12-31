@@ -1,7 +1,7 @@
 // The seventeen small parts of motorcycle and car as they are painted for the windows, see pictures.js. turn: from where one sees at once
 // what it is. How they lie in the world and in his hand: smallparts.js in the folder of the game.
-import { E, PI, T, V, abs, ball, block, box, coil, cos, curve, dice, drum, fbm, hex, hoop, hypot, lathe, max, min, noise, pipe, rock, sin, skin, slab, thread, torus } from "./forms.js";
-import { blend, dull, glass, light, metal, paint, rubber, smoothly } from "./surfaces.js";
+import { E, PI, T, V, abs, ball, block, box, coil, cos, curve, dice, drum, fbm, hex, hoop, hypot, lathe, max, min, noise, pipe, sin, skin, slab, thread, torus } from "./forms.js";
+import { blend, dull, glass, light, metal, rubber, smoothly } from "./surfaces.js";
 import { lin } from "./tracer.js";
 
 export const STEEL = metal({}), BRIGHT = metal({ hex: 0xcfd4d8, rough: 0.16, smudge: 0.08, dirty: 0.7 }), MIRROR = metal({ hex: 0xdfe4e8, rough: 0.05, smudge: 0.03, lines: 0.01, dirty: 0.5 }), DARK = metal({ hex: 0x6d747a, rough: 0.38 }), IRON = metal({ hex: 0x8c8f90, rough: 0.46, cast: 0.22, rust: 0.18 });
@@ -18,7 +18,7 @@ const PRINT = lin(0xe8d9a0);
 
 export const PARTS = {
   // Rings of black rubber, and one of red paper with its holes.
-  gasket: { turn: [0.92, 0.12, 0], draw(s) {
+  gasket: { turn: [0.92, 0.12, 0], expose: 1.2, draw(s) {
     const RED = dull({ hex: 0xc23327, second: 0x8f1e18, grain: 0.35, close: 80, pale: 0xe88a70, fade: 0.25 }), a = 0.33, shape = new T.Shape(), n = 90;
     // A plate with four ears around one large hole.
     for (let i = 0; i <= n; i++) { const t = (i / n) * 2 * PI, r = 0.4 + 0.1 * Math.pow(abs(sin(t * 2)), 3) + 0.012; i ? shape.lineTo(cos(t) * r, sin(t) * r) : shape.moveTo(cos(t) * r, sin(t) * r); }
@@ -32,7 +32,7 @@ export const PARTS = {
     s.add(GUM, torus(0.125, 0.036), [-0.24, 0.036, 0.16], 1, [E, 0, 0]);
   } },
   // A bent hose with a clamp at each end.
-  hose: { turn: [0.42, -0.35, 0.04], draw(s) {
+  hose: { turn: [0.42, -0.35, 0.04], expose: 1.4, draw(s) {
     const c = curve([[-0.62, -0.5, 0.05], [-0.6, -0.2, 0.03], [-0.5, 0.18, 0], [-0.16, 0.4, 0], [0.16, 0.24, 0.02], [0.32, -0.02, 0.06], [0.62, -0.12, 0.12], [0.86, -0.1, 0.16]]), R = 0.155, N = 220;
     const f = c.computeFrenetFrames(N, false), side = (inner) => skin(64, N, (u, v) => { const i = Math.round(v * N), p = c.getPointAt(v), a = u * 2 * PI, r = inner ? R * 0.68 : R * (1 + 0.012 * sin(v * 420) * 0.5), n = f.normals[i], b = f.binormals[i]; return [p.x + (n.x * cos(a) + b.x * sin(a)) * r, p.y + (n.y * cos(a) + b.y * sin(a)) * r, p.z + (n.z * cos(a) + b.z * sin(a)) * r]; }, { ring: true });
     s.add(SOFT, side(false)); s.add(GUM, side(true));
@@ -44,7 +44,7 @@ export const PARTS = {
     const RED = smoothly({ hex: 0xcf2a1c, rough: 0.35 }), BLUE = smoothly({ hex: 0x1c5fc4, rough: 0.35 }), d = dice(5);
     [[RED, 0, 0.62], [BLUE, 1, -0.5]].forEach(([m, j, out]) => {
       const pts = [], turns = 5, n = turns * 14;
-      for (let i = 0; i <= n; i++) { const a = (i / 14) * 2 * PI + j * 0.35 + (j ? 2.5 : -0.35), lap = floor2(i / 14), r = 0.49 + ((lap * 2 + j) % 3) * 0.062 - 0.06 + (d() - 0.5) * 0.024; pts.push([cos(a) * r, 0.045 + ((lap * 2 + j) >> 2) * 0.075 + (d() - 0.5) * 0.02, sin(a) * r]); }
+      for (let i = 0; i <= n; i++) { const a = (i / 14) * 2 * PI + j * 0.35 + (j ? 2.5 : -0.35), lap = min(4, Math.floor(i / 14)), r = 0.49 + ((lap * 2 + j) % 3) * 0.062 - 0.06 + (d() - 0.5) * 0.024; pts.push([cos(a) * r, 0.045 + ((lap * 2 + j) >> 2) * 0.075 + (d() - 0.5) * 0.02, sin(a) * r]); }
       const l = pts.at(-1), k = pts.at(-3), dx = l[0] - k[0], dz = l[2] - k[2], q = hypot(dx, dz);
       const tip = [l[0] + (dx / q) * 0.2 + out * 0.1, 0.17, l[2] + (dz / q) * 0.2 + 0.08], end = [tip[0] + out * 0.12, 0.12, tip[2] + 0.17];
       pts.push(tip, end);
@@ -93,7 +93,7 @@ export const PARTS = {
     for (const [y, t] of [[-0.05, 0.12], [0.0, -0.1], [0.055, 0.05]]) s.add(BAND, torus(0.093, 0.021, 80, 16), [0, y, 0], [1, 1, 1], [E + t, 0, 0]);
   } },
   // A piece cut out of an old tyre: knobs on a bent shell, the cords in the cut.
-  rubber: { turn: [0.3, -0.72, 0.1], draw(s) {
+  rubber: { turn: [0.3, -0.72, 0.1], expose: 1.45, draw(s) {
     const R = 0.86, A = 0.74, TREAD = rubber({ hex: 0x25262a, dust: 0.1, pale: 0x85837c, grain: 0.16, coat: 0.35 }), IN = rubber({ hex: 0x303033, dust: 0.12 }), CORD = dull({ hex: 0xd0ad6c, fade: 0.3 }), d = dice(3), rip = (b, k) => fbm(b * 3 + k * 7, k * 3, 0, 3) * 0.07;
     // b goes across from side to side, a along the wheel, h is how far out.
     const at = (b, a, h) => { const r = R - 0.3 + cos(b) * (0.3 + h), x = sin(b) * (0.42 + h); return [x, cos(a) * r - R, sin(a) * r]; }, ends = (b, v) => (v * 2 - 1) * A + (v > 0.5 ? rip(b, 1) : rip(b, 2)) * abs(v * 2 - 1);
@@ -112,7 +112,7 @@ export const PARTS = {
     }
   } },
   // A toothed belt, laid in a loop.
-  belt: { turn: [0.5, -0.38, 0], draw(s) {
+  belt: { turn: [0.5, -0.38, 0], expose: 1.5, draw(s) {
     const c = curve([[-0.66, 0.02, 0], [-0.54, 0.34, 0], [-0.18, 0.36, 0], [0.12, 0.27, 0], [0.46, 0.4, 0], [0.7, 0.16, 0], [0.56, -0.24, 0], [0.16, -0.36, 0], [-0.3, -0.34, 0], [-0.58, -0.26, 0]], true), W = 0.21, teeth = 38, N = teeth * 12, L = c.getLength();
     const prof = [[-1, 0.03], [-0.96, 0.042], [0.96, 0.042], [1, 0.03], [1, -0.02], [1, -1], [-1, -1], [-1, -0.02]];
     const BELT = { shade(S, x, y, z) { SOFT.shade(S, x, y, z); } };
@@ -123,8 +123,8 @@ export const PARTS = {
     for (let i = 0; i < 58; i++) if (i % 15 < 11) { const a = i / 58; mark(a, a + 0.0045 + d() * 0.004, -0.045, 0.045); if (i % 3) mark(a, a + 0.011, i % 2 ? 0.03 : -0.045, i % 2 ? 0.045 : -0.03); }
   } },
   // An orange accordion in a frame of sheet metal.
-  filter: { turn: [0.5, -0.62, 0], draw(s) {
-    const W = 0.66, H = 0.46, D = 0.15, PAPER = dull({ hex: 0xf58a30, second: 0xe06f1e, fade: 0.12, grain: 0.16, pale: 0xffd29a, dirty: 0.4 }), folds = 11;
+  filter: { turn: [0.5, -0.62, 0], expose: 1.25, draw(s) {
+    const W = 0.66, H = 0.46, D = 0.15, PAPER = dull({ hex: 0xff9a3c, second: 0xf07c22, fade: 0.12, grain: 0.16, pale: 0xffd29a, dirty: 0.4 }), folds = 11;
     s.add(PAPER, skin(folds * 16, 40, (u, v) => { const f = (u * folds) % 1, t = 1 - abs(f - 0.5) * 2, k = min(1, max(0, t * 1.12 - 0.06)); return [(u * 2 - 1) * (W - 0.03), (v * 2 - 1) * (H - 0.03), (k * 2 - 1) * (D + 0.012) + noise(u * 40, v * 5, 0) * 0.006]; }));
     // The frame, open to the front and to the back.
     const side = (l) => { const p = [[-l, 0], [l, 0], [l - 0.07, 0.075], [-l + 0.07, 0.075]]; return slab(p, 0.018, { edge: 0.006 }); };
@@ -196,7 +196,7 @@ export const PARTS = {
     s.add(DARK, box(0.055, 0.06, 0.34, 0.006), [0, 0.118, 0]);
   } },
   // The lever of a brake beside its rubber grip.
-  lever: { turn: [0.75, 0.2, 0.32], draw(s) {
+  lever: { turn: [0.75, 0.2, 0.32], expose: 1.2, draw(s) {
     s.add(BRIGHT, hoop(0.055, 0.082, 0.62, { edge: 0.008 }), [-0.62, 0, 0], 1, [0, 0, E]);
     // The grip with its rings, thick at the end.
     s.add(rubber({ hex: 0x232527, dust: 0.16, coat: 0.45 }), lathe([[0.083, 0.46], [0.19, 0.46], [0.19, 0.4], [0.128, 0.385], ...Array.from({ length: 13 }, (_, i) => [[0.142, 0.36 - i * 0.068], [0.142, 0.325 - i * 0.068], [0.12, 0.315 - i * 0.068], [0.12, 0.302 - i * 0.068]]).flat(), [0.15, -0.53], [0.17, -0.58], [0.15, -0.62], [0, -0.63]], { edge: 0.012, n: 80 }), [0.23, 0, 0], 1, [0, 0, E]);
@@ -210,7 +210,7 @@ export const PARTS = {
   } },
   // A bulb whose wire glows.
   bulb: { turn: [0.16, -0.5, 0.36], halo: 0.055, draw(s) {
-    const GLASS = glass({ hex: 0xf4faff, haze: 0.05 }), WIRE = light(0xffc25a, 9), C = [0, 0.32, 0];
+    const GLASS = glass({ hex: 0xf4faff, haze: 0.05 }), WIRE = light(0xffc25a, 9);
     s.add(GLASS, lathe([[0.001, 0.8], [0.12, 0.785], [0.26, 0.72], [0.37, 0.6], [0.425, 0.44], [0.42, 0.28], [0.36, 0.12], [0.27, -0.02], [0.215, -0.14], [0.2, -0.24]], { edge: 0.05, n: 128 }));
     s.add(BRASS, lathe([[0, -0.2], [0.205, -0.2], [0.228, -0.215], [0.228, -0.3], [0.205, -0.315], [0.205, -0.56], [0.215, -0.57], [0.215, -0.6], [0.18, -0.625], [0, -0.63]], { edge: 0.01, n: 110 }));
     for (const x of [-1, 1]) s.add(STEEL, drum(0.028, 0.07, { n: 28 }), [x * 0.225, -0.46, 0], 1, [0, 0, E]);
@@ -218,10 +218,9 @@ export const PARTS = {
     s.add(smoothly({ hex: 0xcfdde0, coat: 1, rough: 0.2 }), lathe([[0.085, -0.2], [0.06, -0.08], [0.04, 0.06], [0.045, 0.1], [0, 0.12]], { edge: 0.02, n: 40 }));
     for (const x of [-1, 1]) s.add(STEEL, pipe([[x * 0.03, 0.08, 0], [x * 0.06, 0.2, 0], [x * 0.17, 0.36, 0], [x * 0.18, 0.43, 0]], 0.011, { n: 30, m: 8 }));
     s.add(WIRE, coil(0.032, 0.0115, 12, 0.37, { m: 8 }), [0.185, 0.43, 0], 1, [0, 0, E]);
-    void C;
   } },
   // Three of them, each with the colour that says how much it bears.
-  fuse: { turn: [0.36, -0.3, 0], draw(s) {
+  fuse: { turn: [0.36, -0.3, 0], expose: 1.1, draw(s) {
     const fuse = (hexa) => {
       const P = smoothly({ hex: hexa, rough: 0.22, coat: 1, dirty: 0.35 }), Z = metal({ hex: 0xd3d6d6, rough: 0.24 });
       s.add(P, box(0.66, 0.2, 0.17, 0.035), [0, 0.3, 0]); for (const x of [-1, 1]) s.add(P, box(0.17, 0.32, 0.12, 0.022), [x * 0.2, 0.08, 0]); s.add(P, box(0.54, 0.07, 0.12, 0.02), [0, -0.05, 0]);
@@ -232,5 +231,3 @@ export const PARTS = {
     s.at([-0.5, -0.02, -0.12], [0, 0.28, 0.3], () => fuse(0xd8281e)); s.at([0.5, 0.0, -0.1], [0, -0.16, -0.28], () => fuse(0xf2b51c)); s.at([0, -0.06, 0.24], [0, 0.06, 0], () => fuse(0x1f6fd6));
   } },
 };
-function floor2(v) { return Math.min(4, Math.floor(v)); }
-void paint; void rock;

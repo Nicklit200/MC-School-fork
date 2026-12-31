@@ -141,6 +141,8 @@ export const LAMPS = [
 ];
 const SKY = { top: [0.62, 0.68, 0.74], mid: [0.3, 0.32, 0.33], low: [0.085, 0.078, 0.07] };
 
+// Nothing in the world is as white as its paint on the tin.
+const PALE = 0.7;
 // What a surface tells about itself, filled by its material for every ray.
 const S = { r: 0, g: 0, b: 0, metal: 0, rough: 0.5, coat: 0, glow: 0, thin: 0, bump: null, amp: 0, wear: 0, dirt: 0, first: true, nx: 0, ny: 0, nz: 1, up: 0 };
 export const rnd = { s: 1, next() { let x = this.s; x ^= x << 13; x ^= x >>> 17; x ^= x << 5; this.s = x; return (x >>> 0) / 4294967296; } };
@@ -192,8 +194,8 @@ export function render(q, { size, spp, far = 6.5, lamps = LAMPS, sky = SKY, dirt
   const E = [0, 0, 0];
   function env(dx, dy, dz, lampsToo) {
     const t = dy > 0 ? sqrt(dy) : -sqrt(-dy);
-    // A pale wall behind the one who looks: flat steel that faces him is bright and not black.
-    const wall = dz > 0 ? dz * dz * (0.3 + 0.34 * dy) : 0;
+    // A pale wall behind the one who looks, and for whatever shines a pale table: flat steel that faces him is bright and not black.
+    const wall = (dz > 0 ? dz * dz * (0.3 + 0.34 * dy) : 0) + (lampsToo && dy < 0 ? 0.24 * -dy * (dz > 0 ? 1 : 0.4) : 0);
     for (let c = 0; c < 3; c++) E[c] = ((t > 0 ? mix(sky.mid[c], sky.top[c], t) : mix(sky.mid[c], sky.low[c], min(1, -t * 1.5))) + wall) * light;
     if (lampsToo) for (const b of boxes) { const a = dx * b.z.x + dy * b.z.y + dz * b.z.z; if (a <= 0) continue; const x = (dx * b.u.x + dy * b.u.y + dz * b.u.z) / a / b.w, y = (dx * b.v.x + dy * b.v.y + dz * b.v.z) / a / b.h; if (abs(x) < 1 && abs(y) < 1) { const k = soft(x, y); E[0] += b.r * k; E[1] += b.g * k; E[2] += b.b * k; } }
   }
@@ -207,9 +209,12 @@ export function render(q, { size, spp, far = 6.5, lamps = LAMPS, sky = SKY, dirt
     R.s = (imul(px + 1, 73856093) ^ imul(py + 1, 19349663) ^ imul(seed, 83492791)) | 1;
     for (let i = 0; i < 6; i++) R.next();
     const s0 = R.next(), s1 = R.next(), s2 = R.next(), s3 = R.next(), s4 = R.next(), s5 = R.next();
-    for (let k = 0; k < spp; k++) {
+    let k = 0, sum = 0, square = 0;
+    for (; k < spp; k++) {
       // Nothing there after a few looks: nothing will be there.
       if (k === 6 && !cover && r === 0) break;
+      // Where nothing changes any more it is quiet enough.
+      if (k > 15 && k % 6 === 0) { const m = sum / k, v = (square / k - m * m) / k; if (v < 0.0012 * (m + 0.08) ** 2) break; }
       const jx = (s0 + k * PHI[0]) % 1, jy = (s1 + k * PHI[1]) % 1, sx = ((px + jx) / size) * 2 - 1, sy = 1 - ((py + jy) / size) * 2, len = hypot(sx, sy, far);
       let ox = 0, oy = 0, oz = far, dx = sx / len, dy = sy / len, dz = -far / len, tr = 1, tg = 1, tb = 1, sr = 0, sg = 0, sb = 0, seen = false, lampsToo = false, passed = 0;
       for (let depth = 0; depth < 7; depth++) {
@@ -281,7 +286,7 @@ export function render(q, { size, spp, far = 6.5, lamps = LAMPS, sky = SKY, dirt
           tr *= fr * shine; tg *= fg * shine; tb *= fb * shine;
           lampsToo = true;
         } else {
-          tr *= S.r; tg *= S.g; tb *= S.b;
+          tr *= S.r * PALE; tg *= S.g * PALE; tb *= S.b * PALE;
           // One of the lamps, straight from here.
           let pick = R.next() * all, m = 0;
           while (m < boxes.length - 1 && pick > boxes[m].sum) pick -= boxes[m++].sum;
@@ -299,16 +304,21 @@ export function render(q, { size, spp, far = 6.5, lamps = LAMPS, sky = SKY, dirt
         ox = x + gx * 3e-4; oy = y + gy * 3e-4; oz = z + gz * 3e-4;
         if (depth > 1) { const m = max(tr, tg, tb); if (m < 0.02 || R.next() > min(0.95, m + 0.25)) break; const f = 1 / min(0.95, m + 0.25); tr *= f; tg *= f; tb *= f; }
       }
-      if (seen) { cover++; r += min(sr, 12); g += min(sg, 12); b += min(sb, 12); }
+      if (seen) { sr = min(sr, 12); sg = min(sg, 12); sb = min(sb, 12); cover++; r += sr; g += sg; b += sb; const l = min(3, sr * 0.3 + sg * 0.59 + sb * 0.11); sum += l; square += l * l; }
     }
     const at = (py * size + px) * 4, f = cover ? 1 / cover : 0;
-    out[at] = r * f; out[at + 1] = g * f; out[at + 2] = b * f; out[at + 3] = cover / spp;
+    out[at] = r * f; out[at + 1] = g * f; out[at + 2] = b * f; out[at + 3] = k ? cover / k : 0;
   }
   return out;
 }
-// From light to a picture: soft in the highlights, deep in the shadows.
-export function develop(rgba, exposure = 0.92) {
-  const n = rgba.length / 4, out = new Uint8Array(n * 4), film = (x) => clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)) ** (1 / 2.2) * 255 + 0.5;
-  for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) out[i * 4 + c] = film(rgba[i * 4 + c] * exposure); out[i * 4 + 3] = clamp(rgba[i * 4 + 3]) * 255 + 0.5; }
+// From light to a picture: soft in the highlights, deep and warm in the shadows, like the painted ones of the first sheet.
+export function develop(rgba, exposure = 1) {
+  const n = rgba.length / 4, out = new Uint8Array(n * 4), TONE = [0.79, 0.765, 0.735], film = (x) => { const v = clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)) ** (1 / 2.2); return (v + (v * v * (3 - 2 * v) - v) * 0.34) * 255 + 0.5; };
+  for (let i = 0; i < n; i++) {
+    const l = (rgba[i * 4] * 0.3 + rgba[i * 4 + 1] * 0.59 + rgba[i * 4 + 2] * 0.11) * 0.76 * exposure;
+    // A little more colour than there is.
+    for (let c = 0; c < 3; c++) { const v = rgba[i * 4 + c] * TONE[c] * exposure; out[i * 4 + c] = film(Math.max(0, l + (v - l) * 1.1)); }
+    out[i * 4 + 3] = clamp(rgba[i * 4 + 3]) * 255 + 0.5;
+  }
   return out;
 }

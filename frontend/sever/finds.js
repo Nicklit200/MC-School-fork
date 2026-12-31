@@ -7,6 +7,7 @@ import { ITEMS } from "./data.js";
 import { AGAIN, POOLS, hash, roll } from "./loot.js";
 import { STANDS, small } from "./moto.js";
 import { PAPERS } from "./papers.js";
+import { PILES } from "./smallparts.js";
 import { isWild } from "./atlas.js";
 import { due, lies } from "./wheels.js";
 import { make } from "./inventory.js";
@@ -80,7 +81,7 @@ const LOOSE = {
   spring: (b, m) => some(b, m, (x, z) => b.cyl("*metal", 0x9aa6ac, x, 0, z, 0.03, 0.12, 8)),
 };
 LOOSE.rifle = LOOSE.shotgun;
-Object.assign(LOOSE, small, PAPERS, GOODS12);
+Object.assign(LOOSE, small, PAPERS, GOODS12, PILES);
 const cardboard = (b) => { b.box("plain", 0xb58a5c, 0, 0, 0, 0.3, 0.22, 0.24).box("plain", 0xd8c090, 0, 0.221, 0, 0.05, 0.003, 0.24); };
 // `cell`: x, y, z of the front edge below, then width, height and depth. Flat cells look upwards.
 // On top of a rack and on a pallet stand closed cartons: from above nobody sees into a row of tins. The label tells what is in it.

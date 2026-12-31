@@ -6,7 +6,14 @@ export const SHEET = [
 // The second sheet, things.webp: painted by tools/pictures.js in this order, eight in a row.
 export const PICTURES = [
   "gasket", "rubber", "spoke", "wire", "bulb", "fuse", "lever", "hose",
-  "bearing", "belt", "filter", "plug", "jet", "float", "valve", "cog", "piston",
+  "bearing", "belt", "filter", "plug", "jet", "float", "valve", "cog",
+  "piston", "plank", "birchplank", "oakplank", "mapleplank", "birchlog", "oaklog", "maplelog",
+  "copper", "coal", "lead", "sulfur", "titan", "ingot", "copperbar", "steel",
+  "titanbar", "plate", "armorplate", "dural", "plastic", "kevlar", "beam", "powder",
+  "motor", "engine", "battery", "tube", "receiver", "spring", "disc", "tape",
+  "nails", "bolts", "fiber", "hide", "meat", "roast", "can", "stew",
+  "crackers", "choco", "jam", "honey", "bluecard", "redcard", "gem", "gold",
+  "machete", "wrench", "crowbar", "cutter", "fuel", "water", "soda", "kit",
 ];
 
 export const ITEMS = {
