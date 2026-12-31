@@ -4,7 +4,8 @@
 /* The light of one lamp: warm where it stands, dark in the corners it does not reach. */
 #table::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 92% 120% at 30% 42%, transparent 42%, #0b060499 118%); }
 #table.holds { cursor: grabbing !important; }
-.tabled #hud, .tabled #overlay, .tabled .plate, .tabled .brought, .tabled #builder { display: none !important; }
+/* Whatever else the game has on the screen is behind the table now. */
+.tabled > :not(canvas, #table, #toast, #rotate, #fade) { display: none !important; }
 #table ~ #toast, .tabled #toast { bottom: auto; top: max(8px, var(--st)); }
 
 /* The cross: small to look at, room for a thumb around it. */

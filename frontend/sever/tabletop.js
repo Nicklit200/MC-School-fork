@@ -209,7 +209,7 @@ export function createTable(g) {
       hinge.rotation.x = swing;
       if (string) { pull.wave = wave; strung(); }
       gun.updateMatrixWorld(true);
-      for (const m of lines.children) m.renderOrder = 1;
+      for (const m of lines.children) { m.renderOrder = 1; m.visible = !shown; }
     }
     // The free place of a part: a soft gold surface with a bright edge, just above everything that lies there already.
     const lit = { color: GOLD, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }, fill = keepJunk(new T.MeshBasicMaterial({ ...lit, side: T.DoubleSide })), edge = ink(GOLD, { blending: T.AdditiveBlending }), run = ink(0xffe9b8, { blending: T.AdditiveBlending, depthTest: false }), hot = keepJunk(new T.MeshBasicMaterial(lit));
@@ -280,6 +280,8 @@ export function createTable(g) {
       const need = round(max(WIDE, min(1100, wide)) / 10) * 10;
       if (table?.wide !== need) {
         if (table) clear(table);
+        read = false;
+        reading = 0;
         table = Object.assign(desk(k, need), { wide: need });
         table.root.scale.setScalar(1 / S);
         scene.add(table.root);
@@ -588,7 +590,7 @@ export function createTable(g) {
     }
     function card() {
       const it = ITEMS[k], t = twice(s, k), master = lives(s, "gunsmith") ? FOLK.gunsmith.name : "Оружейник", w = $(".prize"), more = room(k), now = learned(s, k);
-      w.innerHTML = "<h1>" + it.name + (it.she ? " готова" : " готов") + "</h1><p" + (given.clean ? ' class="clean">Без ошибок: +15% выстрелов' : ">Ошибок: " + bad + ". Без них было бы на 15% больше выстрелов") + "</p>" + (t && !given.before ? "<p>" + dots(t) + (now ? master + " теперь соберёт " + (it.she ? "её" : "его") + " сам" : master + " сможет собирать сам: " + t[0] + " из " + t[1]) + "</p>" : "") +
+      w.innerHTML = "<h1>" + it.name + (it.she ? " готова" : " готов") + "</h1><p" + (given.clean ? ' class="clean">Без ошибок: +15% выстрелов' : ">Ошибок: " + bad + ". Без них было бы на 15% больше выстрелов") + "</p>" + (t && !given.before ? "<p>" + pips(t) + (now ? master + " теперь соберёт " + (it.she ? "её" : "его") + " сам" : master + " сможет собирать сам: " + t[0] + " из " + t[1]) + "</p>" : "") +
         '<div><button data-t="have" class="gold">Забрать</button>' + (more && more !== "full" ? '<button data-t="again">Собрать ещё</button>' : "") + "</div>";
       w.hidden = false;
       void w.offsetWidth;
@@ -609,7 +611,7 @@ export function createTable(g) {
       const to = ground(px(0), py(2), high / S).multiplyScalar(S);
       table.pins.visible = !up;
       p.traverse((m) => { m.castShadow = !up && m.isMesh; });
-      move(0.3, (u) => { const w = soft(up ? u : 1 - u); p.position.set(home2.p.x + (to.x - home2.p.x) * w, home2.p.y + high * w, home2.p.z + (to.z - home2.p.z) * w); p.rotation.set(TILT * w, home2.a * (1 - w), 0, "YXZ"); }, () => { reading = 0; });
+      move(0.3, (u) => { if (table.page !== p) return; const w = soft(up ? u : 1 - u); p.position.set(home2.p.x + (to.x - home2.p.x) * w, home2.p.y + high * w, home2.p.z + (to.z - home2.p.z) * w); p.rotation.set(TILT * w, home2.a * (1 - w), 0, "YXZ"); }, () => { reading = 0; });
     }
 
     // ---------- fingers and keys ----------
@@ -796,9 +798,9 @@ export function createTable(g) {
   // ---------- in the window of the bench ----------
   // Every weapon wears small dots there: so often he has done it himself, of so many times. The window is built by others and is
   // built anew all the time, so they are put on whatever comes up in it.
-  const dots = (t) => '<i class="twice" aria-label="Собрано: ' + t[0] + " из " + t[1] + '">' + Array.from({ length: t[1] }, (_, i) => '<i class="' + (i < t[0] ? "on" : "") + '"></i>').join("") + "</i>";
+  const pips = (t) => '<i class="twice" aria-label="Собрано: ' + t[0] + " из " + t[1] + '">' + Array.from({ length: t[1] }, (_, i) => '<i class="' + (i < t[0] ? "on" : "") + '"></i>').join("") + "</i>";
   const wall = document.getElementById("overlay"), mark = () => {
-    for (const b of wall.querySelectorAll('[data-op^="recipe:"]')) { const k = b.dataset.op.slice(7), t = has(k) && knows(s, k) && twice(s, k); if (t && !b.querySelector(".twice")) b.insertAdjacentHTML("beforeend", dots(t)); }
+    for (const b of wall.querySelectorAll('[data-op^="recipe:"]')) { const k = b.dataset.op.slice(7), t = has(k) && knows(s, k) && twice(s, k); if (t && !b.querySelector(".twice")) b.insertAdjacentHTML("beforeend", pips(t)); }
   };
   if (wall && typeof MutationObserver === "function") new MutationObserver(mark).observe(wall, { childList: true, subtree: true });
 

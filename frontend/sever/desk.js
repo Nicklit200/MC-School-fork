@@ -131,11 +131,10 @@ export function desk(k, wide) {
       root.add(kit.mesh());
       root.add(cloth(588, 316, keep(like(keep(weave("#8b8d8c")))), { folds: [[-60, -150, 1.7, 9, 5], [-120, 170, 1.9, 8, 5], [262, -120, 2.5, 10, 7], [150, 176, 1.1, 7, 4], [-290, 60, 0.15, 9, 5], [20, -168, 1.5, 8, 4]] }));
       root.add(lamp(L + 2, 22));
-      root.add(mug(R - 20, 46));
-      lay(root, TOOLS.driver, R - 26, -58, 1.72);
-      lay(root, TOOLS.tin, L + 24, 160, 0.4);
-      if (wide > 700) lay(root, TOOLS.spanner, R - 40, 158, -0.25, 0.9);
-      if (k === "pistol") lay(root, TOOLS.pencil, L + 30, -62, 0.12);
+      // On the narrowest picture there is only room for the parts.
+      root.add(mug(R - (wide > 700 ? 27 : 2), 44));
+      if (wide > 700) { lay(root, TOOLS.driver, R - 25, -60, 1.72); lay(root, TOOLS.tin, L + 22, 162, 0.4); lay(root, TOOLS.spanner, R - 34, 165, -0.25, 0.9); }
+      if (k === "pistol") lay(root, TOOLS.pencil, L + 26, -60, 0.12);
       else if (wide > 760) lay(root, TOOLS.oil, L + 34, 78, -1.2);
     } else {
       // The ground of the wood in autumn, with what has fallen on it.
@@ -173,5 +172,5 @@ export function desk(k, wide) {
   g.position.set(L + 86, 2.6, -124);
   g.rotation.y = 0.055;
   root.add(g);
-  return { root, junk, page: g, pins: g.children[1], size: [w, h], mug: wood ? [R - 20, 46] : null, lamp: wood ? [L + 2, 22] : null };
+  return { root, junk, page: g, pins: g.children[1], size: [w, h], mug: wood ? [R - (wide > 700 ? 27 : 2), 44] : null, lamp: wood ? [L + 2, 22] : null };
 }

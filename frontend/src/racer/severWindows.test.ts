@@ -343,10 +343,14 @@ describe('Sever station windows', () => {
     expect(g.panel.mode).toBeNull()
   })
 
-  it('tells where a thing went: into the hand, onto the belt, into the backpack', () => {
+  it('tells where a thing went: onto the belt, into the backpack. A gun is put together on the table instead, see severTable', () => {
     fill(s.chest, { log: 9, stone: 9, cloth: 3, berry: 3, nails: 6, tape: 1, bolts: 1 })
     const made = (k: string) => { g.panel.open('craft', { tab: 'items', recipe: k }); op('make').click(); return text('.blue small') }
-    expect([made('knife'), made('zipgun'), made('bandage')]).toEqual(['Готово: уже на поясе', 'Готово: уже в руках', 'Готово: в рюкзаке'])
+    expect([made('knife'), made('bandage')]).toEqual(['Готово: уже на поясе', 'Готово: в рюкзаке'])
+    made('zipgun')
+    expect([g.table.on, s.gear.gun, sum(s.chest, 'nails')]).toEqual([true, null, 6])
+    g.table.close()
+    expect([g.table.on, g.panel.mode, text('.plan h2')]).toEqual([false, 'craft', 'Самопал'])
   })
 
   it('works the same way at the campfire, with a look of its own', () => {
