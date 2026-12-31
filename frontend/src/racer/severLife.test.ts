@@ -31,12 +31,13 @@ vi.mock('three', async (load) => {
 vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 // @ts-ignore: three comes without types
 import { Group } from 'three'
+import { intoHouse } from './severHouse'
 // @ts-ignore: plain JS game module
-import { createWorld, doorstep, SETTLE } from '../../sever/world.js'
+import { IDS, sync, topOf } from '../../sever/estate.js'
+// @ts-ignore: plain JS game module
+import { createWorld } from '../../sever/world.js'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
-// @ts-ignore: plain JS game module
-import * as yard from '../../sever/yard.js'
 // @ts-ignore: plain JS game module
 import { createLife } from '../../sever/life.js'
 // @ts-ignore: plain JS game module
@@ -53,7 +54,7 @@ vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 // for so long for dead. Between two tests it is heard.
 afterEach(() => new Promise<void>((r) => { setImmediate(r) }))
 
-const ALL = Object.keys(FOLK), DONE = -9999
+const ALL = Object.keys(FOLK), DONE = -9999, ROOMS = ['workshop', 'carpentry', 'smeltery', 'garage', 'kitchen']
 const HOMES_AT: Record<string, [number, number]> = { gunsmith: [-8, 14], carpenter: [-13, 8], smelter: [-14, 0], mechanic: [14, 8], farmer: [-8, -8] }
 const folk = (who = ALL, t = DONE) => Object.fromEntries(who.map((k) => [k, { x: HOMES_AT[k][0], z: HOMES_AT[k][1], t }]))
 const STATIONS = [{ t: 'bench', x: -3, z: 5, rot: 0 }, { t: 'saw', x: -6, z: 5, rot: 0 }, { t: 'furnace', x: -8.5, z: 2, rot: 0 }, { t: 'gunbench', x: -3, z: 9, rot: 0 }, { t: 'garage', x: 7, z: 7, rot: 0 }, { t: 'field', x: -3, z: -5, rot: 0, crop: 'cabbage', grown: 0.3 }, { t: 'coop', x: -4, z: 13, rot: 0, feed: 2, egg: 0, eggs: 0 }]
@@ -61,6 +62,8 @@ const STATIONS = [{ t: 'bench', x: -3, z: 5, rot: 0 }, { t: 'saw', x: -6, z: 5, 
 const luck = (n: number) => () => ((n = (n * 16807) % 2147483647) / 2147483647)
 function village(more: object = {}, extra: Record<string, unknown> = {}) {
   const s = Object.assign(inv.fresh(), { x: 14, z: 14, built: structuredClone(STATIONS), folk: folk() }, more) as any
+  // Everybody has a room in his wing of the great house, see estate.js.
+  if (!(more as any).estate) { intoHouse(s); for (const k of ROOMS) s.estate[k] = Math.max(s.estate[k], k === 'kitchen' ? 1 : 2); sync(s) }
   const g: any = { s, world: createWorld(new Group(), s, true), foes: [], play: vi.fn(), burst: vi.fn(), clock: () => 0, called: () => null, usable: (o: any) => o.t !== 'friend', calm: () => true, point: (x: number, y: number, z: number) => [400 + x * 20, 200 + z * 16 - y * 12], finished: vi.fn(), dice: luck(4711), ...extra }
   document.getElementById('chatter')?.remove()
   const life = createLife(g)
@@ -106,15 +109,13 @@ describe('Sever people at home', () => {
     expect(v.g.burst).not.toHaveBeenCalled()
   })
 
-  it('never stand inside anything, in an hour of play in yards full of things', () => {
+  it('never stand inside anything, in an hour of play in houses of every size', () => {
     for (const n of [3, 77, 1234]) {
-      const dice = luck(n), s = Object.assign(inv.fresh(), { x: 4.6, z: 4.4, folk: {} }) as any
-      let world = createWorld(new Group(), s, true)
-      const things = ['bench', 'saw', 'furnace', 'gunbench', 'siren', 'bike', 'radio', ...Array.from({ length: 24 }, () => ['wall', 'wall', 'loop', 'gate', 'smallbox', 'box', 'wardrobe', 'floor'][Math.floor(dice() * 8)])]
-      s.chest = Object.keys(BUILDS).length ? [...new Set(Object.values(BUILDS).flatMap((b: any) => Object.keys(b.cost)))].map((k) => ({ k, n: 999 })) : []
-      for (const t of things) for (let i = 0; i < 9; i++) if (yard.build(world, s, { t, rot: 0, ...yard.snap(world, s, { t, rot: Math.floor(dice() * 4) * Math.PI / 2 }, dice() * 34 - 17, dice() * 34 - 17) })) break
-      expect(s.built.length).toBeGreaterThan(20)
-      for (const k of ALL) { const at = yard.nearby(world, s, { t: 'camp', rot: Math.floor(dice() * 4) * Math.PI / 2, folk: k }, dice() * 30 - 15, dice() * 30 - 15, 14); s.folk[k] = { x: at.x, z: at.z, rot: at.rot, t: k === 'smelter' ? s.time : DONE }; world = createWorld(new Group(), s, true) }
+      const dice = luck(n), s = Object.assign(inv.fresh(), { x: 4.6, z: 4.4, folk: folk() }) as any
+      for (const id of IDS) s.estate[id] = Math.max(id === 'workshop' ? 1 : 0, Math.floor(dice() * (topOf(id) + 1)))
+      for (const b of STATIONS) if (b.t === 'bike') s.built.push(structuredClone(b))
+      sync(s)
+      const world = createWorld(new Group(), s, true)
       // Some of what grew there is cut and comes up again meanwhile, wherever somebody stands.
       for (const o of world.objects.filter((o: any) => o.node?.tool)) if (dice() < 0.5) inv.gone(s, o.id, true)
       const v = village({ ...s, x: 4.6, z: 4.4 }, { dice }), sick: Record<string, number> = {}
@@ -130,7 +131,7 @@ describe('Sever people at home', () => {
         // Whatever has just come up under him, he is out of it at once.
         for (const p of v.life.list) { sick[p.k] = stuckIn(v.world, p) ? (sick[p.k] || 0) + 1 : 0; if (sick[p.k] > 8) inside++ }
       }, 0.24)
-      expect(inside, 'yard ' + n).toBe(0)
+      expect(inside, 'house ' + n + ' ' + JSON.stringify(s.estate)).toBe(0)
       // A new way is looked for when somebody sets out, and not in every picture.
       expect(searches / 20 / 3, 'searches for one of them in a minute').toBeLessThan(9)
     }
@@ -192,21 +193,21 @@ describe('Sever people at home', () => {
     v.run(14, () => { for (const p of v.life.list) fast = Math.max(fast, p.v) })
     expect(fast).toBeGreaterThan(3.5)
     for (const p of v.life.list) {
-      expect([p.inside, p.o.g.visible, p.o.empty], p.k).toEqual([true, false, true])
-      // He counts as being at his door.
-      expect([p.o.x, p.o.z].map((q) => +q.toFixed(2)), p.k).toEqual(doorstep(p.home).map((q: number) => +q.toFixed(2)))
+      expect([p.inside, p.o.empty], p.k).toEqual([true, true])
+      // He is in his room, or in the shelter by the house, and not before the door.
+      expect(v.world.inHouse(p.o.x, p.o.z), p.k).toBe(true)
     }
     Object.assign(v.s, { x: v.of('gunsmith').o.x, z: v.of('gunsmith').o.z })
     expect(v.life.close()).toBeNull()
     v.run(60)
     expect(v.life.list.every((p: any) => p.inside)).toBe(true)
     v.s.wave = 0
-    v.run(9)
+    v.run(12)
     for (const p of v.life.list) expect([p.inside, p.o.g.visible, p.o.empty], p.k).toEqual([false, true, false])
     // The page was opened again in the middle of the fight.
     v.s.wave = 2
     v.life.start()
-    expect(v.life.list.every((p: any) => p.inside && !p.o.g.visible)).toBe(true)
+    expect(v.life.list.every((p: any) => p.inside)).toBe(true)
     // Somebody who has got into the yard is enough.
     v.s.wave = 0
     v.life.start()
@@ -215,47 +216,32 @@ describe('Sever people at home', () => {
     expect(v.life.list.every((p: any) => p.inside)).toBe(true)
   })
 
-  it('stand still while he builds, step out of what he puts down, and find their things again', () => {
-    const v = village({ x: 2, z: 13 }), p = v.of('gunsmith'), bench = v.world.objects.find((o: any) => o.t === 'gunbench')
-    v.s.chest = [{ k: 'log', n: 99 }, { k: 'nails', n: 99 }]
+  it('stand still while the house grows, and find their things again', () => {
+    const v = village({ x: 2, z: 13 }), p = v.of('gunsmith')
     v.run(5)
     const before = v.life.list.map((q: any) => [q.o.x, q.o.z])
     for (let i = 0; i < 40; i++) v.life.show(0.05, true, i)
     expect(v.life.list.map((q: any) => [q.o.x, q.o.z])).toEqual(before)
-    Object.assign(p.o, { x: 0, z: 14 })
-    // Nobody is in the way of a wall.
-    expect(yard.build(v.world, v.s, { t: 'smallbox', x: 0, z: 14, rot: 0 })).toBeTruthy()
+    // Where he stands there may be a wall now: he steps beside it.
+    Object.assign(p.o, { x: -10, z: -7 })
     v.life.show(0.05, true, 9)
     expect(v.world.blocked(p.o.x, p.o.z, 0.2)).toBe(false)
-    // His bench and his house go somewhere else.
-    expect(yard.move(v.world, v.s, bench, { x: 12, z: 12, rot: 0 })).toBe(true)
-    expect(yard.move(v.world, v.s, p.home, { x: 5, z: 14, rot: Math.PI / 2 }), yard.hindrance(v.world, v.s, { t: 'hut', x: 5, z: 14, rot: Math.PI / 2, o: p.home, folk: 'gunsmith' })).toBe(true)
-    v.life.show(0.05, true, 9)
-    expect([p.o.x, p.o.z].map((q) => +q.toFixed(2))).toEqual(doorstep(p.home).map((q: number) => +q.toFixed(2)))
     let worked = false
-    v.run(400, () => { expect(stuckIn(v.world, p)).toBe(false); worked ||= p.at?.id === 'work' && !p.way && Math.hypot(p.o.x - 12, p.o.z - 12) < 2.2 })
+    v.run(400, () => { expect(stuckIn(v.world, p)).toBe(false); worked ||= p.at?.id === 'work' && !p.way })
     expect(worked).toBe(true)
-    v.s.wave = 1
-    v.run(14)
-    expect(Math.hypot(p.o.x - 5, p.o.z - 14)).toBeLessThan(2.6)
   })
 
-  it('get along in any game: nobody there, one of them, an old one, without stations, walled in', () => {
+  it('get along in any game: nobody there, one of them, an old one, without stations', () => {
     const none = village({ folk: {} })
     none.run(5)
     expect(none.life.list).toEqual([])
     // Games from before know no direction and only the gunsmith.
     const old = inv.restore(JSON.stringify({ ...inv.fresh(), time: 900, folk: { gunsmith: { x: -8, z: 14, t: 0 } } }), null) as any, one = village({ ...old, x: 14, z: 14 })
     one.run(300, () => expect(stuckIn(one.world, one.life.list[0])).toBe(false))
-    expect([one.life.list.length, one.life.list[0].home.t]).toEqual([1, 'hut'])
+    expect([one.life.list.length, one.life.list[0].home.t]).toEqual([1, 'room'])
     const bare = village({ built: [] })
     bare.run(200)
     expect(bare.life.list.some((p: any) => p.at?.id === 'work')).toBe(false)
-    // Walls all around him: he stays where he is and does not break through.
-    const shut = [[-2, 12, 0], [-2, 16, 0], [-4, 14, Math.PI / 2], [0, 14, Math.PI / 2], [-4, 12, 0], [0, 12, 0], [-4, 16, 0], [0, 16, 0]].map(([x, z, rot]) => ({ t: 'wall', x, z, rot, grade: 0, hp: 90 })), v = village({ built: [...STATIONS, ...shut] }), p = v.of('gunsmith')
-    Object.assign(p.o, { x: -2, z: 14 })
-    p.at = p.way = null
-    v.run(120, () => expect([Math.abs(p.o.x + 2) < 2, Math.abs(p.o.z - 14) < 2, stuckIn(v.world, p)]).toEqual([true, true, false]))
   })
 
   it('wait beside the hero and then at the fire as long as nobody has told them where they may live', () => {
@@ -263,8 +249,7 @@ describe('Sever people at home', () => {
     // The tent was put somewhere for the time being, long ago, and the game was opened again since then.
     all.smelter = { ...all.smelter, t: 0, raw: 1 }
     const v = village({ folk: all, time: 5000, x: -1.4, z: 3.6 }), p = v.of('smelter'), fire = v.world.objects.find((o: any) => o.t === 'fire')
-    // Nothing about his tent tells who he is.
-    expect([p.home.t, p.home.fill, v.of('gunsmith').home.fill]).toEqual(['camp', 'guest', 'gunsmith'])
+    expect(p.home.t).toBe('room')
     let talks = 0
     // He has come home with the hero and stands beside him, with room over his head.
     expect([p.at.id, Math.abs(Math.hypot(p.o.x - v.s.x, p.o.z - v.s.z) - 2.4) < 0.1]).toEqual(['side', true])
@@ -276,22 +261,21 @@ describe('Sever people at home', () => {
       expect([stuckIn(v.world, p), p.at?.id === 'fire' || !p.at]).toEqual([false, true])
       expect(Math.hypot(p.o.x - fire.x, p.o.z - fire.z)).toBeLessThan(4)
     }, 0.1)
-    expect([talks > 0, p.logs, p.home.t]).toEqual([true, 0, 'camp'])
-    // In a fight he is in his tent like everybody else.
+    expect(talks > 0).toBe(true)
+    // In a fight he is under the roof like everybody else.
     v.s.wave = 1
     v.run(16)
     expect(p.inside).toBe(true)
     v.s.wave = 0
     v.run(30)
     expect([p.inside, p.at?.id]).toEqual([false, 'fire'])
-    // Now it stands where the player wants it, and he begins to live like the others.
-    expect(yard.move(v.world, v.s, p.home, { x: 5, z: 14, rot: 0 })).toBe(true)
+    // He knows his room now, and begins to live like the others.
     delete v.s.folk.smelter.raw
     v.s.folk.smelter.t = v.s.time
     v.life.show(0.05, true, 1)
     const did = new Set<string>()
-    v.run(SETTLE - 8, () => { if (p.at && !p.way) did.add(p.at.id) }, 0.1)
-    expect([did.has('build'), p.logs > 25, p.home.fill]).toEqual([true, true, 'smelter'])
+    v.run(400, () => { if (p.at && !p.way) did.add(p.at.id) }, 0.1)
+    expect([did.has('work'), did.size > 1]).toEqual([true, true])
   }, 60000)
 
   it('leave no trace in the saved game', () => {
@@ -440,15 +424,6 @@ describe('Sever homes', () => {
     expect(house('hut', 0).userData.top).toEqual(HOMES.gunsmith.top)
   })
 
-  it('are built by him before the eyes of the hero, and ready in time', () => {
-    const v = village({ x: 2, z: 13, folk: folk(ALL, 0) }), p = v.of('carpenter'), logs = new Set<number>()
-    let hammers = 0, carries = 0
-    v.run(SETTLE - 5, () => { logs.add(p.logs); if (p.at?.id === 'build' && !p.way) hammers += 0.05; for (const q of v.life.list) if (q.load) { carries++; expect(q.at?.id || 'build').toBe('build') } })
-    expect([p.home.t, logs.size > 25, hammers > 45, carries > 20, v.g.finished.mock.calls.length]).toEqual(['camp', true, true, true, 0])
-    v.run(12)
-    expect([p.home.t, v.g.finished.mock.calls.length]).toEqual(['hut', ALL.length])
-    v.run(60, () => expect(v.life.list.some((q: any) => q.load || (['build', 'fetch'].includes(q.at?.id) && !q.way))).toBe(false))
-  })
 })
 
 describe('Sever people in the game', () => {
