@@ -341,7 +341,8 @@ export function createWorld(scene, s, arrive) {
       if (s.count["once:gate"] && !s.count["open:gift"]) s.gift.forEach((o, i) => { if (o?.k === "pistol") s.gift[i] = null; });
       add("gift", ...place.W.gift, 0.45, { store: "gift", name: "Ящик у тропы" });
     }
-    for (const q of place.W.marks || []) add(q.t, q.x, q.z, q.rot || 0, { body: new T.Group(), r: 0, ...q });
+    // Its walls stand already, so it stops nobody itself.
+    for (const q of place.W.marks || []) { const o = add(q.t, q.x, q.z, q.door.turn, { body: new T.Group(), ...q }); Object.assign(o, { r: 0, hw: 0, hd: 0 }); delete o.turned; }
     // At the gate of the farm a post points to the wheat.
     if (zone === SPOT.cab.zone) { const [x, z] = [0.05, 21.4]; add("ear", x, z, Math.atan2(z - LANE.z, LANE.from - x), { r: 0.15, leads: "cab" }); }
     // What he came on waits where he came in, with everything that lies in its box.
