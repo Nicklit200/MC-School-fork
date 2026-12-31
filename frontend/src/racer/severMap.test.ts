@@ -429,7 +429,7 @@ describe('Sever map in the game', () => {
     expect([$('.atlas') === land, text('.plan h1'), $('.pin.on').dataset.pin]).toEqual([true, 'Западный бор', '1:pine2'])
     // The old airfield is a place like every other one now: he needs the car for it.
     tap('place:12')
-    expect([text('.plan h1'), document.querySelectorAll('.plan .needs li').length, text('.plan .trail')]).toEqual(['Старый аэродром', 3, 'Туда доедет только «Гром»'])
+    expect([text('.plan h1'), document.querySelectorAll('.plan .needs li').length, text('.plan .trail')]).toEqual(['Старый аэродром', 4, 'Туда доедет только «Гром»'])
     // Nothing is meant: the card goes away and he sees more of the map.
     ;(window as any).land.look(-30, 45)
     tap('ground')

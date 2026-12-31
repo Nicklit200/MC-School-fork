@@ -5,6 +5,7 @@
 // is the car: head on it costs the car more than him, from the side it throws him over.
 // First the numbers, then what he does, then how he looks. kinds.js and brood.js take it from here, bumper.js asks him about the car.
 import { Batch } from "./batch.js";
+import { ITEMS } from "./data.js";
 import { ashore, firm } from "./flight.js";
 import { ball, box, cyl, human, torus } from "./models.js";
 import { LINE, RING } from "./omens.js";
@@ -22,7 +23,7 @@ const RUSH = 0xff4a2a;
 // sees the hero for the first time.
 export const TUG = {
   nose: 3.45, mid: 1.95, side: 1.12, near: 2.6, far: 20, coil: 1.1, lock: 0.38, lead: 0.5, pace: 13.4, way: 21, wide: 1.2, hurt: 88, crowd: 320, car: 8, reel: 0.5, drag: 0.4,
-  sink: 2.7, stuck: 4.2, pull: 1.3, brake: 0.95, crash: 1.8, front: 0.2, back: 0.8, open: 1.5, turn: 1.7, slow: 0.45, meet: 2.1, rest: [0.6, 1.2],
+  sink: 2.7, stuck: 4.2, pull: 1.3, brake: 0.95, crash: 1.8, front: 0.2, back: 0.8, open: 1.5, blade: 2.8, turn: 1.7, slow: 0.45, meet: 2.1, rest: [0.6, 1.2],
   // Whoever stays at his side: all the way round with it.
   sweep: { near: 2.3, after: 0.95, bend: 0.85, wide: 3.6, hurt: 42, crowd: 160, push: 3.2 },
   // A wheel in a high arc: from, to: how far off the hero is then, bend: he picks it up, air: it flies, wide, hurt. again: so long until
@@ -255,7 +256,8 @@ export function createTug(g) {
     // How much of a blow he feels. While he hangs or lies: all of it, and more. by: where it comes from, k: with what, nothing for the car.
     takes(f, n, k, by) {
       if (!k && s.riding) return n;
-      if (hangs(f)) { if (random() < 0.3) g.float(f, "×" + K.open, "crit"); return n * K.open; }
+      // While he hangs in the mud a blade gets between the plates: whoever comes there with an empty gun has a chance as well.
+      if (hangs(f)) { const q = k && ITEMS[k]?.slot === "weapon" ? K.blade : K.open; if (random() < 0.3) g.float(f, "×" + q, "crit"); return n * q; }
       if (before(f, by) > 0.3) { if (!(f.rang > 0)) { f.rang = 0.5; g.float(f, "Тягач", "miss"); g.cry("ward", f, 0.7); } g.burst(f.x + sin(f.dir) * 1.4, 0.9, f.z + cos(f.dir) * 1.4, [0xffe9b0, 0xffc24a, 0xffffff], 4, 1.2, 0.045); return n * K.front; }
       return n * K.back;
     },

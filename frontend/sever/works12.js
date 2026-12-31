@@ -96,6 +96,8 @@ export function createField(g) {
   function summon(loud) {
     if (!FOES.tug || g.foes.some((f) => f.kind === "tug")) return;
     const f = g.spawn("tug", loud ? SPOTS12.den.x : SPOTS12.tug.x, loud ? SPOTS12.den.z : SPOTS12.tug.z, { l: 0, id: "tug" });
+    // The page was loaded again in the middle of the fight: he is as weak as he was. On a new trip he is whole again.
+    const was = s.places?.[FIELD]?.tug; if (was?.[0] === s.trips && was[1] > 0) f.hp = min(f.hp, was[1]);
     f.dir = 0;
     unlock("den12", !loud);
     if (!loud) return;
@@ -307,8 +309,9 @@ export function createField(g) {
     // Her voice first, out of the radio, and then what he makes of it.
     call() {
       mark("call");
-      // As with the others: as long as the story goes on the mark stays with that.
-      if (!current(s) && (["main", "wheels"].includes(s.track || "main") || g.follows() !== s.track)) s.track = "air";
+      // As with the others: as long as the story goes on the mark stays with that. Out here it leads through this place.
+      if (here()) s.count.led = 1;
+      if ((!current(s) || here()) && (["main", "wheels"].includes(s.track || "main") || g.follows() !== s.track)) s.track = "air";
       g.play("ether"); g.bubble.say({ x: s.x + 0.8, z: s.z - 1.4, l: L(), k: "radio", name: "Рация" }, HER.call, 3.2);
       g.later(3400, () => { g.play("bell"); g.banner(...CALL12); });
       g.later(4600, () => g.speak(SAYS12.call));
@@ -348,8 +351,10 @@ export function createField(g) {
         if (R === "Диспетчерская") says("top");
         if (R.startsWith("Салон")) says("liner");
         if (R === "Ангар № 1") says("plane");
-        if (want.length) want = want.filter((q) => clock < q.until && !says(q.k));
+        // Higher up already he does not tell himself to go up any more.
+        if (want.length) want = want.filter((q) => clock < q.until && !(q.k === "hush" && L() > 2) && !says(q.k));
       }
+      const he = g.foes.find((v) => v.kind === "tug"); if (he && he.hp > 0 && he.hp !== he.kept) { he.kept = he.hp; ((s.places ??= {})[FIELD] ??= {}).tug = [s.trips, Math.ceil(he.hp)]; }
       if (!won && did(s, "boss")) { won = true; g.later(1500, () => { if (here()) voice(TOWER.down, 3); }); g.later(5200, () => tell("won", 25)); }
     },
     // For every picture: how far one sees from up there, the drawing that shines, his torch in dark rooms.

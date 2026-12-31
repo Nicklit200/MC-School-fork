@@ -10,7 +10,7 @@ import { MALL } from "./mall.js";
 // What a thing is worth. A nail is less than one. What is made of something is never worth more than what it was made of, or
 // whoever makes it could buy what it takes and sell what comes out, for ever.
 export const WORTH = {
-  log: 1, birchlog: 1.2, oaklog: 1.4, maplelog: 1.6, plank: 1, birchplank: 1.2, oakplank: 2.8, mapleplank: 3.2, stone: 0.8, iron: 1.6, copper: 2, coal: 1.6, titan: 8, sulfur: 2, lead: 1.6, fiber: 0.5, hide: 4,
+  log: 1, birchlog: 1.2, oaklog: 1.4, maplelog: 1.6, plank: 1, birchplank: 1.2, oakplank: 2.8, mapleplank: 3.2, stone: 0.8, iron: 1.6, copper: 2, coal: 1.6, titan: 8, dural: 7, sulfur: 2, lead: 1.6, fiber: 0.5, hide: 4,
   ingot: 4, copperbar: 5, steel: 9, titanbar: 19, plate: 8, spring: 9, tube: 19, receiver: 23, disc: 5, powder: 1.2, nails: 0.8, bolts: 1.6, tape: 3, plastic: 2.5, cloth: 1.5, rope: 1.5, kevlar: 12, chip: 16, battery: 15, motor: 22, engine: 60, fuel: 9.5,
   berry: 0.8, meat: 3, can: 4, stew: 7, crackers: 2.2, choco: 3, jam: 4, honey: 6, apple: 1.6, corn: 1.6, gourd: 4, potato: 1.8, cabbage: 1.8, egg: 2.2, roast: 5, soda: 3, water: 3, skewer: 9, broth: 9.5, ragout: 13, porridge: 13, pie: 16, soup: 12, omelet: 9,
   bandage: 2.3, med: 10, kit: 26,
@@ -31,7 +31,7 @@ const worth = (k) => (k === PRINT ? PRINT_WORTH : WORTH[k]);
 export const TRADERS = {
   food: {
     name: "Зоя", trade: "еда за железо", note: "Берёт детали и металл, даёт еду.", hello: ["Не ел, поди? Подходи.", "Суп был. Остались банки."], done: ["Ешь, не спеши.", "Хорошая еда, свежая."], idle: ["Помидоры! Свои, с крыши!", "Кому тушёнки?", "Тыква в этом году крупная."],
-    takes: ["bolts", "tape", "plastic", "ingot", "steel", "copperbar", "battery", "disc", "nails", "fuel"],
+    takes: ["bolts", "tape", "plastic", "ingot", "steel", "copperbar", "battery", "disc", "nails", "fuel", "dural"],
     gives: [["stew", 2, 4, 5, 3], ["can", 3, 6, 4, 3], ["jam", 2, 4, 3, 2], ["honey", 1, 3, 3, 2], ["choco", 3, 6, 2, 2], ["roast", 2, 4, 3, 2], ["water", 3, 6, 3, 3], ["pie", 1, 1, 1.4, 2], ["porridge", 1, 1, 1.4, 2], ["omelet", 1, 1, 1.4, 2]],
   },
   parts: {

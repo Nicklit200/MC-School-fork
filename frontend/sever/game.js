@@ -1,6 +1,6 @@
 import * as T from "three";
 import { ITEMS, BUFFS, WEARS, RECIPES, BUILDS, SKILLS, madeAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FOLK, SPOT, HEAVY, SAFES, REGROW } from "./data.js";
-import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, guard, buffed, feast, lasts, level, maxHp, cureOf, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isFort, fortHp, rank, bonus, points, canLearn, effort, spend, errand, errands, raise, KIN, staffed, nextLevel, gone, leaves, regrow, replaced, alone, voiced } from "./inventory.js";
+import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, guard, buffed, feast, lasts, level, maxHp, cureOf, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isFort, fortHp, rank, bonus, points, canLearn, effort, spend, errand, hereOf, errands, raise, KIN, staffed, nextLevel, gone, leaves, regrow, replaced, alone, voiced } from "./inventory.js";
 import { survivor, human, FACES, infected, beast, pose, item, dispose, textures } from "./models.js";
 import { createWorld, prepare, lootFor } from "./world.js";
 import { createPanel } from "./panel.js";
@@ -427,6 +427,13 @@ function quests() {
 const event = (k, n) => { note(s, k, n); quests(); hudAt = 0; };
 
 // Travelling and spawning.
+// Far out the mark leads through what the place itself is about, not straight home again because the story goes on there. At home it is
+// with the story once more. A tap on the list changes it at any time.
+function attend() {
+  const e = hereOf(s);
+  if (e && ["main", "wheels"].includes(s.track || "main")) { s.track = e.line; s.count.led = 1; }
+  else if (!s.zone && s.count.led) { s.count.led = 0; if (current(s) && ["bunker", "city", "air"].includes(s.track)) s.track = "main"; }
+}
 // keep: only the house has changed, and the dead lie in the yard with what they carry.
 function load(arrive, keep) {
   world?.clear();
@@ -471,6 +478,7 @@ function load(arrive, keep) {
   kinds.clear();
   circuit.enter();
   happening.enter();
+  if (arrive) attend();
   floorY = world.floor(s.x, s.z, s.l || 0);
   if (s.wave) spawnWave();
   life.start();

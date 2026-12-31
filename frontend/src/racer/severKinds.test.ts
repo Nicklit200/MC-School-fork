@@ -517,6 +517,18 @@ describe('Щитоносец', () => {
     }
   })
 
+  it('the one with the tug: in the mud a blade counts more than a shot, on the concrete neither does', () => {
+    stage()
+    const f = g.spawn('tug', s.x + 2.5, s.z, { alert: true })
+    Object.assign(f, { do: 'stuck', dir: 0 })
+    const [blade, shot] = [g.kinds.takes(f, 20, 'machete', false, s), g.kinds.takes(f, 20, 'pistol', false, s)]
+    expect([blade, shot]).toEqual([56, 30])
+    // From the front, on firm ground.
+    Object.assign(f, { do: '', dir: Math.atan2(s.x - f.x, s.z - f.z) })
+    expect([g.kinds.takes(f, 20, 'machete', false, s), g.kinds.takes(f, 20, 'pistol', false, s)]).toEqual([4, 4])
+    empty()
+  })
+
   it('is covered against whoever strikes, not only against the hero', () => {
     const f = face(), mate = { x: f.x + 1.4, z: f.z, l: 0 }
     expect([g.kinds.takes(f, 20, 'axe', false, mate), g.kinds.takes(f, 20, 'axe', false, s), f.shield]).toEqual([40, undefined, 2])

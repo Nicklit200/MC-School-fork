@@ -559,4 +559,23 @@ describe('«Гром» in the game', () => {
     for (let i = 0; i < 3000 && s.zone; i++) { empty(); g.update(DT) }
     expect([s.zone, g.panel.mode, own('chip'), s.truck.some(Boolean), s.grom.hp]).toEqual([0, 'dialog', had, false, 100])
   }, 60000)
+
+  it('is led through the place he has come to, and by the story again at home', () => {
+    if (g.panel.mode) g.panel.close(true)
+    // The story still has something to do at home, and somebody has called him to the airfield.
+    Object.assign(s, { hp: 100, food: 100, water: 100, step: g.STEPS.findIndex((v: any) => v.tasks[0].key === 'horde'), track: 'main', follow: null })
+    s.count['call:air'] = 1
+    g.arrive(12)
+    empty()
+    expect([s.zone, s.track]).toEqual([12, 'air'])
+    expect(g.goal().zone).not.toBe(0)
+    // One tap on the list, and the mark is with the story: it stays so when the page is opened again out there.
+    s.track = 'main'
+    g.load()
+    expect(s.track).toBe('main')
+    s.track = 'air'
+    g.arrive(0)
+    empty()
+    expect([s.zone, s.track]).toEqual([0, 'main'])
+  }, 60000)
 })

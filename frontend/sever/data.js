@@ -99,7 +99,7 @@ export const ITEMS = {
   gold: { name: "Золото", max: 10, keep: true, note: "Кольца и цепочки. Торговцы на крыше торгового города берут их охотно." },
   gem: { name: "Самоцвет", max: 5, keep: true, note: "Рубины и сапфиры. За такие отдают лучшее, что есть под прилавком." },
   // The old airfield, see stores12.js. fleet: how much faster whoever wears it is on his feet.
-  dural: { name: "Дюраль", max: 20, keep: true, note: "Лёгкий металл с самолётов. Для лучшей брони, а однажды и для своего самолёта." },
+  dural: { name: "Дюраль", max: 20, keep: true, note: "Лёгкий металл с самолётов. На рынке торгового города его меняют на еду." },
   airradio: { name: "Авиационная рация", max: 1, keep: true, note: "С вышки. Дома слышит дальше: голоса в эфире будут чаще." },
   gnome: { name: "Садовый гном", max: 1, keep: true, note: "Стоит в саду и держит фонарь. Дома сам найдёт себе место." },
   flamingo: { name: "Розовый фламинго", max: 1, keep: true, note: "Весёлая птица для сада. Дома сама найдёт себе место." },

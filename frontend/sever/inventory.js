@@ -358,8 +358,10 @@ export const voiced = (s) => { const c = STEPS[s.step]?.chapter; return c !== un
 export const alone = (s) => [["log", ["log", "birchlog"]], ["stone", ["stone"]], ["iron", ["iron", "copper", "coal"]], ["ingot"], ["plank"]].map(([k, from]) => [k, from ? from.reduce((a, v) => a + (s.count["get:" + v] || 0), 0) : s.count["craft:" + k] || 0]).filter(([, n]) => n > 0);
 // Which of the lines belongs to which place, by the first word of its goal.
 const HERE = { 7: "bunker", 8: "city", 12: "air" };
+const about = (s, list) => (HERE[s.zone] && list.find((e) => String(e.goal || "").startsWith(HERE[s.zone] + ":"))) || null;
+export const hereOf = (s) => about(s, errands(s));
 export const errands = (s) => { const own = voiced(s), list = [ride(s), works(s), ...lines(s), burglarLine(s), below(s), shopping(s), flight(s)].filter((e) => e && !(own && (e.spot || ["tent", "crowbar", "order"].includes(e.id)))); // Far out his mind is with the place he is in: its own line comes first, then the others from the last to the first.
-  const mine = s.zone > 3 && list.find((e) => String(e.goal || "").startsWith(HERE[s.zone] + ":"));
+  const mine = about(s, list);
   return mine ? [mine, ...list.filter((e) => e !== mine).reverse()] : s.zone > 3 ? list.reverse() : list; };
 // The one that is followed: a tap on the list goes through all of them.
 // Whoever walks at his side comes first: until he is home, there is no way to any other place.

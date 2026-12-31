@@ -1,6 +1,6 @@
 // What the window of the garage shows besides its recipes: the bigger box of the bicycle, the motorcycle with its five parts
 // and where each of them is found, and «Гром», see gromview.js.
-import { BUILDS, FROM, ITEMS, TRUNK } from "./data.js";
+import { BUILDS, FROM, ITEMS, TRUNK, ZONES } from "./data.js";
 import { built } from "./inventory.js";
 import { glyph } from "./icons.js";
 import { airway, canTrunk, hasTrunk, trunkNo } from "./bay.js";
@@ -8,6 +8,7 @@ import { able, one, plan as car } from "./gromview.js";
 import { farOf, filled, petrol } from "./cycle.js";
 import { PARTS, dead, done as fitted, runs } from "./grom.js";
 import { homed } from "./carbay.js";
+import { firstLock } from "./roads.js";
 import * as rig from "./rig.js";
 
 // The cards that are neither a building nor a recipe: first the box, and at the very end the car.
@@ -42,5 +43,8 @@ export function kit(s, k, { art, btn, part, pin }) {
 export function beyond(s, z, place, why, foot) {
   // What only the car reaches: how it is built up is told in its own room, see gromview.js.
   const list = farOf(place) > 2 ? [[!!homed(s), "«Гром» в гараже"], [runs(s) && !dead(s), runs(s) ? "«Гром» на ходу" : "Детали «Грома»: " + fitted(s) + " из " + PARTS.length], [filled(s), "Две канистры бензина на дорогу"]] : [...airway(s), [petrol(s) > 0 || s.cycle?.tank === 1, "Канистра бензина на дорогу"]];
+  // The way there has to be free as well: which piece of it comes first.
+  const lock = firstLock(s, place);
+  list.push([!lock, lock ? "Расчистите дорогу: " + ZONES[lock.to].name : "Дорога туда свободна"]);
   return '<section class="plan"><small class="risk' + place + '">' + z.risk + "</small><h1>" + z.name + "</h1><p>" + z.info + '.</p><p class="trail">' + glyph("lock") + why + '</p><ul class="needs">' + list.map(([ok, text]) => '<li class="' + (ok ? "ok" : "") + '">' + glyph(ok ? "check" : "next") + text + "</li>").join("") + "</ul>" + foot + "</section>";
 }
