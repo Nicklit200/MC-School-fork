@@ -1,7 +1,11 @@
-// Paints the second sheet of pictures, things.webp: the small parts of motorcycle and car and all materials.
-//   node sever/tools/pictures.js                      all of them, then the sheet (from the folder frontend, takes some minutes)
-//   node sever/tools/pictures.js size=160 spp=12 out=/tmp/x plug,jet     a quick look at two of them, without the sheet
-// The order in the sheet is PICTURES in data.js. Needs python3 with Pillow for the last step, like the other tools.
+// Paints the second sheet of pictures, things.webp: small parts, materials, food and tools. No browser and nothing from outside is needed:
+// the forms are in smallthings.js, stuff.js and gear.js, what they are made of in surfaces.js, the light in tracer.js. From the folder frontend:
+//   node sever/tools/pictures.js                                 all of them, then the sheet (a quarter of an hour on three cores)
+//   node sever/tools/pictures.js size=160 spp=12 plug,jet        a quick look at two of them: /tmp/things/plug.png, no new sheet
+//   node sever/tools/pictures.js pack=1 plug,jet                 paints these two anew and puts them into the sheet of today
+//   node sever/tools/pictures.js again=1                         only develops what lies in the folder once more, brighter or darker
+// size: how large one is painted, spp: how many looks for every point, cell: how large it is in the sheet, out: the folder for the single ones.
+// The order in the sheet is PICTURES in data.js, a new name goes to its end. Python with Pillow and numpy puts them together, see pack.py.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { deflateSync, crc32 } from "node:zlib";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
@@ -47,7 +51,7 @@ function one(k, { size, spp, out, again }) {
 if (!isMainThread) {
   parentPort.on("message", (k) => { const t = Date.now(); try { const n = one(k, workerData); parentPort.postMessage([k, n, Date.now() - t]); } catch (e) { parentPort.postMessage([k, 0, 0, e.stack]); } });
 } else if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const args = process.argv.slice(2), o = { size: 384, spp: 64, threads: 3, out: "/tmp/things", cell: 160, ...Object.fromEntries(args.filter((a) => a.includes("=")).map((a) => a.split("=")).map(([k, v]) => [k, isNaN(v) ? v : +v])) }, names = args.find((a) => !a.includes("=")), list = names ? names.split(",") : Object.keys(ALL).filter((k) => PICTURES.includes(k));
+  const args = process.argv.slice(2), o = { size: 320, spp: 56, threads: 3, out: "/tmp/things", cell: 160, ...Object.fromEntries(args.filter((a) => a.includes("=")).map((a) => a.split("=")).map(([k, v]) => [k, isNaN(v) ? v : +v])) }, names = args.find((a) => !a.includes("=")), list = names ? names.split(",") : Object.keys(ALL).filter((k) => PICTURES.includes(k));
   mkdirSync(o.out, { recursive: true });
   const todo = [...list], work = () => new Promise((done) => { const w = new Worker(fileURLToPath(import.meta.url), { workerData: o }), next = () => { const k = todo.shift(); if (k) w.postMessage(k); else w.terminate().then(done); }; w.on("message", ([k, n, ms, bad]) => { console.log(k, bad || n + " triangles, " + (ms / 1000).toFixed(1) + " s"); next(); }); next(); });
   await Promise.all(Array.from({ length: Math.min(o.threads, list.length) }, work));

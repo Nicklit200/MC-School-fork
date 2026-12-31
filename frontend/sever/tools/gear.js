@@ -57,7 +57,7 @@ export const GEAR = {
     s.add(R, block(1.02, 0.03, 0.06, 0.012, 14), [0, -0.0, 0.0]); for (const z of [-0.11, 0, 0.11]) s.add(R, pipe([[-0.34, 0.56, z], [-0.33, 0.7, z], [-0.26, 0.76, z], [0.04, 0.76, z], [0.12, 0.7, z], [0.14, 0.56, z]], 0.032, { n: 70, m: 16 }));
     s.at([0.33, 0.6, 0], [0, 0, -0.42], () => { s.add(R, drum(0.11, 0.16, { edge: 0.016 }), [0, 0.02, 0]); s.add(STEEL, drum(0.12, 0.07, { edge: 0.016 }), [0, 0.12, 0]); s.add(BRIGHT, block(0.07, 0.03, 0.3, 0.012, 12), [0, 0.165, 0.0]); s.add(BRIGHT, pipe([[-0.0, 0.16, 0.14], [0.1, 0.12, 0.15], [0.14, 0.0, 0.14]], 0.018, { n: 30 })); s.add(BRASS, drum(0.03, 0.32, { n: 30 }), [0.115, 0.09, 0], 1, [E, 0, 0]); });
     // A drop, so that everybody knows what is in it.
-    s.add(smoothly({ hex: 0xf4d23c, coat: 1 }), slab(Array.from({ length: 40 }, (_, i) => { const t = (i / 40) * 2 * PI, r = 0.085; return [sin(t) * r * (0.55 - 0.45 * cos(t)) * 1.35, -cos(t) * r * 1.35]; }).reverse(), 0.03, { edge: 0.008 }), [0, -0.04, 0.232]);
+    s.add(smoothly({ hex: 0xf4d23c, coat: 1 }), slab(Array.from({ length: 40 }, (_, i) => { const t = (i / 40) * 2 * PI, r = 0.085; return [sin(t) * r * (0.55 - 0.45 * cos(t)) * 1.35, cos(t) * r * 1.5]; }).reverse(), 0.03, { edge: 0.008 }), [0, -0.04, 0.232]);
   } },
   // A clear bottle, the label blue, drops on it.
   water: { turn: [0.2, -0.3, 0.3], draw(s) {

@@ -376,7 +376,7 @@ export const STUFF = {
     for (let i = 0; i < 18; i++) { const a = i * 2.4, r = sqrt((i + 0.5) / 18) * 0.44; s.add(MEAT, rock(0.095 + d() * 0.04, 60 + i, { n: 60, planes: 9, sharp: 12 }), [cos(a) * r, 0.135 + d() * 0.02, sin(a) * r], [1.25, 0.75, 1], [d() * 3, d() * 3, 0]); }
     s.add(smoothly({ hex: 0xf0e6cc, coat: 0.8 }), ball(0.045, 20), [0.12, 0.225, 0.12], [1.6, 0.5, 1]);
     // The lid is bent back, its edge is ragged from the opener.
-    s.at([0, 0.26, -R + 0.01], [-1.32, 0, 0], () => s.add(metal({ hex: 0xe2e6e8, rough: 0.26, cast: 0.1, grain: 9, dirty: 0.3 }), skin(150, 24, (u, v) => { const a = u * 2 * PI, r = v * (R - 0.035) * (1 + 0.012 * sin(a * 41) * smooth(0.9, 1, v)), y = v > 0.62 && v < 0.7 ? 0.012 : 0; return [cos(a) * r, y - 0.09 * (sin(a) * r / R) ** 2, sin(a) * r + (R - 0.03)]; }, { ring: true })));
+    s.at([0, 0.26, -R + 0.01], [-1.32, 0, 0], () => s.add(smoothly({ hex: 0xb9bfc3, rough: 0.35, coat: 1, dirty: 0.3, wear: 0xffffff }), skin(150, 24, (u, v) => { const a = u * 2 * PI, r = v * (R - 0.035) * (1 + 0.012 * sin(a * 41) * smooth(0.9, 1, v)), y = v > 0.62 && v < 0.7 ? 0.012 : 0; return [cos(a) * r, y - 0.09 * (sin(a) * r / R) ** 2, sin(a) * r + (R - 0.03)]; }, { ring: true })));
   } },
   // Hard biscuits, stacked, with rows of holes.
   crackers: { turn: [0.6, -0.52, 0], draw(s) {
@@ -462,13 +462,13 @@ function steak(s, done) {
   const RAW = [0xb5222a, 0x7c1218, 0xf6dccb], FIT = [0x7a3412, 0x3f1a08, 0xc98a3e], [A, B, F] = (done ? FIT : RAW).map(lin), K = lin(0x1c0c05), BONE = lin(0xf2e6cc);
   const m = { shade(S, x, y, z) {
     const a = Math.atan2(z, x), r = hypot(x, z) / out(a), b = hypot(x - bone[0], z - bone[1]) / bone[2], n = fbm(x * 4, y * 4, z * 4, 3), fine = noise(x * 26, y * 10, z * 26);
-    set(S, A); blend(S, B, clamp(0.45 + n * 1.4 + fine * 0.35)); S.rough = done ? 0.42 : 0.3; S.coat = done ? 0.8 : 0.85;
+    set(S, A); blend(S, B, clamp(0.45 + n * 1.4 + fine * 0.35)); S.rough = done ? 0.42 : 0.3; S.coat = done ? 0.4 : 0.85;
     // White threads in the meat, thick along the edge.
     const v = abs(fbm(x * 3.4 + 4, y * 2, z * 3.4, 3)), w = abs(fbm(x * 7 + 1, 3, z * 7, 2)); if (v < 0.034 || w < 0.022) blend(S, F, done ? 0.4 : 0.8);
     if (r > 0.86 + n * 0.07) { set(S, F); const k = 1 + fine * 0.12 + n * 0.3; S.r *= k; S.g *= k; S.b *= k; }
     if (b < 1) { set(S, b < 0.5 ? lin(done ? 0x6a3820 : 0xb86a50) : BONE); S.coat = 0.3; } else if (b < 1.18) blend(S, F, 0.8);
     if (done && b > 1) { const q = (x * 0.8 + z * 0.6) * 5.2, c = abs((((q % 1) + 1) % 1) - 0.5); const c2 = abs(((((x * 0.6 - z * 0.8) * 5.2) % 1) + 1) % 1 - 0.5); if (y > 0) blend(S, K, max(1 - smooth(0.07, 0.13, c), 1 - smooth(0.07, 0.13, c2)) * 0.94); blend(S, K, clamp(n * 1.3 + 0.1) * 0.8); }
-    S.bump = (p, q, o) => fbm(p * 13, q * 13, o * 13, 3) + 0.4 * noise(p * 40, q * 20, o * 40); S.amp = 0.02;
+    S.bump = (p, q, o) => fbm(p * 13, q * 13, o * 13, 3) + 0.4 * noise(p * 40, q * 20, o * 40); S.amp = done ? 0.012 : 0.02;
     if (S.first) blend(S, lin(0x2a0606), S.dirt * 0.5);
   } };
   s.add(m, skin(240, 90, (u, v) => { const a = -u * 2 * PI, q = v < 0.3 ? v / 0.3 : v > 0.7 ? (1 - v) / 0.3 : 1, e = v < 0.3 || v > 0.7 ? 1 - 0.13 * (1 - sqrt(max(0, 1 - (1 - q) ** 2))) : 1, r = out(a) * (q < 1 ? q ** 0.5 * 0.94 + 0.06 * q : 1) * e, y = v < 0.3 ? -H / 2 : v > 0.7 ? H / 2 : ((v - 0.5) / 0.4) * H, puff = v > 0.7 ? 0.05 * sin(min(1, (1 - r / out(a)) * 3.2) * E) : 0; return [cos(a) * r, y + puff + fbm(cos(a) * r * 3, y * 3, sin(a) * r * 3, 3) * 0.035, sin(a) * r]; }, { ring: true }));
