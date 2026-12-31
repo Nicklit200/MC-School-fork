@@ -89,6 +89,8 @@ export function raise(g, id, level, o = {}) {
     // Flames have a drawing of their own, and burn when he has lit them.
     W.fire = (b, x, y, z) => { rest.push({ b, x, y, z, at: [b.X, b.Y, b.Z] }); };
     wings(W, st);
+    const under = level > 1 || ["house", "kitchen"].includes(id) ? ROOF[id]?.(e, level) : null;
+    if (under && !o.bare) timber(W.batch, id === "store" ? area : WINGS[id], under);
     grounds(W, paint, st, stage);
     if (["mine", "farm", "fence"].includes(id)) o.more?.(W, st);
   }));
@@ -102,22 +104,60 @@ export function raise(g, id, level, o = {}) {
   root.traverse((m) => { if (m.isMesh && m.castShadow) { m.geometry.computeBoundingBox(); const c = m.geometry.boundingBox.getCenter(V()).applyMatrix4(m.matrixWorld); if (hypot(c.x - mx, c.z - mz) > 13) m.castShadow = false; } });
   const roofs = [], solid = [];
   for (const m of root.children) { const name = String(m.userData.square || ""); if (/(roof|cover):/.test(name)) { const own = name.includes("roof:" + id + ":") || name.includes("cover:" + id); if (own) roofs.push(m); } solid.push(m); }
+  // The roofs of the next wings reach over their walls: not into this room.
+  const [x0, z0, x1, z1] = area;
+  if (level > 1 || ["house", "kitchen"].includes(id)) for (const m of root.children) {
+    if (!/(roof|cover):/.test(String(m.userData.square || "")) || roofs.includes(m)) continue;
+    const p = m.geometry.attributes.position, a = p.array;
+    for (let i = 0; i < a.length; i += 3) { const x = a[i], z = a[i + 2]; if (x <= x0 || x >= x1 || z <= z0 || z >= z1) continue; const d = [x - x0, x1 - x, z - z0, z1 - z], n = d.indexOf(min(...d)); if (d[n] > 1.1) continue; if (n < 2) a[i] = n ? x1 + 0.2 : x0 - 0.2; else a[i + 2] = n > 2 ? z1 + 0.2 : z0 - 0.2; }
+  }
   void solid; void drawPart; void PORT;
   return { root, W, items, lamps, holes, area, st, stage, roofs, fires: rest, draw: kinds };
 
   // Whatever is a thing of its own from now on.
   function thing(W, name, x, z, turn, q) {
     const def = W.kinds?.[name], b = new Batch(), at = place(W, name, x, z, turn, q), fires = [], keep = W.fire;
+    const prims = pieces(b);
     b.on({ name: "thing" }, () => { b.at(0, 0); W.fire = (_, u, y, v) => fires.push([u, y, v]); W.draw(name, b, q); W.fire = keep; });
     const g3 = b.mesh();
     g3.traverse((m) => { if (m.isMesh) m.userData.type ??= "solid"; });
     g3.position.set(at.x, at.y, at.z);
     g3.rotation.y = turn;
-    const box = new T.Box3().setFromObject(g3), it = { name, turn, q, l: W.l, g: g3, home: V(at.x, at.y, at.z), wall: at.wall, box, size: box.getSize(V()), mid: box.getCenter(V()), fires, glow: glimmer(g3) };
+    const box = new T.Box3().setFromObject(g3), it = { name, turn, q, l: W.l, g: g3, home: V(at.x, at.y, at.z), wall: at.wall, box, size: box.getSize(V()), mid: box.getCenter(V()), fires, glow: glimmer(g3), prims };
     void def;
     return it;
   }
 }
+// Remembers which corners belong to which box and which cylinder, so that a thing can come in several steps, see steps() in
+// chores.js. Everything a batch draws goes through these.
+export function pieces(b) {
+  const list = [], solid = () => [...b.squares.values()].at(-1)?.solid;
+  for (const m of ["box", "soft", "lathe", "loft", "face", "geo"]) { const f = b[m]; b[m] = (...a) => { const from = solid()?.i || 0; f.apply(b, a); list.push([from, solid()?.i || 0]); return b; }; }
+  return list;
+}
+// The timber under a roof as he sees it from below: beams from wall to wall, a post in the middle, braces, rafters, and boards
+// where the roof goes on over the next wing. roof: [along which axis the ridge runs, how high it rises, where it begins], ends: which
+// ends are closed here.
+export function timber(b, [x0, z0, x1, z1], { axis = "x", rise, y = 2.6, ends = [], hex = 0x6a4630, step = 2.1, wall = ["plank", 0xa88a68], tie = true }) {
+  const along = axis === "x", L = (along ? x1 - x0 : z1 - z0) / 2, S = (along ? z1 - z0 : x1 - x0) / 2, n = max(1, Math.round((L * 2) / step)), a = Math.atan2(rise, S), long = S / cos(a);
+  b.at((x0 + x1) / 2, (z0 + z1) / 2, along ? 0 : -P / 2);
+  for (let i = 1; i < n && tie; i++) {
+    const x = -L + (i * L * 2) / n;
+    b.box("grain", hex, x, y - 0.16, 0, 0.15, 0.19, S * 2).box("grain", hex, x, y, 0, 0.13, rise - 0.08, 0.13);
+    for (const s of [-1, 1]) b.bar("grain", hex, x, y + 0.02, s * S * 0.55, x, y + rise * 0.52, s * 0.04, 0.09, 0.11);
+  }
+  b.box("grain", hex, 0, y + rise - 0.2, 0, L * 2, 0.16, 0.12);
+  const m = Math.round((L * 2) / 0.78);
+  for (let i = 0; i <= m; i++) for (const s of [-1, 1]) b.frame(0, y + rise, 0, a, s > 0 ? 0 : P, 0, () => b.box("grain", 0x7a5438, s * (-L + 0.06 + (i * (L * 2 - 0.12)) / m), -0.105, long / 2, 0.075, 0.1, long - 0.06));
+  for (const e of ends) { const X = e * (L - 0.21), p = [[X, y - 0.02, -S], [X, y - 0.02, S], [X, y + rise, 0]]; b.face(wall[0], wall[1], e > 0 ? [p[1], p[0], p[2]].reverse() : [...p].reverse(), 2, 1); b.face(wall[0], wall[1], p, 2, 1); b.box("grain", hex, X - e * 0.05, y - 0.08, 0, 0.1, 0.16, S * 2); }
+}
+// The roofs of the wings that have rooms, see wings.js: axis, rise, which end is open to its neighbour.
+const ROOF = {
+  workshop: () => ({ axis: "x", rise: 1.75, ends: [-1, 1], wall: ["plank", 0xb89470] }), kitchen: () => ({ axis: "x", rise: 1.75, ends: [-1, 1], wall: ["plain", 0xe8dcc4] }),
+  smeltery: (e) => ({ axis: "z", rise: 1.9, ends: [-1, 1], hex: 0x4a3a30, wall: ["brick", 0xc8aca0] }), carpentry: (e) => ({ axis: "z", rise: 1.95, ends: [-1, 1], wall: ["plank", 0xd8b488] }),
+  garage: () => ({ axis: "z", rise: 1.35, ends: [-1, 1], wall: ["plain", 0xa8aca8], hex: 0x4a545a, step: 2.6, tie: true }), store: (e, l) => (l === 2 ? { axis: "z", rise: 1.6, ends: [-1, 1], wall: ["plank", 0xc0a07c] } : { axis: "z", rise: l > 3 ? 2.7 : 2.4, y: 2.6 + (l > 3 ? 1.1 : 0.35), step: 2.3 }),
+  house: (e, l) => (l < 3 ? { axis: "x", rise: [2.1, 2.3, 2.65][l], step: 2.3 } : null),
+};
 // How things stand and hang is told in props.js and places.js: on the floor, or on the nearest wall.
 const WALL = new Set(["target", "neon", "flags", "cupboard", "shelf", "mirror", "picture", "hooks", "toolwall", "hanglamp", "ladder2"]);
 function place(W, name, x, z, turn, q) {
@@ -305,12 +345,28 @@ export function daylight(scene, room, o) {
 // Dust needs no seed.
 const rand2 = Math.random;
 
-// Flames that live: three tongues in each other. set(u): how high they burn.
-export function flames(k = 1) {
-  const g = new T.Group();
-  for (let i = 0; i < 3; i++) { const b = new Batch(); b.at(0, 0); for (let j = 0; j < 2; j++) b.lathe("!plain", [0xd8380a, 0xee7412, 0xf8b848][i], [[0.001, 0], [0.12 - i * 0.034, 0.08], [0.1 - i * 0.03, 0.18], [0.04 - i * 0.01, 0.36 - i * 0.08], [0, 0.52 - i * 0.13]], (j - 0.5) * 0.24, 0, j * 0.05 + i * 0.03, 7); g.add(b.mesh()); }
-  g.scale.setScalar(k);
-  g.traverse((m) => { if (m.isMesh) m.castShadow = false; });
-  return { g, set(u, t) { g.visible = u > 0.02; g.children.forEach((m, i) => { m.scale.set(u * (1 + sin(t * 9 + i) * 0.12), u * (1 + sin(t * 13 + i * 2) * 0.22), u); m.rotation.y = sin(t * 3 + i) * 0.3; }); } };
+// Fire that lives: a sheet that always looks at him, and tongues that rise and tear in it. set(u, t): how high it burns.
+const FIRE = {
+  transparent: true, depthWrite: false, fog: false, toneMapped: false, side: T.DoubleSide,
+  vertexShader: "varying vec2 q; void main() { q = uv; vec4 m = modelMatrix[3]; vec3 look = cameraPosition - m.xyz; look.y = 0.; look = normalize(look); vec3 side = vec3(look.z, 0., -look.x); vec3 s = vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), 1.); gl_Position = projectionMatrix * viewMatrix * vec4(m.xyz + side * position.x * s.x + vec3(0., position.y * s.y, 0.), 1.); }",
+  fragmentShader: `uniform float t, u, seed; varying vec2 q;
+    float h(vec2 p) { return fract(sin(dot(p, vec2(12.9, 78.2))) * 43758.5); }
+    float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + vec2(1., 1.)), f.x), f.y); }
+    void main() {
+      vec2 p = vec2(q.x * 2. - 1., q.y / max(.05, u)); if (p.y > 1.) discard;
+      float w = n(vec2(p.x * 2.1 + seed, p.y * 1.7 - t * 2.3)) * .62 + n(vec2(p.x * 4.7 - seed, p.y * 3.6 - t * 4.1)) * .38, x = p.x + (w - .5) * .62 * p.y;
+      float body = 1. - smoothstep(.25, 1., abs(x) / (.98 - p.y * .74)), f = body * smoothstep(1.02, .12, p.y + (w - .5) * .95) * smoothstep(0., .07, p.y);
+      vec3 c = mix(vec3(.72, .1, .01), vec3(1., .36, .04), smoothstep(.06, .4, f)); c = mix(c, vec3(1., .74, .24), smoothstep(.4, .78, f)); c = mix(c, vec3(1., .95, .7), smoothstep(.78, 1., f));
+      float a = smoothstep(.03, .3, f); if (a < .01) discard;
+      gl_FragColor = vec4(c, a);
+      #include <colorspace_fragment>
+    }`,
+};
+export function flames(w = 0.5, h = 0.6) {
+  const m = new T.Mesh(new T.PlaneGeometry(w, h).translate(0, h / 2, 0), new T.ShaderMaterial({ ...FIRE, uniforms: { t: { value: 0 }, u: { value: 0 }, seed: { value: Math.random() * 40 } } }));
+  m.renderOrder = 6;
+  m.userData.own = true;
+  m.visible = false;
+  return { g: m, set(u, t) { m.visible = u > 0.02; m.material.uniforms.t.value = t; m.material.uniforms.u.value = min(1, u); } };
 }
 export { MAT };

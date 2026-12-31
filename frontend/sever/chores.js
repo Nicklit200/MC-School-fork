@@ -10,7 +10,7 @@ import { clamp, carry, draw, ease, facing, out, over, press, pull, span, strike,
 import { flames, glimmer, wallAt } from "./worksite.js";
 
 const P = Math.PI, E = P / 2, { sin, cos, max, min, abs, hypot, exp } = Math, UP = V(0, 1, 0), I = new T.Quaternion(), FRESH = [0xf2cf98, 0xe8bf84, 0xf6daa8, 0xe2b478, 0xeec68c], pick = (a) => a[Math.floor(rand() * a.length)], wob = (v) => (rand() - 0.5) * v;
-const CLAY = [0xc8674a, 0xb85a40, 0xd47a58, 0xa84e38, 0xc26048, 0xcc7050], GOLD = 0xffc65a, IRON = 0x3b444a, STEEL = 0xb9c3c8;
+const CLAY = [0xc4745a, 0xb4644c, 0xd08a6c, 0xa65a46, 0xbc6c54, 0xc87e64], GOLD = 0xffc65a, IRON = 0x3b444a, STEEL = 0xb9c3c8;
 
 // ---------- where it is ----------
 // on: [x, z, turn]: a point of a wall or of the floor and the way it looks. at(right, up, out): from there.
@@ -188,12 +188,209 @@ export const CHORES = {
       },
     };
   },
+  // ---------- brick on brick ----------
+  // The body of a furnace, row upon row: he kneels before it, draws mortar over the last row and sets two bricks into it, the
+  // rest grows while the hours fly. item: the furnace, size: [wide, high, deep] of its body, base: where the first row lies, row:
+  // the one he works at.
+  oven(k, o) {
+    const it = take(k, o.item || "furnace"), [w, h, d] = o.size || [1.35, 1.2, 1.15], z0 = o.back ?? -0.1, base = o.base ?? 0.16, hi = 0.08, L = 0.236, B = 0.222, rows = Math.round((h - base) / hi), row = o.row ?? 3, own = o.own || 2, q = new T.Quaternion().setFromAxisAngle(UP, it.turn), g = new T.Group(), n = V(0, 0, 1).applyQuaternion(q), u = V(1, 0, 0).applyQuaternion(q), W = (x, y, z) => V(x, y, z).applyQuaternion(q).add(it.home), front = z0 + d / 2, spots = [];
+    g.position.copy(it.home); g.quaternion.copy(q); k.scene.add(g);
+    const show = steps(it, OVEN(w, h, d), FLAT(w, h, d)), wide = o.hole ?? 0.3, pit = hearth(wide * 2 - 0.02, base + (row + 1) * hi - 0.004, 0.965, front - 0.004);
+    g.add(pit); pit.visible = false; k.hearth = { g: pit, glow: glimmer(pit) }; k.hearth.glow.set(0);
+    // Every brick: its place and its turn. The way in for the fire stays open.
+    for (let r = 0; r < rows; r++) {
+      const y = base + (r + 0.5) * hi - 0.004, odd = r % 2, nx = Math.round(w / L), nd = Math.round(d / L);
+      const line = (len, m, put, mid = 0) => { const a = len / m; for (let i = odd ? -1 : 0; i < m; i++) { const lo = max(-len / 2, -len / 2 + (i + (odd ? 0.5 : 0)) * a), hi2 = min(len / 2, -len / 2 + (i + 1 + (odd ? 0.5 : 0)) * a); if (hi2 - lo > 0.05) put(mid + (lo + hi2) / 2, hi2 - lo - 0.013); } }, face = (x, l) => spots.push({ r, side: 0, x, y, z: front - 0.045, a: 0, l }), gap = o.hole ?? 0.3;
+      if (r > row && y < 0.98) for (const e of [-1, 1]) line(w / 2 - gap, Math.max(1, Math.round((w / 2 - gap) / L)), face, (e * (w / 2 + gap)) / 2); else line(w, nx, face);
+      for (const e of [-1, 1]) line(d - 0.1, nd, (z, l) => spots.push({ r, side: e, x: e * (w / 2 - 0.045), y, z: z0 + z - 0.05, a: E, l }));
+    }
+    // From the left to the right, row by row, as a mason does it.
+    const order = spots.map((v, i) => i).sort((a, b) => spots[a].r - spots[b].r || spots[a].side - spots[b].side || spots[a].x - spots[b].x), mine = order.filter((i) => spots[i].r === row && spots[i].side === 0 && abs(spots[i].x) < L * own * 0.62).slice(0, own), before2 = new Set(order.filter((i) => spots[i].r < row || (spots[i].r === row && (spots[i].side < 0 || (spots[i].side === 0 && spots[i].x < spots[mine[0]].x - 0.01)))));
+    const doll = apart(311 + o.i, () => new Puppet(spots.map((v) => { const hex = pick(CLAY), l = v.l, wy = wob(0.03); return (b) => b.soft("concrete", hex, 0, -hi / 2 + 0.006, 0, l, hi - 0.013, 0.1, 0.007, 0, wy * 0.2, 0); }))), qs = spots.map((v) => EU(0, v.a, 0));
+    g.add(doll.mesh);
+    // Mortar between them, as high as the wall is.
+    const bed = mesh((b) => { for (const [x, z, a, c] of [[0, front - 0.048, w - 0.012, 0.084], [-w / 2 + 0.048, z0 - 0.02, 0.084, d - 0.06], [w / 2 - 0.048, z0 - 0.02, 0.084, d - 0.06]]) b.box("concrete", 0xd8d0c2, x, 0, z, a, 1, c); }), hole = mesh((b) => b.box("plain", 0x1a1412, 0, 0.42, front - 0.17, w - 0.24, 0.02, 0.2).box("plain", 0x17110f, 0, base, z0, w - 0.2, 0.02, d - 0.2));
+    bed.position.y = base - 0.002; g.add(bed); g.add(hole);
+    // The same around the hole, when it is done.
+    const joint = mesh((b) => { const lo = base + (row + 1) * hi - 0.004, hi2 = 0.965, gap = o.hole ?? 0.3, z = front - 0.048, wj = w / 2 - gap; b.box("concrete", 0xd8d0c2, 0, base, z, w - 0.012, lo - base, 0.084).box("concrete", 0xd8d0c2, 0, hi2, z, w - 0.012, base + rows * hi - hi2 - 0.006, 0.084); for (const s of [-1, 1]) b.box("concrete", 0xd8d0c2, s * (gap + wj / 2 - 0.004), lo, z, wj - 0.006, hi2 - lo, 0.084).box("concrete", 0xd8d0c2, s * (w / 2 - 0.048), base, z0 - 0.02, 0.084, rows * hi - 0.006, d - 0.06); });
+    joint.visible = false; g.add(joint);
+    const level = (r) => { bed.scale.y = max(0.01, r * hi - 0.005); };
+    level(row);
+    spots.forEach((v, i) => { if (before2.has(i)) doll.put(i, V(v.x, v.y, v.z), qs[i]); else doll.hide(i); });
+    const y1 = base + row * hi - 0.004, xs = mine.map((i) => spots[i]), xa = xs[0].x - xs[0].l / 2, xb = xs[xs.length - 1].x + xs[xs.length - 1].l / 2, N = 9, lumps = apart(17 + o.i, () => new Puppet(Array.from({ length: N }, () => { const a = wob(0.4), e = rand(); return (b) => b.ball("concrete", 0xe0d8ca, 0, 0, 0, (xb - xa) / N * 0.86, 0.011 + e * 0.004, 0.042, 9, 5).ball("concrete", 0xe8e0d2, a * 0.03, 0.004, wob(0.03), 0.016, 0.012, 0.022, 7, 4); }))), lx = (i) => xa + ((i + 0.5) * (xb - xa)) / N;
+    for (let i = 0; i < N; i++) lumps.hide(i);
+    g.add(lumps.mesh);
+    // The heap of bricks and the tub with mortar.
+    const heap = apart(29 + o.i, () => mesh((b) => { for (let r = 0; r < 4; r++) for (let i = 0; i < 4; i++) for (const e of [0, 1]) b.soft("concrete", pick(CLAY), (i - 1.5) * 0.115 + wob(0.01), r * 0.07, (e - 0.5) * 0.25 + wob(0.02), 0.1, 0.067, 0.224, 0.007, 0, wob(0.08)); b.frame(0.52, 0, 0.12, 0, 0.3, 0, () => b.lathe("*metal", 0x59646b, [[0.15, 0], [0.19, 0.17], [0.2, 0.18], [0.175, 0.17], [0, 0.13]], 0, 0, 0, 14).cyl("concrete", 0xe0d8ca, 0, 0.13, 0, 0.17, 0.02, 14)); }));
+    heap.position.copy(W(...(o.pile || [1.22, 0, front + 0.42]))).setY(it.home.y); heap.rotation.y = it.turn + 0.3; k.scene.add(heap);
+    const ghost = halo(k, (b) => b.box("plain", 0xffffff, 0, -hi / 2, 0, L, hi, 0.1), g);
+    return {
+      weight: own + 0.6, view: () => ({ p: W(-0.05, 1.12, front + 0.72), at: W(0.02, y1 - 0.02, front - 0.06), n }),
+      *own() {
+        const bedAt = (i) => W(lx(i), y1 + 0.004, front - 0.045), h = k.right;
+        let side = 0;
+        // Mortar first.
+        k.line(o.first || "Нанесите раствор");
+        yield* draw(k, { spots: Array.from({ length: N }, (_, i) => bedAt(i)), n: UP, line: true, reach: 0.05, rest: W(xa - 0.06, y1 + 0.05, front), sound: "hand-trowel", every: 0.13,
+          touch: (i) => { lumps.put(i, V(lx(i), y1 + 0.008, front - 0.048)); k.puff(bedAt(i), UP, 1, 0.25, [0.9, 0.88, 0.82]); },
+          move: (p, v, down, fast) => { side += ((down ? 0.35 : 0) - side) * 0.2; void fast; const a = V().copy(u).multiplyScalar(-1).addScaledVector(n, -0.55 + side * 0.4), at = V().copy(p).addScaledVector(a.clone().normalize(), -0.2).addScaledVector(UP, 0.056 + (down ? 0 : 0.03)); k.wield(h, "trowel", at, a, V(0, -1, 0).addScaledVector(n, 0.3)); h.stiff = 24; } });
+        k.puff(bedAt(4), UP, 3, 0.5, [0.9, 0.88, 0.82]);
+        k.share(0.6 / (own + 0.6));
+        k.line(o.say2 || "Уложите кирпич");
+        for (const [j, i] of mine.entries()) {
+          const v = spots[i], from = W(v.x + 0.1, y1 + 0.2, front + 0.26), to = W(v.x, v.y, v.z);
+          ghost.position.set(v.x, v.y, v.z);
+          yield* carry(k, { from: { p: from, q: q.clone().multiply(EU(0.2, 0.35, 0)) }, to: { p: to, q }, n: UP, lift: 0.05, ghost, near: 0.12, high: 0.03, weight: 0.45, sound: "hand-brick", above: 20,
+            put: (p, r) => doll.put(i, V().copy(p).sub(it.home).applyQuaternion(q.clone().invert()), q.clone().invert().multiply(r)),
+            hold: (p, r) => { const l = k.left; k.busy(l); l.stiff = 26; l.aim(V().copy(p).addScaledVector(UP, 0.052).addScaledVector(n, 0.012), Hand.turn(V().copy(n).negate().addScaledVector(u, 0.5).applyQuaternion(EU(0, 0, 0)), V(0, 1, 0).addScaledVector(n, 0.25)), "claw"); void r; const at = V().copy(p).addScaledVector(u, 0.26).addScaledVector(n, 0.06).addScaledVector(UP, 0.07); k.wield(k.right, "trowel", at, V().copy(u).multiplyScalar(-0.5).addScaledVector(UP, 0.8), V().copy(n).negate()); },
+            seat: () => { for (let e = 0; e < N; e++) if (abs(lx(e) - v.x) < v.l * 0.62) lumps.put(e, V(lx(e), y1 - 0.004, front - 0.03), I, V(1, 0.6, 1.24)); } });
+          // Two knocks with the handle, and it sits.
+          for (let e = 0; e < 2; e++) {
+            const top = V().copy(to).addScaledVector(UP, hi / 2 + 0.002).addScaledVector(u, (e - 0.5) * 0.09), knock = (s2) => k.wield(k.right, "trowel", V().copy(top).addScaledVector(UP, 0.075 + 0.07 * s2).addScaledVector(n, 0.012), V(0, 1, 0).addScaledVector(n, 0.2 + s2 * 0.5), V().copy(n).negate());
+            k.right.stiff = 34;
+            yield* over(0.09, (t) => knock(out(t)));
+            yield* over(0.055, (t) => knock(1 - t * t));
+            k.play("hand-tap", 0.9); k.jolt(0.2, UP); k.buzz(6);
+            doll.put(i, V(v.x, v.y - 0.0015 * e, v.z), I);
+          }
+          k.right.stiff = 14;
+          k.share((0.6 + j + 1) / (own + 0.6));
+        }
+      },
+      *rest() {
+        const left = order.filter((i) => !before2.has(i) && !mine.includes(i)), list = left.map((i) => { const v = spots[i], from = V(0.9 + wob(0.2), 0.2, front + 0.5), go = fly(doll, i, from, V(v.x, v.y, v.z), EU(0.4, 1, 0.3), qs[i], 0.4); return { at: W(v.x, v.y, v.z), go: (t) => { go(t); if (t > 0.5) level(max(row, v.r + (v.side > 0 ? 1 : 0.4))); } }; });
+        list.stone = true;
+        level(row + 0.5);
+        yield* k.lapse(list, { sec: o.sec || 3.8, view: { p: W(-0.16, 1.62, front + 1.02), at: W(0, 0.86, front - 0.05) }, tool: "trowel", front: n, also: k.spare() });
+        level(rows);
+        bed.visible = hole.visible = false; pit.visible = joint.visible = true;
+        lumps.mesh.visible = false;
+        it.g.visible = true;
+        show(0);
+      },
+      last() { heap.visible = false; },
+      show,
+    };
+  },
+  // A part of a thing that stands there already: a hood, a door, a pipe. what: how it is drawn, see BITS, at: its place on the
+  // thing, step: which step of the thing it becomes, bolts: he turns so many of them, at these places.
+  part(k, o) {
+    const it = take(k, o.item, o.n, true), q = new T.Quaternion().setFromAxisAngle(UP, it.turn), [bit, half, hold, shift = 0] = BITS[o.what], W = (x, y, z) => V(x, y, z).applyQuaternion(q).add(it.home), n = V(0, 0, 1).applyQuaternion(q), g = mesh(bit), to = W(...o.at), r1 = q.clone().multiply(EU(0, o.at[3] || 0, 0)), ghost = halo(k, bit), up = o.on === "top";
+    k.scene.add(g); g.visible = false;
+    ghost.position.copy(to); ghost.quaternion.copy(r1);
+    const [fx, fy, fz] = o.from || [0.15, -0.35, 0.5];
+    return {
+      weight: 1 + (o.bolts?.length || 0) * 0.6, view: () => ({ p: W(o.at[0] * 0.5 + (o.side || 0), 1.62, o.at[2] + (o.far ?? 1.05)), at: W(o.at[0] * 0.8, o.look ?? o.at[1], o.at[2]), n }),
+      *own() {
+        g.visible = true;
+        yield* carry(k, { from: { p: W(o.at[0] + fx, o.at[1] + fy, o.at[2] + fz), q: r1.clone().multiply(EU(-0.15, 0.2, 0.05)) }, to: { p: to, q: r1 }, n, hop: up ? UP : null, grip: V(shift, o.mid ?? 0, 0).applyQuaternion(r1), lift: 0.1, ghost, near: 0.2, stiff: 0.6, high: up ? 0.12 : 0.05, weight: 0.8, sound: o.sound || "hand-sheet",
+          put: (p, r) => { g.position.copy(p); g.quaternion.copy(r); }, hold: (p, r) => { const c = V(shift, o.mid2 ?? o.mid ?? 0, 0).applyQuaternion(r).add(p); if (hold === "under") under(k, c, r, half, n, o.low || 0); else beside(k, c, r, half, n, o.lift2 || 0, 0.02, hold || "claw"); }, seat: (p) => { k.puff(p, n, 5, 0.9); if (o.seat) it.show?.(o.seat); } });
+        k.rest(9);
+        for (const [j, b] of (o.bolts || []).entries()) {
+          const at = W(...b), c = mesh((v) => v.cyl("*metal", 0xd8dee1, 0, -0.006, 0, 0.017, 0.012, 6, 0.017, E).cyl("*metal", 0x8c979c, 0, -0.012, 0, 0.0085, 0.024, 9, 0.0085, E)), turn = V();
+          c.position.copy(at); c.quaternion.copy(q); k.scene.add(c);
+          k.line(o.tight || "Затяните болт");
+          k.stand(V().copy(at).addScaledVector(n, 0.62).addScaledVector(UP, 0.28).addScaledVector(V(1, 0, 0).applyQuaternion(q), -0.1), V().copy(at).addScaledVector(UP, -0.02));
+          yield* turning(k, { at, rounds: 1.05, r: 50, sound: "hand-notch", step(u) {
+            // The wrench goes a third of a turn, is put on again, and goes on.
+            const a = u * 1.05 * 2 * P, w = (a % 1.3) / 1.3, an = 0.75 - w * 1.3;
+            c.quaternion.copy(q).multiply(EU(0, 0, -a)); c.position.copy(at).addScaledVector(n, 0.016 * (1 - u));
+            turn.set(sin(an), cos(an), 0).applyQuaternion(q);
+            k.wield(k.right, "wrench", V().copy(c.position).addScaledVector(turn, -0.185).addScaledVector(n, 0.004), turn, V(cos(an), -sin(an), 0).applyQuaternion(q)); k.right.stiff = 26;
+            steady(k, V().copy(at).addScaledVector(V(-1, 0, 0).applyQuaternion(q), 0.2).addScaledVector(UP, 0.02), n);
+          } });
+          k.burst(at, n, 4);
+          k.share((1 + (j + 1) * 0.6) / (1 + o.bolts.length * 0.6));
+          k.rest(9);
+        }
+        // A door swings on its hinge, to see whether it does.
+        if (o.swing) { k.play("hand-squeak"); k.stand(W(o.at[0] * 0.4, 1.5, o.at[2] + 1.15), W(o.at[0] * 0.3, o.look ?? o.at[1], o.at[2])); yield* over(0.95, (u) => { g.quaternion.copy(q).multiply(EU(0, (o.at[3] || 0) + o.swing * (1 - (1 - u) ** 3 * cos(u * 4)), 0)); }); }
+        yield* wait(0.15);
+      },
+      end() { g.visible = false; it.g.visible = true; it.show?.(o.step || 0); },
+    };
+  },
+  // The first fire: a match is struck, and what lies in there begins to glow. at: where the fire is on the thing.
+  kindle(k, o) {
+    const it = take(k, o.item, o.n, true), q = new T.Quaternion().setFromAxisAngle(UP, it.turn), W = (x, y, z) => V(x, y, z).applyQuaternion(q).add(it.home), n = V(0, 0, 1).applyQuaternion(q), u = V(1, 0, 0).applyQuaternion(q), at = W(...o.at), f = [[0, 0, 1], [-0.12, -0.08, 0.8], [0.13, -0.06, 0.86]].map(([x, z, v]) => { const q2 = flames(0.44 * (o.big || 1) * v, 0.5 * (o.big || 1) * v); q2.g.position.set(x, 0, z); return q2; }), all = new T.Group(), light = { p: V().copy(at).addScaledVector(n, 0.62).addScaledVector(UP, 0.12), hex: 0xff8434, power: o.power || 15, far: o.far2 || 7, u: 0 }, tip = flames(0.05, 0.085), glows = [it.glow, k.hearth?.glow].filter(Boolean);
+    f.forEach((q2) => all.add(q2.g));
+    let burn = 0, want = 0, lit = 0, blow = 0;
+    glows.forEach((v) => v.set(0));
+    all.position.copy(at).addScaledVector(UP, -0.02); all.quaternion.copy(q); k.scene.add(all, tip.g);
+    f.forEach((v) => v.set(0, 0)); tip.set(0, 0);
+    (k.glows ??= []).push(light);
+    (k.alive ??= []).push((t, dt) => {
+      burn += (want - burn) * (1 - exp(-dt * 1.7)); blow *= exp(-dt * 2.2);
+      const live = burn * (0.86 + 0.09 * sin(t * 11) + 0.07 * sin(t * 17.3)) + blow * 0.5;
+      glows.forEach((v) => v.set(min(1, burn * (0.8 + 0.12 * sin(t * 5.3)) + blow * 0.3))); light.u = live; f.forEach((v, i) => v.set(burn * (0.72 + 0.1 * sin(t * 3.1 + i * 2) + blow * 0.5), t + i * 1.7)); tip.set(lit * 0.9, t);
+      if (burn > 0.2 && Math.random() < dt * (3 + blow * 40)) k.ember(V().copy(at).addScaledVector(n, 0.1), 0.8 + blow);
+      if (burn > 0.3 && Math.random() < dt * 1.6) k.play("hand-crackle", 0.5);
+    });
+    k.fire = { set: (v) => { want = v; }, blow: (v) => { blow = max(blow, v); }, now: (v) => { want = burn = v; } };
+    return {
+      weight: 1, view: () => ({ p: W(o.at[0] - 0.12, o.eye ?? 1.2, o.at[2] + 0.95), at: W(o.at[0], o.at[1] + 0.02, o.at[2]), n }),
+      *own() {
+        const h = k.right, a = W(o.at[0] - 0.02, o.at[1] + 0.16, o.at[2] + 0.42), box = mesh((b) => b.box("grain", 0xc89a58, 0, -0.02, 0, 0.11, 0.04, 0.016).box("plain", 0x5a3226, 0, 0.0195, 0, 0.108, 0.002, 0.015).box("plain", 0xb8342a, 0, -0.014, 0.0085, 0.07, 0.026, 0.001)), pose = (p, tilt = 0) => { k.wield(h, "match", p, V().copy(u).multiplyScalar(-0.85).addScaledVector(UP, 0.35 + tilt), V().copy(n).negate(), "pinch", 0.05, 0.05); h.stiff = 26; };
+        box.position.copy(a).addScaledVector(UP, -0.026); box.quaternion.copy(q).multiply(EU(0.5, 0, 0)); k.scene.add(box);
+        k.busy(k.left); k.left.stiff = 12;
+        k.left.aim(V().copy(a).addScaledVector(u, -0.07).addScaledVector(UP, -0.04).addScaledVector(n, 0.02), Hand.turn(V().copy(u).addScaledVector(n, -0.6).addScaledVector(UP, 0.3), V(0, -0.5, 0).addScaledVector(n, 0.9)), "pinch");
+        const line2 = Array.from({ length: 5 }, (_, i) => V().copy(a).addScaledVector(u, -0.055 + i * 0.03));
+        if (!o.quiet) yield* draw(k, { spots: line2, n: V().copy(n).addScaledVector(UP, 0.6).normalize(), reach: 0.035, enough: 0.9, rest: V().copy(line2[0]).addScaledVector(UP, 0.02), sound: "hand-none", touch: () => { if (Math.random() < 0.5) k.burst(line2[2], UP, 2, "hot", 0.4); }, move: (p) => pose(V().copy(p).addScaledVector(u, 0.045).addScaledVector(UP, 0.012)) });
+        // It burns.
+        k.play("hand-match"); k.buzz(12);
+        const p0 = V().copy(line2[4]).addScaledVector(u, 0.05), p1 = V().copy(at).addScaledVector(n, 0.12).addScaledVector(UP, 0.03), p = V();
+        k.burst(p0, UP, 10, "hot", 0.7);
+        lit = 1;
+        const head = () => tip.g.position.copy(k.tool("match").position).add(V(0, 0.045, 0).applyQuaternion(k.tool("match").quaternion)).add(V(0, -0.012, 0));
+        yield* over(0.5, () => { pose(p0, 0.2); head(); });
+        box.visible = false; k.rest(9); k.busy(h);
+        yield* over(0.75, (t) => { p.lerpVectors(p0, p1, ease(t)); p.y += 0.05 * sin(t * P); pose(p, 0.1); head(); });
+        k.play("hand-fire");
+        want = o.half ? 0.55 : 1; lit = 0;
+        for (let i = 0; i < 14; i++) k.ember(at, 1);
+        k.jolt(0.2, n);
+        k.rest(6);
+        yield* over(0.9, (t) => k.stand(W(o.at[0] - 0.1, (o.eye ?? 1.2) + 0.1 * t, o.at[2] + 0.95 + 0.25 * ease(t)), at));
+      },
+      last() { want = 1; },
+    };
+  },
+  // Bellows: he presses them down, they breathe in by themselves, and the fire answers. at: the middle of the upper board on the
+  // thing, high: how far it goes.
+  bellows(k, o) {
+    const it = take(k, o.item, o.n, true), q = new T.Quaternion().setFromAxisAngle(UP, it.turn), W = (x, y, z) => V(x, y, z).applyQuaternion(q).add(it.home), n = V(0, 0, 1).applyQuaternion(q), u = V(1, 0, 0).applyQuaternion(q), [x, y, z] = o.at, times = o.times || 3, high = o.high || 0.17;
+    const top = mesh((b) => b.box("wood", 0xe0bc88, 0, 0, 0, 0.46, 0.05, 0.62).rod("grain", 0x9a6a42, 0, 0.06, 0.2, 0, 0.06, 0.38, 0.016, 8).box("*metal", IRON, 0, 0.045, 0.2, 0.05, 0.03, 0.05)), bag = mesh((b) => { for (let i = 0; i < 4; i++) b.soft("fabric", i % 2 ? 0x8a5236 : 0x6e3e2a, 0, i * 0.25, 0, 0.4 - (i % 2) * 0.03, 0.27, 0.52 - (i % 2) * 0.03, 0.03); });
+    top.quaternion.copy(q); bag.quaternion.copy(q); bag.position.copy(W(x, y - high - 0.05, z)); top.position.copy(W(x, y, z)); k.scene.add(top, bag); top.visible = bag.visible = false;
+    let gap = 1;
+    const put = () => { top.position.copy(W(x, y - high * (1 - gap), z)); bag.scale.y = max(0.12, (high * gap + 0.05)); };
+    return {
+      weight: 1, view: () => ({ p: W(x * 0.86, 1.36, z + 0.94), at: W(x * 0.9, y - 0.02, z + 0.02), n }),
+      *own() {
+        top.visible = bag.visible = true;
+        put();
+        let last = 0;
+        yield* pull(k, { at: W(x, y + 0.03, z + 0.1), pulls: times, long: 82, notch: 1, sound: "hand-none", grab: "hand-none",
+          step(v, dt, down, hand) { const goal = down ? 1 - hand : 1; gap += (goal - gap) * (1 - exp(-dt * (down ? 22 : 7))); put(); if (down && hand > 0.5 && last <= 0.5) { k.play("hand-bellows"); k.fire?.blow(1); k.fire?.set(0.6 + 0.4 * v); k.jolt(0.35, UP); k.buzz(10); } last = down ? hand : 0;
+            for (const h of [k.right, k.left]) { k.busy(h); h.stiff = 24; h.aim(V().copy(top.position).addScaledVector(u, h.side * 0.1).addScaledVector(n, 0.12).addScaledVector(UP, 0.05), Hand.turn(V().copy(n).negate().addScaledVector(u, h.side * -0.3).addScaledVector(UP, -0.1), UP), "flat"); } } });
+        k.fire?.set(1); k.fire?.blow(1);
+        k.play("hand-fire", 0.9);
+        yield* over(0.6, (t) => { gap = clamp(gap + 0.04); put(); void t; });
+        gap = 1; put();
+        k.rest(7);
+        yield* wait(0.5);
+      },
+      end() { top.visible = bag.visible = false; },
+    };
+  },
   // A board with hooks, and what hangs on it: own: so many by his own hand.
   hooks(k, o) {
     const s = spot(k, o.on, 0.002 + wallAt(k.site.W, ...o.on)), g = s.group(), list = o.list || ["pistol", "rifle", "shotgun", "crossbow"], own = o.own || 2, w = o.w || 0.42 * list.length + 0.2, y = o.y ?? 1.5, step = (w - 0.24) / max(1, list.length - 1), x = (i) => -w / 2 + 0.12 + i * step;
     g.add(mesh((b) => { b.box("grain", 0x8a5a38, 0, y, 0.014, w, 0.12, 0.028).box("grain", 0x6a4630, 0, y - 0.012, 0.012, w + 0.03, 0.012, 0.03).box("grain", 0x6a4630, 0, y + 0.12, 0.012, w + 0.03, 0.012, 0.03); list.forEach((_, i) => b.rod("*metal", 0xd0a040, x(i), y + 0.06, 0.02, x(i), y + 0.056, 0.075, 0.0055, 7).rod("*metal", 0xd0a040, x(i), y + 0.056, 0.075, x(i), y + 0.084, 0.085, 0.0055, 7)); }));
-    const guns = list.map((name) => { const m = item(name).mesh(), box = new T.Box3().setFromObject(m), c = box.getCenter(V()), size = box.getSize(V()), wrap = new T.Group(), a = new T.Group(); m.position.sub(c); a.add(m); const long = max(size.x, size.y, size.z); a.scale.setScalar((o.long?.[name] ?? min(0.62, { pistol: 0.24, smg: 0.44, zipgun: 0.24 }[name] || 0.6)) / long); wrap.add(a); wrap.userData.half = (size.y / long) * (o.long?.[name] ?? 0.6) / 2; wrap.visible = false; g.add(wrap); return wrap; });
-    const hung = (i) => { const h = new T.Box3().setFromObject(guns[i].children[0]); void h; return V(x(i), y - (o.drop ?? 0.2), 0.06); };
+    const guns = list.map((name) => { const m = item(name).mesh(), first = new T.Box3().setFromObject(m).getSize(V());
+      // Its broad side looks to him.
+      if (first.x < first.z) m.rotation.y = E;
+      const box = new T.Box3().setFromObject(m), c = box.getCenter(V()), size = box.getSize(V()), wrap = new T.Group(), a = new T.Group(); m.position.sub(c); a.add(m); const long = max(size.x, size.y, size.z); a.scale.setScalar((o.long?.[name] ?? min(0.62, { pistol: 0.24, smg: 0.44, zipgun: 0.24 }[name] || 0.6)) / long); wrap.add(a); wrap.userData.half = (size.y * a.scale.y) / 2; wrap.visible = false; g.add(wrap); return wrap; });
+    const hung = (i) => V(x(i), y + 0.05 - guns[i].userData.half, 0.06);
     const ghosts = guns.map((q, i) => { const c = q.clone(true); c.traverse((m) => { if (m.isMesh) { m.material = null; m.geometry = m.geometry.clone(); } }); halo(k, (b) => b.box("plain", 0, 0, 0, 0, 0.001, 0.001, 0.001), c); c.traverse((m) => { if (m.isMesh) { m.material = k.gold; m.castShadow = false; m.renderOrder = 6; } }); c.position.copy(hung(i)); c.visible = false; g.add(c); return c; });
     return {
       weight: own * 0.9, view: () => before(s, 0.92, y - 0.12, x(0) * 0.35),
@@ -217,20 +414,52 @@ export const CHORES = {
   },
 };
 
-// Takes away what of a thing hangs on the wall behind it, and gives it back later: everything higher than y and further back than z.
-function behind(it, y, z) {
-  const back = [];
-  it.g.traverse((m) => {
-    if (!m.isMesh) return;
-    const p = m.geometry.attributes.position, i = m.geometry.index, a = i.array, keep = [], late = [];
-    for (let t = 0; t < i.count; t += 3) { const on = [a[t], a[t + 1], a[t + 2]].every((v) => p.getY(v) > y && p.getZ(v) < z); (on ? late : keep).push(a[t], a[t + 1], a[t + 2]); }
-    if (!late.length) return;
-    a.set(keep); a.set(late, keep.length); i.needsUpdate = true;
-    m.geometry.setDrawRange(0, keep.length);
-    back.push(() => m.geometry.setDrawRange(0, Infinity));
+// What of a furnace comes when: the hood and the pipe, the open door, what stands around it. Its body is built of bricks here, and
+// the fire has a real hearth, so the flat ones are not needed.
+const OVEN = (w, h, d) => [(x, y, z) => y > h + 0.08 && z < d / 2 - 0.2, (x, y, z) => z > d / 2 - 0.13 && abs(x) < w * 0.85 && y > 0.17, (x) => abs(x) > w / 2 + 0.11];
+const FLAT = (w, h, d) => (x, y, z, q) => (q.x > w * 0.9 && q.y > h * 0.8) || (z > d / 2 - 0.13 && y > 0.17 && y < 1.05 && abs(x) < w * 0.2 && q.x > 0.2) || (y < 0.3 && q.y < 0.12 && z > d / 2 && q.x < 0.2);
+// The hole for the fire: dark brick around it, an iron frame, a bed of coal. Everything that glows in it is lit by kindle().
+function hearth(w, y0, y1, front, deep = 0.55) {
+  return mesh((b) => {
+    const h = y1 - y0, dark = 0x7a5444, z = front - deep / 2;
+    b.box("brick", dark, -w / 2 - 0.03, y0, z, 0.06, h, deep).box("brick", dark, w / 2 + 0.03, y0, z, 0.06, h, deep).box("brick", 0x5a3a2e, 0, y0 - 0.05, front - deep, w + 0.1, h + 0.1, 0.05).box("brick", dark, 0, y1, z, w + 0.1, 0.05, deep).box("brick", 0x4a322a, 0, y0 - 0.05, z, w + 0.1, 0.05, deep);
+    for (const s of [-1, 1]) b.soft("*metal", IRON, s * (w / 2 + 0.028), y0 - 0.05, front + 0.012, 0.058, h + 0.1, 0.05, 0.008);
+    b.soft("*metal", IRON, 0, y1 - 0.012, front + 0.012, w + 0.16, 0.06, 0.056, 0.008).soft("*metal", IRON, 0, y0 - 0.05, front + 0.02, w + 0.16, 0.05, 0.08, 0.008);
+    apart(501, () => { for (let i = 0; i < 46; i++) { const a = wob(w * 0.86), c = front - 0.1 - rand() * (deep - 0.2), hot = i % 3 === 0, r = 0.032 + rand() * 0.028; b.ball(hot ? "!plain" : "plain", hot ? pick([0xff6a1c, 0xe0480c, 0xffa040]) : pick([0x2a2422, 0x1c1816, 0x3a302c]), a, y0 + 0.015 + rand() * 0.06 + (hot ? 0.012 : 0), c, r, r * 0.72, r, 6, 4); } });
   });
-  return () => back.forEach((f) => f());
 }
+// Parts that are carried by hand: how they are drawn, how far apart his hands are, how they hold.
+const BITS = {
+  hood: [(b) => b.lathe("*metal", 0xb8703c, [[0.702, 0], [0.27, 0.5], [0.216, 0.52], [0, 0.52]], 0, 0, 0, 4, 0, P / 4), 0.44, "claw"],
+  pipe: [(b) => b.cyl("*metal", 0x59646b, 0, 0, 0, 0.172, 0.9, 14).ring("*metal", 0x8c979c, 0, 0.88, 0, 0.176, 0.012, 0, 0, 0, 14, 5), 0.19, "claw"],
+  // Its hinge is where it is drawn around.
+  ovendoor: [(b) => b.box("*metal", 0x59646b, -0.28, 0, 0, 0.56, 0.66, 0.05).box("*metal", 0x6d797f, -0.28, 0.06, 0.027, 0.44, 0.54, 0.012).box("*metal", 0xe0ac3c, -0.5, 0.32, 0.04, 0.04, 0.12, 0.05).box("*metal", IRON, -0.06, 0.1, 0.03, 0.16, 0.05, 0.02).box("*metal", IRON, -0.06, 0.5, 0.03, 0.16, 0.05, 0.02), 0.26, "edge", -0.28],
+};
+// A thing in several steps: tests say for the middle of every box of it to which step it belongs, the first one that fits. What
+// fits nowhere is there from the beginning. Returns show(n): so many steps of it are seen.
+// never: what of it is not drawn at all, because something finer stands in its place here.
+export function steps(it, tests, never) {
+  const m = it.g.children.find((q) => q.isMesh && (q.userData.type === "solid" || q.userData.type === "tall")), p = m.geometry.attributes.position, i = m.geometry.index, a = i.array.slice(), sets = Array.from({ length: tests.length + 1 }, () => []);
+  for (const [from, to] of it.prims) {
+    if (to <= from) continue;
+    const lo = V(9, 9, 9), hi = V(-9, -9, -9);
+    for (let t = from; t < to; t++) { v3.fromBufferAttribute(p, a[t]); lo.min(v3); hi.max(v3); }
+    const size = V().copy(hi).sub(lo), c = lo.add(hi).multiplyScalar(0.5);
+    if (never?.(c.x, c.y, c.z, size)) continue;
+    const set = sets[1 + tests.findIndex((f) => f(c.x, c.y, c.z))];
+    for (let t = from; t < to; t++) set.push(a[t]);
+  }
+  let n = 0;
+  const ends = sets.map((q) => { i.array.set(q, n); return (n += q.length); });
+  i.needsUpdate = true;
+  // What is no box, a picture or glass, comes with the last step.
+  const others = it.g.children.filter((q) => q !== m), show = (it.show = (k2) => { it.steps = max(it.steps || 0, k2); m.geometry.setDrawRange(0, ends[it.steps]); for (const q of others) q.visible = it.steps >= tests.length; });
+  show(0);
+  return show;
+}
+const v3 = V();
+// Takes away what of a thing hangs on the wall behind it, and gives it back later: everything higher than y and further back than z.
+const behind = (it, y, z) => { const show = steps(it, [(a, b, c) => b > y && c < z]); return () => show(1); };
 // Takes one of the things of the room for this chore. there: it stands there by then, another chore has brought it.
 function take(k, name, n = 0, there) {
   const list = k.site.items.filter((q) => q.name === name), it = list[n];

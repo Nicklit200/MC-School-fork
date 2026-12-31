@@ -1,8 +1,8 @@
 // Whoever cannot wait until his house has grown goes and helps: he builds the room with his own hands, seen through his eyes.
 // A couple of boards by himself, then the hours fly and the rest is done, then a couple of bricks, then the furniture, and at
-// the end something is hung on the wall and the lamps go on. There is one door to it: open(id, level, { done, left }). done(share)
-// is called when he is through or has gone, share: how much of it he has done himself, from 0 to 1. left() is called when the
-// picture of the game may be drawn again.
+// the end something is hung on the wall and the lamps go on. There is one door to it: open(id, level, { from, done }). from: so
+// much of it he has done another time, there he goes on. done(share) is called when he is through or has gone, share: how much of
+// it he has done himself by now, from 0 to 1.
 // The room: worksite.js, his hands: palms.js, his tools: handtools.js, what a thumb can do: deeds.js, what is done in a room:
 // chores.js, which room gets what: scripts.js, how it sounds: handsound.js.
 import * as T from "three";
@@ -11,7 +11,7 @@ import { glyph } from "./icons.js";
 import { daylight, glimmer, motes, raise } from "./worksite.js";
 import { Hand, Puppet, V, around } from "./palms.js";
 import { tool } from "./handtools.js";
-import { clamp, ease, over, span, wait } from "./deeds.js";
+import { clamp, ease, over, past, span, wait } from "./deeds.js";
 import { CHORES } from "./chores.js";
 import { SCRIPTS } from "./scripts.js";
 import "./handsound.js";
@@ -22,7 +22,8 @@ const UP = V(0, 1, 0);
 const seen = new Set();
 const FINGER = '<svg viewBox="0 0 48 60"><path d="M17 33V9.5a4.6 4.6 0 0 1 9.2 0V25l12.4 3.2c3.4.9 5.4 3.4 5 6.9l-1.4 11.4c-.8 6.4-5.4 10.4-11.8 10.4h-4.6c-4.6 0-7.8-1.6-10.6-5.2L5.4 39.4c-1.7-2.3-1.2-5.2 1-6.7 2-1.4 4.5-1 6.3.9z"/></svg>';
 
-// g: what the game lends: { R, scene, s, play, resize, rest, resume, mild, threat, world, sleeve }.
+// g: what the game lends: { R, scene, s, play }, and if it has them: resize, rest, resume, mild (a weak device), threat (somebody is
+// at the gate), world, flow(dt) (what goes on meanwhile). left is told as well and not needed here.
 export function createHandiwork(g) {
   const { s } = g;
   let on = null;
@@ -34,7 +35,7 @@ export function createHandiwork(g) {
     return true;
   }
 
-  function work(id, level, script, { done, left }) {
+  function work(id, level, script, { done, from: begun = 0 }) {
     const start = performance.now(), { R } = g, scene = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 2, 0.05, 130), junk = [], tools = new Map();
     // What all drawings share is put back as it was when he goes.
     const lent = { rise: U.rise.value.clone(), lift: U.lift.value, mark: U.mark.value.clone(), lure: U.lure.value, air: U.air.value.clone(), focus: U.focus.value.map((v) => v.clone()), wind: U.wind.value };
@@ -49,7 +50,7 @@ export function createHandiwork(g) {
     let many = 0;
     g.scene?.traverseVisible((l) => { if (l.isPointLight) many++; });
     const bulbs = Array.from({ length: max(4, many) }, () => { const l = new T.PointLight(0xffc27a, 0, 8, 1.7); l.position.set(0, -20, 0); scene.add(l); return l; });
-    let clock = 0, share = 0, from = 0, to = 0, phase = "work", quit = false, W = 0, H = 0, halt = 0, shut = 0, over2 = false, fade = 1, goal = 0, told = 0, size = "";
+    let clock = 0, share = clamp(+begun || 0), from = 0, to = 0, phase = "work", quit = false, W = 0, H = 0, halt = 0, shut = 0, over2 = false, fade = 1, goal = 0, told = 0, size = "";
 
     // ---------- above the picture ----------
     const el = document.createElement("div");
@@ -124,6 +125,7 @@ export function createHandiwork(g) {
 
     // Goes there on his own feet: steps are heard, the picture sways.
     function* walk(p, at, sec = 1.5, via) {
+      if (past.on) return void k.stand(p, at);
       const a = eye.p.clone(), b = eye.at.clone(), far = a.distanceTo(p) + (via ? 0.8 : 0), long = max(0.5, min(3.2, sec * (0.35 + far * 0.36))), mid = via ? V(...via) : null, dir = V();
       let n = 0;
       eye.soft = 30;
@@ -163,9 +165,12 @@ export function createHandiwork(g) {
     // The bulbs in the drawing are dark until he switches them on.
     const dark = site.lamps.map((l) => { const q = glimmer(site.root, [l.x, l.y + 0.1, l.z, 0.34]); q.set(0); return q; });
     let slots = [];
+    // What the sun throws back from the floor into the room.
+    const [ax, az, bx, bz] = site.area, sunny = { p: V((ax + bx) / 2, 1, (az + bz) / 2), hex: 0xffb070, power: 3.4, far: 9, u: 1 };
     function lamps(dt) {
+      sunny.u = max(0, 1 - max(0, hour - 0.6) / 0.35); sunny.p.set(eye.pp.x + front.x * 0.35, eye.pp.y - 0.75, eye.pp.z + front.z * 0.35);
       // The nearest of them get real light.
-      const list = [...lit].map(([i, o]) => { o.t += dt; const l = site.lamps[i], u = min(1, o.t / 0.5), f = u < 1 ? u * (0.55 + 0.45 * sin(o.t * 46)) : 1 - (l.flicker || 0) * (0.3 + 0.3 * sin(clock * 11) * sin(clock * 7.3)); dark[i]?.set(max(0, f)); return { l, f: f * o.power }; }), extra = k.glows || [];
+      const list = [...lit].map(([i, o]) => { o.t += dt; const l = site.lamps[i], u = min(1, o.t / 0.5), f = u < 1 ? u * (0.55 + 0.45 * sin(o.t * 46)) : 1 - (l.flicker || 0) * (0.3 + 0.3 * sin(clock * 11) * sin(clock * 7.3)); dark[i]?.set(max(0, f)); return { l, f: f * o.power }; }), extra = [...(k.glows || []), sunny];
       slots = [...extra.map((q) => ({ x: q.p.x, y: q.p.y, z: q.p.z, hex: q.hex, power: q.power * q.u, far: q.far })), ...list.sort((a, b) => hypot(a.l.x - eye.pp.x, a.l.z - eye.pp.z) - hypot(b.l.x - eye.pp.x, b.l.z - eye.pp.z)).map(({ l, f }) => ({ x: l.x, y: l.y, z: l.z, hex: l.hex, power: l.power * f, far: l.far }))].slice(0, bulbs.length);
       bulbs.forEach((b, i) => { const q = slots[i]; if (!q) { b.intensity = 0; return; } b.position.set(q.x, q.y, q.z); b.color.setHex(q.hex); b.distance = q.far; b.intensity = q.power; });
     }
@@ -180,27 +185,32 @@ export function createHandiwork(g) {
     for (const q of site.items) { q.g.visible = false; scene.add(q.g); }
     k.spare = (last) => { const n = last ? spare.length : Math.ceil(spare.length / turns); return spare.splice(0, n); };
     function* story() {
-      const first = chores[0][0], n = script.rounds.length;
+      const all = chores.flat(), n = script.rounds.length, was = share;
+      let run = 0, came = false;
       k.rest();
-      // He comes in and looks around.
-      const v0 = first.view(), a = script.enter ? V(script.enter[0], EYE + site.W.floorAt(script.enter[0], script.enter[1], script.enter[2] || 0), script.enter[1]) : v0.p.clone().addScaledVector(v0.n, 1.6), b = v0.at.clone();
-      eye.p.copy(a); eye.at.copy(script.look ? V(...script.look) : b);
-      eye.pp.copy(eye.p); eye.aa.copy(eye.at);
-      goal = 0;
-      yield* wait(0.55);
-      let run = 0;
       for (let i = 0; i < n; i++) {
         const r = script.rounds[i];
         for (const c of chores[i]) {
-          const w = weights[chores.flat().indexOf(c)] / sum, view = c.view();
-          from = run; to = run + w;
+          from = run; to = run + weights[all.indexOf(c)] / sum;
+          run = to;
+          // What he has done the last time is done.
+          past.on = to <= was + 1e-4;
+          if (past.on) { try { yield* c.own(); if (c.rest) yield* c.rest(); c.end?.(); } finally { past.on = false; } k.rest(); continue; }
+          const view = c.view();
+          // He comes in and looks around.
+          if (!came) {
+            came = true;
+            const a = script.enter && !was ? V(script.enter[0], EYE + site.W.floorAt(script.enter[0], script.enter[1], script.enter[2] || 0), script.enter[1]) : view.p.clone().addScaledVector(view.n, 1.1), b = script.look && !was ? V(...script.look) : view.at;
+            eye.p.copy(a); eye.at.copy(b); eye.pp.copy(a); eye.aa.copy(b);
+            goal = 0;
+            yield* wait(0.5);
+          }
           yield* walk(view.p, view.at, 1.25, view.via);
           if (r.say && c === chores[i][0]) line(r.say); else if (c.say) line(c.say);
           yield* c.own();
           k.share(1);
           k.ring(null); k.mark(null); k.want = null;
-          run = to;
-          if (c.rest) { line(r.then ?? "Дальше сам"); yield* c.rest(script.from ?? 0, i, n); }
+          if (c.rest) { line(r.then ?? "Дальше сам"); yield* c.rest(); }
           c.end?.();
           bar.classList.remove("on");
         }
@@ -210,6 +220,7 @@ export function createHandiwork(g) {
     // The hours fly: his hands are everywhere, shadows wander, the pieces come faster than one can look. list: [{ go(u), at: V,
     // sound }]: go moves a piece from where it comes from (0) to its place (1).
     k.lapse = function* (list, { sec = 3.4, view, tool: name = "hammer", hour2, front: f = front, also = [] } = {}) {
+      if (past.on) { list.forEach((q) => q.go(1)); for (const q of also) k.pop(q, 1); return void day(hour2 ?? min(1, hour + 0.24)); }
       const n = list.length, h0 = hour, h1 = hour2 ?? min(1, hour + 0.24), start2 = eye.p.clone(), at0 = eye.at.clone(), extra = [...also], pops = extra.map((q, i) => ({ q, t: sec * (0.18 + (0.7 * i) / max(1, extra.length)), on: false }));
       let last = -1, beat = 0, flip = 0;
       eye.soft = 9;
@@ -440,7 +451,6 @@ export function createHandiwork(g) {
       g.resize?.();
       g.resume?.();
       done?.(clamp(u));
-      if (typeof left === "function") left();
     }
 
     document.body.classList.add("handmade");
@@ -450,7 +460,7 @@ export function createHandiwork(g) {
     if (!over2) paint();
     const now = {
       id, level, k, scene, cam, site, took: performance.now() - start, step, paint, leave, el, eye,
-      frame(dt) { step(min(dt, 0.05)); if (!over2) paint(); },
+      frame(dt) { g.flow?.(min(dt, 0.1)); if (over2) return; step(min(dt, 0.05)); if (!over2) paint(); },
       get share() { return share; }, get phase() { return phase; }, get want() { return k.want; }, get clock() { return clock; }, get line() { return told > 0 ? bar.textContent : ""; }, get over() { return over2; }, get quit() { return quit; },
       pixels,
     };

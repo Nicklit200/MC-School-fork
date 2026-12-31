@@ -8,9 +8,11 @@ import { V, around, against, Hand } from "./palms.js";
 const P = Math.PI, { sin, cos, max, min, abs, hypot, exp, sign } = Math;
 export const ease = (u) => u * u * (3 - 2 * u), out = (u) => 1 - (1 - u) ** 3, hard = (u) => u * u, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), span = (v, a, b) => clamp((v - a) / (b - a));
 const I = new T.Quaternion(), M = new T.Matrix4();
+// What he has done another day is done at once and without a picture: everything below knows it, see story() in handiwork.js.
+export const past = { on: false };
 // So long something takes: fn gets 0 to 1.
-export function* over(sec, fn) { let t = 0; while (t < sec) { t += yield; fn(min(1, t / sec), t); } }
-export function* wait(sec) { let t = 0; while (t < sec) t += yield; }
+export function* over(sec, fn) { if (past.on) return void fn(1, sec); let t = 0; while (t < sec) { t += yield; fn(min(1, t / sec), t); } }
+export function* wait(sec) { if (past.on) return; let t = 0; while (t < sec) t += yield; }
 // Two stories at the same time, until both are over.
 export function* both(...list) { let live = [...list]; for (const g of live) g.next(); while (live.length) { const dt = yield; live = live.filter((g) => !g.next(dt).done); } }
 // Turned so that y points along axis and -z along front, as the tools are drawn.
@@ -32,6 +34,7 @@ export function wield(k, h, name, at, axis, front, pose = "fist", deep = 0.03, a
 export function* carry(k, o) {
   const { thumb } = k, { from, to, n } = o, near = o.near || 0.17, p = from.p.clone(), q = from.q.clone(), goal = V(), off = V(), vel = V(), was = V(), lean = new T.Quaternion(), ax = V(), grip = o.grip || V(), face = V().copy(to.p).add(grip).addScaledVector(n, o.lift ?? 0.07), g1 = V(), g2 = V();
   let held = false, t = 0, fly = false;
+  if (past.on) { o.put(to.p, to.q); return void o.seat?.(to.p); }
   const place = (Q1 = q) => { o.put(p, Q1); o.hold?.(p, Q1, clamp(1 - p.distanceTo(to.p) / 0.6)); };
   k.play(o.take || "hand-lift", 0.8);
   k.glow(o.ghost, true);
@@ -54,10 +57,10 @@ export function* carry(k, o) {
       off.multiplyScalar(exp(-dt * 5));
       goal.copy(k.ray(thumb.x, thumb.y - (o.above ?? 26), face, n)).add(off).sub(grip);
       if (fly) goal.copy(to.p);
-      const d = goal.distanceTo(to.p), w = 0.72 * span(d, near * 2.3, near * 0.7);
+      const d = goal.distanceTo(to.p), w = 0.86 * span(d, near * 2.4, near * 0.8);
       goal.lerp(to.p, w);
       p.lerp(goal, 1 - exp(-dt * 15));
-      if (p.distanceTo(to.p) < near * 0.42) break;
+      if (p.distanceTo(to.p) < near * 0.6) break;
     } else { goal.copy(from.p).addScaledVector(k.up, 0.008 * sin(t * 2.1)); p.lerp(goal, 1 - exp(-dt * 5)); }
     // It leans into the way it goes.
     vel.lerp(goal.copy(p).sub(was).divideScalar(max(dt, 0.004)), 1 - exp(-dt * 9));
@@ -72,7 +75,7 @@ export function* carry(k, o) {
   k.want = null;
   k.glow(o.ghost, false);
   const a = p.clone(), b = q.clone(), high = o.high ?? 0.05;
-  yield* over(o.sec || 0.17, (u) => { const w = ease(u); p.lerpVectors(a, to.p, w).addScaledVector(n, high * sin(min(1, u * 1.15) * P) * (u < 0.87 ? 1 : 0)); q.slerpQuaternions(b, to.q, w); place(); o.move?.(p); });
+  yield* over(o.sec || 0.17, (u) => { const w = ease(u); p.lerpVectors(a, to.p, w).addScaledVector(o.hop || n, high * sin(min(1, u * 1.15) * P) * (u < 0.87 ? 1 : 0)); q.slerpQuaternions(b, to.q, w); place(); o.move?.(p); });
   p.copy(to.p);
   q.copy(to.q);
   place();
@@ -97,6 +100,7 @@ export function* strike(k, o) {
     wield(k, right, name, at, a1, f1, "fist", o.deep, o.ahead);
     if (o.both) { const l = k.left, [p, q] = around(at.clone().addScaledVector(a1, -0.3), a1, l.elbow, -1); l.aim(p, q, "fist"); }
   };
+  if (past.on) { o.show(1, 0); return void o.blow?.(1, true); }
   right.stiff = 30;
   pose();
   for (;;) {
@@ -137,6 +141,7 @@ export function* strike(k, o) {
 // ---------- press and hold ----------
 // step(u, dt, on): what happens meanwhile. sec: so long it takes him.
 export function* press(k, o) {
+  if (past.on) return void o.step(1, 0, false, 0);
   let u = 0, t = 0;
   for (;;) {
     const dt = yield, on = k.thumb.down;
@@ -154,6 +159,7 @@ export function* press(k, o) {
 // ---------- turn ----------
 // Around the middle, or simply to and fro: every way he goes counts. rounds: how far.
 export function* turning(k, o) {
+  if (past.on) return void o.step(1, 0, false);
   const { thumb } = k, all = (o.rounds || 1.5) * 2 * P;
   let sum = 0, a0 = null, notch = 0, x = 0, y = 0;
   for (;;) {
@@ -184,6 +190,7 @@ export function* turning(k, o) {
 // Downwards, as often as it takes: step(u, dt, held, hand): u: how far all of it is, hand: how far this pull is, from 0 to 1.
 // pulls: how many, long: so many points one of them has.
 export function* pull(k, o) {
+  if (past.on) return void o.step(1, 0, false, 0);
   const { thumb } = k, all = o.pulls || 3, long = o.long || 105, dir = o.dir || [0, 1];
   let sum = 0, base = 0, now = 0, t = 0;
   for (;;) {
@@ -211,6 +218,7 @@ export function* pull(k, o) {
 // Along a line from a to b (mortar, glue, a plane), or over a field (paint, a rag): spots: the points that have to be reached,
 // reach: how near he has to come. move(p, u, down): the tool follows. touch(i): this one is done.
 export function* draw(k, o) {
+  if (past.on) { o.spots.forEach((v, i) => o.touch(i, v, true)); return void o.move(o.spots[o.spots.length - 1], 1, false, 0); }
   const { thumb } = k, left = new Set(o.spots.map((_, i) => i)), p = V().copy(o.rest || o.spots[0]), goal = V(), all = left.size, enough = Math.ceil(all * (o.enough || 0.9)), was = V().copy(p);
   let t = 0, gone = 0;
   for (;;) {
@@ -220,7 +228,7 @@ export function* draw(k, o) {
     k.want = { how: "swipe", path: o.path || [o.spots[0], o.spots[all - 1]], next, spots: o.spots, left };
     was.copy(p);
     if (thumb.down) goal.copy(k.ray(thumb.x, thumb.y - (o.above ?? 0), o.spots[0], o.n)); else goal.copy(o.rest || next).addScaledVector(o.n, 0.05);
-    if (thumb.down && o.line) { const a = o.spots[0], d = V().copy(o.spots[all - 1]).sub(a), l = d.length(); d.divideScalar(l); goal.copy(a).addScaledVector(d, clamp(V().copy(goal).sub(a).dot(d), -0.04, l + 0.04)); }
+    if (thumb.down && o.line) { const a = o.spots[0], d = V().copy(o.spots[all - 1]).sub(a), l = d.length(); const along = clamp(V().copy(goal).sub(a).dot(d.divideScalar(l)), -0.04, l + 0.04); goal.copy(a).addScaledVector(d, along); }
     p.lerp(goal, 1 - exp(-dt * (thumb.down ? 26 : 8)));
     const step = p.distanceTo(was);
     if (thumb.down) for (const i of [...left]) if (o.spots[i].distanceTo(p) < o.reach || (step > 1e-4 && lineTo(o.spots[i], was, p) < o.reach)) { left.delete(i); o.touch(i, p); }
@@ -237,6 +245,7 @@ const lineTo = (c, a, b) => { const d = V().copy(b).sub(a), l = d.lengthSq() || 
 // ---------- tap ----------
 // One place after the other: seeds, a knock with the handle.
 export function* taps(k, o) {
+  if (past.on) { for (let i = 0; i < o.spots.length; i++) yield* o.touch(i); return; }
   const left = new Set(o.spots.map((_, i) => i));
   while (left.size) {
     yield;
