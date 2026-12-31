@@ -16,7 +16,7 @@ export const CROPS = { potato: { day: 8 }, cabbage: { day: 8 }, corn: { day: 16 
 const HALF = 0.5;
 export const unit = (k) => Math.max(1, Math.round(ITEMS[k].food / 10));
 // Something ripe waits so many seconds for her, so that he sees her bring it in. After that it counts as brought in.
-export const WAIT = 45;
+export const WAIT = 58;
 // So many seconds one of the infected has to stamp about on a bed until nothing stands there any more.
 export const TREAD = 2.4;
 // The hens: eggs a day with her, corn they eat for that, and how many eggs lie in the nest when nobody fetches them. They

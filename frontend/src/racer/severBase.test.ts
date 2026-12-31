@@ -156,6 +156,23 @@ describe('Sever base in the game', () => {
     expect(g.world.blocked(s.x, s.z, 0.2, 'hero')).toBe(false)
   })
 
+  it('lets him make things by hand while the story waits for a part of the house, at home and out there', () => {
+    house({})
+    const step = g.STEPS.findIndex((v: any) => v.tasks.some((t: any) => t.goal === 'build:bench'))
+    expect(step).toBeGreaterThan(0)
+    s.step = step
+    Object.keys(s.count).filter((k) => k.startsWith('build:')).forEach((k) => delete s.count[k])
+    for (const zone of [0, 2]) {
+      s.zone = zone
+      g.hud()
+      ;(document.querySelector('#dock [data-k="craft"]') as HTMLElement).click()
+      expect([zone, g.panel.mode, g.base.on]).toEqual([zone, 'craft', false])
+      g.panel.close(true)
+    }
+    s.zone = 0
+    s.step = 99
+  })
+
   it('hurries with a tap', () => {
     house({ workshop: 1 })
     g.base.open('store')
@@ -184,7 +201,17 @@ describe('Sever base in the game', () => {
     b[2].hp = 10
     b[3].hp = 40
     g.base.open('fence')
-    expect(text('#base .hurt p')).toBe('Повреждено секций: 2')
+    // Mending comes first: one price and one button, both in the picture.
+    expect([text('#base .hurt p'), text('#base footer button'), document.querySelectorAll('#base .cost').length]).toEqual(['Повреждено секций: 2', 'Починить', 1])
+    // With nothing to mend with it is only said, and the window shows what comes next.
+    const full = s.chest
+    s.chest = []
+    op('part:house').click()
+    op('part:fence').click()
+    expect([$('#base .hurt'), text('#base .say'), text('#base footer button')]).toEqual([null, 'Повреждено секций: 2', 'Улучшить'])
+    s.chest = full
+    op('part:house').click()
+    op('part:fence').click()
     op('fix').click()
     expect([b[2].hp > 80, b[3].hp > 80, $('#base .hurt')]).toEqual([true, true, null])
     g.base.close()
