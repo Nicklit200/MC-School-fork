@@ -15,7 +15,7 @@ export function robot({ react, sees, err = 0.2, seed = 1, shoots = false }) {
   const N = 40, X = new Float64Array(N), Z = new Float64Array(N), V = new Float64Array(N), R = new Float64Array(N), A = new Float64Array(N), S = new Float64Array(N), K = new Uint8Array(N), x = new Float64Array(N), z = new Float64Array(N), v = new Float64Array(N), a = new Float64Array(N), k = new Uint8Array(N), least = new Float64Array(N), when = new Float64Array(N), H = new Float64Array(N);
   function choose(run, road, feel) {
     // On wheels the fog is thinner, so everybody sees further.
-    const far = (sees * feel.appear) / 27, W = widthAt(road, run.m, feel.side) - 0.3, top = feel.strafe * run.quick, dt = feel.car ? 0.05 : 0.1, { car } = run, ram = feel.car && (car.kit.ram || car.boost > 0);
+    const far = (sees * feel.appear) / 27, W = widthAt(road, run.m, feel.side) - 0.3, top = feel.strafe * run.quick, dt = feel.car ? 0.05 : 0.1, fire = feel.car ? run.car : run.trim, ram = !!fire && (fire.kit.ram || fire.boost > 0);
     let n = 0;
     for (const f of run.near) {
       const away = f.z - run.m;
@@ -27,7 +27,7 @@ export function robot({ react, sees, err = 0.2, seed = 1, shoots = false }) {
       // On a motorcycle the small ones only cost a little, a big one everything. In the fog he sees that somebody stands
       // there before he can tell how big he is.
       // In a car he hardly minds the small ones, and with the ram on it nobody at all.
-      H[n] = !feel.engine ? 1 : f.look === "heavy" && away < far * 0.85 ? (ram ? 0.12 : 1.2) : feel.car ? 0.07 : 0.24;
+      H[n] = !feel.engine ? 1 : f.look === "heavy" && away < far * 0.85 ? (!ram ? 1.2 : feel.car ? 0.12 : fire.boost > 0 ? 0.05 : 0.36) : feel.car ? 0.07 : fire.boost > 0 ? 0.05 : 0.24;
       V[n] = f.vx; when[n] = f.do === "charge" ? f.v : f.do === "hunt" ? f.v * 0.4 : 0;
       n++;
     }
@@ -77,7 +77,7 @@ export function robot({ react, sees, err = 0.2, seed = 1, shoots = false }) {
     while (shots.length && shots[0][0] <= run.t) fire = shots.shift()[1];
     // He lets go a little before he is there.
     const d = goal - run.x, slide = (run.vx * Math.abs(run.vx) * feel.brake) / (2 * feel.strafe);
-    return { ...(feel.car && run.car.kit.turbo && !run.car.cool && run.near.some((f) => f.look === "heavy" && f.state === "seen" && Math.abs(f.x - run.x) < 2 && f.z - run.m < 40 && f.z > run.m) ? { boost: true } : {}), dir: Math.abs(d - slide) < 0.35 ? 0 : Math.sign(d - slide), shoot: run.wait <= 0 ? fire : null, armed, stab: !!run.held && run.held.t > react };
+    return { ...((feel.car ? run.car : run.trim)?.kit.turbo && !(feel.car ? run.car : run.trim).cool && !run.off && run.near.some((f) => f.look === "heavy" && f.state === "seen" && Math.abs(f.x - run.x) < 2 && f.z - run.m < 40 && f.z > run.m) ? { boost: true } : {}), dir: Math.abs(d - slide) < 0.35 ? 0 : Math.sign(d - slide), shoot: run.wait <= 0 ? fire : null, armed, stab: !!run.held && run.held.t > react };
   };
 }
 

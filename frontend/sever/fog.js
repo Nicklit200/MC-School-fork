@@ -134,10 +134,10 @@ function hand(gun) {
 // mild: fewer leaves and rags of fog for a weak device. steady: the camera does not nod with the steps.
 // How far he sees at all, and how near the end is when its shape in the fog is as large as the real thing.
 const SAME = 41;
-// by: what he rides, see feelOf(). car: how «Гром» looks and what hangs on it, { look, kit }, when it is that. play: for what can be
+// by: what he rides, see feelOf(). hung: what hangs on his motorcycle. car: how «Гром» looks and what hangs on it, { look, kit }, when it is that. play: for what can be
 // heard inside of it.
-export function createFog({ road, by = "", back = false, gun = null, quiet = false, mild = false, steady = false, car = null, play = () => {} }) {
-  let feel = feelOf(road, by, car?.kit), BLIND = feel.appear * 2.1, dash = null;
+export function createFog({ road, by = "", back = false, gun = null, quiet = false, mild = false, steady = false, car = null, hung = null, play = () => {} }) {
+  let feel = feelOf(road, by, car?.kit || hung), BLIND = feel.appear * 2.1, dash = null;
   const side = SIDES[road.id], FOG = side.air ?? AIR, thick = 1.27 / feel.appear, rides = feel !== RUN, engine = !!feel.engine;
   // From a motorcycle he sees the place he is heading for from further away as well.
   let near41 = engine ? Math.min(66, feel.appear * 0.98) : SAME;
@@ -231,7 +231,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
   for (const t of [...turns, roll2, strip]) { t.visible = false; t.frustumCulled = false; t.renderOrder = 6; left.add(t); }
   let tend = 0;
   // On a bicycle both hands lie on the bar, unless one of them holds a gun.
-  const bike = !rides || feel.car ? null : engine ? cockpit(soft) : handlebar();
+  const bike = !rides || feel.car ? null : engine ? cockpit(soft, hung || {}) : handlebar();
   if (bike?.beam) scene.add(bike.beam, bike.pool);
   // In the car he sits in the car.
   if (feel.car) { dash = createDash({ soft, hand, look: car?.look, kit: car?.kit, steady }); scene.add(dash.root, dash.beams, dash.pool, dash.bits); }
@@ -252,7 +252,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     loose.forEach((o, i) => { const g = new T.Group(), inner = new T.Group(); things(tools, [o], 77 + i * 13); faces += tools.build(inner); inner.position.set(-o.x, 0, o.z); g.position.set(o.x, 0, -o.z); g.add(inner); field.add(g); o.body = g; });
     field.updateMatrixWorld(true);
     for (const o of field.children) sights.push({ o, edge: new T.Box3().setFromObject(o).max.z, goal: false });
-    mob = createMob(scene, { kinds: run.kinds, fast: run.fast, wild: run.wild, most: feel.most + 3, soft, far: feel.appear * 1.36, brute: engine ? 1.34 : 0, sign: !car?.kit?.ram });
+    mob = createMob(scene, { kinds: run.kinds, fast: run.fast, wild: run.wild, most: feel.most + 3, soft, far: feel.appear * 1.36, brute: engine ? 1.34 : 0, sign: !(car?.kit || hung)?.ram });
     mob.size(tall);
   }
   const lean = engine ? 0.2 : rides ? 0.13 : 0;
@@ -371,7 +371,9 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
       // An engine turns faster with every gear, and drops back when he shifts up.
       const pace = engine ? (run.off ? 0 : run.pace * on) : 0, gear = pace < 0.34 ? 0 : pace < 0.68 ? 1 : 2;
       if (engine) revs += ((run.off ? 0.12 : [0.35 + pace * 1.7, 0.3 + (pace - 0.34) * 1.6, 0.45 + (pace - 0.68) * 0.9][gear]) - revs) * Math.min(1, dt * 7);
-      const swing = bike.move(sway, wob, m, clock, pace, revs) ?? bike.all.rotation.y;
+      const swing = bike.move(sway, wob, m, clock, pace, revs, run.trim?.boost > 0) ?? bike.all.rotation.y;
+      // With fire behind him the world comes faster.
+      if (engine) { const fov = 73 + (bike.burn || 0) * (steady ? 4 : 10); if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = fov; cam.updateProjectionMatrix(); } if (run.trim?.boost > 0) shake = Math.max(shake, steady ? 0 : 0.12); }
       w.y = -0.3 + Math.sin(clock * 31) * 0.0025 * on - trip * 0.02 - fallen * 0.75;
       if (engine) { const q = Math.sin(clock * 0.7) * 0.01; bike.beam.position.set(x + swing * -0.2, 0.98, z - 1.1); bike.beam.rotation.set(-0.045 + q - Math.sin(bump * P) * 0.05, swing * 0.8 - sway * 0.05, 0); bike.pool.position.set(x - swing * 12, 0.05, z - 15.5); bike.pool.rotation.y = swing * 0.8; bike.beam.visible = bike.pool.visible = fallen < 0.5; }
       // The hands follow the grips.
@@ -450,7 +452,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
       step = 0;
     },
     // Somebody small flies aside, or a big one throws him. side: where that one is.
-    ram() { bump = 1; shake = Math.max(shake, 0.45); },
+    ram(big) { bump = big ? 1.5 : 1; shake = Math.max(shake, big ? 0.8 : 0.45); },
     thrown(side) { down = -side || 1; shake = 1; },
     // The last of all pictures. side: where the one was who has got him, he falls to the other one.
     die(side) { dead = { t: 0, side: -side || 1 }; shake = 1; },

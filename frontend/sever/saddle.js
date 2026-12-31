@@ -30,7 +30,8 @@ more(({ tone, hiss, rnd, sfx }) => ({
   skid(t, v) { hiss(t, 0.3, rnd(700, 900), 0.26 * v, { q: 0.8, attack: 0.03, bend: 0.6 }); },
 }));
 
-const KINDS = ["bike", "moto"], NAME = { bike: "Велосипед", moto: "Мотоцикл" }, ON = { bike: "Сесть на велосипед", moto: "Сесть на мотоцикл" };
+// The bicycle has a box behind the seat, the motorcycle its bags.
+const KINDS = ["bike", "moto"], BOX = { bike: "Багажник", moto: "Сумки" }, NAME = { bike: "Велосипед", moto: "Мотоцикл" }, ON = { bike: "Сесть на велосипед", moto: "Сесть на мотоцикл" };
 // Seconds until he sits, until he stands beside it, and until he is on his feet again after a fall.
 export const IN = 0.62, OUT = 0.42, FALL = 1.05;
 // From so far he reaches it, and from so far before its place in the garage it is rolled in by itself.
@@ -104,8 +105,8 @@ export function createSaddle(g) {
       const box = o.built.store, n = box ? box.filter(Boolean).length : 0, back = !!box && v < -f.long * 0.62 && (!!s.zone || n > 0), no = still(s, o.t);
       bd = d;
       best = Object.assign((o.hand ??= { t: "saddle", r: 0.35, size: 1, l: 0, of: o }), back ? spot(o, 0, -0.75) : { x: o.x, z: o.z }, { what: back ? "box" : "sit", gap: d, no });
-      best.label = back ? "Багажник: " + n + " из " + box.length : no ? NAME[o.t] + ": бак пуст" : o.down ? "Поднять и сесть" : ON[o.t];
-      best.sub = back || !box ? "" : s.zone ? "сзади багажник: " + n + " из " + box.length : "";
+      best.label = back ? BOX[o.t] + ": " + n + " из " + box.length : no ? NAME[o.t] + ": бак пуст" : o.down ? "Поднять и сесть" : ON[o.t];
+      best.sub = back || !box ? "" : s.zone ? "сзади " + BOX[o.t].toLowerCase() + ": " + n + " из " + box.length : "";
       best.sign = back ? "pack" : o.t;
     }
     return best;
@@ -397,7 +398,7 @@ export function createSaddle(g) {
     bar.hidden = !yes;
     if (!yes) return;
     const b = (k, pic, name) => '<button class="round ' + k + '" data-c="' + k + '" aria-label="' + name + '">' + glyph(pic) + "</button>", store = on.o.built.store;
-    bar.innerHTML = b("out", "exit", "Слезть") + b("horn", on.k === "bike" ? "bell" : "horn", on.k === "bike" ? "Звонок" : "Сигнал") + (store && s.zone ? b("pocket", "pack", "Багажник") : "");
+    bar.innerHTML = b("out", "exit", "Слезть") + b("horn", on.k === "bike" ? "bell" : "horn", on.k === "bike" ? "Звонок" : "Сигнал") + (store && s.zone ? b("pocket", "pack", BOX[on.k]) : "");
   }
   function box() { if (on?.way !== "ride" || !s.zone) return; on.body.v = 0; g.store(on.o); }
   function key(k) {

@@ -570,7 +570,7 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
   $("tip").textContent = "";
   document.body.classList.add("running");
   runner = createRunner({
-    R, s: trial ? {} : s, road, by, back, tour, mild: ratio < 1.3, steady: !!s.steady,
+    R, s: trial ? {} : s, road, by, back, tour, mild: ratio < 1.3, steady: !!s.steady, hung: by !== "moto" ? null : trial ? trial.kit || {} : gear.kitOf(s),
     car: by !== "grom" ? null : trial ? { hp: 100, kit: trial.kit || {}, look: { ...shape(s), rust: 0, flat: false, gone: false, crack: false, drop: false, dent: false, door: 0, worn: 0, bay: { v8: true }, kit: { ram: !!trial.kit?.ram, plates: !!trial.kit?.plates, spikes: !!trial.kit?.spikes, rack: !!trial.kit?.rack, lamps: !!trial.kit?.rack, pipes: !!trial.kit?.turbo } } } : { hp: s.grom.hp, kit: s.grom.kit, look: shape(s) },
     // What the car has lost is lost at once.
     onDent(hp) { if (trial) return; dents(s, hp); save(); },
@@ -1779,7 +1779,7 @@ function openStore(o) {
     return panel.open("stock", { onClose: () => { const first = !s.count["open:chest"]; event("open:chest"); if (first) brought(unload(s), true); changed(); } });
   }
   const grom = o.t === "truck" && runs(s);
-  panel.open("store", { ...(o.t === "bike" || o.t === "moto" ? { art: o.t } : grom ? { art: "grom" } : {}), name: o.t === "bike" ? "Багажник" : o.t === "moto" ? "Багажник мотоцикла" : grom ? "Багажник «Грома»" : o.t === "corpse" ? o.name : o.name || NODES[o.t]?.name || { crate: "Старый ящик", cache: "Красный ящик" }[o.t], list, loot: !!o.loot || o.t === "corpse", once: (o.t === "truck" && !grom) || o.t === "gift", only: o.store === "closet" ? WEARS : null, onClose: () => {
+  panel.open("store", { ...(o.t === "bike" || o.t === "moto" ? { art: o.t } : grom ? { art: "grom" } : {}), name: o.t === "bike" ? "Багажник" : o.t === "moto" ? "Сумки мотоцикла" : grom ? "Багажник «Грома»" : o.t === "corpse" ? o.name : o.name || NODES[o.t]?.name || { crate: "Старый ящик", cache: "Красный ящик" }[o.t], list, loot: !!o.loot || o.t === "corpse", once: (o.t === "truck" && !grom) || o.t === "gift", only: o.store === "closet" ? WEARS : null, onClose: () => {
     if ((o.loot || o.t === "corpse") && !list.some(Boolean)) finish(o);
     if (key) event(key);
     if (o.store !== "closet") onwards(had);
