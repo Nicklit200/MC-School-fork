@@ -43,11 +43,15 @@ export function berthOf(s, t, at = garageOf(s)) {
   const q = SLOTS[t];
   return q && at ? { ...inYard(at, q), rot: ((at.rot || 0) + q.rot) % (Math.PI * 2), y: q.y && at.grade ? q.y : 0 } : null;
 }
-// Writes down where they stand: with the garage they move, and without one they stay where they are.
+// Writes down where they stand: with the garage they move, and without one they stay where they are. loose: he has ridden it
+// out and left it somewhere in the yard, there it stays, see saddle.js.
 export function park(s) {
-  for (const b of s.built) { const q = berthOf(s, b.t); if (q) Object.assign(b, { x: q.x, z: q.z, rot: q.rot }); }
+  for (const b of s.built) { const q = !b.loose && berthOf(s, b.t); if (q) Object.assign(b, { x: q.x, z: q.z, rot: q.rot }); }
   return s;
 }
+
+// How far a point is from one of them, measured from the line between its wheels.
+export const besides = (b, x, z, half = 0.6) => { const n = Math.sin(b.rot || 0), c = Math.cos(b.rot || 0), dx = x - b.x, dz = z - b.z; return Math.hypot(dx * c - dz * n, Math.max(0, Math.abs(dx * n + dz * c) - half)); };
 
 // ---------- the big box of the bicycle ----------
 export const hasTrunk = (s) => !!built(s, "bike")?.grade;

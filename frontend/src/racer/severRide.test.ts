@@ -107,7 +107,7 @@ describe('Sever how it drives, seen from above', () => {
       const r = dice(seed * 977), f = FEEL[k], E = 14
       const boxes = Array.from({ length: 14 }, () => { const [x, z] = [r() * 24 - 12, r() * 24 - 12], long = 0.4 + r() * 3, side = r() < 0.5; return { x, z, hw: side ? long : 0.15 + r(), hd: side ? 0.15 + r() : long } }).filter((q) => hypot(q.x, q.z) > 4.5), rounds = Array.from({ length: 9 }, () => ({ x: r() * 24 - 12, z: r() * 24 - 12, r: 0.3 + r() * 0.6 })).filter((q) => hypot(q.x, q.z) > 4.5)
       const hit = (x: number, z: number, w: number) => max(abs(x), abs(z)) > E - w || boxes.some((q) => abs(q.x - x) < q.hw + w && abs(q.z - z) < q.hd + w) || rounds.some((q) => hypot(q.x - x, q.z - z) < q.r + w)
-      const outline = f.four ? (q: any) => { let n = 0; for (let i = 0; i <= 12; i++) for (const u of [-0.98, 0.98]) { const v = -2.5 + (i / 12) * 5; if (hit(q.x + u * cos(q.rot) + v * sin(q.rot), q.z + v * cos(q.rot) - u * sin(q.rot), 0.04)) n++ } for (const u of [-0.5, 0, 0.5]) for (const v of [-2.5, 2.5]) if (hit(q.x + u * cos(q.rot) + v * sin(q.rot), q.z + v * cos(q.rot) - u * sin(q.rot), 0.04)) n++; return n } : drive.outline(f, hit)
+      const outline = f.four ? drive.chassis([0.98, 2.5], hit) : drive.outline(f, hit)
       const b = body(), log: string[] = []
       let a = r() * 7, until = 0, stood = 0, worst = 0
       for (let t = 0; t < 90; t += DT) {
@@ -126,6 +126,24 @@ describe('Sever how it drives, seen from above', () => {
       expect(Number.isFinite(b.x + b.z + b.rot + b.v)).toBe(true)
     }
   }, 60000)
+
+  it('the car backs off by itself when its nose stands against a wall and the stick points along it, and stays when it points into it', () => {
+    const f = FEEL.grom, bad = drive.chassis([0.98, 2.5], (_x: number, z: number, w: number) => z > 3 - w)
+    for (const side of [1, -1]) {
+      const b = body({ z: 0.45 })
+      steer(b, f, 5, side * PI / 2, bad)
+      expect(abs(b.x), String(side)).toBeGreaterThan(5)
+      expect(drive.around(b.rot - side * PI / 2)).toBeCloseTo(0, 1)
+      expect(bad(b)).toBe(0)
+    }
+    const c = body({ z: 0.45 })
+    steer(c, f, 3, 0.1, bad)
+    expect(abs(c.z - 0.5)).toBeLessThan(0.1)
+    // A thin post does not slip through between two points of its edges.
+    const post = drive.chassis([0.98, 2.5], (x: number, z: number, w: number) => hypot(x - 0.3, z - 6) < 0.15 + w), d = body()
+    steer(d, f, 4, 0, post)
+    expect(d.z).toBeLessThan(3.5)
+  })
 
   it('gets out of a dead end that is narrower than it is long', () => {
     // A lane between two walls with a third one at its end: he can only push the bicycle back out.
@@ -178,6 +196,12 @@ describe('Sever riding in the game', () => {
     Object.assign(s, inv.restore(JSON.stringify(s), null))
     g.load(); empty(); g.changed()
     document.querySelectorAll('.brought').forEach((e) => e.remove())
+  }
+  // A free lane through the yard, towards -x: where it begins.
+  const lane = (wide: number, len: number, skip: any = 'hero') => {
+    const free = (x: number, z: number) => { for (let d = -3; d <= len; d += 0.4) for (const u of [-wide, 0, wide]) if (max(abs(x - d), abs(z + u)) > g.world.edge - 1 || g.world.inHouse(x - d, z + u, 0) || g.world.blocked(x - d, z + u, 0.35, skip, 0)) return false; return true }
+    for (let z = 21; z > -21; z -= 0.5) for (let x = 20; x > -20; x -= 0.5) if (free(x, z)) return [x, z]
+    throw new Error('no free lane')
   }
   beforeEach(async () => { if (g.runner) g.runner.end(false, 'quit'); if (g.panel.mode) g.panel.close(true); g.stick(0, 0); g.press(false); await until(() => !g.paused); yard() }, 60000)
 
@@ -237,6 +261,81 @@ describe('Sever riding in the game', () => {
       g.travel(0); await there(0)
     }
   }, 120000)
+
+  it('is thrown off by a blow and by a brute, picks it up again, and nobody hits him while he lies there', () => {
+    for (const k of ['bike', 'moto']) {
+      yard(); mount(k)
+      const b = g.saddle.body, f = g.spawn('walker', b.x + 1, b.z, { alert: true })
+      const hp = s.hp
+      g.hurtHero(12)
+      expect([g.saddle.way, s.riding, s.hp < hp], k).toEqual(['fall', '', true])
+      const low = s.hp
+      g.hurtHero(12)
+      expect(s.hp, k).toBe(low)
+      f.g.removeFromParent(); g.foes.length = 0
+      run(1.4)
+      const o = find(k)
+      expect([g.saddle.on, !!o, abs(o.g.rotation.z) > 1, hypot(s.x - o.x, s.z - o.z) > 0.6, abs(g.hero().g.rotation.x) < 0.01], k).toEqual(['', true, true, true, true])
+      Object.assign(s, { x: o.x + 0.9, z: o.z }); run(0.1)
+      expect(g.nearest()?.label, k).toBe('Поднять и сесть')
+      g.use(); run(1)
+      expect([g.saddle.on, abs(g.hero().g.rotation.x) < 0.01], k).toEqual([k, true])
+      // At full speed into a big one: he flies, the big one stands.
+      const c = g.saddle.body, [x, z] = lane(0.5, 12); Object.assign(c, { x, z, rot: PI * 1.5, v: 0 }); run(0.01)
+      const big = g.spawn('heavy', x - 9, z, {}); big.x = x - 9; big.z = z
+      s.hp = 100
+      for (let i = 0; i < 70 && g.saddle.way === 'ride'; i++) { pull(PI * 1.5); g.update(STEP) }
+      g.stick(0, 0)
+      expect([g.saddle.way, s.hp < 100, big.hp > 0], k).toEqual(['fall', true, true])
+      big.g.removeFromParent(); g.foes.length = 0; run(1.4)
+    }
+  }, 60000)
+
+  it('takes small ones along in the car, which costs the car a little and him nothing, and a brute stops it', () => {
+    mount('grom')
+    const c = g.cars.sat.body, [x, z] = lane(1.2, 15, g.cars.grom.thing), from = () => { Object.assign(c, { x, z, rot: PI * 1.5, v: 0, w: 0, turn: 0 }); g.update(STEP) }
+    const put = (kind: string, d: number) => { const f = g.spawn(kind, x - d, z, {}); f.x = x - d; f.z = z; return f }
+    from()
+    const small = [put('walker', 6), put('runner', 7.6), put('walker', 9)], kills = s.kills
+    for (let i = 0; i < 75; i++) { pull(PI * 1.5); g.update(STEP) }
+    expect([s.kills - kills, s.hp, s.grom.hp < 100, s.grom.hp > 92, small.every((f) => !g.foes.includes(f))]).toEqual([3, 100, true, true, true])
+    g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
+    from()
+    const big = put('heavy', 9), was = s.grom.hp
+    for (let i = 0; i < 90 && big.hp === big.spec.hp; i++) { pull(PI * 1.5); g.update(STEP) }
+    expect([big.hp < big.spec.hp, abs(c.v) < 1, was - s.grom.hp > 5]).toEqual([true, true, true])
+    // With the last of it the engine dies: he sits in it like in any other, and it stays where it is until somebody pushes it.
+    s.grom.hp = 1
+    g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
+    from()
+    const last = put('heavy', 7)
+    for (let i = 0; i < 90 && s.grom.hp > 0; i++) { pull(PI * 1.5); g.update(STEP) }
+    g.stick(0, 0)
+    expect([s.grom.hp, g.cars.drives, s.riding, g.cars.sat?.way, last.hp > 0]).toEqual([0, false, '', 'sit', true])
+    g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
+    g.cars.out(); run(1)
+    expect([g.cars.sat, cycle.grounded(s, 6)]).toEqual([null, 'broken'])
+  }, 60000)
+
+  it('stands under its roof again when he gets off before the garage, and anywhere else where he left it', () => {
+    yard({ garage: true })
+    const slot = { x: find('bike').x, z: find('bike').z }
+    expect(hypot(slot.x + 9, slot.z - 8)).toBeLessThan(2.4)
+    mount('bike')
+    run(1.2, 0.3)
+    expect(s.built[0].loose).toBe(1)
+    run(1.5); g.saddle.off(); run(0.8)
+    const o = find('bike')
+    expect(hypot(o.x - slot.x, o.z - slot.z)).toBeGreaterThan(2.6)
+    again()
+    expect(hypot(find('bike').x - o.x, find('bike').z - o.z)).toBeLessThan(0.01)
+    // Back before the gate: he only gets off, the rest it does by itself.
+    mount('bike')
+    Object.assign(g.saddle.body, { x: -9, z: 10.9, rot: PI, v: 0 }); run(0.2)
+    g.saddle.off(); run(2)
+    expect(hypot(find('bike').x - slot.x, find('bike').z - slot.z)).toBeLessThan(0.02)
+    expect([s.built[0].loose, g.saddle.tidy]).toEqual([undefined, false])
+  }, 60000)
 
   it('rides over the green border and is on its way with it; on foot only the near places are to be had', async () => {
     // On foot: he is told, and the mark leads to it.

@@ -43,6 +43,9 @@ export function grounded(s, place) {
   return able.includes("moto") ? (far > 1 ? "tank" : "dry") : dead(s) ? "broken" : "thirst";
 }
 
+// What he still lacks to get to a place at all, beside its name: "нужен мотоцикл", or nothing.
+export const needOf = (s, place) => (!farOf(place) || FLEET.some((k) => RANGE[k] >= farOf(place) && owns(s, k)) ? "" : "нужен " + ["велосипед", "мотоцикл", "«Гром»"][farOf(place) - 1]);
+
 // ---------- what he sits on ----------
 // s.riding: what he sits on right now, "bike", "moto" or "grom", or "" when he is on his feet. saddle.js and cars.js write it,
 // everything else reads it here.

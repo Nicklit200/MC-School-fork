@@ -39,6 +39,15 @@ export function roll(b, dir, dt, f) {
 }
 // It goes where the stick points, nose or tail first, and does not change its mind at every quiver of the thumb.
 function axles(b, dir, k, off, dt, f) {
+  // Its nose stood against something and the stick points aside: a bit the other way round, and meanwhile it turns, see ride().
+  if (!dir) b.out = 0;
+  if (b.out > 0) {
+    b.out -= dt;
+    b.v = toward(b.v, b.away * f.back * 0.8, dt * f.push);
+    b.turn = (b.turn || 0) + (clamp((b.gear < 0 ? around(off + P) : off) * 1.7, -1, 1) - (b.turn || 0)) * min(1, dt * 9);
+    b.w = (b.turn * abs(b.v)) / f.circle;
+    return swung(b, b.w * dt, b.v * dt, f.axle);
+  }
   // From standing it goes forwards, as long as the stick does not point behind it.
   if (dir) b.gear = cos(off) > ((b.gear || 1) < 0 ? 0.3 : -0.3) ? 1 : -1; else if (abs(b.v) < 0.2) b.gear = 1;
   const g = b.gear || 1, miss = dir ? (g > 0 ? off : around(off + P)) : 0, want = dir ? g * (g > 0 ? f.fast : f.back) * k * (0.4 + 0.6 * max(0, cos(miss))) : 0;
@@ -56,6 +65,11 @@ function swung(b, by, far, axle) {
 
 // The outline of something on two wheels: a circle in front, one in the middle, one behind. hit(x, z, r): is something there?
 export const outline = (f, hit) => (q) => { let n = 0; for (const v of [f.long, 0, -f.long]) if (hit(q.x + sin(q.rot) * v, q.z + cos(q.rot) * v, f.wide)) n++; return n; };
+// The same for four wheels: circles along its edges, so close that not even a thin post slips through between them.
+export const chassis = ([hw, hd], hit, r = 0.2) => {
+  const u = hw - r, v = hd - r, nu = Math.ceil((u * 2) / 0.4), nv = Math.ceil((v * 2) / 0.4), rim = [...Array.from({ length: nv + 1 }, (_, i) => -v + (i / nv) * v * 2).flatMap((y) => [[-u, y], [u, y]]), ...Array.from({ length: nu - 1 }, (_, i) => -u + ((i + 1) / nu) * u * 2).flatMap((x) => [[x, -v], [x, v]])];
+  return (q) => { const n = sin(q.rot), c = cos(q.rot); let all = 0; for (const [x, y] of rim) if (hit(q.x + x * c + y * n, q.z + y * c - x * n, r)) all++; return all; };
+};
 // He slides along what he runs into: a little to the side, or more, and turns after it.
 const FAN = [0, 0.3, -0.3, 0.6, -0.6, 0.95, -0.95, 1.25, -1.25], RING = Array.from({ length: 8 }, (_, i) => [sin((i * P) / 4), cos((i * P) / 4)]);
 // Where it really gets to. to: where it wants to be, bad(pose): how much of it would be in something there. Whoever is in
@@ -111,6 +125,11 @@ export function ride(b, dir, dt, f, bad) {
     out.far += hypot(b.x - x, b.z - z);
     out.hit = max(out.hit, q.hit);
     out.stuck = q.stuck;
+    if (!f.four) continue;
+    // Held up for a moment, and he wants to get past it and not into it: so it backs off by itself.
+    b.held = q.stuck && dir ? (b.held || 0) + h : 0;
+    if (q.stuck && b.out > 0) b.out = 0;
+    else if (b.held > 0.25) { b.held = 0; const o = around(atan2(dir.x, dir.z) - b.rot + (b.gear < 0 ? P : 0)); if (abs(o) > 0.4) { b.out = 1.15; b.away = b.gear < 0 ? 1 : -1; b.v = 0; } }
   }
   // How far it leans into the bend: as far as the bend throws it out.
   if (!f.four) b.lean = (b.lean || 0) + (clamp(atan2(b.v * b.w, 9.8), -f.heel, f.heel) - (b.lean || 0)) * min(1, dt * 9);

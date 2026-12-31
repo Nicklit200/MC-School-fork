@@ -18,7 +18,7 @@ import { berth, catches, covers, glide, hallOf, homed, house } from "./carbay.js
 import { chore, dead, dents, runs } from "./grom.js";
 import { createFitting } from "./fitting.js";
 import { v8 } from "./roar.js";
-import { AFIELD, FEEL, coming, ride, seen, spot } from "./drive.js";
+import { AFIELD, FEEL, chassis as chassis2, coming, ride, seen, spot } from "./drive.js";
 import { bumps } from "./bumper.js";
 import { WHY, still } from "./cycle.js";
 import { beam } from "./mounts.js";
@@ -343,9 +343,10 @@ export function createCars(g) {
     if (c.moved) { keep(c); g.world.parked(from, c); }
     g.going([0, 0]);
   }
-  const solid = (c) => { const w = g.world, skip = c.thing || c.solid || c, far = w.edge + 1.25; return (x, z) => w.blocked(x, z, 0.04, skip, 0) || max(abs(x), abs(z)) > far || w.inHouse(x, z, 0); };
+  // How much of it would be in something there.
+  const solid = (c) => { const w = g.world, skip = c.thing || c.solid || c, far = w.edge + 1.25; return chassis2([c.m.hw, c.m.hd], (x, z, r) => w.blocked(x, z, r, skip, 0) || max(abs(x), abs(z)) > far - r || w.inHouse(x, z, 0)); };
   function drive(dt) {
-    const { c, body: b } = sat, f = s.zone ? AFIELD : FEEL.grom, block = solid(c), bad = (q) => touches(c, q.x, q.z, q.rot, block);
+    const { c, body: b } = sat, f = s.zone ? AFIELD : FEEL.grom, bad = solid(c);
     sat.wait = g.pull() < 0.1 ? 0 : max(0, sat.wait - dt);
     const dir = sat.pull && !sat.wait && !sat.halt ? { ...sat.pull, k: min(1, g.pull()) } : null, v0 = b.v, got = ride(b, dir, dt, f, bad);
     if (got.far > 0) {
@@ -385,6 +386,8 @@ export function createCars(g) {
     c.is = { ...c.is };
     sat.body.v = 0;
     park(c);
+    // The stick that still drives does not throw him out of it.
+    sat.still = false;
     show(true);
     g.play("boil");
     for (let i = 0; i < 6; i++) { const q = spot(c, (i - 2.5) * 0.25, c.m.hd - 0.5); g.puff(q.x, 0.9, q.z, 0xf0f2f0, 2.2, 1.6); }
@@ -402,7 +405,7 @@ export function createCars(g) {
     const c = list.find((q) => q.kind === "grom");
     if (!c || !c.is.alive) return void (s.riding = "");
     wakeUp(c);
-    const block = solid(c), free = (q) => !touches(c, q.x, q.z, q.rot, block), to = { x: c.x, z: c.z, rot: c.rot }, room = !s.zone && homed(s) && hallOf(s);
+    const bad = solid(c), free = (q) => !bad(q), to = { x: c.x, z: c.z, rot: c.rot }, room = !s.zone && homed(s) && hallOf(s);
     if (room) {
       const far = 5.4, from = { x: to.x + sin(room.rot || 0) * far, z: to.z + cos(room.rot || 0) * far, rot: room.rot || 0 };
       if ([0.4, 0.7, 1].every((u) => free({ x: to.x + (from.x - to.x) * u, z: to.z + (from.z - to.z) * u, rot: from.rot }))) {

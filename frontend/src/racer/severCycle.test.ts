@@ -10,7 +10,7 @@ import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
 import * as stock from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
-import { BUILDS, CHAPTERS, FOES, FROM, ITEMS, LEVELS, LOOT, NODES, RECIPES, STEPS } from '../../sever/data.js'
+import { BUILDS, CHAPTERS, FOES, FROM, ITEMS, LEVELS, LOOT, NODES, RECIPES, STEPS, ZONES } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { POOLS } from '../../sever/loot.js'
 // @ts-ignore: plain JS game module

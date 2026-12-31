@@ -152,7 +152,7 @@ export function createSaddle(g) {
     g.unstick(s);
     // Before its garage: from there it is rolled to its place, and stands under a roof again.
     const bay = !s.zone && garageOf(s), slot = bay && berthOf(s, k, bay);
-    if (slot && hypot(slot.x - at.x, slot.z - at.z) < TIDY + 1.4 && (covers(bay, at, 0.7) || hypot(slot.x - at.x, slot.z - at.z) < TIDY)) tidy = { o, from: { ...at, y: o.g.position.y }, to: slot, t: 0 };
+    if (slot && hypot(slot.x - at.x, slot.z - at.z) < TIDY + 2 && (covers(bay, at, 1.2) || hypot(slot.x - at.x, slot.z - at.z) < TIDY)) tidy = { o, from: { ...at, y: o.g.position.y }, to: slot, t: 0 };
     g.save();
   }
   function rolls(dt) {
