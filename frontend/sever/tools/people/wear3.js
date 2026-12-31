@@ -2,7 +2,7 @@
 // him: the game pushes them forward until they touch what he wears, see near() in people3d.js. Only their shoulder straps stay where they
 // are drawn: there is a pair of them for everything he can wear on his body, laid upon it, and their ends run deep into the bag.
 // x < 0 is the side one sees in his window: there hangs what hangs at a side.
-import { clamp, mix, smooth } from "../tracer.js";
+import { smooth } from "../tracer.js";
 import { BODIES, PIECES as MAN, bonesTrunk } from "./man.js";
 import { facets, hue, over, point } from "./cage.js";
 
@@ -13,8 +13,9 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 // A bag from below upwards, its seam in the middle of the side that touches him: [height, half as wide, where it touches him, how far
 // it stands out, how much its middle bulges, how much is cut off its corners, how much higher it is on the far side].
 const sack = (list) => list.map(([y, w, a, b, belly = 0.018, c = 0.034, rise = 0]) => { const up = (z) => y + (rise * (z - a)) / (b - a || 1); return [[0, a], [w - c, a + 0.014], [w, a - c], [w, b + c], [w - c, b], [0, b - belly], [c - w, b], [-w, b + c], [-w, a - c], [c - w, a + 0.014]].map(([x, z]) => [x, up(z), z]); });
-// A pocket: rings of eight around a middle. [height, x, z, half as wide, half as deep, cut corners].
-const brick = (list) => list.map(([y, x, z, w, d, c = 0.012]) => [[-w, c - d], [-w, d - c], [c - w, d], [w - c, d], [w, d - c], [w, c - d], [w - c, -d], [c - w, -d]].map(([p, q]) => [x + p, y, z + q]));
+// A pocket: rings around a middle, [height, x, z, half as wide, half as deep, cut corners]. Only the two corners that look away from the bag
+// are cut, nobody sees the others: behind him those at -z, at his side, beside, those at -x.
+const brick = (list, beside) => list.map(([y, x, z, w, d, c = 0.012]) => (beside ? [[w, d], [w, -d], [c - w, -d], [-w, c - d], [-w, d - c], [c - w, d]] : [[-w, d], [w, d], [w, c - d], [w - c, -d], [c - w, -d], [-w, c - d]]).map(([p, q]) => [x + p, y, z + q]));
 // Something round, standing: [height, how thick], around a middle.
 const round = (list, x, z, n = 8) => list.map(([y, r]) => Array.from({ length: n }, (_, i) => { const a = ((i + 0.5) / n) * TURN; return [x + r * sin(a), y, z + r * cos(a)]; }));
 // A band that lies on something, open below, its edges sunk into it: [where, which way is out, half as wide]. Both ends go down as well.
@@ -35,7 +36,7 @@ const flap = (rows, { belly = 0.014, thick = 0.014 } = {}) => {
 // A leather belt over that flap and down the bag, beside the middle: the same line, x and how far it lies over it.
 const belt = (line, x, w, thick = 0.007, over = 0.006) => band(along(line).map(({ y, z, n }) => [[x, y + n[0] * over, z + n[1] * over], [0, ...n], w]), thick, 0.014);
 // A buckle, or anything else that is a small flat box: around a point, facing where n points.
-const plate = (p, n, w, h, t, cut = 0.8) => { const o = unit(n), s = unit(cross([0, 1, 0], o)), u = cross(o, s), at = (a, b, d) => p.map((v, c) => v + s[c] * a + u[c] * b + o[c] * d); return [[1, -0.012], [1, t * 0.7], [cut, t]].map(([k, d]) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => at(a * w * k, b * h * k, d))).concat([point(4, at(0, 0, t))]); };
+const plate = (p, n, w, h, t, cut = 0.8, plain) => { const o = unit(n), s = unit(cross([0, 1, 0], o)), u = cross(o, s), at = (a, b, d) => p.map((v, c) => v + s[c] * a + u[c] * b + o[c] * d); return [[1, plain ? 0 : -0.012], ...(plain ? [] : [[1, t * 0.7]]), [cut, t]].map(([k, d]) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => at(a * w * k, b * h * k, d))).concat([point(4, at(0, 0, t))]); };
 
 // ---------- colours ----------
 // Cloth gets darker towards the ground it is put down on, only not below: there it is dark by itself.
@@ -79,8 +80,7 @@ function strap(k, lady, wide, thick) {
     // The highest place below its whole width; then it is drawn tight: over a hollow it runs straight.
     const high = line.map(([p, n, w], i) => { const s = unit(cross(sub(line[min(i + 1, line.length - 1)][0], line[max(0, i - 1)][0]), n)); return max(...[-1, 0, 1].map((e) => height(k, lady, p.map((v, c) => v + s[c] * w * e - n[c] * 0.006), n) - 0.006)); });
     for (let t = 0; t < 12; t++) for (let i = 1; i < high.length - 1; i++) high[i] = max(high[i], (high[i - 1] + high[i + 1]) / 2);
-    const rows = band(line, 0, 0), last = rows.length - 1;
-    return rows.map((r, j) => { const i = clamp(j - 1, 0, line.length - 1), n = line[i][1]; return r.map((v, c) => { const h = high[i] + (j && j < last && c % 3 ? (i < THIN ? thick : 0.01) : -0.012); return v.map((q, a) => q + n[a] * h); }); });
+    return band(line, 0, 0).slice(1, -1).map((r, i) => { const n = line[i][1]; return r.map((v, c) => { const h = high[i] + (c % 3 ? (i < THIN ? thick : 0.01) : -0.012); return v.map((q, a) => q + n[a] * h); }); });
   })());
 }
 // Inside the bag it goes where the bag goes, and not with his hips.
@@ -100,7 +100,7 @@ const pack = [
   { id: "pack-buckle", size: [28, 28], soft: 0.1, sides: true, ...all("pack"), rows: () => plate([0.074, 1.196, -0.366], [0, 0, -1], 0.025, 0.021, 0.013), paint: buckle(0.074, 1.196, 0.014, 0.011, METAL, TAN) },
   // The pocket with a lid of its own.
   { id: "pack-pocket", size: [90, 60], soft: 0.3, ...all("pack"), paint: ({ p }) => (p[1] > 1.1475 ? line(hue(SAND), SAND2, p[1], 1.158, 0.005) : over(hue(OLIVE), hue(OLIVE2), 0.6 * smooth(1.1, 1.02, p[1]))),
-    rows: () => [point(8, [-0.17, 1.022, -0.275]), ...brick([[1.026, -0.17, -0.275, 0.026, 0.038], [1.05, -0.172, -0.275, 0.034, 0.05], [1.148, -0.17, -0.275, 0.032, 0.049], [1.146, -0.172, -0.275, 0.038, 0.057], [1.19, -0.17, -0.275, 0.035, 0.055], [1.212, -0.164, -0.275, 0.022, 0.045]]), point(8, [-0.16, 1.216, -0.275])] },
+    rows: () => [point(6, [-0.17, 1.022, -0.275]), ...brick([[1.026, -0.17, -0.275, 0.026, 0.038], [1.05, -0.172, -0.275, 0.034, 0.05], [1.148, -0.17, -0.275, 0.032, 0.049], [1.146, -0.172, -0.275, 0.038, 0.057], [1.19, -0.17, -0.275, 0.035, 0.055], [1.212, -0.164, -0.275, 0.022, 0.045]], true), point(6, [-0.16, 1.216, -0.275])] },
   { id: "pack-grip", size: [40, 20], soft: 0.2, ring: false, away: [0, 1.4, -0.19], ...all("pack"), rows: () => band([[-0.036, 1.44], [-0.03, 1.472], [0, 1.482], [0.03, 1.472], [0.036, 1.44]].map(([x, y], i) => [[x, y, -0.19], [[-1, 0.2, 0], [-0.7, 0.7, 0], [0, 1, 0], [0.7, 0.7, 0], [1, 0.2, 0]][i], 0.011]), 0.006, 0.004), paint: leather(TAN, TAN2) },
 ];
 
@@ -108,19 +108,19 @@ const pack = [
 // Taller, of warm brown canvas, for a long way: a red blanket rolled up on top of it, a pocket behind, a tin mug that hangs at its side.
 const BROWN = 0x735238, BROWN2 = 0x4c3422, FAWN = 0x916b47, FAWN2 = 0x6b4a2f, DARK = 0x3a271b, DARK2 = 0x5a3e2a, WOOL = 0xa32a22, WOOL2 = 0x6e1a17, CREAM = 0xcdb892, TIN = 0xb9bfbc;
 const LID2 = [[1.462, -0.159, 0.148, 0.03], [1.492, -0.2, 0.163, 0.036], [1.49, -0.288, 0.171, 0.038], [1.452, -0.35, 0.174, 0.038], [1.35, -0.384, 0.174, 0.038], [1.262, -0.395, 0.163, 0.036, 0.028]];
-const ROLL = [1.543, -0.262, 0.056], coil = (x, r) => Array.from({ length: 8 }, (_, i) => { const a = ((i + 0.5) / 8) * TURN; return [x, ROLL[0] + r * cos(a), ROLL[1] + r * sin(a)]; });
+const ROLL = [1.543, -0.262, 0.056], coil = (x, r) => Array.from({ length: 7 }, (_, i) => { const a = (i / 7) * TURN; return [x, ROLL[0] + r * cos(a), ROLL[1] + r * sin(a)]; });
 const bigpack = [
   { id: "bigpack-body", size: [150, 120], soft: 0.4, ...all("bigpack"), paint: cloth(BROWN, BROWN2), rows: () => [point(10, [0, 0.957, -0.255]), ...sack([[0.963, 0.128, -0.18, -0.315, 0.012], [1.002, 0.16, -0.156, -0.354], [1.11, 0.172, -0.153, -0.376, 0.024], [1.2, 0.166, -0.153, -0.366, 0.02], [1.36, 0.161, -0.153, -0.352], [1.466, 0.146, -0.157, -0.32]]), point(10, [0, 1.476, -0.24])] },
   { id: "bigpack-flap", size: [110, 90], soft: 0.4, ring: false, away: [0, 1.25, -0.25], ...all("bigpack"), rows: () => flap(LID2), paint: ({ p, v }) => line(over(hue(FAWN), hue(FAWN2), 0.5 * smooth(1.4, 1.26, p[1])), FAWN2, v, 0.9, 0.02) },
   { id: "bigpack-belt", size: [22, 100], soft: 0.2, sides: true, ring: false, away: [0.12, 1.2, -0.25], ...all("bigpack"), rows: () => belt([[1.455, -0.352], [1.352, -0.385], [1.256, -0.397], [1.215, -0.374], [1.12, -0.38], [1.055, -0.37]], 0.128, 0.0165, 0.007, 0.002), paint: leather(DARK, DARK2) },
   { id: "bigpack-buckle", size: [28, 28], soft: 0.1, sides: true, ...all("bigpack"), rows: () => plate([0.128, 1.225, -0.382], [0, 0, -1], 0.025, 0.021, 0.013), paint: buckle(0.128, 1.225, 0.014, 0.011, 0xb08a4a, DARK) },
   { id: "bigpack-pocket", size: [100, 60], soft: 0.3, ...all("bigpack"), paint: ({ p }) => (p[1] > 1.1565 ? line(hue(FAWN), FAWN2, p[1], 1.168, 0.005) : over(hue(BROWN), hue(BROWN2), 0.7 * smooth(1.1, 1.0, p[1]))),
-    rows: () => [point(8, [0, 1.004, -0.385]), ...brick([[1.008, 0, -0.387, 0.08, 0.026], [1.036, 0, -0.388, 0.1, 0.043, 0.018], [1.157, 0, -0.387, 0.098, 0.041, 0.018], [1.155, 0, -0.387, 0.106, 0.05, 0.018], [1.2, 0, -0.387, 0.103, 0.047, 0.018], [1.222, 0, -0.38, 0.088, 0.03]]), point(8, [0, 1.226, -0.37])] },
+    rows: () => [point(6, [0, 1.004, -0.385]), ...brick([[1.008, 0, -0.387, 0.08, 0.026], [1.036, 0, -0.388, 0.1, 0.043, 0.018], [1.157, 0, -0.387, 0.098, 0.041, 0.018], [1.155, 0, -0.387, 0.106, 0.05, 0.018], [1.2, 0, -0.387, 0.103, 0.047, 0.018], [1.222, 0, -0.38, 0.088, 0.03]]), point(6, [0, 1.226, -0.37])] },
   // The blanket: its end shows how it is rolled up, a pale stripe runs around it near both ends.
-  { id: "bigpack-roll", size: [120, 60], soft: 0.3, ...all("bigpack"), rows: () => [point(8, [-0.196, ROLL[0], ROLL[1]]), coil(-0.205, 0.046), coil(-0.196, 0.057), coil(-0.1, 0.0545), coil(0, 0.058), coil(0.1, 0.0545), coil(0.196, 0.057), coil(0.205, 0.046), point(8, [0.196, ROLL[0], ROLL[1]])],
+  { id: "bigpack-roll", size: [120, 60], soft: 0.3, ...all("bigpack"), rows: () => [point(7, [-0.196, ROLL[0], ROLL[1]]), coil(-0.205, 0.047), coil(-0.196, 0.059), coil(0, 0.057), coil(0.196, 0.059), coil(0.205, 0.047), point(7, [0.196, ROLL[0], ROLL[1]])],
     paint: ({ p }) => { const x = abs(p[0]), r = hypot(p[1] - ROLL[0], p[2] - ROLL[1]); return x > 0.194 && r < 0.05 ? over(hue(WOOL), hue(WOOL2), 1 - smooth(0.002, 0.006, abs(r - 0.026)) * 0.85) : over(hue(WOOL), hue(CREAM), smooth(0.014, 0.011, abs(x - 0.158))); } },
-  { id: "bigpack-tie", size: [20, 90], soft: 0.2, sides: true, ring: false, away: [0.1, ROLL[0], ROLL[1]], ...all("bigpack"), paint: leather(DARK, DARK2), rows: () => band(Array.from({ length: 8 }, (_, i) => { const a = -2.15 + (i * 4.3) / 7; return [[0.1, ROLL[0] + 0.055 * cos(a), ROLL[1] - 0.055 * sin(a)], [0, cos(a), -sin(a)], 0.013]; }), 0.006) },
-  { id: "bigpack-mug", size: [60, 40], soft: 0.25, ...all("bigpack"), rows: () => [point(8, [-0.216, 1.13, -0.3]), ...round([[1.13, 0.035], [1.206, 0.04], [1.212, 0.0425], [1.218, 0.04], [1.21, 0.035]], -0.216, -0.3), point(8, [-0.216, 1.15, -0.3])], paint: ({ p, j }) => (j > 4 ? hue(0x3b4040) : over(hue(TIN), hue(0x6d7473), 0.8 * smooth(1.204, 1.21, p[1]))) },
+  { id: "bigpack-tie", size: [20, 90], soft: 0.2, sides: true, ring: false, away: [0.1, ROLL[0], ROLL[1]], ...all("bigpack"), paint: leather(DARK, DARK2), rows: () => band([-3, -2, -1, 0, 1, 2, 3].map((i) => { const a = (i / 7) * TURN; return [[0.1, ROLL[0] + 0.058 * cos(a), ROLL[1] + 0.058 * sin(a)], [0, cos(a), sin(a)], 0.013]; }), 0.006).slice(1, -1) },
+  { id: "bigpack-mug", size: [60, 40], soft: 0.25, ...all("bigpack"), rows: () => [point(7, [-0.216, 1.13, -0.3]), ...round([[1.13, 0.035], [1.206, 0.04], [1.218, 0.0425], [1.216, 0.036]], -0.216, -0.3, 7), point(7, [-0.216, 1.145, -0.3])], paint: ({ p, j }) => (j > 3 ? hue(0x3b4040) : over(hue(TIN), hue(0x6d7473), 0.8 * smooth(1.204, 1.21, p[1]))) },
   { id: "bigpack-ear", size: [40, 16], soft: 0.2, ...all("bigpack"), paint: () => hue(TIN), rows: () => [[1.198, -0.335], [1.202, -0.362], [1.18, -0.373], [1.156, -0.364], [1.146, -0.335]].map(([y, z], i) => { const v = [[1, 0], [0.7, -0.7], [0, -1], [-0.7, -0.7], [-1, 0]][i]; return [[-0.008, 0.004], [0.008, 0.004], [0.008, -0.004], [-0.008, -0.004]].map(([x, h]) => [-0.216 + x, y + v[0] * h, z + v[1] * h]); }) },
   { id: "bigpack-loop", size: [16, 24], soft: 0.2, ring: false, away: [-0.15, 1.18, -0.33], ...all("bigpack"), paint: leather(DARK, DARK2), rows: () => band([[[-0.138, 1.262, -0.352], [-0.6, 0.8, 0], 0.009], [[-0.176, 1.246, -0.353], [-0.5, 0.86, 0], 0.009], [[-0.21, 1.212, -0.355], [-0.85, 0.5, 0], 0.009], [[-0.221, 1.182, -0.357], [-1, 0.1, 0], 0.009]], 0.005, 0.003) },
 ];
@@ -131,18 +131,18 @@ const MOSS = 0x4d5846, MOSS2 = 0x313a2d, POUCH = 0x5d6853, POUCH2 = 0x434d3b, CO
 // A long turn of rope that hangs behind him, of two strands: the groove between them is a corner of its own.
 const turn = (a) => [[-1, -0.5], [-0.75, 0.75], [-0.3, 1], [0, 0.55], [0.3, 1], [0.75, 0.75], [1, -0.5]].map(([o, h]) => { const q = 0.021 * o; return [(0.046 + q) * sin(a), 1.304 + (0.073 + q) * cos(a), -0.372 - 0.026 * h]; });
 const armypack = [
-  { id: "armypack-body", size: [150, 120], soft: 0.12, ...all("armypack"), paint: cloth(MOSS, MOSS2), rows: () => [point(10, [0, 0.955, -0.255]), ...sack([[0.957, 0.146, -0.165, -0.333, 0.004, 0.022], [0.985, 0.168, -0.153, -0.353, 0.005, 0.026], [1.2, 0.173, -0.153, -0.362, 0.006, 0.026], [1.43, 0.168, -0.153, -0.352, 0.005, 0.026]]), point(10, [0, 1.432, -0.25])] },
+  { id: "armypack-body", size: [150, 120], soft: 0.12, ...all("armypack"), paint: cloth(MOSS, MOSS2), rows: () => [point(10, [0, 0.955, -0.255]), ...sack([[0.957, 0.146, -0.165, -0.333, 0.004, 0.022], [0.985, 0.168, -0.153, -0.353, 0.005, 0.026], [1.2, 0.173, -0.153, -0.362, 0.006, 0.026], [1.43, 0.168, -0.153, -0.352, 0.005, 0.026]])] },
   { id: "armypack-lid", size: [130, 60], soft: 0.1, ...all("armypack"), paint: ({ p }) => line(hue(p[1] > 1.485 ? POUCH : MOSS), COAL, p[1], 1.42, 0.004), rows: () => [point(10, [0, 1.41, -0.25]), ...sack([[1.404, 0.18, -0.151, -0.372, 0.008, 0.026], [1.462, 0.181, -0.151, -0.374, 0.008, 0.026, 0.012], [1.488, 0.158, -0.168, -0.345, 0.006, 0.026, 0.016]]), point(10, [0, 1.502, -0.265])] },
   { id: "armypack-pouch", size: [90, 60], soft: 0.12, sides: true, ...all("armypack"), paint: ({ p }) => (p[1] > 1.1315 ? line(hue(POUCH), POUCH2, p[1], 1.142, 0.004) : over(hue(MOSS), hue(MOSS2), 0.6 * smooth(1.08, 0.99, p[1]))),
-    rows: () => [point(8, [0.086, 0.982, -0.385]), ...brick([[0.985, 0.086, -0.386, 0.06, 0.03, 0.01], [1.004, 0.086, -0.387, 0.072, 0.044, 0.012], [1.132, 0.086, -0.387, 0.072, 0.044, 0.012], [1.13, 0.086, -0.387, 0.078, 0.052, 0.012], [1.186, 0.086, -0.387, 0.077, 0.05, 0.012], [1.204, 0.086, -0.38, 0.066, 0.034, 0.01]]), point(8, [0.086, 1.206, -0.37])] },
-  { id: "armypack-tab", size: [18, 40], soft: 0.1, sides: true, ring: false, away: [0.086, 1.15, -0.36], ...all("armypack"), paint: () => hue(COAL), rows: () => band(along([[1.2, -0.408], [1.184, -0.437], [1.134, -0.439], [1.096, -0.4325]]).map(({ y, z, n }) => [[0.086, y, z], [0, ...n], 0.012]), 0.005) },
-  { id: "armypack-clip", size: [24, 24], soft: 0.1, sides: true, ...all("armypack"), rows: () => plate([0.086, 1.118, -0.436], [0, 0, -1], 0.018, 0.014, 0.01, 0.75), paint: () => hue(0x15181a) },
+    rows: () => [point(6, [0.086, 0.982, -0.385]), ...brick([[0.985, 0.086, -0.386, 0.06, 0.03, 0.01], [1.004, 0.086, -0.387, 0.072, 0.044, 0.012], [1.132, 0.086, -0.387, 0.072, 0.044, 0.012], [1.13, 0.086, -0.387, 0.078, 0.052, 0.012], [1.186, 0.086, -0.387, 0.077, 0.05, 0.012], [1.204, 0.086, -0.38, 0.066, 0.034, 0.01]]), point(6, [0.086, 1.206, -0.37])] },
+  { id: "armypack-tab", size: [18, 40], soft: 0.1, sides: true, ring: false, away: [0.086, 1.15, -0.36], ...all("armypack"), paint: () => hue(COAL), rows: () => band(along([[1.186, -0.438], [1.134, -0.4395], [1.096, -0.4325]]).map(({ y, z, n }) => [[0.086, y, z], [0, ...n], 0.012]), 0.005) },
+  { id: "armypack-clip", size: [24, 24], soft: 0.1, sides: true, ...all("armypack"), rows: () => plate([0.086, 1.118, -0.436], [0, 0, -1], 0.018, 0.014, 0.01, 0.75, true), paint: () => hue(0x15181a) },
   // The webbing that holds the lid down, on both sides of the rope.
-  { id: "armypack-web", size: [18, 60], soft: 0.1, sides: true, ring: false, away: [0.12, 1.3, -0.3], ...all("armypack"), paint: () => hue(COAL), rows: () => band(along([[1.478, -0.366], [1.46, -0.379], [1.402, -0.377], [1.392, -0.358], [1.19, -0.364]]).map(({ y, z, n }) => [[0.128, y, z], [0, ...n], 0.013]), 0.005) },
-  { id: "armypack-snap", size: [24, 24], soft: 0.1, sides: true, ...all("armypack"), rows: () => plate([0.128, 1.336, -0.363], [0, 0, -1], 0.021, 0.019, 0.013, 0.75), paint: () => hue(0x15181a) },
-  { id: "armypack-rope", size: [130, 40], soft: 0.3, ...all("armypack"), rows: () => Array.from({ length: 11 }, (_, i) => turn((i / 10) * TURN)), paint: ({ i, p }) => over(hue(HEMP), hue(HEMP2), (i === 2 || i === 3 ? 0.55 : 0) + 0.3 * smooth(1.3, 1.23, p[1])) },
-  { id: "armypack-tie", size: [40, 16], soft: 0.1, ring: false, away: [0, 1.3, -0.37], ...all("armypack"), paint: () => hue(COAL), rows: () => band([[-0.082, -0.362, -1, -0.4], [-0.066, -0.394, -0.8, -0.8], [-0.045, -0.404, -0.2, -1], [0.045, -0.404, 0.2, -1], [0.066, -0.394, 0.8, -0.8], [0.082, -0.362, 1, -0.4]].map(([x, z, a, b]) => [[x, 1.316, z], [a, 0, b], 0.014]), 0.004) },
-  { id: "armypack-bottle", size: [70, 70], soft: 0.3, ...all("armypack"), rows: () => [point(8, [-0.206, 0.998, -0.3]), ...round([[1.0, 0.034], [1.012, 0.0425], [1.1, 0.0425], [1.1, 0.0365], [1.17, 0.0365], [1.196, 0.021], [1.197, 0.0235], [1.226, 0.0225]], -0.206, -0.3), point(8, [-0.206, 1.23, -0.3])], paint: ({ j }) => hue(j < 3 ? POUCH2 : j === 3 ? COAL : j < 6 ? ALU : 0x1c2023) },
+  { id: "armypack-web", size: [18, 60], soft: 0.1, sides: true, ring: false, away: [0.12, 1.3, -0.3], ...all("armypack"), paint: () => hue(COAL), rows: () => band(along([[1.47, -0.376], [1.402, -0.378], [1.392, -0.359], [1.19, -0.364]]).map(({ y, z, n }) => [[0.128, y, z], [0, ...n], 0.013]), 0.005) },
+  { id: "armypack-snap", size: [24, 24], soft: 0.1, sides: true, ...all("armypack"), rows: () => plate([0.128, 1.336, -0.363], [0, 0, -1], 0.021, 0.019, 0.013, 0.75, true), paint: () => hue(0x15181a) },
+  { id: "armypack-rope", size: [130, 40], soft: 0.3, ring: false, away: [0, 1.304, -0.3], ...all("armypack"), rows: () => Array.from({ length: 9 }, (_, i) => turn((i / 8) * TURN)), paint: ({ i, p }) => over(hue(HEMP), hue(HEMP2), (i === 2 || i === 3 ? 0.55 : 0) + 0.3 * smooth(1.3, 1.23, p[1])) },
+  { id: "armypack-tie", size: [40, 16], soft: 0.1, ring: false, away: [0, 1.3, -0.37], ...all("armypack"), paint: () => hue(COAL), rows: () => band([[-0.08, -0.36, -1, -0.4], [-0.055, -0.402, -0.6, -1], [0.055, -0.402, 0.6, -1], [0.08, -0.36, 1, -0.4]].map(([x, z, a, b]) => [[x, 1.316, z], [a, 0, b], 0.014]), 0.004) },
+  { id: "armypack-bottle", size: [70, 70], soft: 0.3, ...all("armypack"), rows: () => [point(6, [-0.206, 0.998, -0.3]), ...round([[1.002, 0.038], [1.1, 0.0445], [1.1, 0.038], [1.17, 0.038], [1.198, 0.024], [1.228, 0.0235]], -0.206, -0.3, 6), point(6, [-0.206, 1.23, -0.3])], paint: ({ j }) => hue(j < 2 ? POUCH2 : j === 2 ? COAL : j < 5 ? ALU : 0x1c2023) },
 ];
 
 // From one strap of the army to the other across his chest, on everything he wears.
