@@ -421,6 +421,16 @@ describe('«Гром» in the yard', () => {
     expect(g.nearest()?.what).toBe('seat')
     g.panel.open('craft', { tab: 'carbay', recipe: 'grom' })
     expect([document.querySelector('.plan h2')!.textContent, document.querySelectorAll('.plan .tiles button').length, document.querySelectorAll('.recipes .card').length]).toEqual(['«Гром»', 6, 7])
+    g.panel.close(true)
+    // From behind he can push it out again. Then it is out for the game as well, and stays where he has left it.
+    beside(0, -2.95); run(0.2)
+    hands(true); pull(0, 1)
+    run(12, () => c().z > at.z + 5.5)
+    g.press(false); g.stick(0, 0); run(0.5)
+    expect([at.car, c().z > at.z + 5, !!g.cars.dock]).toEqual([0, true, false])
+    const left = c().z
+    g.load(); empty(); run(0.3)
+    expect([at.car, near(c().z, left)]).toEqual([0, true])
   })
 })
 

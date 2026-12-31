@@ -516,6 +516,8 @@ export function createCars(g) {
         c.spin += (c.v * dt) / 0.34;
         place(c, to.x, to.z, to.rot, dt);
         if (rolls(c)) return true;
+        // Pushed out of its room by hand it is out as well: the light goes off, and it stays where he leaves it.
+        if (c.kind === "grom" && !s.zone && homed(s)) { const h = hallOf(s); if (hypot(c.x - h.x, c.z - h.z) > 1.2) { h.car = 0; light(c); } }
         grip.stuck = 0;
         grip.by = null;
         if ((grip.sound -= dt) < 0) { grip.sound = 0.62; g.play("axle", 0.5 + min(1, abs(c.v)) * 0.5); g.noise(4.5); }
@@ -536,7 +538,8 @@ export function createCars(g) {
   // Before the gate it needs him no longer: it rolls in by itself and stands straight.
   function rolls(c) {
     const room = c.kind === "grom" && !s.zone && hallOf(s), way = room && !homed(s) && catches(room, c);
-    if (!way) return false;
+    // Only on its way in: whoever pushes it out of there does not want it back.
+    if (!way || (sin(c.rot) * (room.x - c.x) + cos(c.rot) * (room.z - c.z)) * c.v <= 0) return false;
     release();
     dock = { c, way, room, t: 0, long: 2.6, from: { x: c.x, z: c.z, rot: c.rot }, to: berth(s, room, way), sound: 0 };
     g.play("axle");
