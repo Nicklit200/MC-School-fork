@@ -108,7 +108,7 @@ describe('Sever words before an outing', () => {
   })
 
   it('tells the way: how far, how dangerous, on foot or by bicycle', () => {
-    const bor = ROADS.bor, way = (j: object, place: number, zone = 0) => { const v = pack.route(j, place, zone); return [v.to, v.go, v.how, v.far, v.word] }
+    const bor = ROADS.bor, way = (j: object, place: number, zone = 0, on = '') => { const v = pack.route(j, place, zone, on); return [v.to, v.go, v.how, v.far, v.word] }
     expect(way({ road: bor, stop: 1 }, 1)).toEqual([1, 'Бежать', 'Пешком', bor.length + ' м', ZONES[1].risk])
     // Another place is on the way: he gets as far as that one.
     expect(way({ road: bor, stop: 1 }, 3)[0]).toBe(1)
@@ -116,7 +116,10 @@ describe('Sever words before an outing', () => {
     // Home through the fog is no walk in the garden.
     expect(way({ road: bor, stop: 0, back: true }, 0, 1)).toEqual([0, 'Бежать', 'Пешком', bor.length + ' м', 'Опасно'])
     const ride = { ...ROADS.depot, by: 'cycle' }
-    expect(way({ road: ride, stop: 3 }, 3)).toEqual([3, 'Ехать', 'На велосипеде', ride.length + ' м', ZONES[3].risk])
+    // What he sits on carries him over every road, and only that.
+    expect(way({ road: ride, stop: 3 }, 3, 0, 'bike')).toEqual([3, 'Ехать', 'На велосипеде', ride.length + ' м', ZONES[3].risk])
+    expect(way({ road: bor, stop: 1 }, 1, 0, 'bike')).toEqual([1, 'Ехать', 'На велосипеде', bor.length + ' м', ZONES[1].risk])
+    expect(way({ road: null, stop: 3 }, 3, 0, 'moto')).toEqual([3, 'В путь', 'На мотоцикле', 'дорога свободна', ZONES[3].risk])
   })
 
   it('reminds him of the tool for his task only as long as he has none that does the same work', () => {

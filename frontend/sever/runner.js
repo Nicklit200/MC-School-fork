@@ -20,7 +20,7 @@ export const sideOf = (x, w) => { const u = x / w - 0.5; return Math.abs(u) < 0.
 // writes down what it has lost. tour: a short ride over a road that is free, see startRun: no shots, no report at the end, and one
 // tap takes him there at once.
 export function createRunner({ R, s, road, by = "", car = null, tour = false, back = false, gun = null, art = "", sound = "shot", quiet = false, shots = () => 0, few = 0, aim = null, rate = 0, calm = 0, knife = false, balm = null, hp = 100, max = 100, armor = 0, rise = false, quick = 1, smooth = 1, retry = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, onShot, onStab, onHeal, onHurt, onLost, onEnd, onDent }) {
-  const feel = feelOf(road, by, car?.kit), wheels = road.by !== "foot", engine = !!feel.engine, view = createFog({ road, by, back, gun, quiet, mild, steady, car, play }), run = startRun(s, road, back, seed, { by, knife, hp, max, armor, rise, quick, smooth, aim, rate, calm, noisy: quiet ? 5 : 13, car, tour }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
+  const feel = feelOf(road, by, car?.kit), wheels = feel !== RUN, engine = !!feel.engine, view = createFog({ road, by, back, gun, quiet, mild, steady, car, play }), run = startRun(s, road, back, seed, { by, knife, hp, max, armor, rise, quick, smooth, aim, rate, calm, noisy: quiet ? 5 : 13, car, tour }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
   view.meet(run);
   // Everything is prepared before the first step, so nothing jerks when somebody comes out of the fog.
   R.compile(view.scene, view.cam);
@@ -171,8 +171,9 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
       flash = 1;
       dentBy(e.n, !e.hard);
       if (big && !e.hard) voice("roar", 0.5, pan, 0.6);
-      row();
-      if (e.hard) teach("wall8", "Громила остановил «Гром». Таких объезжайте, пока нет тарана");
+      // Whoever has just been stopped dead wants to hear no praise.
+      if (e.hard) { run.car.row = 0; $(".combo").hidden = true; } else row();
+      if (e.hard) teach("wall8", "Громила остановил «Гром». Красных объезжайте, пока нет тарана");
     }
     else if (e.t === "spiked") { play("splat", 0.35, undefined, pan); view.dash?.fly("sparks", f.x, -f.z, 5); flash = 1; row(); }
     else if (e.t === "burst8") { view.smash(e.o, e.side); play("break", 1); play("bonk", 0.7); view.dash?.bump(e.side, 0.9); dentBy(e.n, true); }
@@ -331,7 +332,7 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
     if (rest) { set($(".balm b"), "textContent", rest > 1 ? String(rest) : ""); cure.classList.toggle("on", run.max - run.hp >= Math.min(balm.hp, run.max / 2) && !run.held); }
     // Nobody gets hold of him on a motorcycle, the knife stays on his belt.
     $(".blade").hidden = !run.knife || !!run.held || (engine && run.by !== "foot");
-    const tip = over ? "" : run.t < noteUntil ? note : run.t < tipUntil && !run.held && !tour ? (inside ? (run.car.kit.ram ? "Таран всё снесёт. Объезжайте только деревья и камни" : "Давите мелких. Громил и деревья объезжайте") : engine && run.by !== "foot" ? "Мелких мотоцикл сбивает. Громил и деревья объезжайте" : gun && n && !dry ? (mouse ? "A и D: уклониться, пробел: выстрел" : "Слева и справа: уклониться. Стреляет только кнопка") : mouse ? "A и D или стрелки, чтобы уклониться" : "Держите палец слева или справа, чтобы уклониться") : "";
+    const tip = over ? "" : run.t < noteUntil ? note : run.t < tipUntil && !run.held && !tour ? (inside ? (run.car.kit.ram ? "Таран всё снесёт. Объезжайте только деревья и камни" : "Мелких давите. Красных громил и деревья объезжайте") : engine && run.by !== "foot" ? "Мелких мотоцикл сбивает. Красных громил и деревья объезжайте" : gun && n && !dry ? (mouse ? "A и D: уклониться, пробел: выстрел" : "Слева и справа: уклониться. Стреляет только кнопка") : mouse ? "A и D или стрелки, чтобы уклониться" : "Держите палец слева или справа, чтобы уклониться") : "";
     set($(".tip"), "textContent", tip);
     // Somebody close who is out of the picture and can still reach him.
     let l = false, r = false;

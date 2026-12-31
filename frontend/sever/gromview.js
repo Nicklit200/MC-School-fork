@@ -6,7 +6,7 @@ import { built, count } from "./inventory.js";
 import { glyph } from "./icons.js";
 import { CANS, CELLS, KIT, KITS, NEED, PAINTS, PARTS, PLATE, TIN, bars, barred, canKit, canPaint, cells, chore, dead, done, fitNo, have, hung, hurt, isOn, kitNo, mendNo, paintNo, priceOf, ready, runs } from "./grom.js";
 import { hallOf, homed } from "./carbay.js";
-import { FLEET, RANGE, farOf, filled, fuelled, owns, petrol, steed } from "./cycle.js";
+import { FLEET, RANGE, farOf, filled, fuelled, owns, petrol, rides } from "./cycle.js";
 
 const NAME = "«Гром»";
 // The cards on the left: first the car, then whatever can be hung on it, then the paint.
@@ -52,19 +52,11 @@ export const plan = (s, recipe, tools) => (recipe === "paint" ? colours(s, tools
 const NAMES = { bike: "Велосипед", moto: "Мотоцикл", grom: NAME }, RIDE = { bike: [(s) => built(s, "bike")?.store?.length || BUILDS.bike.cells, 0], moto: [() => BUILDS.moto.cells, 1], grom: [(s) => Math.max(CELLS, cells(s)), CANS] };
 // fog: is there a ride through it on the way? Where the road is free nothing is taken from the tank.
 export function fleet(s, place, fog = true) {
-  const far = farOf(place), now = s.zone ? "" : steed(s, place);
+  const far = farOf(place), now = rides(s);
   if (!far) return "";
   return '<ul class="fleet">' + [...FLEET].reverse().map((k) => {
     const [room, need] = RIDE[k], own = owns(s, k), near = RANGE[k] < far, dry = own && !near && !s.zone && (k === "moto" ? fog && !fuelled(s) : k === "grom" ? dead(s) || (fog && !filled(s)) : false);
     const word = near ? "не доедет" : !own ? "ещё нет" : k === "grom" && dead(s) ? "разбит" : dry ? "пустой бак" : fog && need ? "бензин: " + need : "без бензина";
     return '<li class="' + (near || !own ? "off" : dry ? "dry" : "") + (k === now ? " on" : "") + '" aria-label="' + NAMES[k] + ", мест: " + room(s) + ", " + word + '"><b>' + glyph(k === "grom" ? "car" : k) + room(s) + glyph("pack") + "</b>" + word + "</li>";
   }).join("") + "</ul>";
-}
-// The three buttons in the window before an outing: whatever he has that gets there.
-export function stable(s, goal, dist, fog) {
-  if (s.zone || !farOf(goal)) return null;
-  const list = [...FLEET].reverse().filter((k) => RANGE[k] >= farOf(goal) && owns(s, k));
-  if (list.length < 2) return null;
-  const n = petrol(s), cans = (v) => v + (v % 10 === 1 && v % 100 !== 11 ? " канистра" : v % 10 > 1 && v % 10 < 5 && (v % 100 < 10 || v % 100 > 20) ? " канистры" : " канистр");
-  return list.map((k) => ({ k, name: NAMES[k], on: steed(s, goal) === k, off: k === "moto" ? fog && !fuelled(s) : k === "grom" ? dead(s) || (fog && !filled(s)) : false, what: k === "bike" ? (fog ? dist : "без бензина") : !fog && !(k === "grom" && dead(s)) ? "без бензина" : k === "moto" ? (s.cycle.tank === 1 ? "бак полон" + (n ? ", ещё " + n : "") : n ? cans(n) : "нет бензина") : dead(s) ? "разбит" : s.grom.tank === 1 ? "бак полон" : n < CANS ? "нужно " + CANS + " канистры" : Math.round(s.grom.hp) + " из 100" }));
 }

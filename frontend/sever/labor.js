@@ -1,0 +1,138 @@
+// What his own work costs him. Out of the backpack he makes a thing by hand in about two seconds, and nothing is taken for it
+// before it is ready. At a station it takes longer: there he works as long as he stands at it, and what he has begun waits for
+// him as it is. The fire of furnace and stove works alone, but only while he is at home. Rules and words without a screen, so
+// that tests can cover them. How it looks: toil.js, in the windows: orders.js, and what the others make for him: works.js.
+import { ITEMS, RECIPES } from "./data.js";
+import { built, hasOne, put, staffed, sumOf, take, missing } from "./inventory.js";
+import { arrange, attempt, bring, stow } from "./stock.js";
+import { isGun } from "./guns.js";
+
+// ---------- the numbers ----------
+// Seconds for one piece by hand: two of them, for these a little more or less.
+const HAND = { axe: 3, knife: 3, spear: 3, bandage: 1.2 }, QUICK = 2;
+export const handOf = (k) => HAND[k] || QUICK;
+// The big box for the bicycle, and a batch of meat over the campfire.
+export const FIT = 3, ROAST = 2.4;
+// Seconds for one piece, or for one batch of it, at a station. Weapons have none: he puts them together himself, see table.js.
+const OWN = {
+  plank: 3, birchplank: 3, oakplank: 5, mapleplank: 5, chainsaw: 75,
+  ingot: 5, copperbar: 5, titanbar: 12, steel: 12, spring: 8, tube: 16, receiver: 20, plate: 8, disc: 12,
+  crowbar: 25, machete: 30, vest: 45, helmet: 45, armor: 90, pads: 45, berets: 40, bigpack: 45, cutter: 60, sledge: 45,
+  powder: 6, wrench: 30, fuel: 15,
+  skewer: 8, omelet: 8, broth: 10, ragout: 12, porridge: 12, soup: 15, pie: 18,
+};
+export const ownOf = (k) => (isGun(k) || !RECIPES[k]?.at ? 0 : OWN[k] || 30);
+// So many of a kind in one go.
+export const MANY = 99;
+// Where the fire works for him. Everywhere else it is his hands.
+const FIRE = ["furnace", "stove", "smeltery"];
+export const isFire = (t) => FIRE.includes(t);
+
+// ---------- what lies at a station ----------
+// The stove belongs to the house and is no building of his.
+export const desk = (s, t) => (t === "stove" ? (s.stove ||= { t: "stove" }) : built(s, t));
+// mine: { k, n, done, t, took, full }. n: so many pieces or batches, done: so many of them are ready, t: seconds of work in the
+// one he is at, took: what lies there for it, full: when it found no place on the shelves.
+export const mineOf = (s, t) => desk(s, t)?.mine || null;
+// What he has begun with his hands and not finished: one tap goes on with it.
+export const waits = (s, t) => !isFire(t) && !!mineOf(s, t);
+// All that is under way, as [station, mine].
+export const all = (s) => [...s.built, ...(s.stove ? [s.stove] : [])].filter((b) => b.mine).map((b) => [b.t, b.mine]);
+// Seconds until all of it is ready.
+export const rest = (q) => (q.n - q.done) * ownOf(q.k) - q.t;
+export const batch = (k) => RECIPES[k].n || 1;
+
+// What is his is never lost: without a free place it lies on top of the full shelves.
+export function shelve(s, k, n, w) {
+  n = stow(s, k, n, w);
+  while (n > 0) { s.chest.push(null); n = put(s.chest, s.chest.length, k, n, w); }
+}
+const back = (s, took) => { for (const [k, n] of Object.entries(took || {})) shelve(s, k, n); arrange(s); };
+// The material for one piece goes from the shelves to the station.
+function fetch(s, q) {
+  const { cost } = RECIPES[q.k];
+  if (missing(s, cost).length) return false;
+  for (const [k, n] of Object.entries(cost)) take(s, k, n);
+  arrange(s);
+  q.took = { ...cost };
+  q.t = 0;
+  return true;
+}
+
+// ---------- the work ----------
+// Why he cannot make it there with his own hands, or nothing.
+export function refuses(s, t, k) {
+  const r = RECIPES[k];
+  return !desk(s, t) || !r || r.order || !ownOf(k) || !staffed(s, r) ? "no" : hasOne(s, k) ? "one" : "";
+}
+// Begins with so many of it. The same thing again: so many more. Something else takes the place of what lay there, and what had
+// been taken for that lies on the shelves again.
+export function start(s, t, k, n = 1) {
+  if (!(n >= 1) || refuses(s, t, k)) return false;
+  const b = desk(s, t), old = b.mine;
+  if (old?.k === k) { old.n = Math.min(MANY, old.n + n); return true; }
+  const mine = { k, n: Math.min(MANY, Math.floor(n)), done: 0, t: 0 };
+  // The old one goes first: its material may be what the new one needs.
+  if (old) drop(s, t);
+  if (!fetch(s, mine)) return false;
+  b.mine = mine;
+  return true;
+}
+// So many seconds of it have passed. Returns what is ready: { got: [{ k, n, home }], end }. home: it lies on the shelves, not in
+// his backpack. end: "" it goes on, "done": that was the last one, "full": there is no room for it, "short": nothing is left to
+// go on with. shots: how good a gun of his is, see guns.js.
+export function toil(s, t, sec) {
+  const b = desk(s, t), got = [];
+  let end = "";
+  while (b?.mine) {
+    const q = b.mine, own = ownOf(q.k);
+    if (!q.took && !fetch(s, q)) { delete b.mine; end = "short"; break; }
+    if (own - q.t > sec) { q.t += sec; break; }
+    sec -= Math.max(0, own - q.t);
+    q.t = own;
+    const n = batch(q.k), had = sumOf(s.bag, q.k);
+    if (!attempt(s, () => !bring(s, q.k, n))) { q.full = s.time; end = "full"; break; }
+    got.push({ k: q.k, n, home: sumOf(s.bag, q.k) === had });
+    q.done++;
+    q.t = 0;
+    delete q.took;
+    delete q.full;
+    if (q.done >= q.n) { delete b.mine; end = "done"; }
+  }
+  return { got, end };
+}
+// He takes it back: what lies there half done is material on the shelves again.
+export function drop(s, t) {
+  const b = desk(s, t);
+  if (!b?.mine) return false;
+  const { took } = b.mine;
+  delete b.mine;
+  back(s, took);
+  return true;
+}
+// The fires that burn now. What found no place looks for one again every second, not in every picture.
+export const fires = (s) => (s.zone ? [] : all(s).filter(([t, q]) => isFire(t) && !(q.full !== undefined && Math.abs(s.time - q.full) < 1)).map(([t]) => t));
+
+// ---------- in words ----------
+const low = (k) => { const { name } = ITEMS[k]; return name[0].toLowerCase() + name.slice(1); };
+export const count = (q) => q.done * batch(q.k) + " из " + q.n * batch(q.k);
+export const secs = (v) => Math.max(1, Math.ceil(v)) + "\u00a0с";
+// Beside the button with the hand: what waits there, or what burns.
+export const label = (s, t) => { const q = mineOf(s, t), of = q && q.n * batch(q.k) > 1; return !q ? "" : isFire(t) ? (q.full !== undefined ? "склад полон, " : "") + low(q.k) + (of ? ", готово " + count(q) : ", ещё " + secs(rest(q))) : "Продолжить: " + low(q.k) + (of ? ", " + count(q) : ""); };
+// What he does with his hands, in one word.
+const DOES = { saw: "Пилю", sawmill: "Пилю", bench: "Мастерю", gunbench: "Собираю", garage: "Собираю", smithy: "Кую" }, SEWN = ["bigpack", "pads", "berets"], MIXED = ["powder", "fuel"];
+export const doing = (t, k) => (SEWN.includes(k) ? "Шью" : MIXED.includes(k) ? "Смешиваю" : k === "chainsaw" ? "Собираю" : DOES[t] || "Делаю") + ": " + low(k);
+
+// ---------- older and damaged games ----------
+export function sane(s) {
+  const fine = Number.isFinite, good = (o) => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {}).filter(([k, n]) => ITEMS[k] && fine(n) && n > 0).map(([k, n]) => [k, Math.floor(n)]));
+  s.stove = { t: "stove", ...(s.stove && typeof s.stove === "object" && s.stove.mine ? { mine: s.stove.mine } : {}) };
+  for (const b of [...s.built, s.stove]) {
+    const q = b.mine;
+    if (q === undefined) continue;
+    if (!q || typeof q !== "object" || !ownOf(q.k) || !fine(q.n) || !fine(q.done) || q.done < 0 || q.done >= q.n) { delete b.mine; back(s, good(q?.took)); continue; }
+    const took = good(q.took);
+    b.mine = { k: q.k, n: Math.min(MANY, Math.floor(q.n)), done: Math.floor(q.done), t: Object.keys(took).length && fine(q.t) ? Math.max(0, Math.min(ownOf(q.k), q.t)) : 0, ...(Object.keys(took).length ? { took } : {}), ...(fine(q.full) ? { full: q.full } : {}) };
+  }
+  return s;
+}

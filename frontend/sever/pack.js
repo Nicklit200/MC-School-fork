@@ -1,13 +1,11 @@
 // Packing before an outing, as in games about raids: on the left all he owns at home by its use, on the right he himself.
 // First the rules without a screen, so that tests can cover them, then the window.
-import { BUFFS, ITEMS, RECIPES, WEARS, ZONES } from "./data.js";
+import { BUFFS, BUILDS, ITEMS, RECIPES, WEARS, ZONES } from "./data.js";
 import { KIN, POCKETS, buffed, cureOf, findTool, guard, lasts, maxHp, missing, packSize, put, shift, slotCount, slotOf, sumOf } from "./inventory.js";
 import { arrange, attempt, carry, forgot, stow, wider } from "./stock.js";
 import { isGun, low, num, shots, sureOf } from "./guns.js";
 import { cuts, might, powered } from "./power.js";
-import { ROADS } from "./roads.js";
-import { bike, isBeyond, isFar, moto, petrol, steed } from "./cycle.js";
-import { stable } from "./gromview.js";
+import { bike, lineOf, moto, rides } from "./cycle.js";
 import { GOOD, OBJECT, armed } from "./vault.js";
 import { glyph } from "./icons.js";
 import { play } from "./sound.js";
@@ -160,18 +158,15 @@ export function lacks(s, fog, engine, to = 0) {
   if (!quick) return "Лечиться в пути будет нечем";
   return weapon ? "" : "В руке пусто, вблизи драться нечем";
 }
-// On foot, by bicycle or on the motorcycle, how far, and what kind of a way it is. The first one: see journey() in game.js.
-// on: what he rides, see rides() in cycle.js. goal: where all of it leads.
+// How he goes, how far, and what kind of a way it is. The first one: see journey() in game.js. on: what he sits on, see rides() in
+// cycle.js: with that he goes, there is nothing to choose here. goal: where all of it leads. box: how much goes into it.
+const HOW = { bike: "На велосипеде", moto: "На мотоцикле", grom: "На «Громе»" };
+// He cannot set out like that, see afoot() in cycle.js: then the button leads him to what he has to sit on.
+const LEAD = { bike: "К велосипеду", moto: "К мотоциклу", grom: "К «Грому»", feet: "Понятно" };
+export const boxOf = (s, on = rides(s)) => (on === "grom" ? s.truck.length : on ? (on === "moto" ? moto(s) : bike(s))?.store?.length || BUILDS[on].cells : 0);
 export function route({ road, stop }, place, zone = 0, on = "") {
-  const to = road ? stop : place, { by } = road || Object.values(ROADS).find((r) => r.to === (place || zone)) || {}, ride = !!by && by !== "foot", engine = ride && (["moto", "grom"].includes(on) || by === "moto" || by === "car"), how = engine ? (on === "grom" || by === "car" ? "На «Громе»" : "На мотоцикле") : ride ? "На велосипеде" : "Пешком", more = { goal: place, ...(engine ? { engine } : {}) };
-  return road ? { ...more, to, how, go: ride ? "Ехать" : "Бежать", fog: true, risk: to || 3, word: to ? ZONES[to].risk : "Опасно", more: " через туман", far: road.length + " м" } : { ...more, to, how, go: "В путь", fog: false, risk: to, word: ZONES[to].risk, far: "дорога свободна" };
-}
-
-// He has both and is about to leave for a far place: then he may choose. dry: why the motorcycle has to stay at home.
-export function choice(s, goal) {
-  if (s.zone || !isFar(goal) || isBeyond(goal) || !bike(s) || !moto(s)) return null;
-  const n = petrol(s), full = s.cycle.tank === 1;
-  return { on: steed(s), dry: !n && !full, fuel: full ? "бак полон" + (n ? ", ещё " + n : "") : n ? num(n, "канистра", "канистры", "канистр") : "нет бензина" };
+  const to = road ? stop : place, engine = ["moto", "grom"].includes(on), more = { goal: place, on, ...(engine ? { engine } : {}), to, how: HOW[on] || "Пешком" };
+  return road ? { ...more, go: on ? "Ехать" : "Бежать", fog: true, risk: to || 3, word: to ? ZONES[to].risk : "Опасно", more: " через туман", far: road.length + " м" } : { ...more, go: "В путь", fog: false, risk: to, word: ZONES[to].risk, far: "дорога свободна" };
 }
 
 // ---------- the window ----------
@@ -227,14 +222,10 @@ export function createPack({ g, s, root, art, btn, facts, tracked, render, trip 
     if (make && !lack.length) return '<button class="place forge knife' + pop("gear:knife") + '" data-op="kit:make:knife"><span>' + pic + "</span><p><b>Сделать нож</b>спасёт от захвата в тумане</p></button>";
     return '<button class="place ' + p + (o ? "" : f ? " can" : " none") + (fit === p ? " chosen" : "") + pop("gear:" + p) + '" data-slot="gear:' + p + '" aria-label="' + (o ? label(o) : bare[0] + (lack.length ? ", не хватает: " + lack.map(([k, n]) => small(k) + " " + n).join(", ") : "")) + '"><span>' + pic + "</span><p>" + text + "</p></button>";
   }
-  // Bicycle, motorcycle or the car: one tap, and it is remembered for the next time.
-  function steeds(way) {
-    const list = stable(s, way.goal, way.far, way.fog);
-    if (!list) return "";
-    return '<div class="steeds' + (list.length > 2 ? " three" : "") + '">' + list.map(({ k, name, what, on, off }) => '<button data-op="kit:steed:' + k + '" aria-pressed="' + on + '" class="' + (on ? "on" : "") + (off ? " dry" : "") + '">' + glyph(k === "grom" ? "car" : k) + "<span><b>" + name + "</b>" + what + "</span></button>").join("") + "</div>";
-  }
+  // What he sits on and how much its box holds: he has chosen it in the yard, by getting on.
+  const seat = ({ on }) => (on ? '<span class="seat">' + glyph(on === "grom" ? "car" : on) + "<b>" + boxOf(s, on) + "</b>" + glyph("pack") + "</span>" : "");
   function self() {
-    const way = trip(), { to, fog } = way, lack = lacks(s, fog, way.engine, way.goal || to), both = steeds(way), hurt = s.hp < maxHp(s), cure = hurt && remedy(), free = slotCount(s), bag = s.bag.slice(0, free), full = bag.filter(Boolean).length, more = PLACES.some((p) => offer(s, p));
+    const way = trip(), { to, fog } = way, up = g.stand?.(way.goal), lack = lacks(s, fog, way.engine, way.goal || to), hurt = s.hp < maxHp(s), cure = hurt && remedy(), free = slotCount(s), bag = s.bag.slice(0, free), full = bag.filter(Boolean).length, more = PLACES.some((p) => offer(s, p));
     const few = (o) => '<span class="' + (low(o) ? "few" : "") + '">' + (powered(o.k) ? cuts : shots)(o.w) + "</span>";
     const big = place("knife", "knife", () => "<b>Нож</b>спасёт от захвата в тумане", ["Нож", "спасёт от захвата"]) +
       place("gun", "gun", (o) => "<b>" + ITEMS[o.k].name + "</b>" + few(o) + "<br>точность " + sureOf(s, o.k) + "%", ["Огнестрел", "", "нет, только уклоняться"]) +
@@ -245,9 +236,9 @@ export function createPack({ g, s, root, art, btn, facts, tracked, render, trip 
     if (order.length !== free) order = [...bag.keys()].sort((a, b) => !bag[a] - !bag[b]);
     const cells = s.zone ? "" : '<div class="load"><p class="sum">' + glyph("pack") + "<b>" + (free - full) + "</b>место</p><div class=\"cells\">" + order.map((i) => slot("bag:" + i, bag[i])).join("") + "</div></div>";
     return '<section class="self' + (s.zone ? " outside" : "") + '" data-drop="' + (s.zone ? "gear" : "bag") + '"><div class="hands">' + big + '</div><div class="worn"><p class="sum">' + glyph("shield") + "<b>" + guard(s) + "%</b>защита</p>" + body + "</div>" + cells +
-      '<div class="leave"><h1>' + ZONES[to].name + '<small class="risk' + way.risk + '">' + way.word + "</small></h1>" + (both || "<p>" + way.how + (way.more ? "<span>" + way.more + "</span>" : "") + ", " + way.far + (buffed(s) ? '<u>' + glyph(BUFFS[s.buff.k].icon) + lasts(s) + "</u>" : "") + "</p>") + '<p class="lack' + (lack ? "" : " ok") + '">' + (lack ? ALAS : glyph("check")) + (lack || "Всё нужное с вами") + "</p><footer>" + btn("tomap", glyph("map"), "square") +
+      '<div class="leave"><h1>' + ZONES[to].name + '<small class="risk' + way.risk + '">' + way.word + "</small></h1>" + (up ? '<p class="walk">' + lineOf(s, way.goal) : "<p>" + way.how + (way.more ? "<span>" + way.more + "</span>" : "") + ", " + way.far + seat(way)) + (buffed(s) ? '<u>' + glyph(BUFFS[s.buff.k].icon) + lasts(s) + "</u>" : "") + "</p>" + '<p class="lack' + (lack ? "" : " ok") + '">' + (lack ? ALAS : glyph("check")) + (lack || "Всё нужное с вами") + "</p><footer>" + btn("tomap", glyph("map"), "square") +
       (hurt ? '<button data-op="kit:heal" class="square health' + (s.hp < maxHp(s) / 2 ? " low" : "") + '" aria-label="Здоровье ' + Math.ceil(s.hp) + " из " + maxHp(s) + (cure ? ". Подлечиться" : "") + '"' + (cure ? "" : " disabled") + ">" + glyph("heart") + "<b>" + Math.ceil(s.hp) + "</b>" + (cure ? "<i>" + glyph("plus") + "</i>" : "") + "</button>" : "") +
-      (more ? btn("kit:best", "Взять лучшее", "teal") : "") + btn("depart", way.go, "gold wide") + "</footer></div></section>";
+      (more ? btn("kit:best", "Взять лучшее", "teal") : "") + btn("depart", up ? LEAD[up] : way.go, "gold wide") + "</footer></div></section>";
   }
   // What he heals with before he goes: the weakest that lies at home, then what he carries.
   function remedy() {
@@ -321,12 +312,6 @@ export function createPack({ g, s, root, art, btn, facts, tracked, render, trip 
     } else if (what === "make") {
       const from = root.querySelector(".forge")?.getBoundingClientRect();
       if (g.craft(a, 1)) { said = "<b>" + ITEMS[a].name + "</b> готов и уже " + WORN[slotOf(a)] + ". В тумане он спасёт вас один раз."; moved.push({ k: a, from, to: "gear:" + slotOf(a) }); }
-    } else if (what === "steed") {
-      const c = stable(s, trip().goal, "", trip().fog)?.find((v) => v.k === a), dry = !c || c.off;
-      if (!dry) s.cycle.pick = a;
-      said = a === "grom" ? (!dry ? "<b>На «Громе».</b> Багажник на " + s.truck.length + " ячеек. " + (trip().fog ? "На поездку уйдут две канистры." : "Дорога свободна, бензин не тратится.") : s.grom.hp > 0 ? "<b>Бензина мало.</b> «Грому» нужны две канистры: они попадаются в багажниках машин, в гаражах и в депо." : "<b>«Гром» разбит.</b> Почините его сталью в автобоксе.") : dry ? "<b>Бензина нет.</b> Канистры попадаются в багажниках машин, в гаражах и в депо." : a === "moto" ? "<b>На мотоцикле.</b> Багажник на 30 ячеек. Канистры хватит туда и обратно." : "<b>На велосипеде.</b> Бензин останется дома, багажник вдвое меньше.";
-      play(dry ? "full" : "click");
-      g.changed();
     } else if (what === "heal") {
       const [list, i] = remedy() || [];
       if (list) { const { k } = list[i], was = s.hp; g.consume(list, i); if (!s.zone) arrange(s); said = "<b>" + ITEMS[k].name + ":</b> здоровье " + Math.ceil(s.hp) + " из " + maxHp(s) + (s.hp > was ? "." : ""); g.changed(); }

@@ -56,7 +56,25 @@ export function lane(world, s, m, taken = [], aspect = innerWidth / innerHeight)
     const way = taut(world, [p, ...world.path(p, s, 9000, "foe"), { x: s.x, z: s.z }], 0.3, l), q = way.at(-2), a = Math.atan2(q.x - s.x, q.z - s.z);
     if (way.length > 1 && gap(q, s) >= JUMP + 0.2 && Math.abs(turned(a - man)) > 0.8 && long(way) < 17) list.push({ way, a, hid: true, worth: worth(a, true, long(way)) });
   }
-  return list.sort((v, w) => w.worth - v.worth)[0] || { way: [at(man + P, JUMP + 0.4), { x: s.x, z: s.z }], a: turned(man + P), hid: false };
+  // In a house: up or down the stairs, or out of another room, around a corner.
+  if (world.place && indoors && !list.some((v) => v.hid)) {
+    const near = world.place.stairs.filter((f) => f.a === l || f.b === l).map((f) => world.ends(f, l)).map(([top, low]) => [{ x: low.x + (top.x - low.x) * 0.25, z: low.z + (top.z - low.z) * 0.25 }, { ...top, l }]).concat(world.place.W.rooms.filter((R) => R.open && R.l === l).flatMap((R) => [0.2, 0.5, 0.8].flatMap((u) => [0.2, 0.5, 0.8].map((v) => [{ x: R.r[0] + (R.r[2] - R.r[0]) * u, z: R.r[1] + (R.r[3] - R.r[1]) * v, l }]))), l ? [] : lurk(world, s, 5, { taken, aspect }).map((p) => [{ ...p, l }]));
+    // Only those he cannot see from here, the ones behind his back first. A way costs time, so only a few of them are tried.
+    const hero = { x: s.x, z: s.z, l }, hid = near.map((from) => [from, from.at(-1)]).filter(([, p]) => gap(p, s) > 3 && gap(p, s) < 13 && !world.blocked(p.x, p.z, 0.3, null, l)).map(([from, p]) => [from, p, Math.abs(turned(Math.atan2(p.x - s.x, p.z - s.z) - man)) - gap(p, s) * 0.08 + (from.length > 1 ? 1 : 0)]).sort((v, w) => w[2] - v[2]);
+    let tries = 0;
+    for (const [from, p] of hid) {
+      if (tries > 3 || list.filter((v) => v.hid).length > 1) break;
+      if (!world.between({ ...p, l }, hero)) continue;
+      tries++;
+      const steps = world.path({ ...p, l }, hero, 5000, "foe"), end = steps.at(-1);
+      if (!end || gap(end, s) > 2 || long(steps) > 17) continue;
+      const way = [...from.slice(0, -1), ...taut(world, [p, ...steps, { x: s.x, z: s.z }], 0.28, l)], q = way.at(-2), a = Math.atan2(q.x - s.x, q.z - s.z);
+      // The corner may be nearer than in a wood, he takes it in his leap.
+      if (gap(q, s) >= MEET + 0.55 && long(way) > JUMP + 1 && Math.abs(turned(a - man)) > 0.7) list.push({ way, a, hid: true, worth: worth(a, true, long(way)) });
+    }
+  }
+  // Nowhere is room for it, on a narrow landing or before a wall: then nothing happens.
+  return list.sort((v, w) => w.worth - v.worth)[0] || null;
 }
 
 // g: what it needs of the game, see game.js.
@@ -73,7 +91,9 @@ export function createMoment(g) {
 
   // Everything is laid out before he runs: his way, where the man meets him, and when.
   function plan() {
-    const { m } = on, world = g.world, l = s.l || 0, { way, a } = lane(world, s, m, g.foes), e = { x: Math.sin(a), z: Math.cos(a) }, w = arm(m), h = hero();
+    const { m } = on, world = g.world, l = s.l || 0, one = lane(world, s, m, g.foes);
+    if (!one) return false;
+    const { way, a } = one, e = { x: Math.sin(a), z: Math.cos(a) }, w = arm(m), h = hero();
     // To which side of the lane the man keeps: to his own.
     const p = (m.x - h.x) * e.z - (m.z - h.z) * e.x >= 0 ? { x: e.z, z: -e.x } : { x: -e.z, z: e.x }, at = (u, v) => ({ x: h.x + e.x * u + p.x * v, z: h.z + e.z * u + p.z * v });
     // Past the hero and into the way of that one, or, with a gun, far enough beside him that one sees who fires.
@@ -90,6 +110,7 @@ export function createMoment(g) {
     camera.x = h.x + e.x * 0.8;
     camera.z = h.z + e.z * 0.8;
     g.play("groan", 0.8);
+    return true;
   }
   // He was further away: he walks up to the hero first, and that is all that happens.
   function meet(dt) {
@@ -215,7 +236,7 @@ export function createMoment(g) {
         on.m.g.rotation.set(0, on.m.dir, 0, "YXZ");
         return others(dt);
       }
-      plan();
+      if (!plan()) { const { then } = on; end(); return void then(); }
     }
     const { hit } = on, near = Math.max(0, Math.min(1, (on.t - hit + SLOW.from + 0.05) / 0.05)) * (1 - Math.max(0, Math.min(1, (on.t - hit - SLOW.to) / 0.09)));
     rate = 1 + (SLOW.rate - 1) * near;

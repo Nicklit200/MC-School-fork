@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 // @ts-ignore: plain JS game module
 import { STEPS } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
-import { BITE, RIDE, ROADS, RUN, canShoot, fair, feelOf, finishRun, firstLock, foesOf, isClear, isRun, lockOf, opensWith, left, progressOf, returned, startRun, stepRun, total, trip } from '../../sever/roads.js'
+import { BITE, RIDE, ROADS, RUN, canShoot, fair, feelOf, finishRun, firstLock, foesOf, isClear, isRun, lockOf, opensWith, left, progressOf, returned, startRun, stepRun, total, trip, widened } from '../../sever/roads.js'
 // @ts-ignore: plain JS game module
 import { NARROW, PATTERN_NAMES, THINGS, widthAt } from '../../sever/crowd.js'
 // @ts-ignore: plain JS game module
@@ -29,11 +29,12 @@ const steps = (run: any, sec: number, input: any = {}) => { const log: any[] = [
 describe('Sever fields in the fog', () => {
   it('are wide open, long enough for a minute, and closed only by what grows at their edges', () => {
     expect(RUN.side * 2).toBeGreaterThanOrEqual(32)
-    expect(runs.map((r) => r.by)).toEqual(['foot', 'cycle', 'foot', 'cycle', 'cycle', 'cycle', 'moto', 'car'])
+    expect(runs.map((r) => r.by)).toEqual(['foot', 'moto', 'foot', 'cycle', 'car', 'moto', 'cycle', 'cycle', 'moto', 'moto', 'car'])
     for (const r of runs) {
       const sec = r.length / feelOf(r).speed
       // In the car everything goes by faster, and it cannot take so much of it.
-      expect(sec, r.id).toBeGreaterThan(r.by === 'car' ? 42 : 49)
+      // The same for the roads that were made for a bicycle and are ridden with an engine now: they are over sooner.
+      expect(sec, r.id).toBeGreaterThan(r.by === 'car' ? 26 : r.by === 'moto' ? 36 : 49)
       expect(sec, r.id).toBeLessThan(70)
       expect(widthAt(r, r.length / 2, RUN.side)).toBe(RUN.side)
       // He starts and arrives between the posts of a gate.
@@ -88,7 +89,7 @@ describe('Sever fields in the fog', () => {
     const twice = [1, 2].map(() => { const { run } = go(quarry, { seed: 5 }); return [run.m, run.x, run.hp, run.foes.length] })
     expect(twice[0]).toEqual(twice[1])
     // All kinds of trouble come up somewhere.
-    for (const seed of [1, 2, 3, 4, 5, 6]) go(town, { seed, hp: 1e5, max: 1e5 }).run.song.forEach((n: string) => names.add(n))
+    for (const seed of [1, 2, 3, 4, 5, 6]) go(ROADS.oak, { seed, hp: 1e5, max: 1e5 }).run.song.forEach((n: string) => names.add(n))
     // Two of them come only for a motorcycle, see severMoto.test.ts, and three only for a car, see severGrom.test.ts.
     for (const seed of [1, 2, 3]) go(town, { seed, by: 'moto', hp: 1e5, max: 1e5 }).run.song.forEach((n: string) => names.add(n))
     for (const seed of [1, 2, 3]) go(town, { seed, by: 'grom', car: { hp: 100, kit: { ram: 1, plates: 1 } } }).run.song.forEach((n: string) => names.add(n))
@@ -325,7 +326,7 @@ describe('Sever roads that get free', () => {
   }
   it('count everybody he gets, whoever it was, and only when he arrives', () => {
     const s = {}
-    expect(runs.map(total)).toEqual([24, 52, 40, 56, 60, 72, 52, 72])
+    expect(runs.map(total)).toEqual([24, 52, 40, 56, 60, 72, 48, 52, 56, 52, 72])
     // The story asks for all of them on the first road, not for half.
     expect(STEPS.flatMap((v: any) => v.tasks).find((v: any) => v.key === 'clear:bor').n).toBe(total(bor))
     const lost = startRun(s, bor, false, 5)
@@ -374,12 +375,17 @@ describe('Sever roads that get free', () => {
     const LIVED: Record<string, number[]> = { bor: [3, 3, 3, 3], farm: [3, 3, 3, 3], quarry: [3, 3, 3, 3], depot: [3, 3, 4, 3], hospital: [3, 4, 4, 4], town: [4, 4, 4, 4] }
     const old = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, { v: 1, been: true, dead: ROADS[id].groups.flatMap((g: any, q: number) => Array.from({ length: LIVED[id][q] }, (_, i) => g.id + (i + 1))), queue: {} }]))
     // Whatever he had opened then is open now, on every way through the district.
-    for (const [ids, places] of [[['bor'], [1, 2, 3]], [['bor', 'depot'], [1, 2, 3]], [['bor', 'quarry'], [1, 2, 3, 4]], [['bor', 'quarry', 'farm'], [1, 2, 3, 4, 6]], [['bor', 'quarry', 'farm', 'hospital', 'depot'], [1, 2, 3, 4, 5, 6]]] as [string[], number[]][]) {
+    for (const [ids, places] of [[['bor'], [1, 2, 3]], [['bor', 'depot'], [1, 2, 3, 4]], [['bor', 'quarry'], [1, 2, 3, 4]], [['bor', 'quarry', 'farm'], [1, 2, 3, 4, 5, 6]], [['bor', 'quarry', 'farm', 'hospital', 'depot'], [1, 2, 3, 4, 5, 6]]] as [string[], number[]][]) {
       const q: any = { roads: old(...ids) }
       expect(returned(q), ids.join()).toBe(true)
       expect([1, 2, 3, 4, 5, 6].filter((i) => !lockOf(q, i)), ids.join()).toEqual(places)
       for (const r of runs) expect(isClear(q, r), ids.join() + r.id).toBe(false)
     }
+    // The same for a game that knows the wide fields already, when the district has grown.
+    const wide: any = { roads: { bor: { v: 2, of: 24, dead: everybody(bor) }, quarry: { v: 2, of: 40, dead: everybody(quarry) } } }
+    expect([4, 5, 6].filter((i) => !lockOf(wide, i))).toEqual([])
+    widened(wide)
+    expect([4, 5, 6].filter((i) => !lockOf(wide, i))).toEqual([4])
     // One was left on the first road: then nothing was open behind it.
     const nearly: any = { roads: old('bor') }
     nearly.roads.bor.dead.pop()
@@ -394,7 +400,7 @@ describe('Sever roads that get free', () => {
     expect(progressOf(s, bor).been).toBe(true)
     // What was closed opens as before.
     s.roads.farm.dead = everybody(farm)
-    expect(lockOf(s, 6)).toBeNull()
+    expect(lockOf(s, 5)).toBeNull()
     // Somebody who has never left his yard has nothing to be told.
     expect([returned({}), returned({ roads: 'x' }), returned({ roads: { bor: {} } })]).toEqual([false, false, false])
     // If one day more or fewer live on a road, the share he has got stays.
@@ -411,8 +417,8 @@ describe('Sever roads that get free', () => {
     // Two dangerous roads: he comes out in between.
     expect(trip(s, 0, 3)).toMatchObject({ road: bor, back: false, stop: 1 })
     expect(trip(s, 1, 3)).toMatchObject({ road: depot, back: false, stop: 3 })
-    expect(trip(s, 0, 5)).toMatchObject({ road: hospital, back: false, stop: 6 })
-    expect(trip(s, 6, 5)).toMatchObject({ road: town, back: false, stop: 5 })
+    expect(trip(s, 0, 5)).toMatchObject({ road: town, back: false, stop: 5 })
+    expect(trip(s, 6, 5)).toMatchObject({ road: hospital, back: true, stop: 0 })
     expect(trip(s, 4, 1)).toMatchObject({ road: farm, back: true, stop: 0 })
     // Behind a free road the next one begins at once, and he comes out where he wanted to go.
     s.roads = cleared(bor)
@@ -435,18 +441,20 @@ describe('Sever roads that get free', () => {
     expect(open()).toEqual([0, 1])
     clear(bor)
     expect(open()).toEqual([0, 1, 2, 3])
-    expect([opensWith(bor), lockOf(s, 5), firstLock(s, 5)]).toEqual([[2, 3], hospital, quarry])
+    expect([opensWith(bor), lockOf(s, 5), firstLock(s, 5), lockOf(s, 10)]).toEqual([[2, 3, 9], farm, depot, quarry])
     clear(quarry)
+    expect([open(), lockOf(s, 10)]).toEqual([[0, 1, 2, 3], null])
+    clear(depot)
     expect(open()).toEqual([0, 1, 2, 3, 4])
     clear(farm)
-    expect(open()).toEqual([0, 1, 2, 3, 4, 6])
-    clear(hospital)
+    expect(open()).toEqual([0, 1, 2, 3, 4, 5])
+    clear(town)
     expect(open()).toEqual([0, 1, 2, 3, 4, 5, 6])
     // The road to the farm could be cleared before there were locks: it stays open and leads on.
     const old = { roads: { farm: s.roads.farm } }
-    expect([0, 1, 2, 3, 4, 5, 6].filter((i) => !lockOf(old, i))).toEqual([0, 1, 4, 6])
+    expect([0, 1, 2, 3, 4, 5, 6].filter((i) => !lockOf(old, i))).toEqual([0, 1, 4, 5])
     // Every place is opened by exactly one road, and no road waits for itself.
-    expect(runs.flatMap((r) => opensWith(r)).sort()).toEqual([2, 3, 4, 5, 6])
+    expect(runs.flatMap((r) => opensWith(r)).sort((a, b) => a - b)).toEqual([2, 3, 4, 5, 6, 9, 10, 11])
     for (const r of runs) { const seen = new Set(); for (let q = r; q?.after; q = (ROADS as any)[q.after]) { expect(seen.has(q.id)).toBe(false); seen.add(q.id) } }
   })
 
