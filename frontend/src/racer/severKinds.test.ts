@@ -51,6 +51,9 @@ vi.mock('three', async (load) => {
 // The house is drawn with pictures from a file, and nobody loads them here.
 vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 
+// @ts-ignore: plain JS game module
+import { START, sync } from '../../sever/estate.js'
+
 let g: any, s: any
 const DT = 1 / 60, D = Math.hypot, near = (o: any, q: any = s) => D(o.x - q.x, o.z - q.z)
 const run = (seconds: number, each?: () => unknown, dt = DT) => { for (let t = 0; t < seconds - 1e-9; t += dt) { g.update(dt); if (each?.()) return t + dt } return null }
@@ -76,6 +79,15 @@ function stage(o = {}) {
   g.kinds.clear()
   run(1)
   Object.assign(s, { hp: 100, food: 100, water: 100 }, o)
+}
+// The house at these levels. Nobody but who is told to be there.
+function home(levels: object = {}) {
+  s.estate = { ...START, ...levels }
+  s.built = []
+  sync(s)
+  g.load()
+  empty()
+  Object.assign(s, { hp: 100 })
 }
 const armed = (k: string) => { s.gear.weapon = { k, n: 1, w: 999 } }
 // Somebody at so many metres to the right of him, or anywhere else.
@@ -365,29 +377,32 @@ describe('Плевун', () => {
     run(1)
     expect(near(f)).toBeGreaterThan(5)
     expect(near(f)).toBeLessThan(4 + 4.5)
+    // He stands close behind his fence, the other one comes from outside.
     stage()
-    const b = { t: 'wall', x: s.x + 0.6, z: s.z, rot: Math.PI / 2, grade: 1, hp: 100 }
-    s.built.push(b)
-    g.world.add('wall', b.x, b.z, b.rot, { built: b })
-    g.world.changed()
-    const q = meet('spitter', 7)
+    home({ house: 1, fence: 1 })
+    const b = s.built.find((v: any) => v.mod === 'fence' && v.x < -18), full = b.hp
+    Object.assign(s, { x: b.x + 0.7, z: b.z, hp: 100 })
+    const q = meet('spitter', -3.2)
     does(q, 'spit')
     q.rest = 99
     run(1.4)
     q.stun = 99
-    expect([Math.round(b.hp), s.hp <= 100 - K.hurt]).toEqual([94, true])
+    expect([Math.round(full - b.hp), s.hp <= 100 - K.hurt]).toEqual([6, true])
+    home()
   })
 
   it('does not get at a hero behind the wall of his old house, and neither does a burst or a puddle outside', () => {
     stage()
-    // The big room, with its south wall between the two of them.
-    Object.assign(s, { x: 7, z: -8, l: 0, hp: 100 })
-    expect([g.world.inHouse(7, -8), g.world.inHouse(7, -1.5)]).toEqual([true, false])
-    const f = g.spawn('spitter', 7, -1.5, { alert: true })
-    run(8, () => { Object.assign(f, { x: 7, z: -1.5, alert: true, wait: 0 }); Object.assign(s, { x: 7, z: -8 }) })
+    // The hall, with its south wall between the two of them.
+    home({ house: 1 })
+    const X = -0.85
+    Object.assign(s, { x: X, z: -7, l: 0, hp: 100 })
+    expect([g.world.inHouse(X, -7), g.world.inHouse(X, -1)]).toEqual([true, false])
+    const f = g.spawn('spitter', X, -1, { alert: true })
+    run(8, () => { Object.assign(f, { x: X, z: -1, alert: true, wait: 0 }); Object.assign(s, { x: X, z: -7 }) })
     expect(s.hp).toBe(100)
     // Right behind the wall, nearer than the burst reaches.
-    const inside = { x: 7, z: -4.6 }, out = { x: 7, z: -3.4 }
+    const inside = { x: X, z: -4.6 }, out = { x: X, z: -3.4 }
     expect([g.world.inHouse(inside.x, inside.z), g.world.inHouse(out.x, out.z), !!g.world.between({ ...inside, l: 0 }, { ...out, l: 0 })]).toEqual([true, false, true])
     empty()
     Object.assign(s, inside)
@@ -397,6 +412,7 @@ describe('Плевун', () => {
     Object.assign(s, { x: out.x + 1, z: out.z + 1 })
     g.kinds.hurtAround(out.x, out.z, OWN.bloater.wide, OWN.bloater.hurt)
     expect(s.hp).toBeLessThan(100)
+    home()
   })
 
   it('never spits from where the hero cannot see him', () => {
