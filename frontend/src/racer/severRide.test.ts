@@ -12,7 +12,9 @@ import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
 import { homed } from '../../sever/carbay.js'
 // @ts-ignore: plain JS game module
-import { ROADS, foesOf } from '../../sever/roads.js'
+import * as roads from '../../sever/roads.js'
+// @ts-ignore: three comes without types
+import { Box3 } from 'three'
 
 // He sits on his bicycle, on the motorcycle or in the car and drives himself: how that feels in numbers, that nothing holds him for
 // ever, that nothing is left behind, and that a new start of the page changes nothing. The second half plays the real game
@@ -43,6 +45,7 @@ vi.mock('three', async (load) => {
 })
 vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 
+const { ROADS, foesOf } = roads as any
 const { sin, cos, hypot, PI, abs, max } = Math
 const DT = 1 / 60, dice = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
 const body = (more: object = {}) => ({ x: 0, z: 0, rot: 0, v: 0, w: 0, ...more }) as any, no = () => 0
@@ -152,6 +155,55 @@ describe('Sever how it drives, seen from above', () => {
     expect(bad(b)).toBe(0)
     steer(b, f, 9, PI, bad)
     expect(b.z).toBeLessThan(0)
+  })
+})
+
+describe('Sever what he sits on, as rules', () => {
+  const R = roads as any, C = cycle as any, G = grom as any, runs = Object.values(ROADS).filter((r: any) => R.isRun(r)) as any[]
+  const all = () => ({ on: Object.fromEntries(G.PARTS.map((k: string) => [k, 1])), hp: 100, kit: {} })
+  const game = (more: any = {}) => Object.assign((inv as any).restore(JSON.stringify(Object.assign((inv as any).fresh(), { built: [{ t: 'bike', x: 0, z: 0, rot: 0, store: Array(15).fill(null) }, { t: 'moto', x: 3, z: 0, rot: 0, store: Array(30).fill(null) }, { t: 'carbay', x: 9, z: 9, rot: 0, car: 1 }], grom: all() })), null), more) as any
+  const free = () => Object.fromEntries((Object.values(ROADS) as any[]).filter((r) => r.groups.length).map((r) => [r.id, { v: 2, been: true, open: true, dead: r.groups.flatMap(foesOf) }]))
+
+  it('a road is what he sits on makes of it, there and back, also the short one to the wood and the one to the bunker', () => {
+    for (const r of runs) expect([R.feelOf(r, 'foot'), R.feelOf(r, 'bike'), R.feelOf(r, 'moto'), R.feelOf(r, 'grom', {}), R.feelOf(r, 'grom', { rack: 1 })].map((f) => [!!f.engine, !!f.car, f.speed]), r.id).toEqual([R.RUN, R.RIDE, R.MOTO, R.CAR, R.BEAM].map((f) => [!!f.engine, !!f.car, f.speed]))
+  })
+
+  it('out there an engine needs its canister for a road that is not free, and none for a free one', () => {
+    for (const [k, out, from, to] of [['moto', 'moto', 4, 5], ['grom', 'grom', 4, 6]] as const) {
+      const s = game({ zone: from, riding: k }); s.cycle.out = out; s.cycle.tank = 0; s.grom.tank = 0
+      expect([C.grounded(s, to), C.grounded(s, 0)], k).toEqual([k === 'moto' ? 'tank' : 'thirst', ''])
+      s.bag[0] = { k: 'fuel', n: 2 }
+      expect(C.grounded(s, to), k).toBe('')
+      s.bag[0] = null; s.roads = free()
+      expect(C.grounded(s, to), k).toBe('')
+    }
+  })
+
+  it('a car that has broken down is towed home and nothing else, and says so', () => {
+    const s = game({ zone: 4, riding: '' }); s.cycle.out = 'grom'; s.grom.hp = 0; s.grom.left = 1
+    expect([1, 3, 6, 8].map((i) => C.grounded(s, i))).toEqual(Array(4).fill('tow'))
+    expect([C.grounded(s, 0), C.came(s), C.afoot(s, 0), /Михалыч/.test(C.WHY.tow)]).toEqual(['', '', '', true])
+  })
+
+  it('what lies in the boot of the car he has never opened does not count as his, and from then on it does', () => {
+    const s = game({ grom: { on: {}, hp: 100, kit: {} } }); s.truck[0] = { k: 'battery', n: 1 }; delete s.count['open:truck']
+    expect([(inv as any).count(s, 'battery'), (inv as any).take(s, 'battery', 1)]).toEqual([0, false])
+    s.count['open:truck'] = 1
+    expect([(inv as any).count(s, 'battery'), G.ready(s, 'battery'), (inv as any).take(s, 'battery', 1), s.truck[0]]).toEqual([1, true, true, null])
+  })
+
+  it('shows on the car what the road has done to it', () => {
+    const look = (hp: number) => { const s = game(); s.grom.hp = hp; return JSON.stringify(G.shape(s)) }, seen = [100, 70, 45, 30, 10, 0].map(look)
+    expect(new Set(seen).size).toBe(6)
+    expect([JSON.parse(seen[5]).flat, JSON.parse(seen[5]).lit, JSON.parse(seen[0]).flat]).toEqual([true, false, false])
+  })
+
+  it('does not send him to the bunker for the drawing as long as there is something to do at the car, wherever he is', () => {
+    const s = game({ built: [{ t: 'garage', x: -9, z: 8, rot: 0, grade: 2 }, { t: 'carbay', x: 9, z: 9, rot: 0, car: 1 }], folk: { mechanic: { x: 1, z: 1, rot: 0, t: -9e3 } } }); s.grom.on = {}; s.grom.plans = []
+    s.count['open:truck'] = 1; s.chest[0] = { k: 'battery', n: 1 }
+    for (const zone of [0, 4, 6]) { s.zone = zone; expect([zone, G.task(s).id]).toEqual([zone, G.task({ ...s, zone: 0 }).id]) }
+    s.grom.plans = [1]; for (const k of G.PARTS) s.grom.on[k] = 1; delete s.grom.on.v8; s.zone = 4; s.chest[0] = null; s.bag[0] = { k: 'v8', n: 1 }
+    expect(G.task(s).id).not.toBe('plan')
   })
 })
 
@@ -389,6 +441,42 @@ describe('Sever riding in the game', () => {
       if (k === 'grom') { g.cars.out(); run(1.2); expect([homed(s) !== 0, hypot(g.cars.grom.x - 12.12, g.cars.grom.z - 10.36) < 0.05, s.riding]).toEqual([true, true, '']) }
     }
   }, 240000)
+
+  it('after the car has broken down on the way "once more" is on foot, and what he has come on shows on the way home as well', async () => {
+    yard({ roads: {} })
+    mount('grom')
+    g.travel(1); await until(() => !!g.runner || s.zone === 1)
+    expect([g.runner.run.by, !!g.runner.run.feel.car]).toEqual(['grom', true])
+    s.grom.hp = 0
+    g.runner.end(false, 'again'); await until(() => !!g.runner && g.runner.run.by !== 'grom')
+    expect([g.runner.run.by, !!g.runner.run.feel.engine]).toEqual(['foot', false])
+    g.runner.end(false, 'quit'); await until(() => !g.runner && !g.paused)
+    expect([s.zone, s.riding, cycle.grounded(s, 1)]).toEqual([0, '', ''])
+    // There and back over free roads: from behind the wheel, both times.
+    for (const [k, feel] of [['grom', 'car'], ['moto', 'engine']]) {
+      yard(); mount(k)
+      for (const to of [1, 0]) {
+        g.travel(to); await until(() => !!g.runner)
+        expect([g.runner.run.by, !!g.runner.run.feel[feel], g.runner.run.tour], k + to).toEqual([k, true, true])
+        g.runner.act('skip'); await until(() => s.zone === to && !g.paused)
+        run(1.4)
+      }
+    }
+  }, 120000)
+
+  it('throws away no drawing that is there only once, and its lamps leave nothing behind', () => {
+    s.bag[0] = inv.make('plan'); s.bag[1] = inv.make('stone')
+    g.panel.open('bag')
+    const tap = (q: string) => { const e = document.querySelector(q) as HTMLElement; e?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })) }
+    for (const i of [0, 1]) { g.panel.pick?.('bag', i); tap('[data-slot="bag:' + i + '"]'); tap('[data-op=trash]'); tap('[data-op=trash]') }
+    expect(s.bag[0]?.k).toBe('plan')
+    g.panel.close(true)
+    mount('grom')
+    const long = () => { const b = new Box3().setFromObject(g.cars.grom.model); return b.max.distanceTo(b.min) }
+    g.cars.lamps?.(); run(0.5); g.cars.grom.lit = false; run(1.5)
+    g.cars.out(); run(1.5)
+    expect(long()).toBeLessThan(6.5)
+  }, 60000)
 
   it('never ends in a wall for good, never leaves the world, never gets into a house: at home and in every place', async () => {
     const log: string[] = []

@@ -393,9 +393,9 @@ describe('Sever bicycle in the game', () => {
     g.panel.open('map', { place: 3 })
     expect(text('.far .trail')).toBe(cycle.WHY.none)
     expect([...document.querySelectorAll('.far .tiles i[aria-label]')].map((e) => e.getAttribute('aria-label'))).toEqual(['Велосипедное колесо: 1 из 2', 'Велосипедная цепь: 0 из 1', 'Слиток железа: 0 из 6', 'Болты: 6 из 4', 'Изолента: 0 из 2'])
-    // Every pin out there is locked, those he can walk to are not, and each of the six roads has its sign.
-    expect([...document.querySelectorAll('.pin')].map((e) => e.classList.contains('shut'))).toEqual([false, false, false, true, true, true, true, true, true, true])
-    expect([...document.querySelectorAll('.atlas .ride.shut')]).toHaveLength(6)
+    // Every pin out there is locked, those he can walk to are not, and each of the roads he cannot walk has its sign.
+    expect([...document.querySelectorAll('.pin')].map((e) => e.classList.contains('shut'))).toEqual(ZONES.map((_: any, i: number) => i > 2))
+    expect([document.querySelectorAll('.atlas .ride').length > 5, document.querySelectorAll('.atlas .ride:not(.shut)').length]).toEqual([true, 0])
     expect($('[data-op=go]')).toBeNull()
     $('.far [data-op="place:1"]').click()
     expect([text('.view-map h1'), text('.legend')]).toEqual(['Сосновый бор', expect.stringMatching(/Части велосипеда/)])

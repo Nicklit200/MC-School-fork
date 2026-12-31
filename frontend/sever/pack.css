@@ -98,6 +98,7 @@ button.ware:active, .self .cell:active, .place:active { background: #24504a; }
 }
 .leave p { display: flex; align-items: center; line-height: 1.25; color: var(--dim); white-space: nowrap; }
 .leave p > span { white-space: pre; }
+.leave .walk { color: #ffd34d; }
 .leave p u { display: flex; align-items: center; gap: 0.25em; margin-left: auto; text-decoration: none; color: var(--teal); }
 .leave p u svg { width: 1.1em; height: 1.1em; }
 .leave .lack { gap: 0.35em; color: #ffb27a; }

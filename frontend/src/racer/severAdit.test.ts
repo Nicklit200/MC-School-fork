@@ -215,7 +215,11 @@ describe('Sever shaft and cage', () => {
     // It lies on the shelves: the window before the outing shows it.
     expect(home([['crowbar', 1]]).tools).toEqual(['crowbar'])
     s.bag[0] = inv.make('crowbar')
-    expect(home([])).toMatchObject({ zone: 3 })
+    // With it in his bag he sits on his bicycle first, and from there the way is shown.
+    expect(home([])).toMatchObject({ tip: 'Сядьте на велосипед' })
+    s.riding = 'bike'
+    expect(g.goal()).toMatchObject({ zone: 3 })
+    s.riding = ''
     s.count['zone:3'] = 1
   })
 

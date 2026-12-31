@@ -1935,8 +1935,9 @@ const panel = createPanel({
   leave: () => { save(); $("overlay").dispatchEvent(new Event("leave")); },
   reset() { wiped = true; try { localStorage.removeItem(KEY); localStorage.removeItem(OLD); } catch { /* Storage may be blocked. */ } location.reload(); },
   journey, hands,
-  // The mark leads to what he has to sit on: a tap on the line of a place he cannot walk to, see lineOf() in cycle.js.
-  toward,
+  // The mark leads to what he has to sit on: a tap on the line of a place he cannot walk to, see lineOf() in cycle.js. stand: what
+  // that is for a place, "" when he can set out for it as he is.
+  toward, stand: (i) => stand(i),
   // What he needs for his task: the window before an outing reminds him of it.
   tools: () => goal().tools,
   // The road without a journey: for a quick look at it, with things that are lent.
