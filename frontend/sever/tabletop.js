@@ -153,7 +153,7 @@ export function createTable(g) {
       q.c = box.getCenter(V());
       const put = (kit, to, at) => { if (Object.keys(kit.parts).length) for (const o of [...kit.mesh(to).children]) o.geometry.translate(-at.x, -at.y, -at.z); };
       put(main, q.body, q.c);
-      for (const m of more) { const at = V(m.at[2], m.at[0], m.at[1]), h = (q.own[m.name] = new T.Group()); h.position.copy(at).sub(q.c); h.userData.drawn = m.drawn; put(m.kit, h, at); q.body.add(h); }
+      for (const m of more) { const at = V(m.at[2], m.at[0], m.at[1]), h = (q.own[m.name] = new T.Group()); h.position.copy(at).sub(q.c); h.userData.drawn = m.drawn; h.userData.at = h.position.clone(); put(m.kit, h, at); q.body.add(h); }
       q.g.add(q.body);
       q.box = box;
       q.lie = LIE[spec.lie] || lie0;

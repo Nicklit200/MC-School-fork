@@ -51,9 +51,9 @@ export function createGestures(h) {
   function cloud(p, hex, { size = 60, up = 0.12, sec = 1.1, thick = 0.4 } = {}) { const c = clouds.reduce((a, b) => (a.t / a.all > b.t / b.all ? a : b)); Object.assign(c, { t: 0, all: sec, p: p.clone(), up, size, thick, side: (Math.random() - 0.5) * 0.05 }); c.o.material.color.setHex(hex); c.o.material.rotation = Math.random() * 6; }
 
   // ---------- how a thing changes ----------
-  // Every corner of a group on the paper, [along, down], as it was drawn; g: a group of the part q.
+  // Every corner of a group on the paper, [along, down], as it was drawn, wherever it has been moved since; g: a group of the part q.
   const m5 = new T.Matrix4(), p5 = V();
-  function each(g, q, fn) { g?.traverse((m) => { if (!m.isMesh) return; if (!m.userData.spots) { m5.identity(); for (let o = m; o && o !== q.body; o = o.parent) { o.updateMatrix(); m5.premultiply(o.matrix); } const p = m.geometry.attributes.position, l = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { p5.fromBufferAttribute(p, i).applyMatrix4(m5); l[i * 2] = p5.y + q.c.y; l[i * 2 + 1] = p5.z + q.c.z; } m.userData.spots = l; } fn(m, m.userData.spots); }); }
+  function each(g, q, fn) { g?.traverse((m) => { if (!m.isMesh) return; if (!m.userData.spots) { m5.identity(); for (let o = m; o && o !== q.body; o = o.parent) { const at = o.userData.at; if (at) m5.premultiply(m4.makeTranslation(at)); else { o.updateMatrix(); m5.premultiply(o.matrix); } } const p = m.geometry.attributes.position, l = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { p5.fromBufferAttribute(p, i).applyMatrix4(m5); l[i * 2] = p5.y + q.c.y; l[i * 2 + 1] = p5.z + q.c.z; } m.userData.spots = l; } fn(m, m.userData.spots); }); }
   // How far along the way from a to b each of them lies, from 0 to 1 between the first and the last of the whole group.
   function rank(g, q, [a, b]) {
     const key = [...a, ...b].join(), d = [b[0] - a[0], b[1] - a[1]], list = [];
