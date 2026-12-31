@@ -18,7 +18,7 @@ import { errand as flight } from "./flight.js";
 import { errand as works } from "./works.js";
 import { handy } from "./table.js";
 import { check } from "./pins.js";
-import { BUILDS, FOLK, ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STANDS, STURDY } from "./data.js";
+import { BUILDS, FOLK, ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STANDS, STURDY, WEARS } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 5;
 // The largest there is: so many places the list has for it.
@@ -48,6 +48,8 @@ export const packSize = (s, back = s.gear.back) => (ITEMS[back?.k]?.cells || PAC
 export const slotCount = (s) => POCKETS + (s.gear.back ? packSize(s) : 0);
 const max = (k) => ITEMS[k].max || 1;
 export const make = (k, n = 1) => (ITEMS[k].wear ? { k, n, w: ITEMS[k].wear } : { k, n });
+// So much of a thing is left, from 0 to 1. What a master smith has made may have more than a new one, and what never wears is whole.
+export const leftOf = (o) => { const all = ITEMS[o?.k]?.wear; return !o ? 0 : all ? Math.max(0, Math.min(1, (o.w ?? all) / all)) : 1; };
 
 export function fresh() {
   return {
@@ -122,17 +124,25 @@ export function stores(s) {
   return s.zone ? [s.bag] : [s.chest, s.bag, s.closet, ...s.built.filter((o) => o.store).map((o) => o.store), ...(runs(s) || s.count?.["open:truck"] ? [s.truck] : [])];
 }
 export const count = (s, k) => stores(s).reduce((a, l) => a + sumOf(l, k), 0);
-export function take(s, k, n) {
+// worn: here is noted how much is left of what was taken, if it is not new, for whoever may have to give it back.
+export function take(s, k, n, worn) {
   if (count(s, k) < n) return false;
-  for (const list of stores(s))
-    for (let i = list.length - 1; i >= 0 && n; i--) {
-      if (list[i]?.k !== k) continue;
-      const cut = Math.min(n, list[i].n);
-      list[i].n -= cut;
-      n -= cut;
-      if (!list[i].n) list[i] = null;
-    }
+  pull(stores(s), k, n, worn);
   return true;
+}
+// So many of a thing out of these lists, from the end of each. Of what wears the worst one goes first: whoever makes something out of his
+// old jeans wants to keep the new ones.
+export function pull(lists, k, n, worn) {
+  const from = lists.flatMap((list) => list.map((o, i) => (o?.k === k ? [list, i] : null)).filter(Boolean).reverse());
+  if (ITEMS[k]?.wear) from.sort(([a, i], [b, j]) => leftOf(a[i]) - leftOf(b[j]));
+  for (const [list, i] of from) {
+    if (n <= 0) break;
+    const cut = Math.min(n, list[i].n);
+    n -= cut;
+    if (worn && leftOf(list[i]) < 1) worn[k] = Math.min(worn[k] ?? Infinity, list[i].w);
+    if (!(list[i].n -= cut)) list[i] = null;
+  }
+  return n;
 }
 export const missing = (s, cost) => Object.entries(cost).filter(([k, n]) => count(s, k) < n).map(([k, n]) => [k, n - count(s, k)]);
 export function shift(from, i, to, j) {
@@ -191,10 +201,12 @@ export function equip(s, list, i) {
   list[i] = old || null;
   return true;
 }
+// How good a piece of clothing is: what it holds off, and of two of a kind the one that is more whole.
+export const warmth = (o) => (ITEMS[o?.k]?.def || 0) + 0.9 * leftOf(o);
 // Puts on the best of what hangs in the wardrobe, lies in the backpack or, when both are full, on the shelves. What he wore
 // before takes its place there.
 export function dress(s) {
-  const def = (o) => ITEMS[o?.k]?.def || 0;
+  const def = warmth;
   let n = 0;
   for (const slot of ["head", "body", "legs", "feet"]) {
     let from = null, best = -1;
@@ -261,7 +273,8 @@ export function findTool(s, k) {
 }
 // The tools and blades of a smith sometimes take no wear at all.
 export const spared = (s) => Math.random() < bonus(s, "smith");
-export const canMend = (s, o) => !!FIXES[o?.k] && rank(s, "smith") >= 5;
+// Tools and blades he can only mend as a trained smith, clothes and armour anybody can.
+export const canMend = (s, o) => !!FIXES[o?.k] && (WEARS.includes(ITEMS[o.k].slot) || rank(s, "smith") >= 5);
 export function mend(s, o) {
   if (!canMend(s, o) || o.w >= ITEMS[o.k].wear || missing(s, FIXES[o.k]).length) return false;
   for (const [k, n] of Object.entries(FIXES[o.k])) take(s, k, n);

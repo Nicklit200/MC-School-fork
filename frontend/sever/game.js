@@ -20,6 +20,7 @@ import { PAINTS, ROAR, TITLE as LOUD, chore, dents, hang, mend as steelIt, paint
 import { LIE, next as nextPart, where as whereabouts } from "./wheels.js";
 import { createParts } from "./parts.js";
 import { createDropped } from "./dropped.js";
+import { createWear, endOf, harm, ragged, soundOf, tear, toneOf } from "./wear.js";
 import { PAUSE, bestGun, broke, calm, isGun, low, num, rateOf, salvage, shots, shotsOf, spareGun, sureOf, wanted } from "./guns.js";
 import { createRunner } from "./runner.js";
 import { loadArt } from "./batch.js";
@@ -37,7 +38,7 @@ import { createLife } from "./life.js";
 import { createSettle } from "./settle.js";
 import { createPlots } from "./plots.js";
 import { ROLL, covered, pairs, somersault, upright } from "./roll.js";
-import { rollCost, tire, weak } from "./inventory.js";
+import { leftOf, rollCost, spared, tire, weak } from "./inventory.js";
 import { createPuffs } from "./puffs.js";
 import { createViews } from "./manor.js";
 import { createMapView } from "./mapview.js";
@@ -261,7 +262,7 @@ function restock() {
 }
 let outfit = "";
 function changed(force) {
-  const now = JSON.stringify([s.look, s.gear.head?.k, s.gear.body?.k, s.gear.legs?.k, s.gear.feet?.k, s.gear.back?.k]);
+  const now = JSON.stringify([s.look, s.gear.back?.k, ...["head", "body", "legs", "feet"].flatMap((k) => [s.gear[k]?.k, ragged(s.gear[k])])]);
   if (force || now !== outfit) { outfit = now; dressHero(); }
   if (swing <= 0) hold(inHand());
   s.hp = Math.min(s.hp, maxHp(s));
@@ -568,7 +569,7 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
     ...(trial ? { retry: true } : { hp: Math.ceil(s.hp), max: maxHp(s), armor: guard(s), rise: rank(s, "health") >= 10 && !s.risen, quick: buffed(s, "swift") ? 1.25 : 1, smooth: by === "bike" ? oiled(s) : 1 }),
     names: { broke: k ? broke(k) : "", to: ZONES[back ? road.from : road.to].to, here: trial ? "Проба окончена" : ZONES[i].here, link: road.link, stuck: trial ? "" : i ? "«Гром» остался на дороге. " + FOLK.mechanic.name + " заберёт его, когда вы поедете домой." : FOLK.mechanic.name + " уже тащит «Гром» домой. Понадобится сталь.", opens: opened(road), advice: trial || back || has.gun ? "" : has.spare ? "Возьмите огнестрел в руки: с ним обратный путь можно расчистить." : s.count["once:gate"] ? "С оружием обратный путь можно расчистить. Самопал собирают руками." : "Пистолет поможет расчистить обратный путь. " + (i === 1 ? "Осмотрите ящик у тропы." : i === 4 ? "Осмотрите ящик у ворот." : "Он лежит в ящике у тропы в Сосновом бору.") },
     onShot() { loads--; if (trial) return; if (spend(s)) salvage(s, k, true); note(s, "shot"); save(); },
-    onHurt(hp, up) { if (trial) return; s.hp = Math.max(1, hp); if (up) s.risen = true; save(); },
+    onHurt(hp, up) { if (trial) return; if (!up) bitten(s.hp - hp); s.hp = Math.max(1, hp); if (up) s.risen = true; save(); },
     // Enough for one more bite: whoever starts again with less would only fall over the first one.
     onLost() { if (!trial) { s.hp = Math.round(maxHp(s) * 0.55); save(); } },
     onHeal(hp) { cures--; if (trial) return; s.hp = hp; if (!--s.gear.quick.n) s.gear.quick = null; save(); },
@@ -1297,7 +1298,33 @@ function kill(f) {
   }
   save();
 }
-function damage(n, from) {
+// What he wears where the blow has landed takes it, see wear.js: its sign under the map jumps, and when nothing is left of it it is gone,
+// with one line and a sound of its own. A trained smith keeps his things so well that some blows do them no harm.
+function rip(n, by) {
+  const hit = tear(s, spared(s) ? 0 : harm(n, !by ? 0 : isBoss(by) ? 2 : +isBig(by)));
+  if (!hit) return;
+  if (hit.gone) {
+    play(soundOf(hit.k));
+    if (!runner) float(s, endOf(hit.k), "warn", hit.k);
+    else { runner.run.armor = guard(s); onRoad(endOf(hit.k), hit.k); }
+  }
+  // From a third downwards one can see it on him, and in the end he stands there without it.
+  if (!runner && (hit.gone || hit.rags)) changed();
+  wear.flash(hit.slot);
+}
+// On the road a bite is a blow and a fall as well. lost: what it took from him, so what he wears has softened it already.
+const bitten = (lost) => lost > 0.5 && rip(lost / (1 - guard(s) / 100), null);
+// One line in the picture of the run, for something that happens to his things there.
+function onRoad(text, k) {
+  const el = document.createElement("span");
+  el.className = "rent";
+  el.textContent = text;
+  el.insertAdjacentHTML("afterbegin", panel.art(k));
+  document.getElementById("run")?.append(el);
+  setTimeout(() => el.remove(), 2800);
+}
+// by: who it was, null for a thing or a fall, 0 for what only soaks through: acid, fire and gas do not tear anything.
+function damage(n, from, by = null) {
   // He lies on the ground already, thrown out of his saddle: until he is up again nobody hits him once more.
   if (saddle.safe) return;
   const d = Math.max(1, Math.round(n * (1 - guard(s) / 100)));
@@ -1309,6 +1336,7 @@ function damage(n, from) {
   play("hurt");
   float(s, "−" + d, "hurt");
   burst(s.x, 1.2, s.z, [0x7a1512], 4, 0.6, 0.06);
+  if (by !== 0) rip(n, by);
   if (job && !job.o.spec) job = null;
   if (s.hp <= 0) return die(from);
   // Whoever is hit on a bicycle or a motorcycle does not sit on it any more.
@@ -2326,7 +2354,7 @@ $("gear").onclick = () => panel.open("settings");
 $("build").innerHTML = glyph("home");
 $("build").onclick = openBuild;
 // The browser makes no click while another finger is down. With the thumb on the joystick a second finger counts at once.
-for (const id of ["dock", "quest", "map", "gear", "build"]) $(id).addEventListener("pointerdown", (e) => {
+for (const id of ["dock", "quest", "map", "kit", "gear", "build"]) $(id).addEventListener("pointerdown", (e) => {
   if (e.isPrimary || e.pointerType === "mouse") return;
   e.preventDefault();
   (e.target.closest("button") || $(id)).click();
@@ -2728,7 +2756,7 @@ function moveFoe(f, dt) {
     if (!f.done && f.act > 0.5) {
       f.done = true;
       if (f.at) { if (f.at.m) cars.bang(f, f.at); else if (s.built.includes(f.at)) hitWall(f.at, spec.hit); }
-      else if (d < 1.5 * spec.size + 0.25 && !(place && world.between(f, prey))) { const hit = spec.hit * (f.fury || 1); if (prey !== s) ally.hurt(mate, hit); else if (cars.hides) cars.bang(f); else kinds.lands(f, damage(hit, spec.name.toLowerCase())); if (paused) return; }
+      else if (d < 1.5 * spec.size + 0.25 && !(place && world.between(f, prey))) { const hit = spec.hit * (f.fury || 1); if (prey !== s) ally.hurt(mate, hit); else if (cars.hides) cars.bang(f); else kinds.lands(f, damage(hit, spec.name.toLowerCase(), f)); if (paused) return; }
       else play("swing");
     }
     // He throws himself forward with it: a step back is not enough to get away.
@@ -3153,7 +3181,9 @@ function shelfLine() {
   const all = room(s), n = taken(s), free = all - n;
   return "Склад" + (!s.count["open:chest"] ? "" : free < 1 ? " полон: " + wider(s).toLowerCase() : free <= Math.max(2, all / 10) ? ": осталось " + num(free, "место", "места", "мест") : ": занято " + n + " из " + all);
 }
-const RING = 2 * Math.PI * 46, wearRing = (o) => '<svg class="wear" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><circle class="v" cx="50" cy="50" r="46" stroke-dasharray="' + (o ? RING * Math.min(1, o.w / ITEMS[o.k].wear) : 0).toFixed(0) + ' 999"/></svg>';
+const RING = 2 * Math.PI * 46, wearRing = (o) => '<svg class="wear ' + (o ? toneOf(leftOf(o)) : "") + '" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><circle class="v" cx="50" cy="50" r="46" stroke-dasharray="' + (RING * leftOf(o)).toFixed(0) + ' 999"/></svg>';
+// What he wears and what he has with him, under the map: how much of it is left, by colour. A tap on it opens the backpack.
+const wear = createWear({ s, el: $("kit"), open: () => panel.open("bag") });
 function hud() {
   const m = maxHp(s), l = level(s), w = s.gear.weapon, near = nearest();
   $("name").textContent = s.look?.name || "";
@@ -3171,6 +3201,7 @@ function hud() {
     box2.children[1].textContent = Math.max(0, Math.ceil(f.hp));
     box2.querySelector("i i").style.width = (100 * Math.max(0, f.hp)) / f.spec.hp + "%";
   }
+  wear.draw();
   set($("hit"), wearRing(w) + (w ? panel.art(w.k) : glyph("fist")) + power.tally(w));
   power.hud($("hit"), $("saw"), set, panel.art, glyph("fist"));
   town.hud();

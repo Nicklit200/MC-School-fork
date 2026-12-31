@@ -36,7 +36,7 @@ export const burns = (t, q) => isFire(t) && !q.own;
 // The stove belongs to the house and is no building of his.
 export const desk = (s, t) => (t === "stove" ? (s.stove ||= { t: "stove" }) : built(s, t));
 // mine: { k, n, done, t, took, full }. n: so many pieces or batches, done: so many of them are ready, t: seconds of work in the
-// one he is at, took: what lies there for it, full: when it found no place on the shelves.
+// one he is at, took: what lies there for it, worn: how much is left of what was not new, full: when it found no place on the shelves.
 export const mineOf = (s, t) => desk(s, t)?.mine || null;
 // What he has begun with his hands and not finished: one tap goes on with it.
 export const waits = (s, t) => { const q = mineOf(s, t); return !!q && !burns(t, q); };
@@ -51,14 +51,17 @@ export function shelve(s, k, n, w) {
   n = stow(s, k, n, w);
   while (n > 0) { s.chest.push(null); n = put(s.chest, s.chest.length, k, n, w); }
 }
-const back = (s, took) => { for (const [k, n] of Object.entries(took || {})) shelve(s, k, n); arrange(s); };
+const back = (s, took, worn) => { for (const [k, n] of Object.entries(took || {})) shelve(s, k, n, worn?.[k]); arrange(s); };
 // The material for one piece goes from the shelves to the station.
 function fetch(s, q) {
   const { cost } = RECIPES[q.k];
   if (missing(s, cost).length) return false;
-  for (const [k, n] of Object.entries(cost)) take(s, k, n);
+  const worn = {};
+  for (const [k, n] of Object.entries(cost)) take(s, k, n, worn);
   arrange(s);
   q.took = { ...cost };
+  // The old jeans that become something better are old jeans again if he takes them back.
+  if (Object.keys(worn).length) q.worn = worn; else delete q.worn;
   q.t = 0;
   return true;
 }
@@ -100,6 +103,7 @@ export function toil(s, t, sec) {
     q.done++;
     q.t = 0;
     delete q.took;
+    delete q.worn;
     delete q.full;
     if (q.done >= q.n) { delete b.mine; end = "done"; }
   }
@@ -119,6 +123,7 @@ export function piece(s, t) {
   q.done++;
   q.t = 0;
   delete q.took;
+  delete q.worn;
   delete q.full;
   if (q.done >= q.n) { delete b.mine; return { got, end: "done" }; }
   if (!fetch(s, q)) { delete b.mine; return { got, end: "short" }; }
@@ -132,9 +137,9 @@ export const fits = (s, k) => { let ok = false; attempt(s, () => { ok = !bring(s
 export function drop(s, t) {
   const b = desk(s, t);
   if (!b?.mine) return false;
-  const { took } = b.mine;
+  const { took, worn } = b.mine;
   delete b.mine;
-  back(s, took);
+  back(s, took, worn);
   return true;
 }
 // The fires that burn now. What found no place looks for one again every second, not in every picture.
@@ -157,9 +162,9 @@ export function sane(s) {
   for (const b of [...s.built, s.stove]) {
     const q = b.mine;
     if (q === undefined) continue;
-    if (!q || typeof q !== "object" || !ownOf(q.k) || !fine(q.n) || !fine(q.done) || q.done < 0 || q.done >= q.n) { delete b.mine; back(s, good(q?.took)); continue; }
+    if (!q || typeof q !== "object" || !ownOf(q.k) || !fine(q.n) || !fine(q.done) || q.done < 0 || q.done >= q.n) { delete b.mine; back(s, good(q?.took), good(q?.worn)); continue; }
     const took = good(q.took);
-    b.mine = { k: q.k, n: Math.min(MANY, Math.floor(q.n)), done: Math.floor(q.done), t: Object.keys(took).length && fine(q.t) ? Math.max(0, Math.min(ownOf(q.k), q.t)) : 0, ...(Object.keys(took).length ? { took } : {}), ...(q.own ? { own: 1 } : {}), ...(fine(q.full) ? { full: q.full } : {}) };
+    b.mine = { k: q.k, n: Math.min(MANY, Math.floor(q.n)), done: Math.floor(q.done), t: Object.keys(took).length && fine(q.t) ? Math.max(0, Math.min(ownOf(q.k), q.t)) : 0, ...(Object.keys(took).length ? { took } : {}), ...(Object.keys(good(q.worn)).length ? { worn: good(q.worn) } : {}), ...(q.own ? { own: 1 } : {}), ...(fine(q.full) ? { full: q.full } : {}) };
   }
   return s;
 }

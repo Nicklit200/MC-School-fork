@@ -1,4 +1,4 @@
-// Games from before the guns without rounds and the six skills: what he had becomes what there is now, wherever it lies.
+// Games from before the guns without rounds, the six skills and the clothes that tear: what he had becomes what there is now, wherever it lies.
 // Runs at every start, so that a thing this version does not know never stops the game.
 import { BUFFS, BUILDS, ITEMS, RANKS, SKILLS } from "./data.js";
 
@@ -32,6 +32,8 @@ export function rearm(s, { put, slotCount, points }) {
     // A damaged game may say anything about how many there are.
     o.n = o.n === undefined ? 1 : whole(o.n);
     if (!o.n) return null;
+    // Clothes did not wear out once: what has no number yet is as good as new, wherever it lies.
+    if (ITEMS[o.k].def) o.w = Number.isFinite(+o.w) && +o.w > 0 ? Math.min(ITEMS[o.k].wear, +o.w) : ITEMS[o.k].wear;
     if (ITEMS[o.k].slot === "gun") { swapped ||= old; const rest = gun(o, old); if (rest) loose[ONCE[o.k][1]] = (loose[ONCE[o.k][1]] || 0) + rest; }
     return o;
   }

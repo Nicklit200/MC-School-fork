@@ -55,6 +55,27 @@ h1, h2, p { margin: 0; font-weight: 500; }
 
 #map { position: absolute; top: calc(var(--k) * 11); right: calc(var(--er) + var(--k) * 3.4); border-radius: 50%; }
 #radar { width: calc(var(--k) * 107); height: calc(var(--k) * 107); }
+/* What he wears and what he has with him, right under the map and made like it. Every sign is filled from below by how much of it is left,
+   and its colour says the same: nothing to read. */
+#kit { --s: calc(var(--k) * 15); position: absolute; top: calc(var(--k) * 121); right: calc(var(--er) - var(--k) * 8.1); width: calc(var(--k) * 130); height: calc(var(--k) * 19); }
+#kit::after { content: ""; position: absolute; inset: calc(var(--k) * -3) calc(var(--k) * 6) calc(var(--k) * -4); }
+#kit .row { display: flex; align-items: center; gap: calc(var(--k) * 1.3); padding: calc(var(--k) * 1.8) calc(var(--k) * 5); border-radius: 99px; background: #1c2a26c8; box-shadow: 0 0 0 max(1px, calc(var(--k) * 1)) #dfeee645; }
+#kit .many { --s: calc(var(--k) * 14); gap: calc(var(--k) * 1); padding-inline: calc(var(--k) * 4); }
+.sign { position: relative; flex: none; display: block; width: var(--s); height: var(--s); color: var(--tone); }
+.sign svg { position: absolute; left: 0; bottom: 0; width: var(--s); height: var(--s); fill: currentColor; }
+.sign > svg { opacity: 0.28; }
+.sign u { position: absolute; left: 0; right: 0; bottom: 0; overflow: hidden; }
+.sign.none > svg { opacity: 1; fill: none; stroke: #aebbb58c; stroke-width: 1.5; }
+.good { --tone: #62d37a; }
+.worn { --tone: #f0c14a; }
+.bad { --tone: #ff6a4c; }
+/* The last bit of it breathes, and what a blow has hit jumps. */
+.sign.last { animation: breathe 2.6s ease-in-out infinite; }
+.sign.hit { animation: struck 0.6s ease-out; }
+.sign.last.hit { animation: struck 0.6s ease-out, breathe 2.6s ease-in-out 0.6s infinite; }
+@keyframes breathe { 50% { opacity: 0.35; } }
+@keyframes struck { 0%, 18% { transform: scale(1.75); filter: brightness(2.6) saturate(0.25) drop-shadow(0 0 3px #fff); } 100% { transform: none; filter: none; } }
+.seated #kit { pointer-events: none; }
 #gear { position: absolute; top: calc(var(--k) * 12); right: calc(var(--er) - var(--k) * 5); }
 #gear svg { width: calc(var(--k) * 20); height: calc(var(--k) * 20); }
 #gear:after { content: ""; position: absolute; inset: -12px; }
@@ -76,12 +97,11 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #quick b, .cell b { position: absolute; right: 6%; bottom: 2%; font-weight: 500; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
 #hit { right: calc(var(--er) - var(--k) * 0.6); bottom: calc(var(--eb) + var(--k) * 59.8); width: calc(var(--k) * 61.3); height: calc(var(--k) * 61.3); border-color: transparent; }
 .round .wear { position: absolute; inset: -2px; width: calc(100% + 4px); height: calc(100% + 4px); transform: rotate(-90deg); fill: none; stroke: #ffffff30; stroke-width: 5; }
-.round .wear .v { stroke: #e3e9e6; }
-.round.down .wear .v { stroke: var(--teal); }
+/* Round the button of a thing: how much of it is left, in the colours of the row under the map. */
+.round .wear .v { stroke: var(--tone, #e3e9e6); }
 #hit .art { width: 112%; height: 112%; flex: none; }
 /* The saw: how many cuts are left, like a gun shows its shots. As long as it runs it trembles. */
 #hit b { position: absolute; left: 0; right: 0; bottom: -0.35em; text-align: center; font-size: 1.15em; font-weight: 600; line-height: 1; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
-#hit.few .wear .v { stroke: #ff6a4d; }
 #hit.few b, #saw.few b { color: #ff7a5e; }
 #hit.runs .art { animation: runs 0.08s linear infinite; }
 @keyframes runs { 0%, 100% { transform: translate(0.7px, -0.5px); } 50% { transform: translate(-0.7px, 0.6px) rotate(-1.5deg); } }
@@ -91,10 +111,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #saw .art { width: 84%; height: 84%; }
 #saw b { position: absolute; right: 6%; bottom: 2%; font-weight: 500; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
 #fire { right: calc(var(--er) - var(--k) * 0.5); bottom: calc(var(--eb) + var(--k) * 130); width: calc(var(--k) * 43.9); height: calc(var(--k) * 43.9); border-color: transparent; }
-#fire .wear .v { stroke: var(--gold); }
 #fire .art { width: 88%; height: 88%; }
 #fire b { position: absolute; left: 0; right: 0; bottom: -0.45em; text-align: center; font-size: 1.1em; font-weight: 600; line-height: 1; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
-#fire.few .wear .v { stroke: #ff6a4d; }
 #fire.few b { color: #ff7a5e; }
 #fire.spent { opacity: 0.5; border-color: #ffffff30; }
 #fire.spent b { color: #ff7a5e; }
@@ -218,7 +236,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .cell.locked { background: #ffffff08; border-color: #ffffff17; opacity: 1 !important; }
 .cell.away .art { opacity: 0.25; }
 .cell em { position: absolute; left: 8%; right: 8%; bottom: 5%; height: 3px; background: #0009; }
-.cell em i { display: block; height: 100%; background: #62d37a; }
+.cell em i { display: block; height: 100%; background: var(--tone, #62d37a); }
 .cell .ghost { color: #ffffff2e; }
 .cell .ghost svg { width: 2.2em; height: 2.2em; }
 .bin { flex: 1; min-height: 0; overflow: auto; background: #0c15132e; }
@@ -430,7 +448,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #boot b { font-size: 1.7em; font-weight: 500; }
 #boot button { padding: 0.7em 1.2em; border: 1px solid #ffffff30; }
 @media (hover: hover) and (pointer: fine) { #stick { opacity: 0.55; } }
-@media (prefers-reduced-motion: reduce) { #dock .glow svg { animation: none; filter: drop-shadow(0 0 4px var(--teal)); } .glow, #auto.on { animation: none; box-shadow: 0 0 0 3px var(--teal); } }
+@media (prefers-reduced-motion: reduce) { .sign.last, .sign.hit, .sign.last.hit { animation: none; } #dock .glow svg { animation: none; filter: drop-shadow(0 0 4px var(--teal)); } .glow, #auto.on { animation: none; box-shadow: 0 0 0 3px var(--teal); } }
 
 /* Two task lists: a tap picks the one the marker follows. */
 #quest.two { pointer-events: auto; cursor: pointer; }
@@ -539,6 +557,10 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #run .fire b { position: absolute; bottom: 9%; left: 0; right: 0; text-align: center; font-size: 1.1em; font-weight: 500; line-height: 1; }
 #run .fire.on { border-color: #ffc94f; box-shadow: 0 0 0 4px #ffc94f33, 0 0 22px #ffc94f66; }
 #run .fire.few b { color: #ff7a5e; }
+/* Something of what he wears is through. */
+#run .rent { position: absolute; left: calc(var(--side) + var(--sl)); top: calc(var(--top) + var(--st) + 3.5em); display: flex; align-items: center; gap: 0.4em; font-size: 1.15em; color: #ffb27a; animation: rent 2.8s ease-out forwards; }
+#run .rent .art { flex: none; width: 2.2em; height: 2em; filter: drop-shadow(0 1px 2px #000); }
+@keyframes rent { 0% { opacity: 0; transform: translateX(-0.8em); } 8%, 78% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 #run .miss { position: absolute; transform: translate(-50%, -50%); font-size: 1.45em; font-weight: 500; animation: missed 0.9s ease-out forwards; }
 @keyframes missed { from { opacity: 1; } 60% { opacity: 1; } to { opacity: 0; transform: translate(-50%, -190%); } }
 #run .fire.empty { opacity: 0.6; }

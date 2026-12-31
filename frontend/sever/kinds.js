@@ -136,7 +136,7 @@ export function createKinds(g) {
     // The car he sits in stands in it, and not he.
     if (g.hides) return;
     g.play("sizzle", 0.8);
-    g.damage(K.burn, "кислота плевуна");
+    g.damage(K.burn, "кислота плевуна", 0);
   }
   // Where it is now, in a high arc.
   const fly = (b) => { const u = min(1, b.t / b.long); return [b.from.x + (b.x - b.from.x) * u, b.from.y + (b.to - b.from.y) * u + 5.2 * u * (1 - u), b.from.z + (b.z - b.from.z) * u]; };

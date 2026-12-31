@@ -57,7 +57,7 @@ describe('Sever things for the way, by class', () => {
     s.chest[s.chest.indexOf(null)] = { k: 'machete', n: 1, w: 2 }
     const seen = (cls: string | null, fit?: string) => pack.goods(s, cls, fit).map((o: Stack) => o.k + (o.n > 1 ? o.n : '') + (o.w ? '/' + o.w : ''))
     expect(seen('arms')).toEqual(['knife', 'pistol/50', 'pistol/3', 'machete/80', 'spear/50', 'bat/60', 'machete/2'])
-    expect([seen('cure'), seen('wear'), seen('raw'), seen('food')]).toEqual([['med', 'bandage14'], ['vest', 'helmet', 'cap'], ['log30'], []])
+    expect([seen('cure'), seen('wear'), seen('raw'), seen('food')]).toEqual([['med', 'bandage14'], ['vest', 'helmet', 'cap'].map((k) => k + '/' + ITEMS[k].wear), ['log30'], []])
     // For his empty hand the axe comes after what was made for fighting, but before a blade that is about to break.
     expect(seen(null, 'weapon')).toEqual(['machete/80', 'spear/50', 'bat/60', 'machete/2', 'axe/45'])
   })

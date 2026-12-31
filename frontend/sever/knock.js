@@ -123,7 +123,7 @@ const NEAR = [["can", 1, 2, 1], ["water", 1, 2, 1], ["bandage", 1, 2, 0.9], ["na
 const PRIZE = {
   near: [["pistol", 0.25, 0.5], ["knife"], ["med"], ["battery"], ["fuel"]],
   middle: [["pistol", 0.4, 0.7], ["fuel"], ["battery"], ["motor"], ["spring"], ["shotgun", 0.2, 0.4]],
-  far: [["shotgun", 0.4, 0.7], ["rifle", 0.3, 0.6], ["motor"], ["disc"], ["fuel"], ["helmet"], ["receiver"], ["smg", 0.15, 0.3]],
+  far: [["shotgun", 0.4, 0.7], ["rifle", 0.3, 0.6], ["motor"], ["disc"], ["fuel"], ["helmet", 0.5, 0.9], ["receiver"], ["smg", 0.15, 0.3]],
 };
 const ringOf = (zone) => (zone < 3 ? "near" : [4, 5, 6, 11, 12].includes(zone) ? "far" : "middle");
 // [[thing, how many, how much is left of it]]. make(k, part) is up to the caller: only he knows how things look in a box.
