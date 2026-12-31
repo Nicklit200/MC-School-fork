@@ -1,4 +1,6 @@
 // Static rules of the game: items, recipes, enemies, places and the campaign.
+import { total } from "./nodes.js";
+
 export const SHEET = [
   "axe", "pick", "spear", "vest", "log", "stone", "iron", "berry",
   "med", "chip", "bench", "radio", "floor", "wall", "bandage", "pack",
@@ -359,7 +361,7 @@ export const BUILDS = {
   bike: { name: "Велосипед с багажником", cost: { bikeframe: 1, wheel: 2, chain: 1, bikebar: 1, bikeseat: 1, pedals: 1, carrier: 1, bolts: 5, tape: 10, ingot: 5 }, note: "На нём доезжают до депо, дубового леса и глубокого рудника. В багажнике 15 ячеек, дома всё из него само ложится на склад.", cells: 15, once: true, at: "bench" },
   garage: { name: "Гараж", cost: { plank: 16, ingot: 8, stone: 10, nails: 12, bolts: 6 }, note: "Крыша для велосипеда и место для работы. Здесь собирают мотоцикл.", once: true },
   // The room for the car. He builds it with his own hands, nobody has to live here for it, see carbay.js.
-  carbay: { name: "Место для «Грома»", cost: { plank: 20, ingot: 10, stone: 16, nails: 16, bolts: 8 }, note: "Большой гараж для «Грома»: ворота, яма, свет. Закатите машину внутрь, руками, и Михалыч её починит.", once: true },
+  carbay: { name: "Место для «Грома»", cost: { plank: 20, ingot: 10, stone: 16, nails: 16, bolts: 8 }, note: "Большой гараж для «Грома»: ворота, яма, свет. Закатите машину внутрь, руками, и собирайте её узел за узлом.", once: true },
   moto: { name: "Мотоцикл", cost: { frame: 1, block: 1, gastank: 1, tyre: 2, battery: 1, steel: 4, bolts: 8, tape: 2 }, note: "Две большие сумки сзади, 45 мест. На нём доезжают до фермы, городка и бункера. На поездку сквозь туман нужна канистра бензина.", cells: 45, once: true, at: "garage" },
   // Everybody who lives here eats out of it, see village.js.
   pot: { name: "Общий котёл", cost: { ingot: 3, log: 6, stone: 6 }, note: "Горячая еда для всех, кто живёт у вас, и длинный стол со скамьями. Горячему все рады, и продуктов уходит меньше.", once: true, at: "bench" },
@@ -372,6 +374,8 @@ export const BUILDS = {
   owl: { name: "Каменная сова", cost: { owl: 1 }, note: "Украсит двор. Смотрит за всеми сразу.", decor: true },
   radio: { name: "Радиостанция", cost: { chip: 3, ingot: 4, bolts: 4, tape: 2 }, note: "Передайте координаты спасателям.", once: true, at: "bench" },
 };
+// It is put together node by node: what all of them take, see nodes.js and rig.js.
+BUILDS.moto.cost = total("moto");
 // What the garage makes of the bicycle: a bigger box on its rack. No building of its own, the bicycle carries it, see bay.js.
 export const TRUNK = { name: "Большой короб", cost: { plank: 4, ingot: 2, bolts: 4 }, cells: 20, at: "garage", note: "Встаёт на велосипед вместо старого. В багажнике станет 20 ячеек вместо 15." };
 // What it takes to put a broken wall of the old house together again.
@@ -628,8 +632,9 @@ export const CHAPTERS = [
     { tasks: [t("build:gunbench", 1, "Построить оружейный верстак", "build:gunbench")] },
     { say: "Ствол, затвор, пружина. Соберу как конструктор.", tasks: [t("craft:pistol", 1, "Собрать пистолет из частей", "craft:pistol"), t("craft:powder", 3, "Смешать порох из серы и угля", "craft:powder")] },
   ] },
-  { title: "Мотор", story: "Дальше дубового леса на велосипеде не уехать. Мотоцикл можно собрать и самому, были бы части.", steps: [
-    { say: "Рама, бак, колёса. Где-то всё это ржавеет.", tasks: [t("own:frame", 1, "Найти раму", "part:frame"), t("own:tyre", 2, "Найти мотоколёса", "part:tyre"), t("own:gastank", 1, "Найти бензобак", "part:gastank"), t("own:block", 1, "Найти двигатель", "part:block")] },
+  { title: "Мотор", story: "Дальше дубового леса на велосипеде не уехать. Мотоцикл можно собрать и самому, были бы детали.", steps: [
+    // From small parts that lie in boxes everywhere: this many of them, and he knows what they are good for. Two steps, as before.
+    { say: "Прокладки, спицы, шестерёнки. Всё пойдёт в дело.", tasks: [t("bits:moto", 20, "Набрать деталей для мотоцикла", "part:moto")] },
     { tasks: [t("build:garage", 1, "Построить гараж", "build:garage"), t("build:moto", 1, "Собрать мотоцикл", "build:moto")] },
   ] },
   { title: "Золотые руки", story: "Машину в одиночку не поднять. За дубовым лесом видели человека, который чинил всё, что ездит.", steps: [

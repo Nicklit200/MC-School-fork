@@ -67,6 +67,8 @@ describe('Sever inventory', () => {
       for (const task of step.tasks) {
         if (task.key === 'clear:bor') s.roads = freed('bor')
         if (task.key.startsWith('own:')) inv.give(s, task.key.slice(4), task.n)
+        // Small parts of the motorcycle, whichever they are.
+        if (task.key.startsWith('bits:')) (s as any).chest.push({ k: 'gasket', n: task.n })
         // The frame counts where it stands, on the stand at home, see rig.js.
         if (task.key.startsWith('rig:')) (s as any).rig = { bike: { [task.key.slice(4)]: task.n } }
         // The first human being is no number: he is there, or he is not.

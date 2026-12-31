@@ -40,7 +40,7 @@ describe('Sever alone', () => {
     for (const v of STEPS.slice(0, at('craft:crowbar'))) for (const t of v.tasks) expect(t.key).not.toMatch(/^with:/)
     // The motorcycle he can build himself, the car takes the mechanic.
     expect([BUILDS.moto.who, BUILDS.moto.lvl]).toEqual([undefined, undefined])
-    expect(at('own:frame')).toBeLessThan(at('with:mechanic'))
+    expect(at('bits:moto')).toBeLessThan(at('with:mechanic'))
   })
 
   it('tells one after the other: free, at home, with a place of his own, at work', () => {
@@ -71,7 +71,7 @@ describe('Sever alone', () => {
       // Behind a locked door: he is one of those who knock.
       if (SPOT[p].room) expect(knockAt(s, SPOT[p].zone, [], () => 0.5).map((k: any) => [k.id, k.what]), p).toEqual([[p, 'one']])
       // Before the story needs him the others come first, as always.
-      expect(people.calling({ ...s, step: at('own:frame') }, p), p).toBe(false)
+      expect(people.calling({ ...s, step: at('bits:moto') }, p), p).toBe(false)
     }
   })
 
@@ -90,7 +90,7 @@ describe('Sever alone', () => {
   })
 
   it('older games go on where they were, and nobody has to find his first friend twice', () => {
-    const old = STEPS.map((v: any) => v.tasks[0].key).filter((k: string) => !['craft:crowbar', 'once:saddle', 'with:out', 'with:home', 'with:place', 'with:order', 'own:frame', 'build:garage', 'with:mechanic'].includes(k))
+    const old = STEPS.map((v: any) => v.tasks[0].key).filter((k: string) => !['craft:crowbar', 'once:saddle', 'with:out', 'with:home', 'with:place', 'with:order', 'bits:moto', 'build:garage', 'with:mechanic'].includes(k))
     old.forEach((key: string, step: number) => {
       const s = again(before({ step }))
       // Whoever has just built his bicycle and is alone hears the voice now.

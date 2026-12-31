@@ -18,6 +18,9 @@ const low = (t) => t.replace(/^[А-ЯЁ](?![А-ЯЁ])/, (c) => c.toLowerCase());
 // Where he goes as soon as he has everything.
 const TO = { bench: "к верстаку", gunbench: "к верстаку", saw: "к столярному столу", furnace: "к печи", stove: "к плите", garage: "в гараж", smeltery: "в плавильню", smithy: "в кузницу", sawmill: "на лесопилку" };
 const lacking = (r) => (r.who ? "Нужен " + FOLK[r.who].job : "");
+// The node of motorcycle or car that lacks least, see aim() in rig.js: its name, what is not in it yet, and what is.
+const within = (s, k, i) => (rig.aim(s, k) ? rig.into(s, k, rig.aim(s, k), i) : 0), owing = (s, k) => { const id = rig.aim(s, k); return id ? Object.fromEntries(Object.entries(rig.nodeOf(k, id).need).map(([i, n]) => [i, n - rig.into(s, k, id, i)]).filter(([, n]) => n > 0)) : {}; };
+const node = (s, k) => { const id = rig.aim(s, k); return rig.RIG[k].name + (id ? ": " + low(rig.nameOf(k, id)) : ""); };
 
 // ok: is there such a thing, cost: what it takes, no: what stands in the way besides, so far: how often it was made.
 const KINDS = {
@@ -29,9 +32,10 @@ const KINDS = {
     so: (s, k) => (s.count["craft:" + k] || 0) + (many(k) ? 0 : owned(s, k) + Object.values(s.gear).filter((o) => o?.k === k).length),
   },
   build: {
-    ok: (s, k) => Object.hasOwn(BUILDS, k) && !partOf(k), name: (s, k) => BUILDS[k].name, art: (k) => k,
-    // Bicycle and motorcycle are put together part by part: what is on the stand already is not looked for any more.
-    cost: (s, k) => (rig.has(k) ? rig.rest(s, k) : BUILDS[k].cost), on: (s, k, i) => (rig.has(k) ? rig.on(s, k, i) : 0),
+    ok: (s, k) => Object.hasOwn(BUILDS, k) && !partOf(k), name: (s, k) => (rig.noded(k) ? node(s, k) : BUILDS[k].name), art: (k) => k,
+    // The bicycle is put together part by part: what is on the stand already is not looked for any more. Of the motorcycle he sees the
+    // node he is after, all of it at once would be a list as long as his arm.
+    cost: (s, k) => (rig.noded(k) ? owing(s, k) : rig.has(k) ? rig.rest(s, k) : BUILDS[k].cost), on: (s, k, i) => (rig.noded(k) ? within(s, k, i) : rig.has(k) ? rig.on(s, k, i) : 0),
     no: (s, k) => (BUILDS[k].who && !lives(s, BUILDS[k].who) ? lacking(BUILDS[k]) : ""), to: (s, k) => (rig.has(k) ? "к подставке" : TO[BUILDS[k].at] || "можно строить"),
     so: (s, k) => s.built.filter((b) => b.t === k).length, over: (s, k) => enough(s, k),
   },
@@ -40,8 +44,8 @@ const KINDS = {
     no: (s, k) => needs(s, k).find((q) => !q.ok)?.text || "", to: () => "нажмите «База»",
     so: (s, k) => levelOf(s, k) + (s.site?.id === k ? 1 : 0), over: (s, k) => !next(s, k),
   },
-  // The six parts the old car needs, and what can be hung on it.
-  car: { ok: (s, k) => k === "grom", name: () => "«Гром»", art: () => "grom", cost: (s) => rig.rest(s, "grom"), on: (s, k, i) => rig.on(s, "grom", i), no: () => "", to: () => "в гараж", so: (s) => +!!runs(s), over: (s) => !!runs(s) },
+  // The node of the old car he is after, and what can be hung on it.
+  car: { ok: (s, k) => k === "grom", name: (s) => node(s, "grom"), art: () => "grom", cost: (s) => owing(s, "grom"), on: (s, k, i) => within(s, "grom", i), no: () => "", to: () => "в гараж", so: (s) => +!!runs(s), over: (s) => !!runs(s) },
   kit: { ok: (s, k) => Object.hasOwn(KIT, k), name: (s, k) => KIT[k].name, art: (k) => "kit-" + k, cost: (s, k) => priceOf(s, k), no: () => "", to: () => "в гараж", so: (s, k) => +!!hung(s, k), over: (s, k) => !!hung(s, k) },
   // What can be hung on his motorcycle.
   gear: { ok: (s, k) => Object.hasOwn(outfit.KIT, k), name: (s, k) => outfit.KIT[k].name, art: (k) => "moto-" + k, cost: (s, k) => outfit.KIT[k].cost, no: () => "", to: () => "в гараж", so: (s, k) => +!!outfit.hung(s, k), over: (s, k) => !!outfit.hung(s, k) },

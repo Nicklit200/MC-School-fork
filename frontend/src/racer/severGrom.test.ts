@@ -15,7 +15,11 @@ import * as stock from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
 import { line } from '../../sever/people.js'
 // @ts-ignore: plain JS game module
-import { FROM, STAYS } from '../../sever/data.js'
+import { STAYS } from '../../sever/data.js'
+// @ts-ignore: plain JS game module
+import * as rig from '../../sever/rig.js'
+// @ts-ignore: plain JS game module
+import { SMALL, total } from '../../sever/nodes.js'
 // @ts-ignore: plain JS game module
 import { BEAM, CAR, MOTO, ROADS, RUN, canShoot, feelOf, finishRun, leg, startRun, stepRun } from '../../sever/roads.js'
 // @ts-ignore: plain JS game module
@@ -57,68 +61,86 @@ vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string,
 // «Гром» runs again: what it takes, what can be hung on it, its petrol, its boot, the ride, and that nothing of it is ever lost.
 // The last part plays the real game without a picture: only the renderer is made of paper.
 const room = { t: 'carbay', x: -10, z: -5, rot: 0, car: 1 }, garage = { t: 'garage', x: 0, z: 14, rot: 0, grade: 2 }, moto = () => ({ t: 'moto', x: 3, z: 6, rot: 0, store: Array(30).fill(null) })
-const all = { bigwheel: 4, v8: 1, radiator: 1, gearbox: 1, pump: 1, battery: 1, plan: 1 }
-const game = (more: object = {}) => Object.assign(inv.fresh(), { folk: { mechanic: { x: 1, z: 1, t: 0 } }, built: [{ ...room }, { ...garage }] }, more) as any
+// Everything all its nodes take, out of nodes.js.
+const all = total('grom')
+const game = (more: object = {}) => Object.assign(inv.fresh(), { truck: Array(15).fill(null), chest: Array(15).fill(null), folk: { mechanic: { x: 1, z: 1, t: 0 } }, built: [{ ...room }, { ...garage }] }, more) as any
 const again = (s: any) => inv.restore(JSON.stringify(s), null) as any
-const put = (s: any, list: Record<string, number>) => { for (const [k, n] of Object.entries(list)) inv.put(s.chest, s.chest.length, k, n); return s }
-const whole = (more: object = {}) => { const s = put(game(more), all); for (const k of grom.PARTS) grom.fit(s, k); return s }
+const put = (s: any, list: Record<string, number>) => { for (const [k, n] of Object.entries(list)) s.chest.push({ k, n }); return s }
+const whole = (more: object = {}) => { const s = game(more); for (const k of grom.PARTS) grom.fitted(s, k); s.grom.plans = [1]; return s }
 
 describe('the repair of the car', () => {
-  it('takes six things in any order, and the drawing only for the engine', () => {
+  it('takes seven nodes in any order, each out of small parts, any number at any time', () => {
+    expect(grom.PARTS).toEqual(['bigwheel', 'v8', 'carb', 'radiator', 'gearbox', 'pump', 'battery'])
     for (const order of [grom.PARTS, [...grom.PARTS].reverse()]) {
       const s = put(game(), all)
-      for (const [i, k] of order.entries()) {
-        expect([k, grom.fitNo(s, k), grom.fit(s, k), grom.done(s)]).toEqual([k, '', true, i + 1])
-        expect(grom.fit(s, k)).toBe(false)
+      for (const [i, id] of order.entries()) {
+        const need = Object.entries(rig.nodeOf('grom', id).need) as [string, number][]
+        // Half of everything first: it stays in, and the node is not complete yet.
+        for (const [p, n] of need) expect(rig.fill(s, 'grom', id, p, Math.floor(n / 2)), id + ' ' + p).toBe(Math.floor(n / 2))
+        expect([grom.isOn(s, id), grom.done(s)]).toEqual([false, i])
+        for (const [p, n] of need) expect(rig.fill(s, 'grom', id, p), id + ' ' + p).toBe(Math.ceil(n / 2))
+        expect([grom.isOn(s, id), grom.done(s), rig.fill(s, 'grom', id, need[0][0])]).toEqual([true, i + 1, 0])
       }
-      expect([grom.runs(s), s.grom.hp, s.truck.length, cycle.own(s, 'bigwheel'), cycle.own(s, 'plan'), s.grom.plans]).toEqual([true, 100, 60, 0, 0, [1]])
+      expect([grom.runs(s), s.grom.hp, s.truck.length, s.rig, rig.list('grom').map((p: string) => cycle.own(s, p)).every((n: number) => !n)]).toEqual([true, 100, 60, {}, true])
     }
-    const bare = put(game(), { ...all, plan: 0 })
-    expect(grom.PARTS.filter((k: string) => !grom.fitNo(bare, k))).toEqual(grom.PARTS.filter((k: string) => k !== 'v8'))
-    expect(grom.fitNo(bare, 'v8')).toMatch(/часть 1 из 3.*бункер/)
-    // Whoever dies loses the parts with his backpack, and they lie in their places again. The drawing lies there once: it stays with him.
-    for (const k of grom.PARTS) expect(STAYS, k).not.toContain(k)
+    // Whoever dies loses what he carries with his backpack. The drawings lie there once: they stay with him.
+    for (const k of [...grom.PARTS, ...SMALL]) expect(STAYS, k).not.toContain(k)
     expect(STAYS).toEqual(expect.arrayContaining(['plan', 'plan2', 'plan3']))
   })
 
-  it('asks for its room, for the car in it, for the mechanic and for the third level, one after the other', () => {
-    const s = put(game({ built: [], folk: {} }), all), why = () => grom.fitNo(s, 'gearbox')
-    expect(why()).toBe('Сначала постройте гараж с воротами')
+  it('takes a whole big thing as well: the node is complete at once, and what was in it is his again', () => {
+    const s = put(game(), { valve: 6, gasket: 3, jet: 2, v8: 1, bigwheel: 3 })
+    rig.fill(s, 'grom', 'v8', 'valve'); rig.fill(s, 'grom', 'v8', 'gasket', 2); rig.fill(s, 'grom', 'carb', 'jet')
+    expect([cycle.own(s, 'valve'), cycle.own(s, 'jet'), rig.bigs(s, 'grom', 'v8')]).toEqual([0, 0, ['v8']])
+    // Its carburettor sits on it.
+    expect(rig.fillBig(s, 'grom', 'v8', 'v8')).toEqual({ jet: 2, valve: 6, gasket: 2 })
+    expect([s.grom.on, grom.isOn(s, 'carb'), s.rig, cycle.own(s, 'valve'), cycle.own(s, 'gasket'), cycle.own(s, 'jet'), cycle.own(s, 'v8')]).toEqual([{ v8: 1, carb: 1 }, true, {}, 6, 3, 2, 0])
+    // Every wheel brings its quarter.
+    expect([0, 1, 2].map(() => rig.fillBig(s, 'grom', 'bigwheel', 'bigwheel'))).toEqual([{}, {}, {}])
+    expect([rig.percent(s, 'grom', 'bigwheel'), grom.isOn(s, 'bigwheel'), rig.fillBig(s, 'grom', 'bigwheel', 'bigwheel')]).toEqual([75, false, null])
+  })
+
+  it('makes good use of the drawing of the engine: it is worth half of it', () => {
+    const s = put(game(), { plan: 1, valve: 16 })
+    rig.fill(s, 'grom', 'v8', 'valve', 12)
+    // Of the valves he had put in more than half: four of them are his again.
+    expect([rig.fillBig(s, 'grom', 'v8', 'plan'), s.grom.plans, cycle.own(s, 'plan'), cycle.own(s, 'valve')]).toEqual([{ valve: 4 }, [1], 0, 8])
+    expect(Object.fromEntries(Object.keys(rig.nodeOf('grom', 'v8').need).map((p) => [p, rig.into(s, 'grom', 'v8', p)]))).toEqual({ piston: 4, valve: 16, gasket: 5, plug: 4, cog: 2, bolts: 6, steel: 2 })
+    expect(again(s).grom.plans).toEqual([1])
+  })
+
+  it('asks only for its room and for the car in it: small parts he puts in alone, what hangs on it takes the mechanic', () => {
+    const s = put(game({ built: [], folk: {} }), all), why = () => rig.bar(s, 'grom')
+    expect([why(), rig.fill(s, 'grom', 'gearbox', 'cog'), rig.next(s, 'grom') && rig.fitsNow(s).grom]).toEqual(['Сначала постройте гараж с воротами', 0, 0])
     s.built.push({ ...room, car: 0 })
     expect(why()).toBe('Сначала закатите «Гром» в гараж')
     s.built[0].car = 1
-    // Only what is heavy takes the mechanic and his hoist: everything else he puts on by himself as soon as it stands in there.
-    expect(grom.PARTS.filter((k: string) => !grom.fitNo(s, k))).toEqual(['bigwheel', 'radiator', 'pump', 'battery'])
-    expect(why()).toMatch(/^Нужен механик/)
+    expect([why(), rig.ready(s, 'grom').length, rig.fitsNow(s).grom]).toEqual(['', 7, (Object.values(all) as number[]).reduce((a, n) => a + n, 0)])
+    expect([rig.bar({ ...s, zone: 4 }, 'grom'), rig.bar({ ...s, wave: 1 }, 'grom')]).toEqual(['Собирать можно только дома', 'Сначала отбейте атаку'])
+    expect(grom.barred(s)).toMatch(/^Нужен механик/)
     s.folk.mechanic = { x: 1, z: 1, t: 0 }
-    expect(why()).toBe('Сначала улучшите гараж до 3 уровня')
+    expect(grom.barred(s)).toBe('Сначала улучшите гараж до 3 уровня')
     s.built.push({ ...garage })
-    expect([why(), grom.fitNo(s, 'battery')]).toEqual(['', ''])
-    // What is not there yet is told with the place where it lies.
-    expect(grom.fitNo(game(), 'radiator')).toBe('Радиатор: Тихая ферма, у сломанного пикапа')
+    expect(grom.barred(s)).toBe('')
   })
 
   it('stands in the list of the mechanic, step by step', () => {
-    const s = game({ built: [{ ...garage, grade: 1 }, moto()] }), at = () => { const e = line(s, 'mechanic'); return [e?.id, e?.goal] }
-    expect(at()).toEqual(['up3', 'up:garage'])
+    const s = game({ built: [{ ...garage, grade: 1 }, moto()] }), at = () => { const e = line(s, 'mechanic'); return [e?.id, e?.goal, e?.far] }
+    expect(at()).toEqual(['up3', 'up:garage', undefined])
     s.built[0].grade = 2
-    expect(at()).toEqual(['carbay', 'build:carbay'])
+    expect(at()).toEqual(['carbay', 'build:carbay', undefined])
     s.built.push({ ...room, car: 0 })
-    expect(at()).toEqual(['roll', 'grom:roll'])
+    expect(at()).toEqual(['roll', 'grom:roll', undefined])
     s.built.at(-1).car = 1
-    expect(at()).toEqual(['hunt', 'part:bigwheel'])
-    put(s, { ...all, plan: 0 })
-    expect(at()[0]).toBe('mount')
-    for (const k of grom.PARTS) grom.fit(s, k)
-    expect([grom.done(s), ...at()]).toEqual([5, 'plan', 'grom:plan'])
-    put(s, { plan: 1 })
-    grom.fit(s, 'v8')
+    expect(at()).toEqual(['hunt', 'part:grom', '0%'])
+    put(s, all)
+    expect(at()).toEqual(['mount', 'grom:mount', '0%'])
+    // What he has at home counts wherever he is.
+    expect(line({ ...s, zone: 3 }, 'mechanic')?.id).toBe('mount')
+    for (const id of grom.PARTS.slice(1)) for (const p of Object.keys(rig.nodeOf('grom', id).need)) rig.fill(s, 'grom', id, p)
+    expect(at()).toEqual(['mount', 'grom:mount', rig.percent(s, 'grom') + '%'])
+    for (const p of Object.keys(rig.nodeOf('grom', 'bigwheel').need)) rig.fill(s, 'grom', 'bigwheel', p)
     expect(line(s, 'mechanic')).toBe(null)
-    // What he can put on by himself comes before the better garage.
-    const early = put(game({ built: [{ ...garage, grade: 1 }, { ...room }, moto()] }), { battery: 1 })
-    expect(line(early, 'mechanic')?.id).toBe('mount')
-    grom.fit(early, 'battery')
-    expect(line(early, 'mechanic')?.id).toBe('up3')
   })
 })
 
@@ -217,6 +239,7 @@ describe('what hangs on it', () => {
     delete old.grom
     const s = again(old)
     expect([s.grom.on, s.grom.hp, grom.done(s), s.truck.length]).toEqual([{}, 100, 0, 15])
+    // An engine from before there were nodes was a whole one, with its carburettor.
     const odd = again({ ...inv.fresh(), grom: { on: { v8: 1, nonsense: 1 }, hp: 900, kit: { ram: 1 }, paint: 44, plans: 'x', tank: 7, left: 1 } })
     expect(odd.grom).toMatchObject({ on: { v8: 1 }, hp: 100, kit: {}, paint: 0, plans: [], tank: 0, left: 0 })
   })
@@ -358,23 +381,25 @@ describe('«Гром» in the game', () => {
     empty()
   }, 60000)
 
-  it('is put together in its own picture, part by part, and every part changes how it looks', () => {
-    // The hand at the car opens the picture, and his thumb puts in what he taps, see rigview.js.
+  it('is put together in its own picture, node by node, and every node changes how it looks', () => {
+    // The hand at the car opens the picture, see rigview.js and rignodes.js.
     const $ = (q: string) => document.querySelector(q) as HTMLElement, look = (seconds: number) => { for (let t = 0; t < seconds && g.rigs.on; t += DT) g.rigs.now.step(DT) }
-    const tap = (k: string) => { $('#rig').dispatchEvent(new Event('pointerdown', { bubbles: true })); $('#rig [data-p="' + k + '"]').click() }, put = (k: string) => { tap(k); look(0.8); g.rigs.now.thumb(); look(1.6) }
+    const tap = (key: string) => { $('#rig').dispatchEvent(new Event('pointerdown', { bubbles: true })); $('#rig [data-key="' + key + '"]').click() }
     before()
-    expect([g.nearest()?.what, plain(g.nearest()?.label), g.nearest()?.sub]).toEqual(['fix', 'Собирать «Гром»', '0 из 6'])
+    expect([g.nearest()?.what, plain(g.nearest()?.label), g.nearest()?.sub]).toEqual(['fix', 'Собирать «Гром»', 'готово 0%'])
     g.use()
-    // With nothing at home the picture says where each of the six lies.
-    expect([g.rigs.on, text('#rig header'), document.querySelectorAll('#rig nav button').length]).toEqual([true, '«Гром»0 из 6', 6])
-    tap('bigwheel')
-    expect([g.rigs.now.told, s.grom.on]).toEqual(['Колёса: Глубокий рудник', {}])
+    // With nothing at home the picture says where the first missing thing is found, and so does every small part he touches.
+    expect([g.rigs.on, text('#rig h1'), document.querySelectorAll('#rig nav [data-r="tile"]').length, $('#rig .all').hidden]).toEqual([true, '«Гром» 0%', 7, true])
+    tap('radiator')
+    expect([g.rigs.now.work.focus, [...document.querySelectorAll('#rig nav [data-r="tile"]')].map((e) => (e as HTMLElement).dataset.key)]).toEqual(['radiator', ['copperbar', 'hose', 'gasket', 'belt', 'bolts']])
+    tap('hose')
+    expect([g.rigs.now.told, text('#rig header small'), s.grom.on]).toEqual([rig.whence('grom', 'hose'), rig.whence('grom', 'hose'), {}])
     $('#rig .shut').click()
-    // The window about it says the same in more words, and its button leads to the picture.
+    // The window about it says the same, and its button leads to the picture.
     g.panel.open('craft', { tab: 'carbay', recipe: 'grom' })
-    expect([text('.plan h2'), text('.plan small'), text('.plan .where')]).toEqual(['«Гром»', '0 из 6 деталей на месте', 'Широкое колесо: ' + FROM.bigwheel])
+    expect([text('.plan h2'), text('.plan small'), document.querySelectorAll('.plan .nodes button').length]).toEqual(['«Гром»', 'готово: 0%', 7])
     op('grom:see:v8').click()
-    expect(text('.plan .where')).toMatch(/^Двигатель «Грома»: /)
+    expect(text('.plan .where')).toMatch(/^Двигатель V8\. Поршень: /)
     op('rig:grom').click()
     expect(g.rigs.on).toBe(true)
     g.rigs.close()
@@ -384,34 +409,32 @@ describe('«Гром» in the game', () => {
     Object.assign(s, { x: q.x, z: WINGS.garage[1] - 0.4 }); run(0.1)
     expect(g.cars.hand()?.what).toBeUndefined()
     const looks = new Set([g.cars.grom.model])
-    for (const [i, k] of ['radiator', 'bigwheel', 'battery', 'gearbox', 'pump'].entries()) {
-      inv.give(s, k, (grom.NEED as any)[k])
+    for (const [i, id] of ['radiator', 'bigwheel', 'battery', 'gearbox', 'pump', 'carb'].entries()) {
+      const need = Object.entries(rig.nodeOf('grom', id).need) as [string, number][]
+      for (const [p, n] of need) cycle.lists(s)[1].push({ k: p, n })
       g.changed(); before()
-      expect([k, g.nearest()?.what, g.nearest()?.sub]).toEqual([k, 'fix', i + ' из 6'])
+      const all = need.reduce((a, [, n]) => a + n, 0)
+      expect([id, g.nearest()?.what, g.nearest()?.sub]).toEqual([id, 'fix', 'готово ' + rig.percent(s, 'grom') + '%, есть ' + rig.pieces(all)])
       g.use()
-      tap(k)
+      tap(id)
+      for (const [p] of need) { tap(p); expect([id, p, rig.lacks(s, 'grom', id).length]).toEqual([id, p, 0]) }
       // Written down at once, whatever happens to the picture.
-      expect([grom.isOn(s, k), own(k), grom.done(s)]).toEqual([true, 0, i + 1])
-      look(0.8); g.rigs.now.thumb(); look(1.6)
+      expect([grom.isOn(s, id), need.every(([p]) => !own(p)), grom.done(s)]).toEqual([true, true, i + 1])
+      look(2)
+      expect(g.rigs.now.told).toBe(rig.readyOf('grom', id))
       $('#rig .shut').click()
       expect(g.rigs.on).toBe(false)
       looks.add(g.cars.grom.model)
     }
-    expect(looks.size).toBe(6)
-    // The engine waits for its drawing, and he is told where that lies.
-    inv.give(s, 'v8', 1); g.changed(); before()
+    expect(looks.size).toBe(7)
+    // The engine: everything with one button, and with the last piece it roars.
+    for (const [p, n] of Object.entries(rig.nodeOf('grom', 'v8').need)) s.chest.push({ k: p, n })
+    g.changed(); before()
     g.use()
-    tap('v8')
-    expect([g.rigs.now.told, grom.isOn(s, 'v8')]).toEqual(['Нужна схема двигателя из бункера', false])
-    g.rigs.close()
-    g.panel.open('craft', { tab: 'carbay', recipe: 'grom' })
-    expect(text('.plan .where')).toMatch(/часть 1 из 3.*бункер/)
-    g.panel.close(true)
-    inv.give(s, 'plan', 1); g.changed(); before()
-    g.use()
-    put('v8')
-    expect([grom.runs(s), s.truck.length, s.grom.plans]).toEqual([true, 60, [1]])
-    look(8)
+    $('#rig').dispatchEvent(new Event('pointerdown', { bubbles: true })); $('#rig .all').click()
+    look(0.1)
+    expect([grom.runs(s), s.truck.length, g.rigs.now.phase]).toEqual([true, 60, 'last'])
+    look(12)
     expect(g.rigs.on).toBe(false)
     run(1)
     expect([text('#banner b') || text('#banner'), s.grom.hp]).toEqual([expect.stringMatching(/Гром на ходу/), 100])
@@ -432,7 +455,7 @@ describe('«Гром» in the game', () => {
     inv.give(s, 'plan2', 1)
     g.panel.open('craft', { tab: 'carbay', recipe: 'ram' })
     op('grom:kit:ram').click(); run(4)
-    expect([grom.hung(s, 'ram'), own('plan2'), s.grom.plans, own('steel')]).toEqual([true, 0, [1, 2], 20])
+    expect([grom.hung(s, 'ram'), own('plan2'), s.grom.plans, own('steel')]).toEqual([true, 0, [2], 20])
     g.panel.open('craft', { tab: 'carbay', recipe: 'paint' })
     op('grom:see:2').click()
     op('grom:paint:2').click(); run(4)

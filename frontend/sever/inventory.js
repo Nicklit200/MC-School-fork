@@ -9,7 +9,7 @@ import { guest, line, lines, lives, met } from "./people.js";
 import { recall } from "./prints.js";
 import { settled } from "./income.js";
 import { errand as ride, own, saddle } from "./cycle.js";
-import { on, rigged } from "./rig.js";
+import { gathered, on, percent, rigged } from "./rig.js";
 import { blank, revive, runs } from "./grom.js";
 import { settleWild } from "./wild.js";
 import { errand as below } from "./vault.js";
@@ -90,7 +90,7 @@ export function fresh() {
     // whether he rides it on this outing, or the motorcycle: "moto". tank: a canister of petrol that is in it already.
     cycle: { dry: 0, had: { bikeframe: 0, wheel: 0, chain: 0, bikebar: 0, bikeseat: 0, bike: false }, wrecks: [], out: false, tank: 0 },
     // What he has put together so far on the stands at home: { bike: { bikeframe: 1, wheel: 2 }, moto: {...} }, see rig.js.
-    rig: {},
+    rig: {}, nodes: 1,
     // What he sits on right now: "bike", "moto", "grom", or "" when he is on his feet, see saddle.js.
     riding: "",
     // The car, see grom.js: what has been mounted on it, how whole it is, what hangs on it.
@@ -308,8 +308,10 @@ export const progress = (s, task) => {
   const road = roadOf(task);
   // How many of those on a road are gone.
   if (road) return total(road) - left(s, road).reduce((a, b) => a + b, 0);
-  // Parts of the bicycle and of the motorcycle count wherever they lie, also on their stand, and as soon as it stands he has them all.
-  if (task.key.startsWith("own:")) { const k = task.key.slice(4), t = BUILDS.bike.cost[k] ? "bike" : "moto"; return built(s, t) ? task.n : Math.min(task.n, own(s, k) + on(s, t, k)); }
+  // Parts of the bicycle count wherever they lie, also on its stand, and as soon as it stands he has them all.
+  if (task.key.startsWith("own:")) { const k = task.key.slice(4); return built(s, "bike") ? task.n : Math.min(task.n, own(s, k) + on(s, "bike", k)); }
+  // The same for the small parts of the motorcycle, all kinds together.
+  if (task.key.startsWith("bits:")) return Math.min(task.n, gathered(s, task.key.slice(5)));
   // The frame is up: from now on the rest can go on it.
   if (task.key.startsWith("rig:")) return Math.min(task.n, on(s, "bike", task.key.slice(4)));
   // The first human being: he is free, he is at home, he has a place of his own, he has something to do.
@@ -319,7 +321,7 @@ export const progress = (s, task) => {
 };
 // The same for his eyes: so many of so many, nothing where one is all there is to do, and of a road only how far it is cleared. p: how
 // far he is, where somebody knows better.
-export const howFar = (s, task, gap = "/", p = Math.max(0, progress(s, task))) => (roadOf(task) ? (p >= task.n ? 100 : cleared(s, roadOf(task))) + "%" : task.n > 1 ? p + gap + task.n : "");
+export const howFar = (s, task, gap = "/", p = Math.max(0, progress(s, task))) => (task.key === "build:moto" ? (p ? "" : percent(s, "moto") + "%") : roadOf(task) ? (p >= task.n ? 100 : cleared(s, roadOf(task))) + "%" : task.n > 1 ? p + gap + task.n : "");
 export const current = (s) => STEPS[s.step] || null;
 export function note(s, key, n = 1) {
   s.count[key] = (s.count[key] || 0) + n;
@@ -489,7 +491,7 @@ function retell(s) {
 // the mechanic before the fortress. Whoever has somebody at home already has that behind him.
 function lonely(s) {
   if (s.parts) return s;
-  const at = (key) => STEPS.findIndex((v) => v.tasks[0].key === key), voice = at("craft:crowbar"), boss = at("kill:boss"), motor = at("own:frame"), fort = at("build:fort"), more = boss - voice, two = fort - motor;
+  const at = (key) => STEPS.findIndex((v) => v.tasks[0].key === key), voice = at("craft:crowbar"), boss = at("kill:boss"), motor = at("bits:moto"), fort = at("build:fort"), more = boss - voice, two = fort - motor;
   s.parts = 1;
   widened(s);
   if (s.step >= motor - more) s.step += more + two;
@@ -564,6 +566,8 @@ export function restore(raw, oldRaw) {
       if (!s.autos) { if (s.trips) s.news = { ...s.news, car: true }; s.autos = 1; }
       // From before metal and boards had a game of their own: whoever has made some is told once.
       if (!s.crafts) { if (s.count?.["craft:ingot"] || s.count?.["craft:plank"]) s.news = { ...s.news, crafts: true }; s.crafts = 1; }
+      // From before motorcycle and car had nodes: he may have to be told, see rigged() in rig.js.
+      s.nodes ??= 0;
       // From before he could really die out there: he is told once what it costs him now.
       if (!s.mortal) { if (s.trips) s.news = { ...s.news, death: true }; s.mortal = 1; }
       // From before the wide fields: once, everybody on the roads has come back.

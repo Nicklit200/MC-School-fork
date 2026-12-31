@@ -1,13 +1,15 @@
-// What the window of the car shows: the six parts it needs to run, each with its picture and with the place where it lies, and
+// What the window of the car shows: the nodes it is put together from, how far each of them is and where what it lacks is found, and
 // once it runs how whole it is, what can be hung on it, and its colours. And for the map: what each of his vehicles can do.
 // Only words and pictures, the rules are in grom.js and cycle.js.
-import { BUILDS, ITEMS } from "./data.js";
+import { BUILDS } from "./data.js";
 import { built, count } from "./inventory.js";
 import { glyph } from "./icons.js";
-import { CANS, CELLS, KIT, KITS, NEED, PAINTS, PARTS, PLATE, TIN, bars, barred, canKit, canPaint, cells, chore, dead, done, fitNo, have, hung, hurt, isOn, kitNo, mendNo, paintNo, priceOf, ready, runs } from "./grom.js";
+import { CANS, CELLS, KIT, KITS, PAINTS, PLATE, TIN, bars, barred, canKit, canPaint, cells, chore, dead, hung, hurt, kitNo, mendNo, paintNo, priceOf, runs } from "./grom.js";
 import { hallOf, homed } from "./carbay.js";
 import { cells as bags } from "./outfit.js";
 import { FLEET, RANGE, farOf, filled, fuelled, owns, petrol, rides } from "./cycle.js";
+import { percent, ready } from "./rig.js";
+import { nodes } from "./bayview.js";
 
 const NAME = "«Гром»";
 // The cards on the left: first the car, then whatever can be hung on it, then the paint.
@@ -15,18 +17,15 @@ export const RECIPES = ["grom", ...KITS, "paint"];
 const card = (k, art, name, on, mark, cls = "") => '<button data-op="recipe:' + k + '" class="card' + (on ? " on" : "") + cls + '">' + art + "<span>" + name + "</span>" + mark + "</button>", tick = "<em>" + glyph("check") + "</em>", lock = "<u>" + glyph("lock") + "</u>";
 const swatch = (p) => '<i class="tin" style="background:linear-gradient(90deg,#' + p.hex.toString(16).padStart(6, "0") + " 30%," + p.ink + " 30% 44%,#" + p.hex.toString(16).padStart(6, "0") + " 44% 56%," + p.ink + " 56% 70%,#" + p.hex.toString(16).padStart(6, "0") + ' 70%)"></i>';
 // The car alone: also a card in the window of the garage.
-export const one = (s, recipe, art) => { const n = done(s), go = !!chore(s).k; return card("grom", art("grom"), NAME, recipe === "grom", runs(s) ? (hurt(s) ? "" : tick) : "<em>" + n + "/6</em>", go || runs(s) ? " ready" : ""); };
+export const one = (s, recipe, art) => { const go = !!chore(s).k; return card("grom", art("grom"), NAME, recipe === "grom", runs(s) ? (hurt(s) ? "" : tick) : "<em>" + percent(s, "grom") + "%</em>", go || runs(s) ? " ready" : ""); };
 export const cards = (s, recipe, art) => one(s, recipe, art) + KITS.map((k) => card(k, art("kit-" + k), KIT[k].name, recipe === k, hung(s, k) ? tick : kitNo(s, k) ? lock : "", hung(s, k) || canKit(s, k) ? " ready" : "")).join("") + card("paint", '<i class="art tins">' + PAINTS.map(swatch).join("") + "</i>", "Покраска", recipe === "paint", runs(s) ? "" : lock, runs(s) ? " ready" : "");
 // How many things can be done to it now, for the number on top.
-export const able = (s) => PARTS.filter((k) => !fitNo(s, k)).length + KITS.filter((k) => canKit(s, k)).length + (hurt(s) && !mendNo(s) ? 1 : 0);
+export const able = (s) => ready({ ...s, zone: 0 }, "grom").length + KITS.filter((k) => canKit(s, k)).length + (hurt(s) && !mendNo(s) ? 1 : 0);
 
-const short = (t) => (t[0].toLowerCase() + t.slice(1)).replace("грома", "Грома");
-// The six parts: a tile for each. part: the one he wants to know more about.
+// Its nodes: a tile for each. part: the one he wants to know more about.
 function repair(s, { art, btn, part, pin }) {
-  const n = done(s), next = PARTS.includes(part) && !isOn(s, part) ? part : PARTS.find((k) => !fitNo(s, k)) || PARTS.find((k) => ready(s, k)) || PARTS.find((k) => !isOn(s, k)), why = fitNo(s, next), away = !ready(s, next), room = barred(s, next);
-  const tile = (k) => { const ok = isOn(s, k), here = ready(s, k); return '<button data-op="grom:see:' + k + '" class="' + (ok ? "in" : here ? "here" : "short") + (k === next ? " next" : "") + '" aria-label="' + ITEMS[k].name + (ok ? ": стоит" : here ? ": можно ставить" : ": " + have(s, k) + " из " + NEED[k]) + '">' + art(k) + "<b>" + (ok ? glyph("check") : here ? "есть" : NEED[k] > 1 ? have(s, k) + " / " + NEED[k] : glyph("search")) + "</b></button>"; };
-  return '<section class="plan make grom"><div class="blue">' + art("grom") + "<h2>" + NAME + "</h2><small>" + (homed(s) ? n + " из 6 деталей на месте" : hallOf(s) ? "закатите его в гараж" : "ржавеет во дворе") + "</small>" + pin("grom") + '</div><div class="tiles six">' + PARTS.map(tile).join("") + "</div>" +
-    '<p class="where"><b>' + ITEMS[next].name + ":</b> " + (away ? why.split(": ").slice(1).join(": ") || why : next === "v8" && /схема/.test(why) ? short(why) : room ? "лежит дома" : "лежит дома, можно ставить") + "</p>" + (room ? '<p class="warn">' + room + ".</p>" : "") +
+  const room = barred(s, true);
+  return '<section class="plan make grom"><div class="blue">' + art("grom") + "<h2>" + NAME + "</h2><small>" + (homed(s) ? "готово: " + percent(s, "grom") + "%" : hallOf(s) ? "закатите его в гараж" : "ржавеет во дворе") + "</small>" + pin("grom") + "</div>" + nodes(s, "grom", { art, part, op: "grom:see:" }) + (room ? '<p class="warn">' + room + ".</p>" : "") +
     "<footer>" + btn("rig:grom", "Собирать", "gold wide", !!s.zone || !!s.wave) + "</footer></section>";
 }
 // It runs: how whole it is and what a trip takes.

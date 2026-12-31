@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
+import * as rig from '../../sever/rig.js'
+// @ts-ignore: plain JS game module
 import { FOES } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { WINGS } from '../../sever/plot.js'
@@ -199,7 +201,7 @@ describe('Sever what he sits on, as rules', () => {
     const s = game({ grom: { on: {}, hp: 100, kit: {} } }); s.truck[0] = { k: 'battery', n: 1 }; delete s.count['open:truck']
     expect([(inv as any).count(s, 'battery'), (inv as any).take(s, 'battery', 1)]).toEqual([0, false])
     s.count['open:truck'] = 1
-    expect([(inv as any).count(s, 'battery'), G.ready(s, 'battery'), (inv as any).take(s, 'battery', 1), s.truck[0]]).toEqual([1, true, true, null])
+    expect([(inv as any).count(s, 'battery'), rig.fits(s, 'grom', 'battery', 'battery'), (inv as any).take(s, 'battery', 1), s.truck[0]]).toEqual([1, 1, true, null])
   })
 
   it('shows on the car what the road has done to it', () => {
