@@ -9,6 +9,7 @@ import { hash, random } from "./loot.js";
 import { settle } from "./wheels.js";
 import { CANS, dead, runs, towed } from "./grom.js";
 import { hallOf, house } from "./carbay.js";
+import { fitted } from "./outfit.js";
 
 // ---------- how far he gets ----------
 // How far a place is: 0 his feet are enough, 1 a bicycle gets there, 2 only an engine does, 3 only the car. And how far each
@@ -285,6 +286,7 @@ const whole = (v, top) => Math.min(top, Math.max(0, Math.floor(+v) || 0)), THING
 // Whatever a game says about it, only what makes sense is used. Who has been far out on foot is told once how it is now,
 // and nobody is left behind out there: he gets home with all he has.
 export function saddle(s) {
+  fitted(s);
   const old = !s.cycle || typeof s.cycle !== "object", v = old ? {} : s.cycle, lying = (Array.isArray(v.wrecks) ? v.wrecks : [v.wreck]).filter((w) => w && NEAR.includes(w.zone) && Number.isFinite(w.seed)).filter((w, i, l) => stays(w) || l.slice(0, i).filter((q) => !stays(q)).length < 3).slice(0, 9), has = bike(s), big = moto(s), out = isFar(s.zone) || isFar(s.due), on = big && v.out === "moto" ? "moto" : runs(s) && v.out === "grom" ? "grom" : !!has && !!v.out;
   s.cycle = { dry: whole(v.dry, 99), had: { ...Object.fromEntries(PARTS.map((k) => [k, old || v.had?.[k] === undefined ? got(s, k) : whole(v.had[k], 99)])), bike: !!has }, ...(Number.isFinite(v.day) ? { day: v.day } : {}), wrecks: lying.map((w) => ({ zone: w.zone, seed: w.seed, look: whole(w.look, LOOKS - 1), ...(w.frame ? { frame: true } : {}), got: THINGS.includes(w.got) ? w.got : w.got ? "no" : "", ...(stays(w) ? { wait: true } : {}) })), out: on, tank: big ? Math.min(2, whole(v.tank, 2)) : 0, ...(big && v.half && v.tank > 0 ? { half: 1 } : {}), ...(FLEET.includes(v.pick) ? { pick: v.pick } : {}), ...(v.drop && s.zone ? { drop: true } : {}), ...(s.zone && spotted(v.at) ? { at: v.at } : {}), parts: null };
   s.cycle.parts = settle(s, v.parts);

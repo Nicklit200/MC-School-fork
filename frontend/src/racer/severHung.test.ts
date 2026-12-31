@@ -24,6 +24,8 @@ import { go } from '../../sever/tools/robot.js'
 // @ts-ignore: plain JS game module
 import { item, scenery } from '../../sever/models.js'
 // @ts-ignore: plain JS game module
+import '../../sever/turntable.js'
+// @ts-ignore: plain JS game module
 import { mount } from '../../sever/mounts.js'
 
 // The machine of the checks is a slow one: a long game in a test may take its time.

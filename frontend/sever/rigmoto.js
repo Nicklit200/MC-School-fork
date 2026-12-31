@@ -1,8 +1,9 @@
 // The motorcycle as it stands before him: its own things from moto.js, each of them alone, where it belongs and with what holds it.
-// The bars of steel become what one bends out of them: handlebar, exhaust, the guard in front with its lamp, the rack with his bags.
+// The bars of steel become what one bends out of them: handlebar, exhaust, the guard in front with its lamp, the rack with his box.
 // The nose looks along +z, y 0 is the ground. In the yard it is the same drawing with coarser wheels.
-import { FORE, HEAD, HUB, OLIVE, REAR, luggage as bags, block, frame, tank, wheel } from "./moto.js";
+import { FORE, HEAD, HUB, OLIVE, REAR, block, frame, tank, wheel } from "./moto.js";
 import { box } from "./models.js";
+import { luggage as bags } from "./moto.js";
 import { rev } from "./fogsound.js";
 
 const P = Math.PI, E = P / 2, { sin, cos } = Math;
@@ -57,8 +58,11 @@ function front(b) {
   b.lathe("*plain", OLIVE, [[0, 0], [0.05, 0.008], [0.085, 0.045], [0.106, 0.1], [0.112, 0.16], [0.1, 0.162]], 0, 0.88, 0.5, 26, E).ring("*metal", 0xe4eaea, 0, 0.88, 0.664, 0.107, 0.0105, E, 0, 0, 28, 7).lathe("*plain", 0xfff2c4, [[0.1, 0], [0.075, 0.018], [0.04, 0.028], [0, 0.031]], 0, 0.88, 0.66, 24, E);
   sides((s) => b.rod("*metal", IRON, s * 0.108, 0.88, 0.58, s * 0.1, 0.86, 0.47, 0.009, 7));
 }
-// The rack with both bags and the blanket, see moto.js. coarse: only for the yard.
-const luggage = (b, coarse = false) => bags(b, { fine: !coarse });
+// A box of boards with a lid on a rack, a rolled blanket on it, a bag of canvas on each side.
+function luggage(b) {
+  // Two fat saddle bags by now, see moto.js.
+  bags(b, { fine: true });
+}
 // The tank from moto.js, with ribs on the rubber for his knees and a name on the side.
 function petrol(b) {
   b.frame(0, 0.745, 0.13, 0.04, 0, 0, () => {
@@ -129,7 +133,7 @@ export function yard(b, n) {
     if (n("block")) b.frame(0, 0.2, 0.02, 0, 0, 0, () => block(b));
     if (n("gastank")) b.frame(0, 0.745, 0.13, 0.04, 0, 0, () => tank(b, OLIVE));
     if (n("battery")) battery(b);
-    steel.forEach((f, i) => n("steel") > i && f(b, true));
+    steel.forEach((f, i) => n("steel") > i && f(b));
   });
 }
 // It coughs, catches and runs: smoke from both pots, all of it trembles a little, and once he gives it the spurs.

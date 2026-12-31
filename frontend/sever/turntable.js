@@ -1,11 +1,20 @@
 // The motorcycle in its window, large and alive: it turns slowly by itself, and under his finger as he likes. What he could hang on it
 // hangs on it already, so that he sees what he works for. Its place in the page: motoview.js.
 import * as T from "three";
-import { dispose, ridden } from "./models.js";
+import { Batch } from "./batch.js";
+import { MORE, dispose, unpack } from "./models.js";
+import { motorcycle } from "./moto.js";
+import { ICONS } from "./motokit.js";
 
 const { sin, cos, max, min, abs, exp, PI: P } = Math;
 // From where one sees best what it is about: how far it is turned then. Its nose looks to the left.
 const SEE = { ram: -0.78, plates: -1.2, lamp: -0.66, spikes: -1.1, bags: -1.75, turbo: -2.1, can: -0.95 }, REST = -1.02;
+
+// Drawn with a Batch, and turned a little: as every picture of a thing is made, see item() in models.js.
+const drawn = (draw, turn) => ({ mesh: (at) => { const b = new Batch(), g = new T.Group(); b.at(0, 0); draw(b); const m = unpack(b, [Infinity]); m.rotation.y = turn; g.add(m); at?.add(g); return g; } });
+// His motorcycle with what hangs on it, see outfit.js. large: for its page and the big picture. And each of those things alone, for its card.
+export const ridden = (kit, large = false) => drawn((b) => motorcycle(b, { kit, fine: large }), large ? REST : 1.05);
+for (const [k, [draw, turn]] of Object.entries(ICONS)) MORE[k] = () => drawn(draw, turn);
 
 // g: what the game lends: { shoot(object, canvas, width, height, frame), cam, kit() }.
 export function createTurntable(g) {
@@ -21,7 +30,7 @@ export function createTurntable(g) {
       drop();
       const ride = new T.Group(), holder = new T.Group();
       const m = ridden(kit, true).mesh(ride);
-      m.rotation.y = 0;
+      m.children[0].rotation.y = 0;
       // It turns around its middle, also with a ram before it.
       m.position.z = kit.ram ? -0.09 : 0;
       holder.add(plate, ride);
