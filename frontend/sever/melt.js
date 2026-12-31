@@ -45,7 +45,8 @@ export function pour(q, dt, x, down, more = 1) {
     // From one mould to the next it may fall on the rim, as long as he does not linger there.
     if (into && q.lv[i] < BRIM) q.lv[i] += (dt / q.flow) * more; else if (into || q.slip > RIM) q.bad += dt;
   }
-  if (q.gift && q.bad > q.spare) q.gift = false;
+  // Once it stands open for him it stays won.
+  if (q.gift && q.n === q.lot && q.bad > q.spare) q.gift = false;
   // There is enough left for one more, and he pours it himself.
   if (q.gift && q.n === q.lot && q.lv.every((v) => v >= FULL)) { q.n++; q.lv.push(0); }
   return q.lv.every((v) => v >= FULL) && !(down && q.lv[round(clamp(q.x, 0, q.n - 1))] < 1);

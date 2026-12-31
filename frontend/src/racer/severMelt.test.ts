@@ -233,7 +233,7 @@ describe('Sever furnace in the game', () => {
       const top = { calls: 0, faces: 0 }
       open(k, n, level)
       let i = 0
-      step(60, () => { if (i++ % 12) return; const v = load(); top.calls = max(top.calls, v.calls); top.faces = max(top.faces, v.faces) })
+      step(60, () => { if (i++ % 12 || !g.crafts.on) return; const v = load(); top.calls = max(top.calls, v.calls); top.faces = max(top.faces, v.faces) })
       note.push(k + ' ' + top.calls + ' calls, ' + round(top.faces) + ' triangles')
       most = { calls: max(most.calls, top.calls), faces: max(most.faces, top.faces) }
       expect(g.crafts.on, k).toBe(false)

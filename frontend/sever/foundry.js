@@ -73,15 +73,17 @@ const bellows = () => new Puppet([
 const bright = (t) => 0.34 + 0.7 * min(t, 0.78) + 0.2 * max(0, t - 0.78);
 
 // ---------- what his thumb does ----------
-// Pull down: the lever goes with his thumb, how far he pulls is how much air there is. Up again: with or without lifting.
+// Pull down: the lever goes with his thumb, how far he pulls is how much air there is. Up again: with or without lifting. A flick counts
+// as far as it went: the lever goes down to there by itself before it comes up.
 function* pump(k, q, { step, at }) {
-  const p = [0, 0], both = !!q.m.pair, [lo, hi] = q.gold;
+  const p = [0, 0], deep = [0, 0], both = !!q.m.pair, [lo, hi] = q.gold;
   let a = 0, side = 0;
   for (;;) {
     const dt = yield, { thumb } = k;
     if (thumb.hit) { a = thumb.y; if (both) side = thumb.x < k.W / 2 ? 0 : 1; }
     p[0] = p[1] = 0;
-    if (thumb.down) { a = max(min(a, thumb.y), thumb.y - LONG); p[side] = clamp((thumb.y - a) / LONG); }
+    if (thumb.down) { a = max(min(a, thumb.y), thumb.y - LONG); p[side] = clamp((thumb.y - a) / LONG); deep[side] = max(deep[side], p[side]); }
+    for (const i of [0, 1]) if (q.p[i] < deep[i] - 0.01) p[i] = deep[i]; else deep[i] = 0;
     const done = blow(q, dt, p), miss = lo + (hi - lo) * 0.7 - q.T - q.air, next = both ? 1 - side : 0;
     // What a good thumb does now: for the small hand and for the robot.
     k.want = { how: "pull", at: at(next), dir: [0, 1], long: LONG * clamp(miss / q.m.gain, 0.3, 1), free: q.p[next] < 0.06 && miss > (hi - lo) * 0.3 };
