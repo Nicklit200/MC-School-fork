@@ -7,6 +7,7 @@ import * as T from "three";
 import { FOLK, ITEMS } from "./data.js";
 import { M } from "./models.js";
 import { glyph } from "./icons.js";
+import { note } from "./inventory.js";
 import { lives } from "./people.js";
 import { attempt, produce, taught } from "./stock.js";
 import { shotsOf } from "./guns.js";
@@ -68,7 +69,7 @@ const LINE = {
 };
 const GOLD = 0xffc65a;
 
-// g: what the game lends: { R, scene, s, play, say, event, gainXp, save, changed, nowhere, resize, mild, panel, tell, waits }.
+// g: what the game lends: { R, scene, s, play, say, gainXp, save, changed, nowhere, resize, mild, panel, rest, resume, tell, waits }.
 export function createTable(g) {
   const { s } = g;
   let on = null;
@@ -564,7 +565,8 @@ export function createTable(g) {
       given = { ...got, clean: !bad, w, before: learned(s, k) };
       if (did(s, k) && lives(s, "gunsmith")) s.watched = k;
       g.gainXp(taught(k, got.n));
-      g.event("craft:" + k, got.n);
+      // For the story it counts at once. What the story says to it he hears when he has got up, see changed().
+      note(s, "craft:" + k, got.n);
       g.save();
       wait(0.3, rise);
     }
