@@ -99,11 +99,12 @@ export function createGestures(h) {
   // q: the part it belongs to. Everything that only happens while he works is quiet when a saved game is laid out again.
   function ctx(q) {
     if (pets.has(q)) return pets.get(q);
-    const when = (fn) => (...a) => { if (live) fn(...a); }, top = () => q.box.min.x;
+    // What begins under his finger goes on by itself, and is seen and heard to its end.
+    const when = (fn) => (...a) => { if (live) fn(...a); }, top = () => q.box.min.x, still = (fn) => (fn && live ? (...a) => { const was = live; live = true; fn(...a); live = was; } : fn);
     const c = {
       // live: it happens now, under his finger. tool: where that is on the paper, [along, down], see progress().
       get live() { return live; }, tool: null,
-      T, S, q, body: q.body, own: (name) => q.own[name], part: (id) => { const p = h.of(id); return { body: p.body, own: (name) => p.own[name] }; }, world,
+      T, S, q, body: q.body, own: (name) => q.own[name], part: (id) => { const p = h.of(id); return { q: p, body: p.body, own: (name) => p.own[name] }; }, world,
       grow(g, v) { if (!g) return; g.visible = v > 0.01; g.scale.setScalar(max(0.01, v)); },
       slide(g, a, b, x = 0) { if (!g) return; const at = (g.userData.home ??= g.position.clone()); g.position.set(at.x + x, at.y + a, at.z + b); },
       spin(g, angle, axis = "up") { if (g) g.rotation.set(axis === "up" ? angle : 0, axis === "along" ? angle : 0, axis === "down" ? angle : 0); },
@@ -118,7 +119,7 @@ export function createGestures(h) {
       dust: when((a, b, n = 1, hex = 0xd8c8a8) => { for (let i = 0; i < n; i++) cloud(world(a, b, top()), hex, { size: 46, up: 0.03, sec: 0.7, thick: 0.34 }); }),
       steam: when((a, b) => cloud(world(a, b, top()), 0xffffff, { size: 74, up: 0.16, sec: 1.5, thick: 0.3 })),
       play: when((name, v, x) => h.play(name, v, x)),
-      move: h.move, wait: h.wait, push: h.push,
+      move: (sec, fn, then) => h.move(sec, still(fn), still(then)), wait: (sec, then) => h.wait(sec, still(then)), push: h.push,
     };
     pets.set(q, c);
     return c;
@@ -189,7 +190,7 @@ export function createGestures(h) {
 
   // step: what he does, q: the part it belongs to, end: what happens then. from: so much of it is done.
   function start(step, q, end) {
-    const c = ctx(q), tool = step.tool ?? { sew: "needle", cut: "knife", rub: "stone", wind: "hand", turn: "hand", hit: "hammer", hold: "hand", pull: "hand" }[step.do], spec = TOOLS[tool] || null, holder = new T.Group(), hinge = new T.Group(), guide = new T.Group(), way = h.ink(GOLD, { blending: T.AdditiveBlending, depthTest: false });
+    const c = ctx(q), tool = step.tool ?? { sew: "needle", cut: "knife", rub: "stone", wind: "hand", turn: "hand", hit: "hammer", hold: "hand", pull: "hand" }[step.do], spec = TOOLS[tool] || null, holder = new T.Group(), hinge = new T.Group(), guide = new T.Group(), way = h.ink(GOLD, { blending: T.AdditiveBlending, depthTest: step.do === "rub" && step.x !== undefined });
     // What is rubbed may lie deeper than the rest of the part: the edge of a thick stone.
     const top = (step.do === "rub" && step.x !== undefined ? step.x : min(q.box.min.x, step.x ?? 9)) - 0.004, high = () => world(0, 0, top).y, path = step.path && track(step.path);
     let u = 0, over = false, grip = null, t = 0, idle = 0, show = 0, want = null, said = 0, turned = 0, dir = 1, spot = 0, blow = 0, raise = 1, lately = 0, angle = 0;
