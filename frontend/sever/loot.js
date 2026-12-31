@@ -90,10 +90,15 @@ export const POOLS = {
   petrol: { items: [["fuel", 1, 1, 1]] },
   tires: { items: [["bolts", 1, 3, 4], ["rope", 1, 1, 2], ["tape", 1, 1, 2], ["steel", 1, 1, 1]] },
 };
+// Whatever is news when he finds it. One handful of each of them lies in one place and no more, see haul.js.
+export const SPECIAL = ["spring", "tube", "receiver", "motor", "battery", "chip", "kevlar"];
+// What may lie there instead, now and then: a little of what is neither food nor medicine nor metal, or the place would have more of
+// that than it always had.
+const FILLER = ["powder", "lead", "tape", "rope", "cloth", "plastic", "nails"];
 const EMPTY = [0.36, 0.12, 0], FULL = [0.07, 0.38, 1];
-// Fills a box with `room` cells. The same seed always gives the same things.
-export function roll(name, tier, seed, room, sure = {}) {
-  const pool = POOLS[name], r = random(seed), list = Object.entries(sure).map(([k, n]) => ({ k, n })), fits = pool.items.filter((v) => tier >= (v[4] || 0)), total = fits.reduce((a, v) => a + v[3], 0);
+// Fills a box with `room` cells. The same seed always gives the same things. keep(k): whether one of the special things may stay here.
+export function roll(name, tier, seed, room, sure = {}, keep = null) {
+  const pool = POOLS[name], r = random(seed); let list = Object.entries(sure).map(([k, n]) => ({ k, n })), fits = pool.items.filter((v) => tier >= (v[4] || 0)), total = fits.reduce((a, v) => a + v[3], 0);
   const pick = () => { let v = r() * total; return fits.find((q) => (v -= q[3]) < 0) || fits[0]; };
   let want;
   if (pool.calm) want = Math.round(room * pool.calm * (0.85 + r() * 0.3));
@@ -104,6 +109,10 @@ export function roll(name, tier, seed, room, sure = {}) {
     // Behind a grille the stacks are full, behind boards they are fair.
     const n = max === 1 ? 1 : Math.min(max, tier === 2 && !pool.calm ? Math.ceil(max * (0.6 + r() * 0.4)) : Math.round((a + Math.floor(r() * (b - a + 1))) * (tier && !pool.calm ? 1.6 : 1)));
     list.push({ k, n: Math.max(1, n) });
+  }
+  if (keep) {
+    const other = fits.filter((v) => FILLER.includes(v[0]));
+    list = list.flatMap((o) => { if (!SPECIAL.includes(o.k) || keep(o.k)) return [o]; const v = other[Math.floor(r() * other.length * 2)]; return v ? [{ k: v[0], n: Math.ceil(v[1] / 2) }] : []; });
   }
   // Somebody has used it before him. Clothes nobody has kept that were no good any more.
   for (const o of list) if (ITEMS[o.k].wear) o.w = Math.ceil(ITEMS[o.k].wear * (tier ? 0.6 + r() * 0.4 : (ITEMS[o.k].def ? 0.4 : 0.35) + r() * 0.3));
