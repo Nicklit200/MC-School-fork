@@ -273,7 +273,6 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
     bike: plan.bike, carry: (f, body) => carry(W, f, body), fill: (f) => fill(W, f), redraw: (f) => redraw(W, f), remember: (f, mine) => remember(W, f, mine),
     // Things that grow here look like the rest of the place.
     model(t, bare) {
-      if (plan.wild) return null;
       const b = new Batch();
       b.name = "thing";
       if (t === "tree") tree(b, 0, 0, { kind: "pine", k: 0.86 });
