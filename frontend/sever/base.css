@@ -19,25 +19,28 @@
 #base .pips .on { background: var(--gold); }
 #base .pips .next { background: #7fdce6; animation: basebeat 1.3s ease-in-out infinite; }
 @keyframes basebeat { 50% { opacity: 0.35; } }
-#base .body { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; scrollbar-width: none; display: flex; flex-direction: column; gap: 7px; }
+#base .body { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; scrollbar-width: none; display: flex; flex-direction: column; gap: 5px; }
 #base .body::-webkit-scrollbar { display: none; }
 #base .body * { touch-action: pan-y; }
 #base .say { color: #cfdcd5; line-height: 1.25; }
 #base ul { list-style: none; margin: 0; padding: 0; }
-#base .gives { display: grid; gap: 4px; }
+#base .gives { display: grid; gap: 3px; }
 #base .gives li { display: flex; gap: 7px; align-items: center; min-height: 0; padding: 0; background: none; border: 0; line-height: 1.15; color: #bfe7a9; }
 #base .gives svg { width: 16px; height: 16px; color: #8fd06a; }
 /* All of it in one row, however many things it takes. */
 #base .cost { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 64px); gap: 3px; margin-top: auto; }
-#base .cost li { display: grid; justify-items: center; padding: 2px 0 3px; background: #00000038; border: 1px solid #ffffff12; border-radius: 3px; }
+#base .cost li.on { border-color: var(--gold); background: #ffffff1c; }
+#base .thing b { color: #fff; font-weight: 600; display: block; }
+#base .cost li { cursor: pointer; display: grid; justify-items: center; padding: 2px 0 3px; background: #00000038; border: 1px solid #ffffff12; border-radius: 3px; }
 #base .cost .art { width: min(30px, 90%); height: 27px; }
 #base .cost b { font-weight: 500; font-size: max(11px, 0.88em); line-height: 1.1; letter-spacing: -0.02em; white-space: nowrap; color: #9fe07f; }
 #base .cost small { color: var(--dim); font-size: 0.9em; }
 #base .cost .short { background: #5a1c1238; border-color: #ff7a5a40; }
 #base .cost .short b { color: #ff8b6e; }
-#base .who { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0; background: none; border: 0; margin: 0; color: #ff9a80; line-height: 1.2; }
+#base .who { display: flex; align-items: center; gap: 8px; min-height: 20px; padding: 0; background: none; border: 0; margin: 0; color: #ff9a80; line-height: 1.2; }
 #base .who svg { width: 18px; height: 18px; color: inherit; }
-#base .who .face { width: 30px; height: 30px; flex: none; border-radius: 50%; background: #2b4640 center/cover; }
+#base .who small { display: block; color: #cfdcd5; font-size: 0.9em; }
+#base .who .face { align-self: center; width: 30px; height: 30px; min-height: 0; margin: 0; flex: none; border-radius: 50%; background: #2b4640 center/cover; }
 #base .who .face { filter: grayscale(1) brightness(0.7); }
 #base footer button, #base .hurt button { width: 100%; height: 46px; text-transform: uppercase; border: 1px solid #ffffff30; border-radius: 3px; background: #0d161475; font-size: 1.12em; }
 #base .gold { background: linear-gradient(#a87c1c, #7c5c10); border-color: #f0c050a0; color: #fff0c0; }
@@ -65,7 +68,7 @@
 #base nav { position: absolute; left: var(--pad); right: var(--padr); bottom: calc(var(--sb) * 0.6 + 8px); height: var(--row); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
 #base nav button { position: relative; min-width: 0; flex-direction: column; justify-content: flex-end; padding: 0 0 3px; background: linear-gradient(#22362f, #12201c); border: 1px solid #ffffff20; border-radius: 3px; overflow: hidden; }
 #base nav .pic { position: absolute; inset: 0 0 11px; background: center/contain no-repeat; }
-#base nav span { position: relative; width: 100%; font-size: calc(var(--k) * 10.4); line-height: 1.15; text-align: center; white-space: nowrap; color: #dfe9e3; text-shadow: 0 0 3px #000, 0 1px 2px #000; letter-spacing: -0.02em; }
+#base nav span { position: relative; width: 100%; font-size: min(calc(var(--k) * 10.4), 1.41vw); line-height: 1.15; text-align: center; white-space: nowrap; color: #dfe9e3; text-shadow: 0 0 3px #000, 0 1px 2px #000; letter-spacing: -0.035em; }
 #base nav .pips { position: absolute; left: 4px; right: 4px; top: 3px; margin: 0; gap: 2px; justify-content: center; }
 #base nav .pips i { height: 3px; max-width: 9px; }
 #base nav .pips .next { background: #ffffff24; animation: none; }
@@ -85,3 +88,5 @@
 .growing #hud > :not(#banner, #floats) { display: none !important; }
 .growing #banner { top: calc(var(--st) + 2px); padding: 0.4em 6em; }
 .basing .brought, .growing .brought, .basing .plate, .growing .plate, .basing #waypoint { display: none; }
+/* The narrowest telephones: everything on the card still fits without scrolling. */
+@media (max-width: 700px) { #base aside { font-size: 0.93em; gap: 5px; padding: 8px 10px 9px; } #base aside h2 { font-size: 1.4em; } #base .who .face { width: 26px; height: 26px; } #base nav span { letter-spacing: -0.045em; } }

@@ -14,7 +14,7 @@ import { ITEMS } from "./data.js";
 import { item, dispose, unpack } from "./models.js";
 import { more } from "./sound.js";
 import { horn } from "./parking.js";
-import { berth, catches, covers, glide, hallOf, homed, house } from "./carbay.js";
+import { berth, catches, covers, garaged, glide, hallOf, homed, house } from "./carbay.js";
 import { chore, dead, dents, runs } from "./grom.js";
 import { createFitting } from "./fitting.js";
 import { v8 } from "./roar.js";
@@ -346,7 +346,7 @@ export function createCars(g) {
     g.going([0, 0]);
   }
   // How much of it would be in something there.
-  const solid = (c) => { const w = g.world, skip = c.thing || c.solid || c, far = w.edge + 1.25; return chassis2([c.m.hw, c.m.hd], (x, z, r) => w.blocked(x, z, r, skip, 0) || max(abs(x), abs(z)) > far - r || w.inHouse(x, z, 0)); };
+  const solid = (c) => { const w = g.world, skip = c.thing || c.solid || c, far = w.edge + 1.25; return chassis2([c.m.hw, c.m.hd], (x, z, r) => w.blocked(x, z, r, skip, 0) || max(abs(x), abs(z)) > far - r || (w.inHouse(x, z, 0) && !garaged(s, x, z))); };
   function drive(dt) {
     const { c, body: b } = sat, f = s.zone ? AFIELD : FEEL.grom, bad = solid(c);
     sat.wait = g.pull() < 0.1 ? 0 : max(0, sat.wait - dt);

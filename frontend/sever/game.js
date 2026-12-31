@@ -416,14 +416,14 @@ function quests() {
 const event = (k, n) => { note(s, k, n); quests(); hudAt = 0; };
 
 // Travelling and spawning.
-function load(arrive) {
+// keep: only the house has changed, and the dead lie in the yard with what they carry.
+function load(arrive, keep) {
   world?.clear();
   // From before the woods were different every time: he wakes up in a new one, where one comes in.
   if (wakeWild(s)) arrive = true;
   foes.forEach((f) => { scene.remove(f.g); dispose(f.g); });
-  corpses.forEach((c) => removeCorpse(c));
+  if (!keep) { corpses.forEach((c) => removeCorpse(c)); corpses = []; }
   foes = [];
-  corpses = [];
   job = way = swingAt = null;
   swing = 0;
   power.stop();
@@ -762,9 +762,9 @@ function reinforce(dt) {
   reserveAt = 0.35;
   const { k, i } = reserve.shift();
   let x, z;
-  if (s.raid === "horde") {
-    const [, nx, nz] = SIDES[side()], across = (Math.random() - 0.5) * 24;
-    // From the border: that of a settlement lies further out.
+  if (!s.zone || s.raid === "horde") {
+    // From the border: the horde from one side, those who have heard the signal from all four in turn. Nobody begins inside the fence.
+    const [, nx, nz] = SIDES[s.raid === "horde" ? side() : i % 4], across = (Math.random() - 0.5) * 24;
     [x, z] = nx ? [nx * (world.edge - 1.5), across] : [across, nz * (world.edge - 1.5)];
   } else { const a = i * 2.4 + s.wave; [x, z] = [s.x + Math.cos(a) * 14, s.z + Math.sin(a) * 14]; }
   const far = world.edge - 1.5;
@@ -1859,7 +1859,7 @@ const parts = createParts({ s, play, speak, changed, bring, burst, fail, art: (k
 // The window of the base, and how a part of the house grows, see basewin.js and growth.js.
 const freeze = (on, name) => { setAuto(false); rest(); placing = on; paused = on || away; hudAt = 0; if (name) document.body.classList.toggle(name, on); };
 const base = createBase({
-  s, R, cam, sun, scene, play, eye: () => camAt, icon: (k) => icon(k), art: (k) => panel.art(k), face: (k) => views.face(k), shoot: (o, c, w, h, frame) => shoot(o, c, w, h, () => frame(studioCam)),
+  s, R, cam, sun, scene, play, eye: () => camAt, icon: (k) => icon(k), art: (k) => panel.art(k), from: (k) => panel.from(k), follow: (line) => { s.track = line; changed(); }, face: (k) => views.face(k), shoot: (o, c, w, h, frame) => shoot(o, c, w, h, () => frame(studioCam)),
   get world() { return world; },
   still(on) { if (!growth.busy) freeze(on); document.body.classList.toggle("basing", on); },
   // They go on with what they do while he looks at his plans.
@@ -1902,7 +1902,9 @@ function lend() {
 // The yard is laid out anew while he looks at it: everybody and everything stays where it is.
 function relay() {
   const { x, y, z } = camAt, at = cam.position.clone(), way = cam.quaternion.clone(), stood = new Map(life.list.map((p) => [p.k, [p.o.x, p.o.z, p.dir]]));
-  load();
+  load(false, true);
+  // Whoever lies where a wall stands now lies beside it.
+  for (const c of corpses) if (world.blocked(c.x, c.z, 0.2)) { unstick(c); for (const m of [c.g, c.stain]) if (m) Object.assign(m.position, { x: c.x, z: c.z }); }
   // Everybody is still where he was, unless a wall stands there now.
   for (const p of life.list) { const q = stood.get(p.k); if (q && !world.blocked(q[0], q[1], 0.2)) { Object.assign(p.o, { x: q[0], z: q[1] }); Object.assign(p, { dir: q[2], at: null, way: null }); } }
   camAt.set(x, y, z);
@@ -2608,9 +2610,11 @@ function moveFoe(f, dt) {
       f.think -= dt;
       if (f.think < 0) {
         f.think = 0.55 + Math.random() * 0.3;
-        let clear = true;
-        for (let i = 0.4; i < d - 0.5 && clear; i += 0.4) clear = !world.blocked(f.x + ((prey.x - f.x) / d) * i, f.z + ((prey.z - f.z) / d) * i, rad);
-        const cutOff = !clear && !world.joined(f, prey);
+        // On another storey of the house: to the stairs first.
+        const l = f.l || 0, other = l !== (prey.l || 0);
+        let clear = !other;
+        for (let i = 0.4; i < d - 0.5 && clear; i += 0.4) clear = !world.blocked(f.x + ((prey.x - f.x) / d) * i, f.z + ((prey.z - f.z) / d) * i, rad, "foe", l);
+        const cutOff = !clear && !l && !world.joined(f, other ? world.lead(f, prey) : prey);
         f.way = clear || cutOff ? null : world.path(f, prey, 30000, "foe");
         // Barricaded in: go for the nearest wall the player built.
         f.shut = cutOff;
@@ -2670,7 +2674,8 @@ function moveFoe(f, dt) {
     const k = Math.min(1, 1 / Math.hypot(go[0], go[1]));
     const fx = f.x, fz = f.z;
     slide(f, go[0] * k * speed * dt, go[1] * k * speed * dt, rad, "foe");
-    place?.step(f);
+    // At home there are stairs as well, in the finished house.
+    world.place?.step(f);
     // Caught on a corner: slip through as a thinner body for a moment.
     f.still = Math.hypot(f.x - fx, f.z - fz) < speed * dt * 0.15 ? (f.still || 0) + dt : 0;
     if (f.still > 0.8) { f.squeeze = 1.2; f.still = 0; }

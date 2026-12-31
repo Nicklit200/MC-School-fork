@@ -232,8 +232,8 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
   for (const f of W.finds) recall(W, f);
   const home = !arrive && state.zone === zone && W.roomAt(state.x, state.z, state.l || 0);
   // Who comes from elsewhere starts at the entrance. So does a save of an earlier version that stands
-  // behind a lock that was not there.
-  if (arrive || home?.sealed) { [state.x, state.z] = plan.start; state.l = 0; } else if (home) W.openRoom(home, true);
+  // behind a lock that was not there. At home the game says where he steps in.
+  if ((arrive && zone) || home?.sealed) { [state.x, state.z] = plan.start; state.l = 0; } else if (home) W.openRoom(home, true);
   // lazy: so many rooms stand open that their goods come one room after the other, the nearest first.
   const queue = W.rooms.filter((q) => q.bare || q.open), late = plan.lazy ? queue.splice(0) : [];
   for (const R of [null, ...queue]) show(W, R);
