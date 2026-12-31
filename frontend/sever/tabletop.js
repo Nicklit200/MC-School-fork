@@ -271,7 +271,7 @@ export function createTable(g) {
       const far = H / f / (2 * Math.tan((FOV * P) / 360)) / S;
       cam.position.set(0, far * cos(TILT), far * sin(TILT));
       cam.lookAt(0, 0, 0);
-      cam.near = far * 0.3;
+      cam.near = far * 0.2;
       cam.far = far * 2.4;
       cam.updateProjectionMatrix();
       cam.updateMatrixWorld();
@@ -330,7 +330,7 @@ export function createTable(g) {
         const { rim, cover } = shapeOf(q), p = ground(x, y, q.low), o = outline(q), small = min(o.w, o.h) < 24 / f;
         // What he touches is what he means. Beside it a small part has more room around it than a large one.
         let d = covers(cover, p.x, p.z) ? -1 : 1e9;
-        if (d > 0) { for (let i = 0; i < rim.length; i += 2) d = min(d, hypot(rim[i] - p.x, rim[i + 1] - p.z)); d *= S; const beside = away(o, u, w); if (small ? beside > 9 : d > 9) { if (small || beside || d > 34) continue; d += 14; } if (small) d *= 0.45; }
+        if (d > 0) { for (let i = 0; i < rim.length; i += 2) d = min(d, hypot(rim[i] - p.x, rim[i + 1] - p.z)); d *= S; const beside = away(o, u, w); if (small ? beside > 9 : d > 9) { if (small || beside || d > 70) continue; d += 14; } if (small) d *= 0.45; }
         if (d < bd) { bd = d; best = q; }
       }
       return best;
@@ -588,8 +588,7 @@ export function createTable(g) {
     }
     function card() {
       const it = ITEMS[k], t = twice(s, k), master = lives(s, "gunsmith") ? FOLK.gunsmith.name : "Оружейник", w = $(".prize"), more = room(k), now = learned(s, k);
-      const dots = t ? '<i class="twice">' + Array.from({ length: t[1] }, (_, i) => '<i class="' + (i < t[0] ? "on" : "") + '"></i>').join("") + "</i>" : "";
-      w.innerHTML = "<h1>" + it.name + (it.she ? " готова" : " готов") + "</h1><p" + (given.clean ? ' class="clean">Без ошибок: +15% выстрелов' : ">Ошибок: " + bad + ". Без них было бы на 15% больше выстрелов") + "</p>" + (t && !given.before ? "<p>" + dots + (now ? master + " теперь соберёт " + (it.she ? "её" : "его") + " сам" : master + " сможет собирать сам: " + t[0] + " из " + t[1]) + "</p>" : "") +
+      w.innerHTML = "<h1>" + it.name + (it.she ? " готова" : " готов") + "</h1><p" + (given.clean ? ' class="clean">Без ошибок: +15% выстрелов' : ">Ошибок: " + bad + ". Без них было бы на 15% больше выстрелов") + "</p>" + (t && !given.before ? "<p>" + dots(t) + (now ? master + " теперь соберёт " + (it.she ? "её" : "его") + " сам" : master + " сможет собирать сам: " + t[0] + " из " + t[1]) + "</p>" : "") +
         '<div><button data-t="have" class="gold">Забрать</button>' + (more && more !== "full" ? '<button data-t="again">Собрать ещё</button>' : "") + "</div>";
       w.hidden = false;
       void w.offsetWidth;
@@ -606,7 +605,7 @@ export function createTable(g) {
       read = up;
       reading = 1;
       g.play("desk-page");
-      const p = table.page, home2 = (p.userData.home ??= { p: p.position.clone(), a: p.rotation.y }), far = cam.position.length() * S, big = min(3.05, (HIGH * 0.9) / table.size[1], (WIDE * 0.86) / table.size[0]), high = far * (1 - 1 / big);
+      const p = table.page, home2 = (p.userData.home ??= { p: p.position.clone(), a: p.rotation.y }), far = cam.position.length() * S, big = min(3.05, (HIGH * 0.9) / table.size[1], (WIDE * 0.86) / table.size[0]), high = (far - far / big) * cos(TILT);
       const to = ground(px(0), py(2), high / S).multiplyScalar(S);
       table.pins.visible = !up;
       p.traverse((m) => { m.castShadow = !up && m.isMesh; });
@@ -793,6 +792,15 @@ export function createTable(g) {
       from: (id) => { const q = shapeOf(of(id)), o = outline(q), m = ground(px(o.mid[0]), py(o.mid[1]), q.low); let best = m, bd = 1e9; if (!covers(q.cover, m.x, m.z)) for (let i = 0; i < q.rim.length; i += 2) { const d = hypot(q.rim[i] - m.x, q.rim[i + 1] - m.z); if (d < bd) { bd = d; best = V(q.rim[i], q.low, q.rim[i + 1]); } } const [u, w] = point(best); return [px(u), py(w)]; }, to: (id) => { const [u, w] = point(target(of(id)).p); return [px(u), py(w)]; },
     };
   }
+
+  // ---------- in the window of the bench ----------
+  // Every weapon wears small dots there: so often he has done it himself, of so many times. The window is built by others and is
+  // built anew all the time, so they are put on whatever comes up in it.
+  const dots = (t) => '<i class="twice" aria-label="Собрано: ' + t[0] + " из " + t[1] + '">' + Array.from({ length: t[1] }, (_, i) => '<i class="' + (i < t[0] ? "on" : "") + '"></i>').join("") + "</i>";
+  const wall = document.getElementById("overlay"), mark = () => {
+    for (const b of wall.querySelectorAll('[data-op^="recipe:"]')) { const k = b.dataset.op.slice(7), t = has(k) && knows(s, k) && twice(s, k); if (t && !b.querySelector(".twice")) b.insertAdjacentHTML("beforeend", dots(t)); }
+  };
+  if (wall && typeof MutationObserver === "function") new MutationObserver(mark).observe(wall, { childList: true, subtree: true });
 
   // ---------- what the game asks ----------
   let asked = 0;

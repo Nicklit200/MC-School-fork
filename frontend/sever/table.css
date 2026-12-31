@@ -29,6 +29,8 @@
 #table .prize .gold { background: #846412; border-color: #e8b23c; color: #ffe39a; }
 @media (hover: hover) { #table .prize button:hover { background: #2b1f15; } #table .prize .gold:hover { background: #96731a; } #table .shut:hover { color: #fff; } }
 /* How often he has done it himself: also on the card of the weapon in the window of the bench. */
+.card .twice { position: absolute; right: 0.5em; top: 0.55em; gap: 3px; }
+.card .twice i { width: 7px; height: 7px; }
 .twice { display: inline-flex; gap: 4px; font-style: normal; vertical-align: middle; }
 .twice i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #ffd36a; background: transparent; box-sizing: border-box; }
 .twice i.on { background: #ffd36a; }
