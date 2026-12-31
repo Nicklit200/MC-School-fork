@@ -1,7 +1,7 @@
 // The people of the game: cages in, light meshes and one sheet of soft colours out. From the folder frontend:
 //   node sever/tools/people/low.js                     everything, then sever/people.bin, people.json and people.webp
 //   node sever/tools/people/low.js quick=1             a sheet of a quarter: a few seconds
-// More: out=folder, threads=3, q=88 (webp), files=man.js,wear1.js,.... What a cage is: cage.js. The people: man.js.
+// More: out=folder, threads=3, q=94 (webp: less, and colours run over the rim into the neighbour), files=man.js,wear1.js,... What a cage is: cage.js. The people: man.js.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
@@ -18,7 +18,7 @@ if (!isMainThread) {
   parentPort.on("message", (i) => { try { parentPort.postMessage([i, paint(all[i], out[i], with_(all, all[i]))]); } catch (e) { parentPort.postMessage([i, null, e.stack]); } });
   parentPort.postMessage(null);
 } else {
-  const o = { threads: 3, files: "man.js,wear1.js,wear2.js,wear3.js", out: fileURLToPath(new URL("../../", import.meta.url)), q: 88, ...Object.fromEntries(process.argv.slice(2).map((v) => { const i = v.indexOf("="); return [v.slice(0, i), v.slice(i + 1)]; })) }, start = Date.now(), all = await collect(o.files), { out: where, s } = places(all), sheet = Buffer.alloc(SHEET * SHEET * 3, 90), todo = all.map((_, i) => i).sort((a, b) => where[b].w * where[b].h - where[a].w * where[a].h);
+  const o = { threads: 3, files: "man.js,wear1.js,wear2.js,wear3.js", out: fileURLToPath(new URL("../../", import.meta.url)), q: 94, ...Object.fromEntries(process.argv.slice(2).map((v) => { const i = v.indexOf("="); return [v.slice(0, i), v.slice(i + 1)]; })) }, start = Date.now(), all = await collect(o.files), { out: where, s } = places(all), sheet = Buffer.alloc(SHEET * SHEET * 3, 90), todo = all.map((_, i) => i).sort((a, b) => where[b].w * where[b].h - where[a].w * where[a].h);
   await Promise.all(Array.from({ length: +o.threads }, () => new Promise((done, bad) => {
     const w = new Worker(fileURLToPath(import.meta.url), { workerData: { files: o.files } }), next = () => { const i = todo.shift(); if (i === undefined) w.terminate().then(done); else w.postMessage(i); };
     w.on("error", bad);

@@ -233,7 +233,8 @@ const close = (d) => { const r = shell(d), low = r[0], up = lift(low, d, 0.012);
 // Shaved: the skin of his head again, a hair's breadth above it, from the line of the hair to the top.
 const LINE = [[0, 1.733], [0.026, 1.731], [0.056, 1.716], [0.073, 1.672], [0.0765, 1.652], [0.075, 1.622], [0.053, 1.584], [0, 1.576]];
 const skull = (y) => { let i = 0; while (i < HEAD.length - 2 && y > HEAD[i + 1][0]) i++; const [a, b] = [HEAD[i], HEAD[i + 1]], t = clamp((y - a[0]) / (b[0] - a[0])); return a[1].map(([x, z], k) => [mix(x, b[1][k][0], t), mix(z, b[1][k][1], t)]); };
-const shaved = (d) => [0, 0.34, 0.68].map((t) => half(1.7, LINE.map(([, y0], k) => { const y = mix(y0, 1.745, t), [x, z] = skull(y)[k], l = Math.hypot(x, z) || 1; return [x + (x / l) * d, z + (z / l) * d, y]; }))).concat([1.745, 1.766].map((y) => half(y, skull(y).map(([x, z]) => { const l = Math.hypot(x, z) || 1; return [x + (x / l) * d, z + (z / l) * d]; }))), [point(14, [0, 1.777 + d, -0.008])]);
+// Its rows are those of the head, from the line upwards: so every facet lies along the one below it and none dips under it.
+const shaved = (d) => HEAD.filter(([y]) => y > 1.57).map(([y]) => half(y, LINE.map(([, y0], k) => { const h = Math.max(y, Math.min(y0, 1.745)), [x, z] = skull(h)[k], l = Math.hypot(x, z) || 1; return [x + (x / l) * d, z + (z / l) * d, h]; }))).concat([point(14, [0, 1.777 + d, -0.008])]);
 const LONG = [
   half(1.7, [[0, 0.1, 1.748], [0.028, 0.099, 1.744], [0.058, 0.082, 1.706], [0.076, 0.052, 1.6], [0.08, 0.024, 1.5], [0.082, -0.05, 1.455], [0.056, -0.098, 1.432], [0, -0.112, 1.44]]),
   half(1.7, [[0, 0.115, 1.752], [0.031, 0.113, 1.748], [0.067, 0.093, 1.71], [0.09, 0.057, 1.604], [0.099, 0.021, 1.508], [0.099, -0.06, 1.46], [0.069, -0.118, 1.438], [0, -0.134, 1.446]]),
@@ -248,15 +249,15 @@ const bare = (n) => "hair:" + n + "&head:none", under = (n) => ["cap", "helmet",
 const hairs = [
   hair("hair-short", bare(0), () => [...CAP, point(12, [0, 1.814, -0.014])]),
   hair("hair-fringe", bare(0), () => FRINGE, { ring: false, away: [0, 1.7, 0], size: [110, 80] }),
-  hair("hair-stubble", bare(1), () => shaved(0.0022), { soft: 0.5, tint: "stubble", deep: 0.3 }),
-  hair("hair-shaved", bare(2), () => shaved(0.0016), { soft: 0.5, tint: "stubble", deep: 0.3 }),
+  hair("hair-stubble", bare(1), () => shaved(0.003), { soft: 0.5, tint: "stubble", deep: 0.3 }),
+  hair("hair-shaved", bare(2), () => shaved(0.003), { soft: 0.5, tint: "stubble", deep: 0.3 }),
   ...[[0.086, 1.744, 0.055], [0.05, 1.766, 0.066], [0.008, 1.777, 0.072], [-0.036, 1.77, 0.068], [-0.076, 1.744, 0.058], [-0.104, 1.702, 0.05]].map(([z, y, h], i) => hair("hair-crest" + i, bare(2), () => spike(z, y, h, 0.017), { size: [40, 40], away: [0, 1.7, z * 0.6] })),
   hair("hair-back", bare(3), () => close(0.016)),
   hair("hair-tail", bare(3), () => [[1.5, 0, -0.142, 0.008, 0.012], [1.53, 0, -0.152, 0.021, 0.018], [1.6, 0, -0.166, 0.027, 0.022], [1.66, 0, -0.158, 0.022, 0.02], [1.692, 0, -0.132, 0.015, 0.016], [1.702, 0, -0.108, 0.016, 0.014]].map(([y, x, z, w, d]) => [[x - w, y, z], [x, y, z - d], [x + w, y, z], [x, y, z + d]]), { size: [40, 90] }),
   hair("hair-long", bare(4), () => LONG),
   // Below a cap or a helmet only what looks out at the sides and at the nape.
   hair("hair-below", [...under(0), ...under(3), ...under(4)], () => { const r = close(0.007); return r.slice(0, 3).map((q) => q.map(([x, y, z]) => [x, z > 0.07 ? Math.min(y, 1.7) : Math.min(y, 1.7), z])); }),
-  hair("hair-below-long", under(4), () => LONG.slice(0, 3).map((q) => q.map(([x, y, z]) => [x * 0.94, Math.min(y, 1.69), z > 0.06 ? 0.06 : z * 0.94])), { size: [100, 100] }),
+  hair("hair-below-long", under(4), () => LONG.slice(0, 4).map((q) => q.map(([x, y, z]) => [x * 0.94, Math.min(y, 1.69), z > 0.06 ? 0.06 : z * 0.94])), { size: [100, 100] }),
 ];
 
 // ---------- beards ----------
