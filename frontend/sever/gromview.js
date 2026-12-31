@@ -6,6 +6,7 @@ import { built, count } from "./inventory.js";
 import { glyph } from "./icons.js";
 import { CANS, CELLS, KIT, KITS, NEED, PAINTS, PARTS, PLATE, TIN, bars, barred, canKit, canPaint, cells, chore, dead, done, fitNo, have, hung, hurt, isOn, kitNo, mendNo, paintNo, priceOf, ready, runs } from "./grom.js";
 import { hallOf, homed } from "./carbay.js";
+import { cells as bags } from "./outfit.js";
 import { FLEET, RANGE, farOf, filled, fuelled, owns, petrol, rides } from "./cycle.js";
 
 const NAME = "«Гром»";
@@ -49,7 +50,7 @@ export const plan = (s, recipe, tools) => (recipe === "paint" ? colours(s, tools
 
 // ---------- on the map ----------
 // What each of his vehicles can do, and which of them get to this place. The one he would take is lit.
-const NAMES = { bike: "Велосипед", moto: "Мотоцикл", grom: NAME }, RIDE = { bike: [(s) => built(s, "bike")?.store?.length || BUILDS.bike.cells, 0], moto: [() => BUILDS.moto.cells, 1], grom: [(s) => Math.max(CELLS, cells(s)), CANS] };
+const NAMES = { bike: "Велосипед", moto: "Мотоцикл", grom: NAME }, RIDE = { bike: [(s) => built(s, "bike")?.store?.length || BUILDS.bike.cells, 0], moto: [(s) => bags(s), 1], grom: [(s) => Math.max(CELLS, cells(s)), CANS] };
 // fog: is there a ride through it on the way? Where the road is free nothing is taken from the tank.
 export function fleet(s, place, fog = true) {
   const far = farOf(place), now = rides(s);

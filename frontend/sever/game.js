@@ -80,6 +80,8 @@ import { HIGH, createToil } from "./toil.js";
 import { createKinds, recruits } from "./kinds.js";
 import { createCars, spot as beside2 } from "./cars.js";
 import { createSaddle } from "./saddle.js";
+import * as gear from "./outfit.js";
+import { createTurntable, ridden } from "./turntable.js";
 import { car, twin } from "./car.js";
 import { follow } from "./parking.js";
 import { createCircuits } from "./circuits.js";
@@ -184,8 +186,8 @@ function dressed(how, k) {
   if (how === "tone") { const p = PAINTS[k]; return { ...o, hex: p.hex, ink: p.ink }; }
   return { ...o, kit: { ...o.kit, ...(k === "rack" ? { rack: true, lamps: true } : k === "turbo" ? { pipes: true } : { [k]: true }) } };
 }
-// Its pictures are taken anew as soon as something has been done to it.
-const repose = () => { for (const k of Object.keys(iconCache)) if (/^(grom$|with-|tone-)/.test(k)) delete iconCache[k]; };
+// Its pictures are taken anew as soon as something has been done to it, and that of the motorcycle as well.
+const repose = () => { for (const k of Object.keys(iconCache)) if (/^(grom$|with-|tone-|moto$)/.test(k)) delete iconCache[k]; };
 // What he makes at the table is shown as it lies there when it is ready, a little tilted: tools across the picture, clothes from
 // the front, whatever something is in from above.
 const POSE = { roll: [0.3, -0.35, 0.62], sway: [0.1, -0.28, 0], turn: [-0.92, 0, 0.12] }, onTable = (k) => (KITS[k] && !SHEET.includes(k) ? KITS[k] : null);
@@ -196,7 +198,7 @@ function icon(k) {
   if (views[k] && !ITEMS[k]) return views[k]();
   // The car in the window is the one that stands in the yard, with everything that has been done to it. "with-ram", "tone-2": the
   // same with what he could hang on it, or in another colour.
-  const [how, one] = k.split("-"), auto = k === "grom" || how === "with" || how === "tone", own = k === "grom" && cars?.grom?.model, holder = new T.Group(), kit = onTable(k), m = own ? twin(own) : auto && k !== "grom" ? car(dressed(how, one)) : (kit ? arm(k) : item(k)).mesh(holder);
+  const [how, one] = k.split("-"), auto = k === "grom" || how === "with" || how === "tone", own = k === "grom" && cars?.grom?.model, holder = new T.Group(), kit = onTable(k), m = own ? twin(own) : auto && k !== "grom" ? car(dressed(how, one)) : (k === "moto" ? ridden(gear.kitOf(s)) : kit ? arm(k) : item(k)).mesh(holder);
   if (auto && !m.parent) { m.position.set(0, 0, 0); m.scale.setScalar(1); holder.add(m); }
   if (k === "bat" || k === "machete") m.rotation.set(0, 0.9, 0);
   holder.rotation.set(0.42, ["box", "smallbox", "chest", "crate", "plank", "birchplank", "oakplank", "mapleplank", "wardrobe", "cloth", "furnace", "saw", "gunbench", "loop", "gate", "siren"].includes(k) ? -0.6 : ["bat", "machete", "hide", "jeans", "jacket", "water"].includes(k) ? 0 : 0.5, -(TILT[k] ?? 0), "XYZ");
@@ -221,6 +223,8 @@ function icon(k) {
   if (!own) dispose(holder);
   return (iconCache[k] = c.toDataURL());
 }
+// The motorcycle in its window, turned with a finger, see turntable.js.
+const turntable = createTurntable({ shoot, cam: studioCam, kit: () => gear.kitOf(s) });
 // The map of the district, as long as its window is open.
 let land = null;
 let figure = null;
@@ -568,7 +572,7 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
   $("tip").textContent = "";
   document.body.classList.add("running");
   runner = createRunner({
-    R, s: trial ? {} : s, road, by, back, tour, mild: ratio < 1.3, steady: !!s.steady,
+    R, s: trial ? {} : s, road, by, back, tour, mild: ratio < 1.3, steady: !!s.steady, hung: by !== "moto" ? null : trial ? trial.kit || {} : gear.kitOf(s),
     car: by !== "grom" ? null : trial ? { hp: 100, kit: trial.kit || {}, look: { ...shape(s), rust: 0, flat: false, gone: false, crack: false, drop: false, dent: false, door: 0, worn: 0, bay: { v8: true }, kit: { ram: !!trial.kit?.ram, plates: !!trial.kit?.plates, spikes: !!trial.kit?.spikes, rack: !!trial.kit?.rack, lamps: !!trial.kit?.rack, pipes: !!trial.kit?.turbo } } } : { hp: s.grom.hp, kit: s.grom.kit, look: shape(s) },
     // What the car has lost is lost at once.
     onDent(hp) { if (trial) return; dents(s, hp); save(); },
@@ -1777,7 +1781,7 @@ function openStore(o) {
     return panel.open("stock", { onClose: () => { const first = !s.count["open:chest"]; event("open:chest"); if (first) brought(unload(s), true); changed(); } });
   }
   const grom = o.t === "truck" && runs(s);
-  panel.open("store", { ...(o.t === "bike" || o.t === "moto" ? { art: o.t } : grom ? { art: "grom" } : {}), name: o.t === "bike" ? "Багажник" : o.t === "moto" ? "Багажник мотоцикла" : grom ? "Багажник «Грома»" : o.t === "corpse" ? o.name : o.name || NODES[o.t]?.name || { crate: "Старый ящик", cache: "Красный ящик" }[o.t], list, loot: !!o.loot || o.t === "corpse", once: (o.t === "truck" && !grom) || o.t === "gift", only: o.store === "closet" ? WEARS : null, onClose: () => {
+  panel.open("store", { ...(o.t === "bike" || o.t === "moto" ? { art: o.t } : grom ? { art: "grom" } : {}), name: o.t === "bike" ? "Багажник" : o.t === "moto" ? "Сумки мотоцикла" : grom ? "Багажник «Грома»" : o.t === "corpse" ? o.name : o.name || NODES[o.t]?.name || { crate: "Старый ящик", cache: "Красный ящик" }[o.t], list, loot: !!o.loot || o.t === "corpse", once: (o.t === "truck" && !grom) || o.t === "gift", only: o.store === "closet" ? WEARS : null, onClose: () => {
     if ((o.loot || o.t === "corpse") && !list.some(Boolean)) finish(o);
     if (key) event(key);
     if (o.store !== "closet") onwards(had);
@@ -2202,6 +2206,14 @@ function garage(what) {
     float(cars.grom || s, cmd === "mend" ? "«Гром»: " + s.grom.hp + " из 100" : "Готово", "good");
   });
 }
+// Something is hung on his motorcycle: first it is written down, then it can be seen, see outfit.js and hanging.js.
+function hangOn(k) {
+  if (!gear.hang(s, k)) return void play("full");
+  repose();
+  gainXp(35);
+  changed();
+  saddle.hang(k, () => float(world.objects.find((o) => o.t === "moto" && o.built) || s, "Готово", "good"));
+}
 const helpers = {
   // How much of a blow somebody feels: whoever strikes for the hero asks here as well, see kinds.js.
   takes: (...a) => kinds.takes(...a),
@@ -2217,7 +2229,7 @@ const helpers = {
 };
 // The bicycle and the motorcycle: he sits on them and rides himself, see saddle.js.
 const saddle = createSaddle(Object.setPrototypeOf({
-  fail, puff: puffs.add, store: (o) => openStore(o), note: (k) => event(k), hurt: (n, from) => damage(n, from), get time() { return clock; }, going: driving.going, folk: driving.folk, ram, pull: driving.pull, hush: driving.hush,
+  fail, puff: puffs.add, store: (o) => openStore(o), tune: () => panel.open("craft", { tab: "garage", recipe: "moto" }), note: (k) => event(k), hurt: (n, from) => damage(n, from), get time() { return clock; }, going: driving.going, folk: driving.folk, ram, pull: driving.pull, hush: driving.hush,
 }, helpers));
 const ally = createAlly(helpers), moment = createMoment(helpers);
 // Somebody knocks at a locked door from inside, see knocker.js.
@@ -2328,7 +2340,7 @@ function sigh(t, k, goes) {
 
 const panel = createPanel({
   get table() { return table; }, rig: (k) => rigs.open(k),
-  views, settle: town, plots, orders, garage: (what) => garage(what), get trade() { return circuit.trade; },
+  views, settle: town, plots, orders, garage: (what) => garage(what), hang: (k) => hangOn(k), get trade() { return circuit.trade; },
   // A big place starts to load as soon as it is picked on the map.
   warm: (i) => prepare(i, sharp()).catch(() => {}),
   s, icon, figure: setFigure, say, changed, consume, sheet: (k) => { const v = paperOf(k); return typeof v === "string" ? v : v?.toDataURL?.() || ""; }, begin() { banner("Часть первая", CHAPTERS[0].part); setTimeout(() => current(s)?.say && speak(current(s).say), 2600); }, craft, toil, roast, place, travel,
@@ -2344,6 +2356,8 @@ const panel = createPanel({
   base: (id) => { panel.close(true); if (s.zone) return fail("Строить можно только дома"); base.open(id); },
   fitted() { const o = world.objects.find((v) => v.t === "bike"); if (o) { world.restyle(o); burst(o.x, 1, o.z, [0xe6cfae, 0xb8946c], 10, 0.9, 0.06); } play("craft"); gainXp(15); },
   saved: () => storage,
+  // The motorcycle that turns in its page, see turntable.js.
+  turns: turntable.show,
   // The landscape one sees when leaving, see mapview.js: it is drawn with the renderer of the game, and the shadows of the yard lend
   // it their place. The window opens and closes it.
   mapview: (chart) => { land = createMapView({ renderer: R, soil, shadow: () => sun.shadow.map, chart }); if (import.meta.env.DEV) window.land = land; return land; },
@@ -3644,7 +3658,7 @@ function animate(dt) {
   fireLight.intensity = fire ? 26 + Math.sin(clock * 13) * 4 + Math.sin(clock * 7.3) * 4 : dark * (torch ? torch.power * (1.25 - big.gloom(s) * 0.7) : 24);
   if (fire) fireLight.position.set(fire.x, 1.1, fire.z);
   // The lamps of a car light up what stands before it.
-  else if (cars.lamp || saddle.lamp) { const { x, y, z } = cars.lamp || saddle.lamp; fireLight.intensity = 11; fireLight.position.set(x, y, z); }
+  else if (cars.lamp || saddle.lamp) { const { x, y, z, power = 11 } = cars.lamp || saddle.lamp; fireLight.intensity = power; fireLight.position.set(x, y, z); }
   else if (!dark && !placing) patrol.beam(fireLight);
   // It hangs a little on the side of the camera, or he would be a black shape against his own light.
   else if (dark) { const k = torch ? torch.ahead : 0.7, q = torch ? 0.8 : 0; fireLight.position.set(s.x + Math.sin(facing) * k + q * 0.45, floorY + (torch?.high ?? 2), s.z + Math.cos(facing) * k + q); }
@@ -3770,6 +3784,7 @@ function loop(now) {
     if (grave) return falling(dt);
     if (panel.mode === "map") land.frame(dt);
     if (figure) drawFigure(dt);
+    turntable.frame(dt);
     panel.tick(dt);
     return;
   }

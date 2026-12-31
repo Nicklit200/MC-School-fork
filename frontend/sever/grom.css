@@ -64,3 +64,16 @@
 #run .skip { position: absolute; right: calc(var(--sr) + var(--er)); top: calc(var(--k) * 11 + var(--st) + var(--k) * 34 + 8px); min-height: 30px; padding: 0 0.9em; border-radius: 15px; background: #14201cb8; color: #dfe9e2; font-size: 0.95em; line-height: 30px; white-space: nowrap; }
 #run .skip::after { content: ""; position: absolute; inset: -7px 0; }
 #run .skip:active { background: #1f7268; }
+/* The motorcycle: how it is, and what can be hung on it, see motoview.js. */
+/* In the fog the fire of the motorcycle has its button over the right one for steering: the gun and the bandage stay where they are. */
+#run.riding .boost { right: calc(var(--sr) + var(--er) + var(--k) * 6); bottom: calc(var(--sb) + var(--k) * 97); width: calc(var(--k) * 58); height: calc(var(--k) * 58); }
+.make.moto.grom .blue .art { left: 0; top: 0; bottom: 0; width: 66%; }
+.turns { touch-action: none; cursor: grab; }
+.turns canvas { display: block; width: 100%; height: 100%; }
+
+.make.moto.hang .tiles.six { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; }
+.make.moto.grom .tiles b { min-height: 1.2em; display: flex; align-items: center; gap: 0.15em; }
+.make.moto.grom .tiles button { border-bottom-color: #ff8b6e; }
+.make.moto.grom .tiles button.in { border-bottom-color: #7fe08a; }
+.make.moto.grom .tiles button.here { border-bottom-color: #ffc94f; }
+

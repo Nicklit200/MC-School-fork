@@ -847,7 +847,7 @@ export function scenery(t, grade = 0, seed) {
   if (t === "titan") return vein();
   if (t === "furnace" && grade > 0) return forge();
   if (t === "booth" || t === "wagon" || t === "trailer") return boothOf(t);
-  if (t === "moto") return metalwork(parked);
+  if (t === "moto") return metalwork((b) => parked(b, { kit: grade?.kit || {} }));
   if (t === "oldmoto") return metalwork((b) => wrecked(b, grade || {}));
   // What the car needs, on the two small maps where it lies.
   if (t === "v8stand" || t === "wheelstand") return metalwork((b) => { const q = STANDS[t === "v8stand" ? "v8" : "bigwheel"]; q.around(b); if (!grade?.got) q.part(b); });

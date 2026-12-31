@@ -7,6 +7,7 @@ import { lives } from "./people.js";
 import { IDS, PARTS, levelOf, needs, next, partOf } from "./estate.js";
 import { lists } from "./cycle.js";
 import { KIT, hung, priceOf, runs } from "./grom.js";
+import * as outfit from "./outfit.js";
 import { many } from "./stock.js";
 import * as rig from "./rig.js";
 import { standOf, unknown } from "./works.js";
@@ -42,12 +43,14 @@ const KINDS = {
   // The six parts the old car needs, and what can be hung on it.
   car: { ok: (s, k) => k === "grom", name: () => "«Гром»", art: () => "grom", cost: (s) => rig.rest(s, "grom"), on: (s, k, i) => rig.on(s, "grom", i), no: () => "", to: () => "в гараж", so: (s) => +!!runs(s), over: (s) => !!runs(s) },
   kit: { ok: (s, k) => Object.hasOwn(KIT, k), name: (s, k) => KIT[k].name, art: (k) => "kit-" + k, cost: (s, k) => priceOf(s, k), no: () => "", to: () => "в гараж", so: (s, k) => +!!hung(s, k), over: (s, k) => !!hung(s, k) },
+  // What can be hung on his motorcycle.
+  gear: { ok: (s, k) => Object.hasOwn(outfit.KIT, k), name: (s, k) => outfit.KIT[k].name, art: (k) => "moto-" + k, cost: (s, k) => outfit.KIT[k].cost, no: () => "", to: () => "в гараж", so: (s, k) => +!!outfit.hung(s, k), over: (s, k) => !!outfit.hung(s, k) },
 };
 const split = (id) => { const i = id.indexOf(":"), q = id.slice(0, i); return [Object.hasOwn(KINDS, q) ? KINDS[q] : null, id.slice(i + 1)]; };
 const valid = (s, id) => { if (typeof id !== "string" || !id.includes(":")) return false; const [q, k] = split(id); return !!q && !!q.ok(s, k); };
 
 // What a card in a window is called here: the car, what is hung on it, a building, a recipe. Nothing for what cannot be pinned.
-export const idOf = (k) => (k === "grom" ? "car:grom" : KIT[k] ? "kit:" + k : RECIPES[k] ? "craft:" + k : BUILDS[k] && !partOf(k) ? "build:" + k : IDS.includes(k) ? "part:" + k : "");
+export const idOf = (k) => (k === "grom" ? "car:grom" : k.startsWith("moto-") ? "gear:" + k.slice(5) : KIT[k] ? "kit:" + k : RECIPES[k] ? "craft:" + k : BUILDS[k] && !partOf(k) ? "build:" + k : IDS.includes(k) ? "part:" + k : "");
 export const isPinned = (s, id) => !!id && s.pin?.id === id;
 // Is there anything to look for? Not for what stands already.
 export const mayPin = (s, id) => { if (!valid(s, id)) return false; const [q, k] = split(id); return !q.over?.(s, k) && Object.keys(q.cost(s, k)).length > 0; };

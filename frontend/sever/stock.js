@@ -109,7 +109,7 @@ export function unload(s, all = false) {
   if (!all) delete s.took;
   return { moved: Object.entries(moved), lack: [...lack] };
 }
-export const where = (lack) => (lack.length > 1 ? "в рюкзаке и в багажнике" : lack[0] === "trunk" ? "в багажнике велосипеда" : lack[0] === "moto" ? "в багажнике мотоцикла" : lack[0] === "grom" ? "в багажнике «Грома»" : "в рюкзаке");
+export const where = (lack) => (lack.length > 1 ? "в рюкзаке и в багажнике" : lack[0] === "trunk" ? "в багажнике велосипеда" : lack[0] === "moto" ? "в сумках мотоцикла" : lack[0] === "grom" ? "в багажнике «Грома»" : "в рюкзаке");
 
 // ---------- before he leaves ----------
 // The tools for what he is after that lie on the shelves, and he has none of them with him.
