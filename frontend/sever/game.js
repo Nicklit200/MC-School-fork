@@ -436,7 +436,8 @@ function load(arrive) {
   floorY = world.floor(s.x, s.z, s.l || 0);
   if (s.wave) spawnWave();
   life.start();
-  unstick(s);
+  // Whoever sits on something stays where that is.
+  if (!taken2()) unstick(s);
   save();
 }
 function unstick(o) {
@@ -559,7 +560,7 @@ function travel(i, spot = null) {
   if (wait) return say("Сначала вернитесь домой вдвоём");
   if (i !== s.zone && grounded(s, i)) return say(WHY[grounded(s, i)]);
   // Something of his gets there, but he does not sit on it: then the mark leads to it.
-  if (i !== s.zone && afoot(s, i)) { toward(afoot(s, i)); return say(lineOf(s, i)); }
+  if (i !== s.zone && stand(i)) { toward(stand(i)); return say(lineOf(s, i)); }
   if (i && i !== s.zone && lockOf(s, i)) return say("Сначала очистите дорогу " + ZONES[lockOf(s, i).to].to.toLowerCase());
   if (!s.zone && i) {
     // A new outing begins at his own door, also after a run that went wrong.
@@ -1278,7 +1279,7 @@ function siren() {
 const actionable = (o) => !o.empty && (o.deed ? circuit.on(o) : o.t === "car" || o.t === "saddle" || !!o.piece || (!!o.leads && !!den.o?.node) || o.t === "door" || o.who || o.t === "find" || o.node || o.store || o.loot || isFort(o.built) || ((o.hole || o.ruin) && repairs(world, s, o)[0]?.o === o) || ["fire", "well", "bench", "radio", "corpse", "furnace", "saw", "gunbench", "siren", "print", "friend", "stove", "sofa", "board", "mine", "garage", "carbay", "wreck", "pot", "patrol", "field", "coop", ...works.HALLS].includes(o.t) || (o.t === "mate" && o.down));
 // In the garage his hand means the workbench, or he could not get at anything that stands in there.
 const reachOf = (o) => o.desk ? reachOf(o.desk) : (o.hole || o.ruin ? 1.7 : o.t === "fire" ? 2.2 : o.node && !o.node.tool && !o.loot && !o.sill ? 1.35 : (o.hw ? Math.max(o.hw, o.hd) : o.r * (o.size || 1)) + 1.15);
-const gap = (o) => o.desk ? gap(o.desk) : (o.sill ? dist(o.sill) + Math.max(o.hw, o.hd) + 0.15 : apart(o, s)) + (o.sill ? 0 : o.hw ? Math.hypot(Math.max(0, Math.abs(s.x - o.x) - o.hw), Math.max(0, Math.abs(s.z - o.z) - o.hd)) + Math.max(o.hw, o.hd) : dist(o));
+const gap = (o) => o.t === "saddle" ? o.gap : o.desk ? gap(o.desk) : (o.sill ? dist(o.sill) + Math.max(o.hw, o.hd) + 0.15 : apart(o, s)) + (o.sill ? 0 : o.hw ? Math.hypot(Math.max(0, Math.abs(s.x - o.x) - o.hw), Math.max(0, Math.abs(s.z - o.z) - o.hd)) + Math.max(o.hw, o.hd) : dist(o));
 const things = () => (mate ? [...world.objects, ...corpses, mate] : [...world.objects, ...corpses]);
 // Shelves and locks around the hero, but none behind a wall.
 function around(far = 4.5) {
@@ -1304,7 +1305,7 @@ function nearest() {
     if (!actionable(o) || (o.t === "corpse" && o.fall < 1)) continue;
     const g = gap(o);
     if (g > reachOf(o)) continue;
-    const ahead = Math.cos(Math.atan2((o.desk || o).x - s.x, (o.desk || o).z - s.z) - facing), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" ? (pit.most(s) ? 0.45 : 1.05) : 0) - (o.piece ? 0.8 : 0) - (o.t === "shop" && patrol.on ? 1.6 : 0) + (o.t === "car" ? { boot: 0.1, seat: 0.3, fix: 0.5, push: 1 }[o.what] : o.t === "saddle" ? 0.75 : 0) + (isFort(o.built) || o.hole || o.ruin || o.leads || empty(o) ? 1.1 : o.t === "corpse" ? 0.25 : 0);
+    const ahead = Math.cos(Math.atan2((o.desk || o).x - s.x, (o.desk || o).z - s.z) - facing), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" ? (pit.most(s) ? 0.45 : 1.05) : 0) - (o.piece ? 0.8 : 0) - (o.t === "shop" && patrol.on ? 1.6 : 0) + (o.t === "car" ? { boot: 0.1, seat: 0.3, fix: 0.5, push: 1 }[o.what] : o.t === "saddle" ? (o.of.housed ? 0.25 : -0.15) : 0) + (isFort(o.built) || o.hole || o.ruin || o.leads || empty(o) ? 1.1 : o.t === "corpse" ? 0.25 : 0);
     if (d < bd) { bd = d; best = o; }
   }
   // At a bed where everything only grows he can talk to the one who hoes it.
@@ -1741,7 +1742,7 @@ const workshop = createWorkshop({
 // Whatever his hands and feet were doing stops.
 function rest() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = using = firing = false; job = way = null; power.stop(); }
 // The rare parts of the bicycle and the moment he finds one, see parts.js.
-const parts = createParts({ s, play, speak, changed, bring, burst, fail, art: (k) => panel.art(k), float: (text) => float(s, text), marks: () => cars.grom, task: () => current(s)?.tasks[0].key, busy: () => !!panel.mode || placing || away || !!runner, get world() { return world; } });
+const parts = createParts({ s, play, speak, changed, bring, burst, fail, art: (k) => panel.art(k), toward: (k) => toward(k), float: (text) => float(s, text), marks: () => cars.grom, task: () => current(s)?.tasks[0].key, busy: () => !!panel.mode || placing || away || !!runner, get world() { return world; } });
 const builder = createBuilder({
   s, R, cam, sun, scene, say, burst, changed, improve,
   gainXp: (n) => { if (novel(s, s.built.at(-1)?.t)) gainXp(n); }, art: (k) => panel.art(k), eye: () => camAt, graded: () => event("up"),
@@ -2257,6 +2258,9 @@ const next2 = () => { const far = s.riding ? ZONES.findIndex((z, i) => isFar(i) 
 // He has been told to sit on something: the mark stands over it until he does.
 let sought = "";
 function toward(k = "") { sought = ["bike", "moto", "grom"].includes(k) ? k : ""; hudAt = 0; }
+// What he has to sit on before he can set out for a place, or nothing: as afoot() in cycle.js says, but nobody is ever held by
+// something that is not there.
+const stand = (i) => { const k = mate ? "" : afoot(s, i); return k && k !== "feet" && s.zone && !mount2(k).at ? "" : k; };
 const mount2 = (k) => { const c = k === "grom" && cars.grom; return { at: k === "grom" ? c && { ...beside2(c, c.m.hw, c.m.door), high: 1.6, l: 0 } : saddle.where(k), tip: SIT[k] }; };
 function rim() {
   const limit = world.edge + 1.2, at = cars.front || s;
@@ -2269,7 +2273,7 @@ function rim() {
   // With somebody to bring home only the path by which they came leads out.
   const path = mate && ally.gateway(), stuck = mate && (mate.down ? form(mate.k, "Он ранен. Вернитесь и поднимите его", "Она ранена. Вернитесь и поднимите её") : Math.hypot(s.x - path.x, s.z - path.z) > 8 ? "Домой вдвоём только той же дорогой, которой вы пришли" : !ally.free ? "Дорогу держат зомби. Прорвитесь вдвоём" : dist(mate) > 7 ? form(mate.k, "Дождитесь его: он ещё идёт", "Дождитесь её: она ещё идёт") : "");
   // What he has come on he does not leave behind: he says so, and the mark leads to it.
-  const left2 = out && !mate && s.zone && afoot(s, 0);
+  const left2 = out && s.zone && stand(0);
   if (left2) { if (!atEdge) { atEdge = "wait"; speak(FORGOT[left2]); toward(left2); } return; }
   // "wait": something holds him back. As soon as nothing does the map opens by itself, he need not step back and come again.
   if (out && stuck) { if (!atEdge) say(stuck); if (atEdge !== true) atEdge = "wait"; }
@@ -2550,7 +2554,7 @@ function goal() {
   if (far) g = toBike(far);
   let lock = locked(g);
   // It stands ready: first he has to sit on it, wherever he wants to go from here.
-  const to = lock ? (s.zone === lock.to ? lock.from : lock.to) : g.zone, up = !mate && to !== undefined && to !== s.zone && !(g.tip && g.at) && afoot(s, to);
+  const to = lock ? (s.zone === lock.to ? lock.from : lock.to) : g.zone, up = to !== undefined && to !== s.zone && !(g.tip && g.at) && stand(to);
   if (up && up !== "feet") return mount2(up);
   // With somebody to bring home there is no way to any other place.
   if (mate && s.zone) return mate.down ? { at: mate, tip: form(mate.k, "Поднимите его", "Поднимите её") } : !s.follow.go ? (hunted(7) ? { tip: "Сначала отбейтесь" } : bubble.busy ? {} : { at: mate }) : { at: ally.brink(), tip: ally.tip };

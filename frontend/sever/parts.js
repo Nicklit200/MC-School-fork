@@ -26,8 +26,9 @@ export function createParts(g) {
     hang('<span class="shine">' + g.art(k) + "</span><h3>" + ITEMS[k].name + "</h3><div><strong>" + (needs(k) > 1 ? n + " из " + needs(k) : "Есть") + "</strong>" +
       slots.map(([v, have, fresh]) => '<i class="' + (have ? "have" : "") + (fresh ? " new" : "") + '">' + g.art(v) + "</i>").join("") + "</div>", 5600);
   }
-  // It stands in the yard: where he can get with it from now on.
-  const ready = () => { const open = ZONES.filter((z, i) => isFar(i) && !isBeyond(i) && !lockOf(s, i)).map((z) => z.name); hang('<span class="shine">' + g.art("bike") + "</span><h3>Велосипед готов</h3><div><p>" + (open.length ? "Можно ехать: " + open.join(", ") : "Осталось очистить дорогу до бора") + "</p></div>", 7000); };
+  // It stands in the yard: that he has to sit on it and ride over the border himself, and where he can get with it from now on. The
+  // mark stands over it until he does.
+  const ready = () => { const open = ZONES.filter((z, i) => isFar(i) && !isBeyond(i) && !lockOf(s, i)).map((z) => z.name); hang('<span class="shine">' + g.art("bike") + "</span><h3>Велосипед готов</h3><div><p>" + (open.length ? "Сядьте на него и выезжайте за зелёную границу. Доедет: " + open.join(", ") : "Осталось очистить дорогу до бора") + "</p></div>", 7600); if (open.length) g.toward?.("bike"); };
   // One of the four parts of the motorcycle: all five pieces in a row, and how many of them there are by now.
   function piece(k, n) {
     const slots = SET.flatMap((v) => Array.from({ length: due(v) }, (_, i) => [v, i < own(s, v), v === k]));
@@ -49,7 +50,7 @@ export function createParts(g) {
     g.play("clang");
     setTimeout(() => g.play("level"), 260);
     if (got.k === "moto") {
-      setTimeout(() => { if (!g.busy()) hang('<span class="shine">' + g.art("moto") + "</span><h3>Мотоцикл готов</h3><div><p>Увозит 30 ячеек. На поездку сквозь туман нужна канистра бензина</p></div>", 7600); }, 500);
+      setTimeout(() => { if (!g.busy()) hang('<span class="shine">' + g.art("moto") + "</span><h3>Мотоцикл готов</h3><div><p>Увозит 30 ячеек. Сядьте на него и выезжайте за границу. На дорогу сквозь туман нужна канистра</p></div>", 7600); g.toward?.("moto"); }, 500);
       // The mechanic has the first word.
       return void setTimeout(() => g.speak(RUNS), 5000);
     }

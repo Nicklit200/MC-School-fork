@@ -14,7 +14,7 @@ export const around = (a) => atan2(sin(a), cos(a));
 // heel: how far it leans at most.
 export const FEEL = {
   bike: { fast: 8.8, slow: 2.6, push: 7.5, brake: 15, roll: 6.5, circle: 1.5, grip: 13, pivot: 2.7, long: 0.72, wide: 0.24, heel: 0.42, loud: 3 },
-  moto: { fast: 11.5, slow: 2.8, push: 9.5, brake: 17, roll: 6, circle: 2.2, grip: 15, pivot: 2, long: 0.84, wide: 0.32, heel: 0.36, loud: 12 },
+  moto: { fast: 11.5, slow: 2.6, push: 9.5, brake: 19, roll: 6, circle: 1.8, grip: 16, pivot: 2.2, long: 0.84, wide: 0.32, heel: 0.36, loud: 12 },
   // Four wheels: back: so fast the other way round, axle: it turns around the one behind.
   grom: { four: true, fast: 5.6, back: 3.2, push: 4.6, brake: 11, roll: 5.5, circle: 3.7, grip: 14, axle: 1.42, loud: 10 },
 };
@@ -28,7 +28,9 @@ export function roll(b, dir, dt, f) {
   const k = dir ? clamp(dir.k ?? 1, 0.3, 1) : 0, off = dir ? around(atan2(dir.x, dir.z) - b.rot) : 0;
   if (f.four) return axles(b, dir, k, off, dt, f);
   // The more he has to turn the slower he goes. Whoever wants back goes round in the smallest circle.
-  const want = dir ? max(f.slow, f.fast * k * max(0, cos(off * 0.62)) ** 1.6) : 0;
+  // Where he has just backed out of a narrow place he turns on the spot, or he would ride into it again.
+  if (b.tight > 0) b.tight -= dt;
+  const want = dir && !(b.tight > 0 && abs(off) > 0.9) ? max(f.slow, f.fast * k * max(0, cos(off * 0.62)) ** 1.6) : 0;
   b.v = toward(b.v, want, dt * (want > b.v ? f.push : dir ? f.brake : f.roll));
   const most = max(f.pivot * (1 - min(1, abs(b.v) / 3)), min(abs(b.v) / f.circle, f.grip / max(0.1, abs(b.v))));
   b.w += ((dir ? clamp(off * 5.5, -most, most) : 0) - b.w) * min(1, dt * 12);
@@ -37,7 +39,8 @@ export function roll(b, dir, dt, f) {
 }
 // It goes where the stick points, nose or tail first, and does not change its mind at every quiver of the thumb.
 function axles(b, dir, k, off, dt, f) {
-  if (dir) b.gear = cos(off) > ((b.gear || 1) < 0 ? 0.3 : -0.3) ? 1 : -1;
+  // From standing it goes forwards, as long as the stick does not point behind it.
+  if (dir) b.gear = cos(off) > ((b.gear || 1) < 0 ? 0.3 : -0.3) ? 1 : -1; else if (abs(b.v) < 0.2) b.gear = 1;
   const g = b.gear || 1, miss = dir ? (g > 0 ? off : around(off + P)) : 0, want = dir ? g * (g > 0 ? f.fast : f.back) * k * (0.4 + 0.6 * max(0, cos(miss))) : 0;
   b.v = toward(b.v, want, dt * (!dir ? f.roll : want * b.v >= 0 && abs(want) > abs(b.v) ? f.push : f.brake));
   // The front wheels need a moment.
@@ -61,7 +64,9 @@ export function slip(b, to, bad, dt, f) {
   const was = bad(b), fits = (q) => { const n = bad(q); return n === 0 || n < was || (was > 0 && n === was); };
   if (f.four) return nudge(b, to, fits, dt, f);
   const dx = to.x - b.x, dz = to.z - b.z, step = max(0.02, 4.5 * dt);
-  for (const a of FAN) {
+  // Who hardly moves only wants to turn: see below.
+  const moves = hypot(dx, dz) > 0.004, turns = abs(around(to.rot - b.rot)) > 1e-4;
+  if (moves || (turns && fits({ x: b.x, z: b.z, rot: to.rot })) || !turns) for (const a of FAN) {
     const c = cos(a), n = sin(a), x = b.x + (dx * c + dz * n) * c, z = b.z + (dz * c - dx * n) * c, turned = to.rot + clamp(a, -step, step);
     const q = [turned, to.rot, b.rot].map((rot) => ({ x, z, rot })).find((p, i, all) => (!i || p.rot !== all[i - 1].rot) && fits(p));
     if (!q) continue;
@@ -72,14 +77,17 @@ export function slip(b, to, bad, dt, f) {
   const hard = min(1, abs(b.v) / 6);
   b.v = 0;
   // Nothing ahead: he turns it on the spot, and where a corner is in the way he lifts it a little to the side.
-  if (abs(around(to.rot - b.rot)) > 1e-4 || was) for (const d of [0, 0.04, 0.09, 0.16]) for (const [u, v] of d ? RING : [[0, 0]]) {
+  if (turns || was) for (const d of [0, 0.04, 0.09, 0.16]) for (const [u, v] of d ? RING : [[0, 0]]) {
     const q = { x: b.x + u * d, z: b.z + v * d, rot: to.rot };
     if (fits(q)) return { ...q, hit: hard, stuck: false };
   }
-  // Between two walls he can only push it back.
-  const q = { x: b.x - sin(b.rot) * 1.4 * dt, z: b.z - cos(b.rot) * 1.4 * dt, rot: b.rot };
-  return fits(q) && abs(around(to.rot - b.rot)) > 1e-4 ? { ...q, hit: hard, stuck: false } : { x: b.x, z: b.z, rot: b.rot, hit: hard, stuck: true };
+  // Between two walls there is no room to turn it: from here on he pushes it back until there is some, see ride().
+  const q = astern(b, dt);
+  if (!b.back && fits(q) && turns) { b.back = true; return { ...q, hit: hard, stuck: false }; }
+  b.back = false;
+  return { x: b.x, z: b.z, rot: b.rot, hit: hard, stuck: true };
 }
+const astern = (b, dt) => ({ x: b.x - sin(b.rot) * 1.5 * dt, z: b.z - cos(b.rot) * 1.5 * dt, rot: b.rot });
 // A corner of the car only brushes something: it turns a little less, or a hand's breadth beside it there is room.
 function nudge(b, to, fits, dt, f) {
   const by = around(to.rot - b.rot), far = b.v * dt, side = 0.9 * dt;
@@ -96,7 +104,9 @@ function nudge(b, to, fits, dt, f) {
 export function ride(b, dir, dt, f, bad) {
   const n = Math.max(1, Math.ceil((abs(b.v) * dt) / 0.14), Math.ceil(dt / 0.034)), h = dt / n, out = { hit: 0, stuck: false, far: 0 };
   for (let i = 0; i < n; i++) {
-    const { x, z } = b, q = slip(b, roll(b, dir, h, f), bad, h, f);
+    // Is there room to turn it by now, or does he want something else?
+    if (b.back) { const off = dir ? around(atan2(dir.x, dir.z) - b.rot) : 0; if (abs(off) < 1.1 || [0.35, 0.7, 1.2].every((a) => !bad({ x: b.x, z: b.z, rot: b.rot + sign(off) * a }))) { b.back = false; b.tight = 1.8; } else b.v = b.w = 0; }
+    const { x, z } = b, q = slip(b, b.back ? astern(b, h) : roll(b, dir, h, f), bad, h, f);
     Object.assign(b, { x: q.x, z: q.z, rot: around(q.rot) });
     out.far += hypot(b.x - x, b.z - z);
     out.hit = max(out.hit, q.hit);

@@ -56,38 +56,46 @@ const dice = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = M
 describe('Sever far places', () => {
   it('can only be reached on the bicycle, the wood and the quarry on foot, the bunker on the motorcycle, the trading city in the car', () => {
     const s = game()
-    expect((Object.values(ROADS) as any[]).filter(isRun).map((r) => [r.to, r.by])).toEqual([[1, 'foot'], [4, 'cycle'], [2, 'foot'], [3, 'cycle'], [6, 'cycle'], [5, 'cycle'], [7, 'moto'], [8, 'car']])
-    expect([0, 1, 2, 3, 4, 5, 6].map((i) => cycle.grounded(s, i))).toEqual(['', '', '', 'none', 'none', 'none', 'none'])
+    // The rings of the district: his feet, the bicycle, the motorcycle, the car.
+    const by = (kind: string) => (Object.values(ROADS) as any[]).filter((r) => isRun(r) && r.by === kind).map((r) => r.to).sort((a, b) => a - b)
+    expect(['foot', 'cycle', 'moto', 'car'].map(by)).toEqual([[1, 2], [3, 9, 10], [4, 5, 7, 11], [6, 8]])
+    const all = ZONES.map((_: any, i: number) => i), no = (q: any) => all.map((i: number) => cycle.grounded(q, i)), ring = (a: string, b: string, c: string) => all.map((i: number) => ['', a, b, c][cycle.farOf(i)])
+    expect(no(s)).toEqual(ring('none', 'beast', 'car'))
     s.built.push(bike())
-    expect([0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => cycle.grounded(s, i))).toEqual(['', '', '', '', '', '', '', 'beast', 'car'])
+    expect(no(s)).toEqual(ring('', 'beast', 'car'))
     expect(cycle.WHY.car).toBe('Туда доедет только «Гром»')
     expect(cycle.WHY.beast).toBe('Туда доедет только мотоцикл или «Гром»')
     // Which road has to be free first is a question of its own, and the answer stays what it was.
-    expect([3, 4, 5, 6].map((i) => lockOf(s, i).id)).toEqual(['bor', 'quarry', 'hospital', 'farm'])
+    expect([3, 9, 10].map((i) => lockOf(s, i).id)).toEqual(['bor', 'bor', 'quarry'])
     expect(cycle.WHY.none).toBe('Пешком не дойти: зомби там слишком быстрые. Нужен велосипед')
   })
 
   it('wait for him to fetch it when he went out on foot, but he may take it from one far place to the next', () => {
     // goal: where he is heading from home, if the road there leads over another place.
-    const s = game({ built: [bike()] }), go = (i: number, goal = i) => { if (!s.zone && i) cycle.mount(s, goal); cycle.depart(s, i); s.zone = i }
+    const s = game({ built: [bike()] }), go = (i: number, goal = i, by = s.zone ? s.riding : cycle.isFar(goal) ? 'bike' : '') => { s.riding = by; cycle.mount(s, goal); cycle.depart(s, i); s.zone = i }
     go(1)
     expect([s.cycle.out, cycle.grounded(s, 3), cycle.grounded(s, 2), cycle.grounded(s, 0)]).toEqual([false, 'home', '', ''])
     go(0)
     go(3)
-    expect([s.cycle.out, cycle.grounded(s, 4)]).toEqual([true, ''])
+    expect([s.cycle.out, cycle.grounded(s, 9), cycle.grounded(s, 4)]).toEqual([true, '', 'beast'])
     // On the way back he rides through the wood, and from there he can turn round.
     go(1)
     expect([s.cycle.out, cycle.grounded(s, 3)]).toEqual([true, ''])
     go(0)
     go(2)
-    expect([s.cycle.out, cycle.grounded(s, 4)]).toEqual([false, 'home'])
-    // The first road to the depot is full of them again: he runs it on foot, but the bicycle is with him in the wood.
+    expect([s.cycle.out, cycle.grounded(s, 10)]).toEqual([false, 'home'])
+    // The first road to the depot is full of them again: he gets as far as the wood, and the bicycle is with him there.
     go(0)
     go(1, 3)
     expect([s.cycle.out, cycle.grounded(s, 3)]).toEqual([true, ''])
+    // To the wood he may ride as well, for the box behind him.
+    go(0)
+    go(1, 1, 'bike')
+    expect([s.cycle.out, cycle.came(s), cycle.waiting(s)?.t]).toEqual([true, 'bike', 'bike'])
     // Whoever is carried home from out there starts on foot again.
-    Object.assign(s, { zone: 0 })
-    s.cycle.out = true
+    cycle.carried(s)
+    s.zone = 0
+    expect([s.riding, s.cycle.out]).toEqual(['', false])
     go(1)
     expect(s.cycle.out).toBe(false)
   })
@@ -413,7 +421,12 @@ describe('Sever bicycle in the game', () => {
     expect(mark()).toEqual([1, 'Для велосипеда нужно: изолента'])
     s.step = step('kill:boss')
     s.built.push(bike())
+    // It stands in the yard: first the mark leads to it, and as soon as he sits on it to the border.
+    g.load(); empty()
+    expect(mark()).toEqual(['Сядьте на велосипед'])
+    s.riding = 'bike'
     expect(mark()).toEqual([3])
+    s.riding = ''
   })
 
   it('makes a moment of every find: the box rings, a card counts, he says a word, and the story knows it', async () => {
@@ -502,8 +515,13 @@ describe('Sever bicycle in the game', () => {
     g.changed()
     vi.advanceTimersByTime(700)
     vi.useRealTimers()
-    expect(text('.part')).toBe('Велосипед готовМожно ехать: Грузовое депо, Тихая ферма')
-    g.panel.open('map', { place: 4 })
-    expect([$('.far'), !!$('[data-op=go]'), document.querySelectorAll('.atlas .ride.shut').length]).toEqual([null, true, 4])
+    expect(text('.part')).toMatch(/^Велосипед готовСядьте на него и выезжайте за зелёную границу\. Доедет: Грузовое депо, Дубовый лес/)
+    // The mark stands over it until he sits on it.
+    g.load(); empty()
+    g.toward('bike')
+    expect(g.goal()).toMatchObject({ tip: 'Сядьте на велосипед', at: { x: g.world.objects.find((o: any) => o.t === 'bike').x } })
+    s.riding = 'bike'
+    expect(g.goal().tip).not.toBe('Сядьте на велосипед')
+    s.riding = ''
   })
 })

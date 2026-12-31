@@ -159,6 +159,8 @@ export function away(s) {
 // Somebody has carried him home, or he has crawled back: he is on his feet, and what he rode is home as well.
 export function carried(s) {
   s.riding = "";
+  // What he drove about in his own yard stays where he fell off it.
+  if (!s.zone) { for (const b of s.built) delete b.from; if (s.grom) delete s.grom.from; }
   depart(s, 0);
 }
 // He sets out. Is there a wreck in the grass this time? What it looks like and where it lies follows from its number, so that

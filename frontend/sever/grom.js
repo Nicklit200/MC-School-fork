@@ -92,7 +92,7 @@ export function shape(s) {
     bay: { v8: !!on.v8, radiator: !!on.radiator, battery: !!on.battery }, lit: fresh,
     kit: { ram: !!kit.ram, plates: !!kit.plates, spikes: !!kit.spikes, rack: !!kit.rack, lamps: !!kit.rack, pipes: !!kit.turbo },
     // Scratched to the bare metal, the more the less is left of it.
-    ...(hp < HP ? { rust: hp > 75 ? 0.06 : hp > 40 ? 0.14 : hp > 0 ? 0.24 : 0.36, ...Object.fromEntries(SCARS.filter(([at]) => hp <= at).map(([, k]) => [k, true])), ...(hp ? {} : { door: 0.2, lit: false }) } : {}),
+    ...(hp < HP ? { rust: hp > 75 ? 0.08 : hp > 40 ? 0.2 : hp > 0 ? 0.34 : 0.5, ...Object.fromEntries(SCARS.filter(([at]) => hp <= at).map(([, k]) => [k, true])), ...(hp ? {} : { door: 0.2, lit: false }) } : {}),
   };
 }
 

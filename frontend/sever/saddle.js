@@ -2,6 +2,7 @@
 // the stick rides, and over the green border he is on his way. Out there it waits for him where he got off. How it is driven:
 // drive.js, how it looks: mounts.js, whom it runs into: bumper.js, what it needs and how far it gets: cycle.js. For the car the
 // same is done in cars.js.
+import { BUILDS } from "./data.js";
 import { FEEL, around, coming, loose, outline, ride, seen, spot } from "./drive.js";
 import { WHY, came, oiled, still } from "./cycle.js";
 import { berthOf, covers, garageOf } from "./bay.js";
@@ -36,6 +37,8 @@ const REACH = 1.5, TIDY = 2.6;
 export function createSaddle(g) {
   const { s } = g;
   let on = null, bar = null, light = null, zoom = 1, tidy = null, eye = { x: 0, z: 0 };
+  // Should a place have none of its own for it, it is put down where one comes in.
+  const lay = (k) => { const b = s.built.find((v) => v.t === k), [x, z] = world().start; return b ? world().add(k, x, z, 0, { built: b, store: b, name: BUILDS[k].name }) : null; };
   const world = () => g.world, find = (k) => world()?.objects.find((o) => o.t === k && o.built) || null, all = () => world()?.objects.filter((o) => KINDS.includes(o.t) && o.built) || [];
   // Where nobody rides: into the house, into the big buildings of the settlement, into any room, up the stairs.
   let halls = [];
@@ -47,7 +50,7 @@ export function createSaddle(g) {
   function enter() {
     forget();
     halls = world().place ? [] : world().objects.filter((o) => isBig(o.t));
-    const k = came(s), o = s.zone && KINDS.includes(k) && find(k);
+    const k = came(s), o = s.zone && KINDS.includes(k) && (find(k) || lay(k));
     if (o && s.cycle.at) put(o, ...s.cycle.at);
     if (!KINDS.includes(s.riding)) return;
     const q = find(s.riding);
@@ -95,7 +98,7 @@ export function createSaddle(g) {
       if (d >= bd || (world().place ? world().place.parted(s, q, 0) : apart(s, q))) continue;
       const box = o.built.store, n = box ? box.filter(Boolean).length : 0, back = !!box && v < -f.long * 0.62 && (!!s.zone || n > 0), no = still(s, o.t);
       bd = d;
-      best = Object.assign((o.hand ??= { t: "saddle", r: 0.1, size: 1, l: 0, of: o }), back ? spot(o, 0, -0.75) : { x: o.x, z: o.z }, { what: back ? "box" : "sit", gap: d, no });
+      best = Object.assign((o.hand ??= { t: "saddle", r: 0.35, size: 1, l: 0, of: o }), back ? spot(o, 0, -0.75) : { x: o.x, z: o.z }, { what: back ? "box" : "sit", gap: d, no });
       best.label = back ? "Багажник: " + n + " из " + box.length : no ? NAME[o.t] + ": бак пуст" : o.down ? "Поднять и сесть" : ON[o.t];
       best.sub = back || !box ? "" : s.zone ? "сзади багажник: " + n + " из " + box.length : "";
       best.sign = back ? "pack" : o.t;
@@ -259,7 +262,7 @@ export function createSaddle(g) {
   function lies(dt) {
     const { body } = on, t = on.t / FALL, v = max(0, 1 - on.t / 0.42);
     // He himself is thrown aside, never through a wall.
-    if (v > 0) g.slide(s, on.dx * v * 5.4 * dt, on.dz * v * 5.4 * dt, 0.25, "hero");
+    if (v > 0) g.slide(s, on.dx * v * 8.8 * dt, on.dz * v * 8.8 * dt, 0.25, "hero");
     if (on.slide > 0.05) { const q = { x: body.x + sin(body.rot) * on.slide * dt, z: body.z + cos(body.rot) * on.slide * dt, rot: body.rot }; if (!bad(on.k)(q)) { body.x = q.x; body.z = q.z; } on.slide *= Math.exp(-dt * 6); }
     if (t < 1) return;
     const { o, over, m, k } = on, at = { x: body.x, z: body.z, rot: body.rot };
@@ -282,7 +285,7 @@ export function createSaddle(g) {
   // ---------- he comes in on it ----------
   // Where he has come from the border it rolls out the last two metres, then the stick is his. home: a spot in the yard to stop at.
   function come(k, start, home) {
-    const o = find(k);
+    const o = find(k) || lay(k);
     if (!o) return void (s.riding = "");
     const f = FEEL[k], no = bad(k), [x, z] = start, in0 = home ? atan2(-0.58, -0.81) : atan2(-x, -z);
     // It must not be in its own way.

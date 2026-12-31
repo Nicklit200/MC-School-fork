@@ -200,7 +200,7 @@ export function createCars(g) {
   const unlatch = (c) => { if (!c.model) wakeUp(c); if (c.lid < 0.5 && c.model.userData.lids.length) { c.lifting = 1.2; g.play("hinge"); } };
 
   // ---------- the seat ----------
-  const IN = 0.95, OUT = 0.6;
+  const IN = 0.95, OUT = 0.6, WAIT = 0.8;
   function climb(c) {
     if (sat || grip) return;
     wakeUp(c);
@@ -306,8 +306,8 @@ export function createCars(g) {
     const no = still(s, "grom");
     if (no) { g.play("cough"); g.say(WHY[no], 3800); return false; }
     sat.body = { x: c.x, z: c.z, rot: c.rot, v: 0, w: 0, gear: 1, turn: 0 };
-    // The stick that has brought him here does not drive off with him.
-    sat.wait = g.pull() > 0.1;
+    // The stick that has brought him here does not drive off with him at once.
+    sat.wait = g.pull() > 0.1 ? WAIT : 0;
     sat.from = { x: c.x, z: c.z, l: 0 };
     s.riding = s.cycle.pick = "grom";
     if (!s.zone) s.grom.from ||= [c.x, c.z, around(c.rot), homed(s)];
@@ -320,7 +320,7 @@ export function createCars(g) {
   // The page was loaded again while he sat in it, or he has come home in it: no door, no key, he sits there.
   function board(c) {
     wakeUp(c);
-    sat = { c, way: "sit", t: 0, from: { x: c.x, z: c.z, l: 0 }, still: true, hits: 0, since: 0, dir: c.rot, deep: 1, wait: true, pull: null, body: { x: c.x, z: c.z, rot: c.rot, v: 0, w: 0, gear: 1, turn: 0 } };
+    sat = { c, way: "sit", t: 0, from: { x: c.x, z: c.z, l: 0 }, still: true, hits: 0, since: 0, dir: c.rot, deep: 1, wait: WAIT, pull: null, body: { x: c.x, z: c.z, rot: c.rot, v: 0, w: 0, gear: 1, turn: 0 } };
     s.riding = s.cycle.pick = "grom";
     if (!s.zone) s.grom.from ||= [c.x, c.z, around(c.rot), homed(s)];
     c.lit = true;
@@ -346,7 +346,7 @@ export function createCars(g) {
   const solid = (c) => { const w = g.world, skip = c.thing || c.solid || c, far = w.edge + 1.25; return (x, z) => w.blocked(x, z, 0.04, skip, 0) || max(abs(x), abs(z)) > far || w.inHouse(x, z, 0); };
   function drive(dt) {
     const { c, body: b } = sat, f = s.zone ? AFIELD : FEEL.grom, block = solid(c), bad = (q) => touches(c, q.x, q.z, q.rot, block);
-    if (sat.wait && g.pull() < 0.1) sat.wait = false;
+    sat.wait = g.pull() < 0.1 ? 0 : max(0, sat.wait - dt);
     const dir = sat.pull && !sat.wait && !sat.halt ? { ...sat.pull, k: min(1, g.pull()) } : null, v0 = b.v, got = ride(b, dir, dt, f, bad);
     if (got.far > 0) {
       c.moved = true;
@@ -355,7 +355,9 @@ export function createCars(g) {
       place(c, b.x, b.z, b.rot, dt);
       // It has left its room: the light goes out behind it.
       if (!s.zone && homed(s) && hypot(b.x - sat.from.x, b.z - sat.from.z) > 0.3) { hallOf(s).car = 0; light(c); }
-      if ((sat.path = (sat.path || 0) - dt) < 0) { sat.path = 0.5; g.world.parked(sat.from, c); Object.assign(sat.from, { x: c.x, z: c.z }); keep(c); }
+      if ((sat.path = (sat.path || 0) - dt) < 0) { sat.path = 0.5; g.world.parked(sat.from, c); Object.assign(sat.from, { x: c.x, z: c.z }); }
+      // Written down at every moment: the page may go away at any time.
+      keep(c);
     }
     if (got.hit > 0.35 && abs(v0) > 1.6) { g.play(abs(v0) > 4 ? "smash" : "dent", min(1, abs(v0) / 6)); g.shake(min(0.3, abs(v0) * 0.05)); c.shake = 0.3; if (abs(v0) > 4.5) scratch(c, 2); }
     if (sat.halt && abs(b.v) < 0.4) { sat.halt = false; return out(); }
@@ -578,7 +580,7 @@ export function createCars(g) {
     place(c, ...s.spots.truck);
     if (b) Object.assign(b, { x: c.x, z: c.z, rot: c.rot, v: 0, w: 0, turn: 0, gear: 1 });
     sat.from = { x: c.x, z: c.z, l: 0 };
-    sat.wait = true;
+    sat.wait = WAIT;
     s.grom.from = [c.x, c.z, around(c.rot), way];
     c.v = 0;
     c.moved = true;
@@ -738,6 +740,8 @@ export function createCars(g) {
       const open = c.lifting > 0 || g.busy(c) || (f ? f.seen && !!f.kind.lid : c.known && hypot(c.x - s.x, c.z - s.z) < 5.5) ? 1 : 0;
       if (abs(open - c.lid) > 0.001) { c.lid = clamp(c.lid + sign(open - c.lid) * dt * 2.3, 0, 1); if (!c.lid && !open) g.play("shut", 0.5); swing(c); if (f && c.lid >= 1) swing(c); }
       if (c.kind === "grom") load(c);
+      // One that has broken down goes on steaming until it is mended.
+      if (c.kind === "grom" && c.is.alive && !mine && dead(s) && !fitting.on && (c.steam = (c.steam || 0) - dt) < 0 && hypot(c.x - s.x, c.z - s.z) < 16) { c.steam = 0.7; const q = spot(c, (Math.random() - 0.5) * 0.7, c.m.hd - 0.75); g.puff(q.x, 0.95, q.z, 0xe8ecea, 1.1, 1.5); }
       // Whoever has got out leaves the door as he found it.
       if (!mine && abs(c.door - c.half) > 0.002) { if ((c.shutting = (c.shutting || 0) - dt) < 0) { c.door += clamp(c.half - c.door, -dt * 2.6, dt * 2.6); if (abs(c.door - c.half) <= 0.003) { c.door = c.half; if (!c.half) g.play("shut", 0.7); } } swing(c); } else if (mine) swing(c);
       if (u.rims.length && c.turned !== c.spin) { c.turned = c.spin; for (const r of u.rims) r.rotation.x = (r.userData.from ??= r.rotation.x) + c.spin; }
