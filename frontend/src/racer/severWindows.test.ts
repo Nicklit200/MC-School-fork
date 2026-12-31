@@ -243,10 +243,10 @@ describe('Sever storehouse window', () => {
     expect([state(), op('more').className]).toEqual([['30 / 30', 'full', '100%', 'Склад полон.'], 'gold wide'])
     twice('bag:1')
     expect([s.bag[1], text('.stock .note')]).toEqual([{ k: 'nails', n: 2 }, 'Склад полон. Улучшите склад, и места станет больше.'])
-    // The button leads to a shelf he could build.
+    // The button leads to the store in the window of the base.
     op('more').click()
-    expect([g.panel.mode, text('.blue h2')]).toEqual(['craft', 'Малая полка'])
-    expect(text('.blue .have')).toBe('Склад полон, 30 / 30')
+    expect([g.panel.mode, g.base.on, g.base.id]).toEqual([null, true, 'store'])
+    g.base.close()
     // The backpack says it in one line, at home only.
     g.panel.open('bag')
     expect([text('.mine .shelves'), $('.mine .shelves').className]).toEqual(['Склад полон, 30 / 30', 'shelves full'])
@@ -682,7 +682,7 @@ describe('Sever words about the storehouse', () => {
   it('has a label at the shelves that says how full they are', () => {
     const at = (list: any[]) => { const o = near('chest'); s.chest = list; Object.assign(s, { x: o.x, z: o.z + 1 }); g.face(Math.PI); g.update(0.3); return g.nearest()?.t === 'chest' ? $('#tip').textContent : 'not near' }
     const full = (n: number) => Array.from({ length: 15 }, (_, i) => (i < n ? g.make('stone', 20) : null))
-    expect([at(full(4)), at(full(13)), at(full(15))]).toEqual(['Склад: занято 4 из 15', 'Склад: осталось 2 места', 'Склад полон: поставьте ещё полку'])
+    expect([at(full(4)), at(full(13)), at(full(15))]).toEqual(['Склад: занято 4 из 15', 'Склад: осталось 2 места', 'Склад полон: улучшите склад'])
   })
 
   it('speaks of no boxes at home, no waiting and nothing to be fetched in the help', () => {

@@ -173,7 +173,7 @@ export function createCars(g) {
     const { hw, hd, door } = best.m, [u, v] = seen(best, s), burnt = best.is.burnt, f = best.find;
     const q = what === "boot" && (burnt || v < -hd + 0.3) ? spot(best, 0, burnt ? hd : -hd) : what === "seat" ? spot(best, hw, door) : spot(best, clamp(u, -hw, hw), clamp(v, -hd, hd));
     const h = (best.hand ??= { t: "car", r: 0.3, size: 1, car: best });
-    Object.assign(h, q, { r: what === "fix" ? 0.6 : 0.3, l: best.l, what, lock: what === "boot" ? f?.lock || null : null, name: f?.name, kind: f?.kind, seen: f?.seen });
+    Object.assign(h, q, { r: 0.3, l: best.l, what, lock: what === "boot" ? f?.lock || null : null, name: f?.name, kind: f?.kind, seen: f?.seen });
     h.label = what === "boot" ? (f ? (burnt ? (f.seen ? "Взять вещи" : "Сгоревшая машина") : pickup(best) ? "Осмотреть кузов" : f.seen ? "Багажник: взять вещи" : "Открыть багажник") : best.is.alive ? "Багажник: занято " + s[best.thing.store].filter(Boolean).length + " из " + s[best.thing.store].length : best.lid > 0.5 ? "Багажник" : "Открыть багажник") : what === "seat" ? (best.is.locked ? "Дверь заперта" : best.kind === "tractor" ? "Залезть на трактор" : best.kind === "grom" ? "Сесть в «Гром»" : "Сесть в машину") : what === "fix" ? chore(s).text : best.kind === "grom" ? "Толкать «Гром»: держите и ведите" : "Толкать: держите и ведите";
     // Two things in one place: what a tap does, and in small letters under it what holding does.
     h.sub = what === "boot" && both(best) ? "держать: толкать" : "";

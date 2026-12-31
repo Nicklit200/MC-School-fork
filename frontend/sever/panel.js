@@ -8,7 +8,7 @@ import { cuts, might, powered } from "./power.js";
 import * as pit from "./campfire.js";
 import { arrange, barnOf, many, most, room, stow, unload, used, where, wider } from "./stock.js";
 import { form, guest, heard, jobOf, lines, lives, met, nameOf, open as led } from "./people.js";
-import { IDS, PARTS as PLACES, later, levelOf as levelOfPart, partOf } from "./estate.js";
+import { IDS, PARTS as PLACES, can as canBuild, later, levelOf as levelOfPart, partOf } from "./estate.js";
 import { isWild, spotOf as pointOf } from "./atlas.js";
 import { createPack, route } from "./pack.js";
 import { PARTS, afar, rides as mounted } from "./cycle.js";
@@ -103,7 +103,7 @@ export function createPanel(g) {
     const hint = mark === "full" ? "<b>Склад полон.</b> Новое останется в рюкзаке. " + wider(s) + ", и места станет больше." : mark ? "<b>Осталось " + num(free, "место", "места", "мест") + ".</b> " + wider(s) + "." : "Всё, что вы приносите домой, само ложится сюда. Станции берут материалы прямо отсюда.";
     return '<section class="store deep stock" data-drop="store"><div class="rack"><header>' + art(built(s, "barn") ? "barn" : "box") + "<h2>Склад</h2>" + (sift === "all" ? "" : "<small>" + KINDS[sift][0] + "</small>") + '<span class="' + mark + '">' + n + " / " + all + '</span></header><i class="line fill ' + mark + '"><i style="width:' + Math.min(100, (100 * n) / all) + '%"></i></i><div class="bin">' + bin + "</div>" +
       '<p class="note">' + (word || (o ? brief(o) : hint)) + "</p><footer>" +
-      (o && !mine ? btn("fetch", "Взять", "gold wide") + (usable(it) ? btn("use", verb(it), "teal wide") : "") + btn("trash", trash ? "Точно?" : glyph("trash"), "square" + (trash ? " red" : "")) : (o ? btn("fetch", "На склад", "gold wide") : barnOf(s)?.grade ? "" : btn("more", glyph("plus") + "Улучшить склад", canRaise(s, barnOf(s)) ? "gold wide" : "wide")) + (spare() ? btn("unload", "Сложить всё", "teal wide") : "")) + "</footer></div>" +
+      (o && !mine ? btn("fetch", "Взять", "gold wide") + (usable(it) ? btn("use", verb(it), "teal wide") : "") + btn("trash", trash ? "Точно?" : glyph("trash"), "square" + (trash ? " red" : "")) : (o ? btn("fetch", "На склад", "gold wide") : barnOf(s)?.grade ? "" : btn("more", glyph("plus") + "Улучшить склад", mark === "full" || canBuild(s, "store") ? "gold wide" : "wide")) + (spare() ? btn("unload", "Сложить всё", "teal wide") : "")) + "</footer></div>" +
       (kinds.length > 2 ? '<nav class="sift">' + kinds.map(([k, [name, icon]]) => '<button data-op="sift:' + k + '" aria-label="' + name + '" aria-pressed="' + (k === sift) + '"' + (k === sift ? ' class="on"' : "") + ">" + glyph(icon) + "</button>").join("") + "</nav>" : "") + "</section>";
   }
   // Is there anything to put away? Weapons and tools stay with him.

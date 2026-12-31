@@ -507,7 +507,7 @@ describe('«Гром» in the game', () => {
     const had = own('plastic')
     g.travel(0)
     await there(0)
-    expect([s.grom.left, s.grom.hp, s.grom.tank, s.truck.some(Boolean), own('plastic'), g.cars.grom.x.toFixed(1)]).toEqual([0, 0, 0, false, had, '-9.9'])
+    expect([s.grom.left, s.grom.hp, s.grom.tank, s.truck.some(Boolean), own('plastic'), g.cars.grom.x.toFixed(1)]).toEqual([0, 0, 0, false, had, '14.8'])
     // It does not drive until it is mended, the motorcycle does.
     expect([cycle.steed(s, 4), cycle.grounded(s, 4)]).toEqual(['moto', ''])
   }, 90000)

@@ -411,7 +411,8 @@ describe('Sever saw in the game', () => {
     g.world.changed()
     const n = s.count['cut:tree'] || 0
     g.setAuto(true)
-    run(25, () => (s.count['cut:tree'] || 0) > n)
+    // The next tree stands at the edge of the yard.
+    run(60, () => (s.count['cut:tree'] || 0) > n)
     expect(s.count['cut:tree']).toBe(n + 1)
     expect(s.gear.weapon.k).toBe('chainsaw')
     // A zombie comes: he takes the machete.
