@@ -132,6 +132,12 @@ describe('Sever hands in the game', () => {
     else if (w.how === 'turn') { const c = at(w.at); q.an = (q.an || 0) + dt * (die() < 0.12 ? -6 : 7); put(q.down ? 'pointermove' : 'pointerdown', [c[0] + Math.cos(q.an) * w.r * (0.7 + die() * 0.6), c[1] + Math.sin(q.an) * w.r * (0.7 + die() * 0.6)]) }
     else if (w.how === 'swipe') { const p = at(w.next); if (!q.down) put('pointerdown', [p[0] + off(14), p[1] + off(14)]); else { const k = Math.min(1, dt * 6); put('pointermove', [q.p[0] + (p[0] - q.p[0]) * k + off(4), q.p[1] + (p[1] - q.p[1]) * k + off(4)]); if (die() < 0.015) up() } }
   }
+  // Every drawing that was ever in the picture, and every one that has been thrown away.
+  let drawn = new Map<any, string>()
+  const gone = new Set<any>(), lent = (m: any) => m.isInstancedMesh || String(m.material?.customProgramCacheKey?.()).startsWith('land')
+  function look() {
+    now()?.scene.traverse((m: any) => { if (!(m.isMesh || m.isPoints || m.isSprite) || !m.geometry || lent(m) || drawn.has(m.geometry)) return; const q = m.geometry; drawn.set(q, [m.name, m.parent?.name, q.type, m.material?.type, q.attributes.position?.count].join(' ')); q.addEventListener('dispose', () => gone.add(q)) })
+  }
   // Plays until it is over or for so long. Returns how long it took.
   function play(id: string, thumb: (dt: number) => void, most = 120, until?: () => boolean) {
     let t = 0, last = now().share, asked = '', still = 0
@@ -142,6 +148,7 @@ describe('Sever hands in the game', () => {
       // Nobody is quicker than that: he looks first, and by then everything has to lie where he can touch it.
       if (how !== asked) { asked = how; still = how ? 0.45 : 0 }
       if (still > 0 && (still -= dt) <= 0) seen(id)
+      if (thumb === good && !(Math.round(t * 30) % 20)) look()
       if (still <= 0) thumb(dt)
       n.step(dt)
       if (n.line && told.at(-1) !== n.line) told.push(n.line)
@@ -167,6 +174,8 @@ describe('Sever hands in the game', () => {
     if (g.panel.mode) g.panel.close(true)
     Object.assign(s, { zone: 0, step: 99, wave: 0 })
     done.length = told.length = 0
+    drawn = new Map()
+    gone.clear()
     seed = 7
     shouts = []
     for (const k of ['error', 'warn'] as const) vi.spyOn(console, k).mockImplementation((...a) => { shouts.push(a.map(String).join(' ').slice(0, 300)) })
@@ -184,6 +193,7 @@ describe('Sever hands in the game', () => {
       expect([now().skipped, document.body.classList.contains('handmade')]).toEqual([[], true])
       const t = play(name, good)
       expect([g.handiwork.on, done, shouts], name).toEqual([false, [1], []])
+      expect([...drawn].filter(([q]) => !gone.has(q)).map(([, v]) => v), name + ' is left behind').toEqual([])
       expect(t, name).toBeGreaterThan(12)
       expect(t, name).toBeLessThan(45)
       for (const w of told) { expect(w.length, w).toBeLessThanOrEqual(48); expect(w).not.toMatch(/[—–]/) }

@@ -210,7 +210,9 @@ export function carve(site, name, label, [x0, y0, z0, x1, y1, z1]) {
     c.castShadow = m.castShadow; c.receiveShadow = m.receiveShadow; c.customDepthMaterial = m.customDepthMaterial; Object.assign(c.userData, m.userData);
     g.add(c);
     // It keeps its own points: nobody else must see that something is missing.
-    m.geometry = subset(m, l.rest);
+    const rest = subset(m, l.rest);
+    m.geometry.dispose();
+    m.geometry = rest;
   }
   const q = new T.Quaternion().setFromAxisAngle(V(0, 1, 0), it.turn), home = mid.clone().applyQuaternion(q).add(it.home), size = box.getSize(V());
   g.position.copy(home); g.quaternion.copy(q); it.g.parent?.add(g);
@@ -223,7 +225,7 @@ export function assemble(g) {
   const list = shards(g).map((q) => ({ ...q, y: q.box.min.y + (q.box.max.y - q.box.min.y) * 0.12 + (abs(q.box.min.x + q.box.max.x) + abs(q.box.min.z + q.box.max.z)) * 0.015 })).sort((a, b) => a.y - b.y), by = new Map();
   if (list.length < 3) return null;
   list.forEach((q, i) => { const l = by.get(q.m) || { tri: [], ends: [] }; by.set(q.m, l); l.tri.push(...q.tri); l.ends.push([i, l.tri.length]); });
-  for (const [m, l] of by) { const geo = new T.BufferGeometry(); for (const [name, at] of Object.entries(m.geometry.attributes)) geo.setAttribute(name, at); geo.setIndex(l.tri); geo.boundingSphere = m.geometry.boundingSphere; geo.boundingBox = m.geometry.boundingBox; m.geometry = geo; }
+  for (const [m, l] of by) { const geo = new T.BufferGeometry(); for (const [name, at] of Object.entries(m.geometry.attributes)) geo.setAttribute(name, at); geo.setIndex(l.tri); geo.boundingSphere = m.geometry.boundingSphere; geo.boundingBox = m.geometry.boundingBox; m.geometry.dispose(); m.geometry = geo; }
   let last = -1;
   return (u) => {
     const n = Math.round(clamp01(u) * list.length);
