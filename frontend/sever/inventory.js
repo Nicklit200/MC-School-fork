@@ -1,5 +1,5 @@
 // Pure state logic without the DOM or WebGL, so unit tests can cover it.
-import { ROADS, left, lockOf, returned, total } from "./roads.js";
+import { ROADS, left, lockOf, returned, total, widened } from "./roads.js";
 import { rearm } from "./rearm.js";
 import { gather } from "./stock.js";
 import { rekindle } from "./campfire.js";
@@ -434,13 +434,14 @@ function lonely(s) {
   if (s.parts) return s;
   const at = (key) => STEPS.findIndex((v) => v.tasks[0].key === key), voice = at("craft:crowbar"), boss = at("kill:boss"), motor = at("own:frame"), fort = at("build:fort"), more = boss - voice, two = fort - motor;
   s.parts = 1;
+  widened(s);
   if (s.step >= motor - more) s.step += more + two;
   else if (s.step > voice || (s.step === voice && WITH.home(s))) s.step += more;
   return s;
 }
 // The sword of titanium has become a hammer: nobody fights the dead with a sword.
 function reforge(s) {
-  const lists = [s.bag, s.chest, s.truck, s.gift, s.closet, ...(s.built || []).flatMap((b) => [b.store, b.ready]), ...Object.values(s.rests || {}), Object.values(s.gear || {})];
+  const lists = [s.bag, s.chest, s.truck, s.gift, s.closet, ...(Array.isArray(s.built) ? s.built : []).flatMap((b) => [b?.store, b?.ready]), ...Object.values(s.rests || {}), Object.values(s.gear || {})];
   for (const l of lists) if (Array.isArray(l)) for (const o of l) if (o?.k === "blade") { o.k = "sledge"; if (o.w > ITEMS.sledge.wear) o.w = ITEMS.sledge.wear; }
   return s;
 }

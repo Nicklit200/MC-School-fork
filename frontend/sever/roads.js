@@ -210,6 +210,14 @@ export function progressOf(s, road) {
   delete p.queue;
   return p;
 }
+// From before the farm, the town and the hospital lay farther out: they opened one after the other in another order then. Whatever
+// was open stays open.
+const THEN = { farm: "quarry", hospital: "farm", town: "hospital" };
+const stood = (s, id) => !!THEN[id] && (isClear(s, ROADS[THEN[id]]) || isClear(s, ROADS[id]) || !!progressOf(s, ROADS[id]).open);
+export function widened(s) {
+  for (const id of Object.keys(THEN)) if (stood(s, id)) progressOf(s, ROADS[id]).open = true;
+  return s;
+}
 // Once, for a game from before the fields were as wide as they are now: the fog has brought them all back, also where the
 // road was free. Places that were open stay open. True if he has been on one of these roads.
 // So many lived on each of them then: whoever had got them all had freed it, though it takes more of them now.
@@ -217,7 +225,7 @@ const ONCE = { bor: 12, farm: 12, quarry: 12, depot: 13, hospital: 15, town: 16 
 export function returned(s) {
   const old = s.roads && typeof s.roads === "object" && !Array.isArray(s.roads) ? s.roads : {}, runs = Object.values(ROADS).filter(isRun);
   for (const { id } of runs) if (old[id] && typeof old[id] === "object" && !(old[id].of > 0)) old[id].of = ONCE[id];
-  const open = runs.filter((r) => !lockOf(s, r.to)).map((r) => r.id), known = runs.some((r) => old[r.id] && (old[r.id].been || old[r.id].dead?.length));
+  const open = runs.filter((r) => !lockOf(s, r.to) || stood(s, r.id)).map((r) => r.id), known = runs.some((r) => old[r.id] && (old[r.id].been || old[r.id].dead?.length));
   s.roads = Object.fromEntries(runs.filter((r) => old[r.id] || open.includes(r.id)).map((r) => [r.id, { ...(old[r.id]?.been ? { been: true } : {}), ...(known && open.includes(r.id) ? { open: true } : {}) }]));
   s.fog = 2;
   return known;

@@ -356,7 +356,7 @@ describe('Sever garage in the game', () => {
     expect(text('.plan .where')).toBe('Мотоколесо: Дубовый лес')
     op('part:battery').click()
     expect(text('.plan .where')).toBe('Аккумулятор: уже на складе')
-    expect([text('.plan .warn'), op('make').disabled]).toEqual(['Нужен механик. Ищите живых людей: кто-то из них это умеет.', true])
+    expect([text('.plan .warn'), op('make').disabled]).toEqual([undefined, true])
     op('recipe:grom').click()
     // The car: what it takes, and where each of it will be found.
     expect([text('.plan h2'), document.querySelectorAll('.plan .tiles button').length, text('.plan .where'), text('.plan .warn')]).toEqual(['«Гром»', 6, 'Широкое колесо: лежит дома', 'Сначала постройте автобокс.'])
