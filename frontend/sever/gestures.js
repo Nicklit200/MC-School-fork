@@ -101,6 +101,8 @@ export function createGestures(h) {
     if (pets.has(q)) return pets.get(q);
     const when = (fn) => (...a) => { if (live) fn(...a); }, top = () => q.box.min.x;
     const c = {
+      // live: it happens now, under his finger. tool: where that is on the paper, [along, down], see progress().
+      get live() { return live; }, tool: null,
       T, S, q, body: q.body, own: (name) => q.own[name], part: (id) => { const p = h.of(id); return { body: p.body, own: (name) => p.own[name] }; }, world,
       grow(g, v) { if (!g) return; g.visible = v > 0.01; g.scale.setScalar(max(0.01, v)); },
       slide(g, a, b, x = 0) { if (!g) return; const at = (g.userData.home ??= g.position.clone()); g.position.set(at.x + x, at.y + a, at.z + b); },
@@ -227,6 +229,7 @@ export function createGestures(h) {
       if (v <= u && v < 1) return;
       u = v;
       live = true;
+      if (path) c.tool = path.at(step.do === "rub" ? turned : u);
       trace(step, q).set(u);
       step.show?.(u, c);
       if (step.do !== "cut") fall(step, q, u);

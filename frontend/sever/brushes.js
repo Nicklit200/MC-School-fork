@@ -3,7 +3,7 @@
 // depth, and minus is towards his eyes. pens() are the same ones for the drawing on the page, see blueprint.js.
 import * as T from "three";
 
-const P = Math.PI, { sin, cos, max, min, hypot, round: whole, ceil } = Math;
+const P = Math.PI, { sin, cos, abs, max, min, hypot, round: whole, ceil } = Math;
 // A die of its own, so that a thing looks the same every time.
 const dice = (seed) => () => { seed = (seed * 16807 + 11) % 2147483647; return seed / 2147483647; };
 // How far every corner has to go inwards: [normal of the corner], long enough that both its sides move by one.
@@ -54,6 +54,21 @@ export const brushes = ({ put, shape, round, wire, area, turned, stones, self })
   lump: (kind, hex, a, b, [w, h, up], { x = 0, turn = 0, seed = 0, worn = 0.3, fade = 0.35 } = {}) => put(kind, stones()[((seed % 4) + 4) % 4].clone().rotateX(seed * 1.7).rotateY(seed * 0.9).scale(up, w, h).rotateX(turn).translate(x, a, b), hex, { worn, fade }),
   // Smooth and round: a berry, an egg, an apple.
   egg: (kind, hex, a, b, [w, h, up], { x = 0, turn = 0, seg = 16 } = {}) => put(kind, new T.SphereGeometry(0.5, seg, ceil(seg * 0.7)).scale(up, w, h).rotateX(turn).translate(x, a, b), hex, { worn: 0, fade: 0.3 }),
+  // A skin over rows of corners [along, down, up]: branches, horns, split stone. The rows follow each other along the thing, the corners
+  // of a row go over it from its far side to his, or all the way round. both: the same again underneath. flat: every face by itself, by
+  // so much lighter or darker than its neighbour. grain: how often the picture lies on a metre, along and across.
+  skin(kind, hex, rows, { x = 0, both = false, flat = 0, grain = kind === "wood" ? [1.3, 5] : [4.5, 4.5], seed = 1, worn = 0.2, fade = 0.25 } = {}) {
+    const R = rows.length - 1, C = rows[0].length - 1, die = dice(seed * 131 + R), c = new T.Color(hex), v = (i, j) => new T.Vector3(-rows[i][j][2], rows[i][j][0], rows[i][j][1]), at = rows.map((r, i) => r.map((_, j) => v(i, j)));
+    const face = (i, j) => (i < 0 || j < 0 || i >= R || j >= C ? new T.Vector3() : at[i + 1][j + 1].clone().sub(at[i][j]).cross(at[i + 1][j].clone().sub(at[i][j + 1]))), go = (list) => list.reduce((a, p, i) => [...a, i ? a[i - 1] + p.distanceTo(list[i - 1]) : 0], []), fold = (u) => { const w = abs(u) % 2; return w > 1 ? 2 - w : w; };
+    const soft = at.map((r, i) => r.map((_, j) => face(i, j).add(face(i - 1, j)).add(face(i, j - 1)).add(face(i - 1, j - 1)).normalize())), far = go(at.map((r) => r[C >> 1])), wide = at.map(go), pos = [], nor = [], uv = [];
+    for (const s of both ? [1, -1] : [1]) for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) {
+      const l = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]], n = face(i, j).normalize();
+      for (const k of s > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { const [a, b] = l[k], p = at[a][b], m = flat ? n : soft[a][b]; pos.push(p.x * s, p.y, p.z); nor.push(m.x * s, m.y, m.z); uv.push(fold(wide[a][b] * grain[1] + seed * 0.31), fold(far[a] * grain[0] + seed * 0.17)); }
+      if (flat) put(kind, shape(pos.splice(0), nor.splice(0)).translate(x, 0, 0), c.clone().multiplyScalar(1 + (die() - 0.5) * 2 * flat).getHex(), { worn, fade });
+    }
+    if (!flat) { const g = shape(pos, nor); g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2)); put(kind, g.translate(x, 0, 0), hex, { worn, fade }); }
+    return self();
+  },
   // Three strands around each other.
   rope(hex, pts, r, { pale = 0.86, twist = 5.2 } = {}) {
     const l = steps(pts.map((p) => [p[0], p[1], p[2] || 0]), r * 1.25), c = new T.Color(hex);
@@ -92,6 +107,8 @@ export const pens = ({ add, ring, round, self }) => ({
   dish: (kind, hex, pts, a, b, { x = 0 } = {}) => add(max(...pts.map(([, h]) => h)) - x, ring(a, b, max(...pts.map(([r]) => r)))),
   lump: (kind, hex, a, b, [w, h, up], { x = 0, turn = 0, seed = 0 } = {}) => add(up / 2 - x, Array.from({ length: 11 }, (_, i) => { const v = (i / 11) * 2 * P, r = 0.44 + 0.07 * sin(i * 2.7 + seed), p = cos(v) * w * r, q = sin(v) * h * r; return [a + p * cos(turn) - q * sin(turn), b + p * sin(turn) + q * cos(turn)]; })),
   egg: (kind, hex, a, b, [w, h, up], { x = 0, turn = 0 } = {}) => add(up / 2 - x, Array.from({ length: 16 }, (_, i) => { const v = (i / 16) * 2 * P, p = (cos(v) * w) / 2, q = (sin(v) * h) / 2; return [a + p * cos(turn) - q * sin(turn), b + p * sin(turn) + q * cos(turn)]; })),
+  // Its two outer sides: of every row the corner that is furthest out to the left and to the right of the way it goes.
+  skin: (kind, hex, rows, { x = 0 } = {}) => { const n = rows.length - 1, mid = rows.map((r) => [0, 1].map((c) => r.reduce((a, p) => a + p[c], 0) / r.length)), side = (s) => rows.map((r, i) => { const a = mid[max(0, i - 1)], b = mid[min(n, i + 1)], far = (p) => s * ((p[1] - mid[i][1]) * (b[0] - a[0]) - (p[0] - mid[i][0]) * (b[1] - a[1])); return r.reduce((q, p) => (far(p) > far(q) ? p : q)).slice(0, 2); }); return add(max(...rows.flat().map((p) => p[2])) - x, [...side(1), ...side(-1).reverse()]); },
   rope: (hex, pts, r) => add(r - (pts[0][2] || 0), pts.map(([a, b]) => [a, b]), { open: true, fat: true }),
   blade: (hex, pts, thick, edge, { x = 0 } = {}) => { add(thick / 2 - x, round(pts)); return add(thick / 2 - x + 0.0005, edge, { thin: true, open: true }); },
   tuft: (hex, a, b, n, long, { x = 0, turn = 0, wide = 0.5 } = {}) => { for (let i = 0; i < min(n, 7); i++) { const w = turn + (i / 6 - 0.5) * wide; add(0.01 - x, [[a, b], [a + cos(w) * long, b + sin(w) * long]], { open: true }); } return self(); },
