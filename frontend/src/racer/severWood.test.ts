@@ -128,7 +128,7 @@ describe('Sever trees', () => {
   }, 30000)
 
   it('leave room to walk and to see', () => {
-    expect([0, 1, 2, 3, 4, 5, 6].map((zone) => trees(zone).all)).toEqual([12, 30, 5, 4, 10, 13, 10])
+    expect([0, 1, 2, 3, 4, 5, 6].map((zone) => trees(zone).all)).toEqual([18, 30, 5, 4, 10, 13, 10])
   })
 
   it('can all be cut, give their own wood and become their own board', () => {

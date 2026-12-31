@@ -32,6 +32,8 @@ vi.mock('three', async (load) => {
   }
   return { ...real, WebGLRenderer, TextureLoader }
 })
+// The house is drawn with pictures from a file, and nobody loads them here.
+vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 
 const NEW = 'mindcrafti.sever.v3', LAST = 'mindcrafti.sever.v2', BEFORE = 'mindcrafti.sever.before', read = (k: string) => JSON.parse(localStorage.getItem(k) || 'null')
 // The page is opened, and what it has in its hands after that.

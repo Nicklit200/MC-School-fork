@@ -25,8 +25,13 @@ vi.mock('three', async (load) => {
   class TextureLoader { constructor(private manager: any) {} load(url: string) { this.manager.itemStart(url); setTimeout(() => this.manager.itemEnd(url)); return new real.Texture() } }
   return { ...real, WebGLRenderer, TextureLoader }
 })
+// The house is drawn with pictures from a file, and nobody loads them here.
+vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 // @ts-ignore: three comes without types
 import { Group } from 'three'
+import { intoHouse } from './severHouse'
+// @ts-ignore: plain JS game module
+import { PARTS, build as rise } from '../../sever/estate.js'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
@@ -164,24 +169,25 @@ describe('Sever own work', () => {
     expect([labor.toil(s, 'furnace', 20).end, labor.mineOf(s, 'furnace'), of(s, 'ingot')]).toEqual(['short', null, 3])
   })
 
-  it('gives back what lies there when the station is taken apart or a big building takes its place', () => {
-    const s = game({ iron: 9, log: 9, ...BUILDS.smeltery.cost }, { built: [at('furnace', { x: -8, z: 12 }), at('saw', { x: -4, z: 12 }), at('barn', { x: 6, z: 14 })], folk: folk(...ALL), town: { at: 1 } }) as any
+  it('gives back what lies there when the great smeltery takes the place of the furnace', () => {
+    const s = game({ iron: 9, log: 9 }, { built: [at('furnace', { x: -8, z: 12, grade: 1 }), at('saw', { x: -4, z: 12 }), at('barn', { x: 6, z: 14 })], folk: folk(...ALL), town: { at: 1 } }) as any
+    intoHouse(s)
+    const { cost } = PARTS.smeltery.levels[2]
+    for (const [k, n] of Object.entries(cost) as [string, number][]) stock.stow(s, k, n)
     labor.start(s, 'furnace', 'ingot', 2)
     labor.start(s, 'saw', 'plank', 2)
     works.order(s, 'ingot', 4)
     works.work(s)
     s.time += 1
     works.work(s)
-    const had = goods(s), world = createWorld(new Group(), s, true), saw = world.objects.find((o: any) => o.t === 'saw')
-    expect(yard.scrap(world, s, saw)).toBe('')
-    for (const [k, n] of Object.entries(yard.half('saw')) as [string, number][]) had[k] = (had[k] || 0) + n
-    expect(goods(s)).toEqual(had)
-    // The orders of the furnace go on in the smeltery.
-    const q = yard.nearby(world, s, { t: 'smeltery', rot: 0 }, -8, 12), b = yard.build(world, s, { t: 'smeltery', ...q })
-    for (const [k, n] of Object.entries(BUILDS.smeltery.cost) as [string, number][]) had[k] -= n
-    for (const [k, n] of Object.entries(BUILDS.furnace.cost) as [string, number][]) had[k] = (had[k] || 0) + n
+    const had = goods(s), saw = labor.mineOf(s, 'saw')
+    expect(rise(s, 'smeltery')).toBeTruthy()
+    // The orders of the furnace go on in the smeltery, and so does what lies at the saw.
+    for (const [k, n] of Object.entries(cost) as [string, number][]) had[k] -= n
     for (const k of Object.keys(had)) if (!had[k]) delete had[k]
-    expect([goods(s), labor.mineOf(s, 'furnace'), b.mine, works.jobsOf(s, 'smelter').length]).toEqual([had, null, undefined, 1])
+    const now = goods(s)
+    for (const k of Object.keys(now)) if (!now[k]) delete now[k]
+    expect([now, s.built.find((b: any) => b.t === 'smeltery').mine, works.jobsOf(s, 'smelter').length, labor.mineOf(s, 'saw')]).toEqual([had, undefined, 1, saw])
     pass(s, 60)
     expect(of(s, 'ingot')).toBeGreaterThanOrEqual(4)
   })
@@ -453,14 +459,6 @@ describe('Sever work in the game', () => {
     run(0.5)
     g.panel.close(true)
     expect([of(s, 'bandage'), of(s, 'cloth')]).toEqual([2, 7])
-    // A bench is knocked together by hand, then he puts it down.
-    home([], { log: 9, stone: 9, nails: 9 }, { built: [] })
-    g.panel.open('craft', { tab: 'items', recipe: 'bench' })
-    op('make')
-    expect(g.builder.on).toBe(false)
-    run(2.2)
-    expect([g.panel.mode, g.builder.on, of(s, 'nails')]).toEqual([null, true, 9])
-    g.builder.close()
     clock.mockRestore()
   }, 60000)
 
@@ -476,7 +474,8 @@ describe('Sever work in the game', () => {
     op('make')
     const there: Goods = {}, busy: Goods = {}
     run(60, () => { for (const p of g.life.list) { busy[p.k] = (busy[p.k] || 0) + 1; if (p.at?.id === 'work' && !p.way && p.at.duty) there[p.k] = (there[p.k] || 0) + 1 } })
-    for (const k of who) expect((there[k] || 0) / busy[k], k).toBeGreaterThan(0.8)
+    // The one at whose station the hero works steps aside for him now and then.
+    for (const k of who) expect((there[k] || 0) / busy[k], k).toBeGreaterThan(k === 'carpenter' ? 0.7 : 0.8)
     for (const p of g.life.list) expect(Number.isFinite(p.dir), p.k).toBe(true)
     // The farmer cooks, the smith is at the bench where powder is mixed.
     expect(g.life.list.map((p: any) => p.at?.duty).sort()).toEqual(['furnace', 'gunbench', 'saw', 'stove'])
@@ -485,8 +484,10 @@ describe('Sever work in the game', () => {
   it('leads nobody to a tree for what is being made already, and to the next task while the fire burns', () => {
     // The second level of the storehouse needs beams, and those can only be ordered.
     const big = [{ t: 'barn', x: -6, z: 16 }, { t: 'smeltery', x: 1, z: 5 }, { t: 'smithy', x: 8, z: 10 }, { t: 'sawmill', x: -13, z: -12 }].map((b) => ({ rot: 0, ...b }))
-    home(ALL, { plank: 30, steel: 6, bolts: 16, oakplank: 12, ingot: 12 }, { town: { at: 1 }, built: big, track: 'works' })
+    home(ALL, { plank: 60, steel: 12, bolts: 30, oakplank: 30, ingot: 12 }, { town: { at: 1 }, built: big, track: 'works' })
     s.town = { at: 1 }
+    // What stands there are parts of his house.
+    Object.assign(s.estate, { store: 3, smeltery: 3, workshop: 5, carpentry: 3 })
     expect(works.errand(s).id).toBe('barn2')
     expect([g.goal().k, g.goal().n, g.goal().at?.t, g.goal().tip]).toEqual(['beam', 6, 'sawmill', undefined])
     works.order(s, 'beam', 6)

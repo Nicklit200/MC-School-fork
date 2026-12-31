@@ -5,9 +5,10 @@ import * as T from "three";
 import { Kit, ball, box, cone, cyl, stones } from "./models.js";
 import { apart, rand } from "./dice.js";
 import { bar, sheet, shine, tyre } from "./garage.js";
-import { DESK, HALF, HOLE } from "./carbay.js";
 
-const P = Math.PI, [W, D] = HALF, any = (a) => a[Math.floor(rand() * a.length)];
+// Only a picture for the windows: at home the car stands in the garage of the house, see wings.js.
+const DESK = { x: -1.55, z: -2.7, hw: 0.9, hd: 0.34 }, HOLE = [0.12, 0.2, 0.5, 1.75];
+const P = Math.PI, W = 2.7, D = 3.2, any = (a) => a[Math.floor(rand() * a.length)];
 const IRON = 0x47525a, DARK = 0x2b3338, SUN = 0xe9b83a, TILES = [0x7d8386, 0x737a7e, 0x868c8e, 0x787e82], STEEL = 0xc3ccd0;
 const rod8 = new T.CylinderGeometry(0.5, 0.5, 1, 8), bead = new T.SphereGeometry(0.5, 6, 4);
 

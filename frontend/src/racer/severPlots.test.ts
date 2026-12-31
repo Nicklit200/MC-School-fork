@@ -3,12 +3,11 @@ import { resolve } from 'node:path'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 // @ts-ignore: three comes without types
 import { Group } from 'three'
+import { intoHouse } from './severHouse'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
 import * as field from '../../sever/field.js'
-// @ts-ignore: plain JS game module
-import * as yard from '../../sever/yard.js'
 // @ts-ignore: plain JS game module
 import { createWorld } from '../../sever/world.js'
 // @ts-ignore: plain JS game module
@@ -54,18 +53,23 @@ describe('Sever beds in the game', () => {
   const run = (sec: number, each?: () => void, calm = true) => { for (let t = 0; t < sec; t += DT) { if (calm) g.foes.splice(0).forEach((f: any) => f.g.removeFromParent()); Object.assign(s, { food: 90, water: 90, hp: 100 }); g.update(DT); if (!g.panel.mode) g.animate(DT); each?.() } }
   const op = (name: string) => { const b = $('[data-op="' + name + '"]') as HTMLButtonElement; expect(b, name).toBeTruthy(); b.click() }
   const has = (k: string) => inv.sumOf(s.chest, k), things = (t: string) => g.world.objects.filter((v: any) => v.t === t)
-  const home = (built: any[], food: Record<string, number> = {}, folk: object = {}, at = [1.5, 12.5]) => {
+  const home = (built: any[], food: Record<string, number> = {}, folk: object = {}, at: [number, number] | [number, number, string] = [1.5, 9.5]) => {
     if (g.panel.mode) g.panel.close(true)
     Object.assign(s, { zone: 0, wave: 0, raid: null, folk, built: built.map((b) => ({ at: s.time, ...b })), follow: null, chest: Array(60).fill(null), buff: null, bag: s.bag.map(() => null) })
     for (const [k, n] of Object.entries(food)) for (let r = n; r > 0; r -= ITEMS[k].max) s.chest[s.chest.findIndex((o: any) => !o)] = { k, n: Math.min(ITEMS[k].max, r) }
     s.built.push(...[[-15, 15], [-13, 15], [-11, 15]].map(([x, z]) => ({ t: 'wardrobe', x, z, rot: 0 })))
     delete s.village
+    // Beds and hens belong to the back yard of the great house, everybody has a room there.
+    intoHouse(s)
     g.load()
-    Object.assign(s, { x: at[0], z: at[1] })
+    // Where he stands: in the court, or so far from the first thing of a kind.
+    const from = at[2] ? things(at[2])[0] : { x: 0, z: 0 }
+    Object.assign(s, { x: from.x + at[0], z: from.z + at[1] })
     g.unstick(s)
     g.changed(true)
     run(0.3)
   }
+  const lots = () => s.built.filter((b: any) => b.t === 'field')
   const HER = { farmer: { x: -9, z: 12, t: -9999, rot: 0 } }
 
   beforeAll(async () => {
@@ -86,26 +90,28 @@ describe('Sever beds in the game', () => {
   it('ask what shall grow there as soon as they are built, and are sown with one tap', () => {
     home([], { plank: 20, stone: 20, potato: 3, corn: 5 })
     g.place('field')
-    expect(g.placing).toBe(true)
-    g.builder.put()
-    run(0.6)
-    expect([s.built.at(-1).t, g.panel.mode, document.querySelectorAll('.crops article').length]).toEqual(['field', 'field', 4])
+    expect([g.placing, g.base.on, g.base.id]).toEqual([true, true, 'farm'])
+    ;(document.querySelector('#base [data-op="build"]') as HTMLButtonElement).click()
+    run(12, () => {}, true)
+    expect([g.growth.on, g.base.on, lots().length]).toEqual([false, false, 2])
+    if (!g.panel.mode) g.plots.open(lots()[0])
+    expect([g.panel.mode, document.querySelectorAll('.crops article').length]).toEqual(['field', 4])
     expect(text('.plots header span')).toBe('Пустая. Что посеять?')
     // There is no cabbage: then it says where it grows.
     expect([($('[data-op="plot:sow:cabbage"]') as HTMLButtonElement).disabled, text('.crops .short p')]).toEqual([true, '+8 еды4 шт.Огород на Тихой ферме'])
     op('plot:sow:potato')
-    // It was the only one, so the window goes.
-    expect([g.panel.mode, s.built.at(-1).crop, has('potato'), has('plank'), has('stone')]).toEqual([null, 'potato', 2, 16, 16])
+    // The other one is still bare, so the window stays for it.
+    if (g.panel.mode) g.panel.close(true)
+    expect([lots()[0].crop, has('potato'), has('plank'), has('stone')]).toEqual(['potato', 2, 12, 12])
     const o = things('field')[0]
     expect(o.fill).toEqual({ crop: 'potato', step: 0, flat: '' })
     // Nobody is stopped by it, and everybody walks over it.
     expect(g.world.blocked(o.x, o.z, 0.3)).toBe(false)
-    expect(yard.hindrance(g.world, s, { t: 'smallbox', x: o.x, z: o.z, rot: 0 })).toBe('Мешает: грядка')
   })
 
   it('show every step, and in the end he takes half of it with his hand', () => {
     const b = bed(4.5, 12.5, { crop: 'cabbage' })
-    home([b], { cabbage: 1 }, {}, [4.5, 14.1])
+    home([b], { cabbage: 1 }, {}, [0, 1.6, 'field'])
     const o = things('field')[0], seen: number[] = []
     for (let i = 0; i < 26; i++) { s.time += RIPE / 25 - 2.1; run(2.1); if (seen.at(-1) !== o.fill.step) seen.push(o.fill.step) }
     expect(seen).toEqual([0, 1, 2, 3])
@@ -130,7 +136,7 @@ describe('Sever beds in the game', () => {
   })
 
   it('with her: she comes, brings it in before his eyes, and carries it to the shelves in a basket', () => {
-    home([bed(4.5, 12.5, { crop: 'corn', grown: 0.985 }), { t: 'smallbox', x: 7.5, z: 15, rot: 0 }], { corn: 1 }, HER, [-2, 16])
+    home([bed(4.5, 12.5, { crop: 'corn', grown: 0.985 }), { t: 'smallbox', x: 7.5, z: 15, rot: 0 }], { corn: 1 }, HER, [2, 9])
     const o = things('field')[0], p = g.life.list[0], did = new Set<string>()
     let taken = 0
     run(75, () => { if (p.lit) did.add(p.at.hands); if (p.carry) did.add(p.carry); if (!taken && has('corn') > 6) taken = s.time })
@@ -145,15 +151,15 @@ describe('Sever beds in the game', () => {
     home([bed(4.5, 12.5, { crop: 'cabbage', grown: 0.2 }), bed(1, 12.5, { crop: 'potato', grown: 0.02 }), { t: 'coop', x: -4, z: 15, rot: 0, feed: 2, egg: 0, eggs: 0 }], { corn: 9 }, HER, [12, 6])
     const p = g.life.list[0], did = new Set<string>(), said = new Set<string>()
     const all = ['hoe', 'weed', 'draw', 'yoke', 'water', 'sow', 'feed']
-    for (let i = 0; i < 24 && !all.every((k) => did.has(k)); i++) { s.built[0].grown = 0.2; s.built[1].grown = 0.02; run(30, () => { if (p.lit) did.add(p.at.hands); if (p.carry) did.add(p.carry); if (p.at?.tells) said.add(p.at.tells) }) }
-    expect([...did]).toEqual(expect.arrayContaining(all))
+    for (let i = 0; i < 24 && !all.every((k) => did.has(k)); i++) { lots()[0].grown = 0.2; lots()[1].grown = 0.02; run(30, () => { if (p.lit) did.add(p.at.hands); if (p.carry) did.add(p.carry); if (p.at?.tells) said.add(p.at.tells) }) }
+    expect(all.filter((k) => !did.has(k)), [...did].join()).toEqual([])
     expect([...said]).toEqual(expect.arrayContaining(['Рыхлит грядку', 'Поливает грядку', 'Кормит кур']))
     for (const t of said) expect(t).not.toMatch(/[–—]|undefined/)
   }, 90000)
 
   it('with her nothing that grows is lost: another crop is sown when this one is in', () => {
     home([bed(4.5, 12.5, { crop: 'corn', grown: 0.5 }), bed(1, 12.5)], { potato: 1 }, HER, [12, 6])
-    const b = s.built[0]
+    const b = lots()[0]
     g.plots.open(b)
     expect(text('[data-op="plot:sow:potato"]')).toBe('Следующей')
     op('plot:sow:potato')
@@ -165,8 +171,9 @@ describe('Sever beds in the game', () => {
     expect(text('.plots header span')).toBe('Пустая. Что посеять?')
     expect($('#overlay').textContent).not.toMatch(/[–—]|undefined|NaN/)
     op('plot:more')
-    expect([g.panel.mode, text('.plan h2')]).toEqual(['craft', 'Грядка'])
-    g.panel.close()
+    expect([g.panel.mode, g.base.on, g.base.id]).toEqual([null, true, 'farm'])
+    g.base.close()
+    run(1)
   })
 
   it('grow while he is out, and the card at home says what came in; without her it waits for his hand', async () => {
@@ -181,20 +188,22 @@ describe('Sever beds in the game', () => {
     s.village.t = s.time
     expect(await out()).toMatch(/^Урожай816 картошка, 8, кукуруза, 16 \| Посёлоксъели \d+ еды, осталось \d+/)
     // The seed for the next one she had kept back before. Of the corn they have eaten already.
-    expect([has('potato'), has('corn') > 0, ...s.built.slice(0, 2).map((b: any) => b.crop)]).toEqual([8, true, 'potato', 'corn'])
+    expect([has('potato'), has('corn') > 0, ...lots().map((b: any) => b.crop)]).toEqual([8, true, 'potato', 'corn'])
     home(beds(), {}, {}, [12, 6])
     expect(await out()).not.toContain('Урожай')
-    expect([has('potato'), has('corn'), ...s.built.slice(0, 2).map((b: any) => field.ripe(b))]).toEqual([0, 0, true, true])
+    expect([has('potato'), has('corn'), ...lots().map((b: any) => field.ripe(b))]).toEqual([0, 0, true, true])
     delete s.count['part:farmer']
   }, 60000)
 
   it('are trampled by the infected that come over them, and the hens run for their lives', () => {
-    home([bed(4.5, 12.5, { crop: 'corn', grown: 0.7 }), { t: 'coop', x: 9, z: 12.5, rot: 0, feed: 2, egg: 0, eggs: 2 }], { corn: 3 }, {}, [4.5, 9.8])
+    home([bed(4.5, 12.5, { crop: 'corn', grown: 0.7 }), { t: 'coop', x: 9, z: 12.5, rot: 0, feed: 2, egg: 0, eggs: 2 }], { corn: 3 }, {}, [0, -2.7, 'field'])
     const o = things('field')[0], c = things('coop')[0]
     run(1)
     expect(c.hens).toHaveLength(5)
     const calm = c.hens.map((h: any) => h.fast)
-    for (let i = 0; i < 3; i++) g.spawn('walker', 4 + i * 0.5, 14.2, { alert: true })
+    for (let i = 0; i < 3; i++) g.spawn('walker', o.x - 0.5 + i * 0.5, o.z + 1.7, { alert: true })
+    // And one of them comes to the hens.
+    g.spawn('walker', c.x, c.z + 2.6, { alert: true })
     run(4.5, undefined, false)
     expect([o.built.crop, o.built.was, o.fill.flat]).toEqual(['', 'corn', 'corn'])
     expect([calm.some(Boolean), c.fear > 0]).toEqual([false, true])
@@ -206,7 +215,7 @@ describe('Sever beds in the game', () => {
   })
 
   it('lay eggs for him to collect, and the shelves get them', () => {
-    home([{ t: 'coop', x: 4.5, z: 12.5, rot: 0, feed: 2, egg: 0, eggs: 3 }], {}, {}, [4.5, 14.4])
+    home([{ t: 'coop', x: 4.5, z: 12.5, rot: 0, feed: 2, egg: 0, eggs: 3 }], {}, {}, [0, 1.9, 'coop'])
     const c = things('coop')[0]
     run(0.4)
     expect([g.nearest(), text('#tip'), c.eggs.filter((m: any) => m.visible).length]).toEqual([c, 'Курятник: собрать яйца, 3', 3])
@@ -229,29 +238,6 @@ describe('Sever beds in the game', () => {
     g.panel.close()
   })
 
-  it('find room in full yards, all four of them and the hens', () => {
-    const luck = (n: number) => { let a = n; return () => { a = (a * 16807) % 2147483647; return a / 2147483647 } }
-    let slow = 0
-    for (let n = 1; n <= 2; n++) {
-      const dice = luck(n * 7919), Q = Math.PI / 2
-      home([], { log: 0 })
-      for (const k of ['gunsmith', 'carpenter', 'smelter', 'mechanic', 'farmer']) { const at = yard.nearby(g.world, s, { t: 'camp', rot: 0, folk: k }, dice() * 30 - 15, dice() * 30 - 15, 16); s.folk[k] = { x: at.x, z: at.z, rot: at.rot || 0, t: -9999 }; g.load() }
-      for (const t of ['mine', 'garage']) { s.built.push({ t, ...yard.nearby(g.world, s, { t, rot: 0 }, dice() * 30 - 15, dice() * 30 - 15, 20) }); g.load() }
-      s.chest = Array.from({ length: 200 }, (_, i) => ({ k: ['log', 'stone', 'plank', 'nails', 'iron', 'ingot', 'bolts', 'oakplank', 'cloth', 'corn', 'copperbar', 'tape', 'chip', 'steel', 'wheel', 'chain', 'mapleplank'][i % 17], n: 20 }))
-      const put = ['bench', 'saw', 'furnace', 'gunbench', 'siren', 'pot', 'radio', ...Array.from({ length: 16 }, () => ['wall', 'wall', 'loop', 'gate', 'smallbox', 'box', 'wardrobe'][Math.floor(dice() * 7)])]
-      for (const t of put) for (let i = 0; i < 9; i++) if (yard.build(g.world, s, { t, rot: 0, ...yard.snap(g.world, s, { t, rot: Math.floor(dice() * 4) * Q }, dice() * 34 - 17, dice() * 34 - 17) })) break
-      for (const t of ['field', 'field', 'field', 'field', 'coop']) {
-        const t0 = performance.now(), at = yard.nearby(g.world, s, { t, rot: 0 }, 0, 6)
-        slow = Math.max(slow, performance.now() - t0)
-        expect(yard.hindrance(g.world, s, { t, ...at }), 'yard ' + n + ' ' + t).toBe('')
-        expect(yard.build(g.world, s, { t, ...at }), t).toBeTruthy()
-      }
-      // Four beds are enough.
-      expect(yard.build(g.world, s, { t: 'field', ...yard.nearby(g.world, s, { t: 'field', rot: 0 }, 0, 6) })).toBeNull()
-    }
-    expect(slow).toBeLessThan(1500)
-  }, 90000)
-
   it('get their seeds from the kitchen garden of the farm, and everything else there keeps its number', () => {
     const w = createWorld(new Group(), Object.assign(inv.fresh(), { zone: 4 }), true), num = (o: any) => +o.id.split(':')[1], nodes = w.objects.filter((o: any) => o.node)
     const mine = nodes.filter((o: any) => ['kale', 'tuber'].includes(o.t)), old = nodes.filter((o: any) => !mine.includes(o))
@@ -262,10 +248,11 @@ describe('Sever beds in the game', () => {
   })
 
   it('leave his hand to her as long as there is nothing to do for it, and lead him from one step of hers to the next', () => {
-    home([bed(4.5, 12.5, { crop: 'corn', grown: 0.3 })], { corn: 1, potato: 1 }, HER, [4.5, 14.2])
+    home([bed(4.5, 12.5, { crop: 'corn', grown: 0.3 })], { corn: 1, potato: 1 }, HER, [0, 1.7, 'field'])
     const p = g.life.list[0], o = things('field')[0]
-    Object.assign(p.o, { x: 5.3, z: 14.4 })
-    Object.assign(p, { way: null, aside: null, at: { id: 'wait', x: 5.3, z: 14.4 }, left: 9 })
+    const by = { x: o.x + 0.8, z: o.z + 1.9 }
+    Object.assign(p.o, by)
+    Object.assign(p, { way: null, aside: null, at: { id: 'wait', ...by }, left: 9 })
     expect(g.nearest()).toBe(p.o)
     o.built.grown = 1
     expect(g.nearest()).toBe(o)
@@ -273,8 +260,9 @@ describe('Sever beds in the game', () => {
     // Everything for the hens is missing, and corn grows on the farm only.
     expect([g.errand().id, g.goal().zone !== undefined || !!g.goal().at || !!g.goal().button]).toEqual(['coop', true])
     s.built = s.built.filter((b: any) => b.t !== 'field')
+    s.estate.farm = 0
     s.chest.splice(0, 2, { k: 'plank', n: 8 }, { k: 'stone', n: 8 })
-    expect([g.errand().id, g.goal().button, g.goal().k]).toEqual(['bench', 'build', 'field'])
+    expect([g.errand().id, g.goal().button, g.goal().k]).toEqual(['bench', 'build', 'farm'])
     home([bed(4.5, 12.5)], { potato: 1 }, HER, [-2, 16])
     s.track = 'land'
     expect([g.errand().id, g.goal().at]).toEqual(['sow', things('field')[0]])
@@ -285,11 +273,13 @@ describe('Sever beds in the game', () => {
     home([], { egg: 3, potato: 1, log: 2 })
     expect(g.craft('omelet')).toBe(1)
     expect([BUILDS.field.note, BUILDS.coop.note, ...Object.keys(FOLK)].every((t) => !/[–—]/.test(t))).toBe(true)
+    // A fight a moment ago would hold it up.
+    run(6)
     inv.feast(s, 'omelet')
     s.hp = 50
     Object.assign(s, { food: 90, water: 90 })
     const was = s.hp
-    for (let t = 0; t < 10; t += DT) g.update(DT)
+    for (let t = 0; t < 10; t += DT) { g.foes.splice(0).forEach((f: any) => f.g.removeFromParent()); g.update(DT) }
     // Three times as fast as usual: about one in three quarters of a second.
     expect(s.hp - was).toBeGreaterThanOrEqual(11)
     expect(WAIT).toBeLessThan(RIPE / 10)

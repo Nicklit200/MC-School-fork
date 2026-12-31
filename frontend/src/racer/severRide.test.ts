@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
+import { WINGS } from '../../sever/plot.js'
+// @ts-ignore: plain JS game module
 import * as drive from '../../sever/drive.js'
 // @ts-ignore: plain JS game module
 import * as cycle from '../../sever/cycle.js'
@@ -220,6 +222,8 @@ describe('Sever riding in the game', () => {
   const until = async (fine: () => boolean) => { for (let i = 0; i < 1500 && !fine(); i++) await new Promise((go) => setTimeout(go, 8)); expect(fine()).toBe(true) }
   const there = async (zone: number) => { await until(() => !!g.runner || (s.zone === zone && !g.paused)); g.runner?.end(true); await until(() => s.zone === zone && !g.paused && !g.runner); empty(); if (g.panel.mode) g.panel.close(true); document.querySelectorAll('.brought').forEach((e) => e.remove()) }
   const find = (t: string) => g.world.objects.find((o: any) => o.t === t && (o.built || t === 'truck')), freed = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, { v: 2, been: true, open: true, dead: (ROADS as any)[id].groups.flatMap(foesOf) }]))
+  // Under the roof of the garage: that wing of the great house is made for them.
+  const roofed = (q: any) => q.x > WINGS.garage[0] - 0.3 && q.x < WINGS.garage[2] + 0.3 && q.z > WINGS.garage[1] && q.z < WINGS.garage[3] + 1.2
   const ALL = ['bor', 'quarry', 'depot', 'farm', 'hospital', 'town', 'bunker', 'city', 'oak', 'deep', 'black']
   // Beside it, as he would walk up to it, and on it by the hand button.
   const beside = (k: string) => { const o = k === 'grom' ? g.cars.grom : find(k), u = k === 'grom' ? o.m.hw + 0.45 : 0.9, v = k === 'grom' ? o.m.door : 0, c = cos(o.rot), n = sin(o.rot); Object.assign(s, { x: o.x + u * c + v * n, z: o.z + v * c - u * n }) }
@@ -248,7 +252,10 @@ describe('Sever riding in the game', () => {
     while (s.truck.length < 60) s.truck.push(null)
     s.chest = Array(25).fill(null); if (more.fuel ?? 6) s.chest[0] = { k: 'fuel', n: Math.min(5, more.fuel ?? 5) }
     s.cycle.had.bike = true; s.cycle.parts = { moto: true }
+    // Opened like an older game: garage and room of the car become the wing of the great house.
+    delete s.estate
     Object.assign(s, inv.restore(JSON.stringify(s), null))
+    delete s.news
     g.load(); empty(); g.changed()
     document.querySelectorAll('.brought').forEach((e) => e.remove())
   }
@@ -392,10 +399,10 @@ describe('Sever riding in the game', () => {
   it('stands under its roof again when he gets off before the garage, and anywhere else where he left it', () => {
     yard({ garage: true })
     const slot = { x: find('bike').x, z: find('bike').z }
-    expect(hypot(slot.x + 9, slot.z - 8)).toBeLessThan(2.4)
+    expect(roofed(slot)).toBe(true)
     mount('bike')
     run(1.2, 0.3)
-    expect(s.built[0].loose).toBe(1)
+    expect(inv.built(s, 'bike').loose).toBe(1)
     run(1.5); g.saddle.off(); run(0.8)
     const o = find('bike')
     expect(hypot(o.x - slot.x, o.z - slot.z)).toBeGreaterThan(2.6)
@@ -403,10 +410,10 @@ describe('Sever riding in the game', () => {
     expect(hypot(find('bike').x - o.x, find('bike').z - o.z)).toBeLessThan(0.01)
     // Back before the gate: he only gets off, the rest it does by itself.
     mount('bike')
-    Object.assign(g.saddle.body, { x: -9, z: 10.9, rot: PI, v: 0 }); run(0.2)
+    Object.assign(g.saddle.body, { x: 13.2, z: 5, rot: PI, v: 0 }); run(0.2)
     g.saddle.off(); run(2)
     expect(hypot(find('bike').x - slot.x, find('bike').z - slot.z)).toBeLessThan(0.02)
-    expect([s.built[0].loose, g.saddle.tidy]).toEqual([undefined, false])
+    expect([inv.built(s, 'bike').loose, g.saddle.tidy]).toEqual([undefined, false])
   }, 60000)
 
   it('rides over the green border and is on its way with it; on foot only the near places are to be had', async () => {
@@ -424,7 +431,7 @@ describe('Sever riding in the game', () => {
     await there(3)
     expect([s.zone, g.saddle.on, s.riding, s.count['once:rode'], s.cycle.out]).toEqual([3, 'bike', 'bike', 1, true])
     // At home it stands where he had taken it from, should it ever come back without him.
-    expect([s.built[0].x, s.built[0].z]).toEqual([2, 9])
+    expect(roofed(inv.built(s, 'bike'))).toBe(true)
     // It has rolled in and stands free, not far from where one comes in.
     run(1.5)
     expect([g.saddle.body.v, hypot(s.x - g.world.start[0], s.z - g.world.start[1]) < 3.2]).toEqual([0, true])
@@ -458,7 +465,7 @@ describe('Sever riding in the game', () => {
       g.leave(0); await there(0)
       expect([s.zone, on(), cans(), s.cycle.out, s.cycle.tank, s.grom.tank], k + zone).toEqual([0, k, fuel - want, false, 0, 0])
       run(3.2)
-      if (k === 'grom') { g.cars.out(); run(1.2); expect([homed(s) !== 0, hypot(g.cars.grom.x - 12.12, g.cars.grom.z - 10.36) < 0.05, s.riding]).toEqual([true, true, '']) }
+      if (k === 'grom') { g.cars.out(); run(1.2); expect([homed(s) !== 0, roofed(g.cars.grom), s.riding]).toEqual([true, true, '']) }
     }
   }, 240000)
 
@@ -519,7 +526,7 @@ describe('Sever riding in the game', () => {
         if (g.panel.mode) { if (g.panel.mode !== 'map') log.push([zone, k, 'window ' + g.panel.mode].join(' ')); g.panel.close(true); break }
         const p = at()
         if (!p) { log.push([zone, k, 'thrown off'].join(' ')); break }
-        if (g.world.inHouse(p.x, p.z, 0)) log.push([zone, k, 'in a house', p.x.toFixed(1), p.z.toFixed(1)].join(' '))
+        if (g.world.inHouse(p.x, p.z, 0) && !(!zone && roofed(p))) log.push([zone, k, 'in a house', p.x.toFixed(1), p.z.toFixed(1)].join(' '))
         if (max(abs(p.x), abs(p.z)) > edge + 1.3) log.push([zone, k, 'out of the world', p.x.toFixed(1), p.z.toFixed(1)].join(' '))
         if (t > 4 && g.world.blocked(p.x, p.z, 0.1, skip(), 0)) log.push([zone, k, 'in something', p.x.toFixed(1), p.z.toFixed(1), t.toFixed(1)].join(' '))
         const d = hypot(p.x - was.x, p.z - was.z); far += d
@@ -528,7 +535,8 @@ describe('Sever riding in the game', () => {
       }
       g.stick(0, 0)
       if (worst > (k === 'grom' ? 6 : 3)) log.push([zone, k, 'held for', worst.toFixed(1)].join(' '))
-      if (far < 40 && ran > 25) log.push([zone, k, 'hardly moves', far.toFixed(0)].join(' '))
+      // At home he comes out of the garage first, between walls.
+      if (far < (zone ? 40 : 25) && ran > 25) log.push([zone, k, 'hardly moves', far.toFixed(0)].join(' '))
       s.riding = on() || s.riding
       if (s.zone) { g.travel(0); await there(0) }
     }

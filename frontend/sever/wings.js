@@ -1,0 +1,497 @@
+// The great house, wing by wing and level by level. All closed wings are rooms of one house (houses.js): its walls sink and its
+// roofs fade where they would hide somebody. What is only a roof on posts yet stands beside it. Nothing here knows a price or a
+// rule: st says how far every part is and who lives there, see estate.js. The ground plan: plot.js, roofs: roofs.js.
+import { HIGH as H, FLOOR } from "./houses.js";
+import { rand } from "./dice.js";
+import { kit } from "./props.js";
+import { AT, CHAMBERS, PORT, SHEDS, TERRACE, WINGS } from "./plot.js";
+import { TONE, chimney, dormer, gable, lean, pane, skylight, solar } from "./roofs.js";
+
+const P = Math.PI, E = P / 2, { pick, wob } = kit;
+const WOODEN = ["plank", TONE.cedar], CREAM = TONE.cream, OAK = TONE.oak, BEAM = TONE.beam, IRON = TONE.iron;
+// What the walls of a room are made of outside. frame: the beams over them.
+const SKIN = {
+  old: { skin: ["plank", 0xb8a894], trim: 0x9a8a78, post: ["wood", 0xb09c84], base: ["rock", 0xa8a29c] },
+  mended: { skin: ["plank", 0xc79a6c], trim: 0xe4d6bc, post: ["grain", BEAM], base: ["rock", 0xb8b0a6], frame: { hex: BEAM } },
+  strong: { skin: ["plain", 0xf0e3c8], trim: CREAM, post: ["grain", OAK, 0.34], base: ["rock", 0xc8c0b4], plinth: 0.62, frame: { hex: OAK, brace: true } },
+  modern: { skin: WOODEN, trim: 0x33393d, post: ["grain", OAK, 0.34], base: ["paving", 0xd8cfc0], plinth: 0.78, frame: { hex: OAK } },
+  brick: { skin: ["brick", 0xe8d2c6], trim: CREAM, post: ["brick", 0xc4a89c, 0.4], base: ["rock", 0xbcb4aa], plinth: 0.4 },
+  steel: { skin: ["plain", 0x57636b], trim: 0x2f363a, post: ["*metal", 0x39424a, 0.26], base: ["concrete", 0xc8c4bc], plinth: 0.5 },
+};
+
+// st: { house, workshop, ... } levels, folk: { gunsmith: true }. only: these parts and nothing else, for a picture of one of them.
+export function wings(W, st, only) {
+  W.smokes = [];
+  const b = W.batch, on = (id) => !only || only.includes(id), plan = { rooms: [], h: {}, v: {}, roofs: [], porches: [], stairs: [], above: [], inside: [], after: [] };
+  const c = {
+    W, b, st, plan, on, put: W.put,
+    room: (name, r, o) => plan.rooms.push({ name, r, bare: true, ...o }),
+    // An opening in the wall that runs along x at z, or along z at x.
+    h: (z, ...q) => (plan.h[z] ??= []).push(q), v: (x, ...q) => (plan.v[x] ??= []).push(q),
+    roof: (id, r, draw) => plan.roofs.push({ id, r, draw }),
+    lives: (k) => !!st.folk?.[k],
+  };
+  for (const [id, draw] of Object.entries(PARTS)) if (on(id)) draw(c, st[id] || 0);
+  // Rooms next to each other get a door between them.
+  if (!only) doors(c);
+  if (plan.rooms.length) {
+    const h = W.house({ id: "manor", at: [0, 0], ...SKIN.mended, map: "#a8744c", rooms: plan.rooms, h: plan.h, v: plan.v, roofs: plan.roofs, stairs: plan.stairs, above: plan.above, inside: () => plan.inside.forEach((f) => f()) });
+    timber(W, h, plan);
+  }
+  plan.after.forEach((f) => f());
+  return plan;
+}
+
+// ---------- beams on the walls ----------
+// Posts, a beam below and one on top, braces at the corners: on the outside of every wall whose room asks for them. They sink with
+// the wall, and what hangs high goes when it sinks.
+function timber(W, h, plan) {
+  const b = W.batch;
+  for (const l of h.lines) for (const r of l.spans) {
+    if (r.before && r.after) continue;
+    const { frame: f } = r.before || r.after, flat = l.dir === "h", out = r.before ? 1 : -1;
+    if (!f) continue;
+    const holes = ((flat ? plan.h : plan.v)[r.line] || []).filter((q) => q[1] > r.from && q[1] < r.to).map(([type, at, w, q = {}]) => ({ a: at - w / 2 - 0.12, e: at + w / 2 + 0.12, low: type === "window" ? 0.88 : type === "shop" ? q.sill ?? 0.35 : type === "high" ? 1.5 : 0 }));
+    const mid = (r.from + r.to) / 2, long = r.to - r.from, sign = flat ? 1 : -1, n = Math.max(1, Math.round(long / (f.step || 1.55)));
+    b.at(flat ? mid : r.line, flat ? r.line : mid, flat ? 0 : E);
+    // In here u runs along the wall: to the right, or up the picture. o: how far it stands before the wall.
+    const U = (v) => (v - mid) * sign, o = out * (r.th + 0.035);
+    b.on({ part: l.id, sinks: 0 }, () => {
+      const posts = [];
+      for (let i = 0; i <= n; i++) posts.push(r.from + (long * i) / n);
+      for (const q of holes) posts.push(q.a, q.e);
+      posts.sort((x, y) => x - y);
+      let last = -99;
+      for (const v of posts) { if (v - last < 0.42 || holes.some((q) => v > q.a + 0.02 && v < q.e - 0.02)) continue; last = v; b.box("grain", f.hex, U(v), 0, o, 0.15, H, 0.09); }
+      b.on({ hung: 1 }, () => {
+        b.box("grain", f.hex, 0, H - 0.17, o, long + 0.1, 0.17, 0.12);
+        if (f.brace) for (const [v, s] of [[r.from, 1], [r.to, -1]]) if (!holes.some((q) => (s > 0 ? q.a - v < 0.75 : v - q.e < 0.75))) b.bar("grain", f.hex, U(v), 1.35, o, U(v + s * 0.72), H - 0.12, o, 0.08, 0.12);
+      });
+      // The rail in the middle, from post to post.
+      let from = r.from;
+      for (const q of [...holes.sort((x, y) => x.a - y.a), { a: r.to, e: 0 }]) { const w = q.a - from; if (w > 0.4) b.box("grain", f.hex, U((from + q.a) / 2), 0.98, o, w, 0.12, 0.08); from = q.e; }
+    });
+  }
+}
+// The doors inside, and the galleries that join what does not touch yet.
+function doors(c) {
+  const { st, W } = c, wood = (o) => ({ hex: 0x8a5a3a, trim: OAK, ...o });
+  if (st.workshop > 1) c.v(-4, "door", -5.6, 1.2, wood());
+  if (st.kitchen > 0) c.v(5, "door", -9.2, 1.2, wood()); else if (st.garage > 1) c.v(5, "door", -9.2, 1.2, wood());
+  if (st.store > 1) c.h(-11, "door", 1.1, 1.3, wood());
+  if (st.workshop > 1 && st.smeltery > 1) c.v(-10, "door", -5.2, 1.1, wood({ leaf: "metal", hex: 0x5a6268 }));
+  if (st.smeltery > 1 && st.carpentry > 1) c.h(0, "door", -12, 1.2, wood());
+  if (st.kitchen > 0 && st.garage > 1) c.v(11, "arch", -4.9, 1.2);
+  void W;
+}
+
+// A lamp belongs to the roof it hangs from: with the roof it is gone, and only its light stays.
+const lamp = (c, x, z, y = 2.05, power = 15, far = 8) => { const top = c.W.houses.at(-1)?.tops.find((q) => q.name.startsWith("roof:") && x > q.box[0] && x < q.box[2] && z > q.box[1] && z < q.box[3]); c.b.at(x, z).on(top ? { name: top.name } : { tall: true, hung: 1 }, () => c.b.rod("plain", 0x2a2c2e, 0, y + 0.18, 0, 0, H + 0.4, 0, 0.012, 4).lathe("*metal", 0x3a5a50, [[0.2, 0], [0.1, 0.12], [0.03, 0.18], [0, 0.18]], 0, y, 0, 10).ball("!plain", 0xffe0a0, 0, y - 0.02, 0, 0.07, 0.07, 0.07, 7, 5)); c.W.lamp(x, y - 0.1, z, 0xffc27a, power, far); };
+// Whose bed it is, and what lies around it: a camp bed at first, then a real one, then a room to be proud of.
+const OWN = {
+  gunsmith: { cloth: 0x7a4a34, wall: ["plank", 0x9a7a5c] }, smelter: { cloth: 0x8a5a3a, wall: ["brick", 0xc8b0a4] }, carpenter: { cloth: 0xb85a3c, wall: ["plank", 0xd0a878] }, mechanic: { cloth: 0x3c5a7a, wall: ["plain", 0xa8b0b0] }, farmer: { cloth: 0xc87a8a, wall: ["stripes", 0xe8d8b8] },
+};
+function chamber(c, k, level) {
+  const { r, bed: [bx, bz, turn] } = CHAMBERS[k], own = OWN[k], [x0, z0, x1, z1] = r, { put } = c;
+  c.room("Комната", r, { floor: [level > 2 ? "herring" : "floor", level > 1 ? 0xc89c74 : 0x9a8268], wall: own.wall, ...(c.skin || {}) });
+  c.plan.inside.push(() => {
+    if (!c.lives(k)) { put("boxes", x0 + 0.7, z0 + 0.6, 0.2, { solid: 0 }); put("bucket", x1 - 0.5, z0 + 0.5, 0, { solid: 0 }); return; }
+    if (level < 2) { put("fieldbed", bx, bz, turn); put("suitcase", x1 - 0.6, z0 + 0.45, 0.3, { solid: 0 }); put("lantern", x1 - 0.45, z0, 0, { y: 1.5 }); }
+    else { put("bed", bx, bz, turn, { w: 1.05, cloth: level > 2 ? "plaid" : "fabric", hex: level > 2 ? 0xffffff : own.cloth }); put("nightstand", bx + 0.86, z0 + 0.34, 0); put("mat", x0 + 1.9, z1 - 0.75, 0, { hex: own.cloth, w: 1.1, d: 0.7 }); }
+    THINGS[k](c, r, level);
+    c.W.lamp(bx + 1, 1.5, bz - 0.2, 0xffc890, 8, 4.5);
+  });
+}
+// What each of them has on the wall and in the corner.
+const THINGS = {
+  gunsmith(c, [x0, z0, x1], l) { c.put("picture", x0 + 2.1, z0, 0, { art: "travel", w: 0.6, y: 1.5 }); if (l > 1) c.put("dresser", x1 - 0.65, z0 + 0.32, 0, { hex: 0x6e4c34 }); },
+  smelter(c, [x0, z0, x1], l) { c.put("picture", x0 + 2.2, z0, 0, { art: "lake", w: 0.55, y: 1.5 }); if (l > 1) c.put("wardrobe", x1 - 0.7, z0 + 0.36, 0, { hex: 0x5e4434 }); },
+  carpenter(c, [x0, z0, x1], l) { c.put("shelf", x0 + 2.1, z0, 0, { w: 1, goods: "books" }); if (l > 1) c.put("dresser", x1 - 0.65, z0 + 0.32, 0, { hex: 0xb88858 }); },
+  mechanic(c, [x0, z0, x1], l) { c.put("picture", x0 + 2.1, z0, 0, { art: "clock", w: 0.36, h: 0.36, y: 1.6, frame: 0 }); if (l > 1) c.put("tv", x1 - 0.68, z0 + 0.36, 0); },
+  farmer(c, [x0, z0, x1], l) { c.put("picture", x0 + 0.9, z0, 0, { art: "family", w: 0.5, y: 1.5 }); if (l > 1) { c.put("dresser", x0 + 0.75, z0 + 0.32, 0, { hex: 0xd8c4a4, mirror: true }); c.put("ficus", x0 + 0.4, z0 + 1.5, 0); } void x1; },
+};
+
+// ---------- the parts ----------
+const PARTS = {
+  // The old house in the middle: a ruin, a cottage, a strong house with a veranda, and in the end two storeys with a terrace.
+  house(c, l) {
+    const { b, W, put } = c, R = WINGS.house, [x0, z0, x1, z1] = R, s = SKIN[["old", "mended", "strong", "modern"][l]];
+    c.room("Дом", R, { floor: l > 2 ? ["herring", 0xe0c096] : l ? ["floor", 0xe4c49c] : ["wood", 0xb8a48c], wall: l > 2 ? ["plain", 0xf0e8d8] : l > 1 ? ["plank", 0xd8b48c] : ["plank", l ? 0xc0a080 : 0x9a8c7c], ...s });
+    if (!l) {
+      c.h(z1, "window", -2.2, 1.4, { broken: true, trim: 0x9a8a78 }); c.h(z1, "door", 0.5, 1.3, { leaf: null, step: 0, mat: 0 }); c.h(z1, "breach", 3.35, 2.1);
+      c.h(z0, "window", -1.6, 1.4, { broken: true, board: true }); c.v(x0, "window", -8.2, 1.4, { board: true }); c.v(x1, "breach", -7.4, 2.4);
+    } else {
+      const glow = l > 1 ? 0xa05a1c : 0x7a4414, win = { lit: glow, ...(l === 2 ? { shutter: 0x3f6a64, flowers: [0xe05a4a, 0xf4e4c8, 0xf0b83c] } : l === 1 ? {} : { bars: 3, metal: true }) };
+      c.h(z1, "door", 0.5, 1.35, { hex: [0, 0x9a6a44, 0x3f6a64, 0x2f3a3e][l], light: true, leaf: l > 2 ? "glass" : "wood" });
+      if (l > 2) { c.h(z1, "shop", -2.3, 2.5, { sill: 0.12, top: 2.36, ...win }); c.h(z1, "shop", 3.15, 2.2, { sill: 0.12, top: 2.36, ...win }); } else { c.h(z1, "window", -2.25, 1.5, win); c.h(z1, "window", 3.1, 1.5, win); }
+      if (!(c.st.workshop > 1)) c.v(x0, "window", -7.6, 1.4, win);
+      if (!(c.st.kitchen > 0)) c.v(x1, "window", -6.4, 1.5, win);
+      if (!(c.st.store > 1)) c.h(z0, "window", 1.2, 1.2, win);
+    }
+    if (l) W.smokes.push(l > 2 ? [-0.6, H + 6.6, -10.2] : [-0.6, H + (l > 1 ? 3.9 : 3.4), -10.3]);
+    if (l === 2) c.plan.after.push(() => veranda(c, 0));
+    if (l === 3) c.plan.after.push(() => veranda(c, 1));
+    if (l < 3) c.roof("house", R, (q) => { const up = l ? cottage(c, q, R, l) : ruined(q, R); mast(q, c.st.mast, topOfHouse(l)); return up; });
+    else {
+      c.roof("house", R, (q) => { const up = upper(c, q, R); mast(q, c.st.mast, topOfHouse(l)); return up; });
+      c.plan.stairs.push({ from: 0, at: [4.36, -5.2], go: "n", run: 2.9, w: 1.05, look: "grain", hex: 0xb98a5c });
+      c.plan.above.push({ rooms: [{ name: "Спальня", r: [x0, z0, 1, z1], floor: ["herring", 0xd8b488], wall: ["plank", 0xd8b088], bare: true }, { name: "Кабинет", r: [1, z0, x1, z1], floor: ["herring", 0xd8b488], wall: ["plain", 0xe8dcc4], bare: true }], skin: WOODEN, trim: 0x33393d,
+        h: { [z1]: [["shop", -1.5, 3.4, { sill: 0.1, top: 2.3, metal: true }], ["shop", 3, 2.4, { sill: 0.1, top: 2.3, metal: true }]], [z0]: [["window", -1.5, 1.6, { metal: true }]] }, v: { 1: [["arch", -8.4, 1.4]] },
+        inside(p) { p("bed", -2.6, -9.7, 0, { w: 1.7 }); p("nightstand", -1.4, -10.6, 0); p("wardrobe", 0.2, -10.6, 0, { hex: 0x7a5236 }); p("rug", -1.2, -7, 0, { w: 2.8, d: 2 }); p("armchair", -3.3, -5.1, 2.4); p("floorlamp", -3.6, -6.2, 0); p("bookshelf", 2.3, -10.75, 0, { w: 1.8 }); p("desk", 3.7, -9.6, -E, { lamp: true, on: true }); p("office", 2.9, -9.5, E); p("ficus", 1.5, -4.5, 0); p("picture", -2.6, z0, 0, { art: "lake", w: 0.9, y: 1.5 }); W.lamp(-1.5, 2.1, -7, 0xffc890, 16, 8); W.lamp(3.2, 2.1, -8.4, 0xffc890, 12, 7); } });
+    }
+    c.plan.inside.push(() => {
+      if (l) put("fireplace", -0.6, -10.62, 0); else { b.at(-0.6, -10.6).box("brick", 0xb8a098, 0, 0, 0, 1.7, 0.7, 0.6).box("brick", 0xb8a098, -0.6, 0.7, 0, 0.5, 0.6, 0.6); put("rubble", 0.5, -9.9, 0.4, { solid: 0 }); put("rubble", 3.4, -5, 1.4, { solid: 0 }); put("barrel", 4.3, -8.9, 0); }
+      put("rug", -1.5, -8, 0, { w: l > 1 ? 3 : 2.3, d: l > 1 ? 2.2 : 1.6, hex: l ? 0xffffff : 0xa89888 });
+      if (l > 1) { put("coffee", -1.6, -8, E); put("armchair", 0.5, -8.3, -E - 0.2, { hex: 0x9a5a3c }); put("floorlamp", -3.6, -6.75, 0); put("picture", x0, -9.7, E, { art: "lake", w: 0.8, y: 1.45 }); }
+      put("table", 2.5, -7.1, 0, { hex: l ? 0xb08258 : 0x94806c, cloth: l > 1 ? "plaid" : 0, set: l ? 4 : 2 });
+      for (const [x, z, t] of [[2.1, -7.85, 0], [2.9, -7.85, 0.1], [2.1, -6.35, P], [2.95, -6.3, P + 0.3]].slice(0, l ? 4 : 2)) put("chair", x, z, t, { hex: l ? 0x8a6040 : 0x8c7c6a, pad: l > 1 ? 0x3f7a74 : 0 });
+      if (l) { put("boots", 1.7, -4.35, P); put("hooks", -0.7, z1, P); }
+      put("easel", ...AT.board, { solid: 0 });
+      if (c.st.mast) put("sirenbox", AT.siren[0], z1, 0);
+      if (c.st.mast > 1) put("radiodesk", ...AT.radio, { solid: 0 });
+      if (l > 2) put("ficus", -3.5, -4.6, 0);
+      lamp(c, 0.4, -7.4, 2.1, l ? 20 : 9, 10);
+    });
+  },
+  // The bench under a lean-to, then a workshop with the bench of the gunsmith, and in the end a forge.
+  workshop(c, l) {
+    const { b, W, put } = c, R = WINGS.workshop, [x0, z0, x1, z1] = R;
+    if (!l) return;
+    if (l < 2) return shed(c, "workshop", { back: "n", side: "w", low: "s", y: 2.3, rise: 0.75, kind: "rust", floor: ["wood", 0xb09a80] }, () => {
+      const [x, z, turn] = AT.bench[0];
+      put("workbench", x, z, turn, { solid: 0 }); put("crates", -8.95, -8.05, 0.1); put("barrel", -4.75, -8.25, 0); camp(c, "gunsmith");
+    });
+    const s = l > 4 ? { ...SKIN.modern, skin: ["paving", 0xb8b0a4], base: ["rock", 0xa8a098] } : l > 2 ? SKIN.strong : SKIN.mended, glow = { lit: 0x8f4f18 };
+    c.skin = s;
+    chamber(c, "gunsmith", l - 1);
+    c.room("Мастерская", [x0, -8.4, x1, z1], { floor: l > 2 ? ["paving", 0xb0aaa2] : ["plank", 0xa88a68], wall: l > 4 ? ["brick", 0xc8b0a4] : ["plank", 0xb89470], ...s });
+    c.room("Мастерская", [-7, z0, x1, -8.4], { floor: l > 2 ? ["paving", 0xb0aaa2] : ["plank", 0xa88a68], wall: l > 4 ? ["brick", 0xc8b0a4] : ["plank", 0xb89470], ...s });
+    c.h(-8.4, "arch", -5.5, 2.5, { top: 2.3, trim: OAK }); c.h(-8.4, "door", -7.75, 1.05, { hex: 0x8a5a3a, trim: OAK });
+    c.h(z1, "gate", -7.9, 2.5, { hex: l > 2 ? 0x3f6a64 : 0x9a6a44, trim: OAK, swing: 2.6 }); c.h(z1, "window", -5.2, 1.4, glow); c.h(z0, "window", -8.4, 1, glow); if (!(c.st.smeltery > 1)) c.v(x0, "window", -6.6, 1.2, glow);
+    c.roof("workshop", [x0, z0, x1, z1], (q) => gable(q, [x0, z0, x1, z1], { kind: l > 4 ? "steel" : l > 2 ? "slate" : "wood", rise: 1.75, ends: [1, 0], skin: s.skin, attic: true, gutter: l > 2 ? TONE.copper : 0, pipes: (e) => e < 0, more(r) {
+      if (l > 2) { skylight(r, 1, -1.2, 1.9); skylight(r, 1, 0.4, 1.9); } else dormer(r, 1, -0.6, 2.4, { kind: "wood", w: 1.15 });
+      if (l > 4) chimney(q.at(0, 0), -5.5, -10.1, 2.6, 3.4, { w: 0.95, mat: ["brick", 0xc8a898] }); else if (l > 3) chimney(q.at(0, 0), -9, -10, 2.6, 2.6, { w: 0.5, steel: true });
+    } }));
+    c.plan.inside.push(() => {
+      put("toolwall", x0, -6.3, E, { w: 1.8 });
+      if (l < 5) {
+        const [bx, bz, bt] = AT.bench[1], [gx, gz, gt] = AT.gunbench;
+        put("workbench", bx, bz, bt, { solid: 0 }); put("gunbench", gx, gz, gt, { level: l - 1, solid: 0 }); put("crates", -4.7, -7.8, 0.1);
+      }
+      if (l > 2) { put("gunrack", -4.3, -6.35, -E, { n: 6 }); put("dummy", -4.6, -4.75, -0.9); } else put("barrel", -4.5, -4.6, 0);
+      if (l > 3) put("target", x0, -4.7, E);
+      lamp(c, -7.4, -6.2, 2.05, 18, 9); if (l > 2) lamp(c, -5.5, -9.6, 2.05, 12, 6);
+    });
+    void b; void W;
+  },
+  // The stove in the hall at first, so nothing here; then a kitchen of its own, and a big one with its table on the terrace.
+  kitchen(c, l) {
+    const { put } = c, [x0, z0, x1, z1] = WINGS.kitchen;
+    if (!l) return;
+    const s = l > 1 ? SKIN.strong : SKIN.mended, glow = { lit: 0xa05a1c, ...(l > 1 ? { shutter: 0x3f6a64, flowers: [0xf0b83c, 0xf4e4c8, 0xe05a4a] } : {}) };
+    c.skin = s;
+    chamber(c, "farmer", l + 1);
+    const tiles = { floor: l > 1 ? ["checker", 0xe8e0d4] : ["tile", 0xc8bca8], wall: ["tile", 0xe8e0d0], ...s };
+    c.room("Кухня", [x0, -8.3, x1, z1], tiles); c.room("Кладовая", [x0, z0, 8.1, -8.3], tiles);
+    c.h(-8.3, "arch", 6.3, 1.7, { trim: OAK }); c.h(-8.3, "door", 9.25, 1.02, { hex: 0xe8dcc4 });
+    c.h(z1, "window", 6.1, 1.3, glow); c.h(z1, l > 1 ? "gate" : "door", 8.5, l > 1 ? 1.9 : 1.2, l > 1 ? { hex: 0x3f6a64, trim: CREAM, swing: 2.6 } : { hex: 0x9a6a44, light: true });
+    c.h(z0, "door", 6.6, 1.15, { hex: 0x9a6a44 }); c.v(x1, "window", -7, 1.4, glow); c.v(x1, "window", -9.6, 1.1, { ...glow, flowers: null });
+    c.roof("kitchen", WINGS.kitchen, (q) => gable(q, WINGS.kitchen, { kind: l > 1 ? "slate" : "wood", rise: 1.75, ends: [0, 1], skin: s.skin, attic: true, gutter: l > 1 ? TONE.copper : 0, pipes: (e) => e > 0, more(r) { dormer(r, 1, 0.3, 2.3, { kind: l > 1 ? "slate" : "wood", w: 1.3, hex: l > 1 ? 0xf0e3c8 : TONE.cedar }); if (l > 1) skylight(r, 1, -1.8, 2); chimney(q.at(0, 0), 10.25, -8.2, 2.6, 2.7, { w: 0.62 }); } }));
+    c.plan.inside.push(() => {
+      put("counter", 7.7, -7.95, 0, { w: 1.9, sink: -0.35, hex: l > 1 ? 0x3f7a74 : 0x9ab0a4 }); put("cupboard", 7.4, -8.3, 0, { w: 0.7, hex: l > 1 ? 0x3f7a74 : 0x9ab0a4 }); if (l > 1) { put("counter", 10.65, -5.95, -E, { w: 1.9, hex: 0x3f7a74 }); put("fridge", 10.6, -4.55, -E); }
+      put("table", 7.3, -5.9, 0, { w: 1.7, cloth: "plaid" }); for (const [x, z, t] of [[6.9, -6.65, 0], [7.7, -6.65, 0.1], [6.9, -5.15, P], [7.75, -5.15, P + 0.2]]) put("chair", x, z, t, { hex: 0x9a6c48, pad: 0xc8603c });
+      put("shelf", 5, -9.8, E, { w: 1.6, goods: "jars", y: 1.2 }); put("sacks", 7.6, -10.5, 0, { n: 2 }); put("cask", 5.5, -10.5, 0); if (l > 1) { put("shelf", 5, -9.8, E, { w: 1.6, goods: "jars", y: 1.62 }); put("applebox", 7.6, -9.4, 0.1, { solid: 0 }); }
+      lamp(c, 7.6, -6, 2.05, 20, 9); lamp(c, 6.4, -9.7, 2.05, 9, 5);
+    });
+    c.W.smokes.push([10.25, H + 3.2, -8.2]);
+    if (l > 1) c.plan.after.push(() => terrace(c));
+  },
+  // First the shelves in the hall, so nothing here; a store room behind it, a barn, and a warehouse with a second tier.
+  store(c, l) {
+    const { put, b } = c, [x0, z0, x1, z1] = WINGS.store;
+    if (l < 2) return;
+    if (l === 2) {
+      const r = [-1.6, -15.2, x1, z1];
+      c.room("Кладовая", r, { floor: ["plank", 0xb09470], wall: ["plank", 0xc0a07c], ...SKIN.mended });
+      c.v(x1, "window", -13, 1.2, { lit: 0x8a4c18 });
+      c.roof("store", r, (q) => gable(q, r, { kind: "wood", rise: 1.6, axis: "z", ends: [0, 1], skin: SKIN.mended.skin, attic: true, more: (k) => dormer(k, 1, 0.2, 2.2, { kind: "wood", w: 1.1 }) }));
+      return void c.plan.inside.push(() => { put("sacks", 4.35, -11.75, 0, { n: 3 }); put("crates", -0.95, -11.75, 0.1); put("ladder", -1.6, -13.2, E); lamp(c, 1.6, -13, 2.05, 13, 7); });
+    }
+    const s = l > 3 ? SKIN.strong : SKIN.mended, tall = l > 3 ? 1.1 : 0.35;
+    c.room("Склад", WINGS.store, { floor: ["plank", 0xa88c68], wall: ["plank", 0xc4a078], ...s, skin: ["plank", l > 3 ? 0x8a3c2c : 0xb98a5c] });
+    c.v(x1, "gate", -14.6, 2.8, { hex: l > 3 ? 0xe8dcc4 : 0x8a5a3a, trim: CREAM, swing: 2.7 }); c.v(x0, "window", -14.4, 1.4, { lit: 0x8a4c18 }); c.h(z0, "high", 0.5, 2.4, { lit: 0x8a4c18 });
+    c.roof("store", WINGS.store, (q) => {
+      // The upper part of its walls belongs to the roof: it is higher than the rest of the house.
+      const skin = ["plank", l > 3 ? 0x8a3c2c : 0xb98a5c], y = H + tall;
+      q.at((x0 + x1) / 2, (z0 + z1) / 2); for (const e of [-1, 1]) { q.box(skin[0], skin[1], e * ((x1 - x0) / 2), H, 0, 0.2, tall, z1 - z0).box(skin[0], skin[1], 0, H, e * ((z1 - z0) / 2), x1 - x0, tall, 0.2); if (l > 3) for (let i = 0; i < 4; i++) pane(q.at((x0 + x1) / 2, (z0 + z1) / 2, e > 0 ? 0 : P), -3.2 + i * 2.13, H + 0.3, (z1 - z0) / 2 + 0.12, 1.1, 0.5, CREAM); q.at((x0 + x1) / 2, (z0 + z1) / 2); }
+      return tall + gable(q, WINGS.store, { kind: l > 3 ? "slate" : "wood", y, rise: l > 3 ? 2.7 : 2.4, axis: "z", over: 0.6, ends: [1, 1], skin, trim: CREAM, beams: CREAM, attic: true, gutter: l > 3 ? TONE.copper : 0, pipes: (e) => e > 0, more(r) {
+        if (l > 3) { skylight(r, 1, -1.7, 2.4, 1, 1.4); skylight(r, 1, 0.1, 2.4, 1, 1.4); skylight(r, 1, 1.9, 2.4, 1, 1.4); lantern(q, 0, r.top, 1.5); } else { dormer(r, 1, -1.3, 3.2, { kind: "wood", w: 1.3 }); dormer(r, 1, 1.3, 3.2, { kind: "wood", w: 1.3 }); }
+      } });
+    });
+    c.plan.inside.push(() => { lamp(c, 0.5, -13, 2.3, 20, 10); lamp(c, 0.5, -15.8, 2.3, 14, 8); });
+    void b;
+  },
+  // The furnace in a niche of brick, a real smeltery, and in the end the great furnace under its tall chimney.
+  smeltery(c, l) {
+    const { put, b } = c, R = WINGS.smeltery, [x0, z0, x1, z1] = R;
+    if (!l) return;
+    if (l < 2) return shed(c, "smeltery", { back: "w", side: "n", low: "e", y: 2.25, rise: 0.8, kind: "rust", wall: ["brick", 0xdcc4b8], floor: ["gravel", 0x9a948c] }, () => {
+      const [x, z, turn] = AT.furnace[0];
+      chimney(b.at(0, 0), -14.45, -2.7, 0, 3.7, { w: 0.6 }); put("furnace", x, z, turn, { level: 1, solid: 0 }); put("orebins", -13.2, -4.45, 0, { n: 2 }); put("ingots", -14.1, -0.95, 0.2); camp(c, "smelter");
+    });
+    const s = SKIN.brick;
+    c.skin = s;
+    chamber(c, "smelter", l);
+    const stone = { floor: ["paving", 0x9a928a], wall: ["brick", 0xc8aca0], ...s };
+    c.room("Плавильня", [x0, -4.4, x1, z1], stone); c.room("Плавильня", [-13.6, z0, x1, -4.4], stone);
+    c.h(-4.4, "arch", -11.8, 2.9, { top: 2.3, trim: IRON, metal: true }); c.h(-4.4, "door", -14.25, 1.05, { hex: 0x5a6268, leaf: "metal", trim: IRON });
+    c.v(x1, "gate", -2, 2.9, { hex: 0x4a5258, trim: IRON, swing: 2.7 }); c.v(x0, "window", -1.2, 1.2, { lit: 0xb0480e, metal: true }); if (!(c.st.carpentry > 1)) c.h(z1, "window", -13.4, 1.6, { lit: 0xb0480e, metal: true }); c.h(z0, "window", -11.8, 1.4, { lit: 0xb0480e, metal: true });
+    c.roof("smeltery", R, (q) => gable(q, R, { kind: l > 2 ? "steel" : "slate", rise: 1.9, axis: "z", ends: [c.st.carpentry > 1 ? 0 : 1, 1], skin: s.skin, beams: 0xb8a094, trim: IRON, gutter: 0x4a5359, pipes: (e, z) => z < 0, more(r) {
+      // A raised ridge lets out the heat: from above one sees it glow.
+      q.box("plain", 0x2f373c, 0, r.top - 0.1, 0, 3.4, 0.5, 1.1).box("!plain", 0xff7a28, 0, r.top + 0.12, 0, 3.3, 0.16, 1.14); for (const e of [-1, 1]) q.frame(0, r.top + 0.62, 0, 0.42, e > 0 ? 0 : P, 0, () => q.box("plain", 0x39434b, 0, 0, 0.36, 3.7, 0.05, 0.86));
+      if (l > 2) { skylight(r, 1, 1.9, 2.2, 0.9, 1.1); skylight(r, 1, -1.9, 2.2, 0.9, 1.1); }
+      stack(q.at(0, 0), -15.75, -2.2, l > 2 ? 7.6 : 5.2, l > 2 ? 1.05 : 0.8);
+    } }));
+    c.plan.inside.push(() => {
+      put("orebins", -12, -6.55, 0, { n: 3 });
+      if (l < 3) { const [x, z, turn] = AT.furnace[1]; put("furnace", x, z, turn, { level: 2, solid: 0 }); put("mould", -13.1, -1.9, E); put("ingots", -13.5, -0.5, P, { rich: true }); put("tools", x0, -3.8, E); } else put("ingots", -10.5, -4.02, E, { rich: true });
+      lamp(c, -11.7, -5.7, 2.05, 9, 6); c.W.lamp(-14.2, 1.2, -2.1, 0xff7a30, 26, 9, 0.3);
+    });
+  },
+  // A saw bench under a roof, a carpentry with its master, and the sawmill.
+  carpentry(c, l) {
+    const { put } = c, R = WINGS.carpentry, [x0, z0, x1, z1] = R;
+    if (!l) return;
+    if (l < 2) return shed(c, "carpentry", { back: "w", side: "n", low: "e", y: 2.3, rise: 0.8, kind: "old", floor: ["dirt", 0xc8a878] }, () => {
+      const [x, z, turn] = AT.saw[0];
+      put("sawtable", x, z, turn, { level: 1, solid: 0 }); put("logs", -14.55, 4.8, E, { n: 3, l: 1.7 }); put("boards", -11.2, 5.4, 0, { n: 3 }); put("shavings", x + 0.6, z, 0, { n: 16, w: 2, d: 2 }); camp(c, "carpenter");
+    });
+    const s = l > 2 ? { ...SKIN.modern, base: ["rock", 0xc8c0b4] } : SKIN.mended;
+    c.skin = s;
+    chamber(c, "carpenter", l);
+    const wood = { floor: ["plank", 0xc8a478], wall: ["plank", 0xd8b488], ...s };
+    c.room("Столярная", [x0, 2.6, x1, z1], wood); c.room("Столярная", [-13.6, z0, x1, 2.6], wood);
+    c.h(2.6, "arch", -11.8, 3, { top: 2.35, trim: OAK }); c.h(2.6, "door", -14.25, 1.05, { hex: 0xb88858, trim: OAK });
+    c.v(x1, "gate", 4.9, 3.2, { hex: l > 2 ? 0x3f6a64 : 0xb98450, trim: OAK, swing: 2.7 }); c.v(x1, "window", 1.4, 1.3, { lit: 0xa05a1c }); c.v(x0, "window", 5.4, 1.8, { lit: 0x8a4c18 }); c.h(z1, "window", -13.2, 2.2, { lit: 0xa05a1c });
+    c.roof("carpentry", R, (q) => gable(q, R, { kind: l > 2 ? "slate" : "wood", rise: 1.95, axis: "z", ends: [1, c.st.smeltery > 1 ? 0 : 1], skin: s.skin, attic: true, gutter: l > 2 ? TONE.copper : 0, pipes: (e) => e < 0, more(r) {
+      dormer(r, 1, -2.1, 2.5, { kind: l > 2 ? "slate" : "wood", w: 1.4 }); dormer(r, 1, 1.6, 2.5, { kind: l > 2 ? "slate" : "wood", w: 1.4 });
+      if (l > 2) { skylight(r, 1, -0.25, 2.1, 1, 1.3); chimney(q.at(0, 0), -15.6, 1, 2.6, 2.9, { w: 0.55 }); }
+    } }));
+    c.plan.inside.push(() => {
+      put("toolwall", x0, 3.7, E, { w: 1.7 }); put("boards", -10.9, 0.62, 0, { n: 6, solid: 1 }); put("shavings", -12.6, 5, 0, { n: 34, w: 4.4, d: 3.6 });
+      if (l < 3) { const [x, z, turn] = AT.saw[1]; put("sawtable", x, z, turn, { level: 2, solid: 0 }); put("logs", -15.85, 5.9, E, { n: 4 }); put("sawdust", -14.6, 6.8, 0); put("chairs", -11, 7, P); } else { put("logs", -15.95, 3.7, E, { n: 4, l: 1.7 }); put("chairs", -10.9, 1.85, -E); }
+      lamp(c, -13.2, 5, 2.1, 20, 9); lamp(c, -11.7, 1.3, 2.05, 9, 6);
+    });
+  },
+  // A roof for the bicycle with a bench, the closed garage with its pit, then a lift and tools, and in the end all that a racing car needs.
+  garage(c, l) {
+    const { put, b, W } = c, R = WINGS.garage, [x0, z0, x1, z1] = R;
+    if (!l) return;
+    c.plan.after.push(() => port(c, l));
+    if (l < 2) return shed(c, "garage", { back: "n", side: "w", low: "n", y: 2.2, rise: 0.75, kind: "rust", floor: ["concrete", 0xb0aca4], wall: ["sheet", 0xc8c0b4] }, () => { put("carbench", 14.15, -4.1, 0, { level: 1, solid: 0 }); put("tires", 16.2, -3.95, 0.2); put("barrel", 16.25, 1.2, 0); camp(c, "mechanic"); });
+    const s = SKIN.steel;
+    c.skin = s;
+    chamber(c, "mechanic", l - 1);
+    const hall = { floor: ["concrete", l > 3 ? 0xd0ccc4 : 0xb0aca4], wall: ["plain", l > 3 ? 0xc8ccca : 0xa8aca8], ...s };
+    c.room("Гараж", [x0, -3.4, x1, z1], hall); c.room("Гараж", [x0, z0, 15.2, -3.4], hall);
+    c.h(-3.4, "arch", 12.9, 3.2, { top: 2.4, trim: IRON, metal: true }); c.h(-3.4, "door", 17.25, 1.05, { hex: 0x4a6a7a, leaf: "metal", trim: IRON });
+    c.h(z1, "gate", 14.8, 3.3, { hex: 0xc85a28, trim: IRON, swing: 2.7 }); c.h(z1, "window", 12.05, 1, { lit: 0x7a8e96, metal: true }); c.v(x1, "shop", 0.2, 2.6, { sill: 0.9, top: 2.1, lit: 0x9a6a2c, metal: true }); c.v(x1, "window", -4.7, 1.3, { lit: 0x9a6a2c, metal: true }); c.v(x0, "window", 0.9, 1.4, { lit: 0x9a6a2c, metal: true }); c.h(z0, "window", 13, 1.8, { lit: 0x9a6a2c, metal: true });
+    c.roof("garage", R, (q) => gable(q, R, { kind: "steel", rise: 1.35, axis: "z", over: 0.35, ends: [1, 1], skin: ["plain", 0x57636b], beams: 0x39424a, trim: 0x2b3135, gutter: 0x3f484e, pipes: (e) => e < 0, more(r) {
+      for (const u of [-2.6, 0, 2.6]) skylight(r, 1, u, 1.9, 1.5, 1.3, l > 2);
+      if (l > 3) solar(r, -1, 0, 1.4, 6, 1); if (l > 2) chimney(q.at(0, 0), 17.3, -5.2, 2.6, 2.3, { w: 0.5, steel: true });
+      emblem(q.at(14.8, z1 + 0.1), l);
+    } }));
+    c.plan.inside.push(() => { 
+      put("tires", 11.65, -5.4, 0.2); put("rack", 13.4, -5.55, 0, { w: 2.2, goods: "parts" }); put("barrel", 14.8, -5.4, 0); put("toolwall", x0, -1.6, E, { w: 2.2 });
+      put("carbench", 11.5, -1.6, E, { level: l - 1, solid: 0 }); put("toolchest", 17.55, -1.15, -E, { paint: l > 3, solid: 0 }); put("pit", 14.8, 0.4, 0, { hoist: l > 2 });
+      if (l > 2) { for (const s of [-1, 1]) W.solids.push({ x: 14.8 + s * 1.42, z: 0.4, hw: 0.17, hd: 0.2, turn: 0 }); put("engine", 17.35, 3.2, -0.6); put("bottles", 11.35, 3.55, E, { solid: 1 }); }
+      if (l > 3) { put("neon", 14.2, -3.4, 0); put("flags", x1, 2.6, -E, { w: 2.2 }); }
+      lamp(c, 14.8, -0.8, 2.3, 24, 10); lamp(c, 14.8, 2.6, 2.3, 12, 7); lamp(c, 13, -4.7, 2.1, 9, 5); });
+    void b;
+  },
+};
+
+// ---------- pieces ----------
+// On the ridge: the horn of the siren, later a mast with wires, a dish and a red light that calls far and wide.
+export function mast(b, l, top) {
+  if (!l) return;
+  b.at(3.2, -7.5);
+  b.box("*metal", IRON, 0, top - 0.25, 0, 0.5, 0.3, 0.6).cyl("*metal", 0x59646b, 0, top, 0, 0.06, 0.8, 8);
+  for (const s of [-1, 1]) b.lathe("*plain", 0xd8402c, [[0.07, -0.26], [0.1, -0.1], [0.3, 0.26], [0.27, 0.26], [0, -0.05]], s * 0.26, top + 0.82, 0, 12, 0, 0, s * -E).box("*metal", IRON, 0, top + 0.72, 0, 0.22, 0.2, 0.2);
+  if (l < 2) return;
+  b.at(1.6, -7.5);
+  const h = 4.4, w = 0.26;
+  for (let i = 0; i < 3; i++) { const a = (i * 2 * P) / 3, B = a + (2 * P) / 3, x = Math.sin(a) * w, z = Math.cos(a) * w, X = Math.sin(B) * w, Z = Math.cos(B) * w; b.bar("*metal", 0xd8402c, x, top - 0.3, z, x * 0.3, top + h, z * 0.3, 0.05); for (let k = 0; k < 8; k++) { const u = k / 8, v = (k + 1) / 8, p = 1 - u * 0.7, q = 1 - v * 0.7; b.bar("*metal", k % 2 ? 0xf0ece4 : 0xd8402c, x * p, top - 0.3 + (h + 0.3) * u, z * p, X * q, top - 0.3 + (h + 0.3) * v, Z * q, 0.028); } }
+  for (const [y, r] of [[h * 0.62, 0.9], [h * 0.76, 0.7], [h * 0.9, 0.5]]) b.box("*metal", 0xc2cbd0, 0, top + y, 0, r * 2, 0.03, 0.03).box("*metal", 0xc2cbd0, 0, top + y, 0, 0.03, 0.03, r * 1.3);
+  b.ball("!plain", 0xe02818, 0, top + h + 0.1, 0, 0.09, 0.11, 0.09, 8, 6).frame(0.34, top + 1.35, 0.2, E * 0.7, 0.5, 0, () => b.lathe("*plain", 0xe8ece8, [[0, 0], [0.28, 0.06], [0.42, 0.19], [0.4, 0.2], [0.26, 0.09], [0, 0.04]], 0, 0, 0, 14).rod("*metal", IRON, 0, 0, 0, 0, 0.34, 0, 0.016, 5));
+  for (const [x, z] of [[2.6, 2.2], [-2.6, 2.2], [0, -2.6]]) b.rod("*metal", 0x8c979c, 0, top + h * 0.8, 0, x, top - 1.5, z, 0.008, 3);
+}
+export const topOfHouse = (l) => H + [2, 2.36, 2.72, 5.26][l];
+// A bed under the roof, for whoever works there: until his wing has walls it has to do.
+function camp(c, k) {
+  if (!c.lives(k)) return;
+  const [x, z, turn] = CHAMBERS[k].shed, side = Math.abs(Math.sin(turn)) > 0.5;
+  c.put("fieldbed", x, z, turn); c.put("suitcase", x + (side ? 0.75 : 0.1), z + (side ? 0.6 : 1.2), 0.3, { solid: 0 }); c.put("lantern", x - (side ? 1.15 : 0.6), z - (side ? 0 : 0.8), 0, { solid: 0 });
+}
+// The motorcycle stands before the house: under boards at first, then under glass, so that one sees it from above.
+function port(c, l) {
+  const { b, W } = c, [x0, z0, x1, z1] = PORT, w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, dark = 0x33393d;
+  b.at(cx, cz).box(l > 1 ? "paving" : "wood", l > 1 ? 0xb8b4ac : 0xb09a80, 0, 0, 0, w - 0.1, 0.05, d).shade(w, d, 0.35);
+  W.floor(x0, z0, x1, z1, 0.05, l < 2);
+  for (const x of [x0 + 0.12, ...(l > 1 ? [] : [x1 - 0.12])]) for (const z of [z0 + 0.12, z1 - 0.12]) { b.at(x, z).on({ tall: true }, () => (l > 1 ? b.box("*metal", dark, 0, 0, 0, 0.12, 2.3, 0.12) : b.box("wood", 0xd8b890, 0, 0, 0, 0.15, 2.2, 0.15)).box("rock", 0xb0a8a0, 0, 0, 0, 0.3, 0.12, 0.3)); W.solids.push({ x, z, hw: 0.09, hd: 0.09, turn: 0 }); }
+  W.cover("port", PORT, 2.6, (q) => {
+    if (l < 2) return void lean(q, [x0, z0, x1, z0 + 1.5], { low: "n", y: 2.1, rise: 0.4, kind: "rust", patched: true, over: 0.15 });
+    q.at(cx, cz).frame(0, 2.36, 0, 0, 0, 0.09, () => {
+      for (const s of [-1, 1]) q.box("*metal", dark, 0, 0, s * (d / 2 - 0.06), w + 0.1, 0.13, 0.1).box("*metal", dark, s * (w / 2), 0, 0, 0.1, 0.13, d);
+      for (let i = 1; i < 4; i++) q.box("*metal", dark, -w / 2 + (i * w) / 4, 0.03, 0, 0.05, 0.08, d);
+      q.frame(0, 0.12, 0, -E, 0, 0, () => q.glass(0, -d / 2, 0, w, d, 0, 0xcfe8ee, 0.16));
+    });
+  });
+  W.lamp(cx, 2, cz, 0xffc070, 11, 6);
+}
+// Only a roof on posts, closed at the back and on one side: how every wing begins. back, side: where boards stand.
+function shed(c, id, o, more) {
+  const { b, W } = c, R = SHEDS[id], [x0, z0, x1, z1] = R, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
+  c.plan.after.push(() => {
+    b.at(cx, cz).box(o.floor[0], o.floor[1], 0, 0, 0, w, 0.06, d).shade(w, d, 0.4);
+    W.floor(x0, z0, x1, z1, 0.06, o.floor[0] === "wood");
+    const y1 = o.y + o.rise, high = (x, z) => { const u = { s: (z1 - z) / d, n: (z - z0) / d, e: (x1 - x) / w, w: (x - x0) / w }[o.low]; return o.y + o.rise * u; };
+    for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1], ...(w > d ? [[0.5, 0], [0.5, 1]] : [[0, 0.5], [1, 0.5]])]) { const x = x0 + 0.12 + (w - 0.24) * i, z = z0 + 0.12 + (d - 0.24) * j; b.at(x, z).box("wood", 0xd8b890, 0, 0, 0, 0.17, high(x, z) - 0.05, 0.17, 0, 0, 0).box("rock", 0xb0a8a0, 0, 0, 0, 0.32, 0.14, 0.32); W.solids.push({ x, z, hw: 0.1, hd: 0.1, turn: 0 }); }
+    for (const at of [o.back, o.side]) {
+      const flat = at === "n" || at === "s", long = flat ? w : d, z = at === "n" ? z0 + 0.06 : at === "s" ? z1 - 0.06 : cz, x = at === "w" ? x0 + 0.06 : at === "e" ? x1 - 0.06 : cx, n = Math.round(long / 0.27), wall = o.wall;
+      b.at(x, z, flat ? 0 : E).on({ tall: true }, () => {
+        if (wall && at === o.back) b.box(wall[0], wall[1], 0, 0, 0, long, 1.9, 0.18);
+        else for (let i = 0; i < n; i++) b.box("wood", pick([0xd8c0a0, 0xc4a884, 0xb49878, 0xe4ccaa]), -long / 2 + (long * (i + 0.5)) / n, 0.08, wob(0.02), long / n - 0.02, 1.75 + wob(0.12), 0.05, 0, 0, wob(0.02));
+        for (const y of [0.5, 1.5]) if (!(wall && at === o.back)) b.box("wood", 0xb8946c, 0, y, 0.05, long, 0.12, 0.05);
+      });
+      W.solids.push({ x, z, hw: flat ? long / 2 : 0.1, hd: flat ? 0.1 : long / 2, turn: 0, tall: true });
+    }
+    W.cover(id, R, y1, (q) => lean(q, R, { low: o.low, y: o.y, rise: o.rise, kind: o.kind, patched: true }));
+    W.lamp(cx, 1.9, cz, 0xffb870, 11, 6);
+    more?.();
+  });
+}
+// What is left of the roof of the old house: the rafters, and shingles over its left half.
+function ruined(b, [x0, z0, x1, z1]) {
+  const S = (z1 - z0) / 2, rise = 2.1, a = Math.atan2(rise, S), long = (S + 0.45) / Math.cos(a), cx = (x0 + x1) / 2, L = (x1 - x0) / 2;
+  b.at(cx, (z0 + z1) / 2);
+  b.box("wood", 0xc0a888, -0.9, H + rise - 0.1, 0, L * 2 - 2, 0.16, 0.16);
+  for (const s of [1, -1]) b.frame(0, H + rise, 0, a, s > 0 ? 0 : P, 0, () => {
+    for (let i = 0; i < 10; i++) { const u = -L + 0.2 + i * 0.95, gone = i > 6 && (i + s) % 3 === 0; b.box("wood", pick([0xc8b090, 0xb09878]), s * u, -0.12, long * (gone ? 0.72 : 0.5), 0.1, 0.14, long * (gone ? 0.5 : 1), 0, gone ? 0.06 : 0); }
+    // Row over row, fewer and fewer to the right.
+    for (let r = 0; r < 9; r++) { const v = 0.24 + r * 0.46, w = L * (1.12 - (r % 3) * 0.12 - (s < 0 ? 0.1 : 0)) + wob(0.5); b.face("shingle", pick([0xc8bcae, 0xb8aca0]), [[s > 0 ? -L - 0.4 : L + 0.4 - w, 0.05, v + 0.24], [s > 0 ? -L - 0.4 + w : L + 0.4, 0.05, v + 0.24], [s > 0 ? -L - 0.4 + w : L + 0.4, 0.07, v - 0.23], [s > 0 ? -L - 0.4 : L + 0.4 - w, 0.07, v - 0.23]], 0, 2, 1, -1); }
+  });
+  const X = -L - 0.06, pts = [[X, H, -S], [X, H, S], [X, H + rise, 0]];
+  b.face("plank", 0xb8a894, pts, 2, 1);
+  return rise + 0.1;
+}
+// One storey and a tight roof. l 1: a cottage of boards, 2: beams, a dormer, a chimney of brick.
+function cottage(c, b, R, l) {
+  const free = [c.st.workshop > 1 ? 0 : 1, c.st.kitchen > 0 ? 0 : 1];
+  void free;
+  return gable(b, R, { kind: l > 1 ? "slate" : "old", rise: l > 1 ? 2.65 : 2.3, over: l > 1 ? 0.6 : 0.5, skin: SKIN[l > 1 ? "strong" : "mended"].skin, trim: l > 1 ? OAK : BEAM, attic: true, gutter: l > 1 ? TONE.copper : 0, more(r) {
+    chimney(b.at(0, 0), -0.6, -10.3, H, l > 1 ? 3.5 : 3, { w: l > 1 ? 0.95 : 0.8, d: 0.7, mat: l > 1 ? undefined : ["rock", 0xd0c6ba] });
+    b.at((R[0] + R[2]) / 2, (R[1] + R[3]) / 2);
+    if (l > 1) { dormer(r, 1, -2.5, 2.7, { hex: 0xf0e3c8 }); dormer(r, 1, 2.5, 2.7, { hex: 0xf0e3c8 }); skylight(r, 1, 0, 2.3, 0.9, 1.1); }
+  } });
+}
+// The upper floor from outside: warm boards, a front of glass, and a dark roof with panels for the sun.
+function upper(c, b, R) {
+  const [x0, z0, x1, z1] = R, h = 2.7, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, W = (x1 - x0) / 2, D = (z1 - z0) / 2, dark = 0x33393d;
+  b.at(cx, cz).box("concrete", 0xc8c0b4, 0, H - 0.02, 0, W * 2 + 0.3, 0.16, D * 2 + 0.3);
+  // Glass from one corner to the other in the south, boards on the other three sides.
+  const y = H + 0.14, wall = (len, dep, turn, holes) => b.frame(0, y, 0, 0, turn, 0, () => {
+    let at = -len / 2;
+    for (const [m, w, lo, hi] of [...holes, [len / 2 + 9, 0]]) {
+      const a = Math.min(len / 2, m - w / 2);
+      if (a > at) b.box("plank", TONE.cedar, (at + a) / 2, 0, dep, a - at, h, 0.18);
+      if (!w) break;
+      b.box("plank", TONE.cedar, m, 0, dep, w, lo, 0.18).box("plank", TONE.cedar, m, hi, dep, w, h - hi, 0.18).box("!plain", 0xa8621e, m, lo, dep - 0.06, w, hi - lo, 0.02).glass(m, lo, dep + 0.02, w, hi - lo, 0, 0xcfe8ee, 0.22);
+      const n = Math.max(1, Math.round(w / 1.1));
+      for (let i = 0; i <= n; i++) b.box("metal", dark, m - w / 2 + (w * i) / n, lo, dep + 0.03, 0.07, hi - lo, 0.12);
+      b.box("metal", dark, m, lo - 0.05, dep + 0.03, w + 0.12, 0.08, 0.14).box("metal", dark, m, hi, dep + 0.03, w + 0.12, 0.08, 0.14);
+      at = m + w / 2;
+    }
+    for (const e of [-1, 1]) b.box("grain", OAK, e * (len / 2), 0, dep, 0.24, h, 0.24);
+    b.box("grain", OAK, 0, h - 0.14, dep + 0.06, len + 0.1, 0.16, 0.14);
+  });
+  wall(W * 2, D, 0, [[-2.1, 3.7, 0.08, 2.3], [2.4, 3, 0.08, 2.3]]);
+  wall(W * 2, D, P, [[1.2, 1.7, 0.9, 2.1]]);
+  wall(D * 2, W, E, [[0.6, 2.6, 0.7, 2.2]]);
+  wall(D * 2, W, -E, [[-0.8, 1.4, 0.9, 2.1]]);
+  const top = gable(b, R, { kind: "steel", y: H + h + 0.12, rise: 2.35, over: 0.75, out: 0.7, skin: WOODEN, trim: 0x2b3135, beams: OAK, gutter: TONE.copper, pipes: () => false, more(r) {
+    solar(r, 1, -1.9, 1.35, 4, 2, 0.96, 1.4); skylight(r, 1, 2.1, 1.7, 1.1, 1.5); skylight(r, 1, 3.6, 1.7, 1.1, 1.5);
+    chimney(b.at(0, 0), -0.6, -10.2, H, 6.2, { w: 1, d: 0.75, mat: ["paving", 0xd0c6b8] });
+  } });
+  void c;
+  return h + 0.12 + top;
+}
+// The veranda before the door: a deck, posts, a rail, a roof; in the end its roof is the balcony of the upper floor.
+function veranda(c, up) {
+  const { b, W, put } = c, [x0, z0, x1, z1] = [-4, -4, 5, -1.7], w = x1 - x0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, d = z1 - z0;
+  b.at(cx, cz).box("plank", 0xb88a60, 0, 0, 0, w, 0.12, d).box("grain", OAK, 0, 0, d / 2, w + 0.06, 0.13, 0.08).shade(w, d, 0.4);
+  W.floor(x0, z0, x1, z1, 0.12);
+  b.at(0.5, z1 + 0.28).box("paving", 0xd8d0c4, 0, 0, 0, 2.2, 0.07, 0.6);
+  const posts = [x0 + 0.12, -1.6, -0.55, 1.55, 3.2, x1 - 0.12];
+  for (const [i, x] of posts.entries()) {
+    b.at(x, z1 - 0.12).on({ tall: true }, () => b.box("grain", OAK, 0, 0, 0, 0.19, 2.5, 0.19).box("rock", 0xc8c0b4, 0, 0, 0, 0.34, 0.3, 0.34));
+    W.solids.push({ x, z: z1 - 0.12, hw: 0.12, hd: 0.12, turn: 0 });
+    const n = posts[i + 1];
+    if (n === undefined || i === 2) continue;
+    const l = n - x, m = l / 2;
+    b.at(x, z1 - 0.12).box("grain", OAK, m, 0.88, 0, l, 0.07, 0.1);
+    if (up) b.glass(m, 0.2, 0, l - 0.2, 0.66, 0, 0xcfe8ee, 0.3).box("*metal", IRON, m, 0.16, 0, l - 0.16, 0.05, 0.06); else for (let k = 1; k < l / 0.16; k++) b.box("grain", CREAM, k * 0.16, 0.14, 0, 0.045, 0.74, 0.045);
+    W.solids.push({ x: x + m, z: z1 - 0.12, hw: m, hd: 0.06, turn: 0 });
+  }
+  W.cover("veranda", [x0, z0, x1, z1], up ? 3.7 : 3.2, (q) => {
+    if (!up) return void lean(q, [x0, z0, x1, z1], { low: "s", y: 2.4, rise: 0.55, kind: "slate", over: 0.3, trim: OAK });
+    // The balcony: boards, a rail of glass, a table and two chairs under an umbrella, flowers.
+    q.at(cx, cz).box("concrete", 0xc8c0b4, 0, 2.52, 0.1, w + 0.3, 0.16, d + 0.3).box("plank", 0xc89a6c, 0, 2.68, 0.1, w + 0.2, 0.04, d + 0.2).box("grain", OAK, 0, 2.4, d / 2, w + 0.3, 0.16, 0.16);
+    for (const [x, z, l, t] of [[0, d / 2 + 0.18, w + 0.2, 0], [-w / 2 - 0.08, 0.1, d, E], [w / 2 + 0.08, 0.1, d, E]]) q.frame(x, 2.72, z, 0, t, 0, () => { q.glass(0, 0.06, 0, l, 0.78, 0, 0xcfe8ee, 0.34).box("grain", OAK, 0, 0.84, 0, l, 0.06, 0.09); for (let i = 0; i <= Math.round(l / 1.5); i++) q.box("*metal", IRON, -l / 2 + (l * i) / Math.round(l / 1.5), 0, 0, 0.05, 0.86, 0.05); });
+    q.frame(-2.6, 2.72, 0.2, 0, 0, 0, () => c.W.draw("round", q, { set: 0 })); for (const s of [-1, 1]) q.frame(-2.6 + s * 0.75, 2.72, 0.2, 0, -s * E, 0, () => c.W.draw("chair", q, { pad: 0xc8603c }));
+    for (const x of [1, 2.2, 3.4]) q.frame(x, 2.72, d / 2 - 0.2, 0, 0, 0, () => planter(q, 0.9));
+  });
+  put("bench", -2.7, -3.55, 0, { lift: 0.12 }); put("woodpile", 3.6, -3.62, 0, { lift: 0.12, solid: 1, w: 1.8 });
+  W.lamp(-0.9, 2.1, -2.6, 0xffb860, 13, 7); W.lamp(3.4, 2.1, -2.6, 0xffb860, 11, 6);
+}
+export function planter(b, w = 1, hexes = [0xe05a4a, 0xf4e4c8, 0xf0b83c, 0xd878a8]) {
+  b.box("wood", 0xb98a5c, 0, 0, 0, w, 0.32, 0.34).box("dirt", 0x9a8a80, 0, 0.32, 0, w - 0.08, 0.02, 0.26);
+  for (let i = 0; i < w * 6; i++) b.plant("bloom", hexes[i % hexes.length], -w / 2 + 0.1 + ((i + 0.5) * (w - 0.2)) / (w * 6), wob(0.12), 0.44, 0.36, rand() * 3, 2, 0.2, 0.3);
+  return b;
+}
+// Before the kitchen: boards, beams with a climbing plant and lights over them. The long table is a thing of its own, see pot.js.
+function terrace(c) {
+  const { b, W, put } = c, [x0, z0, x1, z1] = TERRACE, w = x1 - x0 - 0.15, d = z1 - z0, cx = (x0 + x1) / 2 + 0.05, cz = (z0 + z1) / 2;
+  b.at(cx, cz).box("plank", 0xc0946a, 0, 0, 0, w, 0.1, d).box("grain", OAK, 0, 0, d / 2, w, 0.11, 0.07).shade(w, d, 0.35);
+  W.floor(x0, z0, x1, z1, 0.1);
+  const px = [x0 + 0.35, cx, x1 - 0.2];
+  for (const x of px) { b.at(x, z1 - 0.2).on({ tall: true }, () => b.box("grain", OAK, 0, 0, 0, 0.17, 2.45, 0.17).box("rock", 0xc8c0b4, 0, 0, 0, 0.32, 0.26, 0.32)); W.solids.push({ x, z: z1 - 0.2, hw: 0.11, hd: 0.11, turn: 0 }); }
+  W.cover("terrace", TERRACE, 2.7, (q) => {
+    q.at(cx, cz);
+    for (const z of [d / 2 - 0.2, -d / 2 + 0.12]) q.box("grain", OAK, 0, 2.42, z, w + 0.3, 0.17, 0.13);
+    for (let i = 0; i < 9; i++) q.box("grain", BEAM, -w / 2 + 0.1 + (i * (w - 0.2)) / 8, 2.58, 0.05, 0.08, 0.14, d + 0.5);
+    for (let i = 0; i < 30; i++) q.tuft("vineleaf", pick([0x9ac86a, 0xb8d880, 0x7fb058, 0xd8a850]), -w / 2 + rand() * w * 0.62, 2.76 + wob(0.14), -d / 2 + rand() * d, 0.55, 0.55, 2, 0.12);
+  });
+  for (let i = 0; i < 12; i++) b.at(cx, z1 - 0.32).ball("!plain", 0xffd48a, -w / 2 + 0.4 + (i * (w - 0.8)) / 11, 2.24 - Math.sin(((i % 6) / 5.5) * P) * 0.16, 0, 0.055, 0.065, 0.055, 6, 4);
+  for (const x of [x0 + 0.95, x1 - 0.9]) { b.at(x, z1 + 0.05); planter(b, 1.1); W.solids.push({ x, z: z1 + 0.05, hw: 0.55, hd: 0.2, turn: 0 }); }
+  W.lamp(cx, 2, cz + 0.4, 0xffc070, 15, 8);
+  void put;
+}
+// The white turret on the ridge of the warehouse.
+function lantern(b, u, y, k = 1) {
+  b.box("plank", CREAM, u, y - 0.2, 0, 0.9 * k, 0.95, 0.9 * k).box("!plain", TONE.warm, u, y + 0.3, 0, 0.92 * k, 0.32, 0.6 * k).box("!plain", TONE.warm, u, y + 0.3, 0, 0.6 * k, 0.32, 0.92 * k).lathe("plain", 0x39434b, [[0.86 * k, 0], [0.06, 0.62], [0, 0.62]], u, y + 0.75, 0, 4, 0, P / 4).rod("*metal", 0xd8b050, u, y + 1.3, 0, u, y + 1.8, 0, 0.02, 5).box("*metal", 0xd8b050, u + 0.12, y + 1.62, 0, 0.5, 0.06, 0.02);
+}
+// The tall chimney of the smeltery: brick, bands of iron, a white and red head.
+function stack(b, x, z, h, w) {
+  for (let i = 0; i < 6; i++) { const k = 1 - i * 0.045; b.box("brick", i % 2 ? 0xe0c4b8 : 0xd0b0a2, x, H - 0.4 + ((h - H + 0.4) * i) / 6, z, w * k, (h - H + 0.4) / 6 + 0.01, w * k); }
+  for (const y of [H + 0.9, h - 1.1]) b.box("*metal", IRON, x, y, z, w * 0.95, 0.09, w * 0.95);
+  for (const [i, hex] of [[0, 0xf0e8da], [1, 0xc23a28], [2, 0xf0e8da]]) b.box("plain", hex, x, h - 0.72 + i * 0.22, z, w * 0.82, 0.22, w * 0.82);
+  b.box("concrete", 0xb8b0a4, x, h - 0.06, z, w * 0.98, 0.12, w * 0.98).box("plain", 0x14100e, x, h + 0.05, z, w * 0.5, 0.02, w * 0.5);
+}
+// The bolt of the car over the gate of the garage.
+function emblem(b, l) {
+  if (l < 3) return;
+  b.box("plain", 0x1f2326, 0, H + 0.12, 0.06, 2.3, 0.62, 0.06).box("*plain", 0xe0641c, 0, H + 0.72, 0.07, 2.36, 0.05, 0.08).box("*plain", 0xe0641c, 0, H + 0.1, 0.07, 2.36, 0.05, 0.08);
+  for (const [x, y, w, r] of [[-0.45, 0.52, 0.85, 0.18], [0, 0.4, 0.42, -0.95], [0.45, 0.28, 0.85, 0.18]]) b.box(l > 3 ? "!plain" : "plain", 0xffd23c, x, H + y - 0.06, 0.1, w, 0.13, 0.03, 0, 0, r);
+}
+export { FLOOR };

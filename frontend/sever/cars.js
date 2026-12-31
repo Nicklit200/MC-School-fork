@@ -14,7 +14,7 @@ import { ITEMS } from "./data.js";
 import { item, dispose, unpack } from "./models.js";
 import { more } from "./sound.js";
 import { horn } from "./parking.js";
-import { berth, catches, covers, glide, hallOf, homed, house } from "./carbay.js";
+import { berth, catches, covers, garaged, glide, hallOf, homed, house } from "./carbay.js";
 import { chore, dead, dents, runs } from "./grom.js";
 import { createFitting } from "./fitting.js";
 import { v8 } from "./roar.js";
@@ -173,7 +173,7 @@ export function createCars(g) {
     const { hw, hd, door } = best.m, [u, v] = seen(best, s), burnt = best.is.burnt, f = best.find;
     const q = what === "boot" && (burnt || v < -hd + 0.3) ? spot(best, 0, burnt ? hd : -hd) : what === "seat" ? spot(best, hw, door) : spot(best, clamp(u, -hw, hw), clamp(v, -hd, hd));
     const h = (best.hand ??= { t: "car", r: 0.3, size: 1, car: best });
-    Object.assign(h, q, { r: what === "fix" ? 0.6 : 0.3, l: best.l, what, lock: what === "boot" ? f?.lock || null : null, name: f?.name, kind: f?.kind, seen: f?.seen });
+    Object.assign(h, q, { r: 0.3, l: best.l, what, lock: what === "boot" ? f?.lock || null : null, name: f?.name, kind: f?.kind, seen: f?.seen });
     h.label = what === "boot" ? (f ? (burnt ? (f.seen ? "Взять вещи" : "Сгоревшая машина") : pickup(best) ? "Осмотреть кузов" : f.seen ? "Багажник: взять вещи" : "Открыть багажник") : best.is.alive ? "Багажник: занято " + s[best.thing.store].filter(Boolean).length + " из " + s[best.thing.store].length : best.lid > 0.5 ? "Багажник" : "Открыть багажник") : what === "seat" ? (best.is.locked ? "Дверь заперта" : best.kind === "tractor" ? "Залезть на трактор" : best.kind === "grom" ? "Сесть в «Гром»" : "Сесть в машину") : what === "fix" ? chore(s).text : best.kind === "grom" ? "Толкать «Гром»: держите и ведите" : "Толкать: держите и ведите";
     // Two things in one place: what a tap does, and in small letters under it what holding does.
     h.sub = what === "boot" && both(best) ? "держать: толкать" : "";
@@ -346,7 +346,7 @@ export function createCars(g) {
     g.going([0, 0]);
   }
   // How much of it would be in something there.
-  const solid = (c) => { const w = g.world, skip = c.thing || c.solid || c, far = w.edge + 1.25; return chassis2([c.m.hw, c.m.hd], (x, z, r) => w.blocked(x, z, r, skip, 0) || max(abs(x), abs(z)) > far - r || w.inHouse(x, z, 0)); };
+  const solid = (c) => { const w = g.world, skip = c.thing || c.solid || c, far = w.edge + 1.25; return chassis2([c.m.hw, c.m.hd], (x, z, r) => w.blocked(x, z, r, skip, 0) || max(abs(x), abs(z)) > far - r || (w.inHouse(x, z, 0) && !garaged(s, x, z))); };
   function drive(dt) {
     const { c, body: b } = sat, f = s.zone ? AFIELD : FEEL.grom, bad = solid(c);
     sat.wait = g.pull() < 0.1 ? 0 : max(0, sat.wait - dt);
@@ -393,7 +393,7 @@ export function createCars(g) {
     show(true);
     g.play("boil");
     for (let i = 0; i < 6; i++) { const q = spot(c, (i - 2.5) * 0.25, c.m.hd - 0.5); g.puff(q.x, 0.9, q.z, 0xf0f2f0, 2.2, 1.6); }
-    g.say(s.zone ? "«Гром» заглох! Михалыч заберёт его, когда вы поедете домой" : "«Гром» заглох! Закатите его в автобокс и почините", 4600);
+    g.say(s.zone ? "«Гром» заглох! Михалыч заберёт его, когда вы поедете домой" : "«Гром» заглох! Закатите его в гараж и почините", 4600);
   }
   // Nose or tail first through its own gate: the last bit it finds by itself.
   function enters(c) {

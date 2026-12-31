@@ -29,8 +29,8 @@ export const ITEMS = {
   // Only the masters in the big buildings of a settlement make these, and only when they are ordered, see works.js.
   armorplate: { name: "Бронеплита", max: 10, keep: true, note: "Толстая и тяжёлая. Для титановой брони и для машины. Льют в плавильне на заказ." },
   beam: { name: "Усиленная балка", max: 10, keep: true, note: "Дуб в железной оковке. На ней держится второй ярус склада. Делают на лесопилке на заказ." },
-  section: { name: "Секция стального забора", max: 10, keep: true, note: "Два метра стальных прутьев. Ставится в окне стройки. Куют в кузнице на заказ." },
-  cararmor: { name: "Броня для «Грома»", max: 1, keep: true, note: "Листы на борта и решётки на стёкла. Куют в кузнице на заказ, вешают на «Гром» в автобоксе." },
+  section: { name: "Секция стального забора", max: 10, keep: true, note: "Два метра стальных прутьев. Ею закрывают пролом в заборе. Куют в кузнице на заказ." },
+  cararmor: { name: "Броня для «Грома»", max: 1, keep: true, note: "Листы на борта и решётки на стёкла. Куют в кузнице на заказ, вешают на «Гром» в гараже." },
   powder: { name: "Порох", max: 20, note: "Без него не собрать огнестрел. Смешивается из серы и угля." },
   lead: { name: "Свинец", max: 20, note: "Серые тяжёлые глыбы в Глубоком руднике. Для автомата и минигана." },
   sulfur: { name: "Сера", max: 20, note: "Жёлтые глыбы в Глубоком руднике. С углём даёт порох." },
@@ -98,9 +98,9 @@ export const ITEMS = {
   // The trading city, see mall.js. Gold and stones are good for nothing but the market on its roof.
   gold: { name: "Золото", max: 10, keep: true, note: "Кольца и цепочки. Торговцы на крыше торгового города берут их охотно." },
   gem: { name: "Самоцвет", max: 5, keep: true, note: "Рубины и сапфиры. За такие отдают лучшее, что есть под прилавком." },
-  gnome: { name: "Садовый гном", max: 1, keep: true, note: "Стоит во дворе и держит фонарь. Ставится через меню стройки." },
-  flamingo: { name: "Розовый фламинго", max: 1, keep: true, note: "Весёлая птица для двора. Ставится через меню стройки." },
-  owl: { name: "Каменная сова", max: 1, keep: true, note: "Сторожит двор и никогда не моргает. Ставится через меню стройки." },
+  gnome: { name: "Садовый гном", max: 1, keep: true, note: "Стоит в саду и держит фонарь. Дома сам найдёт себе место." },
+  flamingo: { name: "Розовый фламинго", max: 1, keep: true, note: "Весёлая птица для сада. Дома сама найдёт себе место." },
+  owl: { name: "Каменная сова", max: 1, keep: true, note: "Сторожит сад и никогда не моргает. Дома сама найдёт себе место." },
   disc: { name: "Отрезной диск", max: 10, keep: true, carry: true, note: "Одного диска хватает на одну решётку." },
   wheel: { name: "Велосипедное колесо", max: 4, keep: true, note: "На велосипед нужно два. Попадаются очень редко." },
   chain: { name: "Велосипедная цепь", max: 2, keep: true, note: "Без неё педали крутятся впустую. Попадается очень редко." },
@@ -292,7 +292,7 @@ export const BUILDS = {
   bike: { name: "Велосипед с багажником", cost: { wheel: 2, chain: 1, ingot: 6, bolts: 4, tape: 2 }, note: "На нём доезжают до депо, дубового леса и глубокого рудника. В багажнике 15 ячеек, дома всё из него само ложится на склад.", cells: 15, once: true, at: "bench" },
   garage: { name: "Гараж", cost: { plank: 16, ingot: 8, stone: 10, nails: 12, bolts: 6 }, note: "Крыша для велосипеда и место для работы. Здесь собирают мотоцикл.", once: true },
   // The room for the car. He builds it with his own hands, nobody has to live here for it, see carbay.js.
-  carbay: { name: "Автобокс", cost: { plank: 20, ingot: 10, stone: 16, nails: 16, bolts: 8 }, note: "Большой гараж для «Грома»: ворота, яма, свет. Закатите машину внутрь, руками, и Михалыч её починит.", once: true },
+  carbay: { name: "Место для «Грома»", cost: { plank: 20, ingot: 10, stone: 16, nails: 16, bolts: 8 }, note: "Большой гараж для «Грома»: ворота, яма, свет. Закатите машину внутрь, руками, и Михалыч её починит.", once: true },
   moto: { name: "Мотоцикл", cost: { frame: 1, block: 1, gastank: 1, tyre: 2, battery: 1, steel: 4, bolts: 8, tape: 2 }, note: "Быстрее велосипеда и увозит вдвое больше: 30 ячеек. На нём доезжают до фермы, городка и бункера. На поездку сквозь туман нужна канистра бензина.", cells: 30, once: true, at: "garage" },
   // Everybody who lives here eats out of it, see village.js.
   pot: { name: "Общий котёл", cost: { ingot: 3, log: 6, stone: 6 }, note: "Горячая еда для всех, кто живёт у вас, и длинный стол со скамьями. Горячему все рады, и продуктов уходит меньше.", once: true, at: "bench" },
@@ -510,7 +510,8 @@ export const CHAPTERS = [
   { title: "Ржавая жила", story: "Для брони и рации нужно железо. Его много в старом карьере.", steps: [
     // The furnace, the saw and the first three bars take eleven of them.
     { tasks: [t("get:iron", 12, "Добыть железо в карьере", "ore:2")] },
-    { tasks: [t("build:bench", 1, "Построить верстак дома", "build:bench")] },
+    // The first two things he builds. Whoever has mended his house before does not hear of it (had).
+    { tasks: [t("build:bench", 1, "Построить верстак дома", "build:bench"), t("build:home", 1, "Починить дом", "build:home", { had: true })] },
   ] },
   { title: "Огонь и металл", story: "Руда сама по себе бесполезна. Её нужно расплавить.", steps: [
     { tasks: [t("build:furnace", 1, "Построить плавильную печь", "build:furnace"), t("build:saw", 1, "Построить столярный стол", "build:saw")] },
@@ -528,7 +529,7 @@ export const CHAPTERS = [
     { tasks: [t("once:saddle", 1, "Сесть на велосипед", "bike"), t("zone:3", 1, "Доехать до грузового депо", "zone:3")] },
     { tasks: [t("with:out", 1, "Вызволить человека", "voice")] },
     { tasks: [t("with:home", 1, "Привести его домой", "zone:0")] },
-    { tasks: [t("with:place", 1, "Показать, где ставить палатку", "guest")] },
+    { tasks: [t("with:place", 1, "Сказать ему, где он будет спать", "guest")] },
     { say: "Теперь это не только моя работа.", tasks: [t("with:order", 1, "Дать ему первую работу", "order")] },
   ] },
   { title: "Хозяин депо", story: "Смотритель до сих пор охраняет склад. В красных ящиках лежат платы.", steps: [
@@ -547,9 +548,9 @@ export const CHAPTERS = [
   { title: "Золотые руки", story: "Машину в одиночку не поднять. За дубовым лесом видели человека, который чинил всё, что ездит.", steps: [
     { say: "Он где-то там: на ферме или в городке.", tasks: [t("with:mechanic", 1, "Найти механика: ферма или городок", "mechanic")] },
   ] },
-  { title: "Крепость", part: "Орда", story: "Орда уже близко. Стены решат всё.", steps: [
-    { say: "Три входа: дверь, пролом, коридор. Закрою все.", tasks: [t("build:fort", 3, "Закрыть проходы в дом", "build:wall"), t("build:loop", 1, "Поставить стену с бойницей", "build:loop")] },
-    { say: "Дерево долго не простоит.", tasks: [t("up", 3, "Укрепить стены кирпичом", "fort")] },
+  { title: "Крепость", part: "Орда", story: "Орда уже близко. Забор решит всё.", steps: [
+    { say: "Двор открыт со всех сторон. Нужен забор.", tasks: [t("build:fort", 1, "Поставить забор вокруг дома", "build:wall")] },
+    { say: "Дерево долго не простоит.", tasks: [t("up", 1, "Укрепить забор кирпичом и сталью", "fort")] },
     { tasks: [t("build:siren", 1, "Построить сирену", "build:siren")] },
     { say: "Оружие, бинты, стены. Можно звать.", tasks: [t("horde", 1, "Отбить Орду", "siren")] },
   ] },

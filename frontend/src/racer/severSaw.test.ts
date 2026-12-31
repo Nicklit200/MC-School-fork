@@ -27,6 +27,8 @@ vi.mock('three', async (load) => {
   }
   return { ...real, WebGLRenderer, TextureLoader }
 })
+// The house is drawn with pictures from a file, and nobody loads them here.
+vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 // Nobody hears anything here, but everything that would be heard is written down.
 const heard: any[] = []
 vi.mock('../../sever/sound.js', async (load) => ({
@@ -407,6 +409,9 @@ describe('Sever saw in the game', () => {
     s.bag[0] = inv.make('machete')
     for (const o of [...g.world.objects]) if (o.node && o.t !== 'tree') { g.world.remove(o); o.g.removeFromParent() }
     g.world.changed()
+    // The trees of the yard stand at its edge: he begins not far from one of them.
+    const tree = g.world.objects.find((o: any) => o.t === 'tree' && o.z > 14)
+    Object.assign(s, { x: tree.x + 3, z: tree.z - 2 })
     const n = s.count['cut:tree'] || 0
     g.setAuto(true)
     run(25, () => (s.count['cut:tree'] || 0) > n)

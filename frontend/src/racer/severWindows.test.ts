@@ -37,6 +37,8 @@ vi.mock('three', async (load) => {
   }
   return { ...real, WebGLRenderer, TextureLoader }
 })
+// The house is drawn with pictures from a file, and nobody loads them here.
+vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 
 let g: any, s: any
 const $ = (q: string) => document.querySelector(q) as HTMLElement, $$ = (q: string) => [...document.querySelectorAll(q)] as HTMLElement[]
@@ -240,11 +242,11 @@ describe('Sever storehouse window', () => {
     g.panel.refresh()
     expect([state(), op('more').className]).toEqual([['30 / 30', 'full', '100%', 'Склад полон.'], 'gold wide'])
     twice('bag:1')
-    expect([s.bag[1], text('.stock .note')]).toEqual([{ k: 'nails', n: 2 }, 'Склад полон. Поставьте ещё полку, и места станет больше.'])
-    // The button leads to a shelf he could build.
+    expect([s.bag[1], text('.stock .note')]).toEqual([{ k: 'nails', n: 2 }, 'Склад полон. Улучшите склад, и места станет больше.'])
+    // The button leads to the store in the window of the base.
     op('more').click()
-    expect([g.panel.mode, text('.blue h2')]).toEqual(['craft', 'Малая полка'])
-    expect(text('.blue .have')).toBe('Склад полон, 30 / 30')
+    expect([g.panel.mode, g.base.on, g.base.id]).toEqual([null, true, 'store'])
+    g.base.close()
     // The backpack says it in one line, at home only.
     g.panel.open('bag')
     expect([text('.mine .shelves'), $('.mine .shelves').className]).toEqual(['Склад полон, 30 / 30', 'shelves full'])
@@ -579,7 +581,7 @@ describe('Sever packing before an outing', () => {
     for (let i = 0; i < 15; i++) s.chest[i] = g.make('log', 20)
     g.panel.refresh()
     tap('bag:20')
-    expect([s.bag[20].n, note()]).toEqual([20, 'Склад полон. Поставьте ещё полку, и места станет больше.'])
+    expect([s.bag[20].n, note()]).toEqual([20, 'Склад полон. Улучшите склад, и места станет больше.'])
   })
 
   it('heals him with the weakest that lies at home, and says what is missing in one line', () => {
@@ -672,15 +674,15 @@ describe('Sever words about the storehouse', () => {
     vi.advanceTimersByTime(8000)
     expect($('.brought')).toBeNull()
     g.panel.brought([['log', 1]], false, ['bag'])
-    expect(text('.brought p')).toBe('Склад полон, часть вещей осталась в рюкзаке. Поставьте ещё полку.')
+    expect(text('.brought p')).toBe('Склад полон, часть вещей осталась в рюкзаке. Улучшите склад.')
     g.panel.brought([], false, ['trunk'])
-    expect([text('.brought h3'), text('.brought p')]).toEqual(['Склад полон', 'Всё осталось в багажнике велосипеда. Поставьте ещё полку.'])
+    expect([text('.brought h3'), text('.brought p')]).toEqual(['Склад полон', 'Всё осталось в багажнике велосипеда. Улучшите склад.'])
   })
 
   it('has a label at the shelves that says how full they are', () => {
     const at = (list: any[]) => { const o = near('chest'); s.chest = list; Object.assign(s, { x: o.x, z: o.z + 1 }); g.face(Math.PI); g.update(0.3); return g.nearest()?.t === 'chest' ? $('#tip').textContent : 'not near' }
     const full = (n: number) => Array.from({ length: 15 }, (_, i) => (i < n ? g.make('stone', 20) : null))
-    expect([at(full(4)), at(full(13)), at(full(15))]).toEqual(['Склад: занято 4 из 15', 'Склад: осталось 2 места', 'Склад полон: поставьте ещё полку'])
+    expect([at(full(4)), at(full(13)), at(full(15))]).toEqual(['Склад: занято 4 из 15', 'Склад: осталось 2 места', 'Склад полон: улучшите склад'])
   })
 
   it('speaks of no boxes at home, no waiting and nothing to be fetched in the help', () => {

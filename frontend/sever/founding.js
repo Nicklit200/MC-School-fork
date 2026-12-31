@@ -1,9 +1,10 @@
 // The moment when the yard becomes a settlement: the fifth one has a place of his own, all of them come to the fire, one says
-// it, another one answers. Then the picture goes up until the whole yard is in it, the green line moves outwards, and a fence
-// comes out of the ground all around, with dust and hammering. Nothing is asked and nothing has to be pressed. What it
-// changes is written down before the picture moves, so nothing can be lost on the way. The rules: works.js.
+// it, another one answers. Then the picture goes up until the whole estate is in it, and flags rise over the gates and across the
+// court, with dust and hammering. Nothing is asked and nothing has to be pressed. What it changes is written down before the
+// picture moves, so nothing can be lost on the way. The rules: works.js, the flags: festive() in estateground.js.
 import * as T from "three";
 import { REPLY, SPOKEN, found, grown } from "./works.js";
+import { LINE } from "./plot.js";
 
 const SIN = Math.sin(0.62), COS = Math.cos(0.62);
 // Seconds: CALM: so long nothing else may be going on before it begins, WALK: so long they may need to the fire, TURN: until the
@@ -16,7 +17,7 @@ const ease = (v) => v * v * (3 - 2 * v);
 // stand there, far from the rest first, done(): the picture is his again.
 export function createFounding(g) {
   const { s, cam, sun, scene, el } = g, at = new T.Vector3(), eye = new T.Vector3();
-  let phase = "", t = 0, k = 0, calm = 0, move = null, knock = 0, who = [], fire = null, stood = false;
+  let phase = "", t = 0, k = 0, calm = 0, seen = 0, knock = 0, who = [], fire = null, stood = false;
 
   function stop() {
     if (!phase) return;
@@ -56,21 +57,21 @@ export function createFounding(g) {
   }
   function begin() {
     phase = "grow";
-    t = knock = 0;
+    t = knock = seen = 0;
     stood = false;
     found(s);
     g.crowd(false);
-    move = g.world.widen();
     g.still(true);
     g.save();
   }
+  // The flags and garlands come up out of the ground.
+  const raise = (u) => { for (const m of g.world.place?.W.groups.get("town") || []) { m.visible = u > 0; m.position.y = (u - 1) * 5; } };
   // Everything as it will be from now on.
   function stand() {
     if (stood) return;
     stood = true;
     t = LEAD + LAY;
-    move(1);
-    g.world.fence.grow(1);
+    raise(1);
   }
   function build(dt) {
     const was = t;
@@ -79,8 +80,9 @@ export function createFounding(g) {
     if (stood) return void (t > LEAD + LAY + STAY && ((phase = ""), (t = 0)));
     if (t < LEAD) return;
     const u = Math.min(1, (t - LEAD) / LAY);
-    move(ease(Math.min(1, u * 1.25)));
-    for (const { x, z, gate } of g.world.fence.grow(u)) { g.puff(x, 0.3, z, 0xe2d6bc, gate ? 5 : 3, 0.8); g.burst(x, 0.5, z, [0xe6cfae, 0xb8946c, 0x7a5742], gate ? 8 : 3, 1.4, 0.16); }
+    raise(ease(u));
+    // Along the fence, one after the other, whoever works there is seen by his dust.
+    while (seen < LINE.length * u) { const { x, z, gate } = LINE[seen++]; g.puff(x, 0.3, z, 0xe2d6bc, gate ? 5 : 3, 0.8); g.burst(x, 0.8, z, [0xf0c040, 0xe05a3a, 0x3fa0d0], gate ? 14 : 4, 1.6, 0.1); }
     if ((knock -= dt) < 0) { knock = 0.17; g.play(Math.random() < 0.3 ? "chop" : "nail", 0.9); }
     if (u >= 1) stand();
   }
@@ -104,7 +106,7 @@ export function createFounding(g) {
     const f = k ? 34 : 19;
     if (sun.shadow.camera.right !== f) { Object.assign(sun.shadow.camera, { left: -f, right: f, top: f, bottom: -f }); sun.shadow.camera.updateProjectionMatrix(); }
     if (k) { sun.target.position.set(0, 0, 0); sun.position.set(dir[0] * 1.9, dir[1] * 1.9, dir[2] * 1.9); }
-    if (!on && !k) { move = null; g.still(false); g.done(); }
+    if (!on && !k) { g.still(false); g.done(); }
   }
   // Whoever does not want to wait taps on the picture.
   el.addEventListener("pointerdown", () => { if (phase !== "grow" || t < 0.4) return; if (!stood) stand(); else { phase = ""; t = 0; } });

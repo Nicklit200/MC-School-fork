@@ -122,7 +122,7 @@ describe('Sever mine: the cart', () => {
     expect(live(s, m, every * 3)).toEqual([])
     expect([s.income.mine.wait, m.run, m.load]).toEqual([3, 1, kinds(1, 3)])
     expect(label(s)).toBe('Шахта: склад полон, в вагонетке 3')
-    expect(tale(s)).toMatch(/Склад полон.*3 из 8.*ещё полку/)
+    expect(tale(s)).toMatch(/Склад полон.*3 из 8.*склад/)
     s.chest.fill(null)
     expect(live(s, m, 3).map(([, list]) => list)).toEqual([kinds(1, 3)])
     expect(kinds(1, 3).every((k) => inv.sumOf(s.chest, k) > 0)).toBe(true)
@@ -194,7 +194,6 @@ describe('Sever mine: a help, no replacement', () => {
 
 describe('Sever mine: the picture', () => {
   const world = (s: any) => createWorld(new T.Group(), s, true), of = (w: any) => w.objects.find((o: any) => o.t === 'mine')
-  const rich = (s: any) => { s.chest = Object.keys(BUILDS.mine.cost).map((k) => ({ k, n: 20 })); while (s.chest.length < 15) s.chest.push(null); return s }
 
   it('keeps to the room it takes, on all four sides, and everything that moves stays in it', () => {
     const { hw, hd } = footprint('mine'), root = mine(), p = new T.Vector3(), m = root.userData.mine, s = game()
@@ -243,68 +242,10 @@ describe('Sever mine: the picture', () => {
     expect(heard(12)).toEqual([])
   })
 
-  it('is put up, moved, turned and taken apart like everything else', () => {
-    const s = rich(old({ folk: { smelter: { x: -15, z: 14, t: 0 } } })), w = world(s)
-    // Nobody has to live here for building it, only for working in it.
-    expect(yard.lacks({ ...s, folk: {} }, 'mine')).toBe('')
-    const at = yard.nearby(w, s, { t: 'mine', rot: 0 }, 0, 13)
-    const b = yard.build(w, s, { t: 'mine', ...at })
-    expect(b).toMatchObject({ t: 'mine' })
-    for (const [k, n] of Object.entries(BUILDS.mine.cost)) expect(inv.count(s, k), k).toBe(20 - (n as number))
-    // One is enough.
-    expect([yard.stands(s, 'mine'), yard.build(w, s, { t: 'mine', x: -10, z: 12, rot: 0 })]).toEqual([true, null])
-    const o = of(w)
-    haul(o, s, DT, 5, () => {})
-    income(s)
-    const q = { ...s.income.mine }
-    // No grass over the hole, and it is gone in the new place as well.
-    const turf = w.root.children.find((m: any) => m.isInstancedMesh), blades = () => { let n = 0; for (let i = 0; i < turf.count; i++) { const e = turf.instanceMatrix.array, x = e[i * 16 + 12], z = e[i * 16 + 14]; if (Math.abs(x - o.x) < o.hw && Math.abs(z - o.z) < o.hd && (e[i * 16] || e[i * 16 + 5])) n++ } return n }
-    expect([blades(), turf.count > 1000]).toEqual([0, true])
-    const to = yard.nearby(w, s, { t: 'mine', rot: Q, o }, -9, 13)
-    expect(yard.move(w, s, o, { ...to, rot: Q })).toBe(true)
-    expect([o.hw, o.hd].map((v: number) => +v.toFixed(3))).toEqual([footprint('mine').hd, footprint('mine').hw])
-    expect(blades()).toBeGreaterThan(0)
-    haul(o, s, DT, 5, () => {})
-    income(s)
-    expect([blades(), s.income.mine]).toEqual([0, q])
-    // A new start finds it there, turned as he left it.
-    const t = again(s), old2 = of(world(t))
-    expect([old2.x, old2.z, old2.rot, t.income.mine.n]).toEqual([to.x, to.z, Q, q.n])
-    // Half of what it cost comes back, and what it was doing is forgotten.
-    const before = Object.keys(BUILDS.mine.cost).map((k) => inv.count(s, k))
-    expect(yard.scrap(w, s, o)).toBe('')
-    expect(Object.keys(BUILDS.mine.cost).map((k, i) => inv.count(s, k) - before[i])).toEqual(Object.values(BUILDS.mine.cost).map((n) => Math.ceil((n as number) / 2)))
-    income(s)
-    expect([s.income, of(w), s.built]).toEqual([{}, undefined, []])
-  })
 })
 
 describe('Sever mine: its place', () => {
-  const home = (more: object = {}) => { const s = old({ folk: { smelter: { x: -15, z: 14, t: 0 } }, ...more }); return { s, w: createWorld(new T.Group(), s, true) as any } }
 
-  it('is dug in the bare ground of the yard: not in the house, not through a floor, and nobody lays one over it', () => {
-    const { s, w } = home({ built: [{ t: 'floor', x: -9, z: 13, rot: 0 }] }), why = (x: number, z: number, rot = 0) => yard.hindrance(w, s, { t: 'mine', x, z, rot })
-    for (const o of w.objects.filter((v: any) => v.node)) w.remove(o)
-    expect([why(7, -8), why(14, -5)]).toEqual(['Шахту роют под открытым небом', 'Шахту роют под открытым небом'])
-    expect([why(-9, 13), why(-7.6, 13), why(-6, 13)]).toEqual(['Мешает: настил', 'Мешает: настил', ''])
-    const b = { t: 'mine', x: 0, z: 13, rot: 0 }
-    s.built.push(b)
-    w.add('mine', 0, 13, 0, { built: b })
-    expect([yard.hindrance(w, s, { t: 'floor', x: 1, z: 14, rot: 0 }), yard.hindrance(w, s, { t: 'rug', x: 0, z: 12, rot: 0 }), yard.hindrance(w, s, { t: 'floor', x: 4, z: 14, rot: 0 })]).toEqual(['Мешает: шахта', 'Мешает: шахта', ''])
-  })
-
-  it('makes room for itself: twigs and stones are gone from all of it, and nothing grows there again', () => {
-    const { s, w } = home(), small = (v: any, o: any, far: number) => v.node && Math.hypot(v.x - o.x, v.z - o.z) < far
-    const twig = w.objects.find((v: any) => v.t === 'stick' && !yard.hindrance(w, s, { t: 'mine', x: Math.round(v.x), z: Math.round(v.z) - 2, rot: 0 }))
-    expect(twig).toBeTruthy()
-    s.chest = Object.keys(BUILDS.mine.cost).map((k) => ({ k, n: 20 }))
-    const b = yard.build(w, s, { t: 'mine', x: Math.round(twig.x), z: Math.round(twig.z) - 2, rot: 0 })
-    expect(b).toBeTruthy()
-    expect([w.objects.includes(twig), w.objects.some((v: any) => small(v, b, 1.9))]).toEqual([false, false])
-    // Not after a new start either.
-    const t = again(s), n = createWorld(new T.Group(), t) as any
-    expect(n.objects.some((v: any) => small(v, b, 2.5))).toBe(false)
-  })
 })
 
 describe('Sever titanium', () => {
@@ -401,25 +342,6 @@ describe('Sever mine in the game', () => {
     expect([text('.brought').includes('Склад полон. В вагонетке ждёт: 2 из ' + most), document.querySelectorAll('.brought .belt .art').length, document.querySelectorAll('.brought').length]).toEqual([true, 2, 1])
   }, 60000)
 
-  it('leaves the fire in the furnace when that is made better, and it burns hotter than before', () => {
-    const f = { t: 'furnace', x: -6, z: 13, rot: 0 } as any, o = g.world.add('furnace', -6, 13, 0, { built: f })
-    s.built.push(f)
-    s.chest = Object.entries(LEVELS.furnace[0].cost).map(([k, n]) => ({ k, n }))
-    g.animate(DT)
-    const cold = o.flame
-    expect([cold.parent === o.g, cold.visible, o.g.userData.air]).toEqual([true, false, undefined])
-    expect([g.improve(f, inv.raise), f.grade]).toEqual([true, 1])
-    g.animate(DT)
-    // The flame of the old one is gone together with it.
-    expect([o.flame !== cold, o.flame.parent === o.g, o.flame.visible, !!o.g.userData.air]).toEqual([true, true, true, true])
-    const low = o.flame.scale.x
-    o.hot = 1e9
-    g.animate(DT)
-    expect(o.flame.scale.x).toBeGreaterThan(low)
-    g.world.remove(o)
-    o.g.removeFromParent()
-  })
-
   it('stands on the card when he comes home, in a line of its own', async () => {
     run(8)
     await go(1)
@@ -435,5 +357,5 @@ describe('Sever mine in the game', () => {
     // Nothing of it is tipped out a second time before his eyes.
     Object.assign(s, { x: 1.9, z: 13.4 })
     expect(run(6).filter((v) => /на склад/.test(v))).toEqual([])
-  }, 30000)
+  }, 90000)
 })

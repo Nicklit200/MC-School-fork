@@ -5,8 +5,6 @@
 import * as T from "three";
 import { Kit, ball, box, cone, cyl, stones } from "./models.js";
 import { apart, rand } from "./dice.js";
-import { DESK, SLOTS } from "./bay.js";
-export { SLOTS } from "./bay.js";
 
 const P = Math.PI, any = (a) => a[Math.floor(rand() * a.length)];
 const IRON = 0x47525a, DARK = 0x2b3338, SUN = 0xe9b83a, TILES = [0x98928c, 0x8b8580, 0xa39c94, 0x918a86];
@@ -227,6 +225,8 @@ export function shine(list) {
 
 // grade: 0 for the first level. grow(n): shows only its first pieces, steps: how many there are and where each of them is,
 // base: so many of them stood there before the newest level.
+// The garage as a picture in the windows: a small one of its own, with the measures of a toy.
+const DESK = { x: -0.95, z: -1.28, hw: 0.84, hd: 0.34 }, SLOTS = { moto: { x: 1.3, z: 0.1, rot: 0, y: 0.4 } };
 export function garage(grade = 0) {
   return apart(8800, () => {
     const k = new Kit(), steps = [], count = () => Object.fromEntries(Object.entries(k.parts).map(([m, list]) => [m, list.reduce((a, o) => a + o.attributes.position.count, 0)]));

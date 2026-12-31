@@ -1,6 +1,7 @@
 // The bicycle: which places are too far for somebody on foot, what it is built from, and how its rare parts are found: in
 // the boxes of the wood and the quarry, and now and then on a wreck in the grass there.
 // Rules and words without a screen, so that tests can cover them.
+import { ARRIVE } from "./plot.js";
 import { BUILDS, ITEMS, RECIPES, STEPS, ZONES } from "./data.js";
 import { ROADS, lockOf, trip } from "./roads.js";
 import { hash, random } from "./loot.js";
@@ -71,7 +72,7 @@ export const WHY = {
   none: "Пешком не дойти: зомби там слишком быстрые. Нужен велосипед", home: "Ваш транспорт стоит дома, вернитесь за ним", dry: "Мотоциклу нужна канистра бензина. Велосипед ездит и без неё",
   beast: "Туда доедет только мотоцикл или «Гром»", stable: "Туда доедет только мотоцикл или «Гром». Вернитесь за ним домой", tank: "Мотоциклу нужна канистра бензина",
   empty: "Бак пуст, мотоцикл не заводится. Канистры лежат в багажниках, гаражах и в депо",
-  car: "Туда доедет только «Гром»", boxed: "Туда доедет только «Гром». Он стоит дома, вернитесь за ним", thirst: "«Грому» нужны две канистры бензина", broken: "«Гром» разбит. Почините его в автобоксе", tow: "«Гром» заглох на дороге. Сначала домой, Михалыч его притащит",
+  car: "Туда доедет только «Гром»", boxed: "Туда доедет только «Гром». Он стоит дома, вернитесь за ним", thirst: "«Грому» нужны две канистры бензина", broken: "«Гром» разбит. Почините его в гараже", tow: "«Гром» заглох на дороге. Сначала домой, Михалыч его притащит",
 };
 
 // ---------- the motorcycle ----------
@@ -244,7 +245,7 @@ export function saddle(s) {
   // Without a bicycle he may still have got there on the motorcycle or in the car.
   if ((big || runs(s)) && (on || !out)) return s;
   const been = ZONES.some((z, i) => isFar(i) && s.count?.["zone:" + i] > 0);
-  if (out) Object.assign(s, { zone: 0, x: 4.6, z: 4.4, l: 0, due: 0 });
+  if (out) Object.assign(s, { zone: 0, x: ARRIVE[0], z: ARRIVE[1], l: 0, due: 0 });
   if ((old && been) || out) s.news = { ...s.news, ride: true, ...(out ? { back: true } : {}) };
   return s;
 }

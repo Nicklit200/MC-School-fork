@@ -27,7 +27,7 @@ const heads = (n) => ({ 1: "одного", 2: "двоих", 3: "троих", 4: 
 // What he is doing right now, in a few words. p: how life.js has him, nothing when he cannot be seen from here.
 export function doing(s, k, p, nameOf = (q) => FOLK[q]?.name) {
   if (village.idle(s)) return "Не работает, сидит у костра";
-  if (!p) return village.housed(s, k) ? form(k, "Занят", "Занята") + " своими делами" : "Строит себе дом";
+  if (!p) return village.housed(s, k) ? form(k, "Занят", "Занята") + " своими делами" : "Живёт пока у костра";
   if (p.inside) return "Дома, за закрытой дверью";
   const { at } = p;
   if (!at || at.id === "wait") return "Гуляет по двору";
@@ -39,7 +39,7 @@ export function doing(s, k, p, nameOf = (q) => FOLK[q]?.name) {
   const seat = at.id === "work" && works.busyAt(s, k), job = seat && works.hands(s, k);
   if (job) return works.doing(seat, job.k);
   const t = built(s, FOLK[k].at)?.t || FOLK[k].at;
-  return { build: "Строит себе дом", fetch: "Носит материал для дома", work: works.isHall(t) ? works.TIDY[t] : "Работает: " + low({ bench: "Верстак", saw: "столярный стол", furnace: "плавильная печь", gunbench: "оружейный верстак", garage: "гараж", field: "грядки", smeltery: "плавильня", smithy: "кузница", sawmill: "лесопилка" }[t] || "у станка"), fire: "Греется у костра", well: "Пьёт у колодца", door: "Стоит у своей двери", hide: "Прячется" }[at.id] || "Гуляет по двору";
+  return { work: works.isHall(t) ? works.TIDY[t] : "Работает: " + low({ bench: "Верстак", saw: "столярный стол", furnace: "плавильная печь", gunbench: "оружейный верстак", garage: "гараж", field: "грядки", smeltery: "плавильня", smithy: "кузница", sawmill: "лесопилка" }[t] || "у станка"), fire: "Греется у костра", well: "Пьёт у колодца", door: "Стоит у своей двери", hide: "Прячется" }[at.id] || "Гуляет по двору";
 }
 
 // g: what the game lends it. people(): how life.js has them, tell(words): somebody near says it over his head, table(hot): it is
@@ -123,7 +123,7 @@ export function createSettle(g) {
     if (!st) return '<section class="plan narrow"><h1>Посёлок</h1><p>Здесь пока никто не живёт.</p></section>';
     if (g.works && page === "work") return g.works.page(art, tabs(), (k) => doing(s, k, g.people().find((p) => p.k === k)));
     const people = village.souls(s), guests = Object.keys(s.folk).filter((k) => FOLK[k] && !people.includes(k)), mood = st.idle ? "Голодные: никто не работает. Накормите их, и всё пойдёт как раньше." : st.tone === "none" ? "Есть нечего. Без еды они скоро перестанут работать." : MOODS[village.faceOf(st.mood)];
-    const left = '<section class="folks"><header>' + (g.works ? tabs() : glyph("people") + "<h2>Посёлок</h2>") + "<span>Людей: " + st.heads + "</span></header><ul>" + people.map(row).join("") + guests.map((k) => '<li class="guest"><i class="pic">' + glyph("people") + "</i><div><p><b>" + nameOf(s, k) + "</b></p><p>Ждёт, где " + form(k, "ему", "ей") + " поставить палатку</p></div></li>").join("") + '</ul><p class="note ' + village.faceOf(st.mood) + '">' + face(st.mood) + mood + "</p></section>";
+    const left = '<section class="folks"><header>' + (g.works ? tabs() : glyph("people") + "<h2>Посёлок</h2>") + "<span>Людей: " + st.heads + "</span></header><ul>" + people.map(row).join("") + guests.map((k) => '<li class="guest"><i class="pic">' + glyph("people") + "</i><div><p><b>" + nameOf(s, k) + "</b></p><p>Ждёт, где " + form(k, "ему", "ей") + " спать</p></div></li>").join("") + '</ul><p class="note ' + village.faceOf(st.mood) + '">' + face(st.mood) + mood + "</p></section>";
     const made = village.madeOf(s), tile = (n, text, cls = "") => '<li class="' + cls + '"><b>' + n + "</b>" + text + "</li>", food = village.larder(s);
     const cell = ({ k, n, free }) => { const his = village.spared(k); return '<button data-op="town:lock:' + k + '" class="cell' + (free ? "" : his ? " his" : " locked2") + '" aria-label="' + ITEMS[k].name + ", " + n + (his ? ", только для вас" : free ? ", берут" : ", не трогают") + '" aria-pressed="' + !free + '"' + (his ? " disabled" : "") + ">" + art(k) + "<b>" + n + "</b><u>" + (free ? "" : glyph("lock")) + "</u></button>"; };
     const right = '<section class="larder"><header>' + sign("bowl") + '<h2>Еда</h2><span class="' + st.tone + '">' + (st.tone === "none" ? "Есть нечего" : st.days === Infinity ? "Всегда хватит" : st.days < 1 ? "Хватит меньше чем на день" : "Хватит " + village.lasting(st)) + "</span></header>" +
@@ -153,7 +153,7 @@ export function createSettle(g) {
     else if (op === "lock") { const { lock } = s.village; if (lock[a]) delete lock[a]; else lock[a] = 1; }
     else if (op === "cook") serve(a);
     else if (op === "auto") s.village.auto = s.village.auto === a ? "" : a;
-    else if (op === "go") return void (a === "craft" ? g.open("craft", { tab: "bench", recipe: b }) : g.open(a));
+    else if (op === "go") return void (a === "craft" ? g.open("craft", { tab: "bench", recipe: b }) : g.open(a, b));
     return true;
   }
   // The pot itself, in every picture: its fire, the steam over it, and whether there is something in it.

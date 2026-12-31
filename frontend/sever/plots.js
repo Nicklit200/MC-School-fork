@@ -6,7 +6,7 @@ import { ITEMS } from "./data.js";
 import { enough } from "./inventory.js";
 import { wider } from "./stock.js";
 import { glyph } from "./icons.js";
-import { CROPS, FLOCK, NEST, RIPE, WHEN, beds, choose, collect, hers, label, made, reap, ripe, seeds, seen, starving, tread, until, yieldOf } from "./field.js";
+import { glass, CROPS, FLOCK, NEST, RIPE, WHEN, beds, choose, collect, hers, label, made, reap, ripe, seeds, seen, starving, tread, until, yieldOf } from "./field.js";
 import { HOUSE, NESTS, RUN, TROUGH, hen, sway } from "./beds.js";
 import { Kit, ball } from "./models.js";
 import { mow } from "./mine.js";
@@ -72,8 +72,8 @@ export function createPlots(g) {
   const FOR = { potato: "Для котла и яичницы", cabbage: "Для котла, хрустит", corn: "Курам, в кашу и на бензин", gourd: "Для рагу и супа" };
   function view({ art, btn }) {
     if (!at || !s.built.includes(at)) at = beds(s)[0] || null;
-    const b = at, all = beds(s), her = hers(s), v = speed();
-    if (!b) return '<section class="plan narrow"><h1>Грядка</h1><p>Разбейте её в окне стройки: четыре доски и четыре камня.</p></section>';
+    const b = at, all = beds(s), her = hers(s), v = speed() * glass(s);
+    if (!b) return '<section class="plan narrow"><h1>Грядка</h1><p>Грядки за кухней: их разбивают в окне «База».</p></section>';
     const state = !b.crop ? (b.flat ? "Затоптали. Посеять заново" : "Пустая. Что посеять?") : ripe(b) ? ITEMS[b.crop].name + ": созрело" : ITEMS[b.crop].name + ": ещё " + WHEN(until(b, v));
     const tab = (q, i) => '<button data-op="plot:bed:' + i + '" class="' + (q === b ? "on" : "") + (ripe(q) ? " ripe" : "") + '" aria-label="Грядка ' + (i + 1) + '">' + (q.crop ? art(q.crop) : glyph("sprout")) + '<i class="line"><i style="width:' + (q.crop ? Math.min(100, q.grown * 100) : 0) + '%"></i></i></button>';
     const more = enough(s, "field") ? "" : '<button data-op="plot:more" class="more" aria-label="Ещё грядка">' + glyph("plus") + "</button>";
@@ -128,7 +128,7 @@ export function createPlots(g) {
     if (!o.flock) {
       o.flock = new T.Group();
       o.hens = Array.from({ length: FLOCK }, (_, i) => { const m = hen(i); o.flock.add(m); return { m, x: 0.2 + (i % 3) * 0.45, z: -0.1 + (i % 2) * 0.6, a: i * 1.7, t: i * 0.5, go: false, peck: 0, phase: i, y: 0 }; });
-      o.eggs = EGG.map((hex, i) => { const m = new Kit().add("plain", ball, hex, [0, 0, 0], [0.11, 0.1, 0.145], [0, i, 0]).mesh(o.flock); m.position.set(NESTS.x + (i % 2) * 0.1 - 0.04, 0.6, NESTS.z - 0.26 + i * 0.13); return m; });
+      o.eggs = EGG.map((hex, i) => { const m = new Kit().add("plain", ball, hex, [0, 0, 0], [0.11, 0.1, 0.145], [0, i, 0]).mesh(o.flock); m.position.set(NESTS.x + (i % 2) * 0.1 - 0.04, 0.6, NESTS.z - 0.26 + i * 0.13); m.traverse((q) => (q.castShadow = false)); return m; });
     }
     if (o.flock.parent !== o.g) o.g.add(o.flock);
   }

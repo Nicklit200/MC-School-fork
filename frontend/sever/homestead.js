@@ -1,0 +1,47 @@
+// The yard at home as one of the big places: the house from wings.js on its ground, with the way to it, the drive, the garden and
+// the fence. How far everything is stands in the state of the game, see estate.js.
+import { farm } from "./farm.js";
+import { FIT } from "./fittings.js";
+import { YARDS, back, fence, grounds, paintGround } from "./estateground.js";
+import { START, stageOf, stations } from "./estate.js";
+import { machine } from "./fittings.js";
+import { isBig } from "./halls.js";
+import { scenery } from "./models.js";
+import { mast, topOfHouse, wings } from "./wings.js";
+import { ARRIVE } from "./plot.js";
+
+export const homestead = {
+  edge: 21.5,
+  start: ARRIVE,
+  hard: [0, 1],
+  paint: [["paving", 0xe0d6c8], ["gravel", 0xd6cabb], ["dirt", 0xb8bcac]],
+  turf: 6000,
+  tufts: 900,
+  herbs: [["grass", 0xe0ecc4, 0.62, 0.42], ["meadow", 0xf4f0dc, 0.66, 0.5], ["hay", 0xe8dcb8, 0.55, 0.45], ["fern", 0xd0e0b8, 0.8, 0.5]],
+  litter: 26,
+  drift: { n: 18 },
+  things: { ...farm.things, ...FIT, ...YARDS },
+  build(W, paint) {
+    const { estate = {}, folk = {}, town } = W.state, st = { ...estate, folk, town: !!town }, stage = stageOf(estate);
+    paintGround(paint, st, stage);
+    wings(W, st);
+    grounds(W, paint, st, stage);
+    // Nobody ever stands before a shut door at home.
+    for (const d of W.doors) d.free = true;
+  },
+};
+// One part of the estate as it looks on its level, and nothing else: for its picture in the window, and for the pale shape of
+// the next level where it will stand. Draws into a sketch, see places.js.
+export function drawPart(W, id, estate, folk = {}) {
+  const st = { ...estate, folk }, stage = stageOf(estate), l = st[id], put = (m, x, z, rot = 0) => { m.position.x = x; m.position.z = z; m.rotation.y = rot; W.root.add(m); };
+  if (id === "farm") back({ W, b: W.batch, st, stage, put: W.put });
+  else if (id === "fence") fence({ W, b: W.batch, st, stage, put: W.put }, true);
+  else if (id === "mast") mast(W.batch.at(0, 0), l, topOfHouse(st.house));
+  else if (id !== "mine") wings(W, st, [id]);
+  // What is a thing of its own there: machines, beds, hens, the shaft.
+  for (const q of stations({ ruins: [] }, { ...START, [id]: l })) {
+    if (q.mod !== id || id === "fence") continue;
+    if (isBig(q.t)) put(machine(q.t, q.grade, 3), q.x, q.z, q.rot);
+    else if (["field", "coop", "mine", "pot", "smallbox", "box", "wardrobe"].includes(q.t)) put(scenery(q.t, q.t === "field" ? { crop: ["cabbage", "corn", "gourd", "potato"][q.i], step: 3 } : 3), q.x, q.z, q.rot);
+  }
+}

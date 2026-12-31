@@ -28,7 +28,7 @@ import { bed, coop, fruit, isFruit } from "./beds.js";
 import { car, emblem } from "./car.js";
 import { carhall } from "./carhall.js";
 import { bicycle } from "./mounts.js";
-import { house } from "./hallview.js";
+import { machine } from "./fittings.js";
 import { isBig } from "./halls.js";
 export { rand, reseed };
 
@@ -652,7 +652,7 @@ export function item(k) {
   if (["furnace", "saw", "gunbench", "loop", "gate", "siren", "bike", "moto", "sofa", "table", "chair", "stove", "cabinet", "rug", "board", "junk", "tire", "barrel", "fire", "stump", "camp", "hut"].includes(k)) return { mesh: (at) => { const m = scenery(k); at?.add(m); return m; } };
   if (k === "pot") return { mesh: (at) => { const m = pot(1); m.rotation.set(0.35, -0.95, 0, "XYZ"); at?.add(m); return m; } };
   if (k === "mine") return { mesh: (at) => { const m = mine(); m.rotation.set(0.22, -1.12, 0, "XYZ"); at?.add(m); return m; } };
-  if (isBig(k)) return { mesh: (at) => { const m = house(k, 0, 3); m.rotation.set(0.3, k === "barn" ? -0.62 : -0.5, 0, "XYZ"); at?.add(m); return m; } };
+  if (isBig(k)) return { mesh: (at) => { const m = machine(k, 0, 3); m.rotation.set(0.3, k === "barn" ? -0.62 : -0.5, 0, "XYZ"); at?.add(m); return m; } };
   if (k === "steelfence") return { mesh: (at) => { const m = railing(); at?.add(m); return m; } };
   if (k === "trunk") return { mesh: (at) => { const m = scenery("bike", 1); at?.add(m); return m; } };
   if (k === "garage" || k === "grom" || k === "carbay") return { mesh: (at) => { const m = k === "grom" ? scenery("truck") : k === "garage" ? garage(0) : carhall(true); m.rotation.set(k === "grom" ? 0.44 : 0.34, k === "grom" ? -0.72 : k === "carbay" ? -0.9 : -1.12, 0, "XYZ"); at?.add(m); return m; } };
@@ -785,7 +785,7 @@ export function scenery(t, grade = 0, seed) {
   if (t === "truck") return car();
   if (DECOR[t]) return metalwork(DECOR[t].draw);
   if (t === "carbay") return carhall(!!grade);
-  if (isBig(t)) return house(t, 0, 2);
+  if (isBig(t)) return machine(t, 0, 2);
   if (t === "titan") return vein();
   if (t === "furnace" && grade > 0) return forge();
   if (t === "booth" || t === "wagon" || t === "trailer") return boothOf(t);

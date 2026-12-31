@@ -44,6 +44,7 @@ const empty = () => { g.foes.splice(0).forEach((f: any) => f.g.removeFromParent(
 // A clean stage in the yard, away from everything that could be in the way.
 function stage(o = {}) {
   if (g.panel.mode) g.panel.close(true)
+  if (g.base.on) { g.base.close(); for (let i = 0; i < 30; i++) g.animate(1 / 30) }
   empty()
   for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space']) press(k, 'keyup')
   Object.assign(s, { x: -4, z: -1, hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null }, o)
@@ -224,8 +225,7 @@ describe('Sever roll in the game', () => {
     expect([moved(), Math.ceil(s.water)]).toEqual([0, 100])
     s.bag[0] = { k: 'log', n: 20 }
     g.panel.open('craft', { tab: 'build', recipe: 'floor' })
-    $('[data-op=make]').click()
-    expect(g.placing).toBeTruthy()
+    expect([g.placing, g.base.on]).toEqual([true, true])
     crouch()
     run(0.5)
     expect([moved(), Math.ceil(s.water)]).toEqual([0, 100])
@@ -237,7 +237,7 @@ describe('Sever roll in the game', () => {
     // From everywhere around the house and inside it, into every direction.
     let stopped = 0
     for (let i = 0; i < 260; i++) {
-      const x = 2 + (i * 7.31) % 16.4, z = -13 + (i * 3.77) % 12.4
+      const x = -7 + (i * 7.31) % 14, z = -11.5 + (i * 3.77) % 12.4
       if (g.world.blocked(x, z, 0.3, 'hero')) continue
       stage({ x, z })
       if (g.panel.mode) continue
@@ -362,7 +362,9 @@ describe('Sever campfire in the game', () => {
     s.chest.fill(null)
     s.fire = { t: 'fire', heat: 0 }
     s.count['open:chest'] = 1
-    Object.assign(s, { x: 0.2, z: 2 })
+    // A step away from the stones of the fire in the court.
+    const fire = g.world.objects.find((o: any) => o.t === 'fire')
+    Object.assign(s, { x: fire.x + 1.25, z: fire.z })
     s.count.roast = 0
   })
 
@@ -444,7 +446,7 @@ describe('Sever border in the game', () => {
   it('a second finger counts in the window as well, but not on what has just come up under it', () => {
     stage()
     g.panel.open('map', { place: 1 })
-    const b = [...document.querySelectorAll<HTMLElement>('#panel [data-op], .screen [data-op], [data-op]')].find((e) => /close/.test(e.dataset.op!))!
+    const b = [...document.querySelectorAll<HTMLElement>('#overlay [data-op]')].find((e) => /close/.test(e.dataset.op!))!
     expect(b).toBeTruthy()
     const tap = () => { const e = new Event('pointerdown', { bubbles: true, cancelable: true }); Object.assign(e, { isPrimary: false, pointerType: 'touch' }); b.dispatchEvent(e) }
     tap()
@@ -497,7 +499,7 @@ describe('Sever new level in the game', () => {
     s.gear.weapon = g.make('machete')
     // At the shelf: the blow is still under way when he presses.
     const shelf = g.world.objects.find((v: any) => v.store === 'chest')
-    Object.assign(s, { x: shelf.x, z: shelf.z + 1.3 }); g.face(Math.PI)
+    Object.assign(s, { x: shelf.x, z: shelf.z + 1 }); g.face(Math.PI)
     run(0.2)
     expect(g.nearest()?.store).toBe('chest')
     g.attack(); g.use()
@@ -585,7 +587,7 @@ describe('Sever storehouse in the game', () => {
     expect([of(s.chest, 'stone'), of(s.bag, 'stone')]).toEqual([4, 0])
     s.chest.fill({ k: 'log', n: 20 })
     s.bag[0] = { k: 'stone', n: 8 }
-    expect(faint()).toMatch(/Склад полон, остальное осталось в рюкзаке\. Поставьте ещё полку\./)
+    expect(faint()).toMatch(/Склад полон, остальное осталось в рюкзаке\. Улучшите склад\./)
     expect([of(s.chest, 'stone'), of(s.bag, 'stone')]).toEqual([0, 4])
   })
 
@@ -772,6 +774,6 @@ describe('Sever storehouse in the game', () => {
     s.chest.fill({ k: 'stone', n: 20 })
     s.chest[0] = { k: 'log', n: 7 }
     s.bag.fill({ k: 'stone', n: 20 })
-    expect([g.craft('plank', 2), of(s.chest, 'log'), $('#toast').textContent]).toEqual([undefined, 7, 'Склад и рюкзак полны. Поставьте ещё полку'])
+    expect([g.craft('plank', 2), of(s.chest, 'log'), $('#toast').textContent]).toEqual([undefined, 7, 'Склад и рюкзак полны. Улучшите склад'])
   })
 })

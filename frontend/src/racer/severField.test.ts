@@ -184,7 +184,7 @@ describe('Sever beds', () => {
     // It makes nothing now, and what is missing is a shelf and not food.
     expect(field.made(s).filter((p: any) => p.id === 'gourd')).toEqual([])
     village.live(s)
-    expect(village.advice(s)[0].slice(0, 2)).toEqual(['shelf', 'Поставить ещё полку'])
+    expect(village.advice(s)[0].slice(0, 2)).toEqual(['shelf', 'Улучшить склад'])
     s.chest[0] = null
     pass(s, 4)
     expect([has(s, 'gourd'), b.left, b.crop, stepOf(b)]).toEqual([8, undefined, 'gourd', 0])

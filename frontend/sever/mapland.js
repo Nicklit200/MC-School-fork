@@ -1,6 +1,7 @@
 // The miniature of the district, like a model on a table: hills, water, woods and everything that stands in them, kneaded out of
 // clay, see clay.js. It is made anew every time the map opens and thrown away when it closes. Nothing here needs a screen
 // except the picture of the ground, that is painted on a canvas. How it is lit and moved is in mapview.js.
+import { FIRE, GATES, SHEDS, WELL, WINGS, WRECK, YARD as YARD_ } from "./plot.js";
 import { AIRFIELD, RINGS, SITES, SPOTS, WAYS, spotOf } from "./atlas.js";
 import { Clay, KIND } from "./clay.js";
 import { apart, rand } from "./dice.js";
@@ -64,7 +65,7 @@ function near(x, z, r, fn) {
 
 // ---------- everything on it ----------
 const BARK = 0x5b4636, STEEL = 0x77858c, RUST = 0xa2583a, DARK = 0x1a1d1e, LIT = 0xffd98a, WHITE = 0xe9e6dc, CONCRETE = 0xb9b6ac;
-// state: what is different in every game, see stateOf() in mapview.js: { ways: [{ road, key, how, rest }], town, built, signs, here }.
+// state: what is different in every game, see stateOf() in mapview.js: { ways: [{ road, key, how, rest }], town, estate, built, signs, here }.
 export function build(state) {
   const { high, wet } = shapeLand(), m = new Clay(), bare = new Uint8Array(BX * BZ);
   // How high the ground is at any point, between the corners of the net just as it is drawn.
@@ -171,60 +172,58 @@ function woods({ m, ground }, bare) {
 }
 
 // ---------- his house ----------
-const WALLS = [0x8a5f44, 0x7d5840];
+// The great house as small as the yard is here, wing by wing as far as he has built it, see estate.js and plot.js.
+const Y = 0.3, COAT = {
+  // walls, roof, how high the walls and the roof are; by level.
+  house: [[0x8d7d6b, 0x7a6a5c, 0.85, 0.75], [0x9a6e4a, 0x8a7a68, 0.85, 0.8], [0xe6d8bc, 0x4e5661, 0.9, 0.95], [0xb87a4a, 0x2c343a, 1.75, 0.85]],
+  workshop: [0, [0xa88a68, 0x9a6a5a, 0.7, 0.15], [0x9a6e4a, 0x9a5c3c, 0.85, 0.65], [0xe6d8bc, 0x4e5661, 0.85, 0.65], [0xe6d8bc, 0x4e5661, 0.85, 0.65], [0x9a948c, 0x2c343a, 0.9, 0.7]],
+  kitchen: [0, [0x9a6e4a, 0x9a5c3c, 0.85, 0.65], [0xe6d8bc, 0x4e5661, 0.85, 0.65]],
+  store: [0, 0, [0x9a6e4a, 0x9a5c3c, 0.8, 0.6], [0xa87a50, 0x9a5c3c, 0.95, 0.9], [0x8a3c2c, 0x4e5661, 1.2, 1]],
+  smeltery: [0, [0x9a7060, 0x9a6a5a, 0.7, 0.15], [0xa8604a, 0x4e5661, 0.85, 0.7], [0xa8604a, 0x2c343a, 0.85, 0.75]],
+  carpentry: [0, [0xa88a68, 0xa09484, 0.7, 0.15], [0x9a6e4a, 0x9a5c3c, 0.85, 0.7], [0xb87a4a, 0x4e5661, 0.85, 0.7]],
+  garage: [0, [0xa88a68, 0x9a6a5a, 0.7, 0.15], [0x57636b, 0x2c343a, 0.85, 0.5], [0x57636b, 0x2c343a, 0.85, 0.5]],
+};
 function house({ m, stand, keep, state, ground }) {
   keep(0, 0, 7.7);
-  const Y = 0.3, yard = (x, z) => [x * Y, z * Y];
-  // A timber room and a brick workshop under one roof each, a porch, the chimney.
-  stand(0.5, -1.5, -0.32);
-  m.box(-0.9, 0, 0, 3, 1.35, 2.5, WALLS[0]).roof(-0.9, 1.35, 0, 3, 1.25, 2.5, 0x7c4434, { wall: 0x9a6e4e });
-  m.box(1.5, 0, 0.35, 2, 1.1, 1.8, 0x9a7468).roof(1.5, 1.1, 0.35, 2, 0.75, 1.8, 0x5d6668, { wall: 0x9a7468 });
-  m.box(-1.6, 1.7, -0.5, 0.42, 1.35, 0.42, 0x93564a, { top: DARK });
-  m.box(-0.5, 0, 1.55, 1.3, 0.14, 0.7, 0x9c7a56); m.box(-0.5, 1.02, 1.55, 1.5, 0.08, 0.85, 0x7c4434);
-  for (const x of [-1.05, 0.05]) m.box(x, 0.1, 1.82, 0.09, 0.95, 0.09, 0x6d5138);
-  m.box(-0.5, 0.12, 1.26, 0.46, 0.86, 0.05, 0x3c2a20);
-  for (const x of [-1.75, 0.3]) glass(m, x, 0.55, 1.26, 0.42, 0.42);
-  glass(m, 1.6, 0.42, 1.26, 0.5, 0.36);
-  m.quad([-2.42, 0.55, -0.2], [-2.42, 0.55, 0.3], [-2.42, 0.97, 0.3], [-2.42, 0.97, -0.2], LIT, { kind: KIND.glow });
-  m.smoke(-1.6, 3.15, -0.5, 2.4, 1, 0.2, [0xb9b6ae, 0xcac7c0, 0xdad8d2]);
-  // Boards over the hole in the roof.
-  m.quad([-0.6, 1.96, 0.66], [0.2, 1.96, 0.66], [0.2, 2.3, 0.33], [-0.6, 2.3, 0.33], 0xb58e62);
-  // The yard: cracked stone, a well, a fire, the old car.
-  stand(3, 2.4); m.drum(0, 0, 0, 0.5, 0.42, 0x9f9aa0, { sides: 9, top: 0x20343c }); for (const x of [-0.45, 0.45]) m.box(x, 0, 0, 0.09, 1.15, 0.09, 0x6d5138); m.roof(0, 1.1, 0, 1, 0.35, 0.7, 0x7c4434, { over: 0.1 });
-  stand(-1.4, 2.9); for (let i = 0; i < 7; i++) m.lump(cos(i * 0.9) * 0.42, 0.05, sin(i * 0.9) * 0.42, 0.15, 0x8f8b90); m.drum(0, 0, 0, 0.24, 0.62, 0xff9a3c, { sides: 5, r2: 0.02, kind: KIND.glow }).drum(0.05, 0, 0.03, 0.14, 0.8, 0xffd66a, { sides: 5, r2: 0.02, kind: KIND.glow });
-  stand(-3.9, 0.5, 0.7); car(m, 0xd8662c);
-  if (!state.town) {
-    // What is left of the old fence.
-    for (let i = 0; i < 26; i++) { const a = i * 0.2417 + 0.1, r = 6.9; if (i % 6 === 2 || i % 13 === 5) continue; stand(sin(a) * r, cos(a) * r, a); m.box(0, 0, 0, 0.1, 0.62, 0.1, 0x7a5c42); if (i % 3) { m.box(0.42, 0.22, 0, 0.8, 0.09, 0.05, 0x8d6c4c); m.box(0.42, 0.44, 0, 0.8, 0.09, 0.05, 0x8d6c4c); } }
-  } else palisade(m, stand);
-  for (const b of state.built || []) { const draw = YARD[b.t]; if (!draw) continue; const [x, z] = yard(b.x || 0, b.z || 0); m.at(x, ground(x, z), z, b.rot || 0, 1); draw(m, b); }
+  const lv = state.estate || {}, strip = (x0, z0, x1, z1, h, d, hex, top) => { const l = Math.hypot(x1 - x0, z1 - z0) * Y; stand(((x0 + x1) / 2) * Y, ((z0 + z1) / 2) * Y, Math.abs(z1 - z0) > 0.1 ? PI / 2 : 0); m.box(0, 0, 0, l, h, d, hex, top ? { top } : undefined); };
+  for (const [id, r] of Object.entries(WINGS)) {
+    const l = lv[id] || 0, look = COAT[id][l], [x0, z0, x1, z1] = l === 1 && SHEDS[id] ? SHEDS[id] : id === "store" && l === 2 ? [-1.6, -15.2, 5, -11] : r;
+    if (!look) { if (id !== "store" || !l) { stand(((x0 + x1) / 2) * Y, ((z0 + z1) / 2) * Y); for (const [u, v, w, d] of [[0, -1, 1, 0], [0, 1, 1, 0], [-1, 0, 0, 1], [1, 0, 0, 1]]) m.box((u * (x1 - x0) * Y) / 2, 0, (v * (z1 - z0) * Y) / 2, w ? (x1 - x0) * Y * 0.8 : 0.12, 0.1, d ? (z1 - z0) * Y * 0.8 : 0.12, 0x8a847c); } continue; }
+    const [wall, roof, h, rise] = look, turned = ["store", "smeltery", "carpentry", "garage"].includes(id), w = (x1 - x0) * Y, d = (z1 - z0) * Y;
+    stand(((x0 + x1) / 2) * Y, ((z0 + z1) / 2) * Y, turned ? PI / 2 : 0);
+    const [a, b] = turned ? [d, w] : [w, d];
+    m.box(0, 0, 0, a, h, b, wall).roof(0, h, 0, a, rise, b, roof, { wall, over: 0.1 });
+    // Light in the windows on the side of the court.
+    if (l > 1 || id === "house") for (const u of id === "house" ? [-0.9, 0.95] : [0]) glass(m, u, h > 1.5 ? 1.05 : 0.3, b / 2, 0.55, 0.36);
+    if (id === "house" && h > 1.5) for (const u of [-0.7, 0.7]) glass(m, u, 0.3, b / 2, 0.7, 0.4);
+  }
+  const pipe = (x, z, y, h, hex, r = 0.13) => { stand(x * Y, z * Y); m.box(0, y, 0, r * 2, h, r * 2, hex, { top: DARK }); };
+  if (lv.house) { pipe(-0.6, -10.3, 1, 1.4 + (lv.house > 2 ? 0.9 : 0), 0x93564a); stand(-0.6 * Y, -10.3 * Y); m.smoke(0, 2.6 + (lv.house > 2 ? 0.8 : 0), 0, 2.2, 1, 0.2, [0xb9b6ae, 0xcac7c0, 0xdad8d2]); }
+  if (lv.smeltery > 1) pipe(-15.8, -2.2, 0.8, lv.smeltery > 2 ? 2 : 1.3, 0xa8604a, 0.16);
+  if (lv.kitchen) pipe(10.2, -8.2, 0.9, 0.9, 0x93564a);
+  if (lv.mast) { stand(1.6 * Y, -7.5 * Y); m.box(0, 1.6, 0, 0.3, 0.26, 0.2, 0xd8402c); if (lv.mast > 1) { m.beam([0, 1.5, 0], [0, 4, 0], 0.06, 0xd8402c); m.lump(0, 4, 0, 0.09, 0xff5a3c, { kind: KIND.glow }); } }
+  if (lv.farm > 2) { stand(9.9 * Y, -15.4 * Y); m.box(0, 0, 0, 2.1, 0.5, 1.8, 0xb8d4d0).roof(0, 0.5, 0, 2.1, 0.45, 1.8, 0xd4e8e4, { wall: 0xb8d4d0 }); }
+  // The court: a well, a fire, the old car.
+  stand(WELL[0] * Y, WELL[1] * Y); m.drum(0, 0, 0, 0.4, 0.36, 0x9f9aa0, { sides: 9, top: 0x20343c });
+  stand(FIRE[0] * Y, FIRE[1] * Y); for (let i = 0; i < 7; i++) m.lump(cos(i * 0.9) * 0.42, 0.05, sin(i * 0.9) * 0.42, 0.15, 0x8f8b90); m.drum(0, 0, 0, 0.24, 0.62, 0xff9a3c, { sides: 5, r2: 0.02, kind: KIND.glow }).drum(0.05, 0, 0.03, 0.14, 0.8, 0xffd66a, { sides: 5, r2: 0.02, kind: KIND.glow });
+  if (!(state.built || []).some((b) => b.car)) { stand(WRECK[0] * Y, WRECK[1] * Y, WRECK[2]); car(m, 0xd8662c); }
+  // The fence with its two gates, or what is left of the old one.
+  const [x0, z0, x1, z1] = YARD_, { path, drive } = GATES, l = lv.fence || 0;
+  if (l) {
+    const [h, d, hex, top] = [0, [0.62, 0.16, 0x86643f, 0xa9825a], [0.5, 0.1, 0x6a5a54, 0x3b464c], [0.66, 0.22, 0xb4aca0, 0xd0c8bc]][l];
+    strip(x0, z0, x1, z0, h, d, hex, top); strip(x0, z0, x0, z1, h, d, hex, top); strip(x1, z0, x1, z1, h, d, hex, top);
+    let at = x0; for (const g of [path, drive]) { strip(at, z1, g.x - g.w / 2, z1, h, d, hex, top); for (const s of [-1, 1]) { stand((g.x + (s * g.w) / 2) * Y, z1 * Y); m.box(0, 0, 0, 0.26, h + 0.4, 0.26, hex, { top }); } at = g.x + g.w / 2; } strip(at, z1, x1, z1, h, d, hex, top);
+    for (const x of [x0, x1]) for (const z of [z0, z1]) { stand(x * Y, z * Y); m.box(0, 0, 0, 0.3, h + 0.3, 0.3, hex, { top }); }
+  } else for (let i = 0; i < 26; i++) { const a = i * 0.2417 + 0.1, r = 6.4; if (i % 6 === 2 || i % 13 === 5) continue; stand(sin(a) * r, cos(a) * r, a); m.box(0, 0, 0, 0.1, 0.62, 0.1, 0x7a5c42); if (i % 3) { m.box(0.42, 0.22, 0, 0.8, 0.09, 0.05, 0x8d6c4c); m.box(0.42, 0.44, 0, 0.8, 0.09, 0.05, 0x8d6c4c); } }
+  // What stands under the open sky.
+  for (const b of state.built || []) { const draw = YARD[b.t]; if (!draw || (b.t === "field" && lv.farm > 2)) continue; const x = (b.x || 0) * Y, z = (b.z || 0) * Y; m.at(x, ground(x, z), z, b.rot || 0, 1); draw(m, b); }
 }
 const glass = (m, x, y, z, w, h, hex = LIT) => m.quad([x - w / 2, y, z + 0.02], [x + w / 2, y, z + 0.02], [x + w / 2, y + h, z + 0.02], [x - w / 2, y + h, z + 0.02], hex, { kind: hex === LIT ? KIND.glow : KIND.plain });
-// Sharpened logs all around, a gate on every side.
-function palisade(m, stand) {
-  const R = 6.9;
-  for (let side = 0; side < 4; side++) for (let i = -10; i <= 10; i++) {
-    const a = side * PI / 2, u = i * 0.66, x = cos(a) * R + sin(a) * u, z = -sin(a) * R + cos(a) * u;
-    stand(x, z, a + PI / 2);
-    if (Math.abs(i) < 2) { if (i === -1 || i === 1) m.box(0, 0, 0, 0.3, 1.75, 0.3, 0x6f5238); if (!i) m.box(0, 1.5, 0, 1.5, 0.2, 0.24, 0x83603f); continue; }
-    m.box(0, 0, 0, 0.62, 1, 0.2, i % 2 ? 0x94704e : 0x86643f);
-    for (const k of [-0.2, 0.2]) m.drum(k, 1, 0, 0.11, 0.3, 0xa9825a, { sides: 4, r2: 0.01 });
-  }
-}
 // What he has built, as small as the yard is here. Only what can be seen from above.
 const YARD = {
-  wall: (m) => m.box(0, 0, 0, 0.62, 0.62, 0.12, 0x9c7650), loop: (m) => m.box(0, 0, 0, 0.62, 0.62, 0.12, 0xa8825a), gate: (m) => m.box(0, 0, 0, 0.62, 0.7, 0.14, 0x7d5f42), steelfence: (m) => m.box(0, 0, 0, 0.62, 0.62, 0.1, 0x8a9aa4),
   mine: (m) => { m.lump(0, 0, 0, 0.8, 0x7a716c, { flat: 0.7 }); m.box(0, 0, 0.62, 0.55, 0.6, 0.2, 0x5a4634); },
-  garage: (m) => m.box(0, 0, 0, 1.7, 0.85, 1.3, 0x8d8f8a).roof(0, 0.85, 0, 1.7, 0.4, 1.3, 0x54707a), carbay: (m) => m.box(0, 0, 0, 1.8, 0.95, 1.6, 0x7a4a3c, { top: 0x5c666a }),
-  barn: (m) => m.box(0, 0, 0, 2.4, 1, 1.7, 0xa23a2c).roof(0, 1, 0, 2.4, 0.8, 1.7, 0x54585a, { wall: 0xa23a2c }),
-  smeltery: (m) => { m.box(0, 0, 0, 1.8, 0.95, 1.4, 0x8a5a4a, { top: 0x4c4a4a }); m.drum(-0.5, 0.9, -0.4, 0.26, 1.5, 0x8a4a3a, { sides: 7, r2: 0.18, top: DARK }); glass(m, 0.2, 0.2, 0.7, 0.6, 0.4, 0xffa040); },
-  smithy: (m) => { m.box(0, 0, 0, 2, 0.9, 1.4, 0x5a6a78).roof(0, 0.9, 0, 2, 0.6, 1.4, 0x3f4a54, { wall: 0x5a6a78 }); m.drum(0.4, 1.1, -0.3, 0.18, 1, 0x6a5450, { sides: 6, top: DARK }); },
-  sawmill: (m) => { m.roof(0, 0.85, 0, 2, 0.45, 1.4, 0xb58a52); for (const x of [-0.9, 0.9]) for (const z of [-0.6, 0.6]) m.box(x, 0, z, 0.1, 0.9, 0.1, 0x6d5138); for (let i = 0; i < 3; i++) m.drum(-0.4 + i * 0.3, 0, 0, 0.12, 0.3, 0xd0a468, { sides: 6 }); },
-  field: (m) => { m.box(0, 0, 0, 1, 0.08, 0.7, 0x5c4432); for (let i = 0; i < 3; i++) m.box(0, 0.08, -0.22 + i * 0.22, 0.9, 0.12, 0.09, 0x7fa048); },
+  field: (m) => { m.box(0, 0, 0, 0.78, 0.08, 0.54, 0x5c4432); for (let i = 0; i < 3; i++) m.box(0, 0.08, -0.18 + i * 0.18, 0.7, 0.12, 0.08, 0x7fa048); },
   coop: (m) => m.box(0, 0, 0, 0.7, 0.4, 0.5, 0xb08a5c).roof(0, 0.4, 0, 0.7, 0.3, 0.5, 0x9a4a38),
-  radio: (m) => { m.box(0, 0, 0, 0.4, 0.3, 0.3, 0x7a6a52); m.beam([0, 0.3, 0], [0, 2, 0], 0.06, 0xaeb6b8); m.lump(0, 2, 0, 0.09, 0xff5a3c, { kind: KIND.glow }); },
-  siren: (m) => { m.box(0, 0, 0, 0.1, 1.1, 0.1, 0x7a6a52); m.box(0, 1, 0, 0.4, 0.2, 0.2, 0xc23a28); },
-  ...Object.fromEntries([["gunsmith", 0x6f7a4a], ["carpenter", 0xa87a40], ["smelter", 0x7a5a50], ["mechanic", 0x4a6a80], ["farmer", 0x9a8a48]].map(([k, hex]) => [k, (m) => m.roof(0, 0.02, 0, 1, 0.72, 0.85, hex, { over: 0.06, wall: hex })])),
 };
 // A car from above: body, cabin, wheels.
 function car(m, hex, long = 1) {

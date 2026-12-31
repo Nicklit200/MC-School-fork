@@ -76,7 +76,7 @@ describe('Sever rescue in the game', () => {
   }, 60000)
   beforeEach(async () => {
     if (g.panel.mode) g.panel.close(true)
-    if (g.builder.on) g.builder.close()
+    if (g.base.on) g.base.close()
     empty()
     // Whoever was on his way in the test before is brought home, so that nobody holds the hero up.
     if (s.zone) { if (g.mate) s.follow ??= { k: g.mate.k, hp: 100, left: 0 }; await go(0) }
@@ -433,13 +433,10 @@ describe('Sever rescue in the game', () => {
     // The page is gone before he has chosen: nothing is lost.
     expect(again().folk.smelter.raw).toBe(1)
     expect(agree()).toBe(true)
-    // It is green where it comes up: he may leave it there with one press.
-    expect([g.builder.on, g.builder.hand?.t, g.builder.hand?.folk, g.builder.hand?.no]).toEqual([true, 'camp', 'smelter', ''])
-    const spot = [[-12, 10], [-14, 2], [-10, -8], [-15, 12], [8, 12], [-6, 14]].find(([x, z]) => { g.builder.aim(x, z); return !g.builder.hand.no })!
-    expect(spot, 'a free place').toBeTruthy()
-    const { x, z } = g.builder.hand
-    for (let i = 0; i < 4 && g.builder.on; i++) { g.builder.put(); g.builder.look?.(1) }
-    expect([g.builder.on, s.folk.smelter.x, s.folk.smelter.z, s.folk.smelter.raw]).toEqual([false, x, z, undefined])
+    // One word, and he knows: in his wing, or in the court as long as there is none. Nothing has to be put anywhere.
+    expect([g.base.on, s.folk.smelter.raw]).toEqual([false, undefined])
+    const { x, z } = s.folk.smelter
+    expect([Math.abs(x) < 19, Math.abs(z) < 19, g.world.blocked(x, z, 0.2, 'hero')]).toEqual([true, true, false])
     expect([has(), s.count['own:smelter']]).toEqual([1, 1])
     // He is a miner: a mine is what he asks for first.
     expect(people.line(s, 'smelter')).toMatchObject({ id: 'mine', who: 'smelter' })

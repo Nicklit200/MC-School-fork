@@ -82,9 +82,11 @@ export function ways(half, blocked, parted) {
   function path(from, to, who = "hero") {
     const m = map(who), { X, Z, link, look } = m, start = cell(from.z) * N + cell(from.x), end = nearest(to, m);
     look(start);
+    // Whoever stands squeezed against a tree makes himself thin for the first step, or he would never get away.
+    const tight = blocked(from.x, from.z, BODY - 0.02, who);
     if (start === end) return [{ x: X[end], z: Z[end] }];
     const open = (a, b, d) => {
-      if (a === start) return clear(from.x, from.z, X[b], Z[b], who, BODY - 0.02);
+      if (a === start) return clear(from.x, from.z, X[b], Z[b], who, tight ? 0.06 : BODY - 0.02);
       if (look(a) === 2 && look(b) === 2) return true;
       const key = d < 4 ? a * 4 + d : b * 4 + d - 4;
       return (link[key] ||= clear(X[a], Z[a], X[b], Z[b], who) ? 1 : 2) === 1;

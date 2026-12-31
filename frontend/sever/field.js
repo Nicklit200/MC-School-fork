@@ -27,6 +27,8 @@ export const beds = (s) => s.built.filter((b) => b.t === "field");
 export const coopOf = (s) => s.built.find((b) => b.t === "coop") || null;
 export const hers = (s) => lives(s, "farmer");
 export const ripe = (b) => !!b.crop && b.grown >= 1;
+// Under the glass of the greenhouse it is warm: everything grows half as fast again, see estate.js.
+export const glass = (s) => (s.estate?.farm > 2 ? 1.5 : 1);
 // What can be seen of it: 0 bare earth, 1 green, 2 tall, 3 ripe.
 export const stepOf = (b) => (!b.crop ? 0 : ripe(b) ? 3 : b.grown >= 0.5 ? 2 : b.grown >= 0.12 ? 1 : 0);
 // The same for the picture, with the crop.
@@ -101,8 +103,8 @@ export function tend(s, speed = 1) {
       if (!she || !seed || (b.bare = (b.bare || 0) + sec) < WAIT) continue;
       const late = b.bare - WAIT;
       if (!sow(s, b, seed)) continue;
-      b.grown = (late / RIPE) * speed;
-    } else if (b.left === undefined) b.grown += (sec / RIPE) * speed;
+      b.grown = (late / RIPE) * speed * glass(s);
+    } else if (b.left === undefined) b.grown += (sec / RIPE) * speed * glass(s);
     if (!she) { b.grown = Math.min(1, b.grown); continue; }
     // A long outing may be more than one crop.
     while (b.grown >= 1 + WAIT / RIPE) { const { crop } = b; add(crop, reap(s, b)); if (b.left !== undefined) { b.grown = 1 + WAIT / RIPE; break; } }
@@ -149,7 +151,7 @@ export function made(s, speed = 1) {
   const she = hers(s), list = [];
   for (const k of Object.keys(CROPS)) {
     const n = beds(s).filter((b) => b.crop === k && b.left === undefined && (she || !ripe(b))).length;
-    if (n) list.push({ id: k, name: ITEMS[k].name, what: k, n, units: Math.round(n * unit(k) * (she ? CROPS[k].day * speed : yieldOf(k, true) - 1)) });
+    if (n) list.push({ id: k, name: ITEMS[k].name, what: k, n, units: Math.round(n * unit(k) * (she ? CROPS[k].day * speed * glass(s) : yieldOf(k, true) - 1)) });
   }
   if (coopOf(s) && !starving(s)) list.push({ id: "coop", name: "Куры", what: "egg", n: 1, units: Math.round(EGGS * unit("egg") * (she ? speed : HALF)) - FEED * unit("corn") });
   return list;
@@ -169,7 +171,7 @@ export function label(s, b, speed = 1) {
   if (!b.crop) return b.flat ? "Грядку затоптали: посеять заново" : "Грядка: что посеять?";
   if (b.left !== undefined) return "Склад полон, на грядке ждёт " + low(b.crop) + ", " + b.left;
   if (ripe(b)) return hers(s) ? ITEMS[b.crop].name + " созрела, Галина соберёт" : "Собрать урожай: " + low(b.crop);
-  const rest = until(b, speed);
+  const rest = until(b, speed * glass(s));
   return ITEMS[b.crop].name + (rest < 50 ? " вот-вот созреет" : ": созреет через " + min(rest));
 }
 export const WHEN = min;

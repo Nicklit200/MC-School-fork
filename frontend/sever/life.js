@@ -18,6 +18,7 @@ import * as farm from "./farmwork.js";
 import { createPlate } from "./bubble.js";
 import { SEATS, SIT, beside as access } from "./pot.js";
 import { idle } from "./village.js";
+import { SHELTER } from "./plot.js";
 
 const CALM = 1.35, ASIDE = 2.6, HURRY = 4.3, SHY = 2, EVERY = 90, AGAIN = 2400, NEAR = 7.5;
 // How often he does what, and for how many seconds.
@@ -107,7 +108,7 @@ const KEEN = { mechanic: 1.6, farmer: 2.4 };
 // The smoke over the chimneys: one drawing for all of them, moved by the graphics chip.
 function smoke() {
   // The homes, and the smeltery and the smithy while somebody works there.
-  const each = 9, most = Object.keys(FOLK).length + 2, g = new T.BufferGeometry(), pos = new Float32Array(each * most * 12), at = new Float32Array(each * most * 12), idx = [];
+  const each = 9, most = Object.keys(FOLK).length + 4, g = new T.BufferGeometry(), pos = new Float32Array(each * most * 12), at = new Float32Array(each * most * 12), idx = [];
   for (let i = 0; i < each * most; i++) {
     for (let c = 0; c < 4; c++) { pos.set([(c & 1) - 0.5, (c >> 1) - 0.5, (i % each) / each], (i * 4 + c) * 3); }
     idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3);
@@ -151,8 +152,11 @@ export function createLife(g) {
   // The player has not said yet where this one may live: he waits beside the hero, then at the fire, does nothing else and talks with nobody.
   const guest = (p) => !!s.folk[p.k]?.raw;
   const done = (p) => p.home?.t !== "camp", door = (p) => HOMES[p.k]?.door || 0;
+  // At home everybody has a chamber in the great house, or a sleeping bag by the fire, see homeOf() in estate.js. There he stands
+  // in the evening, and there he hides: nobody goes through a door of his own.
+  const room = (p) => p.home?.t === "room", own = (p) => ({ x: p.home.x, z: p.home.z });
   // Before his door there is always a place to stand, unless something was put there. Then the next one will do.
-  const step = (p) => [0, 0.45, -0.45, 0.9].map((x) => beside(p.home, door(p) + x, 1.66)).find((q) => free(q)) || nearby(beside(p.home, 0.9, 1.9)) || p.o;
+  const step = (p) => room(p) ? (free(own(p)) ? own(p) : nearby(own(p)) || p.o) : [0, 0.45, -0.45, 0.9].map((x) => beside(p.home, door(p) + x, 1.66)).find((q) => free(q)) || nearby(beside(p.home, 0.9, 1.9)) || p.o;
   // The nearest free spot around a point that he can walk to.
   function nearby(q, r = 3) {
     for (let d = 0; d <= r; d += 0.35) for (let i = 0; i < Math.max(1, d * 9); i++) { const a = (i / Math.max(1, d * 9)) * Math.PI * 2, at = { x: q.x + Math.cos(a) * d, z: q.z + Math.sin(a) * d }; if (free(at)) return at; }
@@ -189,7 +193,7 @@ export function createLife(g) {
     // Who has just come home with the hero stands beside him and asks him something: to his left or right in the picture, so
     // that there is room over his head.
     side: () => { const c = Math.cos(0.62), n = Math.sin(0.62), off = (q) => { const x = q.x - s.x, z = q.z - s.z, down = x * n + z * c; return Math.abs(down - 0.6) - Math.abs(x * c - z * n) * 0.3; }; return round(s, 2.4, 16).sort((a, b) => off(a) - off(b)); },
-    door: (p) => [{ ...beside(p.home, 0.9, 1.9), look: beside(p.home, 1.1, 6) }, { ...step(p), look: beside(p.home, 0, 6) }],
+    door: (p) => room(p) ? [{ ...step(p), look: beside(p.home, 0, 6), low: !!p.home.home?.bag }] : [{ ...beside(p.home, 0.9, 1.9), look: beside(p.home, 1.1, 6) }, { ...step(p), look: beside(p.home, 0, 6) }],
     // Whoever stands somewhere with time to spare gets a visit, the one the hero can see first.
     chat(p) {
       const q = list.filter((v) => v !== p && v.at && !v.way && !v.pal && !v.inside && v.at.id !== "well" && !guest(v)).sort((a, b) => far(a.o, s) - far(b.o, s))[0];
@@ -266,7 +270,7 @@ export function createLife(g) {
     }
     const [, a, b] = ROUND[at.id] || [0, 4, 7];
     p.pal = p.carry = null;
-    Object.assign(p, { at, way: [...way, at], speed, left: at.long || between(a, b) * (at.id === "work" ? (busy(p.k) ? 5 : KEEN[p.k] || 1) : 1), late: 5 + ((way.length + 1) * 2 + all.length * 0.6) / speed, stuck: 0, t: 0, n: 0 });
+    Object.assign(p, { at, way: [...way, at], speed, left: at.long || between(a, b) * (at.id === "work" ? (busy(p.k) ? 5 : KEEN[p.k] || 1) : 1), late: 5 + (way.length * 2 + [...way, at].reduce((sum, q, i, l) => sum + far(q, l[i - 1] || o), 0) * 1.3) / speed, stuck: 0, t: 0, n: 0 });
     // Whoever gets a visit does not run away meanwhile.
     if (at.pal) at.pal.left = Math.max(at.pal.left, p.late + 6);
   }
@@ -349,6 +353,7 @@ export function createLife(g) {
       p.inside = false;
       o.empty = false;
       o.g.visible = true;
+      if (room(p)) return void (p.at = null);
       Object.assign(o, beside(p.home, door(p), 0.75));
       p.dir = p.home.rot || 0;
       p.out = step(p);
@@ -361,8 +366,10 @@ export function createLife(g) {
       if (far(o, p.out) < 0.1) { p.out = null; p.at = null; }
     } else if (alarm) {
       // Home, as fast as he can. Whoever does not find the way in time is taken for being inside.
-      if (p.at?.id !== "hide") { p.aside = null; p.load = false; go(p, { id: "hide", ...step(p) }, HURRY); p.late += 3; }
-      if (p.at.enter || !p.way.length || p.late < 0) {
+      if (p.at?.id !== "hide") { p.aside = null; p.load = false; go(p, { id: "hide", ...(p.home.home?.bag ? refuge(p) : step(p)) }, HURRY); p.late += 3; }
+      // In his chamber he crouches in the corner. Whoever has none runs into the house.
+      if (room(p)) { if (!p.way.length || p.late < 0 || far(o, p.at) < 0.2) hide(p); else v = follow(p, dt); }
+      else if (p.at.enter || !p.way.length || p.late < 0) {
         p.at.enter = true;
         p.open = 0.7;
         v = walk(p, beside(p.home, door(p), 0.6), 3, dt, true);
@@ -476,9 +483,17 @@ export function createLife(g) {
     g.play(metal ? "anvil" : k.sound, loud(p, 0.4));
     if (hands !== "file" || n % 3 === 0) g.burst(x, hands === "poke" ? 0.75 : 1.02, z, metal ? k.metal : k.chips, k.n, 0.5, metal ? 0.025 : k.size);
   }
+  // Under a roof with walls, away from the windows.
+  const refuge = (p) => nearby({ x: SHELTER[0] + (list.indexOf(p) % 3) * 0.9, z: SHELTER[1] + Math.floor(list.indexOf(p) / 3) * 0.8 }) || step(p);
   function hide(p, quiet) {
     p.inside = true;
     p.o.empty = true;
+    if (room(p)) {
+      const q = p.at?.id === "hide" ? p.at : p.home.home?.bag ? refuge(p) : step(p);
+      Object.assign(p.o, { x: q.x, z: q.z });
+      Object.assign(p, { way: null, at: { id: "hide", x: q.x, z: q.z, low: true }, aside: null, pal: null, seat: null, v: 0, wait: 1.2 + list.indexOf(p) * 1.4 + dice() * 1.5 });
+      return;
+    }
     p.o.g.visible = false;
     p.way = p.at = p.aside = p.pal = p.seat = null;
     p.wait = 1.2 + list.indexOf(p) * 1.4 + dice() * 1.5;
@@ -489,7 +504,7 @@ export function createLife(g) {
   // ---------- how he looks ----------
   function draw(p, dt) {
     const { o, rig } = p;
-    if (p.inside) return;
+    if (p.inside && !room(p)) return;
     const run = p.v > 2.4, go = Math.min(1, p.v / 0.6), moves = run ? Math.min(1, p.v / 4) : go * 0.62;
     p.move += (moves - p.move) * Math.min(1, dt * 10);
     p.phase += dt * p.v * (run ? 2.35 : 4.2);
@@ -524,6 +539,7 @@ export function createLife(g) {
   // The doors move in every picture, the rest is looked after a few times in a second.
   function houses(dt) {
     for (const p of list) {
+      if (room(p)) continue;
       const { leaf } = p.home.g.userData;
       p.open = Math.max(0, p.open - dt);
       if (leaf) leaf.rotation.y += ((p.open > 0 ? 1.35 : 0) - leaf.rotation.y) * Math.min(1, dt * 8);
@@ -533,6 +549,7 @@ export function createLife(g) {
     let sum = 0;
     for (const p of list) {
       const h = p.home, who = guest(p) ? "guest" : p.k, age = guest(p) ? 0 : s.time - s.folk[p.k].t;
+      if (room(p)) continue;
       // Before the tent has its place nothing grows around it, and it does not tell his trade.
       if (h.fill !== who && h.g.visible) { h.fill = who; if (guest(p)) h.t = "camp"; g.world.restyle?.(h); p.logs = undefined; }
       if (h.t === "camp") {
@@ -550,10 +567,13 @@ export function createLife(g) {
     // Where metal is melted or forged it smokes as well.
     const stacks = g.world.objects.filter((o) => o.g?.userData.smoke && o.busy > 0.4);
     for (const o of stacks) sum += 3 + o.x * 5.3 + o.z * 0.71 + (o.rot || 0) * 0.017;
+    // The chimneys of the house itself: in the hall and in the kitchen there is always a fire.
+    const own = g.world.place?.W.smokes || [];
+    for (const [x, y, z] of own) sum += 5 + x * 3.7 + y * 0.31 + z * 0.13;
     // Only when a chimney is new or stands somewhere else.
     if (sum === roofs) return;
     roofs = sum;
-    puff.set([...list.map((p) => p.home).filter((h) => h.g.userData.top && h.g.visible).map((h) => [h, h.g.userData.top]), ...stacks.map((o) => [o, o.g.userData.smoke])].map(([h, [x, y, z]]) => { const q = beside(h, x, z); return [q.x, y, q.z]; }));
+    puff.set([...list.map((p) => p.home).filter((h) => h.g.userData.top && h.g.visible).map((h) => [h, h.g.userData.top]), ...stacks.map((o) => [o, o.g.userData.smoke])].map(([h, [x, y, z]]) => { const q = beside(h, x, z); return [q.x, y, q.z]; }).concat(own));
   }
 
   // ---------- what they say ----------
@@ -730,6 +750,14 @@ export function createLife(g) {
     tell(words, seconds = 60, done = null) { if (word && word.until > now + seconds) return; word = { words, until: now + seconds, done }; look = Math.min(look, 0.6); },
     get waits() { return !!word; },
     table: gather,
+    // A part of the house grows: whoever has time comes and looks. at: around this point, look: that way.
+    watch(at, look) {
+      for (const p of list) {
+        if (guest(p) || p.inside || p.out || p.seat || alarm) continue;
+        const q = [2.2, 3.4].flatMap((r) => round(at, r, 10)).filter((v) => free(v) && !taken(p, v)).sort((a, b) => far(a, p.o) - far(b, p.o)).find((v) => g.world.joined(p.o, v, "hero"));
+        if (q) { go(p, { id: "look", ...q, look }, 2.6); p.left = 6; }
+      }
+    },
     // A station of theirs has gone, or stands somewhere else now: everybody looks again what there is to do.
     refresh() { for (const p of list) if (!p.inside && !p.seat && !p.out && !alarm && !guest(p)) p.at = p.way = null; },
     // on: all of them come to the fire and stay there, off: everybody goes on with his day.
