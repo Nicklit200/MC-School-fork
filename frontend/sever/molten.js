@@ -27,21 +27,27 @@ const free = (m, order = 0) => { m.frustumCulled = false; m.renderOrder = order;
 
 // ---------- the colours of a drawing ----------
 // The corners from..to of it get as hot as they are told: a number, or a function of (which corner, x, y, z). Cold they are lit by the room like
-// everything else, from a dark red on they give light of their own. The metal itself stays to be seen under it.
-export function warm(g, from = 0, to = g.attributes.tint.count) {
-  const t = g.attributes.tint, a = t.array, was = a.slice(from * 4, to * 4), p = g.attributes.position.array.slice(from * 3, to * 3);
+// everything else, from a dark red on they give light of their own. The metal itself stays to be seen under it. strip: so many corners belong
+// together: whether a surface gives light is one word for all of them, or it would fray where hot and cold meet.
+export function warm(g, from = 0, to = g.attributes.tint.count, strip = to - from) {
+  const t = g.attributes.tint, a = t.array, was = a.slice(from * 4, to * 4), p = g.attributes.position.array.slice(from * 3, to * 3), heat = new Float32Array(to - from);
   t.setUsage(T.DynamicDrawUsage);
   let last = NaN;
   return (how, k = 1) => {
-    if (typeof how === "number") { if (abs(how - last) < 0.004) return; last = how; } else last = NaN;
-    for (let i = 0; i < to - from; i++) {
-      const w = (from + i) * 4, o = i * 4, h = typeof how === "number" ? how : how(i, p[i * 3], p[i * 3 + 1], p[i * 3 + 2]), code = was[o + 3] & 63;
-      if (h <= 0.02) { a[w] = was[o]; a[w + 1] = was[o + 1]; a[w + 2] = was[o + 2]; a[w + 3] = code; continue; }
-      glow(h);
-      // Under a dark red it is the light of the room that shows it, with a breath of red in it.
-      const lit = h > 0.3, hot = step(0.2, 0.44, h), q = step(0.04, 0.3, h), left = lit ? 0.07 * (1 - hot) + 0.012 : 1 - 0.78 * q, e = lit ? 0.5 * k * hot + 0.06 : 0.9 * q;
-      for (let j = 0; j < 3; j++) { const base = was[o + j] / 255; a[w + j] = min(255, 255 * sqrt(left * base * base + e * (j ? (j > 1 ? C.b : C.g) : C.r))); }
-      a[w + 3] = lit ? code | 64 : code;
+    const one = typeof how === "number";
+    if (one) { if (abs(how - last) < 0.004) return; last = how; } else last = NaN;
+    for (let n = 0; n < to - from; n += strip) {
+      let top = 0;
+      for (let i = n; i < n + strip; i++) top = max(top, (heat[i] = one ? how : how(i, p[i * 3], p[i * 3 + 1], p[i * 3 + 2])));
+      const lit = top > 0.3;
+      for (let i = n; i < n + strip; i++) {
+        const w = (from + i) * 4, o = i * 4, h = heat[i], code = was[o + 3] & 63;
+        if (!lit && h <= 0.02) { a[w] = was[o]; a[w + 1] = was[o + 1]; a[w + 2] = was[o + 2]; a[w + 3] = code; continue; }
+        glow(h);
+        // What gives light of its own shows less of the room. While it cools it is browner than it will be: iron has scale on it.
+        const hot = step(0.12, 0.44, h), left = lit ? 0.17 * (1 - hot) + 0.012 : 1 - 0.8 * step(0.02, 0.3, h), e = (lit ? 0.52 * k : 1) * hot, scale = step(0.02, 0.24, h), b0 = was[o] / 255, b1 = was[o + 1] / 255, b2 = was[o + 2] / 255, gray = 0.3 * b0 * b0 + 0.6 * b1 * b1 + 0.1 * b2 * b2;
+        a[w] = min(255, 255 * sqrt(left * (b0 * b0 + (gray * 1.15 - b0 * b0) * scale) + e * C.r)); a[w + 1] = min(255, 255 * sqrt(left * (b1 * b1 + (gray * 0.86 - b1 * b1) * scale) + e * C.g)); a[w + 2] = min(255, 255 * sqrt(left * (b2 * b2 + (gray * 0.7 - b2 * b2) * scale) + e * C.b)); a[w + 3] = lit ? code | 64 : code;
+      }
     }
     t.needsUpdate = true;
   };
