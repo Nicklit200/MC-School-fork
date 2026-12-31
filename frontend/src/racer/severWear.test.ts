@@ -376,7 +376,7 @@ describe('Sever wear in the game', () => {
     expect(then - all()).toBe(2)
     empty()
     // Green, yellow, red.
-    const colour = (w: number) => { s.gear.legs.w = w * ITEMS.jeans.wear; g.hud(); return sign('legs').className }
+    const colour = (w: number) => { s.gear.legs.w = w * ITEMS.jeans.wear; g.hud(); return sign('legs').className.replace(' hit', '') }
     expect([colour(0.8), colour(0.5), colour(0.2), colour(0.1)]).toEqual(['sign good', 'sign worn', 'sign bad', 'sign bad last'])
   })
 
@@ -427,7 +427,7 @@ describe('Sever wear in the game', () => {
     const tap = (el: HTMLElement) => { for (const type of ['pointerdown', 'pointerup']) el.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: 5, clientY: 5 }), { pointerId: 3 })) }
     tap(cell())
     expect([text('[data-op=mend]'), ($('[data-op=mend]') as HTMLButtonElement).disabled, cell().getAttribute('aria-label')]).toEqual(['Зашить', false, 'Куртка, цело на ' + Math.ceil((900 / ITEMS.jacket.wear)) + '%'])
-    expect(text('.hero .note')).toMatch(/^Зашить: ткань 2\.Цело на \d+%, защита 8%\./)
+    expect(text('.hero .note')).toMatch(/^Зашить: ткань 2\.Обычное\. Защита 8%\./)
     expect(cell().querySelector('em')!.className).toBe('bad')
     $('[data-op=mend]').click()
     expect([s.gear.body.w, of(s.chest, 'cloth'), cell().querySelector('em')!.className, ($('[data-op=mend]') as HTMLButtonElement).disabled]).toEqual([ITEMS.jacket.wear, 1, 'good', true])

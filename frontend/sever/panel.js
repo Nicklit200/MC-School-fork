@@ -94,7 +94,7 @@ export function createPanel(g) {
     return '<section class="hero"><header><h1>' + String(l.l).padStart(2, "0") + "</h1><div><span>" + cap(s.look.name) + "<small>" + Math.ceil(s.hp) + " / " + maxHp(s) + '</small></span><i class="line"><i style="width:' + (100 * s.hp) / maxHp(s) + '%"></i></i></div></header>' +
       '<div class="vital"><span>' + glyph("food") + Math.round(s.food) + "</span><span>" + glyph("drop") + Math.round(s.water) + "</span><span>" + glyph("sword") + Math.round((w ? might(s.gear.weapon.k) : 8) * (1 + bonus(s, "melee"))) + "</span><span>" + glyph("shield") + guard(s) + "%</span></div>" + (buffed(s) ? '<p class="meal">' + glyph(BUFFS[s.buff.k].icon) + BUFFS[s.buff.k].name + ", ещё " + lasts(s) + "</p>" : "") +
       '<div class="doll"><div class="gears">' + bare("weapon", "sword") + bare("gun", "gun") + bare("knife", "knife") + bare("back", "pack") + bare("quick", "heart") + '</div><div class="figure"></div><div class="gears">' + bare("head", "hair") + bare("body", "shield") + bare("legs", "craft") + bare("feet", "sneak") + "</div></div>" +
-      '<p class="note">' + (o ? fixing(o) + gradeTag(o.k) + " " + ready(o) + about(o.k) : "Перетащите вещь в ячейку или коснитесь её дважды.") + "</p></section>";
+      '<p class="note">' + (o ? fixing(o) + gradeTag(o.k) + ". " + ready(o) + about(o.k) : "Перетащите вещь в ячейку или коснитесь её дважды.") + "</p></section>";
   }
   function container() {
     const n = store.list.length;
