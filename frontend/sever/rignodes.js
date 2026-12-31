@@ -239,7 +239,7 @@ export function createNodes(t) {
   }
   function hurry() {
     const step = t.phase() === "work" ? next(s, k) : null, q = step && of(step.id);
-    if (!q || !whole(q)) { rush = null; after = min(after, 0.5); row = order(s, k); return tray(); }
+    if (!q || !whole(q)) { rush = null; after = 0.45; row = order(s, k); return tray(); }
     look(q.see[0], q.see[1], 1 + (q.see[2] - 1) * 0.55, q.at, 6);
     again(tile(q.id), "bump");
   }
@@ -348,7 +348,7 @@ export function createNodes(t) {
         if (focus && isIn(s, k, focus.id)) home();
         else if (!focus && !rush) { row = order(s, k); tray(); t.hold(0.4); }
       }
-      if (rush && !flights.length && after < 0.75) { after = 0; hurry(); }
+      if (rush && !flights.length && after < 0.75) hurry();
     },
     dispose() { for (const { wrap } of models.values()) wrap.traverse((m) => m.isMesh && m.geometry.dispose()); for (const q of nodes) q.g.traverse((m) => { if (m.isMesh && !m.userData.lent) m.geometry.dispose(); }); },
   };
