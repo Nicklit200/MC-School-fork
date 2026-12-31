@@ -204,7 +204,7 @@ export function createScaffold(g) {
     leave();
     const site = s.site, W = g.world.place?.W;
     if (!site || s.zone || !W) return;
-    const { id, to } = site, from = levelOf(s, id), room = roomy(id, to), r = room ? roomOf(id, to) : id === "fence" ? [GATES.path.x - 1.6, GATES.path.z - 1.4, GATES.path.x + 1.6, GATES.path.z] : id === "mast" ? [2, -4.1, 4.4, -4] : ground(id, to).r;
+    const { id, to } = site, from = levelOf(s, id), room = roomy(id, to), r = room ? roomOf(id, to) : LEAN[id] ? SHEDS[id] : id === "fence" ? [GATES.path.x - 1.6, GATES.path.z - 1.4, GATES.path.x + 1.6, GATES.path.z] : id === "mast" ? [2, -4.1, 4.4, -4] : ground(id, to).r;
     const house = W.houses.find((h) => h.id === "manor"), sides = room ? openSides(s, id, r) : [["s", true, r[3], 1, r[0], r[2]], ["e", false, r[2], 1, r[1], r[3]], ["n", true, r[1], -1, r[0], r[2]], ["w", false, r[0], -1, r[1], r[3]]].map(([side, flat, line, out, a, b]) => ({ side, flat, line, out, a, b }));
     now = { id, to, from, r, room, p: -1, n: 0, wall: -1, heaps: [], places: stands(r, sides), lines: room && house ? house.lines.filter((l) => l.fresh) : [], top: room ? house?.tops.find((t) => t.name.startsWith("roof:" + id + ":")) : null };
     if (now.top) now.top.wait = true;
@@ -218,6 +218,9 @@ export function createScaffold(g) {
     mesh.count = 0;
     scene.add(mesh);
     if (room && sides.length) { now.stand = draw((W2) => drawStand(W2, sides, ground(id, to).high)); scene.add(now.stand); }
+    // Over it hangs how long it still takes: over the middle of a room, else over the trestle, see toil.js. hand: before its walls he
+    // can take a hand in it as well.
+    if (room || LEAN[id] || id === "farm" || id === "mine") { now.plate = { x: (r[0] + r[2]) / 2, z: (r[1] + r[3]) / 2, high: room ? 3.3 : 2.4 }; now.hand = { t: "site", x: 0, z: 0, l: 0, rot: 0, r: 0.3, name: "Стройка" }; }
     // The roof is cut where another wing has its own.
     const e = plan(s), wide = (side) => (sides.some((q) => q.side === side) ? 0.62 : 0.02);
     now.cut = [r[0] - wide("w"), r[1] - wide("n"), r[2] + wide("e"), r[3] + wide("s")];
@@ -289,6 +292,15 @@ export function createScaffold(g) {
     // What is set up on the first day, and the scaffolding while it goes up.
     things: () => (now ? [now.work, ...now.heaps.map((h) => h.o)].filter(Boolean) : []),
     rise(k) { if (now?.stand) { now.stand.visible = k > 0.01; now.stand.scale.y = Math.max(0.01, k); } },
+    get plate() { return now?.plate || now?.work || null; },
+    // Before its walls, not inside: there he would grip it instead of what stands there.
+    get hands() {
+      const q = now?.hand, r = now?.r;
+      if (!q || inside(s.x, s.z, r, -0.05)) return [];
+      q.x = Math.max(r[0], Math.min(r[2], s.x));
+      q.z = Math.max(r[1], Math.min(r[3], s.z));
+      return Math.hypot(q.x - s.x, q.z - s.z) < 1.4 ? [q] : [];
+    },
     get on() { return !!now; }, get work() { return now?.work || null; }, get heaps() { return now?.heaps || []; }, get state() { return now; },
     // Where somebody can stand and hammer.
     places: () => (now ? now.places : []),

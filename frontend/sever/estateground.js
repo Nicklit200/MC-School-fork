@@ -57,7 +57,8 @@ function festive({ b }) {
 // Where nothing has been built yet the low walls of the old wings lie in the grass: from the first day one sees what it once was.
 function relics({ W, b, st, stage }) {
   for (const [id, [x0, z0, x1, z1]] of Object.entries(WINGS)) {
-    if (st[id] || id === "house") continue;
+    // Where something is being built they have been carried away.
+    if (st[id] || id === "house" || st.site?.id === id) continue;
     for (const [ax, az, bx, bz] of [[x0, z0, x1, z0], [x0, z1, x1, z1], [x0, z0, x0, z1], [x1, z0, x1, z1]]) {
       const l = Math.hypot(bx - ax, bz - az), n = Math.round(l / 0.62), turn = Math.abs(bz - az) > 0.1 ? E : 0;
       for (let i = 0; i < n; i++) {

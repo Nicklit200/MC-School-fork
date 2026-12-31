@@ -1334,7 +1334,7 @@ const gap = (o) => o.t === "saddle" ? o.gap : o.desk ? gap(o.desk) : (o.sill ? d
 const things = () => (mate ? [...world.objects, ...corpses, mate] : [...world.objects, ...corpses]);
 // Shelves and locks around the hero, but none behind a wall.
 function around(far = 4.5) {
-  const list = [...things(), ...knocks.hands], p = world.place;
+  const list = [...things(), ...knocks.hands, ...(s.zone ? [] : scaffold.hands)], p = world.place;
   if (!p) return list;
   // At home he does not reach through the walls of his house.
   if (!s.zone) return list.filter((o) => { const q = o.desk || o; return !(o.built || o.store || ["stove", "sofa", "board"].includes(o.t)) || Math.abs(q.x - s.x) > far + (q.hw || 0) || Math.abs(q.z - s.z) > far + (q.hd || 0) || !p.parted({ x: s.x, z: s.z }, { x: Math.max(q.x - (q.hw || 0) * 0.8, Math.min(q.x + (q.hw || 0) * 0.8, s.x)), z: Math.max(q.z - (q.hd || 0) * 0.8, Math.min(q.z + (q.hd || 0) * 0.8, s.z)) }, s.l || 0); });
@@ -1803,7 +1803,7 @@ function toil(t, k, n) {
   changed();
   if (o) toilAt(o);
 }
-const toils = createToil({ s, play, burst, station: (t) => (t === "site" ? scaffold.work : standing(t)), dist: (o) => dist(o), art: (k) => panel.art(k), floor: () => floorY, get facing() { return facing; }, panes: () => panes, top: () => ($("settle").hidden ? null : $("settle").getBoundingClientRect()), spot(x, y, z) { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; } });
+const toils = createToil({ s, play, burst, station: (t) => (t === "site" ? scaffold.plate : standing(t)), dist: (o) => dist(o), art: (k) => panel.art(k), floor: () => floorY, get facing() { return facing; }, panes: () => panes, top: () => ($("settle").hidden ? null : $("settle").getBoundingClientRect()), spot(x, y, z) { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; } });
 // One piece is ready that takes no time at a station: made by hand, or put together on the table. times: how many of them.
 function craft(k, times = 1) {
   const r = RECIPES[k];

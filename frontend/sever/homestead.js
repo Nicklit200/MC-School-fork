@@ -3,12 +3,12 @@
 import { farm } from "./farm.js";
 import { FIT } from "./fittings.js";
 import { YARDS, back, fence, grounds, paintGround } from "./estateground.js";
-import { START, plan, stageOf, stations } from "./estate.js";
+import { START, plan, roomy, stageOf, stations } from "./estate.js";
 import { machine } from "./fittings.js";
 import { isBig } from "./halls.js";
 import { scenery } from "./models.js";
 import { mast, topOfHouse, wings } from "./wings.js";
-import { ARRIVE } from "./plot.js";
+import { ARRIVE, SHEDS, WINGS } from "./plot.js";
 
 export const homestead = {
   edge: 21.5,
@@ -24,6 +24,9 @@ export const homestead = {
   build(W, paint) {
     const { estate = {}, folk = {}, town, site } = W.state, st = { ...plan(W.state), folk, town: !!town, site: site && { id: site.id, from: estate[site.id] || 0 } }, stage = stageOf(estate);
     paintGround(paint, st, stage);
+    // The grass under a new room is dug up on the first day.
+    const [x0, z0, x1, z1] = (site && (roomy(site.id, site.to) ? WINGS : SHEDS)[site.id]) || [];
+    if (x1) paint.area(2, x0 - 0.7, z0 - 0.7, x1 + 0.7, z1 + 0.7, 0.95);
     wings(W, st);
     grounds(W, paint, st, stage);
     // Nobody ever stands before a shut door at home.

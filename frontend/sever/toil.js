@@ -98,7 +98,7 @@ export function createToil(g) {
       p.el.hidden = x0 < 0 || x0 > innerWidth || y0 < 0 || y0 > innerHeight;
       if (p.el.hidden) continue;
       if (slow || !p.w) { p.w = p.el.offsetWidth; p.h = p.el.offsetHeight; }
-      let [x, y] = g.spot(at.x, HIGH[t] || 1.9, at.z);
+      let [x, y] = g.spot(at.x, at.high ?? HIGH[t] ?? 1.9, at.z);
       y = Math.max(p.h + 6, y);
       for (const b of g.panes()) if (y > b.top - 2 && y - p.h < b.bottom + 2) x = Math.max(x, b.right + p.w / 2 + 6);
       // Under the plate of the settlement, not over it.
