@@ -1787,8 +1787,8 @@ const builder = createBuilder({
   raised: (t) => {
     const o = (t === "garage" || t === "carbay" || isHouse(t)) && world.objects.find((v) => v.t === t);
     if (o) workshop.grow(o, isHouse(t));
-    // What the old stations had cost is his again: he sees all of it.
-    if (isHouse(t)) { const back = Object.entries(cameBack(o.built)); if (back.length) panel.brought(back, false, [], [], "Старое разобрали, вернулось"); life.refresh(); rising = { o, until: clock + 4.2 }; }
+    // First he sees it grow, then its name, and after that what the old stations had cost: all of it is his again.
+    if (isHouse(t)) { const back = Object.entries(cameBack(o.built)); if (back.length) later.push({ t: RISE + TITLE, then: () => panel.brought(back, false, [], [], "Старое разобрали, вернулось") }); life.refresh(); rising = { o, until: clock + RISE + TITLE - 0.4 }; }
     if (t === "field") plots.open(s.built.at(-1));
   },
   // He has put up the tent of his guest.
@@ -1796,11 +1796,13 @@ const builder = createBuilder({
   // Whoever stands where something was put down steps aside, on his own side of every wall.
   shove(but) { for (const o of [s, ...foes]) { const to = aside(world, o, but); if (to) (o === s ? hero : o).g.position.set((o.x = to.x), foot(o), (o.z = to.z)); } },
 });
-// While a big building goes up the picture shows it, as long as he does not walk away.
+// While a big building goes up the picture shows it, as long as he does not walk away. It stands below the middle then: over
+// that hangs its title. RISE: so many seconds it takes.
+const RISE = 3;
 let rising = null;
 function watched(at) {
   if (rising && (clock > rising.until || Math.hypot(...pull()) > 0.1)) rising = null;
-  return rising ? { x: rising.o.x + (at.x - rising.o.x) * 0.25, z: rising.o.z + (at.z - rising.o.z) * 0.25 } : at;
+  return rising ? { x: rising.o.x - SIN * 1.75, z: rising.o.z - COS * 1.75 } : at;
 }
 // The old house becomes the strong one before his eyes, see raising.js.
 const raising = createRaising({
@@ -3037,7 +3039,7 @@ function animate(dt) {
   camAt.x += (eye.x - camAt.x) * Math.min(1, dt * 7);
   camAt.z += (eye.z - camAt.z) * Math.min(1, dt * 7);
   // The big places are seen from a little higher, their rooms from closer.
-  lens += ((big ? (big.W.inside ? 0.95 : 1.1) : 1) - lens) * Math.min(1, dt * 2.5);
+  lens += ((big ? (big.W.inside ? 0.95 : 1.1) : rising ? 1.12 : 1) - lens) * Math.min(1, dt * 2.5);
   const far = (fixed || (cam.aspect < 1.6 ? 19.5 : 17) * lens * den.wide * patrol.wide) * eye.near * cars.zoom, k = shake * 0.55, H = far * 0.8, D = far * 0.6;
   cam.position.set(camAt.x + SIN * D + (Math.random() - 0.5) * k, camAt.y + H + (Math.random() - 0.5) * k, camAt.z + COS * D);
   cam.lookAt(camAt.x, camAt.y + 0.7, camAt.z);

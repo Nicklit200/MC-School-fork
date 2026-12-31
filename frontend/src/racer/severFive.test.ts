@@ -269,7 +269,8 @@ describe('Sever settlement of five in the game', () => {
     expect(s.time - t).toBeGreaterThan(260)
     expect([of('steel'), works.jobsOf(s, 'smelter')]).toEqual([10, []])
     await go(0)
-    expect(text('.brought .deeds li')).toBe('Тимур10')
+    // What he has made by order and the little thing he had for him stand in one line.
+    expect(text('.brought .deeds li')).toMatch(/^Тимур10/)
     expect([document.querySelectorAll('.brought .deeds li').length, !!$('.brought .deeds .art')]).toEqual([1, true])
     quiet()
     run(1)

@@ -346,7 +346,10 @@ describe('Sever garage in the game', () => {
     // The big box: it stays in the window, and the bicycle carries it at once.
     expect(text('.plan h2')).toBe('Большой короб')
     const own = near('bike'), was = own.g
+    // Three seconds by hand.
     op('trunk').click()
+    expect([s.built[1].store.length, op('trunk').classList.contains('busy')]).toEqual([15, true])
+    for (let t = 0; t < 3.1; t += 0.05) g.panel.tick(0.05)
     expect([s.built[1].store.length, own.g !== was, op('trunk').disabled, text('.plan .won'), text('.plan footer button')]).toEqual([20, true, true, 'Готово', 'Уже на велосипеде'])
     // The motorcycle tells where its next part lies, and where every other one of them.
     s.chest = s.chest.filter((o: any) => !['frame', 'tyre', 'block'].includes(o.k))

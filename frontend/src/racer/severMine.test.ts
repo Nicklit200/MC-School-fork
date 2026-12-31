@@ -421,7 +421,8 @@ describe('Sever mine in the game', () => {
     s.bag[0] = { k: 'birchlog', n: 4 }
     await go(0)
     expect(text('.brought h3')).toBe('Принесли на склад')
-    const line = [...document.querySelectorAll('.brought li')].map((e) => e.textContent!).find((v) => v.startsWith('Из шахты')) || ''
+    // In pictures with numbers, that have a name for whoever cannot see them.
+    const line = [...document.querySelectorAll('.brought li')].filter((e) => e.textContent!.startsWith('Шахта')).flatMap((e) => [...e.querySelectorAll('[aria-label]')].map((v) => v.getAttribute('aria-label')!)).join()
     for (const k of kinds(1, 3)) expect(line, k).toContain(ITEMS[k].name.toLowerCase())
     expect([s.income.mine.wait, s.income.mine.n]).toEqual([0, 4])
     // Nothing of it is tipped out a second time before his eyes.

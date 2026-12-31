@@ -232,7 +232,7 @@ describe('Sever settlement in the game', () => {
     for (let t = 0; t < village.MEAL * 5; t += 1) s.time += 1
     s.bag[0] = { k: 'iron', n: 3 }
     await go(0)
-    expect(text('.brought ul')).toMatch(/^Посёлок: съели 4[0-4] еды, осталось 1[34]\d/)
+    expect(text('.brought ul')).toMatch(/^Посёлоксъели 4[0-4] еды, осталось 1[34]\d|Посёлоксъели 4[0-4] еды, осталось 1[34]\d$/)
     document.querySelector('.brought')?.remove()
     // With nothing in his bags the card does not say that anything was added.
     s.bag.fill(null)
@@ -240,7 +240,7 @@ describe('Sever settlement in the game', () => {
     await go(1)
     for (let t = 0; t < village.MEAL * 2; t += 1) s.time += 1
     await go(0)
-    expect([text('.brought h3'), text('.brought ul')]).toEqual(['Пока вас не было', expect.stringMatching(/^Посёлок: съели \d+ еды, осталось \d+$/)])
+    expect([text('.brought h3'), text('.brought ul')]).toEqual(['Пока вас не было', expect.stringMatching(/^Посёлоксъели \d+ еды, осталось \d+$/)])
     document.querySelector('.brought')?.remove()
     for (const k of ALL) delete s.count['part:' + k]
   }, 60000)
