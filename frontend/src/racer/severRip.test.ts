@@ -157,7 +157,8 @@ describe('Sever saw in the game', () => {
     put('pointermove', [q.p[0] - fast * dt, q.p[1]])
   }
   const goods = () => { const m: Record<string, number> = {}, add = (o: any) => { for (const [k, n] of Object.entries(o || {})) m[k] = (m[k] || 0) + (n as number) }; add(stock.tally([...s.chest, ...s.closet, ...s.bag])); for (const b of s.built) add(b?.mine?.took); return m }
-  function open(k: string, n: number, { level = 1, went = 0, size = [734, 373] as At } = {}) {
+  // luck: a die of its own, so that every run saws the same logs.
+  function open(k: string, n: number, { level = 1, went = 0, size = [734, 373] as At, luck = 11 } = {}) {
     ;[W, H] = size; Object.assign(window, { innerWidth: W, innerHeight: H })
     s.count = Object.fromEntries(Object.entries(s.count).filter(([c]) => !/^(by|go):/.test(c)))
     if (went) Object.assign(s.count, { 'go:carpentry': went, ['by:' + k]: 9 })
@@ -166,7 +167,7 @@ describe('Sever saw in the game', () => {
     for (const w of ['log', 'birchlog', 'oaklog', 'maplelog']) for (let r = 60; r > 0; r -= ITEMS[w].max || 1) s.chest.push(inv.make(w, min(r, ITEMS[w].max || 1)))
     stock.arrange(s); g.load(); g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
     const o = g.world.objects.find((v: any) => v.t === 'saw'); Object.assign(s, { x: (o.desk || o).x + 1.1, z: (o.desk || o).z, l: 0 }); g.unstick(s)
-    g.panel.open('craft', { tab: 'saw', recipe: k, times: n }); (document.querySelector('[data-op="make"]') as HTMLButtonElement).click()
+    g.panel.open('craft', { tab: 'saw', recipe: k, times: n }); vi.spyOn(Math, 'random').mockImplementation(dice(luck)); (document.querySelector('[data-op="make"]') as HTMLButtonElement).click()
     for (let i = 0; i < 400 && !g.crafts.on; i++) g.update(1 / 20)
     expect(g.crafts.on).toBe(true); q = {}
   }
@@ -186,7 +187,7 @@ describe('Sever saw in the game', () => {
   const height = (L: any, i: number) => { const e = L.pose[i].elements, y0 = L.mesh.parent.position.y; let low = 9; const p = L.mesh.geometry.attributes.position.array; for (let v = L.from[i]; v < L.from[i + 1]; v++) low = min(low, p[v * 3 + 1]); return { low, x: e[12], flat: abs(e[9]) > 0.9, y0 } }
   for (const [i, k] of KINDS.entries()) it('saws ' + k + ' at every size, and nothing is in the way', () => {
     const size = ([[734, 373], [667, 375], [844, 390], [734, 373]] as At[])[i], before = goods()
-    open(k, LOT, { size, level: i > 1 ? 2 : 1 })
+    open(k, LOT, { size, level: i > 1 ? 2 : 1, luck: 20 + i })
     let calls = 0, faces = 0, cuts = 0, was = false, arms = 0, tick = 0
     const sec = play(good, () => {
       const n = now(), S = saw(), L = S.log, at = (x: number, y: number, z: number) => n.pixels(S.at({ x, y, z }))
@@ -239,11 +240,12 @@ describe('Sever saw in the game', () => {
   })
   it('gives back what it has taken, however often he comes', () => {
     const materials = new Set<any>()
-    for (let i = 0; i < 4; i++) {
-      open(KINDS[i], LOT + 1, { went: i }); const gone = new Set<any>(), own: any[] = []
-      play(i % 2 ? wild(260) : good, (t) => { const S = saw(); for (const m of [...S.logs.map((l: any) => l.mesh), S.blade]) if (!own.includes(m)) { own.push(m); m.geometry.addEventListener('dispose', () => gone.add(m)); materials.add(m.material) } return i === 1 && t > 9 })
+    for (let i = 0; i < 6; i++) {
+      open(KINDS[i % 4], i > 3 ? LOT * 2 + 1 : LOT + 1, { went: i, luck: 40 + i }); const gone = new Set<any>(), own: any[] = []
+      // He also goes in the middle of a board, and while the next log rolls on.
+      play(i % 2 && i < 4 ? wild(260) : good, (t) => { const S = saw(); for (const m of [...S.logs.map((l: any) => l.mesh), S.blade]) if (!own.includes(m)) { own.push(m); m.geometry.addEventListener('dispose', () => gone.add(m)); materials.add(m.material) } return (i === 1 && t > 9) || (i > 3 && / из /.test(now().line)) })
       if (g.crafts.on) { g.crafts.close(); for (let j = 0; j < 30 && g.crafts.on; j++) g.crafts.frame(0.05) }
-      expect([own.length > 1, own.length === gone.size, document.querySelector('#hands')]).toEqual([true, true, null])
+      expect([own.length > 1, own.length - gone.size, document.querySelector('#hands')]).toEqual([true, 0, null])
     }
     // The paints are kept and used again: one for the blade, no more than four for the wood.
     expect(materials.size).toBeLessThanOrEqual(5)

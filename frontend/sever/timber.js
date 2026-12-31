@@ -12,7 +12,7 @@ export const LEN = 0.9, TH = 0.026, SLAB = 0.024;
 // clearly they are seen, birch bark or not, and what else: 1 the silver flecks of an oak, 2 the waves of a maple.
 const LOOK = {
   plank: { pale: 0xeec07a, late: 0x9c5418, core: 0xc87634, rind: 0xe8bc9c, ring: [84, 0.78, 0, 0] },
-  birchplank: { pale: 0xf4e4c4, late: 0xb88c58, core: 0xd6b080, rind: 0xf4efe4, ring: [80, 0.42, 1, 0] },
+  birchplank: { pale: 0xead8b6, late: 0xa87c4a, core: 0xcca472, rind: 0xf4efe4, ring: [80, 0.42, 1, 0] },
   oakplank: { pale: 0xa8784a, late: 0x4c2a14, core: 0x7a4a26, rind: 0xb8a088, ring: [112, 0.66, 0, 1] },
   mapleplank: { pale: 0xecac78, late: 0x9c4a28, core: 0xb86438, rind: 0xc4b0a0, ring: [72, 0.46, 0, 2] },
 };

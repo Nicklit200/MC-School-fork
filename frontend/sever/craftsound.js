@@ -22,7 +22,7 @@ more(({ tone, hiss, rnd, sfx, echo }) => ({
   // The last fibres give way, the board is free: a dry crack that swings after.
   "craft-free"(t, v) { hiss(t, 0.026, 2600, 0.5 * v, { wet: 0.15 }); hiss(t + 0.03, 0.018, 1900, 0.3 * v); tone(520, t, 0.05, 0.16 * v, "triangle", sfx(), 0.001, 0.55); for (let i = 0; i < 4; i++) tone(238 * (1 - i * 0.02), t + 0.02 + i * 0.042, 0.04, 0.13 * v * (1 - i * 0.22), "triangle", sfx(), 0.002, 0.9); },
   // A clean board sounds like a bar of a marimba, every next one a step higher. A torn one is only wood.
-  "craft-clean"(t, v, i = 0) { const f = [392, 440, 494, 587, 659, 784, 988][Math.min(6, i)]; tone(f, t, 0.5, 0.26 * v, "sine", sfx(), 0.002).connect(echo()); tone(f * 3.93, t, 0.09, 0.07 * v, "sine", sfx(), 0.001); tone(f * 2, t, 0.2, 0.05 * v, "triangle", sfx(), 0.002); },
+  "craft-clean"(t, v, i = 0) { const f = [392, 440, 494, 587, 659, 784, 988][Math.min(6, i)]; tone(f, t, 0.5, 0.15 * v, "sine", sfx(), 0.002).connect(echo()); tone(f * 3.93, t, 0.09, 0.045 * v, "sine", sfx(), 0.001); tone(f * 2, t, 0.22, 0.04 * v, "triangle", sfx(), 0.002); },
   "craft-dull"(t, v) { tone(172, t, 0.09, 0.34 * v, "triangle", sfx(), 0.001, 0.6); hiss(t, 0.05, 520, 0.3 * v, { type: "lowpass" }); },
   // The wood closes on the blade: it shrieks and stands. Then the wedge: one blow, and the cut springs open.
   "craft-pinch"(t, v) { tone(610, t, 0.34, 0.09 * v, "sawtooth", sfx(), 0.006, 0.32); tone(1480, t, 0.24, 0.05 * v, "sine", sfx(), 0.01, 0.5); hiss(t, 0.3, 2400, 0.3 * v, { attack: 0.01, bend: 0.35, q: 1.6 }); tone(70, t + 0.2, 0.2, 0.7 * v, "sine", sfx(), 0.002, 0.5); },
@@ -35,8 +35,10 @@ more(({ tone, hiss, rnd, sfx, echo }) => ({
 const VOICE = {
   fire: { air: ["lowpass", 240, 1500, 0.5, 0.26], tones: [["sine", 98, 98, 0.07], ["sine", 147, 147, 0.05]] },
   stream: { air: ["bandpass", 480, 1700, 2.2, 0.22], tones: [["sine", 190, 640, 0.06]] },
-  blade: { air: ["bandpass", 800, 3600, 0.8, 0.06], tones: [["sawtooth", 60, 330, 0.03], ["triangle", 122, 664, 0.035]] },
-  cut: { air: ["bandpass", 900, 2300, 1.2, 0.2], tones: [] },
+  // The blade sinks when it has to work, the cut hisses in clear wood and growls in a knot, and a blade that has nothing to do rings.
+  blade: { air: ["bandpass", 800, 3600, 0.8, 0.05], tones: [["sawtooth", 60, 330, 0.026], ["triangle", 122, 664, 0.034], ["sine", 181, 1003, 0.01]] },
+  cut: { air: ["bandpass", 560, 2700, 1.1, 0.25], tones: [["sawtooth", 61, 124, 0.12], ["square", 92, 187, 0.045]] },
+  ring: { air: ["bandpass", 2400, 5200, 3, 0.012], tones: [["sine", 860, 2380, 0.011], ["sine", 1310, 3630, 0.005]] },
 };
 const live = {};
 function build({ ac, sfx, noise }, { air, tones }) {

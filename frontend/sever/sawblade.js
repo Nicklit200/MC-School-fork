@@ -56,7 +56,7 @@ export function sawblade(k, R, lit = 1) {
   const u = steel.uniforms, mesh = new T.Mesh(new T.CircleGeometry(R * 1.01, 56), steel);
   mesh.castShadow = true;
   mesh.renderOrder = 1;
-  Object.assign(u, {}); u.R.value = R; u.lit.value = lit; u.burn.value = u.hot.value = 0;
+  u.R.value = R; u.lit.value = lit; u.burn.value = u.hot.value = 0;
   let an = 1;
   return {
     mesh,
@@ -77,34 +77,31 @@ export function sawblade(k, R, lit = 1) {
   };
 }
 
-// ---------- what flies from it ----------
-// A jet of sawdust, painted on one sheet that stands at the teeth: threads that run outwards from there, thicker the better he pushes.
-const JET = `uniform float t, much; uniform vec3 hue; varying vec2 a;
+// ---------- what is in the air ----------
+// Two things with one paint: a jet of sawdust, threads that run outwards from the teeth, thicker the better he pushes, and the light that stands
+// in the dusty air in sheets between the boards. at: for the jet the place on its sheet and -1, for the light how far along, how high, which sheet.
+const AIR = `uniform float t, much, k; uniform vec3 hue, sun; varying vec3 a, w;
   float h(vec2 p) { return fract(sin(dot(p, vec2(12.98, 78.23))) * 43758.5453); }
   float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + vec2(1., 1.)), f.x), f.y); }
   void main() {
-    float r = length(a), g = atan(a.y, a.x), u = (g - .16) / 1.18, side = smoothstep(0., .3, u) * smoothstep(1., .55, u);
-    float run = r * 5. - t * 15., grains = pow(n(vec2(g * 34., run * 2.2)), 2.6) * 2.4 + pow(n(vec2(g * 78. + 7., run * 5.)), 5.) * 5.;
-    float d = side * smoothstep(1., .25, r) * (.24 + grains * .8) * exp(-r * 1.7) * much, mist = side * smoothstep(1., 0., r) * n(vec2(g * 5., r * 3. - t * 4.)) * .22 * much;
-    gl_FragColor = vec4(hue * (.7 + .5 * n(vec2(g * 50., run * 3.))), min(.92, d + mist));
-    #include <colorspace_fragment>
+    if (a.z < -.5) {
+      float r = length(a.xy), g = atan(a.y, a.x), u = (g - .16) / 1.18, side = smoothstep(0., .3, u) * smoothstep(1., .55, u), run = r * 5. - t * 15.;
+      float grains = pow(n(vec2(g * 34., run * 2.2)), 2.6) * 2.4 + pow(n(vec2(g * 78. + 7., run * 5.)), 5.) * 5.;
+      float d = side * smoothstep(1., .25, r) * (.24 + grains * .8) * exp(-r * 1.7) * much, mist = side * smoothstep(1., 0., r) * n(vec2(g * 5., r * 3. - t * 4.)) * .22 * much;
+      gl_FragColor = vec4(hue * (.7 + .5 * n(vec2(g * 50., run * 3.))), min(.92, d + mist));
+      #include <colorspace_fragment>
+      gl_FragColor.rgb *= gl_FragColor.a;
+    } else {
+      float s = smoothstep(0., .2, a.y) * smoothstep(1., .7, a.y), l = smoothstep(1., .55, a.x) * smoothstep(0., .2, a.x), m = .62 + .38 * sin(w.y * 9. + a.z * 7. + t * .5) * sin(w.x * 7. - t * .33 + a.z * 3.) * sin(w.z * 11. + t * .27), d = smoothstep(.45, 1.2, distance(w, cameraPosition));
+      gl_FragColor = vec4(sun * k * s * l * m * d * (.6 + .4 * sin(a.z * 5.)), 0.);
+    }
   }`;
-let jet = null;
-export function plume(R) {
-  jet ??= new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, toneMapped: false, vertexShader: "varying vec2 a; void main() { a = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", fragmentShader: JET, uniforms: { t: { value: 0 }, much: { value: 0 }, hue: { value: new T.Color() } } });
-  const g = new T.PlaneGeometry(R, R).translate(R / 2, R / 2, 0), m = new T.Mesh(g, jet);
-  m.renderOrder = 7; m.frustumCulled = false; m.visible = false;
-  jet.uniforms.much.value = 0;
-  return { mesh: m, hue: jet.uniforms.hue.value, step(dt, much) { const u = jet.uniforms; u.t.value += dt; u.much.value += (much - u.much.value) * min(1, dt * 14); m.visible = u.much.value > 0.02; }, dispose() { g.dispose(); m.removeFromParent(); } };
-}
-// The light that stands in the dusty air, in sheets between the boards. at: where every sheet begins, from its foot to its head, way: where it goes.
 let air = null;
-export function sheets(at, way, hue) {
-  air ??= new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, fog: false, toneMapped: false, vertexShader: "attribute vec3 at; varying vec3 a, w; void main() { a = at; vec4 q = modelMatrix * vec4(position, 1.); w = q.xyz; gl_Position = projectionMatrix * viewMatrix * q; }", fragmentShader: "uniform vec3 hue; uniform float k, t; varying vec3 a, w; void main() { float s = smoothstep(0., .2, a.y) * smoothstep(1., .7, a.y), l = smoothstep(1., .55, a.x) * smoothstep(0., .2, a.x), n = .62 + .38 * sin(w.y * 9. + a.z * 7. + t * .5) * sin(w.x * 7. - t * .33 + a.z * 3.) * sin(w.z * 11. + t * .27), d = smoothstep(.45, 1.2, distance(w, cameraPosition)); gl_FragColor = vec4(hue * k * s * l * n * d * (.6 + .4 * sin(a.z * 5.)), 1.); }", uniforms: { hue: { value: new T.Color() }, k: { value: 0.07 }, t: { value: 0 } } });
-  const n = at.length, g = new T.BufferGeometry(), p = [], a = [], idx = [];
-  at.forEach(([foot, head], i) => { for (const [l, s] of [[0, 0], [0, 1], [1, 1], [1, 0]]) { const v = (s ? head : foot).clone().addScaledVector(way, l); p.push(v.x, v.y, v.z); a.push(l, s, i); } idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); });
-  g.setAttribute("position", new T.Float32BufferAttribute(p, 3)); g.setAttribute("at", new T.Float32BufferAttribute(a, 3)); g.setIndex(idx);
-  const m = new T.Mesh(g, air);
-  air.uniforms.hue.value.copy(hue).lerp(new T.Color(1, 0.86, 0.6), 0.5); m.renderOrder = 6; m.frustumCulled = false; void n;
-  return { mesh: m, step(t) { air.uniforms.t.value = t; }, dispose() { g.dispose(); m.removeFromParent(); } };
+export function dusty(k, size, sheets, way) {
+  air ??= new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, premultipliedAlpha: true, fog: false, toneMapped: false, vertexShader: "attribute vec3 at; varying vec3 a, w; void main() { a = at; vec4 q = modelMatrix * vec4(position, 1.); w = q.xyz; gl_Position = projectionMatrix * viewMatrix * q; }", fragmentShader: AIR, uniforms: { t: { value: 0 }, much: { value: 0 }, k: { value: 0.07 }, hue: { value: new T.Color() }, sun: { value: new T.Color() } } });
+  const u = air.uniforms, quads = (list) => { const g = new T.BufferGeometry(), idx = []; g.setAttribute("position", new T.Float32BufferAttribute(list.flatMap((q) => q[0]), 3)); g.setAttribute("at", new T.Float32BufferAttribute(list.flatMap((q) => q[1]), 3)); for (let i = 0; i < list.length; i += 4) idx.push(i, i + 1, i + 2, i, i + 2, i + 3); g.setIndex(idx); const m = new T.Mesh(g, air); m.frustumCulled = false; return m; }, ROUND = [[0, 0], [0, 1], [1, 1], [1, 0]];
+  const jet = quads(ROUND.map(([x, y]) => [[x * size, y * size, 0], [x, y, -1]])), beams = sheets.length ? quads(sheets.flatMap(([foot, head], i) => ROUND.map(([l, s]) => [(s ? head : foot).clone().addScaledVector(way, l).toArray(), [l, s, i]]))) : null;
+  jet.renderOrder = 7; jet.visible = false; u.much.value = 0; u.sun.value.copy(k.light.sun.color).lerp(new T.Color(1, 0.86, 0.6), 0.5);
+  if (beams) beams.renderOrder = 6;
+  return { jet, beams, hue: u.hue.value, step(t, dt, much) { u.t.value = t % 16; u.much.value += (much - u.much.value) * min(1, dt * 14); jet.visible = u.much.value > 0.02; }, dispose() { for (const m of [jet, beams]) if (m) { m.geometry.dispose(); m.removeFromParent(); } } };
 }

@@ -4,16 +4,16 @@
 // sawblade.js, what is told to the rest of the game: crafts.js.
 import * as T from "three";
 import { steps } from "./chores.js";
-import { clamp, ease, hard, out, over, span, strike, wait } from "./deeds.js";
+import { clamp, ease, hard, over, span, strike, wait } from "./deeds.js";
 import { frame, mesh, EU } from "./layers.js";
 import { Hand, V, around } from "./palms.js";
-import { plume, sawblade, sheets } from "./sawblade.js";
+import { dusty, sawblade } from "./sawblade.js";
 import { LEN, TH, Timber, drift, mix, wipe } from "./timber.js";
 import { motes } from "./worksite.js";
 import { voice } from "./craftsound.js";
 import { WOOD, cut, feed, hardAt, knotsOf, LONG, LOT } from "./rip.js";
 
-const P = Math.PI, E = P / 2, { sin, cos, max, min, abs, sqrt, exp, round } = Math, UP = V(0, 1, 0), I = new T.Quaternion();
+const P = Math.PI, E = P / 2, { sin, cos, max, min, abs, sqrt, exp } = Math, UP = V(0, 1, 0), I = new T.Quaternion();
 // So many points of the glass his thumb goes for one log. The table, the blade and its axle, and where the log begins: right before the teeth.
 const SWEEP = 231, TOP = 0.885, BR = 0.4, BY = 0.87, FROM = 0.405;
 // A knot is at the teeth when it is hardest: they are a little behind the edge of the table.
@@ -35,14 +35,13 @@ function shine(k, F, g, big) {
     return r;
   };
   k.day(k.script.from ?? 0.55);
-  if (big) return;
-  const s = V(light.dir.dot(F.u), 0, light.dir.dot(F.h)).normalize(), side = V(s.z, 0, -s.x), slats = mesh((b) => { for (const [x, w] of [[-1.5, 0.5], [-0.98, 0.15], [-0.74, 0.13], [-0.52, 0.16], [-0.27, 0.12], [-0.05, 0.1]]) b.box("plain", 0, x, 0, 0, w, 2.4, 0.03); });
-  slats.traverse((m) => { if (m.isMesh) { m.material = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); m.userData.own = true; m.castShadow = true; m.receiveShadow = false; } });
-  const FAR = 1.9; slats.position.copy(s).multiplyScalar(FAR); slats.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(side, UP, s));
+  if (big) return [[], null];
+  // They stand to his left and behind him, he never sees them.
+  const FAR = 1.9, s = V(light.dir.dot(F.u), 0, light.dir.dot(F.h)).normalize(), side = V(s.z, 0, -s.x), slats = mesh((b) => { for (const [x, w] of [[-1.5, 0.5], [-0.98, 0.15], [-0.74, 0.13], [-0.52, 0.16], [-0.27, 0.12], [-0.05, 0.1]]) b.box("plain", 0x6a5038, x, 0, 0, w, 2.4, 0.03); });
+  slats.position.copy(s).multiplyScalar(FAR); slats.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(side, UP, s));
   g.add(slats);
   // Between them the light stands in the dusty air.
-  const way = V(-light.dir.dot(F.u), -light.dir.y, -light.dir.dot(F.h)).multiplyScalar(3.6), air = sheets([-1.17, -0.89, -0.83, -0.62, -0.38, -0.33, -0.16, 0.04, 0.2].map((x) => [0.1, 2.3].map((y) => V().copy(s).multiplyScalar(FAR).addScaledVector(side, x).add(V(0, y, 0)))), way, light.sun.color);
-  g.add(air.mesh); k.drops.push(() => air.dispose()); k.alive.push((t) => air.step(t));
+  return [[-1.17, -0.89, -0.83, -0.62, -0.38, -0.33, -0.16, 0.04, 0.2].map((x) => [0.1, 2.3].map((y) => V().copy(s).multiplyScalar(FAR).addScaledVector(side, x).add(V(0, y, 0)))), V(-light.dir.dot(F.u), -light.dir.y, -light.dir.dot(F.h)).multiplyScalar(3.6)];
 }
 
 export function sawing(k, o) {
@@ -50,8 +49,8 @@ export function sawing(k, o) {
   // The table is his own. The boards that lie about on it are cleared away, and a blade that turns comes in the place of the still one.
   steps(it, [], (x, y, z, s) => (z < -0.25 && y > 0.88 && s.x > 1.8) || (y > 0.88 && y < 0.95 && s.x > 0.7 && s.x < 1.2) || (abs(z) < 0.05 && y > 0.45 && y < 1.22 && abs(x) < 0.4 && s.x < 0.7) || (big && y > 1.2 && x < 0.3));
   it.used = true; k.keep.push(it);
-  shine(k, F, g, big);
-  const saw = sawblade(k, BR, big ? 0.7 : 1), jet = plume(0.46), dust = motes(520, false), bed = mix(o.k);
+  const [sheets, way0] = shine(k, F, g, big);
+  const saw = sawblade(k, BR, big ? 0.7 : 1), air = dusty(k, 0.46, sheets, way0), { jet } = air, dust = motes(520, false), bed = mix(o.k);
   saw.mesh.position.set(0, BY, 0.0015);
   // Sawdust: a heap where it falls, less and less of it further away, and some on his glove.
   const pile = (x, z) => exp(-((x - 0.47) ** 2) / 0.016 - ((z - 0.15) ** 2) / 0.006), film = (x, z) => exp(-((x - 0.42) ** 2) / 0.12 - ((z - 0.12) ** 2) / 0.05);
@@ -65,9 +64,10 @@ export function sawing(k, o) {
   still.traverse((m) => { m.castShadow = false; });
   const wedge = mesh((b) => b.lathe("*plain", 0x8d989e, [[0.002, -0.075], [0.021, 0.03], [0, 0.03]], 0, 0, 0, 4, 0, P / 4, 0, 1.5, 0.75).box("*metal", 0xc4ced2, 0, 0.03, 0, 0.044, 0.004, 0.022));
   wedge.visible = false;
-  g.add(saw.mesh, still, heap, stick, wedge, jet.mesh);
+  g.add(saw.mesh, still, heap, stick, wedge, jet);
+  if (air.beams) g.add(air.beams);
   k.scene.add(dust.m, speck);
-  k.drops.push(() => { saw.dispose(); jet.dispose(); dust.dispose(); wipe(bed); for (const l of logs) l.dispose(); });
+  k.drops.push(() => { saw.dispose(); air.dispose(); dust.dispose(); wipe(bed); for (const l of born) l.dispose(); });
   heap.geometry.computeBoundingSphere();
 
   // ---------- what there is just now ----------
@@ -75,7 +75,9 @@ export function sawing(k, o) {
   const logs = [], view = F.view({ look: [0.17, 1.0], c: 0.02, far: 0.8, side: 0.01, eye: 1.5 });
   const at = (p) => F.at(p.x, p.y, p.z);
   let log = null, piece = 0, x = 0, turn = 0.8, spin = 20, held = false, now = null, load = 0, high = 0, lean = 0, tremble = 0, given = 0, laid = 0, gild = 0, clean = 0;
-  const flying = [];
+  const flying = [], born = new Set();
+  // A log of m boards, spare: one more is in it. And it is gone again.
+  const grow = (m, spare, list) => { const L = new Timber(o.k, m, spare, list.map((q) => ({ ...q, off: BEHIND })), { axle: TOP - BY, reach: BR }); born.add(L); logs.push(L); g.add(L.mesh); return L; }, gone = (L) => { born.delete(L); L.dispose(); };
   // For the robots of the tests: what lies where just now.
   k.saw = { logs, get log() { return log; }, get piece() { return piece; }, get x() { return x; }, get turn() { return turn; }, get laid() { return laid; }, get knots() { return knots; }, get flying() { return flying.length; }, blade: saw.mesh, at };
   const X = () => FROM + LEN / 2 - x * LEN, way = (a, b, c) => V().addScaledVector(F.u, a).addScaledVector(UP, b).addScaledVector(F.h, c);
@@ -100,10 +102,10 @@ export function sawing(k, o) {
   const lip = () => { const y = TOP + log.R + sqrt(max(0, log.R ** 2 - log.edges[min(log.n, piece + 1)] ** 2)); return V(sqrt(max(0.02, BR * BR - (y - BY) ** 2)), y, 0); };
   // A fan of it, away from the teeth and towards him, and a little that runs out over the table.
   const paint = new T.Color(bed.userData.uni.pale.value).lerp(new T.Color(1, 0.9, 0.7), 0.35);
-  jet.hue.copy(paint).multiplyScalar(0.92); jet.mesh.rotation.y = -0.32;
+  air.hue.copy(paint).multiplyScalar(0.92); jet.rotation.y = -0.32;
   let due = 0, blown = 0;
   function spray(dt, v, mouth = lip()) {
-    blown = min(1, v * 2.1); jet.mesh.position.copy(mouth).add(V(-0.03, -0.02, 0.004));
+    blown = min(1, v * 2.1); jet.position.copy(mouth).add(V(-0.03, -0.02, 0.004));
     given = min(1, given + v * dt * 0.1);
     for (due += dt * (60 + 760 * v) * min(1, v * 6); due > 0; due--) {
       const low = Math.random() < 0.25, p = low ? V(BR + rnd(-0.02, 0.03), TOP + 0.012, 0.012) : mouth.clone().add(V(rnd(-0.03, 0.01), rnd(-0.01, 0.01), rnd(-0.004, 0.006))), f = 0.55 + 0.9 * min(1, v * 1.5), an = rnd(0.35, 1.25), fast = rnd(0.5, 2.1) * f, q = low ? way(rnd(0.1, 0.9) * f, rnd(0.1, 0.6), rnd(0.2, 1.1) * f) : way(cos(an) * fast, sin(an) * fast, rnd(-0.12, 0.5) * f), cloud = Math.random() < 0.09, r = at(p), hue = rnd(0.72, 1.02);
@@ -130,7 +132,7 @@ export function sawing(k, o) {
     const L = log, from = V(X(), TOP + L.R, -L.edges[i + 1]), n = laid++, F2 = toPile(L, i, n, from), tooth = BR * 0.86 - from.x; let down = false;
     k.play("craft-free", scar ? 0.7 : 1);
     if (!scar) L.uni.gleam.value.set(i, -0.7, 0.55, 0);
-    flying.push({ t: 0, sec: 0.62, go(u) {
+    flying.push({ t: 0, sec: 0.62, board: true, go(u) {
       L.bend(i, u < 0.4 ? bow(tooth, 0.13 * (1 - u * 2.5) * cos(u * 26)) : null);
       const e = F2.move(u);
       if (u < 0.94) take(F2.edge(e), e);
@@ -142,12 +144,12 @@ export function sawing(k, o) {
   // The slab with the bark tips over, slides along the table and is gone over its edge.
   // back: what is left of the log goes the other way.
   function slides(i, back = false) {
-    const L = log, end = back ? L.n - 1 : i, from = V(X(), TOP + L.R, back ? -L.edges[i] - 0.004 : -L.edges[i + 1]), mid = (L.edges[i] + L.edges[end + 1]) / 2, q1 = EU(back ? -E : E, 0.1, 0), q2 = EU(back ? -E * 1.6 : E * 1.55, 0.3, -0.3), flat = V(back ? -0.45 : -0.5, TOP + abs(L.edges[i] - L.edges[end + 1]) / 2 + 0.004, back ? -0.36 : 0.33).sub(V(0, 0, mid).applyQuaternion(q1)), gone = V(back ? -1.3 : -0.86, 0.1, back ? -0.8 : 0.98), tooth = BR * 0.86 - from.x, p = V(), q = new T.Quaternion(); let hit = false;
+    const L = log, end = back ? L.n - 1 : i, from = V(X(), TOP + L.R, back ? -L.edges[i] - 0.004 : -L.edges[i + 1]), mid = (L.edges[i] + L.edges[end + 1]) / 2, q1 = EU(back ? -E : E, 0.1, 0), q2 = EU(back ? -E * 1.6 : E * 1.55, 0.3, -0.3), flat = V(back ? -0.45 : -0.5, TOP + abs(L.edges[i] - L.edges[end + 1]) / 2 + 0.004, back ? -0.36 : 0.33).sub(V(0, 0, mid).applyQuaternion(q1)), off = V(back ? -1.3 : -0.86, 0.1, back ? -0.8 : 0.98), tooth = BR * 0.86 - from.x, p = V(), q = new T.Quaternion(); let hit = false;
     k.play("craft-free", 0.8);
     flying.push({ t: 0, sec: 0.95, go(u) {
       L.bend(i, u < 0.25 && !back ? bow(tooth, 0.15 * (1 - u * 4)) : null);
       const e = ease(clamp(u / 0.42)), s = hard(clamp((u - 0.42) / 0.58));
-      p.lerpVectors(from, flat, e).addScaledVector(UP, 0.05 * sin(e * P)).lerp(gone, s); q.slerpQuaternions(I, q1, e).slerp(q2, s);
+      p.lerpVectors(from, flat, e).addScaledVector(UP, 0.05 * sin(e * P)).lerp(off, s); q.slerpQuaternions(I, q1, e).slerp(q2, s);
       if (e >= 1 && !hit) { hit = true; k.play("hand-wood", 0.9); }
       for (let j = i; j <= end; j++) L.put(j, p, q);
     }, end() { for (let j = i; j <= end; j++) L.hide(j); if (!back) k.play("hand-heavy", 0.35); } });
@@ -157,8 +159,7 @@ export function sawing(k, o) {
   // m: boards of it, spare: one more could be won. It rolls on from his side of the table, and what lay on the pile is carried away.
   function* comes(m, spare) {
     const old = logs.splice(0); knots = o.knots || knotsOf(o.k, Math.random);
-    log = new Timber(o.k, m, spare, knots.map((q) => ({ ...q, off: BEHIND })), { axle: TOP - BY, reach: BR });
-    logs.push(log); g.add(log.mesh);
+    log = grow(m, spare, knots);
     piece = 0; x = 0; turn = max(turn, 0.8); clean = 0; let down = false;
     const far = 0.86; k.play("craft-roll");
     yield* over(0.62, (u) => {
@@ -169,7 +170,7 @@ export function sawing(k, o) {
       k.busy(k.right); k.right.stiff = 26; stick.visible = false;
       k.right.aim(F.at(0.98, TOP + log.R * 1.3 + 0.03, -log.edges[1] + s + log.R + 0.045), Hand.turn(way(-0.35, 0.75, -0.55), way(0.2, 0.55, 0.8)), "flat");
     });
-    for (const l of old) l.dispose();
+    old.forEach(gone);
     laid = 0; stick.visible = true; lay();
   }
   let knots = [];
@@ -190,7 +191,7 @@ export function sawing(k, o) {
       if (q.stuck) { if (mark !== "stuck") { mark = "stuck"; since = high; } log.scar(piece + 1, mark, since, high); }
       else if (q.scar && mark !== "stuck") { if (!mark) { mark = q.scar; since = high - (mark === "burnt" ? 0.09 : 0); } if (q.slow > 0) wide = high; log.scar(piece + 1, mark, since, mark === "burnt" ? wide : since); }
       load += (clamp((q.hard - 1) * 0.55 * min(1, q.v * 5) + max(0, 0.62 - turn) * 2.6) - load) * min(1, dt * 14);
-      tremble = 0.0021 * load; lean += (span(near, 1.25, 2.8) - lean) * min(1, dt * 5);
+      tremble = 0.0032 * load; lean += (span(near, 1.25, 2.8) - lean) * min(1, dt * 5);
       k.stand(V().copy(view.p).lerp(view.at, 0.055 * lean), view.at, 6);
       if (load > 0.35 && Math.random() < dt * 22) k.jolt(0.1 * load, F.u, 0.3);
       const free = 0.03 + 0.075 * x * x + 0.09 * span(x, 0.84, 1) ** 2;
@@ -230,6 +231,8 @@ export function sawing(k, o) {
     k.chips(at(spot), way(0, 0.6, 0.7), 8, 1); k.puff(at(spot), UP, 5, 0.8, [0.95, 0.84, 0.6]);
     away(); held = false; q.turn = turn = 0.7; q.u = q.x; now = q;
   }
+  // Two of them are torn: the golden edge goes out, with a last glimmer along the log.
+  function loses() { const L = log, z = -L.edges[piece + 1] + (L.edges[L.gold] + L.edges[L.gold + 1]) / 2, y = TOP + L.R + 1.1 * sqrt(max(0, L.R ** 2 - L.edges[L.gold] ** 2)); gild = 0; k.play("craft-lost"); for (let i = 0; i < 9; i++) k.burst(F.at(X() + (i / 8 - 0.5) * LEN * 0.96, y, z), UP, 2, "steel", 0.45); }
   // Back to the beginning, and over by the thickness of a board: the next cut waits.
   function* draws(i) {
     const L = log, a = -L.edges[i + 1], b = -(L.edges[i + 2] ?? L.edges[i + 1]);
@@ -241,17 +244,20 @@ export function sawing(k, o) {
   // ---------- all of it ----------
   k.alive.push((t, dt) => {
     for (const q of [...flying]) { q.t += dt; const u = min(1, q.t / q.sec); q.go(u); if (u >= 1) { flying.splice(flying.indexOf(q), 1); q.end?.(); } }
-    // Its load is seen and heard: full speed melts the teeth, at a third of it they can be counted.
-    spin += ((held ? 0 : 1.6 + 33 * turn ** 2.6) - spin) * min(1, dt * (held ? 26 : 10));
+    // Its load is seen and heard: full speed melts the teeth, in a knot they can be counted and its voice is low.
+    const speed = held ? 0 : clamp(turn - 0.27 * load);
+    spin += ((held ? 0 : 1.6 + 33 * speed ** 2.6) - spin) * min(1, dt * (held ? 26 : 11));
     saw.step(dt, spin, now && turn < 0.6 ? clamp((0.6 - turn) * 4) : 0);
     saw.mesh.position.x = tremble * 0.6 * sin(t * 160);
-    voice("blade", held ? 0.02 : 0.34 + 0.4 * turn + 0.26 * load, held ? 0 : turn);
-    voice("cut", now ? clamp(now.v * 1.5) : 0, now && now.hard > 1.5 ? 0.12 : 0.62);
-    if (log) { const v = log.uni.gold.value; v.z = t; v.y += (gild - v.y) * min(1, dt * 7); }
+    const v = now && !(now.jam > 0) ? now.v : 0;
+    voice("blade", held ? 0.02 : 0.3 + 0.34 * turn + 0.2 * load, speed);
+    voice("cut", v > 0.02 ? clamp(0.12 + v * 1.25 + 0.3 * load) : 0, clamp(0.4 + 0.45 * v - 0.42 * load), load);
+    voice("ring", held ? 0 : turn * (1 - min(1, v * 6)), turn);
+    if (log) { const q = log.uni.gold.value; q.z = t; q.y += (gild - q.y) * min(1, dt * 7); }
     bed.userData.uni.cover.value = given;
     speck.position.copy(k.right.p); speck.quaternion.copy(k.right.q); speck.visible = given > 0.06;
     dust.m.material.uniforms.high.value = k.light.dust.m.material.uniforms.high.value;
-    dust.step(dt); jet.step(dt, blown); blown = 0;
+    dust.step(dt); air.step(t, dt, blown); blown = 0;
   });
   return {
     weight: 1, view: () => view,
@@ -273,7 +279,7 @@ export function sawing(k, o) {
           passes.push([+(k.clock() - t1).toFixed(2), q.scar]);
           // What is through is his at once.
           if (j) { o.piece(); if (q.scar) bad++; falls(j, q.scar); } else slides(0);
-          if (gild && bad > most) { gild = 0; k.play("craft-lost"); }
+          if (gild && bad > most) loses();
           if (!j) say(o.k === "birchplank" ? "Не останавливайтесь" : knots.length ? "На сучке потише" : "");
           yield* draws(j);
         }
@@ -286,8 +292,9 @@ export function sawing(k, o) {
         yield* rest(all, lot, own, gift);
         o.went(); goes++;
       }
-      while (flying.length) yield;
-      yield* wait(0.5);
+      // The last board lies, he sees it for a moment.
+      while (flying.some((q) => q.board)) yield;
+      yield* wait(0.45);
     },
   };
   // What he does not saw himself: the hours fly, and the boards with them.
@@ -312,8 +319,7 @@ export function sawing(k, o) {
     };
     if (more) for (let i = from; i <= last; i++) add(log, i, last);
     if (twice) {
-      const m = all - LOT, spare = gift && m === LOT, L = new Timber(o.k, m, spare, knotsOf(o.k, Math.random).map((q) => ({ ...q, off: BEHIND })), { axle: TOP - BY, reach: BR });
-      logs.push(L); g.add(L.mesh);
+      const m = all - LOT, spare = gift && m === LOT, L = grow(m, spare, knotsOf(o.k, Math.random));
       for (let i = 1; i <= m + (spare ? 1 : 0); i++) add(L, i, m + (spare ? 1 : 0));
     }
     const mouth = lip();
@@ -324,4 +330,3 @@ export function sawing(k, o) {
     stick.visible = true;
   }
 }
-void round; void out;
