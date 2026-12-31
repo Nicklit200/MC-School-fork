@@ -428,6 +428,7 @@ export function createTable(g) {
     // It is his turn: a short glide, and it sits.
     function seat(q) {
       n++;
+      busy++;
       slips = 0;
       q.in = true;
       keep(s, k, n, bad, !!q.spec.then);
@@ -449,7 +450,7 @@ export function createTable(g) {
         const p = target(q).p;
         fly(p.x - (w.x * 26) / S, p.y + q.tall / 2, p.z - (w.z * 26) / S, 7, 150 / S);
         const act = typeof q.spec.act === "object" ? byItself : ACTS[q.spec.act] || ACTS.rest;
-        act(q, () => (q.spec.then ? handle(q) : onward()));
+        act(q, () => { busy--; if (q.spec.then) handle(q); else onward(); });
       };
       move(0.14, (u) => { if (q.job !== job) return; const to = target(q, way), w = soft(u); q.g.position.lerpVectors(from, to.p, w); q.g.position.y = from.y + (max(to.p.y, height() + q.tall * 0.35) - from.y) * w; q.g.quaternion.slerpQuaternions(a, to.a, w); }, () => {
         const up = q.g.position.clone();
@@ -457,9 +458,11 @@ export function createTable(g) {
       });
     }
 
-    // What comes next: his hand, another part, or the last touch.
+    // What comes next: his hand, another part, or the last touch. busy: so many parts have not come to rest yet. Whoever is quick
+    // lays in the last one while the one before it is still moving, and the last touch must begin only once.
+    let busy = 0;
     function onward() {
-      if (n >= parts.length) wait(0.22, last);
+      if (n >= parts.length) { if (!busy) wait(0.22, last); }
       else if (first) wait(0.25, () => { if (phase === "build" && !held && n < parts.length) shine(of(next(k, n)), 2.2); });
     }
     // He works on what has just gone in, see gestures.js. Nothing else can be taken meanwhile.

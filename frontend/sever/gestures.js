@@ -34,6 +34,8 @@ export function createGestures(h) {
   // Chips, shavings, crumbs: they fall on the cloth and stay there.
   const bits = [], many = 70, heap = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ roughness: 0.9 }), many), m4 = new T.Matrix4(), tint = new T.Color();
   heap.count = 0;
+  // Until it flies for the first time a new one is nothing: as it comes it would be a box as large as the table, for one picture.
+  heap.instanceMatrix.array.fill(0);
   heap.frustumCulled = false;
   heap.castShadow = heap.receiveShadow = true;
   heap.setColorAt(0, tint);
