@@ -50,6 +50,7 @@ import { lurk } from "./lurk.js";
 import { hasTrunk, berthOf } from "./bay.js";
 import { createWorkshop } from "./workshop.js";
 import { createTable } from "./tabletop.js";
+import { sheet as drawing } from "./blueprint.js";
 import { sheet as paperOf } from "./blueprint.js";
 import { createFounding } from "./founding.js";
 import { createOrders } from "./orders.js";
@@ -1994,7 +1995,7 @@ const plots = createPlots({ s, play, burst, float, say, speak, fail, changed, ev
 const table = createTable({ R, scene, s, play, say, gainXp, save, changed, nowhere, resize, mild: () => ratio < 1.3, panel: () => panel, rest, resume() { paused = away; hudAt = 0; last = performance.now(); }, tell: (...a) => life.tell(...a), waits: () => life.waits });
 
 const panel = createPanel({
-  get table() { return table; },
+  get table() { return table; }, sheet: (k) => drawing(k).toDataURL(),
   views, settle: town, plots, orders, garage: (what) => garage(what), get trade() { return circuit.trade; },
   // A big place starts to load as soon as it is picked on the map.
   warm: (i) => prepare(i, sharp()).catch(() => {}),
