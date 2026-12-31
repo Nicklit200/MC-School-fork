@@ -203,6 +203,9 @@ describe('Sever inventory', () => {
     expect(inv.outdated(JSON.stringify({ v: 2, story: 2, step: 20 }))).toBe(true)
     expect(inv.outdated(JSON.stringify({ v: 2, step: 3 }))).toBe(true)
     expect(inv.outdated(JSON.stringify(inv.fresh()))).toBe(false)
+    // Once more, on his own word, when the game got its lonely beginning.
+    const { begun, ...last } = inv.fresh() as any
+    expect([begun, inv.outdated(JSON.stringify(last)), inv.outdated(JSON.stringify({ ...last, begun: 1 }))]).toEqual([2, true, true])
     for (const raw of [null, '', '{', 'null']) expect(inv.outdated(raw)).toBe(false)
     // The copy can still be read: the steps that came in between are counted.
     const at = (step: number) => STEPS[inv.restore(JSON.stringify({ ...inv.fresh(), story: 2, step }), null).step].tasks[0].key
@@ -239,7 +242,7 @@ describe('Sever inventory', () => {
     // Nobody is thrown back, nobody has to begin again, and nobody jumps over a task.
     const at = (step: number) => { const r = inv.restore(JSON.stringify({ ...inv.fresh(), story: 3, cleared: undefined, parts: undefined, step }), null); expect([r.story, r.cleared]).toEqual([3, 1]); return key(r.step) ?? 'end' }
     expect([12, 18, 19, 24].map(at)).toEqual(['craft:knife', 'kill:1', 'get:iron', 'craft:crowbar'])
-    expect(inv.outdated(JSON.stringify({ v: 2, story: 3, step: 20 }))).toBe(false)
+    expect(inv.outdated(JSON.stringify({ v: 2, story: 3, begun: 2, step: 20 }))).toBe(false)
     // Loaded once more it stays where it is.
     const now = inv.restore(JSON.stringify({ ...inv.fresh(), story: 3, cleared: undefined, parts: undefined, step: 24 }), null)
     expect(inv.restore(JSON.stringify(now), null).step).toBe(now.step)

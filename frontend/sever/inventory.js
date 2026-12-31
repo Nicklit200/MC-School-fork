@@ -43,7 +43,7 @@ export const make = (k, n = 1) => (ITEMS[k].wear ? { k, n, w: ITEMS[k].wear } : 
 
 export function fresh() {
   return {
-    v: 2, story: 3, cleared: 1, rides: 1, parts: 1, arms: 2, look: null, zone: 0, x: -7.2, z: 9.4, l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
+    v: 2, story: 3, begun: BEGUN, cleared: 1, rides: 1, parts: 1, arms: 2, look: null, zone: 0, x: -7.2, z: 9.4, l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
     skills: {}, risen: false,
     bag: Array(POCKETS + BIGPACK + ROW).fill(null),
     gear: { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: make("jacket"), legs: make("jeans"), feet: make("boots") },
@@ -507,7 +507,9 @@ export function restore(raw, oldRaw) {
   } catch { /* Same here. */ }
   return fresh();
 }
-// The player asked to begin again when the road through the field came into the story. Saves from before are put aside once.
-export const outdated = (raw) => { try { const s = JSON.parse(raw); return !!s && s.story !== 3; } catch { return false; } };
+// The player asked to begin again, twice: when the road through the field came into the story, and when the game got a beginning in
+// which he is alone. Saves from before are put aside once. begun: how often he has begun.
+const BEGUN = 2;
+export const outdated = (raw) => { try { const s = JSON.parse(raw); return !!s && (s.story !== 3 || s.begun !== BEGUN); } catch { return false; } };
 // Of some things one is enough.
 export const hasOne = (s, k) => !!ITEMS[k]?.one && (count({ ...s, zone: 0 }, k) > 0 || Object.values(s.gear).some((o) => o?.k === k));
