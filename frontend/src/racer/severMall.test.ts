@@ -380,11 +380,11 @@ describe('Sever trading city: how he gets there', () => {
     // Over the green border the map opens, and home is one tap away.
     s.roads = Object.fromEntries(Object.values(ROADS).filter((r: any) => r.groups.length).map((r: any) => [r.id, { v: 2, of: whole(r).length, been: true, open: true, dead: whole(r) }]))
     Object.assign(s, { x: g.world.start[0], z: g.world.edge + 1 })
+    // Nothing of his stands out there that he would have to sit on first.
+    s.cycle.out = false
     g.panel.open('map', { place: 0 })
     const go = document.querySelector('[data-op=go]') as HTMLButtonElement
     expect(go).toBeTruthy()
-    // Nothing of his stands out there that he would have to sit on first.
-    s.cycle.out = false
     go.click()
     await until(() => s.zone === 0 && !g.paused, 9000)
     // And if he does not get out alive, everything that he has switched on stays on.
