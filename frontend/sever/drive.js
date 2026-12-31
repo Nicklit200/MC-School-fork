@@ -7,14 +7,16 @@ const { sin, cos, abs, min, max, hypot, atan2, sign, PI: P } = Math;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const around = (a) => atan2(sin(a), cos(a));
 
-// fast: metres a second, twice as fast as his feet, slow: while he turns round. push, brake, roll: how quickly it gets faster, how
+// fast: metres a second, slow: while he turns round. His own feet carry him 4.5: on the bicycle, with all he has on it over rough ground,
+// he is slower than that, and nobody quick is left behind by it. The motorcycle is a little faster than whoever runs after him.
+// push, brake, roll: how quickly it gets faster, how
 // quickly it stands when the stick wants something else, and when his thumb is off it. circle: the smallest one it can ride,
 // grip: how hard it can lie in a bend, pivot: how quickly he turns it around himself while it stands, with one foot on the
 // ground. long, wide: where its wheels are before and behind the middle, and how much room they need. loud: so far it is heard.
 // heel: how far it leans at most.
 export const FEEL = {
-  bike: { fast: 8.8, slow: 2.6, push: 7.5, brake: 15, roll: 6.5, circle: 1.5, grip: 13, pivot: 2.7, long: 0.72, wide: 0.24, heel: 0.42, loud: 3 },
-  moto: { fast: 11.5, slow: 2.6, push: 9.5, brake: 19, roll: 6, circle: 1.8, grip: 16, pivot: 2.2, long: 0.84, wide: 0.32, heel: 0.36, loud: 12 },
+  bike: { fast: 2.8, slow: 1.3, push: 2.8, brake: 7, roll: 2.8, circle: 1.1, grip: 13, pivot: 2.7, long: 0.72, wide: 0.24, heel: 0.42, loud: 3 },
+  moto: { fast: 5, slow: 1.8, push: 5, brake: 11, roll: 4, circle: 1.5, grip: 16, pivot: 2.2, long: 0.84, wide: 0.32, heel: 0.36, loud: 12 },
   // Four wheels: back: so fast the other way round, axle: it turns around the one behind.
   grom: { four: true, fast: 5.6, back: 3.2, push: 4.6, brake: 11, roll: 5.5, circle: 3.7, grip: 14, axle: 1.42, loud: 10 },
 };

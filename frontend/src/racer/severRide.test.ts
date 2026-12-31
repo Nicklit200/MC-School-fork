@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
+import { FOES } from '../../sever/data.js'
+// @ts-ignore: plain JS game module
 import { WINGS } from '../../sever/plot.js'
 // @ts-ignore: plain JS game module
 import * as drive from '../../sever/drive.js'
@@ -60,11 +62,14 @@ const steer = (b: any, f: any, sec: number, a: number | null, bad: (q: any) => n
 describe('Sever how it drives, seen from above', () => {
   const { FEEL, AFIELD } = drive as any
 
-  it('is about twice as fast as his feet on two wheels, slower in the yard on four, and stands when his thumb is off', () => {
+  it('leaves nobody quick behind on the bicycle, is a little faster than all of them on the motorcycle, and stands when his thumb is off', () => {
     const fast = Object.fromEntries(Object.entries(FEEL).map(([k, f]) => { const b = body(); steer(b, f, 3, 0); return [k, b.v] })) as any
-    expect(fast.bike / 4.5).toBeGreaterThan(1.8); expect(fast.bike / 4.5).toBeLessThan(2.1)
-    expect(fast.moto).toBeGreaterThan(fast.bike * 1.2)
-    expect(fast.grom).toBeLessThan(fast.bike)
+    // His own feet carry him 4.5 metres a second. With a garage the bicycle is oiled, and even then a runner is faster.
+    const { runner, sprinter, wolf, hound, walker } = FOES as any
+    for (const f of [runner, sprinter, wolf, hound]) expect(fast.bike * 1.08).toBeLessThan(f.speed * 0.85)
+    expect(fast.bike).toBeGreaterThan(walker.speed * 2)
+    for (const f of [runner, sprinter, wolf, hound]) expect(fast.moto).toBeGreaterThan(f.speed * 1.1)
+    expect(fast.moto).toBeLessThan(4.5 * 1.3)
     for (const [k, f] of Object.entries(FEEL)) { const b = body(); steer(b, f, 3, 0); const far = steer(b, f, 3, null); expect(b.v, k).toBe(0); expect(far, k).toBeLessThan(k === 'moto' ? 12 : 6.5) }
     expect(AFIELD.fast).toBeGreaterThan(FEEL.grom.fast)
   })
@@ -78,8 +83,8 @@ describe('Sever how it drives, seen from above', () => {
       // A right angle: somewhere between a third of a second and one, with a lean to that side, not more than its rider can hold.
       while (turned < PI / 2 - 0.15 && t < 3) { const r = b.rot; steer(b, f, DT, PI / 2); turned += drive.around(b.rot - r); t += DT; lean = max(lean, b.lean) }
       expect(t, k).toBeGreaterThan(0.33); expect(t, k).toBeLessThan(1.3)
-      expect([lean > 0.2, lean <= f.heel, b.v < v], k).toEqual([true, true, true])
-      expect(hypot(b.x - was.x, b.z - was.z), k).toBeGreaterThan(1.5)
+      expect([lean > 0.15, lean <= f.heel, b.v < v], k).toEqual([true, true, true])
+      expect(hypot(b.x - was.x, b.z - was.z), k).toBeGreaterThan(1)
       // And all the way back takes less room than a room has.
       const c = body(); steer(c, f, 2, 0); const z = c.z; let wide = 0; for (let i = 0; i < 150; i++) { steer(c, f, DT, PI); wide = max(wide, abs(c.x)) }
       expect([c.z < z, wide < 5.5], k).toEqual([true, true])
@@ -276,7 +281,8 @@ describe('Sever riding in the game', () => {
       expect([g.saddle.on, s.riding, s.count['once:saddle'], !!find(k), g.hero().g.rotation.z === 0 || abs(g.hero().g.rotation.z) < 0.05], k).toEqual([k, k, 1, false, true])
       // Neither blow nor shot nor roll as long as he sits there.
       const from = { x: s.x, z: s.z }, way = g.saddle.body.rot
-      g.attack(); g.fire(); run(1, way + 0.5)
+      // Far enough for it to stay there: near its place it would roll home by itself.
+      g.attack(); g.fire(); run(k === 'bike' ? 2.4 : 1.4, way + 0.5)
       expect(hypot(s.x - from.x, s.z - from.z), k).toBeGreaterThan(3)
       run(1.6)
       expect(g.saddle.body.v, k).toBe(0)
@@ -324,6 +330,27 @@ describe('Sever riding in the game', () => {
     }
   }, 120000)
 
+  it('is caught by a runner on the bicycle and thrown off it, and gets away from him on the motorcycle', () => {
+    const after = (k: string, kind: string) => {
+      yard(); mount(k)
+      const b = g.saddle.body, [x, z] = lane(0.5, 16)
+      Object.assign(b, { x, z, rot: PI * 1.5, v: 0 }); run(0.01)
+      s.hp = 100
+      const f = g.spawn(kind, x + 4, z, { alert: true }); f.x = x + 4; f.z = z
+      let near = 9, t = 0
+      for (; t < 8 && g.saddle.way === 'ride' && b.x > x - 15; t += STEP) { pull(PI * 1.5); g.update(STEP); near = min(near, hypot(f.x - b.x, f.z - b.z)) }
+      g.stick(0, 0)
+      const off = g.saddle.way === 'fall', hurt = s.hp < 100
+      f.g.removeFromParent(); g.foes.length = 0; run(1.4)
+      return { off, hurt, near }
+    }
+    for (const kind of ['sprinter', 'runner']) expect(after('bike', kind), kind).toMatchObject({ off: true, hurt: true })
+    // Only the slow ones are left behind.
+    expect(after('bike', 'walker')).toMatchObject({ off: false, hurt: false })
+    const moto = after('moto', 'sprinter')
+    expect([moto.off, moto.hurt, moto.near > 1.5]).toEqual([false, false, true])
+  }, 60000)
+
   it('is thrown off by a blow and by a brute, picks it up again, and nobody hits him while he lies there', () => {
     for (const k of ['bike', 'moto']) {
       yard(); mount(k)
@@ -346,7 +373,7 @@ describe('Sever riding in the game', () => {
       const c = g.saddle.body, [x, z] = lane(0.5, 12); Object.assign(c, { x, z, rot: PI * 1.5, v: 0 }); run(0.01)
       const big = g.spawn('heavy', x - 9, z, {}); big.x = x - 9; big.z = z
       s.hp = 100
-      for (let i = 0; i < 70 && g.saddle.way === 'ride'; i++) { pull(PI * 1.5); g.update(STEP) }
+      for (let i = 0; i < 140 && g.saddle.way === 'ride'; i++) { pull(PI * 1.5); g.update(STEP) }
       g.stick(0, 0)
       expect([g.saddle.way, s.hp < 100, big.hp > 0], k).toEqual(['fall', true, true])
       big.g.removeFromParent(); g.foes.length = 0; run(1.4)
@@ -386,7 +413,7 @@ describe('Sever riding in the game', () => {
       // A fence across his way with two gates in it, side by side.
       const put = (t: string, dz: number) => { const b = { t, x: x - 6, z: z + dz, rot: PI / 2, hp: 400 } as any; s.built.push(b); return g.world.add(t, b.x, b.z, b.rot, { built: b }) }
       const drop = (o: any) => { s.built.splice(s.built.indexOf(o.built), 1); g.world.remove(o); o.g.removeFromParent() }
-      const go = () => { Object.assign(c, { x, z, rot: PI * 1.5, v: 0, w: 0 }); g.update(STEP); let far = 0; for (let i = 0; i < 80 && abs(at().z - z) < 2.5 && far < 11; i++) { pull(PI * 1.5); empty(); g.update(STEP); far = max(far, x - at().x) } g.stick(0, 0); if (g.panel.mode) g.panel.close(true); return far }
+      const go = () => { Object.assign(c, { x, z, rot: PI * 1.5, v: 0, w: 0 }); g.update(STEP); let far = 0; for (let i = 0; i < 170 && abs(at().z - z) < 2.5 && far < 11; i++) { pull(PI * 1.5); empty(); g.update(STEP); far = max(far, x - at().x) } g.stick(0, 0); if (g.panel.mode) g.panel.close(true); return far }
       const sides = [put('wall', -3), put('wall', 3)], gates = [put('gate', -1), put('gate', 1)], car = g.cars.grom.thing, open = (o: any) => !g.world.blocked(o.x, o.z, 0.2, car, 0)
       expect([gates.map(open), sides.map(open)], k).toEqual([[true, true], [false, false]])
       expect(go(), k).toBeGreaterThan(9)
@@ -401,7 +428,7 @@ describe('Sever riding in the game', () => {
     const slot = { x: find('bike').x, z: find('bike').z }
     expect(roofed(slot)).toBe(true)
     mount('bike')
-    run(1.2, 0.3)
+    run(1.8, 0.3)
     expect(inv.built(s, 'bike').loose).toBe(1)
     run(1.5); g.saddle.off(); run(0.8)
     const o = find('bike')
@@ -423,7 +450,7 @@ describe('Sever riding in the game', () => {
     expect([s.zone, text('#toast'), g.goal().tip, hypot(g.goal().at.x - find('bike').x, g.goal().at.z - find('bike').z) < 0.1]).toEqual([0, 'Пешком не дойти. Сядьте на велосипед', 'Сядьте на велосипед', true])
     mount('bike')
     expect(g.goal().tip).not.toBe('Сядьте на велосипед')
-    run(7, 0)
+    run(18, 0)
     expect([g.panel.mode, Math.abs(s.z) > g.world.edge]).toEqual(['map', true])
     g.panel.close(true)
     expect(g.saddle.on).toBe('bike')

@@ -234,8 +234,8 @@ export function createSaddle(g) {
       if (v > 0.8) { g.play("gravel", min(1, v / 8) * (soft ? 1 : 0.4)); if (k === "bike") g.play(pull ? "chain" : "ratchet2", 0.8); g.noise(FEEL[k].loud * min(1, 0.4 + v / 6)); }
     }
     // Dust behind the rear wheel, more of it when he throws it around.
-    const slides = v > 3 && abs(body.w) > 1.7, brakes = v0 - body.v > dt * 11 && v > 2;
-    if ((on.dust -= dt) < 0 && soft && (v > (k === "moto" ? 4 : 6.5) || slides || brakes)) { on.dust = k === "moto" ? 0.07 : 0.11; const q = spot(body, (random() - 0.5) * 0.2, -FEEL[k].long - 0.1); g.puff(q.x, 0.14 + on.y, q.z, 0xc8b48a, slides || brakes ? 1.5 : k === "moto" ? 1.35 : 0.9, 0.6); }
+    const slides = v > 3.8 && abs(body.w) > 1.7, brakes = v0 - body.v > dt * FEEL[k].brake * 0.8 && v > 2.2;
+    if ((on.dust -= dt) < 0 && soft && (v > FEEL[k].fast * 0.75 || slides || brakes)) { on.dust = k === "moto" ? 0.07 : 0.11; const q = spot(body, (random() - 0.5) * 0.2, -FEEL[k].long - 0.1); g.puff(q.x, 0.14 + on.y, q.z, 0xc8b48a, slides || brakes ? 1.5 : k === "moto" ? 1.35 : 0.9, 0.6); }
     if ((slides || brakes) && !(on.skid > 0)) { on.skid = 0.45; g.play("skid", soft ? 0.7 : 1); }
     on.skid = (on.skid || 0) - dt;
     if ((on.bell -= dt) < 0 && ahead(g, body, FEEL[k].long)) { on.bell = 6; ring(0.6); }
