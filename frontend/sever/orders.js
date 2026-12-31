@@ -21,7 +21,7 @@ const single = (k) => !!ITEMS[k].one || ITEMS[k].slot === "gun" || (ITEMS[k].max
 const GROUPS = { smithy: [["Только на заказ", (k) => RECIPES[k]?.order], ["Оружие", (k) => ["weapon", "gun"].includes(ITEMS[k]?.slot) || k === "powder"], ["Броня и вещи", (k) => !!ITEMS[k]], ["Для двора", (k) => !!BUILDS[k]]] };
 export const LOGO = { barn: "shelf", smeltery: "fire", smithy: "craft", sawmill: "logs" };
 // What his own button says, and where something is made: "to the furnace".
-const DO = { gunbench: "Собрать", stove: "Приготовить", saw: "Распилить", furnace: "Выплавить" };
+const DO = { gunbench: "Собрать", stove: "Приготовить", saw: "Распилить", furnace: "Выплавить", sawmill: "Распилить", smeltery: "Выплавить" };
 const INTO = { bench: "К верстаку", gunbench: "К верстаку", saw: "К столярному столу", furnace: "К печи", stove: "К плите", garage: "В гараж", smeltery: "В плавильню", smithy: "В кузницу", sawmill: "На лесопилку" };
 const secs = (v) => (v < 100 ? labor.secs(v) : works.span(v));
 
@@ -41,7 +41,7 @@ export function createOrders(g) {
   const own = (q) => (100 * (q.done + q.t / labor.ownOf(q.k))) / q.n;
   // Every slot shows the thing, how many are ready, how long it still takes and a line for it. [text, small, how full].
   const ofJob = (q, i) => { const job = q.jobs[i]; return [pieces(job.k, job.done) + " / " + pieces(job.k, job.n), q.lacks[i] ? "ждёт" : works.span(works.rest(s, job)), share(job)]; };
-  const ofMine = (t, q) => [pieces(q.k, q.done) + " / " + pieces(q.k, q.n), q.full !== undefined ? "ждёт" : secs(labor.rest(q)), own(q)];
+  const ofMine = (t, q) => [pieces(q.k, q.done) + " / " + pieces(q.k, q.n), q.full !== undefined ? "ждёт" : labor.played(t, q.k) && !labor.burns(t, q) ? "ждёт вас" : secs(labor.rest(q)), own(q)];
   const slot = (id, op, k, [text, small, full], art, cls = "") => '<button data-op="' + op + '" data-live="' + id + '" class="job ' + cls + (sure === id ? " sure" : "") + '" aria-label="' + ITEMS[k].name + ", готово " + text.replace(" / ", " из ") + '">' + art(k) + "<span>" + (sure === id ? "<b>Отменить?</b>" : "<b>" + text + "</b><small>" + small + "</small>") + '</span><i class="line"><i style="width:' + full.toFixed(1) + '%"></i></i></button>';
   const missing = (lack, art) => '<i class="miss">' + Object.entries(lack).slice(0, 3).map(([k, n]) => art(k) + n).join("") + "</i>";
   // In words beside his face. What is missing is shown in pictures: words would push his name out of the row.
@@ -49,7 +49,7 @@ export function createOrders(g) {
   const face = (k) => '<i class="pic" style="background-image:url(' + g.views.face(k) + ')"></i>';
   // His own work at this station: over the fire it goes on while he looks, with his hands it waits until he is back at it.
   function mine(t, art) {
-    const q = labor.mineOf(s, t), fire = labor.isFire(t);
+    const q = labor.mineOf(s, t), fire = q && labor.burns(t, q);
     return !q ? "" : '<div class="queue own' + (q.full !== undefined ? " short" : "") + '"><i class="pic">' + glyph(fire ? "fire" : "hand") + "</i><p><b>" + (fire ? "На огне" : "Начато") + "</b>" + (q.full !== undefined ? "Склад полон" : ITEMS[q.k].name) + '</p><div class="jobs one">' + slot("mine", "order:quit", q.k, ofMine(t, q), art, "now") + "</div></div>";
   }
   // The master of this station and his three orders, as soon as he lives here.
@@ -63,7 +63,7 @@ export function createOrders(g) {
   // What the window shows, in one line: as long as it stays the same only the numbers in it change.
   const sum = (t) => { const q = works.stateOf(s, t), m = labor.mineOf(s, t); return JSON.stringify([q.jobs.map((v, i) => [v.k, v.n, v.done, v === q.at, !!q.lacks[i]]), q.extra?.k, q.stuck, q.full, q.off, m && [m.k, m.n, m.done, m.full !== undefined]]); };
   // Does anything go on here now?
-  const alive = (t) => (labor.isFire(t) && !!labor.mineOf(s, t)) || !!works.busyAt(s, works.masterOf(t));
+  const alive = (t) => (!!labor.mineOf(s, t) && !labor.waits(s, t)) || !!works.busyAt(s, works.masterOf(t));
   // The numbers run on where they stand: no button is exchanged under his finger.
   function live(t, root) {
     const q = works.stateOf(s, t), m = labor.mineOf(s, t), put = (e, text) => { if (e && e.textContent !== text) e.textContent = text; };
@@ -110,11 +110,12 @@ export function createOrders(g) {
     const word = locked ? '<p class="warn">' + locked + ".</p>" : no && !works.lesson(s, k) ? '<p class="warn">' + no + ".</p>" : home && lack.length ? '<p class="wait"><span>Не хватает: ' + missing(p.lack, art) + (lead ? "" : "Начнёт, как привезёте.") + "</span>" + lead + "</p>" : lead ? '<p class="wait"><span>Нет детали: ' + missing({ [to]: r.cost[to] * n - count(s, to) }, art) + "</span>" + lead + "</p>" : "";
     const dial = one || locked ? "" : '<div class="dial' + (home ? " five" : "") + '">' + btn("times:" + (n - 1), glyph("minus"), "step", n < 2) + "<b>" + pieces(k, n) + "</b>" + btn("times:" + (n + 1), glyph("plus"), "step", n >= top(k)) + (home ? btn("times:10", pieces(k, 10) + "", "", n === 10) + (can > 1 ? btn("times:" + can, "Всё", "", n === can) : "") : btn("times:" + can, "Всё", "", can < 2 || n >= can)) + "</div>";
     const many = (v) => (pieces(k, v) > 1 ? ", " + pieces(k, v) : ""), less = Object.keys(r.cost).some((i) => cheap[i] < r.cost[i] * n), small = (text) => (text ? "<small>" + text + "</small>" : "");
-    // His own hands. A weapon has no time: he puts it together himself. What waits half done here goes on with this button.
-    const laid = gun && GUNPARTS[k] ? onTable(s, k).n : 0, goes = begun && !labor.isFire(t) && begun.k === k, own1 = locked || r.order ? "" : goes ? btn("order:go", "<span>Продолжить" + small(labor.count(begun) + ", " + secs(labor.rest(begun))) + "</span>", home ? "teal" : "gold wide") : btn("make", "<span>" + (gun ? (laid ? "Продолжить, " + laid + " из " + GUNPARTS[k].length : "Собрать") : DO[t] || "Сделать") + many(mineN) + small(gun || !can ? "" : begun && begun.k !== k ? "вместо: " + low(ITEMS[begun.k].name) : secs(labor.ownOf(k) * mineN)) + "</span>", home ? "teal" : "gold wide", !can);
-    const lesson = works.lesson(s, k), put = home ? btn("order:put", "<span>Заказать" + many(m) + small(lesson ? "сначала сами: " + lesson[0] + " из " + lesson[1] : works.span(p.sec) + (less ? ", дешевле" : "")) + "</span>", "gold wide" + (no || s.count["once:order"] ? "" : " first"), !!no || !!s.wave) : "";
+    // His own hands. A weapon has no time: he puts it together himself. What waits half done here goes on with this button. As long as
+    // nobody does it for him yet, this is the golden one.
+    const laid = gun && GUNPARTS[k] ? onTable(s, k).n : 0, goes = begun && !labor.burns(t, begun) && begun.k === k, self = labor.played(t, k), lesson = works.lesson(s, k), mine = home && !lesson ? "teal" : "gold wide", own1 = locked || r.order ? "" : goes ? btn("order:go", "<span>Продолжить" + small(labor.count(begun) + (self ? "" : ", " + secs(labor.rest(begun)))) + "</span>", mine) : btn("make", "<span>" + (gun ? (laid ? "Продолжить, " + laid + " из " + GUNPARTS[k].length : "Собрать") : DO[t] || "Сделать") + many(mineN) + small(gun || !can ? "" : begun && begun.k !== k ? "вместо: " + low(ITEMS[begun.k].name) : self ? "своими руками" : secs(labor.ownOf(k) * mineN)) + "</span>", mine, !can);
+    const put = home ? btn("order:put", "<span>Заказать" + many(m) + small(lesson ? "сначала сами: " + lesson[0] + " из " + lesson[1] : works.span(p.sec) + (less ? ", дешевле" : "")) + "</span>", (lesson ? "teal" : "gold wide") + (no || s.count["once:order"] ? "" : " first"), !!no || !!s.wave) : "";
     // Beside the order: so many of it always lie ready, if he says so once.
-    const kept = works.kept(s, k), keep = home && works.piles(k) && works.able(s, k) ? btn("order:keep", "<span>" + (kept || (n > 1 ? pieces(k, n) : works.STOCK)) + small(kept ? "держит" : "держать") + "</span>", "keep" + (kept ? " on" : "")) : "";
+    const kept = works.kept(s, k), keep = home && works.piles(k) && works.able(s, k) && !lesson ? btn("order:keep", "<span>" + (kept || (n > 1 ? pieces(k, n) : works.STOCK)) + small(kept ? "держит" : "держать") + "</span>", "keep" + (kept ? " on" : "")) : "";
     return '<section class="plan make' + (home || hall ? " hall" : "") + (word ? " told" : "") + '"><div class="blue">' + art(k) + "<h2>" + it.name + "</h2><small>" + (answer(k) || [r.n > 1 && num(r.n, "штука", "штуки", "штук") + " за раз", facts(k)].filter(Boolean).join(", ")) + "</small>" + have(k) + pin(k) + "</div>" + tale(k) + mats + word + dial + (own1 + put ? "<footer" + (keep ? ' class="trio">' : ">") + own1 + put + keep + "</footer>" : "") + "</section>";
   }
 

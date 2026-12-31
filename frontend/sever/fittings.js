@@ -61,7 +61,7 @@ export const FIT = {
     const n = o.n || 3;
     for (let i = 0; i < n; i++) {
       const x = (i - (n - 1) / 2) * 0.8, [name, c] = [["*plain", [0x1c1e22, 0x33363c, 0x101214]], ["rock", [0xe08040, 0xb06a48, 0xf09a58]], ["rock", [0x58c0a0, 0x8a7a6c, 0x6fd0b0]]][i % 3];
-      for (const s of [-1, 1]) b.box("wood", 0xa88860, x + s * 0.38, 0, 0, 0.05, 0.7, 0.76); b.box("wood", 0xb8966c, x, 0, 0.36, 0.76, 0.42, 0.05).box("wood", 0xa88860, x, 0, -0.36, 0.76, 0.7, 0.05).box("plain", c[2], x, 0.02, 0, 0.7, 0.36, 0.66);
+      for (const s of [-1, 1]) b.box("wood", 0xa88860, x + s * 0.38, 0, 0, 0.05, 0.7, 0.76); b.box("wood", 0xb8966c, x, 0, 0.36, 0.76, 0.42, 0.05).box("wood", 0xa88860, x, 0, -0.36, 0.76, 0.7, 0.05).box("dirt", [0x1a1b1e, 0x74452f, 0x4a7a6c][i % 3], x, 0.02, 0, 0.7, 0.36, 0.66);
       heap(b, name, c, x, 0.4, 0, 0.5, 0.5, 11, 0.14);
     }
   }],

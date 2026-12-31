@@ -26,8 +26,9 @@ const DO = { ...CHORES, ...LAYERS, ...LABOURS };
 // What he wears is on his arms; whoever wears nothing warm works in his shirt.
 const CLOTH = { jacket: [0x98a26e, 0x7e8a5a], vest: [0x7e8a92, 0x626e76], armor: [0x7c8a78, 0x5e6c5c], titanarmor: [0x59656e, 0x434e56], suit: [0x8a9a62, 0x6c7a4a] };
 const wearOf = (s) => { const c = CLOTH[s.gear?.body?.k]; return c ? { hex: c[0], trim: c[1] } : { bare: LOOKS.skin[s.look?.skin || 0] }; };
-// The small hands that show what to do. They are shown once, and again when nothing happens for a while.
-const seen = new Set();
+// The small hands that show what to do. They are shown until he has done it once, and again when nothing happens for a while. A pull
+// that way is another one than a pull this way.
+const seen = new Set(), kindOf = (w) => w.how + (w.how === "pull" ? " " + w.dir : "");
 const FINGER = '<svg viewBox="0 0 48 60"><path d="M17 33V9.5a4.6 4.6 0 0 1 9.2 0V25l12.4 3.2c3.4.9 5.4 3.4 5 6.9l-1.4 11.4c-.8 6.4-5.4 10.4-11.8 10.4h-4.6c-4.6 0-7.8-1.6-10.6-5.2L5.4 39.4c-1.7-2.3-1.2-5.2 1-6.7 2-1.4 4.5-1 6.3.9z"/></svg>';
 
 // g: what the game lends: { R, scene, s, play }, and if it has them: resize, rest, resume, mild (a weak device), threat (somebody is
@@ -36,7 +37,7 @@ export function createHandiwork(g) {
   const { s } = g;
   let on = null;
   function open(id, level, o = {}) {
-    const script = SCRIPTS[id]?.[level - 1];
+    const script = o.script || SCRIPTS[id]?.[level - 1];
     if (on || !script) return false;
     g.rest?.();
     undo.length = 0;
@@ -59,7 +60,7 @@ export function createHandiwork(g) {
     const site = raise(g, id, level, script.room), light = daylight(scene, site, script);
     scene.add(site.root, cam);
     // The ground of the yard is lent as it is.
-    const lawn = borrow(g.world?.());
+    const lawn = borrow(g.world?.()).filter((m) => !script.shift || !m.isInstancedMesh);
     if (lawn.length) scene.add(...lawn);
     undo.push(() => {
       for (const m of lawn) m.removeFromParent();
@@ -218,7 +219,7 @@ export function createHandiwork(g) {
     // Without a name it is gone: something of his own comes there.
     for (const [name, label, box] of script.carve || []) try { const c = carve(site, name, label || "gone", box), it = c.parent; if (!label) { c.used = true; c.g.visible = false; } else { it.used = true; k.keep.push(it); } } catch (e) { console.warn("Not carved:", id, level, label, e.message); }
     // A deed whose place is not to be found in this house is left out, and the others are done.
-    const skipped = [], chores = script.rounds.map((r, i) => r.do.flatMap((c) => { const [name, o = {}] = Array.isArray(c) ? c : [c]; try { if (!DO[name]) throw new Error("No chore " + name); return [DO[name](k, { ...o, i })]; } catch (e) { skipped.push(name + ": " + e.message); console.warn("Left out:", id, level, name, e.message); return []; } }));
+    const skipped = [], chores = script.rounds.map((r, i) => r.do.flatMap((c) => { const [name, o = {}] = Array.isArray(c) ? c : [c]; try { const f = script.deeds?.[name] || DO[name]; if (!f) throw new Error("No chore " + name); return [f(k, { ...o, i })]; } catch (e) { skipped.push(name + ": " + e.message); console.warn("Left out:", id, level, name, e.message); return []; } }));
     if (!chores.flat().length) throw new Error("Nothing to do in " + id + " " + level);
     const weights = chores.flat().map((c) => c.weight ?? 1), sum = weights.reduce((a, b) => a + b, 0);
     // What nobody carries in by hand comes in by itself, a few things every time the hours fly.
@@ -305,7 +306,7 @@ export function createHandiwork(g) {
         for (const p of pops) if (!p.on && t > p.t) { p.on = true; k.pop(p.q); }
         for (const p of pops) if (p.on) k.pop(p.q, (t - p.t) / (p.q.grow ? p.long : 0.22));
         // One hand holds, the other one strikes, and both change their place all the time.
-        if ((beat -= k.dt) < 0) { beat = 0.085 - 0.03 * sin(u * P); flip++; if (!quiet) k.play("hand-roll", 0.55 + 0.45 * sin(u * P), sin(u * P)); else if (flip % 5 === 0) k.play("hand-brush", 0.5); eye.tv += rnd(-0.05, 0.05); if (cur && flip % 3 === 0 && !quiet) k.chips(cur.at, f, 2, 0.7, list.stone); }
+        if ((beat -= k.dt) < 0) { beat = 0.085 - 0.03 * sin(u * P); flip++; if (!quiet) k.play("hand-roll", 0.55 + 0.45 * sin(u * P), sin(u * P)); else if (flip % 5 === 0) k.play("hand-brush", 0.5); eye.tv += rnd(-0.03, 0.03); if (cur && flip % 3 === 0 && !quiet) k.chips(cur.at, f, 2, 0.7, list.stone); }
         const j = (flip % 2) * 2 - 1;
         spot2.copy(spot).addScaledVector(k.side(f), 0.16 * j).addScaledVector(UP, 0.05 * sin(flip * 2.4));
         if (!quiet) k.pose2(spot2, f, name, flip % 2 ? 0 : 0.7, spot);
@@ -399,11 +400,13 @@ export function createHandiwork(g) {
     const setLater = (t, f) => later.push({ t, f });
     k.later = setLater;
     k.kindle = lamp;
-    const tale = story();
+    function* shift() { const c = chores.flat()[0], v = c.view(), a = behind(v); eye.p.copy(a); eye.at.copy(v.at); eye.pp.copy(a); eye.aa.copy(v.at); goal = 0; k.rest(); k.stand(v.p, v.at, 7); yield* c.own(); k.ring(null); k.mark(null); k.want = null; goal = 1; yield* wait(0.3); }
+    const tale = script.shift ? shift() : story();
 
     // ---------- fingers and keys ----------
+    // A finger that is down stays the one. But when somebody rings, the glass may never tell that it has gone: the next first finger takes over.
     const touch = {
-      pointerdown(e) { if (e.target.closest?.(".shut")) return; e.preventDefault(); if (e.button > 0 || thumb.id !== null) return; thumb.id = e.pointerId; queue.push(["down", e.clientX, e.clientY]); try { el.setPointerCapture?.(e.pointerId); } catch { /* The finger is up again already. */ } },
+      pointerdown(e) { if (e.target.closest?.(".shut")) return; e.preventDefault(); if (e.button > 0 || (thumb.id !== null && !k.swap && e.isPrimary !== true)) return; if (thumb.id !== null) queue.push(["up"]); thumb.id = e.pointerId; queue.push(["down", e.clientX, e.clientY]); try { el.setPointerCapture?.(e.pointerId); } catch { /* The finger is up again already. */ } },
       pointermove(e) { if (thumb.id === e.pointerId) queue.push(["move", e.clientX, e.clientY]); },
       pointerup(e) { if (thumb.id === e.pointerId) { thumb.id = null; queue.push(["up", e.clientX, e.clientY]); } },
       pointercancel(e) { if (thumb.id === e.pointerId) { thumb.id = null; queue.push(["up"]); } },
@@ -417,11 +420,14 @@ export function createHandiwork(g) {
     // What the finger has done since the last picture. A tap that was shorter than a picture is still a tap.
     function feel() {
       thumb.hit = false;
+      let far = false;
       while (queue.length) {
         const [what, x, y] = queue[0];
-        if (what === "down") { if (thumb.down) { thumb.down = false; return; } queue.shift(); Object.assign(thumb, { down: true, hit: true, x, y, x0: x, y0: y, t: 0 }); finger.hidden = true; idle = 0; if (k.want) seen.add(k.want.how); return; }
+        if (what === "down") { if (thumb.down) { thumb.down = false; return; } queue.shift(); Object.assign(thumb, { down: true, hit: true, x, y, x0: x, y0: y, t: 0 }); finger.hidden = true; idle = 0; if (k.want && k.want.how !== "pull") seen.add(kindOf(k.want)); return; }
+        // A quick pull counts to its very end: he has let go only in the next picture.
+        if (what === "up" && thumb.down && (far || (x !== undefined && Math.hypot(x - thumb.x, y - thumb.y) > 2))) { if (x !== undefined) { thumb.x = x; thumb.y = y; } return; }
         queue.shift();
-        if (what === "move") { thumb.x = x; thumb.y = y; } else { if (x !== undefined) { thumb.x = x; thumb.y = y; } thumb.down = false; }
+        if (what === "move") { far ||= Math.hypot(x - thumb.x, y - thumb.y) > 2; thumb.x = x; thumb.y = y; const w = k.want; if (w?.how === "pull" && (x - thumb.x0) * w.dir[0] + (y - thumb.y0) * w.dir[1] > w.long * 0.4) seen.add(kindOf(w)); } else { if (x !== undefined) { thumb.x = x; thumb.y = y; } thumb.down = false; }
       }
     }
     let idle = 0, show = 0;
@@ -430,7 +436,7 @@ export function createHandiwork(g) {
       const w = k.want;
       if (!w || thumb.down || phase !== "work") { finger.hidden = true; if (thumb.down) idle = 0; show = 0; return; }
       idle += dt;
-      if (idle < (seen.has(w.how) ? 3.2 : 0.5)) { finger.hidden = true; return; }
+      if (idle < (seen.has(kindOf(w)) ? 3.2 : 0.5)) { finger.hidden = true; return; }
       show += dt;
       let x = 0, y = 0, down = 0, a = 1;
       const at = (p) => (Array.isArray(p) ? p : pixels(p)), T0 = 1.7, u = (show % T0) / T0;

@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
+import { START } from '../../sever/estate.js'
+// @ts-ignore: plain JS game module
 import { kindOf } from '../../sever/panel.js'
 // @ts-ignore: plain JS game module
 import * as stock from '../../sever/stock.js'
@@ -53,6 +55,8 @@ const at = (list: any[], k: string) => list.findIndex((o) => o?.k === k)
 const fill = (list: any[], things: Record<string, number>) => { list.fill(null); let i = 0; for (const [k, n] of Object.entries(things)) list[i++] = g.make(k, n) }
 const open = (t: string) => { if (g.panel.mode) g.panel.close(true); g.use(near(t)) }
 // Time passes in the open window: his hands and the fire go on in it, everything else stands still.
+// He stands before the fire, and goes away at once. There is no furnace in this yard, only what the save says: he is led there.
+const visit = () => { expect(g.crafts.open('furnace')).toBe(true); g.crafts.close(); for (let i = 0; i < 20 && g.crafts.on; i++) g.crafts.frame(0.05); expect(g.crafts.on).toBe(false) }
 const pass = (sec: number, dt = 1 / 30) => { for (let t = 0; t < sec - 1e-9; t += dt) g.panel.tick(dt) }
 
 beforeAll(async () => {
@@ -258,7 +262,7 @@ describe('Sever storehouse window', () => {
 
 describe('Sever station windows', () => {
   const card = (k: string) => op('recipe:' + k), number = (k: string) => card(k).querySelector('em')?.textContent ?? null, rows = () => $$('.mats > div:not(.head) b').map((b) => b.textContent)
-  beforeEach(() => { s.built = [{ t: 'furnace', x: -8, z: 12, rot: 0 }, { t: 'saw', x: -6, z: 12, rot: 0 }, { t: 'bench', x: -10, z: 12, rot: 0 }] })
+  beforeEach(() => { s.built = [{ t: 'furnace', x: -8, z: 12, rot: 0 }, { t: 'saw', x: -6, z: 12, rot: 0 }, { t: 'bench', x: -10, z: 12, rot: 0 }]; s.estate = { ...START, workshop: 1, smeltery: 1, carpentry: 1 } })
 
   it('shows at a glance what can be made now, and how many of it', () => {
     fill(s.chest, { iron: 9, log: 3, ingot: 5, steel: 1, stone: 4 })
@@ -276,13 +280,20 @@ describe('Sever station windows', () => {
   it('counts have and need for the chosen number, says so on the button and answers in the window', () => {
     fill(s.chest, { iron: 9, log: 3 })
     g.panel.open('craft', { tab: 'furnace', recipe: 'ingot' })
-    expect([rows(), text('[data-op="make"]'), text('.blue .have')]).toEqual([['9 / 2', '3 / 1'], 'Выплавить5 с', undefined])
+    expect([rows(), text('[data-op="make"]'), text('.blue .have')]).toEqual([['9 / 2', '3 / 1'], 'Выплавитьсвоими руками', undefined])
     op('times:2').click()
     op('times:3').click()
-    expect([rows(), text('[data-op="make"]'), $$('.dial button').map((b) => (b as HTMLButtonElement).disabled)]).toEqual([['9 / 6', '3 / 3'], 'Выплавить, 315 с', [false, true, true]])
-    const toast = $('#toast').textContent
+    expect([rows(), text('[data-op="make"]'), $$('.dial button').map((b) => (b as HTMLButtonElement).disabled)]).toEqual([['9 / 6', '3 / 3'], 'Выплавить, 3своими руками', [false, true, true]])
+    // The button leads straight to the fire, seen through his own eyes: severCrafts.test.ts. Here he goes away at once.
     op('make').click()
-    // It burns before his eyes, and the first piece is not ready before its time.
+    visit()
+    expect([g.panel.mode, sum(s.chest, 'ingot'), sum(s.chest, 'iron')]).toEqual([null, 0, 7])
+    g.panel.open('craft', { tab: 'furnace', recipe: 'ingot' })
+    expect([text('.queue.own .job'), text('[data-op="order:go"]')]).toEqual(['0 / 3ждёт вас', 'Продолжить0 из 3'])
+    // What an older game has put on the fire burns before his eyes, and the first piece is not ready before its time.
+    delete s.built[0].mine.own
+    g.panel.refresh()
+    const toast = $('#toast').textContent
     expect([sum(s.chest, 'ingot'), sum(s.chest, 'iron'), text('.queue.own .job')]).toEqual([0, 7, '0 / 315 с'])
     pass(4.8)
     expect([sum(s.chest, 'ingot'), text('.queue.own .job')]).toEqual([0, '0 / 311 с'])
@@ -296,7 +307,7 @@ describe('Sever station windows', () => {
     fill(s.chest, { steel: 3, stone: 9 })
     card('disc').click()
     op('times:2').click()
-    expect([rows(), text('[data-op="make"]')]).toEqual([['3 / 2', '9 / 4'], 'Выплавить, 424 с'])
+    expect([rows(), text('[data-op="make"]')]).toEqual([['3 / 2', '9 / 4'], 'Выплавить, 4своими руками'])
   })
 
   it('is not pressed by the finger that opened it: the button appears right under it', () => {
@@ -312,21 +323,21 @@ describe('Sever station windows', () => {
     expect([sum(s.chest, 'ingot'), sum(s.chest, 'iron')]).toEqual([0, 9])
     const now = performance.now(), clock = vi.spyOn(performance, 'now').mockReturnValue(now + 400)
     finger('pointerdown', op('make'))
+    // The finger that goes up presses it.
     finger('pointerup', window)
-    click()
     clock.mockRestore()
-    expect(sum(s.chest, 'iron')).toBe(7)
-    pass(5.2)
-    expect(sum(s.chest, 'ingot')).toBe(1)
+    visit()
+    expect([sum(s.chest, 'iron'), g.panel.mode]).toEqual([7, null])
   })
 
   it('takes two quick taps on the gold button for one', () => {
-    fill(s.chest, { iron: 9, log: 9 })
-    g.panel.open('craft', { tab: 'furnace', recipe: 'ingot', times: 4 })
-    expect(text('[data-op="make"]')).toBe('Выплавить, 420 с')
+    fill(s.chest, { meat: 9, berry: 9, log: 9 })
+    g.panel.open('craft', { tab: 'stove', recipe: 'skewer', times: 3 })
+    expect(text('[data-op="make"]')).toMatch(/, 324 с$/)
     op('make').click()
     op('make').click()
-    expect(s.built[0].mine).toMatchObject({ k: 'ingot', n: 4 })
+    expect(s.stove.mine).toMatchObject({ k: 'skewer', n: 3 })
+    delete s.stove.mine
     // By hand as well: the second one would stop it at once.
     fill(s.chest, { cloth: 9, berry: 9 })
     g.panel.open('craft', { tab: 'items', recipe: 'bandage', times: 2 })
