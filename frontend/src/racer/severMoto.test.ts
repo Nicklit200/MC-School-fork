@@ -62,7 +62,7 @@ vi.mock('three', async (load) => {
 vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 
 const freed = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, { v: 2, been: true, dead: ROADS[id].groups.flatMap(foesOf) }]))
-const bike = () => ({ t: 'bike', x: 0, z: 0, rot: 0, store: Array(15).fill(null) }) as any, moto = () => ({ t: 'moto', x: 3, z: 6, rot: 0, store: Array(30).fill(null) }) as any
+const bike = () => ({ t: 'bike', x: 0, z: 0, rot: 0, store: Array(15).fill(null) }) as any, moto = () => ({ t: 'moto', x: 3, z: 6, rot: 0, store: Array(45).fill(null) }) as any
 const game = (more: object = {}) => Object.assign(inv.fresh(), more) as any, again = (s: any) => inv.restore(JSON.stringify(s), null) as any
 const cans = (n: number) => [...(n ? [{ k: 'fuel', n }] : []), ...Array(15 - (n ? 1 : 0)).fill(null)]
 const breathe = () => new Promise((done) => setTimeout(done))
@@ -207,7 +207,7 @@ describe('Sever petrol and what he sits on', () => {
   it('stands in the window before an outing with what goes into its box, and there is nothing to choose', () => {
     const s = game({ built: [bike(), moto()], chest: cans(2), roads: freed('bor', 'quarry') }), road = { road: ROADS.farm, stop: 4 }
     expect([pack.route(road, 4, 0, 'moto').how, pack.route(road, 4, 0, 'bike').how, pack.route(road, 4, 0, 'grom').how, pack.route(road, 4).how]).toEqual(['На мотоцикле', 'На велосипеде', 'На «Громе»', 'Пешком'])
-    expect([pack.boxOf(s, 'bike'), pack.boxOf(s, 'moto'), pack.boxOf(s, ''), pack.boxOf({ ...s, riding: 'moto' })]).toEqual([15, 30, 0, 30])
+    expect([pack.boxOf(s, 'bike'), pack.boxOf(s, 'moto'), pack.boxOf(s, ''), pack.boxOf({ ...s, riding: 'moto' })]).toEqual([15, 45, 0, 45])
     // Whatever he sits on carries him over the near roads as well.
     expect(pack.route({ road: ROADS.bor, stop: 1 }, 3, 0, 'moto')).toMatchObject({ how: 'На мотоцикле', go: 'Ехать', goal: 3, engine: true })
     expect(pack.route({ road: ROADS.bor, stop: 1 }, 1, 0, '')).toMatchObject({ how: 'Пешком', go: 'Бежать' })
@@ -239,7 +239,7 @@ describe('Sever petrol and what he sits on', () => {
     for (let i = 0; i < s.chest.length; i++) s.chest[i] = { k: 'log', n: 20 }
     s.built[1].store[2] = { k: 'steel', n: 3 }
     const full = stock.unload(s)
-    expect([full.lack, stock.where(full.lack), s.built[1].store[2]]).toEqual([['moto'], 'в багажнике мотоцикла', { k: 'steel', n: 3 }])
+    expect([full.lack, stock.where(full.lack), s.built[1].store[2]]).toEqual([['moto'], 'в сумках мотоцикла', { k: 'steel', n: 3 }])
   })
 })
 
@@ -403,7 +403,7 @@ describe('Sever ride on the motorcycle', () => {
 describe('Sever motorcycle in the world', () => {
   const world = (s: any, zone: number) => { const w = createWorld(new Group(), Object.assign(s, { zone }), true); const list = w.objects; return { w, list, at: (t: string) => list.filter((o: any) => o.t === t) } }
 
-  it('is drawn with four meshes and not too many corners, whole and without its parts', () => {
+  it('is drawn with four meshes and not too many corners, with its bags, whole and without its parts', () => {
     const size = (g: any) => { let n = 0, tris = 0; g.traverse((m: any) => { if (m.isMesh) { n++; tris += (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3 } }); return [n, tris] }
     const [n, tris] = size(scenery('moto')), [m, rest] = size(scenery('oldmoto', { got: true })), [, more] = size(scenery('oldmoto', { got: false }))
     expect(n).toBeLessThanOrEqual(4)
@@ -484,7 +484,7 @@ describe('Sever motorcycle in the game', () => {
     expect([g.saddle.on, s.riding, s.cycle.pick]).toEqual(['moto', 'moto', 'moto'])
     g.panel.open('map', { place: 1 })
     ;(document.querySelector('[data-op=go]') as HTMLElement).click()
-    expect([seat(), text('.leave p')]).toEqual(['30', expect.stringMatching(/^На мотоцикле через туман, 300 м/)])
+    expect([seat(), text('.leave p')]).toEqual(['45', expect.stringMatching(/^На мотоцикле через туман, 300 м/)])
     expect(document.querySelector('.steeds')).toBeNull()
     g.panel.close(true)
     g.saddle.off()
@@ -501,12 +501,12 @@ describe('Sever motorcycle in the game', () => {
     Object.assign(s, { x: box.x + 1.2, z: box.z + 0.4 })
     // His hand means the saddle there, and behind it the box.
     run(0.1)
-    expect(g.nearest()).toMatchObject({ t: 'saddle', what: 'sit', label: 'Сесть на мотоцикл', sub: 'сзади багажник: 0 из 30' })
+    expect(g.nearest()).toMatchObject({ t: 'saddle', what: 'sit', label: 'Сесть на мотоцикл', sub: 'сзади сумки: 0 из 45' })
     Object.assign(s, { x: box.x - Math.sin(box.rot) * 1.4, z: box.z - Math.cos(box.rot) * 1.4 })
     run(0.1)
-    expect(g.nearest()).toMatchObject({ t: 'saddle', what: 'box', label: 'Багажник: 0 из 30' })
+    expect(g.nearest()).toMatchObject({ t: 'saddle', what: 'box', label: 'Сумки: 0 из 45' })
     g.use()
-    expect([g.panel.mode, text('.store h2'), document.querySelectorAll('.store .cell')]).toEqual(['store', 'Багажник мотоцикла', expect.objectContaining({ length: 30 })])
+    expect([g.panel.mode, text('.store h2'), document.querySelectorAll('.store .cell')]).toEqual(['store', 'Сумки мотоцикла', expect.objectContaining({ length: 45 })])
     g.panel.close(true)
     s.built[1].store[7] = { k: 'plastic', n: 11 }
     await travel(0)

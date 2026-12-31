@@ -29,7 +29,7 @@ export function plan(s, recipe, { art, btn, mats, answer = "", part, pin }) {
     return '<section class="plan make"><div class="blue">' + art("trunk") + "<h2>" + TRUNK.name + "</h2><small>" + (answer || "мест: " + TRUNK.cells + " вместо " + BUILDS.bike.cells) + "</small></div><p>" + TRUNK.note + "</p>" + (done ? "" : mats(TRUNK.cost)) + (no && !done ? '<p class="warn">' + no + ".</p>" : "") + "<footer>" + btn("trunk", done ? "Уже на велосипеде" : "Собрать", "gold wide", !canTrunk(s)) + "</footer></section>";
   }
   if (ride.RECIPES.includes(recipe)) return ride.plan(s, recipe, { art, btn, part, pin });
-  return recipe === "moto" && rig.whole(s, recipe) ? ride.whole(s, { art }) : kit(s, recipe, { art, btn, part, pin });
+  return recipe === "moto" && rig.whole(s, recipe) ? ride.whole(s) : kit(s, recipe, { art, btn, part, pin });
 }
 // Bicycle and motorcycle: a tile for each thing it takes, what is on already with a tick, under the one he has touched where it
 // lies, and the button that opens it, see rigview.js. part: the thing he wants to know more about.

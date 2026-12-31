@@ -21,6 +21,7 @@ import { ROADS, RUN, cleared, firstLock, isRun, lockOf, opensWith, leg, trip } f
 import { BACK, FORGOT, NEWS, SIT, TIGHT, WHY, afoot, awaits, busyAt, came, carried, depart, grounded, isBeyond, isFar, lack, lineOf, mount, needOf, oiled, owed, takeOf } from "./cycle.js";
 import { PAINTS, ROAR, TITLE as LOUD, chore, dents, hang, mend as steelIt, paint, runs, shape, towed } from "./grom.js";
 import * as gear from "./outfit.js";
+import { createTurntable } from "./turntable.js";
 import { LIE, next as nextPart, where as whereabouts } from "./wheels.js";
 import { createParts } from "./parts.js";
 import { lighten } from "./pack.js";
@@ -223,6 +224,8 @@ function icon(k) {
   if (!own) dispose(holder);
   return (iconCache[k] = c.toDataURL());
 }
+// The motorcycle in its window, turned with a finger, see turntable.js.
+const turntable = createTurntable({ shoot, cam: studioCam, kit: () => gear.kitOf(s) });
 // The map of the district, as long as its window is open.
 let land = null;
 let figure = null;
@@ -2341,7 +2344,7 @@ const panel = createPanel({
   views, settle: town, plots, orders, garage: (what) => garage(what), hang: (k) => hangOn(k), get trade() { return circuit.trade; },
   // A big place starts to load as soon as it is picked on the map.
   warm: (i) => prepare(i, sharp()).catch(() => {}),
-  s, icon, figure: setFigure, say, changed, consume, sheet: (k) => { const v = paperOf(k); return typeof v === "string" ? v : v?.toDataURL?.() || ""; }, begin() { banner("Часть первая", CHAPTERS[0].part); setTimeout(() => current(s)?.say && speak(current(s).say), 2600); }, craft, toil, roast, place, travel,
+  s, icon, figure: setFigure, turns: turntable.show, say, changed, consume, sheet: (k) => { const v = paperOf(k); return typeof v === "string" ? v : v?.toDataURL?.() || ""; }, begin() { banner("Часть первая", CHAPTERS[0].part); setTimeout(() => current(s)?.say && speak(current(s).say), 2600); }, craft, toil, roast, place, travel,
   // The world stands still while a window is open. The fire and the masters go on, as long as nobody is after him.
   flow(dt) {
     if (s.zone || s.wave || combat > 0 || hunted(14)) return false;
@@ -3780,6 +3783,7 @@ function loop(now) {
     if (grave) return falling(dt);
     if (panel.mode === "map") land.frame(dt);
     if (figure) drawFigure(dt);
+    turntable.frame(dt);
     panel.tick(dt);
     return;
   }

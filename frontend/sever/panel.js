@@ -376,7 +376,7 @@ export function createPanel(g) {
     settle();
   }
   // A list of materials that is longer than its place shows that it goes on.
-  const settle = () => { root.querySelectorAll(".mats").forEach((e) => e.classList.toggle("rolls", e.scrollHeight > e.clientHeight + 10)); dress(); };
+  const settle = () => { g.turns?.(root.querySelector(".turns")); root.querySelectorAll(".mats").forEach((e) => e.classList.toggle("rolls", e.scrollHeight > e.clientHeight + 10)); dress(); };
   function render() {
     const scroll = root.querySelector(".list,.bin")?.scrollTop;
     const lockedOpen = mode === "look" || mode === "dialog";
@@ -461,6 +461,7 @@ export function createPanel(g) {
     root.innerHTML = "";
     unfold();
     g.figure(null);
+    g.turns?.(null);
     if (was !== "dialog") play("drop");
     if (was === "packing") kit.undo();
     done?.();
