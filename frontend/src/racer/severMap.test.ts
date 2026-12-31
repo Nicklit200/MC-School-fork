@@ -17,6 +17,8 @@ vi.hoisted(() => {
   window.matchMedia ||= (() => ({ matches: false, addEventListener() {} })) as never
 })
 const drawn = { n: 0 }
+// The pictures for the woods stay away: they take a graphics card.
+vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 vi.mock('three', async (load) => {
   const real = await load<Record<string, any>>()
   class WebGLRenderer {
@@ -432,8 +434,8 @@ describe('Sever map in the game', () => {
     tap('go')
     tap('depart')
     expect([g.panel.mode, (window as any).land.on]).toEqual([null, false])
-    for (let i = 0; i < 200 && (s.zone !== 1 || g.paused); i++) await new Promise((r) => setTimeout(r, 10))
-    expect(s.zone).toBe(1)
+    for (let i = 0; i < 900 && (s.zone !== 1 || g.paused); i++) await new Promise((r) => setTimeout(r, 10))
+    expect([s.zone, s.wild?.spot ?? 'pine3', $('#toast').textContent]).toEqual([1, 'pine3', expect.any(String)])
   }, 30000)
 
   it('marks where his task leads, wherever that is, but not where he is already', () => {

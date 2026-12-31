@@ -2054,6 +2054,8 @@ const panel = createPanel({
   mapview: (chart) => { land = createMapView({ renderer: R, soil, shadow: () => sun.shadow.map, chart }); if (import.meta.env.DEV) window.land = land; return land; },
   // Where his task lies: it has its sign on the map.
   aim: () => goalZone(),
+  // What can have happened in a wood or a mine: the card says it in the words of events.js.
+  events: HAPPENED,
   pause() { if (placing) builder.close(); rest(); },
   resume() { paused = away; hudAt = 0; if (!s.look) panel.open("look"); },
   leave: () => { save(); $("overlay").dispatchEvent(new Event("leave")); },
