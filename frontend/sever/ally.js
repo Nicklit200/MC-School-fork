@@ -53,17 +53,17 @@ export const MARKS = { 3: [0.2, 0.47, 2], 2: [0.34, 2] }, LAST = 11.5;
 // How many have come already when somebody has got so far, for a game that was saved before there were any.
 export const passed = (marks, part) => marks.filter((v) => v < part).length;
 // From where n of them come: out of the fog ahead of them, every third one from the side, never out of nothing before
-// his eyes. lead: the one of both who is further on. to: the path. gate: they stand around the path itself. side: all of
-// them come from the sides.
-export function front(world, s, lead, to, n, { gate = false, side = false, taken = [], aspect = innerWidth / innerHeight } = {}) {
+// his eyes. lead: the one of both who is further on. mate: the one who walks with the hero, so that nobody begins at his back
+// either when he is behind. to: the path. gate: they stand around the path itself. side: all of them come from the sides.
+export function front(world, s, lead, to, n, { gate = false, side = false, taken = [], mate = lead, aspect = innerWidth / innerHeight } = {}) {
   const way = Math.atan2(to.x - lead.x, to.z - lead.z), list = [];
-  const put = (x, z, off, worth) => { if (Math.max(Math.abs(x), Math.abs(z)) < world.edge - 0.8 && gap({ x, z }, s) > 8 && gap({ x, z }, lead) > 6.5 && !inView(x - s.x, z - s.z, aspect) && !world.blocked(x, z, 0.4)) list.push({ x, z, off, worth: worth + Math.random() * 1.6 }); };
+  const put = (x, z, off, worth) => { if (Math.max(Math.abs(x), Math.abs(z)) < world.edge - 0.8 && gap({ x, z }, s) > 8 && gap({ x, z }, lead) > 6.5 && gap({ x, z }, mate) > 6.5 && !inView(x - s.x, z - s.z, aspect) && !world.blocked(x, z, 0.4)) list.push({ x, z, off, worth: worth + Math.random() * 1.6 }); };
   if (gate) for (let r = 1; r < 9; r += 0.8) for (let a = 0; a < 6.2; a += 0.6) put(to.x + Math.sin(a + r) * r, to.z + Math.cos(a + r) * r, false, r * 0.4);
   else for (let r = 7; r < 16; r += 0.8) for (let i = -9; i <= 9; i++) { const a = way + i * 0.2; put(lead.x + Math.sin(a) * r, lead.z + Math.cos(a) * r, Math.abs(i) > 4, r * 0.35 + (Math.abs(i) > 4 ? 0 : Math.abs(i) * 0.12)); }
   list.sort((a, b) => a.worth - b.worth);
   const got = [], fits = (p) => [...got, ...taken].every((q) => gap(p, q) > 1.1) && world.joined(p, s);
   for (let i = 0; i < n; i++) { const off = !gate && (side || i % 3 === 2), p = list.find((q) => q.off === off && fits(q)) || list.find(fits); if (p) got.push(p); }
-  return got.length < n ? [...got, ...lurk(world, s, n - got.length, { by: lead, taken: [...taken, ...got], aspect })] : got;
+  return got.length < n ? [...got, ...lurk(world, s, n - got.length, { by: mate, taken: [...taken, ...got], aspect })] : got;
 }
 
 // ---------- how he behaves ----------
@@ -98,7 +98,7 @@ export function createAlly(g) {
   // Returns those for whom there was no place out of his sight: on a wide screen, or right beside a house.
   function enter(m, kinds, last, side) {
     const to = gateway(), lead = gap(m, to) <= gap(s, to) ? m : s;
-    const at = front(g.world, s, lead, to, kinds.length, { gate: last, side, taken: g.foes });
+    const at = front(g.world, s, lead, to, kinds.length, { gate: last, side, taken: g.foes, mate: m });
     at.forEach((p, i) => { const f = g.spawn(kinds[i], p.x, p.z, { id: "stand" + s.follow.wave + "." + g.foes.length + "." + Math.floor(s.time), alert: true }); Object.assign(f, { pack: true, lost: 0, wait: 0.3 + i * 0.12, rush: RUSH, fury: FURY * of("fury"), fond: (turn = (turn + 1) % 5) % 3 === 1 ? -1 : 1 }); });
     g.play("groan", 1);
     g.play("rustle");
