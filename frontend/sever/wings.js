@@ -133,7 +133,7 @@ const PARTS = {
     if (l < 3) c.roof("house", R, (q) => { const up = l ? cottage(c, q, R, l) : ruined(q, R); mast(q, c.st.mast, topOfHouse(l)); return up; });
     else {
       c.roof("house", R, (q) => { const up = upper(c, q, R); mast(q, c.st.mast, topOfHouse(l)); return up; });
-      c.plan.stairs.push({ from: 0, at: [4.36, -4.45], go: "n", run: 3.3, w: 1.05, look: "grain", hex: 0xb98a5c });
+      c.plan.stairs.push({ from: 0, at: [4.36, -5.2], go: "n", run: 2.9, w: 1.05, look: "grain", hex: 0xb98a5c });
       c.plan.above.push({ rooms: [{ name: "Спальня", r: [x0, z0, 1, z1], floor: ["herring", 0xd8b488], wall: ["plank", 0xd8b088], bare: true }, { name: "Кабинет", r: [1, z0, x1, z1], floor: ["herring", 0xd8b488], wall: ["plain", 0xe8dcc4], bare: true }], skin: WOODEN, trim: 0x33393d,
         h: { [z1]: [["shop", -1.5, 3.4, { sill: 0.1, top: 2.3, metal: true }], ["shop", 3, 2.4, { sill: 0.1, top: 2.3, metal: true }]], [z0]: [["window", -1.5, 1.6, { metal: true }]] }, v: { 1: [["arch", -8.4, 1.4]] },
         inside(p) { p("bed", -2.6, -9.7, 0, { w: 1.7 }); p("nightstand", -1.4, -10.6, 0); p("wardrobe", 0.2, -10.6, 0, { hex: 0x7a5236 }); p("rug", -1.2, -7, 0, { w: 2.8, d: 2 }); p("armchair", -3.3, -5.1, 2.4); p("floorlamp", -3.6, -6.2, 0); p("bookshelf", 2.3, -10.75, 0, { w: 1.8 }); p("desk", 3.7, -9.6, -E, { lamp: true, on: true }); p("office", 2.9, -9.5, E); p("ficus", 1.5, -4.5, 0); p("picture", -2.6, z0, 0, { art: "lake", w: 0.9, y: 1.5 }); W.lamp(-1.5, 2.1, -7, 0xffc890, 16, 8); W.lamp(3.2, 2.1, -8.4, 0xffc890, 12, 7); } });

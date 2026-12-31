@@ -2565,9 +2565,11 @@ function moveFoe(f, dt) {
       f.think -= dt;
       if (f.think < 0) {
         f.think = 0.55 + Math.random() * 0.3;
-        let clear = true;
-        for (let i = 0.4; i < d - 0.5 && clear; i += 0.4) clear = !world.blocked(f.x + ((prey.x - f.x) / d) * i, f.z + ((prey.z - f.z) / d) * i, rad);
-        const cutOff = !clear && !world.joined(f, prey);
+        // On another storey of the house: to the stairs first.
+        const l = f.l || 0, other = l !== (prey.l || 0);
+        let clear = !other;
+        for (let i = 0.4; i < d - 0.5 && clear; i += 0.4) clear = !world.blocked(f.x + ((prey.x - f.x) / d) * i, f.z + ((prey.z - f.z) / d) * i, rad, "foe", l);
+        const cutOff = !clear && !l && !world.joined(f, other ? world.lead(f, prey) : prey);
         f.way = clear || cutOff ? null : world.path(f, prey, 30000, "foe");
         // Barricaded in: go for the nearest wall the player built.
         f.shut = cutOff;
@@ -2627,7 +2629,8 @@ function moveFoe(f, dt) {
     const k = Math.min(1, 1 / Math.hypot(go[0], go[1]));
     const fx = f.x, fz = f.z;
     slide(f, go[0] * k * speed * dt, go[1] * k * speed * dt, rad, "foe");
-    place?.step(f);
+    // At home there are stairs as well, in the finished house.
+    world.place?.step(f);
     // Caught on a corner: slip through as a thinner body for a moment.
     f.still = Math.hypot(f.x - fx, f.z - fz) < speed * dt * 0.15 ? (f.still || 0) + dt : 0;
     if (f.still > 0.8) { f.squeeze = 1.2; f.still = 0; }
