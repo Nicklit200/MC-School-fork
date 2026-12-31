@@ -195,7 +195,8 @@ function greenhouse(c) {
 function works(c) {
   const { b, st, stage, put } = c;
   if (st.carpentry) { put("woodpile", -13.3, 8.05, P); if (st.carpentry > 1) { put("logs", -16.2, 9, 0, { n: 4, l: 2 }); put("stump", -10.9, 8.5, 0, { solid: 1 }); } }
-  if (st.smeltery > 1) { put("orebins", -17.6, -3.4, E, { n: 3 }); }
+  // Behind its back wall, so that the way around the house stays free.
+  if (st.smeltery > 1) put("orebins", -13.6, -7.65, P, { n: 3 });
   if (st.mine) for (let i = 0; i < 8; i++) b.at(PIT[2] - 0.4 - i * 0.1 + wob(2.4), 10.6 + wob(1.2) + i * 0.75, rand() * 3).box("rock", pick([0xc88a68, 0x8a8a8c, 0xb8a090]), 0, -0.05, 0, 0.3 + rand() * 0.3, 0.24, 0.3, wob(0.4), 0, wob(0.4));
   // The board with the plan of the house: what he will build next, drawn with chalk.
   if (stage < 5) void 0;

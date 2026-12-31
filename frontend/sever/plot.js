@@ -38,23 +38,24 @@ export const STONES = [[-8.4, -12.9], [2.6, 20.2], [-13.4, 20.2], [20.3, 7.4], [
 // Everything he can use, by part and level: [thing, x, z, turn]. A quarter turn looks east.
 export const AT = {
   chest: [-3.3, -10.58, 0], closet: [2.7, -10.55, 0], sofa: [-3.45, -8.2, E], board: [-3.42, -4.55, 2.3], radio: [-2.4, -4.55, P], siren: [2.05, -3.72, 0],
-  stove: [[4.25, -10.5, 0], [9.4, -7.72, 0], [9.4, -7.72, 0]],
+  stove: [[4.25, -10.5, 0], [10.3, -7.72, 0], [10.3, -7.72, 0]],
   shelves: { smallbox: [[-2.25, -10.64, 0], [-0.75, -14.62, 0]], chest: [[-3.3, -10.58, 0], [0.4, -14.6, 0]], box: [[0, 0, 0], [1.75, -14.6, 0]], wardrobe: [[0, 0, 0], [3.7, -14.58, 0]] },
   bench: [[-6.9, -8.1, 0], [-9.42, -6.3, E]], gunbench: [-5.5, -10.42, 0],
   furnace: [[-13.7, -2.7, E], [-15.55, -2.2, E]], saw: [[-12.8, 3.2, E], [-13.4, 4.7, E]],
   bikes: [[12, -1.4, 0], [11.8, 1.9, 0]], moto: [9.5, 3, 0], pot: [7.6, -1.9, 0], mine: [-15.4, 13.4, E],
   garage: [[13.6, -1.4, 0], [14.8, 0.4, 0]], carbay: [14.8, 0.4, 0],
-  barn: [0.5, -14.25, 0], smeltery: [-13.25, -2.2, E], smithy: [-7, -6.4, 0], sawmill: [-13.1, 5.05, E],
+  barn: [0.5, -14.25, 0], smeltery: [-13.25, -2.2, E], smithy: [-7, -6.4, 0], sawmill: [-13.85, 5.95, P],
   fields: [[8.2, -13.9, 0], [8.2, -16.9, 0], [11.5, -13.9, 0], [11.5, -16.9, 0]], coop: [16.4, -9.2, 0],
 };
 // Who sleeps in which wing, and his chamber there. bed: where the bed stands and which way it lies, spot: where he stands in it,
-// door: where he goes in. shed: his corner as long as the wing is only a roof.
+// shed: his bed as long as the wing is only a roof, by: where he stands beside it. The doors of the chambers lie in the middle of a
+// cell of the ways, see world.js, or nobody would find through them.
 export const CHAMBERS = {
-  gunsmith: { part: "workshop", r: [-10, -11, -7, -8.4], bed: [-9.2, -9.85, 0], spot: [-7.9, -9.1, 0], shed: [-8.95, -6.1, 0] },
-  smelter: { part: "smeltery", r: [-16.5, -7, -13.6, -4.4], bed: [-15.7, -5.85, 0], spot: [-14.5, -5.1, 0], shed: [-11.2, -4.2, E] },
-  carpenter: { part: "carpentry", r: [-16.5, 0, -13.6, 2.6], bed: [-15.7, 1.15, 0], spot: [-14.5, 1.9, 0], shed: [-11.4, 1.35, E] },
-  mechanic: { part: "garage", r: [15.2, -6, 18, -3.4], bed: [16, -4.85, 0], spot: [17.2, -4.2, 0], shed: [16.3, -1.5, 0] },
-  farmer: { part: "kitchen", r: [8.1, -11, 11, -8.3], bed: [10.2, -9.85, 0], spot: [8.9, -9.1, 0], shed: [10.2, -9.85, 0] },
+  gunsmith: { part: "workshop", r: [-10, -11, -7, -8.4], bed: [-9.2, -9.85, 0], spot: [-7.75, -9.1, 0], shed: [-8.95, -6.1, 0], by: [-8.15, -6.1] },
+  smelter: { part: "smeltery", r: [-16.5, -7, -13.6, -4.4], bed: [-15.7, -5.85, 0], spot: [-14.6, -5.1, 0], shed: [-11.2, -4.2, E], by: [-11.2, -3.35] },
+  carpenter: { part: "carpentry", r: [-16.5, 0, -13.6, 2.6], bed: [-15.7, 1.15, 0], spot: [-14.4, 1.9, 0], shed: [-11.4, 1.35, E], by: [-11.4, 2.2] },
+  mechanic: { part: "garage", r: [15.2, -6, 18, -3.4], bed: [16, -4.85, 0], spot: [17.2, -4.2, 0], shed: [16.3, -1.5, 0], by: [15.45, -1.5] },
+  farmer: { part: "kitchen", r: [8.1, -11, 11, -8.3], bed: [10.2, -9.85, 0], spot: [9.25, -9.1, 0], shed: [10.2, -9.85, 0], by: [9.25, -9.1] },
 };
 // By the fire, for whoever has no wing yet: a sleeping bag each.
 export const BAGS = Object.fromEntries(Object.keys(CHAMBERS).map((k, i) => { const a = 2.5 + i * 0.78; return [k, [FIRE[0] + Math.cos(a) * 3.1, FIRE[1] + Math.sin(a) * 2.9, Math.atan2(Math.cos(a), Math.sin(a))]]; }));

@@ -6,7 +6,8 @@ import { BUILDS, FOLK, GRADES, ITEMS } from "./data.js";
 import { HEARTS, built, count, fortHp, isFort, missing, note, put, take } from "./inventory.js";
 import { ARRIVE, AT, BAGS, CHAMBERS, CLEAR, GARDEN, LINE, WINGS, inside } from "./plot.js";
 import { lives } from "./people.js";
-import { worth } from "./works.js";
+import { park } from "./bay.js";
+import { held, worth } from "./works.js";
 import { arrange, isShelf, pay, stow } from "./stock.js";
 
 // ---------- the parts ----------
@@ -141,7 +142,6 @@ function raise(s, q) {
   if (isFort(q)) b.hp = fortHp(q, s);
   if (q.t === "field") Object.assign(b, { crop: "", grown: 0, at: s.time });
   if (q.t === "coop") Object.assign(b, { feed: 2, egg: 0, eggs: 0, at: s.time });
-  if (["smeltery", "smithy", "sawmill"].includes(q.t)) b.at = s.time;
   return b;
 }
 // Makes s.built agree with the levels: what is there stays what it is and goes to its place, what is missing comes, what
@@ -159,12 +159,17 @@ export function sync(s) {
     if (up || (isFort(b) && !(b.hp <= fortHp(b, s)))) b.hp = fortHp(b, s);
     now.push(b);
   }
-  for (const b of left) for (const o of [...(b.store || []), ...(b.ready || []), ...(b.jobs || []).flatMap((j) => Object.entries(j.now?.took || {}).map(([k, n]) => ({ k, n })))]) if (o) shelve(s, o.k, o.n, o.w);
+  // What lay in them, and what lay half done on them, is his. The orders belong to the master and go on by themselves.
+  for (const b of left) for (const o of [...(b.store || []), ...Object.entries(held(b)).map(([k, n]) => ({ k, n }))]) if (o) shelve(s, o.k, o.n, o.w);
+  // What he rides stays where he has left it, unless a wall stands there now.
+  for (const b of s.built) if (b.loose && Object.entries(WINGS).some(([id, r]) => (levelOf(s, id) || id === "house") && inside(b.x, b.z, r, 0.8))) delete b.loose;
   s.built.splice(0, s.built.length, ...s.built.filter((b) => !b.mod), ...now);
   // Nothing he has pushed about stands where a wall stands now.
   const car = s.spots?.truck;
   if (car && !s.built.find((b) => b.t === "carbay")?.car && Object.entries(WINGS).some(([id, r]) => levelOf(s, id) && inside(car[0], car[1], r, 1.5))) delete s.spots.truck;
   for (const [k, h] of Object.entries(s.folk)) Object.assign(h, at(homeOf(s, k).spot));
+  // Everything he rides is in its place.
+  park(s);
   arrange(s);
   return s;
 }
@@ -178,11 +183,13 @@ export function build(s, id) {
   if (!can(s, id)) return null;
   pay(s, l.cost);
   if (id === "fence") s.ruins = s.ruins.filter((v) => v.mod !== "fence");
-  const was = HEARTS[levelOf(s, "house")];
+  const was = HEARTS[levelOf(s, "house")], whole = fence(s).map((b) => [b, b.hp / fortHp(b, s)]);
   s.estate[id] = levelOf(s, id) + 1;
   for (const k of l.marks || []) note(s, k);
   note(s, "estate");
   sync(s);
+  // A strong house makes the fence stronger at once: as whole as it was, it stays.
+  for (const [b, q] of whole) if (id !== "fence" && s.built.includes(b)) b.hp = q >= 1 ? fortHp(b, s) : +(q * fortHp(b, s)).toFixed(2);
   s.hp += HEARTS[levelOf(s, "house")] - was;
   return l;
 }
@@ -196,7 +203,7 @@ export function homeOf(s, k) {
   const by = ([x, z, rot], far) => [x + far * Math.cos(rot), z - far * Math.sin(rot), rot];
   if (!c || !level) return { bag: true, part: c?.part, level: 0, spot: by(BAGS[k] || BAGS.gunsmith, 0.72) };
   const shed = level < 2 && c.part !== "kitchen";
-  return { part: c.part, level, shed, spot: shed ? by(c.shed, 0.78) : c.spot, bed: c.bed, r: shed ? null : c.r };
+  return { part: c.part, level, shed, spot: shed ? [...c.by, c.shed[2]] : c.spot, bed: c.bed, r: shed ? null : c.r };
 }
 
 // ---------- the fence ----------
@@ -265,7 +272,7 @@ export function settleIn(s) {
   if (!old) { s.estate = e; return sync(s); }
   const all = (...ts) => s.built.filter((b) => ts.includes(b.t)), has = (t) => all(t)[0], up = (id, n) => (e[id] = Math.max(e[id], n)), back = {}, give = (list) => { for (const [k, n] of Object.entries(list)) if (n > 0) back[k] = (back[k] || 0) + n; };
   // What the things were worth, less what the level costs that they have become.
-  const rest = (things, cost) => { const w = {}; for (const b of things) for (const [k, n] of Object.entries(worth(b))) w[k] = (w[k] || 0) + n; for (const [k, n] of Object.entries(cost)) if (w[k]) w[k] = Math.max(0, w[k] - n); give(w); };
+  const rest = (things, cost) => { const w = {}; for (const b of things) for (const [k, n] of [...Object.entries(worth(b)), ...(isFort(b) && b.t !== "steelfence" ? GRADES.slice(1, 1 + (b.grade || 0)).flatMap((q) => Object.entries(q.cost)) : [])]) w[k] = (w[k] || 0) + n; for (const [k, n] of Object.entries(cost)) if (w[k]) w[k] = Math.max(0, w[k] - n); give(w); };
   if (has("bench")) up("workshop", 1);
   if (has("gunbench")) up("workshop", 2 + Math.min(2, has("gunbench").grade || 0));
   if (has("smithy")) up("workshop", 5);
@@ -286,11 +293,13 @@ export function settleIn(s) {
   e.store = Math.max(0, PLACES.findIndex((n) => n >= many));
   if (many > 400 || e.store < 0) e.store = 4;
   if (!barn) rest(shelves, sum("store", 0, e.store));
-  // His walls and gates become the fence. As good as most of them were.
-  const forts = s.built.filter((b) => isFort(b)), sorted = forts.map((b) => b.grade || 0).sort((a, b) => a - b), typical = sorted[Math.floor(sorted.length / 2)] || 0;
+  // His walls and gates become the fence, as good as the better half of them.
+  const forts = s.built.filter((b) => isFort(b)), sorted = forts.map((b) => b.grade || 0).sort((a, b) => a - b), typical = sorted[Math.floor(sorted.length * 0.6)] || 0;
   if (forts.length > 2 || (s.count?.["build:fort"] || 0) > 2) e.fence = 1 + (forts.length > 3 ? typical : 0);
   rest(forts, sum("fence", 0, e.fence));
   rest(all("floor"), {});
+  // The bicycle comes home from wherever he has left it in the old yard.
+  for (const b of s.built) delete b.loose;
   // The house itself: strong, mended, or as he found it. Whoever has fought here has a roof over his head.
   e.house = s.home?.grade ? 2 : s.mended?.length || forts.length || (s.count?.["build:fort"] || 0) ? 1 : 0;
   s.estate = e;

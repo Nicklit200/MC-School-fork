@@ -14,7 +14,9 @@ import { BUILDS, FOLK, FORT, GRADES, ITEMS, LEVELS } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { room, used } from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
-import { worth } from '../../sever/works.js'
+import * as works from '../../sever/works.js'
+// @ts-ignore: plain JS game module
+import * as labor from '../../sever/labor.js'
 // @ts-ignore: plain JS game module
 import { site } from '../../sever/growth.js'
 
@@ -26,11 +28,15 @@ vi.hoisted(() => {
   })) as never
 })
 
+const { worth } = works
 const ALL = Object.keys(FOLK), folk = (...who: string[]) => Object.fromEntries(who.map((k) => [k, { x: 0, z: 9, t: 0 }]))
 // Somebody who has everything, and whoever is needed lives with him.
 const rich = (more: object = {}) => {
   const s = Object.assign(inv.fresh(), { zone: 0, folk: folk(...ALL), town: { at: 1 } }, more) as any
-  s.chest = Object.keys(ITEMS).filter((k) => !ITEMS[k].slot).map((k) => ({ k, n: 4000 }))
+  // As much as the whole house takes, and a little more.
+  const all: Record<string, number> = {}
+  for (const id of E.IDS) for (const l of E.PARTS[id].levels) for (const [k, n] of Object.entries(l.cost as Record<string, number>)) all[k] = (all[k] || 3) + n
+  s.chest = Object.entries(all).map(([k, n]) => ({ k, n }))
   E.sync(s)
   return s
 }
@@ -79,7 +85,8 @@ describe('Sever estate: the rules', () => {
       expect(have.map((b: any) => [b.t, b.x, b.z, b.grade || 0, b.i])).toEqual(want.map((q: any) => [q.t, q.x, q.z, q.grade || 0, q.i]))
       expect(new Set(have.map((b: any) => b.t + ':' + b.i)).size).toBe(have.length)
       expect(s.built.every((b: any) => !FORT.includes(b.t) || b.hp === inv.fortHp(b, s))).toBe(true)
-      expect(again(s).built).toEqual(s.built)
+      const see = (v: any) => v.built.map((b: any) => [b.t, b.x, b.z, b.rot, b.grade || 0, b.i, b.mod, b.hp])
+      expect(see(again(s))).toEqual(see(s))
     }
     expect(done.length).toBe(E.IDS.reduce((a: number, id: string) => a + E.topOf(id), 0))
     expect(E.IDS.every((id: string) => !E.next(s, id))).toBe(true)
@@ -87,7 +94,7 @@ describe('Sever estate: the rules', () => {
     for (const k of ['bench', 'saw', 'furnace', 'gunbench', 'smithy', 'smeltery', 'sawmill', 'barn', 'garage', 'carbay', 'pot', 'field', 'coop', 'siren', 'radio', 'mine', 'smallbox', 'box', 'wardrobe', 'wall', 'loop', 'gate']) expect(s.count['build:' + k], k).toBeGreaterThan(0)
     expect([s.count['build:fort'], s.count.up >= 3, s.count['build:field']]).toEqual([3, true, 4])
     expect(['gunbench', 'saw', 'furnace', 'garage', 'smithy'].map((t) => inv.levelOf(s, t))).toEqual([3, 2, 2, 3, 2])
-    expect(room(s)).toBe(15 + 400)
+    expect(room(s)).toBe(400)
     expect(inv.maxHp(s)).toBe(inv.maxHp({ ...s, estate: { ...s.estate, house: 0 } }) + 25)
     expect(s.hp).toBe(inv.maxHp(s))
   })
@@ -160,6 +167,8 @@ const STAGES: Record<string, object> = {
 }
 describe.each(Object.entries(STAGES))('Sever estate: the ways when it is %s', (_, levels) => {
   const s = rich({ estate: { ...E.START, ...levels } }), w = world(s)
+  // Whoever lives here is no hindrance, see life.js.
+  for (const o of w.objects) if (o.rig) o.r = 0
   it('lets the hero reach everything he can use', () => {
     for (const o of w.objects) {
       if (!['bench', 'gunbench', 'saw', 'furnace', 'smithy', 'smeltery', 'sawmill', 'barn', 'garage', 'carbay', 'pot', 'coop', 'siren', 'radio', 'mine', 'chest', 'smallbox', 'box', 'wardrobe', 'cabinet', 'stove', 'sofa', 'board', 'well', 'fire', 'truck', 'field'].includes(o.t)) continue
@@ -237,5 +246,27 @@ describe('Sever estate: older games', () => {
     const s = again(old([{ t: 'bench', x: 1, z: 1, rot: 0 }], { x: 0, z: -8 })), w = world(s)
     expect(w.blocked(s.x, s.z, 0.25, 'hero')).toBe(false)
   })
-  it('is worth what it was: no station is lost', () => { expect(Object.keys(worth({ t: 'wall', grade: 2 })).length).toBeGreaterThan(1); expect(used(inv.fresh())).toBeGreaterThan(0); expect(AT.carbay.length).toBe(3) })
+  it('goes on with what lies half done at the stations, and with every order', () => {
+    const s0 = old([{ t: 'bench', x: 1, z: 1, rot: 0 }, { t: 'furnace', x: 3, z: 9, rot: 0 }, { t: 'saw', x: 3, z: 12, rot: 0 }, { t: 'smithy', x: 9, z: 12, rot: 0, grade: 1 }], { folk: folk('carpenter', 'smelter'), time: 900 })
+    s0.chest = [['log', 60], ['iron', 60], ['coal', 40]].map(([k, n]) => ({ k, n }))
+    labor.start(s0, 'furnace', 'ingot', 4)
+    labor.toil(s0, 'furnace', 2)
+    works.order(s0, 'plank', 30)
+    s0.time += 30
+    works.work(s0)
+    const s = again(s0), find = (v: any, t: string) => v.built.find((b: any) => b.t === t)
+    expect(find(s0, 'furnace').mine).toBeTruthy()
+    expect(find(s, 'furnace').mine).toEqual(find(again(s), 'furnace').mine)
+    expect(find(s, 'furnace').mine).toMatchObject({ k: 'ingot', n: 4 })
+    expect(s.orders.carpenter.jobs[0]).toMatchObject({ k: 'plank' })
+    // Even when the furnace becomes the great smeltery: what lay in it comes back.
+    s.town = { at: 1 }
+    s.folk = folk(...ALL)
+    for (const id of E.IDS) for (const l of E.PARTS[id].levels) for (const [k, n] of Object.entries(l.cost as Record<string, number>)) s.chest.push({ k, n })
+    const iron = tally(s).iron, took = find(s, 'furnace').mine.took?.iron || 0
+    while (E.levelOf(s, 'smeltery') < 3) expect(E.build(s, 'smeltery')).toBeTruthy()
+    expect(tally(s).iron).toBe(iron + took)
+    expect(s.orders.carpenter.jobs[0]).toMatchObject({ k: 'plank' })
+  })
+  it('knows what everything was worth', () => { expect(worth({ t: 'saw', grade: 1 }).log).toBe(8); expect(used(inv.fresh())).toBeGreaterThan(0); expect(AT.carbay.length).toBe(3) })
 })

@@ -69,3 +69,4 @@
 .basing #hud, .growing #hud { transition: opacity 0.25s; }
 .growing #hud > :not(#banner, #floats) { display: none !important; }
 .growing #banner { top: calc(var(--st) + 2px); padding: 0.4em 6em; }
+.basing .brought, .growing .brought, .basing .plate, .growing .plate, .basing #waypoint { display: none; }

@@ -73,7 +73,7 @@ export const WORK = [
   { to: 1, x: 12.8, z: -1.4, look: [12, -1.4], hands: "wipe" },
   { to: 1, x: 15.3, z: -3.5, look: [16.2, -4], hands: "kick" },
   { lvl: 2, x: 12.25, z: -1.6, look: [11.4, -1.6], hands: "turn" },
-  { lvl: 2, x: 16.8, z: -2.45, look: [17.6, -2.45], hands: "weld" },
+  { lvl: 2, x: 16.8, z: -1.15, look: [17.6, -1.15], hands: "weld" },
   { lvl: 2, x: 12.6, z: 1.9, look: [11.8, 1.9], hands: "wipe" },
   { lvl: 2, x: 13.4, z: -4.75, look: [13.4, -5.6], hands: "listen" },
   { lvl: 3, x: 16.6, z: 3, look: [17.4, 3.2], hands: "listen" },
