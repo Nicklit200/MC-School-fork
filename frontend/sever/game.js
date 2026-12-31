@@ -3148,7 +3148,7 @@ function update(dt) {
   drain += dt;
   if (drain > 4) { drain = 0; if (!s.food || !s.water) { s.hp -= 2; float(s, "−2", "hurt"); if (s.hp <= 0) return die(s.water ? "голод" : "жажда"); } }
   const fire = world.objects.find((o) => o.t === "fire"), warm = fire && dist(fire) < 2.6;
-  regen += dt * (combat > 0 ? 0 : warm ? 3 : s.food > 40 && s.water > 40 ? 0.45 : 0) * (buffed(s, "mend") ? 3 : 1);
+  regen += dt * (combat > 0 ? 0 : warm ? 3 : s.food > 40 && s.water > 40 ? 0.45 : 0) * (buffed(s, "mend") ? 3 : 1) * (!s.zone && s.estate?.house > 2 ? 2 : 1);
   if (regen > 1) { regen = 0; if (s.hp < maxHp(s)) s.hp = Math.min(maxHp(s), s.hp + 1); }
   if (!s.count.house && !s.zone && world.inHouse(s.x, s.z)) event("house");
   if (!s.zone && Math.floor(clock / 5) !== Math.floor((clock - dt) / 5)) world.sprout();

@@ -270,7 +270,7 @@ export function createLife(g) {
     }
     const [, a, b] = ROUND[at.id] || [0, 4, 7];
     p.pal = p.carry = null;
-    Object.assign(p, { at, way: [...way, at], speed, left: at.long || between(a, b) * (at.id === "work" ? (busy(p.k) ? 5 : KEEN[p.k] || 1) : 1), late: 5 + ((way.length + 1) * 2 + all.length * 0.6) / speed, stuck: 0, t: 0, n: 0 });
+    Object.assign(p, { at, way: [...way, at], speed, left: at.long || between(a, b) * (at.id === "work" ? (busy(p.k) ? 5 : KEEN[p.k] || 1) : 1), late: 5 + (way.length * 2 + [...way, at].reduce((sum, q, i, l) => sum + far(q, l[i - 1] || o), 0) * 1.3) / speed, stuck: 0, t: 0, n: 0 });
     // Whoever gets a visit does not run away meanwhile.
     if (at.pal) at.pal.left = Math.max(at.pal.left, p.late + 6);
   }

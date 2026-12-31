@@ -6,7 +6,7 @@ import { ITEMS } from "./data.js";
 import { enough } from "./inventory.js";
 import { wider } from "./stock.js";
 import { glyph } from "./icons.js";
-import { CROPS, FLOCK, NEST, RIPE, WHEN, beds, choose, collect, hers, label, made, reap, ripe, seeds, seen, starving, tread, until, yieldOf } from "./field.js";
+import { glass, CROPS, FLOCK, NEST, RIPE, WHEN, beds, choose, collect, hers, label, made, reap, ripe, seeds, seen, starving, tread, until, yieldOf } from "./field.js";
 import { HOUSE, NESTS, RUN, TROUGH, hen, sway } from "./beds.js";
 import { Kit, ball } from "./models.js";
 import { mow } from "./mine.js";
@@ -72,7 +72,7 @@ export function createPlots(g) {
   const FOR = { potato: "Для котла и яичницы", cabbage: "Для котла, хрустит", corn: "Курам, в кашу и на бензин", gourd: "Для рагу и супа" };
   function view({ art, btn }) {
     if (!at || !s.built.includes(at)) at = beds(s)[0] || null;
-    const b = at, all = beds(s), her = hers(s), v = speed();
+    const b = at, all = beds(s), her = hers(s), v = speed() * glass(s);
     if (!b) return '<section class="plan narrow"><h1>Грядка</h1><p>Грядки за кухней: их разбивают в окне «База».</p></section>';
     const state = !b.crop ? (b.flat ? "Затоптали. Посеять заново" : "Пустая. Что посеять?") : ripe(b) ? ITEMS[b.crop].name + ": созрело" : ITEMS[b.crop].name + ": ещё " + WHEN(until(b, v));
     const tab = (q, i) => '<button data-op="plot:bed:' + i + '" class="' + (q === b ? "on" : "") + (ripe(q) ? " ripe" : "") + '" aria-label="Грядка ' + (i + 1) + '">' + (q.crop ? art(q.crop) : glyph("sprout")) + '<i class="line"><i style="width:' + (q.crop ? Math.min(100, q.grown * 100) : 0) + '%"></i></i></button>';

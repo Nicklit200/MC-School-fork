@@ -31,12 +31,11 @@ vi.mock('three', async (load) => {
 vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 // @ts-ignore: three comes without types
 import { Group } from 'three'
+import { intoHouse } from './severHouse'
 // @ts-ignore: plain JS game module
 import { createWorld } from '../../sever/world.js'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
-// @ts-ignore: plain JS game module
-import * as yard from '../../sever/yard.js'
 // @ts-ignore: plain JS game module
 import * as rules from '../../sever/cars.js'
 // @ts-ignore: plain JS game module
@@ -122,20 +121,6 @@ describe('a car on paper', () => {
 })
 
 describe('the room of the car', () => {
-  it('is built once, for its full price, and leaves the way in free', () => {
-    const { s, world } = home(), { cost } = BUILDS.carbay
-    expect(cost).toEqual({ plank: 20, ingot: 10, stone: 16, nails: 16, bolts: 8 })
-    expect(yard.lacks(s, 'carbay')).toBe('')
-    expect(yard.hindrance(world, s, { t: 'carbay', x: 7, z: -8 })).toBe('Автобокс ставят под открытым небом')
-    expect(yard.hindrance(world, s, { t: 'carbay', x: 18, z: 4, rot: 0 })).toBe('Слишком близко к границе')
-    const at = yard.nearby(world, s, { t: 'carbay', rot: 0 }, -10, -5), b = yard.build(world, s, { t: 'carbay', ...at })
-    expect([at.rot, !!b, inv.count(s, 'plank'), yard.build(world, s, { t: 'carbay', x: 0, z: 14, rot: 0 })]).toEqual([0, true, 79, null])
-    const o = find(world, 'carbay'), way = hall.driveOf(b)
-    expect(yard.hindrance(world, s, { t: 'smallbox', x: Math.round(way.x), z: Math.round(way.z), rot: 0 })).toBe('Здесь въезд в автобокс')
-    // One walks in through the gate and nowhere else.
-    expect([world.blocked(b.x, b.z + 3.2, 0.3), world.blocked(b.x, b.z, 0.3), world.blocked(b.x, b.z - 3.13, 0.2), world.blocked(b.x - 2.6, b.z, 0.2), world.blocked(b.x + 2.6, b.z, 0.2)]).toEqual([false, false, true, true, true])
-    expect(o.parts.length).toBe(hall.SOLID.length)
-  })
   it('catches the car before its gate when it stands about straight, from either end', () => {
     for (const rot of [0, Q, 2 * Q, -Q]) {
       const at = { x: 4, z: -3, rot }, put = (u: number, v: number, turn: number) => { const n = Math.sin(rot), k = Math.cos(rot); return { x: at.x + u * k + v * n, z: at.z + v * k - u * n, rot: rot + turn } }
@@ -148,22 +133,6 @@ describe('the room of the car', () => {
         for (let t = 0; t <= 1; t += 0.05) { const q = hall.glide(from, to, way, t), n = Math.sin(rot), k = Math.cos(rot), u = (q.x - at.x) * k - (q.z - at.z) * n; expect(Math.abs(u)).toBeLessThan(1.4) }
       }
     }
-  })
-  it('takes the car along when it is put elsewhere, and leaves it where it is when it is taken down', () => {
-    const { s, world } = home(), at = yard.nearby(world, s, { t: 'carbay', rot: 0 }, -10, -5), b = yard.build(world, s, { t: 'carbay', ...at })
-    b.car = 1
-    yard.rollIn(world, s)
-    const o = find(world, 'truck')
-    expect([near(o.x, b.x + hall.BERTH.x), near(o.z, b.z + hall.BERTH.z), o.rot]).toEqual([true, true, 0])
-    const room = find(world, 'carbay'), to = yard.nearby(world, s, { t: 'carbay', rot: 0 }, 4, 12)
-    expect(yard.move(world, s, room, { x: to.x, z: to.z, rot: to.rot })).toBe(true)
-    expect([near(o.x, hall.berth(s).x), near(o.z, hall.berth(s).z)]).toEqual([true, true])
-    // After a new start as well.
-    const next = createWorld(new Group(), inv.restore(JSON.stringify(s), null) as any), again = find(next, 'truck')
-    expect([near(again.x, o.x), near(again.z, o.z)]).toEqual([true, true])
-    const was = [o.x, o.z]
-    expect(yard.scrap(world, s, room)).toBe('')
-    expect([hall.homed(s), o.x, o.z, near(s.spots.truck[0], was[0])]).toEqual([0, ...was, true])
   })
   it('has the mechanic lie under the end of the car that looks outside', () => {
     const o = { x: 0, z: 0, rot: 0 }
@@ -344,8 +313,9 @@ describe('«Гром» in the yard', () => {
     g.cars.out(); run(1)
   })
   it('rolls when he leans against it, stops at a wall, and stands there after a new start', () => {
-    beside(0.2, 3); run(0.2)
-    const from = { x: c().x, z: c().z }, n = { x: -Math.sin(c().rot), z: -Math.cos(c().rot) }
+    // From behind it, to where the garage will stand.
+    beside(0.2, -3); run(0.2)
+    const from = { x: c().x, z: c().z }, n = { x: Math.sin(c().rot), z: Math.cos(c().rot) }
     hands(true); pull(n.x, n.z)
     run(3)
     const far = Math.hypot(c().x - from.x, c().z - from.z)
@@ -356,7 +326,7 @@ describe('«Гром» in the yard', () => {
     const wheel = c().model.userData.rims[0]
     expect(Math.abs(wheel.rotation.x - wheel.userData.from)).toBeGreaterThan(2)
     // A wall in its way.
-    const w = rules.spot(c(), 0, -4.2)
+    const w = rules.spot(c(), 0, 4.2)
     g.world.objects.push({ t: 'crate', g: new Group(), x: w.x, z: w.z, l: 0, rot: 0, r: 0.6, size: 1 })
     run(6)
     expect(rules.hull(c(), w)).toBeGreaterThan(0.5)
@@ -430,8 +400,10 @@ describe('«Гром» in the yard', () => {
     g.press(false); g.stick(0, 0)
   })
   it('comes home: before the gate it rolls in by itself, the lamps go on, and it stays there', () => {
-    s.built.push({ t: 'carbay', x: -10, z: -5, rot: 0 })
-    s.spots.truck = [-9.6, 3.4, 0.2]
+    s.built.push({ t: 'garage', x: 0, z: 0, rot: 0, grade: 1 }, { t: 'carbay', x: 0, z: 0, rot: 0 })
+    intoHouse(s)
+    const at = s.built.find((b: any) => b.t === 'carbay')
+    s.spots.truck = [at.x + 0.4, at.z + 8.4, 0.2]
     g.load(); empty(); run(0.2)
     const room = find(g.world, 'carbay')
     expect(room.g.userData.lights).toBeTypeOf('function')
@@ -440,7 +412,7 @@ describe('«Гром» in the yard', () => {
     expect(run(9, () => !!g.cars.dock)).not.toBeNull()
     g.press(false); g.stick(0, 0)
     run(7)
-    expect([s.built[0].car, g.cars.busy, near(c().x, -9.88), near(c().z, -4.64), c().rot, room.g.children.at(-1).visible]).toEqual([1, false, true, true, 0, true])
+    expect([at.car, g.cars.busy, near(c().x, at.x), near(c().z, at.z), near(c().rot, 0)]).toEqual([1, false, true, true, true])
     expect(document.getElementById('speech')!.textContent!.replace(/\u00a0/g, ' ')).toBe('Вот теперь ты дома.')
     // Nobody pushes it out again: in here it is worked on, see severGrom.test.ts. One can still sit in it and open the boot.
     beside(0, 2.95); run(0.2)

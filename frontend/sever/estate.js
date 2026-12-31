@@ -59,8 +59,8 @@ export const PARTS = {
   ] },
   fence: { name: "Забор", levels: [
     { name: "Частокол", say: "Брёвна, заострённые сверху, и ворота", cost: { log: 24, plank: 4, nails: 8 }, gives: [["wall", "Орда останется снаружи"], ["gun", "Стрелять можно через щели"]], marks: ["build:fort", "build:fort", "build:fort", "build:wall", "build:loop", "build:gate"], goal: ["build:wall", "build:loop", "build:fort", "build:gate"] },
-    { name: "Кирпич и сталь", say: "Кирпичные столбы, стальные прутья", cost: { stone: 36, ingot: 10, bolts: 8 }, gives: [["wall", "Втрое крепче"]], marks: ["up", "up", "up"], goal: ["fort"] },
-    { name: "Стена", say: "Каменная стена, фонари и башня", cost: { stone: 40, plate: 10, steel: 6, bolts: 10, copperbar: 4 }, gives: [["wall", "Выдержит любую Орду"], ["gun", "Башня для стрелка"]], marks: ["up", "up", "up", "build:steelfence"], goal: ["build:steelfence"] },
+    { name: "Кирпич и сталь", say: "Кирпичные столбы, стальные прутья", cost: { stone: 36, ingot: 10, bolts: 8 }, gives: [["wall", "Вдвое крепче"]], marks: ["up", "up", "up"], goal: ["fort"] },
+    { name: "Стена", say: "Каменная стена, фонари и башня", cost: { stone: 40, plate: 10, steel: 6, bolts: 10, copperbar: 4 }, gives: [["wall", "Впятеро крепче брёвен"], ["gun", "Башня для стрелка"]], marks: ["up", "up", "up", "build:steelfence"], goal: ["build:steelfence"] },
   ] },
   mast: { name: "Мачта", levels: [
     { name: "Сирена", say: "Рупор на крыше", at: "bench", cost: { ingot: 2, copperbar: 1, tape: 1 }, gives: [["horn", "Созывает Орду, когда вы готовы"]], marks: ["build:siren"], goal: ["build:siren"] },
@@ -303,6 +303,12 @@ export function settleIn(s) {
   // The house itself: strong, mended, or as he found it. Whoever has fought here has a roof over his head.
   e.house = s.home?.grade ? 2 : s.mended?.length || forts.length || (s.count?.["build:fort"] || 0) ? 1 : 0;
   s.estate = e;
+  // The story waits for nothing that stands already: what the levels would have told it is told.
+  const told = {};
+  for (const id of IDS) for (const l of PARTS[id].levels.slice(0, e[id])) for (const k of l.marks || []) told[k] = (told[k] || 0) + 1;
+  s.count ||= {};
+  if (s.mended?.length) note(s, "up", s.mended.length);
+  for (const [k, n] of Object.entries(told)) s.count[k] = Math.max(s.count[k] || 0, n);
   s.mended = [];
   s.spots = {};
   const gone = ["floor", "wall", "loop", "gate", "steelfence"], keep = [...s.built];
