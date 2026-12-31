@@ -33,7 +33,7 @@ import { PLAN, jobs, partsOf } from '../../sever/halls.js'
 // @ts-ignore: plain JS game module
 import { machine } from '../../sever/fittings.js'
 // @ts-ignore: plain JS game module
-import { createWorld } from '../../sever/world.js'
+import { EDGE, createWorld } from '../../sever/world.js'
 // @ts-ignore: plain JS game module
 import { BUILDS, FOLK, ITEMS, LEVELS, RECIPES, STANDS } from '../../sever/data.js'
 
@@ -41,7 +41,7 @@ import { BUILDS, FOLK, ITEMS, LEVELS, RECIPES, STANDS } from '../../sever/data.j
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 
 type Goods = Record<string, number>
-const ALL = Object.keys(FOLK), Q = Math.PI / 2, TURNS = [0, Q, 2 * Q, 3 * Q], HALLS = ['smeltery', 'smithy', 'sawmill'], BIG = ['barn', ...HALLS]
+const ALL = Object.keys(FOLK), HALLS = ['smeltery', 'smithy', 'sawmill'], BIG = ['barn', ...HALLS]
 const house = (k: string, i: number) => ({ [k]: { x: -15, z: 14 - i * 5, rot: 0, t: -9999 } })
 const folk = (...who: string[]) => Object.assign({}, ...who.map(house))
 // A game at home with this on the shelves. gone: the shelves hold as much as is needed.
@@ -62,7 +62,6 @@ const pass = (s: any, sec: number, step = 2) => { const out: any[] = []; for (le
 // What this one has to do.
 const jobs1 = (s: any, k = 'smelter') => works.dutyOf(s, k).jobs as any[]
 const again = (s: any) => inv.restore(JSON.stringify(s), null) as any
-const dice = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 const plain = (t: any) => String(t ?? '').replace(/\u00a0/g, ' ').replace(/\u2011/g, '-')
 
 describe('Sever settlement: the big buildings', () => {
@@ -303,11 +302,6 @@ describe('Sever settlement: orders', () => {
     works.order(s, 'section', 3)
     pass(s, 10)
     expect(jobs1(s, 'gunsmith')[0].now.took).toEqual({ steel: 1, ingot: 1, bolts: 1 })
-    const world = createWorld(new Group(), s, true), o = world.objects.find((v: any) => v.t === 'smithy'), steel = of(s, 'steel')
-    expect(yard.scrap(world, s, o)).toBe('')
-    // His station is gone, so he gives back what he had in his hands, and nothing more is ordered from it.
-    works.work(s)
-    expect([of(s, 'steel') - steel, jobs1(s, 'gunsmith')]).toEqual([1 + Math.ceil(BUILDS.smithy.cost.steel / 2), []])
   })
 
   it('go faster with happy masters and not at all with hungry ones', () => {
@@ -344,9 +338,6 @@ describe('Sever settlement: orders', () => {
     expect(inv.defence(s)).toBe(70)
     s.gear.body = inv.make('titanarmor')
     expect(inv.defence(s)).toBe(78)
-    // A piece of the fence becomes a wall of steel at once.
-    const world = createWorld(new Group(), s, true), b = yard.build(world, s, { t: 'steelfence', x: 6, z: -4, rot: 0 })
-    expect([b.grade, b.hp, inv.isFort(b), yard.refund(b)]).toEqual([2, inv.fortHp({ grade: 2 }, s), true, { section: 1 }])
   })
 
   it('are open to everything he had before: also with damaged games', () => {

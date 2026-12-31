@@ -55,16 +55,14 @@ import { BUILDS, ITEMS, LEVELS, TRUNK } from '../../sever/data.js'
 // The machine of the checks is a slow one: a long game in a test may take its time.
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 
-const Q = Math.PI / 2, TURNS = [0, Q, 2 * Q, 3 * Q]
+const Q = Math.PI / 2
 const rich = (s: any) => { s.count['open:chest'] = 1; s.chest = Object.keys(ITEMS).map((k) => ({ k, n: 99 })); return s }
 const home = (more: object = {}) => { const s = intoHouse(rich(Object.assign(inv.fresh(), more))) as any; return { s, world: createWorld(new Group(), s, true) } }
-const again = (s: any) => { const now = inv.restore(JSON.stringify(s), null) as any; return { s: now, world: createWorld(new Group(), now) } }
 const find = (world: any, t: string) => world.objects.find((o: any) => o.t === t)
 const bike = (more: object = {}) => ({ t: 'bike', x: -9, z: 9, rot: 0, store: Array(15).fill(null), ...more })
 const MAN = { mechanic: { x: 14, z: 8, t: -9999 } }
 // The same luck in every run.
 const luck = (n: number) => () => ((n = (n * 16807) % 2147483647) / 2147483647)
-const round = (...v: number[]) => v.map((q) => +q.toFixed(3) + 0)
 
 describe('Sever garage', () => {
   it('makes the big box for the bicycle: twenty places, once, and nothing of what lies in it gets lost', () => {

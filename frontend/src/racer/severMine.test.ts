@@ -194,7 +194,6 @@ describe('Sever mine: a help, no replacement', () => {
 
 describe('Sever mine: the picture', () => {
   const world = (s: any) => createWorld(new T.Group(), s, true), of = (w: any) => w.objects.find((o: any) => o.t === 'mine')
-  const rich = (s: any) => { s.chest = Object.keys(BUILDS.mine.cost).map((k) => ({ k, n: 20 })); while (s.chest.length < 15) s.chest.push(null); return s }
 
   it('keeps to the room it takes, on all four sides, and everything that moves stays in it', () => {
     const { hw, hd } = footprint('mine'), root = mine(), p = new T.Vector3(), m = root.userData.mine, s = game()
@@ -246,7 +245,6 @@ describe('Sever mine: the picture', () => {
 })
 
 describe('Sever mine: its place', () => {
-  const home = (more: object = {}) => { const s = old({ folk: { smelter: { x: -15, z: 14, t: 0 } }, ...more }); return { s, w: createWorld(new T.Group(), s, true) as any } }
 
 })
 
