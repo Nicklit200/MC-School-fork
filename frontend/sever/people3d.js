@@ -123,7 +123,7 @@ const CUTS = {
   head: [[-0.022, 0.012, 0.16, 0.75, 0.046], [0.05, -0.05, 0.09, 0.75, 0.028]], foot: [[0.002, 0.13, 0.09, 0.95, 0.03]],
 };
 const CRACKS = {
-  trunk: [[0.32, 1.42, 0.2, 1], [-0.62, 1.3, 0.16, -1], [P - 0.35, 1.42, 0.22, -1], [P + 0.75, 1.26, 0.17, 1]], arm0: [[-1.2, 1.4, 0.13, 1], [-1.5, 1.05, 0.1, -1]], arm1: [[1.3, 1.41, 0.13, -1], [1.5, 0.99, 0.1, 1]],
+  trunk: [[0.32, 1.42, 0.2, 1], [-0.62, 1.3, 0.16, -1], [P - 0.35, 1.42, 0.22, -1], [P + 0.75, 1.26, 0.17, 1], [1.35, 1.45, 0.12, -1], [-1.35, 1.45, 0.12, 1]], arm0: [[-1.2, 1.4, 0.13, 1], [-1.5, 1.05, 0.1, -1]], arm1: [[1.3, 1.41, 0.13, -1], [1.5, 0.99, 0.1, 1]],
   leg0: [[-0.15, 0.53, 0.09, 1]], leg1: [[0.2, 0.52, 0.09, -1]], head: [[-0.012, 0.115, 0.17, 1], [0.055, -0.01, 0.11, -1]], foot: [],
 };
 // A wedge that opens towards one end, and a crack, both along a line of the length 1.
@@ -573,19 +573,23 @@ export function take({ v, sheet: size, unit, bones, pieces }, buffer, sheet) {
     // Only what is a thing of its own can be torn, not what is seen without it as well.
     const bag = on.every((v) => v.some((q) => q.startsWith("back:"))), strap = bag && p.id.includes("strap");
     const slots = Object.keys(SLOT).filter((slot) => on.every((v) => v.some((q) => q.startsWith(slot + ":") && !q.endsWith(":none")))), slot = dye ? 0 : SLOT[slots[0]] || 0, hard = /knee|buckle|badge|plate/.test(p.id) ? 3 : 0;
+    // A sleeve is cut like a sleeve up to its end on the shoulder: the whole piece belongs to one part of him.
+    let sleeve = 0;
+    if (slot === 1) weights.forEach((w, i) => (sleeve += /up|low|hand/.test(bones[joints[i]]) ? w : -w));
+    const where = sleeve > 0 ? 2 : slot;
     for (const side of p.sides ? [1, -1] : [1]) {
-      // Whom every point of the cage follows, and the part of him it belongs to.
+      // Whom every point of the cage follows.
       const who = Array.from({ length: p.w * p.h }, (_, i) => {
         const l = [];
         for (let j = 0; j < 3; j++) if (weights[i * 3 + j]) { const b = joints[i * 3 + j]; l.push([bag && !strap && b === 1 ? BONES.load : name[side < 0 && b > 2 ? b + 5 : b], weights[i * 3 + j]]); }
         l.sort((a, b) => b[1] - a[1]);
-        return [follow(l), slot === 1 && /up|low|hand/.test(JOINTS[l[0]?.[0] ?? 0][0]) ? 2 : slot];
+        return follow(l);
       });
       [a, b].forEach(({ pos: v, nor: d }, k) => { const p1 = pos[k], n1 = nor[k]; for (let i = 0, c = at; i < v.length; i += 3, c++) { p1[c * 3] = side * v[i]; p1[c * 3 + 1] = v[i + 1]; p1[c * 3 + 2] = v[i + 2]; n1[c * 4] = side * d[i]; n1[c * 4 + 1] = d[i + 1]; n1[c * 4 + 2] = d[i + 2]; } });
       a.points.forEach((point, i) => {
-        const c = at + i, [bound, where] = who[point];
+        const c = at + i;
         uv[c * 2] = a.uv[i * 2]; uv[c * 2 + 1] = a.uv[i * 2 + 1];
-        bound.forEach(([b, w], j) => { own[c * 4 + j] = b; share[c * 4 + j] = w; });
+        who[point].forEach(([b, w], j) => { own[c * 4 + j] = b; share[c * 4 + j] = w; });
         mark[c * 2] = dye || hard; mark[c * 2 + 1] = where;
       });
       for (let i = 0; i < a.tris.length; i += 3) corners.push(at + a.tris[i], at + a.tris[i + (side < 0 ? 2 : 1)], at + a.tris[i + (side < 0 ? 1 : 2)]);

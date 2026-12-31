@@ -424,7 +424,7 @@ describe('Sever torn cloth', () => {
       if (c && part === 6) { expect(n).toBe(0); continue }
       expect(n / (rows * width)).toBeGreaterThan(c ? 0.0005 : 0.004)
       expect(n / (rows * width)).toBeLessThan(0.2)
-      expect(pieces).toBeLessThan(c ? 8 : 7)
+      expect(pieces).toBeLessThan(c ? 14 : 7)
     }
   })
 })
