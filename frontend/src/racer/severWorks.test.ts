@@ -231,6 +231,7 @@ describe('Sever settlement: orders', () => {
 
   it('wait for what is missing, and he does the next one meanwhile', () => {
     const s = game({ iron: 4, log: 4, coal: 2 }, { built: [at('barn'), at('smeltery')] })
+    s.count['craft:titanbar'] = 1
     works.order(s, 'titanbar', 2)
     pass(s, 10)
     let q = works.stateOf(s, 'smeltery')

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { thumbs, type At } from './severThumbs'
 // @ts-ignore: plain JS game module
 import * as T from 'three'
 // @ts-ignore: plain JS game module
@@ -43,7 +44,6 @@ vi.mock('three', async (load) => {
 // The house is drawn with pictures from a file, and nobody loads them here.
 vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 
-type At = [number, number]
 const ALL = Object.entries(PARTS as Record<string, { levels: unknown[] }>).flatMap(([id, p]) => p.levels.map((_, i) => [id, i + 1] as [string, number]))
 const SIZES: At[] = [[734, 373], [844, 390], [667, 375]], FILES = ['handiwork', 'scripts', 'worksite', 'palms', 'handtools', 'deeds', 'chores', 'layers', 'labours', 'handsound']
 const source = (n: string) => readFileSync(resolve(process.cwd(), 'sever/' + n + '.js')).toString()
@@ -76,8 +76,6 @@ describe('Sever hands, what is written down', () => {
 describe('Sever hands in the game', () => {
   let g: any, s: any, W = 734, H = 373
   const now = () => g.handiwork.now
-  const finger = (type: string, [x, y]: At, id = 3) => now()?.el.dispatchEvent(Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true }), { pointerId: id, pointerType: 'touch' }))
-  const at = (p: any): At => (Array.isArray(p) ? p : now().pixels(p)) as At
   const done: number[] = [], told: string[] = []
   const size = ([w, h]: At) => { [W, H] = [w, h]; Object.assign(window, { innerWidth: w, innerHeight: h }) }
   const house = (k: string, id: string, l: number) => { s.estate = { ...START, ...HOUSES[k], [id]: l - 1 }; s.folk = k === 'poor' ? {} : { gunsmith: { x: 5, z: 5, rot: 0 }, carpenter: { x: 5, z: 5, rot: 0 }, mechanic: { x: 5, z: 5, rot: 0 } } }
@@ -94,44 +92,7 @@ describe('Sever hands in the game', () => {
     else if (w.how === 'drag') { free(w.from, what + ' from'); free(w.to, what + ' to') }
     else free(w.at, what)
   }
-  let q: any = {}
-  function good(dt: number) {
-    const w = now().want, put = (type: string, p: At) => { q.p = p; if (type === 'pointerdown') q.down = true; finger(type, p) }, up = () => { finger('pointerup', q.p); q.down = false; q.how = '' }
-    if (q.up) { q.up = false; return up() }
-    if (!w) { if (q.down) up(); return }
-    if (q.how !== w.how && q.down) return up()
-    q.how = w.how
-    if (w.how === 'tap') { if (w.good && !q.down) { put('pointerdown', at(w.at)); q.up = true } }
-    else if (w.how === 'hold') { if (!q.down) put('pointerdown', at(w.at)) }
-    else if (w.how === 'drag') { const a = at(w.from), b = at(w.to); if (!q.down) { if (w.free) { q.a = a; q.u = 0; put('pointerdown', a) } } else { q.u = Math.min(1, q.u + dt / 0.5); put('pointermove', [q.a[0] + (b[0] - q.a[0]) * q.u, q.a[1] + (b[1] - q.a[1]) * q.u + 22 * q.u]) } }
-    else if (w.how === 'pull') { if (!q.down) { if (w.free) { q.a = at(w.at); q.u = 0; put('pointerdown', q.a) } } else { q.u += dt / 0.4; if (q.u > 1.1) up(); else put('pointermove', [q.a[0] + w.dir[0] * w.long * q.u, q.a[1] + w.dir[1] * w.long * q.u]) } }
-    else if (w.how === 'turn') { const c = at(w.at); q.an = (q.an || 0) + dt * 9; put(q.down ? 'pointermove' : 'pointerdown', [c[0] + Math.cos(q.an) * w.r, c[1] + Math.sin(q.an) * w.r]) }
-    else if (w.how === 'swipe') { const p = at(w.next); if (!q.down) put('pointerdown', p); else { const k = Math.min(1, dt * 9); put('pointermove', [q.p[0] + (p[0] - q.p[0]) * k, q.p[1] + (p[1] - q.p[1]) * k]) } }
-  }
-  // A die of its own, so that every run is the same.
-  let seed = 7
-  const die = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 }, off = (n: number) => (die() - 0.5) * 2 * n
-  function clumsy(dt: number) {
-    const w = now().want, put = (type: string, p: At) => { q.p = p; if (type === 'pointerdown') q.down = true; finger(type, p) }, up = (kind = 'pointerup') => { finger(kind, q.p); q.down = false; q.wait = 0.1 + die() * 0.4 }
-    if ((q.wait = (q.wait || 0) - dt) > 0) return
-    // A second finger, a palm on the edge, a tap somewhere: all of that happens.
-    if (die() < 0.02) { finger('pointerdown', [die() * W, H - 30], 9); finger('pointerup', [die() * W, H - 30], 9) }
-    if (!w) { if (q.down) up(); else if (die() < 0.04) { put('pointerdown', [W * 0.2 + die() * W * 0.6, H * 0.4 + die() * H * 0.5]); q.t = 0.1 } return }
-    if (q.how !== w.how && q.down) { q.how = w.how; return up() }
-    q.how = w.how
-    // Now and then somebody rings, and his thumb is gone.
-    if (q.down && die() < 0.006) return up('pointercancel')
-    if (w.how === 'tap') { if (q.down) up(); else { const [x, y] = at(w.at); put('pointerdown', [x + off(26), y + off(26)]); q.wait = 0.05 } }
-    else if (w.how === 'hold') { if (!q.down) { const [x, y] = at(w.at); put('pointerdown', [x + off(22), y + off(22)]); q.t = 0.25 + die() * 0.7 } else if ((q.t -= dt) < 0) up() }
-    else if (w.how === 'drag') {
-      const b = at(w.to)
-      if (!q.down) { const a = at(w.from); q.a = [a[0] + off(24), a[1] + off(24)]; q.u = 0; q.bad = die() < 0.35; put('pointerdown', q.a) }
-      else { q.u = Math.min(1, q.u + dt / 0.7); const c: At = q.bad ? [b[0] + (q.a[0] > W / 2 ? -190 : 190), b[1] + 60] : [b[0] + 16, b[1] + 26]; put('pointermove', [q.a[0] + (c[0] - q.a[0]) * q.u + off(5), q.a[1] + (c[1] - q.a[1]) * q.u + off(5)]); if (q.u >= 1 && (q.bad || die() < 0.1)) up() }
-    }
-    else if (w.how === 'pull') { if (!q.down) { const [x, y] = at(w.at); q.a = [x + off(28), y + off(28)]; q.u = 0; q.far = 0.45 + die() * 0.8; put('pointerdown', q.a) } else { q.u += dt / 0.45; if (q.u > q.far) up(); else put('pointermove', [q.a[0] + w.dir[0] * w.long * q.u + off(9), q.a[1] + w.dir[1] * w.long * q.u + off(9)]) } }
-    else if (w.how === 'turn') { const c = at(w.at); q.an = (q.an || 0) + dt * (die() < 0.12 ? -6 : 7); put(q.down ? 'pointermove' : 'pointerdown', [c[0] + Math.cos(q.an) * w.r * (0.7 + die() * 0.6), c[1] + Math.sin(q.an) * w.r * (0.7 + die() * 0.6)]) }
-    else if (w.how === 'swipe') { const p = at(w.next); if (!q.down) put('pointerdown', [p[0] + off(14), p[1] + off(14)]); else { const k = Math.min(1, dt * 6); put('pointermove', [q.p[0] + (p[0] - q.p[0]) * k + off(4), q.p[1] + (p[1] - q.p[1]) * k + off(4)]); if (die() < 0.015) up() } }
-  }
+  const { at, good, clumsy, fresh } = thumbs(() => now(), () => [W, H])
   // Every drawing that was ever in the picture, and every one that has been thrown away.
   let drawn = new Map<any, string>()
   const gone = new Set<any>(), lent = (m: any) => m.isInstancedMesh || String(m.material?.customProgramCacheKey?.()).startsWith('land')
@@ -141,7 +102,7 @@ describe('Sever hands in the game', () => {
   // Plays until it is over or for so long. Returns how long it took.
   function play(id: string, thumb: (dt: number) => void, most = 120, until?: () => boolean) {
     let t = 0, last = now().share, asked = '', still = 0
-    q = {}
+    fresh()
     const dt = 1 / 30
     for (; t < most && g.handiwork.on; t += dt) {
       const n = now(), how = n.want?.how || ''
@@ -176,7 +137,7 @@ describe('Sever hands in the game', () => {
     done.length = told.length = 0
     drawn = new Map()
     gone.clear()
-    seed = 7
+    fresh(7)
     shouts = []
     for (const k of ['error', 'warn'] as const) vi.spyOn(console, k).mockImplementation((...a) => { shouts.push(a.map(String).join(' ').slice(0, 300)) })
   })

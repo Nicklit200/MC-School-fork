@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { thumbs, type At } from './severThumbs'
 // @ts-ignore: plain JS game module
 import { START } from '../../sever/estate.js'
 
@@ -37,7 +38,6 @@ vi.mock('three', async (load) => {
 // The house is drawn with pictures from a file, and nobody loads them here.
 vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 
-type At = [number, number]
 // @ts-ignore: plain JS game module
 import * as labor from '../../sever/labor.js'
 // @ts-ignore: plain JS game module
@@ -45,13 +45,13 @@ import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
 import * as stock from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
+import * as works from '../../sever/works.js'
+// @ts-ignore: plain JS game module
 import { ITEMS, RECIPES } from '../../sever/data.js'
 const SIZES: At[] = [[734, 373], [844, 390], [667, 375]]
 describe('Sever crafts in the game', () => {
   let g: any, s: any, W = 734, H = 373
   const now = () => g.crafts.now
-  const finger = (type: string, [x, y]: At, id = 3) => now()?.el.dispatchEvent(Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true }), { pointerId: id, pointerType: 'touch' }))
-  const at = (p: any): At => (Array.isArray(p) ? p : now().pixels(p)) as At
   const size = ([w, h]: At) => { [W, H] = [w, h]; Object.assign(window, { innerWidth: w, innerHeight: h }) }
   // What both of them see: places to touch must lie free on the glass, away from the cross.
   const free = (p: any, what: string) => { const [x, y] = at(p); for (const [v, max] of [[x, W], [y, H]]) { expect(v, what + ' at ' + [x, y].map(Math.round)).toBeGreaterThan(18); expect(v, what + ' at ' + [x, y].map(Math.round)).toBeLessThan(max - 14) } expect(x > W - 56 && y < 56, what + ' under the cross').toBe(false) }
@@ -63,44 +63,7 @@ describe('Sever crafts in the game', () => {
     else if (w.how === 'drag') { free(w.from, what + ' from'); free(w.to, what + ' to') }
     else free(w.at, what)
   }
-  let q: any = {}
-  function good(dt: number) {
-    const w = now().want, put = (type: string, p: At) => { q.p = p; if (type === 'pointerdown') q.down = true; finger(type, p) }, up = () => { finger('pointerup', q.p); q.down = false; q.how = '' }
-    if (q.up) { q.up = false; return up() }
-    if (!w) { if (q.down) up(); return }
-    if (q.how !== w.how && q.down) return up()
-    q.how = w.how
-    if (w.how === 'tap') { if (w.good && !q.down) { put('pointerdown', at(w.at)); q.up = true } }
-    else if (w.how === 'hold') { if (!q.down) put('pointerdown', at(w.at)) }
-    else if (w.how === 'drag') { const a = at(w.from), b = at(w.to); if (!q.down) { if (w.free) { q.a = a; q.u = 0; put('pointerdown', a) } } else { q.u = Math.min(1, q.u + dt / 0.5); put('pointermove', [q.a[0] + (b[0] - q.a[0]) * q.u, q.a[1] + (b[1] - q.a[1]) * q.u + 22 * q.u]) } }
-    else if (w.how === 'pull') { if (!q.down) { if (w.free) { q.a = at(w.at); q.u = 0; put('pointerdown', q.a) } } else { q.u += dt / 0.4; if (q.u > 1.1) up(); else put('pointermove', [q.a[0] + w.dir[0] * w.long * q.u, q.a[1] + w.dir[1] * w.long * q.u]) } }
-    else if (w.how === 'turn') { const c = at(w.at); q.an = (q.an || 0) + dt * 9; put(q.down ? 'pointermove' : 'pointerdown', [c[0] + Math.cos(q.an) * w.r, c[1] + Math.sin(q.an) * w.r]) }
-    else if (w.how === 'swipe') { const p = at(w.next); if (!q.down) put('pointerdown', p); else { const k = Math.min(1, dt * 9); put('pointermove', [q.p[0] + (p[0] - q.p[0]) * k, q.p[1] + (p[1] - q.p[1]) * k]) } }
-  }
-  // A die of its own, so that every run is the same.
-  let seed = 7
-  const die = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 }, off = (n: number) => (die() - 0.5) * 2 * n
-  function clumsy(dt: number) {
-    const w = now().want, put = (type: string, p: At) => { q.p = p; if (type === 'pointerdown') q.down = true; finger(type, p) }, up = (kind = 'pointerup') => { finger(kind, q.p); q.down = false; q.wait = 0.1 + die() * 0.4 }
-    if ((q.wait = (q.wait || 0) - dt) > 0) return
-    // A second finger, a palm on the edge, a tap somewhere: all of that happens.
-    if (die() < 0.02) { finger('pointerdown', [die() * W, H - 30], 9); finger('pointerup', [die() * W, H - 30], 9) }
-    if (!w) { if (q.down) up(); else if (die() < 0.04) { put('pointerdown', [W * 0.2 + die() * W * 0.6, H * 0.4 + die() * H * 0.5]); q.t = 0.1 } return }
-    if (q.how !== w.how && q.down) { q.how = w.how; return up() }
-    q.how = w.how
-    // Now and then somebody rings, and his thumb is gone.
-    if (q.down && die() < 0.006) return up('pointercancel')
-    if (w.how === 'tap') { if (q.down) up(); else { const [x, y] = at(w.at); put('pointerdown', [x + off(26), y + off(26)]); q.wait = 0.05 } }
-    else if (w.how === 'hold') { if (!q.down) { const [x, y] = at(w.at); put('pointerdown', [x + off(22), y + off(22)]); q.t = 0.25 + die() * 0.7 } else if ((q.t -= dt) < 0) up() }
-    else if (w.how === 'drag') {
-      const b = at(w.to)
-      if (!q.down) { const a = at(w.from); q.a = [a[0] + off(24), a[1] + off(24)]; q.u = 0; q.bad = die() < 0.35; put('pointerdown', q.a) }
-      else { q.u = Math.min(1, q.u + dt / 0.7); const c: At = q.bad ? [b[0] + (q.a[0] > W / 2 ? -190 : 190), b[1] + 60] : [b[0] + 16, b[1] + 26]; put('pointermove', [q.a[0] + (c[0] - q.a[0]) * q.u + off(5), q.a[1] + (c[1] - q.a[1]) * q.u + off(5)]); if (q.u >= 1 && (q.bad || die() < 0.1)) up() }
-    }
-    else if (w.how === 'pull') { if (!q.down) { const [x, y] = at(w.at); q.a = [x + off(28), y + off(28)]; q.u = 0; q.far = 0.45 + die() * 0.8; put('pointerdown', q.a) } else { q.u += dt / 0.45; if (q.u > q.far) up(); else put('pointermove', [q.a[0] + w.dir[0] * w.long * q.u + off(9), q.a[1] + w.dir[1] * w.long * q.u + off(9)]) } }
-    else if (w.how === 'turn') { const c = at(w.at); q.an = (q.an || 0) + dt * (die() < 0.12 ? -6 : 7); put(q.down ? 'pointermove' : 'pointerdown', [c[0] + Math.cos(q.an) * w.r * (0.7 + die() * 0.6), c[1] + Math.sin(q.an) * w.r * (0.7 + die() * 0.6)]) }
-    else if (w.how === 'swipe') { const p = at(w.next); if (!q.down) put('pointerdown', [p[0] + off(14), p[1] + off(14)]); else { const k = Math.min(1, dt * 6); put('pointermove', [q.p[0] + (p[0] - q.p[0]) * k + off(4), q.p[1] + (p[1] - q.p[1]) * k + off(4)]); if (die() < 0.015) up() } }
-  }
+  const { at, good, clumsy, fresh } = thumbs(() => now(), () => [W, H])
 
   const lay = (things: Record<string, number>) => { for (const [k, n] of Object.entries(things)) for (let r = n; r > 0;) { const m = Math.min(r, ITEMS[k].max || 1); s.chest.push(inv.make(k, m)); r -= m } stock.arrange(s) }
   const goods = () => { const m: Record<string, number> = {}, add = (o: any) => { for (const [k, n] of Object.entries(o || {})) m[k] = (m[k] || 0) + (n as number) }; add(stock.tally([...s.chest, ...s.closet, ...s.bag])); for (const b of [...s.built, s.stove]) add(b?.mine?.took); return m }
@@ -113,7 +76,7 @@ describe('Sever crafts in the game', () => {
   const beside = (t: string) => { const o = g.world.objects.find((v: any) => v.t === t); Object.assign(s, { x: (o.desk || o).x + 1.1, z: (o.desk || o).z, l: 0 }); g.unstick(s); return o }
   function play(thumb: (dt: number) => void, most = 200, until?: () => boolean, what = '') {
     let t = 0, asked = '', still = 0
-    q = {}
+    fresh()
     const dt = 1 / 60
     for (; t < most && g.crafts.on; t += dt) {
       const n = now(), how = n.want?.how || ''
@@ -135,7 +98,7 @@ describe('Sever crafts in the game', () => {
     s.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' }
     Object.assign(s.count, { 'open:chest': 1, 'equip:weapon': 1 })
   }, 60000)
-  beforeEach(() => { size(SIZES[0]); if (g.panel.mode) g.panel.close(true); Object.assign(s, { zone: 0, step: 99, wave: 0, time: 5000, hp: 90, food: 90, water: 90 }); seed = 7; shouts = []; for (const k of ['error', 'warn'] as const) vi.spyOn(console, k).mockImplementation((...a) => { shouts.push(a.map(String).join(' ').slice(0, 400)) }) })
+  beforeEach(() => { size(SIZES[0]); if (g.panel.mode) g.panel.close(true); Object.assign(s, { zone: 0, step: 99, wave: 0, time: 5000, hp: 90, food: 90, water: 90 }); fresh(7); shouts = []; for (const k of ['error', 'warn'] as const) vi.spyOn(console, k).mockImplementation((...a) => { shouts.push(a.map(String).join(' ').slice(0, 400)) }) })
   afterEach(() => { vi.restoreAllMocks(); if (g.crafts.on) { g.crafts.close(); for (let i = 0; i < 30 && g.crafts.on; i++) g.crafts.frame(0.05) } })
 
   const ALL2: [string, string, number][] = [['furnace', 'ingot', 1], ['furnace', 'copperbar', 1], ['furnace', 'steel', 1], ['furnace', 'titanbar', 2], ['furnace', 'tube', 1], ['furnace', 'disc', 2], ['saw', 'plank', 1], ['saw', 'birchplank', 1], ['saw', 'oakplank', 2], ['saw', 'mapleplank', 1]]
@@ -184,6 +147,86 @@ describe('Sever crafts in the game', () => {
       expect(document.querySelector('#hands')).toBe(null)
     }
     expect(shouts).toEqual([])
+  })
+  it('takes titanium over only after he has melted some himself, and says so', () => {
+    home(2, { titan: 9, coal: 9 })
+    for (const k of ['craft:titanbar', 'by:titanbar', 'hint:titan', 'hint:his:smelter']) delete s.count[k]
+    const o = beside('furnace'), man = g.life.list.find((p: any) => p.k === 'smelter')
+    expect(works.refuses(s, 'titanbar')).toBe('Сначала выплавьте сами: 0 из 1')
+    g.panel.open('craft', { tab: 'furnace', recipe: 'titanbar' })
+    expect([document.querySelector('[data-op="order:keep"]'), (document.querySelector('[data-op="order:put"]') as HTMLButtonElement)?.disabled]).toEqual([null, true])
+    ;(document.querySelector('[data-op="make"]') as HTMLButtonElement).click(); go()
+    if (man) Object.assign(man.o, { x: o.x + 2, z: o.z + 1 })
+    play(good)
+    expect([goods().titanbar, works.refuses(s, 'titanbar')]).toEqual([1, ''])
+    let heard = ''
+    for (let i = 0; i < 60 && !heard; i++) { g.update(1 / 30); g.animate(1 / 30); heard = [...document.querySelectorAll('.plate p > span')].map((e) => e.textContent!.replace(/\u00a0/g, ' ')).find((v) => /титан/.test(v)) || '' }
+    expect([!!man, heard, s.count['hint:titan']]).toEqual([true, 'Понял. Дальше титан за мной.', 1])
+  })
+  it('makes him wish for somebody who can do it, once, and not before the third go', () => {
+    home(1, { iron: 40, log: 40 })
+    for (const k of Object.keys(s.count)) if (/^(hint:|go:|by:)/.test(k)) delete s.count[k]
+    const said: (string | undefined)[] = []
+    for (let i = 0; i < 4; i++) { beside('furnace'); labor.start(s, 'furnace', 'ingot', 1); g.crafts.open('furnace'); play(good); said.push(s.count['hint:no:smelter'] ? 'said' : undefined) }
+    expect(said).toEqual([undefined, undefined, 'said', 'said'])
+    expect(s.count['go:smeltery']).toBe(4)
+  })
+  it('stands at the great smeltery and the sawmill of the settlement as well', () => {
+    for (const [t, k, id, things] of [['smeltery', 'steel', 'smeltery', { ingot: 30, coal: 30 }], ['sawmill', 'oakplank', 'carpentry', { oaklog: 30 }]] as const) {
+      home(2, things)
+      s.estate[id] = 3
+      s.built.splice(0, 2, { t, x: -13.5, z: t === 'sawmill' ? 5.9 : -2.2, rot: t === 'sawmill' ? Math.PI : Math.PI / 2 })
+      g.load(); g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
+      labor.start(s, t, k, 3)
+      expect(g.crafts.open(t), t).toBe(true)
+      play(good)
+      expect([t, labor.mineOf(s, t), goods()[k], shouts]).toEqual([t, null, 3, []])
+    }
+  })
+  it('counts what went on meanwhile: the stove boils on, and the day passes', () => {
+    home(1, { iron: 9, log: 9, meat: 9 })
+    beside('furnace')
+    labor.start(s, 'stove', 'broth', 1)
+    labor.start(s, 'furnace', 'ingot', 2)
+    const time = s.time
+    g.crafts.open('furnace')
+    const sec = play(good)
+    expect(Math.abs(s.time - time - sec)).toBeLessThan(0.5)
+    expect([goods().broth, labor.mineOf(s, 'stove'), goods().ingot]).toEqual([1, null, 2])
+  })
+  it('leaves nothing behind: no drawing, no class, no finger', () => {
+    for (const [t, k, things] of [['furnace', 'copperbar', { copper: 20, log: 20 }], ['saw', 'plank', { log: 20 }]] as const) {
+      home(1, things); beside(t)
+      labor.start(s, t, k, 6)
+      g.crafts.open(t)
+      const own = new Set<any>(), gone = new Set<any>()
+      const look = () => now()?.scene.traverse((m: any) => { if (m.geometry && !m.geometry.userData.shared && !own.has(m.geometry)) { own.add(m.geometry); m.geometry.addEventListener('dispose', () => gone.add(m.geometry)) } })
+      look(); play(good, 9, () => { look(); return false }); look()
+      now()?.el.querySelector('.shut').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      for (let i = 0; i < 20 && g.crafts.on; i++) g.crafts.frame(1 / 30)
+      expect([t, g.crafts.on, document.querySelector('#hands'), document.body.classList.contains('handmade')]).toEqual([t, false, null, false])
+      expect(own.size - gone.size, t + ': drawings that are still there').toBeLessThanOrEqual(2)
+    }
+  })
+  it('makes it the old way where the picture cannot be shown', () => {
+    home(1, { iron: 9, log: 9 }); beside('furnace')
+    labor.start(s, 'furnace', 'ingot', 1)
+    const id = s.estate.smeltery
+    const spy = vi.spyOn(document, 'createElement').mockImplementationOnce(() => { throw new Error('no picture') })
+    expect(g.crafts.open('furnace')).toBe(false)
+    spy.mockRestore(); shouts = []
+    expect([labor.fires(s), id]).toEqual([['furnace'], 1])
+    for (let t = 0; t < 6; t += 1 / 20) g.update(1 / 20)
+    expect(goods().ingot).toBe(1)
+  })
+  it('tells an older game once that he does it with his own hands now', () => {
+    const old = JSON.parse(JSON.stringify(inv.fresh())); delete old.crafts
+    expect(inv.restore(JSON.stringify(old), null).news?.crafts).toBe(undefined)
+    old.count = { 'craft:ingot': 3 }
+    const told = inv.restore(JSON.stringify(old), null)
+    expect([told.news?.crafts, told.crafts]).toEqual([true, 1])
+    delete told.news
+    expect(inv.restore(JSON.stringify(told), null).news?.crafts).toBe(undefined)
   })
   it('lets an old fire burn down as it was, and what is put on after it is his own work', () => {
     home(1, { iron: 40, log: 40 })

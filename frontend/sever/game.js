@@ -2149,10 +2149,11 @@ const life = createLife({
 
 // What the people of the settlement eat and how they feel about it, see village.js and settle.js.
 // Orders in the big buildings, see orders.js.
+// Somebody who lives here says it over his head, if the hero can hear him.
+const tells = (k, text) => { const p = life.list.find((v) => v.k === k); if (!text || !p || p.inside || dist(p.o) > 9) return false; bubble.say(p.o, text, 0, true); return true; };
 const orders = createOrders({
   s, views, play, say, get world() { return world; }, float: (at, text) => dist(at) < 14 && float(at, text), open: (id, o) => (id === "field" ? plots.open() : panel.open(id, o)), begin: () => mastered(works.work(s)), hurry: (k) => life.hurry(k), station: (t) => standing(t),
-  // Over his head if the hero can hear him.
-  tell(k, text) { const p = life.list.find((v) => v.k === k); if (!text || !p || p.inside || dist(p.o) > 9) return false; bubble.say(p.o, text, 0, true); return true; },
+  tell: tells,
 });
 const town = createSettle({ works: orders, s, views, changed, puff: (...a) => puffs.add(...a), restyle: (o) => world.restyle(o), people: () => life.list, tell: life.tell, waits: () => life.waits, table: life.table, open: (id, o) => (id === "field" ? plots.open() : panel.open(id, o)) });
 
@@ -2176,15 +2177,26 @@ const handiwork = createHandiwork({ R, scene, s, play, resize, rest, resume() { 
 const crafts = createCrafts({
   R, scene, s, play, resize, rest, resume() { paused = away; hudAt = 0; last = performance.now(); }, mild: () => ratio < 1.3, world: () => world, threat: () => s.wave > 0, fail, say, nowhere,
   made(k, n) { gainXp(taught(k, n)); note(s, "craft:" + k, n); },
-  after({ t, k, n, spent }) {
+  // Whatever goes wrong with the picture: metal melts by itself, and at the saw he stands as before.
+  alone(t) { const q = labor.mineOf(s, t), o = standing(t); if (!q) return; if (labor.isFire(t)) { delete q.own; play("smelt"); changed(); } else if (o) job = { o, t: 0, craft: true, k: q.k, word: labor.doing(t, q.k) }; },
+  after({ t, k, n, spent, goes }) {
     burn(spent);
     mastered(works.work(s));
     const o = standing(t), at = o && (o.desk || o);
     if (o && n) { o.hot = clock + 2.5; float({ x: at.x, z: at.z, high: (HIGH[o.t] || 1.9) + 0.75 }, "+" + n + " " + ITEMS[k].name, "good", k); }
     quests();
     changed();
+    if (n) sigh(t, k, goes);
   },
 });
+// After a few goes of his own he wishes that somebody else did it, and whoever lives here and could do it says so himself. Once each.
+const WISHES = { smelter: ["Сюда бы того, кто умеет плавить.", "Отойди от печи. Скажи, сколько надо."], carpenter: ["Плотника бы сюда.", "Дай-ка пилу. Сколько досок нужно?"] };
+function sigh(t, k, goes) {
+  const who = works.masterOf(t), once = (key, said) => { if (!s.count["hint:" + key] && said()) s.count["hint:" + key] = 1; };
+  if (!WISHES[who]) return;
+  if (!lives(s, who)) return void (goes > 2 && once("no:" + who, () => (speak(WISHES[who][0]), true)));
+  if (k === "titanbar") once("titan", () => tells(who, "Понял. Дальше титан за мной.")); else once("his:" + who, () => tells(who, WISHES[who][1]));
+}
 
 const panel = createPanel({
   get table() { return table; }, rig: (k) => rigs.open(k),
@@ -3635,7 +3647,7 @@ function loop(now) {
 // Said once to somebody who played before something was changed: a card, one line for every thing. What there is to do about
 // it follows by itself: the star glows as long as there are points, and the new trace is the one he is after.
 function news() {
-  const { guns, points: n, store, folk, ride, back, full, fog, allies, horn, car, district, moved, estate, pack, rig: parted } = s.news, list = [];
+  const { guns, points: n, store, folk, ride, back, full, fog, allies, horn, car, district, moved, estate, pack, rig: parted, crafts: hands } = s.news, list = [];
   delete s.news;
   if (back) list.push(["home", full ? TIGHT : BACK]);
   // His yard has become one great house: everything he had built is a part of it.
@@ -3653,6 +3665,7 @@ function news() {
   if (folk) list.push(["friend", "За запертыми дверями есть живые люди. Слушайте, где стучат."]);
   // The same for the one in the combine, unless he is after somebody else already.
   if (horn && !s.count[heard("cab")] && calling(s, "cab")) { list.push(["friend", WORDS.cab.news]); Object.assign(s.count, { [heard("cab")]: 1, called: s.time }); s.track = "cab"; hudAt = 0; }
+  if (hands) list.push(["fire", "Плавить и пилить теперь нужно своими руками."]);
   if (parted) list.push(["bike", parted === "laid" ? rig.LAID : rig.NEWS]);
   // Whom he has been told of sits somewhere else now, see draw() in people.js.
   for (const t of moved || []) list.push(["friend", t]);

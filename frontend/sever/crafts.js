@@ -12,10 +12,11 @@ const SHOP = { furnace: FURNACE, smeltery: FURNACE, saw: SAW, sawmill: SAW };
 // So long the coals stay hot. So often he has done it until nothing is written there any more, and until he does it in his sleep.
 const HOT = 90, READS = 2, DEFT = 4;
 
-// g: what handiwork.js wants, and fail(text), say(text), nowhere(), made(k, n): counts as his work, after({ t, k, n, spent, goes }).
+// g: what handiwork.js wants, and fail(text), say(text), nowhere(), made(k, n): counts as his work, after({ t, k, n, spent, goes }), and
+// alone(t): this device cannot show it, so it is made as it was before there was a game for it.
 export function createCrafts(g) {
   const { s } = g, warm = {}, eyes = createHandiwork({ ...g, flow(dt) { s.time += dt; spent += dt; } });
-  let spent = 0;
+  let spent = 0, broken = false;
   function open(t) {
     const q = labor.mineOf(s, t), shop = SHOP[t];
     if (eyes.on || !shop || !q || !labor.played(t, q.k)) return false;
@@ -35,10 +36,14 @@ export function createCrafts(g) {
       // One go is over.
       went() { s.count[key] = (s.count[key] || 0) + 1; warm[t] = s.time; },
     };
-    return eyes.open(shop.id, Math.min(2, Math.max(1, s.estate?.[shop.id] || 1)), {
+    broken = true;
+    const ok = eyes.open(shop.id, Math.min(2, Math.max(1, s.estate?.[shop.id] || 1)), {
       script: { shift: true, room: { only: [shop.only] }, sun: [96, 12, 96, 12], from: 0.55, deeds: { job: (k2) => shop.deed(k2, job) }, rounds: [{ do: [["job"]] }] },
-      done: () => g.after({ t, k, n, spent, end, goes: s.count[key] || 0 }),
+      done: () => { if (!broken) g.after({ t, k, n, spent, end, goes: s.count[key] || 0 }); },
     });
+    broken = false;
+    if (!ok) g.alone(t);
+    return ok;
   }
   return { open, get on() { return eyes.on; }, get now() { return eyes.now; }, frame: (dt) => eyes.frame(dt), close: () => eyes.close() };
 }

@@ -76,6 +76,8 @@ const game = (things: Goods = {}, more: object = {}) => {
 const of = (s: any, k: string) => inv.sumOf(s.chest, k) + inv.sumOf(s.closet, k) + inv.sumOf(s.bag, k)
 const goods = (s: any) => { const m: Goods = {}; const add = (o: Goods) => { for (const [k, n] of Object.entries(o)) m[k] = (m[k] || 0) + n }; add(stock.tally([...s.chest, ...s.closet, ...s.bag])); for (const b of [...s.built, s.stove]) add(b.mine?.took || {}); for (const o of Object.values(s.orders) as any[]) { for (const q of [...o.jobs, ...(o.extra ? [o.extra] : [])]) add(q.now?.took || {}); for (const q of o.ready || []) add({ [q.k]: q.n }) } return m }
 const again = (s: any) => inv.restore(JSON.stringify(s), null) as any
+// What was put on the fire before metal had a game of its own burns alone, see crafts.js.
+const before = (s: any, t: string) => { delete labor.mineOf(s, t).own }
 const pass = (s: any, sec: number, step = 2) => { const out: any[] = []; for (let t = 0; t < sec; t += step) { s.time += step; out.push(...works.work(s)) } return out }
 const dice = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 const OWN = Object.keys(RECIPES).filter((k) => RECIPES[k].at && !RECIPES[k].order && !isGun(k))
@@ -121,7 +123,7 @@ describe('Sever own work', () => {
     works.work(s)
     expect(labor.fires(s)).toEqual([])
     s.zone = 0
-    expect(s.built.find((b: any) => b.t === 'saw').mine).toEqual({ k: 'plank', n: 4, done: 1, t: expect.closeTo(1.7), took: { log: 1 } })
+    expect(s.built.find((b: any) => b.t === 'saw').mine).toEqual({ k: 'plank', n: 4, done: 1, t: expect.closeTo(1.7), took: { log: 1 }, own: 1 })
     expect(labor.toil(s, 'saw', 1.4).got).toEqual([{ k: 'plank', n: 1, home: true }])
     // The same again is more of it, something else takes its place, and what lay there comes back.
     labor.start(s, 'saw', 'plank', 2)
@@ -133,11 +135,14 @@ describe('Sever own work', () => {
     expect([labor.drop(s, 'saw'), labor.drop(s, 'saw'), goods(s), of(s, 'birchlog')]).toEqual([true, false, had, 3])
   })
 
-  it('burns alone in the furnace and on the stove, but only while he is at home', () => {
+  it('burns alone on the stove, but only while he is at home, and in the furnace only what was put on in an older game', () => {
     const s = game({ iron: 20, log: 20, meat: 9 })
     labor.start(s, 'furnace', 'ingot', 3)
     labor.start(s, 'stove', 'broth', 1)
     labor.start(s, 'saw', 'plank', 3)
+    // Metal waits for his hands like a board.
+    expect([labor.fires(s), labor.waits(s, 'furnace'), labor.label(s, 'furnace')]).toEqual([['stove'], true, 'Продолжить: слиток железа, 0 из 3'])
+    before(s, 'furnace')
     expect([labor.fires(s).sort(), labor.waits(s, 'furnace')]).toEqual([['furnace', 'stove'], false])
     for (const t of labor.fires(s)) labor.toil(s, t, 7)
     s.zone = 2
@@ -153,6 +158,7 @@ describe('Sever own work', () => {
     while (stock.used(s) < stock.room(s)) s.chest[s.chest.indexOf(null)] = { k: 'stone', n: 20 }
     s.bag.fill({ k: 'stone', n: 20 }, 0, 10)
     labor.start(s, 'furnace', 'ingot', 2)
+    before(s, 'furnace')
     const had = goods(s)
     expect(labor.toil(s, 'furnace', 9)).toEqual({ got: [], end: 'full' })
     expect([goods(s), labor.mineOf(s, 'furnace').full, labor.fires(s)]).toEqual([had, s.time, []])
@@ -251,6 +257,9 @@ describe('Sever orders at the ordinary stations', () => {
 
   it('have a master for every station, one man with two benches is one man', () => {
     const s = game({ steel: 40, ingot: 40, sulfur: 20, coal: 20, tape: 9, tube: 4, receiver: 4, spring: 4, birchplank: 9, copperbar: 20, powder: 20, meat: 9, log: 9, corn: 20 }, { folk: folk(...ALL) })
+    // Titanium he melts himself once before anybody does it for him.
+    expect(works.refuses(s, 'titanbar')).toBe('Сначала выплавьте сами: 0 из 1')
+    s.count['craft:titanbar'] = 1
     for (const k of Object.keys(RECIPES).filter((q) => RECIPES[q].at && !RECIPES[q].order)) expect(works.refuses(s, k), k).toBe('')
     expect([works.order(s, 'crowbar'), works.order(s, 'pistol'), works.order(s, 'powder', 2), works.order(s, 'helmet')]).toEqual([true, true, true, false])
     expect(works.jobsOf(s, 'gunbench')).toBe(works.jobsOf(s, 'bench'))
@@ -327,6 +336,9 @@ describe('Sever orders at the ordinary stations', () => {
     works.order(s, 'plank', 12)
     works.work(s)
     labor.start(s, 'furnace', 'ingot', 2)
+    // What he makes himself is not on its way: it waits for him.
+    expect(works.due(s)).toEqual({ plank: { n: 12, sec: 60, who: 'carpenter', t: 'saw' } })
+    before(s, 'furnace')
     expect(works.due(s)).toEqual({ plank: { n: 12, sec: 60, who: 'carpenter', t: 'saw' }, ingot: { n: 2, sec: 0, who: '', t: 'furnace' } })
     // An order that cannot go on is no help.
     works.order(s, 'oakplank', 2)
@@ -377,48 +389,53 @@ describe('Sever work in the game', () => {
     Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, kill: 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'open:chest': 1, 'open:truck': 1, 'call:lodge': 1, 'call:adit': 1, call: 1, called: 1e9, 'once:mine': 1, 'once:food': 1, 'zone:1': 1, 'once:order': 1 })
   })
 
-  it('lets him saw before our eyes: the window closes, he stops when he walks, and one tap on the hand goes on', () => {
-    home([], { log: 9 })
-    const saw = stand('saw')
-    g.use(saw)
+  it('lets him work before our eyes: the window closes, he stops when he walks, and one tap on the hand goes on', () => {
+    home([], { sulfur: 9, coal: 9 })
+    const desk = stand('gunbench')
+    g.use(desk)
+    op('recipe:powder')
     op('times:2')
     op('times:3')
-    expect(text('[data-op="make"]')).toBe('Распилить, 39 с')
+    expect(text('[data-op="make"]')).toMatch(/, 918 с$/)
     op('make')
-    expect([g.panel.mode, g.job.o, g.job.word]).toEqual([null, saw, 'Пилю: сосновая доска'])
-    run(3.4)
-    expect([of(s, 'plank'), of(s, 'log'), text('.toil.own b')]).toEqual([1, 7, '1 из 3'])
+    expect([g.panel.mode, g.job.o, g.job.word]).toEqual([null, desk, 'Смешиваю: порох'])
+    run(6.4)
+    expect([of(s, 'powder'), of(s, 'coal'), text('.toil.own b')]).toEqual([3, 7, '3 из 9'])
     // He walks away: it lies there as it is.
     g.stick(1, 0)
     run(0.5)
     g.stick(0, 0)
     run(1)
-    expect([g.job, of(s, 'plank'), text('.toil.idle b')]).toEqual([null, 1, 'Начато: 1 из 3'])
+    expect([g.job, of(s, 'powder'), text('.toil.idle b')]).toEqual([null, 3, 'Начато: 3 из 9'])
     run(20)
-    expect(of(s, 'plank')).toBe(1)
-    stand('saw')
+    expect(of(s, 'powder')).toBe(3)
+    stand('gunbench')
     run(0.3)
-    expect(text('#tip')).toBe('Продолжить: сосновая доска, 1 из 3')
+    expect(text('#tip')).toBe('Продолжить: порох, 3 из 9')
     g.use()
-    expect([g.panel.mode, g.job.o]).toEqual([null, saw])
+    expect([g.panel.mode, g.job.o]).toEqual([null, desk])
     // While he works the hand opens the window, and there it can be taken back.
     run(1)
     g.use()
-    expect([g.panel.mode, text('.queue.own p'), text('[data-op="order:go"]')]).toMatchObject(['craft', 'НачатоСосновая доска', expect.stringMatching(/^Продолжить1 из 3/)])
+    op('recipe:powder')
+    expect([g.panel.mode, text('.queue.own p'), text('[data-op="order:go"]')]).toMatchObject(['craft', 'НачатоПорох', expect.stringMatching(/^Продолжить3 из 9/)])
     op('order:go')
-    run(6)
-    expect([of(s, 'plank'), of(s, 'log'), g.job, $('.toil')]).toEqual([3, 6, null, null])
-    expect(s.count['craft:plank']).toBeGreaterThanOrEqual(3)
+    run(12)
+    expect([of(s, 'powder'), of(s, 'coal'), g.job, $('.toil')]).toEqual([9, 6, null, null])
+    expect(s.count['craft:powder']).toBeGreaterThanOrEqual(9)
   }, 60000)
 
-  it('lets the furnace burn while he does something else, and only at home', async () => {
+  it('lets the fire of an older game burn while he does something else, and only at home', async () => {
     home([], { iron: 20, log: 20 })
     g.use(stand('furnace'))
     // The window comes with as many bars as his bicycle still needs. Today he wants only two.
     expect(text('.dial b')).toBe('5')
     for (const n of [4, 3, 2]) op('times:' + n)
-    op('make')
-    // He sees it burn, closes the window, and saws meanwhile.
+    g.panel.close()
+    labor.start(s, 'furnace', 'ingot', 2)
+    before(s, 'furnace')
+    g.panel.open('craft', { tab: 'furnace', recipe: 'ingot' })
+    // He sees it burn, closes the window, and does something else meanwhile.
     run(2)
     expect(text('.queue.own .job')).toMatch(/^0 \/ 2[89] с/)
     g.panel.close()
@@ -506,6 +523,9 @@ describe('Sever work in the game', () => {
     Object.assign(s, { step: STEPS.findIndex((v: any) => v.tasks.some((t: any) => t.key === 'craft:ingot')), base: {} })
     expect([g.goal().at?.t, g.goal().k, g.goal().n, g.goal().tip, g.goal().zone]).toEqual(['furnace', 'ingot', 3, undefined, undefined])
     labor.start(s, 'furnace', 'ingot', 3)
+    // What he has begun with his hands he goes on with, and nobody sends him for ore that lies in his crucible already.
+    expect([g.goal().at.t, g.goal().k]).toEqual(['furnace', 'ingot'])
+    before(s, 'furnace')
     expect([g.goal().at.t, g.goal().k, g.goal().n]).toEqual(['saw', 'plank', 6])
     s.count['craft:plank'] = 6
     expect(g.goal()).toEqual({ tip: 'В печи: слиток железа, ещё 15\u00a0с' })

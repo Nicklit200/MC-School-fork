@@ -28,6 +28,7 @@ vi.mock('three', async (load) => {
 })
 // The house is drawn with pictures from a file, and nobody loads them here.
 vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
+import { thumbs } from './severThumbs'
 // @ts-ignore: plain JS game module
 import { aimOf, next as nextOf } from '../../sever/estate.js'
 // @ts-ignore: plain JS game module
@@ -166,6 +167,17 @@ describe('Sever first hour', () => {
         op('make')
         log.push(o.t + ': ' + aim.k + ' x' + (aim.n || 1))
         if (g.panel.mode) g.panel.close(true)
+      }
+      // Metal and boards he makes through his own eyes: his thumb is busy there, nobody stands about.
+      for (let j = 0; j < 60 && !g.crafts.on && g.way; j++) tick('walk')
+      if (g.crafts.on) {
+        const thumb = thumbs(() => g.crafts.now, () => [innerWidth, innerHeight])
+        let t = 0
+        for (; t < 240 && g.crafts.on; t += 1 / 60) { wall += 1000 / 60; thumb.good(1 / 60); g.crafts.frame(1 / 60) }
+        still('window', t, '')
+        expect(g.crafts.on, aim.k).toBe(false)
+        log.push('by his own hands ' + aim.k + ' ' + Math.round(t) + ' s')
+        continue
       }
       for (let j = 0; j < 4000 && g.job?.craft; j++) tick('bench', aim.k)
     }

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { thumbs } from './severThumbs'
 // @ts-ignore: plain JS game module
 import { levelOf as partOf, next, settleIn } from '../../sever/estate.js'
 // @ts-ignore: plain JS game module
@@ -234,12 +235,15 @@ describe('Sever settlement of five in the game', () => {
     g.use(o)
     expect([g.panel.mode, text('.recipes h2'), text('.queue p')]).toEqual(['craft', 'Плавильня', 'ТимурСвободен'])
     op('recipe:steel')
-    // The old way: over the fire, for the full price, and he sees it burn.
-    const had = [of('steel'), of('ingot'), of('coal')]
+    // With his own hands, for the full price: he stands at the fire himself.
+    const had = [of('steel'), of('ingot'), of('coal')], thumb = thumbs(() => g.crafts.now, () => [innerWidth, innerHeight])
     op('make')
-    expect([of('steel'), of('ingot'), of('coal'), text('.queue.own p')]).toEqual([had[0], had[1] - 2, had[2] - 2, 'На огнеСлиток стали'])
-    for (let t = 0; t < 12.5; t += 0.05) g.panel.tick(0.05)
-    expect([of('steel'), $('.queue.own')]).toEqual([had[0] + 1, null])
+    for (let i = 0; i < 200 && !g.crafts.on; i++) g.update(0.05)
+    expect([g.panel.mode, g.crafts.on, of('steel'), of('ingot'), of('coal')]).toEqual([null, true, had[0], had[1] - 2, had[2] - 2])
+    for (let t = 0; t < 90 && g.crafts.on; t += 1 / 60) { thumb.good(1 / 60); g.crafts.frame(1 / 60) }
+    expect([g.crafts.on, of('steel')]).toEqual([false, had[0] + 1])
+    g.panel.open('craft', { tab: 'smeltery', recipe: 'steel' })
+    expect($('.queue.own')).toBe(null)
     // The new one: ten of them, and a fifth of it stays on the shelves.
     op('times:10')
     expect([...document.querySelectorAll('.mats.duo > div:not(.head)')].map((e) => [...e.querySelectorAll('b')].map((b) => b.textContent))).toEqual([[String(had[1] - 2), '20', '16'], [String(had[2] - 2), '20', '16']])
@@ -303,6 +307,7 @@ describe('Sever settlement of five in the game', () => {
     // Somebody has nothing to do: that is all the plate says.
     expect([$('#settle u').className, $('#settle').getAttribute('aria-label')]).toEqual(['free', expect.stringContaining('Мастер свободен')])
     works.order(s, 'steel', 10)
+    s.count['craft:titanbar'] = 1
     works.order(s, 'titanbar', 1)
     works.order(s, 'beam', 2)
     run(2.4)
