@@ -661,12 +661,12 @@ function arrive(i, spot = null) {
   shift(s);
   // Back home the outing is over, and what he brought lies on the shelves.
   if (!i) s.risen = false;
+  // A storehouse that has got ready meanwhile has its places before he puts anything away. Every other part waits for his eyes.
+  if (!i && s.site?.id === "store" && site.work(s)) s.ready = site.finish(s);
   const got = i || !s.count["open:chest"] ? null : { ...unload(s), from: homeMade() };
   if (tow && got) got.from.unshift({ who: FOLK.mechanic.name, things: [], more: "притащил «Гром» на тросе, нужна сталь", lack: [] });
   if (got?.lack.length && s.news) s.news.full = true;
-  // What was being built while he was out there stands when he comes home.
-  if (!i && s.site && site.work(s)) s.ready = site.finish(s);
-  if (!i && s.ready && got) got.from.unshift({ who: site.titleOf(s.ready), things: [], more: "построено", lack: [] });
+  if (!i && s.ready && got) got.from.unshift({ who: "Построено", things: [], more: site.titleOf(s.ready).toLowerCase(), lack: [], first: true });
   setOut(s, i, Math.random, needs(s, i)?.event);
   regrow(s, i);
   // What he has bought for the garden stands there when he looks.
@@ -1899,7 +1899,8 @@ function raisePart(id) {
 }
 // It is ready. Out there he does not see it: it is told when he comes home. At home he looks at it as soon as he has a moment.
 function stands() {
-  if (s.zone) { s.ready = site.finish(s); return save(); }
+  // Out there it only gets ready. That it stands he sees at home, before his eyes.
+  if (s.zone) return;
   if (s.wave || combat > 0 || hunted(10) || job || mate || taken2() || growth.busy || base.on || moment.on || bubble.busy || workshop.busy || document.querySelector(".brought:not(.gone):not(.kept)")) return;
   const was = world.objects.filter((o) => o.built).map((o) => o.t + ":" + o.built.i), { id, to } = site.finish(s);
   gainXp(30 + to * 15);
@@ -2258,7 +2259,10 @@ window.addEventListener("keydown", (e) => {
 });
 window.addEventListener("keyup", (e) => keys.delete(e.code));
 window.addEventListener("blur", () => { keys.clear(); hitting = using = false; save(); });
-window.addEventListener("pagehide", save);
+// Whoever is in the middle of his own scene when the page goes away keeps what he has done in it.
+const stash = () => { if (handiwork.on && s.site) site.lend(s, handiwork.now?.share || 0); save(); };
+window.addEventListener("pagehide", stash);
+document.addEventListener("visibilitychange", () => { if (document.hidden) stash(); });
 for (const t of ["pointerdown", "pointerup", "touchend"]) window.addEventListener(t, wake);
 // A little slimmer where rooms are full, or corners would catch him.
 const girth = () => (world.place ? 0.25 : 0.27);
@@ -2794,7 +2798,7 @@ function wantPart(id) {
 // Somebody makes it already, or it lies over his own fire, and that burns only while he is at home.
 const coming = (k, { who, t, sec }) => ({ ...(who || !s.zone ? {} : { zone: 0 }), tip: (who ? FOLK[who].name + " делает: " : t === "stove" ? "На плите: " : "В печи: ") + ITEMS[k].name.toLowerCase() + ", ещё " + (who ? works.span(sec) : labor.secs(labor.rest(labor.mineOf(s, t)))) });
 // One part of the house is being built: there he can help, once. After that, and out there, it only takes its time.
-const raising = () => ({ ...(s.zone ? { zone: 0 } : site.mayHelp(s) ? { at: scaffold.work } : {}), tip: site.waits(s) });
+const raising = () => ({ ...(s.zone ? (site.due(s) ? { zone: 0 } : {}) : site.mayHelp(s) ? { at: scaffold.work } : {}), tip: site.waits(s) });
 // So many as the task still asks for are being made.
 const making = (task) => { if (s.site && aimOf(s, task.goal)?.id === s.site.id) return raising(); const [a, k] = (task.key || "").split(":"), q = a === "craft" ? works.due(s)[k] : null; return q && q.n >= task.n - progress(s, task) ? coming(k, q) : null; };
 // The station where something is made, or the big building that has taken its place.

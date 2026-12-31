@@ -80,6 +80,6 @@ export const label = (s) => (due(s) ? "Почти готово" : mayHelp(s) ? "
 export const promise = (s, id) => span(secsOf(id, levelOf(s, id) + 1) / pace(s, id));
 export const begun = (s) => "Стройка на " + span(left(s));
 // Where the story waits for it.
-export const waits = (s) => "Стройка: " + low(s.site) + ", ещё " + span(left(s));
+export const waits = (s) => (due(s) ? "Построено: " + low(s.site) + (s.zone ? ", ждёт вас дома" : "") : "Стройка: " + low(s.site) + ", ещё " + span(left(s)));
 // Told once when he comes home and it has been finished meanwhile.
 export const told = (v) => "Готово: " + low(v);
