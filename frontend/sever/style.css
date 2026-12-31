@@ -347,6 +347,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .creator > * { position: absolute; }
 .sex { top: 0; left: 0; right: 0; display: flex; justify-content: center; gap: calc(var(--u) * 1.3); }
 .sex button { width: 42px; height: 42px; min-height: 0; flex: none; border-radius: 50%; background: #161c1b; border: 2px solid transparent; display: grid; place-items: center; padding: 0; color: #fff; }
+.creator .sex button { height: 42px; }
 .sex button.on { border-color: #2fd3c4; color: #2fd3c4; }
 .sex svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; }
 .creator .figure { left: 34%; right: 34%; top: 42px; bottom: 44px; touch-action: none; cursor: grab; background: none; overflow: visible; }
@@ -368,11 +369,13 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .step { width: 40px; height: 48px; flex: none; padding: 0; display: grid; place-items: center; }
 .step svg { width: 17px; height: 27px; fill: #14504a; stroke: #22a396; stroke-width: 1.6; }
 .step:active svg { fill: #22a396; }
-.sign { left: 50%; bottom: 0; transform: translateX(-50%); display: flex; align-items: center; gap: 0.5em; z-index: 1; }
+.sign { left: 0; right: 0; bottom: 0; display: flex; justify-content: center; align-items: center; gap: 0.3em; pointer-events: none; }
+.creator .sign { left: 50%; right: auto; transform: translateX(-50%); gap: 0.5em; z-index: 1; pointer-events: auto; }
 .nick { position: relative; font-size: max(16px, 1.1em); line-height: 1.2; }
 .nick::after { content: attr(data-name) "\200b"; visibility: hidden; display: block; white-space: pre; min-width: 1.5em; padding: 0.4em 0.1em; }
 .nick input { position: absolute; inset: 0; width: 100%; font: inherit; text-align: center; color: #fff; background: none; border: 0; padding: 0; user-select: text; -webkit-user-select: text; }
-.sign svg { width: 20px; height: 20px; flex: none; color: #2fb5a8; }
+.sign svg { width: 20px; height: 20px; color: #2fb5a8; }
+.creator .sign svg { flex: none; }
 .creator .go { right: 1%; bottom: 0; width: calc(var(--u) * 17); height: 42px; padding: 0 1.4em 0 0; text-transform: uppercase; clip-path: polygon(0 0, 88% 0, 100% 50%, 88% 100%, 0 100%); }
 
 .legend { display: flex; flex-wrap: wrap; gap: 0.45em 1.1em; min-height: 0; overflow: hidden auto; }
