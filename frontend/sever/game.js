@@ -34,6 +34,8 @@ import { rollCost, tire, weak } from "./inventory.js";
 import { createPuffs } from "./puffs.js";
 import { createRaising } from "./raising.js";
 import { createViews } from "./manor.js";
+import { createMapView } from "./mapview.js";
+import { soil } from "./models.js";
 import { createBubble, long } from "./bubble.js";
 import { createInvite } from "./invite.js";
 import { said } from "./plans.js";
@@ -56,8 +58,7 @@ import { createCars, spot as beside2 } from "./cars.js";
 import { car, twin } from "./car.js";
 import { follow } from "./parking.js";
 import { createCircuits } from "./circuits.js";
-import { createMapView } from "./mapview.js";
-import { soil } from "./models.js";
+
 
 // The version of the friends keeps its game under names of its own, see kent/saves.js.
 const $ = (id) => document.getElementById(id), KEY = "mindcrafti.sever.v2", OLD = "mindcrafti.sever.v1", BEFORE = "mindcrafti.sever.before";
@@ -179,6 +180,8 @@ function icon(k) {
   if (!own) dispose(holder);
   return (iconCache[k] = c.toDataURL());
 }
+// The map of the district, as long as its window is open.
+let land = null;
 let figure = null;
 function setFigure(host, look) {
   if (figure) dispose(figure.rig.g);
@@ -1845,15 +1848,11 @@ const town = createSettle({ works: orders, s, views, changed, puff: (...a) => pu
 // The beds and the hens, see plots.js.
 const plots = createPlots({ s, play, burst, float, say, speak, fail, changed, event, gainXp, get world() { return world; }, get foes() { return foes; }, restyle: (o) => world.restyle(o), open: (id, o) => panel.open(id, o), close: () => panel.close() });
 
-let land = null;
 const panel = createPanel({
   views, settle: town, plots, orders, garage: (what) => garage(what), get trade() { return circuit.trade; },
   // A big place starts to load as soon as it is picked on the map.
   warm: (i) => prepare(i, sharp()).catch(() => {}),
   s, icon, figure: setFigure, say, changed, consume, begin: () => current(s)?.say && speak(current(s).say), craft, roast, place, travel,
-  // The landscape one sees when leaving, see mapview.js: it is drawn with the renderer of the game, and the shadows of the yard lend
-  // it their place. The window opens and closes it.
-  mapview: (chart) => { land = createMapView({ renderer: R, soil, shadow: () => sun.shadow.map, chart }); if (import.meta.env.DEV) window.land = land; return land; },
   improve,
   // The old house gets better: whoever stands in it sees it at once.
   strengthen() { if (s.zone || s.wave || !raise(s, s.home)) return play("full"); changed(); panel.close(true); raising.start(); }, demolish(b) { const o = world.objects.find((v) => v.built === b), no = scrap(world, s, o); if (no) return fail(no); play("crumble"); burst(b.x, 0.8, b.z, [0xb98a5c, 0x8f6843], 14, 1.2, 0.14); save(); },
@@ -1862,6 +1861,9 @@ const panel = createPanel({
   grown(bay) { const o = world.objects.find((v) => v.t === "garage"); if (o) workshop.grow(o, bay); play("level"); changed(); },
   fitted() { const o = world.objects.find((v) => v.t === "bike"); if (o) { world.restyle(o); burst(o.x, 1, o.z, [0xe6cfae, 0xb8946c], 10, 0.9, 0.06); } play("craft"); gainXp(15); },
   saved: () => storage,
+  // The landscape one sees when leaving, see mapview.js: it is drawn with the renderer of the game, and the shadows of the yard lend
+  // it their place. The window opens and closes it.
+  mapview: (chart) => { land = createMapView({ renderer: R, soil, shadow: () => sun.shadow.map, chart }); if (import.meta.env.DEV) window.land = land; return land; },
   pause() { if (placing) builder.close(); rest(); },
   resume() { paused = away; hudAt = 0; if (!s.look) panel.open("look"); },
   leave: () => { save(); $("overlay").dispatchEvent(new Event("leave")); },
@@ -3088,8 +3090,8 @@ function loop(now) {
   if (document.hidden || innerWidth <= innerHeight) return;
   if (runner) return runner.frame(Math.min(0.1, real));
   if (panel.mode) {
-    if (figure) drawFigure(dt);
     if (panel.mode === "map") land.frame(dt);
+    if (figure) drawFigure(dt);
     return;
   }
   // In the moment of the first heavy blow everything is slow, he himself as well.
