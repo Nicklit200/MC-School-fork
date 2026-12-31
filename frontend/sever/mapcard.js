@@ -50,14 +50,15 @@ export function createChart({ g, s, btn, art, at }) {
   // What is to be found there, in pictures. The rarest thing of all comes first.
   const finds = (i) => '<div class="marks">' + (NEAR.includes(i) && lack(s).length ? '<i class="rare" role="img" aria-label="Части велосипеда, очень редко">' + mark("bike") + "</i>" : "") + ZONES[i].marks.map((k) => '<i role="img" aria-label="' + MARKS[k][0] + '">' + mark(k) + "</i>").join("") + "</div>";
   // How he goes, how far it is and how long it takes, and what waits on the way.
-  function way({ road, stop, free, guide, wait, tow }, place, spot) {
-    const here = place === s.zone && !beside(place, spot), by = seat(s, place), how = (road?.by === "foot" ? glyphOf("") : glyphOf(by)), word = road?.by === "foot" || !by ? "Пешком" : RIDDEN[by];
+  // sit: what he could go on, as soon as he sits on it.
+  function way({ road, stop, free, guide, wait, tow }, place, spot, sit) {
+    const here = place === s.zone && !beside(place, spot), by = CLASS[sit] ? sit : seat(s, place), how = (road?.by === "foot" ? glyphOf("") : glyphOf(by)), word = road?.by === "foot" || !by ? "Пешком" : RIDDEN[by];
     if (wait) return '<p class="trail">' + glyph("lock") + "Сначала вернитесь домой вдвоём</p>";
     if (tow && !here) return '<p class="trail free">' + glyph("check") + tow + " едет за вами и заберёт «Гром». Дорога спокойная</p>";
     if (guide && !here) return '<p class="trail free">' + glyph("check") + guide + " знает тропу в обход тумана</p>";
     if (!road) return free && !here ? '<p class="trail free">' + glyph("check") + "Дорога свободна. Безопасно в обе стороны</p>" : "";
     const rest = left(s, road), n = rest.reduce((a, b) => a + b, 0), been = progressOf(s, road).been, known = been || n < total(road);
-    return (stop === place ? "" : '<p class="note">Дорога туда идёт не прямо. Сначала ' + ZONES[stop].to.toLowerCase() + ".</p>") + '<p class="trail">' + how + "<b>" + road.length + "\u00a0м</b>" + word.toLowerCase().replace("громе", "Громе") + ", около " + Math.round(road.length / feelOf(road, by || undefined).speed) + "\u00a0с. " + (known ? "В тумане " + (n === 1 ? "остался " : "осталось ") + n + " из " + total(road) : "В тумане кто-то бродит") + "</p>" + (known ? fields(road) : "") + reward(road);
+    return (stop === place ? "" : '<p class="note">Дорога туда идёт не прямо. Сначала ' + ZONES[stop].to.toLowerCase() + ".</p>") + '<p class="trail">' + how + "<b>" + road.length + "\u00a0м</b>" + word.toLowerCase().replace("громе", "Громе") + ", около " + Math.round(road.length / feelOf(road, by || undefined).speed) + "\u00a0с. " + (known ? "В тумане " + (n === 1 ? "остался " : "осталось ") + n + " из " + total(road) : "В тумане кто-то бродит") + "</p>" + (known ? fields(road) : "") + (sit ? "" : reward(road));
   }
   const glyphOf = (by) => (CLASS[by] ? glyph(CLASS[by]) : mapGlyph("foot"));
   // Another road has to be free first.
@@ -89,7 +90,7 @@ export function createChart({ g, s, btn, art, at }) {
     const t = trip(place, spot), run = !!t.road, sit = t.wait || t.guide || t.tow ? "" : afoot(place), stay = here(place, spot), word = stay ? "Остаться здесь" : packs(place, spot) ? "Собраться" : place ? "Перейти" : "Домой";
     // The way to the other wood leads through his yard, and somebody still waits on it: first he goes home.
     const past = beside(place, spot) && run && !t.wait, line = sit ? '<p class="trail sit">' + glyphOf(sit) + (cycle.lineOf?.(s, place) || cycle.SIT?.[sit] || "") + "</p>" : "";
-    return head(place, name) + (place ? finds(place) : "") + '<p class="info">' + z.info + ".</p>" + told(spot) + whoIn(place, spot) + partOf(place) + line + way(t, place, spot) +
+    return head(place, name) + (place ? finds(place) : "") + '<p class="info">' + z.info + ".</p>" + told(spot) + whoIn(place, spot) + partOf(place) + line + way(t, place, spot, sit) +
       "<footer>" + (sit ? btn("sit:" + sit, SEEK[sit] || "Понятно", "gold wide") : past ? btn("place:0", "Домой", "gold wide") : btn("go", word, "gold wide", (!!s.wave || !!t.wait) && !stay)) + "</footer></section>";
   }
 

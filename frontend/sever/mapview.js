@@ -270,8 +270,8 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
       if (!this.fresh) return;
       this.fresh = false;
       // It goes only so far that both can be seen, and as long as his own place stays in the picture.
-      const here = chart.point(chart.me), there = chart.point(key || chart.me), px = near(), f = free(), wide = (f.r - f.l) / px / 2 - 7, up = (f.b - f.t) / px / 2 / sin(TILT), pull = (d, a, b) => (d < 0 ? -min(max(0, -d - a), b) : min(max(0, d - b), a)) + d * 0.04;
-      go(centred([here[0] + pull(there[0] - here[0], wide, wide), here[1] + pull(there[1] - here[1], up - 4, up - 8)], px), true);
+      const here = chart.point(chart.me), there = chart.point(key || chart.me), px = near(), f = free(), wide = ((f.r - f.l) / px / 2) * 0.86 - 5, up = (f.b - f.t) / px / 2 / sin(TILT), low = FRONT[spotOfKey(chart.me)] ?? 3, pull = (d, a, b) => hold(d * 0.04 + (d < -a ? d + a : d > b ? d - b : 0), -b, a);
+      go(centred([here[0] + pull(there[0] - here[0], wide, wide), here[1] + pull(there[1] - here[1], up - 4, max(0, up - 6.5 - low))], px), true);
       if (!calm()) { const to = { ...eye }; Object.assign(eye, { px: px * 0.8, z: eye.z + 1.5 }); aim(); go(to); goal.long = 0.55; }
     },
     attach, show, under, overview, look: (x, z, px = eye.px) => go({ x, z, px }, true),
