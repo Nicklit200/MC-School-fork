@@ -3,6 +3,7 @@
 // on the map. The other half he runs into. Rules and words without a screen; what it looks like is drawn by eventprops.js.
 import { SPOTS, spotOf } from "./atlas.js";
 import { chance, learn, title } from "./prints.js";
+import { LIE, lies } from "./wheels.js";
 
 // How far out a place lies: 1 his feet get him there, 2 the bicycle, 3 the motorcycle. Everything here grows with it.
 export const ringOf = (zone) => ({ 1: 1, 2: 1, 9: 2, 10: 2, 11: 3 })[zone] || 1;
@@ -64,6 +65,9 @@ for (const k of Object.values(KINDS)) k.zones = Object.keys(k.often).map(Number)
 export const LUCK = 0.38, PATIENCE = 3;
 export function happens(s, zone, old, dice = Math.random) {
   if (!old?.trips) return null;
+  // The frame of the motorcycle: in the first oak wood he comes into it hangs in a tree, with everything that belongs to it.
+  const last = (old.past || []).at(-1);
+  if (LIE.frame.zone === zone && !s.count?.["zone:" + zone] && last !== "moto" && lies(s, "frame") && !(s.signs || []).some((q) => q.kind === "moto")) return "moto";
   const chance = (old.dry || 0) >= PATIENCE ? 1 : LUCK, fits = (n) => Object.entries(KINDS).filter(([k, v]) => v.often[zone] && !(old.past || []).slice(-n).includes(k) && !(s.signs || []).some((q) => q.kind === k)), two = fits(2), list = two.length ? two : fits(1);
   if (dice() >= chance || !list.length) return null;
   let v = dice() * list.reduce((a, [, k]) => a + k.often[zone], 0);
