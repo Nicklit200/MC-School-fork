@@ -457,7 +457,7 @@ const FIRE = {
       vec2 p = vec2(q.x * 2. - 1., q.y / max(.05, u)); if (p.y > 1.) discard;
       float w = n(vec2(p.x * 2.1 + seed, p.y * 1.7 - t * 2.3)) * .62 + n(vec2(p.x * 4.7 - seed, p.y * 3.6 - t * 4.1)) * .38, x = p.x + (w - .5) * .62 * p.y;
       float body = 1. - smoothstep(.25, 1., abs(x) / (.98 - p.y * .74)), f = body * smoothstep(1.02, .12, p.y + (w - .5) * .95) * smoothstep(0., .07, p.y);
-      vec3 c = mix(vec3(.72, .1, .01), vec3(1., .36, .04), smoothstep(.06, .4, f)); c = mix(c, vec3(1., .74, .24), smoothstep(.4, .78, f)); c = mix(c, vec3(1., .95, .7), smoothstep(.78, 1., f)); c = mix(c, vec3(.3, 1.05, .5) * dot(c, vec3(.5, .4, .1)) * 1.25, hue);
+      vec3 c = mix(vec3(.72, .1, .01), vec3(1., .36, .04), smoothstep(.06, .4, f)); c = mix(c, vec3(1., .74, .24), smoothstep(.4, .78, f)); c = mix(c, vec3(1., .95, .7), smoothstep(.78, 1., f)); c = mix(c, mix(mix(mix(vec3(.01, .16, .1), vec3(.03, .56, .2), smoothstep(.06, .4, f)), vec3(.3, .92, .34), smoothstep(.4, .78, f)), vec3(.92, 1., .66), smoothstep(.78, 1., f)), hue);
       float a = smoothstep(.03, .3, f); if (a < .01) discard;
       gl_FragColor = vec4(c, a);
       #include <colorspace_fragment>
