@@ -459,6 +459,8 @@ export const LOOT = {
   army: { nails: [2, 3, 0.5], bolts: [1, 2, 0.5], tape: [1, 1, 0.35], powder: [1, 2, 0.4], plastic: [1, 3, 0.65], can: [1, 1, 0.35], water: [1, 1, 0.35], bandage: [1, 1, 0.45], spring: [1, 1, 0.12], pistol: [1, 1, 0.05, 0.1, 0.35] },
   // The depot had trucks: now and then a canister stands in a box.
   depot: { fuel: [1, 1, 0.3], nails: [2, 3, 0.5], bolts: [1, 2, 0.5], tape: [1, 1, 0.35], powder: [1, 2, 0.4], plastic: [1, 3, 0.65], can: [1, 1, 0.35], water: [1, 1, 0.35], bandage: [1, 1, 0.45], spring: [1, 1, 0.12], pistol: [1, 1, 0.05, 0.1, 0.35] },
+  // The black wood: whoever left these had come to stay.
+  black: { powder: [2, 4, 0.6], lead: [2, 4, 0.5], steel: [1, 2, 0.35], bolts: [2, 4, 0.5], bandage: [1, 2, 0.5], med: [1, 1, 0.2], kevlar: [1, 1, 0.25], fuel: [1, 1, 0.35], stew: [1, 1, 0.4], tape: [1, 2, 0.4], spring: [1, 1, 0.2], tube: [1, 1, 0.08], pistol: [1, 1, 0.08, 0.2, 0.5] },
 };
 
 // Chapters. A task counts an event; "fresh" tasks start counting with the step.

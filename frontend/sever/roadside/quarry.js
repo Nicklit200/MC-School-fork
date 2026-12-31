@@ -485,4 +485,4 @@ export const quarry = {
   },
 };
 // Some of it also lies in the field between the edges.
-export { cart, drum, rock, RUST };
+export { cart, conveyor, crusher, dead, digger, disc, drum, gallery, heap, hull, ore, pipes, plate, pole, posts, rails, rock, RUST, split, stone, tub, truck, truss, tyre, weed, wire };

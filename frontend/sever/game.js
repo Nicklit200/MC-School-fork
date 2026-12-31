@@ -56,6 +56,8 @@ import { createCars, spot as beside2 } from "./cars.js";
 import { car, twin } from "./car.js";
 import { follow } from "./parking.js";
 import { createCircuits } from "./circuits.js";
+import { isWild, placeOf as pointOf, setOut, titleOf as woodOf, wake as wakeWild } from "./wild.js";
+import { createHappening } from "./events.js";
 
 // The version of the friends keeps its game under names of its own, see kent/saves.js.
 const $ = (id) => document.getElementById(id), KEY = "mindcrafti.sever.v2", OLD = "mindcrafti.sever.v1", BEFORE = "mindcrafti.sever.before";
@@ -385,6 +387,8 @@ const event = (k, n) => { note(s, k, n); quests(); hudAt = 0; };
 // Travelling and spawning.
 function load(arrive) {
   world?.clear();
+  // From before the woods were different every time: he wakes up in a new one, where one comes in.
+  if (wakeWild(s)) arrive = true;
   foes.forEach((f) => { scene.remove(f.g); dispose(f.g); });
   corpses.forEach((c) => removeCorpse(c));
   foes = [];
@@ -422,6 +426,7 @@ function load(arrive) {
   invite.enter();
   kinds.clear();
   circuit.enter();
+  happening.enter();
   floorY = world.floor(s.x, s.z, s.l || 0);
   if (s.wave) spawnWave();
   life.start();
@@ -506,7 +511,7 @@ async function runRoad(i, road, { back = false, trial = null, tour = false } = {
     onStab() { if (!trial) { s.gear.knife = null; save(); } },
     onEnd(done, how) {
       // After a short ride its last picture stays until it is dark: the place he comes from is put away already.
-      if (done && tour) { away = paused = true; veil.firstElementChild.textContent = "В пути: " + ZONES[i].name; veil.className = "on"; return void setTimeout(() => { runner = null; document.body.classList.remove("running"); last = performance.now(); arrive(i); }, 420); }
+      if (done && tour) { away = paused = true; veil.firstElementChild.textContent = "В пути: " + roadTo(i); veil.className = "on"; return void setTimeout(() => { runner = null; document.body.classList.remove("running"); last = performance.now(); arrive(i); }, 420); }
       runner = null;
       // Once more: dark at once, the place behind is put away.
       if (how === "again") { veil.style.transition = "none"; veil.className = "on"; void veil.offsetWidth; veil.style.transition = ""; }
@@ -533,16 +538,20 @@ async function runRoad(i, road, { back = false, trial = null, tour = false } = {
   last = performance.now();
   veil.className = "";
 }
+// What is written while he is on his way: a wood is called by its point on the map.
+const roadTo = (i) => (isWild(i) && pointOf(s.bound)) || ZONES[i].name;
 // Whoever he leads knows a path home around the fog, nobody has to run with him. All other trips have to wait.
 // The same when the car has broken down on the way: the mechanic comes for both of them.
 const journey = (i) => (mate && i !== s.zone ? { road: null, back: false, stop: i, free: 1, [i ? "wait" : "guide"]: mate.name } : towed(s) && !i ? { road: null, back: false, stop: 0, free: 1, tow: FOLK.mechanic.name } : trip(s, s.zone, i));
-function travel(i) {
+// spot: which wood or mine it is, a point of the map, see atlas.js.
+function travel(i, spot) {
   if (s.wave) return say("Сначала отбейте атаку");
   if (away) return;
   const { road, back, stop, wait } = journey(i);
   if (wait) return say("Сначала вернитесь домой вдвоём");
   if (i !== s.zone && grounded(s, i)) return say(WHY[grounded(s, i)]);
   if (i && i !== s.zone && lockOf(s, i)) return say("Сначала очистите дорогу " + ZONES[lockOf(s, i).to].to.toLowerCase());
+  if (isWild(i)) s.bound = spot || null;
   if (!s.zone && i) {
     // A new outing begins at his own door, also after a run that went wrong.
     s.risen = false;
@@ -557,7 +566,7 @@ function travel(i) {
   if (lap) return void runRoad(i, lap.road, { back: lap.back, tour: true });
   const veil = $("fade"), text = (t) => (veil.firstElementChild.textContent = t);
   away = paused = true;
-  text("В пути: " + ZONES[i].name);
+  text("В пути: " + roadTo(i));
   veil.className = "on";
   play("open");
   const patience = setTimeout(() => text("Связь медленная, ещё немного"), 9000);
@@ -582,6 +591,7 @@ function arrive(i) {
   parts.hide();
   // What the masters could do until now they have done with what was there: what he brings comes after that.
   mastered(works.work(s));
+  happening.leave();
   s.zone = i;
   s.l = 0;
   s.open = {};
@@ -592,6 +602,7 @@ function arrive(i) {
   const got = i || !s.count["open:chest"] ? null : { ...unload(s), from: homeMade() };
   if (tow && got) got.from.unshift([FOLK.mechanic.name, "притащил «Гром» на тросе, нужна сталь"]);
   if (got?.lack.length && s.news) s.news.full = true;
+  setOut(s, i);
   regrow(s, i);
   load(true);
   survey();
@@ -606,7 +617,7 @@ function arrive(i) {
   paused = false;
   // The card of what he brought says that he is home.
   if (got?.moved.length || got?.lack.length || got?.from.length) $("banner").className = "";
-  else banner(ZONES[i].risk, ZONES[i].name);
+  else banner(ZONES[i].risk, woodOf(s, i));
   event("zone:" + i);
   // The pistol broke in the fog.
   if (got) brought(got);
@@ -1815,6 +1826,8 @@ const kinds = createKinds(Object.setPrototypeOf({
 }, helpers));
 
 // What works in the bunker and in the trading city, see circuits.js. land: a lift brings him somewhere else in the same place.
+// What has happened in this wood, see events.js.
+const happening = createHappening({ s, get world() { return world; }, get foes() { return foes; }, speak, save, busy: () => bubble.busy || paused || combat > 0 || $("banner").className === "on" });
 const circuit = createCircuits(Object.setPrototypeOf({
   halo: sprite([[0, "#ffffffc0"], [0.45, "#ffffff70"], [1, "#ffffff00"]]), fail, event, noise, damage, follows: () => errand(s)?.line, hurtAround: (...a) => kinds.hurtAround(...a), later: (ms, fn) => setTimeout(fn, ms), job(j) { way = null; job = j; },
   float: (text, cls) => float(s, text, cls), get gone() { return paused; }, torch: fireLight, faces: views, window: (id) => panel.open(id), shut: () => !!panel.mode, note: (key, n) => note(s, key, n), say,
@@ -2872,6 +2885,7 @@ function update(dt) {
   if (paused) return;
   circuit.step(dt);
   if (paused) return;
+  happening.tick(dt);
   // How he is stands over his head, or the hero would learn too late that he is in trouble.
   // Nobody walks with a hero who has nobody with him: whatever ended it, his figure goes too.
   if (mate && !s.follow) escort();
@@ -3138,4 +3152,4 @@ export const ready = textures.then(async () => {
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);
 if (import.meta.env.DEV) window.sever = { s, scene, level, roast, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel: (i) => (i > 7 && i !== s.zone && grounded(s, i) ? prepare(i, sharp()).then(() => arrive(i)) : travel(i)), spawn, update, animate, raising, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, builder, place, make, give: (k, n) => give(s, k, n), render: () => { R.setClearColor(scene.fog.color, 1); R.render(scene, cam); }, info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
-if (import.meta.env.DEV) Object.defineProperties(Object.assign(window.sever, { founding, orders, cars, press: (v) => (using = v), stick: (x, z) => (joy = { x, z }), life, plots, combine: den.of("cab"), patrol, load, ally, moment, bubble, invite, say, news, hero: () => hero, unbar, kill, kinds, circuit, hit: kill, hud }), { slowed: { get: () => slowed }, aim: { get: () => aim } });
+if (import.meta.env.DEV) Object.defineProperties(Object.assign(window.sever, { founding, orders, cars, press: (v) => (using = v), stick: (x, z) => (joy = { x, z }), life, plots, combine: den.of("cab"), patrol, load, ally, moment, bubble, invite, say, news, hero: () => hero, unbar, kill, kinds, circuit, happening, arrive, R, hit: kill, hud }), { slowed: { get: () => slowed }, aim: { get: () => aim } });
