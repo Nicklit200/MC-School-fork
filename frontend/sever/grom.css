@@ -55,9 +55,6 @@
 .fleet .off { opacity: 0.5; }
 .fleet .off svg { color: inherit; }
 .fleet .dry { color: #ffb27a; }
-.steeds.three { grid-template-columns: 1fr 1fr 1fr; }
-.steeds.three svg { width: 1.8em; height: 1.8em; }
-.window .steeds.three button { gap: 0.3em; padding: 0 0.35em; }
 /* Five buttons in the car: the one that leads to the map glows. */
 .carbar .go { right: calc(var(--er) + var(--k) * 66); bottom: calc(var(--eb) + var(--k) * 74); border-color: #ffc94f; color: #ffe2a0; box-shadow: 0 0 14px #ffc94f50; }
 

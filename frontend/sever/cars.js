@@ -592,7 +592,8 @@ export function createCars(g) {
   // Where he has to push it: a frame on the floor of the room, and an arrow before the gate.
   let guide = null;
   function point() {
-    const room = (grip?.c.kind === "grom" || (sat?.body && !dock)) && !s.zone && !homed(s) && hallOf(s);
+    // Behind the wheel only when he is on his way there: whoever drives out of it does not want to be shown back.
+    const hall = !s.zone && !homed(s) && hallOf(s), b = !dock && sat?.body, room = hall && (grip?.c.kind === "grom" || (b && abs(b.v) > 0.3 && hypot(b.x - hall.x, b.z - hall.z) < 13 && (sin(b.rot) * (hall.x - b.x) + cos(b.rot) * (hall.z - b.z)) * sign(b.v) > hypot(b.x - hall.x, b.z - hall.z) * 0.6)) ? hall : null;
     if (guide) guide.visible = !!room;
     if (!room) return;
     if (!guide) {

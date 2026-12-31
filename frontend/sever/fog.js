@@ -138,7 +138,7 @@ const SAME = 41;
 // heard inside of it.
 export function createFog({ road, by = "", back = false, gun = null, quiet = false, mild = false, steady = false, car = null, play = () => {} }) {
   let feel = feelOf(road, by, car?.kit), BLIND = feel.appear * 2.1, dash = null;
-  const side = SIDES[road.id], FOG = side.air ?? AIR, thick = 1.27 / feel.appear, rides = road.by !== "foot", engine = !!feel.engine;
+  const side = SIDES[road.id], FOG = side.air ?? AIR, thick = 1.27 / feel.appear, rides = feel !== RUN, engine = !!feel.engine;
   // From a motorcycle he sees the place he is heading for from further away as well.
   let near41 = engine ? Math.min(66, feel.appear * 0.98) : SAME;
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(feel.car ? 66 : engine ? 73 : rides ? 69 : 65, 1, 0.06, 150), root = new T.Group(), length = road.length, fog = new T.Color(FOG), junk = [];
