@@ -18,6 +18,7 @@ import { FACE, fork } from "./galina.js";
 import { pot } from "./pot.js";
 import { forge, isTitan, thing, vein } from "./titan.js";
 import { arm, isArm } from "./gunparts.js";
+import { capOn } from "./kits/bags.js";
 import { home } from "./homes.js";
 import { part, wreck } from "./wreck.js";
 import { Batch } from "./batch.js";
@@ -312,7 +313,9 @@ export function human(o) {
   }
   h.add("plain", box, o.eyes ? 0x2f0c0a : 0x7c4034, [0, 0.062, 0.108], [o.eyes ? 0.07 : 0.055, o.eyes ? 0.03 : 0.011, 0.02]);
   const c = o.hairColor ?? 0x2a211b, style = o.hair ?? 0;
-  if (o.cap) h.add("plain", ball, o.cap, [0, 0.2, -0.008], [0.255, 0.23, 0.275]).add("plain", torus, o.capTrim ?? o.cap, [0, 0.185, -0.004], [0.23, 0.25, 0.26], [Math.PI / 2 - 0.1, 0, 0]);
+  // A cap with a visor, as he makes it at the table, and some of his hair below it.
+  if (o.peaked) { for (const [hex, { pos, nor }] of capOn()) { const q = new T.BufferGeometry(); for (const [name, l, n] of [["position", pos, 3], ["normal", nor, 3], ["uv", new Float32Array((pos.length / 3) * 2), 2]]) q.setAttribute(name, new T.Float32BufferAttribute(l, n)); h.add("plain", q, hex); } if (style < 5) h.add("plain", ball, c, [0, 0.142, -0.024], [0.226, 0.17, 0.225]); }
+  else if (o.cap) h.add("plain", ball, o.cap, [0, 0.2, -0.008], [0.255, 0.23, 0.275]).add("plain", torus, o.capTrim ?? o.cap, [0, 0.185, -0.004], [0.23, 0.25, 0.26], [Math.PI / 2 - 0.1, 0, 0]);
   else if (o.hat) h.add("plain", cyl, o.hat, [0, 0.215, 0], [0.5, 0.02, 0.5]).add("plain", ball, o.hat, [0, 0.235, 0], [0.26, 0.22, 0.27]).add("plain", torus, 0x6a3a28, [0, 0.232, 0], [0.24, 0.24, 0.2], [Math.PI / 2, 0, 0]);
   else if (o.helmet) h.add("shiny", ball, o.helmet, [0, 0.2, -0.005], [0.29, 0.25, 0.32]).add("shiny", cyl, o.helmet, [0, 0.185, 0.05], [0.31, 0.02, 0.36]);
   else if (style === 1) h.add("plain", ball, c, [0, 0.178, -0.017], [0.225, 0.225, 0.245]);
@@ -324,7 +327,7 @@ export function human(o) {
     if (style === 4) h.add("plain", ball, c, [0, 0.06, -0.075], [0.25, 0.34, 0.15]);
   }
   if (o.mask) h.add("plain", box, o.mask, [0, 0.065, 0.1], [0.13, 0.075, 0.05]);
-  if (o.cap && (style === 3 || style === 4)) h.add("plain", ball, c, [0, 0.05, -0.08], [0.22, 0.28, 0.13]);
+  if ((o.cap || o.peaked) && (style === 3 || style === 4)) h.add("plain", ball, c, [0, 0.05, -0.08], [0.22, 0.28, 0.13]);
   if (o.beard === 1) h.add("plain", ball, color.setHex(skin).lerp(new T.Color(c), 0.45).getHex(), [0, 0.058, 0.035], [0.17, 0.13, 0.175]);
   if (o.beard === 2) h.add("plain", ball, c, [0, 0.04, 0.045], [0.18, 0.16, 0.18]);
   if (o.beard > 1) h.add("plain", box, c, [0, 0.084, 0.118], [0.082, 0.02, 0.022]);
@@ -363,7 +366,7 @@ export function survivor(s) {
     female: !!l.sex, skin: LOOKS.skin[l.skin], hairColor: LOOKS.tone[l.tone], hair: l.hair, beard: l.sex ? 0 : l.beard,
     top: body === "jacket" ? 0x5a6142 : body === "flightjacket" ? 0x6b4126 : body === "vest" ? 0x4a5257 : body === "armor" ? 0x4b5648 : body === "titanarmor" ? 0x252d33 : body === "suit" ? 0x4e5c36 : 0xb9b4a4, trim: body === "flightjacket" ? 0xe4d2a4 : 0x8a7656, jacket: body === "jacket" || body === "flightjacket", vest: body === "vest", armor: body === "armor" ? 0x2e3833 : body === "suit" ? 0x56653a : 0, pouch: 0x4a5444, more: body === "titanarmor" ? titanium : null, bare: !body,
     pants: gear.legs?.k === "pads" ? 0x4a5240 : gear.legs ? 0x3d4e63 : 0x7e3b34, pads: gear.legs?.k === "pads", shorts: !gear.legs, boots: gear.feet?.k === "berets" ? 0x23221f : gear.feet ? 0x5e4028 : LOOKS.skin[l.skin],
-    cap: gear.head?.k === "cap" ? 0x7d4231 : 0, capTrim: 0x9c5a40, helmet: gear.head?.k === "helmet" ? 0x4d5c46 : gear.head?.k === "visor" ? 0x2c3a46 : 0, more: gear.head?.k === "visor" || body === "suit" ? clad(gear, { ball, box, cyl, torus }) : null, pack: ["bigpack", "armypack"].includes(gear.back?.k) ? 2 : gear.back ? 1 : 0,
+    peaked: gear.head?.k === "cap", helmet: gear.head?.k === "helmet" ? 0x4d5c46 : gear.head?.k === "visor" ? 0x2c3a46 : 0, more: gear.head?.k === "visor" || body === "suit" ? clad(gear, { ball, box, cyl, torus }) : null, pack: ["bigpack", "armypack"].includes(gear.back?.k) ? 2 : gear.back ? 1 : 0,
   });
 }
 // The armour of titanium on whoever wears it: plates over the chest, one below the other, and shells on the shoulders.

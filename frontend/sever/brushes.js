@@ -3,6 +3,7 @@
 // depth, and minus is towards his eyes. pens() are the same ones for the drawing on the page, see blueprint.js.
 import * as T from "three";
 import { mask, rings } from "./chalk.js";
+import { hull } from "./skin.js";
 
 const P = Math.PI, { sin, cos, max, min, hypot, round: whole, ceil } = Math;
 // A die of its own, so that a thing looks the same every time.
@@ -23,27 +24,6 @@ export function steps(pts, gap, closed = false) {
     out.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, (a[2] || 0) + ((b[2] || 0) - (a[2] || 0)) * u, Math.atan2(b[1] - a[1], b[0] - a[0])]);
   }
   return out;
-}
-
-// A skin through rows of points [along, down, x], all of them equally long: { pos, nor }, always in the same order, so whoever bends it
-// later only has to lay new rows over the old ones. Rows from the left to the right, one below the other, look into his eyes, flip: the
-// other way. ring: every row closes. thick: a plate on both sides of the rows with a round edge. A fourth number is how deep a point lies
-// in truth: what is pressed flat on the table is lit as if it were as deep as that, like the picture on a coin.
-export function hull(rows, { thick = 0, ring = false, flip = false } = {}) {
-  const n = rows.length, m = rows[0].length, s = flip ? 1 : -1, pos = [], nor = [], at = (l, i, j) => l[max(0, min(n - 1, i))][ring ? (j + m) % m : max(0, min(m - 1, j))];
-  const way = (i, j, k, l) => { const a = at(rows, i, j), b = at(rows, k, l); return [(a[3] ?? a[2] ?? 0) - (b[3] ?? b[2] ?? 0), a[0] - b[0], a[1] - b[1]]; }, cross = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], unit = (v, k = 1) => { const l = k / (hypot(v[0], v[1], v[2]) || 1); return [v[0] * l, v[1] * l, v[2] * l]; };
-  // Where a row shrinks to a point, the one beside it knows in which direction it goes.
-  const N = rows.map((r, i) => r.map((_, j) => { let u = way(i, j + 1, i, j - 1), v = way(i + 1, j, i - 1, j); if (hypot(u[0], u[1], u[2]) < 1e-5) { const k = i ? i - 1 : 1; u = way(k, j + 1, k, j - 1); } if (hypot(v[0], v[1], v[2]) < 1e-5) { const k = j ? j - 1 : 1; v = way(i + 1, k, i - 1, k); } return unit(cross(u, v), s); }));
-  const add = (p, q) => { pos.push(p[0], p[1], p[2]); nor.push(q[0], q[1], q[2]); }, on = (i, j, d) => { const p = at(rows, i, j), q = at(N, i, j); return [[(p[2] || 0) + q[0] * d, p[0] + q[1] * d, p[1] + q[2] * d], d < 0 ? [-q[0], -q[1], -q[2]] : q]; }, tri = (a, b, c) => { add(...a); add(...b); add(...c); };
-  for (const d of thick ? [thick / 2, -thick / 2] : [0]) for (let i = 0; i < n - 1; i++) for (let j = 0; j < (ring ? m : m - 1); j++) { const a = on(i, j, d), b = on(i, j + 1, d), c = on(i + 1, j + 1, d), e = on(i + 1, j, d); if (d < 0 !== flip) { tri(a, b, c); tri(a, c, e); } else { tri(a, e, c); tri(a, c, b); } }
-  if (!thick) return { pos, nor };
-  // Once around its edge.
-  const top = rows[0].map((_, j) => [0, j]), low = top.map(([, j]) => [n - 1, m - 1 - j]);
-  for (const l of ring ? [top, low] : [[...top, ...rows.slice(1).map((_, i) => [i + 1, m - 1]), ...low.slice(1), ...rows.slice(2).map((_, i) => [n - 2 - i, 0])]]) {
-    const edge = l.map(([i, j], k) => { const a = l[(k || l.length) - 1], b = l[(k + 1) % l.length], q = N[i][j], o = unit(cross(q, way(b[0], b[1], a[0], a[1])), -s), p = at(rows, i, j), d = thick * 0.35, half = (e) => { const [v, w] = on(i, j, (e * thick) / 2); return [v, unit([w[0] + o[0], w[1] + o[1], w[2] + o[2]])]; }; return [half(1), [[(p[2] || 0) + o[0] * d, p[0] + o[1] * d, p[1] + o[2] * d], o], half(-1)]; });
-    edge.forEach((a, k) => { const b = edge[(k + 1) % edge.length]; for (const e of [0, 1]) { if (flip) { tri(a[e], b[e + 1], b[e]); tri(a[e], a[e + 1], b[e + 1]); } else { tri(a[e], b[e], b[e + 1]); tri(a[e], b[e + 1], a[e + 1]); } } });
-  }
-  return { pos, nor };
 }
 
 // put(kind, geometry, colour, { worn, fade, ink }) and the rest come from gunparts.js, self() is the whole brush: everything can be chained.
