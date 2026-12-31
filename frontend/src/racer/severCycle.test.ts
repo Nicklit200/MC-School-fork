@@ -503,8 +503,8 @@ describe('Sever bicycle in the game', () => {
     g.changed()
     await go(1)
     document.querySelectorAll('.brought').forEach((e) => e.remove())
-    // Every wood is another one: here nothing else grows within his reach.
-    for (const q of [...g.world.objects]) if (q.t === 'wreck' || (q.node && Math.hypot(q.x + 3, q.z - 12.6) < 3)) { g.world.remove(q); q.g.removeFromParent() }
+    // Every wood is another one: here nothing else grows within his reach, and no box stands there.
+    for (const q of [...g.world.objects]) if (q.t === 'wreck' || ((q.node || q.t === 'crate') && Math.hypot(q.x + 3, q.z - 12.6) < 3.5)) { g.world.remove(q); q.g.removeFromParent() }
     const floats = () => [...document.querySelectorAll('#floats > span')].map((e) => plain(e.textContent)), plain = (v?: string | null) => v?.replace(/\u2011/g, '-').replace(/\s+/g, ' ').trim(), near = () => Object.assign(s, { x: -3, z: 13.3 })
     const lay = (seed: number) => { const w = { zone: 1, seed, look: seed % 4, got: '' }; s.cycle.wrecks = [w]; return g.world.add('wreck', -3, 12, 0.4, { r: 0.7, fill: w, name: cycle.WRECK }) }, gone = (o: any) => { g.world.remove(o); o.g.removeFromParent(); document.querySelectorAll('#floats > span').forEach((e) => e.remove()) }
     // The first one: he says what such a thing is good for, once and never again.
