@@ -50,9 +50,11 @@ function trunk(o) {
   cap(o, r.at(-1), false, { n: 3 });
   // Two branches were here once.
   for (const [a, w, l, q] of [[0.6, 0.36, 0.046, 0.03], [0.17, 0.72, 0.03, 0.022]]) { const [, b, h] = onLog(a, PI * w, -0.012), stub = rings([0, 0.35, 0.8, 1].map((k) => [a + 0.014 * k, b + cos(PI * w) * l * k, q * (1.35 - 0.35 * min(1, k * 2)), undefined, h + sin(PI * w) * l * k]), 10); cap(o.skin("bark", 0xffffff, stub, { grain: [3, 6], seed: 5, tone: () => [0.95, 0.86, 0.78] }), stub.at(-1), false); }
-  // On the bark he has drawn with chalk what is hidden in it, stroke by stroke.
-  const edge = (u, s) => { const a = mix(-0.036, 0.745, min(1, u)), d = s * thick(a) * (u > 1 ? 1.05 - (u - 1) * 5 : 1) * (0.985 + 0.05 * die(floor(u * 40))); return onLog(u > 1 ? a + 0.022 * sin(PI * min(0.5, (u - 1) * 4)) : a, Math.acos(d / TRUNK), 0.0012); };
-  for (const s of [-1, 1]) for (let i = 0; i < 19; i++) o.wire("plain", 0xf2eee0, [0, 0.3, 0.6].map((k) => { const [a, b, up] = edge(((i + k) * 1.16) / 19, s); return [-up, a, b]; }), 0.0024 + 0.0008 * die(i + s), 4);
+  // On the bark he has drawn with chalk what is hidden in it, stroke by stroke. The page with the drawing shows it as well.
+  const edge = (u, side) => { const a = mix(-0.036, 0.745, min(1, u)), d = side * thick(a) * (u > 1 ? 1.05 - (u - 1) * 5 : 1) * (0.985 + 0.05 * die(floor(u * 40))); return onLog(u > 1 ? a + 0.022 * sin(PI * min(0.5, (u - 1) * 4)) : a, Math.acos(d / TRUNK), 0.0012); };
+  const strokes = [-1, 1].flatMap((side) => Array.from({ length: 19 }, (_, i) => [0, 0.3, 0.6].map((k) => edge(((i + k) * 1.16) / 19, side))));
+  strokes.forEach((l, i) => o.wire("plain", 0xf2eee0, l.map(([a, b, up]) => [-up, a, b]), 0.0024 + 0.0008 * die(i), 4));
+  o.net("plain", 0, { pos: [-0.12, 0.3, 0, -0.12, 0.3, 0, -0.12, 0.3, 0], nor: [-1, 0, 0, -1, 0, 0, -1, 0, 0] }, { lines: strokes.map((l) => l.map(([a, b]) => [a, b])), thin: true });
 }
 // The wood where the chisel is just now: a pale slope from the bark down to the bat.
 const slope = (o, a) => o.skin("wood", 0xffffff, rings([[a - 0.012, 0, 0.099], [a, 0, 0.0965], [a + 0.012, 0, 0.083], [a + 0.024, 0, 0.069], [a + 0.038, 0, 0.053], [a + 0.05, 0, 0.028]], 18), { grain: [3, 5], seed: 47, tone: (i, j) => times([2.5, 2.2, 1.7], [0.55, 1.05, 0.9, 1.08, 0.94, 1][i] * (0.84 + 0.32 * die((j % 18) >> 1))), worn: 0, fade: 0.1 });
@@ -197,7 +199,13 @@ export const KIT = {
         c.quake(1); c.chip(0.42, 0, 22, CHALK, { far: 0.75, size: 6 }); c.chip(0.42, 0, 9, SPLIT, { far: 0.6, size: 5 }); c.dust(0.3, 0, 3, CHALK); c.play("desk-stone"); c.play("tool-crack");
         let said = 0, rang = false;
         const fly = (v) => {
-          SHARDS.forEach((l, i) => { const g = c.own("_s" + i), w = span(v, 0, 0.6), m = middle(l), a = Math.atan2(m[1] - 0.005, m[0] - 0.42), far = 0.34 * out(w); c.grow(g, w >= 1 ? 0 : 1 - span(w, 0.6, 1)); c.slide(g, cos(a) * far * 1.25, sin(a) * far, -0.5 * w * (1 - w)); g.rotation.set(w * 3 * (i % 2 ? 1 : -1), w * 4 * sin(i), w * 4 * cos(i)); });
+          const w = span(v, 0, 0.6);
+          SHARDS.forEach((l, i) => {
+            const g = c.own("_s" + i), [a, b] = middle(l), way = Math.atan2(b - 0.005, a - 0.42), far = 0.34 * out(w);
+            c.grow(g, w >= 1 ? 0 : 1 - span(w, 0.6, 1));
+            c.slide(g, cos(way) * far * 1.25, sin(way) * far, -0.5 * w * (1 - w));
+            g.rotation.set(w * 3 * (i % 2 ? 1 : -1), w * 4 * sin(i), w * 4 * cos(i));
+          });
           c.tint(c.own("blade"), 0xffffff, 1 - span(v, 0.05, 0.4));
           wrap(span(v, 0.3, 1));
           // The light runs once along what cuts, up to the point.
@@ -221,7 +229,13 @@ export const KIT = {
       {
         id: "log", name: "Бревно", at: [-14, 130, 0], from: [0, -0.12], sound: "wood",
         // Once around, and it lies there so heavily that the table gives way.
-        act: { sec: 0.36, sound: ["desk-rub", 1, 4], show(u, c) { for (const n of ["bat", "grip", "_bark"]) c.spin(c.own(n), TURN * out(u), "along"); if (u >= 1) { c.quake(1); c.dust(0.36, 0.1, 2, 0xb09a78); } } },
+        act: {
+          sec: 0.36, sound: ["desk-rub", 1, 4],
+          show(u, c) {
+            for (const n of ["bat", "grip", "_bark"]) c.spin(c.own(n), TURN * out(u), "along");
+            if (u >= 1) { c.quake(1); c.dust(0.36, 0.1, 2, 0xb09a78); }
+          },
+        },
         draw(o) {
           club(o.own("bat", [0.36, 0, 0]), FRESH);
           grip(o.own("grip", [0.03, 0, 0]));
@@ -237,8 +251,20 @@ export const KIT = {
       },
       {
         id: "disc", name: "Кругляш", at: [-272, 60, 0], from: [-0.12, 0], lie: "round", sound: "wood",
-        // Its two nails go in by themselves. The slice itself stays as it is until the wood is turned.
-        act: { sec: 0.4, show(u, c) { (c.q.gone ??= {})._slice = false; for (const s of [-1, 1]) { const from = s < 0 ? 0.05 : 0.5, v = span(u, from, from + 0.3); c.slide(c.own("+nail" + s), -0.1 * (1 - v * v), 0); if (v >= 1 && !c.body.userData["in" + s]) { c.play("desk-hit", 0.7); c.push(40, 0, 0.05 * s); c.sparks(-0.14, s * 0.024, 4); } c.body.userData["in" + s] = v >= 1; } } },
+        // Its two nails go in by themselves, one after the other. The slice stays as it is until the wood is turned, see "gone" in tabletop.js.
+        act: {
+          sec: 0.4,
+          show(u, c) {
+            const done = (c.body.userData.nails ??= {});
+            (c.q.gone ??= {})._slice = false;
+            for (const s of [-1, 1]) {
+              const v = span(u, s < 0 ? 0.05 : 0.5, s < 0 ? 0.35 : 0.8);
+              c.slide(c.own("+nail" + s), -0.1 * (1 - v * v), 0);
+              if (v >= 1 && !done[s]) { c.play("desk-hit", 0.7); c.push(40, 0, 0.05 * s); c.sparks(-0.14, s * 0.024, 4); }
+              done[s] = v >= 1;
+            }
+          },
+        },
         draw(o) {
           knob(o, FRESH);
           for (const s of [-1, 1]) o.own("+nail" + s, [-0.13, s * 0.024, 0]).lathe("shiny", NAIL, [[0, -0.1335], [0.013, -0.133], [0.0145, -0.131], [0.0145, -0.129], [0.005, -0.127], [0.0045, -0.05], [0, -0.04]], s * 0.022, { seg: 12 });
@@ -277,7 +303,10 @@ export const KIT = {
         if (work && die(u * 555) < 0.3) c.push(0, 26 * (die(u * 333) - 0.5), 0);
         if (u > 0.74 && u < 1 && die(u * 777) < 0.6) c.dust(mix(0.13, -0.06, span(u, 0.74, 0.97)), -0.03 * die(u * 91), 1, 0x5c5048);
         // It runs out: once more around, slower and slower.
-        if (u >= 1 && !c.body.userData.out) { c.body.userData.out = true; c.play("desk-rub", 0.8, 2); c.move(0.5, (v) => { const w = TURN * out(v); for (const n of ["bat", "grip"]) c.spin(c.own(n), w, "along"); c.part("disc").body.rotation.y = w; }, () => { c.body.userData.out = false; }); }
+        if (u < 1 || c.body.userData.out) return;
+        c.body.userData.out = true;
+        c.play("desk-rub", 0.8, 2);
+        c.move(0.5, (v) => { for (const n of ["bat", "grip"]) c.spin(c.own(n), TURN * out(v), "along"); c.part("disc").body.rotation.y = TURN * out(v); }, () => { c.body.userData.out = false; });
       },
     },
   },
@@ -289,13 +318,22 @@ export const KIT = {
       {
         id: "bat", name: "Бита", at: [-106, 148, -2], from: [-0.06, 0], sound: "wood",
         // It rolls to and fro, and lies still.
-        act: { sec: 0.34, sound: ["desk-rub", 0.7, 4], show(u, c) { c.spin(c.own("spin"), u > 0 ? 0.7 * (1 - u) ** 2 * sin(u * 9) : 0, "along"); } },
+        act: { sec: 0.34, sound: ["desk-rub", 0.7, 4], show(u, c) { c.spin(c.own("spin"), 0.7 * (1 - u) ** 2 * sin(u * 9), "along"); } },
         draw(o) { const q = o.own("spin", [0.33, 0, 0]); club(q, WORN, [[0.63, 0.56, 0.5], [0.46, 0.44, 0.36], [0.735, 0.4, 0.42], [0.6, 0.1, 0.5]]); knob(q, WORN); grip(q); },
       },
       {
         id: "nails", name: "Гвозди", at: [236, 121, 0], from: [0, -0.1], sound: "steel",
-        // Pair after pair they stand there, only their points in the wood: tick, tick, tick.
-        act: { sec: 0.42, show(u, c) { NAILS.forEach((_, i) => { const k = i >> 1, v = u ? span(u, k * 0.24, k * 0.24 + 0.3) : 1; stand(c, i, 0, 0.1 * (1 - v * v) + 0.012 * sin(PI * span(u, k * 0.24 + 0.3, k * 0.24 + 0.5))); if (u) c.hide(c.own("+n" + i), !v); if (i % 2 && v >= 1 && u < 1 && c.live && c.body.userData.up !== k) { c.body.userData.up = k; c.play("desk-click", 0.9); c.push(0, 26, 0); } }); } },
+        // Pair after pair they drop in and stand there, only their points in the wood: tick, tick, tick.
+        act: {
+          sec: 0.42,
+          show(u, c) {
+            PLACES.forEach((_, k) => {
+              const v = u ? span(u, k * 0.24, k * 0.24 + 0.3) : 1, up = 0.1 * (1 - v * v) + 0.012 * sin(PI * span(u, k * 0.24 + 0.3, k * 0.24 + 0.5));
+              for (const i of [k * 2, k * 2 + 1]) { stand(c, i, 0, up); if (u) c.hide(c.own("+n" + i), !v); }
+              if (c.live && v >= 1 && u < 1 && !((c.body.userData.up ?? -1) >= k)) { c.body.userData.up = k; c.play("desk-click", 0.9); c.push(0, 26, 0); }
+            });
+          },
+        },
         draw(o) {
           NAILS.forEach((q, i) => { nail(o.own("+n" + i, q.from), q.from, q.way, LONG); torn(o.own("+t" + i, q.exit), q, i * 7); });
           // As they lie there: fanned out like a hand of cards.
