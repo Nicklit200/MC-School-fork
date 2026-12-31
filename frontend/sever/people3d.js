@@ -328,25 +328,26 @@ export function stand(r, t, k = 1, { tool = "", taken = false, gaze = null } = {
 
 // ---------- what his hands do ----------
 // Both of them lie on what he holds: on the shaft when he strikes, on the gun when he aims, on the handlebar when he rides. Everything here
-// comes after his usual pose. UP, FIST: from the shoulder to the elbow, from there to the middle of his fist.
-const UP = 0.27, FIST = 0.312, X = new T.Vector3(1, 0, 0), Y = new T.Vector3(0, 1, 0), Z = new T.Vector3(0, 0, 1);
+// comes after his usual pose. UP: from the shoulder to the elbow and from there to the wrist. HELD, EMPTY: how far below the wrist and how far
+// in front of it is what goes through his fist; with a tool in his hand it is the place where the tool hangs.
+const UP = 0.27, HELD = [0.03, 0.03], EMPTY = [0.045, 0.026], X = new T.Vector3(1, 0, 0), Y = new T.Vector3(0, 1, 0), Z = new T.Vector3(0, 0, 1);
 const V = () => new T.Vector3(), Q = () => new T.Quaternion(), aim = V(), pole = V(), third = V(), down = V(), across = V(), off = V(), goal = V(), spot = V(), line = V(), ahead = V(), basis = new T.Matrix4(), arm1 = Q(), arm0 = Q(), fore = Q(), total = Q(), trunk = Q(), lie = Q(), rolled = Q();
 const twoBones = (a, b) => basis.makeBasis(a, b, third.crossVectors(a, b));
 // One arm: the middle of its fist comes to a place, and what it holds goes through it along a line, both as his trunk sees them. The elbow
 // hangs down and to its side. k: how much of it.
 export function clasp(r, i, at, along, k = 1) {
-  const s = i ? 1 : -1, { up, low, hand } = r.arms[i];
+  const s = i ? 1 : -1, { up, low, hand } = r.arms[i], [low1, deep] = i && r.hold.children.length ? HELD : EMPTY, long = UP + low1;
   let roll = 0, bend = 0, tilt = 0;
   goal.copy(at);
-  for (let n = 0; n < 2; n++) {
+  for (let turn = 0; turn < 3; turn++) {
     aim.copy(goal).sub(up.position);
-    const d = clamp(aim.length(), 0.14, UP + FIST - 0.004);
-    bend = P - acos(clamp((UP * UP + FIST * FIST - d * d) / (2 * UP * FIST), -1, 1));
+    const d = clamp(aim.length(), 0.14, UP + long - 0.004);
+    bend = P - acos(clamp((UP * UP + long * long - d * d) / (2 * UP * long), -1, 1));
     aim.normalize();
     pole.set(s * 0.75, -1, -0.3).addScaledVector(aim, -pole.dot(aim)).normalize();
     arm1.setFromRotationMatrix(twoBones(aim, pole));
     // The same directions as long as the upper arm hangs straight down.
-    aim.set(0, -(UP + FIST * cos(bend)), FIST * sin(bend)).normalize();
+    aim.set(0, -(UP + long * cos(bend)), long * sin(bend)).normalize();
     pole.set(0, -1, 0).addScaledVector(aim, aim.y).normalize();
     arm1.multiply(arm0.setFromRotationMatrix(twoBones(aim, pole)).invert());
     fore.setFromAxisAngle(X, -bend).premultiply(arm1);
@@ -356,7 +357,8 @@ export function clasp(r, i, at, along, k = 1) {
     roll = atan2(across.dot(off.copy(X).applyQuaternion(fore)), across.dot(off.copy(Z).applyQuaternion(fore)));
     tilt = clamp(Math.asin(clamp(slope, -1, 1)) * 0.6, -0.6, 0.6);
     // His fist is a little in front of the bones of his arm.
-    goal.copy(at).sub(off.set(sin(roll / 2) * 0.01 + sin(roll) * 0.026, 0, cos(roll / 2) * 0.01 + cos(roll) * 0.026).applyQuaternion(fore));
+    const c = cos(tilt), n = sin(tilt), z = deep * c - low1 * n;
+    goal.copy(at).sub(off.set(sin(roll / 2) * 0.01 + sin(roll) * z, low1 * (1 - c) - deep * n, cos(roll / 2) * 0.01 + cos(roll) * z).applyQuaternion(fore));
   }
   up.quaternion.slerp(arm1, k);
   mixed(low.rotation, "x", -bend, k); mixed(low.rotation, "y", roll / 2, k); mixed(low.rotation, "z", 0, k);
@@ -410,16 +412,14 @@ export function hands(r, { tool = "", act = 0, gun = 0, rides = false, drives = 
     if (tool === "spear" || tool === "fork") {
       // Drawn back along his side, then forward through the hand in front.
       const far = act < 0.38 ? 0 : u, l = 1.2 + 0.06 * far;
-      spot.set(0.2 - 0.05 * far, l, -0.16 + 0.55 * far); line.set(-0.2 + 0.12 * far, 0.05 - 0.1 * far, 1).normalize();
+      spot.set(0.19 - 0.07 * far, l, -0.15 + 0.5 * far); line.set(-0.24 + 0.18 * far, 0.05 - 0.1 * far, 1).normalize();
       lie.setFromUnitVectors(Y, line);
-      ahead.copy(spot).addScaledVector(line, BOTH[tool] - 0.3 * far);
-    } else {
-      // Over his head and down before his feet. The heavy end comes a little later than his hands.
-      const a = 0.3 + 1.85 * u, b = -1.35 + 3.2 * u ** 1.25, w = 0.49 - 0.03 * u;
-      spot.set(0.07, 1.37 + cos(a) * w, 0.02 + sin(a) * w); lie.setFromAxisAngle(X, b); line.copy(Y).applyQuaternion(lie);
-      ahead.copy(spot).addScaledVector(line, BOTH[tool]);
+      return grab(r, k, BOTH[tool] - 0.3 * far);
     }
-    grab(r, k);
+    // Over his head and down before his feet. The heavy end comes a little later than his hands.
+    const a = 0.34 + 1.8 * u, b = -1.35 + 3.2 * u ** 1.25, w = 0.47 - 0.02 * u;
+    spot.set(0.03, 1.37 + cos(a) * w, 0.03 + sin(a) * w); lie.setFromAxisAngle(X, b); line.copy(Y).applyQuaternion(lie);
+    grab(r, k, BOTH[tool]);
   } else if (gun > 0 && holds) {
     // A long one lies at his shoulder, that side goes back and the other hand carries it in front. A short one is held with both.
     const kick = max(0, gun - 1), short = SHORT.includes(tool), side = short ? 0.3 : 0.78;
@@ -429,15 +429,26 @@ export function hands(r, { tool = "", act = 0, gun = 0, rides = false, drives = 
     if (tool === "minigun") { spot.y = 1.2; }
     ahead.copy(spot).add(short ? off.set(-0.012, -0.062, 0.004) : off.set(-0.01, tool === "minigun" ? 0.17 : -0.02, 0.22));
     line.set(0, 1, 0);
-    place(r, spot); place(r, ahead); line.applyQuaternion(trunk); lie.premultiply(trunk);
+    nearer(r);
     clasp(r, 1, spot, line);
     // Below the barrel his palm looks up.
     clasp(r, 0, ahead, short ? line : line.set(0, 0, 1).applyQuaternion(trunk));
     point(r, lie, 1);
   }
 }
-function grab(r, k) {
+// From the world to his trunk. His arm is only so long: then the whole thing comes nearer.
+function nearer(r) {
   place(r, spot); place(r, ahead); line.applyQuaternion(trunk); lie.premultiply(trunk);
+  off.copy(spot).sub(r.arms[1].up.position);
+  const far = max(0, 1 - 0.562 / off.length());
+  spot.addScaledVector(off, -far); ahead.addScaledVector(off, -far);
+}
+// Both hands on a shaft, the other one so far in front: it slides back to where his arm ends.
+function grab(r, k, far) {
+  ahead.copy(spot); nearer(r);
+  off.copy(spot).sub(r.arms[0].up.position);
+  const b = off.dot(line), c = off.lengthSq() - 0.578 ** 2;
+  ahead.copy(spot).addScaledVector(line, min(far, max(0.08, sqrt(max(0, b * b - c)) - b)));
   clasp(r, 1, spot, line, k); clasp(r, 0, ahead, line, k); point(r, lie, k);
 }
 
@@ -456,15 +467,14 @@ export function doze(r, t) {
 // code, for a file as small as this one the build would turn into an address that the site does not allow. people.webp are the colours.
 const files = { list };
 let come;
-// Everything has arrived, or something of it never will: only then the game may put him anywhere, or the old one would stand there first.
+// His bones have arrived, or never will: only then the game may put him anywhere, or the old one would stand there first. For the colours it
+// waits together with all other pictures.
 export const arrived = new Promise((done) => (come = done));
 // Sends for both at once. manager, tex: those of models.js, so it is part of what the game loads before it starts. The names are written
 // out here: only what the build can read goes along to the site.
 export function load(manager, tex) {
-  let open = 2;
-  const one = () => { if (!--open) come(); };
-  new T.FileLoader(manager).setResponseType("arraybuffer").load(new URL("./people.bin", import.meta.url).href, (v) => { files.bin = v; one(); }, undefined, one);
-  files.sheet = tex(new URL("./people.webp", import.meta.url).href, one);
+  new T.FileLoader(manager).setResponseType("arraybuffer").load(new URL("./people.bin", import.meta.url).href, (v) => { files.bin = v; come(); }, undefined, come);
+  files.sheet = tex(new URL("./people.webp", import.meta.url).href);
 }
 // As soon as all of it has come. What is broken is not asked for a second time.
 function open() {
