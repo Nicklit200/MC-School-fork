@@ -471,9 +471,16 @@ describe('Sever rig in the game', () => {
     ev(tile('wheel'), 'click', 212, 322)
     expect(rig.on(s, 'bike', 'wheel')).toBe(2)
     look(0.8); g.rigs.now.thumb(); look(0.7)
-    // All the nuts with one pull. What he does not have cannot be pulled, and it says why.
-    pull('bolts', 380, 160); ev(tile('bolts'), 'pointerup', 380, 160); look(3)
+    // The other thumb rests on the picture: the tap counts as well.
+    $('#rig').dispatchEvent(Object.assign(new MouseEvent('pointerdown', { bubbles: true, clientX: 90, clientY: 120 }), { pointerId: 1 }))
+    ev(tile('bolts'), 'pointerdown', 260, 330); ev(tile('bolts'), 'pointerup', 260, 330)
     expect(rig.on(s, 'bike', 'bolts')).toBe(4)
+    $('#rig').dispatchEvent(Object.assign(new MouseEvent('pointerup', { bubbles: true, clientX: 90, clientY: 120 }), { pointerId: 1 }))
+    look(3)
+    give(['tape', 4])
+    // All the tape with one pull. What he does not have cannot be pulled, and it says why.
+    pull('tape', 380, 160); ev(tile('tape'), 'pointerup', 380, 160); look(3)
+    expect(rig.on(s, 'bike', 'tape')).toBe(4)
     pull('bikeseat', 380, 160); ev(tile('bikeseat'), 'pointerup', 380, 160)
     expect([rig.on(s, 'bike', 'bikeseat'), g.rigs.now.told]).toEqual([0, rig.whence('bike', 'bikeseat')])
     // The X while it hangs on his finger: it is still his.

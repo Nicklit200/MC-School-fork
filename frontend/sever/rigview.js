@@ -346,7 +346,8 @@ export function createRig(g) {
       pointerdown(e) {
         awake = true;
         const put = e.target.closest?.('[data-r="put"]');
-        if (put && !(e.button > 0) && !turn && !pull && !over && phase === "work") { pull = { id: e.pointerId, p: put.dataset.p, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; return; }
+        // Also while his other thumb rests on the picture: the browser makes no click of such a tap.
+        if (put && !(e.button > 0) && !pull && !over && phase === "work") { pull = { id: e.pointerId, p: put.dataset.p, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; return; }
         if (e.target.closest?.("[data-r], [data-op]") || e.button > 0 || turn || pull || over) return;
         e.preventDefault();
         turn = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), how: "" };
