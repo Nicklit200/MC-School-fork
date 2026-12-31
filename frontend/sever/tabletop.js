@@ -107,7 +107,7 @@ export function createTable(g) {
     const { R } = g, kit = KITS[k] || null, set = layout(k), S = set.scale, start = performance.now(), scene = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 2, 0.02, 40), junk = [], keepJunk = (v) => (junk.push(v), v), moves = [];
     const light = glows(), where = !kit ? (k === "zipgun" ? "ground" : "bench") : kit.where === "hand" ? (s.zone ? "ground" : "home") : kit.where, outside = where === "ground", day = where === "kitchen", first = !known(s, k), sure = deft(s, k), lie0 = k === "crossbow" ? LIE.belly : LIE.side;
     for (const o of Object.values(light)) keepJunk(o);
-    let { n, bad, open: undone } = stateOf(s, k), work = null, still2 = 0, seenFor = 0, slips = 0, phase = "build", held = null, grip = null, clock = 0, size = "", W = 0, H = 0, f = 1, cx = 0, cy = 0, wide = WIDE, table = null, reading = 0, read = false, shown = null, given = null, quake = 0, over = false;
+    let { n, bad, open: undone } = stateOf(s, k), rests = n - (undone ? 1 : 0), work = null, still2 = 0, seenFor = 0, slips = 0, phase = "build", held = null, grip = null, clock = 0, size = "", W = 0, H = 0, f = 1, cx = 0, cy = 0, wide = WIDE, table = null, reading = 0, read = false, shown = null, given = null, quake = 0, over = false;
 
     // ---------- the frame around the picture ----------
     const el = document.createElement("div");
@@ -428,7 +428,6 @@ export function createTable(g) {
     // It is his turn: a short glide, and it sits.
     function seat(q) {
       n++;
-      busy++;
       slips = 0;
       q.in = true;
       keep(s, k, n, bad, !!q.spec.then);
@@ -446,11 +445,11 @@ export function createTable(g) {
         buzz(9);
         const l = hypot(way[0], way[1], way[2] || 0) || 1, w = V(0, -way[0] / l, -way[1] / l).applyQuaternion(gun.quaternion);
         push(w.x * 70, w.z * 70, (w.x * 0.12 + w.z * 0.2) * (q.i ? 1 : 0));
-        glint(q);
+        if (typeof q.spec.act !== "object") glint(q);
         const p = target(q).p;
         fly(p.x - (w.x * 26) / S, p.y + q.tall / 2, p.z - (w.z * 26) / S, 7, 150 / S);
         const act = typeof q.spec.act === "object" ? byItself : ACTS[q.spec.act] || ACTS.rest;
-        act(q, () => { busy--; if (q.spec.then) handle(q); else onward(); });
+        act(q, () => (q.spec.then ? handle(q) : onward()));
       };
       move(0.14, (u) => { if (q.job !== job) return; const to = target(q, way), w = soft(u); q.g.position.lerpVectors(from, to.p, w); q.g.position.y = from.y + (max(to.p.y, height() + q.tall * 0.35) - from.y) * w; q.g.quaternion.slerpQuaternions(a, to.a, w); }, () => {
         const up = q.g.position.clone();
@@ -458,11 +457,10 @@ export function createTable(g) {
       });
     }
 
-    // What comes next: his hand, another part, or the last touch. busy: so many parts have not come to rest yet. Whoever is quick
-    // lays in the last one while the one before it is still moving, and the last touch must begin only once.
-    let busy = 0;
+    // What comes next: his hand, another part, or the last touch. rests: so many parts are in and quiet. A quick hand lays the last one
+    // down while the one before it is still busy with itself: the last touch waits for both of them.
     function onward() {
-      if (n >= parts.length) { if (!busy) wait(0.22, last); }
+      if (++rests >= parts.length) wait(0.22, last);
       else if (first) wait(0.25, () => { if (phase === "build" && !held && n < parts.length) shine(of(next(k, n)), 2.2); });
     }
     // He works on what has just gone in, see gestures.js. Nothing else can be taken meanwhile.
@@ -476,7 +474,7 @@ export function createTable(g) {
     function byItself(q, end) {
       const o = q.spec.act;
       if (o.sound) g.play(...[o.sound].flat());
-      move(o.sec || 0.6, (u) => { if (u < 1) hands.play(o, q, u); }, () => { hands.play(o, q, 1); made.add(o); end(); });
+      move(o.sec || 0.6, (u) => { if (u < 1) hands.play(o, q, u); }, () => { hands.play(o, q, 1); made.add(o); glint(q); end(); });
     }
 
     // ---------- what every part does once it is in ----------
@@ -885,7 +883,7 @@ export function createTable(g) {
     else if (n >= parts.length) wait(0.3, last);
     else {
       if (!known(s, k) && !n) line("Соберите по порядку", 2.2);
-      if (first) wait(0.55, () => { if (phase === "build" && !held) shine(of(next(k, n)), 2.6); });
+      if (first) wait(0.55, () => { if (phase === "build" && !held && n < parts.length) shine(of(next(k, n)), 2.6); });
     }
     g.play("desk-take");
     return {

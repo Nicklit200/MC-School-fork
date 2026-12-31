@@ -566,5 +566,8 @@ export function arm(k) {
   const kit = new Kit(), own = (name, at = [0, 0, 0], drawn = 0) => tools(name[0] === "_" ? new Kit() : kit, own, false, drawn && { at, by: BEND * drawn });
   for (const id of partsOf(k)) { const p = partOf(k, id); if (!p.inside) p.draw(tools(kit, own)); remains(tools(kit, own), p.then); }
   remains(tools(kit, own), KITS[k]?.last);
+  // A spear is longer than there is room for on the table: in his hand its shaft goes on for so much more between these two places.
+  const { from, to, more } = KITS[k]?.held || {};
+  if (more) for (const g of Object.values(kit.parts).flat()) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + more * max(0, min(1, (p.getY(i) - from) / (to - from)))); }
   return kit;
 }

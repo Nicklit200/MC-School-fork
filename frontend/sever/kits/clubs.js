@@ -32,8 +32,8 @@ const thick = (a) => { let i = 1; while (i < BAT.length - 1 && BAT[i][0] < a) i+
 const FRESH = [1.95, 1.72, 1.32], WORN = [1.34, 0.98, 0.66], SOOT = [0.36, 0.25, 0.19], times = (l, k) => l.map((c) => c * k);
 const wood = (o, line, tone, seed, more) => o.skin("wood", 0xffffff, rings(line, 20), { grain: [1.15, 4], seed, tone, ...more });
 // hits: where it has met something hard: [along, how far around, how bad], half around is on top.
-const club = (o, hue, hits = []) => wood(o, BAT, (i, j) => times(hue, hits.reduce((k, [a, w, bad]) => k * (1 - bad * max(0, 1 - hypot((BAT[i][0] - a) / 0.05, ((j % 20) / 20 - w) / 0.09))), 0.95 + 0.1 * die(j % 20))), 47);
-const knob = (o, hue) => wood(o, KNOB, () => times(hue, 0.97), 47);
+const club = (o, hue, hits = []) => wood(o, BAT, (i, j) => times(hue, hits.reduce((k, [a, w, bad]) => k * (1 - bad * max(0, 1 - hypot((BAT[i][0] - a) / 0.05, ((j % 20) / 20 - w) / 0.09))), 0.95 + 0.1 * die(j % 20))), 6);
+const knob = (o, hue) => wood(o, KNOB, () => times(hue, 0.97), 6);
 // Where the hand lies the wood is dark from the heat of the turning, and a thin ring is burnt into it on both sides of that.
 function grip(o) {
   const ring = (a, b, k) => [[a, 0, thick(a) + 0.0004], [a + 0.0012, 0, thick(a) + k], [b - 0.0012, 0, thick(b) + k], [b, 0, thick(b) + 0.0004]];
@@ -47,7 +47,7 @@ const onLog = (a, w, more = 0) => { const r = TRUNK * rough(a, w) + more; return
 function trunk(o) {
   const n = 36, line = Array.from({ length: n + 1 }, (_, i) => [mix(...LOG, i / n), 0, TRUNK * (i && i < n ? 1 : 0.95)]), r = rings(line, 20, { lump: (i, j, w) => rough(line[i][0], w), cut: [0.02, 0.24] }), moss = (a, w) => max(0, sin(w * 1.0 - 0.9 + a * 2.2) * sin(a * 11 + 0.6) - 0.42) * 1.7;
   o.skin("bark", 0xffffff, r, { grain: [2.005, 3.2], seed: 50, tone: (i, j) => { const w = PI * 1.5 - (TURN * (j % 20)) / 20, m = moss(line[i][0], w), k = 1.02 + 0.3 * (die(i * 3 + (j % 20) * 11) - 0.5); return [mix(1.02, 0.66, m) * k, mix(0.94, 1.18, m) * k, mix(0.86, 0.42, m) * k]; }, worn: 0.1, fade: 0.2 });
-  cap(cap(o, r[0], true, { n: 4 }), r.at(-1), false, { n: 4 });
+  cap(o, r.at(-1), false, { n: 3 });
   // Two branches were here once.
   for (const [a, w, l, q] of [[0.6, 0.36, 0.046, 0.03], [0.17, 0.72, 0.03, 0.022]]) { const [, b, h] = onLog(a, PI * w, -0.012), stub = rings([0, 0.35, 0.8, 1].map((k) => [a + 0.014 * k, b + cos(PI * w) * l * k, q * (1.35 - 0.35 * min(1, k * 2)), undefined, h + sin(PI * w) * l * k]), 10); cap(o.skin("bark", 0xffffff, stub, { grain: [3, 6], seed: 5, tone: () => [0.95, 0.86, 0.78] }), stub.at(-1), false); }
   // On the bark he has drawn with chalk what is hidden in it, stroke by stroke.
@@ -101,22 +101,24 @@ function drive(c, k, was, w) {
 }
 
 // ---------- the stone that was split, the shell around it, the handle and the strip of cloth ----------
-const FLINT = 0x7392a9, CHALK = 0xf4e8d0, LINEN = 0xf4e8c6, THREAD = [0.72, 0.17, 0.12];
-// The blade, bite after bite: from the back over the ridge to the belly, [along, down]. Every bite is one face, and none is like its
-// neighbour.
-const BACK = [[0.146, -0.05], [0.19, -0.062], [0.24, -0.059], [0.295, -0.066], [0.35, -0.061], [0.405, -0.065], [0.46, -0.057], [0.51, -0.056], [0.56, -0.044], [0.612, -0.022]];
-const RIDGE = [[0.134, -0.002], [0.206, -0.008], [0.25, -0.024], [0.318, -0.004], [0.362, -0.022], [0.43, -0.006], [0.474, -0.024], [0.534, -0.012], [0.572, -0.026], [0.612, -0.022]];
-const BELLY = [[0.146, 0.05], [0.188, 0.075], [0.244, 0.087], [0.298, 0.099], [0.356, 0.097], [0.41, 0.094], [0.464, 0.078], [0.516, 0.059], [0.568, 0.025], [0.612, -0.022]];
-const HIGH = [0.032, 0.04, 0.033, 0.042, 0.034, 0.041, 0.032, 0.034, 0.02, 0.003];
+const FLINT = 0x6f8190, KEEN = 0xe8f0f3, SPLIT = 0x8fa6b6, CHALK = 0xf4e8d0, LINEN = 0xf4e8c6, THREAD = [0.72, 0.17, 0.12];
+// The blade is one piece with its tongue: its back, its belly, and between them the ridge on which the bites from both sides meet.
+const BACK = smooth([[0.134, -0.034], [0.15, -0.05], [0.2, -0.0605], [0.29, -0.065], [0.39, -0.0625], [0.48, -0.0565], [0.55, -0.0445], [0.612, -0.022]], 28);
+const BELLY = smooth([[0.134, 0.034], [0.154, 0.054], [0.2, 0.0765], [0.28, 0.096], [0.37, 0.0985], [0.45, 0.085], [0.52, 0.058], [0.576, 0.018], [0.612, -0.022]], 32);
+const TONGUE = [[0.138, 0.034], [0.108, 0.03], [0.066, 0.026], [0.04, 0.012], [0.036, -0.008], [0.05, -0.022], [0.1, -0.03], [0.132, -0.034]];
+// Where such a line is at a point along the handle.
+const on = (line, a) => { let i = 1; while (i < line.length - 1 && line[i][0] < a) i++; return mix(line[i - 1][1], line[i][1], span(a, line[i - 1][0], line[i][0])); };
+// Half of how thick it is at a place.
+const HIGH = [[0.03, 0.016], [0.13, 0.021], [0.2, 0.031], [0.4, 0.034], [0.52, 0.026], [0.612, 0.0008]];
+const full = (a, b) => { if (a < 0.14) return on(HIGH, a) * max(0.1, 1 - (b / 0.036) ** 2 * 0.8); const p = on(BACK, a), q = on(BELLY, a), m = mix(p, q, 0.42), t = min(1, b < m ? (m - b) / (m - p + 1e-4) : (b - m) / (q - m + 1e-4)); return 0.0012 + on(HIGH, a) * (1 - t ** 1.35); };
+// The band that cuts: so far it reaches in from the belly. It is hollow: white at the edge, steel blue where it ends.
+const KEENS = BELLY.slice(3), wide = (i) => 0.0175 * sin(PI * (i + 1.2) / (KEENS.length + 0.6)) ** 0.5 * (0.88 + 0.24 * die(i * 7)), sheen = (v) => mix(1.6, 0.46, v ** 0.75);
+const keen = (i, v) => { const p = KEENS[max(0, i - 1)], q = KEENS[min(KEENS.length - 1, i + 1)], l = hypot(q[0] - p[0], q[1] - p[1]), w = i < KEENS.length - 1 ? wide(i) * v : 0; return [KEENS[i][0] + ((q[1] - p[1]) / l) * w, KEENS[i][1] - ((q[0] - p[0]) / l) * w]; };
 function blade(o) {
-  // A corner between two of these lines: so far from the one to the other, a little beside where it should be, so high.
-  const row = (f) => BACK.map((_, i) => f(i)), last = BACK.length - 1, spot = (p, q, i, k, high, n) => { const s = i === last ? 0 : 1; return [mix(p[i][0], q[i][0], k) + s * 0.026 * (die(i * 3 + n) - 0.5), mix(p[i][1], q[i][1], k) + s * 0.01 * (die(i * 5 + n) - 0.5), HIGH[i] * (high + s * 0.24 * (die(i * 7 + n) - 0.5))]; };
-  const inner = row((i) => { const [a, b] = BELLY[i], [c, d] = RIDGE[i], k = i === last ? 0 : 0.12 + 0.13 * die(i + 2); return [mix(a, c, k), mix(b, d, k), mix(0.004, HIGH[i], k * 1.1)]; });
-  o.skin("shiny", FLINT, row((i) => [[...BACK[i], 0.004], spot(BACK, RIDGE, i, 0.45, 0.78, 1), [...RIDGE[i], HIGH[i]], spot(RIDGE, BELLY, i, 0.4, 0.84, 2), inner[i]]), { both: true, flat: 0.24, seed: 5, tone: (i, j) => [0.74, 0.94, 1.08, 1.06, 1.1][j], worn: 0.1, fade: 0.1 });
-  // What cuts: a bright band along the belly, eaten into the stone at every bite.
-  o.skin("plain", 0xffffff, row((i) => [inner[i], [...BELLY[i], 0.001]]), { both: true, flat: 0.05, tone: () => [1.12, 1.24, 1.34], worn: 0, fade: 0 });
-  // The tongue for the handle.
-  o.skin("shiny", FLINT, [[0.036, 0.013], [0.066, 0.026], [0.108, 0.03], [0.15, 0.042]].map(([a, r], i) => [[a, -r, 0.002], [a + 0.012 * die(i), 0.006 * die(i + 4), 0.022], [a, r, 0.002]]), { both: true, flat: 0.22, seed: 2, tone: () => 0.72, worn: 0.1, fade: 0.1 });
+  // Bite after bite from both edges, large ones and small ones, and a few where the tongue begins.
+  const bites = (belly, n, k) => Array.from({ length: n }, (_, i) => { const a = mix(0.148, 0.59, (i + 0.5) / n) + 0.026 * (die(i + k) - 0.5), p = on(BACK, a), q = on(BELLY, a), m = mix(p, q, 0.42); return [a, mix(m, belly ? q : p, 0.3 + 0.42 * die(i * 3 + k))]; });
+  o.flint("metal", FLINT, [...BACK, ...BELLY.slice(0, -1).reverse(), ...TONGUE], full, { spots: [...bites(0, 9, 4), ...bites(1, 10, 9), [0.12, -0.012], [0.116, 0.016], [0.082, 0.002], [0.052, 0.004]], seed: 6, tilt: 0.2, flat: 0.16, scoop: 0.44, ridge: 0.42, grain: 4.4, tone: (a, b) => 1.06 + 0.14 * span(b, -0.06, 0.09) });
+  o.skin("shiny", KEEN, KEENS.map((_, i) => [1, 0.55, 0.2, 0].map((v) => { const p = keen(i, v); return [...p, v ? full(...p) + 0.0012 : 0.0004]; })), { both: true, worn: 0, fade: 0, tone: (i, j) => sheen([1, 0.55, 0.2, 0][j]) * (0.9 + 0.2 * die(i * 3)) });
 }
 // The shell: a fat pebble, chalk outside. How high it is at a place: it rises from its rim as soft() draws it.
 const ROUND = [[0.128, 0], [0.165, -0.066], [0.27, -0.098], [0.4, -0.107], [0.53, -0.088], [0.625, -0.04], [0.644, 0.012], [0.6, 0.07], [0.5, 0.112], [0.37, 0.128], [0.23, 0.112], [0.148, 0.062]];
@@ -126,8 +128,8 @@ function egg(o) {
   o.soft("metal", CHALK, SHELL, FAT, { puff: PUFF });
   // At one place a piece has broken off long ago: there it is blue inside.
   const hole = (k, more, n = 10) => Array.from({ length: n + 1 }, (_, j) => { const v = (TURN * (j % n)) / n, r = k * (0.62 + 0.76 * die((j % n) + 3)), p = cos(v) * r * 0.062, q = sin(v) * r * 0.03, a = 0.305 + p + q * 0.5, b = -0.03 - p * 0.34 + q; return [a, b, dome(a, b) + more]; });
-  o.skin("plain", 0xe6d6b8, [hole(0.95, 0.0014), hole(1.13, 0.0006)], { flat: 0.2, seed: 3, tone: (i) => (i ? 0.92 : 0.52), worn: 0, fade: 0 });
-  o.skin("shiny", FLINT, [hole(0, 0.0012), hole(0.52, 0.0032), hole(0.98, 0.0016)], { flat: 0.36, seed: 8, tone: (i) => [1.05, 1, 0.62][i], worn: 0, fade: 0 });
+  o.skin("plain", 0xe6d6b8, [hole(0.94, 0.004), hole(1.15, 0.0004)], { flat: 0.2, scoop: 0, seed: 3, tone: (i) => (i ? 0.92 : 0.52), worn: 0, fade: 0 });
+  o.flint("metal", SPLIT, hole(0.98, 0).slice(0, -1).map((p) => p.slice(0, 2)), (a, b) => dome(a, b) + 0.0036, { size: () => 0.024, seed: 5, tilt: 0.42, flat: 0.24, scoop: 0.4, ridge: 0.5, worn: 0, fade: 0 });
 }
 // Where it cracks when the blow was not quite right.
 const CRACKS = [[[0.5, 0.01], [0.455, 0.028], [0.42, 0.004], [0.36, 0.036], [0.33, 0.018], [0.26, 0.05]], [[0.5, 0.01], [0.485, -0.03], [0.51, -0.052], [0.48, -0.092]], [[0.5, 0.01], [0.535, 0.036], [0.52, 0.066], [0.545, 0.094]], [[0.42, 0.004], [0.4, -0.03], [0.35, -0.046]]];
@@ -137,7 +139,7 @@ const middle = (l) => [0, 1].map((c) => l.reduce((a, p) => a + p[c], 0) / l.leng
 function shard(o, l, i) {
   const [a, b] = middle(l), ring = [...l, l[0]], row = (k, h) => ring.map(([p, q], j) => { const e = j % l.length, w = k * (0.94 + 0.12 * die(i * 9 + e)); return [mix(a, p, w), mix(b, q, w), h ? h + 0.008 * die(i * 7 + e) : 0.045]; });
   o.skin("plain", CHALK, [row(0, 0.082), row(0.62, 0.076), row(1, 0)], { flat: 0.1, seed: i + 1, tone: (k, j) => (die(i * 5 + k * 3 + j) > 0.86 ? [0.8, 0.62, 0.46] : 1), worn: 0, fade: 0.15 });
-  o.skin("shiny", FLINT, [row(1, 0), row(0.5, 0.022), row(0, 0.018)], { flat: 0.22, seed: i + 3, worn: 0, fade: 0.1 });
+  o.skin("metal", SPLIT, [row(1, 0), row(0.5, 0.022), row(0, 0.018)], { flat: 0.22, seed: i + 3, worn: 0, fade: 0.1 });
 }
 // The handle: a carved piece of light wood that gets thick where the hand ends.
 const GRIP = smooth([[-0.14, 0.036, 0.03, 0.026], [-0.122, 0.028, 0.042, 0.034], [-0.088, 0.011, 0.043, 0.038], [-0.03, -0.003, 0.036, 0.035], [0.04, -0.003, 0.037, 0.035], [0.1, 0, 0.042, 0.037], [0.138, 0, 0.043, 0.036]], 22);
@@ -192,16 +194,16 @@ export const KIT = {
         if (u < 1) return c.chip(0.5, 0, 5, CHALK, { far: 0.5, size: 5 }), c.dust(0.46, 0, 1, CHALK);
         // The shell bursts and flies to all sides, the blade is white from the blow for a moment, then the strip runs around the joint.
         c.body.userData.open = true;
-        c.quake(1); c.chip(0.42, 0, 22, CHALK, { far: 0.75, size: 6 }); c.chip(0.42, 0, 9, FLINT, { far: 0.6, size: 5 }); c.dust(0.3, 0, 3, CHALK); c.play("desk-stone"); c.play("desk-glass", 0.6);
+        c.quake(1); c.chip(0.42, 0, 22, CHALK, { far: 0.75, size: 6 }); c.chip(0.42, 0, 9, SPLIT, { far: 0.6, size: 5 }); c.dust(0.3, 0, 3, CHALK); c.play("desk-stone"); c.play("desk-glass", 0.6);
         let said = 0;
         const fly = (v) => {
           SHARDS.forEach((l, i) => { const g = c.own("_s" + i), w = span(v, 0, 0.6), m = middle(l), a = Math.atan2(m[1] - 0.005, m[0] - 0.42), far = 0.34 * out(w); c.grow(g, w >= 1 ? 0 : 1 - span(w, 0.6, 1)); c.slide(g, cos(a) * far * 1.25, sin(a) * far, -0.5 * w * (1 - w)); g.rotation.set(w * 3 * (i % 2 ? 1 : -1), w * 4 * sin(i), w * 4 * cos(i)); });
           c.tint(c.own("blade"), 0xffffff, 1 - span(v, 0.05, 0.4));
           wrap(span(v, 0.3, 1));
           // The light runs once along what cuts, up to the point.
-          const k = span(v, 0.42, 0.95), at = k * 7.4 + 1.2, [p, q] = [BELLY[floor(at)], BELLY[min(9, floor(at) + 1)]], star = c.own("_glint");
+          const k = span(v, 0.42, 0.95), at = mix(0.2, 0.606, k), star = c.own("_glint");
           c.grow(star, k < 1 ? 1.2 * sin(PI * k) : 0);
-          c.slide(star, mix(p[0], q[0], at % 1) - 0.37, mix(p[1], q[1], at % 1) - 0.018, -0.06);
+          c.slide(star, at - 0.37, on(BELLY, at) - 0.016, -0.06);
           star.rotation.x = k * 1.2;
           if (v > 0.3 + said * 0.23 && said < 3) c.play("desk-wind", 0.8, said++ / 3);
         };
@@ -242,7 +244,7 @@ export const KIT = {
           // As it lies there: a slice of a thick branch, with the knob still in it.
           const q = o.own("_slice", [-0.096, 0, 0]), n = 24, line = [[-0.134, 0, 0.0745], [-0.1305, 0, 0.0785], [-0.1, 0, 0.0795], [-0.0685, 0, 0.0785], [-0.065, 0, 0.0745]], r = rings(line, n, { lump: (i, j, w) => rough(0.3, w) * (1 + 0.03 * die(j)) });
           q.skin("bark", 0xffffff, r, { grain: [4, 4.2], seed: 7, tone: () => [1.05, 0.95, 0.86] });
-          cap(cap(q, r[0], true), r.at(-1), false, { n: 6 });
+          cap(q, r.at(-1), false, { n: 5 });
           q.wire("plain", 0x9a6c3c, [[-0.006, -0.0646, 0.01], [-0.032, -0.0643, 0.032], [-0.043, -0.0646, 0.055]], 0.0013, 3);
         },
       },

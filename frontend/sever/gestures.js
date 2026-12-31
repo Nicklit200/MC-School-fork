@@ -294,6 +294,7 @@ export function createGestures(h) {
         let d = a - grip.a;
         d -= Math.round(d / (2 * P)) * 2 * P;
         grip.a = a;
+        if (step.at) c.tool = [step.at[0] + cos(a) * 0.1, step.at[1] + sin(a) * 0.1];
         // A circle is best, but to and fro does it as well.
         const go = max(min(abs(d), 1.2), hypot(dx, dy) / (74 * h.scale()));
         turned += go;
@@ -408,7 +409,8 @@ export function createGestures(h) {
         markEl.hidden = false; put(markEl, p); markEl.style.setProperty("--u", u.toFixed(3)); markEl.classList.toggle("down", !!grip);
         want = { how: "hold", at: p };
       }
-      if (sign && way.uniforms && path) { way.uniforms.ink.value = glow; if (step.do !== "rub") { const all = sign.geometry.index.count, from = floor((u * all) / 6) * 6; sign.geometry.setDrawRange(from, all - from); } }
+      // The line of a stroke is gone while his finger is on it: on white things it would blind him.
+      if (sign && way.uniforms && path) { way.uniforms.ink.value = step.do === "rub" && grip ? 0 : glow; if (step.do !== "rub") { const all = sign.geometry.index.count, from = floor((u * all) / 6) * 6; sign.geometry.setDrawRange(from, all - from); } }
       hint(dt);
     }
     // The small hand.
