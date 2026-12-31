@@ -1,7 +1,7 @@
 // The estate: one great house that grows part by part. What every part is on each of its levels, what it takes, who has to live
 // here for it, and what it brings. He never puts anything anywhere: a part writes its stations into s.built at their fixed
 // places, so everything else in the game finds them as before. Rules without a screen, so that tests can cover them. Where it all
-// stands: plot.js, how it looks: wings.js and grounds.js, the window: basewin.js, how it grows before his eyes: growth.js.
+// stands: plot.js, how it looks: wings.js and estateground.js, the window: basewin.js, how it grows before his eyes: growth.js.
 import { BUILDS, FOLK, GRADES, ITEMS } from "./data.js";
 import { HEARTS, built, count, fortHp, isFort, missing, note, put, take } from "./inventory.js";
 import { ARRIVE, AT, BAGS, CHAMBERS, CLEAR, GARDEN, LINE, WINGS, inside } from "./plot.js";

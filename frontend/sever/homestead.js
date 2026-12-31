@@ -2,7 +2,7 @@
 // the fence. How far everything is stands in the state of the game, see estate.js.
 import { farm } from "./farm.js";
 import { FIT } from "./fittings.js";
-import { YARDS, back, fence, grounds, paintGround } from "./grounds.js";
+import { YARDS, back, fence, grounds, paintGround } from "./estateground.js";
 import { START, stageOf, stations } from "./estate.js";
 import { machine } from "./fittings.js";
 import { isBig } from "./halls.js";

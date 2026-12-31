@@ -1,7 +1,7 @@
 // The moment when the yard becomes a settlement: the fifth one has a place of his own, all of them come to the fire, one says
 // it, another one answers. Then the picture goes up until the whole estate is in it, and flags rise over the gates and across the
 // court, with dust and hammering. Nothing is asked and nothing has to be pressed. What it changes is written down before the
-// picture moves, so nothing can be lost on the way. The rules: works.js, the flags: festive() in grounds.js.
+// picture moves, so nothing can be lost on the way. The rules: works.js, the flags: festive() in estateground.js.
 import * as T from "three";
 import { REPLY, SPOKEN, found, grown } from "./works.js";
 import { LINE } from "./plot.js";

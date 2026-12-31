@@ -1,7 +1,7 @@
 // The ground plan of the estate: one great house in the form of a U, open to the south, where the picture is taken from. Where
 // every wing stands, where the stations are in it, who lives where, where the fence runs. x goes to the right, z down.
 // Measures without a screen, so that rules, tests and pictures use the same ones. What a part costs: estate.js, how it looks:
-// wings.js and grounds.js.
+// wings.js and estateground.js.
 const P = Math.PI, E = P / 2;
 
 // ---------- the ground ----------
