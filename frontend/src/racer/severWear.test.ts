@@ -114,13 +114,14 @@ describe('Sever clothes wear out', () => {
   })
 
   it('a set of simple clothes lasts four to six outings of somebody who is hit a good deal, the best armour several times that', () => {
-    // Measured with a robot in the wood and in the quarry: a clumsy player takes about twenty-two blows on one outing, see the notes of
-    // the change. How many outings until a piece is through, and until the first one of the set is.
-    const outings = (set: string[], blows = 22) => {
+    // Measured with a robot in the wood and in the quarry: a clumsy player takes about twenty-two blows on one outing, and three more on
+    // the road there as long as it is not free. Every fifth one is a hard one or comes from a great one. How many outings until the first
+    // piece of the set is through, and how many on the average.
+    const outings = (set: string[], blows = 25) => {
       let v = 7
       const dice = () => (v = (v * 16807) % 2147483647) / 2147483647, runs = Array.from({ length: 200 }, () => {
         const s = game({ gear: Object.fromEntries(set.map((k) => [ITEMS[k].slot, inv.make(k)])) }), end: number[] = []
-        for (let n = 1; end.length < set.length && n < 9999; n++) if (wear.tear(s, dice() < 0.12 ? 2 : 1, dice())?.gone) end.push(n / blows)
+        for (let n = 1; end.length < set.length && n < 9999; n++) if (wear.tear(s, dice() < 0.2 ? 2 : 1, dice())?.gone) end.push(n / blows)
         return [end[0], end.reduce((a, b) => a + b, 0) / end.length]
       })
       return [0, 1].map((i) => runs.reduce((a, r) => a + r[i], 0) / runs.length)
@@ -129,7 +130,7 @@ describe('Sever clothes wear out', () => {
     expect(first).toBeGreaterThan(2.8)
     expect(first).toBeLessThan(5)
     expect(mean).toBeGreaterThan(4)
-    expect(mean).toBeLessThan(6.5)
+    expect(mean).toBeLessThan(6)
     expect(best[1] / mean).toBeGreaterThan(2.5)
   })
 

@@ -372,33 +372,38 @@ export function survivor(s) {
     cap: gear.head?.k === "cap" ? 0x7d4231 : 0, capTrim: 0x9c5a40, helmet: gear.head?.k === "helmet" ? 0x4d5c46 : gear.head?.k === "visor" ? 0x2c3a46 : 0, more(k, part, w) { if (body === "titanarmor") titanium(k, part, w); if (gear.head?.k === "visor" || body === "suit") clad(gear, { ball, box, cyl, torus })(k, part, w); }, rags: rags(gear, LOOKS.skin[l.skin]), pack: ["bigpack", "armypack"].includes(gear.back?.k) ? 2 : gear.back ? 1 : 0,
   });
 }
-// What hangs on him by a thread: from a third downwards one can see it on him, see wear.js. Holes in cloth with a dark rim and what is
-// under it, cracks in what is hard. i: on which side the arm or the leg is.
+// What hangs on him by a thread: from a third downwards one sees it on him. Claws have gone through cloth, with a dark edge and what is
+// under it, and what is hard has cracks. All of it lies on the round of the body: around it (0 in front, half a turn at the back) and
+// up and down. i: on which side the arm or the leg is.
 function rags(gear, skin) {
   const torn = (slot) => { const o = gear[slot]; return o?.w < ITEMS[o?.k]?.wear * RAGS ? o.k : ""; }, head = torn("head"), body = torn("body"), legs = torn("legs"), feet = torn("feet");
   if (!head && !body && !legs && !feet) return null;
-  const RIM = 0x15110e, SHIRT = 0xd2cbb6, hard = !["jacket", "flightjacket"].includes(body);
-  // Flat on the front or the back of a round body: where, how wide and how high, how far it is turned.
-  const hole = (k, [x, y, z], w, h, turn, inside, lean = 0) => { const out = Math.sign(z) * 0.008; k.add("plain", ball, RIM, [x, y, z], [w, h, 0.026], [0, lean, turn]).add("plain", ball, inside, [x * 1.03, y - h * 0.06, z + out], [w * 0.68, h * 0.66, 0.024], [0, lean, turn]); };
-  const crack = (k, list, z, hex = 0x0c0e10) => { for (const [x, y, l, turn] of list) k.add("plain", box, hex, [x, y, z], [0.024, l, 0.02], [0, 0, turn]); };
-  return (k, part, i) => {
-    if (part === "torso" && body && !hard) {
-      for (const [x, y, w, h, t, z] of [[-0.085, 0.31, 0.12, 0.15, 0.5, 0.137], [0.1, 0.1, 0.13, 0.11, -0.4, 0.131], [0.09, 0.4, 0.13, 0.1, 0.3, -0.13], [-0.1, 0.12, 0.14, 0.17, -0.3, -0.128]]) hole(k, [x, y, z], w, h, t, SHIRT, x * (z > 0 ? 2.6 : -2.6));
-      for (const [x, z, t] of [[-0.12, 0.1, 0.3], [0.04, 0.118, -0.25], [0.15, -0.06, 0.4]]) k.add("plain", box, RIM, [x, -0.09, z], [0.04, 0.1, 0.014], [0, 0, t]);
-    } else if (part === "torso" && body) {
-      const z = { vest: 0.18, armor: 0.187, suit: 0.206, titanarmor: 0.172 }[body];
-      crack(k, [[-0.02, 0.34, 0.15, 0.7], [0.05, 0.24, 0.14, -0.5], [0.0, 0.14, 0.13, 0.55]], z);
-      for (const [x, y] of [[-0.1, 0.24], [0.11, 0.36]]) k.add("plain", ball, 0x0c0e10, [x, y, z - 0.012], [0.07, 0.07, 0.03]);
-      crack(k, [[0.08, 0.4, 0.14, 0.6], [-0.05, 0.2, 0.18, -0.5]], -z + 0.012);
+  const EDGE = 0x14100d, SHIRT = 0xcfc6ae, BLACK = 0x07090a, soft = ["jacket", "flightjacket"].includes(body);
+  // A line from point to point, narrow at its ends. on: how wide and how deep the body is there; a head is a ball: cy, b.
+  const line = (k, on, pts, wide, hex, out = 0) => {
+    const at = ([a, y]) => { const r = on.b ? Math.sqrt(Math.max(0.05, 1 - ((y - on.cy) / on.b) ** 2)) : 1; return [Math.sin(a) * (on.rx * r + out), y, Math.cos(a) * (on.rz * r + out) + (on.cz || 0)]; }, n = pts.length - 1, m = Math.max(1, Math.round(5 / n));
+    for (let s = 0; s < n * m; s++) {
+      const mix = (u) => { const v = Math.min(n - 1, Math.floor(u)), f = u - v; return pts[v].map((q, c) => q + (pts[v + 1][c] - q) * f); }, a = mix(s / m), b = mix((s + 1) / m), p = at(a), q = at(b), mid = at([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+      const lean = Math.atan2(Math.sin((a[0] + b[0]) / 2) / on.rx, Math.cos((a[0] + b[0]) / 2) / on.rz), across = (q[0] - p[0]) * Math.cos(lean) - (q[2] - p[2]) * Math.sin(lean), up = q[1] - p[1], end = 1 - Math.abs(((s + 0.5) / (n * m)) * 2 - 1);
+      k.add("plain", box, hex, mid, [wide * (0.35 + 0.65 * Math.min(1, end * 1.8)), Math.hypot(across, up) * 1.18, 0.014], [0, lean, Math.atan2(-across, up)]);
     }
-    if (part === "sleeve" && body && !hard) hole(k, [0.02 * i, -0.13, 0.076], 0.09, 0.12, 0.4 * i, SHIRT);
-    if (part === "arm" && body && !hard) hole(k, [0, -0.06, -0.062], 0.08, 0.11, 0.2, skin);
-    if (part === "thigh" && legs) { hole(k, [0.015, -0.42, 0.092], 0.12, 0.12, 0.3 * i, skin); if (i > 0) hole(k, [0.01, -0.2, 0.1], 0.09, 0.13, -0.5, skin); else hole(k, [0, -0.26, -0.1], 0.11, 0.12, 0.4, skin); }
-    if (part === "shin" && legs && i < 0) hole(k, [0, -0.16, 0.084], 0.07, 0.1, 0.5, skin);
-    // A toe looks out, and the sole hangs down.
-    if (part === "shin" && feet) k.add("plain", ball, RIM, [0.012 * i, -0.39, 0.15], [0.1, 0.07, 0.1]).add("plain", ball, SHIRT, [0.012 * i, -0.383, 0.16], [0.07, 0.055, 0.085]).add("plain", box, 0x0d0b0a, [0, -0.455, 0.15], [0.11, 0.02, 0.12], [0.35, 0, 0]);
-    if (part === "head" && head === "cap") for (const [x, y, z, w, d] of [[0.06, 0.285, 0.05, 0.11, 0.1], [-0.07, 0.265, -0.07, 0.1, 0.12]]) k.add("plain", ball, RIM, [x, y, z], [w, 0.05, d]).add("plain", ball, 0xb98a63, [x * 1.04, y + 0.008, z * 1.04], [w * 0.64, 0.045, d * 0.64]);
-    else if (part === "head" && head) for (const [x, z, l, t] of [[0.02, 0.06, 0.13, 0.5], [-0.012, -0.03, 0.12, -0.6], [0.03, -0.1, 0.1, 0.4]]) k.add("plain", box, 0x0a0c0d, [x, 0.322 - Math.abs(z) * 0.14, z], [0.022, 0.016, l], [0, t, 0]);
+  };
+  // So many claws side by side, from here to there, and what looks out between the edges.
+  const claw = (k, on, [a, y], [da, dy], n, wide, inside, gap = 0.062) => { for (let j = 0; j < n; j++) { const v = y - (j - (n - 1) / 2) * gap, c = a + (j % 2 ? 0.1 : -0.05), l = j === 1 || n < 3 ? 1 : 0.76; line(k, on, [[c - (da * l) / 2, v - (dy * l) / 2], [c + (da * l) / 2, v + (dy * l) / 2]], wide, EDGE, 0.004); line(k, on, [[c - da * l * 0.33, v - dy * l * 0.33], [c + da * l * 0.33, v + dy * l * 0.33]], wide * 0.46, inside, 0.009); } };
+  const crack = (k, on, a, y, h, s = 1) => { line(k, on, [[a, y], [a + 0.16 * s, y - h * 0.3], [a - 0.05 * s, y - h * 0.55], [a + 0.2 * s, y - h]], 0.02, BLACK, 0.004); line(k, on, [[a + 0.14 * s, y - h * 0.3], [a + 0.42 * s, y - h * 0.42]], 0.014, BLACK, 0.004); };
+  const P = Math.PI, chest = { rx: { vest: 0.221, armor: 0.227, suit: 0.215, titanarmor: 0.196 }[body] || 0.207, rz: { vest: 0.166, armor: 0.175, suit: 0.196, titanarmor: 0.163 }[body] || 0.139 };
+  return (k, part, i) => {
+    if (part === "torso" && soft) {
+      claw(k, chest, [0.5, 0.27], [1, -0.17], 3, 0.034, SHIRT); claw(k, chest, [P + 0.35, 0.3], [1.05, 0.18], 3, 0.034, SHIRT); claw(k, chest, [-0.95, 0.13], [0.6, 0.12], 2, 0.03, SHIRT);
+    } else if (part === "torso" && body) { crack(k, chest, -0.35, 0.42, 0.24); crack(k, chest, 0.5, 0.26, 0.17, -1); crack(k, chest, P - 0.3, 0.4, 0.26); crack(k, chest, P + 0.6, 0.25, 0.16, -1); }
+    if (part === "sleeve" && soft) claw(k, { rx: 0.078, rz: 0.078 }, [0.9 * i, -0.13], [1.5, 0.08], 2, 0.03, SHIRT, 0.055);
+    if (part === "arm" && soft) claw(k, { rx: 0.063, rz: 0.063 }, [1.1 * i, -0.1], [1.4, -0.06], 1, 0.036, skin);
+    if (part === "thigh" && legs) { const on = { rx: 0.095, rz: 0.102 }; claw(k, on, [0.3 * i, -0.2], [1.6, 0.09 * i], i > 0 ? 3 : 2, 0.03, skin, 0.055); claw(k, on, [P - 0.4 * i, -0.24], [1.4, 0.1], 2, 0.03, skin, 0.055); claw(k, { rx: 0.082, rz: 0.091 }, [0, -0.425], [1.5, 0.03 * i], 2, 0.042, skin, 0.05); }
+    if (part === "shin" && legs && i < 0) claw(k, { rx: 0.078, rz: 0.084 }, [0.2, -0.17], [1.4, -0.08], 2, 0.028, skin, 0.05);
+    // The leather gapes over the toes, and the sole hangs down.
+    if (part === "shin" && feet) k.add("plain", box, EDGE, [0, -0.404, 0.168], [0.1, 0.018, 0.05], [0.5, 0, 0.1 * i]).add("plain", box, EDGE, [0.03 * i, -0.36, 0.11], [0.026, 0.016, 0.1], [0.32, 0.3 * i, 0]).add("plain", box, 0x0d0b0a, [0, -0.462, 0.17], [0.112, 0.018, 0.1], [0.42, 0, 0]);
+    if (part === "head" && head === "cap") { const on = { rx: 0.1275, rz: 0.1375, cy: 0.2, b: 0.115, cz: -0.008 }; claw(k, on, [0.75, 0.262], [0.7, 0.05], 2, 0.026, 0x3a2a20, 0.036); claw(k, on, [P + 0.3, 0.25], [0.8, -0.05], 2, 0.026, 0x3a2a20, 0.036); }
+    else if (part === "head" && head) { const on = { rx: 0.145, rz: 0.16, cy: 0.2, b: 0.125, cz: -0.005 }; crack(k, on, 0.5, 0.305, 0.09); crack(k, on, P + 0.4, 0.3, 0.09, -1); crack(k, on, -1.2, 0.28, 0.07); }
   };
 }
 // The armour of titanium on whoever wears it: plates over the chest, one below the other, and shells on the shoulders.
