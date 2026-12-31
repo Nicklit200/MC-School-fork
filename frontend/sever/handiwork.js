@@ -388,9 +388,9 @@ export function createHandiwork(g) {
       goal = 1;
       yield* wait(0.45);
     }
-    // Where most of what he has built can be seen from there: things count by their size, his own twice.
+    // Where most of what he has built can be seen from there: things count by their size, and what he has set up himself most.
     function best(p) {
-      const all = [...site.items.map((q) => ({ x: q.mid.x, z: q.mid.z, w: min(1.6, Math.sqrt(q.size.x * q.size.y + q.size.z * q.size.y)) * (q.used ? 2 : 1) })), ...chores.flat().map((c) => c.view().at).filter((q) => q.y < p.y + 0.9).map((q) => ({ x: q.x, z: q.z, w: 1.3 }))].map((q) => ({ ...q, d: hypot(q.x - p.x, q.z - p.z), an: Math.atan2(q.x - p.x, q.z - p.z) })).filter((q) => q.d > 0.9 && q.d < 10);
+      const all = [...site.items.map((q) => ({ x: q.mid.x, z: q.mid.z, w: min(1.6, Math.sqrt(q.size.x * q.size.y + q.size.z * q.size.y)) * (q.used ? 2.4 : 0.5) })), ...chores.flat().map((c) => c.view().at).filter((q) => q.y < p.y + 0.9).map((q) => ({ x: q.x, z: q.z, w: 1.7 }))].map((q) => ({ ...q, d: hypot(q.x - p.x, q.z - p.z), an: Math.atan2(q.x - p.x, q.z - p.z) })).filter((q) => q.d > 0.9 && q.d < 10);
       let top = -1, an = 0;
       for (let i = 0; i < 48; i++) { const a = (i / 48) * 2 * P, sum = all.reduce((t, q) => { const e = abs(((q.an - a + 5 * P) % (2 * P)) - P); return t + (e < 0.74 ? q.w * cos(e * 1.7) * (q.d < 1.5 ? 0.5 : q.d > 6 ? 0.6 : 1) : 0); }, 0); if (sum > top) { top = sum; an = a; } }
       return [p.x + sin(an) * 3, p.z + cos(an) * 3];

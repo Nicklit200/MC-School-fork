@@ -33,11 +33,11 @@ export const SCRIPTS = {
   // ---------- the workshop ----------
   workshop: [
     // A beam on its posts, a roof over them, the bench, and its top planed smooth.
-    { sun: [28, 24, 2, 8], roof: 0, end: { at: [-6.9, -6] }, rounds: [
+    { sun: [28, 24, 2, 8], roof: 0, end: { at: [-6.6, -5.9], face: [-6.5, -8.3, 1.15], hour: 0.9 }, rounds: [
       { say: "Поднимите балку", do: [["hoist", { on: [-6.9, -4.12, N, 0], at: [0, 2.2, 0], size: [3.4, 0.17], hex: 0xc89a68, low: 1.5, rope: 0.24, fix: { by: "nail", at: [[-0.3, 2.2, 0.09]], say: "Прибейте балку" } }]] },
       { say: "Поставьте верстак", do: [["place", { item: "workbench", from: [0.3, 0.8] }]] },
       { say: "Обстругайте доску", do: [["plane", { item: "workbench", on: [-6.9, -8.1, 0], at: [-0.1, 0.99, 0.12] }]] },
-      { say: "Повесьте фонарь", do: [["fit", { what: "lantern", on: [-5.6, -4.2, N, 0], thick: 0, at: [0, 2.02, 0.02], from: [0.06, -0.4, 0.4], hold: "one", glow: { power: 13, far: 8 }, then: { swing: 0.3 }, view: { eye: 1.65 } }]] },
+      { say: "Повесьте фонарь", do: [["fit", { what: "lantern", on: [-5.55, -8.64, 0, 0], thick: 0, at: [0, 1.5, 0.15], hold: "one", glow: { power: 15, far: 9 }, then: { swing: 0.3 }, view: { eye: 1.6, far: 0.95 } }]] },
     ] },
     // The room of the gunsmith: boards on the wall, his bench, the vice, weapons on hooks, light.
     { sun: [8, 13, -14, 7], end: { at: [-6.9, -6.4] }, rounds: [
@@ -72,7 +72,7 @@ export const SCRIPTS = {
   // ---------- the carpentry ----------
   carpentry: [
     // A log is sawn, the table is set up, and the round blade is put on it.
-    { sun: [76, 18, 100, 8], end: { at: [-12.2, 3.4] }, rounds: [
+    { sun: [76, 18, 100, 8], end: { at: [-12.4, 5.3], face: [-12.85, 3, 0.85], hour: 0.88 }, rounds: [
       { say: "Отпилите бревно", do: [["saw", { on: [-13.9, 1.9, E, 0.06], log: true, stay: false }]] },
       { say: "Поставьте станок", do: [["place", { item: "sawtable", from: [0.3, 0.8], parts: "saw" }]] },
       { say: "Вставьте пилу", do: [["part", { item: "sawtable", what: "sawblade", at: [0, 0.84, 0], on: "top", step: 1, far: 0.95, from: [0.12, 0.12, 0.42], look: 0.92, spin: true, sound: "hand-tight" }]] },
@@ -191,9 +191,9 @@ export const SCRIPTS = {
   // ---------- behind the kitchen ----------
   farm: [
     // The first bed: dug, sown, watered, and the weeks fly.
-    { sun: [96, 30, 118, 10], end: { at: [8.6, -12.6], face: [8.4, -14.6, 0.5], hour: 0.74 }, rounds: [
+    { sun: [96, 30, 118, 10], end: { at: [8.6, -12.6], face: [9.1, -15, 0.75], hour: 0.76 }, rounds: [
       { do: [["bed", { field: 0 }]] },
-      { say: "Поставьте фонарь", do: [["fit", { what: "lamppost", on: [7, -13.2, 0, 0], thick: 0, at: [0, 0.95, 0], size: [0.2, 1.9], from: [0.12, 0.05, 0.4], hold: "sides", heavy: 0.8, sound: "hand-post", glow: { power: 26, far: 11, up: 0.6 }, view: { eye: 1.6, far: 1.2 } }]] },
+      { say: "Поставьте фонарь", do: [["fit", { what: "lamppost", on: [9.85, -14.7, 0, 0], thick: 0, at: [0, 0.95, 0], size: [0.2, 1.9], from: [0.12, 0.05, 0.4], hold: "sides", heavy: 0.8, sound: "hand-post", glow: { power: 26, far: 11, up: 0.6 }, view: { eye: 1.6, far: 1.2 } }]] },
     ] },
     // A fence with wire, the house of the hens, and grain: they come at once.
     { sun: [98, 28, 120, 9], end: { at: [14.3, -6.7], face: [16.1, -9.3, 0.6], hour: 0.76 }, rounds: [
