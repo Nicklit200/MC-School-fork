@@ -3,7 +3,7 @@ import { rand } from "../models.js";
 import { P, pick, wob } from "./kit.js";
 
 // A stand for hunters on four legs, with a ladder that points to the road.
-function stand(b, x, m, turn) {
+export function stand(b, x, m, turn) {
   const pole = 0xc8a888, plank = 0xb09478;
   b.at(x, -m, turn);
   b.shade(2.6, 2.6, 0.5);
@@ -18,7 +18,7 @@ function stand(b, x, m, turn) {
   for (let i = 0; i < 9; i++) b.rod("wood", 0xc0a488, -0.26, 0.35 + i * 0.36, 2.17 - i * 0.128, 0.26, 0.35 + i * 0.36, 2.17 - i * 0.128, 0.025, 5);
 }
 // A pine that the wind has thrown over: roots with earth, the trunk, broken branches.
-function fallen(b, x, m, turn, l = 7.5, r = 0.27) {
+export function fallen(b, x, m, turn, l = 7.5, r = 0.27) {
   b.at(x, -m, turn);
   b.shade(1.2, l, 0.5);
   b.rod("bark", 0xd8a888, 0, r + 0.1, l / 2, 0.15, r * 0.8, -l / 2, r, 10, r * 0.5);

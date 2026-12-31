@@ -141,9 +141,11 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #floats .xp { color: #7fe6d6; font-size: 1em; }
 #floats .good { color: #7fe57c; }
 #floats .warn { color: #f0a23a; }
+/* Three knocks at a closed door, for whoever plays without sound. */
+#floats .tuk { background: none; color: #ffe0a6; font-size: 1.12em; font-style: italic; text-shadow: 0 0 4px #000, 0 1px 3px #000; }
 #floats .miss { background: none; color: #dfe4e2; font-size: 1.15em; text-shadow: 0 1px 3px #000; }
 #speech { white-space: normal; width: max-content; }
-/* Words through the door of the lodge: a plate like all the others, see .plate below, in the colour of the light behind it. */
+/* Words through a door: a plate like all the others, see .plate below, in the colour of the light behind it. */
 .voice { position: absolute; left: 0; top: 0; margin: 0; width: max-content; max-width: min(15.5em, 40vw); padding: 0.32em 0.7em 0.4em; background: #101a18e8; border-bottom: 2px solid #ffb45a; font-size: 1.14em; line-height: 1.22; color: #ffe9c4; text-wrap: balance; }
 .voice:after { content: ""; position: absolute; left: 50%; top: 100%; margin: 2px 0 0 -6px; border: 6px solid transparent; border-top-color: #ffb45a; border-bottom: 0; }
 /* From the other end of the wood. */
