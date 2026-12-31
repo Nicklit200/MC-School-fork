@@ -21,7 +21,7 @@ import { things, tumble } from "./shelves.js";
 import { dwell, whole } from "./manor.js";
 import { AT, onTrack } from "./adit.js";
 import { villager } from "./homes.js";
-import { covers, deskOf, park, partsOf, berthOf } from "./bay.js";
+import { PARKED, besides, covers, deskOf, park, partsOf, berthOf } from "./bay.js";
 import * as hall from "./carbay.js";
 import { PLAN as BIG, covers as within2, deskOf as deskIn, isBig, partsOf as wallsOf } from "./halls.js";
 import { edgeOf } from "./works.js";
@@ -107,7 +107,8 @@ export function stall([x0, z0], bad, { hw, hd } = MEASURES.grom) {
   const fits = (x, z, rot) => {
     const c = Math.cos(rot), n = Math.sin(rot), dx = x0 - x, dz = z0 - z, u = Math.abs(dx * c - dz * n), v = Math.abs(dx * n + dz * c);
     if (u < hw + 0.7 && v < hd + 0.7) return false;
-    for (let a = -hw - 0.2; a <= hw + 0.21; a += (hw * 2 + 0.4) / 4) for (let b = -hd - 0.25; b <= hd + 0.26; b += (hd * 2 + 0.5) / 9) if (bad(x + a * c + b * n, z + b * c - a * n)) return false;
+    // So close that not even a post stands under it.
+    for (let a = -hw - 0.2; a <= hw + 0.21; a += (hw * 2 + 0.4) / 8) for (let b = -hd - 0.25; b <= hd + 0.26; b += (hd * 2 + 0.5) / 18) if (bad(x + a * c + b * n, z + b * c - a * n)) return false;
     return true;
   };
   // It has come from the border, so it looks into the place.
@@ -263,7 +264,8 @@ export function createWorld(scene, s, arrive) {
     if (at !== undefined && !bare && (zone || s.time - at < REGROW)) return;
     if (bare) { reseed(1000 + i * 77); return void add(t, x, z, rot, { id, node: NODES[t], seed: 1000 + i * 77, empty: true }); }
     if (place) { reseed(1000 + i * 77); return void add(t, x, z, rot, { id, node: NODES[t], seed: 1000 + i * 77 }); }
-    if (!zone && [...s.built, ...s.ruins, ...objects.filter((o) => s.spots[o.spot])].some((b) => Math.hypot(b.x - x, b.z - z) < 1.5)) return;
+    // What he rides stands today here and tomorrow there: before it only its own ground stays free.
+    if (!zone && [...s.built, ...s.ruins, ...objects.filter((o) => s.spots[o.spot])].some((b) => (PARKED.includes(b.t) ? besides(b, x, z) < 0.5 : Math.hypot(b.x - x, b.z - z) < 1.5))) return;
     // Nothing grows into a car.
     if (!zone && objects.some((o) => o.turned && leans(o, x, z, 0.6))) return;
     if (!zone && Object.values(s.folk).some((h) => Math.hypot(h.x - x, h.z - z) < 2.8)) return;
@@ -437,7 +439,7 @@ export function createWorld(scene, s, arrive) {
   const yard = zone ? [] : [...plan];
   // Bicycle and motorcycle stand in the garage, wherever that is now.
   if (!zone) park(s);
-  if (!zone) for (const b of s.built) if (BUILDS[b.t]) add(b.t, b.x, b.z, b.rot, { built: b, ...lodge(b.t), ...(b.t === "field" ? { fill: seen(b) } : {}), ...(isShelf(b) ? { store: "chest", fill: fillOf(s, b) } : { store: b.store ? b : null, name: b.store ? BUILDS[b.t].name : undefined }) });
+  if (!zone) for (const b of s.built) if (BUILDS[b.t]) add(b.t, b.x, b.z, b.rot, { built: b, ...(b.loose ? {} : lodge(b.t)), ...(b.t === "field" ? { fill: seen(b) } : {}), ...(isShelf(b) ? { store: "chest", fill: fillOf(s, b) } : { store: b.store ? b : null, name: b.store ? BUILDS[b.t].name : undefined }) });
   if (!zone) for (const [k, h] of Object.entries(s.folk)) {
     // First a tent and a heap of boards, later a house of their own.
     add(s.time - h.t > SETTLE && !h.raw ? "hut" : "camp", h.x, h.z, h.rot, { folk: k, fill: k, guest: guest(s, k) });

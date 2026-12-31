@@ -178,7 +178,7 @@ export function createLife(g) {
       if (!o) return [];
       p.turn = (p.turn || 0) + 1;
       // In the garage every place has its own work. Between two of them he is drawn to the old car.
-      if (b?.t === "garage") { const all = jobs(o, b.grade || 0, !!built(s, "moto"), p.turn), car = g.world.objects.find((v) => v.t === "truck"); return [...(car && !seat && p.turn % 4 === 1 ? under(car, homed(s) < 0).map((q) => ({ ...q, bench: car })) : []), ...all.map((q) => ({ ...q, bench: o }))]; }
+      if (b?.t === "garage") { const all = jobs(o, b.grade || 0, built(s, "moto")?.loose === undefined && !!built(s, "moto"), p.turn), car = g.world.objects.find((v) => v.t === "truck"); return [...(car && !seat && p.turn % 4 === 1 ? under(car, homed(s) < 0).map((q) => ({ ...q, bench: car })) : []), ...all.map((q) => ({ ...q, bench: o }))]; }
       // In the big houses everything has its place.
       if (isBig(o.t)) return inside(o, p.turn).map((q) => ({ ...q, bench: o }));
       const deep = (o.r || 0) + 0.5, hands = CRAFT[p.k][p.turn % 2];

@@ -71,6 +71,8 @@ export function fresh() {
     // The bicycle, see cycle.js: boxes without a part of it since the last one, what he was told of, the wreck of this trip, and
     // whether he rides it on this outing, or the motorcycle: "moto". tank: a canister of petrol that is in it already.
     cycle: { dry: 0, had: { wheel: 0, chain: 0, bike: false }, wreck: null, out: false, tank: 0 },
+    // What he sits on right now: "bike", "moto", "grom", or "" when he is on his feet, see saddle.js.
+    riding: "",
     // The car, see grom.js: what has been mounted on it, how whole it is, what hangs on it.
     grom: blank(),
     // At home: where he put the things of the old house, which of its walls he mended, what is left of his own ones.
@@ -102,7 +104,8 @@ export const give = (s, k, n = 1, w) => put(s.bag, slotCount(s), k, n, w);
 export const sumOf = (list, k) => list.reduce((a, o) => a + (o?.k === k ? o.n : 0), 0);
 // At home everything is at hand: the storehouse first, then what he carries.
 export function stores(s) {
-  return s.zone ? [s.bag] : [s.chest, s.bag, s.closet, ...s.built.filter((o) => o.store).map((o) => o.store), ...(runs(s) ? [s.truck] : [])];
+  // The boot of the old car as well, as soon as he has looked into it: what lies there he has.
+  return s.zone ? [s.bag] : [s.chest, s.bag, s.closet, ...s.built.filter((o) => o.store).map((o) => o.store), ...(runs(s) || s.count?.["open:truck"] ? [s.truck] : [])];
 }
 export const count = (s, k) => stores(s).reduce((a, l) => a + sumOf(l, k), 0);
 export function take(s, k, n) {

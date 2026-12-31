@@ -83,9 +83,9 @@ export const ITEMS = {
   block: { name: "Двигатель мотоцикла", max: 1, keep: true, note: "Две банки, ещё живой. Из старого мотоцикла в городке." },
   fuel: { name: "Канистра бензина", max: 5, keep: true, note: "Одной хватает на поездку на мотоцикле туда и обратно, «Грому» нужны две." },
   // The three pieces of a drawing: the engine, the armour, the turbine. The first one lies in the bunker.
-  plan: { name: "Схема, часть 1 из 3", max: 1, keep: true, note: "Чертёж форсированного двигателя. Михалыч поймёт." },
-  plan2: { name: "Схема, часть 2 из 3", max: 1, keep: true, note: "Чертёж тарана и брони для «Грома»." },
-  plan3: { name: "Схема, часть 3 из 3", max: 1, keep: true, note: "Чертёж турбины для «Грома»." },
+  plan: { name: "Схема, часть 1 из 3", max: 1, keep: true, dear: true, note: "Чертёж форсированного двигателя. Михалыч поймёт." },
+  plan2: { name: "Схема, часть 2 из 3", max: 1, keep: true, dear: true, note: "Чертёж тарана и брони для «Грома»." },
+  plan3: { name: "Схема, часть 3 из 3", max: 1, keep: true, dear: true, note: "Чертёж турбины для «Грома»." },
   // What «Гром» needs to run again, see grom.js: each of them lies in one place only.
   v8: { name: "Двигатель «Грома»", max: 1, keep: true, note: "Восемь цилиндров. С таким «Гром» обгонит всё, что ещё бегает." },
   radiator: { name: "Радиатор", max: 1, keep: true, note: "Соты целые. Для «Грома»." },

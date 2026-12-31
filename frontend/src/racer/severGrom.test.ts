@@ -114,11 +114,15 @@ describe('the car on its way', () => {
     expect(cycle.steed(s, 4)).toBe('moto')
     put(s, { fuel: 1 })
     expect(cycle.steed(s, 4)).toBe('grom')
+    // Without a hand on its wheel it stays where it is.
+    cycle.mount(s, 4)
+    expect([s.cycle.out, s.grom.tank, cycle.petrol(s)]).toEqual([false, 0, 2])
+    s.riding = 'grom'
     cycle.mount(s, 4)
     cycle.mount(s, 4)
     expect([s.cycle.out, s.grom.tank, cycle.petrol(s)]).toEqual(['grom', 1, 0])
     const r = again(s)
-    expect([r.grom.tank, r.cycle.out, cycle.steed(r, 4), grom.runs(r)]).toEqual([1, 'grom', 'grom', true])
+    expect([r.grom.tank, r.cycle.out, cycle.steed(r, 4), grom.runs(r), r.riding]).toEqual([1, 'grom', 'grom', true, 'grom'])
     cycle.depart(r, 4)
     r.zone = 4
     expect([r.grom.tank, cycle.rides(r), cycle.waiting(r)]).toEqual([2, 'grom', { t: 'truck' }])
@@ -130,14 +134,15 @@ describe('the car on its way', () => {
   it('breaks down far from home: he can only go home, and there it stands with all that lies in it', () => {
     const s = put(whole(), { fuel: 2 })
     s.count['open:chest'] = 1
+    s.riding = 'grom'
     cycle.mount(s, 4)
     cycle.depart(s, 4)
     s.zone = 4
     s.truck[40] = { k: 'steel', n: 7 }
     grom.dents(s, 0)
-    expect([grom.towed(s), cycle.rides(s), cycle.waiting(s), cycle.grounded(s, 6), cycle.grounded(s, 1), cycle.grounded(s, 0)]).toEqual([true, '', null, 'tow', 'tow', ''])
+    expect([grom.towed(s), cycle.rides(s), cycle.came(s), cycle.waiting(s), cycle.grounded(s, 6), cycle.grounded(s, 1), cycle.grounded(s, 0), cycle.afoot(s, 0)]).toEqual([true, '', '', null, 'tow', 'tow', '', ''])
     const r = again(s)
-    expect([r.zone, r.grom.left, r.truck[40]]).toEqual([4, 1, { k: 'steel', n: 7 }])
+    expect([r.zone, r.grom.left, r.truck[40], r.riding]).toEqual([4, 1, { k: 'steel', n: 7 }, ''])
     cycle.depart(r, 0)
     r.zone = 0
     const { moved } = stock.unload(r)
@@ -158,6 +163,7 @@ describe('a road that only the car can take', () => {
       expect([cycle.grounded(mine(), 8), cycle.steed(mine(), 8), cycle.grounded(mine({}, 0), 8)]).toEqual(['', 'grom', 'broken'])
       const dry = mine(); dry.chest = dry.chest.map((o: any) => (o?.k === 'fuel' ? { k: 'fuel', n: 1 } : o))
       expect([cycle.grounded(dry, 8), cycle.grounded(dry, 4)]).toEqual(['thirst', ''])
+      expect([cycle.still(dry, 'grom'), cycle.still(mine({}, 0), 'grom'), cycle.still(mine(), 'grom')]).toEqual(['thirst', 'broken', ''])
       const out = Object.assign(mine(), { zone: 4 })
       out.cycle.out = 'moto'
       expect(cycle.grounded(out, 8)).toBe('boxed')
@@ -415,38 +421,39 @@ describe('«Гром» in the game', () => {
     expect([g.nearest()?.what, plain(g.nearest()?.label)]).toEqual(['seat', 'Сесть в «Гром»'])
     g.use(); run(1.6)
     const go = document.querySelector<HTMLButtonElement>('#carbar [data-c=go]')!
-    expect(plain(go.getAttribute('aria-label'))).toMatch(/Ехать/)
+    expect(plain(go.getAttribute('aria-label'))).toMatch(/Карта/)
+    expect([g.cars.drives, s.riding]).toEqual([true, 'grom'])
     go.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }))
     expect([g.panel.mode, text('.panel h1') || text('#overlay h1')]).toEqual(['map', 'Грузовое депо'])
     g.panel.close(true)
     g.cars.leave(); run(1)
   })
 
-  it('is chosen in the window before the outing, says what it needs, and the map tells what each vehicle can do', () => {
+  it('stands in the window before the outing when he sits in it, and the map tells what each vehicle can do', () => {
     s.chest[20] = { k: 'fuel', n: 1 }
     g.panel.open('map', { place: 4 })
     const fleet = () => [...document.querySelectorAll('.fleet li')].map((e) => [e.getAttribute('aria-label'), e.className])
     // Over a free road all of them go without petrol.
-    expect(fleet()).toEqual([['Велосипед, мест: 15, без бензина', ''], ['Мотоцикл, мест: 30, без бензина', ''], ['«Гром», мест: 75, без бензина', ' on']])
+    expect(fleet()).toEqual([['Велосипед, мест: 15, не доедет', 'off'], ['Мотоцикл, мест: 30, без бензина', ''], ['«Гром», мест: 75, без бензина', '']])
     // Through the fog it takes some.
     s.roads.farm.dead.pop()
     g.panel.refresh()
-    expect(fleet()).toEqual([['Велосипед, мест: 15, без бензина', ''], ['Мотоцикл, мест: 30, бензин: 1', ' on'], ['«Гром», мест: 75, пустой бак', 'dry']])
-    op('go').click()
-    const button = (k: string) => op('kit:steed:' + k)
-    expect([plain(button('grom').textContent), button('moto').getAttribute('aria-pressed')]).toEqual(['«Гром»нужно 2 канистры', 'true'])
-    button('grom').click()
-    expect([s.cycle.pick, text('.goods .note')]).toEqual([undefined, expect.stringMatching(/^Бензина мало\./)])
+    expect(fleet()).toEqual([['Велосипед, мест: 15, не доедет', 'off'], ['Мотоцикл, мест: 30, бензин: 1', ''], ['«Гром», мест: 75, пустой бак', 'dry']])
+    s.riding = 'grom'
+    g.panel.refresh()
+    expect(fleet()[2]).toEqual(['«Гром», мест: 75, пустой бак', 'dry on'])
     s.chest[20].n = 5
     g.panel.refresh()
-    button('grom').click()
-    expect([s.cycle.pick, button('grom').className, text('.goods .note')]).toEqual(['grom', 'on', expect.stringMatching(/^На «Громе»\. Багажник на 75 ячеек\. На поездку уйдут две канистры\./)])
+    op('go').click()
+    expect([text('.leave .seat b'), document.querySelector('.steeds'), text('.leave p')]).toEqual(['75', null, expect.stringMatching(/^На «Громе» через туман/)])
+    s.riding = ''
     g.panel.close(true)
   })
 
   it('goes through the fog: two canisters, every dent is written down at once, a new start of the page costs nothing', async () => {
     s.roads.farm = { v: 2, dead: [], open: true }
     s.grom.hp = 90
+    s.cycle.pick = 'grom'
     g.changed()
     g.travel(4)
     await until(() => !!g.runner)

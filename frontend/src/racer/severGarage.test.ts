@@ -330,10 +330,15 @@ describe('Sever garage in the game', () => {
     to({ x: -0.9, z: -0.55 }); g.face(Math.PI)
     expect(g.nearest().t).toBe('garage')
     to({ x: -1.1, z: 0.7 }); g.face(-Math.PI / 2)
-    expect(g.nearest().t).toBe('bike')
+    // Beside the bicycle it means the saddle, and behind it the box, as long as something lies in there.
+    expect([g.nearest().t, g.nearest().what, g.nearest().label]).toEqual(['saddle', 'sit', 'Сесть на велосипед'])
+    s.built.find((b: any) => b.t === 'bike').store[0] = { k: 'log', n: 1 }
+    to({ x: -1.4, z: -0.45 }); g.face(0)
+    expect([g.nearest().t, g.nearest().what]).toEqual(['saddle', 'box'])
     g.use()
     expect([g.panel.mode, text('.store h2')]).toEqual(['store', 'Багажник'])
     g.panel.close(true)
+    s.built.find((b: any) => b.t === 'bike').store[0] = null
     // From outside, behind its wall, the hand finds nothing of it.
     to({ x: 1.8, z: 1.9 })
     expect(g.nearest()?.t).not.toBe('garage')
