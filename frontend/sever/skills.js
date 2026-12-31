@@ -1,7 +1,7 @@
 // What he has learnt, and what it does for him. Every number on the page of the skills comes out of the same function that the game asks:
 // the page asks it twice, as he is and as he will be with the next rank. Rules and words without a screen, so that tests can cover them.
 // How the page looks: skillpage.js. Names, promises and what comes on top at a rank: SKILLS in data.js.
-import { ITEMS, RANKS, SKILLS } from "./data.js";
+import { ITEMS, RANKS, SAFES, SKILLS } from "./data.js";
 import { ROLL } from "./roll.js";
 
 export const rank = (s, k) => (SKILLS[k] && s.skills?.[k]) || 0;
@@ -92,37 +92,41 @@ export const pick = (s) => bonus(s, "lock");
 export const hush = (s) => (has(s, "lock", 10) ? 0.65 : bonus(s, "lock"));
 
 // ---------- the page ----------
-const pct = (v) => Math.round(v * 100) + "%", more = (v) => "+" + pct(v), less = (v) => (v ? "−" : "") + pct(v), metres = (v) => plain(v) + " м";
+const pct = (v) => Math.round(v * 100) + "%", more = (v) => (v ? "+" : "") + pct(v), less = (v) => (v ? "−" : "") + pct(v), metres = (v) => plain(v) + " м";
 // The numbers of each skill, the one it is all about first. of: what the game asks, tell: how it is read, text: what it is, art: a picture of
 // that, a thing or, with an @, a sign of skillpage.js.
 export const SHOWS = {
-  gather: [{ of: second, tell: pct, text: "шанс на ещё одно бревно", art: "log" }, { of: deft, tell: pct, text: "быстрее добыча", art: "@clock" }],
-  smith: [{ of: brisk, tell: pct, text: "быстрее работа", art: "@clock" }, { of: twin, tell: pct, text: "шанс на вторую вещь", art: "plank" }],
+  gather: [{ of: second, tell: pct, text: "шанс на ещё одно бревно", art: "log" }, { of: deft, tell: pct, text: "добыча быстрее", art: "@clock" }],
+  smith: [{ of: brisk, tell: pct, text: "работа быстрее", art: "@clock" }, { of: twin, tell: pct, text: "шанс на вторую вещь", art: "plank" }],
   legs: [{ of: (s) => fleet(s) - 1, tell: more, text: "скорость бега", art: "boots" }, { of: (s) => rollOf(s, ROLL).way, tell: metres, text: "перекат", art: "@roll" }],
   shoot: [{ of: sparing, tell: pct, text: "выстрелов даром", art: "pistol" }, { of: (s) => eye(s) / 100, tell: more, text: "точность", art: "@aim" }],
   stamina: [{ of: (s) => 1 - effort(s), tell: less, text: "голод и жажда", art: "water" }, { of: (s) => 1 - rollPrice(s), tell: less, text: "цена переката", art: "@roll" }],
   melee: [{ of: (s) => force(s) - 1, tell: more, text: "сила удара", art: "machete" }, { of: (s) => tempo(s) - 1, tell: more, text: "скорость удара", art: "@clock" }],
   health: [{ of: life, tell: String, text: "здоровье", art: "@heart" }, { of: (s) => heals(s, "bandage"), tell: (v) => "+" + v, text: "лечит бинт", art: "bandage" }],
-  lock: [{ of: pick, tell: pct, text: "быстрее взлом", art: "@clock" }, { of: hush, tell: pct, text: "тише взлом", art: "@ear" }],
+  lock: [{ of: pick, tell: pct, text: "взлом быстрее", art: "@clock" }, { of: hush, tell: pct, text: "взлом тише", art: "@ear" }],
 };
 // He as he will be with one rank more.
 const next = (s, k) => ({ ...s, skills: { ...s.skills, [k]: rank(s, k) + 1 } });
 // One of these numbers twice, as words: as it is now, and as it will be, or nothing when he knows it all.
 export const read = (s, k, v) => [v.tell(v.of(s)), rank(s, k) < RANKS ? v.tell(v.of(next(s, k))) : null];
-// The next big step: [rank, what it brings], or nothing any more.
+// The next big step: [rank, what it brings], or nothing any more. Then what the steps behind him have brought.
 export const step = (s, k) => Object.entries(SKILLS[k].marks).map(([n, t]) => [+n, t]).find(([n]) => n > rank(s, k)) || null;
+export const won = (s, k) => Object.entries(SKILLS[k].marks).filter(([n]) => n <= rank(s, k)).map(([, t]) => t);
 
 // What would be good for him, judged by what he does most. Whatever he knows well already moves back in the row. Returns [skill, why].
 const WHY = {
   gather: "вы много рубите и собираете", smith: "вы много мастерите", legs: "вы всё время на ногах", shoot: "вы много стреляете",
-  stamina: "вам часто хочется есть и пить", melee: "вы много дерётесь", health: "вас часто ранят", lock: "замки вам пока не поддаются",
+  stamina: "вам часто хочется есть и пить", melee: "вы много дерётесь", health: "вас часто ранят", lock: "вы часто вскрываете замки", barred: "замки вам пока не поддаются",
 };
 export function advice(s) {
   const c = s.count || {}, all = (pre) => Object.keys(c).reduce((a, k) => a + (k.startsWith(pre) ? +c[k] || 0 : 0), 0), n = (k) => +c[k] || 0;
   const does = {
     gather: all("cut:") + (n("get:log") + n("get:stone") + n("get:fiber") + n("get:berry")) / 6, smith: all("craft:") * 0.8, legs: n("roll") * 2 + (s.trips || 0) * 2, shoot: n("shot") * 1.5,
-    stamina: n("dry") * 14, melee: (s.kills || 0) * 1.2, health: n("heal") * 5, lock: (n("pry") + n("saw") + n("safe")) * 8 + n("barred") * 20,
+    stamina: n("dry") * 14, melee: (s.kills || 0) * 1.2, health: n("heal") * 5, lock: (n("pry") + n("saw") + n("safe")) * 8,
   };
+  // He has stood before locks that are too good for him.
+  const barred = rank(s, "lock") < SAFES && n("barred") > 0;
+  if (barred) does.lock += n("barred") * 20;
   const open = Object.keys(SKILLS).filter((k) => rank(s, k) < RANKS), best = open.reduce((a, k) => (does[k] / (rank(s, k) + 1) > does[a] / (rank(s, a) + 1) ? k : a), open[0]);
-  return best ? [best, does[best] > 0 ? WHY[best] : "с него легко начать"] : null;
+  return best ? [best, does[best] > 0 ? WHY[barred && best === "lock" ? "barred" : best] : "с него легко начать"] : null;
 }

@@ -2,7 +2,7 @@
 // next rank, and what that costs. Its numbers come out of skills.js, from where the game has them as well. How it looks: skills.css.
 import { RANKS, SKILLS, TOP } from "./data.js";
 import { canLearn, errand, learn, level, points, price, rank } from "./inventory.js";
-import { SHOWS, advice, read, step } from "./skills.js";
+import { SHOWS, advice, read, step, won as has } from "./skills.js";
 import { glyph } from "./icons.js";
 import { num } from "./guns.js";
 
@@ -29,17 +29,17 @@ export function createSkillpage({ s, art, play }) {
   }
   function plan(k, why) {
     const v = SKILLS[k], n = rank(s, k), full = n >= RANKS, big = step(s, k), l = level(s), both = SHOWS[k].map((o) => read(s, k, o)), can = canLearn(s, k), row = (i, word) => '<tr class="' + (i ? "then" : "now") + '"><th>' + word + "</th>" + both.map((o) => "<td>" + o[i] + "</td>").join("") + "</tr>";
-    return '<section class="plan about' + (won === k ? " won" : "") + '"><header>' + art(v.art) + "<h2>" + v.name + "</h2><span>" + (full ? "Всё изучено" : "Ступень " + n + " из " + RANKS) + "</span></header><p>" + v.note + "." + (why ? '<b class="tip">Совет: ' + why + "</b>" : "") + "</p>" +
+    return '<section class="plan about' + (won === k ? " learnt" : "") + '"><header>' + art(v.art) + "<h2>" + v.name + "</h2><span>" + (full ? "Всё изучено" : "Ступень " + n + " из " + RANKS) + "</span></header><p>" + v.note + "." + (why ? '<b class="tip">Совет: ' + why + "</b>" : "") + "</p>" +
       "<table><tr><th></th>" + SHOWS[k].map((o) => "<td>" + picture(o.art) + "<small>" + o.text + "</small></td>").join("") + "</tr>" + row(0, "Сейчас") + (full ? "" : row(1, "Станет")) + "</table>" +
-      (big ? '<p class="mark"><i>Ступень ' + big[0] + "</i>" + big[1] + "</p>" : "") +
-      "<footer>" + (full ? "" : '<button data-op="learn:' + k + '" class="gold wide"' + (can ? "" : " disabled") + ' aria-label="' + v.name + ", ступень " + (n + 1) + '"><span>Изучить<small>' + (can ? num(price(s, k), "очко", "очка", "очков") : points(s) ? "нужно " + num(price(s, k), "очко", "очка", "очков") : "новое очко через " + (l.need - l.xp) + " опыта") + "</small></span></button>") + "</footer></section>";
+      (big ? '<p class="mark"><i>Ступень ' + big[0] + "</i>" + big[1] + "</p>" : "") + '<ul class="has">' + has(s, k).map((t) => "<li>" + glyph("check") + t + "</li>").join("") + "</ul>" +
+      "<footer>" + (full ? "" : '<button data-op="learn:' + k + '" class="gold wide"' + (can ? "" : " disabled") + ' aria-label="' + v.name + ", ступень " + (n + 1) + '"><span>Изучить<small>' + (can ? num(price(s, k), "очко", "очка", "очков") : points(s) ? "нужно " + num(price(s, k), "очко", "очка", "очков") : l.l < TOP ? "новое очко через " + (l.need - l.xp) + " опыта" : "выше уровня нет") + "</small></span></button>") + "</footer></section>";
   }
   return {
     view() {
       const free = points(s), l = level(s), tip = advice(s);
       // Whoever opens it looks at what he needs right now for the thing he is after, or else at what would be good for him.
       if (!SKILLS[at]) { const [what, k] = String(errand(s)?.goal || "").split(":"); at = what === "skill" && SKILLS[k] ? k : tip?.[0] || Object.keys(SKILLS)[0]; }
-      const html = '<section class="tree"><header>' + glyph("skills") + "<h2>Навыки</h2><span>Уровень " + l.l + '</span><b class="purse' + (free ? " some" : "") + '">' + (free ? num(free, "свободное очко", "свободных очка", "свободных очков") : l.l < TOP ? "Очков нет" : "Всё выше некуда") + '</b></header><div class="eight">' + Object.keys(SKILLS).map((k) => card(k, tip?.[0] === k)).join("") + "</div></section>" + plan(at, tip?.[0] === at ? tip[1] : "");
+      const html = '<section class="tree"><header>' + glyph("skills") + "<h2>Навыки</h2><span>Уровень " + l.l + '</span><b class="purse' + (free ? " some" : "") + '">' + (free ? num(free, "очко", "очка", "очков") : "Очков нет") + '</b></header><div class="eight">' + Object.keys(SKILLS).map((k) => card(k, tip?.[0] === k)).join("") + "</div></section>" + plan(at, tip?.[0] === at ? tip[1] : "");
       won = "";
       return html;
     },

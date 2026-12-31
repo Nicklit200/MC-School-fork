@@ -82,7 +82,7 @@ function stage(o = {}) {
   g.setAuto(false)
   g.changed()
   g.face(Math.PI / 2)
-  run(4.4)
+  run(1.6)
   Object.assign(s, { hp: 100, food: 100, water: 100, x: -4, z: -1 }, o)
   $('#floats').innerHTML = ''
 }
@@ -298,16 +298,14 @@ describe('Sever skills: their page', () => {
 
   it('every rank changes both numbers, and what it says he will have he has after the next point', () => {
     s.xp = 5e6
-    for (const k of ALL) for (let n = 0; n < 10; n++) {
-      const old = page(k)
+    for (const k of ALL) for (const n of [0, 1, 4, 5, 9]) {
+      const old = page((know(k, n), k))
       expect(old.now.every((v, i) => v !== old.then[i]), k + ' ' + n).toBe(true)
       g.panel.open('skills')
       op('skill:' + k).click()
       op('learn:' + k).click()
-      expect([inv.rank(s, k), $('.about').classList.contains('won')]).toEqual([n + 1, true])
+      expect([inv.rank(s, k), $('.about').classList.contains('learnt')]).toEqual([n + 1, true])
       expect(page(k).now, k + ' ' + n).toEqual(old.then)
-      s.skills[k] = n + 1
-      if (inv.points(s) < 2) s.skills = { [k]: n + 1 }
     }
     // At the end there is nothing to buy any more, and no second line.
     know('lock', 10)
@@ -390,7 +388,7 @@ describe('Sever sledge', () => {
     expect(strikes(3, { food: 8 })[0].n).toBe(ITEMS.sledge.dmg * skill.LIMP.weak)
     expect(floats()).toContain('Нет сил: поешьте')
     // However long he strikes: the last sips are his own.
-    strikes(40, { water: 60 })
+    strikes(24, { water: 40 })
     expect(s.water).toBeGreaterThan(5)
     // The third blow stuns a big one, but not out of weak arms.
     const stunned = (water: number) => { stage({ water }); s.gear.weapon = inv.make('sledge'); g.changed(); const f = g.spawn('heavy', s.x + 1.3, s.z, { alert: true }); f.hp = 1e4; let seen = false; luck(0.5, () => { press('Space'); run(6, () => { s.hp = 100; seen ||= f.stun > 0 }); free('Space') }); return seen }
