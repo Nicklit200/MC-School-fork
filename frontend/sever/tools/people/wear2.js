@@ -4,7 +4,7 @@
 // their own: so their colour ends exactly where they end, however small the sheet gets.
 import { mix, smooth } from "../tracer.js";
 import { eight, facets, half, hue, over, point, stroke } from "./cage.js";
-import { PIECES as MAN, bonesArm, bonesHead, bonesPants, bonesTrunk, her, slim } from "./man.js";
+import { PIECES as MAN, bonesArm, bonesHead, bonesTrunk, her, slim } from "./man.js";
 
 const { abs, cos, hypot, max, min, sign, sin, PI } = Math, D = PI / 180;
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a) => add([0, 0, 0], a, 1 / (hypot(...a) || 1));
@@ -23,10 +23,13 @@ function skin(o, v, more = 0) {
   }
   return add(o, v, far + more);
 }
-// Around his trunk: seven places from the middle in front to the middle at the back, so far over his skin, one number or one for each of
-// them. set: places given by hand, [x, z, y].
-const TURN = [0, 36, 62, 90, 112, 140, 180].map((a) => a * D);
-const ring = (y, d, set = {}) => half(y, TURN.map((a, k) => { if (set[k]) return set[k]; const [x, , z] = skin([0, y, -0.005], [sin(a), 0, cos(a)], d[k] ?? d); return [x, z]; }));
+// Around his trunk in ten corners: a broad flat plane in front and at the back, four planes on each side. So far over his skin, one number or
+// one for each of the five corners from the front to the back. set: corners given by hand, [x, z].
+const turn = (y, l) => [...l.map(([x, z, h = y]) => [-x, h, z]).reverse(), ...l.map(([x, z, h = y]) => [x, h, z])];
+const FIVE = [36, 62, 90, 112, 140].map((a) => a * D);
+const ring = (y, d, set = {}) => turn(y, FIVE.map((a, k) => { if (set[k]) return set[k]; const [x, , z] = skin([0, y, -0.005], [sin(a), 0, cos(a)], d[k] ?? d); return [x, z]; }));
+// The same close around his neck: how high in front and behind, how wide, how far to the front and to the back.
+const nape = (front, back, x, f, b) => turn(front, [30, 60, 90, 120, 150].map((a) => [sin(a * D) * x, cos(a * D) * (a < 90 ? f : b) - 0.012, mix(front, back, (1 - cos(a * D)) / 2)]));
 // Around his neck or his head: how high in front and how high behind, how wide, how far to the front and to the back.
 const NECK = [0, 30, 60, 90, 120, 150, 180].map((a) => a * D);
 const loop = (front, back, x, f, b, z = 0) => half(front, NECK.map((a) => [sin(a) * x, z + (cos(a) > 0 ? f : b) * cos(a), mix(front, back, (1 - cos(a)) / 2)]));
@@ -46,10 +49,14 @@ const bonesCoat = (p) => (p[1] < 1.25 ? bonesTrunk(p) : share("torso", "up", 0.5
 const bonesSleeve = (p) => (p[1] > 1.25 ? share("torso", "up", mix(1, 0.5, smooth(1.3, 1.42, p[1]))) : bonesArm(p));
 // What hangs down over his trousers goes with his legs, but in the middle it stays between them.
 const bonesFlap = ([x, y]) => (y > 0.965 ? bonesTrunk([x, y]) : share("hips", "thigh", smooth(0.965, 0.83, y) * smooth(0, 0.07, abs(x))));
+// A buckle or a pouch does not bend: all of it has the same share.
+const stiff = (t) => () => share("hips", "torso", t);
 const fit = (l) => (l ? her : (r) => r), thin = (l) => (l ? (r) => slim(r, 0.206, 0.86) : (r) => r);
 
 // ---------- paint ----------
 const cloth = (hex, low = 0.84) => { const c = hue(hex); return ({ p }) => over(over([0, 0, 0], c, low), c, smooth(1.0, 1.4, p[1])); };
+// The same with a belt: its lowest rows have colours of their own.
+const belted = (rows, hex) => { const l = rows.map(hue), rest = cloth(hex); return (s) => l[s.j] || rest(s); };
 const flat = (hex) => { const c = hue(hex); return () => c; };
 const rim = (rows) => [...rows[0], ...rows.slice(1).map((r) => r.at(-1)), ...rows.at(-1).slice(0, -1).reverse(), ...rows.slice(1, -1).reverse().map((r) => r[0]), rows[0][0]];
 // A plate is lighter above than below, and lightest along its edge.
@@ -59,31 +66,32 @@ const shine = (hex, light, { wide = 0.0065, k = 0.75, low = 0.86 } = {}) => (row
 };
 
 // ---------- plates ----------
-// rows: the outside of a plate from below upwards. back: where the edge ends for a point of it. The edge goes all around.
-function plate(rows, back) {
+// rows: the outside of a plate from below upwards. back: where the edge ends for a point of it. The edge goes all around, but tuck: the upper
+// one lies below the next plate and is left out.
+function plate(rows, back, tuck = 0) {
   const H = rows.length, W = rows[0].length, near = (v, n) => max(0, min(n - 1, v));
-  return Array.from({ length: H + 2 }, (_, j) => Array.from({ length: W + 2 }, (_, i) => (j && i && j <= H && i <= W ? rows[j - 1][i - 1] : back(rows[near(j - 1, H)][near(i - 1, W)]))));
+  return Array.from({ length: H + 2 - tuck }, (_, j) => Array.from({ length: W + 2 }, (_, i) => (j && i && j <= H && i <= W ? rows[j - 1][i - 1] : back(rows[near(j - 1, H)][near(i - 1, W)]))));
 }
 const open = { ring: false, soft: 0.1 };
-const slab = (id, on, rows, back, paint, more = {}) => ({ id, for: on, ...open, away: [0, 1.28, 0], size: [70, 70], bones: bonesTrunk, paint: paint(rows), ...more, rows: (l) => (more.fit || fit)(l)(plate(rows, back)) });
+const slab = (id, on, rows, back, paint, more = {}) => ({ id, for: on, ...open, away: [0, 1.28, 0], size: [70, 70], bones: bonesTrunk, paint: paint(rows), ...more, rows: (l) => (more.fit || fit)(l)(plate(rows, back, more.tuck)) });
 // One row of something that is the same on both sides, from the middle outwards: [x, z, y].
 const both = (y, l) => [...l.filter(([x]) => x > 0).reverse().map(([x, z, h = y]) => [-x, h, z]), ...l.map(([x, z, h = y]) => [x, h, z])];
 const forward = (d, w = 0.004) => ([x, y, z]) => [x + sign(x) * w, y, z - d], behind = (d, w = 0.004) => ([x, y, z]) => [x + sign(x) * w, y, z + d];
 // A narrow band along a line of points: from so far below it to so far above, out by d. from: a place inside, the band looks away from it.
 const band = (id, on, line, [lo, hi, d], hex, from, more = {}) => {
   const at = (p, y, k) => { const o = unit([p[0] - from[0], 0, p[2] - from[2]]); return [p[0] + o[0] * k, p[1] + y, p[2] + o[2] * k]; };
-  return { id, for: on, ...open, away: from, size: [30, 8], bones: bonesTrunk, paint: flat(hex), ...more, rows: (l) => (more.fit || fit)(l)([[lo, -0.014], [lo, d], [hi, d], [hi, -0.014]].map(([y, k]) => line.map((p) => at(p, y, k)))) };
+  return { id, for: on, ...open, away: from, size: [30, 8], bones: bonesTrunk, paint: flat(hex), ...more, rows: (l) => (more.fit || fit)(l)([[lo, d], [hi, d], [hi, -0.014]].map(([y, k]) => line.map((p) => at(p, y, k)))) };
 };
 // Around an arm or a leg, from the front over the outside to the back in three big planes: rows from the rim upwards, [how high outside, how
 // high in front and behind, middle x, how far outwards, to the front, to the back].
 const WRAP = [8, 62, 118, 172].map((a) => a * D);
-const shell = (list, turn = WRAP) => list.map(([y, e, x, o, f, b = f]) => turn.map((a) => [x + sin(a) * o, mix(e, y, max(0, sin(a))), cos(a) > 0 ? cos(a) * f : cos(a) * b]));
+const shell = (list, around = WRAP) => list.map(([y, e, x, o, f, b = f]) => around.map((a) => [x + sin(a) * o, mix(e, y, max(0, sin(a))), cos(a) > 0 ? cos(a) * f : cos(a) * b]));
 const inward = (k, [cx, cy, cz]) => ([x, y, z]) => [mix(cx, x, k), cy === null ? y : mix(cy, y, k), mix(cz, z, k)];
 const SHOULDER = { sides: true, fit: thin, away: [0.2, 1.33, 0], size: [60, 60] }, FOREARM = { sides: true, fit: thin, away: [0.212, 0.95, 0], size: [40, 56], bones: only("low") };
 // A small box: its middle, how wide, how high, how deep, turned around itself by a and leaning back by b.
 function box([x, y, z], [w, h, d], a = 0, b = 0) {
-  const at = (u, v, o) => { const q = o * cos(b) - v * sin(b), r = v * cos(b) + o * sin(b); return [x + u * cos(a) + q * sin(a), y + r, z + q * cos(a) - u * sin(a)]; }, r = (v, k) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, o]) => at((i * w * k) / 2, v, (o * d * k) / 2));
-  return [point(4, at(0, -h / 2, 0)), r(-h / 2, 1), r(h / 2, 1), point(4, at(0, h / 2, 0))];
+  const at = (u, v, o) => { const q = o * cos(b) - v * sin(b), r = v * cos(b) + o * sin(b); return [x + u * cos(a) + q * sin(a), y + r, z + q * cos(a) - u * sin(a)]; }, r = (v) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, o]) => at((i * w) / 2, v, (o * d) / 2));
+  return [point(4, at(0, -h / 2, 0)), r(-h / 2), r(h / 2), point(4, at(0, h / 2, 0))];
 }
 const block = (id, on, o, size, hex, { a = 0, b = 0, ...more } = {}) => ({ id, for: on, size: [16, 16], soft: 0, bones: bonesTrunk, paint: flat(hex), rows: (l) => fit(l)(box(o, size, a, b)), ...more });
 
@@ -92,27 +100,31 @@ const VEST = "body:vest", SHIRT = 0x4d5a66, SAND = 0x9f9a80, PALE = 0xb7b297, EA
 const VESTFRONT = [both(1.08, [[0.07, 0.139], [0.108, 0.127]]), both(1.112, [[0.082, 0.146], [0.136, 0.12]]), both(1.302, [[0.088, 0.173], [0.146, 0.133]]), both(1.386, [[0.082, 0.16], [0.124, 0.134]]), both(1.43, [[0.07, 0.14], [0.1, 0.12]])];
 const VESTBACK = [both(1.08, [[0.07, -0.128], [0.108, -0.112]]), both(1.112, [[0.082, -0.13], [0.136, -0.1]]), both(1.29, [[0.088, -0.158], [0.146, -0.118]]), both(1.388, [[0.082, -0.156], [0.124, -0.134]]), both(1.434, [[0.07, -0.142], [0.1, -0.124]])];
 // Over his shoulder from the front to the back. Beside the neck it does not climb up on it.
-const STEPS = [8, 38, 62, 88, 116, 142, 172].map((a) => a * D);
+const STEPS = [8, 40, 68, 96, 134, 172].map((a) => a * D);
 // The same below a heavy plate: its ends go in behind it.
-const FEW = [20, 48, 88, 130, 162].map((a) => a * D), DIVE = [0.006, 0.022, 0.026, 0.022, 0.006];
-const strap = (a, b, thick, steps = STEPS) => steps.map((s, n) => { const d = thick[n] ?? thick; const v = [0, sin(s), cos(s)], [l, r] = [a, b].map((x) => skin([x, 1.37, 0], v)), q = min(0.012, max(-0.012, (l[1] - r[1]) / 2)), m = add(add(l, r), r, 0).map((c, i) => (l[i] + r[i]) / 2); return [[a - 0.003, 0.002, q], [a, d, q], [b, d, -q], [b + 0.003, 0.002, -q]].map(([x, k, up]) => [x, m[1] + v[1] * k + up, m[2] + v[2] * k]); });
+const FEW = [24, 66, 114, 158].map((a) => a * D), DIVE = [0.006, 0.026, 0.026, 0.006];
+const strap = (a, b, thick, steps = STEPS) => steps.map((s, n) => {
+  const v = [0, sin(s), cos(s)], [l, r] = [a, b].map((x) => skin([x, 1.37, 0], v)), y = (l[1] + r[1]) / 2, z = (l[2] + r[2]) / 2, lean = min(0.012, max(-0.012, (l[1] - r[1]) / 2)), d = thick[n] ?? thick;
+  return [[a - 0.003, 0.002, lean], [a, d, lean], [b, d, -lean], [b + 0.003, 0.002, -lean]].map(([x, k, up]) => [x, y + v[1] * k + up, z + v[2] * k]);
+});
 // Something small on a strap: how far from the middle, how far up over the shoulder in degrees, how far over his skin.
-const onStrap = (id, on, x, turn, d, size, hex, { up, ...more } = {}) => block(id, on, skin([x, 1.37, 0], [0, sin(turn * D), cos(turn * D)], d), size, hex, { b: up ? 0.12 : turn * D * 0.75, a: 0.12, ...more });
+const onStrap = (id, on, x, rise, d, size, hex, more = {}) => block(id, on, skin([x, 1.37, 0], [0, sin(rise * D), cos(rise * D)], d), size, hex, { a: 0.12, b: rise * D * 0.75, ...more });
 // A pouch: a box with a lid that stands out a little. The first point: the middle of its back below. a: turned outwards.
 function pouch([x, y, z], a, w, h, d) {
   const c = cos(a), s = sin(a), at = (u, v, o) => [x + u * c + o * s, y + v, z + o * c - u * s];
   return [[0.004, 0, 1], [0.008, d - 0.004, 1], [h * 0.58, d, 1], [h * 0.56, d + 0.007, 1.08], [h * 0.97, d + 0.004, 1.08], [h, 0, 1.04]].map(([v, o, k]) => [at(-w * k, v, 0), at(-w * k, v, o), at(w * k, v, o), at(w * k, v, 0)]);
 }
-const bag = (id, on, o, a, [w, h, d], low, lid) => ({ id, for: on, ...open, soft: 0.06, away: [0, 1.1, 0], size: [32, 44], bones: bonesTrunk, paint: ({ j }) => hue(j > 2 ? lid : low), rows: (l) => fit(l)(pouch(o, a, w, h, d)) });
-// Cloth below the armour: tucked into the trousers, a fold above the belt, over the shoulders, and close to the neck.
-const under = (d, fold = d) => [ring(0.955, -0.003), ring(1.008, -0.002), ring(1.026, 0.004), ring(1.036, fold - 0.002), ring(1.066, fold), ring(1.1, d), ring(1.225, d), ring(1.31, d), ring(1.385, d, { 3: [0.216, 0] }), ring(1.436, d, { 2: [0.176, 0.078], 3: [0.226, 0], 4: [0.184, -0.068] }), ring(1.472, d)];
-const neckline = [loop(1.478, 1.5, 0.078, 0.071, 0.071, -0.012), loop(1.486, 1.51, 0.054, 0.052, 0.052, -0.012)];
-const arm = (d) => [sleeve(0.91, d + 0.002), sleeve(1.0, d - 0.001), sleeve(1.056, [d - 0.002, d - 0.001, d - 0.003, d + 0.004]), sleeve(1.088, [d + 0.002, d + 0.004, d + 0.006, d]), sleeve(1.116, [d - 0.003, d - 0.003, d - 0.006, d - 0.001]), sleeve(1.17, d + 0.003), sleeve(1.3, d), sleeve(1.36, d - 0.001), sleeve(1.404, d - 0.004), sleeve(1.436, -0.004)];
+const bag = (id, on, o, a, [w, h, d], low, lid) => ({ id, for: on, ...open, soft: 0.06, away: [0, 1.1, 0], size: [32, 44], bones: stiff(0.93), paint: ({ j }) => hue(j > 2 ? lid : low), rows: (l) => fit(l)(pouch(o, a, w, h, d)) });
+// Cloth below the armour: tucked into the trousers, a belt or a fold above it, over the shoulders and close to the neck.
+const above = (d) => [ring(1.3, d), ring(1.436, d, { 1: [0.176, 0.078], 2: [0.226, 0], 3: [0.184, -0.068] }), ring(1.472, d), nape(1.478, 1.5, 0.078, 0.079, 0.088)], neckEnd = nape(1.486, 1.51, 0.054, 0.058, 0.066);
+// The sleeve from its elbow up. Two or three rows around the joint, or it would fold like a hose.
+const upper = (d) => [sleeve(1.05, [d - 0.002, d - 0.001, d - 0.003, d + 0.004]), sleeve(1.088, [d + 0.002, d + 0.004, d + 0.006, d]), sleeve(1.12, [d - 0.003, d - 0.003, d - 0.005, d - 0.001]), sleeve(1.34, d + 0.001), sleeve(1.404, d - 0.004), sleeve(1.436, -0.004)];
 const vest = [
   { id: "vest-shirt", for: VEST, size: [130, 110], soft: 0.45, bones: bonesCoat, paint: cloth(SHIRT), with: ["vest-shirt", "vest-plate*", "vest-belt", "vest-strap"],
-    rows: (l) => fit(l)([...under(0.008, 0.017), neckline[0], loop(1.497, 1.527, 0.071, 0.068, 0.068, -0.012), loop(1.496, 1.526, 0.064, 0.061, 0.061, -0.012), neckline[1]]) },
-  { id: "vest-sleeve", for: VEST, sides: true, size: [70, 150], soft: 0.3, bones: bonesSleeve, paint: cloth(SHIRT, 0.9), rows: (l) => thin(l)([sleeve(0.84, -0.005), sleeve(0.82, 0.006), sleeve(0.852, 0.01), sleeve(0.858, 0.006), ...arm(0.01)]) },
-  { id: "vest-belt", for: VEST, size: [90, 24], soft: 0.3, bones: bonesTrunk, paint: flat(EARTH), rows: (l) => fit(l)([ring(1.096, 0.008), ring(1.094, 0.018), ring(1.206, 0.018), ring(1.208, 0.008)]) },
+    rows: (l) => fit(l)([ring(0.955, -0.003), ring(1.026, 0.004), ring(1.036, 0.015), ring(1.066, 0.017), ring(1.1, 0.008), ...above(0.008), nape(1.497, 1.527, 0.071, 0.076, 0.085), nape(1.496, 1.526, 0.063, 0.068, 0.077), neckEnd]) },
+  { id: "vest-sleeve", for: VEST, sides: true, size: [70, 150], soft: 0.3, bones: bonesSleeve, paint: cloth(SHIRT, 0.9), rows: (l) => thin(l)([sleeve(0.84, -0.005), sleeve(0.82, 0.006), sleeve(0.852, 0.01), sleeve(0.858, 0.006), sleeve(1.0, 0.01), ...upper(0.01)]) },
+  // On both sides a band from the plate in front to the one at the back.
+  { id: "vest-belt", for: VEST, sides: true, ...open, soft: 0.3, away: [0, 1.15, 0], size: [36, 24], bones: bonesTrunk, paint: flat(EARTH), rows: (l) => fit(l)([[1.096, 0.004], [1.094, 0.018], [1.206, 0.018], [1.208, 0.004]].map(([y, d]) => [44, 70, 98, 126].map((a) => skin([0, y, -0.005], [sin(a * D), 0, cos(a * D)], d)))) },
   slab("vest-plate-front", VEST, VESTFRONT, forward(0.035), shine(SAND, PALE), { size: [90, 90], with: ["vest-plate*", "vest-strap", "vest-pouch*"] }),
   slab("vest-plate-back", VEST, VESTBACK, behind(0.035), shine(SAND, PALE), { size: [90, 90] }),
   { id: "vest-strap", for: VEST, sides: true, ...open, soft: 0.15, away: [0.1, 1.37, 0], size: [28, 80], bones: bonesCoat, paint: flat(0x8e8a72), rows: (l) => fit(l)(strap(0.074, 0.13, 0.022)) },
@@ -120,7 +132,7 @@ const vest = [
   // A buckle on each strap, a radio on one of them.
   onStrap("vest-buckle", VEST, 0.102, 17, 0.026, [0.064, 0.02, 0.01], INK, { sides: true }),
   onStrap("vest-plate-radio", VEST, 0.1, 37, 0.036, [0.046, 0.082, 0.03], INK),
-  onStrap("vest-plate-aerial", VEST, 0.112, 50, 0.064, [0.007, 0.13, 0.007], 0x14181a, { up: 1 }),
+  onStrap("vest-plate-aerial", VEST, 0.112, 50, 0.064, [0.007, 0.13, 0.007], 0x14181a, { b: 0.12 }),
 ];
 
 // ---------- the heavy vest ----------
@@ -128,28 +140,28 @@ const ARMOR = "body:armor", STEEL = 0x636f61, GLEAM = 0x838e7f, DUSK = 0x343b37,
 const ARMORFRONT = [both(1.15, [[0.074, 0.158], [0.116, 0.138]]), both(1.19, [[0.092, 0.17], [0.148, 0.132]]), both(1.318, [[0.096, 0.203], [0.164, 0.146]]), both(1.4, [[0.086, 0.18], [0.144, 0.138]]), both(1.446, [[0.07, 0.152], [0.106, 0.128]])];
 const ARMORBACK = [both(1.13, [[0.074, -0.138], [0.116, -0.116]]), both(1.17, [[0.092, -0.146], [0.148, -0.11]]), both(1.312, [[0.096, -0.182], [0.164, -0.13]]), both(1.4, [[0.086, -0.174], [0.144, -0.134]]), both(1.452, [[0.07, -0.156], [0.106, -0.128]])];
 // What hangs before his hips is two plates side by side, and each of them goes with its own leg: one sheet over both of them would be torn
-// askew whenever he runs. half of it: [y, x and z of its edge in the middle, x and z of the corner, x and z of its outer edge].
+// askew whenever he runs. Rows of one of them: [y, then x and z of its edge in the middle, of the corner and of its outer edge].
 const hang = (l) => l.map(([y, a, b, c]) => [a, b, c].map(([x, z]) => [x, y, z])), HANG = { sides: true, away: [0.06, 0.88, 0], bones: () => share("hips", "thigh", 0.85) };
 // Behind the two of them a tongue of cloth hangs down from his belt.
-const tongue = (id, on, low, w, z, hex) => ({ id, for: on, ...open, away: [0, 0.9, 0], size: [16, 24], bones: only("hips"), paint: flat(hex), rows: (l) => fit(l)(plate([both(low, [[w * 0.8, z]]), both(low + 0.03, [[w, z + 0.004]]), both(1.0, [[w, z]])], forward(0.012))) });
-const FLAP = hang([[0.776, [0.007, 0.152], [0.058, 0.15], [0.09, 0.139]], [0.81, [0.007, 0.158], [0.072, 0.154], [0.108, 0.139]], [0.9, [0.007, 0.154], [0.076, 0.149], [0.116, 0.13]], [1.014, [0.007, 0.15], [0.074, 0.145], [0.112, 0.125]]]);
+const tongue = (id, on, low, w, z, hex) => ({ id, for: on, ...open, away: [0, 0.9, 0], size: [16, 24], bones: only("hips"), paint: flat(hex), rows: (l) => fit(l)(plate([both(low, [[w * 0.8, z]]), both(low + 0.03, [[w, z + 0.004]]), both(1.0, [[w, z - 0.016]])], forward(0.012))) });
+const FLAP = hang([[0.776, [0.007, 0.152], [0.058, 0.15], [0.09, 0.139]], [0.81, [0.007, 0.158], [0.072, 0.154], [0.108, 0.139]], [0.9, [0.007, 0.154], [0.076, 0.149], [0.116, 0.13]], [1.0, [0.007, 0.124], [0.074, 0.119], [0.112, 0.1]]]);
 const ARMSHELL = shell([[1.262, 1.29, 0.212, 0.092, 0.088], [1.372, 1.372, 0.212, 0.1, 0.099], [1.45, 1.436, 0.204, 0.076, 0.088], [1.49, 1.476, 0.15, 0.03, 0.06]]);
 const ARMPLATE = shell([[0.872, 0.872, 0.212, 0.05, 0.054], [0.975, 0.975, 0.212, 0.074, 0.073], [1.046, 1.03, 0.212, 0.074, 0.074]]);
-// A collar that stands up around his neck: [out, up] at its foot and at its edge, seven places from the front to the back.
+// A collar that stands up around his neck: its foot and its upper edge in seven places from the front to the back, [x, z, y].
 const collar = (foot, top, thick, inner) => [half(1.45, foot), half(1.5, top), half(1.5, top.map(([x, z, y]) => { const l = hypot(x, z + 0.012) || 1; return [x * (1 - thick / l), z - ((z + 0.012) * thick) / l, y + 0.002]; })), inner];
 const FOOT = [[0, 0.128, 1.44], [0.066, 0.12, 1.448], [0.108, 0.078, 1.474], [0.122, 0, 1.488], [0.106, -0.075, 1.476], [0.06, -0.122, 1.458], [0, -0.13, 1.452]];
 const inside = loop(1.47, 1.5, 0.07, 0.066, 0.066, -0.012);
-const tight = { size: [110, 90], soft: 0.45, bones: bonesCoat, rows: (l) => fit(l)([...under(0.01), ...neckline]) }, tightSleeve = { sides: true, size: [70, 150], soft: 0.3, bones: bonesSleeve, rows: (l) => thin(l)([sleeve(0.84, -0.005), sleeve(0.83, 0.005), ...arm(0.011)]) };
+const tight = { sides: true, size: [70, 130], soft: 0.3, bones: bonesSleeve, rows: (l) => thin(l)([sleeve(0.84, -0.005), sleeve(0.83, 0.006), ...upper(0.011)]) };
 const armor = [
-  { id: "armor-cloth", for: ARMOR, ...tight, paint: cloth(DUSK), with: ["armor-cloth", "armor-front", "armor-back", "armor-belt", "armor-collar"] },
-  { id: "armor-sleeve", for: ARMOR, ...tightSleeve, paint: cloth(DUSK, 0.95) },
-  { id: "armor-belly", for: ARMOR, size: [100, 40], soft: 0.3, bones: bonesTrunk, paint: flat(WEB), with: ["armor-belly", "armor-front", "armor-back", "armor-pouch*"], rows: (l) => fit(l)([ring(1.04, 0.014), ring(1.046, 0.023), ring(1.19, 0.024), ring(1.195, 0.01)]) },
-  { id: "armor-belt", for: ARMOR, size: [90, 16], soft: 0.2, bones: bonesTrunk, paint: flat(INK), rows: (l) => fit(l)([ring(1.002, 0.006), ring(1.0, 0.028), ring(1.046, 0.03), ring(1.048, 0.016)]) },
-  block("armor-buckle", ARMOR, [0, 1.023, 0.136], [0.058, 0.036, 0.016], 0x8d8767),
+  // The belt and the broad band around his belly are rows of the cloth.
+  { id: "armor-cloth", for: ARMOR, size: [100, 100], soft: 0.4, bones: bonesCoat, paint: belted([INK, INK, INK, INK, WEB], DUSK), with: ["armor-cloth", "armor-front", "armor-back", "armor-pouch*", "armor-collar"],
+    rows: (l) => fit(l)([ring(0.955, -0.003), ring(1.002, 0.006), ring(1.0, 0.028), ring(1.046, 0.03), ring(1.048, 0.022), ring(1.19, 0.024), ring(1.196, 0.01), ...above(0.01).slice(1), neckEnd]) },
+  { id: "armor-sleeve", for: ARMOR, ...tight, paint: cloth(DUSK, 0.95) },
+  block("armor-buckle", ARMOR, [0, 1.023, 0.136], [0.058, 0.036, 0.016], 0x8d8767, { bones: stiff(0.16) }),
   slab("armor-front", ARMOR, ARMORFRONT, forward(0.05), shine(STEEL, GLEAM), { size: [90, 90] }),
   slab("armor-back", ARMOR, ARMORBACK, behind(0.045), shine(STEEL, GLEAM), { size: [90, 90] }),
   tongue("armor-tongue", ARMOR, 0.79, 0.068, 0.134, 0x3a423b),
-  slab("armor-flap", ARMOR, FLAP, forward(0.02), shine(STEEL, GLEAM, { low: 0.8 }), { ...HANG, size: [40, 60] }),
+  slab("armor-flap", ARMOR, FLAP, forward(0.02), shine(STEEL, GLEAM, { low: 0.8 }), { ...HANG, size: [40, 60], tuck: 1 }),
   { id: "armor-collar", for: ARMOR, size: [90, 36], soft: 0.12, bones: only("torso"), paint: ({ j }) => hue(j === 1 ? 0x919b8c : j ? DUSK : STEEL), rows: (l) => fit(l)(collar(FOOT, [[0, 0.112, 1.482], [0.052, 0.107, 1.5], [0.092, 0.066, 1.545], [0.106, -0.006, 1.562], [0.096, -0.07, 1.566], [0.056, -0.11, 1.57], [0, -0.118, 1.571]], 0.014, inside)) },
   { id: "armor-strap", for: ARMOR, sides: true, ...open, soft: 0.15, away: [0.1, 1.37, 0], size: [20, 50], bones: bonesCoat, paint: flat(WEB), rows: (l) => fit(l)(strap(0.096, 0.14, DIVE, FEW)) },
   slab("armor-shoulder", ARMOR, ARMSHELL, inward(0.8, [0.205, 1.35, 0]), shine(STEEL, GLEAM), { ...SHOULDER, bones: () => share("torso", "up", 0.65) }),
@@ -167,29 +179,29 @@ const LAMES = [
   lame([[1.046, [0.15, 0.014], [0.072, 0.138], [0.126, 0.09, 0.024]], [1.094, [0.162, 0.01], [0.074, 0.15], [0.136, 0.098, 0.02]], [1.186, [0.154, 0.006], [0.074, 0.142], [0.142, 0.1, 0.014]]]),
 ];
 const blade = (rows) => rows.map((r) => r.map(([x, z, y]) => [x, y, z]));
-const BLADES = [blade([[[0.03, -0.148, 1.214], [0.104, -0.14, 1.226], [0.15, -0.1, 1.25]], [[0.03, -0.17, 1.316], [0.114, -0.158, 1.32], [0.164, -0.108, 1.33]], [[0.03, -0.166, 1.404], [0.106, -0.15, 1.406], [0.15, -0.106, 1.4]], [[0.03, -0.146, 1.45], [0.084, -0.134, 1.452], [0.116, -0.112, 1.446]]]), blade([[[0.028, -0.122, 1.046], [0.09, -0.116, 1.056], [0.126, -0.082, 1.074]], [[0.028, -0.136, 1.13], [0.1, -0.128, 1.136], [0.142, -0.088, 1.146]], [[0.028, -0.144, 1.236], [0.104, -0.132, 1.24], [0.146, -0.094, 1.246]]])];
+const BLADES = [blade([[[0.03, -0.148, 1.214], [0.104, -0.14, 1.226], [0.15, -0.1, 1.25]], [[0.03, -0.17, 1.316], [0.114, -0.158, 1.32], [0.164, -0.108, 1.33]], [[0.03, -0.166, 1.404], [0.106, -0.15, 1.406], [0.15, -0.106, 1.4]], [[0.03, -0.146, 1.45], [0.084, -0.134, 1.452], [0.116, -0.112, 1.446]]]), blade([[[0.028, -0.126, 1.046], [0.092, -0.12, 1.056], [0.13, -0.084, 1.074]], [[0.028, -0.148, 1.236], [0.104, -0.138, 1.24], [0.148, -0.098, 1.246]]])];
 // Down his back, every plate over the next one below it: [y, z of his back there].
 const SPINE = [[1.04, 0.122], [1.118, 0.132], [1.2, 0.144], [1.284, 0.162], [1.368, 0.164]];
-const scale = ([y, z], i) => { const w = 0.036 + i * 0.0035; return [both(y, [[0, -z - 0.03, y - 0.014], [w * 0.8, -z - 0.02, y + 0.004]]), both(y + 0.034, [[0, -z - 0.03], [w, -z - 0.016]]), both(y + 0.092, [[0, -z - 0.012], [w * 0.9, -z - 0.001]])]; };
-const UPPER = shell([[1.348, 1.364, 0.212, 0.112, 0.104], [1.424, 1.414, 0.21, 0.108, 0.108], [1.486, 1.464, 0.2, 0.076, 0.092], [1.516, 1.494, 0.146, 0.028, 0.06]]), LOWER = shell([[1.216, 1.246, 0.212, 0.09, 0.086], [1.3, 1.314, 0.212, 0.101, 0.097], [1.392, 1.388, 0.212, 0.096, 0.092]]);
+const scale = ([y, z], i) => { const w = 0.036 + i * 0.0035; return [both(y, [[0, -z - 0.032, y - 0.014], [w * 0.86, -z - 0.022, y + 0.006]]), both(y + 0.092, [[0, -z - 0.013], [w, -z - 0.001]])]; };
+const UPPER = shell([[1.348, 1.364, 0.212, 0.112, 0.104], [1.424, 1.414, 0.21, 0.108, 0.108], [1.486, 1.464, 0.2, 0.076, 0.092], [1.516, 1.494, 0.146, 0.028, 0.06]]), LOWER = shell([[1.216, 1.246, 0.212, 0.093, 0.089], [1.392, 1.388, 0.212, 0.1, 0.096]]);
 const BRACER = shell([[0.868, 0.868, 0.212, 0.05, 0.054], [0.98, 0.98, 0.212, 0.076, 0.074], [1.062, 1.034, 0.212, 0.078, 0.076]]);
 const HIP = shell([[0.79, 0.77, 0.1, 0.112, 0.122], [0.874, 0.87, 0.1, 0.12, 0.134], [0.998, 0.994, 0.094, 0.085, 0.113]], [10, 52, 92, 122].map((a) => a * D));
 const titan = [
-  { id: "titan-cloth", for: TITAN, ...tight, paint: cloth(NIGHT), with: ["titan-cloth", "titan-front*", "titan-blade*", "titan-collar"] },
-  { id: "titan-sleeve", for: TITAN, ...tightSleeve, paint: cloth(NIGHT, 0.95) },
-  { id: "titan-belt", for: TITAN, size: [90, 14], soft: 0.2, bones: bonesTrunk, paint: flat(0x191e22), rows: (l) => fit(l)([ring(0.992, 0.006), ring(0.99, 0.026), ring(1.034, 0.026), ring(1.036, 0.006)]) },
-  block("titan-buckle", TITAN, [0, 1.012, 0.128], [0.056, 0.036, 0.016], GOLD),
-  ...LAMES.map((rows, i) => slab("titan-front" + i, TITAN, rows, forward(i ? 0.034 : 0.046), shine([SKY, BLUE, DEEP][i], ICE, { low: 0.9 }), { size: [90, 50], with: ["titan-front*"] })),
+  { id: "titan-cloth", for: TITAN, size: [100, 100], soft: 0.4, bones: bonesCoat, paint: belted(Array(4).fill(0x191e22), NIGHT), with: ["titan-cloth", "titan-front*", "titan-blade*", "titan-collar"],
+    rows: (l) => fit(l)([ring(0.955, -0.003), ring(0.992, 0.006), ring(0.99, 0.026), ring(1.034, 0.026), ring(1.036, 0.01), ...above(0.01), neckEnd]) },
+  { id: "titan-sleeve", for: TITAN, ...tight, paint: cloth(NIGHT, 0.95) },
+  block("titan-buckle", TITAN, [0, 1.012, 0.128], [0.056, 0.036, 0.016], GOLD, { bones: stiff(0.1) }),
+  ...LAMES.map((rows, i) => slab("titan-front" + i, TITAN, rows, forward(i ? 0.034 : 0.046), shine([SKY, BLUE, DEEP][i], ICE, { low: 0.9 }), { size: [90, 50], with: ["titan-front*"], tuck: +!!i })),
   band("titan-gold", TITAN, LAMES[0][0], [-0.004, 0.012, 0.004], GOLD, [0, 1.28, -0.06]),
-  ...BLADES.map((rows, i) => slab("titan-blade" + i, TITAN, rows, behind(0.036), shine([BLUE, DEEP][i], ICE), { sides: true, size: [50, 60], away: [0.05, 1.28, 0], with: ["titan-blade*", "titan-spine*"] })),
-  ...SPINE.map((v, i) => slab("titan-spine" + i, TITAN, scale(v, i), behind(0.022), shine(SKY, ICE, { wide: 0.005 }), { size: [30, 30], with: ["titan-spine*", "titan-blade*"] })),
+  ...BLADES.map((rows, i) => slab("titan-blade" + i, TITAN, rows, behind(0.036), shine([BLUE, DEEP][i], ICE), { sides: true, size: [50, 60], away: [0.05, 1.28, 0], with: ["titan-blade*", "titan-spine*"], tuck: i })),
+  ...SPINE.map((v, i) => slab("titan-spine" + i, TITAN, scale(v, i), behind(0.022), shine(SKY, ICE, { wide: 0.005 }), { size: [30, 30], with: ["titan-spine*", "titan-blade*"], tuck: +(i < 4) })),
   { id: "titan-collar", for: TITAN, size: [90, 36], soft: 0.12, bones: only("torso"), paint: ({ j }) => hue(j === 1 ? ICE : j ? NIGHT : BLUE), rows: (l) => fit(l)(collar(FOOT, [[0, 0.106, 1.486], [0.052, 0.1, 1.492], [0.09, 0.06, 1.518], [0.102, -0.008, 1.535], [0.092, -0.068, 1.54], [0.054, -0.104, 1.543], [0, -0.112, 1.544]], 0.01, inside)) },
   { id: "titan-strap", for: TITAN, sides: true, ...open, soft: 0.1, away: [0.1, 1.37, 0], size: [20, 50], bones: bonesCoat, paint: flat(DEEP), rows: (l) => fit(l)(strap(0.092, 0.142, DIVE, FEW)) },
-  slab("titan-shoulder-low", TITAN, LOWER, inward(0.82, [0.205, 1.35, 0]), shine(DEEP, ICE), { ...SHOULDER, bones: only("up") }),
+  slab("titan-shoulder-low", TITAN, LOWER, inward(0.82, [0.205, 1.35, 0]), shine(DEEP, ICE), { ...SHOULDER, bones: only("up"), tuck: 1 }),
   slab("titan-shoulder", TITAN, UPPER, inward(0.84, [0.2, 1.36, 0]), shine(SKY, ICE), { ...SHOULDER, bones: () => share("torso", "up", 0.55) }),
   band("titan-shoulder-gold", TITAN, UPPER[0], [-0.004, 0.011, 0.003], GOLD, [0.205, 1.35, 0], { sides: true, fit: thin, bones: () => share("torso", "up", 0.55) }),
   slab("titan-bracer", TITAN, BRACER, inward(0.7, [0.212, null, 0]), shine(BLUE, ICE), FOREARM),
-  slab("titan-hip", TITAN, HIP, inward(0.84, [0.1, null, 0]), shine(BLUE, ICE), { ...HANG, size: [60, 60] }),
+  slab("titan-hip", TITAN, HIP, inward(0.84, [0.1, null, 0]), shine(BLUE, ICE), { ...HANG, size: [60, 60], tuck: 1 }),
 ];
 
 // ---------- the suit of a sapper ----------
@@ -197,20 +209,22 @@ const SUIT = "body:suit", MOSS = 0x59614a, LEAF = 0x747c5c, SEAM = 0x3a4031, FER
 const SUITFRONT = [both(1.13, [[0.088, 0.186], [0.13, 0.158]]), both(1.17, [[0.104, 0.2], [0.158, 0.154]]), both(1.33, [[0.104, 0.218], [0.166, 0.166]]), both(1.412, [[0.094, 0.202], [0.138, 0.162]])];
 const APRON = hang([[0.654, [0.006, 0.164], [0.062, 0.162], [0.094, 0.15]], [0.69, [0.006, 0.174], [0.082, 0.17], [0.118, 0.15]], [0.86, [0.006, 0.18], [0.094, 0.174], [0.134, 0.148]], [0.99, [0.006, 0.158], [0.09, 0.152], [0.128, 0.128]]]);
 // Three broad plates down his back, each over the next one below it.
-const SUITBACK = [[1.084, 0.14, 0.116], [1.186, 0.156, 0.13], [1.292, 0.17, 0.134]].map(([y, z, w]) => [both(y, [[w * 0.66, -z - 0.036, y - 0.004], [w, -z - 0.012, y + 0.012]]), both(y + 0.05, [[w * 0.7, -z - 0.036], [w * 1.08, -z - 0.008]]), both(y + 0.122, [[w * 0.68, -z - 0.018], [w * 1.02, -z + 0.006]])]);
+const SUITBACK = [[1.084, 0.14, 0.116], [1.186, 0.156, 0.13], [1.292, 0.17, 0.134]].map(([y, z, w]) => [both(y, [[w * 0.66, -z - 0.036, y - 0.004], [w, -z - 0.012, y + 0.012]]), both(y + 0.122, [[w * 0.7, -z - 0.02], [w * 1.06, -z + 0.004]])]);
 // Sleeves of thick rings, one over the other: [from, to, how thick below, above].
-const RINGS = [[0.838, 0.93, 0.026, 0.02], [0.92, 1.035, 0.032, 0.022], [1.03, 1.125, 0.034, 0.024], [1.115, 1.25, 0.036, 0.026]];
+const RINGS = [[0.838, 0.93, 0.026, 0.02], [0.921, 1.035, 0.032, 0.022], [1.026, 1.125, 0.034, 0.024], [1.116, 1.25, 0.036, 0.026]];
+const sleeves = cloth(MOSS, 0.9), DARK = hue(0x232819), ringed = (s) => over(sleeves(s), DARK, 0.75 * max(...RINGS.map(([, b]) => (s.p[1] < b ? smooth(b - 0.028, b - 0.006, s.p[1]) : 0))));
 const suit = [
   { id: "suit-coat", for: SUIT, size: [130, 110], soft: 0.6, bones: (p) => (p[1] < 0.965 ? bonesFlap(p) : bonesCoat(p)), paint: cloth(MOSS), with: ["suit-coat", "suit-plate-front", "suit-plate-back*", "suit-collar"],
-    rows: (l) => fit(l)([ring(0.93, 0.004), ring(0.9, 0.028), ring(0.93, 0.036), ring(1.02, 0.038), ring(1.03, 0.028), ring(1.12, 0.042), ring(1.24, 0.042), ring(1.35, 0.036, { 3: [0.226, 0] }), ring(1.43, 0.034, { 2: [0.196, 0.104], 3: [0.25, 0], 4: [0.2, -0.094] }), ring(1.485, 0.028), loop(1.5, 1.52, 0.09, 0.09, 0.09, -0.012)]) },
-  { id: "suit-sleeve", for: SUIT, sides: true, size: [80, 160], soft: 0.45, bones: bonesSleeve, paint: cloth(MOSS, 0.9), rows: (l) => thin(l)([sleeve(0.846, -0.004), ...RINGS.flatMap(([a, b, lo, hi]) => [sleeve(a, lo - 0.006), sleeve(a + 0.012, lo), sleeve(b, hi)]), sleeve(1.24, 0.032), sleeve(1.256, 0.04), sleeve(1.35, 0.034), sleeve(1.41, 0.026), sleeve(1.45, 0.0)]) },
+    rows: (l) => fit(l)([ring(0.93, 0.004), ring(0.9, 0.028), ring(0.93, 0.036), ring(1.02, 0.038), ring(1.03, 0.028), ring(1.12, 0.042), ring(1.3, 0.04), ring(1.43, 0.034, { 1: [0.196, 0.104], 2: [0.25, 0], 3: [0.2, -0.094] }), ring(1.485, 0.028), nape(1.5, 1.52, 0.09, 0.09, 0.09)]) },
+  // Every ring throws its shadow on the one below it.
+  { id: "suit-sleeve", for: SUIT, sides: true, size: [80, 160], soft: 0.45, bones: bonesSleeve, paint: ringed, rows: (l) => thin(l)([sleeve(0.846, -0.004), ...RINGS.flatMap(([a, b, lo, hi]) => [sleeve(a, lo), sleeve(b, hi)]), sleeve(1.241, 0.04), sleeve(1.35, 0.034), sleeve(1.41, 0.026), sleeve(1.45, 0)]) },
   { id: "suit-collar", for: SUIT, size: [110, 50], soft: 0.4, bones: only("torso"), paint: ({ j }) => hue([MOSS, MOSS, LEAF, SEAM][j]),
     rows: (l) => { const [a, ...r] = collar([[0, 0.182, 1.418], [0.088, 0.164, 1.424], [0.138, 0.1, 1.452], [0.154, 0, 1.474], [0.136, -0.09, 1.462], [0.08, -0.146, 1.446], [0, -0.156, 1.44]], [[0, 0.168, 1.548], [0.08, 0.15, 1.55], [0.124, 0.088, 1.57], [0.137, -0.004, 1.586], [0.12, -0.086, 1.594], [0.07, -0.134, 1.598], [0, -0.144, 1.599]], 0.021, loop(1.47, 1.5, 0.08, 0.078, 0.078, -0.012)); return fit(l)([a.map(([x, y, z]) => [x * 0.86, y - 0.012, z * 0.8]), a, ...r]); } },
   slab("suit-plate-front", SUIT, SUITFRONT, forward(0.045), shine(LEAF, FERN), { size: [90, 80] }),
   band("suit-stripe", SUIT, both(1.36, [[0.066, 0.2125]]), [-0.013, 0.013, 0.003], OCHRE, [0, 1.36, 0]),
   tongue("suit-tongue", SUIT, 0.68, 0.078, 0.144, 0x4b533d),
-  slab("suit-plate-apron", SUIT, APRON, forward(0.024), shine(LEAF, FERN, { low: 0.75 }), { ...HANG, size: [44, 80] }),
-  ...SUITBACK.map((rows, i) => slab("suit-plate-back" + i, SUIT, rows, behind(0.03), shine(LEAF, FERN), { size: [70, 34], with: ["suit-plate-back*"] })),
+  slab("suit-plate-apron", SUIT, APRON, forward(0.024), shine(LEAF, FERN, { low: 0.75 }), { ...HANG, size: [44, 80], tuck: 1 }),
+  ...SUITBACK.map((rows, i) => slab("suit-plate-back" + i, SUIT, rows, behind(0.03), shine(LEAF, FERN), { size: [70, 34], with: ["suit-plate-back*"], tuck: +(i < 2) })),
 ];
 
 // ---------- gloves ----------
@@ -222,7 +236,7 @@ const gloves = Object.entries(PAIRS).flatMap(([k, [palm, back]]) => [["hand-open
   const o = his(id), right = id.endsWith("right"), wide = id.startsWith("hand"), fist = id === "hand-fist", a = hue(palm), b = hue(back), dark = over(a, [0, 0, 0], 0.35), n = o.rows(0).length - 1;
   const gap = ([, y, z]) => max(...LINES.map((t) => (fist ? stroke([0, y, z], [[0, 0.785, 0.036 + t * 1.2], [0, 0.735, 0.036 + t * 1.2]], 0.005) : stroke([0, y, z], [[0, 0.757, 0.012 + t], [0, 0.65, 0.0145 + t * 0.75]], 0.0048))));
   return { id: "glove-" + k + id.slice(4), for: "hands:gloves&body:" + k + (hold ? "&hold:" + hold : ""), size: wide ? [52, 60] : [12, 16], soft: 0.3, bones: o.bones,
-    rows: () => { const r = thick(o.rows(0), k === "suit" ? 0.006 : 0.004); return wide ? [...r.slice(0, -1), ...[[0.836, 0.013], [0.838, 0.017], [0.868, 0.021], [0.872, 0.01]].map(([y, d]) => sleeve(y, d).map(([x, h, z]) => [right ? -x : x, h, z]))] : r; },
+    rows: () => { const r = thick(o.rows(0), k === "suit" ? 0.006 : 0.004); return wide ? [...r.slice(0, -1), ...[[0.834, 0.016], [0.868, 0.021], [0.872, 0.01]].map(([y, d]) => sleeve(y, d).map(([x, h, z]) => [right ? -x : x, h, z]))] : r; },
     paint: ({ p, i, j }) => (!wide ? a : j >= n || (i > 3 && i < 7 && j > (fist ? 0 : 1)) ? b : over(a, dark, gap(p))) };
 }));
 
