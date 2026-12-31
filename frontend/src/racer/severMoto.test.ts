@@ -16,7 +16,7 @@ import * as pack from '../../sever/pack.js'
 // @ts-ignore: plain JS game module
 import { line } from '../../sever/people.js'
 // @ts-ignore: plain JS game module
-import { BUILDS, FOES, FROM, ITEMS, LOOT, ZONES } from '../../sever/data.js'
+import { BUILDS, FOES, FROM, LOOT, STAYS, ZONES } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { POOLS } from '../../sever/loot.js'
 // @ts-ignore: plain JS game module
@@ -248,7 +248,7 @@ describe('Sever parts of the motorcycle', () => {
     expect(BUILDS.moto.cost).toMatchObject({ frame: 1, block: 1, gastank: 1, tyre: 2, battery: 1 })
     expect(Object.fromEntries(wheels.SET.map((k: string) => [k, wheels.LIE[k].zone]))).toEqual({ frame: 9, gastank: 3, tyre: 9, block: 10 })
     const lie = [...Object.values(LOOT), ...Object.values(FOES).map((f: any) => f.loot)].flatMap((t: any) => Object.keys(t)).concat(Object.values(POOLS).flatMap((p: any) => p.items.map((v: any) => v[0])))
-    for (const k of wheels.SET) { expect(lie, k).not.toContain(k); expect(ITEMS[k].keep).toBe(true); expect(FROM[k]).toContain(ZONES[wheels.LIE[k].zone].name) }
+    for (const k of wheels.SET) { expect(lie, k).not.toContain(k); expect(STAYS, k).not.toContain(k); expect(FROM[k]).toContain(ZONES[wheels.LIE[k].zone].name) }
     expect(lie).toContain('fuel')
     for (const t of [...Object.values(wheels.LIE).flatMap((v: any) => [v.take, v.busy, v.spy]), ...wheels.SET.flatMap((k: string) => [wheels.says(game(), k), wheels.says(game({ folk: { mechanic: { x: 1, z: 1 } } }), k, true)]), wheels.RUNS]) expect(t).not.toMatch(/[—–]/)
     // The motorcycle he puts together himself, nobody is needed for it.

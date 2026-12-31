@@ -12,7 +12,7 @@ import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
 import * as stock from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
-import { BUILDS, CHAPTERS, FOES, FROM, ITEMS, LEVELS, LOOT, NODES, RECIPES, STEPS, ZONES } from '../../sever/data.js'
+import { BUILDS, CHAPTERS, FOES, FROM, ITEMS, LEVELS, LOOT, NODES, RECIPES, STAYS, STEPS, ZONES } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { POOLS } from '../../sever/loot.js'
 // @ts-ignore: plain JS game module
@@ -120,7 +120,7 @@ describe('Sever parts of the bicycle', () => {
   it('have their price and lie nowhere but in the wood and in the quarry', () => {
     expect(BUILDS.bike.cost).toEqual({ bikeframe: 1, wheel: 2, chain: 1, bikebar: 1, bikeseat: 1, pedals: 1, carrier: 1, bolts: 5, tape: 10, ingot: 5 })
     const lie = [...Object.values(LOOT), ...Object.values(FOES).map((f: any) => f.loot)].flatMap((t: any) => Object.keys(t)).concat(Object.values(POOLS).flatMap((p: any) => p.items.map((v: any) => v[0])))
-    for (const k of cycle.PARTS) { expect(lie, k).not.toContain(k); expect(FROM[k]).toMatch(k === cycle.FRAME ? /ближнего бора/ : /^старые велосипеды в бору и карьере/); expect(ITEMS[k].keep).toBe(true) }
+    for (const k of cycle.PARTS) { expect(lie, k).not.toContain(k); expect(FROM[k]).toMatch(k === cycle.FRAME ? /ближнего бора/ : /^старые велосипеды в бору и карьере/); expect(STAYS, k).not.toContain(k) }
     // The rest is there for somebody on foot: nothing raw that only the far places have.
     for (const k of Object.keys(stock.lacking(game({ chest: Array(15).fill(null) }), BUILDS.bike.cost))) expect(cycle.afar(game(), k), k).toBe('')
   })
