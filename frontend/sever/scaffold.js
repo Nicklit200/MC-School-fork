@@ -6,7 +6,7 @@ import * as T from "three";
 import { U } from "./batch.js";
 import { levelOf, plan, roomy } from "./estate.js";
 import { site as ground } from "./growth.js";
-import { ARRIVE, AT, FARM, GATES, LINE, PIT, SHEDS, WINGS } from "./plot.js";
+import { ARRIVE, AT, GATES, LINE, PORT, SHEDS, TERRACE, VERANDA, WINGS, inside } from "./plot.js";
 import { box } from "./models.js";
 import { sketch } from "./places.js";
 import { part } from "./site.js";
@@ -226,16 +226,18 @@ export function createScaffold(g) {
     place(site, W);
     set(part(s), true);
   }
-  // The trestle and the heaps stand where nobody has to pass: not before a door, and where he gets to.
+  // The trestle and the heaps stand where nobody has to pass: outside, not before a door, where he gets to, and so that nothing is
+  // cut off by them.
   function place(site, W) {
     const { world } = g, cost = g.cost(site.id, site.to), kinds = [...new Set(Object.keys(cost).map((k) => KIND[k]).filter(Boolean))].slice(0, 3), taken = [];
     const doors = [...W.doors.map((d) => ({ x: d.x, z: d.z, r: d.w / 2 + 0.9 })), ...world.openings.map((o) => ({ x: o.x, z: o.z, r: 1.3 }))], court = [0.5, 2.5];
-    const ways = (x, z, far) => !world.blocked(x, z, far, "hero") && !doors.some((d) => Math.hypot(d.x - x, d.z - z) < d.r) && !taken.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2) && Math.hypot(s.x - x, s.z - z) > 1 && Math.hypot(ARRIVE[0] - x, ARRIVE[1] - z) > 1.6;
+    const e = plan(s), full = [...Object.keys(WINGS).filter((k) => k === "house" || e[k]).map((k) => WINGS[k]), PORT, ...(e.kitchen ? [TERRACE] : []), VERANDA];
+    const ways = (x, z, far) => !full.some((q) => inside(x, z, q, 0.3)) && !world.blocked(x, z, far, "hero") && !doors.some((d) => Math.hypot(d.x - x, d.z - z) < d.r) && !taken.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2) && Math.hypot(s.x - x, s.z - z) > 1 && Math.hypot(ARRIVE[0] - x, ARRIVE[1] - z) > 1.6;
     const spots = [];
     for (const { side, flat, line, out, a, b } of [...new Set(now.places)].length ? sidesOf(now) : []) for (const o of [1.9, 2.5, 3.2]) for (const u of steps(a, b, 0.7)) { const [x, z] = flat ? [u, line + out * o] : [line + out * o, u]; spots.push({ x, z, rot: flat ? 0 : P / 2, far: Math.hypot(x - court[0], z - court[1]) + o * 0.6, side }); }
     spots.sort((p, q) => p.far - q.far);
     for (const k of ["work", ...kinds, "sacks"]) {
-      const at = spots.find((q) => ways(q.x, q.z, k === "work" ? 0.75 : 0.7) && world.joined(ARRIVE.length ? { x: ARRIVE[0], z: ARRIVE[1] } : s, { x: q.x, z: q.z + 1 }, "hero")) || (k === "work" ? spots.find((q) => ways(q.x, q.z, 0.4)) : null);
+      const at = spots.find((q) => ways(q.x, q.z, k === "work" ? 0.75 : 0.7) && world.joined({ x: ARRIVE[0], z: ARRIVE[1] }, q, "hero") && world.lost({ x: q.x, z: q.z, r: 0.6 }, "hero") < 60) || (k === "work" ? spots.find((q) => ways(q.x, q.z, 0.4)) : null);
       if (!at) continue;
       taken.push([at.x, at.z]);
       if (k === "work") { const body = draw(trestle); now.work = world.add("site", at.x, at.z, at.rot, { body, r: 0.5, name: "Стройка" }); }
@@ -292,4 +294,3 @@ export function createScaffold(g) {
     places: () => (now ? now.places : []),
   };
 }
-void FARM; void PIT;

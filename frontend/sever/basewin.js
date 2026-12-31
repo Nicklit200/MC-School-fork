@@ -207,7 +207,7 @@ export function createBase(g) {
     if (!k) { cam.clearViewOffset(); g.still(false); return; }
     t += dt;
     if (on) g.frame(dt);
-    if (on && beat % 20 === 0) { if (!s.site && card.includes('class="going"')) draw(); else tick(); }
+    if (on && beat % 20 === 0) { if (!s.site && root.querySelector(".going")) draw(); else tick(); }
     const e = ease(k), m = 1 - Math.exp(-dt * 6), home = g.eye(), { dir } = g.world.mood, { fog } = scene;
     yaw += (aim - yaw) * (1 - Math.exp(-dt * 12));
     far += (want - far) * m;

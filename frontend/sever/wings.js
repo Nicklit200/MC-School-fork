@@ -37,7 +37,8 @@ export function wings(W, st, only) {
   const rough = (id, draw, from) => {
     draw(hand({ ...plan, inside: [], after: [], stairs: [], above: [] }, true), st[id]);
     const was = { ...plan, rooms: [], h: {}, v: {}, roofs: [], stairs: [], above: [], after: from > 1 || id === "kitchen" ? plan.after : [] };
-    if (from || id === "house") if (roomy(id, from) || id === "house") draw(hand(was), from);
+    // The rubble of the ruin is carried out first.
+    if (id === "house" || roomy(id, from)) draw(hand(was), id === "house" ? Math.max(1, from) : from);
     if (id === "garage" && from === 1) plan.after.push(() => port(c, 1));
   };
   for (const [id, draw] of Object.entries(PARTS)) if (on(id)) { if (!only && st.site?.id === id && roomy(id, st[id])) rough(id, draw, st.site.from); else draw(c, st[id] || 0); }
