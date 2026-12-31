@@ -217,7 +217,7 @@ describe('Sever riding in the game', () => {
   const until = async (fine: () => boolean) => { for (let i = 0; i < 1500 && !fine(); i++) await new Promise((go) => setTimeout(go, 8)); expect(fine()).toBe(true) }
   const there = async (zone: number) => { await until(() => !!g.runner || (s.zone === zone && !g.paused)); g.runner?.end(true); await until(() => s.zone === zone && !g.paused && !g.runner); empty(); if (g.panel.mode) g.panel.close(true); document.querySelectorAll('.brought').forEach((e) => e.remove()) }
   const find = (t: string) => g.world.objects.find((o: any) => o.t === t && (o.built || t === 'truck')), freed = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, { v: 2, been: true, open: true, dead: (ROADS as any)[id].groups.flatMap(foesOf) }]))
-  const ALL = ['bor', 'quarry', 'depot', 'farm', 'hospital', 'town', 'bunker', 'city']
+  const ALL = ['bor', 'quarry', 'depot', 'farm', 'hospital', 'town', 'bunker', 'city', 'oak', 'deep', 'black']
   // Beside it, as he would walk up to it, and on it by the hand button.
   const beside = (k: string) => { const o = k === 'grom' ? g.cars.grom : find(k), u = k === 'grom' ? o.m.hw + 0.45 : 0.9, v = k === 'grom' ? o.m.door : 0, c = cos(o.rot), n = sin(o.rot); Object.assign(s, { x: o.x + u * c + v * n, z: o.z + v * c - u * n }) }
   const mount = (k: string) => { beside(k); run(0.15); g.use(); run(k === 'grom' ? 1.4 : 0.9) }
