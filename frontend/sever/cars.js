@@ -816,8 +816,8 @@ export function createCars(g) {
 
   return {
     // Something hits the car and not him: acid, for example. Nobody pulls him out for that.
-    // n: so much of it is felt by the car.
-    dent(n = 0) { if (sat) { sat.c.shake = 0.3; g.play("dent", 0.7); if (n && sat.body) scratch(sat.c, n * (s.grom.kit.plates ? 0.5 : 1)); } },
+    // n: so much of it is felt by the car. One that has broken down is no place to sit any longer when somebody hits it like that.
+    dent(n = 0) { if (!sat) return; sat.c.shake = 0.3; g.play("dent", 0.7); if (n && sat.body) scratch(sat.c, n * (s.grom.kit.plates ? 0.5 : 1)); else if (n) out(); },
     enter, leave, hand, use, hold, step, animate, posture, bang, reach, key, release, hull, out, wakeUp, place, climb, grab, come,
     // Which end of the car goes first: that is what comes over the border.
     get front() { const b = sat?.body; return b && !dock ? { ...spot(sat.c, 0, sat.c.m.hd * (b.v < -0.2 || (b.v < 0.2 && b.gear < 0) ? -1 : 1)), hold: () => { b.v = 0; } } : null; },

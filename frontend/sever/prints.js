@@ -20,7 +20,7 @@ export const known = (s) => Object.keys(PLANS).filter((k) => knows(s, k)).length
 export const open = (s, zone) => Object.keys(PLANS).filter((k) => !knows(s, k) && PLANS[k].from.includes(zone));
 // So much there is to look into in every place when he opens everything, measured: an ordinary crate is half a point, a safe two. With
 // that a small place and a large one count the same, one trip.
-export const FULL = { 3: 6, 4: 7, 5: 18, 6: 12, 7: 7.5, 8: 20, 9: 3, 10: 3, 11: 4, 12: 16 };
+export const FULL = { 3: 6, 4: 7, 5: 18, 6: 12, 7: 7.5, 8: 20, 9: 3, 10: 3, 11: 4, 12: 9 };
 // dry: so many full trips since the last one. The first five are only luck, then it gets likelier with every one of them, and after
 // fourteen he has it for certain.
 export const LAST = 14;

@@ -17,19 +17,21 @@ const RUSH = 0xff4a2a;
 // metres in a second, way: the longest he runs, wide: half of the line. hurt, crowd: what it takes from the hero and from all others,
 // car: from the car he sits in. sink: so far it still goes where the ground is soft. stuck: so long he hangs there, pull: until he is
 // out again, brake: so long he slides on concrete when there was nothing, crash: after a wall. front, back: so much gets through to
-// him, open: what every blow counts while he hangs or lies. turn: how fast he comes round, meet: so long he only stands there when he
+// him, open: what every blow counts while he hangs or lies. turn: how fast he comes round, slow: how much of that when a car is
+// around him, meet: so long he only stands there when he
 // sees the hero for the first time.
 export const TUG = {
-  nose: 3.45, mid: 1.95, side: 1.12, near: 2.6, far: 20, coil: 1.1, lock: 0.38, lead: 0.5, pace: 13.4, way: 21, wide: 1.2, hurt: 88, crowd: 320, car: 20, reel: 0.5, drag: 0.4,
-  sink: 2.7, stuck: 4.2, pull: 1.3, brake: 0.95, crash: 1.8, front: 0.2, back: 0.8, open: 1.5, turn: 1.7, meet: 2.1, rest: [0.6, 1.2],
+  nose: 3.45, mid: 1.95, side: 1.12, near: 2.6, far: 20, coil: 1.1, lock: 0.38, lead: 0.5, pace: 13.4, way: 21, wide: 1.2, hurt: 88, crowd: 320, car: 16, reel: 0.5, drag: 0.4,
+  sink: 2.7, stuck: 4.2, pull: 1.3, brake: 0.95, crash: 1.8, front: 0.2, back: 0.8, open: 1.5, turn: 1.7, slow: 0.45, meet: 2.1, rest: [0.6, 1.2],
   // Whoever stays at his side: all the way round with it.
   sweep: { near: 2.3, after: 0.95, bend: 0.85, wide: 3.6, hurt: 42, crowd: 160, push: 3.2 },
   // A wheel in a high arc: from, to: how far off the hero is then, bend: he picks it up, air: it flies, wide, hurt. again: so long until
   // the next one, soon: the same for whoever stays deep in the grass, where no run gets to him.
   toss: { from: 5, to: 15, bend: 0.7, air: 0.9, wide: 1.1, hurt: 30, crowd: 70, again: 8, soon: 3.2 },
-  // The car: head, flank: what a metre a second takes from him from the front and from everywhere else, dents: what that costs the car,
-  // and with a ram before its nose. down: so long he lies there.
-  ram: { head: 11, flank: 31, steel: 1.35, dents: [24, 5], shield: [9, 2], down: 3.7 },
+  // The car: head: what a metre a second takes from him from the front, base and flank: the same from everywhere else, and what every
+  // such blow takes at least. tip: from this speed on he falls over, down: so long he lies there. dents: what a blow costs the car,
+  // from the front and from the side, steel, shield: all that with a ram before its nose.
+  ram: { head: 12, base: 90, flank: 34, tip: 3, steel: 1.35, dents: [16, 3], shield: [7, 1], down: 3.5 },
 };
 export const TOLD_TUG = ["Буксир", "Заманите его с бетона в грязь и отскочите"];
 // Where he drives up and down until somebody comes.
@@ -186,11 +188,11 @@ export function createTug(g) {
   const shell = (f) => (b) => [0, K.mid - 0.5, K.mid + 0.9].map((d) => ({ x: f.x + sin(f.dir) * d, z: f.z + cos(f.dir) * d, r: d ? K.side * 0.8 : 0.5 })).sort((p, q) => hypot(p.x - b.x, p.z - b.z) - hypot(q.x - b.x, q.z - b.z))[0];
   // It runs into him: n: what he feels, dent: what it costs, keep: how much of its speed is left.
   const rams = (f) => (b, speed, kit) => {
-    const steel = kit?.ram, way = b.v < 0 ? PI : 0, on = before(f, b), into = cos(b.rot + way - f.dir), head = on > 0.72 && into < -0.6;
+    const steel = kit?.ram, way = b.v < 0 ? PI : 0, on = before(f, b), into = cos(b.rot + way - f.dir), head = on > 0.82 && into < -0.6;
     f.woken = f.alert = true; f.calm = 0; f.met12 = K.meet;
     if (head) { g.float(f, "Лоб в лоб", "warn"); g.cry("smash12", f, 1.2); g.shake(0.5); if (!hangs(f)) begin(f, "crash", 0.9); return { n: Math.round(R.head * speed * (steel ? R.steel : 1)), dent: (steel ? R.shield : R.dents)[0] * min(1.25, speed / 9), keep: 0.05 }; }
-    if (speed > 5 && f.do !== "fell") { begin(f, "fell", R.down); f.over = along(f.x, f.z, f.dir, b)[1] > 0 ? -1 : 1; g.float(f, "Опрокинут!", "good"); g.cry("fall12", f, 1.3); g.shake(0.45); g.burst(f.x, 1, f.z, [0xffe0a0, 0xe8b21c, 0x6b1010], 20, 2.6, 0.1); }
-    return { n: Math.round(R.flank * speed * (steel ? R.steel : 1)), dent: (steel ? R.shield : R.dents)[1], keep: 0.42 };
+    if (speed > R.tip && f.do !== "fell") { begin(f, "fell", R.down); f.over = along(f.x, f.z, f.dir, b)[1] > 0 ? -1 : 1; g.float(f, "Опрокинут!", "good"); g.cry("fall12", f, 1.3); g.shake(0.45); g.burst(f.x, 1, f.z, [0xffe0a0, 0xe8b21c, 0x6b1010], 20, 2.6, 0.1); }
+    return { n: Math.round((R.base + R.flank * speed) * (steel ? R.steel : 1)), dent: (steel ? R.shield : R.dents)[1], keep: 0.42 };
   };
 
   return {
@@ -231,17 +233,18 @@ export function createTug(g) {
       // With both hands on the bar he strikes nobody.
       f.wait = max(f.wait, 0.6);
       const open = g.open(f, prey, dt), angry = f.hp < f.spec.hp * 0.45, deep = prey === s && !g.hides && !firm(s.x, s.z, 4.2);
-      f.close = d < W.near ? (f.close || 0) + dt : max(0, (f.close || 0) - dt);
-      if (f.close > W.after && f.rest < 0.6) { begin(f, "sweep", 9); g.cry("horn12", f, 0.8); return STAY; }
+      f.close = d < W.near + (g.hides ? 0.7 : 0) ? (f.close || 0) + dt : max(0, (f.close || 0) - dt);
+      if (f.close > W.after * (g.hides ? 1.7 : 1) && f.rest < 0.6) { begin(f, "sweep", 9); g.cry("horn12", f, 0.8); return STAY; }
       if (d > H.from && d < H.to + 1.5 && f.rest <= 0 && !(f.cool12 > 0)) { f.cool12 = deep ? H.soon : H.again; begin(f, "toss", 9); g.cry("engine12", f, 1); return STAY; }
       // Out of the mud first, and then by whatever way there is to him.
       if (!firm(f.x, f.z, 0.4)) return drives(f, dt, ashore(f.x, f.z));
-      if (!open || d > K.far) return deep && d < K.far ? STAY : drives(f, dt, deep ? ashore(prey.x, prey.z) : prey);
-      face(f, prey, dt, K.turn * (angry ? 1.35 : 1));
+      if ((!open || d > K.far) && !(g.hides && d < K.far)) return deep && d < K.far ? STAY : drives(f, dt, deep ? ashore(prey.x, prey.z) : prey);
+      // Somebody on wheels is around him sooner than he can turn: that is the way into his side.
+      face(f, prey, dt, K.turn * (g.hides ? K.slow : angry ? 1.35 : 1));
       if (f.rest > 0 || before(f, prey) < 0.9) return STAY;
       f.long = room(f, f.dir, K.way);
       if (d > K.near && f.long > 1 && firm(f.x, f.z, 1.2)) { begin(f, "haul", 9); g.cry("engine12", f, 1.3); g.tell12?.("run"); return STAY; }
-      if (d < W.wide - 0.4 && !g.world.between(f, prey, true)) { begin(f, "sweep", 9); g.cry("horn12", f, 0.8); return STAY; }
+      if (d < W.wide - 0.4 && !g.hides && !g.world.between(f, prey, true)) { begin(f, "sweep", 9); g.cry("horn12", f, 0.8); return STAY; }
       f.face = undefined;
     },
     // How much of a blow he feels. While he hangs or lies: all of it, and more. by: where it comes from, k: with what, nothing for the car.

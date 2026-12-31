@@ -14,7 +14,7 @@ import { WARES } from "./wares.js";
 import { APRON } from "./apron.js";
 import { HULL, PLANES, breach, fin, hull, skin, snout, wing, WHITE, TEAL } from "./planes.js";
 import { write } from "./letters.js";
-import { APRON12, EDGE12, ROAD, RUNWAY, TAXI } from "./flight.js";
+import { APRON12, EDGE12, ROAD, RUNWAY, TAXI, firm } from "./flight.js";
 
 const P = Math.PI, E = P / 2, { sin, cos, round, min, max, abs } = Math, { pick, wob } = kit;
 const at = (x, z, l = 0) => ({ x, z, l });
@@ -135,7 +135,7 @@ export const airfield = {
   wet: 0.5, turf: 2600, tufts: 640, herbs: [["hay", 0xe0c890, 0.75, 0.6], ["wheat", 0xe0c488, 0.6, 0.72], ["grass", 0xc8bc88, 0.7, 0.5], ["hay", 0xc8a868, 0.9, 0.7]], blades: [0xb0a060, 0x9a8c54, 0xc8b070, 0x8a7c4a], litter: 16,
   drift: { n: 20, tones: [0xd8b87a, 0xc8a05a, 0xe8d8b0, 0xb89868] },
   // On concrete the car runs, in the grass it is as slow as everywhere, see cars.js.
-  feel: (b, hard) => (hard ? { fast: 13, push: 8, circle: 4.6, brake: 13 } : { fast: 5.8, push: 4.2, roll: 7 }),
+  feel: (b, hard) => (hard || firm(b.x, b.z) ? { fast: 13, push: 8, circle: 4.6, brake: 13 } : { fast: 5.8, push: 4.2, roll: 7 }),
   build(W, paint) {
     const { batch: b, put, fence } = W;
     // What shines outside of the rooms only when there is current, and the runway in six pieces, one after the other.

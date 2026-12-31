@@ -169,7 +169,10 @@ describe('a road that only the car can take', () => {
       const out = Object.assign(mine(), { zone: 4 })
       out.cycle.out = 'moto'
       expect(cycle.grounded(out, 8)).toBe('boxed')
+      // For a road that is not free it takes a canister, also from out there.
       out.cycle.out = 'grom'
+      expect(cycle.grounded(out, 8)).toBe('thirst')
+      inv.put(out.bag, out.bag.length, 'fuel', 2)
       expect(cycle.grounded(out, 8)).toBe('')
       for (const k of ['car', 'boxed', 'broken', 'thirst', 'tow']) expect((cycle.WHY as any)[k], k).toMatch(/Гром/)
     }
