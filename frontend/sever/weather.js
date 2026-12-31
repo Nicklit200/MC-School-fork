@@ -79,7 +79,7 @@ function fog(W, much, tone) {
     uniform vec3 tone;
     void main() {
       float n = soft(vAt * .11 + vec2(time * .045, vLot.x * 7.)) * .6 + soft(vAt * .31 - vec2(time * .06, vLot.x * 3.)) * .4, near = smoothstep(1.6, 6.5, length(vAt - vLot.yz));
-      gl_FragColor = vec4(tone, smoothstep(.36, .82, n) * ${(0.62 * much).toFixed(2)} * (.25 + .75 * near)); ${END}
+      gl_FragColor = vec4(tone, smoothstep(.36, .82, n) * ${(0.54 * much).toFixed(2)} * (.25 + .75 * near)); ${END}
     }`, {}, (i) => [i, i * 0.37, 0, 0]);
 }
 // A calm column over every fire. dark: something burns there that should not.

@@ -14,16 +14,16 @@ import { ZONES } from "./data.js";
 export const SKIES = {
   day: { sun: 0xffd49c, power: 3.7, dir: [-9, 12, 8], sky: 0xb4d8d8, earth: 0x647564, fill: 2.6, fog: 0x1d302c, near: 21, far: 40, grass: 0x9ab492, air: 0.8 },
   mist: { sun: 0xfff0d8, power: 2.5, dir: [-12, 8, 5], sky: 0xd0dce0, earth: 0x7c8a84, fill: 3.1, fog: 0x45565a, near: 13, far: 33, grass: 0x9cb09c, air: 1.1, mist: 1 },
-  low: { sun: 0xffb26c, power: 4.9, dir: [-15, 6.8, 2.5], sky: 0xb0b6dc, earth: 0x68625c, fill: 2.5, fog: 0x2a2428, near: 20, far: 40, grass: 0x9cae82, air: 0.9 },
+  low: { sun: 0xffb874, power: 5.4, dir: [-14, 7.4, 3.5], sky: 0xbcc4e0, earth: 0x706a62, fill: 2.9, fog: 0x2a2428, near: 20, far: 40, grass: 0x9cae82, air: 0.9 },
   rain: { sun: 0xb4c8e0, power: 1.5, dir: [-5, 14, 6], sky: 0x9cb4c6, earth: 0x56625e, fill: 2.7, fog: 0x1c262c, near: 17, far: 36, grass: 0x7c9c80, air: 1, wet: 1, rain: 0.8 },
-  dusk: { sun: 0x8ca0ec, power: 1.8, dir: [-9, 11, 6], sky: 0x7c8cc0, earth: 0x434c58, fill: 2.3, fog: 0x0f141e, near: 18, far: 36, grass: 0x7c9290, air: 0.8, dark: true },
+  dusk: { sun: 0x98a8ec, power: 2, dir: [-9, 11, 6], sky: 0x8c9ac8, earth: 0x4c5560, fill: 2.7, fog: 0x0f141e, near: 18, far: 36, grass: 0x7c9290, air: 0.8, dark: true },
   gold: { sun: 0xffc884, power: 4.5, dir: [-11, 9.5, 6], sky: 0xc4ccd8, earth: 0x766a50, fill: 2.6, fog: 0x2a281c, near: 21, far: 41, grass: 0xb0ae76, air: 0.9 },
   grey: { sun: 0xdcdcd8, power: 2.4, dir: [-7, 13, 7], sky: 0xb8c4cc, earth: 0x66686a, fill: 3, fog: 0x24282b, near: 19, far: 39, grass: 0xa09c84, air: 0.8 },
   dust: { sun: 0xffc890, power: 4.6, dir: [-10, 12, 3], sky: 0xd4c8c4, earth: 0x8a7258, fill: 2.5, fog: 0x3a2c20, near: 20, far: 40, grass: 0xc0ac84, air: 0.8 },
-  night: { sun: 0x86a4f4, power: 1.7, dir: [-7, 13, 7], sky: 0x64789c, earth: 0x2c363c, fill: 2, fog: 0x080c12, near: 15, far: 32, grass: 0x6c8886, air: 0.7, dark: true },
+  night: { sun: 0x8eaaf4, power: 2, dir: [-7, 13, 7], sky: 0x7086ac, earth: 0x36424a, fill: 2.6, fog: 0x0a0f16, near: 18, far: 35, grass: 0x6c8886, air: 0.7, dark: true },
   // The black wood: never bright. Fog between the trunks, a storm, and the first snow.
-  murk: { sun: 0xa8b8c4, power: 1.5, dir: [-6, 13, 7], sky: 0x7e929a, earth: 0x3a443e, fill: 2.3, fog: 0x141c1e, near: 12, far: 29, grass: 0x71887a, air: 0.9, mist: 0.8 },
-  storm: { sun: 0x94a8c8, power: 1.2, dir: [-4, 14, 6], sky: 0x7890a8, earth: 0x36403e, fill: 2.4, fog: 0x0e1418, near: 15, far: 32, grass: 0x66857a, air: 1, wet: 1, rain: 1.3, dark: true },
+  murk: { sun: 0xb8c8d0, power: 2.1, dir: [-6, 13, 7], sky: 0x94a8ae, earth: 0x4a544e, fill: 3, fog: 0x1a2426, near: 17, far: 35, grass: 0x7e9686, air: 0.9, mist: 0.7, dark: true },
+  storm: { sun: 0x9cb0cc, power: 1.5, dir: [-4, 14, 6], sky: 0x8aa0b6, earth: 0x424c4a, fill: 2.9, fog: 0x10181c, near: 18, far: 35, grass: 0x66857a, air: 1, wet: 1, rain: 1.3, dark: true },
   snow: { sun: 0xdce8ff, power: 2.3, dir: [-10, 10, 6], sky: 0xb4c8e0, earth: 0x74808c, fill: 2.7, fog: 0x2a343f, near: 16, far: 35, grass: 0xa4b0ae, air: 1, snow: 1 },
 };
 
@@ -100,7 +100,7 @@ export function setOut(s, zone, dice = Math.random) {
   const last = (old.last || []).filter(Boolean), kept = again ? sign : null;
   // What has happened may ask for its own ground: an aeroplane needs the aisle it has cut, a train its rails.
   const ground = kept?.ground || (event && KINDS[event].ground?.(zone)) || (first ? FIRST.ground : draw(land.grounds, r, last.map((v) => v.split("/")[0]))), sky = kept?.sky || (first ? FIRST.sky : draw(land.skies, r, [...last.slice(-1).map((v) => v.split("/")[1]), ...(CLASH[ground] || [])]));
-  s.wild = { zone, spot, seed, ground, sky, event, dry: event ? 0 : (old.dry || 0) + (first ? 0 : 1), was: event || old.was || null, last: [...last, ground + "/" + sky].slice(-3), trips: (old.trips || 0) + 1 };
+  s.wild = { zone, spot, seed, ground, sky, event, dry: event ? 0 : (old.dry || 0) + (first ? 0 : 1), past: [...(old.past || []), ...(event ? [event] : [])].slice(-2), last: [...last, ground + "/" + sky].slice(-3), trips: (old.trips || 0) + 1 };
   if (sign) {
     Object.assign(sign, { seed, ground, sky });
     s.wild.told = sign.told ? 1 : 0;

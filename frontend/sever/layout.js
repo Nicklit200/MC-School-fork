@@ -175,7 +175,11 @@ function open(sheet, W, paint, w, s, mood = {}) {
       list.forEach((kind, i) => { for (let k = 0; k < 40; k++) { const a = i * 2.4 + k * 0.7 + r(0, 0.5), d = q * (0.75 + (k % 5) * 0.16), u = x + sin(a) * d, v = z + cos(a) * d; if (this.bare(u, v, 0.42) && hypot(u - sx, v - start[1]) > 9) { placed.push([u, v, 0.5]); return this.foe(kind, u, v, { guard: true, ...o }); } } });
     },
     prize(name, x, z, t, o) { this.put(name, x, z, t, { ...o, prize: 1 }); },
-    settle(land, look) { fill(L, land, look, { ways, kept, nooks, placed, s, w }); },
+    settle(land, look) {
+      // In the dark a lamp burns where he comes in, and he sees at once what kind of place it is.
+      if (mood.dark && !look.mine) for (const q of [2.4, -2.8, 3.4]) if (this.bare(sx + q, start[1] - 2.8, 0.3)) { this.lamp(sx + q, start[1] - 2.8, 1.6); break; }
+      fill(L, land, look, { ways, kept, nooks, placed, s, w });
+    },
   };
   return L;
 }

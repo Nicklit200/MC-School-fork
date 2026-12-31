@@ -408,7 +408,7 @@ export function plan(zone, s, mood = moodOf(s)) {
   // The first snow lies in patches on whatever is there.
   if (mood.snow) paint[1] = SNOW;
   return {
-    edge: E, seed: w.seed % 90000 + 7, things: THINGS, start: sheet.to(sheet.sx, E - 2.6), bike: sheet.way(1.9, 0.5), wild: true,
+    edge: E, seed: w.seed % 90000 + 7, things: THINGS, start: sheet.to(sheet.sx, E - 2.6), bike: sheet.way(1.9, 0.5), wild: true, square: 26,
     paint, turf: Math.round((ground.turf ?? (mine ? 2600 : 7000)) * (E / 26)), tufts: Math.round((ground.tufts || 1000) * (E / 26)), herbs: dark ? DARK : ground.herbs, litter: mine ? 6 : 26,
     blades: mood.snow ? [0xc8d4d4, 0xa8b4a8, 0xd8dcd4, 0x98a498] : dark ? [0x64744c, 0x4c5c3c, 0x7a7850, 0x465440] : null,
     drift: mood.rain ? { n: 8 } : mood.snow ? { n: 0 } : ground.drift || { n: mine ? 14 : 26, ...(mine ? { tones: [0xc8b090, 0xb89c78, 0xd8c4a4] } : {}) }, wet: mood.wet ? 0.95 : ground.wet ? 0.3 : 0, sky: mood,

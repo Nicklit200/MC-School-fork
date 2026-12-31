@@ -17,7 +17,7 @@ import { worn } from "./guns.js";
 import { ways, push, pop } from "./ways.js";
 import * as places from "./places.js";
 import { isWild } from "./atlas.js";
-import { mark, moodOf } from "./wild.js";
+import { mark, moodOf, wake } from "./wild.js";
 import { mist } from "./mist.js";
 import { things, tumble } from "./shelves.js";
 import { dwell, whole } from "./manor.js";
@@ -217,6 +217,8 @@ function cast(t, i, make) {
 }
 const fades = [[M.atlas, barkFade], [M.leaf, leafFade], [M.broad, broadFade], [M.metal, metalFade]];
 export function createWorld(scene, s, arrive) {
+  // Whoever comes into a wood that nobody has drawn yet starts where one comes in.
+  if (wake(s)) arrive = true;
   const zone = s.zone, wild = isWild(zone), mood = wild ? moodOf(s) : MOODS[zone], root = new T.Group(), objects = [], walls = [], spawns = [], spots = [];
   scene.add(root);
   let next = 0, grids = {}, rooms = {};

@@ -13,13 +13,13 @@ const wood = (zone) => ![2, 10].includes(zone);
 // guard: who keeps watch over it, by ring.
 export const KINDS = {
   moto: {
-    name: "Разбитый мотоцикл", icon: "moto", hint: "Кто-то разбился на мотоцикле", often: { 1: 3, 9: 2, 11: 1 }, worth: 0,
+    name: "Разбитый мотоцикл", icon: "moto", hint: "Кто-то разбился на мотоцикле", often: { 1: 3, 2: 1.5, 9: 2, 11: 1 }, worth: 0,
     line: ["Мотоциклист не доехал. Искать % от вас.", "Слышали рёв, потом удар. Это % от вас."],
     spy: ["Мотоцикл. Влетел прямо в дерево.", "Не вписался. А рюкзак ещё на нём."],
     guard: { 1: ["walker", "walker"], 2: ["runner", "farmer", "leaper"], 3: ["leaper", "leaper", "citizen"] },
   },
   camp: {
-    name: "Лагерь выживших", icon: "camp", hint: "Здесь ставили палатки", often: { 1: 3, 9: 3, 11: 1 }, worth: 1,
+    name: "Лагерь выживших", icon: "camp", hint: "Здесь ставили палатки", often: { 1: 3, 2: 1.5, 9: 3, 10: 1, 11: 1 }, worth: 1,
     line: ["Нас шестеро, палатки % от старого дома. Приём!", "Лагерь % от вас замолчал ещё вчера."],
     spy: ["Палатки. Костёр ещё дымит. Эй, кто живой?", "Тут жили люди. Где же они?"],
     guard: { 1: ["walker", "walker", "runner", "walker"], 2: ["citizen", "citizen", "runner", "citizen"], 3: ["citizen", "citizen", "screamer", "citizen", "leaper"] },
@@ -31,7 +31,7 @@ export const KINDS = {
     guard: { 1: ["walker", "walker", "runner", "walker", "heavy"], 2: ["citizen", "citizen", "runner", "citizen", "heavy"], 3: ["soldier", "citizen", "leaper", "soldier", "citizen", "screamer"] },
   },
   train: {
-    name: "Поезд сошёл с рельсов", icon: "train", hint: "Товарный состав на боку", often: { 1: 1.2, 2: 3, 9: 1.4, 10: 3 }, worth: 1, ground: (zone) => (wood(zone) ? "railway" : "siding"),
+    name: "Поезд сошёл с рельсов", icon: "train", hint: "Товарный состав на боку", often: { 1: 1.2, 2: 2.4, 9: 1.4, 10: 2.4 }, worth: 1, ground: (zone) => (wood(zone) ? "railway" : "siding"),
     line: ["Товарный сошёл с рельсов % от вас. Вагоны целы.", "Грохот был % от вас. Похоже, состав."],
     spy: ["Целый состав на боку. Вот это грохнуло.", "Тепловоз. А за ним вагоны, и не все пустые."],
     guard: { 1: ["walker", "heavy", "walker", "runner"], 2: ["heavy", "walker", "citizen", "spitter", "heavy"], 3: ["heavy", "soldier", "citizen", "leaper"] },
@@ -64,7 +64,7 @@ for (const k of Object.values(KINDS)) k.zones = Object.keys(k.often).map(Number)
 export const LUCK = 0.38, PATIENCE = 3;
 export function happens(s, zone, old, dice = Math.random) {
   if (!old?.trips) return null;
-  const chance = (old.dry || 0) >= PATIENCE ? 1 : LUCK, list = Object.entries(KINDS).filter(([k, v]) => v.often[zone] && k !== old.was && !(s.signs || []).some((q) => q.kind === k));
+  const chance = (old.dry || 0) >= PATIENCE ? 1 : LUCK, fits = (n) => Object.entries(KINDS).filter(([k, v]) => v.often[zone] && !(old.past || []).slice(-n).includes(k) && !(s.signs || []).some((q) => q.kind === k)), two = fits(2), list = two.length ? two : fits(1);
   if (dice() >= chance || !list.length) return null;
   let v = dice() * list.reduce((a, [, k]) => a + k.often[zone], 0);
   return (list.find(([, k]) => (v -= k.often[zone]) < 0) || list[0])[0];
@@ -103,7 +103,7 @@ export function announce(s, can, dice = Math.random) {
   const signs = (s.signs ??= []);
   if (signs.length >= MOST) return null;
   const free = SPOTS.filter((p) => can(p.zone) && !signs.some((q) => q.spot === p.id) && p.id !== s.wild?.spot), list = [];
-  for (const p of free) for (const [k, v] of Object.entries(KINDS)) if (v.often[p.zone] && k !== s.wild?.was && !signs.some((q) => q.kind === k)) list.push([p.id, k, v.often[p.zone] * (0.7 + ringOf(p.zone) * 0.3)]);
+  for (const p of free) for (const [k, v] of Object.entries(KINDS)) if (v.often[p.zone] && k !== s.wild?.past?.at(-1) && !signs.some((q) => q.kind === k)) list.push([p.id, k, v.often[p.zone] * (0.7 + ringOf(p.zone) * 0.3)]);
   if (!list.length) return null;
   let v = dice() * list.reduce((a, q) => a + q[2], 0);
   const [spot, kind] = list.find((q) => (v -= q[2]) < 0) || list[0], sign = { spot, kind, left: STAY[Math.floor(dice() * STAY.length)], told: 1 };

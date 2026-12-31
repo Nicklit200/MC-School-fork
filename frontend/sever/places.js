@@ -45,6 +45,8 @@ const storeyed = (W) => { const list = []; list.push = (...more) => Array.protot
 export function createPlace(zone, { root: scene, walls, openings, mood, state, arrive }) {
   const plan = isWild(zone) ? wild(zone, state, mood) : PLACES[zone], ALL = { ...PROPS, ...YARD, ...plan.things }, E = plan.edge, half = E + 16, batch = new Batch(), movers = [], junk = [];
   reseed(plan.seed ?? 4000 + zone * 77);
+  // Where little stands bigger squares do: fewer of them have to be drawn.
+  if (plan.square) batch.square = plan.square;
   U.cuts.value.forEach((v) => v.set(99, 99, 99, 99));
   U.air.value.setHex(mood.sky).multiplyScalar(mood.air ?? 0.8);
   // Cellars hang under a node of their own: down there the yard is out of sight.

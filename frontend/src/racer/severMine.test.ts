@@ -28,6 +28,8 @@ import { BUILDS, FOLK, ITEMS, LEVELS, NODES, ORES, RECIPES } from '../../sever/d
 
 // The mine in the yard: where its cart is, what is said about it, how it stands and moves, and all of it in the real game.
 // Only the renderer is made of paper.
+// The woods and the mines need the pictures of the big places, and here nobody ever loads one.
+vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 vi.hoisted(() => {
   const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
   HTMLCanvasElement.prototype.getContext = (() => new Proxy({} as Record<string, unknown>, {
@@ -310,10 +312,10 @@ describe('Sever titanium', () => {
     for (const k of ['titanbar', 'titanpick', 'blade']) expect(Object.keys(RECIPES[k].cost).some(titan.isTitan), k).toBe(true)
   })
 
-  it('lies in three veins of the quarry once the smelter lives with him, and they sparkle when he is near', () => {
+  it('lies in three veins of the deep mine once the smelter lives with him, and they sparkle when he is near', () => {
     const veins = (s: any) => createWorld(new T.Group(), s, true), list = (w: any) => w.objects.filter((o: any) => o.t === 'titan')
-    expect(list(veins(old({ zone: 2 })))).toEqual([])
-    const w = veins(old({ zone: 2, folk: { smelter: { x: 0, z: 0, t: 0 } } }))
+    for (const zone of [2, 10]) expect(list(veins(old({ zone })))).toEqual([])
+    const w = veins(old({ zone: 10, folk: { smelter: { x: 0, z: 0, t: 0 } } }))
     expect(list(w).map((o: any) => o.node)).toEqual([NODES.titan, NODES.titan, NODES.titan])
     const scene = new T.Group(), glint = titan.createGlints(scene), lit = (clock: number, far: number) => { glint(w.objects, clock, () => far); return scene.children.filter((m: any) => m.visible) }
     let most2 = 0

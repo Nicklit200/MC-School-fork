@@ -60,6 +60,7 @@ const edges = (L) => (x, z) => (hypot(x - L.sx, z - L.E) < 9 ? 0 : max(abs(x), a
 // Where his way in does not lie: walls stand in the north and in the west, but never where he comes from.
 const free = (L) => (L.q === 3 ? ["n"] : L.q === 2 ? ["w"] : ["n", "w"]);
 const dusty = (L, a = 0.9) => {
+  if (L.mood.dark || L.mood.rain) post(L, L.sx + (L.sx > 0 ? -3.4 : 3.4), L.E - 6);
   times(17, () => L.paint.blob(1, wob(L.E * 1.8), wob(L.E * 1.8), 6 + rand() * 4, a)); L.paint.blob(1, ...L.to(L.sx, L.E - 5), 7, a);
   // Cracks, dust and small stones, or so much bare ground would look like a floor.
   times(26, () => L.at(wob(L.E * 1.9), wob(L.E * 1.9), rand() * 6).mark(pick(["crackA", "crackB", "rubble", "sand", "rubble"]), pick([0x5c4a3a, 0x6e5a48, 0xd8c4a8]), 0, 0, 2 + rand() * 2.4, 2 + rand() * 2.4, 0, 0.7, 0.012));
@@ -100,7 +101,7 @@ export const MINES = {
   // Rails run out of an old gallery to the place where the tubs were tipped.
   tubs: GROUND({
     build(L, w) {
-      const { E, r, sx, b, W } = L, T = tones(w), walls = free(L), gx = L.q === 1 ? r(5, 9) : L.q === 3 ? r(-9, -5) : L.q === 2 ? r(-9, -5) : L.to(sx, 0)[0] * 0.6 + r(-2, 2), d = E - 6.4, ore = [[0xb87848, 0xa86a3c, 0xc88a58], [0x78a890, 0x5c9078, 0xb08868], [0x44424a, 0x38363e, 0x504e58], [0xc8b850, 0xd8c858, 0xb0a040]];
+      const { E, r, sx, b, W } = L, T = tones(w), walls = free(L), gx = L.q === 1 ? r(E - 11, E - 9) : L.q ? -r(E - 11, E - 9) : L.to(sx, 0)[0] * 0.6 + r(-2, 2), d = E - 6.4, ore = [[0xb87848, 0xa86a3c, 0xc88a58], [0x78a890, 0x5c9078, 0xb08868], [0x44424a, 0x38363e, 0x504e58], [0xc8b850, 0xd8c858, 0xb0a040]];
       dusty(L);
       cliff(L, w, walls[0], -E + 3, E - 3, d, { h: 3.2, up: 1.6 }); if (walls[1]) cliff(L, w, walls[1], 0, E - 6, E - 5, { h: 2, up: 1 });
       // The gallery is drawn in the world, like the wall it leads into.
@@ -152,11 +153,11 @@ export const MINES = {
       cliff(L, w, walls[0], r(-14, -8), E - 3, E - 5.4, { h: 2.4, up: 1.4 });
       L.path([[sx, E + 8], [sx, E - 4], [s * 2, 6], [-s * 1, -4], [r(-6, 6), -E - 8]], 3.4, { ch: 2 }); L.path([[s * 1, 4], [s * 12, 1], [s * (E + 8), r(-6, 6)]], 2.6, { ch: 2 });
       // The belt goes up to the highest heap.
-      const cx = -s * 5.6, cz = E - 11.4, t = P + s * 0.16, len = 12.6;
+      const cx = -s * 5 + sx * 0.5, cz = E - 9.6, t = P + s * 0.16, len = 12.6;
       L.at(cx, cz, t).on({ dark: 0.8 }, () => conveyor(b)); L.box(cx, cz, 1.25, 1.25, t, { h: 3.2 });
       const p = (u) => [cx + sin(t) * u, cz + cos(t) * u]; for (const u of [0.3, 0.62, 0.92]) { const [x, z] = p(u * len * cos(0.38)); L.box(x, z - 0.1, 0.9, 0.3, t, { h: 2 }); }
       const [hx, hz] = p(14.2); mound(L, hx, hz, 3.8, 3.1, T.heap); mound(L, hx - s * 4.8, hz + 5.4, 2.7, 1.9, T.dirt, "dirt"); mound(L, s * 9.4, -6.6, 3.2, 2.4, w.zone === 10 ? 0x6c6a6c : 0xb08468, "dirt"); mound(L, s * 14.6, -11, 2.4, 1.7, T.heap); mound(L, s * 11.6, 8.4, 2.2, 1.5, T.dirt, "dirt");
-      const tx = s * 7.4, tz = E - 7.6 + r(-1, 1), tt = s * 1.9; L.at(tx, tz - 4.4, tt).on({ dark: 0.8 }, () => truck(b)); L.box(tx, tz - 4.4, 1.75, 3, tt, { tall: true, h: 3 }); L.keep(tx, tz - 4.4, 3.8);
+      const tx = s * 6.8 + sx * 0.5, tz = E - 4.6 + r(-0.6, 0.6), tt = s * 1.9; L.at(tx, tz - 4.4, tt).on({ dark: 0.8 }, () => truck(b)); L.box(tx, tz - 4.4, 1.75, 3, tt, { tall: true, h: 3 }); L.keep(tx, tz - 4.4, 3.8);
       L.at(-s * 12, -1, 0).on({ dark: 0.8 }, () => { tyre(b, 0, 0.33, 0); tyre(b, 0.15, 0.98, 0.1, 0.04, 0.05, 0.98); }); L.round(-s * 12, -1, 1);
       post(L, s * 3.6, 7.4); post(L, -s * 3.4, -5.4);
       L.veins = veins(L, [[hx, hz, 3.8], [s * 9.4, -6.6, 3.2]]); L.trees = edges(L);
