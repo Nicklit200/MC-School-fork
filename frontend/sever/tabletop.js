@@ -674,6 +674,14 @@ export function createTable(g) {
         if (held.t > 0.12 && mine && d < 30) { drop(); seat(q); }
         else if (held.t > 0.2 && !mine && d < 24) { drop(); refuse(q); }
       }
+      // At the beginning they are laid out one after the other.
+      for (const q of parts) if (q.fall !== undefined) {
+        q.fall += dt;
+        if (q.in || q.job || held?.q === q || q.fall > 0.36) { if (!q.in && !q.job && held?.q !== q) q.g.position.y = q.rest.p.y; delete q.fall; continue; }
+        const u = span(q.fall, 0, 0.2);
+        q.g.position.y = q.rest.p.y + ((1 - hard(u)) * 40 + (u < 1 ? 0 : 4 * sin(span(q.fall, 0.2, 0.36) * P))) / S;
+        if (u === 1 && !q.fell) { q.fell = true; if (q.i % 2 === 0) g.play("desk-lay", 0.55); }
+      }
       for (const m of moves.splice(0)) { m.t += dt; const u = min(1, m.t / m.sec); m.fn(u); if (over) return; if (u < 1) moves.push(m); else m.then?.(); if (over) return; }
       // The weapon swings back to where it lay.
       if (shown) {
@@ -778,6 +786,7 @@ export function createTable(g) {
       for (let i = 0; i < 3; i++) { const o = new T.Sprite(keepJunk(new T.SpriteMaterial({ map: light.steam, depthWrite: false, fog: false, opacity: 0 }))); steam.push(o); scene.add(o); }
     }
     for (let i = 0; i < 26; i++) { const o = new T.Sprite(keepJunk(new T.SpriteMaterial({ map: light.spark, blending: T.AdditiveBlending, depthWrite: false, fog: false }))); o.visible = false; o.renderOrder = 9; motes.push({ o, life: 0 }); scene.add(o); }
+    parts.filter((q) => !q.in).forEach((q, i) => { q.fall = -0.06 - i * 0.045; });
     document.body.classList.add("tabled");
     document.body.append(el);
     gun.updateMatrixWorld(true);
@@ -788,7 +797,7 @@ export function createTable(g) {
       if (!known(s, k) && !n) line("Соберите по порядку", 2.2);
       if (first) wait(0.55, () => { if (phase === "build" && !held) shine(of(next(k, n)), 2.6); });
     }
-    g.play("desk-lay");
+    g.play("desk-take");
     return {
       k, parts, scene, cam, gun, hinge, SET: set, took: performance.now() - start, frame(dt) { step(min(dt, 0.1)); if (!over) paint(); }, step, paint, shut, at, outline, zone, point, look, el,
       get n() { return n; }, get bad() { return bad; }, get phase() { return phase; }, get f() { return f; }, get mid() { return [cx, cy]; }, get table() { return table; }, get read() { return read; }, get told() { return told > 0 ? bar.textContent : ""; }, get held() { return held?.q.id || null; }, get given() { return given; },
