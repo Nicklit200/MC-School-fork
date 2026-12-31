@@ -20,7 +20,8 @@ import { gradeOf, rareOf } from "./rarity.js";
 import { ROADS, RUN, cleared, firstLock, isRun, lockOf, opensWith, leg, trip } from "./roads.js";
 import { BACK, FORGOT, NEWS, SIT, TIGHT, WHY, afoot, awaits, busyAt, came, carried, depart, grounded, isBeyond, isFar, lack, lineOf, mount, needOf, oiled, owed, takeOf } from "./cycle.js";
 import { PAINTS, ROAR, TITLE as LOUD, chore, dents, hang, mend as steelIt, paint, runs, shape, towed } from "./grom.js";
-import { LIE, next as nextPart, where as whereabouts } from "./wheels.js";
+import { LIE } from "./wheels.js";
+import { SMALL } from "./nodes.js";
 import { createParts } from "./parts.js";
 import { lighten } from "./pack.js";
 import { createDropped } from "./dropped.js";
@@ -695,7 +696,8 @@ function arrive(i, spot = null) {
   if (!i) s.risen = false;
   // A storehouse that has got ready meanwhile has its places before he puts anything away. Every other part waits for his eyes.
   if (!i && s.site?.id === "store" && site.work(s)) s.ready = site.finish(s);
-  const got = i || !s.count["open:chest"] ? null : { ...unload(s), from: homeMade() };
+  const parted = i ? "" : brings(), got = i || !s.count["open:chest"] ? null : { ...unload(s), from: homeMade() };
+  if (parted) { const [who, more] = rig.fitting(parted, rig.fitsNow(s)[parted]); got?.from.push({ who, things: [], more, lack: [], first: true }); stood = parted; soughtAt = clock; }
   if (tow && got) got.from.unshift({ who: FOLK.mechanic.name, things: [], more: "притащил «Гром» на тросе, нужна сталь", lack: [] });
   if (got?.lack.length && s.news) s.news.full = true;
   if (!i && s.ready && got) got.from.unshift({ who: "Построено", things: [], more: site.titleOf(s.ready).toLowerCase(), lack: [], first: true });
@@ -730,6 +732,11 @@ function arrive(i, spot = null) {
   if (s.count["once:gate"]) improvise();
   if (den.o?.node && !s.count[den.site.sign] && (!den.site.door || s.count[heard(den.o.t)])) setTimeout(smell, 3700);
   save();
+}
+// He comes home, and in his backpack or in the box of what he came on is something that fits: "moto" or "grom", or nothing.
+function brings() {
+  const with2 = [...s.bag, ...(s.built.find((b) => b.t === "moto")?.store || []), ...(s.built.find((b) => b.t === "bike")?.store || []), ...(runs(s) ? s.truck : [])], n = rig.fitsNow(s);
+  return ["moto", "grom"].find((k) => n[k] && with2.some((o) => o && (rig.have(s, k, o.k) > 0 || Object.values(rig.BIG[k]).some((v) => v[o.k])))) || "";
 }
 // Once he notices that somebody is alive here, as soon as he is not saying anything else.
 function smell() {
@@ -2704,8 +2711,9 @@ const halt = () => { if (saddle.body) saddle.body.v = 0; cars.front?.hold(); };
 const next2 = () => { const far = s.riding ? ZONES.findIndex((z, i) => isFar(i) && !lockOf(s, i) && !grounded(s, i) && !afoot(s, i)) : -1; return s.zone ? 0 : far > 0 ? far : 1; };
 // He has been told to sit on something: the mark stands over it until he does, or until he has had other things to do for a while.
 const RECALL = 60;
-let sought = "", soughtAt = 0;
-function toward(k = "") { sought = ["bike", "moto", "grom"].includes(k) ? k : ""; soughtAt = clock; hudAt = 0; }
+// stood: the one whose stand he should look at, "moto" or "grom", see brings().
+let sought = "", soughtAt = 0, stood = "";
+function toward(k = "") { sought = ["bike", "moto", "grom"].includes(k) ? k : ""; stood = ""; soughtAt = clock; hudAt = 0; }
 // What he has to sit on before he can set out for a place, or nothing: as afoot() in cycle.js says, but nobody is ever held by
 // something that is not there.
 const stand = (i) => { const k = mate ? "" : afoot(s, i); return k && k !== "feet" && s.zone && !mount2(k).at ? "" : k; };
@@ -2981,6 +2989,8 @@ const HOME = ["truck", "house", "chest", "fire", "radio", "siren", "furnace", "f
 // The rare parts of the bicycle are on the old bicycles he can walk to. In a box there is one only now and then.
 SOURCE.wheel = SOURCE.chain = SOURCE.bikebar = SOURCE.bikeseat = ["wreck:1", "wreck:2"];
 SOURCE.bikeframe = ["wreck:1"];
+// The small parts of motorcycle and car lie in boxes everywhere.
+for (const k of SMALL) SOURCE[k] ??= CRATES;
 // Can he get it right where he is?
 const isHere = (v) => { const [t, z] = v.split(":"), tool = NODES[t]?.tool; return (z === undefined || +z === s.zone) && (!tool || !!findTool(s, tool)) && (world.objects.some((o) => o.t === t && !o.empty && !o.seen) || foes.some((f) => f.kind === t)); };
 // Where a raw thing comes from: here before anywhere else, and a big source before the twigs as soon as he has the tool.
@@ -3051,6 +3061,9 @@ function goal() {
   const locked = (v) => (v.zone ? firstLock(s, v.zone) : v.clear || null);
   if (sought && (s.riding === sought || mate || clock - soughtAt > RECALL || !mount2(sought).at)) sought = "";
   if (sought) return mount2(sought);
+  // He has brought something that fits: for a while the mark leads to the stand, whatever he is after.
+  if (stood && (s.zone || mate || clock - soughtAt > RECALL || !rig.fitsNow(s)[stood] || !toStand(stood).at)) stood = "";
+  if (stood) return toStand(stood);
   let g = target();
   // Too far for somebody on foot: the bicycle comes first.
   const far = !mate && grounded(s, g.zone);
@@ -3080,27 +3093,43 @@ function toBike(why) {
 // To the stand as soon as he has something for it, else to what is still missing: first what has to be found, then everything else.
 // What he has found goes on piece by piece. For nuts, tape and iron he does not walk to and fro, they wait until all of them are there.
 function toRig(k) {
+  if (rig.noded(k)) return toNodes(k);
   const { at, rare } = rig.RIG[k], home = { ...s, zone: 0, wave: 0 }, can = rig.ready(home, k).filter((p) => rare.includes(p) || rig.have(s, k, p) >= rig.rest(s, k)[p]), miss = rig.missing(s, k).map(([p]) => p);
   if (!rig.stands(home, k)) { const w = want(at, true); return w.src === undefined ? w : spot(...w.src.split(":")); }
   // Out there only a rare thing in his backpack sends him home.
   if (s.zone ? can.some((p) => rare.includes(p) && s.bag.some((o) => o?.k === p)) : can.length) return s.zone ? { zone: 0, tip: "Есть деталь, несите её домой" } : { at: world.objects.find((o) => o.t === "rig" && o.k === k), tip: rig.label(s, k) + (rig.done(s, k) ? ": " + rig.progress(s, k) : "") };
-  const p = (k === "moto" && nextPart(s)) || miss.find((q) => rare.includes(q));
+  const p = miss.find((q) => rare.includes(q));
   const lead = (w) => { const to = w.src === undefined ? w : spot(...w.src.split(":")); return { ...to, tip: to.tip || (to.at?.t === "wreck" ? (to.at.fill.frame ? "Рама рядом, в траве" : "Рядом старый велосипед, обыщите его") : ITEMS[w.k] ? rig.whence(k, w.k) : "") }; };
   const small = rig.missing(s, k).filter(([q]) => !rare.includes(q)), way = ([q, n]) => (RECIPES[q] ? want(q, false, Math.ceil(n / (RECIPES[q].n || 1))) : { src: sourceOf(q), k: q });
   // At home first whatever can be made of what lies there: iron in the furnace, boards, the pedals, the carrier. Or he would go out
   // for the rare parts again and again and have nothing to put them together with.
   if (!s.zone) for (const v of small) if (RECIPES[v[0]]) { const w = way(v); if (w.at || w.button) return lead(w); }
-  if (LIE[p]) return toPart(p);
   if (!p) return lead(want(k, true));
   // Iron comes from the quarry, and old bicycles lie there as well: as long as he lacks the iron one way is good for both.
   const dig = !s.zone && !firstLock(s, 2) && SOURCE[p]?.includes("wreck:2") && small.some((v) => way(v).src?.endsWith(":2"));
   // What he has found already and had no room for comes before everything he still has to look for.
-  const late = k === "bike" && owed(s).find((w) => !s.zone || w.zone === s.zone), lies = s.zone && world.objects.find((o) => o.fill === late);
+  const late = owed(s).find((w) => !s.zone || w.zone === s.zone), lies = s.zone && world.objects.find((o) => o.fill === late);
   if (late && (lies || !s.zone)) return { ...(lies ? { at: lies } : { zone: late.zone }), tip: awaits(late.got, late.zone, !!lies) };
   const first = lead({ src: dig ? "wreck:2" : sourceOf(p), k: p });
   // Out there, when nothing rare is left: what else this place has for it.
   if (s.zone && !first.at) for (const v of small) { const w = way(v), to = w.src === undefined ? null : lead(w); if (to?.at) return to; }
   return first;
+}
+// Motorcycle and car: to the stand as soon as anything fits. Out there he goes on looking, a handful of small parts sends nobody home. Else
+// to where the next thing of the node he is after is found, or made.
+function toNodes(k) {
+  const home = { ...s, zone: 0, wave: 0 }, { at } = rig.RIG[k];
+  if (k === "moto" && !rig.stands(home, k)) { const w = want(at, true); return w.src === undefined ? w : spot(...w.src.split(":")); }
+  if (!s.zone && rig.fitsNow(s)[k]) return toStand(k);
+  return toBits(k);
+}
+const toStand = (k) => { const n = rig.fitsNow(s)[k], c = k === "grom" && cars.grom; return { at: k === "grom" ? c && { ...beside2(c, 0, c.m.hd), high: 1.5 } : world.objects.find((o) => o.t === "rig" && o.k === k), tip: n ? rig.comes(k, n) : rig.RIG[k].make }; };
+function toBits(k) {
+  const id = rig.aim(s, k), miss = id ? rig.lacks(s, k, id) : [], small = miss.filter(([p]) => !RECIPES[p]), way = ([p, n]) => { const w = RECIPES[p] ? want(p, false, Math.ceil(n / (RECIPES[p].n || 1))) : { src: sourceOf(p) }; return w.src === undefined ? w : { ...spot(...w.src.split(":")), tip: rig.whence(k, p) }; };
+  if (!miss.length) return s.zone ? { zone: 0 } : toStand(k);
+  // At home first whatever can be made of what lies there.
+  if (!s.zone) for (const v of miss) if (RECIPES[v[0]]) { const w = way(v); if (w.at || w.button) return w; }
+  return way(small[0] || miss[0]);
 }
 // With nothing to shoot: first the home made gun, or what is still missing for it. Nothing as long as he has a gun.
 function unarmed() {
@@ -3151,10 +3180,9 @@ function target() {
     if (at) return at;
   }
   if (g === "road") return { clear: ROADS[z] };
-  if (g === "part") return LIE[z] ? toPart(z) : { ...spot(...sourceOf(z).split(":")), tip: ITEMS[z].name + ": багажники, гаражи, автосервис" };
-  // The car itself: he pushes it to its room, he mounts what he has, or he needs the drawing.
+  if (g === "part") return toBits(z);
+  // The car itself: he pushes it to its room, or he puts on what he has.
   if (g === "grom") {
-    if (z === "plan") return ZONES[7] ? { zone: 7, tip: "Схема лежит в бункере, на нижнем этаже" } : { tip: "Схема лежит в старом бункере. Дорога туда откроется позже" };
     if (s.zone) return { zone: 0 };
     const c = cars.grom, room = world.objects.find((o) => o.t === "carbay");
     return cars.grip ? { at: room, tip: "Толкайте к воротам" } : { at: c && { ...beside2(c, 0, z === "mount" ? c.m.hd : -c.m.hd), high: 1.5 }, tip: z === "mount" ? "Детали уже дома" : "Толкайте «Гром» к воротам бокса" };
@@ -3169,12 +3197,6 @@ function target() {
 // The motor sits in the saw he was given and comes free when that one breaks. Who has neither gets it from the carpenter.
 const motor = () => (owns("chainsaw") ? { ...spot("tree"), tip: "Мотор стоит в старой пиле: допилите её" } : { ...(s.zone ? { zone: 0 } : { at: world.objects.find((o) => o.folk === "carpenter") }), tip: "Мотор даст " + nameOf(s, "carpenter") });
 const toPrint = (k) => { const { from } = PLANS[k]; return { zone: from.find((i) => i !== s.zone && !grounded(s, i) && !lockOf(s, i)) ?? from[0], tip: seek(k) + ". Ящики, сейфы, запертые комнаты" }; };
-// Where the next part of the motorcycle lies. Behind the gate of a garage he needs the crowbar first.
-function toPart(k) {
-  const { zone, bar } = LIE[k], tip = whereabouts(k), at = s.zone === zone && (world.objects.find((o) => o.piece === k) || world.place?.finds.find((f) => f.piece === k)), way = bar && !(at && at.R?.open) ? spot("door", zone, { id: "pry" }) : {};
-  if (way.tip) return way;
-  return at ? { at, tip } : { zone, tip, ...(way.tools ? { tools: way.tools } : {}) };
-}
 // What opens the place where somebody waits: any of his tools will do, so only when he has none the first one is asked for.
 const opens = (g) => { const l = SPOT[g]?.tool || []; return !l.length || led(s, s.cast[g]) || l.some((k) => has(k) && (k !== "cutter" || has("disc"))) ? [] : [l[0]]; };
 // Where something of this kind is: the nearest one here, or the place where it can be found.
@@ -3344,7 +3366,7 @@ function hud() {
   const step = current(s), chapter = step ? CHAPTERS[step.chapter] : null;
   let html = step ? "<b>" + chapter.title + "</b>" + step.tasks.filter((t) => !(t.had && s.base[t.key])).map((t) => { const p = Math.max(0, progress(s, t)); return p >= t.n ? '<span class="ok">' + glyph("check") + t.text + "</span>" : "<span><i></i>" + t.text + (howFar(s, t) && "<em>" + howFar(s, t) + "</em>") + "</span>"; }).join("") : "<b>Свободная игра</b><span><i></i>Исследуйте район</span>";
   const e = errand(s), side = sideways();
-  if (e) html = '<div class="' + (side ? "off" : "") + '">' + (step || !side ? html : "") + '</div><div class="' + (side ? "" : "off") + '"><b>' + e.title + "</b><span><i></i>" + e.text + (e.n ? "<em>" + e.p + "/" + e.n + "</em>" : "") + "</span></div>";
+  if (e) html = '<div class="' + (side ? "off" : "") + '">' + (step || !side ? html : "") + '</div><div class="' + (side ? "" : "off") + '"><b>' + e.title + "</b><span><i></i>" + e.text + (e.far || e.n ? "<em>" + (e.far || e.p + "/" + e.n) + "</em>" : "") + "</span></div>";
   $("quest").classList.toggle("two", !!e && !!step);
   if (clock - doneAt < 3) html += '<span class="ok">' + glyph("check") + "Задание выполнено</span>";
   // The task to clear this very road says it already.
@@ -3787,7 +3809,7 @@ function loop(now) {
 // Said once to somebody who played before something was changed: a card, one line for every thing. What there is to do about
 // it follows by itself: the star glows as long as there are points, and the new trace is the one he is after.
 function news() {
-  const { guns, points: n, store, folk, ride, back, full, fog, allies, horn, car, district, moved, estate, pack, rig: parted, crafts: hands, death, died } = s.news, list = [];
+  const { guns, points: n, store, folk, ride, back, full, fog, allies, horn, car, district, moved, estate, pack, rig: parted, nodes: knots, crafts: hands, death, died } = s.news, list = [];
   delete s.news;
   if (back) list.push(["home", full ? TIGHT : BACK]);
   // His yard has become one great house: everything he had built is a part of it.
@@ -3811,6 +3833,7 @@ function news() {
   const melts = hands && !lives(s, "smelter"), saws = hands && !lives(s, "carpenter");
   if (melts || saws) list.push(["fire", (melts && saws ? "Плавить и пилить" : melts ? "Плавить металл" : "Пилить доски") + " теперь нужно своими руками."]);
   if (parted) list.push(["bike", parted === "laid" ? rig.LAID : rig.NEWS]);
+  if (knots) list.push(["moto", rig.KNOTS]);
   // Whom he has been told of sits somewhere else now, see draw() in people.js.
   for (const t of moved || []) list.push(["friend", t]);
   // What has happened to his things comes first, then the newest. More than three lines nobody reads.

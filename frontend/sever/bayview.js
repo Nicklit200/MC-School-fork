@@ -1,12 +1,12 @@
-// What the window of the garage shows besides its recipes: the bigger box of the bicycle, the motorcycle with its five parts
-// and where each of them is found, and «Гром», see gromview.js.
+// What the window of the garage shows besides its recipes: the bigger box of the bicycle, the motorcycle with its nodes and where what
+// is missing is found, and «Гром», see gromview.js.
 import { BUILDS, FROM, ITEMS, TRUNK, ZONES } from "./data.js";
 import { built } from "./inventory.js";
 import { glyph } from "./icons.js";
 import { airway, canTrunk, hasTrunk, trunkNo } from "./bay.js";
 import { able, one, plan as car } from "./gromview.js";
 import { farOf, filled, petrol } from "./cycle.js";
-import { PARTS, dead, done as fitted, runs } from "./grom.js";
+import { dead, runs } from "./grom.js";
 import { homed } from "./carbay.js";
 import { firstLock } from "./roads.js";
 import * as rig from "./rig.js";
@@ -20,7 +20,7 @@ export const cards = (s, recipe, art, before) => card("trunk", TRUNK.name, recip
 export const ready = (s) => +canTrunk(s) + able(s);
 
 // tools: what panel.js lends: art, btn, mats.
-// part: the one of the five parts he wants to know more about.
+// part: the node or the thing he wants to know more about.
 export function plan(s, recipe, { art, btn, mats, answer = "", part, pin }) {
   if (recipe === "grom") return car(s, recipe, { art, btn, mats, part, pin });
   if (recipe === "trunk") {
@@ -29,9 +29,20 @@ export function plan(s, recipe, { art, btn, mats, answer = "", part, pin }) {
   }
   return kit(s, recipe, { art, btn, part, pin });
 }
-// Bicycle and motorcycle: a tile for each thing it takes, what is on already with a tick, under the one he has touched where it
-// lies, and the button that opens it, see rigview.js. part: the thing he wants to know more about.
+// The nodes of motorcycle or car: a tile for each with how far it is, and in one line what the one he has touched still lacks and where that
+// is found. op: what a tap on a tile is called, see panel.js.
+export function nodes(s, k, { art, part, op }) {
+  const all = rig.order(s, k), id = all.includes(part) && !rig.isIn(s, k, part) ? part : rig.aim(s, k), [lack] = id ? rig.lacks(s, k, id) : [], going = rig.ready(s, k);
+  const tile = (v) => { const ok = rig.isIn(s, k, v), u = rig.percent(s, k, v); return '<button data-op="' + op + v + '" class="' + (ok ? "in" : going.includes(v) ? "here" : "short") + (v === id ? " next" : "") + '" aria-label="' + rig.nameOf(k, v) + ": " + u + '%">' + art("node-" + k + "-" + v) + "<b>" + (ok ? glyph("check") : u + "%") + "</b></button>"; };
+  return '<div class="tiles nodes">' + all.map(tile).join("") + "</div>" + (id ? '<p class="where"><b>' + rig.nameOf(k, id) + ".</b> " + (lack ? rig.whence(k, lack[0]) : "Всё для этого узла есть") + "</p>" : "");
+}
+// Bicycle and motorcycle: what it takes, what is on already with a tick, under the thing he has touched where it lies, and the button
+// that opens it, see rigview.js. part: the thing he wants to know more about.
 export function kit(s, k, { art, btn, part, pin }) {
+  if (rig.noded(k)) {
+    const { name, note, cells } = BUILDS[k], done = rig.whole(s, k);
+    return '<section class="plan make moto rig"><div class="blue">' + art(k) + "<h2>" + name + "</h2><small>" + (done ? "мест: " + cells : "готово: " + rig.progress(s, k)) + "</small>" + (done ? "" : pin(k)) + "</div>" + (done ? "<p>" + note + "</p>" : nodes(s, k, { art, part, op: "part:" })) + "<footer>" + btn("rig:" + k, done ? "Уже собран" : "Собирать", "gold wide", done || !rig.opens(s, k)) + "</footer></section>";
+  }
   const { name, note, cells } = BUILDS[k], done = rig.whole(s, k), all = rig.list(k), next = done ? null : all.includes(part) ? part : rig.missing(s, k)[0]?.[0] || rig.ready(s, k)[0] || all.find((p) => rig.on(s, k, p) < rig.needs(k)[p]);
   const tile = (p) => { const n = rig.on(s, k, p), need = rig.needs(k)[p], own = rig.have(s, k, p), ok = n >= need; return '<button data-op="part:' + p + '" class="' + (ok ? "in" : own + n < need ? "short" : "") + (p === next ? " next" : "") + '" aria-label="' + ITEMS[p].name + ": " + (n + own) + " из " + need + '">' + art(p) + "<b>" + (ok ? glyph("check") : n + own + " / " + need) + "</b></button>"; };
   const where = next && (rig.on(s, k, next) >= rig.needs(k)[next] ? "уже стоит" : rig.have(s, k, next) + rig.on(s, k, next) >= rig.needs(k)[next] ? "лежит дома" : FROM[next] || rig.whence(k, next).split(": ")[1]);
@@ -42,7 +53,7 @@ export function kit(s, k, { art, btn, part, pin }) {
 // A place that only the motorcycle reaches, as long as it is closed: why, and what is there of what it takes.
 export function beyond(s, z, place, why, foot) {
   // What only the car reaches: how it is built up is told in its own room, see gromview.js.
-  const list = farOf(place) > 2 ? [[!!homed(s), "«Гром» в гараже"], [runs(s) && !dead(s), runs(s) ? "«Гром» на ходу" : "Детали «Грома»: " + fitted(s) + " из " + PARTS.length], [filled(s), "Две канистры бензина на дорогу"]] : [...airway(s), [petrol(s) > 0 || s.cycle?.tank === 1, "Канистра бензина на дорогу"]];
+  const list = farOf(place) > 2 ? [[!!homed(s), "«Гром» в гараже"], [runs(s) && !dead(s), runs(s) ? "«Гром» на ходу" : "«Гром» собран на " + rig.percent(s, "grom") + "%"], [filled(s), "Две канистры бензина на дорогу"]] : [...airway(s), [petrol(s) > 0 || s.cycle?.tank === 1, "Канистра бензина на дорогу"]];
   // The way there has to be free as well: which piece of it comes first.
   const lock = firstLock(s, place);
   list.push([!lock, lock ? "Расчистите дорогу: " + ZONES[lock.to].name : "Дорога туда свободна"]);

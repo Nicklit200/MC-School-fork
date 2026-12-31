@@ -1,4 +1,6 @@
 // Static rules of the game: items, recipes, enemies, places and the campaign.
+import { total } from "./nodes.js";
+
 export const SHEET = [
   "axe", "pick", "spear", "vest", "log", "stone", "iron", "berry",
   "med", "chip", "bench", "radio", "floor", "wall", "bandage", "pack",
@@ -360,6 +362,8 @@ export const BUILDS = {
   owl: { name: "Каменная сова", cost: { owl: 1 }, note: "Украсит двор. Смотрит за всеми сразу.", decor: true },
   radio: { name: "Радиостанция", cost: { chip: 3, ingot: 4, bolts: 4, tape: 2 }, note: "Передайте координаты спасателям.", once: true, at: "bench" },
 };
+// It is put together node by node: what all of them take, see nodes.js and rig.js.
+BUILDS.moto.cost = total("moto");
 // What the garage makes of the bicycle: a bigger box on its rack. No building of its own, the bicycle carries it, see bay.js.
 export const TRUNK = { name: "Большой короб", cost: { plank: 4, ingot: 2, bolts: 4 }, cells: 20, at: "garage", note: "Встаёт на велосипед вместо старого. В багажнике станет 20 ячеек вместо 15." };
 // What it takes to put a broken wall of the old house together again.
@@ -614,8 +618,9 @@ export const CHAPTERS = [
     { tasks: [t("build:gunbench", 1, "Построить оружейный верстак", "build:gunbench")] },
     { say: "Ствол, затвор, пружина. Соберу как конструктор.", tasks: [t("craft:pistol", 1, "Собрать пистолет из частей", "craft:pistol"), t("craft:powder", 3, "Смешать порох из серы и угля", "craft:powder")] },
   ] },
-  { title: "Мотор", story: "Дальше дубового леса на велосипеде не уехать. Мотоцикл можно собрать и самому, были бы части.", steps: [
-    { say: "Рама, бак, колёса. Где-то всё это ржавеет.", tasks: [t("own:frame", 1, "Найти раму", "part:frame"), t("own:tyre", 2, "Найти мотоколёса", "part:tyre"), t("own:gastank", 1, "Найти бензобак", "part:gastank"), t("own:block", 1, "Найти двигатель", "part:block")] },
+  { title: "Мотор", story: "Дальше дубового леса на велосипеде не уехать. Мотоцикл можно собрать и самому, были бы детали.", steps: [
+    // From small parts that lie in boxes everywhere: this many of them, and he knows what they are good for. Two steps, as before.
+    { say: "Прокладки, спицы, шестерёнки. Всё пойдёт в дело.", tasks: [t("bits:moto", 20, "Набрать деталей для мотоцикла", "part:moto")] },
     { tasks: [t("build:garage", 1, "Построить гараж", "build:garage"), t("build:moto", 1, "Собрать мотоцикл", "build:moto")] },
   ] },
   { title: "Золотые руки", story: "Машину в одиночку не поднять. За дубовым лесом видели человека, который чинил всё, что ездит.", steps: [

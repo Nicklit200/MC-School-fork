@@ -30,6 +30,11 @@ more(({ tone, hiss, rnd, sfx, echo }) => {
     // Something heavy comes down onto its bolts.
     "rig-block"(t, v) { thud(t, 58, 0.95 * v, 0.34); thud(t + 0.02, 104, 0.5 * v, 0.16); ring(t, [262, 418, 690, 1130], 0.42, 0.09 * v, true); hiss(t, 0.07, 1100, 0.55 * v, { wet: 0.2 }); hiss(t + 0.03, 0.2, 380, 0.3 * v, { type: "lowpass" }); },
     "rig-spark"(t, v) { hiss(t, 0.06, 3800, 0.42 * v, { q: 1.4 }); tone(118, t + 0.04, 0.24, 0.12 * v, "sawtooth", sfx(), 0.02, 1.02); ring(t, [1900, 2850], 0.08, 0.05 * v); tone(880, t + 0.16, 0.12, 0.04 * v, "sine", sfx(), 0.01); },
+    // One small part after the other clicks into its place, u: how far the node is by now. It is complete: two clean notes over a last turn of
+    // the spanner. He steps up to it.
+    "rig-tick"(t, v, u = 0) { tone(1180 + u * 980, t, 0.03, 0.07 * v, "triangle", sfx(), 0.001, 0.82); hiss(t, 0.012, 4300, 0.2 * v, { q: 1.4 }); tone(2360 + u * 1960, t, 0.022, 0.028 * v, "sine", sfx(), 0.001, 0.9); thud(t, 232 + u * 60, 0.15 * v, 0.03); },
+    "rig-ready"(t, v) { ring(t, [523, 1046, 1571], 0.3, 0.08 * v, true); thud(t, 130, 0.5 * v, 0.12); hiss(t, 0.04, 1900, 0.4 * v, { wet: 0.15 }); [659, 988].forEach((f, i) => tone(f, t + 0.07 + i * 0.09, 0.7, 0.07 * v, "triangle", sfx(), 0.006).connect(echo())); },
+    "rig-near"(t, v) { hiss(t, 0.2, 700, 0.12 * v, { attack: 0.07, bend: 1.7, q: 0.8 }); tone(196, t + 0.02, 0.07, 0.06 * v, "triangle", sfx(), 0.004, 0.85); },
     // It is his: a warm chord, and wheels that run.
     "rig-done"(t, v) { [392, 494, 587, 784, 988].forEach((f, i) => { tone(f, t + i * 0.075, 1.3, 0.075 * v, "triangle", sfx(), 0.008).connect(echo()); tone(f * 2.004, t + i * 0.075, 0.5, 0.02 * v, "sine", sfx(), 0.004); }); ticks(t + 0.4, 46, 0.075, 0.022, 0.5 * v); },
   };

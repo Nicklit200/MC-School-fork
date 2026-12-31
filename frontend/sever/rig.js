@@ -1,72 +1,153 @@
-// Bicycle, motorcycle and car are no recipes: at home there is a stand for each of them, and he puts it together himself, part by
-// part. What belongs to each of them, what is on already, what he can put on right now, and where the rest is to be had.
+// Bicycle, motorcycle and car are no recipes: at home there is a stand for each of them, and he puts it together himself. The
+// bicycle part by part. Motorcycle and car node by node, see nodes.js: each node takes many small parts, any number at any time, and
+// what is on stays on. What belongs to each of them, what is on already, what he can put on right now, and where the rest is to be had.
 // Rules and words without a screen, so that tests can cover them. The large picture: rigview.js, the stand in the yard:
-// rigstand.js. The car keeps its own book, s.grom.on, see grom.js.
+// rigstand.js. What is complete on the car stands in its own book, s.grom.on, see grom.js.
 import { BUILDS, FROM, ITEMS, RECIPES, STEPS } from "./data.js";
 import { built } from "./inventory.js";
 import { FRAME, NEAR, awaits, bike, lack, lists, moto, owed, own, seeks } from "./cycle.js";
-import { NEED, PARTS, fit, fitNo, isOn, runs } from "./grom.js";
+import { barred, fitted, isOn, runs } from "./grom.js";
+import { NODES, SMALL, nodesOf, total } from "./nodes.js";
 import { arrange } from "./stock.js";
 
 // ---------- what belongs to it ----------
 // first: nothing holds without it. at: what has to stand at home before there is a stand for it. rare: what he has to find.
 export const RIG = {
   bike: { first: "bikeframe", at: "bench", name: "Велосипед", make: "Собирать велосипед", rare: ["bikeframe", "wheel", "chain", "bikebar", "bikeseat"] },
-  moto: { first: "frame", at: "garage", name: "Мотоцикл", make: "Собирать мотоцикл", rare: ["frame", "tyre", "block", "gastank", "battery"] },
-  grom: { first: "", at: "carbay", name: "«Гром»", make: "Собирать «Гром»", get rare() { return PARTS; } },
+  moto: { first: "", at: "garage", name: "Мотоцикл", make: "Собирать мотоцикл", rare: [] },
+  grom: { first: "", at: "carbay", name: "«Гром»", make: "Собирать «Гром»", rare: [] },
 };
 export const KINDS = Object.keys(RIG);
 export const has = (k) => Object.hasOwn(RIG, k);
-// The things in the order in which they lie in the tray, and how many of each it takes.
-export const needs = (k) => (k === "grom" ? NEED : BUILDS[k].cost);
+// Is it put together from nodes?
+export const noded = (k) => Object.hasOwn(NODES, k);
+// The things in the order in which they lie in the tray, and how many of each it takes: of motorcycle and car the sum of all nodes.
+export const needs = (k) => (noded(k) ? total(k) : BUILDS[k].cost);
 export const list = (k) => Object.keys(needs(k));
 
 // ---------- how far it is ----------
 // It stands there and drives: then nothing of this is of any interest any more.
 export const whole = (s, k) => (k === "grom" ? runs(s) : !!(k === "moto" ? moto(s) : bike(s)));
 // So many of a thing are on it.
-export const on = (s, k, p) => (whole(s, k) ? needs(k)[p] : k === "grom" ? (isOn(s, p) ? NEED[p] : 0) : Math.min(needs(k)[p] || 0, Math.max(0, Math.floor(+s.rig?.[k]?.[p]) || 0)));
+export const on = (s, k, p) => (whole(s, k) ? needs(k)[p] || 0 : noded(k) ? nodesOf(k).reduce((a, { id }) => a + into(s, k, id, p), 0) : Math.min(needs(k)[p] || 0, Math.max(0, Math.floor(+s.rig?.[k]?.[p]) || 0)));
 // What has still to be put on, as a price.
 export const rest = (s, k) => Object.fromEntries(list(k).map((p) => [p, needs(k)[p] - on(s, k, p)]).filter(([, n]) => n > 0));
 // What he has neither on it nor anywhere at home or with him: [[thing, how many], ...]. For the recipe he has pinned to his screen.
 export const missing = (s, k) => Object.entries(rest(s, k)).map(([p, n]) => [p, n - own(s, p)]).filter(([, n]) => n > 0);
-// So many kinds of things are on it completely, and so many there are.
-export const done = (s, k) => list(k).filter((p) => on(s, k, p) >= needs(k)[p]).length;
-export const all = (k) => list(k).length;
+// So many kinds of things are on it completely, and so many there are. Of motorcycle and car: so many nodes are complete.
+export const done = (s, k) => (noded(k) ? nodesOf(k).filter(({ id }) => isIn(s, k, id)) : list(k).filter((p) => on(s, k, p) >= needs(k)[p])).length;
+export const all = (k) => (noded(k) ? nodesOf(k) : list(k)).length;
 export const full = (s, k) => done(s, k) === all(k);
-export const progress = (s, k) => done(s, k) + " из " + all(k);
+export const progress = (s, k) => (noded(k) ? percent(s, k) + "%" : done(s, k) + " из " + all(k));
 // Is there a stand for it at home? The car needs none, it stands in its room or where he has pushed it.
 export const stands = (s, k) => k !== "grom" && !whole(s, k) && !!built(s, RIG[k].at);
 // Can he put something on it at all: is there a stand, or is it the car, which is always there?
 export const opens = (s, k) => has(k) && !s.zone && !s.wave && (k === "grom" ? !whole(s, k) : stands(s, k));
 
+// ---------- the nodes ----------
+// s.rig[k][node] is what is in it so far, { thing: how many }. A complete one is a number: 2, he has put it together from its parts, or 1,
+// it was a whole one, with everything that belongs to it. So a whole engine has its carburettor on it. In older games there were only
+// whole ones: whoever drives goes on driving.
+export const nodeOf = (k, id) => nodesOf(k).find((v) => v.id === id);
+const sum = (o) => Object.values(o).reduce((a, n) => a + n, 0), HEART = { moto: "block", grom: "v8" };
+export const isIn = (s, k, id) => whole(s, k) || (k === "grom" ? isOn(s, id) : +s.rig?.[k]?.[id] > 0 || (id === "carb" && +s.rig?.[k]?.[HEART[k]] === 1));
+// So many of a thing are in this node.
+export const into = (s, k, id, p) => { const n = nodeOf(k, id).need[p] || 0; return isIn(s, k, id) ? n : Math.min(n, Math.max(0, Math.floor(+s.rig?.[k]?.[id]?.[p]) || 0)); };
+export const size = (k, id) => sum(nodeOf(k, id).need);
+export const filled = (s, k, id) => Object.keys(nodeOf(k, id).need).reduce((a, p) => a + into(s, k, id, p), 0);
+// How far a node is, or all of it, from 0 to 1 and as he reads it: a hundred only when it is true.
+export const share = (s, k, id) => (id ? filled(s, k, id) / size(k, id) : nodesOf(k).reduce((a, v) => a + filled(s, k, v.id), 0) / sum(needs(k)));
+export const percent = (s, k, id) => { const u = share(s, k, id); return u >= 1 ? 100 : u > 0 ? Math.max(1, Math.floor(u * 100)) : 0; };
+// So many of a thing that he has now would go into it.
+export const fits = (s, k, id, p) => Math.min((nodeOf(k, id).need[p] || 0) - into(s, k, id, p), own(s, p));
+// What he still lacks for this node, with all he has: [[thing, how many], ...].
+export const lacks = (s, k, id) => Object.entries(nodeOf(k, id).need).map(([p, n]) => [p, n - into(s, k, id, p) - own(s, p)]).filter(([, n]) => n > 0);
+// A whole big thing instead of its many small ones: a rare stroke of luck. How many of it make the whole node: of the wheels each one
+// brings its share. The drawing of the engine is worth half of it.
+export const BIG = { moto: { frame: { frame: 1 }, block: { block: 1 }, tyre: { tyre: 2 }, gastank: { gastank: 1 } }, grom: { bigwheel: { bigwheel: 4 }, v8: { v8: 1, plan: 2 }, radiator: { radiator: 1 }, gearbox: { gearbox: 1 }, pump: { pump: 1 } } };
+export const bigs = (s, k, id) => (isIn(s, k, id) ? [] : Object.keys(BIG[k][id] || {}).filter((p) => own(s, p) > 0));
+// Why he cannot work on it now, in a few words, or nothing: the car has to stand in its room.
+export const bar = (s, k) => (s.zone ? "Собирать можно только дома" : s.wave ? "Сначала отбейте атаку" : k === "grom" ? barred(s, "small") : "");
+// The nodes as they lie in the tray: nearest to its end first, those that are complete at the end.
+export const order = (s, k) => nodesOf(k).map(({ id }, i) => ({ id, i, u: isIn(s, k, id) ? -1 : share(s, k, id) })).sort((a, b) => b.u - a.u || a.i - b.i).map(({ id }) => id);
+// All he has for it: the next node he should fill, { id, big: [thing], parts: [[thing, how many]] }, or nothing. First whatever is
+// whole, then the one that gets complete with it or nearest to that.
+export function next(s, k) {
+  if (whole(s, k)) return null;
+  return nodesOf(k).filter(({ id }) => !isIn(s, k, id)).map(({ id, need }) => {
+    const big = bigs(s, k, id), parts = Object.keys(need).map((p) => [p, fits(s, k, id, p)]).filter(([, n]) => n > 0);
+    return { id, big, parts, left: big.some((p) => own(s, p) >= BIG[k][id][p]) ? -1 : 1 - share(s, k, id) - parts.reduce((a, [, n]) => a + n, 0) / size(k, id) };
+  }).filter((q) => q.big.length || q.parts.length).sort((a, b) => a.left - b.left)[0] || null;
+}
+// So many pieces he has that would go on now. For motorcycle and car: { moto: n, grom: n }.
+const loose = (s, k) => (whole(s, k) ? 0 : list(k).reduce((a, p) => a + have(s, k, p), 0) + nodesOf(k).reduce((a, { id }) => a + bigs(s, k, id).reduce((n, p) => n + own(s, p), 0), 0));
+export const fitsNow = (s) => { const home = { ...s, zone: 0, wave: 0 }; return { moto: stands(home, "moto") ? loose(s, "moto") : 0, grom: !whole(s, "grom") && !bar(home, "grom") ? loose(s, "grom") : 0 }; };
+// The node he is after: the one that lacks least, and of which something is still missing. Else the first that is not complete.
+export function aim(s, k) {
+  const open = nodesOf(k).filter(({ id }) => !isIn(s, k, id)), miss = ({ id }) => sum(Object.fromEntries(lacks(s, k, id))) / size(k, id);
+  return (open.filter((v) => miss(v)).sort((a, b) => miss(a) - miss(b))[0] || open[0])?.id || null;
+}
+// So much of what is found for nothing else he has gathered for it, wherever it is by now. A whole big thing counts as what it brings.
+export const gathered = (s, k) => SMALL.reduce((a, p) => a + Math.min(needs(k)[p] || 0, on(s, k, p) + (whole(s, k) ? 0 : own(s, p))), 0) + nodesOf(k).reduce((a, { id }) => a + bigs(s, k, id).reduce((n, p) => n + Math.min(own(s, p), BIG[k][id][p]) * Math.ceil(size(k, id) / BIG[k][id][p]), 0), 0);
+
+// Something goes into a node: { thing: how many }. What is too much comes back: { thing: how many }. mark: what stands in the book once it is
+// complete.
+function add(s, k, id, more, mark = 2) {
+  const { need } = nodeOf(k, id), had = Object.fromEntries(Object.keys(need).map((p) => [p, into(s, k, id, p)])), now = Object.fromEntries(Object.entries(need).map(([p, n]) => [p, Math.min(n, had[p] + (more[p] || 0))]).filter(([, n]) => n)), back = Object.fromEntries(Object.entries(more).map(([p, n]) => [p, had[p] + n - now[p]]).filter(([, n]) => n > 0)), book = ((s.rig ??= {})[k] ??= {});
+  if (sum(now) < sum(need)) book[id] = now;
+  else if (k === "grom") { delete book[id]; fitted(s, id, mark); } else book[id] = mark;
+  if (!Object.keys(book).length) delete s.rig[k];
+  return back;
+}
+// He puts so many of a thing into a node, or all that fits. Returns how many went in.
+export function fill(s, k, id, p, n = Infinity) {
+  n = bar(s, k) || whole(s, k) ? 0 : Math.min(n, fits(s, k, id, p));
+  if (!(n > 0)) return 0;
+  pull(s, p, n);
+  add(s, k, id, { [p]: n });
+  arrange(s);
+  return n;
+}
+// And a whole big thing. What was in the node already is his again. Returns that, or nothing when it cannot go in.
+export function fillBig(s, k, id, p) {
+  const n = BIG[k][id]?.[p];
+  if (!n || bar(s, k) || !bigs(s, k, id).includes(p)) return null;
+  pull(s, p, 1);
+  if (p === "plan") s.grom.plans.push(1);
+  const part = (v) => Object.fromEntries(Object.entries(nodeOf(k, v).need).map(([q, all]) => [q, Math.ceil(all / n)])), back = {};
+  // The carburettor that sits on a whole engine makes the one he had begun superfluous.
+  for (const v of n === 1 && id === HEART[k] && !isIn(s, k, "carb") ? ["carb", id] : [id]) for (const [q, m] of Object.entries(add(s, k, v, part(v), n === 1 ? 1 : 2))) back[q] = (back[q] || 0) + m;
+  for (const [q, m] of Object.entries(back)) s.chest.push({ k: q, n: m });
+  arrange(s);
+  return back;
+}
+
 // ---------- he puts something on ----------
 // What needs something else as well: the last two turns of tape go around the grips, so the handlebar has to be there.
 const AFTER = { bike: { tape: [0, 0, 0, 0, 0, 0, 0, 0, "bikebar", "bikebar"] } };
-// So many of it lie at home or in his backpack. Of the wheels of the car he needs all four at once.
+// So many of it lie at home or in his backpack.
 export const have = (s, k, p) => Math.min(needs(k)[p] - on(s, k, p), own(s, p));
 // Why it cannot go on now, in a few words, or nothing.
 export function no(s, k, p) {
   if (on(s, k, p) >= needs(k)[p]) return "Уже стоит";
   if (s.zone) return "Собирать можно только дома";
   if (s.wave) return "Сначала отбейте атаку";
-  if (k === "grom") { const why = fitNo(s, p); return !why ? "" : own(s, p) < NEED[p] ? whence(k, p) : SHORT.find(([word]) => why.includes(word))?.[1] || why; }
+  if (noded(k)) return bar(s, k) || (own(s, p) ? "" : whence(k, p));
   const { first } = RIG[k];
   if (p !== first && !on(s, k, first)) return own(s, first) ? "Сначала рама" : "Сначала рама: " + LIES[first];
   const after = AFTER[k]?.[p]?.[on(s, k, p)];
   const late = k === "bike" && owed(s).find((w) => w.got === p);
   return !own(s, p) ? (late ? awaits(p, late.zone) : whence(k, p)) : after && !on(s, k, after) ? "Сначала " + WORD[after].toLowerCase() : "";
 }
-// What he can put on right now, what makes the greatest difference first.
-export const ready = (s, k) => (whole(s, k) ? [] : list(k).filter((p) => !no(s, k, p)));
+// What he can put on right now, what makes the greatest difference first. Of motorcycle and car: the nodes he has something for.
+export const ready = (s, k) => (whole(s, k) ? [] : noded(k) ? (bar(s, k) ? [] : order(s, k).filter((id) => !isIn(s, k, id) && (bigs(s, k, id).length || Object.keys(nodeOf(k, id).need).some((p) => fits(s, k, id, p) > 0)))) : list(k).filter((p) => !no(s, k, p)));
 // Takes it from wherever it lies. The shelves first, as everywhere at home.
 function pull(s, p, n) {
   for (const l of [s.chest, ...lists(s).filter((v) => v !== s.chest)]) for (let i = l.length; i-- && n; ) if (l[i]?.k === p) { const c = Math.min(n, l[i].n); n -= c; if (!(l[i].n -= c)) l[i] = null; }
 }
-// One more of it is on. Returns which one it was, from 1 on, or 0 when it cannot go on.
+// One more of it is on the bicycle. Returns which one it was, from 1 on, or 0 when it cannot go on.
 export function put(s, k, p) {
-  if (no(s, k, p)) return 0;
-  if (k === "grom") return fit(s, p) ? 1 : 0;
+  if (noded(k) || no(s, k, p)) return 0;
   pull(s, p, 1);
   const book = ((s.rig ??= {})[k] ??= {});
   book[p] = on(s, k, p) + 1;
@@ -80,23 +161,32 @@ export function finish(s, k) { if (s.rig) delete s.rig[k]; }
 // What stands under a tile, and where it comes from. Everything he reads here has to fit on one line of his phone.
 export const WORD = {
   bikeframe: "Рама", wheel: "Колесо", chain: "Цепь", bikebar: "Руль", bikeseat: "Седло", pedals: "Педали", carrier: "Багажник", bolts: "Болты", tape: "Изолента", ingot: "Железо",
-  frame: "Рама", tyre: "Колесо", block: "Двигатель", gastank: "Бак", battery: "Аккумулятор", steel: "Сталь",
-  bigwheel: "Колёса", v8: "Двигатель", radiator: "Радиатор", gearbox: "Коробка", pump: "Насос",
+  steel: "Сталь", copperbar: "Медь", battery: "Аккумулятор",
 };
 const LIES = {
   bikeframe: "лежит в траве ближнего бора", wheel: "старые велосипеды в бору и карьере", chain: "старые велосипеды в бору и карьере", bikebar: "старые велосипеды в бору и карьере", bikeseat: "старые велосипеды в бору и карьере",
-  tape: "ящики в бору и карьере", bolts: "ящики, громилы", battery: "ящики депо, автосервис", ingot: "плавят в печи из руды", steel: "варят в печи",
-  frame: "Дубовый лес", gastank: "Грузовое депо", tyre: "Дубовый лес", block: "Глубокий рудник",
+  tape: "ящики в бору и карьере", bolts: "ящики, громилы", battery: "ящики депо, автосервис", motor: "автосервис, сарай на ферме", ingot: "плавят в печи из руды", steel: "варят в печи", copperbar: "плавят в печи из руды",
 };
-// The reasons of the car in fewer words.
-const SHORT = [["гараж с воротами", "Сначала постройте гараж с воротами"], ["закатите", "Сначала закатите «Гром» в гараж"], ["механик", "Нужен механик. Ищите живых людей"], ["3 уровня", "Сначала улучшите гараж до 3 уровня"], ["схема", "Нужна схема двигателя из бункера"], ["вернитесь", "Собирать можно только дома"], ["атаку", "Сначала отбейте атаку"]];
+export const LINE = 48;
+// As many of the places as one line has room for.
+const cut = (text, room) => { const all = text.split(", "); while (all.length > 1 && all.join(", ").length > room) all.pop(); return all.join(", "); };
 // Where a thing is made, when it is not the bench.
-const MAKES = { saw: "пилят на столярном столе", furnace: "плавят в печи", smithy: "куют в кузнице" };
+const MAKES = { saw: "пилят на столярном столе", furnace: "плавят в печи", smithy: "куют в кузнице", "": "можно сделать руками" };
 // Can he make it himself? Then a button leads to where.
 export const made = (p) => !!RECIPES[p];
-export const whence = (k, p) => (WORD[p] || ITEMS[p].name) + ": " + (LIES[p] || (made(p) ? MAKES[RECIPES[p].at] || "делают на верстаке" : FROM[p]));
-// What the hand says at the stand.
-export const label = (s, k) => (!on(s, k, RIG[k].first) && k !== "grom" ? (own(s, RIG[k].first) ? "Поставить раму" : k === "bike" ? "Подставка для велосипеда" : "Подставка для мотоцикла") : RIG[k].make);
+export const whence = (k, p) => { const name = (WORD[p] || ITEMS[p].name) + ": "; return name + (LIES[p] || (made(p) ? MAKES[RECIPES[p].at || ""] || "делают на верстаке" : cut(FROM[p] || "ящики в любой вылазке", LINE - name.length))); };
+// How a node is called when it is complete.
+const TURN = { frame: "готова", tyre: "готовы", battery: "готова", drive: "готовы", seat: "готовы", bigwheel: "готовы", gearbox: "готова" };
+export const nameOf = (k, id) => nodeOf(k, id).name;
+export const readyOf = (k, id) => nameOf(k, id) + " " + (TURN[id] || "готов");
+const one = (n) => n % 10 === 1 && n % 100 !== 11, few = (n) => n % 10 > 1 && n % 10 < 5 && (n % 100 < 11 || n % 100 > 14);
+export const pieces = (n) => n + " " + (one(n) ? "деталь" : few(n) ? "детали" : "деталей");
+// What he is told when he comes home with something that fits.
+const FOR = { moto: "К мотоциклу", grom: "К «Грому»" };
+export const fitting = (k, n) => [FOR[k], (few(n) ? "подходят " : "подходит ") + pieces(n)], comes = (k, n) => fitting(k, n).join(" ");
+// What the hand says at the stand, and in small letters how far it is.
+export const label = (s, k) => (k !== "bike" || on(s, k, RIG[k].first) ? RIG[k].make : own(s, RIG[k].first) ? "Поставить раму" : "Подставка для велосипеда");
+export const below = (s, k) => { if (!noded(k)) return "деталей: " + progress(s, k); const n = fitsNow(s)[k]; return "готово " + percent(s, k) + "%" + (n ? ", есть " + pieces(n) : ""); };
 export const DONE = "Готово. Поехали!";
 
 // ---------- older games ----------
@@ -109,7 +199,8 @@ export function rigged(s) {
   if (!s.rig && !bike(s) && own(s, "wheel") >= 2 && own(s, "chain") >= 1 && !own(s, FRAME)) { s.chest.push({ k: FRAME, n: 1 }); s.cycle.had[FRAME] = 1; if (s.news?.rig) s.news.rig = "laid"; }
   const v = s.rig && typeof s.rig === "object" && !Array.isArray(s.rig) ? s.rig : {};
   s.rig = {};
-  for (const k of ["bike", "moto"]) {
+  for (const k of Object.keys(NODES)) knots(s, k, v[k]);
+  for (const k of ["bike"]) {
     const book = v[k];
     if (whole(s, k) || !book || typeof book !== "object") continue;
     const fine = Object.fromEntries(list(k).map((p) => [p, Math.min(needs(k)[p], Math.max(0, Math.floor(+book[p]) || 0))]).filter(([, n]) => n > 0));
@@ -122,4 +213,25 @@ export function rigged(s) {
   // Whoever stands in a pine wood at this moment finds the frame there as well, as if he had just come in.
   if (s.zone === NEAR[0] && seeks(s) && lack(s)[0] === FRAME && !s.cycle.wrecks.some((w) => w.frame)) s.cycle.wrecks = [{ zone: NEAR[0], seed: 1 + ((s.trips || 0) * 7919) % 99991, look: 0, frame: true, got: "" }];
   return s;
+}
+// Motorcycle and car from before there were nodes: what hung there as one big thing is a complete node now. Nuts, tape and bars of steel
+// that were on it lie on his shelves again, the nodes take them as they need them. He is told once how it goes now.
+const ONCE = ["steel", "bolts", "tape"];
+export const KNOTS = "Мотоцикл и «Гром» теперь собирают из мелких деталей. Они лежат в ящиках везде, а что уже стояло, стоит.";
+function knots(s, k, book) {
+  if (!s.nodes && !whole(s, k) && ((book && Object.keys(book).length) || (k === "grom" && Object.keys(s.grom.on).length) || Object.values(BIG[k]).some((v) => Object.keys(v).some((p) => own(s, p))))) s.news = { ...s.news, nodes: true };
+  if (k === "grom") s.nodes = 1;
+  if (whole(s, k) || !book || typeof book !== "object") return;
+  for (const p of ONCE) if (Math.floor(+book[p]) > 0) s.chest.push({ k: p, n: Math.min(99, Math.floor(+book[p])) });
+  for (const { id, need } of nodesOf(k)) {
+    const q = book[id];
+    if (isIn(s, k, id) || !q) continue;
+    if (typeof q === "object") add(s, k, id, Object.fromEntries(Object.keys(need).map((p) => [p, Math.min(need[p], Math.max(0, Math.floor(+q[p]) || 0))])));
+    else if (+q > 0 && k === "moto") add(s, k, id, need, +q === 2 ? 2 : 1);
+  }
+  // Something that is empty is not kept.
+  for (const [id, q] of Object.entries(s.rig[k] || {})) if (typeof q === "object" && !sum(q)) delete s.rig[k][id];
+  if (s.rig[k] && !Object.keys(s.rig[k]).length) delete s.rig[k];
+  // The last piece always makes it whole. A save in which everything is on and it still is not there gives one piece back.
+  if (k === "moto" && !whole(s, k) && full(s, k)) { const { id, need } = nodesOf(k).at(-1), p = Object.keys(need).at(-1); s.rig[k][id] = { ...need, [p]: need[p] - 1 }; s.chest.push({ k: p, n: 1 }); }
 }
