@@ -22,6 +22,19 @@
 #table .line.warn { border-color: #ff8a5a; color: #ffe2cf; }
 #table .tag { position: absolute; left: 0; top: 0; padding: 0.08em 0.6em 0.12em; background: #150d08c4; font-size: max(12.5px, calc(var(--f) * 13px)); font-weight: 500; line-height: 1.3; white-space: nowrap; pointer-events: none; will-change: transform; }
 
+/* The ring that closes over the place for a blow, the one that fills while he presses, and the small hand that shows a movement. */
+#table .ring, #table .mark, #table .finger { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; will-change: transform; }
+#table .ring b, #table .ring i { position: absolute; left: 0; top: 0; box-sizing: border-box; border-radius: 50%; width: 48px; height: 48px; transform: translate(-50%, -50%); }
+#table .ring b { border: 2.5px solid #ffe3a4d0; box-shadow: 0 0 10px #ffb84a66, inset 0 0 8px #ffb84a40; }
+#table .ring i { border: 3px solid #ffd36a; }
+#table .ring.hot b { background: #ffd36a3c; border-color: #fff6dc; box-shadow: 0 0 18px #ffc65acc, inset 0 0 12px #ffc65a90; }
+#table .mark::before { content: ""; position: absolute; left: -31px; top: -31px; width: 62px; height: 62px; border-radius: 50%; background: conic-gradient(#ffd36a calc(var(--u, 0) * 360deg), #ffe3a430 0); -webkit-mask: radial-gradient(circle, transparent 25.5px, #000 26.5px); mask: radial-gradient(circle, transparent 25.5px, #000 26.5px); filter: drop-shadow(0 0 5px #ffb84a90); animation: deskmark 1.5s ease-in-out infinite; }
+#table .mark.down::before { animation: none; }
+@keyframes deskmark { 50% { transform: scale(1.12); opacity: 0.72; } }
+#table .finger svg { position: absolute; left: -13px; top: -4px; width: 46px; height: 57px; fill: #fff8ea; stroke: #3a2414; stroke-width: 2.2; stroke-linejoin: round; filter: drop-shadow(0 3px 5px #000a); }
+#table .finger::before { content: ""; position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; border-radius: 50%; border: 2px solid #ffe3a4; opacity: 0; transform: scale(0.4); transition: opacity 0.12s, transform 0.16s; }
+#table .finger.down::before { opacity: 0.95; transform: none; }
+
 /* It is done. */
 #table .prize { position: absolute; left: 0; right: 0; bottom: 0; padding: calc(var(--f) * 34px) 20px calc(var(--sb) * 0.6 + var(--f) * 12px); display: flex; flex-direction: column; align-items: center; gap: calc(var(--f) * 3px); text-align: center; background: linear-gradient(transparent, #0b0604cc 42%, #0b0604f0); opacity: 0; transform: translateY(10px); transition: opacity 0.35s, transform 0.4s cubic-bezier(0.2, 1.2, 0.5, 1); }
 #table .prize.on { opacity: 1; transform: none; }
@@ -38,4 +51,4 @@
 .twice { display: inline-flex; gap: 4px; font-style: normal; vertical-align: middle; }
 .twice i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #ffd36a; background: transparent; box-sizing: border-box; }
 .twice i.on { background: #ffd36a; }
-@media (prefers-reduced-motion: reduce) { #table .line, #table .prize { transition: opacity 0.2s; } #table::after { animation-duration: 0.01s; } }
+@media (prefers-reduced-motion: reduce) { #table .mark::before { animation: none; } #table .line, #table .prize { transition: opacity 0.2s; } #table::after { animation-duration: 0.01s; } }

@@ -148,7 +148,7 @@ export const ITEMS = {
   // def: out of a hundred so much of a blow never arrives. wear: so many blows it takes before it is through, see wear.js. Every blow
   // hits one place of his body, and only what he wears there takes it. Measured with a robot: on one outing a clumsy player takes about
   // twenty-two blows in the wood or the quarry and three more on the road there, in the town and the hospital two or three times that.
-  cap: { name: "Шапка", slot: "head", def: 4, wear: 25, note: "Тёплая вязаная шапка." },
+  cap: { name: "Кепка", slot: "head", def: 4, wear: 25, note: "С волком на лбу. Солнце больше не слепит." },
   helmet: { name: "Каска", slot: "head", def: 12, wear: 75, note: "Стальная. Горожане бьют по голове." },
   visor: { name: "Шлем с забралом", slot: "head", def: 18, wear: 110, note: "Закрывает и лицо. Такие носил спецназ." },
   suit: { name: "Костюм сапёра", slot: "body", def: 52, wear: 210, note: "Плиты от шеи до пояса. С ним хватит и лёгкой обуви." },

@@ -145,7 +145,7 @@ describe('Sever clothes wear out', () => {
 
   it('and has a word of its own for the end, in its own gender, and a sound', () => {
     expect(Object.fromEntries(CLOTHES.map((k) => [k, wear.endOf(k)]))).toEqual({
-      cap: 'Шапка порвалась', jacket: 'Куртка порвалась', flightjacket: 'Куртка пилота порвалась', jeans: 'Джинсы порвались', pads: 'Штаны с наколенниками порвались', boots: 'Ботинки развалились', berets: 'Берцы развалились',
+      cap: 'Кепка порвалась', jacket: 'Куртка порвалась', flightjacket: 'Куртка пилота порвалась', jeans: 'Джинсы порвались', pads: 'Штаны с наколенниками порвались', boots: 'Ботинки развалились', berets: 'Берцы развалились',
       helmet: 'Каска раскололась', visor: 'Шлем с забралом раскололся', vest: 'Бронежилет пробит', armor: 'Тяжёлый бронежилет пробит', suit: 'Костюм сапёра пробит', titanarmor: 'Титановая броня пробита',
     })
     for (const k of CLOTHES) expect(soundNames, k).toContain(wear.soundOf(k))

@@ -1,4 +1,5 @@
 // Procedural models. Static parts are merged per material to keep draw calls low.
+import { fabric } from "./fabric.js";
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import tiles from "./tiles.json";
@@ -17,6 +18,7 @@ import { FACE, fork } from "./galina.js";
 import { pot } from "./pot.js";
 import { forge, isTitan, thing, vein } from "./titan.js";
 import { arm, isArm } from "./gunparts.js";
+import { capOn } from "./kits/bags.js";
 import { home } from "./homes.js";
 import { part, wreck } from "./wreck.js";
 import { Batch } from "./batch.js";
@@ -203,7 +205,7 @@ export class Kit {
   mesh(parent) {
     const g = new T.Group();
     for (const [kind, list] of Object.entries(this.parts)) {
-      const m = new T.Mesh(mergeGeometries(list), M[kind]);
+      const m = new T.Mesh(mergeGeometries(list), M[kind] || fabric(kind));
       list.forEach((o) => o.dispose());
       m.castShadow = kind !== "glow";
       m.receiveShadow = kind !== "glow";
@@ -262,6 +264,8 @@ export const joint = (parent, x = 0, y = 0, z = 0) => {
 const lathe = (pts, n = rough ? 9 : 14) => new T.LatheGeometry(pts.map(([r, y]) => new T.Vector2(r, y)), n), CHEST = [[0.001, -0.06], [0.17, -0.05], [0.178, 0.06], [0.172, 0.2], [0.2, 0.34], [0.208, 0.43], [0.172, 0.5], [0.08, 0.56], [0.001, 0.57]];
 const chestGeo = lathe(CHEST), coarse = new Map([[ball, new T.SphereGeometry(0.5, 9, 7)], [cyl, new T.CylinderGeometry(0.5, 0.5, 1, 8)], [cone, new T.ConeGeometry(0.5, 1, 7)], [torus, new T.TorusGeometry(0.5, 0.13, 5, 11)], [chestGeo, lathe(CHEST, 10)]]);
 
+// The cap he sews at the table, in fewer corners: on his head and among his things.
+const cap = (k, ...at) => { for (const [hex, { pos, nor }] of capOn(...at)) { const q = new T.BufferGeometry(); for (const [name, l, n] of [["position", pos, 3], ["normal", nor, 3], ["uv", new Float32Array((pos.length / 3) * 2), 2]]) q.setAttribute(name, new T.BufferAttribute(l, n)); k.add("plain", q, hex); } };
 // People face +z. Limbs are joints so that knees and elbows can bend.
 export function human(o) {
   const g = new T.Group(), hips = joint(g, 0, 0.92), torso = joint(hips), head = joint(torso, 0, 0.6, 0.015);
@@ -312,7 +316,9 @@ export function human(o) {
   }
   h.add("plain", box, o.eyes ? 0x2f0c0a : 0x7c4034, [0, 0.062, 0.108], [o.eyes ? 0.07 : 0.055, o.eyes ? 0.03 : 0.011, 0.02]);
   const c = o.hairColor ?? 0x2a211b, style = o.hair ?? 0;
-  if (o.cap) h.add("plain", ball, o.cap, [0, 0.2, -0.008], [0.255, 0.23, 0.275]).add("plain", torus, o.capTrim ?? o.cap, [0, 0.185, -0.004], [0.23, 0.25, 0.26], [Math.PI / 2 - 0.1, 0, 0]);
+  // A cap with a visor, as he makes it at the table, and some of his hair below it.
+  if (o.peaked) { cap(h); if (style < 5) h.add("plain", ball, c, [0, 0.142, -0.024], [0.226, 0.17, 0.225]); }
+  else if (o.cap) h.add("plain", ball, o.cap, [0, 0.2, -0.008], [0.255, 0.23, 0.275]).add("plain", torus, o.capTrim ?? o.cap, [0, 0.185, -0.004], [0.23, 0.25, 0.26], [Math.PI / 2 - 0.1, 0, 0]);
   else if (o.hat) h.add("plain", cyl, o.hat, [0, 0.215, 0], [0.5, 0.02, 0.5]).add("plain", ball, o.hat, [0, 0.235, 0], [0.26, 0.22, 0.27]).add("plain", torus, 0x6a3a28, [0, 0.232, 0], [0.24, 0.24, 0.2], [Math.PI / 2, 0, 0]);
   else if (o.helmet) h.add("shiny", ball, o.helmet, [0, 0.2, -0.005], [0.29, 0.25, 0.32]).add("shiny", cyl, o.helmet, [0, 0.185, 0.05], [0.31, 0.02, 0.36]);
   else if (style === 1) h.add("plain", ball, c, [0, 0.178, -0.017], [0.225, 0.225, 0.245]);
@@ -324,7 +330,7 @@ export function human(o) {
     if (style === 4) h.add("plain", ball, c, [0, 0.06, -0.075], [0.25, 0.34, 0.15]);
   }
   if (o.mask) h.add("plain", box, o.mask, [0, 0.065, 0.1], [0.13, 0.075, 0.05]);
-  if (o.cap && (style === 3 || style === 4)) h.add("plain", ball, c, [0, 0.05, -0.08], [0.22, 0.28, 0.13]);
+  if ((o.cap || o.peaked) && (style === 3 || style === 4)) h.add("plain", ball, c, [0, 0.05, -0.08], [0.22, 0.28, 0.13]);
   if (o.beard === 1) h.add("plain", ball, color.setHex(skin).lerp(new T.Color(c), 0.45).getHex(), [0, 0.058, 0.035], [0.17, 0.13, 0.175]);
   if (o.beard === 2) h.add("plain", ball, c, [0, 0.04, 0.045], [0.18, 0.16, 0.18]);
   if (o.beard > 1) h.add("plain", box, c, [0, 0.084, 0.118], [0.082, 0.02, 0.022]);
@@ -369,7 +375,7 @@ export function survivor(s) {
     female: !!l.sex, skin: LOOKS.skin[l.skin], hairColor: LOOKS.tone[l.tone], hair: l.hair, beard: l.sex ? 0 : l.beard,
     top: body === "jacket" ? 0x5a6142 : body === "flightjacket" ? 0x6b4126 : body === "vest" ? 0x4a5257 : body === "armor" ? 0x4b5648 : body === "titanarmor" ? 0x252d33 : body === "suit" ? 0x4e5c36 : 0xb9b4a4, trim: body === "flightjacket" ? 0xe4d2a4 : 0x8a7656, jacket: body === "jacket" || body === "flightjacket", vest: body === "vest", armor: body === "armor" ? 0x2e3833 : body === "suit" ? 0x56653a : 0, pouch: 0x4a5444, bare: !body,
     pants: gear.legs?.k === "pads" ? 0x4a5240 : gear.legs ? 0x3d4e63 : 0x7e3b34, pads: gear.legs?.k === "pads", shorts: !gear.legs, boots: gear.feet?.k === "berets" ? 0x23221f : gear.feet ? 0x5e4028 : LOOKS.skin[l.skin],
-    cap: gear.head?.k === "cap" ? 0x7d4231 : 0, capTrim: 0x9c5a40, helmet: gear.head?.k === "helmet" ? 0x4d5c46 : gear.head?.k === "visor" ? 0x2c3a46 : 0, more(k, part, w) { if (body === "titanarmor") titanium(k, part, w); if (gear.head?.k === "visor" || body === "suit") clad(gear, { ball, box, cyl, torus })(k, part, w); }, rags: rags(gear, LOOKS.skin[l.skin]), pack: ["bigpack", "armypack"].includes(gear.back?.k) ? 2 : gear.back ? 1 : 0,
+    peaked: gear.head?.k === "cap", helmet: gear.head?.k === "helmet" ? 0x4d5c46 : gear.head?.k === "visor" ? 0x2c3a46 : 0, more(k, part, w) { if (body === "titanarmor") titanium(k, part, w); if (gear.head?.k === "visor" || body === "suit") clad(gear, { ball, box, cyl, torus })(k, part, w); }, rags: rags(gear, LOOKS.skin[l.skin]), pack: ["bigpack", "armypack"].includes(gear.back?.k) ? 2 : gear.back ? 1 : 0,
   });
 }
 // What hangs on him by a thread: from a third downwards one sees it on him. Claws have gone through cloth, with a dark edge and what is
@@ -627,7 +633,7 @@ export function item(k) {
   if (k === "meat" || k === "roast") { const raw = k === "meat"; g.add("plain", ball, raw ? 0xb13233 : 0x7a4320, [0, 0, 0], [0.8, 0.2, 0.55]).add("plain", torus, raw ? 0xeed3bd : 0x5a2e15, [0, 0.01, 0], [0.76, 0.52, 0.55], [P / 2, 0, 0]).add("plain", ball, 0xf0e6d2, [0.16, 0.08, 0.04], [0.16, 0.07, 0.13]); for (let i = 0; i < 3; i++) g.add("plain", box, raw ? 0xe2a294 : 0x3d1e0e, [-0.2 + i * 0.12, 0.1, 0], [0.025, 0.02, 0.3], [0, 0.5, 0]); }
   if (k === "can") g.add("shiny", cyl, 0xb9c0c2, [0, 0.3, 0], [0.42, 0.62, 0.42]).add("plain", cyl, 0xb8512a, [0, 0.3, 0], [0.43, 0.44, 0.43]).add("plain", cyl, 0xe7c16a, [0, 0.3, 0], [0.435, 0.17, 0.435]).add("shiny", torus, 0xd6dbdc, [0, 0.61, 0], [0.37, 0.37, 0.2], [P / 2, 0, 0]);
   if (k === "water") g.add("shiny", lathe([[0.001, 0], [0.15, 0.01], [0.16, 0.12], [0.145, 0.2], [0.16, 0.28], [0.16, 0.5], [0.06, 0.68], [0.055, 0.74], [0.001, 0.75]]), 0x5fb4d6).add("plain", cyl, 0x2b63a8, [0, 0.76, 0], [0.14, 0.08, 0.14]).add("plain", cyl, 0xe4eef2, [0, 0.38, 0], [0.327, 0.17, 0.327]);
-  if (k === "cap") g.add("plain", ball, 0x8a4a36, [0, 0.12, 0], [0.62, 0.62, 0.62]).add("plain", torus, 0xb06a4b, [0, 0.02, 0], [0.6, 0.6, 1.1], [P / 2, 0, 0]).add("plain", ball, 0xd9b48b, [0, 0.46, 0], [0.17, 0.17, 0.17]);
+  if (k === "cap") cap(g, 1.7, 0, -0.1);
   if (k === "jacket") { g.add("plain", chestGeo, 0x6a7250, [0, 0, 0], [1.25, 1.1, 0.8]).add("plain", torus, 0xb59b72, [0, 0.55, 0.02], [0.32, 0.28, 0.8], [P / 2, 0, 0]).add("plain", box, 0x2a2a20, [0, 0.25, 0.165], [0.025, 0.48, 0.02]); for (const i of [-1, 1]) g.add("plain", capsule(0.085, 0.42), 0x5d6547, [i * 0.32, 0.23, 0], [1, 1, 1], [0, 0, i * 0.3]).add("plain", box, 0x515840, [i * 0.12, 0.13, 0.15], [0.12, 0.11, 0.03]); }
   if (k === "jeans") { g.add("plain", box, 0x4c6382, [0, 0.62, 0], [0.42, 0.2, 0.24]).add("plain", box, 0x4a3120, [0, 0.71, 0], [0.43, 0.05, 0.25]); for (const i of [-1, 1]) g.add("plain", capsule(0.11, 0.5), 0x4c6382, [i * 0.115, 0.28, 0]).add("plain", ball, 0x71869f, [i * 0.115, 0.32, 0.08], [0.13, 0.2, 0.08]); }
   if (k === "boots") for (const i of [-1, 1]) g.add("plain", ball, 0x744d30, [i * 0.17, 0.08, 0.1 + i * 0.05], [0.24, 0.2, 0.56]).add("plain", cyl, 0x744d30, [i * 0.17, 0.25, -0.03 + i * 0.05], [0.22, 0.36, 0.25]).add("plain", box, 0x1f1712, [i * 0.17, 0, 0.08 + i * 0.05], [0.21, 0.06, 0.54]).add("plain", cyl, 0xc4a274, [i * 0.17, 0.42, -0.03 + i * 0.05], [0.24, 0.05, 0.27]);
@@ -719,7 +725,7 @@ function planks(g, w, d, y, tint, n = Math.round(w / 0.4)) {
   }
 }
 // The wardrobe in the house. With something inside, one door stands open and the clothes can be seen.
-const CLOTH = { jacket: 0x6a7250, flightjacket: 0x6b4126, vest: 0x4a5257, armor: 0x34403a, titanarmor: 0x6fa9cc, jeans: 0x4c6382, pads: 0x3f4a44, boots: 0x744d30, berets: 0x2e2a26, cap: 0x7d4231, helmet: 0x55654c, visor: 0x2c3a46, suit: 0x56653a, pack: 0x6a6a44, bigpack: 0x55603c, armypack: 0x4a5438 };
+const CLOTH = { jacket: 0x6a7250, flightjacket: 0x6b4126, vest: 0x4a5257, armor: 0x34403a, titanarmor: 0x6fa9cc, jeans: 0x4c6382, pads: 0x3f4a44, boots: 0x744d30, berets: 0x2e2a26, cap: 0xb24331, helmet: 0x55654c, visor: 0x2c3a46, suit: 0x56653a, pack: 0x6a6a44, bigpack: 0x55603c, armypack: 0x4a5438 };
 function closet(g, list) {
   const wood = 0x8a5f3e, dark = 0x3a2a1e, edge = 0x6f4a30, front = 0x9c7048, open = list.length > 0;
   for (const x of [-0.53, 0.53]) g.add("wood", box, wood, [x, 0.98, 0], [0.05, 1.96, 0.56]);

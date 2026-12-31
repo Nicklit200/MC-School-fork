@@ -45,7 +45,8 @@ vi.mock('three', async (load) => {
 // The house is drawn with pictures from a file, and nobody loads them here.
 vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 
-const ALL = Object.keys(rules.PARTS) as string[], SIZES = [[734, 373], [844, 390], [667, 375]]
+// The weapons. Everything else he makes there is in severKits.test.ts.
+const ALL = Object.keys(rules.TIMES) as string[], SIZES = [[734, 373], [844, 390], [667, 375]]
 type At = [number, number]
 
 describe('Sever table, the rules', () => {
@@ -73,7 +74,9 @@ describe('Sever table, the rules', () => {
     for (let i = 0; i < 9; i++) expect(rules.did(a, 'zipgun')).toBe(false)
     expect([rules.learned(a, 'zipgun'), rules.twice(a, 'zipgun')]).toEqual([false, null])
     // What is not put together on the table nobody has to learn.
-    expect([rules.learned(a, 'machete'), rules.has('machete')]).toEqual([true, false])
+    expect([rules.learned(a, 'ingot'), rules.has('ingot')]).toEqual([true, false])
+    // And neither what he only makes for himself.
+    expect([rules.learned(a, 'axe'), rules.has('axe'), rules.did(a, 'axe'), a.hands.axe, rules.known(a, 'axe')]).toEqual([true, true, false, undefined, true])
   })
 
   it('takes older games as they are: whoever has made it before has shown it often enough', () => {
@@ -169,7 +172,7 @@ describe('Sever table in the game', () => {
   })
   afterEach(() => { if (g.table.on) g.table.close(); if (g.panel.mode) g.panel.close(true) })
 
-  for (const k of Object.keys(rules.PARTS)) {
+  for (const k of ALL) {
     it(k + ': goes together in one order and in no other, and it is paid for once, at the very end', () => {
       const before = costs(k), all = ids(k)
       open(k)

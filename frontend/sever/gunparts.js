@@ -4,8 +4,11 @@
 // As everywhere the muzzle looks along +y and the grip along +z, x goes across. So a side view is drawn like on paper: [along
 // the barrel, down to the grip].
 import * as T from "three";
-import { Kit } from "./models.js";
+import { Kit, stones } from "./models.js";
 import { PARTS } from "./table.js";
+import { KITS } from "./kits.js";
+import { brushes, remains } from "./brushes.js";
+import { FABRIC } from "./fabric.js";
 
 const P = Math.PI, { sin, cos, max, min, abs, hypot, sign } = Math;
 const STEEL = 0x434e55, PALE = 0x7e8d95, BRIGHT = 0xb9c5ca, DARK = 0x161b1e, BLACK = 0x2a2f33, BRASS = 0xcf9a45, RED = 0xb83a2c, WALNUT = 0x7d5a3c, OAK = 0x8a6240, BEECH = 0xa27850, RAW = 0xb58a5a, TAPE = 0x2f6fb0, GREEN = 0x4f6339, ROPE = 0xeadfc4;
@@ -83,20 +86,25 @@ const tint = new T.Color(), pale = new T.Color();
 // bent: turned around a point of the belly view, for the two halves of the bow.
 function tools(k, own, top, bent) {
   // worn: how bright the edges are rubbed, fade: how much darker it is below than above. Both are painted on, so a part looks
-  // like metal wherever it is seen, without a mirror around it.
-  const put = (kind, geo, hex, { worn = 0.6, fade = 0.3 } = {}) => {
-    const wood = kind === "wood";
+  // like metal wherever it is seen, without a mirror around it. ink(colour, along, down, x, i): whatever else is painted on it.
+  // hue: how much brighter every corner is than that, three numbers for each: grain, dirt, a dull place. fine: so many times finer than
+  // usual the threads of a cloth are.
+  const put = (kind, geo, hex, { worn = 0.6, fade = 0.3, hue, ink, fine = 1 } = {}) => {
+    const wood = kind === "wood", drawn = wood || ["canvas", "bark", "rock"].includes(kind);
     if (top) geo.rotateY(-P / 2);
     if (bent) geo.translate(0, -bent.at[0], 0).rotateZ(bent.by).translate(0, bent.at[0], 0);
     k.add(kind, geo.index ? geo.toNonIndexed() : geo, hex);
-    const g = k.parts[wood ? "atlas" : kind].at(-1), { position: p, normal: n, color: c } = g.attributes;
+    const g = k.parts[drawn ? "atlas" : kind].at(-1), { position: p, normal: n, color: c } = g.attributes;
     let lo = 1e9, hi = -1e9;
     for (let i = 0; i < p.count; i++) { lo = min(lo, p.getZ(i)); hi = max(hi, p.getZ(i)); }
-    pale.setHex(wood ? 0xffd2a0 : 0xdfe8ec);
+    // Woven, knitted, tanned: the picture lies on the paper like the thing itself does.
+    if (FABRIC[kind]) { const m = FABRIC[kind] * fine, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) { const up = abs(n.getX(i)) > 0.45; uv.setXY(i, p.getY(i) * m + (up ? 0 : p.getX(i) * m * (abs(n.getY(i)) > 0.7 ? 1 : 0)), p.getZ(i) * m + (up ? 0 : p.getX(i) * m * (abs(n.getY(i)) > 0.7 ? 0 : 1))); } }
+    pale.setHex(wood ? 0xffd2a0 : FABRIC[kind] ? 0xffffff : 0xdfe8ec);
     for (let i = 0; i < p.count; i++) {
       const x = abs(top ? n.getZ(i) : n.getX(i)), edge = worn * max(0, 1 - abs(x - 0.7) / 0.32), low = 1 + fade * (0.5 - (p.getZ(i) - lo) / (hi - lo || 1));
-      tint.fromBufferAttribute(c, i).lerp(pale, edge * (wood ? 0.3 : 0.45)).multiplyScalar(low * (x < 0.2 ? 0.9 : 1));
-      c.setXYZ(i, tint.r, tint.g, tint.b);
+      tint.fromBufferAttribute(c, i).lerp(pale, edge * (wood ? 0.3 : FABRIC[kind] ? 0.12 : 0.45)).multiplyScalar(low * (x < 0.2 ? 0.9 : 1));
+      ink?.(tint, p.getY(i), p.getZ(i), p.getX(i), i);
+      if (hue) c.setXYZ(i, tint.r * hue[i * 3], tint.g * hue[i * 3 + 1], tint.b * hue[i * 3 + 2]); else c.setXYZ(i, tint.r, tint.g, tint.b);
     }
     return t;
   };
@@ -124,7 +132,8 @@ function tools(k, own, top, bent) {
     own,
     top: () => tools(k, own, true, bent),
   };
-  return t;
+  // Cloth, bowls, stones, rope: for everything that is no weapon.
+  return Object.assign(t, brushes({ put, shape, round, wire, area, turned, stones: () => stones, self: () => t }));
 }
 
 // The string of the crossbow from tip to tip: how far it is drawn, from 0 to 1. The tips give way with it.
@@ -540,22 +549,27 @@ const GUNS = {
 };
 
 // ---------- what the others take from here ----------
-export const isArm = (k) => Object.hasOwn(GUNS, k);
-export const partOf = (k, id) => GUNS[k][id];
+// What is drawn in one piece from the parts of the table when he holds it or sees its picture: weapons, and tools that say so.
+export const isArm = (k) => Object.hasOwn(GUNS, k) || !!KITS[k]?.held;
+export const partOf = (k, id) => GUNS[k]?.[id] || KITS[k].parts.find((p) => p.id === id);
 export const partsOf = (k) => PARTS[k].map(([id]) => id);
 export { round };
 // The same tools for whoever wants to draw something that belongs beside them.
-export const brush = (kit) => { const own = () => tools(kit, own); return tools(kit, own); };
+export const brush = (kit, own = () => tools(kit, own)) => tools(kit, own);
 // One part by itself: its body, and whatever moves on it: [name, where it turns, what is drawn]. A name with a line before it is
-// only there as long as the part lies loose.
+// only there as long as the part lies loose, one with a plus only once it is in its place.
 export function pieces(k, id) {
   const main = new Kit(), more = [], own = (name, at = [0, 0, 0], drawn = 0) => { const kit = new Kit(); more.push({ name, at, kit, drawn }); return tools(kit, own); };
-  GUNS[k][id].draw(tools(main, own));
+  partOf(k, id).draw(tools(main, own));
   return { main, more };
 }
 // All of them in their places: the weapon as he carries it, in as few pieces as the renderer needs. The bow is bent.
 export function arm(k) {
   const kit = new Kit(), own = (name, at = [0, 0, 0], drawn = 0) => tools(name[0] === "_" ? new Kit() : kit, own, false, drawn && { at, by: BEND * drawn });
-  for (const id of partsOf(k)) if (!GUNS[k][id].inside) GUNS[k][id].draw(tools(kit, own));
+  for (const id of partsOf(k)) { const p = partOf(k, id); if (!p.inside) p.draw(tools(kit, own)); remains(tools(kit, own), p.then); }
+  remains(tools(kit, own), KITS[k]?.last);
+  // A spear is longer than there is room for on the table: in his hand its shaft goes on for so much more between these two places.
+  const { from, to, more } = KITS[k]?.held || {};
+  if (more) for (const g of Object.values(kit.parts).flat()) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + more * max(0, min(1, (p.getY(i) - from) / (to - from)))); }
   return kit;
 }

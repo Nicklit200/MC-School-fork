@@ -1,5 +1,6 @@
-// What lies on the table besides the weapon: old boards, a grey cloth, a lamp at the left, a mug, some tools, the blueprint.
-// Whoever makes his first gun out in the wood kneels before a piece of canvas on the ground instead. Everything here is drawn
+// What lies on the table besides the work: old boards, a grey cloth, a lamp at the left, a mug, some tools, the drawing. At home it is
+// a linen cloth with thread and scissors beside it, in the kitchen a light table by the window with a board on it. Whoever makes
+// something out in the wood kneels before a piece of canvas on the ground instead. Everything here is drawn
 // in points of the picture: 663 of them are its width on the narrowest phone, 373 its height, the middle is 0. So the table
 // looks the same however large the weapon on it is.
 import * as T from "three";
@@ -118,24 +119,51 @@ export const glows = () => ({
 });
 
 // ---------- the whole of it ----------
-// k: the weapon, wide: how wide the picture is, in points. Returns the group, everything that has to be thrown away with it, and
-// the page with the drawing.
-export function desk(k, wide) {
-  const wood = k !== "zipgun", root = new T.Group(), junk = [], keep = (v) => (junk.push(v), v), L = -wide / 2, R = wide / 2;
+// The chopping board: how wide, how high, how far down its middle lies, in points.
+export const BOARD = [436, 236, -14];
+// Beside the needlework: a reel of thread, seen from above, and scissors.
+const reel = (hex) => (o) => { o.dish("wood", 0xb98348, [[0, 0.05], [0.03, 0.05], [0.032, 0.044], [0.03, 0.04]], 0, 0).dish("canvas", hex, [[0.024, 0.04], [0.027, 0.036], [0.026, 0.012], [0.024, 0.008]], 0, 0).dish("wood", 0xb98348, [[0.03, 0.01], [0.032, 0.006], [0.03, 0.0]], 0, 0).dish("plain", 0x2a1d14, [[0, 0.0506], [0.007, 0.0506]], 0, 0); };
+const shears = (o) => { const ring = (a, b, r) => Array.from({ length: 16 }, (_, i) => [a + cos((i / 8) * P) * r, b + sin((i / 8) * P) * r]); for (const s of [-1, 1]) o.slab("shiny", 0xb4bfc4, [[-0.12, s * 0.004], [0.0, s * 0.016, 0.01], [0.04, s * 0.01], [0.04, s * -0.006], [-0.1, s * -0.002]], 0.006, { x: s * 0.004 }).slab("shiny", 0x2f6f63, ring(0.1, s * 0.034, 0.033), 0.016, { hole: [ring(0.1, s * 0.034, 0.02)], bevel: 0.005 }).slab("shiny", 0x2f6f63, [[0.03, s * 0.012], [0.075, s * 0.03], [0.075, s * 0.012], [0.03, s * -0.002]], 0.014, { bevel: 0.004 }); o.pin("shiny", 0xd0a040, 0.012, 0, 0.007, 0.018); };
+// A checked kitchen cloth, a jar of salt, an onion, some green.
+const checks = () => { const t = canvas(256, 256, (c, w, h) => { c.fillStyle = "#e9e2cf"; c.fillRect(0, 0, w, h); for (let i = 0; i < 4; i++) for (const up of [0, 1]) { c.fillStyle = "rgba(176,52,40,.42)"; if (up) c.fillRect(i * 64 + 8, 0, 30, h); else c.fillRect(0, i * 64 + 8, w, 30); } for (let i = 0; i < 128; i++) { c.fillStyle = i % 2 ? "rgba(255,255,255,.06)" : "rgba(40,20,10,.05)"; c.fillRect(i * 2, 0, 1, h); c.fillRect(0, i * 2, w, 1); } }); t.wrapS = t.wrapT = T.RepeatWrapping; return t; };
+const salt = (o) => { o.dish("shiny", 0xdfe6e8, [[0, 0.0], [0.05, 0.0], [0.054, 0.02], [0.054, 0.07], [0.046, 0.082], [0.04, 0.08], [0.04, 0.06], [0, 0.058]], 0, 0).dish("plain", 0xfbfaf4, [[0, 0.064], [0.03, 0.062], [0.04, 0.056]], 0, 0); o.rod("wood", 0xb98348, -0.01, 0.12, 0.012, 0.007, { x: -0.085 }); };
+const onion = (o) => { o.egg("plain", 0xc9803a, 0, 0, [0.1, 0.1, 0.085]).egg("plain", 0xe0a45c, -0.012, -0.012, [0.05, 0.05, 0.05], { x: -0.022 }); o.tuft("plain", 0, 0, 0, 0.01); };
+
+// k: what he makes, wide: how wide the picture is, in points, where: "bench", "home", "kitchen" or "ground". Returns the group,
+// everything that has to be thrown away with it, and the page with the drawing.
+export function desk(k, wide, where = k === "zipgun" ? "ground" : "bench") {
+  const wood = where !== "ground", home = where === "home", kitchen = where === "kitchen", root = new T.Group(), junk = [], keep = (v) => (junk.push(v), v), L = -wide / 2, R = wide / 2;
   apart(4711 + k.length, () => {
     const kit = new Kit(), hue = new T.Color();
     if (wood) {
-      // Boards from the left to the right, every one with its own joint and its own tone, a dark gap between them.
+      // Boards from the left to the right, every one with its own joint and its own tone, a dark gap between them. Only their upper
+      // sides: seen from straight above, their ends would show through the cloth as thin dark lines.
+      const flat = new T.PlaneGeometry(1, 1).rotateX(-P / 2);
       kit.add("plain", box, 0x120c08, [0, -9, 0], [1500, 6, 900]);
-      for (let j = -4; j < 5; j++) for (let i = -2; i < 3; i++) { const h = 86, l = 420, x = i * l + (j & 1 ? 190 : 0) + wob(30); kit.add("wood", box, hue.setHex(0x9b8367).multiplyScalar(0.62 + rand() * 0.3).getHex(), [x, -5 + wob(0.7), j * h + 14], [h - 2.2, 8, l - 2], [0, P / 2, wob(0.004)]); for (const s of [-1, 1]) for (const v of [-24, 24]) kit.add("shiny", cyl, 0x2a2420, [x + s * (l / 2 - 13), -1.1, j * h + 14 + v], [5, 0.7, 5]); }
+      for (let j = -4; j < 5; j++) for (let i = -2; i < 3; i++) { const h = 86, l = 420, x = i * l + (j & 1 ? 190 : 0) + wob(30); kit.add("wood", flat, hue.setHex(kitchen ? 0xd8b98a : home ? 0xa88a64 : 0x9b8367).multiplyScalar(0.62 + rand() * 0.3).getHex(), [x, -1 + wob(0.7), j * h + 14], [h - 2.2, 1, l - 2], [0, P / 2, wob(0.004)]); for (const s of [-1, 1]) for (const v of [-24, 24]) kit.add("shiny", cyl, 0x2a2420, [x + s * (l / 2 - 13), -1.1, j * h + 14 + v], [5, 0.7, 5]); }
       root.add(kit.mesh());
-      root.add(cloth(588, 316, keep(like(keep(weave("#8b8d8c")))), { folds: [[-60, -150, 1.7, 9, 5], [-120, 170, 1.9, 8, 5], [262, -120, 2.5, 10, 7], [150, 176, 1.1, 7, 4], [-290, 60, 0.15, 9, 5], [20, -168, 1.5, 8, 4]] }));
-      root.add(lamp(L + 2, 22));
+      flat.dispose();
+      root.add(cloth(588, 316, keep(like(keep(kitchen ? checks() : weave(home ? "#a89f86" : "#8b8d8c")))), { folds: [[-60, -150, 1.7, 9, 5], [-120, 170, 1.9, 8, 5], [262, -120, 2.5, 10, 7], [150, 176, 1.1, 7, 4], [-290, 60, 0.15, 9, 5], [20, -168, 1.5, 8, 4]] }));
+      if (!kitchen) root.add(lamp(L + 2, 22));
+      // The chopping board on which a dish comes together: five planks of maple, dark at the edges, with a hole to hang it up.
+      if (kitchen) {
+        const [bw, bh, by] = BOARD, plank = new Kit(), n = 5, rim = (r, out) => { const s = new T.Shape(), a = bw / 2 + out, c = bh / 2 + out; s.moveTo(-a + r, -c).lineTo(a - r, -c).quadraticCurveTo(a, -c, a, -c + r).lineTo(a, c - r).quadraticCurveTo(a, c, a - r, c).lineTo(-a + r, c).quadraticCurveTo(-a, c, -a, c - r).lineTo(-a, -c + r).quadraticCurveTo(-a, -c, -a + r, -c); return new T.ShapeGeometry(s, 6).rotateX(-P / 2); };
+        const shade = (geo, hex, opacity, y, x = 0, z = 0) => { const m = new T.Mesh(geo, keep(new T.MeshBasicMaterial({ color: hex, transparent: true, opacity, depthWrite: false, fog: false }))); m.position.set(x, y, z + by); m.renderOrder = -1; root.add(m); };
+        for (const [o, a] of [[9, 0.1], [5, 0.16], [1, 0.26]]) shade(rim(20, o), 0x1a0d06, a, 2, 5, 7);
+        plank.add("plain", rim(18, 0), 0x7a4a26, [0, 2.1, by]);
+        root.add(plank.mesh());
+        const top = new Kit(), face = new T.PlaneGeometry(1, 1).rotateX(-P / 2);
+        for (let i = 0; i < n; i++) { const h = bh / n, z = -bh / 2 + (i + 0.5) * h, end = i === 0 || i === n - 1 ? 12 : 3.5; top.add("wood", face, hue.setHex(0xe9b878).multiplyScalar(0.8 + ((i * 7) % 5) * 0.055).getHex(), [wob(2), 2.4, z + by], [h - 0.8, 1, bw - end * 2], [0, P / 2, 0]); }
+        root.add(top.mesh());
+        face.dispose();
+      }
       // On the narrowest picture there is only room for the parts.
       root.add(mug(R - (wide > 700 ? 27 : 2), 44));
-      if (wide > 700) { lay(root, TOOLS.driver, R - 25, -60, 1.72); lay(root, TOOLS.tin, L + 22, 162, 0.4); lay(root, TOOLS.spanner, R - 34, 165, -0.25, 0.9); }
+      if (kitchen) { if (wide > 690) { lay(root, salt, L + 20, 60, 0.4, 0.8); lay(root, onion, L + 24, 150, 0.3, 0.8); lay(root, onion, R - 22, 160, 1.4, 0.7); } }
+      else if (home) { if (wide > 690) { lay(root, reel(0xb8342a), R - 20, -58, 0.2, 0.9); lay(root, reel(0x2f5a8a), R - 24, 150, 0.2, 0.9); lay(root, shears, L + 34, 158, -0.5, 0.8); } }
+      else if (wide > 700) { lay(root, TOOLS.driver, R - 25, -60, 1.72); lay(root, TOOLS.tin, L + 22, 162, 0.4); lay(root, TOOLS.spanner, R - 34, 165, -0.25, 0.9); }
       if (k === "pistol") lay(root, TOOLS.pencil, L + 26, -60, 0.12);
-      else if (wide > 760) lay(root, TOOLS.oil, L + 34, 78, -1.2);
+      else if (wide > 760 && !kitchen && !home) lay(root, TOOLS.oil, L + 34, 78, -1.2);
     } else {
       // The ground of the wood in autumn, with what has fallen on it.
       const earth = new T.PlaneGeometry(1500, 900, 1, 1).rotateX(-P / 2), uv = earth.attributes.uv;
@@ -172,5 +200,5 @@ export function desk(k, wide) {
   g.position.set(L + 86, 2.6, -124);
   g.rotation.y = 0.055;
   root.add(g);
-  return { root, junk, page: g, pins: g.children[1], size: [w, h], mug: wood ? [R - (wide > 700 ? 27 : 2), 44] : null, lamp: wood ? [L + 2, 22] : null };
+  return { root, junk, page: g, pins: g.children[1], size: [w, h], mug: wood ? [R - (wide > 700 ? 27 : 2), 44] : null, lamp: wood && !kitchen ? [L + 2, 22] : null };
 }

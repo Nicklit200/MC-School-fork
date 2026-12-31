@@ -15,6 +15,9 @@ vi.hoisted(() => {
   Object.assign(globalThis, { Path2D: class {} })
   window.requestAnimationFrame = () => 0
 })
+// What he makes in the window, with time and a second tap to stop, is only for things that have no table. Today everything has one, but
+// a station still works like this, and so does whatever comes new.
+vi.mock('../../sever/kits.js', () => ({ KITS: {}, isKit: () => false }))
 vi.mock('three', async (load) => {
   const real = await load<Record<string, any>>()
   class WebGLRenderer {
@@ -465,7 +468,7 @@ describe('Sever work in the game', () => {
     run(0.4)
     op('make')
     run(5)
-    expect([of(s, 'bandage'), of(s, 'cloth'), text('[data-op="make"]')]).toEqual([1, 8, 'Создать, 3'])
+    expect([of(s, 'bandage'), of(s, 'cloth'), text('[data-op="make"]')]).toEqual([1, 8, 'Сделать, 3своими руками'])
     // Whoever closes the window finishes the one he is at, and is told so. Not when somebody is after him.
     op('make')
     run(0.5)
