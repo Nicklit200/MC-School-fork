@@ -143,7 +143,7 @@ export const CHORES = {
       *own() {
         const from = V().copy(it.home).addScaledVector(s.n, 0.34).addScaledVector(UP, -0.36).addScaledVector(s.u, 0.05);
         it.g.visible = true;
-        yield* carry(k, { from: { p: from, q: q.clone().multiply(EU(-0.3, 0, 0.05)) }, to: { p: it.home, q }, n: s.n, plane: s.at(0, yy, 0.1), ghost, near: 0.17, weight: 0.4, sound: o.sound || "hand-hook",
+        yield* carry(k, { from: { p: from, q: q.clone().multiply(EU(-0.3, 0, 0.05)) }, to: { p: it.home, q }, n: s.n, grip: V(0, yy, 0), ghost, near: 0.17, weight: 0.4, sound: o.sound || "hand-hook",
           put: (p, r) => pose(p, r), hold: (p, r) => { const c = V(0, yy, 0).applyQuaternion(r).add(p); beside(k, c, r, min(w / 2, 0.42), s.n, -h * 0.1, 0.02, "edge"); } });
         k.rest(8);
         // It swings, and stays.

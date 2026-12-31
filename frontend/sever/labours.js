@@ -38,6 +38,8 @@ function skin(k, w, h, fill, basic) {
   };
 }
 
+// What of a field lies on the glass, where his thumb can get to: the rest of it goes by itself.
+const onGlass = (k, list) => { const ok = list.filter((p) => { const [x, y] = k.pixels(p); return x > 44 && x < innerWidth - 44 && y > 46 && y < innerHeight - 36 && (x < innerWidth - 92 || y > 86); }); return ok.length > 5 ? ok : list; };
 export const LABOURS = {
   // ---------- rope ----------
   // Something heavy goes up on a rope: he pulls it hand over hand. what, size: how it is drawn, or item: a thing of the room. at: where
@@ -212,8 +214,8 @@ export const LABOURS = {
         yield* carry(k, { from: { p: F.at(a + 0.1, b - 0.3, c + 0.42), q: F.q.clone().multiply(EU(-0.24, 0.16, 0.03)) }, to: { p: to, q: F.q }, n: F.n, ghost, near: 0.2, weight: 0.4, sound: "hand-glass", stiff: 0.4, put: (p, q) => { wrap.position.copy(p); wrap.quaternion.copy(q); }, hold: (p, q) => grasp(k, "sides", F, p, q, min(w, 0.95), h, 0.04) });
         k.share(0.45); k.rest(9);
         k.line(o.say || "Протрите стекло");
-        const spots = cells.map(([x, y]) => F.at(a + x, b + y, c + 0.02)), at = V(), prev = [null, null];
-        yield* draw(k, { spots, n: F.n, reach: max(w / cols, h / rows) * 0.62, enough: 0.72, sound: "hand-squeak", every: 0.22, rest: F.at(a, b - h * 0.2, c + 0.08), path: [spots[0], spots[cols - 1], spots[Math.min(spots.length - 1, cols)], spots[Math.min(spots.length - 1, cols * 2 - 1)]],
+        const spots = onGlass(k, cells.map(([x, y]) => F.at(a + x, b + y, c + 0.02))), at = V(), prev = [null, null], turns = spots.filter((p, i) => !i || i === spots.length - 1 || abs(p.y - spots[i - 1].y) > 0.02 || abs(p.y - spots[i + 1].y) > 0.02).slice(0, 4);
+        yield* draw(k, { spots, n: F.n, reach: max(w / cols, h / rows) * 0.62, enough: 0.72, sound: "hand-squeak", every: 0.22, rest: F.at(a, b - h * 0.2, c + 0.08), path: turns,
           touch: () => {}, move: (p, u, down) => { const l = F.local(p), x = l.x - a, y = l.y - b; if (down && prev[0] !== null) film.stroke(prev[0], prev[1], x, y, 0.1, { off: true, hair: 0 }); prev[0] = down ? x : null; prev[1] = y; at.copy(p).addScaledVector(F.n, 0.02); k.show(k.tool("rag"), k.right, at, F.q); k.busy(k.right); k.right.stiff = 26; k.right.aim(...against(V().copy(at).addScaledVector(F.n, 0.012), F.n, V(-0.35, 1, 0).applyQuaternion(F.q), 0.02), "flat"); } });
         // The rest of it he wipes in one go.
         yield* over(0.35, (u) => { film.m.material.opacity = 1 - u; });
@@ -333,7 +335,7 @@ export const LABOURS = {
         (e.lamps || []).forEach((q, i) => k.later(0.15 + i * 0.14, () => k.kindle(q)));
         if (e.sound) k.later(e.late ?? 0.2, () => k.play(e.sound, e.loud || 1, e.extra));
         e.glows?.forEach((id, i) => k.later(0.2 + i * 0.18, () => k.lights?.[id]?.(1)));
-        if (e.look) { const [x, y, z] = e.look; k.stand(V().copy(F.view({ look: [a, b], far: 0.7, ...o.view }).p).addScaledVector(F.h, 0.25), V(x, y, z)); yield* wait(e.stay ?? 1.6); } else yield* wait(0.6);
+        if (e.look) { const [x, y0, z] = e.look, y = o.roof ? F.org.y + y0 : y0; k.stand(V().copy(F.view({ look: [a, b], far: 0.7, ...o.view }).p).addScaledVector(F.h, 0.25), V(x, y, z)); yield* wait(e.stay ?? 1.6); } else yield* wait(0.6);
       },
       end() { want = e.machine || whirl ? 1 : 0; },
       last() { want = 1; },
@@ -385,9 +387,116 @@ export const LABOURS = {
         k.play("smelt", 0.4);
         yield* over(0.9, (u) => { glow(hot * (1 - 0.8 * u)); if (Math.random() < 0.2) k.puff(bar.position, UP, 1, 0.8, [0.9, 0.9, 0.9]); });
         k.rest(8);
+        k.iron = { bar, glow, hot: hot * 0.2 };
       },
-      last() { glow(0.25); },
+      last() { if (k.iron) glow(0.25); },
     };
+  },
+  // The glowing iron goes from the anvil into the barrel, and the water boils up around it. from: where it lies, at: the water.
+  quench(k, o) {
+    const F = frame(k, o), [a, b, c] = o.at, [x0, y0, z0] = o.from, tongs = k.tool("tongs"), dark = mesh((v) => v.soft("*metal", 0x6b757b, 0, -0.016, 0, 0.42, 0.032, 0.05, 0.008)), tilt = F.q.clone().multiply(EU(0, 0.3, 1.05)), at = V();
+    dark.visible = false; k.scene.add(dark);
+    let bar = null, glow = null;
+    const put = (p, q) => { bar.position.copy(p); bar.quaternion.copy(q); dark.position.copy(p); dark.quaternion.copy(q); };
+    const hold = () => { const u = V(1, 0, 0).applyQuaternion(bar.quaternion); at.copy(bar.position).addScaledVector(u, 0.5).addScaledVector(F.h, 0.18).addScaledVector(UP, 0.1); const d = V().copy(bar.position).addScaledVector(u, 0.13).sub(at).normalize(); k.show(tongs, k.right, at, k.facing(V().copy(F.h).addScaledVector(d, -d.dot(F.h)).normalize(), d)); k.busy(k.right); k.right.stiff = 18; k.right.aim(...around(V().copy(at), V().copy(u).negate().addScaledVector(F.h, -0.3), k.right.elbow, 1, 0.03, 0.02), "fist"); };
+    return {
+      weight: 1, view: () => F.view({ look: [(a + x0) * 0.55, b + 0.1], c: c * 0.6, far: 1.05, eye: 1.55, ...o.view }),
+      *own() {
+        if (k.iron) ({ bar, glow } = k.iron); else { bar = mesh((v) => v.soft("!plain", 0xff9a30, 0, -0.016, 0, 0.42, 0.032, 0.05, 0.008)); k.scene.add(bar); glow = lightOf(k, bar, { hex: 0xff8a34, power: 7, far: 4 }); }
+        k.iron = null;
+        bar.scale.set(1.3, 0.6, 1.4); bar.visible = true;
+        // It has been in the fire once more.
+        glow(1);
+        const p1 = F.at(a, b + 0.2, c), p0 = F.at(x0, y0 + 0.02, z0);
+        yield* carry(k, { from: { p: p0, q: F.q.clone() }, to: { p: p1, q: tilt }, n: F.h, near: 0.17, lift: 0.02, high: 0.05, weight: 0.3, sound: "hand-tight", above: 24, put, hold });
+        const low = F.at(a, b - 0.1, c), top = F.at(a, b + 0.02, c);
+        k.play("hand-steam", 1); k.buzz(40);
+        yield* over(1.5, (u) => {
+          put(at.lerpVectors(p1, low, ease(min(1, u * 3.4))).clone().addScaledVector(F.u, 0.012 * sin(u * 26)), tilt); hold();
+          glow(1 - ease(min(1, u * 1.5)));
+          if (Math.random() < 0.8 * (1 - u * 0.7)) k.puff(top, UP, 2, 1.7 - u * 0.6, [0.96, 0.95, 0.92]);
+          if (Math.random() < 0.3) k.drop(V().copy(top).addScaledVector(F.u, wob(0.3)));
+        });
+        bar.visible = false; dark.visible = true; dark.scale.copy(bar.scale);
+        yield* over(0.7, (u) => { put(at.lerpVectors(low, p1, ease(u)).clone(), tilt); hold(); if (Math.random() < 0.3) k.puff(dark.position, UP, 1, 1, [0.96, 0.95, 0.92]); });
+        k.play("hand-tight", 0.7);
+        yield* wait(0.35);
+        // It leans in the barrel to dry.
+        yield* over(0.4, (u) => { put(at.lerpVectors(p1, low, ease(u) * 0.7).clone(), tilt); hold(); });
+        k.rest(8);
+      },
+    };
+  },
+  // Bars of metal knocked out of their moulds: at: [right, up, out] of each of them, size of one, to: where they lie then.
+  eject(k, o) {
+    const F = frame(k, o), [w, h, d] = o.size, bars = o.at.map(() => { const m = mesh((v) => v.soft("*metal", 0xd8dee2, 0, -h / 2, 0, w, h, d, 0.012).soft("*metal", 0xc2cad0, 0, h / 2 - 0.004, 0, w * 0.7, 0.012, d * 0.86, 0.004)); m.visible = false; k.scene.add(m); return m; }), glows = bars.map((m) => lightOf(k, m, { power: 0 }));
+    return {
+      weight: 1.1, view: () => F.view({ look: [o.at[0][0] * 0.6, o.at[0][1]], c: o.at[0][2], far: 0.8, eye: 1.5, ...o.view }),
+      *own() {
+        // What is left behind: a dark hollow in the sand.
+        const holes = o.at.map(([a, b, c]) => { const m = mesh((v) => v.box("dirt", 0x4a3426, 0, 0, 0, w * 1.12, 0.008, d * 1.6)); m.position.copy(F.at(a, b - 0.028, c - 0.02)); m.quaternion.copy(F.q); m.visible = false; k.scene.add(m); return m; });
+        for (const [i, [a, b, c]] of o.at.entries()) {
+          const w2 = F.view({ look: [a, b], c, far: 0.8, eye: 1.5, ...o.view }), m = bars[i], p0 = F.at(a, b, c), p1 = F.at(...o.to[i]), q1 = F.q.clone().multiply(EU(0, o.to[i][3] || 0.3, 0));
+          k.stand(w2.p, w2.at);
+          k.busy(k.left); k.left.stiff = 12; k.left.aim(...against(F.at(a - 0.26, b + 0.01, c + 0.1), UP, V().copy(F.h).negate().addScaledVector(F.u, 0.4), 0.022), "flat");
+          yield* strike(k, { tool: "smith", blows: 2, beat: 0.62, at: (deep) => F.at(a, b + 0.02 - 0.01 * deep, c + d * 0.3), axis: V().copy(F.h).negate().addScaledVector(F.u, -0.3), front: V(0, -1, 0), show: () => {}, sound: "hand-anvil", last: "hand-tight", dull: true, spark: "hot", force: 1.1, blow: () => k.puff(F.at(a, b + 0.02, c), UP, 3, 0.8, [0.7, 0.68, 0.66]) });
+          m.visible = holes[i].visible = true;
+          k.play("hand-hook");
+          yield* over(0.42, (u) => { m.position.lerpVectors(p0, p1, ease(u)).addScaledVector(UP, 0.26 * sin(u * P)); m.quaternion.slerpQuaternions(F.q, q1, u).multiply(EU(u * P * 2, 0, 0)); });
+          m.position.copy(p1); m.quaternion.copy(q1);
+          k.play("hand-tight", 0.9); k.buzz(12); k.jolt(0.3, UP); k.burst(p1, UP, 5);
+          k.share((i + 1) / bars.length); k.rest(9);
+        }
+        void glows;
+      },
+    };
+  },
+  // A carpet lies there as a roll: he pushes it away from himself with both palms, and it opens. then: what comes to stand on it.
+  unroll(k, o) {
+    const it = k.site.items.find((q) => q.name === (o.item || "rug"));
+    if (!it) throw new Error("No carpet");
+    it.used = true;
+    const guests = (o.then || []).map((n) => k.site.items.find((q) => q.name === n)).filter(Boolean);
+    for (const q of guests) q.used = true;
+    const w = it.q.w || 2.2, L = it.q.d || 1.6, N = 20, dz = L / N, hex = it.q.hex ?? 0xffffff, X = it.home.x, Y0 = it.home.y, Z = it.home.z, back2 = 0xc4ac88;
+    const strip = (i) => { const g = new T.PlaneGeometry(1, 1), uv = g.attributes.uv; for (let j = 0; j < uv.count; j++) uv.setY(j, (i + uv.getY(j)) / N); return g; };
+    const tube = new T.CylinderGeometry(1, 1, 1, 22, 1, true).rotateZ(E), doll = new Puppet([
+      ...Array.from({ length: N }, (_, i) => (b) => b.geo("rug", hex, strip(i), 0, 0, 0, [w, dz + 0.002, 1], -E)),
+      (b) => { b.geo("fabric", back2, tube, 0, 0, 0, [w, 1, 1], 0, 0, 0, 2); for (const e of [-1, 1]) for (let i = 0; i < 4; i++) b.cyl("fabric", [0xd8c4a0, 0x8a5a48, 0xd8c4a0, 0x54606a][i], e * (w / 2 + 0.001 + i * 0.001), 0, 0, 1 - i * 0.24, 0.002, 22, 1 - i * 0.24, 0, 0, e * -E); },
+      ...[1, -1].map(() => (b) => b.box("fabric", 0xd8c8a8, 0, -0.006, 0, w, 0.012, 0.09)),
+    ]), F = { x: X, y: Y0, z: Z }, q0 = new T.Quaternion(), one = V(1, 1, 1), roll = V();
+    k.scene.add(doll.mesh); k.drops.push(() => { doll.dispose(); tube.dispose(); });
+    let now = 0;
+    const pose = (u) => {
+      now = u;
+      const n = u * N, z = Z + L / 2 - u * L, r = Math.sqrt(0.045 ** 2 + ((1 - u) * L * 0.013) / P);
+      for (let i = 0; i < N; i++) if (i < n) doll.put(i, V(X, Y0 + 0.014, Z + L / 2 - (i + 0.5) * dz), q0, one); else doll.hide(i);
+      roll.set(X, Y0 + r + 0.004, z);
+      doll.put(N, roll, new T.Quaternion().setFromAxisAngle(V(1, 0, 0), (-u * L) / (r + 0.02)), V(1, r, r));
+      doll.put(N + 1, V(X, Y0 + 0.008, Z + L / 2 + 0.04), q0, one);
+      if (u >= 1) { doll.hide(N); doll.put(N + 2, V(X, Y0 + 0.008, Z - L / 2 - 0.04), q0, one); } else doll.hide(N + 2);
+      return r;
+    };
+    pose(0);
+    const view = () => ({ p: V(X, Y0 + 1.32 - 0.1 * now, roll.z + 0.92), at: V(X, Y0 + 0.12, roll.z - 0.34), n: V(0, 0, 1) });
+    return {
+      weight: 1, view,
+      *own() {
+        const h2 = [k.right, k.left];
+        let was = 0;
+        yield* pull(k, { at: V(X, Y0 + 0.2, Z + L / 2), pulls: 3, long: 95, dir: [0, -1], notch: 3, sound: "hand-brush", grab: "hand-lift",
+          step(u, dt) { const r = pose(ease(clamp(u)) * 0.35 + clamp(u) * 0.65); if (u - was > 0.03) { was = u; k.puff(V(X + wob(w), Y0 + 0.04, roll.z - 0.1), UP, 1, 0.6); } for (const h of h2) { k.busy(h); h.stiff = 22; h.aim(...against(V(X + h.side * 0.3, roll.y + r * 0.8, roll.z + r * 0.5), V(0, 0.75, 0.66).normalize(), V(-h.side * 0.25, 0.3, -1), 0.024), "flat"); } if (!past.on) { const v = view(); k.stand(v.p, v.at); } void dt; } });
+        pose(1);
+        it.g.visible = true; doll.mesh.visible = false;
+        k.play("hand-slap"); k.play("hand-brush", 0.7); k.jolt(0.3, UP); k.buzz(12);
+        for (let i = 0; i < 9; i++) k.puff(V(X + (i / 8 - 0.5) * w, Y0 + 0.03, Z - L / 2), UP, 1, 1.1);
+        k.rest(8);
+        if (guests.length && !past.on) { const v = { p: V(X + 0.3, Y0 + 1.6, Z + L / 2 + 1), at: V(X, Y0 + 0.3, Z) }; k.stand(v.p, v.at); yield* wait(0.35); }
+        for (const q of guests) { if (!past.on) yield* over(0.34, (u) => k.pop(q, min(0.999, u))); k.pop(q, 1); k.play("hand-wood"); k.buzz(8); if (!past.on) yield* wait(0.12); }
+        yield* wait(0.3);
+      },
+    };
+    void F;
   },
   // Grain for the hens: a throw, and they come running.
   feed(k, o) {
