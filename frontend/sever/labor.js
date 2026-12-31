@@ -118,7 +118,7 @@ const low = (k) => { const { name } = ITEMS[k]; return name[0].toLowerCase() + n
 export const count = (q) => q.done * batch(q.k) + " из " + q.n * batch(q.k);
 export const secs = (v) => Math.max(1, Math.ceil(v)) + "\u00a0с";
 // Beside the button with the hand: what waits there, or what burns.
-export const label = (s, t) => { const q = mineOf(s, t); return !q ? "" : isFire(t) ? (q.full !== undefined ? "склад полон, " : "") + low(q.k) + ", готово " + count(q) : "Продолжить: " + low(q.k) + ", " + count(q); };
+export const label = (s, t) => { const q = mineOf(s, t), of = q && q.n * batch(q.k) > 1; return !q ? "" : isFire(t) ? (q.full !== undefined ? "склад полон, " : "") + low(q.k) + (of ? ", готово " + count(q) : ", ещё " + secs(rest(q))) : "Продолжить: " + low(q.k) + (of ? ", " + count(q) : ""); };
 // What he does with his hands, in one word.
 const DOES = { saw: "Пилю", sawmill: "Пилю", bench: "Мастерю", gunbench: "Собираю", garage: "Собираю", smithy: "Кую" }, SEWN = ["bigpack", "pads", "berets"], MIXED = ["powder", "fuel"];
 export const doing = (t, k) => (SEWN.includes(k) ? "Шью" : MIXED.includes(k) ? "Смешиваю" : k === "chainsaw" ? "Собираю" : DOES[t] || "Делаю") + ": " + low(k);

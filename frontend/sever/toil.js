@@ -4,6 +4,7 @@
 import { gesture, strokeOf, toolOf } from "./life.js";
 import * as labor from "./labor.js";
 import * as works from "./works.js";
+import { ITEMS } from "./data.js";
 
 // What his hands do, by the station and by the thing.
 const AT = { saw: "saw", sawmill: "saw", bench: "nail", smithy: "nail", gunbench: "file", garage: "turn" };
@@ -46,17 +47,17 @@ export function createToil(g) {
   }
 
   // ---------- the plates ----------
-  // What hangs over a station: his own work first, then what its master has in his hands.
+  // What hangs over a station: his own work first, then what its master has in his hands. Of a single thing it says the name.
   function plateOf(t, busy) {
     const q = labor.mineOf(s, t);
     if (q) {
       const fire = labor.isFire(t), own = labor.ownOf(q.k), done = q.done * labor.batch(q.k), all = q.n * labor.batch(q.k);
-      return { k: q.k, cls: (fire ? "fire" : busy ? "own" : "idle") + (q.full !== undefined ? " full" : ""), text: fire || busy ? done + " из " + all : "Начато: " + done + " из " + all, small: q.full !== undefined ? "нет места" : fire || busy ? labor.secs(labor.rest(q)) : "", full: (100 * (q.done + q.t / own)) / q.n, far: NEAR };
+      return { k: q.k, cls: (fire ? "fire" : busy ? "own" : "idle") + (q.full !== undefined ? " full" : ""), text: (fire || busy ? "" : "Начато" + (all > 1 ? ": " : "")) + (all > 1 ? done + " из " + all : fire || busy ? ITEMS[q.k].name : ""), small: q.full !== undefined ? "нет места" : fire || busy ? labor.secs(labor.rest(q)) : "", full: (100 * (q.done + q.t / own)) / q.n, far: NEAR };
     }
     const who = works.masterOf(t);
     if (!who || !works.active(s, t)) return null;
     const job = works.hands(s, who), all = job.n * labor.batch(job.k);
-    return { k: job.k, cls: "his", text: job.keep ? "запас" : job.done * labor.batch(job.k) + " из " + all, small: "", full: (100 * (job.done + job.now.t / job.now.all)) / job.n, far: CLOSE };
+    return { k: job.k, cls: "his", text: job.keep ? "запас" : all > 1 ? job.done * labor.batch(job.k) + " из " + all : ITEMS[job.k].name, small: "", full: (100 * (job.done + job.now.t / job.now.all)) / job.n, far: CLOSE };
   }
   // In every picture. on: the plates can be seen now. job: what he works at himself.
   let clock = 0;

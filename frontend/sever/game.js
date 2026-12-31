@@ -1926,7 +1926,7 @@ const life = createLife({
 // What the people of the settlement eat and how they feel about it, see village.js and settle.js.
 // Orders in the big buildings, see orders.js.
 const orders = createOrders({
-  s, views, play, say, get world() { return world; }, float: (at, text) => dist(at) < 14 && float(at, text), open: (id, o) => (id === "field" ? plots.open() : panel.open(id, o)), hurry: (k) => life.hurry(k), station: (t) => standing(t),
+  s, views, play, say, get world() { return world; }, float: (at, text) => dist(at) < 14 && float(at, text), open: (id, o) => (id === "field" ? plots.open() : panel.open(id, o)), begin: () => mastered(works.work(s)), hurry: (k) => life.hurry(k), station: (t) => standing(t),
   // Over his head if the hero can hear him.
   tell(k, text) { const p = life.list.find((v) => v.k === k); if (!text || !p || p.inside || dist(p.o) > 9) return false; bubble.say(p.o, text, 0, true); return true; },
 });

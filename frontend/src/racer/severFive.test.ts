@@ -193,6 +193,9 @@ describe('Sever settlement of five in the game', () => {
     expect([stock.room(s), s.chest.length]).toEqual([240, 240])
     const after = sum()
     for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) expect(after[k] || 0, k).toBe((before[k] || 0) - (BUILDS.barn.cost[k] || 0) + (BUILDS.box.cost[k] || 0) + (BUILDS.wardrobe.cost[k] || 0))
+    // First he sees it grow and reads its name, then what came back.
+    expect($('.brought')).toBeNull()
+    run(6.4)
     expect(text('.brought')).toMatch(/Старое разобрали, вернулось/)
     // He walks in: it is the store, and it is full of what he has.
     const o = g.world.objects.find((v: any) => v.t === 'barn')
@@ -269,9 +272,9 @@ describe('Sever settlement of five in the game', () => {
     expect(s.time - t).toBeGreaterThan(260)
     expect([of('steel'), works.jobsOf(s, 'smelter')]).toEqual([10, []])
     await go(0)
-    // What he has made by order and the little thing he had for him stand in one line.
-    expect(text('.brought .deeds li')).toMatch(/^Тимур10/)
-    expect([document.querySelectorAll('.brought .deeds li').length, !!$('.brought .deeds .art')]).toEqual([1, true])
+    // What he has made by order and the little thing he had for him stand in one line, in pictures.
+    const his = [...document.querySelectorAll('.brought .deeds li')].filter((e) => e.textContent!.startsWith('Тимур'))
+    expect([his.length, !!his[0].querySelector('.art'), his[0].querySelector('[aria-label]')!.getAttribute('aria-label')]).toEqual([1, true, 'слиток стали, 10'])
     quiet()
     run(1)
     // Told once.

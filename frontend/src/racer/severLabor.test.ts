@@ -46,7 +46,8 @@ import { isGun } from '../../sever/guns.js'
 // @ts-ignore: plain JS game module
 import { PLANS } from '../../sever/prints.js'
 // @ts-ignore: plain JS game module
-import { BUILDS, FOLK, ITEMS, LEVELS, RECIPES } from '../../sever/data.js'
+import { BUILDS, FOLK, ITEMS, RECIPES, STEPS } from '../../sever/data.js'
+
 
 type Goods = Record<string, number>
 const ALL = Object.keys(FOLK), HALLS = ['smeltery', 'smithy', 'sawmill'], OLD = ['bench', 'saw', 'furnace', 'gunbench', 'garage']
@@ -472,6 +473,37 @@ describe('Sever work in the game', () => {
     expect(g.life.list.map((p: any) => p.at?.duty).sort()).toEqual(['furnace', 'gunbench', 'saw', 'stove'])
   }, 90000)
 
+  it('leads nobody to a tree for what is being made already, and to the next task while the fire burns', () => {
+    // The second level of the storehouse needs beams, and those can only be ordered.
+    const big = [{ t: 'barn', x: -6, z: 16 }, { t: 'smeltery', x: 1, z: 5 }, { t: 'smithy', x: 8, z: 10 }, { t: 'sawmill', x: -13, z: -12 }].map((b) => ({ rot: 0, ...b }))
+    home(ALL, { plank: 30, steel: 6, bolts: 16, oakplank: 12, ingot: 12 }, { town: { at: 1 }, built: big, track: 'works' })
+    s.town = { at: 1 }
+    expect(works.errand(s).id).toBe('barn2')
+    expect([g.goal().k, g.goal().n, g.goal().at?.t, g.goal().tip]).toEqual(['beam', 6, 'sawmill', undefined])
+    works.order(s, 'beam', 6)
+    works.work(s)
+    expect(g.goal()).toEqual({ tip: expect.stringMatching(/^Егор делает: усиленная балка, ещё .*мин$/) })
+    // Half of them are ordered: he orders the rest, and nothing else is missing.
+    works.cancel(s, 'carpenter', 0)
+    works.order(s, 'beam', 3)
+    works.work(s)
+    expect([g.goal().k, g.goal().n, g.goal().at?.t]).toEqual(['beam', 6, 'sawmill'])
+    // The story asks for bars and boards. While the bars are over the fire the mark goes to the saw.
+    home([], { iron: 9, log: 20 }, { built: YARD.map((b) => ({ rot: 0, ...b })), track: 'main' })
+    for (const k of ['craft:ingot', 'craft:plank']) delete s.count[k]
+    Object.assign(s, { step: STEPS.findIndex((v: any) => v.tasks.some((t: any) => t.key === 'craft:ingot')), base: {} })
+    expect([g.goal().at?.t, g.goal().k, g.goal().n, g.goal().tip, g.goal().zone]).toEqual(['furnace', 'ingot', 3, undefined, undefined])
+    labor.start(s, 'furnace', 'ingot', 3)
+    expect([g.goal().at.t, g.goal().k, g.goal().n]).toEqual(['saw', 'plank', 6])
+    s.count['craft:plank'] = 6
+    expect(g.goal()).toEqual({ tip: 'В печи: слиток железа, ещё 15\u00a0с' })
+    // It burns only while he is at home: out there the mark leads back.
+    s.zone = 1
+    expect(g.goal().zone).toBe(0)
+    s.zone = 0
+    s.step = 99
+  }, 60000)
+
   it('shows orders beside his own work, tells who needs what in pictures, and leads to where it is made', () => {
     home(['smelter', 'gunsmith'], { ingot: 9, tape: 9, log: 9, birchplank: 9, copperbar: 20, powder: 20, tube: 2, receiver: 2, steel: 3, coal: 3 })
     g.panel.open('craft', { tab: 'gunbench', recipe: 'pistol' })
@@ -490,7 +522,7 @@ describe('Sever work in the game', () => {
     // The switch for a stock of it.
     g.panel.open('craft', { tab: 'furnace', recipe: 'ingot' })
     op('order:keep')
-    expect([s.keep, text('.keep'), text('.card.on .keeps')]).toEqual([{ ingot: 20 }, 'Держать20', '20'])
+    expect([s.keep, text('.keep'), text('.card.on .keeps')]).toEqual([{ ingot: 20 }, '20держит', '20'])
     op('order:keep')
     expect([s.keep, $('.keeps')]).toEqual([{}, null])
     // A weapon nobody can build yet.

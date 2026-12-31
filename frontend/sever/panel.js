@@ -443,7 +443,8 @@ export function createPanel(g) {
   }
   // ---------- time in a window ----------
   // The world stands still while a window is open, but not his hands, and at home not the fire and the masters either: at a
-  // station he sees how it goes on. Only the numbers change, and the window is drawn anew when something has become ready.
+  // station he sees how it goes on, as long as something goes on there. Only the numbers change, and the window is drawn anew
+  // when something has become ready.
   let seen = "", glance = 0, held = -1e9;
   // A finger is on the glass. Should its end never be told, that is forgotten after a while.
   const pressed = () => performance.now() - held < 1500;
@@ -451,8 +452,9 @@ export function createPanel(g) {
   root.addEventListener("pointerdown", () => (held = performance.now()), true);
   for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, () => (held = -1e9));
   function tick(dt) {
+    const on = !!hand || (busy() && g.orders.alive(tab));
     if (hand) work(dt);
-    if (!["craft", "fire"].includes(mode) || !g.flow(dt) || !busy() || (glance -= dt) > 0) return;
+    if (!on || !g.flow(dt) || !busy() || (glance -= dt) > 0) return;
     glance = 0.2;
     if (g.orders.sum(tab) === seen) g.orders.live(tab, root); else if (!pressed() && !hold) render();
   }
