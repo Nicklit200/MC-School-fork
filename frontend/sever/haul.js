@@ -1,12 +1,12 @@
 // What one outing has to give. It is worked out from one number before he opens the first box, so it is the same after a new start of the
 // page: whose boxes stand there, a handful of small parts for his engines, one thing nobody expects, and of the special things none
 // twice. What he brought home the last time lies there less often this time. Rules without a screen, so that tests can cover them.
-import { LOOT, ITEMS } from "./data.js";
+import { BUILDS, LOOT, ITEMS } from "./data.js";
 import { BOXES, PLACES } from "./boxes.js";
 import { isWild } from "./atlas.js";
 import { built, put } from "./inventory.js";
 import { SPECIAL, hash, random } from "./loot.js";
-import { usesOf } from "./nodes.js";
+import { nodesOf, usesOf } from "./nodes.js";
 import { RIG, whole as stands } from "./rig.js";
 import { lockOf } from "./roads.js";
 import { LIE } from "./wheels.js";
@@ -154,18 +154,31 @@ export function pockets(s, spec, list, odd) {
 // He finds the small parts long before he knows what they are good for. That he sees as soon as there is a stand for the motorcycle at
 // home, or a room for the car.
 export const sees = (s, kind) => stands(s, kind) || !!built(s, RIG[kind].at);
+// One of the big parts in one piece: nobody can count on where it lies.
+export const windfall = (k) => !!LIE[k];
 const VEHICLE = { moto: "мотоцикл", grom: "«Гром»" }, low = (t) => t[0].toLowerCase() + t.slice(1);
 // One line on the page of a thing: "мотоцикл, двигатель", what most of them go into, or that nobody knows yet, or nothing at all for
 // what no vehicle needs. What drives already is no longer of interest. others: it is good for something else besides, and that he knows.
 export function goesInto(s, k, others = 0) {
-  const all = usesOf(k), known = Object.keys(VEHICLE).filter((v) => sees(s, v) && all.some((q) => q.kind === v));
-  if (!all.length) return [];
-  if (!known.length) return others ? [] : ["пока непонятно"];
-  const now = known.filter((v) => !stands(s, v)), list = now.length ? now : known, most = all.filter((q) => q.kind === list[0]).sort((a, b) => b.n - a.n)[0];
+  // One of the big ones is a whole node, and what it belongs to anybody can see.
+  if (windfall(k)) { const v = LIE[k].car ? "grom" : "moto"; return [VEHICLE[v] + ", " + low((nodesOf(v).find((q) => q.id === k) || ITEMS[k]).name)]; }
+  const all = usesOf(k), known = Object.keys(VEHICLE).filter((v) => sees(s, v) && all.some((q) => q.kind === v)), now = known.filter((v) => !stands(s, v));
+  if (!all.length || (others && !now.length)) return [];
+  if (!known.length) return ["пока непонятно"];
+  const list = now.length ? now : known, most = all.filter((q) => q.kind === list[0]).sort((a, b) => b.n - a.n)[0];
   return [list.map((v) => VEHICLE[v]).join(" и ") + (others || list.length > 1 ? "" : ", " + low(most.name))];
 }
-// One of the big parts in one piece: nobody can count on where it lies.
-export const windfall = (k) => !!LIE[k];
+// What a thing is good for, the vehicle he is after first. others: the names of all it is needed for besides. The motorcycle is told by its
+// nodes alone, or its name would stand there before he has seen its stand.
+export const aims = (s, k, others) => { const l = others.filter((v) => v !== BUILDS.moto.name).map(low); return [...goesInto(s, k, l.length), ...l]; };
+// One line of that page has room for so many letters, the word before them and the full stop among them: measured on the glass.
+export const room = () => (globalThis.innerWidth < 720 ? 39 : 43);
+// As many of them as fit into it, the most important one first and always. more: what is said when not all of them do.
+export function inLine(word, list, more = "") {
+  let text = "", n = 0;
+  for (const v of list) { const next = text + (n ? ", " : "") + v; if (n && (word + ": " + next + (n + 1 < list.length ? more : "") + ".").length > room()) break; text = next; n++; }
+  return "<b>" + word + ":</b> " + text + (n < list.length ? more : "") + ".";
+}
 // What he says when he holds one of them for the first time in his life.
 export const WONDER = {
   gasket: "Резиновые кольца. От чего они?", rubber: "Кусок покрышки. Протектор ещё живой.", spoke: "Спицы. Ровные, без ржавчины.", wire: "Провод. Внутри ещё медь.", bulb: "Лампочка. И целая, надо же.", fuse: "Предохранитель. Откуда он тут?", lever: "Рычаг с ручкой. Тормоз, что ли?",

@@ -6,11 +6,11 @@ import { createWorld, lootFor } from '../../sever/world.js'
 // @ts-ignore: plain JS game module
 import { fresh, note, regrow, restore } from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
-import { FOES, FROM, ITEMS, LOOT, ZONES } from '../../sever/data.js'
+import { BUILDS, FOES, FROM, ITEMS, LOOT, ZONES } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { BOXES, KINDS, PLACES, places } from '../../sever/boxes.js'
 // @ts-ignore: plain JS game module
-import { AGAIN, WONDER, goesInto, haul, luckOf, parts, pockets, tableOf, turn } from '../../sever/haul.js'
+import { AGAIN, WONDER, aims, goesInto, haul, inLine, luckOf, parts, pockets, tableOf, turn } from '../../sever/haul.js'
 // @ts-ignore: plain JS game module
 import { SPECIAL } from '../../sever/loot.js'
 // @ts-ignore: plain JS game module
@@ -276,5 +276,34 @@ describe('Sever: what it is good for', () => {
     expect(goesInto(s, 'gasket')).toEqual(['«Гром», двигатель V8'])
     for (const k of SMALL) expect(('Для чего: ' + goesInto(s, k)[0]).length, k).toBeLessThan(42)
   })
-  it('has no word in it that is too long for the glass', () => { for (const k of SMALL) expect(('Где взять: ' + FROM[k]).length, k).toBeLessThan(44); expect(LOOT.army.spring).toBeUndefined() })
+  it('names the vehicle once, not before its stand is there, and no longer when it drives', () => {
+    // The price of the motorcycle in the table of buildings is all of its nodes in one sum: its name must not come in by that door.
+    const s = fresh(), name = BUILDS.moto.name
+    for (const k of SMALL) expect(aims(s, k, [name]), k).toEqual(['пока непонятно'])
+    expect(aims(s, 'bolts', ['Лом', name, 'Кувалда'])).toEqual(['лом', 'кувалда'])
+    s.built.push({ t: 'garage', x: 0, z: 0, rot: 0 })
+    expect(aims(s, 'gasket', [name])).toEqual(['мотоцикл, двигатель'])
+    expect(aims(s, 'bolts', ['Лом', name, 'Кувалда'])).toEqual(['мотоцикл', 'лом', 'кувалда'])
+    s.built.push({ t: 'moto', x: 0, z: 0, rot: 0, store: [] })
+    expect(aims(s, 'bolts', ['Лом', name])).toEqual(['лом'])
+    // A big part in one piece is a whole node, whoever sees it knows of what.
+    expect(aims(fresh(), 'block', [name])).toEqual(['мотоцикл, двигатель']); expect(aims(fresh(), 'bigwheel', [])).toEqual(['«Гром», колёса'])
+    for (const k of Object.keys(LIE)) expect(('Для чего: ' + aims(fresh(), k, [])[0]).length, k).toBeLessThan(43)
+  })
+  it('says where a thing is found and what it is for in one line each', () => {
+    const text = (h: string) => h.replace(/<[^>]+>/g, '')
+    expect(text(inLine('Для чего', ['мотоцикл', 'бензопила', 'пистолет', 'дробовик'], ' и другое'))).toBe('Для чего: мотоцикл, бензопила и другое.')
+    expect(text(inLine('Для чего', ['пистолет', 'дробовик'], ' и другое'))).toBe('Для чего: пистолет, дробовик.')
+    expect(text(inLine('Где взять', ['полиция', 'карманы полицейских и всех, кто у них служил']))).toBe('Где взять: полиция.')
+    // Every place in the game, on a wide glass and on a narrow one. The bicycle keeps its old words: they are three letters longer.
+    const wide = globalThis.innerWidth
+    for (const w of [734, 667]) {
+      globalThis.innerWidth = w
+      for (const [k, v] of Object.entries(FROM as Record<string, string>)) { const l = text(inLine('Где взять', v.split(', '))); expect(l, k).not.toMatch(/[—–]|undefined/); if (!/^старые велосипеды/.test(v)) expect(l.length, l).toBeLessThanOrEqual(w < 720 ? 39 : 43) }
+      for (const k of SMALL) expect(text(inLine('Где взять', FROM[k].split(', '))), k).toContain(ZONES[places(k)[0]].name)
+    }
+    globalThis.innerWidth = wide
+    // No box in the quarry has a spring any more, see tableOf().
+    expect(LOOT.army.spring).toBeUndefined()
+  })
 })
