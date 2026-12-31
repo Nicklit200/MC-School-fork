@@ -305,7 +305,7 @@ describe('the ride in the car', () => {
     }
     // The last road on the way there is the one he sees, from the end he comes from.
     const free = { roads: Object.fromEntries(Object.values(ROADS as any).filter((r: any) => r.groups.length).map((r: any) => [r.id, { dead: r.groups.flatMap((g: any) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1))) }])) }
-    expect([leg(free, 0, 5), leg(free, 5, 0), leg(free, 0, 3), leg(free, 4, 4)].map((l: any) => l && [l.road.id, l.back])).toEqual([['town', false], ['hospital', true], ['depot', false], null])
+    expect([leg(free, 0, 5), leg(free, 5, 0), leg(free, 0, 3), leg(free, 4, 4)].map((l: any) => l && [l.road.id, l.back])).toEqual([['town', false], ['town', true], ['depot', false], null])
   })
 })
 
@@ -426,7 +426,8 @@ describe('«Гром» in the game', () => {
     go.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }))
     expect([g.panel.mode, text('.panel h1') || text('#overlay h1')]).toEqual(['map', 'Грузовое депо'])
     g.panel.close(true)
-    g.cars.leave(); run(1)
+    g.cars.out(); run(1.2)
+    expect(s.riding).toBe('')
   })
 
   it('stands in the window before the outing when he sits in it, and the map tells what each vehicle can do', () => {

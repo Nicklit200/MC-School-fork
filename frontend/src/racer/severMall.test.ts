@@ -383,8 +383,8 @@ describe('Sever trading city: how he gets there', () => {
     g.panel.open('map', { place: 0 })
     const go = document.querySelector('[data-op=go]') as HTMLButtonElement
     expect(go).toBeTruthy()
-    // He sits in what he has come in.
-    s.riding = 'grom'
+    // Nothing of his stands out there that he would have to sit on first.
+    s.cycle.out = false
     go.click()
     await until(() => s.zone === 0 && !g.paused, 9000)
     // And if he does not get out alive, everything that he has switched on stays on.
