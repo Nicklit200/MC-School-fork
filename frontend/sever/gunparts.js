@@ -87,7 +87,8 @@ const tint = new T.Color(), pale = new T.Color();
 function tools(k, own, top, bent) {
   // worn: how bright the edges are rubbed, fade: how much darker it is below than above. Both are painted on, so a part looks
   // like metal wherever it is seen, without a mirror around it. ink(colour, along, down, x, i): whatever else is painted on it.
-  const put = (kind, geo, hex, { worn = 0.6, fade = 0.3, ink } = {}) => {
+  // hue: how much brighter every corner is than that, three numbers for each: grain, dirt, a dull place.
+  const put = (kind, geo, hex, { worn = 0.6, fade = 0.3, hue, ink } = {}) => {
     const wood = kind === "wood", drawn = wood || ["canvas", "bark", "rock"].includes(kind);
     if (top) geo.rotateY(-P / 2);
     if (bent) geo.translate(0, -bent.at[0], 0).rotateZ(bent.by).translate(0, bent.at[0], 0);
@@ -102,7 +103,7 @@ function tools(k, own, top, bent) {
       const x = abs(top ? n.getZ(i) : n.getX(i)), edge = worn * max(0, 1 - abs(x - 0.7) / 0.32), low = 1 + fade * (0.5 - (p.getZ(i) - lo) / (hi - lo || 1));
       tint.fromBufferAttribute(c, i).lerp(pale, edge * (wood ? 0.3 : FABRIC[kind] ? 0.12 : 0.45)).multiplyScalar(low * (x < 0.2 ? 0.9 : 1));
       ink?.(tint, p.getY(i), p.getZ(i), p.getX(i), i);
-      c.setXYZ(i, tint.r, tint.g, tint.b);
+      if (hue) c.setXYZ(i, tint.r * hue[i * 3], tint.g * hue[i * 3 + 1], tint.b * hue[i * 3 + 2]); else c.setXYZ(i, tint.r, tint.g, tint.b);
     }
     return t;
   };
@@ -566,5 +567,8 @@ export function arm(k) {
   const kit = new Kit(), own = (name, at = [0, 0, 0], drawn = 0) => tools(name[0] === "_" ? new Kit() : kit, own, false, drawn && { at, by: BEND * drawn });
   for (const id of partsOf(k)) { const p = partOf(k, id); if (!p.inside) p.draw(tools(kit, own)); remains(tools(kit, own), p.then); }
   remains(tools(kit, own), KITS[k]?.last);
+  // A spear is longer than there is room for on the table: in his hand its shaft goes on for so much more between these two places.
+  const { from, to, more } = KITS[k]?.held || {};
+  if (more) for (const g of Object.values(kit.parts).flat()) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + more * max(0, min(1, (p.getY(i) - from) / (to - from)))); }
   return kit;
 }

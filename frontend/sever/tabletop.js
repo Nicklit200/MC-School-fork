@@ -21,6 +21,7 @@ import { BEND, cord, partOf, partsOf, pieces, wire } from "./gunparts.js";
 import { band, covers, mask, rings } from "./chalk.js";
 import { desk, glows } from "./desk.js";
 import "./tablesound.js";
+import "./kits/toolsound.js";
 
 // The picture in points: so high it always is, and so wide at least, whatever the screen.
 export const HIGH = 373, WIDE = 663;
