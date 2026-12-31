@@ -13,6 +13,7 @@ import { hospital } from "./hospital.js";
 import { bunker } from "./bunker.js";
 import { city } from "./city.js";
 import { createGrid } from "./grid.js";
+import { ROOMS } from "./rooms.js";
 
 const P = Math.PI;
 export const prepare = (sharp) => loadArt(sharp);
@@ -39,7 +40,7 @@ waterMat.onBeforeCompile = (sh) => {
 const LIGHTS = 6, TIER = { bar: 1, saw: 2, yard: 1, held: 2, blue: 1, red: 2, vault: 2, shutter: 1 };
 // Everything pushed into such a list remembers the storey it was built in.
 const storeyed = (W) => { const list = []; list.push = (...more) => Array.prototype.push.apply(list, more.map((o) => ({ l: W.l, ...o }))); return list; };
-export function createPlace(zone, { root: scene, walls, openings, mood, state, arrive }) {
+export function createPlace(zone, { root: scene, walls, openings, mood, state, arrive, knocks = [] }) {
   const plan = PLACES[zone], ALL = { ...PROPS, ...YARD, ...plan.things }, E = plan.edge, half = E + 16, batch = new Batch(), movers = [], junk = [];
   reseed(4000 + zone * 77);
   U.cuts.value.forEach((v) => v.set(99, 99, 99, 99));
@@ -208,8 +209,10 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
   forget(memory, state.time);
   // Doors somebody has shut behind herself stay shut, whatever he has broken open there before.
   const shut = plan.shut?.(state) || [], free1 = new Map(plan.free?.(state) || []);
+  // So do those somebody knocks at from inside, until they are opened on this trip, see knocker.js. A bare door has a bolt then.
+  const taps = new Map(knocks.map((K) => [ROOMS[K.id]?.door, K]));
   for (const d of W.doors) if (shut.includes(d.id)) Object.assign(d, { was: d.lock, lock: "held" });
-  for (const d of W.doors) if (free1.has(d.id)) W.openDoor(d, free1.get(d.id), true); else if (d.lock !== "held" && (memory.cut?.[d.id] || state.open?.[d.id])) W.openDoor(d, state.open?.[d.id] || 1, true);
+  for (const d of W.doors) if (taps.has(d.id)) { const K = taps.get(d.id); if (K.open) W.openDoor(d, K.open, true); else Object.assign(d, { was: d.lock, lock: K.lock }); } else if (free1.has(d.id)) W.openDoor(d, free1.get(d.id), true); else if (d.lock !== "held" && (memory.cut?.[d.id] || state.open?.[d.id])) W.openDoor(d, state.open?.[d.id] || 1, true);
   grade(W, "sealed");
   for (const f of W.finds) recall(W, f);
   const home = !arrive && state.zone === zone && W.roomAt(state.x, state.z, state.l || 0);

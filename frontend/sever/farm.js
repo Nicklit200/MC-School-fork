@@ -341,8 +341,8 @@ export const farm = {
     put("campsite", 19, 20.4, 0.5); put("suitcase", 19.5, 19.1, 0.9, { hex: 0x4a6a58, title: "Вещи туриста", sure: { med: 1 } });
     for (let z = 13.6; z < 27.6; z += 0.72) for (const x of [6.2, 7.1]) if (rand() < 0.93) crops.sun(b, x + wob(0.2), z + wob(0.2), 0.5);
     // The wheat, and in it the combine and the lane it is going to mow, see cab.js. It is drawn with dice of its own, but as many
-    // as ever are thrown here: everything behind it stays where it was.
-    const who = W.state.cast?.cab, done = !who || !waits(W.state, who) || open(W.state, who);
+    // as ever are thrown here: everything behind it stays where it was. Nobody has sat in it yet: then it has not driven either.
+    const who = W.state.cast?.cab, done = !!who && (!waits(W.state, who) || open(W.state, who));
     field(W, crops, done);
     bale(W, done);
     for (let z = -28.6; z < -14; z += 0.52) for (let x = -28.7; x < -18.4; x += 0.5) if (Math.hypot(x + 21.8, z + 18.4) > 2.1 && Math.hypot(x + 20.3, z + 19) > 1.35 && !(z > -17.6 && x > -24.6 && x < -22.8)) for (let i = 0; i < 8; i++) rand();

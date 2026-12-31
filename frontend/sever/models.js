@@ -5,8 +5,8 @@ import tiles from "./tiles.json";
 import { LOOKS } from "./data.js";
 import { apart, rand, reseed } from "./dice.js";
 import { SHELVES, shelf } from "./shelves.js";
-import { lodge, pointer, woodsman } from "./lodge.js";
-import { adit, signpost } from "./adit.js";
+import { woodsman } from "./egor.js";
+import { boothOf } from "./booth.js";
 import { cage } from "./cage.js";
 import { shop } from "./shop.js";
 import { combine, signpost as ear } from "./cab.js";
@@ -800,9 +800,6 @@ export function railing(g = new Kit()) {
 }
 // seed: which of the many shelves of its kind it is.
 export function scenery(t, grade = 0, seed) {
-  if (t === "lodge") return lodge(grade);
-  if (t === "arrow") return pointer();
-  if (t === "rails") return signpost();
   if (t === "mine") return mine();
   if (t === "garage") return garage(grade);
   if (t === "pot") return pot(grade);
@@ -814,7 +811,7 @@ export function scenery(t, grade = 0, seed) {
   if (isBig(t)) return house(t, 0, 2);
   if (t === "titan") return vein();
   if (t === "furnace" && grade > 0) return forge();
-  if (t === "adit") return adit(grade);
+  if (t === "booth" || t === "wagon" || t === "trailer") return boothOf(t);
   if (t === "moto") return metalwork(parked);
   if (t === "oldmoto") return metalwork((b) => wrecked(b, grade || {}));
   // What the car needs, on the two small maps where it lies.
