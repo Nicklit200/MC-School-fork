@@ -266,7 +266,8 @@ describe('Sever trading city: the Storekeeper', () => {
     alone()
     Object.assign(s, { x: o.x ?? 0, z: o.z ?? -11.2, l: 0 })
     const f = g.spawn('storekeeper', o.fx ?? 4.6, o.fz ?? o.z ?? -11.2, { l: 0, id: 'b' + s.trips, alert: true })
-    Object.assign(f, { dir: Math.atan2(s.x - f.x, s.z - f.z), rest: 9 }); f.face = f.dir
+    // He has stood there for the first look already.
+    Object.assign(f, { dir: Math.atan2(s.x - f.x, s.z - f.z), rest: 9, met8: 9 }); f.face = f.dir
     step()
     return f
   }
