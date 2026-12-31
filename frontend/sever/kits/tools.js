@@ -36,6 +36,8 @@ function bark(o, line, from, to, w0, w1, seed) {
   const N = 9, C = 8;
   return o.skin("bark", 0xffffff, Array.from({ length: N + 1 }, (_, i) => Array.from({ length: C + 1 }, (_, j) => { const rag = (i === 0 ? 1 : i === N ? -1 : 0) * 0.022 * die(seed + j * 3 + i), a = mix(from, to, i / N) + rag, [, b, r] = on(line, a), w = (mix(w1, w0, j / C) * P) / 180, edge = i === 0 || i === N || j === 0 || j === C, R = r * (edge ? 1.03 : 1.17 + 0.09 * die(seed * 3 + i * 7 + j * 13)); return [a, b + cos(w) * R, sin(w) * R]; })), { grain: [3.2, 6], seed, tone: () => 1.1, worn: 0.1 });
 }
+// How bright ground stone is, from its edge, 0, to where the grinding ends, 1.
+const sheen = (v) => mix(1.2, 0.34, v ** 0.8);
 // The light that flashes on something sharp: a star, only there for a moment.
 function star(o, name, a, b, up, big = 1) { const g = o.own(name, [a, b, -up]); for (const [w, l] of [[0, 0.075], [P / 2, 0.05], [P / 4, 0.022], [-P / 4, 0.022]]) g.mark(0xffffff, [[-1, 0], [0, -0.055], [1, 0], [0, 0.055]].map(([p, q]) => [a + (p * cos(w) - q * sin(w)) * l * big, b + (p * sin(w) + q * cos(w)) * l * big]), 0, { kind: "glow", x: -up, both: false }); return o; }
 const flash = (c, name, sec = 0.26, big = 1.2) => { const g = c.own(name); gone(c, name, false); c.move(sec, (v) => { c.grow(g, big * sin(P * v) ** 0.7); c.spin(g, v * 0.9); }, () => c.grow(g, 0)); };
@@ -67,8 +69,10 @@ const EDGE = smooth([LEFT.at(-1), [0.505, 0.291], [0.612, 0.307], [0.722, 0.275]
 const rim = (s, v) => { const p = place(EDGE, s), a = place(EDGE, max(0, s - 0.02)), b = place(EDGE, min(1, s + 0.02)), l = hypot(b[0] - a[0], b[1] - a[1]), w = 0.054 * sin(P * s) ** 0.5 * v; return [p[0] + ((b[1] - a[1]) / l) * w, p[1] - ((b[0] - a[0]) / l) * w]; };
 const COLS = Array.from({ length: 31 }, (_, i) => i / 30), GRIND = [0.12, 0.3, 0.5, 0.7, 0.88].map((s) => rim(s, 0.5)), ALONG = [[0.42, 0.25], [0.806, 0.25]], BACK = [ALONG[1], ALONG[0]];
 const HEAD = [...smooth(LEFT, 14).reverse(), ...smooth([[0.6, -0.071], [0.64, -0.073], [0.672, -0.07]], 4), ...smooth(RIGHT, 14), ...COLS.slice(1, -1).map((s) => rim(s, 1)).reverse()];
+// Both tips run out thin: how much of its thickness is left there.
+const tipped = (a, b) => min(1, 0.1 + min(...[LEFT.at(-1), RIGHT.at(-1)].map((p) => hypot(p[0] - a, p[1] - b))) / 0.065);
 // Thick around the handle, thinner and thinner towards the edge, its sides broken.
-const thick = (a, b) => { const mid = on([[-0.075, 0.03], [-0.03, 0.05], [0.035, 0.05], [0.09, 0.037], [0.17, 0.026], [0.25, 0.018], [0.32, 0.014]], b)[1], l = on(LEFT_BY, b)[1], r = on(RIGHT_BY, b)[1], side = min(a - l, r - a, b + 0.075); return b > 0.2 ? max(0.0168, mid) : mid * (0.64 + 0.36 * out(span(side, 0, 0.03))); };
+const thick = (a, b) => { const mid = on([[-0.075, 0.03], [-0.03, 0.05], [0.035, 0.05], [0.09, 0.037], [0.17, 0.026], [0.25, 0.018], [0.32, 0.014]], b)[1], l = on(LEFT_BY, b)[1], r = on(RIGHT_BY, b)[1], side = min(a - l, r - a, b + 0.075); return (b > 0.2 ? max(0.0168, mid) : mid * (0.64 + 0.36 * out(span(side, 0, 0.03)))) * tipped(a, b); };
 const LEFT_BY = smooth(LEFT, 24).map(([a, b]) => [b, a]), RIGHT_BY = smooth(RIGHT, 24).map(([a, b]) => [b, a]);
 
 // ---------- the pick ----------
@@ -76,7 +80,7 @@ const HELVE = smooth([[-0.13, 0.014, 0.034, 0.034], [-0.108, 0.011, 0.036, 0.036
 // The stone sickle: an arc around a point of the handle, on which it swings. It is drawn straight, [along the arc, inwards], and bent afterwards.
 const HUB = [0.42, 0], BOW = 0.3, HALF = 1.0, OPEN = -0.66, LONG = BOW * HALF, bend = (u, v) => { const w = u / BOW; return [HUB[0] + (BOW - v) * cos(w), HUB[1] + (BOW - v) * sin(w), w + P / 2]; }, horn = (w) => bend(w * BOW, 0).slice(0, 2);
 const outer = (u) => 0.047 * (1 - abs(u / LONG) ** 2.5), inner = (u) => 0.051 * (1 - abs(u / LONG) ** 1.75), roof = (u, v) => 0.0012 + 0.037 * (1 - abs(u / LONG) ** 2.1) * max(0, 1 - (v < 0 ? -v / (outer(u) + 1e-4) : v / (inner(u) + 1e-4)) ** 1.5);
-const ARC = Array.from({ length: 41 }, (_, i) => LONG * sin(((i - 20) / 40) * P)), SICKLE = [...ARC.map((u) => [u, -outer(u)]), ...ARC.slice(1, -1).map((u) => [u, inner(u)]).reverse()];
+const ARC = Array.from({ length: 41 }, (_, i) => 0.86 * LONG * sin(((i - 20) / 40) * P)), SICKLE = [...ARC.map((u) => [u, -outer(u)]), ...ARC.map((u) => [u, inner(u)]).reverse()];
 
 // ---------- the spear ----------
 const SHAFT = smooth([[-0.125, 0, 0.0245], [-0.1, 0, 0.027], [-0.03, 0.001, 0.0255], [0.12, 0, 0.024], [0.3, 0.001, 0.0232], [0.47, 0, 0.023], [0.58, 0, 0.0222], [0.625, 0, 0.018]], 44), TURNS = [0.548, 0.567, 0.586, 0.605, 0.624];
@@ -116,12 +120,12 @@ export const KIT = {
         id: "head", name: "Камень", at: [230, 82, 0], from: [0.26, 0], sound: "stone",
         draw(o) {
           o.flint("metal", FLINT, HEAD, thick, { size: (a, b) => (b > 0.2 ? 0.03 : b > 0.12 ? 0.04 : 0.047), stretch: [1, 0.78], seed: 3 + (globalThis.__look || 0), tilt: 0.2 });
-          // Bright from the edge inwards, with the marks of the whetstone across.
-          const keen = (from, to, dark) => COLS.slice(1).flatMap((s, i) => [COLS[i], s - 1e-4].map((v) => [[...rim(v, from), 0.001 + from * 0.0158], [...rim(v, to), 0.001 + to * 0.0158]])), shine = (dark) => (i, j) => (j ? 1.08 : dark) * (0.95 + 0.1 * die(floor(i / 2) * 3)) * (1 + 0.16 * cos((i / 60) * 9 - 2));
-          o.own("edge", [...rim(0.5, 0.2), 0]).skin("shiny", KEEN, keen(0.46, 0), { both: true, worn: 0, fade: 0, tone: shine(0.9) });
-          o.own("band", [...rim(0.5, 0.7), 0]).skin("shiny", KEEN, keen(1, 0.46), { both: true, worn: 0, fade: 0, tone: (i, j) => shine(0.62)(i, j) * (j ? 0.9 : 1) });
+          // Ground hollow: steel blue at its inner line, white at the edge, the marks of the whetstone across, and a light that lies on it.
+          const keen = (from, to) => COLS.slice(1).flatMap((s, i) => [COLS[i], s - 1e-4].map((v) => [from, (from + to) / 2, to].map((q) => { const p = rim(v, q); return [...p, 0.001 + q * 0.0158 * tipped(...p)]; }))), shine = (from, to) => (i, j) => sheen(mix(from, to, j / 2)) * (0.86 + 0.28 * die(floor(i / 2) * 3)) * (1 + 0.3 * cos((i / 60) * 11 - 2.6));
+          o.own("edge", [...rim(0.5, 0.2), 0]).skin("shiny", KEEN, keen(0.46, 0), { both: true, worn: 0, fade: 0, tone: shine(0.46, 0) });
+          o.own("band", [...rim(0.5, 0.7), 0]).skin("shiny", KEEN, keen(1, 0.46), { both: true, worn: 0, fade: 0, tone: shine(1, 0.46) });
           // The rough stone that still stands out over it: his first stroke takes the outer half of it, the second one the rest.
-          const raw = (from, to) => [...COLS.map((s) => rim(s, from)), ...COLS.map((s) => rim(s, typeof to === "number" ? to : to(s))).reverse()], over = (a, b) => { let d = 9, i = 0; EDGE.forEach((p, k) => { const v = hypot(p[0] - a, p[1] - b); if (v < d) [d, i] = [v, k]; }); return 0.0055 + 0.0158 * min(1.1, d / (0.054 * sin((P * i) / 40) ** 0.5 + 0.002)); };
+          const raw = (from, to) => [...COLS.map((s) => rim(s, from)), ...COLS.map((s) => rim(s, typeof to === "number" ? to : to(s))).reverse()], over = (a, b) => { let d = 9, i = 0; EDGE.forEach((p, k) => { const v = hypot(p[0] - a, p[1] - b); if (v < d) [d, i] = [v, k]; }); return 0.0055 + 0.0158 * min(1.1, d / (0.054 * sin((P * i) / 40) ** 0.5 + 0.002)) * tipped(a, b); };
           o.own("_dull", [...rim(0.5, 0.2), 0]).flint("metal", 0x5a656e, raw(0.48, (s) => -0.07 - (0.15 + 0.13 * sin(s * 47 + 2 * sin(s * 13))) * sin(P * s)), over, { size: () => 0.024, seed: 9, tilt: 0.3 });
           o.own("_rough", [...rim(0.5, 0.7), 0]).flint("metal", 0x5a656e, raw(1.1, 0.46), over, { size: () => 0.026, seed: 11, tilt: 0.3 });
           // What flies while he grinds, three pictures of it that take turns, and the light that runs along the edge at the end.
@@ -186,7 +190,7 @@ export const KIT = {
           // Both points are ground, wider and wider towards their ends.
           for (const e of [-1, 1]) for (const [side, f] of [[-1, outer], [1, inner]]) {
             const rows = Array.from({ length: 19 }, (_, i) => { const t = mix(0.46, 1, i / 18), u = e * t * LONG, w = f(u), wide = min(w, 0.021 * span(t, 0.46, 0.76)), at = (v, up) => [...bend(u, side * v).slice(0, 2), up]; return [at(w + 0.001, 0.0012), at(w - wide * 0.5, roof(u, side * (w - wide * 0.5)) + 0.0024), at(w - wide, roof(u, side * (w - wide)) + 0.0022)]; });
-            s.skin("shiny", KEEN, rows, { both: true, worn: 0, fade: 0, tone: (i, j, p) => 0.96 + 0.1 * die(i * 3) });
+            s.skin("shiny", KEEN, rows, { both: true, worn: 0, fade: 0, tone: (i, j) => sheen(j / 2) * (0.88 + 0.24 * die(i * 3)) });
           }
         },
       },
@@ -234,12 +238,12 @@ export const KIT = {
         },
       },
       {
-        id: "tip", name: "Остриё", at: [220, 98, -16], from: [0.16, 0], sound: "stone", act: "tap",
+        id: "tip", name: "Остриё", at: [220, 98, -16], from: [0.14, 0.074], sound: "stone", act: "tap",
         draw(o) {
           star(o, "_glint", 0.88, 0, 0.03);
           const s = o.own("point", [0.64, 0, 0]), n = 9, side = (d) => Array.from({ length: n }, (_, i) => { const a = mix(0.625, 0.875, (i + (d > 0 ? 0.3 : 0.62)) / n) + 0.006 * (die(i + d * 9) - 0.5); return [a, d * leaf(a) * 0.5]; });
           s.flint("metal", FLINT, [...LEAF.map(([a, b]) => [a, -b]), ...LEAF.slice(0, -1).map(([a, b]) => [a, b]).reverse()], ridge, { spots: [...side(-1), ...side(1)], seed: 4, tilt: 0.12, flat: 0.12, scoop: 0.42, ridge: 0.42, tone: () => 1.1 });
-          for (const d of [-1, 1]) { const rows = LEAF.slice(7).map(([a, b]) => { const w = min(b, 0.0088 * span(a, 0.65, 0.7) + 0.0006); return [[a, d * (b - w), ridge(a, b - w) + 0.0014], [a, d * (b + 0.0012), 0.0002]]; }); s.skin("shiny", KEEN, rows, { both: true, worn: 0, fade: 0, tone: (i) => 0.95 + 0.1 * die(i) }); }
+          for (const d of [-1, 1]) { const rows = LEAF.slice(7).map(([a, b]) => { const w = min(b, 0.0088 * span(a, 0.65, 0.7) + 0.0006); return [[a, d * (b - w), ridge(a, b - w) + 0.0014], [a, d * (b + 0.0012), 0.0002]]; }); s.skin("shiny", KEEN, rows, { both: true, worn: 0, fade: 0, tone: (i, j) => sheen(1 - j) * (0.9 + 0.2 * die(i)) }); }
           TURNS.forEach((a, i) => loop(o.own("turn" + i, [a, 0, 0]), a, 0.0285 - i * 0.0008, 0.0098));
         },
       },
