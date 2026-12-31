@@ -882,7 +882,7 @@ export function createTable(g) {
     else if (n >= parts.length) wait(0.3, last);
     else {
       if (!known(s, k) && !n) line("Соберите по порядку", 2.2);
-      if (first) wait(0.55, () => { if (phase === "build" && !held) shine(of(next(k, n)), 2.6); });
+      if (first) wait(0.55, () => { if (phase === "build" && !held && n < parts.length) shine(of(next(k, n)), 2.6); });
     }
     g.play("desk-take");
     return {
