@@ -40,6 +40,8 @@ export function bumps(g, b, k, [hw, hd], dt, kit = null) {
       continue;
     }
     // Nobody is under it: he is pushed out to the nearer side.
+    // What he pushes before him goes on before the car as well, and holds it.
+    if (at && ahead) { const x = f.x, z = f.z, m = speed * way * dt * 1.05; g.slide(f, sin(b.rot) * m, cos(b.rot) * m, 0.3, "foe"); b.v *= 1 - min(1, dt * (hypot(f.x - x, f.z - z) < speed * dt * 0.5 ? 12 : 2.6)); }
     if (!f.spec.boss) { const l = hypot(to.x - f.x, to.z - f.z), m = min(1, (dt * 7) / max(l, 0.01)); g.slide(f, (to.x - f.x) * m, (to.z - f.z) * m, 0.2, "foe"); f.stun = max(f.stun || 0, 0.12); }
   }
   // His own people make room as soon as it comes near, with a quick step.

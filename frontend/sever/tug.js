@@ -191,8 +191,11 @@ export function createTug(g) {
     const steel = kit?.ram, way = b.v < 0 ? PI : 0, on = before(f, b), into = cos(b.rot + way - f.dir), head = on > 0.82 && into < -0.6;
     f.woken = f.alert = true; f.calm = 0; f.met12 = K.meet;
     if (head) { g.float(f, "Лоб в лоб", "warn"); g.cry("smash12", f, 1.2); g.shake(0.5); if (!hangs(f)) begin(f, "crash", 0.9); return { n: Math.round(R.head * speed * (steel ? R.steel : 1)), dent: (steel ? R.shield : R.dents)[0] * min(1.25, speed / 9), keep: 0.05 }; }
-    if (speed > R.tip && f.do !== "fell") { begin(f, "fell", R.down); f.over = along(f.x, f.z, f.dir, b)[1] > 0 ? -1 : 1; g.float(f, "Опрокинут!", "good"); g.cry("fall12", f, 1.3); g.shake(0.45); g.burst(f.x, 1, f.z, [0xffe0a0, 0xe8b21c, 0x6b1010], 20, 2.6, 0.1); }
-    return { n: Math.round((R.base + R.flank * speed) * (steel ? R.steel : 1)), dent: (steel ? R.shield : R.dents)[1], keep: 0.42 };
+    const lay = f.do === "fell";
+    if (speed > R.tip && !lay) { begin(f, "fell", R.down); f.over = along(f.x, f.z, f.dir, b)[1] > 0 ? 1 : -1; g.float(f, "Опрокинут!", "good"); g.cry("fall12", f, 1.3); g.shake(0.45); g.burst(f.x, 1, f.z, [0xffe0a0, 0xe8b21c, 0x6b1010], 20, 2.6, 0.1); }
+    // He slides away before it. Whoever lies already feels only half of the next one.
+    const far = min(2.8, 0.9 + speed * 0.16) * 7; f.push = { x: sin(b.rot + way) * far, z: cos(b.rot + way) * far };
+    return { n: Math.round((R.base + R.flank * speed) * (steel ? R.steel : 1) * (lay ? 0.5 : 1)), dent: (steel ? R.shield : R.dents)[1], keep: steel ? 0.45 : 0.25 };
   };
 
   return {
@@ -238,7 +241,9 @@ export function createTug(g) {
       if (d > H.from && d < H.to + 1.5 && f.rest <= 0 && !(f.cool12 > 0)) { f.cool12 = deep ? H.soon : H.again; begin(f, "toss", 9); g.cry("engine12", f, 1); return STAY; }
       // Out of the mud first, and then by whatever way there is to him.
       if (!firm(f.x, f.z, 0.4)) return drives(f, dt, ashore(f.x, f.z));
-      if ((!open || d > K.far) && !(g.hides && d < K.far)) return deep && d < K.far ? STAY : drives(f, dt, deep ? ashore(prey.x, prey.z) : prey);
+      // While a car circles him he only turns. When it stands somewhere he comes for it.
+      f.idle12 = g.hides && hypot(...g.pace()) > 1.2 ? 0 : (f.idle12 || 0) + dt;
+      if ((!open || d > K.far) && !(g.hides && d < K.far && f.idle12 < 3)) return deep && d < K.far ? STAY : drives(f, dt, deep ? ashore(prey.x, prey.z) : prey);
       // Somebody on wheels is around him sooner than he can turn: that is the way into his side.
       face(f, prey, dt, K.turn * (g.hides ? K.slow : angry ? 1.35 : 1));
       if (f.rest > 0 || before(f, prey) < 0.9) return STAY;
