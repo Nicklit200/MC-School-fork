@@ -72,6 +72,9 @@
 .view-map .plan .note { min-height: 0; }
 .view-map .plan .info { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; color: var(--dim); }
 .view-map .plan:has(.told, .afar, .tiles, .needs, .sit) .info { -webkit-line-clamp: 2; }
+/* On a low screen the pictures of what he needs say more than words about the place. */
+@media (max-height: 410px) { .view-map .far .info { display: none; } }
+.view-map .far .note { overflow: visible; }
 .view-map .plan footer { position: sticky; bottom: 0; margin: auto -12px 0; padding: 7px 12px 11px; gap: 6px; background: linear-gradient(transparent, #0f1a17 7px); }
 .view-map .plan footer:empty { padding: 0 0 4px; }
 .view-map .plan footer button { height: 44px; padding: 0 0.4em; font-size: 1.06em; white-space: nowrap; }

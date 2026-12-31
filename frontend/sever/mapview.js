@@ -14,6 +14,8 @@ const NEAR = 11, HIGH = 373, CLOSER = 1.7, TALL = 1.02, HALF = tan((LENS * PI) /
 const WORLD = { l: -46, r: 68, t: -33, b: 58 }, GIVE = 0.32;
 // Where the name of a place stands: in front of it, so that it covers nothing. In metres of the map.
 const FRONT = { 0: 5.2, 3: 6.6, 4: 9.6, 5: 7.8, 6: 6, 7: 5.6, 8: 8.4, far: 5.4, pine1: 2.7, pine2: 2.5, pine3: 2.5, mine1: 5.2, mine2: 4.7, oak1: 3.2, oak2: 3.2, deep1: 5.2, black1: 3.4, black2: 3.4 };
+// The same from far away: his house is only a sign then, and the depot makes room for the wood before it.
+const AFAR = { 0: 0.6, 3: -6 };
 // How big a place is for a finger that points at it and not at its name.
 const WIDE = { 0: 5, 3: 7, 4: 8, 5: 8, 6: 6, 7: 5, 8: 9, far: 9 };
 
@@ -60,8 +62,9 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
   // Every sign to its place on the screen. rest: the picture stands still, now the names may find their room.
   function lay(rest) {
     if (!layer) return;
-    for (const p of pins) { const [x, y] = project(p.x, p.y, p.z); p.sx = x; p.sy = y; p.el.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0) translate(-50%,-50%)"; }
     const small = eye.px < near() * 0.62;
+    // From far away the sign of a wood lies on the wood itself, so that every one of them has room for a finger.
+    for (const p of pins) { const [x, y] = small && p.wide && (p.wild || p.key in AFAR) ? project(p.mid[0], 1, p.mid[1] + (AFAR[p.key] ?? 0.6)) : project(p.x, p.y, p.z); p.sx = x; p.sy = y; p.el.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0) translate(-50%,-50%)"; }
     if (small !== layer.classList.contains("small")) { layer.classList.toggle("small", small); full?.classList.toggle("on", small); }
     if (rest) settle();
     for (const r of rings) { const [x, y] = project(...onRing(r, r.at)); r.el.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0) translate(-50%,-50%)"; }
@@ -117,7 +120,7 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
       stage.look(c.x, c.z, far(c.px), TALL);
       // Every place with all that stands on it, and with its name below it.
       let [l, t, r, b] = [1e9, 1e9, -1e9, -1e9];
-      for (const [key2, x, z] of [...PINS.map((p) => [p.key, ...p.at]), ["far", ...AIRFIELD]]) { const id = spotOfKey(key2), d = WIDE[id] ?? 3.4, [x1, y1] = project(x - d, id === "8" ? 9 : 2.5, z - d * 0.7), [x2, y2] = project(x + d, 0, z + (FRONT[id] ?? 3)); l = min(l, x1, (x1 + x2) / 2 - 44); r = max(r, x2, (x1 + x2) / 2 + 44); t = min(t, y1); b = max(b, y2 + 14); }
+      for (const [key2, x, z] of [...PINS.map((p) => [p.key, ...p.at]), ["far", ...AIRFIELD]]) { const id = spotOfKey(key2), d = WIDE[id] ?? 3.4, [x1, y1] = project(x - d, id === "8" ? 9 : 2.5, z - d * 0.7), [x2, y2] = project(x + d, 0, z + (FRONT[id] ?? 3)); l = min(l, x1, (x1 + x2) / 2 - 44); r = max(r, x2, (x1 + x2) / 2 + 44); t = min(t, id in AFAR ? project(x, 1, z + AFAR[id])[1] - 16 : y1); b = max(b, y2 + 14); }
       const k = min((w - 2 * edge) / (r - l), (h - 2 * edge * 0.5) / (b - t));
       c.x += ((l + r) / 2 - w / 2) / c.px;
       c.z += ((t + b) / 2 - h / 2) / c.px / sin(TALL);
@@ -213,11 +216,20 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
     if (!p || !stage) return;
     const px = goal ? goal.to.px : eye.px, small = px < near() * 0.62;
     if (small) return go(centred(p.mid, near()));
+    // Where the eye would have to be: nearer in a few steps, for what is far away looks smaller than it is.
+    const was = { ...eye }, f = free();
     if (goal) Object.assign(eye, goal.to);
-    aim();
-    const f = free(), [x, y] = project(p.x, p.y, p.z), up = project(p.mid[0], 2, p.mid[1] - p.wide * 0.7)[1], half = max(p.w / 2, p.wide * px) + 8;
-    const dx = x - half < f.l + 6 ? x - half - f.l - 6 : x + half > f.r - 6 ? x + half - f.r + 6 : 0, dy = up < f.t + 8 ? up - f.t - 8 : y + 22 > f.b - 8 ? y + 30 - f.b : 0;
-    if (abs(dx) + abs(dy) > 1) go({ x: eye.x + dx / px, z: eye.z + dy / px / sin(tilt(px)), px });
+    for (let i = 0; i < 6; i++) {
+      aim();
+      const [x, y] = project(p.x, p.y, p.z), up = project(p.mid[0], 2, p.mid[1] - p.wide * 0.7)[1], half = max(p.w / 2, p.wide * px) + 8;
+      const dx = x - half < f.l + 6 ? x - half - f.l - 6 : x + half > f.r - 6 ? x + half - f.r + 6 : 0, dy = up < f.t + 8 ? up - f.t - 8 : y + 22 > f.b - 8 ? y + 30 - f.b : 0;
+      if (abs(dx) + abs(dy) < 1) break;
+      eye.x += dx / px;
+      eye.z += dy / px / sin(tilt(px));
+    }
+    const to = { ...eye };
+    Object.assign(eye, was);
+    if (hypot(to.x - was.x, to.z - was.z) > 0.05 || goal) go(to); else aim();
   }
   // The pin a finger means that has come down on the land: the nearest one, by its name or by the place itself.
   function under() {

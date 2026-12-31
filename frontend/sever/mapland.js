@@ -508,7 +508,7 @@ function bridges({ m }) {
 }
 // What is written on the ground for him: a green line where the road is free, dashes and a red bead for everybody who still
 // waits where it has to be run, and only a few pale dots where it is closed.
-export const LINE = { free: 0x5fd06c, open: 0xffa63c, shut: 0xa9b4b0, bead: 0xe02414, done: 0x4fc85e };
+export const LINE = { free: 0x32b446, open: 0xffa63c, shut: 0xa9b4b0, bead: 0xe02414, done: 0x4fc85e };
 function roads({ m, ground, state }) {
   const over = (x, z) => { const y = ground(x, z); return (y < 0.24 ? DECK : y) + 0.15; };
   for (const w of state.ways || []) {
@@ -523,7 +523,7 @@ function roads({ m, ground, state }) {
 
 // ---------- what has happened ----------
 // Beside the glade of the wood or the mine where it has happened: its name stands below it, so nothing covers it there.
-export const besideOf = (id) => ({ pine3: [4.6, 1.2], mine1: [-4.6, 3.4], mine2: [4.4, 3.2], deep1: [5.2, 3.6] })[id] || [3.6, -1.7];
+export const besideOf = (id) => ({ pine1: [6, 1.6], pine3: [4.6, 1.2], mine1: [-4.6, 3.4], mine2: [4.4, 3.2], deep1: [5.2, 3.6] })[id] || [3.6, -1.7];
 function happen({ m, stand, keep, ground }, kind, x, z) {
   keep(x, z, 3); keep(x, z + 2, 2.4);
   ({
