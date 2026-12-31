@@ -65,7 +65,7 @@ export function createStands(g) {
           const o = w.add("rig", q.x, q.z, q.rot, { k, key, body: rigged(s, k), r: 0.5, high: 1.7, name: RIG[k].name });
           Object.assign(o, k === "bike" ? { hw: 0.42, hd: 0.95 } : { hw: 0.5, hd: 1.1 });
           o.g.position.y = w.floor(q.x, q.z, 0);
-          Object.defineProperties(o, { label: { get: () => label(s, k) }, sub: { get: () => progress(s, k) } });
+          Object.defineProperties(o, { label: { get: () => label(s, k) }, sub: { get: () => "деталей: " + progress(s, k) } });
         }
         w.changed();
         if (!old) g.free();

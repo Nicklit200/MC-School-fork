@@ -326,7 +326,7 @@ describe('Sever rig in the game', () => {
   it('goes from the empty stand to the first ride: the frame, everything else, and then he sits on it', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     // The stand is there with the bench, and the mark leads into the wood for the frame.
-    expect([rack().label, rack().sub, g.goal().zone]).toEqual(['Подставка для велосипеда', '0 из 10', 1])
+    expect([rack().label, rack().sub, g.goal().zone]).toEqual(['Подставка для велосипеда', 'деталей: 0 из 10', 1])
     give(['bikeframe', 1])
     expect([rack().label, g.goal().at === rack(), s.step]).toEqual(['Поставить раму', true, at('own:bikeframe')])
     Object.assign(s, { x: rack().x - 1.2, z: rack().z })
@@ -338,14 +338,18 @@ describe('Sever rig in the game', () => {
     // The X in the middle: everything stays as it is, and the story goes on.
     $('#rig .shut').click()
     expect([g.rigs.on, g.paused, $('#rig'), s.rig, s.step]).toEqual([false, false, null, { bike: { bikeframe: 1 } }, at('build:bike')])
-    expect([rack().label, rack().sub]).toEqual(['Собирать велосипед', '1 из 10'])
+    expect([rack().label, rack().sub]).toEqual(['Собирать велосипед', 'деталей: 1 из 10'])
     // Whatever he finds goes on, in any order.
-    give(['wheel', 2], ['chain', 1], ['bikebar', 1], ['bikeseat', 1], ['pedals', 1], ['carrier', 1], ['bolts', 7], ['tape', 5], ['ingot', 5])
+    give(['wheel', 2], ['chain', 1], ['bikebar', 1], ['bikeseat', 1], ['pedals', 1], ['carrier', 1], ['bolts', 2], ['tape', 5], ['ingot', 5])
     g.use(rack())
-    for (const [p, n] of [['bolts', 2], ['chain', 1], ['wheel', 2], ['bikebar', 1], ['tape', 5], ['carrier', 1], ['pedals', 1], ['ingot', 5], ['bikeseat', 1]] as [string, number][]) for (let i = 0; i < n; i++) { put(p); expect(rig.on(s, 'bike', p), p).toBe(i + 1) }
+    // Nuts, tape and iron with one tap, as many as he has. Everything else piece by piece.
+    for (const [p, n] of [['bolts', 2], ['chain', 1], ['wheel', 2], ['bikebar', 1], ['tape', 5], ['carrier', 1], ['pedals', 1], ['ingot', 5], ['bikeseat', 1]] as [string, number][]) {
+      if (['bolts', 'tape', 'ingot'].includes(p)) { put(p); expect(rig.on(s, 'bike', p), p).toBe(n) } else for (let i = 0; i < n; i++) { put(p); expect(rig.on(s, 'bike', p), p).toBe(i + 1) }
+    }
     expect([g.rigs.now.phase, s.built.some((b: any) => b.t === 'bike')]).toEqual(['work', false])
-    expect(rig.missing(s, 'bike')).toEqual([])
-    for (let i = 0; i < 3; i++) put('bolts')
+    expect(rig.missing(s, 'bike')).toEqual([['bolts', 3]])
+    give(['bolts', 5])
+    put('bolts')
     // The last one: it is his at once, also if the page went away now.
     expect(s.built.find((b: any) => b.t === 'bike').store.length).toBe(15)
     expect([s.rig, s.count['build:bike'], cycle.own(s, 'bolts')]).toEqual([{}, 1, 2])

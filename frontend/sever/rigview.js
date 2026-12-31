@@ -23,6 +23,8 @@ const seen = new Set();
 
 // g: what the game lends: { R, scene, s, play, say, save, changed, resize, mild, panel, rest, resume, art(k), finish(k), born(k), left(k),
 // workshop(p): the window in which this can be made, garage(): is there one }.
+// So long after the one before the next nut follows.
+const STEP = 0.46;
 export function createRig(g) {
   const { s } = g;
   let on = null;
@@ -173,16 +175,17 @@ export function createRig(g) {
       }
       // Whatever he had in his hand just now is on at once.
       if (last?.job && last.job.how && last.job.u < 1) last.job.alone = 1e9;
-      const n = put(s, k, p);
-      if (!n) return;
-      const lot = k === "grom" ? pieces.filter((o) => o.k === p) : [pieces.find((o) => o.k === p && o.n === n)];
+      // Nuts, tape and iron go on one after the other with a single tap, as many as he has: everything else piece by piece.
+      const lot = [], same = pieces.filter((o) => o.k === p), little = same.length > 1 && !same.some((o) => o.how);
+      for (let n; (!lot.length || (little && !no(s, k, p))) && (n = put(s, k, p)); ) lot.push(...(k === "grom" ? pieces.filter((o) => o.k === p) : [pieces.find((o) => o.k === p && o.n === n)]));
+      if (!lot.length) return;
       told = min(told, 0.01);
       tray();
       bump(p);
       if (full(s, k)) { phase = "last"; g.finish(k); }
       g.save();
       kit.prepare?.();
-      lot.forEach((q, i) => { q.in = true; q.job = { t: -i * 0.34, way: "fly", u: 0, how: lot.length > 1 ? "" : q.how, from: null, tile: p, long: q.small ? 0.42 : 0.58, alone: 0, down: false }; dress(q); last = q; });
+      lot.forEach((q, i) => { q.in = true; q.job = { t: -i * (!little ? 0.34 : q.small ? STEP : STEP * 1.7), see: little && i > 0, way: "fly", u: 0, how: lot.length > 1 ? "" : q.how, from: null, tile: p, long: q.small ? 0.42 : 0.58, alone: 0, down: false }; dress(q); last = q; });
       const q = lot[0];
       look(...q.see, q.at, q.small ? 6.5 : 5);
       hold = 1e9;
@@ -202,6 +205,8 @@ export function createRig(g) {
       if (j.t < 0) { q.real.visible = false; return; }
       q.real.visible = true;
       if (j.way === "fly") {
+        // One after the other he sees where each of them goes.
+        if (!j.from && j.see) { look(...q.see, q.at, 5); hold = 1e9; }
         if (!j.from) { const r = tile(j.tile).getBoundingClientRect(); j.from = [r.left + r.width / 2, r.top + r.height * 0.4]; if (q.nut || q.wind) g.play("rig-fly", 0.35); else g.play("rig-fly", 0.7); }
         const u = min(1, j.t / j.long), w = soft(u), end = j.how ? 0 : hard(clamp((u - 0.55) / 0.45, 0, 1)), a = inside(...j.from, 1.5);
         // Its place moves while the stage turns under it: it is asked for anew in every picture.

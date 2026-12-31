@@ -244,10 +244,6 @@ describe('Sever mine: the picture', () => {
 
 })
 
-describe('Sever mine: its place', () => {
-
-})
-
 describe('Sever titanium', () => {
   const used = (g: any) => { const all = new Set<string>(); g.traverse((m: any) => m.isMesh && all.add(m.material.emissiveIntensity === 0.6 ? 'titan' : 'other')); return all }
   it('has a picture of its own everywhere, and nothing else looks like it', () => {

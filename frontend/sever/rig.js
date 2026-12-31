@@ -4,7 +4,7 @@
 // rigstand.js. The car keeps its own book, s.grom.on, see grom.js.
 import { BUILDS, FROM, ITEMS, RECIPES, STEPS } from "./data.js";
 import { built } from "./inventory.js";
-import { bike, lists, moto, own } from "./cycle.js";
+import { FRAME, NEAR, bike, lack, lists, moto, own, seeks } from "./cycle.js";
 import { NEED, PARTS, fit, fitNo, isOn, runs } from "./grom.js";
 import { arrange } from "./stock.js";
 
@@ -112,5 +112,7 @@ export function rigged(s) {
     if (Object.keys(fine).length && !fine[RIG[k].first]) { for (const [p, n] of Object.entries(fine)) s.chest.push({ k: p, n }); continue; }
     if (Object.keys(fine).length) s.rig[k] = fine;
   }
+  // Whoever stands in a pine wood at this moment finds the frame there as well, as if he had just come in.
+  if (s.zone === NEAR[0] && seeks(s) && lack(s)[0] === FRAME && !s.cycle.wrecks.some((w) => w.frame)) s.cycle.wrecks = [{ zone: NEAR[0], seed: 1 + ((s.trips || 0) * 7919) % 99991, look: 0, frame: true, got: "" }];
   return s;
 }

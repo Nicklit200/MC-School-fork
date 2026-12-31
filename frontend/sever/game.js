@@ -2877,7 +2877,7 @@ function toRig(k) {
   const { at, rare } = rig.RIG[k], home = { ...s, zone: 0, wave: 0 }, can = rig.ready(home, k).filter((p) => rare.includes(p) || rig.have(s, k, p) >= rig.rest(s, k)[p]), miss = rig.missing(s, k).map(([p]) => p);
   if (!rig.stands(home, k)) return want(at, true);
   // Out there only a rare thing in his backpack sends him home.
-  if (s.zone ? can.some((p) => rare.includes(p) && s.bag.some((o) => o?.k === p)) : can.length) return s.zone ? { zone: 0, tip: "Есть деталь, несите её домой" } : { at: world.objects.find((o) => o.t === "rig" && o.k === k), tip: rig.label(s, k) + ": " + rig.progress(s, k) };
+  if (s.zone ? can.some((p) => rare.includes(p) && s.bag.some((o) => o?.k === p)) : can.length) return s.zone ? { zone: 0, tip: "Есть деталь, несите её домой" } : { at: world.objects.find((o) => o.t === "rig" && o.k === k), tip: rig.label(s, k) + (rig.done(s, k) ? ": " + rig.progress(s, k) : "") };
   const p = (k === "moto" && nextPart(s)) || miss.find((q) => rare.includes(q));
   if (LIE[p]) return toPart(p);
   const w = p ? { src: sourceOf(p), k: p } : want(k, true), to = w.src === undefined ? w : spot(...w.src.split(":"));
