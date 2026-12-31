@@ -126,10 +126,11 @@ const PRIZE = {
   far: [["shotgun", 0.4, 0.7], ["rifle", 0.3, 0.6], ["motor"], ["disc"], ["fuel"], ["helmet", 0.5, 0.78], ["receiver"], ["smg", 0.15, 0.3]],
 };
 const ringOf = (zone) => (zone < 3 ? "near" : [4, 5, 6, 11, 12].includes(zone) ? "far" : "middle");
-// [[thing, how many, how much is left of it]]. make(k, part) is up to the caller: only he knows how things look in a box.
-export function bag(zone, dice = Math.random) {
-  const ring = ringOf(zone), list = { near: NEAR, middle: MIDDLE, far: FAR }[ring].filter((v) => dice() < v[3]).slice(0, 8).map(([k, a, b]) => [k, a + Math.floor(dice() * (b - a + 1))]);
-  const [k, from, to] = pick(PRIZE[ring], dice);
+// [[thing, how many, how much is left of it]]. make(k, part) is up to the caller: only he knows how things look in a box. not: what
+// lies in this place already and is there only once, see haul.js: then he had something else.
+export function bag(zone, dice = Math.random, not = []) {
+  const may = (v) => !not.includes(v[0]), ring = ringOf(zone), list = { near: NEAR, middle: MIDDLE, far: FAR }[ring].filter((v) => may(v) && dice() < v[3]).slice(0, 8).map(([k, a, b]) => [k, a + Math.floor(dice() * (b - a + 1))]);
+  const [k, from, to] = pick(PRIZE[ring].filter(may), dice);
   return [[k, 1, ...(from ? [from + dice() * (to - from)] : [])], ...list.filter((v) => v[0] !== k)];
 }
 

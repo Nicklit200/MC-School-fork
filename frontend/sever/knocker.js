@@ -10,6 +10,7 @@ import { BOXES, ROOMS, boxOf, boxesIn, bunk, doorAt, doorOf } from "./rooms.js";
 import { belongings, boards, flames, latch, picture, rucksack, sleeper } from "./bunk.js";
 import { pose } from "./models.js";
 import { long } from "./bubble.js";
+import { once } from "./haul.js";
 import { more } from "./sound.js";
 
 const P = Math.PI, { sin, cos, abs, hypot, max, min, atan2, floor } = Math, turned = (a) => atan2(sin(a), cos(a)), clamp = (v, a, b) => max(a, min(b, v)), ease = (u) => { const v = clamp(u, 0, 1); return v * v * (3 - 2 * v); };
@@ -26,7 +27,7 @@ more(({ tone, hiss, growl, rnd, sfx, echo }) => ({
 
 // ---------- when the place is built ----------
 // Called by createWorld() when everything else stands there. add: puts a thing into the world. Returns the doors that are knocked at, each with everything that belongs to it.
-export function furnish({ s, zone, place, root, objects, spawns, add, start, edge }) {
+export function furnish({ s, zone, place, root, objects, spawns, add, start, edge, odd }) {
   if (!zone) return [];
   const p = Object.keys(SPOT).find((q) => SPOT[q].zone === zone && SPOT[q].box && waits(s, s.cast[q]) && there(s, q)), box = p && SPOT[p].box;
   // Somebody waits in a wagon or in a trailer, and there is none in this wood: then one stands there now.
@@ -79,7 +80,7 @@ export function furnish({ s, zone, place, root, objects, spawns, add, start, edg
       const id = zone + ":knock:" + K.id;
       if (s.taken[id] === undefined) {
         const [u, v] = tap.lay.bag, at = tap.world(u, v), body = picture((b) => rucksack(b), K.seed);
-        tap.pouch = add("pouch", at.x, at.z, turn + 0.5, { body, lift: y, l: tap.l, id, name: "Рюкзак", loot: s.rests[id] || full(bag(zone)), hid: !old, skip: Infinity });
+        tap.pouch = add("pouch", at.x, at.z, turn + 0.5, { body, lift: y, l: tap.l, id, name: "Рюкзак", loot: s.rests[id] || full(once(s, odd, (not) => bag(zone, Math.random, not))), hid: !old, skip: Infinity });
         body.scale.setScalar(1.15);
         // Into a box he only reaches from its door.
         if (tap.box) Object.assign(tap.pouch, tap.at(0, 0.05));

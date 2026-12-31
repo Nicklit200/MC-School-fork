@@ -88,6 +88,7 @@ import { createTurntable, ridden } from "./turntable.js";
 import { car, twin } from "./car.js";
 import { follow } from "./parking.js";
 import { createCircuits } from "./circuits.js";
+import { WONDER, noted, pockets } from "./haul.js";
 import { isWild, placeOf as pointOf, setOut, titleOf as woodOf, wake as wakeWild } from "./wild.js";
 import { KINDS as HAPPENED, createHappening } from "./events.js";
 import { createRadio } from "./radio.js";
@@ -1317,6 +1318,7 @@ function kill(f) {
   c.stain = new T.Mesh(new T.PlaneGeometry(1.7, 1.7), new T.MeshBasicMaterial({ map: stain, transparent: true, depthWrite: false, opacity: 0 }));
   c.stain.rotation.x = -Math.PI / 2;
   c.stain.position.set(f.x, c.y + 0.035, f.z);
+  pockets(s, f.spec, c.store.list, world.odd);
   scene.add(c.stain);
   corpses.push(c);
   if (corpses.length > (world.place ? 14 : 10)) removeCorpse(corpses.shift());
@@ -1699,7 +1701,15 @@ function blueprint(worth) {
   sheets.push(k);
   save();
 }
+// A part he has never held before: a bright sound, and he wonders what it is good for, as soon as no window is open any more.
+let wonder = "";
+function unheard(k) {
+  if (!WONDER[k] || s.count["get:" + k]) return;
+  play("rare", 1, 0);
+  wonder = k;
+}
 function unroll() {
+  if (wonder && !paused && !panel.mode && combat <= 0 && !bubble.busy) { speak(WONDER[wonder]); wonder = ""; }
   if (!sheets.length || paused || panel.mode || combat > 0 || bubble.busy || document.querySelector(".brought:not(.gone)")) return;
   const k = sheets.shift();
   play("chapter");
@@ -1781,7 +1791,7 @@ function openStore(o) {
   if (o.loot && !o.seen) {
     o.seen = true;
     // One he had looked into before a run that was broken off, or before a new start, is no new chance.
-    if (!s.rests[o.id]) { parts.look(o); blueprint(CHESTS[o.t] || 0); }
+    if (!s.rests[o.id]) { parts.look(o); blueprint(CHESTS[o.t] || 0); if (o.gift) { noted(s, o.gift); play("bell"); } }
     if (o.id) leaves(s, o.id, o.loot);
     // Lids creak: whoever stands close comes to look.
     for (const f of foes) if (!f.sleep && !f.alert && dist(f, o) < (sneaking ? 2.2 : 4.5)) f.alert = true;
@@ -1803,6 +1813,8 @@ function openStore(o) {
     // The first look makes a storehouse of it: what he carries goes onto the shelves, and he is told so.
     return panel.open("stock", { onClose: () => { const first = !s.count["open:chest"]; event("open:chest"); if (first) brought(unload(s), true); changed(); } });
   }
+  // Whose box it is stands over it as a picture as well, and what nobody expects in it glows.
+  if (o.box) Object.assign(list, { art: "box-" + o.box, gift: o.gift });
   const grom = o.t === "truck" && runs(s);
   panel.open("store", { ...(o.t === "bike" || o.t === "moto" ? { art: o.t } : grom ? { art: "grom" } : {}), name: o.t === "bike" ? "Багажник" : o.t === "moto" ? "Сумки мотоцикла" : grom ? "Багажник «Грома»" : o.t === "corpse" ? o.name : o.name || NODES[o.t]?.name || { crate: "Старый ящик", cache: "Красный ящик" }[o.t], list, loot: !!o.loot || o.t === "corpse", once: (o.t === "truck" && !grom) || o.t === "gift", only: o.store === "closet" ? WEARS : null, onClose: () => {
     if ((o.loot || o.t === "corpse") && !list.some(Boolean)) finish(o);
@@ -1909,6 +1921,7 @@ let gladAt = -99;
 function gain(k, n, more = "") {
   const of = pins.tally(s, k, n);
   float(s, "+" + n + " " + ITEMS[k].name + more + of, of ? "wished" : "", k);
+  unheard(k);
   if (rareOf(k) > 3) play("rare", 1, rareOf(k) > 4 ? 1 : 0);
   if (of && clock - gladAt > 50 && !mate) { gladAt = clock; speak(["О, это мне нужно!", "Вот это пригодится.", "Как раз то, что искал."][Math.floor(Math.random() * 3)]); }
 }
@@ -2373,7 +2386,7 @@ const panel = createPanel({
   views, settle: town, plots, orders, garage: (what) => garage(what), hang: (k) => hangOn(k), get trade() { return circuit.trade; },
   // A big place starts to load as soon as it is picked on the map.
   warm: (i) => prepare(i, sharp()).catch(() => {}),
-  s, icon, figure: setFigure, say, changed, consume, sheet: (k) => { const v = paperOf(k); return typeof v === "string" ? v : v?.toDataURL?.() || ""; }, begin() { banner("Часть первая", CHAPTERS[0].part); setTimeout(() => current(s)?.say && speak(current(s).say), 2600); }, craft, toil, roast, place, travel,
+  s, icon, figure: setFigure, say, unheard, changed, consume, sheet: (k) => { const v = paperOf(k); return typeof v === "string" ? v : v?.toDataURL?.() || ""; }, begin() { banner("Часть первая", CHAPTERS[0].part); setTimeout(() => current(s)?.say && speak(current(s).say), 2600); }, craft, toil, roast, place, travel,
   // The world stands still while a window is open. The fire and the masters go on, as long as nobody is after him.
   flow(dt) {
     if (s.zone || s.wave || combat > 0 || hunted(14)) return false;
@@ -3390,7 +3403,7 @@ function hud() {
   $("build").classList.toggle("glow", aim.button === "build");
   const boards = (o) => o?.t === "door" || o?.kind?.boards;
   const toil = { pry: boards(job?.o) ? "Отрываю доски" : "Вскрываю ломом", grind: "Пилю решётку", dial: "Вскрываю сейф", rummage: "Обыскиваю" }[!job?.bite && job?.sound] || (job?.o.who && WORDS[job.o.t][job.bite ? "saw" : "busy"].replace("...", "")), opens = { bar: boards(near) ? "Оторвать доски ломом" : "Вскрыть ломом", saw: "Распилить решётку", safe: "Вскрыть сейф", ...circuit.says };
-  const label = cars.line ? cars.line : job ? job.word || toil || (job.rest ? "Отдыхаю" : "") : !near ? "" : near.deed ? circuit.label(near) : knocks.owns(near) ? knocks.label(near) : near.t === "saddle" || near.t === "rig" ? near.label : near.t === "pouch" ? (near.fell ? "Забрать: " : "Осмотреть: ") + near.name.toLowerCase() : near.t === "car" ? near.label + (bar ? ": " + bar.replace(/^[^:]*: /, "") : shut ? ": " + opens[shut].toLowerCase() : "") : near.piece ? LIE[near.piece].take : near.t === "patrol" ? patrol.label : said(s, near) ? said(s, near) : near.hole ? "Стена сломана: собрать" : near.ruin ? titleOf(near) + ": собрать заново" : near.t === "door" ? bar || opens[shut] : near.t === "find" ? (shut ? near.name + ": " + (bar ? bar.replace(/^[^:]*: /, "") : opens[shut].toLowerCase()) : (near.seen ? "Взять вещи: " : "Обыскать: ") + near.name.toLowerCase()) : near.t === "corpse" ? (near.empty ? "" : "Обыскать: " + near.name) : near.node ? (needs ? near.node.name + (near.node.tool === "axe" ? ": нужен топор" : ": нужна кирка") : near.node.name) : near.store === "chest" ? shelfLine() : near.who ? WORDS[near.t].enter : near.store ? near.name : { print: "Забрать часть схемы", friend: "Поговорить: " + near.name, mate: "Поднять: " + near.name, fire: "Костёр" + (pit.most(s) ? ": пожарить мясо" : count(s, "meat") ? ": нужны дрова" : ""), well: "Напиться из колодца", sofa: "Отдохнуть на диване", board: "Доска с планами дома", siren: "Сирена: позвать Орду", pot: town.said(), ...(near.t === "field" || near.t === "coop" ? { [near.t]: plots.said(near) } : {}),  radio: "Радиостанция" }[near.t] || panel.station(near.t) || (isFort(near.built) ? BUILDS[near.t].name + ": " + Math.ceil(near.built.hp) + " из " + fortHp(near.built, s) : "") || { crate: "Старый ящик", cache: "Красный ящик" }[near.t] || "";
+  const label = cars.line ? cars.line : job ? job.word || toil || (job.rest ? "Отдыхаю" : "") : !near ? "" : near.deed ? circuit.label(near) : knocks.owns(near) ? knocks.label(near) : near.t === "saddle" || near.t === "rig" ? near.label : near.t === "pouch" ? (near.fell ? "Забрать: " : "Осмотреть: ") + near.name.toLowerCase() : near.t === "car" ? near.label + (bar ? ": " + bar.replace(/^[^:]*: /, "") : shut ? ": " + opens[shut].toLowerCase() : "") : near.piece ? LIE[near.piece].take : near.t === "patrol" ? patrol.label : said(s, near) ? said(s, near) : near.hole ? "Стена сломана: собрать" : near.ruin ? titleOf(near) + ": собрать заново" : near.t === "door" ? bar || opens[shut] : near.t === "find" ? (shut ? near.name + ": " + (bar ? bar.replace(/^[^:]*: /, "") : opens[shut].toLowerCase()) : (near.seen ? "Взять вещи: " : "Обыскать: ") + near.name.toLowerCase()) : near.t === "corpse" ? (near.empty ? "" : "Обыскать: " + near.name) : near.node ? (needs ? near.node.name + (near.node.tool === "axe" ? ": нужен топор" : ": нужна кирка") : near.node.name) : near.store === "chest" ? shelfLine() : near.who ? WORDS[near.t].enter : near.store || near.box ? near.name : { print: "Забрать часть схемы", friend: "Поговорить: " + near.name, mate: "Поднять: " + near.name, fire: "Костёр" + (pit.most(s) ? ": пожарить мясо" : count(s, "meat") ? ": нужны дрова" : ""), well: "Напиться из колодца", sofa: "Отдохнуть на диване", board: "Доска с планами дома", siren: "Сирена: позвать Орду", pot: town.said(), ...(near.t === "field" || near.t === "coop" ? { [near.t]: plots.said(near) } : {}),  radio: "Радиостанция" }[near.t] || panel.station(near.t) || (isFort(near.built) ? BUILDS[near.t].name + ": " + Math.ceil(near.built.hp) + " из " + fortHp(near.built, s) : "") || { crate: "Старый ящик", cache: "Красный ящик" }[near.t] || "";
   $("tip").textContent = label || (job ? "" : said(s, near) || (near?.t === "mine" ? mineLine(s) : near?.t === "wreck" ? takeOf(near.fill) : ""));
   // The second thing his hand can do there, in small letters.
   if ((near?.t === "car" || near?.t === "saddle" || near?.t === "rig") && near.sub && !job && !cars.line) $("tip").dataset.sub = near.sub; else delete $("tip").dataset.sub;

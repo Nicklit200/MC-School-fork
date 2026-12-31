@@ -452,6 +452,11 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .pinner.on { border-color: #ffd76a; color: #ffd76a; }
 .make .blue { position: relative; }
 .make .blue .pinner { position: absolute; right: 0.4em; bottom: 0.4em; }
+/* What nobody expects in this box: it shines, now more and now less. */
+.cell.gift { z-index: 1; background: radial-gradient(circle, #ffd76a66, transparent 74%), #16211c; }
+.cell.gift::before { content: ""; position: absolute; inset: 0; box-shadow: 0 0 12px 3px #ffd76ab3; animation: gift 1.6s ease-in-out infinite; pointer-events: none; }
+@keyframes gift { 0%, 100% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .cell.gift::before { animation: none; } }
 .cell.want { box-shadow: inset 0 0 0 1.5px #ffd76ab0; }
 .cell.want::after { content: ""; position: absolute; right: 0; top: 0; border: 0.42em solid; border-color: #ffd76a #ffd76a transparent transparent; }
 .card.up { border-color: #ffd76a80; }

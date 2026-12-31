@@ -105,7 +105,7 @@ export const STAGES = {
     if (w.sky !== "day") L.glow(x + sin(t) * 1.2, 0.8, z + cos(t) * 1.2, 0xfff0c8, 8, 6, 0.9);
     // Who rode it flew on over the bar. His bag is still on his back.
     const rx = x + sin(t + 1.35) * 2.5, rz = z + cos(t + 1.35) * 2.5; L.at(rx, rz, t + 2.2); dead(b, { coat: 0x26282c, legs: 0x3a4456, helmet: 0xc84028, up: true });
-    chest(L, "bag", rx + 0.02, rz + 0.04, t + 2.2, "Рюкзак мотоциклиста", "suitcase", { bandage: 2, water: 1, [k > 1 ? "fuel" : "tape"]: 1, ...(k > 1 ? { med: 1, battery: 1 } : { can: 1 }) }, { lift: 0.24 });
+    chest(L, "bag", rx + 0.02, rz + 0.04, t + 2.2, "Рюкзак мотоциклиста", "suitcase", { bandage: 2, water: 1, ...(k > 1 ? { fuel: 1, med: 1, battery: 1 } : { gasket: 3, can: 1 }) }, { lift: 0.24 });
     // As long as he looks for parts of a motorcycle in this kind of place they lie here, see layout.js.
     const own = Object.keys(LIE).filter((v) => LIE[v].zone === w.zone); L.partSpots = own.map((_, i) => [x + sin(t - 1.2 - i * 1.1) * 2.7, z + cos(t - 1.2 - i * 1.1) * 2.7]);
     watch(L, w, rx, rz, 1.7);
@@ -127,7 +127,7 @@ export const STAGES = {
     times(3, (i) => { const p = at(-0.55 - i * 0.22, 2.5 + i * 0.3); L.at(...p, wob(3)); if (i < 2) b.lathe("*metal", [0x8a9294, 0xb8483a][i], [[0.05, 0], [0.05, 0.12], [0, 0.12]], 0, 0, 0, 8); else b.soft("fabric", 0x9a4a3a, 0, 0, 0, 0.7, 0.1, 1.5, 0.04); });
     L.at(...at(1, 1.9), 1).mark("blood", 0xffffff, 0, 0, 1.7, 1.5, 0, 0.8, 0.014); L.at(...at(-0.9, 2.4), 2).mark("smear", 0xffffff, 0, 0, 0.8, 2.2, 0, 0.8, 0.014);
     // What they had.
-    chest(L, "crates", ...at(0.62, 4.6), face(0.62), "Припасы лагеря", k > 1 ? "aid" : "box", { can: k > 1 ? 3 : 2, crackers: 4, bandage: 2, ...(k > 1 ? { med: 1 } : {}) }, { print: 1 });
+    chest(L, "crates", ...at(0.62, 4.6), face(0.62), "Припасы лагеря", k > 1 ? "aid" : "box", { can: k > 1 ? 3 : 2, crackers: 4, bandage: 2, ...(k > 1 ? { med: 1 } : { bulb: 2 }) }, { print: 1 });
     chest(L, "bag", ...at(-0.45, 3.3), t + 1, "Чей-то рюкзак", "suitcase", { cloth: 2, rope: 1, [k > 2 ? "kit" : "tape"]: 1 });
     watch(L, w, x, z, 2.7);
   },
@@ -202,7 +202,7 @@ export const STAGES = {
     // One that was torn open. Ore and boxes have run out of it.
     const gx = at(-7), gz = z0 - 5.4, gt = d * 0.38; L.at(gx, gz, gt + E2).shade(2.8, 6.4, 0.6); b.frame(0, -0.2, 0, 0.05, 0, 0.2, () => gondola(b, 0x7c8a94)); L.box(gx, gz, 3.2, 1.35, gt, { h: 1.7, tall: true }); L.keep(gx, gz, 3.6);
     const oz = gz + 2.6, ox = gx + d * 0.6; L.at(ox, oz).shade(3, 2.4, 0.4); b.lathe("gravel", k > 1 ? 0xc8b860 : 0xb88458, [[1.7, 0], [1.2, 0.35], [0.5, 0.75], [0, 0.85]], 0, 0, 0, 14, 0, 0, 0, 1.3); times(16, () => { const a = rand() * 6.3, q = 1.3 + rand() * 1.4; L.at(ox + cos(a) * q * 1.2, oz + sin(a) * q); rock(b, 0, 0, 0, 0.3 + rand() * 0.3, 0.24, 0.28, { n: 6, hex: k > 1 ? 0xc8b860 : 0xb07848, top: k > 1 ? 0xd8c870 : 0xc08858 }); }); L.round(ox, oz, 1.5, { h: 0.7 });
-    chest(L, "crates", gx - d * 3.8, gz + 1.9, wob(1), "Ящик из вагона", k > 1 ? "depot7" : "crate", { [k > 1 ? "steel" : "iron"]: 3, bolts: 4, tape: 1 }, { n: 2 });
+    chest(L, "crates", gx - d * 3.8, gz + 1.9, wob(1), "Ящик из вагона", k > 1 ? "depot7" : "crate", { [k > 1 ? "steel" : "iron"]: 3, bolts: 4, tape: 1, bearing: 2 }, { n: 2 });
     // The engine: it was the first to go.
     const ex = at(-6.4) - d * 1.4, ez = z0 + 2.7, et = d * -0.16; L.at(ex, ez, et + (d > 0 ? -E2 : E2)).shade(3.6, 9, 0.65); b.frame(-0.3, 1.32, 0, 0, 0, 1.36, () => b.frame(0, -1.7, 0, 0, 0, 0, () => engine(b))); L.box(ex, ez, 4.4, 1.75, et, { tall: true, h: 2.6 }); L.keep(ex, ez, 4.8);
     L.smoke(ex - d * 1.5, ez, 1, true, 1.8); L.glow(ex + d * 4.6, 0.9, ez + 0.4, 0xfff0c8, 12, 8, 0.7); L.at(ex, ez).mark("oil", 0xffffff, d * 2.4, 1.6, 3, 2.4, 0, 0.9, 0.013).mark("soot", 0xffffff, -d * 1.6, 0, 5, 4, 0, 0.6, 0.012);
@@ -229,7 +229,7 @@ export const STAGES = {
     const G = at(8.3, -1.2 * side); L.at(...G, t).shade(0.9, 1.2, 0.4); times(3, (i) => b.rod("*metal", IRON, 0, 0.72, 0, sin(i * 2.1) * 0.46, 0, cos(i * 2.1) * 0.46, 0.022, 5)); b.soft("*metal", 0x3a4038, 0, 0.72, -0.15, 0.14, 0.2, 0.62, 0.03).rod("*metal", 0x2c302c, 0, 0.84, 0.1, 0, 0.88, 1.1, 0.03, 7).box("*plain", 0x5c6a44, 0.2, 0.7, -0.1, 0.18, 0.22, 0.28); box(G, 0.4, 0.5); cartridges(L, ...at(7.8, -1.2 * side), 26, 0.9);
     times(3, (i) => { const p = at(-0.9 - i * 0.95, 3.2 * side); L.put("rocketbox", ...p, t + wob(0.3) + (i === 1 ? 0.5 : 0), i === 2 ? { lift: 0 } : {}); });
     chest(L, "crates", ...at(2.4, 3.9 * side), t + 0.3, "Ящик с пайками", "aid", { stew: 2 + k, water: 2, crackers: 4 }, { n: 2 });
-    chest(L, "bag", ...at(-7, 2.6 * side), 1.2, "Вещмешок", "barracks", { bandage: 2, [k > 2 ? "helmet" : "powder"]: k > 2 ? 1 : 3 });
+    chest(L, "bag", ...at(-7, 2.6 * side), 1.2, "Вещмешок", "barracks", { bandage: 2, [k > 2 ? "helmet" : "powder"]: k > 2 ? 1 : 3, plug: 2 });
     L.at(...at(6.8, -3 * side), t).mark("soot", 0xffffff, 0, 0, 4, 4, 1, 0.8, 0.013).mark("rubble", 0xffffff, 0, 0, 2, 2, 0, 0.9, 0.015); L.put("barrier", ...at(10.6, 1.4 * side), t + 0.3);
     // Some of them only look dead.
     const lies = [[7, 1.4], [3.2, -2.2], [-1.6, 2.4], [-6.6, -2.4], [8.4, 3.6], [-3.4, -2.6]]; lies.forEach(([u, v], i) => { const p = at(u, v * side); if (i < n) L.foe("soldier", ...p, { dormant: true, guard: true }); else { L.at(...p, i * 1.3); dead(b, { coat: GREEN, legs: 0x4c5638, helmet: i % 2 ? 0x4a5a3c : 0 }); } L.keep(...p, 0.8); }); cartridges(L, ...at(-1, 3.1 * side), 18, 1.6);

@@ -11,6 +11,8 @@ import * as wheels from '../../sever/wheels.js'
 import { card, fogged, shown } from '../../sever/doom.js'
 // @ts-ignore
 import { POOLS } from '../../sever/loot.js'
+// @ts-ignore: plain JS game module
+import { PLACES } from '../../sever/boxes.js'
 // @ts-ignore
 import { TRADERS } from '../../sever/market.js'
 // @ts-ignore
@@ -55,6 +57,7 @@ describe('Sever: what stays with him when he has died', () => {
     const again = new Set<string>(Object.keys(RECIPES)), add = (...l: string[]) => l.forEach((k) => again.add(k))
     for (const p of Object.values(POOLS) as any[]) add(...p.items.map((v: any[]) => v[0]))
     for (const t of Object.values(LOOT) as object[]) add(...Object.keys(t))
+    for (const p of Object.values(PLACES) as any[]) add(...Object.keys(p.parts))
     for (const f of Object.values(FOES) as any[]) add(...Object.keys(f.loot || {}))
     for (const n of Object.values(NODES) as any[]) if (n.gives) add(n.gives[0])
     for (const t of Object.values(TRADERS) as any[]) add(...t.gives.map((v: any[]) => v[0]))

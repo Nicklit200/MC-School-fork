@@ -4,7 +4,8 @@ import { Batch } from "./batch.js";
 import { rand, reseed, dispose } from "./models.js";
 import { kit } from "./props.js";
 import { ITEMS } from "./data.js";
-import { AGAIN, POOLS, hash, roll } from "./loot.js";
+import { AGAIN, POOLS, SPECIAL, hash, roll } from "./loot.js";
+import { luckOf, share } from "./haul.js";
 import { STANDS, small } from "./moto.js";
 import { PAPERS } from "./papers.js";
 import { PILES } from "./smallparts.js";
@@ -229,6 +230,15 @@ export function recall(W, f) {
   f.seen = true;
   if (old.u) f.lock = null;
 }
+// What this outing has put into the houses, see share() in haul.js. What he has looked into since he came counts as well, or another
+// cupboard would have the only motor as soon as the page is loaded again.
+export function deal(W) {
+  const { state: s, zone } = W, loot = s.places[zone]?.loot || {};
+  if (!zone || !W.finds.length) return;
+  const since = luckOf(s).t;
+  W.deal = share(s, zone, W.finds.filter((f) => !f.piece && (!loot[f.id] || loot[f.id].t >= since)), (f) => thrown(W, f));
+}
+const thrown = (W, f, keep) => roll(f.pool, tierOf(f), hash(W.zone + f.id + (W.state.luck ? "/" + W.state.luck.seed : Math.floor(W.state.time / AGAIN[tierOf(f)]))), f.spots.length, f.once && W.state.count["once:" + f.once] ? {} : f.sure, keep);
 const tierOf = (f) => Math.max(f.kind.tier ?? 0, f.R?.tier || 0, f.kind.lock === "safe" ? 1 : 0);
 // Fills the list: from memory if the hero was here lately, otherwise by the dice.
 export function fill(W, f) {
@@ -237,7 +247,9 @@ export function fill(W, f) {
   const old = W.state.places[W.zone]?.loot?.[f.id], list = Array(f.spots.length).fill(null);
   if (old) (old.s || []).forEach(([k, n, c, w], i) => { if (!ITEMS[k] || i >= list.length) return; list[i] = { ...make(k, n), ...(w ? { w } : {}) }; f.at.set(list[i], c); });
   else {
-    const seed = hash(W.zone + f.id + Math.floor(W.state.time / AGAIN[tierOf(f)])), got = roll(f.pool, tierOf(f), seed, list.length, f.once && W.state.count["once:" + f.once] ? {} : f.sure);
+    const seed = hash(W.zone + f.id + Math.floor(W.state.time / AGAIN[tierOf(f)])), { held, more } = W.deal || {}, had = new Set(), got = thrown(W, f, held && ((k) => held.get(k)?.id === f.id && !had.has(k) && !!had.add(k)));
+    if (held) for (const o of got) if (SPECIAL.includes(o.k)) o.n = held.get(o.k).n;
+    for (const o of more?.get(f.id) || []) { if (got.length >= list.length) got.pop(); got.push({ ...o }); }
     // Few things lie scattered, but on the side that can be seen.
     const front = f.order.slice(0, Math.max(got.length, Math.min(f.order.length, Math.ceil(f.order.length / (f.spots.some((c) => c[6]) ? 2 : 1)))));
     got.forEach((v, i) => { list[i] = v; f.at.set(v, front.splice((seed >>> (i % 13)) % front.length, 1)[0]); });
