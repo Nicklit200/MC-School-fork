@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
+import { plant } from '../../sever/estate.js'
+// @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
 import { SPOTS8 } from '../../sever/city.js'
@@ -401,13 +403,15 @@ describe('Sever trading city: how he gets there', () => {
     expect([s.count[(DID8 as any).power], s.count[(DID8 as any).roof], errand(s).id]).toEqual([1, 1, 'boss'])
   }, 30000)
 
-  it('brings things for the yard, and the list of buildings shows them only as long as he has one', () => {
+  it('brings things for the yard, and they stand in the garden by themselves when he is home', () => {
     arrive()
-    Object.assign(s, { zone: 0, x: 6, z: -7, l: 0, chest: Array(60).fill(null) }); g.load(true); alone()
-    const cards = () => { g.panel.open('craft', { tab: 'build', recipe: 'wall' }); const l = [...document.querySelectorAll('.recipes .card')].map((e) => plain(e.textContent!)); g.panel.close(true); return l }
-    expect(cards().filter((t) => /гном|фламинго|сова/i.test(t))).toEqual([])
+    Object.assign(s, { zone: 0, x: 6, z: 7, l: 0, chest: Array(60).fill(null) })
     s.chest[0] = { k: 'gnome', n: 1 }; s.bag[0] = { k: 'owl', n: 1 }
-    expect(cards().filter((t) => /гном|фламинго|сова/i.test(t)).length).toBe(2)
+    expect(plant(s).sort()).toEqual(['gnome', 'owl'])
+    g.load(true); alone()
+    expect(['gnome', 'owl'].map((t) => g.world.objects.filter((o: any) => o.t === t).length)).toEqual([1, 1])
+    // Once: nothing is left of them on the shelves.
+    expect(plant(s)).toEqual([])
   })
 
   it('hears a voice at home as soon as the car runs, and only then', async () => {
