@@ -431,6 +431,31 @@ describe('Sever blows in the game', () => {
     g.setAuto(false)
   })
 
+  it('the automatic mode goes over the whole map as long as there is a tool for something and room for it', () => {
+    const bag = [...s.bag], chest = [...s.chest], zone = s.zone, all = g.world.objects, off = (o: any) => { all.splice(all.indexOf(o), 1); o.g.removeFromParent() }
+    // Only the two farthest stones and the farthest tree of the yard are left: far more than a few steps away.
+    const far = (tool: string, i = 0) => all.filter((o: any) => o.node?.tool === tool && Math.max(Math.abs(o.x), Math.abs(o.z)) < g.world.edge - 1).sort((a: any, b: any) => Math.hypot(b.x + 4, b.z + 1) - Math.hypot(a.x + 4, a.z + 1))[i]
+    const keep = [far('pick'), far('pick', 1), far('axe')], lying = () => all.filter((o: any) => o.node).map((o: any) => o.node.tool)
+    expect(keep.every((o: any) => Math.hypot(o.x + 4, o.z + 1) > 12)).toBe(true)
+    all.filter((o: any) => (o.node || o.loot || o.t === 'wreck') && !keep.includes(o)).forEach(off)
+    stage()
+    s.bag.fill(null)
+    s.bag[0] = { k: 'pick', n: 1, w: 1 }
+    s.bag[1] = { k: 'axe', n: 1, w: 90 }
+    // The pick breaks on the first stone: he goes on with the axe, and stops only when nothing is left that he could take.
+    g.setAuto(true)
+    expect(run(60, () => !g.auto)).not.toBeNull()
+    expect([lying(), s.bag.some((o: any) => o?.k === 'pick'), $('#toast').textContent]).toEqual([['pick'], false, 'На карте больше нечего собирать'])
+    // With a new one he goes back for it, however far that is.
+    s.bag[0] = { k: 'pick', n: 1, w: 90 }
+    g.setAuto(true)
+    expect(run(60, () => !g.auto)).not.toBeNull()
+    expect(lying()).toEqual([])
+    s.bag.splice(0, bag.length, ...bag); s.chest.splice(0, chest.length, ...chest)
+    s.zone = zone
+    g.load()
+  })
+
   it('the first heavy one brings a lesson, once, and only if he has the strength to follow it', () => {
     stage({ water: 2 })
     delete s.count['once:roll']
