@@ -46,7 +46,7 @@ export const brushes = ({ put, shape, round, wire, area, turned, stones, self })
   },
   // Whatever somebody has worked out himself, three corners after the other: { pos: [x, along, down, ...], nor }. It keeps their order, so
   // it can be bent later. lines: what the pen draws of it, instead of the line around it.
-  net: (kind, hex, { pos, nor }, { worn = 0, fade = 0, ink } = {}) => put(kind, shape(pos, nor), hex, { worn, fade, ink }),
+  net: (kind, hex, { pos, nor }, { worn = 0, fade = 0, ink } = {}) => (pos.length ? put(kind, shape(pos, nor), hex, { worn, fade, ink }) : self()),
   // A row of stitches. back: the same ones on the other side.
   stitches(hex, pts, { closed = false, gap = 0.034, x = 0, back, r = 0.0032, share = 0.62 } = {}) {
     for (const [a, b, h, w] of steps(pts, gap, closed)) { const d = (gap * share) / 2; for (const at of back === undefined ? [x + h] : [x + h, back]) put("plain", wire([[at, a - cos(w) * d, b - sin(w) * d], [at + (at < 0 ? -1 : 1) * r * 0.7, a, b], [at, a + cos(w) * d, b + sin(w) * d]], r, 5), hex, { worn: 0, fade: 0 }); }

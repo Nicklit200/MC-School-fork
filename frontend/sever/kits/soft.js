@@ -154,11 +154,12 @@ function twine(c, round, turned, tie, how = START) {
 // ---------- the cloth ----------
 // Woven from the far edge towards him, a hand's breadth with every stroke. Then the far half comes over and lies down on the near one.
 // All of it is told on the open cloth: a from -w to w, d from the far edge (0) to the near one (long), the threads are a little longer.
-const LOOM = { w: 0.215, long: 0.37, ends: 0.036, fold: 0.18, round: 0.015 }, BANDS = 3, WARP = 33, NODES = 12, FAR = -0.108;
+const LOOM = { w: 0.215, long: 0.37, ends: 0.036, fold: 0.18, round: 0.015 }, WARP = 33, NODES = 12, FAR = -0.283;
 const COLS = [-1, -0.93, -0.82, -0.7, -0.57, -0.43, -0.29, -0.14, 0, 0.14, 0.28, 0.41, 0.53, 0.63, 0.71, 0.78, 0.84, 0.9, 0.95, 1].map((v) => v * LOOM.w);
-// Rows of knots, band by band: where two bands meet there are two of them. Two thin stripes of raw thread run across near both ends.
-const EDGE = [[0, 0], [0.012, 0], [0.023, 0], [0.027, 1], [0.037, 1], [0.041, 0], [0.049, 0], [0.052, 1], [0.055, 0]], THIRD = LOOM.long / BANDS;
-const ROWS = [...EDGE, [0.069, 0], [0.083, 0], [0.097, 0], [0.11, 0], [THIRD, 0]].map(([d, q]) => ({ d, q, n: 0 })).concat([THIRD, 0.137, 0.15, 0.158, 0.166, 0.173, 0.18, 0.186, 0.193, 0.203, 0.216, 0.231, THIRD * 2].map((d) => ({ d, q: 0, n: 1 })), [[THIRD * 2, 0], [0.262, 0], [0.279, 0], [0.297, 0], ...EDGE.map(([d, q]) => [LOOM.long - d, q]).reverse()].map(([d, q]) => ({ d, q, n: 2 })));
+// Rows of knots: how far down, and how much of it is raw thread, for two thin stripes near both ends. Where two bands can meet, with three
+// strokes or with two, there are two rows at the same place: one ends there, the other one begins.
+const EDGE = [[0, 0], [0.012, 0], [0.023, 0], [0.027, 1], [0.037, 1], [0.041, 0], [0.049, 0], [0.052, 1], [0.055, 0]], AT = (k) => (LOOM.long * k) / 6;
+const ROWS = [...EDGE, ...[0.069, 0.083, 0.097, 0.11, AT(2), AT(2), 0.137, 0.15, 0.158, 0.166, 0.173, 0.18, AT(3), AT(3), 0.193, 0.203, 0.216, 0.231, AT(4), AT(4), 0.262, 0.279, 0.297].map((d) => [d, 0]), ...EDGE.map(([d, q]) => [LOOM.long - d, q]).reverse()].map(([d, q], j, l) => ({ d, q, first: j > 0 && l[j - 1][0] === d }));
 // Soft creases: [where: a, d, which way they run, how long, how wide, how high].
 const CREASES = [[-0.15, 0.05, 0.7, 0.13, 0.017, 0.008], [-0.03, 0.09, 1.25, 0.1, 0.021, 0.007], [0.07, 0.11, 2.2, 0.12, 0.018, 0.0075], [-0.2, 0.13, 0.2, 0.09, 0.016, 0.006], [0.02, 0.02, 0.35, 0.1, 0.015, 0.005], [0.16, 0.08, 1.1, 0.07, 0.016, 0.006], [-0.1, 0.33, 0.5, 0.1, 0.015, 0.006], [0.12, 0.32, 2.7, 0.1, 0.014, 0.006]];
 const creased = (list, a, d) => list.reduce((h, [p, q, w, l, s, up]) => { const x = a - p, y = d - q, t = x * cos(w) + y * sin(w), o = y * cos(w) - x * sin(w); return h + up * Math.exp(-((o / s) ** 2) - (t / l) ** 2); }, 0), crease = (a, d) => creased(CREASES, a, d);
@@ -197,27 +198,26 @@ function warp(hank, over, hum) {
     return [...p, thin ? 0.002 : over > 0 && !out3 && i !== 3 && i !== NODES - 3 ? 0 : 0.0029];
   }));
 }
-// wove: how much of it is woven, from 0 to BANDS.
-function woven(wove, over) {
-  const { w } = LOOM, band = min(BANDS - 1, floor(wove)), done = wove >= BANDS ? 1 : wove - band, way = band % 2 ? -1 : 1;
+// wove: how many bands of it are woven, of so many. way: from which side the last one comes, 1 is from the left.
+function woven(wove, over, bands = 3, way = 1) {
+  const { w, long } = LOOM, band = min(bands - 1, floor(wove)), done = wove >= bands ? 1 : wove - band, high = long / bands, from = band * high;
   return (i, j) => {
-    const { d, n } = ROWS[j], a = COLS[i];
-    if (wove >= BANDS || n < band) return folded(a, d, over);
-    if (n > band) return folded(-way * w, (band + 1) * THIRD, over);
+    const { d, first } = ROWS[j], a = COLS[i], t = (d - from) / high;
+    if (wove >= bands || t < -1e-9 || (abs(t) < 1e-9 && !first && j)) return folded(a, d, over);
+    if (t > 1 + 1e-9 || (abs(t - 1) < 1e-9 && first)) return folded(-way * w, from + high, over);
     // Behind the shuttle: closed in the middle of the band first, round like the stroke of a brush.
-    const front = -w + 2 * w * 1.24 * done - 0.1 * ((d / THIRD - band - 0.45) / 0.55) ** 2 - 0.004;
+    const front = -w + 2 * w * 1.24 * done - 0.1 * ((t - 0.45) / 0.55) ** 2 - 0.004;
     return folded(way > 0 ? min(a, max(-w, front)) : max(a, min(w, -front)), d, over);
   };
 }
 // The shuttle: pointed wood at both ends and white yarn between them.
 const SHUTTLE = 15, spindle = (a, b, x, big) => [Array.from({ length: SHUTTLE + 1 }, (_, i) => { const t = (i / SHUTTLE) * 2 - 1, yarn = abs(t) < 0.5; return [a + t * 0.082, b, x, big * (yarn ? 0.0175 * (1 - 0.5 * t * t) + (i % 2) * 0.0008 : 0.013 * (1 - ((abs(t) - 0.5) / 0.5) ** 2) + 0.0005)]; })], ROUND = around(8);
 const NU = COLS.length - 1, NV = ROWS.length - 1, hem = (i, j) => (i === 0 || j === 0 || i === NU || j === NV ? 0.0036 : 0.0058);
-// All of it at one moment.
-function loom(c, { hank = 1, wove = 0, over = 0, hum = 0, shuttle = 0, at = null }) {
+// All of it at one moment. at: where the shuttle is, from -1 to 1.
+function loom(c, { hank = 1, wove = 0, over = 0, hum = 0, shuttle = 0, at = -1, bands = 3, way = 1 }) {
   tubes(warp(hank, over, hum), THIN, cornersOf(c.own("threads")));
-  sheet(NU, NV, woven(wove, over), hem, cornersOf(c.own("+cloth")));
-  const band = min(BANDS - 1, floor(wove)), f = wove - band, a = at ?? (band % 2 ? 1 - 2 * f : 2 * f - 1);
-  tubes(spindle(shuttle ? a * 0.262 : 0, FAR + (band + 0.45) * THIRD, shuttle ? -0.03 : -0.008, shuttle), ROUND, cornersOf(c.own("+shuttle")));
+  sheet(NU, NV, woven(wove, over, bands, way), hem, cornersOf(c.own("+cloth")));
+  tubes(spindle(shuttle ? at * 0.262 : 0, FAR + ((min(bands - 1, floor(wove)) + 0.45) * LOOM.long) / bands, shuttle ? -0.03 : -0.008, shuttle), ROUND, cornersOf(c.own("+shuttle")));
 }
 
 // ---------- the bandage ----------
@@ -244,6 +244,8 @@ function strip(s, v, { open = 1, rolled = 0, flap = 0 }) {
 }
 const puffed = (how) => (i, j) => { const s = (i / NS) * GAUZE.long, in2 = GAUZE.into * (how.rolled || 0), r = sqrt(GAUZE.core ** 2 + (GAUZE.turn * s) / P), e = j === 0 || j === NB ? 0.86 : 1; return e * mix(0.0062, min(0.0178, r * 1.6), how.rolled ? soft(span(in2 - s, 0, 0.05)) : 0); };
 const strand2 = (() => { const r = dice(12); return Array.from({ length: 22 }, (_, i) => ({ end: i < 15 ? 1 : 0, v: i < 15 ? ((i + 0.5) / 15) * 2 - 1 : ((i - 14.5) / 7) * 2 - 1, long: mix(0.012, 0.03, r()), bow: mix(-0.01, 0.01, r()) })); })();
+// The finished roll as the pen draws it: both edges of the strip, from the core outwards, its back and its free end.
+const rollLines = (to) => { const how = { rolled: 1 }, long = GAUZE.long, at = (s, v) => to(strip(s, v, how)).slice(0, 2), run = (v, from) => Array.from({ length: 90 }, (_, i) => at(mix(from, long, i / 89), v)), back = strip(0.345, 0, how)[0]; return [run(1, 0), run(-1, 0.55), [at(long, -1), at(long, 1)], ...[0.3, 0.52].map((s) => [at(s, -1), at(s, 1)])].filter(() => back); };
 // The torn threads at both its ends.
 const torn = (how) => strand2.map(({ end, v, long, bow }) => [0, 0.5, 1].map((t) => { const p = strip(end ? GAUZE.long : 0, v, how), q = strip(end ? GAUZE.long - 0.01 : 0.01, v, how), w = Math.atan2(p[1] - q[1], p[0] - q[0]), gone = !end && how.rolled > 0; return [p[0] + cos(w) * long * t * (gone ? 0 : 1), p[1] + sin(w) * long * t * (gone ? 0 : 1) + bow * t * t, p[2] * (1 - 0.6 * t), gone ? 0 : 0.0023 * (1 - 0.5 * t)]; }));
 // The juice: one big spot where the berries lie and drops where it has splashed: [where on the strip, across, how big, how many meshes,
@@ -254,12 +256,21 @@ const spot = (p, q, r, n, k, on, thick) => [n, n, (i, j) => { const x = (i / n) 
 // Deep in the middle, clear towards the edge, and where it has dried last there is a darker line.
 const stain = (list) => { const far = list.flatMap(([n]) => knots(n, n, (i, j) => max(abs((i / n) * 2 - 1), abs((j / n) * 2 - 1)))); return (c, a, b, x, i) => c.multiplyScalar(far[i] > 0.95 ? 0.84 : mix(0.8, 1.1, far[i])); };
 const juice = (how, grown) => SPOTS.map(([p, q, r, n, late], k) => { const thick = puffed(how)((p / GAUZE.long) * NS, 1) + 0.0026; return spot(p, q, r * soft(span(grown, late, late + (1 - late) * 0.9)) + 0.0001, n, k, (l, m) => strip(clamp(l, 0, GAUZE.long), clamp(m / GAUZE.half, -0.97, 0.97), how), () => thick); });
+// Round things: berries. [along, down, how high its middle is, how thick], one after the other.
+function globes(list, n = 12, m = 8) {
+  const pos = [], nor = [], at = ([a, b, h, r], i, j) => { const w = (i / n) * 2 * P, v = (j / m) * P, q = [-cos(v), sin(v) * cos(w), sin(v) * sin(w)]; pos.push(q[0] * r * 0.94 - h, a + q[1] * r, b + q[2] * r); nor.push(...q); };
+  for (const g of list) for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) for (const [k, l] of [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]]) at(g, i + k, j + l);
+  return { pos, nor };
+}
 // Three berries on a twig with two leaves, around a point as high as up.
 function sprig(o, m, n, up) {
-  [[-0.036, 0.012], [0.034, 0.02], [-0.002, -0.038]].forEach(([a, b], i) => o.own("berry" + i, [m + a, n + b, -0.004 - up]).egg("shiny", 0xc3202c, m + a, n + b, [0.068, 0.068, 0.064], { x: -0.036 - up, seg: 12 }).egg("shiny", 0x5a1016, m + a + 0.008, n + b + 0.006, [0.014, 0.014, 0.01], { x: -0.067 - up, seg: 6 }));
+  const spots = [[-0.036, 0.012], [0.034, 0.02], [-0.002, -0.038]].map(([a, b]) => [m + a, n + b]), leaf = ([w, l], d, side) => [m + 0.004 + cos(w) * d * l - sin(w) * side * 0.021 * sin(P * (0.08 + 0.92 * d) ** 0.8), n - 0.07 + sin(w) * d * l + cos(w) * side * 0.021 * sin(P * (0.08 + 0.92 * d) ** 0.8)], both = [[-2.5, 0.074], [-0.55, 0.068]];
+  const stalks2 = [[[m - 0.034, n + 0.006, -0.05 - up], [m - 0.012, n - 0.05, -0.06 - up], [m + 0.008, n - 0.086, -0.052 - up]], [[m + 0.032, n + 0.012, -0.05 - up], [m + 0.012, n - 0.04, -0.062 - up], [m, n - 0.07, -0.056 - up]]];
+  spots.forEach(([a, b], i) => { const g = o.own("berry" + i, [a, b, -0.004 - up]), eye = [a + 0.008, b + 0.007, 0.063 + up, 0.0068]; g.net("shiny", 0xffffff, globes([[a, b, 0.036 + up, 0.034], eye]), { lines: [], ink: (c, p, q, x, k) => c.setHex(k < 576 ? 0xc3202c : 0x4d0e14) }); });
   const t = o.own("twig", [m, n - 0.05, -0.03 - up]);
-  t.wire("plain", 0x6a5230, [[-0.05 - up, m - 0.034, n + 0.006], [-0.06 - up, m - 0.012, n - 0.05], [-0.052 - up, m + 0.008, n - 0.086]], 0.0036, 5).wire("plain", 0x6a5230, [[-0.05 - up, m + 0.032, n + 0.012], [-0.062 - up, m + 0.012, n - 0.04], [-0.056 - up, m, n - 0.07]], 0.0034, 5);
-  t.net("plain", 0x5f8f45, sheets([[-2.5, 0.074], [-0.55, 0.068]].map(([w, l]) => { const at = (d, side) => [m + 0.004 + cos(w) * d - sin(w) * side, n - 0.07 + sin(w) * d + cos(w) * side]; return [5, 4, (i, j) => { const u = i / 5, e = (j / 4) * 2 - 1, [a, b] = at(u * l, e * 0.021 * sin(P * (0.08 + 0.92 * u) ** 0.8)); return [a, b, -(0.052 + up + 0.012 * sin(u * P) - 0.007 * abs(e) - 0.016 * u * u)]; }, () => 0.002]; })));
+  t.net("plain", 0xffffff, (() => { const l = tubes(stalks2.map((s) => s.map((p) => [...p, 0.0036])), around(5)), g = sheets(both.map((q) => [5, 4, (i, j) => { const u = i / 5, e = (j / 4) * 2 - 1, [a, b] = leaf(q, u, e); return [a, b, -(0.052 + up + 0.012 * sin(u * P) - 0.007 * abs(e) - 0.016 * u * u)]; }, () => 0.002])); return { pos: [...l.pos, ...g.pos], nor: [...l.nor, ...g.nor] }; })(), { lines: [], ink: (c, a, b, x, i) => c.setHex(i < 120 ? 0x6a5230 : 0x5f8f45) });
+  const ring = ([a, b]) => Array.from({ length: 19 }, (_, i) => [a + cos((i / 9) * P) * 0.034, b + sin((i / 9) * P) * 0.034]);
+  o.own("_page").net("plain", 0, { pos: [] }, { lines: [...stalks2.map((l) => l.map((p) => p.slice(0, 2))), ...both.map((q) => [...[0, 0.2, 0.4, 0.6, 0.8, 1].map((d) => leaf(q, d, 1)), ...[1, 0.8, 0.6, 0.4, 0.2, 0].map((d) => leaf(q, d, -1))]), ...spots.map(ring)] });
 }
 // They get flat and wide under their own fall and burst, twig and leaves hop aside.
 function burst(c, u) {
@@ -269,7 +280,7 @@ function burst(c, u) {
   c.grow(t, 1 - span(u, 0.55, 1));
   t.rotation.x = -1.4 * u;
 }
-const WHITE = light(0xf6f1e4), RAW = light(0xc6a56c);
+const WHITE = light(0xfff4e0).map((v) => v * 1.08), RAW = light(0xc6a56c);
 let kept = null;
 // What stays the same about a corner of the strip: how far along it is, which side, whether it is the edge, how light, and the woven stripes at its end.
 const flax = () => (kept ??= (() => { const r = dice(31), rows = Array.from({ length: NS + 1 }, () => mix(0.94, 1.03, r())); return knots(NS, NB, (i, j, side, rim) => { const s = (i / NS) * GAUZE.long, e = GAUZE.long - s; return [s, side, rim ? 1 : 0, rows[i] * (0.97 + 0.03 * ((j * 7) % 3)), (e > 0.025 && e < 0.043) || (e > 0.055 && e < 0.065) ? 0.85 : 0]; }); })());
@@ -385,10 +396,11 @@ export const KIT = {
         draw(o) {
           const end = warp(1, 1, 0), skein = warp(0, 0, 0), light = each(end, THIN, (k) => strands[k].light), r = dice(9), slub = ROWS.map(() => mix(0.93, 1.04, r()));
           // Every row of threads a little different, the back in the shade, and where one half lies on the other it is darker beside its edge.
-          const tone = knots(NU, NV, (i, j, side) => [slub[j] * (side < 0 ? 0.95 : 1) * (i === 0 || i === NU ? 0.93 : 1) * (1 - 0.16 * Math.exp(-(((ROWS[j].d - LOOM.fold * 2 + 0.05) / 0.012) ** 2))), ROWS[j].q]);
+          const tone = knots(NU, NV, (i, j, side) => [1.1 * slub[j] * (side < 0 ? 0.95 : 1) * (i === 0 || i === NU ? 0.93 : 1) * (1 - 0.16 * Math.exp(-(((ROWS[j].d - LOOM.fold * 2 + 0.05) / 0.012) ** 2))), ROWS[j].q]);
           o.own("_ties").net("plain", 0x9a5a34, tubes([-1, 1].map((s) => Array.from({ length: 22 }, (_, i) => { const w = (i / 21) * 6 * P; return [s * 0.129 + (i / 21 - 0.5) * 0.013, cos(w) * 0.0185 + 0.012 * sin(s * 0.129 * 13), -0.03 - sin(w) * 0.0165, 0.003]; })), around(4)), { lines: skein.filter((_, i) => i % 3 === 0).map((l) => l.map((p) => p.slice(0, 2))) });
-          o.own("threads").net("plain", 0xd9c391, tubes(end, THIN), { lines: end.filter((_, i) => i % 2).flatMap((l) => [l.slice(0, 3), l.slice(-3)].map((q) => q.map((p) => p.slice(0, 2)))), ink: (c, a, b, x, i) => c.multiplyScalar(light[i]) });
-          o.own("+cloth").net("cloth", 0xf6f1e2, sheet(NU, NV, woven(BANDS, 1), hem), { ink: (c, a, b, x, i) => { const [l, stripe] = tone[i]; c.setRGB(c.r * mix(1, 0.62, stripe) * l, c.g * mix(1, 0.44, stripe) * l, c.b * mix(1, 0.24, stripe) * l); } });
+          o.own("+page").net("plain", 0, { pos: [] }, { lines: end.filter((_, i) => i % 2).flatMap((l) => [l.slice(0, 4), l.slice(-4)].map((q) => q.map((p) => p.slice(0, 2)))) });
+          o.own("threads").net("plain", 0xd9c391, tubes(end, THIN), { lines: [], ink: (c, a, b, x, i) => c.multiplyScalar(light[i]) });
+          o.own("+cloth").net("cloth", 0xfff4de, sheet(NU, NV, woven(3, 1), hem), { ink: (c, a, b, x, i) => { const [l, stripe] = tone[i]; c.setRGB(c.r * mix(1, 0.62, stripe) * l, c.g * mix(1, 0.44, stripe) * l, c.b * mix(1, 0.24, stripe) * l); } });
           o.own("+shuttle").net("plain", 0xffffff, tubes(spindle(0, 0, -0.008, 0), ROUND), { lines: [], ink: (() => { const wood = each(spindle(0, 0, 0, 1), ROUND, (k, i) => i > 3 && i < SHUTTLE - 3); return (c, a, b, x, i) => c.setHex(wood[i] ? 0xfbf6e6 : 0x9a6234); })() });
         },
         // The skein opens, every thread jumps to its place and swings there like a string.
@@ -398,15 +410,16 @@ export const KIT = {
     last: {
       do: "rub", text: "Сотките ткань", tool: "hand", path: [[-0.17, FAR + 0.185], [0.17, FAR + 0.185]], times: 3, sound: "desk-cloth",
       show(u, c) {
-        const wove = u * BANDS, q = c.q, at = c.live && c.tool && u < 1 ? clamp(c.tool[0] / 0.17, -1, 1) : u > 0 ? null : -1;
-        if (c.live && floor(wove) > (q.beat || 0)) { q.beat = floor(wove); c.play("desk-wood", 0.35); c.push(0, 26, 0.03); }
-        if (!u) q.beat = 0;
-        if (u < 1) return loom(c, { wove, shuttle: 1, at });
-        if (!c.live) return loom(c, { wove: BANDS, over: 1 });
+        // Every stroke of his is one band, and it comes from the side from which he comes. Who knows how it goes needs fewer of them.
+        const all = this.times, bands = Math.ceil(all - 0.01), gone = u * all, last = bands - 1, wove = gone < last ? gone : last + min(1, (gone - last) / (all - last)), q = c.q, at = c.live && c.tool ? clamp(c.tool[0] / 0.17, -1, 1) : -1, k = min(last, floor(wove));
+        if (!u) { q.beat = 0; q.way = 1; }
+        if (c.live && u < 1 && k > q.beat) { q.beat = k; q.way = at > 0 ? -1 : 1; c.play("desk-wood", 0.35); c.push(0, 26, 0.03); }
+        if (u < 1) return loom(c, { wove, shuttle: 1, at, bands, way: q.way });
+        if (!c.live) return loom(c, { wove: 3, over: 1 });
         // The last thread is in: the shuttle flies away, and the cloth folds itself.
-        loom(c, { wove: BANDS, shuttle: 1, at: 1 });
+        loom(c, { wove: 3, shuttle: 1, at });
         c.wait(0.1, () => c.play("desk-cloth", 0.9));
-        c.move(0.44, (v) => { const w = span(v, 0.12, 0.92); loom(c, { wove: BANDS, over: w < 1 ? soft(w) ** 0.9 : 1, shuttle: 1 - span(v, 0, 0.3), at: 1 + v * 3 }); }, () => { c.play("desk-lay", 0.9); c.push(0, 60, 0.05); });
+        c.move(0.44, (v) => { const w = span(v, 0.12, 0.92); loom(c, { wove: 3, over: w < 1 ? soft(w) ** 0.9 : 1, shuttle: 1 - span(v, 0, 0.3), at: at + sign(at || 1) * v * 3 }); }, () => { c.play("desk-lay", 0.9); c.push(0, 60, 0.05); });
       },
     },
   },
@@ -419,9 +432,10 @@ export const KIT = {
         draw(o) {
           const how = { rolled: 1 }, hue = shade(how), q = [0, 0, 0];
           const pack = [[-0.115, -0.1], [0.115, -0.1], [0.115, 0.1], [-0.115, 0.1], [-0.115, -0.1]].map(([p, q]) => [p + MID, q]), edge = [[0.055, -0.1], [0.055, 0.1]].map(([p, q]) => [p + MID, q]);
-          o.own("strip").net("cloth", 0xffffff, sheet(NS, NB, (i, j) => strip((i / NS) * GAUZE.long, (j / NB) * 2 - 1, how), puffed(how)), { ink: (c, a, b, x, i) => { hue(i, q); c.setRGB(...q); } });
+          o.own("strip").net("cloth", 0xffffff, sheet(NS, NB, (i, j) => strip((i / NS) * GAUZE.long, (j / NB) * 2 - 1, how), puffed(how)), { lines: [], ink: (c, a, b, x, i) => { hue(i, q); c.setRGB(...q); } });
+          o.own("+page").net("plain", 0, { pos: [] }, { lines: rollLines((p) => p) });
           o.own("torn").net("plain", 0xefe6cf, tubes(torn(how), THIN), { lines: [] });
-          o.own("_page").net("plain", 0xffffff, { pos: [], nor: [] }, { lines: [pack, edge, ...[-0.08, -0.05, -0.02, 0.01, 0.04, 0.07].map((q) => [[0.055 + MID, q], [0.035 + MID, q + 0.004]])] });
+          o.own("_page").net("plain", 0, { pos: [] }, { lines: [pack, edge, ...[-0.08, -0.05, -0.02, 0.01, 0.04, 0.07].map((q) => [[0.055 + MID, q], [0.035 + MID, q + 0.004]])] });
         },
         // It unfolds from its middle to both sides.
         act: { sec: 0.3, show(u, c) { gauze(c, null, { open: u < 1 ? out(u) : 1 }); } },
@@ -435,7 +449,7 @@ export const KIT = {
         },
         // They burst as they land, the leaves hop aside and the juice runs into the cloth.
         act: {
-          sec: 0.36, sound: ["desk-splash", 0.8],
+          sec: 0.36,
           show(u, c) {
             burst(c, u);
             sheets(juice({ open: 1 }, out(span(u, 0.12, 1))), cornersOf(c.own("+juice")));
@@ -487,8 +501,9 @@ export const KIT = {
         id: "roll", name: "Бинт", at: [254, -74, -8], from: [0, -0.12], sound: "cloth",
         draw(o) {
           const r = rolled(0.01, -0.085, 0.05), tone = knots(44, 2, (i, j, side, edge) => (edge ? (side < 0 ? 0.9 : 1.5) : side > 0 && i < 31 ? 0.45 : 1)), g = o.own("roll", [0.01, -0.085, -0.05]);
-          g.net("cloth", 0xf3ecdc, sheets([r.cloth]), { ink: (c, a, b, x, i) => c.multiplyScalar(tone[i]) });
-          g.net("plain", 0xae3a3c, sheets(r.juice), { thin: true, ink: stain(r.juice) });
+          g.net("cloth", 0xfff4e0, sheets([r.cloth]), { lines: [], ink: (c, a, b, x, i) => c.multiplyScalar(tone[i]) });
+          g.net("plain", 0xae3a3c, sheets(r.juice), { lines: [], ink: stain(r.juice) });
+          o.own("_page").net("plain", 0, { pos: [] }, { lines: rollLines(([a, b, x]) => [0.01 + (a - MID) * SMALL, -0.085 + b * SMALL, x]) });
         },
         // It falls into the open mouth, and the zip runs shut behind it.
         act: {
@@ -522,11 +537,11 @@ export const KIT = {
         },
         act: { sec: 0.3, show(u, c) { burst(c, u); sheets([spot(-0.13, 0.05, 0.066 * out(span(u, 0.15, 1)) + 0.0002, 8, 1, (a, b) => front(a, b, 0.0185), () => 0.003)], cornersOf(c.own("+juice"))); if (u > 0.15 && !c.q.burst) { c.q.burst = 1; c.chip(-0.13, 0.05, 6, 0xb8283a, { far: 0.5, size: 3.6, long: 1.1, up: 1.3 }); } if (!u) c.q.burst = 0; } },
         then: {
-          do: "rub", text: "Покрасьте сумку", tool: "hand", path: [[-0.17, 0.05], [0.17, 0.05]], times: 2, sound: "desk-dough",
+          do: "rub", text: "Покрасьте сумку", tool: "hand", path: [[-0.17, 0.05], [0.17, 0.05]], times: 2, sound: "desk-stir",
           show(u, c) {
             // The splash goes with his finger and leaves the colour behind.
-            const t = u * 2, way = t % 2 > 1 ? 2 - (t % 2) : t % 2, at = c.live && c.tool ? c.tool[0] : mix(-0.17, 0.17, way);
-            colour(c.part("bag"), u);
+            const all = this.times, t = u * all, way = t % 2 > 1 ? 2 - (t % 2) : t % 2, at = c.live && c.tool ? c.tool[0] : mix(-0.17, 0.17, way);
+            colour(c.part("bag"), t < 1 ? t / 2 : 0.5 + min(1, (t - 1) / (all - 1)) / 2);
             sheets([spot(mix(-0.13, at, min(1, u * 9)), 0.05 + 0.02 * sin(at * 30), 0.066 * (1 - 0.35 * u) * (u < 1 ? 1 : 0) + 0.0002, 8, 1 + at * 6, (a, b) => front(clamp(a, -0.235, 0.235), b, 0.024), () => 0.003)], cornersOf(c.own("+juice")));
           },
         },
