@@ -1,4 +1,5 @@
 // Procedural models. Static parts are merged per material to keep draw calls low.
+import { fabric } from "./fabric.js";
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import tiles from "./tiles.json";
@@ -203,7 +204,7 @@ export class Kit {
   mesh(parent) {
     const g = new T.Group();
     for (const [kind, list] of Object.entries(this.parts)) {
-      const m = new T.Mesh(mergeGeometries(list), M[kind]);
+      const m = new T.Mesh(mergeGeometries(list), M[kind] || fabric(kind));
       list.forEach((o) => o.dispose());
       m.castShadow = kind !== "glow";
       m.receiveShadow = kind !== "glow";

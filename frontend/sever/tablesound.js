@@ -50,6 +50,31 @@ more(({ tone, hiss, rnd, sfx, echo }) => {
       hiss(t, 1.2, 520, 0.22 * v, { attack: 0.8, bend: 4.6, q: 1.9, wet: 0.2 }); hiss(t + 1.05, 1.5, 2300, 0.18 * v, { attack: 0.06, bend: 0.2, q: 1.9, wet: 0.3 });
       for (let i = 0, a = t; a < t + 1; a += Math.max(0.022, 0.15 * 0.84 ** i), i++) tick(a, 900 + i * 22, 0.045 * v);
     },
+    // What other things are made of: woven cloth, leather, a stone, a coil of rope, something that falls into water, a jar, dough.
+    "desk-cloth"(t, v) { hiss(t, 0.16, 900, 0.34 * v, { attack: 0.03, q: 0.6, bend: 0.7 }); hiss(t + 0.05, 0.12, 2600, 0.1 * v, { attack: 0.03 }); thud(t + 0.04, 120, 0.26 * v, 0.1); },
+    "desk-leather"(t, v) { hiss(t, 0.1, 620, 0.42 * v, { type: "lowpass" }); tone(210, t, 0.07, 0.2 * v, "triangle", sfx(), 0.002, 0.7); for (let i = 0; i < 3; i++) tone(rnd(300, 420), t + 0.05 + i * 0.028, 0.03, 0.05 * v, "sawtooth", sfx(), 0.004, 1.2); },
+    "desk-stone"(t, v) { thud(t, 176, 0.6 * v, 0.09); hiss(t, 0.04, 2100, 0.5 * v, { wet: 0.12 }); tone(940, t, 0.035, 0.12 * v, "triangle", sfx(), 0.001, 0.7); hiss(t + 0.05, 0.09, 1300, 0.12 * v, { attack: 0.02 }); },
+    "desk-rope"(t, v) { for (let i = 0; i < 6; i++) hiss(t + i * 0.02, 0.04, rnd(700, 1500), 0.2 * v, { q: 1.2 }); thud(t + 0.09, 140, 0.24 * v, 0.08); },
+    "desk-splash"(t, v) { hiss(t, 0.26, 900, 0.4 * v, { attack: 0.01, bend: 2.2, q: 0.8 }); for (let i = 0; i < 5; i++) tone(rnd(420, 980), t + 0.04 + i * 0.045, 0.06, 0.1 * v, "sine", sfx(), 0.004, 1.5); thud(t, 110, 0.3 * v, 0.12); },
+    "desk-glass"(t, v) { ring(t, [1870, 2960, 4410], 0.34, 0.09 * v, true); hiss(t, 0.02, 4200, 0.3 * v); thud(t, 210, 0.24 * v, 0.06); },
+    "desk-dough"(t, v) { thud(t, 96, 0.7 * v, 0.14); hiss(t, 0.12, 420, 0.36 * v, { type: "lowpass" }); tone(170, t + 0.02, 0.09, 0.14 * v, "sine", sfx(), 0.01, 0.6); },
+    // What his hand does: a stitch is drawn tight, something is cut, rubbed (x: on what), wound, screwed in, stirred, pulled, struck, pressed.
+    "desk-stitch"(t, v) { tick(t, 1900, 0.035 * v); hiss(t + 0.02, 0.13, 2400, 0.2 * v, { attack: 0.04, bend: 1.7, q: 2.2 }); thud(t + 0.14, 190, 0.1 * v, 0.04); },
+    "desk-snip"(t, v, x = 0) { if (x === 1) { ring(t, [2900, 4300], 0.05, 0.05 * v); hiss(t, 0.05, 3800, 0.34 * v, { bend: 0.7, q: 1.4 }); tick(t + 0.055, 1700, 0.06 * v); } else if (x === 2) { for (let i = 0; i < 3; i++) hiss(t + i * 0.035, 0.035, 1500 + i * 160, 0.34 * v, { q: 1.6 }); } else { hiss(t, 0.09, 2500, 0.3 * v, { attack: 0.02, bend: 0.6, q: 1.1 }); tone(420, t, 0.04, 0.05 * v, "triangle", sfx(), 0.004, 0.7); } },
+    "desk-rub"(t, v, x = 0) {
+      if (x === 1) { for (let i = 0; i < 5; i++) hiss(t + i * 0.022, 0.024, 2300 + i * 120, 0.24 * v, { q: 1.8 }); ring(t, [1720], 0.09, 0.02 * v); }
+      else if (x === 2) { hiss(t, 0.17, 1250, 0.36 * v, { attack: 0.03, bend: 1.5, q: 0.9 }); hiss(t + 0.02, 0.12, 3300, 0.1 * v, { attack: 0.03 }); }
+      else if (x === 3) hiss(t, 0.17, 1700, 0.24 * v, { attack: 0.05, bend: 1.2, q: 0.6 });
+      else if (x === 4) { thud(t, 88, 0.3 * v, 0.14); hiss(t, 0.16, 380, 0.24 * v, { type: "lowpass" }); }
+      else { hiss(t, 0.19, 3100, 0.32 * v, { attack: 0.03, bend: 1.35, q: 1.7 }); ring(t + 0.02, [2480, 3910], 0.16, 0.026 * v, true); }
+    },
+    "desk-wind"(t, v, x = 0) { for (let i = 0; i < 4; i++) hiss(t + i * 0.03, 0.04, 800 + i * 140 + x * 500, 0.22 * v, { q: 1.4 }); tone(150 + x * 70, t + 0.12, 0.05, 0.12 * v, "triangle", sfx(), 0.003, 0.8); },
+    "desk-screw"(t, v, x = 0) { for (let i = 0; i < 3; i++) tick(t + i * 0.03, 1200 + x * 700 + i * 90, 0.04 * v); tone(320 + x * 180, t, 0.09, 0.05 * v, "sawtooth", sfx(), 0.02, 1.1); },
+    "desk-stir"(t, v) { hiss(t, 0.24, 640, 0.3 * v, { attack: 0.08, bend: 1.5, q: 1 }); tone(rnd(300, 380), t + 0.05, 0.05, 0.05 * v, "triangle", sfx(), 0.004, 0.8); tone(rnd(200, 260), t + 0.1, 0.07, 0.05 * v, "sine", sfx(), 0.01, 1.3); },
+    "desk-pull"(t, v, x = 0) { hiss(t, 0.09, 1100 + x * 900, 0.22 * v, { attack: 0.03, bend: 1.5, q: 1.5 }); tone(170 + x * 120, t, 0.07, 0.06 * v, "sawtooth", sfx(), 0.02, 1.15); },
+    "desk-hit"(t, v, x = 0) { if (x === 0) { ring(t, [1240, 2070, 3180], 0.16, 0.09 * v, true); hiss(t, 0.02, 3000, 0.6 * v, { wet: 0.2 }); } else { tone(x === 1 ? 260 : 190, t, 0.09, 0.42 * v, "triangle", sfx(), 0.001, 0.66); hiss(t, 0.035, x === 1 ? 1300 : 2100, 0.5 * v, { wet: 0.12 }); } thud(t, 118, 0.8 * v, 0.13); },
+    "desk-press"(t, v, x = 0) { hiss(t, 0.12, 500 + x * 500, 0.22 * v, { attack: 0.05, q: 0.8 }); tone(120 + x * 60, t, 0.11, 0.1 * v, "sine", sfx(), 0.03, 1.1); },
+    "desk-good"(t, v) { tone(784, t, 0.16, 0.08 * v, "triangle", sfx(), 0.004).connect(echo()); tone(1175, t + 0.06, 0.3, 0.075 * v, "triangle", sfx(), 0.004).connect(echo()); },
     // A page of paper.
     "desk-page"(t, v) { for (let i = 0; i < 4; i++) hiss(t + i * 0.045 + rnd(0, 0.02), 0.08, rnd(2600, 5200), 0.16 * v, { attack: 0.02, q: 0.7 }); hiss(t, 0.22, 1300, 0.09 * v, { attack: 0.08, bend: 1.8 }); },
     // It rises from the table, and it is done.

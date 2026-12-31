@@ -1,18 +1,21 @@
-// The table seen from above, as he puts his weapon together: he pulls the parts into place with one finger, each of them does what
-// it does, the last touch is his, and then it rises and turns in the light. Which part comes when, what he may keep and who has
-// learned something from it is in table.js, how the parts look in gunparts.js, what lies around them in desk.js.
+// The table seen from above, as he makes something with his own hands: he pulls the parts into place with one finger, each of them
+// does what it does, in between he sews, winds or strikes, the last touch is his, and then it rises and turns in the light. Weapons
+// are told here, everything else in kits.js. Which part comes when, what he may keep and who has learned something from it is in
+// table.js, how the parts look in gunparts.js, what lies around them in desk.js, what his hand does in gestures.js.
 // The world stands still meanwhile. The page is drawn by the renderer of the game, with a scene of its own that is gone again as
 // soon as he gets up.
 import * as T from "three";
 import { FOLK, ITEMS } from "./data.js";
 import { M } from "./models.js";
 import { glyph } from "./icons.js";
-import { note } from "./inventory.js";
+import { hasOne, note } from "./inventory.js";
 import { lives } from "./people.js";
-import { attempt, produce, taught } from "./stock.js";
+import { attempt, bring, produce, taught } from "./stock.js";
 import { shotsOf } from "./guns.js";
 import { knows, seek } from "./prints.js";
-import { PARTS, did, doneOf, has, keep, known, learned, nameOf, next, shotsFor, stateOf, twice, word } from "./table.js";
+import { PARTS, deft, did, doneOf, has, keep, known, learned, leftOf, nameOf, next, prizeOf, shotsFor, stateOf, twice, word } from "./table.js";
+import { KITS } from "./kits.js";
+import { FINGER, createGestures } from "./gestures.js";
 import { BEND, cord, partOf, partsOf, pieces, wire } from "./gunparts.js";
 import { band, covers, mask, rings } from "./chalk.js";
 import { desk, glows } from "./desk.js";
@@ -68,6 +71,10 @@ const LINE = {
     }`,
 };
 const GOLD = 0xffc65a;
+// "The axe is ready": in Russian this depends on the word itself.
+const ODD = { cloth: "готова", ragout: "готово" };
+export const isReady = (k) => { const w = ITEMS[k].name.split(" ")[0]; return ODD[k] || (/[ая]$/.test(w) ? "готова" : /[оеё]$/.test(w) ? "готово" : /[ыи]$/.test(w) ? "готовы" : "готов"); };
+const layout = (k) => SET[k] || { scale: KITS[k].scale, at: KITS[k].at, parts: Object.fromEntries(KITS[k].parts.map((p) => [p.id, p.at])) };
 
 // g: what the game lends: { R, scene, s, play, say, gainXp, save, changed, nowhere, resize, mild, panel, rest, resume, tell, waits }.
 export function createTable(g) {
@@ -75,41 +82,43 @@ export function createTable(g) {
   let on = null;
 
   // Is there room for it, and everything it takes? Tried out and taken back again, so that he does not work for nothing.
-  function room(k) {
+  function room(k, n = 1) {
     let got = null;
     const took = s.took && { ...s.took };
-    attempt(s, () => { got = produce(s, k, 1, 1); return false; });
+    attempt(s, () => { got = produce(s, k, n, 1); return false; });
     if (took) s.took = took;
     return got;
   }
-  function open(k) {
+  // times: so many of a small thing. The first one is made by his hands, the others lie there at the end.
+  function open(k, times = 1) {
     if (on || !has(k)) return false;
     if (!knows(s, k)) { g.play("full"); g.say(seek(k)); return false; }
+    if (KITS[k] && hasOne(s, k)) { g.play("full"); g.say(ITEMS[k].name + ": уже есть"); return false; }
     const got = room(k);
     if (!got || got === "full") { g.play("full"); if (got) g.say(g.nowhere()); return false; }
     if (!g.panel().mode) g.rest();
-    on = sit(k);
+    on = sit(k, KITS[k] && (ITEMS[k].max || 1) > 1 ? max(1, Math.floor(times)) : 1);
     return true;
   }
 
   // ---------- he sits down ----------
-  function sit(k) {
-    const { R } = g, set = SET[k], S = set.scale, start = performance.now(), scene = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 2, 0.02, 40), junk = [], keepJunk = (v) => (junk.push(v), v), moves = [];
-    const light = glows(), outside = k === "zipgun", first = !known(s, k), lie0 = k === "crossbow" ? LIE.belly : LIE.side;
+  function sit(k, times) {
+    const { R } = g, kit = KITS[k] || null, set = layout(k), S = set.scale, start = performance.now(), scene = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 2, 0.02, 40), junk = [], keepJunk = (v) => (junk.push(v), v), moves = [];
+    const light = glows(), where = !kit ? (k === "zipgun" ? "ground" : "bench") : kit.where === "hand" ? (s.zone ? "ground" : "home") : kit.where, outside = where === "ground", day = where === "kitchen", first = !known(s, k), sure = deft(s, k), lie0 = k === "crossbow" ? LIE.belly : LIE.side;
     for (const o of Object.values(light)) keepJunk(o);
-    let { n, bad } = stateOf(s, k), slips = 0, phase = "build", held = null, grip = null, clock = 0, size = "", W = 0, H = 0, f = 1, cx = 0, cy = 0, wide = WIDE, table = null, reading = 0, read = false, shown = null, given = null, quake = 0, over = false;
+    let { n, bad, open: undone } = stateOf(s, k), work = null, still2 = 0, seenFor = 0, slips = 0, phase = "build", held = null, grip = null, clock = 0, size = "", W = 0, H = 0, f = 1, cx = 0, cy = 0, wide = WIDE, table = null, reading = 0, read = false, shown = null, given = null, quake = 0, over = false;
 
     // ---------- the frame around the picture ----------
     const el = document.createElement("div");
     el.id = "table";
-    el.innerHTML = '<p class="line" role="status"></p><b class="tag" hidden></b><button class="shut" data-t="shut" aria-label="Закрыть">' + glyph("close") + '</button><div class="prize" hidden></div>';
+    el.innerHTML = '<p class="line" role="status"></p><b class="tag" hidden></b><i class="ring" hidden><b></b><i></i></i><i class="mark" hidden></i><i class="finger" hidden>' + FINGER + '</i><button class="shut" data-t="shut" aria-label="Закрыть">' + glyph("close") + '</button><div class="prize" hidden></div>';
     const $ = (q) => el.querySelector(q), bar = $(".line"), tag = $(".tag");
     let told = 0;
     const line = (text, sec = 2.6, cls = "") => { bar.textContent = text; bar.className = "line on " + cls; told = sec; };
 
     // ---------- the picture ----------
     // The same kinds of light as in the yard: with others the renderer would have to build all its programs anew.
-    const sun = new T.DirectionalLight(outside ? 0xfff2e0 : 0xffe4c0, outside ? 2.7 : 2.35), sky = new T.HemisphereLight(outside ? 0xd6e2e6 : 0xb9cbe0, outside ? 0x6a5a40 : 0x57493c, outside ? 1.25 : 1.15), lamps = [];
+    const sun = new T.DirectionalLight(outside ? 0xfff2e0 : day ? 0xfff0d2 : 0xffe4c0, outside ? 2.7 : day ? 2.9 : 2.35), sky = new T.HemisphereLight(outside ? 0xd6e2e6 : day ? 0xdfe6ea : 0xb9cbe0, outside ? 0x6a5a40 : day ? 0x7a6448 : 0x57493c, outside || day ? 1.25 : 1.15), lamps = [];
     scene.fog = new T.Fog(0, 60, 90);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -147,6 +156,7 @@ export function createTable(g) {
       q.box = box;
       q.lie = LIE[spec.lie] || lie0;
       // How far its middle is above the cloth, and how thick it is as it lies there.
+      if (kit && !loose.isEmpty()) loose.union(box);
       const b = loose.isEmpty() ? box.clone() : loose;
       q.shape = { size: b.getSize(V()), off: b.getCenter(V()).sub(q.c) };
       if (spec.floor !== undefined) b.max.z = spec.floor;
@@ -186,14 +196,15 @@ export function createTable(g) {
     // Puts a part where it belongs, for as long as fn needs it there.
     function seated(list, fn) {
       const old = list.map((q) => [q.g.parent, q.g.position.clone(), q.g.quaternion.clone()]);
-      list.forEach((q) => { q.host.add(q.g); q.g.position.copy(q.local); q.g.quaternion.identity(); for (const [name, h] of Object.entries(q.own)) h.visible = name[0] !== "_"; });
+      list.forEach((q) => { q.host.add(q.g); q.g.position.copy(q.local); q.g.quaternion.identity(); for (const [name, h] of Object.entries(q.own)) if (!kit || name[0] === "_") h.visible = name[0] !== "_"; });
       gun.updateMatrixWorld(true);
       const r = fn();
       list.forEach((q, i) => { const [p, a, b] = old[i]; if (p) p.add(q.g); else q.g.removeFromParent(); q.g.position.copy(a); q.g.quaternion.copy(b); dressed(q); });
       return r;
     }
     // Loose it is a roll of tape, in its place it is two turns of it.
-    const dressed = (q) => { for (const [name, h] of Object.entries(q.own)) h.visible = !q.spec.act || q.spec.act !== "wind" || (name[0] === "_") === !q.in; };
+    // In a recipe such a thing stays until his hand takes it away.
+    const dressed = (q) => { for (const [name, h] of Object.entries(q.own)) if (kit) { if (name[0] === "_") h.visible = q.spec.then?.falls === name ? !q.cut : !q.in; } else h.visible = !q.spec.act || q.spec.act !== "wind" || (name[0] === "_") === !q.in; };
     const strip = (list, w, y, mat) => { const b = band(list, w / S, y), geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(b.pos, 3)); geo.setAttribute("at", new T.Float32BufferAttribute(b.at, 3)); geo.setIndex(b.idx); const m = new T.Mesh(geo, mat); m.frustumCulled = false; return m; };
     const chalk = ink(outside ? 0xf6f0d6 : 0xf4f6f2, { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), dots = ink(outside ? 0xf6f0d6 : 0xf4f6f2, { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
     Object.assign(chalk.uniforms, { grain: { value: S * 0.85 }, ink: { value: 0.88 } });
@@ -283,16 +294,16 @@ export function createTable(g) {
         if (table) clear(table);
         read = false;
         reading = 0;
-        table = Object.assign(desk(k, need), { wide: need });
+        table = Object.assign(desk(k, need, where), { wide: need });
         table.root.scale.setScalar(1 / S);
         scene.add(table.root);
       }
-      const half = (max(WIDE, wide) / 2 / S) * 1.12, deep = (H / f / 2 / S) * 1.2, a = outside ? V(-0.5, 1, -0.62) : V(-0.74, 1.12, -0.42);
+      const half = (max(WIDE, wide) / 2 / S) * 1.12, deep = (H / f / 2 / S) * 1.2, a = outside ? V(-0.5, 1, -0.62) : day ? V(-0.62, 0.92, -0.5) : V(-0.74, 1.12, -0.42);
       sun.position.copy(a.normalize().multiplyScalar(2.4));
       Object.assign(sun.shadow.camera, { left: -half, right: half, top: deep * 1.1, bottom: -deep * 1.1, near: 0.4, far: 4.6 });
       sun.shadow.normalBias = 0.6 / S;
       sun.shadow.camera.updateProjectionMatrix();
-      if (!outside) { lamps[0].position.set((-wide / 2 + 96) / S, 190 / S, -30 / S); lamps[0].distance = 1500 / S; }
+      if (!outside && !day) { lamps[0].position.set((-wide / 2 + 96) / S, 190 / S, -30 / S); lamps[0].distance = 1500 / S; }
       // The weapon, and everything that is not in it yet.
       const p = ground(px(set.at[0]), py(set.at[1]), -bottom);
       home.copy(p).sub(middle.clone().applyQuaternion(lie0));
@@ -345,7 +356,7 @@ export function createTable(g) {
     }
 
     // ---------- he pulls a part ----------
-    const loud = (q, base = 1) => g.play({ wood: "desk-wood", steel: "desk-steel", slide: "desk-steel", bolt: "desk-steel", click: "desk-click", spring: "desk-spring", mag: "desk-mag", tape: "desk-tape", lid: "desk-lid", shells: "desk-click", string: "desk-string", box: "desk-mag" }[q.spec.sound] || "desk-steel", base);
+    const loud = (q, base = 1) => g.play({ wood: "desk-wood", steel: "desk-steel", slide: "desk-steel", bolt: "desk-steel", cloth: "desk-cloth", leather: "desk-leather", stone: "desk-stone", rope: "desk-rope", splash: "desk-splash", glass: "desk-glass", dough: "desk-dough", click: "desk-click", spring: "desk-spring", mag: "desk-mag", tape: "desk-tape", lid: "desk-lid", shells: "desk-click", string: "desk-string", box: "desk-mag" }[q.spec.sound] || "desk-steel", base);
     const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* Not everywhere. */ } };
     function take(q, e) {
       const p = ground(e.clientX, e.clientY, q.g.position.y);
@@ -355,6 +366,7 @@ export function createTable(g) {
       tag.hidden = false;
       g.play("desk-take");
       if (first && next(k, n) === q.id) shine(q, 30, 1.25);
+      hands.seen({ how: "drag" });
       el.classList.add("holds");
     }
     // Back to where it lay.
@@ -404,7 +416,7 @@ export function createTable(g) {
       n++;
       slips = 0;
       q.in = true;
-      keep(s, k, n, bad);
+      keep(s, k, n, bad, !!q.spec.then);
       g.save();
       if (bar.classList.contains("warn")) told = 0;
       const from = q.g.position.clone(), a = q.g.quaternion.clone(), way = q.spec.from || [0, 0], job = (q.job = {});
@@ -422,13 +434,28 @@ export function createTable(g) {
         glint(q);
         const p = target(q).p;
         fly(p.x - (w.x * 26) / S, p.y + q.tall / 2, p.z - (w.z * 26) / S, 7, 150 / S);
-        (ACTS[q.spec.act] || ACTS.rest)(q, () => { if (n >= parts.length) wait(0.22, last); else if (first) wait(0.25, () => { if (phase === "build" && !held && n < parts.length) shine(of(next(k, n)), 2.2); }); });
+        const act = typeof q.spec.act === "function" ? (q2, end) => q2.spec.act(hands.ctx(q2), end) : ACTS[q.spec.act] || ACTS.rest;
+        act(q, () => (q.spec.then ? handle(q) : onward()));
       };
       move(0.14, (u) => { if (q.job !== job) return; const to = target(q, way), w = soft(u); q.g.position.lerpVectors(from, to.p, w); q.g.position.y = from.y + (max(to.p.y, height() + q.tall * 0.35) - from.y) * w; q.g.quaternion.slerpQuaternions(a, to.a, w); }, () => {
         const up = q.g.position.clone();
         move(0.11, (u) => { if (q.job !== job) return; const to = target(q, way.map((c) => c * (1 - hard(u)))); q.g.position.copy(to.p); q.g.position.y = to.p.y + (up.y - to.p.y) * (1 - hard(u)); q.g.quaternion.copy(to.a); }, inn);
       });
     }
+
+    // What comes next: his hand, another part, or the last touch.
+    function onward() {
+      if (n >= parts.length) wait(0.22, last);
+      else if (first) wait(0.25, () => { if (phase === "build" && !held && n < parts.length) shine(of(next(k, n)), 2.2); });
+    }
+    // He works on what has just gone in, see gestures.js. Nothing else can be taken meanwhile.
+    function handle(q) {
+      phase = "hand";
+      still2 = 0;
+      work = hands.start(paced(q.spec.then), q, () => { work = null; phase = "build"; told = 0; keep(s, k, n, bad); g.save(); measure(); draw(); onward(); });
+    }
+    // Whoever has done it often needs less of it.
+    const quick = new Map(), paced = (step) => { if (!sure || !["rub", "wind", "turn"].includes(step.do)) return step; if (!quick.has(step)) quick.set(step, { ...step, ...(step.do === "rub" ? { times: max(1, (step.times || 3) * 0.6) } : step.do === "turn" ? { turns: (step.turns || 2) * 0.6 } : {}) }); return quick.get(step); };
 
     // ---------- what every part does once it is in ----------
     const jump = (u, times, soften = 3) => Math.exp(-u * soften) * sin(u * times * P);
@@ -483,7 +510,7 @@ export function createTable(g) {
     };
 
     // ---------- the last touch ----------
-    const L = LAST[k], arrow = new T.Mesh(new T.ShapeGeometry(new T.Shape([[-34, 0], [-14, -15], [-14, -6], [26, -6], [26, 6], [-14, 6], [-14, 15]].map((p) => new T.Vector2(p[0] / S, p[1] / S)))).rotateX(P / 2), keepJunk(new T.MeshBasicMaterial({ ...lit, blending: T.NormalBlending, side: T.DoubleSide })));
+    const L = kit ? {} : LAST[k], arrow = new T.Mesh(new T.ShapeGeometry(new T.Shape([[-34, 0], [-14, -15], [-14, -6], [26, -6], [26, 6], [-14, 6], [-14, 15]].map((p) => new T.Vector2(p[0] / S, p[1] / S)))).rotateX(P / 2), keepJunk(new T.MeshBasicMaterial({ ...lit, blending: T.NormalBlending, side: T.DoubleSide })));
     arrow.visible = false;
     arrow.renderOrder = 4;
     scene.add(arrow);
@@ -492,6 +519,7 @@ export function createTable(g) {
     function last() {
       phase = "last";
       shineFor = 0;
+      if (kit) { still2 = 0; work = hands.start(paced(kit.last), of(kit.last.on) || parts.at(-1), () => { work = null; done(); }); return; }
       line(L.text, 1e9);
       const q = of(L.id), src = q.own.spin || q.own.cord || q.body;
       for (const o of (src === q.body ? src.children[0] : src.children[0]).children) { const m = new T.Mesh(o.geometry, hot); m.renderOrder = 6; m.userData.lent = true; halo.add(m); }
@@ -560,9 +588,12 @@ export function createTable(g) {
       told = 0;
       el.classList.remove("holds");
       // Only now he pays for it, and only now it is his.
-      const w = shotsFor(shotsOf(s, k), bad), got = produce(s, k, 1, w);
+      const prize = prizeOf(k), w = prize === "shots" ? shotsFor(shotsOf(s, k), bad) : prize === "wear" ? shotsFor(ITEMS[k].wear, bad) : undefined, got = produce(s, k, times, w);
       if (!got || got === "full") { phase = "last"; g.say(got ? g.nowhere() : "Не хватает деталей"); return shut(); }
       given = { ...got, clean: !bad, w, before: learned(s, k) };
+      // Clean work leaves something over: a piece of the material, or one on top for every five.
+      if (!bad && prize === "left") given.left = gift(leftOf(k), 1) && leftOf(k);
+      if (!bad && prize === "more") { given.more = Math.floor(got.n / 5); if (given.more && !gift(k, given.more)) given.more = 0; }
       if (did(s, k) && lives(s, "gunsmith")) s.watched = k;
       g.gainXp(taught(k, got.n));
       // For the story it counts at once. What the story says to it he hears when he has got up, see changed().
@@ -570,11 +601,15 @@ export function createTable(g) {
       g.save();
       wait(0.3, rise);
     }
+    // One more, for which nothing is taken: if there is no room at all it is not there.
+    const gift = (i, c) => attempt(s, () => !bring(s, i, c));
     const centre = V(), upTo = V(), veil = new T.Mesh(new T.PlaneGeometry(6, 4).rotateX(-P / 2), keepJunk(new T.MeshBasicMaterial({ color: 0x0c0906, transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false })));
     let aura = null;
     function rise() {
-      const at0 = gun.position.clone().add(middle.clone().applyQuaternion(lie0)), far = cam.position.length(), long = (whole.max.y - whole.min.y) * S, broad = k === "crossbow" ? whole.max.x - whole.min.x : whole.max.z - whole.min.z, grow = max(1.03, min(1.32, 590 / long, 200 / (broad * S))), rolls = k !== "crossbow", dusk = 46 / S, high = max(far * (1 - 1 / grow) + 0.03, rolls ? dusk + 0.02 + max(...corners(whole).map((p) => hypot(p.x - middle.x, p.z - middle.z))) : 0.2);
+      const at0 = gun.position.clone().add(middle.clone().applyQuaternion(lie0)), far = cam.position.length(), long = (whole.max.y - whole.min.y) * S, broad = k === "crossbow" ? whole.max.x - whole.min.x : whole.max.z - whole.min.z, grow = max(1.03, min(1.32, 590 / long, 200 / (broad * S))), rolls = kit ? kit.show === "roll" : k !== "crossbow", dusk = 46 / S, high = max(far * (1 - 1 / grow) + 0.03, rolls ? dusk + 0.02 + max(...corners(whole).map((p) => hypot(p.x - middle.x, p.z - middle.z))) : 0.2);
       upTo.copy(ground(px(0), py(rolls ? -56 : -50), high));
+      // Whatever is broad for its length gets a little smaller on its way up, or its ends would be cut off by the edge and the words.
+      const near = far / (far - high), reach = kit?.show === "turn" ? 2 * max(...corners(whole).map((p) => hypot(p.y - middle.y, p.z - middle.z))) : max(broad, rolls ? whole.max.x - whole.min.x : 0), size1 = kit ? min(1, 222 / (reach * S * near), 610 / (long * near)) : 1;
       for (const m of lines.children) m.visible = false;
       // The table around it gets dark, but nothing of the weapon dips into that when it turns.
       veil.position.y = dusk;
@@ -588,14 +623,20 @@ export function createTable(g) {
       aura.renderOrder = 8;
       scene.add(aura);
       g.play("desk-rise");
-      shown = { t: 0, a: 0, p: at0 };
-      move(1.55, (u) => { const w = soft(min(1, u * 1.45)); shown.p = at0.clone().lerp(upTo, w); const turn = soft(span(u, 0.12, 1));
+      shown = { t: 0, a: 0, p: at0, size: 1 };
+      move(small ? 0.95 : 1.55, (u) => { const w = soft(min(1, u * 1.45)); shown.p = at0.clone().lerp(upTo, w); shown.size = 1 + (size1 - 1) * w; const turn = soft(span(u, 0.12, 1));
         // Once around. The bow is too wide for that: it is shown from one side and from the other.
-        shown.a = rolls ? 2 * P * turn : 0.5 * sin(turn * 2 * P); veil.material.opacity = 0.62 * span(w, 0.3, 1); aura.material.opacity = 0.5 * w; }, () => { shown.a = 0; g.play("desk-done"); buzz(20); fly(upTo.x, upTo.y, upTo.z, 22, 420 / S, 0xffe0a0, 13); card(); });
+        shown.a = rolls ? 2 * P * turn : (kit?.show === "turn" ? 0.16 : 0.5) * sin(turn * 2 * P); shown.turn = kit?.show === "turn" ? 2 * P * turn : 0; veil.material.opacity = 0.62 * span(w, 0.3, 1); aura.material.opacity = 0.5 * w; }, () => { shown.a = 0; g.play("desk-done"); buzz(20); fly(upTo.x, upTo.y, upTo.z, 22, 420 / S, 0xffe0a0, 13); if (small) { phase = "won"; tally(); wait(0.62, () => press("have")); } else card(); });
     }
+    // A small thing that he makes all the time needs no page of its own: how many there are is enough.
+    const small = kit && (ITEMS[k].max || 1) > 1 && !ITEMS[k].food;
+    function tally() { const w = $(".prize"), sum = given.n + (given.more || 0); w.innerHTML = "<h1>" + ITEMS[k].name + (sum > 1 ? ": " + sum : " " + isReady(k)) + "</h1>" + (given.more ? '<p class="clean">Без ошибок: ещё ' + given.more + " сверху</p>" : ""); w.hidden = false; void w.offsetWidth; w.classList.add("on"); }
     function card() {
       const it = ITEMS[k], t = twice(s, k), master = lives(s, "gunsmith") ? FOLK.gunsmith.name : "Оружейник", w = $(".prize"), more = room(k), now = learned(s, k);
-      w.innerHTML = "<h1>" + it.name + (it.she ? " готова" : " готов") + "</h1><p" + (given.clean ? ' class="clean">Без ошибок: +15% выстрелов' : ">Ошибок: " + bad + ". Без них было бы на 15% больше выстрелов") + "</p>" + (t && !given.before ? "<p>" + pips(t) + (now ? master + " теперь соберёт " + (it.she ? "её" : "его") + " сам" : master + " сможет собирать сам: " + t[0] + " из " + t[1]) + "</p>" : "") +
+      if (kit) {
+        const gain = { wear: "на 15% прочнее", left: given.left ? "осталось: " + ITEMS[given.left].name.toLowerCase() : "чистая работа", more: given.more ? "ещё " + given.more + " сверху" : "чистая работа" }[prizeOf(k)];
+        w.innerHTML = "<h1>" + it.name + (given.n > 1 ? ": " + given.n : " " + isReady(k)) + "</h1><p" + (given.clean ? ' class="clean">Без ошибок: ' + gain : ">Ошибок: " + bad) + '</p><div><button data-t="have" class="gold">Забрать</button></div>';
+      } else w.innerHTML = "<h1>" + it.name + (it.she ? " готова" : " готов") + "</h1><p" + (given.clean ? ' class="clean">Без ошибок: +15% выстрелов' : ">Ошибок: " + bad + ". Без них было бы на 15% больше выстрелов") + "</p>" + (t && !given.before ? "<p>" + pips(t) + (now ? master + " теперь соберёт " + (it.she ? "её" : "его") + " сам" : master + " сможет собирать сам: " + t[0] + " из " + t[1]) + "</p>" : "") +
         '<div><button data-t="have" class="gold">Забрать</button>' + (more && more !== "full" ? '<button data-t="again">Собрать ещё</button>' : "") + "</div>";
       w.hidden = false;
       void w.offsetWidth;
@@ -627,8 +668,9 @@ export function createTable(g) {
         const b = e.target.closest?.("[data-t]");
         if (b) return;
         e.preventDefault();
-        if (e.button > 0 || held || grip || over) return;
+        if (e.button > 0 || held || grip || over || work?.id !== undefined) return;
         if (read) return look(false);
+        if (work) { work.down(e); try { el.setPointerCapture?.(e.pointerId); } catch { /* The finger is up again already. */ } return; }
         const u = (e.clientX - cx) / f, w = (e.clientY - cy) / f;
         if (phase === "last") begin(e);
         else if (phase === "build") { const q = at(e.clientX, e.clientY); if (q) take(q, e); else if (pageAt(u, w)) look(true); else return; }
@@ -636,11 +678,12 @@ export function createTable(g) {
       },
       pointermove(e) {
         if (held?.id === e.pointerId) { held.x = e.clientX; held.y = e.clientY; }
+        else if (work?.id === e.pointerId) work.move(e);
         else if (grip?.id === e.pointerId) pulls(e);
         else if (e.pointerType === "mouse" && !held && !grip) { const now = phase === "build" && !read && (at(e.clientX, e.clientY) || pageAt((e.clientX - cx) / f, (e.clientY - cy) / f)) ? "grab" : phase === "last" && zone((e.clientX - cx) / f, (e.clientY - cy) / f, 30) ? "grab" : ""; if (now !== hover) el.style.cursor = hover = now; }
       },
-      pointerup(e) { if (held?.id === e.pointerId) { held.x = e.clientX; held.y = e.clientY; release(); } else if (grip?.id === e.pointerId) letGo(); },
-      pointercancel(e) { if (held?.id === e.pointerId) lay(drop()); else if (grip?.id === e.pointerId) letGo(); },
+      pointerup(e) { if (work?.id === e.pointerId) work.up(e); else if (held?.id === e.pointerId) { held.x = e.clientX; held.y = e.clientY; release(); } else if (grip?.id === e.pointerId) letGo(); },
+      pointercancel(e) { if (work?.id === e.pointerId) work.cancel(); else if (held?.id === e.pointerId) lay(drop()); else if (grip?.id === e.pointerId) letGo(); },
       click(e) { const b = e.target.closest?.("[data-t]"); if (b) press(b.dataset.t); },
       contextmenu(e) { e.preventDefault(); },
     };
@@ -650,13 +693,18 @@ export function createTable(g) {
     addEventListener("keydown", key, true);
     addEventListener("keyup", key, true);
     // A call, another window: whatever he holds lies where it was.
-    const away2 = () => { if (held) lay(drop()); letGo(); };
+    const away2 = () => { if (held) lay(drop()); work?.cancel(); letGo(); };
     addEventListener("blur", away2);
 
     // ---------- one picture ----------
     function step(dt) {
       clock += dt;
-      if (size !== innerWidth + "x" + innerHeight) { if (held) drop(); letGo(); fit(); }
+      if (size !== innerWidth + "x" + innerHeight) { if (held) drop(); work?.cancel(); letGo(); fit(); }
+      work?.tick(dt);
+      if (over) return;
+      hands.tick(dt);
+      // Whoever has never sat here, or waits for long, is shown by a small hand how a part gets to its place.
+      if (phase === "build" && !held && !read && n < parts.length) { still2 += dt; seenFor = still2 > (first ? 0.9 : 0) ? hands.small(wants(), still2, seenFor, dt, first ? 4 : 7) : 0; } else if (phase === "build") { still2 = 0; seenFor = hands.small(null, 0, 0, dt); }
       // The part under his finger follows it, a little late, and leans into the way it goes.
       if (held) {
         const { q } = held, mine = next(k, n) === q.id;
@@ -690,8 +738,11 @@ export function createTable(g) {
       if (shown) {
         shown.t += dt;
         const rest = phase === "won" ? 1 : 0, a = shown.a + rest * 0.16 * sin(shown.t * 1.1), q = new T.Quaternion().setFromAxisAngle(V(1, 0, 0), a).multiply(new T.Quaternion().setFromAxisAngle(V(0, 1, 0), rest * 0.05 * sin(shown.t * 0.7)));
-        gun.quaternion.copy(q).multiply(lie0);
-        gun.position.copy(shown.p).sub(middle.clone().applyQuaternion(gun.quaternion));
+        gun.quaternion.copy(q);
+        if (shown.turn) gun.quaternion.multiply(new T.Quaternion().setFromAxisAngle(V(0, 1, 0), shown.turn));
+        gun.quaternion.multiply(lie0);
+        gun.scale.setScalar(shown.size);
+        gun.position.copy(shown.p).sub(middle.clone().applyQuaternion(gun.quaternion).multiplyScalar(shown.size));
         gun.position.y += rest * 0.006 * sin(shown.t * 1.6);
       } else {
         const k0 = 420, c0 = 24, small = min(dt, 0.033);
@@ -704,7 +755,7 @@ export function createTable(g) {
       fill.opacity += (glowing * 0.17 - fill.opacity) * min(1, dt * 16);
       edge.uniforms.ink.value += (glowing * 0.85 - edge.uniforms.ink.value) * min(1, dt * 16);
       place.visible = fill.opacity > 0.003;
-      if (phase === "last") {
+      if (phase === "last" && !kit) {
         const w = 0.5 - 0.5 * cos(clock * 4.4), side = L.how === "close" || L.how === "spin";
         hot.opacity = grip ? 0.05 : 0.03 + 0.15 * w;
         arrow.material.opacity = grip ? max(0, arrow.material.opacity - dt * 5) : 0.5 + 0.45 * w;
@@ -717,7 +768,7 @@ export function createTable(g) {
       if (told < 1e8 && told > -1) { told -= dt; if (told <= 0) { bar.classList.remove("on"); told = -2; } }
       // The lamp lives a little.
       const flick = 1 + 0.025 * sin(clock * 7.3) + 0.018 * sin(clock * 12.9 + 1);
-      lamps[0].intensity = outside ? 0 : warm * flick;
+      lamps[0].intensity = outside || day ? 0 : warm * flick;
       if (beam) beam.material.opacity = 0.2 * flick;
       steam.forEach((o, i) => { const u = (clock * 0.21 + i / steam.length) % 1; o.position.set((table.mug[0] + 5 * sin(u * 5 + i * 2)) / S, (44 + u * 70) / S, (table.mug[1] - u * 22) / S); o.scale.setScalar((17 + u * 34) / S); o.material.opacity = 0.2 * sin(u * P); o.material.rotation = i + u; });
       quake = max(0, quake - dt * 5.5);
@@ -740,6 +791,9 @@ export function createTable(g) {
       if (over) return;
       over = true;
       if (held) drop();
+      work?.close();
+      work = null;
+      hands.dispose();
       for (const [name, fn] of Object.entries(touch)) el.removeEventListener(name, fn);
       removeEventListener("keydown", key, true);
       removeEventListener("keyup", key, true);
@@ -761,7 +815,9 @@ export function createTable(g) {
       g.resize();
       g.changed();
       const panel = g.panel();
-      if (given) {
+      // From the window he came from he goes on: there he sees how many there are now.
+      if (given && KITS[k] && panel.mode) { panel.open(panel.mode, { recipe: k, times: 1 }); if (given.hand) g.say(ITEMS[k].name + ": уже на поясе"); }
+      else if (given) {
         panel.close(true);
         if (!panel.mode) g.resume();
         g.say(ITEMS[k].name + (given.hand ? ": уже в руках" : s.zone ? ": в рюкзаке" : ": на складе"));
@@ -769,6 +825,11 @@ export function createTable(g) {
     }
 
     // ---------- everything is laid out ----------
+    const hands = createGestures({ S, scene, gun, whole, light, ink, keep: keepJunk, move, wait, play: (...a) => g.play(...a), buzz, fly, push, line, el, lie: lie0, height, of, scale: () => f, pixel: (p) => { const [u, w] = point(p); return [px(u), py(w)]; }, paper: (x, y, high) => { const p = gun.worldToLocal(ground(x, y, high)); return [p.y, p.z]; } });
+    // What a good finger does now, for the small hand and for a robot.
+    const undone2 = () => phase !== "build";
+    const wants = () => { const q = of(next(k, n)); if (!q || q.job) return null; const a = out0(q), [c, d] = point(target(q).p); return { how: "drag", from: a, to: [px(c), py(d) + 15 * f], free: true }; };
+    const out0 = (q) => { const o = outline(shapeOf(q)), m = ground(px(o.mid[0]), py(o.mid[1]), q.low); let best = m, bd = 1e9; if (!covers(q.cover, m.x, m.z)) for (let i = 0; i < q.rim.length; i += 2) { const d = hypot(q.rim[i] - m.x, q.rim[i + 1] - m.z); if (d < bd) { bd = d; best = V(q.rim[i], q.low, q.rim[i + 1]); } } const [u, w] = point(best); return [px(u), py(w)]; };
     let beam = null, warm = 0;
     const steam = [];
     for (const q of parts) { q.in = q.i < n; if (!q.in) scene.add(q.g); }
@@ -778,9 +839,11 @@ export function createTable(g) {
     for (const q of parts) { if (q.in) { q.host.add(q.g); q.g.position.copy(q.local); q.g.quaternion.identity(); } dressed(q); }
     strung();
     gun.updateMatrixWorld(true);
+    // What he has done before is done, what comes later has not begun.
+    if (kit) { for (const q of parts) if (q.spec.then) hands.set(q.spec.then, q, q.in && !(undone && q.i === n - 1) ? 1 : 0); hands.set(kit.last, of(kit.last.on) || parts.at(-1), 0); draw(); }
     measure();
-    warm = outside ? 0 : 0.42;
-    if (!outside) {
+    warm = outside || day ? 0 : 0.42;
+    if (!outside && !day) {
       beam = new T.Sprite(keepJunk(new T.SpriteMaterial({ map: light.glow, blending: T.AdditiveBlending, depthWrite: false, depthTest: false, fog: false, opacity: 0.34 })));
       beam.scale.set(440 / S, 380 / S, 1);
       beam.position.set((table.lamp[0] + 26) / S, 40 / S, table.lamp[1] / S);
@@ -795,7 +858,8 @@ export function createTable(g) {
     gun.updateMatrixWorld(true);
     step(0);
     paint();
-    if (n >= parts.length) wait(0.3, last);
+    if (undone) wait(0.3, () => handle(parts[n - 1]));
+    else if (n >= parts.length) wait(0.3, last);
     else {
       if (!known(s, k) && !n) line("Соберите по порядку", 2.2);
       if (first) wait(0.55, () => { if (phase === "build" && !held) shine(of(next(k, n)), 2.6); });
@@ -803,7 +867,7 @@ export function createTable(g) {
     g.play("desk-take");
     return {
       k, parts, scene, cam, gun, hinge, SET: set, took: performance.now() - start, frame(dt) { step(min(dt, 0.1)); if (!over) paint(); }, step, paint, shut, at, outline, zone, point, look, el,
-      get n() { return n; }, get bad() { return bad; }, get phase() { return phase; }, get f() { return f; }, get mid() { return [cx, cy]; }, get table() { return table; }, get read() { return read; }, get told() { return told > 0 ? bar.textContent : ""; }, get held() { return held?.q.id || null; }, get given() { return given; },
+      get n() { return n; }, get bad() { return bad; }, get phase() { return phase; }, get f() { return f; }, get mid() { return [cx, cy]; }, get table() { return table; }, get read() { return read; }, get told() { return told > 0 ? bar.textContent : ""; }, get held() { return held?.q.id || null; }, get given() { return given; }, where, get work() { return work; }, get want() { return over ? null : work ? work.want : phase === "build" && n < parts.length && !undone2() ? wants() : null; },
       // Where a part lies, and where it belongs, as points of the screen: for a robot that plays it.
       from: (id) => { const q = shapeOf(of(id)), o = outline(q), m = ground(px(o.mid[0]), py(o.mid[1]), q.low); let best = m, bd = 1e9; if (!covers(q.cover, m.x, m.z)) for (let i = 0; i < q.rim.length; i += 2) { const d = hypot(q.rim[i] - m.x, q.rim[i + 1] - m.z); if (d < bd) { bd = d; best = V(q.rim[i], q.low, q.rim[i + 1]); } } const [u, w] = point(best); return [px(u), py(w)]; }, to: (id) => { const [u, w] = point(target(of(id)).p); return [px(u), py(w)]; },
     };
@@ -822,6 +886,8 @@ export function createTable(g) {
   let asked = 0;
   return {
     has, open,
+    // What the button says when something of it lies there already.
+    begun: (k) => { const o = has(k) && stateOf(s, k); return o && o.n ? "Продолжить, " + o.n + " из " + PARTS[k].length : ""; },
     get on() { return !!on; },
     get now() { return on; },
     frame(dt) { on?.frame(dt); },
