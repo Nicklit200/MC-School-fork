@@ -10,7 +10,7 @@ import { form, lives } from "./people.js";
 import { arrange, barnOf, isLoot, stow } from "./stock.js";
 import { GLAD, idle, moodOf, souls } from "./village.js";
 import { shotsOf, isGun } from "./guns.js";
-import { isFire, all as mines, sane as sound, shelve, batch } from "./labor.js";
+import { burns, all as mines, sane as sound, shelve, batch } from "./labor.js";
 import { TIMES, learned } from "./table.js";
 import { knows, seek } from "./prints.js";
 
@@ -134,7 +134,8 @@ export const jobsOf = (s, x) => dutyOf(s, x).jobs;
 // Where the blueprint of a weapon has to be looked for, as long as he has not got it. Nothing for everything else.
 export const unknown = (s, k) => (knows(s, k) ? "" : seek(k));
 // What is taught by hand first: how often he has put this weapon together himself, and how often it takes.
-export const lesson = (s, k) => (isGun(k) && knows(s, k) && TIMES[k] && !learned(s, k) ? [s.hands?.[k] || 0, TIMES[k]] : null);
+// Titanium he melts himself once before anybody does it for him.
+export const lesson = (s, k) => (k === "titanbar" ? (s.count["craft:titanbar"] > 0 ? null : [0, 1]) : isGun(k) && knows(s, k) && TIMES[k] && !learned(s, k) ? [s.hands?.[k] || 0, TIMES[k]] : null);
 // Why it cannot be ordered now, or nothing.
 export function refuses(s, k, n = 1) {
   const t = standOf(s, k), r = RECIPES[k], home = lives(s, masterOf(t));
@@ -144,7 +145,7 @@ export function refuses(s, k, n = 1) {
   if (!home) return "Нужен " + FOLK[masterOf(t)].job;
   if (!able(s, k)) return r.lvl > 1 ? "Сначала улучшите: " + BUILDS[t].name.toLowerCase() : "Этого здесь пока не делают";
   const own = lesson(s, k);
-  if (own) return "Сначала соберите сами: " + own[0] + " из " + own[1];
+  if (own) return "Сначала " + (isGun(k) ? "соберите" : "выплавьте") + " сами: " + own[0] + " из " + own[1];
   return !grows(s, k, n) && jobsOf(s, t).length >= ROW ? "Уже три заказа, больше не взять" : "";
 }
 // The same thing twice in a row is one bigger order, as long as it does not get too big.
@@ -281,7 +282,7 @@ export function alarm(s) {
 export function due(s) {
   const out = {}, add = (k, n, more) => { const q = (out[k] ??= { n: 0, sec: 0, ...more }); q.n += n; q.sec = Math.max(q.sec, more.sec); };
   for (const w of Object.keys(s.orders || {})) if (lives(s, w)) for (const job of jobsOf(s, w)) if (job.now || !Object.keys(piece(s, standOf(s, job.k), job).lack).length) add(job.k, (job.n - job.done) * batch(job.k), { who: w, t: standOf(s, job.k), sec: rest(s, job) });
-  for (const [t, q] of mines(s)) if (isFire(t)) add(q.k, (q.n - q.done) * batch(q.k), { who: "", t, sec: 0 });
+  for (const [t, q] of mines(s)) if (burns(t, q)) add(q.k, (q.n - q.done) * batch(q.k), { who: "", t, sec: 0 });
   return out;
 }
 

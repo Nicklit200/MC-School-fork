@@ -1,0 +1,44 @@
+// He smelts and saws himself, through his own eyes: the one door to both games. open(t): the station in the yard. What he makes is his
+// at once, piece by piece, see piece() in labor.js, and what the rest of the game has to hear of it is told when he has gone.
+// The eyes, the hands and the thumb: handiwork.js, the furnace: foundry.js and melt.js, the saw: sawing.js and rip.js.
+import { createHandiwork } from "./handiwork.js";
+import * as labor from "./labor.js";
+import { foundry } from "./foundry.js";
+import { sawing } from "./sawing.js";
+
+// Where he stands: the wing, the one thing in it that the deed takes apart, and the deed.
+const FURNACE = { id: "smeltery", only: "furnace", deed: foundry }, SAW = { id: "carpentry", only: "sawtable", deed: sawing };
+const SHOP = { furnace: FURNACE, smeltery: FURNACE, saw: SAW, sawmill: SAW };
+// So long the coals stay hot. So often he has done it until nothing is written there any more, and until he does it in his sleep.
+const HOT = 90, READS = 2, DEFT = 4;
+
+// g: what handiwork.js wants, and fail(text), say(text), nowhere(), made(k, n): counts as his work, after({ t, k, n, spent, goes }).
+export function createCrafts(g) {
+  const { s } = g, warm = {}, eyes = createHandiwork({ ...g, flow(dt) { s.time += dt; spent += dt; } });
+  let spent = 0;
+  function open(t) {
+    const q = labor.mineOf(s, t), shop = SHOP[t];
+    if (eyes.on || !shop || !q || !labor.played(t, q.k)) return false;
+    const { k } = q, key = "go:" + shop.id;
+    if (!labor.reach(s, t)) { labor.piece(s, t); g.fail("Материал кончился"); return false; }
+    if (!labor.fits(s, k)) { g.play("full"); g.say(g.nowhere()); return false; }
+    let n = 0, end = "";
+    spent = 0;
+    const credit = (v) => { n += v.n; g.made(v.k, v.n); s.count["by:" + v.k] = (s.count["by:" + v.k] || 0) + v.n; }, goes = s.count[key] || 0;
+    const job = {
+      t, k, first: !(s.count["by:" + k] > 0), talk: goes < READS || !(s.count["by:" + k] > 0), deft: goes >= DEFT, hot: s.time - (warm[t] ?? -HOT) < HOT,
+      // So many he can still make, and the same in words: "3 из 25".
+      get left() { return labor.reach(s, t); },
+      words: () => { const m = labor.mineOf(s, t); return m ? labor.count(m) : ""; },
+      piece() { const r = labor.piece(s, t); r.got.forEach(credit); end = r.end; return r.got.length > 0; },
+      gift() { credit(labor.gift(s, k)); },
+      // One go is over.
+      went() { s.count[key] = (s.count[key] || 0) + 1; warm[t] = s.time; },
+    };
+    return eyes.open(shop.id, Math.min(2, Math.max(1, s.estate?.[shop.id] || 1)), {
+      script: { shift: true, room: { only: [shop.only] }, sun: [96, 12, 96, 12], from: 0.55, deeds: { job: (k2) => shop.deed(k2, job) }, rounds: [{ do: [["job"]] }] },
+      done: () => g.after({ t, k, n, spent, end, goes: s.count[key] || 0 }),
+    });
+  }
+  return { open, get on() { return eyes.on; }, get now() { return eyes.now; }, frame: (dt) => eyes.frame(dt), close: () => eyes.close() };
+}

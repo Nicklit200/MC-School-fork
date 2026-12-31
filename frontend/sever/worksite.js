@@ -65,7 +65,7 @@ export function raise(g, id, level, o = {}) {
   const { s } = g, e = { ...s.estate, [id]: level }, st = { ...e, folk: { ...s.folk }, town: !!s.town }, stage = stageOf(e), area = areaOf(id, level), items = [], lamps = [], holes = [], gaps = [], rest = [];
   // Whoever works there has his bed there, as he does in the game.
   const old = new Map(), key = (q) => q.name + ":" + Math.round(q.x * 3) + ":" + Math.round(q.z * 3) + ":" + q.l;
-  if (level > 1 && !o.fresh) apart(4000, () => sketch(0, { ...s, estate: e }, (W) => { W.put = (name, x, z, turn, q = {}) => old.set(key({ name, x, z, l: W.l }), q); W.fire = W.lamp = () => {}; const batch = W.batch; wings(W, { ...st, [id]: level - 1 }, [id]); batch.squares.clear(); }));
+  if (level > 1 && !o.fresh && !o.only) apart(4000, () => sketch(0, { ...s, estate: e }, (W) => { W.put = (name, x, z, turn, q = {}) => old.set(key({ name, x, z, l: W.l }), q); W.fire = W.lamp = () => {}; const batch = W.batch; wings(W, { ...st, [id]: level - 1 }, [id]); batch.squares.clear(); }));
   let kinds = null;
   const paint = new Proxy({}, { get: () => () => paint });
   const { root, W } = apart(4000, () => sketch(0, { ...s, estate: e }, (W) => {
@@ -75,7 +75,7 @@ export function raise(g, id, level, o = {}) {
       if (!mine(x, z)) { if (!W.l && !inWing(x, z)) put(name, x, z, turn, q); return; }
       // What stood there before stays where it is.
       // renew: except for this one, he brings it anew.
-      if ((old.has(key({ name, x, z, l: W.l })) && !o.renew?.includes(name)) || o.keep?.includes(name)) { put(name, x, z, turn, q); return; }
+      if ((old.has(key({ name, x, z, l: W.l })) && !o.renew?.includes(name)) || o.keep?.includes(name) || (o.only && !o.only.includes(name))) { put(name, x, z, turn, q); return; }
       items.push(thing(W, name, x, z, turn, q));
     };
     W.house = (h) => {
@@ -96,10 +96,10 @@ export function raise(g, id, level, o = {}) {
     W.lamp = (x, y, z, hex, power = 18, far = 9, flicker = 0) => { if (mine(x, z, 0.4)) lamps.push({ x, y: y + W.batch.base, z, hex, power, far, flicker }); void lamp; };
     // Flames have a drawing of their own, and burn when he has lit them.
     W.fire = (b, x, y, z) => { rest.push({ b, x, y, z, at: [b.X, b.Y, b.Z] }); };
-    wings(W, id === "mast" ? { ...st, mast: level - 1 } : st);
+    wings(W, id === "mast" ? { ...st, mast: level - 1 } : st, o.only && [id]);
     const under = level > 1 || ["house", "kitchen"].includes(id) ? ROOF[id]?.(e, level) : null;
     if (under && !o.bare) timber(W.batch, id === "store" ? area : WINGS[id], under);
-    grounds(W, paint, st, stage);
+    if (!o.only) grounds(W, paint, st, stage);
   }));
   // On the ridge there is only a box with a post at first, and the ropes of the mast come when it stands.
   if (id === "mast") {
@@ -133,7 +133,7 @@ export function raise(g, id, level, o = {}) {
   }
   // The forest throws no shadows, or the low sun would never come in.
   const wood = new Batch(), far = new T.Group(), mx = (area[0] + area[2]) / 2, mz = (area[1] + area[3]) / 2;
-  apart(4100, () => trees(wood, o.fell));
+  if (!o.only) apart(4100, () => trees(wood, o.fell));
   wood.build(far);
   for (const m of far.children) m.castShadow = false;
   root.add(far);
@@ -450,24 +450,24 @@ const rand2 = Math.random;
 const FIRE = {
   transparent: true, depthWrite: false, fog: false, toneMapped: false, side: T.DoubleSide,
   vertexShader: "varying vec2 q; void main() { q = uv; vec4 m = modelMatrix[3]; vec3 look = cameraPosition - m.xyz; look.y = 0.; look = normalize(look); vec3 side = vec3(look.z, 0., -look.x); vec3 s = vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), 1.); gl_Position = projectionMatrix * viewMatrix * vec4(m.xyz + side * position.x * s.x + vec3(0., position.y * s.y, 0.), 1.); }",
-  fragmentShader: `uniform float t, u, seed; varying vec2 q;
+  fragmentShader: `uniform float t, u, seed, hue; varying vec2 q;
     float h(vec2 p) { return fract(sin(dot(p, vec2(12.9, 78.2))) * 43758.5); }
     float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + vec2(1., 1.)), f.x), f.y); }
     void main() {
       vec2 p = vec2(q.x * 2. - 1., q.y / max(.05, u)); if (p.y > 1.) discard;
       float w = n(vec2(p.x * 2.1 + seed, p.y * 1.7 - t * 2.3)) * .62 + n(vec2(p.x * 4.7 - seed, p.y * 3.6 - t * 4.1)) * .38, x = p.x + (w - .5) * .62 * p.y;
       float body = 1. - smoothstep(.25, 1., abs(x) / (.98 - p.y * .74)), f = body * smoothstep(1.02, .12, p.y + (w - .5) * .95) * smoothstep(0., .07, p.y);
-      vec3 c = mix(vec3(.72, .1, .01), vec3(1., .36, .04), smoothstep(.06, .4, f)); c = mix(c, vec3(1., .74, .24), smoothstep(.4, .78, f)); c = mix(c, vec3(1., .95, .7), smoothstep(.78, 1., f));
+      vec3 c = mix(vec3(.72, .1, .01), vec3(1., .36, .04), smoothstep(.06, .4, f)); c = mix(c, vec3(1., .74, .24), smoothstep(.4, .78, f)); c = mix(c, vec3(1., .95, .7), smoothstep(.78, 1., f)); c = mix(c, vec3(.3, 1.05, .5) * dot(c, vec3(.5, .4, .1)) * 1.25, hue);
       float a = smoothstep(.03, .3, f); if (a < .01) discard;
       gl_FragColor = vec4(c, a);
       #include <colorspace_fragment>
     }`,
 };
 export function flames(w = 0.5, h = 0.6) {
-  const m = new T.Mesh(new T.PlaneGeometry(w, h).translate(0, h / 2, 0), new T.ShaderMaterial({ ...FIRE, uniforms: { t: { value: 0 }, u: { value: 0 }, seed: { value: Math.random() * 40 } } }));
+  const m = new T.Mesh(new T.PlaneGeometry(w, h).translate(0, h / 2, 0), new T.ShaderMaterial({ ...FIRE, uniforms: { t: { value: 0 }, u: { value: 0 }, seed: { value: Math.random() * 40 }, hue: { value: 0 } } }));
   m.renderOrder = 6;
   m.userData.own = true;
   m.visible = false;
-  return { g: m, set(u, t) { m.visible = u > 0.02; m.material.uniforms.t.value = t; m.material.uniforms.u.value = min(1, u); } };
+  return { g: m, hue(v) { m.material.uniforms.hue.value = v; }, set(u, t) { m.visible = u > 0.02; m.material.uniforms.t.value = t; m.material.uniforms.u.value = min(1, u); } };
 }
 export { MAT };

@@ -325,7 +325,7 @@ export const CHORES = {
     const it = take(k, o.item, o.n, true), q = new T.Quaternion().setFromAxisAngle(UP, it.turn), W = (x, y, z) => V(x, y, z).applyQuaternion(q).add(it.home), n = V(0, 0, 1).applyQuaternion(q), u = V(1, 0, 0).applyQuaternion(q), at = W(...o.at), f = [[0, 0, 1], [-0.12, -0.08, 0.8], [0.13, -0.06, 0.86]].map(([x, z, v]) => { const q2 = flames(0.44 * (o.big || 1) * v, 0.5 * (o.big || 1) * v); q2.g.position.set(x, 0, z); return q2; }), all = new T.Group(), light = { p: V().copy(at).addScaledVector(n, 0.62).addScaledVector(UP, 0.12), hex: 0xff8434, power: o.power || 15, far: o.far2 || 7, u: 0 }, tip = flames(0.05, 0.085), glows = [it.glow, k.hearth?.glow].filter(Boolean);
     f.forEach((q2) => all.add(q2.g));
     // A furnace that he has not built brick by brick has a real hearth all the same. hearth: [its body, half the hole, from, to].
-    if (o.hearth) { const [[bw, bh, bd], gap, y0, y1] = o.hearth, body = shell(bw, bh, bd, -0.1, gap, y0, y1), pit = hearth(gap * 2 - 0.02, y0, y1, bd / 2 - 0.1); if (!it.show) steps(it, OVEN(bw, bh, bd), FLAT(bw, bh, bd)); if (!o.late) it.show(3); it.g.add(body, pit); glows.push(glimmer(pit)); }
+    if (o.hearth) { const [[bw, bh, bd], gap, y0, y1] = o.hearth, body = shell(bw, bh, bd, -0.1, gap, y0, y1), pit = hearth(gap * 2 - 0.02, y0, y1, bd / 2 - 0.1); if (!it.show) { const flat = FLAT(bw, bh, bd); steps(it, OVEN(bw, bh, bd), (...a) => flat(...a) || o.never?.(...a)); } if (!o.late) it.show(3); it.g.add(body, pit); glows.push(glimmer(pit)); }
     let burn = 0, want = 0, lit = 0, blow = 0;
     glows.forEach((v) => v.set(0));
     all.position.copy(at).addScaledVector(UP, -0.02); all.quaternion.copy(q); k.scene.add(all, tip.g);
@@ -338,7 +338,7 @@ export const CHORES = {
       if (burn > 0.2 && Math.random() < dt * (3 + blow * 40)) k.ember(V().copy(at).addScaledVector(n, 0.1), 0.8 + blow);
       if (burn > 0.3 && Math.random() < dt * 1.6) k.play("hand-crackle", 0.5);
     });
-    k.fire = { set: (v) => { want = v; }, blow: (v) => { blow = max(blow, v); }, now: (v) => { want = burn = v; } };
+    k.fire = { hue: (v) => f.forEach((q2) => q2.hue(v)), set: (v) => { want = v; }, blow: (v) => { blow = max(blow, v); }, now: (v) => { want = burn = v; } };
     return {
       weight: 1, view: () => ({ p: W(o.at[0] - 0.12 + (o.side || 0), o.eye ?? 1.2, o.at[2] + (o.far ?? 0.95)), at: W(o.at[0], o.at[1] + 0.02, o.at[2]), n }),
       *own() {

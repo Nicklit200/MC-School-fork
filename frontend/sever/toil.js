@@ -56,7 +56,7 @@ export function createToil(g) {
     if (t === "site") return { k: "site", art: glyph("craft"), cls: "his", text: titleOf(s.site), small: due(s) ? "готово" : span(left(s)), full: part(s) * 100, far: 60 };
     const q = labor.mineOf(s, t);
     if (q) {
-      const fire = labor.isFire(t), own = labor.ownOf(q.k), done = q.done * labor.batch(q.k), all = q.n * labor.batch(q.k);
+      const fire = labor.burns(t, q), own = labor.ownOf(q.k), done = q.done * labor.batch(q.k), all = q.n * labor.batch(q.k);
       return { k: q.k, cls: (fire ? "fire" : busy ? "own" : "idle") + (q.full !== undefined ? " full" : ""), text: (fire || busy ? "" : "Начато" + (all > 1 ? ": " : "")) + (all > 1 ? done + " из " + all : fire || busy ? ITEMS[q.k].name : ""), small: q.full !== undefined ? "нет места" : fire || busy ? labor.secs(labor.rest(q)) : "", full: (100 * (q.done + q.t / own)) / q.n, far: NEAR };
     }
     const who = works.masterOf(t);

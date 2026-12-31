@@ -36,7 +36,7 @@ export function createHandiwork(g) {
   const { s } = g;
   let on = null;
   function open(id, level, o = {}) {
-    const script = SCRIPTS[id]?.[level - 1];
+    const script = o.script || SCRIPTS[id]?.[level - 1];
     if (on || !script) return false;
     g.rest?.();
     undo.length = 0;
@@ -59,7 +59,7 @@ export function createHandiwork(g) {
     const site = raise(g, id, level, script.room), light = daylight(scene, site, script);
     scene.add(site.root, cam);
     // The ground of the yard is lent as it is.
-    const lawn = borrow(g.world?.());
+    const lawn = borrow(g.world?.()).filter((m) => !script.shift || !m.isInstancedMesh);
     if (lawn.length) scene.add(...lawn);
     undo.push(() => {
       for (const m of lawn) m.removeFromParent();
@@ -218,7 +218,7 @@ export function createHandiwork(g) {
     // Without a name it is gone: something of his own comes there.
     for (const [name, label, box] of script.carve || []) try { const c = carve(site, name, label || "gone", box), it = c.parent; if (!label) { c.used = true; c.g.visible = false; } else { it.used = true; k.keep.push(it); } } catch (e) { console.warn("Not carved:", id, level, label, e.message); }
     // A deed whose place is not to be found in this house is left out, and the others are done.
-    const skipped = [], chores = script.rounds.map((r, i) => r.do.flatMap((c) => { const [name, o = {}] = Array.isArray(c) ? c : [c]; try { if (!DO[name]) throw new Error("No chore " + name); return [DO[name](k, { ...o, i })]; } catch (e) { skipped.push(name + ": " + e.message); console.warn("Left out:", id, level, name, e.message); return []; } }));
+    const skipped = [], chores = script.rounds.map((r, i) => r.do.flatMap((c) => { const [name, o = {}] = Array.isArray(c) ? c : [c]; try { const f = script.deeds?.[name] || DO[name]; if (!f) throw new Error("No chore " + name); return [f(k, { ...o, i })]; } catch (e) { skipped.push(name + ": " + e.message); console.warn("Left out:", id, level, name, e.message); return []; } }));
     if (!chores.flat().length) throw new Error("Nothing to do in " + id + " " + level);
     const weights = chores.flat().map((c) => c.weight ?? 1), sum = weights.reduce((a, b) => a + b, 0);
     // What nobody carries in by hand comes in by itself, a few things every time the hours fly.
@@ -399,11 +399,12 @@ export function createHandiwork(g) {
     const setLater = (t, f) => later.push({ t, f });
     k.later = setLater;
     k.kindle = lamp;
-    const tale = story();
+    function* shift() { const c = chores.flat()[0], v = c.view(), a = behind(v); eye.p.copy(a); eye.at.copy(v.at); eye.pp.copy(a); eye.aa.copy(v.at); goal = 0; k.rest(); k.stand(v.p, v.at, 7); yield* c.own(); k.ring(null); k.mark(null); k.want = null; goal = 1; yield* wait(0.3); }
+    const tale = script.shift ? shift() : story();
 
     // ---------- fingers and keys ----------
     const touch = {
-      pointerdown(e) { if (e.target.closest?.(".shut")) return; e.preventDefault(); if (e.button > 0 || thumb.id !== null) return; thumb.id = e.pointerId; queue.push(["down", e.clientX, e.clientY]); try { el.setPointerCapture?.(e.pointerId); } catch { /* The finger is up again already. */ } },
+      pointerdown(e) { if (e.target.closest?.(".shut")) return; e.preventDefault(); if (e.button > 0 || (thumb.id !== null && !k.swap)) return; if (thumb.id !== null) queue.push(["up"]); thumb.id = e.pointerId; queue.push(["down", e.clientX, e.clientY]); try { el.setPointerCapture?.(e.pointerId); } catch { /* The finger is up again already. */ } },
       pointermove(e) { if (thumb.id === e.pointerId) queue.push(["move", e.clientX, e.clientY]); },
       pointerup(e) { if (thumb.id === e.pointerId) { thumb.id = null; queue.push(["up", e.clientX, e.clientY]); } },
       pointercancel(e) { if (thumb.id === e.pointerId) { thumb.id = null; queue.push(["up"]); } },

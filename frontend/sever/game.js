@@ -57,6 +57,7 @@ import { hasTrunk, berthOf } from "./bay.js";
 import { createWorkshop } from "./workshop.js";
 import { createTable } from "./tabletop.js";
 import { createHandiwork } from "./handiwork.js";
+import { createCrafts } from "./crafts.js";
 import * as rig from "./rig.js";
 import { createRig } from "./rigview.js";
 import { createStands } from "./rigstand.js";
@@ -1812,6 +1813,8 @@ function toilAt(o) {
   if (gap(o) > reachOf(o)) { setAuto(false); return walkTo(o, o); }
   const at = o.desk || o;
   facing = Math.atan2(at.x - s.x, at.z - s.z);
+  // Metal and boards: through his own eyes, see crafts.js.
+  if (labor.played(o.t, q.k)) { setAuto(false); return void crafts.open(o.t); }
   job = { o, t: 0, craft: true, k: q.k, word: labor.doing(o.t, q.k) };
 }
 // So long as he stands there. When it is done, or when there is no room for it, he stops.
@@ -1848,7 +1851,7 @@ function gained(t, o, { k, n, home }) {
 function toil(t, k, n) {
   if (k && !labor.start(s, t, k, n)) return play("full");
   const o = standing(t);
-  if (labor.isFire(t)) { play(t === "stove" ? "fire" : "smelt"); return changed(); }
+  if (!labor.waits(s, t)) { play(t === "stove" ? "fire" : "smelt"); return changed(); }
   panel.close();
   changed();
   if (o) toilAt(o);
@@ -2169,6 +2172,19 @@ const rigs = createRig({
   workshop(p) { const t = madeAt(p), o = standing(t); if (o) panel.open("craft", { tab: o.t, recipe: p }); else fail("Сначала постройте: " + BUILDS[t].name.toLowerCase()); },
 });
 const handiwork = createHandiwork({ R, scene, s, play, resize, rest, resume() { paused = away; hudAt = 0; last = performance.now(); }, mild: () => ratio < 1.3, world: () => world, threat: () => s.wave > 0 });
+// He smelts and saws himself, see crafts.js. The stove, an old fire and the masters go on afterwards for as long as he was busy.
+const crafts = createCrafts({
+  R, scene, s, play, resize, rest, resume() { paused = away; hudAt = 0; last = performance.now(); }, mild: () => ratio < 1.3, world: () => world, threat: () => s.wave > 0, fail, say, nowhere,
+  made(k, n) { gainXp(taught(k, n)); note(s, "craft:" + k, n); },
+  after({ t, k, n, spent }) {
+    burn(spent);
+    mastered(works.work(s));
+    const o = standing(t), at = o && (o.desk || o);
+    if (o && n) { o.hot = clock + 2.5; float({ x: at.x, z: at.z, high: (HIGH[o.t] || 1.9) + 0.75 }, "+" + n + " " + ITEMS[k].name, "good", k); }
+    quests();
+    changed();
+  },
+});
 
 const panel = createPanel({
   get table() { return table; }, rig: (k) => rigs.open(k),
@@ -2847,6 +2863,8 @@ function want(k, build, times = 1) {
   // First somebody has to know how it is built.
   if (!up && !build && !drawn(s, k)) return toPrint(k);
   if (!up && !staffed(s, r)) return want(r.at, built(s, r.at) ? "up" : true);
+  // What he has begun with his own hands he goes on with.
+  if (!up && !build && labor.waits(s, spot) && labor.mineOf(s, spot).k === k) return s.zone ? { zone: 0 } : { at: standing(spot), k, n: times };
   // What is on its way already, by order or over his fire, nobody has to fetch once more.
   const made = works.due(s), home = { ...s, zone: 0 }, cost = fold(build === true && rig.has(k) ? rig.rest(s, k) : r.cost, times), need = Object.keys(lacking(s, cost, Object.fromEntries(Object.entries(made).map(([q, v]) => [q, count(home, q) + v.n])))), from = need.map(sourceOf);
   // What this place has comes first, then what has grown again by now.
@@ -3594,6 +3612,7 @@ function loop(now) {
   if (runner) return runner.frame(Math.min(0.1, real));
   if (table.on) return table.frame(real);
   if (handiwork.on) return handiwork.frame(real);
+  if (crafts.on) return crafts.frame(real);
   if (rigs.on) return rigs.frame(real);
   if (panel.mode) {
     if (panel.mode === "map") land.frame(dt);
@@ -3660,5 +3679,5 @@ export const ready = textures.then(async () => {
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);
 // travel: as if he had sat on whatever he needs for it, and there he gets off, for tests. leave: as he is.
-if (import.meta.env.DEV) window.sever = { cam, R, rig, rigs, racks, base, growth, scaffold, handiwork, site, stands, relay, raisePart, s, scene, level, roast, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel: (i, spot) => { const k = afoot(s, i); lands = true; if (["bike", "moto", "grom"].includes(k)) s.riding = k; else if (k === "feet") s.riding = ""; return i > 7 && i !== s.zone && grounded(s, i) ? prepare(i, sharp()).then(() => arrive(i, spot)) : travel(i, spot); }, leave: travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, place, make, give: (k, n) => give(s, k, n), render: () => { R.setClearColor(scene.fog.color, 1); R.render(scene, cam); }, info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
+if (import.meta.env.DEV) window.sever = { cam, R, rig, rigs, racks, base, growth, scaffold, handiwork, crafts, site, stands, relay, raisePart, s, scene, level, roast, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel: (i, spot) => { const k = afoot(s, i); lands = true; if (["bike", "moto", "grom"].includes(k)) s.riding = k; else if (k === "feet") s.riding = ""; return i > 7 && i !== s.zone && grounded(s, i) ? prepare(i, sharp()).then(() => arrive(i, spot)) : travel(i, spot); }, leave: travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, place, make, give: (k, n) => give(s, k, n), render: () => { R.setClearColor(scene.fog.color, 1); R.render(scene, cam); }, info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
 if (import.meta.env.DEV) Object.defineProperties(Object.assign(window.sever, { knocks, table, founding, orders, cars, saddle, toward, hurtHero: (n) => damage(n, "зомби"), press: (v) => (using = v), stick: (x, z) => (joy = { x, z }), life, plots, combine: den.of("cab"), patrol, load, ally, moment, bubble, invite, say, news, hero: () => hero, unbar, kill, kinds, circuit, happening, arrive, R, hit: kill, hud }), { slowed: { get: () => slowed }, aim: { get: () => aim } });

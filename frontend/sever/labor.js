@@ -4,7 +4,7 @@
 // that tests can cover them. How it looks: toil.js, in the windows: orders.js, and what the others make for him: works.js.
 import { ITEMS, RECIPES } from "./data.js";
 import { built, hasOne, put, staffed, sumOf, take, missing } from "./inventory.js";
-import { arrange, attempt, bring, stow } from "./stock.js";
+import { arrange, attempt, bring, most, stow } from "./stock.js";
 import { isGun } from "./guns.js";
 
 // ---------- the numbers ----------
@@ -27,6 +27,10 @@ export const MANY = 99;
 // Where the fire works for him. Everywhere else it is his hands.
 const FIRE = ["furnace", "stove", "smeltery"];
 export const isFire = (t) => FIRE.includes(t);
+// Metal and boards he makes in a game of its own, see crafts.js: there no fire goes on without him. own: 1 on the record says so.
+// What burned before there was such a game burns down as it was.
+export const played = (t, k) => t === "furnace" || t === "smeltery" || ((t === "saw" || t === "sawmill") && /plank$/.test(k));
+export const burns = (t, q) => isFire(t) && !q.own;
 
 // ---------- what lies at a station ----------
 // The stove belongs to the house and is no building of his.
@@ -35,7 +39,7 @@ export const desk = (s, t) => (t === "stove" ? (s.stove ||= { t: "stove" }) : bu
 // one he is at, took: what lies there for it, full: when it found no place on the shelves.
 export const mineOf = (s, t) => desk(s, t)?.mine || null;
 // What he has begun with his hands and not finished: one tap goes on with it.
-export const waits = (s, t) => !isFire(t) && !!mineOf(s, t);
+export const waits = (s, t) => { const q = mineOf(s, t); return !!q && !burns(t, q); };
 // All that is under way, as [station, mine].
 export const all = (s) => [...s.built, ...(s.stove ? [s.stove] : [])].filter((b) => b.mine).map((b) => [b.t, b.mine]);
 // Seconds until all of it is ready.
@@ -70,8 +74,8 @@ export function refuses(s, t, k) {
 export function start(s, t, k, n = 1) {
   if (!(n >= 1) || refuses(s, t, k)) return false;
   const b = desk(s, t), old = b.mine;
-  if (old?.k === k) { old.n = Math.min(MANY, old.n + n); return true; }
-  const mine = { k, n: Math.min(MANY, Math.floor(n)), done: 0, t: 0 };
+  if (old?.k === k) { old.n = Math.min(MANY, old.n + n); if (played(t, k)) old.own = 1; return true; }
+  const mine = { k, n: Math.min(MANY, Math.floor(n)), done: 0, t: 0, ...(played(t, k) ? { own: 1 } : {}) };
   // The old one goes first: its material may be what the new one needs.
   if (old) drop(s, t);
   if (!fetch(s, mine)) return false;
@@ -101,6 +105,29 @@ export function toil(s, t, sec) {
   }
   return { got, end };
 }
+// ---------- by his own hands, in a game of its own ----------
+// So many of it he can make now: what lies there already, and what there is material for.
+export const reach = (s, t) => { const q = mineOf(s, t); return q ? Math.min(q.n - q.done, (q.took ? 1 : 0) + most(s, q.k)) : 0; };
+const lay = (s, k) => { const n = batch(k), had = sumOf(s.bag, k); if (!attempt(s, () => !bring(s, k, n))) shelve(s, k, n); return { k, n, home: sumOf(s.bag, k) === had }; };
+// One piece is ready: it is his at once, and the material for the next one lies there. Without a free place it lies on top of the
+// full shelves. end as in toil(), but never "full".
+export function piece(s, t) {
+  const b = desk(s, t), q = b?.mine;
+  if (!q) return { got: [], end: "done" };
+  if (!q.took && !fetch(s, q)) { delete b.mine; return { got: [], end: "short" }; }
+  const got = [lay(s, q.k)];
+  q.done++;
+  q.t = 0;
+  delete q.took;
+  delete q.full;
+  if (q.done >= q.n) { delete b.mine; return { got, end: "done" }; }
+  if (!fetch(s, q)) { delete b.mine; return { got, end: "short" }; }
+  return { got, end: "" };
+}
+// What was left over in the crucible, or of the log: one more, for which nothing is taken.
+export const gift = (s, k) => lay(s, k);
+// Is there room for one of it? Tried out and taken back, so that he does not work for nothing.
+export const fits = (s, k) => { let ok = false; attempt(s, () => { ok = !bring(s, k, batch(k)); return false; }); return ok; };
 // He takes it back: what lies there half done is material on the shelves again.
 export function drop(s, t) {
   const b = desk(s, t);
@@ -111,14 +138,14 @@ export function drop(s, t) {
   return true;
 }
 // The fires that burn now. What found no place looks for one again every second, not in every picture.
-export const fires = (s) => (s.zone ? [] : all(s).filter(([t, q]) => isFire(t) && !(q.full !== undefined && Math.abs(s.time - q.full) < 1)).map(([t]) => t));
+export const fires = (s) => (s.zone ? [] : all(s).filter(([t, q]) => burns(t, q) && !(q.full !== undefined && Math.abs(s.time - q.full) < 1)).map(([t]) => t));
 
 // ---------- in words ----------
 const low = (k) => { const { name } = ITEMS[k]; return name[0].toLowerCase() + name.slice(1); };
 export const count = (q) => q.done * batch(q.k) + " из " + q.n * batch(q.k);
 export const secs = (v) => Math.max(1, Math.ceil(v)) + "\u00a0с";
 // Beside the button with the hand: what waits there, or what burns.
-export const label = (s, t) => { const q = mineOf(s, t), of = q && q.n * batch(q.k) > 1; return !q ? "" : isFire(t) ? (q.full !== undefined ? "склад полон, " : "") + low(q.k) + (of ? ", готово " + count(q) : ", ещё " + secs(rest(q))) : "Продолжить: " + low(q.k) + (of ? ", " + count(q) : ""); };
+export const label = (s, t) => { const q = mineOf(s, t), of = q && q.n * batch(q.k) > 1; return !q ? "" : burns(t, q) ? (q.full !== undefined ? "склад полон, " : "") + low(q.k) + (of ? ", готово " + count(q) : ", ещё " + secs(rest(q))) : "Продолжить: " + low(q.k) + (of ? ", " + count(q) : ""); };
 // What he does with his hands, in one word.
 const DOES = { saw: "Пилю", sawmill: "Пилю", bench: "Мастерю", gunbench: "Собираю", garage: "Собираю", smithy: "Кую" }, SEWN = ["bigpack", "armypack", "pads", "berets"], MIXED = ["powder", "fuel"];
 export const doing = (t, k) => (SEWN.includes(k) ? "Шью" : MIXED.includes(k) ? "Смешиваю" : k === "chainsaw" ? "Собираю" : DOES[t] || "Делаю") + ": " + low(k);
@@ -132,7 +159,7 @@ export function sane(s) {
     if (q === undefined) continue;
     if (!q || typeof q !== "object" || !ownOf(q.k) || !fine(q.n) || !fine(q.done) || q.done < 0 || q.done >= q.n) { delete b.mine; back(s, good(q?.took)); continue; }
     const took = good(q.took);
-    b.mine = { k: q.k, n: Math.min(MANY, Math.floor(q.n)), done: Math.floor(q.done), t: Object.keys(took).length && fine(q.t) ? Math.max(0, Math.min(ownOf(q.k), q.t)) : 0, ...(Object.keys(took).length ? { took } : {}), ...(fine(q.full) ? { full: q.full } : {}) };
+    b.mine = { k: q.k, n: Math.min(MANY, Math.floor(q.n)), done: Math.floor(q.done), t: Object.keys(took).length && fine(q.t) ? Math.max(0, Math.min(ownOf(q.k), q.t)) : 0, ...(Object.keys(took).length ? { took } : {}), ...(q.own ? { own: 1 } : {}), ...(fine(q.full) ? { full: q.full } : {}) };
   }
   return s;
 }
