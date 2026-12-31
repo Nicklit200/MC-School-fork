@@ -76,7 +76,7 @@
 .view-map .plan:has(.note, .fields) .info { -webkit-line-clamp: 3; }
 .view-map .plan:has(.told, .afar, .tiles, .needs, .sit) .info, .view-map .plan:has(.fields):has(.note) .info { -webkit-line-clamp: 2; }
 /* On a low screen the pictures of what he needs say more than words about the place. */
-@media (max-height: 410px) { .view-map .far .info { display: none; } }
+@media (max-height: 410px) { .view-map .far .info, .view-map .plan:has(.told):has(.fields) .info { display: none; } }
 .view-map .far .note { overflow: visible; }
 .view-map .plan footer { position: sticky; bottom: 0; margin: auto -12px 0; padding: 7px 12px 11px; gap: 6px; background: linear-gradient(transparent, #0f1a17 7px); }
 .view-map .plan footer:empty { padding: 0 0 4px; }
