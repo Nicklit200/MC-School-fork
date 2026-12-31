@@ -273,7 +273,6 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
     bike: plan.bike, carry: (f, body) => carry(W, f, body), fill: (f) => fill(W, f), redraw: (f) => redraw(W, f), remember: (f, mine) => remember(W, f, mine),
     // Things that grow here look like the rest of the place.
     model(t, bare) {
-      if (plan.wild) return null;
       const b = new Batch();
       b.name = "thing";
       if (t === "tree") tree(b, 0, 0, { kind: "pine", k: 0.86 });
@@ -449,10 +448,8 @@ function land(W, plan, paint, mood, hits) {
   const blade = new T.PlaneGeometry(0.05, 1, 1, 2).translate(0, 0.5, 0), bp = blade.attributes.position;
   for (let i = 0; i < bp.count; i++) { bp.setX(i, bp.getX(i) * (1 - bp.getY(i) * 0.9)); bp.setZ(i, bp.getY(i) ** 2 * 0.3); }
   const grassMat = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 1 });
-  grassMat.onBeforeCompile = (sh) => {
-    sh.uniforms.wind = U.wind;
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float wind;").replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.x += position.y * position.y * .22 * sin(wind * 1.6 + instanceMatrix[3].x * .5 + instanceMatrix[3].z * .3);");
-  };
+  // Every blade leans its own way and stays like that: the air is calm.
+  grassMat.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.x += position.y * position.y * .16 * sin(instanceMatrix[3].x * .5 + instanceMatrix[3].z * .3);"); };
   const total = plan.turf, turf = new T.InstancedMesh(blade, grassMat, total), high = [], m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), col = new T.Color(), R = W.edge + 5;
   let used = 0;
   for (let i = 0, cx = 0, cz = 0; i < total * 1.6 && used < total; i++) {

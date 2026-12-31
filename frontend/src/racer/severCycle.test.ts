@@ -486,6 +486,20 @@ describe('Sever bicycle in the game', () => {
     expect([g.world.objects.includes(o), g.nearest() === o]).toEqual([true, false])
   }, 30000)
 
+  it('comes to stand in the yard before his eyes as soon as he has built it', async () => {
+    await go(0)
+    for (const [k, n] of Object.entries(BUILDS.bike.cost)) inv.put(s.chest, s.chest.length, k, (n as number) + 1)
+    s.built.push({ t: 'bench', x: 3, z: 3, rot: 0 })
+    g.panel.open('craft', { tab: 'bench', recipe: 'bike' })
+    $('[data-op=make]').click()
+    g.panel.close(true)
+    const o = g.world.objects.find((v: any) => v.t === 'bike')
+    expect(!!o).toBe(true)
+    // Sparks first, then it drops onto its wheels, and there it stays.
+    for (let i = 0; i < 80; i++) g.animate(0.05)
+    expect([o.g.visible, !!o.g.parent]).toEqual([true, true])
+  }, 30000)
+
   it('comes along to the far places only, and its box is empty as soon as he is home', async () => {
     s.built.push(bike())
     g.changed()

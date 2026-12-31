@@ -154,8 +154,9 @@ export const ITEMS = {
   pads: { name: "Штаны с наколенниками", slot: "legs", def: 12, note: "Кевлар и пластиковые щитки." },
   boots: { name: "Ботинки", slot: "feet", def: 4, note: "Не промокают." },
   berets: { name: "Берцы", slot: "feet", def: 8, note: "Высокие армейские ботинки." },
-  pack: { name: "Рюкзак", slot: "back", cells: 15, note: "Открывает ещё 15 ячеек." },
-  bigpack: { name: "Большой рюкзак", slot: "back", cells: 25, note: "Открывает ещё 25 ячеек. Для полных полок." },
+  pack: { name: "Рюкзак", slot: "back", cells: 5, note: "Ещё одна строка, 5 мест. Для начала хватит." },
+  bigpack: { name: "Большой рюкзак", slot: "back", cells: 10, note: "Ещё две строки, 10 мест. Шьют на верстаке." },
+  armypack: { name: "Армейский рюкзак", slot: "back", cells: 20, note: "Ещё четыре строки, 20 мест. Кевлар для него есть только далеко от дома." },
 };
 // What a good dish does. Only one works at a time, the next one takes its place.
 export const BUFFS = {
@@ -234,6 +235,7 @@ export const RECIPES = {
   crowbar: { cost: { ingot: 3, tape: 1 }, at: "bench" },
   cutter: { cost: { motor: 1, battery: 1, disc: 2, steel: 3, plastic: 2 }, at: "bench" },
   bigpack: { cost: { pack: 1, hide: 4, cloth: 5, rope: 4 }, at: "bench" },
+  armypack: { cost: { bigpack: 1, kevlar: 3, plastic: 3, hide: 4 }, at: "bench" },
   helmet: { cost: { steel: 3, hide: 1, cloth: 2 }, at: "bench" },
   armor: { cost: { vest: 1, kevlar: 4, steel: 4, tape: 2 }, at: "bench" },
   pads: { cost: { jeans: 1, kevlar: 2, plastic: 2 }, at: "bench" },
@@ -452,7 +454,7 @@ export const FOES = {
 
 export const ZONES = [
   { name: "Старый дом", to: "До дома", here: "Туман позади", risk: "Дом", info: "Крыша над головой, колодец и костёр", at: [50, 51], marks: ["tree", "rock", "crate"] },
-  { name: "Сосновый бор", to: "До бора", here: "Вы в Сосновом бору", risk: "Легко", info: "Сосны, берёзы, олени. Каждый раз другой лес", at: [32, 29], marks: ["birch", "tree", "deer", "wolf", "zombie", "crate", "rock"] },
+  { name: "Сосновый бор", to: "До бора", here: "Вы в Сосновом бору", risk: "Легко", info: "Сосны, берёзы, олени и чуть железа", at: [32, 29], marks: ["birch", "tree", "ore", "deer", "wolf", "zombie", "crate", "rock"] },
   { name: "Ржавый карьер", to: "До карьера", here: "Вы в карьере", risk: "Средне", info: "Железо, медь и уголь", at: [70, 26], marks: ["ore", "copper", "coal", "rock", "zombie", "wolf", "crate", "tree"] },
   { name: "Грузовое депо", to: "До депо", here: "Вы в депо", risk: "Опасно", info: "Платы для рации и Смотритель", at: [15, 12], marks: ["crate", "zombie", "friend", "tree"] },
   { name: "Тихая ферма", to: "До фермы", here: "Вы на ферме", risk: "Средне", info: "Дубы, кукуруза, яблоки, мёд, детали и погреб с припасами", at: [29, 71], marks: ["oak", "zombie", "wolf", "locked", "stairs", "tree", "rock"] },
@@ -513,7 +515,7 @@ export const CHAPTERS = [
   { title: "Шорох в бору", story: "Ночью из бора доносились шаги. Много шагов.", steps: [
     { tasks: [t("craft:spear", 1, "Сделать копьё", "craft:spear")] },
     { tasks: [t("kill:1", 6, "Убить заражённых в бору", "foe:1", { fresh: true }), t("open:crate", 2, "Обыскать ящики", "crate:1", { fresh: true })] },
-    { say: "Перебью всех в тумане, и откроется путь дальше.", tasks: [t("clear:bor", 24, "Очистить дорогу до Соснового бора", "road:bor")] },
+    { say: "Перебью всех в тумане, и откроется путь дальше.", tasks: [t("clear:bor", 16, "Очистить дорогу до Соснового бора", "road:bor")] },
   ] },
   { title: "Ржавая жила", story: "Для брони и рации нужно железо. Его много в старом карьере.", steps: [
     // The furnace, the saw and the first three bars take eleven of them.

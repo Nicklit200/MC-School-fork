@@ -47,6 +47,20 @@ beforeAll(async () => {
   V = await import('../../sever/mapview.js'); M = await import('../../sever/mapcard.js')
 }, 60000)
 
+describe('Sever plants', () => {
+  it('stand still until somebody touches them', async () => {
+    // @ts-ignore: plain JS game modules
+    const { U } = await import('../../sever/batch.js'), { readFileSync } = await import('node:fs')
+    // Nothing shakes them from the start: a vector of three has a one at its end by itself, and that shook every plant for ever.
+    expect(U.stir.value.map((v: any) => [v.x, v.y, v.z, v.w])).toEqual(Array(7).fill([0, 0, 0, 0]))
+    // And no wind goes through them. The one line that still asks for the time is the one for a plant that is being shaken.
+    const lines = readFileSync('sever/batch.js', 'utf8').split('\n').filter((l) => /transformed\.\w+ [+-]=.*wind/.test(l))
+    expect(lines.length).toBe(1)
+    expect(lines[0]).toContain('* k')
+    for (const f of ['world', 'places']) expect(readFileSync('sever/' + f + '.js', 'utf8'), f).not.toMatch(/position\.y \* \.\d+ \* sin\(wind/)
+  })
+})
+
 const BAD = /undefined|NaN|\bnull\b|\[object|[—–]|Infinity/
 const clear = (s: any, ...ids: string[]) => { for (const id of ids) { const all = R.ROADS[id].groups.flatMap(R.foesOf); s.roads[id] = { v: 2, of: all.length, been: true, dead: all } } return s }
 const own = (s: any, ...list: string[]) => {
@@ -82,7 +96,7 @@ describe('Sever map: what it says', () => {
     const s = game(), { card } = desk(s, [2, 'mine2'])
     let c = card()
     expect([c.name, c.way, c.e.querySelector('footer button')?.getAttribute('data-op'), c.button]).toEqual(['Старый рудник', 'Пока закрыто', 'place:1:pine1', null])
-    expect(c.text).toContain('Сначала очистите дорогу до бора: в тумане осталось 24 из 24.')
+    expect(c.text).toContain('Сначала очистите дорогу до бора: в тумане осталось 16 из 16.')
     clear(s, 'bor')
     c = card()
     expect([c.button?.textContent, c.way]).toEqual(['Собраться', '360 мпешком, около 60 с. В тумане кто-то бродит'])
@@ -145,11 +159,11 @@ describe('Sever map: what it says', () => {
     c = card(1, 'pine3')
     expect([c.way, c.button?.textContent, c.button?.dataset.op]).toEqual(['Дорога свободна. Безопасно в обе стороны', 'Перейти', 'go'])
     // Where somebody still waits on the road he has to pass his own door first.
-    s.roads.bor.dead = s.roads.bor.dead.slice(0, 20)
+    s.roads.bor.dead = s.roads.bor.dead.slice(0, 12)
     c = card()
     expect([c.text.includes('Сначала до дома'), c.button?.textContent, c.button?.dataset.op]).toEqual([true, 'Домой', 'place:0'])
     c = card(0, null)
-    expect([c.button?.textContent, c.way]).toEqual(['Собраться', '300 мпешком, около 50 с. В тумане осталось 4 из 24'])
+    expect([c.button?.textContent, c.way]).toEqual(['Собраться', '300 мпешком, около 50 с. В тумане осталось 4 из 16'])
     expect([...c.e.querySelectorAll('.fields li')].map((e) => e.textContent)).toEqual(['Изгородь', 'Сено', 'Бурелом', 'Вышка4'])
   })
 

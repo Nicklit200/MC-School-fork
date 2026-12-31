@@ -438,6 +438,31 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #quest div:empty { display: none; }
 #quest .off { opacity: 0.55; font-size: 0.88em; }
 #quest .off i { background: #9aa39c; }
+/* What he has pinned, under the task: a small picture for everything that is still missing. A tap shows the names instead. */
+#quest .pin { gap: 0.2em; margin-top: 0.15em; padding-top: 0.35em; border-top: 1px solid #ffffff24; pointer-events: auto; cursor: pointer; }
+#quest .pin b { display: flex; align-items: center; gap: 0.35em; color: #ffd76a; }
+#quest .pin b svg { width: 1em; height: 1em; flex: none; }
+#quest .pin ul { list-style: none; display: flex; flex-wrap: wrap; gap: 0.1em 0.6em; margin: 0; padding: 0; max-width: 17em; }
+#quest .pin li { display: flex; align-items: center; gap: 0.2em; }
+#quest .pin li .art { flex: none; width: 1.7em; height: 1.45em; }
+#quest .pin em { color: #ffc08a; }
+#quest .pin .no { color: #ffb27a; }
+#quest .pin .no svg { width: 0.95em; height: 0.95em; }
+#quest .pin.open ul { flex-direction: column; flex-wrap: nowrap; gap: 0.25em; }
+#quest .pin.open li { gap: 0.5em; }
+#quest .pin.open li span { display: block; flex: 1; }
+#quest .pin.open small { display: block; color: var(--dim); font-size: 0.86em; line-height: 1.15; }
+#quest.reads > :not(.pin), #quest.briefest .hint { display: none; }
+#quest.reads .pin { border-top: 0; margin: 0; padding: 0; }
+#floats .pin { color: #ffd76a; }
+/* Its button, in the corner of the picture and beside the gold one in the window of the base. */
+.pinner { display: inline-flex; align-items: center; gap: 0.35em; padding: 0.3em 0.6em; border: 1px solid #ffffff3a; background: #0b1c2ecc; color: #dfe9f2; font-size: 0.88em; cursor: pointer; }
+.pinner svg { width: 1.05em; height: 1.05em; flex: none; }
+.pinner.on { border-color: #ffd76a; color: #ffd76a; }
+.make .blue { position: relative; }
+.make .blue .pinner { position: absolute; right: 0.4em; bottom: 0.4em; }
+.cell.want { box-shadow: inset 0 0 0 1.5px #ffd76ab0; }
+.cell.want::after { content: ""; position: absolute; right: 0; top: 0; border: 0.42em solid; border-color: #ffd76a #ffd76a transparent transparent; }
 .card.up { border-color: #ffd76a80; }
 .card u b { font-size: 0.8em; font-weight: 600; margin-left: 2px; }
 .needs { list-style: none; margin: 0 0 0.6em; padding: 0; display: grid; gap: 0.3em; }

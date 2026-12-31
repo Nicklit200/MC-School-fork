@@ -34,7 +34,8 @@ export const SKIES = {
 export const LANDS = {
   1: {
     edge: 23, grounds: { glade: 3, road: 3, pond: 3, brook: 3, ravine: 2, felled: 2, masts: 2, burnt: 1 }, skies: { day: 4, mist: 3, low: 3, rain: 2, gold: 2, dusk: 1 },
-    grows: { tree: 17, birch: 13, rock: 7, stick: 16, grass: 18, bush: 11, pebble: 7 }, crates: 4,
+    // A little iron: enough to go on building until the way to the mine is free, where there is plenty.
+    grows: { tree: 17, birch: 13, rock: 7, ore: 3, stick: 16, grass: 18, bush: 11, pebble: 7 }, crates: 4,
     foes: { deer: 5, walker: 5, runner: 2, wolf: 2 },
   },
   2: {

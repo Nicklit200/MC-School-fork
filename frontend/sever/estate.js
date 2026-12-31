@@ -293,7 +293,8 @@ const PLACES = [15, 25, 70, 240, 400];
 const sum = (id, from, to) => { const all = {}; for (const { cost } of PARTS[id].levels.slice(from, to)) for (const [k, n] of Object.entries(cost)) all[k] = (all[k] || 0) + n; return all; };
 // What a save says about the building site, as far as it makes sense. What stands already, or what nobody knows, is none.
 function ground(s) {
-  const v = s.site;
+  const v = s.site, r = s.ready;
+  if (r !== undefined && !(r && PARTS[r.id] && r.to >= 1 && r.to <= levelOf(s, r.id))) delete s.ready;
   if (v === undefined) return;
   if (!v || typeof v !== "object" || !PARTS[v.id] || v.to !== levelOf(s, v.id) + 1 || v.to > topOf(v.id)) return void delete s.site;
   const all = SECS[v.id][v.to - 1], now = Date.now(), num = (x, a, b) => (Number.isFinite(+x) ? Math.max(a, Math.min(b, +x)) : a);
