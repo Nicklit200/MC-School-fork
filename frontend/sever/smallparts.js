@@ -33,11 +33,12 @@ const ONE = {
   cog: (b) => b.loft("*metal", STEEL, [rim(11, 0.095, 0.075, 0), rim(11, 0.095, 0.075, 0.032)]).cyl("plain", 0x5c656b, 0, 0.032, 0, 0.058, 0.0015, 11).cyl("*metal", BRIGHT, 0, 0, 0, 0.032, 0.052, 9).cyl("plain", 0x1a1d20, 0, 0.052, 0, 0.016, 0.0015, 7),
   piston: (b) => b.frame(0, 0.056, 0, 0, 0, -E, () => { b.cyl("*metal", BRIGHT, 0, 0.0, 0, 0.054, 0.1, 12); for (const y of [0.066, 0.08]) b.cyl("plain", DARK, 0, y, 0, 0.0548, 0.005, 12, 0.0548); b.bar("*metal", STEEL, 0, 0.01, 0, 0, -0.1, 0, 0.026, 0.018).ring("*metal", STEEL, 0, -0.125, 0, 0.03, 0.012, E, 0, 0, 9, 4); }),
 };
-// How many of them lie there at most, and where: a pile is about a third of a metre wide.
-const MOST = { wire: 2, filter: 1, belt: 2, float: 2, lever: 2, hose: 2, rubber: 2, spoke: 2, piston: 2, valve: 3 }, HALF = { bearing: 3, cog: 3, plug: 4 }, SPOTS = [[0, 0], [0.12, 0.07], [-0.12, 0.06], [0.07, -0.11], [-0.09, -0.1]], APART = [[0, -0.075], [0.03, 0.08], [-0.02, 0.0]];
+// How many of them lie there at most, and where: a pile is about a third of a metre wide. LARGE: the smallest ones would be
+// specks from up there, so they are drawn larger still.
+const MOST = { wire: 2, filter: 1, belt: 2, float: 2, lever: 2, hose: 2, rubber: 2, spoke: 2, piston: 2, valve: 3 }, HALF = { bearing: 3, cog: 3, plug: 4 }, LARGE = { fuse: 1.6, jet: 1.6, bulb: 1.4, plug: 1.15 }, SPOTS = [[0, 0], [0.12, 0.07], [-0.12, 0.06], [0.07, -0.11], [-0.09, -0.1]], APART = [[0, -0.075], [0.03, 0.08], [-0.02, 0.0]];
 const some = (k) => (b, m) => b.frame(0, 0, 0, 0, 0, 0, () => {
   const n = min(MOST[k] || HALF[k] || 5, Math.max(k === "fuse" || k === "gasket" ? 2 : 1, m)), at = MOST[k] ? APART : SPOTS;
-  for (let i = 0; i < n; i++) { const [x, z] = n > 1 ? at[i] : [0, 0]; b.frame(x, MOST[k] && i > 1 ? 0.06 : 0, z, 0, MOST[k] ? 0.2 - i * 0.42 : i * 1.9 + 0.4, 0, () => ONE[k](b, i)); }
+  for (let i = 0; i < n; i++) { const [x, z] = n > 1 ? at[i] : [0, 0]; b.frame(x, MOST[k] && i > 1 ? 0.06 : 0, z, 0, MOST[k] ? 0.2 - i * 0.42 : i * 1.9 + 0.4, 0, () => ONE[k](b, i), LARGE[k] || 1); }
 }, 1.2);
 
 // What is dug out, cast and sawn: every one with the outline of its picture.

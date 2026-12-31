@@ -1,6 +1,8 @@
-"""Puts the painted pictures into one sheet, things.webp: called by pictures.js with the folder, the size of a cell and the names in order.
+"""Puts the painted pictures into one sheet, things.webp: called by pictures.js with the folder, the size of a cell, the names in order and
+the names that were painted just now.
 
-Eight cells in a row. A missing picture leaves its cell as it is in the sheet of today, so one thing can be painted anew by itself."""
+Eight cells in a row. Every other cell stays as it is in the sheet of today, so one thing can be painted anew by itself, and a quick look
+that still lies in the folder never gets into the sheet."""
 import os, sys
 import numpy as np
 from PIL import Image
@@ -8,6 +10,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 SHEET = os.path.join(os.path.dirname(HERE), "things.webp")
 folder, cell, names = sys.argv[1], int(sys.argv[2]), sys.argv[3].split(",")
+fresh = set(sys.argv[4].split(",")) if len(sys.argv) > 4 else set(names)
 COLS = 8
 
 
@@ -38,7 +41,7 @@ sheet = Image.new("RGBA", (COLS * cell, rows * cell))
 old = Image.open(SHEET).convert("RGBA") if os.path.exists(SHEET) else None
 for i, k in enumerate(names):
     at, path = ((i % COLS) * cell, (i // COLS) * cell), os.path.join(folder, k + ".png")
-    if os.path.exists(path):
+    if k in fresh and os.path.exists(path):
         sheet.paste(small(path), at)
     elif old and old.width == COLS * cell and at[1] + cell <= old.height:
         sheet.paste(old.crop((*at, at[0] + cell, at[1] + cell)), at)
