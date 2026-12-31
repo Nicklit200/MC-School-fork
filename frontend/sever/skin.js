@@ -43,7 +43,7 @@ export function hull(rows, { thick = 0, ring = false, flip = false, front = fals
 // Cloth, leather and rope change their form under his hand. Such a thing is told as a list of skins for every state it can be in: [kind,
 // colour, rows, more], see hull(). It is drawn as it is at the very end. A point is [along, down, x, how deep in truth]. fine: too small for
 // the page with the drawing.
-export const lay = (o, list) => { for (const [kind, hex, rows, { fine, thin, ink, ...how } = {}] of list) o.net(kind, hex, hull(rows, how), { fade: 0.2, ink, thin, lines: fine ? [] : undefined }); };
+export const lay = (o, list) => { for (const [kind, hex, rows, { fine, thin, ink, raw, ...how } = {}] of list) o.net(kind, hex, hull(rows, how), { fade: 0.2, ink, thin, lines: fine ? [] : undefined }); };
 // The same skins once more for another state: only the corners move. now: every step knows no more than its own number of the state. How it
 // is before and after a step is asked for again and again when the table is laid, so that is kept.
 export function bend(group, skins, more) {
@@ -51,7 +51,7 @@ export function bend(group, skins, more) {
   let list = whole && old.get(key);
   if (!list) {
     const kinds = new Map();
-    for (const [kind, , rows, how] of skins(now)) { const k = ["wood", "bark", "rock", "canvas"].includes(kind) ? "atlas" : kind; if (!kinds.has(k)) kinds.set(k, []); kinds.get(k).push(hull(rows, how)); }
+    for (const [kind, , rows, how] of skins(now)) { const k = family(kind); if (!kinds.has(k)) kinds.set(k, []); kinds.get(k).push(hull(rows, how)); }
     list = [...kinds.values()];
     if (whole) { list = list.map((l) => { const all = l.reduce((n, q) => n + q.pos.length, 0), pos = new Float32Array(all), nor = new Float32Array(all); let k = 0; for (const q of l) { pos.set(q.pos, k); nor.set(q.nor, k); k += q.pos.length; } return [{ pos, nor }]; }); old.set(key, list); }
   }
@@ -69,6 +69,37 @@ export function stitch(pts, n, wide, { lift = 0.002, share = 0.64, flat = false 
 export const tube = (pts, r, n = 5) => pts.map((p, i) => { const a = pts[max(0, i - 1)], b = pts[min(pts.length - 1, i + 1)], w = atan2(b[1] - a[1], b[0] - a[0]), k = typeof r === "function" ? r(i) : r; return Array.from({ length: n }, (_, j) => { const v = (j / n) * 2 * P, o = cos(v) * k, u = sin(v) * k; return [p[0] - sin(w) * o, p[1] + cos(w) * o, p[2] - u, (p[3] ?? p[2]) - u]; }); });
 // Three strands around each other. n: so many sides each of them has.
 export function twine(pts, r, turns, turn = 0, n = 5) { return [0, 1, 2].map((s) => tube(pts.map((p, i) => { const a = pts[max(0, i - 1)], b = pts[min(pts.length - 1, i + 1)], w = atan2(b[1] - a[1], b[0] - a[0]), v = (i / (pts.length - 1)) * turns * 2 * P + turn + (s * 2 * P) / 3, o = cos(v) * r * 0.5, u = sin(v) * r * 0.5; return [p[0] - sin(w) * o, p[1] + cos(w) * o, p[2] - u, (p[3] ?? p[2]) - u]; }), r * 0.58, n)); }
+
+// ---------- paint ----------
+const bright = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), family = (kind) => (["wood", "bark", "rock", "canvas"].includes(kind) ? "atlas" : kind);
+// Paint comes over a thing in two coats: the first from lo down to hi, the second from there back up. Only its skins of the kind "camo" are
+// painted, raw: the colour they had before. list: all its skins as they are at the end. There has to be one of every look: cloth, how it
+// was, "camo0" with the first coat, "camo" when it is ready, see dots().
+export function coat(group, list, u, lo, hi) {
+  const kinds = [...new Set(list.map(([k]) => family(k)))], mesh = (k) => group.children[0].children[kinds.indexOf(k)], m = mesh("camo"), geo = m.geometry, d = m.userData, hue = geo.attributes.color;
+  if (!d.looks) {
+    const far = [];
+    d.looks = ["cloth", "camo0", "camo"].map((k) => mesh(k).material);
+    d.full = hue.array.slice();
+    d.bare = hue.array.slice();
+    for (const [kind, , rows, how] of list) if (kind === "camo") { const { pos } = hull(rows, how), raw = [how.raw >> 16, (how.raw >> 8) & 255, how.raw & 255].map((v) => bright(v / 255)); for (let i = 0; i < pos.length; i += 9) { for (let c = 0; c < 9; c++) d.bare[far.length * 9 + c] *= raw[c % 3]; far.push((pos[i + 2] + pos[i + 5] + pos[i + 8]) / 3); } }
+    // In this order the roller gets to them.
+    d.order = [...far.keys()].sort((a, b) => far[a] - far[b]);
+    d.far = d.order.map((k) => far[k]);
+    geo.setIndex(d.order.flatMap((k) => [k * 3, k * 3 + 1, k * 3 + 2]));
+  }
+  const n = d.order.length, x = clamp(u) * 2, back = x >= 1, edge = back ? mix(hi, lo - 0.01, x - 1) : mix(lo, hi + 0.01, x);
+  let k = u <= 0 ? 0 : d.far.findIndex((v) => v >= edge);
+  if (k < 0) k = n;
+  geo.clearGroups();
+  if (k) geo.addGroup(0, k * 3, 1);
+  if (k < n) geo.addGroup(k * 3, (n - k) * 3, back ? 2 : 0);
+  m.material = d.looks;
+  d.order.forEach((t, i) => { const from = back || i < k ? d.full : d.bare; for (let c = t * 9; c < t * 9 + 9; c++) hue.array[c] = from[c]; });
+  hue.needsUpdate = true;
+}
+// One of every look, too small to be seen, somewhere in the thing.
+export const dots = (p) => ["cloth", "camo0"].map((k) => [k, 0, [[p, p], [p, p]], { fine: true }]);
 
 // ---------- small forms ----------
 // A round thing seen from its top: a button, the head of a rivet. at: a point, wide and high.
