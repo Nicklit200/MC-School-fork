@@ -368,18 +368,19 @@ describe('Sever bicycle in the game', () => {
 
   it('leads the story to the bicycle first: its stand, the frame, what he finds, and then the rest', () => {
     const mark = () => { const m = g.goal(); return [m.zone, m.at?.t, m.k, m.tip].filter((v) => v !== undefined) }, sorted = () => Object.assign(s.chest, { 0: null, 1: null, 2: null, 3: null, 4: null })
-    // The boss waits in the depot, and Семён too. Without a bench there is no stand yet: first the wood for that one.
-    expect(mark()).toEqual(['log'])
+    // The boss waits in the depot, and Семён too. Without a bench there is no stand yet: first the wood for that one,
+    // and the mark lies on it.
+    expect(mark()).toEqual(['stick'])
     s.built.push({ ...BENCH })
     g.world.add('bench', -14, -14, 0, { built: s.built[0] })
     g.changed()
     expect(mark()).toEqual([1, 'Рама: лежит в траве ближнего бора'])
     s.chest[0] = { k: 'bikeframe', n: 1 }
     g.changed()
-    expect(mark()).toEqual(['rig', 'Поставить раму: 0 из 10'])
+    expect(mark()).toEqual(['rig', 'Поставить раму'])
     // The task of the story says the same.
     s.step = step('own:bikeframe')
-    expect(mark()).toEqual(['rig', 'Поставить раму: 0 из 10'])
+    expect(mark()).toEqual(['rig', 'Поставить раму'])
     s.step = step('kill:boss')
     sorted()
     s.rig = { bike: { bikeframe: 1 } }
