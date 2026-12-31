@@ -24,7 +24,8 @@ class Cage {
     for (const p of pts) { const k = tone ? tone(p) : 1; this.at.push(...p); this.to.push(...n); this.tint.push(ink.r * k, ink.g * k, ink.b * k); }
     for (let i = 2; i < pts.length; i++) this.tri.push(first, first + (turned ? i : i - 1), first + (turned ? i - 1 : i));
   }
-  // Rings of corners one after the other, closed at both ends. hex: one colour or (row, corner) => colour, ends: the colours of both ends.
+  // Rings of corners one after the other, closed at both ends. hex: one colour or (row, corner) => colour, ends: the colours of both ends, null for
+  // one that nobody sees, false for both.
   // Every field looks away from the line through the middles of its two rings: so a bent thing never turns inside out.
   body(rows, hex, { ends, tone, open = false } = {}) {
     const m = rows[0].length, of = typeof hex === "function" ? hex : () => hex, mid = rows.map(middle);
@@ -32,7 +33,7 @@ class Cage {
       const k = (i + 1) % m, q = [rows[j][i], rows[j][k], rows[j + 1][k], rows[j + 1][i]].filter((p, a, l) => hypot(...sub(p, l[(a + 1) % l.length])) > 1e-6);
       if (q.length > 2) this.facet(q, of(j, i), [0, 1, 2].map((c) => (mid[j][c] + mid[j + 1][c]) / 2), tone);
     }
-    [[0, 1], [rows.length - 1, rows.length - 2]].forEach(([a, b], e) => { if (!open && rows[a].some((p) => hypot(...sub(p, rows[a][0])) > 1e-6)) { const r = rows[a], hexed = ends?.[e] ?? of(e ? rows.length - 2 : 0, 0), c = middle(r); if (m > 4) for (let i = 0; i < m; i++) this.facet([r[i], r[(i + 1) % m], c], hexed, mid[b], tone); else this.facet(r, hexed, mid[b], tone); } });
+    if (!open && ends !== false) [[0, 1], [rows.length - 1, rows.length - 2]].forEach(([a, b], e) => { const r = rows[a], own = ends?.[e]; if (own !== null && r.some((p) => hypot(...sub(p, r[0])) > 1e-6)) this.facet(r, own ?? of(e ? rows.length - 2 : 0, 0), mid[b], tone); });
     return this;
   }
 }
@@ -49,9 +50,9 @@ const near = (...list) => ([, y]) => list.reduce((k, [at, reach, much = 0.4]) =>
 
 // ---------- handles ----------
 // Leather around the grip: turn over turn, each a little askew.
-const wrap = (g, from, to, rx, rz, { turns = 3, z = 0, hex = HIDE, other = THONG, n = 6, lean = 0.008 } = {}) => g.body(stem(n, Array.from({ length: turns * 2 + 1 }, (_, i) => [from + ((to - from) * i) / (turns * 2), rx * (i % 2 ? 1.12 : 0.98), rz * (i % 2 ? 1.12 : 0.98), typeof z === "function" ? z(i / (turns * 2)) : z, lean])), (j) => (j % 4 > 1 ? other : hex));
+const wrap = (g, from, to, rx, rz, { turns = 3, z = 0, hex = HIDE, other = THONG, n = 6, lean = 0.008 } = {}) => g.body(stem(n, Array.from({ length: turns * 2 + 1 }, (_, i) => [from + ((to - from) * i) / (turns * 2), rx * (i % (turns * 2) ? (i % 2 ? 1.12 : 0.98) : 0.82), rz * (i % (turns * 2) ? (i % 2 ? 1.12 : 0.98) : 0.82), typeof z === "function" ? z(i / (turns * 2)) : z, lean])), (j) => (j % 4 > 1 ? other : hex), { ends: false });
 // A handle of ash: a foot that keeps it in the hand, then slender, thicker again where it goes into the iron.
-const shaft = (g, top, { hex = WOOD, dark = [], end = PALE } = {}) => g.body(stem(6, [[-0.135, 0.016, 0.024, -0.014], [-0.126, 0.0225, 0.034, -0.013], [-0.088, 0.0215, 0.029, -0.006], [0.13, 0.0205, 0.027, 0.002], [0.42, 0.019, 0.0245, 0.005], [top, 0.021, 0.027, 0]]), hex, { ends: [end, end], tone: near([-0.08, 0.05], [0.12, 0.05], ...dark) });
+const shaft = (g, top, { hex = WOOD, dark = [], end = PALE } = {}) => g.body(stem(6, [[-0.135, 0.016, 0.024, -0.014], [-0.126, 0.0225, 0.034, -0.013], [-0.088, 0.0215, 0.029, -0.006], [0.42, 0.019, 0.0245, 0.005], [top, 0.021, 0.027, 0]]), hex, { ends: [end, end], tone: near([-0.08, 0.05], [0.12, 0.05], ...dark) });
 
 // ---------- the things ----------
 const nails = [[0.38, 0.35, 0.095], [0.43, 2.6, 0.085], [0.565, -0.55, 0.12], [0.585, 1.5, 0.1], [0.615, 0.3, 0.14], [0.66, -2.1, 0.1], [0.69, 1, 0.12], [0.725, -0.35, 0.125], [0.735, 2.6, 0.095]];
@@ -67,23 +68,23 @@ const TOOLS = {
   // A broad head with a beard: the edge hangs lower than the neck.
   axe(g) {
     shaft(g, 0.8, { dark: [[0.59, 0.09]] });
-    wrap(g, -0.075, 0.115, 0.0245, 0.0315, { z: (u) => -0.006 + 0.008 * u });
+    wrap(g, -0.075, 0.115, 0.0245, 0.0315, { z: (u) => -0.006 + 0.0045 * u });
     const row = ([t, z1, y1, z2, y2, z3, y3]) => [[t, y1, z1], [t, y2, z2], [t, y3, z3], [-t, y3, z3], [-t, y2, z2], [-t, y1, z1]];
     g.body([[0.027, -0.074, 0.618, -0.074, 0.672, -0.074, 0.728], [0.036, -0.062, 0.6, -0.062, 0.672, -0.062, 0.745], [0.036, 0.046, 0.596, 0.046, 0.672, 0.046, 0.75], [0.02, 0.072, 0.592, 0.075, 0.672, 0.072, 0.755], [0.016, 0.15, 0.545, 0.165, 0.668, 0.15, 0.772], [0.011, 0.212, 0.452, 0.262, 0.655, 0.232, 0.796], [0, 0.236, 0.418, 0.308, 0.65, 0.262, 0.822]].map(row), (j) => [IRON, IRON, IRON, STEEL, STEEL, KEEN][j]);
   },
   // Two long points in one curve through an iron collar.
   pick(g) {
     shaft(g, 0.815, { dark: [[0.65, 0.08]] });
-    wrap(g, -0.075, 0.115, 0.0245, 0.0315, { z: (u) => -0.006 + 0.008 * u });
+    wrap(g, -0.075, 0.115, 0.0245, 0.0315, { z: (u) => -0.006 + 0.0045 * u });
     sickle(g, [0.045, 0.12, 0.2, 0.27], { y: 0.742, drop: 1.45, h: 0.036, w: 0.028, hex: STEEL, low: IRON, keen: BRIGHT });
     collar(g, 0.668, 0.802, 0.037, 0.048, IRON);
   },
   // Longer, of titanium: pale blue, with a ridge like frost, and dark leather between two blue rings.
   titanpick(g, titan) {
     shaft(g, 0.845, { hex: ASH, dark: [[0.66, 0.08]] });
-    wrap(g, -0.075, 0.135, 0.0275, 0.034, { hex: 0x2b2320, other: 0x3d322d });
+    wrap(g, -0.08, 0.14, 0.0275, 0.034, { hex: 0x2b2320, other: 0x3d322d, turns: 2 });
     for (const y of [-0.094, 0.128]) titan.body(stem(6, [[y, 0.03, 0.037], [y + 0.026, 0.03, 0.037]]), BLUE);
-    sickle(titan, [0.06, 0.17, 0.29, 0.4, 0.49], { y: 0.79, drop: 1.05, h: 0.05, w: 0.036, hex: TITAN, low: BLUE, keen: FROST });
+    sickle(titan, [0.06, 0.2, 0.35, 0.49], { y: 0.79, drop: 1.05, h: 0.05, w: 0.036, hex: TITAN, low: BLUE, keen: FROST });
     collar(g, 0.678, 0.832, 0.05, 0.068, 0x36434d, BLUE, titan);
   },
   // Flint and wood with a white cord between them, as he makes it at the table.
@@ -95,9 +96,9 @@ const TOOLS = {
   },
   // A long stick, not quite straight, and a leaf of steel tied into it.
   spear(g) {
-    g.body(stem(6, [[-0.125, 0.0195], [-0.112, 0.0245], [0.35, 0.0235, 0.0235, 0.005], [0.85, 0.0225, 0.0225, -0.003], [1.39, 0.0215], [1.4, 0.0165]]), WOOD, { ends: [PALE, PALE], tone: near([-0.05, 0.05], [0.1, 0.05], [1.22, 0.07]) });
+    g.body(stem(6, [[-0.125, 0.0195], [-0.112, 0.0245], [0.35, 0.0235, 0.0235, 0.005], [0.85, 0.0225, 0.0225, -0.003], [1.39, 0.0205]]), WOOD, { ends: [PALE, PALE], tone: near([-0.05, 0.05], [0.1, 0.05], [1.22, 0.07]) });
     wrap(g, -0.055, 0.1, 0.0275, 0.0275);
-    wrap(g, 1.235, 1.392, 0.0275, 0.0275, { hex: 0xa27d48, other: ROPE });
+    wrap(g, 1.23, 1.4, 0.0275, 0.0275, { hex: 0xa27d48, other: ROPE, turns: 2 });
     const row = ([y, w, t]) => [[0, y, w], [t * 0.55, y, w * 0.58], [t, y, 0], [t * 0.55, y, -w * 0.58], [0, y, -w], [-t * 0.55, y, -w * 0.58], [-t, y, 0], [-t * 0.55, y, w * 0.58]];
     g.body([[1.375, 0.012, 0.014], [1.405, 0.017, 0.015], [1.447, 0.06, 0.015], [1.51, 0.044, 0.0125], [1.612, 0, 0]].map(row), (_, i) => (i % 4 === 1 || i % 4 === 2 ? STEEL : KEEN));
   },
@@ -116,7 +117,7 @@ const TOOLS = {
   // A block of iron as heavy as he can swing, worn bright on both faces.
   sledge(g) {
     shaft(g, 0.895, { dark: [[0.69, 0.1]] });
-    wrap(g, -0.075, 0.125, 0.0265, 0.0335);
+    wrap(g, -0.075, 0.125, 0.0265, 0.0335, { turns: 2 });
     const row = ([z, k]) => { const w = 0.083 * k, h = 0.088 * k, c = 0.031 * k; return [[w, h - c], [w, c - h], [w - c, -h], [c - w, -h], [-w, c - h], [-w, h - c], [c - w, h], [w - c, h]].map(([x, y]) => [x, 0.79 + y, z]); };
     g.body([[-0.199, 0.84], [-0.178, 1], [-0.118, 1], [-0.1, 0.88], [0.1, 0.88], [0.118, 1], [0.178, 1], [0.199, 0.84]].map(row), (j) => (j === 0 || j === 6 ? KEEN : j === 1 || j === 5 ? STEEL : IRON), { ends: [BRIGHT, BRIGHT] });
   },
@@ -141,14 +142,14 @@ const TOOLS = {
   wrench(g) {
     const slab = (rows, hex, more) => g.body(rows.map(([y, z1, z2, t, y2 = y]) => [[t, y, z1], [t, y2, z2], [-t, y2, z2], [-t, y, z1]]), hex, more);
     slab([[-0.195, -0.018, 0.018, 0.012], [-0.182, -0.034, 0.034, 0.017], [-0.125, -0.036, 0.036, 0.017], [-0.09, -0.029, 0.029, 0.0165], [0.42, -0.034, 0.034, 0.019], [0.5, -0.062, 0.05, 0.026]], (j) => (j < 3 ? BRIGHT : STEEL));
-    for (const s of [-1, 1]) { const f = (z, y, x) => [s * x, y, z]; g.body([[f(-0.016, -0.05, 0.0185), f(0.016, -0.05, 0.0185), f(0.019, 0.37, 0.0205), f(-0.019, 0.37, 0.0205)], [f(-0.012, -0.043, 0.0215), f(0.012, -0.043, 0.0215), f(0.015, 0.362, 0.0235), f(-0.015, 0.362, 0.0235)]], RED); g.body([[0, 1, 2, 3, 4, 5].map((i) => f(0.013 * cos(i * 1.047), -0.153 + 0.013 * sin(i * 1.047), 0.0172)), [0, 1, 2, 3, 4, 5].map((i) => f(0.013 * cos(i * 1.047), -0.153 + 0.013 * sin(i * 1.047), 0.0178))], 0x1c2226); }
+    for (const s of [-1, 1]) { const f = (z, y, x) => [s * x, y, z]; g.body([[f(-0.016, -0.05, 0.0185), f(0.016, -0.05, 0.0185), f(0.019, 0.37, 0.0205), f(-0.019, 0.37, 0.0205)], [f(-0.012, -0.043, 0.0215), f(0.012, -0.043, 0.0215), f(0.015, 0.362, 0.0235), f(-0.015, 0.362, 0.0235)]], RED, { ends: [null] }); g.facet([0, 1, 2, 3, 4, 5].map((i) => f(0.013 * cos(i * 1.047), -0.153 + 0.013 * sin(i * 1.047), 0.0176)), 0x1c2226, [0, -0.153, 0]); }
     // The jaw that stays, bent over like a hook, and the other one with a gap between them.
     slab([[0.49, -0.066, 0.058, 0.027], [0.545, -0.092, 0.084, 0.031, 0.535], [0.592, -0.112, 0.092, 0.031, 0.57]], STEEL);
     slab([[0.585, -0.114, -0.03, 0.031, 0.578], [0.66, -0.125, -0.034, 0.03, 0.655], [0.722, -0.112, -0.03, 0.027, 0.715], [0.752, -0.078, -0.026, 0.021, 0.728]], (j) => (j < 2 ? STEEL : BRIGHT));
     slab([[0.572, 0.022, 0.098, 0.026, 0.566], [0.61, 0.026, 0.108, 0.026, 0.605], [0.668, 0.028, 0.104, 0.024, 0.655], [0.69, 0.03, 0.07, 0.019, 0.682]], (j) => (j < 1 ? STEEL : BRIGHT));
     // In a dark window the thread of the screw.
     for (const s of [-1, 1]) {
-      g.body([[[-0.022, 0.515], [0.076, 0.515], [0.076, 0.572], [-0.022, 0.572]].map(([z, y]) => [s * 0.026, y, z]), [[-0.018, 0.519], [0.072, 0.519], [0.072, 0.568], [-0.018, 0.568]].map(([z, y]) => [s * 0.0322, y, z])], 0x1b2126);
+      g.body([[[-0.022, 0.515], [0.076, 0.515], [0.076, 0.572], [-0.022, 0.572]].map(([z, y]) => [s * 0.026, y, z]), [[-0.018, 0.519], [0.072, 0.519], [0.072, 0.568], [-0.018, 0.568]].map(([z, y]) => [s * 0.0322, y, z])], 0x1b2126, { ends: [null] });
       g.body([-0.012, 0.0075, 0.027, 0.0465, 0.066].map((z, i) => [[0.031, 0.523], [0.039, 0.535], [0.039, 0.552], [0.031, 0.564]].map(([x, y]) => [s * x, y + (i % 2 ? 0.0015 : -0.0015), z])), (j) => (j % 2 ? STEEL : KEEN), { open: true });
     }
   },
@@ -163,8 +164,8 @@ const TOOLS = {
     g.body(bent(6, [[0.1, 0.004, 0.027, 0.027], [-0.055, 0, 0.0265, 0.028], [-0.105, 0.02, 0.026, 0.026], [-0.122, 0.08, 0.025, 0.02], [-0.095, 0.132, 0.025, 0.02], [0.1, 0.142, 0.026, 0.018]]), black);
     g.body([[0.062, 0.026], [0.052, 0.05], [0.02, 0.046], [0.012, 0.026]].map(([y, z]) => [[-0.011, y, z], [0.011, y, z]]).reduce(([a, b], [p, q]) => [[...a, p], [...b, q]], [[], []]), RED);
     // On the left the starter, on the right the cover of the clutch.
-    g.body(lid(-1, disc(8, 0.265, 0.05, 0.092), 0.12, 0.146, 0.86), black); g.body(lid(-1, disc(6, 0.265, 0.05, 0.036), 0.14, 0.155, 0.8), BRIGHT);
-    g.body(lid(1, [[-0.03, 0.235], [0.135, 0.215], [0.16, 0.24], [0.16, 0.41], [0.13, 0.44], [-0.005, 0.44], [-0.03, 0.4]], 0.108, 0.149, 0.86), grey);
+    g.body(lid(-1, disc(8, 0.265, 0.05, 0.092), 0.12, 0.146, 0.86), black, { ends: [null] }); g.body(lid(-1, disc(6, 0.265, 0.05, 0.036), 0.14, 0.155, 0.8), BRIGHT, { ends: [null] });
+    g.body(lid(1, [[-0.03, 0.235], [0.135, 0.215], [0.16, 0.24], [0.16, 0.41], [0.13, 0.44], [-0.005, 0.44], [-0.03, 0.4]], 0.108, 0.149, 0.86), grey, { ends: [null] });
     // In front the exhaust, the hoop for the other hand and the shield before it.
     g.body(block([[0.4, -0.1, 0.0, -0.05, 0.06, 0.012], [0.47, -0.092, -0.006, -0.042, 0.052, 0.012]]), 0x77838a);
     g.body(tube(5, [[-0.112, 0.29, 0.06], [-0.158, 0.29, 0.02], [-0.158, 0.29, -0.1], [-0.1, 0.29, -0.164], [0.1, 0.29, -0.164], [0.158, 0.29, -0.1], [0.158, 0.29, 0.02], [0.112, 0.29, 0.06]], 0.0205, [0, 1, 0]), black);
@@ -182,8 +183,8 @@ const TOOLS = {
     g.body(block([[0.41, -0.05, 0.05, -0.055, 0.055, 0.018], [0.56, -0.054, 0.054, z - 0.062, z + 0.062, 0.02], [0.75, -0.05, 0.056, z - 0.06, z + 0.06, 0.02], [0.79, -0.03, 0.04, z - 0.04, z + 0.04, 0.014]]), IRON);
     g.body(tube(5, [[0, 0.5, -0.03], [0, 0.505, -0.1], [0, 0.52, -0.2], [0, 0.535, -0.3]], 0.0235, [1, 0, 0]), black);
     // Steel with a bright rim, a red label, the nut.
-    g.body(lid(1, disc(12, y, z, 0.262), 0.078, 0.084, 1.03).concat(lid(1, disc(12, y, z, 0.27), 0.092, 0.098, 0.97)), (j) => (j < 3 ? KEEN : BRIGHT), { ends: [STEEL, STEEL] });
-    g.body(lid(1, disc(8, y, z, 0.112), 0.096, 0.103, 0.94), RED); g.body(lid(1, disc(6, y, z, 0.034), 0.1, 0.122, 0.86), KEEN);
+    g.body(lid(1, disc(12, y, z, 0.27), 0.076, 0.098, 0.985), KEEN, { ends: [STEEL, STEEL] });
+    g.body(lid(1, disc(8, y, z, 0.112), 0.096, 0.103, 0.94), RED, { ends: [null] }); g.body(lid(1, disc(6, y, z, 0.034), 0.1, 0.122, 0.86), KEEN, { ends: [null] });
     g.body([0, 1, 2, 3, 4, 5].map((i) => { const a = P * (0.56 + (0.88 * i) / 5); return [[0.06, 0.2], [0.06, 0.292], [0.116, 0.292], [0.116, 0.281]].map(([x, r]) => [x, y + r * cos(a), z + r * sin(a)]); }), 0x8f231b);
   },
 };
@@ -197,13 +198,13 @@ const disc = (n, y, z, r) => Array.from({ length: n }, (_, i) => [z + r * sin(((
 // The head of a pick: a square bar on its edge that gets thinner to both points. half: where its rows are, on one side.
 function sickle(g, half, { y, drop, h, w, hex, low, keen }) {
   const far = half.at(-1), z = [...half.slice().reverse().map((v) => -v), ...half], n = z.length;
-  g.body(z.map((v) => { const k = 1 - 0.93 * (abs(v) / far) ** 1.7, m = y - drop * v * v, up = max(0.003, h * k), side = max(0.003, w * (0.35 + 0.65 * k) * (abs(v) === far ? 0.2 : 1)); return [[0, m + up, v], [side, m, v], [0, m - up, v], [-side, m, v]]; }), (j, i) => (j === 0 || j === n - 2 ? keen : i === 0 || i === 3 ? hex : low));
+  g.body(z.map((v) => { const k = 1 - 0.93 * (abs(v) / far) ** 1.7, m = y - drop * v * v, tip = abs(v) === far, up = tip ? 0 : h * k, side = tip ? 0 : w * (0.35 + 0.65 * k); return [[0, m + up, v], [side, m, v], [0, m - up, v], [-side, m, v]]; }), (j, i) => (j === 0 || j === n - 2 ? keen : i === 0 || i === 3 ? hex : low));
 }
 // The iron around the end of a handle, its corners broken, with a stud on both sides if it has a colour of its own.
 function collar(g, from, to, w, d, hex, stud, of = g) {
   const c = min(w, d) * 0.45, at = (y, k) => [[w, d - c], [w, c - d], [w - c, -d], [c - w, -d], [-w, c - d], [-w, d - c], [c - w, d], [w - c, d]].map(([x, z]) => [x * k, y, z * k]);
-  g.body([at(from, 0.86), at(from + 0.014, 1), at(to - 0.014, 1), at(to, 0.86)], hex);
-  if (stud) for (const s of [-1, 1]) of.body([0.98, 1.2].map((k, i) => [0, 1, 2, 3, 4, 5].map((j) => [s * w * k, (from + to) / 2 + (i ? 0.018 : 0.027) * sin(j * 1.047), (i ? 0.018 : 0.027) * cos(j * 1.047)])), stud);
+  g.body([at(from, 1), at(to - 0.014, 1), at(to, 0.86)], hex);
+  if (stud) for (const s of [-1, 1]) of.body([0.98, 1.22].map((k, i) => [0, 1, 2, 3].map((j) => [s * w * k, (from + to) / 2 + (i ? 0.014 : 0.03) * sin((j * P) / 2), (i ? 0.014 : 0.03) * cos((j * P) / 2)])), stud, { ends: [null] });
 }
 export const isTool = (k) => Object.hasOwn(TOOLS, k);
 
