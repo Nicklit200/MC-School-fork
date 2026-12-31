@@ -92,21 +92,20 @@ describe('Sever combine: the rules', () => {
     for (const n of names) expect(all.includes(n), n).toBe(false)
   })
 
-  it('he makes himself heard when the bicycle stands, the farm is open and the first one has a roof', () => {
-    const s = Object.assign(inv.fresh(), { cast: { lodge: 'carpenter', adit: 'smelter', cell: 'gunsmith', cab: 'mechanic' }, step: 99 }) as any, on = () => people.calling(s, 'cab')
+  it('he makes himself heard when there is a way to the farm and nobody nearer is still shut in', () => {
+    const s = Object.assign(inv.fresh(), { cast: { cell: 'carpenter', trailer9: 'smelter', cab: 'mechanic', shop: 'farmer', ward: 'gunsmith' }, step: 99 }) as any, on = () => people.calling(s, 'cab')
     expect(on()).toBe(false)
-    s.built.push({ t: 'bike', store: [] })
-    s.folk.carpenter = { x: 0, z: 0, t: 0 }
-    expect(on(), 'the farm is still closed').toBe(false)
+    s.built.push({ t: 'bench' }, { t: 'bike', store: [] })
+    s.folk.carpenter = s.folk.smelter = { x: 0, z: 0, t: 0 }
+    expect(on(), 'a bicycle does not get that far').toBe(false)
     s.count['zone:4'] = 1
     expect(on()).toBe(true)
+    // One after the other.
+    s.count['call:shop'] = 1
+    expect(on(), 'another one is still out there').toBe(false)
+    delete s.count['call:shop']
     s.folk = {}
-    // He may be the first one of all: nobody else has been heard yet. But one after the other.
-    expect(on()).toBe(true)
-    for (const p of ['call', 'call:lodge']) { s.count[p] = 1; expect(on(), 'the first one is still out there').toBe(false); delete s.count[p] }
-    s.folk.carpenter = { x: 0, z: 0, t: 0 }
-    s.built = []
-    expect(on(), 'no bicycle').toBe(false)
+    expect(on(), 'nobody lives with him yet').toBe(false)
     // Who has been heard once does not fall silent.
     s.count['call:cab'] = 1
     expect(on()).toBe(true)
@@ -122,22 +121,6 @@ describe('Sever combine: the rules', () => {
     expect(task().text).toBe('Позвать механика в поселение')
   })
 
-  it('any of them may sit in it, and a game that has drawn three already gives it to the fourth', () => {
-    const seen = new Set<string>()
-    for (let i = 0; i < 200; i++) { const cast = people.draw(inv.fresh()); expect(Object.keys(cast).sort()).toEqual([...PLACES].sort()); expect(new Set(Object.values(cast)).size).toBe(PLACES.length); seen.add(cast.cab as string) }
-    expect([...seen].sort()).toEqual([...ALL].sort())
-    const three = ['carpenter', 'smelter', 'gunsmith']
-    for (const a of three) for (const b of three.filter((k) => k !== a)) {
-      const c = three.find((k) => k !== a && k !== b)!, old = { ...inv.fresh(), count: { 'call:lodge': 1 }, cast: { lodge: a, adit: b, cell: c } }
-      expect(people.draw(again(old))).toEqual({ lodge: a, adit: b, cell: c, cab: 'mechanic', shop: 'farmer' })
-      // Whoever lives there already, waits at his door or is on his way stays what he is.
-      for (const more of [{ folk: { [a]: { x: 0, z: 0, t: 0 } } }, { count: { ['out:' + b]: 1 } }, { follow: { k: c, hp: 50, left: 2 } }]) { const s = again({ ...old, ...more }); s.cast = people.draw(s); expect([s.cast.cab, !!s.folk[a], people.spotOf(s, b), s.follow?.k]).toEqual(['mechanic', !!(more as any).folk, 'adit', (more as any).follow?.k]) }
-    }
-    // Somebody has him at home before there was a place for him: he is not found a second time.
-    const s = again({ ...inv.fresh(), folk: { mechanic: { x: 0, z: 0, t: 0 } }, cast: { lodge: 'carpenter', adit: 'smelter', cell: 'gunsmith' } })
-    s.cast = people.draw(s)
-    expect([s.cast.cab, people.waits(s, 'mechanic'), people.calling(s, 'cab')]).toEqual(['mechanic', false, false])
-  })
 })
 
 describe('Sever combine in the game', () => {

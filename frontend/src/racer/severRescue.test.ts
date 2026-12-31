@@ -68,9 +68,9 @@ describe('Sever rescue in the game', () => {
     empty()
     // Whoever was on his way in the test before is brought home, so that nobody holds the hero up.
     if (s.zone) { if (g.mate) s.follow ??= { k: g.mate.k, hp: 100, left: 0 }; await go(0) }
-    Object.assign(s, { hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: {}, folk: {}, follow: null, built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }], prints: [], track: 'main', open: {}, cast: { lodge: 'smelter', adit: 'gunsmith', cell: 'carpenter', cab: 'mechanic', shop: 'farmer' } })
+    Object.assign(s, { hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: {}, folk: {}, follow: null, built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }], prints: [], track: 'main', open: {}, cast: { trailer9: 'smelter', wagon10: 'gunsmith', cell: 'carpenter', cab: 'mechanic', shop: 'farmer' } })
     for (const k of Object.keys(s.count)) if (/^(out|freed|craft|once|own|met|way):/.test(k)) delete s.count[k]
-    Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'once:zipgun': 1, 'open:chest': 1, 'open:truck': 1, 'call:lodge': 1, 'call:adit': 1, call: 1, 'zone:3': 1 })
+    Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'once:zipgun': 1, 'open:chest': 1, 'open:truck': 1, call: 1, 'zone:3': 1 })
     s.gear = { weapon: inv.make('machete'), gun: null, knife: null, back: { k: 'pack', n: 1 }, quick: null, head: null, body: null, legs: null, feet: null }
     s.bag.fill(null)
     s.bag[0] = inv.make('axe'); s.bag[1] = inv.make('pick'); s.bag[2] = inv.make('crowbar')
@@ -151,7 +151,7 @@ describe('Sever rescue in the game', () => {
 
   it('it goes the same way in small and in large steps of the clock, and stops with the place', async () => {
     for (const step of [1 / 240, 0.4]) {
-      await open('lodge')
+      await open('trailer9')
       run(12, true, () => g.moment.on)
       const bodies = g.corpses.length
       let t = 0
@@ -162,7 +162,7 @@ describe('Sever rescue in the game', () => {
       s.follow = null
       await go(0)
     }
-    await open('adit')
+    await open('wagon10')
     run(12, true, () => g.moment.on)
     g.update(0.5)
     g.load()
@@ -174,11 +174,11 @@ describe('Sever rescue in the game', () => {
   }, 60000)
 
   it('whoever is at the throat of the hero is fought first, and he helps', async () => {
-    await open('adit', 'smelter')
+    await open('wagon10', 'smelter')
     run(12, true, () => g.moment.on)
     expect(g.moment.on).toBe(true)
     // From the beginning, with somebody beside him.
-    await open('adit', 'smelter')
+    await open('wagon10', 'smelter')
     let f: any = null
     run(8, false, () => { s.hp = 100; if (!f && !g.mate.out) { f = g.spawn('walker', s.x - 1.6, s.z + 1.4, { alert: true }); f.wait = 9 } return f && (g.moment.on || g.bubble.seen) })
     expect([!!f, g.foes.includes(f), g.moment.on]).toEqual([true, false, true])
@@ -248,7 +248,7 @@ describe('Sever rescue in the game', () => {
   }
 
   it('he waits for a hero who stays behind, calls him, and comes back for him', async () => {
-    await free('lodge')
+    await free('trailer9')
     const m = g.mate
     // Nobody comes in between here.
     s.follow.wave = 3
@@ -271,7 +271,7 @@ describe('Sever rescue in the game', () => {
 
   for (const who of Object.keys(FOLK)) {
     it(who + ' fights with what is his: he goes for them, strikes, throws them back and kills, and the hero stays out of it', async () => {
-      await free('lodge', who)
+      await free('trailer9', who)
       const m = g.mate, gun = m.tool.way === 'gun', kills = s.kills, sleeper = g.spawn('walker', m.x + 6, m.z + 7, {})
       Object.assign(s.follow, { wave: 3, left: 0 })
       Object.assign(s, { x: m.x - 1.5, z: m.z - 1.5 })
@@ -300,7 +300,7 @@ describe('Sever rescue in the game', () => {
   }
 
   it('he never fires through the hero', async () => {
-    await free('lodge', 'gunsmith')
+    await free('trailer9', 'gunsmith')
     const m = g.mate
     Object.assign(s.follow, { wave: 3, left: 0 })
     const f = g.spawn('walker', m.x + 5, m.z, { alert: true })
@@ -317,7 +317,7 @@ describe('Sever rescue in the game', () => {
   }, 60000)
 
   it('the page is loaded again in the middle of a stand: as many as were left come once more, and nothing that is over', async () => {
-    await free('lodge')
+    await free('trailer9')
     expect(together(60, () => s.follow.wave === 2 && s.follow.left > 0, 1.2)).toBe(true)
     run(0.4, false)
     const { wave, left, his } = s.follow, save = inv.restore(JSON.stringify(s), null) as any
@@ -333,7 +333,7 @@ describe('Sever rescue in the game', () => {
   }, 90000)
 
   it('somebody who was on his way before there were stands goes on from where he is', async () => {
-    await free('lodge')
+    await free('trailer9')
     const m = g.mate, e = entrance(), o = place(), at = { x: o.x + (e.x - o.x) * 0.6, z: o.z + (e.z - o.z) * 0.6 }
     s.follow = { k: s.follow.k, hp: 80, left: 7, x: at.x, z: at.z, met: 1, go: 1 }
     Object.assign(s, at)
@@ -348,7 +348,7 @@ describe('Sever rescue in the game', () => {
   }, 90000)
 
   it('stops when he is hurt too badly, and goes on when the hero has helped him up', async () => {
-    await free('lodge')
+    await free('trailer9')
     s.follow.wave = 3
     run(1.4)
     // Over his head stands how he is.
@@ -377,7 +377,7 @@ describe('Sever rescue in the game', () => {
   }, 60000)
 
   it('in automatic mode the hero goes with him and does not stop for twigs', async () => {
-    await free('lodge')
+    await free('trailer9')
     s.follow.wave = 3
     g.setAuto(true)
     const start = far(s, entrance())
@@ -388,7 +388,7 @@ describe('Sever rescue in the game', () => {
   }, 60000)
 
   it('at home the player says where he lives, and what he has fought with is given away then, once', async () => {
-    await free('lodge')
+    await free('trailer9')
     const tool = (FOLK as any).smelter.own[0], has = () => [...Object.values(s.gear), ...s.bag, ...s.chest].filter((v: any) => v?.k === tool).length
     expect(has()).toBe(0)
     await go(0)
@@ -414,7 +414,7 @@ describe('Sever rescue in the game', () => {
   }, 60000)
 
   it('when the hero faints on the way, the door stays open and one word is enough the next time', async () => {
-    await free('lodge')
+    await free('trailer9')
     run(2)
     const f = g.spawn('heavy', s.x + 0.9, s.z, { alert: true }), { name } = (FOLK as any).smelter
     f.fond = 1
@@ -424,7 +424,7 @@ describe('Sever rescue in the game', () => {
     choose()
     await until2(() => s.zone === 0 && !g.paused)
     expect([s.follow, people.waits(s, 'smelter'), people.open(s, 'smelter')]).toEqual([null, true, true])
-    await go(1)
+    await go(9)
     const o = place()
     Object.assign(s, { x: o.sill.x, z: o.sill.z })
     // He stands before his open door. Nobody comes from behind a second time: one word, and off, with only a few of them in

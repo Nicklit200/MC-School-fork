@@ -336,17 +336,27 @@ export const LEVELS = {
 export const HEARTY = 15, STURDY = 1.4;
 // What comes out of the mine, one after the other.
 export const ORES = ["coal", "iron", "lead", "coal", "sulfur", "iron", "coal", "copper", "lead", "iron", "coal", "sulfur", "stone", "iron", "coal", "lead", "copper", "sulfur", "coal", "iron"];
-// Where people sit and wait. zone: in which place, title and text: how the task is called, tool: what opens it, first: who
-// sat there before it was drawn anew in every game.
+// Where people sit and wait: behind locked doors in ordinary places, with a mattress, a candle and something to eat. zone: in which
+// place, title and text: how the task is called, tool: what opens it, one of these will do. room: a door inside of a house, box: a
+// closed box with one door that stands by itself: which door and which box is told by rooms.js. The others have rules of their own.
 export const SPOT = {
-  // Nothing opens the lodge but a fight: see siege.js.
-  lodge: { zone: 1, title: "Дым над бором", text: "Найти, кто топит печь в бору", tool: [], first: "carpenter" },
-  adit: { zone: 2, title: "Стук из карьера", text: "Откопать того, кто стучит", tool: ["pick"], first: "smelter" },
-  cell: { zone: 3, title: "Голос в эфире", text: "Найти человека в депо", tool: ["crowbar", "cutter"], first: "gunsmith" },
+  cell: { zone: 3, title: "Голос в эфире", text: "Найти человека в депо", tool: ["crowbar", "cutter"] },
+  office: { zone: 3, title: "Голос в эфире", text: "Найти человека в депо", tool: ["crowbar"], box: "booth" },
+  trailer9: { zone: 9, title: "Стук из леса", text: "Найти, кто стучит в дубовом лесу", tool: [], box: "trailer" },
+  wagon9: { zone: 9, title: "Стук из леса", text: "Найти, кто стучит в дубовом лесу", tool: ["crowbar"], box: "wagon" },
+  wagon10: { zone: 10, title: "Стук с рудника", text: "Найти, кто стучит на руднике", tool: ["crowbar"], box: "wagon" },
+  trailer10: { zone: 10, title: "Стук с рудника", text: "Найти, кто стучит на руднике", tool: [], box: "trailer" },
   // Nothing opens the cab: he needs time, and the hero has to give it to him, see combine.js.
-  cab: { zone: 4, title: "Гудки с фермы", text: "Найти, кто сигналит на ферме", tool: [], first: "mechanic" },
+  cab: { zone: 4, title: "Гудки с фермы", text: "Найти, кто сигналит на ферме", tool: [] },
+  study: { zone: 4, title: "Огонёк на ферме", text: "Найти, кто заперт на ферме", tool: ["crowbar"], room: true },
+  nursery: { zone: 4, title: "Огонёк на ферме", text: "Найти, кто заперт на ферме", tool: [], room: true },
   // More of them than anybody can beat: they have to be led away, see lure.js.
-  shop: { zone: 5, title: "Свет в магазине", text: "Найти, кто заперся в магазине", tool: [], first: "farmer" },
+  shop: { zone: 5, title: "Свет в магазине", text: "Найти, кто заперся в магазине", tool: [] },
+  flat: { zone: 5, title: "Стук в городке", text: "Найти, кто стучит в городке", tool: ["crowbar"], room: true },
+  store: { zone: 5, title: "Стук в городке", text: "Найти, кто стучит в городке", tool: ["crowbar"], room: true },
+  cells: { zone: 5, title: "Стук в городке", text: "Найти, кто стучит в городке", tool: [], room: true },
+  ward: { zone: 6, title: "Огонёк в больнице", text: "Найти, кто заперт в больнице", tool: ["crowbar"], room: true },
+  ward1: { zone: 6, title: "Огонёк в больнице", text: "Найти, кто заперт в больнице", tool: [], room: true },
 };
 // Who can be found. at: the station he makes better. gifts: what he has ready now and then, pause: seconds until the next
 // one, brings: what he has with him. own: what he hands to the hero when he is free, and how much of it is left.

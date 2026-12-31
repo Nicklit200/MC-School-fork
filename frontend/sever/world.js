@@ -5,23 +5,24 @@ import { ITEMS, LOOT, NODES, REGROW, FORT, BUILDS, LOOSE, SPOT, isTree } from ".
 import { put } from "./inventory.js";
 import { fillOf, isShelf } from "./stock.js";
 import { calling, guest, nameOf, open, shutIn, there, waits } from "./people.js";
+import { isWild } from "./atlas.js";
+import { knockAt } from "./knock.js";
+import { furnish } from "./knocker.js";
+import { BOOTH, BOXES as CABINS } from "./rooms.js";
 import { WRECK, lair, waiting } from "./cycle.js";
 import { shape } from "./grom.js";
 import { car } from "./car.js";
 import { lies } from "./wheels.js";
-import { crowd } from "./siege.js";
 import { LANE, crowd as gang } from "./combine.js";
 import { boxes } from "./cab.js";
 import { DOOR, mob, rear, within } from "./lure.js";
 import { worn } from "./guns.js";
 import { ways, push, pop } from "./ways.js";
 import * as places from "./places.js";
-import { isWild } from "./atlas.js";
 import { mark, moodOf, wake } from "./wild.js";
 import { mist } from "./mist.js";
 import { things, tumble } from "./shelves.js";
 import { dwell, whole } from "./manor.js";
-import { AT } from "./adit.js";
 import { villager } from "./homes.js";
 import { PARKED, besides, covers, deskOf, park, partsOf, berthOf } from "./bay.js";
 import * as hall from "./carbay.js";
@@ -34,17 +35,14 @@ import { seen } from "./field.js";
 import { M, soil, crackTex, tileTex, tree, scenery, houseWall, floorPiece, rand, reseed, leafFade, broadFade, barkFade, metalFade } from "./models.js";
 
 export const SETTLE = 240;
-// Where people wait to be found: in which place, behind what, and who walks around it.
+// Where people wait to be found in a place with rules of its own, behind what, and who walks around it. Everybody else sits behind a
+// locked door, see rooms.js and knocker.js.
 export const WAITS = {
-  // Far from every border: nobody shall think that he only has to take a step to be out.
+  // Far from every border: nobody shall think that he only has to take a step to be out. glade: middle and size of the ground before
+  // it on which nothing big grows, guard: those who have smelled him.
   cell: { at: [9.3, -9.7, 0], glade: [10.4, -6.6, 2.6], guard: [["walker", 10, -7.8], ["walker", 10.8, -7.8], ["runner", 8.2, -6.8]] },
-  // glade: middle and size of the ground before the door on which nothing big grows, and where nobody walks about but those
-  // who have smelled him. yard: the same all around it. siege: who stands there is told by siege.js.
-  // block: what stands before it and is in the way, there the water butt they have pushed over.
-  lodge: { at: [11, -13, 0], glade: [11.4, -8.7, 4.6], yard: [11, -13, 4.3], block: [[8.66, -11.08, 0.36], [8.88, -11.33, 0.2]], siege: true },
   // It is a house of the town, only its back door belongs to the scene, see town.js. lure: who stands there is told by lure.js.
   shop: { at: [DOOR.x, DOOR.z, 0], lure: true },
-  adit: { at: [...AT, 0], glade: [2, -13.4, 3.4], block: [[4.35, -13.85, 0.62]], guard: [["heavy", 2.8, -15], ["walker", 1.2, -15], ["runner", -1.6, -12.6]] },
   // moved: where it stands once it has driven. Who comes to it is told by combine.js.
   cab: { at: [LANE.from, LANE.z, 0], moved: [LANE.from + LANE.far, LANE.z, 0], hold: true },
 };
@@ -71,7 +69,7 @@ export const MOODS = [
   { sun: 0xffb274, power: 4.2, dir: [-8.5, 10.5, 5], sky: 0xb0b8dc, earth: 0x6c625c, fill: 2.6, fog: 0x2c2a34, near: 26, far: 46, grass: 0xa89c78, air: 0.85 },
 ];
 const RADIUS = { gnome: 0.24, flamingo: 0.24, owl: 0.28, tree: 0.36, birch: 0.3, oak: 0.5, maple: 0.4, fruit: 0.3, saw: 0.7, bike: 0.35, moto: 0.55, oldmoto: 0.8, v8stand: 0.7, wheelstand: 0.75, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, lead: 0.78, sulfur: 0.78, titan: 0.78, print: 0.3, friend: 0.3, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, cabinet: 0.5, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15, gift: 0.5 };
-const BOXES = { cab: [3.5, 1.4], cell: [2.7, 1.25], lodge: [1.9, 1.45], adit: [4.6, 2.5], mine: [1.4, 1.95], hut: [1.4, 1.2], camp: [1.4, 1.2], sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [0.98, 2.5], pickup: [0.9, 2.15], wardrobe: [0.88, 0.36], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], steelfence: [1, 0.15], fence: [1, 0.1], ...Object.fromEntries(Object.entries(BIG).map(([t, p]) => [t, p.half])),
+const BOXES = { cab: [3.5, 1.4], cell: [2.7, 1.25], ...Object.fromEntries(Object.entries(CABINS).map(([t, q]) => [t, [q.hw, q.hd]])), mine: [1.4, 1.95], hut: [1.4, 1.2], camp: [1.4, 1.2], sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [0.98, 2.5], pickup: [0.9, 2.15], wardrobe: [0.88, 0.36], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], steelfence: [1, 0.15], fence: [1, 0.1], ...Object.fromEntries(Object.entries(BIG).map(([t, p]) => [t, p.half])),
   // What is longer than deep, so that it matters which way it is turned.
   garage: [2.3, 1.8], carbay: hall.HALF, coop: [1.6, 1.3], moto: [0.46, 1.12], pot: [1.6, 0.9], bench: [1, 0.5], gunbench: [1, 0.5], saw: [1, 0.5], box: [0.55, 0.36], chest: [0.55, 0.36], smallbox: [0.39, 0.25], radio: [0.65, 0.42], stove: [0.46, 0.37], cabinet: [0.59, 0.32], board: [0.8, 0.12], bike: [0.3, 1] };
 // Nobody runs into these, but they need their room when he puts something down.
@@ -86,8 +84,9 @@ function sized(o) {
   const b = BOXES[o.t], c = Math.abs(Math.cos(o.rot)), n = Math.abs(Math.sin(o.rot));
   if (b && !(o.r && c > 0.01 && n > 0.01)) Object.assign(o, { hw: b[0] * c + b[1] * n, hd: b[1] * c + b[0] * n });
   else delete o.hw, delete o.hd;
-  // A car stands as it was pushed: what stops somebody is turned with it, for everything else its bounding box will do.
-  if (CARS[o.t]) o.turned = { hw: b[0], hd: b[1], c: Math.cos(o.rot), s: Math.sin(o.rot) };
+  // A car stands as it was pushed, and a booth, a wagon or a trailer as it fell: what stops somebody is turned with it. For everything
+  // else its bounding box will do.
+  if (CARS[o.t] || CABINS[o.t]) o.turned = { hw: b[0], hd: b[1], c: Math.cos(o.rot), s: Math.sin(o.rot) };
   // Into a garage one can go: only what stands in it stops somebody. desk: what his hand means in there.
   if (o.t === "cab" && o.x !== undefined) Object.assign(o, { parts: boxes(o.x, o.z), high: 3.4 });
   if (o.t === "garage" && o.x !== undefined) Object.assign(o, { parts: partsOf(o, o.built?.grade), desk: deskOf(o), high: 3.2 });
@@ -318,21 +317,17 @@ export function createWorld(scene, s, arrive) {
   reseed(712 + zone * 627 + (zone ? s.trips * 37 : 0));
   const patches = [];
 
-  const place = zone > 3 || wild ? places.createPlace(zone, { root, walls, openings, mood, state: s, arrive }) : null;
+  const place = zone > 3 || wild ? places.createPlace(zone, { root, walls, openings, mood, state: s, arrive, knocks: knockAt(s, zone) }) : null;
   // The yard of a settlement is wider. It may grow while he looks at it.
   let edge = place?.edge ?? (zone ? EDGE : edgeOf(s, EDGE));
   // Whoever has not been found yet, with those who have smelled him. The empty place stays.
   for (const [p, w] of Object.entries(WAITS)) if (SPOT[p].zone === zone && !wild) {
     const k = s.cast[p];
-    // As long as nobody has seen her lamp there is nobody in the shop yet.
-    const o = add(p, ...(w.moved && (!waits(s, k) || open(s, k)) ? w.moved : w.at), { who: k, empty: !waits(s, k) || !there(s, p) || (!!w.lure && !open(s, k) && !calling(s, p)), open: open(s, k) });
-    // Nobody has come here yet: shut and dark, see den.js.
-    if (waits(s, k) && !there(s, p)) o.still = true;
+    // As long as nobody has seen her lamp there is nobody in the shop yet. The combine stands where it has driven, if it ever has.
+    const o = add(p, ...(w.moved && k && (!waits(s, k) || open(s, k)) ? w.moved : w.at), { who: k, empty: !waits(s, k) || !there(s, p) || (!!w.lure && !open(s, k) && !calling(s, p)), open: open(s, k) });
     if (w.lure) { Object.assign(o, { hw: 0, hd: 0 }); if (!o.empty) spawns.push(...(o.open ? rear() : mob()).map((q) => ({ ...q, guard: true }))); continue; }
-    for (const [x, z, r] of w.block || []) objects.push({ t: "block", g: o.g, x, z, l: 0, rot: 0, r, size: 1 });
     if (o.empty) continue;
-    if (waits(s, k) && w.siege) for (const q of crowd(s, open(s, k))) spawns.push({ ...q, x: w.at[0] + q.x, z: w.at[1] + q.z, guard: true });
-    else if (w.hold) { if (waits(s, k)) for (const q of gang(s, open(s, k))) spawns.push({ ...q, x: o.x + q.x, z: o.z + q.z, guard: true }); }
+    if (w.hold) { if (waits(s, k)) for (const q of gang(s, open(s, k))) spawns.push({ ...q, x: o.x + q.x, z: o.z + q.z, guard: true }); }
     else if (waits(s, k) && !open(s, k) && calling(s, p)) for (const [kind, x, z] of w.guard) foe(kind, x, z, { guard: true });
   }
   if (place) {
@@ -398,6 +393,8 @@ export function createWorld(scene, s, arrive) {
     patches.push([0, 4, 19], [0, -10, 16], [13, 8, 9], [-13, 8, 9]);
     for (const [x, z, r] of [[-8, 10, 0], [-8, 3.6, 0], [-12, 8, 0], [8, 10, 0], [12, 4.5, 0], [8, 0, Math.PI / 2], [-13, -5, 0], [13.7, -13.6, 0], [-6, -4.5, Math.PI / 2]]) add("container", x, z, r);
     for (let i = -9; i < 10; i++) if (Math.abs(i) > 1) add("fence", i * 2, -18.5);
+    // The booth of the guards: always locked, and sometimes somebody is in it.
+    add("booth", ...BOOTH);
     for (const [x, z, r] of [[-3, 13, 0.7], [4, 4, -0.8], [-4, -9, 2.4], [6, -12, 0.75]]) {
       const o = add("lamp", x, z, r), l = new T.PointLight(0xffc27a, 30, 12, 1.7);
       l.position.set(x + Math.sin(r) * 0.95, 4.2, z + Math.cos(r) * 0.95);
@@ -449,6 +446,8 @@ export function createWorld(scene, s, arrive) {
   plan.length = 0;
   // To the wood and the quarry he walks: what he rides comes along only when he has been further out on the same outing.
   if (zone && !place) { const ride = s.cycle?.out && waiting(s); if (ride && ride.t !== "truck") add(ride.t, spots[0][0] + 1.6, spots[0][1] + 0.4, 0.6, { built: ride, store: ride, name: BUILDS[ride.t].name }); }
+  // Doors somebody knocks at from inside, and who or what is behind them.
+  const taps = furnish({ s, zone, place, root, objects, spawns, add, start: spots[0], edge });
   const wind = { value: 0 }, land = place ? null : ground(root, zone, mood, patches, wind, edge), thin = mist(place?.root || root, edge, scene.fog?.color || new T.Color(mood.fog), wind);
   // Around a settlement stands a fence. Nobody ever touches it: it stands beyond the line where the map begins.
   let fence = !zone && s.town ? palisade(root, edge) : null;
@@ -511,7 +510,7 @@ export function createWorld(scene, s, arrive) {
     return !A.size || !B.size || [...A].some((n) => B.has(n));
   }
   // First barrier on the straight line between two points. Shots pass windows and slits.
-  const TALL = ["container", "truck", "pickup", "ruin", "well", "garage", "carbay", "cab", ...Object.keys(BIG)];
+  const TALL = ["container", ...Object.keys(CABINS), "truck", "pickup", "ruin", "well", "garage", "carbay", "cab", ...Object.keys(BIG)];
   const AFAR = { t: "storey" };
   function between(a, b, shot) {
     const floor = a.l || 0;
@@ -563,8 +562,19 @@ export function createWorld(scene, s, arrive) {
   place?.onchange((x, z, l) => routes[l]?.forget({ x, z }));
   // The end of a flight of stairs that belongs to a storey, and the other one.
   const ends = (f, l) => { const low = { x: f.x0 - f.dx * 0.35, z: f.z0 - f.dz * 0.35, l: f.a }, top = { x: f.x1 + f.dx * 0.35, z: f.z1 + f.dz * 0.35, l: f.b }; return l === f.a ? [low, top] : [top, low]; };
+  // The nearest flight of stairs that leads towards another storey, with its near and its far end.
+  function flight(from, to) {
+    const l = from.l || 0, next = l + Math.sign((to.l || 0) - l), all = place.stairs.filter((f) => (f.a === l && f.b === next) || (f.b === l && f.a === next)).map((f) => ends(f, l)), cost = ([near, far]) => Math.hypot(near.x - from.x, near.z - from.z) + Math.hypot(far.x - to.x, far.z - to.z);
+    return all.sort((a, b) => cost(a) - cost(b))[0] || null;
+  }
+  const lead = (from, to) => (place && to.l !== undefined && (from.l || 0) !== (to.l || 0) ? { ...(flight(from, to)?.[0] || to), l: from.l || 0, high: 1.5 } : to);
   function wayIn(from, to, who) {
     const l = from.l || 0, stair = place.stairAt(to.x, to.z, l);
+    // Somebody is on another storey: to the stairs, and over them.
+    if (to.l !== undefined && to.l !== l) {
+      const q = flight(from, to), on = place.stairAt(from.x, from.z, l);
+      return !q ? [] : on && on.along(q[1].x - (q[1].x - q[0].x) * 0.2, q[1].z - (q[1].z - q[0].z) * 0.2) !== null ? [q[1]] : [...route(l).path(from, q[0], who), ...q];
+    }
     // A step onto the stairs means to go all the way.
     if (stair && !place.stairAt(from.x, from.z, l)) { const [near, far] = ends(stair, l); return [...route(l).path(from, near, who), near, far]; }
     return route(l).path(from, to, who);
@@ -608,7 +618,7 @@ export function createWorld(scene, s, arrive) {
     cars, roll,
     // The ways around a car are looked at again, where it was and where it is.
     parked(...at) { grids = {}; for (const p of at) routes[p.l || 0]?.forget(p, 3.4); },
-    house, root, objects, walls, spawns, mood, wind, lodge, blocked, meets, between, joined, openings, outside: () => Math.max(...areas().sizes), set, mend, path: place ? (from, to, limit, who = "hero") => wayIn(from, to, who) : path, chase, ends, centre, add, free, start: spots[0], get edge() { return edge; }, place, get fence() { return fence; },
+    house, root, objects, walls, spawns, mood, wind, lodge, blocked, taps, meets, between, joined, openings, outside: () => Math.max(...areas().sizes), set, mend, path: place ? (from, to, limit, who = "hero") => wayIn(from, to, who) : path, lead, chase, ends, centre, add, free, start: spots[0], get edge() { return edge; }, place, get fence() { return fence; },
     // The yard gets a third more room: from now on for everybody, and to be seen as far as step() says. See founding.js.
     widen() {
       const from = edge;

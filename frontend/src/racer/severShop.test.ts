@@ -86,33 +86,9 @@ describe('The rules of the shop', () => {
 
 describe('Who sits in the shop', () => {
   const game = (more: any = {}) => ({ ...(inv.fresh() as any), ...more })
-  it('in a new game anybody may sit anywhere, and nobody sits in two places', () => {
-    const seen: Record<string, Set<string>> = Object.fromEntries(Object.keys(SPOT).map((p) => [p, new Set()]))
-    for (let i = 0; i < 400; i++) {
-      const cast = people.draw(game())
-      expect(Object.keys(cast).sort()).toEqual(Object.keys(SPOT).sort())
-      expect(new Set(Object.values(cast)).size).toBe(Object.keys(SPOT).length)
-      for (const [p, k] of Object.entries(cast)) seen[p].add(k as string)
-    }
-    // Only the first one he finds, in the depot, is always one of two.
-    for (const p of Object.keys(SPOT)) expect(seen[p].size, p).toBe(p === 'cell' ? 2 : Object.keys(SPOT).length)
-  })
-  it('in a game that has its draw already she gets the shop, and everybody else stays where he was', () => {
-    const old = [['carpenter', 'smelter', 'gunsmith'], ['smelter', 'gunsmith', 'carpenter'], ['gunsmith', 'carpenter', 'smelter']]
-    for (const [lodge, adit, cell] of old) for (let i = 0; i < 20; i++) {
-      expect(people.draw(game({ cast: { lodge, adit, cell }, count: { 'call:lodge': 1 } }))).toMatchObject({ lodge, adit, cell, shop: 'farmer' })
-      // Whoever lives at home or is on his way is not lost either.
-      const s = game({ cast: { lodge, adit, cell }, folk: { [lodge]: { x: 1, z: 1, t: 0 } }, follow: { k: adit, hp: 50, left: 1 } })
-      expect(people.draw(s)).toMatchObject({ lodge, adit, cell, shop: 'farmer' })
-    }
-    // The draw is written down: the next time nothing changes.
-    const s = game({ cast: { lodge: 'carpenter', adit: 'smelter', cell: 'gunsmith' } })
-    s.cast = people.draw(s)
-    expect(people.draw(s)).toEqual(s.cast)
-  })
   it('her light is seen when the road to the town is free and somebody lives at home', () => {
     const roads = Object.fromEntries(['bor', 'quarry', 'depot', 'farm', 'town', 'hospital'].map((id) => [id, { v: 2, been: true, open: true, dead: Array.from({ length: 60 }, (_, i) => i).flatMap((i) => 'abcdefgh'.split('').map((c) => c + i)) }]))
-    const s = game({ cast: { lodge: 'carpenter', adit: 'smelter', cell: 'gunsmith', shop: 'farmer' }, folk: {} })
+    const s = game({ cast: { cell: 'carpenter', trailer9: 'smelter', study: 'mechanic', ward: 'gunsmith', shop: 'farmer' }, folk: {} })
     expect(people.calling(s, 'shop')).toBe(false)
     s.count['call:shop'] = 1
     expect(people.calling(s, 'shop'), 'who has been seen once stays').toBe(true)
@@ -134,7 +110,7 @@ describe('Words at the shop', () => {
     expect(need({ folk: { carpenter: {} }, count: {} }, 'farmer')).toBe('У нас поселение. Фермер нам нужен.')
   })
   it('know that she is a woman', () => {
-    const s = { ...(inv.fresh() as any), cast: { shop: 'farmer', lodge: 'carpenter' }, folk: {}, follow: { k: 'farmer', hp: 100, left: 0, go: 0, met: 0 } }
+    const s = { ...(inv.fresh() as any), cast: { shop: 'farmer', cell: 'carpenter' }, folk: {}, follow: { k: 'farmer', hp: 100, left: 0, go: 0, met: 0 } }
     expect([people.nameOf(s, 'farmer'), people.nameOf(s, 'carpenter')]).toEqual(['Незнакомка', 'Незнакомец'])
     expect(people.line(s, 'farmer').text).toBe('Позвать её в поселение')
     s.count['met:farmer'] = 1

@@ -3,8 +3,7 @@
 import * as T from "three";
 import { Batch, U } from "./batch.js";
 import { apart, rand } from "./dice.js";
-import { pointer } from "./lodge.js";
-import { box } from "./models.js";
+import { Kit, ball, box } from "./models.js";
 import { HULL, LANE } from "./combine.js";
 import { diesel } from "./diesel.js";
 
@@ -332,6 +331,17 @@ export const COMBINE = {
 // What stands in the way of others, in the measures of the farm: at is the middle of the machine.
 export const boxes = (x, z) => HULL.map(([dx, dz, hw, hd, tall]) => ({ x: x + dx, z: z + dz, hw, hd, tall }));
 
+// An arrow of wood with a small picture burnt into it. It points along its own x and leans back: he looks at it from above.
+// burn: what is on it.
+function pointer(burn) {
+  const k = new Kit(), arrow = new T.Shape([[0, 0.12], [0.62, 0.12], [0.62, 0], [1, 0.5], [0.62, 1], [0.62, 0.88], [0, 0.88], [0.07, 0.5]].map((p) => new T.Vector2(...p))), flat = (d) => new T.ExtrudeGeometry(arrow, { depth: d, bevelEnabled: false }), lean = -0.95, y = 1.28;
+  k.add("wood", box, 0xab8a62, [0, 0.64, -0.03], [0.15, 1.3, 0.15]).add("wood", box, 0xab8a62, [0, 1.16, -0.02], [0.13, 0.5, 0.1], [lean, 0, 0]).add("rock", ball, 0x9a969c, [0.02, 0.04, 0.02], [0.44, 0.2, 0.42]);
+  // Everything on the board: right and up along it, and how far it stands out.
+  const at = (x, u, out) => [x, y + u * Math.cos(lean) - out * Math.sin(lean), 0.04 + u * Math.sin(lean) + out * Math.cos(lean)], on = (kind, geo, hex, x, u, out, size, roll = 0) => k.add(kind, geo, hex, at(x, u, out), size, [lean, 0, roll]);
+  k.add("wood", flat(1), 0x8f6a42, at(-0.68, -0.4, -0.02), [1.62, 0.8, 0.07], [lean, 0, 0]).add("wood", flat(1), 0xffe0a4, at(-0.6, -0.33, 0.052), [1.46, 0.66, 0.02], [lean, 0, 0]);
+  burn(on, 0x35231a);
+  return k.mesh();
+}
 // The post at the gate: an ear of wheat and a gear wheel are burnt into it.
 export const signpost = () => pointer((on, dark) => {
   on("plain", box, dark, -0.34, -0.02, 0.075, [0.03, 0.36, 0.012], -0.25);
