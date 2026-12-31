@@ -121,7 +121,7 @@ export function createChart({ g, s, btn, art, at }) {
       const r = ROADS[road], shut = r.to === null || !!closed(r.to), rest = shut ? [] : left(s, r);
       return { road, key, how: shut ? "shut" : isClear(s, r) ? "free" : "open", rest, at: r.groups.map((v) => v.at / r.length) };
     });
-    return { reach: reachOf(s), town: !!s.town, built: (s.built || []).map(({ t, x, z, rot }) => ({ t, x, z, rot })), ways, signs: PINS.filter((p) => p.spot).flatMap((p) => signsAt(s, p.spot).map((q) => ({ spot: p.spot, kind: q.kind }))) };
+    return { reach: reachOf(s), town: !!s.town, estate: { ...s.estate }, built: (s.built || []).map(({ t, x, z, rot, car }) => ({ t, x, z, rot, car })), ways, signs: PINS.filter((p) => p.spot).flatMap((p) => signsAt(s, p.spot).map((q) => ({ spot: p.spot, kind: q.kind }))) };
   }
   // Where he is and where a place lies on the map.
   const point = (key) => (key === "far" ? AIRFIELD : PINS.find((p) => p.key === key)?.at || [0, 0]);

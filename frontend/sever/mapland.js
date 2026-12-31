@@ -65,7 +65,7 @@ function near(x, z, r, fn) {
 
 // ---------- everything on it ----------
 const BARK = 0x5b4636, STEEL = 0x77858c, RUST = 0xa2583a, DARK = 0x1a1d1e, LIT = 0xffd98a, WHITE = 0xe9e6dc, CONCRETE = 0xb9b6ac;
-// state: what is different in every game, see stateOf() in mapview.js: { ways: [{ road, key, how, rest }], town, built, signs, here }.
+// state: what is different in every game, see stateOf() in mapview.js: { ways: [{ road, key, how, rest }], town, estate, built, signs, here }.
 export function build(state) {
   const { high, wet } = shapeLand(), m = new Clay(), bare = new Uint8Array(BX * BZ);
   // How high the ground is at any point, between the corners of the net just as it is drawn.
