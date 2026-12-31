@@ -12,7 +12,7 @@ import * as pins from '../../sever/pins.js'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
-import { BUILDS, ITEMS, RECIPES, STEPS } from '../../sever/data.js'
+import { BUILDS, ITEMS, RECIPES, STAYS, STEPS } from '../../sever/data.js'
 
 // The machine of the checks is a slow one: a long game in a test may take its time.
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
@@ -60,7 +60,7 @@ describe('Sever rig, the rules', () => {
     expect(BUILDS.bike.cost).toEqual({ bikeframe: 1, wheel: 2, chain: 1, bikebar: 1, bikeseat: 1, pedals: 1, carrier: 1, bolts: 5, tape: 10, ingot: 5 })
     expect(cycle.PARTS).toEqual(rig.RIG.bike.rare)
     expect(cycle.ALL).toBe(6)
-    for (const k of cycle.PARTS) { expect(RECIPES[k], k).toBeUndefined(); expect(ITEMS[k].keep).toBe(true) }
+    for (const k of cycle.PARTS) { expect(RECIPES[k], k).toBeUndefined(); expect(STAYS, k).not.toContain(k) }
     for (const k of ['pedals', 'carrier']) expect(RECIPES[k].at, k).toBe('bench')
     // The other two as they were.
     expect(BUILDS.moto.cost).toEqual({ frame: 1, block: 1, gastank: 1, tyre: 2, battery: 1, steel: 4, bolts: 8, tape: 2 })

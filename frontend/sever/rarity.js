@@ -16,3 +16,6 @@ export const RARITY = RARE;
 // Small things he makes by the dozen are ready soonest. Seconds of a hand that knows how, from sitting down to "ready".
 const LONG = [0, 6.5, 10, 16, 24, 32];
 export const longOf = (k) => (rareOf(k) === 1 && !ITEMS[k].slot ? 4.5 : LONG[rareOf(k)]);
+// Its word in its colour, for the page of a thing, and the class that brings the colour, see rarity.css.
+export const gradeOf = (k) => (ITEMS[k] ? "r" + rareOf(k) : "");
+export const gradeTag = (k) => (ITEMS[k] ? '<em class="rare ' + gradeOf(k) + '">' + GRADE[rareOf(k)] + "</em>" : "");

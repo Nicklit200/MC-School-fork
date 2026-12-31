@@ -258,7 +258,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
   veil.visible = false;
   cam.add(veil);
   let mist = 0;
-  let kick = 0, thrust = 0, step = 0, sway = 0, clock = 0, shake = 0, jolt = 0, hop = 0, roll = 0, tall = 390, down = 0, bump = 0, fallen = 0, revs = 0;
+  let kick = 0, thrust = 0, step = 0, sway = 0, clock = 0, shake = 0, jolt = 0, hop = 0, roll = 0, tall = 390, down = 0, bump = 0, fallen = 0, revs = 0, dead = null;
   // What was hit and flies: straw and boards go to pieces, a wreck turns over and lies there.
   const thrown = [];
   function smash(o, side, power = 1) {
@@ -305,6 +305,14 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
       cam.rotation.set(cam.rotation.x + lies * 0.5 - spin * 0.75, way * lies * -0.3, roll + way * (lies * 0.95 + spin * 0.25), "YXZ");
       fallen = lies;
     } else fallen = Math.max(0, fallen - dt * 4);
+    // He is dead: he goes down on his side into the grass, looks up once more, and does not get up again.
+    if (dead) {
+      const u = Math.min(1, (dead.t += dt) / 0.9), lies = u * u * (3 - 2 * u);
+      cam.position.y += (0.32 - cam.position.y) * lies;
+      cam.position.x += dead.side * lies * 0.5;
+      cam.rotation.set(cam.rotation.x + lies * 0.36, dead.side * lies * -0.35, cam.rotation.z + dead.side * lies * (steady ? 0.5 : 1.05), "YXZ");
+      fallen = Math.max(fallen, lies);
+    }
     lawn.move(x, z, m);
     U.focus.value[0].set(x, 0, z, 0);
     for (const v of sights) v.o.visible = v.goal ? length - m < near41 : z - v.edge < BLIND;
@@ -418,6 +426,8 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     // Somebody small flies aside, or a big one throws him. side: where that one is.
     ram() { bump = 1; shake = Math.max(shake, 0.45); },
     thrown(side) { down = -side || 1; shake = 1; },
+    // The last of all pictures. side: where the one was who has got him, he falls to the other one.
+    die(side) { dead = { t: 0, side: -side || 1 }; shake = 1; },
     get revs() { return revs; },
     // He has run into something: over a low thing he hops, a high one stops him.
     trip(high) { jolt = 1; hop = high ? 0 : 1; if (high) shake = Math.max(shake, 0.7); },

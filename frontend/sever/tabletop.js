@@ -21,6 +21,7 @@ import { BEND, cord, partOf, partsOf, pieces, wire } from "./gunparts.js";
 import { band, covers, mask, rings } from "./chalk.js";
 import { desk, glows } from "./desk.js";
 import "./tablesound.js";
+import "./kits/toolsound.js";
 
 // The picture in points: so high it always is, and so wide at least, whatever the screen.
 export const HIGH = 373, WIDE = 663;
@@ -657,7 +658,7 @@ export function createTable(g) {
       const it = ITEMS[k], t = twice(s, k), master = lives(s, "gunsmith") ? FOLK.gunsmith.name : "Оружейник", w = $(".prize"), more = room(k), now = learned(s, k);
       if (kit) {
         w.innerHTML = "<h1>" + it.name + (given.n > 1 ? ": " + given.n : " " + isReady(k)) + "</h1>" + (gain() || "<p>Ошибок: " + bad + "</p>") + '<div><button data-t="have" class="gold">Забрать</button></div>';
-      } else w.innerHTML = "<h1>" + it.name + (it.she ? " готова" : " готов") + "</h1><p" + (given.clean ? ' class="clean">Без ошибок: +15% выстрелов' : ">Ошибок: " + bad + ". Без них было бы на 15% больше выстрелов") + "</p>" + (t && !given.before ? "<p>" + pips(t) + (now ? master + " теперь соберёт " + (it.she ? "её" : "его") + " сам" : master + " сможет собирать сам: " + t[0] + " из " + t[1]) + "</p>" : "") +
+      } else w.innerHTML = "<h1>" + it.name + (it.she ? " готова" : " готов") + "</h1><p" + (given.clean ? ' class="clean">Без ошибок: на 15% прочнее' : ">Ошибок: " + bad + ". Без них было бы на 15% прочнее") + "</p>" + (t && !given.before ? "<p>" + pips(t) + (now ? master + " теперь соберёт " + (it.she ? "её" : "его") + " сам" : master + " сможет собирать сам: " + t[0] + " из " + t[1]) + "</p>" : "") +
         '<div><button data-t="have" class="gold">Забрать</button>' + (more && more !== "full" ? '<button data-t="again">Собрать ещё</button>' : "") + "</div>";
       w.hidden = false;
       void w.offsetWidth;

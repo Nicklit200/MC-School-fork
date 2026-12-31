@@ -26,10 +26,11 @@ function pen(out, belly, own) {
     bore: () => t,
     pin: (kind, hex, y, z, r, thick, { x = 0 } = {}) => add(thick / 2 - x, ring(y, z, r), { thin: true }),
     screw: (y, z, r, thick) => add(thick / 2, ring(y, z, r), { thin: true }).line(0, [y - r * 0.6, z - r * 0.35], [y + r * 0.6, z + r * 0.35], 0, thick + 0.001),
-    mark: (hex, pts, thick, { x = 0 } = {}) => add(thick / 2 - x + 0.0005, round(pts), { thin: true }),
+    // Light leaves no line on paper.
+    mark: (hex, pts, thick, { x = 0, kind } = {}) => (kind === "glow" ? t : add(thick / 2 - x + 0.0005, round(pts), { thin: true })),
     line: (hex, a, b, w, thick, { x = 0 } = {}) => add(thick / 2 - x + 0.0005, [a, b], { thin: true, open: true }),
     coil: (hex, from, to, z, R, r, turns, { x = 0 } = {}) => add(R - x, Array.from({ length: turns * 2 + 1 }, (_, i) => [from + ((to - from) * i) / (turns * 2), z + (i % 2 ? R : -R)]), { open: true }),
-    wire: (kind, hex, pts) => add(0.02, pts.map(([x, y, z]) => (belly ? [y, -x] : [y, z])), { open: true }),
+    wire: (kind, hex, pts) => (kind === "glow" ? t : add(0.02, pts.map(([x, y, z]) => (belly ? [y, -x] : [y, z])), { open: true })),
     ball: (kind, hex, y, z, r, { x = 0 } = {}) => add(r - x, ring(y, z, r)),
     own, top: () => (belly ? pen(belly, belly, own) : t),
   };

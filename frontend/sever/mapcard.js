@@ -5,7 +5,8 @@ import { PINS, RINGS, WAYS, isWild, spotOf, spotsOf } from "./atlas.js";
 import { count } from "./inventory.js";
 import * as rig from "./rig.js";
 import { MARKS, glyph, mark } from "./icons.js";
-import { ROADS, feelOf, isClear, left, lockOf, opensWith, progressOf, total } from "./roads.js";
+import { ROADS, cleared, clearedAt, feelOf, isClear, left, lockOf, opensWith, progressOf } from "./roads.js";
+import { bar, saying, shade } from "./clearing.js";
 import { WORDS, caller, lives } from "./people.js";
 import * as cycle from "./cycle.js";
 import { partIn, where as lying } from "./wheels.js";
@@ -37,7 +38,9 @@ export function createChart({ g, s, btn, art, at }) {
     const home = g.journey(0);
     return home.guide ? { ...home, wait: home.guide } : { ...home, stop: home.road ? 0 : i };
   };
-  const fields = (road) => { const rest = left(s, road); return '<ul class="fields">' + road.groups.map((v, i) => '<li class="' + (rest[i] ? "" : "ok") + '">' + v.name + "<b>" + (rest[i] || glyph("check")) + "</b></li>").join("") + "</ul>"; };
+  // How far the whole road is cleared, and around which of its landmarks somebody still walks about: a sign where it is quiet, a line
+  // that has not grown to its end where it is not. No numbers: nobody tells him how many there are.
+  const fields = (road) => bar(cleared(s, road)) + '<ul class="fields">' + road.groups.map((v, i) => { const n = clearedAt(s, road)[i]; return '<li class="' + (n < 100 ? "" : "ok") + '" data-k="' + shade(n) + '" aria-label="' + v.name + ": " + saying(n).toLowerCase() + '">' + v.name + (n < 100 ? '<i style="width:' + n + '%"></i>' : "<b>" + glyph("check") + "</b>") + "</li>"; }).join("") + "</ul>";
   // Why it is worth clearing.
   const reward = (road) => { const list = opensWith(road).filter((i) => lockOf(s, i) === road).map((i) => ZONES[i].name + (grounded(s, i) ? " (нужен " + BY[NEED[farOf(i)]][1].replace("машина", "«Гром»") + ")" : "")); return list.length ? '<p class="note">Очистите дорогу, и откроется: ' + list.join(", ") + ".</p>" : ""; };
   // The mechanic has told him what to look for: then the map knows where it lies.
@@ -58,14 +61,14 @@ export function createChart({ g, s, btn, art, at }) {
     if (tow && !here) return '<p class="trail free">' + glyph("check") + tow + " едет за вами и заберёт «Гром». Дорога спокойная</p>";
     if (guide && !here) return '<p class="trail free">' + glyph("check") + guide + " знает тропу в обход тумана</p>";
     if (!road) return free && !here ? '<p class="trail free">' + glyph("check") + "Дорога свободна. Безопасно в обе стороны</p>" : "";
-    const rest = left(s, road), n = rest.reduce((a, b) => a + b, 0), been = progressOf(s, road).been, known = been || n < total(road);
-    return (stop === place ? "" : '<p class="note">Дорога туда идёт не прямо. Сначала ' + ZONES[stop].to.toLowerCase() + ".</p>") + '<p class="trail">' + how + "<b>" + road.length + "\u00a0м</b>" + word.toLowerCase().replace("громе", "Громе") + ", около " + Math.round(road.length / feelOf(road, by || undefined).speed) + "\u00a0с. " + (known ? "В тумане " + (n === 1 ? "остался " : "осталось ") + n + " из " + total(road) : "В тумане кто-то бродит") + "</p>" + (known ? fields(road) : "") + (sit ? "" : reward(road));
+    const { been } = progressOf(s, road), known = been || cleared(s, road) > 0;
+    return (stop === place ? "" : '<p class="note">Дорога туда идёт не прямо. Сначала ' + ZONES[stop].to.toLowerCase() + ".</p>") + '<p class="trail">' + how + "<b>" + road.length + "\u00a0м</b>" + word.toLowerCase().replace("громе", "Громе") + ", около " + Math.round(road.length / feelOf(road, by || undefined).speed) + "\u00a0с" + (known ? "" : ". В тумане кто-то бродит") + "</p>" + (known ? fields(road) : "") + (sit ? "" : reward(road));
   }
   const glyphOf = (by) => (CLASS[by] ? glyph(CLASS[by]) : mapGlyph("foot"));
   // Another road has to be free first.
   function barred(place, name, lock) {
-    const rest = left(s, lock), ready = !lockOf(s, lock.to), goal = ZONES[lock.to];
-    return head(place, name) + finds(place) + '<p class="info">' + ZONES[place].info + '.</p><p class="trail">' + glyph("lock") + "Пока закрыто</p><p>Сначала очистите дорогу " + goal.to.toLowerCase() + (ready ? ": в тумане осталось " + rest.reduce((a, b) => a + b, 0) + " из " + total(lock) : ". Она пока тоже закрыта") + ".</p>" + (ready ? fields(lock) : "") +
+    const ready = !lockOf(s, lock.to), goal = ZONES[lock.to];
+    return head(place, name) + finds(place) + '<p class="info">' + ZONES[place].info + '.</p><p class="trail">' + glyph("lock") + "Пока закрыто</p><p>Сначала очистите дорогу " + goal.to.toLowerCase() + (ready ? "" : ". Она пока тоже закрыта") + ".</p>" + (ready ? fields(lock) : "") +
       "<footer>" + btn("place:" + keyOf(lock.to), goal.name, "wide") + "</footer></section>";
   }
   // Too far for him: why, and what he still needs. What lies at home counts wherever he looks at the map.
