@@ -19,8 +19,6 @@ import { POOLS } from '../../sever/loot.js'
 import { ROADS, isRun, lockOf } from '../../sever/roads.js'
 // @ts-ignore: plain JS game module
 import { createWorld } from '../../sever/world.js'
-// @ts-ignore: plain JS game module
-import { refund } from '../../sever/yard.js'
 
 // The machine of the checks is a slow one: a long game in a test may take its time.
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
@@ -203,9 +201,6 @@ describe('Sever parts of the bicycle', () => {
     expect(cycle.lack(t)).toEqual(['wheel'])
   })
 
-  it('are given back when he takes the bicycle apart', () => {
-    expect(refund(bike())).toEqual({ wheel: 2, chain: 1, ingot: 3, bolts: 2, tape: 1 })
-  })
 })
 
 describe('Sever wreck in the grass', () => {

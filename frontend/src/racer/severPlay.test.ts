@@ -585,7 +585,7 @@ describe('Sever storehouse in the game', () => {
     expect([of(s.chest, 'stone'), of(s.bag, 'stone')]).toEqual([4, 0])
     s.chest.fill({ k: 'log', n: 20 })
     s.bag[0] = { k: 'stone', n: 8 }
-    expect(faint()).toMatch(/Склад полон, остальное осталось в рюкзаке\. Поставьте ещё полку\./)
+    expect(faint()).toMatch(/Склад полон, остальное осталось в рюкзаке\. Улучшите склад\./)
     expect([of(s.chest, 'stone'), of(s.bag, 'stone')]).toEqual([0, 4])
   })
 
@@ -772,6 +772,6 @@ describe('Sever storehouse in the game', () => {
     s.chest.fill({ k: 'stone', n: 20 })
     s.chest[0] = { k: 'log', n: 7 }
     s.bag.fill({ k: 'stone', n: 20 })
-    expect([g.craft('plank', 2), of(s.chest, 'log'), $('#toast').textContent]).toEqual([undefined, 7, 'Склад и рюкзак полны. Поставьте ещё полку'])
+    expect([g.craft('plank', 2), of(s.chest, 'log'), $('#toast').textContent]).toEqual([undefined, 7, 'Склад и рюкзак полны. Улучшите склад'])
   })
 })

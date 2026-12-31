@@ -240,7 +240,7 @@ describe('Sever storehouse window', () => {
     g.panel.refresh()
     expect([state(), op('more').className]).toEqual([['30 / 30', 'full', '100%', 'Склад полон.'], 'gold wide'])
     twice('bag:1')
-    expect([s.bag[1], text('.stock .note')]).toEqual([{ k: 'nails', n: 2 }, 'Склад полон. Поставьте ещё полку, и места станет больше.'])
+    expect([s.bag[1], text('.stock .note')]).toEqual([{ k: 'nails', n: 2 }, 'Склад полон. Улучшите склад, и места станет больше.'])
     // The button leads to a shelf he could build.
     op('more').click()
     expect([g.panel.mode, text('.blue h2')]).toEqual(['craft', 'Малая полка'])
@@ -579,7 +579,7 @@ describe('Sever packing before an outing', () => {
     for (let i = 0; i < 15; i++) s.chest[i] = g.make('log', 20)
     g.panel.refresh()
     tap('bag:20')
-    expect([s.bag[20].n, note()]).toEqual([20, 'Склад полон. Поставьте ещё полку, и места станет больше.'])
+    expect([s.bag[20].n, note()]).toEqual([20, 'Склад полон. Улучшите склад, и места станет больше.'])
   })
 
   it('heals him with the weakest that lies at home, and says what is missing in one line', () => {
@@ -672,9 +672,9 @@ describe('Sever words about the storehouse', () => {
     vi.advanceTimersByTime(8000)
     expect($('.brought')).toBeNull()
     g.panel.brought([['log', 1]], false, ['bag'])
-    expect(text('.brought p')).toBe('Склад полон, часть вещей осталась в рюкзаке. Поставьте ещё полку.')
+    expect(text('.brought p')).toBe('Склад полон, часть вещей осталась в рюкзаке. Улучшите склад.')
     g.panel.brought([], false, ['trunk'])
-    expect([text('.brought h3'), text('.brought p')]).toEqual(['Склад полон', 'Всё осталось в багажнике велосипеда. Поставьте ещё полку.'])
+    expect([text('.brought h3'), text('.brought p')]).toEqual(['Склад полон', 'Всё осталось в багажнике велосипеда. Улучшите склад.'])
   })
 
   it('has a label at the shelves that says how full they are', () => {

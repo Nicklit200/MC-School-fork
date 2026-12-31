@@ -106,7 +106,7 @@ export function createBase(g) {
     if (ghost) { ghost.removeFromParent(); wipe(ghost); ghost = null; }
     due = 2;
     draw();
-    root.querySelector('nav [data-op="part:' + i + '"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    root.querySelector('nav [data-op="part:' + i + '"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }
   // Which part lies under a finger: the smallest one whose ground the ray meets at the height of its walls.
   function under(x, y) {
@@ -173,7 +173,8 @@ export function createBase(g) {
     U.mark.value.set(0, 0, 0, 0);
     haunt();
   }
-  function close() { if (!on) return; tidy(); g.play("click"); }
+  // Shut again before the picture had moved at all: then nothing has to glide back.
+  function close() { if (!on) return; tidy(); g.play("click"); if (!k) g.still(false); }
   // The part grows now: the picture goes on from here, see growth.js.
   function leave() { tidy(); k = 0; shade(false); }
 

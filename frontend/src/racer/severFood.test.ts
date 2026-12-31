@@ -23,6 +23,8 @@ const lie = (s: any, food: Food) => { s.chest = Array(15).fill(null); for (const
 const yard = (who: string[], food: Food = {}, more: object = {}) => {
   const s = Object.assign(inv.fresh(), { time: 5000, folk: Object.fromEntries(who.map((k) => [k, { x: 0, z: 0, t: 0 }])), ...more }) as any
   s.count['open:chest'] = 1
+  // Everybody has a room in his own wing.
+  Object.assign(s.estate, { workshop: 2, carpentry: 2, smeltery: 2, garage: 2, kitchen: 1 })
   lie(s, food)
   return s
 }
@@ -180,9 +182,10 @@ describe('Sever settlement: mood', () => {
 
   it('knows a house of his own, the strong house, a beaten horde for a day, and what everybody likes', () => {
     const s = later(yard(['gunsmith', 'carpenter'], { can: 90 })), of = (k: string) => village.deserves(s, k), was = of('gunsmith')
-    s.folk.gunsmith.t = s.time
+    // As long as his wing is not built he sleeps by the fire.
+    s.estate.workshop = 0
     expect(of('gunsmith')).toBe(was - 8)
-    s.folk.gunsmith.t = 0
+    s.estate.workshop = 2
     s.home.grade = 1
     expect(of('gunsmith')).toBe(was + 6)
     s.hordes = 1
@@ -323,8 +326,8 @@ describe('Sever settlement: words', () => {
     s.village.lock = {}
     s.built.push({ ...POT })
     expect(ids(s)[0]).toBe('cook')
-    s.folk.carpenter.t = s.time
-    expect(village.advice(s).find((a: string[]) => a[0] === 'house')[1]).toBe('Дать Егору достроить дом')
+    s.estate.carpentry = 0
+    expect(village.advice(s).find((a: string[]) => a[0] === 'house')[1]).toBe('Дать Егору комнату')
     // Even with everything there are three, and nothing is said twice.
     const rich = later(yard(ALL, { can: 90, stew: 90, jam: 90, choco: 90, meat: 90, apple: 90 }, { home: { t: 'house', grade: 1 }, built: [{ ...POT }] }))
     rich.village.auto = 'feast'

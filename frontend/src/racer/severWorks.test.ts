@@ -195,7 +195,7 @@ describe('Sever settlement: the big buildings', () => {
     // It cannot be taken apart as long as things would have no place.
     const world = createWorld(new Group(), s, true), o = world.objects.find((v: any) => v.t === 'barn')
     expect(yard.scrap(world, s, o)).toMatch(/слишком много вещей/)
-    expect([stock.wider(s), stock.wider(game({}, { built: [at('barn')] })), stock.wider(game())]).toEqual(['Уберите лишнее', 'Улучшите склад', 'Поставьте ещё полку'])
+    expect([stock.wider(s), stock.wider(game({}, { built: [at('barn')] })), stock.wider(game())]).toEqual(['Уберите лишнее', 'Улучшите склад', 'Улучшите склад'])
   })
 })
 

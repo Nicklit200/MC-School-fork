@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
+import { levelOf as partOf, next, settleIn } from '../../sever/estate.js'
+// @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
 import * as stock from '../../sever/stock.js'
@@ -73,6 +75,10 @@ describe('Sever settlement of five in the game', () => {
     Object.assign(s, { zone: 0, wave: 0, folk: Object.fromEntries(who.map((k) => [k, { x: HOMES[k][0], z: HOMES[k][1], t: -9999, rot: 0 }])), built: built.map((b) => ({ rot: 0, ...b })), follow: null, chest: [], buff: null, prints: [], ...more })
     delete s.village
     Object.assign(s, { orders: {}, keep: {}, stove: { t: 'stove' } })
+    // What stood in a yard belongs to the great house now.
+    delete s.estate
+    settleIn(s)
+    delete s.news
     delete s.count['once:order']
     lay({ can: 60, ...things })
     g.load()
@@ -102,12 +108,12 @@ describe('Sever settlement of five in the game', () => {
 
   it('changes nothing for four of them: no word, no fence, no new building', () => {
     yard(ALL.slice(0, 4), { plank: 90, stone: 90 })
-    const calls = vi.spyOn(g.world, 'widen')
+    const flags = () => (g.world.place.W.groups.get('town') || []).filter((m: any) => m.visible).length
     run(25, listen)
-    expect([s.town, g.founding.phase, g.world.edge, !!g.world.fence, calls.mock.calls.length]).toEqual([undefined, '', EDGE, false, 0])
+    expect([s.town, g.founding.phase, g.world.edge, flags()]).toEqual([undefined, '', EDGE, 0])
     expect(heard.filter((t) => /посёлок/i.test(t))).toEqual([])
-    g.panel.open('craft', { tab: 'build', recipe: 'wall' })
-    expect([...document.querySelectorAll('.recipes .card')].map((c) => (c as HTMLElement).dataset.op!.slice(7)).filter((k) => BUILDS[k]?.town)).toEqual([])
+    // The last levels of the wings wait for five people.
+    expect(g.world.place && next(s, 'store').town).toBeFalsy()
     // Not even the words about what a thing is good for tell anything of it.
     const bag = s.bag.map((o: any) => o && { ...o })
     for (const k of ['steel', 'plank', 'stone', 'bolts', 'titanbar', 'kevlar']) {
@@ -129,7 +135,7 @@ describe('Sever settlement of five in the game', () => {
     expect(inv.errands(s).some((e: any) => e.line === 'works')).toBe(false)
   }, 60000)
 
-  it('comes together at the fire when the fifth has a tent, says it, and the fence goes out by itself', () => {
+  it('comes together at the fire when the fifth has a tent, says it, and flags go up by themselves', () => {
     yard(ALL)
     expect(g.founding.phase).toBe('')
     const phases: string[] = [], close: number[] = []
@@ -138,7 +144,7 @@ describe('Sever settlement of five in the game', () => {
       const p = g.founding.phase
       if (p !== phases.at(-1)) phases.push(p)
       if (p === 'say' && !close.length) { const f = g.world.objects.find((o: any) => o.t === 'fire'); close.push(...g.life.list.map((q: any) => Math.hypot(q.o.x - f.x, q.o.z - f.z))) }
-      if (p === 'grow') { saved ||= JSON.parse(JSON.stringify(s)); if ($('#banner').className === 'on') title = text('#banner'); cam = Math.max(cam, g.world.edge) }
+      if (p === 'grow') { saved ||= JSON.parse(JSON.stringify(s)); if ($('#banner').className === 'on') title = text('#banner'); cam = Math.max(cam, (g.world.place.W.groups.get('town') || []).filter((m: any) => m.visible).length) }
       listen()
       return phases.includes('grow') && !p && !g.paused
     })
@@ -150,18 +156,19 @@ describe('Sever settlement of five in the game', () => {
     expect(title).toMatch(/Посёлок/)
     // It is written down before the picture moves, whatever happens then.
     expect(saved.town.at).toBeGreaterThan(0)
-    expect([g.world.edge, !!g.world.fence, g.panel.mode, g.placing, g.paused]).toEqual([works.WIDE, true, null, false, false])
+    const flags = () => g.world.place.W.groups.get('town').every((m: any) => m.visible && !m.position.y)
+    expect([cam > 0, flags(), g.panel.mode, g.placing, g.paused]).toEqual([true, true, null, false, false])
     // Once: nobody says it again, and what comes next is in the list.
     heard.length = 0
     quiet()
     run(20, listen)
     expect(heard.some((t) => t.includes('не двор'))).toBe(false)
     expect([s.track, inv.errand(s).text]).toEqual(['works', 'Построить большой склад'])
-    // The page is loaded again: the fence stands.
+    // The page is loaded again: the flags are up.
     const next = inv.restore(JSON.stringify(s), null)
     expect(next.town).toEqual(s.town)
     g.load()
-    expect([g.world.edge, !!g.world.fence, g.founding.phase]).toEqual([works.WIDE, true, ''])
+    expect([flags(), g.founding.phase]).toEqual([true, ''])
   }, 90000)
 
   it('waits while there is something else to do, and a tap makes it shorter', () => {
@@ -177,44 +184,40 @@ describe('Sever settlement of five in the game', () => {
     const el = g.canvas || document.querySelector('canvas') || null, tap = () => (el || document).dispatchEvent(new Event('pointerdown', { bubbles: true }))
     tap()
     const rest = run(8, () => !g.founding.on && !g.paused)
-    expect([s.town !== undefined, g.world.edge, rest < 7.9]).toEqual([true, works.WIDE, true])
+    expect([s.town !== undefined, rest < 7.9]).toEqual([true, true])
   }, 90000)
 
-  it('puts a big building where he wants it: the old ones are gone, all of it came back, and he reads it on a card', () => {
+  it('lets the great barn grow behind the house: one button, and it is the store, full of what he has', () => {
     yard(ALL, { plank: 60, oakplank: 20, stone: 60, nails: 40, ingot: 60, steel: 20, bolts: 30, titan: 7 }, OLD, { town: { at: 1 } })
     s.town = { at: 1 }
     g.load()
     s.chest[s.chest.indexOf(null)] = inv.make('machete')
-    const sum = () => { const m: Record<string, number> = {}; for (const l of [s.chest, s.closet, s.bag]) for (const o of l) if (o) m[o.k] = (m[o.k] || 0) + o.n; return m }, before = sum()
+    const sum = () => { const m: Record<string, number> = {}; for (const l of [s.chest, s.closet, s.bag]) for (const o of l) if (o) m[o.k] = (m[o.k] || 0) + o.n; return m }, before = sum(), { cost } = next(s, 'store')
     g.panel.open('craft', { tab: 'build', recipe: 'barn' })
-    expect([text('.plan h2'), $('.recipes .card[data-op^="recipe:"]').dataset.op]).toEqual(['Большой склад', 'recipe:barn'])
-    op('make')
     run(0.8)
-    expect([g.builder.on, g.builder.hand.t, g.builder.hand.no]).toEqual([true, 'barn', ''])
-    g.builder.put()
-    run(0.8)
-    expect(g.builder.on).toBe(false)
-    expect(s.built.map((b: any) => b.t)).toEqual(['bench', 'saw', 'furnace', 'gunbench', 'barn'])
-    expect([stock.room(s), s.chest.length]).toEqual([240, 240])
+    expect([g.base.on, g.base.id, text('#base aside h2'), g.panel.mode]).toEqual([true, 'store', 'Амбар', null])
+    ;($('#base [data-op="build"]') as HTMLButtonElement).click()
+    // Paid and written down before the picture moves.
+    expect([partOf(s, 'store'), inv.restore(JSON.stringify(s), null).estate.store, g.growth.on]).toEqual([3, 3, true])
     const after = sum()
-    for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) expect(after[k] || 0, k).toBe((before[k] || 0) - (BUILDS.barn.cost[k] || 0) + (BUILDS.box.cost[k] || 0) + (BUILDS.wardrobe.cost[k] || 0))
-    // First he sees it grow and reads its name, then what came back.
-    expect($('.brought')).toBeNull()
-    run(6.4)
-    expect(text('.brought')).toMatch(/Старое разобрали, вернулось/)
+    for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) expect(after[k] || 0, k).toBe((before[k] || 0) - (cost[k] || 0))
+    run(12, () => !g.growth.on && !g.paused)
+    expect([g.growth.on, g.base.on, g.paused, g.placing]).toEqual([false, false, false, false])
+    expect([stock.room(s), s.chest.length]).toEqual([240, 240])
     // He walks in: it is the store, and it is full of what he has.
     const o = g.world.objects.find((v: any) => v.t === 'barn')
     quiet()
-    Object.assign(s, { x: o.x, z: o.z })
-    run(3)
+    Object.assign(s, { x: o.x, z: o.z + 0.9 })
+    run(1)
     expect(g.nearest()).toBe(o)
     expect(text('#tip')).toMatch(/Склад: занято \d+ из 240/)
     g.use(o)
     run(0.6)
     expect([g.panel.mode, text('#overlay')].join()).toMatch(/^stock,.*\d+ \/ 240/)
-    op('bigger')
-    expect(text('.plan h1')).toMatch(/Большой склад/)
-    g.panel.close(true)
+    op('more')
+    expect([g.panel.mode, g.base.on, g.base.id]).toEqual([null, true, 'store'])
+    g.base.close()
+    run(1)
   }, 90000)
 
   it('takes an order in the window of the building, and what he makes with his own hands takes his time', () => {
@@ -341,8 +344,9 @@ describe('Sever settlement of five in the game', () => {
     // The bench is gone, and what was built with it can still be built.
     $('#settle').click()
     if ($('[data-op="town:page:folk"]')) op('town:page:folk')
-    op('town:go:craft:pot')
-    expect([g.panel.mode, text('.recipes h2'), text('.plan h2')]).toEqual(['craft', 'Кузница', 'Общий котёл'])
-    g.panel.close()
+    op('town:go:base:kitchen')
+    expect([g.panel.mode, g.base.on, g.base.id]).toEqual([null, true, 'kitchen'])
+    g.base.close()
+    run(1)
   }, 120000)
 })
