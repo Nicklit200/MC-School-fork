@@ -143,7 +143,7 @@ describe('Sever crafts in the game', () => {
       const after = goods(), own = labor.mineOf(s, t)
       for (const [q, c] of Object.entries(cost)) expect(before[q] - (after[q] || 0), k + ' ' + q + ' ' + i).toBe((c as number) * (own ? own.done : n))
       expect(own ? own.done : n).toBeGreaterThanOrEqual(done)
-      if (own) { expect(g.goal ? labor.waits(s, t) : true).toBe(true); expect(labor.label(s, t)).toMatch(/^Продолжить: /) }
+      if (own) { expect(g.goal ? labor.waits(s, t) : true).toBe(true); expect(labor.label(s, t)).toMatch(/, \d+ из 12$/) }
       expect(document.querySelector('#hands')).toBe(null)
     }
     expect(shouts).toEqual([])
@@ -228,6 +228,21 @@ describe('Sever crafts in the game', () => {
     delete told.news
     expect(inv.restore(JSON.stringify(told), null).news?.crafts).toBe(undefined)
   })
+  it('keeps the window of the station open to him while something is begun there: go on, take it back, choose something else', () => {
+    home(1, { iron: 40, log: 40, copper: 9 })
+    const o = beside('furnace')
+    labor.start(s, 'furnace', 'ingot', 10)
+    g.changed(true); g.update(0.05)
+    expect(g.panel.station('furnace')).toBe('Плавильная печь: слиток железа, 0 из 10')
+    g.use(o)
+    const op = (k: string) => document.querySelector('[data-op="' + k + '"]') as HTMLButtonElement
+    expect([g.panel.mode, g.crafts.on, document.querySelector('.plan h2')!.textContent, op('order:go').textContent]).toEqual(['craft', false, 'Слиток железа', 'Продолжить0 из 10'])
+    op('recipe:copperbar').click()
+    expect(op('make').textContent).toContain('вместо: слиток железа')
+    op('recipe:ingot').click()
+    op('order:go').click(); go()
+    expect([g.panel.mode, g.crafts.on]).toEqual([null, true])
+  })
   it('lets an old fire burn down as it was, and what is put on after it is his own work', () => {
     home(1, { iron: 40, log: 40 })
     const b = s.built.find((v: any) => v.t === 'furnace'); beside('furnace')
@@ -237,6 +252,6 @@ describe('Sever crafts in the game', () => {
     expect([labor.mineOf(s, 'furnace'), goods().ingot]).toEqual([null, 2])
     b.mine = { k: 'ingot', n: 3, done: 1, t: 2, took: { iron: 2, log: 1 } }
     labor.start(s, 'furnace', 'ingot', 2)
-    expect([labor.fires(s), labor.waits(s, 'furnace'), labor.label(s, 'furnace')]).toEqual([[], true, 'Продолжить: слиток железа, 1 из 5'])
+    expect([labor.fires(s), labor.waits(s, 'furnace'), labor.label(s, 'furnace')]).toEqual([[], true, 'слиток железа, 1 из 5'])
   })
 })

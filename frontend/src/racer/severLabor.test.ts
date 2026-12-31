@@ -115,7 +115,7 @@ describe('Sever own work', () => {
     let s = game({ log: 9 })
     labor.start(s, 'saw', 'plank', 4)
     labor.toil(s, 'saw', 3 + 1.7)
-    expect([labor.count(labor.mineOf(s, 'saw')), labor.waits(s, 'saw'), labor.label(s, 'saw')]).toEqual(['1 из 4', true, 'Продолжить: сосновая доска, 1 из 4'])
+    expect([labor.count(labor.mineOf(s, 'saw')), labor.waits(s, 'saw'), labor.label(s, 'saw')]).toEqual(['1 из 4', true, 'сосновая доска, 1 из 4'])
     // A night without the game, an outing: it lies there.
     s = again(s)
     s.time += 900
@@ -141,7 +141,7 @@ describe('Sever own work', () => {
     labor.start(s, 'stove', 'broth', 1)
     labor.start(s, 'saw', 'plank', 3)
     // Metal waits for his hands like a board.
-    expect([labor.fires(s), labor.waits(s, 'furnace'), labor.label(s, 'furnace')]).toEqual([['stove'], true, 'Продолжить: слиток железа, 0 из 3'])
+    expect([labor.fires(s), labor.waits(s, 'furnace'), labor.label(s, 'furnace')]).toEqual([['stove'], true, 'слиток железа, 0 из 3'])
     before(s, 'furnace')
     expect([labor.fires(s).sort(), labor.waits(s, 'furnace')]).toEqual([['furnace', 'stove'], false])
     for (const t of labor.fires(s)) labor.toil(s, t, 7)

@@ -1425,7 +1425,10 @@ function use(o, own) {
   if (o.deed) return circuit.use(o);
   if (o.t === "door") return void (knocks.use(o) || force(o));
   if (o.t === "patrol") return void (job = patrol.use() || null);
-  if (!own && !s.zone && labor.waits(s, o.t)) return toilAt(o);
+  // What he works at while one can see him goes on at once. Metal and boards wait in the window of their station, with the button to go on:
+  // there he can also take it back, choose something else or give it to somebody.
+  if (!own && !s.zone && labor.waits(s, o.t) && !labor.played(o.t, labor.mineOf(s, o.t).k)) return toilAt(o);
+  const begun = !s.zone && labor.waits(s, o.t) ? labor.mineOf(s, o.t).k : null;
   if (o.piece) return void (job = { o, t: 0, long: 2.2, sound: "rummage", loud: 4, word: LIE[o.piece].busy, done: () => parts.lift(o) });
   if (o.t === "find") return search(o);
   if (o.t === "corpse" || o.store || o.loot) return openStore(o);
@@ -1467,10 +1470,10 @@ function use(o, own) {
   else if (o.t === "gunbench") panel.open("craft", { tab: "gunbench", recipe: RECIPES[aim.k]?.at === "gunbench" ? aim.k : raises(o.t) ? "up" : "pistol" });
   // The bench in the garage. What he has not got yet comes first: the box, the second bay, the motorcycle.
   else if (o.t === "garage") panel.open("craft", { tab: "garage", recipe: aim.k && (RECIPES[aim.k] || BUILDS[aim.k]) && madeAt(aim.k) === "garage" ? aim.k : raises(o.t) ? "up" : built(s, "bike") && !hasTrunk(s) ? "trunk" : "moto" });
-  else if (works.isHall(o.t)) panel.open("craft", { tab: o.t, ...(works.placeOf(aim.k) === o.t ? { recipe: aim.k, times: aim.n } : raises(o.t) ? { recipe: "up" } : aim.k && BUILDS[aim.k] && madeAt(aim.k) === "bench" && o.t === "smithy" ? { recipe: aim.k } : {}) });
+  else if (works.isHall(o.t)) panel.open("craft", { tab: o.t, ...(begun ? { recipe: begun } : works.placeOf(aim.k) === o.t ? { recipe: aim.k, times: aim.n } : raises(o.t) ? { recipe: "up" } : aim.k && BUILDS[aim.k] && madeAt(aim.k) === "bench" && o.t === "smithy" ? { recipe: aim.k } : {}) });
   // The furnace and the saw. What the story asks for is chosen already, and as much of it.
   else if (o.t === "carbay") panel.open("craft", { tab: "carbay", recipe: "grom" });
-  else if (o.t === "furnace" || o.t === "saw") panel.open("craft", { tab: o.t, ...(RECIPES[aim.k]?.at === o.t ? { recipe: aim.k, times: aim.n } : raises(o.t) ? { recipe: "up" } : { recipe: o.t === "saw" ? "plank" : "ingot" }) });
+  else if (o.t === "furnace" || o.t === "saw") panel.open("craft", { tab: o.t, ...(begun ? { recipe: begun } : RECIPES[aim.k]?.at === o.t ? { recipe: aim.k, times: aim.n } : raises(o.t) ? { recipe: "up" } : { recipe: o.t === "saw" ? "plank" : "ingot" }) });
 }
 const raises = () => false;
 // The fence again: hammer and nails, one piece after the other.

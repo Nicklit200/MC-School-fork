@@ -777,7 +777,7 @@ export function createPanel(g) {
     if (!STATION[t]) return "";
     // What he has begun there himself, then what its master does.
     const mine = labor.label(s, t), his = WHO[t] ? g.orders.label(t) : "";
-    if (mine) return (labor.waits(s, t) ? "" : STATION[t][1] + ": ") + mine;
+    if (mine) return (labor.waits(s, t) && !labor.played(t, labor.mineOf(s, t).k) ? "" : STATION[t][1] + ": ") + mine;
     if (his) return his;
     const n = [...Object.entries(BUILDS), ...Object.entries(RECIPES)].filter(([k, v]) => madeAt(k) === t && able(k, v)).length + (t === "garage" ? bay.ready(s) : 0);
     if (t === "carbay") { const m = car.able(s); return !homed(s) && !runs(s) ? "Закатите сюда «Гром»" : STATION[t][1] + (m ? ": можно поработать" : ""); }
