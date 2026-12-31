@@ -59,7 +59,7 @@
 .steeds.three svg { width: 1.8em; height: 1.8em; }
 .window .steeds.three button { gap: 0.3em; padding: 0 0.35em; }
 /* Five buttons in the car: the one that leads to the map glows. */
-#carbar .go { right: calc(var(--er) + var(--k) * 66); bottom: calc(var(--eb) + var(--k) * 74); border-color: #ffc94f; color: #ffe2a0; box-shadow: 0 0 14px #ffc94f50; }
+.carbar .go { right: calc(var(--er) + var(--k) * 66); bottom: calc(var(--eb) + var(--k) * 74); border-color: #ffc94f; color: #ffe2a0; box-shadow: 0 0 14px #ffc94f50; }
 
 /* A free road: one small button takes him there at once. */
 #run .skip { position: absolute; right: calc(var(--sr) + var(--er)); top: calc(var(--k) * 11 + var(--st) + var(--k) * 34 + 8px); min-height: 30px; padding: 0 0.9em; border-radius: 15px; background: #14201cb8; color: #dfe9e2; font-size: 0.95em; line-height: 30px; white-space: nowrap; }

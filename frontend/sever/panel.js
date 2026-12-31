@@ -529,7 +529,9 @@ export function createPanel(g) {
     else if (cmd === "sort") { tidy(s.bag, slotCount(s)); sel = null; play("drop"); }
     else if (cmd === "sortstore") { tidy(store.list, store.list.length); sel = null; play("drop"); }
     else if (cmd === "trash") {
-      if (!trash) trash = true;
+      // What there is only one of in the whole world is not thrown away, not even with two taps.
+      if (ITEMS[(sel[0] === "gear" ? s.gear[sel[1]] : listOf(sel[0])[sel[1]])?.k]?.dear) { play("full"); g.say("Такой второй не найти. Пусть лежит"); }
+      else if (!trash) trash = true;
       else {
         trash = false;
         if (sel[0] === "gear") { if (sel[1] === "back" && s.bag.slice(POCKETS).some(Boolean)) g.say("Сначала освободите рюкзак"); else s.gear[sel[1]] = null; }
