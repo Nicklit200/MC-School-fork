@@ -1,6 +1,6 @@
 // The low models of people. A piece is a cage: rows of points from below upwards, set by hand like in a modelling program, and every field
 // between four of them is one flat facet. Nothing is rough or patterned: the facets catch the light, and the sheet holds only soft
-// colours and the soft darkness in the corners. Here is what turns cages into the files of the game (their format: format() below) and what
+// colours and the soft darkness in the corners. Here is what turns cages into the files of the game (their format: write() below) and what
 // paints them. The people themselves: man.js and what he wears. The script: low.js.
 import { clamp, mix, smooth } from "../tracer.js";
 
@@ -122,37 +122,36 @@ export function places(list, sheet = SHEET) {
 }
 
 // ---------- the files ----------
-// people.json: { v, sheet, unit, bones, pieces: [{ id, for: when it is worn, at: byte in people.bin, n: corners, m: indices, sides, lady, tint }] }.
-// people.bin, little endian, for every piece: places n * 3 Int16 / unit in metres, the same for the woman if lady, uv n * 2 Uint16 / 65535 (v up),
-// m Uint16, normals n * 3 Int8 / 127, for the woman as well, joints n * 3 Uint8 (in bones), weights n * 3 Uint8, together 255, then up to a
-// multiple of four. sides: only the side of +x is in the file, the other one is its mirror. people.webp: the colours.
+// The cages themselves go to the game, it folds them into facets as facets() does here: so the file stays small.
+// people.json: { v, sheet, unit, bones, pieces: [{ id, for: when it is worn, at: byte in people.bin, w: points in a row, h: rows, open: the row does
+// not close, turned: 1 his facets look inwards as they are drawn, 2 hers, soft: 0 to 1, place: [x, y, w, h] in the sheet, m: three times its
+// triangles, sides, lady, tint }] }.
+// people.bin, little endian, for every piece: its points w * h * 3 Int16 / unit in metres, row by row from below, the same for the woman if lady,
+// joints w * h * 3 Uint8 (in bones), weights w * h * 3 Uint8, together 255, and without soft in the list how soft every point is, w * h Uint8 / 255,
+// then up to a multiple of four. sides: only the side of +x is in the file, the other one is its mirror. people.webp: the colours.
 export function write(list, where) {
   const parts = [], table = [];
   let at = 0;
-  const put = (a) => { const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength); parts.push(Buffer.from(b)); at += b.length; }, short = (l) => Int16Array.from(l, (v) => clamp(round(v * UNIT), -32767, 32767)), tiny = (l) => Int8Array.from(l, (v) => clamp(round(v * 127), -127, 127));
+  const put = (a) => { parts.push(Buffer.from(Buffer.from(a.buffer, a.byteOffset, a.byteLength))); at += a.byteLength; }, short = (l) => Int16Array.from(l.flat(), (v) => clamp(round(v * UNIT), -32767, 32767));
   list.forEach((p, k) => {
-    const forms = [0, 1].map((lady) => { const F = facets(p, lady), pos = [], nor = []; for (const f of F.fields) f.q.forEach((v, c) => { pos.push(...v); const s = typeof p.soft === "function" ? p.soft(v, f) : p.soft ?? 0.3; nor.push(...unit(lerp(f.n, f.s[c], s))); }); return { F, pos, nor }; });
-    const [{ F, pos, nor }, her] = forms, n = pos.length / 3, r = where[k], uv = new Uint16Array(n * 2), idx = [], own = new Uint8Array(n * 3), w = new Uint8Array(n * 3), other = her.pos.length === pos.length && her.pos.some((v, i) => abs(v - pos[i]) > 2e-4);
-    F.fields.forEach(({ i, j, q }, f) => {
-      const c = f * 4;
-      [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].forEach(([a, b], e) => { uv[(c + e) * 2] = round(((r.x + RIM + F.gu[a] * r.w) / SHEET) * 65535); uv[(c + e) * 2 + 1] = round((1 - (r.y + RIM + (1 - F.gv[b]) * r.h) / SHEET) * 65535); });
-      // Two corners that lie on each other leave a triangle.
-      for (const t of F.flip ? [[0, 2, 1], [0, 3, 2]] : [[0, 1, 2], [0, 2, 3]]) if (hypot(...cross(sub(q[t[1]], q[t[0]]), sub(q[t[2]], q[t[0]]))) > 1e-9) idx.push(...t.map((e) => c + e));
-      q.forEach((v, e) => {
-        const l = p.bones(v).filter((b) => b[1] > 0.004).sort((a, b) => b[1] - a[1]).slice(0, 3), sum = l.reduce((a, b) => a + b[1], 0);
-        let left = 255;
-        l.forEach(([name, share], o) => { let b = BONES.indexOf(name); if (b < 0) throw new Error(p.id + ": no joint " + name); if (!p.sides && b > 2 && v[0] < 0) b += LIMBS; const t = o === l.length - 1 ? left : min(left, round((share / sum) * 255)); own[(c + e) * 3 + o] = b; w[(c + e) * 3 + o] = t; left -= t; });
-      });
+    const cages = [0, 1].map((lady) => p.rows(lady)), [his, hers] = cages.map((c) => c.flat()), H = cages[0].length, W = cages[0][0].length, forms = [0, 1].map((lady) => facets(p, lady)), [{ fields }] = forms, r = where[k], own = new Uint8Array(his.length * 3), w = new Uint8Array(his.length * 3), other = hers.length === his.length && hers.some((v, i) => v.some((x, c) => abs(x - his[i][c]) > 2e-4));
+    his.forEach((v, c) => {
+      const l = p.bones(v).filter((b) => b[1] > 0.004).sort((a, b) => b[1] - a[1]).slice(0, 3), sum = l.reduce((a, b) => a + b[1], 0);
+      let left = 255;
+      l.forEach(([name, share], o) => { let b = BONES.indexOf(name); if (b < 0) throw new Error(p.id + ": no joint " + name); if (!p.sides && b > 2 && v[0] < 0) b += LIMBS; const t = o === l.length - 1 ? left : min(left, round((share / sum) * 255)); own[c * 3 + o] = b; w[c * 3 + o] = t; left -= t; });
     });
-    const q = { id: p.id, for: [p.for].flat(), at, n, m: idx.length };
+    const q = { id: p.id, for: [p.for].flat(), at, w: W, h: H, place: [r.x + RIM, r.y + RIM, r.w, r.h], m: 3 * fields.reduce((n, f) => n + [[1, 2], [2, 3]].filter(([a, b]) => hypot(...cross(sub(f.q[a], f.q[0]), sub(f.q[b], f.q[0]))) > 1e-9).length, 0) }, turned = (forms[0].flip ? 1 : 0) + (forms[1].flip ? 2 : 0);
+    if (p.ring === false) q.open = 1;
+    if (turned) q.turned = turned;
+    if (typeof p.soft !== "function") q.soft = p.soft ?? 0.3;
     if (p.sides) q.sides = 1;
     if (other) q.lady = 1;
-    q.tint = p.tint || "";
+    if (p.tint) q.tint = p.tint;
     table.push(q);
-    put(short(pos)); if (other) put(short(her.pos));
-    put(uv); put(Uint16Array.from(idx)); put(tiny(nor)); if (other) put(tiny(her.nor));
+    put(short(his)); if (other) put(short(hers));
     put(own); put(w);
+    if (typeof p.soft === "function") put(Uint8Array.from(his, (v) => clamp(p.soft(v)) * 255));
     if (at % 4) put(new Uint8Array(4 - (at % 4)));
   });
-  return { bin: Buffer.concat(parts), json: { v: 2, sheet: SHEET, unit: UNIT, bones: BONES, pieces: table } };
+  return { bin: Buffer.concat(parts), json: { v: 3, sheet: SHEET, unit: UNIT, bones: BONES, pieces: table } };
 }

@@ -268,6 +268,9 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .hero p.meal { display: flex; align-items: center; gap: 0.4em; margin: 0; font-size: 0.95em; line-height: 1.2; }
 .figure { flex: 1; min-width: 0; min-height: 0; position: relative; overflow: hidden; background: radial-gradient(ellipse at 50% 96%, #0008, transparent 32%); }
 .figure canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.figure.wide { overflow: visible; }
+.figure.wide canvas { left: -25%; width: 150%; pointer-events: none; }
+.doll .gears { position: relative; z-index: 1; }
 .drag { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 40; }
 .drag .art { width: calc(var(--u) * 7.6); height: calc(var(--u) * 7.6); filter: drop-shadow(0 8px 8px #000a); }
 #close { position: absolute; right: max(calc(var(--side) * 0.7), calc(var(--sr) - 14px)); top: calc(var(--u) * 1.8); flex-direction: column; gap: 0.9em; min-width: 44px; text-transform: uppercase; color: #dfe8e2; }
@@ -344,25 +347,35 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .creator > * { position: absolute; }
 .sex { top: 0; left: 0; right: 0; display: flex; justify-content: center; gap: calc(var(--u) * 1.3); }
 .sex button { width: 42px; height: 42px; min-height: 0; flex: none; border-radius: 50%; background: #161c1b; border: 2px solid transparent; display: grid; place-items: center; padding: 0; color: #fff; }
+.creator .sex button { height: 42px; }
 .sex button.on { border-color: #2fd3c4; color: #2fd3c4; }
 .sex svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; }
-.creator .figure { left: 34%; right: 34%; top: 40px; bottom: 34px; touch-action: none; cursor: grab; background: none; overflow: visible; }
+.creator .figure { left: 34%; right: 34%; top: 42px; bottom: 44px; touch-action: none; cursor: grab; background: none; overflow: visible; }
 .creator .figure canvas { filter: none; }
-.creator .ring { position: absolute; left: 50%; top: var(--feet, 90%); width: 158px; height: auto; max-width: none; transform: translate(-50%, -50%); fill: #ffffff3d; }
-.side { top: 21%; bottom: 33%; display: flex; flex-direction: column; justify-content: space-evenly; }
+.creator .ring { position: absolute; left: 50%; top: var(--feet, 90%); width: 128px; height: auto; max-width: none; transform: translate(-50%, -50%); fill: #ffffff3d; }
+.side { top: 21%; bottom: 33%; display: flex; flex-direction: column; justify-content: space-evenly; z-index: 1; pointer-events: none; }
+.side button { pointer-events: auto; }
 .side:nth-of-type(2) { right: 61.5%; left: 0; }
 .side:nth-of-type(4) { left: 61.5%; right: 0; }
-.pickrow { display: flex; align-items: center; justify-content: flex-end; }
-.pickrow span { flex: 1; text-transform: uppercase; color: var(--dim); padding: 0.75em 1.4em; background: linear-gradient(90deg, #0b121100, #0b12118c); text-align: right; white-space: nowrap; }
-.side:nth-of-type(4) .pickrow span { order: 9; text-align: left; background: linear-gradient(270deg, #0b121100, #0b12118c); }
-.pickrow b { width: 48px; height: 48px; border-radius: 50%; background: #161c1b; display: grid; place-items: center; color: #fff; }
+.pickrow { display: flex; align-items: center; justify-content: flex-end; position: relative; isolation: isolate; }
+/* The dark band runs on below the arrow until the round sign. */
+.pickrow::before { content: ""; position: absolute; z-index: -1; left: 0; right: 64px; top: calc(50% - 18px); height: 36px; background: linear-gradient(90deg, #0b121100 20%, #0b1211a0); }
+.side:nth-of-type(4) .pickrow::before { left: 64px; right: 0; background: linear-gradient(270deg, #0b121100 20%, #0b1211a0); }
+.pickrow span { flex: 1; min-width: 0; text-transform: uppercase; color: var(--dim); padding: 0 0.7em; text-align: right; white-space: nowrap; }
+.pickrow.on span { color: #fff; }
+.side:nth-of-type(4) .pickrow span { order: 9; text-align: left; }
+.pickrow b { width: 48px; height: 48px; flex: none; border-radius: 50%; background: #161c1b; display: grid; place-items: center; color: #fff; }
 .pickrow b svg { width: 62%; height: 62%; }
-.step { width: 40px; height: 48px; padding: 0; display: grid; place-items: center; }
+.step { width: 40px; height: 48px; flex: none; padding: 0; display: grid; place-items: center; }
 .step svg { width: 17px; height: 27px; fill: #14504a; stroke: #22a396; stroke-width: 1.6; }
 .step:active svg { fill: #22a396; }
 .sign { left: 0; right: 0; bottom: 0; display: flex; justify-content: center; align-items: center; gap: 0.3em; pointer-events: none; }
-.sign input { pointer-events: auto; font: inherit; font-size: max(16px, 1.1em); text-align: center; color: #fff; background: none; border: 0; padding: 0.3em 0; user-select: text; -webkit-user-select: text; min-width: 0; width: auto; }
+.creator .sign { left: 50%; right: auto; transform: translateX(-50%); gap: 0.5em; z-index: 1; pointer-events: auto; }
+.nick { position: relative; font-size: max(16px, 1.1em); line-height: 1.2; }
+.nick::after { content: attr(data-name) "\200b"; visibility: hidden; display: block; white-space: pre; min-width: 1.5em; padding: 0.4em 0.1em; }
+.nick input { position: absolute; inset: 0; width: 100%; font: inherit; text-align: center; color: #fff; background: none; border: 0; padding: 0; user-select: text; -webkit-user-select: text; }
 .sign svg { width: 20px; height: 20px; color: #2fb5a8; }
+.creator .sign svg { flex: none; }
 .creator .go { right: 1%; bottom: 0; width: calc(var(--u) * 17); height: 42px; padding: 0 1.4em 0 0; text-transform: uppercase; clip-path: polygon(0 0, 88% 0, 100% 50%, 88% 100%, 0 100%); }
 
 .legend { display: flex; flex-wrap: wrap; gap: 0.45em 1.1em; min-height: 0; overflow: hidden auto; }

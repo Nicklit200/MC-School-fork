@@ -9,7 +9,7 @@ import { kindOf } from '../../sever/panel.js'
 // @ts-ignore: plain JS game module
 import * as stock from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
-import { ITEMS, RECIPES, WEARS } from '../../sever/data.js'
+import { ITEMS, LOOKS, RECIPES, WEARS } from '../../sever/data.js'
 
 // The machine of the checks is a slow one: a long game in a test may take its time.
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
@@ -742,5 +742,49 @@ describe('Sever words about the storehouse', () => {
     // No long dashes in anything he reads here.
     expect(help).not.toMatch(/[\u2013\u2014]/)
     expect(WEARS.every((slot: string) => Object.values(ITEMS).some((it: any) => it.slot === slot))).toBe(true)
+  })
+})
+
+describe('Sever window in which he is chosen', () => {
+  const rows = () => $$('.pickrow > span').map((e) => e.textContent), lit = () => $$('.pickrow.on > span').map((e) => e.textContent), click = (q: string) => ($(q) as HTMLElement).click()
+  beforeEach(() => { s.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' }; g.panel.open('look') })
+  afterEach(() => { if (g.panel.mode) g.panel.close(true); s.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' } })
+
+  it('has round signs without words, only whoever cannot see them is told what they are', () => {
+    expect($$('.sex button').map((e) => [e.textContent, e.getAttribute('aria-label'), e.classList.contains('on')])).toEqual([['', 'Мужчина', true], ['', 'Женщина', false]])
+    expect(rows()).toEqual(['Цвет кожи', 'Цвет волос', 'Причёска', 'Борода'])
+    expect($$('.pickrow').map((e) => [...e.querySelectorAll('button')].map((b) => b.getAttribute('aria-label')))[2]).toEqual(['Причёска, назад', 'Причёска, дальше'])
+    click('[data-op="sex:1"]')
+    expect([$$('.sex button').map((e) => e.classList.contains('on')), rows()]).toEqual([[false, true], ['Цвет кожи', 'Цвет волос', 'Причёска']])
+  })
+  it('goes on with every arrow, around the end as well, and lights up what was turned at last', () => {
+    expect(lit()).toEqual([])
+    click('[data-op^="look:hair:1:"]'); click('[data-op^="look:hair:1:"]')
+    expect(lit()).toEqual(['Причёска'])
+    click('[data-op^="look:skin:-1:"]')
+    expect(lit()).toEqual(['Цвет кожи'])
+    click('[data-op="accept"]')
+    expect([s.look.hair, s.look.skin, s.look.tone, g.panel.mode]).toEqual([2, LOOKS.skin.length - 1, 0, null])
+  })
+  it('one finger turns him, an arrow does not', () => {
+    // The page of the tests knows no onpointerdown of its own: he is touched directly.
+    const from = g.turned(), touch = (how: string, x: number) => ($('.creator .figure') as any)['on' + how]({ clientX: x, pointerId: 7 })
+    click('[data-op^="look:tone:1:"]')
+    expect(g.turned()).toBe(from)
+    touch('pointerdown', 100); touch('pointermove', 150); touch('pointerup', 150)
+    expect(g.turned() - from).toBeCloseTo(0.65)
+    touch('pointermove', 300)
+    expect(g.turned() - from).toBeCloseTo(0.65)
+  })
+  it('keeps the pencil right behind his name, however long it is, and what he has written when he turns to something else', () => {
+    const name = $('#nick') as HTMLInputElement
+    expect([$('.nick').dataset.name, name.maxLength, $('.creator .sign').contains(name), !!$('.creator .sign svg')]).toEqual(['Робот', 14, true, true])
+    name.value = 'Щёткоголовый'
+    name.dispatchEvent(new Event('input', { bubbles: true }))
+    expect($('.nick').dataset.name).toBe('Щёткоголовый')
+    click('[data-op^="look:beard:1:"]')
+    expect([($('#nick') as HTMLInputElement).value, $('.nick').dataset.name]).toEqual(['Щёткоголовый', 'Щёткоголовый'])
+    click('[data-op="accept"]')
+    expect(s.look.name).toBe('Щёткоголовый')
   })
 })
