@@ -5,7 +5,7 @@ import * as T from "three";
 import { U } from "./batch.js";
 import { Puppet } from "./palms.js";
 
-const { sin, cos, asin, sqrt, max, min, abs, exp, PI: P } = Math;
+const { sin, asin, sqrt, max, min, abs, PI: P } = Math;
 // The log is so long, a board so thick, and the slab with the bark at least so thick.
 export const LEN = 0.9, TH = 0.026, SLAB = 0.024;
 // pale: what grows in spring, late: in autumn, core: the old wood in the middle, rind: the colour of its bark. ring: rings in a metre, how
@@ -51,9 +51,11 @@ const WOOD = `
   } else if (part < .5) { float b = smoothstep(.0078, .0062, vL.x - round1); c = mix(c, rind * vec3(.16, .11, .085) * (.5 + G), ring.z > .5 ? b * .8 : b); high -= line * .0002; }
   if (part > 1.5) { float n = D * 1.7 + .12 * sin(p.x * 260.) * sin(p.z * 240.); if (vL.x * cover < 1.02 - min(1., n)) discard; c = mix(pale, late, .22) * (.74 + .4 * n); high = n * .004; }
   diffuseColor.rgb = c;`;
+// Two reliefs: the bark takes its from its own picture, the wood from what is painted on it.
 const RELIEF = `
-  if (skin) { vec3 e = dFdx(-vViewPosition), g = dFdy(-vViewPosition), a = cross(g, normal), b = cross(normal, e); vec2 s0 = dFdx(bu), s1 = dFdy(bu); normal = normalize(normal - ((a * s0.x + b * s1.x) * rough.x + (a * s0.y + b * s1.y) * rough.y) * 1.6 / max(1e-9, dot(e, a))); }
-  vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1); vec2 dh = vec2(dFdx(high), dFdy(high));
+  vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); vec2 ux = dFdx(bu), uy = dFdy(bu), dh = vec2(dFdx(high), dFdy(high));
+  if (skin) { vec3 a = cross(sy, normal), b = cross(normal, sx); normal = normalize(normal - ((a * ux.x + b * uy.x) * rough.x + (a * ux.y + b * uy.y) * rough.y) * 1.6 / max(1e-9, dot(sx, a))); }
+  vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
   normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2));`;
 // gold: that piece glows as much. gleam: a light runs over it.
 const GLOW = `
@@ -151,4 +153,3 @@ export function drift(mat, [x0, z0, x1, z1], [nx, nz], thick, up, kind = 2) {
   m.frustumCulled = false;
   return m;
 }
-void cos; void abs; void exp;

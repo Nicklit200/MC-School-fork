@@ -10,7 +10,7 @@ const FRAG = `
   float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
   float n1(float x) { float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(h1(i), h1(i + 1.), f); }
   // One tooth from its upright face along its back down into the round gullet before the next one: how far the steel reaches.
-  float tooth(float u) { return u < .56 ? mix(1., .5, pow(u / .56, .9)) : .5 * sqrt(max(0., 1. - pow((u - .56) / .44, 2.))); }
+  float tooth(float u) { float g = max(0., u - .56) / .44; return u < .56 ? mix(1., .5, pow(u / .56, .9)) : .5 * sqrt(max(0., 1. - g * g)); }
   void main() {
     float r = length(p) / R, th = atan(p.y, p.x), px = fwidth(r) * .8, steel = 0., slot = 0., streak = 0., heat = 0., tip = 0.;
     // What he sees of it while the shutter is open: the disc in eight places, one after the other.
@@ -41,7 +41,7 @@ const FRAG = `
     if (r < .17) { float k = smoothstep(.17, .155, r); c = mix(c, vec3(.10, .108, .115) * (.7 + .5 * n1(r * 120.)) + shine * .8 + sky * .06, k); c *= 1. - .6 * smoothstep(.012, 0., abs(r - .165)); }
     if (x < .078) { float q = floor((atan(m.y, m.x) / TAU + .5) * 6. + .5); c = vec3(.16, .165, .17) * (.55 + .75 * h1(q + 3.)) + sky * .12; c *= 1. - .55 * smoothstep(.068, .078, x); if (r < .034) c = vec3(.05) + sky * .08 * smoothstep(.034, .0, r); }
     // Where it is held up it begins to glow.
-    c += vec3(1., .34, .06) * hot * smoothstep(.86, 1., r) * exp(-pow((th - .32) * 2.6, 2.)) * 1.6;
+    c += vec3(1., .34, .06) * hot * smoothstep(.86, 1., r) * exp(-(th - .32) * (th - .32) * 6.8) * 1.6;
     gl_FragColor = vec4(c, steel * mix(1., .82, fast * smoothstep(.9, .95, r)));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -98,7 +98,7 @@ const AIR = `uniform float t, much, k; uniform vec3 hue, sun; varying vec3 a, w;
   }`;
 let air = null;
 export function dusty(k, size, sheets, way) {
-  air ??= new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, premultipliedAlpha: true, fog: false, toneMapped: false, vertexShader: "attribute vec3 at; varying vec3 a, w; void main() { a = at; vec4 q = modelMatrix * vec4(position, 1.); w = q.xyz; gl_Position = projectionMatrix * viewMatrix * q; }", fragmentShader: AIR, uniforms: { t: { value: 0 }, much: { value: 0 }, k: { value: 0.07 }, hue: { value: new T.Color() }, sun: { value: new T.Color() } } });
+  air ??= new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, premultipliedAlpha: true, fog: false, toneMapped: false, vertexShader: "attribute vec3 at; varying vec3 a, w; void main() { a = at; vec4 q = modelMatrix * vec4(position, 1.); w = q.xyz; gl_Position = projectionMatrix * viewMatrix * q; }", fragmentShader: AIR, uniforms: { t: { value: 0 }, much: { value: 0 }, k: { value: 0.1 }, hue: { value: new T.Color() }, sun: { value: new T.Color() } } });
   const u = air.uniforms, quads = (list) => { const g = new T.BufferGeometry(), idx = []; g.setAttribute("position", new T.Float32BufferAttribute(list.flatMap((q) => q[0]), 3)); g.setAttribute("at", new T.Float32BufferAttribute(list.flatMap((q) => q[1]), 3)); for (let i = 0; i < list.length; i += 4) idx.push(i, i + 1, i + 2, i, i + 2, i + 3); g.setIndex(idx); const m = new T.Mesh(g, air); m.frustumCulled = false; return m; }, ROUND = [[0, 0], [0, 1], [1, 1], [1, 0]];
   const jet = quads(ROUND.map(([x, y]) => [[x * size, y * size, 0], [x, y, -1]])), beams = sheets.length ? quads(sheets.flatMap(([foot, head], i) => ROUND.map(([l, s]) => [(s ? head : foot).clone().addScaledVector(way, l).toArray(), [l, s, i]]))) : null;
   jet.renderOrder = 7; jet.visible = false; u.much.value = 0; u.sun.value.copy(k.light.sun.color).lerp(new T.Color(1, 0.86, 0.6), 0.5);
