@@ -151,7 +151,7 @@ export function createGestures(h) {
       o.wire("plain", step.hex ?? 0x2a2018, steps(step.path, 0.02).map(([a, b]) => [top, a, b]), 0.0028, 4);
       for (const g of kit.mesh().children) own(g.geometry, g.material);
     }
-    const set = (u) => { for (const m of list) { const { all, step: one } = m.userData, n = one ? floor(u * (all / one) + 0.02) * one : floor((u * all) / 6) * 6; m.geometry.setDrawRange(0, n); m.visible = n > 0; } };
+    const set = (u) => { for (const m of list) { const { all, step: one } = m.userData, n = one ? floor(u * (all / one) + 0.02) * one : floor((u * all) / 6) * 6; m.geometry.setDrawRange(0, n); m.visible = n > 0 && !(step.do === "cut" && step.falls && u >= 1); } };
     set(0);
     const v = { set };
     traces.set(step, v);
