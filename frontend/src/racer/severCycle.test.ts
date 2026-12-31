@@ -476,7 +476,7 @@ describe('Sever bicycle in the game', () => {
     // Rare as they are in a box: this time he is lucky.
     const luck = (o: any) => { const m = vi.spyOn(Math, 'random').mockReturnValue(0.001); open(o); m.mockRestore() }
     luck(boxes[0])
-    const cell = $('.store .cell.rare')
+    const cell = $('.store .art.r3').closest('.cell')!
     expect(cell.getAttribute('aria-label')).toMatch(/^Велосипедн/)
     // As long as the window is open there is no card.
     $('[data-op=takeall]').click()

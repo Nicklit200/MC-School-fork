@@ -1318,8 +1318,12 @@ function rip(n, by) {
   if (!runner && (hit.gone || hit.rags)) changed();
   wear.flash(hit.slot);
 }
-// On the road a bite is a blow and a fall as well. lost: what it took from him, so what he wears has softened it already.
-const bitten = (lost) => lost > 0.5 && rip(lost / (1 - guard(s) / 100), null);
+// On the road a bite is a blow and a fall as well. lost: what it took from him, so what he wears has softened it already. Whom his
+// motorcycle only brushes aside does not reach him.
+function bitten(lost) {
+  const n = lost / (1 - guard(s) / 100);
+  if (lost > 0.5 && !(runner?.run.by === "moto" && n < 9)) rip(n, null);
+}
 // One line in the picture of the run, for something that happens to his things there.
 function onRoad(text, k) {
   const el = document.createElement("span");

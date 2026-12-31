@@ -114,13 +114,14 @@ describe('Sever clothes wear out', () => {
   })
 
   it('a set of simple clothes lasts four to six outings of somebody who is hit a good deal, the best armour several times that', () => {
-    // Measured with a robot in the wood and in the quarry: a clumsy player takes about twenty-two blows on one outing, see the notes of
-    // the change. How many outings until a piece is through, and until the first one of the set is.
-    const outings = (set: string[], blows = 22) => {
+    // Measured with a robot in the wood and in the quarry: a clumsy player takes about twenty-two blows on one outing, and three more on
+    // the road there as long as it is not free. Every fifth one is a hard one or comes from a great one. How many outings until the first
+    // piece of the set is through, and how many on the average.
+    const outings = (set: string[], blows = 25) => {
       let v = 7
       const dice = () => (v = (v * 16807) % 2147483647) / 2147483647, runs = Array.from({ length: 200 }, () => {
         const s = game({ gear: Object.fromEntries(set.map((k) => [ITEMS[k].slot, inv.make(k)])) }), end: number[] = []
-        for (let n = 1; end.length < set.length && n < 9999; n++) if (wear.tear(s, dice() < 0.12 ? 2 : 1, dice())?.gone) end.push(n / blows)
+        for (let n = 1; end.length < set.length && n < 9999; n++) if (wear.tear(s, dice() < 0.2 ? 2 : 1, dice())?.gone) end.push(n / blows)
         return [end[0], end.reduce((a, b) => a + b, 0) / end.length]
       })
       return [0, 1].map((i) => runs.reduce((a, r) => a + r[i], 0) / runs.length)
@@ -129,7 +130,7 @@ describe('Sever clothes wear out', () => {
     expect(first).toBeGreaterThan(2.8)
     expect(first).toBeLessThan(5)
     expect(mean).toBeGreaterThan(4)
-    expect(mean).toBeLessThan(6.5)
+    expect(mean).toBeLessThan(6)
     expect(best[1] / mean).toBeGreaterThan(2.5)
   })
 
@@ -289,55 +290,34 @@ describe('Sever older games and their clothes', () => {
   })
 })
 
-describe('Sever row under the map', () => {
-  const signs = (s: any) => wear.carried(s).map((v: any) => v.sign), full = (k: string, w = ITEMS[k].wear) => ({ k, n: 1, w })
+describe('Sever clothes beside the map', () => {
+  const full = (k: string, w = ITEMS[k].wear) => ({ k, n: 1, w })
 
-  it('has the four places of his body and what he has with him, in his hand or in the backpack, eight at most', () => {
+  it('are the four places of his body and nothing else, whatever he has in his hands and in his backpack', () => {
     const s = game()
-    expect(signs(s)).toEqual(['cap', 'jacket', 'trousers', 'boots'])
     s.gear.weapon = full('bat')
-    s.bag[0] = full('axe')
-    s.bag[1] = full('pistol')
-    expect(signs(s).slice(4)).toEqual(['weapon', 'gun', 'axe'])
-    // The axe in his hand is an axe: then the bat out of the backpack stands for his weapon.
-    s.gear.weapon = s.bag[0]
-    s.bag[0] = full('bat')
-    expect(signs(s).slice(4)).toEqual(['weapon', 'gun', 'axe'])
-    s.bag[2] = full('titanpick')
-    expect(signs(s).slice(4)).toEqual(['weapon', 'gun', 'axe', 'pick'])
-    // With a crowbar there would be nine. His weapon has a ring of its own round its button.
-    s.bag[3] = full('crowbar')
-    expect(signs(s)).toEqual(['cap', 'jacket', 'trousers', 'boots', 'gun', 'axe', 'pick', 'crowbar'])
-    // What lies at home, the saw that has its own button, and what is in rows he has no backpack for do not count.
-    const t = game({ chest: box(full('axe'), full('pistol')) })
-    t.bag[0] = full('chainsaw')
-    t.bag[12] = full('pick')
-    expect(signs(t)).toEqual(['cap', 'jacket', 'trousers', 'boots'])
-    // Of several tools the one he would take, of several blades the hardest.
-    t.bag[1] = full('bat', 3)
-    t.bag[2] = full('machete', 40)
-    expect(wear.carried(t)[4]).toEqual({ sign: 'weapon', o: full('machete', 40) })
+    s.gear.gun = full('pistol')
+    for (const [i, k] of ['axe', 'titanpick', 'crowbar'].entries()) s.bag[i] = full(k)
+    expect(wear.carried(s).map((v: any) => [v.sign, v.slot, v.o?.k])).toEqual([['cap', 'head', undefined], ['jacket', 'body', 'jacket'], ['trousers', 'legs', 'jeans'], ['boots', 'feet', 'boots']])
   })
 
-  it('fills every sign from below and colours it: green, yellow, red, and the last bit breathes', () => {
+  it('have one colour each, the whole of it: green, yellow, red, and the last bit breathes', () => {
     const one = (w: number) => { const el = document.createElement('div'); el.innerHTML = wear.signOf({ sign: 'jacket', slot: 'body', o: full('jacket', w * ITEMS.jacket.wear) }); return el.firstElementChild as HTMLElement }
     expect([1, 0.61, 0.59, 0.31, 0.29, 0.16, 0.14].map((w) => one(w).className)).toEqual(['sign good', 'sign good', 'sign worn', 'sign worn', 'sign bad', 'sign bad', 'sign bad last'])
     expect([wear.toneOf(0.6), wear.toneOf(0.3), wear.toneOf(0)]).toEqual(['good', 'worn', 'bad'])
-    const high = (w: number) => parseFloat((one(w).querySelector('u') as HTMLElement).style.height)
-    expect([high(1) > 88, high(0.5) > 45 && high(0.5) < 55, high(0.02) > 5 && high(0.02) < 14, high(0.9) > high(0.8)]).toEqual([true, true, true, true])
+    // Nothing in it is filled in part: the picture of a whole one and of a torn one is the same, only the colour is another one.
+    expect(one(1).innerHTML).toBe(one(0.05).innerHTML)
+    expect(one(0.5).querySelectorAll('svg').length).toBe(1)
     // Bare skin is only an outline.
     const none = document.createElement('div')
     none.innerHTML = wear.signOf({ sign: 'cap', slot: 'head', o: null })
-    expect([none.firstElementChild!.className, none.querySelector('u')]).toEqual(['sign none', null])
+    expect(none.firstElementChild!.className).toBe('sign none')
     // No words and no numbers in it, and all signs are different.
-    const s = game()
-    s.gear.weapon = full('bat')
-    for (const [i, k] of ['pistol', 'axe', 'pick'].entries()) s.bag[i] = full(k)
-    const row = document.createElement('div')
+    const s = game(), row = document.createElement('div')
     row.innerHTML = wear.rowOf(s)
-    expect([row.textContent, row.querySelectorAll('.sign').length, new Set([...row.querySelectorAll('.sign > svg path')].map((e) => e.getAttribute('d'))).size, row.firstElementChild!.className]).toEqual(['', 8, 8, 'row many'])
+    expect([row.textContent, row.querySelectorAll('.sign').length, new Set([...row.querySelectorAll('path')].map((e) => e.getAttribute('d'))).size]).toEqual(['', 4, 4])
     // Whoever cannot see it hears it.
-    expect(wear.readOut(s)).toBe('Рюкзак. голова: ничего, Куртка 100%, Джинсы 100%, Ботинки 100%, Бита 100%, Пистолет 100%, Топор 100%, Кирка 100%')
+    expect(wear.readOut(s)).toBe('Рюкзак. голова: ничего, Куртка 100%, Джинсы 100%, Ботинки 100%')
   })
 })
 
@@ -376,12 +356,11 @@ describe('Sever wear in the game', () => {
     quiet()
   }, 60000)
 
-  it('every blow of a zombie takes one off what it hits, and its sign under the map jumps at once', () => {
+  it('every blow of a zombie takes one off what it hits, and its sign beside the map jumps at once', () => {
     expect([sign('body').className, sign('head').className, text('#kit')]).toEqual(['sign good', 'sign good', ''])
-    const high = () => parseFloat((sign('body').querySelector('u') as HTMLElement).style.height), was = high()
     blow('body')
     expect([s.gear.body.w, s.gear.legs.w, s.hp < 100]).toEqual([ITEMS.jacket.wear - 1, ITEMS.jeans.wear, true])
-    expect([sign('body').classList.contains('hit'), sign('head').classList.contains('hit'), high() < was]).toEqual([true, false, true])
+    expect([sign('body').classList.contains('hit'), sign('head').classList.contains('hit')]).toEqual([true, false])
     // The bite of a real one, his own hand: somewhere on him one is missing afterwards, and only one.
     const all = () => SLOTS.reduce((a, k) => a + s.gear[k].w, 0), had = all()
     g.spawn('walker', s.x + 1, s.z, { alert: true })
@@ -471,16 +450,16 @@ describe('Sever wear in the game', () => {
     g.panel.close(true)
   })
 
-  it('the ring round his weapon and round his gun has the same colours, the number of shots stays', () => {
+  it('the ring round his weapon and round his gun has the same colours, and no number says how much is left', () => {
     const ring = (id: string) => ($(id + ' .wear')?.getAttribute('class') || '').replace('wear ', '')
     s.gear.weapon = inv.make('bat')
     s.gear.gun = inv.make('pistol')
-    const at2 = (part: number) => { s.gear.weapon.w = part * ITEMS.bat.wear; s.gear.gun.w = part * ITEMS.pistol.wear; g.hud(); return [ring('#hit'), ring('#fire'), text('#fire b')] }
-    expect([at2(1), at2(0.5), at2(0.2)]).toEqual([['good', 'good', '50'], ['worn', 'worn', '25'], ['bad', 'bad', '10']])
-    // In the row as well: his weapon, his gun, and a tool out of the backpack.
+    const at2 = (part: number) => { s.gear.weapon.w = part * ITEMS.bat.wear; s.gear.gun.w = part * ITEMS.pistol.wear; g.hud(); return [ring('#hit'), ring('#fire'), /\d/.test(text('#fire') + text('#hit'))] }
+    expect([at2(1), at2(0.5), at2(0.2)]).toEqual([['good', 'good', false], ['worn', 'worn', false], ['bad', 'bad', false]])
+    // Beside the map there are only his clothes.
     s.bag[0] = { k: 'axe', n: 1, w: 40 }
     g.hud()
-    expect([...document.querySelectorAll('#kit .sign')].map((e) => (e as HTMLElement).dataset.s)).toEqual(['head', 'body', 'legs', 'feet', 'weapon', 'gun', 'axe'])
+    expect([...document.querySelectorAll('#kit .sign')].map((e) => (e as HTMLElement).dataset.s)).toEqual(['head', 'body', 'legs', 'feet'])
     // A tap on it opens the backpack.
     $('#kit').click()
     expect(g.panel.mode).toBe('bag')
