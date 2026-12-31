@@ -1,5 +1,5 @@
 import * as T from "three";
-import { ITEMS, BUFFS, WEARS, RECIPES, BUILDS, SKILLS, madeAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FOLK, SPOT, HEAVY, SAFES, REGROW } from "./data.js";
+import { ITEMS, BUFFS, WEARS, RECIPES, BUILDS, FROM, SKILLS, madeAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FOLK, SPOT, HEAVY, SAFES, REGROW } from "./data.js";
 import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, guard, buffed, feast, lasts, level, maxHp, cureOf, findTool, wearOut, progress, howFar, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isFort, fortHp, rank, bonus, points, canLearn, effort, spend, errand, hereOf, errands, raise, KIN, staffed, nextLevel, gone, leaves, regrow, replaced, alone, voiced } from "./inventory.js";
 import { survivor, human, FACES, infected, beast, pose, item, dispose, textures } from "./models.js";
 import { createWorld, prepare, lootFor } from "./world.js";
@@ -2989,8 +2989,8 @@ const HOME = ["truck", "house", "chest", "fire", "radio", "siren", "furnace", "f
 // The rare parts of the bicycle are on the old bicycles he can walk to. In a box there is one only now and then.
 SOURCE.wheel = SOURCE.chain = SOURCE.bikebar = SOURCE.bikeseat = ["wreck:1", "wreck:2"];
 SOURCE.bikeframe = ["wreck:1"];
-// The small parts of motorcycle and car lie in boxes everywhere.
-for (const k of SMALL) SOURCE[k] ??= CRATES;
+// The small parts of motorcycle and car lie in boxes: in the places that are named where he reads about them.
+for (const k of SMALL) { const at = ZONES.flatMap((z, i) => (i && FROM[k]?.includes(z.name) ? ["crate:" + i] : [])); SOURCE[k] ??= at.length ? at : CRATES; }
 // Can he get it right where he is?
 const isHere = (v) => { const [t, z] = v.split(":"), tool = NODES[t]?.tool; return (z === undefined || +z === s.zone) && (!tool || !!findTool(s, tool)) && (world.objects.some((o) => o.t === t && !o.empty && !o.seen) || foes.some((f) => f.kind === t)); };
 // Where a raw thing comes from: here before anywhere else, and a big source before the twigs as soon as he has the tool.
