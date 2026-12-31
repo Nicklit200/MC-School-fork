@@ -437,4 +437,48 @@ describe('Sever rig in the game', () => {
     for (const y of [900, -900]) { ev('pointerdown', 300, 100); for (let i = 0; i <= 10; i++) { ev('pointermove', 300, 100 + (y * i) / 10); look(0.03) } ev('pointerup', 300, 100 + y); expect(g.rigs.now.eye.pitch).toBeGreaterThanOrEqual(-0.07); expect(g.rigs.now.eye.pitch).toBeLessThanOrEqual(0.73) }
     g.rigs.close()
   })
+
+  it('lets him pull a part out of the tray with his finger, and takes a thumb that has slipped for a tap', () => {
+    s.rig = { bike: { bikeframe: 1 } }
+    give(['wheel', 2], ['chain', 1], ['bolts', 4])
+    g.rigs.open('bike')
+    look(1)
+    // The tray is the lowest part of the glass.
+    const nav = $('#rig nav'), box = { left: 0, right: 700, top: 300, bottom: 370, width: 700, height: 70, x: 0, y: 300 } as DOMRect
+    nav.getBoundingClientRect = () => box
+    const tile = (p: string) => $('#rig nav [data-p="' + p + '"]'), real = (p: string) => g.rigs.now.pieces.find((q: any) => q.k === p && (q.job || !q.in))
+    const ev = (el: HTMLElement, type: string, x: number, y: number) => el.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, detail: 1 }), { pointerId: 7, pointerType: 'touch' }))
+    const pull = (p: string, x: number, y: number) => { ev(tile(p), 'pointerdown', 200, 330); for (let i = 1; i <= 8; i++) { ev(tile(p), 'pointermove', 200 + ((x - 200) * i) / 8, 330 + ((y - 330) * i) / 8); look(0.04) } }
+    pull('wheel', 380, 160)
+    // It hangs on his finger, nothing is taken yet, and its place glows.
+    const q = real('wheel')
+    expect([q.real.visible, q.ghost.visible, q.ghost.parent !== q.g, rig.on(s, 'bike', 'wheel')]).toEqual([true, true, true, 0])
+    ev(tile('wheel'), 'pointerup', 380, 160)
+    expect(rig.on(s, 'bike', 'wheel')).toBe(1)
+    look(1.2)
+    // It sits: no second push is asked for.
+    expect([q.in, q.job, q.ghost.visible, q.ghost.parent === q.g, q.g.position.distanceTo(q.local) < 1e-6]).toEqual([true, null, false, true, true])
+    // Back over the tray: nothing has happened.
+    pull('wheel', 380, 160)
+    ev(tile('wheel'), 'pointermove', 300, 340)
+    ev(tile('wheel'), 'pointerup', 300, 340)
+    look(0.6)
+    expect([rig.on(s, 'bike', 'wheel'), rig.have(s, 'bike', 'wheel'), g.rigs.now.pieces.filter((v: any) => v.k === 'wheel' && v.in).length]).toEqual([1, 1, 1])
+    // The thumb slips on the tile, and the click that follows is the same tap: one wheel, not two.
+    ev(tile('wheel'), 'pointerdown', 200, 330)
+    ev(tile('wheel'), 'pointermove', 212, 322)
+    ev(tile('wheel'), 'pointerup', 212, 322)
+    ev(tile('wheel'), 'click', 212, 322)
+    expect(rig.on(s, 'bike', 'wheel')).toBe(2)
+    look(0.8); g.rigs.now.thumb(); look(0.7)
+    // All the nuts with one pull. What he does not have cannot be pulled, and it says why.
+    pull('bolts', 380, 160); ev(tile('bolts'), 'pointerup', 380, 160); look(3)
+    expect(rig.on(s, 'bike', 'bolts')).toBe(4)
+    pull('bikeseat', 380, 160); ev(tile('bikeseat'), 'pointerup', 380, 160)
+    expect([rig.on(s, 'bike', 'bikeseat'), g.rigs.now.told]).toEqual([0, rig.whence('bike', 'bikeseat')])
+    // The X while it hangs on his finger: it is still his.
+    pull('chain', 380, 160)
+    $('#rig .shut').click()
+    expect([g.rigs.on, rig.on(s, 'bike', 'chain'), cycle.own(s, 'chain')]).toEqual([false, 0, 1])
+  })
 })
