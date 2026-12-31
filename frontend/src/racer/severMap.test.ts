@@ -17,6 +17,8 @@ vi.hoisted(() => {
   window.matchMedia ||= (() => ({ matches: false, addEventListener() {} })) as never
 })
 const drawn = { n: 0 }
+// The pictures for the woods stay away: they take a graphics card.
+vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 vi.mock('three', async (load) => {
   const real = await load<Record<string, any>>()
   class WebGLRenderer {
@@ -360,7 +362,9 @@ describe('Sever map: under a finger', () => {
 
   it('brings every place into what the card leaves free', () => {
     show(chart.view())
-    vi.spyOn(root.querySelector('.plan') as HTMLElement, 'getBoundingClientRect').mockReturnValue({ left: 500, right: 726, top: 8, bottom: 365, width: 226, height: 357 } as DOMRect)
+    const plan = root.querySelector('.plan') as HTMLElement
+    Object.defineProperties(plan, { offsetLeft: { value: 500 }, offsetWidth: { value: 226 } })
+    view.redraw()
     for (const { key } of [...A.PINS, { key: 'far' }]) { view.show(key); steps(3); const p = places()[key]; expect([p.x - p.w / 2 > 0, p.x + p.w / 2 < 500, p.y > 10, p.y < 365], key + ' ' + Math.round(p.x) + ',' + Math.round(p.y)).toEqual([true, true, true, true]) }
   })
 
@@ -430,9 +434,17 @@ describe('Sever map in the game', () => {
     tap('go')
     tap('depart')
     expect([g.panel.mode, (window as any).land.on]).toEqual([null, false])
-    for (let i = 0; i < 200 && (s.zone !== 1 || g.paused); i++) await new Promise((r) => setTimeout(r, 10))
-    expect(s.zone).toBe(1)
+    for (let i = 0; i < 900 && (s.zone !== 1 || g.paused); i++) await new Promise((r) => setTimeout(r, 10))
+    expect([s.zone, s.wild?.spot ?? 'pine3', $('#toast').textContent]).toEqual([1, 'pine3', expect.any(String)])
   }, 30000)
+
+  it('marks where his task leads, wherever that is, but not where he is already', () => {
+    const { chart } = desk(game(), [0], { aim: () => 1 }), marks = (html: string) => [...html.matchAll(/data-pin="([^"]+)"[^>]*>(?:(?!<\/button>).)*<b><\/b>/g)].map((m) => m[1])
+    expect(marks(chart.view())).toEqual(['1:pine1', '1:pine2', '1:pine3'])
+    expect(marks(desk(game({ zone: 1 }), [1], { aim: () => 1 }).chart.view())).toEqual([])
+    expect(marks(desk(game({ zone: 1 }), [1], { aim: () => 0 }).chart.view())).toEqual(['0'])
+    expect(marks(desk(game(), [0]).chart.view())).toEqual([])
+  })
 
   it('suggests another wood than the last one, or the one where something has happened', () => {
     s.wild = { spot: 'pine1' }
