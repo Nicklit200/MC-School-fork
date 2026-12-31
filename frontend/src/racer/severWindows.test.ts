@@ -460,7 +460,7 @@ describe('Sever packing before an outing', () => {
     // How many shots are left, how much of a blade.
     expect(tiles()).toEqual(['Пистолет|', 'Пистолет|', 'Мачете|', 'Копьё|'])
     cls('wear').click()
-    expect([tiles(), text('.goods h2')]).toEqual([['Бронежилет|26', 'Шапка|4'], 'Броня и рюкзаки'])
+    expect([tiles(), text('.goods h2')]).toEqual([['Бронежилет|26', 'Кепка|4'], 'Броня и рюкзаки'])
     cls('raw').click()
     expect(tiles()).toEqual(['Сосновое бревно|12'])
     // On the right the four big places, the knife first, then clothes and the backpack with its free cells.
@@ -510,7 +510,7 @@ describe('Sever packing before an outing', () => {
     expect(words().knife).toBe('Нож' + 'спасёт от захвата в тумане')
     // Nothing at all: he is told where such things come from.
     tap('gear:head')
-    expect([text('.goods h2'), tiles(), text('.bare')]).toEqual(['На голову', [], 'Дома ничего такого нет.Шапку шьют руками, каску куют на верстаке.'])
+    expect([text('.goods h2'), tiles(), text('.bare')]).toEqual(['На голову', [], 'Дома ничего такого нет.Кепку шьют руками, каску куют на верстаке.'])
   })
 
   it('makes the knife right in its place, or says what is missing for it', () => {
