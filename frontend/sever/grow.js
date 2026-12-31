@@ -4,12 +4,13 @@
 import * as T from "three";
 
 const v = new T.Vector3(), a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
-// Which corners belong to one thing: those of one triangle, and those that lie in the same spot.
+// Which corners belong to one thing: those of one triangle, and those that lie in the same spot, to a quarter of a millimetre.
+const spot = (v) => Math.round(v * 4000) + 65536;
 function families(pos, idx) {
   const n = pos.count, own = Int32Array.from({ length: n }, (_, i) => i), at = new Map();
   const head = (i) => { while (own[i] !== i) i = own[i] = own[own[i]]; return i; };
   for (let i = 0; i < n; i++) {
-    const key = Math.round(pos.getX(i) * 4000) * 73856093 ^ Math.round(pos.getY(i) * 4000) * 19349663 ^ Math.round(pos.getZ(i) * 4000) * 83492791, same = at.get(key);
+    const key = (spot(pos.getX(i)) * 131072 + spot(pos.getY(i))) * 131072 + spot(pos.getZ(i)), same = at.get(key);
     if (same === undefined) at.set(key, i); else own[head(i)] = head(same);
   }
   for (let i = 0; i < idx.length; i += 3) { const h = head(idx[i]); own[head(idx[i + 1])] = h; own[head(idx[i + 2])] = head(h); }

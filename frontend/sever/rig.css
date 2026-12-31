@@ -56,7 +56,7 @@
 #rig nav .node .art { filter: brightness(0.78) saturate(0.75); }
 #rig nav .node.lit .art, #rig nav .node.done .art { filter: none; }
 #rig nav .big b { font-size: 11px; color: #ffd98a; }
-#rig nav .back { display: grid; align-content: start; background: #241a11e0; border-color: #ffffff24; color: #f3e6cd; }
+#rig nav .back { min-width: 62px; display: grid; align-content: start; background: #241a11e0; border-color: #ffffff24; color: #f3e6cd; }
 #rig nav .back .art { filter: none; height: calc(var(--tile) - 22px); }
 #rig nav .back b { height: 25px; padding: 0 1px; display: grid; place-items: center; font-size: 10.5px; line-height: 11.5px; white-space: normal; letter-spacing: 0; }
 #rig nav .back i:not(.art) { position: absolute; left: 1px; top: 1px; width: 17px; height: 17px; display: grid; place-items: center; color: #ffd36a; transform: scaleX(-1); }
@@ -93,3 +93,12 @@
 #rig.won nav, #rig.won .shut, #rig.won .line, #rig.won header { opacity: 0; pointer-events: none; transition: opacity 0.35s; }
 @keyframes rigwon { from { opacity: 0; transform: translateY(14px) scale(0.92); } }
 @media (prefers-reduced-motion: reduce) { #rig nav .lit, #rig .hint > i, #rig .hint > svg { animation: none; } }
+
+/* The nodes in the windows of garage and car: four in a row, gold where something fits, green what is complete. What is not is nothing bad. */
+.make .tiles.nodes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.make .tiles.nodes button.short { border-bottom-color: #ffffff26; }
+.make .tiles.nodes button.short b { color: var(--dim); }
+.make .tiles.nodes button.here { border-bottom-color: #ffc94f; }
+.make .tiles.nodes button.here b { color: #ffc94f; }
+.make .tiles.nodes button.in b { color: #8fe6a0; }
+.make .tiles.nodes .art { width: 3em; height: 2.5em; }

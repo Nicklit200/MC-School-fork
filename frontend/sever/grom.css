@@ -21,8 +21,7 @@
 @keyframes combo { from { transform: scale(1.5); opacity: 0.2; } to { transform: none; opacity: 1; } }
 #run .combo { transform-origin: 100% 50%; }
 
-/* Its window: six tiles in one row, green what is in it, gold what lies at home and can be put in. */
-.make.grom .tiles.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+/* Its window: a tile for every node, see rig.css as well. */
 .grom .tiles button { display: grid; justify-items: center; gap: 0.1em; min-width: 0; min-height: 44px; padding: 0.3em 0 0.25em; background: #0c151390; border: 0; border-bottom: 2px solid #ff8b6e; }
 .grom .tiles button.in { border-bottom-color: #7fe08a; }
 .grom .tiles button.here { border-bottom-color: #ffc94f; }

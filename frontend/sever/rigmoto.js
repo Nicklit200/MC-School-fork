@@ -85,7 +85,7 @@ function petrol(b) {
 function electrics(b) {
   lamps(b);
   battery(b);
-  b.soft("*plain", 0x2a2d30, 0.128, 0.5, -0.37, 0.034, 0.07, 0.1, 0.008); for (const [i, hex] of [0xd8a02c, 0x3a78b8, 0xb8342a].entries()) b.box("*plain", hex, 0.149, 0.518, -0.4 + i * 0.03, 0.008, 0.032, 0.016);
+  b.soft("*plain", 0x2a2d30, -0.128, 0.5, -0.38, 0.034, 0.07, 0.1, 0.008); for (const [i, hex] of [0xd8a02c, 0x3a78b8, 0xb8342a].entries()) b.box("*plain", hex, -0.149, 0.518, -0.41 + i * 0.03, 0.008, 0.032, 0.016);
   pipe(b, "plain", 0xb8302a, 0.0062, 6, [-0.1, 0.6, -0.16], [-0.062, 0.745, -0.1], [-0.05, 0.75, 0.2], [-0.045, 0.8, 0.42], [-0.04, 0.87, 0.51]); pipe(b, "plain", 0x2c66a4, 0.0062, 6, [0.105, 0.6, -0.2], [0.062, 0.742, -0.12], [0.05, 0.748, 0.2], [0.045, 0.8, 0.42], [0.04, 0.87, 0.51]);
   pipe(b, "plain", 0x2c66a4, 0.0062, 6, [0.11, 0.5, -0.38], [0.1, 0.66, -0.5], [0.06, 0.72, -0.72], [0.02, 0.68, -0.98], [0.01, 0.6, -1.04]);
 }
@@ -127,14 +127,14 @@ function carburettor(b, which = [-1, 1]) {
     for (const [x, y, z] of [[0.11, 0.747, 0.014], [0.204, 0.595, -0.1]]) b.ring("*metal", 0xe0ac3c, s * x, y, z, 0.0105, 0.003, 0, 0, 0, 12, 4);
   });
 }
-// From the engine to the rear wheel: two sprockets and the toothed belt around them. A drum with its arm at each hub, the pedal and the rod to
-// it, two levers at the handlebar with their cables, the kick starter.
+// From the engine to the rear wheel, on the side that he sees first: two sprockets and the toothed belt around them. On the other one a drum
+// with its arm at each hub, the pedal and the rod to it. Two levers at the handlebar with their cables, the kick starter.
 const DRIVE = [[HUB, REAR, 0.105], [0.345, -0.2, 0.052]];
 function drive(b, all = true) {
-  const X = 0.155, [[y0, z0, r0], [y1, z1, r1]] = DRIVE, len = Math.hypot(y1 - y0, z1 - z0), way = Math.atan2(y1 - y0, z1 - z0), tip = Math.asin((r0 - r1) / len);
+  const X = -0.155, [[y0, z0, r0], [y1, z1, r1]] = DRIVE, len = Math.hypot(y1 - y0, z1 - z0), way = Math.atan2(y1 - y0, z1 - z0), tip = Math.asin((r0 - r1) / len);
   for (const [y, z, r] of DRIVE) {
     const n = Math.round(r * 150);
-    b.cyl("*metal", 0x8a9396, X - 0.006, y, z, r - 0.012, 0.012, 22, r - 0.012, 0, 0, -E).ring("*metal", 0xc2cacc, X, y, z, r - 0.014, 0.007, 0, 0, E, 24, 5).cyl("*metal", 0xe0ac3c, X - 0.012, y, z, r * 0.3, 0.03, 14, r * 0.3, 0, 0, -E);
+    b.cyl("*metal", 0x8a9396, X + 0.006, y, z, r - 0.012, 0.012, 22, r - 0.012, 0, 0, E).ring("*metal", 0xc2cacc, X, y, z, r - 0.014, 0.007, 0, 0, E, 24, 5).cyl("*metal", 0xe0ac3c, X + 0.012, y, z, r * 0.3, 0.03, 14, r * 0.3, 0, 0, E);
     for (let i = 0; i < n; i++) { const q = (i / n) * 2 * P; b.frame(X, y + sin(q) * (r - 0.006), z + cos(q) * (r - 0.006), -q, 0, 0, () => b.box("*metal", 0xaab3b6, 0, -0.005, 0, 0.012, 0.01, 0.012)); }
   }
   // The belt: around both wheels, and straight between them.
@@ -142,11 +142,11 @@ function drive(b, all = true) {
   for (let i = 0; i < ring.length; i++) { const [ya, za] = ring[i], [yb, zb] = ring[(i + 1) % ring.length], m = Math.max(1, Math.round(Math.hypot(yb - ya, zb - za) / 0.045)); for (let j = 0; j < m; j++) { const u = j / m, w = (j + 0.94) / m; b.bar("plain", j % 2 ? 0x34363a : 0x222326, X, ya + (yb - ya) * u, za + (zb - za) * u, X, ya + (yb - ya) * w, za + (zb - za) * w, 0.03, 0.01); } }
   // For its picture that is enough: the levers are thin and far away.
   if (!all) return;
-  for (const [z, x] of [[REAR, -0.108], [FORE, -0.112]]) { b.lathe("*metal", 0x9aa2a4, [[0, -0.018], [0.088, -0.018], [0.092, -0.01], [0.092, 0.012], [0.078, 0.018], [0, 0.02]], x, HUB, z, 24, 0, 0, E); b.ring("*metal", 0x6f787c, x - 0.012, HUB, z, 0.07, 0.004, 0, 0, E, 24, 4).bar("*metal", IRON, x - 0.024, HUB, z, x - 0.026, HUB - 0.088, z + 0.018, 0.02, 0.008).ball("*metal", 0xe0ac3c, x - 0.028, HUB - 0.088, z + 0.018, 0.011, 0.011, 0.011, 8, 6); }
-  b.rod("*metal", STEEL, -0.136, HUB - 0.088, REAR + 0.018, -0.2, 0.225, -0.2, 0.006, 7).bar("*metal", IRON, -0.2, 0.245, -0.2, -0.205, 0.232, -0.02, 0.018, 0.012).box("plain", 0x26241f, -0.205, 0.236, 0.01, 0.05, 0.014, 0.05);
+  for (const [z, x] of [[REAR, 0.108], [FORE, 0.112]]) { b.lathe("*metal", 0x9aa2a4, [[0, -0.018], [0.088, -0.018], [0.092, -0.01], [0.092, 0.012], [0.078, 0.018], [0, 0.02]], x, HUB, z, 24, 0, 0, -E); b.ring("*metal", 0x6f787c, x + 0.012, HUB, z, 0.07, 0.004, 0, 0, E, 24, 4).bar("*metal", IRON, x + 0.024, HUB, z, x + 0.026, HUB - 0.088, z + 0.018, 0.02, 0.008).ball("*metal", 0xe0ac3c, x + 0.028, HUB - 0.088, z + 0.018, 0.011, 0.011, 0.011, 8, 6); }
+  b.rod("*metal", STEEL, 0.136, HUB - 0.088, REAR + 0.018, 0.2, 0.225, -0.2, 0.006, 7).bar("*metal", IRON, 0.2, 0.245, -0.2, 0.205, 0.232, -0.02, 0.018, 0.012).box("plain", 0x26241f, 0.205, 0.236, 0.01, 0.05, 0.014, 0.05);
   // The levers, and a cable from each of them.
   sides((s) => b.rod("*metal", STEEL, s * 0.24, 1.072, 0.356, s * 0.375, 1.046, 0.25, 0.0075, 8).ball("*metal", STEEL, s * 0.375, 1.046, 0.25, 0.011, 0.011, 0.011, 8, 6).box("*metal", 0x59646a, s * 0.243, 1.06, 0.345, 0.034, 0.03, 0.04, 0, s * 0.8));
-  pipe(b, "plain", 0x17181a, 0.0055, 5, [-0.25, 1.07, 0.35], [-0.2, 1.02, 0.47], [-0.13, 0.86, 0.6], [-0.135, 0.6, 0.68], [-0.14, HUB - 0.08, FORE + 0.02]); pipe(b, "plain", 0x17181a, 0.0055, 5, [0.25, 1.07, 0.35], [0.19, 1, 0.48], [0.08, 0.9, 0.49], [0.09, 0.74, 0.36], [0.13, 0.5, 0.1]);
+  pipe(b, "plain", 0x17181a, 0.0055, 5, [-0.25, 1.07, 0.35], [-0.19, 1, 0.48], [-0.08, 0.9, 0.49], [-0.09, 0.74, 0.36], [-0.13, 0.5, 0.1]); pipe(b, "plain", 0x17181a, 0.0055, 5, [0.25, 1.07, 0.35], [0.2, 1.02, 0.47], [0.13, 0.86, 0.6], [0.135, 0.6, 0.68], [0.14, HUB - 0.08, FORE + 0.02]);
   b.rod("*metal", STEEL, 0.13, 0.32, -0.1, 0.235, 0.5, -0.19, 0.012, 8).rod("plain", 0x26241f, 0.225, 0.5, -0.19, 0.3, 0.505, -0.19, 0.017, 10);
 }
 const motor = (b) => { engine(b); exhaust(b); for (const [x, y, z, s] of [[-0.128, 0.27, 0.315, -1], [-0.128, 0.225, -0.22, -1], [0.128, 0.27, 0.315, 1], [0.128, 0.225, -0.22, 1]]) b.cyl("*metal", 0xe2e6e6, x, y, z, 0.021, 0.02, 6, 0.021, 0, 0, s * -E).cyl("*metal", 0xb9a06a, x + s * 0.018, y, z, 0.01, 0.014, 8, 0.01, 0, 0, s * -E); };
@@ -164,11 +164,11 @@ export const MOTO = {
   nodes: [
     { id: "frame", at: [0, 0.6, 0.05], see: [64 * D, 0.16, 1.06], sound: "frame", bits: [{ batch: chassis }] },
     { id: "block", at: [0, 0.34, 0.02], see: [66 * D, 0.14, 1.75], sound: "block", bits: [{ batch: motor }] },
-    { id: "carb", at: [0.2, 0.53, -0.12], see: [104 * D, 0.2, 3.2], sound: "pedal", bits: [{ batch: (b) => carburettor(b) }], icon: (b) => carburettor(b, [1]) },
+    { id: "carb", at: [-0.2, 0.53, -0.12], see: [104 * D, 0.2, 3.2], sound: "pedal", bits: [{ batch: (b) => carburettor(b) }], icon: (b) => carburettor(b, [-1]) },
     { id: "tyre", at: [0, HUB, 0.03], see: [78 * D, 0.1, 1.2], sound: "wheel", bits: [spin([0, HUB, REAR]), spin([0, HUB, FORE])], clear: ["seat"], row: (m, size, box) => (m.z > 0 ? 10 : 0) + rim(m.y - HUB, m.z - (m.z > 0 ? FORE : REAR), box), cell: (p) => Math.atan2(p.y - HUB, p.z - (p.z > 0 ? FORE : REAR)), icon: (b) => wheel(b, { knobs: true }) },
     { id: "gastank", at: [0, 0.86, 0.13], see: [56 * D, 0.3, 1.75], sound: "iron", bits: [{ batch: petrol }] },
     { id: "battery", at: [0, 0.66, -0.05], see: [52 * D, 0.2, 1.3], sound: "spark", lamp: true, shine: [0, 0.88, 0.7], bits: [{ batch: electrics }], icon: (b) => { battery(b); b.frame(0.02, -0.33, -0.52, 0, 0.5, 0, () => lamp(b)); } },
-    { id: "drive", at: [0.1, 0.42, -0.3], see: [88 * D, 0.1, 1.55], sound: "chain", clear: ["seat"], bits: [{ batch: (b) => drive(b) }], icon: (b) => drive(b, false) },
+    { id: "drive", at: [-0.12, 0.4, -0.4], see: [84 * D, 0.1, 1.8], sound: "chain", clear: ["seat"], bits: [{ batch: (b) => drive(b) }], icon: (b) => drive(b, false) },
     { id: "seat", at: [0, 0.76, -0.7], see: [122 * D, 0.26, 1.35], sound: "seat", bits: [{ batch: rest }] },
   ],
 };
