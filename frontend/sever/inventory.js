@@ -543,4 +543,4 @@ export function restore(raw, oldRaw) {
 const BEGUN = 2;
 export const outdated = (raw) => { try { const s = JSON.parse(raw); return !!s && (s.story !== 3 || s.begun !== BEGUN); } catch { return false; } };
 // Of some things one is enough.
-export const hasOne = (s, k) => !!ITEMS[k]?.one && (count({ ...s, zone: 0 }, k) > 0 || Object.values(s.gear).some((o) => o?.k === k));
+export const hasOne = (s, k) => { const w = ITEMS[k]?.one; return !!w && (count({ ...s, zone: 0 }, k) > 0 || Object.values(s.gear).some((o) => o?.k === k) || (typeof w === "string" && (s.rig?.[w]?.[k] > 0 || (s.built || []).some((b) => b.t === w)))); };

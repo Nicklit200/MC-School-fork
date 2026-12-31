@@ -118,7 +118,7 @@ describe('Sever far places', () => {
 
 describe('Sever parts of the bicycle', () => {
   it('have their price and lie nowhere but in the wood and in the quarry', () => {
-    expect(BUILDS.bike.cost).toEqual({ bikeframe: 1, wheel: 2, chain: 1, bikebar: 1, bikeseat: 1, pedals: 1, carrier: 1, bolts: 5, tape: 5, ingot: 5 })
+    expect(BUILDS.bike.cost).toEqual({ bikeframe: 1, wheel: 2, chain: 1, bikebar: 1, bikeseat: 1, pedals: 1, carrier: 1, bolts: 5, tape: 10, ingot: 5 })
     const lie = [...Object.values(LOOT), ...Object.values(FOES).map((f: any) => f.loot)].flatMap((t: any) => Object.keys(t)).concat(Object.values(POOLS).flatMap((p: any) => p.items.map((v: any) => v[0])))
     for (const k of cycle.PARTS) { expect(lie, k).not.toContain(k); expect(FROM[k]).toMatch(k === cycle.FRAME ? /ближнего бора/ : /^старые велосипеды в бору и карьере/); expect(ITEMS[k].keep).toBe(true) }
     // The rest is there for somebody on foot: nothing raw that only the far places have.
@@ -358,7 +358,7 @@ describe('Sever bicycle in the game', () => {
     s.bag[0] = { k: 'bolts', n: 6 }
     g.panel.open('map', { place: 3 })
     expect(text('.far .trail')).toBe(cycle.WHY.none)
-    expect([...document.querySelectorAll('.far .tiles i[aria-label]')].map((e) => e.getAttribute('aria-label'))).toEqual(['Рама велосипеда: 0 из 1', 'Велосипедное колесо: 1 из 2', 'Велосипедная цепь: 0 из 1', 'Руль велосипеда: 0 из 1', 'Седло велосипеда: 0 из 1', 'Педали: 0 из 1', 'Багажник велосипеда: 0 из 1', 'Болты: 6 из 5', 'Изолента: 0 из 5', 'Слиток железа: 0 из 5'])
+    expect([...document.querySelectorAll('.far .tiles i[aria-label]')].map((e) => e.getAttribute('aria-label'))).toEqual(['Рама велосипеда: 0 из 1', 'Велосипедное колесо: 1 из 2', 'Велосипедная цепь: 0 из 1', 'Руль велосипеда: 0 из 1', 'Седло велосипеда: 0 из 1', 'Педали: 0 из 1', 'Багажник велосипеда: 0 из 1', 'Болты: 6 из 5', 'Изолента: 0 из 10', 'Слиток железа: 0 из 5'])
     // Only what he can walk to is not locked: his house, the woods and the mines around it.
     expect([...document.querySelectorAll<HTMLElement>('.pin:not(.shut)')].map((e) => e.dataset.pin)).toEqual(['0', '1:pine1', '1:pine2', '1:pine3', '2:mine1', '2:mine2'])
     expect($('[data-op=go]')).toBeNull()
@@ -467,7 +467,7 @@ describe('Sever bicycle in the game', () => {
     expect([g.world.objects.includes(o), g.nearest() === o]).toEqual([true, false])
     gone(o)
     // An empty one says so. On the same trip there is never a second part.
-    s.rig.bike = { ...s.rig.bike, bolts: 5, tape: 5 }
+    s.rig.bike = { ...s.rig.bike, bolts: 5, tape: 10 }
     const e = lay(12)
     near()
     run(0.1)

@@ -137,7 +137,7 @@ export function room({ style = "garage", far = 1.95, round = 1.06, wide = 3.9, p
     board.receiveShadow = true;
     const sky = new T.Mesh(new T.PlaneGeometry(ww, wh), flat(evening(), { color: 0xd8d8d8 }));
     sky.position.set(wx, wy, z0 + 0.004);
-    const oil = new T.Mesh(new T.PlaneGeometry(2.6, 1.7).rotateX(-P / 2), flat(stain(), { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    const oil = new T.Mesh(new T.PlaneGeometry(2.6, 1.7).rotateX(-P / 2), flat(stain(), { transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     oil.position.set(round + 0.35, 0.004, 0.55);
     // Where the lamp falls on the floor it is brighter, softly to all sides.
     const pool = new T.Mesh(new T.PlaneGeometry(5.6, 4.2).rotateX(-P / 2), flat(halo(), { transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0.16, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));

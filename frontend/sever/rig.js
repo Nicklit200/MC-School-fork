@@ -42,7 +42,7 @@ export const opens = (s, k) => has(k) && !s.zone && !s.wave && (k === "grom" ? !
 
 // ---------- he puts something on ----------
 // What needs something else as well: the last two turns of tape go around the grips, so the handlebar has to be there.
-const AFTER = { bike: { tape: [0, 0, 0, "bikebar", "bikebar"] } };
+const AFTER = { bike: { tape: [0, 0, 0, 0, 0, 0, 0, 0, "bikebar", "bikebar"] } };
 // So many of it lie at home or in his backpack. Of the wheels of the car he needs all four at once.
 export const have = (s, k, p) => Math.min(needs(k)[p] - on(s, k, p), own(s, p));
 // Why it cannot go on now, in a few words, or nothing.
