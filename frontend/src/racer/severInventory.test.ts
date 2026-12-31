@@ -67,6 +67,8 @@ describe('Sever inventory', () => {
       for (const task of step.tasks) {
         if (task.key === 'clear:bor') s.roads = freed('bor')
         if (task.key.startsWith('own:')) inv.give(s, task.key.slice(4), task.n)
+        // The frame counts where it stands, on the stand at home, see rig.js.
+        if (task.key.startsWith('rig:')) (s as any).rig = { bike: { [task.key.slice(4)]: task.n } }
         // The first human being is no number: he is there, or he is not.
         if (task.key.startsWith('with:')) s.folk = { carpenter: { x: 0, z: 0, t: 0 }, ...(task.key === 'with:mechanic' ? { mechanic: { x: 0, z: 0, t: 0 } } : {}) } as any
         if (task.key === 'with:order') s.count['once:order'] = 1

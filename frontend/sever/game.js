@@ -415,8 +415,8 @@ function quests() {
     const { title, part } = CHAPTERS[next.chapter], no = CHAPTERS.slice(0, next.chapter + 1).filter((c) => c.part).length;
     play("chapter");
     banner(part ? "Часть " + ["первая", "вторая", "третья"][no - 1] + ": " + part : "Глава " + (next.chapter + 1), title);
-    // He has built it all alone: what that was.
-    if (next.tasks[0].key === "craft:crowbar") setTimeout(() => { if (!panel.mode) panel.brought(alone(s), false, [], [], "Сделано своими руками", ""); }, 3400);
+    // He has built it all alone: what that was. The card about his bicycle has the first word, see parts.js.
+    if (next.tasks[0].key === "craft:crowbar") setTimeout(() => { if (!panel.mode) panel.brought(alone(s), false, [], [], "Сделано своими руками", ""); }, 12200);
   }
   // What he says is a plan: nothing to plan when it is done already.
   if (next?.say && next.tasks.some((task) => progress(s, task) < task.n)) setTimeout(() => speak(next.say), 900);

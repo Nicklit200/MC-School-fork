@@ -450,6 +450,7 @@ describe('Sever bicycle in the game', () => {
     const lay = (seed: number) => { const w = { zone: 1, seed, look: seed % 4, got: '' }; s.cycle.wrecks = [w]; return g.world.add('wreck', -3, 12, 0.4, { r: 0.7, fill: w, name: cycle.WRECK }) }, gone = (o: any) => { g.world.remove(o); o.g.removeFromParent(); document.querySelectorAll('#floats > span').forEach((e) => e.remove()) }
     // The first one: he says what such a thing is good for, once and never again.
     s.count['once:wreck'] = 0
+    document.querySelectorAll('#floats > span').forEach((e) => e.remove())
     const o = lay(11)
     s.cycle.dry = 60
     near()

@@ -74,7 +74,7 @@ export function createChart({ g, s, btn, art, at }) {
     const home = { ...s, zone: 0 }, lock = lockOf(s, place), rare = lack(s).length, ready = !rig.missing(s, "bike").length, top = head(place, name, "far") + finds(place) + '<p class="info">' + ZONES[place].info + '.</p><p class="trail">' + glyph("bike") + WHY[ride] + "</p>", road = lock ? '<p class="note">И очистите дорогу ' + ZONES[lock.to].to.toLowerCase() + ".</p>" : "";
     if (ride !== "none") return top + road + "<footer>" + (s.zone ? btn("place:0", "Домой", "gold wide") : "") + "</footer></section>";
     return top + '<div class="tiles"><p><span>Для велосипеда</span>есть / нужно</p>' + Object.entries(BUILDS.bike.cost).map(([k, n]) => { const own = count(home, k) + rig.on(s, "bike", k); return '<i class="' + (own < n ? "short" : "") + '" aria-label="' + ITEMS[k].name + ": " + own + " из " + n + '">' + art(k) + "<b>" + own + " / " + n + "</b></i>"; }).join("") + "</div>" +
-      '<p class="note">' + (rare ? "Обыщите старые велосипеды в бору и карьере." : ready ? "Всё есть. Соберите его дома." : "Всё редкое есть. Соберите его дома.") + (lock ? " И очистите дорогу " + ZONES[lock.to].to.toLowerCase() + "." : "") + "</p>" +
+      '<p class="note">' + (rare ? "Обыщите старые велосипеды." : ready ? "Всё есть. Соберите его дома." : "Всё редкое есть. Соберите его дома.") + (lock ? " И очистите дорогу " + ZONES[lock.to].to.toLowerCase() + "." : "") + "</p>" +
       "<footer>" + (rare ? [[1, "В лес"], [2, "На рудник"]].filter(([i]) => i !== s.zone && !lockOf(s, i)).map(([i, word]) => btn("place:" + keyOf(i), word, "wide")).join("") : "") + "</footer></section>";
   }
   // Before a run, and before every trip from home, he packs. On a safe way back nobody needs that.
