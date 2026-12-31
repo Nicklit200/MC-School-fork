@@ -753,9 +753,9 @@ function reinforce(dt) {
   reserveAt = 0.35;
   const { k, i } = reserve.shift();
   let x, z;
-  if (s.raid === "horde") {
-    const [, nx, nz] = SIDES[side()], across = (Math.random() - 0.5) * 24;
-    // From the border: that of a settlement lies further out.
+  if (!s.zone || s.raid === "horde") {
+    // From the border: the horde from one side, those who have heard the signal from all four in turn. Nobody begins inside the fence.
+    const [, nx, nz] = SIDES[s.raid === "horde" ? side() : i % 4], across = (Math.random() - 0.5) * 24;
     [x, z] = nx ? [nx * (world.edge - 1.5), across] : [across, nz * (world.edge - 1.5)];
   } else { const a = i * 2.4 + s.wave; [x, z] = [s.x + Math.cos(a) * 14, s.z + Math.sin(a) * 14]; }
   const far = world.edge - 1.5;
