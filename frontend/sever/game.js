@@ -841,7 +841,8 @@ function housed(k) {
   const h = s.folk[k], t = TALK[k], words = met(s, k) ? [] : [t.who];
   if (!guest(s, k)) return;
   delete h.raw;
-  h.t = s.time;
+  const [x, z, rot] = homeOf(s, k).spot;
+  Object.assign(h, { x, z, rot, t: s.time });
   if (!s.track || s.track === spotOf(s, k)) s.track = FOLK[k].line;
   for (const o of world.objects) if (o.folk === k) { if (o.rig) o.name = nameOf(s, k); else o.guest = false; }
   note(s, "housed");
