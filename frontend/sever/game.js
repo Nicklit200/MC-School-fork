@@ -7,7 +7,6 @@ import { createPanel } from "./panel.js";
 import { createBase } from "./basewin.js";
 import { createGrowth } from "./growth.js";
 import { createScaffold } from "./scaffold.js";
-import { createHandiwork } from "./handiwork.js";
 import * as site from "./site.js";
 import { PARTS, aimOf, erect, fence as palings, fix as mendOne, fixOf, homeOf, mendAll, next as nextOf, partOf, plant, riseOf, levelOf as rankOf } from "./estate.js";
 import { createAlly, seasoned } from "./ally.js";
@@ -56,6 +55,7 @@ import { lurk } from "./lurk.js";
 import { hasTrunk, berthOf } from "./bay.js";
 import { createWorkshop } from "./workshop.js";
 import { createTable } from "./tabletop.js";
+import { createHandiwork } from "./handiwork.js";
 import { sheet as paperOf } from "./blueprint.js";
 import { createFounding } from "./founding.js";
 import { createOrders } from "./orders.js";
@@ -1926,9 +1926,8 @@ const growth = createGrowth({
   done(id, level, begun) { changed(); quests(); unstick(s); if (begun) return; if (s.count["build:carbay"] === 1 && !s.count["once:carbay"]) { s.count["once:carbay"] = 1; speak("Места хватит. Осталось закатить сюда «Гром»."); } },
 });
 
-// What stands around a part of the house that is being built, and how he takes a hand in it.
+// What stands around a part of the house that is being built.
 const scaffold = createScaffold({ s, scene, play, burst, puff: puffs.add, near: (at) => (s.zone ? 0 : Math.max(0, 1 - dist(at) / 16)), cost: (id, to) => PARTS[id].levels[to - 1].cost, get world() { return world; } });
-const handiwork = createHandiwork({ s, R, play, say, save });
 
 // With the fifth inhabitant the yard becomes a settlement, see founding.js.
 const founding = createFounding({
@@ -2088,6 +2087,8 @@ const plots = createPlots({ s, play, burst, float, say, speak, fail, changed, ev
 
 // He puts his weapons together himself, part by part, see tabletop.js.
 const table = createTable({ R, scene, s, play, say, gainXp, save, changed, nowhere, resize, mild: () => ratio < 1.3, panel: () => panel, rest, resume() { paused = away; hudAt = 0; last = performance.now(); }, tell: (...a) => life.tell(...a), waits: () => life.waits });
+// He builds a room with his own hands, through his own eyes, see handiwork.js.
+const handiwork = createHandiwork({ R, scene, s, play, resize, rest, resume() { paused = away; hudAt = 0; last = performance.now(); }, mild: () => ratio < 1.3, world: () => world, threat: () => s.wave > 0 });
 
 const panel = createPanel({
   get table() { return table; },
@@ -3451,6 +3452,7 @@ function loop(now) {
   if (document.hidden || innerWidth <= innerHeight) return;
   if (runner) return runner.frame(Math.min(0.1, real));
   if (table.on) return table.frame(real);
+  if (handiwork.on) return handiwork.frame(real);
   if (panel.mode) {
     if (panel.mode === "map") land.frame(dt);
     if (figure) drawFigure(dt);

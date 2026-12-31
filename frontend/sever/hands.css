@@ -1,0 +1,31 @@
+/* He builds with his own hands, see handiwork.js. The picture is drawn by the game, this is only what stands above it. */
+#hands { position: fixed; inset: 0; z-index: 12; color: #fff3dc; touch-action: none; overflow: hidden; cursor: default; }
+/* The corners are darker, as through an eye. */
+#hands::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 78% 92% at 50% 48%, transparent 55%, #1206003d 88%, #0c04008a 118%); }
+#hands.fast::before { background: radial-gradient(ellipse 62% 78% at 50% 48%, transparent 45%, #1b0a0252 84%, #0c0400a6 116%); }
+#hands .dim { position: absolute; inset: 0; background: #0d0906; pointer-events: none; }
+.handmade > :not(canvas, #hands, #toast, #rotate, #fade) { display: none !important; }
+
+#hands .shut { position: absolute; z-index: 2; top: calc(var(--st) + 4px); right: max(calc(var(--sr) - 12px), 6px); width: 46px; height: 46px; border-radius: 50%; color: #f3e6cd; filter: drop-shadow(0 1px 3px #000c); }
+#hands .shut svg { width: 22px; height: 22px; }
+#hands .shut::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: #140c0766; z-index: -1; }
+
+/* One short line. */
+#hands .line { position: absolute; left: 50%; top: calc(var(--st) + 7px); transform: translate(-50%, -14px); margin: 0; height: auto; padding: 0.16em 1.1em 0.24em; background: #150d08c9; border-bottom: 2px solid #e8b23c; font-size: 16px; line-height: 1.2; white-space: nowrap; opacity: 0; transition: opacity 0.25s, transform 0.3s cubic-bezier(0.2, 1.3, 0.5, 1); pointer-events: none; }
+#hands .line.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* The ring that closes around the head of a nail. */
+#hands .ring, #hands .mark, #hands .finger { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; will-change: transform; }
+#hands .ring b, #hands .ring i { position: absolute; left: 0; top: 0; box-sizing: border-box; border-radius: 50%; width: 46px; height: 46px; transform: translate(-50%, -50%); }
+#hands .ring b { border: 2.5px solid #ffe3a4d0; box-shadow: 0 0 10px #ffb84a66, inset 0 0 8px #ffb84a40; }
+#hands .ring i { border: 3px solid #ffd36a; }
+#hands .ring.hot b { background: #ffd36a3c; border-color: #fff6dc; box-shadow: 0 0 18px #ffc65acc, inset 0 0 12px #ffc65a90; }
+/* Where he holds, turns or pulls: a ring that fills. */
+#hands .mark::before { content: ""; position: absolute; left: -29px; top: -29px; width: 58px; height: 58px; border-radius: 50%; background: conic-gradient(#ffd36a calc(var(--u, 0) * 360deg), #ffe3a430 0); -webkit-mask: radial-gradient(circle, transparent 23.5px, #000 24.5px); mask: radial-gradient(circle, transparent 23.5px, #000 24.5px); filter: drop-shadow(0 0 5px #ffb84a90); animation: handmark 1.5s ease-in-out infinite; }
+#hands .mark.down::before { animation: none; }
+@keyframes handmark { 50% { transform: scale(1.12); opacity: 0.72; } }
+/* The small hand that shows it. */
+#hands .finger svg { position: absolute; left: -13px; top: -4px; width: 46px; height: 57px; fill: #fff8ea; stroke: #3a2414; stroke-width: 2.2; stroke-linejoin: round; filter: drop-shadow(0 3px 5px #000a); }
+#hands .finger::before { content: ""; position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; border-radius: 50%; border: 2px solid #ffe3a4; opacity: 0; transform: scale(0.4); transition: opacity 0.12s, transform 0.16s; }
+#hands .finger.down::before { opacity: 0.95; transform: none; }
+@media (prefers-reduced-motion: reduce) { #hands .mark::before { animation: none; } }
