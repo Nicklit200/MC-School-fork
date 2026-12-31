@@ -25,9 +25,6 @@ export function steps(pts, gap, closed = false) {
   return out;
 }
 
-// Three numbers for every corner: how much of the red, the green and the blue is left there, or how much brighter it is.
-const painted = (hue) => (c, along, down, x, i) => { c.r *= hue[i * 3]; c.g *= hue[i * 3 + 1]; c.b *= hue[i * 3 + 2]; };
-
 // put(kind, geometry, colour, { worn, fade }) and the rest come from gunparts.js, self() is the whole brush: everything can be chained.
 export const brushes = ({ put, shape, round, wire, area, turned, stones, self }) => ({
   // Cloth, leather, dough: full like a cushion, its edges run out to nothing. puff: how far in from the edge it goes on rising.
@@ -49,7 +46,7 @@ export const brushes = ({ put, shape, round, wire, area, turned, stones, self })
   },
   // Whatever somebody has worked out himself, three corners after the other: { pos: [x, along, down, ...], nor }. It keeps their order, so
   // it can be bent later. lines: what the pen draws of it, instead of the line around it.
-  net: (kind, hex, { pos, nor }, { worn = 0, fade = 0, ink } = {}) => put(kind, shape(pos, nor), hex, { worn, fade, ink }),
+  net: (kind, hex, { pos, nor }, { worn = 0, fade = 0, ink } = {}) => (pos.length ? put(kind, shape(pos, nor), hex, { worn, fade, ink }) : self()),
   // A row of stitches. back: the same ones on the other side.
   stitches(hex, pts, { closed = false, gap = 0.034, x = 0, back, r = 0.0032, share = 0.62 } = {}) {
     for (const [a, b, h, w] of steps(pts, gap, closed)) { const d = (gap * share) / 2; for (const at of back === undefined ? [x + h] : [x + h, back]) put("plain", wire([[at, a - cos(w) * d, b - sin(w) * d], [at + (at < 0 ? -1 : 1) * r * 0.7, a, b], [at, a + cos(w) * d, b + sin(w) * d]], r, 5), hex, { worn: 0, fade: 0 }); }
@@ -83,7 +80,7 @@ export const brushes = ({ put, shape, round, wire, area, turned, stones, self })
     }
     const g = shape(pos, nor);
     g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-    put(kind, g.translate(x, 0, 0), hex, { worn, fade, ink: painted(hue) });
+    put(kind, g.translate(x, 0, 0), hex, { worn, fade, hue });
     return self();
   },
   // Split stone: struck into shape, flake by flake, every one of them a shallow hollow with a sharp ridge around it. line: its outline,
@@ -115,7 +112,7 @@ export const brushes = ({ put, shape, round, wire, area, turned, stones, self })
     l.forEach((p, i) => { const q = l[(i + 1) % l.length], a = high(...p), b = high(...q); if (max(a, b) < 0.0015) return; const w = hypot(q[0] - p[0], q[1] - p[1]) || 1, n = [0, (q[1] - p[1]) / w, (p[0] - q[0]) / w], h = [0.8, 0.8, 0.8], [c, d, e, f] = [[p, a], [q, b], [q, -b], [p, -a]].map(([z, up]) => corner(...z, up, n, z[0] * grain % 1, up * grain, h)); for (const t of [[c, d, e], [c, e, f]]) for (const o of t) { pos.push(...o.p); nor.push(...o.n); uv.push(...o.u); hue.push(...o.h); } });
     const g = shape(pos, nor);
     g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-    put(kind, g.translate(x, 0, 0), hex, { worn, fade, ink: painted(hue) });
+    put(kind, g.translate(x, 0, 0), hex, { worn, fade, hue });
     return self();
   },
   // Three strands around each other.

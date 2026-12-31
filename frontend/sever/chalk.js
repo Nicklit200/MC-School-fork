@@ -4,6 +4,7 @@
 
 // tris: x and z of the corners, one after the other. cell: how fine the grid is, more: so much further out than the thing itself.
 export function mask(tris, cell = 0.005, more = 0) {
+  if (!tris.length) return { on: new Uint8Array(0), w: 0, h: 0, x0: 0, z0: 0, cell };
   let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
   for (let i = 0; i < tris.length; i += 2) { x0 = Math.min(x0, tris[i]); x1 = Math.max(x1, tris[i]); z0 = Math.min(z0, tris[i + 1]); z1 = Math.max(z1, tris[i + 1]); }
   const pad = Math.ceil(more / cell) + 2, w = Math.ceil((x1 - x0) / cell) + 2 * pad, h = Math.ceil((z1 - z0) / cell) + 2 * pad, on = new Uint8Array(w * h);
