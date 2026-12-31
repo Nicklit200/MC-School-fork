@@ -5,6 +5,13 @@ import { desk, more } from "./sound.js";
 more(({ tone, hiss, rnd, sfx, echo }) => ({
   // The lever is up again: the bags clap shut.
   "craft-clap"(t, v) { tone(rnd(286, 312), t, 0.05, 0.2 * v, "triangle", sfx(), 0.001, 0.7); hiss(t, 0.03, 1500, 0.22 * v); },
+  // The breath of the bellows: it is there with the first inch of the pull.
+  "craft-breath"(t, v) { hiss(t, 0.3, 620, 0.5 * v, { attack: 0.012, bend: 2.1, q: 0.6 }); hiss(t, 0.42, 260, 0.4 * v, { type: "lowpass", attack: 0.02, bend: 1.5 }); tone(rnd(88, 96), t, 0.16, 0.12 * v, "sine", sfx(), 0.006, 0.8); hiss(t, 0.02, 2600, 0.12 * v); },
+  // The metal comes over the lip.
+  "craft-gush"(t, v) { hiss(t, 0.24, 900, 0.3 * v, { attack: 0.01, bend: 0.5, q: 0.8 }); tone(rnd(150, 170), t, 0.18, 0.16 * v, "sine", sfx(), 0.006, 0.6); },
+  // One heavy blow on the end of the table, and a bar that falls onto the others. i: which one.
+  "craft-knock"(t, v) { tone(58, t, 0.34, 1 * v, "sine", sfx(), 0.002, 0.55); tone(132, t, 0.12, 0.5 * v, "triangle", sfx(), 0.001, 0.6); for (const [f, d] of [[523, 0.9], [1308, 0.7], [2141, 0.5], [3302, 0.3]]) tone(f * rnd(0.99, 1.01), t, d, 0.075 * v, "sine", sfx(), 0.001).connect(echo()); hiss(t, 0.05, 1500, 0.7 * v, { wet: 0.3 }); for (let i = 0; i < 6; i++) hiss(t + 0.04 + rnd(0, 0.2), 0.02, rnd(1800, 4200), 0.14 * v); },
+  "craft-bar"(t, v, i = 0) { const f = [880, 988, 1175, 1319, 1480, 1760, 1976][Math.min(6, i)] * rnd(0.99, 1.01); for (const [k, d, g] of [[1, 0.5, 0.085], [2.76, 0.32, 0.05], [5.4, 0.16, 0.03]]) tone(f * k, t, d, g * v, "sine", sfx(), 0.001).connect(echo()); hiss(t, 0.018, 3600, 0.3 * v); tone(170, t, 0.06, 0.3 * v, "sine", sfx(), 0.001, 0.7); },
   // A lump goes under.
   "craft-lump"(t, v) { tone(rnd(168, 190), t, 0.14, 0.3 * v, "sine", sfx(), 0.004, 0.45); hiss(t + 0.02, 0.09, 700, 0.12 * v, { type: "lowpass" }); },
   // All of it is liquid.
