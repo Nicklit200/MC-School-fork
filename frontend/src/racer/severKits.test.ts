@@ -1,0 +1,232 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+// @ts-ignore: plain JS game module
+import * as rules from '../../sever/table.js'
+// @ts-ignore: plain JS game module
+import * as inv from '../../sever/inventory.js'
+// @ts-ignore: plain JS game module
+import { BUILDS, ITEMS, RECIPES } from '../../sever/data.js'
+// @ts-ignore: plain JS game module
+import { KITS } from '../../sever/kits.js'
+// @ts-ignore: plain JS game module
+import { covers, mask } from '../../sever/chalk.js'
+import { thumbs } from './severThumbs'
+
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
+// Everything he makes with his own hands at the table, in the real game: only the renderer is made of paper. A good thumb does what
+// the small hand shows, a clumsy one does it badly. Only some of them: KIT=axe,cap npx vitest run src/racer/severKits.test.ts
+vi.hoisted(() => {
+  const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
+  HTMLCanvasElement.prototype.getContext = (() => new Proxy({} as Record<string, unknown>, {
+    get: (t, k: string) => (k === 'getImageData' || k === 'createImageData' ? blank : /Gradient|Pattern/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 10 }) : k in t ? t[k] : () => undefined),
+    set: (t, k: string, v) => { t[k] = v; return true },
+  })) as never
+  HTMLCanvasElement.prototype.toDataURL = () => 'data:,'
+  Element.prototype.setPointerCapture = () => {}
+  Object.assign(globalThis, { Path2D: class {} })
+  window.requestAnimationFrame = () => 0
+  Object.assign(window, { innerWidth: 734, innerHeight: 373 })
+})
+vi.mock('three', async (load) => {
+  const real = await load<Record<string, any>>()
+  class WebGLRenderer {
+    domElement = document.createElement('canvas'); shadowMap = {}; info = { render: {}, memory: {}, programs: [] }
+    getPixelRatio() { return 1 }
+    setPixelRatio() {} setSize() {} setViewport() {} setScissor() {} setScissorTest() {} setClearColor() {} clear() {} render() {}
+  }
+  class TextureLoader {
+    constructor(private manager: any) {}
+    load(url: string) { this.manager.itemStart(url); setTimeout(() => this.manager.itemEnd(url)); return new real.Texture() }
+  }
+  return { ...real, WebGLRenderer, TextureLoader }
+})
+vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
+
+const ONLY = (globalThis as any).process?.env?.KIT?.split(','), ALL = (Object.keys(KITS) as string[]).filter((k) => !ONLY || ONLY.includes(k)), SIZES = [[734, 373], [844, 390], [667, 375]]
+const DO = ['sew', 'cut', 'rub', 'wind', 'turn', 'pull', 'hit', 'hold'], MOVES = (k: string): any[] => [...KITS[k].parts.map((p: any) => p.then), KITS[k].last].filter(Boolean)
+type At = [number, number]
+
+describe('Sever kits, what is written down', () => {
+  for (const k of ALL) it(k + ': is told in short words, in few parts, and with something for his hand to do', () => {
+    const q = KITS[k], r = RECIPES[k], names = q.parts.map((p: any) => p.name), ids = q.parts.map((p: any) => p.id)
+    expect(r, 'a recipe').toBeTruthy()
+    expect(q.where, 'the table fits the place where it is made').toBe(!r.at ? 'hand' : r.at === 'stove' ? 'kitchen' : 'bench')
+    expect(['roll', 'sway', 'turn']).toContain(q.show)
+    expect(q.parts.length).toBeGreaterThanOrEqual(2)
+    expect(q.parts.length).toBeLessThanOrEqual(7)
+    expect([new Set(names).size, new Set(ids).size]).toEqual([names.length, ids.length])
+    for (const n of names) expect(n, n).toMatch(/^[А-ЯЁ][а-яё]{2,9}$/)
+    expect(MOVES(k).length).toBeGreaterThanOrEqual(1)
+    expect(MOVES(k).length).toBeLessThanOrEqual(4)
+    expect(q.last).toBeTruthy()
+    for (const v of MOVES(k)) {
+      expect(DO, v.do).toContain(v.do)
+      expect(v.text, v.text).toMatch(/^[А-ЯЁ][а-яё ]{3,25}$/)
+      if (v.do === 'hit') expect(v.at.length).toBeLessThanOrEqual(3)
+    }
+    if (q.last.on) expect(ids).toContain(q.last.on)
+    // What is left over is something the recipe asks for.
+    if (q.left) expect(Object.keys(r.cost)).toContain(q.left)
+    expect(Object.keys(r.cost)).toContain(rules.leftOf(k))
+  })
+  it('never asks for the same movements in the same order twice', () => {
+    const seen = new Map<string, string>()
+    for (const k of Object.keys(KITS)) { const way = MOVES(k).map((v) => v.do + ':' + (v.tool || v.what || '')).join(' > ') + ' / ' + KITS[k].parts.length; expect(seen.get(way), k + ' does the same as ' + seen.get(way) + ': ' + way).toBeUndefined(); seen.set(way, k) }
+  })
+})
+
+describe('Sever kits in the game', () => {
+  let g: any, s: any
+  const t = () => g.table.now, robot = thumbs(t, () => [innerWidth, innerHeight])
+  const run = (sec: number) => { for (let i = 0; i < Math.round(sec * 60); i++) t()?.step(1 / 60) }
+  const have = (i: string) => inv.count(s, i), costs = (k: string) => Object.fromEntries(Object.keys(RECIPES[k].cost).map((c) => [c, have(c)]))
+  const load = () => {
+    s.bag.fill(null)
+    s.chest.length = 0
+    for (const c of new Set(Object.keys(KITS).flatMap((k) => Object.keys(RECIPES[k].cost)))) s.chest.push(ITEMS[c].wear || ITEMS[c].slot ? inv.make(c) : { k: c, n: 60 })
+    for (let i = 0; i < 14; i++) s.chest.push(null)
+  }
+  // How long until something is so. Whoever plays is asked first.
+  const until = (stop: () => any, most: number, thumb: (dt: number) => void) => { let sec = 0; while (sec < most && t() && !stop()) { thumb(1 / 60); t()?.step(1 / 60); sec += 1 / 60 } return sec }
+  const clean = () => { delete s.table; for (const k of Object.keys(s.count)) if (/^(craft|table):/.test(k)) delete s.count[k]; robot.fresh(7); load() }
+
+  beforeAll(async () => {
+    document.body.innerHTML = readFileSync(resolve(process.cwd(), 'sever/index.html')).toString().replace(/^[\s\S]*<body>/, '').replace(/<script[\s\S]*$/, '')
+    // @ts-ignore: plain JS game module
+    const game = await import('../../sever/game.js')
+    await game.ready
+    g = (window as any).sever
+    s = g.s
+    s.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' }
+  }, 60000)
+  beforeEach(() => {
+    Object.assign(window, { innerWidth: 734, innerHeight: 373 })
+    if (g.panel.mode) g.panel.close(true)
+    g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
+    // Every bench is there and as good as it can be, and everybody who is needed for a recipe lives here.
+    Object.assign(s, { hands: {}, plans: {}, folk: Object.fromEntries(['carpenter', 'smelter', 'gunsmith', 'mechanic', 'farmer'].map((f) => [f, { step: 9 }])), skills: {}, zone: 0, step: 99, town: undefined, built: Object.keys(BUILDS).filter((b) => ['bench', 'gunbench', 'stove', 'saw', 'garage', 'furnace'].includes(b)).map((b, i) => ({ t: b, x: 6 + i, z: 6, rot: 0, grade: 2 })) })
+    Object.assign(s.gear, { gun: null, weapon: null, knife: { k: 'knife', n: 1 }, back: { k: 'pack', n: 1 } })
+    clean()
+  })
+  afterEach(async () => { if (g.table.on) g.table.close(); if (g.panel.mode) g.panel.close(true); await new Promise((r) => setTimeout(r, 0)) })
+
+  for (const k of ALL) describe(k, () => {
+    const parts = rules.PARTS[k].length, r = RECIPES[k], one = ITEMS[k]
+    it('is made by a good thumb in less than half a minute, and paid for once, at the very end', () => {
+      const before = costs(k), had = have(k)
+      expect(g.table.open(k), 'it opens').toBe(true)
+      let paid = ''
+      const sec = until(() => t().phase === 'won', 60, (dt) => { if (!t().given && !paid && JSON.stringify(costs(k)) !== JSON.stringify(before)) paid = 'at ' + t().phase + ' ' + t().n; robot.good(dt) })
+      expect(t()?.phase, 'after ' + sec.toFixed(0) + ' s: ' + t()?.told).toBe('won')
+      expect(paid, 'paid too early').toBe('')
+      expect(sec, 'seconds of a robot').toBeGreaterThan(3.5)
+      expect(sec, 'seconds of a robot').toBeLessThan(26)
+      const left = t().given.left, more = t().given.more || 0
+      for (const [c, n] of Object.entries(r.cost)) expect(have(c), c).toBe(before[c] - (n as number) + (left === c ? 1 : 0))
+      expect(have(k) - had).toBe((r.n || 1) + more)
+      expect([t().given.clean, t().bad]).toEqual([true, 0])
+      if (one.wear) expect(t().given.w).toBe(Math.round(one.wear * 1.15))
+      expect(s.count['craft:' + k]).toBe(1)
+      expect(s.table?.[k]).toBeUndefined()
+    })
+    it('comes together under a clumsy thumb as well, and is never lost by it', () => {
+      const before = costs(k), had = have(k)
+      g.table.open(k)
+      robot.fresh(11)
+      const sec = until(() => t().phase === 'won', 110, robot.clumsy)
+      expect(t()?.phase, 'after ' + sec.toFixed(0) + ' s at ' + t()?.n + ' ' + t()?.told).toBe('won')
+      for (const [c, n] of Object.entries(r.cost)) expect(have(c), c).toBe(before[c] - (n as number) + (t().given.left === c ? 1 : 0))
+      expect(have(k)).toBeGreaterThan(had)
+    })
+    it('goes together in one order and in no other', () => {
+      g.table.open(k)
+      const id = (i: number) => rules.PARTS[k][i][0], hand = (i: number) => { const a = t().from(id(i)) as At, b = t().to(id(i)) as At; robot.finger('pointerdown', a); for (let n = 1; n <= 20; n++) { robot.finger('pointermove', [a[0] + ((b[0] - a[0]) * n) / 20, a[1] + ((b[1] - a[1]) * n) / 20]); t().step(1 / 60) } robot.finger('pointerup', b); run(0.6) }
+      for (let i = 1; i < parts; i++) hand(i)
+      expect([t().n, t().bad], 'nothing but the first of them goes in').toEqual([0, parts - 1])
+      hand(0)
+      expect(t().n).toBe(1)
+    })
+    it('stays as he has left it, after every part and in the middle of every movement', () => {
+      g.table.open(k)
+      let rounds = 0
+      for (let i = 0; i < 40 && t() && t().phase !== 'won'; i++) {
+        const n = t().n, phase = t().phase
+        until(() => t().n !== n || t().phase !== phase || (t().work && t().work.u > 0.3), 12, robot.good)
+        if (!t() || ['rise', 'won'].includes(t().phase) || t().given) break
+        const was = [t().n, t().bad], busy = t().phase === 'hand'
+        g.table.close()
+        const again = inv.restore(JSON.stringify(s), null)
+        expect(again.table?.[k]?.n || 0, 'written down').toBe(was[0])
+        if (busy) expect(again.table[k].open, 'his hand was not done').toBe(1)
+        s.table = again.table
+        robot.fresh()
+        expect(g.table.open(k)).toBe(true)
+        run(0.5)
+        expect([t().n, t().bad]).toEqual(was)
+        if (busy) expect(t().phase).toBe('hand')
+        rounds++
+        // This time the movement is done to its end.
+        if (busy) until(() => t().phase !== 'hand', 12, robot.good)
+        if (t().phase === 'last') break
+      }
+      expect(rounds).toBeGreaterThanOrEqual(parts)
+      until(() => t().phase === 'won', 20, robot.good)
+      expect(t().phase).toBe('won')
+    })
+    it('lies free on every screen, and every part has room for a finger', () => {
+      for (const [w, h] of SIZES) {
+        Object.assign(window, { innerWidth: w, innerHeight: h })
+        delete s.table
+        expect(g.table.open(k)).toBe(true)
+        run(1)
+        t().scene.updateMatrixWorld(true)
+        const what = (id: string) => id + ' ' + w + 'x' + h, f = t().f, [cx, cy] = t().mid as At, W = w / f / 2, H = h / f / 2
+        const corners = (q: any) => { const pts: number[] = []; q.g.traverseVisible((m: any) => { if (!m.isMesh) return; const a = m.geometry.attributes.position, v = q.g.position.clone(), x = m.geometry.index, n = x ? x.count : a.count; for (let i = 0; i < n; i++) { v.fromBufferAttribute(a, x ? x.getX(i) : i).applyMatrix4(m.matrixWorld); if (!Number.isFinite(v.x + v.y + v.z)) expect.fail(what(q.id) + ' has a corner that is no number'); pts.push(...t().point(v)) } }); return pts }
+        const all = t().parts.map((q: any) => ({ id: q.id, m: mask(corners(q), 3) })), used = new Map<string, string>()
+        const place = mask(t().parts.flatMap((q: any) => { const p = q.g.parent, at = q.g.position.clone(), turn = q.g.quaternion.clone(), size = q.g.scale.clone(); t().gun.add(q.g); q.g.position.copy(q.c); q.g.quaternion.identity(); q.g.scale.setScalar(1); t().gun.updateMatrixWorld(true); const pts = corners(q); p.add(q.g); q.g.position.copy(at); q.g.quaternion.copy(turn); q.g.scale.copy(size); p.updateMatrixWorld(true); return pts }), 3)
+        for (const { id, m } of all) {
+          let over = 0, of = 0
+          for (let z = 0; z < m.h; z++) for (let x = 0; x < m.w; x++) {
+            if (!m.on[z * m.w + x]) continue
+            const u = m.x0 + (x + 0.5) * 3, v = m.z0 + (z + 0.5) * 3, cell = Math.floor(u / 3) + ',' + Math.floor(v / 3), other = used.get(cell)
+            if (other && other !== id) expect.fail(what(id) + ' lies on ' + other)
+            used.set(cell, id)
+            of++
+            if (covers(place, u, v)) over++
+            if (Math.abs(u) > W || Math.abs(v) > H) expect.fail(what(id) + ' leaves the picture')
+            if (u > W - 50 && v < 50 - H) expect.fail(what(id) + ' lies under the cross')
+            if (u < -W + 166 && v < -H + 118) expect.fail(what(id) + ' lies on the page')
+            if (Math.abs(u) < 92 && v < -H + 26) expect.fail(what(id) + ' lies under the words')
+          }
+          expect(over / of, what(id) + ' covers the place of the finished thing').toBeLessThan(0.06)
+        }
+        for (const q of t().parts) { const o = t().outline(q); for (const a of [-21, 0, 21]) for (const b of [-21, 0, 21]) expect(t().at(cx + o.mid[0] * f + a, cy + o.mid[1] * f + b)?.id, what(q.id) + ' ' + a + ' ' + b).toBe(q.id) }
+        g.table.close()
+      }
+    })
+    it('is shown whole at the end, and what he works on lies where a thumb can get at it', () => {
+      g.table.open(k)
+      const M = 6, seen: string[] = []
+      until(() => {
+        const w = t().want
+        for (const p of !w ? [] : w.how === 'swipe' ? w.path : [w.at, w.from, w.to].filter(Boolean)) if (p[0] < M || p[0] > innerWidth - M || p[1] < M || p[1] > innerHeight - M) seen.push(w.how + ' ' + (t().work?.step.text || t().n) + ' at ' + p.map(Math.round))
+        return t().phase === 'won'
+      }, 60, robot.good)
+      expect([...new Set(seen)]).toEqual([])
+      run(0.3)
+      t().scene.updateMatrixWorld(true)
+      // The whole of it is on the glass, and above the words.
+      const box = [1e9, 1e9, -1e9, -1e9], eye = t().cam
+      eye.updateMatrixWorld(true)
+      t().gun.traverseVisible((m: any) => { if (!m.isMesh) return; const a = m.geometry.attributes.position, v = m.position.clone(); for (let i = 0; i < a.count; i += 3) { v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld).project(eye); const x = (v.x * 0.5 + 0.5) * innerWidth, y = (0.5 - v.y * 0.5) * innerHeight; box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y) } })
+      expect(box[0], 'left').toBeGreaterThan(8)
+      expect(box[1], 'top').toBeGreaterThan(4)
+      expect(box[2], 'right').toBeLessThan(innerWidth - 8)
+      expect(box[3], 'the words').toBeLessThan(innerHeight - 92)
+      expect(Math.max(box[2] - box[0], box[3] - box[1]), 'as large as it can be').toBeGreaterThan(150)
+    })
+  })
+})

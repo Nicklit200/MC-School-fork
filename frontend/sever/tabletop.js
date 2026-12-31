@@ -828,7 +828,7 @@ export function createTable(g) {
     const hands = createGestures({ S, scene, gun, whole, light, ink, keep: keepJunk, move, wait, play: (...a) => g.play(...a), buzz, fly, push, line, el, lie: lie0, height, of, scale: () => f, pixel: (p) => { const [u, w] = point(p); return [px(u), py(w)]; }, paper: (x, y, high) => { const p = gun.worldToLocal(ground(x, y, high)); return [p.y, p.z]; } });
     // What a good finger does now, for the small hand and for a robot.
     const undone2 = () => phase !== "build";
-    const wants = () => { const q = of(next(k, n)); if (!q || q.job) return null; const a = out0(q), [c, d] = point(target(q).p); return { how: "drag", from: a, to: [px(c), py(d) + 15 * f], free: true }; };
+    const wants = () => { const q = of(next(k, n)); if (!q || q.job) return null; const a = out0(q), [c, d] = point(target(q).p); return { how: "drag", from: a, to: [px(c), py(d) + 15 * f], lift: 0, free: true }; };
     const out0 = (q) => { const o = outline(shapeOf(q)), m = ground(px(o.mid[0]), py(o.mid[1]), q.low); let best = m, bd = 1e9; if (!covers(q.cover, m.x, m.z)) for (let i = 0; i < q.rim.length; i += 2) { const d = hypot(q.rim[i] - m.x, q.rim[i + 1] - m.z); if (d < bd) { bd = d; best = V(q.rim[i], q.low, q.rim[i + 1]); } } const [u, w] = point(best); return [px(u), py(w)]; };
     let beam = null, warm = 0;
     const steam = [];
@@ -867,6 +867,7 @@ export function createTable(g) {
     g.play("desk-take");
     return {
       k, parts, scene, cam, gun, hinge, SET: set, took: performance.now() - start, frame(dt) { step(min(dt, 0.1)); if (!over) paint(); }, step, paint, shut, at, outline, zone, point, look, el,
+      gun, pixel: (p) => { const [u, w] = point(p); return [px(u), py(w)]; },
       get n() { return n; }, get bad() { return bad; }, get phase() { return phase; }, get f() { return f; }, get mid() { return [cx, cy]; }, get table() { return table; }, get read() { return read; }, get told() { return told > 0 ? bar.textContent : ""; }, get held() { return held?.q.id || null; }, get given() { return given; }, where, get work() { return work; }, get want() { return over ? null : work ? work.want : phase === "build" && n < parts.length && !undone2() ? wants() : null; },
       // Where a part lies, and where it belongs, as points of the screen: for a robot that plays it.
       from: (id) => { const q = shapeOf(of(id)), o = outline(q), m = ground(px(o.mid[0]), py(o.mid[1]), q.low); let best = m, bd = 1e9; if (!covers(q.cover, m.x, m.z)) for (let i = 0; i < q.rim.length; i += 2) { const d = hypot(q.rim[i] - m.x, q.rim[i + 1] - m.z); if (d < bd) { bd = d; best = V(q.rim[i], q.low, q.rim[i + 1]); } } const [u, w] = point(best); return [px(u), py(w)]; }, to: (id) => { const [u, w] = point(target(of(id)).p); return [px(u), py(w)]; },

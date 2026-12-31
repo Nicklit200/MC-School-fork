@@ -1,5 +1,6 @@
 // Two thumbs for whoever plays a scene of handiwork.js without a screen: a good one that does what the small hand shows, and a clumsy
 // one that comes too early, slips off, lets go and forgets what it was doing. now: the scene that is on, size: how large the glass is.
+// Things of the table are laid down where they belong (lift: 0), those of the furnace go in as soon as they are there.
 export type At = [number, number]
 export function thumbs(now: () => any, size: () => At) {
   const at = (p: any): At => (Array.isArray(p) ? p : now().pixels(p)) as At
@@ -13,7 +14,7 @@ export function thumbs(now: () => any, size: () => At) {
     q.how = w.how
     if (w.how === 'tap') { if (w.good && !q.down) { put('pointerdown', at(w.at)); q.up = true } }
     else if (w.how === 'hold') { if (!q.down) put('pointerdown', at(w.at)) }
-    else if (w.how === 'drag') { const a = at(w.from), b = at(w.to); if (!q.down) { if (w.free) { q.a = a; q.u = 0; put('pointerdown', a) } } else { q.u = Math.min(1, q.u + dt / 0.5); put('pointermove', [q.a[0] + (b[0] - q.a[0]) * q.u, q.a[1] + (b[1] - q.a[1]) * q.u + 22 * q.u]) } }
+    else if (w.how === 'drag') { const a = at(w.from), b = at(w.to); if (!q.down) { if (w.free) { q.a = a; q.u = 0; put('pointerdown', a) } } else { q.u = Math.min(1, q.u + dt / 0.5); put('pointermove', [q.a[0] + (b[0] - q.a[0]) * q.u, q.a[1] + (b[1] - q.a[1]) * q.u + (w.lift ?? 22) * q.u]); if (q.u >= 1 && w.lift === 0) q.up = true } }
     else if (w.how === 'pull') { if (!q.down) { if (w.free) { q.a = at(w.at); q.u = 0; put('pointerdown', q.a) } } else { q.u += dt / 0.4; if (q.u > 1.1) up(); else put('pointermove', [q.a[0] + w.dir[0] * w.long * q.u, q.a[1] + w.dir[1] * w.long * q.u]) } }
     else if (w.how === 'turn') { const c = at(w.at); q.an = (q.an || 0) + dt * 9; put(q.down ? 'pointermove' : 'pointerdown', [c[0] + Math.cos(q.an) * w.r, c[1] + Math.sin(q.an) * w.r]) }
     else if (w.how === 'swipe') { const p = at(w.next); if (!q.down) put('pointerdown', p); else { const k = Math.min(1, dt * 9); put('pointermove', [q.p[0] + (p[0] - q.p[0]) * k, q.p[1] + (p[1] - q.p[1]) * k]) } }
