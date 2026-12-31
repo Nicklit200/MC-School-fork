@@ -26,10 +26,10 @@ import { PLAN as BIG, deskOf as deskIn, isBig, partsOf as wallsOf } from "./hall
 import { machine } from "./fittings.js";
 import { pumped } from "./manor.js";
 import { leaves, wane } from "./grounds.js";
-import { chestAt, fence as palings, homeOf, stoveAt } from "./estate.js";
+import { chestAt, fence as palings, homeOf, stageOf, stoveAt } from "./estate.js";
 import { MEASURES, chassis } from "./chassis.js";
 import { seen } from "./field.js";
-import { ARRIVE, AT as PLACED, CLEAR, FIRE, LINE, PINES, STONES, TRAIL, WAKE, WELL, WRECK as CRASH, inside as within3 } from "./plot.js";
+import { ARRIVE, AT as PLACED, CLEAR, FIRE, LAWN, LINE, PINES, STONES, TRAIL, WAKE, WELL, WRECK as CRASH, inside as within3 } from "./plot.js";
 import { M, soil, crackTex, tileTex, tree, scenery, houseWall, floorPiece, rand, reseed, leafFade, broadFade, barkFade, metalFade } from "./models.js";
 
 export const SETTLE = 240;
@@ -306,7 +306,7 @@ export function createWorld(scene, s, arrive) {
     add("well", ...WELL, 0, s.home?.grade ? { fresh: true, body: pumped() } : {});
     add("fire", ...FIRE, 0);
     // A trail of supplies from the wreck to the door, and what grows around the yard.
-    for (const [t, x, z] of TRAIL) node(t, x, z);
+    for (const [t, x, z] of stageOf(s.estate) > 1 ? LAWN : TRAIL) node(t, x, z);
     for (const [x, z] of PINES) node("tree", x, z);
     for (const [x, z] of STONES) node("rock", x, z);
     scatter("stick", 12); scatter("pebble", 11); scatter("grass", 16); scatter("bush", 7);

@@ -140,6 +140,8 @@ export function createBase(g) {
   function shade(big) {
     if (wide === big) return;
     wide = big;
+    // In his plans there is no border.
+    for (const p of g.world.place?.W.rim || []) p.visible = !big;
     const f = big ? 33 : 19;
     Object.assign(sun.shadow.camera, { left: -f, right: f, top: f, bottom: -f });
     sun.shadow.camera.updateProjectionMatrix();

@@ -128,7 +128,7 @@ describe('Sever talks in the game', () => {
   })
   beforeEach(async () => {
     if (g.panel.mode) g.panel.close(true)
-    if (g.builder.on) g.builder.close()
+    if (g.base.on) g.base.close()
     empty()
     if (s.zone) { s.follow = null; g.load(); await go(0) }
     Object.assign(s, { hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: {}, folk: {}, follow: null, built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }], prints: [], track: 'main', open: {}, cast: { lodge: 'carpenter', adit: 'smelter', cell: 'gunsmith' }, hordes: 0, risen: false })
@@ -280,20 +280,16 @@ describe('Sever talks in the game', () => {
     g.load()
     await go(0)
     windows = []
-    expect([s.follow, s.folk.carpenter.raw, s.track, people.line(s, 'carpenter').text]).toEqual([null, 1, 'wood', 'Показать, где ставить палатку'])
+    expect([s.follow, s.folk.carpenter.raw, s.track, people.line(s, 'carpenter').text]).toEqual([null, 1, 'wood', 'Сказать, где он будет спать'])
     // Not under the title of the place, nor under what he has brought.
     expect($('#banner').className).toBe('on')
     run(3, empty)
     expect(asked()).toBe('')
     quiet()
     run(12, () => { empty(); return asked() })
-    expect([asked(), button('yes').textContent, button('no')]).toEqual([people.TALK.carpenter.tent, 'Показать местоE', null])
+    expect([asked(), button('yes').textContent, button('no')]).toEqual([people.TALK.carpenter.tent, 'Пока у костраE', null])
     await sleep(320)
     button('yes').click()
-    expect([g.builder.on, g.builder.hand?.folk]).toEqual([true, 'carpenter'])
-    const spot = [[-12, 10], [-14, 2], [-10, -8], [-15, 12], [8, 12], [-6, 14]].find(([x, z]) => { g.builder.aim(x, z); return !g.builder.hand.no })!
-    expect(spot, 'a free place').toBeTruthy()
-    for (let i = 0; i < 4 && g.builder.on; i++) { g.builder.put(); g.builder.look?.(1) }
     const gift = () => !!$('#floats').textContent?.includes('+1 ' + ITEMS.chainsaw.name)
     expect([s.folk.carpenter.raw, s.gear.weapon.k, gift(), text('#banner')]).toEqual([undefined, 'chainsaw', false, expect.stringMatching(/Егор, плотник.*Новый житель|очко навыка/)])
     const heard: string[] = []
@@ -340,12 +336,9 @@ describe('Sever talks in the game', () => {
     windows = []
     quiet()
     run(12, () => { empty(); return asked() })
-    expect([asked(), people.line(s, 'mechanic').text]).toEqual([people.TALK.mechanic.tent, 'Показать, где ставить палатку'])
+    expect([asked(), people.line(s, 'mechanic').text]).toEqual([people.TALK.mechanic.tent, 'Сказать, где он будет спать'])
     await sleep(320)
     button('yes').click()
-    const spot = [[-12, 10], [-14, 2], [-10, -8], [-15, 12], [8, 12], [-6, 14]].find(([x, z]) => { g.builder.aim(x, z); return !g.builder.hand.no })!
-    expect(spot, 'a free place').toBeTruthy()
-    for (let i = 0; i < 4 && g.builder.on; i++) { g.builder.put(); g.builder.look?.(1) }
     expect([s.folk.mechanic.raw, s.gear.weapon, s.bag.some((o: any) => o?.k === 'machete')]).toEqual([undefined, { k: 'wrench', n: 1, w: FOLK.mechanic.own[1] }, true])
     quiet()
     let given = false

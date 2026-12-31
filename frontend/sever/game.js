@@ -602,6 +602,8 @@ function arrive(i) {
   if (tow && got) got.from.unshift([FOLK.mechanic.name, "притащил «Гром» на тросе, нужна сталь"]);
   if (got?.lack.length && s.news) s.news.full = true;
   regrow(s, i);
+  // What he has bought for the garden stands there when he looks.
+  const garden = i ? [] : plant(s);
   load(true);
   survey();
   [s.x, s.z] = i ? world.start : [4.6, 4.4];
@@ -619,6 +621,7 @@ function arrive(i) {
   event("zone:" + i);
   // The pistol broke in the fog.
   if (got) brought(got);
+  if (garden.length) setTimeout(() => speak(BUILDS[garden[0]].name + ". Пусть стоит в саду."), 2600);
   if (s.count["once:gate"]) improvise();
   if (den.o?.node && !s.count[den.site.sign]) setTimeout(smell, 3700);
   save();
@@ -1253,6 +1256,8 @@ const things = () => (mate ? [...world.objects, ...corpses, mate] : [...world.ob
 function around(far = 4.5) {
   const list = things(), p = world.place;
   if (!p) return list;
+  // At home he does not reach through the walls of his house.
+  if (!s.zone) return list.filter((o) => { const q = o.desk || o; return !(o.built || o.store || ["stove", "sofa", "board"].includes(o.t)) || Math.abs(q.x - s.x) > far + (q.hw || 0) || Math.abs(q.z - s.z) > far + (q.hd || 0) || !p.parted({ x: s.x, z: s.z }, { x: Math.max(q.x - (q.hw || 0) * 0.8, Math.min(q.x + (q.hw || 0) * 0.8, s.x)), z: Math.max(q.z - (q.hd || 0) * 0.8, Math.min(q.z + (q.hd || 0) * 0.8, s.z)) }, s.l || 0); });
   const R = p.roomAt(s.x, s.z, s.l || 0), near = (o) => (o.l || 0) === (s.l || 0) && Math.abs(o.x - s.x) < far && Math.abs(o.z - s.z) < far;
   for (const f of p.finds) if (near(f) && (f.R ? f.R.open && (f.R === R || R?.next.has(f.R) || (!R && f.R.bare)) : !R || R.bare)) list.push(f);
   for (const o of locks) if (!o.door.free && near(o) && (o.door.a === R || o.door.b === R || (!R && (!o.door.a || !o.door.b)))) list.push(o);
@@ -1342,7 +1347,7 @@ const raises = () => false;
 // The fence again: hammer and nails, one piece after the other.
 function mendFence(o) {
   if (hunted(6)) return fail("Сначала отбейтесь от зомби");
-  const cost = o.ruin ? riseOf(rankOf(s, "fence")) : fixOf(o.built), lack = missing(s, cost);
+  const cost = o.ruin ? riseOf(rankOf(s, "fence"), s) : fixOf(o.built), lack = missing(s, cost);
   if (lack.length) return fail("Для починки нужно: " + lack.map(([k, n]) => ITEMS[k].name.toLowerCase() + ", " + n).join("; "));
   job = { o, t: 0, long: o.ruin ? 1.8 : 1.1, sound: "nail", loud: 3, word: o.ruin ? "Поднимаю забор" : "Чиню забор", done() {
     const b = o.ruin ? erect(s, o.ruin) : mendOne(s, o.built) && o.built;
@@ -1686,7 +1691,7 @@ function upwards() {
 const hunted = (far) => foes.some((f) => f.alert && !f.sleep && !hidden(f) && !f.spec.timid && dist(f) < far);
 function place(t) {
   if (paused || away) return;
-  if (s.zone) return fail("Строить можно только на базе");
+  if (s.zone) return fail("Строить можно только дома");
   if (s.wave) return fail("Сначала отбейте атаку");
   if (hunted(10)) return fail("Сначала отбейтесь от зомби");
   if (t && ["bike", "moto"].includes(t)) return assemble(t);
@@ -2962,7 +2967,7 @@ function animate(dt) {
     // While he looks at his plans, or while something grows, all roofs are closed, whoever stands under them.
     if (scene2) Object.assign(who[0], { ...scene2, l: 0, y: 0, dx: 0, dz: 0 });
     if (!s.zone) big.W.heart = growth.heart || base.heart;
-    for (const d of big.update(clock, dt, scene2 && !growth.on ? who.slice(0, 1) : who, by)) { play("door", 0.7); if (s.zone) { s.open[d.id] = d.to || 1; wakeRooms(d); } }
+    for (const d of big.update(clock, dt, scene2 && !growth.on ? who.slice(0, 1) : who, by)) { play("door", s.zone ? 0.7 : 0.35); if (s.zone) { s.open[d.id] = d.to || 1; wakeRooms(d); } }
   }
   camAt.y += (floorY - camAt.y) * Math.min(1, dt * 7);
   // While somebody comes to his help the picture is nearer, and looks at all of them.
@@ -3150,16 +3155,18 @@ function loop(now) {
 // Said once to somebody who played before something was changed: a card, one line for every thing. What there is to do about
 // it follows by itself: the star glows as long as there are points, and the new trace is the one he is after.
 function news() {
-  const { guns, points: n, store, folk, ride, back, full, fog, allies, horn, car, district } = s.news, list = [];
+  const { guns, points: n, store, folk, ride, back, full, fog, allies, horn, car, district, estate } = s.news, list = [];
   delete s.news;
   if (back) list.push(["home", full ? TIGHT : BACK]);
+  // His yard has become one great house: everything he had built is a part of it.
+  if (estate) { list.push(["home", "Двор стал одним большим домом. Всё, что вы построили, теперь его части."]); if (estate.length) list.push(["home", "Стены и полки разобрали. На склад вернулось: " + estate.sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => ITEMS[k].name.toLowerCase() + ", " + n).join("; ") + (estate.length > 4 ? " и ещё" : "") + "."]); }
   if (fog) list.push(["zombie", "На дорогах снова толпы зомби. Открытые места открыты."]);
   if (ride) list.push(["bike", NEWS]);
   if (store) list.push(["shelf", "Ящики стали полками: лут сам ложится на склад."]);
   if (guns) list.push(["gun", "Патронов нет: у оружия свой запас выстрелов."]);
   if (n) list.push(["skills", "Навыков теперь шесть. Раздайте очки заново, их " + n + "."]);
   if (allies) list.push(["friend", "Спасённые теперь дерутся рядом с вами."]);
-  if (car) list.push(["car", "Во дворе стоит «Гром». Его можно толкать, а в «Стройке» для него есть автобокс."]);
+  if (car) list.push(["car", "Во дворе стоит «Гром». Его можно толкать, а в «Базе» для него есть гараж."]);
   if (district) list.push(["print", "Оружие собирают по целым чертежам. Их ищут в сейфах и ящиках военных."], ["map", "Карта стала больше: лес и рудники вокруг дома, ферма и городок дальше."]);
   // Somebody new can be found.
   if (folk) list.push(["friend", "За запертыми дверями есть живые люди. Слушайте, где стучат."]);

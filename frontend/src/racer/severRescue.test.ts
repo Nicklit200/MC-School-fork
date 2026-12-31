@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
+import { FIRE } from '../../sever/plot.js'
+// @ts-ignore: plain JS game module
 import { FOLK, ITEMS, SPOT } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import * as people from '../../sever/people.js'
@@ -64,7 +66,7 @@ describe('Sever rescue in the game', () => {
   }, 60000)
   beforeEach(async () => {
     if (g.panel.mode) g.panel.close(true)
-    if (g.builder.on) g.builder.close()
+    if (g.base.on) g.base.close()
     empty()
     // Whoever was on his way in the test before is brought home, so that nobody holds the hero up.
     if (s.zone) { if (g.mate) s.follow ??= { k: g.mate.k, hp: 100, left: 0 }; await go(0) }
@@ -401,13 +403,10 @@ describe('Sever rescue in the game', () => {
     // The page is gone before he has chosen: nothing is lost.
     expect(again().folk.smelter.raw).toBe(1)
     expect(agree()).toBe(true)
-    // It is green where it comes up: he may leave it there with one press.
-    expect([g.builder.on, g.builder.hand?.t, g.builder.hand?.folk, g.builder.hand?.no]).toEqual([true, 'camp', 'smelter', ''])
-    const spot = [[-12, 10], [-14, 2], [-10, -8], [-15, 12], [8, 12], [-6, 14]].find(([x, z]) => { g.builder.aim(x, z); return !g.builder.hand.no })!
-    expect(spot, 'a free place').toBeTruthy()
-    const { x, z } = g.builder.hand
-    for (let i = 0; i < 4 && g.builder.on; i++) { g.builder.put(); g.builder.look?.(1) }
-    expect([g.builder.on, s.folk.smelter.x, s.folk.smelter.z, s.folk.smelter.raw]).toEqual([false, x, z, undefined])
+    // One word, and he knows: by the fire, as long as there is no smeltery. Nothing has to be put anywhere.
+    expect([g.base.on, s.folk.smelter.raw]).toEqual([false, undefined])
+    const { x, z } = s.folk.smelter
+    expect(Math.hypot(x - FIRE[0], z - FIRE[1])).toBeLessThan(4.5)
     expect([has(), s.count['own:smelter']]).toEqual([1, 1])
     expect(people.line(s, 'smelter')).toMatchObject({ id: 'bench', who: 'smelter' })
     expect(again().folk.smelter).toMatchObject({ x, z })

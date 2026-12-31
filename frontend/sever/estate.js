@@ -7,7 +7,7 @@ import { HEARTS, built, count, fortHp, isFort, missing, note, put, take } from "
 import { ARRIVE, AT, BAGS, CHAMBERS, CLEAR, GARDEN, LINE, WINGS, inside } from "./plot.js";
 import { lives } from "./people.js";
 import { worth } from "./works.js";
-import { arrange, isShelf, pay, stow, used } from "./stock.js";
+import { arrange, isShelf, pay, stow } from "./stock.js";
 
 // ---------- the parts ----------
 // levels: what each of them is. cost: what it takes, who: somebody of this trade has to live here, town: five of them, at: this
@@ -72,6 +72,8 @@ export const PARTS = {
 export const IDS = Object.keys(PARTS);
 export const levelOf = (s, id) => s.estate?.[id] || 0;
 export const topOf = (id) => PARTS[id].levels.length;
+// All levels that are still to come.
+export const later = (s, id) => PARTS[id].levels.slice(levelOf(s, id));
 export const next = (s, id) => PARTS[id].levels[levelOf(s, id)] || null;
 export const nameOf = (s, id) => PARTS[id].levels[levelOf(s, id) - 1]?.name || PARTS[id].name;
 // How far the whole estate has come, from 0 to 1: the garden, the ways and the lights grow with it.
@@ -159,6 +161,9 @@ export function sync(s) {
   }
   for (const b of left) for (const o of [...(b.store || []), ...(b.ready || []), ...(b.jobs || []).flatMap((j) => Object.entries(j.now?.took || {}).map(([k, n]) => ({ k, n })))]) if (o) shelve(s, o.k, o.n, o.w);
   s.built.splice(0, s.built.length, ...s.built.filter((b) => !b.mod), ...now);
+  // Nothing he has pushed about stands where a wall stands now.
+  const car = s.spots?.truck;
+  if (car && !s.built.find((b) => b.t === "carbay")?.car && Object.entries(WINGS).some(([id, r]) => levelOf(s, id) && inside(car[0], car[1], r, 1.5))) delete s.spots.truck;
   for (const [k, h] of Object.entries(s.folk)) Object.assign(h, at(homeOf(s, k).spot));
   arrange(s);
   return s;
@@ -199,12 +204,13 @@ export const fence = (s) => s.built.filter((b) => b.mod === "fence");
 const broken = (s) => s.ruins.filter((v) => v.mod === "fence");
 // What a piece needs to be whole again, and what one costs that has fallen.
 export const fixOf = (b) => GRADES[b.grade || 0].fix;
-export const riseOf = (level) => [{ log: 3, nails: 1 }, { stone: 4, ingot: 1 }, { stone: 4, plate: 1 }][level - 1];
+// Whoever has a section of steel from the forge takes that.
+export const riseOf = (level, s) => (s && level > 1 && count(s, "section") ? { section: 1 } : [{ log: 3, nails: 1 }, { stone: 4, ingot: 1 }, { stone: 4, plate: 1 }][level - 1]);
 export const hurt = (s) => fence(s).filter((b) => b.hp < fortHp(b, s) - 0.5);
 // All of it: what is hurt and what has fallen. n: so many pieces.
 export function damage(s) {
   const cost = {}, add = (c) => { for (const [k, n] of Object.entries(c)) cost[k] = (cost[k] || 0) + n; }, a = hurt(s), f = broken(s);
-  a.forEach((b) => add(fixOf(b))); f.forEach(() => add(riseOf(levelOf(s, "fence"))));
+  a.forEach((b) => add(fixOf(b))); f.forEach(() => add(riseOf(levelOf(s, "fence"), s)));
   return { n: a.length + f.length, fallen: f.length, cost };
 }
 export function fix(s, b) {
@@ -215,7 +221,7 @@ export function fix(s, b) {
 }
 // Sets up a fallen piece again. Returns it, or nothing.
 export function erect(s, ruin) {
-  const level = levelOf(s, "fence"), cost = riseOf(level);
+  const level = levelOf(s, "fence"), cost = riseOf(level, s);
   if (!level || missing(s, cost).length) return null;
   pay(s, cost);
   s.ruins.splice(s.ruins.indexOf(ruin), 1);
@@ -307,4 +313,3 @@ export function settleIn(s) {
   return s;
 }
 const clearAt = (x, z) => ![...Object.values(WINGS), ...CLEAR].some((r) => inside(x, z, r, 0.4));
-void used;

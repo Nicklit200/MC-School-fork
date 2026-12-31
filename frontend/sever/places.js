@@ -203,6 +203,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
     p.rotation.x = -P / 2;
     p.position.set(x, 0.03, z);
     root.add(p);
+    (W.rim ??= []).push(p);
   }
   junk.push({ material: rim });
 

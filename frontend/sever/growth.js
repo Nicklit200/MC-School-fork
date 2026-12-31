@@ -3,11 +3,12 @@
 // Whoever lives here comes and looks. Everything is paid and written down before it begins, so nothing can be lost on the way.
 import * as T from "three";
 import { U } from "./batch.js";
-import { AT, FARM, GATES, PIT, PORT, SHEDS, TERRACE, VERANDA, WINGS } from "./plot.js";
+import { FARM, GATES, PIT, PORT, SHEDS, TERRACE, VERANDA, WINGS } from "./plot.js";
+import { topOfHouse } from "./wings.js";
 import { box } from "./models.js";
 import { rand } from "./dice.js";
 
-const SIN = Math.sin(0.62), COS = Math.cos(0.62), P = Math.PI, E = P / 2, ease = (k) => k * k * (3 - 2 * k), clamp = (v) => Math.max(0, Math.min(1, v));
+const SIN = Math.sin(0.62), COS = Math.cos(0.62), P = Math.PI, ease = (k) => k * k * (3 - 2 * k), clamp = (v) => Math.max(0, Math.min(1, v));
 // Seconds: GLIDE: the way of the camera, FRAME: until the last beam is down, RISE: until the ridge is closed, LIGHT: then the
 // lamps go on, STAY: so long he looks at it. Together a good five seconds.
 export const GLIDE = 0.7, FRAME = 1.5, RISE = 4, LIGHT = 4.2, STAY = 6.1;
@@ -23,7 +24,7 @@ export function site(id, level) {
   if (SHEDS[id]) return { r: level > 1 ? w : SHEDS[id], high: { smeltery: level > 1 ? 8.6 : 4.4 }[id] || (level > 1 ? 6.8 : 3.8), far: level > 1 ? 24 : 20 };
   if (id === "farm") return { r: FARM, high: 4, far: 26, soft: true };
   if (id === "mine") return { r: PIT, high: 4, far: 22, soft: true };
-  if (id === "mast") return { r: [-1.4, -10.4, 4.4, -4.6], from: 3.2, high: 12.8, far: 26, y: 4, soft: true };
+  if (id === "mast") return { r: [0.8, -8.7, 4.2, -6.3], high: 13, far: 26, y: 4, soft: true };
   return { r: [-19.6, -19.6, 19.6, 18.6], high: 3, far: 62, ring: true };
 }
 
@@ -32,7 +33,7 @@ export function site(id, level) {
 export function createGrowth(g) {
   const { cam, sun, scene, el } = g, eye = new T.Vector3(), at = new T.Vector3(), from = new T.Vector3(), look0 = new T.Vector3(), mid = new T.Vector3();
   const wood = new T.MeshStandardMaterial({ color: 0xd8a870, roughness: 0.9 }), timber = [];
-  let on = null, k = 0, t = 0, plan = null, falling = [], next = 0, knock = 0, lit = false, told = false, rows = [];
+  let on = null, k = 0, t = 0, plan = null, falling = [], next = 0, knock = 0, lit = false, told = false, rows = [], shift = null;
 
   // The skeleton: posts around, beams on them, rafters over them.
   function skeleton({ r: [x0, z0, x1, z1], high, soft, ring, light }) {
@@ -73,7 +74,9 @@ export function createGrowth(g) {
 
   // was: what stood there before of the same kind, by what the thing is and where.
   function start(id, level, was = []) {
-    const q = site(id, level), [x0, z0, x1, z1] = q.r, m = 0.85;
+    const q = site(id, level), [x0, z0, x1, z1] = q.r, m = q.soft ? 0 : 0.85;
+    // The mast stands on the roof: only what is above it grows.
+    if (id === "mast") q.from = topOfHouse(g.world.place.W.state.estate.house) - 0.35;
     clear();
     on = { id, level };
     plan = q;
@@ -92,6 +95,7 @@ export function createGrowth(g) {
     bodies(0);
     if (q.ring) { const c = GATES.drive; q.order = palings().map((p) => p).sort((a, b) => Math.hypot(a.q.x - c.x, a.q.z - c.z) - Math.hypot(b.q.x - c.x, b.q.z - c.z)); q.order.forEach((p) => { p.line.high = p.line.now = 0.02; p.line.hurt = true; p.up = 0; }); g.world.objects.forEach((o) => { if (o.t === "gate") o.g.visible = false; }); g.world.wear(true, true); }
     g.world.place.W.hush = true;
+    for (const p of g.world.place.W.rim) p.visible = false;
     g.still(true);
     g.folk({ x: Math.max(-9, Math.min(9, mid.x)), z: Math.max(1.5, Math.min(10, mid.z + 3)) }, mid);
     return q;
@@ -160,6 +164,8 @@ export function createGrowth(g) {
     if (was) { eye.copy(look0).lerp(mid, e); cam.position.copy(from).lerp(at.set(mid.x + s * FAR * 0.6, mid.y + FAR * 0.8, mid.z + c * FAR * 0.6), e); }
     else { eye.set(home.x, home.y + 0.7, home.z).lerp(mid, e); cam.position.lerp(at.set(mid.x + s * FAR * 0.6, mid.y + FAR * 0.8, mid.z + c * FAR * 0.6), e); }
     cam.lookAt(eye);
+    // The window had moved the picture out of the way of its card.
+    if (cam.view?.enabled) { shift ??= [cam.view.offsetX, cam.view.offsetY]; if (e < 1 && was) cam.setViewOffset(innerWidth, innerHeight, shift[0] * (1 - e), shift[1] * (1 - e), innerWidth, innerHeight); else { cam.clearViewOffset(); shift = null; } }
     cam.far = k ? 170 : 90;
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
@@ -168,7 +174,7 @@ export function createGrowth(g) {
     const f = k && q.ring ? 34 : 19;
     if (sun.shadow.camera.right !== f) { Object.assign(sun.shadow.camera, { left: -f, right: f, top: f, bottom: -f }); sun.shadow.camera.updateProjectionMatrix(); }
     if (k) { const X = q.ring ? 0 : mid.x, Z = q.ring ? 0 : mid.z; sun.target.position.set(X, 0, Z); sun.position.set(X + dir[0] * 1.9, dir[1] * 1.9, Z + dir[2] * 1.9); }
-    if (!on && !k) { plan = null; g.still(false); }
+    if (!on && !k) { plan = null; for (const p of g.world.place?.W.rim || []) p.visible = true; g.still(false); }
   }
   // Whoever does not want to wait taps on the picture.
   el.addEventListener("pointerdown", () => { if (!on || t < 0.5) return; if (t < LIGHT) stand(); else t = STAY; });
@@ -181,4 +187,3 @@ export function createGrowth(g) {
     get heart() { return plan && !plan.ring ? mid : null; },
   };
 }
-void AT; void E;

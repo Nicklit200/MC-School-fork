@@ -14,7 +14,7 @@ export const homestead = {
   edge: 21.5,
   start: ARRIVE,
   hard: [0, 1],
-  paint: [["paving", 0xe0d6c8], ["gravel", 0xc8b8a4], ["dirt", 0xc0a88c]],
+  paint: [["paving", 0xe0d6c8], ["gravel", 0xd6cabb], ["dirt", 0xa09686]],
   turf: 6000,
   tufts: 900,
   herbs: [["grass", 0xe0ecc4, 0.62, 0.42], ["meadow", 0xf4f0dc, 0.66, 0.5], ["hay", 0xe8dcb8, 0.55, 0.45], ["fern", 0xd0e0b8, 0.8, 0.5]],
