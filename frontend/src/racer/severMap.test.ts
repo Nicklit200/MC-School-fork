@@ -360,7 +360,9 @@ describe('Sever map: under a finger', () => {
 
   it('brings every place into what the card leaves free', () => {
     show(chart.view())
-    vi.spyOn(root.querySelector('.plan') as HTMLElement, 'getBoundingClientRect').mockReturnValue({ left: 500, right: 726, top: 8, bottom: 365, width: 226, height: 357 } as DOMRect)
+    const plan = root.querySelector('.plan') as HTMLElement
+    Object.defineProperties(plan, { offsetLeft: { value: 500 }, offsetWidth: { value: 226 } })
+    view.redraw()
     for (const { key } of [...A.PINS, { key: 'far' }]) { view.show(key); steps(3); const p = places()[key]; expect([p.x - p.w / 2 > 0, p.x + p.w / 2 < 500, p.y > 10, p.y < 365], key + ' ' + Math.round(p.x) + ',' + Math.round(p.y)).toEqual([true, true, true, true]) }
   })
 
