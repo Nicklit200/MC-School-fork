@@ -224,6 +224,12 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
   blade.scale.x = -1;
   blade.visible = false;
   cam.add(left, right, flash, blade);
+  // What he winds around his arm while he runs: one turn beside the other on the sleeve, and the roll in his other hand.
+  const linen = new T.MeshStandardMaterial({ color: 0xefe7d6, roughness: 0.95 }), shade = new T.MeshStandardMaterial({ color: 0xd9ceb6, roughness: 0.95 }), turns = Array.from({ length: 7 }, (_, i) => { const t = new T.Mesh(new T.CylinderGeometry(0.0815 + i * 0.0018, 0.078 + i * 0.0018, 0.038, 20, 1, true), i % 2 ? shade : linen); t.rotation.set(P / 2, 0, i % 2 ? 0.05 : -0.05); t.position.set(0, -0.014 - i * 0.0004, 0.125 + i * 0.0235); return t; });
+  const roll2 = new T.Mesh(new T.CylinderGeometry(0.034, 0.034, 0.062, 16), linen), strip = new T.Mesh(new T.PlaneGeometry(0.034, 1), linen);
+  linen.side = shade.side = T.DoubleSide;
+  for (const t of [...turns, roll2, strip]) { t.visible = false; t.frustumCulled = false; t.renderOrder = 6; left.add(t); }
+  let tend = 0;
   // On a bicycle both hands lie on the bar, unless one of them holds a gun.
   const bike = !rides || feel.car ? null : engine ? cockpit(soft) : handlebar();
   if (bike?.beam) scene.add(bike.beam, bike.pool);
@@ -276,7 +282,9 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     U.wind.value = clock;
     if (thrown.length) flying(dt);
     const { m, x, vx } = run, z = -m, on = run.state === "run" ? 1 : 0;
-    step += dt * on * 2.75 * P * (run.slow > 0 ? 0.6 : 1);
+    step += dt * on * 2.75 * P * (run.slow > 0 ? 0.6 : 0.45 + 0.55 * (run.gait ?? 1));
+    tend += ((run.cure ? 1 : 0) - tend) * Math.min(1, dt * 8);
+    if (tend < 0.004) tend = 0;
     kick = Math.max(0, kick - dt * 5);
     shake = Math.max(0, shake - dt * 2.6);
     sway += (vx / feel.strafe - sway) * Math.min(1, dt * 9);
@@ -292,7 +300,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
       mist = dash.fog;
     } else {
     cam.position.set(x + Math.sin(clock * 53) * shake * 0.05, EYE + bob + Math.sin(clock * 47) * shake * 0.04 + trip * (hop ? 0.28 : -0.22), z);
-    cam.rotation.set(-0.055 + kick * 0.018 - trip * (hop ? 0.1 : 0.17) - Math.sin(bump * P) * 0.035, 0, roll + trip * 0.05 * (hop ? 1 : -1), "YXZ");
+    cam.rotation.set(-0.055 - tend * 0.05 + kick * 0.018 - trip * (hop ? 0.1 : 0.17) - Math.sin(bump * P) * 0.035, 0, roll + trip * 0.05 * (hop ? 1 : -1), "YXZ");
       mist = Math.max(0, mist - dt * 0.9);
     }
     veil.visible = mist > 0.01;
@@ -373,6 +381,24 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
       if (!gun) { right.position.set(reach * Math.cos(a), w.y + 0.028 + Math.sin(tilt) * reach, w.z + 0.1 - Math.sin(a) * reach); right.rotation.set(-0.12, 0.3 + a, -0.16 + tilt); }
     }
     flash.material.opacity = kick > 0.72 && !quiet ? 1 : 0;
+    // He binds his arm: it comes up across the picture, the gun is down, and the other hand goes round and round with the roll.
+    if (tend && !bike && !dash) {
+      const u = run.cure ? Math.min(1, run.cure.t / run.cure.long) : 1, n = u * turns.length, w = clock * 7.6, z = 0.125 + Math.min(6, n) * 0.0235, mix = (a, b) => a + (b - a) * tend, r = 0.15;
+      left.position.set(mix(left.position.x, -0.13 * wide + sway * 0.02), mix(left.position.y, -0.2 + Math.sin(step) * 0.008), mix(left.position.z, -0.5));
+      left.rotation.set(mix(left.rotation.x, 0.42), mix(left.rotation.y, -1.02), mix(left.rotation.z, 0.12));
+      turns.forEach((t, i) => { t.visible = !!run.cure && n > i; t.scale.setScalar(Math.min(1, 0.7 + (n - i) * 0.6)); });
+      roll2.visible = strip.visible = !!run.cure;
+      roll2.position.set(Math.cos(w) * r, -0.014 + Math.sin(w) * r, z);
+      roll2.rotation.set(P / 2, 0, w);
+      strip.position.set(Math.cos(w - 0.35) * r * 0.76, -0.014 + Math.sin(w - 0.35) * r * 0.76, z);
+      strip.rotation.set(0, 0, w + 0.55); strip.scale.set(1, r * 1.05, 1);
+      left.updateMatrix();
+      const at = V.copy(roll2.position).applyMatrix4(left.matrix);
+      if (right.userData.gun) right.userData.gun.visible = false;
+      right.position.set(mix(right.position.x, at.x + 0.05), mix(right.position.y - (1 - tend) * 0.25, at.y - 0.02), mix(right.position.z, at.z + 0.07));
+      right.rotation.set(mix(right.rotation.x, 0.3), mix(right.rotation.y, 0.95), mix(right.rotation.z, -0.35));
+    } else if (roll2.visible || turns[0].visible) for (const t of [...turns, roll2, strip]) t.visible = false;
+    if (!tend && gun && right.userData.gun) right.userData.gun.visible = true;
     trail = Math.max(0, trail - dt * 11);
     streak.material.opacity = trail * (quiet ? 0.35 : 0.9);
     streak.visible = trail > 0;

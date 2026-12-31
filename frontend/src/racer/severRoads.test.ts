@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
+import { ITEMS } from '../../sever/data.js'
+// @ts-ignore: plain JS game module
 import { STEPS } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { BITE, RIDE, ROADS, RUN, canShoot, fair, feelOf, finishRun, firstLock, foesOf, isClear, isRun, lockOf, opensWith, left, progressOf, returned, startRun, stepRun, total, trip, widened } from '../../sever/roads.js'
@@ -247,6 +249,52 @@ describe('Sever crowd', () => {
     const at = [run.m, run.x]
     for (let i = 0; i < 30; i++) stepRun(run, { dir: 1, shoot: 'f0', armed: 6 })
     expect([run.m, run.x, run.shots]).toEqual([...at, 0])
+  })
+
+  it('takes its time over a bandage: he is half as fast as long as he puts it on, and is healed only at the end', () => {
+    const run = empty(), go = (sec: number, input: object = {}) => { const log: string[] = []; for (let i = 0; i < Math.round(sec * 60); i++) log.push(...stepRun(run, i ? { ...input, heal: 0 } : input).map((e: any) => e.t)); return log }
+    run.hp = 40
+    const m0 = run.m
+    go(1)
+    const fast = run.m - m0, m1 = run.m
+    expect([go(1.9, { heal: 25, long: 2 }), run.hp]).toEqual([['cure'], 40])
+    // A little of it goes by until he has slowed down.
+    expect((run.m - m1) / 1.9 / fast).toBeGreaterThan(0.48)
+    expect((run.m - m1) / 1.9 / fast).toBeLessThan(0.62)
+    // A second tap meanwhile changes nothing.
+    expect(go(0.05, { heal: 25, long: 2 })).toEqual([])
+    expect([go(0.1), run.hp, run.cure]).toEqual([['heal'], 65, null])
+    go(1)
+    const m2 = run.m
+    go(1)
+    expect(run.m - m2).toBeCloseTo(fast, 1)
+    // To the side he gets as well, but not as quickly.
+    const side = (input: object) => { const q = empty(); q.hp = 40; for (let i = 0; i < 60; i++) stepRun(q, { dir: 1, ...(i ? {} : input) }); return q.x }
+    expect(side({ heal: 25, long: 2 }) / side({})).toBeGreaterThan(0.6)
+    expect(side({ heal: 25, long: 2 }) / side({})).toBeLessThan(0.85)
+    // The more it heals, the longer it takes.
+    const kits = ['bandage', 'med', 'kit'].map((k) => ITEMS[k])
+    expect(kits.map((k: any) => k.tend)).toEqual([2, 3, 4.5])
+    expect(kits.map((k: any) => k.hp)).toEqual([25, 60, 120])
+  })
+
+  it('has the bandage torn off by whoever gets hold of him, and lets go of it himself for a shot: both times it is still his', () => {
+    for (const knife of [true, false]) {
+      const run = empty(bor, { knife }), log: string[] = []
+      run.hp = 60
+      add(run, 'stand', 0, 6, { deaf: true })
+      for (let i = 0; i < 240 && !log.includes('torn'); i++) log.push(...stepRun(run, i ? {} : { heal: 25, long: 3 }).map((e: any) => e.t))
+      expect([log[0], log.at(-1), log.includes('heal'), run.cure], String(knife)).toEqual(['cure', 'torn', false, null])
+      expect(run.hp).toBeLessThanOrEqual(60)
+    }
+    const run = empty(bor), one = add(run, 'stand', 0, 12, { deaf: true })
+    run.hp = 40
+    stepRun(run, { heal: 25, long: 2 })
+    steps(run, 0.4)
+    const log = stepRun(run, { shoot: one?.id || 'f0', armed: 6 }).map((e: any) => e.t)
+    expect([log.some((t: string) => t === 'shot' || t === 'miss'), run.cure, run.hp]).toEqual([true, null, 40])
+    // He is at full speed again and can begin anew at once.
+    expect(stepRun(run, { heal: 25, long: 2 }).map((e: any) => e.t)).toContain('cure')
   })
 
   it('leaves room for a bandage, one at a time and never more than he has room for', () => {

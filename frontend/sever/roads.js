@@ -15,6 +15,8 @@ export const RUN = {
   hold: 1.4,
   // Between two bandages.
   salve: 1.2,
+  // As long as he puts one on: so fast he still is, and so well he gets out of the way.
+  tend: 0.5, duck: 0.7,
   // What it costs to run into something: health and seconds.
   knock: 5, stumble: 0.5,
 };
@@ -282,7 +284,7 @@ export function startRun(s, road, back = false, seed = 1, { by = "", knife = fal
   let feel = feelOf(road, by, car?.kit), soft = feel.car ? road.mild : feel === RUN ? road.calm : null; if (soft) feel = { ...feel, ...soft };
   const rnd = dice(seed * 7919 + 13), living = left(s, road).reduce((a, b) => a + b, 0), share = living / total(road);
   const run = {
-    id: "run" + seed, road: road.id, by, back, smooth, m: 0, x: 0, vx: 0, hp: Math.max(1, Math.min(max, hp)), max, armor, rise, quick, mercy: 0, balm: 0, slow: 0, t: 0, wait: 0, shots: 0, aim, rate: rate || RUN.rate, calm, noisy, last: -1e3, luck: dice(seed ^ 0x5bd1e995), knife: knife ? 1 : 0, held: null, killed: [], state: "run", free: false,
+    id: "run" + seed, road: road.id, by, back, smooth, m: 0, x: 0, vx: 0, hp: Math.max(1, Math.min(max, hp)), max, armor, rise, quick, mercy: 0, balm: 0, cure: null, gait: 1, slow: 0, t: 0, wait: 0, shots: 0, aim, rate: rate || RUN.rate, calm, noisy, last: -1e3, luck: dice(seed ^ 0x5bd1e995), knife: knife ? 1 : 0, held: null, killed: [], state: "run", free: false,
     // living: so many are left on this road. With each of them the crowd gets a little thinner, but it stays a crowd.
     living, dense: living ? 0.6 + 0.4 * share : 0, hard: road.hard || 0, rnd, foes: [], near: [], things: scatter(road, feel.side, rnd, back), beat: 0, pattern: "", song: [], next: living ? feel.start : Infinity, sure: feel.start - 4, reach: cells(), alive: 0,
     kinds: [...new Set((back ? [...road.groups].reverse() : road.groups).flatMap((g) => g.look))], fast: "sprinter", wild: road.wild || [],
@@ -337,7 +339,7 @@ function drop(run, f) {
 }
 // One step of the clock. input: dir -1, 0 or 1, shoot with the id of a zombie, stab while one of them
 // holds the hero, heal with what a bandage gives. Returns what happened.
-export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, heal = 0, boost = false } = {}, dt = RUN.step) {
+export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, heal = 0, long = 0, boost = false } = {}, dt = RUN.step) {
   const out = [], road = ROADS[run.road], feel = run.feel || feelOf(road, run.by), { car } = run;
   if (run.state !== "run") return out;
   run.t += dt;
@@ -355,6 +357,9 @@ export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, h
     car.cool = Math.max(0, car.cool - dt);
     if (boost && car.kit.turbo && !car.cool) { car.boost = break8.FIRE; car.cool = break8.FIRE + break8.COOL; run.slow = 0; say(run, out, "boost"); }
   }
+  // Who has got hold of him, or thrown him off, has torn the bandage off as well. It is still his: it counts only when it is on.
+  if (run.cure && (run.held || run.off || run.hp < run.cure.was)) { run.cure = null; say(run, out, "torn"); }
+  if (run.cure) run.cure.was = run.hp;
   // Thrown off: nothing else moves until he has picked it up again, as in a grip.
   if (run.off) {
     if ((run.off.t += dt) < feel.down) return out;
@@ -377,7 +382,12 @@ export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, h
   run.mercy -= dt;
   run.balm -= dt;
   run.slow = Math.max(0, run.slow - dt);
-  if (heal && run.hp < run.max && run.balm <= 0) { run.hp = Math.min(run.max, run.hp + heal); run.balm = RUN.salve; say(run, out, "heal"); }
+  // A bandage takes its time, long seconds: he gets slower, both his hands are busy, and whoever is out there comes nearer.
+  if (heal && run.hp < run.max && run.balm <= 0 && !run.cure) { run.cure = { t: 0, long, hp: heal, was: run.hp }; if (long) say(run, out, "cure"); }
+  // A shot comes first: then he lets go of it.
+  if (run.cure && shoot && armed > 0) run.cure = null;
+  if (run.cure && (run.cure.t += dt) >= run.cure.long) { run.hp = Math.min(run.max, run.hp + run.cure.hp); run.balm = RUN.salve; run.cure = null; say(run, out, "heal"); }
+  run.gait += ((run.cure ? RUN.tend : 1) - run.gait) * Math.min(1, dt * 6);
   const tell = (t, f) => say(run, out, t, f);
   // One accepted shot is one shot less in the gun. A hit is one zombie, and whoever was missed just keeps coming.
   if (shoot && armed > 0 && run.wait <= 1e-9) {
@@ -395,11 +405,11 @@ export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, h
   }
   // Sideways he has a weight: a moment until he is at full speed, a moment until he stands again.
   // A car that hardly moves does not get to the side either.
-  const most = feel.strafe * (car && feel.car ? Math.min(1, 0.25 + run.pace) : run.quick) * run.smooth, want = dir * most * (run.slow > 0 ? 0.55 : 1), stop = !dir || dir * run.vx < 0, push = (most / (stop ? feel.brake : feel.ease)) * dt, x0 = run.x, m0 = run.m, W = widthAt(road, m0, feel.side);
+  const most = feel.strafe * (car && feel.car ? Math.min(1, 0.25 + run.pace) : run.quick) * run.smooth, want = dir * most * (run.slow > 0 ? 0.55 : run.cure ? RUN.duck : 1), stop = !dir || dir * run.vx < 0, push = (most / (stop ? feel.brake : feel.ease)) * dt, x0 = run.x, m0 = run.m, W = widthAt(road, m0, feel.side);
   run.vx += Math.max(-push, Math.min(push, want - run.vx));
   run.x += run.vx * dt;
-  if (feel.engine) run.pace += ((run.slow > 0 && !feel.car ? 0.55 : feel.car && car.boost ? break8.FAST : 1) - run.pace) * Math.min(1, dt * (run.slow > 0 && !feel.car ? 6 : feel.gear * (feel.car && car.boost ? 2.4 : 1)));
-  run.m += feel.speed * run.smooth * (feel.engine ? run.pace : run.slow > 0 ? 0.42 : 1) * dt;
+  if (feel.engine) run.pace += ((run.slow > 0 && !feel.car ? 0.55 : run.cure && !feel.car ? RUN.tend : feel.car && car.boost ? break8.FAST : 1) - run.pace) * Math.min(1, dt * ((run.slow > 0 || run.cure) && !feel.car ? 6 : feel.gear * (feel.car && car.boost ? 2.4 : 1)));
+  run.m += feel.speed * run.smooth * (feel.engine ? run.pace : run.slow > 0 ? 0.42 : run.gait) * dt;
   // At the edge something grows or lies that lets nobody through.
   if (Math.abs(run.x) > W) { const s = Math.sign(run.x); run.x = s * W; if (run.vx * s > 0) { if (run.vx * s > 2) say(run, out, "edge"); run.vx = 0; } }
   for (const o of run.things) {
