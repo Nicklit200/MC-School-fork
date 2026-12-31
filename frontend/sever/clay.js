@@ -7,7 +7,7 @@ const grown = (old, n) => { const a = new old.constructor(Math.max(n, old.length
 export class Clay {
   // v: corners, f: numbers in the list of faces.
   v = 0; f = 0;
-  constructor(corners = 180000, faces = 260000) {
+  constructor(corners = 262000, faces = 290000) {
     this.pos = new Float32Array(corners * 3);
     this.nor = new Int8Array(corners * 4);
     this.col = new Uint8Array(corners * 4);
@@ -120,10 +120,25 @@ export class Clay {
     for (const i of LUMP_FACES) this.idx[this.f++] = at + i;
     return this;
   }
-  // The finished heap, cut to its size.
+  // A bead: half a ball that lies on the ground, round enough to shine.
+  bead(x, y, z, r, hex) {
+    const n = 11, at = this.v;
+    this.room(n * 2 + 1, n * 9);
+    for (const [k, up] of [[1, 0.12], [0.72, 0.7]]) for (let i = 0; i < n; i++) { const q = (i / n) * 6.2832, c = Math.cos(q), s = Math.sin(q); this.put(x + c * r * k, y + r * up, z + s * r * k, c * (1 - up * 0.45), 0.15 + up, s * (1 - up * 0.45), hex, 0.75 + up * 0.35); }
+    const top = this.put(x, y + r, z, 0, 1, 0, hex, 1.2);
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; this.face(at + i, at + n + i, at + n + j); this.face(at + i, at + n + j, at + j); this.face(top, at + n + j, at + n + i); }
+    return this;
+  }
+  // Smoke as on a model, tufts of cotton wool: from its foot up and away with the wind, bigger and lighter with every tuft.
+  smoke(x, y, z, high, lean, r, hexes) {
+    const n = 9;
+    for (let i = 0; i < n; i++) { const u = i / (n - 1), k = r * (0.45 + u * 1.35); this.lump(x + lean * u * u + Math.sin(i * 2.4) * r * 0.35, y + high * u, z - lean * 0.3 * u * u + Math.cos(i * 1.7) * r * 0.3, k, hexes[Math.min(hexes.length - 1, Math.floor(u * hexes.length))], { flat: 0.9, low: 0.7, rough: 0.22, seed: i + 1 }); }
+    return this;
+  }
+  // The finished heap, as much of the arrays as is full.
   done() {
     const { v, f } = this;
-    return { position: this.pos.slice(0, v * 3), normal: this.nor.slice(0, v * 4), color: this.col.slice(0, v * 4), index: this.idx.slice(0, f), corners: v, faces: f / 3 };
+    return { position: this.pos.subarray(0, v * 3), normal: this.nor.subarray(0, v * 4), color: this.col.subarray(0, v * 4), index: this.idx.subarray(0, f), corners: v, faces: f / 3 };
   }
 }
 // Twelve corners and twenty faces: round enough at this size.

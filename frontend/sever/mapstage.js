@@ -37,7 +37,7 @@ const PATCH = {
         diffuseColor.rgb = vColor.rgb * mix(.7, 1.25, clamp(ripple * .55, 0., 1.));
       } else diffuseColor.rgb = vColor.rgb * mix(1., wide, kind < .5 ? .25 : .08);`],
     ["#include <opaque_fragment>", `
-      if (kind > .6 && kind < .8) outgoingLight = vColor.rgb * 1.55;
+      if (kind > .6 && kind < .8) outgoingLight = vColor.rgb * 1.25;
       // The dead woods keep their own night.
       float night = max(exp(-dot(vLand.xz - gloom.xy, vLand.xz - gloom.xy) / 130.), exp(-dot(vLand.xz - gloom.zw, vLand.xz - gloom.zw) / 130.));
       outgoingLight = mix(outgoingLight, vec3(.03, .026, .044) * (.7 + clouds), smoothstep(.12, .6, night + (clouds - .3) * .5) * clamp(.94 - max(0., vLand.y - .4) * .27, .22, .94) * (kind > .6 && kind < .8 ? .2 : 1.));

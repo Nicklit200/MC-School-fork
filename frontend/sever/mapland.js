@@ -38,7 +38,6 @@ const PEAKS = [[47.6, -24.4, 7, 4.9], [52.6, -22, 3.4, 4], [57, -30, 5, 8], [40,
 // Ground that somebody has made level: where, how wide, how high. The first ones are the places themselves.
 const FLATS = [[0, 0, 8.6, 0.55], [SITES[3][0], SITES[3][1], 8.6, 0.6], [SITES[4][0], SITES[4][1], 9.6, 0.6], [SITES[5][0], SITES[5][1], 9.4, 0.7], [SITES[6][0], SITES[6][1], 8.4, 0.6], [SITES[7][0] - 0.4, SITES[7][1] + 4.6, 4.4, 0.8], [SITES[8][0], SITES[8][1], 10.4, 0.5], [AIRFIELD[0], AIRFIELD[1], 11, 0.5],
   ...SPOTS.map(({ zone, at }) => [at[0], at[1], { 1: 3, 2: 5.2, 9: 4, 10: 6, 11: 4 }[zone], { 1: 0.7, 2: 0.7, 9: 0.8, 10: 0.7, 11: 0.4 }[zone]])];
-const wave = (x, z) => sin(x * 0.13 + 1.3) * cos(z * 0.11 - 0.7) + sin(x * 0.067 - z * 0.083 + 2) * 1.2 + sin(x * 0.23 + z * 0.19) * 0.32;
 const [MINE1, MINE2, DEEP] = ["mine1", "mine2", "deep1"].map((id) => spotOf(id).at);
 // An open pit goes down in steps.
 const pit = (x, z, [px, pz], r, deep, n) => { const d = hypot(x - px, (z - pz) * 1.12) / r; return d >= 1 ? 0 : deep * min(1, Math.ceil((1 - d) * n * 1.25 - 0.12) / n); };
@@ -49,21 +48,18 @@ export function shapeLand() {
   const high = new Float32Array(NX * NZ), wet = new Float32Array(NX * NZ).fill(9);
   for (const [x, z] of RIVER) near(x, z, 7, (i, d) => { if (d < wet[i]) wet[i] = d; });
   near(LAKE[0], LAKE[1], LAKE[2] + 6, (i, d) => { wet[i] = min(wet[i], max(0, d - LAKE[2] + 1.4)); });
-  for (let j = 0, i = 0; j < NZ; j++) for (let k = 0; k < NX; k++, i++) {
-    const x = LAND.x + k * CELL, z = LAND.z + j * CELL;
-    let h = 0.95 + wave(x, z) * (0.42 + min(0.75, hypot(x, z) / 90));
-    for (const [px, pz, top, r] of PEAKS) { const d = ((x - px) ** 2 + (z - pz) ** 2) / (r * r); if (d < 6) h += top * exp(-d); }
-    for (const [px, pz, r, level] of FLATS) { const d = hypot(x - px, z - pz); if (d < r * 1.45) h = mix(level, h, soft(r * 0.86, r * 1.45, d)); }
-    if (wet[i] < 9) h = mix(WATER - 0.75, max(h, 0.25), soft(0.9, 3.1, wet[i]));
-    h -= pit(x, z, PIT, 4.3, 2.5, 3);
-    high[i] = h;
-  }
+  for (let j = 0, i = 0; j < NZ; j++) { const z = LAND.z + j * CELL, c = cos(z * 0.11 - 0.7); for (let k = 0; k < NX; k++, i++) { const x = LAND.x + k * CELL; high[i] = 0.95 + (sin(x * 0.13 + 1.3) * c + sin(x * 0.067 - z * 0.083 + 2) * 1.2 + sin(x * 0.23 + z * 0.19) * 0.32) * (0.42 + min(0.75, Math.sqrt(x * x + z * z) / 90)); } }
+  // First the hills, then what has been made level, then the bed of the river, and the pit last.
+  for (const [x, z, top, r] of PEAKS) near(x, z, r * 2.45, (i, d) => { high[i] += top * exp(-(d * d) / (r * r)); });
+  for (const [x, z, r, level] of FLATS) near(x, z, r * 1.45, (i, d) => { high[i] = mix(level, high[i], soft(r * 0.86, r * 1.45, d)); });
+  for (let i = 0; i < wet.length; i++) if (wet[i] < 9) high[i] = mix(WATER - 0.75, max(high[i], 0.25), soft(0.9, 3.1, wet[i]));
+  near(PIT[0], PIT[1], 5, (i) => { high[i] -= pit(LAND.x + (i % NX) * CELL, LAND.z + ((i / NX) | 0) * CELL, PIT, 4.3, 2.5, 3); });
   return { high, wet };
 }
 // Everything within reach of a point: the number of the corner and how far it is.
 function near(x, z, r, fn) {
   const i0 = max(0, Math.ceil((x - r - LAND.x) / CELL)), i1 = min(NX - 1, Math.floor((x + r - LAND.x) / CELL)), j0 = max(0, Math.ceil((z - r - LAND.z) / CELL)), j1 = min(NZ - 1, Math.floor((z + r - LAND.z) / CELL));
-  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = hypot(LAND.x + i * CELL - x, LAND.z + j * CELL - z); if (d <= r) fn(j * NX + i, d); }
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const u = LAND.x + i * CELL - x, v = LAND.z + j * CELL - z, d = Math.sqrt(u * u + v * v); if (d <= r) fn(j * NX + i, d); }
 }
 
 // ---------- everything on it ----------
@@ -77,7 +73,7 @@ export function build(state) {
     return a + b < 1 ? high[q] + (high[q + 1] - high[q]) * a + (high[q + NX] - high[q]) * b : high[q + NX + 1] + (high[q + NX] - high[q + NX + 1]) * (1 - a) + (high[q + 1] - high[q + NX + 1]) * (1 - b);
   };
   // Where no tree grows.
-  const keep = (x, z, r) => { const c = r / MESH, u = (x - LAND.x) / MESH, v = (z - LAND.z) / MESH; for (let j = max(0, Math.floor(v - c)); j <= min(BZ - 1, v + c); j++) for (let i = max(0, Math.floor(u - c)); i <= min(BX - 1, u + c); i++) if (hypot(i + 0.5 - u, j + 0.5 - v) <= c) bare[j * BX + i] = 1; };
+  const keep = (x, z, r) => { const c = r / MESH, u = (x - LAND.x) / MESH, v = (z - LAND.z) / MESH; for (let j = max(0, Math.floor(v - c)); j <= min(BZ - 1, v + c); j++) for (let i = max(0, Math.floor(u - c)); i <= min(BX - 1, u + c); i++) if ((i + 0.5 - u) ** 2 + (j + 0.5 - v) ** 2 <= c * c) bare[j * BX + i] = 1; };
   const stand = (x, z, turn = 0, size = 1) => m.at(x, ground(x, z), z, turn, size), kit = { m, ground, stand, keep, state };
 
   floor(m, high, wet);
@@ -94,7 +90,7 @@ export function build(state) {
     depot(kit); farm(kit); town(kit); bunker(kit); hospital(kit); city(kit); airfield(kit);
     for (const { id, zone, at } of SPOTS) ({ 1: glade, 2: id === "mine1" ? quarry : adit, 9: oaks, 10: deep, 11: black })[zone](kit, at, id);
     railway(kit); bridges(kit);
-    for (const sign of state.signs || []) { const at = spotOf(sign.spot)?.at; if (at) happen(kit, sign.kind, at); }
+    for (const sign of state.signs || []) { const at = spotOf(sign.spot)?.at, by = besideOf(sign.spot); if (at) happen(kit, sign.kind, at[0] + by[0], at[1] + by[1]); }
     woods(kit, bare);
   });
   roads(kit);
@@ -151,14 +147,15 @@ function bone(m, h) {
   for (let i = 0; i < 4; i++) { const a = rand() * 6.3, y = h * (0.4 + i * 0.14), l = 0.7 - i * 0.1; b(lx * 0.5, y, lz * 0.5, cos(a) * l, y + 0.35 + rand() * 0.3, sin(a) * l, 0.07); }
 }
 const PINE = [0x47745a, 0x3d6853, 0x537e5c, 0x365e50, 0x65895c], OAK = [0x8a8a3c, 0xa08a38, 0x71803c, 0xb28a3a, 0x93702e], BIRCH = [0xc2a83e, 0xa8a848, 0xd2b04a], MAPLE = [0xc06a30, 0xd08038, 0xa8502c], GLOOM = [0x44565a, 0x3c4c56, 0x4c5a58, 0x464a58];
-const blob = (x, z, [px, pz], a, b) => 1 - soft(a, b, hypot(x - px, z - pz));
+// 1 in the middle of one of two spots, 0 from b metres on.
+const blob = (x, z, two, a, b) => { let v = 0; for (const p of two) { const dx = x - p[0], dz = z - p[1], d = dx * dx + dz * dz; if (d < b * b) v = max(v, 1 - soft(a, b, Math.sqrt(d))); } return v; };
 function woods({ m, ground }, bare) {
   const at = (id) => spotOf(id).at, oak = [at("oak1"), at("oak2")], dark = [at("black1"), at("black2")], STEP = 1.62;
   for (let z = LAND.z + 2; z < LAND.z + LAND.d - 2; z += STEP) for (let x = LAND.x + 2; x < LAND.x + LAND.w - 2; x += STEP) {
-    const px = x + (rand() - 0.5) * 1.25, pz = z + (rand() - 0.5) * 1.25, luck = rand(), which = rand(), far = hypot(px, pz);
+    const px = x + (rand() - 0.5) * 1.25, pz = z + (rand() - 0.5) * 1.25, luck = rand(), which = rand(), far = Math.sqrt(px * px + pz * pz);
     if (bare[((pz - LAND.z) / MESH | 0) * BX + ((px - LAND.x) / MESH | 0)]) continue;
     // How thick the wood is: all around the house, then in patches with meadows between them, and at the edge again.
-    const patch = sin(px * 0.16 + 3) * cos(pz * 0.19 + 1) + sin(px * 0.09 - pz * 0.12) * 0.8, o = max(blob(px, pz, oak[0], 6, 12), blob(px, pz, oak[1], 6, 12)), d = max(blob(px, pz, dark[0], 8, 14), blob(px, pz, dark[1], 8, 14));
+    const patch = sin(px * 0.16 + 3) * cos(pz * 0.19 + 1) + sin(px * 0.09 - pz * 0.12) * 0.8, o = blob(px, pz, oak, 6, 12), d = blob(px, pz, dark, 8, 14);
     const thick = max(1 - soft(20, 30, far), o, d, 0.2 + 0.72 * soft(-0.1, 0.7, patch), 0.8 * soft(74, 88, far)) * 0.93;
     if (luck > thick) continue;
     const y = ground(px, pz);
@@ -189,6 +186,7 @@ function house({ m, stand, keep, state, ground }) {
   for (const x of [-1.75, 0.3]) glass(m, x, 0.55, 1.26, 0.42, 0.42);
   glass(m, 1.6, 0.42, 1.26, 0.5, 0.36);
   m.quad([-2.42, 0.55, -0.2], [-2.42, 0.55, 0.3], [-2.42, 0.97, 0.3], [-2.42, 0.97, -0.2], LIT, { kind: KIND.glow });
+  m.smoke(-1.6, 3.15, -0.5, 2.4, 1, 0.2, [0xb9b6ae, 0xcac7c0, 0xdad8d2]);
   // Boards over the hole in the roof.
   m.quad([-0.6, 1.96, 0.66], [0.2, 1.96, 0.66], [0.2, 2.3, 0.33], [-0.6, 2.3, 0.33], 0xb58e62);
   // The yard: cracked stone, a well, a fire, the old car.
@@ -487,11 +485,14 @@ function railway({ m, ground }) {
 // Wherever a road or the railway crosses the water there is a bridge.
 export function crossings(line) {
   const list = [];
-  for (let i = 1; i < line.length; i++) for (let j = 1; j < RIVER.length; j++) {
-    const [a, b, c, d] = [line[i - 1], line[i], RIVER[j - 1], RIVER[j]], r = [b[0] - a[0], b[1] - a[1]], s = [d[0] - c[0], d[1] - c[1]], q = r[0] * s[1] - r[1] * s[0];
-    if (!q) continue;
-    const t = ((c[0] - a[0]) * s[1] - (c[1] - a[1]) * s[0]) / q, u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / q;
-    if (t >= 0 && t < 1 && u >= 0 && u < 1) list.push({ x: a[0] + r[0] * t, z: a[1] + r[1] * t, turn: Math.atan2(-r[1], r[0]) });
+  for (let i = 1; i < line.length; i++) {
+    const ax = line[i - 1][0], az = line[i - 1][1], rx = line[i][0] - ax, rz = line[i][1] - az;
+    for (let j = 1; j < RIVER.length; j++) {
+      const ux = RIVER[j - 1][0] - ax, uz = RIVER[j - 1][1] - az;
+      if (ux > 3 || ux < -3 || uz > 3 || uz < -3) continue;
+      const sx = RIVER[j][0] - RIVER[j - 1][0], sz = RIVER[j][1] - RIVER[j - 1][1], q = rx * sz - rz * sx, t = (ux * sz - uz * sx) / q, u = (ux * rz - uz * rx) / q;
+      if (q && t >= 0 && t < 1 && u >= 0 && u < 1) list.push({ x: ax + rx * t, z: az + rz * t, turn: Math.atan2(-rz, rx) });
+    }
   }
   return list;
 }
@@ -507,30 +508,28 @@ function bridges({ m }) {
 }
 // What is written on the ground for him: a green line where the road is free, dashes and a red bead for everybody who still
 // waits where it has to be run, and only a few pale dots where it is closed.
-export const LINE = { free: 0x6fdc7c, open: 0xffb45a, shut: 0xa9b4b0, bead: 0xf04a34, done: 0x6fdc7c };
+export const LINE = { free: 0x5fd06c, open: 0xffa63c, shut: 0xa9b4b0, bead: 0xe02414, done: 0x4fc85e };
 function roads({ m, ground, state }) {
-  const over = (x, z) => max(ground(x, z), wetAt(x, z) ? DECK : -9) + 0.15;
-  const wetAt = (x, z) => RIVER.some((p) => hypot(p[0] - x, p[1] - z) < 2.6);
+  const over = (x, z) => { const y = ground(x, z); return (y < 0.24 ? DECK : y) + 0.15; };
   for (const w of state.ways || []) {
     const line = curve(WAYS.find((v) => v.key === w.key).path, 0.35), far = lengths(line), all = far.at(-1), { how, rest } = w, hex = LINE[how], wide = how === "free" ? 0.2 : how === "open" ? 0.17 : 0.1, [on, off] = { free: [9, 0], open: [0.8, 0.55], shut: [0.22, 0.75] }[how];
     m.at(0, 0, 0);
     const spot = (d) => { let i = 1; while (i < far.length - 1 && far[i] < d) i++; const t = (d - far[i - 1]) / (far[i] - far[i - 1] || 1), a = line[i - 1], b = line[i], l = hypot(b[0] - a[0], b[1] - a[1]) || 1; return { x: mix(a[0], b[0], t), z: mix(a[1], b[1], t), ux: (b[0] - a[0]) / l, uz: (b[1] - a[1]) / l }; };
     const strip = (from, to) => { for (let d = from; d < to - 0.02; d += 0.4) { const a = spot(d), b = spot(min(to, d + 0.4)), p = (v, s) => { const px = v.x - v.uz * s, pz = v.z + v.ux * s; return [px, over(px, pz), pz]; }; m.quad(p(a, wide), p(b, wide), p(b, -wide), p(a, -wide), hex, { kind: KIND.glow }); } };
     if (off) for (let d = 0; d < all; d += on + off) strip(d, min(all, d + on)); else strip(0, all);
-    if (how === "open") rest.forEach((n, i) => { const v = spot(all * w.at[i]); m.at(v.x, over(v.x, v.z), v.z); m.lump(0, 0.16, 0, 0.36, n ? LINE.bead : LINE.done, { flat: 0.8, low: 0.7, kind: KIND.glow }); });
+    if (how === "open") rest.forEach((n, i) => { const v = spot(all * w.at[i]); m.at(v.x, over(v.x, v.z), v.z); m.bead(0, -0.02, 0, 0.46, n ? LINE.bead : LINE.done); });
   }
 }
 
 // ---------- what has happened ----------
-// Beside the glade of the wood or the mine where it has happened, so that nothing covers it.
-export const BESIDE = [3, 2.6];
-function happen({ m, stand, keep, ground }, kind, [sx, sz]) {
-  const x = sx + BESIDE[0], z = sz + BESIDE[1];
-  keep(x, z, 2.6); keep(x, z + 2, 2);
+// Beside the glade of the wood or the mine where it has happened: its name stands below it, so nothing covers it there.
+export const besideOf = (id) => ({ pine3: [4.6, 1.2], mine1: [-4.6, 3.4], mine2: [4.4, 3.2], deep1: [5.2, 3.6] })[id] || [3.6, -1.7];
+function happen({ m, stand, keep, ground }, kind, x, z) {
+  keep(x, z, 3); keep(x, z + 2, 2.4);
   ({
     moto() { stand(x, z, 0.8); for (const v of [-0.62, 0.62]) for (let i = 0; i < 9; i++) { const p = (j) => [0, 0.4 + sin(j * 0.698) * 0.36, v + cos(j * 0.698) * 0.36]; m.beam(p(i), p(i + 1), 0.13, 0x17191a); } m.beam([0, 0.45, -0.6], [0, 0.85, 0.5], 0.17, 0xc8402e); m.box(0, 0.72, 0.1, 0.32, 0.26, 0.5, 0xc8402e); m.box(0, 0.78, -0.4, 0.26, 0.12, 0.5, 0x241c18); m.beam([-0.4, 1.1, 0.42], [0.4, 1.1, 0.42], 0.08, 0x9aa4a8); },
     camp() { [[-1.1, -0.5, 0.5, 0xd8803c], [0.9, -0.8, -0.4, 0x6a8a4c], [0.3, 1.1, 1.4, 0x4a7a90]].forEach(([u, v, t, hex]) => { stand(x + u, z + v, t); m.roof(0, 0.02, 0, 1.3, 1, 1.15, hex, { over: 0.05, wall: 0x2a2622 }); }); stand(x - 0.3, z + 0.3); m.drum(0, 0, 0, 0.2, 0.55, 0xff9a3c, { sides: 5, r2: 0.02, kind: KIND.glow }); },
-    plane() { stand(x, z, 0.7, 1.35); m.at(m.x, m.y - 0.25, m.z, 0.7, 1.35); plane(m, 0xd4d6d2, 0x3f6a8a, 1); stand(x + 2, z + 1.2, 1.4, 1.35); m.box(0, 0.05, 0, 1.6, 0.09, 0.7, 0xd4d6d2); stand(x - 0.7, z + 0.4); m.drum(0, 0, 0, 0.3, 0.7, 0xff8a3c, { sides: 5, r2: 0.02, kind: KIND.glow }); },
+    plane() { stand(x, z, 0.7, 1.35); m.at(m.x, m.y - 0.25, m.z, 0.7, 1.35); plane(m, 0xd4d6d2, 0x3f6a8a, 1); stand(x + 2, z + 1.2, 1.4, 1.35); m.box(0, 0.05, 0, 1.6, 0.09, 0.7, 0xd4d6d2); stand(x - 0.4, z + 0.3); m.drum(0, 0, 0, 0.36, 0.9, 0xff8a3c, { sides: 5, r2: 0.02, kind: KIND.glow }); m.smoke(0, 0.7, 0, 6.6, 2.4, 0.62, [0x2e2b2a, 0x3d3a39, 0x55514f, 0x716d6a, 0x8b8783]); },
     train() { const y = ground(x, z) + 0.06; m.at(0, 0, 0); track(m, [x - 3.4, y, z + 0.9], [x + 3.4, y, z - 0.9]); const t = 1.312; m.at(x + 1.9, y, z - 0.5, t); m.box(0, 0.24, 0, 0.9, 0.85, 1.7, 0x2f5a48, { top: 0x24443a }); m.box(0, 1.09, -0.45, 0.9, 0.42, 0.75, 0x2f5a48, { top: 0x9a3a30 }); m.box(0, 0.5, 0.86, 0.7, 0.24, 0.03, 0xf0b428); m.lump(0, 0.95, 0.88, 0.12, LIT, { kind: KIND.glow }); m.at(x - 0.2, y, z + 0.06, t + 0.14); m.box(0, 0.22, 0, 0.88, 0.86, 1.75, 0x8a4a38, { top: 0x4a4644 }); m.at(x - 2.4, y + 0.1, z + 0.9, t - 0.5); m.box(0, 0.12, 0, 0.88, 0.86, 1.75, 0x5a6a72, { top: 0x4a4644 }); },
     convoy() { [[-1.9, 0.9, 0], [0, 0.1, 0.06], [1.9, -0.8, -0.14]].forEach(([u, v, t]) => { stand(x + u, z + v, 1.2 + t, 0.92); truck(m, 0x5c6a44, 0x748058); }); },
     trailer() { stand(x, z, 0.6); m.box(0, 0.24, 0, 1.15, 1.05, 2.2, 0xe4e0d0, { top: 0xf0ece0 }); m.box(0, 0.6, 0, 1.17, 0.16, 2.22, 0x3f8a8a); m.box(-0.58, 0.3, 0.5, 0.02, 0.8, 0.42, 0x8a6a4a); m.box(-0.59, 0.72, -0.45, 0.02, 0.34, 0.6, 0x2c4650); m.beam([0, 0.2, 1.1], [0, 0.2, 1.75], 0.09, STEEL); for (const u of [-0.55, 0.55]) m.box(u, 0, 0, 0.14, 0.4, 0.4, 0x17191a); },

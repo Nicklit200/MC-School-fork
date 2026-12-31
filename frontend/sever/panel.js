@@ -540,7 +540,7 @@ export function createPanel(g) {
     else if (cmd === "place" || cmd === "far") { play("click"); return point(cmd === "far" ? AIR : +a, b); }
     // A finger on the land itself: the place it means, or he only wants to see more of the map.
     else if (cmd === "ground") { const [i, which] = (chartview?.under() || "").split(":"); play("click"); return i ? point(i === "far" ? AIR : +i, which) : point(NONE); }
-    else if (cmd === "whole") { play("click"); return chartview?.overview(); }
+    else if (cmd === "whole") { play("click"); if (!root.querySelector(".whole").classList.contains("on")) point(NONE); return chartview?.overview(); }
     // What he could ride there stands somewhere: the mark leads him to it.
     else if (cmd === "sit") { close(); return g.seek?.(a); }
     else if (cmd === "tomap") { mode = "map"; sel = null; }
