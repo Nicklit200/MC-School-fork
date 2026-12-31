@@ -1,7 +1,7 @@
 // The people of the village. Places and persons are two things: who sits behind which door is drawn anew in every game, and nobody
 // knows his name and his trade before he has said it himself.
 // Only rules and words, no picture, so that tests can cover them.
-import { FOLK, ITEMS, SPOT } from "./data.js";
+import { FOLK, ITEMS, SPOT, STEPS } from "./data.js";
 import { PLANS, knows, seek } from "./prints.js";
 import { built, levelOf, replaced } from "./inventory.js";
 import { isWild } from "./atlas.js";
@@ -119,7 +119,10 @@ const reach = (s, zone) => !!s.count["zone:" + zone] || (!lockOf(s, zone) && FLE
 // bicycle. The first one sits where only that gets him, all the others make themselves heard when somebody lives at home already, and
 // only one at a time: the nearest one first, and the next one when the one before is out.
 const could = (s, p) => reach(s, zoneOf(p)) && (zoneOf(p) === FIRST ? !!built(s, "bench") : peopled(s));
+// The story sends him out to find this one: then he makes himself heard, whoever else is waiting somewhere.
+export const sought = (s, p) => reach(s, zoneOf(p)) && !!STEPS[s.step]?.tasks.some((t) => t.key === "with:" + at(s, p));
 const loud = (s, p) => {
+  if (sought(s, p)) return true;
   const all = Object.keys(SPOT).filter((q) => behind(s, q));
   return !all.some((q) => s.count[heard(q)]) && all.filter((q) => could(s, q)).sort((q, r) => farOf(zoneOf(q)) - farOf(zoneOf(r)))[0] === p;
 };

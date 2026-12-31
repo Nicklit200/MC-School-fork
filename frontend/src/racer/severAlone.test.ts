@@ -2,7 +2,7 @@
 // that needs a miner, and how older games find their place in it. Rules only, no picture.
 import { describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
-import { BUILDS, CHAPTERS, FOLK, ITEMS, RECIPES, STEPS, ZONES } from '../../sever/data.js'
+import { BUILDS, CHAPTERS, FOLK, ITEMS, RECIPES, SPOT, STEPS, ZONES } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
@@ -17,6 +17,10 @@ import { ROADS, RUNS } from '../../sever/roads.js'
 import { PINS, SPOTS } from '../../sever/atlas.js'
 // @ts-ignore: plain JS game module
 import { LIE } from '../../sever/wheels.js'
+// @ts-ignore: plain JS game module
+import * as people from '../../sever/people.js'
+// @ts-ignore: plain JS game module
+import { knockAt } from '../../sever/knock.js'
 
 // The machine of the checks is a slow one: a long game in a test may take its time.
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
@@ -57,6 +61,18 @@ describe('Sever alone', () => {
     s.count['once:order'] = 1
     s.folk = { ...s.folk, ...home('mechanic') }
     expect(all()).toEqual([1, 1, 1, 1, 1])
+  })
+
+  it('finds the mechanic on the first trip, whoever else is heard and still waiting somewhere', () => {
+    for (const p of ['study', 'nursery', 'flat', 'store', 'cells', 'shop', 'cab']) {
+      const roads = Object.fromEntries(Object.keys(ROADS).map((id) => [id, { v: 1, been: true, dead: ROADS[id].groups.flatMap((v: any) => Array.from({ length: v.n }, (_, i) => v.id + (i + 1))) }]))
+      const s = { ...(inv.fresh() as any), roads, step: at('with:mechanic'), folk: home('carpenter'), cast: { [p]: 'mechanic', wagon10: 'smelter' }, built: [{ t: 'bike' }, { t: 'moto' }], count: { 'call:wagon10': 1 } }
+      expect([people.calling(s, p), people.there(s, p)], p).toEqual([true, true])
+      // Behind a locked door: he is one of those who knock.
+      if (SPOT[p].room) expect(knockAt(s, SPOT[p].zone, [], () => 0.5).map((k: any) => [k.id, k.what]), p).toEqual([[p, 'one']])
+      // Before the story needs him the others come first, as always.
+      expect(people.calling({ ...s, step: at('own:frame') }, p), p).toBe(false)
+    }
   })
 
   it('says it once: while the story is about him he stands in no second list', () => {

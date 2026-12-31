@@ -5,7 +5,7 @@ import { SPOT } from "./data.js";
 import { SPOTS, isWild } from "./atlas.js";
 import { FLEET, RANGE, farOf, owns } from "./cycle.js";
 import { lockOf } from "./roads.js";
-import { heard, open, there, waits } from "./people.js";
+import { heard, open, sought, there, waits } from "./people.js";
 import { BOXES, ROOMS, roomsIn } from "./rooms.js";
 
 // From so far one hears it. Three knocks, a short breath, three knocks, a long one: seconds. SHY: whoever is in there keeps quiet as
@@ -49,7 +49,7 @@ export function knockAt(s, zone, boxes = [], dice = Math.random) {
   const make = (id, what, more) => k.list.push({ id, what, lock: SPOT[id] && !SPOT[id].tool.length ? "latch" : lockAt(s, id, zone, dice), seed: Math.floor(dice() * 1e6), ...more });
   // One of the five. Who has been out before stands at his open door and does not knock.
   if (locked && open(s, s.cast[p])) make(p, "one", { who: s.cast[p], open: 1 });
-  else if (locked && (s.count[heard(p)] || !first)) make(p, "one", { who: s.cast[p] });
+  else if (locked && (s.count[heard(p)] || !first || sought(s, p))) make(p, "one", { who: s.cast[p] });
   if (first || !zone) return k.list;
   // The others. Beside a living human being nobody else lives, and then there is something else as a rule: he has to find out.
   const alone = !k.list.some((q) => !q.open), free = doorsOf(zone, boxes).filter((id) => !k.list.some((q) => q.id === id || (SPOT[q.id]?.box && "box:" + SPOT[q.id].box === id)));
