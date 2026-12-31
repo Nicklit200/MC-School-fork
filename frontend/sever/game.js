@@ -343,10 +343,12 @@ function project(el, x, y, z) {
   el.style.transform = "translate(" + ((v3.x + 1) * innerWidth) / 2 + "px," + ((1 - v3.y) * innerHeight) / 2 + "px) translate(-50%,-50%)";
 }
 const live = [];
-function float(at, text, cls = "") {
+// k: the thing it is about, its small picture stands before the words.
+function float(at, text, cls = "", k = "") {
   const el = document.createElement("span");
   el.className = cls;
   el.textContent = text;
+  if (k) { el.classList.add("found"); el.insertAdjacentHTML("afterbegin", panel.art(k)); }
   floats.append(el);
   const same = live.filter((l) => l.at === at && l.t < 0.45).length;
   live.push({ el, at, x: at.x, z: at.z, t: 0, y: (at.spec ? 2.1 * at.spec.size : at.high || 1.5) + same * 0.42 + (at === s ? 0 : foot(at)) });
@@ -874,7 +876,7 @@ function housed(k) {
   bringOwn(k);
   changed(true);
   // First the title, then he speaks, and what he gives away goes over together with his words for it.
-  if (given) { later.push({ t: TITLE + 0.2 + words.reduce((t, v) => t + long(v), 0), then: () => float(s, "+1 " + ITEMS[own].name, "good") }); words.push(t.gives); }
+  if (given) { later.push({ t: TITLE + 0.2 + words.reduce((t, v) => t + long(v), 0), then: () => float(s, "+1 " + ITEMS[own].name, "good", own) }); words.push(t.gives); }
   words.push(t[line(s, k)?.id] || t.last);
   bubble.say(resident(k), words, 0, true);
 }
@@ -1028,7 +1030,7 @@ function earned() {
     // That is read where the cart tips it out, see unloaded().
     if (id === "mine") continue;
     const o = world.objects.find((v) => v.t === (id === "pump" ? "well" : id));
-    if (o && dist(o) < 12) Object.entries(list).forEach(([k, n], i) => float({ x: o.x, z: o.z + i * 0.5 }, "+" + n + " " + ITEMS[k].name + " на склад"));
+    if (o && dist(o) < 12) Object.entries(list).forEach(([k, n], i) => float({ x: o.x, z: o.z + i * 0.5 }, "+" + n + " " + ITEMS[k].name + " на склад", "", k));
   }
   if (got.length) changed();
 }
@@ -1038,7 +1040,7 @@ function unloaded(o, list) {
   if (!s.count["once:mine"]) { s.count["once:mine"] = 1; speak("Первая вагонетка пошла."); }
   const at = boxAt(o);
   burst(at.x, 0.4, at.z, [0x8b8790, 0x5a5660], 7, 0.6, 0.07);
-  Object.entries(tally(list.map((k) => ({ k, n: 1 })))).forEach(([k, n], i) => float({ x: at.x, z: at.z + i * 0.5 }, "+" + n + " " + ITEMS[k].name + " на склад"));
+  Object.entries(tally(list.map((k) => ({ k, n: 1 })))).forEach(([k, n], i) => float({ x: at.x, z: at.z + i * 0.5 }, "+" + n + " " + ITEMS[k].name + " на склад", "", k));
 }
 
 function removeCorpse(c) {
@@ -1165,7 +1167,7 @@ function snapped(k) {
   burst(s.x + Math.sin(facing) * 0.7, 1.25, s.z + Math.cos(facing) * 0.7, [0x3c464c, 0x75838a, 0x7d5a3c], 12, 1.1, 0.08);
   if (i >= 0 && equip(s, list, i)) { gunCd = 0.8; float(s, broke(k) + ". В руках " + (s.gear.gun.k !== k ? gun().name.toLowerCase() : gun().she ? "следующая" : "следующий"), "warn"); }
   else { float(s, wanted(k), "warn"); improvise(); ruin = { k, at: clock }; }
-  if (part) float(s, "+1 " + ITEMS[part].name, "good");
+  if (part) float(s, "+1 " + ITEMS[part].name, "good", part);
   changed();
 }
 let wideAt = -9;
@@ -1726,7 +1728,7 @@ function chop(o) {
 let gladAt = -99;
 function gain(k, n, more = "") {
   const of = pins.tally(s, k, n);
-  float(s, "+" + n + " " + ITEMS[k].name + more + of, of ? "pin" : "");
+  float(s, "+" + n + " " + ITEMS[k].name + more + of, of ? "wished" : "", k);
   if (of && clock - gladAt > 50 && !mate) { gladAt = clock; speak(["О, это мне нужно!", "Вот это пригодится.", "Как раз то, что искал."][Math.floor(Math.random() * 3)]); }
 }
 function collect(o, { n: amount, home }) {
@@ -1804,7 +1806,7 @@ function burn(dt) {
 }
 // One piece is ready. It flies up over the station, and an open window tells it by itself.
 function gained(t, o, { k, n, home }) {
-  if (panel.mode) panel.ready(k, n, home); else if (o && dist(o) < 14) { const at = o.desk || o; float({ x: at.x, z: at.z, high: (HIGH[o.t] || 1.9) + 0.75 }, "+" + n + " " + ITEMS[k].name, "good"); }
+  if (panel.mode) panel.ready(k, n, home); else if (o && dist(o) < 14) { const at = o.desk || o; float({ x: at.x, z: at.z, high: (HIGH[o.t] || 1.9) + 0.75 }, "+" + n + " " + ITEMS[k].name, "good", k); }
   if (!o || dist(o) < 14) play(labor.isFire(t) ? (t === "stove" ? "fire" : "smelt") : "pick", 0.8);
   gainXp(taught(k, n));
   event("craft:" + k, n);
@@ -2206,7 +2208,7 @@ $("dock").onclick = (e) => OPEN[e.target.closest("[data-k]")?.dataset.k]?.();
 // What is pinned he can open: then the names stand there, and where to look.
 let reads = false;
 $("quest").onclick = (e) => {
-  if (e.target.closest?.(".pin")) { reads = !reads; hudAt = 0; return void play("click"); }
+  if (e.target.closest?.(".wish")) { reads = !reads; hudAt = 0; return void play("click"); }
   const lines = [...(current(s) ? ["main"] : []), ...errands(s).map((e) => e.line)];
   if (lines.length < 2 || s.follow) return OPEN.journal();
   s.track = lines[(Math.max(0, lines.indexOf(s.track)) + 1) % lines.length];

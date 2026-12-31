@@ -83,8 +83,10 @@ export const check = (s) => { if (!s.pin || !valid(s, s.pin.id)) s.pin = null; e
 export function html(s, { glyph, art, open = false }) {
   const p = pinned(s);
   if (!p) return "";
-  const list = p.lack.map(([k, has, n]) => (open ? "<li>" + art(k) + "<span>" + ITEMS[k].name + (from(k) ? "<small>" + from(k) + "</small>" : "") + "</span><em>" + has + "/" + n + "</em></li>" : "<li>" + art(k) + "<em>" + has + "/" + n + "</em></li>")).join("");
-  return '<div class="pin' + (open ? " open" : "") + (p.lack.length ? "" : " full") + '"><b>' + glyph("pin") + p.name + "</b>" + (list ? "<ul>" + list + "</ul>" : '<span class="ok">' + glyph("check") + "Всё есть: " + p.to + "</span>") + (p.no ? '<span class="no">' + glyph("lock") + p.no + "</span>" : "") + "</div>";
+  // Its own kind of picture: a plain i is the little diamond before a task.
+  const pic = (k) => art(k).replace(/<(\/?)i\b/g, "<$1u");
+  const list = p.lack.map(([k, has, n]) => (open ? "<li>" + pic(k) + "<span>" + ITEMS[k].name + " <em>" + has + "/" + n + "</em>" + (from(k) ? "<small>" + from(k) + "</small>" : "") + "</span></li>" : "<li>" + pic(k) + "<em>" + has + "/" + n + "</em></li>")).join("");
+  return '<div class="wish' + (open ? " open" : "") + (p.lack.length ? "" : " full") + '"><b>' + glyph("pin") + p.name + "</b>" + (list ? "<ul>" + list + "</ul>" : '<span class="ok">' + glyph("check") + "Всё есть: " + p.to + "</span>") + (p.no ? '<span class="no">' + glyph("lock") + p.no + "</span>" : "") + "</div>";
 }
 const MADE = { bench: "верстак", saw: "столярный стол", furnace: "печь", gunbench: "верстак", garage: "гараж", stove: "плита", smeltery: "плавильня", smithy: "кузница", sawmill: "лесопилка" };
 const from = (k) => (RECIPES[k] ? (RECIPES[k].at ? "делают: " + MADE[RECIPES[k].at] : "можно сделать руками") : FROM[k] || "");

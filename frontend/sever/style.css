@@ -439,22 +439,25 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #quest .off { opacity: 0.55; font-size: 0.88em; }
 #quest .off i { background: #9aa39c; }
 /* What he has pinned, under the task: a small picture for everything that is still missing. A tap shows the names instead. */
-#quest .pin { gap: 0.2em; margin-top: 0.15em; padding-top: 0.35em; border-top: 1px solid #ffffff24; pointer-events: auto; cursor: pointer; }
-#quest .pin b { display: flex; align-items: center; gap: 0.35em; color: #ffd76a; }
-#quest .pin b svg { width: 1em; height: 1em; flex: none; }
-#quest .pin ul { list-style: none; display: flex; flex-wrap: wrap; gap: 0.1em 0.6em; margin: 0; padding: 0; max-width: 17em; }
-#quest .pin li { display: flex; align-items: center; gap: 0.2em; }
-#quest .pin li .art { flex: none; width: 1.7em; height: 1.45em; }
-#quest .pin em { color: #ffc08a; }
-#quest .pin .no { color: #ffb27a; }
-#quest .pin .no svg { width: 0.95em; height: 0.95em; }
-#quest .pin.open ul { flex-direction: column; flex-wrap: nowrap; gap: 0.25em; }
-#quest .pin.open li { gap: 0.5em; }
-#quest .pin.open li span { display: block; flex: 1; }
-#quest .pin.open small { display: block; color: var(--dim); font-size: 0.86em; line-height: 1.15; }
-#quest.reads > :not(.pin), #quest.briefest .hint { display: none; }
-#quest.reads .pin { border-top: 0; margin: 0; padding: 0; }
-#floats .pin { color: #ffd76a; }
+#quest .wish { gap: 0.2em; margin-top: 0.15em; padding-top: 0.35em; border-top: 1px solid #ffffff24; pointer-events: auto; cursor: pointer; }
+#quest .wish b { display: flex; align-items: center; gap: 0.35em; color: #ffd76a; }
+#quest .wish b svg { width: 1em; height: 1em; flex: none; }
+#quest .wish ul { list-style: none; display: flex; flex-wrap: wrap; gap: 0.1em 0.6em; margin: 0; padding: 0; max-width: 17em; }
+#quest .wish li { display: flex; align-items: center; gap: 0.2em; }
+#quest .wish li .art { flex: none; width: 1.75em; height: 1.5em; text-decoration: none; }
+#quest .wish em { color: #ffc08a; }
+#quest .wish .no { color: #ffb27a; }
+#quest .wish .no svg { width: 0.95em; height: 0.95em; }
+#quest .wish.open ul { flex-direction: column; flex-wrap: nowrap; gap: 0.25em; }
+#quest .wish.open li { gap: 0.5em; }
+#quest .wish.open li span { display: block; flex: 1; }
+#quest .wish.open small { display: block; color: var(--dim); font-size: 0.86em; line-height: 1.15; }
+#quest.reads > :not(.wish), #quest.briefest .hint { display: none; }
+#quest.reads .wish { border-top: 0; margin: 0; padding: 0; }
+#floats .wished { color: #ffd76a; }
+/* Something found: its small picture before the words. */
+#floats .found { display: flex; align-items: center; gap: 0.4em; }
+#floats .found .art { flex: none; width: 2.1em; height: 1.9em; margin: -0.35em 0; filter: drop-shadow(0 1px 2px #000); }
 /* Its button, in the corner of the picture and beside the gold one in the window of the base. */
 .pinner { display: inline-flex; align-items: center; gap: 0.35em; padding: 0.3em 0.6em; border: 1px solid #ffffff3a; background: #0b1c2ecc; color: #dfe9f2; font-size: 0.88em; cursor: pointer; }
 .pinner svg { width: 1.05em; height: 1.05em; flex: none; }
