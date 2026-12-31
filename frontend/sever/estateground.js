@@ -14,16 +14,18 @@ const STONE = [0xc8c0b4, 0xb4aca2, 0xd6cec2, 0xa8a098], BLOOM = [0xe05a4a, 0xf4e
 // stage: how far the whole estate is, from 0 to 5. What is painted comes first, then what stands there.
 export function paintGround(paint, st, stage) {
   const stone = stage > 2, hard = stone ? 0 : 1, soil = (pts, w, soft = 1.2) => paint.road(2, pts, w, soft);
+  // Two ruts with grass between them, where a car has come in for years.
+  const ruts = (pts) => { for (const s of [-1, 1]) paint.road(2, pts.map(([x, z], i) => { const [a, b] = pts[Math.max(0, i - 1)], [c, d] = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(c - a, d - b) || 1; return [x + (s * 0.8 * (d - b)) / l, z - (s * 0.8 * (c - a)) / l]; }), 0.4, 0.28); };
   // The way to the door and the court.
   if (stage > 1) { paint.road(hard, [[0.5, 18.4], [0.5, -1.6]], stone ? 1.9 : 1.7, stone ? 0.05 : 0.5); paint.area(hard, -9.6, stone ? -1.6 : -1.4, 11, stone ? 6.2 : 5.8, 1); if (!stone) for (const [x, z, r] of [[-7, 6.4, 1.6], [3, 6.2, 1.8], [8.6, 5.8, 1.6]]) paint.blob(1, x, z, r); }
-  else { soil([[6.6, 14.2], [5, 9], [0.8, 5], [0.5, -2.4]], 1.7); soil([[0.5, 18.5], [0.9, 8], [0.6, 4]], 1.3); paint.blob(2, 0.4, 1.6, 4.4, 0.9); if (stage) { paint.blob(1, 0.5, 2, 5, 0.9); paint.blob(1, -4.4, 5.6, 3, 0.8); } }
+  else { soil([[6.6, 14.2], [5, 9], [0.8, 5], [0.5, -2.4]], 0.7, 1.1); soil([[0.5, 18.5], [0.9, 8], [0.6, 4]], 0.8, 1); paint.blob(2, 0.4, 0.6, 2.9, 0.75); if (stage) { paint.blob(1, 0.5, 2, 5, 0.9); paint.blob(1, -4.4, 5.6, 3, 0.8); } }
   // Around the fire, and from every wing that has a gate of its own.
   paint.disc(stage > 1 ? hard : 2, FIRE[0], FIRE[1], stage > 1 ? 3.7 : 2.7, 1);
   if (st.workshop) soil([[-7.5, -3.8], [-6.4, 1], [-4, 3]], 1.8);
   if (st.smeltery) soil([[-9.8, -2], [-6, 0.6], [-3, 2]], 2.2);
   if (st.carpentry) soil([[-9.8, 4.9], [-6, 5]], 2.4);
   if (st.mine) { soil([[-9.6, 6.6], [-10.6, 10], [-12, 13.4]], 1.9); paint.blob(1, -13.2, 13.4, 3.4); }
-  if (st.garage) { if (stage > 2) paint.area(0, 12.7, 4, 16.9, 18.6, 1); else paint.road(1, [[14.8, 18.6], [14.8, 1]], 3.4, 0.7); paint.road(stage > 2 ? 0 : 1, [[13, 6.4], [9, 4.6]], 2.4, 0.4); } else soil([[14.8, 18.6], [13, 10], [8, 5]], 2.2);
+  if (st.garage) { if (stage > 2) paint.area(0, 12.7, 4, 16.9, 18.6, 1); else paint.road(1, [[14.8, 18.6], [14.8, 1]], 3.4, 0.7); paint.road(stage > 2 ? 0 : 1, [[13, 6.4], [9, 4.6]], 2.4, 0.4); } else ruts([[14.8, 18.6], [13.4, 11], [8.4, 5.4], [3.4, 3]]);
   if (st.farm) { paint.area(2, 6.2, -18.3, 13.5, -12.4, 0.9); soil([[6.6, -11], [6, -14], [9.8, -15.4]], 1.3); if (st.farm > 1) soil([[12, -12], [15.6, -12.2], [16.4, -7.4]], 1.4); }
   if (st.store > 2) soil([[5, -14.6], [6.6, -12.2], [16, -12]], 1.6);
   // What nobody has walked on for years lies bare where the old wings were.
@@ -55,7 +57,8 @@ function festive({ b }) {
 // Where nothing has been built yet the low walls of the old wings lie in the grass: from the first day one sees what it once was.
 function relics({ W, b, st, stage }) {
   for (const [id, [x0, z0, x1, z1]] of Object.entries(WINGS)) {
-    if (st[id] || id === "house") continue;
+    // Where something is being built they have been carried away.
+    if (st[id] || id === "house" || st.site?.id === id) continue;
     for (const [ax, az, bx, bz] of [[x0, z0, x1, z0], [x0, z1, x1, z1], [x0, z0, x0, z1], [x1, z0, x1, z1]]) {
       const l = Math.hypot(bx - ax, bz - az), n = Math.round(l / 0.62), turn = Math.abs(bz - az) > 0.1 ? E : 0;
       for (let i = 0; i < n; i++) {

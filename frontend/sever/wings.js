@@ -5,6 +5,7 @@ import { HIGH as H, FLOOR } from "./houses.js";
 import { rand } from "./dice.js";
 import { kit } from "./props.js";
 import { AT, CHAMBERS, PORT, SHEDS, TERRACE, WINGS } from "./plot.js";
+import { roomy } from "./estate.js";
 import { TONE, chimney, dormer, gable, lean, pane, skylight, solar } from "./roofs.js";
 
 const P = Math.PI, E = P / 2, { pick, wob } = kit;
@@ -23,15 +24,24 @@ const SKIN = {
 export function wings(W, st, only) {
   W.smokes = [];
   const b = W.batch, on = (id) => !only || only.includes(id), plan = { rooms: [], h: {}, v: {}, roofs: [], porches: [], stairs: [], above: [], inside: [], after: [] };
-  const c = {
+  // site: these rooms are only being built.
+  const hand = (plan, site) => ({
     W, b, st, plan, on, put: W.put,
-    room: (name, r, o) => plan.rooms.push({ name, r, bare: true, ...o }),
+    room: (name, r, o) => plan.rooms.push({ name, r, bare: true, site, ...o }),
     // An opening in the wall that runs along x at z, or along z at x.
     h: (z, ...q) => (plan.h[z] ??= []).push(q), v: (x, ...q) => (plan.v[x] ??= []).push(q),
     roof: (id, r, draw) => plan.roofs.push({ id, r, draw }),
     lives: (k) => !!st.folk?.[k],
+  }), c = hand(plan);
+  // Of what is only being built there are the walls and the roof, and in it stays what stood there before, see scaffold.js.
+  const rough = (id, draw, from) => {
+    draw(hand({ ...plan, inside: [], after: [], stairs: [], above: [] }, true), st[id]);
+    const was = { ...plan, rooms: [], h: {}, v: {}, roofs: [], stairs: [], above: [], after: from > 1 || id === "kitchen" ? plan.after : [] };
+    // The rubble of the ruin is carried out first.
+    if (id === "house" || roomy(id, from)) draw(hand(was), id === "house" ? Math.max(1, from) : from);
+    if (id === "garage" && from === 1) plan.after.push(() => port(c, 1));
   };
-  for (const [id, draw] of Object.entries(PARTS)) if (on(id)) draw(c, st[id] || 0);
+  for (const [id, draw] of Object.entries(PARTS)) if (on(id)) { if (!only && st.site?.id === id && roomy(id, st[id])) rough(id, draw, st.site.from); else draw(c, st[id] || 0); }
   // Rooms next to each other get a door between them.
   if (!only) doors(c);
   if (plan.rooms.length) {
@@ -85,7 +95,8 @@ function doors(c) {
   void W;
 }
 
-const lamp = (c, x, z, y = 2.05, power = 15, far = 8) => { c.b.at(x, z).on({ tall: true }, () => c.b.rod("plain", 0x2a2c2e, 0, y + 0.18, 0, 0, H + 0.4, 0, 0.012, 4).lathe("*metal", 0x3a5a50, [[0.2, 0], [0.1, 0.12], [0.03, 0.18], [0, 0.18]], 0, y, 0, 10).ball("!plain", 0xffe0a0, 0, y - 0.02, 0, 0.07, 0.07, 0.07, 7, 5)); c.W.lamp(x, y - 0.1, z, 0xffc27a, power, far); };
+// A lamp belongs to the roof it hangs from: with the roof it is gone, and only its light stays.
+const lamp = (c, x, z, y = 2.05, power = 15, far = 8) => { const top = c.W.houses.at(-1)?.tops.find((q) => q.name.startsWith("roof:") && x > q.box[0] && x < q.box[2] && z > q.box[1] && z < q.box[3]); c.b.at(x, z).on(top ? { name: top.name } : { tall: true, hung: 1 }, () => c.b.rod("plain", 0x2a2c2e, 0, y + 0.18, 0, 0, H + 0.4, 0, 0.012, 4).lathe("*metal", 0x3a5a50, [[0.2, 0], [0.1, 0.12], [0.03, 0.18], [0, 0.18]], 0, y, 0, 10).ball("!plain", 0xffe0a0, 0, y - 0.02, 0, 0.07, 0.07, 0.07, 7, 5)); c.W.lamp(x, y - 0.1, z, 0xffc27a, power, far); };
 // Whose bed it is, and what lies around it: a camp bed at first, then a real one, then a room to be proud of.
 const OWN = {
   gunsmith: { cloth: 0x7a4a34, wall: ["plank", 0x9a7a5c] }, smelter: { cloth: 0x8a5a3a, wall: ["brick", 0xc8b0a4] }, carpenter: { cloth: 0xb85a3c, wall: ["plank", 0xd0a878] }, mechanic: { cloth: 0x3c5a7a, wall: ["plain", 0xa8b0b0] }, farmer: { cloth: 0xc87a8a, wall: ["stripes", 0xe8d8b8] },
@@ -133,7 +144,7 @@ const PARTS = {
     if (l < 3) c.roof("house", R, (q) => { const up = l ? cottage(c, q, R, l) : ruined(q, R); mast(q, c.st.mast, topOfHouse(l)); return up; });
     else {
       c.roof("house", R, (q) => { const up = upper(c, q, R); mast(q, c.st.mast, topOfHouse(l)); return up; });
-      c.plan.stairs.push({ from: 0, at: [4.36, -4.45], go: "n", run: 3.3, w: 1.05, look: "grain", hex: 0xb98a5c });
+      c.plan.stairs.push({ from: 0, at: [4.36, -5.2], go: "n", run: 2.9, w: 1.05, look: "grain", hex: 0xb98a5c });
       c.plan.above.push({ rooms: [{ name: "Спальня", r: [x0, z0, 1, z1], floor: ["herring", 0xd8b488], wall: ["plank", 0xd8b088], bare: true }, { name: "Кабинет", r: [1, z0, x1, z1], floor: ["herring", 0xd8b488], wall: ["plain", 0xe8dcc4], bare: true }], skin: WOODEN, trim: 0x33393d,
         h: { [z1]: [["shop", -1.5, 3.4, { sill: 0.1, top: 2.3, metal: true }], ["shop", 3, 2.4, { sill: 0.1, top: 2.3, metal: true }]], [z0]: [["window", -1.5, 1.6, { metal: true }]] }, v: { 1: [["arch", -8.4, 1.4]] },
         inside(p) { p("bed", -2.6, -9.7, 0, { w: 1.7 }); p("nightstand", -1.4, -10.6, 0); p("wardrobe", 0.2, -10.6, 0, { hex: 0x7a5236 }); p("rug", -1.2, -7, 0, { w: 2.8, d: 2 }); p("armchair", -3.3, -5.1, 2.4); p("floorlamp", -3.6, -6.2, 0); p("bookshelf", 2.3, -10.75, 0, { w: 1.8 }); p("desk", 3.7, -9.6, -E, { lamp: true, on: true }); p("office", 2.9, -9.5, E); p("ficus", 1.5, -4.5, 0); p("picture", -2.6, z0, 0, { art: "lake", w: 0.9, y: 1.5 }); W.lamp(-1.5, 2.1, -7, 0xffc890, 16, 8); W.lamp(3.2, 2.1, -8.4, 0xffc890, 12, 7); } });

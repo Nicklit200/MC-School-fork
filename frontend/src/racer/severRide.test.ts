@@ -410,7 +410,7 @@ describe('Sever riding in the game', () => {
     expect(hypot(find('bike').x - o.x, find('bike').z - o.z)).toBeLessThan(0.01)
     // Back before the gate: he only gets off, the rest it does by itself.
     mount('bike')
-    Object.assign(g.saddle.body, { x: 13.2, z: 5.4, rot: PI, v: 0 }); run(0.2)
+    Object.assign(g.saddle.body, { x: 13.2, z: 5, rot: PI, v: 0 }); run(0.2)
     g.saddle.off(); run(2)
     expect(hypot(find('bike').x - slot.x, find('bike').z - slot.z)).toBeLessThan(0.02)
     expect([inv.built(s, 'bike').loose, g.saddle.tidy]).toEqual([undefined, false])
@@ -535,7 +535,8 @@ describe('Sever riding in the game', () => {
       }
       g.stick(0, 0)
       if (worst > (k === 'grom' ? 6 : 3)) log.push([zone, k, 'held for', worst.toFixed(1)].join(' '))
-      if (far < 40 && ran > 25) log.push([zone, k, 'hardly moves', far.toFixed(0)].join(' '))
+      // At home he comes out of the garage first, between walls.
+      if (far < (zone ? 40 : 25) && ran > 25) log.push([zone, k, 'hardly moves', far.toFixed(0)].join(' '))
       s.riding = on() || s.riding
       if (s.zone) { g.travel(0); await there(0) }
     }

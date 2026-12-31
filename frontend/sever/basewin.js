@@ -9,8 +9,10 @@ import { count } from "./inventory.js";
 import { glyph } from "./icons.js";
 import { sketch } from "./places.js";
 import { drawPart } from "./homestead.js";
-import { IDS, PARTS, can, damage, hindered, levelOf, needs, next, open as many, topOf } from "./estate.js";
+import { guest, lines, met } from "./people.js";
+import { IDS, PARTS, can, damage, hindered, levelOf, mendable, needs, next, open as many, topOf } from "./estate.js";
 import { site } from "./growth.js";
+import * as works from "./site.js";
 
 const YAW = 0.62, TILT = 0.86, GLIDE = 0.55, TURN = 0.95, ease = (k) => k * k * (3 - 2 * k), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // The pale shape: a body of light, brighter at its edges.
@@ -28,21 +30,29 @@ export function createBase(g) {
   root.id = "base";
   root.hidden = true;
   document.getElementById("builder").before(root);
-  let on = false, k = 0, id = "house", yaw = YAW, aim = YAW, far = 50, want = 50, ghost = null, due = null, t = 0, grab = null, card = "", wide = false, beat = 0, todo = [];
+  let on = false, k = 0, id = "house", yaw = YAW, aim = YAW, far = 50, want = 50, ghost = null, due = null, t = 0, grab = null, card = "", pick = "", wide = false, beat = 0, todo = [];
   const shots = new Map();
 
   // ---------- pictures ----------
   // The part as it is, or as it will be when it stands for the first time.
   const key = (i) => i + ":" + Math.max(1, levelOf(s, i)) + (i === "mast" ? ":" + levelOf(s, "house") : "");
   function shot(i) {
+    // What is only half built in the yard is whole in its picture.
+    const cut = U.lift.value;
+    U.lift.value = 99;
     const c = document.createElement("canvas"), l = Math.max(1, levelOf(s, i)), { root: m } = sketch(0, s, (W) => drawPart(W, i, { ...s.estate, [i]: l }, {})), box3 = new T.Box3().setFromObject(m), size = box3.getSize(new T.Vector3()), centre = box3.getCenter(new T.Vector3());
+    // In its own colours, not in the glow of the chosen part.
+    const glow = U.lure.value;
+    U.lure.value = 0;
     g.shoot(m, c, 168, 116, (q) => {
       const d = (Math.max(size.x * 0.82 + size.z * 0.58, (size.y * 0.75 + (size.x * 0.58 + size.z * 0.82) * 0.62) * 1.45) * (i === "fence" || i === "farm" ? 0.42 : i === "mine" || i === "mast" ? 0.5 : 0.52)) / Math.tan(0.21) / 1.45;
       q.position.set(centre.x + Math.sin(YAW) * d * 0.72, centre.y + d * 0.66, centre.z + Math.cos(YAW) * d * 0.72);
       q.lookAt(centre);
       q.far = 400;
     });
+    U.lure.value = glow;
     wipe(m);
+    U.lift.value = cut;
     return c.toDataURL();
   }
   function haunt() {
@@ -55,34 +65,55 @@ export function createBase(g) {
 
   // ---------- the card ----------
   const art = (n) => g.art(n), pips = (l, n) => '<i class="pips">' + Array.from({ length: n }, (_, i) => '<i class="' + (i < l ? "on" : i === l ? "next" : "") + '"></i>').join("") + "</i>";
-  const chips = (cost) => '<ul class="cost">' + Object.entries(cost).map(([q, n]) => { const have = count(s, q); return '<li class="' + (have < n ? "short" : "") + '" aria-label="' + ITEMS[q].name + ": " + have + " из " + n + '">' + art(q) + "<b>" + Math.min(have, 999) + "<small>/" + n + "</small></b></li>"; }).join("") + "</ul>";
+  const chips = (cost) => '<ul class="cost">' + Object.entries(cost).map(([q, n]) => { const have = count(s, q); return '<li role="button" data-op="thing:' + q + '" class="' + (have < n ? "short" : "") + (q === pick ? " on" : "") + '" aria-label="' + ITEMS[q].name + ": " + have + " из " + n + '">' + art(q) + "<b>" + Math.min(have, 999) + "<small>/" + n + "</small></b></li>"; }).join("") + "</ul>";
+  // Nobody knows who it is that calls for help: it may be the one he needs. Whoever has said his name is known.
+  function caller(k) {
+    const known = met(s, k), unknown = Object.keys(s.folk).some((q) => guest(s, q) && !met(s, q));
+    return !(known && s.folk[k]) && !unknown && !s.follow && !hindered(s) ? lines(s).find((e) => e.id === "find" && (!known || s.cast[e.spot] === k)) : null;
+  }
+  const hint = (k, call) => (call ? "Кто-то зовёт на помощь" : s.follow ? "С вами идёт человек" : Object.keys(s.folk).some((q) => guest(s, q)) ? "Поговорите с гостем во дворе" : "Ищите живых людей");
   function text() {
     const p = PARTS[id], l = levelOf(s, id), n = next(s, id), top = topOf(id), stop = hindered(s), list = needs(s, id), hurt = id === "fence" ? damage(s) : null, cur = n || p.levels[l - 1];
+    const lost = list.find((q) => !q.ok && q.folk), call = lost && caller(lost.folk);
     const face = (q) => '<i class="face" style="background-image:url(' + g.face(q.folk) + ')"></i>';
     // What is missing for it is said in words. Whoever is there already looks on from the row of the levels.
-    const who = list.filter((q) => !q.ok).map((q) => '<p class="who">' + (q.folk ? face(q) : glyph(q.icon || "craft")) + "<span>" + q.text + "</span></p>").join(""), crew = list.filter((q) => q.ok && q.folk).map((q) => '<i class="crew" aria-label="' + q.text + '">' + face(q) + glyph("check") + "</i>").join("");
+    const who = list.filter((q) => !q.ok).map((q) => '<p class="who">' + (q.folk ? face(q) : glyph(q.icon || "craft")) + "<span>" + q.text + (q.folk ? "<small>" + hint(q.folk, call) + "</small>" : "") + "</span></p>").join(""), crew = list.filter((q) => q.ok && q.folk).map((q) => '<i class="crew" aria-label="' + q.text + '">' + face(q) + glyph("check") + "</i>").join("");
     // The fence remembers what the horde has done to it.
-    const mend = hurt?.n ? '<div class="hurt"><p>' + (hurt.fallen ? "Проломов: " + hurt.fallen + ", повреждено: " + (hurt.n - hurt.fallen) : "Повреждено секций: " + hurt.n) + "</p>" + chips(hurt.cost) + '<button data-op="fix" class="teal">Починить</button></div>' : "";
+    const mend = hurt?.n ? '<div class="hurt"><p>' + (hurt.fallen ? "Проломов: " + hurt.fallen + ", повреждено: " + (hurt.n - hurt.fallen) : "Повреждено секций: " + hurt.n) + "</p>" + chips(hurt.cost) + '<button data-op="fix" class="teal"' + (mendable(s) ? "" : " disabled") + ">Починить</button></div>" : "";
+    // It is being built just now: how long still, who is at it, and that he can take a hand in it himself.
+    if (s.site?.id === id) return "<header><small>" + p.name + (l ? ", уровень " + (l + 1) : "") + "</small><h2>" + cur.name + '</h2><div class="rank">' + pips(l, top) + "</div></header>" +
+      '<div class="body"><div class="going"><p>Стройка идёт<b class="left"></b></p><i class="line"><i></i></i><p class="crew2">' + (works.crew(s, id).map((k) => '<i class="face" style="background-image:url(' + g.face(k) + ')" aria-label="' + FOLK[k].name + '"></i>').join("") || "<span>Идёт сама, даже пока вас нет</span>") + "</p></div>" +
+      '<ul class="gives">' + cur.gives.map(([q, w]) => "<li>" + glyph(q) + "<span>" + w + "</span></li>").join("") + "</ul></div>" +
+      (works.mayHelp(s) ? '<footer><button data-op="help" class="gold">Помочь строить<small>время вдвое меньше</small></button></footer>' : '<p class="done">' + glyph("check") + "Вы уже помогли</p>");
     return "<header><small>" + p.name + (n ? l ? ", уровень " + (l + 1) : "" : "") + "</small><h2>" + cur.name + '</h2><div class="rank">' + pips(l, top) + crew + "</div></header>" +
-      '<div class="body">' + (who || '<p class="say">' + cur.say + "</p>") + '<ul class="gives">' + cur.gives.map(([q, w]) => "<li>" + glyph(q) + "<span>" + w + "</span></li>").join("") + "</ul>" + mend + (n ? chips(n.cost) : "") + "</div>" +
-      (n ? '<footer><button data-op="build" class="gold"' + (can(s, id) ? "" : " disabled") + ">" + (l ? "Улучшить" : "Построить") + "</button></footer>" : '<p class="done">' + glyph("check") + "Лучше уже не сделать</p>") + (stop ? '<p class="stop">' + stop + "</p>" : "");
+      '<div class="body">' + (pick && n?.cost[pick] ? '<p class="say thing"><b>' + ITEMS[pick].name + "</b> " + (g.from(pick) || "") + "</p>" : who || '<p class="say">' + cur.say + "</p>") + '<ul class="gives">' + cur.gives.map(([q, w]) => "<li>" + glyph(q) + "<span>" + w + "</span></li>").join("") + "</ul>" + mend + (n ? chips(n.cost) : "") + "</div>" +
+      (call ? '<footer><button data-op="seek:' + call.line + '" class="gold">Показать дорогу</button></footer>' : n ? '<footer><button data-op="build" class="gold"' + (can(s, id) ? "" : " disabled") + ">" + (l ? "Улучшить" : "Построить") + "<small>" + works.promise(s, id) + "</small></button></footer>" : '<p class="done">' + glyph("check") + "Лучше уже не сделать</p>") + (stop ? '<p class="stop">' + stop + "</p>" : "");
   }
   function draw() {
     const ready = many(s);
     if (!root.firstChild) {
-      root.innerHTML = '<div class="view"></div><h1>База</h1><div class="flags"></div><aside></aside><nav></nav><button data-op="close" class="x" aria-label="Закрыть">' + glyph("close") + "</button>";
+      root.innerHTML = '<div class="view"></div><h1>База</h1><div class="flags"></div><aside></aside><nav></nav><button data-op="shut" class="x" aria-label="Закрыть">' + glyph("close") + "</button>";
       root.querySelector("nav").innerHTML = IDS.map((i) => '<button data-op="part:' + i + '" aria-label="' + PARTS[i].name + '"><i class="pic"></i><span>' + (PARTS[i].short || PARTS[i].name) + "</span></button>").join("");
       root.querySelector(".flags").innerHTML = IDS.map((i) => '<button data-op="part:' + i + '" data-flag="' + i + '" aria-label="' + PARTS[i].name + '" hidden>' + glyph("craft") + "</button>").join("");
     }
     const html = text();
     if (html !== card) root.querySelector("aside").innerHTML = card = html;
+    tick();
     root.querySelectorAll("nav button").forEach((b, n) => {
       const i = IDS[n], l = levelOf(s, i), pic = shots.get(key(i));
-      b.className = (i === id ? "on" : "") + (l ? "" : " none") + (ready.includes(i) ? " ready" : "") + (l >= topOf(i) ? " full" : "") + (i === "fence" && damage(s).n ? " bad" : "");
+      b.className = (i === id ? "on" : "") + (l ? "" : " none") + (ready.includes(i) ? " ready" : "") + (l >= topOf(i) ? " full" : "") + (s.site?.id === i ? " site" : "") + (i === "fence" && damage(s).n ? " bad" : "");
       if (b.dataset.l !== String(l)) { b.dataset.l = l; b.querySelector(".pips")?.remove(); b.insertAdjacentHTML("beforeend", pips(l, topOf(i))); }
       const p = b.firstChild; if (pic && p.dataset.k !== key(i)) { p.dataset.k = key(i); p.style.backgroundImage = "url(" + pic + ")"; }
     });
     todo = IDS.filter((i) => !shots.has(key(i)));
+  }
+  // What changes while he looks at it. The button under his finger stays the same one.
+  function tick() {
+    const q = s.site?.id === id && root.querySelector(".going .left");
+    if (!q) return;
+    const text = works.due(s) ? "готово" : "ещё " + works.span(works.left(s));
+    if (q.textContent !== text) q.textContent = text;
+    root.querySelector(".going .line i").style.width = (works.part(s) * 100).toFixed(1) + "%";
   }
   // The signs over what can be built now.
   function flags() {
@@ -100,11 +131,14 @@ export function createBase(g) {
     if (!PARTS[i]) return;
     if (i !== id && !quiet) g.play("click");
     id = i;
+    pick = "";
     const q = site(id, Math.min(topOf(id), levelOf(s, id) + 1)), ring = q.ring || id === "mast";
     // A little nearer to it, but the whole house stays in the picture.
     goal.set(((q.r[0] + q.r[2]) / 2) * (ring ? 0 : 0.42) + 0.6, 0, ((q.r[1] + q.r[3]) / 2) * (ring ? 0.2 : 0.42) - 1);
     want = q.ring ? 60 : 47;
     U.mark.value.set(q.r[0] - 0.3, q.r[1] - 0.3, q.r[2] + 0.3, q.r[3] + 0.3);
+    // The fence goes all around: it alone glows, and not everything inside it.
+    U.hollow.value = q.ring ? 1.4 : 0;
     if (ghost) { ghost.removeFromParent(); wipe(ghost); ghost = null; }
     due = 2;
     draw();
@@ -129,9 +163,13 @@ export function createBase(g) {
     // A second tap on a window that is gone already builds nothing more.
     if (!on || !b || b.disabled) return;
     const [op, a] = b.dataset.op.split(":");
-    if (op === "close") return close();
+    if (op === "shut") return close();
     if (op === "part") return choose(a);
+    if (op === "seek") { g.follow(b.dataset.op.slice(5)); return close(); }
+    // What such a thing is called, and where it is found.
+    if (op === "thing") { pick = pick === a ? "" : a; g.play("click"); return draw(); }
     if (op === "fix") { const n = g.fix(); if (n) { g.play("build"); draw(); } return; }
+    if (op === "help") { close(); return g.help(); }
     if (op === "build" && can(s, id)) { const i = id; if (g.build(i)) leave(); else draw(); }
   });
   root.addEventListener("pointerdown", (e) => { if (e.target.closest("aside, nav, button")) return; grab = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, a: aim, far: 0 }; root.setPointerCapture?.(e.pointerId); });
@@ -162,7 +200,7 @@ export function createBase(g) {
     g.still(true);
     root.hidden = false;
     const ready = many(s);
-    choose(i && PARTS[i] ? i : ready[0] || (next(s, id) ? id : IDS.find((q) => next(s, q)) || "house"), true);
+    choose(i && PARTS[i] ? i : s.site ? s.site.id : ready[0] || (next(s, id) ? id : IDS.find((q) => next(s, q)) || "house"), true);
     mid.copy(goal);
     far = want + 6;
     g.play("open");
@@ -189,6 +227,7 @@ export function createBase(g) {
     if (!k) { cam.clearViewOffset(); g.still(false); return; }
     t += dt;
     if (on) g.frame(dt);
+    if (on && beat % 20 === 0) { if (!s.site && root.querySelector(".going")) draw(); else tick(); }
     const e = ease(k), m = 1 - Math.exp(-dt * 6), home = g.eye(), { dir } = g.world.mood, { fog } = scene;
     yaw += (aim - yaw) * (1 - Math.exp(-dt * 12));
     far += (want - far) * m;

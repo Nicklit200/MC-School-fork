@@ -34,6 +34,10 @@ vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string,
 import { Group } from 'three'
 import { intoHouse } from './severHouse'
 // @ts-ignore: plain JS game module
+import { sync } from '../../sever/estate.js'
+// @ts-ignore: plain JS game module
+import { WINGS } from '../../sever/plot.js'
+// @ts-ignore: plain JS game module
 import { createWorld } from '../../sever/world.js'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
@@ -140,7 +144,7 @@ describe('Sever mechanic at work', () => {
   }, 60000)
 
   it('can be heard and seen at it, and every sound of it is there', () => {
-    const v = village({ x: 14, z: 2.6, built: [{ t: 'garage', x: -2, z: 11, rot: 0, grade: 1 }, bike()] }), { p } = v, W = find(v.world, 'garage')
+    const v = village({ x: 16.6, z: 1, built: [{ t: 'garage', x: -2, z: 11, rot: 0, grade: 1 }, bike()] }), { p } = v, W = find(v.world, 'garage')
     const put = (hands: string) => { const j = [...bay.jobs(W, 1, false), ...bay.under(find(v.world, 'truck'))].find((q: any) => q.hands === hands); Object.assign(p, { at: { id: 'work', ...j, bench: W }, way: null, aside: null, left: 99, t: 0, n: 0, tried: 1e9 }); Object.assign(p.o, { x: j.x, z: j.z }); v.g.play.mockClear(); v.g.burst.mockClear(); v.run(9); return new Set(v.g.play.mock.calls.map(([k]: [string]) => k)) }
     for (const [hands, sound] of [['turn', 'ratchet'], ['weld', 'weld'], ['kick', 'boot'], ['under', 'ratchet']]) { expect([...put(hands)], hands).toContain(sound); expect(Object.keys(more(() => ({}))), sound).toContain(sound) }
     put('weld')
@@ -200,8 +204,12 @@ describe('Sever garage in the game', () => {
     expect([g.panel.mode, text('.store h2')]).toEqual(['store', 'Багажник'])
     g.panel.close(true)
     s.built.find((b: any) => b.t === 'bike').store[0] = null
-    // From outside, behind its wall, the hand finds nothing of it.
-    to({ x: desk.x, z: desk.z - 1.3 })
+    // From outside, behind its wall, the hand finds nothing of it. The shed of the first level has none.
+    s.estate.garage = 2
+    sync(s)
+    g.load()
+    g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
+    to({ x: near('garage').desk.x, z: WINGS.garage[1] - 0.4 })
     expect(g.nearest()?.t).not.toBe('garage')
   })
 
@@ -228,7 +236,7 @@ describe('Sever garage in the game', () => {
     expect([text('.plan .warn'), op('make').disabled]).toEqual([undefined, true])
     op('recipe:grom').click()
     // The car: what it takes, and where each of it will be found.
-    expect([text('.plan h2'), document.querySelectorAll('.plan .tiles button').length, text('.plan .where'), text('.plan .warn')]).toEqual(['«Гром»', 6, 'Широкое колесо: лежит дома', 'Сначала постройте автобокс.'])
+    expect([text('.plan h2'), document.querySelectorAll('.plan .tiles button').length, text('.plan .where'), text('.plan .warn')]).toEqual(['«Гром»', 6, 'Широкое колесо: лежит дома', 'Сначала постройте гараж с воротами.'])
     op('recipe:up').click()
     expect(text('.plan')).toMatch(/Откроется: разводной ключ, канистра бензина/)
     // It gets better in the window of the base only.
