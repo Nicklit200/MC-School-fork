@@ -86,7 +86,7 @@ const tint = new T.Color(), pale = new T.Color();
 // bent: turned around a point of the belly view, for the two halves of the bow.
 function tools(k, own, top, bent) {
   // worn: how bright the edges are rubbed, fade: how much darker it is below than above. Both are painted on, so a part looks
-  // like metal wherever it is seen, without a mirror around it. ink(colour, along, down, x): whatever else is painted on it.
+  // like metal wherever it is seen, without a mirror around it. ink(colour, along, down, x, i): whatever else is painted on it.
   const put = (kind, geo, hex, { worn = 0.6, fade = 0.3, ink } = {}) => {
     const wood = kind === "wood", drawn = wood || ["canvas", "bark", "rock"].includes(kind);
     if (top) geo.rotateY(-P / 2);
@@ -101,7 +101,7 @@ function tools(k, own, top, bent) {
     for (let i = 0; i < p.count; i++) {
       const x = abs(top ? n.getZ(i) : n.getX(i)), edge = worn * max(0, 1 - abs(x - 0.7) / 0.32), low = 1 + fade * (0.5 - (p.getZ(i) - lo) / (hi - lo || 1));
       tint.fromBufferAttribute(c, i).lerp(pale, edge * (wood ? 0.3 : FABRIC[kind] ? 0.12 : 0.45)).multiplyScalar(low * (x < 0.2 ? 0.9 : 1));
-      ink?.(tint, p.getY(i), p.getZ(i), p.getX(i));
+      ink?.(tint, p.getY(i), p.getZ(i), p.getX(i), i);
       c.setXYZ(i, tint.r, tint.g, tint.b);
     }
     return t;

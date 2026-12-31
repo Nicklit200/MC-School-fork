@@ -1,6 +1,6 @@
 // Skins for whatever is soft: cloth, leather, rope. A thing out of a sewing box is told as rows of points for any state it can be in, and
 // his hand takes it from one state to the other: a visor bends, a sack is drawn together. Numbers only, no picture: the brush that paints
-// them is "skin" in brushes.js.
+// them is "drape" in brushes.js.
 const { sin, cos, exp, hypot, max, min, abs, floor, atan2, PI: P } = Math;
 export const clamp = (v, a = 0, b = 1) => max(a, min(b, v)), mix = (a, b, u) => a + (b - a) * u, soft = (u) => u * u * (3 - 2 * u), out = (u) => 1 - (1 - u) ** 3, hill = (v) => exp(-v * v);
 // n steps from a to b, and a field of points: one row for every v.
@@ -41,8 +41,8 @@ export function hull(rows, { thick = 0, ring = false, flip = false, front = fals
 
 // ---------- what changes its form ----------
 // Cloth, leather and rope change their form under his hand. Such a thing is told as a list of skins for every state it can be in: [kind,
-// colour, rows, more], see hull() in brushes.js. It is drawn as it is at the very end. A point is [along, down, x, how deep in truth].
-export const lay = (o, list) => { for (const [kind, hex, rows, more] of list) o.skin(kind, hex, rows, more); };
+// colour, rows, more], see hull(). It is drawn as it is at the very end. A point is [along, down, x, how deep in truth].
+export const lay = (o, list) => { for (const [kind, hex, rows, more] of list) o.drape(kind, hex, rows, more); };
 // The same skins once more for another state: only the corners move. now: every step knows no more than its own number of the state. How it
 // is before and after a step is asked for again and again when the table is laid, so that is kept.
 export function bend(group, skins, more) {
