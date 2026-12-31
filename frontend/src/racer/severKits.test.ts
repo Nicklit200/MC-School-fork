@@ -11,6 +11,8 @@ import { BUILDS, ITEMS, RECIPES } from '../../sever/data.js'
 import { KITS } from '../../sever/kits.js'
 // @ts-ignore: plain JS game module
 import { covers, mask } from '../../sever/chalk.js'
+// @ts-ignore: plain JS game module
+import { RARITY, longOf, rareOf } from '../../sever/rarity.js'
 import { thumbs } from './severThumbs'
 
 // The machine of the checks is a slow one: a long game in a test may take its time.
@@ -55,12 +57,14 @@ describe('Sever kits, what is written down', () => {
     expect(r, 'a recipe').toBeTruthy()
     expect(q.where, 'the table fits the place where it is made').toBe(!r.at ? 'hand' : r.at === 'stove' ? 'kitchen' : 'bench')
     expect(['roll', 'sway', 'turn']).toContain(q.show)
-    expect(q.parts.length).toBeGreaterThanOrEqual(2)
-    expect(q.parts.length).toBeLessThanOrEqual(7)
+    // Ordinary things are done in a moment, the rare ones are a small work.
+    const rare = rareOf(k), plain = rare === 1
+    expect(q.parts.length).toBeGreaterThanOrEqual(1)
+    expect(q.parts.length).toBeLessThanOrEqual([0, 3, 4, 5, 6, 7][rare])
     expect([new Set(names).size, new Set(ids).size]).toEqual([names.length, ids.length])
     for (const n of names) expect(n, n).toMatch(/^[А-ЯЁ][а-яё]{2,9}$/)
     expect(MOVES(k).length).toBeGreaterThanOrEqual(1)
-    expect(MOVES(k).length).toBeLessThanOrEqual(4)
+    expect(MOVES(k).length, 'movements of his hand').toBeLessThanOrEqual(plain ? 1 : [0, 1, 2, 2, 3, 4][rare])
     expect(q.last).toBeTruthy()
     for (const v of MOVES(k)) {
       expect(DO, v.do).toContain(v.do)
@@ -71,6 +75,10 @@ describe('Sever kits, what is written down', () => {
     // What is left over is something the recipe asks for.
     if (q.left) expect(Object.keys(r.cost)).toContain(q.left)
     expect(Object.keys(r.cost)).toContain(rules.leftOf(k))
+  })
+  it('knows how rare every single thing is', () => {
+    expect(Object.keys(ITEMS).filter((k) => !RARITY[k])).toEqual([])
+    expect(Object.keys(RARITY).filter((k) => !ITEMS[k])).toEqual([])
   })
   it('never asks for the same movements in the same order twice', () => {
     const seen = new Map<string, string>()
@@ -124,8 +132,8 @@ describe('Sever kits in the game', () => {
       const sec = until(() => t().phase === 'won', 60, (dt) => { if (!t().given && !paid && JSON.stringify(costs(k)) !== JSON.stringify(before)) paid = 'at ' + t().phase + ' ' + t().n; robot.good(dt) })
       expect(t()?.phase, 'after ' + sec.toFixed(0) + ' s: ' + t()?.told).toBe('won')
       expect(paid, 'paid too early').toBe('')
-      expect(sec, 'seconds of a robot').toBeGreaterThan(3.5)
-      expect(sec, 'seconds of a robot').toBeLessThan(26)
+      expect(sec, 'seconds of a robot').toBeGreaterThan(1.5)
+      expect(sec, 'seconds of a robot').toBeLessThan(longOf(k))
       const left = t().given.left, more = t().given.more || 0
       for (const [c, n] of Object.entries(r.cost)) expect(have(c), c).toBe(before[c] - (n as number) + (left === c ? 1 : 0))
       expect(have(k) - had).toBe((r.n || 1) + more)

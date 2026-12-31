@@ -16,6 +16,7 @@ import { knows, seek } from "./prints.js";
 import { PARTS, deft, did, doneOf, has, keep, known, learned, leftOf, nameOf, next, prizeOf, shotsFor, stateOf, twice, word } from "./table.js";
 import { KITS } from "./kits.js";
 import { FINGER, createGestures } from "./gestures.js";
+import { rareOf } from "./rarity.js";
 import { BEND, cord, partOf, partsOf, pieces, wire } from "./gunparts.js";
 import { band, covers, mask, rings } from "./chalk.js";
 import { desk, glows } from "./desk.js";
@@ -153,7 +154,7 @@ export function createTable(g) {
       q.c = box.getCenter(V());
       const put = (kit, to, at) => { if (Object.keys(kit.parts).length) for (const o of [...kit.mesh(to).children]) o.geometry.translate(-at.x, -at.y, -at.z); };
       put(main, q.body, q.c);
-      for (const m of more) { const at = V(m.at[2], m.at[0], m.at[1]), h = (q.own[m.name] = new T.Group()); h.position.copy(at).sub(q.c); h.userData.drawn = m.drawn; put(m.kit, h, at); q.body.add(h); }
+      for (const m of more) { const at = V(m.at[2], m.at[0], m.at[1]), h = (q.own[m.name] = new T.Group()); h.position.copy(at).sub(q.c); h.userData.drawn = m.drawn; h.userData.at = h.position.clone(); put(m.kit, h, at); q.body.add(h); }
       q.g.add(q.body);
       q.box = box;
       q.lie = LIE[spec.lie] || lie0;
@@ -642,18 +643,19 @@ export function createTable(g) {
       scene.add(aura);
       g.play("desk-rise");
       shown = { t: 0, a: 0, p: at0, size: 1 };
-      move(small ? 0.95 : 1.55, (u) => { const w = soft(min(1, u * 1.45)); shown.p = at0.clone().lerp(upTo, w); shown.size = 1 + (size1 - 1) * w; const turn = soft(span(u, 0.12, 1));
+      move(small ? 0.7 : 1.55, (u) => { const w = soft(min(1, u * 1.45)); shown.p = at0.clone().lerp(upTo, w); shown.size = 1 + (size1 - 1) * w; const turn = soft(span(u, 0.12, 1));
         // Once around. The bow is too wide for that: it is shown from one side and from the other.
-        shown.a = rolls ? 2 * P * turn : (kit?.show === "turn" ? 0.16 : 0.5) * sin(turn * 2 * P); shown.turn = kit?.show === "turn" ? 2 * P * turn : 0; veil.material.opacity = 0.62 * span(w, 0.3, 1); aura.material.opacity = 0.5 * w; }, () => { shown.a = 0; g.play("desk-done"); buzz(20); fly(upTo.x, upTo.y, upTo.z, 22, 420 / S, 0xffe0a0, 13); if (small) { phase = "won"; tally(); wait(0.62, () => press("have")); } else card(); });
+        shown.a = rolls ? (small ? P * 0.5 * sin(turn * P) : 2 * P * turn) : (kit?.show === "turn" ? 0.16 : 0.5) * sin(turn * 2 * P); shown.turn = kit?.show === "turn" ? 2 * P * turn : 0; veil.material.opacity = 0.62 * span(w, 0.3, 1); aura.material.opacity = 0.5 * w; }, () => { shown.a = 0; g.play("desk-done"); buzz(20); fly(upTo.x, upTo.y, upTo.z, 22, 420 / S, 0xffe0a0, 13); if (small) { phase = "won"; tally(); wait(0.75, () => press("have")); } else card(); });
     }
-    // A small thing that he makes all the time needs no page of its own: how many there are is enough.
-    const small = kit && (ITEMS[k].max || 1) > 1 && !ITEMS[k].food;
-    function tally() { const w = $(".prize"), sum = given.n + (given.more || 0); w.innerHTML = "<h1>" + ITEMS[k].name + (sum > 1 ? ": " + sum : " " + isReady(k)) + "</h1>" + (given.more ? '<p class="clean">Без ошибок: ещё ' + given.more + " сверху</p>" : ""); w.hidden = false; void w.offsetWidth; w.classList.add("on"); }
+    // What is made in a moment needs no page of its own: that it is ready, how many there are, and he is back in the window.
+    const small = kit && rareOf(k) < 3;
+    // What clean work has brought him, in words.
+    const gain = () => (given.clean ? '<p class="clean">Без ошибок' + ({ wear: ": на 15% прочнее", left: given.left ? ". Осталось: " + ITEMS[given.left].name.toLowerCase() : "", more: given.more ? ": ещё " + given.more + " сверху" : "" }[prizeOf(k)] || "") + "</p>" : "");
+    function tally() { const w = $(".prize"), sum = given.n + (given.more || 0); w.innerHTML = "<h1>" + ITEMS[k].name + (sum > 1 ? ": " + sum : " " + isReady(k)) + "</h1>" + (given.more || given.left || prizeOf(k) === "wear" ? gain() : ""); w.hidden = false; void w.offsetWidth; w.classList.add("on"); }
     function card() {
       const it = ITEMS[k], t = twice(s, k), master = lives(s, "gunsmith") ? FOLK.gunsmith.name : "Оружейник", w = $(".prize"), more = room(k), now = learned(s, k);
       if (kit) {
-        const gain = { wear: "на 15% прочнее", left: given.left ? "осталось: " + ITEMS[given.left].name.toLowerCase() : "чистая работа", more: given.more ? "ещё " + given.more + " сверху" : "чистая работа" }[prizeOf(k)];
-        w.innerHTML = "<h1>" + it.name + (given.n > 1 ? ": " + given.n : " " + isReady(k)) + "</h1><p" + (given.clean ? ' class="clean">Без ошибок: ' + gain : ">Ошибок: " + bad) + '</p><div><button data-t="have" class="gold">Забрать</button></div>';
+        w.innerHTML = "<h1>" + it.name + (given.n > 1 ? ": " + given.n : " " + isReady(k)) + "</h1>" + (gain() || "<p>Ошибок: " + bad + "</p>") + '<div><button data-t="have" class="gold">Забрать</button></div>';
       } else w.innerHTML = "<h1>" + it.name + (it.she ? " готова" : " готов") + "</h1><p" + (given.clean ? ' class="clean">Без ошибок: +15% выстрелов' : ">Ошибок: " + bad + ". Без них было бы на 15% больше выстрелов") + "</p>" + (t && !given.before ? "<p>" + pips(t) + (now ? master + " теперь соберёт " + (it.she ? "её" : "его") + " сам" : master + " сможет собирать сам: " + t[0] + " из " + t[1]) + "</p>" : "") +
         '<div><button data-t="have" class="gold">Забрать</button>' + (more && more !== "full" ? '<button data-t="again">Собрать ещё</button>' : "") + "</div>";
       w.hidden = false;
