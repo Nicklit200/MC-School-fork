@@ -28,7 +28,7 @@ export function createCrafts(g) {
     const credit = (v) => { n += v.n; fresh = true; g.made(v.k, v.n); s.count["by:" + v.k] = (s.count["by:" + v.k] || 0) + v.n; }, goes = s.count[key] || 0;
     const job = {
       t, k, first: !(s.count["by:" + k] > 0), talk: goes < READS || !(s.count["by:" + k] > 0), deft: goes >= DEFT, hot: s.time - (warm[t] ?? -HOT) < HOT,
-      // So many he can still make, and the same in words: "3 из 25".
+      // So many he can still make, and the same in words, as the plate over the station says it.
       get left() { return labor.reach(s, t); },
       words: () => { const m = labor.mineOf(s, t); return m ? labor.count(m) : ""; },
       piece() { const r = labor.piece(s, t); r.got.forEach(credit); end = r.end; return r.got.length > 0; },
