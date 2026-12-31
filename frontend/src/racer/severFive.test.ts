@@ -249,7 +249,7 @@ describe('Sever settlement of five in the game', () => {
     op('order:drop:0')
     expect(text('.job.sure')).toMatch(/Отменить/)
     op('order:drop:0')
-    expect([b.jobs, of('ingot'), of('coal')]).toEqual([[], 38, 38])
+    expect([b.jobs, of('ingot'), of('coal')]).toEqual([[], had[1] - 2, had[2] - 2])
     op('order:put')
     g.panel.close()
     // He works at it while the hero does something else.
