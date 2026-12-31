@@ -20,17 +20,20 @@ const AFAR = { 0: 0.6, 3: -6 };
 const WIDE = { 0: 5, 3: 7, 4: 8, 5: 8, 6: 6, 7: 5, 8: 9, far: 9 };
 
 export function createMapView({ renderer: R, soil, shadow, chart, size = () => [innerWidth, innerHeight], calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches }) {
-  let stage = null, host = null, layer = null, pins = [], rings = [], eye = { x: 0, z: 0, px: NEAR }, goal = null, run = null, still = 0, drawn = "", full = null, tapped = null, moved = false, last = "", born = 0;
+  let stage = null, host = null, layer = null, pins = [], rings = [], eye = { x: 0, z: 0, px: NEAR }, goal = null, run = null, still = 0, drawn = "", full = null, tapped = null, moved = false, last = "", born = 0, whole = null;
   const fingers = new Map(), v = new T.Vector3();
   const near = () => { const [, h] = size(); return hold((NEAR * h) / HIGH, 10, 20); };
-  // What the card leaves free of the screen: left, top, right, bottom.
+  // What the card leaves free of the screen: left, top, right, bottom. It is measured once for every card, not in every picture.
+  let room = null;
   function free() {
-    const [w, h] = size(), card = host?.querySelector(".plan")?.getBoundingClientRect?.();
-    return { l: 0, t: 0, r: card?.width > 20 && card.left > w * 0.3 ? card.left : w, b: h };
+    const [w, h] = size();
+    if (room?.w === w && room.b === h) return room;
+    const card = host?.querySelector(".plan"), left = card?.offsetWidth > 20 ? card.offsetLeft : 0;
+    return (room = { w, l: 0, t: 0, r: left > w * 0.3 ? left : w, b: h });
   }
   const inset = () => full?.offsetLeft || 0;
   // The farther away, the more it is seen from above.
-  const tilt = (px) => mix(TALL, TILT, hold((px - 4.5) / (near() - 4.5), 0, 1)), far = (px) => size()[1] / 2 / px / HALF;
+  const tilt = (px) => mix(TALL, TILT, hold((px - (whole?.px || 4)) / (near() - (whole?.px || 4)), 0, 1)), far = (px) => size()[1] / 2 / px / HALF;
   function aim({ x, z, px } = eye) {
     const [w, h] = size(), { cam } = stage;
     if (abs(cam.aspect - w / h) > 1e-4) { cam.aspect = w / h; cam.updateProjectionMatrix(); }
@@ -58,6 +61,7 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
     rings = [...layer.querySelectorAll("[data-ring]")].map((el) => ({ el, ...RINGS[el.dataset.ring], at: 0, w: el.offsetWidth, h: el.offsetHeight }));
     listen();
     last = drawn = "";
+    room = null;
     lay(true);
   }
   // Every sign to its place on the screen. rest: the picture stands still, now the names may find their room.
@@ -112,7 +116,6 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
     eye.z += dz;
   }
   // As far away as it takes to see all of it. Worked out once for every size of the screen.
-  let whole = null;
   function all() {
     const [w, h] = size(), key = w + "x" + h;
     if (whole?.key === key || !stage) return whole || { x: 10, z: 14, px: 4 };
@@ -301,7 +304,8 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
       if (now !== drawn) { drawn = now; aim(); lay(false); stage.draw(); still = 0; }
       else if (!still++ && !fingers.size && now !== last) { last = now; lay(true); }
     },
-    redraw() { drawn = last = ""; },
+    // The card has changed, or something else has been drawn where the land was.
+    redraw() { drawn = last = ""; room = null; },
     close() {
       if (!stage) return;
       window.removeEventListener("keydown", press);
@@ -310,6 +314,7 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
       pins = rings = [];
       fingers.clear();
       drawn = last = "";
+      room = null;
     },
   };
 }

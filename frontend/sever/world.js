@@ -8,7 +8,7 @@ import { calling, guest, nameOf, open, shutIn, there, waits } from "./people.js"
 import { isWild } from "./atlas.js";
 import { knockAt } from "./knock.js";
 import { furnish } from "./knocker.js";
-import { BOOTH, BOXES as CABINS } from "./rooms.js";
+import { BOOTH, BOXES as CABINS, boxesIn } from "./rooms.js";
 import { WRECK, lair, waiting } from "./cycle.js";
 import { shape } from "./grom.js";
 import { car } from "./car.js";
@@ -81,6 +81,8 @@ const leans = ({ x, z, turned: q }, X, Z, r) => { const dx = X - x, dz = Z - z; 
 // The collision box turns with the thing. Boxes are axis aligned: what stands askew keeps its circle, and without one
 // it gets its bounding box.
 function sized(o) {
+  // Only the mark of a wagon or a trailer that the wood has built as a little house: its own walls stop somebody, and one can go in.
+  if (CABINS[o.t] && o.door) return o;
   const b = BOXES[o.t], c = Math.abs(Math.cos(o.rot)), n = Math.abs(Math.sin(o.rot));
   if (b && !(o.r && c > 0.01 && n > 0.01)) Object.assign(o, { hw: b[0] * c + b[1] * n, hd: b[1] * c + b[0] * n });
   else delete o.hw, delete o.hd;
@@ -317,7 +319,7 @@ export function createWorld(scene, s, arrive) {
   reseed(712 + zone * 627 + (zone ? s.trips * 37 : 0));
   const patches = [];
 
-  const place = zone > 3 || wild ? places.createPlace(zone, { root, walls, openings, mood, state: s, arrive, knocks: knockAt(s, zone) }) : null;
+  const place = zone > 3 || wild ? places.createPlace(zone, { root, walls, openings, mood, state: s, arrive, knocks: (marks) => knockAt(s, zone, boxesIn(marks)) }) : null;
   // The yard of a settlement is wider. It may grow while he looks at it.
   let edge = place?.edge ?? (zone ? EDGE : edgeOf(s, EDGE));
   // Whoever has not been found yet, with those who have smelled him. The empty place stays.
@@ -341,7 +343,8 @@ export function createWorld(scene, s, arrive) {
       if (s.count["once:gate"] && !s.count["open:gift"]) s.gift.forEach((o, i) => { if (o?.k === "pistol") s.gift[i] = null; });
       add("gift", ...place.W.gift, 0.45, { store: "gift", name: "Ящик у тропы" });
     }
-    for (const q of place.W.marks || []) add(q.t, q.x, q.z, q.rot || 0, { body: new T.Group(), r: 0, ...q });
+    // Its walls stand already, so it stops nobody itself.
+    for (const q of place.W.marks || []) { const o = add(q.t, q.x, q.z, q.door.turn, { body: new T.Group(), ...q }); Object.assign(o, { r: 0, hw: 0, hd: 0 }); delete o.turned; }
     // At the gate of the farm a post points to the wheat.
     if (zone === SPOT.cab.zone) { const [x, z] = [0.05, 21.4]; add("ear", x, z, Math.atan2(z - LANE.z, LANE.from - x), { r: 0.15, leads: "cab" }); }
     // What he came on waits where he came in, with everything that lies in its box.

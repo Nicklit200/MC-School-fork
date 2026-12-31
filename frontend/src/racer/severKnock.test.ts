@@ -11,6 +11,8 @@ import * as knock from '../../sever/knock.js'
 import * as people from '../../sever/people.js'
 // @ts-ignore: plain JS game module
 import { ROOMS, roomsIn } from '../../sever/rooms.js'
+// @ts-ignore: plain JS game module
+import { setOut } from '../../sever/wild.js'
 
 // Somebody knocks at a locked door, in the real game: how it sounds from afar, how it opens, who is behind it, and that a new start
 // of the page in the middle changes nothing. Only the renderer is made of paper.
@@ -348,6 +350,112 @@ describe('Sever knocking in the game', () => {
       expect(g.world.place.roomAt(bx, bz, t.l)?.name, id + ' bag').toBe((ROOMS as Save)[id].room)
     }
   }, 90000)
+
+  // In a wood where this has happened. list: who is behind the door, or whoever the dice say.
+  const wood = async (zone: number, event: string | null, list: Save[] | null, more: Save = {}) => {
+    await breathe()
+    while (g.panel.mode) g.panel.close(true)
+    Object.assign(s, { zone, l: 0, wild: null }, more)
+    setOut(s, zone, () => 0.37, event)
+    s.wild.event = event
+    s.knock = null
+    if (list) behind(list); else { g.load(true); empty() }
+  }
+  const marks = (t: string) => g.world.objects.filter((o: any) => o.t === t), loot = (R: any) => g.world.place.finds.filter((o: any) => g.world.place.roomAt(o.x, o.z, 0) === R)
+  for (const [zone, event, id, box, name, lock] of [[10, 'train', 'wagon10', 'wagon', 'Закрытый вагон', 'bar'], [9, 'trailer', 'trailer9', 'trailer', 'Трейлер', 'latch']] as [number, string, string, string, string, string][]) {
+    it('in the wood ' + id + ' is the little house that stands there: its own door, its own room, and nothing of it twice', async () => {
+      await wood(zone, event, [{ id, what: 'one', who: 'farmer', lock }])
+      const t = tap(), mark = marks(box).find((o: any) => !o.first)
+      expect(g.world.taps).toHaveLength(1)
+      // A box that somebody has put there has no door that is marked. There is none.
+      expect(marks(box).filter((o: any) => !o.door)).toEqual([])
+      expect([t.box, t.hut === mark, t.R.name, t.door.lock, g.world.place.doors.includes(t.door)]).toEqual([undefined, true, name, lock, true])
+      expect(far(t.door, mark.door)).toBeLessThan(0.05)
+      expect(t.things.children, 'his mattress, his lamp and his boxes are there already').toEqual([])
+      expect(!!t.door.guard, 'boards or a bolt').toBe(true)
+      expect(loot(t.R).length).toBeGreaterThanOrEqual(2)
+      const out = t.at(0, 0.95), inside = t.at(0, -0.8)
+      expect([g.world.blocked(out.x, out.z, 0.24, 'hero', 0), g.world.blocked(inside.x, inside.z, 0.24, 'hero', 0)], 'nothing invisible stands in it').toEqual([false, false])
+      // Another door of this train is shut as well, but nobody knocks there.
+      if (box === 'wagon') { const first = marks(box).find((o: any) => o.first); expect(first).toBeTruthy(); expect(g.world.taps.some((q: any) => far(q.door, first.door) < 0.5)).toBe(false) }
+      before(t)
+      run(0.2)
+      expect(text('#tip')).toBe('Кто-то стучит: ' + (lock === 'bar' ? 'отрывайте доски ломом' : 'снимите засов'))
+      g.use()
+      let high = 0
+      run(6, () => s.follow)
+      expect([s.follow?.k, s.count['out:farmer'], t.R.open]).toEqual(['farmer', 1, true])
+      run(20, () => { high = Math.max(high, g.mate.g.position.y); return g.bubble.seen }, false)
+      expect(high, 'he does not float').toBeLessThan(0.45)
+      expect(g.bubble.text).toMatch(/Возьмёшь к себе/)
+      // The hero can go in now, and what lies there is his.
+      expect(g.world.path(s, { ...inside, l: 0 }).length).toBeGreaterThan(0)
+      Object.assign(s, { x: inside.x, z: inside.z })
+      run(0.3)
+      expect(g.world.place.roomAt(s.x, s.z, 0)).toBe(t.R)
+    }, 60000)
+
+    it('in the near wood somebody knocks in a ' + box + ' on every trip but the first, and what he has left lies on the floor of it', async () => {
+      const near = zone === 9 ? 1 : 2, seen = new Set<string>()
+      for (let i = 0; i < 14; i++) {
+        s.trips++
+        await wood(near, event, null)
+        const [t] = g.world.taps
+        expect(g.world.taps.map((q: any) => q.K.id), 'trip ' + i).toEqual(['box:' + box])
+        expect([!!t.hut, t.K.open]).toEqual([true, undefined])
+        seen.add(t.K.what)
+      }
+      expect([...seen].filter((v) => !['dead', 'left', 'guest'].includes(v))).toEqual([])
+      expect(seen.size).toBeGreaterThan(1)
+      delete s.count['zone:' + near]
+      s.trips++
+      await wood(near, event, null)
+      expect(g.world.taps, 'the first trip is quiet').toEqual([])
+      s.count['zone:' + near] = 2
+      await wood(near, event, [{ id: 'box:' + box, what: 'left' }])
+      const t = tap(), bag = marks('pouch')[0]
+      expect(g.world.place.roomAt(bag.x, bag.z, 0), 'his bag').toBe(t.R)
+      const [bx, bz] = t.lay.bed
+      expect(g.world.place.roomAt(bx, bz, 0), 'he lies on his own mattress').toBe(t.R)
+      expect(g.world.place.W.beds.some(([x, z]: number[]) => Math.hypot(x - bx, z - bz) < 0.01)).toBe(true)
+      expect(t.things.children).toHaveLength(1)
+      before(t)
+      run(0.2)
+      g.use()
+      expect(run(5, () => t.K.open)).toBeTruthy()
+      expect([bag.hid, loot(t.R).length >= 2]).toEqual([false, true])
+      // And the dead: all of them come out of it, nobody is left in the wall.
+      await wood(near, event, [{ id: 'box:' + box, what: 'dead', team: ['walker', 'runner'] }])
+      before(tap())
+      run(0.2)
+      g.use()
+      expect(run(5, () => tap().K.open, false)).toBeTruthy()
+      const crowd = g.foes.filter((f: any) => String(f.id).startsWith('knock:'))
+      expect(crowd).toHaveLength(2)
+      for (const f of crowd) expect(g.world.place.roomAt(f.x, f.z, 0)).toBe(tap().R)
+      s.hp = 100
+      run(3, () => { s.hp = 100; return false }, false)
+      for (const f of crowd) if (g.foes.includes(f)) expect(far(f), 'they get to him').toBeLessThan(4)
+    }, 90000)
+  }
+
+  it('a sign on the map has brought him to something else: then the box stands there all the same, and whoever steps out of it stands on the ground', async () => {
+    for (const [id, box] of [['trailer9', 'trailer'], ['wagon9', 'wagon']]) {
+      await wood(9, 'plane', [{ id, what: 'one', who: 'smelter' }], { cast: { cell: 'gunsmith' } })
+      const t = tap()
+      expect([t.K.id, t.box?.t, t.hut, t.things.children.length > 0]).toEqual([id, box, undefined, true])
+      before(t)
+      run(0.2)
+      g.use()
+      run(6, () => s.follow)
+      let top = 0
+      run(9, () => { top = Math.max(top, g.mate.g.position.y); return !g.mate.out })
+      expect(top, 'over the threshold').toBeLessThan(0.75)
+      expect(g.mate.g.position.y, 'and down').toBeLessThan(0.12)
+      s.follow = null
+      delete s.count['out:smelter']
+    }
+  }, 60000)
 
   it('all of them who can be found have a face, and so has everybody else', () => {
     for (const k of Object.keys(knock.GUESTS)) expect(knock.GUESTS[k].face.skin).toBeGreaterThan(0)

@@ -44,7 +44,7 @@ import { flank, createSigns, heavy, leadOf, reach, stage, tempo, threaten } from
 import { createPower, powered, handOver } from "./power.js";
 import { EAR, HEED, createDen } from "./den.js";
 import { createKnocks } from "./knocker.js";
-import { told } from "./knock.js";
+import { told, needs } from "./knock.js";
 import { createCombine } from "./combine.js";
 import { createPatrol } from "./patrol.js";
 import { lurk } from "./lurk.js";
@@ -640,7 +640,7 @@ function arrive(i, spot = null) {
   const got = i || !s.count["open:chest"] ? null : { ...unload(s), from: homeMade() };
   if (tow && got) got.from.unshift({ who: FOLK.mechanic.name, things: [], more: "притащил «Гром» на тросе, нужна сталь", lack: [] });
   if (got?.lack.length && s.news) s.news.full = true;
-  setOut(s, i);
+  setOut(s, i, Math.random, needs(s, i)?.event);
   regrow(s, i);
   load(true);
   survey();
@@ -2052,6 +2052,10 @@ const panel = createPanel({
   // The landscape one sees when leaving, see mapview.js: it is drawn with the renderer of the game, and the shadows of the yard lend
   // it their place. The window opens and closes it.
   mapview: (chart) => { land = createMapView({ renderer: R, soil, shadow: () => sun.shadow.map, chart }); if (import.meta.env.DEV) window.land = land; return land; },
+  // Where his task lies: it has its sign on the map.
+  aim: () => goalZone(),
+  // What can have happened in a wood or a mine: the card says it in the words of events.js.
+  events: HAPPENED,
   pause() { if (placing) builder.close(); rest(); },
   resume() { paused = away; hudAt = 0; if (!s.look) panel.open("look"); },
   leave: () => { save(); $("overlay").dispatchEvent(new Event("leave")); },

@@ -38,6 +38,13 @@ export const BOXES = {
   trailer: { hw: 2.2, hd: 1.08, high: 2.4, door: [0.72, 1.08], w: 0.86, floor: 0.34, lock: "latch", metal: true },
 };
 export const isBox = (t) => !!BOXES[t];
+// Out of everything that stands in a place: which boxes can be knocked in, and the one that is meant by this id. Of a train that has
+// left its rails the first wagon has seen a crowbar before: nobody is in there.
+const shut = (o) => isBox(o.t) && !o.first;
+export const boxesIn = (list) => [...new Set(list.filter(shut).map((o) => o.t))];
+export const boxOf = (list, id) => list.find((o) => shut(o) && o.t === (SPOT[id]?.box || id.slice(4))) || null;
+// In a wood a wagon and a trailer are little houses with a room and a door of their own, see eventprops.js: this is their door.
+export const doorAt = (doors, { door }) => doors.find((d) => hypot(d.x - door.x, d.z - door.z) < 0.4) || null;
 // Where the booth of the depot stands, between the containers, its door towards the light. Far from every border, like the cage.
 export const BOOTH = [-13, -0.2, 0];
 // The door of a box as a place in the world. Whoever has put it there may say it himself.
@@ -51,12 +58,12 @@ export function doorOf(o) {
 // Whoever steps out of a locked door, whichever it is: seen from the door, which looks along +z. sides: over the threshold and one step
 // aside, to the right or to the left, wherever there is room for him.
 const sides = [1, -1].map((i) => [[0, 0.62], [i * 1.12, 1.25]]);
-const doorway = (p, floor) => ({
+const doorway = (p) => ({
   door: true, sign: "once:" + p, chase: 14, sill: [0, 1.05], high: 2.7, mouth: [0, 2.5, 0.2],
-  inside: [0, -0.8], sides, late: 0.5, pace: 1.8, tread: (z, high, dt) => (z < 0.15 ? floor : max(0, high - dt * 1.6)),
+  inside: [0, -0.8], sides, late: 0.5, pace: 1.8, tread: (z, high, dt, step = 0) => (z < 0.15 ? step : max(0, high - dt * 1.6)),
   set() {}, move: () => false,
 });
-export const DOORWAYS = Object.fromEntries(Object.entries(SPOT).filter(([, q]) => q.room || q.box).map(([p, q]) => [p, doorway(p, q.box ? BOXES[q.box].floor : 0)]));
+export const DOORWAYS = Object.fromEntries(Object.entries(SPOT).filter(([, q]) => q.room || q.box).map(([p]) => [p, doorway(p)]));
 
 // ---------- where his things lie ----------
 // r: the room, door: { x, z, turn, w } with turn looking out of it. taken: is something at this place, with this much room around it?

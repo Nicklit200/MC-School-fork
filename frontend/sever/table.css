@@ -3,6 +3,9 @@
 #table { position: fixed; inset: 0; z-index: 12; --f: 1; color: #fff3dc; cursor: default; touch-action: none; overflow: hidden; }
 /* The light of one lamp: warm where it stands, dark in the corners it does not reach. */
 #table::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 92% 120% at 30% 42%, transparent 42%, #0b060499 118%); }
+/* It comes out of the dark, so that nothing jumps. */
+#table::after { content: ""; position: absolute; inset: 0; background: #0d0906; pointer-events: none; animation: tabled 0.32s ease-out forwards; }
+@keyframes tabled { to { opacity: 0; } }
 #table.holds { cursor: grabbing !important; }
 /* Whatever else the game has on the screen is behind the table now. */
 .tabled > :not(canvas, #table, #toast, #rotate, #fade) { display: none !important; }
@@ -35,4 +38,4 @@
 .twice { display: inline-flex; gap: 4px; font-style: normal; vertical-align: middle; }
 .twice i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #ffd36a; background: transparent; box-sizing: border-box; }
 .twice i.on { background: #ffd36a; }
-@media (prefers-reduced-motion: reduce) { #table .line, #table .prize { transition: opacity 0.2s; } }
+@media (prefers-reduced-motion: reduce) { #table .line, #table .prize { transition: opacity 0.2s; } #table::after { animation-duration: 0.01s; } }

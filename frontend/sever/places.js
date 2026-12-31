@@ -16,7 +16,7 @@ import { plan as wild } from "./grounds.js";
 import { isWild } from "./atlas.js";
 import { weather } from "./weather.js";
 import { createGrid } from "./grid.js";
-import { ROOMS } from "./rooms.js";
+import { ROOMS, boxOf, doorAt } from "./rooms.js";
 
 const P = Math.PI;
 export const prepare = (sharp) => loadArt(sharp);
@@ -43,7 +43,7 @@ waterMat.onBeforeCompile = (sh) => {
 const LIGHTS = 6, TIER = { bar: 1, saw: 2, yard: 1, held: 2, blue: 1, red: 2, vault: 2, shutter: 1 };
 // Everything pushed into such a list remembers the storey it was built in.
 const storeyed = (W) => { const list = []; list.push = (...more) => Array.prototype.push.apply(list, more.map((o) => ({ l: W.l, ...o }))); return list; };
-export function createPlace(zone, { root: scene, walls, openings, mood, state, arrive, knocks = [] }) {
+export function createPlace(zone, { root: scene, walls, openings, mood, state, arrive, knocks = () => [] }) {
   const plan = isWild(zone) ? wild(zone, state, mood) : PLACES[zone], ALL = { ...PROPS, ...YARD, ...plan.things }, E = plan.edge, half = E + 16, batch = new Batch(), movers = [], junk = [];
   reseed(plan.seed ?? 4000 + zone * 77);
   // Where little stands bigger squares do: fewer of them have to be drawn.
@@ -62,7 +62,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
     return y ?? W.houses.find((h) => h.l === l)?.y ?? 0;
   };
   const W = {
-    zone, edge: E, half, batch, root, deep, walls, openings, movers, stirs, junk, grid: grid2, state, cars: [], houses: [], rooms: [], doors: [], stairs: [], pits: [], chart: [], finds: [], spawns: [], nodes: [], parts: 1, l: 0, level: null, inside: null, floorAt,
+    zone, edge: E, half, batch, root, deep, walls, openings, movers, stirs, junk, grid: grid2, state, cars: [], beds: [], houses: [], rooms: [], doors: [], stairs: [], pits: [], chart: [], finds: [], spawns: [], nodes: [], parts: 1, l: 0, level: null, inside: null, floorAt,
     part() { if (W.parts > PARTS) throw new Error("Too many walls and rooms"); return W.parts++; },
     roomAt: (x, z, l = W.l) => W.rooms.find((R) => R.l === l && x > R.r[0] && x < R.r[2] && z > R.r[1] && z < R.r[3]) || null,
     // Places a thing: turn 0 looks south, a quarter turn looks east.
@@ -93,6 +93,8 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
       });
       batch.bare = false;
       if (w && o.solid !== 0) W.solids.push({ x, z, hw, hd, turn, h, tall: h > 1.3 });
+      // Where somebody can lie, for knocker.js: along its own x, his head at the left end.
+      if (name === "mattress") W.beds.push([x, z, turn - Math.PI / 2]);
       if (find) stock(W, find, name, x, z, turn, o, R, [hw * 2, hd * 2], lift, 0);
       // A car can be moved: then it needs a body of its own.
       if (drawn) W.cars.push({ name, o, x, z, rot: turn, l: W.l, y: batch.base + lift, seed, trace: drawn(), solid: W.solids.at(-1), find: find ? W.finds.at(-1) : null });
@@ -217,7 +219,8 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
   // Doors somebody has shut behind herself stay shut, whatever he has broken open there before.
   const shut = plan.shut?.(state) || [], free1 = new Map(plan.free?.(state) || []);
   // So do those somebody knocks at from inside, until they are opened on this trip, see knocker.js. A bare door has a bolt then.
-  const taps = new Map(knocks.map((K) => [ROOMS[K.id]?.door, K]));
+  // Whether there is a wagon or a trailer in this wood is known only now that it stands there.
+  const marks = W.marks || [], taps = new Map(knocks(marks).map((K) => { const box = !ROOMS[K.id] && boxOf(marks, K.id); return [box ? doorAt(W.doors, box)?.id : ROOMS[K.id]?.door, K]; }));
   for (const d of W.doors) if (shut.includes(d.id)) Object.assign(d, { was: d.lock, lock: "held" });
   for (const d of W.doors) if (taps.has(d.id)) { const K = taps.get(d.id); if (K.open) W.openDoor(d, K.open, true); else Object.assign(d, { was: d.lock, lock: K.lock }); } else if (free1.has(d.id)) W.openDoor(d, free1.get(d.id), true); else if (d.lock !== "held" && (memory.cut?.[d.id] || state.open?.[d.id])) W.openDoor(d, state.open?.[d.id] || 1, true);
   grade(W, "sealed");

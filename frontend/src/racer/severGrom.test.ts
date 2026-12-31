@@ -430,11 +430,16 @@ describe('«Гром» in the game', () => {
     expect(s.riding).toBe('')
   })
 
-  it('stands in the window before the outing when he sits in it, with its boot, and there is nothing to choose from', () => {
-    s.chest[20] = { k: 'fuel', n: 5 }
+  it('stands in the window before the outing when he sits in it, and the map says what he goes on', () => {
+    s.chest[20] = { k: 'fuel', n: 1 }
     s.roads.farm.dead.pop()
-    s.riding = 'grom'
     g.panel.open('map', { place: 4 })
+    // On his feet: the card says what he has to sit on, and its button leads him there. There is nothing to choose any more.
+    expect([document.querySelector('.fleet'), plain(text('.trail.sit')), op('go')]).toEqual([null, expect.stringMatching(/Сядьте/), null])
+    s.riding = 'grom'
+    s.chest[20].n = 5
+    g.panel.refresh()
+    expect(plain(text('.trail'))).toMatch(/на «Громе», около \d+ с/)
     op('go').click()
     expect([text('.leave .seat b'), document.querySelector('.steeds'), text('.leave p')]).toEqual(['75', null, expect.stringMatching(/^На «Громе» через туман/)])
     // On his feet the same window leads him to it instead.

@@ -88,7 +88,9 @@ export function sweep(s) {
 }
 // He arrives in a wood or a mine: a new one, unless this one is marked on the map and he has been there already. s.bound: the
 // point of the map he has chosen. Called when he comes to any place at all: also what he has heard of on the radio runs out.
-export function setOut(s, zone, dice = Math.random) {
+// wanted: what has to have happened there, because one of the five waits in the wagon or the trailer that comes with it, see needs() in
+// knock.js. A sign on the map is stronger: then a box is put into the wood that is there, see knocker.js.
+export function setOut(s, zone, dice = Math.random, wanted = null) {
   sweep(s);
   const bound = s.bound, old = s.wild && typeof s.wild === "object" ? s.wild : {}, spot = spotOf(bound)?.zone === zone ? bound : isWild(zone) ? spotsOf(zone)[0].id : null;
   delete s.bound;
@@ -96,7 +98,7 @@ export function setOut(s, zone, dice = Math.random) {
   if (!isWild(zone)) return null;
   // Nobody has been in the wild before: a first trip like out of a book.
   const first = !old.seed && !s.count?.["zone:" + zone] && zone === 1, land = LANDS[zone], again = sign?.seed && sign.seed;
-  const seed = again || 1 + Math.floor(dice() * 2147483000), r = random(seed), event = sign ? sign.kind : first ? null : happens(s, zone, old, dice);
+  const seed = again || 1 + Math.floor(dice() * 2147483000), r = random(seed), event = sign ? sign.kind : wanted || (first ? null : happens(s, zone, old, dice));
   const last = (old.last || []).filter(Boolean), kept = again ? sign : null;
   // What has happened may ask for its own ground: an aeroplane needs the aisle it has cut, a train its rails.
   const ground = kept?.ground || (event && KINDS[event].ground?.(zone)) || (first ? FIRST.ground : draw(land.grounds, r, last.map((v) => v.split("/")[0]))), sky = kept?.sky || (first ? FIRST.sky : draw(land.skies, r, [...last.slice(-1).map((v) => v.split("/")[1]), ...(CLASH[ground] || [])]));
