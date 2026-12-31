@@ -66,7 +66,7 @@ describe('Sever settlement in the game', () => {
     delete s.village
     // Everybody has a room of his own in the great house.
     intoHouse(s)
-    Object.assign(s.estate, { workshop: 2, carpentry: 2, smeltery: 2, garage: 2, kitchen: 1 })
+    Object.assign(s.estate, { workshop: 2, carpentry: 2, smeltery: 2, garage: 2, kitchen: Math.max(1, s.estate.kitchen) })
     sync(s)
     g.load()
     Object.assign(s, { x: at[0], z: at[1] })
@@ -128,9 +128,10 @@ describe('Sever settlement in the game', () => {
     op('town:lock:can')
     expect([s.village.lock, text('.tiles3 b')]).toEqual([{ berry: 1 }, '140'])
     // The first thing that would help leads straight to it.
-    op('town:go:craft:pot')
-    expect([g.panel.mode, text('.plan h2')]).toEqual(['craft', 'Общий котёл'])
-    g.panel.close()
+    op('town:go:base:kitchen')
+    expect([g.panel.mode, g.base.on, g.base.id]).toEqual([null, true, 'kitchen'])
+    g.base.close()
+    run(1)
     // No long dash anywhere.
     $('#settle').click()
     expect($('#overlay').textContent).not.toMatch(/[–—]|undefined|NaN/)
@@ -147,7 +148,9 @@ describe('Sever settlement in the game', () => {
   it('brings the pot into the yard, and everybody to the table as soon as something is ready', () => {
     yard(['carpenter', 'smelter', 'gunsmith'], { can: 60, stew: 30 }, [POT])
     const o = g.world.objects.find((v: any) => v.t === 'pot')
-    Object.assign(s, { x: 0.5, z: 8.4 })
+    Object.assign(s, { x: o.x, z: o.z + 1.6 })
+    g.unstick(s)
+    g.face(Math.PI)
     run(0.3)
     expect(g.nearest()).toBe(o)
     g.use(o)
@@ -173,7 +176,8 @@ describe('Sever settlement in the game', () => {
     village.cook(s, 'dinner')
     village.dine(s)
     g.life.table('dinner')
-    run(14)
+    // From their stations to the terrace it is a little way.
+    run(26)
     expect(g.life.list.some((p: any) => p.seat)).toBe(true)
     s.wave = 1
     for (let t = 0; t < 26; t += DT) { g.life.update(DT); s.time += DT }
@@ -190,7 +194,7 @@ describe('Sever settlement in the game', () => {
   })
 
   it('sits down at the fire when there has been nothing to eat for a day, says so, and goes back to work after the first meal', () => {
-    yard(['carpenter', 'smelter'], {}, [], [3.4, 2.6])
+    yard(['carpenter', 'smelter'], {}, [], [-1.2, 5.6])
     s.village.hungry = 2
     const said = new Set<string>()
     run(village.MEAL + 60, () => { const c = $('#chatter'); if (c && !c.hidden) said.add(plain(c.querySelector('p > span')!.textContent)!) })
