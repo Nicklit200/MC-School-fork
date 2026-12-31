@@ -199,10 +199,11 @@ export function depart(s, place) {
 // Where it lies: far from where he comes in, near the edge, and with room around it.
 export function lair({ seed, frame }, [x0, z0], free) {
   const r = random(seed);
-  // The frame of the bicycle he has to see: before him when he comes in, not at his feet, and nothing grows close to it.
+  // The frame of the bicycle he has to see: before him when he comes in, not at his feet, nothing grows close to it, and its side
+  // is turned to where the picture is taken from.
   if (frame) for (let i = 0; i < 500; i++) {
     const l = Math.hypot(x0, z0) || 1, a = Math.atan2(-x0 / l, -z0 / l) + (r() - 0.5) * (i < 250 ? 1.5 : 2.6), far = 6.5 + r() * (i < 250 ? 3.5 : 7), x = x0 + Math.sin(a) * far, z = z0 + Math.cos(a) * far;
-    if (Math.max(Math.abs(x), Math.abs(z)) < 19 && free(x, z, i < 150 ? 2.1 : i < 350 ? 1.5 : 1)) return { x, z, rot: r() * 6.283 };
+    if (Math.max(Math.abs(x), Math.abs(z)) < 19 && free(x, z, i < 150 ? 2.1 : i < 350 ? 1.5 : 1)) return { x, z, rot: 0.62 + (r() - 0.5) * 0.5 };
   }
   for (let i = 0; i < 400; i++) {
     const x = r() * 36 - 18, z = r() * 36 - 18, far = i < 300 ? 17 : 10;

@@ -17,6 +17,7 @@ import { WHOLE8, errand as shopping, heard as invited } from "./mall.js";
 import { AIR, NONE, createChart, keyOf } from "./mapcard.js";
 import * as bay from "./bayview.js";
 import * as car from "./gromview.js";
+import * as rig from "./rig.js";
 import { addTrunk, berthOf } from "./bay.js";
 import { DAY, EATS, TOWN } from "./village.js";
 import { CROWD, MOST, WHO, isHall, unknown } from "./works.js";
@@ -134,7 +135,7 @@ export function createPanel(g) {
   }
   const SEEK = "Ищите живых людей: кто-то из них это умеет";
   // So many of it he can make now. A building counts once.
-  const able = (k, v) => (!staffed(s, v) ? 0 : RECIPES[k] ? most(s, k) * (v.n || 1) : +(!missing(s, v.cost).length && !enough(s, k)));
+  const able = (k, v) => (rig.has(k) ? +(rig.ready(s, k).length > 0) : !staffed(s, v) ? 0 : RECIPES[k] ? most(s, k) * (v.n || 1) : +(!missing(s, v.cost).length && !enough(s, k)));
   // The bricks of the build window, the fire of furnace and stove, and so on.
   const STATION = { items: ["craft", "Сделать руками"], bench: ["craft", "Верстак"], gunbench: ["gun", "Оружейный верстак"], stove: ["fire", "Кухонная плита"], saw: ["craft", "Столярный стол"], furnace: ["fire", "Плавильная печь"], garage: ["gears", "Гараж"], carbay: ["gears", "Гараж: «Гром»"], smeltery: ["fire", "Плавильня"], smithy: ["craft", "Кузница"], sawmill: ["logs", "Лесопилка"] };
   const DO = { gunbench: "Собрать", stove: "Приготовить", saw: "Распилить", furnace: "Выплавить", garage: "Сделать" };
@@ -174,7 +175,7 @@ export function createPanel(g) {
     if (recipe === "up") {
       return shelf + '<section class="plan"><h1>Уровень ' + (levelOf(s, tab) + 1) + "</h1><p>Откроется: " + [...Object.values(BUILDS).filter((v) => v.at === tab && v.lvl === levelOf(s, tab) + 1).map((v) => v.name), ...next.gives.map((k) => ITEMS[k].name), ...(next.opens ? [next.opens] : [])].join(", ").replace(/^./, (c) => c.toLowerCase()).replace(/, [А-Я]/g, (c) => c.toLowerCase()) + ".</p>" + takes(next, bench) + "</section>";
     }
-    if (extra || (garage && recipe === "moto")) return shelf + bay.plan(s, recipe, { art, btn, mats, answer: made?.k === recipe ? '<b class="won">Готово</b>' : "", part });
+    if (extra || rig.has(recipe)) return shelf + bay.plan(s, recipe, { art, btn, mats, answer: made?.k === recipe ? '<b class="won">Готово</b>' : "", part });
     // At a station with its own time and its own master, see orders.js. By hand it is ready in a moment.
     return shelf + (RECIPES[recipe] && WHO[tab] ? g.orders.plan(tab, recipe, times, lent) : paper(all[recipe]));
   }
@@ -568,6 +569,8 @@ export function createPanel(g) {
     } else if (cmd === "takeall") { const all = tracked(() => pour(store.list, store.list.length, s.bag, slotCount(s))); play("pick"); if (all && (store.loot || store.once)) return close(); if (!all) g.say("Ваш инвентарь полон"); }
     else if (cmd === "putall") { if (!tracked(() => pour(s.bag, slotCount(s), store.list, store.list.length, (o) => (store.only ? !store.only.includes(ITEMS[o.k].slot) : ITEMS[o.k].slot === "weapon" || isGun(o.k))))) g.say(store.only ? "Шкаф полон" : "Ящик полон"); play("drop"); }
     else if (cmd === "dress") { if (tracked(() => dress(s))) { play("equip"); g.say("Надето лучшее из того, что есть"); } else g.say("На вас уже лучшее"); }
+    // What he puts together part by part has a picture of its own: the button opens it, or a second tap on its card.
+    else if (cmd === "rig" || (cmd === "recipe" && a === recipe && rig.stands(s, a) && !s.zone && !s.wave)) { play("click"); return g.rig(a); }
     else if (cmd === "recipe") { recipe = a; times = 1; made = null; part = ""; }
     // One of the five parts of the motorcycle: where does it lie?
     else if (cmd === "part") { part = a; play("click"); return redraw(); }

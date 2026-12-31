@@ -41,6 +41,24 @@ export function part(g, what, k) {
   for (let i = 1; i < line.length; i++) way.push(way[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
   links(g, k, (t) => line[way.findIndex((v) => v >= t * way.at(-1))], 16, { size: 1.5 });
 }
+// The first thing he finds: a frame without its wheels, propped up on a stump, in paint one sees from far away. Beside it what is
+// left of a wheel, and the grass around it is trodden down.
+function bare(g, k, got) {
+  g.add("bark", k.cyl, 0xa88a68, [0.1, 0.2, -0.55], [0.56, 0.44, 0.56], [0, 0.4, 0]).add("wood", k.cyl, 0xe8c898, [0.1, 0.425, -0.55], [0.52, 0.02, 0.52]);
+  if (!got) {
+    // It leans back against the stump, its nose a little higher, so that one sees it from the side.
+    const at = (v) => v.multiplyScalar(1.12).applyAxisAngle(new T.Vector3(0, 0, 1), 0.13).applyAxisAngle(new T.Vector3(1, 0, 0), -0.72).add(new T.Vector3(0, -0.2, 0.2)), bar = pen(g, k, at), paint = 0x2fb496, low = [-0.05, 0.42, 0], seat = [-0.23, 0.88, 0], head = [0.46, 0.93, 0], neck = [0.5, 0.77, 0], back = [-0.62, 0.4, 0];
+    for (const [a, b, r] of [[low, neck, 0.058], [low, seat, 0.052], [seat, head, 0.052], [neck, head, 0.074]]) bar(a, b, r, paint);
+    for (const s of [-1, 1]) { bar([low[0], low[1], s * 0.03], [back[0], back[1], s * 0.065], 0.032, paint); bar([seat[0], seat[1] - 0.03, s * 0.025], [back[0], back[1], s * 0.065], 0.029, paint); bar([0.51, 0.77, s * 0.055], [0.645, 0.4, s * 0.062], 0.034, paint); }
+    for (const [a, b, u, r] of [[low, neck, 0.25, 0.06], [seat, head, 0.55, 0.054], [low, seat, 0.7, 0.054]]) { const m = a.map((v, i) => v + (b[i] - v) * u), n = a.map((v, i) => v + (b[i] - v) * (u + 0.07)); bar(m, n, r * 1.05, RUST[0]); }
+    bar([low[0], low[1], -0.05], [low[0], low[1], 0.05], 0.085, 0xc4ced2);
+    for (const u of [0.2, 0.62]) { const m = low.map((v, i) => v + (neck[i] - v) * u), n = low.map((v, i) => v + (neck[i] - v) * (u + 0.05)); bar(m, n, 0.063, 0xf4e8c4); }
+  }
+  // An old rim in the grass, out of true, without its spokes.
+  const flat = pen(g, k, (v) => new T.Vector3(v.x + 0.95, 0.06 + v.z, v.y + 0.3)), N = 20;
+  for (let i = 0; i < N; i++) { const a = (i / N) * 2 * P, b = ((i + 1.1) / N) * 2 * P; if (i > 2) flat([Math.cos(a) * 0.34, Math.sin(a) * 0.3, Math.sin(a * 2) * 0.03], [Math.cos(b) * 0.34, Math.sin(b) * 0.3, Math.sin(b * 2) * 0.03], 0.034, RUST[i % 3]); }
+  weeds(g, k, 26, 1.05, 0.34);
+}
 // Grass has grown through and around it: high tufts at the edge, thinner ones in between.
 function weeds(g, k, n, far, high) {
   for (let i = 0; i < n; i++) {
@@ -48,8 +66,9 @@ function weeds(g, k, n, far, high) {
     for (let j = 0; j < (edge ? 6 : 4); j++) g.add("plain", k.blade, [0xb3933f, 0x7c8a3a, 0xcfae57, 0x74702f, 0x8fa050][(i + j) % 5], [x + (rand() - 0.5) * 0.16, 0, z + (rand() - 0.5) * 0.16], [0.085, high * (edge ? 0.7 + rand() * 0.6 : 0.4 + rand() * 0.4), 0.7], [-0.08 - rand() * 0.45, rand() * 6.3, 0]);
   }
 }
-// fill: { cart, got }. It lies on its side, so that somebody who looks down from above sees at once what it was.
-export const wreck = (g, { cart, got } = {}, k, seed = 1) => apart(seed % 2147483646 + 1, () => {
+// fill: { cart, frame, got }. It lies on its side, so that somebody who looks down from above sees at once what it was.
+export const wreck = (g, { cart, frame, got } = {}, k, seed = 1) => apart(seed % 2147483646 + 1, () => {
+  if (frame) return void bare(g, k, !!got);
   if (cart) {
     // Tipped over to the front, the shafts in the air. Without one wheel it rests on the bare axle.
     const lean = got ? 0.34 : 0.1, at = (v) => v.applyAxisAngle(new T.Vector3(1, 0, 0), 0.42).applyAxisAngle(new T.Vector3(0, 0, 1), lean).add(new T.Vector3(0, got ? 0.26 : 0.4, 0)), bar = pen(g, k, at), side = (v) => { const q = at(new T.Vector3(...v)); return q.toArray(); };
