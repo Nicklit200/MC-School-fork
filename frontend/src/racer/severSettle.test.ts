@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { intoHouse } from './severHouse'
+// @ts-ignore: plain JS game module
+import { sync } from '../../sever/estate.js'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
@@ -61,6 +64,10 @@ describe('Sever settlement in the game', () => {
     Object.assign(s, { zone: 0, wave: 0, folk: Object.fromEntries(who.map((k) => [k, { x: HOMES[k][0], z: HOMES[k][1], t: -9999, rot: 0 }])), built: [{ t: 'bench', x: -3, z: 5, rot: 0 }, { t: 'furnace', x: -8.5, z: 1.5, rot: 0 }, ...built.map((b) => ({ ...b }))], follow: null, chest: Array(30).fill(null), buff: null })
     for (const [k, n] of Object.entries(food)) for (let r = n; r > 0; r -= 10) s.chest[s.chest.findIndex((o: any) => !o)] = { k, n: Math.min(10, r) }
     delete s.village
+    // Everybody has a room of his own in the great house.
+    intoHouse(s)
+    Object.assign(s.estate, { workshop: 2, carpentry: 2, smeltery: 2, garage: 2, kitchen: 1 })
+    sync(s)
     g.load()
     Object.assign(s, { x: at[0], z: at[1] })
     g.unstick(s)
@@ -203,21 +210,21 @@ describe('Sever settlement in the game', () => {
 
   it('says once that the first one eats too now, over his head and not in a window', () => {
     delete s.count['once:food']
-    yard(['carpenter'], { can: 20 }, [], [-1.4, -4.6])
+    yard(['carpenter'], { can: 20 }, [], [-2.2, 3.2])
     let said = false
     // Whenever he comes by.
     for (let i = 0; i < 60 && !said; i++) run(6, () => { const c = $('#chatter'); if (c && !c.hidden && plain(c.querySelector('p > span')!.textContent) === village.WORDS.eats.carpenter) said = true; expect(g.panel.mode).toBeNull() })
     expect([s.count['once:food'], said]).toEqual([1, true])
     // With little on the shelves he says that first, too, and only then that there is little.
     delete s.count['once:food']
-    yard(['carpenter'], { can: 2 }, [], [-1.4, -4.6])
+    yard(['carpenter'], { can: 2 }, [], [-2.2, 3.2])
     const heard: string[] = []
     // As long as it takes: what they eat meanwhile comes back, so that there is always a little.
     for (let i = 0; i < 160 && heard.length < 2; i++) run(6, () => { if (!s.chest.some((o: any) => o?.k === 'can')) s.chest[0] = { k: 'can', n: 2 }; const c = $('#chatter'), t = c && !c.hidden ? plain(c.querySelector('p > span')!.textContent) : ''; if ([village.WORDS.eats.carpenter, village.WORDS.low.carpenter].includes(t) && !heard.includes(t)) heard.push(t) })
     expect(heard).toEqual([village.WORDS.eats.carpenter, village.WORDS.low.carpenter])
     // As long as he is far away from everybody nothing of it is lost: they wait for him, however long it takes.
     delete s.count['once:food']
-    yard(['carpenter'], { can: 2 }, [], [-1.4, -4.6])
+    yard(['carpenter'], { can: 2 }, [], [-2.2, 3.2])
     const near = { x: s.x, z: s.z }
     Object.assign(s, { x: 17, z: 17 })
     for (const p of g.life.list) Object.assign(p.o, { x: -12, z: -10 })

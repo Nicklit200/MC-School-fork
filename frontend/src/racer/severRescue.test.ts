@@ -2,8 +2,6 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
-import { FIRE } from '../../sever/plot.js'
-// @ts-ignore: plain JS game module
 import { FOLK, ITEMS, SPOT } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import * as people from '../../sever/people.js'
@@ -435,10 +433,10 @@ describe('Sever rescue in the game', () => {
     // The page is gone before he has chosen: nothing is lost.
     expect(again().folk.smelter.raw).toBe(1)
     expect(agree()).toBe(true)
-    // One word, and he knows: by the fire, as long as there is no smeltery. Nothing has to be put anywhere.
+    // One word, and he knows: in his wing, or in the court as long as there is none. Nothing has to be put anywhere.
     expect([g.base.on, s.folk.smelter.raw]).toEqual([false, undefined])
     const { x, z } = s.folk.smelter
-    expect(Math.hypot(x - FIRE[0], z - FIRE[1])).toBeLessThan(4.5)
+    expect([Math.abs(x) < 19, Math.abs(z) < 19, g.world.blocked(x, z, 0.2, 'hero')]).toEqual([true, true, false])
     expect([has(), s.count['own:smelter']]).toEqual([1, 1])
     // He is a miner: a mine is what he asks for first.
     expect(people.line(s, 'smelter')).toMatchObject({ id: 'mine', who: 'smelter' })

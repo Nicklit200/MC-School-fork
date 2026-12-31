@@ -124,7 +124,8 @@ export function createBase(g) {
   // ---------- his finger ----------
   root.addEventListener("click", (e) => {
     const b = e.target.closest("[data-op]");
-    if (!b || b.disabled) return;
+    // A second tap on a window that is gone already builds nothing more.
+    if (!on || !b || b.disabled) return;
     const [op, a] = b.dataset.op.split(":");
     if (op === "close") return close();
     if (op === "part") return choose(a);
