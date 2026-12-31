@@ -87,6 +87,9 @@ describe('Sever map: what it says', () => {
     const c = card()
     expect([c.name, c.button?.dataset.op, c.button?.textContent, c.button?.disabled]).toEqual(['Северный бор', 'go', 'Собраться', false])
     expect(c.way).toBe('300 мпешком, около 50 с. В тумане кто-то бродит')
+    // Whoever is quick on his feet is there sooner, and the map knows it. On two wheels his legs do not count.
+    const quick = (legs: number) => desk(Object.assign(game(), { skills: { legs } }), [1, 'pine1']).card().way.match(/около (\d+)/)?.[1]
+    expect([quick(0), quick(1), quick(5), quick(10)]).toEqual(['50', '46', '43', '40'])
     expect(c.text).toContain('Очистите дорогу, и откроется: Ржавый карьер, Грузовое депо (нужен велосипед), Дубовый лес (нужен велосипед).')
     // The rarest thing first.
     expect([...c.e.querySelectorAll('.marks i')].map((e) => e.getAttribute('aria-label')).slice(0, 2)).toEqual(['Части велосипеда, на старых велосипедах', 'Сосновое бревно'])

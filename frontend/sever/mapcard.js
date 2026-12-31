@@ -3,6 +3,7 @@
 import { BUILDS, ITEMS, ZONES } from "./data.js";
 import { PINS, RINGS, WAYS, isWild, spotOf, spotsOf } from "./atlas.js";
 import { count } from "./inventory.js";
+import { fleet as legs } from "./skills.js";
 import * as rig from "./rig.js";
 import { glyph, mark } from "./icons.js";
 import { PLACES } from "./boxes.js";
@@ -60,7 +61,7 @@ export function createChart({ g, s, btn, art, at }) {
     if (guide && !here) return '<p class="trail free">' + glyph("check") + guide + " знает тропу в обход тумана</p>";
     if (!road) return free && !here ? '<p class="trail free">' + glyph("check") + "Дорога свободна. Безопасно в обе стороны</p>" : "";
     const { been } = progressOf(s, road), known = been || cleared(s, road) > 0;
-    return (stop === place ? "" : '<p class="note">Дорога туда идёт не прямо. Сначала ' + ZONES[stop].to.toLowerCase() + ".</p>") + '<p class="trail">' + how + "<b>" + road.length + "\u00a0м</b>" + word.toLowerCase().replace("громе", "Громе") + ", около " + Math.round(road.length / feelOf(road, by || undefined).speed) + "\u00a0с" + (known ? "" : ". В тумане кто-то бродит") + "</p>" + (known ? fields(road) : "") + (sit ? "" : reward(road));
+    return (stop === place ? "" : '<p class="note">Дорога туда идёт не прямо. Сначала ' + ZONES[stop].to.toLowerCase() + ".</p>") + '<p class="trail">' + how + "<b>" + road.length + "\u00a0м</b>" + word.toLowerCase().replace("громе", "Громе") + ", около " + Math.round(road.length / (feelOf(road, by || undefined).speed * (road.by === "foot" || !by ? legs(s) : 1))) + "\u00a0с" + (known ? "" : ". В тумане кто-то бродит") + "</p>" + (known ? fields(road) : "") + (sit ? "" : reward(road));
   }
   const glyphOf = (by) => (CLASS[by] ? glyph(CLASS[by]) : mapGlyph("foot"));
   // Another road has to be free first.
