@@ -567,6 +567,13 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #run .balm[hidden] { display: none; }
 #run .balm > :first-child { width: calc(var(--k) * 30); height: calc(var(--k) * 30); }
 #run .balm b { position: absolute; right: 4%; bottom: 0; font-size: 1.05em; font-weight: 500; line-height: 1; }
+#run .balm svg:last-child { position: absolute; inset: calc(var(--k) * -3); width: auto; height: auto; transform: rotate(-90deg); fill: none; opacity: 0; }
+#run .balm .ring { stroke: #7fe57c; stroke-width: 7; stroke-linecap: round; stroke-dasharray: 289; stroke-dashoffset: 289; }
+#run.tending .balm svg:last-child { opacity: 1; }
+#run.tending .balm { border-color: transparent; box-shadow: 0 0 22px #7fe57c55; animation: none; }
+#run.tending .fire { opacity: 0.5; }
+/* So far his life will go when it is on. */
+#run.tending .life .line { background: linear-gradient(90deg, #6ccf5e70 var(--to, 0%), #14201c80 0); }
 #run .balm.on { border-color: #ff7a6a; box-shadow: 0 0 0 4px #ff7a6a33, 0 0 20px #ff7a6a66; }
 #run .fire:active, #run .balm:active { transform: scale(0.93); }
 #run .blade { color: #dfe9ec; }

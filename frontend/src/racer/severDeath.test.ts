@@ -287,6 +287,24 @@ describe('Sever: dying in the game', () => {
     }
   })
 
+  it('a bandage in the run is used up only when it is on, and the gun is down meanwhile', async () => {
+    s.hp = 30
+    s.gear.gun = inv.make('pistol')
+    s.gear.quick = inv.make('bandage', 2)
+    await setOut(1)
+    const { run } = g.runner, wait = (sec: number) => { for (let i = 0; i < Math.round(sec / DT); i++) g.runner.frame(DT) }, button = () => $('#run .balm')!
+    // Nobody is near for once.
+    run.near.length = run.foes.length = 0
+    run.next = 1e9
+    g.runner.act('heal')
+    wait(1)
+    expect([s.gear.quick.n, s.hp, run.hp, $('#run')!.classList.contains('tending'), parseFloat((button().querySelector('.ring') as SVGElement).style.strokeDashoffset) < 180]).toEqual([2, 30, 30, true, true])
+    wait(1.2)
+    expect([s.gear.quick.n, s.hp, run.hp, $('#run')!.classList.contains('tending')]).toEqual([1, 55, 55, false])
+    g.runner.end(false, 'quit')
+    await until(() => !g.runner && !g.paused)
+  })
+
   it('a try with things that are lent costs nothing and can be done again', async () => {
     goods({ log: 11 })
     const before = written()

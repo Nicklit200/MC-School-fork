@@ -14,7 +14,7 @@ import { num } from "./guns.js";
 export const sideOf = (x, w) => { const u = x / w - 0.5; return Math.abs(u) < 0.03 ? 0 : Math.sign(u); };
 
 // hp, max, armor, rise, quick: the hero as he is. retry: he may start again at once, for trying a road.
-// balm: what heals him, { art, hp, left() }. gun: its key or null, shots(): how often it still fires, few: below that
+// balm: what heals him, { art, hp, long, left() }, long: so many seconds it takes to put it on. gun: its key or null, shots(): how often it still fires, few: below that
 // the number turns red, aim, rate and calm: see startRun, sound: how it fires. onShot and onStab take a shot and the
 // knife away, keep() writes the progress down and tells whether that worked, onEnd(done, how, result) is called once.
 // by: "moto" when he rides the motorcycle, "grom" when he sits in the car. car: how that one is, { hp, kit, look }, onDent(hp)
@@ -35,7 +35,7 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
   const marks = (back ? [...road.groups].reverse() : road.groups).map((g) => ({ g, m: back ? road.length - g.at : g.at }));
   box.id = "run";
   box.className = (feel.car ? "driving" : "") + (tour ? " tour" : "");
-  box.innerHTML = '<div class="haze"></div><div class="life"><b></b><i class="line"><i></i></i><em></em></div><div class="way"><b></b><div class="line"><i></i>' + (tour ? [] : marks).map((k) => '<u style="left:' + (100 * k.m) / road.length + '%"></u>').join("") + '</div><small></small></div><button class="hold" data-run="pause" aria-label="Пауза">' + glyph("pause") + '</button>' + (tour ? '<button class="skip" data-run="skip">Сразу на место</button>' : "") + '<div class="arrow l">' + glyph("prev") + '</div><div class="arrow r">' + glyph("next") + '</div><i class="pad l">' + glyph("prev") + '</i><i class="pad r">' + glyph("next") + '</i><button class="fire" data-run="fire" aria-label="Выстрел" hidden>' + (art || glyph("bullet")) + '<b><i></i></b></button><button class="boost" data-run="boost" aria-label="Форсаж" hidden><svg viewBox="0 0 100 100"><circle class="v" cx="50" cy="50" r="46"/></svg>' + glyph("fire") + '<b>Форсаж</b></button><button class="balm" data-run="heal" aria-label="Лечиться" hidden>' + (balm?.art || "") + '<b></b></button><div class="combo" hidden></div><div class="kit"><span class="blade">' + glyph("knife") + '</span></div><p class="tip" role="status"></p><div class="grip" hidden><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><circle class="v" cx="50" cy="50" r="46"/></svg>' + glyph("knife") + '<b>Бейте ножом!</b></div><div class="slip" hidden></div>';
+  box.innerHTML = '<div class="haze"></div><div class="life"><b></b><i class="line"><i></i></i><em></em></div><div class="way"><b></b><div class="line"><i></i>' + (tour ? [] : marks).map((k) => '<u style="left:' + (100 * k.m) / road.length + '%"></u>').join("") + '</div><small></small></div><button class="hold" data-run="pause" aria-label="Пауза">' + glyph("pause") + '</button>' + (tour ? '<button class="skip" data-run="skip">Сразу на место</button>' : "") + '<div class="arrow l">' + glyph("prev") + '</div><div class="arrow r">' + glyph("next") + '</div><i class="pad l">' + glyph("prev") + '</i><i class="pad r">' + glyph("next") + '</i><button class="fire" data-run="fire" aria-label="Выстрел" hidden>' + (art || glyph("bullet")) + '<b><i></i></b></button><button class="boost" data-run="boost" aria-label="Форсаж" hidden><svg viewBox="0 0 100 100"><circle class="v" cx="50" cy="50" r="46"/></svg>' + glyph("fire") + '<b>Форсаж</b></button><button class="balm" data-run="heal" aria-label="Лечиться" hidden>' + (balm?.art || "") + '<b></b><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ring" cx="50" cy="50" r="46"/></svg></button><div class="combo" hidden></div><div class="kit"><span class="blade">' + glyph("knife") + '</span></div><p class="tip" role="status"></p><div class="grip" hidden><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><circle class="v" cx="50" cy="50" r="46"/></svg>' + glyph("knife") + '<b>Бейте ножом!</b></div><div class="slip" hidden></div>';
   document.body.append(box);
   const $ = (q) => box.querySelector(q), dots = [...box.querySelectorAll(".way u")];
   const say = (t, sec = 2) => { note = t; noteUntil = run.t + sec; };
@@ -114,6 +114,7 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
     } else if (k === "heal") {
       if (paused || over || !balm?.left() || tour || seated()) return;
       if (run.held) wantStab = true;
+      else if (run.cure) return;
       else if (run.hp >= run.max) say("Здоровье полное", 1);
       else wantHeal = true;
     } else if (k === "pause") pause(true);
@@ -149,7 +150,7 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
   }
   function card(html) { const c = $(".slip"); if (html && c.hidden) shown = performance.now(); c.hidden = !html; c.innerHTML = html || ""; c.querySelector("button")?.focus({ preventScroll: true }); }
   // So many of them groan that the ear needs a rest between two.
-  let hush = 0, slow = 0, slowAt = -9, beatAt = 0, fear = 0, flash = 0;
+  let wound = 0, hush = 0, slow = 0, slowAt = -9, beatAt = 0, fear = 0, flash = 0;
   const voice = (name, v, pan, rest) => { if (run.t < hush) return; hush = run.t + rest; play(name, v, undefined, pan); };
   function event(e) {
     const f = e.id ? run.near.find((o) => o.id === e.id) || run.foes.find((o) => o.id === e.id) : null, pan = f ? Math.max(-0.95, Math.min(0.95, (f.x - run.x) / 7)) : 0;
@@ -204,7 +205,10 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
       if (!hit) miss(f); else flash = 1;
       if (!armed()) { dry = true; view.disarm(); setTimeout(() => play("snap"), 160); say(names.broke + ". Уклоняйтесь", 2.6); }
     }
-    else if (e.t === "heal") { onHeal?.(run.hp); play("bandage"); }
+    else if (e.t === "cure") { wound = 0; play("bandage"); }
+    // Nothing is used up before it is on.
+    else if (e.t === "torn") { play("rend", 0.8); say("Перевязку сорвали", 1.4); }
+    else if (e.t === "heal") { onHeal?.(run.hp); play("equip"); }
     else if (e.t === "rise") { onHurt?.(run.hp, true); play("level"); say("Ещё не конец: вы поднялись на ноги"); }
     else if (e.t === "held") { seized(); view.hurt(); play("attack", 1); }
     else if (e.t === "stab") { view.stab(); onStab?.(); play("hit"); play("die"); flash = 1; say("Нож сломался, зато вы живы"); }
@@ -292,11 +296,12 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
       acc = Math.min(acc + dt * (slow > 0 ? 0.42 : 1), 0.12);
       slow -= dt;
       let stepped = false;
-      if ((trigger !== null || keys.has("Space")) && !tour && !run.held && run.wait <= 0 && armed()) wantShot = target()?.id || wantShot;
+      // A finger that has stayed on the button does not tear the bandage out of his hands, only one that presses it anew.
+      if ((trigger !== null || keys.has("Space")) && !tour && !run.held && !run.cure && !wantHeal && run.wait <= 0 && armed()) wantShot = target()?.id || wantShot;
       while (acc >= RUN.step && run.state === "run") {
         stepped = true;
         acc -= RUN.step;
-        const at = run.m, events = stepRun(run, { dir: steer(), shoot: wantShot, armed: armed(), stab: wantStab, heal: wantHeal && balm?.left() ? balm.hp : 0, boost: wantBoost });
+        const at = run.m, events = stepRun(run, { dir: steer(), shoot: wantShot, armed: armed(), stab: wantStab, heal: wantHeal && balm?.left() ? balm.hp : 0, long: balm?.long || 0, boost: wantBoost });
         if (wantShot && events.some((e) => e.t === "shot" || e.t === "miss")) wantShot = null;
         wantStab = wantHeal = wantBoost = false;
         walked += run.m - at;
@@ -359,6 +364,14 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
     if (gun) { const left = Math.min(1, n / (few * 5 || 1)), bar = $(".fire b i").style, wide = Math.ceil(left * 100) + "%"; if (bar.width !== wide) bar.width = wide; fire.classList.toggle("empty", !n); fire.classList.toggle("some", left < 0.6 && left >= 0.3); fire.classList.toggle("few", left < 0.3); fire.classList.toggle("on", !!n && !run.held && run.wait <= 0 && !!target()); }
     const cure = $(".balm"), rest = balm?.left() || 0;
     cure.hidden = !rest || over || !!run.off || inside || tour;
+    // As long as he puts it on: the ring closes, the bar shows how far it will go, and his gun is down.
+    const done = run.cure ? Math.min(1, run.cure.t / run.cure.long) : 0;
+    box.classList.toggle("tending", !!run.cure);
+    if (run.cure) {
+      cure.querySelector(".ring").style.strokeDashoffset = String(289 * (1 - done));
+      life.style.setProperty("--to", 100 * Math.min(1, (run.hp + run.cure.hp) / run.max) + "%");
+      if (Math.floor(run.cure.t / 0.75) > wound) { wound = Math.floor(run.cure.t / 0.75); play("bandage", 0.7); }
+    }
     if (rest) { set($(".balm b"), "textContent", rest > 1 ? String(rest) : ""); cure.classList.toggle("on", run.max - run.hp >= Math.min(balm.hp, run.max / 2) && !run.held); }
     // Nobody gets hold of him on a motorcycle, the knife stays on his belt.
     $(".blade").hidden = !run.knife || !!run.held || (engine && run.by !== "foot");

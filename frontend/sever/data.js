@@ -69,9 +69,10 @@ export const ITEMS = {
   soup: { name: "Тыквенный суп", max: 5, note: "Густой, держит сытость до вечера.", food: 78, water: 40, hp: 15, sound: "eat", buff: "full", long: 900 },
   soda: { name: "Лимонад", max: 10, note: "Выдохся, но пить можно.", water: 32, sound: "drink" },
   water: { name: "Бутылка воды", max: 10, note: "Чистая вода. Дома пить можно из колодца.", water: 40, sound: "drink" },
-  bandage: { name: "Бинт", max: 10, note: "Восстанавливает 25 здоровья.", hp: 25, quick: true, sound: "bandage" },
-  med: { name: "Аптечка", max: 5, note: "Восстанавливает 60 здоровья.", hp: 60, quick: true, sound: "bandage" },
-  kit: { name: "Армейская аптечка", max: 3, note: "Восстанавливает 120 здоровья. Лежит в карантине, сейфах и у солдат.", hp: 120, quick: true, sound: "bandage" },
+  // tend: so many seconds it takes to put it on in the run through the fog, see roads.js. The more it heals, the longer.
+  bandage: { name: "Бинт", max: 10, note: "Восстанавливает 25 здоровья.", hp: 25, tend: 2, quick: true, sound: "bandage" },
+  med: { name: "Аптечка", max: 5, note: "Восстанавливает 60 здоровья.", hp: 60, tend: 3, quick: true, sound: "bandage" },
+  kit: { name: "Армейская аптечка", max: 3, note: "Восстанавливает 120 здоровья. Лежит в карантине, сейфах и у солдат.", hp: 120, tend: 4.5, quick: true, sound: "bandage" },
   kevlar: { name: "Кевларовая ткань", max: 10, note: "Для брони, которая держит удары горожан." },
   motor: { name: "Электромотор", max: 5, note: "Сердце дисковой пилы." },
   engine: { name: "Бензомотор", max: 1, note: "Из старой бензопилы. Пила ломается, а он остаётся." },
