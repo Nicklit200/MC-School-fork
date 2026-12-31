@@ -33,14 +33,15 @@ import { carhall } from "./carhall.js";
 import { bicycle } from "./mounts.js";
 import { machine } from "./fittings.js";
 import { isBig } from "./halls.js";
-import { load as sculpted, person } from "./people3d.js";
+import { arrived, load as sculpted, person } from "./people3d.js";
 export { rand, reseed };
 
 const manager = new T.LoadingManager(), loader = new T.TextureLoader(manager);
 // Resolves even when a texture fails: the game is playable without it.
-export const textures = new Promise((done) => (manager.onLoad = done));
-export function tex(url) {
-  const m = loader.load(url);
+const painted = new Promise((done) => (manager.onLoad = done));
+export const textures = Promise.all([painted, arrived]);
+export function tex(url, then) {
+  const m = loader.load(url, then, undefined, then);
   m.colorSpace = T.SRGBColorSpace;
   m.anisotropy = 4;
   return m;

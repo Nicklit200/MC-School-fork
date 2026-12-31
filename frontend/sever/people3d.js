@@ -64,8 +64,8 @@ class Frame extends T.Skeleton {
 // his clothes only gets another list of corners. pieces: { id, on: when it is worn, corners }.
 let kit = null;
 // The words that are true of somebody, and whether a piece is worn then: one of its lines has to be true, and all the words of it.
-export function words({ body, legs, feet, head, back }, look) {
-  const w = new Set(["always", "sex:" + (look.sex ? "lady" : "man"), look.sex ? "lady" : "man", "hair:" + (look.hair ?? 0), "beard:" + (look.sex ? 0 : look.beard ?? 0)]);
+export function words({ body, legs, feet, head, back, weapon }, look) {
+  const w = new Set(["always", "sex:" + (look.sex ? "lady" : "man"), look.sex ? "lady" : "man", "hair:" + (look.hair ?? 0), "beard:" + (look.sex ? 0 : look.beard ?? 0), "hold:" + (weapon ? "yes" : "no")]);
   for (const [slot, o] of Object.entries({ body, legs, feet, head, back })) w.add(slot + ":" + (o?.k || "none"));
   // Some of what he wears brings its own gloves, as soon as there is a pair of them for it.
   const gloves = "hands:gloves", pair = kit.pieces.some((p) => p.on.some((v) => v.includes(gloves) && v.every((q) => q === gloves || w.has(q))));
@@ -179,9 +179,9 @@ const VERTEX = [["#include <common>", `#include <common>
 ["#include <skinbase_vertex>", `#include <skinbase_vertex>
   {
     mat4 own = getBoneMatrix(${LOOK}.);
-    vDye = mark.x < .5 || mark.x > 2.5 ? vec3(1.) : mark.x < 1.5 ? own[0].rgb : own[1].rgb;
+    vDye = mark.x > 3.5 ? mix(own[0].rgb, own[1].rgb, .38) : mark.x < .5 || mark.x > 2.5 ? vec3(1.) : mark.x < 1.5 ? own[0].rgb : own[1].rgb;
     vTorn = vec2(mark.y, mark.y < .5 ? 0. : mark.y < 2.5 ? own[0].a : mark.y < 3.5 ? own[1].a : mark.y < 4.5 ? own[2].a : own[3].a);
-    if (mark.x > 2.5) vTorn.y = min(vTorn.y * 2., 2.);
+    if (mark.x > 2.5 && mark.x < 3.5) vTorn.y = min(vTorn.y * 2., 2.);
     vUnder = mark.y > 4.5 ? own[1].rgb * .5 : mark.y > 3.5 ? vec3(.012, .009, .007) : mark.y > 2.5 || (mark.y > 1.5 && position.y < 1.06 && own[3].r < .5) ? own[0].rgb * .8 : own[2].rgb;
     vRest = position;
   }`]];
@@ -210,9 +210,7 @@ const FRAGMENT = [["#include <common>", `#include <common>
     return torn.y > 1.5 ? (t.g - .5) * .064 - .0016 + grain * .0022 : (t.r - .5) * .064 + grain * .0052;
   }`],
 ["#include <map_fragment>", `#include <map_fragment>
-  // Red and green are the relief, blue is how much it shines: cloth not at all, metal most.
-  vec4 fine = texture2D(normalMap, vNormalMapUv);
-  diffuseColor.rgb *= vDye * 1.14;
+  diffuseColor.rgb *= vDye * 1.06;
   if (vTorn.y > .5) {
     gash = edgeOf(vTorn);
     float soft = fwidth(gash) * .7 + .0004, hard = step(1.5, vTorn.y);
@@ -223,14 +221,9 @@ const FRAGMENT = [["#include <common>", `#include <common>
     diffuseColor.rgb = mix(diffuseColor.rgb * mix(.42, 1., smoothstep(.0, .009, gash)), diffuseColor.rgb * 1.5 + .035, lip * .55);
     diffuseColor.rgb = mix(diffuseColor.rgb, below, gashed);
   }`],
-["#include <roughnessmap_fragment>", "float roughnessFactor = 1. - .75 * fine.b;"], ["#include <metalnessmap_fragment>", "float metalnessFactor = 0.;"],
 ["#include <normal_fragment_maps>", `
-  vec3 mapN = vec3(fine.xy * 2. - 1., 0.);
-  mapN.z = sqrt(max(.05, 1. - dot(mapN.xy, mapN.xy)));
-  normal = normalize(tbn * mapN);
   if (vTorn.y > .5) {
-    // The edges stand up a little, and between them lies something smooth.
-    normal = normalize(mix(normal, nonPerturbedNormal, gashed * .8));
+    // The edges stand up a little.
     float high = smoothstep(-.004, .002, gash) * .0016 + lip * .0012;
     vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), a = cross(sy, normal), b = cross(normal, sx);
     float det = dot(sx, a);
@@ -239,21 +232,13 @@ const FRAGMENT = [["#include <common>", `#include <common>
   }`],
 ["#include <lights_fragment_end>", `#include <lights_fragment_end>
   #if NUM_HEMI_LIGHTS > 0
-  {
-    // As on the pictures of the things: a thin line of the sky around whatever looks up, what shines mirrors a sky that is not there, and
-    // the shadows are warm and never quite dark. All of it is as bright as the sky just is, so nothing glows at night.
-    vec3 air = hemisphereLights[0].skyColor, up = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz), away = inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix);
-    float turned = 1. - saturate(dot(geometryNormal, geometryViewDir)), edge = turned * turned * turned, high = smoothstep(-.5, .7, dot(normalize(nonPerturbedNormal), up)), shine = fine.b * (1. - gashed);
-    reflectedLight.indirectDiffuse *= mix(vec3(1.42, 1.24, 1.08), vec3(1.16), high);
-    reflectedLight.indirectDiffuse += air * edge * (.15 + .85 * high) * (diffuseColor.rgb * .8 + .018) * .85;
-    vec3 mirror = mix(hemisphereLights[0].groundColor * .3, air, smoothstep(-.15, .35, away.y)) * (.5 + .9 * smoothstep(.5, .95, away.y));
-    reflectedLight.indirectSpecular += mirror * mix(vec3(.05), diffuseColor.rgb * .35 + .03, smoothstep(.7, .95, shine)) * shine * shine * (.3 + edge * .7);
-  }
+  // The side away from the lamp is warm and never quite dark.
+  reflectedLight.indirectDiffuse *= vec3(1.16, 1.06, .98);
   #endif`]];
 let cloth = null;
 function fabric() {
   if (cloth) return cloth;
-  cloth = new T.MeshStandardMaterial({ map: kit.sheet, normalMap: kit.relief });
+  cloth = new T.MeshStandardMaterial({ map: kit.sheet, roughness: 0.84 });
   cloth.onBeforeCompile = (sh) => {
     sh.uniforms.tears = { value: tears() };
     for (const [what, by] of VERTEX) sh.vertexShader = sh.vertexShader.replace(what, by);
@@ -326,12 +311,14 @@ export function stand(r, t, k = 1, { tool = "", taken = false, gaze = null } = {
   mixed(r.torso.rotation, "y", -0.06 * lazy, k);
   r.torso.rotation.z = -tilt * 1.75 * k;
   r.arms.forEach((arm, i) => {
-    if (taken) { arm.up.rotation.y = 0; arm.hand.rotation.set(0, 0, 0); return; }
-    const s = i ? 1 : -1, [x, y, z, low, wrist, side] = !tool || !i ? [i ? 0.07 : 0.02, -0.3, 0.085, -0.27, -0.06, 0] : LONG.includes(tool) ? [-0.12, -0.1, 0.16, -1.02, -0.18, 0] : [-0.2, 0.1, 0.12, -2.05, 0.12, 0.2];
+    if (taken) { arm.up.rotation.y = 0; arm.low.rotation.z = 0; arm.hand.rotation.set(0, 0, 0); return; }
+    const s = i ? 1 : -1, [x, y, z, low, wrist, side] = !tool || !i ? [i ? 0.06 : 0.01, -0.28, 0.17, -0.34, -0.05, 0] : LONG.includes(tool) ? [-0.12, -0.1, 0.16, -1.02, -0.18, 0] : [-0.2, 0.1, 0.12, -2.05, 0.12, 0.2];
     mixed(arm.up.rotation, "x", x, k);
     arm.up.rotation.y = s * y * k;
     mixed(arm.up.rotation, "z", s * (z + breath * 0.008) + tilt * 0.9, k);
     mixed(arm.low.rotation, "x", low - breath * 0.012, k);
+    // The elbow is a little outside of shoulder and hand.
+    arm.low.rotation.z = !tool || !i ? -s * 0.16 * k : 0;
     arm.hand.rotation.set(wrist * k, side * k, 0);
   });
   // He looks around, and at whoever stands before him.
@@ -342,24 +329,26 @@ export function stand(r, t, k = 1, { tool = "", taken = false, gaze = null } = {
 }
 
 // ---------- where it all comes from ----------
-// Written by tools/people. people.json tells about every piece when it is worn and where it lies in people.bin, people.webp are the
-// colours, people_n.webp the relief and the shine.
+// Written by tools/people/low.js. people.json tells about every piece when it is worn and where it lies in people.bin, people.webp are the
+// colours.
 const files = {};
-// Sends for everything at once. manager, tex: those of models.js, so the game waits for it together with its other pictures.
+let come;
+// Everything has arrived, or something of it never will: only then the game may put him anywhere, or the old one would stand there first.
+export const arrived = new Promise((done) => (come = done));
+// Sends for everything at once. manager, tex: those of models.js, so it is part of what the game loads before it starts.
 export function load(manager, tex) {
-  const get = (name, type, url) => new T.FileLoader(manager).setResponseType(type).load(url, (v) => { files[name] = v; }, undefined, () => {});
-  get("list", "json", new URL("./people.json", import.meta.url).href);
-  get("bin", "arraybuffer", new URL("./people.bin", import.meta.url).href);
-  files.sheet = tex(new URL("./people.webp", import.meta.url).href);
-  files.relief = tex(new URL("./people_n.webp", import.meta.url).href);
-  files.relief.colorSpace = T.NoColorSpace;
+  let open = 3;
+  const one = () => { if (!--open) come(); }, get = (name, type, file) => new T.FileLoader(manager).setResponseType(type).load(new URL(file, import.meta.url).href, (v) => { files[name] = v; one(); }, undefined, one);
+  get("list", "json", "./people.json");
+  get("bin", "arraybuffer", "./people.bin");
+  files.sheet = tex(new URL("./people.webp", import.meta.url).href, one);
 }
 // As soon as all of it has come. What is broken is not asked for a second time.
 function open() {
-  const { list, bin, sheet, relief } = files;
-  if (!list || !bin || !sheet?.image || !relief?.image) return false;
+  const { list, bin, sheet } = files;
+  if (!list || !bin || !sheet?.image) return false;
   delete files.list;
-  try { take(list, bin, sheet, relief); } catch { kit = null; }
+  try { take(list, bin, sheet); } catch { kit = null; }
   return !!kit;
 }
 export const there = () => !!kit || open();
@@ -370,7 +359,7 @@ export const drop = () => { kit = null; };
 const ours = (name) => BONES[/^(hips|torso|head)$/.test(name) ? name : name.replace("-", "") + (name.endsWith("-") ? 0 : 1)];
 const SLOT = { body: 1, legs: 3, feet: 4, head: 5 };
 // All pieces become one long list of corners, for him and for her. What has two sides is in the file once: the other one is its mirror.
-export function take({ unit, bones, pieces }, buffer, sheet, relief) {
+export function take({ unit, bones, pieces }, buffer, sheet) {
   const total = pieces.reduce((n, p) => n + p.n * (p.sides ? 2 : 1), 0), name = bones.map(ours), pos = [0, 1].map(() => new Float32Array(total * 3)), nor = [0, 1].map(() => new Int8Array(total * 4)), uv = new Uint16Array(total * 2), own = new Uint8Array(total * 4), share = new Uint8Array(total * 4), mark = new Uint8Array(total * 2), known = new Set(), list = [];
   let at = 0;
   for (const p of pieces) {
@@ -378,7 +367,7 @@ export function take({ unit, bones, pieces }, buffer, sheet, relief) {
     const { n } = p, part = (Kind, size) => { const v = new Kind(buffer, o, n * size); o += v.byteLength; return v; }, place = part(Int16Array, 3), place2 = p.lady ? part(Int16Array, 3) : place, uvs = part(Uint16Array, 2), tris = new Uint16Array(buffer, o, p.m);
     o += tris.byteLength;
     const normal = part(Int8Array, 3), normal2 = p.lady ? part(Int8Array, 3) : normal, joints = part(Uint8Array, 3), weights = part(Uint8Array, 3);
-    const on = [p.for].flat().map((v) => v.split(/[&+]/)), corners = [], dye = p.tint === "skin" ? 1 : p.tint === "hair" ? 2 : 0;
+    const on = [p.for].flat().map((v) => v.split(/[&+]/)), corners = [], dye = { skin: 1, hair: 2, stubble: 4 }[p.tint] || 0;
     for (const v of on.flat()) known.add(v);
     // Only what is a thing of its own can be torn, not what is seen without it as well.
     const bag = on.every((v) => v.some((q) => q.startsWith("back:"))), strap = bag && p.id.includes("strap");
@@ -402,5 +391,5 @@ export function take({ unit, bones, pieces }, buffer, sheet, relief) {
   for (const g of kept.values()) g.dispose();
   kept.clear(); cloth?.dispose(); cloth = null;
   const put = (l, size, norm = false) => new T.BufferAttribute(l, size, norm), same = { uv: put(uv, 2, true), skinIndex: put(own, 4), skinWeight: put(share, 4, true), mark: put(mark, 2) };
-  kit = { sheet, relief, pieces: list, known, Corners: total > 65535 ? Uint32Array : Uint16Array, bodies: pos.map((l, i) => ({ position: put(l, 3), normal: put(nor[i], 4, true), ...same })) };
+  kit = { sheet, pieces: list, known, Corners: total > 65535 ? Uint32Array : Uint16Array, bodies: pos.map((l, i) => ({ position: put(l, 3), normal: put(nor[i], 4, true), ...same })) };
 }
