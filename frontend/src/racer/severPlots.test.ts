@@ -139,12 +139,13 @@ describe('Sever beds in the game', () => {
     home([bed(4.5, 12.5, { crop: 'corn', grown: 0.985 }), { t: 'smallbox', x: 7.5, z: 15, rot: 0 }], { corn: 1 }, HER, [2, 9])
     const o = things('field')[0], p = g.life.list[0], did = new Set<string>()
     let taken = 0
-    run(75, () => { if (p.lit) did.add(p.at.hands); if (p.carry) did.add(p.carry); if (!taken && has('corn') > 6) taken = s.time })
+    // From the court to the back yard it is a way of its own.
+    run(100, () => { if (p.lit) did.add(p.at.hands); if (p.carry) did.add(p.carry); if (!taken && has('corn') > 6) taken = s.time })
     expect([...did]).toEqual(expect.arrayContaining(['pull', 'basket_corn']))
     // Sixteen, all of it, and a new crop is in the ground already.
     expect([has('corn'), o.built.crop, field.stepOf(o.built)]).toEqual([17, 'corn', 0])
     expect(taken).toBeGreaterThan(0)
-    expect(o.built.grown * RIPE).toBeLessThan(80)
+    expect(o.built.grown * RIPE).toBeLessThan(105)
   }, 60000)
 
   it('with her there is more to see: she hoes, weeds, fetches water with a yoke, sows and feeds the hens', () => {
