@@ -8,6 +8,7 @@ import { createBase } from "./basewin.js";
 import { createGrowth } from "./growth.js";
 import { createScaffold } from "./scaffold.js";
 import * as site from "./site.js";
+import * as pins from "./pins.js";
 import { PARTS, aimOf, erect, fence as palings, fix as mendOne, fixOf, homeOf, mendAll, next as nextOf, partOf, plant, riseOf, levelOf as rankOf } from "./estate.js";
 import { createAlly, seasoned } from "./ally.js";
 import { createMoment } from "./moment.js";
@@ -1564,7 +1565,7 @@ function openFind(f) {
   shelf = { f, mine: () => kept || Object.entries(tally(list)).some(([k, n]) => n > (before[k] || 0)) };
   if (auto) {
     const old = list.map((v) => v && { ...v }), all = pour(list, list.length, s.bag, inv());
-    for (const [k, n] of Object.entries(tally(old))) { const got = n - (tally(list)[k] || 0); if (got) { float(s, "+" + got + " " + ITEMS[k].name); note(s, "get:" + k, got); } }
+    for (const [k, n] of Object.entries(tally(old))) { const got = n - (tally(list)[k] || 0); if (got) { gain(k, got); note(s, "get:" + k, got); } }
     play("pick");
     if (!all) { fail("Ваш инвентарь полон"); setAuto(false); }
     return close();
@@ -1608,7 +1609,7 @@ function openStore(o) {
   if (auto && (o.loot || o.t === "corpse")) {
     // Auto mode empties pockets without opening a window.
     const before = list.map((v) => v && { ...v }), all = pour(list, list.length, s.bag, inv());
-    before.forEach((v, i) => { const n = v ? v.n - (list[i]?.n || 0) : 0; if (n) { float(s, "+" + n + " " + ITEMS[v.k].name); note(s, "get:" + v.k, n); } });
+    before.forEach((v, i) => { const n = v ? v.n - (list[i]?.n || 0) : 0; if (n) { gain(v.k, n); note(s, "get:" + v.k, n); } });
     play("pick");
     onwards(had);
     if (!all) { fail("Ваш инвентарь полон"); setAuto(false); }
@@ -1721,10 +1722,17 @@ function chop(o) {
   if (motor) return true;
   if (wearOut(s, tool)) { play("break"); fail(ITEMS[tool.k].name + (ITEMS[tool.k].she ? " сломалась" : " сломался")); changed(); }
 }
+// Something has come into his hands. If it is for what he has pinned the number stands beside it, and now and then he says so.
+let gladAt = -99;
+function gain(k, n, more = "") {
+  const of = pins.tally(s, k, n);
+  float(s, "+" + n + " " + ITEMS[k].name + more + of, of ? "pin" : "");
+  if (of && clock - gladAt > 50 && !mate) { gladAt = clock; speak(["О, это мне нужно!", "Вот это пригодится.", "Как раз то, что искал."][Math.floor(Math.random() * 3)]); }
+}
 function collect(o, { n: amount, home }) {
   const [k] = o.node.gives;
   if (!o.node.tool) { play("pick"); burst(o.x, 0.35, o.z, JUNK[o.t], 5, 0.6, 0.06); }
-  float(s, "+" + amount + " " + ITEMS[k].name + (home ? " на склад" : ""));
+  gain(k, amount, home ? " на склад" : "");
   gainXp(o.node.xp);
   // An apple tree stays where it is, only its apples are gone.
   if (o.t === "fruit") { s.taken[o.id] = s.time; o.empty = true; world.restyle(o); } else finish(o);
@@ -1876,6 +1884,7 @@ const base = createBase({
   fix() { const n = mendAll(s); if (n) { for (const o of world.objects.filter((v) => v.ruin && !s.ruins.includes(v.ruin))) { world.remove(o); o.g.removeFromParent(); dispose(o.g); } for (const b of palings(s)) if (!world.objects.some((o) => o.built === b)) world.post(b); world.wear(); changed(); } return n; },
   build: (id) => raisePart(id),
   help: () => lend(),
+  pin(id) { if (pins.toggle(s, id)) say(pins.said(pins.pinned(s).name)); play("click"); changed(); },
 });
 // He presses the button: it is paid, and before his eyes a building site begins, see site.js and scaffold.js.
 function raisePart(id) {
@@ -2194,7 +2203,10 @@ const openBuild = () => (s.zone ? fail("Строить можно только �
 $("dock").innerHTML = [["skills", "Навыки"], ["journal", "Журнал"], ["craft", "Крафт"], ["pack", "Рюкзак"]].map(([k, t]) => '<button data-k="' + k + '" aria-label="' + t + '">' + glyph(k) + "</button>").join("");
 $("dock").onclick = (e) => OPEN[e.target.closest("[data-k]")?.dataset.k]?.();
 // With two task lists a tap picks the one to follow, otherwise it opens the journal.
-$("quest").onclick = () => {
+// What is pinned he can open: then the names stand there, and where to look.
+let reads = false;
+$("quest").onclick = (e) => {
+  if (e.target.closest?.(".pin")) { reads = !reads; hudAt = 0; return void play("click"); }
   const lines = [...(current(s) ? ["main"] : []), ...errands(s).map((e) => e.line)];
   if (lines.length < 2 || s.follow) return OPEN.journal();
   s.track = lines[(Math.max(0, lines.indexOf(s.track)) + 1) % lines.length];
@@ -2760,7 +2772,7 @@ function want(k, build, times = 1) {
 }
 // A part of the house: first what has to stand before it or who has to live here, then what it takes, then the window.
 function wantPart(id) {
-  if (s.site) return raising();
+  if (s.site?.id === id) return raising();
   const l = nextOf(s, id), who = l.who && !lives(s, l.who) && l.who;
   if (l.at && !built(s, l.at)) return want(l.at, true);
   if (who) { const p = spotOf(s, who), q = p && sounded(s, p); return { ...(s.folk[who] ? { at: resident(who) } : q ? spot(...q.goal.split(":")) : {}), tip: "Для этого нужен " + FOLK[who].job }; }
@@ -2771,12 +2783,13 @@ function wantPart(id) {
   const short = missing(home, l.cost), part = short.find(([q, n]) => !(made[q]?.n >= n));
   if (part) return want(part[0], false, Math.ceil(part[1] / (RECIPES[part[0]]?.n || 1)));
   if (short.length) return coming(short[0][0], made[short[0][0]]);
-  return s.zone ? { zone: 0 } : { button: "build", k: id };
+  // He has all of it. But one thing after the other: what is being built now has to stand first.
+  return s.site ? raising() : s.zone ? { zone: 0 } : { button: "build", k: id };
 }
 // Somebody makes it already, or it lies over his own fire, and that burns only while he is at home.
 const coming = (k, { who, t, sec }) => ({ ...(who || !s.zone ? {} : { zone: 0 }), tip: (who ? FOLK[who].name + " делает: " : t === "stove" ? "На плите: " : "В печи: ") + ITEMS[k].name.toLowerCase() + ", ещё " + (who ? works.span(sec) : labor.secs(labor.rest(labor.mineOf(s, t)))) });
-// One part of the house is being built: there he can help, out there he only waits for it.
-const raising = () => ({ ...(s.zone ? {} : { at: scaffold.work }), tip: site.waits(s) });
+// One part of the house is being built: there he can help, once. After that, and out there, it only takes its time.
+const raising = () => ({ ...(s.zone ? { zone: 0 } : site.mayHelp(s) ? { at: scaffold.work } : {}), tip: site.waits(s) });
 // So many as the task still asks for are being made.
 const making = (task) => { if (s.site && aimOf(s, task.goal)?.id === s.site.id) return raising(); const [a, k] = (task.key || "").split(":"), q = a === "craft" ? works.due(s)[k] : null; return q && q.n >= task.n - progress(s, task) ? coming(k, q) : null; };
 // The station where something is made, or the big building that has taken its place.
@@ -2970,8 +2983,8 @@ let panes = [];
 // On a low screen the tasks must not lie over the stick: first the task goes that he is not after now, then the tip.
 function trim() {
   const q = $("quest"), { top, height } = $("stick").getBoundingClientRect();
-  q.classList.remove("brief", "briefer");
-  if (height) for (const c of ["brief", "briefer"]) if (q.getBoundingClientRect().bottom > top - 4) q.classList.add(c);
+  q.classList.remove("brief", "briefer", "briefest");
+  if (height) for (const c of ["brief", "briefer", "briefest"]) if (q.getBoundingClientRect().bottom > top - 4) q.classList.add(c);
   panes = ["me", "quest", "stick"].map((id) => $(id).getBoundingClientRect()).filter((b) => b.height);
 }
 window.addEventListener("resize", () => setTimeout(trim, 60));
@@ -3058,7 +3071,12 @@ function hud() {
   if (aim.tip && !s.wave) html += '<span class="hint tip">' + aim.tip + "</span>";
   if (aim.zone !== undefined && !s.wave) html += '<span class="hint">' + (aim.zone ? "К зелёной границе: " : "Домой через зелёную границу: ") + ZONES[aim.zone].name + "</span>";
   if (s.wave) html += '<span class="hint">Волна ' + s.wave + " из 3, врагов: " + (foes.filter(isWave).length + reserve.length) + "</span>";
-  if (set($("quest"), html)) trim();
+  // Under it what he has pinned. It is made: the pin comes off.
+  const made = pins.done(s);
+  if (made) { play("task"); float(s, "Готово: " + made, "good"); save(); }
+  reads &&= !!s.pin;
+  $("quest").classList.toggle("reads", reads);
+  if (set($("quest"), html + pins.html(s, { glyph, art: (k) => panel.art(k), open: reads }))) trim();
   radar();
 }
 const SYMBOL = Object.fromEntries(Object.entries(MARKS).map(([k, v]) => [k, { color: v[1], path: new Path2D(v[2]) }])), KIND = { tree: "tree", birch: "birch", oak: "oak", maple: "maple", rock: "rock", ore: "ore", copper: "copper", coal: "coal", lead: "lead", sulfur: "sulfur", titan: "titan", cell: "friend", cab: "friend", friend: "friend", print: "print", crate: "crate", gift: "crate", cache: "crate", chest: "crate", box: "crate", smallbox: "crate", wardrobe: "crate", bike: "crate" };

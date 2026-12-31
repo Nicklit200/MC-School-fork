@@ -90,3 +90,8 @@
 .basing .brought, .growing .brought, .basing .plate, .growing .plate, .basing #waypoint { display: none; }
 /* The narrowest telephones: everything on the card still fits without scrolling. */
 @media (max-width: 700px) { #base aside { font-size: 0.93em; gap: 5px; padding: 8px 10px 9px; } #base aside h2 { font-size: 1.4em; } #base .who .face { width: 26px; height: 26px; } #base nav span { letter-spacing: -0.045em; } }
+/* What he wants to keep in sight. */
+#base footer { display: flex; gap: 6px; }
+#base footer .pinner { flex: none; width: auto; display: grid; gap: 0.2em; padding: 0 0.7em; font-size: 0.78em; text-transform: none; background: #0c1513; }
+#base footer .pinner svg { width: 1.5em; height: 1.5em; }
+#base footer .pinner.on { border-color: #ffd76a; }

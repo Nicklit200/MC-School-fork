@@ -15,6 +15,7 @@ import { errand as below } from "./vault.js";
 import { errand as shopping } from "./mall.js";
 import { errand as works } from "./works.js";
 import { handy } from "./table.js";
+import { check } from "./pins.js";
 import { BUILDS, FOLK, ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STANDS, STURDY } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 15;
@@ -512,12 +513,12 @@ export function restore(raw, oldRaw) {
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
-      return settleIn(handy(recall(settleWild(saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell(reforge({ ...base, estate: undefined, story: 1, cleared: 0, rides: 0, parts: 0, plans: null, cycle: null, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }))), { put, slotCount, points })))))))))));
+      return check(settleIn(handy(recall(settleWild(saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell(reforge({ ...base, estate: undefined, story: 1, cleared: 0, rides: 0, parts: 0, plans: null, cycle: null, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }))), { put, slotCount, points }))))))))))));
     }
   } catch { /* A damaged save starts a new game. */ }
   try {
     const old = JSON.parse(oldRaw);
-    if (old?.inv) return settleIn({ ...migrate(old), estate: undefined });
+    if (old?.inv) return check(settleIn({ ...migrate(old), estate: undefined }));
   } catch { /* Same here. */ }
   return fresh();
 }

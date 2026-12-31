@@ -12,6 +12,7 @@ import { drawPart } from "./homestead.js";
 import { guest, lines, met } from "./people.js";
 import { IDS, PARTS, can, damage, hindered, levelOf, mendable, needs, next, open as many, topOf } from "./estate.js";
 import { site } from "./growth.js";
+import * as pins from "./pins.js";
 import * as works from "./site.js";
 
 const YAW = 0.62, TILT = 0.86, GLIDE = 0.55, TURN = 0.95, ease = (k) => k * k * (3 - 2 * k), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -88,7 +89,7 @@ export function createBase(g) {
       '<ul class="gives">' + cur.gives.map(([q, w]) => "<li>" + glyph(q) + "<span>" + w + "</span></li>").join("") + "</ul></div>" +
       (works.mayHelp(s) ? '<footer><button data-op="help" class="gold">Помочь строить<small>время вдвое меньше</small></button></footer>' : '<p class="done">' + glyph("check") + "Вы уже помогли</p>");
     return head + '<div class="body">' + (stop ? '<p class="stop">' + stop + "</p>" : named(n?.cost) || who || '<p class="say">' + (harm || cur.say) + "</p>") + '<ul class="gives">' + cur.gives.map(([q, w]) => "<li>" + glyph(q) + "<span>" + w + "</span></li>").join("") + "</ul>" + (n ? chips(n.cost) : "") + "</div>" +
-      (call ? '<footer><button data-op="seek:' + call.line + '" class="gold">Показать дорогу</button></footer>' : n ? '<footer><button data-op="build" class="gold"' + (can(s, id) ? "" : " disabled") + ">" + (l ? "Улучшить" : "Построить") + "<small>" + works.promise(s, id) + "</small></button></footer>" : '<p class="done">' + glyph("check") + "Лучше уже не сделать</p>");
+      (call ? '<footer><button data-op="seek:' + call.line + '" class="gold">Показать дорогу</button></footer>' : n ? "<footer>" + pins.button(s, "part:" + id, { glyph }) + '<button data-op="build" class="gold"' + (can(s, id) ? "" : " disabled") + ">" + (l ? "Улучшить" : "Построить") + "<small>" + works.promise(s, id) + "</small></button></footer>" : '<p class="done">' + glyph("check") + "Лучше уже не сделать</p>");
   }
   function draw() {
     const ready = many(s);
@@ -112,6 +113,8 @@ export function createBase(g) {
   function tick() {
     const q = s.site?.id === id && root.querySelector(".going .left");
     if (!q) return;
+    // The game stands still while he looks, the clock on the wall does not.
+    works.work(s);
     const text = works.due(s) ? "готово" : "ещё " + works.span(works.left(s));
     if (q.textContent !== text) q.textContent = text;
     root.querySelector(".going .line i").style.width = (works.part(s) * 100).toFixed(1) + "%";
@@ -169,6 +172,7 @@ export function createBase(g) {
     if (op === "seek") { g.follow(b.dataset.op.slice(5)); return close(); }
     // What such a thing is called, and where it is found.
     if (op === "thing") { pick = pick === a ? "" : a; g.play("click"); return draw(); }
+    if (op === "pin") { g.pin(b.dataset.op.slice(4)); return draw(); }
     if (op === "fix") { const n = g.fix(); if (n) { g.play("build"); draw(); } return; }
     if (op === "help") { close(); return g.help(); }
     if (op === "build" && can(s, id)) { const i = id; if (g.build(i)) leave(); else draw(); }
