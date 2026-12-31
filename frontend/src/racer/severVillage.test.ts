@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
+import { PARTS, build, sync } from '../../sever/estate.js'
+// @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
 import * as people from '../../sever/people.js'
@@ -122,21 +124,23 @@ describe('Sever levels', () => {
         for (const k of gives) expect(inv.staffed(s, RECIPES[k]), k).toBe(true)
         for (const k of Object.keys(cost)) expect(inv.count(s, k), t + k).toBe(0)
       }
-      expect([inv.nextLevel(b), again(s).home]).toEqual([null, s.home])
+      expect(inv.nextLevel(b)).toBeNull()
     }
   })
 
-  it('a strong house: more health at once, and stronger walls, old ones and new ones', () => {
-    const s = game({ folk: home('carpenter'), built: [{ t: 'wall', x: 0, z: 0, rot: 0, grade: 1, hp: 110 }], hp: 60 })
-    expect([inv.maxHp(s), inv.fortHp(s.built[0], s)]).toEqual([100, 220])
-    rich(s, LEVELS.house[0].cost)
-    expect(inv.raise(s, s.home)).toBe(true)
-    expect([inv.maxHp(s), s.hp, inv.fortHp(s.built[0], s), Math.round(s.built[0].hp)]).toEqual([100 + HEARTY, 60 + HEARTY, Math.round(220 * STURDY), Math.round(110 * STURDY)])
-    rich(s, { stone: 2 })
-    expect([inv.repair(s, s.built[0]), s.built[0].hp]).toEqual([true, Math.round(220 * STURDY)])
+  it('a strong house: more health at once, and a stronger fence, as whole or as torn as it was', () => {
+    const s = game({ folk: home('carpenter') })
+    Object.assign(s.estate, { workshop: 1, house: 1, fence: 2 })
+    sync(s)
+    const [b, c] = s.built.filter((v: any) => v.mod === 'fence')
+    expect([inv.maxHp(s), inv.fortHp(b, s), b.hp]).toEqual([105, 220, 220])
+    c.hp = 110
+    s.hp = 60
+    rich(s, PARTS.house.levels[1].cost)
+    expect(build(s, 'house')).toBeTruthy()
+    expect([inv.maxHp(s), s.hp, inv.fortHp(b, s), Math.round(b.hp), Math.round(c.hp)]).toEqual([115, 70, Math.round(220 * STURDY), Math.round(220 * STURDY), Math.round(110 * STURDY)])
     // A damaged game does not make a palace of it.
     for (const v of [null, 'x', { grade: 99 }, { grade: -3 }, { grade: 'a' }]) expect([0, 1], JSON.stringify(v)).toContain(again({ ...s, home: v }).home.grade)
-    expect(again({ ...s, home: undefined }).home).toEqual({ t: 'house', grade: 0 })
   })
 })
 

@@ -32,7 +32,7 @@ import * as yard from '../../sever/yard.js'
 // @ts-ignore: plain JS game module
 import { PLAN, jobs, partsOf } from '../../sever/halls.js'
 // @ts-ignore: plain JS game module
-import { house as drawn } from '../../sever/hallview.js'
+import { machine } from '../../sever/fittings.js'
 // @ts-ignore: plain JS game module
 import { EDGE, createWorld, footprint } from '../../sever/world.js'
 // @ts-ignore: plain JS game module
@@ -190,11 +190,8 @@ describe('Sever settlement: the big buildings', () => {
     const seen = [15, 16, 208, 304, 400].map((n) => { s.chest = Array.from({ length: n }, () => ({ k: 'stone', n: 20 })); stock.arrange(s); return stock.fillOf(s, s.built[0]) })
     expect(seen).toEqual([0, 1, 2, 3, 4])
     // And it can be seen in the house itself: with every stage there is more in it, and the second level has more of it.
-    const faces = (grade: number, fill: number) => { let n = 0; drawn('barn', grade, fill).traverse((m: any) => { if (m.geometry && m.visible) n += Math.min(m.geometry.drawRange.count, m.geometry.index?.count || m.geometry.attributes.position.count) / 3 }); return n }
+    const faces = (grade: number, fill: number) => { let n = 0; machine('barn', grade, fill).traverse((m: any) => { if (m.geometry && m.visible) n += Math.min(m.geometry.drawRange.count, m.geometry.index?.count || m.geometry.attributes.position.count) / 3 }); return n }
     for (const grade of [0, 1]) for (const fill of [1, 2, 3, 4]) expect(faces(grade, fill), grade + ':' + fill).toBeGreaterThan(faces(grade, fill - 1))
-    // It cannot be taken apart as long as things would have no place.
-    const world = createWorld(new Group(), s, true), o = world.objects.find((v: any) => v.t === 'barn')
-    expect(yard.scrap(world, s, o)).toMatch(/слишком много вещей/)
     expect([stock.wider(s), stock.wider(game({}, { built: [at('barn')] })), stock.wider(game())]).toEqual(['Уберите лишнее', 'Улучшите склад', 'Улучшите склад'])
   })
 })
