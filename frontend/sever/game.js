@@ -2327,7 +2327,7 @@ const girth = () => (world.place ? 0.25 : 0.27);
 // Snagged on a corner: step back to the middle of the free cell and look for the way again.
 function unjam() {
   const { o, to, tries = 0 } = way, c = world.centre(s);
-  if (tries > 3) { if (o && !o.spec) o.skip = clock + 25; way = null; return; }
+  if (tries > 3) { if (o && !o.spec) passBy(o); way = null; return; }
   walkTo(to, o);
   way.tries = tries + 1;
   if (!world.blocked(c.x, c.z, girth(), "hero", s.l || 0)) way.list.unshift(c);
@@ -2336,15 +2336,23 @@ function walkTo(p, o = null) {
   p = p.sill || p;
   const list = world.path(s, p);
   // In automatic mode he does not walk over mines, not even for somebody who stands behind them.
-  if (circuit.crosses(s, list || [])) { if (o) o.skip = clock + 20; return void (way = null); }
+  if (circuit.crosses(s, list || [])) { passBy(o, 20); return void (way = null); }
   way = { list, o, to: { x: p.x, z: p.z, l: p.l || 0 }, age: 0 };
 }
 
+// All that lies about on the whole map: in the big places also what is in the rooms he can walk into.
+function everywhere() {
+  const p = world.place;
+  return s.zone && p ? [...things(), ...knocks.hands, ...p.finds.filter((f) => !f.R || f.R.open)] : around(14);
+}
+// He could not get there. The second time he gives it up for good, or he would walk to and fro between two such things for ever.
+const passBy = (o, sec = 25) => { if (o) { o.skip = clock + sec; o.vain = (o.vain || 0) + 1; } };
 function advanceAuto() {
   // Danger first, then loot, then whatever the bag and tools allow.
   const f = closestFoe(4.2);
   if (f && !f.spec.timid && (f.alert || dist(f) < 2.4)) {
-    if (s.hp < maxHp(s) * 0.4) heal();
+    // Nothing left to heal him with, and they strike hard: from here on he needs his own hands, and room to roll away.
+    if (s.hp < maxHp(s) * 0.4) { if (cure()) heal(); else if (s.hp < maxHp(s) * 0.3) { setAuto(false); return fail("Мало здоровья: бейте и уходите сами"); } }
     // With the saw he fights only himself. In automatic mode he takes what he had before.
     if (!power.yields()) { setAuto(false); return fail("Рядом зомби: держите кнопку удара"); }
     if (dist(f) <= weapon().reach + 0.3) { way = null; return attack(); }
@@ -2360,16 +2368,17 @@ function advanceAuto() {
   if (s.hp < maxHp(s) * 0.35) { setAuto(false); return fail("Мало здоровья"); }
   const wanted = current(s)?.tasks.filter((t) => progress(s, t) < t.n).map((t) => t.goal.split(":")[0]) || [];
   const free = (list, k) => list.some((o) => !o || (o.k === k && o.n < ITEMS[k].max)), fits = (k) => free(s.bag.slice(0, inv()), k) || (knows(s) && free(s.chest, k));
-  let best = null, bd = 17;
-  for (const o of around(14)) {
-    if (o.skip > clock || o.empty || circuit.mined(o) || (o.l || 0) !== (s.l || 0) || !(o.node || o.loot || o.t === "corpse" || o.t === "wreck" || (o.t === "find" && !o.lock)) || (o.node?.tool && !findTool(s, o.node.tool)) || (o.node?.gives && !fits(o.node.gives[0]))) continue;
+  // The nearest first, but on the whole map: he goes on as long as there is a tool for something and room for it.
+  let best = null, bd = 1e9;
+  for (const o of everywhere()) {
+    if (o.skip > clock || o.vain > 1 || o.empty || circuit.mined(o) || (o.l || 0) !== (s.l || 0) || !(o.node || o.loot || o.t === "corpse" || o.t === "wreck" || (o.t === "find" && !o.lock)) || (o.node?.tool && !findTool(s, o.node.tool)) || (o.node?.gives && !fits(o.node.gives[0]))) continue;
     if (Math.max(Math.abs(o.x), Math.abs(o.z)) > world.edge - 0.6) continue;
     const d = dist(o) - (wanted.includes(o.t) ? 6 : 0) + (foes.some((e) => !e.spec.timid && !e.sleep && dist(e, o) < 5) ? 9 : 0) + (o.node?.tool ? 2 : 0);
     if (d < bd) { bd = d; best = o; }
   }
   // Upstairs at home there is nothing for him to do: first down into the yard.
   if (!best && !s.zone && s.l) return walkTo({ x: ARRIVE[0], z: ARRIVE[1], l: 0 });
-  if (!best) { setAuto(false); return say(fits("log") ? "Рядом больше нечего собирать" : nowhere()); }
+  if (!best) { setAuto(false); return say(free(s.bag.slice(0, inv()), "") || (knows(s) && free(s.chest, "")) ? "На карте больше нечего собирать" : nowhere()); }
   walkTo(best, best);
 }
 // Where joystick and keys pull, as he sees it on the screen.
@@ -2499,7 +2508,7 @@ function moveHero(dt) {
       const close = world.place ? 0.06 : 0.14;
       while (way.list.length && Math.hypot(way.list[0].x - s.x, way.list[0].z - s.z) < close) way.list.shift();
       const n = way.list[0] || (way.to.l === (s.l || 0) && Math.hypot(way.to.x - s.x, way.to.z - s.z) > 0.2 && !world.blocked(way.to.x, way.to.z, 0.2, "hero", s.l || 0) ? way.to : null);
-      if (!n || way.age > (world.place ? 40 : 14)) { if (o) o.skip = clock + 25; way = null; }
+      if (!n || way.age > 60) { passBy(o); way = null; }
       else {
         const d = Math.hypot(n.x - s.x, n.z - s.z);
         pace = Math.min(1, d / (4.5 * dt));
