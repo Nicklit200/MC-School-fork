@@ -272,7 +272,7 @@ export const airfield = {
       ["passenger", -24, 2.6], ["passenger", -22.4, 4.4], ["passenger", -23.4, 6], ["passenger", 4, 3], ["passenger", 5.6, 4.6], ["passenger", 7, 2.8], ["passenger", 6.2, 6.2], ["passenger", 22.6, 3.6], ["passenger", 24, 5.6], ["passenger", 25.2, 3], ["passenger", 26.4, 6.6], ["heavy", 14, 5.2], ["loader", -6.6, 5.6],
       ["passenger", -17, 21.8], ["passenger", -10.4, 28.6], ["walker", -8.6, 23.6], ["passenger", 1.4, 21], ["spitter", 9.6, 25.6], ["passenger", 3.4, 14.8], ["leaper", 22.6, 18.2], ["passenger", 25, 25], ["loader", 30.6, 16.4], ["burner", 13.4, 15.2], ["burner", 23.4, -8.4]]) W.foe(k, x, z);
     // The guard of the petrol, and its dogs.
-    for (const [k, x, z] of [["soldier", -27.4, -21.4], ["soldier", -30.6, -24.2], ["soldier", -25.4, -24.6], ["soldier", -29.6, -32.2], ["soldier", -22.8, -31]]) W.foe(k, x, z); for (const [x, z] of [[-26.4, -18.2], [-28.4, -17.8], [-27.2, -17]]) W.foe("hound", x, z);
+    for (const [k, x, z] of [["soldier", -27.4, -21.4], ["soldier", -30.6, -24.2], ["soldier", -25.4, -24.6], ["soldier", -29.6, -32.2], ["soldier", -22.8, -31]]) W.foe(k, x, z); for (const [x, z] of [[-27.7, -23.7], [-26.7, -24], [-26.3, -22.9]]) W.foe("hound", x, z);
     void sin;
   },
 };
