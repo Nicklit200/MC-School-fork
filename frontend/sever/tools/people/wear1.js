@@ -5,7 +5,7 @@ import { mix, smooth } from "../tracer.js";
 import { blot, eight, half, hue, over, point, stroke } from "./cage.js";
 import { BODIES, bonesArm, bonesFoot, bonesPants, bonesTrunk, her, slim, tube } from "./man.js";
 
-const { PI, abs, cos, hypot, max, min, sin } = Math;
+const { PI, abs, cos, hypot, sin } = Math;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = hypot(...a) || 1; return a.map((v) => v / l); };
 // For her the same cages with her measures. Her shoulders are narrow but her arms hang as far out as his: a jacket has to reach them, and
@@ -51,18 +51,19 @@ const strip = (R, bones, w, high, ys) => ys.map((y) => [-w, w].map((x) => { cons
 const cuff = ([y, x, z, ri, ro, rf, rb, a = 0, b = 0, c = 0]) => eight([0, 0, 0, ri, ro, rf, rb]).map(([X, , Z]) => [x + X * cos(a), y + X * sin(a) + (X / 0.05) * b + (Z / 0.05) * c, z + Z]);
 
 // ---------- the field jacket ----------
-const OLIVE = hue(0x5c6145), MOSS = hue(0x454a34), PALE = hue(0x6a6f50), FLEECE = hue(0x9b8560), INK = hue(0x25261f), VEST = hue(0x9c937c);
+const OLIVE = hue(0x5c6145), MOSS = hue(0x454a34), PALE = hue(0x6a6f50), FLEECE = hue(0x9b8560), INK = hue(0x25261f), GLOOM = hue(0x17181a), VEST = hue(0x9c937c);
 // A skirt goes with his thighs, as the trousers below it do, and in the middle with both of them, or it would hang between his knees.
 const bonesCoat = ([x, y, z]) => {
   if (y > 0.985) return bonesTrunk([x, y, z]);
   const t = smooth(0.965, 0.83, y), k = smooth(0, 0.05, abs(x)), both = (z > 0 ? 0.5 : 0.36) * t * (1 - k);
   return abs(x) < 1e-6 ? [["hips", 1 - both], ["thigh", both / 2], ["thigh-", both / 2]] : [["hips", 1 - t * k - both], ["thigh", t * k + both]];
 };
+// The first row is the lining: from the front one sees it behind his legs when he crouches.
 const COAT = [
+  [0.95, [[0, 0.118], [0.042, 0.122], [0.112, 0.109], [0.16, 0.061], [0.177, -0.001], [0.16, -0.064], [0.108, -0.116], [0.043, -0.123], [0, -0.123]]],
   [0.838, [[0, 0.117], [0.042, 0.121], [0.114, 0.11], [0.165, 0.064], [0.188, 0], [0.167, -0.072], [0.112, -0.126], [0.045, -0.133], [0, -0.133]]],
   [0.83, [[0, 0.13], [0.046, 0.135], [0.126, 0.123], [0.182, 0.072], [0.207, 0], [0.183, -0.08], [0.122, -0.14], [0.048, -0.148], [0, -0.148]]],
   [0.912, [[0, 0.13], [0.046, 0.136], [0.124, 0.123], [0.178, 0.072], [0.199, -0.001], [0.179, -0.078], [0.119, -0.138], [0.046, -0.146], [0, -0.146]]],
-  [0.97, [[0, 0.129], [0.044, 0.134], [0.118, 0.119], [0.166, 0.067], [0.183, -0.001], [0.166, -0.07], [0.11, -0.123], [0.043, -0.13], [0, -0.13]]],
   [1.022, [[0, 0.115], [0.04, 0.119], [0.106, 0.102], [0.148, 0.057], [0.161, 0], [0.147, -0.055], [0.099, -0.099], [0.038, -0.105], [0, -0.105]]],
   [1.055, [[0, 0.112], [0.04, 0.117], [0.106, 0.101], [0.148, 0.056], [0.161, 0.001], [0.148, -0.054], [0.099, -0.097], [0.038, -0.102], [0, -0.102]]],
   [1.071, [[0, 0.127, 1.081], [0.043, 0.137, 1.073], [0.12, 0.123, 1.057], [0.168, 0.07, 1.067], [0.184, 0.002, 1.075], [0.169, -0.066, 1.065], [0.114, -0.114, 1.067], [0.045, -0.119, 1.08], [0, -0.119, 1.085]]],
@@ -78,7 +79,6 @@ const SLEEVE = [
 ].map(cuff);
 // Fleece is no smooth ring: every second corner stands out a little.
 const RUFF = [
-  half(1.5, [[0, 0.06, 1.476], [0.03, 0.06, 1.49], [0.056, 0.046], [0.07, 0.02], [0.074, -0.012], [0.068, -0.042], [0.05, -0.066], [0, -0.078]]),
   half(1.48, [[0, 0.092, 1.458], [0.036, 0.105, 1.458], [0.083, 0.086, 1.466], [0.114, 0.045, 1.478], [0.127, -0.008, 1.482], [0.112, -0.056, 1.482], [0.079, -0.098, 1.48], [0, -0.113, 1.478]]),
   half(1.51, [[0, 0.092, 1.476], [0.041, 0.115, 1.486], [0.09, 0.093, 1.504], [0.123, 0.05, 1.514], [0.13, -0.01, 1.524], [0.12, -0.063, 1.522], [0.079, -0.102, 1.528], [0, -0.121, 1.526]]),
   half(1.54, [[0, 0.083, 1.484], [0.039, 0.101, 1.508], [0.08, 0.082, 1.534], [0.107, 0.043, 1.548], [0.111, -0.01, 1.56], [0.103, -0.056, 1.56], [0.068, -0.089, 1.57], [0, -0.106, 1.566]]),
@@ -91,10 +91,10 @@ const CHEST = [[0.047, 1.236], [0.12, 1.236], [0.122, 1.34], [0.048, 1.34]], CHE
 const STRAP = [0.1, 0.136, 0.17, 0.171].map((x, k) => [[0.021, -0.004], [0.019, 0.0085], [-0.003, 0.0085], [-0.024, 0.0085], [-0.026, -0.004]].map(([z, d]) => { const h = onto(COAT, TOP(x, z), bonesCoat); return led(add(h.p, h.n, k < 3 ? d : -0.004), h.w); }));
 const on = { for: "body:jacket", bones: bonesCoat };
 const jacket = [
-  { ...on, id: "jacket-body", size: [200, 190], soft: 0.34, rows: lady(COAT), with: ["jacket-ruff", "jacket-hip*", "jacket-chest*"], paint: ({ p, j }) => (p[1] > 1.482 && p[2] > 0.04 && abs(p[0]) < 0.06 ? VEST : sky(j === 4 ? MOSS : OLIVE, p[1])) },
+  { ...on, id: "jacket-body", size: [200, 190], soft: 0.34, rows: lady(COAT), with: ["jacket-ruff", "jacket-hip*", "jacket-chest*"], paint: ({ p, j }) => (j < 1 ? GLOOM : p[1] > 1.482 && p[2] > 0.04 && abs(p[0]) < 0.06 ? VEST : sky(j === 4 ? MOSS : OLIVE, p[1])) },
   { ...on, id: "jacket-sleeve", sides: true, size: [96, 190], soft: 0.3, rows: arm(SLEEVE), bones: bonesArm, paint: ({ p, j }) => sky(j < 3 ? MOSS : OLIVE, p[1]) },
   { ...on, id: "jacket-ruff", size: [150, 60], soft: 0.26, rows: lady(RUFF), paint: ({ p }) => sky(FLEECE, p[1], 1.46, 1.54), reach: 0.06 },
-  { ...on, id: "jacket-zip", ring: false, away: [0, 1.2, 0], size: [8, 60], soft: 0.1, rows: lady(strip(COAT, bonesCoat, 0.0055, 0.0025, [0.832, 0.912, 0.97, 1.022, 1.055, 1.081, 1.356, 1.446, 1.47])), bones: follows, paint: () => INK, deep: 0.2 },
+  { ...on, id: "jacket-zip", ring: false, away: [0, 1.2, 0], size: [8, 60], soft: 0.1, rows: lady(strip(COAT, bonesCoat, 0.0055, 0.0025, [0.832, 0.912, 1.022, 1.055, 1.081, 1.356, 1.446, 1.47])), bones: follows, paint: () => INK, deep: 0.2 },
   { ...on, id: "jacket-hip", sides: true, size: [40, 40], soft: 0, rows: lady(box(COAT, bonesCoat, FRONT, HIP, 0.009)), bones: follows, paint: ({ p }) => sky(PALE, p[1]), with: ["jacket-hipflap", "jacket-body"] },
   { ...on, id: "jacket-hipflap", sides: true, size: [40, 20], soft: 0, rows: lady(box(COAT, bonesCoat, FRONT, HIPFLAP, 0.015, 0.05)), bones: follows, paint: ({ p }) => sky(MOSS, p[1]), deep: 0.3 },
   { ...on, id: "jacket-strap", sides: true, ring: false, away: [0.14, 1.4, 0], size: [16, 20], soft: 0, rows: lady(STRAP), bones: follows, paint: () => PALE, deep: 0.3 },
@@ -142,8 +142,8 @@ const flight = [
   { ...flown, id: "flight-collar", ring: false, away: [0, 1.46, 0.02], size: [170, 70], soft: 0.24, rows: lady(COLLAR), paint: ({ p }) => sky(LAMB, p[1], 1.32, 1.52), reach: 0.06, deep: 0.6 },
   { ...flown, id: "flight-zip", ring: false, away: [0, 1.2, 0], size: [8, 50], soft: 0.1, rows: lady(strip(FLIGHT, bonesTrunk, 0.0065, 0.003, [0.984, 1.03, 1.034, 1.075, 1.356, 1.374])), bones: follows, paint: () => ZIP, deep: 0.1 },
   { ...flown, id: "flight-welt", sides: true, size: [16, 30], soft: 0, rows: lady(box(FLIGHT, bonesTrunk, FRONT, WELT, 0.007)), bones: follows, paint: () => TAN, deep: 0.3 },
-  { ...flown, id: "flight-badge", size: [16, 16], soft: 0, rows: arm(box(WING, bonesArm, CORNER, SHIELD, 0.004)), bones: follows, paint: () => NAVY, deep: 0.2 },
-  { ...flown, id: "flight-wing", size: [16, 16], soft: 0, rows: arm(box(WING, bonesArm, CORNER, FEATHER, 0.007, 0)), bones: follows, paint: () => GOLD, deep: 0.1 },
+  { ...flown, id: "flight-patch", size: [16, 16], soft: 0, rows: arm(box(WING, bonesArm, CORNER, SHIELD, 0.004)), bones: follows, paint: () => NAVY, deep: 0.2 },
+  { ...flown, id: "flight-stripe", size: [16, 16], soft: 0, rows: arm(box(WING, bonesArm, CORNER, FEATHER, 0.007, 0)), bones: follows, paint: () => GOLD, deep: 0.1 },
 ];
 
 // ---------- trousers ----------
@@ -167,19 +167,21 @@ const SEAT = [FORK[1].slice(3).concat([FORK[1][0]]), ...[
   [1.002, [[-0.003, 0.104], [0.046, 0.107], [0.099, 0.093], [0.141, 0.053], [0.156, 0], [0.144, -0.053], [0.096, -0.095], [0.038, -0.102], [-0.003, -0.095]]],
   [1.003, [[0, 0.096], [0.045, 0.098], [0.092, 0.086], [0.131, 0.049], [0.145, 0], [0.133, -0.048], [0.088, -0.085], [0.035, -0.092], [0, -0.085]]],
 ].map(([y, r]) => r.map(([x, z]) => [x, y, z]))];
+// A belt between two heights, d metres above the cloth.
 const girdle = (y0, y1, d) => [[y0, -0.004], [y0 - 0.001, d], [y1, d - 0.001], [y1 + 0.001, -0.004]].map(([y, e]) => half(y, [[0, 0.108], [0.052, 0.108], [0.1015, 0.0935], [0.1455, 0.053], [0.162, -0.002], [0.149, -0.057], [0.1, -0.102], [0, -0.11]].map(([x, z]) => { const l = hypot(x, z), k = 1 - (y - 0.955) * 1.3 * smooth(0.05, 0.14, abs(x)); return [x * k * (1 + e / l), z * (1 + e / l)]; })));
 // A buckle: a frame, and the belt in it. w, h: half of its size.
 const buckle = (y, w, h, z = 0.112) => [[z, 1], [z + 0.0065, 1], [z + 0.0065, 0.6], [z + 0.004, 0.55]].map(([d, k]) => [[-w * k, y - h * k, d], [w * k, y - h * k, d], [w * k, y + h * k, d], [-w * k, y + h * k, d]]).concat([point(4, [0, y, z + 0.004])]);
-const DENIM = hue(0x44566c), INDIGO = hue(0x253142), GLOOM = hue(0x15181a), WORN = hue(0x667a90), TURNUP = hue(0x7489a0), BELT = hue(0x3e2c1f), BRASS = hue(0xb39a5e);
+const DENIM = hue(0x44566c), INDIGO = hue(0x253142), WORN = hue(0x667a90), TURNUP = hue(0x7489a0), BELT = hue(0x3e2c1f), BRASS = hue(0xb39a5e);
 // Whoever runs shows the inside of his hem: it is closed there, and dark.
 const inside = (n) => point(n, [0.095, 0.108, -0.002]);
 const JEANS = [inside(11), ...[
-    [0.094, 0.095, -0.002, 0.056, 0.059, 0.061, 0.066, 0, 0.004], [0.09, 0.095, -0.002, 0.063, 0.066, 0.069, 0.074, 0, 0.004], [0.132, 0.095, -0.003, 0.062, 0.065, 0.068, 0.073, 0, 0.004], [0.134, 0.095, -0.003, 0.054, 0.057, 0.06, 0.065, 0, 0.004],
-    [0.162, 0.095, -0.004, 0.061, 0.064, 0.071, 0.07, 0.007, -0.009], [0.197, 0.095, -0.004, 0.054, 0.057, 0.054, 0.071, -0.008, 0.004], [0.236, 0.095, -0.004, 0.061, 0.065, 0.065, 0.078, 0.008, -0.004],
-    [0.415, 0.095, -0.001, 0.059, 0.062, 0.064, 0.075], [0.465, 0.095, 0.001, 0.059, 0.062, 0.074, 0.064], [0.525, 0.0955, 0.001, 0.061, 0.065, 0.075, 0.066], [0.71, 0.099, -0.002, 0.079, 0.088, 0.094, 0.091],
-  ].map(leg), ...FORK];
+  [0.094, 0.095, -0.002, 0.056, 0.059, 0.061, 0.066, 0, 0.004], [0.09, 0.095, -0.002, 0.063, 0.066, 0.069, 0.074, 0, 0.004], [0.132, 0.095, -0.003, 0.062, 0.065, 0.068, 0.073, 0, 0.004], [0.134, 0.095, -0.003, 0.054, 0.057, 0.06, 0.065, 0, 0.004],
+  [0.162, 0.095, -0.004, 0.061, 0.064, 0.071, 0.07, 0.007, -0.009], [0.197, 0.095, -0.004, 0.054, 0.057, 0.054, 0.071, -0.008, 0.004], [0.236, 0.095, -0.004, 0.061, 0.065, 0.065, 0.078, 0.008, -0.004],
+  [0.415, 0.095, -0.001, 0.059, 0.062, 0.064, 0.075], [0.465, 0.095, 0.001, 0.059, 0.062, 0.074, 0.064], [0.525, 0.0955, 0.001, 0.061, 0.065, 0.075, 0.066], [0.71, 0.099, -0.002, 0.079, 0.088, 0.094, 0.091],
+].map(leg), ...FORK];
 // Folded across, where the seat is.
 const BACKPOCKET = [[0.043, 0.866], [0.038, 0.912], [0.036, 0.946], [0.107, 0.946], [0.105, 0.912], [0.1, 0.866]];
+// The mouth of a front pocket: one line.
 const mouth = ([x, y, z]) => (z > 0 && y > 0.85 ? 0.8 * stroke([x, y, 0], [[0.07, 0.96, 0], [0.088, 0.925, 0], [0.148, 0.897, 0]], 0.006) : 0);
 const worn = ({ p, j }) => { const [x, y, z] = p, out = x - 0.096; return y < 0.2 && j < 4 ? (j < 1 ? GLOOM : TURNUP) : over(over(sky(DENIM, y, 0.1, 0.95), INDIGO, mouth(p)), WORN, 0.7 * blot([out, y, z], [0, 0.48, 0.07], [0.1, 0.13, 0.12]) + 0.4 * blot([out, y, z], [0.004, 0.7, 0.095], [0.07, 0.2, 0.09])); };
 // What the field jacket covers is not drawn below it.
@@ -199,7 +201,7 @@ const PADS = [...[KNEEROW, [0.465, 0.095, 0.001, 0.061, 0.065, 0.076, 0.067], [0
 const TUCKED = [[0.255, 0.095, -0.005, 0.046, 0.048, 0.043, 0.06], [0.284, 0.095, -0.005, 0.049, 0.052, 0.047, 0.066], [0.302, 0.095, -0.004, 0.068, 0.072, 0.07, 0.089, 0.004, -0.006], [0.334, 0.095, -0.004, 0.068, 0.073, 0.07, 0.09, -0.006, 0.004], KNEEROW].map(cuff);
 const LOOSE = [inside(8), ...[[0.1, 0.095, -0.002, 0.054, 0.057, 0.059, 0.064, 0, 0.004], [0.095, 0.095, -0.002, 0.06, 0.063, 0.066, 0.071, 0, 0.004], [0.146, 0.095, -0.004, 0.059, 0.062, 0.068, 0.071, 0.006, -0.009], [0.184, 0.095, -0.004, 0.054, 0.057, 0.053, 0.073, -0.008, 0.004], [0.226, 0.095, -0.004, 0.061, 0.065, 0.065, 0.079, 0.006, -0.004], KNEEROW].map(cuff)];
 // The strap of a knee pad, over the cloth: it goes from the inside around the back to the outside, before the leg lies the pad.
-const strap = (y, x, z, ri, ro, rf, rb, h = 0.011) => [[y - h, -0.003], [y - h, 0.0045], [y + h, 0.0045], [y + h, -0.003]].map(([a, d]) => { const r = cuff([a, x, z, ri + d, ro + d, rf + d, rb + d]); return [r[3], r[2], r[1], r[0], r[7], r[6], r[5], r[4]].slice(0, 8); });
+const strap = (y, x, z, ri, ro, rf, rb, h = 0.011) => [[y - h, -0.003], [y - h, 0.0045], [y + h, 0.0045], [y + h, -0.003]].map(([a, d]) => { const r = cuff([a, x, z, ri + d, ro + d, rf + d, rb + d]); return [r[3], r[2], r[1], r[0], r[7], r[6], r[5], r[4]]; });
 // The shell before the knee: its foot on the cloth, a rim that runs back to the sides, and a flat plate in the middle.
 const KNEE = (() => {
   const rim = [[-0.034, 0.404], [0.034, 0.404], [0.057, 0.438], [0.057, 0.503], [0.038, 0.538], [-0.038, 0.538], [-0.055, 0.503], [-0.055, 0.438]], shin = leg([0.334, ...KNEEROW.slice(1)]), foot = rim.map(([x, y]) => onto([shin, ...PADS], FRONT(0.095 + x, y)).p), out = (v, d) => { const x = v[0] - 0.095, l = hypot(x, v[2]); return [0.095 + (x * (l + d)) / l, v[1], (v[2] * (l + d)) / l]; };
