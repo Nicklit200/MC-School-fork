@@ -1,7 +1,7 @@
 // Tools with a motor: the chainsaw. They do not strike. As long as the button is held they run, and one cut after the other
 // goes into whatever is in front of him, also while he walks. First the rules, then the motor, then its life in the game.
 import { ITEMS } from "./data.js";
-import { bonus, buffed, equip, make, rank, slotCount, unequip, wearOut } from "./inventory.js";
+import { bonus, buffed, equip, give, make, rank, slotCount, unequip, wearOut } from "./inventory.js";
 import { broke, num, shots } from "./guns.js";
 import { grant, knows } from "./stock.js";
 import { brace, loosen, spin } from "./saw.js";
@@ -143,7 +143,9 @@ export function createPower(g) {
     g.burst(s.x + Math.sin(g.facing) * 0.7, 1, s.z + Math.cos(g.facing) * 0.7, WRECK, 14, 1.1, 0.085);
     if (i >= 0) equip(s, shelf || s.bag, i);
     g.float(s, (whole ? "Пила сломалась, мотор цел" : broke(k)) + (i >= 0 ? ". В руках " + ITEMS[s.gear.weapon.k].name.toLowerCase() : ""), "warn");
-    if (whole) { grant(s, "engine", 1); g.float(s, "+1 " + ITEMS.engine.name, "good"); }
+    // Out there it goes into his backpack like everything else, and without any room in it it lies before him on the ground.
+    if (whole && s.zone && give(s, "engine", 1)) g.lay([["engine", 1]]);
+    else if (whole) { if (!s.zone) grant(s, "engine", 1); g.float(s, "+1 " + ITEMS.engine.name, "good", "engine"); }
     known = s.gear.weapon;
     g.changed();
     return true;

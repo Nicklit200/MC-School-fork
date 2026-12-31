@@ -118,10 +118,10 @@ const LOOK = [
     },
   },
 ];
-// fill: { look, frame, got }. The side of each is turned to where one looks down from. What he takes off it nobody sees, only the
+// fill: { look, frame, got, wait }. The side of each is turned to where one looks down from. What he takes off it nobody sees, only the
 // frame, the first of all he finds, is gone from its place then.
-export const wreck = (g, { look = 0, frame, got } = {}, k, seed = 1) => apart(seed % 2147483646 + 1, () => {
-  if (frame) return void bare(g, k, !!got);
+export const wreck = (g, { look = 0, frame, got, wait } = {}, k, seed = 1) => apart(seed % 2147483646 + 1, () => {
+  if (frame) return void bare(g, k, !!got && !wait);
   const q = LOOK[look] || LOOK[0], X = new T.Vector3(1, 0, 0), Z = new T.Vector3(0, 0, 1), at = (v) => v.applyAxisAngle(Z, q.tilt || 0).applyAxisAngle(X, -q.lay).add(new T.Vector3(0, q.up, q.lay > 1 ? 0.42 : q.lay * 0.5)), bar = pen(g, k, at), put = (p) => at(new T.Vector3(...p)).toArray();
   rusty(bar, g, k, put, q);
   // What stands beside it is not turned with it.

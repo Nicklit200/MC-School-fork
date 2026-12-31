@@ -76,7 +76,7 @@ export function createCircuit(g) {
     mark(k);
     // The card itself he does not carry about: whoever had it once can open with it for good.
     taken(k);
-    g.play("bell"); g.float("+1 " + ITEMS[t].name, "good"); g.gainXp(40);
+    g.play("bell"); g.float("+1 " + ITEMS[t].name, "good", t); g.gainXp(40);
     g.later(700, () => tell(k, 20));
     g.changed();
   }
@@ -87,7 +87,7 @@ export function createCircuit(g) {
   function fetch() {
     if (give(s, "plan", 1)) return g.fail("Ваш инвентарь полон");
     mark("plan"); taken("plan");
-    g.play("chapter"); g.float("+1 " + ITEMS.plan.name, "good"); g.gainXp(150);
+    g.play("chapter"); g.float("+1 " + ITEMS.plan.name, "good", "plan"); g.gainXp(150);
     g.banner("Часть 1 из 3", "Схема мотора");
     g.later(3600, () => tell("plan", 20));
     g.changed();

@@ -1,6 +1,6 @@
 // Guns without rounds: how sure a shot is, how many a new one has, what is left of a broken one. Pure rules, no picture.
 import { ITEMS, RECIPES } from "./data.js";
-import { bonus, rank, slotCount } from "./inventory.js";
+import { bonus, give, rank, slotCount } from "./inventory.js";
 import { grant } from "./stock.js";
 
 export const isGun = (k) => ITEMS[k]?.slot === "gun";
@@ -34,11 +34,14 @@ export function bestGun(s, list) {
 }
 // In his backpack.
 export const spareGun = (s) => bestGun(s, s.bag.slice(0, slotCount(s)));
-// A master smith takes one whole part out of a broken gun. Returns what, or nothing.
-export function salvage(s, k) {
+// A master smith takes one whole part out of a broken gun. Returns what he has got, or nothing. out: he is not at home, or on the
+// road there: then it goes into his backpack. Without any room in it it stays where the gun broke, lay(part) puts it on the
+// ground, and in the middle of a run nobody bends down for it.
+export function salvage(s, k, out = !!s.zone, lay = null) {
   if (rank(s, "smith") < 10) return null;
   const cost = RECIPES[k]?.cost || {}, part = ["receiver", "spring", "bolts"].find((v) => cost[v]);
   if (!part) return null;
-  grant(s, part);
+  if (!out) grant(s, part);
+  else if (give(s, part)) { lay?.(part); return null; }
   return part;
 }
