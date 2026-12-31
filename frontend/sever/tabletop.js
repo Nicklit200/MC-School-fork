@@ -22,6 +22,7 @@ import { band, covers, mask, rings } from "./chalk.js";
 import { desk, glows } from "./desk.js";
 import "./tablesound.js";
 import "./kits/toolsound.js";
+import "./kits/ironsound.js";
 
 // The picture in points: so high it always is, and so wide at least, whatever the screen.
 export const HIGH = 373, WIDE = 663;
@@ -277,6 +278,8 @@ export function createTable(g) {
     // ---------- things that move ----------
     function move(sec, fn, then) { moves.push({ t: 0, sec, fn, then }); }
     const wait = (sec, then) => move(sec, () => {}, then);
+    // The bench booms, and what lies around on it jumps, everything as it likes, and rattles when it lands.
+    const hop = (n) => { for (const o of table.root.children) { if (!o.userData.hops) continue; const home2 = (o.userData.home ??= [o.position.y, o.rotation.x, o.rotation.z]), high = (13 + Math.random() * 12) * n, a = (Math.random() - 0.5) * 0.3 * n, b = (Math.random() - 0.5) * 0.3 * n; move(0.3 + Math.random() * 0.12, (u) => { const v = sin(min(1, u * 1.55) * P), w = u > 0.65 ? 0.22 * sin(((u - 0.65) / 0.35) * P) : 0; o.position.y = home2[0] + high * max(v, w); o.rotation.x = home2[1] + a * max(0, v); o.rotation.z = home2[2] + b * max(0, v); }, () => { o.position.y = home2[0]; o.rotation.x = home2[1]; o.rotation.z = home2[2]; g.play("desk-lay", 0.5); }); } };
     // The weapon gives way a little when something hits it, and swings back.
     const nudge = { x: 0, z: 0, a: 0, vx: 0, vz: 0, va: 0 };
     const push = (x, z, a = 0) => { nudge.vx += x / S; nudge.vz += z / S; nudge.va += a; };
@@ -847,7 +850,7 @@ export function createTable(g) {
     }
 
     // ---------- everything is laid out ----------
-    const hands = createGestures({ S, scene, gun, whole, light, ink, keep: keepJunk, move, wait, play: (...a) => g.play(...a), buzz, fly, push, quake: (v) => { quake = max(quake, v); }, line, el, lie: lie0, height, of, scale: () => f, pixel: (p) => { const [u, w] = point(p); return [px(u), py(w)]; }, paper: (x, y, high) => { const p = gun.worldToLocal(ground(x, y, high)); return [p.y, p.z]; } });
+    const hands = createGestures({ S, scene, gun, whole, light, ink, keep: keepJunk, move, wait, play: (...a) => g.play(...a), buzz, fly, push, quake: (v) => { quake = max(quake, v); }, hop, line, el, lie: lie0, height, of, scale: () => f, pixel: (p) => { const [u, w] = point(p); return [px(u), py(w)]; }, paper: (x, y, high) => { const p = gun.worldToLocal(ground(x, y, high)); return [p.y, p.z]; } });
     // What a good finger does now, for the small hand and for a robot.
     const undone2 = () => phase !== "build";
     const wants = () => { const q = of(next(k, n)); if (!q || q.job) return null; const a = out0(q), [c, d] = point(target(q).p); return { how: "drag", from: a, to: [px(c), py(d) + 15 * f], lift: 0, free: true }; };

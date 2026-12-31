@@ -70,6 +70,8 @@ const lay = (root, draw, x, z, turn = 0, size = 1, y = 0) => {
   all.add(g);
   all.position.set(x, 0, z);
   all.rotation.y = -turn;
+  // A hard blow makes it jump, see hop() in tabletop.js.
+  all.userData.hops = true;
   root.add(all);
   return all;
 };
@@ -96,6 +98,7 @@ function mug(x, z) {
   const g = k.mesh();
   g.position.set(x, 0, z);
   g.rotation.y = -0.65;
+  g.userData.hops = true;
   return g;
 }
 // The lamp looks in from the left: its shade, seen from above, and a piece of its arm.
