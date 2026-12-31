@@ -13,8 +13,7 @@ import { createPack, route } from "./pack.js";
 import { PARTS, afar, rides as mounted } from "./cycle.js";
 import { WHOLE7, errand as object, heard as calledUp } from "./vault.js";
 import { WHOLE8, errand as shopping, heard as invited } from "./mall.js";
-import { AIR, NONE, createChart, keyOf, signsAt, spotHere } from "./mapcard.js";
-import { spotsOf } from "./atlas.js";
+import { AIR, NONE, createChart, keyOf } from "./mapcard.js";
 import * as bay from "./bayview.js";
 import * as car from "./gromview.js";
 import { addTrunk, berthOf } from "./bay.js";
@@ -242,12 +241,10 @@ export function createPanel(g) {
   }
   // The map of the district: what is said about every place is in mapcard.js, the landscape and how it is moved in mapview.js.
   const chart = createChart({ g, s, btn, art, at: () => [place, spot] }), chartview = g.mapview?.(chart);
-  // Of the many woods and mines the one where something has happened, else another one than last time.
-  const anyOf = (i) => { const list = spotsOf(i); return !list.length ? null : i === s.zone ? spotHere(s) : (list.find((p) => signsAt(s, p.id).length) || list.filter((p) => p.id !== s.wild?.spot)[s.trips % Math.max(1, list.filter((p) => p.id !== s.wild?.spot).length)] || list[0]).id; };
   // Another place has been tapped: only the card changes, land and pins stay where they are.
   function point(i, which = null) {
     place = i;
-    spot = i < 0 ? null : which || anyOf(i);
+    spot = i < 0 ? null : which || chart.pick(i);
     const key = i === NONE ? "" : keyOf(i, spot), old = root.querySelector(".plan");
     old?.remove();
     root.querySelector(".window").insertAdjacentHTML("beforeend", chart.card());
@@ -369,7 +366,7 @@ export function createPanel(g) {
     // What was done at an old station is done in the big building that stands in its place.
     if (id === "craft") { part = ""; if (o.tab) tab = STANDS[o.tab] && replaced(s, o.tab) ? STANDS[o.tab][0] : o.tab; if (o.recipe) recipe = o.recipe; }
     if (id === "journal") page = s.step >= STEPS.length ? CHAPTERS.length - 1 : STEPS[s.step].chapter;
-    if (id === "map") { place = o.place ?? s.zone; spot = o.spot || anyOf(place); g.warm(place); }
+    if (id === "map") { place = o.place ?? s.zone; spot = o.spot || chart.pick(place); g.warm(place); }
     if (id === "look") look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: "Выживший", ...s.look };
     root.hidden = false;
     render();

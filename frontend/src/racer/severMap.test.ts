@@ -433,6 +433,14 @@ describe('Sever map in the game', () => {
     expect(s.zone).toBe(1)
   }, 30000)
 
+  it('marks where his task leads, wherever that is, but not where he is already', () => {
+    const { chart } = desk(game(), [0], { aim: () => 1 }), marks = (html: string) => [...html.matchAll(/data-pin="([^"]+)"[^>]*>(?:(?!<\/button>).)*<b><\/b>/g)].map((m) => m[1])
+    expect(marks(chart.view())).toEqual(['1:pine1', '1:pine2', '1:pine3'])
+    expect(marks(desk(game({ zone: 1 }), [1], { aim: () => 1 }).chart.view())).toEqual([])
+    expect(marks(desk(game({ zone: 1 }), [1], { aim: () => 0 }).chart.view())).toEqual(['0'])
+    expect(marks(desk(game(), [0]).chart.view())).toEqual([])
+  })
+
   it('suggests another wood than the last one, or the one where something has happened', () => {
     s.wild = { spot: 'pine1' }
     g.panel.open('map', { place: 1 })

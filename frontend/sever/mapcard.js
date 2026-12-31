@@ -94,12 +94,20 @@ export function createChart({ g, s, btn, art, at }) {
       "<footer>" + (sit ? btn("sit:" + sit, SEEK[sit] || "Понятно", "gold wide") : past ? btn("place:0", "Домой", "gold wide") : btn("go", word, "gold wide", (!!s.wave || !!t.wait) && !stay)) + "</footer></section>";
   }
 
+  // Of the many woods and mines the one to show first: where he is, where somebody has been heard, where something has happened,
+  // else another one than last time.
+  function pick(i) {
+    const list = spotsOf(i), other = list.filter((p) => p.id !== s.wild?.spot);
+    if (!list.length) return null;
+    return i === s.zone ? spotHere(s) : (list.find((p) => heardAt(i, p.id)) || list.find((p) => signsAt(s, p.id).length) || other[(s.trips || 0) % other.length] || list[0]).id;
+  }
+
   // ---------- the pins ----------
   const pin = ({ key, zone, name, spot }) => {
-    const [place, chosen] = at(), i = key === "far" ? AIR : zone, lock = i === AIR ? { ride: "moto" } : closed(i), me = i === s.zone && spot === spotHere(s), who = i > 0 && heardAt(i, spot), sit = i > 0 && afoot(i);
+    const [place, chosen] = at(), i = key === "far" ? AIR : zone, lock = i === AIR ? { ride: "moto" } : closed(i), me = i === s.zone && spot === spotHere(s), who = i > 0 && heardAt(i, spot), sit = i > 0 && afoot(i), task = i !== s.zone && i === g.aim?.();
     // What he needs to get there, or that another road comes first. Everything else shows what it is.
     const sign = me ? mapGlyph("near") : lock ? (lock.ride && i !== AIR && farOf(i) ? BY[NEED[farOf(i)]][0]() : glyph("lock")) : placeSign(i);
-    return '<button data-op="' + (i === AIR ? "far" : "place:" + key) + '" data-pin="' + key + '" class="pin ' + (lock ? "shut" : "risk" + i) + (me ? " me" : "") + (i === place && (i === AIR || (spot || null) === (chosen || null)) ? " on" : "") + '"><i>' + sign + "</i><span>" + name + "</span>" + (me ? "<small>Вы здесь</small>" : "") + (sit ? "<u>" + glyphOf(sit) + "</u>" : "") + (who === "lodge" ? '<em class="plume" aria-hidden="true">' + "<b></b>".repeat(5) + "</em>" : "") + (who ? '<em class="who">' + mark("friend") + "</em>" : "") + "</button>";
+    return '<button data-op="' + (i === AIR ? "far" : "place:" + key) + '" data-pin="' + key + '" class="pin ' + (lock ? "shut" : "risk" + i) + (me ? " me" : "") + (i === place && (i === AIR || (spot || null) === (chosen || null)) ? " on" : "") + '"><i>' + sign + "</i><span>" + name + "</span>" + (me ? "<small>Вы здесь</small>" : "") + (task ? "<b></b>" : "") + (sit ? "<u>" + glyphOf(sit) + "</u>" : "") + (who === "lodge" ? '<em class="plume" aria-hidden="true">' + "<b></b>".repeat(5) + "</em>" : "") + (who ? '<em class="who">' + mark("friend") + "</em>" : "") + "</button>";
   };
   const pins = () => [...PINS, { key: "far", zone: null, name: ROADS.air.name, spot: null }].map(pin).join("");
   // What has been announced: it glows, and everybody sees how long it is still there.
@@ -117,5 +125,5 @@ export function createChart({ g, s, btn, art, at }) {
   }
   // Where he is and where a place lies on the map.
   const point = (key) => (key === "far" ? AIRFIELD : PINS.find((p) => p.key === key)?.at || [0, 0]);
-  return { card, view, state, closed, packs, trip, here, point, get me() { return keyOf(s.zone, spotHere(s)); } };
+  return { card, view, state, closed, packs, trip, here, pick, point, get me() { return keyOf(s.zone, spotHere(s)); } };
 }
