@@ -419,11 +419,14 @@ export function createHandiwork(g) {
     // What the finger has done since the last picture. A tap that was shorter than a picture is still a tap.
     function feel() {
       thumb.hit = false;
+      let far = false;
       while (queue.length) {
         const [what, x, y] = queue[0];
         if (what === "down") { if (thumb.down) { thumb.down = false; return; } queue.shift(); Object.assign(thumb, { down: true, hit: true, x, y, x0: x, y0: y, t: 0 }); finger.hidden = true; idle = 0; if (k.want) seen.add(k.want.how); return; }
+        // A quick pull counts to its very end: he has let go only in the next picture.
+        if (what === "up" && thumb.down && (far || (x !== undefined && Math.hypot(x - thumb.x, y - thumb.y) > 2))) { if (x !== undefined) { thumb.x = x; thumb.y = y; } return; }
         queue.shift();
-        if (what === "move") { thumb.x = x; thumb.y = y; } else { if (x !== undefined) { thumb.x = x; thumb.y = y; } thumb.down = false; }
+        if (what === "move") { far ||= Math.hypot(x - thumb.x, y - thumb.y) > 2; thumb.x = x; thumb.y = y; } else { if (x !== undefined) { thumb.x = x; thumb.y = y; } thumb.down = false; }
       }
     }
     let idle = 0, show = 0;
