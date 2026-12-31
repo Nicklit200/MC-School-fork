@@ -5,6 +5,7 @@ import { frame, mesh, EU } from "./layers.js";
 import { Hand, Puppet, V } from "./palms.js";
 import { clamp, ease, hard, over, strike, wait } from "./deeds.js";
 import { apart, rand } from "./dice.js";
+import { voice } from "./craftsound.js";
 import { BLADE, WOOD, cut, feed, hardAt, knotsOf, LONG, LOT } from "./rip.js";
 const P = Math.PI, E = P / 2, { sin, cos, max, min, abs, sqrt, floor } = Math, UP = V(0, 1, 0);
 const LOOK = { plank: [0xe8b890, 0xf6d49c, 0xdcaa64], birchplank: [0xf4efe2, 0xfaeed4, 0xe2cfa8], oakplank: [0xa88060, 0xc8985e, 0xa8783e], mapleplank: [0xc89a70, 0xe8ae74, 0xc88448] };
@@ -20,7 +21,7 @@ export function sawing(k, o) {
   for (let i = 0; i < 16; i++) stack.hide(i); k.scene.add(stack.mesh); k.drops.push(() => stack.dispose());
   const stick = mesh((b) => b.box("grain", 0xc8a070, 0.09, -0.025, 0, 0.2, 0.05, 0.035)); k.scene.add(stick);
   const gold = halo(k, (b) => b.box("plain", 0xffffff, 0, -0.01, 0, L * 0.99, 0.03, 0.03)); gold.visible = false;
-  let doll = null, m = 0, R = 0, mid = 0, edges = [], knots = [], piece = 0, x = 0, turn = 0, an = 0, lean = 0, heap = 0, held = false, pace2 = 20;
+  let doll = null, m = 0, R = 0, mid = 0, edges = [], knots = [], piece = 0, x = 0, turn = 0, an = 0, lean = 0, heap = 0, held = false, pace2 = 20, now = null;
   k.drops.push(() => doll?.dispose());
   // A log of so many boards: a slab of bark in front, the boards, a slab behind. All of them are slices of one round log.
   const load = (n) => {
@@ -40,7 +41,7 @@ export function sawing(k, o) {
   // Push: the log goes with his thumb, one to one, as fast as the blade can take it.
   function* pass(q) {
     const px = () => { const a = k.pixels(F.at(0, TOP + 0.1, 0)), b = k.pixels(F.at(0.5, TOP + 0.1, 0)); return ((b[0] - a[0]) / 0.5) * L; };
-    let was = 0, wedge = w.pinch ? w.pinch[0] + rand() * (w.pinch[1] - w.pinch[0]) : 9, was2 = 0; q.turn = turn;
+    now = q; let was = 0, wedge = w.pinch ? w.pinch[0] + rand() * (w.pinch[1] - w.pinch[0]) : 9, was2 = 0; q.turn = turn;
     for (;;) {
       const dt = yield, { thumb } = k, W = px();
       if (thumb.hit) was = thumb.x;
@@ -49,13 +50,14 @@ export function sawing(k, o) {
       turn = q.turn; x = q.x; put();
       // Where a good thumb is a ninth of a second later.
       k.want = { how: "swipe", path: [a, [a[0] - (W * 0.98) / GAIN, a[1]]], next: q.jam > 0 ? [thumb.down ? thumb.x : a[0], thumb.down ? thumb.y : a[1]] : thumb.down ? [thumb.x - (pace * W) / 9 / GAIN, thumb.y] : a };
-      if (q.stuck) { k.play("hand-heavy", 0.8); k.jolt(0.8, F.u, 1); k.halt(0.05); }
+      if (q.stuck) { k.play("craft-stuck"); k.jolt(0.8, F.u, 1); k.halt(0.05); }
       if (q.v > 0.05) { if (Math.random() < dt * 60 * q.v) k.chips(F.at(FROM - 0.04, TOP + 0.04 + rand() * 0.1, 0.03), V().copy(F.h).multiplyScalar(0.7).addScaledVector(F.u, 0.9).addScaledVector(UP, 0.4), 1, 0.7); if (Math.random() < dt * 26 * q.v) k.puff(F.at(FROM - 0.02, TOP + 0.02, 0.05), F.h, 1, 0.45, [0.95, 0.84, 0.6]); }
       if (q.slow > 0.15 && Math.random() < dt * 24) k.puff(F.at(FROM - 0.05, mid + R, 0), UP, 1, 0.6, [0.5, 0.46, 0.42]);
       if (q.turn < 0.5 && Math.random() < dt * 40) k.burst(F.at(FROM - 0.06, mid + R, 0), UP, 1, "hot", 0.6);
       if (q.x > wedge) { wedge = 9; k.want = null; k.play("hand-squeak"); held = true; const at = F.at(-0.12, mid + R + 0.03, 0); yield* strike(k, { tool: "mallet", blows: 1, beat: 0.5, at: () => at, axis: V().copy(F.n).negate().addScaledVector(F.u, -0.3), front: V(0, -1, 0), show: () => {}, sound: "hand-wood", last: "hand-crack", dull: true, spark: "wood" }); was = k.thumb.x; held = false; q.turn = 0.75; }
       if (done) break; void was2;
     }
+    now = null;
     k.want = null;
   }
   // The piece tips over towards him and lands on the pile.
@@ -70,15 +72,15 @@ export function sawing(k, o) {
   return {
     weight: 1, view: () => view,
     *own() {
-      it.g.visible = true; k.alive.push((t, dt) => { pace2 += ((held ? 0 : 2 + 26 * turn) - pace2) * min(1, dt * 12); an += dt * pace2; });
+      it.g.visible = true; k.alive.push((t, dt) => { pace2 += ((held ? 0 : 2 + 26 * turn) - pace2) * min(1, dt * 12); an += dt * pace2; voice("blade", held ? 0.02 : 0.35 + 0.65 * turn, held ? 0 : turn); voice("cut", now ? clamp(now.v) : 0, now && now.hard > 1.5 ? 0.1 : 0.6); });
       let round1 = 0; const log = (k.log = []);
       while (o.left > 0) {
         const take = min(2 * LOT, o.left), lot = min(LOT, take), own = min(lot, o.deft ? 3 : w.own), t0 = k.clock(), say = (text) => { if (!round1 && o.talk) k.line(text); }; let bad = 0, passes = [];
         if (round1) k.line(o.words());
         load(lot); lean = 1; turn = 0.8; gold.visible = lot === LOT; put(); say("Толкайте бревно");
-        for (let j = 0; j <= own; j++) { const q = cut(o.k, knots, o.first), t1 = k.clock(); yield* pass(q); passes.push([+(k.clock() - t1).toFixed(2), q.scar]); if (j) { o.piece(); if (q.scar) bad++; } if (bad > (own > 3 ? 1 : 0)) gold.visible = false; yield* falls(j > 0); if (!j) say("На сучке потише"); }
+        for (let j = 0; j <= own; j++) { const q = cut(o.k, knots, o.first), t1 = k.clock(); yield* pass(q); passes.push([+(k.clock() - t1).toFixed(2), q.scar]); if (j) { o.piece(); if (q.scar) bad++; } if (gold.visible && bad > (own > 3 ? 1 : 0)) { gold.visible = false; k.play("craft-lost"); } yield* falls(j > 0); if (!j) say("На сучке потише"); }
         const gift = lot === LOT && bad <= (own > 3 ? 1 : 0);
-        if (gift && own === lot) { const q = cut(o.k, knots, o.first); if (o.talk) k.line("Хватит ещё на доску"); yield* pass(q); o.gift(); yield* falls(true); gold.visible = false; }
+        if (gift && own === lot) { k.play("craft-gold"); const q = cut(o.k, knots, o.first); if (o.talk) k.line("Хватит ещё на доску"); yield* pass(q); o.gift(); yield* falls(true); gold.visible = false; }
         log.push({ lot, take, own, passes, gift, all: +(k.clock() - t0).toFixed(1) });
         const rest = take - own + (gift && own < lot ? 1 : 0) + (gift && take === 2 * LOT ? 1 : 0);
         if (rest) { for (let j = 0; j < take - own; j++) o.piece(); for (let j = take - own; j < rest; j++) o.gift(); gold.visible = false; k.line("Дальше сам"); yield* k.lapse(Array.from({ length: rest }, () => { const n = heap++; return { go: (u) => stack.put(n % 16, V().lerpVectors(F.at(0.4, 1, 0), PILE(n), ease(u)).addScaledVector(UP, 0.3 * sin(u * P)), F.q), at: F.at(0.1, 1, 0) }; }), { sec: 1.6, tool: null, hour2: k.script.from }); }

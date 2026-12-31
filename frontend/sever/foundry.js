@@ -5,6 +5,7 @@ import { frame, lightOf, mesh, EU } from "./layers.js";
 import { Hand, Puppet, V, around } from "./palms.js";
 import { carry, clamp, ease, over, pull, strike, wait } from "./deeds.js";
 import { apart, rand } from "./dice.js";
+import { voice } from "./craftsound.js";
 import { AIR, FULL, LOT, METAL, blow, fire, moulds, pour } from "./melt.js";
 const P = Math.PI, E = P / 2, { sin, cos, max, min, abs, exp, floor, round } = Math, UP = V(0, 1, 0), wob = (v) => (rand() - 0.5) * v, IRON = 0x3b444a;
 // What glowing metal looks like, from dark red to white.
@@ -93,12 +94,12 @@ export function foundry(k, o) {
         say("Качните мехи");
         k.swap = !!m.pair;
         yield* pump(k, q, { at: (s) => (m.pair ? [k.W * (s ? 0.72 : 0.28), k.H * 0.42] : [k.W * 0.3, k.H * 0.42]), step(v, dt) {
-          k.fire.set(clamp(0.2 + v.T * 0.85)); if (m.green) k.fire.hue(clamp(1 - abs((v.T - (v.gold[0] + v.gold[1]) / 2) / (v.gold[1] - v.gold[0])) * 1.6));
-          levers.forEach((l, i) => { const a = v.p[i]; if (a > 0.5 && !(l.was > 0.5)) { k.fire.blow(0.6); k.play("hand-bellows"); k.jolt(0.12, UP); } l.was = a; l.g.position.copy(F.at(l.s * 0.5, 0.98 - 0.2 * a, front + 0.38)); l.g.quaternion.copy(F.q).multiply(EU(0.3 * a, 0, 0)); hold(l.s < 0 ? k.left : k.right, F.at(l.s * 0.5, 0.98 - 0.23 * a, front + 0.47), F.u); });
+          voice("fire", 0.2 + 0.6 * v.T, v.T, v.T >= v.gold[0] && v.T <= v.gold[1] ? 1 : 0); k.fire.set(clamp(0.2 + v.T * 0.85)); if (m.green) k.fire.hue(clamp(1 - abs((v.T - (v.gold[0] + v.gold[1]) / 2) / (v.gold[1] - v.gold[0])) * 1.6));
+          levers.forEach((l, i) => { const a = v.p[i]; if (a > 0.5 && !(l.was > 0.5)) { k.fire.blow(0.6); k.play("hand-bellows"); k.jolt(0.12, UP); } if (l.was > 0.04 && a <= 0.04) k.play("craft-clap", 0.6); l.was = a; l.g.position.copy(F.at(l.s * 0.5, 0.98 - 0.2 * a, front + 0.38)); l.g.quaternion.copy(F.q).multiply(EU(0.3 * a, 0, 0)); hold(l.s < 0 ? k.left : k.right, F.at(l.s * 0.5, 0.98 - 0.23 * a, front + 0.47), F.u); });
           needle.quaternion.copy(F.q).multiply(EU(0, 0, A(clamp(v.T, 0, 1.1)) + 0.012 * sin(k.clock() * 31) * (v.over > 0 ? 2.5 : 1)));
           face.visible = v.melt > 0.04; face.position.y = -0.045 + 0.12 * v.melt; face.scale.setScalar(0.72 + 0.28 * v.melt); face.material.color.copy(glow(v.T));
           spots.forEach((p, i) => { const u = clamp(v.melt * 1.5 - i * 0.055); ore.put(i, V(p.x, p.y - 0.13 * u, p.z), undefined, max(0.01, 1 - u)); });
-          if (v.fell) { k.play("hand-stone", 0.6); for (let i = 0; i < 8; i++) k.ember(pot.position, 1.2); }
+          if (v.fell) { k.play("craft-lump"); for (let i = 0; i < 8; i++) k.ember(pot.position, 1.2); }
           if (v.over > AIR.grace && Math.random() < dt * 30) k.ember(pot.position, 1.5);
         } });
         const a = k.clock() - t0; k.swap = false; k.rest(9);
@@ -120,9 +121,10 @@ export function foundry(k, o) {
         const t1 = k.clock(); let told = 0;
         yield* stream(k, c, { px: () => { const a = k.pixels(F.at(0, y, z)), b = k.pixels(F.at(STEP, y, z)); return b[0] - a[0]; }, step(v, x, down, dt) {
           const lx = X(v.x, lot); pot.position.copy(F.at(lx, y + 0.3, z - 0.2)); pot.quaternion.copy(F.q).multiply(EU(0.2 + 0.75 * v.on, 0, 0)); tongs(pot.position);
-          if (!v.gift && rim.visible) { rim.visible = false; k.play("hand-bent", 0.4); }
-          if (v.n > v.lot && !told++) { if (o.talk) k.line("Хватит ещё на один"); k.play("hand-lamp", 0.8); }
-          v.lv.forEach((l, i) => { if (l >= FULL && !paid[i]) { paid[i] = true; if (i < lot) o.piece(); else o.gift(); k.play("hand-lamp", 0.3); } });
+          if (!v.gift && rim.visible) { rim.visible = false; k.play("craft-lost"); }
+          voice("stream", v.on > 0.9 ? 1 : 0, v.lv[clamp(round(v.x), 0, v.n - 1)] || 0);
+          if (v.n > v.lot && !told++) { if (o.talk) k.line("Хватит ещё на один"); k.play("craft-gold"); }
+          v.lv.forEach((l, i) => { if (l >= FULL && !paid[i]) { paid[i] = true; if (i < lot) o.piece(); else o.gift(); k.play("craft-full", 1, i); } });
           jet.visible = v.on > 0.9; if (jet.visible) { const w = 0.012 + 0.003 * sin(k.clock() * 40); jet.position.copy(F.at(lx, y - 0.01, z)); jet.scale.set(w, 0.31, w); jet.material.color.copy(glow(0.98)); lit.p.copy(F.at(lx, y + 0.1, z)); if (Math.random() < dt * 40) k.ember(lit.p, 0.7); }
           lit.u += ((jet.visible ? 1 : 0.25) - lit.u) * min(1, dt * 10);
           v.lv.forEach((l, i) => { if (l > 0) { cool[i] += dt; lay(i, lot, l, max(0.42, 0.98 - cool[i] * 0.09)); } });
