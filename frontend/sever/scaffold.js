@@ -50,7 +50,7 @@ function storeyFrame([x0, z0, x1, z1], y = H + 0.12, h = 2.6) {
 const LEAN = { workshop: ["s", 2.3, 0.75], smeltery: ["e", 2.25, 0.8], carpentry: ["e", 2.3, 0.8], garage: ["n", 2.2, 0.75] };
 function leanFrame(id) {
   const [x0, z0, x1, z1] = SHEDS[id], [low, y, rise] = LEAN[id], w = x1 - x0, d = z1 - z0, a = 0.12, list = [], high = (x, z) => y + rise * { s: (z1 - z) / d, n: (z - z0) / d, e: (x1 - x) / w, w: (x - x0) / w }[low] - 0.12, flat = low === "s" || low === "n";
-  for (const z of steps(z0 + 0.16, z1 - 0.16, 0.3)) list.push(put((x0 + x1) / 2, 0.035, z, w, 0.06, 0.27));
+  for (const z of steps(z0 + 0.24, z1 - 0.24, 0.5)) list.push(put((x0 + x1) / 2, 0.035, z, w, 0.06, 0.47));
   for (const [x, z] of [[x0 + a, z0 + a], [x1 - a, z0 + a], ...(w > d ? [[(x0 + x1) / 2, z0 + a], [(x0 + x1) / 2, z1 - a]] : [[x0 + a, (z0 + z1) / 2], [x1 - a, (z0 + z1) / 2]]), [x0 + a, z1 - a], [x1 - a, z1 - a]]) list.push(post(x, z, high(x, z), 0.17));
   const at = (u, v) => (flat ? [u, high(u, v) + 0.06, v] : [v, high(v, u) + 0.06, u]), [u0, u1, v0, v1] = flat ? [x0, x1, z0, z1] : [z0, z1, x0, x1];
   for (const v of [v0 + a, v1 - a]) list.push(beam(at(u0, v), at(u1, v), 0.14, 0.16));
