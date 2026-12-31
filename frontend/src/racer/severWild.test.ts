@@ -185,7 +185,7 @@ describe('Sever: something has happened', () => {
     let n = 0, dry = 0, was = ''
     setOut(s, 1, dice)
     expect(s.wild.event).toBeNull()
-    s.count['zone:1'] = 1
+    for (const zone of ZONES) s.count['zone:' + zone] = 1
     for (let i = 0; i < 1500; i++) {
       s.signs = []
       const zone = ZONES[i % 5]
@@ -197,6 +197,17 @@ describe('Sever: something has happened', () => {
     expect(n / 1500).toBeLessThan(0.55)
     expect(happens(s, 1, { trips: 0, dry: 9 }, dice)).toBeNull()
   })
+
+  it('in the first oak wood, as long as he needs its parts, a motorcycle has gone into a tree', () => {
+    const s = fresh(), old = { trips: 4, dry: 0, past: ['camp'] }, zone = LIE.frame.zone
+    for (let i = 0; i < 20; i++) expect(happens(s, zone, old, random(i + 1))).toBe('moto')
+    // Never the same twice, not a second time, and nobody tells him of one that he does not need any more.
+    expect(happens(s, zone, { ...old, past: ['moto'] }, random(3))).not.toBe('moto')
+    s.count['zone:' + zone] = 1
+    expect(new Set(Array.from({ length: 40 }, (_, i) => happens(s, zone, old, random(i + 1)))).size).toBeGreaterThan(3)
+    const w = wood(zone, 3, { event: 'moto' }), stage = w.world.place.W.stage
+    for (const k of ['frame', 'tyre']) { const f = w.world.place.finds.find((v: any) => v.piece === k); expect(Math.hypot(f.x - stage.x, f.z - stage.z), k).toBeLessThan(6) }
+  }, 30000)
 
   it.each(Object.keys(KINDS))('%s: it stands there with something to gain and somebody who guards it', (kind) => {
     const k = KINDS[kind]

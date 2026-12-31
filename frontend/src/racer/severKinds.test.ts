@@ -640,7 +640,8 @@ describe('Where the new kinds live', () => {
       for (const o of g.world.objects.filter((v: any) => v.who)) for (const f of g.world.spawns) if (wild.includes(f.kind)) expect(D(f.x - o.x, f.z - o.z), f.kind).toBeGreaterThan(9)
     }
     expect(live).toEqual({ 0: [], 1: [], 2: ['spitter'], 3: ['bloater', 'bloater'] })
-    expect(all.slice(2)).toEqual([8, 9])
+    // In the mine the three who stood around the wheels and the three before the gallery are gone, one more walks about instead.
+    expect(all.slice(2)).toEqual([9, 9])
     s.zone = 0
     g.load()
   })
