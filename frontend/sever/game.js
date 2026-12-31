@@ -3261,7 +3261,7 @@ function animate(dt) {
     if (o.t === "mine") unloaded(o, haul(o, s, paused ? 0 : dt, dist(o), play));
     if (o.t === "garage" || o.t === "carbay") workshop.live(o, paused ? 0 : dt, life.list);
     if (isHouse(o.t)) halls(o, paused ? 0 : dt);
-    if (o.t === "gate") { const leaf = o.g.userData.leaf, open = dist(o) < 1.5 || life.near(o) ? -1.45 : 0; if (leaf) leaf.rotation.y += (open - leaf.rotation.y) * Math.min(1, dt * 9); }
+    if (o.t === "gate") { const leaf = o.g.userData.leaf, open = dist(o) < (saddle.on ? 3.4 : 1.5) || (cars.front && dist(o, cars.front) < 3) || life.near(o) ? -1.45 : 0; if (leaf) leaf.rotation.y += (open - leaf.rotation.y) * Math.min(1, dt * 9); }
     // Something cooks on the stove.
     if (o.t === "stove" && (o.hot > clock || works.active(s, o.t)) && dist(o) < 12 && (o.steam = (o.steam || 0) - dt) < 0) { o.steam = 0.45; puffs.add(o.x + (Math.random() - 0.5) * 0.4, 1.15, o.z + (Math.random() - 0.5) * 0.3, 0xf0f2ec, 0.8, 1.4); }
     if (o.t === "furnace") {
