@@ -164,6 +164,8 @@ describe('Sever: dying in the game', () => {
     const now = written()
     expect([now.zone, has(now.bag), now.due, now.took, now.trips, onHim(now.gear)]).toEqual([0, [], undefined, undefined, trips + 1, gear])
     expect([now.hp, now.food >= 45, now.water >= 45, now.risen, now.dead]).toEqual([70, true, true, false, []])
+    // The outing is over: what he had found and lost may lie there again the very next time, see fallen() in haul.js.
+    expect([now.luck.home, now.luck.last]).toEqual([1, []])
     // Whoever has not seen the card because the page went away is told at the next start.
     expect(now.news).toEqual({ died: true })
     expect([g.panel.mode, text('.dialog h1'), text('.dialog .why'), [...document.querySelectorAll('.gone li')].map((e) => e.getAttribute('aria-label')), $('#overlay').className]).toEqual(['dialog', 'Вы погибли', 'Причина: зомби', ['Велосипедная цепь', 'Сосновое бревно, 12', 'Топор'], 'view-dialog doom'])

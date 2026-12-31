@@ -10,7 +10,7 @@ import { BUILDS, FOES, FROM, ITEMS, LOOT, ZONES } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { BOXES, KINDS, PLACES, places } from '../../sever/boxes.js'
 // @ts-ignore: plain JS game module
-import { AGAIN, WONDER, aims, goesInto, haul, inLine, luckOf, once, parts, pockets, tableOf, turn } from '../../sever/haul.js'
+import { AGAIN, WONDER, aims, fallen, goesInto, haul, inLine, luckOf, once, parts, pockets, tableOf, turn } from '../../sever/haul.js'
 // @ts-ignore: plain JS game module
 import { bag } from '../../sever/knock.js'
 // @ts-ignore: plain JS game module
@@ -198,6 +198,20 @@ describe('Sever: what an outing brings', () => {
     let base = 0; const q = game(), r2 = dice(7); for (let i = 0; i < 1500; i++) { leave(q, 9, r2); if (sums(all(haul(q, 9, 4))).spring) base += 1 / 1500 }
     expect(base).toBeGreaterThan(0.35)
     expect(again).toBeLessThan(base * (AGAIN + 0.12))
+  })
+  it('has what he lost when he died out there again the very next time, as often as ever', () => {
+    const r = dice(77), has = (s: any) => sums(all(haul(s, 3, ...boxes(3)))).battery > 0, n = { ever: 0, home: 0, dead: 0 }, N = 900
+    for (let i = 0; i < N; i++) {
+      const s = game(); leave(s, 3, r); if (has(s)) n.ever++
+      note(s, 'get:battery', 1)
+      const d = JSON.parse(JSON.stringify(s))
+      leave(s, 3, r); if (has(s)) n.home++
+      // He dies: his next way leads out of his own yard, without having come home.
+      fallen(d); d.trips++; d.time += 1900; d.zone = 3; setOut(d, 3, r); if (has(d)) n.dead++
+    }
+    expect(n.ever / N).toBeGreaterThan(0.1)
+    expect(n.home / n.ever).toBeLessThan(0.6)
+    expect(Math.abs(n.dead - n.ever) / N).toBeLessThan(0.06)
   })
   it('gives the boards for the radio in one red box, as long as the story asks for them', () => {
     const s = fresh(), r = dice(21)

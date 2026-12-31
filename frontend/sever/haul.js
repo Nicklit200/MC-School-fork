@@ -36,6 +36,8 @@ export function turn(s, zone, dice = Math.random) {
   const not = SPECIAL.filter((k) => !must(s, k) && (last.includes(k) ? r() >= AGAIN : !fresh && (old.not?.includes(k) || brought(s, old).includes(k))));
   s.luck = { seed, not, last, sum: fresh ? sums(s) : old.sum || sums(s), t: s.time || 0, gifts: old.gifts || [] };
 }
+// He died out there: the outing is over, and what he had found on it never came home. So it may lie there again the very next time.
+export function fallen(s) { const L = luckOf(s); s.luck = { ...L, last: L.home ? L.last : [], home: 1 }; }
 // Games from before do not know it: then it follows from what they do know, so that it stays the same until he leaves.
 export function luckOf(s) {
   if (!s.luck?.seed) s.luck = { seed: 1 + (hash([s.zone, s.trips, s.xp].join()) % 2147483000), not: [], last: [], sum: sums(s), t: s.time || 0, gifts: [], ...(s.zone ? {} : { home: 1 }) };

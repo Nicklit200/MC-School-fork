@@ -88,7 +88,7 @@ import { createTurntable, ridden } from "./turntable.js";
 import { car, twin } from "./car.js";
 import { follow } from "./parking.js";
 import { createCircuits } from "./circuits.js";
-import { WONDER, noted, pockets } from "./haul.js";
+import { WONDER, noted, pockets, fallen } from "./haul.js";
 import { isWild, placeOf as pointOf, setOut, titleOf as woodOf, wake as wakeWild } from "./wild.js";
 import { KINDS as HAPPENED, createHappening } from "./events.js";
 import { createRadio } from "./radio.js";
@@ -1423,6 +1423,7 @@ function perish(out) {
   if (!out) saddle.forget();
   carried(s);
   bound();
+  if (out) fallen(s);
   Object.assign(s, { zone: 0, risen: false, dead: [] });
   s.trips++;
   const home = s.count["open:chest"] ? unload(s) : null;
