@@ -128,6 +128,9 @@ export function createSaddle(g) {
   function off() {
     if (!on || on.way !== "ride") return;
     if (abs(on.body.v) > 1.2) return void (on.halt = true);
+    // How one rides he does not have to read any more.
+    const told = document.getElementById("toast");
+    if (told?.textContent.startsWith("Едет туда")) told.className = "";
     const { body, m } = on, free = (q) => !world().blocked(q.x, q.z, 0.27, "hero", 0) && !apart(body, q);
     const side = [[0.78, -0.1], [-0.78, -0.1], [0.8, 0.5], [-0.8, 0.5], [0, -1.35], [0, 1.3]].map(([u, v]) => spot(body, u, v));
     Object.assign(on, { way: "out", t: 0, halt: false, to: side.find(free) || { x: body.x, z: body.z } });

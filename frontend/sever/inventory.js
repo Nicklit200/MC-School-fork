@@ -494,7 +494,8 @@ export function restore(raw, oldRaw) {
         s.allied = 1;
       }
       // From before there was a combine on the farm: he is told once, as soon as somebody can be heard from there.
-      if (s.cast && Object.keys(s.cast).length > 2 && !s.cast.cab) s.news = { ...s.news, horn: true };
+      // Only a game from before the combine: who sits where is drawn since then, and the cab may well be empty.
+      if (!s.parts && s.cast && Object.keys(s.cast).length > 2 && !s.cast.cab) s.news = { ...s.news, horn: true };
       // From before cars were things: once he is told what has become of the pickup in his yard.
       if (!s.autos) { if (s.trips) s.news = { ...s.news, car: true }; s.autos = 1; }
       // From before the wide fields: once, everybody on the roads has come back.

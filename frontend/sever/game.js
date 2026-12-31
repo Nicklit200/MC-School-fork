@@ -527,7 +527,7 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
     shots: () => loads, few: it ? it.wear / 5 : 0, aim: k ? (part) => sureOf(s, k, part) : null, rate: k ? rateOf(s, k, RUN.rate) : 0, calm: calm(s, PAUSE) ? PAUSE : 0, knife: trial ? trial.knife : has.knife,
     balm: cure ? { art: panel.art(cure.k), hp: cureOf(s, cure.k), left: () => cures } : null,
     ...(trial ? { retry: true } : { hp: Math.ceil(s.hp), max: maxHp(s), armor: guard(s), rise: rank(s, "health") >= 10 && !s.risen, quick: buffed(s, "swift") ? 1.25 : 1, smooth: by === "bike" ? oiled(s) : 1 }),
-    names: { broke: k ? broke(k) : "", to: ZONES[back ? road.from : road.to].to, here: trial ? "Проба окончена" : ZONES[i].here, link: road.link, stuck: trial ? "" : i ? "«Гром» остался на дороге. " + FOLK.mechanic.name + " заберёт его, когда вы поедете домой." : FOLK.mechanic.name + " уже тащит «Гром» домой. Понадобится сталь.", opens: opened(road), advice: trial || back || has.gun ? "" : has.spare ? "Возьмите оружие в руки: с ним обратный путь можно расчистить." : s.count["once:gate"] ? "С оружием обратный путь можно расчистить. Самопал собирают руками." : "Пистолет поможет расчистить обратный путь. " + (i === 1 ? "Осмотрите ящик у тропы." : i === 4 ? "Осмотрите ящик у ворот." : "Он лежит в ящике у тропы в Сосновом бору.") },
+    names: { broke: k ? broke(k) : "", to: ZONES[back ? road.from : road.to].to, here: trial ? "Проба окончена" : ZONES[i].here, link: road.link, stuck: trial ? "" : i ? "«Гром» остался на дороге. " + FOLK.mechanic.name + " заберёт его, когда вы поедете домой." : FOLK.mechanic.name + " уже тащит «Гром» домой. Понадобится сталь.", opens: opened(road), advice: trial || back || has.gun ? "" : has.spare ? "Возьмите огнестрел в руки: с ним обратный путь можно расчистить." : s.count["once:gate"] ? "С оружием обратный путь можно расчистить. Самопал собирают руками." : "Пистолет поможет расчистить обратный путь. " + (i === 1 ? "Осмотрите ящик у тропы." : i === 4 ? "Осмотрите ящик у ворот." : "Он лежит в ящике у тропы в Сосновом бору.") },
     onShot() { loads--; if (trial) return; if (spend(s)) salvage(s, k); note(s, "shot"); save(); },
     onHurt(hp, up) { if (trial) return; s.hp = Math.max(1, hp); if (up) s.risen = true; save(); },
     // Enough for one more bite: whoever starts again with less would only fall over the first one.
@@ -1966,7 +1966,9 @@ const ally = createAlly(helpers), moment = createMoment(helpers);
 // Somebody knocks at a locked door from inside, see knocker.js.
 const knocks = createKnocks(Object.setPrototypeOf({
   fail, hunted, unbar, wake: wakeRooms, get job() { return job; }, set job(j) { way = null; job = j; }, tool: (k) => findTool(s, k), skill: () => bonus(s, "lock"), used: (lock) => (lock === "bar" ? used(lock) : gainXp(8)),
-  float: (text, cls) => float(s, text, cls), tuk: ({ x, z, l }) => float({ x, z, l }, "тук", "tuk"), give: (k, n) => bring(s, k, n), busy: () => combat > 0 || moment.on || paused,
+  float: (text, cls) => float(s, text, cls), 
+  // One beside the other, so that all three can be read.
+  tuk: ({ x, z, l }) => { const n = live.filter((q) => q.el.className === "tuk" && q.t < 1).length - 0.6; float({ x: x + n * 0.85 * COS, z: z - n * 0.85 * SIN, l }, "тук", "tuk"); }, give: (k, n) => bring(s, k, n), busy: () => combat > 0 || moment.on || paused,
   mark: ({ spot, kind }) => say("Новая метка на карте: " + told(spot, kind), 4200), stumble() { setAuto(false); way = swingAt = null; swing = 0; },
   figure(face) { const r = human(face); scene.add(r.g); return { ...r, rig: r, t: "guest", name: face.female ? "Незнакомка" : "Незнакомец", r: 0.3, size: 1, x: 0, z: 0, l: 0, dir: 0, phase: 0, move: 0 }; }, leave(m) { bubble.drop?.(m); scene.remove(m.g); dispose(m.g); },
 }, helpers));
@@ -2122,9 +2124,9 @@ press("auto", () => { setAuto(!auto); play("click"); });
 press("quick", heal);
 press("saw", () => power.swap());
 press("fire", () => { firing = true; fire(); }, () => (firing = false));
-// What the task wants out of his hands: the window opens there, also as long as something for it is missing.
-const asked = () => current(s)?.tasks.filter((t) => progress(s, t) < t.n && t.key.startsWith("craft:")).map((t) => t.key.slice(6)).find((k) => madeAt(k) === "items");
-const openBuild = () => (s.zone ? fail("Строить можно только на базе") : panel.open("craft", { tab: "build", recipe: aim.button === "build" ? aim.k : "wall" })), OPEN = { pack: () => panel.open("bag"), craft: () => panel.open("craft", aim.button === "craft" ? { tab: "items", recipe: aim.k } : { tab: "items", ...(asked() ? { recipe: asked() } : {}) }), journal: () => panel.open("journal"), skills: () => panel.open("skills") };
+// What the task wants out of his hands, or with the wall button: the window opens there, also as long as something for it is missing.
+const asked = (at) => (sideways() ? [errand(s)] : current(s)?.tasks.filter((t) => progress(s, t) < t.n) || []).map((t) => (t?.goal || "").split(":")).filter(([a, k]) => (a === "craft" || a === "build") && (RECIPES[k] || BUILDS[k])).map((v) => v[1]).find((k) => madeAt(k) === at);
+const openBuild = () => (s.zone ? fail("Строить можно только на базе") : panel.open("craft", { tab: "build", recipe: aim.button === "build" ? aim.k : asked("build") || "wall" })), OPEN = { pack: () => panel.open("bag"), craft: () => panel.open("craft", aim.button === "craft" ? { tab: "items", recipe: aim.k } : { tab: "items", ...(asked("items") ? { recipe: asked("items") } : {}) }), journal: () => panel.open("journal"), skills: () => panel.open("skills") };
 $("dock").innerHTML = [["skills", "Навыки"], ["journal", "Журнал"], ["craft", "Крафт"], ["pack", "Рюкзак"]].map(([k, t]) => '<button data-k="' + k + '" aria-label="' + t + '">' + glyph(k) + "</button>").join("");
 $("dock").onclick = (e) => OPEN[e.target.closest("[data-k]")?.dataset.k]?.();
 // With two task lists a tap picks the one to follow, otherwise it opens the journal.
