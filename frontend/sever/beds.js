@@ -117,18 +117,17 @@ export function bed({ crop = "", step = 0, flat = "" } = {}) {
     const green = kit.mesh(root);
     green.matrixAutoUpdate = false;
     root.userData.green = green;
-    sway(root, { crop, step, flat }, 0.5, 0);
+    raise(root, { crop, step, flat }, 0.5);
     return root;
   });
 }
-// The wind goes through it, and between two steps it grows a little every moment. part: how far it is in its step.
-const SHEAR = new T.Matrix4();
-export function sway(root, { step, flat }, part, clock, pop = 0) {
+// Between two steps it grows a little every moment. part: how far it is in its step, pop: the jolt when a step is done.
+export function raise(root, { step, flat }, part, pop = 0) {
   const { green } = root.userData;
   if (!green) return;
-  const tall = flat ? 0.16 : (step === 3 ? 1 : 0.72 + part * 0.34) * (1 + pop), w = flat ? 0 : Math.sin(clock * 1.5) * 0.035 + Math.sin(clock * 2.7 + 1) * 0.018, v = flat ? 0 : Math.cos(clock * 1.2) * 0.03;
+  const tall = flat ? 0.16 : (step === 3 ? 1 : 0.72 + part * 0.34) * (1 + pop);
   // Down to the ground on their heads nobody grows: everything is measured from the earth.
-  green.matrix.makeTranslation(0, TOP, 0).multiply(SHEAR.makeShear(0, 0, w, v, 0, 0)).scale(ONE.set(1, tall, 1)).multiply(DOWN);
+  green.matrix.makeTranslation(0, TOP, 0).scale(ONE.set(1, tall, 1)).multiply(DOWN);
   green.matrixWorldNeedsUpdate = true;
 }
 const ONE = new T.Vector3(), DOWN = new T.Matrix4().makeTranslation(0, -TOP, 0);

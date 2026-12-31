@@ -47,6 +47,20 @@ beforeAll(async () => {
   V = await import('../../sever/mapview.js'); M = await import('../../sever/mapcard.js')
 }, 60000)
 
+describe('Sever plants', () => {
+  it('stand still until somebody touches them', async () => {
+    // @ts-ignore: plain JS game modules
+    const { U } = await import('../../sever/batch.js'), { readFileSync } = await import('node:fs')
+    // Nothing shakes them from the start: a vector of three has a one at its end by itself, and that shook every plant for ever.
+    expect(U.stir.value.map((v: any) => [v.x, v.y, v.z, v.w])).toEqual(Array(7).fill([0, 0, 0, 0]))
+    // And no wind goes through them. The one line that still asks for the time is the one for a plant that is being shaken.
+    const lines = readFileSync('sever/batch.js', 'utf8').split('\n').filter((l) => /transformed\.\w+ [+-]=.*wind/.test(l))
+    expect(lines.length).toBe(1)
+    expect(lines[0]).toContain('* k')
+    for (const f of ['world', 'places']) expect(readFileSync('sever/' + f + '.js', 'utf8'), f).not.toMatch(/position\.y \* \.\d+ \* sin\(wind/)
+  })
+})
+
 const BAD = /undefined|NaN|\bnull\b|\[object|[—–]|Infinity/
 const clear = (s: any, ...ids: string[]) => { for (const id of ids) { const all = R.ROADS[id].groups.flatMap(R.foesOf); s.roads[id] = { v: 2, of: all.length, been: true, dead: all } } return s }
 const own = (s: any, ...list: string[]) => {
