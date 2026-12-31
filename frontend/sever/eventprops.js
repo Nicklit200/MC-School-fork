@@ -105,7 +105,7 @@ export const STAGES = {
     if (w.sky !== "day") L.glow(x + sin(t) * 1.2, 0.8, z + cos(t) * 1.2, 0xfff0c8, 8, 6, 0.9);
     // Who rode it flew on over the bar. His bag is still on his back.
     const rx = x + sin(t + 1.35) * 2.5, rz = z + cos(t + 1.35) * 2.5; L.at(rx, rz, t + 2.2); dead(b, { coat: 0x26282c, legs: 0x3a4456, helmet: 0xc84028, up: true });
-    chest(L, "bag", rx + 0.02, rz + 0.04, t + 2.2, "Рюкзак мотоциклиста", "suitcase", { bandage: 2, water: 1, [k > 1 ? "fuel" : "tape"]: 1, ...(k > 1 ? { med: 1 } : { can: 1 }) }, { lift: 0.24 });
+    chest(L, "bag", rx + 0.02, rz + 0.04, t + 2.2, "Рюкзак мотоциклиста", "suitcase", { bandage: 2, water: 1, [k > 1 ? "fuel" : "tape"]: 1, ...(k > 1 ? { med: 1, battery: 1 } : { can: 1 }) }, { lift: 0.24 });
     // As long as he looks for parts of a motorcycle in this kind of place they lie here, see layout.js.
     const own = Object.keys(LIE).filter((v) => LIE[v].zone === w.zone); L.partSpots = own.map((_, i) => [x + sin(t - 1.2 - i * 1.1) * 2.7, z + cos(t - 1.2 - i * 1.1) * 2.7]);
     watch(L, w, rx, rz, 1.7);

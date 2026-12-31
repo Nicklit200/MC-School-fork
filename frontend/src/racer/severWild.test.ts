@@ -6,7 +6,7 @@ import { createWorld, footprint } from '../../sever/world.js'
 // @ts-ignore: plain JS game module
 import { fresh, regrow, restore } from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
-import { FOES, NODES } from '../../sever/data.js'
+import { FOES, LOOT, NODES } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { SPOTS, spotsOf } from '../../sever/atlas.js'
 // @ts-ignore: plain JS game module
@@ -208,6 +208,9 @@ describe('Sever: something has happened', () => {
     expect(new Set(Array.from({ length: 40 }, (_, i) => happens(s, zone, old, random(i + 1)))).size).toBeGreaterThan(3)
     const w = wood(zone, 3, { event: 'moto' }), stage = w.world.place.W.stage
     for (const k of ['frame', 'tyre']) { const f = w.world.place.finds.find((v: any) => v.piece === k); expect(Math.hypot(f.x - stage.x, f.z - stage.z), k).toBeLessThan(6) }
+    // And in his bag the battery: without it nobody ever gets a motorcycle to run, and boxes have one only now and then.
+    expect(w.world.place.finds.find((v: any) => v.o?.sure?.battery)?.o.title).toBe('Рюкзак мотоциклиста')
+    expect(LOOT.depot.battery[2]).toBeGreaterThan(0.1)
   }, 30000)
 
   it.each(Object.keys(KINDS))('%s: it stands there with something to gain and somebody who guards it', (kind) => {
