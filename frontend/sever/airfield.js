@@ -160,13 +160,13 @@ export const airfield = {
     // Ruts, puddles, signs: here it is soft.
     for (const [x, z, t] of [[-4, -3.4, E], [1, -3.8, E + 0.2], [7, -3, E - 0.2], [-19.4, -3.6, E], [25, -3.6, E], [2, 11.2, E], [10, 11.6, E + 0.15], [20, 11, E], [-28, 10.4, E], [28, 11.4, E - 0.2]]) b.at(x, z).mark("tyres", 0x3a2c1e, 0, 0, 1.5, 4.6, t, 0.8, 0.013);
     for (const [x, z, r, t] of [[-6.4, -3.4, 0, 0.3], [4.6, -3.2, 0, 1.2], [10.6, -3.9, 0, 0.2], [23, -3, 0, 2], [6, 10.6, 0, 0.4], [14.6, 11.6, 0, 1.4], [-18.6, -2.6, 0, 0.6]]) b.at(x, z).mark("puddle", 0x3a4a54, 0, 0, 1.7 + (abs(x) % 1), 1.1, t, 0.85, 0.014);
-    for (const [x, z, t] of [[-7.4, -5.2, 0], [11.4, -5.2, 0.1], [21, -5.2, -0.1], [-3, 10.2, 0.1], [12, 10.2, -0.1], [27, 10.2, 0], [-22.6, 10.2, 0.1]]) put("softsign", x, z, t);
+    for (const [x, z, t] of [[-7.4, -5.2, 0], [11.4, -5.2, 0.1], [21, -5.2, -0.1], [-3, 10.2, 0.1], [12, 10.2, -0.1], [27, 10.2, 0], [-22.6, 10.2, 0.1]]) put("softsign", x, z, t, { solid: 0 });
 
     // ---------- lamps ----------
     for (let i = 0; i < 12; i++) { const x = -31 + i * 5.64, part = W.strip12[min(5, i >> 1)]; for (const z of [-1.5, 9.5]) put("runlamp", x, z, 0, { part, hex: i < 1 || i > 10 ? 0xff5a34 : 0xffe0a0 }); } for (const s of [-1, 1]) for (let i = 0; i < 6; i++) put("runlamp", s * 33.2, 0.2 + i * 1.6, 0, { part: W.strip12[s < 0 ? 0 : 5], hex: 0x5aff7a });
     for (const x of [-20, -16.4, -7, -3, 1, 5, 9, 12, 20.6, 25, 29, 32.6]) put("runlamp", x, -5.75, 0, { hex: 0x3a7aff }); for (const [x0, x1] of [[-15.3, -8.7], [12.7, 19.3]]) for (const x of [x0, x1]) for (const z of [-4.2, -2.6]) put("runlamp", x, z, 0, { hex: 0x3a7aff });
-    for (const [x, z, t, text, dark] of [[-8.2, -1.9, 0.2, "А", 0], [20, -1.9, -0.2, "Б", 0], [-20.8, -5, 0, "07-25", 1], [9.6, 10.4, P - 0.2, "25", 1], [-10, 10.4, 0.1, "07", 1], [32, -5.1, 0, "АПРОН", 0]]) put("taxisign", x, z, t, { text, dark });
-    for (const [x, z, t] of [[-22.2, -5.2, 0.4], [10.6, -5.9, 0], [33, 10.6, 0.6], [-13.4, 12.4, 0.2]]) { put("speaker12", x, z, t); (W.horns12 ??= []).push({ x, z, l: 0 }); }
+    for (const [x, z, t, text, dark] of [[-8.2, -1.9, 0.2, "А", 0], [20, -1.9, -0.2, "Б", 0], [-17.4, -1.8, 0, "07-25", 1], [9.6, 10.4, P - 0.2, "25", 1], [-10, 10.4, 0.1, "07", 1], [32, -5.1, 0, "АПРОН", 0]]) put("taxisign", x, z, t, { text, dark });
+    for (const [x, z, t] of [[-25.4, -4, 0.4], [10.6, -5.9, 0], [33, 10.6, 0.6], [-13.4, 12.4, 0.2]]) { put("speaker12", x, z, t); (W.horns12 ??= []).push({ x, z, l: 0 }); }
 
     // ---------- the way in ----------
     put("booth", -12.8, 31, -E); put("gatebar", -13.8, 32.8, P, { up: 1.1 }); put("gatesign", -24.6, 30.6, 0.06, { text: "СЕВЕРНЫЙ" }); fence(-34, 33.4, -21.4, 33.4, "mesh", { wire: true }); fence(-13.2, 33.4, 34, 33.4, "mesh", { wire: true }); fence(-34, 24, -34, 33.4, "mesh", { wire: true }); fence(33.7, 10.6, 33.7, 33.4, "mesh", { wire: true }); fence(-14, 29.4, -14, 26.6, "jersey"); fence(-21, 26, -21, 23, "jersey");
@@ -193,7 +193,7 @@ export const airfield = {
     // Red ones on its roof: they have a battery and have never gone out.
     const beacons = [[2, 2], [-2, -2]].map(([x, z]) => W.own((q) => q.ball("!plain", 0xff3a24, 0, 0, 0, 0.13, 0.16, 0.13, 8, 6), TOWER12[0] + 2.7 + x, 14.6, TOWER12[1] + 2.7 + z)), tower = W.houses.find((h) => h.id === "tower");
     W.movers.push((t) => { const on = t % 1.8 < 0.9 && tower.tops[0].shown > 0.5; for (const m of beacons) m.visible = on; });
-    put("genset12", SPOTS12.gen.x, SPOTS12.gen.z - 1.7, 0, { to: [-2.7, -1.6] }); put("softsign", -23.4, -5.4, 0.4); put("barrel", -20.2, -10.6, 0, { hex: 0xa8543c }); put("aerial8", -32, -8.4, 0); put("windsock", -31.6, -3.4, 0);
+    put("genset12", SPOTS12.gen.x, SPOTS12.gen.z - 1.7, 0, { to: [-2.7, -1.6] }); put("barrel", -20.2, -10.6, 0, { hex: 0xa8543c }); put("aerial8", -32, -8.4, 0); put("windsock", -31.6, -3.4, 0);
 
     // ---------- the store of petrol ----------
     fence(-33.4, -20.4, -29.2, -20.4, "mesh", { wire: true }); fence(-25.6, -20.4, -21.8, -20.4, "mesh", { wire: true }); fence(-21.8, -20.4, -21.8, -33.4, "mesh", { wire: true }); fence(-33.6, -20.4, -33.6, -33.4, "mesh", { wire: true });
