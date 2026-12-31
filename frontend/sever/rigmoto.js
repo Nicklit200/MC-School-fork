@@ -1,7 +1,7 @@
 // The motorcycle as it stands before him: its own things from moto.js, each of them alone, where it belongs and with what holds it.
-// The bars of steel become what one bends out of them: handlebar, exhaust, the guard in front with its lamp, the rack with his box.
+// The bars of steel become what one bends out of them: handlebar, exhaust, the guard in front with its lamp, the rack with his bags.
 // The nose looks along +z, y 0 is the ground. In the yard it is the same drawing with coarser wheels.
-import { FORE, HEAD, HUB, OLIVE, REAR, block, frame, tank, wheel } from "./moto.js";
+import { FORE, HEAD, HUB, OLIVE, REAR, luggage as bags, block, frame, tank, wheel } from "./moto.js";
 import { box } from "./models.js";
 import { rev } from "./fogsound.js";
 
@@ -57,17 +57,8 @@ function front(b) {
   b.lathe("*plain", OLIVE, [[0, 0], [0.05, 0.008], [0.085, 0.045], [0.106, 0.1], [0.112, 0.16], [0.1, 0.162]], 0, 0.88, 0.5, 26, E).ring("*metal", 0xe4eaea, 0, 0.88, 0.664, 0.107, 0.0105, E, 0, 0, 28, 7).lathe("*plain", 0xfff2c4, [[0.1, 0], [0.075, 0.018], [0.04, 0.028], [0, 0.031]], 0, 0.88, 0.66, 24, E);
   sides((s) => b.rod("*metal", IRON, s * 0.108, 0.88, 0.58, s * 0.1, 0.86, 0.47, 0.009, 7));
 }
-// A box of boards with a lid on a rack, a rolled blanket on it, a bag of canvas on each side.
-function luggage(b) {
-  b.box("*metal", 0x59646a, 0, 0.73, -0.86, 0.5, 0.018, 0.6); sides((s) => b.rod("*metal", 0x59646a, s * 0.13, 0.735, -0.6, s * 0.12, 0.69, -0.5, 0.009, 7).rod("*metal", 0x59646a, s * 0.2, 0.735, -1.1, s * 0.12, HUB + 0.02, REAR, 0.009, 7));
-  const tone = [0xd8ac70, 0xc89a5e, 0xe2ba80];
-  for (let i = 0; i < 3; i++) { sides((s) => b.box("wood", tone[(i + (s > 0 ? 1 : 0)) % 3], 0, 0.748 + i * 0.098, -0.86 + s * 0.22, 0.56, 0.092, 0.018).box("wood", tone[(i + (s > 0 ? 2 : 0)) % 3], s * 0.272, 0.748 + i * 0.098, -0.86, 0.018, 0.092, 0.424)); }
-  for (let i = 0; i < 4; i++) b.box("wood", tone[i % 3], 0, 1.043, -1.048 + i * 0.126, 0.6, 0.026, 0.12);
-  sides((s) => sides((z) => { b.box("*metal", 0x59646a, s * 0.262, 0.745, -0.86 + z * 0.212, 0.05, 0.296, 0.05); for (let i = 0; i < 3; i++) b.ball("*metal", 0xc8d0d2, s * 0.29, 0.79 + i * 0.098, -0.86 + z * 0.2, 0.007, 0.007, 0.007, 6, 4); }));
-  for (const z of [-0.98, -0.74]) { b.box("plain", STRAP, 0, 1.068, z, 0.61, 0.007, 0.034); sides((s) => b.box("plain", STRAP, s * 0.29, 0.76, z, 0.007, 0.31, 0.034)); }
-  b.frame(0, 1.128, -0.86, 0, 0.05, E, () => b.lathe("fabric", CANVAS, [[0, -0.27], [0.05, -0.268], [0.062, -0.25], [0.066, 0], [0.062, 0.25], [0.05, 0.268], [0, 0.27]], 0, 0, 0, 16)); for (const x of [-0.15, 0.15]) b.ring("plain", STRAP, x, 1.128, -0.86, 0.068, 0.0085, 0, 0, E, 18, 5);
-  sides((s) => { b.soft("fabric", 0xa8a878, s * 0.36, 0.36, -0.74, 0.17, 0.34, 0.46, 0.045).soft("fabric", CANVAS, s * 0.37, 0.56, -0.74, 0.185, 0.16, 0.48, 0.045); for (const z of [-0.86, -0.62]) b.box("plain", STRAP, s * 0.458, 0.44, z, 0.012, 0.22, 0.035).box("*metal", 0xe0b850, s * 0.466, 0.51, z, 0.008, 0.036, 0.046); });
-}
+// The rack with both bags and the blanket, see moto.js. coarse: only for the yard.
+const luggage = (b, coarse = false) => bags(b, { fine: !coarse });
 // The tank from moto.js, with ribs on the rubber for his knees and a name on the side.
 function petrol(b) {
   b.frame(0, 0.745, 0.13, 0.04, 0, 0, () => {
@@ -138,7 +129,7 @@ export function yard(b, n) {
     if (n("block")) b.frame(0, 0.2, 0.02, 0, 0, 0, () => block(b));
     if (n("gastank")) b.frame(0, 0.745, 0.13, 0.04, 0, 0, () => tank(b, OLIVE));
     if (n("battery")) battery(b);
-    steel.forEach((f, i) => n("steel") > i && f(b));
+    steel.forEach((f, i) => n("steel") > i && f(b, true));
   });
 }
 // It coughs, catches and runs: smoke from both pots, all of it trembles a little, and once he gives it the spurs.

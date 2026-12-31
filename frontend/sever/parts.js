@@ -50,7 +50,7 @@ export function createParts(g) {
     g.play("clang");
     setTimeout(() => g.play("level"), 260);
     if (got.k === "moto") {
-      setTimeout(() => { if (!g.busy()) hang('<span class="shine">' + g.art("moto") + "</span><h3>Мотоцикл готов</h3><div><p>Увозит 30 ячеек. Сядьте на него и выезжайте за границу. На дорогу сквозь туман нужна канистра</p></div>", 7600); g.toward?.("moto"); }, 500);
+      setTimeout(() => { if (!g.busy()) hang('<span class="shine">' + g.art("moto") + "</span><h3>Мотоцикл готов</h3><div><p>Увозит 45 ячеек. Сядьте на него и выезжайте за границу. На дорогу сквозь туман нужна канистра</p></div>", 7600); g.toward?.("moto"); }, 500);
       // The mechanic has the first word.
       return void setTimeout(() => g.speak(RUNS), 5000);
     }

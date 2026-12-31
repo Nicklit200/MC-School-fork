@@ -22,7 +22,8 @@ import { capOn } from "./kits/bags.js";
 import { home } from "./homes.js";
 import { part, wreck } from "./wreck.js";
 import { Batch } from "./batch.js";
-import { ICONS as RIDES, STANDS, parked, wrecked } from "./moto.js";
+import { ICONS as RIDES, STANDS, motorcycle, parked, wrecked } from "./moto.js";
+import { ICONS as HUNG } from "./motokit.js";
 import { UPRIGHT } from "./papers.js";
 import { CURIOS, DECOR, clad } from "./curios.js";
 import { brood, known } from "./brood.js";
@@ -591,9 +592,11 @@ export function pose(r, { phase = 0, move = 0, crouch = 0, act = 0, idle = 0, un
 // The motorcycle and what belongs to it, see moto.js.
 const metalwork = (draw, seed) => { const b = new Batch(); b.at(0, 0); draw(b); return unpack(b, [Infinity], seed); };
 // Items double as icons and as things in the hero's hand. Handles point up.
-const ICONS = { ...RIDES, ...UPRIGHT, ...CURIOS };
+const ICONS = { ...RIDES, ...HUNG, ...UPRIGHT, ...CURIOS };
 // What is drawn elsewhere with the tools of this file, and told here once that is there: the parts of the bicycle, see rigicons.js.
 export const MORE = {};
+// His motorcycle with what hangs on it, see outfit.js. large: for the big picture in its window.
+export const ridden = (kit, large = false) => ({ mesh: (at) => { const m = metalwork((b) => motorcycle(b, { kit, fine: large })), g = new T.Group(); m.rotation.y = large ? -1.02 : RIDES.moto[1]; g.add(m); at?.add(g); return g; } });
 export function item(k) {
   if (MORE[k]) return MORE[k]();
   // What can be hung on the car, for its window.
@@ -846,7 +849,7 @@ export function scenery(t, grade = 0, seed) {
   if (t === "titan") return vein();
   if (t === "furnace" && grade > 0) return forge();
   if (t === "booth" || t === "wagon" || t === "trailer") return boothOf(t);
-  if (t === "moto") return metalwork(parked);
+  if (t === "moto") return metalwork((b) => parked(b, { kit: grade?.kit || {} }));
   if (t === "oldmoto") return metalwork((b) => wrecked(b, grade || {}));
   // What the car needs, on the two small maps where it lies.
   if (t === "v8stand" || t === "wheelstand") return metalwork((b) => { const q = STANDS[t === "v8stand" ? "v8" : "bigwheel"]; q.around(b); if (!grade?.got) q.part(b); });

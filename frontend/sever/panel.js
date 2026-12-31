@@ -597,6 +597,8 @@ export function createPanel(g) {
     // The car: a look at one of its parts or colours, or something is done to it before his eyes.
     else if (cmd === "grom") { if (a === "see") { part = b; play("click"); return redraw(); } close(); return g.garage(b === undefined ? a : a + ":" + b); }
     else if (cmd === "base") return g.base(a);
+    // Something for his motorcycle, see outfit.js: it is put on where that stands.
+    else if (cmd === "moto") { close(); return g.hang(a); }
     else if (cmd === "trunk") { if (hand) hand = null; else begin("trunk", "trunk", 1, labor.FIT, () => { if (!addTrunk(s)) return 0; g.fitted(); return 1; }); }
     else if (cmd === "seek") { s.track = a; close(); return g.changed(); }
     // Only the plan changes, the list stays where it is.

@@ -75,13 +75,14 @@ const hang = (at, mesh, [x, y, z]) => { mesh.position.set(-x, -y, -z); at.add(me
 const metal = (draw) => { const b = new Batch(); b.at(0, 0); draw(b); return unpack(b, [Infinity]); };
 // What he sits on, with its handles. seat: where he sits, grips: half as wide as his hands lie, how high, how far in front, pegs:
 // the same for his feet while nothing turns under them. bend: how far he leans forward. lamp: where its light comes from.
-export function mount(k, grade = 0) {
+// kit: what hangs on the motorcycle, see outfit.js.
+export function mount(k, grade = 0, kit = {}) {
   const g = new T.Group(), body = joint(g, [0, 0, 0]), at = k === "moto" ? { bar: HEAD, fore: [0, HUB, FORE], rear: [0, HUB, REAR] } : AXLE, bar = joint(body, at.bar), fore = joint(bar, at.fore.map((v, i) => v - at.bar[i])), rear = joint(body, at.rear);
   if (k === "moto") {
-    body.add(metal((b) => motorcycle(b, { front: false, rear: false, only: "body" })));
-    hang(bar, metal((b) => motorcycle(b, { front: false, rear: false, only: "bar" })), at.bar);
-    for (const w of [fore, rear]) w.add(metal((b) => tyred(b)));
-    return { k, g, body, bar, fore, rear, crank: null, stand: null, wide: 0.33, seat: [0, 0.89, -0.36], grips: [0.36, 1.07, 0.21], pegs: [0.24, 0.26, -0.12], bend: 0.3, lamp: [0, 0.88, 0.7] };
+    body.add(metal((b) => motorcycle(b, { front: false, rear: false, only: "body", kit })));
+    hang(bar, metal((b) => motorcycle(b, { front: false, rear: false, only: "bar", kit })), at.bar);
+    for (const w of [fore, rear]) w.add(metal((b) => tyred(b, { studs: !!kit.spikes })));
+    return { k, g, body, bar, fore, rear, crank: null, stand: null, wide: 0.33, seat: [0, 0.89, -0.36], grips: [0.36, 1.07, 0.21], pegs: [0.24, 0.26, -0.12], bend: 0.3, lamp: kit.lamp ? [0, 0.9, 0.78] : [0, 0.88, 0.7] };
   }
   const kits = Object.fromEntries(["frame", "bar", "fore", "rear", "crank", "stand"].map((n) => [n, new Kit()])), crank = joint(body, AXLE.crank), stand = joint(body, [0.06, 0.4, -0.12]);
   bicycle(kits, grade);

@@ -1,7 +1,7 @@
 import * as T from "three";
 import { ITEMS, BUFFS, WEARS, RECIPES, BUILDS, SKILLS, madeAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FOLK, SPOT, HEAVY, SAFES, REGROW } from "./data.js";
 import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, guard, buffed, feast, lasts, level, maxHp, cureOf, findTool, wearOut, progress, howFar, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isFort, fortHp, rank, bonus, points, canLearn, effort, spend, errand, hereOf, errands, raise, KIN, staffed, nextLevel, gone, leaves, regrow, replaced, alone, voiced } from "./inventory.js";
-import { survivor, human, FACES, infected, beast, pose, item, dispose, textures } from "./models.js";
+import { survivor, human, FACES, infected, beast, pose, item, dispose, ridden, textures } from "./models.js";
 import { createWorld, prepare, lootFor } from "./world.js";
 import { createPanel } from "./panel.js";
 import { createBase } from "./basewin.js";
@@ -20,6 +20,7 @@ import { gradeOf, rareOf } from "./rarity.js";
 import { ROADS, RUN, cleared, firstLock, isRun, lockOf, opensWith, leg, trip } from "./roads.js";
 import { BACK, FORGOT, NEWS, SIT, TIGHT, WHY, afoot, awaits, busyAt, came, carried, depart, grounded, isBeyond, isFar, lack, lineOf, mount, needOf, oiled, owed, takeOf } from "./cycle.js";
 import { PAINTS, ROAR, TITLE as LOUD, chore, dents, hang, mend as steelIt, paint, runs, shape, towed } from "./grom.js";
+import * as gear from "./outfit.js";
 import { LIE, next as nextPart, where as whereabouts } from "./wheels.js";
 import { createParts } from "./parts.js";
 import { lighten } from "./pack.js";
@@ -184,7 +185,7 @@ function dressed(how, k) {
   return { ...o, kit: { ...o.kit, ...(k === "rack" ? { rack: true, lamps: true } : k === "turbo" ? { pipes: true } : { [k]: true }) } };
 }
 // Its pictures are taken anew as soon as something has been done to it.
-const repose = () => { for (const k of Object.keys(iconCache)) if (/^(grom$|with-|tone-)/.test(k)) delete iconCache[k]; };
+const repose = () => { for (const k of Object.keys(iconCache)) if (/^(grom$|with-|tone-|moto$|ride)/.test(k)) delete iconCache[k]; };
 // What he makes at the table is shown as it lies there when it is ready, a little tilted: tools across the picture, clothes from
 // the front, whatever something is in from above.
 const POSE = { roll: [0.3, -0.35, 0.62], sway: [0.1, -0.28, 0], turn: [-0.92, 0, 0.12] }, onTable = (k) => (KITS[k] && !SHEET.includes(k) ? KITS[k] : null);
@@ -195,7 +196,8 @@ function icon(k) {
   if (views[k] && !ITEMS[k]) return views[k]();
   // The car in the window is the one that stands in the yard, with everything that has been done to it. "with-ram", "tone-2": the
   // same with what he could hang on it, or in another colour.
-  const [how, one] = k.split("-"), auto = k === "grom" || how === "with" || how === "tone", own = k === "grom" && cars?.grom?.model, holder = new T.Group(), kit = onTable(k), m = own ? twin(own) : auto && k !== "grom" ? car(dressed(how, one)) : (kit ? arm(k) : item(k)).mesh(holder);
+  // His motorcycle with all that hangs on it, and "ride-ram": with one thing more, see outfit.js.
+  const [how, one] = k.split("-"), ride = how === "ride", auto = k === "grom" || how === "with" || how === "tone", own = k === "grom" && cars?.grom?.model, holder = new T.Group(), kit = onTable(k), m = own ? twin(own) : auto && k !== "grom" ? car(dressed(how, one)) : (ride || k === "moto" ? ridden({ ...gear.kitOf(s), ...(one ? { [one]: 1 } : {}) }, ride) : kit ? arm(k) : item(k)).mesh(holder);
   if (auto && !m.parent) { m.position.set(0, 0, 0); m.scale.setScalar(1); holder.add(m); }
   if (k === "bat" || k === "machete") m.rotation.set(0, 0.9, 0);
   holder.rotation.set(0.42, ["box", "smallbox", "chest", "crate", "plank", "birchplank", "oakplank", "mapleplank", "wardrobe", "cloth", "furnace", "saw", "gunbench", "loop", "gate", "siren"].includes(k) ? -0.6 : ["bat", "machete", "hide", "jeans", "jacket", "water"].includes(k) ? 0 : 0.5, -(TILT[k] ?? 0), "XYZ");
@@ -209,11 +211,12 @@ function icon(k) {
   lie(k, holder, m);
   if (kit) { m.setRotationFromMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(1, 0, 0), new T.Vector3(0, -1, 0))); m.position.set(0, 0, 0); holder.position.set(0, 0, 0); holder.rotation.set(...POSE[kit.show]); }
   // The car in its best light, on a picture of its own shape.
-  const [w, h] = auto ? [440, 260] : [160, 160];
+  const [w, h] = auto || ride ? [440, 260] : [160, 160];
+  if (ride) holder.rotation.set(0.3, 0, 0);
   if (auto) { m.rotation.set(0, -0.86, 0); holder.rotation.set(0.4, 0, 0); }
   const bounds = new T.Box3().setFromObject(holder, true), size = bounds.getSize(new T.Vector3()), mid = bounds.getCenter(new T.Vector3()), c = document.createElement("canvas");
   shoot(holder, c, w, h, () => {
-    studioCam.position.set(mid.x, mid.y, mid.z + size.z / 2 * (auto ? 0.4 : 1) + (Math.max((size.x * h) / w, size.y) * 0.56) / Math.tan(0.21));
+    studioCam.position.set(mid.x, mid.y, mid.z + size.z / 2 * (auto || ride ? 0.4 : 1) + (Math.max((size.x * h) / w, size.y) * 0.56) / Math.tan(0.21));
     studioCam.lookAt(mid);
   });
   // Its body belongs to the one in the yard.
@@ -2201,6 +2204,14 @@ function garage(what) {
     float(cars.grom || s, cmd === "mend" ? "«Гром»: " + s.grom.hp + " из 100" : "Готово", "good");
   });
 }
+// Something is hung on his motorcycle: first it is written down, then it can be seen, see outfit.js and hanging.js.
+function hangOn(k) {
+  if (!gear.hang(s, k)) return void play("full");
+  repose();
+  gainXp(35);
+  changed();
+  saddle.hang(k, () => float(world.objects.find((o) => o.t === "moto" && o.built) || s, "Готово", "good"));
+}
 const helpers = {
   // How much of a blow somebody feels: whoever strikes for the hero asks here as well, see kinds.js.
   takes: (...a) => kinds.takes(...a),
@@ -2327,7 +2338,7 @@ function sigh(t, k, goes) {
 
 const panel = createPanel({
   get table() { return table; }, rig: (k) => rigs.open(k),
-  views, settle: town, plots, orders, garage: (what) => garage(what), get trade() { return circuit.trade; },
+  views, settle: town, plots, orders, garage: (what) => garage(what), hang: (k) => hangOn(k), get trade() { return circuit.trade; },
   // A big place starts to load as soon as it is picked on the map.
   warm: (i) => prepare(i, sharp()).catch(() => {}),
   s, icon, figure: setFigure, say, changed, consume, sheet: (k) => { const v = paperOf(k); return typeof v === "string" ? v : v?.toDataURL?.() || ""; }, begin() { banner("Часть первая", CHAPTERS[0].part); setTimeout(() => current(s)?.say && speak(current(s).say), 2600); }, craft, toil, roast, place, travel,

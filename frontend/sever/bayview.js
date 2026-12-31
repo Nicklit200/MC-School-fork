@@ -10,14 +10,15 @@ import { PARTS, dead, done as fitted, runs } from "./grom.js";
 import { homed } from "./carbay.js";
 import { firstLock } from "./roads.js";
 import * as rig from "./rig.js";
+import * as ride from "./motoview.js";
 
 // The cards that are neither a building nor a recipe: first the box, and at the very end the car.
-export const EXTRA = ["trunk", "grom"];
+export const EXTRA = ["trunk", ...ride.RECIPES, "grom"];
 const card = (k, name, on, { ready, done, lock }, art) => '<button data-op="recipe:' + k + '" class="card' + (on ? " on" : "") + (ready || done ? " ready" : "") + '">' + art(k) + "<span>" + name + "</span>" + (ready || done ? "<em>" + glyph("check") + "</em>" : "") + (lock ? "<u>" + glyph("lock") + "<b>" + lock + "</b></u>" : "") + "</button>";
 // before: the cards of everything else that is made here.
-export const cards = (s, recipe, art, before) => card("trunk", TRUNK.name, recipe === "trunk", { ready: canTrunk(s), done: hasTrunk(s) }, art) + before + one(s, recipe, art);
+export const cards = (s, recipe, art, before) => card("trunk", TRUNK.name, recipe === "trunk", { ready: canTrunk(s), done: hasTrunk(s) }, art) + before.replace(/<button data-op="recipe:moto".*?<\/button>/, (c) => c + ride.cards(s, recipe, art)) + one(s, recipe, art);
 // How many of them he can make now, for the number on top.
-export const ready = (s) => +canTrunk(s) + able(s);
+export const ready = (s) => +canTrunk(s) + ride.able(s) + able(s);
 
 // tools: what panel.js lends: art, btn, mats.
 // part: the one of the five parts he wants to know more about.
@@ -27,7 +28,8 @@ export function plan(s, recipe, { art, btn, mats, answer = "", part, pin }) {
     const no = trunkNo(s), done = hasTrunk(s);
     return '<section class="plan make"><div class="blue">' + art("trunk") + "<h2>" + TRUNK.name + "</h2><small>" + (answer || "мест: " + TRUNK.cells + " вместо " + BUILDS.bike.cells) + "</small></div><p>" + TRUNK.note + "</p>" + (done ? "" : mats(TRUNK.cost)) + (no && !done ? '<p class="warn">' + no + ".</p>" : "") + "<footer>" + btn("trunk", done ? "Уже на велосипеде" : "Собрать", "gold wide", !canTrunk(s)) + "</footer></section>";
   }
-  return kit(s, recipe, { art, btn, part, pin });
+  if (ride.RECIPES.includes(recipe)) return ride.plan(s, recipe, { art, btn, part, pin });
+  return recipe === "moto" && rig.whole(s, recipe) ? ride.whole(s, { art }) : kit(s, recipe, { art, btn, part, pin });
 }
 // Bicycle and motorcycle: a tile for each thing it takes, what is on already with a tick, under the one he has touched where it
 // lies, and the button that opens it, see rigview.js. part: the thing he wants to know more about.

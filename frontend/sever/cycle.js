@@ -79,7 +79,8 @@ export const WHY = {
 // ---------- the motorcycle ----------
 // s.cycle.out: what he has come on, on this outing, true for the bicycle, "moto" for the motorcycle, "grom" for the car. at: where
 // it stands out there, [x, z, rot]. pick: what he sat on last.
-// tank: one canister lasts there and back. 1: it is in the tank and nothing has come of it yet, 2: he is out with it.
+// tank: one canister lasts there and back. 1: it is in the tank and nothing has come of it yet, 2: he is out with it. half: with the
+// canister on its frame, see outfit.js, it is good for a second outing, and the first one is behind him.
 // So neither a lost run nor a new start of the page costs a second one, and back home, however he got there, it is empty.
 // At home every canister counts, out there only those he has with him.
 const cans = (s) => (s.zone ? [s.bag, waiting(s)?.t === "truck" ? s.truck : waiting(s)?.store].filter(Boolean) : lists(s));
@@ -161,7 +162,7 @@ export function mount(s, place, ride = true) {
   q.drop = !ride && full !== 2;
   if (!ride || full) return;
   pour(s, car ? CANS : 1);
-  if (car) s.grom.tank = 1; else q.tank = 1;
+  if (car) s.grom.tank = 1; else { q.tank = 1; delete q.half; }
 }
 // It is out of the yard. Should it come back without him it stands where he had taken it from: the car in its room, bicycle and
 // motorcycle in the garage as soon as there is one.
@@ -190,7 +191,8 @@ export function depart(s, place) {
   delete q.at;
   // He is out there with it now, and at home again the canister has done its work.
   if (q.out === "moto" && !q.drop) q.tank = 2;
-  else if (!place && q.tank === 2) q.tank = 0;
+  // With a canister on the frame one filling is good for two outings: after the first one the tank counts as full once more.
+  else if (!place && q.tank === 2) { q.tank = moto(s)?.kit?.can && !q.half ? 1 : 0; if (q.tank) q.half = 1; else delete q.half; }
   if (s.grom) { if (q.out === "grom" && !q.drop) s.grom.tank = 2; else if (!place && s.grom.tank === 2) s.grom.tank = 0; }
   // Wherever it had stopped: at home it stands in its room again.
   if (s.grom) s.grom.left = place && q.out === "grom" && dead(s) ? 1 : 0;
@@ -284,7 +286,7 @@ const whole = (v, top) => Math.min(top, Math.max(0, Math.floor(+v) || 0)), THING
 // and nobody is left behind out there: he gets home with all he has.
 export function saddle(s) {
   const old = !s.cycle || typeof s.cycle !== "object", v = old ? {} : s.cycle, lying = (Array.isArray(v.wrecks) ? v.wrecks : [v.wreck]).filter((w) => w && NEAR.includes(w.zone) && Number.isFinite(w.seed)).filter((w, i, l) => stays(w) || l.slice(0, i).filter((q) => !stays(q)).length < 3).slice(0, 9), has = bike(s), big = moto(s), out = isFar(s.zone) || isFar(s.due), on = big && v.out === "moto" ? "moto" : runs(s) && v.out === "grom" ? "grom" : !!has && !!v.out;
-  s.cycle = { dry: whole(v.dry, 99), had: { ...Object.fromEntries(PARTS.map((k) => [k, old || v.had?.[k] === undefined ? got(s, k) : whole(v.had[k], 99)])), bike: !!has }, ...(Number.isFinite(v.day) ? { day: v.day } : {}), wrecks: lying.map((w) => ({ zone: w.zone, seed: w.seed, look: whole(w.look, LOOKS - 1), ...(w.frame ? { frame: true } : {}), got: THINGS.includes(w.got) ? w.got : w.got ? "no" : "", ...(stays(w) ? { wait: true } : {}) })), out: on, tank: big ? Math.min(2, whole(v.tank, 2)) : 0, ...(FLEET.includes(v.pick) ? { pick: v.pick } : {}), ...(v.drop && s.zone ? { drop: true } : {}), ...(s.zone && spotted(v.at) ? { at: v.at } : {}), parts: null };
+  s.cycle = { dry: whole(v.dry, 99), had: { ...Object.fromEntries(PARTS.map((k) => [k, old || v.had?.[k] === undefined ? got(s, k) : whole(v.had[k], 99)])), bike: !!has }, ...(Number.isFinite(v.day) ? { day: v.day } : {}), wrecks: lying.map((w) => ({ zone: w.zone, seed: w.seed, look: whole(w.look, LOOKS - 1), ...(w.frame ? { frame: true } : {}), got: THINGS.includes(w.got) ? w.got : w.got ? "no" : "", ...(stays(w) ? { wait: true } : {}) })), out: on, tank: big ? Math.min(2, whole(v.tank, 2)) : 0, ...(big && v.half && v.tank > 0 ? { half: 1 } : {}), ...(FLEET.includes(v.pick) ? { pick: v.pick } : {}), ...(v.drop && s.zone ? { drop: true } : {}), ...(s.zone && spotted(v.at) ? { at: v.at } : {}), parts: null };
   s.cycle.parts = settle(s, v.parts);
   for (const b of s.built || []) if (b.from && !spotted(b.from)) delete b.from;
   // Who sat on something when the page went away sits on it again.
