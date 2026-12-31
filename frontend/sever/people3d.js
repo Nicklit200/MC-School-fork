@@ -487,8 +487,8 @@ export function doze(r, t) {
 }
 
 // ---------- where it all comes from ----------
-// Written by tools/people/low.js. people.json tells about every piece when it is worn and where it lies in people.bin; it comes with the
-// code, for a file as small as this one the build would turn into an address that the site does not allow. people.webp are the colours.
+// Written by tools/people/low.js. people.json tells about every piece when it is worn and where its cage lies in people.bin; it comes with
+// the code, for a small file the build would turn into an address that the site does not allow. people.webp are the colours.
 const files = { list };
 let come;
 // His bones have arrived, or never will: only then the game may put him anywhere, or the old one would stand there first. For the colours it
@@ -505,7 +505,7 @@ function open() {
   const { list, bin, sheet } = files;
   if (!list || !bin || !sheet?.image) return false;
   delete files.list;
-  try { take(list, bin, sheet); } catch { kit = null; }
+  try { take(list, bin, sheet); } catch (e) { kit = null; if (import.meta.env?.DEV) console.error("people", e); }
   return !!kit;
 }
 export const there = () => !!kit || open();
@@ -515,33 +515,71 @@ export const drop = () => { kit = null; };
 // How one joint of the file is called here: there the side with x > 0 comes first and the other one has a minus.
 const ours = (name) => BONES[/^(hips|torso|head)$/.test(name) ? name : name.replace("-", "") + (name.endsWith("-") ? 0 : 1)];
 const SLOT = { body: 1, legs: 3, feet: 4, head: 5 };
+// A cage becomes facets: every field between four of its points is one, with four corners of its own. This is the arithmetic of facets() in
+// tools/people/cage.js, where the colours were painted for it. P: the points of a cage in metres, soft(i): how round it looks at a point,
+// like: what came out for the other one of them, so that both have the same corners. Returns { fields, pos, nor, uv, tris, points }.
+export function unfold({ w: W, h: H, open, turned = 0, place: [x0, y0, wide, tall] }, size, P, soft, like) {
+  const cols = open ? W - 1 : W, at = (i, j) => (j * W + (i % W)) * 3, fields = like?.fields || [], flat = [], round3 = new Float64Array(W * H * 3), sign = turned & (like ? 2 : 1) ? -1 : 1, n = [0, 0, 0];
+  const cross = (a, b, c, d) => { const x = P[b] - P[a], y = P[b + 1] - P[a + 1], z = P[b + 2] - P[a + 2], u = P[d] - P[c], v = P[d + 1] - P[c + 1], w = P[d + 2] - P[c + 2]; n[0] = y * w - z * v; n[1] = z * u - x * w; n[2] = x * v - y * u; return hypot(n[0], n[1], n[2]); };
+  const four = (i, j) => [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)], add = (i, j) => { const q = four(i, j), l = cross(q[0], q[2], q[1], q[3]); if (l < 1e-9 && !like) return false; for (const a of q) for (let c = 0; c < 3; c++) round3[a + c] += sign * n[c]; flat.push(...n.map((v) => (sign * v) / (l || 1))); return true; };
+  if (like) for (let f = 0; f < fields.length; f += 2) add(fields[f], fields[f + 1]);
+  else for (let j = 0; j < H - 1; j++) for (let i = 0; i < cols; i++) if (add(i, j)) fields.push(i, j);
+  // Rows that run together in one point share their direction.
+  for (let j = 0; j < H; j++) {
+    let same = true;
+    const s = [0, 0, 0];
+    for (let i = 0; i < W; i++) for (let c = 0; c < 3; c++) { s[c] += round3[at(i, j) + c]; if (P[at(i, j) + c] !== P[at(0, j) + c]) same = false; }
+    for (let i = 0; i < W; i++) { const a = at(i, j); if (same) for (let c = 0; c < 3; c++) round3[a + c] = s[c]; const l = hypot(round3[a], round3[a + 1], round3[a + 2]) || 1; for (let c = 0; c < 3; c++) round3[a + c] /= l; }
+  }
+  const pos = [], nor = [], uv = [], tris = [], points = [], far = (a, b) => hypot(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2]);
+  // Columns and rows lie in the picture as far apart as they are on him.
+  const steps = (count, len) => { const l = [0]; for (let i = 0; i < count; i++) l.push(l[i] + max(0.004, len(i))); return l.map((v) => v / l[count]); };
+  const gu = like ? null : steps(cols, (i) => { let m = 0; for (let j = 0; j < H; j++) m = max(m, far(at(i + 1, j), at(i, j))); return m; }), gv = like ? null : steps(H - 1, (j) => { let m = 0; for (let i = 0; i < W; i++) m += far(at(i, j + 1), at(i, j)) / W; return m; });
+  for (let f = 0; f < fields.length / 2; f++) {
+    const i = fields[f * 2], j = fields[f * 2 + 1], q = four(i, j);
+    q.forEach((a, e) => {
+      const k = soft(a / 3), v = [0, 1, 2].map((c) => flat[f * 3 + c] + (round3[a + c] - flat[f * 3 + c]) * k), l = hypot(...v) || 1;
+      pos.push(P[a], P[a + 1], P[a + 2]); nor.push(...v.map((x) => round((x / l) * 127))); points.push(a / 3);
+      if (!like) uv.push(round(((x0 + gu[e === 1 || e === 2 ? i + 1 : i] * wide) / size) * 65535), round((1 - (y0 + (1 - gv[e > 1 ? j + 1 : j]) * tall) / size) * 65535));
+    });
+    // Two corners that lie on each other leave a triangle.
+    if (!like) for (const [a, b] of [[1, 2], [2, 3]]) if (cross(q[0], q[a], q[0], q[b]) > 1e-9) tris.push(f * 4, f * 4 + (sign < 0 ? b : a), f * 4 + (sign < 0 ? a : b));
+  }
+  return { fields, pos, nor, uv, tris, points };
+}
 // All pieces become one long list of corners, for him and for her. What has two sides is in the file once: the other one is its mirror.
-export function take({ unit, bones, pieces }, buffer, sheet) {
-  const total = pieces.reduce((n, p) => n + p.n * (p.sides ? 2 : 1), 0), name = bones.map(ours), pos = [0, 1].map(() => new Float32Array(total * 3)), nor = [0, 1].map(() => new Int8Array(total * 4)), uv = new Uint16Array(total * 2), own = new Uint8Array(total * 4), share = new Uint8Array(total * 4), mark = new Uint8Array(total * 2), known = new Set(), list = [];
-  let at = 0;
-  for (const p of pieces) {
+export function take({ v, sheet: size, unit, bones, pieces }, buffer, sheet) {
+  if (v !== 3) throw new Error("people.json is an old one: node sever/tools/people/low.js");
+  const name = bones.map(ours), known = new Set(), list = [], both = pieces.map((p) => {
     let o = p.at;
-    const { n } = p, part = (Kind, size) => { const v = new Kind(buffer, o, n * size); o += v.byteLength; return v; }, place = part(Int16Array, 3), place2 = p.lady ? part(Int16Array, 3) : place, uvs = part(Uint16Array, 2), tris = new Uint16Array(buffer, o, p.m);
-    o += tris.byteLength;
-    const normal = part(Int8Array, 3), normal2 = p.lady ? part(Int8Array, 3) : normal, joints = part(Uint8Array, 3), weights = part(Uint8Array, 3);
+    const n = p.w * p.h, part = (Kind, many) => { const v = new Kind(buffer, o, n * many); o += v.byteLength; return v; }, metres = () => Float64Array.from(part(Int16Array, 3), (v) => v / unit), his = metres(), hers = p.lady ? metres() : null, joints = part(Uint8Array, 3), weights = part(Uint8Array, 3), round1 = p.soft === undefined ? part(Uint8Array, 1) : null, soft = round1 ? (i) => round1[i] / 255 : () => p.soft;
+    const a = unfold(p, size, his, soft);
+    return { p, a, b: hers ? unfold(p, size, hers, soft, a) : a, joints, weights };
+  }), total = both.reduce((n, { p, a }) => n + a.points.length * (p.sides ? 2 : 1), 0), pos = [0, 1].map(() => new Float32Array(total * 3)), nor = [0, 1].map(() => new Int8Array(total * 4)), uv = new Uint16Array(total * 2), own = new Uint8Array(total * 4), share = new Uint8Array(total * 4), mark = new Uint8Array(total * 2);
+  let at = 0;
+  for (const { p, a, b, joints, weights } of both) {
     const on = [p.for].flat().map((v) => v.split(/[&+]/)), corners = [], dye = { skin: 1, hair: 2, stubble: 4 }[p.tint] || 0;
     for (const v of on.flat()) known.add(v);
     // Only what is a thing of its own can be torn, not what is seen without it as well.
     const bag = on.every((v) => v.some((q) => q.startsWith("back:"))), strap = bag && p.id.includes("strap");
-    const slots = Object.keys(SLOT).filter((slot) => on.every((v) => v.some((q) => q.startsWith(slot + ":") && !q.endsWith(":none")))), slot = dye ? 0 : SLOT[slots[0]] || 0;
+    const slots = Object.keys(SLOT).filter((slot) => on.every((v) => v.some((q) => q.startsWith(slot + ":") && !q.endsWith(":none")))), slot = dye ? 0 : SLOT[slots[0]] || 0, hard = /knee|buckle|badge|plate/.test(p.id) ? 3 : 0;
     for (const side of p.sides ? [1, -1] : [1]) {
-      for (let i = 0; i < n; i++) {
-        const c = at + i, who = [];
-        [[place, normal], [place2, normal2]].forEach(([a, b], k) => { for (let x = 0; x < 3; x++) { const s = x ? 1 : side; pos[k][c * 3 + x] = (s * a[i * 3 + x]) / unit; nor[k][c * 4 + x] = s * b[i * 3 + x]; } });
-        uv[c * 2] = uvs[i * 2]; uv[c * 2 + 1] = uvs[i * 2 + 1];
-        for (let j = 0; j < 3; j++) if (weights[i * 3 + j]) { const b = joints[i * 3 + j]; who.push([bag && !strap && b === 1 ? BONES.load : name[side < 0 && b > 2 ? b + 5 : b], weights[i * 3 + j]]); }
-        who.sort((a, b) => b[1] - a[1]);
-        follow(who).forEach(([b, w], j) => { own[c * 4 + j] = b; share[c * 4 + j] = w; });
-        mark[c * 2] = dye || (/knee|buckle|badge|plate/.test(p.id) ? 3 : 0);
-        mark[c * 2 + 1] = slot === 1 && /up|low|hand/.test(JOINTS[who[0]?.[0] ?? 0][0]) ? 2 : slot;
-      }
-      for (let i = 0; i < p.m; i += 3) corners.push(at + tris[i], at + tris[i + (side < 0 ? 2 : 1)], at + tris[i + (side < 0 ? 1 : 2)]);
-      at += n;
+      // Whom every point of the cage follows, and the part of him it belongs to.
+      const who = Array.from({ length: p.w * p.h }, (_, i) => {
+        const l = [];
+        for (let j = 0; j < 3; j++) if (weights[i * 3 + j]) { const b = joints[i * 3 + j]; l.push([bag && !strap && b === 1 ? BONES.load : name[side < 0 && b > 2 ? b + 5 : b], weights[i * 3 + j]]); }
+        l.sort((a, b) => b[1] - a[1]);
+        return [follow(l), slot === 1 && /up|low|hand/.test(JOINTS[l[0]?.[0] ?? 0][0]) ? 2 : slot];
+      });
+      a.points.forEach((point, i) => {
+        const c = at + i, [bound, where] = who[point];
+        for (const [k, { pos: v, nor: d }] of [a, b].entries()) for (let x = 0; x < 3; x++) { const s = x ? 1 : side; pos[k][c * 3 + x] = s * v[i * 3 + x]; nor[k][c * 4 + x] = s * d[i * 3 + x]; }
+        uv[c * 2] = a.uv[i * 2]; uv[c * 2 + 1] = a.uv[i * 2 + 1];
+        bound.forEach(([b, w], j) => { own[c * 4 + j] = b; share[c * 4 + j] = w; });
+        mark[c * 2] = dye || hard; mark[c * 2 + 1] = where;
+      });
+      for (let i = 0; i < a.tris.length; i += 3) corners.push(at + a.tris[i], at + a.tris[i + (side < 0 ? 2 : 1)], at + a.tris[i + (side < 0 ? 1 : 2)]);
+      at += a.points.length;
     }
     list.push({ n: list.length, id: p.id, on, corners, bag: bag && !strap, strap });
   }

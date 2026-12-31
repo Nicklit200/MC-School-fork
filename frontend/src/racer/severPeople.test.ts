@@ -26,7 +26,9 @@ import * as people from '../../sever/people3d.js'
 // @ts-ignore: plain JS game module
 import { somersault } from '../../sever/roll.js'
 // @ts-ignore: plain JS tool
-import { write } from '../../sever/tools/people/cage.js'
+import { BONES as NAMES, SHEET, UNIT, facets, write } from '../../sever/tools/people/cage.js'
+// @ts-ignore: plain JS tool
+import { PIECES } from '../../sever/tools/people/man.js'
 
 const GAME = resolve(process.cwd(), 'sever'), SLOTS = ['body', 'legs', 'feet', 'head', 'back'], WEAR: Record<string, string[]> = Object.fromEntries(SLOTS.map((slot) => [slot, Object.keys(ITEMS).filter((k) => ITEMS[k].slot === slot)]))
 // Fourteen joints and one between every two of them. The place after them is for his colours.
@@ -134,9 +136,35 @@ describe('Sever hero on his way into the game', () => {
     expect([r.fine, r.arms.length, r.legs.length]).toEqual([undefined, 2, 2])
   })
   it('a broken file is no reason to stand still either', async () => {
-    const g = await start()
+    const g = await start(), told = vi.spyOn(console, 'error').mockImplementation(() => {})
     g.open['people.webp'].come(); g.open['people.bin'].come(new ArrayBuffer(64)); await g.wait()
     expect([g.ready, g.him().fine]).toEqual([true, undefined])
+    expect(told).toHaveBeenCalled()
+  })
+  it('the game folds every cage into the same facets as the tool that has painted their colours', () => {
+    const where = PIECES.map((_: any, i: number) => ({ x: (i % 20) * 50, y: Math.floor(i / 20) * 50, w: 40, h: 40 })), { bin, json } = write(PIECES, where), file = bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.length)
+    expect(json.bones).toEqual(NAMES)
+    PIECES.forEach((p: any, k: number) => {
+      const q = json.pieces[k], n = q.w * q.h, points = (o: number) => Float64Array.from(new Int16Array(file, o, n * 3), (v) => v / UNIT), soft = typeof p.soft === 'function' ? p.soft : () => p.soft ?? 0.3, forms = [0, 1].map((lady) => facets(p, lady))
+      let like: any
+      for (const lady of q.lady ? [0, 1] : [0]) {
+        const P = points(q.at + lady * n * 6), mine = people.unfold(q, SHEET, P, (i: number) => soft([P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]), like), { fields } = forms[lady]
+        like ??= mine
+        expect([p.id, mine.pos.length]).toEqual([p.id, fields.length * 12])
+        let far = 0, off = 0
+        fields.forEach((f: any, i: number) => f.q.forEach((v: number[], c: number) => {
+          const o = (i * 4 + c) * 3, s = soft(v), m = [0, 1, 2].map((x) => f.n[x] + (f.s[c][x] - f.n[x]) * s), l = Math.hypot(...m) || 1
+          far = Math.max(far, ...[0, 1, 2].map((x) => Math.abs(mine.pos[o + x] - v[x])))
+          off += [0, 1, 2].filter((x) => Math.abs(mine.nor[o + x] / 127 - m[x] / l) > 0.06).length
+        }))
+        expect([p.id, far < 1e-4, off / fields.length < 0.05]).toEqual([p.id, true, true])
+        // Its colours lie in its own place of the sheet, from edge to edge.
+        if (!lady) for (const x of [0, 1]) { const l = mine.uv.filter((_: number, i: number) => i % 2 === x).map((v: number) => (x ? 1 - v / 65535 : v / 65535) * SHEET), [a, b] = [q.place[x], q.place[x] + q.place[2 + x]]; expect([Math.abs(Math.min(...l) - a) < 0.05, Math.abs(Math.max(...l) - b) < 0.05]).toEqual([true, true]) }
+        expect(mine.tris.length <= q.m).toBe(true)
+      }
+    })
+    // All of them together are small.
+    expect(bin.length).toBeLessThan(60000)
   })
   it('the game loads nothing of the tools, and the build can read the names of both files', () => {
     const seen = new Set<string>(), walk = (file: string) => {
