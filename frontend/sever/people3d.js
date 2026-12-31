@@ -4,7 +4,7 @@
 import * as T from "three";
 import { ITEMS, LOOKS, RAGS } from "./data.js";
 
-const { abs, atan2, acos, cos, exp, floor, hypot, max, min, PI: P, round, sin } = Math;
+const { abs, acos, atan2, cos, exp, floor, hypot, max, min, PI: P, round, sin, sqrt } = Math;
 const clamp = (v, a = 0, b = 1) => max(a, min(b, v)), ease = (u) => { const v = clamp(u); return v * v * (3 - 2 * v); };
 
 // ---------- his bones ----------
@@ -61,14 +61,15 @@ class Frame extends T.Skeleton {
 // kit: everything that can be worn. bodies: the corners of all pieces for him and for her, sent to the graphics chip once; whoever changes
 // his clothes only gets another list of corners. pieces: { id, on: when it is worn, corners }.
 let kit = null;
-export const there = () => !!kit;
-// The words that are true of somebody, and whether a piece is worn then. "body:none,body:vest" is either of them, "hair:1+head:none" both.
+// The words that are true of somebody, and whether a piece is worn then: one of its lines has to be true, and all the words of it.
 export function words({ body, legs, feet, head, back }, look) {
-  const w = new Set(["always", look.sex ? "lady" : "man", "hair:" + (look.hair ?? 0), "beard:" + (look.sex ? 0 : look.beard ?? 0)]);
+  const w = new Set(["always", look.sex ? "sex:lady" : "sex:man", "sex:" + (look.sex ? 1 : 0), "hair:" + (look.hair ?? 0), "beard:" + (look.sex ? 0 : look.beard ?? 0)]);
   for (const [slot, o] of Object.entries({ body, legs, feet, head, back })) w.add(slot + ":" + (o?.k || "none"));
-  return w;
+  // Some of what he wears brings its own gloves, as soon as there is a pair of them for it.
+  const gloves = "hands:gloves", pair = kit.pieces.some((p) => p.on.some((v) => v.includes(gloves) && v.every((q) => q === gloves || w.has(q))));
+  return w.add(pair ? gloves : "hands:bare");
 }
-const fits = (on, w) => on.some((v) => v.every((q) => (q[0] === "!" ? !w.has(q.slice(1)) : w.has(q))));
+const fits = (on, w) => on.some((v) => v.every((q) => w.has(q)));
 
 // What was put on once stays ready: the list of corners of every set of pieces, the last ones he wore. All of them share the same
 // corners on the graphics chip, so nothing is sent there again but the list.
@@ -197,6 +198,8 @@ const FRAGMENT = [["#include <common>", `#include <common>
     return torn.y > 1.5 ? (t.g - .5) * .064 + grain * .0016 : (t.r - .5) * .064 + grain * .0052;
   }`],
 ["#include <map_fragment>", `#include <map_fragment>
+  // Red and green are the relief, blue is how much it shines: cloth not at all, metal most.
+  vec4 fine = texture2D(normalMap, vNormalMapUv);
   diffuseColor.rgb *= vDye;
   if (vTorn.y > .5) {
     gash = edgeOf(vTorn);
@@ -208,7 +211,11 @@ const FRAGMENT = [["#include <common>", `#include <common>
     diffuseColor.rgb = mix(diffuseColor.rgb * mix(.42, 1., smoothstep(.0, .009, gash)), diffuseColor.rgb * 1.5 + .035, lip * .55);
     diffuseColor.rgb = mix(diffuseColor.rgb, below, gashed);
   }`],
-["#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+["#include <roughnessmap_fragment>", "float roughnessFactor = 1. - .75 * fine.b;"], ["#include <metalnessmap_fragment>", "float metalnessFactor = 0.;"],
+["#include <normal_fragment_maps>", `
+  vec3 mapN = vec3(fine.xy * 2. - 1., 0.);
+  mapN.z = sqrt(max(.05, 1. - dot(mapN.xy, mapN.xy)));
+  normal = normalize(tbn * mapN);
   if (vTorn.y > .5) {
     // The edges stand up a little, and between them lies something smooth.
     normal = normalize(mix(normal, nonPerturbedNormal, gashed * .8));
@@ -216,7 +223,7 @@ const FRAGMENT = [["#include <common>", `#include <common>
     vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), a = cross(sy, normal), b = cross(normal, sx);
     float det = dot(sx, a);
     normal = normalize(abs(det) * normal - sign(det) * (dFdx(high) * a + dFdy(high) * b) * 1.6);
-    roughnessFactor = mix(roughnessFactor, .92, gashed); metalnessFactor *= 1. - gashed;
+    roughnessFactor = mix(roughnessFactor, .95, gashed);
   }`],
 ["#include <lights_fragment_end>", `#include <lights_fragment_end>
   #if NUM_HEMI_LIGHTS > 0
@@ -234,11 +241,11 @@ const FRAGMENT = [["#include <common>", `#include <common>
 let cloth = null;
 function fabric() {
   if (cloth) return cloth;
-  cloth = new T.MeshStandardMaterial({ map: kit.sheet, normalMap: kit.relief, roughness: 1, metalness: 1 });
+  cloth = new T.MeshStandardMaterial({ map: kit.sheet, normalMap: kit.relief });
   cloth.onBeforeCompile = (sh) => {
     sh.uniforms.tears = { value: tears() };
     for (const [what, by] of VERTEX) sh.vertexShader = sh.vertexShader.replace(what, by);
-    for (const [what, by] of [...kit.surface, ...FRAGMENT]) sh.fragmentShader = sh.fragmentShader.replace(what, by);
+    for (const [what, by] of FRAGMENT) sh.fragmentShader = sh.fragmentShader.replace(what, by);
   };
   cloth.customProgramCacheKey = () => "people";
   return cloth;
@@ -251,7 +258,7 @@ const tone = new T.Color(), SHIRT = 0xcfc6ae;
 // The rig of a hero with these things on: the same one as human() gives, { g, hips, torso, head, arms, legs, hold }. Nothing when his
 // pictures are not there, or one of his things has not been sculpted yet.
 export function person(gear, look) {
-  if (!kit) return null;
+  if (!there()) return null;
   const w = words(gear, look);
   for (const slot of ["body", "legs", "feet", "head", "back"]) if (gear[slot] && !kit.known.has(slot + ":" + gear[slot].k)) return null;
   const g = new T.Group(), bones = JOINTS.map(([name], i) => { const [, on, x, y, z] = JOINTS[i], [, , a, b, c] = JOINTS[on] || [0, 0, 0, 0, 0], o = new T.Bone(); o.name = name; o.position.set(x - a, y - b, z - c); return o; });
@@ -274,18 +281,104 @@ export function person(gear, look) {
   return { g, hips: of("hips"), torso: of("torso"), head: of("head"), arms: [0, 1].map((i) => ({ up: of("up" + i), low: of("low" + i), hand: of("hand" + i) })), legs: [0, 1].map((i) => ({ up: of("thigh" + i), low: of("shin" + i) })), hold, fine: mesh };
 }
 
-// ---------- where it all comes from ----------
-// All pieces at once. list: { id, for, first, count }: which corners of index are his, pos, nor: for him and for her, own, share: whom a
-// corner follows, see follow(). pictures: { sheet, relief, surface }: both sheets and how the shader reads them.
-export function take({ list, pos, nor, uv, own, share, mark, index }, pictures) {
-  const part = (l, n, norm = false) => new T.BufferAttribute(l, n, norm), same = { uv: part(uv, 2, uv instanceof Uint16Array), skinIndex: part(own, 4), skinWeight: part(share, 4, true), mark: part(mark, 2) };
-  const known = new Set(), pieces = list.map((p, n) => {
-    const on = [p.for].flat().map((v) => v.split(/[+&]/));
-    for (const v of on.flat()) known.add(v);
-    return { n, id: p.id, on, corners: index.subarray(p.first, p.first + p.count) };
+// ---------- how he stands ----------
+const THIGH = 0.43, mixed = (o, axis, v, k) => { o[axis] += (v - o[axis]) * k; };
+// At ease: his weight on one leg, the other knee loose, his shoulders hanging the other way, breathing. After a while he shifts to the
+// other leg, and his feet stay where they are. Call it after pose(), in every frame and also with k at 0: what pose() does not touch
+// goes back to where it belongs. k: how much of it, t: the clock, hands: "free", "armed" when he holds something, "taken" when somebody else
+// moves his arms. gaze: where whoever looks at him stands, as an angle to the side; then he looks there now and then.
+export function stand(r, t, k = 1, { hands = "free", gaze = null } = {}) {
+  // From one leg to the other: long on each of them, quickly over. lazy: 1 on the side of +x.
+  const lazy = ease(0.5 + sin(t * 0.21 + 1.1) * 3.2) * 2 - 1, breath = sin(t * 1.7), tilt = 0.052 * lazy, hx = 0.034 * lazy, feet = [[-0.128, 0.05], [0.112, -0.012]];
+  const onto = (i) => { const s = i ? 1 : -1, c = cos(tilt), n = sin(tilt), x = feet[i][0] - hx, z = feet[i][1]; return { s, x: (h) => x * c - h * n - s * 0.095, y: (h) => -x * n - h * c + 0.03, z }; };
+  // The leg he stands on is nearly straight, that decides how high his hips are.
+  const on = onto(lazy > 0 ? 1 : 0), high = sqrt(max(0.1, 0.8865 ** 2 - on.x(0.9) ** 2 - on.z ** 2)) + 0.03 - 0.095 * abs(sin(tilt)) + breath * 0.0012;
+  r.hips.position.x = hx * k;
+  r.hips.rotation.z = tilt * k;
+  mixed(r.hips.position, "y", high, k);
+  r.legs.forEach((leg, i) => {
+    const f = onto(i), x = f.x(high), y = f.y(high), v = acos(clamp((x * x + y * y + f.z * f.z - THIGH * THIGH - SOLE * SOLE) / (2 * THIGH * SOLE), -1, 1)), out = f.s * (i ? 0.2 : 0.3), l = THIGH + SOLE * cos(v), back = SOLE * sin(v), side = Math.asin(clamp((x + back * sin(out)) / (l * cos(out)), -1, 1));
+    mixed(leg.up.rotation, "x", atan2(f.z, y) - atan2(-l * sin(side) * sin(out) - back * cos(out), -l * cos(side)), k);
+    leg.up.rotation.y = out * k;
+    mixed(leg.up.rotation, "z", side, k);
+    mixed(leg.low.rotation, "x", v, k);
   });
-  for (const o of kept.values()) o.dispose();
-  kept.clear(); cloth?.dispose(); cloth = null;
-  kit = { ...pictures, pieces, known, Corners: index.constructor, bodies: [0, 1].map((i) => ({ position: part(pos[i] || pos[0], 3), normal: part(nor[i] || nor[0], 3, !(nor[0] instanceof Float32Array)), ...same })) };
+  mixed(r.torso.rotation, "x", 0.015 - breath * 0.012, k);
+  mixed(r.torso.rotation, "y", -0.06 * lazy, k);
+  r.torso.rotation.z = -tilt * 1.75 * k;
+  r.arms.forEach((arm, i) => {
+    const s = i ? 1 : -1, holds = hands === "armed" && i;
+    if (hands === "taken") { arm.up.rotation.y = 0; arm.hand.rotation.set(0, 0, 0); return; }
+    mixed(arm.up.rotation, "x", holds ? 0.1 : i ? 0.07 : 0.02, k);
+    arm.up.rotation.y = s * (holds ? 0.12 : -0.3) * k;
+    mixed(arm.up.rotation, "z", s * (0.085 + breath * 0.008) + tilt * 0.9, k);
+    mixed(arm.low.rotation, "x", (holds ? -0.62 : -0.27) - breath * 0.012, k);
+    arm.hand.rotation.set((holds ? 0.34 : -0.06) * k, (holds ? 0.5 : 0) * k, 0);
+  });
+  // He looks around, and at whoever stands before him.
+  const u = (t * 0.115) % 1, at = gaze === null ? 0 : ease(u / 0.09) * (1 - ease((u - 0.42) / 0.12)), look = (sin(t * 0.37) * 0.34 + sin(t * 0.83 + 2) * 0.12) * (1 - at) + clamp((gaze ?? 0) - r.torso.rotation.y, -0.95, 0.95) * at;
+  r.head.rotation.y = look * k;
+  mixed(r.head.rotation, "x", (0.05 + sin(t * 0.52) * 0.05) * (1 - at) - 0.02 * at, k);
+  r.head.rotation.z = (tilt * 0.7 - look * 0.07) * k;
 }
-export const drop = () => { kit = null; };
+
+// ---------- where it all comes from ----------
+// Written by tools/people. people.json tells about every piece when it is worn and where it lies in people.bin, people.webp are the
+// colours, people_n.webp the relief and the shine.
+const files = {};
+// Sends for everything at once. manager, tex: those of models.js, so the game waits for it together with its other pictures.
+export function load(manager, tex) {
+  const get = (name, type, url) => new T.FileLoader(manager).setResponseType(type).load(url, (v) => { files[name] = v; }, undefined, () => {});
+  get("list", "json", new URL("./people.json", import.meta.url).href);
+  get("bin", "arraybuffer", new URL("./people.bin", import.meta.url).href);
+  files.sheet = tex(new URL("./people.webp", import.meta.url).href);
+  files.relief = tex(new URL("./people_n.webp", import.meta.url).href);
+  files.relief.colorSpace = T.NoColorSpace;
+}
+// As soon as all of it has come. What is broken is not asked for a second time.
+function open() {
+  const { list, bin, sheet, relief } = files;
+  if (!list || !bin || !sheet?.image || !relief?.image) return false;
+  delete files.list;
+  try { take(list, bin, sheet, relief); } catch { kit = null; }
+  return !!kit;
+}
+export const there = () => !!kit || open();
+
+// How one joint of the file is called here: there the side with x > 0 comes first and the other one has a minus.
+const ours = (name) => BONES[/^(hips|torso|head)$/.test(name) ? name : name.replace("-", "") + (name.endsWith("-") ? 0 : 1)];
+const SLOT = { body: 1, legs: 3, feet: 4, head: 5 };
+// All pieces become one long list of corners, for him and for her. What has two sides is in the file once: the other one is its mirror.
+export function take({ unit, bones, pieces }, buffer, sheet, relief) {
+  const total = pieces.reduce((n, p) => n + p.n * (p.sides ? 2 : 1), 0), name = bones.map(ours), pos = [0, 1].map(() => new Float32Array(total * 3)), nor = [0, 1].map(() => new Int8Array(total * 4)), uv = new Uint16Array(total * 2), own = new Uint8Array(total * 4), share = new Uint8Array(total * 4), mark = new Uint8Array(total * 2), known = new Set(), list = [];
+  let at = 0;
+  for (const p of pieces) {
+    let o = p.at;
+    const { n } = p, part = (Kind, size) => { const v = new Kind(buffer, o, n * size); o += v.byteLength; return v; }, place = part(Int16Array, 3), place2 = p.lady ? part(Int16Array, 3) : place, uvs = part(Uint16Array, 2), tris = new Uint16Array(buffer, o, p.m);
+    o += tris.byteLength;
+    const normal = part(Int8Array, 3), normal2 = p.lady ? part(Int8Array, 3) : normal, joints = part(Uint8Array, 3), weights = part(Uint8Array, 3);
+    const on = [p.for].flat().map((v) => v.split("&")), corners = [], dye = p.tint === "skin" ? 1 : p.tint === "hair" ? 2 : 0;
+    for (const v of on.flat()) known.add(v);
+    // Only what is a thing of its own can be torn, not what is seen without it as well.
+    const slots = Object.keys(SLOT).filter((slot) => on.every((v) => v.some((q) => q.startsWith(slot + ":") && !q.endsWith(":none")))), slot = dye ? 0 : SLOT[slots[0]] || 0;
+    for (const side of p.sides ? [1, -1] : [1]) {
+      for (let i = 0; i < n; i++) {
+        const c = at + i, who = [];
+        [[place, normal], [place2, normal2]].forEach(([a, b], k) => { for (let x = 0; x < 3; x++) { const s = x ? 1 : side; pos[k][c * 3 + x] = (s * a[i * 3 + x]) / unit; nor[k][c * 4 + x] = s * b[i * 3 + x]; } });
+        uv[c * 2] = uvs[i * 2]; uv[c * 2 + 1] = uvs[i * 2 + 1];
+        for (let j = 0; j < 3; j++) if (weights[i * 3 + j]) { const b = joints[i * 3 + j]; who.push([name[side < 0 && b > 2 ? b + 5 : b], weights[i * 3 + j]]); }
+        who.sort((a, b) => b[1] - a[1]);
+        follow(who).forEach(([b, w], j) => { own[c * 4 + j] = b; share[c * 4 + j] = w; });
+        mark[c * 2] = dye;
+        mark[c * 2 + 1] = slot === 1 && /up|low|hand/.test(JOINTS[who[0]?.[0] ?? 0][0]) ? 2 : slot;
+      }
+      for (let i = 0; i < p.m; i += 3) corners.push(at + tris[i], at + tris[i + (side < 0 ? 2 : 1)], at + tris[i + (side < 0 ? 1 : 2)]);
+      at += n;
+    }
+    list.push({ n: list.length, id: p.id, on, corners });
+  }
+  for (const g of kept.values()) g.dispose();
+  kept.clear(); cloth?.dispose(); cloth = null;
+  const put = (l, size, norm = false) => new T.BufferAttribute(l, size, norm), same = { uv: put(uv, 2, true), skinIndex: put(own, 4), skinWeight: put(share, 4, true), mark: put(mark, 2) };
+  kit = { sheet, relief, pieces: list, known, Corners: total > 65535 ? Uint32Array : Uint16Array, bodies: pos.map((l, i) => ({ position: put(l, 3), normal: put(nor[i], 4, true), ...same })) };
+}

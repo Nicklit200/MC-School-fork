@@ -33,6 +33,7 @@ import { carhall } from "./carhall.js";
 import { bicycle } from "./mounts.js";
 import { machine } from "./fittings.js";
 import { isBig } from "./halls.js";
+import { load as sculpted, person } from "./people3d.js";
 export { rand, reseed };
 
 const manager = new T.LoadingManager(), loader = new T.TextureLoader(manager);
@@ -44,6 +45,8 @@ export function tex(url) {
   m.anisotropy = 4;
   return m;
 }
+// The hero as a real model comes together with the pictures, see people3d.js.
+sculpted(manager, tex);
 const pick = (a) => a[Math.floor(rand() * a.length)];
 
 function paint(size, draw) {
@@ -370,7 +373,9 @@ export function human(o) {
   return { g, hips, torso, head, arms, legs, hold };
 }
 export function survivor(s) {
-  const l = s.look || { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2 }, gear = s.gear;
+  const l = s.look || { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2 }, gear = s.gear, real = person(gear, l);
+  if (real) return real;
+  // Without his pictures he is put together from balls and tubes, as everybody else.
   const body = gear.body?.k;
   return human({
     female: !!l.sex, skin: LOOKS.skin[l.skin], hairColor: LOOKS.tone[l.tone], hair: l.hair, beard: l.sex ? 0 : l.beard,
