@@ -3,7 +3,6 @@
 // depth, and minus is towards his eyes. pens() are the same ones for the drawing on the page, see blueprint.js.
 import * as T from "three";
 import { mask, rings } from "./chalk.js";
-import { hull } from "./skin.js";
 
 const P = Math.PI, { sin, cos, max, min, hypot, round: whole, ceil } = Math;
 // A die of its own, so that a thing looks the same every time.
@@ -26,7 +25,7 @@ export function steps(pts, gap, closed = false) {
   return out;
 }
 
-// put(kind, geometry, colour, { worn, fade, ink }) and the rest come from gunparts.js, self() is the whole brush: everything can be chained.
+// put(kind, geometry, colour, { worn, fade }) and the rest come from gunparts.js, self() is the whole brush: everything can be chained.
 export const brushes = ({ put, shape, round, wire, area, turned, stones, self }) => ({
   // Cloth, leather, dough: full like a cushion, its edges run out to nothing. puff: how far in from the edge it goes on rising.
   // seam: the colour of the stitches along its edge, deep: how far in they lie.
@@ -45,9 +44,9 @@ export const brushes = ({ put, shape, round, wire, area, turned, stones, self })
     if (seam !== undefined) self().stitches(seam, inset(l, n, deep), { closed: true, gap, x: x - half * 0.9, back: x + half * 0.9 });
     return self();
   },
-  // Any soft form at all, told by rows of points, see hull() in skin.js. ink(colour, along, down, x): paints on it, corner by corner. On the page
-  // it is its outline, thin: a thin one, fine: too small to be seen there.
-  drape(kind, hex, rows, { worn = 0, fade = 0.2, ink, ...more } = {}) { const { pos, nor } = hull(rows, more); return put(kind, shape(pos, nor), hex, { worn, fade, ink }); },
+  // Whatever somebody has worked out himself, three corners after the other: { pos: [x, along, down, ...], nor }. It keeps their order, so
+  // it can be bent later. lines: what the pen draws of it, instead of the line around it.
+  net: (kind, hex, { pos, nor }, { worn = 0, fade = 0, ink } = {}) => put(kind, shape(pos, nor), hex, { worn, fade, ink }),
   // A row of stitches. back: the same ones on the other side.
   stitches(hex, pts, { closed = false, gap = 0.034, x = 0, back, r = 0.0032, share = 0.62 } = {}) {
     for (const [a, b, h, w] of steps(pts, gap, closed)) { const d = (gap * share) / 2; for (const at of back === undefined ? [x + h] : [x + h, back]) put("plain", wire([[at, a - cos(w) * d, b - sin(w) * d], [at + (at < 0 ? -1 : 1) * r * 0.7, a, b], [at, a + cos(w) * d, b + sin(w) * d]], r, 5), hex, { worn: 0, fade: 0 }); }
@@ -93,7 +92,7 @@ export function remains(o, step) {
 // The same as lines on paper. add(how high, path, { thin, open, fat }), ring(along, down, r).
 export const pens = ({ add, ring, round, self }) => ({
   soft: (kind, hex, pts, thick, { x = 0, seam, deep = 0.018 } = {}) => { let l = round(pts); if (l.reduce((a, [p, q], i) => a + p * l[(i + 1) % l.length][1] - l[(i + 1) % l.length][0] * q, 0) < 0) l = [...l].reverse(); add(thick / 2 - x, l); return seam === undefined ? self() : add(thick / 2 - x + 0.0005, inset(l, inwards(l), deep), { thin: true }); },
-  drape: (kind, hex, rows, { thin, fine } = {}) => { if (fine) return self(); const { pos } = hull(rows), l = []; let top = 0; for (let i = 0; i < pos.length; i += 3) { l.push(pos[i + 1], pos[i + 2]); top -= (pos[i] * 3) / pos.length; } const [path] = rings(mask(l, 0.005)); return path ? add(top, path, { thin }) : self(); },
+  net: (kind, hex, { pos }, { lines, thin } = {}) => { let top = 1e9; const l = []; for (let i = 0; i < pos.length; i += 3) { l.push(pos[i + 1], pos[i + 2]); top = min(top, pos[i]); } if (lines) { for (const path of lines) add(-top, path, { open: true, thin }); return self(); } const [path, ...holes] = rings(mask(l, 0.004), true); return path ? add(-top, path, { holes, thin }) : self(); },
   stitches: (hex, pts, { closed = false, x = 0 } = {}) => add(-x, pts.map(([a, b]) => [a, b]), { thin: true, open: !closed }),
   dish: (kind, hex, pts, a, b, { x = 0 } = {}) => add(max(...pts.map(([, h]) => h)) - x, ring(a, b, max(...pts.map(([r]) => r)))),
   lump: (kind, hex, a, b, [w, h, up], { x = 0, turn = 0, seed = 0 } = {}) => add(up / 2 - x, Array.from({ length: 11 }, (_, i) => { const v = (i / 11) * 2 * P, r = 0.44 + 0.07 * sin(i * 2.7 + seed), p = cos(v) * w * r, q = sin(v) * h * r; return [a + p * cos(turn) - q * sin(turn), b + p * sin(turn) + q * cos(turn)]; })),
