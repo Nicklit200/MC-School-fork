@@ -330,7 +330,7 @@ const GUNS = {
   crossbow: {
     // It lies on its belly, so all of it is drawn from above. Only what hangs under it is a side view.
     stock: {
-      sound: "wood", from: [-0.05, 0.03],
+      sound: "wood", from: [-0.05, 0.03], floor: 0.05,
       draw(o) {
         o.slab("wood", OAK, [[-0.36, 0.0, 0.01], [-0.06, 0.004, 0.02], [0.05, 0.02, 0.02], [0.036, 0.17, 0.02], [-0.034, 0.162, 0.02], [-0.02, 0.07, 0.03], [-0.15, 0.066, 0.05], [-0.366, 0.15, 0.02]], 0.058, { bevel: 0.016, steps: 3 });
         const t = o.top(), wing = [[-0.372, 0.05, 0.02], [-0.24, 0.037, 0.06], [-0.02, 0.052, 0.03], [0.17, 0.052, 0.03], [0.25, 0.038, 0.04], [0.5, 0.036, 0.008]];
@@ -505,7 +505,7 @@ const GUNS = {
         for (let i = 0; i < 5; i++) o.line(DARK, [-0.03 + i * 0.026, -0.07], [-0.03 + i * 0.026, 0.0], 0.0095, 0.026, { x });
         for (let i = 0; i < 7; i++) o.mark(i % 2 ? 0x1f2326 : 0xe0a62c, [[-0.21 + i * 0.05, 0.078], [-0.16 + i * 0.05, 0.078], [-0.176 + i * 0.05, 0.1], [-0.226 + i * 0.05, 0.1]], 0.026, { x });
         for (const [a, b] of [[-0.228, -0.094], [-0.228, 0.06], [0.136, -0.098], [0.142, 0.06]]) o.pin("shiny", BRIGHT, a, b, 0.009, 0.031, { x }).line(DARK, [a - 0.006, b - 0.003], [a + 0.006, b + 0.003], 0.0028, 0.031, { x });
-        o.slab("plain", BLACK, [[-0.176, -0.104], [-0.152, -0.196, 0.03], [-0.12, -0.222, 0.03], [0.038, -0.222, 0.03], [0.07, -0.196, 0.03], [0.094, -0.104]], 0.05, { x: -0.06, bevel: 0.013, steps: 3, worn: 0.35, hole: [[[-0.142, -0.106], [-0.124, -0.174, 0.018], [-0.104, -0.19, 0.018], [0.022, -0.19, 0.018], [0.042, -0.174, 0.018], [0.06, -0.106]]] });
+        o.slab("plain", BLACK, [[-0.176, -0.104], [-0.152, -0.196, 0.03], [-0.12, -0.222, 0.03], [0.038, -0.222, 0.03], [0.07, -0.196, 0.03], [0.094, -0.104], [0.09, -0.05], [-0.172, -0.05]], 0.05, { x: -0.06, bevel: 0.013, steps: 3, worn: 0.35, hole: [[[-0.14, -0.112], [-0.124, -0.174, 0.018], [-0.104, -0.19, 0.018], [0.022, -0.19, 0.018], [0.042, -0.174, 0.018], [0.058, -0.112]]] });
       },
     },
     barrels: {
@@ -544,6 +544,8 @@ export const isArm = (k) => Object.hasOwn(GUNS, k);
 export const partOf = (k, id) => GUNS[k][id];
 export const partsOf = (k) => PARTS[k].map(([id]) => id);
 export { round };
+// The same tools for whoever wants to draw something that belongs beside them.
+export const brush = (kit) => { const own = () => tools(kit, own); return tools(kit, own); };
 // One part by itself: its body, and whatever moves on it: [name, where it turns, what is drawn]. A name with a line before it is
 // only there as long as the part lies loose.
 export function pieces(k, id) {
