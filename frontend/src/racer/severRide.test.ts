@@ -248,7 +248,10 @@ describe('Sever riding in the game', () => {
     while (s.truck.length < 60) s.truck.push(null)
     s.chest = Array(25).fill(null); if (more.fuel ?? 6) s.chest[0] = { k: 'fuel', n: Math.min(5, more.fuel ?? 5) }
     s.cycle.had.bike = true; s.cycle.parts = { moto: true }
+    // Opened like an older game: garage and room of the car become the wing of the great house.
+    delete s.estate
     Object.assign(s, inv.restore(JSON.stringify(s), null))
+    delete s.news
     g.load(); empty(); g.changed()
     document.querySelectorAll('.brought').forEach((e) => e.remove())
   }
