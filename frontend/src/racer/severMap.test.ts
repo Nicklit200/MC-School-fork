@@ -463,6 +463,6 @@ describe('Sever map in the game', () => {
 describe('Sever styles of the map', () => {
   it('touch nothing but the map: other windows have words of the same name', () => {
     const css = readFileSync(resolve(process.cwd(), 'sever/map.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''), own = /^((#overlay)?\.view-map|\.mapping|\.pins?\b|\.ring\b|\.whole\b|\.news\b|\.plume\b|\.risk\d|\.drag \.ring|\.small \.news|@|from|to|\d)/
-    for (const [, head] of css.matchAll(/([^{}]+)\{/g)) for (const one of head.split(/,(?![^(]*\))/)) expect(one.trim(), one.trim()).toMatch(own)
+    for (const [, head] of css.matchAll(/([^{}]+)\{/g)) for (const one of head.split(/,(?![^(]*\))/)) { expect(one.trim(), one.trim()).toMatch(own); if (one.includes('~')) expect(one, 'the window keeps its name when it closes').toContain(':not([hidden])') }
   })
 })

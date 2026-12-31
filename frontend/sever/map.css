@@ -98,7 +98,8 @@
 .view-map .fields b { font-size: 1.12em; }
 .view-map .tiles .art { width: 2.3em; height: 2em; }
 .view-map .needs { margin: 0; gap: 3px; line-height: 1.2; }
-.view-map ~ #toast { top: max(10px, var(--st)); }
+/* Only while the map is open: the window keeps its name when it closes. */
+.view-map:not([hidden]) ~ #toast { bottom: auto; top: max(10px, var(--st)); }
 /* The way out of the map, over its card or, without one, in the corner. */
 .view-map #close { right: calc(var(--sr) * 0.7 + 12px); top: max(11px, var(--st)); width: 38px; min-width: 0; height: 38px; gap: 0; border-radius: 50%; background: #0d1815d9; box-shadow: 0 0 0 1px #ffffff2b, 0 2px 8px #0009; }
 .view-map #close:after { content: ""; position: absolute; inset: -4px; }
