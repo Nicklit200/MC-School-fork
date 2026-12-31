@@ -652,8 +652,8 @@ export function createTable(g) {
     function card() {
       const it = ITEMS[k], t = twice(s, k), master = lives(s, "gunsmith") ? FOLK.gunsmith.name : "Оружейник", w = $(".prize"), more = room(k), now = learned(s, k);
       if (kit) {
-        const gain = { wear: "на 15% прочнее", left: given.left ? "осталось: " + ITEMS[given.left].name.toLowerCase() : "чистая работа", more: given.more ? "ещё " + given.more + " сверху" : "чистая работа" }[prizeOf(k)];
-        w.innerHTML = "<h1>" + it.name + (given.n > 1 ? ": " + given.n : " " + isReady(k)) + "</h1><p" + (given.clean ? ' class="clean">Без ошибок: ' + gain : ">Ошибок: " + bad) + '</p><div><button data-t="have" class="gold">Забрать</button></div>';
+        const gain = { wear: ": на 15% прочнее", left: given.left ? ". Осталось: " + ITEMS[given.left].name.toLowerCase() : "", more: given.more ? ": ещё " + given.more + " сверху" : "" }[prizeOf(k)];
+        w.innerHTML = "<h1>" + it.name + (given.n > 1 ? ": " + given.n : " " + isReady(k)) + "</h1><p" + (given.clean ? ' class="clean">Без ошибок' + gain : ">Ошибок: " + bad) + '</p><div><button data-t="have" class="gold">Забрать</button></div>';
       } else w.innerHTML = "<h1>" + it.name + (it.she ? " готова" : " готов") + "</h1><p" + (given.clean ? ' class="clean">Без ошибок: +15% выстрелов' : ">Ошибок: " + bad + ". Без них было бы на 15% больше выстрелов") + "</p>" + (t && !given.before ? "<p>" + pips(t) + (now ? master + " теперь соберёт " + (it.she ? "её" : "его") + " сам" : master + " сможет собирать сам: " + t[0] + " из " + t[1]) + "</p>" : "") +
         '<div><button data-t="have" class="gold">Забрать</button>' + (more && more !== "full" ? '<button data-t="again">Собрать ещё</button>' : "") + "</div>";
       w.hidden = false;
