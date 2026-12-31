@@ -157,6 +157,26 @@ describe('Sever knocking in the game', () => {
     expect([latch.things.visible, bar.things.visible, latch.R.open, bar.R.open]).toEqual([true, false, true, false])
   }, 60000)
 
+  it('between the shelves of the shop the hand means the door, and without a crowbar what lies on the shelf', async () => {
+    await there(5)
+    behind([{ id: 'store', what: 'left' }])
+    const t = tap()
+    for (const facing of [0, 1.6, 3.1, -1.6]) {
+      before(t)
+      g.face(facing)
+      run(0.12)
+      expect(g.nearest()?.door, 'looking to ' + facing).toBe(t.door)
+    }
+    // Without a crowbar he can do nothing at the door: then he gets what lies on the shelf he looks at.
+    s.bag[0] = null
+    const shelf = g.world.place.finds.find((f: any) => f.name === 'Полка магазина' && far(f, t) < 4)
+    shelf.empty = false
+    before(t)
+    g.face(Math.atan2(shelf.x - s.x, shelf.z - s.z))
+    run(0.12)
+    expect(g.nearest()?.t).toBe('find')
+  }, 60000)
+
   // Rooms in houses on every storey, and a box that stands by itself.
   for (const [zone, id] of [[4, 'study'], [5, 'flat5'], [5, 'cells'], [6, 'ward4'], [3, 'office']] as [number, string][]) {
     it(id + ', the dead: the door flies open before the last blow, and he has time to roll', async () => {
