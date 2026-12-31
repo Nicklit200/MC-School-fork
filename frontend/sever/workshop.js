@@ -137,6 +137,8 @@ export function createWorkshop(g) {
   return {
     grow, get busy() { return !!rise || !!birth; },
     assemble(o) { birth = { o, t: 0, n: 0 }; knock = 0; o.g.visible = false; },
+    // In every picture: bicycle and motorcycle also come to stand where there is no garage.
+    tick(dt) { if (birth) born(dt); },
     // In every picture, for the one in the yard. people: who works there, see life.js.
     live(o, dt, people) {
       if (o.mown !== o.x + ":" + o.z + ":" + o.rot) { o.mown = o.x + ":" + o.z + ":" + o.rot; mow(o.g.parent, o); }

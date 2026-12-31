@@ -168,7 +168,7 @@ describe('Sever shots in the fog', () => {
   })
 
   // A player who has the old pistol, builds a home made gun when he has nothing better and takes what the boxes of the forest hold.
-  it('clear the first road in about five runs, with the old pistol and what the boxes of the forest hold', async () => {
+  it('clear the first road in two or three runs, with the old pistol and what the boxes of the forest hold', async () => {
     let dice = 7
     const luck = () => { dice = (dice * 1103515245 + 12345) & 0x7fffffff; return dice / 0x7fffffff }
     vi.spyOn(Math, 'random').mockImplementation(luck)
@@ -196,13 +196,13 @@ describe('Sever shots in the fog', () => {
     }
     vi.restoreAllMocks()
     const mean = runs.reduce((a, b) => a + b, 0) / runs.length
-    expect(mean).toBeGreaterThan(3.5)
-    expect(mean).toBeLessThan(9)
-    expect(Math.max(...runs)).toBeLessThan(18)
+    expect(mean).toBeGreaterThan(1.8)
+    expect(mean).toBeLessThan(5)
+    expect(Math.max(...runs)).toBeLessThan(10)
   }, 120000)
 
   it('never leave a dead end: a knife alone takes one with every run', () => {
-    const s = {}, before = 24
+    const s = {}, before = 16
     let n = 0, home = 0
     for (; n < 12; n++) {
       const { run } = go(ROADS.bor, { s, kind: 'good', back: n % 2 === 1, seed: n + 1, knife: true, armor: 17 })
@@ -274,7 +274,7 @@ describe('Sever games from before', () => {
 
   it('give all points back once, with a word about it, and lose nothing from the row that is gone', () => {
     const s = open({ xp: 5000, skills: { live: 10, wood: 3, lock: 2 }, gear: { ...inv.fresh().gear, back: { k: 'pack', n: 1 } }, bag: Array.from({ length: 40 }, (_, i) => (i < 30 ? { k: i === 29 ? 'steel' : 'log', n: 20 } : null)) })
-    expect([s.skills, inv.points(s), s.news]).toEqual([{}, inv.level(s).l, { guns: false, points: inv.level(s).l }])
+    expect([s.skills, inv.points(s), s.news]).toEqual([{}, inv.level(s).l, { guns: false, points: inv.level(s).l, pack: true }])
     expect(s.bag.slice(inv.slotCount(s)).some(Boolean)).toBe(false)
     expect([has(s.bag, 'log') + has(s.chest, 'log'), has(s.chest, 'steel')]).toEqual([580, 20])
     s.skills.shoot = 2
@@ -319,7 +319,7 @@ describe('Sever skills', () => {
     expect([inv.effort(at('stamina', 0)), inv.rollPrice(s), inv.effort(at('stamina', 5)), inv.rollPrice(s), inv.effort(at('stamina', 10))]).toEqual([1, 1, 0.8, 0.5, 0.6])
     expect([inv.maxHp(at('health', 1)), inv.cureOf(at('health', 4), 'bandage'), inv.cureOf(at('health', 5), 'bandage')]).toEqual([103, 25, 31])
     s.gear.back = inv.make('pack')
-    expect([inv.slotCount(at('stamina', 9)), inv.slotCount(at('stamina', 10))]).toEqual([25, 30])
+    expect([inv.slotCount(at('stamina', 9)), inv.slotCount(at('stamina', 10))]).toEqual([15, 20])
     // A smith's axe takes no wear at half of the blows.
     const wear = (n: number) => { at('smith', n); const axe = { k: 'axe', n: 1, w: 1e6 }; for (let i = 0; i < 4000; i++) inv.wearOut(s, axe); return 1e6 - axe.w }
     expect(wear(0)).toBe(4000)

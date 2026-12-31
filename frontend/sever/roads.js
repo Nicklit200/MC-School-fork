@@ -47,12 +47,13 @@ export const BITE = { sprinter: 38, patient: 40, walker: 44, citizen: 44, farmer
 export const ROADS = {
   // The first one of the game: over the field to the edge of the pines.
   bor: {
-    id: "bor", from: 0, to: 1, by: "foot", length: 300, hard: 0.14, link: "Сосновый бор связан с домом.",
+    // The very first one: fewer of them, further apart, because every shot counts as long as he has no better gun.
+    id: "bor", from: 0, to: 1, by: "foot", length: 300, hard: 0, calm: { few: 0.75, air: 1.35 }, link: "Сосновый бор связан с домом.",
     groups: [
-      { id: "fence", name: "Изгородь", at: 62, n: 6, look: ["citizen", "walker", "farmer"] },
-      { id: "hay", name: "Сено", at: 124, n: 6, look: ["farmer", "citizen", "walker"] },
-      { id: "logs", name: "Бурелом", at: 188, n: 6, look: ["walker", "citizen", "walker"] },
-      { id: "tower", name: "Вышка", at: 250, n: 6, look: ["walker", "farmer", "citizen"] },
+      { id: "fence", name: "Изгородь", at: 62, n: 4, look: ["citizen", "walker", "farmer"] },
+      { id: "hay", name: "Сено", at: 124, n: 4, look: ["farmer", "citizen", "walker"] },
+      { id: "logs", name: "Бурелом", at: 188, n: 4, look: ["walker", "citizen", "walker"] },
+      { id: "tower", name: "Вышка", at: 250, n: 4, look: ["walker", "farmer", "citizen"] },
     ],
     field: [[34, 92, 8, ["rail", "rail", "stump", "bale"]], [92, 158, 7, ["bale", "bale", "log"]], [158, 214, 6, ["log", "log", "tree", "stump"]], [200, 286, 5.5, ["tree", "tree", "tree", "log", "stump"]]],
   },
@@ -261,8 +262,9 @@ export const opensWith = (road) => Object.values(ROADS).filter((r) => isRun(r) &
 // in his way, nobody gets hold of him, no blow counts. TOUR: so many seconds.
 export const TOUR = 12;
 export function startRun(s, road, back = false, seed = 1, { by = "", knife = false, hp = 100, max = 100, armor = 0, rise = false, quick = 1, aim = null, rate = 0, calm = 0, noisy = 13, smooth = 1, car = null, tour = false } = {}) {
-  // mild: what is different on this road for the car, so that it gets there without a ram as well.
-  let feel = feelOf(road, by, car?.kit); if (feel.car && road.mild) feel = { ...feel, ...road.mild };
+  // mild: what is different on this road for the car, so that it gets there without a ram as well. calm: the same for his feet,
+  // on the very first road, where he has nothing to shoot with yet.
+  let feel = feelOf(road, by, car?.kit), soft = feel.car ? road.mild : feel === RUN ? road.calm : null; if (soft) feel = { ...feel, ...soft };
   const rnd = dice(seed * 7919 + 13), living = left(s, road).reduce((a, b) => a + b, 0), share = living / total(road);
   const run = {
     id: "run" + seed, road: road.id, by, back, smooth, m: 0, x: 0, vx: 0, hp: Math.max(1, Math.min(max, hp)), max, armor, rise, quick, mercy: 0, balm: 0, slow: 0, t: 0, wait: 0, shots: 0, aim, rate: rate || RUN.rate, calm, noisy, last: -1e3, luck: dice(seed ^ 0x5bd1e995), knife: knife ? 1 : 0, held: null, killed: [], state: "run", free: false,
