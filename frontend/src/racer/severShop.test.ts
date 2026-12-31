@@ -35,7 +35,7 @@ vi.mock('three', async (load) => {
   class WebGLRenderer {
     domElement = document.createElement('canvas'); shadowMap = {}; info = { render: {}, memory: {}, programs: [] }
     getPixelRatio() { return 1 }
-    setPixelRatio() {} setSize() {} setViewport() {} setScissor() {} setScissorTest() {} setClearColor() {} clear() {} render() {}
+    setPixelRatio() {} setSize() {} setViewport() {} setScissor() {} setScissorTest() {} setClearColor() {} clear() {} render() {} compile() {}
   }
   class TextureLoader {
     constructor(private manager: any) {}
@@ -131,7 +131,8 @@ describe('The shop in the game', () => {
   // stand, pack: those who stand in their way, by their old name and by the new one.
   const others = () => { for (const f of [...g.foes]) if (!f.lured && !f.stand && !f.pack) { g.foes.splice(g.foes.indexOf(f), 1); f.g.removeFromParent() } }
   const run = (sec: number, each?: () => unknown, dt = DT) => { for (let t = 0; t < sec && g.panel.mode !== 'dialog'; t += dt) { Object.assign(s, { food: 100, water: 100, hp: 100 }); g.update(dt); if (each?.()) return t + dt } return null }
-  const go = async (zone: number) => { if (g.panel.mode) g.panel.close(true); g.travel(zone); await until2(() => s.zone === zone && !g.paused) }
+  // One tap ends the last stretch of the road.
+  const go = async (zone: number) => { if (g.panel.mode) g.panel.close(true); g.travel(zone); await until2(() => { g.runner?.act('skip'); return s.zone === zone && !g.paused }) }
   const at = (x: number, z: number, sneak = false) => { Object.assign(s, { x, z, l: 0 }); g.setSneak(sneak) }
   const beside = () => at(-20.6, 7.95)
   const howl = () => { beside(); g.use(g.nearest()); expect(g.job?.o).toBe(car()); expect(run(3, () => s.open.howl > 0)).toBeTruthy() }
@@ -273,7 +274,8 @@ describe('The shop in the game', () => {
     s.open.rest = 0.05; at(-2, 24); run(0.2)
     for (const n of [2, 3]) { howl(); at(-2, 24); s.open.howl = 0.05; run(0.3); expect(s.open.times).toBe(n); if (n < 3) { s.open.rest = 0.05; run(0.2) } }
     beside(); g.use(car())
-    expect([g.job, lure.spent(s), people.signal(s, 'shop').text, g.goal().zone]).toEqual([null, true, 'Сирена села до следующей вылазки', 0])
+    // There is nothing left to do: home, and first back to the motorcycle he has come on.
+    expect([g.job, lure.spent(s), people.signal(s, 'shop').text, !!g.goal().at]).toEqual([null, true, 'Сирена села до следующей вылазки', true])
     // On the next trip everybody is there again and so is the battery.
     await go(0); await go(5)
     expect([crowd().length, lure.ready(s), lure.spent(s)]).toEqual([lure.size, true, false])
