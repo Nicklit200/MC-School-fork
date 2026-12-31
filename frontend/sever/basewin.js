@@ -105,6 +105,8 @@ export function createBase(g) {
     goal.set(((q.r[0] + q.r[2]) / 2) * (ring ? 0 : 0.42) + 0.6, 0, ((q.r[1] + q.r[3]) / 2) * (ring ? 0.2 : 0.42) - 1);
     want = q.ring ? 60 : 47;
     U.mark.value.set(q.r[0] - 0.3, q.r[1] - 0.3, q.r[2] + 0.3, q.r[3] + 0.3);
+    // The fence goes all around: it alone glows, and not everything inside it.
+    U.hollow.value = q.ring ? 1.4 : 0;
     if (ghost) { ghost.removeFromParent(); wipe(ghost); ghost = null; }
     due = 2;
     draw();

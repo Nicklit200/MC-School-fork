@@ -510,7 +510,8 @@ export const CHAPTERS = [
   { title: "Ржавая жила", story: "Для брони и рации нужно железо. Его много в старом карьере.", steps: [
     // The furnace, the saw and the first three bars take eleven of them.
     { tasks: [t("get:iron", 12, "Добыть железо в карьере", "ore:2")] },
-    { tasks: [t("build:bench", 1, "Построить верстак дома", "build:bench")] },
+    // The first two things he builds. Whoever has mended his house before does not hear of it (had).
+    { tasks: [t("build:bench", 1, "Построить верстак дома", "build:bench"), t("build:home", 1, "Починить дом", "build:home", { had: true })] },
   ] },
   { title: "Огонь и металл", story: "Руда сама по себе бесполезна. Её нужно расплавить.", steps: [
     { tasks: [t("build:furnace", 1, "Построить плавильную печь", "build:furnace"), t("build:saw", 1, "Построить столярный стол", "build:saw")] },

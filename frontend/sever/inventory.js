@@ -300,7 +300,8 @@ export function advance(s) {
   if (!step || step.tasks.some((task) => progress(s, task) < task.n)) return false;
   s.step++;
   s.base = {};
-  for (const task of current(s)?.tasks || []) if (task.fresh) s.base[task.key] = s.count[task.key] || 0;
+  // had: what he has done long before is not shown to him as a task.
+  for (const task of current(s)?.tasks || []) if (task.fresh || (task.had && progress(s, task) >= task.n)) s.base[task.key] = s.count[task.key] || 0;
   return true;
 }
 
@@ -440,7 +441,7 @@ function retell(s) {
   // And the chapter about the bicycle: two steps before the one about the depot.
   if (s.step >= wheels) s.step += 2;
   Object.assign(s, { cleared: 1, rides: 1 });
-  for (const task of STEPS[s.step]?.tasks || []) if (task.fresh && s.base[task.key] === undefined) s.base[task.key] = s.count[task.key] || 0;
+  for (const task of STEPS[s.step]?.tasks || []) if ((task.fresh || (task.had && progress(s, task) >= task.n)) && s.base[task.key] === undefined) s.base[task.key] = s.count[task.key] || 0;
   return lonely(s);
 }
 // From before the game had a part in which he is alone: the voice from the depot came in behind the bicycle, the motorcycle and

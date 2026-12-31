@@ -55,7 +55,7 @@ describe('Sever estate: the rules', () => {
       expect(l.gives.length).toBeGreaterThan(0)
       expect(JSON.stringify(l)).not.toMatch(/[—–]/)
       expect(!l.who || !!FOLK[l.who]).toBe(true)
-      for (const m of l.marks || []) if (m.startsWith('build:') && m !== 'build:fort' && m !== 'build:kitchen') expect(BUILDS[m.slice(6)], m).toBeTruthy()
+      for (const m of l.marks || []) if (m.startsWith('build:') && !['build:fort', 'build:kitchen', 'build:home'].includes(m)) expect(BUILDS[m.slice(6)], m).toBeTruthy()
     }
   })
 

@@ -16,7 +16,7 @@ import { arrange, isShelf, pay, stow } from "./stock.js";
 // goal: under which names the tasks ask for it, "up:" for a station that gets better.
 export const PARTS = {
   house: { name: "Дом", levels: [
-    { name: "Починенный дом", say: "Крыша не течёт, стены целые", cost: { log: 8, stone: 4, nails: 4 }, gives: [["heart", "+5 здоровья"], ["home", "Стены и крыша"]], goal: ["house"] },
+    { name: "Починенный дом", say: "Крыша не течёт, стены целые", cost: { log: 8, stone: 4, nails: 4 }, gives: [["heart", "+5 здоровья"], ["home", "Стены и крыша"]], marks: ["build:home"], goal: ["house", "build:home"] },
     { name: "Крепкий дом", say: "Веранда, балки, свой насос", who: "carpenter", cost: { plank: 20, birchplank: 16, stone: 24, nails: 16, bolts: 8, steel: 4 }, gives: [["heart", "+15 здоровья"], ["shield", "Забор на 40% крепче"], ["drop", "Своя вода"]], goal: ["up:house"] },
     { name: "Усадьба", say: "Второй этаж, стекло и терраса", who: "carpenter", cost: { oakplank: 14, mapleplank: 8, stone: 20, steel: 8, plastic: 8, copperbar: 6, bolts: 12 }, gives: [["heart", "+25 здоровья"], ["home", "Второй этаж"], ["mend", "Дома раны заживают вдвое быстрее"]] },
   ] },
@@ -312,6 +312,8 @@ export function settleIn(s) {
   for (const [k, n] of Object.entries(told)) s.count[k] = Math.max(s.count[k] || 0, n);
   // The fence is one piece of work now. Two walls in the grass were none yet.
   for (const k of ["build:fort", "up"]) s.count[k] = told[k] || 0;
+  // Whoever has mended his house already is not asked to.
+  if (told["build:home"]) (s.base ||= {})["build:home"] = 1;
   s.mended = [];
   s.spots = {};
   const gone = ["floor", "wall", "loop", "gate", "steelfence"], keep = [...s.built];

@@ -413,7 +413,7 @@ export class Batch {
 // says: he has chosen it.
 // Shared by all materials: heights of the walls, who has to stay visible, the wind, and where plants are shaken: x, z, how
 // far around, how hard.
-export const U = { tilesMap: { value: null }, decorMap: { value: null }, wordsMap: { value: null }, cuts: { value: Array.from({ length: 64 }, () => new T.Vector4(99, 99, 99, 99)) }, focus: { value: Array.from({ length: 4 }, () => new T.Vector4()) }, wind: { value: 0 }, stir: { value: Array.from({ length: 7 }, () => new T.Vector4()) }, air: { value: new T.Color(0x9fb4c4) }, rise: { value: new T.Vector4() }, lift: { value: 99 }, mark: { value: new T.Vector4() }, lure: { value: 0 }, rough: { value: tiles.names.map((n) => LAYER[n][1]) } };
+export const U = { tilesMap: { value: null }, decorMap: { value: null }, wordsMap: { value: null }, cuts: { value: Array.from({ length: 64 }, () => new T.Vector4(99, 99, 99, 99)) }, focus: { value: Array.from({ length: 4 }, () => new T.Vector4()) }, wind: { value: 0 }, stir: { value: Array.from({ length: 7 }, () => new T.Vector4()) }, air: { value: new T.Color(0x9fb4c4) }, rise: { value: new T.Vector4() }, lift: { value: 99 }, mark: { value: new T.Vector4() }, lure: { value: 0 }, hollow: { value: 0 }, rough: { value: tiles.names.map((n) => LAYER[n][1]) } };
 // Walls keep the height they are cut at, 99 is a whole wall. Closed rooms keep the height of the dark
 // that covers them, OPENING is added while it sinks, and BRIGHT rooms are open.
 export const setCut = (id, v) => U.cuts.value[id >> 2].setComponent(id & 3, v);
@@ -450,7 +450,7 @@ const PLACE = `
   }
   #endif
   vAt = (modelMatrix * vec4(transformed, 1.)).xyz;`;
-const FRAGMENT = `precision highp sampler2DArray; uniform sampler2DArray tilesMap; uniform sampler2D decorMap, wordsMap; uniform vec4 focus[4], rise, mark; uniform vec3 air; uniform float rough[32], lift, lure; varying vec4 vTint; varying vec2 vArt; varying vec3 vAt;`;
+const FRAGMENT = `precision highp sampler2DArray; uniform sampler2DArray tilesMap; uniform sampler2D decorMap, wordsMap; uniform vec4 focus[4], rise, mark; uniform vec3 air; uniform float rough[32], lift, lure, hollow; varying vec4 vTint; varying vec2 vArt; varying vec3 vAt;`;
 // Nothing tall may hide the hero: what stands between him and the camera gets a hole.
 const HOLE = `
   bool grows = vAt.x > rise.x && vAt.x < rise.z && vAt.z > rise.y && vAt.z < rise.w; if (grows && vAt.y > lift) discard;
@@ -484,7 +484,7 @@ const SOLID = {
   rough: "float roughnessFactor = mix(rough[int(code)], .3, shine);",
   light: "totalEmissiveRadiance += diffuseColor.rgb * glow * 1.8 + shine * air * (.03 + .5 * pow(1. - abs(dot(normal, normalize(vViewPosition))), 3.));",
   // The dark of closed rooms is pure black, no sun and no shadow falls on it.
-  end: "if (vTint.r + vTint.g + vTint.b < .002) outgoingLight = vec3(0.); if (grows) outgoingLight += vec3(1., .5, .16) * smoothstep(.16, 0., lift - vAt.y); if (vAt.x > mark.x && vAt.x < mark.z && vAt.z > mark.y && vAt.z < mark.w && vAt.y > .02) outgoingLight += vec3(.34, .26, .1) * lure;",
+  end: "if (vTint.r + vTint.g + vTint.b < .002) outgoingLight = vec3(0.); if (grows) outgoingLight += vec3(1., .5, .16) * smoothstep(.16, 0., lift - vAt.y); if (vAt.x > mark.x && vAt.x < mark.z && vAt.z > mark.y && vAt.z < mark.w && vAt.y > .02 && (hollow < .5 || min(min(vAt.x - mark.x, mark.z - vAt.x), min(vAt.z - mark.y, mark.w - vAt.z)) < hollow)) outgoingLight += vec3(.34, .26, .1) * lure;",
 };
 const solid = (o = {}, defines = {}) => inject(new T.MeshStandardMaterial({ roughness: 0.9, ...o }), { ...SOLID, defines });
 const PICTURE = `
