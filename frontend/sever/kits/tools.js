@@ -127,17 +127,17 @@ export const KIT = {
           // What flies while he grinds, three pictures of it that take turns, and the light that runs along the edge at the end.
           for (const n of [0, 1, 2]) { const f = o.own("_spray" + n, [0.612, 0.2, -0.05]); for (let i = 0; i < 13; i++) { const w = (i - 6) * 0.12 + (die(i + n * 20) - 0.5) * 0.2, r = 0.026 + 0.06 * die(i * 3 + n), l = 0.022 + 0.05 * die(i * 7 + n), k = 0.0014 + 0.0009 * die(i), at = (d, e) => [0.612 + cos(w) * d - sin(w) * e, 0.2 + sin(w) * d + cos(w) * e]; f.mark([0xffffff, 0xffe08a, 0xffb347][i % 3], [at(r, 0), at(r + l * 0.7, k), at(r + l, 0), at(r + l * 0.7, -k)], 0, { kind: "glow", x: -0.05, both: false }); } }
           star(o, "_glint", 0.612, 0.2, 0.05);
-          o.own("wedge", [0.74, 0, 0]).slab("plain", 0xb9824c, [[0.67, -0.002], [0.755, -0.0078, 0.002], [0.755, 0.0078, 0.002], [0.67, 0.002]], 0.04, { bevel: 0.0025 });
+          o.own("wedge", [0.74, 0, 0]).slab("plain", 0xc48a4e, [[0.655, -0.0025], [0.758, -0.0125, 0.003], [0.758, 0.0125, 0.003], [0.655, 0.0025]], 0.046, { bevel: 0.003 });
         },
         // It hangs crooked, and the wedge in it drives itself home.
         act: {
-          sec: 0.5,
+          sec: 0.46,
           show(u, c) {
-            const slack = out(span(u, 0, 0.14)), one = hard(span(u, 0.26, 0.4)), two = hard(span(u, 0.68, 0.82)), left = slack * (1 - 0.62 * one - 0.38 * two);
-            c.slide(c.own("wedge"), 0.055 * left, 0);
-            c.spin(c.body, 0.09 * left);
-            beat(c, "k1", u >= 0.4, () => { c.play("desk-hit", 0.55, 1); c.push(-26, 0, -0.1); });
-            beat(c, "k2", u >= 0.82, () => { c.play("desk-hit", 0.8, 1); c.push(-44, 0, 0.12); c.quake(0.5); c.dust(0.7, 0.0, 2, 0xcfc4b0); });
+            const slack = out(span(u, 0, 0.16)), one = hard(span(u, 0.3, 0.44)), two = hard(span(u, 0.76, 0.9)), left = slack * (1 - 0.6 * one - 0.4 * two), rings = (at) => (u < at ? 0 : 0.03 * exp(-(u - at) * 16) * sin((u - at) * 60));
+            c.slide(c.own("wedge"), 0.075 * left, 0);
+            c.spin(c.body, u < 1 ? 0.15 * left + rings(0.44) : 0);
+            beat(c, "k1", u >= 0.44, () => { c.play("tool-peg", 0.8); c.push(-40, 0, -0.2); c.quake(0.4); c.dust(0.72, 0, 1, 0xcfc4b0); });
+            beat(c, "k2", u >= 0.9, () => { c.play("tool-jam", 0.8); c.push(-70, 0, 0.2); c.quake(0.8); c.dust(0.72, 0, 1, 0xcfc4b0); c.dust(0.57, 0, 1, 0xcfc4b0); c.chip(0.74, 0, 4, PALE, { size: 4 }); });
           },
         },
       },
@@ -146,9 +146,10 @@ export const KIT = {
       do: "rub", text: "Наточите топор", tool: "stone", on: "head", path: GRIND, times: 2, x: -0.012,
       show(u, c) {
         if (ends(c, u)) return;
-        const one = span(u, 0, 0.5), two = span(u, 0.5, 1), glint = c.own("_glint"), spray = [0, 1, 2].map((n) => c.own("_spray" + n));
+        // So many lengths he has gone. Once he can do it in his sleep one of them is enough, and takes all of it at once.
+        const far = u * this.times, once = this.times < 1.5, one = span(far, 0, 1), two = once ? one : span(far, 1, 2), glint = c.own("_glint"), spray = [0, 1, 2].map((n) => c.own("_spray" + n));
         c.go(c.own("_dull"), one, ALONG); gone(c, "_dull", one >= 1);
-        c.go(c.own("_rough"), two, BACK); gone(c, "_rough", two >= 1);
+        c.go(c.own("_rough"), two, once ? ALONG : BACK); gone(c, "_rough", two >= 1);
         for (const g of spray) c.grow(g, 0);
         c.grow(glint, 0);
         if (!c.live) return;
@@ -177,7 +178,7 @@ export const KIT = {
         },
       },
       {
-        id: "stone", name: "Камень", at: [260, 30, 40], from: [-0.12, -0.14], sound: "stone", act: "slip",
+        id: "stone", name: "Камень", at: [260, 30, 40], from: [-0.04, -0.17], sound: "stone", act: "slip",
         draw(o) {
           star(o, "_up", ...horn(-HALF), 0.03, 0.9); star(o, "_low", ...horn(HALF), 0.03, 0.9);
           const s = o.own("sickle", [...HUB, 0]);
@@ -221,7 +222,7 @@ export const KIT = {
 
   // ---------------------------------------------------------------- a crooked branch, a stone point with its rope, and one long press
   spear: {
-    where: "hand", scale: 440, at: [0, -26], show: "roll", held: true, left: "log",
+    where: "hand", scale: 440, at: [0, -26], show: "roll", held: { from: 0.12, to: 0.52, more: 0.72 }, left: "log",
     parts: [
       {
         id: "shaft", name: "Древко", at: [-104, 142, 0], from: [-0.06, -0.03], sound: "wood", act: "settle",
@@ -248,7 +249,9 @@ export const KIT = {
       show(u, c) {
         if (ends(c, u)) return;
         crook(c, u < 1 ? strain(u) + 0.02 * u * sin(u * 190) * (u > 0.62 ? 1 : 0.3) : 0, u < 1 ? LOOSE : undefined, u < 1 ? 1 : 0);
-        BARKS.forEach((_, i) => gone(c, "_bark" + i, u >= [1, 0.34, 1, 0.64, 1][i]));
+        // What has once come off stays off, even if he lets go.
+        if (c.live) c.most = max(c.most || 0, u);
+        BARKS.forEach((_, i) => { const at = [1, 0.34, 1, 0.64, 1][i]; gone(c, "_bark" + i, u >= at || c.most >= at); });
         c.grow(c.part("tip").own("_glint"), 0);
         for (const [n, at, a] of [[1, 0.34, 0.28], [2, 0.64, 0.47]]) beat(c, "crack" + n, u >= at, () => { c.play("tool-crack", 0.8); c.quake(0.5); c.chip(a, -0.05, 9, 0x5a3b26, { far: 0.5, long: 2.8 }); c.dust(a, -0.05, 1, 0xb59a78); });
         if (!c.live) return;

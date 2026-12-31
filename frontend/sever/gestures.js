@@ -209,7 +209,9 @@ export function createGestures(h) {
     holder.quaternion.copy(h.lie);
     holder.scale.setScalar(clamp(400 / S, 0.8, 1.35));
     scene.add(holder, guide);
-    const setAt = (a, b, x = top) => holder.position.copy(world(a, b, x)), aim = (w) => { lean.rotation.x = w; };
+    // It is not seen before it has its place, or it would flash up in the middle of the table.
+    holder.visible = false;
+    const setAt = (a, b, x = top) => { holder.visible = true; holder.position.copy(world(a, b, x)); }, aim = (w) => { lean.rotation.x = w; };
 
     // Where he has to go: a dashed line, a ring that turns, an arrow.
     let sign = null;
