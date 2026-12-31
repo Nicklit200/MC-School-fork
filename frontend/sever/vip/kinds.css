@@ -1,0 +1,5 @@
+/* The name over one of the special kinds and what one has to know about him, once for each. See kinds.js. */
+#floats .kin { position: absolute; left: 0; top: 0; margin: 0; white-space: nowrap; padding: 0.12em 0.7em; font-weight: 700; font-size: 1.15em; color: #fff; background: #0b1412d8; border-bottom: 3px solid var(--hue); }
+#kin { position: absolute; left: 50%; transform: translateX(-50%); top: calc(var(--st, 0px) + var(--u) * 9); width: max-content; max-width: min(46vw, 30em); box-sizing: border-box; padding: 0.45em 1em 0.5em; background: #0b1412e4; border-left: 4px solid var(--hue); color: #e8f2ee; line-height: 1.25; pointer-events: none; }
+#kin b { color: var(--hue); margin-right: 0.55em; }
+#kin[hidden], #floats .kin[hidden], .building #kin, .running #kin { display: none; }

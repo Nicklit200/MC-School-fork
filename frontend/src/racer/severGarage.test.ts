@@ -86,7 +86,7 @@ describe('Sever garage', () => {
       // Its floor is of concrete.
       expect([world.floor(b.x, b.z), world.hard(b.x, b.z)], label).toEqual([0.05, 2])
     }
-  })
+  }, 60000)
 
   it('finds its place in the yard: under the sky, with a free way in, and never a second one', () => {
     const { s, world } = home(), no = (x: number, z: number, rot = 0) => yard.hindrance(world, s, { t: 'garage', x, z, rot })

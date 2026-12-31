@@ -1,0 +1,46 @@
+/* The window of the board with the plans, see plans.js: on the left the house on blue paper and what it is good for, on the
+   right who and what it takes. */
+.draft { flex: 1; max-width: calc(var(--u) * 66); gap: calc(var(--u) * 0.9); }
+div.sheet { position: relative; flex: 1; min-height: 0; display: flex; background: linear-gradient(#ffffff0b 1px, transparent 1px) 0 0 / 100% calc(var(--u) * 1.8), linear-gradient(90deg, #ffffff0b 1px, transparent 1px) 0 0 / calc(var(--u) * 1.8) 100%, #1c3a55; border: 1px solid #ffffff1f; }
+.sheet figure { flex: 1; min-width: 0; display: flex; flex-direction: column; margin: 0; }
+.sheet figure i { flex: 1; min-height: 0; margin: 2% 1% 0; background: center / contain no-repeat; filter: drop-shadow(0 4px 5px #0006); }
+.sheet figcaption { padding: 0.1em 0 0.35em; text-align: center; color: #a9c9e2; }
+.sheet svg + figure figcaption { color: #ffe39a; }
+.sheet .turns { position: absolute; left: 50%; top: 46%; width: 2.2em; height: 2.2em; transform: translate(-50%, -50%); color: var(--gold); filter: drop-shadow(0 1px 2px #000a); }
+.boons, .gives { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(var(--u) * 0.6); }
+.boons { grid-template-columns: repeat(3, minmax(0, 1fr)); flex: none; }
+.boons li, .gives li, .who { display: flex; align-items: center; gap: 0.6em; padding: 0.4em 0.6em; background: #0c151380; line-height: 1.2; color: var(--dim); }
+.boons .art, .gives .art { flex: none; width: 2.9em; height: 2.9em; }
+.boons b, .gives b, .who b { display: block; font-weight: 500; color: var(--ink); }
+.window .plan.house { gap: calc(var(--u) * 0.8); }
+.who { border-left: 3px solid #ff9a5c; }
+.who.ok { border-color: #5fd077; }
+.who p { flex: 1; min-width: 0; }
+.who svg { width: 1.3em; height: 1.3em; color: #ff9a5c; }
+.who.ok svg { color: #5fd077; }
+.who .face { flex: none; align-self: stretch; width: 3.3em; min-height: 3.3em; margin: -0.4em 0 -0.4em -0.6em; background: #26443c center / cover no-repeat; }
+/* Nobody knows yet what he looks like. */
+.who:not(.ok, .seen) .face { background-color: #1a2522; filter: grayscale(1) brightness(0.42); }
+.window .house .why { margin-top: auto; color: #ffb27a; text-align: center; }
+.window .house .why + footer { margin-top: 0; }
+.house .mats { flex: 0 1 auto; min-height: calc(var(--u) * 6.4); overflow-y: auto; }
+.house .mats, .house .mats * { touch-action: pan-y; }
+.house h3 { margin: 0; font-size: 1em; font-weight: 500; color: var(--gold); }
+.gives em { margin-left: auto; font-style: normal; font-size: 1.5em; color: #8fe6a0; }
+.line.drip { height: 6px; }
+.line.drip i { background: #6cc4e6; transition: none; }
+.line.drip.full i { background: #ffc04a; }
+@media (max-height: 520px) {
+  .boons li { gap: 0.45em; padding: 0.3em 0.4em; font-size: 0.94em; line-height: 1.12; }
+  .boons .art { width: 2.5em; height: 2.5em; }
+  .window .plan.house h1 { font-size: 1.9em; }
+  .house .why { font-size: 0.95em !important; line-height: 1.15 !important; }
+}
+@media (max-width: 800px), (max-height: 350px) {
+  .boons li { flex-direction: column; gap: 0.15em; padding: 0.25em 0.2em 0.35em; text-align: center; white-space: nowrap; }
+  .boons .art { width: 2em; height: 2em; }
+  .window .plan.house h1 { font-size: 1.6em; }
+  .gives li { padding: 0.25em 0.5em; }
+}
+/* While it is built, what Егор says stands over the roof and not on it. */
+.raising #banner { top: calc(var(--st) + 2px); padding: 0.4em 6em; }

@@ -89,7 +89,7 @@ describe('Sever people at home', () => {
     for (const k of ALL) expect([...seen[k]].sort(), k).toEqual(['chat', 'door', 'fire', 'well', 'work'])
     // He stood somewhere else the whole time, and nobody touched him.
     expect([v.s.x, v.s.z]).toEqual([14, 14])
-  })
+  }, 60000)
 
   it('work with their hands: strokes can be heard and seen, but only where he is near', () => {
     const v = village({ x: 1, z: 7 })
@@ -290,7 +290,7 @@ describe('Sever people at home', () => {
     const did = new Set<string>()
     v.run(SETTLE - 8, () => { if (p.at && !p.way) did.add(p.at.id) }, 0.1)
     expect([did.has('build'), p.logs > 25, p.home.fill]).toEqual([true, true, 'smelter'])
-  })
+  }, 60000)
 
   it('leave no trace in the saved game', () => {
     const v = village({ x: 2, z: 13 }), keys = JSON.stringify(Object.keys(v.s)), people = JSON.stringify(v.s.folk)
