@@ -350,7 +350,7 @@ export const SPOT = {
   // Nothing opens the cab: he needs time, and the hero has to give it to him, see combine.js.
   cab: { zone: 4, title: "Гудки с фермы", text: "Найти, кто сигналит на ферме", tool: [] },
   study: { zone: 4, title: "Огонёк на ферме", text: "Найти, кто заперт на ферме", tool: ["crowbar"], room: true },
-  pantry: { zone: 4, title: "Огонёк на ферме", text: "Найти, кто заперт на ферме", tool: [], room: true },
+  nursery: { zone: 4, title: "Огонёк на ферме", text: "Найти, кто заперт на ферме", tool: [], room: true },
   // More of them than anybody can beat: they have to be led away, see lure.js.
   shop: { zone: 5, title: "Свет в магазине", text: "Найти, кто заперся в магазине", tool: [] },
   flat: { zone: 5, title: "Стук в городке", text: "Найти, кто стучит в городке", tool: ["crowbar"], room: true },

@@ -737,7 +737,7 @@ function escort() {
   mate = { ...r, rig: r, t: "mate", k: s.follow.k, name: nameOf(s, s.follow.k), r: 0.3, size: 1, x: s.x, z: s.z, l: s.l || 0, dir: facing, phase: 0, move: 0, think: 0, still: 0 };
   // After a new start he goes on from where he had got to.
   if (!known) return beside();
-  Object.assign(mate, { x, z });
+  Object.assign(mate, { x, z, l: s.follow.l ?? (s.l || 0) });
   unstick(mate);
 }
 function beside() {
@@ -1276,7 +1276,7 @@ function nearest() {
     if (!actionable(o) || (o.t === "corpse" && o.fall < 1)) continue;
     const g = gap(o);
     if (g > reachOf(o)) continue;
-    const ahead = Math.cos(Math.atan2((o.desk || o).x - s.x, (o.desk || o).z - s.z) - facing), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" ? (pit.most(s) ? 0.45 : 1.05) : 0) - (o.piece ? 0.8 : 0) - (o.t === "shop" && patrol.on ? 1.6 : 0) + (o.t === "car" ? { boot: 0.1, seat: 0.3, fix: 0.5, push: 1 }[o.what] : 0) + (isFort(o.built) || o.hole || o.ruin || o.leads || empty(o) ? 1.1 : o.t === "corpse" ? 0.25 : 0);
+    const ahead = Math.cos(Math.atan2((o.desk || o).x - s.x, (o.desk || o).z - s.z) - facing), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" ? (pit.most(s) ? 0.45 : 1.05) : 0) - (o.piece || knocks.owns(o) ? 0.8 : 0) - (o.t === "shop" && patrol.on ? 1.6 : 0) + (o.t === "car" ? { boot: 0.1, seat: 0.3, fix: 0.5, push: 1 }[o.what] : 0) + (isFort(o.built) || o.hole || o.ruin || o.leads || empty(o) ? 1.1 : o.t === "corpse" ? 0.25 : 0);
     if (d < bd) { bd = d; best = o; }
   }
   // At a bed where everything only grows he can talk to the one who hoes it.
@@ -1809,6 +1809,8 @@ function garage(what) {
 const helpers = {
   // How much of a blow somebody feels: whoever strikes for the hero asks here as well, see kinds.js.
   takes: (...a) => kinds.takes(...a),
+  // Somebody on another storey is not in the picture.
+  seen: (o) => !world.place || world.place.seen(o.l || 0, s.l || 0, o),
   s, scene, bubble, play, float, burst, banner, say, speak, kill, noise, slide, unstick, foot, spawn, ambush, dist, hidden, isBoss, isBig, tracer, save, changed, gainXp, project, item, dispose, den: () => den,
   get world() { return world; }, get foes() { return foes; }, get mate() { return mate; }, get hero() { return hero; }, get cam() { return cam; }, get camAt() { return camAt; },
   get combat() { return combat; }, set combat(v) { combat = v; }, get facing() { return facing; }, set facing(a) { facing = a; }, shake: (v) => (shake = Math.max(shake, v)),
@@ -1829,7 +1831,7 @@ den.join("cab", createCombine(helpers));
 // What they say to each other when he is free, and where he waits when the hero does not want him yet, see invite.js.
 const invite = createInvite({
   s, bubble, ally, den, slide, unstick, foot, gainXp, changed, get world() { return world; }, get foes() { return foes; }, set mate(m) { mate = m; }, hunted, chase: chaseOf, halt: () => setAuto(false),
-  scene: () => moment.seen,
+  scene: () => moment.seen, seen: helpers.seen,
   figure(k) { const r = human(FACES[k]); scene.add(r.g); return { ...r, rig: r, t: "mate", k, name: nameOf(s, k), r: 0.3, size: 1, x: 0, z: 0, l: 0, dir: 0, phase: 0, move: 0, think: 0, still: 0 }; },
   leave(m) { scene.remove(m.g); dispose(m.g); },
 });
@@ -3183,4 +3185,4 @@ export const ready = textures.then(async () => {
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);
 if (import.meta.env.DEV) window.sever = { s, scene, level, roast, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel: (i) => (i > 7 && i !== s.zone && grounded(s, i) ? prepare(i, sharp()).then(() => arrive(i)) : travel(i)), spawn, update, animate, raising, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, builder, place, make, give: (k, n) => give(s, k, n), render: () => { R.setClearColor(scene.fog.color, 1); R.render(scene, cam); }, info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
-if (import.meta.env.DEV) Object.defineProperties(Object.assign(window.sever, { founding, orders, cars, press: (v) => (using = v), stick: (x, z) => (joy = { x, z }), life, plots, combine: den.of("cab"), patrol, load, ally, moment, bubble, invite, say, news, hero: () => hero, unbar, kill, kinds, circuit, hit: kill, hud }), { slowed: { get: () => slowed }, aim: { get: () => aim } });
+if (import.meta.env.DEV) Object.defineProperties(Object.assign(window.sever, { knocks, founding, orders, cars, press: (v) => (using = v), stick: (x, z) => (joy = { x, z }), life, plots, combine: den.of("cab"), patrol, load, ally, moment, bubble, invite, say, news, hero: () => hero, unbar, kill, kinds, circuit, hit: kill, hud }), { slowed: { get: () => slowed }, aim: { get: () => aim } });

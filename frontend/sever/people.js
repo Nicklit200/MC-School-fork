@@ -216,7 +216,7 @@ const WOOD = DOORS(["Стук из леса", "В дубовом лесу сту
 // The cage. door: at the first blow, half way, and when it is quiet again.
 export const WORDS = {
   office: DOORS(["Голос в эфире", "Приёмник ожил: кого-то заперли в депо!"], "Заперли где-то здесь. Послушаю, где стучат.", "В эфире был голос. Там кто-то живой"),
-  trailer9: WOOD, wagon9: WOOD, trailer10: DEEP, wagon10: DEEP, study: FARM, pantry: FARM, flat: TOWN, store: TOWN, cells: TOWN, ward: CLINIC, ward1: CLINIC,
+  trailer9: WOOD, wagon9: WOOD, trailer10: DEEP, wagon10: DEEP, study: FARM, nursery: FARM, flat: TOWN, store: TOWN, cells: TOWN, ward: CLINIC, ward1: CLINIC,
   cell: {
     call: ["Голос в эфире", "Приёмник ожил: кто-то сидит в клетке в депо!"],
     smell: "Кто-то стучит по железу. Он ещё жив.", post: "", afar: "В эфире был голос. Там кто-то живой",

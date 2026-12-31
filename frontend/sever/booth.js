@@ -15,7 +15,7 @@ const LOW = 0.5;
 
 // ---------- the booth ----------
 // An old office container: blue sheet metal with ribs, one window behind bars and boards, a lamp over its door, a pallet before it.
-const BLUE = 0x3f7396, WHITE = 0xe6e2d4;
+const BLUE = 0x56727e, WHITE = 0xe6e2d4;
 function booth() {
   const { hw, hd, high, door: [dx], w, floor } = BOXES.booth, top = high - 0.12, l = dx - w / 2, r = dx + w / 2, sheet = (b, x0, x1, y0, y1, z, face = 1) => {
     if (x1 - x0 < 0.02) return;
@@ -64,7 +64,7 @@ function booth() {
     b.box("metal", 0xc8ccc8, -1.5, top + 0.1, -0.4, 0.8, 0.42, 0.6).ring("*metal", IRON, -1.5, top + 0.31, -0.08, 0.17, 0.02, P / 2).ring("plain", 0x1d1e20, 1.5, top + 0.18, -0.3, 0.27, 0.1, 0, 0, 0, 14, 6);
     for (let i = 0; i < 6; i++) b.box("*plain", RUST, -hw + 0.4 + rand() * (hw * 2 - 0.8), top + 0.115, wob(hd * 1.5), 0.2 + rand() * 0.4, 0.006, 0.14 + rand() * 0.2, 0, rand() * 3);
   };
-  const leaf = (b) => { b.box("metal", 0x5d8fb0, w / 2, 0, 0, w - 0.02, 1.98, 0.055).box("metal", 0x6fa0c0, w / 2, 0.14, 0.03, w - 0.22, 0.74, 0.02).box("metal", 0x6fa0c0, w / 2, 1.02, 0.03, w - 0.22, 0.8, 0.02).box("*metal", DARK, w - 0.12, 0.92, 0.06, 0.05, 0.2, 0.06); for (const y of [0.24, 1.6]) b.box("*metal", DARK, 0.05, y, 0.02, 0.1, 0.14, 0.07); };
+  const leaf = (b) => { b.box("metal", 0x7f98a2, w / 2, 0, 0, w - 0.02, 1.98, 0.055).box("metal", 0x8da6b0, w / 2, 0.14, 0.03, w - 0.22, 0.74, 0.02).box("metal", 0x8da6b0, w / 2, 1.02, 0.03, w - 0.22, 0.8, 0.02).box("*metal", DARK, w - 0.12, 0.92, 0.06, 0.05, 0.2, 0.06); for (const y of [0.24, 1.6]) b.box("*metal", DARK, 0.05, y, 0.02, 0.1, 0.14, 0.07); };
   return { base, lid, leaf, hinge: [l + 0.01, 0.28, hd + 0.005], wide: 2.05, at: { bed: [-0.72, -0.72, 0], candle: [0.5, -0.86, 0.16], food: [1.05, -0.62, 0.26], bag: [1.16, 0.42, 0.24], pile: [[2.2, 0.25, -0.35], [2.12, -0.62, 0.5]] } };
 }
 

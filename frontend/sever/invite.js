@@ -125,8 +125,9 @@ export function createInvite(g) {
     if (g.ally.bear) g.ally.bear(m, dt); else pose(m.rig, { phase: m.phase, move: m.move, idle: m.idle, crouch: 0 });
     m.g.position.set(m.x, g.foot(m), m.z);
     m.g.rotation.set(0, m.dir, 0, "YXZ");
+    m.g.visible = g.seen(m);
     if (d > ANEW) mute = false;
-    if (!mute && !due && d < CLOSE && !bubble.asks() && !g.hunted(UPON)) start(m);
+    if (!mute && !due && d < CLOSE && (m.l || 0) === (s.l || 0) && !bubble.asks() && !g.hunted(UPON)) start(m);
   }
   return {
     get host() { return host; },

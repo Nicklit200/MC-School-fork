@@ -180,7 +180,7 @@ export function createKnocks(g) {
     if (up) return;
     if (d < 11) g.burst(t.x + n * 0.2 + (Math.random() - 0.5) * t.w * 0.8, t.base + 2.05, t.z + c * 0.2 + (Math.random() - 0.5) * t.w * 0.8, [0xd8c8a4, 0xa8987c, 0xc4b48c], 3, 0.18, 0.045);
     // On a phone without sound he has to see it.
-    if (d < 9.5) g.tuk(t, 1.1 + t.count * 0.16);
+    if (d < 9.5) g.tuk(t.at((t.count - 1) * 0.42, 0.1));
   }
   const shy = (t) => g.foes.some((f) => !f.sleep && !f.spec.timid && !g.hidden(f) && (f.l || 0) === t.l && hypot(f.x - t.x, f.z - t.z) < SHY);
   function knocking(t, dt) {
@@ -317,6 +317,7 @@ export function createKnocks(g) {
     if (m.step === "talk") { m.rig.arms[1].up.rotation.set(-0.9, 0, 0.25); m.rig.arms[1].low.rotation.x = -1.5 + sin(m.idle * 5) * 0.12; }
     m.g.position.set(m.x, m.high, m.z);
     m.g.rotation.set(0, m.dir, 0);
+    m.g.visible = g.seen(m);
   }
 
   // Something a moment later, by the clock of the game.

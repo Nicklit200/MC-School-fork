@@ -83,8 +83,9 @@ function sized(o) {
   const b = BOXES[o.t], c = Math.abs(Math.cos(o.rot)), n = Math.abs(Math.sin(o.rot));
   if (b && !(o.r && c > 0.01 && n > 0.01)) Object.assign(o, { hw: b[0] * c + b[1] * n, hd: b[1] * c + b[0] * n });
   else delete o.hw, delete o.hd;
-  // A car stands as it was pushed: what stops somebody is turned with it, for everything else its bounding box will do.
-  if (CARS[o.t]) o.turned = { hw: b[0], hd: b[1], c: Math.cos(o.rot), s: Math.sin(o.rot) };
+  // A car stands as it was pushed, and a booth, a wagon or a trailer as it fell: what stops somebody is turned with it. For everything
+  // else its bounding box will do.
+  if (CARS[o.t] || CABINS[o.t]) o.turned = { hw: b[0], hd: b[1], c: Math.cos(o.rot), s: Math.sin(o.rot) };
   // Into a garage one can go: only what stands in it stops somebody. desk: what his hand means in there.
   if (o.t === "cab" && o.x !== undefined) Object.assign(o, { parts: boxes(o.x, o.z), high: 3.4 });
   if (o.t === "garage" && o.x !== undefined) Object.assign(o, { parts: partsOf(o, o.built?.grade), desk: deskOf(o), high: 3.2 });
@@ -573,7 +574,10 @@ export function createWorld(scene, s, arrive) {
   function wayIn(from, to, who) {
     const l = from.l || 0, stair = place.stairAt(to.x, to.z, l);
     // Somebody is on another storey: to the stairs, and over them.
-    if (to.l !== undefined && to.l !== l) { const q = flight(from, to); return q ? [...route(l).path(from, q[0], who), ...q] : []; }
+    if (to.l !== undefined && to.l !== l) {
+      const q = flight(from, to), on = place.stairAt(from.x, from.z, l);
+      return !q ? [] : on && on.along(q[1].x - (q[1].x - q[0].x) * 0.2, q[1].z - (q[1].z - q[0].z) * 0.2) !== null ? [q[1]] : [...route(l).path(from, q[0], who), ...q];
+    }
     // A step onto the stairs means to go all the way.
     if (stair && !place.stairAt(from.x, from.z, l)) { const [near, far] = ends(stair, l); return [...route(l).path(from, near, who), near, far]; }
     return route(l).path(from, to, who);

@@ -10,6 +10,7 @@ const P = Math.PI, { sin, cos, abs, hypot, max, min } = Math;
 // [x, z, turn]. Those that are in SPOT under the same name are good enough for one of the five.
 export const ROOMS = {
   study: { zone: 4, door: "1:-44:-44", room: "Кабинет деда", lock: "bar" },
+  bedroom: { zone: 4, door: "0:-37:-39", room: "Спальня", lock: "latch" },
   pantry: { zone: 4, door: "0:-49:-39", room: "Кладовая", lock: "latch" },
   nursery: { zone: 4, door: "1:-44:-27", room: "Детская", lock: "latch" },
   cellar: { zone: 4, door: "-1:-43:-26", room: "Овощехранилище", lock: "latch" },

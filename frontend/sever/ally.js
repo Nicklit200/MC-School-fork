@@ -1,6 +1,7 @@
 // Whoever has been freed: he goes to the path by which they came in and fights beside the hero, with what is his own. Three
 // times somebody stands in their way, and they have to break through together. First the rules, then his life in the game.
 import { SPOT, STEPS } from "./data.js";
+import { isWild } from "./atlas.js";
 import { maxHp } from "./inventory.js";
 import { heavy, reach } from "./blows.js";
 import { inView, lurk } from "./lurk.js";
@@ -35,9 +36,10 @@ export const PACKS = {
 export const THEN = 3.5, RUSH = 1.6, FURY = 1.75;
 // How often he steps out of the red circle of a heavy one: he has fought for his life before.
 export const DODGE = 0.7;
-// On the farm he has just held the combine for a minute and a half, and has little left in his hands: fewer come, and they
-// hit less hard.
-const spent = (s) => s.zone === SPOT.cab.zone;
+// Where the one who walks with him has been found.
+const from = (s) => Object.keys(s.cast || {}).find((p) => s.cast[p] === s.follow?.k);
+// He has just held the combine for a minute and a half, and has little left in his hands: fewer come, and they hit less hard.
+const spent = (s) => from(s) === "cab";
 export const packsOf = (s, again) => PACKS[again ? "again" : s.zone === SPOT.shop.zone ? "town" : spent(s) ? "tired" : seasoned(s) ? "late" : s.zone > 1 ? "far" : "first"];
 // After which part of the way they come. The last ones stand before the path itself: they come LAST metres from it.
 export const MARKS = { 3: [0.2, 0.47, 2], 2: [0.34, 2] }, LAST = 11.5;
@@ -76,8 +78,8 @@ export function createAlly(g) {
   // raised: the stand whose people are here. rest, soon: who is still to come, and in how many seconds. idle: for how long
   // none of them has been near. far: how long the whole way is.
   let raised = 0, rest = [], soon = 0, idle = 0, far = 0, now = 0, spoken = 0, turn = 0;
-  // The path that leads out, and the point of the border behind it.
-  const gateway = () => ({ x: g.world.start[0], z: g.world.start[1] });
+  // The path that leads out, and the point of the border behind it. On another storey than that he takes the stairs.
+  const gateway = () => ({ x: g.world.start[0], z: g.world.start[1], l: 0 }), storey = (a, b) => (a.l || 0) === (b.l || 0), town = () => s.zone > 3 && !isWild(s.zone);
   const brink = () => { const { x, z } = gateway(), out = g.world.edge + 0.9; return Math.abs(x) > Math.abs(z) ? { x: Math.sign(x) * out, z } : { x, z: Math.sign(z || 1) * out }; };
   const awake = (v) => !v.sleep && v.alert && !v.spec.timid && !g.hidden(v), alive = (v) => !!v && v.hp > 0 && g.foes.includes(v);
   // How far on the hero is: 0 in the wood, 1 further away, 2 well armed. might: how much harder his companion strikes then,
@@ -99,7 +101,7 @@ export function createAlly(g) {
     enter(m, now1, last);
     s.follow.left = g.foes.filter((f) => f.pack).length + rest.length;
     raised = s.follow.wave;
-    if (last) { g.play("roar"); g.shake(0.16); g.banner(s.zone > 3 ? "Они стоят у самого выхода" : "Они стоят у самой тропы", "Прорыв"); cry.say(m, "near", { now: true }); }
+    if (last) { g.play("roar"); g.shake(0.16); g.banner(town() ? "Они стоят у самого выхода" : "Они стоят у самой тропы", "Прорыв"); cry.say(m, "near", { now: true }); }
     else cry.say(m, "pack", { n: s.follow.left, now: true });
     g.save();
   }
@@ -154,7 +156,7 @@ export function createAlly(g) {
     m.bad = trouble();
     let best = null, bd = 1e9;
     for (const v of g.foes) {
-      if (!awake(v)) continue;
+      if (!awake(v) || !storey(v, m)) continue;
       const d = gap(v, m), h = gap(v, s);
       if (!(d < SEES || (h < SEES && d < SEES + 4) || (m.bad && h < 3.5) || (v.pack && m.tool.way === "gun" && d < m.tool.reach))) continue;
       // Who is on him comes first, then who is on the hero. In need it is the other way round.
@@ -170,7 +172,7 @@ export function createAlly(g) {
   }
 
   // ---------- his feet ----------
-  function open(m, to) { const d = gap(m, to); if (d > 9) return false; for (let i = 0.4; i < d - 0.4; i += 0.35) if (g.world.blocked(m.x + ((to.x - m.x) / d) * i, m.z + ((to.z - m.z) / d) * i, 0.26, "hero", m.l || 0)) return false; return true; }
+  function open(m, to) { const d = gap(m, to); if (d > 9 || (to.l ?? m.l ?? 0) !== (m.l || 0)) return false; for (let i = 0.4; i < d - 0.4; i += 0.35) if (g.world.blocked(m.x + ((to.x - m.x) / d) * i, m.z + ((to.z - m.z) / d) * i, 0.26, "hero", m.l || 0)) return false; return true; }
   // One step towards a point, around everything, and around the hero as well. Returns his direction. aside: only out of the
   // way of something, straight on and without looking for a path.
   function walk(m, to, speed, dt, aside) {
@@ -306,7 +308,7 @@ export function createAlly(g) {
     // For the list on the left: how many still stand in the way, or how often they will still have to break through.
     get tip() {
       const f = s.follow, n = packsOf(s, f.again).length, more = n - (f.wave || 0);
-      return f.left > 0 ? "Отбейтесь вдвоём: осталось " + f.left : free() ? "Путь свободен, выходите вместе" : more === 1 ? (s.zone > 3 ? "Впереди последние, у самого выхода" : "Впереди последние, у самой тропы") : "Держитесь рядом";
+      return f.left > 0 ? "Отбейтесь вдвоём: осталось " + f.left : free() ? "Путь свободен, выходите вместе" : more === 1 ? (town() ? "Впереди последние, у самого выхода" : "Впереди последние, у самой тропы") : "Держитесь рядом";
     },
     // They have agreed: from now on he goes, and those who have heard them come.
     go(m, again) {
@@ -333,7 +335,7 @@ export function createAlly(g) {
     prey(v, m) {
       // In the middle of a blow it stays with whom it has aimed at: he has seen the sign, and nobody else.
       if (v.act > 0 && v.prey && (v.prey === s || (v.prey === m && !m.down))) return v.prey;
-      return v.alert && !m.down && !m.out && !v.spec.timid && choose(v, gap(v, s), gap(v, m)) ? m : ((v.mark = false), s);
+      return v.alert && !m.down && !m.out && !v.spec.timid && storey(v, m) && choose(v, gap(v, s) + (storey(v, s) ? 0 : 7), gap(v, m)) ? m : ((v.mark = false), s);
     },
     move(m, dt) {
       const f = s.follow, w = arm(m);
@@ -356,12 +358,13 @@ export function createAlly(g) {
       // Where he looks: at whom he fights, where he goes, or at the hero.
       if (!m.down) { const at = v || (go ? null : s), to = at ? Math.atan2(at.x - m.x, at.z - m.z) : Math.atan2(go[0], go[1]); m.dir += turned(to - m.dir) * Math.min(1, dt * (v ? 11 : go ? 7 : 4)); }
       m.move += ((go ? Math.min(1, speed / 3.4) : 0) - m.move) * Math.min(1, dt * 10);
-      Object.assign(f, { x: +m.x.toFixed(2), z: +m.z.toFixed(2) });
+      Object.assign(f, { x: +m.x.toFixed(2), z: +m.z.toFixed(2), l: m.l || 0 });
       motor(m, g, dt, m.down ? 0 : m.act > 0 || (v && gap(m, v) < 3.4) ? 2 : v ? 1 : 0, within(1.25 - gap(m, s) / 14, 0.3, 1), g.motor !== "off");
       bear(m, dt, { ready: !!v, act: m.act || 0, crouch: m.lie * 0.4 });
       if (m.sore) m.rig.torso.rotation.x -= m.sore * 0.9;
       m.g.position.set(m.x, m.lie * 0.17 + g.foot(m), m.z);
       m.g.rotation.set(-m.lie * 1.5, m.dir, 0, "YXZ");
+      m.g.visible = g.seen(m);
       if (f.go && !m.down) talk(m, dt);
       cry.tick(dt);
     },
