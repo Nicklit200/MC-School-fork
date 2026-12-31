@@ -3,6 +3,7 @@
 import { FOLK, ITEMS, LEVELS } from "./data.js";
 import { built, missing, nextLevel } from "./inventory.js";
 import { form, lives } from "./people.js";
+import { PARTS, homeOf } from "./estate.js";
 import { arrange, stow, wider } from "./stock.js";
 import { beds, hers, kept, made as growing, ripe, starving, tend } from "./field.js";
 
@@ -179,9 +180,9 @@ function meal(s, v, out) {
 }
 
 // ---------- how they feel ----------
-// So long he builds his house, see SETTLE in world.js.
+// He has a room of his own as soon as the wing stands in which he works, see homeOf() in estate.js.
 export const BUILDING = 240;
-export const housed = (s, k) => lives(s, k) && s.time - s.folk[k].t > BUILDING;
+export const housed = (s, k) => lives(s, k) && (s.estate ? !homeOf(s, k).bag : s.time - s.folk[k].t > BUILDING);
 // Six meals count, the last ones more. Whoever has not had six yet has come with a full stomach.
 function table(v) {
   let sum = 0, all = 0;
@@ -274,7 +275,7 @@ const eaten = (s, kinds) => s.village.log.some(([, ...list]) => list.some((k) =>
 export function wish(s, k) {
   const v = s.village, t = TASTE[k];
   if (v?.hungry) return "Хочет есть";
-  if (!housed(s, k)) return "Хочет достроить дом";
+  if (!housed(s, k)) return "Хочет свою комнату";
   if (!v) return "";
   if (t && !eaten(s, t.kinds)) return "Хочет " + t.of;
   if (!v.pot.length && !v.auto) return built(s, "pot") ? "Хочет горячего" : "Хочет горячего, а котла нет";
@@ -293,16 +294,16 @@ export function advice(s) {
   if (!hers(s) && beds(s).some(ripe)) add("reap", "Собрать урожай", "На грядках всё созрело", "");
   if (beds(s).some((b) => !b.crop && !(hers(s) && b.was))) add("sow", "Посеять на грядке", "Одна картофелина или один кочан на семена", "field");
   if (starving(s)) add("feed", "Привезти кукурузу", "Курам нечего клевать, яиц не будет", "");
-  if (!pot) add("pot", "Построить общий котёл", "Горячее любят все, и еды уходит меньше", "craft:pot");
+  if (!pot) add("pot", "Построить большую кухню", "Общий котёл: горячее любят все, и еды уходит меньше", "base:kitchen");
   else if (!v.auto && v.pot.length < 2 && Object.keys(DISHES).some((id) => !recipe(s, id).lack)) add("cook", v.pot.length ? "Сварить ещё" : "Сварить обед", "Или включить «Готовить каждый день»", "pot");
   const raw = people.find((k) => !housed(s, k));
-  if (raw) add("house", "Дать " + (TASTE[raw]?.to || FOLK[raw].name) + " достроить дом", "Ещё пара минут, " + form(raw, "он строит сам", "она строит сама"), "");
+  if (raw) { const { part } = homeOf(s, raw); add("house", "Дать " + (TASTE[raw]?.to || FOLK[raw].name) + " комнату", "Постройте: " + PARTS[part].name.toLowerCase() + ". Там " + form(raw, "он", "она") + " и живёт, и работает", "base:" + part); }
   if (!st.tone && free.length === 1) add("mix", "Привезти другую еду", "Одно и то же три раза подряд надоедает", "");
   for (const k of people) { const t = TASTE[k]; if (t && !eaten(s, t.kinds) && !open.some((o) => t.kinds.includes(o.k))) add("taste:" + k, "Привезти " + t.it, "Для " + t.whom + ". " + SOURCE[t.kinds[0]], ""); }
   if (pot && !free.some((o) => SWEET.includes(o.k))) add("sweet", "Привезти сладкое", "Шоколад или варенье: без них не бывает пира", "");
   else if (pot && v.auto !== "feast" && !recipe(s, "feast").lack) add("feast", "Устроить пир", "Для него всё есть", "pot");
-  if (!s.home?.grade && s.folk.carpenter) add("strong", "Построить крепкий дом", missing({ ...s, zone: 0 }, nextLevel(s.home)?.cost || LEVELS.house[0].cost).length ? "Чертёж висит на доске с планами" : "Всё для него уже есть", "home");
-  if (!won(s) && built(s, "bench")) add("horde", built(s, "siren") ? "Отбить Орду" : "Построить сирену", "Победу над Ордой помнят целый день", built(s, "siren") ? "" : "craft:siren");
+  if (!s.home?.grade && s.folk.carpenter) add("strong", "Построить крепкий дом", missing({ ...s, zone: 0 }, nextLevel(s.home)?.cost || LEVELS.house[0].cost).length ? "Откройте «Базу»: там видно, чего не хватает" : "Всё для него уже есть", "base:house");
+  if (!won(s) && built(s, "bench")) add("horde", built(s, "siren") ? "Отбить Орду" : "Построить сирену", "Победу над Ордой помнят целый день", built(s, "siren") ? "" : "base:mast");
   if (!st.tone && free.length > 1) add("more", "Привезти ещё другой еды", "Сейчас на полках видов еды: " + free.length, "");
   if (!st.tone) add("keep", "Держать запас хотя бы на два дня", "Сейчас его хватит " + lasting(st), "");
   add("talk", "Почаще бывать дома", "За общим столом веселее", "");

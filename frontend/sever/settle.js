@@ -151,7 +151,7 @@ export function createSettle(g) {
     else if (op === "lock") { const { lock } = s.village; if (lock[a]) delete lock[a]; else lock[a] = 1; }
     else if (op === "cook") serve(a);
     else if (op === "auto") s.village.auto = s.village.auto === a ? "" : a;
-    else if (op === "go") return void (a === "craft" ? g.open("craft", { tab: "bench", recipe: b }) : g.open(a));
+    else if (op === "go") return void (a === "craft" ? g.open("craft", { tab: "bench", recipe: b }) : g.open(a, b));
     return true;
   }
   // The pot itself, in every picture: its fire, the steam over it, and whether there is something in it.

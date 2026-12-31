@@ -1,0 +1,70 @@
+/* The window «База», see basewin.js: the house in the picture, the card on the right, all its parts in a row below. */
+#base { --card: clamp(238px, 35vw, 400px); --row: calc(var(--k) * 62); --pad: max(9px, var(--sl)); --padr: max(9px, var(--sr)); position: fixed; inset: 0; z-index: 9; touch-action: none; }
+#base .view { position: absolute; inset: 0; background: linear-gradient(90deg, #0a141200 calc(100% - var(--card) - 40px), #0a1412b0), linear-gradient(0deg, #0a1412c8, #0a141200 calc(var(--row) * 1.7)); cursor: grab; }
+#base h1 { position: absolute; left: calc(var(--pad) + 6px); top: calc(var(--st) + 8px); font-size: 1.7em; line-height: 1.1; font-weight: 400; text-shadow: 0 1px 4px #000c; pointer-events: none; }
+#base .x { position: absolute; right: calc(var(--padr) - 3px); top: calc(var(--st) + 4px); width: 46px; height: 46px; z-index: 2; }
+#base .x svg { width: 24px; height: 24px; }
+
+#base aside { position: absolute; right: var(--padr); top: calc(var(--st) + 8px); bottom: calc(var(--row) + var(--sb) * 0.6 + 17px); width: var(--card); display: flex; flex-direction: column; gap: 7px; padding: 10px 12px 11px; background: linear-gradient(#1c302bf2, #101d1af5); border: 1px solid #ffffff26; border-radius: 4px; }
+#base aside header { padding-right: 34px; }
+#base aside header small { display: block; min-height: 1.2em; color: var(--gold); font-size: 0.95em; line-height: 1.2; }
+#base aside h2 { font-size: 1.55em; line-height: 1.12; font-weight: 400; }
+#base .pips { display: flex; gap: 3px; margin-top: 6px; }
+#base .pips i { flex: 1; height: 4px; max-width: 30px; background: #ffffff24; border-radius: 1px; }
+#base .pips .on { background: var(--gold); }
+#base .pips .next { background: #7fdce6; animation: basebeat 1.3s ease-in-out infinite; }
+@keyframes basebeat { 50% { opacity: 0.35; } }
+#base .body { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; scrollbar-width: none; display: flex; flex-direction: column; gap: 7px; }
+#base .body::-webkit-scrollbar { display: none; }
+#base .body * { touch-action: pan-y; }
+#base .say { color: #cfdcd5; line-height: 1.25; }
+#base ul { list-style: none; margin: 0; padding: 0; }
+#base .gives { display: grid; gap: 3px; }
+#base .gives li { display: flex; gap: 7px; align-items: center; line-height: 1.2; color: #bfe7a9; }
+#base .gives svg { width: 17px; height: 17px; color: #8fd06a; }
+#base .cost { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: auto; }
+#base .cost li { display: grid; justify-items: center; padding: 2px 0 3px; background: #00000038; border: 1px solid #ffffff12; border-radius: 3px; }
+#base .cost .art { width: 30px; height: 28px; }
+#base .cost b { font-weight: 500; font-size: 0.98em; line-height: 1.1; color: #9fe07f; }
+#base .cost small { color: var(--dim); font-size: 0.9em; }
+#base .cost .short { background: #5a1c1238; border-color: #ff7a5a40; }
+#base .cost .short b { color: #ff8b6e; }
+#base .who { display: flex; align-items: center; gap: 8px; color: #ff9a80; line-height: 1.2; }
+#base .who.ok { color: #d5e5dc; }
+#base .who svg { width: 18px; height: 18px; color: inherit; }
+#base .who.ok > svg:last-child { color: #62d86c; margin-left: auto; }
+#base .who .face { width: 30px; height: 30px; flex: none; border-radius: 50%; background: #2b4640 center/cover; }
+#base .who:not(.ok) .face { filter: grayscale(1) brightness(0.7); }
+#base footer button, #base .hurt button { width: 100%; height: 46px; text-transform: uppercase; border: 1px solid #ffffff30; border-radius: 3px; background: #0d161475; font-size: 1.12em; }
+#base .gold { background: linear-gradient(#a87c1c, #7c5c10); border-color: #f0c050a0; color: #fff0c0; }
+#base .gold:disabled { background: #18221f; border-color: #ffffff1c; color: #7d8a84; }
+#base .gold:not(:disabled) { animation: baseglow 1.6s ease-in-out infinite; }
+@keyframes baseglow { 50% { box-shadow: 0 0 14px #e8b23c90; } }
+#base .hurt { display: grid; gap: 5px; padding: 6px; background: #5a1c1230; border: 1px solid #ff7a5a40; border-radius: 3px; }
+#base .hurt p { color: #ffab90; }
+#base .hurt button { height: 44px; background: #1c5a52; border-color: #3fd0bb70; }
+#base .done { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; color: #9fe07f; }
+#base .stop { color: #ff9a80; text-align: center; }
+
+#base nav { position: absolute; left: var(--pad); right: var(--padr); bottom: calc(var(--sb) * 0.6 + 8px); height: var(--row); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
+#base nav button { position: relative; min-width: 0; flex-direction: column; justify-content: flex-end; padding: 0 0 3px; background: linear-gradient(#22362f, #12201c); border: 1px solid #ffffff20; border-radius: 3px; overflow: hidden; }
+#base nav .pic { position: absolute; inset: 0 0 11px; background: center/contain no-repeat; }
+#base nav span { position: relative; width: 100%; font-size: calc(var(--k) * 10.4); line-height: 1.15; text-align: center; white-space: nowrap; color: #dfe9e3; text-shadow: 0 0 3px #000, 0 1px 2px #000; letter-spacing: -0.02em; }
+#base nav .pips { position: absolute; left: 4px; right: 4px; top: 3px; margin: 0; gap: 2px; justify-content: center; }
+#base nav .pips i { height: 3px; max-width: 9px; }
+#base nav .pips .next { background: #ffffff24; animation: none; }
+#base nav .none .pic { filter: grayscale(0.9) brightness(0.62); }
+#base nav .none span { color: #a9b7b0; }
+#base nav .full span { color: #f0cf78; }
+#base nav .ready { border-color: #6fd05e; background: linear-gradient(#2d4d33, #16271c); }
+#base nav .ready:after { content: ""; position: absolute; right: 4px; top: 9px; width: 9px; height: 9px; border-radius: 50%; background: #7be25a; box-shadow: 0 0 7px #7be25a; animation: basebeat 1.3s ease-in-out infinite; }
+#base nav .bad { border-color: #ff7a5a; }
+#base nav .on { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold), 0 0 10px #e8b23c55; }
+#base .flags button { position: absolute; left: 0; top: 0; width: 34px; height: 34px; border-radius: 50%; color: #14210f; background: radial-gradient(#b4f58c, #63c23f); border: 2px solid #0c1a0c; box-shadow: 0 2px 8px #0008; }
+#base .flags button:after { content: ""; position: absolute; inset: -7px; }
+#base .flags svg { width: 19px; height: 19px; }
+.basing #hud { opacity: 0; pointer-events: none; }
+.basing #hud * { pointer-events: none !important; }
+.basing #hud, .growing #hud { transition: opacity 0.25s; }
+.growing #hud > :not(#banner, #floats) { display: none !important; }
+.growing #banner { top: calc(var(--st) + 2px); padding: 0.4em 6em; }

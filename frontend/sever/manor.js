@@ -250,6 +250,9 @@ function drawn(list, ground = true) {
 export const piece = (type, brick) => drawn([{ x: brick ? 17 : 8, z: -4, draw: (q) => wall(q, type, brick, 1) }]);
 export function whole(s, brick) { return s.home?.grade ? piece("wood", brick) : houseWall("wood", brick); }
 
+// The pump of the strong house, where the well was.
+export const pumped = () => drawn([{ x: 0, z: 0, draw: pump }]);
+
 const scrub = (g) => { g.removeFromParent(); g.traverse((m) => m.isMesh && !m.userData.shared && m.geometry.dispose()); };
 // The house in the world. shell: the pieces of the old one, holes: the two broken walls.
 export function dwell(root, shell, holes, objects) {

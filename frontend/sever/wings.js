@@ -4,7 +4,7 @@
 import { HIGH as H, FLOOR } from "./houses.js";
 import { rand } from "./dice.js";
 import { kit } from "./props.js";
-import { CHAMBERS, SHEDS, TERRACE, WINGS } from "./plot.js";
+import { AT, CHAMBERS, PORT, SHEDS, TERRACE, WINGS } from "./plot.js";
 import { TONE, chimney, dormer, gable, lean, pane, skylight, solar } from "./roofs.js";
 
 const P = Math.PI, E = P / 2, { pick, wob } = kit;
@@ -18,10 +18,10 @@ const SKIN = {
   brick: { skin: ["brick", 0xe8d2c6], trim: CREAM, post: ["brick", 0xc4a89c, 0.4], base: ["rock", 0xbcb4aa], plinth: 0.4 },
   steel: { skin: ["plain", 0x57636b], trim: 0x2f363a, post: ["*metal", 0x39424a, 0.26], base: ["concrete", 0xc8c4bc], plinth: 0.5 },
 };
-const WARM = 0xffb45c;
 
 // st: { house, workshop, ... } levels, folk: { gunsmith: true }. only: these parts and nothing else, for a picture of one of them.
 export function wings(W, st, only) {
+  W.smokes = [];
   const b = W.batch, on = (id) => !only || only.includes(id), plan = { rooms: [], h: {}, v: {}, roofs: [], porches: [], stairs: [], above: [], inside: [], after: [] };
   const c = {
     W, b, st, plan, on, put: W.put,
@@ -103,7 +103,7 @@ function chamber(c, k, level) {
 }
 // What each of them has on the wall and in the corner.
 const THINGS = {
-  gunsmith(c, [x0, z0, x1], l) { c.put("picture", x0 + 2.1, z0, 0, { art: "map", w: 0.6, y: 1.5 }); if (l > 1) c.put("dresser", x1 - 0.65, z0 + 0.32, 0, { hex: 0x6e4c34 }); },
+  gunsmith(c, [x0, z0, x1], l) { c.put("picture", x0 + 2.1, z0, 0, { art: "travel", w: 0.6, y: 1.5 }); if (l > 1) c.put("dresser", x1 - 0.65, z0 + 0.32, 0, { hex: 0x6e4c34 }); },
   smelter(c, [x0, z0, x1], l) { c.put("picture", x0 + 2.2, z0, 0, { art: "lake", w: 0.55, y: 1.5 }); if (l > 1) c.put("wardrobe", x1 - 0.7, z0 + 0.36, 0, { hex: 0x5e4434 }); },
   carpenter(c, [x0, z0, x1], l) { c.put("shelf", x0 + 2.1, z0, 0, { w: 1, goods: "books" }); if (l > 1) c.put("dresser", x1 - 0.65, z0 + 0.32, 0, { hex: 0xb88858 }); },
   mechanic(c, [x0, z0, x1], l) { c.put("picture", x0 + 2.1, z0, 0, { art: "clock", w: 0.36, h: 0.36, y: 1.6, frame: 0 }); if (l > 1) c.put("tv", x1 - 0.68, z0 + 0.36, 0); },
@@ -120,18 +120,19 @@ const PARTS = {
       c.h(z1, "window", -2.2, 1.4, { broken: true, trim: 0x9a8a78 }); c.h(z1, "door", 0.5, 1.3, { leaf: null, step: 0, mat: 0 }); c.h(z1, "breach", 3.35, 2.1);
       c.h(z0, "window", -1.6, 1.4, { broken: true, board: true }); c.v(x0, "window", -8.2, 1.4, { board: true }); c.v(x1, "breach", -7.4, 2.4);
     } else {
-      const glow = l > 1 ? 0xc87c34 : 0x9a5f28, win = { lit: glow, ...(l === 2 ? { shutter: 0x3f6a64, flowers: [0xe05a4a, 0xf4e4c8, 0xf0b83c] } : l === 1 ? {} : { bars: 3, metal: true }) };
+      const glow = l > 1 ? 0xa05a1c : 0x7a4414, win = { lit: glow, ...(l === 2 ? { shutter: 0x3f6a64, flowers: [0xe05a4a, 0xf4e4c8, 0xf0b83c] } : l === 1 ? {} : { bars: 3, metal: true }) };
       c.h(z1, "door", 0.5, 1.35, { hex: [0, 0x9a6a44, 0x3f6a64, 0x2f3a3e][l], light: true, leaf: l > 2 ? "glass" : "wood" });
       if (l > 2) { c.h(z1, "shop", -2.3, 2.5, { sill: 0.12, top: 2.36, ...win }); c.h(z1, "shop", 3.15, 2.2, { sill: 0.12, top: 2.36, ...win }); } else { c.h(z1, "window", -2.25, 1.5, win); c.h(z1, "window", 3.1, 1.5, win); }
       if (!(c.st.workshop > 1)) c.v(x0, "window", -7.6, 1.4, win);
       if (!(c.st.kitchen > 0)) c.v(x1, "window", -6.4, 1.5, win);
       if (!(c.st.store > 1)) c.h(z0, "window", 1.2, 1.2, win);
     }
+    if (l) W.smokes.push(l > 2 ? [-0.6, H + 6.6, -10.2] : [-0.6, H + (l > 1 ? 3.9 : 3.4), -10.3]);
     if (l === 2) c.plan.after.push(() => veranda(c, 0));
     if (l === 3) c.plan.after.push(() => veranda(c, 1));
-    if (l < 3) c.roof("house", R, (q) => (l ? cottage(c, q, R, l) : ruined(q, R)));
+    if (l < 3) c.roof("house", R, (q) => { const up = l ? cottage(c, q, R, l) : ruined(q, R); mast(q, c.st.mast, topOfHouse(l)); return up; });
     else {
-      c.roof("house", R, (q) => upper(c, q, R));
+      c.roof("house", R, (q) => { const up = upper(c, q, R); mast(q, c.st.mast, topOfHouse(l)); return up; });
       c.plan.stairs.push({ from: 0, at: [4.36, -4.45], go: "n", run: 3.3, w: 1.05, look: "grain", hex: 0xb98a5c });
       c.plan.above.push({ rooms: [{ name: "Спальня", r: [x0, z0, 1, z1], floor: ["herring", 0xd8b488], wall: ["plank", 0xd8b088], bare: true }, { name: "Кабинет", r: [1, z0, x1, z1], floor: ["herring", 0xd8b488], wall: ["plain", 0xe8dcc4], bare: true }], skin: WOODEN, trim: 0x33393d,
         h: { [z1]: [["shop", -1.5, 3.4, { sill: 0.1, top: 2.3, metal: true }], ["shop", 3, 2.4, { sill: 0.1, top: 2.3, metal: true }]], [z0]: [["window", -1.5, 1.6, { metal: true }]] }, v: { 1: [["arch", -8.4, 1.4]] },
@@ -144,6 +145,8 @@ const PARTS = {
       put("table", 2.5, -7.1, 0, { hex: l ? 0xb08258 : 0x94806c, cloth: l > 1 ? "plaid" : 0, set: l ? 4 : 2 });
       for (const [x, z, t] of [[2.1, -7.85, 0], [2.9, -7.85, 0.1], [2.1, -6.35, P], [2.95, -6.3, P + 0.3]].slice(0, l ? 4 : 2)) put("chair", x, z, t, { hex: l ? 0x8a6040 : 0x8c7c6a, pad: l > 1 ? 0x3f7a74 : 0 });
       if (l) { put("boots", 1.7, -4.35, P); put("hooks", -0.7, z1, P); }
+      if (c.st.mast) put("sirenbox", AT.siren[0], z1, 0);
+      if (c.st.mast > 1) put("radiodesk", ...AT.radio, { solid: 0 });
       if (l > 2) put("ficus", -3.5, -4.6, 0);
       lamp(c, 0.4, -7.4, 2.1, l ? 20 : 9, 10);
     });
@@ -152,8 +155,11 @@ const PARTS = {
   workshop(c, l) {
     const { b, W, put } = c, R = WINGS.workshop, [x0, z0, x1, z1] = R;
     if (!l) return;
-    if (l < 2) return shed(c, "workshop", { back: "n", side: "w", low: "s", y: 2.3, rise: 0.75, kind: "rust", floor: ["wood", 0xb09a80] }, () => { put("crates", -8.9, -8, 0.1); put("barrel", -4.8, -8.2, 0); });
-    const s = l > 4 ? { ...SKIN.modern, skin: ["paving", 0xb8b0a4], base: ["rock", 0xa8a098] } : l > 2 ? SKIN.strong : SKIN.mended, glow = { lit: 0xb06c2c };
+    if (l < 2) return shed(c, "workshop", { back: "n", side: "w", low: "s", y: 2.3, rise: 0.75, kind: "rust", floor: ["wood", 0xb09a80] }, () => {
+      const [x, z, turn] = AT.bench[0];
+      put("workbench", x, z, turn, { solid: 0 }); put("crates", -8.95, -8.05, 0.1); put("barrel", -4.75, -8.25, 0); camp(c, "gunsmith");
+    });
+    const s = l > 4 ? { ...SKIN.modern, skin: ["paving", 0xb8b0a4], base: ["rock", 0xa8a098] } : l > 2 ? SKIN.strong : SKIN.mended, glow = { lit: 0x8f4f18 };
     c.skin = s;
     chamber(c, "gunsmith", l - 1);
     c.room("Мастерская", [x0, -8.4, x1, z1], { floor: l > 2 ? ["paving", 0xb0aaa2] : ["plank", 0xa88a68], wall: l > 4 ? ["brick", 0xc8b0a4] : ["plank", 0xb89470], ...s });
@@ -165,8 +171,13 @@ const PARTS = {
       if (l > 4) chimney(q.at(0, 0), -5.5, -10.1, 2.6, 3.4, { w: 0.95, mat: ["brick", 0xc8a898] }); else if (l > 3) chimney(q.at(0, 0), -9, -10, 2.6, 2.6, { w: 0.5, steel: true });
     } }));
     c.plan.inside.push(() => {
-      put("toolwall", x0, -6.3, E, { w: 1.8 }); if (l > 2) put("rack", -9.45, -4.75, E, { w: 1.1, goods: "parts" }); put("barrel", -4.5, -4.6, 0); put("crates", -4.7, -7.8, 0.1);
-      if (l > 3) { put("lockers", -4.35, -6.2, -E, { n: 3 }); }
+      put("toolwall", x0, -6.3, E, { w: 1.8 });
+      if (l < 5) {
+        const [bx, bz, bt] = AT.bench[1], [gx, gz, gt] = AT.gunbench;
+        put("workbench", bx, bz, bt, { solid: 0 }); put("gunbench", gx, gz, gt, { level: l - 1, solid: 0 }); put("crates", -4.7, -7.8, 0.1);
+      }
+      if (l > 2) { put("gunrack", -4.3, -6.35, -E, { n: 6 }); put("dummy", -4.6, -4.75, -0.9); } else put("barrel", -4.5, -4.6, 0);
+      if (l > 3) put("target", x0, -4.7, E);
       lamp(c, -7.4, -6.2, 2.05, 18, 9); if (l > 2) lamp(c, -5.5, -9.6, 2.05, 12, 6);
     });
     void b; void W;
@@ -175,7 +186,7 @@ const PARTS = {
   kitchen(c, l) {
     const { put } = c, [x0, z0, x1, z1] = WINGS.kitchen;
     if (!l) return;
-    const s = l > 1 ? SKIN.strong : SKIN.mended, glow = { lit: 0xc87c34, ...(l > 1 ? { shutter: 0x3f6a64, flowers: [0xf0b83c, 0xf4e4c8, 0xe05a4a] } : {}) };
+    const s = l > 1 ? SKIN.strong : SKIN.mended, glow = { lit: 0xa05a1c, ...(l > 1 ? { shutter: 0x3f6a64, flowers: [0xf0b83c, 0xf4e4c8, 0xe05a4a] } : {}) };
     c.skin = s;
     chamber(c, "farmer", l + 1);
     const tiles = { floor: l > 1 ? ["checker", 0xe8e0d4] : ["tile", 0xc8bca8], wall: ["tile", 0xe8e0d0], ...s };
@@ -183,13 +194,14 @@ const PARTS = {
     c.h(-8.3, "arch", 6.3, 1.7, { trim: OAK }); c.h(-8.3, "door", 8.9, 1, { hex: 0xe8dcc4 });
     c.h(z1, "window", 6.1, 1.3, glow); c.h(z1, l > 1 ? "gate" : "door", 8.5, l > 1 ? 1.9 : 1.2, l > 1 ? { hex: 0x3f6a64, trim: CREAM, swing: 2.6 } : { hex: 0x9a6a44, light: true });
     c.h(z0, "door", 6.6, 1.15, { hex: 0x9a6a44 }); c.v(x1, "window", -7, 1.4, glow); c.v(x1, "window", -9.6, 1.1, { ...glow, flowers: null });
-    c.roof("kitchen", WINGS.kitchen, (q) => gable(q, WINGS.kitchen, { kind: l > 1 ? "slate" : "wood", rise: 1.75, ends: [0, 1], skin: s.skin, attic: true, gutter: l > 1 ? TONE.copper : 0, pipes: (e) => e > 0, more(r) { dormer(r, 1, 0.3, 2.3, { kind: l > 1 ? "slate" : "wood", w: 1.3, hex: l > 1 ? 0xf0e3c8 : TONE.cedar }); chimney(q.at(0, 0), 9.4, -8.2, 2.6, 2.7, { w: 0.62 }); if (l > 1) skylight(r, 1, -1.8, 2); } }));
+    c.roof("kitchen", WINGS.kitchen, (q) => gable(q, WINGS.kitchen, { kind: l > 1 ? "slate" : "wood", rise: 1.75, ends: [0, 1], skin: s.skin, attic: true, gutter: l > 1 ? TONE.copper : 0, pipes: (e) => e > 0, more(r) { dormer(r, 1, 0.3, 2.3, { kind: l > 1 ? "slate" : "wood", w: 1.3, hex: l > 1 ? 0xf0e3c8 : TONE.cedar }); if (l > 1) skylight(r, 1, -1.8, 2); chimney(q.at(0, 0), 9.4, -8.2, 2.6, 2.7, { w: 0.62 }); } }));
     c.plan.inside.push(() => {
       put("counter", 7.7, -7.95, 0, { w: 1.9, sink: -0.35, hex: l > 1 ? 0x3f7a74 : 0x9ab0a4 }); put("cupboard", 7.4, -8.3, 0, { w: 0.7, hex: l > 1 ? 0x3f7a74 : 0x9ab0a4 }); if (l > 1) { put("counter", 10.65, -6, -E, { w: 2.2, hex: 0x3f7a74 }); put("fridge", 10.6, -4.6, -E); }
       put("table", 7.3, -5.9, 0, { w: 1.7, cloth: "plaid" }); for (const [x, z, t] of [[6.9, -6.65, 0], [7.7, -6.65, 0.1], [6.9, -5.15, P], [7.75, -5.15, P + 0.2]]) put("chair", x, z, t, { hex: 0x9a6c48, pad: 0xc8603c });
       put("shelf", 5, -9.8, E, { w: 1.6, goods: "jars", y: 1.2 }); put("sacks", 7.6, -10.5, 0, { n: 2 }); put("cask", 5.5, -10.5, 0); if (l > 1) { put("shelf", 5, -9.8, E, { w: 1.6, goods: "jars", y: 1.62 }); put("applebox", 7.6, -9.4, 0.1, { solid: 0 }); }
       lamp(c, 7.6, -6, 2.05, 20, 9); lamp(c, 6.4, -9.7, 2.05, 9, 5);
     });
+    c.W.smokes.push([9.4, H + 3.2, -8.2]);
     if (l > 1) c.plan.after.push(() => terrace(c));
   },
   // First the shelves in the hall, so nothing here; a store room behind it, a barn, and a warehouse with a second tier.
@@ -199,13 +211,13 @@ const PARTS = {
     if (l === 2) {
       const r = [-1.6, -15.2, x1, z1];
       c.room("Кладовая", r, { floor: ["plank", 0xb09470], wall: ["plank", 0xc0a07c], ...SKIN.mended });
-      c.v(x1, "window", -13, 1.2, { lit: 0xa86a30 });
+      c.v(x1, "window", -13, 1.2, { lit: 0x8a4c18 });
       c.roof("store", r, (q) => gable(q, r, { kind: "wood", rise: 1.6, axis: "z", ends: [0, 1], skin: SKIN.mended.skin, attic: true, more: (k) => dormer(k, 1, 0.2, 2.2, { kind: "wood", w: 1.1 }) }));
-      return void c.plan.inside.push(() => { put("sacks", 4.3, -11.8, 0, { n: 3 }); put("crates", -0.9, -11.8, 0.1); lamp(c, 1.6, -13, 2.05, 13, 7); });
+      return void c.plan.inside.push(() => { put("sacks", 4.35, -11.75, 0, { n: 3 }); put("crates", -0.95, -11.75, 0.1); put("ladder", -1.6, -13.2, E); lamp(c, 1.6, -13, 2.05, 13, 7); });
     }
     const s = l > 3 ? SKIN.strong : SKIN.mended, tall = l > 3 ? 1.1 : 0.35;
     c.room("Склад", WINGS.store, { floor: ["plank", 0xa88c68], wall: ["plank", 0xc4a078], ...s, skin: ["plank", l > 3 ? 0x8a3c2c : 0xb98a5c] });
-    c.v(x1, "gate", -14.6, 2.8, { hex: l > 3 ? 0xe8dcc4 : 0x8a5a3a, trim: CREAM, swing: 2.7 }); c.v(x0, "window", -14.4, 1.4, { lit: 0xa86a30 }); c.h(z0, "high", 0.5, 2.4, { lit: 0xa86a30 });
+    c.v(x1, "gate", -14.6, 2.8, { hex: l > 3 ? 0xe8dcc4 : 0x8a5a3a, trim: CREAM, swing: 2.7 }); c.v(x0, "window", -14.4, 1.4, { lit: 0x8a4c18 }); c.h(z0, "high", 0.5, 2.4, { lit: 0x8a4c18 });
     c.roof("store", WINGS.store, (q) => {
       // The upper part of its walls belongs to the roof: it is higher than the rest of the house.
       const skin = ["plank", l > 3 ? 0x8a3c2c : 0xb98a5c], y = H + tall;
@@ -221,63 +233,120 @@ const PARTS = {
   smeltery(c, l) {
     const { put, b } = c, R = WINGS.smeltery, [x0, z0, x1, z1] = R;
     if (!l) return;
-    if (l < 2) return shed(c, "smeltery", { back: "w", side: "n", low: "e", y: 2.25, rise: 0.8, kind: "rust", wall: ["brick", 0xdcc4b8], floor: ["gravel", 0x9a948c] }, () => { chimney(b.at(0, 0), -14.5, -2.7, 0, 3.7, { w: 0.62 }); put("crates", -11, -4.5, 0.1); });
+    if (l < 2) return shed(c, "smeltery", { back: "w", side: "n", low: "e", y: 2.25, rise: 0.8, kind: "rust", wall: ["brick", 0xdcc4b8], floor: ["gravel", 0x9a948c] }, () => {
+      const [x, z, turn] = AT.furnace[0];
+      chimney(b.at(0, 0), -14.45, -2.7, 0, 3.7, { w: 0.6 }); put("furnace", x, z, turn, { level: 1, solid: 0 }); put("orebins", -13.2, -4.45, 0, { n: 2 }); put("ingots", -14.1, -0.95, 0.2); camp(c, "smelter");
+    });
     const s = SKIN.brick;
     c.skin = s;
     chamber(c, "smelter", l);
     const stone = { floor: ["paving", 0x9a928a], wall: ["brick", 0xc8aca0], ...s };
     c.room("Плавильня", [x0, -4.4, x1, z1], stone); c.room("Плавильня", [-13.6, z0, x1, -4.4], stone);
     c.h(-4.4, "arch", -11.8, 2.9, { top: 2.3, trim: IRON, metal: true }); c.h(-4.4, "door", -14.5, 1.05, { hex: 0x5a6268, leaf: "metal", trim: IRON });
-    c.v(x1, "gate", -2, 2.9, { hex: 0x4a5258, trim: IRON, roll: l > 2 ? 1 : 0, swing: 2.7 }); c.v(x0, "window", -1.2, 1.2, { lit: 0xd8621c, metal: true }); if (!(c.st.carpentry > 1)) c.h(z1, "window", -13.4, 1.6, { lit: 0xd8621c, metal: true }); c.h(z0, "window", -11.8, 1.4, { lit: 0xd8621c, metal: true });
+    c.v(x1, "gate", -2, 2.9, { hex: 0x4a5258, trim: IRON, swing: 2.7 }); c.v(x0, "window", -1.2, 1.2, { lit: 0xb0480e, metal: true }); if (!(c.st.carpentry > 1)) c.h(z1, "window", -13.4, 1.6, { lit: 0xb0480e, metal: true }); c.h(z0, "window", -11.8, 1.4, { lit: 0xb0480e, metal: true });
     c.roof("smeltery", R, (q) => gable(q, R, { kind: l > 2 ? "steel" : "slate", rise: 1.9, axis: "z", ends: [c.st.carpentry > 1 ? 0 : 1, 1], skin: s.skin, beams: 0xb8a094, trim: IRON, gutter: 0x4a5359, pipes: (e, z) => z < 0, more(r) {
       // A raised ridge lets out the heat: from above one sees it glow.
       q.box("plain", 0x2f373c, 0, r.top - 0.1, 0, 3.4, 0.5, 1.1).box("!plain", 0xff7a28, 0, r.top + 0.12, 0, 3.3, 0.16, 1.14); for (const e of [-1, 1]) q.frame(0, r.top + 0.62, 0, 0.42, e > 0 ? 0 : P, 0, () => q.box("plain", 0x39434b, 0, 0, 0.36, 3.7, 0.05, 0.86));
       if (l > 2) { skylight(r, 1, 1.9, 2.2, 0.9, 1.1); skylight(r, 1, -1.9, 2.2, 0.9, 1.1); }
       stack(q.at(0, 0), -15.75, -2.2, l > 2 ? 7.6 : 5.2, l > 2 ? 1.05 : 0.8);
     } }));
-    c.plan.inside.push(() => { put("barrel", -10.6, -6.4, 0); put("bucket", -10.7, -5.6, 0, { solid: 0 }); lamp(c, -11.7, -5.7, 2.05, 9, 6); c.W.lamp(-14.2, 1.2, -2.1, 0xff7a30, 26, 9, 0.3); });
+    c.plan.inside.push(() => {
+      put("orebins", -12, -6.55, 0, { n: 3 });
+      if (l < 3) { const [x, z, turn] = AT.furnace[1]; put("furnace", x, z, turn, { level: 2, solid: 0 }); put("mould", -13.1, -1.9, E); put("ingots", -13.5, -0.5, P, { rich: true }); put("tools", x0, -3.8, E); } else put("ingots", -10.5, -4.02, E, { rich: true });
+      lamp(c, -11.7, -5.7, 2.05, 9, 6); c.W.lamp(-14.2, 1.2, -2.1, 0xff7a30, 26, 9, 0.3);
+    });
   },
   // A saw bench under a roof, a carpentry with its master, and the sawmill.
   carpentry(c, l) {
     const { put } = c, R = WINGS.carpentry, [x0, z0, x1, z1] = R;
     if (!l) return;
-    if (l < 2) return shed(c, "carpentry", { back: "w", side: "n", low: "e", y: 2.3, rise: 0.8, kind: "old", floor: ["dirt", 0xc8a878] }, () => { put("woodpile", -14.6, 4.9, E, { solid: 1 }); });
+    if (l < 2) return shed(c, "carpentry", { back: "w", side: "n", low: "e", y: 2.3, rise: 0.8, kind: "old", floor: ["dirt", 0xc8a878] }, () => {
+      const [x, z, turn] = AT.saw[0];
+      put("sawtable", x, z, turn, { level: 1, solid: 0 }); put("logs", -14.55, 4.8, E, { n: 3, l: 1.7 }); put("boards", -11.2, 5.4, 0, { n: 3 }); put("shavings", x + 0.6, z, 0, { n: 16, w: 2, d: 2 }); camp(c, "carpenter");
+    });
     const s = l > 2 ? { ...SKIN.modern, base: ["rock", 0xc8c0b4] } : SKIN.mended;
     c.skin = s;
     chamber(c, "carpenter", l);
     const wood = { floor: ["plank", 0xc8a478], wall: ["plank", 0xd8b488], ...s };
     c.room("Столярная", [x0, 2.6, x1, z1], wood); c.room("Столярная", [-13.6, z0, x1, 2.6], wood);
     c.h(2.6, "arch", -11.8, 3, { top: 2.35, trim: OAK }); c.h(2.6, "door", -14.5, 1.05, { hex: 0xb88858, trim: OAK });
-    c.v(x1, "gate", 4.9, 3.2, { hex: l > 2 ? 0x3f6a64 : 0xb98450, trim: OAK, swing: 2.7 }); c.v(x1, "window", 1.4, 1.3, { lit: 0xc87c34 }); c.v(x0, "window", 5.4, 1.8, { lit: 0xa86a30 }); c.h(z1, "window", -13.2, 2.2, { lit: 0xc87c34 });
+    c.v(x1, "gate", 4.9, 3.2, { hex: l > 2 ? 0x3f6a64 : 0xb98450, trim: OAK, swing: 2.7 }); c.v(x1, "window", 1.4, 1.3, { lit: 0xa05a1c }); c.v(x0, "window", 5.4, 1.8, { lit: 0x8a4c18 }); c.h(z1, "window", -13.2, 2.2, { lit: 0xa05a1c });
     c.roof("carpentry", R, (q) => gable(q, R, { kind: l > 2 ? "slate" : "wood", rise: 1.95, axis: "z", ends: [1, c.st.smeltery > 1 ? 0 : 1], skin: s.skin, attic: true, gutter: l > 2 ? TONE.copper : 0, pipes: (e) => e < 0, more(r) {
       dormer(r, 1, -2.1, 2.5, { kind: l > 2 ? "slate" : "wood", w: 1.4 }); dormer(r, 1, 1.6, 2.5, { kind: l > 2 ? "slate" : "wood", w: 1.4 });
       if (l > 2) { skylight(r, 1, -0.25, 2.1, 1, 1.3); chimney(q.at(0, 0), -15.6, 1, 2.6, 2.9, { w: 0.55 }); }
     } }));
-    c.plan.inside.push(() => { put("toolwall", x0, 3.7, E, { w: 1.7 }); put("ladder", -10.4, z1, P); lamp(c, -13.2, 5, 2.1, 20, 9); lamp(c, -11.7, 1.3, 2.05, 9, 6); });
+    c.plan.inside.push(() => {
+      put("toolwall", x0, 3.7, E, { w: 1.7 }); put("boards", -10.9, 0.62, 0, { n: 6, solid: 1 }); put("shavings", -12.6, 5, 0, { n: 34, w: 4.4, d: 3.6 });
+      if (l < 3) { const [x, z, turn] = AT.saw[1]; put("sawtable", x, z, turn, { level: 2, solid: 0 }); put("logs", -15.85, 5.9, E, { n: 4 }); put("sawdust", -14.6, 6.8, 0); put("chairs", -11, 7, P); } else { put("logs", -15.9, 5.9, E, { n: 4 }); put("chairs", -10.9, 1.85, -E); }
+      lamp(c, -13.2, 5, 2.1, 20, 9); lamp(c, -11.7, 1.3, 2.05, 9, 6);
+    });
   },
   // A roof for the bicycle with a bench, the closed garage with its pit, then a lift and tools, and in the end all that a racing car needs.
   garage(c, l) {
-    const { put, b } = c, R = WINGS.garage, [x0, z0, x1, z1] = R;
+    const { put, b, W } = c, R = WINGS.garage, [x0, z0, x1, z1] = R;
     if (!l) return;
-    if (l < 2) return shed(c, "garage", { back: "n", side: "w", low: "n", y: 2.2, rise: 0.75, kind: "rust", floor: ["concrete", 0xb0aca4], wall: ["sheet", 0xc8c0b4] }, () => { put("tires", 16.1, -3.9, 0.2); put("barrel", 16.2, 1.1, 0); });
+    c.plan.after.push(() => port(c, l));
+    if (l < 2) return shed(c, "garage", { back: "n", side: "w", low: "n", y: 2.2, rise: 0.75, kind: "rust", floor: ["concrete", 0xb0aca4], wall: ["sheet", 0xc8c0b4] }, () => { put("carbench", 14.15, -4.1, 0, { level: 1, solid: 0 }); put("tires", 16.2, -3.95, 0.2); put("barrel", 16.25, 1.2, 0); camp(c, "mechanic"); });
     const s = SKIN.steel;
     c.skin = s;
     chamber(c, "mechanic", l - 1);
     const hall = { floor: ["concrete", l > 3 ? 0xd0ccc4 : 0xb0aca4], wall: ["plain", l > 3 ? 0xc8ccca : 0xa8aca8], ...s };
     c.room("Гараж", [x0, -3.4, x1, z1], hall); c.room("Гараж", [x0, z0, 15.2, -3.4], hall);
     c.h(-3.4, "arch", 12.9, 3.2, { top: 2.4, trim: IRON, metal: true }); c.h(-3.4, "door", 17.1, 1.05, { hex: 0x4a6a7a, leaf: "metal", trim: IRON });
-    c.h(z1, "gate", 14.8, 3.3, { hex: 0xc85a28, trim: IRON, roll: 1 }); c.h(z1, "window", 12.05, 1, { lit: 0xb8d0d8, metal: true }); c.v(x1, "shop", 0.2, 2.6, { sill: 0.9, top: 2.1, lit: 0xc8a060, metal: true }); c.v(x1, "window", -4.7, 1.3, { lit: 0xc8a060, metal: true }); c.v(x0, "window", 0.9, 1.4, { lit: 0xc8a060, metal: true }); c.h(z0, "window", 13, 1.8, { lit: 0xc8a060, metal: true });
+    c.h(z1, "gate", 14.8, 3.3, { hex: 0xc85a28, trim: IRON, swing: 2.7 }); c.h(z1, "window", 12.05, 1, { lit: 0x7a8e96, metal: true }); c.v(x1, "shop", 0.2, 2.6, { sill: 0.9, top: 2.1, lit: 0x9a6a2c, metal: true }); c.v(x1, "window", -4.7, 1.3, { lit: 0x9a6a2c, metal: true }); c.v(x0, "window", 0.9, 1.4, { lit: 0x9a6a2c, metal: true }); c.h(z0, "window", 13, 1.8, { lit: 0x9a6a2c, metal: true });
     c.roof("garage", R, (q) => gable(q, R, { kind: "steel", rise: 1.35, axis: "z", over: 0.35, ends: [1, 1], skin: ["plain", 0x57636b], beams: 0x39424a, trim: 0x2b3135, gutter: 0x3f484e, pipes: (e) => e < 0, more(r) {
       for (const u of [-2.6, 0, 2.6]) skylight(r, 1, u, 1.9, 1.5, 1.3, l > 2);
       if (l > 3) solar(r, -1, 0, 1.4, 6, 1); if (l > 2) chimney(q.at(0, 0), 17.3, -5.2, 2.6, 2.3, { w: 0.5, steel: true });
       emblem(q.at(14.8, z1 + 0.1), l);
     } }));
-    c.plan.inside.push(() => { put("tires", 11.6, -5.4, 0.2); put("rack", 13.4, -5.55, 0, { w: 2.2, goods: "parts" }); put("barrel", 14.8, -5.4, 0); if (l > 2) { put("toolwall", x0, -1.6, E, { w: 2.2 }); } lamp(c, 14.8, -0.8, 2.3, 24, 10); lamp(c, 14.8, 2.6, 2.3, 12, 7); lamp(c, 13, -4.7, 2.1, 9, 5); });
+    c.plan.inside.push(() => { 
+      put("tires", 11.65, -5.4, 0.2); put("rack", 13.4, -5.55, 0, { w: 2.2, goods: "parts" }); put("barrel", 14.8, -5.4, 0); put("toolwall", x0, -1.6, E, { w: 2.2 });
+      put("carbench", 11.5, -1.6, E, { level: l - 1, solid: 0 }); put("toolchest", 17.55, -2.45, -E, { paint: l > 3, solid: 0 }); put("pit", 14.8, 0.4, 0, { hoist: l > 2 });
+      if (l > 2) { for (const s of [-1, 1]) W.solids.push({ x: 14.8 + s * 1.42, z: 0.4, hw: 0.17, hd: 0.2, turn: 0 }); put("engine", 17.35, 3.2, -0.6); put("bottles", 11.35, 3.55, E, { solid: 1 }); }
+      if (l > 3) { put("neon", 14.2, -3.4, 0); put("flags", x1, 2.6, -E, { w: 2.2 }); }
+      lamp(c, 14.8, -0.8, 2.3, 24, 10); lamp(c, 14.8, 2.6, 2.3, 12, 7); lamp(c, 13, -4.7, 2.1, 9, 5); });
     void b;
   },
 };
 
 // ---------- pieces ----------
+// On the ridge: the horn of the siren, later a mast with wires, a dish and a red light that calls far and wide.
+export function mast(b, l, top) {
+  if (!l) return;
+  b.at(3.2, -7.5);
+  b.box("*metal", IRON, 0, top - 0.25, 0, 0.5, 0.3, 0.6).cyl("*metal", 0x59646b, 0, top, 0, 0.06, 0.8, 8);
+  for (const s of [-1, 1]) b.lathe("*plain", 0xd8402c, [[0.07, -0.26], [0.1, -0.1], [0.3, 0.26], [0.27, 0.26], [0, -0.05]], s * 0.26, top + 0.82, 0, 12, 0, 0, s * -E).box("*metal", IRON, 0, top + 0.72, 0, 0.22, 0.2, 0.2);
+  if (l < 2) return;
+  b.at(1.6, -7.5);
+  const h = 4.4, w = 0.26;
+  for (let i = 0; i < 3; i++) { const a = (i * 2 * P) / 3, B = a + (2 * P) / 3, x = Math.sin(a) * w, z = Math.cos(a) * w, X = Math.sin(B) * w, Z = Math.cos(B) * w; b.bar("*metal", 0xd8402c, x, top - 0.3, z, x * 0.3, top + h, z * 0.3, 0.05); for (let k = 0; k < 8; k++) { const u = k / 8, v = (k + 1) / 8, p = 1 - u * 0.7, q = 1 - v * 0.7; b.bar("*metal", k % 2 ? 0xf0ece4 : 0xd8402c, x * p, top - 0.3 + (h + 0.3) * u, z * p, X * q, top - 0.3 + (h + 0.3) * v, Z * q, 0.028); } }
+  for (const [y, r] of [[h * 0.62, 0.9], [h * 0.76, 0.7], [h * 0.9, 0.5]]) b.box("*metal", 0xc2cbd0, 0, top + y, 0, r * 2, 0.03, 0.03).box("*metal", 0xc2cbd0, 0, top + y, 0, 0.03, 0.03, r * 1.3);
+  b.ball("!plain", 0xe02818, 0, top + h + 0.1, 0, 0.09, 0.11, 0.09, 8, 6).frame(0.34, top + 1.35, 0.2, E * 0.7, 0.5, 0, () => b.lathe("*plain", 0xe8ece8, [[0, 0], [0.28, 0.06], [0.42, 0.19], [0.4, 0.2], [0.26, 0.09], [0, 0.04]], 0, 0, 0, 14).rod("*metal", IRON, 0, 0, 0, 0, 0.34, 0, 0.016, 5));
+  for (const [x, z] of [[2.6, 2.2], [-2.6, 2.2], [0, -2.6]]) b.rod("*metal", 0x8c979c, 0, top + h * 0.8, 0, x, top - 1.5, z, 0.008, 3);
+}
+export const topOfHouse = (l) => H + [2, 2.36, 2.72, 5.26][l];
+// A bed under the roof, for whoever works there: until his wing has walls it has to do.
+function camp(c, k) {
+  if (!c.lives(k)) return;
+  const [x, z, turn] = CHAMBERS[k].shed, side = Math.abs(Math.sin(turn)) > 0.5;
+  c.put("fieldbed", x, z, turn); c.put("suitcase", x + (side ? 0.75 : 0.1), z + (side ? 0.6 : 1.2), 0.3, { solid: 0 }); c.put("lantern", x - (side ? 1.15 : 0.6), z - (side ? 0 : 0.8), 0, { solid: 0 });
+}
+// The motorcycle stands before the house: under boards at first, then under glass, so that one sees it from above.
+function port(c, l) {
+  const { b, W } = c, [x0, z0, x1, z1] = PORT, w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, dark = 0x33393d;
+  b.at(cx, cz).box(l > 1 ? "paving" : "wood", l > 1 ? 0xb8b4ac : 0xb09a80, 0, 0, 0, w - 0.1, 0.05, d).shade(w, d, 0.35);
+  W.floor(x0, z0, x1, z1, 0.05, l < 2);
+  for (const x of [x0 + 0.12, ...(l > 1 ? [] : [x1 - 0.12])]) for (const z of [z0 + 0.12, z1 - 0.12]) { b.at(x, z).on({ tall: true }, () => (l > 1 ? b.box("*metal", dark, 0, 0, 0, 0.12, 2.3, 0.12) : b.box("wood", 0xd8b890, 0, 0, 0, 0.15, 2.2, 0.15)).box("rock", 0xb0a8a0, 0, 0, 0, 0.3, 0.12, 0.3)); W.solids.push({ x, z, hw: 0.09, hd: 0.09, turn: 0 }); }
+  W.cover("port", PORT, 2.6, (q) => {
+    if (l < 2) return void lean(q, [x0, z0, x1, z0 + 1.5], { low: "n", y: 2.1, rise: 0.4, kind: "rust", patched: true, over: 0.15 });
+    q.at(cx, cz).frame(0, 2.36, 0, 0, 0, 0.09, () => {
+      for (const s of [-1, 1]) q.box("*metal", dark, 0, 0, s * (d / 2 - 0.06), w + 0.1, 0.13, 0.1).box("*metal", dark, s * (w / 2), 0, 0, 0.1, 0.13, d);
+      for (let i = 1; i < 4; i++) q.box("*metal", dark, -w / 2 + (i * w) / 4, 0.03, 0, 0.05, 0.08, d);
+      q.frame(0, 0.12, 0, -E, 0, 0, () => q.glass(0, -d / 2, 0, w, d, 0, 0xcfe8ee, 0.16));
+    });
+  });
+  W.lamp(cx, 2, cz, 0xffc070, 11, 6);
+}
 // Only a roof on posts, closed at the back and on one side: how every wing begins. back, side: where boards stand.
 function shed(c, id, o, more) {
   const { b, W } = c, R = SHEDS[id], [x0, z0, x1, z1] = R, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
@@ -335,7 +404,7 @@ function upper(c, b, R) {
       const a = Math.min(len / 2, m - w / 2);
       if (a > at) b.box("plank", TONE.cedar, (at + a) / 2, 0, dep, a - at, h, 0.18);
       if (!w) break;
-      b.box("plank", TONE.cedar, m, 0, dep, w, lo, 0.18).box("plank", TONE.cedar, m, hi, dep, w, h - hi, 0.18).box("!plain", 0xd08a40, m, lo, dep - 0.06, w, hi - lo, 0.02).glass(m, lo, dep + 0.02, w, hi - lo, 0, 0xcfe8ee, 0.22);
+      b.box("plank", TONE.cedar, m, 0, dep, w, lo, 0.18).box("plank", TONE.cedar, m, hi, dep, w, h - hi, 0.18).box("!plain", 0xa8621e, m, lo, dep - 0.06, w, hi - lo, 0.02).glass(m, lo, dep + 0.02, w, hi - lo, 0, 0xcfe8ee, 0.22);
       const n = Math.max(1, Math.round(w / 1.1));
       for (let i = 0; i <= n; i++) b.box("metal", dark, m - w / 2 + (w * i) / n, lo, dep + 0.03, 0.07, hi - lo, 0.12);
       b.box("metal", dark, m, lo - 0.05, dep + 0.03, w + 0.12, 0.08, 0.14).box("metal", dark, m, hi, dep + 0.03, w + 0.12, 0.08, 0.14);

@@ -10,7 +10,7 @@ import * as pit from "./campfire.js";
 import { plume } from "./smoke.js";
 import { arrange, barnOf, many, most, room, stow, unload, used, where, wider } from "./stock.js";
 import { WORDS, caller, form, guest, heard, jobOf, lines, lives, met, nameOf, open as led } from "./people.js";
-import { plans } from "./plans.js";
+import { partOf } from "./estate.js";
 import { createPack, route } from "./pack.js";
 import { NEAR, PARTS, WHY, afar, farOf, grounded, isBeyond, lack, rides as mounted } from "./cycle.js";
 import { WHOLE7, errand as object, heard as calledUp } from "./vault.js";
@@ -101,15 +101,11 @@ export function createPanel(g) {
     const hint = mark === "full" ? "<b>Склад полон.</b> Новое останется в рюкзаке. " + wider(s) + ", и места станет больше." : mark ? "<b>Осталось " + num(free, "место", "места", "мест") + ".</b> " + wider(s) + "." : "Всё, что вы приносите домой, само ложится сюда. Станции берут материалы прямо отсюда.";
     return '<section class="store deep stock" data-drop="store"><div class="rack"><header>' + art(built(s, "barn") ? "barn" : "box") + "<h2>Склад</h2>" + (sift === "all" ? "" : "<small>" + KINDS[sift][0] + "</small>") + '<span class="' + mark + '">' + n + " / " + all + '</span></header><i class="line fill ' + mark + '"><i style="width:' + Math.min(100, (100 * n) / all) + '%"></i></i><div class="bin">' + bin + "</div>" +
       '<p class="note">' + (word || (o ? brief(o) : hint)) + "</p><footer>" +
-      (o && !mine ? btn("fetch", "Взять", "gold wide") + (usable(it) ? btn("use", verb(it), "teal wide") : "") + btn("trash", trash ? "Точно?" : glyph("trash"), "square" + (trash ? " red" : "")) : (o ? btn("fetch", "На склад", "gold wide") : !barnOf(s) ? btn("more", glyph("plus") + "Ещё полка", mark ? "gold wide" : "wide") : barnOf(s).grade ? "" : btn("bigger", glyph("plus") + "Улучшить склад", canRaise(s, barnOf(s)) ? "gold wide" : "wide")) + (spare() ? btn("unload", "Сложить всё", "teal wide") : "")) + "</footer></div>" +
+      (o && !mine ? btn("fetch", "Взять", "gold wide") + (usable(it) ? btn("use", verb(it), "teal wide") : "") + btn("trash", trash ? "Точно?" : glyph("trash"), "square" + (trash ? " red" : "")) : (o ? btn("fetch", "На склад", "gold wide") : barnOf(s)?.grade ? "" : btn("more", glyph("plus") + "Улучшить склад", canRaise(s, barnOf(s)) ? "gold wide" : "wide")) + (spare() ? btn("unload", "Сложить всё", "teal wide") : "")) + "</footer></div>" +
       (kinds.length > 2 ? '<nav class="sift">' + kinds.map(([k, [name, icon]]) => '<button data-op="sift:' + k + '" aria-label="' + name + '" aria-pressed="' + (k === sift) + '"' + (k === sift ? ' class="on"' : "") + ">" + glyph(icon) + "</button>").join("") + "</nav>" : "") + "</section>";
   }
-  // The second level of the big storehouse.
-  const bigger = () => { const b = barnOf(s), next = nextLevel(b); return '<section class="plan narrow"><h1>' + BUILDS.barn.name + "</h1>" + (next ? "<p>Второй ярус: мест станет " + next.cells + " вместо " + BUILDS.barn.cells + ".</p>" + takes(next, b) : "<p>Больше уже не построить: мест " + room(s) + ".</p>") + "</section>"; };
   // Is there anything to put away? Weapons and tools stay with him.
   const spare = () => s.bag.some((o) => o && !["weapon", "gun", "knife"].includes(ITEMS[o.k].slot));
-  // The shelf he can build now, the biggest first. Otherwise the one that takes the least.
-  const nextShelf = () => ["wardrobe", "box", "smallbox"].find((k) => !missing(s, BUILDS[k].cost).length) || "smallbox";
   // How much of a thing he has, and where. After he has made some the number there jumps.
   const spots = (k) => ({ chest: s.zone ? 0 : sumOf(s.chest, k), bag: sumOf(s.bag, k), closet: s.zone ? 0 : sumOf(s.closet, k), gear: Object.values(s.gear).reduce((a, o) => a + (o?.k === k ? o.n : 0), 0) });
   const have = (k) => { const list = Object.entries(spots(k)).filter(([, n]) => n); return list.length ? '<p class="have">У вас' + list.map(([w, n]) => '<i class="' + (made?.k === k && made.to.includes(w) ? "new" : "") + '" aria-label="' + SPOTS[w][1] + ": " + n + '">' + glyph(SPOTS[w][0]) + n + "</i>").join("") + "</p>" : ""; };
@@ -143,10 +139,8 @@ export function createPanel(g) {
   // Who and what the next level takes, with the button.
   function takes(next, b) {
     const who = FOLK[next.who], home = lives(s, next.who), need = (ok, text) => '<li class="' + (ok ? "ok" : "") + '">' + glyph(ok ? "check" : "lock") + text + "</li>";
-    return '<ul class="needs">' + need(home, home ? who.name + ", " + who.job + ", живёт у вас" : "Нужен " + who.job + ". " + SEEK) + "</ul>" + mats(next.cost) + "<footer>" + btn(b === s.home ? "strengthen" : b?.t === "barn" ? "enlarge" : "raise", "Улучшить", "gold wide", !canRaise(s, b) || !!s.zone || !!s.wave) + "</footer>";
+    return '<ul class="needs">' + need(home, home ? who.name + ", " + who.job + ", живёт у вас" : "Нужен " + who.job + ". " + SEEK) + "</ul>" + mats(next.cost) + "<footer>" + btn("base:" + partOf(b.t), "Открыть «Базу»", "gold wide", !!s.zone || !!s.wave) + "</footer>";
   }
-  // The board with the plans, see plans.js.
-  const homely = () => plans(s, { art, btn, mats, views: g.views });
   // One of the big buildings of a settlement, see orders.js: everything there can be made at once or ordered.
   function hall() {
     const lent = { art, btn, facts, have, answer, able, num, source }, look = () => g.orders.view(tab, recipe, times, lent), b = built(s, tab), next = nextLevel(b);
@@ -161,7 +155,7 @@ export function createPanel(g) {
   const known = (k) => !BUILDS[k] || ((!BUILDS[k].town || !!s.town) && !replaced(s, k));
   function crafting() {
     if (isHall(tab)) return hall();
-    const all = Object.fromEntries([...Object.entries(BUILDS), ...Object.entries(RECIPES)].filter(([k, r]) => madeAt(k) === tab && known(k) && !(r.decor && missing(s, r.cost).length)).sort(([a], [b]) => first(b) - first(a)));
+    const all = Object.fromEntries([...Object.entries(BUILDS), ...Object.entries(RECIPES)].filter(([k, r]) => madeAt(k) === tab && known(k) && !(BUILDS[k] && (partOf(k) || r.decor))).sort(([a], [b]) => first(b) - first(a)));
     const bench = LEVELS[tab] ? built(s, tab) : null, next = nextLevel(bench);
     // The room of the car has only the car, and what can be done to it.
     if (tab === "carbay") { if (!car.RECIPES.includes(recipe)) recipe = "grom"; const n = car.able(s); return '<section class="recipes"><header>' + glyph("gears") + "<h2>" + STATION.carbay[1] + "</h2>" + (n ? "<span>можно: " + n + "</span>" : "") + '</header><div class="list">' + car.cards(s, recipe, art) + "</div></section>" + car.plan(s, recipe, { art, btn, mats, part }); }
@@ -169,7 +163,7 @@ export function createPanel(g) {
     if (!all[recipe] && !(recipe === "up" && next) && !extra) recipe = Object.keys(all)[0];
     let cards = Object.entries(all).map(([k, v]) => { const n = able(k, v); return '<button data-op="recipe:' + k + '" class="card' + (k === recipe ? " on" : "") + (n ? " ready" : "") + (first(k) ? " up" : "") + '">' + art(k) + "<span>" + (BUILDS[k] || ITEMS[k]).name + "</span>" + (n ? "<em>" + (RECIPES[k] && many(k) ? n : glyph("check")) + "</em>" : "") + (!staffed(s, v) ? "<u>" + glyph("lock") + (v.lvl > 1 ? "<b>" + v.lvl + "</b>" : "") + "</u>" : "") + "</button>"; }).join("");
     if (garage) cards = bay.cards(s, recipe, art, cards);
-    cards = (tab === "build" && nextLevel(s.home) ? '<button data-op="house" class="card up' + (canRaise(s, s.home) ? " ready" : "") + '">' + art("manor") + "<span>Крепкий дом</span></button>" : "") + (next ? '<button data-op="recipe:up" class="card up' + (recipe === "up" ? " on" : "") + (canRaise(s, bench) ? " ready" : "") + '">' + art(tab) + "<span>Улучшить до " + (levelOf(s, tab) + 1) + " уровня</span></button>" : "") + cards;
+    cards = (next ? '<button data-op="recipe:up" class="card up' + (recipe === "up" ? " on" : "") + (canRaise(s, bench) ? " ready" : "") + '">' + art(tab) + "<span>Улучшить до " + (levelOf(s, tab) + 1) + " уровня</span></button>" : "") + cards;
     const can = Object.entries(all).filter(([k, v]) => able(k, v)).length + (garage ? bay.ready(s) : 0);
     const shelf = '<section class="recipes"><header>' + glyph(STATION[tab][0]) + "<h2>" + STATION[tab][1] + "</h2><span>" + [bench && (next || bench.grade) && "Ур. " + levelOf(s, tab), can && (bench && (next || bench.grade) ? "можно: " : "Можно сделать: ") + can].filter(Boolean).join(", ") + '</span></header><div class="list">' + cards + "</div>" + (tab === "build" ? "<footer>" + btn("arrange", glyph("move") + "Переставить вещи", "teal wide", !!(s.zone || s.wave)) + "</footer>" : "") + "</section>";
     if (recipe === "up") {
@@ -186,22 +180,8 @@ export function createPanel(g) {
     return (
       '<section class="plan make"><div class="blue">' + art(recipe) + "<h2>" + it.name + "</h2><small>" + (answer(recipe) || stats) + "</small>" + where + "</div><p" + (it.buff ? ' class="tale"' : "") + ">" + (build ? it.note : about(recipe, true)) + "</p>" + (it.buff ? '<p class="gain">' + glyph(BUFFS[it.buff].icon) + "<b>" + BUFFS[it.buff].name + ", " + it.long / 60 + " минут</b>" + BUFFS[it.buff].note + "</p>" : "") + mats(r.cost, n) +
       (locked ? '<p class="warn">' + (r.town && !s.town ? "Нужен посёлок: пять жителей." : r.who && !lives(s, r.who) ? "Нужен " + FOLK[r.who].job + ". " + SEEK + "." : !r.at ? "" : built(s, r.at) ? "Сначала улучшите: " + BUILDS[r.at].name.toLowerCase() + ", уровень " + r.lvl + "." : "Сначала постройте дома: " + BUILDS[r.at].name.toLowerCase() + ".") + "</p>" : build && s.zone ? '<p class="warn">Поставить можно только дома.</p>' : "") +
-      (several && !locked ? dial(top) : "") + "<footer>" + btn("make", done ? "Уже построено" : hasOne(s, recipe) ? "Уже есть" : (build && berthOf(s, recipe) ? "Собрать" : build ? "Разместить" : powered(recipe) ? "Собрать" : DO[tab] || "Создать") + (n * (r.n || 1) > 1 ? ", " + n * (r.n || 1) : ""), "gold wide", !!Object.keys(miss).length || locked || done || hasOne(s, recipe) || (build && (s.zone || s.wave))) + "</footer></section>");
+      (several && !locked ? dial(top) : "") + "<footer>" + btn("make", done ? "Уже построено" : hasOne(s, recipe) ? "Уже есть" : (build || powered(recipe) ? "Собрать" : DO[tab] || "Создать") + (n * (r.n || 1) > 1 ? ", " + n * (r.n || 1) : ""), "gold wide", !!Object.keys(miss).length || locked || done || hasOne(s, recipe) || (build && (s.zone || s.wave))) + "</footer></section>");
   }
-  const bill = (cost) => '<div class="mats">' + Object.entries(cost).map(([k, n]) => '<div class="' + (count(s, k) < n ? "short" : "") + '">' + art(k) + "<span>" + ITEMS[k].name + "</span><b>" + count(s, k) + " / " + n + "</b></div>").join("") + "</div>";
-  function fortress() {
-    const b = store.wall, g = b.grade || 0, next = GRADES[g + 1], hp = fortHp(b, s), { fix } = GRADES[g], hurt = b.hp < hp, all = s.built.filter(isFort);
-    return '<section class="plan narrow fort"><small>' + GRADES[g].name + "</small><h1>" + BUILDS[b.t].name + '</h1><div class="hold"><i class="line"><i style="width:' + (100 * b.hp) / hp + '%"></i></i><b>' + Math.ceil(b.hp) + " / " + hp + "</b></div>" +
-      '<div class="pair"><div><p>' + (next ? "Улучшить: " + next.name.toLowerCase() + ", прочность " + fortHp({ grade: g + 1 }, s) : "Это самая прочная стена") + "</p>" + (next ? bill(next.cost) + btn("grade", "Улучшить", "gold", !!missing(s, next.cost).length) : "") + "</div><div><p>" + (hurt ? "Починить полностью" : "Стена цела") + "</p>" + bill(fix) + btn("fix", "Починить", "teal", !hurt || !!missing(s, fix).length) + '</div></div><div class="stack">' + btn("fixall", "Починить все стены", "", !all.some((v) => v.hp < fortHp(v, s))) + btn("demolish", trash ? "Точно разобрать?" : "Разобрать", trash ? "red" : "", !!s.wave) + "</div></section>";
-  }
-  // A broken wall of the house, or what is left of one of his own: what it takes to have a whole one again.
-  const WHOLE = { mend: ["Собрать стену", "Будет целая стена дома, зомби её не сломают"], rebuild: ["Собрать заново", "Половина материала уцелела, стена будет деревянной"] };
-  function broken() {
-    const jobs = store.jobs.filter((v) => WHOLE[v.k]);
-    return '<section class="plan narrow fort"><small>' + (store.jobs.length > 1 ? "Разрушено" : "Старый дом") + "</small><h1>" + store.title + '</h1><div class="' + (jobs.length > 1 ? "pair" : "one") + '">' + jobs.map((v) => "<div><p" + (v.no ? ' class="bad">' + v.no : ">" + WHOLE[v.k][1]) + "</p>" + bill(v.cost) + btn("job:" + v.k, WHOLE[v.k][0], "gold", !!v.no || !!missing(s, v.cost).length) + "</div>").join("") + "</div>" +
-      (store.jobs.some((v) => v.k === "sweep") ? '<div class="stack">' + btn("job:sweep", "Убрать обломки") + "</div>" : "") + "</section>";
-  }
-  // Six cards: what he can do now, what one more rank gives, and a button for it.
   function skills() {
     const free = points(s), l = level(s);
     const card = ([k, v]) => {
@@ -219,7 +199,7 @@ export function createPanel(g) {
     const all = lines(s), mark = (e) => (e ? btn("trace:" + e.line, s.track === e.line ? "Метка здесь" : "Метку сюда", s.track === e.line ? "on" : "") : ""), row = (cls, pic, name, text, more, e) => '<li class="' + cls + '">' + glyph(pic) + "<span><b>" + name + "</b>" + text + (more ? "<small>" + more + "</small>" : "") + "</span>" + mark(e) + "</li>";
     const home = Object.keys(s.folk).filter((k) => FOLK[k]).map((k) => {
       const p = FOLK[k], e = all.find((v) => v.who === k), good = (LEVELS[p.at] || []).flatMap((v) => v.gives).map((v) => ITEMS[v].name.toLowerCase());
-      return guest(s, k) ? row("", "next", nameOf(s, k) + (jobOf(s, k) && ", " + jobOf(s, k)), "Ждёт, где вы покажете место для палатки", "", e) : row(e ? "" : "ok", e ? "next" : "check", p.name + ", " + p.job, e ? e.text : "Живёт у вас, все " + form(k, "его", "её") + " дела сделаны", form(k, "С ним", "С ней") + " у вас будут: " + [...good, ...({ saw: ["крепкий дом"], furnace: ["шахта"], garage: ["мотоцикл"], field: ["урожай вдвое больше", "свои яйца"] }[p.at] || [])].join(", "), e);
+      return guest(s, k) ? row("", "next", nameOf(s, k) + (jobOf(s, k) && ", " + jobOf(s, k)), "Ждёт, где ему можно спать", "", e) : row(e ? "" : "ok", e ? "next" : "check", p.name + ", " + p.job, e ? e.text : "Живёт у вас, все " + form(k, "его", "её") + " дела сделаны", form(k, "С ним", "С ней") + " у вас будут: " + [...good, ...({ saw: ["крепкий дом"], furnace: ["шахта"], garage: ["мотоцикл"], field: ["урожай вдвое больше", "свои яйца"] }[p.at] || [])].join(", "), e);
     });
     const out = Object.keys(SPOT).filter((v) => s.cast[v] && !s.folk[s.cast[v]]).map((v) => {
       const e = all.find((q) => q.spot === v);
@@ -340,7 +320,7 @@ export function createPanel(g) {
     const told = d.list ? '<ul class="tell">' + d.list.map(([k, t]) => "<li>" + sign(k) + "<span>" + t + "</span></li>").join("") + "</ul>" : "<p>" + d.text + "</p>";
     return '<section class="plan narrow dialog' + (d.list ? " told" : "") + '"><h1>' + d.title + "</h1>" + told + '<div class="stack">' + d.actions.map(([label], i) => btn("choose:" + i, label, i ? "" : "gold")).join("") + "</div></section>";
   }
-  const VIEWS = { home: homely, packing: () => kit.view(), bag: () => inventory() + hero(), store: () => inventory() + container(), craft: crafting, journal, map: district, settings, look: creator, dialog, wall: fortress, mend: broken, village: () => g.settle.view({ art, btn }), pot: () => g.settle.pot({ art, btn }), trade: () => g.trade.view({ art, glyph }), field: () => g.plots.view({ art, btn }), stock: () => inventory() + stock(), bigger, fire: hearth, skills, help: () => '<section class="plan help"><header>' + glyph("journal") + "<h2>Как играть</h2></header><dl>" + HELP.map(([a, b]) => "<dt>" + a + "</dt><dd>" + b.replace("%WATER", rollCost(s).water).replace("%FOOD", rollCost(s).food) + "</dd>").join("") + "</dl></section>" };
+  const VIEWS = { packing: () => kit.view(), bag: () => inventory() + hero(), store: () => inventory() + container(), craft: crafting, journal, map: district, settings, look: creator, dialog, village: () => g.settle.view({ art, btn }), pot: () => g.settle.pot({ art, btn }), trade: () => g.trade.view({ art, glyph }), field: () => g.plots.view({ art, btn }), stock: () => inventory() + stock(), fire: hearth, skills, help: () => '<section class="plan help"><header>' + glyph("journal") + "<h2>Как играть</h2></header><dl>" + HELP.map(([a, b]) => "<dt>" + a + "</dt><dd>" + b.replace("%WATER", rollCost(s).water).replace("%FOOD", rollCost(s).food) + "</dd>").join("") + "</dl></section>" };
   // Makes what the gold button says. Two quick taps are one.
   function make() {
     const now = performance.now(), was = spots(recipe), n = now - lately < 260 ? 0 : g.craft(recipe, many(recipe) ? Math.max(1, Math.min(times, most(s, recipe) || 1)) : 1);
@@ -391,6 +371,9 @@ export function createPanel(g) {
   }
   let fresh = false, since = 0;
   function open(id, o = {}) {
+    // Whatever belongs to the house is built in one window, see basewin.js.
+    const to = id === "home" ? "house" : id === "base" ? o : id === "craft" && (o.tab === "build" || (BUILDS[o.recipe] && partOf(o.recipe))) ? partOf(o.recipe) || "" : null;
+    if (to !== null) return g.base(to);
     g.pause();
     fresh = true;
     since = performance.now();
@@ -406,7 +389,7 @@ export function createPanel(g) {
     word = "";
     lately = -1e3;
     onClose = o.onClose || null;
-    if (["store", "dialog", "wall", "mend"].includes(id)) store = o;
+    if (["store", "dialog"].includes(id)) store = o;
     // The story may ask for several at once.
     times = Math.max(1, o.times || 1);
     // What was done at an old station is done in the big building that stands in its place.
@@ -512,7 +495,7 @@ export function createPanel(g) {
   }
   function run(op) {
     const [cmd, a, b, n] = op.split(":");
-    if (!["trash", "reset", "demolish"].includes(cmd)) trash = false;
+    if (!["trash", "reset"].includes(cmd)) trash = false;
     word = "";
     tapped = null;
     if (cmd === "close") return close();
@@ -546,11 +529,8 @@ export function createPanel(g) {
     else if (cmd === "part") { part = a; play("click"); return redraw(); }
     // The car: a look at one of its parts or colours, or something is done to it before his eyes.
     else if (cmd === "grom") { if (a === "see") { part = b; play("click"); return redraw(); } close(); return g.garage(b === undefined ? a : a + ":" + b); }
-    // The second bay of the garage grows before his eyes: the window makes room for it.
-    else if (cmd === "raise" && tab === "garage") { if (!g.improve(built(s, tab), raise)) return void play("full"); close(); return g.grown(true); }
-    else if (cmd === "raise") { if (g.improve(built(s, tab), raise)) { play("level"); g.say(BUILDS[tab].name + ": уровень " + levelOf(s, tab)); } }
+    else if (cmd === "base") return g.base(a);
     else if (cmd === "trunk") { if (addTrunk(s)) { g.fitted(); made = { k: "trunk", n: 1, to: [] }; clearTimeout(fading); fading = setTimeout(() => { made = null; if (mode === "craft") redraw(); }, 2400); } }
-    else if (cmd === "strengthen") g.strengthen();
     else if (cmd === "seek") { s.track = a; close(); return g.changed(); }
     // Only the plan changes, the list stays where it is.
     else if (cmd === "times") { times = Math.max(1, +a); play("click"); return redraw(); }
@@ -558,24 +538,12 @@ export function createPanel(g) {
     else if (cmd === "unload") { const { lack } = tracked(() => unload(s, true)); play(lack.length ? "full" : "drop"); word = lack.length ? "<b>Склад полон.</b> Часть вещей осталась " + where(lack) + ". " + wider(s) + "." : "<b>Всё на складе.</b> Оружие и инструменты остались при вас."; sel = null; }
     else if (cmd === "sift") { sift = a; if (sel && sel[0] !== "bag") sel = null; }
     else if (cmd === "fetch") { quick(sel); sel = null; }
-    else if (cmd === "bigger") { play("click"); return open("bigger"); }
-    else if (cmd === "enlarge") { if (g.improve(barnOf(s), raise)) { arrange(s); play("level"); g.say("Большой склад: мест " + room(s)); g.changed(); } else play("full"); return open("stock"); }
-    else if (cmd === "more") { const k = nextShelf(); play("click"); return open("craft", { tab: madeAt(k), recipe: k }); }
+    else if (cmd === "more") return g.base("store");
     else if (cmd === "eat") { const i = s.bag.findIndex((o) => o?.k === a); eat(i < 0 ? ["chest", s.chest.findIndex((o) => o?.k === a)] : ["bag", i]); }
     else if (cmd === "learn") { if (learn(s, a)) play(rank(s, a) % 5 ? "task" : "level"); }
     else if (cmd === "mend") play(mend(s, at(sel)) ? "craft" : "full");
-    else if (cmd === "arrange") { close(); return g.place(); }
     else if (cmd === "make") { if (BUILDS[recipe]) { const t = recipe; close(); return g.place(t); } make(); }
-    else if (cmd === "grade") { if (g.improve(store.wall, upgrade)) { play("build"); g.graded(); } }
-    else if (cmd === "fix") { if (g.improve(store.wall, repair)) play("build"); }
-    else if (cmd === "fixall") {
-      const hurt = s.built.filter((v) => isFort(v) && v.hp < fortHp(v, s)), n = hurt.filter((v) => g.improve(v, repair)).length;
-      play(n ? "build" : "full");
-      g.say(n === hurt.length ? "Все стены починены" : "Починено " + n + " из " + hurt.length + ", не хватает материалов");
-    } else if (cmd === "demolish") { if (!trash) trash = true; else { const b = store.wall; close(); return g.demolish(b); } }
-    else if (cmd === "job") { const { jobs, run: fn } = store, job = jobs.find((v) => v.k === a); close(); return fn(a, job.o); }
     else if (cmd === "page") page = +a;
-    else if (cmd === "house") return open("home");
     else if (cmd === "trace") { s.track = a; g.say("Метка ведёт: " + (lines(s).find((v) => v.line === a)?.text.toLowerCase() || "")); }
     else if (cmd === "place") { place = +a; if (!closed(place)) g.warm(place); }
     else if (cmd === "far") place = -1;

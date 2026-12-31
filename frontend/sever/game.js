@@ -2,12 +2,14 @@ import * as T from "three";
 import { ITEMS, BUFFS, WEARS, RECIPES, BUILDS, SKILLS, madeAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FOLK, SPOT, HEAVY, SAFES, REGROW } from "./data.js";
 import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, guard, buffed, feast, lasts, level, maxHp, cureOf, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isFort, fortHp, rank, bonus, points, canLearn, effort, spend, errand, errands, raise, KIN, staffed, nextLevel, gone, leaves, regrow, replaced, alone, voiced } from "./inventory.js";
 import { survivor, human, FACES, infected, beast, pose, item, dispose, textures } from "./models.js";
-import { createWorld, footprint, prepare, lootFor } from "./world.js";
+import { createWorld, prepare, lootFor } from "./world.js";
 import { createPanel } from "./panel.js";
-import { createBuilder } from "./builder.js";
+import { createBase } from "./basewin.js";
+import { createGrowth } from "./growth.js";
+import { PARTS, aimOf, build as erectPart, erect, fence as palings, fix as mendOne, fixOf, homeOf, mendAll, next as nextOf, partOf, plant, riseOf, levelOf as rankOf } from "./estate.js";
 import { createAlly, seasoned } from "./ally.js";
 import { createMoment } from "./moment.js";
-import { aside, barred, build, cameBack, crumble, hindrance, novel, repairs, scrap, titleOf } from "./yard.js";
+import { build, titleOf } from "./yard.js";
 import { glyph, MARKS, sign } from "./icons.js";
 import { ROADS, RUN, firstLock, isRun, left, lockOf, opensWith, leg, trip } from "./roads.js";
 import { BACK, NEWS, TIGHT, WHY, depart, grounded, isBeyond, isFar, lack, mount, oiled } from "./cycle.js";
@@ -19,7 +21,7 @@ import { createRunner } from "./runner.js";
 import { loadArt } from "./batch.js";
 import { wake, play, setVolume, setMood, setDanger } from "./sound.js";
 import * as pit from "./campfire.js";
-import { TALK, WORDS, calling, draw, form, guest, heard, line, met, nameOf, open as led, rested, signal as sounded, spotOf, waits } from "./people.js";
+import { TALK, WORDS, calling, draw, form, guest, heard, line, lives, met, nameOf, open as led, rested, signal as sounded, spotOf, waits } from "./people.js";
 import { PLANS, chance as printIn, learn, seek } from "./prints.js";
 import { income, presents } from "./income.js";
 import { boxAt, haul } from "./mine.js";
@@ -33,7 +35,6 @@ import { createPlots } from "./plots.js";
 import { ROLL, covered, pairs, somersault, upright } from "./roll.js";
 import { rollCost, tire, weak } from "./inventory.js";
 import { createPuffs } from "./puffs.js";
-import { createRaising } from "./raising.js";
 import { createViews } from "./manor.js";
 import { createBubble, long } from "./bubble.js";
 import { createInvite } from "./invite.js";
@@ -49,9 +50,10 @@ import { hasTrunk, berthOf } from "./bay.js";
 import { createWorkshop } from "./workshop.js";
 import { createFounding } from "./founding.js";
 import { createOrders } from "./orders.js";
-import { TINT, isBig as isHouse, under } from "./halls.js";
-import { stir } from "./hallview.js";
+import { isBig as isHouse } from "./halls.js";
+import { stir } from "./fittings.js";
 import * as works from "./works.js";
+import { DOOR } from "./plot.js";
 import { createKinds, recruits } from "./kinds.js";
 import { createCars, spot as beside2 } from "./cars.js";
 import { car, twin } from "./car.js";
@@ -754,29 +756,23 @@ function comeOut(m, dt) {
   m.g.position.set(m.x, m.high, m.z);
   m.g.rotation.y = m.dir;
 }
-// Finds a free spot for a home, the closer to the station he works at the better, and one where the tent may really stand.
+// He has come home with the hero. Where he will sleep is told by the house, see homeOf() in estate.js.
 function settle() {
-  const { k } = s.follow, b = built(s, FOLK[k].at) || { x: -4, z: 4 }, list = [];
-  for (let x = -17; x <= 17; x++) for (let z = -17; z <= 16; z++) {
-    if ((x > 0.5 && x < 19.5 && z > -14.5 && z < -0.5) || Math.hypot(x - 4.6, z - 4.4) < 3) continue;
-    const d = Math.hypot(x - b.x, z - b.z), room = world.objects.reduce((m, o) => (o.r || o.hw || o.ruin ? Math.min(m, Math.hypot(o.x - x, o.z - z - 0.5) - (o.ruin ? 1 : o.r || Math.max(o.hw, o.hd)) * 0.6) : m), 9);
-    if (d >= 3 && room > 1.7) list.push({ x, z, d: d + (room < 2.6 ? 50 : 0) });
-  }
-  const at = list.sort((a, c) => a.d - c.d).find(({ x, z }) => !hindrance(world, s, { t: "camp", x, z, rot: 0, folk: k })) || { x: -15, z: 14 };
-  // raw: the tent stands where there was room, the player has not said yet where he wants it. That is what he does next.
-  s.folk[k] = { x: at.x, z: at.z, t: s.time, raw: 1 };
+  const { k } = s.follow;
+  // raw: he has not been told yet where he may sleep. That is what he does next.
+  s.folk[k] = { x: s.x, z: s.z, t: s.time, raw: 1 };
   if (!s.track || s.track === "main" || s.track === spotOf(s, k)) s.track = FOLK[k].line;
   s.follow = null;
   load();
 }
 // Whoever lives here, as he stands in the yard.
 const resident = (k) => life.list.find((v) => v.k === k)?.o || world.objects.find((v) => v.folk === k);
-// A guest stands in the yard. First he asks where he may sleep, and the player puts up his tent like everything else.
+// A guest stands in the yard. First he asks where he may sleep: in his own wing, or by the fire until it is built.
 function meet(k) {
-  const o = world.objects.find((v) => v.folk === k && !v.rig);
-  bubble.ask(resident(k), TALK[k].tent, ["Показать место", () => (o ? builder.open({ o }) : housed(k))]);
+  const { bag, part } = homeOf(s, k);
+  bubble.ask(resident(k), TALK[k].tent, [bag ? "Пока у костра" : PARTS[part].name + ": там комната", () => housed(k)]);
 }
-// The tent stands: he gives away what he has fought with, and tells what he needs. Who has not said yet who he is says it
+// He knows where he sleeps: he gives away what he has fought with, and tells what he needs. Who has not said yet who he is says it
 // first.
 function housed(k) {
   const h = s.folk[k], t = TALK[k], words = met(s, k) ? [] : [t.who];
@@ -785,6 +781,7 @@ function housed(k) {
   h.t = s.time;
   if (!s.track || s.track === spotOf(s, k)) s.track = FOLK[k].line;
   for (const o of world.objects) if (o.folk === k) { if (o.rig) o.name = nameOf(s, k); else o.guest = false; }
+  note(s, "housed");
   gainXp(60);
   play("chapter");
   banner(FOLK[k].name + ", " + FOLK[k].job, "Новый житель");
@@ -1245,9 +1242,11 @@ function siren() {
 }
 
 // Interacting. Boxes with loot count too, emptied ones and bare corpses do not.
-const actionable = (o) => !o.empty && (o.deed ? circuit.on(o) : o.t === "car" || !!o.piece || (!!o.leads && !!den.o?.node) || o.t === "door" || o.who || o.t === "find" || o.node || o.store || o.loot || isFort(o.built) || ((o.hole || o.ruin) && repairs(world, s, o)[0]?.o === o) || ["fire", "well", "bench", "radio", "corpse", "furnace", "saw", "gunbench", "siren", "print", "friend", "stove", "sofa", "board", "mine", "garage", "carbay", "wreck", "pot", "patrol", "field", "coop", ...works.HALLS].includes(o.t) || (o.t === "mate" && o.down));
+const actionable = (o) => !o.empty && (o.deed ? circuit.on(o) : o.t === "car" || !!o.piece || (!!o.leads && !!den.o?.node) || o.t === "door" || o.who || o.t === "find" || o.node || o.store || o.loot || torn(o) || ["fire", "well", "bench", "radio", "corpse", "furnace", "saw", "gunbench", "siren", "print", "friend", "stove", "sofa", "board", "mine", "garage", "carbay", "wreck", "pot", "patrol", "field", "coop", ...works.HALLS].includes(o.t) || (o.t === "mate" && o.down));
+// A piece of the fence that wants to be mended, or what is left of one.
+const torn = (o) => !!o.ruin || (isFort(o.built) && o.built.hp < fortHp(o.built, s) - 0.5);
 // In the garage his hand means the workbench, or he could not get at anything that stands in there.
-const reachOf = (o) => o.desk ? reachOf(o.desk) : (o.hole || o.ruin ? 1.7 : o.t === "fire" ? 2.2 : o.node && !o.node.tool && !o.loot && !o.sill ? 1.35 : (o.hw ? Math.max(o.hw, o.hd) : o.r * (o.size || 1)) + 1.15);
+const reachOf = (o) => o.desk ? reachOf(o.desk) : (o.ruin ? 1.7 : o.t === "fire" ? 2.2 : o.node && !o.node.tool && !o.loot && !o.sill ? 1.35 : (o.hw ? Math.max(o.hw, o.hd) : o.r * (o.size || 1)) + 1.15);
 const gap = (o) => o.desk ? gap(o.desk) : (o.sill ? dist(o.sill) + Math.max(o.hw, o.hd) + 0.15 : apart(o, s)) + (o.sill ? 0 : o.hw ? Math.hypot(Math.max(0, Math.abs(s.x - o.x) - o.hw), Math.max(0, Math.abs(s.z - o.z) - o.hd)) + Math.max(o.hw, o.hd) : dist(o));
 const things = () => (mate ? [...world.objects, ...corpses, mate] : [...world.objects, ...corpses]);
 // Shelves and locks around the hero, but none behind a wall.
@@ -1274,7 +1273,7 @@ function nearest() {
     if (!actionable(o) || (o.t === "corpse" && o.fall < 1)) continue;
     const g = gap(o);
     if (g > reachOf(o)) continue;
-    const ahead = Math.cos(Math.atan2((o.desk || o).x - s.x, (o.desk || o).z - s.z) - facing), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" ? (pit.most(s) ? 0.45 : 1.05) : 0) - (o.piece ? 0.8 : 0) - (o.t === "shop" && patrol.on ? 1.6 : 0) + (o.t === "car" ? { boot: 0.1, seat: 0.3, fix: 0.5, push: 1 }[o.what] : 0) + (isFort(o.built) || o.hole || o.ruin || o.leads || empty(o) ? 1.1 : o.t === "corpse" ? 0.25 : 0);
+    const ahead = Math.cos(Math.atan2((o.desk || o).x - s.x, (o.desk || o).z - s.z) - facing), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" ? (pit.most(s) ? 0.45 : 1.05) : 0) - (o.piece ? 0.8 : 0) - (o.t === "shop" && patrol.on ? 1.6 : 0) + (o.t === "car" ? { boot: 0.1, seat: 0.3, fix: 0.5, push: 1 }[o.what] : 0) + (isFort(o.built) || o.ruin || o.leads || empty(o) ? 1.1 : o.t === "corpse" ? 0.25 : 0);
     if (d < bd) { bd = d; best = o; }
   }
   // At a bed where everything only grows he can talk to the one who hoes it.
@@ -1299,8 +1298,7 @@ function use(o) {
   if (o.piece) return void (job = { o, t: 0, long: 2.2, sound: "rummage", loud: 4, word: LIE[o.piece].busy, done: () => parts.lift(o) });
   if (o.t === "find") return search(o);
   if (o.t === "corpse" || o.store || o.loot) return openStore(o);
-  if (isFort(o.built)) return panel.open("wall", { wall: o.built, obj: o });
-  if (o.hole || o.ruin) return hunted(6) ? fail("Сначала отбейтесь от зомби") : panel.open("mend", { title: titleOf(o), jobs: repairs(world, s, o).map((q) => ({ ...q, no: barred(world, s, q) })), run: builder.restore });
+  if (torn(o)) return mendFence(o);
   if (o.sill) return void (o.empty || breakIn(o));
   if (o.node) {
     if (o.node.tool && !findTool(s, o.node.tool)) return fail(o.node.tool === "axe" ? "Нужен топор" : "Нужна кирка");
@@ -1320,9 +1318,9 @@ function use(o) {
     s.water = Math.min(100, s.water + 30);
     play("drink");
     float(s, "+30 воды", "good");
-  } else if (o.t === "bench") panel.open("craft", { tab: "bench", recipe: aim.k && (RECIPES[aim.k] || BUILDS[aim.k]) && madeAt(aim.k) === "bench" ? aim.k : built(s, "furnace") ? "machete" : "furnace" });
+  } else if (o.t === "bench") panel.open("craft", { tab: "bench", recipe: aim.k && (RECIPES[aim.k] || BUILDS[aim.k]) && madeAt(aim.k) === "bench" && !partOf(aim.k) ? aim.k : "machete" });
   else if (o.t === "stove") panel.open("craft", { tab: "stove", recipe: RECIPES[aim.k]?.at === "stove" ? aim.k : "skewer" });
-  else if (o.t === "board") panel.open("home");
+  else if (o.t === "board") base.open(nextOf(s, "house") ? "house" : undefined);
   else if (o.t === "pot") panel.open("pot");
   else if (o.t === "field" || o.t === "coop") { const busy = plots.use(o); if (busy) job = busy; }
   else if (o.t === "sofa") {
@@ -1340,8 +1338,22 @@ function use(o) {
   else if (o.t === "carbay") panel.open("craft", { tab: "carbay", recipe: "grom" });
   else if (o.t === "furnace" || o.t === "saw") panel.open("craft", { tab: o.t, ...(RECIPES[aim.k]?.at === o.t ? { recipe: aim.k, times: aim.n } : raises(o.t) ? { recipe: "up" } : { recipe: o.t === "saw" ? "plank" : "ingot" }) });
 }
-// The next thing to do at this station is to make it better.
-const raises = (t) => !!nextLevel(built(s, t)) && ((sideways() && errand(s).goal === "up:" + t) || (aim.k === "up" && aim.at?.t === t));
+const raises = () => false;
+// The fence again: hammer and nails, one piece after the other.
+function mendFence(o) {
+  if (hunted(6)) return fail("Сначала отбейтесь от зомби");
+  const cost = o.ruin ? riseOf(rankOf(s, "fence")) : fixOf(o.built), lack = missing(s, cost);
+  if (lack.length) return fail("Для починки нужно: " + lack.map(([k, n]) => ITEMS[k].name.toLowerCase() + ", " + n).join("; "));
+  job = { o, t: 0, long: o.ruin ? 1.8 : 1.1, sound: "nail", loud: 3, word: o.ruin ? "Поднимаю забор" : "Чиню забор", done() {
+    const b = o.ruin ? erect(s, o.ruin) : mendOne(s, o.built) && o.built;
+    if (!b) return play("full");
+    if (o.ruin) { world.remove(o); o.g.removeFromParent(); dispose(o.g); world.post(b); }
+    world.wear();
+    play("build");
+    burst(b.x, 0.8, b.z, [0xe6cfae, 0xb8946c], 9, 1, 0.09);
+    changed();
+  } };
+}
 // ---------- breaking in and searching ----------
 const has = (k) => (KIN[k] ? !!findTool(s, k) : s.bag.slice(0, inv()).some((o) => o?.k === k) || s.gear.weapon?.k === k);
 // Why a lock does not give way, or nothing.
@@ -1473,12 +1485,6 @@ function roast(times) {
   event("roast", n);
   save();
   return n;
-}
-function improve(b, fn) {
-  if (!fn(s, b)) return false;
-  const o = world.objects.find((v) => v.built === b);
-  if (o) { world.restyle(o); burst(o.x, 0.6, o.z, [0xc79a6a, 0x9c8f90], 10, 1); }
-  return true;
 }
 // In his own yard raw things out of a box or a pocket go on to the shelves at once. had: what he carried before.
 function onwards(had) {
@@ -1683,66 +1689,65 @@ function place(t) {
   if (s.zone) return fail("Строить можно только на базе");
   if (s.wave) return fail("Сначала отбейте атаку");
   if (hunted(10)) return fail("Сначала отбейтесь от зомби");
-  if (t && berthOf(s, t)) return assemble(t);
-  builder.open({ t });
+  if (t && ["bike", "moto"].includes(t)) return assemble(t);
+  base.open(partOf(t));
 }
-// What has its place in the garage stands there at once.
+// What he rides has its place, and stands there at once.
 function assemble(t) {
   const b = build(world, s, { t }), o = b && world.objects.find((v) => v.built === b);
   if (!o) return play("full");
   gainXp(t === "moto" ? 120 : 8);
   workshop.assemble(o);
-  setTimeout(() => t === "moto" ? resident("mechanic") ? bubble.say(resident("mechanic"), TALK.mechanic.last) : speak("Завёлся! Теперь и до фермы недалеко.") : say(BUILDS[t].name + ": стоит в гараже"), 1300);
+  setTimeout(() => t === "moto" ? resident("mechanic") ? bubble.say(resident("mechanic"), TALK.mechanic.last) : speak("Завёлся! Теперь и до фермы недалеко.") : say(BUILDS[t].name + (built(s, "garage") ? ": стоит в гараже" : ": стоит у дома")), 1300);
   changed();
 }
 const workshop = createWorkshop({
   scene, play, burst, puff: puffs.add, get world() { return world; },
   // The last piece is in its place.
-  done(what, o) {
-    if (isHouse(o?.t)) { play("chapter"); gainXp(40); return void banner(o.t === "barn" ? "Мест на складе: " + room(s) : FOLK[works.masterOf(o.t)].name + ": «" + works.says("took", works.masterOf(o.t), 1) + "»", BUILDS[o.t].name + (o.t === "smithy" || o.t === "sawmill" || o.t === "smeltery" ? " построена" : " построен")); }
-    if (o?.t === "carbay") return void (s.count["once:carbay"] || ((s.count["once:carbay"] = 1), speak("Места хватит. Осталось закатить сюда «Гром».")));
-    if (what === "new") { if (!s.count["once:garage"]) { s.count["once:garage"] = 1; speak(built(s, "bike") ? "Теперь у велосипеда есть крыша. И у инструментов тоже." : "Крыша, верстак. Не хватает того, кто умеет чинить."); } return; }
-    play("chapter");
-    if (o?.built.grade > 1) return banner(FOLK.mechanic.name + ": «Здесь и старый зверь оживёт»", "Гараж: уровень 3");
-    banner(FOLK.mechanic.name + ": «Вот это мастерская. Неси железо»", "Гараж: уровень 2");
+  done(what) {
+    if (what !== "new") play("chapter");
   },
 });
 // Whatever his hands and feet were doing stops.
 function rest() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = using = firing = false; job = way = null; power.stop(); }
 // The rare parts of the bicycle and the moment he finds one, see parts.js.
 const parts = createParts({ s, play, speak, changed, bring, burst, fail, art: (k) => panel.art(k), float: (text) => float(s, text), marks: () => cars.grom, task: () => current(s)?.tasks[0].key, busy: () => !!panel.mode || placing || away || !!runner, get world() { return world; } });
-const builder = createBuilder({
-  s, R, cam, sun, scene, say, burst, changed, improve,
-  gainXp: (n) => { if (novel(s, s.built.at(-1)?.t)) gainXp(n); }, art: (k) => panel.art(k), eye: () => camAt, graded: () => event("up"),
+// The window of the base, and how a part of the house grows, see basewin.js and growth.js.
+const halt = (on, name) => { setAuto(false); rest(); placing = on; paused = on || away; hudAt = 0; if (name) document.body.classList.toggle(name, on); };
+const base = createBase({
+  s, R, cam, sun, scene, play, eye: () => camAt, icon: (k) => icon(k), art: (k) => panel.art(k), face: (k) => views.face(k), shoot: (o, c, w, h, frame) => shoot(o, c, w, h, () => frame(studioCam)),
   get world() { return world; },
-  ahead: () => [s.x + Math.sin(facing) * 3, s.z + Math.cos(facing) * 3],
-  // As long as he builds the world stands still.
-  still(on) { setAuto(false); rest(); placing = on; paused = on || away; hudAt = 0; },
-  // Something new stands: the garage is put together before his eyes.
-  raised: (t) => {
-    const o = (t === "garage" || t === "carbay" || isHouse(t)) && world.objects.find((v) => v.t === t);
-    if (o) workshop.grow(o, isHouse(t));
-    // What the old stations had cost is his again: he sees all of it.
-    if (isHouse(t)) { const back = Object.entries(cameBack(o.built)); if (back.length) panel.brought(back, false, [], [], "Старое разобрали, вернулось"); life.refresh(); rising = { o, until: clock + 4.2 }; }
-    if (t === "field") plots.open(s.built.at(-1));
-  },
-  // He has put up the tent of his guest.
-  housed: (k) => housed(k),
-  // Whoever stands where something was put down steps aside, on his own side of every wall.
-  shove(but) { for (const o of [s, ...foes]) { const to = aside(world, o, but); if (to) (o === s ? hero : o).g.position.set((o.x = to.x), foot(o), (o.z = to.z)); } },
+  still(on) { if (!growth.busy) halt(on); document.body.classList.toggle("basing", on); },
+  // They go on with what they do while he looks at his plans.
+  frame: (dt) => life.update(dt),
+  fix() { const n = mendAll(s); if (n) { for (const o of world.objects.filter((v) => v.ruin && !s.ruins.includes(v.ruin))) { world.remove(o); o.g.removeFromParent(); dispose(o.g); } for (const b of palings(s)) if (!world.objects.some((o) => o.built === b)) world.post(b); world.wear(); changed(); } return n; },
+  build: (id) => raisePart(id),
 });
-// While a big building goes up the picture shows it, as long as he does not walk away.
-let rising = null;
-function watched(at) {
-  if (rising && (clock > rising.until || Math.hypot(...pull()) > 0.1)) rising = null;
-  return rising ? { x: rising.o.x + (at.x - rising.o.x) * 0.25, z: rising.o.z + (at.z - rising.o.z) * 0.25 } : at;
+// Pays for it, writes it down, lays the yard out anew and lets it grow before his eyes.
+function raisePart(id) {
+  const was = world.objects.filter((o) => o.built).map((o) => o.t + ":" + o.built.i), l = erectPart(s, id);
+  if (!l) { play("full"); return false; }
+  gainXp(30 + rankOf(s, id) * 15);
+  const { x, y, z } = camAt, at = cam.position.clone(), way = cam.quaternion.clone(), stood = new Map(life.list.map((p) => [p.k, [p.o.x, p.o.z, p.dir]]));
+  load();
+  // Everybody is still where he was, unless a wall stands there now.
+  for (const p of life.list) { const q = stood.get(p.k); if (q && !world.blocked(q[0], q[1], 0.2)) { Object.assign(p.o, { x: q[0], z: q[1] }); Object.assign(p, { dir: q[2], at: null, way: null }); } }
+  camAt.set(x, y, z);
+  cam.position.copy(at);
+  cam.quaternion.copy(way);
+  growth.start(id, rankOf(s, id), was);
+  document.body.classList.remove("basing");
+  return true;
 }
-// The old house becomes the strong one before his eyes, see raising.js.
-const raising = createRaising({
-  cam, sun, scene, burst, puff: puffs.add, el: R.domElement, eye: () => camAt,
+const BOAST = { house: ["carpenter", "Вот теперь это дом"], workshop: ["gunsmith", "Здесь можно работать"], carpentry: ["carpenter", "Пахнет смолой. Красота"], smeltery: ["smelter", "Жар держит. Годится"], garage: ["mechanic", "Вот это мастерская. Неси железо"], kitchen: ["farmer", "К столу, пока горячее"], farm: ["farmer", "Земля хорошая. Уродит"], store: ["carpenter", "Мест теперь хватит"], fence: ["gunsmith", "Пусть попробуют"], mast: ["mechanic", "Слышно далеко"], mine: ["smelter", "Пойду копать"] };
+const growth = createGrowth({
+  cam, sun, scene, play, burst, puff: puffs.add, el: R.domElement, eye: () => camAt,
   get world() { return world; },
-  still(on) { setAuto(false); rest(); placing = on; paused = on || away; hudAt = 0; document.body.classList.toggle("building", on); if (on) document.body.classList.add("raising"); },
-  done() { play("chapter"); setTimeout(() => document.body.classList.remove("raising"), 4200); banner(FOLK.carpenter.name + ": «Вот теперь это дом. Пусть стучатся»", "Крепкий дом построен"); },
+  still(on) { halt(on, "growing"); },
+  frame: (dt) => life.update(dt),
+  folk: (at, look) => life.watch(at, look),
+  title(id, level) { const p = PARTS[id].levels[level - 1], [k, word] = BOAST[id] || []; banner(k && s.folk[k] && !guest(s, k) ? FOLK[k].name + ": «" + word + "»" : id === "store" ? "Мест на складе: " + room(s) : p.gives[0]?.[1] || p.say, p.name); },
+  done() { changed(); quests(); unstick(s); if (s.count["build:carbay"] === 1 && !s.count["once:carbay"]) { s.count["once:carbay"] = 1; speak("Места хватит. Осталось закатить сюда «Гром»."); } },
 });
 
 // With the fifth inhabitant the yard becomes a settlement, see founding.js.
@@ -1750,7 +1755,7 @@ const founding = createFounding({
   s, cam, sun, scene, play, burst, puff: puffs.add, el: R.domElement, eye: () => camAt, save, get world() { return world; },
   quiet: () => !paused && !placing && !s.wave && combat <= 0 && !job && !mate && !bubble.busy && !bubble.asks() && !workshop.busy && $("banner").className !== "on" && !document.querySelector(".brought:not(.gone)") && !Object.keys(s.folk).some((k) => guest(s, k)),
   danger: () => !!s.wave || hunted(14), crowd: (on) => life.council(on), there: () => life.there(), many: () => life.many(), folk: () => life.list.map((p) => p.o), say: (o, text, sec) => bubble.say(o, text, sec),
-  still(on) { setAuto(false); rest(); placing = on; paused = on || away; hudAt = 0; document.body.classList.toggle("building", on); if (on) document.body.classList.add("raising"); },
+  still(on) { halt(on, "building"); if (on) document.body.classList.add("raising"); },
   title() { banner("Теперь вас пятеро", "Посёлок"); },
   done() {
     setTimeout(() => document.body.classList.remove("raising"), 900);
@@ -1853,7 +1858,7 @@ const life = createLife({
   point: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; },
   // Nobody chats into a fight, or into something he has to read.
   calm: () => !s.wave && combat <= 0 && !bubble.busy && !$("toast").className && !$("banner").className && !document.querySelector(".brought"),
-  finished(o, k) { world.restyle(o); play("build"); burst(o.x, 1, o.z, [0xc79a6a, 0x9c8f90], 16, 1.4); say(FOLK[k].name + form(k, " достроил", " достроила") + " свой дом"); },
+
 });
 
 // What the people of the settlement eat and how they feel about it, see village.js and settle.js.
@@ -1873,15 +1878,11 @@ const panel = createPanel({
   // A big place starts to load as soon as it is picked on the map.
   warm: (i) => prepare(i, sharp()).catch(() => {}),
   s, icon, figure: setFigure, say, changed, consume, begin() { banner("Часть первая", CHAPTERS[0].part); setTimeout(() => current(s)?.say && speak(current(s).say), 2600); }, craft, roast, place, travel,
-  improve,
-  // The old house gets better: whoever stands in it sees it at once.
-  strengthen() { if (s.zone || s.wave || !raise(s, s.home)) return play("full"); changed(); panel.close(true); raising.start(); }, demolish(b) { const o = world.objects.find((v) => v.built === b), no = scrap(world, s, o); if (no) return fail(no); play("crumble"); burst(b.x, 0.8, b.z, [0xb98a5c, 0x8f6843], 14, 1.2, 0.14); save(); },
-  graded() { event("up"); },
-  // The second bay comes to the garage, and the big box to the bicycle.
-  grown(bay) { const o = world.objects.find((v) => v.t === "garage"); if (o) workshop.grow(o, bay); play("level"); changed(); },
+  // What stands at home gets better in the window of the base only.
+  base: (id) => { panel.close(true); base.open(id); },
   fitted() { const o = world.objects.find((v) => v.t === "bike"); if (o) { world.restyle(o); burst(o.x, 1, o.z, [0xe6cfae, 0xb8946c], 10, 0.9, 0.06); } play("craft"); gainXp(15); },
   saved: () => storage,
-  pause() { if (placing) builder.close(); rest(); },
+  pause() { if (base.on) base.close(); rest(); },
   resume() { paused = away; hudAt = 0; if (!s.look) panel.open("look"); },
   leave: () => { save(); $("overlay").dispatchEvent(new Event("leave")); },
   reset() { wiped = true; try { localStorage.removeItem(KEY); localStorage.removeItem(OLD); } catch { /* Storage may be blocked. */ } location.reload(); },
@@ -1942,7 +1943,7 @@ press("auto", () => { setAuto(!auto); play("click"); });
 press("quick", heal);
 press("saw", () => power.swap());
 press("fire", () => { firing = true; fire(); }, () => (firing = false));
-const openBuild = () => (s.zone ? fail("Строить можно только на базе") : panel.open("craft", { tab: "build", recipe: aim.button === "build" ? aim.k : "wall" })), OPEN = { pack: () => panel.open("bag"), craft: () => panel.open("craft", aim.button === "craft" ? { tab: "items", recipe: aim.k } : { tab: "items" }), journal: () => panel.open("journal"), skills: () => panel.open("skills") };
+const openBuild = () => (s.zone ? fail("Строить можно только дома") : hunted(10) ? fail("Сначала отбейтесь от зомби") : base.open(aim.button === "build" ? aim.k : undefined)), OPEN = { pack: () => panel.open("bag"), craft: () => panel.open("craft", aim.button === "craft" ? { tab: "items", recipe: aim.k } : { tab: "items" }), journal: () => panel.open("journal"), skills: () => panel.open("skills") };
 $("dock").innerHTML = [["skills", "Навыки"], ["journal", "Журнал"], ["craft", "Крафт"], ["pack", "Рюкзак"]].map(([k, t]) => '<button data-k="' + k + '" aria-label="' + t + '">' + glyph(k) + "</button>").join("");
 $("dock").onclick = (e) => OPEN[e.target.closest("[data-k]")?.dataset.k]?.();
 // With two task lists a tap picks the one to follow, otherwise it opens the journal.
@@ -1957,7 +1958,7 @@ $("quest").onclick = () => {
 $("map").onclick = () => say("Чтобы уйти отсюда, перейдите зелёную границу");
 $("gear").innerHTML = glyph("gear");
 $("gear").onclick = () => panel.open("settings");
-$("build").innerHTML = glyph("wall");
+$("build").innerHTML = glyph("home");
 $("build").onclick = openBuild;
 // The browser makes no click while another finger is down. With the thumb on the joystick a second finger counts at once.
 for (const id of ["dock", "quest", "map", "gear", "build"]) $(id).addEventListener("pointerdown", (e) => {
@@ -1973,7 +1974,7 @@ window.addEventListener("keydown", (e) => {
   if (away || moment.on) return;
   wake();
   if (["Space", "ArrowUp", "ArrowDown"].includes(k)) e.preventDefault();
-  if (placing) return builder.key(e);
+  if (placing) return base.on ? base.key(e) : undefined;
   if (!paused && !e.repeat && cars.key(k)) return;
   if (k === "Escape") return panel.mode ? panel.close() : undefined;
   const views = { KeyI: ["bag", OPEN.pack], Tab: ["bag", OPEN.pack], KeyC: ["craft", OPEN.craft], KeyJ: ["journal", OPEN.journal], KeyK: ["skills", OPEN.skills] }[k];
@@ -2256,7 +2257,8 @@ function spotted(f, d, range, dt) {
   return !world.between(f, s, true) || (d < 1.8 && !sneaking);
 }
 function moveFoe(f, dt) {
-  const place = world.place;
+  // At home they come over the edge and tear down what is in their way, see the fence in estate.js.
+  const place = s.zone ? world.place : null;
   if (place && !watch(f, dt)) return;
   if (f.low) return den.creep(f, dt);
   const { spec } = f, prey = mate ? ally.prey(f, mate) : s, d = (prey === s ? cars.reach(f) : null) ?? dist(f, prey), rad = Math.min(0.27, 0.26 * spec.size) * (f.squeeze > 0 ? 0.3 : 1);
@@ -2422,7 +2424,8 @@ function hitWall(b, n) {
   play(b.grade === 2 ? "clang" : "chop");
   burst(b.x, 0.8, b.z, [[0xb98a5c, 0x8f6843], [0xa98a90, 0x7f6a70], [0xffd27a, 0x8a9aa2]][b.grade || 0], 6, 0.8);
   if (o) o.shake = 0.25;
-  if (b.hp <= 0) { smash(b); crumble(world, s, b); say(BUILDS[b.t].name + ": разрушено"); }
+  world.wear();
+  if (b.hp <= 0) { smash(b); s.ruins.push({ t: b.t, mod: "fence", i: b.i, x: b.x, z: b.z, rot: b.rot || 0, g: b.grade || 0 }); world.wear(); world.add("rubble", b.x, b.z, b.rot, { ruin: s.ruins.at(-1) }); say(b.t === "gate" ? "Ворота сломаны" : "Пролом в заборе"); }
 }
 function smash(b) {
   const o = world.objects.find((v) => v.built === b);
@@ -2458,6 +2461,8 @@ function survey() {
 // place has before what lies elsewhere, so that one trip is enough. Then from station to station. What lies on his
 // shelves counts wherever he is.
 function want(k, build, times = 1) {
+  const own = build && aimOf(s, (build === "up" ? "up:" : "build:") + k);
+  if (own) return wantPart(own.id);
   const up = build === "up", r = up ? { ...nextLevel(built(s, k)), at: k } : (build ? BUILDS : RECIPES)[k], spot = up ? k : madeAt(k);
   if (!up && !staffed(s, r)) return want(r.at, built(s, r.at) ? "up" : true);
   const cost = fold(r.cost, times), need = Object.keys(lacking(s, cost)), from = need.map(sourceOf);
@@ -2467,7 +2472,19 @@ function want(k, build, times = 1) {
   if (part) return want(part[0], false, Math.ceil(part[1] / (RECIPES[part[0]].n || 1)));
   // By hand he makes it on the spot, if he has all of it with him.
   if (s.zone && (build || r.at || missing(s, cost).length)) return { zone: 0 };
-  return spot === "items" || spot === "build" ? { button: spot === "build" ? "build" : "craft", k } : { at: spot === "house" ? world.objects.find((o) => o.t === "board") : standing(spot), k: up ? "up" : k, n: times };
+  return spot === "items" || spot === "build" ? { button: spot === "build" ? "build" : "craft", k } : { at: standing(spot), k: up ? "up" : k, n: times };
+}
+// A part of the house: first what has to stand before it or who has to live here, then what it takes, then the window.
+function wantPart(id) {
+  const l = nextOf(s, id), who = l.who && !lives(s, l.who) && l.who;
+  if (l.at && !built(s, l.at)) return want(l.at, true);
+  if (who) { const p = spotOf(s, who), q = p && sounded(s, p); return { ...(s.folk[who] ? { at: resident(who) } : q ? spot(...q.goal.split(":")) : {}), tip: "Для этого нужен " + FOLK[who].job }; }
+  if (l.town && !s.town) return { tip: "Для этого нужно пять жителей" };
+  const need = Object.keys(lacking(s, l.cost)), from = need.map(sourceOf);
+  if (need.length) { const i = [isHere, (v) => !dry(v), () => true].map((fits) => from.findIndex(fits)).find((v) => v >= 0); return { src: from[i], k: need[i] }; }
+  const [made] = missing({ ...s, zone: 0 }, l.cost);
+  if (made) return want(made[0], false, Math.ceil(made[1] / (RECIPES[made[0]]?.n || 1)));
+  return s.zone ? { zone: 0 } : { button: "build", k: id };
 }
 // The station where something is made, or the big building that has taken its place.
 const standing = (t) => { const kind = built(s, t)?.t || t; return world.objects.find((o) => o.t === kind); };
@@ -2529,6 +2546,8 @@ function target() {
   // A blueprint: to the first place that may have it and that he can get to.
   if (g === "print") { const from = PLANS[z].from; return { zone: from.find((i) => i !== s.zone && !grounded(s, i) && !lockOf(s, i)) ?? from[0], tip: seek(z) + ". Ящики, сейфы, запертые комнаты" }; }
   if (task.goal === "build:bike") return toBike();
+  // His fence gets stronger.
+  if (g === "fort") { const w = nextOf(s, "fence") ? wantPart("fence") : {}; if (w.src === undefined) return w; [g, z] = w.src.split(":"); }
   if (g === "craft" || g === "build" || g === "up") {
     const w = want(z, g === "up" ? "up" : g === "build", task.key === "craft:" + z ? Math.ceil((task.n - progress(s, task)) / (RECIPES[z].n || 1)) : 1);
     if (w.src === undefined) return w;
@@ -2591,13 +2610,12 @@ function goalFor(g, z, task) {
   if (z !== undefined && +z !== s.zone) return { zone: +z };
   if (g === "find") return {};
   const pickOf = (list) => list.reduce((b, o) => (!b || dist(o) < dist(b) ? o : b), null);
-  if (g === "fort") { const b = pickOf(world.objects.filter((o) => isFort(o.built) && !o.built.grade)); return b ? { at: b } : { button: "build", k: "wall" }; }
   if (g === "door") {
     // The nearest one he can walk up to. If all of them are behind other rooms, the nearest at all.
     const shut = locks.filter(({ door: d }) => !d.free && d.lock === (task.id === "saw" ? "saw" : "bar"));
     return { at: pickOf(shut.filter(({ door: d }) => !d.a || !d.b || d.a.open || d.b.open)) || pickOf(shut) };
   }
-  if (g === "house") return { at: { x: 6, z: -3.6 } };
+  if (g === "house") return { at: { x: DOOR[0], z: DOOR[1] } };
   if (["foe", "deer", "boss"].includes(g)) {
     const at = pickOf(foes.filter((f) => (g === "foe" ? !f.spec.animal : f.kind === g)));
     // Nobody is left here: they come back with his next trip.
@@ -2612,7 +2630,7 @@ function goalFor(g, z, task) {
   if (own && !mark) return { zone: 0, tip };
   // In the middle of a fight that is about something else than a place there is no mark.
   if (at) return mark === false ? {} : { at: mark || at.sill || (at.t === "garage" && at.desk) || at, ...(tip ? { tip } : {}) };
-  if (world.place) return { zone: 0 };
+  if (s.zone && world.place) return { zone: 0 };
   // Everything of this kind is gone here: a smaller source will do, and if there is none, another place.
   const base = (v) => v.split(":")[0], kin = Object.values(SOURCE).find((l) => l.some((v) => base(v) === g));
   if (!kin) return { at };
@@ -2751,7 +2769,6 @@ function radar() {
   const poly = (pts, color) => { c.fillStyle = color; c.beginPath(); pts.forEach((p, i) => c[i ? "lineTo" : "moveTo"](...spot({ x: p[0], z: p[1] }))); c.fill(); };
   const E = world.edge, F = 60;
   if (L >= 0) for (const p of [[[-F, -F], [F, -F], [F, -E], [-F, -E]], [[-F, E], [F, E], [F, F], [-F, F]], [[-F, -E], [-E, -E], [-E, E], [-F, E]], [[E, -E], [F, -E], [F, E], [E, E]]]) poly(p, "#35a53ca8");
-  if (!s.zone) { poly([[3, -12], [11, -12], [11, -4], [3, -4]], "#9a6a48c0"); poly([[11, -8], [17, -8], [17, -2], [11, -2]], "#8a6f86c0"); for (const o of world.objects) if (isHouse(o.t)) { const { hw, hd } = footprint(o.t, o.rot); poly([[o.x - hw, o.z - hd], [o.x + hw, o.z - hd], [o.x + hw, o.z + hd], [o.x - hw, o.z + hd]], TINT[o.t]); } }
   c.strokeStyle = "#cfe5dc30";
   c.lineWidth = 2;
   for (const r of [50, 97]) { c.beginPath(); c.arc(150, 150, r, 0, 7); c.stroke(); }
@@ -2792,7 +2809,7 @@ function radar() {
     if (k && !(o.empty && (o.who || o.t === "wreck" || o.piece))) stamp(x, y, k, isTree(k) ? 27 : k === "crate" ? 34 : 30, o.t === "cache" ? "#ff6a4a" : o.t === "pickup" ? "#b9c4c8" : null);
     else if (o.t === "container") { c.fillStyle = "#8296a0a0"; c.fillRect(x - 11, y - 11, 22, 22); }
   }
-  for (const o of world.objects) if (isFort(o.built) || o.ruin) { const q = o.ruin ? 0 : o.built.hp / fortHp(o.built, s), a = Math.abs(Math.cos(o.rot)) > 0.5 ? (o.ruin ? [0.4, 0] : [1, 0]) : o.ruin ? [0, 0.4] : [0, 1]; c.strokeStyle = q > 0.6 ? "#e8d9b0" : q > 0.3 ? "#ffb03a" : "#ff5140"; c.lineWidth = 6; c.beginPath(); c.moveTo(...spot({ x: o.x - a[0], z: o.z - a[1] })); c.lineTo(...spot({ x: o.x + a[0], z: o.z + a[1] })); c.stroke(); }
+  for (const o of world.objects) if (isFort(o.built) || o.ruin) { const q = o.ruin ? 0 : o.built.hp / fortHp(o.built, s), l = o.ruin ? 0.5 : Math.max(o.hw, o.hd) - 0.15, a = Math.abs(Math.cos(o.rot)) > 0.5 ? [l, 0] : [0, l]; c.strokeStyle = q > 0.6 ? "#e8d9b0" : q > 0.3 ? "#ffb03a" : "#ff5140"; c.lineWidth = 6; c.beginPath(); c.moveTo(...spot({ x: o.x - a[0], z: o.z - a[1] })); c.lineTo(...spot({ x: o.x + a[0], z: o.z + a[1] })); c.stroke(); }
   for (const f of foes) { if (hidden(f) || f.dormant || (f.l || 0) !== L) continue; const [x, y] = spot(f); stamp(x, y, f.spec.animal ? f.kind : "zombie", isBoss(f) ? 44 : big ? 30 : 34, f.spec.hue || (!f.spec.animal && !f.alert ? "#e0705f" : null)); }
   // Whoever knocks can be seen as well: rings go out from him.
   if (den.wave) { const [x, y] = pinned(spot(den.o)); for (const u of [den.wave, den.wave - 0.28, den.wave - 0.56]) if (u > 0) { c.strokeStyle = "rgba(143,232,180," + 0.9 * (1 - u) + ")"; c.lineWidth = 4; c.beginPath(); c.arc(x, y, 12 + u * 34, 0, 7); c.stroke(); } }
@@ -2883,7 +2900,7 @@ function update(dt) {
   if (regen > 1) { regen = 0; if (s.hp < maxHp(s)) s.hp = Math.min(maxHp(s), s.hp + 1); }
   if (!s.count.house && !s.zone && world.inHouse(s.x, s.z)) event("house");
   if (!s.zone && Math.floor(clock / 5) !== Math.floor((clock - dt) / 5)) world.sprout();
-  if (world.place) {
+  if (s.zone && world.place) {
     // The map for the crowd is drawn a little in every frame, faster while somebody hunts.
     if ((tideAt -= dt) < 0 && !hunt) { tideAt = 0.4; hunt = world.chase({ x: s.x, z: s.z, l: s.l || 0 }); tide ||= hunt.maps; }
     if (hunt?.work(dt * (foes.some((f) => f.alert && !hidden(f)) ? 170 : 50))) { tide = hunt.maps; hunt = null; }
@@ -2923,16 +2940,15 @@ function update(dt) {
   setDanger(combat > 0 && foes.some((f) => f.alert && !f.spec.timid));
   if (clock > hudAt) { hudAt = clock + 0.12; hud(); }
 }
-// The big buildings in every picture: they are put up piece by piece, somebody works in them and is heard, and the roof of
-// the storehouse lets him look in while he stands in it.
+// The big machines in every picture: somebody works at them and is heard.
 function halls(o, dt) {
-  workshop.live(o, dt, life.list);
   const on = works.isHall(o.t) && works.active(s, o.t) ? 1 : o.hot > clock ? 0.8 : 0;
-  if (!stir(o, on, !placing && under(o, s, 0.5), clock, dt) || dist(o) > 13) return;
+  if (!stir(o, on, clock, dt) || dist(o) > 13) return;
   const { spot: at, spark, sound } = o.g.userData, c = Math.cos(o.rot), n = Math.sin(o.rot), x = o.x + at[0] * c + at[2] * n, z = o.z + at[2] * c - at[0] * n;
   play(sound, Math.max(0, 1 - dist(o) / 13) * (sound === "anvil" ? 0.5 : 0.3));
   burst(x, at[1], z, spark, sound === "anvil" ? 5 : 3, sound === "anvil" ? 0.9 : 0.6, sound === "anvil" ? 0.03 : 0.045);
 }
+const dist2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 // A line over something: how much is left of it.
 function gauge(o, q, on, wide) {
   if (on && !o.bar) { o.bar = new T.Sprite(new T.SpriteMaterial({ depthTest: false, fog: false, toneMapped: false })); o.bar.renderOrder = 5; o.bar.position.y = 2.3; o.g.add(o.bar); }
@@ -2942,12 +2958,15 @@ function animate(dt) {
   const m = world.mood, big = world.place;
   world.wind.value = clock;
   if (big) {
-    const near = foes.filter((f) => !hidden(f) && dist(f) < 9).sort((a, b) => dist(a) - dist(b)), who = [{ x: s.x, z: s.z, l: s.l || 0, y: floorY, dx: going[0], dz: going[1] }, ...[...(mate ? [mate] : []), ...near].slice(0, 3).map((o) => ({ x: o.x, z: o.z, l: o.l || 0, y: foot(o) }))];
-    for (const d of big.update(clock, dt, who)) { s.open[d.id] = d.to || 1; play("door", 0.7); wakeRooms(d); }
+    const near = foes.filter((f) => !hidden(f) && dist(f) < 9).sort((a, b) => dist(a) - dist(b)), who = [{ x: s.x, z: s.z, l: s.l || 0, y: floorY, dx: going[0], dz: going[1] }, ...[...(mate ? [mate] : []), ...near].slice(0, 3).map((o) => ({ x: o.x, z: o.z, l: o.l || 0, y: foot(o) }))], scene2 = s.zone ? null : growth.focus || base.focus, by = s.zone ? null : [...who, ...life.list.map((p) => p.o), ...near];
+    // While he looks at his plans, or while something grows, all roofs are closed, whoever stands under them.
+    if (scene2) Object.assign(who[0], { ...scene2, l: 0, y: 0, dx: 0, dz: 0 });
+    if (!s.zone) big.W.heart = growth.heart || base.heart;
+    for (const d of big.update(clock, dt, scene2 && !growth.on ? who.slice(0, 1) : who, by)) { play("door", 0.7); if (s.zone) { s.open[d.id] = d.to || 1; wakeRooms(d); } }
   }
   camAt.y += (floorY - camAt.y) * Math.min(1, dt * 7);
   // While somebody comes to his help the picture is nearer, and looks at all of them.
-  const eye = moment.eye(dt, founding.gaze(watched(cars.gaze(circuit.gaze(patrol.gaze(den.gaze(s)))))));
+  const eye = moment.eye(dt, founding.gaze(cars.gaze(circuit.gaze(patrol.gaze(den.gaze(s))))));
   camAt.x += (eye.x - camAt.x) * Math.min(1, dt * 7);
   camAt.z += (eye.z - camAt.z) * Math.min(1, dt * 7);
   // The big places are seen from a little higher, their rooms from closer.
@@ -2967,9 +2986,9 @@ function animate(dt) {
   const grid = 38 / 2048 * 8, gx = Math.round((camAt.x - SIN * 2) / grid) * grid, gz = Math.round((camAt.z - COS * 2) / grid) * grid;
   sun.target.position.set(gx, 0, gz);
   sun.position.set(gx + m.dir[0] * 1.9, m.dir[1] * 1.9, gz + m.dir[2] * 1.9);
-  // While he builds everything is seen from above.
-  builder.look(dt);
-  raising.look(dt);
+  // The whole house in the window, and what grows.
+  base.look(dt);
+  growth.look(dt);
   founding.look(dt);
   if (world.settle(dt)) R.shadowMap.needsUpdate = true;
   den.show(dt, !!job || combat > 0);
@@ -3028,13 +3047,11 @@ function animate(dt) {
     if (isTree(o.t)) world.fade(o, o !== cars.grip?.by?.o && (placing || dist(o) < 15 && seen.some((v, i) => { const x = o.x - v.x, z = o.z - v.z, along = x * SIN + z * COS, side = Math.abs(x * COS - z * SIN); return along > (i ? 0.2 : -0.4) && along < 5.6 && side < (i ? 1.3 : 2.1); })));
     if (o.t === "pot") town.simmer(o, clock, dt);
     // Neither does a container the hero, nor whoever goes with him.
-    // Neither does his garage, unless he is in it: there its roof is open for him anyway.
-    if (["container", "garage", "carbay"].includes(o.t)) world.fade(o, !placing && dist(o) < 9 && !(Math.abs(s.x - o.x) < o.hw && Math.abs(s.z - o.z) < o.hd) && [s, ...(mate ? [mate] : [])].some((v) => [0.4, 1, 1.6, 2.2].some((t) => Math.abs(v.x + SIN * t - o.x) < o.hw && Math.abs(v.z + COS * t - o.z) < o.hd)));
+    if (o.t === "container") world.fade(o, !placing && dist(o) < 9 && !(Math.abs(s.x - o.x) < o.hw && Math.abs(s.z - o.z) < o.hd) && [s, ...(mate ? [mate] : [])].some((v) => [0.4, 1, 1.6, 2.2].some((t) => Math.abs(v.x + SIN * t - o.x) < o.hw && Math.abs(v.z + COS * t - o.z) < o.hd)));
     if (o.t === "field" || o.t === "coop") plots.show(o, clock, paused ? 0 : dt);
     if (o.t === "mine") unloaded(o, haul(o, s, paused ? 0 : dt, dist(o), play));
-    if (o.t === "garage" || o.t === "carbay") workshop.live(o, paused ? 0 : dt, life.list);
     if (isHouse(o.t)) halls(o, paused ? 0 : dt);
-    if (o.t === "gate") { const leaf = o.g.userData.leaf, open = dist(o) < 1.5 || life.near(o) ? -1.45 : 0; if (leaf) leaf.rotation.y += (open - leaf.rotation.y) * Math.min(1, dt * 9); }
+    if (o.t === "gate") { const leaf = o.g.userData.leaf, wide = o.hw > 1 || o.hd > 1 ? 3.4 : 2, open = dist(o) < wide || life.near(o, wide - 0.4) || (cars.grom && dist2(cars.grom, o) < 4.6) ? 1.5 : 0; if (leaf) leaf.rotation.y += (open - leaf.rotation.y) * Math.min(1, dt * 9); }
     if (o.t === "furnace") {
       const hot = o.hot > clock;
       o.flame ??= o.g.add(new T.Sprite(flames[0].material.clone())).children.at(-1);
@@ -3078,7 +3095,7 @@ function animate(dt) {
   cars.animate(dt);
   glints(world.objects, clock, dist);
   puffs.move(dt);
-  life.show(dt, placing, clock);
+  life.show(dt, placing && !base.on && !growth.on, clock);
   for (let i = live.length - 1; i >= 0; i--) {
     const l = live[i];
     l.t += dt;
@@ -3170,5 +3187,5 @@ export const ready = textures.then(async () => {
   requestAnimationFrame(loop);
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);
-if (import.meta.env.DEV) window.sever = { cam, R, s, scene, level, roast, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel: (i) => (i > 7 && i !== s.zone && grounded(s, i) ? prepare(i, sharp()).then(() => arrive(i)) : travel(i)), spawn, update, animate, raising, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, builder, place, make, give: (k, n) => give(s, k, n), render: () => { R.setClearColor(scene.fog.color, 1); R.render(scene, cam); }, info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
+if (import.meta.env.DEV) window.sever = { cam, R, base, growth, raisePart, s, scene, level, roast, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel: (i) => (i > 7 && i !== s.zone && grounded(s, i) ? prepare(i, sharp()).then(() => arrive(i)) : travel(i)), spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, place, make, give: (k, n) => give(s, k, n), render: () => { R.setClearColor(scene.fog.color, 1); R.render(scene, cam); }, info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
 if (import.meta.env.DEV) Object.defineProperties(Object.assign(window.sever, { founding, orders, cars, press: (v) => (using = v), stick: (x, z) => (joy = { x, z }), life, plots, combine: den.of("cab"), patrol, load, ally, moment, bubble, invite, say, news, hero: () => hero, unbar, kill, kinds, circuit, hit: kill, hud }), { slowed: { get: () => slowed }, aim: { get: () => aim } });

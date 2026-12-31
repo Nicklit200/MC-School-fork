@@ -73,7 +73,7 @@ export function createPlots(g) {
   function view({ art, btn }) {
     if (!at || !s.built.includes(at)) at = beds(s)[0] || null;
     const b = at, all = beds(s), her = hers(s), v = speed();
-    if (!b) return '<section class="plan narrow"><h1>Грядка</h1><p>Разбейте её в окне стройки: четыре доски и четыре камня.</p></section>';
+    if (!b) return '<section class="plan narrow"><h1>Грядка</h1><p>Грядки за кухней: их разбивают в окне «База».</p></section>';
     const state = !b.crop ? (b.flat ? "Затоптали. Посеять заново" : "Пустая. Что посеять?") : ripe(b) ? ITEMS[b.crop].name + ": созрело" : ITEMS[b.crop].name + ": ещё " + WHEN(until(b, v));
     const tab = (q, i) => '<button data-op="plot:bed:' + i + '" class="' + (q === b ? "on" : "") + (ripe(q) ? " ripe" : "") + '" aria-label="Грядка ' + (i + 1) + '">' + (q.crop ? art(q.crop) : glyph("sprout")) + '<i class="line"><i style="width:' + (q.crop ? Math.min(100, q.grown * 100) : 0) + '%"></i></i></button>';
     const more = enough(s, "field") ? "" : '<button data-op="plot:more" class="more" aria-label="Ещё грядка">' + glyph("plus") + "</button>";

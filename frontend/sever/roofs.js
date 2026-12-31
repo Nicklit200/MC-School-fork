@@ -5,7 +5,7 @@ import { rand } from "./dice.js";
 import { kit } from "./props.js";
 
 const P = Math.PI, E = P / 2, { pick, wob } = kit;
-export const TONE = { oak: 0x4e3424, beam: 0x6a4630, cedar: 0xb97a48, honey: 0xd8a266, old: 0xa89a88, cream: 0xf0e6d2, slate: 0x5f6973, coal: 0x2b3135, iron: 0x3b444a, copper: 0xb4663a, stone: 0xd2c9bc, brick: 0xe4ccc0, warm: 0xffb45c };
+export const TONE = { oak: 0x4e3424, beam: 0x6a4630, cedar: 0xb97a48, honey: 0xd8a266, old: 0xa89a88, cream: 0xf0e6d2, slate: 0x5f6973, coal: 0x2b3135, iron: 0x3b444a, copper: 0xb4663a, stone: 0xd2c9bc, brick: 0xe4ccc0, warm: 0x8f5218 };
 
 // What a slope is covered with. old: grey shingles with fresh boards where it leaked, wood: new shingles, slate: dark ones,
 // steel: sheets with standing seams.
@@ -57,7 +57,7 @@ export function pane(b, x, y, z, w, h, frame = TONE.cream, hex = TONE.warm) {
 // Lies in the slope: warm light under glass, or the sky in it.
 export function skylight(r, side, u, v, w = 0.9, h = 1.2, lit = true) {
   r.slope(side, (b) => {
-    b.box("*metal", TONE.iron, u, 0.09, v, w + 0.16, 0.12, h + 0.16).box(lit ? "!plain" : "*plain", lit ? 0xffb860 : 0x4c6a7c, u, 0.2, v, w, 0.02, h).box("*metal", TONE.iron, u, 0.21, v, 0.04, 0.025, h).box("*metal", TONE.iron, u, 0.21, v, w, 0.025, 0.04);
+    b.box("*metal", TONE.iron, u, 0.09, v, w + 0.16, 0.12, h + 0.16).box(lit ? "!plain" : "*plain", lit ? 0x8a4c16 : 0x4c6a7c, u, 0.2, v, w, 0.02, h).box("*metal", TONE.iron, u, 0.21, v, 0.04, 0.025, h).box("*metal", TONE.iron, u, 0.21, v, w, 0.025, 0.04);
   });
 }
 // Panels for the sun: n beside each other, rows below each other.
@@ -82,7 +82,7 @@ export function dormer(r, side, u, v, o = {}) {
     pane(b, X, y + 0.12, z + 0.01, w - 0.5, h - 0.26, trim, o.lit ?? TONE.warm);
     for (const s of [-1, 1]) {
       const e = X + s * (w / 2 + 0.2), low = y + h - 0.13, f = z + 0.22, pts = [[e, low, f], [X, y + h + up + 0.03, f], [X, y + h + up + 0.03, z - far], [e, low, z - back + 0.1]];
-      b.face(mat, tint, s > 0 ? pts : [...pts].reverse(), 2, 0, 1, -s).bar("grain", trim, e, low - 0.02, f, X, y + h + up, f, 0.06, 0.13);
+      b.face(mat, tint, s > 0 ? [...pts].reverse() : pts, 2, 0, 1, -s).bar("grain", trim, e, low - 0.02, f, X, y + h + up, f, 0.06, 0.13);
     }
   });
 }

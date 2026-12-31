@@ -1,4 +1,6 @@
 // Pure state logic without the DOM or WebGL, so unit tests can cover it.
+import { START, settleIn } from "./estate.js";
+import { WAKE } from "./plot.js";
 import { ROADS, left, lockOf, returned, total } from "./roads.js";
 import { rearm } from "./rearm.js";
 import { gather } from "./stock.js";
@@ -43,7 +45,7 @@ export const make = (k, n = 1) => (ITEMS[k].wear ? { k, n, w: ITEMS[k].wear } : 
 
 export function fresh() {
   return {
-    v: 2, story: 3, cleared: 1, rides: 1, parts: 1, arms: 2, look: null, zone: 0, x: -7.2, z: 9.4, l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
+    v: 2, story: 3, cleared: 1, rides: 1, parts: 1, arms: 2, look: null, zone: 0, x: WAKE[0], z: WAKE[1], l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
     skills: {}, risen: false,
     bag: Array(POCKETS + BIGPACK + ROW).fill(null),
     gear: { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: make("jacket"), legs: make("jeans"), feet: make("boots") },
@@ -60,6 +62,8 @@ export function fresh() {
     fog: 2,
     // The old house has a level like a station. What the base brings by itself is counted in income.
     home: { t: "house", grade: 0 }, income: {},
+    // How far every part of his house is, see estate.js.
+    estate: { ...START },
     // What he had in his hand before he took the saw, see power.js.
     sheath: null,
     // The campfire in the yard, see campfire.js: so many pieces the last log is still good for.
@@ -224,7 +228,9 @@ export const level = (s) => {
 };
 // What a thing heals. A healthy hero gets more out of bandages.
 export const cureOf = (s, k) => Math.round((ITEMS[k].hp || 0) * (ITEMS[k].quick && rank(s, "health") >= 5 ? 1.25 : 1));
-export const maxHp = (s) => Math.round(100 * (1 + bonus(s, "health"))) + (buffed(s, "tough") ? 30 : 0) + (s.home?.grade ? HEARTY : 0);
+export const maxHp = (s) => Math.round(100 * (1 + bonus(s, "health"))) + (buffed(s, "tough") ? 30 : 0) + (s.estate ? HEARTS[s.estate.house] || 0 : s.home?.grade ? HEARTY : 0);
+// What the house gives him by its levels, see estate.js.
+export const HEARTS = [0, 5, HEARTY, 25];
 // Better ones do the same work: the one in his hand, else the first of them in the backpack. The saw stands last: its cuts
 // are too good for a tree that the axe fells as well, so it goes into wood only when he holds it.
 export const KIN = { axe: ["axe", "chainsaw"], pick: ["titanpick", "pick"],
@@ -494,12 +500,12 @@ export function restore(raw, oldRaw) {
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
-      return recall(saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell(reforge({ ...base, story: 1, cleared: 0, rides: 0, parts: 0, plans: null, cycle: null, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }))), { put, slotCount, points }))))))));
+      return settleIn(recall(saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell(reforge({ ...base, estate: undefined, story: 1, cleared: 0, rides: 0, parts: 0, plans: null, cycle: null, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }))), { put, slotCount, points })))))))));
     }
   } catch { /* A damaged save starts a new game. */ }
   try {
     const old = JSON.parse(oldRaw);
-    if (old?.inv) return migrate(old);
+    if (old?.inv) return settleIn({ ...migrate(old), estate: undefined });
   } catch { /* Same here. */ }
   return fresh();
 }

@@ -2,7 +2,7 @@
 import * as T from "three";
 import { lockOf } from "./roads.js";
 import { ITEMS, LOOT, NODES, REGROW, FORT, BUILDS, SPOT, isTree } from "./data.js";
-import { put } from "./inventory.js";
+import { fortHp, put } from "./inventory.js";
 import { fillOf, isShelf } from "./stock.js";
 import { calling, guest, nameOf, open, shutIn, there, waits } from "./people.js";
 import { WRECK, lair, waiting } from "./cycle.js";
@@ -20,15 +20,16 @@ import { mist } from "./mist.js";
 import { things, tumble } from "./shelves.js";
 import { AT, onTrack } from "./adit.js";
 import { villager } from "./homes.js";
-import { covers, deskOf, park, partsOf, berthOf } from "./bay.js";
+import { deskOf, park, partsOf, berthOf } from "./bay.js";
 import * as hall from "./carbay.js";
-import { PLAN as BIG, covers as within2, deskOf as deskIn, isBig, partsOf as wallsOf } from "./halls.js";
-import { edgeOf } from "./works.js";
-import { house as bighouse } from "./hallview.js";
-import { palisade } from "./fence.js";
+import { PLAN as BIG, deskOf as deskIn, isBig, partsOf as wallsOf } from "./halls.js";
+import { machine } from "./fittings.js";
+import { pumped } from "./manor.js";
+import { leaves, wane } from "./grounds.js";
+import { chestAt, fence as palings, homeOf, stoveAt } from "./estate.js";
 import { MEASURES, chassis } from "./chassis.js";
 import { seen } from "./field.js";
-import { ARRIVE, AT as PLACED, CLEAR, FIRE, PINES, STONES, TRAIL, WAKE, WELL, WRECK as CRASH, inside as within3 } from "./plot.js";
+import { ARRIVE, AT as PLACED, CLEAR, FIRE, LINE, PINES, STONES, TRAIL, WAKE, WELL, WRECK as CRASH, inside as within3 } from "./plot.js";
 import { M, soil, crackTex, tileTex, tree, scenery, houseWall, floorPiece, rand, reseed, leafFade, broadFade, barkFade, metalFade } from "./models.js";
 
 export const SETTLE = 240;
@@ -81,7 +82,7 @@ const leans = ({ x, z, turned: q }, X, Z, r) => { const dx = X - x, dz = Z - z; 
 // The collision box turns with the thing. Boxes are axis aligned: what stands askew keeps its circle, and without one
 // it gets its bounding box.
 function sized(o) {
-  const b = BOXES[o.t], c = Math.abs(Math.cos(o.rot)), n = Math.abs(Math.sin(o.rot));
+  const own = o.built?.mod === "fence" && LINE[o.built.i], b = own ? [own.half, 0.18] : BOXES[o.t], c = Math.abs(Math.cos(o.rot)), n = Math.abs(Math.sin(o.rot));
   if (b && !(o.r && c > 0.01 && n > 0.01)) Object.assign(o, { hw: b[0] * c + b[1] * n, hd: b[1] * c + b[0] * n });
   else delete o.hw, delete o.hd;
   // A car stands as it was pushed: what stops somebody is turned with it, for everything else its bounding box will do.
@@ -95,6 +96,8 @@ function sized(o) {
   if (isBig(o.t) && o.x !== undefined) Object.assign(o, { parts: wallsOf(o), desk: deskIn(o), high: 4.2 });
   return o;
 }
+// These are part of the picture of the house.
+const DRAWN = ["bench", "gunbench", "saw", "furnace", "garage", "carbay", "siren", "radio"];
 // The room something takes: a box, or a circle when it has only a radius.
 export function footprint(t, rot = 0) {
   const { r, hw, hd } = sized({ t, rot, r: RADIUS[t] || 0 }), f = FLAT[t], side = Math.abs(Math.sin(rot)) > 0.5;
@@ -218,7 +221,7 @@ export function createWorld(scene, s, arrive) {
   function add(t, x, z, rot = 0, extra = {}) {
     // No two shelves carry the same things: which ones depends on the place.
     if (extra.store === "chest") extra.seed = 1 + Math.round(x * 2 + 60) * 211 + Math.round(z * 2 + 60);
-    const g = extra.rig ? extra.rig.g : extra.body || place?.model(t, extra.empty) || (isTree(t) ? tree(Math.floor(rand() * 4), t) : isBig(t) ? bighouse(t, extra.built?.grade, extra.fill) : scenery(t, extra.who ? +!!(extra.empty || extra.open) : extra.ruin || extra.fill || extra.built?.grade, extra.seed)), size = isTree(t) ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal", "lead", "sulfur"].includes(t) ? 0.9 + rand() * 0.3 : 1;
+    const g = extra.rig ? extra.rig.g : extra.body || place?.model(t, extra.empty) || (isTree(t) ? tree(Math.floor(rand() * 4), t) : scenery(t, extra.who ? +!!(extra.empty || extra.open) : extra.ruin || extra.fill || extra.built?.grade, extra.seed)), size = isTree(t) ? 0.86 + rand() * 0.3 : ["rock", "ore", "copper", "coal", "lead", "sulfur"].includes(t) ? 0.9 + rand() * 0.3 : 1;
     g.scale.setScalar(size);
     g.rotation.y = rot;
     g.position.set(x, extra.lift || 0, z);
@@ -229,6 +232,9 @@ export function createWorld(scene, s, arrive) {
   }
   // Whether it stands in the garage: then it goes wherever that goes, and on the lift it stands higher.
   const lodge = (t) => { const q = berthOf(s, t); return q ? { housed: true, lift: q.y } : {}; };
+  // What of the estate has a look of its own: the gates, the big machines, the shelves, the beds and the hens. All the rest is
+  // drawn with the house, and here is only where it can be used.
+  const looks = (b) => (b.mod === "fence" ? { r: 0, body: b.t === "gate" ? leaves(LINE[b.i], b.grade + 1) : new T.Group() } : isBig(b.t) ? { fill: fillOf(s, b), body: machine(b.t, b.grade, fillOf(s, b)) } : DRAWN.includes(b.t) ? { body: Object.assign(new T.Group(), { userData: { lights() {} } }) } : {});
   // The same thing in another place or turned, with its collision box.
   function set(o, x, z, rot) {
     sized(Object.assign(o, { x, z, rot }));
@@ -249,12 +255,9 @@ export function createWorld(scene, s, arrive) {
     const bare = at !== undefined && t === "fruit";
     if (at !== undefined && !bare && (zone || s.time - at < REGROW)) return;
     if (bare) { reseed(1000 + i * 77); return void add(t, x, z, rot, { id, node: NODES[t], seed: 1000 + i * 77, empty: true }); }
-    if (place) { reseed(1000 + i * 77); return void add(t, x, z, rot, { id, node: NODES[t], seed: 1000 + i * 77 }); }
-    if (!zone && [...s.built, ...s.ruins, ...objects.filter((o) => s.spots[o.spot])].some((b) => Math.hypot(b.x - x, b.z - z) < 1.5)) return;
-    // Nothing grows into a car.
+    // Nothing grows into the car.
     if (!zone && objects.some((o) => o.turned && leans(o, x, z, 0.6))) return;
-    if (!zone && Object.values(s.folk).some((h) => Math.hypot(h.x - x, h.z - z) < 2.8)) return;
-    if (!zone && s.built.some((b) => (b.t === "mine" || b.t === "coop" ? Math.hypot(b.x - x, b.z - z) < 2.6 : b.t === "field" ? Math.hypot(b.x - x, b.z - z) < (["tree", "rock"].includes(t) ? 2.1 : 1.7) : b.t === "garage" ? covers(b, { x, z }, 0.5) : b.t === "carbay" ? hall.covers(b, { x, z }, 0.5) : isBig(b.t) && within2(b, { x, z }, 0.5)))) return;
+    if (place) { reseed(1000 + i * 77); return void add(t, x, z, rot, { id, node: NODES[t], seed: 1000 + i * 77 }); }
     if (t === "rock" && zone === 2) t = [t, "lead", "sulfur", t][i % 4];
     reseed(1000 + i * 77);
     add(t, x, z, rot, { id, node: NODES[t], loot: s.rests[id] ? s.rests[id] : t === "crate" ? lootFor(zone > 2 ? LOOT.depot : zone > 1 ? LOOT.army : lockOf(s, 2) ? LOOT.field : LOOT.crate) : t === "cache" ? lootFor({ chip: [1, 1, 1], bolts: [1, 3, 0.8], tape: [1, 2, 0.6], bandage: [1, 2, 0.6] }) : null });
@@ -275,7 +278,7 @@ export function createWorld(scene, s, arrive) {
 
   const place = zone > 3 || !zone ? places.createPlace(zone, { root, walls, openings, mood, state: s, arrive }) : null;
   // The yard of a settlement is wider. It may grow while he looks at it.
-  let edge = place?.edge ?? (zone ? EDGE : edgeOf(s, EDGE));
+  const edge = place?.edge ?? EDGE;
   // Whoever has not been found yet, with those who have smelled him. The empty place stays.
   for (const [p, w] of Object.entries(WAITS)) if (SPOT[p].zone === zone) {
     const k = s.cast[p];
@@ -294,12 +297,13 @@ export function createWorld(scene, s, arrive) {
     spots.push([...ARRIVE]);
     // What he can use at home. Where it stands is told by the plan of the house, see plot.js; all the rest is drawn with it.
     add("cabinet", ...PLACED.closet, { store: "closet", name: "Шкаф для одежды", fill: s.closet.filter(Boolean).map((o) => o.k) });
-    add("stove", ...PLACED.stove[s.estate?.kitchen || 0]);
-    add("chest", ...PLACED.chest, { store: "chest", fill: fillOf(s) });
+    add("stove", ...stoveAt(s.estate));
+    add("chest", ...chestAt(s.estate), { store: "chest", fill: fillOf(s) });
     add("sofa", ...PLACED.sofa);
     add("board", ...PLACED.board);
     add("truck", ...CRASH, { store: "truck", name: "«Гром»", wide: 2.84826, body: car(shape(s)) });
-    add("well", ...WELL, 0);
+    // With a strong house he has a pump of his own.
+    add("well", ...WELL, 0, s.home?.grade ? { fresh: true, body: pumped() } : {});
     add("fire", ...FIRE, 0);
     // A trail of supplies from the wreck to the door, and what grows around the yard.
     for (const [t, x, z] of TRAIL) node(t, x, z);
@@ -380,11 +384,12 @@ export function createWorld(scene, s, arrive) {
   const yard = zone ? [] : [...plan];
   // Bicycle and motorcycle stand in the garage, wherever that is now.
   if (!zone) park(s);
-  if (!zone) for (const b of s.built) if (BUILDS[b.t]) add(b.t, b.x, b.z, b.rot, { built: b, ...lodge(b.t), ...(b.t === "field" ? { fill: seen(b) } : {}), ...(isShelf(b) ? { store: "chest", fill: fillOf(s, b) } : { store: b.store ? b : null, name: b.store ? BUILDS[b.t].name : undefined }) });
-  if (!zone) for (const [k, h] of Object.entries(s.folk)) {
-    // First a tent and a heap of boards, later a house of their own.
-    add(s.time - h.t > SETTLE && !h.raw ? "hut" : "camp", h.x, h.z, h.rot, { folk: k, fill: k, guest: guest(s, k) });
-    add("friend", ...doorstep(h), h.rot, { folk: k, rig: villager(k), name: nameOf(s, k) });
+  if (!zone) for (const b of s.built) if (BUILDS[b.t]) add(b.t, b.x, b.z, b.rot, { built: b, ...looks(b), ...lodge(b.t), ...(b.t === "field" ? { fill: seen(b) } : {}), ...(isShelf(b) ? { store: "chest", fill: fillOf(s, b) } : { store: b.store ? b : null, name: b.store ? BUILDS[b.t].name : undefined }) });
+  if (!zone) for (const k of Object.keys(s.folk)) {
+    // Everybody has a chamber in his own wing, or a sleeping bag by the fire. It is drawn with the house: here is only its place.
+    const home = homeOf(s, k), [x, z, rot] = home.spot;
+    add("room", x, z, rot, { folk: k, fill: k, guest: guest(s, k), home, body: new T.Group() });
+    add("friend", x, z, rot, { folk: k, rig: villager(k), name: nameOf(s, k) });
   }
   // Now and then something with a part for a bicycle rusts away in the grass. It keeps clear of everything, harvested or not.
   const w = zone && s.cycle?.wreck?.zone === zone && s.cycle.wreck, at = w && lair(w, spots[0], free);
@@ -400,8 +405,11 @@ export function createWorld(scene, s, arrive) {
   // To the wood and the quarry he walks: what he rides comes along only when he has been further out on the same outing.
   if (zone && !place) { const ride = s.cycle?.out && waiting(s); if (ride && ride.t !== "truck") add(ride.t, spots[0][0] + 1.6, spots[0][1] + 0.4, 0.6, { built: ride, store: ride, name: BUILDS[ride.t].name }); }
   const wind = { value: 0 }, land = place ? null : ground(root, zone, mood, patches, wind, edge), thin = mist(place?.root || root, edge, scene.fog?.color || new T.Color(mood.fog), wind);
-  // Around a settlement stands a fence. Nobody ever touches it: it stands beyond the line where the map begins.
-  let fence = !zone && s.town ? palisade(root, edge) : null;
+  // The flags of a settlement wait until it is one.
+  if (!zone) for (const m of place.W.groups.get("town") || []) m.visible = !!s.town;
+  // How whole the fence is one sees by its height.
+  const wear = (now) => { if (!zone) for (const b of palings(s)) wane(place.W, b.i, b.hp / fortHp(b, s), now); };
+  if (!zone) { for (const q of s.ruins) wane(place.W, q.i, 0, true); wear(true); }
   const blocked = (x, z, r, skip, l = 0) => objects.some((o) => o.l === l && o !== skip && !(skip === "hero" && o.t === "gate") && !(skip === "any" && FORT.includes(o.t)) && (o.parts ? o.parts.some((p) => Math.abs(p.x - x) < p.hw + r && Math.abs(p.z - z) < p.hd + r) : o.turned ? leans(o, x, z, r) : o.hw ? Math.abs(o.x - x) < o.hw + r && Math.abs(o.z - z) < o.hd + r : o.r && Math.hypot(o.x - x, o.z - z) < o.r * o.size + r)) || (place ? !!place.hits(x, z, r, skip, l) : walls.some((w) => Math.abs(w.x - x) < w.hw + r && Math.abs(w.z - z) < w.hd + r));
 
   // What it is that stands there, or nothing: the same question, but he wants to know its name.
@@ -413,8 +421,8 @@ export function createWorld(scene, s, arrive) {
   }
 
   // Path grid with half-unit cells.
-  const wide = () => (place || edge > EDGE ? Math.ceil(edge + 2) : SIZE);
-  let half = wide(), N = half * 4;
+  const wide = () => (place ? Math.ceil(edge + 2) : SIZE);
+  const half = wide(), N = half * 4;
   const cell = (v) => Math.max(0, Math.min(N - 1, Math.floor((v + half) * 2))), pos = (i) => i / 2 - half + 0.25;
   // Gates are open for the hero only, so there are two grids. A third one, "any", knows none of the walls he put up.
   const bake = (who) => {
@@ -543,8 +551,6 @@ export function createWorld(scene, s, arrive) {
     const job = work();
     return { maps, work(ms) { for (const end = performance.now() + ms; ;) { if (job.next().done) return true; if (performance.now() > end) return false; } } };
   }
-  // The concrete of the garage.
-  const slab = (x, z) => { const o = !zone && s.built.length && objects.find((v) => (v.t === "garage" || v.t === "carbay" || isBig(v.t)) && Math.abs(v.x - x) < v.hw && Math.abs(v.z - z) < v.hd); return !!o; };
   // Everything that has wheels, see cars.js: where it stands, what stops others at it, and what lies in its boot.
   const cars = [...(place ? place.cars : []), ...objects.filter((o) => CARS[o.t]).map((o) => ({ name: CARS[o.t], o: {}, x: o.x, z: o.z, rot: o.rot, l: 0, y: 0, thing: o, find: null }))];
   function roll(c, x, z, rot) {
@@ -556,18 +562,7 @@ export function createWorld(scene, s, arrive) {
     cars, roll,
     // The ways around a car are looked at again, where it was and where it is.
     parked(...at) { grids = {}; for (const p of at) routes[p.l || 0]?.forget(p, 3.4); },
-    root, objects, walls, spawns, mood, wind, lodge, blocked, meets, between, joined, openings, outside: () => Math.max(...areas().sizes), set, path: place ? (from, to, limit, who = "hero") => wayIn(from, to, who) : path, chase, ends, centre, add, free, start: spots[0], get edge() { return edge; }, place, get fence() { return fence; },
-    // The yard gets a third more room: from now on for everybody, and to be seen as far as step() says. See founding.js.
-    widen() {
-      const from = edge;
-      edge = edgeOf(s, EDGE);
-      half = wide();
-      N = half * 4;
-      grids = {};
-      fence ||= palisade(root, edge, 0);
-      // u from 0 to 1: the green line and the fog go outwards.
-      return (u) => { const e = from + (edge - from) * u; land.rimAt(e); thin.move(e); };
-    },
+    root, objects, walls, spawns, mood, wind, lodge, blocked, meets, between, joined, openings, outside: () => Math.max(...areas().sizes), set, path: place ? (from, to, limit, who = "hero") => wayIn(from, to, who) : path, chase, ends, centre, add, free, start: spots[0], edge, place, wear,
     // At home things come up again while he is there, but not before his eyes.
     sprout() {
       yard.forEach((q, i) => {
@@ -583,6 +578,8 @@ export function createWorld(scene, s, arrive) {
       for (const p of spot.parts || [spot]) stamp(g, p);
       return Math.max(...sizes) - Math.max(...number(g).sizes);
     },
+    // A piece of the fence stands again.
+    post(b) { const o = add(b.t, b.x, b.z, b.rot, { built: b, ...looks(b) }); grids = {}; return o; },
     changed() { grids = {}; for (const r of Object.values(routes)) r.forget(); },
     // A new grade swaps the model, everything else stays. was: how full a shelf was before, what is new falls onto it.
     restyle(o, was) {
@@ -590,7 +587,7 @@ export function createWorld(scene, s, arrive) {
       if (was !== undefined && o.g.userData.stock) return o.g.userData.stock(o.fill);
       // The same seed grows the same tree.
       if (o.seed) reseed(o.seed);
-      const g = place?.model(o.t, o.empty) || (isBig(o.t) && bighouse(o.t, o.built?.grade, o.fill)) || scenery(o.t, o.who ? +!!(o.empty || o.open) : o.fill || o.built?.grade, o.seed);
+      const g = place?.model(o.t, o.empty) || (DRAWN.includes(o.t) && new T.Group()) || scenery(o.t, o.who ? +!!(o.empty || o.open) : o.fill || o.built?.grade, o.seed);
       g.position.copy(o.g.position);
       g.rotation.copy(o.g.rotation);
       g.scale.copy(o.g.scale);
@@ -623,15 +620,14 @@ export function createWorld(scene, s, arrive) {
       scene.remove(root);
       root.traverse((m) => { if (m.isMesh && !m.userData.shared) m.geometry.dispose(); });
       land?.dispose();
-      fence?.dispose();
       thin();
       place?.clear();
     },
     // How high somebody stands.
-    floor(x, z, l = 0) { return place ? place.floor(x, z, l) : this.inHouse(x, z) ? 0.07 : slab(x, z) ? 0.05 : 0; },
+    floor(x, z, l = 0) { return place ? place.floor(x, z, l) : 0; },
     // What the feet hear: 0 soil, 1 a floor, 2 stone or asphalt.
     // How a step sounds: 0 soft, 1 wood, 2 stone.
-    hard(x, z, l = 0) { return place ? place.hard(x, z, l) : this.inHouse(x, z, l) ? 1 : slab(x, z) ? 2 : 0; },
-    inHouse: (x, z, l = 0) => place ? place.inHouse(x, z, l) : !zone && ((x > 3 && x < 11 && z > -12 && z < -4) || (x > 11 && x < 17 && z > -8 && z < -2)),
+    hard(x, z, l = 0) { return place ? place.hard(x, z, l) : 0; },
+    inHouse: (x, z, l = 0) => place ? place.inHouse(x, z, l) : false,
   };
 }

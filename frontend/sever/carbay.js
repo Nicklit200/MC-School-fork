@@ -1,25 +1,17 @@
-// The room of the car: «Автобокс», beside the garage. A floor with a pit, a high wall behind and one to the left, a low one
-// to the right, so that from above one sees who stands in it, and a wide gate. The car is pushed before the gate, the last
-// metres it rolls in by itself, and there it stands from then on. Measures and rules, no picture: that is in carhall.js.
+// The place of the car in the garage: the pit in its middle. The car is pushed before the gate, the last metres it rolls in by
+// itself, and there it stands from then on. Measures and rules, no picture: that is in wings.js.
 import { inYard, inside } from "./bay.js";
 import { built } from "./inventory.js";
+import { WINGS } from "./plot.js";
 
-// Half as wide and half as deep as the ground it takes, and so much before the gate has to stay free.
-export const HALF = [2.7, 3.2], DRIVE = 2.4;
-// Where the car stands in it, and the pit under it.
-export const BERTH = { x: 0.12, z: 0.36 }, HOLE = [0.12, 0.2, 0.5, 1.75];
-// The bench at the back wall: what the hand button means in here.
-export const DESK = { x: -1.55, z: -HALF[1] + 0.5, hw: 0.9, hd: 0.34 };
-const [W, D] = HALF;
-export const SOLID = [
-  { x: 0, z: -D + 0.07, hw: W, hd: 0.07, tall: true }, { x: -W + 0.07, z: 0, hw: 0.07, hd: D, tall: true }, { x: W - 0.07, z: 0, hw: 0.07, hd: D },
-  DESK, { x: 1.2, z: -D + 0.42, hw: 0.95, hd: 0.28 }, { x: -W + 0.42, z: -0.35, hw: 0.28, hd: 1.35 }, { x: -W + 0.42, z: 1.7, hw: 0.3, hd: 0.34 },
-];
-export const partsOf = (at) => SOLID.map((q) => inYard(at, q));
+// From its middle to the gate, and where the car stands.
+export const D = 3.6, BERTH = { x: 0, z: 0 };
+// The chest with the tools at the right wall: what the hand button means in here.
+export const DESK = { x: 2.75, z: -2.85, hw: 0.28, hd: 0.48 };
+export const partsOf = (at) => [inYard(at, DESK)];
 export const deskOf = (at) => inYard(at, DESK);
-export const driveOf = (at) => inYard(at, { x: 0, z: D + DRIVE / 2, hw: 1.35, hd: DRIVE / 2 });
-// Is this point on its ground, or on the way in?
-export const covers = (at, p, more = 0) => { const q = inside(at, p); return Math.abs(q.x) < W + more && q.z > -D - more && q.z < D + DRIVE + more; };
+// Is this point in the hall, or before its gate?
+export const covers = (at, p, more = 0) => { const [x0, z0, x1, z1] = WINGS.garage; return p.x > x0 - more && p.x < x1 + more && p.z > z0 - more && p.z < z1 + 2.4 + more; };
 
 export const hallOf = (s) => built(s, "carbay") || null;
 // The car stands in it: 1 with its nose to the gate, -1 the other way round.

@@ -40,11 +40,13 @@ waterMat.onBeforeCompile = (sh) => {
 const LIGHTS = 6, TIER = { bar: 1, saw: 2, yard: 1, held: 2, blue: 1, red: 2, vault: 2, shutter: 1 };
 // Everything pushed into such a list remembers the storey it was built in.
 const storeyed = (W) => { const list = []; list.push = (...more) => Array.prototype.push.apply(list, more.map((o) => ({ l: W.l, ...o }))); return list; };
-export function createPlace(zone, { root: scene, walls, openings, mood, state, arrive }) {
+// draw: only this is drawn, without ground and light: a picture of one part of the house, or the pale shape of what will stand
+// there. Nothing of it sinks or fades.
+export const sketch = (zone, state, draw) => createPlace(zone, { root: new T.Group(), walls: [], openings: [], mood: {}, state, draw });
+export function createPlace(zone, { root: scene, walls, openings, mood, state, arrive, draw }) {
   const plan = PLACES[zone], ALL = { ...PROPS, ...YARD, ...plan.things }, E = plan.edge, half = E + 16, batch = new Batch(), movers = [], junk = [];
   reseed(4000 + zone * 77);
-  U.cuts.value.forEach((v) => v.set(99, 99, 99, 99));
-  U.air.value.setHex(mood.sky).multiplyScalar(mood.air ?? 0.8);
+  if (!draw) { U.cuts.value.forEach((v) => v.set(99, 99, 99, 99)); U.air.value.setHex(mood.sky).multiplyScalar(mood.air ?? 0.8); }
   // Cellars hang under a node of their own: down there the yard is out of sight.
   // What moves down there is kept apart as well.
   const root = new T.Group(), deep = new T.Group(), lamps = [], grid2 = createGrid(), stirs = [];
@@ -58,7 +60,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
   };
   const W = {
     zone, edge: E, half, batch, root, deep, walls, openings, movers, stirs, junk, grid: grid2, state, cars: [], houses: [], rooms: [], doors: [], stairs: [], pits: [], chart: [], finds: [], spawns: [], nodes: [], parts: 1, l: 0, level: null, inside: null, floorAt,
-    part() { if (W.parts > PARTS) throw new Error("Too many walls and rooms"); return W.parts++; },
+    part() { if (draw) return 0; if (W.parts > PARTS) throw new Error("Too many walls and rooms"); return W.parts++; },
     roomAt: (x, z, l = W.l) => W.rooms.find((R) => R.l === l && x > R.r[0] && x < R.r[2] && z > R.r[1] && z < R.r[3]) || null,
     // Places a thing: turn 0 looks south, a quarter turn looks east.
     put(name, x, z, turn = 0, o = {}) {
@@ -164,6 +166,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
 
   W.solids = storeyed(W);
   W.floors = storeyed(W);
+  if (draw) { draw(W); batch.build(root, deep); return { root, W }; }
   const paint = brush(half);
   plan.build(W, paint);
   grade(W, "tier");
@@ -183,7 +186,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
   function shine(t, dt, hero) {
     if ((look -= dt) < 0) {
       look = 0.25;
-      const L = hero.l || 0, near = lamps.filter((q) => (!q.live || q.R?.lit) && (plan.single ? q.l === L : L < 0 ? q.l === L : q.l === 0 || (q.l > 0 && q.l <= L && q.tower === W.inside?.tower)) && (!q.R || q.R.open)).map((q) => [Math.hypot(q.x - hero.x, q.z - hero.z), q]).filter(([d]) => d < 30).sort((a, b) => a[0] - b[0]).slice(0, LIGHTS).map((q) => q[1]);
+      const L = hero.l || 0, near = W.hush ? [] : lamps.filter((q) => (!q.live || q.R?.lit) && (plan.single ? q.l === L : L < 0 ? q.l === L : q.l === 0 || (q.l > 0 && q.l <= L && q.tower === W.inside?.tower)) && (!q.R || q.R.open)).map((q) => [Math.hypot(q.x - hero.x, q.z - hero.z), q]).filter(([d]) => d < 30).sort((a, b) => a[0] - b[0]).slice(0, LIGHTS).map((q) => q[1]);
       for (const p of pool) p.on = near.includes(p.lamp);
       for (const q of near) if (!pool.some((p) => p.lamp === q)) { const p = pool.find((v) => !v.on && v.k <= 0.02); if (p) { Object.assign(p, { lamp: q, on: true }); p.l.color.copy(q.hex); p.l.distance = q.far; p.l.position.set(q.x, q.y, q.z); } }
     }
@@ -280,19 +283,20 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
     cars: W.cars, take(c) { for (const [k, a, b] of c.trace) { const i = sheets.get(k)?.geometry.index; if (!i) continue; i.array.fill(0, a, b); i.addUpdateRange?.(a, b - a); i.needsUpdate = true; } c.trace = []; }, shift: free.shift,
     onchange(fn) { W.changed = fn; },
     // Returns the doors that start to open.
-    update(t, dt, who) {
+    // by: everybody for whom a door opens by itself, at home.
+    update(t, dt, who, by) {
       U.wind.value = t;
       U.focus.value.forEach((v, i) => { const p = who[i]; if (p) v.set(p.x, 0.95 + (p.y || 0), p.z, i ? 1.2 : 1.75); else v.w = 0; });
       // Stairs have no door: the storey he comes to opens around him.
       const here = W.roomAt(who[0].x, who[0].z, who[0].l || 0);
       if (here && !here.open) W.openRoom(here);
       reveal(W, who, dt);
-      shine(t, dt, who[0]);
+      shine(t, dt, W.heart || who[0]);
       grid2.step(t);
       if (plan.gloom) grid2.feel(here, dt);
       if (plan.dusk) { dusk += (plan.dusk(here, W) - dusk) * Math.min(1, dt * 4); goods(who[0]); }
       for (const m of (who[0].l || 0) >= 0 ? movers : stirs) m(t, dt, who[0]);
-      return swing(W, who, dt);
+      return swing(W, who, dt, by);
     },
     clear() { junk.forEach((m) => { m.material.dispose(); m.dispose?.(); }); W.houses.forEach((h) => h.tops.forEach((q) => q.mat?.dispose())); paint.tex?.dispose(); },
   };

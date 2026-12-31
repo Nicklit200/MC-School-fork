@@ -42,20 +42,26 @@ export const AT = {
   furnace: [[-13.7, -2.7, E], [-15.55, -2.2, E]], saw: [[-12.8, 3.2, E], [-13.4, 4.7, E]],
   bikes: [[12, -1.4, 0], [11.8, 1.9, 0]], moto: [9.5, 3, 0], pot: [7.6, -1.9, 0], mine: [-15.4, 13.4, E],
   garage: [[13.6, -1.4, 0], [14.8, 0.4, 0]], carbay: [14.8, 0.4, 0],
-  barn: [0.5, -14.25, P], smeltery: [-13.25, -2.2, E], smithy: [-7, -6.4, 0], sawmill: [-13.25, 4.4, E],
+  barn: [0.5, -14.25, 0], smeltery: [-13.25, -2.2, E], smithy: [-7, -6.4, 0], sawmill: [-13.1, 5.05, E],
   fields: [[8.2, -13.9, 0], [8.2, -16.9, 0], [11.5, -13.9, 0], [11.5, -16.9, 0]], coop: [16.4, -9.2, 0],
 };
 // Who sleeps in which wing, and his chamber there. bed: where the bed stands and which way it lies, spot: where he stands in it,
 // door: where he goes in. shed: his corner as long as the wing is only a roof.
 export const CHAMBERS = {
-  gunsmith: { part: "workshop", r: [-10, -11, -7, -8.4], bed: [-9.2, -9.85, 0], spot: [-7.9, -9.1, 0], shed: [-8.7, -6.4, 0] },
+  gunsmith: { part: "workshop", r: [-10, -11, -7, -8.4], bed: [-9.2, -9.85, 0], spot: [-7.9, -9.1, 0], shed: [-8.95, -6.1, 0] },
   smelter: { part: "smeltery", r: [-16.5, -7, -13.6, -4.4], bed: [-15.7, -5.85, 0], spot: [-14.5, -5.1, 0], shed: [-11.2, -4.2, E] },
   carpenter: { part: "carpentry", r: [-16.5, 0, -13.6, 2.6], bed: [-15.7, 1.15, 0], spot: [-14.5, 1.9, 0], shed: [-11.4, 1.35, E] },
-  mechanic: { part: "garage", r: [15.2, -6, 18, -3.4], bed: [16, -4.85, 0], spot: [17.2, -4.2, 0], shed: [15.6, -3.9, E] },
+  mechanic: { part: "garage", r: [15.2, -6, 18, -3.4], bed: [16, -4.85, 0], spot: [17.2, -4.2, 0], shed: [16.3, -1.5, 0] },
   farmer: { part: "kitchen", r: [8.1, -11, 11, -8.3], bed: [10.2, -9.85, 0], spot: [8.9, -9.1, 0], shed: [10.2, -9.85, 0] },
 };
 // By the fire, for whoever has no wing yet: a sleeping bag each.
 export const BAGS = Object.fromEntries(Object.keys(CHAMBERS).map((k, i) => { const a = 2.5 + i * 0.78; return [k, [FIRE[0] + Math.cos(a) * 3.1, FIRE[1] + Math.sin(a) * 2.9, Math.atan2(Math.cos(a), Math.sin(a))]]; }));
+
+// Into this corner of the hall whoever has no chamber yet runs when the horde comes.
+export const SHELTER = [-2.6, -9.2];
+
+// What he brings home for the garden stands here, one after the other.
+export const GARDEN = [[-2.2, 11.6, 0.3], [3.1, 15.6, -0.4], [-2.1, 16.2, 0.4], [3.2, 9.4, -0.5], [6.4, 1.2, -0.3], [-5.4, -2.6, 0.3], [-9.2, 9.6, 0.6], [11.6, 6, -0.6]];
 
 // ---------- the fence ----------
 // Sections from corner to corner, with the two gates in the south: { x, z, along, half, gate }. All of them together close the yard.

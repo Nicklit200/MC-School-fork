@@ -662,7 +662,7 @@ export function reveal(W, who, dt) {
       if (l.now === goal) continue;
       l.now += (goal - l.now) * ease;
       if (Math.abs(l.now - goal) < 0.015) l.now = goal;
-      setCut(l.id, l.now === l.high ? 99 : l.now);
+      setCut(l.id, l.now === l.high && !l.hurt ? 99 : l.now);
     }
     // The dark over closed rooms lies on the lowest wall around and runs off when a door opens.
     for (const R of h.rooms) {
@@ -681,9 +681,15 @@ export function reveal(W, who, dt) {
   return (W.inside = at);
 }
 // A closed door opens when the hero walks into it, and stays open. Returns the ones that start to move.
-export function swing(W, who, dt) {
+// by: at home every door opens for whoever comes, and falls shut behind him. Nothing is ever locked there.
+export function swing(W, who, dt, by) {
   const moved = [], hero = who[0];
   for (const d of W.doors) {
+    if (by && !d.lock) {
+      const m = d.w / 2 + 0.7, p = by.find((q) => (q.l || 0) === d.l && Math.abs(q.x - d.x) < m && Math.abs(q.z - d.z) < m);
+      d.free = true;
+      if (!!p !== !!d.on) { if (p) { d.to = d.side ? -d.side : (p.x - d.x) * Math.sin(d.turn) + (p.z - d.z) * Math.cos(d.turn) > 0 ? 1 : -1; if (p === by[0]) moved.push(d); } d.on = !!p; d.still = false; }
+    }
     // Somebody bangs against it from inside.
     if (d.rattle > 0) { d.rattle -= dt; for (const l of d.leaves) if (!d.roll && !d.slide) l.g.rotation.y = l.home + (d.free ? 0 : Math.sin(d.rattle * 70) * Math.max(0, d.rattle) * 0.07); }
     if (!d.free && !d.lock && (hero.l || 0) === d.l) {
@@ -691,7 +697,7 @@ export function swing(W, who, dt) {
       if (u < d.w / 2 + 0.12 && (Math.abs(v) < 0.42 || (Math.abs(v) < 0.85 && push > 0.35))) { W.openDoor(d, v > 0 ? 1 : -1); moved.push(d); }
     }
     if (d.still) continue;
-    const goal = d.roll || d.slide ? 1 : d.to * (d.wide || 1.5);
+    const goal = by && !d.on ? 0 : d.roll || d.slide ? 1 : d.to * (d.wide || 1.5);
     d.now += (goal - d.now) * Math.min(1, dt * (d.slow || (d.roll ? 2.4 : d.slide ? 4.5 : 8)));
     if (Math.abs(d.now - goal) < 0.004) { d.now = goal; d.still = true; }
     for (const l of d.leaves) { if (d.slide) { l.g.position.x = l.way[2] + l.way[0] * d.now; l.g.position.z = l.way[3] + l.way[1] * d.now; } else if (d.roll) { l.g.position.y = d.y + d.now * 2.35; l.g.visible = d.now < 0.97; } else l.g.rotation.y = l.home + d.now * (l.side < 0 ? 1 : -1); }
