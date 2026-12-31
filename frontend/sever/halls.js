@@ -29,7 +29,7 @@ export const PLAN = {
   sawmill: {
     half: [2.65, 3.4], desk: { x: 0, z: 0, hw: 1.1, hd: 0.62 },
     solid: [{ x: 0, z: 0, hw: 2.4, hd: 0.42 }, { x: 0, z: 0, hw: 0.5, hd: 0.9, tall: true }],
-    work: [{ x: -1.25, z: 1, look: [-1.25, 0], hands: "saw" }, { x: 1.3, z: 1, look: [1.3, 0], hands: "nail" }, { x: 1.3, z: -1, look: [1.3, 0], hands: "nail" }],
+    work: [{ x: -1.25, z: 1, look: [-1.25, 0], hands: "saw" }, { x: 1.3, z: 1, look: [1.3, 0], hands: "nail" }],
   },
 };
 export const isBig = (t) => !!PLAN[t];

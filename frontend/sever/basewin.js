@@ -58,11 +58,13 @@ export function createBase(g) {
   const chips = (cost) => '<ul class="cost">' + Object.entries(cost).map(([q, n]) => { const have = count(s, q); return '<li class="' + (have < n ? "short" : "") + '" aria-label="' + ITEMS[q].name + ": " + have + " из " + n + '">' + art(q) + "<b>" + Math.min(have, 999) + "<small>/" + n + "</small></b></li>"; }).join("") + "</ul>";
   function text() {
     const p = PARTS[id], l = levelOf(s, id), n = next(s, id), top = topOf(id), stop = hindered(s), list = needs(s, id), hurt = id === "fence" ? damage(s) : null, cur = n || p.levels[l - 1];
-    const who = list.map((q) => '<p class="who' + (q.ok ? " ok" : "") + '">' + (q.folk ? '<i class="face" style="background-image:url(' + g.face(q.folk) + ')"></i>' : glyph(q.icon || "craft")) + "<span>" + q.text + "</span>" + (q.ok ? glyph("check") : "") + "</p>").join("");
+    const face = (q) => '<i class="face" style="background-image:url(' + g.face(q.folk) + ')"></i>';
+    // What is missing for it is said in words. Whoever is there already looks on from the row of the levels.
+    const who = list.filter((q) => !q.ok).map((q) => '<p class="who">' + (q.folk ? face(q) : glyph(q.icon || "craft")) + "<span>" + q.text + "</span></p>").join(""), crew = list.filter((q) => q.ok && q.folk).map((q) => '<i class="crew" aria-label="' + q.text + '">' + face(q) + glyph("check") + "</i>").join("");
     // The fence remembers what the horde has done to it.
     const mend = hurt?.n ? '<div class="hurt"><p>' + (hurt.fallen ? "Проломов: " + hurt.fallen + ", повреждено: " + (hurt.n - hurt.fallen) : "Повреждено секций: " + hurt.n) + "</p>" + chips(hurt.cost) + '<button data-op="fix" class="teal">Починить</button></div>' : "";
-    return "<header><small>" + p.name + (n ? l ? ", уровень " + (l + 1) : "" : "") + "</small><h2>" + cur.name + "</h2>" + pips(l, top) + "</header>" +
-      '<div class="body"><p class="say">' + cur.say + '</p><ul class="gives">' + cur.gives.map(([q, w]) => "<li>" + glyph(q) + "<span>" + w + "</span></li>").join("") + "</ul>" + mend + (n ? chips(n.cost) + who : "") + "</div>" +
+    return "<header><small>" + p.name + (n ? l ? ", уровень " + (l + 1) : "" : "") + "</small><h2>" + cur.name + '</h2><div class="rank">' + pips(l, top) + crew + "</div></header>" +
+      '<div class="body">' + (who || '<p class="say">' + cur.say + "</p>") + '<ul class="gives">' + cur.gives.map(([q, w]) => "<li>" + glyph(q) + "<span>" + w + "</span></li>").join("") + "</ul>" + mend + (n ? chips(n.cost) : "") + "</div>" +
       (n ? '<footer><button data-op="build" class="gold"' + (can(s, id) ? "" : " disabled") + ">" + (l ? "Улучшить" : "Построить") + "</button></footer>" : '<p class="done">' + glyph("check") + "Лучше уже не сделать</p>") + (stop ? '<p class="stop">' + stop + "</p>" : "");
   }
   function draw() {

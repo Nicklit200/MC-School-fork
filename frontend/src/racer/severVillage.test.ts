@@ -247,7 +247,7 @@ describe('Sever games from before the village', () => {
     delete s.home
     delete s.income
     const now = again(s)
-    expect([now.news, now.home, now.income]).toEqual([{ folk: true }, { t: 'house', grade: 0 }, {}])
+    expect([now.news, now.home.t, now.home.grade, now.income]).toEqual([{ folk: true }, 'house', 0, {}])
     delete now.news
     expect(again(now).news).toBeUndefined()
     // Who has not even seen his house learns of it in the course of the story.

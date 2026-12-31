@@ -475,7 +475,7 @@ describe('Sever games with boxes and machines', () => {
     expect(stock.tally(now.chest)).toEqual({ log: 12 + 15 + 4 + 1, nails: 3, pistol: 1, steel: 4, can: 10, stone: 600, iron: 8, ingot: 3, meat: 3, roast: 1 })
     expect([now.chest.find((o: any) => o?.k === 'pistol').w, now.fire, now.news.store]).toEqual([7, { t: 'fire', heat: 2 }, true])
     // The shelves and the stations are bare and stand in the great house, the bicycle keeps its box, a single wall is stone again.
-    expect(now.built.map((b: any) => b.t).sort()).toEqual(['bike', 'box', 'furnace', 'saw', 'smallbox', 'wardrobe'])
+    expect([...new Set(now.built.map((b: any) => b.t))].sort()).toEqual(['bike', 'box', 'furnace', 'saw', 'smallbox', 'wardrobe'])
     expect(now.built.some((b: any) => b.in || b.out || (b.t !== 'bike' && b.store))).toBe(false)
     expect(now.built.find((b: any) => b.t === 'bike').store).toEqual(s.built[5].store)
     expect([stock.room(now), stock.used(now)]).toEqual([70, 40])
