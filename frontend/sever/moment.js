@@ -58,14 +58,17 @@ export function lane(world, s, m, taken = [], aspect = innerWidth / innerHeight)
   }
   // In a house: up or down the stairs, or out of another room, around a corner.
   if (world.place && indoors && !list.some((v) => v.hid)) {
-    const near = world.place.stairs.filter((f) => f.a === l || f.b === l).map((f) => world.ends(f, l)).map(([top, low]) => [{ x: low.x + (top.x - low.x) * 0.25, z: low.z + (top.z - low.z) * 0.25 }, { ...top, l }]).concat(world.place.W.rooms.filter((R) => R.open && R.l === l).flatMap((R) => [0.2, 0.5, 0.8].flatMap((u) => [0.2, 0.5, 0.8].map((v) => [{ x: R.r[0] + (R.r[2] - R.r[0]) * u, z: R.r[1] + (R.r[3] - R.r[1]) * v, l }]))), l ? [] : lurk(world, s, 5, { taken, aspect }).map((p) => [{ ...p, l }]));
+    const near = world.place.stairs.filter((f) => f.a === l || f.b === l).map((f) => world.ends(f, l)).map(([top, low]) => [{ x: low.x + (top.x - low.x) * 0.25, z: low.z + (top.z - low.z) * 0.25 }, { ...top, l }]).concat(world.place.W.rooms.filter((R) => R.open && R.l === l).flatMap((R) => [0.2, 0.5, 0.8].flatMap((u) => [0.2, 0.5, 0.8].map((v) => [{ x: R.r[0] + (R.r[2] - R.r[0]) * u, z: R.r[1] + (R.r[3] - R.r[1]) * v, l, room: R }]))), l ? [] : lurk(world, s, 5, { taken, aspect }).map((p) => [{ ...p, l }]));
     // Only those he cannot see from here, the ones behind his back first. A way costs time, so only a few of them are tried.
     const hero = { x: s.x, z: s.z, l }, hid = near.map((from) => [from, from.at(-1)]).filter(([, p]) => gap(p, s) > 3 && gap(p, s) < 13 && !world.blocked(p.x, p.z, 0.3, null, l)).map(([from, p]) => [from, p, Math.abs(turned(Math.atan2(p.x - s.x, p.z - s.z) - man)) - gap(p, s) * 0.08 + (from.length > 1 ? 1 : 0)]).sort((v, w) => w[2] - v[2]);
+    const here = world.place.roomAt(s.x, s.z, l), shut = new Set();
     let tries = 0;
     for (const [from, p] of hid) {
       if (tries > 3 || list.filter((v) => v.hid).length > 1) break;
-      if (!world.between({ ...p, l }, hero)) continue;
+      if (shut.has(p.room) || !world.between({ ...p, l }, hero)) continue;
       tries++;
+      // Out of another room all of them come through the same door: if it does not do for one, it does for none of them.
+      if (p.room && p.room !== here) shut.add(p.room);
       const steps = world.path({ ...p, l }, hero, 5000, "foe"), end = steps.at(-1);
       if (!end || gap(end, s) > 2 || long(steps) > 17) continue;
       const way = [...from.slice(0, -1), ...taut(world, [p, ...steps, { x: s.x, z: s.z }], 0.28, l)], q = way.at(-2), a = Math.atan2(q.x - s.x, q.z - s.z);

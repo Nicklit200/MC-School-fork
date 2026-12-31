@@ -34,7 +34,7 @@ describe('Sever locked rooms', () => {
       if (q.room) expect([ROOMS[p].zone, ROOMS[p].lock === 'bar'], p + ': what opens it').toEqual([q.zone, q.tool.length > 0])
       const texts = [q.title, q.text, ...w.call, w.smell, w.afar, w.post, w.enter]
       for (const t of texts) { expect(typeof t, p).toBe('string'); expect(t, p).not.toMatch(/[—–]|undefined|сторожк|штольн/) }
-      expect(Math.max(...w.call.map((t: string) => t.length), w.smell.length), p + ' fits into a plate').toBeLessThanOrEqual(56)
+      expect(Math.max(...w.call.map((t: string) => t.length), w.smell.length), p + ' fits into a plate').toBeLessThanOrEqual(48)
     }
     // Everywhere in the district is somebody: the depot, the oak wood, the deep mine, the farm, the town, the hospital.
     expect([...new Set(PLACES.map(zone))].sort((a, b) => a - b)).toEqual([3, 4, 5, 6, 9, 10])

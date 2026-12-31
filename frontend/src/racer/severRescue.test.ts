@@ -150,6 +150,8 @@ describe('Sever rescue in the game', () => {
         // Nothing can be pressed as long as it lasts.
         if (g.moment.on) { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyI' })); expect(g.panel.mode).toBeFalsy() }
       }
+      // Between the shelves and the door of the store room nobody can leap at him. There they only talk.
+      if (p === 'store' && !seen) return void expect(run(8, true, () => g.bubble.seen), 'he asks').toBe(true)
       expect([seen > 20, slow < 0.4, least > 0.9]).toEqual([true, true, true])
       expect(t, 'about three seconds').toBeGreaterThan(2.4)
       expect(t).toBeLessThan(5.6)
