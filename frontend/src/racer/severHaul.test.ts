@@ -241,8 +241,8 @@ describe('Sever: the boxes in the big places', () => {
 
 describe('Sever: the big parts are luck now', () => {
   it('lie somewhere about once in fifteen outings, and no task asks for one', () => {
-    // What has a spot in which place, see layout.js, world.js and the plans of farm, town and hospital.
-    const spots: Record<number, string[]> = { 2: ['bigwheel'], 3: ['gastank', 'v8'], 4: ['frame', 'radiator'], 5: ['gearbox', 'block'], 6: ['pump', 'tyre'], 9: ['frame', 'tyre'], 10: ['block', 'bigwheel'], 11: ['pump'] }
+    // What has a spot in which place, see layout.js, world.js and the plans of farm, town and hospital: five places have none.
+    const spots: Record<number, string[]> = { 3: ['gastank', 'v8'], 4: ['frame', 'radiator'], 5: ['gearbox', 'block'], 6: ['pump', 'tyre'], 9: ['frame', 'tyre'], 10: ['block', 'bigwheel'], 11: ['pump'] }
     let n = 0
     for (const z of ALL) for (let i = 0; i < 400; i++) if ((spots[z] || []).some((k) => lies({ ...fresh(), zone: z, trips: i }, k))) n++
     expect(ALL.length * 400 / n).toBeGreaterThan(11); expect(ALL.length * 400 / n).toBeLessThan(21)
