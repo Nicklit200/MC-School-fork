@@ -87,8 +87,9 @@ const tint = new T.Color(), pale = new T.Color();
 function tools(k, own, top, bent) {
   // worn: how bright the edges are rubbed, fade: how much darker it is below than above. Both are painted on, so a part looks
   // like metal wherever it is seen, without a mirror around it. ink(colour, along, down, x, i): whatever else is painted on it.
-  // hue: how much brighter every corner is than that, three numbers for each: grain, dirt, a dull place.
-  const put = (kind, geo, hex, { worn = 0.6, fade = 0.3, hue, ink } = {}) => {
+  // hue: how much brighter every corner is than that, three numbers for each: grain, dirt, a dull place. fine: so many times finer than
+  // usual the threads of a cloth are.
+  const put = (kind, geo, hex, { worn = 0.6, fade = 0.3, hue, ink, fine = 1 } = {}) => {
     const wood = kind === "wood", drawn = wood || ["canvas", "bark", "rock"].includes(kind);
     if (top) geo.rotateY(-P / 2);
     if (bent) geo.translate(0, -bent.at[0], 0).rotateZ(bent.by).translate(0, bent.at[0], 0);
@@ -97,7 +98,7 @@ function tools(k, own, top, bent) {
     let lo = 1e9, hi = -1e9;
     for (let i = 0; i < p.count; i++) { lo = min(lo, p.getZ(i)); hi = max(hi, p.getZ(i)); }
     // Woven, knitted, tanned: the picture lies on the paper like the thing itself does.
-    if (FABRIC[kind]) { const m = FABRIC[kind], uv = g.attributes.uv; for (let i = 0; i < p.count; i++) { const up = abs(n.getX(i)) > 0.45; uv.setXY(i, p.getY(i) * m + (up ? 0 : p.getX(i) * m * (abs(n.getY(i)) > 0.7 ? 1 : 0)), p.getZ(i) * m + (up ? 0 : p.getX(i) * m * (abs(n.getY(i)) > 0.7 ? 0 : 1))); } }
+    if (FABRIC[kind]) { const m = FABRIC[kind] * fine, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) { const up = abs(n.getX(i)) > 0.45; uv.setXY(i, p.getY(i) * m + (up ? 0 : p.getX(i) * m * (abs(n.getY(i)) > 0.7 ? 1 : 0)), p.getZ(i) * m + (up ? 0 : p.getX(i) * m * (abs(n.getY(i)) > 0.7 ? 0 : 1))); } }
     pale.setHex(wood ? 0xffd2a0 : FABRIC[kind] ? 0xffffff : 0xdfe8ec);
     for (let i = 0; i < p.count; i++) {
       const x = abs(top ? n.getZ(i) : n.getX(i)), edge = worn * max(0, 1 - abs(x - 0.7) / 0.32), low = 1 + fade * (0.5 - (p.getZ(i) - lo) / (hi - lo || 1));
