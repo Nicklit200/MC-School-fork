@@ -153,7 +153,7 @@ describe('Sever rig, the rules', () => {
     for (const k of rig.KINDS) for (const p of rig.list(k)) { fits(rig.whence(k, p)); fits(rig.WORD[p]); fits(ITEMS[p].name); fits(rig.no(s, k, p)) }
     for (const k of ['bike', 'moto']) { fits(rig.label(s, k)); fits(rig.no({ ...s, zone: 1 }, k, rig.list(k)[0])); fits(rig.no({ ...s, wave: 1 }, k, rig.list(k)[0])) }
     for (const t of [rig.DONE, ...Object.values(cycle.SAYS).flat() as string[], cycle.WRECK]) fits(t)
-    for (const f of ['rigview.js', 'rig.js']) for (const [t] of readFileSync(resolve(process.cwd(), 'sever', f), 'utf8').matchAll(/"[А-ЯЁ][^"]*"/g)) if (t.slice(1, -1) !== rig.NEWS) fits(t.slice(1, -1)) // That one stands on a card with room for it.
+    for (const f of ['rigview.js', 'rig.js']) for (const [t] of readFileSync(resolve(process.cwd(), 'sever', f), 'utf8').matchAll(/"[А-ЯЁ][^"]*"/g)) if (![rig.NEWS, rig.LAID].includes(t.slice(1, -1))) fits(t.slice(1, -1)) // Those two stand on a card with room for them.
   })
 })
 
@@ -274,8 +274,10 @@ describe('Sever rig, older games', () => {
       const { rig: _r, ...old } = game({ step, built: [BENCH], chest: [{ k: 'wheel', n: 2 }, { k: 'chain', n: 1 }, { k: 'ingot', n: 6 }, ...Array(12).fill(null)] })
       Object.assign(old.cycle, { had: { wheel: 2, chain: 1, bike: false }, wreck: { zone: 1, seed: 5, cart: true, got: '' }, wrecks: undefined })
       const s = again(old)
-      expect([s.step, cycle.own(s, 'wheel'), cycle.own(s, 'chain'), cycle.lack(s)]).toEqual([step, 2, 1, ['bikeframe', 'bikebar', 'bikeseat']])
-      expect([s.rig, cycle.news(s), rig.missing(s, 'bike').length]).toEqual([{}, null, 7])
+      // That was all that was asked for before: the frame lies at home for him, and he is told so.
+      expect([s.step, cycle.own(s, 'wheel'), cycle.own(s, 'chain'), cycle.own(s, 'bikeframe'), cycle.lack(s)]).toEqual([step, 2, 1, 1, ['bikebar', 'bikeseat']])
+      expect([s.rig, cycle.news(s), rig.missing(s, 'bike').length, s.news]).toEqual([{}, null, 6, { rig: 'laid' }])
+      expect(rig.LAID).not.toMatch(/[\u2013\u2014!]/)
       // The one that lay there is one of the old bicycles now.
       expect(s.cycle.wrecks).toEqual([{ zone: 1, seed: 5, look: 0, got: '' }])
       expect(JSON.stringify(again(s))).toBe(JSON.stringify(s))
