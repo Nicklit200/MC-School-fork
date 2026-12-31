@@ -149,7 +149,7 @@ describe('Sever saw, the rules', () => {
     // The same gun again goes into the backpack, a jacket on his back, and a thing for no place at all as well.
     expect(rules.handOver(s, 'smg')).toBe('Автомат в рюкзаке')
     expect(rules.handOver(s, 'armor')).toBe('Тяжёлый бронежилет на вас. Куртка в рюкзаке')
-    expect(s.gear.body).toEqual({ k: 'armor', n: 1 })
+    expect(s.gear.body).toEqual({ k: 'armor', n: 1, w: Math.round(ITEMS.armor.wear * 0.6) })
     expect(rules.handOver(s, 'motor')).toBe(ITEMS.motor.name + ' в рюкзаке')
     expect(s.bag.filter(Boolean).map((o: any) => o.k)).toEqual(['pistol', 'machete', 'smg', 'jacket', 'motor'])
     // The saw takes the place of the blade and knows whom to give it back to.
