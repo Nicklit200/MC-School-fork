@@ -839,8 +839,8 @@ function settle() {
 const resident = (k) => life.list.find((v) => v.k === k)?.o || world.objects.find((v) => v.folk === k);
 // A guest stands in the yard. First he asks where he may sleep: in his own wing, or by the fire until it is built.
 function meet(k) {
-  const { bag, part } = homeOf(s, k);
-  bubble.ask(resident(k), TALK[k].tent, [bag ? "Пока у костра" : PARTS[part].name + ": там комната", () => housed(k)]);
+  const { bag, part, shed } = homeOf(s, k);
+  bubble.ask(resident(k), TALK[k].tent, [bag ? "Пока у костра" : PARTS[part].name + (shed ? ": койка под навесом" : ": там комната"), () => housed(k)]);
 }
 // He knows where he sleeps: he gives away what he has fought with, and tells what he needs. Who has not said yet who he is says it
 // first.
