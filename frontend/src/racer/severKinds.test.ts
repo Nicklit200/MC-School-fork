@@ -508,6 +508,15 @@ describe('Щитоносец', () => {
     expect(p.hp).toBe(130)
   })
 
+  it('is always hurt in whole points, whatever the special ones make of a blow', () => {
+    stage()
+    for (const kind of ['burner', 'tug', 'commandant']) {
+      const f = g.spawn(kind, s.x + 2.5, s.z, { alert: true })
+      for (const dir of [0, 1.6, 3.1, 4.7]) for (const n of [1, 13, 17, 34]) { f.dir = f.face = dir; const v = g.kinds.takes(f, n, 'axe', false, s); expect(Number.isInteger(v ?? 0) && (v ?? 1) !== 0, kind + ' ' + n + ' ' + v).toBe(true) }
+      empty()
+    }
+  })
+
   it('is covered against whoever strikes, not only against the hero', () => {
     const f = face(), mate = { x: f.x + 1.4, z: f.z, l: 0 }
     expect([g.kinds.takes(f, 20, 'axe', false, mate), g.kinds.takes(f, 20, 'axe', false, s), f.shield]).toEqual([40, undefined, 2])

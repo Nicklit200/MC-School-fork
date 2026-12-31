@@ -102,13 +102,16 @@ export function createField(g) {
     g.play("siren7", 0.6); g.play("engine12", 0.7);
     for (let i = -3; i < 4; i++) g.smoke(SPOTS12.den.x + i, 0.4, SPOTS12.den.z + 4.8, 0xc8c0b4, 2.4, 1.4, 1);
   }
+  // On one visit the tank gives so many cans: petrol stays something he has to think about. Kept with the number of the trip.
+  const TANK = 6, poured = () => (floor((s.count.pump12 || 0) / 100) === (s.trips || 0) ? s.count.pump12 % 100 : 0);
   // He goes on as long as he stands there and has room.
   function fill() {
     if (give(s, "fuel", 1)) return g.fail("Канистры больше некуда класть");
+    s.count.pump12 = (s.trips || 0) * 100 + poured() + 1;
     g.float("+1 " + ITEMS.fuel.name, "good"); g.play("pour12"); g.changed();
     says("store");
     const o = deeds.find((q) => q.k === "pump");
-    g.later(260, () => { if (here() && far(o) < 1.9 && !g.busyJob && g.pull() < 0.1 && !(g.combat > 0)) use(o); });
+    g.later(260, () => { if (here() && poured() < TANK && far(o) < 1.9 && !g.busyJob && g.pull() < 0.1 && !(g.combat > 0)) use(o); });
   }
   function fetch() {
     if (give(s, "plan3", 1)) return g.fail("Ваш рюкзак полон");
@@ -128,7 +131,7 @@ export function createField(g) {
   // key: what the hand button says, no: why it does not work now, busy: while he is at it.
   const DEED = {
     gen: () => ({ on: () => !lit(s), key: "Запустить генератор", no: () => (fuel() ? "" : "Генератор: нужна канистра бензина"), busy: "Завожу генератор", sound: "crank", loud: 6, done: start }),
-    pump: () => ({ on: () => true, key: "Налить канистру", busy: "Наливаю бензин", sound: "pump12", loud: 3, done: fill }),
+    pump: () => ({ on: () => true, key: "Налить канистру", no: () => (poured() < TANK ? "" : "Бак пуст, загляните в другой раз"), busy: "Наливаю бензин", sound: "pump12", loud: 3, done: fill }),
     lights: () => ({ on: () => !did(s, "lights"), key: "Включить огни полосы", no: () => dark(s), busy: "Перевожу рубильник", sound: "wheel7", done: lights }),
     radio: () => ({ on: () => !did(s, "radio"), key: "Забрать рацию", busy: "Отключаю рацию", sound: "rummage", done: set }),
     plan: () => ({ on: () => !did(s, "plan"), key: "Забрать чертёж", busy: "Сворачиваю чертёж", sound: "rummage", done: fetch }),

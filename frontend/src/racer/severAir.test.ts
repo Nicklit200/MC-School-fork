@@ -174,6 +174,23 @@ describe('Sever airfield: its rules', () => {
   })
 })
 
+describe('Sever airfield: beside the other far places', () => {
+  it('each of them is named first while he is there', () => {
+    // All three have called him, none of them is done.
+    const s = { ...(inv.fresh() as any), step: 99, count: { ...(inv.fresh() as any).count, 'call:air': 1, 'call:city': 1, call: 1, 'call:bunker': 1, 'zone:7': 1 } }
+    for (const [zone, first] of [[8, 'city:'], [12, 'air:']] as [number, string][]) expect((inv.errands({ ...s, zone }) as any[])[0].goal, String(zone)).toMatch(new RegExp('^' + first))
+    // At home the last one that has come is the last in the list.
+    expect((inv.errands({ ...s, zone: 0 }) as any[]).at(-1).goal).toMatch(/^air:/)
+  })
+  it('its lamps go on piece by piece from the west to the east, and nothing grows inside the airliner', () => {
+    const { world, P } = build(), lamps = P.W.lamps12 as [number, number, number][]
+    expect(lamps.length).toBe(36)
+    for (let n = 0; n < 6; n++) expect(lamps.filter((l) => l[2] === n).length).toBeGreaterThan(3)
+    for (const a of lamps) for (const b of lamps) if (a[2] < b[2]) expect(a[0]).toBeLessThan(b[0])
+    for (const o of world.objects.filter((o: any) => o.node)) expect(P.W.houses.some((h: any) => o.x > h.box[0] && o.x < h.box[2] && o.z > h.box[1] && o.z < h.box[3]), o.t + ' ' + [o.x, o.z]).toBe(false)
+  })
+})
+
 describe('Sever airfield: driving', () => {
   it('never carries the car out of the place or into a building, and never holds it for good', () => {
     const { world } = build(), { hw, hd } = MEASURES.grom, far = world.edge + 1.25, bad = chassis([hw, hd], (x: number, z: number, r: number) => world.blocked(x, z, r, null, 0) || Math.max(Math.abs(x), Math.abs(z)) > far - r || world.inHouse(x, z, 0))

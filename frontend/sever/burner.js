@@ -15,6 +15,8 @@ export const FLAME = 0xff5a1e;
 export const ARSON = { near: 1.4, far: 4.6, bend: 0.85, lock: 0.3, spray: 0.7, long: 4.4, wide: 0.72, hurt: 26, fires: 4, r: 0.72, burn: 9, beat: 0.6, lasts: 4.5, rest: [1.6, 2.6], turn: 3.2, front: 0.4, shy: 0.2, bottle: -0.25, fuse: 0.55, blast: 3, foes: 170, own: 42 };
 export const TOLD_BURNER = ["Поджигатель", "Баллон на спине: выстрел в него, и он взорвётся"];
 
+// So many tongues of flame stand on every burning patch of the ground.
+const TONGUES = 7;
 // g: what kinds.js lends: cry, reach, open, hurtAround and all that.
 export function createBurner(g) {
   const { s } = g, K = ARSON, fires = [];
@@ -93,7 +95,17 @@ export function createBurner(g) {
       else if (f.do === "fuse") omens.put(RING, 0xffb02e, f.x, y, f.z, K.blast, { fill: f.u, light: min(1, f.n / 0.08) });
       else if (f.do === "spray") for (let i = 0; i < 3; i++) { const q = 0.8 + ((f.n * 7 + i * 1.4) % max(1, f.long - 0.6)); omens.ball(i % 2 ? 0xffd060 : 0xff7a24, f.x + sin(f.dir) * q, y + 0.75 - q * 0.08, f.z + cos(f.dir) * q, 0.34 + q * 0.12); }
     },
-    show(omens) { for (const q of fires) if (q.t > 0) omens.put(PUDDLE, FLAME, q.x, q.y, q.z, K.r * 1.15, { light: min(1, q.t * 6, (K.lasts - q.t) * 2), own: q.n * 3.1 }); },
+    // The glow on the ground, and over it tongues of flame: without them it is only a red puddle.
+    show(omens) {
+      for (const q of fires) if (q.t > 0) {
+        const light = min(1, q.t * 6, (K.lasts - q.t) * 2);
+        omens.put(PUDDLE, FLAME, q.x, q.y, q.z, K.r * 1.15, { light: light * 0.75, own: q.n * 3.1 });
+        for (let j = 0; j < TONGUES; j++) {
+          const u = (q.t * (1.35 + (j % 3) * 0.22) + j * 0.37 + q.n * 0.19) % 1, w = j * 2.4 + q.n * 1.7, far2 = 0.42 * (1 - 0.55 * u) * (0.35 + 0.65 * ((j * 0.618) % 1));
+          omens.ball(u < 0.3 ? 0xffe27a : u < 0.64 ? 0xffa032 : 0xff5a1e, q.x + sin(w) * far2, q.y + 0.1 + u * 0.78, q.z + cos(w) * far2, 0.5 * light * (1 - u * 0.86) * min(1, u * 9));
+        }
+      }
+    },
     clear() { fires.length = 0; burnt = 0; },
     get fires() { return fires; },
   };

@@ -266,7 +266,7 @@ export const airfield = {
 
     // ---------- what grows here ----------
     for (const [x, z, k] of [[-32, 26.4, 0], [-26.6, 25.4, 1], [33, 12.4, 0], [-9.4, 21.4, 1], [16.4, 16, 0], [22, 32.4, 1], [2, 31.6, 0], [-32.6, 9.9, 1], [-33, -6.4, 0], [15.6, 31.4, 1], [-23, 28.2, 0]]) W.bush(x, z, { tone: k ? "gold" : "olive", k: 0.8 + rand() * 0.3 });
-    for (const [t, x, z] of [["birch", -30.6, 28.4], ["maple", -24.6, 25.6], ["maple", 24.4, 32], ["birch", 17.4, 32.2], ["stick", 8.6, 31], ["stick", -8.6, 17], ["pebble", 24.4, 26.4], ["pebble", -6, 32], ["rock", 31.8, 31.6], ["bush", 6.4, 31.8], ["bush", -30.4, 24.6]]) W.node(t, x, z);
+    for (const [t, x, z] of [["birch", -30.6, 28.4], ["maple", -24.6, 25.6], ["maple", 24.4, 32], ["birch", 17.4, 32.2], ["stick", 8.6, 31], ["stick", -8.6, 20.6], ["pebble", 24.4, 26.4], ["pebble", -6, 32], ["rock", 31.8, 31.6], ["bush", 6.4, 31.8], ["bush", -30.4, 24.6]]) W.node(t, x, z);
 
     // ---------- who is out here ----------
     // A queue that still waits to go on board, in front of the one that stands there. That is where the car may go to work.
