@@ -431,6 +431,11 @@ describe('«Гром» in the yard', () => {
     const left = c().z
     g.load(); empty(); run(0.3)
     expect([at.car, near(c().z, left)]).toEqual([0, true])
+    // Pushed in nose first it stands with its nose to the wall. When he comes home the next time it looks out of the gate.
+    Object.assign(at, { car: -1 })
+    s.spots.truck = [at.x, at.z, Math.PI]
+    g.load(); empty(); run(0.3)
+    expect([at.car, near(c().x, at.x), near(c().z, at.z), near(c().rot, 0), near(s.spots.truck[2], 0)]).toEqual([1, true, true, true, true])
   })
 })
 

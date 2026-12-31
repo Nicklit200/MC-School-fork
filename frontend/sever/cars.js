@@ -99,6 +99,9 @@ export function createCars(g) {
       c.is = nature(c, s.zone, runs(s));
       Object.assign(c, { v: 0, lid: 0, door: 0, spin: 0, shake: 0, lit: false, moved: false, pace: c.m.pace * (c.o.flat ? 0.75 : c.kind === "grom" ? 0.85 : 1) });
       if (c.thing) { c.model = c.thing.g; c.thing.car = c; rest(c); }
+      // Whoever has pushed it in nose first finds it turned round when he comes back: with its nose to the gate it looks better, and it
+      // drives out at once.
+      if (c.kind === "grom" && !s.zone && homed(s) < 0 && s.riding !== "grom") { hallOf(s).car = 1; house(s); place(c, ...s.spots.truck); world.parked(c); }
       if (c.kind === "grom") light(c);
       if (c.find) c.find.car = c;
       const old = s.zone && s.open["car:" + c.id];
