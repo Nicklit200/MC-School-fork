@@ -2112,7 +2112,7 @@ const panel = createPanel({
     return true;
   },
   // What stands at home gets better in the window of the base only.
-  base: (id) => { panel.close(true); base.open(id); },
+  base: (id) => { panel.close(true); if (s.zone) return fail("Строить можно только дома"); base.open(id); },
   fitted() { const o = world.objects.find((v) => v.t === "bike"); if (o) { world.restyle(o); burst(o.x, 1, o.z, [0xe6cfae, 0xb8946c], 10, 0.9, 0.06); } play("craft"); gainXp(15); },
   saved: () => storage,
   // The landscape one sees when leaving, see mapview.js: it is drawn with the renderer of the game, and the shadows of the yard lend
@@ -2187,7 +2187,7 @@ press("quick", heal);
 press("saw", () => power.swap());
 press("fire", () => { firing = true; fire(); }, () => (firing = false));
 // What the task wants out of his hands, or with the wall button: the window opens there, also as long as something for it is missing.
-const asked = (at) => (sideways() ? [errand(s)] : current(s)?.tasks.filter((t) => progress(s, t) < t.n) || []).map((t) => (t?.goal || "").split(":")).filter(([a, k]) => (a === "craft" || a === "build") && (RECIPES[k] || BUILDS[k])).map((v) => v[1]).find((k) => madeAt(k) === at);
+const asked = (at) => (sideways() ? [errand(s)] : current(s)?.tasks.filter((t) => progress(s, t) < t.n) || []).map((t) => (t?.goal || "").split(":")).filter(([a, k]) => (a === "craft" || a === "build") && (RECIPES[k] || (BUILDS[k] && !partOf(k)))).map((v) => v[1]).find((k) => madeAt(k) === at);
 // The part of the house a task speaks of: the window opens there.
 const meant = () => (sideways() ? [errand(s)] : current(s)?.tasks.filter((t) => progress(s, t) < t.n) || []).map((t) => aimOf(s, t?.goal || "")?.id).find(Boolean);
 const openBuild = () => (s.zone ? fail("Строить можно только дома") : hunted(10) ? fail("Сначала отбейтесь от зомби") : base.open(aim.button === "build" ? aim.k : meant())), OPEN = { pack: () => panel.open("bag"), craft: () => panel.open("craft", aim.button === "craft" ? { tab: "items", recipe: aim.k } : { tab: "items", ...(asked("items") ? { recipe: asked("items") } : {}) }), journal: () => panel.open("journal"), skills: () => panel.open("skills") };
