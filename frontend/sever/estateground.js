@@ -296,9 +296,12 @@ function watchtower({ W, b }) {
   for (let i = 0; i < 4; i++) { b.at(cx, z0 - 0.17 - (3 - i) * 0.34).box("rock", 0xd2c9bc, 0, 0, 0, 1.2, ((i + 1) * y) / 5, 0.36); W.floor(cx - 0.6, z0 - (4 - i) * 0.34, cx + 0.6, z0 - (3 - i) * 0.34, ((i + 1) * y) / 5, false); }
   for (const s of [-1, 1]) W.solids.push({ x: cx + s * 0.66, z: z0 - 0.68, hw: 0.05, hd: 0.68, turn: 0 }, { x: cx + s * 0.9, z: z0, hw: 0.3, hd: 0.06, turn: 0 }, { x: s < 0 ? x0 : x1, z: cz, hw: 0.06, hd: (z1 - z0) / 2, turn: 0 });
   W.solids.push({ x: cx, z: z1, hw: (x1 - x0) / 2, hd: 0.06, turn: 0 });
-  for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) b.at(x, z).on({ tall: true }, () => b.box("grain", OAK, 0, y, 0, 0.14, 2.1, 0.14));
-  for (const [x, z, l, t] of [[cx, z1, x1 - x0, 0], [x0, cz, z1 - z0, E], [x1, cz, z1 - z0, E]]) b.at(x, z, t).box("grain", BEAM, 0, y + 0.72, 0, l, 0.1, 0.1).box("plank", 0xb88a60, 0, y + 0.06, 0, l, 0.5, 0.06);
-  W.cover("tower", [x0, z0, x1, z1], 4.4, (q) => q.at(cx, cz).lathe("shingle", 0x747d88, [[2, 0], [0.08, 1.05], [0, 1.05]], 0, y + 2.1, 0, 4, 0, P / 4).rod("*metal", 0xd8a848, 0, y + 3.1, 0, 0, y + 3.7, 0, 0.025, 5).box("fabric", 0xd8452e, 0.3, y + 3.4, 0, 0.55, 0.26, 0.02));
+  // Posts, rails and roof get out of the picture together when he stands behind it: what is left is no higher than a wall.
+  W.cover("tower", [x0, z0, x1, z1], 4.4, (q) => {
+    for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) q.at(x, z).box("grain", OAK, 0, y, 0, 0.14, 2.1, 0.14);
+    for (const [x, z, l, t] of [[cx, z1, x1 - x0, 0], [x0, cz, z1 - z0, E], [x1, cz, z1 - z0, E]]) q.at(x, z, t).box("grain", BEAM, 0, y + 0.72, 0, l, 0.1, 0.1).box("plank", 0xb88a60, 0, y + 0.06, 0, l, 0.5, 0.06);
+    q.at(cx, cz).lathe("shingle", 0x747d88, [[2, 0], [0.08, 1.05], [0, 1.05]], 0, y + 2.1, 0, 4, 0, P / 4).rod("*metal", 0xd8a848, 0, y + 3.1, 0, 0, y + 3.7, 0, 0.025, 5).box("fabric", 0xd8452e, 0.3, y + 3.4, 0, 0.55, 0.26, 0.02);
+  });
   W.lamp(cx, y + 1.9, cz, 0xffc070, 13, 8);
 }
 // How whole a section is: 1 stands as it was built, 0 has fallen. now: at once.

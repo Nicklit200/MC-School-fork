@@ -25,7 +25,7 @@ export const SHEDS = { workshop: [-9.6, -8.8, -4.1, -4], smeltery: [-14.8, -5, -
 // corner that waits for the generator.
 export const TERRACE = [5, -4, 11, 0.2], VERANDA = [-4, -4, 5, -1.7], PORT = [8, 1.7, 11, 4.7], FARM = [5.6, -18.6, 18.6, -11.4], PIT = [-18.2, 9.6, -11.6, 17.2], POWER = [-18.6, -18.4, -11, -8.6];
 // Nothing wild grows here: all of it is built on one day, or driven or walked over.
-export const CLEAR = [...Object.values(WINGS), TERRACE, VERANDA, PORT, FARM, PIT, [-10, -4, 11.5, 12], [12, 4, 18, 19], [-1.4, 4, 2.4, 19], [-16.5, -7, -10, 7.5]];
+export const CLEAR = [...Object.values(WINGS), TERRACE, VERANDA, PORT, FARM, PIT, [-10, -4, 11.5, 12], [12, 4, 18, 19], [-1.4, 4, 2.4, 19], [-16.5, -7, -10, 7.5], [14.2, -11.4, 18.6, -7.2]];
 
 // What lies between the wreck and the door on the first day, and what grows around the yard: pines and rocks have their places.
 export const TRAIL = [["bush", 5.2, 11.4], ["bush", 2.8, 9.2], ["bush", -2.6, -2.6], ["stick", 8.6, 11], ["stick", 3.6, 12.6], ["stick", -1.6, 7.6], ["stick", 6.4, 5.6], ["stick", 1.6, 2.2], ["pebble", 4.2, 14.4], ["pebble", 7.4, 9.8], ["pebble", 1, 11.2], ["pebble", 3.4, 6.6], ["pebble", -1.4, 1.4], ["grass", 6.2, 12.8], ["grass", 1.8, 13.4], ["grass", 5.6, 8.4], ["grass", -0.6, 9.6], ["grass", 3.2, 0.4], ["grass", 6.8, 1.6]];
