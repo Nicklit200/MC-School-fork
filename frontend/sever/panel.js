@@ -542,7 +542,7 @@ export function createPanel(g) {
     else if (cmd === "ground") { const [i, which] = (chartview?.under() || "").split(":"); play("click"); return i ? point(i === "far" ? AIR : +i, which) : point(NONE); }
     else if (cmd === "whole") { play("click"); if (!root.querySelector(".whole").classList.contains("on")) point(NONE); return chartview?.overview(); }
     // What he could ride there stands somewhere: the mark leads him to it.
-    else if (cmd === "sit") { close(); return g.seek?.(a); }
+    else if (cmd === "sit") { close(); return g.toward?.(a); }
     else if (cmd === "tomap") { mode = "map"; sel = null; }
     else if (cmd === "depart") { const to = place, at = spot; close(); g.travel(to, at); return; }
     else if (cmd === "go") {
@@ -703,5 +703,5 @@ export function createPanel(g) {
     if (t === "carbay") { const m = car.able(s); return STATION[t][1] + (m ? ": можно поработать" : ""); }
     return STATION[t][1] + (n ? ": можно " + (t === "stove" ? "приготовить " + num(n, "блюдо", "блюда", "блюд") : "сделать " + num(n, "вещь", "вещи", "вещей")) : "");
   }
-  return { open, close, art, station, tell, frame: (dt) => mode === "map" && chartview?.frame(dt), get map() { return chartview; }, get mode() { return mode; }, refresh: () => mode && render(), brought, sumOf };
+  return { open, close, art, station, tell, get mode() { return mode; }, refresh: () => mode && render(), brought, sumOf };
 }

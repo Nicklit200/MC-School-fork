@@ -503,6 +503,6 @@ describe('Sever bicycle in the game', () => {
     vi.useRealTimers()
     expect(text('.part')).toBe('Велосипед готовМожно ехать: Грузовое депо, Тихая ферма')
     g.panel.open('map', { place: 4 })
-    expect([$('.far'), !!$('[data-op=go]')]).toEqual([null, true])
+    expect([$('.far'), !!$('[data-op=go]'), document.querySelectorAll('.atlas .ride.shut').length]).toEqual([null, true, 4])
   })
 })
