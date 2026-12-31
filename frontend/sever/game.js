@@ -707,6 +707,8 @@ function arrive(i, spot = null) {
   if (!i && s.site?.id === "store" && site.work(s)) s.ready = site.finish(s);
   const parted = i ? "" : brings(), got = i || !s.count["open:chest"] ? null : { ...unload(s), from: homeMade() };
   if (parted) { const [who, more] = rig.fitting(parted, rig.fitsNow(s)[parted]); got?.from.push({ who, things: [], more, lack: [], first: true }); stood = parted; soughtAt = clock; }
+  const paid = i ? null : rig.swap(s);
+  if (paid && got) got.from.push({ who: "За схему", things: Object.entries(paid), more: "", lack: [] });
   if (tow && got) got.from.unshift({ who: FOLK.mechanic.name, things: [], more: "притащил «Гром» на тросе, нужна сталь", lack: [] });
   if (got?.lack.length && s.news) s.news.full = true;
   if (!i && s.ready && got) got.from.unshift({ who: "Построено", things: [], more: site.titleOf(s.ready).toLowerCase(), lack: [], first: true });
@@ -1374,6 +1376,9 @@ function onRoad(text, k) {
 function damage(n, from, by = null) {
   // He lies on the ground already, thrown out of his saddle: until he is up again nobody hits him once more.
   if (saddle.safe) return;
+  // On the motorcycle its plates take half of every blow and every fall, and behind the ram nobody big gets at him.
+  const kit = saddle.way === "ride" && saddle.on === "moto" ? gear.kitOf(s) : {};
+  if (kit.plates) n *= 0.5;
   const d = Math.max(1, Math.round(n * (1 - guard(s) / 100)));
   s.hp -= d;
   hurt = 0.35;
@@ -1387,7 +1392,7 @@ function damage(n, from, by = null) {
   if (job && !job.o.spec) job = null;
   if (s.hp <= 0) return die(from);
   // Whoever is hit on a bicycle or a motorcycle does not sit on it any more.
-  if (n >= 3 && saddle.way === "ride") saddle.fall(foes.filter((f) => f.alert && dist(f) < 3).sort((a, b) => dist(a) - dist(b))[0] || null);
+  if (n >= 3 && saddle.way === "ride" && !(kit.ram && by && isBig(by))) saddle.fall(foes.filter((f) => f.alert && dist(f) < 3).sort((a, b) => dist(a) - dist(b))[0] || null);
 }
 function die(from) {
   if (skill.rises(s) && !s.risen) {
@@ -3918,4 +3923,4 @@ export const ready = textures.then(async () => {
 setInterval(() => { if (world && !paused) save(); }, 4000);
 // travel: as if he had sat on whatever he needs for it, and there he gets off, for tests. leave: as he is.
 if (import.meta.env.DEV) window.sever = { cam, R, rig, rigs, racks, base, growth, scaffold, handiwork, crafts, site, stands, relay, raisePart, s, scene, level, roast, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel: (i, spot) => { const k = afoot(s, i); lands = true; if (["bike", "moto", "grom"].includes(k)) s.riding = k; else if (k === "feet") s.riding = ""; return i > 7 && i !== s.zone && grounded(s, i) ? prepare(i, sharp()).then(() => arrive(i, spot)) : travel(i, spot); }, leave: travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, place, make, give: (k, n) => give(s, k, n), render: () => { R.setClearColor(scene.fog.color, 1); R.render(scene, cam); }, info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
-if (import.meta.env.DEV) Object.defineProperties(Object.assign(window.sever, { knocks, table, founding, orders, cars, saddle, toward, hurtHero: (n) => damage(n, "зомби"), press: (v) => (using = v), stick: (x, z) => (joy = { x, z }), life, plots, combine: den.of("cab"), patrol, load, ally, moment, bubble, invite, say, news, hero: () => hero, unbar, kill, kinds, circuit, happening, arrive, R, hit: kill, hud }), { slowed: { get: () => slowed }, aim: { get: () => aim } });
+if (import.meta.env.DEV) Object.defineProperties(Object.assign(window.sever, { knocks, table, founding, orders, cars, saddle, toward, hurtHero: (n, by) => damage(n, "зомби", by), press: (v) => (using = v), stick: (x, z) => (joy = { x, z }), life, plots, combine: den.of("cab"), patrol, load, ally, moment, bubble, invite, say, news, hero: () => hero, unbar, kill, kinds, circuit, happening, arrive, R, hit: kill, hud }), { slowed: { get: () => slowed }, aim: { get: () => aim } });

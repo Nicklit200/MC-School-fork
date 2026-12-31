@@ -56,7 +56,7 @@ export function fleet(s, place, fog = true) {
   if (!far) return "";
   return '<ul class="fleet">' + [...FLEET].reverse().map((k) => {
     const [room, need] = RIDE[k], own = owns(s, k), near = RANGE[k] < far, dry = own && !near && !s.zone && (k === "moto" ? fog && !fuelled(s) : k === "grom" ? dead(s) || (fog && !filled(s)) : false);
-    const word = near ? "не доедет" : !own ? "ещё нет" : k === "grom" && dead(s) ? "разбит" : dry ? "пустой бак" : fog && need ? "бензин: " + need : "без бензина";
+    const word = near ? "не доедет" : !own ? "ещё нет" : k === "grom" && dead(s) ? "разбит" : dry ? "пустой бак" : fog && need && (k === "moto" ? s.cycle?.tank > 0 : s.grom?.tank > 0) ? "бак полон" : fog && need ? "бензин: " + need : "без бензина";
     return '<li class="' + (near || !own ? "off" : dry ? "dry" : "") + (k === now ? " on" : "") + '" aria-label="' + NAMES[k] + ", мест: " + room(s) + ", " + word + '"><b>' + glyph(k === "grom" ? "car" : k) + room(s) + glyph("pack") + "</b>" + word + "</li>";
   }).join("") + "</ul>";
 }

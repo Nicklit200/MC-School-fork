@@ -178,8 +178,8 @@ export function task(s) {
     if (levelOf(s, "garage") < GARAGE) return { id: "up3", text: "Улучшить гараж до 3 уровня", goal: "up:garage" };
     return hallOf(s) ? { id: "roll", text: "Закатить «Гром» в гараж", goal: "grom:roll" } : { id: "carbay", text: "Построить гараж с воротами для «Грома»", goal: "build:carbay" };
   }
-  // What he can do about it at home counts wherever he is, and in the middle of an attack as well.
-  return fitsNow(s).grom ? { id: "mount", text: "Поставить детали на «Гром»", far, goal: "grom:mount" } : { id: "hunt", text: "Найти детали для «Грома»", far, goal: "part:grom" };
+  // Out there he looks for the rest. What fits lies at home mostly, and iron or nuts always do: that is no reason to send him back.
+  return !s.zone && fitsNow(s).grom ? { id: "mount", text: "Поставить детали на «Гром»", far, goal: "grom:mount" } : { id: "hunt", text: "Найти детали для «Грома»", far, goal: "part:grom" };
 }
 
 // ---------- older games ----------

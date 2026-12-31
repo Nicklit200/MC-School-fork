@@ -135,8 +135,8 @@ describe('the repair of the car', () => {
     expect(at()).toEqual(['hunt', 'part:grom', '0%'])
     put(s, all)
     expect(at()).toEqual(['mount', 'grom:mount', '0%'])
-    // What he has at home counts wherever he is.
-    expect(line({ ...s, zone: 3 }, 'mechanic')?.id).toBe('mount')
+    // Out there he is not sent home for what lies on his shelves: he goes on looking for the rest.
+    expect(line({ ...s, zone: 3 }, 'mechanic')).toMatchObject({ id: 'hunt', goal: 'part:grom' })
     for (const id of grom.PARTS.slice(1)) for (const p of Object.keys(rig.nodeOf('grom', id).need)) rig.fill(s, 'grom', id, p)
     expect(at()).toEqual(['mount', 'grom:mount', rig.percent(s, 'grom') + '%'])
     for (const p of Object.keys(rig.nodeOf('grom', 'bigwheel').need)) rig.fill(s, 'grom', 'bigwheel', p)

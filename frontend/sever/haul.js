@@ -7,6 +7,7 @@ import { isWild } from "./atlas.js";
 import { built, put } from "./inventory.js";
 import { SPECIAL, hash, random } from "./loot.js";
 import { nodesOf, usesOf } from "./nodes.js";
+import { usesOf as hangs } from "./outfit.js";
 import { RIG, whole as stands } from "./rig.js";
 import { lockOf } from "./roads.js";
 import { LIE } from "./wheels.js";
@@ -173,12 +174,14 @@ export function goesInto(s, k, others = 0) {
   const all = usesOf(k), known = Object.keys(VEHICLE).filter((v) => sees(s, v) && all.some((q) => q.kind === v)), now = known.filter((v) => !stands(s, v));
   if (!all.length || (others && !now.length)) return [];
   if (!known.length) return ["пока непонятно"];
-  const list = now.length ? now : known, most = all.filter((q) => q.kind === list[0]).sort((a, b) => b.n - a.n)[0];
+  // Everything stands: only what can still be hung on the motorcycle wants some of it, see aims().
+  if (!now.length) return others ? [] : ["всё уже собрано"];
+  const list = now, most = all.filter((q) => q.kind === list[0]).sort((a, b) => b.n - a.n)[0];
   return [list.map((v) => VEHICLE[v]).join(" и ") + (others || list.length > 1 ? "" : ", " + low(most.name))];
 }
 // What a thing is good for, the vehicle he is after first. others: the names of all it is needed for besides. The motorcycle is told by its
 // nodes alone, or its name would stand there before he has seen its stand.
-export const aims = (s, k, others) => { const l = others.filter((v) => v !== BUILDS.moto.name).map(low); return [...goesInto(s, k, l.length), ...l]; };
+export const aims = (s, k, others) => { const l = [...(stands(s, "moto") ? hangs(k, s).map((q) => low(q.name)) : []), ...others.filter((v) => v !== BUILDS.moto.name).map(low)]; return [...goesInto(s, k, l.length), ...l]; };
 // One line of that page has room for so many letters, the word before them and the full stop among them: measured on the glass.
 export const room = () => (globalThis.innerWidth < 720 ? 39 : 43);
 // As many of them as fit into it, the most important one first and always. more: what is said when not all of them do.

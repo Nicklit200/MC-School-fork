@@ -156,20 +156,18 @@ describe('Sever: what an outing brings', () => {
       }
     }
   })
-  it('has no second handful where he has broken the doors open before, and the same things after a new start of the page', () => {
-    for (const z of BIG) {
-      const s = game(), r = dice(z * 29 + 5), lay = (W: any) => Object.fromEntries(W.place.finds.filter((f: any) => !f.piece).map((f: any) => [f.id, W.place.fill(f).filter(Boolean).map((v: any) => v.k + ' ' + v.n).sort().join(', ')]))
-      for (let visit = 0; visit < 3; visit++) {
-        leave(s, z, r); s.open = {}
-        const W = world(s), here = lay(W), n: Record<string, number> = {}
-        for (const text of Object.values(here) as string[]) for (const k of SPECIAL) if (text.split(', ').some((v) => v.startsWith(k + ' '))) n[k] = (n[k] || 0) + 1
-        for (const [k, many] of Object.entries(n)) expect(many, ZONES[z].name + ' ' + k + ' on visit ' + (visit + 1)).toBe(1)
-        // He opens all the doors, and the page is loaded again while he is there.
-        for (const d of W.place.doors) if (!d.free && d.lock !== 'held') s.open[d.id] = 1
-        expect(lay(world(s)), ZONES[z].name + ' after a new start').toEqual(here)
-        // The locks stay broken for a while, also for the next outing.
-        for (const d of W.place.doors) if (d.lock && d.lock !== 'held') ((s.places[z] ??= {}).cut ??= {})[d.id] = { t: s.time, g: d.lock === 'saw' ? 2 : 1 }
-      }
+  it.each(BIG)('has no second handful behind doors he has broken open before, and the same things after a new start: place %i', (z) => {
+    const s = game(), r = dice(z * 29 + 5), lay = (W: any) => Object.fromEntries(W.place.finds.filter((f: any) => !f.piece).map((f: any) => [f.id, W.place.fill(f).filter(Boolean).map((v: any) => v.k + ' ' + v.n).sort().join(', ')]))
+    for (let visit = 0; visit < 3; visit++) {
+      leave(s, z, r); s.open = {}
+      const W = world(s), here = lay(W), n: Record<string, number> = {}
+      for (const text of Object.values(here) as string[]) for (const k of SPECIAL) if (text.split(', ').some((v) => v.startsWith(k + ' '))) n[k] = (n[k] || 0) + 1
+      for (const [k, many] of Object.entries(n)) expect(many, ZONES[z].name + ' ' + k + ' on visit ' + (visit + 1)).toBe(1)
+      // He opens all the doors, and the page is loaded again while he is there.
+      for (const d of W.place.doors) if (!d.free && d.lock !== 'held') s.open[d.id] = 1
+      expect(lay(world(s)), ZONES[z].name + ' after a new start').toEqual(here)
+      // The locks stay broken for a while, also for the next outing.
+      for (const d of W.place.doors) if (d.lock && d.lock !== 'held') ((s.places[z] ??= {}).cut ??= {})[d.id] = { t: s.time, g: d.lock === 'saw' ? 2 : 1 }
     }
   })
   it('puts something else into the rucksack behind a door when the place has that already', () => {
@@ -330,7 +328,14 @@ describe('Sever: what it is good for', () => {
     expect(aims(s, 'gasket', [name])).toEqual(['мотоцикл, двигатель'])
     expect(aims(s, 'bolts', ['Лом', name, 'Кувалда'])).toEqual(['мотоцикл', 'лом', 'кувалда'])
     s.built.push({ t: 'moto', x: 0, z: 0, rot: 0, store: [] })
-    expect(aims(s, 'bolts', ['Лом', name])).toEqual(['лом'])
+    // From then on it is what can still be hung on it, and when all of that hangs there as well he need not keep any more of them.
+    expect(aims(s, 'bolts', ['Лом', name])).toEqual(['таран', 'щитки', 'большие сумки', 'канистра на раме', 'лом'])
+    expect(aims(s, 'spoke', [name])).toEqual(['шипы', 'большие сумки'])
+    s.built.at(-1).kit = { ram: 1, plates: 1, lamp: 1, spikes: 1, bags: 1, turbo: 1, can: 1 }
+    expect([aims(s, 'bolts', ['Лом', name]), aims(s, 'spoke', [name])]).toEqual([['лом'], ['всё уже собрано']])
+    // Unless there is a room for the car: then its nodes want them.
+    s.built.push({ t: 'carbay', x: 0, z: 0, rot: 0, car: 1 })
+    expect(aims(s, 'gasket', [name])).toEqual(['«Гром», двигатель V8'])
     // A big part in one piece is a whole node, whoever sees it knows of what.
     expect(aims(fresh(), 'block', [name])).toEqual(['мотоцикл, двигатель']); expect(aims(fresh(), 'bigwheel', [])).toEqual(['«Гром», колёса'])
     for (const k of Object.keys(LIE)) expect(('Для чего: ' + aims(fresh(), k, [])[0]).length, k).toBeLessThan(43)

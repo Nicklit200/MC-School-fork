@@ -117,6 +117,17 @@ describe('Sever nodes, the rules', () => {
     expect(rig.comes('grom', 3)).toBe('К «Грому» подходят 3 детали')
   })
 
+  it('gives him small parts for the drawing of an engine that is together already, once, and only at home', () => {
+    const s = game({ built: [{ t: 'garage', x: 0, z: 0, rot: 0, grade: 2 }, { t: 'carbay', x: 0, z: 0, rot: 0, car: 1 }] }), many = (k: string) => cycle.own(s, k)
+    s.chest[0] = { k: 'plan', n: 1 }
+    // As long as the engine is open the drawing is worth half of it, and it stays.
+    expect([rig.swap(s), many('plan')]).toEqual([null, 1])
+    s.grom.on.v8 = true
+    expect([rig.swap({ ...s, zone: 4 }), rig.bigs(s, 'grom', 'v8')]).toEqual([null, []])
+    const was = Object.fromEntries(Object.keys(rig.WORTH).map((k) => [k, many(k)]))
+    expect([rig.swap(s), many('plan'), rig.swap(s)]).toEqual([rig.WORTH, 0, null])
+    for (const [k, n] of Object.entries(rig.WORTH as Record<string, number>)) expect(many(k) - was[k], k).toBe(n)
+  })
   it('take a whole frame or two wheels as a stroke of luck, and give back what was in the node', () => {
     const s = game({ chest: things({ tyre: 2, frame: 1, block: 1 }), rig: { moto: { frame: { bolts: 5 }, tyre: { spoke: 8, rubber: 3 }, carb: { jet: 1, gasket: 2 } } } })
     expect([rig.fillBig(s, 'moto', 'frame', 'frame'), rig.isIn(s, 'moto', 'frame')]).toEqual([{ bolts: 5 }, true])

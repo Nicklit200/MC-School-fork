@@ -122,6 +122,18 @@ export function fillBig(s, k, id, p) {
   return back;
 }
 
+// The drawing is worth half an engine. Whoever has the engine together already has no use for it, and it cannot be thrown away: at home it is
+// exchanged for what the improvements of the motorcycle take. Returns what he gets, or nothing.
+export const WORTH = { gasket: 8, valve: 6, hose: 4, cog: 3 };
+export function swap(s) {
+  if (s.zone || !own(s, "plan") || !(whole(s, "grom") || isIn(s, "grom", "v8"))) return null;
+  pull(s, "plan", 1);
+  if (!s.grom.plans.includes(1)) s.grom.plans.push(1);
+  for (const [k, n] of Object.entries(WORTH)) s.chest.push({ k, n });
+  arrange(s);
+  return WORTH;
+}
+
 // ---------- he puts something on ----------
 // What needs something else as well: the last two turns of tape go around the grips, so the handlebar has to be there.
 const AFTER = { bike: { tape: [0, 0, 0, 0, 0, 0, 0, 0, "bikebar", "bikebar"] } };

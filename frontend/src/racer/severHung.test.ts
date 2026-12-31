@@ -136,6 +136,11 @@ describe('Sever bags and canister', () => {
     // The map says it.
     const f = fleet(game({ built: [moto({ kit: { bags: 1 } })] }), 4)
     expect(f).toContain('Мотоцикл, мест: 60')
+    // With a full tank an outing takes no canister, and the map does not say it does.
+    const full = game({ built: [moto()], chest: [{ k: 'fuel', n: 1 }] }); full.cycle.tank = 0
+    expect(fleet(full, 4)).toContain('Мотоцикл, мест: 45, бензин: 1')
+    full.cycle.tank = 1
+    expect(fleet(full, 4)).toContain('Мотоцикл, мест: 45, бак полон')
   })
 
   it('makes one canister last for two outings with the holder, and for one without it', () => {
@@ -347,6 +352,30 @@ describe('Sever from the garage to the road', () => {
     expect(stand(0.9, 0.1)).toMatchObject({ what: 'sit' })
     s.built[1].store[3] = { k: 'steel', n: 2 }
     expect(stand(0, -1.4)).toMatchObject({ what: 'box', label: 'Сумки: 1 из 45' })
+  })
+
+  it('lets him sit down from behind as well when there is nothing left to hang on it', () => {
+    s.built[1].kit = Object.fromEntries(KITS.map((k: string) => [k, 1])); g.load(); empty()
+    const o = ride(); Object.assign(s, { x: o.x - Math.sin(o.rot) * 1.4, z: o.z - Math.cos(o.rot) * 1.4 }); run(0.1)
+    expect(g.nearest()).toMatchObject({ t: 'saddle', what: 'sit' })
+  })
+
+  it('on the maps the plates take half of a blow, and with the ram a brute does not throw him off', () => {
+    const brute = { kind: 'heavy', spec: { name: 'Громила', big: true }, x: 0, z: 0 }, walker = { kind: 'walker', spec: { name: 'Зомби' }, x: 0, z: 0 }
+    const blow = (kit: Record<string, number>, by: any) => {
+      s.built[1].kit = kit; g.load(); empty()
+      const o = ride(); Object.assign(s, { x: o.x + Math.cos(o.rot) * 0.9, z: o.z - Math.sin(o.rot) * 0.9, hp: 100 }); s.gear.body = s.gear.head = null; run(0.1)
+      g.use(); run(1.2)
+      expect(g.saddle.on).toBe('moto')
+      g.hurtHero(20, by)
+      const out = [100 - s.hp, g.saddle.way]
+      run(2.5); if (g.saddle.on) g.saddle.leave?.(); s.riding = ''
+      return out
+    }
+    expect(blow({}, brute)).toEqual([20, 'fall'])
+    expect(blow({ plates: 1 }, brute)).toEqual([10, 'fall'])
+    expect(blow({ plates: 1, ram: 1 }, brute)).toEqual([10, 'ride'])
+    expect(blow({ ram: 1 }, walker)).toEqual([20, 'fall'])
   })
 
   it('carries sixty places after the second pair, and what lay in the first stays there', () => {
