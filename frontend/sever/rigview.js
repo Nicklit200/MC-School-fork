@@ -23,8 +23,8 @@ const seen = new Set();
 
 // g: what the game lends: { R, scene, s, play, say, save, changed, resize, mild, panel, rest, resume, art(k), finish(k), born(k), left(k),
 // workshop(p): the window in which this can be made, garage(): is there one }.
-// So long after the one before the next nut follows.
-const STEP = 0.46;
+// So long after the one before the next nut follows, and so many pixels above his finger hangs what he pulls out of the tray.
+const STEP = 0.46, LIFTED = 34;
 export function createRig(g) {
   const { s } = g;
   let on = null;
@@ -164,7 +164,8 @@ export function createRig(g) {
     let last = null;
     const nudge = { y: 0, r: 0, t: 0, vy: 0, vr: 0, vt: 0 }, kick = (y, r = 0, t = 0) => { nudge.vy += y; nudge.vr += r; nudge.vt += t; };
     const from = (q, u, to2) => to2.copy(q.local).add(v2.set(...(q.from || [0, 0.3, 0])).multiplyScalar(1 - u));
-    function tap(p) {
+    // by: he has pulled it there with his finger and lets go at x and y: from there it goes straight to its place.
+    function tap(p, by = null) {
       if (phase !== "work") return;
       const why = no(s, k, p);
       if (why) {
@@ -186,7 +187,7 @@ export function createRig(g) {
       g.learned?.(k);
       g.save();
       kit.prepare?.();
-      lot.forEach((q, i) => { q.in = true; q.job = { t: -i * (!little ? 0.34 : q.small ? STEP : STEP * 1.7), see: little && i > 0, way: "fly", u: 0, how: lot.length > 1 ? "" : q.how, from: null, tile: p, long: q.small ? 0.42 : 0.58, alone: 0, down: false }; dress(q); last = q; });
+      lot.forEach((q, i) => { q.in = true; q.job = { t: -i * (!little ? 0.34 : q.small ? STEP : STEP * 1.7), see: little && i > 0, way: "fly", u: 0, how: by || lot.length > 1 ? "" : q.how, from: by && !i ? [by.x, by.y] : null, far: by && !i ? by.far : 0, tile: p, long: by && !i ? 0.3 : q.small ? 0.42 : 0.58, alone: 0, down: false }; dress(q); last = q; });
       const q = lot[0];
       look(...q.see, q.at, q.small ? 6.5 : 5);
       hold = 1e9;
@@ -209,13 +210,14 @@ export function createRig(g) {
         // One after the other he sees where each of them goes.
         if (!j.from && j.see) { look(...q.see, q.at, 5); hold = 1e9; }
         if (!j.from) { const r = tile(j.tile).getBoundingClientRect(); j.from = [r.left + r.width / 2, r.top + r.height * 0.4]; if (q.nut || q.wind) g.play("rig-fly", 0.35); else g.play("rig-fly", 0.7); }
-        const u = min(1, j.t / j.long), w = soft(u), end = j.how ? 0 : hard(clamp((u - 0.55) / 0.45, 0, 1)), a = inside(...j.from, 1.5);
+        const u = min(1, j.t / j.long), w = soft(u), end = j.how ? 0 : hard(clamp((u - 0.55) / 0.45, 0, 1)), a = inside(...j.from, j.far || 1.5);
         // Its place moves while the stage turns under it: it is asked for anew in every picture.
         body.updateWorldMatrix(true, false);
         from(q, end, goal); body.localToWorld(goal); body.getWorldQuaternion(q0);
         here.lerpVectors(a, goal, w).add(v.set(0, sin(u * P) * 0.16, 0));
-        turned.copy(q0).multiply(spin.setFromEuler(euler.set((1 - w) * 0.7, (1 - w) * (q.small ? 3 : 1.5), (1 - w) * -0.4)));
-        const k0 = 0.2 + 0.8 * out(u);
+        const roll = j.far ? 0 : 1 - w;
+        turned.copy(q0).multiply(spin.setFromEuler(euler.set(roll * 0.7, roll * (q.small ? 3 : 1.5), roll * -0.4)));
+        const k0 = j.far ? 1 : 0.2 + 0.8 * out(u);
         put3(q, here, turned, k0);
         if (q.nut) q.real.rotation.x = -(1 - end) * 5 * P * q.nut;
         if (u >= 1) { j.t = 0; if (j.how) { j.way = "hand"; ask(q); } else sit(q); }
@@ -241,6 +243,42 @@ export function createRig(g) {
         if (q.wind) q.real.scale.set(1, 1, 1);
         if (u >= 1) { q.g.scale.setScalar(1); q.job = null; dress(q); if (phase === "last" && !pieces.some((o) => o.job)) through(); }
       }
+    }
+    // ---------- a thing on his finger ----------
+    // He may also pull it from the tray with his finger, as at the table for the guns: it hangs a little above the finger, its place
+    // glows, and where he lets go it flies home. Over the tray it goes back, and nothing has happened.
+    let pull = null;
+    const brim = () => $("nav").getBoundingClientRect().top;
+    function lift() {
+      const { p } = pull, q = pieces.find((o) => o.k === p && !o.in && !o.job);
+      if (!q || no(s, k, p)) { pull.off = true; return tap(p); }
+      if (last?.job && last.job.how && last.job.u < 1) last.job.alone = 1e9;
+      Object.assign(pull, { q, t: 0 });
+      body.add(q.ghost); q.ghost.position.copy(q.local);
+      q.real.visible = true;
+      tile(p).classList.add("out");
+      look(...q.see, q.at, 5);
+      hold = 1e9;
+      g.play("rig-take", 0.7);
+    }
+    function hang(dt) {
+      const { q } = pull;
+      pull.t += dt;
+      body.updateWorldMatrix(true, false);
+      pull.far = cam.position.distanceTo(body.localToWorld(v.copy(q.local))) * 0.84;
+      put3(q, inside(pull.x, pull.y - LIFTED, pull.far), body.getWorldQuaternion(turned), 0.35 + 0.65 * out(min(1, pull.t / 0.22)));
+    }
+    // back: the hand was taken away from it, by a call or by the X.
+    function drop(back = false) {
+      const { q, p, x, y, far } = pull;
+      pull = null;
+      if (!q) return false;
+      tile(p)?.classList.remove("out");
+      q.g.add(q.ghost); q.ghost.position.set(0, 0, 0);
+      q.g.position.copy(q.local); q.g.quaternion.identity(); q.g.scale.setScalar(1);
+      dress(q);
+      if (back || y > brim()) { hold = 0.2; g.play("drop", 0.5); } else tap(p, { x, y: y - LIFTED, far });
+      return true;
     }
     // Where it is in the world, though it hangs on the bicycle.
     function put3(q, p, a, k0) { q.g.position.copy(p); body.worldToLocal(q.g.position); q.g.quaternion.copy(body.getWorldQuaternion(q0).invert().multiply(a)); q.g.scale.setScalar(k0); }
@@ -299,12 +337,14 @@ export function createRig(g) {
     }
 
     // ---------- fingers and keys ----------
-    let turn = null, awake = false;
+    let turn = null, awake = false, told2 = -1e9;
     const press = (b) => { const r = b.dataset.r; if (r === "shut") { g.play("click"); shut(); } else if (r === "put") tap(b.dataset.p); else if (r === "make" && wants) { g.play("click"); const p = wants; shut(); g.workshop(p); } };
     const touch = {
       pointerdown(e) {
         awake = true;
-        if (e.target.closest?.("[data-r], [data-op]") || e.button > 0 || turn || over) return;
+        const put = e.target.closest?.('[data-r="put"]');
+        if (put && !(e.button > 0) && !turn && !pull && !over && phase === "work") { pull = { id: e.pointerId, p: put.dataset.p, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; return; }
+        if (e.target.closest?.("[data-r], [data-op]") || e.button > 0 || turn || pull || over) return;
         e.preventDefault();
         if (phase === "won") { left = min(left, 0.42); return; }
         turn = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), how: "" };
@@ -313,6 +353,7 @@ export function createRig(g) {
         try { el.setPointerCapture?.(e.pointerId); } catch { /* The finger is up again already. */ }
       },
       pointermove(e) {
+        if (pull?.id === e.pointerId) { pull.x = e.clientX; pull.y = e.clientY; if (!pull.q && !pull.off && pull.y0 - pull.y > 18) lift(); return; }
         if (turn?.id !== e.pointerId) return;
         const dx = e.clientX - turn.x, dy = e.clientY - turn.y, X = e.clientX - turn.x0, Y = e.clientY - turn.y0, j = last?.job, now = performance.now(), dt = max(0.004, (now - turn.t) / 1000);
         turn.x = e.clientX; turn.y = e.clientY; turn.t = now;
@@ -327,10 +368,14 @@ export function createRig(g) {
         eye.w = clamp(eye.w * 0.5 + (a / dt) * 0.5, -9, 9); eye.p = clamp(eye.p * 0.5 + (c / dt) * 0.5, -2, 2);
         if (to) { to.yaw = eye.yaw; to.pitch = eye.pitch; }
       },
-      pointerup(e) { if (turn?.id !== e.pointerId) return; const j = last?.job; if (j) j.down = false; if (performance.now() - turn.t > 90) eye.w = eye.p = 0; turn = null; },
-      pointercancel(e) { touch.pointerup(e); },
+      pointerup(e) {
+        // Let go where he has pressed, even if his thumb has slipped a little: a tap. The click that may still come is the same one.
+        if (pull?.id === e.pointerId) { const { p, x0, y0, off } = pull; told2 = performance.now(); if (!drop() && !off && hypot(e.clientX - x0, e.clientY - y0) < 34) tap(p); return; }
+        if (turn?.id !== e.pointerId) return; const j = last?.job; if (j) j.down = false; if (performance.now() - turn.t > 90) eye.w = eye.p = 0; turn = null;
+      },
+      pointercancel(e) { if (pull?.id === e.pointerId) drop(true); else touch.pointerup(e); },
       // The finger that has opened all this is still on the glass: where it lets go nothing is meant.
-      click(e) { const b = awake ? e.target.closest?.("[data-r], [data-op]") : null; if (b?.dataset.op) { g.pin(b.dataset.op.slice(4)); tray(); } else if (b) press(b); },
+      click(e) { const b = awake ? e.target.closest?.("[data-r], [data-op]") : null; if (b?.dataset.op) { g.pin(b.dataset.op.slice(4)); tray(); } else if (b && !(b.dataset.r === "put" && e.detail && performance.now() - told2 < 700)) press(b); },
       contextmenu(e) { e.preventDefault(); },
       wheel(e) { eye.w += clamp(e.deltaY, -60, 60) * 0.02; to = null; },
     };
@@ -339,7 +384,7 @@ export function createRig(g) {
     const key = (e) => { if (e.type === "keydown" && !e.repeat) { if (e.code === "Escape") shut(); else if (e.code === "ArrowLeft" || e.code === "ArrowRight") { to = null; eye.w = e.code === "ArrowLeft" ? -3 : 3; } else if (["Enter", "Space"].includes(e.code)) { const p = ready(s, k)[0]; if (p) tap(p); } } e.stopImmediatePropagation(); if (e.code !== "F5" && !e.ctrlKey && !e.metaKey) e.preventDefault(); };
     addEventListener("keydown", key, true);
     addEventListener("keyup", key, true);
-    const away = () => { const j = last?.job; if (j) j.down = false; turn = null; };
+    const away = () => { const j = last?.job; if (j) j.down = false; turn = null; if (pull) drop(true); };
     addEventListener("blur", away);
 
     // ---------- one picture ----------
@@ -349,6 +394,7 @@ export function createRig(g) {
       if (hold < 1e8 && (hold -= dt) < 0) { hold = 1e9; if (phase === "work") rest(); }
       place(dt);
       for (const q of pieces) if (q.job) carry(q, dt);
+      if (pull?.q) hang(dt);
       if (over) return;
       if (phase === "won") { celebrate(dt); if (over) return; turning(); }
       const small = min(dt, 0.033);
@@ -370,6 +416,7 @@ export function createRig(g) {
     // ---------- he goes ----------
     function shut() {
       if (over) return;
+      if (pull) drop(true);
       over = true;
       for (const [name, fn] of Object.entries(touch)) el.removeEventListener(name, fn);
       removeEventListener("keydown", key, true);

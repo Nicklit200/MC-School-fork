@@ -42,6 +42,8 @@
 #rig nav .bump { animation: rigbump 0.3s ease-out; }
 #rig nav .no { animation: rigno 0.3s ease-out; }
 #rig nav button:active { transform: scale(0.95); }
+#rig nav .out .art { opacity: 0.25; }
+#rig nav button { touch-action: none; }
 @keyframes riglit { 50% { box-shadow: 0 0 20px #ffc24a96; border-color: #ffdc86; } }
 @keyframes rigbump { 35% { transform: scale(1.14); } }
 @keyframes rigno { 25% { transform: translateX(-4px); } 60% { transform: translateX(4px); } }
