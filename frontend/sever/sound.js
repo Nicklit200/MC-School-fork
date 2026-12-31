@@ -245,6 +245,8 @@ const SOUNDS = {
   boulder(t) { tone(82, t, 0.22, 0.55, "sine", sfx, 0.003, 0.5); hiss(t, 0.12, 420, 0.5, { type: "lowpass", wet: 0.3 }); for (let i = 0; i < 6; i++) hiss(t + 0.1 + i * 0.075 + rnd(0, 0.03), 0.09, rnd(260, 620), 0.3 * (1 - i * 0.13), { type: "lowpass" }); },
   fall(t) { for (let i = 0; i < 9; i++) hiss(t + i * 0.075 + rnd(0, 0.04), 0.05, rnd(900, 2300), 0.2); hiss(t + 0.35, 0.8, 1500, 0.2, { attack: 0.4 }); tone(72, t + 1, 0.4, 0.6, "sine", sfx, 0.004, 0.5); hiss(t + 1, 0.5, 480, 0.45, { wet: 0.4 }); },
   crumble(t) { for (let i = 0; i < 8; i++) hiss(t + i * 0.045, 0.09, rnd(400, 1500), 0.24); },
+  // Something rare lies in his hand: three soft bells, one above the other, and for the very best a fourth with a long echo.
+  rare(t, v = 1, best = 0) { [784, 1047, 1319, ...(best ? [1760] : [])].forEach((f, i) => { tone(f, t + i * 0.085, best && i === 3 ? 0.9 : 0.34, 0.075 * v, "sine", sfx, 0.006); tone(f * 2, t + i * 0.085, 0.2, 0.02 * v, "triangle", sfx, 0.004); }); hiss(t, 0.42, 5200, 0.04 * v, { q: 0.8 }); },
   pick(t) { hiss(t, 0.1, 2600, 0.14, { q: 1.2 }); hiss(t + 0.07, 0.09, 1500, 0.14); tone(520, t + 0.05, 0.12, 0.06, "sine", sfx, 0.004, 1.4); },
   click(t) { tone(880, t, 0.04, 0.08, "square", sfx, 0.002, 0.7); hiss(t, 0.02, 3800, 0.1); },
   open(t) { hiss(t, 0.24, 1100, 0.17, { bend: 3, attack: 0.09, q: 2.2 }); tone(300, t + 0.17, 0.06, 0.09, "triangle", sfx, 0.002); },

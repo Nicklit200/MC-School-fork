@@ -223,7 +223,7 @@ describe('Sever things on both sides', () => {
       try { sound(s) } catch (e) { throw new Error((e as Error).message + ' after ' + log.slice(-4).join(' | ')) }
       if (!news && marks(s) !== was) expect({ after: log.slice(-4), have: marks(s) }).toEqual({ after: log.slice(-4), have: was })
       // What is refused leaves no trace, what is done says where it went.
-      if (typeof got === 'string') expect(['gone', 'full', 'tight', 'back', 'shelf']).toContain(got)
+      if (typeof got === 'string') expect(['gone', 'full', 'tight', 'back', 'shelf', 'heavy']).toContain(got)
     }
   }
   it.each(Array.from({ length: 12 }, (_, i) => i + 1))('are never lost and never doubled, game %i', (seed) => { play(seed, 700) }, 20000)

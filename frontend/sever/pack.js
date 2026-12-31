@@ -3,7 +3,7 @@
 import { BUFFS, BUILDS, ITEMS, RECIPES, WEARS, ZONES } from "./data.js";
 import { KIN, POCKETS, buffed, cureOf, findTool, guard, lasts, maxHp, missing, packSize, put, shift, slotCount, slotOf, sumOf } from "./inventory.js";
 import { arrange, attempt, carry, forgot, stow, wider } from "./stock.js";
-import { isGun, low, num, shots, sureOf } from "./guns.js";
+import { isGun, lineOf as wearLine, num, shots, sureOf, tone } from "./guns.js";
 import { cuts, might, powered } from "./power.js";
 import { bike, lineOf, moto, rides } from "./cycle.js";
 import { GOOD, OBJECT, armed } from "./vault.js";
@@ -193,10 +193,10 @@ export function createPack({ g, s, root, art, btn, facts, tracked, render, trip 
   // moves under a quick finger. rolled: how far the backpack is rolled down.
   let cls = "arms", fit = null, said = "", moved = [], fresh = [], last = null, seen = [], order = [], rolled = 0;
   const name = (k, n = 1) => ITEMS[k].name + (n > 1 ? ", " + n : ""), bagged = () => (s.gear.back ? "в рюкзаке" : "в карманах");
-  // How much of it is left: shots, or the part of its life. Then the colour of the number.
-  const part = (o) => Math.min(100, Math.ceil((100 * o.w) / ITEMS[o.k].wear)), state = (o) => (!ITEMS[o.k].wear ? "" : isGun(o.k) || powered(o.k) ? (low(o) ? "few" : "") : part(o) < 20 ? "few" : part(o) < 50 ? "some" : "");
-  const bar = (o) => (ITEMS[o.k].wear ? '<em class="' + state(o) + '"><i style="width:' + part(o) + '%"></i></em>' : "");
-  const number = (o) => { const it = ITEMS[o.k]; return high(o.k) > 1 || o.n > 1 ? o.n : isGun(o.k) ? glyph("bullet") + o.w : powered(o.k) ? Math.ceil(o.w) : it.wear ? part(o) + "%" : it.def ? glyph("shield") + it.def : it.cells ? "+" + it.cells : ""; };
+  // How much of it is left, for the words that are read aloud. On the glass it is only a line, see guns.js.
+  const part = (o) => Math.min(100, Math.ceil((100 * o.w) / ITEMS[o.k].wear)), state = (o) => (ITEMS[o.k].wear ? tone(o) : "");
+  const bar = wearLine;
+  const number = (o) => { const it = ITEMS[o.k]; return high(o.k) > 1 || o.n > 1 ? o.n : it.def ? glyph("shield") + it.def : it.cells ? "+" + it.cells : ""; };
   const label = (o) => name(o.k, o.n) + (isGun(o.k) ? ", " + shots(o.w) : powered(o.k) ? ", " + cuts(o.w) : ITEMS[o.k].wear ? ", цело на " + part(o) + "%" : "");
   const pop = (ref) => (fresh.includes(ref) ? " pop" : "");
 
@@ -244,11 +244,10 @@ export function createPack({ g, s, root, art, btn, facts, tracked, render, trip 
   const road = ({ road, on }, up) => { const n = road ? cleared(s, road) : 100; return strip(n) + (n < 100 ? '<p class="how">' + how({ on: on || (up !== "feet" && up) || "", gun: !!s.gear.gun, spare: !!best(s, "gun") }) + "</p>" : ""); };
   function self() {
     const way = trip(), { to, fog } = way, up = g.stand?.(way.goal), lack = lacks(s, fog, way.engine, way.goal || to), hurt = s.hp < maxHp(s), cure = hurt && remedy(), free = slotCount(s), bag = s.bag.slice(0, free), full = bag.filter(Boolean).length, more = PLACES.some((p) => offer(s, p));
-    const few = (o) => '<span class="' + (low(o) ? "few" : "") + '">' + (powered(o.k) ? cuts : shots)(o.w) + "</span>";
     const big = place("knife", "knife", () => "<b>Нож</b>спасёт от захвата в тумане", ["Нож", "спасёт от захвата"]) +
-      place("gun", "gun", (o) => "<b>" + ITEMS[o.k].name + "</b>" + few(o) + "<br>точность " + sureOf(s, o.k) + "%", ["Огнестрел", "", "нет, только уклоняться"]) +
+      place("gun", "gun", (o) => "<b>" + ITEMS[o.k].name + "</b>" + might(o.k) + " урона<br>точность " + sureOf(s, o.k) + "%", ["Огнестрел", "", "нет, только уклоняться"]) +
       place("quick", "heart", (o) => "<b>" + name(o.k, o.n) + "</b>+" + cureOf(s, o.k) + " здоровья", ["Лечение", "", "нет, лечиться нечем"]) +
-      place("weapon", "sword", (o) => "<b>" + ITEMS[o.k].name + "</b>" + (powered(o.k) ? few(o) + "<br>" + might(o.k) + " урона/с" : might(o.k) + " урона, " + part(o) + "%"), ["В руку", "", "нет, драться нечем"]);
+      place("weapon", "sword", (o) => "<b>" + ITEMS[o.k].name + "</b>" + (powered(o.k) ? might(o.k) + " урона/с" : might(o.k) + " урона"), ["В руку", "", "нет, драться нечем"]);
     const body = [["head", "hair"], ["body", "shirt"], ["legs", "craft"], ["feet", "sneak"], ["back", "pack"]].map(([p, icon]) => { const o = s.gear[p], f = !o && offer(s, p); return slot("gear:" + p, o, ghost(p, icon, f)).replace('class="cell', 'class="cell' + (f ? " can" : "") + (fit === p ? " chosen" : "")); }).join("");
     // What lies in the backpack when the window opens comes first, so that he sees all of it without rolling.
     if (order.length !== free) order = [...bag.keys()].sort((a, b) => !bag[a] - !bag[b]);

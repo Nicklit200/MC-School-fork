@@ -22,6 +22,10 @@ export const calm = (s, pause) => rank(s, "shoot") >= 10 && pause >= PAUSE;
 export const shotsOf = (s, k) => Math.round(ITEMS[k].wear * (1 + bonus(s, "smith")));
 // Whoever carried a gun before has used it: so many shots are left, from the worst to the best. Nothing for other things.
 export const worn = (k, worst = 0.15, best = 0.4) => (isGun(k) ? Math.max(1, Math.round(ITEMS[k].wear * (worst + Math.random() * (best - worst)))) : undefined);
+// How much of a thing is left is never a number, only a line: whole, in between, nearly gone. Its length and its colour, see .left.
+export const share = (o) => Math.max(0, Math.min(1, (o?.w ?? 1) / (ITEMS[o?.k]?.wear || 1)));
+export const tone = (o) => (share(o) < 0.3 ? "few" : share(o) < 0.6 ? "some" : "");
+export const lineOf = (o) => (ITEMS[o?.k]?.wear ? '<em class="' + tone(o) + '"><i style="width:' + Math.max(3, Math.ceil(share(o) * 100)) + '%"></i></em>' : "");
 // Less than a fifth is left.
 export const low = (o) => !!o && o.w < ITEMS[o.k].wear / 5;
 export const broke = (k) => ITEMS[k].name + (ITEMS[k].she ? " сломалась" : " сломался");

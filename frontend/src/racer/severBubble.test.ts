@@ -417,7 +417,7 @@ describe('Sever talks in the game', () => {
     if (g.panel.mode) g.panel.close(true)
     expect([s.gear.gun?.k, s.gear.gun?.w]).toEqual(['pistol', 8])
     await sleep(250)
-    expect(text('#toast')).toMatch(/^Пистолет в руках\. Осталось 8 выстрелов$/)
+    expect(text('#toast')).toMatch(/^Пистолет в руках$/)
     expect(windows).toEqual(['store'])
   })
 })

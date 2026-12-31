@@ -416,7 +416,7 @@ export const SKILLS = {
   lock: { name: "Взломщик", art: "crowbar", step: 0.05, gives: [["Скорость взлома", more, "%"]], three: "Режете решётки пилой", five: "Вскрываете сейфы", ten: "Взлом почти бесшумный" },
   stamina: { name: "Выносливость", art: "water", step: 0.04, gives: [["Голод и жажда", less, "%"], ["Еда и вода дают", more, "%"]], five: "Кувырок вдвое дешевле", ten: "Ещё один ряд в рюкзаке" },
   health: { name: "Здоровье", art: "med", step: 0.03, gives: [["Здоровье", (v) => Math.round(100 + v * 100), ""]], five: "Бинты и аптечки +25%", ten: "Второй шанс раз за вылазку" },
-  smith: { name: "Оружейник", art: "gunbench", step: 0.05, gives: [["Пистолет, выстрелов", (v) => Math.round(ITEMS.pistol.wear * (1 + v)), ""], ["Износ вещей", less, "%"]], five: "Чините инструменты и биты", ten: "Затвор из обломков" },
+  smith: { name: "Оружейник", art: "gunbench", step: 0.05, gives: [["Новое оружие крепче", more, "%"], ["Износ вещей", less, "%"]], five: "Чините инструменты и биты", ten: "Затвор из обломков" },
 };
 // What a worn thing needs to be as good as new. Guns are not repaired: a used up one breaks.
 export const FIXES = {

@@ -2,7 +2,7 @@
 // goes into whatever is in front of him, also while he walks. First the rules, then the motor, then its life in the game.
 import { ITEMS } from "./data.js";
 import { bonus, buffed, equip, give, make, rank, slotCount, unequip, wearOut } from "./inventory.js";
-import { broke, num, shots } from "./guns.js";
+import { broke, num } from "./guns.js";
 import { grant, knows } from "./stock.js";
 import { brace, loosen, spin } from "./saw.js";
 import { hush, throttle } from "./sound.js";
@@ -62,14 +62,14 @@ export const OLD = 40;
 export function handOver(s, k = "chainsaw", w = OLD) {
   const it = ITEMS[k], old = s.gear[it.slot], own = [...Object.values(s.gear), ...s.bag, ...s.chest].some((o) => o?.k === k), some = it.wear ? { w } : {};
   if (powered(k) && own) return "";
-  const lies = (q) => (s.bag.some((o) => o?.k === q) ? " в рюкзаке" : " ждёт дома на складе"), much = !it.wear ? "" : powered(k) ? ": " + cuts(w) : it.slot === "gun" ? ": " + shots(w) : "";
+  const lies = (q) => (s.bag.some((o) => o?.k === q) ? " в рюкзаке" : " ждёт дома на складе");
   // It is his own from now on and stays with him at home, like everything he took along.
   if (s.took) s.took[k] = (s.took[k] || 0) + 1;
   // No place on him for it, or the same thing is there already.
-  if (!it.slot || old?.k === k) { grant(s, k, 1, some.w); return it.name + lies(k) + much; }
+  if (!it.slot || old?.k === k) { grant(s, k, 1, some.w); return it.name + lies(k); }
   s.gear[it.slot] = { ...make(k), ...some };
   if (powered(k)) { s.sheath = old?.k || s.sheath; s.count["once:" + k] = 1; }
-  const told = it.name + (["weapon", "gun"].includes(it.slot) ? " в руках" : " на вас") + much;
+  const told = it.name + (["weapon", "gun"].includes(it.slot) ? " в руках" : " на вас");
   if (!old) return told;
   grant(s, old.k, old.n, old.w);
   return told + ". " + ITEMS[old.k].name + lies(old.k);
@@ -282,7 +282,8 @@ export function createPower(g) {
       return true;
     },
     // The number on the big button, and the small one: it shows what a tap brings.
-    tally: (o) => (o && powered(o.k) ? "<b>" + left(o.w) + "</b>" : ""),
+    // How much of its chain is left is told by the ring around the button, not by a number.
+    tally: () => "",
     hud(hit, small, set, art, fist) {
       const own = mine(), i = own ? bladeIn(s) : sawIn(s), o = s.bag[i];
       hit.classList.toggle("few", !!own && few(own));
