@@ -20,6 +20,8 @@ import { NONE, createChart, keyOf } from "./mapcard.js";
 import * as bay from "./bayview.js";
 import * as car from "./gromview.js";
 import { homed } from "./carbay.js";
+import { createSkillpage } from "./skillpage.js";
+import { brisk, costs, force, plain } from "./skills.js";
 import { runs } from "./grom.js";
 import * as rig from "./rig.js";
 import { addTrunk, berthOf } from "./bay.js";
@@ -28,8 +30,6 @@ import { CROWD, MOST, WHO, isHall, unknown } from "./works.js";
 import * as labor from "./labor.js";
 import * as pins from "./pins.js";
 import { lineOf as wearLine, mendWord, share } from "./wear.js";
-import { createSkillpage } from "./skillpage.js";
-import { brisk, costs, force, plain } from "./skills.js";
 
 // What lies at home by its use: the round buttons beside the shelves.
 const KINDS = { all: ["Все вещи", "all"], raw: ["Материалы", "logs"], arms: ["Оружие и инструменты", "sword"], food: ["Еда и лекарства", "food"], wear: ["Одежда и броня", "shirt"] };
@@ -67,18 +67,16 @@ export function createPanel(g) {
   // Where something is made: in the big building, if it stands in the place of the old station.
   const madeIn = (k) => { const { at, order } = RECIPES[k]; return PLACE[STANDS[at] && replaced(s, at) ? STANDS[at][0] : at] + (order ? ", на заказ" : ""); };
   const source = (k) => (RECIPES[k] ? (RECIPES[k].at === "stove" ? "готовят на плите в доме" : RECIPES[k].at ? madeIn(k) : "крафт") + (FROM[k] ? ", " + FROM[k] : "") : FROM[k]);
-  // What a bandage says about itself is what it does for him, and not for a beginner.
-  const told = ({ note, quick, hp }, k) => (quick && hp ? note.replace(hp, cureOf(s, k)) : note);
   function about(k, crafting) {
     const from = !crafting && source(k), to = uses(k), gain = !crafting && BUFFS[ITEMS[k].buff];
-    return told(ITEMS[k], k) + (gain ? "<br><b>" + gain.name + ", " + ITEMS[k].long / 60 + " минут:</b> " + gain.note + "." : "") + (from ? "<br><b>Где взять:</b> " + from + "." : "") + (to.length ? "<br><b>Для чего:</b> " + to.slice(0, 5).join(", ") + (to.length > 5 ? " и другое" : "") + "." : "");
+    return ITEMS[k].note + (gain ? "<br><b>" + gain.name + ", " + ITEMS[k].long / 60 + " минут:</b> " + gain.note + "." : "") + (from ? "<br><b>Где взять:</b> " + from + "." : "") + (to.length ? "<br><b>Для чего:</b> " + to.slice(0, 5).join(", ") + (to.length > 5 ? " и другое" : "") + "." : "");
   }
   // What a thing does, in numbers. o: this very one, it may be worn.
   const facts = (k, o) => { const it = ITEMS[k] || {}; return [it.dmg && might(k) + (it.power ? " урона в секунду" : " урона"), it.toll && costs(s, k), it.aim && "точность " + sureOf(s, k) + "%", it.def && "защита " + it.def + "%", it.food && "+" + it.food + " еды", it.water > 0 && "+" + it.water + " воды", it.hp && (it.hp > 0 ? "+" + cureOf(s, k) : "−" + -it.hp) + " здоровья"].filter(Boolean).join(", "); };
   const verb = (it) => (["weapon", "gun"].includes(it.slot) ? "В руки" : it.slot === "knife" ? "На пояс" : it.slot ? "Надеть" : it.quick ? "Лечиться" : it.water && !it.food ? "Выпить" : it.food ? "Съесть" : "Применить"), usable = (it) => !!(it.food || it.water || it.hp || it.slot);
   // How sure a gun is in his hands. How much of a thing is left is told by its line, never by a number.
   // What wears out and what it takes to make it whole again: how much of that there is, as long as it is not enough.
-  const ready = (o) => (isGun(o.k) ? "Точность " + sureOf(s, o.k) + "%.<br>" : powered(o.k) ? might(o.k) + " урона в секунду.<br>" : ITEMS[o.k].def ? "Защита " + ITEMS[o.k].def + "%.<br>" : ITEMS[o.k].toll ? costs(s, o.k).replace("у", "У") + ".<br>" : "");
+  const ready = (o) => (isGun(o.k) ? "Точность " + sureOf(s, o.k) + "%.<br>" : powered(o.k) ? might(o.k) + " урона в секунду.<br>" : ITEMS[o.k].def ? "Защита " + ITEMS[o.k].def + "%.<br>" : ITEMS[o.k].toll ? costs(s, o.k).replace("у", "У") + ".<br>" : ITEMS[o.k].quick ? "Восстанавливает " + cureOf(s, o.k) + " здоровья.<br>" : "");
   const fixing = (o) => (canMend(s, o) && leftOf(o) < 1 ? "<b>" + mendWord(o.k) + ":</b> " + Object.entries(FIXES[o.k]).map(([k, n]) => ITEMS[k].name.toLowerCase() + " " + n + (count(s, k) < n ? ", есть " + count(s, k) : "")).join(", ") + ".<br>" : "");
   const mender = (o) => btn("mend", mendWord(o.k), "", leftOf(o) >= 1 || !!missing(s, FIXES[o.k]).length);
   // The storehouse in one line, for the backpack.

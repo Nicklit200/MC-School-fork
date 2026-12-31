@@ -307,7 +307,7 @@ describe('Sever inventory', () => {
     while (inv.canLearn(s, 'melee')) { const before = inv.points(s); inv.learn(s, 'melee'); paid.push(before - inv.points(s)) }
     expect(paid).toEqual([1, 1, 1, 1, 1, 2, 2, 2, 2, 2])
     for (const k of ['health', 'stamina', 'smith', 'legs', 'shoot']) while (inv.rank(s, k) < 10) expect(inv.learn(s, k), k).toBe(true)
-    expect([inv.points(s), inv.spent(s), inv.maxHp(s)]).toEqual([0, 90, 133])
+    expect([inv.points(s), inv.spent(s), inv.maxHp(s)]).toEqual([0, 90, 137])
     expect(inv.learn(s, 'lock')).toBe(false)
     s.gear.back = inv.make('armypack')
     expect(inv.slotCount(s)).toBe(s.bag.length)

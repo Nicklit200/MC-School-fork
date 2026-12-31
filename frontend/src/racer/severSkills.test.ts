@@ -280,7 +280,7 @@ describe('Sever skills: the game does what their page says', () => {
     // What a strong house gives him is in that number as well: it is the one he has before his eyes.
     const { house } = s.estate
     s.estate.house = 2
-    expect([page('health').now[0], inv.maxHp(s)]).toEqual([148, 148])
+    expect([page('health').now[0], inv.maxHp(s)]).toEqual([152, 152])
     s.estate.house = house
     // More life is there at once.
     Object.assign(s, { skills: {}, xp: 1000, hp: 70 })

@@ -89,9 +89,9 @@ export const ITEMS = {
   soda: { name: "Лимонад", max: 10, note: "Выдохся, но пить можно.", water: 32, sound: "drink" },
   water: { name: "Бутылка воды", max: 10, note: "Чистая вода. Дома пить можно из колодца.", water: 40, sound: "drink" },
   // tend: so many seconds it takes to put it on in the run through the fog, see roads.js. The more it heals, the longer.
-  bandage: { name: "Бинт", max: 10, note: "Восстанавливает 25 здоровья.", hp: 25, tend: 2, quick: true, sound: "bandage" },
-  med: { name: "Аптечка", max: 5, note: "Восстанавливает 60 здоровья.", hp: 60, tend: 3, quick: true, sound: "bandage" },
-  kit: { name: "Армейская аптечка", max: 3, note: "Восстанавливает 120 здоровья. Лежит в карантине, сейфах и у солдат.", hp: 120, tend: 4.5, quick: true, sound: "bandage" },
+  bandage: { name: "Бинт", max: 10, note: "Останавливает кровь.", hp: 25, tend: 2, quick: true, sound: "bandage" },
+  med: { name: "Аптечка", max: 5, note: "Бинты, йод и таблетки.", hp: 60, tend: 3, quick: true, sound: "bandage" },
+  kit: { name: "Армейская аптечка", max: 3, note: "Лежит в карантине, сейфах и у солдат.", hp: 120, tend: 4.5, quick: true, sound: "bandage" },
   kevlar: { name: "Кевларовая ткань", max: 10, note: "Для брони, которая держит удары горожан." },
   motor: { name: "Электромотор", max: 5, note: "Сердце дисковой пилы." },
   engine: { name: "Бензомотор", max: 1, note: "Из старой бензопилы. Пила ломается, а он остаётся." },
@@ -436,11 +436,11 @@ export const TOP = 100;
 export const SKILLS = {
   gather: { name: "Добытчик", art: "axe", first: 0.2, step: 0.075, note: "Больше с дерева, камня, куста и туши", marks: { 5: "Дерево и камень: на удар меньше", 10: "Топор и кирка не ломаются" } },
   smith: { name: "Мастер", art: "bench", first: 0.15, step: 0.05, note: "Делаете быстрее, иногда сразу две вещи", marks: { 3: "Чините инструменты и биты", 5: "Оружие и вещи в 1,5 раза крепче", 10: "Запчасть из сломанного оружия" } },
-  legs: { name: "Ноги", art: "boots", first: 0.08, step: 0.015, note: "Быстрее бег, дальше и чаще перекат", marks: { 5: "Бьёте и стреляете на ходу", 10: "После переката рывок" } },
+  legs: { name: "Ноги", art: "boots", first: 0.08, step: 0.02, note: "Быстрее бег, дальше и чаще перекат", marks: { 5: "Бьёте и стреляете на ходу", 10: "После переката рывок" } },
   shoot: { name: "Стрелок", art: "pistol", first: 0.12, step: 0.035, note: "Меньше тратите выстрелов, чаще попадаете", marks: { 5: "Стрельба на 25% быстрее", 10: "Первый выстрел точный" } },
   stamina: { name: "Выносливость", art: "water", first: 0.15, step: 0.05, note: "Меньше тратите еды и воды", marks: { 5: "Перекат вдвое дешевле", 10: "Ещё один ряд в рюкзаке" } },
-  melee: { name: "Сила", art: "machete", first: 0.1, step: 0.025, note: "Бьёте сильнее и чаще", marks: { 5: "Удар может оглушить", 10: "Каждый 4-й удар мощный" } },
-  health: { name: "Здоровье", art: "med", first: 0.1, step: 0.025, note: "Больше здоровья, лучше лечат бинты", marks: { 5: "Раны заживают вдвое быстрее", 10: "Второй шанс раз за вылазку" } },
+  melee: { name: "Сила", art: "machete", first: 0.1, step: 0.03, note: "Бьёте сильнее и чаще", marks: { 5: "Удар может оглушить", 10: "Каждый 4-й удар мощный" } },
+  health: { name: "Здоровье", art: "med", first: 0.1, step: 0.03, note: "Больше здоровья, лучше лечат бинты", marks: { 5: "Раны заживают вдвое быстрее", 10: "Второй шанс раз за вылазку" } },
   lock: { name: "Взломщик", art: "crowbar", first: 0.2, step: 0.04, note: "Замки и сейфы быстрее и тише", marks: { 3: "Режете решётки пилой", 5: "Вскрываете сейфы", 10: "Взлом почти бесшумный" } },
 };
 // What a worn thing needs to be as good as new. Guns are not repaired: a used up one breaks. Tools take a trained hand, clothes and

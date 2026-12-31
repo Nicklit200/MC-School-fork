@@ -313,7 +313,7 @@ describe('Sever skills', () => {
     expect([0, 5, 10].map((n) => inv.effort(at('stamina', n)).toFixed(2))).toEqual(['1.00', '0.65', '0.40'])
     expect([0, 4, 10].map((n) => inv.rollPrice(at('stamina', n)).toFixed(2))).toEqual(['1.00', '0.70', '0.28'])
     expect(inv.rollPrice(at('stamina', 5))).toBeLessThan(0.5)
-    expect([inv.maxHp(at('health', 1)), inv.cureOf(at('health', 0), 'bandage'), inv.cureOf(at('health', 1), 'bandage'), inv.cureOf(at('health', 10), 'bandage')]).toEqual([110, 25, 29, 38])
+    expect([inv.maxHp(at('health', 1)), inv.cureOf(at('health', 0), 'bandage'), inv.cureOf(at('health', 1), 'bandage'), inv.cureOf(at('health', 10), 'bandage')]).toEqual([110, 25, 28, 38])
     s.gear.back = inv.make('pack')
     expect([inv.slotCount(at('stamina', 9)), inv.slotCount(at('stamina', 10))]).toEqual([15, 20])
     // In the hands of a master an axe is good for half as many blows again.
