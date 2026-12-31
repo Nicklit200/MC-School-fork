@@ -9,6 +9,7 @@ import { v8 } from "./roar.js";
 import { break8 } from "./ramming.js";
 import "./howls.js";
 import { num } from "./guns.js";
+import { fleet } from "./skills.js";
 
 // Half of the screen is a direction. A narrow strip in the middle means straight on.
 export const sideOf = (x, w) => { const u = x / w - 0.5; return Math.abs(u) < 0.03 ? 0 : Math.sign(u); };
@@ -190,7 +191,7 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
     else if (e.t === "crash8") { play("smash"); view.dash?.stop(e.side); view.dash?.fly("sparks", run.x, -run.m - 1.6, 14); dentBy(e.n); }
     else if (e.t === "boost") { play("boost"); view.dash?.bump(0, 0.5); }
     else if (e.t === "broken") { letGo(); play("boil"); view.dash?.boil(); say("«Гром» заглох! Дальше пешком", 3.4); }
-    else if (e.t === "alight") { view.alight(); play("door"); slow = 0; tipUntil = run.t + 5; box.classList.remove("driving"); }
+    else if (e.t === "alight") { run.smooth = fleet(s); view.alight(); play("door"); slow = 0; tipUntil = run.t + 5; box.classList.remove("driving"); }
     // The motorcycle takes the small ones along, the big ones and the trees take him off it.
     else if (e.t === "ram") { view.ram(); play("ram", e.n ? 1 : 0.6, undefined, pan * 0.4); if (e.n) { onHurt?.(run.hp); flash = 1; lose(e.n, true); } }
     else if (e.t === "thrown") { seized(); view.thrown(Math.sign(pan)); play("crash"); onHurt?.(run.hp); lose(e.n); say(e.thing ? "Вы вылетели из седла. Поднимаю мотоцикл" : "Громила сбил вас. Поднимаю мотоцикл", 2.2); }

@@ -14,8 +14,8 @@ METAL.plate = { ...METAL.ingot };
 // ---------- the fire ----------
 // down, up: so many ways of the lever in a second. lag: so long the air needs into the coals.
 export const AIR = { down: 4, up: 1 / 0.42, lag: 0.3, cold: 0.32, hot: 0.5, dip: 0.09, grace: 0.4 };
-// soft: the first time ever with this metal: the gold is wider on both sides.
-export const fire = (k, lot, { hot = false, soft = false } = {}) => { const m = METAL[k], w = soft ? 0.04 : 0; return { m, lot, gold: [m.gold[0] - w, m.gold[1] + w], T: hot ? AIR.hot : AIR.cold, p: [0, 0], air: 0, melt: 0, over: 0, bad: 0, dips: 0, sec: (3.2 + 1.1 * (lot - 1)) * m.long }; };
+// soft: the first time ever with this metal: the gold is wider on both sides. brief: this part of the time it takes a trained hand.
+export const fire = (k, lot, { hot = false, soft = false, brief = 1 } = {}) => { const m = METAL[k], w = soft ? 0.04 : 0; return { m, lot, gold: [m.gold[0] - w, m.gold[1] + w], T: hot ? AIR.hot : AIR.cold, p: [0, 0], air: 0, melt: 0, over: 0, bad: 0, dips: 0, sec: (3.2 + 1.1 * (lot - 1)) * m.long * brief }; };
 // want: how far his thumb has pulled each of the two levers, from 0 to 1. Returns true when all of it is liquid and hot enough.
 export function blow(q, dt, want) {
   const { m } = q, [lo, hi] = q.gold;

@@ -5,6 +5,7 @@ import { createHandiwork } from "./handiwork.js";
 import * as labor from "./labor.js";
 import { foundry } from "./foundry.js";
 import { sawing } from "./sawing.js";
+import { brisk } from "./skills.js";
 
 // Where he stands: the wing, the one thing in it that the deed takes apart, and the deed.
 const FURNACE = { id: "smeltery", only: "furnace", deed: foundry }, SAW = { id: "carpentry", only: "sawtable", deed: sawing };
@@ -27,7 +28,7 @@ export function createCrafts(g) {
     spent = 0;
     const credit = (v) => { n += v.n; fresh = true; g.made(v.k, v.n); s.count["by:" + v.k] = (s.count["by:" + v.k] || 0) + v.n; }, goes = s.count[key] || 0;
     const job = {
-      t, k, first: !(s.count["by:" + k] > 0), talk: goes < READS || !(s.count["by:" + k] > 0), deft: goes >= DEFT, hot: s.time - (warm[t] ?? -HOT) < HOT,
+      t, k, first: !(s.count["by:" + k] > 0), talk: goes < READS || !(s.count["by:" + k] > 0), deft: goes >= DEFT, hot: s.time - (warm[t] ?? -HOT) < HOT, brief: 1 - brisk(s),
       // So many he can still make, and the same in words, as the plate over the station says it.
       get left() { return labor.reach(s, t); },
       words: () => { const m = labor.mineOf(s, t); return m ? labor.count(m) : ""; },
