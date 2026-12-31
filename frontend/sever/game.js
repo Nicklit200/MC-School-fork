@@ -459,7 +459,14 @@ function load(arrive, keep) {
   life.start();
   // Whoever sits on something stays where that is.
   if (!taken2()) unstick(s);
+  // A new wall and what stands before it may have shut him in: then he stands before his door.
+  if (!s.zone && !s.l && !taken2() && shutIn(s)) [s.x, s.z] = ARRIVE;
   save();
+}
+// Does no way lead from here to the door of the house? Only the end of a real way tells it: a gap may be as wide as he is.
+function shutIn(o) {
+  const [x, z] = ARRIVE, end = world.path({ x: o.x, z: o.z, l: 0 }, { x, z, l: 0 }, 30000, "hero").at(-1) || o;
+  return Math.hypot(end.x - x, end.z - z) > 1.5;
 }
 function unstick(o) {
   // Nobody is pushed through a wall into another room.
@@ -1866,9 +1873,7 @@ function raisePart(id) {
   load(false, true);
   // Whoever lies where a wall stands now lies beside it.
   for (const c of corpses) if (world.blocked(c.x, c.z, 0.2)) { unstick(c); for (const m of [c.g, c.stain]) if (m) Object.assign(m.position, { x: c.x, z: c.z }); }
-  // Nobody is shut in between a new wall and an old car: from everywhere a way leads to the door.
-  const free = (x, z) => !world.blocked(x, z, 0.2) && world.joined({ x, z }, { x: ARRIVE[0], z: ARRIVE[1] }, "hero");
-  if (!s.l && !taken2() && !free(s.x, s.z)) [s.x, s.z] = ARRIVE;
+  const free = (x, z) => !world.blocked(x, z, 0.2) && !shutIn({ x, z });
   // Everybody is still where he was, unless a wall stands there now.
   for (const p of life.list) { const q = stood.get(p.k); if (q && free(q[0], q[1])) { Object.assign(p.o, { x: q[0], z: q[1] }); Object.assign(p, { dir: q[2], at: null, way: null }); } }
   camAt.set(x, y, z);
