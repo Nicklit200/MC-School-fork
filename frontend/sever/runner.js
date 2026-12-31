@@ -1,6 +1,7 @@
 // The run itself: keeps the clock, reads fingers and keys and shows what the rules in roads.js say.
 import { createFog } from "./fog.js";
-import { RUN, canShoot, feelOf, finishRun, foesOf, left, startRun, stepRun, total } from "./roads.js";
+import { RUN, canShoot, feelOf, finishRun, foesOf, left, percent, startRun, stepRun, total } from "./roads.js";
+import { bar, saying, shade } from "./clearing.js";
 import { glyph } from "./icons.js";
 import { play } from "./sound.js";
 import { rev } from "./fogsound.js";
@@ -27,14 +28,14 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
   view.warm(R);
   // As long as he sits in the car nothing gets hold of him: what is hit is the car, and that is what stands in the corner.
   const seated = () => !!run.feel?.car;
-  let acc = 0, wantShot = null, wantStab = false, wantHeal = false, wantBoost = false, paused = false, over = false, closed = false, walked = 0, dry = false, tipUntil = 4.5, note = "", noteUntil = 0;
+  let dead = false, bitten = 0, acc = 0, wantShot = null, wantStab = false, wantHeal = false, wantBoost = false, paused = false, over = false, closed = false, walked = 0, dry = false, tipUntil = 4.5, note = "", noteUntil = 0;
   const mouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
-  // How many live on this road, and at which landmarks nobody is left.
-  const living = run.living, quietAt = left(s, road);
+  // At which landmarks nobody is left, and how far the road will be cleared when he arrives with those he has got so far.
+  const all = total(road), gone = all - run.living, quietAt = left(s, road), soon = () => percent(gone + run.killed.length, all);
   const marks = (back ? [...road.groups].reverse() : road.groups).map((g) => ({ g, m: back ? road.length - g.at : g.at }));
   box.id = "run";
   box.className = (feel.car ? "driving" : "") + (tour ? " tour" : "");
-  box.innerHTML = '<div class="haze"></div><div class="life"><b></b><i class="line"><i></i></i><em></em></div><div class="way"><b></b><div class="line"><i></i>' + (tour ? [] : marks).map((k) => '<u style="left:' + (100 * k.m) / road.length + '%"></u>').join("") + '</div><small></small></div><button class="hold" data-run="pause" aria-label="Пауза">' + glyph("pause") + '</button>' + (tour ? '<button class="skip" data-run="skip">Сразу на место</button>' : "") + '<div class="arrow l">' + glyph("prev") + '</div><div class="arrow r">' + glyph("next") + '</div><i class="pad l">' + glyph("prev") + '</i><i class="pad r">' + glyph("next") + '</i><button class="fire" data-run="fire" aria-label="Выстрел" hidden>' + (art || glyph("bullet")) + '<b></b></button><button class="boost" data-run="boost" aria-label="Форсаж" hidden><svg viewBox="0 0 100 100"><circle class="v" cx="50" cy="50" r="46"/></svg>' + glyph("fire") + '<b>Форсаж</b></button><button class="balm" data-run="heal" aria-label="Лечиться" hidden>' + (balm?.art || "") + '<b></b></button><div class="combo" hidden></div><div class="kit"><span class="blade">' + glyph("knife") + '</span></div><p class="tip" role="status"></p><div class="grip" hidden><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><circle class="v" cx="50" cy="50" r="46"/></svg>' + glyph("knife") + '<b>Бейте ножом!</b></div><div class="slip" hidden></div>';
+  box.innerHTML = '<div class="haze"></div><div class="life"><b></b><i class="line"><i></i></i><em></em></div><div class="way"><b></b><div class="line"><i></i>' + (tour ? [] : marks).map((k) => '<u style="left:' + (100 * k.m) / road.length + '%"></u>').join("") + '</div><small></small></div><button class="hold" data-run="pause" aria-label="Пауза">' + glyph("pause") + '</button>' + (tour ? '<button class="skip" data-run="skip">Сразу на место</button>' : "") + '<div class="arrow l">' + glyph("prev") + '</div><div class="arrow r">' + glyph("next") + '</div><i class="pad l">' + glyph("prev") + '</i><i class="pad r">' + glyph("next") + '</i><button class="fire" data-run="fire" aria-label="Выстрел" hidden>' + (art || glyph("bullet")) + '<b><i></i></b></button><button class="boost" data-run="boost" aria-label="Форсаж" hidden><svg viewBox="0 0 100 100"><circle class="v" cx="50" cy="50" r="46"/></svg>' + glyph("fire") + '<b>Форсаж</b></button><button class="balm" data-run="heal" aria-label="Лечиться" hidden>' + (balm?.art || "") + '<b></b></button><div class="combo" hidden></div><div class="kit"><span class="blade">' + glyph("knife") + '</span></div><p class="tip" role="status"></p><div class="grip" hidden><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><circle class="v" cx="50" cy="50" r="46"/></svg>' + glyph("knife") + '<b>Бейте ножом!</b></div><div class="slip" hidden></div>';
   document.body.append(box);
   const $ = (q) => box.querySelector(q), dots = [...box.querySelectorAll(".way u")];
   const say = (t, sec = 2) => { note = t; noteUntil = run.t + sec; };
@@ -82,6 +83,8 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
   const seized = () => { keys.delete("Space"); trigger = null; wantShot = null; wantStab = wantHeal = false; };
   const letGo = () => { fingers.clear(); keys.clear(); trigger = null; wantShot = null; wantStab = wantHeal = false; };
   function key(e) {
+    // The card that he is dead is not one of these here, and its button wants to be pressed.
+    if (dead) return;
     const on = e.type === "keydown";
     if (e.code === "Space") { if (on && !paused && !over) keys.add("Space"); else keys.delete("Space"); }
     if (["KeyA", "ArrowLeft", "KeyD", "ArrowRight"].includes(e.code)) { if (on && !paused) keys.add(e.code); else keys.delete(e.code); }
@@ -139,7 +142,10 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
     if (over) return;
     paused = on;
     letGo();
-    card(on ? "<h1>Пауза</h1><p>" + names.to + ": ещё " + num(Math.ceil(road.length - run.m), "метр", "метра", "метров") + '.</p><footer><button data-run="on" class="gold">Продолжить</button><button data-run="quit">Вернуться</button></footer>' : null);
+    // Whoever turns round is no dead man: he is back where he set out, with all he carries, but whom he has got on this run does not count.
+    // Out of a grip nobody turns round, and badly hurt he would not get far either: this is no door out of his death.
+    const stuck = retry || tour ? "" : run.held ? "Вас держат, назад не повернуть." : run.hp <= run.max / 4 ? "Вы ранены, назад не добежать." : "";
+    card(on ? "<h1>Пауза</h1><p>" + names.to + ": ещё " + num(Math.ceil(road.length - run.m), "метр", "метра", "метров") + ". " + (retry || tour ? "" : stuck || "Если повернуть назад, рюкзак цел, но убитые не в счёт.") + '</p><footer><button data-run="on" class="gold">Продолжить</button>' + (stuck ? "" : '<button data-run="quit">' + (retry || tour ? "Вернуться" : "Повернуть назад") + "</button>") + "</footer>" : null);
   }
   function card(html) { const c = $(".slip"); if (html && c.hidden) shown = performance.now(); c.hidden = !html; c.innerHTML = html || ""; c.querySelector("button")?.focus({ preventScroll: true }); }
   // So many of them groan that the ear needs a rest between two.
@@ -147,6 +153,7 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
   const voice = (name, v, pan, rest) => { if (run.t < hush) return; hush = run.t + rest; play(name, v, undefined, pan); };
   function event(e) {
     const f = e.id ? run.near.find((o) => o.id === e.id) || run.foes.find((o) => o.id === e.id) : null, pan = f ? Math.max(-0.95, Math.min(0.95, (f.x - run.x) / 7)) : 0;
+    if (f && ["hurt", "ram", "thrown"].includes(e.t)) bitten = Math.sign(pan);
     if (e.t === "seen" && f.look === "bloater" && gun && armed()) teach("bloater", "Бурдюк: выстрел издали, и он снесёт всех рядом");
     if (e.t === "wake") voice("groan", 0.85, pan, 0.3);
     else if (e.t === "seen") { if (f.do === "drift" || f.do === "stand") voice("groan", 0.35, pan, 0.8); }
@@ -203,10 +210,17 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
     else if (e.t === "stab") { view.stab(); onStab?.(); play("hit"); play("die"); flash = 1; say("Нож сломался, зато вы живы"); }
     else if (e.t === "hurt") { onHurt?.(run.hp); view.hurt(); play("hurt"); lose(e.n); }
     else if (e.t === "lost") {
+      const left = Math.ceil(road.length - run.m);
       over = true;
       play("death");
-      onLost?.();
-      card("<h1>Вас повалили</h1><p>До цели оставалось " + num(Math.ceil(road.length - run.m), "метр", "метра", "метров") + ". " + (retry ? "" : "Вы доползли назад и отдышались, половина здоровья при вас. ") + "Зомби этого забега остались в тумане.</p>" + '<footer><button data-run="again" class="gold">Ещё раз</button><button data-run="quit">Вернуться</button></footer>');
+      // A try costs nothing, and he may go once more. In earnest he is dead: he falls, what is on the glass goes, and the rest is said
+      // by whoever has sent him here. A tree is no zombie.
+      if (retry) return card("<h1>Вас повалили</h1><p>До цели оставалось " + num(left, "метр", "метра", "метров") + ". Зомби этого забега остались в тумане.</p>" + '<footer><button data-run="again" class="gold">Ещё раз</button><button data-run="quit">Вернуться</button></footer>');
+      dead = true;
+      letGo();
+      view.die(bitten);
+      box.classList.add("dead");
+      onLost?.({ left, home: back && !road.from, crash: !!run.off && !run.near.some((o) => o.id === run.off.id) });
     } else if (e.t === "done") { if (tour) end(true); else finish(); }
   }
   // The same for the car, and it is written down at once.
@@ -232,11 +246,25 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
     if (!keep()) return card("<h1>Прогресс не записан</h1><p>Браузер не дал сохранить этот забег. Освободите место или разрешите хранение данных и попробуйте ещё раз.</p>" + '<footer><button data-run="keep" class="gold">Сохранить ещё раз</button><button data-run="next">Продолжить так</button></footer>');
     report();
   }
+  // The bar begins where it stood before this run and grows to where it stands now, the number with it.
+  let grown = null;
   function report() {
-    const rest = result.left.reduce((a, b) => a + b, 0), cell = (name, v, k = "") => '<li class="' + k + '">' + name + "<b>" + v + "</b></li>";
+    const cell = (name, v, k = "") => '<li class="' + k + '">' + name + "<b>" + v + "</b></li>";
     play(result.freed ? "chapter" : "task");
     const text = run.left && names.stuck ? names.stuck : result.freed ? "Дорога свободна. " + names.link + " Теперь туда и обратно можно " + (wheels ? "ездить спокойно." : "ходить без забега.") + (names.opens || "") : names.advice || (result.killed ? "С каждым убитым толпа в тумане редеет." : "");
-    card("<h1>" + names.here + "</h1>" + (text ? "<p>" + text + "</p>" : "") + '<ul class="fields three">' + cell(run.left ? "Проехали" : wheels ? "Проехали" : "Пробежали", (run.left ? Math.round(run.left) : road.length) + " м", "far") + cell(run.rammed ? (by === "grom" ? "Сбито" : "Убито и сбито") : "Убито", result.killed, result.killed ? "ok" : "") + cell("Осталось", rest ? rest + "<small> из " + total(road) + "</small>" : glyph("check"), rest ? "" : "ok") + '</ul><footer><button data-run="next" class="gold">Дальше</button></footer>');
+    card("<h1>" + names.here + "</h1>" + (text ? "<p>" + text + "</p>" : "") + bar(result.was) + '<ul class="fields two">' + cell(run.left ? "Проехали" : wheels ? "Проехали" : "Пробежали", (run.left ? Math.round(run.left) : road.length) + " м", "far") + cell(run.rammed ? (by === "grom" ? "Сбито" : "Убито и сбито") : "Убито", result.killed, result.killed ? "ok" : "") + '</ul><footer><button data-run="next" class="gold">Дальше</button></footer>');
+    grown = { t: -0.45, n: result.was };
+  }
+  function grow(dt) {
+    const { was, now } = result, u = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : Math.min(1, Math.max(0, (grown.t += dt) / 0.9)), n = Math.round(was + (now - was) * (1 - (1 - u) ** 3)), el = $(".slip .cleared");
+    if (u < 1 && n === grown.n) return;
+    grown = u < 1 ? { ...grown, n } : null;
+    if (!el) return;
+    // The last step brings the sign that it is free.
+    if (n >= 100) return void (el.outerHTML = bar(n));
+    el.dataset.k = shade(n);
+    el.firstChild.style.width = n + "%";
+    el.lastChild.textContent = saying(n);
   }
   function end(done, how) {
     if (closed) return;
@@ -283,6 +311,7 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
     }
     if (closed) return;
     if (!paused && !over) { if (!seated()) heart(dt); if (wheels && run.by !== "foot") rush(); if (seated()) { if (!run.wreck) v8(view.dash.revs, { load: run.pace < 0.9 || run.car.boost ? 1 : 0.55, blower: !!run.car.kit.turbo }); } else if (engine && run.by !== "foot") rev(run.off ? (run.off.t > 1.4 ? 0.1 : 0) : 0.12 + view.revs * 0.88, run.pace, Math.abs(run.vx) / feel.strafe); }
+    if (grown) grow(dt);
     view.move(run, paused ? 0 : dt * (slow > 0 ? 0.42 : 1));
     R.setClearColor(view.scene.fog.color, 1);
     R.render(view.scene, view.cam);
@@ -311,14 +340,15 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
     life.querySelector("i i").style.width = 100 * part + "%";
     life.dataset.k = part <= 0.35 ? "low" : part <= 0.65 ? "mid" : "";
     set($(".way b"), "textContent", Math.ceil(road.length - run.m) + " м");
-    // Everybody he gets is one less on this road.
-    const more = Math.max(0, living - run.killed.length), few = $(".way small");
-    set(few, "textContent", tour ? "Дорога свободна" : living ? (more ? "Зомби на дороге: " + more : run.near.some((f) => f.state !== "down" && f.z > run.m) ? "Последние на этой дороге" : "Дорога пуста") : "");
+    // Everybody he gets brings it a little further.
+    const told = $(".way small");
+    // The card at the end says it itself, and would cover half of this.
+    set(told, "textContent", over ? "" : tour ? "Дорога свободна" : "Зачищено " + soon() + "%");
     flash = Math.max(0, flash - 0.03);
-    few.classList.toggle("hit", flash > 0);
+    told.classList.toggle("hit", flash > 0);
     $(".way .line i").style.width = (p * 100).toFixed(1) + "%";
-    // Red is only where somebody still waits.
-    dots.forEach((d, i) => d.classList.toggle("off", marks[i].m < run.m || !quietAt[road.groups.indexOf(marks[i].g)]));
+    // Red is only where somebody still waits, and nowhere any more when he has got the last of them.
+    dots.forEach((d, i) => d.classList.toggle("off", marks[i].m < run.m || soon() >= 100 || !quietAt[road.groups.indexOf(marks[i].g)]));
     const fire = $(".fire");
     fire.hidden = !gun || over || !!run.off || inside || tour;
     const hot = $(".boost");
@@ -326,7 +356,7 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
     if (!hot.hidden) { const { boost, cool } = run.car; hot.classList.toggle("on", !cool); hot.classList.toggle("burns", boost > 0); hot.querySelector(".v").style.strokeDashoffset = String(289 * (boost > 0 ? 1 - boost / break8.FIRE : cool / (break8.FIRE + break8.COOL))); }
     if (!$(".combo").hidden && run.t - comboAt > 1.3) $(".combo").hidden = true;
     // The button lights up while somebody is near enough.
-    if (gun) { set($(".fire b"), "textContent", String(n)); fire.classList.toggle("empty", !n); fire.classList.toggle("few", n < few); fire.classList.toggle("on", !!n && !run.held && run.wait <= 0 && !!target()); }
+    if (gun) { const left = Math.min(1, n / (few * 5 || 1)), bar = $(".fire b i").style, wide = Math.ceil(left * 100) + "%"; if (bar.width !== wide) bar.width = wide; fire.classList.toggle("empty", !n); fire.classList.toggle("some", left < 0.6 && left >= 0.3); fire.classList.toggle("few", left < 0.3); fire.classList.toggle("on", !!n && !run.held && run.wait <= 0 && !!target()); }
     const cure = $(".balm"), rest = balm?.left() || 0;
     cure.hidden = !rest || over || !!run.off || inside || tour;
     if (rest) { set($(".balm b"), "textContent", rest > 1 ? String(rest) : ""); cure.classList.toggle("on", run.max - run.hp >= Math.min(balm.hp, run.max / 2) && !run.held); }

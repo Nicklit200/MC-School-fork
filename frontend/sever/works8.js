@@ -69,14 +69,21 @@ export function createWorks(g) {
   }
   // Up and down in the cage of steel.
   function ride(to) { g.play("hoist8"); g.veil(() => { g.land(to); g.play("bolt8", 0.6); }); }
+  // The gold that finds no room in his backpack stays in the safe until he comes back for it.
+  const gold = () => s.places[MALL]?.gold || [];
+  function loot8(list) {
+    const rest = [];
+    list.forEach(([k, n], i) => { const no = give(s, k, n); if (no) rest.push([k, no]); if (n - no) g.later(300 + i * 330, () => g.float("+" + (n - no) + " " + ITEMS[k].name, "good", k)); });
+    if (rest.length) (s.places[MALL] ??= {}).gold = rest; else if (s.places[MALL]) delete s.places[MALL].gold;
+    return rest.length;
+  }
   function open() {
+    if (did(s, "plan")) { if (loot8(gold())) g.fail("Рюкзак полон"); else g.play("clang", 0.7); return g.changed(); }
     if (give(s, "plan2", 1)) return g.fail("Ваш рюкзак полон");
     mark("plan");
-    let lost = 0;
-    for (const [k, n] of [["gold", 4], ["gem", 1]]) lost += give(s, k, n);
-    g.play("clang", 0.7); g.play("chapter"); g.float("+1 " + ITEMS.plan2.name, "good"); g.gainXp(150);
+    g.play("clang", 0.7); g.play("chapter"); g.float("+1 " + ITEMS.plan2.name, "good", "plan2"); g.gainXp(150);
     g.banner("Часть 2 из 3", "Чертёж тарана и брони");
-    if (lost) g.later(1200, () => g.say("Золото не поместилось в рюкзак"));
+    if (loot8([["gold", 4], ["gem", 1]])) g.later(1200, () => g.say("Рюкзак полон. Золото ждёт в сейфе"));
     g.later(3600, () => tell("plan", 25));
     if (W.safe8) W.safe8.visible = true;
     g.changed();
@@ -93,7 +100,7 @@ export function createWorks(g) {
     lever: () => ({ on: () => !lit(s), key: "Запустить генератор", no: () => (fuel() ? "" : "Генератор: нужна канистра бензина"), busy: "Завожу генератор", sound: "crank", loud: 6, done: start }),
     hoist: () => ({ on: () => true, key: "Подняться на рынок", no: () => lifts(s), busy: "Вызываю подъёмник", sound: "beep7", done: () => ride(SPOTS8.top) }),
     top: () => ({ on: () => true, key: "Спуститься на парковку", no: () => lifts(s), busy: "Вызываю подъёмник", sound: "beep7", done: () => ride({ ...SPOTS8.hoist, z: SPOTS8.hoist.z + 0.3 }) }),
-    safe: () => ({ on: () => !did(s, "plan"), key: "Открыть сейф ключом", no: () => safe(s), busy: "Открываю сейф", sound: "dial", done: open }),
+    safe: () => ({ on: () => !did(s, "plan") || gold().length > 0, get key() { return did(s, "plan") ? "Забрать золото" : "Открыть сейф ключом"; }, no: () => safe(s), get busy() { return did(s, "plan") ? "Забираю золото" : "Открываю сейф"; }, get sound() { return did(s, "plan") ? "rummage" : "dial"; }, done: open }),
     book: () => ({ on: () => !s.count["once:book8"], key: "Прочитать учебник", busy: "Читаю", sound: "page8", done: read }),
   };
 

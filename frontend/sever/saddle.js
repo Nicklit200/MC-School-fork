@@ -372,6 +372,8 @@ export function createSaddle(g) {
     } else r.g.position.y += (on.lift + 0.03) * k + over * 0.12;
   }
   // His figure stands straight again.
+  // He is dead: it tips over beside him. u: how far.
+  const tip = (u) => { if (!on) return; on.m.body.rotation.z = u * (on.k === "moto" ? 1.12 : 1.36); on.m.body.position.y = 0.1 * u; };
   const upright = (r) => { if (r.fell && !on) { r.g.rotation.order = "XYZ"; r.g.rotation.x = r.g.rotation.z = 0; r.fell = false; } };
 
   // ---------- the buttons while he sits on it ----------
@@ -400,7 +402,7 @@ export function createSaddle(g) {
   }
 
   return {
-    enter, leave, forget, hand, use, hold, animate, posture, upright, come, fall, off, key, climb,
+    enter, leave, forget, tip, hand, use, hold, animate, posture, upright, come, fall, off, key, climb,
     // A place on it: for the mark over it, wherever it stands.
     where(k) { const o = find(k); return o ? { x: o.x, z: o.z, high: 1.75, l: 0 } : null; },
     gaze: (at) => (on || abs(eye.x) + abs(eye.z) > 0.05 ? { x: at.x + eye.x, z: at.z + eye.z } : at),

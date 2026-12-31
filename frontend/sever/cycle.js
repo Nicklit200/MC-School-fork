@@ -123,6 +123,11 @@ export const got = (s, k) => own(s, k) + (bike(s) ? 0 : on(s, "bike", k));
 export const ALL = PARTS.reduce((a, k) => a + BUILDS.bike.cost[k], 0), found = (s) => PARTS.reduce((a, k) => a + Math.min(needs(k), got(s, k)), 0);
 // What is still missing: six pieces in the beginning, the wheel twice among them, nothing as soon as the bicycle stands.
 export const lack = (s) => (bike(s) ? [] : PARTS.flatMap((k) => Array(Math.max(0, needs(k) - got(s, k))).fill(k)));
+// What he has found on an old bicycle and had no room for: it waits there for him, wait: true, see strip() in parts.js. Only as long
+// as he still needs it.
+export const owed = (s) => { const miss = lack(s); return s.cycle.wrecks.filter((w) => w.wait && miss.includes(w.got)); };
+// What nobody has seen yet: a part that waits for him somewhere he need not look for once more.
+const unseen = (s) => { const out = lack(s); for (const w of owed(s)) if (out.includes(w.got)) out.splice(out.indexOf(w.got), 1); return out; };
 // He looks for them as soon as he has a bench to put them together at, and the frame comes first: nothing else holds without it.
 const settled = (s) => !!s.built?.some((b) => b.t === "bench" || b.t === STANDS.bench?.[0]);
 export const seeks = (s) => !bike(s) && settled(s);
@@ -137,8 +142,8 @@ const any = (list, r) => list[Math.min(list.length - 1, Math.floor(r * list.leng
 // He looks into a box of the wood or the quarry. Sometimes there is a part in it, and never while another one waits for
 // him on the same trip. Returns the part.
 export function chance(s, list, dice = Math.random) {
-  const q = s.cycle, miss = lack(s);
-  if (!NEAR.includes(s.zone) || !miss.length || !seeks(s) || miss[0] === FRAME) return null;
+  const q = s.cycle, miss = unseen(s);
+  if (!NEAR.includes(s.zone) || !miss.length || !seeks(s) || lack(s)[0] === FRAME) return null;
   // One in one trip, however many boxes there are.
   if (q.day === s.trips) return null;
   const left = Object.entries(s.rests).some(([id, l]) => id.startsWith(s.zone + ":") && l.some?.((o) => PARTS.includes(o?.k))), dry = q.dry++, at = !left && dice() < odds(dry) ? list.indexOf(null) : -1;
@@ -190,12 +195,16 @@ export function depart(s, place) {
   // Wherever it had stopped: at home it stands in its room again.
   if (s.grom) s.grom.left = place && q.out === "grom" && dead(s) ? 1 : 0;
   if (!owns(s, s.riding) || s.grom?.left || (!place && dead(s) && s.riding === "grom")) s.riding = "";
-  const num = () => Math.floor(r() * 1e9);
+  const num = () => Math.floor(r() * 1e9), late = [...owed(s), ...boxed(s, num)];
   if (!seeks(s) || !miss.length || !NEAR.includes(place)) q.wrecks = [];
   // The frame lies in every pine wood until he has it, near the way in and in the open, and nothing else beside it.
-  else if (miss[0] === FRAME) q.wrecks = place === 1 ? [{ zone: 1, seed: num(), look: 0, frame: true, got: "" }] : [];
+  else if (miss[0] === FRAME) q.wrecks = place === 1 && !late.some((w) => w.frame) ? [{ zone: 1, seed: num(), look: 0, frame: true, got: "" }] : [];
   else { const n = 2 + (r() < 0.5 ? 1 : 0), first = Math.floor(r() * LOOKS); q.wrecks = Array.from({ length: n }, (_, i) => ({ zone: place, seed: num(), look: (first + i) % LOOKS, got: "" })); }
+  // What he had no room for is not gone with the wood it lay in: in the next one of its kind it is the first he comes to.
+  q.wrecks.unshift(...late);
 }
+// A part he has seen in a box there and left behind waits for him in the same way.
+const boxed = (s, num) => { const miss = lack(s); return !NEAR.includes(s.zone) ? [] : Object.entries(s.rests).filter(([id]) => id.startsWith(s.zone + ":")).flatMap(([, l]) => (Array.isArray(l) ? l : []).filter((o) => miss.includes(o?.k))).map((o) => ({ zone: s.zone, seed: num(), look: num() % LOOKS, got: o.k, wait: true })); };
 // Where it lies, with room around it: the first one not far from where he comes in, the others farther and farther out. n: which
 // one of them it is.
 export function lair({ seed, frame }, [x0, z0], free, n = 0) {
@@ -219,9 +228,9 @@ export const WRECK = "Старый велосипед", LOOKS = 4;
 // parts. Where there is none he may still get a nut or a bit of tape off it, as long as his bicycle needs that.
 export const SMALL = ["bolts", "tape"];
 export function loot(s, w) {
-  const q = s.cycle, miss = lack(s), r = random(w.seed ^ 77), dry = q.dry++;
-  if (w.frame) return miss[0] === FRAME ? FRAME : "";
-  if (bike(s) || miss[0] === FRAME || !seeks(s)) return "";
+  const q = s.cycle, miss = unseen(s), r = random(w.seed ^ 77), dry = q.dry++, bare = lack(s)[0] === FRAME;
+  if (w.frame) return bare ? FRAME : "";
+  if (bike(s) || bare || !seeks(s)) return "";
   if (miss.length && q.day !== s.trips && r() < omen(dry, found(s))) return any(miss, r());
   const few = SMALL.filter((k) => needs(k) > got(s, k));
   return few.length && r() < SCRAP ? any(few, r()) : "";
@@ -232,9 +241,12 @@ export function news(s) {
   const q = s.cycle, k = PARTS.find((v) => got(s, v) > (q.had[v] || 0)), built = !!bike(s), turned = built !== !!q.had.bike;
   q.had = { ...Object.fromEntries(PARTS.map((v) => [v, got(s, v)])), bike: built };
   if (turned) return built ? { k: "bike" } : null;
+  // What has waited for him since another day does not count as the one he finds today.
+  const { late } = q;
+  delete q.late;
   if (!k || built) return null;
   q.dry = 0;
-  if (s.zone) q.day = s.trips;
+  if (s.zone && !late) q.day = s.trips;
   return { k, n: Math.min(needs(k), got(s, k)), sum: found(s), all: !lack(s).length };
 }
 
@@ -242,6 +254,13 @@ export function news(s) {
 // The hero, when he holds one of them in his hands.
 export const SAYS = { [FRAME]: ["Рама от велосипеда. Пригодится!"], wheel: ["Колесо от велосипеда. Обод ровный, поедет.", "Второе колесо. Теперь пара."], chain: ["Цепь ржавая, но не порвана. Смажу и поедет."], bikebar: ["О, руль. Это для велосипеда!"], bikeseat: ["Седло. Для велосипеда самое то."], all: "Редкое всё нашлось. Дома соберу велосипед.", frame: "Там рама торчит из травы. От велосипеда!", empty: ["Одна ржавчина.", "Тут всё сгнило.", "С этого уже ничего не снять."], bike: "Скрипит, но едет. Теперь и до депо недалеко.", wreck: "Старый велосипед. Может, что сгодится." };
 const small = (k) => ITEMS[k].name.toLowerCase();
+// What his hand can take off an old bicycle, and what he is told when there is no room for it: then it stays where it is.
+const THEM = { [FRAME]: "раму", wheel: "колесо", chain: "цепь", bikebar: "руль", bikeseat: "седло", bolts: "болты", tape: "изоленту" }, IT = { [FRAME]: "Рама", wheel: "Колесо", chain: "Цепь", bikebar: "Руль", bikeseat: "Седло", bolts: "Болты", tape: "Изолента" };
+export const takeOf = (w) => (w.wait || w.frame ? "Забрать " + THEM[w.got || FRAME] : "Обыскать велосипед");
+export const busyAt = (w) => (w.wait ? "Забираю " + THEM[w.got] : "Обыскиваю велосипед");
+export const FULL = (k) => "Рюкзак полон. " + IT[k] + (k === "bolts" ? " ждут" : " ждёт") + " здесь", STAYS = (k) => IT[k] + " на месте.";
+// Where such a part waits, for the mark and beside the stand at home. near: he stands in that very wood.
+export const awaits = (k, zone, near) => IT[k] + (near ? " ждёт" : ": ждёт " + (zone === 1 ? "в бору" : "в карьере")) + " на старом велосипеде";
 // Beside a thing he lacks: from home it cannot be had on foot. Boards tell which tree they come from.
 const BEYOND = ["oaklog", "maplelog", "chip", "apple", "corn", "gourd", "honey", "jam", "stew", "crackers", "choco", "soda", "kit", "kevlar", "motor", "battery"], TREE = { oaklog: "дуб растёт в Дубовом лесу", maplelog: "клён растёт в Чёрном лесу" };
 export function afar(s, k) {
@@ -260,12 +279,12 @@ export const NEWS = "В депо, на ферму, в больницу и гор
 
 // ---------- older games ----------
 const spotted = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite) && Math.max(Math.abs(v[0]), Math.abs(v[1])) < 90;
-const whole = (v, top) => Math.min(top, Math.max(0, Math.floor(+v) || 0));
+const whole = (v, top) => Math.min(top, Math.max(0, Math.floor(+v) || 0)), THINGS = [...PARTS, ...SMALL], stays = (w) => !!w.wait && THINGS.includes(w.got);
 // Whatever a game says about it, only what makes sense is used. Who has been far out on foot is told once how it is now,
 // and nobody is left behind out there: he gets home with all he has.
 export function saddle(s) {
-  const old = !s.cycle || typeof s.cycle !== "object", v = old ? {} : s.cycle, lying = (Array.isArray(v.wrecks) ? v.wrecks : [v.wreck]).filter((w) => w && NEAR.includes(w.zone) && Number.isFinite(w.seed)).slice(0, 3), has = bike(s), big = moto(s), out = isFar(s.zone) || isFar(s.due), on = big && v.out === "moto" ? "moto" : runs(s) && v.out === "grom" ? "grom" : !!has && !!v.out;
-  s.cycle = { dry: whole(v.dry, 99), had: { ...Object.fromEntries(PARTS.map((k) => [k, old || v.had?.[k] === undefined ? got(s, k) : whole(v.had[k], 99)])), bike: !!has }, ...(Number.isFinite(v.day) ? { day: v.day } : {}), wrecks: lying.map((w) => ({ zone: w.zone, seed: w.seed, look: whole(w.look, LOOKS - 1), ...(w.frame ? { frame: true } : {}), got: [...PARTS, ...SMALL].includes(w.got) ? w.got : w.got ? "no" : "" })), out: on, tank: big ? Math.min(2, whole(v.tank, 2)) : 0, ...(FLEET.includes(v.pick) ? { pick: v.pick } : {}), ...(v.drop && s.zone ? { drop: true } : {}), ...(s.zone && spotted(v.at) ? { at: v.at } : {}), parts: null };
+  const old = !s.cycle || typeof s.cycle !== "object", v = old ? {} : s.cycle, lying = (Array.isArray(v.wrecks) ? v.wrecks : [v.wreck]).filter((w) => w && NEAR.includes(w.zone) && Number.isFinite(w.seed)).filter((w, i, l) => stays(w) || l.slice(0, i).filter((q) => !stays(q)).length < 3).slice(0, 9), has = bike(s), big = moto(s), out = isFar(s.zone) || isFar(s.due), on = big && v.out === "moto" ? "moto" : runs(s) && v.out === "grom" ? "grom" : !!has && !!v.out;
+  s.cycle = { dry: whole(v.dry, 99), had: { ...Object.fromEntries(PARTS.map((k) => [k, old || v.had?.[k] === undefined ? got(s, k) : whole(v.had[k], 99)])), bike: !!has }, ...(Number.isFinite(v.day) ? { day: v.day } : {}), wrecks: lying.map((w) => ({ zone: w.zone, seed: w.seed, look: whole(w.look, LOOKS - 1), ...(w.frame ? { frame: true } : {}), got: THINGS.includes(w.got) ? w.got : w.got ? "no" : "", ...(stays(w) ? { wait: true } : {}) })), out: on, tank: big ? Math.min(2, whole(v.tank, 2)) : 0, ...(FLEET.includes(v.pick) ? { pick: v.pick } : {}), ...(v.drop && s.zone ? { drop: true } : {}), ...(s.zone && spotted(v.at) ? { at: v.at } : {}), parts: null };
   s.cycle.parts = settle(s, v.parts);
   for (const b of s.built || []) if (b.from && !spotted(b.from)) delete b.from;
   // Who sat on something when the page went away sits on it again.

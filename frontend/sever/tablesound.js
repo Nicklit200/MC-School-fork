@@ -74,6 +74,14 @@ more(({ tone, hiss, rnd, sfx, echo }) => {
     "desk-pull"(t, v, x = 0) { hiss(t, 0.09, 1100 + x * 900, 0.22 * v, { attack: 0.03, bend: 1.5, q: 1.5 }); tone(170 + x * 120, t, 0.07, 0.06 * v, "sawtooth", sfx(), 0.02, 1.15); },
     "desk-hit"(t, v, x = 0) { if (x === 0) { ring(t, [1240, 2070, 3180], 0.16, 0.09 * v, true); hiss(t, 0.02, 3000, 0.6 * v, { wet: 0.2 }); } else { tone(x === 1 ? 260 : 190, t, 0.09, 0.42 * v, "triangle", sfx(), 0.001, 0.66); hiss(t, 0.035, x === 1 ? 1300 : 2100, 0.5 * v, { wet: 0.12 }); } thud(t, 118, 0.8 * v, 0.13); },
     "desk-press"(t, v, x = 0) { hiss(t, 0.12, 500 + x * 500, 0.22 * v, { attack: 0.05, q: 0.8 }); tone(120 + x * 60, t, 0.11, 0.1 * v, "sine", sfx(), 0.03, 1.1); },
+    // A stiff thing jumps into its form: a crack, a hollow plop, and it lands. Cloth is drawn together, and the air goes out of it.
+    "desk-snap"(t, v) {
+      hiss(t, 0.018, 3400, 0.95 * v, { q: 0.8 }); hiss(t, 0.05, 1500, 0.5 * v, { q: 0.7, wet: 0.14 }); tone(520, t, 0.05, 0.34 * v, "triangle", sfx(), 0.001, 0.42);
+      tone(150, t + 0.045, 0.13, 0.62 * v, "sine", sfx(), 0.004, 1.9); hiss(t + 0.045, 0.07, 620, 0.3 * v, { type: "lowpass" });
+      for (let i = 0; i < 4; i++) hiss(t + 0.07 + i * 0.045, 0.028, rnd(900, 1500), 0.16 * v * (1 - i * 0.2), { q: 1.1 });
+      thud(t + 0.235, 112, 0.42 * v); hiss(t + 0.235, 0.09, 480, 0.34 * v, { type: "lowpass" });
+    },
+    "desk-puff"(t, v) { hiss(t, 0.05, 2100, 0.4 * v, { q: 0.9 }); tone(196, t, 0.07, 0.3 * v, "triangle", sfx(), 0.002, 0.6); hiss(t + 0.03, 0.26, 760, 0.46 * v, { attack: 0.03, bend: 0.5, q: 0.6 }); thud(t + 0.03, 98, 0.3 * v, 0.12); },
     "desk-good"(t, v) { tone(784, t, 0.16, 0.08 * v, "triangle", sfx(), 0.004).connect(echo()); tone(1175, t + 0.06, 0.3, 0.075 * v, "triangle", sfx(), 0.004).connect(echo()); },
     // A page of paper.
     "desk-page"(t, v) { for (let i = 0; i < 4; i++) hiss(t + i * 0.045 + rnd(0, 0.02), 0.08, rnd(2600, 5200), 0.16 * v, { attack: 0.02, q: 0.7 }); hiss(t, 0.22, 1300, 0.09 * v, { attack: 0.08, bend: 1.8 }); },
