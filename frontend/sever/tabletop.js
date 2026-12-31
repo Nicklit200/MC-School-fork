@@ -838,7 +838,7 @@ export function createTable(g) {
       g.changed();
       const panel = g.panel();
       // From the window he came from he goes on: there he sees how many there are now.
-      if (given && KITS[k] && panel.mode) { panel.open(panel.mode, { recipe: k, times: 1 }); if (given.hand) g.say(ITEMS[k].name + ": уже на поясе"); }
+      if (given && KITS[k] && panel.mode) panel.open(panel.mode, { recipe: k, times: 1, made: { k, n: given.n + (given.more || 0), to: [given.hand ? "gear" : s.zone ? "bag" : "chest"] } });
       else if (given) {
         panel.close(true);
         if (!panel.mode) g.resume();

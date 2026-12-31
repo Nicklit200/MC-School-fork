@@ -1,3 +1,4 @@
+import { thumbs } from './severThumbs'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -366,13 +367,14 @@ describe('Sever station windows', () => {
     op('make').click()
     expect(s.stove.mine).toMatchObject({ k: 'skewer', n: 3 })
     delete s.stove.mine
-    // By hand as well: the second one would stop it at once.
+    // What he makes with his own hands opens the table: the second tap neither opens another one nor closes it, and takes nothing.
     fill(s.chest, { cloth: 9, berry: 9 })
     g.panel.open('craft', { tab: 'items', recipe: 'bandage', times: 2 })
-    op('make').click()
-    op('make').click()
-    pass(2.6)
-    expect(sum(s.bag, 'bandage')).toBe(2)
+    const button = op('make')
+    button.click()
+    button.click()
+    expect([g.table.on, sum(s.chest, 'cloth'), sum(s.bag, 'bandage')]).toEqual([true, 9, 0])
+    g.table.close()
   })
 
   it('counts on while plus or minus is held, faster and faster, and stops at the end', () => {
@@ -409,8 +411,16 @@ describe('Sever station windows', () => {
 
   it('tells where a thing went: onto the belt, into the backpack. A gun is put together on the table instead, see severTable', () => {
     fill(s.chest, { log: 9, stone: 9, cloth: 3, berry: 3, nails: 6, tape: 1, bolts: 1 })
-    const made = (k: string) => { g.panel.open('craft', { tab: 'items', recipe: k }); op('make').click(); pass(3.1); return text('.blue small') }
-    expect([made('knife'), made('bandage')]).toEqual(['Готово: уже на поясе', 'Готово: в рюкзаке'])
+    // Both are made at the table, with a good thumb.
+    const made = (k: string) => {
+      g.panel.open('craft', { tab: 'items', recipe: k })
+      op('make').click()
+      const { good } = thumbs(() => g.table.now, () => [innerWidth, innerHeight])
+      for (let i = 0; i < 2400 && g.table.on; i++) { good(1 / 60); g.table.now?.step(1 / 60) }
+      expect([g.table.on, g.panel.mode], k).toEqual([false, 'craft'])
+      return text('.blue small')
+    }
+    expect([made('knife'), made('bandage')]).toEqual(['Готово: уже на поясе', 'Готово: на складе'])
     // A gun is no matter of a button: he puts it together himself.
     g.panel.open('craft', { tab: 'items', recipe: 'zipgun' }); op('make').click()
     expect([g.table.on, s.gear.gun, sum(s.chest, 'nails')]).toEqual([true, null, 6])
