@@ -20,27 +20,27 @@ const lacking = (r) => (r.who ? "Нужен " + FOLK[r.who].job : "");
 // ok: is there such a thing, cost: what it takes, no: what stands in the way besides, so far: how often it was made.
 const KINDS = {
   craft: {
-    ok: (s, k) => !!RECIPES[k], name: (s, k) => ITEMS[k].name, art: (k) => k, cost: (s, k) => RECIPES[k].cost,
+    ok: (s, k) => Object.hasOwn(RECIPES, k), name: (s, k) => ITEMS[k].name, art: (k) => k, cost: (s, k) => RECIPES[k].cost,
     no: (s, k) => (unknown(s, k) ? "Нужен чертёж" : !staffed(s, RECIPES[k]) && RECIPES[k].who && !lives(s, RECIPES[k].who) ? lacking(RECIPES[k]) : ""),
     to: (s, k) => TO[standOf(s, k)] || "можно делать",
     // Of what lies on the shelves by the dozen he may find some: that is not yet the one he wants to make.
     so: (s, k) => (s.count["craft:" + k] || 0) + (many(k) ? 0 : owned(s, k) + Object.values(s.gear).filter((o) => o?.k === k).length),
   },
   build: {
-    ok: (s, k) => !!BUILDS[k] && !partOf(k), name: (s, k) => BUILDS[k].name, art: (k) => k, cost: (s, k) => BUILDS[k].cost,
+    ok: (s, k) => Object.hasOwn(BUILDS, k) && !partOf(k), name: (s, k) => BUILDS[k].name, art: (k) => k, cost: (s, k) => BUILDS[k].cost,
     no: (s, k) => (BUILDS[k].who && !lives(s, BUILDS[k].who) ? lacking(BUILDS[k]) : ""), to: (s, k) => TO[BUILDS[k].at] || "можно строить",
     so: (s, k) => s.built.filter((b) => b.t === k).length, over: (s, k) => enough(s, k),
   },
   part: {
-    ok: (s, k) => !!PARTS[k], name: (s, k) => { const l = levelOf(s, k), n = next(s, k); return !n ? PARTS[k].name : n.name === PARTS[k].name && l ? n.name + ", уровень " + (l + 1) : n.name; }, art: () => "", cost: (s, k) => next(s, k)?.cost || {},
+    ok: (s, k) => Object.hasOwn(PARTS, k), name: (s, k) => { const l = levelOf(s, k), n = next(s, k); return !n ? PARTS[k].name : n.name === PARTS[k].name && l ? n.name + ", уровень " + (l + 1) : n.name; }, art: () => "", cost: (s, k) => next(s, k)?.cost || {},
     no: (s, k) => needs(s, k).find((q) => !q.ok)?.text || "", to: () => "нажмите «База»",
     so: (s, k) => levelOf(s, k) + (s.site?.id === k ? 1 : 0), over: (s, k) => !next(s, k),
   },
   // The six parts the old car needs, and what can be hung on it.
   car: { ok: (s, k) => k === "grom", name: () => "«Гром»", art: () => "grom", cost: (s) => Object.fromEntries(SIX.filter((k) => !isOn(s, k)).map((k) => [k, NEED[k]])), no: () => "", to: () => "в гараж", so: (s) => +!!runs(s), over: (s) => !!runs(s) },
-  kit: { ok: (s, k) => !!KIT[k], name: (s, k) => KIT[k].name, art: (k) => "kit-" + k, cost: (s, k) => priceOf(k), no: () => "", to: () => "в гараж", so: (s, k) => +!!hung(s, k), over: (s, k) => !!hung(s, k) },
+  kit: { ok: (s, k) => Object.hasOwn(KIT, k), name: (s, k) => KIT[k].name, art: (k) => "kit-" + k, cost: (s, k) => priceOf(s, k), no: () => "", to: () => "в гараж", so: (s, k) => +!!hung(s, k), over: (s, k) => !!hung(s, k) },
 };
-const split = (id) => { const i = id.indexOf(":"); return [KINDS[id.slice(0, i)], id.slice(i + 1)]; };
+const split = (id) => { const i = id.indexOf(":"), q = id.slice(0, i); return [Object.hasOwn(KINDS, q) ? KINDS[q] : null, id.slice(i + 1)]; };
 const valid = (s, id) => { if (typeof id !== "string" || !id.includes(":")) return false; const [q, k] = split(id); return !!q && !!q.ok(s, k); };
 
 // What a card in a window is called here: the car, what is hung on it, a building, a recipe. Nothing for what cannot be pinned.
