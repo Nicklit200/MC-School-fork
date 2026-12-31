@@ -320,6 +320,17 @@ describe('Sever from the garage to the road', () => {
     expect([op('moto:can').textContent, op('moto:can').disabled, document.querySelector('.plan .tiles')]).toEqual(['Стоит на мотоцикле', true, null])
   })
 
+  it('is found from the motorcycle itself: behind it his hand opens its page, beside it he sits down, and what lies in the bags comes first', () => {
+    const o = ride(), stand = (u: number, v: number) => { Object.assign(s, { x: o.x + Math.cos(o.rot) * u + Math.sin(o.rot) * v, z: o.z + Math.cos(o.rot) * v - Math.sin(o.rot) * u }); run(0.1); return g.nearest() }
+    expect(stand(0, -1.4)).toMatchObject({ t: 'saddle', what: 'tune', label: 'Улучшить мотоцикл', sub: 'стоит улучшений: 0 из 7', sign: 'gears' })
+    g.use()
+    expect([g.panel.mode, text('.plan h2')]).toEqual(['craft', 'Мотоцикл'])
+    g.panel.close(true)
+    expect(stand(0.9, 0.1)).toMatchObject({ what: 'sit' })
+    s.built[1].store[3] = { k: 'steel', n: 2 }
+    expect(stand(0, -1.4)).toMatchObject({ what: 'box', label: 'Сумки: 1 из 45' })
+  })
+
   it('carries sixty places after the second pair, and what lay in the first stays there', () => {
     s.built[1].store[44] = { k: 'steel', n: 3 }
     stock(s, KIT.bags.cost)
@@ -339,14 +350,20 @@ describe('Sever from the garage to the road', () => {
     await until(() => !g.runner && !g.paused)
     await start({ turbo: 1, lamp: 1 })
     const { run } = g.runner
-    Object.assign(run, { hp: 1e4, max: 1e4 })
+    // Nobody and nothing in his way.
+    run.near.length = 0
+    Object.assign(run, { next: Infinity, things: [] })
     expect([fire().hidden, (document.querySelector('#run .fire') as HTMLElement).hidden, fire().classList.contains('on')]).toEqual([false, false, true])
     g.runner.act('boost')
     for (let i = 0; i < 12; i++) g.runner.frame(1 / 30)
     expect([run.trim.boost > 2, fire().classList.contains('burns'), run.pace > 1]).toEqual([true, true, true])
     for (let i = 0; i < 100; i++) g.runner.frame(1 / 30)
-    // It has burnt out and rests. Nobody can press it while he lies in the grass.
+    // It has burnt out and rests.
     expect([run.trim.boost, fire().classList.contains('burns'), fire().classList.contains('on')]).toEqual([0, false, false])
+    // As long as he lies in the grass there is nothing to press.
+    run.off = { t: 0, id: 'x' }
+    g.runner.frame(1 / 30)
+    expect(fire().hidden).toBe(true)
     g.runner.end(false, 'quit')
     await until(() => !g.runner && !g.paused)
     expect([s.zone, s.built[1].kit]).toEqual([0, { turbo: 1, lamp: 1 }])
