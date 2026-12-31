@@ -369,7 +369,7 @@ export function createPanel(g) {
     const fill = root.querySelector(".busy .flow");
     if (fill) fill.style.width = Math.min(100, (100 * h.t) / h.all).toFixed(1) + "%";
     // The window is not drawn anew under a finger.
-    if (h.t < h.all || pressed) return;
+    if (h.t < h.all || pressed()) return;
     h.t = 0;
     const was = spots(h.k), n = h.then(h);
     // There is no room for it, or he does something else now.
@@ -444,15 +444,17 @@ export function createPanel(g) {
   // ---------- time in a window ----------
   // The world stands still while a window is open, but not his hands, and at home not the fire and the masters either: at a
   // station he sees how it goes on. Only the numbers change, and the window is drawn anew when something has become ready.
-  let seen = "", glance = 0, pressed = false;
+  let seen = "", glance = 0, held = -1e9;
+  // A finger is on the glass. Should its end never be told, that is forgotten after a while.
+  const pressed = () => performance.now() - held < 1500;
   const busy = () => mode === "craft" && !!WHO[tab];
-  root.addEventListener("pointerdown", () => (pressed = true), true);
-  for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, () => (pressed = false));
+  root.addEventListener("pointerdown", () => (held = performance.now()), true);
+  for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, () => (held = -1e9));
   function tick(dt) {
     if (hand) work(dt);
     if (!["craft", "fire"].includes(mode) || !g.flow(dt) || !busy() || (glance -= dt) > 0) return;
     glance = 0.2;
-    if (g.orders.sum(tab) === seen) g.orders.live(tab, root); else if (!pressed && !hold) render();
+    if (g.orders.sum(tab) === seen) g.orders.live(tab, root); else if (!pressed() && !hold) render();
   }
   // Something of his own has become ready over the fire while he looks at it.
   function ready2(k, n, home) { if (busy() && recipe === k) answered(k, n, [home ? "chest" : "bag"]); }

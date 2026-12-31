@@ -47,6 +47,8 @@ const drag = (from: string, to: Element | null) => { document.elementFromPoint =
 const at = (list: any[], k: string) => list.findIndex((o) => o?.k === k)
 const fill = (list: any[], things: Record<string, number>) => { list.fill(null); let i = 0; for (const [k, n] of Object.entries(things)) list[i++] = g.make(k, n) }
 const open = (t: string) => { if (g.panel.mode) g.panel.close(true); g.use(near(t)) }
+// Time passes in the open window: his hands and the fire go on in it, everything else stands still.
+const pass = (sec: number, dt = 1 / 30) => { for (let t = 0; t < sec - 1e-9; t += dt) g.panel.tick(dt) }
 
 beforeAll(async () => {
   document.body.innerHTML = readFileSync(resolve(process.cwd(), 'sever/index.html')).toString().replace(/^[\s\S]*<body>/, '').replace(/<script[\s\S]*$/, '')
@@ -269,21 +271,27 @@ describe('Sever station windows', () => {
   it('counts have and need for the chosen number, says so on the button and answers in the window', () => {
     fill(s.chest, { iron: 9, log: 3 })
     g.panel.open('craft', { tab: 'furnace', recipe: 'ingot' })
-    expect([rows(), op('make').textContent, text('.blue .have')]).toEqual([['9 / 2', '3 / 1'], 'Выплавить', undefined])
+    expect([rows(), text('[data-op="make"]'), text('.blue .have')]).toEqual([['9 / 2', '3 / 1'], 'Выплавить5 с', undefined])
     op('times:2').click()
     op('times:3').click()
-    expect([rows(), op('make').textContent, $$('.dial button').map((b) => (b as HTMLButtonElement).disabled)]).toEqual([['9 / 6', '3 / 3'], 'Выплавить, 3', [false, true, true]])
+    expect([rows(), text('[data-op="make"]'), $$('.dial button').map((b) => (b as HTMLButtonElement).disabled)]).toEqual([['9 / 6', '3 / 3'], 'Выплавить, 315 с', [false, true, true]])
     const toast = $('#toast').textContent
     op('make').click()
-    expect([sum(s.chest, 'ingot'), text('.blue small'), text('.blue .have'), $('.have .new').getAttribute('aria-label')]).toEqual([3, 'Готово, 3: на складе', 'У вас3', 'на складе: 3'])
+    // It burns before his eyes, and the first piece is not ready before its time.
+    expect([sum(s.chest, 'ingot'), sum(s.chest, 'iron'), text('.queue.own .job')]).toEqual([0, 7, '0 / 315 с'])
+    pass(4.8)
+    expect([sum(s.chest, 'ingot'), text('.queue.own .job')]).toEqual([0, '0 / 311 с'])
+    pass(0.5)
+    expect([sum(s.chest, 'ingot'), text('.blue small'), text('.blue .have'), $('.have .new').getAttribute('aria-label'), text('.queue.own .job')]).toEqual([1, 'Готово: на складе', 'У вас1', 'на складе: 1', '1 / 310 с'])
+    pass(10)
     // It is said once, not on top of the window as well.
-    expect($('#toast').textContent).toBe(toast)
+    expect([sum(s.chest, 'ingot'), sum(s.chest, 'iron'), sum(s.chest, 'log'), $('.queue.own'), $('#toast').textContent]).toEqual([3, 3, 0, null, toast])
     expect([op('make').disabled, card('ingot').classList.contains('ready')]).toEqual([true, false])
     // Two at a time from one piece of work.
     fill(s.chest, { steel: 3, stone: 9 })
     card('disc').click()
     op('times:2').click()
-    expect([rows(), op('make').textContent]).toEqual([['3 / 2', '9 / 4'], 'Выплавить, 4'])
+    expect([rows(), text('[data-op="make"]')]).toEqual([['3 / 2', '9 / 4'], 'Выплавить, 424 с'])
   })
 
   it('is not pressed by the finger that opened it: the button appears right under it', () => {
@@ -294,22 +302,33 @@ describe('Sever station windows', () => {
     expect([sum(s.chest, 'ingot'), sum(s.chest, 'iron')]).toEqual([0, 9])
     // The second of two quick taps on the hand is not meant for it either.
     finger('pointerdown', op('make'))
+    finger('pointerup', window)
     click()
     expect([sum(s.chest, 'ingot'), sum(s.chest, 'iron')]).toEqual([0, 9])
     const now = performance.now(), clock = vi.spyOn(performance, 'now').mockReturnValue(now + 400)
     finger('pointerdown', op('make'))
+    finger('pointerup', window)
     click()
     clock.mockRestore()
-    expect([sum(s.chest, 'ingot'), sum(s.chest, 'iron')]).toEqual([1, 7])
+    expect(sum(s.chest, 'iron')).toBe(7)
+    pass(5.2)
+    expect(sum(s.chest, 'ingot')).toBe(1)
   })
 
   it('takes two quick taps on the gold button for one', () => {
-    fill(s.chest, { log: 9 })
-    g.panel.open('craft', { tab: 'saw', recipe: 'plank', times: 4 })
-    expect(op('make').textContent).toBe('Распилить, 4')
+    fill(s.chest, { iron: 9, log: 9 })
+    g.panel.open('craft', { tab: 'furnace', recipe: 'ingot', times: 4 })
+    expect(text('[data-op="make"]')).toBe('Выплавить, 420 с')
     op('make').click()
     op('make').click()
-    expect([sum(s.chest, 'plank'), sum(s.chest, 'log')]).toEqual([4, 5])
+    expect(s.built[0].mine).toMatchObject({ k: 'ingot', n: 4 })
+    // By hand as well: the second one would stop it at once.
+    fill(s.chest, { cloth: 9, berry: 9 })
+    g.panel.open('craft', { tab: 'items', recipe: 'bandage', times: 2 })
+    op('make').click()
+    op('make').click()
+    pass(2.6)
+    expect(sum(s.bag, 'bandage')).toBe(2)
   })
 
   it('counts on while plus or minus is held, faster and faster, and stops at the end', () => {
@@ -341,11 +360,12 @@ describe('Sever station windows', () => {
     g.panel.close()
     vi.advanceTimersByTime(3000)
     expect(g.panel.mode).toBeNull()
+    finger('pointerup', window)
   })
 
   it('tells where a thing went: into the hand, onto the belt, into the backpack', () => {
     fill(s.chest, { log: 9, stone: 9, cloth: 3, berry: 3, nails: 6, tape: 1, bolts: 1 })
-    const made = (k: string) => { g.panel.open('craft', { tab: 'items', recipe: k }); op('make').click(); return text('.blue small') }
+    const made = (k: string) => { g.panel.open('craft', { tab: 'items', recipe: k }); op('make').click(); pass(3.1); return text('.blue small') }
     expect([made('knife'), made('zipgun'), made('bandage')]).toEqual(['Готово: уже на поясе', 'Готово: уже в руках', 'Готово: в рюкзаке'])
   })
 
@@ -357,7 +377,12 @@ describe('Sever station windows', () => {
     // Five pieces fit on the picture.
     expect([$$('.spit > i').length, rows(), op('roast').textContent]).toEqual([5, ['7 / 7', '3 / 3'], 'Пожарить, 7'])
     op('roast').click()
-    expect([sum(s.bag, 'roast'), text('.hearth .won'), $('.pit').className, s.count.roast]).toEqual([7, 'Готово, 7: в рюкзаке', 'pit lit done', expect.any(Number)])
+    expect(sum(s.bag, 'roast')).toBe(0)
+    // Five at a time.
+    pass(2.6)
+    expect([sum(s.bag, 'roast'), text('.hearth .won')]).toEqual([5, 'Готово, 5: в рюкзаке'])
+    pass(2.4)
+    expect([sum(s.bag, 'roast'), text('.hearth .won'), $('.pit').className, s.count.roast]).toEqual([7, 'Готово, 2: в рюкзаке', 'pit lit done', expect.any(Number)])
     expect([op('roast').disabled, rows()[1]]).toEqual([true, 'хватает'])
     s.food = 30
     op('eat:roast').click()
@@ -448,6 +473,8 @@ describe('Sever packing before an outing', () => {
     g.panel.refresh()
     expect(op('kit:make:knife').textContent).toMatch(/^Сделать нож/)
     op('kit:make:knife').click()
+    expect([s.gear.knife, op('kit:make:knife').classList.contains('busy')]).toEqual([null, true])
+    pass(3.1)
     expect([s.gear.knife, names(s.chest), op('kit:make:knife')]).toEqual([{ k: 'knife', n: 1 }, [], null])
     expect(text('.lack')).toBe('Без оружия в тумане можно только уклоняться')
   })
