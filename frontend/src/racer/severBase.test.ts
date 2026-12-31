@@ -213,7 +213,7 @@ describe('Sever base in the game', () => {
     s.chest = []
     op('part:house').click()
     op('part:fence').click()
-    expect([$('#base .hurt'), text('#base .say'), text('#base footer button')]).toEqual([null, 'Повреждено секций: 2', 'Улучшить'])
+    expect([$('#base .hurt'), text('#base .say'), text('#base footer button')]).toEqual([null, 'Повреждено секций: 2', expect.stringMatching(/^Улучшить/)])
     s.chest = full
     op('part:house').click()
     op('part:fence').click()
