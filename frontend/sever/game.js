@@ -1814,7 +1814,8 @@ function toilAt(o) {
   if (!q) return;
   if (hunted(6)) return fail("Сначала отбейтесь от зомби");
   if (s.wave && labor.played(o.t, q.k)) return fail("Сначала отбейте атаку");
-  if (gap(o) > reachOf(o)) { setAuto(false); return walkTo(o, o); }
+  // He goes there first. then: what he does when he has got there, instead of only putting his hand to it.
+  if (gap(o) > reachOf(o)) { setAuto(false); walkTo(o, o); if (way) way.then = toilAt; return; }
   const at = o.desk || o;
   facing = Math.atan2(at.x - s.x, at.z - s.z);
   // Metal and boards: through his own eyes, see crafts.js.
@@ -2361,10 +2362,10 @@ for (const t of ["pointerdown", "pointerup", "touchend"]) window.addEventListene
 const girth = () => (world.place ? 0.25 : 0.27);
 // Snagged on a corner: step back to the middle of the free cell and look for the way again.
 function unjam() {
-  const { o, to, tries = 0 } = way, c = world.centre(s);
+  const { o, to, then, tries = 0 } = way, c = world.centre(s);
   if (tries > 3) { if (o && !o.spec) passBy(o); way = null; return; }
   walkTo(to, o);
-  way.tries = tries + 1;
+  Object.assign(way, { tries: tries + 1, then });
   if (!world.blocked(c.x, c.z, girth(), "hero", s.l || 0)) way.list.unshift(c);
 }
 function walkTo(p, o = null) {
@@ -2538,7 +2539,7 @@ function moveHero(dt) {
       if (!foes.includes(o)) way = null;
       else if (dist(o) <= weapon().reach) { attack(); if (!auto) way.age = 0; }
       else if (way.age > 0.5) walkTo(o, o);
-    } else if (o && gap(o) <= reachOf(o) - 0.12 && (!["find", "door"].includes(o.t) || around().includes(o))) { way = null; use(o); }
+    } else if (o && gap(o) <= reachOf(o) - 0.12 && (!["find", "door"].includes(o.t) || around().includes(o))) { const act = way.then || use; way = null; act(o); }
     if (way && !(o?.spec && dist(o) <= weapon().reach)) {
       const close = world.place ? 0.06 : 0.14;
       while (way.list.length && Math.hypot(way.list[0].x - s.x, way.list[0].z - s.z) < close) way.list.shift();

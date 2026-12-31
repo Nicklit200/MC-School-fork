@@ -308,6 +308,8 @@ describe('Sever crafts in the game', () => {
     op('recipe:copperbar').click()
     expect(op('make').textContent).toContain('вместо: слиток железа')
     op('recipe:ingot').click()
+    // From some steps away as well: he walks there and begins at once, without a second tap.
+    Object.assign(s, { x: s.x + 3.4 }); g.unstick(s)
     op('order:go').click(); go()
     expect([g.panel.mode, g.crafts.on]).toEqual([null, true])
   })
