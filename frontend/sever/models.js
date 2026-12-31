@@ -34,13 +34,15 @@ import { bicycle } from "./mounts.js";
 import { machine } from "./fittings.js";
 import { isBig } from "./halls.js";
 import { arrived, load as sculpted, person } from "./people3d.js";
+import * as crowd from "./crowd3d.js";
+import { KINDS } from "./crowdkinds.js";
 import { isTool, tool } from "./heldtools.js";
 export { rand, reseed };
 
 const manager = new T.LoadingManager(), loader = new T.TextureLoader(manager);
 // Resolves even when a texture fails: the game is playable without it.
 const painted = new Promise((done) => (manager.onLoad = done));
-export const textures = Promise.all([painted, arrived]);
+export const textures = Promise.all([painted, arrived, crowd.arrived]);
 export function tex(url, then) {
   const m = loader.load(url, then, undefined, then);
   m.colorSpace = T.SRGBColorSpace;
@@ -49,6 +51,8 @@ export function tex(url, then) {
 }
 // The hero as a real model comes together with the pictures, see people3d.js.
 sculpted(manager, tex);
+// Everybody else comes in a second file, see crowd3d.js.
+crowd.load(manager, tex);
 const pick = (a) => a[Math.floor(rand() * a.length)];
 
 function paint(size, draw) {
@@ -484,7 +488,8 @@ export { fuse, clone };
 export const coarsely = (f) => { rough = true; try { return f(); } finally { rough = false; } };
 // v: which of the five of his kind, so that in a crowd no two neighbours wear the same.
 export function infected(kind, v = Math.floor(Math.random() * 5)) {
-  const key = kind + v;
+  const key = kind + v, real = KINDS[kind] && crowd.figure(key, () => KINDS[kind](v));
+  if (real) return real;
   if (!bodies[key]) { rough = true; bodies[key] = apart(kind.length * 991 + kind.charCodeAt(0) * 37 + v * 4513, () => fuse(dead(kind, v))); rough = false; }
   return clone(bodies[key]);
 }
