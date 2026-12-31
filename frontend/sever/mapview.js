@@ -69,7 +69,8 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
     if (rest) settle();
     for (const r of rings) { const [x, y] = project(...onRing(r, r.at)); r.el.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0) translate(-50%,-50%)"; }
   }
-  const onRing = ({ edge }, a) => { const r = bend(a, edge); return [sin(a) * r, 0.5, cos(a) * r]; };
+  // The last ring has no end: its word stands behind the line of the one before it.
+  const onRing = ({ by, edge }, a) => { const r = bend(a, by === "car" ? 67 : edge); return [sin(a) * r, 0.5, cos(a) * r]; };
   // No two names lie on top of each other: where there is no room for both, the less important one keeps only its sign. And the
   // line of every ring gets its word where one can read it.
   function settle() {
@@ -200,6 +201,19 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
     host.querySelector(".atlas").addEventListener("wheel", (e) => { e.preventDefault(); goal = run = null; const [x, y] = at(e); zoom(exp(-hold(e.deltaY, -160, 160) * 0.0022), x, y); still = 0; }, { passive: false });
   }
 
+  // With keys: the arrows or W A S D move it, plus and minus bring it closer.
+  const KEYS = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
+  function press(e) {
+    if (!layer?.isConnected) return;
+    const [w, h] = size(), k = KEYS[e.code], by = { Equal: 1.18, NumpadAdd: 1.18, Minus: 1 / 1.18, NumpadSubtract: 1 / 1.18 }[e.code];
+    if (!k && !by) return;
+    e.preventDefault();
+    goal = null;
+    if (k) run = { x: hold((run?.x || 0) + (k[0] * 260) / eye.px, -900 / eye.px, 900 / eye.px), z: hold((run?.z || 0) + (k[1] * 260) / eye.px, -900 / eye.px, 900 / eye.px) };
+    else zoom(by, w / 2, h / 2);
+    still = 0;
+  }
+
   // ---------- where it looks ----------
   // Glides there. now: at once.
   function go(to, now = false) {
@@ -210,26 +224,19 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
   }
   // The point in the middle of the screen that brings a place into the middle of what the card leaves free.
   const centred = ([x, z], px) => { const [w] = size(), f = free(); return { x: x + (w - (f.l + f.r)) / 2 / px, z: z + 2.7, px }; };
-  // Only as far as it takes to see the place and its name beside the card.
+  // Only when it cannot be seen completely beside the card. Then it comes into the middle of what is free.
   function show(key) {
     const p = pins.find((q) => q.key === key);
     if (!p || !stage) return;
     const px = goal ? goal.to.px : eye.px, small = px < near() * 0.62;
     if (small) return go(centred(p.mid, near()));
-    // Where the eye would have to be: nearer in a few steps, for what is far away looks smaller than it is.
     const was = { ...eye }, f = free();
     if (goal) Object.assign(eye, goal.to);
-    for (let i = 0; i < 6; i++) {
-      aim();
-      const [x, y] = project(p.x, p.y, p.z), up = project(p.mid[0], 2, p.mid[1] - p.wide * 0.7)[1], half = max(p.w / 2, p.wide * px) + 8;
-      const dx = x - half < f.l + 6 ? x - half - f.l - 6 : x + half > f.r - 6 ? x + half - f.r + 6 : 0, dy = up < f.t + 8 ? up - f.t - 8 : y + 22 > f.b - 8 ? y + 30 - f.b : 0;
-      if (abs(dx) + abs(dy) < 1) break;
-      eye.x += dx / px;
-      eye.z += dy / px / sin(tilt(px));
-    }
-    const to = { ...eye };
+    aim();
+    const [x, y] = project(p.x, p.y, p.z), up = project(p.mid[0], p.key === "8" ? 9 : 3, p.mid[1] - p.wide * 0.8)[1], half = max(p.w / 2, p.wide * px * 0.9) + 6, seen = x - half > f.l && x + half < f.r && up > f.t + 4 && y + 20 < f.b, to = { ...eye };
     Object.assign(eye, was);
-    if (hypot(to.x - was.x, to.z - was.z) > 0.05 || goal) go(to); else aim();
+    aim();
+    if (!seen) go(centred([p.mid[0], p.mid[1] - (p.key === "8" ? 3 : 1)], px)); else if (goal) go(to);
   }
   // The pin a finger means that has come down on the land: the nearest one, by its name or by the place itself.
   function under() {
@@ -251,6 +258,7 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
         const from = performance.now();
         stage = createStage(R, { soil, shadow: shadow?.(), state: chart.state() });
         this.took = performance.now() - from;
+        window.addEventListener("keydown", press);
         eye = { x: 0, z: 0, px: near() };
         aim();
         this.fresh = true;
@@ -290,7 +298,9 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
     },
     redraw() { drawn = last = ""; },
     close() {
-      stage?.gone();
+      if (!stage) return;
+      window.removeEventListener("keydown", press);
+      stage.gone();
       stage = host = layer = goal = run = whole = full = null;
       pins = rings = [];
       fingers.clear();

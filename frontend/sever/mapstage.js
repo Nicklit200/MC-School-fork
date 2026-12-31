@@ -1,7 +1,7 @@
 // The light, the shader and the camera for the miniature of the district, see mapland.js. It is drawn with the renderer of the
 // game into its own canvas: the yard behind it rests as long as the map is open. Nothing of it stays when it closes.
 import * as T from "three";
-import { AIRFIELD, RINGS, spotOf } from "./atlas.js";
+import { RINGS, spotOf } from "./atlas.js";
 import { LAND, build, paintGround } from "./mapland.js";
 
 // The low sun of the late afternoon, as in his yard, the pale sky over it, and the dark fog all around.
@@ -52,6 +52,23 @@ const PATCH = {
   ],
 };
 
+// The shader is compiled only once: it is small, and the second time the map is there at once. Everything big comes and goes.
+let own = null, material = null;
+function paint() {
+  if (material) return;
+  own = Object.fromEntries(["tintMap", "soilMap", "land", "rings", "reach", "range", "mist", "dark", "gloom"].map((k) => [k, { value: null }]));
+  own.land.value = new T.Vector4(LAND.x, LAND.z, 1 / LAND.w, 1 / LAND.d);
+  own.rings.value = new T.Vector4(...RINGS.map((r) => r.edge));
+  own.mist.value = new T.Color(MIST);
+  own.dark.value = new T.Color(FOG);
+  own.gloom.value = new T.Vector4(...spotOf("black1").at, ...spotOf("black2").at);
+  material = new T.MeshLambertMaterial({ vertexColors: true });
+  material.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, own);
+    for (const [from, to] of PATCH.vertex) sh.vertexShader = sh.vertexShader.replace(from, to);
+    for (const [from, to] of PATCH.fragment) sh.fragmentShader = sh.fragmentShader.replace(from, to);
+  };
+}
 export function createStage(R, { soil, state, shadow }) {
   const heap = build(state), geometry = new T.BufferGeometry(), scene = new T.Scene(), cam = new T.PerspectiveCamera(LENS, 1, 4, 420), canvas = document.createElement("canvas");
   geometry.setAttribute("position", new T.BufferAttribute(heap.position, 3));
@@ -63,17 +80,10 @@ export function createStage(R, { soil, state, shadow }) {
   const tint = new T.CanvasTexture(canvas);
   tint.colorSpace = T.SRGBColorSpace;
   tint.anisotropy = 4;
-  const lin = (hex) => new T.Color(hex), [a, b] = [spotOf("black1").at, spotOf("black2").at];
-  const own = {
-    tintMap: { value: tint }, soilMap: { value: soil }, land: { value: new T.Vector4(LAND.x, LAND.z, 1 / LAND.w, 1 / LAND.d) }, rings: { value: new T.Vector4(...RINGS.map((r) => r.edge)) },
-    reach: { value: state.reach }, range: { value: 60 }, mist: { value: lin(MIST) }, dark: { value: lin(FOG) }, gloom: { value: new T.Vector4(...a, ...b) },
-  };
-  const material = new T.MeshLambertMaterial({ vertexColors: true });
-  material.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, own);
-    for (const [from, to] of PATCH.vertex) sh.vertexShader = sh.vertexShader.replace(from, to);
-    for (const [from, to] of PATCH.fragment) sh.fragmentShader = sh.fragmentShader.replace(from, to);
-  };
+  paint();
+  own.tintMap.value = tint;
+  own.soilMap.value = soil;
+  own.reach.value = state.reach;
   const mesh = new T.Mesh(geometry, material);
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.frustumCulled = false;
@@ -92,7 +102,7 @@ export function createStage(R, { soil, state, shadow }) {
   sun.target.position.set(8, 0, 12);
   sun.position.add(sun.target.position);
   return {
-    scene, cam, heap, own, sun, material,
+    scene, cam, sun,
     size: { corners: heap.corners, faces: heap.faces },
     // x, z: the point in the middle, far: how far away the eye is, tilt: from how high it looks down.
     look(x, z, far, tilt = TILT, shift = 0) {
@@ -107,8 +117,8 @@ export function createStage(R, { soil, state, shadow }) {
     },
     gone() {
       geometry.dispose();
-      material.dispose();
       tint.dispose();
+      own.tintMap.value = own.soilMap.value = null;
       canvas.width = canvas.height = 0;
       if (shadow) sun.shadow.map = null;
       sun.dispose();
@@ -116,4 +126,3 @@ export function createStage(R, { soil, state, shadow }) {
     },
   };
 }
-export { AIRFIELD };

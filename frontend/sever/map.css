@@ -58,7 +58,7 @@
 .whole svg { width: 21px; height: 21px; }
 .whole i + i, .whole.on i:first-child { display: none; }
 .whole.on i + i { display: grid; }
-@media (prefers-reduced-motion: reduce) { .pin.me:before, .news:before, .plume b { animation: none; } .plume b { opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { .pin.me:before, .news:before { display: none; } .plume b { animation-play-state: paused; } }
 
 /* The card: narrow, over the right edge of the map. What does not fit scrolls, its button stays. */
 .view-map .window .plan { position: absolute; right: calc(var(--sr) * 0.7 + 8px); bottom: calc(var(--sb) * 0.6 + 8px); max-height: calc(100% - var(--sb) * 0.6 - 16px); width: clamp(214px, calc(var(--k) * 226), 330px); padding: 11px 12px 0; gap: 7px; overflow: hidden auto; touch-action: pan-y; background: linear-gradient(165deg, #1c2d28f5, #0f1a17f5 70%); border: 1px solid #ffffff24; box-shadow: 0 6px 26px #000b; font-size: clamp(12px, calc(var(--k) * 12.6), 17px); }
@@ -70,8 +70,9 @@
 .view-map .plan h1 { margin-top: -3px; padding-right: 34px; font-size: 1.62em; line-height: 1.08; }
 .view-map .plan > p { font-size: 1em !important; line-height: 1.28 !important; }
 .view-map .plan .note { min-height: 0; }
-.view-map .plan .info { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; color: var(--dim); }
-.view-map .plan:has(.told, .afar, .tiles, .needs, .sit) .info { -webkit-line-clamp: 2; }
+.view-map .plan .info { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; color: var(--dim); }
+.view-map .plan:has(.note, .fields) .info { -webkit-line-clamp: 3; }
+.view-map .plan:has(.told, .afar, .tiles, .needs, .sit) .info, .view-map .plan:has(.fields):has(.note) .info { -webkit-line-clamp: 2; }
 /* On a low screen the pictures of what he needs say more than words about the place. */
 @media (max-height: 410px) { .view-map .far .info { display: none; } }
 .view-map .far .note { overflow: visible; }

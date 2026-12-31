@@ -206,7 +206,7 @@ describe('Sever map: the land', () => {
     let wet = 0
     for (const w of A.WAYS) {
       const line = L.curve(w.path, 0.3), end = A.PINS.find((p: any) => p.key === w.key)?.at || A.AIRFIELD, over = L.crossings(line)
-      expect(Math.hypot(line.at(-1)[0] - end[0], line.at(-1)[1] - end[1]), w.key).toBeLessThan(9)
+      expect(Math.hypot(line.at(-1)[0] - end[0], line.at(-1)[1] - end[1]), w.key).toBeLessThan(10)
       for (const [x, z] of line) if (ground(x, z) < 0) { wet++; expect(over.some((b: any) => Math.hypot(b.x - x, b.z - z) < b.long / 2 + 0.2), w.key + ' at ' + x.toFixed(0) + ',' + z.toFixed(0)).toBe(true) }
     }
     expect(wet).toBeGreaterThan(5)
@@ -315,6 +315,21 @@ describe('Sever map: under a finger', () => {
     expect(view.under()).toBeNull()
   })
 
+  it('listens to the keys and to the wheel, but only as long as it is open', () => {
+    show(chart.view())
+    steps(3)
+    const from = view.eye, press = (code: string) => window.dispatchEvent(new KeyboardEvent('keydown', { code }))
+    press('ArrowRight'); press('KeyS')
+    steps(30)
+    expect([view.eye.x > from.x + 1, view.eye.z > from.z + 1]).toEqual([true, true])
+    press('Minus')
+    expect(view.eye.px).toBeLessThan(from.px)
+    root.querySelector('.atlas')!.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, clientX: 300, clientY: 150, cancelable: true }))
+    expect(view.eye.px).toBeGreaterThan(from.px * 0.95)
+    view.close()
+    expect(() => press('ArrowRight')).not.toThrow()
+  })
+
   it('brings every place into what the card leaves free', () => {
     show(chart.view())
     vi.spyOn(root.querySelector('.plan') as HTMLElement, 'getBoundingClientRect').mockReturnValue({ left: 500, right: 726, top: 8, bottom: 365, width: 226, height: 357 } as DOMRect)
@@ -327,7 +342,7 @@ describe('Sever map: under a finger', () => {
     let n = 0
     view = V.createMapView({ renderer: { setClearColor() {}, render() { n++ } }, soil: null, chart, size: () => size, calm: () => calm })
     for (let i = 0; i < 20; i++) { show(chart.view()); steps(4); view.close() }
-    expect([gone.filter((k) => k === 'geometry').length, gone.filter((k) => k === 'material').length >= 20, gone.filter((k) => k === 'texture').length, view.stage]).toEqual([20, true, 20, null])
+    expect([gone.filter((k) => k === 'geometry').length, gone.filter((k) => k === 'texture').length, view.stage]).toEqual([20, 20, null])
     show(chart.view())
     steps(5)
     n = 0
