@@ -15,7 +15,7 @@ import * as stock from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
 import { line } from '../../sever/people.js'
 // @ts-ignore: plain JS game module
-import { FROM, ITEMS } from '../../sever/data.js'
+import { FROM, STAYS } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { BEAM, CAR, MOTO, ROADS, RUN, canShoot, feelOf, finishRun, leg, startRun, stepRun } from '../../sever/roads.js'
 // @ts-ignore: plain JS game module
@@ -76,7 +76,9 @@ describe('the repair of the car', () => {
     const bare = put(game(), { ...all, plan: 0 })
     expect(grom.PARTS.filter((k: string) => !grom.fitNo(bare, k))).toEqual(grom.PARTS.filter((k: string) => k !== 'v8'))
     expect(grom.fitNo(bare, 'v8')).toMatch(/часть 1 из 3.*бункер/)
-    for (const k of [...grom.PARTS, 'plan', 'plan2', 'plan3']) expect(ITEMS[k].keep, k).toBe(true)
+    // Whoever dies loses the parts with his backpack, and they lie in their places again. The drawing lies there once: it stays with him.
+    for (const k of grom.PARTS) expect(STAYS, k).not.toContain(k)
+    expect(STAYS).toEqual(expect.arrayContaining(['plan', 'plan2', 'plan3']))
   })
 
   it('asks for its room, for the car in it, for the mechanic and for the third level, one after the other', () => {
