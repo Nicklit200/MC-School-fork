@@ -150,7 +150,7 @@ describe('The shop in the game', () => {
     if (g.panel.mode) g.panel.close(true)
     if (s.zone) { if (g.mate) s.follow ??= { k: g.mate.k, hp: 100, left: 0 }; await go(0) }
     const rest = Object.keys(FOLK).filter((k) => k !== who)
-    Object.assign(s, { hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: {}, folk: { [rest[0]]: { x: -10, z: 8, rot: 0, t: 0 } }, follow: null, built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }], prints: [], track: 'main', open: {}, places: {}, dead: [] })
+    Object.assign(s, { hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: {}, folk: { [rest[0]]: { x: -10, z: 8, rot: 0, t: 0 } }, follow: null, built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }, { t: 'moto', x: 12, z: 15, rot: 0, store: Array(30).fill(null) }], prints: [], track: 'main', open: {}, places: {}, dead: [] })
     s.cast = Object.fromEntries(['shop', ...Object.keys(SPOT).filter((p) => p !== 'shop')].map((p, i) => [p, [who, ...rest][i]]))
     for (const k of Object.keys(s.count)) if (/^(out|freed|craft|once|own|met|way|call):/.test(k)) delete s.count[k]
     Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'open:chest': 1, 'open:truck': 1, 'call:shop': 1, 'met:riot': 1, 'met:screamer': 1, 'met:bloater': 1 }, more)

@@ -43,6 +43,8 @@ vi.mock('three', async (load) => {
   }
   return { ...real, WebGLRenderer, TextureLoader }
 })
+// The woods are drawn with pictures from a file, and nobody loads them here.
+vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 
 describe('Sever plates', () => {
@@ -101,7 +103,9 @@ describe('Sever talks in the game', () => {
   const plates = () => [...document.querySelectorAll<HTMLElement>('.plate')].filter((e) => !e.hidden).map((e) => plain(e.querySelector('p > span')!.textContent)), asked = () => g.bubble.text
   const button = (op: string) => $('[data-say="' + op + '"]') as HTMLButtonElement
   const press = (code: string) => { window.dispatchEvent(new KeyboardEvent('keydown', { code })); window.dispatchEvent(new KeyboardEvent('keyup', { code })) }
-  const place = () => g.world.objects.find((o: any) => o.who), before = (dz = 0, dx = 0) => { const { sill } = place(); Object.assign(s, { x: sill.x + dx, z: sill.z + dz }) }
+  // So far out of his door and so far aside: a trailer in the wood looks every time another way.
+  const place = () => g.world.objects.find((o: any) => o.who), front = (dz = 0, dx = 0) => { const o = place(), t = g.world.taps?.find((v: any) => v.person === o); return t ? t.at(dx, 1.05 + dz) : { x: o.sill.x + dx, z: o.sill.z + dz } }
+  const before = (dz = 0, dx = 0) => { const { x, z } = front(dz, dx); Object.assign(s, { x, z }) }
   // Works until he steps out.
   const free = async (p: string) => {
     await go(SPOT[p].zone)
@@ -139,6 +143,11 @@ describe('Sever talks in the game', () => {
     s.bag.fill(null)
     s.bag[0] = inv.make('axe'); s.bag[1] = inv.make('pick'); s.bag[2] = inv.make('crowbar')
     s.chest.fill(null)
+    // Nothing but them in the wood: no part of a motorcycle, nothing that has happened, and no word on the radio at home.
+    s.chest[20] = inv.make('frame'); s.chest[21] = inv.make('tyre', 2)
+    s.wild = { trips: 0 }
+    // Always the same wood and the same mine, with the trailer and the wagon in it.
+    s.signs = [['oak1', 'trailer'], ['deep1', 'train']].map(([spot, kind]) => ({ spot, kind, left: 99, told: 1, seen: 1, seed: 21 }))
     s.roads = Object.fromEntries(Object.keys(g.ROADS).map((id) => [id, { v: 1, been: true, dead: g.ROADS[id].groups.flatMap((v: any) => Array.from({ length: v.n }, (_, i) => v.id + (i + 1))) }]))
     g.setAuto(false)
     g.load()
@@ -223,10 +232,10 @@ describe('Sever talks in the game', () => {
 
   it('no: he goes back to his door and stays, also after a new start, a trip home and a faint', async () => {
     await free('trailer9')
-    const { sill } = place(), door = () => { const h = g.invite.host, at = g.den.step1; return [h?.k, Math.hypot(h.x - at.x, h.z - at.z) < 0.4] }
+    const door = () => { const h = g.invite.host, at = g.den.step1; return [h?.k, Math.hypot(h.x - at.x, h.z - at.z) < 0.4] }
     // In front of the door, a few steps away.
-    Object.assign(g.mate, { x: sill.x + 1, z: sill.z + 4 })
-    Object.assign(s, { x: sill.x, z: sill.z + 4 })
+    { const { x, z } = front(4, 1); Object.assign(g.mate, { x, z }) }
+    before(4)
     run(5, () => asked())
     await sleep(320)
     button('no').click()
@@ -364,11 +373,14 @@ describe('Sever talks in the game', () => {
 
   it('a new trace, news of an older game, a beaten horde and the first gun open no window either', async () => {
     delete s.count['call:trailer9']
+    // The bunker has called him before, and nobody else is heard just now: one voice after the other.
+    s.count['call:bunker'] = 1
+    delete s.count.call; delete s.count['call:wagon10']
     // Somebody lives here already: before that nobody knocks in the wood.
     Object.assign(s, { x: 0, z: 8, folk: { mechanic: { x: -12, z: 12, t: 0 } } })
     quiet()
     run(4, () => { empty(); return s.count['call:trailer9'] })
-    expect([text('#banner'), s.track, g.goal().zone]).toEqual(['Где-то рядом живой человек' + people.WORDS.trailer9.call[0], 'trailer9', 9])
+    expect([text('#banner'), s.track, people.signal(s, 'trailer9').goal]).toEqual(['Где-то рядом живой человек' + people.WORDS.trailer9.call[0], 'trailer9', 'trailer9:9'])
     await sleep(700)
     expect(plain(text('#speech'))).toBe(people.WORDS.trailer9.call[1])
     // Whoever is after somebody else's wishes stays with them.
