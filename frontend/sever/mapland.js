@@ -34,9 +34,9 @@ export const lengths = (line) => { let l = 0; return line.map((p, i) => (l += i 
 
 // ---------- the shape of the land ----------
 // Hills: where, how high, how wide.
-const PEAKS = [[49, -25.5, 6.4, 5.4], [57, -30, 5, 8], [40, -37, 5, 9], [62, -52, 13, 15], [30, -78, 15, 17], [2, -70, 11, 16], [-30, -66, 13, 15], [-62, -58, 14, 17], [-78, -30, 10, 14], [-86, 2, 9, 15], [-70, 34, 8, 14], [-52, 58, 7, 14], [88, -14, 9, 13], [92, 46, 8, 15], [84, 78, 9, 17], [40, 72, 5, 13], [-40, 86, 8, 17], [-13, -46, 4, 8], [-27, 4, 2.6, 7], [31, 1, 2.2, 5], [-8, 44, 2.4, 7], [-58, -8, 5, 10], [6, 27, 1.7, 5]];
+const PEAKS = [[47.6, -24.4, 7, 4.9], [52.6, -22, 3.4, 4], [57, -30, 5, 8], [40, -37, 5, 9], [62, -52, 13, 15], [30, -78, 15, 17], [2, -70, 11, 16], [-30, -66, 13, 15], [-62, -58, 14, 17], [-78, -30, 10, 14], [-86, 2, 9, 15], [-70, 34, 8, 14], [-52, 58, 7, 14], [88, -14, 9, 13], [92, 46, 8, 15], [84, 78, 9, 17], [40, 72, 5, 13], [-40, 86, 8, 17], [-13, -46, 4, 8], [-27, 4, 2.6, 7], [31, 1, 2.2, 5], [-8, 44, 2.4, 7], [-58, -8, 5, 10], [6, 27, 1.7, 5]];
 // Ground that somebody has made level: where, how wide, how high. The first ones are the places themselves.
-const FLATS = [[0, 0, 8.6, 0.55], [SITES[3][0], SITES[3][1], 8.6, 0.6], [SITES[4][0], SITES[4][1], 9.6, 0.6], [SITES[5][0], SITES[5][1], 9.4, 0.7], [SITES[6][0], SITES[6][1], 8.4, 0.6], [SITES[7][0] - 0.6, SITES[7][1] + 3, 5.4, 0.8], [SITES[8][0], SITES[8][1], 10.4, 0.5], [AIRFIELD[0], AIRFIELD[1], 11, 0.5],
+const FLATS = [[0, 0, 8.6, 0.55], [SITES[3][0], SITES[3][1], 8.6, 0.6], [SITES[4][0], SITES[4][1], 9.6, 0.6], [SITES[5][0], SITES[5][1], 9.4, 0.7], [SITES[6][0], SITES[6][1], 8.4, 0.6], [SITES[7][0] - 0.4, SITES[7][1] + 4.6, 4.4, 0.8], [SITES[8][0], SITES[8][1], 10.4, 0.5], [AIRFIELD[0], AIRFIELD[1], 11, 0.5],
   ...SPOTS.map(({ zone, at }) => [at[0], at[1], { 1: 3, 2: 5.2, 9: 4, 10: 6, 11: 4 }[zone], { 1: 0.7, 2: 0.7, 9: 0.8, 10: 0.7, 11: 0.4 }[zone]])];
 const wave = (x, z) => sin(x * 0.13 + 1.3) * cos(z * 0.11 - 0.7) + sin(x * 0.067 - z * 0.083 + 2) * 1.2 + sin(x * 0.23 + z * 0.19) * 0.32;
 const [MINE1, MINE2, DEEP] = ["mine1", "mine2", "deep1"].map((id) => spotOf(id).at);
@@ -81,6 +81,7 @@ export function build(state) {
   const stand = (x, z, turn = 0, size = 1) => m.at(x, ground(x, z), z, turn, size), kit = { m, ground, stand, keep, state };
 
   floor(m, high, wet);
+  m.quad([-600, -4, 600], [600, -4, 600], [600, -4, -600], [-600, -4, -600], 0x101010);
   for (const [x, z] of RIVER) keep(x, z, 2.7);
   keep(LAKE[0], LAKE[1], LAKE[2] + 1.8);
   for (const p of RAILS) keep(...p, 1.5);
@@ -125,29 +126,31 @@ function floor(m, high, wet) {
 
 // ---------- trees ----------
 // Branches stand out from a spruce like the points of a star.
-const STAR = Array.from({ length: 9 }, (_, i) => [cos((i / 9) * 2 * PI), sin((i / 9) * 2 * PI)]);
-function spruce(m, h, r, hue, light) {
+// fine: three tiers of nine points for the woods he sees from close by, two of seven for all the others.
+function spruce(m, h, r, hue, light, fine) {
+  const tiers = fine ? 3 : 2, points = fine ? 9 : 7, step = fine ? 1 : 1.5;
   m.room(30, 81);
   const turn = rand() * 6;
-  for (let t = 0; t < 3; t++) {
-    const lo = h * (0.12 + t * 0.26), hi = h * (0.56 + t * 0.22), w = r * (1 - t * 0.27), at = m.v;
-    for (let i = 0; i < 9; i++) { const [c, s] = STAR[i], k = w * (i % 2 ? 0.74 : 1.06) , a = turn + t, x = c * cos(a) - s * sin(a), z = c * sin(a) + s * cos(a); m.put(x * k, lo - (i % 2 ? 0 : h * 0.05), z * k, x * 0.82, 0.57, z * 0.82, hue, light * (0.5 + t * 0.12), KIND.leaf); }
-    const top = m.put(0, hi, 0, 0, 1, 0, hue, light * (1.02 + t * 0.12), KIND.leaf);
-    for (let i = 0; i < 9; i++) m.face(top, at + ((i + 1) % 9), at + i);
+  for (let q = 0; q < tiers; q++) {
+    const t = q * step, lo = h * (0.1 + t * 0.26), hi = h * (0.56 + t * 0.22 + (fine ? 0 : 0.11 * (1 - q))), w = r * (1 - t * 0.27), at = m.v, a = turn + t, ca = cos(a), sa = sin(a);
+    for (let i = 0; i < points; i++) { const b = (i / points) * 2 * PI, c = cos(b), s = sin(b), k = w * (i % 2 ? 0.74 : 1.06), x = c * ca - s * sa, z = c * sa + s * ca; m.put(x * k, lo - (i % 2 ? 0 : h * 0.05), z * k, x * 0.82, 0.57, z * 0.82, hue, light * (0.5 + t * 0.14), KIND.leaf); }
+    // The tips are young and light.
+    const top = m.put(0, hi, 0, 0, 1, 0, hue, light * (1.16 + t * 0.14), KIND.leaf);
+    for (let i = 0; i < points; i++) m.face(top, at + ((i + 1) % points), at + i);
   }
 }
-function crown(m, h, r, hue, light) {
-  m.drum(0, 0, 0, 0.13, h * 0.5, BARK, { sides: 4, r2: 0.09, lid: false });
-  for (let i = 0; i < 3; i++) { const a = i * 2.2 + rand() * 2, d = i ? r * 0.5 : 0; m.lump(cos(a) * d, h * (i ? 0.55 : 0.68), sin(a) * d, r * (i ? 0.7 : 0.92), hue, { flat: 0.82, low: 0.45, kind: KIND.leaf, rough: 0.16, seed: rand() * 9, by: light }); }
+function crown(m, h, r, hue, light, fine) {
+  if (fine) m.drum(0, 0, 0, 0.13, h * 0.5, BARK, { sides: 4, r2: 0.09, lid: false });
+  for (let i = fine ? 0 : 1; i < 3; i++) { const a = i * 2.2 + rand() * 2, d = i ? r * 0.5 : 0; m.lump(cos(a) * d, h * (i ? 0.55 : 0.68), sin(a) * d, r * (i ? 0.7 : 0.92), hue, { flat: 0.82, low: 0.45, kind: KIND.leaf, rough: 0.16, seed: rand() * 9, by: light }); }
 }
 // No leaves, no birds.
 function bone(m, h) {
-  const b = (x, y, z, x2, y2, z2, w) => m.beam([x, y, z], [x2, y2, z2], w, 0x3a3238);
+  const b = (x, y, z, x2, y2, z2, w) => m.beam([x, y, z], [x2, y2, z2], w, 0x6a5c62);
   const lx = (rand() - 0.5) * 0.4, lz = (rand() - 0.5) * 0.4;
   b(0, 0, 0, lx, h, lz, 0.13);
   for (let i = 0; i < 4; i++) { const a = rand() * 6.3, y = h * (0.4 + i * 0.14), l = 0.7 - i * 0.1; b(lx * 0.5, y, lz * 0.5, cos(a) * l, y + 0.35 + rand() * 0.3, sin(a) * l, 0.07); }
 }
-const PINE = [0x3f6a55, 0x365e50, 0x4a745a, 0x31574c, 0x577f5c], OAK = [0x8a8a3c, 0xa08a38, 0x71803c, 0xb28a3a, 0x93702e], BIRCH = [0xc2a83e, 0xa8a848, 0xd2b04a], MAPLE = [0xc06a30, 0xd08038, 0xa8502c], GLOOM = [0x2a3a3c, 0x263238, 0x30403c, 0x2a3034];
+const PINE = [0x47745a, 0x3d6853, 0x537e5c, 0x365e50, 0x65895c], OAK = [0x8a8a3c, 0xa08a38, 0x71803c, 0xb28a3a, 0x93702e], BIRCH = [0xc2a83e, 0xa8a848, 0xd2b04a], MAPLE = [0xc06a30, 0xd08038, 0xa8502c], GLOOM = [0x44565a, 0x3c4c56, 0x4c5a58, 0x464a58];
 const blob = (x, z, [px, pz], a, b) => 1 - soft(a, b, hypot(x - px, z - pz));
 function woods({ m, ground }, bare) {
   const at = (id) => spotOf(id).at, oak = [at("oak1"), at("oak2")], dark = [at("black1"), at("black2")], STEP = 1.62;
@@ -161,12 +164,12 @@ function woods({ m, ground }, bare) {
     const y = ground(px, pz);
     if (y > 10.5 || y < 0.05) continue;
     m.at(px, y - 0.06, pz, 0, 1);
-    const light = 0.86 + rand() * 0.34, big = 0.82 + rand() * 0.42, pick = (a) => a[(rand() * a.length) | 0];
-    if (which < d) { if (rand() < 0.45) bone(m, 2.3 * big); else spruce(m, 3.1 * big, 0.8 * big, pick(GLOOM), light); }
-    else if (which < o * 0.86) crown(m, 2.1 * big, 1.02 * big, pick(OAK), light);
-    else if (far < 30 && which > 0.93) crown(m, 1.9 * big, 0.66 * big, pick(BIRCH), light);
-    else if (far > 34 && which > 0.86) crown(m, 1.9 * big, 0.88 * big, pick(pz < 0 && px < 0 ? MAPLE : OAK), light);
-    else spruce(m, 2.75 * big, 0.86 * big, pick(PINE), light);
+    const light = 0.92 + rand() * 0.36, fine = far < 33, big = 0.82 + rand() * 0.42, pick = (a) => a[(rand() * a.length) | 0];
+    if (which < d) { if (rand() < 0.45) bone(m, 2.3 * big); else spruce(m, 3.1 * big, 0.8 * big, pick(GLOOM), light, false); }
+    else if (which < o * 0.86) crown(m, 2.1 * big, 1.02 * big, pick(OAK), light, fine);
+    else if (far < 30 && which > 0.93) crown(m, 1.9 * big, 0.66 * big, pick(BIRCH), light, fine);
+    else if (far > 34 && which > 0.86) crown(m, 1.9 * big, 0.88 * big, pick(pz < 0 && px < 0 ? MAPLE : OAK), light, fine);
+    else spruce(m, 2.75 * big, 0.86 * big, pick(PINE), light, fine);
   }
 }
 
@@ -338,8 +341,12 @@ function farm({ m, stand, keep, ground }) {
   const [x, z] = SITES[4];
   keep(x, z, 9.4); keep(x + 5, z + 3, 6); keep(x - 5, z + 3.4, 6);
   // Fields in rows: wheat, cabbage, bare soil, sunflowers.
-  const field = (dx, dz, w, d, turn, soil, row, h) => { const n = Math.round(d / 0.62); stand(x + dx, z + dz, turn); for (let i = 0; i < n; i++) { const v = -d / 2 + (i + 0.5) * (d / n); for (let k = 0; k < 4; k++) { const u = (k - 1.5) * (w / 4), c = m.x + u * m.c + v * m.s, e = m.z + v * m.c - u * m.s, y = ground(c, e) - m.y; m.box(u, y - 0.1, v, w / 4, h + 0.1, 0.3, row, { low: 0.62 }); } } };
-  field(6, 4.6, 6, 4.4, 0.16, 0, 0xd8a83c, 0.5); field(-5.4, 5, 5.4, 4.2, -0.12, 0, 0x7a9a40, 0.34); field(7.6, -0.9, 3.8, 3.6, 0.16, 0, 0x6d4c34, 0.18); field(0.6, 7.6, 4.6, 2.6, 0.03, 0, 0xc8b440, 0.62);
+  const field = (dx, dz, w, d, turn, hues, h, gap, wide) => {
+    const n = Math.round(d / gap), k = Math.round(w / 0.5);
+    stand(x + dx, z + dz, turn);
+    for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) { const v = -d / 2 + (i + 0.5) * (d / n), u = -w / 2 + (j + 0.5) * (w / k), y = ground(m.x + u * m.c + v * m.s, m.z + v * m.c - u * m.s) - m.y, up = h * (0.7 + rand() * 0.6); m.room(9, 24); m.box(u + (rand() - 0.5) * 0.12, y - 0.1, v + (rand() - 0.5) * 0.08, wide * (0.8 + rand() * 0.5), up + 0.1, gap * 0.52, hues[(rand() * hues.length) | 0], { low: 0.45, kind: KIND.leaf }); }
+  };
+  field(6.2, 4.6, 6, 4.4, 0.16, [0xe0b048, 0xd09a38, 0xecc260], 0.42, 0.44, 0.44); field(-5.4, 5, 5.4, 4.2, -0.12, [0x86a848, 0x6f9440, 0x9ab858], 0.24, 0.6, 0.34); field(7.8, -0.9, 3.8, 3.6, 0.16, [0x7a563c, 0x6a4a32], 0.1, 0.46, 0.5); field(0.6, 7.6, 4.6, 2.6, 0.03, [0xe8c83c, 0x7f9a3c, 0xf0d050], 0.5, 0.5, 0.26);
   // The barn: red, with a broken roof and white edges.
   stand(x - 2.6, z - 1.7, 0.42);
   const red = 0xa8382a, W = 1.7, L = 2.2;
@@ -573,11 +580,11 @@ export function paintGround(c, n, state = {}) {
   line(RIVER, 7, "rgba(178,162,112,.5)"); line(RIVER, 5, "rgba(120,116,84,.9)"); patch(LAKE[0], LAKE[1], LAKE[2] + 3.4, 0x9c946c, 1);
   line(RAILS, 1.7, "rgba(122,112,104,.9)");
   // The roads: earth near the house, asphalt where one drives.
-  const EARTH = ["rgba(96,78,56,.55)", "#b89c70", "rgba(140,114,80,.9)"], TAR = ["rgba(70,66,58,.6)", "#6f7070", "rgba(226,214,170,.85)"];
+  const EARTH = ["rgba(128,112,72,.5)", "#b49c74", "rgba(150,128,92,.9)"], TAR = ["rgba(116,110,84,.55)", "#85847e", "rgba(232,222,184,.8)"];
   for (const { road, path } of WAYS) {
     const list = curve(path, 0.8), tar = ["hospital", "city", "bunker", "air", "town"].includes(road), q = tar ? TAR : EARTH;
-    line(list, tar ? 1.9 : 1.5, q[0]); line(list, tar ? 1.45 : 1, q[1]);
-    if (tar) line(list, 0.1, q[2], [0.7, 0.7]); else line(list, 0.3, q[2]);
+    line(list, tar ? 1.55 : 1.25, q[0]); line(list, tar ? 1.2 : 0.82, q[1]);
+    if (tar) line(list, 0.1, q[2], [0.7, 0.7]); else line(list, 0.2, q[2]);
   }
   // Streets of the town and the city.
   const street = (x, z, list) => { for (const [a, b, d, e] of list) { line([[x + a, z + b], [x + d, z + e]], 1.5, "#7c7a74"); line([[x + a, z + b], [x + d, z + e]], 0.09, "rgba(230,220,180,.7)", [0.6, 0.6]); } };

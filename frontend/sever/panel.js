@@ -1,24 +1,23 @@
 // Full screen windows: inventory, storehouse, stations, journal, map, settings.
 import { ITEMS, BUFFS, SLOTS, RECIPES, BUILDS, madeAt, ZONES, CHAPTERS, STEPS, LOOKS, SHEET, GRADES, FROM, SKILLS, RANKS, TOP, FIXES, FOLK, SPOT, WEARS, LEVELS, STANDS } from "./data.js";
 import { POCKETS, enough, hasOne, replaced, slotCount, shift, split, tidy, pour, equip, unequip, dress, slotOf, guard, buffed, lasts, level, maxHp, cureOf, count, missing, progress, note, sumOf, built, fortHp, upgrade, repair, isFort, packSize, rank, bonus, price, points, canLearn, learn, canMend, mend, staffed, levelOf, nextLevel, canRaise, raise, rollCost } from "./inventory.js";
-import { glyph, mark, MARKS, sign } from "./icons.js";
+import { glyph, mark, sign } from "./icons.js";
 import { play, setVolume } from "./sound.js";
 import { isGun, low, num, shots, shotsOf, sureOf } from "./guns.js";
 import { cuts, might, powered } from "./power.js";
-import { ROADS, feelOf, isClear, left, lockOf, opensWith, progressOf, total } from "./roads.js";
 import * as pit from "./campfire.js";
-import { plume } from "./smoke.js";
 import { arrange, barnOf, many, most, room, stow, unload, used, where, wider } from "./stock.js";
-import { WORDS, caller, form, guest, heard, jobOf, lines, lives, met, nameOf, open as led } from "./people.js";
+import { form, guest, heard, jobOf, lines, lives, met, nameOf, open as led } from "./people.js";
 import { plans } from "./plans.js";
 import { createPack, route } from "./pack.js";
-import { NEAR, PARTS, WHY, afar, farOf, grounded, isBeyond, lack, rides as mounted } from "./cycle.js";
+import { PARTS, afar, rides as mounted } from "./cycle.js";
 import { WHOLE7, errand as object, heard as calledUp } from "./vault.js";
 import { WHOLE8, errand as shopping, heard as invited } from "./mall.js";
+import { AIR, NONE, createChart, keyOf, signsAt, spotHere } from "./mapcard.js";
+import { spotsOf } from "./atlas.js";
 import * as bay from "./bayview.js";
 import * as car from "./gromview.js";
 import { addTrunk, berthOf } from "./bay.js";
-import { partIn, where as lying } from "./wheels.js";
 import { DAY, EATS, TOWN } from "./village.js";
 import { CROWD, MOST, isHall } from "./works.js";
 
@@ -30,7 +29,7 @@ const SPOTS = { chest: ["shelf", "на складе"], bag: ["pack", "в рюк�
 const cap = (t) => t.replace(/[&<>"]/g, (c) => "&#" + c.charCodeAt(0) + ";");
 export function createPanel(g) {
   const { s } = g, root = document.getElementById("overlay");
-  let times = 1, mode = null, sel = null, store = null, recipe = "axe", tab = "items", place = 0, page = 0, trash = false, tapped = null, onClose = null, look = null, part = "", sift = "all", word = "", made = null, lately = -1e3;
+  let times = 1, mode = null, sel = null, store = null, recipe = "axe", tab = "items", place = 0, spot = null, page = 0, trash = false, tapped = null, onClose = null, look = null, part = "", sift = "all", word = "", made = null, lately = -1e3;
   const btn = (op, label, cls = "", off = false) => '<button data-op="' + op + '" class="' + cls + '"' + (off ? " disabled" : "") + ">" + label + "</button>";
   const art = (k, extra = "") => {
     const n = SHEET.indexOf(k);
@@ -241,55 +240,23 @@ export function createPanel(g) {
       c.steps.flatMap((step, i) => { const n = first + i; return n > s.step ? [] : step.tasks.map((t) => { const p = n < s.step && !skipped(t.key) ? t.n : Math.max(0, progress(s, t)); return '<li class="' + (p >= t.n ? "ok" : "") + '">' + glyph(p >= t.n ? "check" : "next") + t.text + (t.n > 1 ? "<b>" + p + " / " + t.n + "</b>" : "") + "</li>"; }); }).join("") + "</ul>" +
       '<p class="note">Побеждено врагов: ' + s.kills + ". Опыт: " + s.xp + "." + (s.won ? " Кампания пройдена." : "") + "</p></section>");
   }
-  // The road to the farm: dashed with a mark for every group until it is free, then a plain line.
-  // Every road that has to be run is drawn on the map: dashed and with a red point where somebody waits, green when it is free.
-  // The house stands in the middle, everything else lies around it.
-  const CURVES = { bor: [80, 45.9, 70, 30, 51.2, 26.1], depot: [51.2, 26.1, 40, 10, 24, 10.8], quarry: [80, 45.9, 90, 27, 112, 23.4], farm: [80, 45.9, 68, 63, 46.4, 63.9], hospital: [80, 45.9, 88, 62, 107.2, 62.1], town: [107.2, 62.1, 124, 62, 136, 76.5], bunker: [112, 23.4, 131, 22, 140.8, 41.4], city: [46.4, 63.9, 94, 92, 140, 51.7] };
-  // A place that cannot be reached yet: the road that has to be free first.
-  const closed = (i) => (i > 0 && i !== s.zone ? (grounded(s, i) ? { ride: grounded(s, i) } : lockOf(s, i)) : null);
-  function roads() {
-    return Object.entries(CURVES).map(([id, [x0, y0, cx, cy, x1, y1]]) => {
-      const road = ROADS[id], shut = closed(road.to), free = !shut && isClear(s, road), rest = left(s, road), at = (t) => { const u = 1 - t; return [u * u * x0 + 2 * u * t * cx + t * t * x1, u * u * y0 + 2 * u * t * cy + t * t * y1]; };
-      const line = '<path d="M' + x0 + " " + y0 + "Q" + cx + " " + cy + " " + x1 + " " + y1 + '" fill="none" ';
-      if (shut) return line + 'stroke-width=".7" stroke="#9aa39c5c" stroke-dasharray="1 2"/>';
-      return line + 'stroke-width="' + (free ? 1.3 : 0.8) + '" stroke="' + (free ? "#7fe08a" : "#ffb45a") + '"' + (free ? "" : ' stroke-dasharray="2 1.600"') + "/>" +
-        (free ? "" : road.groups.map((g, i) => { const [x, y] = at(g.at / road.length); return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="1.300" fill="' + (rest[i] ? "#e2503c" : "#7fe08a") + '"/>'; }).join(""));
-    }).join("") + '<path d="M46.4 63.9Q34 62 25.6 75.6" fill="none" stroke="#9aa39c5c" stroke-width=".7" stroke-dasharray="1 2"/>';
+  // The map of the district: what is said about every place is in mapcard.js, the landscape and how it is moved in mapview.js.
+  const chart = createChart({ g, s, btn, art, at: () => [place, spot] }), chartview = g.mapview?.(chart);
+  // Of the many woods and mines the one where something has happened, else another one than last time.
+  const anyOf = (i) => { const list = spotsOf(i); return !list.length ? null : i === s.zone ? spotHere(s) : (list.find((p) => signsAt(s, p.id).length) || list.filter((p) => p.id !== s.wild?.spot)[s.trips % Math.max(1, list.filter((p) => p.id !== s.wild?.spot).length)] || list[0]).id; };
+  // Another place has been tapped: only the card changes, land and pins stay where they are.
+  function point(i, which = null) {
+    place = i;
+    spot = i < 0 ? null : which || anyOf(i);
+    const key = i === NONE ? "" : keyOf(i, spot), old = root.querySelector(".plan");
+    old?.remove();
+    root.querySelector(".window").insertAdjacentHTML("beforeend", chart.card());
+    if (!old) root.querySelector(".plan")?.classList.add("fresh");
+    root.querySelectorAll("[data-pin]").forEach((e) => e.classList.toggle("on", e.dataset.pin === key));
+    if (i >= 0 && !chart.closed(i)) g.warm(i);
+    chartview?.redraw();
+    if (key) chartview?.show(key);
   }
-  // What waits on the way and what the hero has with him.
-  function way({ road, stop, free, guide, wait, tow }) {
-    if (wait) return '<p class="trail">' + glyph("lock") + "Сначала вернитесь домой вдвоём</p>";
-    if (tow && place !== s.zone) return '<p class="trail free">' + glyph("check") + tow + " едет за вами и заберёт «Гром». Дорога спокойная</p>";
-    if (guide && place !== s.zone) return '<p class="trail free">' + glyph("check") + guide + " знает тропу в обход тумана</p>";
-    if (!road) return free ? '<p class="trail free">' + glyph("check") + "Дорога свободна. Безопасно в обе стороны</p>" : "";
-    const rest = left(s, road), n = rest.reduce((a, b) => a + b, 0), been = progressOf(s, road).been;
-    return (stop === place ? "" : '<p class="note">Дорога туда идёт не прямо. Сначала ' + ZONES[stop].to.toLowerCase() + ".</p>") + '<p class="trail"><b>' + road.length + " м</b>около " + Math.round(road.length / feelOf(road, mounted(s, place)).speed) + " с, опасно. " + (been || n < total(road) ? "В тумане " + (n === 1 ? "остался " : "осталось ") + n + " из " + total(road) : "В тумане кто-то бродит") + "</p>" +
-      (been || n < total(road) ? '<ul class="fields">' + road.groups.map((v, i) => '<li class="' + (rest[i] ? "" : "ok") + '">' + v.name + "<b>" + (rest[i] || glyph("check")) + "</b></li>").join("") + "</ul>" : "") + reward(road);
-  }
-  // Why it is worth clearing.
-  const reward = (road) => { const list = opensWith(road).filter((i) => lockOf(s, i) === road).map((i) => ZONES[i].name + (grounded(s, i) ? " (нужен велосипед)" : "")); return list.length ? '<p class="note">Очистите дорогу, и откроется: ' + list.join(", ") + ".</p>" : ""; };
-  function barred(z, lock) {
-    const rest = left(s, lock), ready = !lockOf(s, lock.to);
-    return '<section class="plan"><small class="risk' + place + '">' + z.risk + "</small><h1>" + z.name + "</h1><p>" + z.info + '.</p><p class="trail">' + glyph("lock") + "Пока закрыто</p><p>Сначала очистите дорогу " + ZONES[lock.to].to.toLowerCase() + (ready ? ": в тумане осталось " + rest.reduce((a, b) => a + b, 0) + " из " + total(lock) : ". Она пока тоже закрыта") + ".</p>" +
-      (ready ? '<ul class="fields">' + lock.groups.map((v, i) => '<li class="' + (rest[i] ? "" : "ok") + '">' + v.name + "<b>" + (rest[i] || glyph("check")) + "</b></li>").join("") + "</ul>" : "") + "<footer>" + btn("place:" + lock.to, ZONES[lock.to].name, "wide") + "</footer></section>";
-  }
-  // Too far for somebody on foot: why, and what the bicycle still takes. What lies at home counts wherever he looks at the map.
-  function tooFar(z, { ride }) {
-    if (isBeyond(place)) return bay.beyond(s, z, place, WHY[ride], ride === "stable" ? "<footer>" + btn("place:0", "Домой", "gold wide") + "</footer>" : "");
-    const home = { ...s, zone: 0 }, lock = lockOf(s, place), rare = lack(s).length, ready = !missing(home, BUILDS.bike.cost).length, head = '<section class="plan far"><small class="risk' + place + '">' + z.risk + "</small><h1>" + z.name + '</h1><p class="info">' + z.info + '.</p><p class="trail">' + glyph("bike") + WHY[ride] + "</p>";
-    // What gets that far, and what he has of it.
-    if (!["none", "home", "dry"].includes(ride)) return head + car.fleet(s, place) + (lock ? '<p class="note">И очистите дорогу ' + ZONES[lock.to].to.toLowerCase() + ".</p>" : "") + "<footer>" + (s.zone ? btn("place:0", "Домой", "gold wide") : "") + "</footer></section>";
-    if (ride === "home") return head + "<footer>" + btn("place:0", "Домой", "gold wide") + "</footer></section>";
-    return head + '<div class="tiles"><p><span>Для велосипеда</span>есть / нужно</p>' + Object.entries(BUILDS.bike.cost).map(([k, n]) => { const own = count(home, k); return '<i class="' + (own < n ? "short" : "") + '" aria-label="' + ITEMS[k].name + ": " + own + " из " + n + '">' + art(k) + "<b>" + own + " / " + n + "</b></i>"; }).join("") + "</div>" +
-      '<p class="note">' + (rare ? (lock ? "Колёса и цепь ищите в бору и карьере." : "Колёса и цепь изредка попадаются в бору и карьере: в ящиках и в траве.") : ready ? "Всё есть. Соберите его дома на верстаке." : "Всё редкое есть. Соберите его дома на верстаке.") + (lock ? " И очистите дорогу " + ZONES[lock.to].to.toLowerCase() + "." : "") + "</p>" +
-      "<footer>" + (rare ? [[1, "В бор"], [2, "В карьер"]].filter(([i]) => i !== s.zone && !lockOf(s, i)).map(([i, name]) => btn("place:" + i, name, "wide")).join("") : "") + "</footer></section>";
-  }
-  // A small bicycle beside every road that is ridden, or the motorcycle, if he takes that one. In per cent of the map.
-  const RIDES = { 3: [25.5, 24], 4: [37, 63.5], 6: [60.5, 62], 5: [79.5, 67.5], 7: [80.5, 27.5], 8: [64.3, 81] };
-  const rides = () => Object.entries(RIDES).map(([i, [x, y]]) => '<i class="ride' + (closed(+i) ? " shut" : "") + '" style="left:' + x + "%;top:" + y + '%">' + glyph({ moto: "moto", grom: "car" }[mounted(s, +i)] || ["bike", "bike", "moto", "car"][farOf(+i)]) + "</i>").join("");
-  const beyond = () => bay.airfield(s);
-  // Before a run, and before every trip from home, he packs. On a safe way back nobody needs that.
-  const packs = () => place !== s.zone && (!s.zone || !!g.journey(place).road);
   // Puts it on. What he had on before goes where such things lie at home.
   function don(list, i) {
     if (!equip(s, list, i)) return false;
@@ -299,21 +266,8 @@ export function createPanel(g) {
     if (!s.zone) arrange(s);
     return true;
   }
-  // The mechanic has told him what to look for: then the map knows where it lies.
-  const partOf = (i) => { const k = lives(s, "mechanic") && partIn(s, i); return k ? '<p class="afar">' + mark("moto") + lying(k) + ".</p>" : ""; };
-  const signOf = (i) => { const t = WORDS[caller(s, i)]?.afar; return (t ? '<p class="afar">' + mark("friend") + t + ".</p>" : "") + partOf(i); };
   // Packing before an outing, see pack.js.
-  const kit = createPack({ g, s, root, art, btn, facts, tracked, render, trip: () => route(g.journey(place), place, s.zone, mounted(s, place)) });
-  function district() {
-    const z = ZONES[place], t = place < 0 ? {} : g.journey(place), run = !!t.road, road = run || t.free, lock = closed(place);
-    const wood = Array.from({ length: 66 }, (_, i) => { const r = Math.sqrt(i / 66), a = i * 2.4; return '<path d="M' + (49 + Math.cos(a) * r * 25).toFixed(1) + " " + (21 + Math.sin(a) * r * 16).toFixed(1) + 'l1.700 4h-3.400Z"/>'; }).join("");
-    return '<section class="atlas"><svg viewBox="0 0 160 90" preserveAspectRatio="none" aria-hidden="true"><rect width="160" height="90" fill="#26352f"/><ellipse cx="80" cy="46" rx="15" ry="9" fill="#2f4538"/><path d="M160 34Q143 38 147 48T160 60Z" fill="#1d3942"/><path d="M160 36.500Q146 40 149.500 48T160 57.500" fill="none" stroke="#6d9aa055" stroke-width=".7"/><g fill="none" stroke="#c9d8b51c" stroke-width=".5">' +
-      [8, 12, 17, 22].map((r) => '<ellipse cx="112" cy="22" rx="' + r * 1.4 + '" ry="' + r + '"/><ellipse cx="48" cy="68" rx="' + r * 1.5 + '" ry="' + r * 0.8 + '"/>').join("") + '</g><g fill="#3d5a43">' + wood + '</g><g fill="none" stroke-width="1.300" stroke="#d8b45a55"><path d="M29 54l13 3M28 57l13 3M27 60l13 3"/><path d="M52 70l11 2.500M51 73l11 2.500M50 76l11 2.500M49 79l11 2.500" stroke="#8fb35a55"/></g><path d="M128 63h8v5h-8ZM144 64h9v6h-9ZM147 74h8v7h-8ZM126 80h8v6h-8ZM144 84h8v4h-8Z" fill="#9a90825c"/><path d="M119 55h4v4h4v4h-4v4h-4v-4h-4v-4h4Z" fill="#d0686866"/><path d="M11 3h24v16h-24Z" fill="#5d666a55"/><path d="M8 21h30M8 22.500h30" fill="none" stroke="#9a90825c" stroke-width=".6"/>' + roads() + "</svg>" + rides() +
-      ZONES.map((v, i) => '<button data-op="place:' + i + '" style="left:' + v.at[0] + "%;top:" + v.at[1] + '%" class="pin ' + (closed(i) ? "shut" : "risk" + i) + (i === place ? " on" : "") + '"><i>' + (closed(i) ? glyph("lock") : "") + "</i><span>" + v.name + "</span>" + (i === s.zone ? "<small>Вы здесь</small>" : "") + (caller(s, i) === "lodge" ? plume : "") + (caller(s, i) ? '<em class="who">' + mark("friend") + "</em>" : "") + "</button>").join("") + '<button data-op="far" class="pin shut' + (place < 0 ? " on" : "") + '" style="left:16%;top:84%"><i>' + glyph("lock") + "</i><span>" + ROADS.air.name + "</span></button></section>" +
-      (place < 0 ? beyond() : lock?.ride ? tooFar(z, lock) : lock ? barred(z, lock) : '<section class="plan"><small class="risk' + place + '">' + z.risk + "</small><h1>" + z.name + "</h1><p>" + z.info + ".</p>" + signOf(place) + way(t) + car.fleet(s, place, run) + (run ? "" : '<div class="legend">' + (NEAR.includes(place) && lack(s).length ? "<span>" + mark("bike") + "Части велосипеда, очень редко</span>" : "") + z.marks.map((k) => "<span>" + mark(k) + MARKS[k][0] + "</span>").join("") + "</div>") +
-      (road ? "" : '<p class="note aside">' + (place > 3 ? "Враги возвращаются к каждой вылазке, полки наполняются через полчаса игры, за досками и решётками дольше." : "Враги и ящики с добычей возвращаются к каждой вылазке, а деревья, кусты и руда отрастают не сразу.") + "</p>") +
-      "<footer>" + btn("go", place === s.zone ? "Остаться здесь" : packs() ? "Собраться" : road ? "Перейти" : "Отправиться", "gold wide", (!!s.wave || !!t.wait) && place !== s.zone) + "</footer></section>");
-  }
+  const kit = createPack({ g, s, root, art, btn, facts, tracked, render, trip: () => route(chart.trip(place, spot), place, s.zone, mounted(s, place)) });
   function settings() {
     const bar = (k, label) => '<label class="slide">' + label + '<input type="range" min="0" max="1" step="0.05" value="' + s.sound[k] + '" data-volume="' + k + '" /></label>';
     return '<section class="plan narrow"><header>' + glyph("gear") + "<h2>Настройки</h2></header>" + bar("music", "Музыка и природа") + bar("sfx", "Звуки") +
@@ -341,7 +295,7 @@ export function createPanel(g) {
     const told = d.list ? '<ul class="tell">' + d.list.map(([k, t]) => "<li>" + sign(k) + "<span>" + t + "</span></li>").join("") + "</ul>" : "<p>" + d.text + "</p>";
     return '<section class="plan narrow dialog' + (d.list ? " told" : "") + '"><h1>' + d.title + "</h1>" + told + '<div class="stack">' + d.actions.map(([label], i) => btn("choose:" + i, label, i ? "" : "gold")).join("") + "</div></section>";
   }
-  const VIEWS = { home: homely, packing: () => kit.view(), bag: () => inventory() + hero(), store: () => inventory() + container(), craft: crafting, journal, map: district, settings, look: creator, dialog, wall: fortress, mend: broken, village: () => g.settle.view({ art, btn }), pot: () => g.settle.pot({ art, btn }), trade: () => g.trade.view({ art, glyph }), field: () => g.plots.view({ art, btn }), stock: () => inventory() + stock(), bigger, fire: hearth, skills, help: () => '<section class="plan help"><header>' + glyph("journal") + "<h2>Как играть</h2></header><dl>" + HELP.map(([a, b]) => "<dt>" + a + "</dt><dd>" + b.replace("%WATER", rollCost(s).water).replace("%FOOD", rollCost(s).food) + "</dd>").join("") + "</dl></section>" };
+  const VIEWS = { home: homely, packing: () => kit.view(), bag: () => inventory() + hero(), store: () => inventory() + container(), craft: crafting, journal, map: chart.view, settings, look: creator, dialog, wall: fortress, mend: broken, village: () => g.settle.view({ art, btn }), pot: () => g.settle.pot({ art, btn }), trade: () => g.trade.view({ art, glyph }), field: () => g.plots.view({ art, btn }), stock: () => inventory() + stock(), bigger, fire: hearth, skills, help: () => '<section class="plan help"><header>' + glyph("journal") + "<h2>Как играть</h2></header><dl>" + HELP.map(([a, b]) => "<dt>" + a + "</dt><dd>" + b.replace("%WATER", rollCost(s).water).replace("%FOOD", rollCost(s).food) + "</dd>").join("") + "</dl></section>" };
   // Makes what the gold button says. Two quick taps are one.
   function make() {
     const now = performance.now(), was = spots(recipe), n = now - lately < 260 ? 0 : g.craft(recipe, many(recipe) ? Math.max(1, Math.min(times, most(s, recipe) || 1)) : 1);
@@ -389,6 +343,8 @@ export function createPanel(g) {
     const figure = root.querySelector(".figure");
     if (figure) g.figure(figure, mode === "look" ? look : null);
     if (mode === "packing") kit.after();
+    unfold();
+    if (mode === "map") chartview?.open(root, place === NONE ? "" : keyOf(place, spot));
   }
   let fresh = false, since = 0;
   function open(id, o = {}) {
@@ -413,17 +369,20 @@ export function createPanel(g) {
     // What was done at an old station is done in the big building that stands in its place.
     if (id === "craft") { part = ""; if (o.tab) tab = STANDS[o.tab] && replaced(s, o.tab) ? STANDS[o.tab][0] : o.tab; if (o.recipe) recipe = o.recipe; }
     if (id === "journal") page = s.step >= STEPS.length ? CHAPTERS.length - 1 : STEPS[s.step].chapter;
-    if (id === "map") g.warm(place = o.place ?? s.zone);
+    if (id === "map") { place = o.place ?? s.zone; spot = o.spot || anyOf(place); g.warm(place); }
     if (id === "look") look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: "Выживший", ...s.look };
     root.hidden = false;
     render();
   }
+  // The land goes away with the window. While he packs it stays: he may come back to it.
+  const unfold = () => { if (mode !== "map" && mode !== "packing") chartview?.close(); document.body.classList.toggle("mapping", mode === "map"); };
   function close(force) {
     if (!mode || (!force && (mode === "look" || mode === "dialog"))) return;
     const done = onClose, was = mode;
     mode = store = onClose = null;
     root.hidden = true;
     root.innerHTML = "";
+    unfold();
     g.figure(null);
     if (was !== "dialog") play("drop");
     done?.();
@@ -578,13 +537,17 @@ export function createPanel(g) {
     else if (cmd === "page") page = +a;
     else if (cmd === "house") return open("home");
     else if (cmd === "trace") { s.track = a; g.say("Метка ведёт: " + (lines(s).find((v) => v.line === a)?.text.toLowerCase() || "")); }
-    else if (cmd === "place") { place = +a; if (!closed(place)) g.warm(place); }
-    else if (cmd === "far") place = -1;
+    else if (cmd === "place" || cmd === "far") { play("click"); return point(cmd === "far" ? AIR : +a, b); }
+    // A finger on the land itself: the place it means, or he only wants to see more of the map.
+    else if (cmd === "ground") { const [i, which] = (chartview?.under() || "").split(":"); play("click"); return i ? point(i === "far" ? AIR : +i, which) : point(NONE); }
+    else if (cmd === "whole") { play("click"); return chartview?.overview(); }
+    // What he could ride there stands somewhere: the mark leads him to it.
+    else if (cmd === "sit") { close(); return g.seek?.(a); }
     else if (cmd === "tomap") { mode = "map"; sel = null; }
-    else if (cmd === "depart") { const to = place; close(); g.travel(to); return; }
+    else if (cmd === "depart") { const to = place, at = spot; close(); g.travel(to, at); return; }
     else if (cmd === "go") {
-      if (packs()) { mode = "packing"; sel = null; kit.begin(); fresh = true; since = performance.now(); play("open"); }
-      else { const to = place; close(); if (to !== s.zone) g.travel(to); return; }
+      if (chart.packs(place, spot)) { mode = "packing"; sel = null; kit.begin(); fresh = true; since = performance.now(); play("open"); }
+      else { const to = place, at = spot, stay = chart.here(to, at); close(); if (!stay) g.travel(to, at); return; }
     }
     else if (cmd === "help") mode = "help";
     else if (cmd === "face") return open("look");
@@ -624,7 +587,7 @@ export function createPanel(g) {
   // rests on the stick. So a second finger counts at once, as on the buttons of the game, but not on what has just come up.
   root.addEventListener("pointerdown", (e) => {
     const b = e.target.closest("[data-op]");
-    if (e.isPrimary || e.pointerType === "mouse" || !b || b.disabled || b.matches(".step") || e.target.closest("[data-slot]") || performance.now() - since < 400) return;
+    if (e.isPrimary || e.pointerType === "mouse" || !b || b.disabled || b.matches(".step") || e.target.closest("[data-slot], .atlas") || performance.now() - since < 400) return;
     e.preventDefault();
     b.click();
   });
@@ -740,5 +703,5 @@ export function createPanel(g) {
     if (t === "carbay") { const m = car.able(s); return STATION[t][1] + (m ? ": можно поработать" : ""); }
     return STATION[t][1] + (n ? ": можно " + (t === "stove" ? "приготовить " + num(n, "блюдо", "блюда", "блюд") : "сделать " + num(n, "вещь", "вещи", "вещей")) : "");
   }
-  return { open, close, art, station, tell, get mode() { return mode; }, refresh: () => mode && render(), brought, sumOf };
+  return { open, close, art, station, tell, frame: (dt) => mode === "map" && chartview?.frame(dt), get map() { return chartview; }, get mode() { return mode; }, refresh: () => mode && render(), brought, sumOf };
 }

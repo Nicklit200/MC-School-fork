@@ -1,9 +1,10 @@
 import * as T from "three";
 import { ITEMS, BUFFS, WEARS, RECIPES, BUILDS, SKILLS, madeAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FOLK, SPOT, PRINTS, HEAVY, SAFES, REGROW } from "./data.js";
 import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, guard, buffed, feast, lasts, level, maxHp, cureOf, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isFort, fortHp, rank, bonus, points, canLearn, effort, spend, errand, errands, raise, KIN, staffed, nextLevel, gone, leaves, regrow, replaced } from "./inventory.js";
-import { survivor, human, FACES, infected, beast, pose, item, dispose, textures } from "./models.js";
+import { survivor, human, FACES, infected, beast, pose, item, dispose, textures, soil } from "./models.js";
 import { createWorld, footprint, prepare, lootFor } from "./world.js";
 import { createPanel } from "./panel.js";
+import { createMapView } from "./mapview.js";
 import { createBuilder } from "./builder.js";
 import { createAlly, seasoned } from "./ally.js";
 import { createMoment } from "./moment.js";
@@ -1860,7 +1861,7 @@ const panel = createPanel({
   resume() { paused = away; hudAt = 0; if (!s.look) panel.open("look"); },
   leave: () => { save(); $("overlay").dispatchEvent(new Event("leave")); },
   reset() { wiped = true; try { localStorage.removeItem(KEY); localStorage.removeItem(OLD); } catch { /* Storage may be blocked. */ } location.reload(); },
-  journey, hands,
+  journey, hands, mapview: (chart) => createMapView({ renderer: R, soil, shadow: () => sun.shadow.map, chart }),
   // What he needs for his task: the window before an outing reminds him of it.
   tools: () => goal().tools,
   // The road without a journey: for a quick look at it, with things that are lent.
@@ -3083,6 +3084,7 @@ function loop(now) {
   if (runner) return runner.frame(Math.min(0.1, real));
   if (panel.mode) {
     if (figure) drawFigure(dt);
+    panel.frame(dt);
     return;
   }
   // In the moment of the first heavy blow everything is slow, he himself as well.

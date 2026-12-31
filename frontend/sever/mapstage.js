@@ -27,7 +27,7 @@ const PATCH = {
       if (kind < .1) {
         // The ground: its colour is painted, how rough it is comes from the soil of the yard. Where it is steep there is rock.
         float rock = smoothstep(.35, .75, vColor.g + (grain - 1.) * .18);
-        diffuseColor.rgb = mix(tint * mix(1., grain, .72) * mix(1., wide, .35), vec3(.235, .222, .215) * mix(1., grain, .8), rock);
+        diffuseColor.rgb = mix(tint * mix(1., grain, .5) * mix(1., wide, .35), vec3(.225, .215, .2) * mix(1., grain, .7), rock);
         // A line where every ring ends.
         vec4 off = abs(vec4(bent) - rings); float thin = fwidth(bent);
         vec4 line = 1. - smoothstep(vec4(.1), vec4(.1 + thin * 1.4), off);
@@ -40,13 +40,13 @@ const PATCH = {
       if (kind > .6 && kind < .8) outgoingLight = vColor.rgb * 1.55;
       // The dead woods keep their own night.
       float night = max(exp(-dot(vLand.xz - gloom.xy, vLand.xz - gloom.xy) / 130.), exp(-dot(vLand.xz - gloom.zw, vLand.xz - gloom.zw) / 130.));
-      outgoingLight = mix(outgoingLight, vec3(.018, .016, .026), night * clamp(.62 - vLand.y * .05 + (clouds - .3) * .6, 0., .85) * (kind > .6 && kind < .8 ? .2 : 1.));
+      outgoingLight = mix(outgoingLight, vec3(.03, .026, .044) * (.7 + clouds), smoothstep(.12, .6, night + (clouds - .3) * .5) * clamp(.94 - max(0., vLand.y - .4) * .27, .22, .94) * (kind > .6 && kind < .8 ? .2 : 1.));
       // Where he does not get to yet everything is pale, and thin fog lies in the hollows.
       float out1 = smoothstep(reach - .6, reach + 3.2, bent), veil = out1 * clamp(.44 + (clouds - .28) * 1.9 - max(0., vLand.y - 1.4) * .055, .2, .8);
-      outgoingLight = mix(mix(outgoingLight, vec3(grey(outgoingLight)), out1 * .42), mist, veil * (kind > .6 && kind < .8 ? .45 : 1.));
+      outgoingLight = mix(mix(outgoingLight, vec3(grey(outgoingLight)), out1 * .42), mist, veil * (kind > .6 ? .62 : 1.));
       // At the edge of the world it is thick.
       vec2 rim = (vLand.xz - vec2(9., 14.)) / vec2(94., 84.);
-      float end = smoothstep(.62, .98, length(rim) + (clouds - .3) * .22), deep = smoothstep(range * 1.02, range * 1.75, vViewPosition.z) * .55;
+      float end = smoothstep(.68, 1.02, length(rim) + (clouds - .3) * .22), deep = smoothstep(range * 1.02, range * 1.75, vViewPosition.z) * .55;
       outgoingLight = mix(outgoingLight, dark, clamp(end + deep * (1. - end), 0., 1.));
       #include <opaque_fragment>`],
   ],
