@@ -709,7 +709,7 @@ function spawn(kind, x, z, o = {}) {
 const isBoss = (f) => f.kind === "boss" || !!f.spec.boss, isBig = (f) => f.kind === "heavy" || !!f.spec.big;
 // Whoever sits behind a closed door is neither seen nor aimed at.
 const hidden = (f) => !!f.den && !f.den.open;
-// Noise wakes everybody who can come. Those behind closed doors only bang against them. Whoever beats against the lodge hears
+// Noise wakes everybody who can come. Those behind closed doors only bang against them. Whoever beats against a door hears
 // less of it.
 function noise(r, at = s) {
   kinds.heard(r, at);
@@ -891,7 +891,7 @@ function breakIn(o) {
   if (o.node && den.site?.door) return void knocks.use(o);
   // Against the door of the shop a shoulder will do.
   const tool = den.site?.lure ? findTool(s, "crowbar") || { k: "hands" } : o.node && findTool(s, o.node.tool);
-  // The lodge has to be won, then he opens it himself.
+  // The combine has to be won, then he opens it himself.
   if (den.siege || (den.site?.lure && patrol.early)) return fail(asks(o));
   if (foes.some((f) => !f.sleep && f.alert && !f.spec.timid && dist(f) < 9)) return fail("Сначала отбейтесь от зомби");
   // The way in is free since the last time, and he stands before it.
@@ -2951,7 +2951,7 @@ function hud() {
   if (set($("quest"), html)) trim();
   radar();
 }
-const SYMBOL = Object.fromEntries(Object.entries(MARKS).map(([k, v]) => [k, { color: v[1], path: new Path2D(v[2]) }])), KIND = { tree: "tree", birch: "birch", oak: "oak", maple: "maple", rock: "rock", ore: "ore", copper: "copper", coal: "coal", lead: "lead", sulfur: "sulfur", titan: "titan", cell: "friend", lodge: "friend", adit: "friend", cab: "friend", friend: "friend", print: "print", crate: "crate", gift: "crate", cache: "crate", chest: "crate", box: "crate", smallbox: "crate", wardrobe: "crate", bike: "crate" };
+const SYMBOL = Object.fromEntries(Object.entries(MARKS).map(([k, v]) => [k, { color: v[1], path: new Path2D(v[2]) }])), KIND = { tree: "tree", birch: "birch", oak: "oak", maple: "maple", rock: "rock", ore: "ore", copper: "copper", coal: "coal", lead: "lead", sulfur: "sulfur", titan: "titan", cell: "friend", cab: "friend", friend: "friend", print: "print", crate: "crate", gift: "crate", cache: "crate", chest: "crate", box: "crate", smallbox: "crate", wardrobe: "crate", bike: "crate" };
 KIND.bike = KIND.wreck = "bike";
 KIND.moto = KIND.oldmoto = "moto";
 KIND.truck = KIND.pickup = KIND.v8stand = KIND.wheelstand = "car";
@@ -3006,7 +3006,8 @@ function radar() {
   // Whoever waits for him stays on the rim while he is far away.
   const pinned = ([x, y]) => { const q = Math.min(1, 128 / Math.max(1, Math.hypot(x - 150, y - 150))); return [150 + (x - 150) * q, 150 + (y - 150) * q]; };
   if (!L) for (const o of world.objects) {
-    const k = KIND[o.t], [x, y] = o.who && !o.empty ? pinned(spot(o)) : spot(o);
+    // Whoever stands at his open door is seen. Who is still behind it nobody knows.
+    const k = KIND[o.t] || (o.who && o.open && !o.hid ? "friend" : ""), [x, y] = o.who && !o.empty ? pinned(spot(o)) : spot(o);
     if (k && !(o.empty && (o.who || o.t === "wreck" || o.piece))) stamp(x, y, k, isTree(k) ? 27 : k === "crate" ? 34 : 30, o.t === "cache" ? "#ff6a4a" : o.t === "pickup" ? "#b9c4c8" : null);
     else if (o.t === "container") { c.fillStyle = "#8296a0a0"; c.fillRect(x - 11, y - 11, 22, 22); }
   }
