@@ -46,7 +46,7 @@ vi.mock('three', async (load) => {
 vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 
 const { ROADS, foesOf } = roads as any
-const { sin, cos, hypot, PI, abs, max } = Math
+const { sin, cos, hypot, PI, abs, max, min } = Math
 const DT = 1 / 60, dice = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
 const body = (more: object = {}) => ({ x: 0, z: 0, rot: 0, v: 0, w: 0, ...more }) as any, no = () => 0
 // The stick for so many seconds. a: the way in the world it points to, or nothing.
@@ -251,7 +251,7 @@ describe('Sever riding in the game', () => {
   }
   // A free lane through the yard, towards -x: where it begins.
   const lane = (wide: number, len: number, skip: any = 'hero') => {
-    const free = (x: number, z: number) => { for (let d = -3; d <= len; d += 0.4) for (const u of [-wide, 0, wide]) if (max(abs(x - d), abs(z + u)) > g.world.edge - 1 || g.world.inHouse(x - d, z + u, 0) || g.world.blocked(x - d, z + u, 0.35, skip, 0)) return false; return true }
+    const free = (x: number, z: number) => { for (let d = -3; d <= len; d += 0.4) for (let u = -wide; u < wide + 0.1; u += min(0.5, wide)) if (max(abs(x - d), abs(z + u)) > g.world.edge - 1 || g.world.inHouse(x - d, z + u, 0) || g.world.blocked(x - d, z + u, 0.35, skip, 0)) return false; return true }
     for (let z = 21; z > -21; z -= 0.5) for (let x = 20; x > -20; x -= 0.5) if (free(x, z)) return [x, z]
     throw new Error('no free lane')
   }
@@ -367,6 +367,23 @@ describe('Sever riding in the game', () => {
     g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
     g.cars.out(); run(1)
     expect([g.cars.sat, cycle.grounded(s, 6)]).toEqual([null, 'broken'])
+  }, 60000)
+
+  it('rides through his own gates and through no wall beside them, and the car finds them open as well', () => {
+    for (const k of ['bike', 'moto']) {
+      yard(); mount(k)
+      const [x, z] = lane(2.6, 13), c = at()
+      // A fence across his way with two gates in it, side by side.
+      const put = (t: string, dz: number) => { const b = { t, x: x - 6, z: z + dz, rot: PI / 2, hp: 400 } as any; s.built.push(b); return g.world.add(t, b.x, b.z, b.rot, { built: b }) }
+      const drop = (o: any) => { s.built.splice(s.built.indexOf(o.built), 1); g.world.remove(o); o.g.removeFromParent() }
+      const go = () => { Object.assign(c, { x, z, rot: PI * 1.5, v: 0, w: 0 }); g.update(STEP); let far = 0; for (let i = 0; i < 80 && abs(at().z - z) < 2.5 && far < 11; i++) { pull(PI * 1.5); empty(); g.update(STEP); far = max(far, x - at().x) } g.stick(0, 0); if (g.panel.mode) g.panel.close(true); return far }
+      const sides = [put('wall', -3), put('wall', 3)], gates = [put('gate', -1), put('gate', 1)], car = g.cars.grom.thing, open = (o: any) => !g.world.blocked(o.x, o.z, 0.2, car, 0)
+      expect([gates.map(open), sides.map(open)], k).toEqual([[true, true], [false, false]])
+      expect(go(), k).toBeGreaterThan(9)
+      gates.forEach(drop); sides.push(put('wall', -1), put('wall', 1))
+      expect(go(), k).toBeLessThan(6)
+      sides.forEach(drop)
+    }
   }, 60000)
 
   it('stands under its roof again when he gets off before the garage, and anywhere else where he left it', () => {
