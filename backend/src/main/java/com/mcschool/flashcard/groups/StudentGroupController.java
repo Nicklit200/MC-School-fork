@@ -35,8 +35,10 @@ import org.springframework.web.multipart.MultipartFile;
 public class StudentGroupController {
 
     private final StudentGroupService groupService;
+    private final com.mcschool.flashcard.drive.DriveAccessGuard driveGuard;
 
-    public StudentGroupController(StudentGroupService groupService) {
+    public StudentGroupController(StudentGroupService groupService, com.mcschool.flashcard.drive.DriveAccessGuard driveGuard) {
+        this.driveGuard = driveGuard;
         this.groupService = groupService;
     }
 
@@ -89,6 +91,8 @@ public class StudentGroupController {
     public StudentGroupResponse updateTranscriptFolder(@AuthenticationPrincipal AuthenticatedUser caller,
                                                        @PathVariable UUID groupId,
                                                        @Valid @RequestBody UpdateGroupTranscriptFolderRequest request) {
+        String folderId = request.folderId();
+        if (folderId != null && !folderId.isBlank()) driveGuard.require(caller, folderId);
         return groupService.updateTranscriptFolder(caller, groupId, request);
     }
 

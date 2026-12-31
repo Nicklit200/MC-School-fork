@@ -31,11 +31,14 @@ public class TeacherGoogleDriveDownloadService {
     private final GoogleCalendarOAuthService googleOAuthService;
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient = HttpClient.newHttpClient();
+    private final DriveAccessGuard guard;
 
     public TeacherGoogleDriveDownloadService(
             GoogleDriveService serviceAccountDrive,
             GoogleCalendarOAuthService googleOAuthService,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            DriveAccessGuard guard) {
+        this.guard = guard;
         this.serviceAccountDrive = serviceAccountDrive;
         this.googleOAuthService = googleOAuthService;
         this.objectMapper = objectMapper;
@@ -52,6 +55,8 @@ public class TeacherGoogleDriveDownloadService {
         String normalizedId = normalizeDriveFileId(fileId);
         RuntimeException serviceAccountFailure;
         try {
+            // The school account sees every teacher's files: for a teacher it is used inside their own folder only.
+            if (!guard.mayUse(teacherId, normalizedId)) throw new IllegalStateException("Not in this teacher's folder");
             return serviceAccountDrive.downloadFile(normalizedId);
         } catch (RuntimeException ex) {
             serviceAccountFailure = ex;

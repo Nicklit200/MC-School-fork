@@ -93,6 +93,9 @@ public class PushController {
         if (principal.role() == Role.PARENT) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Parents use native app notifications only");
         }
+        if (!PushEndpoints.known(request.endpoint())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown push service");
+        }
         User user = userRepository.findById(principal.id()).orElseThrow();
         PushSubscription subscription = subscriptionRepository.findByEndpoint(request.endpoint())
                 .orElseGet(() -> PushSubscription.create(user, request.endpoint(), request.p256dh(), request.auth()));
@@ -106,8 +109,8 @@ public class PushController {
 
     @DeleteMapping("/subscriptions")
     @Transactional
-    public ResponseEntity<Void> unsubscribe(@Valid @RequestBody PushSubscriptionRequest request) {
-        subscriptionRepository.deleteByEndpoint(request.endpoint());
+    public ResponseEntity<Void> unsubscribe(@AuthenticationPrincipal AuthenticatedUser principal, @Valid @RequestBody PushSubscriptionRequest request) {
+        subscriptionRepository.deleteByEndpointAndUserId(request.endpoint(), principal.id());
         return ResponseEntity.noContent().build();
     }
 

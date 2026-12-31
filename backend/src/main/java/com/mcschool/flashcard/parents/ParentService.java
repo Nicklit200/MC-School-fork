@@ -112,6 +112,7 @@ public class ParentService {
         requireTeacher(teacher);
         validatePassword(password);
         User parent = requireVisibleParent(teacher.id(), parentId);
+        TeacherParentService.requireAllChildrenOf(userRepository, teacher.id(), parentId);
         String username = parent.getUsername();
         if (username == null || username.isBlank()) {
             username = generateUsername(parent.getFullName());

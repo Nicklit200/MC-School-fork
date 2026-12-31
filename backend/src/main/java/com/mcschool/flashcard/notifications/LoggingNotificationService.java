@@ -19,14 +19,14 @@ public class LoggingNotificationService implements NotificationService {
 
     @Override
     public void sendInvitation(User invitee, String invitationToken) {
-        log.info("[notification] Invitation for {} — activation link: {} (email not enabled)",
-                invitee.getEmail(), appLinks.activationLink(invitationToken));
+        // The link is a key to the account and stays out of the log; the teacher sees it on the page.
+        log.info("[notification] Invitation not emailed: userId={} role={} reason=MAIL_DISABLED", invitee.getId(), invitee.getRole());
     }
 
     @Override
     public void sendDailyTaskReminder(User student, long dueCardCount, long dueHomeworkCount) {
-        log.info("[notification] Daily reminder for {} — {} card(s), {} homework(s): {} (email not enabled)",
-                student.getEmail(), dueCardCount, dueHomeworkCount, appLinks.todayLink());
+        log.info("[notification] Daily reminder not emailed: userId={} cards={} homeworks={} reason=MAIL_DISABLED",
+                student.getId(), dueCardCount, dueHomeworkCount);
     }
 
     @Override
@@ -37,7 +37,7 @@ public class LoggingNotificationService implements NotificationService {
 
     @Override
     public void sendParentMissedHomework(User parent, User student, long unfinishedHomeworkCount) {
-        log.info("[notification] Parent reminder for {} — child={} unfinishedHomework={} link={} (email not enabled)",
-                parent.getEmail(), student.getFullName(), unfinishedHomeworkCount, appLinks.parentLink());
+        log.info("[notification] Parent reminder not emailed: parentId={} studentId={} unfinishedHomework={} reason=MAIL_DISABLED",
+                parent.getId(), student.getId(), unfinishedHomeworkCount);
     }
 }

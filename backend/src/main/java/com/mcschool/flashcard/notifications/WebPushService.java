@@ -52,6 +52,9 @@ public class WebPushService {
         if (!isConfigured()) {
             throw new IllegalStateException("Web Push is not configured");
         }
+        if (!PushEndpoints.known(subscription.getEndpoint())) {
+            throw new IllegalStateException("Unknown push service");
+        }
         String payload = "{\"title\":\"" + json(title) + "\",\"body\":\"" + json(body)
                 + "\",\"url\":\"" + json(url) + "\",\"tag\":\"" + json(tag) + "\"}";
         try {
@@ -81,8 +84,7 @@ public class WebPushService {
                 }
                 throw new IllegalStateException(
                         "Push provider returned HTTP " + status
-                                + " from " + endpointHost
-                                + (responseBody.isBlank() ? "" : ": " + responseBody));
+                                + " from " + endpointHost);
             }
         } catch (Exception e) {
             throw new IllegalStateException("Failed to send web push", e);

@@ -32,6 +32,9 @@ public class GeoIpCountryService {
     public String resolveCountryCode(String ip) {
         String cleanIp = normalizeIp(ip);
         if (cleanIp == null || isLocalOrPrivate(cleanIp)) return null;
+        // The country does not need the whole address: only the network part leaves this server.
+        cleanIp = networkOnly(cleanIp);
+        if (cleanIp == null) return null;
 
         try {
             String encoded = URLEncoder.encode(cleanIp, StandardCharsets.UTF_8);
@@ -51,6 +54,20 @@ public class GeoIpCountryService {
             return matcher.group(1).toUpperCase(Locale.ROOT);
         } catch (Exception ex) {
             log.debug("Country lookup failed", ex);
+            return null;
+        }
+    }
+
+    /** 203.0.113.77 becomes 203.0.113.0, an IPv6 address keeps its first three groups (/48). Null for anything else. */
+    static String networkOnly(String ip) {
+        if (ip.matches("\\d{1,3}(\\.\\d{1,3}){3}")) return ip.substring(0, ip.lastIndexOf('.')) + ".0";
+        if (!ip.contains(":") || !ip.matches("[0-9A-Fa-f:.]+")) return null;
+        try {
+            byte[] bytes = java.net.InetAddress.getByName(ip).getAddress();
+            if (bytes.length == 4) return (bytes[0] & 255) + "." + (bytes[1] & 255) + "." + (bytes[2] & 255) + ".0";
+            for (int index = 6; index < bytes.length; index++) bytes[index] = 0;
+            return java.net.InetAddress.getByAddress(bytes).getHostAddress();
+        } catch (java.net.UnknownHostException e) {
             return null;
         }
     }

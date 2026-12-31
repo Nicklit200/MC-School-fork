@@ -1,6 +1,7 @@
 package com.mcschool.flashcard.students;
 
 import com.mcschool.flashcard.auth.AuthenticatedUser;
+import com.mcschool.flashcard.drive.DriveAccessGuard;
 import com.mcschool.flashcard.drive.GoogleDriveService;
 import com.mcschool.flashcard.drive.GoogleDriveTestService;
 import com.mcschool.flashcard.drive.dto.DriveUploadResponse;
@@ -52,11 +53,14 @@ public class StudentController {
     private final DailyReviewHistoryService historyService;
     private final GoogleDriveTestService googleDriveTestService;
     private final GoogleDriveService googleDriveService;
+    private final DriveAccessGuard driveGuard;
 
     public StudentController(StudentService studentService,
                              DailyReviewHistoryService historyService,
                              GoogleDriveTestService googleDriveTestService,
-                             GoogleDriveService googleDriveService) {
+                             GoogleDriveService googleDriveService,
+                             DriveAccessGuard driveGuard) {
+        this.driveGuard = driveGuard;
         this.studentService = studentService;
         this.historyService = historyService;
         this.googleDriveTestService = googleDriveTestService;
@@ -131,10 +135,16 @@ public class StudentController {
         studentService.resetStudentPassword(caller, studentId, request);
     }
 
+    /** Pupils' files are written to the chosen folder and it counts as the teacher's own later: never somebody else's. */
+    private void requireOwnFolder(AuthenticatedUser caller, String folderId) {
+        if (folderId != null && !folderId.isBlank()) driveGuard.require(caller, folderId);
+    }
+
     @PutMapping("/{studentId}/drive-folder")
     public StudentListResponse updateDriveFolder(@AuthenticationPrincipal AuthenticatedUser caller,
                                                  @PathVariable UUID studentId,
                                                  @Valid @RequestBody UpdateStudentDriveFolderRequest request) {
+        requireOwnFolder(caller, request.googleDriveFolderUrl());
         return studentService.updateGoogleDriveFolder(caller, studentId, request);
     }
 
@@ -142,6 +152,7 @@ public class StudentController {
     public StudentListResponse updateHomeworkDriveFolder(@AuthenticationPrincipal AuthenticatedUser caller,
                                                          @PathVariable UUID studentId,
                                                          @Valid @RequestBody UpdateStudentHomeworkDriveFolderRequest request) {
+        requireOwnFolder(caller, request.googleDriveHomeworkFolderId());
         return studentService.updateGoogleDriveHomeworkFolder(caller, studentId, request);
     }
 
@@ -149,6 +160,7 @@ public class StudentController {
     public StudentListResponse updateTranscriptDriveFolder(@AuthenticationPrincipal AuthenticatedUser caller,
                                                            @PathVariable UUID studentId,
                                                            @RequestBody UpdateStudentTranscriptDriveFolderRequest request) {
+        requireOwnFolder(caller, request.googleDriveTranscriptFolderId());
         return studentService.updateGoogleDriveTranscriptFolder(caller, studentId, request);
     }
 

@@ -139,6 +139,10 @@ public class User {
     @Column(name = "is_trial_guest", nullable = false)
     private boolean trialGuest;
 
+    /** Tokens issued before this moment are no longer accepted. */
+    @Column(name = "credentials_changed_at")
+    private Instant credentialsChangedAt;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -177,6 +181,7 @@ public class User {
     public void changePasswordHash(String passwordHash) {
         if (passwordHash == null || passwordHash.isBlank()) throw new IllegalArgumentException("Password hash is required");
         this.passwordHash = passwordHash;
+        this.credentialsChangedAt = Instant.now();
     }
 
     /**
@@ -241,6 +246,7 @@ public class User {
         if (passwordHash == null || passwordHash.isBlank()) throw new IllegalArgumentException("Password hash is required");
         this.username = username.trim();
         this.passwordHash = passwordHash;
+        this.credentialsChangedAt = Instant.now();
         this.status = UserStatus.ACTIVE;
         this.invitationToken = null;
         this.invitationExpiresAt = null;
@@ -407,6 +413,12 @@ public class User {
         this.status = UserStatus.ACTIVE;
         this.invitationToken = null;
         this.invitationExpiresAt = null;
+    }
+
+    /** Whether a sign-in from {@code issuedAt} is older than the current password. Tokens carry whole seconds. */
+    public boolean isRevoked(Instant issuedAt) {
+        return credentialsChangedAt != null && (issuedAt == null
+                || issuedAt.isBefore(credentialsChangedAt.truncatedTo(java.time.temporal.ChronoUnit.SECONDS)));
     }
 
     public void archive() {

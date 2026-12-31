@@ -23,6 +23,10 @@ public class McpOAuthService {
     public record Client(String clientId, String clientName, List<String> redirectUris) {}
     public record TokenPair(String accessToken, String refreshToken, long expiresIn, String scope) {}
 
+    /** Assistants a school account may be connected to. Anybody can register a client, so the way back decides. */
+    static final java.util.Set<String> TRUSTED_HOSTS = java.util.Set.of("chatgpt.com", "www.chatgpt.com", "chat.openai.com",
+            "claude.ai", "claude.com", "localhost", "127.0.0.1");
+
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final long ACCESS_TOKEN_SECONDS = 3600;
     private static final long REFRESH_TOKEN_DAYS = 30;
@@ -68,6 +72,12 @@ public class McpOAuthService {
     }
 
     public boolean isRedirectUriAllowed(String clientId, String redirectUri) {
+        // Also for clients registered before the hosts were limited.
+        try {
+            validateRedirectUri(redirectUri);
+        } catch (IllegalArgumentException foreign) {
+            return false;
+        }
         return findClient(clientId)
                 .map(client -> client.redirectUris().contains(redirectUri))
                 .orElse(false);
@@ -145,7 +155,8 @@ public class McpOAuthService {
         if (refreshToken == null || refreshToken.isBlank()) throw new IllegalArgumentException("refresh_token is required");
 
         List<TokenRow> rows = jdbcTemplate.query(
-                "SELECT client_id, scope, resource, expires_at, revoked, user_id FROM mcp_oauth_tokens " +
+                "SELECT client_id, scope, resource, expires_at, revoked OR EXISTS (SELECT 1 FROM users u WHERE u.id = mcp_oauth_tokens.user_id " +
+                        "AND u.credentials_changed_at > mcp_oauth_tokens.created_at) AS revoked, user_id FROM mcp_oauth_tokens " +
                         "WHERE token_hash = ? AND token_kind = 'refresh'",
                 (rs, rowNum) -> new TokenRow(
                         rs.getString("client_id"),
@@ -173,7 +184,8 @@ public class McpOAuthService {
     public Optional<User> resolveAccessToken(String bearerToken) {
         if (bearerToken == null || bearerToken.isBlank()) return Optional.empty();
         List<TokenRow> rows = jdbcTemplate.query(
-                "SELECT client_id, scope, resource, expires_at, revoked, user_id FROM mcp_oauth_tokens " +
+                "SELECT client_id, scope, resource, expires_at, revoked OR EXISTS (SELECT 1 FROM users u WHERE u.id = mcp_oauth_tokens.user_id " +
+                        "AND u.credentials_changed_at > mcp_oauth_tokens.created_at) AS revoked, user_id FROM mcp_oauth_tokens " +
                         "WHERE token_hash = ? AND token_kind = 'access'",
                 (rs, rowNum) -> new TokenRow(
                         rs.getString("client_id"),
@@ -231,6 +243,9 @@ public class McpOAuthService {
             }
             if (scheme.equalsIgnoreCase("http") && !"localhost".equalsIgnoreCase(uri.getHost()) && !"127.0.0.1".equals(uri.getHost())) {
                 throw new IllegalArgumentException("Non-local redirect_uri must use https");
+            }
+            if (!TRUSTED_HOSTS.contains(String.valueOf(uri.getHost()).toLowerCase(java.util.Locale.ROOT)) || uri.getUserInfo() != null) {
+                throw new IllegalArgumentException("redirect_uri host is not allowed");
             }
             if (uri.getFragment() != null) throw new IllegalArgumentException("redirect_uri must not contain a fragment");
         } catch (IllegalArgumentException ex) {

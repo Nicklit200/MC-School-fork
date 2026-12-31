@@ -62,6 +62,10 @@ public class McpHomeworkSeriesService {
                 homeworkPdfService, googleDriveService, null);
     }
 
+    /** Null only where a test builds the service by hand. */
+    @Autowired(required = false)
+    private com.mcschool.flashcard.drive.DriveAccessGuard driveGuard;
+
     @Autowired
     public McpHomeworkSeriesService(
             UserRepository userRepository,
@@ -184,6 +188,7 @@ public class McpHomeworkSeriesService {
 
         Map<String, PreparedPdf> cache = new HashMap<>();
         for (String fileId : new HashSet<>(files)) {
+            if (driveGuard != null) driveGuard.require(teacher, fileId);
             byte[] bytes = googleDriveService.downloadFile(fileId);
             validatePdf(bytes, fileId);
             cache.put(fileId, new PreparedPdf(fileId, bytes));
