@@ -819,8 +819,8 @@ export function createTable(g) {
       if (!s.watched || (asked -= dt) > 0) return;
       asked = 2;
       if (s.zone || !lives(s, "gunsmith") || g.waits()) return;
-      const k = s.watched;
-      g.tell((who) => (who === "gunsmith" ? word(k) : ""), 12, () => { delete s.watched; g.save(); });
+      // Asked when he opens his mouth: by then he may have seen another one.
+      g.tell((who) => (who === "gunsmith" && s.watched ? word(s.watched) : ""), 12, () => { delete s.watched; g.save(); });
     },
   };
 }
