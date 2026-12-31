@@ -16,6 +16,17 @@ more(({ tone, hiss, rnd, sfx, echo }) => ({
   "craft-lost"(t, v) { tone(330, t, 0.16, 0.12 * v, "triangle", sfx(), 0.005, 0.8); tone(247, t + 0.13, 0.3, 0.12 * v, "triangle", sfx(), 0.005, 0.75); },
   // Metal on sand.
   "craft-spill"(t, v) { hiss(t, 0.34, 2700, 0.3 * v, { attack: 0.01, bend: 0.6 }); for (let i = 0; i < 4; i++) hiss(t + rnd(0, 0.3), 0.014, rnd(2400, 4600), 0.22 * v); },
+  // A log rolls on to the table and lies.
+  "craft-roll"(t, v) { hiss(t, 0.6, 260, 0.5 * v, { type: "lowpass", attack: 0.12, bend: 0.7 }); for (let i = 0; i < 6; i++) { const a = t + 0.04 + i * (0.075 + i * 0.006); tone(rnd(96, 124), a, 0.08, 0.2 * v, "sine", sfx(), 0.004, 0.7); hiss(a, 0.03, rnd(500, 900), 0.12 * v); } },
+  "craft-log"(t, v) { tone(64, t, 0.26, 0.9 * v, "sine", sfx(), 0.002, 0.5); tone(148, t, 0.13, 0.5 * v, "triangle", sfx(), 0.001, 0.6); hiss(t, 0.05, 620, 0.5 * v, { type: "lowpass" }); tone(118, t + 0.11, 0.09, 0.3 * v, "sine", sfx(), 0.002, 0.6); for (let i = 0; i < 4; i++) hiss(t + 0.03 + rnd(0, 0.16), 0.016, rnd(1400, 2800), 0.12 * v); },
+  // The last fibres give way, the board is free: a dry crack that swings after.
+  "craft-free"(t, v) { hiss(t, 0.026, 2600, 0.5 * v, { wet: 0.15 }); hiss(t + 0.03, 0.018, 1900, 0.3 * v); tone(520, t, 0.05, 0.16 * v, "triangle", sfx(), 0.001, 0.55); for (let i = 0; i < 4; i++) tone(238 * (1 - i * 0.02), t + 0.02 + i * 0.042, 0.04, 0.13 * v * (1 - i * 0.22), "triangle", sfx(), 0.002, 0.9); },
+  // A clean board sounds like a bar of a marimba, every next one a step higher. A torn one is only wood.
+  "craft-clean"(t, v, i = 0) { const f = [392, 440, 494, 587, 659, 784, 988][Math.min(6, i)]; tone(f, t, 0.5, 0.26 * v, "sine", sfx(), 0.002).connect(echo()); tone(f * 3.93, t, 0.09, 0.07 * v, "sine", sfx(), 0.001); tone(f * 2, t, 0.2, 0.05 * v, "triangle", sfx(), 0.002); },
+  "craft-dull"(t, v) { tone(172, t, 0.09, 0.34 * v, "triangle", sfx(), 0.001, 0.6); hiss(t, 0.05, 520, 0.3 * v, { type: "lowpass" }); },
+  // The wood closes on the blade: it shrieks and stands. Then the wedge: one blow, and the cut springs open.
+  "craft-pinch"(t, v) { tone(610, t, 0.34, 0.09 * v, "sawtooth", sfx(), 0.006, 0.32); tone(1480, t, 0.24, 0.05 * v, "sine", sfx(), 0.01, 0.5); hiss(t, 0.3, 2400, 0.3 * v, { attack: 0.01, bend: 0.35, q: 1.6 }); tone(70, t + 0.2, 0.2, 0.7 * v, "sine", sfx(), 0.002, 0.5); },
+  "craft-wedge"(t, v) { tone(92, t, 0.2, 0.9 * v, "sine", sfx(), 0.002, 0.5); tone(228, t, 0.1, 0.46 * v, "triangle", sfx(), 0.001, 0.6); for (const f of [1180, 1890, 2950]) tone(f, t, 0.12, 0.05 * v, "sine", sfx(), 0.001); hiss(t, 0.03, 1500, 0.5 * v, { wet: 0.2 }); for (let i = 0; i < 5; i++) hiss(t + 0.05 + i * 0.026 + rnd(0, 0.01), 0.016, rnd(1500, 3200), 0.34 * v * (1 - i * 0.14)); tone(330, t + 0.06, 0.12, 0.16 * v, "triangle", sfx(), 0.002, 0.7); },
   // The blade sticks.
   "craft-stuck"(t, v) { tone(74, t, 0.24, 0.8 * v, "sine", sfx(), 0.002, 0.5); for (const f of [238, 361, 547]) tone(f * rnd(0.98, 1.02), t, 0.3, 0.08 * v, "triangle", sfx(), 0.002, 0.85); hiss(t, 0.1, 900, 0.4 * v); },
 }));
