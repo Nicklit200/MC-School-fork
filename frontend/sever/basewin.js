@@ -37,12 +37,16 @@ export function createBase(g) {
   const key = (i) => i + ":" + Math.max(1, levelOf(s, i)) + (i === "mast" ? ":" + levelOf(s, "house") : "");
   function shot(i) {
     const c = document.createElement("canvas"), l = Math.max(1, levelOf(s, i)), { root: m } = sketch(0, s, (W) => drawPart(W, i, { ...s.estate, [i]: l }, {})), box3 = new T.Box3().setFromObject(m), size = box3.getSize(new T.Vector3()), centre = box3.getCenter(new T.Vector3());
+    // In its own colours, not in the glow of the chosen part.
+    const glow = U.lure.value;
+    U.lure.value = 0;
     g.shoot(m, c, 168, 116, (q) => {
       const d = (Math.max(size.x * 0.82 + size.z * 0.58, (size.y * 0.75 + (size.x * 0.58 + size.z * 0.82) * 0.62) * 1.45) * (i === "fence" || i === "farm" ? 0.42 : i === "mine" || i === "mast" ? 0.5 : 0.52)) / Math.tan(0.21) / 1.45;
       q.position.set(centre.x + Math.sin(YAW) * d * 0.72, centre.y + d * 0.66, centre.z + Math.cos(YAW) * d * 0.72);
       q.lookAt(centre);
       q.far = 400;
     });
+    U.lure.value = glow;
     wipe(m);
     return c.toDataURL();
   }
