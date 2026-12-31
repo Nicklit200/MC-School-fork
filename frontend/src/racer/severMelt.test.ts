@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
 import { AIR, BRIM, FULL, LOT, METAL, blow, fire, moulds, pour } from '../../sever/melt.js'
 
@@ -224,7 +224,10 @@ describe('Sever furnace in the game', () => {
     g.load(); g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
     if (g.panel.mode) g.panel.close(true)
   }, 60000)
-  afterEach(() => { if (g.crafts.on) { g.crafts.close(); for (let i = 0; i < 40 && g.crafts.on; i++) g.crafts.frame(0.05) } size(734, 373) })
+  // Whatever goes wrong in there closes the picture without a word: here it is heard.
+  let shouts: string[] = []
+  beforeEach(() => { shouts = []; for (const k of ['error', 'warn'] as const) vi.spyOn(console, k).mockImplementation((...a) => { shouts.push(a.map(String).join(' ').slice(0, 300)) }) })
+  afterEach(() => { vi.restoreAllMocks(); expect(shouts).toEqual([]); if (g.crafts.on) { g.crafts.close(); for (let i = 0; i < 40 && g.crafts.on; i++) g.crafts.frame(0.05) } size(734, 373) })
 
   it('stays light enough for a phone in every phase', () => {
     let most = { calls: 0, faces: 0 }

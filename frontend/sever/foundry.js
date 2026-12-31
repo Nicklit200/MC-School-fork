@@ -6,12 +6,12 @@ import { U, tileOf } from "./batch.js";
 import { CHORES, halo } from "./chores.js";
 import { frame, mesh, EU } from "./layers.js";
 import { Hand, Puppet, V, around } from "./palms.js";
-import { carry, clamp, ease, hard, out, over, pull, strike, wait } from "./deeds.js";
+import { carry, clamp, ease, hard, over, pull, strike, wait } from "./deeds.js";
 import { apart, rand } from "./dice.js";
 import { flames, motes } from "./worksite.js";
 import { voice } from "./craftsound.js";
 import { AIR, FULL, LOT, METAL, blow, fire, moulds, pour } from "./melt.js";
-import { castings, dial, glow, halos, jet, pool, tick, warm } from "./molten.js";
+import { castings, dial, halos, jet, pool, tick, warm } from "./molten.js";
 
 const P = Math.PI, E = P / 2, { sin, cos, tan, atan, atan2, max, min, abs, exp, floor, round } = Math, UP = V(0, 1, 0), DOWN = V(0, -1, 0), wob = (v) => (rand() - 0.5) * v, smooth = (a, b, v) => ease(clamp((v - a) / (b - a)));
 // The colour of what comes out, and of what goes in.
@@ -152,14 +152,14 @@ export function foundry(k, o) {
   const floorOf = big ? 0.42 : 0.36, wideOf = big ? 0.33 : 0.265, COALS = 46, bedOf = apart(81, () => Array.from({ length: COALS }, () => { const x = (rand() * 2 - 1) * wideOf, c = front - 0.045 - rand() * 0.4, near = Math.hypot(x, (c - front + 0.12) * 0.9), r = 0.022 + rand() * 0.022; return { x, c, r, y: floorOf + 0.02 + rand() * 0.05 + 0.05 * exp(-(((near - 0.15) / 0.07) ** 2)), k: clamp(1.15 - near * 1.9 + wob(0.7)), f: rand() * 7, a: [rand() * 6, rand() * 6] }; })), coals = apart(82, () => new Puppet(bedOf.map((q) => (b) => b.ball("rock", 0x4a4340, 0, 0, 0, q.r, q.r * (0.62 + rand() * 0.3), q.r * (0.8 + rand() * 0.5), 6, 4)), { cast: false })), hotCoal = bedOf.map((q, i) => { coals.put(i, F.at(q.x, q.y, q.c), EU(q.a[0], q.a[1], 0)); return warm(coals.mesh.geometry, coals.from[i], coals.from[i + 1]); }), base = F.at(0, 0, 0).y;
   // Two tongues beside the crucible, so that it stands in the fire and not before it.
   tongues.forEach((q, i) => { q.g.scale.setScalar(big ? 1.14 : 1); q.g.position.copy(F.at((i * 2 - 1) * (big ? 0.2 : 0.17), floorOf + 0.07, front - 0.1)); q.hue(0); k.scene.add(q.g); k.drops.push(() => { q.g.geometry.dispose(); q.g.removeFromParent(); }); });
-  let half2 = 0;
+  let odd = 0;
   k.scene.add(coals.mesh); k.drops.push(() => coals.dispose());
 
   // ---------- the furniture ----------
   // The round eye in the middle of the brow: gold where the needle belongs. The needle has weight, it swings a little.
-  const top = big ? 1.145 : 1.125, eye = dial(m.gold, 0.128), hoop = mesh((b) => { b.ring("*plain", 0x8a6636, 0, 0, 0, 0.14, 0.0155, E, 0, 0, 34, 7).cyl("*plain", 0x3a2f26, 0, -0.02, -0.016, 0.145, 0.03, 26, 0.145, E); for (let i = 0; i < 6; i++) b.ball("*plain", 0xb08840, cos(i * P / 3 + 0.5) * 0.14, sin(i * P / 3 + 0.5) * 0.14, 0.014, 0.0075, 0.0075, 0.005, 7, 4); }), still = (g) => { g.traverse((q) => { if (q.isMesh) q.castShadow = false; }); return g; }, pin = { a: S.T, v: 0 };
-  hoop.position.copy(F.at(0, top, front + 0.055)); eye.m.position.copy(F.at(0, top, front + 0.062)); hoop.quaternion.copy(F.q); eye.m.quaternion.copy(F.q); k.scene.add(still(hoop), eye.m);
-  const needle = (t, over2, dt) => { pin.v += ((t - pin.a) * 230 - pin.v * 19) * dt; pin.a += pin.v * dt; const shake = clamp(over2 / 0.3); eye.u.now.value = clamp(pin.a + shake * 0.009 * sin(k.clock() * 47), -0.02, 1.14); eye.u.over.value = shake; eye.u.good.value += (S.good - eye.u.good.value) * (1 - exp(-dt * 14)); };
+  const top = big ? 1.145 : 1.125, gauge = dial(m.gold, 0.128), hoop = mesh((b) => { b.ring("*plain", 0x8a6636, 0, 0, 0, 0.14, 0.0155, E, 0, 0, 34, 7).cyl("*plain", 0x3a2f26, 0, -0.02, -0.016, 0.145, 0.03, 26, 0.145, E); for (let i = 0; i < 6; i++) b.ball("*plain", 0xb08840, cos(i * P / 3 + 0.5) * 0.14, sin(i * P / 3 + 0.5) * 0.14, 0.014, 0.0075, 0.0075, 0.005, 7, 4); }), still = (g) => { g.traverse((q) => { if (q.isMesh) q.castShadow = false; }); return g; }, pin = { a: S.T, v: 0 };
+  hoop.position.copy(F.at(0, top, front + 0.055)); gauge.m.position.copy(F.at(0, top, front + 0.062)); hoop.quaternion.copy(F.q); gauge.m.quaternion.copy(F.q); k.scene.add(still(hoop), gauge.m);
+  const needle = (t, over2, dt) => { pin.v += ((t - pin.a) * 230 - pin.v * 19) * dt; pin.a += pin.v * dt; const shake = clamp(over2 / 0.3); gauge.u.now.value = clamp(pin.a + shake * 0.009 * sin(k.clock() * 47), -0.02, 1.14); gauge.u.over.value = shake; gauge.u.good.value += (S.good - gauge.u.good.value) * (1 - exp(-dt * 14)); };
   // A pair of bellows for every lever.
   const pairs = (m.pair ? [-1, 1] : [-1]).map((s) => { const doll = bellows(); k.scene.add(doll.mesh); k.drops.push(() => doll.dispose()); const root = F.at(s * 0.5, HINGE, front + 0.03); doll.put(0, root, F.q); return { s, doll, root, a: -1, air: false, far: 0, h: s < 0 ? k.left : k.right }; });
   function squeeze(l, a) {
@@ -171,7 +171,7 @@ export function foundry(k, o) {
   const pot = crucible(), ladle = pot.g, bath = pool([-0.1, 0.112], [0.086, 0.136], 0.25), jetty = jet(), home = F.at(0, big ? 0.56 : 0.51, front - 0.08); let level = -0.1;
   for (const u of [bath.u, jetty.u]) u.tone.value = tone;
   k.scene.add(ladle, bath.m, jetty.m);
-  const LUMPS = 11, sizes = apart(71, () => Array.from({ length: LUMPS }, (_, i) => (i > LUMPS - 3 ? 0.05 : 0.034 + rand() * 0.014))), ore = apart(72, () => new Puppet(sizes.map((r) => (b) => b.ball("rock", ORE[o.k] || ORE.steel, 0, 0, 0, r, r * (0.72 + rand() * 0.2), r * (0.85 + rand() * 0.3), 6, 4)), { cast: false })), hotOre = sizes.map((_, i) => warm(ore.mesh.geometry, ore.from[i], ore.from[i + 1])), spots = apart(73, () => sizes.map((_, i) => ({ p: V(cos(i * 2.4) * 0.027 * Math.sqrt(i), 0.03 + i * 0.0085 + rand() * 0.012, sin(i * 2.4) * 0.027 * Math.sqrt(i)), q: EU(rand() * 6, rand() * 6, rand() * 6), u: 0 })));
+  const LUMPS = 11, sizes = apart(71, () => Array.from({ length: LUMPS }, (_, i) => (i > LUMPS - 3 ? 0.05 : 0.034 + rand() * 0.014))), ore = apart(72, () => new Puppet(sizes.map((r) => (b) => b.ball("rock", ORE[o.k] || ORE.steel, 0, 0, 0, r, r * (0.72 + rand() * 0.2), r * (0.85 + rand() * 0.3), 6, 4)), { cast: false })), hotOre = sizes.map((_, i) => warm(ore.mesh.geometry, ore.from[i], ore.from[i + 1])), spots = apart(73, () => sizes.map((_, i) => ({ p: V(cos(i * 2.4) * 0.027 * Math.sqrt(i), 0.03 + i * 0.0085 + rand() * 0.012, sin(i * 2.4) * 0.027 * Math.sqrt(i)), q: EU(rand() * 6, rand() * 6, rand() * 6) })));
   ladle.add(ore.mesh); k.drops.push(() => ore.dispose());
   // Where the crucible is, how far it is tipped, and what lies in it. side: it leans the way it goes.
   const shine = (v) => { foot.set(0, level + 0.16, 0.04).applyMatrix4(ladle.matrixWorld); S.run = v; };
@@ -233,24 +233,23 @@ export function foundry(k, o) {
     stoke();
     const v = live(t);
     voice("fire", S.roar * (0.16 + 0.5 * S.T) + 0.34 * S.gust, S.T * 0.8 + 0.3 * S.gust, S.good * S.roar);
-    sun.intensity = (S.roar < 1 ? 3.6 : 3) * v; sun.position.copy(from).addScaledVector(F.u, 0.05 * sin(t * 7.1) + 0.03 * sin(t * 16.3)).addScaledVector(UP, 0.03 * sin(t * 9.7));
+    sun.intensity = (4.1 - 1.1 * S.roar) * v; gauge.u.fire.value = v; sun.position.copy(from).addScaledVector(F.u, 0.05 * sin(t * 7.1) + 0.03 * sin(t * 16.3)).addScaledVector(UP, 0.03 * sin(t * 9.7));
     if (m.green) k.fire.hue(S.green);
     soft.copy(SOFT[0]).lerp(SOFT[1], S.green * 0.8);
     rays.set(0, mouth, 0.62, 0.17 * v, 0.5, soft);
     if (Math.random() < S.gust * dt * 46) k.ember(V().copy(mouth).addScaledVector(UP, -0.12), 1.2 + S.gust);
     // Coals glow from below, on top they have ash. Half of them in every picture is enough.
-    half2 ^= 1;
-    for (let i = half2; i < COALS; i += 2) { const q = bedOf[i], h = q.k * (0.5 + 0.44 * S.T + 0.5 * S.gust) + 0.05 * sin(t * 1.7 + q.f) + 0.16 * S.gust; hotCoal[i]((_, x, y) => clamp(h * (1.1 - 0.5 * smooth(-0.2, 1, (y - base - q.y) / q.r)), 0, 0.95)); }
+    odd ^= 1;
+    for (let i = odd; i < COALS; i += 2) { const q = bedOf[i], h = q.k * (0.5 + 0.44 * S.T + 0.5 * S.gust) + 0.05 * sin(t * 1.7 + q.f) + 0.16 * S.gust; hotCoal[i]((_, x, y) => clamp(h * (1.1 - 0.5 * smooth(-0.2, 1, (y - base - q.y) / q.r)), 0, 0.95)); }
     tongues.forEach((q, i) => { q.set(clamp((0.26 + 0.42 * S.T) * (0.86 + 0.14 * sin(t * 4.3 + i * 2)) + 0.4 * S.gust), t * 1.1 + i * 3); if (m.green) q.hue(S.green); });
     for (const q of hotBar) if (q.h > 0) { q.h = max(0, q.h - dt * 0.5); q.set(q.h, 0.8); }
     for (let i = 0; i < DROPS; i++) if (spilt[i] > 0) { spilt[i] = max(0, spilt[i] - dt * 0.2); hotDrop[i](spilt[i]); }
   });
 
-
   return {
     weight: 1, view: () => view.fire,
     *own() {
-      let turn = 0, heap = 0;
+      let turn = 0, heap = 0, lump = null, goal = null;
       const log = (k.log = []);
       while (o.left > 0) {
         const go = min(2 * LOT, o.left), lot = min(LOT, go), t0 = k.clock(), q = fire(o.k, lot, { hot: turn > 0 || o.hot, soft: o.first }), say = (text) => { if (!turn && o.talk) k.line(text); }, full = 0.03 + 0.008 * lot;
@@ -305,7 +304,7 @@ export function foundry(k, o) {
         bath.u.flash.value = 0;
         // ---------- coal, for what has to be hard ----------
         for (let i = 0; i < (m.coal || 0); i++) {
-          const c = (k.coal ??= mesh((b) => apart(79, () => { b.ball("*plain", 0x1b1c20, 0, 0, 0, 0.058, 0.045, 0.052, 6, 4).ball("*plain", 0x2a2b31, 0.02, 0.013, 0.012, 0.036, 0.034, 0.034, 5, 4).ball("*plain", 0x141518, -0.022, 0.01, 0.018, 0.032, 0.028, 0.03, 5, 4); }))), hole = (k.hole ??= halo(k, (b) => b.cyl("plain", 0xffffff, 0, 0, 0, 0.12, 0.012, 24, 0.12)));
+          const c = (lump ??= mesh((b) => apart(79, () => { b.ball("*plain", 0x1b1c20, 0, 0, 0, 0.058, 0.045, 0.052, 6, 4).ball("*plain", 0x2a2b31, 0.02, 0.013, 0.012, 0.036, 0.034, 0.034, 5, 4).ball("*plain", 0x141518, -0.022, 0.01, 0.018, 0.032, 0.028, 0.03, 5, 4); }))), hole = (goal ??= halo(k, (b) => b.cyl("plain", 0xffffff, 0, 0, 0, 0.12, 0.012, 24, 0.12)));
           if (!c.parent) k.scene.add(c);
           c.visible = true; hole.position.copy(F.at(0, home.y - F.org.y + 0.13, front - 0.08));
           if (!i) say("Подбросьте уголь");
@@ -349,28 +348,28 @@ export function foundry(k, o) {
         // ---------- into the moulds ----------
         say("Лейте в формы");
         const t1 = k.clock(), off = { v: 0, x: X(0, lot) - 0.1, tilt: tilt0 - 0.16 };
-        let told = 0, bad = c.bad, hiss = 0, wet = 0, next = 0;
+        let told = 0, bad = c.bad, hiss = 0, gush = 0;
         yield* stream(k, c, { px: () => { const a2 = k.pixels(F.at(0, SAND + HIGH, z)), b2 = k.pixels(F.at(STEP, SAND + HIGH, z)); return b2[0] - a2[0]; }, step(v, dt) {
-          const i = round(v.x), lx = v.x > LOT - 0.5 && v.n > LOT ? X(LOT) + (v.x - LOT) * STEP : (v.x - (lot - 1) / 2) * STEP, run = v.on >= 1, into = i >= 0 && i < v.n && abs(v.x - i) < m.wide / 2, y = into ? SAND + 0.013 + 0.053 * min(1, v.lv[i]) : SAND + HIGH * (abs(v.x - i) < m.wide / 2 + 0.09 ? 1 : 0.02);
+          const i = round(v.x), lx = (v.x - (lot - 1) / 2) * STEP, run = v.on >= 1, into = i >= 0 && i < v.n && abs(v.x - i) < m.wide / 2, y = into ? SAND + 0.013 + 0.053 * min(1, v.lv[i]) : SAND + HIGH * (abs(v.x - i) < m.wide / 2 + 0.09 ? 1 : 0.02);
           // It goes ahead of the stream a little and leans the way it goes: it is heavy.
           off.v += ((lx - off.x) / max(dt, 1e-3) - off.v) * (1 - exp(-dt * 12)); off.x = lx; const goal = lean() - (v.on > 0.01 ? 0 : 0.17); off.tilt += (goal - off.tilt) * (1 - exp(-dt * (v.on > 0.01 ? 22 : 9)));
           level = LIP.y - EDGE * tan(lean());
           tip(mouthAt(lx + clamp(off.v * 0.035, -0.03, 0.03)), off.tilt, clamp(-off.v * 0.14, -0.13, 0.13)); tongs(ladle.position);
           bath.u.heat.value = hot; bath.u.skin.value = 0.12; pot.heat(min(q.T, 0.92) * 0.95, level, off.tilt);
           // The stream itself: thin and bright, and where it falls it splashes.
-          foot.copy(F.at(lx, y, z)); jetty.m.visible = v.on > 0.02 || wet > 0;
-          wet = v.on > 0.02 ? 1 : max(0, wet - dt * 9);
-          jetty.u.a.value.copy(lipAt); jetty.u.b.value.copy(foot); jetty.u.head.value = v.on > 0.02 ? (run ? 1.01 : v.on) : 1.01; jetty.u.tail.value = v.on > 0.02 && (thumbDown() || run) ? 0 : 1 - min(v.on, wet); jetty.u.thick.value = 0.0062 + 0.0022 * clamp((k.thumb.y - k.thumb.y0) / 70) * (k.thumb.down ? 1 : 0);
+          foot.copy(F.at(lx, y, z)); jetty.m.visible = v.on > 0.02;
+          const goes = run || k.thumb.down;
+          jetty.u.a.value.copy(lipAt); jetty.u.b.value.copy(foot); jetty.u.head.value = run || !goes ? 1.01 : v.on; jetty.u.tail.value = goes ? 0 : 1 - v.on; jetty.u.thick.value = 0.0062 + 0.0022 * clamp((k.thumb.y - k.thumb.y0) / 70) * (k.thumb.down ? 1 : 0);
           S.run += ((run ? 1 : 0.35) - S.run) * min(1, dt * 16);
           if (run) foot.addScaledVector(UP, 0.13).addScaledVector(F.n, 0.04); else foot.set(0, level + 0.16, 0.04).applyMatrix4(ladle.matrixWorld);
           rays.set(1, V(0, level + 0.02, 0).applyMatrix4(ladle.matrixWorld), 0.2, 0.36, 0.15, SOFT[2]);
           rays.set(2, F.at(lx, y + 0.005, z), 0.15, run ? 0.62 + 0.1 * sin(k.clock() * 39) : 0, 0.11, SOFT[2]); rays.set(3, F.at(lx, (y + SAND + 0.36) / 2, z - 0.03), 0.05, run ? 0.42 : 0, 0.24, SOFT[2]);
           if (run && Math.random() < dt * 34) spray(F.at(lx, y + 0.01, z), UP, 1, 1, 0.5);
-          if (run && !next) { next = 1; k.play("craft-gush"); } else if (v.on <= 0) next = 0;
+          if (run && !gush) { gush = 1; k.play("craft-gush"); } else if (v.on <= 0) gush = 0;
           voice("stream", run ? 1 : 0, into ? min(1, v.lv[i]) : 0.05);
           // Beside it: it hisses on the sand, and a drop stays there.
           if (v.bad > bad) {
-            if (hiss <= 0) { hiss = 0.3; k.play("craft-spill", 0.9); const n = spilt.indexOf(min(...spilt)); drops.put(n, F.at(lx + wob(0.02), (into ? SAND + HIGH : y) + 0.003, z + (into ? 0.17 : 0.04) + wob(0.1)), F.q); spilt[n] = 0.85; }
+            if (hiss <= 0) { hiss = 0.3; k.play("craft-spill", 0.9); const n = spilt.indexOf(min(...spilt)); drops.put(n, F.at(lx + (Math.random() - 0.5) * 0.02, (into ? SAND + HIGH : y) + 0.003, z + (into ? 0.17 : 0.04) + (Math.random() - 0.5) * 0.1), F.q); spilt[n] = 0.85; }
             if (Math.random() < dt * 60) spray(F.at(lx, y + 0.02, z), UP, 3, 1, 1);
             if (Math.random() < dt * 12) k.puff(F.at(lx, y + 0.03, z), UP, 1, 0.7, [0.62, 0.55, 0.5]);
           }
@@ -443,6 +442,4 @@ export function foundry(k, o) {
       yield* wait(0.35);
     },
   };
-  function thumbDown() { return k.thumb.down; }
 }
-void glow; void out;
