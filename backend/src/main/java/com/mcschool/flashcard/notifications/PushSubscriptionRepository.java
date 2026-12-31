@@ -8,5 +8,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface PushSubscriptionRepository extends JpaRepository<PushSubscription, UUID> {
     Optional<PushSubscription> findByEndpoint(String endpoint);
     List<PushSubscription> findAllByUserId(UUID userId);
-    void deleteByEndpoint(String endpoint);
+    void deleteByEndpointAndUserId(String endpoint, UUID userId);
 }

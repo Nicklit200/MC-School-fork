@@ -200,6 +200,31 @@ public class GoogleDriveStructureService {
         return new GroupFolders(teacherRoot.driveId(), groupRoot.id(), folders);
     }
 
+    /** The drive and folder that hold everything of one teacher. */
+    public record TeacherRoot(String driveId, String folderId) {}
+
+    /** Looks the teacher's folder up without ever creating one. */
+    public java.util.Optional<TeacherRoot> existingTeacherRoot(java.util.UUID teacherId) {
+        if (!enabled || userRepository == null || teacherId == null) return java.util.Optional.empty();
+        User teacher = userRepository.findById(teacherId).orElse(null);
+        if (teacher == null || teacher.getFullName() == null || teacher.getFullName().isBlank()) return java.util.Optional.empty();
+        FolderContext found = findTeacherRoot(teacher, googleDriveService.listSharedDrives());
+        return found == null ? java.util.Optional.empty() : java.util.Optional.of(new TeacherRoot(found.driveId(), found.folderId()));
+    }
+
+    private FolderContext findTeacherRoot(User teacher, List<DriveItemResponse> drives) {
+        // Existing student links are the strongest source of truth. They keep working
+        // even when the teacher's account name and Drive folder name differ (e.g. Nick/Nikolay).
+        FolderContext linkedRoot = teacherRootFromExistingStudentLinks(teacher, drives);
+        if (linkedRoot != null) return linkedRoot;
+        for (DriveItemResponse drive : drives) {
+            DriveItemResponse folder = findFolder(
+                    googleDriveService.listFolders(drive.id(), null), teacher.getFullName());
+            if (folder != null) return new FolderContext(drive.id(), folder.id());
+        }
+        return null;
+    }
+
     private FolderContext teacherRoot(User teacher) {
         if (teacher == null || teacher.getFullName() == null || teacher.getFullName().isBlank()) {
             throw new IllegalArgumentException("Teacher is required for Google Drive provisioning");
@@ -210,20 +235,8 @@ public class GoogleDriveStructureService {
             throw new IllegalStateException("No shared Google Drive is available to the Mindcrafti service account");
         }
 
-        // Existing student links are the strongest source of truth. They keep working
-        // even when the teacher's account name and Drive folder name differ (e.g. Nick/Nikolay).
-        FolderContext linkedRoot = teacherRootFromExistingStudentLinks(teacher, drives);
-        if (linkedRoot != null) {
-            return linkedRoot;
-        }
-
-        for (DriveItemResponse drive : drives) {
-            DriveItemResponse folder = findFolder(
-                    googleDriveService.listFolders(drive.id(), null), teacher.getFullName());
-            if (folder != null) {
-                return new FolderContext(drive.id(), folder.id());
-            }
-        }
+        FolderContext existing = findTeacherRoot(teacher, drives);
+        if (existing != null) return existing;
 
         // Only a genuinely new teacher with no existing linked Drive data gets a new root.
         if (drives.size() == 1) {

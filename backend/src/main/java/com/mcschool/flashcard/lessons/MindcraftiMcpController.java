@@ -294,7 +294,7 @@ public class MindcraftiMcpController {
                 case "server/discover" -> discover(auth.authenticated());
                 case "ping" -> Map.of();
                 case "tools/list" -> Map.of("tools", tools(auth));
-                case "tools/call" -> callTool(body, auth);
+                case "tools/call" -> callToolWithDriveRights(body, auth);
                 case "resources/list" -> fileTransferResources(auth);
                 case "resources/read" -> readFileTransferResource(body, auth);
                 case "resources/templates/list" -> Map.of("resourceTemplates", List.of());
@@ -1238,6 +1238,22 @@ public class MindcraftiMcpController {
      * eventId, or the lesson of the given draft or job), so the generator works on that lesson in the
      * permanent teacher's storage. Every other call, and every other teacher, is unchanged.
      */
+    /** Files of the whole school's Drive only for administrators and the school's own key, never for a teacher. */
+    private Map<String, Object> callToolWithDriveRights(Map<String, Object> request, AuthContext auth) throws Exception {
+        boolean schoolWide = auth.apiKey() || auth.user() != null && auth.user().getRole() == Role.ADMIN;
+        Exception[] failure = new Exception[1];
+        Map<String, Object> result = com.mcschool.flashcard.drive.DriveAccessGuard.as(schoolWide, () -> {
+            try {
+                return callTool(request, auth);
+            } catch (Exception e) {
+                failure[0] = e;
+                return null;
+            }
+        });
+        if (failure[0] != null) throw failure[0];
+        return result;
+    }
+
     private Map<String, Object> callTool(Map<String, Object> request, AuthContext auth) throws Exception {
         Map<String, Object> params = map(request.get("params"));
         String event = substitutionEvent(string(params.get("name")), map(params.get("arguments")), auth);

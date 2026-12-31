@@ -1,6 +1,7 @@
 package com.mcschool.flashcard.parents;
 
 import com.mcschool.flashcard.auth.AuthenticatedUser;
+import com.mcschool.flashcard.common.ConflictException;
 import com.mcschool.flashcard.common.ResourceNotFoundException;
 import com.mcschool.flashcard.users.Role;
 import com.mcschool.flashcard.users.User;
@@ -86,6 +87,7 @@ public class TeacherParentService {
     public ParentCredentialsResponse resetPassword(AuthenticatedUser teacher, UUID parentId) {
         requireTeacherRole(teacher);
         User parent = requireManagedParent(teacher.id(), parentId);
+        requireAllChildrenOf(userRepository, teacher.id(), parentId);
         if (parent.getTeacher() == null) {
             parent.assignParentOwner(requireTeacher(teacher.id()));
         }
@@ -97,6 +99,16 @@ public class TeacherParentService {
         parent.setParentSchoolCredentials(username, passwordEncoder.encode(temporaryPassword));
         userRepository.save(parent);
         return new ParentCredentialsResponse(toResponse(parent, teacher.id()), temporaryPassword);
+    }
+
+    /** A new password opens every child of the parent, so no child may belong to another teacher. */
+    static void requireAllChildrenOf(UserRepository users, UUID teacherId, UUID parentId) {
+        boolean shared = users.findAllByParentIdAndArchivedFalseOrderByFullNameAsc(parentId).stream()
+                .anyMatch(child -> child.getTeacher() == null || !child.getTeacher().getId().equals(teacherId));
+        if (shared) {
+            throw new ConflictException("PARENT_OF_ANOTHER_TEACHER",
+                    "This parent also has children with another teacher; only the administrator can set the password");
+        }
     }
 
     private User requireManagedParent(UUID teacherId, UUID parentId) {

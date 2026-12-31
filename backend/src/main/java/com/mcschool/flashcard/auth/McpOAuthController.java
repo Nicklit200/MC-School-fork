@@ -244,15 +244,23 @@ public class McpOAuthController {
         String errorHtml = error == null ? "" : "<p><strong>" + escapeHtml(error) + "</strong></p>";
         return "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
                 "<title>Вход в Mindcrafti</title></head><body>" +
-                "<main><h1>Mindcrafti</h1><p>Войдите в аккаунт школы, чтобы разрешить ChatGPT работать с вашими уроками.</p>" +
+                "<main><h1>Mindcrafti</h1><p>Войдите в аккаунт школы, чтобы разрешить доступ к вашим урокам. Доступ получит: <strong>" + escapeHtml(hostOf(redirectUri)) + "</strong></p>" +
                 errorHtml +
                 "<form method=\"post\" action=\"/api/v1/mcp/oauth/authorize\">" +
                 hidden("client_id", clientId) + hidden("redirect_uri", redirectUri) + hidden("scope", scope) +
                 hidden("state", state) + hidden("code_challenge", codeChallenge) + hidden("resource", resource) +
                 "<p><label>Логин или email<br><input name=\"identifier\" autocomplete=\"username\" required></label></p>" +
                 "<p><label>Пароль<br><input type=\"password\" name=\"password\" autocomplete=\"current-password\" required></label></p>" +
-                "<p><button type=\"submit\">Разрешить ChatGPT</button></p>" +
+                "<p><button type=\"submit\">Разрешить доступ</button></p>" +
                 "</form><p>Доступ получают только администраторы и преподаватели Mindcrafti.</p></main></body></html>";
+    }
+
+    private static String hostOf(String redirectUri) {
+        try {
+            return String.valueOf(URI.create(redirectUri).getHost());
+        } catch (IllegalArgumentException e) {
+            return "";
+        }
     }
 
     private static String errorPage(String message) {

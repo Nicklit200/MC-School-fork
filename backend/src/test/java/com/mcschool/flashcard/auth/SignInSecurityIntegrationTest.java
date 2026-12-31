@@ -43,7 +43,7 @@ class SignInSecurityIntegrationTest extends AbstractIntegrationTest {
         User teacher = users.save(User.activeTeacher("Teacher", "signin@test.local", "signin", passwords.encode("old-password")));
         String before = tokens.generateToken(teacher);
         assertThat(accepted(before)).isTrue();
-        String client = assistants.registerClient("Assistant", java.util.List.of("https://assistant.test/back"), "none").clientId();
+        String client = assistants.registerClient("Assistant", java.util.List.of("https://chatgpt.com/connector_platform_oauth_redirect"), "none").clientId();
         db.update("INSERT INTO mcp_oauth_tokens(token_hash, token_kind, client_id, scope, resource, expires_at, user_id, created_at) "
                 + "VALUES (encode(sha256('secret'::bytea), 'hex'), 'access', ?, 'mcp:tools', '', now() + interval '1 hour', ?, now() - interval '1 minute')",
                 client, teacher.getId());
