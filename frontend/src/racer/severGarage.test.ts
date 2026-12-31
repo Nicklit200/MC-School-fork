@@ -49,6 +49,9 @@ import { oiled } from '../../sever/cycle.js'
 // @ts-ignore: plain JS game module
 import { BUILDS, ITEMS, LEVELS, TRUNK } from '../../sever/data.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 const Q = Math.PI / 2, TURNS = [0, Q, 2 * Q, 3 * Q]
 const rich = (s: any) => { s.count['open:chest'] = 1; s.chest = Object.keys(ITEMS).map((k) => ({ k, n: 99 })); return s }
 const home = (more: object = {}) => { const s = rich(Object.assign(inv.fresh(), more)) as any; return { s, world: createWorld(new Group(), s, true) } }
@@ -83,7 +86,7 @@ describe('Sever garage', () => {
       // Its floor is of concrete.
       expect([world.floor(b.x, b.z), world.hard(b.x, b.z)], label).toEqual([0.05, 2])
     }
-  })
+  }, 60000)
 
   it('finds its place in the yard: under the sky, with a free way in, and never a second one', () => {
     const { s, world } = home(), no = (x: number, z: number, rot = 0) => yard.hindrance(world, s, { t: 'garage', x, z, rot })
@@ -190,11 +193,10 @@ describe('Sever garage', () => {
     expect([bay.addTrunk(t), t.built[1].store.length]).toEqual([false, 15])
   })
 
-  it('gets its second bay from the mechanic, and there the motorcycle stands on the lift as soon as it is built', () => {
+  it('gets its second bay from the mechanic, and there the motorcycle stands on the lift, which he can build before', () => {
     const { s, world } = home({ built: [{ t: 'garage', x: -8, z: 12, rot: Q }] }), b = s.built[0], o = find(world, 'garage')
-    expect([inv.canRaise(s, b), yard.lacks(s, 'moto')]).toEqual([false, 'Нужен механик'])
+    expect([inv.canRaise(s, b), yard.lacks(s, 'moto')]).toEqual([false, ''])
     s.folk = MAN
-    expect(yard.lacks(s, 'moto')).toBe('Нужен гараж 2 уровня')
     const before = o.parts.length
     expect(inv.raise(s, b)).toBe(true)
     world.restyle(o)
@@ -209,8 +211,8 @@ describe('Sever garage', () => {
     const now = again(s)
     expect([find(now.world, 'moto').g.position.y, find(now.world, 'garage').parts.length]).toEqual([SLOTS.moto.y, o.parts.length])
     // The road to the airfield: everything is there.
-    expect(bay.airway(s).map(([ok]: [boolean]) => ok)).toEqual([true, true, true])
-    expect(bay.airway(inv.fresh()).map(([ok]: [boolean]) => ok)).toEqual([false, false, false])
+    expect(bay.airway(s).map(([ok]: [boolean]) => ok)).toEqual([true, true])
+    expect(bay.airway(inv.fresh()).map(([ok]: [boolean]) => ok)).toEqual([false, false])
   })
 
   it('leaves games without a garage and without a mechanic as they were', () => {
@@ -331,10 +333,15 @@ describe('Sever garage in the game', () => {
     to({ x: -0.9, z: -0.55 }); g.face(Math.PI)
     expect(g.nearest().t).toBe('garage')
     to({ x: -1.1, z: 0.7 }); g.face(-Math.PI / 2)
-    expect(g.nearest().t).toBe('bike')
+    // Beside the bicycle it means the saddle, and behind it the box, as long as something lies in there.
+    expect([g.nearest().t, g.nearest().what, g.nearest().label]).toEqual(['saddle', 'sit', 'Сесть на велосипед'])
+    s.built.find((b: any) => b.t === 'bike').store[0] = { k: 'log', n: 1 }
+    to({ x: -1.4, z: -0.45 }); g.face(0)
+    expect([g.nearest().t, g.nearest().what]).toEqual(['saddle', 'box'])
     g.use()
     expect([g.panel.mode, text('.store h2')]).toEqual(['store', 'Багажник'])
     g.panel.close(true)
+    s.built.find((b: any) => b.t === 'bike').store[0] = null
     // From outside, behind its wall, the hand finds nothing of it.
     to({ x: 1.8, z: 1.9 })
     expect(g.nearest()?.t).not.toBe('garage')
@@ -346,23 +353,26 @@ describe('Sever garage in the game', () => {
     // The big box: it stays in the window, and the bicycle carries it at once.
     expect(text('.plan h2')).toBe('Большой короб')
     const own = near('bike'), was = own.g
+    // Three seconds by hand.
     op('trunk').click()
+    expect([s.built[1].store.length, op('trunk').classList.contains('busy')]).toEqual([15, true])
+    for (let t = 0; t < 3.1; t += 0.05) g.panel.tick(0.05)
     expect([s.built[1].store.length, own.g !== was, op('trunk').disabled, text('.plan .won'), text('.plan footer button')]).toEqual([20, true, true, 'Готово', 'Уже на велосипеде'])
     // The motorcycle tells where its next part lies, and where every other one of them.
     s.chest = s.chest.filter((o: any) => !['frame', 'tyre', 'block'].includes(o.k))
     op('recipe:moto').click()
-    expect(text('.plan .where')).toBe('Рама мотоцикла: Тихая ферма, гараж для техники')
+    expect(text('.plan .where')).toBe('Рама мотоцикла: Дубовый лес, разбитый мотоцикл')
     expect(document.querySelectorAll('.moto .tiles button').length).toBe(5)
     op('part:tyre').click()
-    expect(text('.plan .where')).toBe('Мотоколесо: Старая больница, у скорой')
+    expect(text('.plan .where')).toBe('Мотоколесо: Дубовый лес')
     op('part:battery').click()
     expect(text('.plan .where')).toBe('Аккумулятор: уже на складе')
-    expect([text('.plan .warn'), op('make').disabled]).toEqual(['Нужен механик. Ищите живых людей: кто-то из них это умеет.', true])
+    expect([text('.plan .warn'), op('make').disabled]).toEqual([undefined, true])
     op('recipe:grom').click()
     // The car: what it takes, and where each of it will be found.
     expect([text('.plan h2'), document.querySelectorAll('.plan .tiles button').length, text('.plan .where'), text('.plan .warn')]).toEqual(['«Гром»', 6, 'Широкое колесо: лежит дома', 'Сначала постройте автобокс.'])
     op('recipe:up').click()
-    expect(text('.plan')).toMatch(/Откроется: мотоцикл, разводной ключ, канистра бензина/)
+    expect(text('.plan')).toMatch(/Откроется: разводной ключ, канистра бензина/)
     expect(op('raise').disabled).toBe(true)
   })
 
@@ -394,12 +404,14 @@ describe('Sever garage in the game', () => {
     op('recipe:fuel').click()
     const had = inv.count(s, 'fuel')
     op('make').click()
+    // It takes its time, and he stands beside it.
+    run(17)
     expect([inv.count(s, 'fuel') - had, inv.count(s, 'corn')]).toEqual([1, 94])
     // And the page of the airfield has all its ticks.
     g.panel.close(true)
     g.panel.open('map')
     op('far').click()
-    expect([document.querySelectorAll('.plan .needs .ok').length, text('.plan .note')]).toEqual([3, 'Эта дорога откроется позже.'])
+    expect([document.querySelectorAll('.plan .needs .ok').length, text('.plan .note')]).toEqual([2, 'Эта дорога откроется позже.'])
   })
 
   it('is lifted and put down with everything that stands in it', () => {

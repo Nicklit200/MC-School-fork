@@ -211,10 +211,8 @@ export function adit(grade = 0) {
   set(g, grade ? BLOWS : 0, grade > 0);
   return g;
 }
-// dark: nobody is in there, so nothing shines between the stones.
-function set(g, blows, open, fx, dark) {
+function set(g, blows, open, fx) {
   const { pile, light } = g.userData;
-  light.visible = !dark;
   pile.parts.forEach((p, i) => { p.down = i < Math.floor(blows); p.t = 9; if (p.down) fx?.solid(p.to.x, p.to.z, p.w * 0.36); });
   pile.draw();
   bright(light, open ? BLOWS : blows);

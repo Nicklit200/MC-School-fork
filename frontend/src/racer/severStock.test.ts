@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
 import * as stock from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
@@ -9,6 +9,9 @@ import * as fire from '../../sever/campfire.js'
 import * as guns from '../../sever/guns.js'
 // @ts-ignore: plain JS game module
 import { BUILDS, ITEMS, NODES, RECIPES, LEVELS } from '../../sever/data.js'
+
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 
 type Stack = { k: string; n: number; w?: number }
 type Goods = Record<string, number>
@@ -310,7 +313,7 @@ describe('Sever stations', () => {
   // The yard as it is before it becomes a settlement. The big buildings, and what is made by order only: severWorks.test.ts.
   const HAND = Object.keys(RECIPES).filter((k) => !RECIPES[k].order)
   const ready = (more: object = {}) => game({}, {}, { built: Object.keys(BUILDS).filter((t) => BUILDS[t].once && !BUILDS[t].town).map((t) => ({ t, x: 0, z: 0, rot: 0, ...(LEVELS[t] ? { grade: LEVELS[t].length } : {}) })), folk: { gunsmith: { x: 0, z: 0, t: 0 }, carpenter: { x: 0, z: 0, t: 0 }, smelter: { x: 0, z: 0, t: 0 }, mechanic: { x: 0, z: 0, t: 0 } }, ...more })
-  const stocked = (k: string, times = 1) => { const s = ready(); s.built.push(shelf('wardrobe')); for (const [i, n] of Object.entries(stock.times(RECIPES[k].cost, times))) stock.stow(s, i, n as number); return s }
+  const stocked = (k: string, times = 1) => { const s = ready(); s.plans = Object.fromEntries(HAND.map((q) => [q, 1])); s.built.push(shelf('wardrobe')); for (const [i, n] of Object.entries(stock.times(RECIPES[k].cost, times))) stock.stow(s, i, n as number); return s }
 
   it('make everything at once from what lies on the shelves, for the full price', () => {
     for (const k of HAND) {

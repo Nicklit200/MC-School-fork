@@ -12,6 +12,9 @@ import { createBuilder } from '../../sever/builder.js'
 // @ts-ignore: plain JS game module
 import { BUILDS, FORT, ITEMS, LOOSE } from '../../sever/data.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // The screen without a picture: a canvas that accepts everything, a camera that really looks.
 vi.hoisted(() => {
   const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }

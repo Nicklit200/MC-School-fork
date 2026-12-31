@@ -40,6 +40,9 @@ import * as rules from '../../sever/power.js'
 // @ts-ignore: plain JS game module
 import { FOES, ITEMS, NODES } from '../../sever/data.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 const SAW = ITEMS.chainsaw, DT = 1 / 30
 const at = (x: number, z: number, kind = 'walker') => ({ x, z, kind, spec: FOES[kind] })
 
@@ -64,7 +67,7 @@ describe('Sever saw, the rules', () => {
     expect(rules.might('machete')).toBe(34)
     // On one alone it is hardly better than a machete, on three it leaves blades and the automatic gun behind.
     expect(perSecond('chainsaw')).toBeLessThan(perSecond('machete') * 1.2)
-    for (const k of ['machete', 'blade', 'smg']) expect(perSecond('chainsaw', 3), k).toBeGreaterThan(perSecond(k) * ((ITEMS[k].aim || 100) / 100) * 1.4)
+    for (const k of ['machete', 'sledge', 'smg']) expect(perSecond('chainsaw', 3), k).toBeGreaterThan(perSecond(k) * ((ITEMS[k].aim || 100) / 100) * 1.4)
     for (let i = 0; i < 50; i++) { const n = rules.harm(s, 'chainsaw', at(0, 1)); expect(n).toBeGreaterThanOrEqual(13); expect(n).toBeLessThanOrEqual(15) }
     // Steel plates help against it as well, a trained arm makes it stronger and faster.
     expect(rules.harm(s, 'chainsaw', at(0, 1, 'soldier'))).toBeLessThan(12)
@@ -139,8 +142,8 @@ describe('Sever saw, the rules', () => {
     s.gear.gun = { ...inv.make('pistol'), w: 12 }
     expect(rules.handOver(s, 'smg')).toBe('Автомат в руках: 40 выстрелов. Пистолет в рюкзаке')
     expect([s.gear.gun, s.gear.weapon.k, s.bag[0]]).toEqual([{ k: 'smg', n: 1, w: 40 }, 'machete', { k: 'pistol', n: 1, w: 12 }])
-    expect(rules.handOver(s, 'blade', 60)).toBe('Титановый клинок в руках. Мачете в рюкзаке')
-    expect(s.gear.weapon).toEqual({ k: 'blade', n: 1, w: 60 })
+    expect(rules.handOver(s, 'sledge', 60)).toBe('Кувалда в руках. Мачете в рюкзаке')
+    expect(s.gear.weapon).toEqual({ k: 'sledge', n: 1, w: 60 })
     // The same gun again goes into the backpack, a jacket on his back, and a thing for no place at all as well.
     expect(rules.handOver(s, 'smg')).toBe('Автомат в рюкзаке: 40 выстрелов')
     expect(rules.handOver(s, 'armor')).toBe('Тяжёлый бронежилет на вас. Куртка в рюкзаке')
@@ -149,7 +152,7 @@ describe('Sever saw, the rules', () => {
     expect(s.bag.filter(Boolean).map((o: any) => o.k)).toEqual(['pistol', 'machete', 'smg', 'jacket', 'motor'])
     // The saw takes the place of the blade and knows whom to give it back to.
     rules.handOver(s)
-    expect([s.gear.weapon.k, rules.toggle(s)]).toEqual(['chainsaw', 'blade'])
+    expect([s.gear.weapon.k, rules.toggle(s)]).toEqual(['chainsaw', 'sledge'])
   })
 
   it('old games go on, and nonsense about the hand before it is not believed', () => {

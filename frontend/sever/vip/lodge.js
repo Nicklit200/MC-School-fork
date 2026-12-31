@@ -220,11 +220,8 @@ export function lodge(grade = 0) {
 }
 const WIDE = -1.95, HANGS = -0.5;
 // How it looks without any movement.
-// dark: nobody lives in it, so there is no fire behind the pane either.
-function set(g, _, open, fx, dark) {
+function set(g, _, open) {
   const { door, light, halo } = g.userData;
-  halo.visible = !dark;
-  if (dark) { const k = new Kit(); k.add("plain", box, 0x12181b, [PANE.x, PANE.y, PANE.z + 0.018], [0.51, 0.51, 0.012]); k.mesh(g); }
   door.rotation.y = open ? WIDE : 0;
   door.position.z = FRONT + 0.06;
   light.visible = !!open;

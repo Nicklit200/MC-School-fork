@@ -1,0 +1,144 @@
+/* The settlement, see settle.js: the plate in the corner, the window "Посёлок" and the window of the common pot. */
+
+/* Beside the round map: plain signs, no frame. Only at home, and only as long as somebody lives there. */
+#settle { position: absolute; top: calc(var(--k) * 11); right: calc(var(--er) + var(--k) * 118); display: grid; grid-template-columns: auto auto auto auto; column-gap: calc(var(--k) * 8); align-items: center; height: calc(var(--k) * 40); padding: 0 calc(var(--k) * 6) 0 calc(var(--k) * 14); font-size: calc(var(--k) * 12.5); line-height: 1.12; text-align: left; white-space: nowrap; background: linear-gradient(90deg, transparent, #0a15128a 16%, #0a15128a 84%, transparent); transition: opacity 0.3s; }
+/* Small to look at, but a thumb finds it. */
+#settle::after { content: ""; position: absolute; inset: min(calc(var(--k) * -4), calc((var(--k) * 40 - 46px) / 2)) calc(var(--k) * -3); }
+#settle span { display: flex; align-items: center; gap: 0.28em; }
+#settle svg { width: 1.2em; height: 1.2em; }
+#settle .n, #settle .day, #settle > .face { grid-row: 1 / 3; }
+#settle .n svg { color: #cfe0d8; }
+#settle .food { align-self: end; font-size: 1.12em; font-weight: 600; }
+#settle .food svg { width: 1.15em; height: 1.15em; color: #ffd28a; }
+#settle small { grid-column: 2; grid-row: 2; align-self: start; font-size: 0.92em; color: #c4d1c9; }
+#settle .day { gap: 0.15em; }
+#settle .day svg { width: 0.72em; height: 0.72em; }
+#settle .less svg { color: #ffa86b; }
+#settle .more, #settle .more svg { color: #7fe08a; }
+#settle > .face { width: 1.75em; height: 1.75em; }
+.face.glad { color: #74d680; }
+.face.calm { color: #efd37a; }
+.face.sad { color: #ff8b6e; }
+/* Less than two days, and nothing at all. */
+#settle.low .food, #settle.low small, #settle.low .food svg { color: #ffb04a; }
+#settle.none .food, #settle.none small, #settle.none .food svg { color: #ff6a52; }
+#settle.none .food { animation: starve 1.2s ease-in-out infinite alternate; }
+@keyframes starve { to { opacity: 0.5; } }
+/* The first time he sees it: the signs gleam, there is no frame around them. */
+#settle.glow { animation: none; border-radius: 0; box-shadow: none; }
+#settle.glow svg { animation: gleam 1.1s infinite alternate; }
+/* On a low screen the line of an enemy needs the place in the middle, and so does the card of what he has brought. */
+@media (max-height: 520px) { #foe:not([hidden]) ~ #settle { visibility: hidden; } }
+body:has(.brought:not(.gone)) #settle { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { #settle.none .food, #settle.glow svg { animation: none; } }
+
+/* ---------- the window ---------- */
+.window .folks, .window .larder { flex: 1 1 0; min-width: 0; max-width: calc(var(--u) * 58); }
+.folks header > span, .larder header > span { white-space: nowrap; }
+.larder header > .low { color: #ffb04a; }
+.larder header > .none { color: #ff7a62; }
+.folks ul { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 5px; overflow: hidden auto; }
+.folks ul, .folks ul *, .larder .strip, .larder .strip *, .wants, .wants * { touch-action: pan-y; }
+.folks li { display: flex; gap: 0.7em; align-items: stretch; flex: 0 1 auto; min-height: 46px; padding-right: 0.7em; background: #0c151380; line-height: 1.22; }
+.folks .pic { flex: none; width: 46px; background: #26443c center / cover no-repeat; }
+.folks li > div { flex: 1; min-width: 0; display: grid; gap: 3px; align-content: center; padding: 4px 0; }
+.folks b { font-weight: 500; }
+.folks li p { display: flex; justify-content: space-between; align-items: center; gap: 0.6em; color: var(--dim); white-space: nowrap; }
+.folks li b { color: var(--ink); }
+.folks li p:first-child { justify-content: flex-start; gap: 0; }
+.folks li p span { display: flex; align-items: center; gap: 0.35em; margin-left: auto; color: var(--ink); }
+.folks li p svg { width: 1.35em; height: 1.35em; }
+.folks .now { font-size: 0.92em; }
+.folks .now > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.folks .now em { flex: none; max-width: 62%; font-style: normal; color: #ffe0a0; }
+.folks .line { height: 3px; }
+.folks .glad .line i { background: #74d680; }
+.folks .calm .line i { background: #efd37a; }
+.folks .sad .line i { background: #ff8b6e; }
+.folks .guest { opacity: 0.75; }
+.folks .guest .pic { display: grid; place-items: center; color: #ffffff50; }
+.window .folks > .note { display: flex; align-items: center; gap: 0.6em; flex: none; min-height: 0; margin-top: 6px; line-height: 1.25; }
+.folks > .note svg { width: 1.7em; height: 1.7em; flex: none; }
+
+.tiles3 { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin: 0; padding: 0; flex: none; }
+.tiles3 li { padding: 0.25em 0.6em 0.35em; background: #0c151380; color: var(--dim); font-size: 0.92em; line-height: 1.15; }
+.tiles3 b { display: block; font-size: 1.7em; font-weight: 500; line-height: 1.05; color: var(--ink); }
+.tiles3 .low b { color: #ffb04a; }
+.tiles3 .none b { color: #ff7a62; }
+/* Who makes how much of it a day: a picture and a number for every bed and for the hens. */
+.window .larder .makes { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 0.3em; min-height: 0; margin: 5px 0 0; padding: 0 0.6em; height: 30px; background: #0c151380; border: 0; overflow: hidden; }
+.makes i { display: flex; align-items: center; gap: 0.15em; font-style: normal; white-space: nowrap; }
+.makes .art { width: 25px; height: 25px; flex: none; }
+.makes b { font-weight: 500; color: #7fe08a; }
+@media (max-height: 520px) { .larder:has(.makes) .strip { max-height: 47px; } }
+.window .strip { flex: none; min-height: 46px; max-height: 98px; margin-top: 6px; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px; overflow: hidden auto; }
+.strip .cell { aspect-ratio: auto; height: 46px; opacity: 1 !important; }
+.strip .cell .art { width: 34px; height: 34px; }
+.strip .cell b { right: 4px; bottom: 1px; }
+.strip .cell u { position: absolute; left: 3px; top: 3px; color: #ffcf7a; }
+.strip .cell u svg { width: 1em; height: 1em; filter: drop-shadow(0 1px 1px #000); }
+.strip .locked2 { border-color: #e8b23c90; background: #2a2614b8; }
+.strip .locked2 .art, .strip .his .art { opacity: 0.55; }
+.strip .his u { color: #9fb3aa; }
+.window .larder .tip2 { flex: none; display: flex; align-items: center; gap: 0.4em; min-height: 0; margin-top: 4px; font-size: 0.88em; line-height: 1.2; }
+.larder .tip2 svg { width: 1.1em; height: 1.1em; flex: none; color: #ffcf7a; }
+.larder .none { color: #ff9a80; }
+.larder h3 { margin: 8px 0 4px; font-size: 1em; font-weight: 500; color: var(--gold); flex: none; }
+.wants { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; min-height: 0; overflow: hidden auto; }
+.wants button, .wants div { width: 100%; min-height: 40px; display: flex; align-items: center; justify-content: space-between; gap: 0.6em; padding: 0.25em 0.7em; text-align: left; line-height: 1.18; background: #0c151380; }
+.wants button { min-height: 44px; background: #1f7268a0; border: 1px solid #3fd0bb55; }
+.wants span { color: var(--dim); font-size: 0.92em; }
+.wants button span { color: #cfe6de; }
+.wants b { display: block; font-size: 1.09em; font-weight: 500; color: var(--ink); }
+.wants svg { width: 1.1em; height: 1.1em; }
+
+/* ---------- the pot ---------- */
+.window .kettle { flex: 1; max-width: calc(var(--u) * 112); }
+.kettle header > .fill { height: auto; margin: 0 0 0 auto; background: none; color: var(--ink); }
+.kettle header > .fill::after { display: none; }
+.kettle header > i { display: flex; gap: 2px; font-style: normal; color: #ffffff30; }
+.window .kettle header > i svg { width: 1.35em; height: 1.35em; }
+.kettle header .on { color: #ffd28a; }
+.dishes { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(var(--u) * 1); margin-top: calc(var(--u) * 0.6); }
+.dishes article { display: flex; flex-direction: column; gap: 0.35em; min-height: 0; padding: 0.7em 0.8em 0.6em; background: #0c1513a8; border: 1px solid #ffffff14; line-height: 1.22; }
+.dishes .auto { border-color: #3fd0bb90; }
+.dishes h3 { margin: 0; font-size: 1.4em; font-weight: 400; line-height: 1.1; }
+.dishes small { color: var(--dim); font-size: 0.95em; min-height: 2.45em; }
+.dishes .in { flex: 1; min-height: 44px; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 4px 8px; overflow: hidden; background: #ffffff08; padding: 4px; }
+.dishes .in i { display: grid; justify-items: center; font-style: normal; line-height: 1.1; }
+.dishes .in .art { width: max(calc(var(--u) * 5.6), 40px); height: max(calc(var(--u) * 5), 36px); }
+.dishes .in b { font-weight: 500; }
+.dishes .in p { color: #ff9a80; text-align: center; }
+.dishes .short h3, .dishes .short .gain { opacity: 0.6; }
+.dishes .gain { display: flex; align-items: center; gap: 0.45em; margin: 0; padding: 0; background: none; border: 0; color: #cfe0d8; font-size: 0.95em; }
+.dishes .gain svg { width: 1.5em; height: 1.5em; font-size: inherit; flex: none; }
+.window .dishes footer { margin-top: 0; }
+.window .dishes footer button { height: 44px; }
+.switch { display: flex; align-items: center; justify-content: flex-start; gap: 0.6em; height: 40px; padding: 0 0.2em; color: #cfe0d8; }
+.switch u { position: relative; width: 38px; height: 22px; border-radius: 11px; background: #ffffff24; transition: background 0.15s; }
+.switch u::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #dfe8e3; transition: transform 0.15s; }
+.switch.on { color: #bff5ea; }
+.switch.on u { background: #1f8a7c; }
+.switch.on u::after { transform: translateX(16px); background: #fff; }
+.window .kettle > .note { flex: none; margin-top: 6px; min-height: 0; }
+@media (max-height: 520px) {
+  .dishes h3 { font-size: 1.25em; }
+  .dishes article { gap: 0.25em; padding: 0.5em 0.6em 0.3em; }
+}
+@media (max-width: 800px), (max-height: 350px) {
+  .folks li { min-height: 42px; }
+  .folks .pic { width: 40px; }
+  .folks .now, .wants span { font-size: 0.88em; }
+  .wants button, .wants div { min-height: 34px; padding-block: 0.15em; }
+  .wants button { min-height: 44px; }
+}
+/* With the bars of the browser every line counts: the three numbers stand in one, everything else moves closer. */
+@media (max-height: 350px) {
+  .tiles3 li { display: flex; align-items: baseline; gap: 0.35em; padding: 0.15em 0.5em; white-space: nowrap; font-size: 0.88em; }
+  .tiles3 b { font-size: 1.45em; }
+  .window .strip { max-height: 92px; margin-top: 4px; }
+  .strip .cell { height: 44px; }
+  .window .larder .tip2 { margin-top: 2px; }
+  .larder h3 { margin: 4px 0 3px; }
+  .wants { gap: 3px; }
+}

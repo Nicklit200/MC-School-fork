@@ -5,8 +5,8 @@ import tiles from "./tiles.json";
 import { LOOKS } from "./data.js";
 import { apart, rand, reseed } from "./dice.js";
 import { SHELVES, shelf } from "./shelves.js";
-import { lodge, pointer, woodsman } from "./lodge.js";
-import { adit, signpost } from "./adit.js";
+import { woodsman } from "./egor.js";
+import { boothOf } from "./booth.js";
 import { cage } from "./cage.js";
 import { shop } from "./shop.js";
 import { combine, signpost as ear } from "./cab.js";
@@ -16,6 +16,7 @@ import { garage, overall } from "./garage.js";
 import { FACE, fork } from "./galina.js";
 import { pot } from "./pot.js";
 import { forge, isTitan, thing, vein } from "./titan.js";
+import { arm, isArm } from "./gunparts.js";
 import { home } from "./homes.js";
 import { part, wreck } from "./wreck.js";
 import { Batch } from "./batch.js";
@@ -26,6 +27,7 @@ import { brood, known } from "./brood.js";
 import { bed, coop, fruit, isFruit } from "./beds.js";
 import { car, emblem } from "./car.js";
 import { carhall } from "./carhall.js";
+import { bicycle } from "./mounts.js";
 import { machine } from "./fittings.js";
 import { isBig } from "./halls.js";
 export { rand, reseed };
@@ -547,6 +549,8 @@ export function item(k) {
   if (k.startsWith("kit-")) return { mesh: (at) => { const g = new T.Group(), m = emblem(k.slice(4)); m.rotation.y = { ram: -0.9, rack: -0.7, spikes: -1.15, plates: -1.2, turbo: -0.35 }[k.slice(4)]; g.add(m); at?.add(g); return g; } };
   if (ICONS[k]) return { mesh: (at) => { const m = metalwork(ICONS[k][0]), g = new T.Group(); m.rotation.y = ICONS[k][1]; g.add(m); at?.add(g); return g; } };
   if (isTitan(k)) return thing(k);
+  // Firearms point up like every handle, the grip goes towards +z. They are the parts from the table in one piece.
+  if (isArm(k)) return arm(k);
   if (isFruit(k)) return fruit(k);
   // Stand-ins until these have a picture of their own.
   const like = { engine: "motor", titanpick: "pick", sledge: "pick", titan: "lead" }[k];
@@ -611,33 +615,6 @@ export function item(k) {
   }
   if (k === "powder") g.add("canvas", ball, 0xb99f70, [0, 0.2, 0], [0.5, 0.46, 0.46]).add("canvas", cone, 0xa88c5e, [0, 0.48, 0], [0.26, 0.24, 0.26], [P, 0, 0]).add("plain", torus, 0x4a3020, [0, 0.41, 0], [0.2, 0.2, 0.3], [P / 2, 0, 0]).add("plain", cone, 0x25262a, [0.38, 0.05, 0.12], [0.34, 0.12, 0.3]);
   if (k === "nailbat") { g.add("wood", lathe([[0.001, -0.12], [0.05, -0.115], [0.028, -0.07], [0.03, 0.15], [0.06, 0.5], [0.064, 0.72], [0.001, 0.79]]), 0xe0b27c).add("plain", cyl, 0x40251a, [0, 0.03, 0], [0.066, 0.2, 0.066]); for (let i = 0; i < 12; i++) { const a = i * 2.4; g.add("shiny", cone, 0xd3dade, [Math.cos(a) * 0.085, 0.42 + i * 0.028, Math.sin(a) * 0.085], [0.025, 0.13, 0.025], [Math.sin(a) * P / 2, 0, -Math.cos(a) * P / 2]); } }
-  // Firearms point up like every handle; the grip goes towards +z.
-  const steel = 0x3c464c, pale = 0x75838a;
-  // A water pipe on a piece of wood, two turns of tape and a nail that hits the powder.
-  if (k === "zipgun") g.add("shiny", cyl, 0x9a7a62, [0, 0.31, -0.025], [0.078, 0.6, 0.078]).add("shiny", cyl, 0x101416, [0, 0.612, -0.025], [0.05, 0.008, 0.05]).add("shiny", cyl, 0x59626a, [0, 0.02, -0.025], [0.112, 0.13, 0.112]).add("shiny", cyl, 0x59626a, [0, 0.57, -0.025], [0.096, 0.05, 0.096])
-    .add("wood", box, 0xa87a4c, [0, 0.17, 0.045], [0.068, 0.42, 0.075]).add("wood", box, 0x8a6240, [0, -0.02, 0.145], [0.06, 0.12, 0.22], [0.32, 0, 0]).add("plain", box, 0x2f6fb0, [0, 0.33, 0.012], [0.098, 0.065, 0.15]).add("plain", box, 0x2f6fb0, [0, 0.15, 0.012], [0.104, 0.055, 0.155])
-    .add("shiny", cyl, 0xd3dade, [0, -0.09, -0.025], [0.022, 0.13, 0.022]).add("shiny", cyl, 0xd3dade, [0, -0.155, -0.025], [0.07, 0.016, 0.07]).add("shiny", cyl, 0x8b9499, [0, 0.075, 0.12], [0.022, 0.1, 0.022], [P / 2 - 0.3, 0, 0]);
-  if (k === "pistol") g.add("shiny", box, steel, [0, 0.2, 0], [0.07, 0.42, 0.1]).add("shiny", box, pale, [0, 0.21, -0.035], [0.074, 0.4, 0.035]).add("wood", box, 0x7d5a3c, [0, 0.03, 0.13], [0.062, 0.11, 0.2], [0.2, 0, 0]).add("shiny", torus, steel, [0, 0.14, 0.09], [0.09, 0.09, 0.09], [0, P / 2, 0]);
-  if (k === "shotgun" || k === "rifle") {
-    const long = k === "rifle";
-    g.add("wood", box, 0x8a6240, [0, -0.2, 0.06], [0.07, 0.4, 0.13], [0.16, 0, 0]).add("wood", box, 0x9b7048, [0, 0.42, 0.045], [0.075, 0.34, 0.07]).add("shiny", box, steel, [0, 0.12, 0], [0.08, 0.3, 0.11]).add("wood", box, 0x7d5a3c, [0, 0.02, 0.12], [0.055, 0.08, 0.14]);
-    for (const x of long ? [0] : [-0.026, 0.026]) g.add("shiny", cyl, pale, [x, long ? 0.66 : 0.55, -0.01], [0.045, long ? 0.86 : 0.68, 0.045]);
-    if (long) g.add("shiny", cyl, 0x20272b, [0, 0.2, -0.085], [0.06, 0.3, 0.06]).add("shiny", box, 0x20272b, [0, 0.2, 0.1], [0.05, 0.11, 0.17]);
-  }
-  if (k === "crossbow") {
-    g.add("wood", box, 0xb98a58, [0, 0.12, 0.02], [0.07, 0.8, 0.09]).add("wood", box, 0x8a6240, [0, -0.2, 0.08], [0.06, 0.24, 0.16], [0.2, 0, 0]).add("wood", box, 0x7d5a3c, [0, 0.02, 0.13], [0.05, 0.08, 0.15]);
-    for (const i of [-1, 1]) g.add("shiny", box, 0x59666e, [i * 0.18, 0.44, 0], [0.36, 0.05, 0.05], [0, 0, i * -0.35]).add("plain", box, 0xeadfc4, [i * 0.17, 0.3, 0], [0.36, 0.012, 0.012], [0, 0, i * 0.3]);
-    g.add("wood", cyl, 0xe0c08a, [0, 0.42, -0.05], [0.022, 0.5, 0.022]).add("shiny", cone, 0xc7d0d4, [0, 0.7, -0.05], [0.05, 0.1, 0.03]);
-  }
-  if (k === "smg") {
-    g.add("shiny", box, steel, [0, 0.16, 0], [0.085, 0.46, 0.12]).add("shiny", cyl, pale, [0, 0.58, -0.01], [0.045, 0.42, 0.045]).add("wood", box, 0x9b7048, [0, 0.44, 0.02], [0.08, 0.2, 0.09]).add("wood", box, 0x8a6240, [0, -0.25, 0.05], [0.065, 0.38, 0.13], [0.14, 0, 0]);
-    g.add("shiny", box, 0x20272b, [0, 0.27, 0.16], [0.05, 0.12, 0.24], [0.35, 0, 0]).add("plain", box, 0x2a2f33, [0, 0.02, 0.13], [0.055, 0.08, 0.15]);
-  }
-  if (k === "minigun") {
-    g.add("shiny", box, steel, [0, 0.02, 0], [0.2, 0.34, 0.22]).add("shiny", cyl, 0x20272b, [0, 0.24, 0], [0.24, 0.1, 0.24]).add("shiny", cyl, 0x59666e, [0, 0.62, 0], [0.22, 0.05, 0.22]).add("shiny", cyl, 0x59666e, [0, 0.92, 0], [0.22, 0.05, 0.22]);
-    for (let i = 0; i < 6; i++) g.add("shiny", cyl, pale, [Math.cos(i * 1.047) * 0.075, 0.62, Math.sin(i * 1.047) * 0.075], [0.045, 0.78, 0.045]);
-    g.add("shiny", box, 0x4a5a3a, [0.2, 0, 0.05], [0.2, 0.26, 0.26]).add("plain", box, 0x2a2f33, [0, 0.1, 0.18], [0.05, 0.06, 0.18]).add("plain", box, 0x2a2f33, [0, -0.2, 0.08], [0.06, 0.16, 0.06]);
-  }
   // What the farm, the town and the hospital have to offer.
   const jar = (hex, top) => g.add("shiny", cyl, hex, [0, 0.27, 0], [0.42, 0.5, 0.42]).add("shiny", cyl, top, [0, 0.56, 0], [0.44, 0.1, 0.44]).add("plain", box, 0xf4ead0, [0, 0.27, 0.2], [0.26, 0.24, 0.04]);
   if (k === "stew") g.add("shiny", cyl, 0xb9c0c2, [0, 0.24, 0], [0.56, 0.48, 0.56]).add("plain", cyl, 0x4a6a3f, [0, 0.24, 0], [0.57, 0.36, 0.57]).add("plain", cyl, 0xe8d8a8, [0, 0.24, 0], [0.575, 0.13, 0.575]).add("shiny", torus, 0xd6dbdc, [0, 0.48, 0], [0.5, 0.5, 0.2], [P / 2, 0, 0]);
@@ -800,9 +777,6 @@ export function railing(g = new Kit()) {
 }
 // seed: which of the many shelves of its kind it is.
 export function scenery(t, grade = 0, seed) {
-  if (t === "lodge") return lodge(grade);
-  if (t === "arrow") return pointer();
-  if (t === "rails") return signpost();
   if (t === "mine") return mine();
   if (t === "garage") return garage(grade);
   if (t === "pot") return pot(grade);
@@ -814,7 +788,7 @@ export function scenery(t, grade = 0, seed) {
   if (isBig(t)) return machine(t, 0, 2);
   if (t === "titan") return vein();
   if (t === "furnace" && grade > 0) return forge();
-  if (t === "adit") return adit(grade);
+  if (t === "booth" || t === "wagon" || t === "trailer") return boothOf(t);
   if (t === "moto") return metalwork(parked);
   if (t === "oldmoto") return metalwork((b) => wrecked(b, grade || {}));
   // What the car needs, on the two small maps where it lies.
@@ -914,24 +888,7 @@ export function scenery(t, grade = 0, seed) {
     g.add("wood", box, 0xa08d6c, [0, 1.3, 0], [0.16, 2.6, 0.16]).add("metal", box, 0x6d7d86, [0, 0.75, 0.13], [0.34, 0.46, 0.14]).add("glow", ball, 0xff5a3c, [0, 0.85, 0.21], [0.12, 0.12, 0.06]).add("shiny", box, 0xc23a28, [0, 2.6, 0], [0.24, 0.24, 0.24]);
     for (const i of [-1, 1]) g.add("shiny", cone, 0xd8543c, [i * 0.32, 2.6, 0], [0.42, 0.5, 0.42], [0, 0, i * P / 2]).add("plain", cyl, 0x2a1512, [i * 0.575, 2.6, 0], [0.34, 0.01, 0.34], [0, 0, P / 2]);
   }
-  if (t === "bike") {
-    const rod = (x1, y1, z1, x2, y2, z2, r, hex) => { const a = new T.Vector3(x1, y1, z1), b = new T.Vector3(x2, y2, z2), d = b.clone().sub(a), l = d.length(), e = new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()), "YXZ"); g.add("shiny", cyl, hex, a.add(b).multiplyScalar(0.5).toArray(), [r, l, r], [e.x, e.y, e.z]); };
-    for (const z of [-0.62, 0.62]) { g.add("plain", new T.TorusGeometry(0.36, 0.035, 7, 24), 0x1a1b1d, [0, 0.4, z], [1, 1, 1], [0, P / 2, 0]).add("shiny", cyl, 0x8a9498, [0, 0.4, z], [0.09, 0.1, 0.09], [0, 0, P / 2]); for (let i = 0; i < 6; i++) rod(0, 0.4, z, 0, 0.4 + Math.sin(i * 1.047) * 0.35, z + Math.cos(i * 1.047) * 0.35, 0.012, 0xb0b8ba); }
-    for (const [a, b] of [[[0.4, -0.62], [0.42, -0.06]], [[0.42, -0.06], [0.86, 0.42]], [[0.42, -0.06], [0.96, -0.24]], [[0.88, -0.2], [0.9, 0.44]], [[0.4, -0.62], [0.88, -0.2]], [[0.4, 0.62], [1.08, 0.4]]]) rod(0, a[0], a[1], 0, b[0], b[1], 0.045, 0x3a7a6a);
-    rod(-0.28, 1.12, 0.32, 0.28, 1.12, 0.32, 0.03, 0x3a3e40);
-    g.add("plain", ball, 0x241c18, [0, 0.99, -0.26], [0.18, 0.1, 0.32]);
-    if (!grade) g.add("wood", box, 0xc9a878, [0, 0.98, -0.72], [0.56, 0.34, 0.5]).add("wood", box, 0xe0c294, [0, 1.17, -0.72], [0.6, 0.05, 0.54]).add("shiny", box, 0x4d565a, [0, 0.98, -0.72], [0.58, 0.06, 0.52]);
-    else {
-      // The big box from the garage: fresh boards, iron at the corners, two straps and a rolled tarpaulin on top.
-      for (let i = 0; i < 3; i++) g.add("wood", box, i % 2 ? 0xd2a062 : 0xe6ba7c, [0, 0.93 + i * 0.17, -0.84], [0.74, 0.16, 0.72]);
-      g.add("wood", box, 0xf0cd90, [0, 1.41, -0.84], [0.8, 0.06, 0.78]);
-      for (const x of [-1, 1]) for (const z of [-1, 1]) g.add("shiny", box, 0x4d565a, [x * 0.36, 1.12, -0.84 + z * 0.35], [0.07, 0.56, 0.07]);
-      for (const x of [-0.2, 0.2]) g.add("plain", box, 0x5a3324, [x, 1.13, -0.84], [0.06, 0.62, 0.76]).add("shiny", box, 0xd8b45a, [x, 1.3, -0.45], [0.08, 0.07, 0.02]);
-      g.add("canvas", cyl, 0x98a484, [0, 1.53, -0.86], [0.2, 0.7, 0.2], [0, 0, P / 2]);
-    }
-    for (const x of [-1, 1]) g.add("canvas", box, 0xa8a878, [x * 0.24, 0.58, -0.66], [0.14, 0.36, 0.42]);
-    rod(0.06, 0.4, -0.1, 0.26, 0.02, -0.14, 0.025, 0x3a3e40);
-  }
+  if (t === "bike") bicycle({ frame: g, bar: g, fore: g, rear: g, crank: g, stand: g }, +grade || 0);
   if (t === "wreck") wreck(g, grade || {}, { cyl, box, ball, blade }, seed);
   // What zombies leave of a wall: two stumps and a low heap, easy to step over.
   if (t === "rubble") {

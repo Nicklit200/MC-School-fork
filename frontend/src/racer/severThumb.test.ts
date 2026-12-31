@@ -6,6 +6,9 @@ import { ROADS } from '../../sever/roads.js'
 // @ts-ignore: plain JS game module
 import { createRunner } from '../../sever/runner.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // The thumbs of somebody who runs through the fog, with the real clock of the run and a renderer made of paper.
 vi.hoisted(() => {
   const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }

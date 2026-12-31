@@ -32,7 +32,7 @@ vi.mock('three', async (load) => {
   class WebGLRenderer {
     domElement = document.createElement('canvas'); shadowMap = {}; info = { render: {}, memory: {}, programs: [] }
     getPixelRatio() { return 1 }
-    setPixelRatio() {} setSize() {} setViewport() {} setScissor() {} setScissorTest() {} setClearColor() {} clear() {} render() {}
+    setPixelRatio() {} setSize() {} setViewport() {} setScissor() {} setScissorTest() {} setClearColor() {} clear() {} render() {} compile() {}
   }
   class TextureLoader {
     constructor(private manager: any) {}
@@ -45,7 +45,7 @@ vi.mock('../../sever/sound.js', async (load) => ({ ...(await load<Record<string,
 vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 
-const ALL = Object.keys(FOLK), PLACES = Object.keys(SPOT), again = (s: any) => inv.restore(JSON.stringify(s), null) as any
+const ALL = Object.keys(FOLK), PLACES = Object.keys(SPOT)
 
 describe('Sever combine: the rules', () => {
   it('takes forty seconds of quiet work, stands still while somebody beats against it, and runs back slowly from three on', () => {
@@ -92,21 +92,20 @@ describe('Sever combine: the rules', () => {
     for (const n of names) expect(all.includes(n), n).toBe(false)
   })
 
-  it('he makes himself heard when the bicycle stands, the farm is open and the first one has a roof', () => {
-    const s = Object.assign(inv.fresh(), { cast: { lodge: 'carpenter', adit: 'smelter', cell: 'gunsmith', cab: 'mechanic' }, step: 99 }) as any, on = () => people.calling(s, 'cab')
+  it('he makes himself heard when there is a way to the farm and nobody nearer is still shut in', () => {
+    const s = Object.assign(inv.fresh(), { cast: { cell: 'carpenter', trailer9: 'smelter', cab: 'mechanic', shop: 'farmer', ward: 'gunsmith' }, step: 99 }) as any, on = () => people.calling(s, 'cab')
     expect(on()).toBe(false)
-    s.built.push({ t: 'bike', store: [] })
-    s.folk.carpenter = { x: 0, z: 0, t: 0 }
-    expect(on(), 'the farm is still closed').toBe(false)
+    s.built.push({ t: 'bench' }, { t: 'bike', store: [] })
+    s.folk.carpenter = s.folk.smelter = { x: 0, z: 0, t: 0 }
+    expect(on(), 'a bicycle does not get that far').toBe(false)
     s.count['zone:4'] = 1
     expect(on()).toBe(true)
+    // One after the other.
+    s.count['call:shop'] = 1
+    expect(on(), 'another one is still out there').toBe(false)
+    delete s.count['call:shop']
     s.folk = {}
-    // He may be the first one of all: nobody else has been heard yet. But one after the other.
-    expect(on()).toBe(true)
-    for (const p of ['call', 'call:lodge']) { s.count[p] = 1; expect(on(), 'the first one is still out there').toBe(false); delete s.count[p] }
-    s.folk.carpenter = { x: 0, z: 0, t: 0 }
-    s.built = []
-    expect(on(), 'no bicycle').toBe(false)
+    expect(on(), 'nobody lives with him yet').toBe(false)
     // Who has been heard once does not fall silent.
     s.count['call:cab'] = 1
     expect(on()).toBe(true)
@@ -122,22 +121,6 @@ describe('Sever combine: the rules', () => {
     expect(task().text).toBe('Позвать механика в поселение')
   })
 
-  it('any of them may sit in it, and a game that has drawn three already gives it to the fourth', () => {
-    const seen = new Set<string>()
-    for (let i = 0; i < 200; i++) { const cast = people.draw(inv.fresh()); expect(Object.keys(cast).sort()).toEqual([...PLACES].sort()); expect(new Set(Object.values(cast)).size).toBe(PLACES.length); seen.add(cast.cab as string) }
-    expect([...seen].sort()).toEqual([...ALL].sort())
-    const three = ['carpenter', 'smelter', 'gunsmith']
-    for (const a of three) for (const b of three.filter((k) => k !== a)) {
-      const c = three.find((k) => k !== a && k !== b)!, old = { ...inv.fresh(), count: { 'call:lodge': 1 }, cast: { lodge: a, adit: b, cell: c } }
-      expect(people.draw(again(old))).toEqual({ lodge: a, adit: b, cell: c, cab: 'mechanic', shop: 'farmer' })
-      // Whoever lives there already, waits at his door or is on his way stays what he is.
-      for (const more of [{ folk: { [a]: { x: 0, z: 0, t: 0 } } }, { count: { ['out:' + b]: 1 } }, { follow: { k: c, hp: 50, left: 2 } }]) { const s = again({ ...old, ...more }); s.cast = people.draw(s); expect([s.cast.cab, !!s.folk[a], people.spotOf(s, b), s.follow?.k]).toEqual(['mechanic', !!(more as any).folk, 'adit', (more as any).follow?.k]) }
-    }
-    // Somebody has him at home before there was a place for him: he is not found a second time.
-    const s = again({ ...inv.fresh(), folk: { mechanic: { x: 0, z: 0, t: 0 } }, cast: { lodge: 'carpenter', adit: 'smelter', cell: 'gunsmith' } })
-    s.cast = people.draw(s)
-    expect([s.cast.cab, people.waits(s, 'mechanic'), people.calling(s, 'cab')]).toEqual(['mechanic', false, false])
-  })
 })
 
 describe('Sever combine in the game', () => {
@@ -152,19 +135,20 @@ describe('Sever combine in the game', () => {
   const fell = (after = 1.2) => { s.hp = 100; for (const f of crew()) if (!f.low && (f.aged = (f.aged || 0) + DT) > after) { f.hp = 0; g.kill(f) } }
   async function farm(o: any = {}) {
     if (g.panel.mode) g.panel.close(true)
-    if (s.zone) { s.follow = null; g.travel(0); for (let n = 0; n < 300 && (s.zone || g.paused); n++) await sleep(10); if (g.panel.mode) g.panel.close(true) }
+    if (s.zone) { s.follow = null; g.travel(0); for (let n = 0; n < 300 && (s.zone || g.paused); n++) { g.runner?.act('skip'); await sleep(10) } if (g.panel.mode) g.panel.close(true) }
     const who = o.who || 'mechanic', rest = ALL.filter((k) => k !== who), free = PLACES.filter((p) => p !== 'cab')
-    Object.assign(s, { hp: 100, food: 100, water: 100, step: STEPS.findIndex((v: any) => v.tasks[0].key === 'build:bike') + 1, skills: {}, track: 'main', wave: 0, follow: null, folk: {}, cast: { cab: who, ...Object.fromEntries(free.map((p, i) => [p, rest[i]])) }, open: {}, dead: [], built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }] })
+    Object.assign(s, { hp: 100, food: 100, water: 100, step: STEPS.findIndex((v: any) => v.tasks[0].key === 'build:bike') + 1, skills: {}, track: 'main', wave: 0, follow: null, folk: {}, cast: { cab: who, ...Object.fromEntries(free.map((p, i) => [p, rest[i]])) }, open: {}, dead: [], built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }, { t: 'moto', x: 12, z: 15, rot: 0, store: Array(30).fill(null) }] })
     for (const k of Object.keys(s.count)) if (/^(out|own|met|way|once:hold)/.test(k)) delete s.count[k]
-    Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'open:chest': 1, 'once:gate': 1, 'once:smoke': 1, 'once:cab': 1, call: 1, 'call:lodge': 1, 'call:adit': 1, 'call:cab': 1, called: 1e9, 'zone:3': 1, 'zone:4': 1 }, o.count)
+    Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'open:chest': 1, 'once:gate': 1, 'once:smoke': 1, 'once:cab': 1, call: 1, 'call:cab': 1, called: 1e9, 'zone:3': 1, 'zone:4': 1 }, o.count)
     s.chest.fill(null)
     s.bag = s.bag.map(() => null)
     s.gear = { weapon: g.make('machete'), gun: null, knife: null, back: { k: 'pack', n: 1 }, quick: null, head: null, body: null, legs: null, feet: null }
     s.cycle.had = { wheel: 2, chain: 1, bike: true }
-    s.roads = Object.fromEntries(Object.keys(g.ROADS).map((id) => [id, { v: 1, been: true, dead: g.ROADS[id].groups.flatMap((v: any) => Array.from({ length: v.n }, (_, i) => v.id + (i + 1))) }]))
+    s.roads = Object.fromEntries(Object.keys(g.ROADS).map((id) => [id, { v: 2, been: true, open: true, dead: g.ROADS[id].groups.flatMap((v: any) => Array.from({ length: v.n }, (_, i) => v.id + (i + 1))) }]))
     g.setAuto(false)
+    // Only an engine gets there. The last stretch of the road is a ride that one tap ends.
     g.travel(4)
-    for (let n = 0; n < 500 && (s.zone !== 4 || g.paused); n++) await sleep(10)
+    for (let n = 0; n < 500 && (s.zone !== 4 || g.paused); n++) { g.runner?.act('skip'); await sleep(10) }
     expect(s.zone).toBe(4)
     heard.length = 0
     alone()

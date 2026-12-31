@@ -36,7 +36,7 @@ export function createFitting(g, swap) {
   // k: a part, a piece of the kit, "paint" or "mend". then: called when the picture is over.
   function begin(c, k, then) {
     end();
-    const how = WAYS[k], root = c.model, u = root.userData, next = k === "mend" ? null : car(shape(s)), stage = new T.Group();
+    const how = WAYS[k], root = c.model, u = root.userData, next = car(shape(s)), stage = new T.Group();
     act = { c, k, how, t: 0, knock: 0.25, n: 0, then, next, stage, props: [], base: u.body.position.y, done: false };
     root.add(stage);
     const bring = (key, at) => { const m = item(key).mesh(); m.children[0]?.rotation.set(0, 0, 0); stage.add(m); m.position.set(...at); act.props.push(m); return m; };

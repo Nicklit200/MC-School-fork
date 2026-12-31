@@ -1,28 +1,41 @@
-// From the fifth inhabitant on the yard is a settlement: four big buildings instead of shelves and benches, and masters who
-// work by order. When it begins, what is made where, how long it takes, what an order costs, and what the masters do while
-// the hero is out. Rules and words without a screen, so that tests can cover them. How the buildings look and where one
-// stands in them: halls.js and hallview.js, the windows: orders.js, the moment itself: founding.js.
+// Whoever lives here takes orders: one only says how many, and he makes them at his station while the hero does something
+// else. From the first man on at the ordinary stations, and from the fifth on the yard is a settlement with four big buildings,
+// where the same goes twice as fast and a fifth cheaper. When it begins, what is made where, how long it takes, what an order
+// costs, and what the masters do while the hero is out. Rules and words without a screen, so that tests can cover them. How the
+// buildings look and where one stands in them: halls.js and hallview.js, the windows: orders.js, the moment itself: founding.js,
+// what he makes with his own hands: labor.js.
 import { BUILDS, FOLK, ITEMS, LEVELS, RECIPES, STANDS } from "./data.js";
-import { built, levelOf, missing, nextLevel, note, put, sumOf } from "./inventory.js";
+import { built, count, levelOf, missing, nextLevel, note, sumOf } from "./inventory.js";
 import { form, lives } from "./people.js";
-import { arrange, barnOf, stow } from "./stock.js";
+import { arrange, barnOf, isLoot, stow } from "./stock.js";
 import { GLAD, idle, moodOf, souls } from "./village.js";
 import { shotsOf, isGun } from "./guns.js";
+import { isFire, all as mines, sane as sound, shelve, batch } from "./labor.js";
+import { TIMES, learned } from "./table.js";
+import { knows, seek } from "./prints.js";
 
 // ---------- the numbers ----------
 // So many have to live here, and so far the border of the yard lies then: a third more room than before.
 export const CROWD = 5, WIDE = 24.8;
-// An order costs a fifth less, happy masters are a fifth faster. So many orders in a row, so many pieces in one of them.
-export const LESS = 0.8, SWIFT = 1.2, ROW = 3, MOST = 60;
-// Seconds of play for one piece, or for one batch of it, when all it takes lies there. Ten of a kind, from the ore on, are
-// ready sooner than he could gather what they would cost him by hand: only so an order is the better way for many at a time.
+// In a big building an order costs a fifth less, and at an ordinary station it takes twice as long. Happy masters are a fifth
+// faster. So many orders in a row for each of them, so many pieces in one order, and so many of a thing lie ready if he does
+// not say how many.
+export const LESS = 0.8, SLOW = 2, SWIFT = 1.2, ROW = 3, MOST = 60, STOCK = 20;
+// Seconds of play for one piece, or for one batch of it, in a big building, when all it takes lies there. Ten of a kind, from
+// the ore on, are ready sooner than he could gather what they would cost him. Great things take their time: a pistol two
+// minutes at an ordinary bench, a rifle three, a minigun eight. That is for the people, not for him.
 const SEC = {
-  plank: 2.5, birchplank: 2.5, oakplank: 5, mapleplank: 5, beam: 18, chainsaw: 90,
-  ingot: 4, copperbar: 4, steel: 10, titanbar: 10, spring: 7, tube: 16, receiver: 20, plate: 7, disc: 12, armorplate: 18,
-  machete: 40, crowbar: 30, vest: 60, helmet: 60, armor: 120, pads: 60, berets: 40, bigpack: 60, cutter: 80, sledge: 60,
-  powder: 5, pistol: 60, shotgun: 80, rifle: 90, crossbow: 80, smg: 110, minigun: 240, section: 18, titanarmor: 180, cararmor: 180,
+  plank: 2.5, birchplank: 2.5, oakplank: 4, mapleplank: 4, beam: 18, chainsaw: 60,
+  ingot: 4, copperbar: 4, steel: 10, titanbar: 10, spring: 7, tube: 14, receiver: 18, plate: 7, disc: 10, armorplate: 18,
+  machete: 20, crowbar: 16, vest: 30, helmet: 30, armor: 90, pads: 30, berets: 25, bigpack: 30, cutter: 45, sledge: 30,
+  powder: 5, pistol: 60, shotgun: 90, rifle: 90, crossbow: 90, smg: 120, minigun: 240, section: 18, titanarmor: 180, cararmor: 180,
+  wrench: 20, fuel: 10,
+  skewer: 7, omelet: 7, broth: 8, ragout: 10, porridge: 10, soup: 12, pie: 15,
 };
-export const secOf = (k) => SEC[k] || 60;
+// t: at this station, and without one in a big building.
+export const secOf = (k, t) => (SEC[k] || 45) * (t && !isHall(t) ? SLOW : 1);
+// Who works where.
+export const WHO = { saw: "carpenter", sawmill: "carpenter", furnace: "smelter", smeltery: "smelter", bench: "gunsmith", gunbench: "gunsmith", smithy: "gunsmith", stove: "farmer", garage: "mechanic" };
 
 // ---------- the settlement ----------
 // Enough of them have a place of their own, and nobody has said it yet.
@@ -33,11 +46,17 @@ export const edgeOf = (s, narrow) => (s.town ? WIDE : narrow);
 export const BIG = Object.keys(BUILDS).filter((k) => BUILDS[k].instead), HALLS = BIG.filter((k) => BUILDS[k].who);
 export const isHall = (t) => HALLS.includes(t);
 export const hall = (s, t) => s.built.find((b) => b.t === t) || null;
-export const halls = (s) => s.built.filter((b) => isHall(b.t));
-export const masterOf = (t) => BUILDS[t].who;
+export const masterOf = (t) => WHO[t] || null;
 export const hallOf = (k) => HALLS.find((t) => BUILDS[t].who === k) || null;
 // In which of them something is made, whether it stands or not.
 export const placeOf = (k) => { const at = RECIPES[k]?.at; return isHall(at) ? at : STANDS[at]?.[0] || null; };
+// Where it is made as things stand now: at its station, or in the big building that has taken its place. Nothing for what he
+// makes by hand out of the backpack.
+export const standOf = (s, k) => { const at = RECIPES[k]?.at; return at ? built(s, at)?.t || at : null; };
+// The stove belongs to the house. Everything else has to be built first.
+export const stands = (s, t) => t === "stove" || s.built.some((b) => b.t === t);
+// The stations of somebody that stand, and the names of all of them.
+export const seatsOf = (s, who) => Object.keys(WHO).filter((t) => WHO[t] === who && stands(s, t));
 // All that is made there: things in the order of the recipes, those of the settlement first.
 export const makes = (t) => Object.keys(RECIPES).filter((k) => placeOf(k) === t).sort((a, b) => !!RECIPES[b].order - !!RECIPES[a].order);
 // What the old stations would have cost: the whole price, and what was spent on them later.
@@ -50,17 +69,14 @@ export function worth(b) {
 export const olds = (s, t) => s.built.filter((b) => BUILDS[t].instead?.includes(b.t));
 // All of that together, as it comes back.
 export const comes = (list) => { const back = {}; for (const b of list) for (const [k, n] of Object.entries(worth(b))) back[k] = (back[k] || 0) + n; return back; };
-// Onto the shelves, and on top of them if they are full: what is his is never lost.
-function shelve(s, k, n, w) {
-  n = stow(s, k, n, w);
-  while (n > 0) { s.chest.push(null); n = put(s.chest, s.chest.length, k, n, w); }
-}
 // The new building has all that the old ones could do. b: it stands already, list: they are gone already.
 export function inherit(s, b, list) {
   for (const v of list) if (v.t === "gunbench" && v.grade > 1) b.grade = v.grade - 1;
   // For the story it is the same as if he had built the old ones.
   for (const t of BUILDS[b.t].instead) if (!(s.count["build:" + t] > 0)) note(s, "build:" + t);
   for (const v of list) if (v.store) for (const o of v.store) if (o) shelve(s, o.k, o.n, o.w);
+  // What lay half done at the old ones is his. The orders go on in the new building by themselves.
+  for (const v of list) for (const [k, n] of Object.entries(held(v))) shelve(s, k, n);
   arrange(s);
   const back = comes(list);
   for (const [k, n] of Object.entries(back)) shelve(s, k, n);
@@ -68,10 +84,12 @@ export function inherit(s, b, list) {
 }
 
 // ---------- what an order takes ----------
-// The masters take from the shelves and out of the wardrobe, never out of his backpack.
-const lying = (s, k) => sumOf(s.chest, k) + sumOf(s.closet, k);
+// The masters take from the shelves and out of the wardrobe, and while he is at home also what lies in his backpack. own: not
+// for what they make by themselves.
+const lists = (s, own) => [s.chest, s.closet, ...(own && !s.zone ? [s.bag] : [])];
+const lying = (s, k, own = true) => lists(s, own).reduce((a, l) => a + sumOf(l, k), 0);
 function cut(s, k, n) {
-  for (const list of [s.chest, s.closet]) for (let i = list.length - 1; i >= 0 && n > 0; i--) {
+  for (const list of lists(s, true)) for (let i = list.length - 1; i >= 0 && n > 0; i--) {
     const o = list[i];
     if (o?.k !== k) continue;
     const m = Math.min(n, o.n);
@@ -80,155 +98,203 @@ function cut(s, k, n) {
   }
 }
 // So much of one thing for the i-th piece, the first is 0: all of them together cost a fifth less, rounded once.
-const share = (n, i, many = 1) => Math.round(n * (i + many) * LESS) - Math.round(n * i * LESS);
-// The whole price of an order.
-export const price = (k, n) => Object.fromEntries(Object.entries(RECIPES[k].cost).map(([q, c]) => [q, share(c, 0, n)]));
-// Is the building there, and good enough for it?
-export const able = (s, k) => { const t = placeOf(k), r = RECIPES[k]; return !!t && !!hall(s, t) && (isHall(r.at) || levelOf(s, r.at) >= (r.lvl || 1)) && (!r.who || lives(s, r.who)); };
-// What one piece takes: from the shelves, and what is missing for it. What is made in the same house he makes himself as well,
+const share = (n, i, many, less) => Math.round(n * (i + many) * less) - Math.round(n * i * less);
+export const lessAt = (t) => (isHall(t) ? LESS : 1);
+// The whole price of an order: t: at this station, and without one in a big building.
+export const price = (k, n, t) => Object.fromEntries(Object.entries(RECIPES[k].cost).map(([q, c]) => [q, share(c, 0, n, t ? lessAt(t) : LESS)]));
+// Is the station there, and good enough for it?
+export const able = (s, k) => { const t = standOf(s, k), r = RECIPES[k]; return !!t && stands(s, t) && (isHall(r.at) || levelOf(s, r.at) >= (r.lvl || 1)) && (!r.who || lives(s, r.who)); };
+// What one piece takes: from the shelves, and what is missing for it. What is made at the same station he makes himself as well,
 // that takes its own time. more: what is left over of a batch.
-function bill(s, t, cost, out = { take: {}, lack: {}, more: {}, sec: 0 }) {
+function bill(s, t, cost, own, out = { take: {}, lack: {}, more: {}, sec: 0 }) {
   for (const [k, n] of Object.entries(cost)) {
-    const there = Math.max(0, Math.min(n, lying(s, k) - (out.take[k] || 0))), rest = n - there, r = RECIPES[k];
+    const there = Math.max(0, Math.min(n, lying(s, k, own) - (out.take[k] || 0))), rest = n - there, r = RECIPES[k];
     if (there) out.take[k] = (out.take[k] || 0) + there;
     if (rest <= 0) continue;
-    if (!r || r.order || placeOf(k) !== t || !able(s, k)) { out.lack[k] = (out.lack[k] || 0) + rest; continue; }
+    if (!r || r.order || standOf(s, k) !== t || !able(s, k)) { out.lack[k] = (out.lack[k] || 0) + rest; continue; }
     const lots = Math.ceil(rest / (r.n || 1)), over = lots * (r.n || 1) - rest;
     if (over) out.more[k] = (out.more[k] || 0) + over;
-    out.sec += secOf(k) * lots;
-    bill(s, t, price(k, lots), out);
+    out.sec += secOf(k, t) * lots;
+    bill(s, t, price(k, lots, t), own, out);
   }
   return out;
 }
-const piece = (s, t, job, many = 1, from = job.done) => bill(s, t, Object.fromEntries(Object.entries(RECIPES[job.k].cost).map(([q, c]) => [q, share(c, from, many)])));
+const piece = (s, t, job, many = 1, from = job.done) => bill(s, t, Object.fromEntries(Object.entries(RECIPES[job.k].cost).map(([q, c]) => [q, share(c, from, many, lessAt(t))])), !job.keep);
 // A whole order as it could be given now: seconds until it is ready, and what is missing for all of it.
-export function plan(s, k, n) { const { sec, lack } = piece(s, placeOf(k), { k, done: 0 }, n); return { sec: (sec + secOf(k) * n) / (speedOf(s, masterOf(placeOf(k))) || 1), lack }; }
+export function plan(s, k, n) { const t = standOf(s, k), { sec, lack } = piece(s, t, { k, done: 0 }, n); return { sec: (sec + secOf(k, t) * n) / (speedOf(s, masterOf(t)) || 1), lack }; }
 
 // ---------- giving orders ----------
+// s.orders: for every one of them { at, jobs, extra, ready, made }, wherever he works: whoever has two benches is still one man.
 // jobs: [{ k, n, done, now }]. n: so many pieces or batches, done: so many of them are ready, now: the one he is at:
-// { t, all: seconds, took: what he took for it, more }.
-export const jobsOf = (b) => b?.jobs || [];
+// { t, all: seconds, took: what he took for it, more }. extra: what he makes by himself, so that enough of it lies there.
+// Whoever is asked for may be named by his station as well.
+const who = (x) => WHO[x] || x, NONE = { jobs: [] };
+export const dutyOf = (s, x) => s.orders?.[who(x)] || NONE;
+export const jobsOf = (s, x) => dutyOf(s, x).jobs;
+// Where the blueprint of a weapon has to be looked for, as long as he has not got it. Nothing for everything else.
+export const unknown = (s, k) => (knows(s, k) ? "" : seek(k));
+// What is taught by hand first: how often he has put this weapon together himself, and how often it takes.
+export const lesson = (s, k) => (isGun(k) && knows(s, k) && TIMES[k] && !learned(s, k) ? [s.hands?.[k] || 0, TIMES[k]] : null);
 // Why it cannot be ordered now, or nothing.
 export function refuses(s, k, n = 1) {
-  const t = placeOf(k), b = t && hall(s, t), r = RECIPES[k];
-  if (!b) return "Сначала " + (t ? BUILDS[t].name.toLowerCase() : "большое здание");
-  if (!lives(s, masterOf(t))) return "Нужен " + FOLK[masterOf(t)].job;
-  if (!able(s, k)) return r.lvl > 2 ? "Сначала улучшите кузницу" : "Этого здесь пока не делают";
-  return !grows(b, k, n) && jobsOf(b).length >= ROW ? "Уже три заказа, больше не взять" : "";
+  const t = standOf(s, k), r = RECIPES[k], home = lives(s, masterOf(t));
+  if (!t) return "Это делают руками";
+  if (!knows(s, k)) return "Нужен чертёж";
+  if (!stands(s, t)) return "Сначала " + BUILDS[t].name.toLowerCase();
+  if (!home) return "Нужен " + FOLK[masterOf(t)].job;
+  if (!able(s, k)) return r.lvl > 1 ? "Сначала улучшите: " + BUILDS[t].name.toLowerCase() : "Этого здесь пока не делают";
+  const own = lesson(s, k);
+  if (own) return "Сначала соберите сами: " + own[0] + " из " + own[1];
+  return !grows(s, k, n) && jobsOf(s, t).length >= ROW ? "Уже три заказа, больше не взять" : "";
 }
 // The same thing twice in a row is one bigger order, as long as it does not get too big.
-const grows = (b, k, n) => { const last = jobsOf(b).at(-1); return last?.k === k && last.n + n <= MOST; };
+const grows = (s, k, n) => { const last = jobsOf(s, standOf(s, k)).at(-1); return last?.k === k && last.n + n <= MOST; };
+const duty = (s, w) => ((s.orders ||= {})[w] ||= { at: s.time, jobs: [] });
 export function order(s, k, n = 1) {
   if (!(n >= 1 && n <= MOST) || refuses(s, k, n)) return false;
-  const b = hall(s, placeOf(k)), more = grows(b, k, n);
-  b.jobs ||= [];
+  const more = grows(s, k, n), o = duty(s, masterOf(standOf(s, k)));
   // Whoever had nothing to do begins now, not when he had finished the last one.
-  if (!b.jobs.length) b.at = s.time;
-  if (more) b.jobs.at(-1).n += n; else b.jobs.push({ k, n, done: 0 });
+  if (!o.jobs.length && !o.extra) o.at = s.time;
+  if (more) o.jobs.at(-1).n += n; else o.jobs.push({ k, n, done: 0 });
   return true;
 }
-// Taken back: what he had taken for the piece he was at lies on the shelves again.
-export function cancel(s, t, i) {
-  const b = hall(s, t), job = jobsOf(b)[i];
-  if (!job) return false;
-  b.jobs.splice(i, 1);
-  for (const [k, n] of Object.entries(job.now?.took || {})) shelve(s, k, n);
-  arrange(s);
+// What he had taken for a piece lies on the shelves again.
+const giveBack = (s, now) => { for (const [k, n] of Object.entries(now?.took || {})) shelve(s, k, n); arrange(s); };
+export function cancel(s, x, i) {
+  const [job] = jobsOf(s, x).splice(i, 1);
+  if (job) giveBack(s, job.now);
+  return !!job;
+}
+// Always so many of it on the shelves: only of what piles up, and as long as its master lives here.
+export const piles = (k) => !!RECIPES[k]?.at && (ITEMS[k].max || 1) > 1 && (isLoot(k) || !!ITEMS[k].buff);
+export const kept = (s, k) => s.keep?.[k] || 0;
+export function hoard(s, k, n) {
+  if (!piles(k)) return false;
+  if (n > 0) { (s.keep ||= {})[k] = Math.min(MOST, Math.floor(n)); const o = duty(s, masterOf(standOf(s, k))); if (!o.jobs.length && !o.extra) o.at = s.time; } else if (s.keep) delete s.keep[k];
   return true;
 }
-// All that would be lost with the house: what he has in his hands, and what waits for a place on the shelves.
-export function held(b) {
-  const back = {}, add = (k, n) => (back[k] = (back[k] || 0) + n);
-  for (const job of jobsOf(b)) for (const [k, n] of Object.entries(job.now?.took || {})) add(k, n);
-  for (const o of b.ready || []) add(o.k, o.n);
-  return back;
-}
+// What lies at a station of his when it is taken apart. What a master had in his hands comes back by itself, see work().
+export const held = (b) => ({ ...b.mine?.took });
 
 // ---------- the work ----------
 // Hungry ones do not work, happy ones are faster, see village.js.
 export const speedOf = (s, k) => (!lives(s, k) || idle(s) ? 0 : moodOf(s, k) >= GLAD ? SWIFT : 1);
-// The first order that has everything it takes. He begins with the next one if there is nothing for the first.
-function begin(s, b) {
-  for (const job of b.jobs) {
-    const { take, lack, more, sec } = piece(s, b.t, job);
-    if (Object.keys(lack).length) continue;
-    for (const [k, n] of Object.entries(take)) cut(s, k, n);
-    arrange(s);
-    job.now = { t: 0, all: secOf(job.k) + sec, took: take, ...(Object.keys(more).length ? { more } : {}) };
-    return job;
+// What he would make by himself now: of what he keeps ready the emptiest first.
+const low1 = (s, w) => Object.keys(s.keep || {}).filter((k) => WHO[standOf(s, k)] === w && able(s, k) && sumOf(s.chest, k) < s.keep[k]).sort((a, b) => sumOf(s.chest, a) / s.keep[a] - sumOf(s.chest, b) / s.keep[b]);
+const take1 = (s, job, bill1) => {
+  for (const [k, n] of Object.entries(bill1.take)) cut(s, k, n);
+  arrange(s);
+  const t = standOf(s, job.k), { more, sec, take } = bill1;
+  job.now = { t: 0, all: secOf(job.k, t) + sec, took: take, ...(Object.keys(more).length ? { more } : {}) };
+  return job;
+};
+// The first order that has everything it takes. He begins with the next one if there is nothing for the first, and with none of
+// them he looks after the shelves.
+function begin(s, o, w) {
+  for (const job of o.jobs) {
+    if (!able(s, job.k)) continue;
+    const all = piece(s, standOf(s, job.k), job);
+    if (!Object.keys(all.lack).length) return take1(s, job, all);
+  }
+  for (const k of low1(s, w)) {
+    const job = { k, n: 1, done: 0, keep: 1 }, all = piece(s, standOf(s, k), job);
+    if (!Object.keys(all.lack).length) return (o.extra = take1(s, job, all));
   }
   return null;
 }
-// Puts away what is ready. What finds no room waits in the house, and he waits with it. Returns true when all of it lies there.
-function clear(s, b) {
-  if (!b.ready) return true;
-  b.ready = b.ready.map((o) => ({ ...o, n: stow(s, o.k, o.n, o.w) })).filter((o) => o.n);
-  if (!b.ready.length) delete b.ready;
-  return !b.ready;
+// Puts away what is ready. What finds no room waits with him. Returns true when all of it lies there.
+function clear(s, o) {
+  if (!o.ready) return true;
+  o.ready = o.ready.map((q) => ({ ...q, n: stow(s, q.k, q.n, q.w) })).filter((q) => q.n);
+  if (!o.ready.length) delete o.ready;
+  return !o.ready;
 }
+const has1 = (o) => o.jobs.length || o.extra || o.ready;
 // Called again and again, wherever the hero is: only the clock of the game counts, never that of the world outside. Returns
-// what has become ready since: [{ t, k, n, all }], all: that was the last piece of an order.
+// what has become ready since: [{ t, who, k, n, all }], t: at which station, all: that was the last piece of an order.
 export function work(s) {
   const got = [];
-  for (const b of halls(s)) {
-    let sec = Math.max(0, s.time - (b.at ?? s.time));
-    b.at = s.time;
-    if (!b.jobs?.length && !b.ready) continue;
-    b.jobs ||= [];
+  for (const w of Object.keys(s.keep || {}).length || Object.keys(s.orders || {}).length ? Object.keys(FOLK) : []) {
+    if (!s.orders?.[w] && !low1(s, w).length) continue;
+    const o = duty(s, w);
+    let sec = Math.max(0, s.time - o.at);
+    o.at = s.time;
+    // His station is gone: what he had in his hands lies on the shelves, and nothing more is made there.
+    for (const job of [...o.jobs, ...(o.extra ? [o.extra] : [])]) if (!stands(s, standOf(s, job.k))) { giveBack(s, job.now); if (job === o.extra) delete o.extra; else o.jobs.splice(o.jobs.indexOf(job), 1); }
+    if (!has1(o) && !low1(s, w).length) continue;
     // As long as the yard is attacked they hide behind their doors.
-    const speed = s.wave ? 0 : speedOf(s, masterOf(b.t));
-    for (let i = 0; i < 999 && clear(s, b) && speed; i++) {
-      const job = b.jobs.find((q) => q.now) || (sec > 0 && begin(s, b));
+    const speed = s.wave ? 0 : speedOf(s, w);
+    for (let i = 0; i < 999 && clear(s, o) && speed; i++) {
+      const job = o.jobs.find((q) => q.now) || o.extra || (sec > 0 && begin(s, o, w));
       if (!job) break;
       const rest = (job.now.all - job.now.t) / speed;
       if (rest > sec) { job.now.t += sec * speed; break; }
       sec -= rest;
-      const n = RECIPES[job.k].n || 1, w = isGun(job.k) ? shotsOf(s, job.k) : undefined;
-      b.ready = [{ k: job.k, n, ...(w === undefined ? {} : { w }) }, ...Object.entries(job.now.more || {}).map(([k, m]) => ({ k, n: m }))];
+      const t = standOf(s, job.k), n = batch(job.k), shots = isGun(job.k) ? shotsOf(s, job.k) : undefined;
+      o.ready = [{ k: job.k, n, ...(shots === undefined ? {} : { w: shots }) }, ...Object.entries(job.now.more || {}).map(([k, m]) => ({ k, n: m }))];
       delete job.now;
       job.done++;
       note(s, "craft:" + job.k, n);
       // What he has not seen he finds on the card when he comes home.
-      if (s.zone) (b.made ??= {})[job.k] = (b.made[job.k] || 0) + n;
+      if (s.zone) (o.made ??= {})[job.k] = (o.made[job.k] || 0) + n;
       const all = job.done >= job.n;
-      if (all) b.jobs.splice(b.jobs.indexOf(job), 1);
-      got.push({ t: b.t, k: job.k, n, all, sum: job.n * n });
+      if (job.keep) delete o.extra; else if (all) o.jobs.splice(o.jobs.indexOf(job), 1);
+      got.push({ t, who: w, k: job.k, n, all: all && !job.keep, sum: job.n * n, ...(job.keep ? { keep: 1 } : {}) });
     }
   }
   return got;
 }
 // What was made while he was out, for the card at home. Asked once: then it is told.
 export function harvest(s) {
-  return halls(s).map((b) => { const made = b.made; delete b.made; const st = stateOf(s, b.t); return [masterOf(b.t), Object.entries(made || {}), st.stuck ? Object.entries(st.stuck) : [], st.full]; }).filter(([, made, stuck, full]) => made.length || stuck.length || full);
+  return Object.keys(s.orders || {}).map((w) => { const o = s.orders[w], made = o.made; delete o.made; const st = stateOf(s, w); return [w, Object.entries(made || {}), st.stuck ? Object.entries(st.stuck) : [], st.full]; }).filter(([, made, stuck, full]) => made.length || stuck.length || full);
 }
 
 // ---------- how it stands with them ----------
 // Seconds until an order is done, as far as it can be told now.
-export function rest(s, t, job) {
-  const speed = speedOf(s, masterOf(t)) || 1, now = job.now ? 1 : 0, left = job.n - job.done - now;
-  return ((now ? job.now.all - job.now.t : 0) + (left ? piece(s, t, job, left, job.done + now).sec + left * secOf(job.k) : 0)) / speed;
+export function rest(s, job) {
+  const t = standOf(s, job.k), speed = speedOf(s, masterOf(t)) || 1, now = job.now ? 1 : 0, left = job.n - job.done - now;
+  return ((now ? job.now.all - job.now.t : 0) + (left ? piece(s, t, job, left, job.done + now).sec + left * secOf(job.k, t) : 0)) / speed;
 }
-// at: the order he is at, stuck: what is missing for the first one that cannot go on, when he can do no other either, full: no
-// room for what is ready, free: nothing is ordered, off: hungry. sum: seconds for all of it.
-export function stateOf(s, t) {
-  const b = hall(s, t), jobs = jobsOf(b), at = jobs.find((q) => q.now) || null, off = !speedOf(s, masterOf(t));
-  const lacks = jobs.map((job) => { const { lack } = job === at ? { lack: {} } : piece(s, t, job); return Object.keys(lack).length ? lack : null; });
+// at: the order he is at, extra: what he makes by himself, stuck: what is missing for the first one that cannot go on, when he
+// can do no other either, full: no room for what is ready, free: nothing is ordered, off: hungry. sum: seconds for all of it.
+export function stateOf(s, x) {
+  const w = who(x), o = dutyOf(s, w), jobs = o.jobs, at = jobs.find((q) => q.now) || null, off = !speedOf(s, w), extra = o.extra?.now ? o.extra : null;
+  const lacks = jobs.map((job) => { const { lack } = job === at ? { lack: {} } : piece(s, standOf(s, job.k), job); return Object.keys(lack).length ? lack : null; });
   const first = !at && jobs.length && !lacks.some((v) => !v) ? lacks[0] : null;
-  return { b, jobs, at, lacks, stuck: b?.ready ? null : first, full: !!b?.ready, free: !!b && !jobs.length && !b.ready, off, sum: jobs.reduce((a, q) => a + rest(s, t, q), 0) };
+  return { who: w, home: lives(s, w), jobs, at, extra, lacks, stuck: o.ready ? null : first, full: !!o.ready, free: lives(s, w) && !jobs.length && !o.ready, off, sum: jobs.reduce((a, q) => a + rest(s, q), 0) };
 }
-// Somebody is at it right now. Asked for every picture, so nothing is counted here.
-export const active = (s, t) => { const b = hall(s, t); return jobsOf(b).some((q) => q.now) && speedOf(s, masterOf(t)) > 0; };
-// What the small sign on the plate says: "short": something is missing or there is no room, "free": somebody could do more.
+// The station at which somebody has something in his hands right now, or nothing. Asked for every picture, so nothing is counted here.
+export function busyAt(s, w) {
+  const o = s.orders?.[w], job = o && (o.jobs.find((q) => q.now) || o.extra);
+  return job?.now && !o.ready && !s.wave && speedOf(s, w) > 0 ? standOf(s, job.k) : null;
+}
+export const active = (s, t) => busyAt(s, WHO[t]) === t;
+export const hands = (s, w) => { const o = dutyOf(s, w); return o.jobs.find((q) => q.now) || o.extra || null; };
+// What the small sign on the plate says: "short": something is missing or there is no room, "free": somebody could do more. Before
+// it is a settlement nobody is reminded of that, only of what is missing.
 export function alarm(s) {
-  if (!s.town) return "";
-  const all = halls(s).map((b) => stateOf(s, b.t));
-  return all.some((q) => q.stuck || q.full) ? "short" : all.some((q) => q.free) ? "free" : "";
+  const all = souls(s).filter((w) => (s.town ? seatsOf(s, w).some(isHall) : jobsOf(s, w).length || dutyOf(s, w).ready)).map((w) => stateOf(s, w));
+  return all.some((q) => q.stuck || q.full) ? "short" : s.town && all.some((q) => q.free) ? "free" : "";
+}
+// What is on its way: by order, and over his own fire. { plank: { n, who, t, sec } }. For the way to something, see want() in
+// game.js: nobody has to fetch what somebody makes already.
+export function due(s) {
+  const out = {}, add = (k, n, more) => { const q = (out[k] ??= { n: 0, sec: 0, ...more }); q.n += n; q.sec = Math.max(q.sec, more.sec); };
+  for (const w of Object.keys(s.orders || {})) if (lives(s, w)) for (const job of jobsOf(s, w)) if (job.now || !Object.keys(piece(s, standOf(s, job.k), job).lack).length) add(job.k, (job.n - job.done) * batch(job.k), { who: w, t: standOf(s, job.k), sec: rest(s, job) });
+  for (const [t, q] of mines(s)) if (isFire(t)) add(q.k, (q.n - q.done) * batch(q.k), { who: "", t, sec: 0 });
+  return out;
 }
 
 // ---------- what comes next for him ----------
 // Four big buildings, then the first order. Beside the wishes of the people it is a line of its own in the list of tasks.
 const NEXT = { barn: "Построить большой склад", smeltery: "Построить плавильню", smithy: "Построить кузницу", sawmill: "Построить лесопилку" };
+// The first of them who could take an order, before he has ever given one: that is how he learns that he need not do it all himself.
+const FIRST = { carpenter: "Заказать доски у Егора", smelter: "Заказать слитки у Тимура", gunsmith: "Заказать порох у Семёна", farmer: "Заказать обед у Галины", mechanic: "Заказать бензин у Михалыча" };
+export const WANT = { carpenter: "plank", smelter: "ingot", gunsmith: "powder", farmer: "broth", mechanic: "fuel" };
+export const pupil = (s) => (s.count["once:order"] || s.town ? null : souls(s).find((w) => able(s, WANT[w])) || null);
 export function errand(s) {
+  const w = pupil(s);
+  if (w) return { line: "works", title: FOLK[w].name, who: w, id: "order", text: FIRST[w], goal: "hall:" + WANT[w] };
   if (!s.town) return null;
   const line = "works", title = "Посёлок", t = BIG.find((k) => !hall(s, k)), p = BIG.filter((k) => hall(s, k)).length;
   if (t) return { line, title, id: t, text: NEXT[t], p, n: BIG.length, goal: "build:" + t };
@@ -241,27 +307,30 @@ export const span = (sec) => { const m = Math.max(1, Math.round(sec / 60)); retu
 const low = (k) => { const { name } = ITEMS[k]; return name[0].toLowerCase() + name.slice(1); };
 export const list = (o) => Object.entries(o).map(([k, n]) => low(k) + (n > 1 ? ", " + n : "")).join("; ");
 // What a master does with his hands, in one word before the thing.
-export const DOES = { smeltery: "Плавит", smithy: "Куёт", sawmill: "Пилит" };
-const WOOD = ["beam", "chainsaw"], SEWN = ["bigpack", "pads", "berets"], MIXED = ["powder"], PUT = ["pistol", "shotgun", "rifle", "crossbow", "smg", "minigun", "cutter", "chainsaw"];
+export const DOES = { smeltery: "Плавит", furnace: "Плавит", smithy: "Куёт", bench: "Куёт", gunbench: "Собирает", sawmill: "Пилит", saw: "Пилит", stove: "Готовит", garage: "Собирает" };
+const WOOD = ["beam", "chainsaw"], SEWN = ["bigpack", "pads", "berets"], MIXED = ["powder", "fuel"], PUT = ["pistol", "shotgun", "rifle", "crossbow", "smg", "minigun", "cutter", "chainsaw"];
 export const doing = (t, k) => (PUT.includes(k) ? "Собирает" : SEWN.includes(k) ? "Шьёт" : MIXED.includes(k) ? "Смешивает" : WOOD.includes(k) ? "Делает" : DOES[t]) + ": " + low(k);
 // What he does there when nothing is ordered, or while something is missing.
 export const TIDY = { smeltery: "Чистит печь", smithy: "Точит инструмент", sawmill: "Сметает опилки" };
-// Beside the button with the hand.
+// Beside the button with the hand, "" when there is nothing to tell. name: whose station it is.
 export function label(s, t) {
-  const { name } = BUILDS[t], q = stateOf(s, t);
-  if (q.off) return name + ": никто не работает";
+  const name = t === "stove" ? "Кухонная плита" : BUILDS[t].name, q = stateOf(s, t);
+  if (!q.home) return "";
+  if (q.off && (q.jobs.length || isHall(t))) return name + ": никто не работает";
   if (q.full) return name + ": склад полон, готовое ждёт";
   if (q.at) return name + ": " + low(q.at.k) + (q.at.n > 1 ? ", готово " + q.at.done + " из " + q.at.n : "");
   if (q.stuck) return name + ": не хватает: " + low(Object.keys(q.stuck)[0]);
-  return name + ": заказать или сделать";
+  return isHall(t) ? name + ": заказать или сделать" : "";
 }
-// What they say over their heads. took: an order was given, done: it is ready, lack: something is missing for it.
+// What they say over their heads. took: an order was given, done: it is ready, lack: something is missing for it, and % is what.
 export const SAYS = {
-  smelter: { took: ["Принято. Разжигаю.", "Понял. Печь уже гудит."], done: ["Остывает. Забирай.", "Готово. Ещё горячее."], lack: ["Плавить нечего. Печь скучает.", "Стою. Не хватает сырья."] },
-  gunsmith: { took: ["Сделаю. Ступай по делам.", "Принял. Не стой над душой."], done: ["Готово. Проверь.", "Сделано. Лежит на складе."], lack: ["Железо кончилось. Жду.", "Нечем работать. Привези."] },
-  carpenter: { took: ["Сделаем! Дело доброе.", "Добро! Пила уже поёт."], done: ["Готово! Ладно вышло.", "Готово, принимай работу!"], lack: ["Дерева бы ещё. Стою.", "Пилить нечего. Скучаю."] },
+  smelter: { took: ["Принято. Разжигаю.", "Понял. Печь уже гудит."], done: ["Остывает. Забирай.", "Готово. Ещё горячее."], lack: ["Плавить нечего: %", "Стою. Нужно: %"] },
+  gunsmith: { took: ["Сделаю. Ступай по делам.", "Принял. Не стой над душой."], done: ["Готово. Проверь.", "Сделано. Лежит на складе."], lack: ["Кончилось: %", "Нечем работать: %"] },
+  carpenter: { took: ["Сделаем! Дело доброе.", "Добро! Пила уже поёт."], done: ["Готово! Ладно вышло.", "Готово, принимай работу!"], lack: ["Стою. Мне бы: %", "Скучаю. Нужно: %"] },
+  farmer: { took: ["Сварю. Руки мыть!", "Уже на плите. Не подглядывай."], done: ["Готово. Ешь, пока горячее.", "Обед на складе, угощайся."], lack: ["Кастрюля пустая: %", "Варить не из чего: %"] },
+  mechanic: { took: ["Сделаем! Мотор любит порядок.", "Принято. Где мой ключ?"], done: ["Готово! Как с завода.", "Сделал. Забирай на складе."], lack: ["Застрял. Нужно: %", "Без этого никак: %"] },
 };
-export const says = (what, k, n = 0) => { const l = SAYS[k]?.[what]; return l ? l[n % l.length] : ""; };
+export const says = (what, k, n = 0, lack = {}) => { const l = SAYS[k]?.[what], [thing] = Object.entries(lack); return l ? l[n % l.length].replace("%", thing ? low(thing[0]) + (thing[1] > 1 ? ", " + thing[1] : "") : "материал") : ""; };
 // The moment itself: what one of them says, what another one says to that, and the hero after it.
 export const SPOKEN = "Это уже не двор. Это посёлок.", REPLY = { gunsmith: "Тогда и забор нужен по росту.", carpenter: "Тогда и забор раздвинем!", smelter: "Пятеро. Сходится. Двигаем забор.", mechanic: "Раздвигай забор, братцы!", farmer: "Тесно нам. Двигайте забор, цыплятки!" };
 export const PLAN = "Теперь и строить можно по-крупному.";
@@ -269,17 +338,24 @@ export const busy = (k) => form(k, "занят", "занята");
 
 // ---------- older and damaged games ----------
 export function sane(s) {
-  const fine = Number.isFinite, arr = (v) => (Array.isArray(v) ? v : []), bag = (o) => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {}).filter(([k, n]) => ITEMS[k] && fine(n) && n > 0).map(([k, n]) => [k, Math.floor(n)]));
+  const fine = Number.isFinite, arr = (v) => (Array.isArray(v) ? v : []), obj = (o) => (o && typeof o === "object" && !Array.isArray(o) ? o : {}), bag = (o) => Object.fromEntries(Object.entries(obj(o)).filter(([k, n]) => ITEMS[k] && fine(n) && n > 0).map(([k, n]) => [k, Math.floor(n)]));
   if (s.town !== undefined && !(s.town && typeof s.town === "object")) delete s.town;
   if (s.town) s.town = { at: fine(s.town.at) ? s.town.at : s.time };
-  for (const b of halls(s)) {
-    b.at = fine(b.at) ? Math.min(b.at, s.time) : s.time;
-    const jobs = arr(b.jobs).filter((q) => q && placeOf(q.k) === b.t && fine(q.n) && q.n >= 1 && fine(q.done) && q.done >= 0 && q.done < q.n).slice(0, ROW).map(({ k, n, done, now }) => ({ k, n: Math.min(MOST, Math.floor(n)), done: Math.floor(done), ...(now && fine(now.t) && fine(now.all) && now.all > 0 ? { now: { t: Math.max(0, Math.min(now.t, now.all)), all: now.all, took: bag(now.took), ...(now.more ? { more: bag(now.more) } : {}) } } : {}) }));
-    if (jobs.length) b.jobs = jobs; else delete b.jobs;
-    const ready = arr(b.ready).filter((o) => ITEMS[o?.k] && fine(o.n) && o.n > 0);
-    if (ready.length) b.ready = ready; else delete b.ready;
-    if (b.made) b.made = bag(b.made);
+  sound(s);
+  // The orders lay in the big buildings once.
+  const old = {};
+  for (const b of s.built) if (isHall(b.t)) { if (b.jobs || b.ready || b.made) old[WHO[b.t]] = { at: b.at, jobs: b.jobs, ready: b.ready, made: b.made }; for (const k of ["at", "jobs", "ready", "made"]) delete b[k]; }
+  const now = (q) => (q && fine(q.t) && fine(q.all) && q.all > 0 ? { now: { t: Math.max(0, Math.min(q.t, q.all)), all: q.all, took: bag(q.took), ...(q.more ? { more: bag(q.more) } : {}) } } : {});
+  const all = { ...old, ...obj(s.orders) };
+  s.orders = {};
+  for (const [w, o] of Object.entries(all)) {
+    if (!FOLK[w] || !o || typeof o !== "object") continue;
+    const mine = (q) => q && WHO[standOf(s, q.k)] === w && fine(q.done) && q.done >= 0, ready = arr(o.ready).filter((q) => ITEMS[q?.k] && fine(q.n) && q.n > 0);
+    const jobs = arr(o.jobs).filter((q) => mine(q) && fine(q.n) && q.n >= 1 && q.done < q.n).slice(0, ROW).map((q) => ({ k: q.k, n: Math.min(MOST, Math.floor(q.n)), done: Math.floor(q.done), ...now(q.now) }));
+    const extra = mine(o.extra) && o.extra.now ? { k: o.extra.k, n: 1, done: 0, keep: 1, ...now(o.extra.now) } : null;
+    s.orders[w] = { at: fine(o.at) ? Math.min(o.at, s.time) : s.time, jobs, ...(extra?.now ? { extra } : {}), ...(ready.length ? { ready } : {}), ...(o.made ? { made: bag(o.made) } : {}) };
   }
+  s.keep = Object.fromEntries(Object.entries(obj(s.keep)).filter(([k, n]) => piles(k) && fine(n) && n >= 1).map(([k, n]) => [k, Math.min(MOST, Math.floor(n))]));
   return s;
 }
 // For the page about the work and for tests: what is missing for so many of it, at the price of an order.

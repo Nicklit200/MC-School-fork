@@ -32,9 +32,11 @@ export const MOTO = { ...RIDE, engine: true, speed: 17, strafe: 8.5, ease: 0.8, 
 export const CAR = { ...MOTO, car: true, speed: 25.5, strafe: 8.5, ease: 0.95, brake: 0.8, appear: 80, clear: 54, heard: 104, grab: 19, leap: 30, lay: 96, lane: 10.5, most: 56, spare: 4, start: 78, quiet: 86, touch: 1.2, stumble: 0.4, gear: 1.15, loud: 1.5, long: 1.1, air: 0.3, few: 1.25, big: 0.14, rows: 0.28, thin: 0.12, bump: 2.2, wall: 28, crash: 28, hop: 4, nose: 1.25 };
 // With the searchlight on its roof he sees further.
 export const BEAM = { ...CAR, appear: 100, clear: 70, lay: 116 };
-// by: what he rides: "moto", "grom", "foot" when he has had to get out, or nothing. A road for his feet is run whatever waits
-// for him at its end. kit: what hangs on the car.
-export const feelOf = (road, by, kit) => (road.by === "foot" || by === "foot" ? RUN : by === "grom" || road.by === "car" ? (kit?.rack ? BEAM : CAR) : by === "moto" || road.by === "moto" ? MOTO : road.by === "cycle" ? RIDE : RUN);
+// by: what he rides: "bike", "moto", "grom", or "foot", also when he has had to get out. That is how it feels on every road, on
+// those for his feet as well. Only when nobody says it (a try, a robot) the road has what it was made for. kit: what hangs on
+// the car.
+const MADE = { foot: "foot", cycle: "bike", moto: "moto", car: "grom" };
+export const feelOf = (road, by, kit) => ({ foot: RUN, bike: RIDE, moto: MOTO, grom: kit?.rack ? BEAM : CAR })[by || MADE[road.by]] || RUN;
 // What a bite takes, before the armour. The hero has the same health here as everywhere else.
 export const BITE = { sprinter: 38, patient: 40, walker: 44, citizen: 44, farmer: 44, medic: 50, cop: 50, soldier: 55, heavy: 54, leaper: 42, bloater: 50 };
 // Four landmarks on every road: `at` counts from the near end, n of those who live on this road roam around it, look tells
@@ -210,6 +212,14 @@ export function progressOf(s, road) {
   delete p.queue;
   return p;
 }
+// From before the farm, the town and the hospital lay farther out: they opened one after the other in another order then. Whatever
+// was open stays open.
+const THEN = { farm: "quarry", hospital: "farm", town: "hospital" };
+const stood = (s, id) => !!THEN[id] && (isClear(s, ROADS[THEN[id]]) || isClear(s, ROADS[id]) || !!progressOf(s, ROADS[id]).open);
+export function widened(s) {
+  for (const id of Object.keys(THEN)) if (stood(s, id)) progressOf(s, ROADS[id]).open = true;
+  return s;
+}
 // Once, for a game from before the fields were as wide as they are now: the fog has brought them all back, also where the
 // road was free. Places that were open stay open. True if he has been on one of these roads.
 // So many lived on each of them then: whoever had got them all had freed it, though it takes more of them now.
@@ -217,7 +227,7 @@ const ONCE = { bor: 12, farm: 12, quarry: 12, depot: 13, hospital: 15, town: 16 
 export function returned(s) {
   const old = s.roads && typeof s.roads === "object" && !Array.isArray(s.roads) ? s.roads : {}, runs = Object.values(ROADS).filter(isRun);
   for (const { id } of runs) if (old[id] && typeof old[id] === "object" && !(old[id].of > 0)) old[id].of = ONCE[id];
-  const open = runs.filter((r) => !lockOf(s, r.to)).map((r) => r.id), known = runs.some((r) => old[r.id] && (old[r.id].been || old[r.id].dead?.length));
+  const open = runs.filter((r) => !lockOf(s, r.to) || stood(s, r.id)).map((r) => r.id), known = runs.some((r) => old[r.id] && (old[r.id].been || old[r.id].dead?.length));
   s.roads = Object.fromEntries(runs.filter((r) => old[r.id] || open.includes(r.id)).map((r) => [r.id, { ...(old[r.id]?.been ? { been: true } : {}), ...(known && open.includes(r.id) ? { open: true } : {}) }]));
   s.fog = 2;
   return known;

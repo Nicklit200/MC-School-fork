@@ -27,6 +27,8 @@ export function mood(s, news = "", homes = []) {
 }
 // Every one: who says what, one after the other, and when it fits. Without a condition it always does.
 const talk = (when, ...say) => ({ when, say });
+// Somebody who was found behind a locked door, wherever that was.
+const locked = (q, k) => !["cell", "cab", "shop", "lodge", "adit"].includes(q.from(k));
 export const TALKS = [
   // ---------- the gunsmith and the carpenter ----------
   talk(null, [S, "Егор, ты вообще спишь?"], [E, "Щели доделаю и посплю."]),
@@ -159,6 +161,7 @@ export const TALKS = [
   talk((q) => q.from(S) === "lodge", [S, "В сторожке мыши по мне маршировали. Строем."]),
   talk((q) => q.from(S) === "adit", [S, "В штольне тихо было. Как в хорошем сейфе."]),
   talk((q) => q.from(S) === "cab", [S, "Из кабины обзор хороший. Пулемёта не хватало."]),
+  talk((q) => locked(q, S), [S, "Три дня слушал шаги за дверью. Твои сразу узнал."]),
   talk((q) => q.fought(S), [S, "Спина к спине. Так и надо ходить."]),
   talk((q) => q.fought(S) && q.from(S) === "lodge", [S, "Дверь сторожки до сих пор снится. Стучит."]),
   talk(null, [S, "Не свисти. Денег у нас и так нет."]),
@@ -207,6 +210,7 @@ export const TALKS = [
   talk((q) => q.from(E) === "lodge", [E, "Сторожка добрая была. Дверь только жалко."]),
   talk((q) => q.from(E) === "adit", [E, "В штольне темно, как в дупле. Тут светло."]),
   talk((q) => q.from(E) === "cab", [E, "В кабине пшеницей пахло. Почти как дома."]),
+  talk((q) => locked(q, E), [E, "Дверь та добротная была. Жалко, что по мне."]),
   talk((q) => q.fought(E), [E, "Хорошо мы тогда прорвались. Как по маслу."]),
   talk((q) => q.hungry, [E, "Садись к огню, поешь. Силы нужны."]),
   talk((q) => q.thirsty, [E, "Водички попей. Колодец добрый."]),
@@ -236,6 +240,7 @@ export const TALKS = [
   talk((q) => q.from(T) === "lodge", [T, "Сторожка вся из дерева. Боялся чихнуть."]),
   talk((q) => q.from(T) === "adit", [T, "Под землёй было тише. И темнее."]),
   talk((q) => q.from(T) === "cab", [T, "Стеклянная кабина в июле. Почти печь."]),
+  talk((q) => locked(q, T), [T, "Стучал я три дня. Ритм хороший вышел."]),
   talk((q) => q.fought(T), [T, "Прорыв помню. Давно так не согревался."]),
   talk(null, [T, "Говорят, огонь успокаивает. Проверяю."]),
   talk(null, [T, "Я не молчу. Я остываю."]),
@@ -280,6 +285,7 @@ export const TALKS = [
   talk((q) => q.from(M) === "cell", [M, "Клетка скрипела. Смазать бы, да нечем было."]),
   talk((q) => q.from(M) === "lodge", [M, "В сторожке я часы починил. Время не пошло."]),
   talk((q) => q.from(M) === "adit", [M, "В штольне вагонетка скрипела. Не уснуть."]),
+  talk((q) => locked(q, M), [M, "Петли на той двери скрипели. Смазать бы."]),
   talk((q) => q.from(M) === "cab", [M, "Комбайн жалко. Последний рейс красивый был."]),
   talk((q) => q.hungry, [M, "На пустом баке далеко не уедешь. Поешь."]),
   talk((q) => q.thirsty, [M, "Радиатор сухой. Попей воды."]),
@@ -309,6 +315,7 @@ export const TALKS = [
   talk((q) => q.from(G) === "lodge", [G, "В сторожке мыши меня боялись. И правильно."]),
   talk((q) => q.from(G) === "adit", [G, "В штольне ничего не растёт. Пробовала."]),
   talk((q) => q.from(G) === "cab", [G, "Комбайн был старый, а косил, как молодой."]),
+  talk((q) => locked(q, G), [G, "Сидела взаперти с банкой горошка. Больше не буду."]),
   talk((q) => q.fought(G), [G, "Хорошо мы тогда их проредили. Как морковь."]),
   talk((q) => q.hungry, [G, "Щёки впалые. Живо за стол."]),
   talk((q) => q.thirsty, [G, "Попей водички. Вянешь, как рассада."]),

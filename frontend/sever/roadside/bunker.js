@@ -17,14 +17,14 @@ function posts(b, x, from, to, skip = []) {
   }
 }
 // A yellow plate with a skull on two legs.
-function warning(b, x, m, turn, word, hex = 0xf0c038) {
+export function warning(b, x, m, turn, word, hex = 0xf0c038) {
   b.at(x, -m, turn).shade(1, 0.3, 0.4);
   for (const s of [-1, 1]) b.rod("*metal", 0xa8a49c, s * 0.42, 0, 0, s * 0.42, 1.95, 0, 0.03, 5);
   b.box("*plain", hex, 0, 1.05, 0.03, 1.15, 0.95, 0.03).box("*plain", 0x2a2622, 0, 1.08, 0.048, 1.09, 0.89, 0.004).box("*plain", hex, 0, 1.12, 0.052, 1.02, 0.81, 0.004);
   b.smear("skull", 0x2a2018, -0.28, 1.28, 0.06, 0.46, 0.5, 0, 0.95).smear(word, 0x2a2018, 0.24, 1.4, 0.06, 0.46, 0.22, 0, 0.95).smear("arrow2", 0x2a2018, 0.26, 1.16, 0.06, 0.16, 0.2, 0, 0.95);
 }
 // A lorry of the army that has burnt down to its frame.
-function lorry(b, x, m, turn, { roof = true } = {}) {
+export function lorry(b, x, m, turn, { roof = true } = {}) {
   b.at(x, -m, turn).shade(2.4, 6.4, 0.6);
   b.box("metal", BURNT, 0, 0.55, -0.1, 1, 0.22, 6.2).soft("metal", 0x6e564a, 0, 0.72, 1.6, 2.1, 0.75, 1.5, 0.06).soft("metal", 0x64504a, 0, 0.72, 2.7, 1.5, 0.62, 1, 0.08);
   for (const s of [-1, 1]) { b.bar("metal", BURNT, s * 0.98, 1.45, 2.3, s * 0.94, 2.15, 1.95, 0.08).bar("metal", BURNT, s * 0.98, 1.45, 0.95, s * 0.94, 2.15, 0.95, 0.08); for (const z of [2.6, -1.5, -2.7]) b.ring("metal", 0x7a665c, s * 0.98, 0.42, z, 0.3, 0.07, 0, 0, P / 2, 14, 5); }

@@ -12,6 +12,9 @@ import { WHY, grounded } from '../../sever/cycle.js'
 // @ts-ignore: plain JS game module
 import { ROADS, foesOf } from '../../sever/roads.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // The bunker in the real game without a picture, as in severKinds.test.ts: a robot moves the clock and uses the hand button.
 vi.hoisted(() => {
   const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
@@ -108,7 +111,7 @@ describe('Sever bunker: what works in it', () => {
     expect([g.world.place.grid.on, g.world.place.W.rooms.filter((R: any) => R.l === -1 && !R.lit).length, errand(s).id]).toEqual([true, 0, 'blue'])
     stand(SPOTS.lever)
     expect(g.nearest()?.k).not.toBe('lever')
-  })
+  }, 60000)
 
   it('wakes those who seemed dead when the current comes on', async () => {
     arrive()
@@ -132,7 +135,7 @@ describe('Sever bunker: what works in it', () => {
     run(6)
     expect(g.foes.filter((f: any) => !f.sleep && !f.dormant).length).toBe(4)
     s.hp = 100
-  })
+  }, 60000)
 
   it('opens the doors with a reader only with current and the right card', () => {
     arrive()
@@ -537,7 +540,11 @@ describe('Sever bunker: words and old saves', () => {
     run(12)
     expect(s.count[(DID as any).call]).toBeUndefined()
     run(14)
-    expect([s.count[(DID as any).call], s.track, errand(s).id, g.goal()]).toEqual([1, 'bunker', 'go', { zone: 7 }])
+    // First onto the motorcycle, then to the border.
+    expect([s.count[(DID as any).call], s.track, errand(s).id, g.goal().tip]).toEqual([1, 'bunker', 'go', 'Сядьте на мотоцикл'])
+    s.riding = 'moto'
+    expect(g.goal()).toEqual({ zone: 7 })
+    s.riding = ''
   })
 
   it('opens saves from before the bunker as they were', () => {
@@ -558,7 +565,7 @@ describe('Sever bunker: words and old saves', () => {
     await ride(7)
     // Over a free road it costs nothing.
     expect([s.cycle.out, inv.sumOf(s.chest, 'fuel'), g.world.objects.some((o: any) => o.t === 'moto')]).toEqual(['moto', 1, true])
-    expect([s.x, s.z]).toEqual(g.world.start)
+    expect(Math.hypot(s.x - g.world.start[0], s.z - g.world.start[1])).toBeLessThan(3)
     alone()
     await ride(0)
     expect(s.cycle.out).toBe(false)

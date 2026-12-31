@@ -20,6 +20,9 @@ import { SOURCES } from '../../sever/income.js'
 // @ts-ignore: plain JS game module
 import { FOLK, HEARTY, ITEMS, LEVELS, STURDY } from '../../sever/data.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // The strong house: another picture and the same walls, how it is built, and the window of the board with the plans.
 vi.hoisted(() => {
   const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
@@ -216,7 +219,7 @@ describe('Sever strong house in the game', () => {
     s.track = 'wood'
     open('board')
     op('strengthen').click()
-    const kept = JSON.parse(localStorage.getItem('mindcrafti.sever.v2')!)
+    const kept = JSON.parse(localStorage.getItem('mindcrafti.sever.v3')!)
     expect([g.panel.mode, s.home.grade, kept.home.grade, g.raising.on, g.paused, g.placing]).toEqual([null, 1, 1, true, true, true])
     expect([Object.keys(COST).map((k) => inv.count(s, k)), s.hp, s.built.at(-1).hp]).toEqual([Object.keys(COST).map(() => 0), 80 + HEARTY, 50 * STURDY])
     // In the middle of it: the old house is half gone, nobody moves.

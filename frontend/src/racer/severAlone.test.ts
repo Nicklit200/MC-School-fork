@@ -1,8 +1,8 @@
 // The first part of the game is lonely: he does everything with his own hands. Then the first human being, whole blueprints, a mine
 // that needs a miner, and how older games find their place in it. Rules only, no picture.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
-import { BUILDS, CHAPTERS, FOLK, ITEMS, RECIPES, STEPS, ZONES } from '../../sever/data.js'
+import { BUILDS, CHAPTERS, FOLK, ITEMS, RECIPES, SPOT, STEPS, ZONES } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
@@ -17,6 +17,13 @@ import { ROADS, RUNS } from '../../sever/roads.js'
 import { PINS, SPOTS } from '../../sever/atlas.js'
 // @ts-ignore: plain JS game module
 import { LIE } from '../../sever/wheels.js'
+// @ts-ignore: plain JS game module
+import * as people from '../../sever/people.js'
+// @ts-ignore: plain JS game module
+import { knockAt } from '../../sever/knock.js'
+
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 
 const at = (key: string) => STEPS.findIndex((v: any) => v.tasks[0].key === key)
 const again = (s: any) => inv.restore(JSON.stringify(s), null) as any
@@ -54,6 +61,18 @@ describe('Sever alone', () => {
     s.count['once:order'] = 1
     s.folk = { ...s.folk, ...home('mechanic') }
     expect(all()).toEqual([1, 1, 1, 1, 1])
+  })
+
+  it('finds the mechanic on the first trip, whoever else is heard and still waiting somewhere', () => {
+    for (const p of ['study', 'nursery', 'flat', 'store', 'cells', 'shop', 'cab']) {
+      const roads = Object.fromEntries(Object.keys(ROADS).map((id) => [id, { v: 1, been: true, dead: ROADS[id].groups.flatMap((v: any) => Array.from({ length: v.n }, (_, i) => v.id + (i + 1))) }]))
+      const s = { ...(inv.fresh() as any), roads, step: at('with:mechanic'), folk: home('carpenter'), cast: { [p]: 'mechanic', wagon10: 'smelter' }, built: [{ t: 'bike' }, { t: 'moto' }], count: { 'call:wagon10': 1 } }
+      expect([people.calling(s, p), people.there(s, p)], p).toEqual([true, true])
+      // Behind a locked door: he is one of those who knock.
+      if (SPOT[p].room) expect(knockAt(s, SPOT[p].zone, [], () => 0.5).map((k: any) => [k.id, k.what]), p).toEqual([[p, 'one']])
+      // Before the story needs him the others come first, as always.
+      expect(people.calling({ ...s, step: at('own:frame') }, p), p).toBe(false)
+    }
   })
 
   it('says it once: while the story is about him he stands in no second list', () => {
@@ -109,11 +128,12 @@ describe('Sever blueprints', () => {
     let seed = 7
     const dice = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
     for (const zone of [3, 9, 4, 5, 7, 6]) {
+      // In full trips: everything that can be opened there has been opened.
       const took: number[] = []
-      for (let i = 0; i < 400; i++) { const s = inv.fresh() as any; let n = 0; while (!prints.chance(s, zone, 1, dice)) n++; took.push(n + 1) }
+      for (let i = 0; i < 400; i++) { const s = inv.fresh() as any; let n = 0; while (!prints.chance(s, zone, 1, dice)) n++; took.push((n + 1) / prints.FULL[zone]) }
       took.sort((a, b) => a - b)
-      // Half of them have one after so many good chests, and the last one of all has it too.
-      expect([zone, took[200] > 9 && took[200] < 22, took[399] <= 31]).toEqual([zone, true, true])
+      // Half of them have one only after five trips or more, one in ten has luck at once, and the last one of all has it too.
+      expect([zone, took[200] > 4.5 && took[200] < 9, took[40] < 2.5, took[399] <= prints.LAST + 0.5], took[200] + ' ' + took[40] + ' ' + took[399]).toEqual([zone, true, true, true])
     }
     // A shelf in a kitchen holds none and counts for nothing. Whoever rules a place always has one, as long as there is a new one.
     const s = inv.fresh() as any
@@ -171,5 +191,15 @@ describe('Sever district', () => {
   it('what he needs for a vehicle never lies where only that vehicle gets him', () => {
     const far = (zone: number) => ['foot', 'cycle', 'moto', 'car'].indexOf(RUNS.find((r: any) => r.to === zone).by)
     for (const [k, v] of Object.entries(LIE) as any) expect([k, far(v.zone) < (v.car ? 3 : 2)]).toEqual([k, true])
+  })
+})
+
+describe('Sever news', () => {
+  it('has a sign for every line', async () => {
+    // @ts-ignore: plain JS game module
+    const { sign } = await import('../../sever/icons.js'), { readFileSync } = await import('node:fs'), { resolve } = await import('node:path')
+    const text = readFileSync(resolve(process.cwd(), 'sever/game.js'), 'utf8'), from = text.indexOf('\nfunction news() {'), body = text.slice(from, text.indexOf('\n}\n', from)), all = [...body.matchAll(/\["(\w+)", /g)].map((m) => m[1])
+    expect(all.length).toBeGreaterThan(8)
+    for (const k of all) expect(() => sign(k), k).not.toThrow()
   })
 })

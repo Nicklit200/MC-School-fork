@@ -7,5 +7,6 @@ import { farm } from "./farm.js";
 import { hospital } from "./hospital.js";
 import { quarry } from "./quarry.js";
 import { town } from "./town.js";
+import { black, deep, oak } from "./wilds.js";
 
-export const SIDES = { bor, farm, quarry, depot, hospital, town, bunker, city };
+export const SIDES = { bor, farm, quarry, depot, hospital, town, bunker, city, oak, deep, black };

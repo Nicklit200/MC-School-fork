@@ -11,7 +11,10 @@ import decor from "../decor.json";
 
 const P = Math.PI, { abs, sign, sin, cos, max, min } = Math, pick = (l) => l[Math.floor(rand() * l.length)], wob = (n) => (rand() - 0.5) * n;
 // How long each road was when its sides were drawn, and where its four landmarks stood.
-const WAS = { bor: [150, 35, 65, 95, 125], farm: [150, 35, 65, 95, 125], quarry: [170, 38, 72, 107, 142], depot: [180, 40, 77, 115, 152], hospital: [190, 42, 82, 122, 162], town: [200, 45, 87, 130, 172], bunker: [200, 45, 87, 130, 172], city: [200, 45, 87, 130, 172] };
+const WAS = { bor: [150, 35, 65, 95, 125], farm: [150, 35, 65, 95, 125], quarry: [170, 38, 72, 107, 142], depot: [180, 40, 77, 115, 152], hospital: [190, 42, 82, 122, 162], town: [200, 45, 87, 130, 172], bunker: [200, 45, 87, 130, 172], city: [200, 45, 87, 130, 172],
+  // Drawn as long as they are.
+  oak: [560, 118, 232, 348, 462], deep: [640, 135, 268, 402, 535], black: [900, 185, 375, 565, 755],
+};
 // Up to here the old lane stays as it is, a track in the middle of the field. From LANE on everything belongs to its sides.
 const LANE = 3.6, REST = 0.8;
 export const oldLength = (road) => WAS[road.id][0];
@@ -69,6 +72,9 @@ const EDGES = {
   town: [[-6, 746, "blocks"]],
   bunker: [[-6, 470, "wood"], [466, 700, "slabs"], [696, 906, "wood"]],
   city: [[-6, 1106, "rails"]],
+  oak: [[-6, 300, "wood"], [296, 566, "hedge", { tone: "olive" }]],
+  deep: [[-6, 330, "stones", { dry: 1 }], [326, 646, "stones", {}]],
+  black: [[-6, 906, "wood"]],
 };
 // Where a landmark stands the edge draws back a little and leaves room for it.
 const line = (road, m) => { let far = 99; for (const g of road.groups) far = min(far, abs(g.at - m)); const t = max(0, min(1, (11 - far) / 4)); return edgeAt(road, m) + 1.5 + 4.6 * t * t * (3 - 2 * t); };
@@ -143,7 +149,7 @@ const LOOKS = {
   cracks: { art: ["hay", "grass", "hay", "meadow"], tones: [0xa89878, 0x948868, 0xb8a884, 0x868060, 0x9a9070], tall: 0.44 },
   dry: { art: ["hay", "wheat", "hay", "grass"], tones: [0xe8dcb8, 0xd8c8a0, 0xf0e4bc, 0xc8b890, 0xe0d0a8, 0xd0c0a0], tall: 0.75 },
 };
-export const TURF = { bor: [LOOKS.field, LOOKS.wood, 150, 215], farm: [LOOKS.field, LOOKS.field, 1e4, 1e4], quarry: [LOOKS.dry, LOOKS.dry, 1e4, 1e4], depot: [LOOKS.wood, LOOKS.field, 180, 260], hospital: [LOOKS.field, LOOKS.wood, 200, 300], town: [LOOKS.wood, LOOKS.field, 1e4, 1e4], bunker: [LOOKS.dry, LOOKS.wood, 1e4, 1e4], city: [LOOKS.cracks, LOOKS.cracks, 1e4, 1e4] };
+export const TURF = { bor: [LOOKS.field, LOOKS.wood, 150, 215], farm: [LOOKS.field, LOOKS.field, 1e4, 1e4], quarry: [LOOKS.dry, LOOKS.dry, 1e4, 1e4], depot: [LOOKS.wood, LOOKS.field, 180, 260], hospital: [LOOKS.field, LOOKS.wood, 200, 300], town: [LOOKS.wood, LOOKS.field, 1e4, 1e4], bunker: [LOOKS.dry, LOOKS.wood, 1e4, 1e4], city: [LOOKS.cracks, LOOKS.cracks, 1e4, 1e4], oak: [LOOKS.wood, LOOKS.wood, 1e4, 1e4], deep: [LOOKS.dry, LOOKS.dry, 1e4, 1e4], black: [LOOKS.wood, LOOKS.wood, 1e4, 1e4] };
 // deep: how far ahead it reaches.
 export function turf(road, { mild = false, back = false, deep = 38 } = {}) {
   const CELL = [40, Math.round(deep)], N = Math.round((mild ? 16 : 30) * deep), g = new T.InstancedBufferGeometry(), pos = [], uv = [], idx = [];

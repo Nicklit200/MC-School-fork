@@ -1,0 +1,41 @@
+/* The table on which he puts a weapon together, see tabletop.js. The picture itself is drawn by the game, this is only what
+   stands above it. --f: so large is one point of a picture that is 373 points high. */
+#table { position: fixed; inset: 0; z-index: 12; --f: 1; color: #fff3dc; cursor: default; touch-action: none; overflow: hidden; }
+/* The light of one lamp: warm where it stands, dark in the corners it does not reach. */
+#table::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 92% 120% at 30% 42%, transparent 42%, #0b060499 118%); }
+/* It comes out of the dark, so that nothing jumps. */
+#table::after { content: ""; position: absolute; inset: 0; background: #0d0906; pointer-events: none; animation: tabled 0.32s ease-out forwards; }
+@keyframes tabled { to { opacity: 0; } }
+#table.holds { cursor: grabbing !important; }
+/* Whatever else the game has on the screen is behind the table now. */
+.tabled > :not(canvas, #table, #toast, #rotate, #fade) { display: none !important; }
+#table ~ #toast, .tabled #toast { bottom: auto; top: max(8px, var(--st)); }
+
+/* The cross: small to look at, room for a thumb around it. */
+#table .shut { position: absolute; top: calc(var(--st) + 4px); right: max(calc(var(--sr) - 12px), 6px); width: max(46px, calc(var(--f) * 46px)); height: max(46px, calc(var(--f) * 46px)); border-radius: 50%; color: #f3e6cd; filter: drop-shadow(0 1px 3px #000c); }
+#table .shut svg { width: max(22px, calc(var(--f) * 21px)); height: max(22px, calc(var(--f) * 21px)); }
+#table .shut::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: #140c0780; z-index: -1; }
+
+/* One short line above the table, and the name of what he holds. */
+#table .line { position: absolute; left: 50%; top: calc(var(--st) + var(--f) * 4px); transform: translate(-50%, -14px); margin: 0; height: auto; padding: 0.16em 1.1em 0.24em; background: #150d08d9; border-bottom: 2px solid #e8b23c; font-size: max(14px, calc(var(--f) * 15px)); line-height: 1.2; white-space: nowrap; opacity: 0; transition: opacity 0.2s, transform 0.25s cubic-bezier(0.2, 1.3, 0.5, 1); pointer-events: none; }
+#table .line.on { opacity: 1; transform: translate(-50%, 0); }
+#table .line.warn { border-color: #ff8a5a; color: #ffe2cf; }
+#table .tag { position: absolute; left: 0; top: 0; padding: 0.08em 0.6em 0.12em; background: #150d08c4; font-size: max(12.5px, calc(var(--f) * 13px)); font-weight: 500; line-height: 1.3; white-space: nowrap; pointer-events: none; will-change: transform; }
+
+/* It is done. */
+#table .prize { position: absolute; left: 0; right: 0; bottom: 0; padding: calc(var(--f) * 34px) 20px calc(var(--sb) * 0.6 + var(--f) * 12px); display: flex; flex-direction: column; align-items: center; gap: calc(var(--f) * 3px); text-align: center; background: linear-gradient(transparent, #0b0604cc 42%, #0b0604f0); opacity: 0; transform: translateY(10px); transition: opacity 0.35s, transform 0.4s cubic-bezier(0.2, 1.2, 0.5, 1); }
+#table .prize.on { opacity: 1; transform: none; }
+#table .prize h1 { font-size: max(21px, calc(var(--f) * 25px)); line-height: 1.1; font-weight: 500; text-shadow: 0 2px 8px #000; }
+#table .prize p { font-size: max(13px, calc(var(--f) * 14.5px)); line-height: 1.25; color: #d9cbb4; display: flex; align-items: center; gap: 0.55em; }
+#table .prize .clean { color: #ffd36a; }
+#table .prize div { display: flex; gap: 10px; margin-top: calc(var(--f) * 8px); }
+#table .prize button { height: max(44px, calc(var(--f) * 44px)); min-width: calc(var(--f) * 150px); padding: 0 1.3em; text-transform: uppercase; font-size: max(13px, calc(var(--f) * 14px)); border: 1px solid #ffffff38; background: #17100bc0; }
+#table .prize .gold { background: #846412; border-color: #e8b23c; color: #ffe39a; }
+@media (hover: hover) { #table .prize button:hover { background: #2b1f15; } #table .prize .gold:hover { background: #96731a; } #table .shut:hover { color: #fff; } }
+/* How often he has done it himself: also on the card of the weapon in the window of the bench. */
+.card .twice { position: absolute; right: 0.5em; top: 0.55em; gap: 3px; }
+.card .twice i { width: 7px; height: 7px; }
+.twice { display: inline-flex; gap: 4px; font-style: normal; vertical-align: middle; }
+.twice i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #ffd36a; background: transparent; box-sizing: border-box; }
+.twice i.on { background: #ffd36a; }
+@media (prefers-reduced-motion: reduce) { #table .line, #table .prize { transition: opacity 0.2s; } #table::after { animation-duration: 0.01s; } }

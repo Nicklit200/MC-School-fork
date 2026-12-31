@@ -7,8 +7,8 @@ export const SHEET = [
 export const ITEMS = {
   log: { name: "Сосновое бревно", max: 20, note: "Ветки можно поднять с земли. Чтобы свалить сосну, нужен топор." },
   birchlog: { name: "Берёзовое бревно", max: 20, note: "Светлое дерево. На столярном столе становится берёзовой доской." },
-  oaklog: { name: "Дубовое бревно", max: 20, note: "Тяжёлое и прочное. На столярном столе становится дубовой доской." },
-  maplelog: { name: "Кленовое бревно", max: 20, note: "Твёрдое дерево из города. На столярном столе становится кленовой доской." },
+  oaklog: { name: "Дубовое бревно", max: 20, note: "Тяжёлое и прочное, из Дубового леса. На столярном столе становится дубовой доской." },
+  maplelog: { name: "Кленовое бревно", max: 20, note: "Твёрдое дерево из Чёрного леса и городка. На столярном столе становится кленовой доской." },
   plank: { name: "Сосновая доска", max: 20, keep: true, note: "Обычная доска для стройки и верстаков." },
   birchplank: { name: "Берёзовая доска", max: 20, keep: true, note: "Гладкая и лёгкая. Из неё режут рукояти оружия." },
   oakplank: { name: "Дубовая доска", max: 20, keep: true, note: "Самая прочная доска. Для ворот и приклада винтовки." },
@@ -20,7 +20,7 @@ export const ITEMS = {
   ingot: { name: "Слиток железа", max: 20, keep: true, note: "Основа для мачете, брони и оружейного верстака." },
   copperbar: { name: "Слиток меди", max: 20, keep: true, note: "Мягкий металл для огнестрела и сирены." },
   steel: { name: "Слиток стали", max: 20, keep: true, note: "Прочный сплав железа и угля. Из него отливают части оружия." },
-  titan: { name: "Титановая руда", max: 20, note: "Серебристые жилы на глубоком руднике. Плавится только в печи 2 уровня." },
+  titan: { name: "Титановая руда", max: 20, note: "Серебристые жилы в Глубоком руднике. Плавится только в печи 2 уровня." },
   titanbar: { name: "Слиток титана", max: 20, keep: true, note: "Лёгкий и очень прочный. Для лучшей брони." },
   spring: { name: "Пружина", max: 10, keep: true, note: "Часть оружия. Отливается в печи." },
   tube: { name: "Ствол", max: 10, keep: true, note: "Часть оружия. Уходит много стали." },
@@ -32,8 +32,8 @@ export const ITEMS = {
   section: { name: "Секция стального забора", max: 10, keep: true, note: "Два метра стальных прутьев. Ею закрывают пролом в заборе. Куют в кузнице на заказ." },
   cararmor: { name: "Броня для «Грома»", max: 1, keep: true, note: "Листы на борта и решётки на стёкла. Куют в кузнице на заказ, вешают на «Гром» в автобоксе." },
   powder: { name: "Порох", max: 20, note: "Без него не собрать огнестрел. Смешивается из серы и угля." },
-  lead: { name: "Свинец", max: 20, note: "Серые тяжёлые глыбы в карьере. Для автомата и минигана." },
-  sulfur: { name: "Сера", max: 20, note: "Жёлтые глыбы в карьере. С углём даёт порох." },
+  lead: { name: "Свинец", max: 20, note: "Серые тяжёлые глыбы в Глубоком руднике. Для автомата и минигана." },
+  sulfur: { name: "Сера", max: 20, note: "Жёлтые глыбы в Глубоком руднике. С углём даёт порох." },
   plastic: { name: "Пластик", max: 20, note: "Лежит в ящиках депо и карьера. Для сложного оружия и улучшения верстака." },
   fiber: { name: "Растительное волокно", max: 20, note: "Из сухой травы. Идёт на верёвку и ткань." },
   rope: { name: "Верёвка", max: 20, note: "Для рюкзака, копья и одежды." },
@@ -77,20 +77,20 @@ export const ITEMS = {
   engine: { name: "Бензомотор", max: 1, keep: true, note: "Из старой бензопилы. Пила ломается, а он остаётся." },
   battery: { name: "Аккумулятор", max: 5, keep: true, note: "Без него пила не заведётся." },
   // The four parts of the motorcycle: each of them lies in one place only.
-  frame: { name: "Рама мотоцикла", max: 1, keep: true, note: "Тяжёлая, но целая. Стояла на ферме, в гараже для техники." },
+  frame: { name: "Рама мотоцикла", max: 1, keep: true, note: "Тяжёлая, но целая. С мотоцикла, который влетел в дуб." },
   gastank: { name: "Бензобак", max: 1, keep: true, note: "Помят, но не течёт. С разбитого мотоцикла в депо." },
-  tyre: { name: "Мотоколесо", max: 2, keep: true, note: "На мотоцикл нужно два. Лежали в больнице, у скорой." },
-  block: { name: "Двигатель мотоцикла", max: 1, keep: true, note: "Две банки, ещё живой. Из старого мотоцикла в городке." },
+  tyre: { name: "Мотоколесо", max: 2, keep: true, note: "На мотоцикл нужно два. Резина ещё живая." },
+  block: { name: "Двигатель мотоцикла", max: 1, keep: true, note: "Две банки, ещё живой. Крутил лебёдку на руднике." },
   fuel: { name: "Канистра бензина", max: 5, keep: true, note: "Одной хватает на поездку на мотоцикле туда и обратно, «Грому» нужны две." },
   // The three pieces of a drawing: the engine, the armour, the turbine. The first one lies in the bunker.
-  plan: { name: "Схема, часть 1 из 3", max: 1, keep: true, note: "Чертёж форсированного двигателя. Михалыч поймёт." },
-  plan2: { name: "Схема, часть 2 из 3", max: 1, keep: true, note: "Чертёж тарана и брони для «Грома»." },
-  plan3: { name: "Схема, часть 3 из 3", max: 1, keep: true, note: "Чертёж турбины для «Грома»." },
+  plan: { name: "Схема, часть 1 из 3", max: 1, keep: true, dear: true, note: "Чертёж форсированного двигателя. Михалыч поймёт." },
+  plan2: { name: "Схема, часть 2 из 3", max: 1, keep: true, dear: true, note: "Чертёж тарана и брони для «Грома»." },
+  plan3: { name: "Схема, часть 3 из 3", max: 1, keep: true, dear: true, note: "Чертёж турбины для «Грома»." },
   // What «Гром» needs to run again, see grom.js: each of them lies in one place only.
   v8: { name: "Двигатель «Грома»", max: 1, keep: true, note: "Восемь цилиндров. С таким «Гром» обгонит всё, что ещё бегает." },
   radiator: { name: "Радиатор", max: 1, keep: true, note: "Соты целые. Для «Грома»." },
   gearbox: { name: "Коробка передач", max: 1, keep: true, note: "Четыре передачи, и все щёлкают. Для «Грома»." },
-  pump: { name: "Бензонасос", max: 1, keep: true, note: "Снят со скорой. Для «Грома»." },
+  pump: { name: "Бензонасос", max: 1, keep: true, note: "Снят с фуры в чёрном лесу. Для «Грома»." },
   bigwheel: { name: "Широкое колесо", max: 4, keep: true, note: "На «Гром» нужно четыре." },
   // The bunker, see vault.js. Whoever has had a card in his hands once can open its doors for ever.
   bluecard: { name: "Синяя карта", max: 1, keep: true, carry: true, note: "Пропуск офицера. Открывает синие двери в бункере." },
@@ -323,7 +323,6 @@ export const LEVELS = {
   furnace: [{ who: "smelter", cost: { steel: 6, stone: 16, copperbar: 4, coal: 6 }, gives: ["titanbar"] }],
   // cells: so many places the storehouse has then.
   barn: [{ who: "carpenter", cost: { beam: 6, plank: 30, steel: 6, bolts: 10 }, cells: 400, gives: [] }],
-  // The plan of the minigun is still the one of the three blue tubes.
   smithy: [{ who: "gunsmith", cost: { steel: 8, plastic: 8, lead: 6, chip: 1 }, gives: ["minigun"] }],
   // The third one is for the car, see grom.js. opens: what that is good for, in words.
   garage: [
@@ -337,17 +336,27 @@ export const LEVELS = {
 export const HEARTY = 15, STURDY = 1.4;
 // What comes out of the mine, one after the other.
 export const ORES = ["coal", "iron", "lead", "coal", "sulfur", "iron", "coal", "copper", "lead", "iron", "coal", "sulfur", "stone", "iron", "coal", "lead", "copper", "sulfur", "coal", "iron"];
-// Where people sit and wait. zone: in which place, title and text: how the task is called, tool: what opens it, first: who
-// sat there before it was drawn anew in every game.
+// Where people sit and wait: behind locked doors in ordinary places, with a mattress, a candle and something to eat. zone: in which
+// place, title and text: how the task is called, tool: what opens it, one of these will do. room: a door inside of a house, box: a
+// closed box with one door that stands by itself: which door and which box is told by rooms.js. The others have rules of their own.
 export const SPOT = {
-  // Nothing opens the lodge but a fight: see siege.js.
-  lodge: { zone: 1, title: "Дым над бором", text: "Найти, кто топит печь в бору", tool: [], first: "carpenter" },
-  adit: { zone: 2, title: "Стук из карьера", text: "Откопать того, кто стучит", tool: ["pick"], first: "smelter" },
-  cell: { zone: 3, title: "Голос в эфире", text: "Найти человека в депо", tool: ["crowbar", "cutter"], first: "gunsmith" },
+  cell: { zone: 3, title: "Голос в эфире", text: "Найти человека в депо", tool: ["crowbar", "cutter"] },
+  office: { zone: 3, title: "Голос в эфире", text: "Найти человека в депо", tool: ["crowbar"], box: "booth" },
+  trailer9: { zone: 9, title: "Стук из леса", text: "Найти, кто стучит в дубовом лесу", tool: [], box: "trailer" },
+  wagon9: { zone: 9, title: "Стук из леса", text: "Найти, кто стучит в дубовом лесу", tool: ["crowbar"], box: "wagon" },
+  wagon10: { zone: 10, title: "Стук с рудника", text: "Найти, кто стучит на руднике", tool: ["crowbar"], box: "wagon" },
+  trailer10: { zone: 10, title: "Стук с рудника", text: "Найти, кто стучит на руднике", tool: [], box: "trailer" },
   // Nothing opens the cab: he needs time, and the hero has to give it to him, see combine.js.
-  cab: { zone: 4, title: "Гудки с фермы", text: "Найти, кто сигналит на ферме", tool: [], first: "mechanic" },
+  cab: { zone: 4, title: "Гудки с фермы", text: "Найти, кто сигналит на ферме", tool: [] },
+  study: { zone: 4, title: "Огонёк на ферме", text: "Найти, кто заперт на ферме", tool: ["crowbar"], room: true },
+  nursery: { zone: 4, title: "Огонёк на ферме", text: "Найти, кто заперт на ферме", tool: [], room: true },
   // More of them than anybody can beat: they have to be led away, see lure.js.
-  shop: { zone: 5, title: "Свет в магазине", text: "Найти, кто заперся в магазине", tool: [], first: "farmer" },
+  shop: { zone: 5, title: "Свет в магазине", text: "Найти, кто заперся в магазине", tool: [] },
+  flat: { zone: 5, title: "Стук в городке", text: "Найти, кто стучит в городке", tool: ["crowbar"], room: true },
+  store: { zone: 5, title: "Стук в городке", text: "Найти, кто стучит в городке", tool: ["crowbar"], room: true },
+  cells: { zone: 5, title: "Стук в городке", text: "Найти, кто стучит в городке", tool: [], room: true },
+  ward: { zone: 6, title: "Огонёк в больнице", text: "Найти, кто заперт в больнице", tool: ["crowbar"], room: true },
+  children: { zone: 6, title: "Огонёк в больнице", text: "Найти, кто заперт в больнице", tool: [], room: true },
 };
 // Who can be found. at: the station he makes better. gifts: what he has ready now and then, pause: seconds until the next
 // one, brings: what he has with him. own: what he hands to the hero when he is free, and how much of it is left.
@@ -384,15 +393,15 @@ export const FIXES = {
 };
 // Where raw things come from. Recipes add their own workplace.
 export const FROM = {
-  log: "ветки на земле, сосны топором", birchlog: "берёзы в ближнем лесу, топор", oaklog: "дубовый лес, топор", maplelog: "чёрный лес и городок, топор", stone: "камни на земле, валуны киркой", iron: "рыжие жилы в карьере, кирка", copper: "зелёные жилы в карьере, кирка", coal: "чёрные глыбы в карьере, кирка",
-  fiber: "сухая трава", hide: "олени и волки в бору", meat: "олени и волки в бору", nails: "ящики, карманы зомби", tape: "ящики в бору, карьере и депо", bolts: "ящики, громилы", powder: "ящики карьера и депо, громилы", lead: "серые глыбы на глубоком руднике, кирка", sulfur: "жёлтые глыбы на глубоком руднике, кирка", plastic: "ящики депо и карьера",
+  log: "ветки на земле, сосны топором", birchlog: "берёзы в ближнем бору, топор", oaklog: "дубы в Дубовом лесу и на ферме, топор", maplelog: "клёны в Чёрном лесу и в городке, топор", stone: "камни на земле, валуны киркой", iron: "рыжие жилы в карьере, кирка", copper: "зелёные жилы в карьере, кирка", coal: "чёрные глыбы в карьере, кирка",
+  fiber: "сухая трава", hide: "олени и волки в бору", meat: "олени и волки в бору", nails: "ящики, карманы зомби", tape: "ящики в бору, карьере и депо", bolts: "ящики, громилы", powder: "ящики карьера и депо, громилы", lead: "серые глыбы в Глубоком руднике, кирка", sulfur: "жёлтые глыбы в Глубоком руднике, кирка", plastic: "ящики депо и карьера",
   jeans: "шкафы и чемоданы", boots: "шкафы и чемоданы", stew: "магазины, склады и подвалы городка", crackers: "магазины и кухни", choco: "магазины, столы, шкафчики", jam: "погреба и кухни", honey: "ульи на ферме", apple: "яблони на ферме", corn: "поле на ферме, своя грядка", gourd: "огород на ферме, своя грядка", potato: "огород на ферме, своя грядка", cabbage: "огород на ферме, своя грядка", egg: "свой курятник", soda: "магазины, холодильники", kit: "карантин больницы, сейфы, солдаты",
-  kevlar: "полиция, карантин больницы, полицейские и солдаты", motor: "запчасти автосервиса в городке, сарай на ферме", battery: "багажники, гаражи, автосервис", disc: "гаражи, котельная больницы, печь", wheel: "ящики и старые велосипеды в бору и карьере, очень редко", chain: "ящики и старые велосипеды в бору и карьере, очень редко", helmet: "полиция, солдаты", pads: "шкафы за закрытыми дверями", berets: "полиция, армейские грузовики",
+  kevlar: "полиция, карантин больницы, полицейские и солдаты", motor: "запчасти автосервиса в городке, сарай на ферме", battery: "ящики депо, разбитые мотоциклы, автосервис", disc: "гаражи, котельная больницы, печь", wheel: "ящики и старые велосипеды в бору и карьере, очень редко", chain: "ящики и старые велосипеды в бору и карьере, очень редко", helmet: "полиция, солдаты", pads: "шкафы за закрытыми дверями", berets: "полиция, армейские грузовики",
   gold: "торговый город, ювелирный", gem: "торговый город, ювелирный", jacket: "торговый город, магазин одежды", carbine: "Барс на крыше торгового города", sabre: "Барс на крыше торгового города", visor: "Барс на крыше торгового города", suit: "Барс на крыше торгового города", gnome: "Матвей на крыше торгового города", flamingo: "Матвей на крыше торгового города", owl: "Матвей на крыше торгового города",
   bluecard: "бункер, на офицере в душевых", redcard: "бункер, у дежурного в кинозале",
   plan: "старый бункер, хранилище на нижнем этаже", plan2: "торговый город, автосалон", plan3: "старый аэродром, ангар",
-  v8: "Грузовое депо, на поддоне", radiator: "Тихая ферма, у сломанного пикапа", gearbox: "Пустой городок, автосервис", pump: "Чёрный лес, брошенная фура", bigwheel: "Глубокий рудник, брошенный грузовик",
-  titan: "серебристые жилы на глубоком руднике, кирка", engine: "из старой пилы плотника", frame: "Дубовый лес, разбитый мотоцикл", gastank: "Грузовое депо, разбитый мотоцикл", tyre: "Дубовый лес", block: "Глубокий рудник, лебёдка", fuel: "багажники, гаражи, депо",
+  v8: "Грузовое депо, на поддоне", radiator: "Тихая ферма, у сломанного пикапа", gearbox: "Пустой городок, автосервис", pump: "Чёрный лес", bigwheel: "Глубокий рудник",
+  titan: "серебристые жилы в Глубоком руднике, кирка", engine: "из старой пилы плотника", frame: "Дубовый лес, разбитый мотоцикл", gastank: "Грузовое депо, разбитый мотоцикл", tyre: "Дубовый лес", block: "Глубокий рудник, лебёдка", fuel: "багажники, гаражи, депо",
   chip: "красные ящики в депо", berry: "ягодные кусты", roast: "сырое мясо жарят на костре у дома", can: "ящики, карманы зомби", water: "ящики и полки, дома пьют прямо из колодца", spring: "изредка ящики депо", receiver: "награда за Орду", zipgun: "ящики в бору", pistol: "полиция, карманы полицейских", shotgun: "ружейный шкаф на ферме", rifle: "оружейные за решётками", smg: "солдаты, сейфы",
 };
 // Walls, embrasures and gates share these grades.
@@ -435,17 +444,17 @@ export const FOES = {
 
 export const ZONES = [
   { name: "Старый дом", to: "До дома", here: "Туман позади", risk: "Дом", info: "Крыша над головой, колодец и костёр", at: [50, 51], marks: ["tree", "rock", "crate"] },
-  { name: "Сосновый бор", to: "До бора", here: "Вы в Сосновом бору", risk: "Легко", info: "Сосны, берёзы и олени. Каждый раз другой лес, и в нём всегда что-то случилось", at: [32, 29], marks: ["birch", "tree", "deer", "wolf", "zombie", "crate", "rock"] },
-  { name: "Ржавый карьер", to: "До карьера", here: "Вы в карьере", risk: "Средне", info: "Железо, медь, уголь и камень. Лёгкая руда, но громил хватает", at: [70, 26], marks: ["ore", "copper", "coal", "rock", "zombie", "wolf", "crate", "tree"] },
+  { name: "Сосновый бор", to: "До бора", here: "Вы в Сосновом бору", risk: "Легко", info: "Сосны, берёзы, олени. Каждый раз другой лес", at: [32, 29], marks: ["birch", "tree", "deer", "wolf", "zombie", "crate", "rock"] },
+  { name: "Ржавый карьер", to: "До карьера", here: "Вы в карьере", risk: "Средне", info: "Железо, медь и уголь", at: [70, 26], marks: ["ore", "copper", "coal", "rock", "zombie", "wolf", "crate", "tree"] },
   { name: "Грузовое депо", to: "До депо", here: "Вы в депо", risk: "Опасно", info: "Платы для рации и Смотритель", at: [15, 12], marks: ["crate", "zombie", "friend", "tree"] },
   { name: "Тихая ферма", to: "До фермы", here: "Вы на ферме", risk: "Средне", info: "Дубы, кукуруза, яблоки, мёд, детали и погреб с припасами", at: [29, 71], marks: ["oak", "zombie", "wolf", "locked", "stairs", "tree", "rock"] },
-  { name: "Пустой городок", to: "До городка", here: "Вы в городке", risk: "Смертельно", info: "Толпы сильных зомби. Без брони не выжить, а лом и пила открывают лучшие места", at: [85, 85], marks: ["maple", "zombie", "locked", "stairs", "crate"] },
+  { name: "Пустой городок", to: "До городка", here: "Вы в городке", risk: "Смертельно", info: "Толпы сильных зомби. Без брони не выжить", at: [85, 85], marks: ["maple", "zombie", "locked", "stairs", "crate"] },
   { name: "Старая больница", to: "До больницы", here: "Вы у больницы", risk: "Смертельно", info: "Лекарства, броня военных и тот, с кого всё началось", at: [67, 69], marks: ["maple", "zombie", "locked", "stairs", "crate", "tree", "rock"] },
-  { name: "Старый бункер", to: "До бункера", here: "Вы у бункера", risk: "Смертельно", info: "Три этажа под землёй, без света. Солдаты, слухачи и тот, кто ими командует. Еда, броня и то, что искали все", at: [88, 46], marks: ["zombie", "locked", "stairs", "crate"] },
-  { name: "Торговый город", to: "До торгового города", here: "Вы у торгового города", risk: "Смертельно", info: "Двенадцать магазинов под одной крышей, а на крыше живой рынок. Внизу толпа и тот, кто катает тележки", at: [87.5, 57.4], marks: ["zombie", "locked", "stairs", "crate", "friend"] },
-  { name: "Дубовый лес", to: "До дубового леса", here: "Вы в дубовом лесу", risk: "Опасно", info: "Дубы, берёзы и волки. Здесь бросали машины и целые лагеря", at: [22, 40], marks: ["oak", "birch", "tree", "zombie", "wolf", "crate", "rock"] },
-  { name: "Глубокий рудник", to: "До рудника", here: "Вы на руднике", risk: "Опасно", info: "Свинец, сера и уголь, в глубине титан. Зомби здесь крепче", at: [78, 36], marks: ["lead", "sulfur", "coal", "ore", "rock", "zombie", "crate"] },
-  { name: "Чёрный лес", to: "До чёрного леса", here: "Вы в чёрном лесу", risk: "Смертельно", info: "Клёны и дубы, туман и те, кто в нём живёт. Сюда не идут без хорошего оружия", at: [12, 60], marks: ["maple", "oak", "zombie", "wolf", "crate", "rock"] }
+  { name: "Старый бункер", to: "До бункера", here: "Вы у бункера", risk: "Смертельно", info: "Три этажа под землёй, без света. Внутри солдаты", at: [88, 46], marks: ["zombie", "locked", "stairs", "crate"] },
+  { name: "Торговый город", to: "До торгового города", here: "Вы у торгового города", risk: "Смертельно", info: "Двенадцать магазинов, на крыше живой рынок", at: [87.5, 57.4], marks: ["zombie", "locked", "stairs", "crate", "friend"] },
+  { name: "Дубовый лес", to: "До дубового леса", here: "Вы в дубовом лесу", risk: "Опасно", info: "Дубы, волки и брошенные машины", at: [22, 40], marks: ["oak", "birch", "tree", "zombie", "wolf", "crate", "rock"] },
+  { name: "Глубокий рудник", to: "До рудника", here: "Вы на руднике", risk: "Опасно", info: "Свинец, сера и титан", at: [78, 36], marks: ["lead", "sulfur", "coal", "ore", "rock", "zombie", "crate"] },
+  { name: "Чёрный лес", to: "До чёрного леса", here: "Вы в чёрном лесу", risk: "Смертельно", info: "Клёны и туман. Без хорошего оружия не ходят", at: [12, 60], marks: ["maple", "oak", "zombie", "wolf", "crate", "rock"] }
 ];
 
 // least, most, how often. A gun in a box or a pocket is an old one: the last two numbers say how much of it is left.
@@ -455,8 +464,10 @@ export const LOOT = {
   field: { nails: [2, 4, 0.85], tape: [1, 1, 0.6], bolts: [1, 2, 0.6], zipgun: [1, 1, 0.15, 0.3, 0.8], rope: [1, 2, 0.4], cloth: [1, 2, 0.4], can: [1, 1, 0.35], water: [1, 1, 0.35], bandage: [1, 1, 0.3] },
   // Quarry and depot.
   army: { nails: [2, 3, 0.5], bolts: [1, 2, 0.5], tape: [1, 1, 0.35], powder: [1, 2, 0.4], plastic: [1, 3, 0.65], can: [1, 1, 0.35], water: [1, 1, 0.35], bandage: [1, 1, 0.45], spring: [1, 1, 0.12], pistol: [1, 1, 0.05, 0.1, 0.35] },
-  // The depot had trucks: now and then a canister stands in a box.
-  depot: { fuel: [1, 1, 0.3], nails: [2, 3, 0.5], bolts: [1, 2, 0.5], tape: [1, 1, 0.35], powder: [1, 2, 0.4], plastic: [1, 3, 0.65], can: [1, 1, 0.35], water: [1, 1, 0.35], bandage: [1, 1, 0.45], spring: [1, 1, 0.12], pistol: [1, 1, 0.05, 0.1, 0.35] },
+  // The depot had trucks: now and then a canister stands in a box, or a battery. Without one there is no motorcycle.
+  depot: { fuel: [1, 1, 0.3], battery: [1, 1, 0.14], nails: [2, 3, 0.5], bolts: [1, 2, 0.5], tape: [1, 1, 0.35], powder: [1, 2, 0.4], plastic: [1, 3, 0.65], can: [1, 1, 0.35], water: [1, 1, 0.35], bandage: [1, 1, 0.45], spring: [1, 1, 0.12], pistol: [1, 1, 0.05, 0.1, 0.35] },
+  // The black wood: whoever left these had come to stay.
+  black: { powder: [2, 4, 0.6], lead: [2, 4, 0.5], steel: [1, 2, 0.35], bolts: [2, 4, 0.5], bandage: [1, 2, 0.5], med: [1, 1, 0.2], kevlar: [1, 1, 0.25], fuel: [1, 1, 0.35], stew: [1, 1, 0.4], tape: [1, 2, 0.4], spring: [1, 1, 0.2], tube: [1, 1, 0.08], pistol: [1, 1, 0.08, 0.2, 0.5] },
 };
 
 // Chapters. A task counts an event; "fresh" tasks start counting with the step.
@@ -534,7 +545,7 @@ export const CHAPTERS = [
     { tasks: [t("build:garage", 1, "Построить гараж", "build:garage"), t("build:moto", 1, "Собрать мотоцикл", "build:moto")] },
   ] },
   { title: "Золотые руки", story: "Машину в одиночку не поднять. За дубовым лесом видели человека, который чинил всё, что ездит.", steps: [
-    { say: "На мотоцикле доеду. Ферма или городок, он где-то там.", tasks: [t("with:mechanic", 1, "Найти механика: ферма или городок", "mechanic")] },
+    { say: "Он где-то там: на ферме или в городке.", tasks: [t("with:mechanic", 1, "Найти механика: ферма или городок", "mechanic")] },
   ] },
   { title: "Крепость", part: "Орда", story: "Орда уже близко. Забор решит всё.", steps: [
     { say: "Двор открыт со всех сторон. Нужен забор.", tasks: [t("build:fort", 3, "Поставить забор вокруг дома", "build:wall")] },

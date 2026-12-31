@@ -44,6 +44,9 @@ import { HOMES, home as house } from '../../sever/homes.js'
 // @ts-ignore: plain JS game module
 import { BUILDS, FOLK } from '../../sever/data.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // Hours of play in one go: on a busy machine they take more than a minute, and vitest takes a run that has not listened to it
 // for so long for dead. Between two tests it is heard.
 afterEach(() => new Promise<void>((r) => { setImmediate(r) }))
@@ -86,7 +89,7 @@ describe('Sever people at home', () => {
     for (const k of ALL) expect([...seen[k]].sort(), k).toEqual(['chat', 'door', 'fire', 'well', 'work'])
     // He stood somewhere else the whole time, and nobody touched him.
     expect([v.s.x, v.s.z]).toEqual([14, 14])
-  })
+  }, 60000)
 
   it('work with their hands: strokes can be heard and seen, but only where he is near', () => {
     const v = village({ x: 1, z: 7 })
@@ -129,7 +132,7 @@ describe('Sever people at home', () => {
       // A new way is looked for when somebody sets out, and not in every picture.
       expect(searches / 20 / 3, 'searches for one of them in a minute').toBeLessThan(9)
     }
-  }, 60000)
+  }, 180000)
 
   it('make room for him and never hold him up', () => {
     const v = village(), p = v.of('gunsmith')
@@ -287,7 +290,7 @@ describe('Sever people at home', () => {
     const did = new Set<string>()
     v.run(SETTLE - 8, () => { if (p.at && !p.way) did.add(p.at.id) }, 0.1)
     expect([did.has('build'), p.logs > 25, p.home.fill]).toEqual([true, true, 'smelter'])
-  })
+  }, 60000)
 
   it('leave no trace in the saved game', () => {
     const v = village({ x: 2, z: 13 }), keys = JSON.stringify(Object.keys(v.s)), people = JSON.stringify(v.s.folk)

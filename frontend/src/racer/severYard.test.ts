@@ -12,6 +12,9 @@ import * as stock from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
 import { BUILDS, CHAPTERS, FORT, GRADES, ITEMS, LEVELS, LOOSE, MEND, STEPS } from '../../sever/data.js'
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 // There is no picture in these tests: a canvas that accepts everything is enough to build the places.
 vi.hoisted(() => {
   const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
