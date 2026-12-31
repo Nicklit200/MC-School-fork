@@ -510,7 +510,8 @@ export const CHAPTERS = [
   { title: "Ржавая жила", story: "Для брони и рации нужно железо. Его много в старом карьере.", steps: [
     // The furnace, the saw and the first three bars take eleven of them.
     { tasks: [t("get:iron", 12, "Добыть железо в карьере", "ore:2")] },
-    { tasks: [t("build:bench", 1, "Построить верстак дома", "build:bench")] },
+    // The first two things he builds. Whoever has mended his house before does not hear of it (had).
+    { tasks: [t("build:bench", 1, "Построить верстак дома", "build:bench"), t("build:home", 1, "Починить дом", "build:home", { had: true })] },
   ] },
   { title: "Огонь и металл", story: "Руда сама по себе бесполезна. Её нужно расплавить.", steps: [
     { tasks: [t("build:furnace", 1, "Построить плавильную печь", "build:furnace"), t("build:saw", 1, "Построить столярный стол", "build:saw")] },
@@ -548,8 +549,8 @@ export const CHAPTERS = [
     { say: "Он где-то там: на ферме или в городке.", tasks: [t("with:mechanic", 1, "Найти механика: ферма или городок", "mechanic")] },
   ] },
   { title: "Крепость", part: "Орда", story: "Орда уже близко. Забор решит всё.", steps: [
-    { say: "Двор открыт со всех сторон. Нужен забор.", tasks: [t("build:fort", 3, "Поставить забор вокруг дома", "build:wall")] },
-    { say: "Дерево долго не простоит.", tasks: [t("up", 3, "Укрепить забор кирпичом и сталью", "fort")] },
+    { say: "Двор открыт со всех сторон. Нужен забор.", tasks: [t("build:fort", 1, "Поставить забор вокруг дома", "build:wall")] },
+    { say: "Дерево долго не простоит.", tasks: [t("up", 1, "Укрепить забор кирпичом и сталью", "fort")] },
     { tasks: [t("build:siren", 1, "Построить сирену", "build:siren")] },
     { say: "Оружие, бинты, стены. Можно звать.", tasks: [t("horde", 1, "Отбить Орду", "siren")] },
   ] },

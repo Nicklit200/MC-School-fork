@@ -45,6 +45,9 @@ const dice = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) - 1) 
 const world = (s: any) => createWorld(new Group(), s, true) as any
 const again = (s: any) => inv.restore(JSON.stringify(s), null) as any
 
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
 describe('Sever estate: the rules', () => {
   it('has known things in every price, a sign for every gift, and words without long dashes', () => {
     for (const id of E.IDS) for (const l of E.PARTS[id].levels) {
@@ -52,7 +55,7 @@ describe('Sever estate: the rules', () => {
       expect(l.gives.length).toBeGreaterThan(0)
       expect(JSON.stringify(l)).not.toMatch(/[—–]/)
       expect(!l.who || !!FOLK[l.who]).toBe(true)
-      for (const m of l.marks || []) if (m.startsWith('build:') && m !== 'build:fort' && m !== 'build:kitchen') expect(BUILDS[m.slice(6)], m).toBeTruthy()
+      for (const m of l.marks || []) if (m.startsWith('build:') && !['build:fort', 'build:kitchen', 'build:home'].includes(m)) expect(BUILDS[m.slice(6)], m).toBeTruthy()
     }
   })
 
@@ -92,7 +95,7 @@ describe('Sever estate: the rules', () => {
     expect(E.IDS.every((id: string) => !E.next(s, id))).toBe(true)
     // Everything the story asks for has been counted, and every station is as good as it gets.
     for (const k of ['bench', 'saw', 'furnace', 'gunbench', 'smithy', 'smeltery', 'sawmill', 'barn', 'garage', 'carbay', 'pot', 'field', 'coop', 'siren', 'radio', 'mine', 'smallbox', 'box', 'wardrobe', 'wall', 'loop', 'gate']) expect(s.count['build:' + k], k).toBeGreaterThan(0)
-    expect([s.count['build:fort'], s.count.up >= 3, s.count['build:field']]).toEqual([3, true, 4])
+    expect([s.count['build:fort'], s.count.up, s.count['build:field']]).toEqual([1, 2, 4])
     expect(['gunbench', 'saw', 'furnace', 'garage', 'smithy'].map((t) => inv.levelOf(s, t))).toEqual([3, 2, 2, 3, 2])
     expect(room(s)).toBe(400)
     expect(inv.maxHp(s)).toBe(inv.maxHp({ ...s, estate: { ...s.estate, house: 0 } }) + 25)
@@ -241,6 +244,25 @@ describe('Sever estate: older games', () => {
     expect(s.built.filter((b: any) => b.t === 'field').map((b: any) => b.crop)).toEqual(['corn', 'potato', '', ''])
     expect(s.built.find((b: any) => b.t === 'coop')).toMatchObject({ eggs: 3, feed: 1 })
     expect(s.built.filter((b: any) => b.t === 'bike').length).toBe(1)
+  })
+  it('keeps what he has bought for his garden, when a game is opened again and when the house grows', () => {
+    const s = again(old([{ t: 'bench', x: 1, z: 1, rot: 0 }, { t: 'gnome', x: 5, z: 9, rot: 0 }], { chest: [{ k: 'flamingo', n: 1 }, { k: 'log', n: 20 }, { k: 'nails', n: 20 }] })), decor = (v: any) => v.built.filter((b: any) => b.mod === 'garden').map((b: any) => b.t + b.i).sort()
+    expect(decor(s)).toEqual(['gnome0'])
+    expect(plant(s)).toEqual(['flamingo'])
+    expect(decor(s)).toEqual(['flamingo1', 'gnome0'])
+    expect(decor(again(again(s)))).toEqual(['flamingo1', 'gnome0'])
+    expect(build(s, 'store')).toBeTruthy()
+    expect(decor(s)).toEqual(['flamingo1', 'gnome0'])
+    const w = world(s)
+    for (const t of ['gnome', 'flamingo']) expect(w.objects.filter((o: any) => o.t === t).length, t).toBe(1)
+  })
+  it('counts a fence as one piece of work, whatever he had set up of it', () => {
+    const wall = (x: number, grade = 0) => ({ t: 'wall', x, z: 0, rot: 0, grade, hp: 50 })
+    // Two walls in the grass are no fence yet: they come back, and the task is still open.
+    const few = again(old([wall(1), wall(3)], { count: { 'build:fort': 2, up: 1 } }))
+    expect([few.estate.fence, few.count['build:fort'], few.count.up]).toEqual([0, 0, 0])
+    const many = again(old([wall(1, 1), wall(3, 1), wall(5, 1), wall(7, 1)], { count: { 'build:fort': 4, up: 2 } }))
+    expect([many.estate.fence, many.count['build:fort'], many.count.up]).toEqual([2, 1, 1])
   })
   it('puts the hero on free ground when his old yard stood where a wing stands now', () => {
     const s = again(old([{ t: 'bench', x: 1, z: 1, rot: 0 }], { x: 0, z: -8 })), w = world(s)

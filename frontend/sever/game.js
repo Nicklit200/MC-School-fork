@@ -841,7 +841,8 @@ function housed(k) {
   const h = s.folk[k], t = TALK[k], words = met(s, k) ? [] : [t.who];
   if (!guest(s, k)) return;
   delete h.raw;
-  h.t = s.time;
+  const [x, z, rot] = homeOf(s, k).spot;
+  Object.assign(h, { x, z, rot, t: s.time });
   if (!s.track || s.track === spotOf(s, k)) s.track = FOLK[k].line;
   for (const o of world.objects) if (o.folk === k) { if (o.rig) o.name = nameOf(s, k); else o.guest = false; }
   note(s, "housed");
@@ -2983,7 +2984,7 @@ function hud() {
   if (job?.o.sill) $("tip").style.setProperty("--p", den.share(swing > 0 && !struck) + "%");
   $("tip").classList.toggle("shut", !!bar && !job);
   const step = current(s), chapter = step ? CHAPTERS[step.chapter] : null;
-  let html = step ? "<b>" + chapter.title + "</b>" + step.tasks.map((t) => { const p = Math.max(0, progress(s, t)); return p >= t.n ? '<span class="ok">' + glyph("check") + t.text + "</span>" : "<span><i></i>" + t.text + (t.n > 1 ? "<em>" + p + "/" + t.n + "</em>" : "") + "</span>"; }).join("") : "<b>Свободная игра</b><span><i></i>Исследуйте район</span>";
+  let html = step ? "<b>" + chapter.title + "</b>" + step.tasks.filter((t) => !(t.had && s.base[t.key])).map((t) => { const p = Math.max(0, progress(s, t)); return p >= t.n ? '<span class="ok">' + glyph("check") + t.text + "</span>" : "<span><i></i>" + t.text + (t.n > 1 ? "<em>" + p + "/" + t.n + "</em>" : "") + "</span>"; }).join("") : "<b>Свободная игра</b><span><i></i>Исследуйте район</span>";
   const e = errand(s), side = sideways();
   if (e) html = '<div class="' + (side ? "off" : "") + '">' + (step || !side ? html : "") + '</div><div class="' + (side ? "" : "off") + '"><b>' + e.title + "</b><span><i></i>" + e.text + (e.n ? "<em>" + e.p + "/" + e.n + "</em>" : "") + "</span></div>";
   $("quest").classList.toggle("two", !!e && !!step);

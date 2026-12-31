@@ -193,6 +193,8 @@ export function hen(i) {
   const root = g.mesh(), head = new T.Group();
   head.position.set(0, 0.34, 0.13);
   h.mesh(head);
+  // Five little heads are not worth five shadows.
+  head.traverse((m) => (m.castShadow = false));
   root.add(head);
   root.userData.head = head;
   return root;

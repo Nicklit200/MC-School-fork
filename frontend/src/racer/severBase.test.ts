@@ -108,7 +108,7 @@ describe('Sever base in the game', () => {
       // Nothing for the player has a long dash, and nothing is empty.
       expect(text('#base aside'), id).not.toMatch(/[–—]|undefined|NaN|null/)
     }
-    op('close').click()
+    op('shut').click()
     run(1)
     expect([g.base.on, g.paused, $('#base').hidden]).toEqual([false, false, true])
   })

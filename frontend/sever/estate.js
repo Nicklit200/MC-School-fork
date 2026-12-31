@@ -16,7 +16,7 @@ import { arrange, isShelf, pay, stow } from "./stock.js";
 // goal: under which names the tasks ask for it, "up:" for a station that gets better.
 export const PARTS = {
   house: { name: "Дом", levels: [
-    { name: "Починенный дом", say: "Крыша не течёт, стены целые", cost: { log: 8, stone: 4, nails: 4 }, gives: [["heart", "+5 здоровья"], ["home", "Стены и крыша"]], goal: ["house"] },
+    { name: "Починенный дом", say: "Крыша не течёт, стены целые", cost: { log: 8, stone: 4, nails: 4 }, gives: [["heart", "+5 здоровья"], ["home", "Стены и крыша"]], marks: ["build:home"], goal: ["house", "build:home"] },
     { name: "Крепкий дом", say: "Веранда, балки, свой насос", who: "carpenter", cost: { plank: 20, birchplank: 16, stone: 24, nails: 16, bolts: 8, steel: 4 }, gives: [["heart", "+15 здоровья"], ["shield", "Забор на 40% крепче"], ["drop", "Своя вода"]], goal: ["up:house"] },
     { name: "Усадьба", say: "Второй этаж, стекло и терраса", who: "carpenter", cost: { oakplank: 14, mapleplank: 8, stone: 20, steel: 8, plastic: 8, copperbar: 6, bolts: 12 }, gives: [["heart", "+25 здоровья"], ["home", "Второй этаж"], ["mend", "Дома раны заживают вдвое быстрее"]] },
   ] },
@@ -58,9 +58,9 @@ export const PARTS = {
     { name: "Теплица", say: "Стекло, тепло и свет", who: "farmer", cost: { plank: 10, steel: 6, plastic: 10, copperbar: 3, bolts: 6 }, gives: [["sprout", "Всё созревает в полтора раза быстрее"]] },
   ] },
   fence: { name: "Забор", levels: [
-    { name: "Частокол", say: "Брёвна, заострённые сверху, и ворота", cost: { log: 24, plank: 4, nails: 8 }, gives: [["wall", "Орда останется снаружи"], ["gun", "Стрелять можно через щели"]], marks: ["build:fort", "build:fort", "build:fort", "build:wall", "build:loop", "build:gate"], goal: ["build:wall", "build:loop", "build:fort", "build:gate"] },
-    { name: "Кирпич и сталь", say: "Кирпичные столбы, стальные прутья", cost: { stone: 36, ingot: 10, bolts: 8 }, gives: [["wall", "Вдвое крепче"]], marks: ["up", "up", "up"], goal: ["fort"] },
-    { name: "Стена", say: "Каменная стена, фонари и башня", cost: { stone: 40, plate: 10, steel: 6, bolts: 10, copperbar: 4 }, gives: [["wall", "Впятеро крепче брёвен"], ["gun", "Башня для стрелка"]], marks: ["up", "up", "up", "build:steelfence"], goal: ["build:steelfence"] },
+    { name: "Частокол", say: "Брёвна, заострённые сверху, и ворота", cost: { log: 24, plank: 4, nails: 8 }, gives: [["wall", "Орда останется снаружи"], ["gun", "Стрелять можно через щели"]], marks: ["build:fort", "build:wall", "build:loop", "build:gate"], goal: ["build:wall", "build:loop", "build:fort", "build:gate"] },
+    { name: "Кирпич и сталь", say: "Кирпичные столбы, стальные прутья", cost: { stone: 36, ingot: 10, bolts: 8 }, gives: [["wall", "Вдвое крепче"]], marks: ["up"], goal: ["fort"] },
+    { name: "Стена", say: "Каменная стена, фонари и башня", cost: { stone: 40, plate: 10, steel: 6, bolts: 10, copperbar: 4 }, gives: [["wall", "Впятеро крепче брёвен"], ["gun", "Башня для стрелка"]], marks: ["up", "build:steelfence"], goal: ["build:steelfence"] },
   ] },
   mast: { name: "Мачта", levels: [
     { name: "Сирена", say: "Рупор на крыше", at: "bench", cost: { ingot: 2, copperbar: 1, tape: 1 }, gives: [["horn", "Созывает Орду, когда вы готовы"]], marks: ["build:siren"], goal: ["build:siren"] },
@@ -148,7 +148,7 @@ function raise(s, q) {
 // something better has taken the place of goes. Nothing that lies in it is lost.
 export function sync(s) {
   s.home = { t: "house", grade: Math.max(0, levelOf(s, "house") - 1), mod: "house" };
-  const list = stations(s), left = s.built.filter((b) => b.mod), now = [];
+  const list = stations(s), own = (b) => !b.mod || b.mod === "garden", left = s.built.filter((b) => !own(b)), now = [];
   for (const q of list) {
     let i = left.findIndex((b) => b.t === q.t && b.i === q.i);
     if (i < 0 && q.mod !== "fence") i = left.findIndex((b) => b.t === q.t);
@@ -163,7 +163,9 @@ export function sync(s) {
   for (const b of left) for (const o of [...(b.store || []), ...Object.entries(held(b)).map(([k, n]) => ({ k, n }))]) if (o) shelve(s, o.k, o.n, o.w);
   // What he rides stays where he has left it, unless a wall stands there now.
   for (const b of s.built) if (b.loose && Object.entries(WINGS).some(([id, r]) => (levelOf(s, id) || id === "house") && inside(b.x, b.z, r, 0.8))) delete b.loose;
-  s.built.splice(0, s.built.length, ...s.built.filter((b) => !b.mod), ...now);
+  // What he has bought for his garden stands where it stood.
+  for (const b of s.built) if (b.mod === "garden") Object.assign(b, at(GARDEN[(b.i || 0) % GARDEN.length]));
+  s.built.splice(0, s.built.length, ...s.built.filter(own), ...now);
   // Nothing he has pushed about stands where a wall stands now.
   const car = s.spots?.truck;
   if (car && !s.built.find((b) => b.t === "carbay")?.car && Object.entries(WINGS).some(([id, r]) => levelOf(s, id) && inside(car[0], car[1], r, 1.5))) delete s.spots.truck;
@@ -313,8 +315,11 @@ export function settleIn(s) {
   const told = {};
   for (const id of IDS) for (const l of PARTS[id].levels.slice(0, e[id])) for (const k of l.marks || []) told[k] = (told[k] || 0) + 1;
   s.count ||= {};
-  if (s.mended?.length) note(s, "up", s.mended.length);
   for (const [k, n] of Object.entries(told)) s.count[k] = Math.max(s.count[k] || 0, n);
+  // The fence is one piece of work now. Two walls in the grass were none yet.
+  for (const k of ["build:fort", "up"]) s.count[k] = told[k] || 0;
+  // Whoever has mended his house already is not asked to.
+  if (told["build:home"]) (s.base ||= {})["build:home"] = 1;
   s.mended = [];
   s.spots = {};
   const gone = ["floor", "wall", "loop", "gate", "steelfence"], keep = [...s.built];

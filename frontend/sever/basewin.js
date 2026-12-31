@@ -70,7 +70,7 @@ export function createBase(g) {
   function draw() {
     const ready = many(s);
     if (!root.firstChild) {
-      root.innerHTML = '<div class="view"></div><h1>База</h1><div class="flags"></div><aside></aside><nav></nav><button data-op="close" class="x" aria-label="Закрыть">' + glyph("close") + "</button>";
+      root.innerHTML = '<div class="view"></div><h1>База</h1><div class="flags"></div><aside></aside><nav></nav><button data-op="shut" class="x" aria-label="Закрыть">' + glyph("close") + "</button>";
       root.querySelector("nav").innerHTML = IDS.map((i) => '<button data-op="part:' + i + '" aria-label="' + PARTS[i].name + '"><i class="pic"></i><span>' + (PARTS[i].short || PARTS[i].name) + "</span></button>").join("");
       root.querySelector(".flags").innerHTML = IDS.map((i) => '<button data-op="part:' + i + '" data-flag="' + i + '" aria-label="' + PARTS[i].name + '" hidden>' + glyph("craft") + "</button>").join("");
     }
@@ -105,6 +105,8 @@ export function createBase(g) {
     goal.set(((q.r[0] + q.r[2]) / 2) * (ring ? 0 : 0.42) + 0.6, 0, ((q.r[1] + q.r[3]) / 2) * (ring ? 0.2 : 0.42) - 1);
     want = q.ring ? 60 : 47;
     U.mark.value.set(q.r[0] - 0.3, q.r[1] - 0.3, q.r[2] + 0.3, q.r[3] + 0.3);
+    // The fence goes all around: it alone glows, and not everything inside it.
+    U.hollow.value = q.ring ? 1.4 : 0;
     if (ghost) { ghost.removeFromParent(); wipe(ghost); ghost = null; }
     due = 2;
     draw();
@@ -129,7 +131,7 @@ export function createBase(g) {
     // A second tap on a window that is gone already builds nothing more.
     if (!on || !b || b.disabled) return;
     const [op, a] = b.dataset.op.split(":");
-    if (op === "close") return close();
+    if (op === "shut") return close();
     if (op === "part") return choose(a);
     if (op === "fix") { const n = g.fix(); if (n) { g.play("build"); draw(); } return; }
     if (op === "build" && can(s, id)) { const i = id; if (g.build(i)) leave(); else draw(); }
