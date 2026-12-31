@@ -160,6 +160,8 @@ describe('Sever: dying in the game', () => {
     const now = written()
     expect([now.zone, has(now.bag), now.due, now.took, now.trips, JSON.stringify(now.gear)]).toEqual([0, [], undefined, undefined, trips + 1, gear])
     expect([now.hp, now.food >= 45, now.water >= 45, now.risen, now.dead]).toEqual([70, true, true, false, []])
+    // Whoever has not seen the card because the page went away is told at the next start.
+    expect(now.news).toEqual({ died: true })
     expect([g.panel.mode, text('.dialog h1'), text('.dialog .why'), [...document.querySelectorAll('.gone li')].map((e) => e.getAttribute('aria-label')), $('#overlay').className]).toEqual(['dialog', 'Вы погибли', 'Причина: зомби', ['Велосипедная цепь', 'Сосновое бревно, 12', 'Топор'], 'view-dialog doom'])
     expect([...document.querySelectorAll('#overlay button')].map((e) => e.textContent)).toEqual(['Домой'])
     // He goes down on his back while the picture gets dark. The rest of the world stands still.
@@ -168,7 +170,7 @@ describe('Sever: dying in the game', () => {
     expect([g.hero().g.rotation.x < -1.3, Math.hypot(g.hero().g.position.x - at.x, g.hero().g.position.z - at.z) > 0.2, document.body.classList.contains('dead')]).toEqual([true, true, true])
     await press()
     g.update(DT)
-    expect([s.zone, has(s.bag), document.body.classList.contains('dead'), g.hero().g.rotation.x, g.world.zone ?? 0]).toEqual([0, [], false, 0, 0])
+    expect([s.zone, has(s.bag), document.body.classList.contains('dead'), g.hero().g.rotation.x, s.news, written().news]).toEqual([0, [], false, 0, undefined, undefined])
   })
 
   it('of hunger out there as well: the rule is the same whatever it was', async () => {
@@ -242,6 +244,7 @@ describe('Sever: dying in the game', () => {
     Object.assign(s, { wave: 1, raid: 'horde' })
     g.hurtHero(500)
     const now = written(), all = [...now.bag, ...now.chest]
+    expect(now.news).toBeUndefined()
     expect([inv.sumOf(all, 'log'), inv.sumOf(all, 'bandage'), inv.sumOf(all, 'axe'), now.wave, now.raid]).toEqual([11, 3, 1, 0, null])
     expect([text('.dialog h1'), text('.dialog p'), $('#overlay').className]).toEqual(['Вы потеряли сознание', 'Причина: зомби. Вы очнётесь в доме, все вещи целы. Орда ушла.', 'view-dialog'])
     await press()

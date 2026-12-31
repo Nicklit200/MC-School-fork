@@ -107,11 +107,13 @@ describe('Sever: the words for it', () => {
   })
 
   it('and what helps, by what he goes on and by what he has in his hands', () => {
-    const all = ['', 'bike', 'moto', 'grom'].flatMap((on) => [true, false].flatMap((gun) => [true, false].flatMap((spare) => [true, false].map((ram) => how({ on, gun, spare, ram })))))
+    const all = ['', 'bike', 'moto', 'grom'].flatMap((on) => [true, false].flatMap((gun) => [true, false].flatMap((spare) => [true, false].flatMap((ram) => [true, false].map((first) => how({ on, gun, spare, ram, first }))))))
     expect(how({ gun: true })).toBe('Стреляйте и добегите: убитые не вернутся')
     expect(how({ on: 'bike', gun: true })).toMatch(/доезжайте/)
     // On foot and on the bicycle nothing kills but shots: without a gun he is told so, and where one is to be had.
     expect([how({ spare: true }), how({ on: 'bike', spare: true }), how({})]).toEqual(['Возьмите огнестрел: зачищают выстрелами', 'Возьмите огнестрел: зачищают выстрелами', 'Зачищают выстрелами. Соберите самопал'])
+    // The very first way is meant for empty hands: he has nothing to make a gun of yet.
+    expect([how({ first: true }), how({ first: true, spare: true }), how({ first: true, gun: true })]).toEqual(['Зачищают выстрелами. Пока просто бегите', 'Возьмите огнестрел: зачищают выстрелами', 'Стреляйте и добегите: убитые не вернутся'])
     // Whoever sits in the car does not shoot, and on the motorcycle he need not.
     expect([how({ on: 'grom', gun: true }), how({ on: 'grom', ram: true }), how({ on: 'moto' })]).toEqual(['Давите мелких и доезжайте: не вернутся', 'Давите всех и доезжайте: не вернутся', 'Сбивайте мелких и доезжайте: не вернутся'])
     // One short line each, on the narrowest phone as well, and nothing that depends on who the hero is.
@@ -160,6 +162,10 @@ describe('Sever: a road in percent, in the game', () => {
     s.gear.gun = null
     pack(1)
     expect(says()).toEqual(['Трасса зачищена на 38%', 'Зачищают выстрелами. Соберите самопал', 'Огнестрела нет: в тумане только уклоняться'])
+    delete s.count['once:gate']
+    pack(1)
+    expect(says()[1]).toBe('Зачищают выстрелами. Пока просто бегите')
+    s.count['once:gate'] = 1
     s.chest[0] = inv.make('pistol')
     pack(1)
     expect(says()[1]).toBe('Возьмите огнестрел: зачищают выстрелами')

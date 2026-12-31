@@ -1353,6 +1353,8 @@ function perish(out) {
   const home = s.count["open:chest"] ? unload(s) : null;
   delete s.took;
   [s.x, s.z] = RECOVER;
+  // Should the page go away before he has seen the card, he is told at the next start: nothing of his ever just vanishes.
+  if (out) s.news = { ...s.news, died: true };
   save();
   return { lost, home, who };
 }
@@ -1396,6 +1398,7 @@ function comeTo() {
   void veil.offsetWidth;
   veil.style.transition = "";
   trunk = null;
+  if (s.news) { delete s.news.died; if (!Object.keys(s.news).length) delete s.news; }
   load();
   saddle.upright(hero);
   [s.x, s.z] = RECOVER;
@@ -3723,11 +3726,12 @@ function loop(now) {
 // Said once to somebody who played before something was changed: a card, one line for every thing. What there is to do about
 // it follows by itself: the star glows as long as there are points, and the new trace is the one he is after.
 function news() {
-  const { guns, points: n, store, folk, ride, back, full, fog, allies, horn, car, district, moved, estate, pack, rig: parted, crafts: hands, death } = s.news, list = [];
+  const { guns, points: n, store, folk, ride, back, full, fog, allies, horn, car, district, moved, estate, pack, rig: parted, crafts: hands, death, died } = s.news, list = [];
   delete s.news;
   if (back) list.push(["home", full ? TIGHT : BACK]);
   // His yard has become one great house: everything he had built is a part of it.
   if (estate) { list.push(["home", "Двор стал одним большим домом, всё построенное теперь его части. Новые комнаты растут сами: нажмите кнопку с домиком."]); if (estate.length) list.push(["home", "Стены и полки разобрали. На склад вернулось: " + estate.sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => ITEMS[k].name.toLowerCase() + ", " + n).join("; ") + (estate.length > 4 ? " и ещё" : "") + "."]); }
+  if (died) list.push(["home", "Вы погибли и очнулись дома. Всё, что было в рюкзаке, пропало."]);
   if (death) list.push(["zombie", "Кто погиб вне дома, теряет теперь всё из рюкзака. Что в руках и на себе, остаётся."]);
   if (pack) list.push(["home", "Рюкзаки стали меньше. Что не влезло, лежит дома на полках."]);
   if (fog) list.push(["zombie", "На дорогах снова толпы зомби. Открытые места открыты."]);
