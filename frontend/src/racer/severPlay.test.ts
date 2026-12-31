@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// This file plays for a minute and more without a pause. Between two tests the worker has to hear the answers of vitest, otherwise that
+// one gives up on it although every test has passed.
+const pause = globalThis.setImmediate
+afterEach(() => new Promise<void>((done) => { pause(() => done()) }))
 
 // The machine of the checks is a slow one: a long game in a test may take its time.
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })

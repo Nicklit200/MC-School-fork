@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// This file plays for a minute and more without a pause. Between two tests the worker has to hear the answers of vitest, otherwise that
+// one gives up on it although every test has passed.
+const pause = globalThis.setImmediate
+afterEach(() => new Promise<void>((done) => { pause(() => done()) }))
 import { intoHouse } from './severHouse'
 // @ts-ignore: plain JS game module
 import { sync } from '../../sever/estate.js'
