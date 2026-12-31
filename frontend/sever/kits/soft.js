@@ -1,6 +1,7 @@
 // Rope, cloth, bandage, first aid: what he twists, weaves and rolls, see kits.js. All of it is soft, and soft things bend under his hand.
 // So nothing here is a stiff piece that is pushed about: threads and cloth are worked out anew in every picture, from how much of the
-// work is done. Their corners always come in the same order, that is why bend() can lay the new ones over the old ones.
+// work is done. Their corners always come in the same order, so the new ones are simply laid over the old ones: tubes() and sheet() write
+// into what is there already, see cornersOf().
 import { steps } from "../brushes.js";
 
 const P = Math.PI, { sin, cos, min, max, abs, hypot, floor, sqrt, sign } = Math;
@@ -105,7 +106,8 @@ const KNOT = (() => {
 // turned: so many radians of rope lie there, tie: how much of the knot. from, way: where he has begun, and which way round he goes.
 function rope(turned, tie, how) {
   const T = COIL.thick, { from, way } = how;
-  const loops = [0, 1].map((k) => Array.from({ length: CUTS[k] + 1 }, (_, i) => { const end = endOf(k, how), t = min(turned, (i / CUTS[k]) * end), [r, h] = lane(k, t), tip = turned >= end ? 1 : sqrt(span(turned - t, 0, 0.42)); return [...onRing(r, from + way * t, h), turned > 0 ? T * tip * mix(0.3, 1, soft(span(t, 0, 0.3))) * mix(1, 0.3, soft(span(t, end - 0.25, end))) : 0, (t * r * 2 * P) / LAY]; }));
+  // How far it is twisted goes by the way along the rope itself.
+  const loops = [0, 1].map((k) => { const end = endOf(k, how); let far = 0, was = 0; return Array.from({ length: CUTS[k] + 1 }, (_, i) => { const t = min(turned, (i / CUTS[k]) * end), [r, h] = lane(k, t), tip = turned >= end ? 1 : sqrt(span(turned - t, 0, 0.42)); return [...onRing(r, from + way * t, h), turned > 0 ? T * tip * mix(0.3, 1, soft(span(t, 0, 0.3))) * mix(1, 0.3, soft(span(t, end - 0.25, end))) : 0, ((far += (t - was) * r), (was = t), (far * 2 * P) / LAY)]; }); });
   const last = tie * (KNOT.length - 1), wide = 1 + 0.4 * (1 - soft(span(tie, 0.55, 0.95)));
   return [...loops, KNOT.map((_, i) => { const u = min(i, last), k = min(KNOT.length - 2, floor(u)), [a, b] = [KNOT[k], KNOT[k + 1]], m = a.map((c, j) => mix(c, b[j], u - k)); return [m[0], m[1], m[2] < 0 ? m[2] * wide : m[2], tie > 0 ? m[3] * sqrt(span(last - i, -1, 2)) : 0, m[4]]; })];
 }
@@ -162,14 +164,20 @@ const EDGE = [[0, 0], [0.012, 0], [0.023, 0], [0.027, 1], [0.037, 1], [0.041, 0]
 const ROWS = [...EDGE, ...[0.069, 0.083, 0.097, 0.11, AT(2), AT(2), 0.137, 0.15, 0.158, 0.166, 0.173, 0.18, AT(3), AT(3), 0.193, 0.203, 0.216, 0.231, AT(4), AT(4), 0.262, 0.279, 0.297].map((d) => [d, 0]), ...EDGE.map(([d, q]) => [LOOM.long - d, q]).reverse()].map(([d, q], j, l) => ({ d, q, first: j > 0 && l[j - 1][0] === d }));
 // Soft creases: [where: a, d, which way they run, how long, how wide, how high].
 const CREASES = [[-0.15, 0.05, 0.7, 0.13, 0.017, 0.008], [-0.03, 0.09, 1.25, 0.1, 0.021, 0.007], [0.07, 0.11, 2.2, 0.12, 0.018, 0.0075], [-0.2, 0.13, 0.2, 0.09, 0.016, 0.006], [0.02, 0.02, 0.35, 0.1, 0.015, 0.005], [0.16, 0.08, 1.1, 0.07, 0.016, 0.006], [-0.1, 0.33, 0.5, 0.1, 0.015, 0.006], [0.12, 0.32, 2.7, 0.1, 0.014, 0.006]];
-const creased = (list, a, d) => list.reduce((h, [p, q, w, l, s, up]) => { const x = a - p, y = d - q, t = x * cos(w) + y * sin(w), o = y * cos(w) - x * sin(w); return h + up * Math.exp(-((o / s) ** 2) - (t / l) ** 2); }, 0), crease = (a, d) => creased(CREASES, a, d);
+const ready = (list) => list.map(([a, d, w, long, wide, up]) => [a, d, cos(w), sin(w), 1 / long ** 2, 1 / wide ** 2, up]), CREASED = ready(CREASES);
+function creased(list, a, d) {
+  let h = 0;
+  for (const q of list) { const x = a - q[0], y = d - q[1], t = x * q[2] + y * q[3], o = y * q[2] - x * q[3], e = o * o * q[5] + t * t * q[4]; if (e < 7) h += q[6] * Math.exp(-e); }
+  return h;
+}
+const crease = (a, d) => creased(CREASED, a, d);
 // Where a point of the open cloth lies when it is folded so far, from 0 to 1. The far edge comes a little later than the rest.
 function folded(a, d, over) {
   const { fold, round: r, w } = LOOM, up = fold - d, wave = 0.003 * sin(a * 17 + d * 9) * sin(d * 21 + 1) + 0.0018 * sin(a * 31 - d * 14), soften = over ** 3;
-  let b = d, h = 0.004 + wave + 0.004 * (a / w) ** 2 + crease(a, d) * soften * 1.35;
+  let b = d, h = 0.0085 + wave + 0.003 * (a / w) ** 2 + crease(a, d) * soften * 1.35;
   if (up > 0 && over > 0) {
     const turn = over * P, bend = (-1.7 * sin(over * P)) / fold, n = 14, step = up / n, low = d > 0.06 ? 0 : 1;
-    b = fold; h = 0.004 + wave * (1 - over);
+    b = fold; h = 0.0085 + wave * (1 - over);
     for (let i = 0; i < n; i++) { const s = (i + 0.5) * step, v = min(turn, s / r) + bend * max(0, s - r * turn) * 0.9; b -= cos(v) * step; h += sin(v) * step; }
     // On top it lies softly: high at the fold, flat towards its edge, a little askew, and one corner has turned over.
     h += soften * (wave * 1.4 + crease(a, d) * 1.5 - 0.015 * span(up, 0.04, fold));
@@ -201,6 +209,8 @@ function warp(hank, over, hum) {
 // wove: how many bands of it are woven, of so many. way: from which side the last one comes, 1 is from the left.
 function woven(wove, over, bands = 3, way = 1) {
   const { w, long } = LOOM, band = min(bands - 1, floor(wove)), done = wove >= bands ? 1 : wove - band, high = long / bands, from = band * high;
+  // As long as nothing is woven all of it is one single point.
+  if (wove <= 0) return () => [0, FAR + LOOM.fold + 0.1, -0.004];
   return (i, j) => {
     const { d, first } = ROWS[j], a = COLS[i], t = (d - from) / high;
     if (wove >= bands || t < -1e-9 || (abs(t) < 1e-9 && !first && j)) return folded(a, d, over);
@@ -216,7 +226,7 @@ const NU = COLS.length - 1, NV = ROWS.length - 1, hem = (i, j) => (i === 0 || j 
 // All of it at one moment. at: where the shuttle is, from -1 to 1.
 function loom(c, { hank = 1, wove = 0, over = 0, hum = 0, shuttle = 0, at = -1, bands = 3, way = 1 }) {
   tubes(warp(hank, over, hum), THIN, cornersOf(c.own("threads")));
-  sheet(NU, NV, woven(wove, over, bands, way), hem, cornersOf(c.own("+cloth")));
+  sheet(NU, NV, woven(wove, over, bands, way), wove > 0 ? hem : () => 0, cornersOf(c.own("+cloth")));
   tubes(spindle(shuttle ? at * 0.262 : 0, FAR + ((min(bands - 1, floor(wove)) + 0.45) * LOOM.long) / bands, shuttle ? -0.03 : -0.008, shuttle), ROUND, cornersOf(c.own("+shuttle")));
 }
 
@@ -229,7 +239,7 @@ const rip = (() => { const r = dice(61); return Array.from({ length: NS + 1 }, (
 // open: how far the packet has unfolded, rolled: how much of the winding is done, flap: how high the free end is still in the air.
 function strip(s, v, { open = 1, rolled = 0, flap = 0 }) {
   const { half, into, core, turn, left } = GAUZE, long = GAUZE.long, k = clamp(floor((s / long) * NS), 0, NS), in2 = into * rolled, b0 = v * half + (abs(v) > 0.99 ? rip[k][v > 0 ? 1 : 0] * (s < in2 ? 0.3 : 1) : 0), wave = 0.0022 * sin(s * 23 + v) * sin(v * 2.4 + s * 7);
-  let a = left + s - 0.5 * in2, h = 0.0045 + wave, b = b0;
+  let a = left + s - 0.5 * in2, h = 0.0075 + wave, b = b0;
   if (open < 1) {
     const q = PACK[clamp(Math.round((s / long) * (PACK.length - 1)), 0, PACK.length - 1)], back = floor(s / 0.23) % 2, t = (s % 0.23) / 0.23;
     a = mix(MID + q[0], a, open); h = mix(0.004 + q[1] * 1.15 + wave * 0.6, h, open) + sin(open * P) * (0.02 + 0.075 * back * sin(t * P));
@@ -237,7 +247,7 @@ function strip(s, v, { open = 1, rolled = 0, flap = 0 }) {
   }
   if (rolled > 0) {
     const R = sqrt(core ** 2 + (turn * in2) / P), at = left + 0.5 * in2;
-    if (s < in2) { const r = sqrt(core ** 2 + (turn * max(0, s)) / P), w = (2 * P * (R - r)) / turn; a = at - r * sin(w); h = 0.0045 + R - r * cos(w); b = b0 + 0.0045 * sin(w * 0.8 + 1) * rolled; }
+    if (s < in2) { const r = sqrt(core ** 2 + (turn * max(0, s)) / P), w = (2 * P * (R - r)) / turn; a = at - r * sin(w); h = 0.0075 + R - r * cos(w); b = b0 + 0.0045 * sin(w * 0.8 + 1) * rolled; }
     else { const t = (s - in2) / max(0.05, long - in2), free = rolled ** 2; b = b0 + free * 0.04 * t ** 2; a -= free * 0.02 * t * v; h += free * (0.011 * sin(t * P * 1.6) ** 2 * (1 + 0.5 * v) + flap * 0.11 * sin(t * P * 0.75) * t); }
   }
   return [a, b, -h];
@@ -296,15 +306,16 @@ function gauze(c, wet, how, grown) {
 
 // ---------- the first aid bag ----------
 // A soft body, told by u from its left side (-1) to its right (1) and v from its upper edge (-1) to its lower one (1). high: its belly.
-const BAG = { w: 0.25, mid: 0.02, half: 0.178, high: 0.082 }, BUMPS = [[-0.17, 0.12, 0.8, 0.07, 0.016, 0.006], [0.18, 0.13, 2.3, 0.07, 0.016, 0.006], [-0.19, -0.07, 2.2, 0.06, 0.014, 0.005], [0.2, -0.05, 0.9, 0.06, 0.014, 0.005], [-0.06, 0.165, 0.2, 0.06, 0.012, 0.004], [0.1, 0.17, 2.9, 0.05, 0.012, 0.004]];
+const BAG = { w: 0.25, mid: 0.02, half: 0.178, high: 0.082 }, BUMPS = ready([[-0.17, 0.12, 0.8, 0.07, 0.016, 0.006], [0.18, 0.13, 2.3, 0.07, 0.016, 0.006], [-0.19, -0.07, 2.2, 0.06, 0.014, 0.005], [0.2, -0.05, 0.9, 0.06, 0.014, 0.005], [-0.06, 0.165, 0.2, 0.06, 0.012, 0.004], [0.1, 0.17, 2.9, 0.05, 0.012, 0.004]]);
 const full = (t) => sqrt(max(0, 1 - abs(t) ** 2.8));
 // A square whose corners are round: so far each of its points has to come in, on the way to the middle.
 const round = (u, v, n = 4.6) => { const m = max(abs(u), abs(v)) || 1; return ((abs(u) / m) ** n + (abs(v) / m) ** n) ** (-1 / n); };
-const belly = (u, v, up = 0) => { const k = round(u, v), a = BAG.w * u * k, b = BAG.mid + BAG.half * v * k; return [a, b, -(BAG.high * full(u) * full(v) + creased(BUMPS, a, b) * full(u) * full(v) + 0.004 + up)]; };
+const place = (u, v) => { const k = round(u, v); return [BAG.w * u * k, BAG.mid + BAG.half * v * k]; };
+const belly = (u, v, up = 0) => { const [a, b] = place(u, v); return [a, b, -((BAG.high + creased(BUMPS, a, b)) * full(u) * full(v) + 0.004 + up)]; };
 const front = (a, b, up = 0) => { const p = a / BAG.w, q = (b - BAG.mid) / BAG.half, k = round(p, q); return belly(clamp(p / k, -1, 1), clamp(q / k, -1, 1), up); };
 // The zip runs across it near the upper edge. As far as z it is closed, beyond that its lower lip hangs open.
 // Its line is a smooth bend on the bag itself, looked for once in every column.
-const ZIP = Array.from({ length: 101 }, (_, i) => { const u = i / 50 - 1; let v = -0.79; for (let n = 0; n < 9; n++) { const [a, b] = belly(u, v); v += (BAG.mid + BAG.half * (0.17 * (a / BAG.w) ** 2 - 0.79) - b) / BAG.half; } return v; });
+const ZIP = Array.from({ length: 101 }, (_, i) => { const u = i / 50 - 1; let v = -0.79; for (let n = 0; n < 9; n++) { const [a, b] = place(u, v); v += (BAG.mid + BAG.half * (0.17 * (a / BAG.w) ** 2 - 0.79) - b) / BAG.half; } return v; });
 const zipAt = (u) => { const t = clamp((u + 1) * 50, 0, 99.999), i = floor(t); return mix(ZIP[i], ZIP[i + 1], t - i); }, SHUT = 0.86, mouth = (u, z) => { const t = (u - z) / max(0.02, SHUT - z); return z >= SHUT || t <= 0 || t >= 1 ? 0 : 0.4 * sin(P * t ** 0.85) ** 0.75 * sqrt((SHUT - z) / (2 * SHUT)); };
 const SIDE = Array.from({ length: 23 }, (_, i) => sin(((i / 22) * 2 - 1) * P * 0.5) * 0.4 + ((i / 22) * 2 - 1) * 0.6), DOWN = [0, 0.03, 0.036, 0.1, 0.22, 0.36, 0.5, 0.64, 0.76, 0.86, 0.93, 0.98, 1], BACK = [0, 0.06, 0.2, 0.45, 0.8, 0.84, 1];
 // Its flap with the round corners, sewn on along its upper edge.
@@ -317,7 +328,7 @@ const wetAt = (a, b) => { const second = abs(b - 0.045 - 0.014 * sin(a * 21)) > 
 const CREAM = light(0xf0e9d8), BERRYRED = light(0xb5322b), TAPING = light(0x3b2c28);
 let cloth = null, rim = null;
 const weaveOf = () => (cloth ??= (() => { const r = dice(47), slub = Array.from({ length: 40 }, () => mix(0.9, 1.06, r())), list = hull(SHUT); return list.flatMap(([nu, nv, at], k) => knots(nu, nv, (i, j, side, edge) => { const [a, b] = at(i, j); return [wetAt(a, b), slub[(j * 3 + k * 11 + (i >> 1)) % 40] * (k === 2 && edge ? 0.66 : 1), (k === 0 && j < 2) || (k === 1 && j > 4) ? 1 : 0]; })); })());
-const PIPE = (() => { const l = []; for (let i = 0; i <= 52; i++) { const t = (i / 52) * 4, k = floor(t) % 4, e = (t % 1) * 2 - 1, [u, v] = [[e, -1], [1, e], [-e, 1], [-1, -e]][k], [a, b] = belly(u, v); l.push([a, b, -0.011, 0.0072]); } return l; })();
+const PIPE = (() => { const l = []; for (let i = 0; i <= 52; i++) { const t = (i / 52) * 4, k = floor(t) % 4, e = (t % 1) * 2 - 1, [u, v] = [[e, -1], [1, e], [-e, 1], [-1, -e]][k], [a, b] = place(u, v); l.push([a, b, -0.011, 0.0072]); } return l; })();
 // z: how far the zip is closed, from 0 to 1. wet: how much of it he has coloured, from 0 to 1.
 const coloured = (list, u) => (i, q) => { const [when, tone, tape] = list[i], m = soaked(when, u); for (let k = 0; k < 3; k++) q[k] = tone * (tape ? TAPING[k] : mix(CREAM[k], BERRYRED[k], m)); };
 const pipeOf = () => (rim ??= each([PIPE], ROUND, (k, i) => [wetAt(PIPE[i][0], PIPE[i][1]), 0.74, 0]));
@@ -383,7 +394,7 @@ export const KIT = {
         // He has done his part: the last loop, the knot and the free end run around by themselves.
         twine(c, 1, 4 * P, 0, how);
         c.play("desk-rope");
-        c.move(0.46, (v) => twine(c, 1, v < 0.55 ? 4 * P + 2 * P * out(v / 0.55) : 99, span(v, 0.4, 1), how), () => c.play("desk-press", 1, 1));
+        c.move(0.46, (v) => twine(c, 1, v < 0.55 ? 4 * P + 2 * P * out(v / 0.55) : 99, span(v, 0.4, 1), how), () => { c.play("desk-press", 1, 1); c.push(40, 40, 0.12); c.chip(0.13, 0.12, 3, STRAW[0], { far: 0.3, size: 4, long: 3.6 }); });
       },
     },
   },
@@ -556,6 +567,7 @@ export const KIT = {
         // The rest comes off by itself.
         c.move(0.34, (v) => sheets(tape(v < 1 ? { peel: 0.66 + 0.34 * out(span(v, 0, 0.45)), fly: span(v, 0.3, 0.99) } : { fly: 1 }), g()));
         c.quake(0.4);
+        c.sparks(0, CROSS.b, 7, 0xffffff);
       },
     },
   },
