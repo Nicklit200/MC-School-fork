@@ -82,7 +82,7 @@ describe('Sever kits in the game', () => {
   let g: any, s: any
   const t = () => g.table.now, robot = thumbs(t, () => [innerWidth, innerHeight])
   const run = (sec: number) => { for (let i = 0; i < Math.round(sec * 60); i++) t()?.step(1 / 60) }
-  const have = (i: string) => inv.count(s, i), costs = (k: string) => Object.fromEntries(Object.keys(RECIPES[k].cost).map((c) => [c, have(c)]))
+  const have = (i: string) => inv.count(s, i) + Object.values(s.gear).filter((o: any) => o?.k === i).length, costs = (k: string) => Object.fromEntries(Object.keys(RECIPES[k].cost).map((c) => [c, have(c)]))
   const load = () => {
     s.bag.fill(null)
     s.chest.length = 0
@@ -115,6 +115,8 @@ describe('Sever kits in the game', () => {
 
   for (const k of ALL) describe(k, () => {
     const parts = rules.PARTS[k].length, r = RECIPES[k], one = ITEMS[k]
+    // Of what there can be only one he has none yet: the first knife goes to his belt.
+    beforeEach(() => { for (const p of Object.keys(s.gear)) if (one.one && s.gear[p]?.k === k) s.gear[p] = null })
     it('is made by a good thumb in less than half a minute, and paid for once, at the very end', () => {
       const before = costs(k), had = have(k)
       expect(g.table.open(k), 'it opens').toBe(true)
