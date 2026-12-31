@@ -42,7 +42,7 @@ export const ITEMS = {
   nails: { name: "Гвозди", max: 20, note: "Лежат в ящиках и карманах заражённых." },
   tape: { name: "Изолента", max: 20, note: "Для сложных вещей. Ищите в ящиках." },
   bolts: { name: "Болты", max: 20, note: "Для верстака и рации. Ищите в ящиках." },
-  chip: { name: "Плата", max: 5, note: "Из красных ящиков в депо. Нужна для рации. При гибели сохраняется." },
+  chip: { name: "Плата", max: 5, note: "Из красных ящиков в депо. Нужна для рации." },
   berry: { name: "Ягоды", max: 20, note: "Немного еды и воды.", food: 8, water: 5, hp: 2, sound: "eat" },
   meat: { name: "Сырое мясо", max: 10, note: "Пожарьте на костре у дома. Сырым есть опасно: отнимает 6 здоровья.", food: 10, hp: -6, sound: "eat" },
   roast: { name: "Жареное мясо", max: 10, note: "Сытная еда с костра: 36 еды и 12 здоровья.", food: 36, hp: 12, sound: "eat" },
@@ -163,6 +163,21 @@ export const ITEMS = {
   bigpack: { name: "Большой рюкзак", slot: "back", cells: 10, note: "Ещё две строки, 10 мест. Шьют на верстаке." },
   armypack: { name: "Армейский рюкзак", slot: "back", cells: 20, note: "Ещё четыре строки, 20 мест. Кевлар для него есть только далеко от дома." },
 };
+// Whoever dies out there loses his backpack with all that is in it, see afterDeath() in inventory.js. Everything can be found or made
+// again: the red boxes in the depot have a new board on every trip, the parts of the bicycle hang on other old ones, the parts of the
+// motorcycle and of the car lie in their old places again, and Egor has another motor for the saw. Only these stay with him, because
+// there is one of each and it is found once:
+export const STAYS = [
+  // The three sheets of the drawing: taken out of the vault, the safe and the hangar for good. Without them «Гром» gets no engine, no ram
+  // and no turbine.
+  "plan", "plan2", "plan3",
+  // The set from the tower of the airfield and the jacket out of the locker of its pilots: both places are empty from then on.
+  "airradio", "flightjacket",
+  // A pick from an older version of this game: nobody makes one any more, nobody sells one, and it lies nowhere.
+  "titanpick",
+  // The two cards of the bunker, from games in which he still carried them about. Their doors stay open for him anyway, see vault.js.
+  "bluecard", "redcard",
+];
 // What a good dish does. Only one works at a time, the next one takes its place.
 export const BUFFS = {
   swift: { name: "Лёгкие ноги", icon: "sneak", note: "бег на 15% быстрее, в забеге уклоняетесь проворнее" },

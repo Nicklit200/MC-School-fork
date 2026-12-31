@@ -28,7 +28,7 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
   view.warm(R);
   // As long as he sits in the car nothing gets hold of him: what is hit is the car, and that is what stands in the corner.
   const seated = () => !!run.feel?.car;
-  let acc = 0, wantShot = null, wantStab = false, wantHeal = false, wantBoost = false, paused = false, over = false, closed = false, walked = 0, dry = false, tipUntil = 4.5, note = "", noteUntil = 0;
+  let dead = false, bitten = 0, acc = 0, wantShot = null, wantStab = false, wantHeal = false, wantBoost = false, paused = false, over = false, closed = false, walked = 0, dry = false, tipUntil = 4.5, note = "", noteUntil = 0;
   const mouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
   // At which landmarks nobody is left, and how far the road will be cleared when he arrives with those he has got so far.
   const all = total(road), gone = all - run.living, quietAt = left(s, road), soon = () => percent(gone + run.killed.length, all);
@@ -83,6 +83,8 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
   const seized = () => { keys.delete("Space"); trigger = null; wantShot = null; wantStab = wantHeal = false; };
   const letGo = () => { fingers.clear(); keys.clear(); trigger = null; wantShot = null; wantStab = wantHeal = false; };
   function key(e) {
+    // The card that he is dead is not one of these here, and its button wants to be pressed.
+    if (dead) return;
     const on = e.type === "keydown";
     if (e.code === "Space") { if (on && !paused && !over) keys.add("Space"); else keys.delete("Space"); }
     if (["KeyA", "ArrowLeft", "KeyD", "ArrowRight"].includes(e.code)) { if (on && !paused) keys.add(e.code); else keys.delete(e.code); }
@@ -140,7 +142,8 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
     if (over) return;
     paused = on;
     letGo();
-    card(on ? "<h1>Пауза</h1><p>" + names.to + ": ещё " + num(Math.ceil(road.length - run.m), "метр", "метра", "метров") + '.</p><footer><button data-run="on" class="gold">Продолжить</button><button data-run="quit">Вернуться</button></footer>' : null);
+    // Whoever turns round is no dead man: he is back where he set out, with all he carries, but whom he has got on this run does not count.
+    card(on ? "<h1>Пауза</h1><p>" + names.to + ": ещё " + num(Math.ceil(road.length - run.m), "метр", "метра", "метров") + "." + (retry || tour ? "" : " Если повернуть назад, рюкзак цел, но убитые не в счёт.") + '</p><footer><button data-run="on" class="gold">Продолжить</button><button data-run="quit">' + (retry || tour ? "Вернуться" : "Повернуть назад") + "</button></footer>" : null);
   }
   function card(html) { const c = $(".slip"); if (html && c.hidden) shown = performance.now(); c.hidden = !html; c.innerHTML = html || ""; c.querySelector("button")?.focus({ preventScroll: true }); }
   // So many of them groan that the ear needs a rest between two.
@@ -148,6 +151,7 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
   const voice = (name, v, pan, rest) => { if (run.t < hush) return; hush = run.t + rest; play(name, v, undefined, pan); };
   function event(e) {
     const f = e.id ? run.near.find((o) => o.id === e.id) || run.foes.find((o) => o.id === e.id) : null, pan = f ? Math.max(-0.95, Math.min(0.95, (f.x - run.x) / 7)) : 0;
+    if (f && ["hurt", "ram", "thrown"].includes(e.t)) bitten = Math.sign(pan);
     if (e.t === "seen" && f.look === "bloater" && gun && armed()) teach("bloater", "Бурдюк: выстрел издали, и он снесёт всех рядом");
     if (e.t === "wake") voice("groan", 0.85, pan, 0.3);
     else if (e.t === "seen") { if (f.do === "drift" || f.do === "stand") voice("groan", 0.35, pan, 0.8); }
@@ -204,10 +208,17 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
     else if (e.t === "stab") { view.stab(); onStab?.(); play("hit"); play("die"); flash = 1; say("Нож сломался, зато вы живы"); }
     else if (e.t === "hurt") { onHurt?.(run.hp); view.hurt(); play("hurt"); lose(e.n); }
     else if (e.t === "lost") {
+      const left = Math.ceil(road.length - run.m);
       over = true;
       play("death");
-      onLost?.();
-      card("<h1>Вас повалили</h1><p>До цели оставалось " + num(Math.ceil(road.length - run.m), "метр", "метра", "метров") + ". " + (retry ? "" : "Вы доползли назад и отдышались, половина здоровья при вас. ") + "Зомби этого забега остались в тумане.</p>" + '<footer><button data-run="again" class="gold">Ещё раз</button><button data-run="quit">Вернуться</button></footer>');
+      // A try costs nothing, and he may go once more. In earnest he is dead: he falls, what is on the glass goes, and the rest is said
+      // by whoever has sent him here. A tree is no zombie.
+      if (retry) return card("<h1>Вас повалили</h1><p>До цели оставалось " + num(left, "метр", "метра", "метров") + ". Зомби этого забега остались в тумане.</p>" + '<footer><button data-run="again" class="gold">Ещё раз</button><button data-run="quit">Вернуться</button></footer>');
+      dead = true;
+      letGo();
+      view.die(bitten);
+      box.classList.add("dead");
+      onLost?.({ left, home: back && !road.from, crash: !!run.off && !run.near.some((o) => o.id === run.off.id) });
     } else if (e.t === "done") { if (tour) end(true); else finish(); }
   }
   // The same for the car, and it is written down at once.

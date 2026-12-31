@@ -30,6 +30,7 @@ import { income, presents } from "./income.js";
 import { boxAt, haul } from "./mine.js";
 import { label as mineLine, tale, until } from "./cart.js";
 import { blow, createGlints, lie } from "./titan.js";
+import { card as verdict, fogged } from "./doom.js";
 import { arrange, bring, fillOf, grant, isLoot, knows, lacking, pack, produce, room, stow, tally, taught, times as fold, unload, used as taken, where as stayed, wider } from "./stock.js";
 import { createSpit } from "./flames.js";
 import { createLife } from "./life.js";
@@ -567,8 +568,8 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
     names: { broke: k ? broke(k) : "", to: ZONES[back ? road.from : road.to].to, here: trial ? "Проба окончена" : ZONES[i].here, link: road.link, stuck: trial ? "" : i ? "«Гром» остался на дороге. " + FOLK.mechanic.name + " заберёт его, когда вы поедете домой." : FOLK.mechanic.name + " уже тащит «Гром» домой. Понадобится сталь.", opens: opened(road), advice: trial || back || has.gun ? "" : has.spare ? "Возьмите огнестрел в руки: с ним обратный путь можно расчистить." : s.count["once:gate"] ? "С оружием обратный путь можно расчистить. Самопал собирают руками." : "Пистолет поможет расчистить обратный путь. " + (i === 1 ? "Осмотрите ящик у тропы." : i === 4 ? "Осмотрите ящик у ворот." : "Он лежит в ящике у тропы в Сосновом бору.") },
     onShot() { loads--; if (trial) return; if (spend(s)) salvage(s, k); note(s, "shot"); save(); },
     onHurt(hp, up) { if (trial) return; s.hp = Math.max(1, hp); if (up) s.risen = true; save(); },
-    // Enough for one more bite: whoever starts again with less would only fall over the first one.
-    onLost() { if (!trial) { s.hp = Math.round(maxHp(s) * 0.55); save(); } },
+    // He is dead, and from this moment on that is so. how: how far it still was, and to where, see doom.js.
+    onLost(how) { if (!trial) doom(fogged(how), perish(true), () => runner?.end(false, "lost")); },
     onHeal(hp) { cures--; if (trial) return; s.hp = hp; if (!--s.gear.quick.n) s.gear.quick = null; save(); },
     onStab() { if (!trial) { s.gear.knife = null; save(); } },
     onEnd(done, how) {
@@ -580,11 +581,12 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
       document.body.classList.remove("running");
       last = performance.now();
       if (how === "again") return void runRoad(i, road, { back, trial, spot: goal2 });
+      if (how === "lost") return comeTo();
       if (done && !trial) { save(); return arrive(i, goal2); }
       if (tour) bound();
       // Back to where he started from. A trial leaves everything as it was.
       if (!trial && !s.zone) delete s.took;
-      // He has crawled back: at home on his feet, and what he rode is home as well. Out there it waits where it stood.
+      // He has turned round: at home on his feet, and what he rode is home as well. Out there it waits where it stood.
       if (!trial) { if (s.zone) s.riding = ""; else carried(s); }
       load(!trial);
       if (!trial) [s.x, s.z] = s.zone ? world.start : ARRIVE;
@@ -1329,19 +1331,84 @@ function die(from) {
   paused = true;
   setDanger(false);
   play("death");
-  const left = mate?.name, lost = s.wave, horde = s.raid === "horde";
+  const out = !!s.zone, lost = s.wave, horde = s.raid === "horde", foe = foes.filter((f) => f.alert && !hidden(f) && dist(f) < 3).sort((a, b) => dist(a) - dist(b))[0], end = perish(out), { who, home } = end;
+  const left = who ? who.name + form(who.k, " отбился и ждёт вас там, где вы его нашли.", " отбилась и ждёт вас там, где вы её нашли.") : "";
+  if (out) { topple(foe); return doom("Причина: " + from, { ...end, more: left.slice(0, -1) }, comeTo); }
+  // At home he is not dead: he is carried into the house, and nothing is lost.
+  const stuck = home?.lack.length ? " Склад полон, часть вещей осталась " + stayed(home.lack) + ". " + wider(s) + "." : "";
+  panel.open("dialog", { title: "Вы потеряли сознание", text: "Причина: " + from + ". Вас отнесли в дом. Все вещи целы." + stuck + (horde ? " Орда ушла" + (battered() ? ", но забор побит." : ".") : lost ? " Сигнал прервался, передачу придётся начать заново." : "") + (left && " " + left), actions: [["Очнуться дома", comeTo]] });
+}
+// One rule for the fog and for every place out there: he is at home, what was in his backpack is gone, what he has in his hands and on
+// himself is not, and what he has come on is home as well with all that lies in its box, on the shelves by now. It is written down in
+// this very moment: when the page is loaded again nothing of it comes back. out: false when it has happened in his own yard, then he
+// keeps everything. Returns what the card has to tell: lost, home: what has got to the shelves, who: whom he had at his side.
+function perish(out) {
+  const who = mate, lost = afterDeath(s, out);
   reserve = [];
-  afterDeath(s);
-  saddle.forget();
+  if (!out) saddle.forget();
   carried(s);
-  s.zone = 0;
-  s.risen = false;
-  s.dead = [];
+  bound();
+  Object.assign(s, { zone: 0, risen: false, dead: [] });
   s.trips++;
-  // What is left of the loot lies on the shelves as well.
   const home = s.count["open:chest"] ? unload(s) : null;
+  delete s.took;
+  // Where he wakes up. For the last picture of him he is still where he was.
+  const at = [s.x, s.z];
+  [s.x, s.z] = RECOVER;
   save();
-  panel.open("dialog", { title: "Вы потеряли сознание", text: "Причина: " + from + ". Кто-то дотащил вас до дома. Снаряжение цело, но половина припасов из рюкзака пропала." + (!home ? "" : home.lack.length ? " Склад полон, остальное осталось " + stayed(home.lack) + ". " + wider(s) + "." : " Что уцелело, уже на складе.") + (horde ? " Орда ушла" + (battered() ? ", но забор побит." : ".") : lost ? " Сигнал прервался, передачу придётся начать заново." : "") + (left ? " " + left + form(mate?.k, " отбился и ждёт вас там, где вы его нашли.", " отбилась и ждёт вас там, где вы её нашли.") : ""), actions: [["Очнуться дома", () => { load(); [s.x, s.z] = RECOVER; unstick(s); camAt.set(s.x, 0, s.z); banner("Дом", ZONES[0].name); }]] });
+  [s.x, s.z] = at;
+  return { lost, home, who };
+}
+// The card, over the picture that gets dark and red, see doom.js. then: what happens when he taps on.
+let trunk = null;
+function doom(why, { lost, home, more }, then) {
+  trunk = home;
+  document.body.classList.add("dead");
+  panel.open("dialog", { look: "doom", title: "Вы погибли", body: verdict({ why, lost, more, art: (k) => panel.art(k) }), actions: [["Домой", then]] });
+}
+// He falls: away from the one who has got him, on his back or on his face. Everything else stands still.
+let grave = null;
+function topple(foe) {
+  const p = hero.g.position, front = !foe || Math.cos(Math.atan2(foe.x - s.x, foe.z - s.z) - facing) > -0.2, off = saddle.way ? 0.9 : 0.35, a = foe ? Math.atan2(s.x - foe.x, s.z - foe.z) : facing + Math.PI;
+  grave = { t: 0, from: p.clone(), to: [p.x + Math.sin(a) * off, floorY + 0.14, p.z + Math.cos(a) * off], turn: hero.g.rotation.y, over: front ? -1.42 : 1.42, arms: hero.arms.map((v) => v.up.rotation.z), eye: cam.position.clone() };
+  // What was drawn on the ground for him he needs no more.
+  ring.visible = foeRing.visible = arrow.visible = false;
+  signs.show([], foot);
+}
+function falling(dt) {
+  const { from, to, turn, over, arms, eye } = grave, t = (grave.t += dt), ease = (v) => { v = Math.min(1, v); return v * v * (3 - 2 * v); }, u = ease(t / 0.5), near = ease(t / 1.5) * 0.16;
+  hero.g.position.set(from.x + (to[0] - from.x) * u, from.y + (to[1] - from.y) * u + Math.sin(u * Math.PI) * 0.16, from.z + (to[2] - from.z) * u);
+  hero.g.rotation.set(over * u, turn, 0, "YXZ");
+  hero.fell = true;
+  hero.arms.forEach((v, i) => { v.up.rotation.z = arms[i] + (i ? 1 : -1) * 0.9 * u; });
+  saddle.tip(u);
+  // The picture comes a little closer.
+  cam.position.set(eye.x + (camAt.x - eye.x) * near, eye.y + (camAt.y + 0.7 - eye.y) * near, eye.z + (camAt.z - eye.z) * near);
+  R.setClearColor(scene.fog.color, 1);
+  R.render(scene, cam);
+}
+// He opens his eyes at home, wherever it was and whatever it was: out of the dark into his own house.
+function comeTo() {
+  const veil = $("fade"), home = trunk;
+  veil.firstElementChild.textContent = "";
+  veil.style.transition = "none";
+  veil.className = "on";
+  void veil.offsetWidth;
+  veil.style.transition = "";
+  grave = trunk = null;
+  document.body.classList.remove("dead");
+  load();
+  saddle.upright(hero);
+  [s.x, s.z] = RECOVER;
+  unstick(s);
+  camAt.set(s.x, 0, s.z);
+  floorY = 0;
+  atEdge = paused = away = false;
+  // What has come home in the box of what he rode is told of like everything he brings.
+  if (home?.moved.length || home?.lack.length) brought(home);
+  else banner("Дом", ZONES[0].name);
+  changed(true);
+  veil.className = "";
 }
 function victory() {
   if (current(s)) quests();
@@ -3636,6 +3703,7 @@ function loop(now) {
   if (crafts.on) return crafts.frame(real);
   if (rigs.on) return rigs.frame(real);
   if (panel.mode) {
+    if (grave) return falling(dt);
     if (panel.mode === "map") land.frame(dt);
     if (figure) drawFigure(dt);
     panel.tick(dt);
@@ -3656,11 +3724,12 @@ function loop(now) {
 // Said once to somebody who played before something was changed: a card, one line for every thing. What there is to do about
 // it follows by itself: the star glows as long as there are points, and the new trace is the one he is after.
 function news() {
-  const { guns, points: n, store, folk, ride, back, full, fog, allies, horn, car, district, moved, estate, pack, rig: parted, crafts: hands } = s.news, list = [];
+  const { guns, points: n, store, folk, ride, back, full, fog, allies, horn, car, district, moved, estate, pack, rig: parted, crafts: hands, death } = s.news, list = [];
   delete s.news;
   if (back) list.push(["home", full ? TIGHT : BACK]);
   // His yard has become one great house: everything he had built is a part of it.
   if (estate) { list.push(["home", "Двор стал одним большим домом, всё построенное теперь его части. Новые комнаты растут сами: нажмите кнопку с домиком."]); if (estate.length) list.push(["home", "Стены и полки разобрали. На склад вернулось: " + estate.sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => ITEMS[k].name.toLowerCase() + ", " + n).join("; ") + (estate.length > 4 ? " и ещё" : "") + "."]); }
+  if (death) list.push(["zombie", "Кто погиб вне дома, теряет теперь всё из рюкзака. Что в руках и на себе, остаётся."]);
   if (pack) list.push(["home", "Рюкзаки стали меньше. Что не влезло, лежит дома на полках."]);
   if (fog) list.push(["zombie", "На дорогах снова толпы зомби. Открытые места открыты."]);
   if (ride) list.push(["bike", NEWS]);

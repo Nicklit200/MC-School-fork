@@ -18,7 +18,7 @@ import { errand as flight } from "./flight.js";
 import { errand as works } from "./works.js";
 import { handy } from "./table.js";
 import { check } from "./pins.js";
-import { BUILDS, FOLK, ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STANDS, STURDY } from "./data.js";
+import { BUILDS, FOLK, ITEMS, REGROW, ZONES, STAYS, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STANDS, STURDY } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 5;
 // The largest there is: so many places the list has for it.
@@ -53,6 +53,8 @@ export function fresh() {
   return {
     v: 2, story: 3, begun: BEGUN, cleared: 1, rides: 1, parts: 1, arms: 2, crafts: 1, look: null, zone: 0, x: WAKE[0], z: WAKE[1], l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
     skills: {}, risen: false,
+    // Whoever dies out there loses his backpack: in this game that has been so from the beginning, see restore().
+    mortal: 1,
     bag: Array(POCKETS + BIGPACK + ROW).fill(null),
     gear: { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: make("jacket"), legs: make("jeans"), feet: make("boots") },
     // The box where the path comes out of the fog for the first time: an old pistol that somebody left behind.
@@ -317,11 +319,15 @@ export function advance(s) {
   return true;
 }
 
-export function afterDeath(s) {
-  s.bag.forEach((o, i) => {
-    if (!o || o.k === "chip" || ITEMS[o.k].slot || ITEMS[o.k].keep) return;
-    o.n = Math.floor(o.n / 2);
-    if (!o.n) s.bag[i] = null;
+// He has died. out: not at home, that is on a map or on the way through the fog. Then everything in his backpack is gone but for what
+// nobody finds twice, see STAYS in data.js. What he has in his hands and on himself stays, and what lies in the box of whatever he has
+// come on is not in the backpack. At home he loses nothing. Returns what is gone: [thing, how many].
+export function afterDeath(s, out = !!s.zone) {
+  const lost = {};
+  if (out) s.bag.forEach((o, i) => {
+    if (!o || STAYS.includes(o.k)) return;
+    lost[o.k] = (lost[o.k] || 0) + o.n;
+    s.bag[i] = null;
   });
   s.hp = Math.round(maxHp(s) * 0.7);
   s.food = Math.max(s.food, 45);
@@ -331,6 +337,7 @@ export function afterDeath(s) {
   s.follow = null;
   s.l = 0;
   s.open = {};
+  return Object.entries(lost);
 }
 
 // In a settlement one of the big buildings does the work of an old station: whoever asks for the furnace gets the smeltery.
@@ -535,6 +542,8 @@ export function restore(raw, oldRaw) {
       if (!s.autos) { if (s.trips) s.news = { ...s.news, car: true }; s.autos = 1; }
       // From before metal and boards had a game of their own: whoever has made some is told once.
       if (!s.crafts) { if (s.count?.["craft:ingot"] || s.count?.["craft:plank"]) s.news = { ...s.news, crafts: true }; s.crafts = 1; }
+      // From before he could really die out there: he is told once what it costs him now.
+      if (!s.mortal) { if (s.trips) s.news = { ...s.news, death: true }; s.mortal = 1; }
       // From before the wide fields: once, everybody on the roads has come back.
       if (s.fog !== 2 && returned(s)) s.news = { ...s.news, fog: true };
       // From before the district was as wide as it is now, and a blueprint was one whole sheet.
