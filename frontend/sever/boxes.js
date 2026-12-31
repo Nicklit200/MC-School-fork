@@ -228,7 +228,7 @@ export const PLACES = {
   },
   // Engines with fourteen cylinders.
   12: {
-    kinds: ["pilot", "ammo", "electric"], n: 5, parts: { valve: 5, piston: 4.4, jet: 3.4, bearing: 3, cog: 2.6 }, odd: {},
+    kinds: ["pilot", "ammo", "mechanic"], n: 5, parts: { valve: 5, piston: 4.4, jet: 3.4, bearing: 3, cog: 2.6 }, odd: {},
     at: [[31.7, -18.3], [-24.3, -31.8], [31.7, 21.2], [1.7, -16.8], [-30.8, -4.3], [12.7, 30.7], [8.7, -31.8], [-29.3, 11.7], [-15.8, -18.8], [-4.8, 13.7], [-31.8, -19.3]],
     gift: [["titanbar", 1, 2, 1.2], ["receiver", 1, 1, 1], ["tube", 1, 2, 1], ["belt", 1, 2, 1], ["gem", 1, 1, 0.4], ["gold", 1, 3, 1]],
     shows: ["dural", "fuel", "valve", "piston", "jet", "bearing"],

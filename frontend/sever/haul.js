@@ -100,12 +100,12 @@ export function haul(s, zone, n, red = 0, { held = new Map(), inside = {} } = {}
   }
   // The boards for the radio: all he needs of them in one of the red boxes.
   if (red && free("chip")) { lay({ list: one(reds, rare) }, "chip", must(s, "chip") ? 3 : 2); odd.add("chip"); }
-  // The small parts by the handful, and a big handful in two boxes.
-  const small = random(seed ^ 0x19f5), rest = parts(s, zone);
+  // The small parts by the handful, and first of all where there are none yet: whoever opens a box finds something for his engines in it.
+  const small = random(seed ^ 0x19f5), rest = parts(s, zone), few = (b) => b.list.filter((o) => o && rest[o.k] >= 0).length;
   for (const [k, m] of Object.entries(rest)) {
     let left = m - (inside[k] || 0);
-    const own = mix(fits("parts", k, all), small);
-    for (let i = 0; left > 0 && i < 2; i++) { const now = i || left < 4 ? left : Math.ceil(left / 2); lay(own[i % own.length], k, now); left -= now; }
+    const own = mix(fits("parts", k, all), small).sort((a, b) => few(a) - few(b)), two = left > 3 || (left > 1 && own[1] && !few(own[1]));
+    for (let i = 0; left > 0 && i < 2; i++) { const now = i || !two ? left : Math.ceil(left / 2); lay(own[i % own.length], k, now); left -= now; }
   }
   // What nobody expects here. It waits where there is least to be had.
   if (boxes.length) {

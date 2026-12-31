@@ -119,6 +119,13 @@ describe('Sever: what an outing brings', () => {
       expect(new Set(gifts).size, ZONES[z].name).toBeGreaterThan(3)
     }
   })
+  it('has something for his engines in nearly every box he opens, the red ones of the depot as well', () => {
+    for (const z of ALL) {
+      const s = game(), r = dice(z * 41 + 9); let n = 0, none = 0
+      for (let i = 0; i < 150; i++) { leave(s, z, r); for (const l of all(haul(s, z, ...boxes(z)))) { n++; if (!l.some((o: any) => o && SMALL.includes(o.k))) none++ } }
+      expect(none / n, ZONES[z].name).toBeLessThan(0.14)
+    }
+  })
   it('leaves food, bandages, iron and all the rest as much of it as ever', () => {
     // By the table of the place: chance times amount for every box, whoever it belongs to.
     for (const z of WILD) {
