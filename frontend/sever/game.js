@@ -2907,12 +2907,13 @@ function wantPart(id) {
   // He has all of it. But one thing after the other: what is being built now has to stand first.
   return s.site ? raising() : s.zone ? { zone: 0 } : { button: "build", k: id };
 }
-// Somebody makes it already, or it lies over his own fire, and that burns only while he is at home.
-const coming = (k, { who, t, sec }) => ({ ...(who || !s.zone ? {} : { zone: 0 }), tip: (who ? FOLK[who].name + " делает: " : t === "stove" ? "На плите: " : "В печи: ") + ITEMS[k].name.toLowerCase() + ", ещё " + (who ? works.span(sec) : labor.secs(labor.rest(labor.mineOf(s, t)))) });
+// Somebody makes it already, or it lies over his own fire, and that burns only while he is at home. What he has begun himself he goes on
+// with: there the mark leads.
+const coming = (k, { who, t, sec, own }) => own ? (s.zone ? { zone: 0 } : { at: standing(t), k }) : ({ ...(who || !s.zone ? {} : { zone: 0 }), tip: (who ? FOLK[who].name + " делает: " : t === "stove" ? "На плите: " : "В печи: ") + ITEMS[k].name.toLowerCase() + ", ещё " + (who ? works.span(sec) : labor.secs(labor.rest(labor.mineOf(s, t)))) });
 // One part of the house is being built: there he can help, once. After that, and out there, it only takes its time.
 const raising = () => ({ ...(s.zone ? (site.due(s) ? { zone: 0 } : {}) : site.mayHelp(s) ? { at: scaffold.work } : {}), tip: site.waits(s) });
-// So many as the task still asks for are being made.
-const making = (task) => { if (s.site && aimOf(s, task.goal)?.id === s.site.id) return raising(); const [a, k] = (task.key || "").split(":"), q = a === "craft" ? works.due(s)[k] : null; return q && q.n >= task.n - progress(s, task) ? coming(k, q) : null; };
+// So many as the task still asks for are being made, without him.
+const making = (task) => { if (s.site && aimOf(s, task.goal)?.id === s.site.id) return raising(); const [a, k] = (task.key || "").split(":"), q = a === "craft" ? works.due(s)[k] : null; return q && !q.own && q.n >= task.n - progress(s, task) ? coming(k, q) : null; };
 // The station where something is made, or the big building that has taken its place.
 const standing = (t) => { const kind = built(s, t)?.t || t; return world.objects.find((o) => o.t === kind); };
 // Which of the two task lists the marker follows.

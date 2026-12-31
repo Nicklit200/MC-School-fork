@@ -336,8 +336,8 @@ describe('Sever orders at the ordinary stations', () => {
     works.order(s, 'plank', 12)
     works.work(s)
     labor.start(s, 'furnace', 'ingot', 2)
-    // What he makes himself is not on its way: it waits for him.
-    expect(works.due(s)).toEqual({ plank: { n: 12, sec: 60, who: 'carpenter', t: 'saw' } })
+    // What he makes himself waits for him: the mark leads there and not to the ore that lies in his crucible.
+    expect(works.due(s)).toEqual({ plank: { n: 12, sec: 60, who: 'carpenter', t: 'saw' }, ingot: { n: 2, sec: 0, who: '', t: 'furnace', own: true } })
     before(s, 'furnace')
     expect(works.due(s)).toEqual({ plank: { n: 12, sec: 60, who: 'carpenter', t: 'saw' }, ingot: { n: 2, sec: 0, who: '', t: 'furnace' } })
     // An order that cannot go on is no help.
@@ -525,6 +525,8 @@ describe('Sever work in the game', () => {
     labor.start(s, 'furnace', 'ingot', 3)
     // What he has begun with his hands he goes on with, and nobody sends him for ore that lies in his crucible already.
     expect([g.goal().at.t, g.goal().k]).toEqual(['furnace', 'ingot'])
+    // The same when he only needs it for something else: a machete takes bars, and they are half made already.
+    { const at = s.step; s.step = STEPS.findIndex((v: any) => v.tasks.some((t: any) => t.key === 'craft:machete')); s.chest = s.chest.filter((o: any) => o?.k !== 'iron' && o?.k !== 'ingot'); lay(s, Object.fromEntries(Object.entries(RECIPES.machete.cost as Goods).filter(([k]) => k !== 'ingot'))); lay(s, { iron: 4 }); expect([g.goal().at?.t, g.goal().zone]).toEqual(['furnace', undefined]); s.zone = 2; expect(g.goal()).toEqual({ zone: 0 }); s.zone = 0; s.step = at }
     before(s, 'furnace')
     expect([g.goal().at.t, g.goal().k, g.goal().n]).toEqual(['saw', 'plank', 6])
     s.count['craft:plank'] = 6

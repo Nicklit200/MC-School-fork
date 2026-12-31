@@ -10,7 +10,7 @@ import { form, lives } from "./people.js";
 import { arrange, barnOf, isLoot, stow } from "./stock.js";
 import { GLAD, idle, moodOf, souls } from "./village.js";
 import { shotsOf, isGun } from "./guns.js";
-import { burns, all as mines, sane as sound, shelve, batch } from "./labor.js";
+import { burns, all as mines, played, reach, sane as sound, shelve, batch } from "./labor.js";
 import { TIMES, learned } from "./table.js";
 import { knows, seek } from "./prints.js";
 
@@ -282,7 +282,11 @@ export function alarm(s) {
 export function due(s) {
   const out = {}, add = (k, n, more) => { const q = (out[k] ??= { n: 0, sec: 0, ...more }); q.n += n; q.sec = Math.max(q.sec, more.sec); };
   for (const w of Object.keys(s.orders || {})) if (lives(s, w)) for (const job of jobsOf(s, w)) if (job.now || !Object.keys(piece(s, standOf(s, job.k), job).lack).length) add(job.k, (job.n - job.done) * batch(job.k), { who: w, t: standOf(s, job.k), sec: rest(s, job) });
-  for (const [t, q] of mines(s)) if (burns(t, q)) add(q.k, (q.n - q.done) * batch(q.k), { who: "", t, sec: 0 });
+  for (const [t, q] of mines(s)) {
+    if (burns(t, q)) add(q.k, (q.n - q.done) * batch(q.k), { who: "", t, sec: 0 });
+    // own: metal and boards he has begun himself lie there and wait for him. Nobody has to fetch once more what is in his crucible.
+    else if (played(t, q.k) && reach(s, t)) add(q.k, reach(s, t) * batch(q.k), { who: "", t, sec: 0, own: true });
+  }
   return out;
 }
 
