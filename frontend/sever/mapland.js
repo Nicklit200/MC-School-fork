@@ -48,7 +48,7 @@ export function shapeLand() {
   const high = new Float32Array(NX * NZ), wet = new Float32Array(NX * NZ).fill(9);
   for (const [x, z] of RIVER) near(x, z, 7, (i, d) => { if (d < wet[i]) wet[i] = d; });
   near(LAKE[0], LAKE[1], LAKE[2] + 6, (i, d) => { wet[i] = min(wet[i], max(0, d - LAKE[2] + 1.4)); });
-  for (let j = 0, i = 0; j < NZ; j++) { const z = LAND.z + j * CELL, c = cos(z * 0.11 - 0.7); for (let k = 0; k < NX; k++, i++) { const x = LAND.x + k * CELL; high[i] = 0.95 + (sin(x * 0.13 + 1.3) * c + sin(x * 0.067 - z * 0.083 + 2) * 1.2 + sin(x * 0.23 + z * 0.19) * 0.32) * (0.42 + min(0.75, Math.sqrt(x * x + z * z) / 90)); } }
+  for (let j = 0, i = 0; j < NZ; j++) { const z = LAND.z + j * CELL, c = cos(z * 0.11 - 0.7); for (let k = 0; k < NX; k++, i++) { const x = LAND.x + k * CELL, h = 0.95 + (sin(x * 0.13 + 1.3) * c + sin(x * 0.067 - z * 0.083 + 2) * 1.2 + sin(x * 0.23 + z * 0.19) * 0.32) * (0.42 + min(0.75, Math.sqrt(x * x + z * z) / 90)); high[i] = h < 0.4 ? 0.4 + (h - 0.4) * 0.2 : h; } }
   // First the hills, then what has been made level, then the bed of the river, and the pit last.
   for (const [x, z, top, r] of PEAKS) near(x, z, r * 2.45, (i, d) => { high[i] += top * exp(-(d * d) / (r * r)); });
   for (const [x, z, r, level] of FLATS) near(x, z, r * 1.45, (i, d) => { high[i] = mix(level, high[i], soft(r * 0.86, r * 1.45, d)); });
@@ -482,7 +482,7 @@ function railway({ m, ground }) {
   }
   return far;
 }
-// Wherever a road or the railway crosses the water there is a bridge.
+// Wherever a road or the railway crosses the water there is a bridge. long: the more aslant, the longer.
 export function crossings(line) {
   const list = [];
   for (let i = 1; i < line.length; i++) {
@@ -491,17 +491,17 @@ export function crossings(line) {
       const ux = RIVER[j - 1][0] - ax, uz = RIVER[j - 1][1] - az;
       if (ux > 3 || ux < -3 || uz > 3 || uz < -3) continue;
       const sx = RIVER[j][0] - RIVER[j - 1][0], sz = RIVER[j][1] - RIVER[j - 1][1], q = rx * sz - rz * sx, t = (ux * sz - uz * sx) / q, u = (ux * rz - uz * rx) / q;
-      if (q && t >= 0 && t < 1 && u >= 0 && u < 1) list.push({ x: ax + rx * t, z: az + rz * t, turn: Math.atan2(-rz, rx) });
+      if (q && t >= 0 && t < 1 && u >= 0 && u < 1) list.push({ x: ax + rx * t, z: az + rz * t, turn: Math.atan2(-rz, rx), long: min(11, 6.6 / max(0.5, Math.abs(q) / (hypot(rx, rz) * hypot(sx, sz)))) });
     }
   }
   return list;
 }
 export const DECK = 0.5;
 function bridges({ m }) {
-  for (const w of WAYS) for (const { x, z, turn } of crossings(curve(w.path, 0.7))) {
+  for (const w of WAYS) for (const { x, z, turn, long } of crossings(curve(w.path, 0.7))) {
     m.at(x, 0, z, turn);
-    m.box(0, DECK - 0.26, 0, 6.4, 0.2, 1.3, 0x8d7358, { top: 0xa58a6a });
-    for (const s of [-0.6, 0.6]) { m.box(0, DECK + 0.3, s, 6.4, 0.09, 0.08, 0x7a5f45); for (let u = -3; u <= 3; u += 1) m.box(u, DECK - 0.1, s, 0.1, 0.5, 0.1, 0x7a5f45); }
+    m.box(0, DECK - 0.26, 0, long, 0.2, 1.3, 0x8d7358, { top: 0xa58a6a });
+    for (const s of [-0.6, 0.6]) { m.box(0, DECK + 0.3, s, long, 0.09, 0.08, 0x7a5f45); for (let u = 0.2 - long / 2; u < long / 2; u += 1) m.box(u, DECK - 0.1, s, 0.1, 0.5, 0.1, 0x7a5f45); }
     for (const u of [-1.4, 1.4]) m.box(u, WATER - 0.6, 0, 0.4, 0.9, 1.1, 0x8a8680);
   }
   for (const { x, z, turn } of crossings(RAILS)) { m.at(x, 0, z, turn); m.box(0, -0.05, 0, 6.6, 0.24, 1.2, 0x6a4a3c); for (const s of [-0.62, 0.62]) for (let u = -3; u < 3; u += 1) { m.beam([u, 0.2, s], [u + 0.5, 1, s], 0.1, 0x7a4a38); m.beam([u + 0.5, 1, s], [u + 1, 0.2, s], 0.1, 0x7a4a38); m.beam([u, 1, s], [u + 1, 1, s], 0.1, 0x7a4a38); } }

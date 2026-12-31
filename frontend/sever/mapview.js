@@ -209,7 +209,7 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
     goal = { from: { ...eye }, to: q, t: 0, long: hold(hypot(q.x - eye.x, q.z - eye.z) / 60 + abs(q.px - eye.px) / 22, 0.25, 0.7) };
   }
   // The point in the middle of the screen that brings a place into the middle of what the card leaves free.
-  const centred = ([x, z], px) => { const [w] = size(), f = free(); return { x: x + (w - (f.l + f.r)) / 2 / px, z: z + 2.3, px }; };
+  const centred = ([x, z], px) => { const [w] = size(), f = free(); return { x: x + (w - (f.l + f.r)) / 2 / px, z: z + 2.7, px }; };
   // Only as far as it takes to see the place and its name beside the card.
   function show(key) {
     const p = pins.find((q) => q.key === key);
