@@ -1,5 +1,5 @@
 // Pure state logic without the DOM or WebGL, so unit tests can cover it.
-import { ROADS, left, lockOf, returned, total } from "./roads.js";
+import { ROADS, left, lockOf, returned, total, widened } from "./roads.js";
 import { rearm } from "./rearm.js";
 import { gather } from "./stock.js";
 import { rekindle } from "./campfire.js";
@@ -8,9 +8,11 @@ import { recall } from "./prints.js";
 import { settled } from "./income.js";
 import { errand as ride, own, saddle } from "./cycle.js";
 import { blank, revive, runs } from "./grom.js";
+import { settleWild } from "./wild.js";
 import { errand as below } from "./vault.js";
 import { errand as shopping } from "./mall.js";
 import { errand as works } from "./works.js";
+import { handy } from "./table.js";
 import { BUILDS, FOLK, ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STANDS, STURDY } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 15;
@@ -43,7 +45,7 @@ export const make = (k, n = 1) => (ITEMS[k].wear ? { k, n, w: ITEMS[k].wear } : 
 
 export function fresh() {
   return {
-    v: 2, story: 3, cleared: 1, rides: 1, parts: 1, arms: 2, look: null, zone: 0, x: -7.2, z: 9.4, l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
+    v: 2, story: 3, begun: BEGUN, cleared: 1, rides: 1, parts: 1, arms: 2, look: null, zone: 0, x: -7.2, z: 9.4, l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
     skills: {}, risen: false,
     bag: Array(POCKETS + BIGPACK + ROW).fill(null),
     gear: { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: make("jacket"), legs: make("jeans"), feet: make("boots") },
@@ -64,11 +66,17 @@ export function fresh() {
     sheath: null,
     // The campfire in the yard, see campfire.js: so many pieces the last log is still good for.
     fire: { t: "fire", heat: 0 },
+    // What lies on the stove, see labor.js, the orders of those who live here and what they keep ready by themselves, see works.js.
+    stove: { t: "stove" }, orders: {}, keep: {},
     // What was broken open and emptied in the big places, and the doors opened on this trip.
     places: {}, open: {},
+    // What the radio has told him of and what he has found himself, see events.js. Which wood he is in: wild, see wild.js.
+    signs: [],
     // The bicycle, see cycle.js: boxes without a part of it since the last one, what he was told of, the wreck of this trip, and
     // whether he rides it on this outing, or the motorcycle: "moto". tank: a canister of petrol that is in it already.
     cycle: { dry: 0, had: { wheel: 0, chain: 0, bike: false }, wreck: null, out: false, tank: 0 },
+    // What he sits on right now: "bike", "moto", "grom", or "" when he is on his feet, see saddle.js.
+    riding: "",
     // The car, see grom.js: what has been mounted on it, how whole it is, what hangs on it.
     grom: blank(),
     // At home: where he put the things of the old house, which of its walls he mended, what is left of his own ones.
@@ -100,7 +108,8 @@ export const give = (s, k, n = 1, w) => put(s.bag, slotCount(s), k, n, w);
 export const sumOf = (list, k) => list.reduce((a, o) => a + (o?.k === k ? o.n : 0), 0);
 // At home everything is at hand: the storehouse first, then what he carries.
 export function stores(s) {
-  return s.zone ? [s.bag] : [s.chest, s.bag, s.closet, ...s.built.filter((o) => o.store).map((o) => o.store), ...(runs(s) ? [s.truck] : [])];
+  // The boot of the old car as well, as soon as he has looked into it: what lies there he has.
+  return s.zone ? [s.bag] : [s.chest, s.bag, s.closet, ...s.built.filter((o) => o.store).map((o) => o.store), ...(runs(s) || s.count?.["open:truck"] ? [s.truck] : [])];
 }
 export const count = (s, k) => stores(s).reduce((a, l) => a + sumOf(l, k), 0);
 export function take(s, k, n) {
@@ -332,7 +341,7 @@ export const staffed = (s, r) => (!r.who || lives(s, r.who)) && (!r.at || r.at =
 export const voiced = (s) => { const c = STEPS[s.step]?.chapter; return c !== undefined && c === STEPS.find((v) => v.tasks[0].key === "with:out").chapter; };
 // What he has gathered and made alone until somebody came to help, for the card at the end of the first part.
 export const alone = (s) => [["log", ["log", "birchlog"]], ["stone", ["stone"]], ["iron", ["iron", "copper", "coal"]], ["ingot"], ["plank"]].map(([k, from]) => [k, from ? from.reduce((a, v) => a + (s.count["get:" + v] || 0), 0) : s.count["craft:" + k] || 0]).filter(([, n]) => n > 0);
-export const errands = (s) => { const own = voiced(s), list = [ride(s), works(s), ...lines(s), burglarLine(s), below(s), shopping(s)].filter((e) => e && !(own && (e.spot || ["tent", "crowbar"].includes(e.id)))); return s.zone > 3 ? list.reverse() : list; };
+export const errands = (s) => { const own = voiced(s), list = [ride(s), works(s), ...lines(s), burglarLine(s), below(s), shopping(s)].filter((e) => e && !(own && (e.spot || ["tent", "crowbar", "order"].includes(e.id)))); return s.zone > 3 ? list.reverse() : list; };
 // The one that is followed: a tap on the list goes through all of them.
 // Whoever walks at his side comes first: until he is home, there is no way to any other place.
 export function errand(s) { const all = errands(s); return (s.follow && all.find((e) => e.who === s.follow.k)) || all.find((e) => e.line === s.track) || all[0] || null; }
@@ -434,13 +443,14 @@ function lonely(s) {
   if (s.parts) return s;
   const at = (key) => STEPS.findIndex((v) => v.tasks[0].key === key), voice = at("craft:crowbar"), boss = at("kill:boss"), motor = at("own:frame"), fort = at("build:fort"), more = boss - voice, two = fort - motor;
   s.parts = 1;
+  widened(s);
   if (s.step >= motor - more) s.step += more + two;
   else if (s.step > voice || (s.step === voice && WITH.home(s))) s.step += more;
   return s;
 }
 // The sword of titanium has become a hammer: nobody fights the dead with a sword.
 function reforge(s) {
-  const lists = [s.bag, s.chest, s.truck, s.gift, s.closet, ...(s.built || []).flatMap((b) => [b.store, b.ready]), ...Object.values(s.rests || {}), Object.values(s.gear || {})];
+  const lists = [s.bag, s.chest, s.truck, s.gift, s.closet, ...(Array.isArray(s.built) ? s.built : []).flatMap((b) => [b?.store, b?.ready]), ...Object.values(s.rests || {}), Object.values(s.gear || {})];
   for (const l of lists) if (Array.isArray(l)) for (const o of l) if (o?.k === "blade") { o.k = "sledge"; if (o.w > ITEMS.sledge.wear) o.w = ITEMS.sledge.wear; }
   return s;
 }
@@ -494,7 +504,7 @@ export function restore(raw, oldRaw) {
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
-      return recall(saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell(reforge({ ...base, story: 1, cleared: 0, rides: 0, parts: 0, plans: null, cycle: null, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }))), { put, slotCount, points }))))))));
+      return handy(recall(settleWild(saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell(reforge({ ...base, story: 1, cleared: 0, rides: 0, parts: 0, plans: null, cycle: null, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }))), { put, slotCount, points }))))))))));
     }
   } catch { /* A damaged save starts a new game. */ }
   try {
@@ -503,7 +513,9 @@ export function restore(raw, oldRaw) {
   } catch { /* Same here. */ }
   return fresh();
 }
-// The player asked to begin again when the road through the field came into the story. Saves from before are put aside once.
-export const outdated = (raw) => { try { const s = JSON.parse(raw); return !!s && s.story !== 3; } catch { return false; } };
+// The player asked to begin again, twice: when the road through the field came into the story, and when the game got a beginning in
+// which he is alone. Saves from before are put aside once. begun: how often he has begun.
+const BEGUN = 2;
+export const outdated = (raw) => { try { const s = JSON.parse(raw); return !!s && (s.story !== 3 || s.begun !== BEGUN); } catch { return false; } };
 // Of some things one is enough.
 export const hasOne = (s, k) => !!ITEMS[k]?.one && (count({ ...s, zone: 0 }, k) > 0 || Object.values(s.gear).some((o) => o?.k === k));

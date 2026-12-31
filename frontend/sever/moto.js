@@ -41,17 +41,19 @@ export function block(b) {
   });
 }
 // Two loops of tube, the fork in front, the guard over the rear wheel. The hubs stand at y 0.335, z 0.75 and -0.68.
-const HEAD = [0, 0.86, 0.44], FRONT = 0.75, REAR = -0.68, HUB = 0.335;
+export const HEAD = [0, 0.86, 0.44], FORE = 0.75, REAR = -0.68, HUB = 0.335;
+const FRONT = FORE;
 export function frame(b, hex = BLACK, { fork = true, guard = hex } = {}) {
   const m = "*plain";
   sides((s) => pipe(b, m, hex, 0.021, HEAD, [s * 0.11, 0.24, 0.31], [s * 0.11, 0.21, -0.26], [s * 0.115, 0.45, -0.42], [s * 0.115, 0.69, -0.5], [s * 0.07, 0.76, -0.12], HEAD));
   sides((s) => { pipe(b, m, hex, 0.018, [s * 0.115, 0.45, -0.42], [s * 0.115, HUB, REAR]); b.rod(m, hex, s * 0.115, 0.69, -0.5, s * 0.12, 0.7, -0.92, 0.016, 6).rod("*metal", STEEL, s * 0.128, HUB + 0.02, REAR, s * 0.128, 0.67, REAR + 0.1, 0.017, 7).ring("*metal", 0xc8cece, s * 0.128, 0.5, REAR + 0.05, 0.026, 0.008, -0.3, 0, 0, 8, 4); });
   b.cyl(m, hex, 0, 0.8, 0.45, 0.034, 0.17, 10, 0.034, -0.45).rod(m, hex, 0, 0.72, 0.4, 0, 0.76, -0.12, 0.024, 7);
-  if (fork) {
-    sides((s) => { b.rod("*metal", STEEL, s * 0.098, 0.96, 0.42, s * 0.098, 0.6, 0.6, 0.019, 8).rod(m, hex, s * 0.098, 0.62, 0.59, s * 0.098, HUB, FRONT, 0.03, 8); });
-    b.box("*metal", IRON, 0, 0.93, 0.42, 0.25, 0.03, 0.08, -0.45).box("*metal", IRON, 0, 0.7, 0.54, 0.25, 0.03, 0.07, -0.45);
-  }
+  if (fork) forked(b, hex);
   if (guard) arc(b, guard, REAR, 0.37, 0.05, 2.45, 0.17);
+}
+function forked(b, hex) {
+  sides((s) => { b.rod("*metal", STEEL, s * 0.098, 0.96, 0.42, s * 0.098, 0.6, 0.6, 0.019, 8).rod("*plain", hex, s * 0.098, 0.62, 0.59, s * 0.098, HUB, FRONT, 0.03, 8); });
+  b.box("*metal", IRON, 0, 0.93, 0.42, 0.25, 0.03, 0.08, -0.45).box("*metal", IRON, 0, 0.7, 0.54, 0.25, 0.03, 0.07, -0.45);
 }
 // A guard over a wheel: from one angle to the other, 0 looks forward.
 function arc(b, hex, z, r, from, to, w) {
@@ -60,11 +62,14 @@ function arc(b, hex, z, r, from, to, w) {
 }
 // ---------- the whole of it ----------
 // What is missing is not there: engine, tank, wheels [front, rear]. load: the box and the bags. seat: 0 for a bare frame.
-export function motorcycle(b, { hex = OLIVE, engine = true, fuel = true, front = true, rear = true, load = true, lamp = true, bent = 0, dirt = 0 } = {}) {
-  frame(b, dirt ? 0x3c3430 : BLACK, { guard: hex });
+// only: "bar", everything that turns with the handlebar, or "body", all the rest, for somebody who rides it, see mounts.js.
+export function motorcycle(b, { hex = OLIVE, engine = true, fuel = true, front = true, rear = true, load = true, lamp = true, bent = 0, dirt = 0, only = "" } = {}) {
+  const iron = dirt ? 0x3c3430 : BLACK;
+  if (only !== "bar") frame(b, iron, { guard: hex, fork: !only });
   if (rear) b.frame(0, HUB, REAR, 0, 0, 0, () => wheel(b));
   // Everything that turns with the handlebar.
-  b.frame(...HEAD, 0, bent, 0, () => b.frame(-HEAD[0], -HEAD[1], -HEAD[2], 0, 0, 0, () => {
+  if (only !== "body") b.frame(...HEAD, 0, bent, 0, () => b.frame(-HEAD[0], -HEAD[1], -HEAD[2], 0, 0, 0, () => {
+    if (only) forked(b, iron);
     if (front) b.frame(0, HUB, FRONT, 0, 0, 0, () => wheel(b));
     arc(b, hex, FRONT, 0.365, 0.35, 2.5, 0.16);
     pipe(b, "*metal", STEEL, 0.016, [-0.37, 1.06, 0.2], [-0.24, 1.08, 0.33], [-0.08, 1, 0.42], [0.08, 1, 0.42], [0.24, 1.08, 0.33], [0.37, 1.06, 0.2]);
@@ -73,6 +78,7 @@ export function motorcycle(b, { hex = OLIVE, engine = true, fuel = true, front =
     b.rod("*metal", STEEL, -0.27, 1.08, 0.31, -0.33, 1.24, 0.3, 0.008, 5).cyl("*metal", 0xd8e4e8, -0.33, 1.22, 0.3, 0.05, 0.02, 12, 0.05, E);
     if (lamp) b.lathe("*plain", hex, [[0, 0], [0.07, 0.02], [0.108, 0.09], [0.112, 0.16], [0, 0.16]], 0, 0.88, 0.5, 14, E).cyl("*plain", 0xfff2c4, 0, 0.785, 0.665, 0.1, 0.02, 14, 0.1, E).ring("*metal", 0xd8dede, 0, 0.88, 0.668, 0.104, 0.011, E, 0, 0, 14, 5);
   }));
+  if (only === "bar") return;
   if (engine) b.frame(0, 0.2, 0.02, 0, 0, 0, () => block(b));
   if (fuel) b.frame(0, 0.745, 0.13, 0.04, 0, 0, () => tank(b, hex, { dent: dirt > 0 }));
   // The saddle on its springs.

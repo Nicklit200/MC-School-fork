@@ -7,12 +7,30 @@ import { LINE, WAVE, createOmens } from "./omens.js";
 import { WILD } from "./crowd.js";
 
 const P = Math.PI, { sin, cos, abs, min, max, sign, atan2 } = Math, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ease = (t) => t * t * (3 - 2 * t);
-// How near somebody has to be to be drawn at all: before that the fog has swallowed him.
-export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far = 36, quick = null }) {
-  const free = new Map(), all = [];
+// A sign over somebody nobody runs down: a red triangle that can be read from very far away.
+function alarm() {
+  const c = document.createElement("canvas"), x = c.getContext("2d");
+  c.width = c.height = 64;
+  x.lineJoin = "round";
+  for (const [w, stroke, fill] of [[15, "#2a0803", "#2a0803"], [7, "#fff1e4", "#ff2f16"]]) { x.lineWidth = w; x.strokeStyle = stroke; x.fillStyle = fill; x.beginPath(); x.moveTo(32, 11); x.lineTo(56, 53); x.lineTo(8, 53); x.closePath(); x.stroke(); x.fill(); }
+  x.fillStyle = "#fff"; x.fillRect(29, 25, 6, 15); x.fillRect(29, 43, 6, 6);
+  const t = new T.CanvasTexture(c);
+  t.colorSpace = T.SRGBColorSpace;
+  return t;
+}
+// How near somebody has to be to be drawn at all: before that the fog has swallowed him. brute: for somebody with an engine the big
+// ones are what counts: so much taller they are than the others then, and red. sign: and they have a sign over their heads.
+export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far = 36, quick = null, brute = 0, sign: marked = false }) {
+  const free = new Map(), all = [], red = new Map(), alert = brute && marked ? alarm() : null;
+  const tint = (m) => { if (!red.has(m)) { const q = m.clone(); q.onBeforeCompile = m.onBeforeCompile; q.customProgramCacheKey = m.customProgramCacheKey; q.color?.setRGB(1.75, 0.62, 0.46); red.set(m, q); } return red.get(m); };
   function grow(look) {
     const r = infected(look), b = { r, look, f: null, idle: Math.random() * 20, phase: Math.random() * 6, fly: 0, up: 0, yaw: 0, lean: 0, fall: 0, push: 0, slip: 0, x: 0, limp: 0.7 + Math.random() * 0.6, seen: false, swing: 0 };
     r.g.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.frustumCulled = false; } });
+    if (brute && look === "heavy") {
+      r.g.scale.setScalar(brute);
+      r.g.traverse((o) => { if (o.isMesh) o.material = tint(o.material); });
+      if (alert) { b.sign = new T.Sprite(new T.SpriteMaterial({ map: alert, transparent: true, depthWrite: false, depthTest: false, fog: false, toneMapped: false })); b.sign.visible = false; b.sign.renderOrder = 6; scene.add(b.sign); }
+    }
     r.g.visible = false;
     r.g.rotation.order = "YXZ";
     scene.add(r.g);
@@ -194,8 +212,12 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
         const b = all[i], f = b.f, j = i * 6;
         // Whoever is no longer among those who matter has gone.
         if (f && f.z < run.m - 6) give(b);
+        if (b.sign) b.sign.visible = false;
         if (!b.f) { shade.setMatrixAt(i, NONE); glow[i * 2] = glow[i * 2 + 1] = 0; continue; }
         put(b, run, dt, clock, run.held?.id === f.id);
+        // Never smaller than a thumb nail in the picture, however far he is, and gone when it is too late for it.
+        const off = f.z - run.m;
+        if (b.sign && brute && f.state !== "down" && off > 3) { const k = max(0.8, off * 0.056) * (1 + 0.07 * sin(clock * 9)); b.sign.visible = true; b.sign.scale.set(k, k, 1); b.sign.position.set(b.r.g.position.x, 1.95 * brute + k * 0.55, b.r.g.position.z); b.sign.material.opacity = clamp((off - 3) / 6, 0, 1); }
         const p = b.r.g.position, flat = f.do === "crawl" || f.do === "lie" ? 1.5 : 1;
         M.makeScale(1.7 * flat, 1, 1.5 * flat).setPosition(p.x, 0.03, p.z + (f.do === "crawl" ? 0.8 : 0));
         shade.setMatrixAt(i, M);
@@ -223,12 +245,12 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
     burst(f) { waves.push({ x: f.x, z: -f.z, t: 0 }); if (f.body?.r.more?.belly) f.body.r.more.belly.scale.setScalar(0.3); },
     show(on) { for (const b of all) if (!b.f) b.r.g.visible = on; },
     // He sees less far than before: whoever gets out of a car stands in thicker fog.
-    reach(v) { far = v; gleam.uniforms.reach.value = v; },
+    reach(v) { far = v; gleam.uniforms.reach.value = v; if (brute) for (const b of all) if (b.look === "heavy") b.r.g.scale.setScalar(1); brute = 0; },
     size(h) { gleam.uniforms.size.value = h; },
     // The head of somebody in the world, or null when he has no body.
     head(f, out) { return f.body ? out.setFromMatrixPosition(f.body.r.head.matrixWorld) : null; },
     get drawn() { let n = 0; for (const b of all) if (b.f) n++; return n; },
-    clear() { shade.dispose(); },
+    clear() { shade.dispose(); alert?.dispose(); for (const m of red.values()) m.dispose(); },
     V,
   };
 }

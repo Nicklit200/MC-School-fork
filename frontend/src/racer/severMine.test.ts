@@ -28,6 +28,8 @@ import { BUILDS, FOLK, ITEMS, LEVELS, NODES, ORES, RECIPES } from '../../sever/d
 
 // The mine in the yard: where its cart is, what is said about it, how it stands and moves, and all of it in the real game.
 // Only the renderer is made of paper.
+// The woods and the mines need the pictures of the big places, and here nobody ever loads one.
+vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 vi.hoisted(() => {
   const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
   HTMLCanvasElement.prototype.getContext = (() => new Proxy({} as Record<string, unknown>, {
@@ -61,7 +63,8 @@ afterAll(() => { if (soon) FOLK.smelter.soon = soon })
 const { every, trip, most, what } = SOURCES.mine, Q = Math.PI / 2, DT = 0.05
 const sum = (list: Record<string, number> = {}) => Object.values(list).reduce((a, n) => a + n, 0), kinds = (n: number, many: number) => Array.from({ length: many }, (_, i) => what(n + i))
 const old = (more: object = {}) => { const s = Object.assign(inv.fresh(), more) as any; s.count['open:chest'] = 1; s.chest.fill(null); return s }
-const game = (more: object = {}) => old({ built: [{ t: 'mine', x: 0, z: 13, rot: 0 }], ...more })
+// It runs only with somebody who goes down into it.
+const game = (more: object = {}) => old({ built: [{ t: 'mine', x: 0, z: 13, rot: 0 }], folk: { smelter: { x: -15, z: 14, t: 0 } }, ...more })
 const again = (s: any) => inv.restore(JSON.stringify(s), null) as any
 // Time goes on: the rule books a piece when it is due, the cart follows. Returns what was tipped out, and when.
 function live(s: any, m: any, sec: number) {
@@ -239,7 +242,8 @@ describe('Sever mine: the picture', () => {
 
   it('is put up, moved, turned and taken apart like everything else', () => {
     const s = rich(old({ folk: { smelter: { x: -15, z: 14, t: 0 } } })), w = world(s)
-    expect(yard.lacks({ ...s, folk: {} }, 'mine')).toBe('Нужен плавильщик')
+    // Nobody has to live here for building it, only for working in it.
+    expect(yard.lacks({ ...s, folk: {} }, 'mine')).toBe('')
     const at = yard.nearby(w, s, { t: 'mine', rot: 0 }, 0, 13)
     const b = yard.build(w, s, { t: 'mine', ...at })
     expect(b).toMatchObject({ t: 'mine' })
@@ -303,17 +307,17 @@ describe('Sever mine: its place', () => {
 describe('Sever titanium', () => {
   const used = (g: any) => { const all = new Set<string>(); g.traverse((m: any) => m.isMesh && all.add(m.material.emissiveIntensity === 0.6 ? 'titan' : 'other')); return all }
   it('has a picture of its own everywhere, and nothing else looks like it', () => {
-    for (const k of ['titan', 'titanbar', 'titanpick', 'blade']) { expect([!!ITEMS[k], titan.isTitan(k)], k).toEqual([true, true]); expect(used(item(k).mesh()).has('titan'), k).toBe(true) }
-    for (const k of ['lead', 'steel', 'pick', 'machete']) expect([titan.isTitan(k), used(item(k).mesh()).has('titan')], k).toEqual([false, false])
+    for (const k of ['titan', 'titanbar', 'titanpick']) { expect([!!ITEMS[k], titan.isTitan(k)], k).toEqual([true, true]); expect(used(item(k).mesh()).has('titan'), k).toBe(true) }
+    for (const k of ['lead', 'steel', 'pick', 'machete', 'sledge']) expect(used(item(k).mesh()).has('titan'), k).toBe(false)
     expect([used(scenery('titan')).has('titan'), used(scenery('lead')).has('titan')]).toEqual([true, false])
     // Everything that is made of it is really in the game.
-    for (const k of ['titanbar', 'titanpick', 'blade']) expect(Object.keys(RECIPES[k].cost).some(titan.isTitan), k).toBe(true)
+    for (const k of ['titanbar', 'titanarmor']) expect(Object.keys(RECIPES[k].cost).some(titan.isTitan), k).toBe(true)
   })
 
-  it('lies in three veins of the quarry once the smelter lives with him, and they sparkle when he is near', () => {
+  it('lies in three veins of the deep mine once the smelter lives with him, and they sparkle when he is near', () => {
     const veins = (s: any) => createWorld(new T.Group(), s, true), list = (w: any) => w.objects.filter((o: any) => o.t === 'titan')
-    expect(list(veins(old({ zone: 2 })))).toEqual([])
-    const w = veins(old({ zone: 2, folk: { smelter: { x: 0, z: 0, t: 0 } } }))
+    for (const zone of [2, 10]) expect(list(veins(old({ zone })))).toEqual([])
+    const w = veins(old({ zone: 10, folk: { smelter: { x: 0, z: 0, t: 0 } } }))
     expect(list(w).map((o: any) => o.node)).toEqual([NODES.titan, NODES.titan, NODES.titan])
     const scene = new T.Group(), glint = titan.createGlints(scene), lit = (clock: number, far: number) => { glint(w.objects, clock, () => far); return scene.children.filter((m: any) => m.visible) }
     let most2 = 0
@@ -421,7 +425,8 @@ describe('Sever mine in the game', () => {
     s.bag[0] = { k: 'birchlog', n: 4 }
     await go(0)
     expect(text('.brought h3')).toBe('Принесли на склад')
-    const line = [...document.querySelectorAll('.brought li')].map((e) => e.textContent!).find((v) => v.startsWith('Из шахты')) || ''
+    // In pictures with numbers, that have a name for whoever cannot see them.
+    const line = [...document.querySelectorAll('.brought li')].filter((e) => e.textContent!.startsWith('Шахта')).flatMap((e) => [...e.querySelectorAll('[aria-label]')].map((v) => v.getAttribute('aria-label')!)).join()
     for (const k of kinds(1, 3)) expect(line, k).toContain(ITEMS[k].name.toLowerCase())
     expect([s.income.mine.wait, s.income.mine.n]).toEqual([0, 4])
     // Nothing of it is tipped out a second time before his eyes.

@@ -44,7 +44,7 @@ export const seek = (k) => "Чертёж: " + PLANS[k].from.map((z) => ZONES[z].
 export const title = (k) => "Чертёж: " + ITEMS[k].name.toLowerCase();
 // Older games: what somebody has made himself he knows, and so he does what his bench could make already.
 export function recall(s) {
-  const v = s.plans && typeof s.plans === "object" && !Array.isArray(s.plans) ? s.plans : {}, bench = Math.max(0, ...(s.built || []).filter((b) => b.t === "gunbench").map((b) => (b.grade || 0) + 1), ...(s.built || []).filter((b) => b.t === "smithy").map((b) => (b.grade || 0) + 2));
+  const v = s.plans && typeof s.plans === "object" && !Array.isArray(s.plans) ? s.plans : {}, bench = Math.max(0, ...(s.built || []).map((b) => (b?.t === "gunbench" ? (b.grade || 0) + 1 : b?.t === "smithy" ? (b.grade || 0) + 2 : 0)));
   const old = !s.plans;
   s.plans = Object.fromEntries(Object.keys(PLANS).filter((k) => v[k] || s.count?.["craft:" + k] > 0 || (old && ((["crossbow", "smg"].includes(k) && bench > 1) || (["shotgun", "rifle"].includes(k) && bench > 0) || (k === "minigun" && s.prints?.length > 2)))).map((k) => [k, 1]));
   return s;

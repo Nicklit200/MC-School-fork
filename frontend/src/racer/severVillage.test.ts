@@ -83,16 +83,15 @@ describe('Sever people', () => {
     s.built = []
     expect(id('carpenter')).toBe('bench')
     Object.assign(s.folk, home('smelter'))
+    // A miner without a mine wants a mine before anything else.
+    expect(people.line(s, 'smelter')).toMatchObject({ id: 'mine', goal: 'build:mine' })
+    s.built.push({ t: 'mine' })
     expect(id('smelter')).toBe('bench')
     s.built.push({ t: 'furnace' })
     expect(id('smelter')).toBe('up2')
-    s.built[0].grade = 1
+    s.built[1].grade = 1
     expect(id('smelter')).toBe('titan')
     s.count['craft:titanbar'] = 1
-    expect(id('smelter')).toBe('tool')
-    s.count['craft:blade'] = 1
-    expect(id('smelter')).toBe('mine')
-    s.built.push({ t: 'mine' })
     expect(id('smelter')).toBeUndefined()
   })
 
@@ -111,7 +110,7 @@ describe('Sever people', () => {
 describe('Sever levels', () => {
   it('make a station better for the full price, only with the one who can do it', () => {
     for (const [t, list] of Object.entries(LEVELS) as [string, any][]) {
-      const s = game({ prints: [1, 2, 3], built: t === 'house' ? [] : [{ t, x: 0, z: 0, rot: 0 }] }), b = inv.built(s, t)
+      const s = game({ built: t === 'house' ? [] : [{ t, x: 0, z: 0, rot: 0 }] }), b = inv.built(s, t)
       s.chest.fill(null)
       for (const [i, { who, cost, gives }] of list.entries()) {
         rich(s, cost)
@@ -165,7 +164,7 @@ describe('Sever income', () => {
   const s0 = (more: object = {}) => { const s = game(more); s.count['open:chest'] = 1; s.chest.fill(null); return s }
 
   it('the mine brings a piece now and then right onto the shelves, and only so many wait while he is away', () => {
-    const s = s0({ built: [{ t: 'mine', x: 0, z: 0, rot: 0 }] }), { every, most, away } = SOURCES.mine
+    const s = s0({ built: [{ t: 'mine', x: 0, z: 0, rot: 0 }], folk: { smelter: { x: 0, z: 0, t: 0 } } }), { every, most, away } = SOURCES.mine
     const all = () => Object.values((income(s).mine || {}) as Record<string, number>).reduce((a, n) => a + n, 0)
     // The first one comes out at once, so that he sees what he has built.
     expect(income(s)).toEqual({ mine: { [ORES[0]]: 1 } })
@@ -191,7 +190,7 @@ describe('Sever income', () => {
   })
 
   it('waits when the shelves are full, and goes on where it stopped after a new start', () => {
-    const s = s0({ built: [{ t: 'mine', x: 0, z: 0, rot: 0 }] }), { every, most } = SOURCES.mine
+    const s = s0({ built: [{ t: 'mine', x: 0, z: 0, rot: 0 }], folk: { smelter: { x: 0, z: 0, t: 0 } } }), { every, most } = SOURCES.mine
     income(s)
     s.chest.fill({ k: 'cloth', n: 20 })
     s.time += every * 3

@@ -1,9 +1,10 @@
 // The storehouse at home, and making things. All he brings lies in one list, s.chest: the shelves only say how much of it
-// there can be. Whatever a station needs comes from there, and what it makes is ready at once.
+// there can be. Whatever a station needs comes from there. How long it takes: labor.js and works.js.
 // Rules without a screen, so that tests can cover them.
 import { BUILDS, ITEMS, LEVELS, RECIPES, WEARS } from "./data.js";
 import { STORE, count, give, hasOne, make, missing, note, put, slotCount, staffed, take, tidy } from "./inventory.js";
 import { runs } from "./grom.js";
+import { knows as drawn } from "./prints.js";
 
 // ---------- the shelves ----------
 export const isShelf = (b) => !!BUILDS[b?.t]?.shelf;
@@ -127,8 +128,8 @@ export function carry(s, list) {
 
 // ---------- making things ----------
 // So often it can be made with what there is.
-// What has to be ordered nobody makes with his own hands.
-export const most = (s, k) => (hasOne(s, k) || RECIPES[k].order ? 0 : Math.min(ITEMS[k].one || ITEMS[k].slot ? 1 : 99, ...Object.entries(RECIPES[k].cost).map(([i, n]) => Math.floor(count(s, i) / n))));
+// What has to be ordered nobody makes with his own hands, and a weapon only whoever has its blueprint.
+export const most = (s, k) => (hasOne(s, k) || RECIPES[k].order || !drawn(s, k) ? 0 : Math.min(ITEMS[k].one || ITEMS[k].slot ? 1 : 99, ...Object.entries(RECIPES[k].cost).map(([i, n]) => Math.floor(count(s, i) / n))));
 // Does several things of a kind at once make sense?
 export const many = (k) => (ITEMS[k].max || 1) > 1;
 // Tries something with his things and puts everything back if it does not work out.
@@ -139,7 +140,7 @@ export function attempt(s, fn) {
   Object.assign(s.gear, gear);
   return false;
 }
-// Makes it at once. w: the shots of a gun. Returns nothing if that is not possible, "full" if there is no place for it, or
+// One piece is ready, or several: what they cost is taken now. w: the shots of a gun. Returns nothing if that is not possible, "full" if there is no place for it, or
 // how many there are and whether it went into his hand.
 export function produce(s, k, times = 1, w) {
   const r = RECIPES[k], { slot } = ITEMS[k], n = Math.min(times, most(s, k));

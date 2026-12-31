@@ -7,7 +7,7 @@ import { arrange, attempt, bring, cellsOf, fillOf, isShelf, pay, room as places,
 import { dispose } from "./models.js";
 import { doorstep, footprint } from "./world.js";
 import { PARTS, needs } from "./cycle.js";
-import { PARKED, covers, driveOf, park, partsOf, berthOf } from "./bay.js";
+import { PARKED, covers, driveOf, garageOf, park, partsOf, berthOf } from "./bay.js";
 import * as hall from "./carbay.js";
 import { ROOMS as BIG } from "./halls.js";
 import { held, inherit, olds } from "./works.js";
@@ -156,9 +156,12 @@ function raise(world, s, { t, x, z, rot = 0 }) {
 // On the ground of the garage and before it nothing is left that grows and that he picks by hand.
 const sweepGround = (world, at) => { for (const v of [...world.objects]) if (v.node && !v.r && ROOMS[at.t].covers(at, v, 0.35)) drop(world, v); };
 // Bicycle and motorcycle stand where the garage stands. Without one they stay where they are, and he can put them elsewhere.
+// One that he has left somewhere in the yard waits there for him, unless the garage comes to stand on it.
 export function moveIn(world, s) {
+  const bay = garageOf(s);
+  for (const b of s.built) if (b.loose && (!bay || covers(bay, b, 0.5))) delete b.loose;
   park(s);
-  for (const o of world.objects.filter((v) => PARKED.includes(v.t) && v.built)) {
+  for (const o of world.objects.filter((v) => PARKED.includes(v.t) && v.built && !v.built.loose)) {
     const q = berthOf(s, o.t);
     o.housed = !!q;
     o.g.position.y = q?.y || 0;
