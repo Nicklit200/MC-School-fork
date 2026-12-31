@@ -107,13 +107,13 @@ describe('Sever: the words for it', () => {
   })
 
   it('and what helps, by what he goes on and by what he has in his hands', () => {
-    const all = ['', 'bike', 'moto', 'grom'].flatMap((on) => [true, false].flatMap((gun) => [true, false].map((spare) => how({ on, gun, spare }))))
+    const all = ['', 'bike', 'moto', 'grom'].flatMap((on) => [true, false].flatMap((gun) => [true, false].flatMap((spare) => [true, false].map((ram) => how({ on, gun, spare, ram })))))
     expect(how({ gun: true })).toBe('Стреляйте и добегите: убитые не вернутся')
     expect(how({ on: 'bike', gun: true })).toMatch(/доезжайте/)
     // On foot and on the bicycle nothing kills but shots: without a gun he is told so, and where one is to be had.
     expect([how({ spare: true }), how({ on: 'bike', spare: true }), how({})]).toEqual(['Возьмите огнестрел: зачищают выстрелами', 'Возьмите огнестрел: зачищают выстрелами', 'Зачищают выстрелами. Соберите самопал'])
     // Whoever sits in the car does not shoot, and on the motorcycle he need not.
-    expect([how({ on: 'grom', gun: true }), how({ on: 'moto' })]).toEqual(['Давите их и доезжайте: они не вернутся', 'Сбивайте их и доезжайте: они не вернутся'])
+    expect([how({ on: 'grom', gun: true }), how({ on: 'grom', ram: true }), how({ on: 'moto' })]).toEqual(['Давите мелких и доезжайте: не вернутся', 'Давите всех и доезжайте: не вернутся', 'Сбивайте мелких и доезжайте: не вернутся'])
     // One short line each, on the narrowest phone as well, and nothing that depends on who the hero is.
     for (const t of all) { expect(t.length, t).toBeLessThanOrEqual(42); expect(t).not.toMatch(/живым|живой|—|осталось/) }
   })
@@ -225,6 +225,6 @@ describe('Sever: a road in percent, in the game', () => {
     Object.assign(s, { step: at + 1 })
     s.bag[0] = inv.make('pick')
     g.update(DT); g.hud()
-    expect([...document.querySelectorAll('#quest .hint')].map((e) => e.textContent)).toContain('Сначала очистить дорогу до бора: зачищено 38%')
+    expect([...document.querySelectorAll('#quest .hint')].map((e) => e.textContent)).toContain('Сначала очистить дорогу до бора: 38%')
   })
 })

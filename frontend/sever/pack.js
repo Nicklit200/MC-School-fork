@@ -228,7 +228,7 @@ export function createPack({ g, s, root, art, btn, facts, tracked, render, trip 
   const seat = ({ on }) => (on ? '<span class="seat">' + glyph(on === "grom" ? "car" : on) + "<b>" + boxOf(s, on) + "</b>" + glyph("pack") + "</span>" : "");
   // How far the road is cleared that he has before him, and as long as it is not free what clears it.
   // up: what he has to sit on first.
-  const road = ({ road, on }, up) => { const n = road ? cleared(s, road) : 100; return strip(n) + (n < 100 ? '<p class="how">' + how({ on: on || (up !== "feet" && up) || "", gun: !!s.gear.gun, spare: !!best(s, "gun") }) + "</p>" : ""); };
+  const road = ({ road, on }, up) => { const n = road ? cleared(s, road) : 100; return strip(n) + (n < 100 ? '<p class="how">' + how({ on: on || (up !== "feet" && up) || "", gun: !!s.gear.gun, spare: !!best(s, "gun"), ram: !!s.grom?.kit?.ram }) + "</p>" : ""); };
   function self() {
     const way = trip(), { to, fog } = way, up = g.stand?.(way.goal), lack = lacks(s, fog, way.engine, way.goal || to), hurt = s.hp < maxHp(s), cure = hurt && remedy(), free = slotCount(s), bag = s.bag.slice(0, free), full = bag.filter(Boolean).length, more = PLACES.some((p) => offer(s, p));
     const few = (o) => '<span class="' + (low(o) ? "few" : "") + '">' + (powered(o.k) ? cuts : shots)(o.w) + "</span>";
