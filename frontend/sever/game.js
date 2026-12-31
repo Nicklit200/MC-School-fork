@@ -45,7 +45,7 @@ import { createBubble, long } from "./bubble.js";
 import { createInvite } from "./invite.js";
 import { said } from "./plans.js";
 import { roomy } from "./estate.js";
-import { flank, createSigns, heavy, leadOf, reach, stage, tempo, threaten } from "./blows.js";
+import { flank, createSigns, heavy, leadOf, reach, stage, tempo, threaten, quick, windOf } from "./blows.js";
 import { createPower, powered, handOver } from "./power.js";
 import { EAR, HEED, createDen } from "./den.js";
 import { createKnocks } from "./knocker.js";
@@ -756,14 +756,18 @@ const isBoss = (f) => f.kind === "boss" || !!f.spec.boss, isBig = (f) => f.kind 
 // Whoever sits behind a closed door is neither seen nor aimed at.
 const hidden = (f) => !!f.den && !f.den.open;
 // Noise wakes everybody who can come. Those behind closed doors only bang against them. Whoever beats against a door hears
-// less of it.
-function noise(r, at = s) {
-  kinds.heard(r, at);
+// less of it. Runners have better ears than all the others: they also hear an axe, his steps and a fight from far away, and then they
+// come running and do not give up on the way. r: so far everybody hears it, soft: as loud as that only for their ears.
+const SCENT = 9;
+function noise(r, at = s, soft = r) {
+  if (r) kinds.heard(r, at);
   for (const f of foes) {
-    if (f.sleep || f.alert || f.deaf || dist(f, at) > (patrol.deaf(f) ? Math.min(r, 2.4) : f.busy ? r * EAR : r) || kinds.stays(f)) continue;
+    const keen = f.spec.ear && !f.busy && !f.lured && !hidden(f) ? soft * f.spec.ear : 0, d = dist(f, at);
+    if (f.sleep || f.alert || f.deaf || d > Math.max(keen, patrol.deaf(f) ? Math.min(r, 2.4) : f.busy ? r * EAR : r) || kinds.stays(f)) continue;
     if (hidden(f)) { f.knock ||= 0.3 + Math.random() * 1.2; continue; }
     f.alert = true;
     f.calm = 0;
+    if (keen && d > f.spec.sight * 0.7) { f.scent = SCENT; play("attack", Math.max(0.25, 1 - d / 34)); float(f, "!", "spot"); }
   }
 }
 const isWave = (f) => String(f.id).startsWith("wave");
@@ -1077,6 +1081,8 @@ function closestFoe(range) {
   }
   return best;
 }
+// So soon after a blow of the hero he takes aim again, in seconds.
+const ANGRY = 0.12;
 function attack() {
   if (taken2()) return;
   if (swing > 0 || paused || placing) return;
@@ -1106,11 +1112,14 @@ function strike() {
   f.alert = true;
   f.calm = 0;
   f.flash = 0.16;
-  const d = Math.max(0.2, dist(f)), k = isBoss(f) ? 0.8 : isBig(f) ? 1.4 : 3.6;
+  // A blow hurts him, it does not hold him up: he comes on and strikes back all the same, and sooner than he would have. Whoever does
+  // not want to be hit has to roll away. Only one out of the dark or with the whole weight throws him back.
+  const full = (mighty || stealth) && !isBoss(f) && !isBig(f), d = Math.max(0.2, dist(f)), k = isBoss(f) ? 0.8 : isBig(f) ? 1 : full ? 3.6 : 1;
   f.push = { x: ((f.x - s.x) / d) * k, z: ((f.z - s.z) / d) * k };
-  if (f.act && !isBoss(f) && !isBig(f)) { f.act = 0; f.wait = 0.55; }
+  if (full && f.act) { f.act = 0; f.wait = 0.55; } else if (!f.spec.timid && !isBoss(f) && !isBig(f)) f.wait = Math.min(f.wait, ANGRY + leadOf(f));
   if (!isBoss(f) && ((rank(s, "melee") >= 5 && Math.random() < 0.15) || (w.stun && combo > 0 && combo % w.stun === 0))) { f.stun = 1.4; f.act = 0; }
   play("hit");
+  if (!stealth) noise(0, s, 5);
   shake = mighty ? 0.26 : 0.13;
   combat = 6;
   burst(f.x, 1.15 * f.spec.size, f.z, [0x6b1010, 0x861a14, 0x450a0a], 6, 0.8, 0.075);
@@ -1733,6 +1742,7 @@ function chop(o) {
     o.shake = 0.3;
     shake = 0.06;
     play(isTree(o.t) ? "chop" : "mine");
+    noise(0, s, isTree(o.t) ? 6 : 8);
     burst(o.x + (s.x - o.x) * 0.3, 0.9, o.z + (s.z - o.z) * 0.3, JUNK[o.t], 7, 0.9);
   }
   if (o.left > 0) return;
@@ -2438,7 +2448,9 @@ function tumble(dt) {
 // Does he get away from this blow by rolling? In the middle of a roll nothing reaches him. If he rolled earlier, after
 // the enemy took aim, he has to be out of its reach by now, or at its side.
 const slipped = (f, d) => (roll && roll.t < ROLL.safe) || (rolledAt >= f.sign && (d >= reach(f.spec) || flank(f, s)));
-// The blow begins: from here on it stands still and strikes at what it looks at.
+// How fast he throws himself forward while his arms come down. TRACK: up to this stage of the blow he still turns to the hero.
+const TRACK = 0.3, leapOf = (f) => (isBoss(f) ? 0 : heavy(f) ? 1.7 : quick(f) ? 4.4 : 2.5);
+// The blow begins: from here on it strikes at what it looks at.
 function lunge(f) {
   Object.assign(f, { act: Math.max(0.01, stage(f)), done: false, at: null, wait: f.spec.delay + leadOf(f) - f.aim, sign: clock - f.aim, dir: Math.atan2(f.prey.x - f.x, f.prey.z - f.z), aim: 0 });
 }
@@ -2509,7 +2521,8 @@ function moveHero(dt) {
     if (way && Math.hypot(s.x - px, s.z - pz) < speed * dt * 0.15) { way.stuck = (way.stuck || 0) + dt; if (way.stuck > 0.3) unjam();  }
     phase += dt * speed * 2.35;
     stepAt -= dt * speed;
-    if (stepAt < 0) { stepAt = 1.33; play("step", sneaking ? 0.3 : 0.9, world.hard(s.x, s.z, s.l || 0)); }
+    // His steps are heard by those with good ears, unless he crouches.
+    if (stepAt < 0) { stepAt = 1.33; play("step", sneaking ? 0.3 : 0.9, world.hard(s.x, s.z, s.l || 0)); noise(0, s, sneaking ? 1 : 4); }
   }
   hero.move = (hero.move || 0) + ((moving ? Math.min(1, speed / 4) : 0) - (hero.move || 0)) * Math.min(1, dt * 12);
   rim();
@@ -2646,7 +2659,8 @@ function moveFoe(f, dt) {
     }
   } else if (!s.wave) {
     // They follow by ear as long as there is a short way, and give up where there is none.
-    const lost = heard !== undefined ? !heard : place ? (d > 1.6 && !f.clear && !f.next) || (d > spec.sight * 1.9 && !(!spec.timid && tide?.[f.l || 0]?.cost(f) < 24)) : d > spec.sight * 1.9;
+    if (f.scent > 0) f.scent -= dt;
+    const lost = f.scent > 0 ? false : heard !== undefined ? !heard : place ? (d > 1.6 && !f.clear && !f.next) || (d > spec.sight * 1.9 && !(!spec.timid && tide?.[f.l || 0]?.cost(f) < 24)) : d > spec.sight * 1.9;
     f.calm = lost ? (f.calm || 0) + dt : 0;
     if (f.calm > (spec.timid ? 1.2 : 3)) { f.alert = false; f.home = { x: f.x, z: f.z }; f.calm = 0; }
   }
@@ -2666,6 +2680,8 @@ function moveFoe(f, dt) {
       else if (d < 1.5 * spec.size + 0.25 && !(place && world.between(f, prey))) { const hit = spec.hit * (f.fury || 1); if (prey !== s) ally.hurt(mate, hit); else if (cars.hides) cars.bang(f); else kinds.lands(f, damage(hit, spec.name.toLowerCase())); if (paused) return; }
       else play("swing");
     }
+    // He throws himself forward with it: a step back is not enough to get away.
+    else if (!f.done && !f.at && f.act < 0.5 && d > 0.95 * spec.size && !(place && f.act < 0.02 && world.between(f, prey))) { const t2 = f.act < TRACK; go = t2 ? [(prey.x - f.x) / d, (prey.z - f.z) / d] : [Math.sin(f.dir), Math.cos(f.dir)]; speed = leapOf(f); }
     if (f.act >= 1) f.act = 0;
   } else if (f.alert && spec.timid) {
     const a = Math.atan2(f.x - s.x, f.z - s.z);
@@ -2677,7 +2693,7 @@ function moveFoe(f, dt) {
   } else if (f.alert) {
     f.busy = false;
     combat = Math.max(combat, d < 11 ? 1.5 : 0);
-    const lead = leadOf(f), near = d < 1.12 * spec.size + 0.2, close = d < 1.12 * spec.size + 0.2 + spec.speed * lead, cut = close && !!world.between(f, prey);
+    const lead = leadOf(f), touch = 1.12 * spec.size + 0.2 + leapOf(f) * windOf(f) * 0.8, near = d < touch, close = d < touch + spec.speed * lead, cut = close && !!world.between(f, prey);
     // The first sign of a blow: it takes aim on its last steps. The heavy ones growl already now.
     if (close && !cut && f.wait <= lead) {
       if (!f.aim) { if (prey === s) lesson(f); if (heavy(f)) play("attack", 0.7); }

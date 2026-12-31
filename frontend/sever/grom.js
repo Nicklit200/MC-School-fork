@@ -43,10 +43,13 @@ function study(s, n) {
 }
 // It is worked on in peace, and only at home.
 const away = (s) => (s.zone ? "Сначала вернитесь домой" : s.wave ? "Сначала отбейте атаку" : "");
-// What has to be there before anything can be done to it, or nothing: the room, the car in it, the man, the garage.
-export function barred(s) {
+// What has to be there before anything can be done to it, or nothing: the room, the car in it, the man, the garage. k: this part: what
+// is light he puts on by himself as soon as the car stands in there, only what is heavy takes the mechanic and his hoist.
+export const HEAVY = ["v8", "gearbox"];
+export function barred(s, k) {
   if (!hallOf(s)) return "Сначала постройте гараж с воротами";
   if (!homed(s)) return "Сначала закатите «Гром» в гараж";
+  if (k && !HEAVY.includes(k)) return "";
   if (!lives(s, "mechanic")) return "Нужен механик. Ищите живых людей: кто-то из них это умеет";
   return levelOf(s, "garage") < GARAGE ? "Сначала улучшите гараж до " + GARAGE + " уровня" : "";
 }
@@ -55,7 +58,7 @@ export function fitNo(s, k) {
   if (isOn(s, k)) return "Уже стоит";
   if (away(s)) return away(s);
   if (have(s, k) < NEED[k]) return ITEMS[k].name + ": " + FROM[k];
-  return barred(s) || (k === "v8" && !drawn(s, 1) ? "Нужна схема, часть 1 из 3. " + PLANS[1][1] : "");
+  return barred(s, k) || (k === "v8" && !drawn(s, 1) ? "Нужна схема, часть 1 из 3. " + PLANS[1][1] : "");
 }
 export function fit(s, k) {
   if (fitNo(s, k)) return false;
@@ -194,6 +197,8 @@ export const ROAR = "Поёт!", TITLE = ["Гром на ходу", "мест: "
 export function task(s) {
   if (runs(s)) return null;
   const n = got(s), all = PARTS.length;
+  // What he can put on by himself needs no better garage.
+  if (levelOf(s, "garage") < GARAGE && homed(s) && next({ ...s, zone: 0, wave: 0 })) return { id: "mount", text: "Поставить детали на «Гром»", p: done(s), n: all, goal: "grom:mount" };
   if (levelOf(s, "garage") < GARAGE) return { id: "up3", text: "Улучшить гараж до 3 уровня", goal: "up:garage" };
   if (!hallOf(s)) return { id: "carbay", text: "Построить гараж с воротами для «Грома»", goal: "build:carbay" };
   if (!homed(s)) return { id: "roll", text: "Закатить «Гром» в гараж", goal: "grom:roll" };

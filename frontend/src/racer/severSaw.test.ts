@@ -251,7 +251,7 @@ describe('Sever saw in the game', () => {
     expect(Math.hypot(s.x + 4, s.z + 1)).toBeGreaterThan(1.5)
   })
 
-  it('small ones often cannot finish their blow in front of it, big ones always do', () => {
+  it('small ones now and then cannot finish their blow in front of it, but most of them land, and big ones always do', () => {
     const blows = (kind: string, hold: boolean) => {
       stage()
       const f = g.spawn(kind, s.x + 1.2, s.z, { alert: true })
@@ -261,7 +261,9 @@ describe('Sever saw in the game', () => {
       free('Space')
       return n
     }
-    expect(blows('walker', true)).toBeLessThan(blows('walker', false) * 0.75)
+    const sawn = blows('walker', true), free0 = blows('walker', false)
+    expect(sawn).toBeLessThan(free0 * 0.9)
+    expect(sawn).toBeGreaterThan(free0 * 0.45)
     expect(blows('heavy', true)).toBeGreaterThan(blows('heavy', false) * 0.75)
   })
 
@@ -388,7 +390,8 @@ describe('Sever saw in the game', () => {
     const f = g.spawn('walker', s.x + 3.5, s.z, { alert: true })
     g.walkTo(f, f)
     run(4, () => !g.foes.includes(f))
-    expect([g.foes.includes(f), s.hp]).toEqual([false, 100])
+    // He pays for it with one blow at most.
+    expect([g.foes.includes(f), s.hp >= 100 - f.spec.hit]).toEqual([false, true])
   })
 
   it('says it once and waits when there is no room for the logs', () => {

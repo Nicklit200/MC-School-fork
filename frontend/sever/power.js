@@ -25,7 +25,7 @@ export const WOOD = { beat: 0.25, wear: 2 };
 // ---------- whom it catches ----------
 // Everybody in an arc in front of him, the nearest first. ARC: how far to each side, MOST: no more at once than that.
 // STOP: how often a cut spoils the blow of a small one who is just lifting his arms.
-export const ARC = 0.9, MOST = 3, STOP = 0.35;
+export const ARC = 0.9, MOST = 3, STOP = 0.2;
 const turned = (s, f, facing) => { const a = Math.atan2(f.x - s.x, f.z - s.z) - facing; return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); };
 export function caught(s, foes, facing, reach, fine = () => true) {
   const far = (f) => Math.hypot(f.x - s.x, f.z - s.z);
@@ -171,7 +171,7 @@ export function createPower(g) {
     bitAt = now;
     wood = false;
     for (const f of list) {
-      const hurt = g.takes(f, harm(s, k, f, n), k), d = Math.max(0.2, Math.hypot(f.x - s.x, f.z - s.z)), dx = (f.x - s.x) / d, dz = (f.z - s.z) / d, push = g.isBoss(f) ? 0.15 : g.isBig(f) ? 0.5 : 1.5;
+      const hurt = g.takes(f, harm(s, k, f, n), k), d = Math.max(0.2, Math.hypot(f.x - s.x, f.z - s.z)), dx = (f.x - s.x) / d, dz = (f.z - s.z) / d, push = g.isBoss(f) ? 0.15 : g.isBig(f) ? 0.5 : 1;
       if (!hurt) continue;
       f.hp -= hurt;
       f.alert = true;
