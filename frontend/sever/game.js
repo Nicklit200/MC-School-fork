@@ -2719,10 +2719,12 @@ function wantPart(id) {
   if (l.at && !built(s, l.at)) return want(l.at, true);
   if (who) { const p = spotOf(s, who), q = p && sounded(s, p); return { ...(s.folk[who] ? { at: resident(who) } : q ? spot(...q.goal.split(":")) : {}), tip: "Для этого нужен " + FOLK[who].job }; }
   if (l.town && !s.town) return { tip: "Для этого нужно пять жителей" };
-  const need = Object.keys(lacking(s, l.cost)), from = need.map(sourceOf);
+  // What is on its way already, by order or over his fire, nobody has to fetch once more.
+  const made = works.due(s), home = { ...s, zone: 0 }, need = Object.keys(lacking(s, l.cost, Object.fromEntries(Object.entries(made).map(([q, v]) => [q, count(home, q) + v.n])))), from = need.map(sourceOf);
   if (need.length) { const i = [isHere, (v) => !dry(v), () => true].map((fits) => from.findIndex(fits)).find((v) => v >= 0); return { src: from[i], k: need[i] }; }
-  const [made] = missing({ ...s, zone: 0 }, l.cost);
-  if (made) return want(made[0], false, Math.ceil(made[1] / (RECIPES[made[0]]?.n || 1)));
+  const short = missing(home, l.cost), part = short.find(([q, n]) => !(made[q]?.n >= n));
+  if (part) return want(part[0], false, Math.ceil(part[1] / (RECIPES[part[0]]?.n || 1)));
+  if (short.length) return coming(short[0][0], made[short[0][0]]);
   return s.zone ? { zone: 0 } : { button: "build", k: id };
 }
 // Somebody makes it already, or it lies over his own fire, and that burns only while he is at home.
