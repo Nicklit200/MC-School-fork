@@ -1,4 +1,4 @@
-// Games from before the guns without rounds, the six skills and the clothes that tear: what he had becomes what there is now, wherever it lies.
+// Games from before the guns without rounds and the clothes that tear: what he had becomes what there is now, wherever it lies.
 // Runs at every start, so that a thing this version does not know never stops the game.
 import { BUFFS, BUILDS, ITEMS, RANKS, SKILLS } from "./data.js";
 
@@ -18,7 +18,7 @@ function gun(o, old) {
   return had - add;
 }
 
-export function rearm(s, { put, slotCount, points }) {
+export function rearm(s, { put, slotCount }) {
   const old = s.arms !== 2, lists = (o) => (o && typeof o === "object" ? Object.values(o) : []);
   let swapped = false;
   // What finds no room goes home, where the list of what he has grows if it has to.
@@ -48,8 +48,7 @@ export function rearm(s, { put, slotCount, points }) {
   const first = old && s.gift.find((o) => o?.k === "pistol");
   if (first) s.gift.forEach((o, i) => { if (o?.k === "ammo") { first.m = whole(first.m) + whole(o.n); s.gift[i] = null; } });
   // A smaller backpack after the change: what lay in the last row moves up. So the skills come first.
-  const learnt = lists(s.skills).some((v) => v > 0);
-  s.skills = old ? {} : Object.fromEntries(Object.keys(SKILLS).map((k) => [k, Math.min(RANKS, whole(s.skills?.[k]))]).filter(([, n]) => n));
+  s.skills = Object.fromEntries(Object.keys(SKILLS).map((k) => [k, Math.min(RANKS, whole(s.skills?.[k]))]).filter(([, n]) => n));
   const hand = {};
   for (const k of Object.keys(s.gear)) s.gear[k] = sift(s.gear[k], hand);
   for (const list of [s.chest, s.truck, s.closet]) turn(list);
@@ -81,7 +80,7 @@ export function rearm(s, { put, slotCount, points }) {
   }
   if (s.buff && !Object.hasOwn(BUFFS, s.buff.k)) s.buff = null;
   // Said once, see game.js.
-  if (old && (swapped || learnt)) s.news = { ...s.news, guns: swapped, points: learnt ? points(s) : 0 };
+  if (old && swapped) s.news = { ...s.news, guns: true };
   s.arms = 2;
   return s;
 }

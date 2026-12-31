@@ -4,8 +4,9 @@
 // that tests can cover them. How it looks: toil.js, in the windows: orders.js, and what the others make for him: works.js.
 import { ITEMS, RECIPES } from "./data.js";
 import { built, hasOne, put, staffed, sumOf, take, missing } from "./inventory.js";
-import { arrange, attempt, bring, most, stow } from "./stock.js";
+import { arrange, attempt, bounty, bring, most, stow } from "./stock.js";
 import { isGun } from "./guns.js";
+import { brisk } from "./skills.js";
 
 // ---------- the numbers ----------
 // Seconds for one piece by hand: two of them, for these a little more or less.
@@ -42,8 +43,9 @@ export const mineOf = (s, t) => desk(s, t)?.mine || null;
 export const waits = (s, t) => { const q = mineOf(s, t); return !!q && !burns(t, q); };
 // All that is under way, as [station, mine].
 export const all = (s) => [...s.built, ...(s.stove ? [s.stove] : [])].filter((b) => b.mine).map((b) => [b.t, b.mine]);
-// Seconds until all of it is ready.
-export const rest = (q) => (q.n - q.done) * ownOf(q.k) - q.t;
+// Seconds he needs for so many of them, and until all of it is ready: a trained hand is quicker than the clock of the station.
+export const takes = (s, k, n = 1) => ownOf(k) * n * (1 - brisk(s));
+export const rest = (q, s) => takes(s, q.k, q.n - q.done - q.t / ownOf(q.k));
 export const batch = (k) => RECIPES[k].n || 1;
 
 // What is his is never lost: without a free place it lies on top of the full shelves.
@@ -86,11 +88,12 @@ export function start(s, t, k, n = 1) {
   return true;
 }
 // So many seconds of it have passed. Returns what is ready: { got: [{ k, n, home }], end }. home: it lies on the shelves, not in
-// his backpack. end: "" it goes on, "done": that was the last one, "full": there is no room for it, "short": nothing is left to
+// his backpack. top: it came on top, see bounty() in stock.js. end: "" it goes on, "done": that was the last one, "full": there is no room for it, "short": nothing is left to
 // go on with. shots: how good a gun of his is, see guns.js.
 export function toil(s, t, sec) {
   const b = desk(s, t), got = [];
   let end = "";
+  sec /= 1 - brisk(s);
   while (b?.mine) {
     const q = b.mine, own = ownOf(q.k);
     if (!q.took && !fetch(s, q)) { delete b.mine; end = "short"; break; }
@@ -99,7 +102,7 @@ export function toil(s, t, sec) {
     q.t = own;
     const n = batch(q.k), had = sumOf(s.bag, q.k);
     if (!attempt(s, () => !bring(s, q.k, n))) { q.full = s.time; end = "full"; break; }
-    got.push({ k: q.k, n, home: sumOf(s.bag, q.k) === had });
+    got.push({ k: q.k, n, home: sumOf(s.bag, q.k) === had }, ...bounty(s, q.k));
     q.done++;
     q.t = 0;
     delete q.took;
@@ -119,7 +122,7 @@ export function piece(s, t) {
   const b = desk(s, t), q = b?.mine;
   if (!q) return { got: [], end: "done" };
   if (!q.took && !fetch(s, q)) { delete b.mine; return { got: [], end: "short" }; }
-  const got = [lay(s, q.k)];
+  const got = [lay(s, q.k), ...bounty(s, q.k)];
   q.done++;
   q.t = 0;
   delete q.took;
@@ -150,7 +153,7 @@ const low = (k) => { const { name } = ITEMS[k]; return name[0].toLowerCase() + n
 export const count = (q) => q.done * batch(q.k) + " из " + q.n * batch(q.k);
 export const secs = (v) => Math.max(1, Math.ceil(v)) + "\u00a0с";
 // Beside the button with the hand: what waits there, or what burns.
-export const label = (s, t) => { const q = mineOf(s, t), of = q && q.n * batch(q.k) > 1; return !q ? "" : burns(t, q) ? (q.full !== undefined ? "склад полон, " : "") + low(q.k) + (of ? ", готово " + count(q) : ", ещё " + secs(rest(q))) : played(t, q.k) ? (of ? "" : "начато, ") + low(q.k) + (of ? ", " + count(q) : "") : "Продолжить: " + low(q.k) + (of ? ", " + count(q) : ""); };
+export const label = (s, t) => { const q = mineOf(s, t), of = q && q.n * batch(q.k) > 1; return !q ? "" : burns(t, q) ? (q.full !== undefined ? "склад полон, " : "") + low(q.k) + (of ? ", готово " + count(q) : ", ещё " + secs(rest(q, s))) : played(t, q.k) ? (of ? "" : "начато, ") + low(q.k) + (of ? ", " + count(q) : "") : "Продолжить: " + low(q.k) + (of ? ", " + count(q) : ""); };
 // What he does with his hands, in one word.
 const DOES = { saw: "Пилю", sawmill: "Пилю", bench: "Мастерю", gunbench: "Собираю", garage: "Собираю", smithy: "Кую" }, SEWN = ["bigpack", "armypack", "pads", "berets"], MIXED = ["powder", "fuel"];
 export const doing = (t, k) => (SEWN.includes(k) ? "Шью" : MIXED.includes(k) ? "Смешиваю" : k === "chainsaw" ? "Собираю" : DOES[t] || "Делаю") + ": " + low(k);

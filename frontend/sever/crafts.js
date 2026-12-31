@@ -5,6 +5,7 @@ import { createHandiwork } from "./handiwork.js";
 import * as labor from "./labor.js";
 import { foundry } from "./foundry.js";
 import { sawing } from "./sawing.js";
+import { brisk } from "./skills.js";
 
 // Where he stands: the wing, the one thing in it that the deed takes apart, and the deed.
 const FURNACE = { id: "smeltery", only: "furnace", deed: foundry }, SAW = { id: "carpentry", only: "sawtable", deed: sawing };
@@ -23,11 +24,12 @@ export function createCrafts(g) {
     const { k } = q, key = "go:" + shop.id;
     if (!labor.reach(s, t)) { labor.piece(s, t); g.fail("Материал кончился"); return false; }
     if (!labor.fits(s, k)) { g.play("full"); g.say(g.nowhere()); return false; }
-    let n = 0, end = "";
+    let n = 0, end = "", top = 0;
     spent = 0;
-    const credit = (v) => { n += v.n; fresh = true; g.made(v.k, v.n); s.count["by:" + v.k] = (s.count["by:" + v.k] || 0) + v.n; }, goes = s.count[key] || 0;
+    // top: what his trained hand has got out of it besides, it is no work of his.
+    const credit = (v) => { n += v.n; if (v.top) { top += v.n; fresh = true; return; } fresh = true; g.made(v.k, v.n); s.count["by:" + v.k] = (s.count["by:" + v.k] || 0) + v.n; }, goes = s.count[key] || 0;
     const job = {
-      t, k, first: !(s.count["by:" + k] > 0), talk: goes < READS || !(s.count["by:" + k] > 0), deft: goes >= DEFT, hot: s.time - (warm[t] ?? -HOT) < HOT,
+      t, k, first: !(s.count["by:" + k] > 0), talk: goes < READS || !(s.count["by:" + k] > 0), deft: goes >= DEFT, hot: s.time - (warm[t] ?? -HOT) < HOT, brief: 1 - brisk(s),
       // So many he can still make, and the same in words, as the plate over the station says it.
       get left() { return labor.reach(s, t); },
       words: () => { const m = labor.mineOf(s, t); return m ? labor.count(m) : ""; },
@@ -39,7 +41,7 @@ export function createCrafts(g) {
     broken = true;
     const ok = eyes.open(shop.id, Math.min(2, Math.max(1, s.estate?.[shop.id] || 1)), {
       script: { shift: true, room: { only: [shop.only] }, sun: [96, 12, 96, 12], from: 0.55, deeds: { job: (k2) => shop.deed(k2, job) }, rounds: [{ do: [["job"]] }] },
-      done: () => { if (!broken) g.after({ t, k, n, spent, end, goes: s.count[key] || 0 }); },
+      done: () => { if (!broken) g.after({ t, k, n, top, spent, end, goes: s.count[key] || 0 }); },
     });
     broken = false;
     if (!ok) g.alone(t);

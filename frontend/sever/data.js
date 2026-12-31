@@ -101,9 +101,9 @@ export const ITEMS = {
   soda: { name: "Лимонад", max: 10, note: "Выдохся, но пить можно.", water: 32, sound: "drink" },
   water: { name: "Бутылка воды", max: 10, note: "Чистая вода. Дома пить можно из колодца.", water: 40, sound: "drink" },
   // tend: so many seconds it takes to put it on in the run through the fog, see roads.js. The more it heals, the longer.
-  bandage: { name: "Бинт", max: 10, note: "Восстанавливает 25 здоровья.", hp: 25, tend: 2, quick: true, sound: "bandage" },
-  med: { name: "Аптечка", max: 5, note: "Восстанавливает 60 здоровья.", hp: 60, tend: 3, quick: true, sound: "bandage" },
-  kit: { name: "Армейская аптечка", max: 3, note: "Восстанавливает 120 здоровья. Лежит в карантине, сейфах и у солдат.", hp: 120, tend: 4.5, quick: true, sound: "bandage" },
+  bandage: { name: "Бинт", max: 10, note: "Останавливает кровь.", hp: 25, tend: 2, quick: true, sound: "bandage" },
+  med: { name: "Аптечка", max: 5, note: "Бинты, йод и таблетки.", hp: 60, tend: 3, quick: true, sound: "bandage" },
+  kit: { name: "Армейская аптечка", max: 3, note: "Лежит в карантине, сейфах и у солдат.", hp: 120, tend: 4.5, quick: true, sound: "bandage" },
   kevlar: { name: "Кевларовая ткань", max: 10, note: "Для брони, которая держит удары горожан." },
   motor: { name: "Электромотор", max: 5, note: "Сердце дисковой пилы." },
   engine: { name: "Бензомотор", max: 1, note: "Из старой бензопилы. Пила ломается, а он остаётся." },
@@ -167,9 +167,9 @@ export const ITEMS = {
   // tool one of theirs is worth. slow: how fast he walks while they run. wear: so many cuts. loud: how far they are heard.
   chainsaw: { name: "Бензопила", slot: "weapon", power: "wood", she: true, dmg: 14, rate: 0.2, reach: 2, wear: 160, slow: 0.65, loud: 12, note: "Валит дерево за секунду и режет всех, кто перед вами. Пилит, пока держите кнопку. Слышно на весь лес." },
   titanpick: { name: "Титановая кирка", slot: "weapon", she: true, dmg: 17, rate: 0.7, reach: 1.7, wear: 135, bite: 1.5, note: "Бьёт быстрее обычной и служит втрое дольше. Таких больше не делают." },
-  sledge: { name: "Кувалда", slot: "weapon", she: true, dmg: 50, rate: 0.9, reach: 1.85, wear: 160, stun: 3, note: "Тяжёлая. Каждый третий удар оглушает, и громилу тоже." },
+  sledge: { name: "Кувалда", slot: "weapon", she: true, dmg: 50, rate: 0.9, reach: 1.85, wear: 160, stun: 3, toll: { water: 3, food: 2 }, note: "Каждый третий удар оглушает, и громилу тоже. Без воды и еды бьёт слабо и медленно." },
   sabre: { name: "Казачья шашка", slot: "weapon", she: true, dmg: 38, rate: 0.54, reach: 2.1, wear: 170, through: 2, note: "Старая, но острая. Одним взмахом достаёт двоих." },
-  // stun: every so many blows the one who is hit stands dazed.
+  // stun: every so many blows the one who is hit stands dazed. toll: what every blow takes out of him, see exert() in skills.js.
   wrench: { name: "Разводной ключ", slot: "weapon", dmg: 30, rate: 0.66, reach: 1.7, wear: 110, stun: 4, note: "Тяжёлый. Каждый четвёртый удар оглушает." },
   // through: whoever stands behind the one he strikes at gets the same.
   fork: { name: "Вилы", slot: "weapon", dmg: 26, rate: 0.7, reach: 2.6, wear: 90, through: 2, note: "Длинные. Достают двоих, если они стоят друг за другом." },
@@ -439,21 +439,23 @@ export const isTree = (t) => t === "tree" || t === "birch" || t === "oak" || t =
 export const madeAt = (k) => (RECIPES[k] ? RECIPES[k].at || "items" : BUILDS[k].hand ? "items" : BUILDS[k].at || "build");
 // How far the burglar has to be trained.
 export const HEAVY = 3, SAFES = 5;
-// Six skills, ten ranks each. The first five ranks cost one point, the other five two: ninety points for everything, one
-// comes with every level. step: what one rank adds. gives: what that is good for, in numbers. five and ten (and three):
-// what comes on top.
+// Eight skills, ten ranks each, in the order in which he gets something out of them. The first five ranks cost one point, the other five
+// two, and one comes with every level: for all of it that is not enough, he has to know what he wants. first: what the very first rank
+// brings, he has to feel it at once, step: what every one after that adds. note: the one thing it promises. marks: what comes on top at a
+// rank. What all of that does in the game, and the numbers of its page: skills.js.
 export const RANKS = 10;
 export const TOP = 100;
-const more = (v) => (v ? "+" : "") + Math.round(v * 100), less = (v) => (v ? "−" : "") + Math.round(v * 100);
 export const SKILLS = {
-  melee: { name: "Ближний бой", art: "machete", step: 0.03, gives: [["Урон", more, "%"], ["Скорость удара", (v) => more(v / 2), "%"]], five: "Удар может оглушить", ten: "Каждый 4-й удар мощный" },
-  shoot: { name: "Стрелок", art: "pistol", step: 2.5, gives: [["Точность", (v) => more(v / 100), "%"]], five: "Стрельба на 25% быстрее", ten: "Первый выстрел точный" },
-  lock: { name: "Взломщик", art: "crowbar", step: 0.05, gives: [["Скорость взлома", more, "%"]], three: "Режете решётки пилой", five: "Вскрываете сейфы", ten: "Взлом почти бесшумный" },
-  stamina: { name: "Выносливость", art: "water", step: 0.04, gives: [["Голод и жажда", less, "%"], ["Еда и вода дают", more, "%"]], five: "Кувырок вдвое дешевле", ten: "Ещё один ряд в рюкзаке" },
-  health: { name: "Здоровье", art: "med", step: 0.03, gives: [["Здоровье", (v) => Math.round(100 + v * 100), ""]], five: "Бинты и аптечки +25%", ten: "Второй шанс раз за вылазку" },
-  smith: { name: "Оружейник", art: "gunbench", step: 0.05, gives: [["Новое оружие крепче", more, "%"], ["Износ вещей", less, "%"]], five: "Чините инструменты и биты", ten: "Затвор из обломков" },
+  gather: { name: "Добытчик", art: "axe", first: 0.2, step: 0.075, note: "Больше с дерева, камня, куста и туши", marks: { 5: "Дерево и камень: на удар меньше", 10: "Топор и кирка не ломаются" } },
+  smith: { name: "Мастер", art: "bench", first: 0.15, step: 0.05, note: "Делаете быстрее, иногда сразу две вещи", marks: { 3: "Чините инструменты и биты", 5: "Оружие и вещи в 1,5 раза крепче", 10: "Запчасть из сломанного оружия" } },
+  legs: { name: "Ноги", art: "boots", first: 0.08, step: 0.02, note: "Быстрее бег, дальше и чаще перекат", marks: { 5: "Бьёте и стреляете на ходу", 10: "После переката рывок" } },
+  shoot: { name: "Стрелок", art: "pistol", first: 0.12, step: 0.035, note: "Меньше тратите выстрелов, чаще попадаете", marks: { 5: "Стрельба на 25% быстрее", 10: "Первый выстрел точный" } },
+  stamina: { name: "Выносливость", art: "water", first: 0.15, step: 0.05, note: "Меньше тратите еды и воды", marks: { 5: "Перекат вдвое дешевле", 10: "Ещё один ряд в рюкзаке" } },
+  melee: { name: "Сила", art: "machete", first: 0.1, step: 0.03, note: "Бьёте сильнее и чаще", marks: { 5: "Удар может оглушить", 10: "Каждый 4-й удар мощный" } },
+  health: { name: "Здоровье", art: "med", first: 0.1, step: 0.03, note: "Больше здоровья, лучше лечат бинты", marks: { 5: "Раны заживают вдвое быстрее", 10: "Второй шанс раз за вылазку" } },
+  lock: { name: "Взломщик", art: "crowbar", first: 0.2, step: 0.04, note: "Замки и сейфы быстрее и тише", marks: { 3: "Режете решётки пилой", 5: "Вскрываете сейфы", 10: "Взлом почти бесшумный" } },
 };
-// What a worn thing needs to be as good as new. Guns are not repaired: a used up one breaks. Tools take a trained smith, clothes and
+// What a worn thing needs to be as good as new. Guns are not repaired: a used up one breaks. Tools take a trained hand, clothes and
 // armour anybody can mend, with a little of what they are made of.
 export const FIXES = {
   axe: { log: 1, stone: 1 }, pick: { log: 1, stone: 1 }, spear: { log: 1, stone: 1 }, bat: { log: 1 }, nailbat: { log: 1, nails: 2 }, machete: { ingot: 1 },

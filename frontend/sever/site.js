@@ -6,6 +6,7 @@ import { FOLK } from "./data.js";
 import { lives } from "./people.js";
 import { PARTS, SECS, can, levelOf, next, rise, sync } from "./estate.js";
 import { pay } from "./stock.js";
+import { brisk } from "./skills.js";
 
 export const secsOf = (id, level) => SECS[id]?.[level - 1] || 0;
 // How many hands are at it, his own apart: the carpenter counts most, then the one whose own wing it is, everybody else a little.
@@ -13,7 +14,8 @@ const CARPENTER = 0.4, OWNER = 0.25, OTHER = 0.1, MOST = 2;
 export function pace(s, id) {
   let n = 1;
   for (const k of Object.keys(FOLK)) if (lives(s, k)) n += k === "carpenter" ? CARPENTER : PARTS[id]?.folk === k ? OWNER : OTHER;
-  return Math.min(MOST, n);
+  // His own trained hand comes on top of all of them.
+  return Math.min(MOST, n) / (1 - brisk(s));
 }
 // Who can be seen working there, the ones who count most first.
 export const crew = (s, id) => Object.keys(FOLK).filter((k) => lives(s, k)).sort((a, b) => (b === "carpenter") - (a === "carpenter") || (PARTS[id]?.folk === b) - (PARTS[id]?.folk === a));

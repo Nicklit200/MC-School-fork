@@ -256,7 +256,7 @@ export function foundry(k, o) {
       let turn = 0, heap = 0, lump = null, goal = null;
       const log = (k.log = []);
       while (o.left > 0) {
-        const go = min(2 * LOT, o.left), lot = min(LOT, go), t0 = k.clock(), q = fire(o.k, lot, { hot: turn > 0 || o.hot, soft: o.first }), say = (text) => { if (!turn && o.talk) k.line(text); }, full = 0.03 + 0.008 * lot;
+        const go = min(2 * LOT, o.left), lot = min(LOT, go), t0 = k.clock(), q = fire(o.k, lot, { hot: turn > 0 || o.hot, soft: o.first, brief: o.brief }), say = (text) => { if (!turn && o.talk) k.line(text); }, full = 0.03 + 0.008 * lot;
         if (turn) k.line(o.words());
         // A pile that has grown high is carried away while he looks into the fire.
         if (heap > PILE - 2 * LOT - 2) { heap = 0; for (let i = 0; i < PILE; i++) bars.hide(i); }

@@ -291,9 +291,9 @@ describe('Sever inventory', () => {
     }
   })
 
-  it('gives one point per level: five cheap ranks, five dear ones, and level 90 is enough for all', () => {
+  it('gives one point per level: five cheap ranks, five dear ones, and nobody gets all eight skills', () => {
     const s = inv.fresh(), all = Object.keys(SKILLS)
-    expect(all).toEqual(['melee', 'shoot', 'lock', 'stamina', 'health', 'smith'])
+    expect(all).toEqual(['gather', 'smith', 'legs', 'shoot', 'stamina', 'melee', 'health', 'lock'])
     expect([inv.level(s).l, inv.points(s), inv.maxHp(s)]).toEqual([1, 1, 100])
     // Nothing has to be learnt before something else.
     for (const k of all) expect(inv.canLearn(s, k), k).toBe(true)
@@ -306,15 +306,15 @@ describe('Sever inventory', () => {
     const paid: number[] = []
     while (inv.canLearn(s, 'melee')) { const before = inv.points(s); inv.learn(s, 'melee'); paid.push(before - inv.points(s)) }
     expect(paid).toEqual([1, 1, 1, 1, 1, 2, 2, 2, 2, 2])
-    for (const k of all) while (inv.rank(s, k) < 10) expect(inv.learn(s, k), k).toBe(true)
-    expect([inv.points(s), inv.spent(s), inv.maxHp(s)]).toEqual([0, 90, 130])
+    for (const k of ['health', 'stamina', 'smith', 'legs', 'shoot']) while (inv.rank(s, k) < 10) expect(inv.learn(s, k), k).toBe(true)
+    expect([inv.points(s), inv.spent(s), inv.maxHp(s)]).toEqual([0, 90, 137])
     expect(inv.learn(s, 'lock')).toBe(false)
     s.gear.back = inv.make('armypack')
     expect(inv.slotCount(s)).toBe(s.bag.length)
     // One point is not enough for a dear rank.
-    s.skills = { melee: 5, shoot: 5, lock: 5, stamina: 5, health: 5, smith: 5 }
+    s.skills = Object.fromEntries(all.map((k) => [k, 5]))
     s.xp = 0
-    for (let l = 1; l < 31; l++) s.xp += inv.needOf(l)
+    for (let l = 1; l < 41; l++) s.xp += inv.needOf(l)
     expect([inv.points(s), all.some((k) => inv.canLearn(s, k))]).toEqual([1, false])
   })
 
@@ -387,12 +387,13 @@ describe('Sever inventory', () => {
     expect(line()).toBeUndefined()
   })
 
-  it('mends tools and blades at rank five, clothes and armour at once, a gun never', () => {
+  it('mends tools and blades at rank three, clothes and armour at once, a gun never', () => {
     const s = inv.fresh(), axe = { k: 'axe', n: 1, w: 3 }, gun = { k: 'pistol', n: 1, w: 3 }
     for (const k of Object.keys(FIXES)) expect([ITEMS[k].wear > 0, ITEMS[k].def ? 'clothes' : ITEMS[k].slot], k).toEqual([true, ITEMS[k].def ? 'clothes' : 'weapon'])
     for (const k of ['log', 'stone', 'steel']) inv.give(s, k, 1)
+    s.skills.smith = 2
     expect(inv.mend(s, axe)).toBe(false)
-    s.skills.smith = 5
+    s.skills.smith = 3
     expect([inv.mend(s, axe), axe.w, inv.count(s, 'log')]).toEqual([true, ITEMS.axe.wear, 0])
     s.skills.smith = 10
     expect([inv.canMend(s, gun), inv.mend(s, gun)]).toEqual([false, false])

@@ -284,7 +284,7 @@ export function sawing(k, o) {
         gild = spare ? 1 : 0; log.gold = lot + 1; log.uni.gold.value.x = lot + 1;
         say("Толкайте бревно");
         for (let j = 0; j <= own; j++) {
-          const q = cut(o.k, knots, mild), t1 = k.clock();
+          const q = cut(o.k, knots, mild, o.brief), t1 = k.clock();
           yield* pass(q);
           passes.push([+(k.clock() - t1).toFixed(2), q.scar]);
           // What is through is his at once.
@@ -296,7 +296,7 @@ export function sawing(k, o) {
         const gift = spare && bad <= most;
         if (gift && own === lot) {
           k.play("craft-gold"); gild = 1; if (o.talk) k.line("Хватит ещё на доску");
-          yield* pass(cut(o.k, knots, mild)); o.gift(); gild = 0.35; falls(lot + 1, ""); yield* draws(lot + 1);
+          yield* pass(cut(o.k, knots, mild, o.brief)); o.gift(); gild = 0.35; falls(lot + 1, ""); yield* draws(lot + 1);
         }
         told.push({ lot, take: all, own, passes, gift, all: +(k.clock() - t0).toFixed(1) });
         yield* rest(all, lot, own, gift);
