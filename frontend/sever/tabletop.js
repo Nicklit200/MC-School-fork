@@ -43,7 +43,7 @@ export const LAST = {
   zipgun: { id: "bolt", how: "pull", back: 0.075, text: "Оттяните болт" },
   pistol: { id: "slide", how: "pull", back: 0.085, text: "Передёрните затвор" },
   shotgun: { id: "barrels", how: "close", text: "Закройте стволы" },
-  rifle: { id: "bolt", how: "pull", back: 0.1, text: "Передёрните затвор" },
+  rifle: { id: "bolt", how: "pull", back: 0.1, text: "Передёрните затвор", arrow: [-64, -38] },
   crossbow: { id: "string", how: "draw", text: "Натяните тетиву" },
   smg: { id: "bolt", how: "pull", back: 0.105, text: "Передёрните затвор" },
   minigun: { id: "barrels", how: "spin", text: "Раскрутите стволы" },
@@ -61,7 +61,7 @@ const LINE = {
       float side = abs(vAt.z), a = ink * (1. - smoothstep(.25, 1., side));
       if (grain > 0.) a = ink * (1. - smoothstep(.62, 1., side)) * smoothstep(.2, .62, rough(vP * grain) * .62 + rough(vP * grain * 2.6) * .5 - side * .12);
       if (dash > 0.) a *= smoothstep(.2, .26, abs(fract(vAt.y / dash) - .5));
-      if (head > -.5) { float d = head - vAt.x; a += step(0., d) * exp(-d * 11.) * (1. - smoothstep(.1, 1., side)) * 1.5; }
+      if (head > -.5) { float d = head - vAt.x; a += step(0., d) * exp(-d * 17.) * (1. - smoothstep(.0, 1., side + d * 1.6)) * 1.4; }
       gl_FragColor = vec4(hue, a);
       #include <colorspace_fragment>
     }`,
@@ -101,7 +101,7 @@ export function createTable(g) {
     // ---------- the frame around the picture ----------
     const el = document.createElement("div");
     el.id = "table";
-    el.innerHTML = '<p class="line" role="status"></p><b class="tag" hidden></b><button class="shut" data-t="shut" aria-label="Закрыть">' + glyph("close") + '</button><div class="won" hidden></div>';
+    el.innerHTML = '<p class="line" role="status"></p><b class="tag" hidden></b><button class="shut" data-t="shut" aria-label="Закрыть">' + glyph("close") + '</button><div class="prize" hidden></div>';
     const $ = (q) => el.querySelector(q), bar = $(".line"), tag = $(".tag");
     let told = 0;
     const line = (text, sec = 2.6, cls = "") => { bar.textContent = text; bar.className = "line on " + cls; told = sec; };
@@ -170,7 +170,7 @@ export function createTable(g) {
       to.normal.array.set(w.attributes.normal.array);
       to.position.needsUpdate = to.normal.needsUpdate = true;
       w.dispose();
-      for (const side of ["left", "right"]) { const h = limbs.own[side]; h.rotation.z = -BEND * pull.bow * h.userData.drawn; }
+      for (const side of ["left", "right"]) { const h = limbs.own[side]; h.rotation.z = BEND * pull.bow * h.userData.drawn; }
     }
 
     // ---------- lines and glows ----------
@@ -205,7 +205,7 @@ export function createTable(g) {
       const y = 2.6 / S, cell = 2 / S, wave = pull.wave;
       if (string) { pull.wave = 0; strung(); }
       lines.add(strip(rings(mask(seated(parts, () => shadowOf(parts)), cell, 5.5 / S)), 3.4, y, chalk));
-      for (const q of parts) if (!q.spec.inside || k === "pistol") lines.add(strip(rings(mask(seated([q], () => shadowOf([q])), cell)), 1.7, y, dots));
+      for (const q of parts) if (!q.spec.inside || k === "pistol") lines.add(strip(rings(mask(seated([q], () => shadowOf([q])), cell, q.spec.sound === "spring" ? 6 / S : 0)), 1.7, y, dots));
       hinge.rotation.x = swing;
       if (string) { pull.wave = wave; strung(); }
       gun.updateMatrixWorld(true);
@@ -221,7 +221,7 @@ export function createTable(g) {
       if (place.userData.of !== q) {
         empty(place);
         place.userData.of = q;
-        const list = rings(mask(seated([q], () => shadowOf([q])), 2 / S, 1.5 / S), true), y = height() + 3 / S, shape = [];
+        const coil = q.spec.sound === "spring", list = rings(mask(seated([q], () => shadowOf([q])), 2 / S, (coil ? 7 : 1.5) / S), !coil), y = height() + 3 / S, shape = [];
         for (const r of list) { const s2 = new T.Shape(r.map(([x, z]) => new T.Vector2(x, z))); shape.push(s2); }
         if (shape.length) { const outer = shape.shift(); outer.holes = shape.filter((h) => inside(outer.getPoints(), h.getPoints()[0])); const m = new T.Mesh(new T.ShapeGeometry([outer, ...shape.filter((h) => !outer.holes.includes(h))]).rotateX(P / 2), fill); m.position.y = y; m.renderOrder = 3; place.add(m); }
         const e = strip(list, 7, y, edge);
@@ -239,7 +239,7 @@ export function createTable(g) {
     // A spark runs once around the part that has just gone in.
     function glint(q) {
       empty(spark);
-      const list = rings(mask(shadowOf([q]), 2 / S, 1 / S)), m = strip(list, 7.5, new T.Box3().setFromObject(q.g).max.y + 1 / S, run);
+      const list = rings(mask(shadowOf([q]), 2 / S, (q.spec.sound === "spring" ? 7 : 1) / S)), m = strip(list, 7.5, new T.Box3().setFromObject(q.g).max.y + 1 / S, run);
       m.renderOrder = 5;
       spark.add(m);
       move(0.5, (u) => { run.uniforms.head.value = out(u) * 1.35; run.uniforms.ink.value = 0; }, () => empty(spark));
@@ -468,7 +468,7 @@ export function createTable(g) {
     };
 
     // ---------- the last touch ----------
-    const L = LAST[k], arrow = new T.Mesh(new T.ShapeGeometry(new T.Shape([[-34, 0], [-14, -15], [-14, -6], [26, -6], [26, 6], [-14, 6], [-14, 15]].map((p) => new T.Vector2(p[0] / S, p[1] / S)))).rotateX(P / 2), keepJunk(new T.MeshBasicMaterial({ ...lit, side: T.DoubleSide })));
+    const L = LAST[k], arrow = new T.Mesh(new T.ShapeGeometry(new T.Shape([[-34, 0], [-14, -15], [-14, -6], [26, -6], [26, 6], [-14, 6], [-14, 15]].map((p) => new T.Vector2(p[0] / S, p[1] / S)))).rotateX(P / 2), keepJunk(new T.MeshBasicMaterial({ ...lit, blending: T.NormalBlending, side: T.DoubleSide })));
     arrow.visible = false;
     arrow.renderOrder = 4;
     scene.add(arrow);
@@ -482,7 +482,7 @@ export function createTable(g) {
       for (const o of (src === q.body ? src.children[0] : src.children[0]).children) { const m = new T.Mesh(o.geometry, hot); m.renderOrder = 6; m.userData.lent = true; halo.add(m); }
       (src === q.body ? q.body : src).add(halo);
       const p = target(q).p, turn = L.how === "close" ? P / 2 : L.how === "spin" ? P / 2 : 0;
-      const [u, w] = point(p), to = ground(px(L.how === "close" ? u + 150 : L.how === "spin" ? u + 70 : L.how === "draw" ? u - 60 : u - 8), py(L.how === "close" ? w + 44 : L.how === "spin" ? w + 72 : L.how === "draw" ? w - 70 : w - 50), 0);
+      const [u, w] = point(p), to = ground(px(L.how === "close" ? u + 150 : L.how === "spin" ? u + 70 : L.how === "draw" ? u - 60 : u + (L.arrow?.[0] ?? -8)), py(L.how === "close" ? w + 44 : L.how === "spin" ? w + 72 : L.how === "draw" ? w - 70 : w + (L.arrow?.[1] ?? -50)), 0);
       arrow.position.set(to.x, 6 / S, to.z);
       arrow.rotation.y = -turn;
       arrow.userData.home = arrow.position.clone();
@@ -557,8 +557,8 @@ export function createTable(g) {
     const centre = V(), upTo = V(), veil = new T.Mesh(new T.PlaneGeometry(6, 4).rotateX(-P / 2), keepJunk(new T.MeshBasicMaterial({ color: 0x0c0906, transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false })));
     let aura = null;
     function rise() {
-      const at0 = gun.position.clone().add(middle.clone().applyQuaternion(lie0)), far = cam.position.length(), long = (whole.max.y - whole.min.y) * S, grow = min(1.32, 590 / long), high = far * (1 - 1 / grow) + 0.03;
-      upTo.copy(ground(px(0), py(-46), high));
+      const at0 = gun.position.clone().add(middle.clone().applyQuaternion(lie0)), far = cam.position.length(), long = (whole.max.y - whole.min.y) * S, broad = k === "crossbow" ? whole.max.x - whole.min.x : whole.max.z - whole.min.z, grow = max(1.03, min(1.32, 590 / long, 200 / (broad * S))), high = far * (1 - 1 / grow) + 0.03;
+      upTo.copy(ground(px(0), py(-56), high));
       for (const m of lines.children) m.visible = false;
       veil.position.y = max(height(), 0.12) + 0.012;
       veil.renderOrder = 7;
@@ -566,7 +566,8 @@ export function createTable(g) {
       gun.traverse((m) => { if (m.isMesh) m.castShadow = true; });
       aura = new T.Sprite(keepJunk(new T.SpriteMaterial({ map: light.glow, blending: T.AdditiveBlending, depthWrite: false, fog: false, transparent: true, opacity: 0 })));
       aura.scale.set((long * 1.7) / S, 330 / S, 1);
-      aura.position.copy(upTo).add(V(0, -0.16, -0.02));
+      aura.position.copy(upTo);
+      aura.position.y = max(veil.position.y + 0.01, upTo.y - 0.16);
       aura.renderOrder = 8;
       scene.add(aura);
       g.play("desk-rise");
@@ -574,7 +575,7 @@ export function createTable(g) {
       move(1.55, (u) => { const w = soft(min(1, u * 1.45)); shown.p = at0.clone().lerp(upTo, w); shown.a = 2 * P * soft(span(u, 0.12, 1)); veil.material.opacity = 0.62 * w; aura.material.opacity = 0.5 * w; }, () => { shown.a = 0; g.play("desk-done"); buzz(20); fly(upTo.x, upTo.y, upTo.z, 22, 420 / S, 0xffe0a0, 13); card(); });
     }
     function card() {
-      const it = ITEMS[k], t = twice(s, k), master = lives(s, "gunsmith") ? FOLK.gunsmith.name : "Оружейник", w = $(".won"), more = room(k), now = learned(s, k);
+      const it = ITEMS[k], t = twice(s, k), master = lives(s, "gunsmith") ? FOLK.gunsmith.name : "Оружейник", w = $(".prize"), more = room(k), now = learned(s, k);
       const dots = t ? '<i class="twice">' + Array.from({ length: t[1] }, (_, i) => '<i class="' + (i < t[0] ? "on" : "") + '"></i>').join("") + "</i>" : "";
       w.innerHTML = "<h1>" + it.name + (it.she ? " готова" : " готов") + "</h1><p" + (given.clean ? ' class="clean">Без ошибок: +15% выстрелов' : ">Ошибок: " + bad + ". Без них было бы на 15% больше выстрелов") + "</p>" + (t && !given.before ? "<p>" + dots + (now ? master + " теперь соберёт " + (it.she ? "её" : "его") + " сам" : master + " сможет собирать сам: " + t[0] + " из " + t[1]) + "</p>" : "") +
         '<div><button data-t="have" class="gold">Забрать</button>' + (more && more !== "full" ? '<button data-t="again">Собрать ещё</button>' : "") + "</div>";
@@ -679,8 +680,8 @@ export function createTable(g) {
       place.visible = fill.opacity > 0.003;
       if (phase === "last") {
         const w = 0.5 - 0.5 * cos(clock * 4.4), side = L.how === "close" || L.how === "spin";
-        hot.opacity = grip ? 0.08 : 0.06 + 0.24 * w;
-        arrow.material.opacity = grip ? max(0, arrow.material.opacity - dt * 5) : 0.35 + 0.45 * w;
+        hot.opacity = grip ? 0.05 : 0.03 + 0.15 * w;
+        arrow.material.opacity = grip ? max(0, arrow.material.opacity - dt * 5) : 0.5 + 0.45 * w;
         const go = (((clock * 0.9) % 1) * 16 - 8) / S;
         arrow.position.copy(arrow.userData.home);
         if (side) arrow.position.z -= go; else arrow.position.x -= go;

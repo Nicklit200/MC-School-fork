@@ -555,7 +555,7 @@ export function pieces(k, id) {
 }
 // All of them in their places: the weapon as he carries it, in as few pieces as the renderer needs. The bow is bent.
 export function arm(k) {
-  const kit = new Kit(), own = (name, at = [0, 0, 0], drawn = 0) => tools(name[0] === "_" ? new Kit() : kit, own, false, drawn && { at, by: -BEND * drawn });
+  const kit = new Kit(), own = (name, at = [0, 0, 0], drawn = 0) => tools(name[0] === "_" ? new Kit() : kit, own, false, drawn && { at, by: BEND * drawn });
   for (const id of partsOf(k)) if (!GUNS[k][id].inside) GUNS[k][id].draw(tools(kit, own));
   return kit;
 }

@@ -8,7 +8,7 @@ import { ITEMS } from "./data.js";
 export const PARTS = {
   zipgun: [["wood", "Деревяшка"], ["tube", "Трубка"], ["tape", "Изолента"], ["bolt", "Болт"]],
   pistol: [["grip", "Рукоять"], ["barrel", "Ствол"], ["spring", "Пружина"], ["slide", "Затвор"], ["latch", "Защёлка"], ["mag", "Магазин"]],
-  shotgun: [["stock", "Приклад"], ["body", "Затвор"], ["spring", "Пружина"], ["barrels", "Стволы"], ["fore", "Цевьё"], ["shells", "Патроны"]],
+  shotgun: [["stock", "Приклад"], ["body", "Затвор"], ["spring", "Пружина"], ["barrels", "Стволы"], ["fore", "Цевьё"], ["shells", "Заряды"]],
   rifle: [["stock", "Приклад"], ["trigger", "Спуск"], ["barrel", "Ствол"], ["spring", "Пружина"], ["bolt", "Затвор"], ["scope", "Прицел"], ["mag", "Магазин"]],
   crossbow: [["stock", "Приклад"], ["spring", "Пружина"], ["hook", "Крюк"], ["bow", "Дуга"], ["string", "Тетива"], ["arrow", "Стрела"]],
   smg: [["body", "Корпус"], ["barrel", "Ствол"], ["spring", "Пружина"], ["bolt", "Затвор"], ["cover", "Крышка"], ["fore", "Цевьё"], ["stock", "Приклад"], ["mag", "Магазин"]],

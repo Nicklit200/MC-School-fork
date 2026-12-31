@@ -1,0 +1,375 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+// @ts-ignore: plain JS game module
+import * as rules from '../../sever/table.js'
+// @ts-ignore: plain JS game module
+import * as inv from '../../sever/inventory.js'
+// @ts-ignore: plain JS game module
+import * as stock from '../../sever/stock.js'
+// @ts-ignore: plain JS game module
+import { ITEMS, RECIPES } from '../../sever/data.js'
+// @ts-ignore: plain JS game module
+import { band, covers, long, mask, rings } from '../../sever/chalk.js'
+
+// He puts his weapons together on a table, in the real game: only the renderer is made of paper. A robot has one finger and pulls
+// the parts where they belong, or where they do not belong yet.
+vi.hoisted(() => {
+  const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
+  HTMLCanvasElement.prototype.getContext = (() => new Proxy({} as Record<string, unknown>, {
+    get: (t, k: string) => (k === 'getImageData' || k === 'createImageData' ? blank : /Gradient|Pattern/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 10 }) : k in t ? t[k] : () => undefined),
+    set: (t, k: string, v) => { t[k] = v; return true },
+  })) as never
+  HTMLCanvasElement.prototype.toDataURL = () => 'data:,'
+  Element.prototype.setPointerCapture = () => {}
+  Object.assign(globalThis, { Path2D: class {} })
+  window.requestAnimationFrame = () => 0
+  Object.assign(window, { innerWidth: 734, innerHeight: 373 })
+})
+vi.mock('three', async (load) => {
+  const real = await load<Record<string, any>>()
+  class WebGLRenderer {
+    domElement = document.createElement('canvas'); shadowMap = {}; info = { render: {}, memory: {}, programs: [] }
+    getPixelRatio() { return 1 }
+    setPixelRatio() {} setSize() {} setViewport() {} setScissor() {} setScissorTest() {} setClearColor() {} clear() {} render() {}
+  }
+  class TextureLoader {
+    constructor(private manager: any) {}
+    load(url: string) { this.manager.itemStart(url); setTimeout(() => this.manager.itemEnd(url)); return new real.Texture() }
+  }
+  return { ...real, WebGLRenderer, TextureLoader }
+})
+
+const ALL = Object.keys(rules.PARTS) as string[], SIZES = [[734, 373], [844, 390], [667, 375]]
+type At = [number, number]
+
+describe('Sever table, the rules', () => {
+  const s = (o: object = {}) => ({ count: {}, ...o }) as any
+
+  it('has four to nine parts for every weapon that is made, each with a short name', () => {
+    expect(ALL.sort()).toEqual(Object.keys(RECIPES).filter((k) => ITEMS[k].slot === 'gun').sort())
+    expect(Object.fromEntries(ALL.map((k) => [k, rules.PARTS[k].length]))).toEqual({ zipgun: 4, pistol: 6, shotgun: 6, rifle: 7, crossbow: 6, smg: 8, minigun: 9 })
+    for (const k of ALL) {
+      const names = rules.PARTS[k].map((v: string[]) => v[1])
+      expect(new Set(names).size, k).toBe(names.length)
+      for (const n of names) { expect(n).toMatch(/^[А-ЯЁ][а-яё]{3,8}$/); expect(n).not.toMatch(/патрон|гильз/i) }
+    }
+    // What the recipe asks for is here under the same name.
+    for (const [part, name] of [['tube', /Ствол/], ['receiver', /Затвор/], ['spring', /Пружина/]] as [string, RegExp][]) for (const k of ALL) if (RECIPES[k].cost[part] && k !== 'crossbow') expect(rules.PARTS[k].map((v: string[]) => v[1]).join(), k).toMatch(name)
+  })
+
+  it('lets the gunsmith do it after so many times, and the home made one never', () => {
+    expect(rules.TIMES).toMatchObject({ pistol: 2, shotgun: 2, rifle: 2, crossbow: 2, smg: 2, minigun: 1 })
+    const a = s()
+    expect([rules.learned(a, 'pistol'), rules.twice(a, 'pistol')]).toEqual([false, [0, 2]])
+    expect([rules.did(a, 'pistol'), rules.learned(a, 'pistol'), rules.did(a, 'pistol'), rules.learned(a, 'pistol'), rules.did(a, 'pistol')]).toEqual([false, false, true, true, false])
+    expect([a.hands.pistol, rules.twice(a, 'pistol')]).toEqual([3, [2, 2]])
+    expect([rules.did(a, 'minigun'), rules.learned(a, 'minigun')]).toEqual([true, true])
+    for (let i = 0; i < 9; i++) expect(rules.did(a, 'zipgun')).toBe(false)
+    expect([rules.learned(a, 'zipgun'), rules.twice(a, 'zipgun')]).toEqual([false, null])
+    // What is not put together on the table nobody has to learn.
+    expect([rules.learned(a, 'machete'), rules.has('machete')]).toEqual([true, false])
+  })
+
+  it('takes older games as they are: whoever has made it before has shown it often enough', () => {
+    const a = rules.handy(s({ count: { 'craft:pistol': 1, 'craft:minigun': 4, 'craft:zipgun': 3 } }))
+    expect(a.hands).toEqual({ pistol: 2, minigun: 1, zipgun: 3 })
+    expect(['pistol', 'minigun', 'zipgun', 'rifle'].map((k) => rules.learned(a, k))).toEqual([true, true, false, false])
+    // But at the table he has never sat: every right place shows itself.
+    expect(rules.known(a, 'pistol')).toBe(false)
+    // Nothing is counted twice, and nothing that makes no sense stays.
+    const b = rules.handy(s({ hands: { pistol: 1, sword: 4, rifle: 'x', smg: -3 }, table: { pistol: { n: 99, bad: 2 }, rifle: 7, sword: { n: 1 }, smg: { n: 3.7, bad: 'a' } }, watched: 'rifle', count: { 'craft:pistol': 5 } }))
+    expect([b.hands, b.table, b.watched]).toEqual([{ pistol: 1 }, { pistol: { n: 6, bad: 2 }, smg: { n: 3, bad: 0 } }, undefined])
+    expect(rules.handy(JSON.parse(JSON.stringify(b)))).toEqual(b)
+    for (const v of [null, 7, [], 'x']) expect(rules.handy(s({ hands: v, table: v, watched: v })).hands).toEqual({})
+    // restore() asks it for every game.
+    const old = inv.fresh()
+    Object.assign(old.count, { 'craft:rifle': 2 })
+    expect(inv.restore(JSON.stringify(old), null).hands).toEqual({ rifle: 2 })
+    expect(inv.restore(JSON.stringify(inv.fresh()), null).hands).toEqual({})
+  })
+
+  it('makes a weapon without a mistake last longer, and never shorter', () => {
+    expect([rules.shotsFor(50, 0), rules.shotsFor(50, 1), rules.shotsFor(50, 9), rules.shotsFor(8, 0)]).toEqual([57, 50, 50, 9])
+    for (const k of ALL) expect(rules.shotsFor(ITEMS[k].wear, 0), k).toBeGreaterThan(ITEMS[k].wear)
+  })
+
+  it('speaks of a rifle as of a she', () => {
+    expect([rules.word('rifle'), rules.word('pistol')]).toEqual(['Понял, как ты её собираешь. Дальше я сам.', 'Понял, как ты его собираешь. Дальше я сам.'])
+    for (const k of ALL) expect(rules.word(k)).not.toMatch(/[—–]/)
+  })
+})
+
+describe('Sever table, a line of chalk', () => {
+  const square = [0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1]
+  it('goes once around a thing, and around its hole if it is asked to', () => {
+    const [ring, ...more] = rings(mask(square, 0.02))
+    expect(more.length).toBe(0)
+    expect(long(ring)).toBeGreaterThan(3.7)
+    expect(long(ring)).toBeLessThan(4.2)
+    // A frame: four bars.
+    const bars = [[0, 0, 1, 0.2], [0, 0.8, 1, 1], [0, 0, 0.2, 1], [0.8, 0, 1, 1]].flatMap(([a, b, c, d]) => [a, b, c, b, c, d, a, b, c, d, a, d]), m = mask(bars, 0.02)
+    expect([rings(m).length, rings(m, true).length, covers(m, 0.1, 0.5), covers(m, 0.5, 0.5)]).toEqual([1, 2, true, false])
+    // Further out than the thing itself.
+    expect(long(rings(mask(square, 0.02, 0.1))[0])).toBeGreaterThan(long(ring) + 0.4)
+    const { pos, at, idx } = band([ring], 0.05, 0.3)
+    expect([pos.length, at.length, pos[1], Math.max(...idx) < pos.length / 3]).toEqual([at.length, pos.length, 0.3, true])
+  })
+})
+
+describe('Sever table in the game', () => {
+  let g: any, s: any
+  const $ = (q: string) => document.querySelector(q) as HTMLElement, text = (q: string) => $(q)?.textContent?.replace(/\s+/g, ' ').trim() || ''
+  const t = () => g.table.now, run = (sec: number) => { for (let i = 0; i < Math.round(sec * 60); i++) t()?.step(1 / 60) }
+  const finger = (type: string, [x, y]: At, id = 3) => t()?.el.dispatchEvent(Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true }), { pointerId: id, pointerType: 'touch' }))
+  const drag = (a: At, z: At, sec = 0.35) => { const n = Math.round(sec * 60); finger('pointerdown', a); for (let i = 1; i <= n; i++) { finger('pointermove', [a[0] + ((z[0] - a[0]) * i) / n, a[1] + ((z[1] - a[1]) * i) / n]); t()?.step(1 / 60) } finger('pointerup', z) }
+  const pull = (id: string) => { drag(t().from(id), t().to(id)); run(0.75) }
+  const ids = (k: string): string[] => rules.PARTS[k].map((v: string[]) => v[0])
+  const have = (k: string) => inv.count(s, k), costs = (k: string) => Object.fromEntries(Object.keys(RECIPES[k].cost).map((c) => [c, have(c)]))
+  // The last touch, as it is told to him.
+  function last(k: string) {
+    run(1.4)
+    expect(t().phase, k).toBe('last')
+    const at = t().to(({ zipgun: 'bolt', pistol: 'slide', shotgun: 'barrels', rifle: 'bolt', crossbow: 'string', smg: 'bolt', minigun: 'barrels' } as any)[k]) as At
+    if (k === 'shotgun') drag([at[0] + 40, at[1] + 30], [at[0] + 40, at[1] - 70])
+    else if (k === 'minigun') { finger('pointerdown', at); for (let i = 0; i < 90 && t().phase === 'last'; i++) { finger('pointermove', [at[0], at[1] + Math.sin(i * 0.35) * 30]); t().step(1 / 60) } finger('pointerup', at) }
+    else drag([at[0] + 20, at[1]], [at[0] - 95, at[1]])
+  }
+  const open = (k: string) => { g.panel.open('craft', { tab: k === 'zipgun' ? 'items' : 'gunbench', recipe: k }); ($('[data-op="make"]') as HTMLButtonElement).click(); expect(g.table.on, k).toBe(true) }
+  const build = (k: string) => { for (const id of ids(k).slice(t().n)) pull(id); last(k); run(3) }
+  const press = (what: string) => ($('#table [data-t="' + what + '"]') as HTMLButtonElement).click()
+
+  beforeAll(async () => {
+    document.body.innerHTML = readFileSync(resolve(process.cwd(), 'sever/index.html')).toString().replace(/^[\s\S]*<body>/, '').replace(/<script[\s\S]*$/, '')
+    // @ts-ignore: plain JS game module
+    const game = await import('../../sever/game.js')
+    await game.ready
+    g = (window as any).sever
+    s = g.s
+    s.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' }
+  }, 60000)
+  beforeEach(() => {
+    Object.assign(window, { innerWidth: 734, innerHeight: 373 })
+    if (g.panel.mode) g.panel.close(true)
+    g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
+    delete s.table; delete s.watched
+    Object.assign(s, { hands: {}, plans: { shotgun: 1, crossbow: 1, rifle: 1, smg: 1, minigun: 1 }, folk: {}, skills: {}, zone: 0, step: 99, town: undefined, built: [{ t: 'gunbench', x: 6, z: 6, rot: 0, grade: 2 }] })
+    for (const k of Object.keys(s.count)) if (/^(craft|table):/.test(k)) delete s.count[k]
+    Object.assign(s.gear, { gun: null, back: { k: 'pack', n: 1 } })
+    s.bag.fill(null)
+    s.chest.fill(null)
+    let i = 0
+    for (const c of new Set(ALL.flatMap((k) => Object.keys(RECIPES[k].cost)))) s.chest[i++] = { k: c, n: 90 }
+    while (s.chest.length < i + 12) s.chest.push(null)
+  })
+  afterEach(() => { if (g.table.on) g.table.close(); if (g.panel.mode) g.panel.close(true) })
+
+  for (const k of Object.keys(rules.PARTS)) {
+    it(k + ': goes together in one order and in no other, and it is paid for once, at the very end', () => {
+      const before = costs(k), all = ids(k)
+      open(k)
+      expect([t().n, t().phase, document.body.classList.contains('tabled')]).toEqual([0, 'build', true])
+      let bad = 0
+      for (let n = 0; n < all.length; n++) {
+        for (const wrong of all.slice(n + 1)) { pull(wrong); expect([t().n, t().bad], all.slice(0, n).join() + ' then ' + wrong).toEqual([n, ++bad]) }
+        pull(all[n])
+        expect([t().n, t().bad], all.slice(0, n + 1).join()).toEqual([n + 1, bad])
+        // Nothing is gone yet, and the work is written down.
+        expect([costs(k), s.table]).toEqual([before, { [k]: { n: n + 1, bad } }])
+      }
+      last(k)
+      run(3)
+      expect([t().phase, text('#table h1')]).toEqual(['won', ITEMS[k].name + (ITEMS[k].she ? ' готова' : ' готов')])
+      for (const [c, n] of Object.entries(RECIPES[k].cost) as [string, number][]) expect(have(c), c).toBe((before[c] as number) - n)
+      expect([s.gear.gun, s.hands[k], s.count['craft:' + k], s.table]).toEqual([{ k, n: 1, w: ITEMS[k].wear }, 1, 1, undefined])
+      press('have')
+      expect([g.table.on, g.panel.mode, $('#table'), document.body.classList.contains('tabled')]).toEqual([false, null, null, false])
+      for (const [c, n] of Object.entries(RECIPES[k].cost) as [string, number][]) expect(have(c), c).toBe((before[c] as number) - n)
+    }, 60000)
+  }
+
+  it('tells him nothing the first time he is wrong, and what comes first the second time', () => {
+    open('pistol')
+    pull('grip')
+    pull('slide')
+    expect(t().told).toBe('')
+    drag(t().from('slide'), t().to('slide'))
+    run(0.3)
+    expect(t().told).toBe('Сначала ствол')
+    // At the next place he may be wrong once again.
+    run(3)
+    pull('barrel')
+    pull('slide')
+    expect([t().told, t().bad, t().n]).toEqual(['', 3, 2])
+  }, 30000)
+
+  it('is no mistake when a part is only touched or laid down somewhere else', () => {
+    open('pistol')
+    const a = t().from('slide') as At
+    finger('pointerdown', a); run(0.05); finger('pointerup', a); run(0.5)
+    drag(a, [a[0] + 90, a[1] + 4]); run(0.6)
+    // The finger is taken away from him: a call.
+    finger('pointerdown', a); run(0.3); finger('pointercancel', a); run(0.6)
+    expect([t().n, t().bad, t().held, t().from('slide').map(Math.round)]).toEqual([0, 0, null, a.map(Math.round)])
+  }, 30000)
+
+  it('gives fifteen in a hundred more for a work without a mistake', () => {
+    open('pistol')
+    build('pistol')
+    expect([s.gear.gun.w, text('#table .clean')]).toEqual([Math.round(ITEMS.pistol.wear * 1.15), 'Без ошибок: +15% выстрелов'])
+    // A smith gets more out of it as well.
+    press('have')
+    s.skills = { smith: 10 }
+    s.gear.gun = null
+    open('pistol')
+    build('pistol')
+    expect(s.gear.gun.w).toBe(Math.round(Math.round(ITEMS.pistol.wear * 1.5) * 1.15))
+  }, 60000)
+
+  it('stays as he has left it: after the cross, after a new start of the page, and beside another weapon', () => {
+    open('rifle')
+    for (const id of ids('rifle').slice(0, 3)) pull(id)
+    pull('mag')
+    const before = costs('rifle')
+    press('shut')
+    // The window of the bench is there again.
+    expect([g.table.on, g.panel.mode, text('.plan h2')]).toEqual([false, 'craft', 'Винтовка'])
+    expect([costs('rifle'), s.table]).toEqual([before, { rifle: { n: 3, bad: 1 } }])
+    const again = inv.restore(JSON.stringify(s), null)
+    expect([again.table, again.hands]).toEqual([s.table, s.hands])
+    g.panel.close(true)
+    open('pistol')
+    expect(t().n).toBe(0)
+    pull('grip')
+    g.table.close()
+    g.panel.close(true)
+    open('rifle')
+    expect([t().n, t().bad, t().parts.filter((q: any) => q.in).map((q: any) => q.id)]).toEqual([3, 1, ['stock', 'trigger', 'barrel']])
+    build('rifle')
+    expect([s.gear.gun?.k, s.gear.gun?.w, s.table]).toEqual(['rifle', ITEMS.rifle.wear, { pistol: { n: 1, bad: 0 } }])
+  }, 60000)
+
+  it('waits for the last touch as well, whatever he had put together', () => {
+    for (const k of ['shotgun', 'crossbow', 'minigun']) {
+      s.table = { [k]: { n: ids(k).length, bad: 0 } }
+      open(k)
+      last(k)
+      run(3)
+      expect([t().phase, s.hands[k]], k).toEqual(['won', 1])
+      press('have')
+    }
+    // Pulled only half, it goes back and nothing has happened.
+    s.table = { pistol: { n: 6, bad: 0 } }
+    open('pistol')
+    run(1.2)
+    const at = t().to('slide') as At
+    drag([at[0] + 20, at[1]], [at[0], at[1]])
+    run(0.6)
+    expect([t().phase, s.hands.pistol]).toEqual(['last', undefined])
+  }, 60000)
+
+  it('is written down after two of them, and the gunsmith says so when they meet, if he lives here', () => {
+    const say = vi.spyOn(g.life, 'tell')
+    open('pistol')
+    build('pistol')
+    expect(text('#table .prize')).toMatch(/Оружейник сможет собирать сам: 1 из 2/)
+    press('again')
+    build('pistol')
+    expect([s.hands.pistol, s.watched, rules.learned(s, 'pistol')]).toEqual([2, undefined, true])
+    expect(text('#table .prize')).toMatch(/Оружейник теперь соберёт его сам/)
+    press('have')
+    g.table.tick(5)
+    expect(say).not.toHaveBeenCalled()
+    // The same with him at home.
+    Object.assign(s, { hands: { rifle: 1 }, folk: { gunsmith: { x: 5, z: 5, rot: 0, at: 0 } } })
+    open('rifle')
+    build('rifle')
+    expect([s.watched, text('#table .prize')]).toEqual(['rifle', expect.stringMatching(/Семён теперь соберёт её сам/)])
+    press('have')
+    g.table.tick(5)
+    expect(say).toHaveBeenCalledTimes(1)
+    const [words, , done] = say.mock.calls[0] as any
+    expect([words('gunsmith'), words('carpenter')]).toEqual(['Понял, как ты её собираешь. Дальше я сам.', ''])
+    done()
+    expect(s.watched).toBeUndefined()
+    // Every next one is only a weapon.
+    open('rifle')
+    build('rifle')
+    expect([s.watched, text('#table .prize')]).toEqual([undefined, expect.not.stringMatching(/Семён/)])
+    say.mockRestore()
+  }, 90000)
+
+  it('does not open without the blueprint, without the parts and without a place for it', () => {
+    s.plans = {}
+    expect([g.table.open('rifle'), text('#toast')]).toEqual([false, expect.stringMatching(/^Чертёж: /)])
+    expect([g.table.open('pistol'), g.table.close()][0]).toBe(true)
+    s.chest.fill(null)
+    expect(g.table.open('pistol')).toBe(false)
+    // Every shelf and every pocket is full, and in his hand is a gun already.
+    s.chest.length = 0
+    for (const [c, n] of Object.entries(RECIPES.pistol.cost)) s.chest.push({ k: c, n: (n as number) + 1 })
+    while (s.chest.length < stock.room(s)) s.chest.push({ k: 'log', n: ITEMS.log.max })
+    for (let i = 0; i < inv.slotCount(s); i++) s.bag[i] = { k: 'log', n: ITEMS.log.max }
+    s.gear.gun = { k: 'pistol', n: 1, w: 3 }
+    const was = JSON.stringify([s.chest, s.bag, s.gear])
+    expect([g.table.open('pistol'), JSON.stringify([s.chest, s.bag, s.gear])]).toEqual([false, was])
+  }, 30000)
+
+  it('lies free on every screen: nothing on top of anything, nothing under the cross, and every part has room for a finger', () => {
+    for (const [w, h] of SIZES) for (const k of ALL) {
+      Object.assign(window, { innerWidth: w, innerHeight: h })
+      s.table = undefined
+      expect(g.table.open(k), k).toBe(true)
+      run(0.1)
+      t().scene.updateMatrixWorld(true)
+      const what = (id: string) => k + ' ' + id + ' ' + w + 'x' + h, f = t().f, [cx, cy] = t().mid as At, W = w / f / 2, H = h / f / 2
+      const shape = (q: any) => { const pts: number[] = []; q.g.traverseVisible((m: any) => { if (!m.isMesh) return; const a = m.geometry.attributes.position, v = q.g.position.clone(); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); pts.push(...t().point(v)) } }); return mask(pts, 3) }
+      const all = t().parts.map((q: any) => ({ id: q.id, m: shape(q) })), used = new Map<string, string>()
+      for (const { id, m } of all) for (let z = 0; z < m.h; z++) for (let x = 0; x < m.w; x++) {
+        if (!m.on[z * m.w + x]) continue
+        const u = m.x0 + (x + 0.5) * 3, v = m.z0 + (z + 0.5) * 3, cell = Math.floor(u / 3) + ',' + Math.floor(v / 3), other = used.get(cell)
+        if (other && other !== id) expect.fail(what(id) + ' lies on ' + other)
+        used.set(cell, id)
+        if (Math.abs(u) > W || Math.abs(v) > H) expect.fail(what(id) + ' leaves the picture')
+        if (u > W - 50 && v < 50 - H) expect.fail(what(id) + ' lies under the cross')
+      }
+      // 44 points around its middle belong to it and to nobody else.
+      for (const q of t().parts) { const o = t().outline(q); for (const a of [-21, 0, 21]) for (const b of [-21, 0, 21]) expect(t().at(cx + o.mid[0] * f + a, cy + o.mid[1] * f + b)?.id, what(q.id) + ' ' + a + ' ' + b).toBe(q.id) }
+      g.table.close()
+    }
+  }, 90000)
+
+  it('keeps everything when the phone is turned while he holds a part', () => {
+    open('pistol')
+    pull('grip')
+    finger('pointerdown', t().from('barrel'))
+    run(0.2)
+    expect(t().held).toBe('barrel')
+    Object.assign(window, { innerWidth: 844, innerHeight: 390 })
+    run(0.5)
+    expect([t().held, t().n, t().bad]).toEqual([null, 1, 0])
+    pull('barrel')
+    expect(t().n).toBe(2)
+  }, 30000)
+
+  it('hears the keys, and the game behind it does not', () => {
+    open('pistol')
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyI', cancelable: true }))
+    expect(g.panel.mode).toBe('craft')
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', cancelable: true }))
+    expect([g.table.on, g.panel.mode]).toEqual([false, 'craft'])
+  })
+
+  it('is made on the way as well: the home made one needs no bench', () => {
+    s.bag[0] = { k: 'log', n: 1 }; s.bag[1] = { k: 'nails', n: 3 }; s.bag[2] = { k: 'tape', n: 1 }; s.bag[3] = { k: 'bolts', n: 1 }
+    s.chest.fill(null)
+    s.zone = 1
+    s.took = {}
+    open('zipgun')
+    build('zipgun')
+    press('have')
+    expect([s.gear.gun?.k, s.bag.filter(Boolean).length, s.took]).toEqual(['zipgun', 0, { zipgun: 1 }])
+    s.zone = 0
+    delete s.took
+  }, 30000)
+})
