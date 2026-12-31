@@ -441,12 +441,18 @@ describe('Sever work in the game', () => {
     op('make')
     run(5)
     expect([of(s, 'bandage'), of(s, 'cloth'), text('[data-op="make"]')]).toEqual([1, 8, 'Создать, 3'])
-    // Whoever closes the window stops as well.
+    // Whoever closes the window finishes the one he is at, and is told so. Not when somebody is after him.
     op('make')
     run(0.5)
     g.panel.close()
+    expect([of(s, 'bandage'), of(s, 'cloth'), text('#toast')]).toEqual([2, 7, 'Готово: бинт'])
     run(3)
-    expect([of(s, 'bandage'), of(s, 'cloth')]).toEqual([1, 8])
+    expect([of(s, 'bandage'), of(s, 'cloth')]).toEqual([2, 7])
+    g.panel.open('craft', { tab: 'items', recipe: 'bandage' })
+    op('make')
+    run(0.5)
+    g.panel.close(true)
+    expect([of(s, 'bandage'), of(s, 'cloth')]).toEqual([2, 7])
     // A bench is knocked together by hand, then he puts it down.
     home([], { log: 9, stone: 9, nails: 9 }, { built: [] })
     g.panel.open('craft', { tab: 'items', recipe: 'bench' })

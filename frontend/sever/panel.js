@@ -451,7 +451,8 @@ export function createPanel(g) {
   const unfold = () => { if (mode !== "map" && mode !== "packing") chartview?.close(); document.body.classList.toggle("mapping", mode === "map"); };
   function close(force) {
     if (!mode || (!force && (mode === "look" || mode === "dialog"))) return;
-    const done = onClose, was = mode;
+    // What his hands have begun is finished while he gets up: only a second tap on the button stops it, or somebody who attacks.
+    const done = onClose, was = mode, late = !force && hand && !BUILDS[hand.k] && !hand.op.startsWith("kit") ? hand : null;
     mode = store = onClose = hand = null;
     root.hidden = true;
     root.innerHTML = "";
@@ -460,6 +461,7 @@ export function createPanel(g) {
     if (was !== "dialog") play("drop");
     done?.();
     g.resume();
+    if (late?.then(late)) g.say("Готово: " + (ITEMS[late.k]?.name || "багажник").toLowerCase());
   }
   // Finding loot counts for the campaign, moving things at home does not.
   function tracked(fn) {
