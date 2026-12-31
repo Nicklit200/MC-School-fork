@@ -8,7 +8,7 @@ import { calling, guest, nameOf, open, shutIn, there, waits } from "./people.js"
 import { isWild } from "./atlas.js";
 import { knockAt } from "./knock.js";
 import { furnish } from "./knocker.js";
-import { BOOTH, BOXES as CABINS } from "./rooms.js";
+import { BOOTH, BOXES as CABINS, boxesIn } from "./rooms.js";
 import { WRECK, lair, waiting } from "./cycle.js";
 import { shape } from "./grom.js";
 import { car } from "./car.js";
@@ -81,6 +81,8 @@ const leans = ({ x, z, turned: q }, X, Z, r) => { const dx = X - x, dz = Z - z; 
 // The collision box turns with the thing. Boxes are axis aligned: what stands askew keeps its circle, and without one
 // it gets its bounding box.
 function sized(o) {
+  // Only the mark of a wagon or a trailer that the wood has built as a little house: its own walls stop somebody, and one can go in.
+  if (CABINS[o.t] && o.door) return o;
   const b = BOXES[o.t], c = Math.abs(Math.cos(o.rot)), n = Math.abs(Math.sin(o.rot));
   if (b && !(o.r && c > 0.01 && n > 0.01)) Object.assign(o, { hw: b[0] * c + b[1] * n, hd: b[1] * c + b[0] * n });
   else delete o.hw, delete o.hd;
@@ -317,7 +319,7 @@ export function createWorld(scene, s, arrive) {
   reseed(712 + zone * 627 + (zone ? s.trips * 37 : 0));
   const patches = [];
 
-  const place = zone > 3 || wild ? places.createPlace(zone, { root, walls, openings, mood, state: s, arrive, knocks: knockAt(s, zone) }) : null;
+  const place = zone > 3 || wild ? places.createPlace(zone, { root, walls, openings, mood, state: s, arrive, knocks: (marks) => knockAt(s, zone, boxesIn(marks)) }) : null;
   // The yard of a settlement is wider. It may grow while he looks at it.
   let edge = place?.edge ?? (zone ? EDGE : edgeOf(s, EDGE));
   // Whoever has not been found yet, with those who have smelled him. The empty place stays.

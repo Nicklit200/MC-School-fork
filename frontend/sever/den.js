@@ -87,8 +87,8 @@ export function createDen({ play, burst, spot, host, puff }) {
     if (Math.random() < 0.4) burst(f.x + dx * 0.3, site.eaves, f.z + dz * 0.3, site.dust, 3, 0.22, 0.04);
     if (Math.random() < 0.16) puff(f.x + dx * 0.35, site.eaves - 0.3, f.z + dz * 0.35, 0xb9a98c, 1.1, 1.1);
   }
-  // How high he steps there, on whatever floor that is. aside: his way out, on the side where there is room for him.
-  const tread = (z, high, dt) => (site.tread(z, high - (o.base || 0), dt) || 0) + (o.base || 0);
+  // How high he steps there, on whatever floor that is. o.step: so much higher he has stood inside. aside: his way out, on the side where there is room for him.
+  const tread = (z, high, dt) => (site.tread(z, high - (o.base || 0), dt, o.step) || 0) + (o.base || 0);
   const aside = () => (site.sides ? site.sides.find((way) => { const p = here(way.at(-1)); return !world.blocked(p.x, p.z, 0.26, "hero", p.l); }) || site.sides[0] : site.way);
   const leave = () => { guest?.g.removeFromParent(); guest?.g.traverse((m) => m.isSkinnedMesh && m.skeleton.dispose()); guest = null; };
   return {

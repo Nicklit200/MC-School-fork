@@ -6,7 +6,7 @@ import * as T from "three";
 import { ITEMS, SPOT, isTree } from "./data.js";
 import { open as led, waits, there, heard } from "./people.js";
 import { BEAT, BREATH, EAR, EMPTY, FIRST, GUESTS, HAND, OVER, SAYS, SHY, bag, knockAt, thanks } from "./knock.js";
-import { BOXES, ROOMS, bunk, doorOf, isBox } from "./rooms.js";
+import { BOXES, ROOMS, boxOf, boxesIn, bunk, doorAt, doorOf } from "./rooms.js";
 import { belongings, boards, flames, latch, picture, rucksack, sleeper } from "./bunk.js";
 import { pose } from "./models.js";
 import { long } from "./bubble.js";
@@ -30,8 +30,8 @@ export function furnish({ s, zone, place, root, objects, spawns, add, start, edg
   if (!zone) return [];
   const p = Object.keys(SPOT).find((q) => SPOT[q].zone === zone && SPOT[q].box && waits(s, s.cast[q]) && there(s, q)), box = p && SPOT[p].box;
   // Somebody waits in a wagon or in a trailer, and there is none in this wood: then one stands there now.
-  if (box && !objects.some((o) => o.t === box)) stand(box);
-  const list = knockAt(s, zone, [...new Set(objects.filter((o) => isBox(o.t)).map((o) => o.t))]), taps = [];
+  if (box && !boxOf(objects, p)) stand(box);
+  const list = knockAt(s, zone, boxesIn(objects)), taps = [];
   function stand(t) {
     const { hw, hd } = BOXES[t], [x0, z0] = start, most = min(edge - 6, 15);
     let best = null, top = 1e9;
@@ -50,7 +50,8 @@ export function furnish({ s, zone, place, root, objects, spawns, add, start, edg
     add(t, x, z, turn);
   }
   for (const K of list) {
-    const tap = ROOMS[K.id] ? room(K) : boxed(K);
+    // A wagon or a trailer that the wood has built itself has a real room behind a real door.
+    const o = ROOMS[K.id] ? null : boxOf(objects, K.id), tap = ROOMS[K.id] || o?.door ? room(K, o) : o && boxed(K, o);
     if (tap) taps.push(tap);
   }
   // A place in the measures of the door: x to its right as it looks out, z out of it.
@@ -58,14 +59,18 @@ export function furnish({ s, zone, place, root, objects, spawns, add, start, edg
     const { K, x, z, turn } = tap, c = cos(turn), n = sin(turn), old = K.open && K.what !== "one";
     tap.at = (u, v) => ({ x: x + u * c + v * n, z: z + v * c - u * n, l: tap.l });
     tap.out = [n, c];
-    const y = tap.base, g = (tap.things = new T.Group());
-    g.add(belongings(tap.lay, K.what, K.seed));
-    if (g.children[0].userData.candle) g.add((tap.fire = flames(g.children[0].userData.candle, 0, tap.box ? 1.5 : 2.1)));
+    const y = tap.base, g = (tap.things = new T.Group()), low = tap.box || tap.hut ? 0 : y;
+    // In a little house of the wood his mattress, his lamp and his boxes stand already.
+    if (!tap.hut) {
+      const all = belongings(tap.lay, K.what, K.seed), { candle } = all.userData;
+      g.add(all);
+      if (candle) g.add((tap.fire = flames(candle, 0, tap.box ? 1.5 : 2.1)));
+    }
     if (K.what === "left") g.add(sleeper(tap.lay.bed, 0, K.seed));
     g.visible = false;
     // The one of the five, for den.js: he is a thing at the door, and nobody runs into it.
     if (K.what === "one") {
-      const o = add(K.id, x, z, turn, { who: K.who, body: new T.Group(), empty: false, open: led(s, K.who), hid: !led(s, K.who), l: tap.l, turn, base: y });
+      const o = add(K.id, x, z, turn, { who: K.who, body: new T.Group(), empty: false, open: led(s, K.who), hid: !led(s, K.who), l: tap.l, turn, base: low, step: y - low });
       Object.assign(o, { hw: 0, hd: 0, r: 0 });
       tap.person = o;
     }
@@ -84,8 +89,9 @@ export function furnish({ s, zone, place, root, objects, spawns, add, start, edg
     if (K.what === "dead" && K.open) K.team.forEach((kind, i) => { const q = tap.at((i - 1) * 0.5, tap.box ? 0.9 : -0.9); spawns.push({ kind, x: q.x, z: q.z, l: tap.l, id: "knock:" + K.id + ":" + i, guard: true }); });
     return tap;
   }
-  function room(K) {
-    const spec = ROOMS[K.id], d = place?.doors.find((q) => q.id === spec.door), R = d && [d.a, d.b].find((q) => q?.name === spec.room);
+  // hut: the mark of a little house in the wood. Outside of it is no room.
+  function room(K, hut) {
+    const spec = ROOMS[K.id], d = hut ? place && doorAt(place.doors, hut) : place?.doors.find((q) => q.id === spec.door), R = d && (hut ? d.a || d.b : [d.a, d.b].find((q) => q?.name === spec.room));
     if (!R) return null;
     // Out of the room, whichever way the door was drawn.
     const mx = (R.r[0] + R.r[2]) / 2 - d.x, mz = (R.r[1] + R.r[3]) / 2 - d.z, turn = mx * sin(d.turn) + mz * cos(d.turn) < 0 ? d.turn : d.turn + P;
@@ -94,7 +100,7 @@ export function furnish({ s, zone, place, root, objects, spawns, add, start, edg
     for (const q of behind) if (behind.size < 7) { for (const v of q.next) behind.add(v); for (const e of q.doors) if (e !== d && e.a && e.b) { behind.add(e.a); behind.add(e.b); } }
     for (let i = spawns.length - 1; i >= 0; i--) { const q = spawns[i], at = place.roomAt(q.x, q.z, q.l || 0); if (at === R || (K.what !== "dead" && behind.has(at))) spawns.splice(i, 1); }
     const taken = (x, z, r) => !!place.hits(x, z, r, null, R.l), base = place.floor(d.x, d.z, d.l) || R.y + 0.1;
-    const tap = finish({ K, door: d, R, x: d.x, z: d.z, l: d.l, w: d.w, turn, base, lay: bunk(R, { x: d.x, z: d.z, turn, w: d.w }, taken, spec.bed), world: (x, z) => ({ x, z }) });
+    const tap = finish({ K, door: d, R, x: d.x, z: d.z, l: d.l, w: d.w, turn, base, hut, iron: !!hut && !!BOXES[hut.t].metal, lay: bunk(R, { x: d.x, z: d.z, turn, w: d.w }, taken, hut ? W.beds.find(([x, z]) => place.roomAt(x, z, R.l) === R) : spec.bed), world: (x, z) => ({ x, z }) });
     // Over the storey he is on: it is put into the drawing of that storey, like everything that moves there.
     const old = [W.l, W.level, W.batch.base];
     [W.l, W.level, W.batch.base] = [d.l, d.h || R.h, R.h.y];
@@ -108,13 +114,11 @@ export function furnish({ s, zone, place, root, objects, spawns, add, start, edg
     [W.l, W.level, W.batch.base] = old;
     return tap;
   }
-  function boxed(K) {
-    const t = SPOT[K.id]?.box || K.id.slice(4), o = objects.find((q) => q.t === t);
-    if (!o) return null;
-    const D = doorOf(o), v = o.g.userData, w = BOXES[t].w, own = !!v.leaf, c = cos(D.turn), n = sin(D.turn);
+  function boxed(K, o) {
+    const { t } = o, D = doorOf(o), v = o.g.userData, w = BOXES[t].w, own = !!v.leaf, c = cos(D.turn), n = sin(D.turn);
     // Whoever has drawn the box himself may have left out the leaf of its door: then it gets one of planks.
     const [dx, dz] = BOXES[t].door, lay = own ? v.at : { bed: [dx - 1, dz - 0.9, 0], candle: [dx - 0.1, dz - 1, 0.16], food: [dx + 0.3, dz - 0.7, 0.26], bag: [dx, dz - 0.4, 0.24], pile: [] };
-    const tap = finish({ K, box: o, door: { id: K.id, x: D.x, z: D.z, l: 0, turn: D.turn, w, lock: K.lock, free: !!K.open, leaves: [] }, x: D.x, z: D.z, l: 0, w, turn: D.turn, base: v.floor ?? BOXES[t].floor, lay, world: (x, z) => ({ x: D.x + (x - dx) * c + (z - dz) * n, z: D.z + (z - dz) * c - (x - dx) * n }) });
+    const tap = finish({ K, box: o, iron: !!BOXES[t].metal, door: { id: K.id, x: D.x, z: D.z, l: 0, turn: D.turn, w, lock: K.lock, free: !!K.open, leaves: [] }, x: D.x, z: D.z, l: 0, w, turn: D.turn, base: v.floor ?? BOXES[t].floor, lay, world: (x, z) => ({ x: D.x + (x - dx) * c + (z - dz) * n, z: D.z + (z - dz) * c - (x - dx) * n }) });
     // His things are drawn in the measures of the box.
     const shell = new T.Group();
     shell.add(tap.things);
@@ -152,7 +156,7 @@ export function createKnocks(g) {
   let taps = [], clock = 0, bump = 0, shove = null, guest = null, crowd = null, said = 0, lent = 0;
   const far = (o) => hypot(o.x - s.x, o.z - s.z), level = (o) => (o.l || 0) - (s.l || 0), of = (o) => (o ? taps.find((t) => t.hand === o || t.person === o || o.door === t.door) : null) || null;
   const side = (o) => (0.9 * ((o.x - s.x) * COS - (o.z - s.z) * SIN)) / max(7, far(o)), pan = (o) => clamp(side(o), -0.9, 0.9);
-  const closed = (t) => !t.K.open, iron = (t) => !!t.box && BOXES[t.box.t]?.metal, crowbar = () => g.tool("crowbar");
+  const closed = (t) => !t.K.open, crowbar = () => g.tool("crowbar");
 
   // ---------- he comes to the place ----------
   function enter() {
@@ -175,7 +179,7 @@ export function createKnocks(g) {
   // ---------- one knock ----------
   function rap(t) {
     const d = far(t), up = abs(level(t)), v = max(0, 1 - d / EAR) ** 0.9 * (up ? 0.45 : 1), away = min(1, d / EAR + up * 0.3), [n, c] = t.out;
-    g.play(iron(t) ? "tapiron" : "tapwood", v, away, pan(t));
+    g.play(t.iron ? "tapiron" : "tapwood", v, away, pan(t));
     t.jolt = 0.16;
     if (t.R) t.door.rattle = max(t.door.rattle || 0, 0.26);
     if (up) return;
