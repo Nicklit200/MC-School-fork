@@ -287,7 +287,7 @@ export function due(s) {
 
 // ---------- what comes next for him ----------
 // Four big buildings, then the first order. Beside the wishes of the people it is a line of its own in the list of tasks.
-const NEXT = { barn: "Построить большой склад", smeltery: "Построить плавильню", smithy: "Построить кузницу", sawmill: "Построить лесопилку" };
+const NEXT = { barn: "Построить амбар", smeltery: "Построить плавильню", smithy: "Построить кузницу", sawmill: "Построить лесопилку" };
 // The first of them who could take an order, before he has ever given one: that is how he learns that he need not do it all himself.
 const FIRST = { carpenter: "Заказать доски у Егора", smelter: "Заказать слитки у Тимура", gunsmith: "Заказать порох у Семёна", farmer: "Заказать обед у Галины", mechanic: "Заказать бензин у Михалыча" };
 export const WANT = { carpenter: "plank", smelter: "ingot", gunsmith: "powder", farmer: "broth", mechanic: "fuel" };
@@ -332,7 +332,7 @@ export const SAYS = {
 };
 export const says = (what, k, n = 0, lack = {}) => { const l = SAYS[k]?.[what], [thing] = Object.entries(lack); return l ? l[n % l.length].replace("%", thing ? low(thing[0]) + (thing[1] > 1 ? ", " + thing[1] : "") : "материал") : ""; };
 // The moment itself: what one of them says, what another one says to that, and the hero after it.
-export const SPOKEN = "Это уже не двор. Это посёлок.", REPLY = { gunsmith: "Тогда и забор нужен по росту.", carpenter: "Тогда и забор раздвинем!", smelter: "Пятеро. Сходится. Двигаем забор.", mechanic: "Раздвигай забор, братцы!", farmer: "Тесно нам. Двигайте забор, цыплятки!" };
+export const SPOKEN = "Это уже не двор. Это посёлок.", REPLY = { gunsmith: "Тогда и забор нужен по росту.", carpenter: "Тогда и строить будем по-большому!", smelter: "Пятеро. Сходится. Работы хватит всем.", mechanic: "Вот это бригада! Заживём, братцы!", farmer: "Теперь нас много. Всех накормлю, цыплятки!" };
 export const PLAN = "Теперь и строить можно по-крупному.";
 export const busy = (k) => form(k, "занят", "занята");
 

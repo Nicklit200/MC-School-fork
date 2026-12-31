@@ -140,6 +140,9 @@ describe('Sever base in the game', () => {
     run(1)
   })
 
+  // What is being built takes its time, see severSitePlay.test.ts. Here it is ready at once.
+  const finish = () => { run(6, () => !g.growth.on && !g.paused); s.site.t = s.site.all; g.update(1 / 30) }
+
   it('is paid once, written down before the picture moves, and stands when the picture comes back', () => {
     house()
     const had = inv.sumOf(s.chest, 'log'), { cost } = PARTS.workshop.levels[0]
@@ -147,6 +150,7 @@ describe('Sever base in the game', () => {
     run(0.5)
     op('build').click()
     op('build')?.click()
+    finish()
     expect([levelOf(s, 'workshop'), inv.restore(JSON.stringify(s), null).estate.workshop, had - inv.sumOf(s.chest, 'log')]).toEqual([1, 1, cost.log])
     expect([g.growth.on, g.growth.id, g.paused, s.count['build:bench']]).toEqual([true, 'workshop', true, 1])
     const sec = run(12, () => !g.growth.on && !g.paused)
@@ -178,6 +182,7 @@ describe('Sever base in the game', () => {
     g.base.open('store')
     run(0.5)
     op('build').click()
+    finish()
     run(0.8)
     const canvas = document.querySelector('canvas')!, tap = () => canvas.dispatchEvent(Object.assign(new MouseEvent('pointerdown', { bubbles: true }), { pointerId: 3 }))
     tap()
@@ -208,7 +213,7 @@ describe('Sever base in the game', () => {
     s.chest = []
     op('part:house').click()
     op('part:fence').click()
-    expect([$('#base .hurt'), text('#base .say'), text('#base footer button')]).toEqual([null, 'Повреждено секций: 2', 'Улучшить'])
+    expect([$('#base .hurt'), text('#base .say'), text('#base footer .gold')]).toEqual([null, 'Повреждено секций: 2', expect.stringMatching(/^Улучшить/)])
     s.chest = full
     op('part:house').click()
     op('part:fence').click()

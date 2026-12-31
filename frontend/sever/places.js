@@ -353,8 +353,8 @@ function grid(W) {
   // The hero opens unlocked doors by himself, everybody else stops at a closed one.
   // pass: he walks through it, and nobody else does.
   const hits = (x, z, r, who, l = 0) => { for (const o of cells.get(key(x, z)) || []) if (o.l === l && o !== who && !(o.pass && who === "hero") && !(o.door && (o.door.free || (who === "hero" && !o.door.lock))) && inside(o, x, z, r)) return o; return null; };
-  // What stands between two points and blocks the view.
-  hits.near = (x, z, shot, l = 0) => { for (const o of cells.get(key(x, z)) || []) if (o.l === l && (o.door ? !o.door.free && !(shot && o.door.see) : o.wall ? !(shot && o.see) : o.tall && !o.manned) && inside(o, x, z, 0)) return o; return null; };
+  // What stands between two points and blocks the view. A wall that is only being built is no cover before it is high enough.
+  hits.near = (x, z, shot, l = 0) => { for (const o of cells.get(key(x, z)) || []) if (o.l === l && (o.door ? !o.door.free && !(shot && o.door.see) : o.wall ? !(shot && (o.see || o.wall.line.top < 1.2)) : o.tall && !o.manned) && inside(o, x, z, 0)) return o; return null; };
   // What a finger points at, with its present height, and whether two points lie on different sides of a wall.
   const thing = (x, z, l = 0) => { for (const o of cells.get(key(x, z)) || []) if (o.l === l && !(o.door && o.door.free) && inside(o, x, z, 0)) return { x: o.x, z: o.z, high: o.wall ? o.wall.line.now - o.wall.house.y : o.door ? 2.1 : o.h ?? (o.tall ? 1.8 : 0.9) }; return null; };
   function parted(a, b, l = 0) {

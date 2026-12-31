@@ -12,6 +12,8 @@ import { drawPart } from "./homestead.js";
 import { guest, lines, met } from "./people.js";
 import { IDS, PARTS, can, damage, hindered, levelOf, mendable, needs, next, open as many, topOf } from "./estate.js";
 import { site } from "./growth.js";
+import * as pins from "./pins.js";
+import * as works from "./site.js";
 
 const YAW = 0.62, TILT = 0.86, GLIDE = 0.55, TURN = 0.95, ease = (k) => k * k * (3 - 2 * k), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // The pale shape: a body of light, brighter at its edges.
@@ -36,6 +38,9 @@ export function createBase(g) {
   // The part as it is, or as it will be when it stands for the first time.
   const key = (i) => i + ":" + Math.max(1, levelOf(s, i)) + (i === "mast" ? ":" + levelOf(s, "house") : "");
   function shot(i) {
+    // What is only half built in the yard is whole in its picture.
+    const cut = U.lift.value;
+    U.lift.value = 99;
     const c = document.createElement("canvas"), l = Math.max(1, levelOf(s, i)), { root: m } = sketch(0, s, (W) => drawPart(W, i, { ...s.estate, [i]: l }, {})), box3 = new T.Box3().setFromObject(m), size = box3.getSize(new T.Vector3()), centre = box3.getCenter(new T.Vector3());
     // In its own colours, not in the glow of the chosen part.
     const glow = U.lure.value;
@@ -48,6 +53,7 @@ export function createBase(g) {
     });
     U.lure.value = glow;
     wipe(m);
+    U.lift.value = cut;
     return c.toDataURL();
   }
   function haunt() {
@@ -64,7 +70,7 @@ export function createBase(g) {
   // Nobody knows who it is that calls for help: it may be the one he needs. Whoever has said his name is known.
   function caller(k) {
     const known = met(s, k), unknown = Object.keys(s.folk).some((q) => guest(s, q) && !met(s, q));
-    return !(known && s.folk[k]) && !unknown && !s.follow && !hindered(s) ? lines(s).find((e) => e.id === "find" && (!known || s.cast[e.spot] === k)) : null;
+    return !(known && s.folk[k]) && !unknown && !s.follow && !s.wave ? lines(s).find((e) => e.id === "find" && (!known || s.cast[e.spot] === k)) : null;
   }
   const hint = (k, call) => (call ? "Кто-то зовёт на помощь" : s.follow ? "С вами идёт человек" : Object.keys(s.folk).some((q) => guest(s, q)) ? "Поговорите с гостем во дворе" : "Ищите живых людей");
   function text() {
@@ -76,9 +82,14 @@ export function createBase(g) {
     // The fence remembers what the horde has done to it.
     const harm = hurt?.n ? hurt.fallen ? "Проломов: " + hurt.fallen + ", повреждено: " + (hurt.n - hurt.fallen) : "Повреждено секций: " + hurt.n : "", head = "<header><small>" + p.name + (n ? l ? ", уровень " + (l + 1) : "" : "") + "</small><h2>" + cur.name + '</h2><div class="rank">' + pips(l, top) + crew + "</div></header>", named = (cost) => (pick && cost?.[pick] ? '<p class="say thing"><b>' + ITEMS[pick].name + "</b> " + (g.from(pick) || "") + "</p>" : "");
     // As long as there is something to mend with, that comes before anything better.
-    if (harm && mendable(s) && !stop) return head + '<div class="body"><div class="hurt"><p>' + harm + "</p>" + named(hurt.cost) + chips(hurt.cost) + '</div></div><footer><button data-op="fix" class="gold">Починить</button></footer>';
+    if (harm && mendable(s) && !s.wave) return head + '<div class="body"><div class="hurt"><p>' + harm + "</p>" + named(hurt.cost) + chips(hurt.cost) + '</div></div><footer><button data-op="fix" class="gold">Починить</button></footer>';
+    // It is being built just now: how long still, who is at it, and that he can take a hand in it himself.
+    if (s.site?.id === id) return head +
+      '<div class="body"><div class="going"><p>Стройка идёт<b class="left"></b></p><i class="line"><i></i></i><p class="crew2">' + (works.crew(s, id).map((k) => '<i class="face" style="background-image:url(' + g.face(k) + ')" aria-label="' + FOLK[k].name + '"></i>').join("") || "<span>Идёт сама, даже пока вас нет</span>") + "</p></div>" +
+      '<ul class="gives">' + cur.gives.map(([q, w]) => "<li>" + glyph(q) + "<span>" + w + "</span></li>").join("") + "</ul></div>" +
+      (works.mayHelp(s) ? '<footer><button data-op="help" class="gold">Помочь строить<small>время вдвое меньше</small></button></footer>' : works.due(s) ? '<p class="done">' + glyph("check") + "Готово, закройте окно и смотрите</p>" : s.wave ? '<p class="stop">В атаку никто не строит</p>' : '<p class="done">' + glyph("check") + "Вы уже помогли</p>");
     return head + '<div class="body">' + (stop ? '<p class="stop">' + stop + "</p>" : named(n?.cost) || who || '<p class="say">' + (harm || cur.say) + "</p>") + '<ul class="gives">' + cur.gives.map(([q, w]) => "<li>" + glyph(q) + "<span>" + w + "</span></li>").join("") + "</ul>" + (n ? chips(n.cost) : "") + "</div>" +
-      (call ? '<footer><button data-op="seek:' + call.line + '" class="gold">Показать дорогу</button></footer>' : n ? '<footer><button data-op="build" class="gold"' + (can(s, id) ? "" : " disabled") + ">" + (l ? "Улучшить" : "Построить") + "</button></footer>" : '<p class="done">' + glyph("check") + "Лучше уже не сделать</p>");
+      (call ? '<footer><button data-op="seek:' + call.line + '" class="gold">Показать дорогу</button></footer>' : n ? "<footer>" + pins.button(s, "part:" + id, { glyph }) + '<button data-op="build" class="gold"' + (can(s, id) ? "" : " disabled") + ">" + (l ? "Улучшить" : "Построить") + "<small>" + works.promise(s, id) + "</small></button></footer>" : '<p class="done">' + glyph("check") + "Лучше уже не сделать</p>");
   }
   function draw() {
     const ready = many(s);
@@ -89,13 +100,24 @@ export function createBase(g) {
     }
     const html = text();
     if (html !== card) root.querySelector("aside").innerHTML = card = html;
+    tick();
     root.querySelectorAll("nav button").forEach((b, n) => {
       const i = IDS[n], l = levelOf(s, i), pic = shots.get(key(i));
-      b.className = (i === id ? "on" : "") + (l ? "" : " none") + (ready.includes(i) ? " ready" : "") + (l >= topOf(i) ? " full" : "") + (i === "fence" && damage(s).n ? " bad" : "");
+      b.className = (i === id ? "on" : "") + (l ? "" : " none") + (ready.includes(i) ? " ready" : "") + (l >= topOf(i) ? " full" : "") + (s.site?.id === i ? " site" : "") + (i === "fence" && damage(s).n ? " bad" : "");
       if (b.dataset.l !== String(l)) { b.dataset.l = l; b.querySelector(".pips")?.remove(); b.insertAdjacentHTML("beforeend", pips(l, topOf(i))); }
       const p = b.firstChild; if (pic && p.dataset.k !== key(i)) { p.dataset.k = key(i); p.style.backgroundImage = "url(" + pic + ")"; }
     });
     todo = IDS.filter((i) => !shots.has(key(i)));
+  }
+  // What changes while he looks at it. The button under his finger stays the same one.
+  function tick() {
+    const q = s.site?.id === id && root.querySelector(".going .left");
+    if (!q) return;
+    // The game stands still while he looks, the clock on the wall does not.
+    works.work(s);
+    const text = works.due(s) ? "готово" : "ещё " + works.span(works.left(s));
+    if (q.textContent !== text) q.textContent = text;
+    root.querySelector(".going .line i").style.width = (works.part(s) * 100).toFixed(1) + "%";
   }
   // The signs over what can be built now.
   function flags() {
@@ -150,7 +172,9 @@ export function createBase(g) {
     if (op === "seek") { g.follow(b.dataset.op.slice(5)); return close(); }
     // What such a thing is called, and where it is found.
     if (op === "thing") { pick = pick === a ? "" : a; g.play("click"); return draw(); }
+    if (op === "pin") { g.pin(b.dataset.op.slice(4)); return draw(); }
     if (op === "fix") { const n = g.fix(); if (n) { g.play("build"); draw(); } return; }
+    if (op === "help") { close(); return g.help(); }
     if (op === "build" && can(s, id)) { const i = id; if (g.build(i)) leave(); else draw(); }
   });
   root.addEventListener("pointerdown", (e) => { if (e.target.closest("aside, nav, button")) return; grab = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, a: aim, far: 0 }; root.setPointerCapture?.(e.pointerId); });
@@ -181,7 +205,7 @@ export function createBase(g) {
     g.still(true);
     root.hidden = false;
     const ready = many(s);
-    choose(i && PARTS[i] ? i : ready[0] || (next(s, id) ? id : IDS.find((q) => next(s, q)) || "house"), true);
+    choose(i && PARTS[i] ? i : s.site ? s.site.id : ready[0] || (next(s, id) ? id : IDS.find((q) => next(s, q)) || "house"), true);
     mid.copy(goal);
     far = want + 6;
     g.play("open");
@@ -208,6 +232,7 @@ export function createBase(g) {
     if (!k) { cam.clearViewOffset(); g.still(false); return; }
     t += dt;
     if (on) g.frame(dt);
+    if (on && beat % 20 === 0) { if (!s.site && root.querySelector(".going")) draw(); else tick(); }
     const e = ease(k), m = 1 - Math.exp(-dt * 6), home = g.eye(), { dir } = g.world.mood, { fog } = scene;
     yaw += (aim - yaw) * (1 - Math.exp(-dt * 12));
     far += (want - far) * m;

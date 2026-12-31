@@ -52,6 +52,18 @@
 #base .hurt button { height: 44px; background: #1c5a52; border-color: #3fd0bb70; }
 #base .done { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; color: #9fe07f; }
 #base .stop { color: #ff9a80; text-align: center; }
+/* What is being built just now: how long still, and who is at it. */
+#base .going { display: grid; gap: 6px; padding: 8px 9px; background: #00000038; border: 1px solid #ffffff1c; border-radius: 3px; }
+#base .going p { display: flex; align-items: center; justify-content: space-between; gap: 5px; line-height: 1.2; }
+#base .going .left { font-weight: 500; color: #9fe6dc; white-space: nowrap; }
+#base .going .line { display: block; height: 7px; background: #ffffff1c; border-radius: 4px; overflow: hidden; }
+#base .going .line i { display: block; height: 100%; background: var(--teal); }
+#base .going .crew2 { justify-content: flex-start; color: var(--dim); min-height: 28px; }
+#base .going .face { width: 28px; height: 28px; border-radius: 50%; background: #2b4640 center/cover; }
+#base footer button small { display: block; font-size: 0.72em; line-height: 1.1; text-transform: none; opacity: 0.8; }
+#base footer button { display: grid; align-content: center; justify-items: center; }
+#base nav .site { border-color: var(--teal); }
+#base nav .site:after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--teal); animation: basebeat 1.3s ease-in-out infinite; }
 
 #base nav { position: absolute; left: var(--pad); right: var(--padr); bottom: calc(var(--sb) * 0.6 + 8px); height: var(--row); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
 #base nav button { position: relative; min-width: 0; flex-direction: column; justify-content: flex-end; padding: 0 0 3px; background: linear-gradient(#22362f, #12201c); border: 1px solid #ffffff20; border-radius: 3px; overflow: hidden; }
@@ -78,3 +90,8 @@
 .basing .brought, .growing .brought, .basing .plate, .growing .plate, .basing #waypoint { display: none; }
 /* The narrowest telephones: everything on the card still fits without scrolling. */
 @media (max-width: 700px) { #base aside { font-size: 0.93em; gap: 5px; padding: 8px 10px 9px; } #base aside h2 { font-size: 1.4em; } #base .who .face { width: 26px; height: 26px; } #base nav span { letter-spacing: -0.045em; } }
+/* What he wants to keep in sight. */
+#base footer { display: flex; gap: 6px; }
+#base footer .pinner { flex: none; width: auto; display: grid; gap: 0.2em; padding: 0 0.7em; font-size: 0.78em; text-transform: none; background: #0c1513; }
+#base footer .pinner svg { width: 1.5em; height: 1.5em; }
+#base footer .pinner.on { border-color: #ffd76a; }

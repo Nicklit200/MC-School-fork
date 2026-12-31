@@ -114,9 +114,10 @@ function storey(W, o, l, y, H) {
   h.rooms.filter((R) => R.bare).forEach(flood);
   for (const R of h.rooms) if (!R.open) R.id = W.part();
   const part = (r) => {
-    const key = r.dir + r.chain, go = r.dir === "h" ? X : Z;
+    // A wall between rooms that are only being built is one of its own, whatever stands in the same line: it is lower for a while.
+    const fresh = [r.before, r.after].every((v) => !v || v.site), key = r.dir + r.chain + (fresh ? "+" : ""), go = r.dir === "h" ? X : Z;
     let n = parts.get(key);
-    if (!n) { n = { id: W.part(), dir: r.dir, at: (r.dir === "h" ? Z : X) + r.line, now: y + H, high: y + H, from: go + r.from, to: go + r.to, spans: [] }; parts.set(key, n); h.lines.push(n); }
+    if (!n) { n = { id: W.part(), dir: r.dir, at: (r.dir === "h" ? Z : X) + r.line, now: y + H, high: y + H, from: go + r.from, to: go + r.to, spans: [], fresh }; parts.set(key, n); h.lines.push(n); }
     n.to = Math.max(n.to, go + r.to);
     if (!n.spans.includes(r)) { n.spans.push(r); r.th = r.before && r.after ? 0.08 : 0.12; for (const t of [r.before, r.after]) if (t) own.get(t).sides.add(n); }
     return n.id;
@@ -177,7 +178,7 @@ function storey(W, o, l, y, H) {
         else if (o.plinth !== 0 && own2.plinth !== 0 && !l) b.box(foot[0], foot[1], 0, 0, n * (th + 0.03), c - a + 0.1, own2.plinth ?? o.plinth ?? 0.3, 0.07);
       }
     };
-    const solid = (a, c, see) => { if (c - a > 0.02) W.walls.push({ see, l, house: h, line: parts.get(r.dir + r.chain), ...(flat ? { x: X + (a + c) / 2, z: Z + r.line, hw: (c - a) / 2, hd: th } : { x: X + r.line, z: Z + (a + c) / 2, hw: th, hd: (c - a) / 2 }) }); };
+    const solid = (a, c, see) => { if (c - a > 0.02) W.walls.push({ see, l, house: h, line: h.lines.find((n) => n.id === id), ...(flat ? { x: X + (a + c) / 2, z: Z + r.line, hw: (c - a) / 2, hd: th } : { x: X + r.line, z: Z + (a + c) / 2, hw: th, hd: (c - a) / 2 }) }); };
     let at = r.from, low = r.from;
     for (const [type, c, w, q = {}] of holesOf(r)) {
       const kind = OPEN[type], a = c - w / 2, e = c + w / 2, sill = q.sill ?? kind.sill, top = kind.whole ? H : Math.min(H - 0.04, q.top ?? kind.top);
@@ -647,7 +648,8 @@ export function reveal(W, who, dt) {
     } else if (L < 0) continue;
     const out = who.filter((p, i) => (p.l || 0) >= 0 && (!i || !within(p, h.box)));
     for (const q of h.tops) {
-      const want = !(h.apart && L > 1) && (home || (q.near && !L && within(hero, q.near)) || out.some((p) => hides(p, q.box, q.high))) ? 0 : 1;
+      // wait: it is not there yet, see scaffold.js. top: so high the wall has been built by now.
+      const want = q.wait ? 0 : !(h.apart && L > 1) && (home || (q.near && !L && within(hero, q.near)) || out.some((p) => hides(p, q.box, q.high))) ? 0 : 1;
       if (q.shown === want) continue;
       q.shown += (want - q.shown) * ease;
       if (Math.abs(q.shown - want) < 0.02) q.shown = want;
@@ -658,7 +660,7 @@ export function reveal(W, who, dt) {
     if (h.apart && !h.shown) continue;
     for (const l of h.lines) {
       const across = l.dir === "h", cut = here ? l.at > (across ? hero.z : hero.x) - 0.12 : !home && out.some((p) => { const t = across ? (l.at - p.z) / DZ : (l.at - p.x) / DX, u = across ? p.x + DX * t : p.z + DZ * t; return t > -0.2 && t < (l.high - 0.4 - (p.y || 0)) / UP && u > l.from - 0.5 && u < l.to + 0.5; });
-      const goal = cut ? h.y + LOW : l.high;
+      const goal = Math.min(cut ? h.y + LOW : l.high, l.top ?? 99);
       if (l.now === goal) continue;
       l.now += (goal - l.now) * ease;
       if (Math.abs(l.now - goal) < 0.015) l.now = goal;

@@ -372,7 +372,7 @@ describe('Sever settlement: orders', () => {
 
   it('lead him: four buildings, the first order, the second level of the storehouse', () => {
     const s = game({}, { built: [], folk: folk(...ALL) }), ids = () => works.errand(s)?.id
-    expect([ids(), works.errand(s)]).toEqual(['barn', { line: 'works', title: 'Посёлок', id: 'barn', text: 'Построить большой склад', p: 0, n: 4, goal: 'build:barn' }])
+    expect([ids(), works.errand(s)]).toEqual(['barn', { line: 'works', title: 'Посёлок', id: 'barn', text: 'Построить амбар', p: 0, n: 4, goal: 'build:barn' }])
     for (const [i, t] of BIG.entries()) { s.built.push(at(t)); expect(ids(), t).toBe(BIG[i + 1] || 'order') }
     s.count['once:order'] = 1
     expect([ids(), works.errand(s).goal]).toEqual(['barn2', 'up:barn'])
