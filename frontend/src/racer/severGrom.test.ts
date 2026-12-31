@@ -12,7 +12,7 @@ import * as stock from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
 import { line } from '../../sever/people.js'
 // @ts-ignore: plain JS game module
-import { ITEMS } from '../../sever/data.js'
+import { FROM, ITEMS } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { BEAM, CAR, MOTO, ROADS, RUN, canShoot, feelOf, finishRun, leg, startRun, stepRun } from '../../sever/roads.js'
 // @ts-ignore: plain JS game module
@@ -344,7 +344,7 @@ describe('«Гром» in the game', () => {
     expect([g.nearest()?.what, plain(g.nearest()?.label)]).toEqual(['fix', 'Чего не хватает «Грому»'])
     g.use()
     // With nothing at home it is the window that helps: six parts, and where the first one lies.
-    expect([g.panel.mode, text('.plan h2'), text('.plan small'), text('.plan .where'), op('grom:fit:bigwheel').disabled]).toEqual(['craft', '«Гром»', '0 из 6 деталей на месте', 'Широкое колесо: Ржавый карьер, у старого пикапа', true])
+    expect([g.panel.mode, text('.plan h2'), text('.plan small'), text('.plan .where'), op('grom:fit:bigwheel').disabled]).toEqual(['craft', '«Гром»', '0 из 6 деталей на месте', 'Широкое колесо: ' + FROM.bigwheel, true])
     op('grom:see:v8').click()
     expect(text('.plan .where')).toMatch(/^Двигатель «Грома»: /)
     g.panel.close(true)
