@@ -29,8 +29,9 @@ more(({ tone, hiss, rnd, sfx, echo }) => ({
 
 // air: [filter, from, to, q, how loud], tones: [[wave, from, to, how loud], ...]. From and to go with high, from 0 to 1.
 const VOICE = {
-  fire: { air: ["lowpass", 240, 1500, 0.5, 0.26], tones: [["sine", 98, 98, 0.07], ["sine", 147, 147, 0.05]] },
-  stream: { air: ["bandpass", 480, 1700, 2.2, 0.22], tones: [["sine", 190, 640, 0.06]] },
+  // The fifth of the fire lies where a phone can sing it. The stream rises like a bottle that is filled.
+  fire: { air: ["lowpass", 260, 1700, 0.5, 0.3], tones: [["sine", 98, 98, 0.05], ["triangle", 196, 196, 0.03], ["sine", 294, 294, 0.034], ["sine", 588, 590, 0.008]] },
+  stream: { air: ["bandpass", 520, 1900, 2, 0.24], tones: [["sine", 210, 660, 0.05], ["sine", 422, 1322, 0.014]] },
   blade: { air: ["bandpass", 800, 3600, 0.8, 0.06], tones: [["sawtooth", 60, 330, 0.03], ["triangle", 122, 664, 0.035]] },
   cut: { air: ["bandpass", 900, 2300, 1.2, 0.2], tones: [] },
 };

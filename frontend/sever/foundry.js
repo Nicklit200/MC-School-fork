@@ -113,7 +113,7 @@ export function foundry(k, o) {
   // The lamps of the furnace: before its mouth, where the stream falls, and over the moulds. They are asked in every picture, so a breath is seen at once.
   const WARM = new T.Color(0xffa060), GREEN = new T.Color(0x8cf09a), lampOf = (p, power, far, hex) => ({ p, far, get hex() { return typeof hex === "function" ? hex() : hex; }, u: 1, get power() { return power(); } }), C1 = new T.Color();
   k.glows.length = 0;
-  k.glows.push(lampOf(F.at(0, 0.9, front + 0.34), () => 1.5 * live(k.clock()), 4.2, () => C1.copy(WARM).lerp(GREEN, S.green * 0.5).getHex()), lampOf(foot, () => 0.04 + 1.7 * S.run, 2.4, 0xffb560), lampOf(over2, () => 0.02 + 0.55 * S.row + 0.55 * S.pile, 2, () => (S.pile > 0.1 ? 0xffb27a : 0xff7a30)), lampOf(F.at(0, big ? 0.76 : 0.68, front - 0.2), () => 0.36 * live(k.clock()), 1.1, 0xff7a2c), lampOf(F.at(-0.25, 1.55, front + 1.35), () => 0.5 * live(k.clock()), 3.4, 0xff9a5c));
+  k.glows.push(lampOf(F.at(0, 0.9, front + 0.34), () => 1.5 * live(k.clock()), 4.2, () => C1.copy(WARM).lerp(GREEN, S.green * 0.5).getHex()), lampOf(foot, () => 0.04 + 1.7 * S.run, 2.4, 0xffb560), lampOf(over2, () => 0.02 + 0.55 * S.row + 0.55 * S.pile, 2, () => (S.pile > 0.1 ? 0xffd2a8 : 0xff7a30)), lampOf(F.at(0, big ? 0.76 : 0.68, front - 0.2), () => 0.36 * live(k.clock()), 1.1, 0xff7a2c), lampOf(F.at(-0.25, 1.55, front + 1.35), () => 0.5 * live(k.clock()), 3.4, 0xff9a5c));
   // The sun is down. What is left of the day comes from above, and its lamp, the only one that throws shadows, stands in the mouth of the furnace.
   const { light } = k, { sun, sky } = light, set0 = light.set, from = F.at(0, 1.05, front - 0.06), to = F.at(0, 0.2, front + 1.2), hills = k.scene.children.filter((q) => q.userData.k);
   sun.shadow.mapSize.set(1024, 1024);
@@ -216,7 +216,7 @@ export function foundry(k, o) {
   // When he pours, he stands turned to the right: his arm comes in from the side and leaves the moulds free.
   const reach = { u: 0 }, left = k.left, step0 = left.step.bind(left), away = V();
   left.step = (dt) => { if (reach.u > 0) left.elbow.addScaledVector(away.set(-0.42, 0.2, 0.05).applyQuaternion(k.cam.quaternion), reach.u); step0(dt); };
-  const view = { fire: F.view({ look: [0.02, 0.8], c: front - 0.06, far: 1.16, side: -0.06, eye: 1.32 }), pour: F.view({ look: [0.06, 0.66], c: z - 0.03, far: 0.84, eye: 1.52 }) };
+  const view = { fire: F.view({ look: [0.02, 0.8], c: front - 0.06, far: 1.16, side: -0.06, eye: 1.32 }), pour: F.view({ look: [0.06, 0.66], c: z - 0.03, far: 0.84, eye: 1.52 }), dip: F.view({ look: [0.08, 0.54], c: z + 0.17, far: 0.82, eye: 1.68 }) };
 
   // ---------- what goes on by itself ----------
   const stoke = () => { k.fire.now(clamp((0.4 + 0.6 * S.T) * (0.62 + 0.38 * S.roar))); if (S.gust > 0.02) k.fire.blow(S.gust * 0.9); };
@@ -250,6 +250,8 @@ export function foundry(k, o) {
       while (o.left > 0) {
         const go = min(2 * LOT, o.left), lot = min(LOT, go), t0 = k.clock(), q = fire(o.k, lot, { hot: turn > 0 || o.hot, soft: o.first }), say = (text) => { if (!turn && o.talk) k.line(text); }, full = 0.03 + 0.008 * lot;
         if (turn) k.line(o.words());
+        // A pile that has grown high is carried away while he looks into the fire.
+        if (heap > PILE - 2 * LOT - 2) { heap = 0; for (let i = 0; i < PILE; i++) bars.hide(i); }
         S.roar = 1; S.T = q.T; S.pile = reach.u = 0; over2.copy(F.at(0.1, 0.86, z + 0.05));
         k.stand(view.fire.p, view.fire.at, 7);
         for (const l of pairs) l.doll.mesh.castShadow = true;
@@ -293,16 +295,16 @@ export function foundry(k, o) {
         k.swap = false; S.good = 0; k.rest(9);
         // All of it is liquid: for a blink it lies there like a mirror.
         spots.forEach((_, i) => ore.hide(i));
-        k.play("craft-mirror"); S.flash = 1; k.jolt(0.25, IN);
+        k.play("craft-mirror"); S.flash = 1; k.jolt(0.3, IN); k.halt(0.05);
         yield* over(0.3, (u) => { bath.u.flash.value = 1 - u; bath.u.skin.value *= 0.8; bath.u.boil.value *= 0.8; for (const l of pairs) squeeze(l, l.a * 0.8); needle(q.T, 0, k.dt); S.T = q.T; });
         bath.u.flash.value = 0;
         // ---------- coal, for what has to be hard ----------
         for (let i = 0; i < (m.coal || 0); i++) {
-          const c = (k.coal ??= mesh((b) => apart(79, () => { b.ball("*plain", 0x24262b, 0, 0, 0, 0.056, 0.044, 0.05, 6, 4).ball("*plain", 0x2e3137, 0.018, 0.012, 0.012, 0.036, 0.034, 0.034, 5, 4); }))), hole = (k.hole ??= halo(k, (b) => b.cyl("plain", 0xffffff, 0, 0, 0, 0.12, 0.012, 24, 0.12)));
+          const c = (k.coal ??= mesh((b) => apart(79, () => { b.ball("*plain", 0x1b1c20, 0, 0, 0, 0.058, 0.045, 0.052, 6, 4).ball("*plain", 0x2a2b31, 0.02, 0.013, 0.012, 0.036, 0.034, 0.034, 5, 4).ball("*plain", 0x141518, -0.022, 0.01, 0.018, 0.032, 0.028, 0.03, 5, 4); }))), hole = (k.hole ??= halo(k, (b) => b.cyl("plain", 0xffffff, 0, 0, 0, 0.12, 0.012, 24, 0.12)));
           if (!c.parent) k.scene.add(c);
           c.visible = true; hole.position.copy(F.at(0, home.y - F.org.y + 0.13, front - 0.08));
           if (!i) say("Подбросьте уголь");
-          yield* carry(k, { from: { p: F.at(0.46, 0.66, front + 0.36), q: F.q.clone() }, to: { p: F.at(0, home.y - F.org.y + 0.13, front - 0.05), q: F.q }, n: F.n, near: 0.14, weight: 0.2, ghost: hole, sound: "hand-stone", put: (p, r) => { c.position.copy(p); c.quaternion.copy(r); }, hold: (p) => { k.busy(k.right); k.right.stiff = 24; k.right.aim(V().copy(p).addScaledVector(UP, 0.035).addScaledVector(F.n, 0.045).addScaledVector(F.u, 0.075), Hand.turn(V().copy(IN).addScaledVector(F.u, -0.75), V().copy(UP).addScaledVector(F.u, 0.6)), "claw"); over2.copy(p).addScaledVector(UP, 0.22).addScaledVector(F.n, 0.12); S.pile = 0.35; } });
+          yield* carry(k, { from: { p: F.at(0.46, 0.66, front + 0.36), q: F.q.clone() }, to: { p: F.at(0, home.y - F.org.y + 0.13, front - 0.05), q: F.q }, n: F.n, near: 0.14, weight: 0.2, ghost: hole, sound: "hand-stone", put: (p, r) => { c.position.copy(p); c.quaternion.copy(r); }, hold: (p) => { k.busy(k.right); k.right.stiff = 24; k.right.aim(V().copy(p).addScaledVector(UP, 0.035).addScaledVector(F.n, 0.045).addScaledVector(F.u, 0.075), Hand.turn(V().copy(IN).addScaledVector(F.u, -0.75), V().copy(UP).addScaledVector(F.u, 0.6)), "claw"); over2.copy(p).addScaledVector(UP, 0.26).addScaledVector(F.n, 0.16); S.pile = 0.24; } });
           c.visible = false; k.play("craft-lump", 0.8); S.gust = max(S.gust, 0.8); S.flash = 0.5; bath.u.flash.value = 0.6;
           for (let e = 0; e < 16; e++) k.ember(V().copy(home).addScaledVector(UP, 0.1), 1.5);
           spray(V().copy(home).addScaledVector(UP, 0.13), UP, 14, 1, 0.9);
@@ -379,14 +381,14 @@ export function foundry(k, o) {
         jetty.m.visible = false; S.run = 0; rays.set(2, foot, 0, 0); rays.set(3, foot, 0, 0); rim.visible = false;
         // ---------- one blow ----------
         const p2 = ladle.position.clone(), tilt2 = off.tilt, aside = F.at(-0.86, 0.137, front + 0.5), heats = c.lv.map((_, j) => max(0.45, hot + 0.04 - 0.125 * cool[j] ** 0.8)), chill = (u) => c.lv.forEach((l, j) => fill(j, lot, l, heats[j] + (0.5 - heats[j]) * u));
-        yield* over(0.44, (u) => { const w = ease(u); stand(V().lerpVectors(p2, aside, w).addScaledVector(UP, 0.08 * sin(w * P)), tilt2 * (1 - w)); tongs(ladle.position); chill(u * 0.6); pot.heat(min(q.T, 0.92) * (0.95 - 0.3 * u), -0.1); rays.set(1, ladle.position, 0.2, 0.36 * (1 - u), 0.15, SOFT[2]); });
+        yield* over(0.44, (u) => { const w = ease(u); stand(V().lerpVectors(p2, aside, w).addScaledVector(UP, 0.08 * sin(w * P)), tilt2 * (1 - w)); tongs(ladle.position); chill(u * 0.6); pot.heat(min(q.T, 0.92) * (0.95 - 0.52 * u), -0.1); rays.set(1, ladle.position, 0.2, 0.36 * (1 - u), 0.15, SOFT[2]); });
         bath.m.visible = false; k.rest(9); k.play("hand-stone", 0.6);
         bars.mesh.visible = true; const made = c.lv.length, first = heap, extra = go > lot ? go - lot + (c.gift && go === 2 * LOT ? 1 : 0) : 0, P0 = F.at(0, 0.36, z + 0.27), lay = (v) => { bed.quaternion.setFromAxisAngle(F.u, v); bed.position.copy(P0).sub(V().copy(P0).applyQuaternion(bed.quaternion)); };
         // Out of its mould and in a bow to its place on the pile, turned over on the way.
         const start = (j) => (m.dip ? F.at(X(j, lot), 0.32, z + 0.47) : F.at(X(j, lot), SAND + 0.062, z)), fly = (j, h) => { const n = heap++, i = n % PILE, { p, q: r } = pileAt(n), a2 = start(j), q2 = EU(P, 0, 0).premultiply(F.q), at = V(), turned = new T.Quaternion(); let lies = false; return (v) => { if (v <= 0 && h === undefined) return; if (h !== undefined && v < 0.02) hotBar[i].h = h; bars.put(i, at.lerpVectors(a2, p, v).addScaledVector(UP, 0.4 * sin(v * P) * (1 - 0.3 * v)), turned.copy(q2).slerp(r, ease(clamp(v * 1.25))), 1); if (h === undefined) hotBar[i].set(0); if (v >= 1 && !lies) { lies = true; if (n - first < 7) k.play("craft-bar", 0.8, n - first); k.puff(p, UP, 1, 0.5, [0.5, 0.42, 0.36]); } }; };
         if (m.dip) {
           // The table is tipped, and all of them slide into the water.
-          say("Опрокиньте в воду");
+          say("Опрокиньте в воду"); k.stand(view.dip.p, view.dip.at, 5);
           let slide = 0, in2 = false;
           const grip = () => { for (const h of [k.right, k.left]) { k.busy(h); h.stiff = 22; h.aim(V(h.side * 0.56 + STEP / 2, 0.53, 0.27).applyQuaternion(F.q).add(F.at(0, 0, z)).applyQuaternion(bed.quaternion).add(bed.position), Hand.turn(V().copy(IN).addScaledVector(UP, 0.2), UP), "claw"); } };
           grip();
@@ -394,9 +396,13 @@ export function foundry(k, o) {
           yield* over(1.15, (u, t) => {
             lay(0.95 + 0.06 * sin(min(1, t * 6) * P)); grip(); slide = min(0.5, 2.8 * t * t);
             c.lv.forEach((l, j) => fill(j, lot, slide < 0.48 ? l : 0, 0.5, 0, 0, slide));
-            if (slide > 0.3 && !in2) { in2 = true; k.play("hand-steam"); k.jolt(0.5, UP, 1); k.halt(0.03); for (let j = 0; j < 16; j++) spray(F.at(STEP / 2 + (Math.random() - 0.5) * 1.1, 0.36, z + 0.47), UP, 1, 1, 0.9); }
-            S.row *= 0.97; if (in2 && Math.random() < 0.95 * (1 - u)) k.puff(F.at(STEP / 2 + wob(1.15), 0.4, z + 0.47), UP, 2, 2, [0.9, 0.88, 0.86]);
+            if (slide > 0.3 && !in2) { in2 = true; k.play("hand-steam"); k.jolt(0.6, UP, 1); k.halt(0.05); for (let j = 0; j < 26; j++) spray(F.at(STEP / 2 + (Math.random() - 0.5) * 1.1, 0.36, z + 0.47), UP, 1, 1, 1); }
+            // They glow on under the water for a while, and the steam is lit by them.
+            const w = in2 ? 1 - ease(clamp((u - 0.35) / 0.6)) : 0;
+            foot.copy(F.at(STEP / 2, 0.5, z + 0.5)); S.run = 0.9 * w; rays.set(2, F.at(STEP / 2, 0.35, z + 0.47), 0.72, 0.62 * w, 0.17, SOFT[0]); rays.set(3, F.at(STEP / 2, 0.55, z + 0.47), 0.6, 0.22 * w, 0.4, SOFT[2]);
+            S.row *= 0.97; if (in2 && Math.random() < 1.1 * (1 - u)) k.puff(F.at(STEP / 2 + (Math.random() - 0.5) * 1.15, 0.38, z + 0.47), UP, 3, 2.3, [0.94, 0.86, 0.78]);
           });
+          S.run = 0; rays.set(2, foot, 0, 0); rays.set(3, foot, 0, 0); k.stand(view.pour.p, view.pour.at, 5);
           k.rest(8);
         } else {
           say(kind === SHAPE.bar ? "Выбейте слитки" : "Выбейте отливки");
