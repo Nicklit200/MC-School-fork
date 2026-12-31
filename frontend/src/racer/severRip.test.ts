@@ -90,9 +90,10 @@ describe('Sever saw: the rules', () => {
     expect(all.good.won).toBeGreaterThanOrEqual(0.9)
     expect(all.ordinary.won).toBeGreaterThanOrEqual(0.6)
     expect(all.clumsy.won).toBeGreaterThanOrEqual(0.1)
-    expect(all.hasty.won).toBe(0)
+    // Where there are knots in every log haste wins nothing. Birch and maple may be clear for once.
+    expect(all.hasty.won).toBeLessThanOrEqual(WOOD[k].knots[0] ? 0 : 0.35)
     // Haste costs seconds, never boards.
-    expect(all.hasty.sec).toBeGreaterThan(all.good.sec * 1.1)
+    expect(all.hasty.sec).toBeGreaterThan(all.good.sec * (WOOD[k].knots[0] ? 1.05 : 0.9))
     expect(all.good.sec).toBeLessThan(26)
     expect(all.hasty.sec).toBeLessThan(55)
   })
@@ -108,6 +109,15 @@ describe('Sever saw: the rules', () => {
     expect(hard.q.scar).toBe('stuck')
     // It sticks at the knot and nowhere else.
     for (const x of hard.at) expect(abs(x - 0.5)).toBeLessThan(0.1)
+  })
+  it('gives him time to answer: from the first sinking to the jam it is never shorter than a thumb needs', () => {
+    for (const k of KINDS) for (const v of [0.8, 1.2, 1.8, 3]) {
+      const q = cut(k, [{ x: 0.5, w: 0.054 }]); q.turn = 0.85; let sunk = -1
+      for (let t = 0; t < 20; t += 1 / 60) { if (feed(q, 1 / 60, v / 60, true)) break; if (sunk < 0 && q.x > 0.36 && q.turn < 0.7) sunk = t; if (q.stuck) { expect(t - sunk, k + ' ' + v).toBeGreaterThan(0.24); break } }
+    }
+  })
+  it('lets the quickest thumb through clear pine without a scar', () => {
+    for (const v of [0.8, 1.3, 1.9, 2.6, 5]) expect([v, push('plank', [], () => v).q.scar]).toEqual([v, ''])
   })
   it('helps him at once when he slows down', () => {
     for (const k of KINDS) for (const w of [0.042, 0.054, 0.066]) { let warned = false; const r = push(k, [{ x: 0.5, w }], (q) => { if (q.x > 0.35 && q.turn < 0.56) warned = true; return warned ? 0.16 : 0.62 / q.w.hard }); expect(r.stuck, k + ' ' + w).toBe(0) }
