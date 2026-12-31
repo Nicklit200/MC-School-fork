@@ -399,7 +399,7 @@ function grave(L, x, z, i) {
 }
 
 // ---------- the plan for places.js ----------
-const SNOW = ["plain", 0xd8e2ec];
+const SNOW = ["plain", 0xccd8e4];
 const THINGS = { ...hospital.things, ...bunker.things, ...town.things, ...farm.things, bag: [0.5, 0.4, 0.6, (b, o) => rucksack(b, o.hex)] };
 export function plan(zone, s, mood = moodOf(s)) {
   const w = s.wild, land = LANDS[zone], E = land.edge, sheet = lay(w, E), ground = { ...WOODS, ...MINES }[w.ground], mine = !!MINES[w.ground];
@@ -414,7 +414,7 @@ export function plan(zone, s, mood = moodOf(s)) {
     drift: mood.rain ? { n: 8 } : mood.snow ? { n: 0 } : ground.drift || { n: mine ? 14 : 26, ...(mine ? { tones: [0xc8b090, 0xb89c78, 0xd8c4a4] } : {}) }, wet: mood.wet ? 0.95 : ground.wet ? 0.3 : 0, sky: mood,
     build(W, brush) {
       const L = sheet.open(W, brush, w, s, mood);
-      if (mood.snow) times(34, () => brush.blob(1, wob(E * 2.1), wob(E * 2.1), 2.2 + rand() * 4.4, 0.75));
+      if (mood.snow) times(104, (i) => brush.blob(1, wob(E * 2.1), wob(E * 2.1), i < 40 ? 2.2 + rand() * 4.4 : 0.5 + rand() * 1.1, i < 40 ? 0.7 : 0.55));
       ground.build(L, w);
       if (w.event) STAGES[w.event](L, w, s);
       L.settle(land, { mine, dark, snow: !!mood.snow });

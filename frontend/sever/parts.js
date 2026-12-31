@@ -84,8 +84,8 @@ export function createParts(g) {
     // The first time he comes near enough on this trip, he sees something in the grass.
     glimpse() {
       // A part of the motorcycle or of the car: he sees it before he can reach it.
-      const at = g.world.objects.find((v) => v.piece) || g.world.place?.finds.find((v) => v.piece && (!v.R || v.R.open));
-      if (at && !at.empty && !at.told && !(s.l || 0) && Math.hypot(at.x - s.x, at.z - s.z) < 7) { at.told = true; g.speak(LIE[at.piece].spy); }
+      const near = (v) => v.piece && !v.empty && !v.told && (!v.R || v.R.open) && !(s.l || 0) && Math.hypot(v.x - s.x, v.z - s.z) < 7, at = g.world.objects.find(near) || g.world.place?.finds.find(near);
+      if (at) { at.told = true; g.speak(LIE[at.piece].spy); }
       const o = g.world.objects.find((v) => v.t === "wreck");
       if (!o || o.empty || o.told || Math.hypot(o.x - s.x, o.z - s.z) > 7.5) return;
       o.told = true;

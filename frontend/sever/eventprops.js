@@ -197,7 +197,8 @@ export const STAGES = {
     place(L, "train", at(4), z0 - 0.6, 12); L.stage.r = 9;
     // Two wagons with doors: the first one has seen a crowbar before, the second one is shut from inside.
     const one = wagon(L, at(3.6), at(9.6), z0, { id: "wagon1", hex: 0xa85a40, lock: "bar", first: true, k }), two = wagon(L, at(11), at(17), z0 + (d > 0 ? 0.5 : -0.4), { id: "wagon2", hex: 0x5a7a72, lock: "bar", k });
-    (L.W.marks ||= []).push({ t: "wagon", ...one.spot, first: true }, { t: "wagon", ...two.spot });
+    // The one somebody knocks in comes first: that is the one a search for a wagon finds.
+    (L.W.marks ||= []).push({ t: "wagon", ...two.spot }, { t: "wagon", ...one.spot, first: true });
     // One that was torn open. Ore and boxes have run out of it.
     const gx = at(-7), gz = z0 - 5.4, gt = d * 0.38; L.at(gx, gz, gt + E2).shade(2.8, 6.4, 0.6); b.frame(0, -0.2, 0, 0.05, 0, 0.2, () => gondola(b, 0x7c8a94)); L.box(gx, gz, 3.2, 1.35, gt, { h: 1.7, tall: true }); L.keep(gx, gz, 3.6);
     const oz = gz + 2.6, ox = gx + d * 0.6; L.at(ox, oz).shade(3, 2.4, 0.4); b.lathe("gravel", k > 1 ? 0xc8b860 : 0xb88458, [[1.7, 0], [1.2, 0.35], [0.5, 0.75], [0, 0.85]], 0, 0, 0, 14, 0, 0, 0, 1.3); times(16, () => { const a = rand() * 6.3, q = 1.3 + rand() * 1.4; L.at(ox + cos(a) * q * 1.2, oz + sin(a) * q); rock(b, 0, 0, 0, 0.3 + rand() * 0.3, 0.24, 0.28, { n: 6, hex: k > 1 ? 0xc8b860 : 0xb07848, top: k > 1 ? 0xd8c870 : 0xc08858 }); }); L.round(ox, oz, 1.5, { h: 0.7 });
