@@ -436,7 +436,7 @@ export const FOES = {
   // The one with the trolleys in the hall of the trading city, see storekeeper.js.
   storekeeper: { name: "Кладовщик", hp: 1300, speed: 2.1, hit: 60, sight: 15, delay: 1.42, size: 1.6, xp: 520, big: true, boss: true, armor: 0.68, hue: "#ff8a1e", loot: { gold: [4, 6, 1], kit: [1, 2, 1], plate: [5, 8, 1], steel: [5, 8, 1], chip: [1, 2, 1], stew: [3, 5, 1], motor: [1, 1, 1] } },
   // The one who pushes a tractor for planes before him on the old airfield, see tug.js.
-  tug: { name: "Буксир", hp: 1300, speed: 2.3, hit: 58, sight: 17, delay: 1.45, size: 1.62, xp: 620, big: true, boss: true, armor: 0.68, hue: "#ffd02e", loot: { kit: [1, 2, 1], dural: [6, 10, 1], steel: [5, 8, 1], fuel: [2, 3, 1], motor: [1, 1, 1], kevlar: [2, 4, 1], stew: [2, 4, 1] } },
+  tug: { name: "Буксир", hp: 1550, speed: 2.3, hit: 58, sight: 17, delay: 1.45, size: 1.62, xp: 620, big: true, boss: true, armor: 0.68, hue: "#ffd02e", loot: { kit: [1, 2, 1], dural: [6, 10, 1], steel: [5, 8, 1], fuel: [2, 3, 1], motor: [1, 1, 1], kevlar: [2, 4, 1], stew: [2, 4, 1] } },
   // Who still waits for his flight, who has loaded the cases, the dogs of the guard. And a fireman who has changed sides, see burner.js.
   passenger: { name: "Пассажир", hp: 55, speed: 1.8, hit: 17, sight: 7.5, delay: 1.3, size: 1, xp: 20, loot: { cloth: 0.35, choco: [1, 1, 0.2], bandage: [1, 1, 0.18], water: [1, 1, 0.16], gold: [1, 1, 0.05] } },
   loader: { name: "Грузчик", hp: 160, speed: 1.55, hit: 27, sight: 7.5, delay: 1.45, size: 1.14, xp: 52, loot: { bolts: [1, 3, 0.5], tape: [1, 2, 0.35], dural: [1, 1, 0.3], stew: [1, 1, 0.3], bandage: [1, 1, 0.25] } },

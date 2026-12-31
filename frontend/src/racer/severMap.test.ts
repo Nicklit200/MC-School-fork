@@ -67,7 +67,7 @@ function desk(s: any, where: [number, string?], extra: any = {}) {
 describe('Sever map: what it says', () => {
   it('in the beginning only the woods around the house are open, and every other pin shows what he needs', () => {
     const s = game(), { view, card } = desk(s, [1, 'pine1']), pins = [...view().querySelectorAll<HTMLElement>('.pin')], of = (q: string) => pins.filter((e) => e.matches(q)).map((e) => e.dataset.pin)
-    expect(pins).toHaveLength(A.PINS.length + 1)
+    expect(pins).toHaveLength(A.PINS.length)
     expect(of(':not(.shut)')).toEqual(['0', '1:pine1', '1:pine2', '1:pine3'])
     expect([of('.me'), of('.on')]).toEqual([['0'], ['1:pine1']])
     const c = card()

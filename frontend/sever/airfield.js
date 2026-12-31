@@ -142,8 +142,10 @@ export const airfield = {
     W.on12 = W.part(); W.strip12 = Array.from({ length: 6 }, () => W.part());
     // ---------- the ground ----------
     paint.area(0, -EDGE12 - 14, RUNWAY[1], EDGE12 + 14, RUNWAY[3]); paint.area(0, ...APRON12); for (const q of TAXI) paint.area(0, ...q); paint.area(1, ROAD[0][0], ROAD[0][1], ROAD[0][2], EDGE12 + 14); paint.area(1, ...ROAD[1]); paint.road(1, [[-27.4, -20.4], [-27.4, -8], [-22.4, -8]], 3);
-    // Where the wheels of the heavy ones have sunk in.
-    for (const [x0, x1] of [[-23, -15.6], [-8.4, 12.4], [19.6, 33.4]]) paint.area(2, x0, -5.6, x1, -1.4, 0.72); paint.area(2, -14, 9.4, 34, 12.6, 0.62); paint.area(2, -34, 9.4, -21, 11.4, 0.62); paint.blob(2, 4, 13.6, 3.4); paint.blob(2, 24, 13.4, 3.6); paint.road(2, [[-4, -2.4], [-1, -4.4], [4, -3]], 1.4); paint.road(2, [[22, 11.4], [16, 13.6], [8, 13]], 1.4);
+    // Where the wheels of the heavy ones have sunk in. Mud beside the concrete, driven to pieces: many soft patches one beside the other, so that the grass comes into it from everywhere.
+    const mud = (x0, z0, x1, z1, a) => { const h = z1 - z0, n = Math.ceil((x1 - x0) / (h * 0.42)); for (let i = 0; i <= n; i++) { const u = Math.sin(i * 12.9898 + x0 * 3.1) * 43758.5453, v = u - Math.floor(u); paint.blob(2, x0 + ((x1 - x0) * i) / n, z0 + h * (0.36 + 0.28 * v), h * (0.5 + 0.3 * (1 - v)), a); } };
+    for (const [x0, x1] of [[-22, -16.4], [-7.6, 11.6], [20.6, 32.6]]) mud(x0, -5.9, x1, -0.7, 0.85); mud(-13, 8.7, 33, 13, 0.75); mud(-33, 8.7, -22, 12, 0.75);
+    paint.blob(2, 4, 13.6, 3.4); paint.blob(2, 24, 13.4, 3.6); paint.road(2, [[-4, -2.4], [-1, -4.4], [4, -3]], 1.4); paint.road(2, [[22, 11.4], [16, 13.6], [8, 13]], 1.4);
     // Slabs with tar between them, cracks, black stripes where wheels have come down.
     const tar = (x, z, l, t) => b.at(x, z).mark("stripe", 0x4a4640, 0, 0, 0.09, l, t, 0.5, 0.011); for (let x = -32.5; x < 34; x += 5) tar(x, 4, 10, 0); for (let i = 0; i < 14; i++) tar(-31.5 + i * 5, 4, 5, E); for (let x = -18; x < 33; x += 5) tar(x, -12.8, 13.4, 0); for (let i = 0; i < 11; i++) tar(-20 + i * 5, -12.8, 5, E);
     for (let i = 0; i < 44; i++) { const k = 1.6 + rand() * 2.4, low = i % 2; b.at(low ? wob(66) : 5 + wob(56), low ? 4 + wob(9) : -12.8 + wob(12)).mark(i % 3 ? "crackA" : "crackB", 0xffffff, 0, 0, k, k, rand() * 6, 0.6, 0.012); }

@@ -166,12 +166,12 @@ export const ROADS = {
   air: {
     id: "air", from: 4, to: 12, by: "car", length: 1200, hard: 0, mild: { air: 2.2, big: 0.03, rows: 0.05, few: 0.8 }, link: "Аэродром связан с фермой.",
     groups: [
-      { id: "beacons", name: "Огни", at: 250, n: 18, look: ["walker", "farmer", "citizen"] },
-      { id: "glider", name: "Планёр", at: 500, n: 18, look: ["citizen", "farmer", "walker"] },
-      { id: "wing", name: "Крыло", at: 750, n: 18, look: ["citizen", "citizen", "heavy"] },
-      { id: "dish", name: "Радар", at: 1000, n: 18, look: ["soldier", "citizen", "walker"] },
+      { id: "beacons", name: "Огни", at: 250, n: 16, look: ["walker", "farmer", "citizen"] },
+      { id: "glider", name: "Планёр", at: 500, n: 16, look: ["citizen", "farmer", "walker"] },
+      { id: "wing", name: "Крыло", at: 750, n: 16, look: ["citizen", "citizen", "heavy"] },
+      { id: "dish", name: "Радар", at: 1000, n: 16, look: ["soldier", "citizen", "walker"] },
     ],
-    field: [[90, 370, 18, ["bale", "drum", "pole"]], [370, 620, 19, ["bale", "pipe", "crates"]], [620, 870, 18, ["wreck", "tyres", "drum"]], [870, 1140, 19, ["barrier", "drum", "crates"]]],
+    field: [[90, 370, 15, ["bale", "drum", "pole"]], [370, 620, 15, ["bale", "pipe", "crates"]], [620, 870, 15, ["wreck", "tyres", "drum"]], [870, 1140, 16, ["barrier", "drum", "crates"]]],
   },
 };
 // The roads that have to be run, whatever he runs them on. One that leads nowhere yet is none of them.
