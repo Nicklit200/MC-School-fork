@@ -1,6 +1,6 @@
 // Full screen windows: inventory, storehouse, stations, journal, map, settings.
 import { gradeOf, gradeTag } from "./rarity.js";
-import { goesInto } from "./haul.js";
+import { goesInto, windfall } from "./haul.js";
 import { ITEMS, BUFFS, SLOTS, RECIPES, BUILDS, madeAt, ZONES, CHAPTERS, STEPS, LOOKS, SHEET, GRADES, FROM, SKILLS, RANKS, TOP, FIXES, FOLK, SPOT, WEARS, LEVELS, STANDS, FORT } from "./data.js";
 import { POCKETS, enough, hasOne, replaced, slotCount, shift, split, tidy, pour, equip, unequip, dress, slotOf, guard, buffed, lasts, level, maxHp, cureOf, count, missing, progress, howFar, note, sumOf, built, fortHp, upgrade, repair, isFort, packSize, rank, bonus, price, points, canLearn, learn, canMend, mend, leftOf, staffed, levelOf, nextLevel, canRaise, raise, rollCost } from "./inventory.js";
 import { glyph, mark, sign } from "./icons.js";
@@ -54,7 +54,7 @@ export function createPanel(g) {
   const same = (a, b) => a && b && a[0] === b[0] && String(a[1]) === String(b[1]);
   function cell(where, i, o, locked, hint) {
     const it = o && ITEMS[o.k], chosen = same(sel, [where, i]);
-    return '<button class="cell' + (locked ? " locked" : "") + (chosen ? " chosen" : "") + (where === "store" && pins.wants(s, o?.k) ? " want" : "") + '" data-slot="' + where + ":" + i + '" aria-label="' + (it ? it.name + (o.n > 1 ? ", " + o.n : isGun(o.k) ? ", " + shots(o.w) : powered(o.k) ? ", " + cuts(o.w) : it.wear ? ", цело на " + share(o) + "%" : "") : locked ? "Нужен рюкзак" : "Пусто") + '"' + (locked ? " disabled" : "") + ">" +
+    return '<button class="cell' + (locked ? " locked" : "") + (chosen ? " chosen" : "") + (where === "store" && pins.wants(s, o?.k) ? " want" : "") + (where === "store" && o && o.k === store.gift ? " gift" : "") + '" data-slot="' + where + ":" + i + '" aria-label="' + (it ? it.name + (o.n > 1 ? ", " + o.n : isGun(o.k) ? ", " + shots(o.w) : powered(o.k) ? ", " + cuts(o.w) : it.wear ? ", цело на " + share(o) + "%" : "") : locked ? "Нужен рюкзак" : "Пусто") + '"' + (locked ? " disabled" : "") + ">" +
       (o ? art(o.k) + (it.max > 1 ? "<b>" + o.n + "</b>" : "") + wearLine(o) : hint || "") + "</button>";
   }
   const grid = (where, list, from, n, lock) => '<div class="cells">' + Array.from({ length: n }, (_, i) => cell(where, from + i, list[from + i], lock)).join("") + "</div>";
@@ -67,7 +67,7 @@ export function createPanel(g) {
   const madeIn = (k) => { const { at, order } = RECIPES[k]; return PLACE[STANDS[at] && replaced(s, at) ? STANDS[at][0] : at] + (order ? ", на заказ" : ""); };
   const source = (k) => (RECIPES[k] ? (RECIPES[k].at === "stove" ? "готовят на плите в доме" : RECIPES[k].at ? madeIn(k) : "крафт") + (FROM[k] ? ", " + FROM[k] : "") : FROM[k]);
   function about(k, crafting) {
-    const from = !crafting && source(k), known = uses(k), to = [...known.slice(0, 4), ...goesInto(s, k, known.length), ...known.slice(4)], gain = !crafting && BUFFS[ITEMS[k].buff];
+    const from = !crafting && (windfall(k) ? "редкая удача" : source(k)), known = uses(k), to = [...known.slice(0, 4), ...goesInto(s, k, known.length), ...known.slice(4)], gain = !crafting && BUFFS[ITEMS[k].buff];
     return ITEMS[k].note + (gain ? "<br><b>" + gain.name + ", " + ITEMS[k].long / 60 + " минут:</b> " + gain.note + "." : "") + (from ? "<br><b>Где взять:</b> " + from + "." : "") + (to.length ? "<br><b>Для чего:</b> " + to.slice(0, 5).join(", ") + (to.length > 5 ? " и другое" : "") + "." : "");
   }
   // What a thing does, in numbers. o: this very one, it may be worn.

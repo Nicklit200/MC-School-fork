@@ -164,6 +164,8 @@ export function goesInto(s, k, others = 0) {
   const now = known.filter((v) => !stands(s, v)), list = now.length ? now : known, most = all.filter((q) => q.kind === list[0]).sort((a, b) => b.n - a.n)[0];
   return [list.map((v) => VEHICLE[v]).join(" и ") + (others || list.length > 1 ? "" : ", " + low(most.name))];
 }
+// One of the big parts in one piece: nobody can count on where it lies.
+export const windfall = (k) => Object.values(SPOTS_OF).some((l) => l.includes(k));
 // What he says when he holds one of them for the first time in his life.
 export const WONDER = {
   gasket: "Резиновые кольца. От чего они?", rubber: "Кусок покрышки. Протектор ещё живой.", spoke: "Спицы. Ровные, без ржавчины.", wire: "Провод. Внутри ещё медь.", bulb: "Лампочка. И целая, надо же.", fuse: "Предохранитель. Откуда он тут?", lever: "Рычаг с ручкой. Тормоз, что ли?",

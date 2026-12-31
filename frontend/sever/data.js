@@ -464,9 +464,8 @@ export const FROM = {
   bluecard: "бункер, на офицере в душевых", redcard: "бункер, у дежурного в кинозале",
   plan: "старый бункер, хранилище на нижнем этаже", plan2: "торговый город, автосалон", plan3: "старый аэродром, ангар",
   dural: "старый аэродром, ангары и самолёты", airradio: "старый аэродром, вышка", flightjacket: "старый аэродром, комната пилотов",
-  // The big parts in one piece: nobody can count on them, see turn() in haul.js.
-  v8: "редкая удача, Грузовое депо", radiator: "редкая удача, Тихая ферма", gearbox: "редкая удача, Пустой городок", pump: "редкая удача, Чёрный лес", bigwheel: "редкая удача, Глубокий рудник",
-  titan: "серебристые жилы в Глубоком руднике, кирка", engine: "из старой пилы плотника", frame: "редкая удача, Дубовый лес", gastank: "редкая удача, Грузовое депо", tyre: "редкая удача, Дубовый лес", block: "редкая удача, Глубокий рудник", fuel: "багажники, гаражи, депо",
+  v8: "Грузовое депо, на поддоне", radiator: "Тихая ферма, у сломанного пикапа", gearbox: "Пустой городок, автосервис", pump: "Чёрный лес", bigwheel: "Глубокий рудник",
+  titan: "серебристые жилы в Глубоком руднике, кирка", engine: "из старой пилы плотника", frame: "Дубовый лес, разбитый мотоцикл", gastank: "Грузовое депо, разбитый мотоцикл", tyre: "Дубовый лес", block: "Глубокий рудник, лебёдка", fuel: "багажники, гаражи, депо",
   chip: "красные ящики в депо", berry: "ягодные кусты", roast: "сырое мясо жарят на костре у дома", can: "ящики, карманы зомби", water: "ящики и полки, дома пьют прямо из колодца", spring: "Дубовый и Чёрный лес, сундуки охотников", receiver: "награда за Орду", zipgun: "ящики в бору", pistol: "полиция, карманы полицейских", shotgun: "ружейный шкаф на ферме", rifle: "оружейные за решётками", smg: "солдаты, сейфы",
 };
 // Walls, embrasures and gates share these grades.
@@ -481,12 +480,12 @@ export const FOES = {
   walker: { name: "Зомби", hp: 40, speed: 1.35, hit: 8, sight: 6.5, delay: 1.5, size: 1, xp: 14, loot: { cloth: 0.35, nails: 0.3, rope: 0.2, water: 0.14, can: 0.14 } },
   // ear: so many times as far as the others he hears, and he comes running, see noise() in game.js.
   runner: { name: "Бегун", hp: 30, speed: 3.7, hit: 6, sight: 8.5, ear: 2.6, delay: 1.1, size: 0.96, xp: 18, loot: { cloth: 0.4, bandage: 0.45, tape: 0.2 } },
-  heavy: { name: "Громила", hp: 110, speed: 1.1, hit: 19, sight: 6.5, delay: 1.9, size: 1.24, xp: 32, loot: { bolts: 0.5, nails: 0.5, tape: 0.35, can: 0.35, powder: 0.4 } },
+  heavy: { name: "Громила", hp: 110, speed: 1.1, hit: 19, sight: 6.5, delay: 1.9, size: 1.24, xp: 32, loot: { bolts: 0.5, nails: 0.5, tape: 0.35, can: 0.35, powder: 0.4, gasket: [1, 2, 0.2] } },
   boss: { name: "Смотритель", hp: 320, speed: 1.75, hit: 24, sight: 9, delay: 1.7, size: 1.45, xp: 90, loot: { med: 1, tape: 1, bolts: 1, can: 1 } },
   wolf: { name: "Волк", hp: 34, speed: 4, hit: 7, sight: 7, delay: 1.2, size: 1, xp: 16, animal: true, loot: { meat: 1, hide: 1 } },
   // The big places. Without armour a few blows are enough.
-  farmer: { name: "Фермер", hp: 60, speed: 1.6, hit: 14, sight: 7, delay: 1.35, size: 1, xp: 20, loot: { nails: 0.3, rope: 0.25, apple: [1, 1, 0.3], corn: [1, 1, 0.25], cloth: 0.25 } },
-  citizen: { name: "Горожанин", hp: 75, speed: 1.9, hit: 19, sight: 8, delay: 1.25, size: 1, xp: 24, loot: { cloth: 0.3, tape: [1, 1, 0.18], nails: 0.2, can: [1, 1, 0.14], choco: [1, 1, 0.12], bandage: [1, 1, 0.15] } },
+  farmer: { name: "Фермер", hp: 60, speed: 1.6, hit: 14, sight: 7, delay: 1.35, size: 1, xp: 20, loot: { nails: 0.3, rope: 0.25, apple: [1, 1, 0.3], corn: [1, 1, 0.25], cloth: 0.25, rubber: [1, 1, 0.12] } },
+  citizen: { name: "Горожанин", hp: 75, speed: 1.9, hit: 19, sight: 8, delay: 1.25, size: 1, xp: 24, loot: { cloth: 0.3, tape: [1, 1, 0.18], nails: 0.2, can: [1, 1, 0.14], choco: [1, 1, 0.12], bandage: [1, 1, 0.15], bulb: [1, 1, 0.06] } },
   sprinter: { name: "Спринтер", hp: 55, speed: 4.05, hit: 14, sight: 10, ear: 2.6, delay: 1, size: 0.97, xp: 30, quick: true, loot: { cloth: 0.4, bandage: [1, 2, 0.35], soda: [1, 1, 0.3], tape: [1, 1, 0.25] } },
   cop: { name: "Полицейский", hp: 150, speed: 1.75, hit: 24, sight: 8.5, delay: 1.35, size: 1.06, xp: 55, armor: 0.25, loot: { pistol: [1, 1, 0.3], powder: [1, 2, 0.4], bandage: [1, 1, 0.35], kevlar: [1, 1, 0.35], tape: [1, 1, 0.3] } },
   brute: { name: "Мясник", hp: 280, speed: 1.45, hit: 36, sight: 7.5, delay: 1.8, size: 1.34, xp: 90, big: true, loot: { stew: [1, 3, 0.7], bolts: [1, 3, 0.6], steel: [1, 2, 0.4], med: [1, 1, 0.3], powder: [2, 4, 0.5] } },
@@ -501,7 +500,7 @@ export const FOES = {
   tug: { name: "Буксир", hp: 1550, speed: 2.3, hit: 58, sight: 17, delay: 1.45, size: 1.62, xp: 620, big: true, boss: true, armor: 0.68, hue: "#ffd02e", loot: { kit: [1, 2, 1], dural: [6, 10, 1], steel: [5, 8, 1], fuel: [2, 3, 1], motor: [1, 1, 1], kevlar: [2, 4, 1], stew: [2, 4, 1] } },
   // Who still waits for his flight, who has loaded the cases, the dogs of the guard. And a fireman who has changed sides, see burner.js.
   passenger: { name: "Пассажир", hp: 55, speed: 1.8, hit: 17, sight: 7.5, delay: 1.3, size: 1, xp: 20, loot: { cloth: 0.35, choco: [1, 1, 0.2], bandage: [1, 1, 0.18], water: [1, 1, 0.16], gold: [1, 1, 0.05] } },
-  loader: { name: "Грузчик", hp: 160, speed: 1.55, hit: 27, sight: 7.5, delay: 1.45, size: 1.14, xp: 52, loot: { bolts: [1, 3, 0.5], tape: [1, 2, 0.35], dural: [1, 1, 0.3], stew: [1, 1, 0.3], bandage: [1, 1, 0.25] } },
+  loader: { name: "Грузчик", hp: 160, speed: 1.55, hit: 27, sight: 7.5, delay: 1.45, size: 1.14, xp: 52, loot: { bolts: [1, 3, 0.5], tape: [1, 2, 0.35], dural: [1, 1, 0.3], stew: [1, 1, 0.3], bandage: [1, 1, 0.25], bearing: [1, 2, 0.18] } },
   hound: { name: "Сторожевой пёс", hp: 55, speed: 4.5, hit: 15, sight: 10, ear: 2.6, delay: 1.1, size: 1.02, xp: 28, animal: true, loot: { meat: [1, 1, 0.8], hide: [1, 1, 0.8] } },
   burner: { name: "Поджигатель", hp: 190, speed: 1.5, hit: 20, sight: 9, delay: 1.6, size: 1.1, xp: 74, hue: "#ff5a1e", loot: { fuel: [1, 1, 0.35], kevlar: [1, 2, 0.6], bandage: [1, 2, 0.4], axe: [1, 1, 0.2, 0.3, 0.6] } },
   zero: { name: "Нулевой пациент", hp: 900, speed: 2.1, hit: 42, sight: 11, delay: 1.5, size: 1.55, xp: 320, big: true, boss: true, loot: { kit: [1, 2, 1], chip: [2, 3, 1], kevlar: [2, 4, 1], smg: [1, 1, 1, 0.6, 0.8], motor: [1, 1, 0.6] } },
