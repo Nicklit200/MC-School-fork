@@ -333,7 +333,7 @@ export const LABOURS = {
         (e.lamps || []).forEach((q, i) => k.later(0.15 + i * 0.14, () => k.kindle(q)));
         if (e.sound) k.later(e.late ?? 0.2, () => k.play(e.sound, e.loud || 1, e.extra));
         e.glows?.forEach((id, i) => k.later(0.2 + i * 0.18, () => k.lights?.[id]?.(1)));
-        if (e.look) { const [x, y, z] = e.look; k.stand(V().copy(F.view({ look: [a, b], far: 0.7, ...o.view }).p).addScaledVector(F.h, 0.25), V(x, y, z)); yield* wait(e.stay ?? 1.6); } else yield* wait(0.6);
+        if (e.look) { const [x, y0, z] = e.look, y = o.roof ? F.org.y + y0 : y0; k.stand(V().copy(F.view({ look: [a, b], far: 0.7, ...o.view }).p).addScaledVector(F.h, 0.25), V(x, y, z)); yield* wait(e.stay ?? 1.6); } else yield* wait(0.6);
       },
       end() { want = e.machine || whirl ? 1 : 0; },
       last() { want = 1; },

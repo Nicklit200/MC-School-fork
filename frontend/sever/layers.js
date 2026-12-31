@@ -19,7 +19,10 @@ export const EU = (x, y, z) => new T.Quaternion().setFromEuler(new T.Euler(x, y,
 // on: [x, z, turn, y]: a point of it and where it looks. tilt: 0 a wall, -90 the ground, 90 a ceiling, between them a slope over
 // his head. at(right, up, out): a point on it; on the ground up is away from him. item: on this thing instead.
 // roof: [x, z]: up there on the ridge of the house, he stands on the slope before it.
+// Several places on walls may be told, [[x, z, turn], ...]: the first one without a window or a door is taken.
+const free = (k, [x, z, turn = 0], w) => { const h = abs(cos(turn)) > 0.5; return !k.site.gaps.some((q) => (q.dir === "h") === h && abs((h ? q.z : q.x) - (h ? z : x)) < 0.4 && abs((h ? q.x : q.z) - (h ? x : z)) < (q.w + w) / 2 + 0.12); };
 export function frame(k, o) {
+  if (Array.isArray(o.on?.[0])) o = { ...o, on: o.on.find((q) => free(k, q, o.span || (o.grid ? o.grid[0] * o.grid[2] : o.size?.[0] ?? 0.4))) || o.on[0] };
   if (Array.isArray(o.roof)) { const top = topOfHouse(k.site.st.house || 0); o = { ...o, on: [...o.roof, 0, top], free: true, ground: top - 0.45, roof: null }; }
   const it = o.item ? k.site.items.filter((q) => q.name === o.item)[o.n || 0] : null, [x, z, turn = 0, y] = it ? [it.home.x, it.home.z, it.turn, it.home.y] : o.on, t = ((o.tilt || 0) * P) / 180, h = V(sin(turn), 0, cos(turn)), u = V(cos(turn), 0, -sin(turn));
   const n = V().copy(h).multiplyScalar(cos(t)).addScaledVector(UP, -sin(t)), v = V().copy(UP).multiplyScalar(cos(t)).addScaledVector(h, sin(t)), base = y ?? k.site.W.floorAt(x, z, o.l || 0), thick = o.thick ?? (t || it || o.free ? 0 : 0.004 + wallAt(k.site.W, x, z, turn)), q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(u, v, n)), org = V(x, base, z).addScaledVector(n, thick), back = q.clone().invert();
@@ -260,7 +263,7 @@ export const LAYERS = {
         }
       },
       rest: own + done >= L.length ? undefined : function* () {
-        const list = L.map((v, i) => i).filter((i) => i >= done + own).map((i) => { const v = L[i], to = place(i), from = V(v.a * 0.4 + (i % 2 ? 0.4 : -0.4), F.tilt < -0.5 ? -0.5 : lo[1] + 0.1, H.out + 0.6), p = V(), q = new T.Quaternion(), q1 = EU(-0.9, 0.5, 0.2); if (o.fix?.top) to.y -= o.fix.sink || 0; return { at: F.at(to.x, to.y, to.z), go: (u) => { if (u <= 0) return; p.lerpVectors(from, to, u); p.z += 0.16 * sin(u * P); q.slerpQuaternions(q1, qs[i], min(1, u * 1.3)); put(i, p, q); if (u > 0.5) level(max(joint ? joint.scale.y + lo[1] : 0, v.b)); } }; });
+        const list = L.map((v, i) => i).filter((i) => i >= done + own).map((i) => { const v = L[i], to = place(i), from = V(v.a * 0.4 + (i % 2 ? 0.4 : -0.4), F.tilt < -0.5 ? -0.5 : lo[1] + 0.1, H.out + (H.tool ? 0.6 : 0.3)), p = V(), q = new T.Quaternion(), q1 = EU(-0.9, 0.5, 0.2); if (o.fix?.top) to.y -= o.fix.sink || 0; return { at: F.at(to.x, to.y, to.z), go: (u) => { if (u <= 0) return; p.lerpVectors(from, to, u); p.z += 0.16 * sin(u * P); q.slerpQuaternions(q1, qs[i], min(1, u * 1.3)); put(i, p, q); if (u > 0.5) level(max(joint ? joint.scale.y + lo[1] : 0, v.b)); } }; });
         list.stone = H.stone;
         const w = F.view({ look: [(lo[0] + hi[0]) / 2 + (o.view?.side || 0) * 0.3, (lo[1] + hi[1]) / 2], ...o.view, ...(o.wide || {}) });
         yield* k.lapse(list, { sec: o.sec || 3.2, view: { p: w.p.addScaledVector(F.h, o.wide?.far ? 0 : 0.42), at: w.at }, tool: o.with === undefined ? H.tool || undefined : o.with, front: F.tilt < -0.5 ? UP : F.tilt > 0.5 ? F.h : F.n, also: k.spare() });
@@ -331,8 +334,8 @@ export const LAYERS = {
         yield* wait(t.wait ?? 0.35);
       },
       rest: set ? function* () {
-        const w = F.view({ look: [a * 0.3, b], ...o.view, ...o.wide }), N = 16, u0 = o.grow[1], c0 = big.mid, z0 = big.size;
-        yield* k.lapse(Array.from({ length: N }, (_, i) => ({ at: V(c0.x + (((i * 7) % 10) / 9 - 0.5) * z0.x * 0.5, 0.3 + (max(0.8, big.box.max.y - 0.5) * i) / N, c0.z + (((i * 3) % 10) / 9 - 0.5) * z0.z * 0.5), go: (u) => { if (u > 0) set(max(u0 + ((1 - u0) * (i + u)) / N, 0)); } })), { sec: o.sec || 3.4, view: w, tool: o.with || "hammer", front: F.h, also: k.spare() });
+        const w = F.view({ look: [a * 0.3, b], ...o.view, ...o.wide }), N = 16, u0 = o.grow[1], high = min(2.2, big.size.y);
+        yield* k.lapse(Array.from({ length: N }, (_, i) => ({ at: F.at(a + (((i * 7) % 10) / 9 - 0.5) * 1.5, 0.3 + ((high - 0.4) * i) / N, c + 0.1), go: (u) => { if (u > 0) set(max(u0 + ((1 - u0) * (i + u)) / N, 0)); } })), { sec: o.sec || 3.4, view: w, tool: o.with || "hammer", front: F.h, also: k.spare() });
         set(1);
       } : o.more ? function* () {
         const extra = o.more.map(([x, y, z = 0, r1 = 0, r2 = 0], i) => { const m = mesh((q) => DRAW[o.what](q, w, h, { ...o.look2, art: o.art, hex: o.hex, thick2: o.thick2 }, i + 1)); m.visible = false; k.scene.add(m); const e = F.at(x, y, z), from = F.at(x * 0.5, y - 0.6, z + 0.7), qq = F.q.clone().multiply(EU(0, r1, r2)), l = glow ? lightOf(k, m, { power: 0 }) : null; return { at: e, go: (u) => { if (u <= 0) return; m.visible = true; m.position.lerpVectors(from, e, u); m.position.addScaledVector(F.n, 0.1 * sin(u * P)); m.quaternion.copy(qq); if (u >= 1) l?.(1); } }; });
