@@ -95,7 +95,8 @@ function doors(c) {
   void W;
 }
 
-const lamp = (c, x, z, y = 2.05, power = 15, far = 8) => { c.b.at(x, z).on({ tall: true }, () => c.b.rod("plain", 0x2a2c2e, 0, y + 0.18, 0, 0, H + 0.4, 0, 0.012, 4).lathe("*metal", 0x3a5a50, [[0.2, 0], [0.1, 0.12], [0.03, 0.18], [0, 0.18]], 0, y, 0, 10).ball("!plain", 0xffe0a0, 0, y - 0.02, 0, 0.07, 0.07, 0.07, 7, 5)); c.W.lamp(x, y - 0.1, z, 0xffc27a, power, far); };
+// A lamp belongs to the roof it hangs from: with the roof it is gone, and only its light stays.
+const lamp = (c, x, z, y = 2.05, power = 15, far = 8) => { const top = c.W.houses.at(-1)?.tops.find((q) => q.name.startsWith("roof:") && x > q.box[0] && x < q.box[2] && z > q.box[1] && z < q.box[3]); c.b.at(x, z).on(top ? { name: top.name } : { tall: true, hung: 1 }, () => c.b.rod("plain", 0x2a2c2e, 0, y + 0.18, 0, 0, H + 0.4, 0, 0.012, 4).lathe("*metal", 0x3a5a50, [[0.2, 0], [0.1, 0.12], [0.03, 0.18], [0, 0.18]], 0, y, 0, 10).ball("!plain", 0xffe0a0, 0, y - 0.02, 0, 0.07, 0.07, 0.07, 7, 5)); c.W.lamp(x, y - 0.1, z, 0xffc27a, power, far); };
 // Whose bed it is, and what lies around it: a camp bed at first, then a real one, then a room to be proud of.
 const OWN = {
   gunsmith: { cloth: 0x7a4a34, wall: ["plank", 0x9a7a5c] }, smelter: { cloth: 0x8a5a3a, wall: ["brick", 0xc8b0a4] }, carpenter: { cloth: 0xb85a3c, wall: ["plank", 0xd0a878] }, mechanic: { cloth: 0x3c5a7a, wall: ["plain", 0xa8b0b0] }, farmer: { cloth: 0xc87a8a, wall: ["stripes", 0xe8d8b8] },

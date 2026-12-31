@@ -176,7 +176,7 @@ export function sync(s) {
   // What lay in them, and what lay half done on them, is his. The orders belong to the master and go on by themselves.
   for (const b of left) for (const o of [...(b.store || []), ...Object.entries(held(b)).map(([k, n]) => ({ k, n }))]) if (o) shelve(s, o.k, o.n, o.w);
   // What he rides stays where he has left it, unless a wall stands there now.
-  for (const b of s.built) if (b.loose && Object.entries(WINGS).some(([id, r]) => (p[id] || id === "house") && inside(b.x, b.z, r, 0.8))) delete b.loose;
+  for (const b of s.built) if (b.loose && s.riding !== b.t && Object.entries(WINGS).some(([id, r]) => (p[id] || id === "house") && inside(b.x, b.z, r, 0.8))) delete b.loose;
   // What he has bought for his garden stands where it stood.
   for (const b of s.built) if (b.mod === "garden") Object.assign(b, at(GARDEN[(b.i || 0) % GARDEN.length]));
   s.built.splice(0, s.built.length, ...s.built.filter(own), ...now);

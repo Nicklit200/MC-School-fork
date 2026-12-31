@@ -62,7 +62,7 @@ import { createOrders } from "./orders.js";
 import { isBig as isHouse } from "./halls.js";
 import { stir } from "./fittings.js";
 import * as works from "./works.js";
-import { DOOR } from "./plot.js";
+import { ARRIVE, DOOR } from "./plot.js";
 import * as labor from "./labor.js";
 import { HIGH, createToil } from "./toil.js";
 import { createKinds, recruits } from "./kinds.js";
@@ -1905,8 +1905,11 @@ function relay() {
   load(false, true);
   // Whoever lies where a wall stands now lies beside it.
   for (const c of corpses) if (world.blocked(c.x, c.z, 0.2)) { unstick(c); for (const m of [c.g, c.stain]) if (m) Object.assign(m.position, { x: c.x, z: c.z }); }
+  // Nobody is shut in between a new wall and an old car: from everywhere a way leads to the door.
+  const free = (x, z) => !world.blocked(x, z, 0.2) && world.joined({ x, z }, { x: ARRIVE[0], z: ARRIVE[1] }, "hero");
+  if (!s.l && !taken2() && !free(s.x, s.z)) [s.x, s.z] = ARRIVE;
   // Everybody is still where he was, unless a wall stands there now.
-  for (const p of life.list) { const q = stood.get(p.k); if (q && !world.blocked(q[0], q[1], 0.2)) { Object.assign(p.o, { x: q[0], z: q[1] }); Object.assign(p, { dir: q[2], at: null, way: null }); } }
+  for (const p of life.list) { const q = stood.get(p.k); if (q && free(q[0], q[1])) { Object.assign(p.o, { x: q[0], z: q[1] }); Object.assign(p, { dir: q[2], at: null, way: null }); } }
   camAt.set(x, y, z);
   cam.position.copy(at);
   cam.quaternion.copy(way);
