@@ -136,7 +136,7 @@ export function createKinds(g) {
     // The car he sits in stands in it, and not he.
     if (g.hides) return;
     g.play("sizzle", 0.8);
-    g.damage(K.burn, "кислота плевуна");
+    g.damage(K.burn, "кислота плевуна", 0);
   }
   // Where it is now, in a high arc.
   const fly = (b) => { const u = min(1, b.t / b.long); return [b.from.x + (b.x - b.from.x) * u, b.from.y + (b.to - b.from.y) * u + 5.2 * u * (1 - u), b.from.z + (b.z - b.from.z) * u]; };
@@ -393,7 +393,7 @@ export function createKinds(g) {
     line.innerHTML = "<b>" + name + "</b>" + text;
     for (const el of [plate, line]) { el.style.setProperty("--hue", hue); el.hidden = el === plate && !named; }
     // Between the tasks and the small map, under the bar of whoever he fights: nothing on the ground is hidden there.
-    const side = (id, k) => document.getElementById(id)?.getBoundingClientRect()[k] || 0, from = max(side("quest", "right"), side("me", "right")) + 8, to = side("map", "left") - 8;
+    const side = (id, k) => document.getElementById(id)?.getBoundingClientRect()[k] || 0, from = max(side("quest", "right"), side("me", "right")) + 8, to = (side("kit", "left") || side("map", "left")) - 8;
     if (to - from > 160) Object.assign(line.style, { left: (from + to) / 2 + "px", maxWidth: to - from + "px" });
     tip = 5;
     g.play("open", 0.7);

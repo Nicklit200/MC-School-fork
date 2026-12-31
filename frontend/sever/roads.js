@@ -245,6 +245,12 @@ export function returned(s) {
 export const left = (s, road) => { const { dead } = progressOf(s, road); return road.groups.map((g) => g.n - foesOf(g).filter((id) => dead.includes(id)).length); };
 export const total = (road) => road.groups.reduce((a, g) => a + g.n, 0);
 export const isClear = (s, road) => left(s, road).every((n) => !n);
+// How far a road is cleared, in whole percent. That is all he is ever told, never how many are left. 0 only as long as nobody has
+// been killed there, 100 only when it is free. more: whom he has got on the run he is on right now, they count when he arrives.
+export const percent = (gone, all) => (gone <= 0 ? 0 : gone >= all ? 100 : Math.max(1, Math.min(99, Math.round((100 * gone) / all))));
+export const cleared = (s, road, more = 0) => { const all = total(road); return percent(all - left(s, road).reduce((a, b) => a + b, 0) + more, all); };
+// The same for each of its landmarks.
+export const clearedAt = (s, road) => left(s, road).map((n, i) => percent(road.groups[i].n - n, road.groups[i].n));
 // The road that still keeps a place closed, or null. Home is always open.
 export function lockOf(s, place) {
   const road = RUNS.find((r) => r.to === place), key = road?.after && ROADS[road.after];
@@ -508,7 +514,7 @@ export function finishRun(s, run) {
   const road = ROADS[run.road], p = progressOf(s, road);
   if (p.last?.id === run.id) return p.last;
   if (run.state !== "done") return null;
-  const before = isClear(s, road);
+  const before = isClear(s, road), was = cleared(s, road);
   let n = 0;
   for (const id of run.killed) {
     const f = run.foes.find((o) => o.id === id), m = f ? (run.back ? road.length - f.z : f.z) : 0, rest = left(s, road);
@@ -518,6 +524,7 @@ export function finishRun(s, run) {
     n++;
   }
   p.been = true;
-  p.last = { id: run.id, killed: n, left: left(s, road), freed: !before && isClear(s, road) };
+  // was and now: how far it was cleared before this run and how far it is cleared after it.
+  p.last = { id: run.id, killed: n, left: left(s, road), freed: !before && isClear(s, road), was, now: cleared(s, road) };
   return p.last;
 }

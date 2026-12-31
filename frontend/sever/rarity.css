@@ -1,0 +1,27 @@
+/* How rare a thing is, see rarity.js. The picture brings the step along (.art.r3), the cell around it takes the colour: a light from
+   below and a thin line at its lower edge. Ordinary things stay quiet, or everything would shine. */
+.r1 { --rare: 164 180 174; } .r2 { --rare: 98 214 110; } .r3 { --rare: 78 168 255; } .r4 { --rare: 190 116 255; } .r5 { --rare: 255 186 54; }
+:is(.cell, .ware, .card, .place > span):has(> .r2) { --rare: 98 214 110; }
+:is(.cell, .ware, .card, .place > span):has(> .r3) { --rare: 78 168 255; }
+:is(.cell, .ware, .card, .place > span):has(> .r4) { --rare: 190 116 255; }
+:is(.cell, .ware, .card, .place > span):has(> .r5) { --rare: 255 186 54; }
+:is(.cell, .ware, .card, .place > span):has(> :is(.r2, .r3, .r4, .r5)) { background-image: linear-gradient(0deg, rgb(var(--rare) / 0.34), rgb(var(--rare) / 0.1) 46%, transparent 78%); }
+:is(.cell, .ware, .place > span):has(> :is(.r2, .r3, .r4, .r5)) { box-shadow: inset 0 -2px 0 rgb(var(--rare) / 0.95); }
+:is(.cell, .ware, .place > span):has(> .r1) { box-shadow: inset 0 -2px 0 rgb(164 180 174 / 0.34); }
+/* What he has chosen and what he wants keep their own frame, the colour stays below. */
+.cell.chosen:has(> .art[class*=" r"]) { box-shadow: inset 0 0 0 1px var(--teal), inset 0 -3px 0 rgb(var(--rare, 164 180 174)); }
+.cell.want:has(> .art[class*=" r"]) { box-shadow: inset 0 0 0 1.5px #ffd76ab0, inset 0 -3px 0 rgb(var(--rare, 164 180 174)); }
+/* The best of all has a light that breathes. */
+:is(.cell, .ware, .card, .place > span):has(> .r5) { animation: rare5 3.2s ease-in-out infinite; }
+@keyframes rare5 { 50% { background-color: rgb(255 186 54 / 0.16); } }
+.cell em { bottom: 7%; }
+/* Its word and its name. */
+em.rare { font-style: normal; font-weight: 600; color: rgb(var(--rare)); }
+.named { font-weight: 500; color: rgb(var(--rare, 233 239 236)); }
+.named.r1 { color: inherit; }
+.window .blue small em.rare { color: rgb(var(--rare)); filter: brightness(1.15); }
+/* Found: the words take the colour, and something great flashes once. */
+#floats .found:is(.r2, .r3, .r4, .r5) { color: rgb(var(--rare)); }
+#floats .found:is(.r4, .r5) { padding: 0.15em 0.55em 0.15em 0.4em; background: linear-gradient(90deg, rgb(var(--rare) / 0.42), rgb(10 16 15 / 0.72)); box-shadow: 0 0 14px rgb(var(--rare) / 0.75); animation: rarefind 0.9s ease-out; }
+@keyframes rarefind { 0% { filter: brightness(2.6); } 30% { filter: brightness(1.5); } 100% { filter: none; } }
+@media (prefers-reduced-motion: reduce) { :is(.cell, .ware, .card, .place > span):has(> .r5), #floats .found { animation: none; } }

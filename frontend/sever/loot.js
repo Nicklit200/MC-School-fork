@@ -105,7 +105,8 @@ export function roll(name, tier, seed, room, sure = {}) {
     const n = max === 1 ? 1 : Math.min(max, tier === 2 && !pool.calm ? Math.ceil(max * (0.6 + r() * 0.4)) : Math.round((a + Math.floor(r() * (b - a + 1))) * (tier && !pool.calm ? 1.6 : 1)));
     list.push({ k, n: Math.max(1, n) });
   }
-  for (const o of list) if (ITEMS[o.k].wear) o.w = Math.ceil(ITEMS[o.k].wear * (tier ? 0.6 + r() * 0.4 : 0.35 + r() * 0.3));
+  // Somebody has used it before him. Clothes nobody has kept that were no good any more.
+  for (const o of list) if (ITEMS[o.k].wear) o.w = Math.ceil(ITEMS[o.k].wear * (tier ? 0.6 + r() * 0.4 : (ITEMS[o.k].def ? 0.4 : 0.35) + r() * 0.3));
   return list;
 }
 // Seconds of play until a place fills up again, by lock. The last one: what is kept in the bunker.

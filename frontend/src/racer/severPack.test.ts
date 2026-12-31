@@ -57,7 +57,7 @@ describe('Sever things for the way, by class', () => {
     s.chest[s.chest.indexOf(null)] = { k: 'machete', n: 1, w: 2 }
     const seen = (cls: string | null, fit?: string) => pack.goods(s, cls, fit).map((o: Stack) => o.k + (o.n > 1 ? o.n : '') + (o.w ? '/' + o.w : ''))
     expect(seen('arms')).toEqual(['knife', 'pistol/50', 'pistol/3', 'machete/80', 'spear/50', 'bat/60', 'machete/2'])
-    expect([seen('cure'), seen('wear'), seen('raw'), seen('food')]).toEqual([['med', 'bandage14'], ['vest', 'helmet', 'cap'], ['log30'], []])
+    expect([seen('cure'), seen('wear'), seen('raw'), seen('food')]).toEqual([['med', 'bandage14'], ['vest', 'helmet', 'cap'].map((k) => k + '/' + ITEMS[k].wear), ['log30'], []])
     // For his empty hand the axe comes after what was made for fighting, but before a blade that is about to break.
     expect(seen(null, 'weapon')).toEqual(['machete/80', 'spear/50', 'bat/60', 'machete/2', 'axe/45'])
   })
@@ -76,6 +76,37 @@ describe('Sever taking along and putting back', () => {
     expect(take(s, 'vest')).toMatchObject({ to: [['gear', 'body']], old: { k: 'jacket', home: true } })
     expect([worn(s), bag(s), stock.tally(s.closet)]).toEqual([{ weapon: 'machete', gun: 'crossbow', back: 'pack', body: 'vest' }, ['pistol1', 'bat1', 'axe1'], { cap: 1, jacket: 1 }])
     sound(s)
+  })
+})
+
+describe('Sever what is too heavy for the way', () => {
+  it('leaves the minigun at home: he sees it, but neither his hand nor the backpack takes it', () => {
+    const s = game({ minigun: 1, pistol: 1 })
+    expect(pack.goods(s, 'arms').map((o: Stack) => o.k)).toEqual(['pistol', 'minigun'])
+    expect([pack.isHeavy('minigun'), Object.keys(ITEMS).filter(pack.isHeavy)]).toEqual([true, ['minigun']])
+    const was = marks(s)
+    for (const to of [undefined, ['gear', 'gun'], ['bag', 0], ['bag']]) expect(take(s, 'minigun', to as never)).toBe('heavy')
+    // The best for his hand is the best of what he can run with.
+    expect([pack.best(s, 'gun').k, pack.takeBest(s).map((v: any) => v.k), worn(s).gun, marks(s)]).toEqual(['pistol', ['pistol'], 'pistol', was])
+    sound(s)
+  })
+  it('puts it onto the shelves when he sets out, from his hands and out of the backpack, and never loses it', () => {
+    for (const where of ['gear', 'bag']) {
+      const s = game({ log: 20 }, where === 'bag' ? { minigun: 1 } : {}, where === 'gear' ? { gun: 'minigun' } : {}), was = marks(s)
+      expect(all(s).minigun).toBe(1)
+      expect(pack.lighten(s)).toEqual(['minigun'])
+      expect([worn(s).gun, bag(s), at(s, 'minigun')[0], marks(s)]).toEqual([undefined, [], 'chest', was])
+      expect(pack.lighten(s)).toEqual([])
+      sound(s)
+    }
+    // Full shelves are no reason to lose it, and out there nothing is taken from him.
+    const full = game({}, {}, { gun: 'minigun' })
+    full.chest.forEach((_: unknown, i: number) => { full.chest[i] = { k: 'log', n: 20 } })
+    pack.lighten(full)
+    expect(all(full).minigun).toBe(1)
+    const out = game({}, {}, { gun: 'minigun' })
+    out.zone = 1
+    expect([pack.lighten(out), worn(out).gun]).toEqual([[], 'minigun'])
   })
 })
 
@@ -115,14 +146,15 @@ describe('Sever words before an outing', () => {
     expect(way({ road: bor, stop: 1 }, 1)).toEqual([1, 'Бежать', 'Пешком', bor.length + ' м', ZONES[1].risk])
     // Another place is on the way: he gets as far as that one.
     expect(way({ road: bor, stop: 1 }, 3)[0]).toBe(1)
-    expect(way({ road: null, stop: 1 }, 1)).toEqual([1, 'В путь', 'Пешком', 'дорога свободна', ZONES[1].risk])
+    // That a road is free is said by the bar below, see clearing.js.
+    expect(way({ road: null, stop: 1 }, 1)).toEqual([1, 'В путь', 'Пешком', '', ZONES[1].risk])
     // Home through the fog is no walk in the garden.
     expect(way({ road: bor, stop: 0, back: true }, 0, 1)).toEqual([0, 'Бежать', 'Пешком', bor.length + ' м', 'Опасно'])
     const ride = { ...ROADS.depot, by: 'cycle' }
     // What he sits on carries him over every road, and only that.
     expect(way({ road: ride, stop: 3 }, 3, 0, 'bike')).toEqual([3, 'Ехать', 'На велосипеде', ride.length + ' м', ZONES[3].risk])
     expect(way({ road: bor, stop: 1 }, 1, 0, 'bike')).toEqual([1, 'Ехать', 'На велосипеде', bor.length + ' м', ZONES[1].risk])
-    expect(way({ road: null, stop: 3 }, 3, 0, 'moto')).toEqual([3, 'В путь', 'На мотоцикле', 'дорога свободна', ZONES[3].risk])
+    expect(way({ road: null, stop: 3 }, 3, 0, 'moto')).toEqual([3, 'В путь', 'На мотоцикле', '', ZONES[3].risk])
   })
 
   it('reminds him of the tool for his task only as long as he has none that does the same work', () => {
@@ -191,7 +223,7 @@ describe('Sever things on both sides', () => {
       try { sound(s) } catch (e) { throw new Error((e as Error).message + ' after ' + log.slice(-4).join(' | ')) }
       if (!news && marks(s) !== was) expect({ after: log.slice(-4), have: marks(s) }).toEqual({ after: log.slice(-4), have: was })
       // What is refused leaves no trace, what is done says where it went.
-      if (typeof got === 'string') expect(['gone', 'full', 'tight', 'back', 'shelf']).toContain(got)
+      if (typeof got === 'string') expect(['gone', 'full', 'tight', 'back', 'shelf', 'heavy']).toContain(got)
     }
   }
   it.each(Array.from({ length: 12 }, (_, i) => i + 1))('are never lost and never doubled, game %i', (seed) => { play(seed, 700) }, 20000)

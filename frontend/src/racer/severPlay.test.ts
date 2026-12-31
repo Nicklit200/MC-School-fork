@@ -649,7 +649,7 @@ describe('Sever storehouse in the game', () => {
     expect($('.brought').textContent).toMatch(/само ложится на полки/)
   })
 
-  it('says after a faint where the rest of his things is, also when the shelves are full', () => {
+  it('says after a faint in his own yard that nothing is lost, and where his things are when the shelves are full', () => {
     const faint = () => {
       Object.assign(s, { hp: 1, food: 0, water: 50 })
       for (let i = 0; i < 80 && !g.panel.mode; i++) run(0.1)
@@ -658,12 +658,12 @@ describe('Sever storehouse in the game', () => {
       return text
     }
     s.bag[0] = { k: 'stone', n: 8 }
-    expect(faint()).toMatch(/Что уцелело, уже на складе\./)
-    expect([of(s.chest, 'stone'), of(s.bag, 'stone')]).toEqual([4, 0])
+    expect(faint()).toMatch(/^Вы потеряли сознание.*все вещи целы\./)
+    expect([of(s.chest, 'stone'), of(s.bag, 'stone')]).toEqual([8, 0])
     s.chest.fill({ k: 'log', n: 20 })
     s.bag[0] = { k: 'stone', n: 8 }
-    expect(faint()).toMatch(/Склад полон, остальное осталось в рюкзаке\. Улучшите склад\./)
-    expect([of(s.chest, 'stone'), of(s.bag, 'stone')]).toEqual([0, 4])
+    expect(faint()).toMatch(/Склад полон, часть вещей осталась в рюкзаке\. Улучшите склад\./)
+    expect([of(s.chest, 'stone'), of(s.bag, 'stone')]).toEqual([0, 8])
   })
 
   it('takes what he picks up in the yard at once, says so, and shows it', () => {

@@ -280,10 +280,10 @@ export function createKnocks(g) {
     const { K } = t, list = K.due || [];
     delete K.due;
     const lost = [];
-    for (const [k, n] of list) { const rest = g.give(k, n); if (n - rest) g.float("+" + (n - rest) + " " + ITEMS[k].name, "good"); if (rest) lost.push([k, rest]); }
+    for (const [k, n] of list) { const rest = g.give(k, n); if (n - rest) g.float("+" + (n - rest) + " " + ITEMS[k].name, "good", k); if (rest) lost.push([k, rest]); }
     if (list.length) g.play("pick");
     // There is no room for it: he puts it down before the door.
-    if (lost.length) { const q = t.at(-0.7, 1.1), body = picture((b) => rucksack(b), 3), o = g.world.add("pouch", q.x, q.z, 0.4, { body, lift: g.world.floor(q.x, q.z, t.l), l: t.l, id: s.zone + ":gift:" + K.id, name: "Рюкзак", loot: full(lost) }); o.g.visible = true; }
+    if (lost.length) { const q = t.at(-0.7, 1.1); g.lay(lost, { x: q.x, z: q.z, l: t.l || 0 }); }
     if (m?.gift.sign) { g.play("bell"); g.mark(m.gift.sign); }
     if (m) g.gainXp(20);
     g.changed();

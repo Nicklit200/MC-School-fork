@@ -12,7 +12,7 @@ import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
 import * as stock from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
-import { BUILDS, CHAPTERS, FOES, FROM, ITEMS, LEVELS, LOOT, NODES, RECIPES, STEPS, ZONES } from '../../sever/data.js'
+import { BUILDS, CHAPTERS, FOES, FROM, ITEMS, LEVELS, LOOT, NODES, RECIPES, STAYS, STEPS, ZONES } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { POOLS } from '../../sever/loot.js'
 // @ts-ignore: plain JS game module
@@ -120,7 +120,7 @@ describe('Sever parts of the bicycle', () => {
   it('have their price and lie nowhere but in the wood and in the quarry', () => {
     expect(BUILDS.bike.cost).toEqual({ bikeframe: 1, wheel: 2, chain: 1, bikebar: 1, bikeseat: 1, pedals: 1, carrier: 1, bolts: 5, tape: 10, ingot: 5 })
     const lie = [...Object.values(LOOT), ...Object.values(FOES).map((f: any) => f.loot)].flatMap((t: any) => Object.keys(t)).concat(Object.values(POOLS).flatMap((p: any) => p.items.map((v: any) => v[0])))
-    for (const k of cycle.PARTS) { expect(lie, k).not.toContain(k); expect(FROM[k]).toMatch(k === cycle.FRAME ? /ближнего бора/ : /^старые велосипеды в бору и карьере/); expect(ITEMS[k].keep).toBe(true) }
+    for (const k of cycle.PARTS) { expect(lie, k).not.toContain(k); expect(FROM[k]).toMatch(k === cycle.FRAME ? /ближнего бора/ : /^старые велосипеды в бору и карьере/); expect(STAYS, k).not.toContain(k) }
     // The rest is there for somebody on foot: nothing raw that only the far places have.
     for (const k of Object.keys(stock.lacking(game({ chest: Array(15).fill(null) }), BUILDS.bike.cost))) expect(cycle.afar(game(), k), k).toBe('')
   })
@@ -215,6 +215,66 @@ describe('Sever old bicycles in the grass', () => {
       for (const q of w.objects) if (q !== o && q.r) expect(Math.hypot(q.x - o.x, q.z - o.z), seed + q.t).toBeGreaterThan(1.2)
     }
   }, 60000)
+})
+
+describe('Sever a part he had no room for', () => {
+  const rig = { bike: { bikeframe: 1 } }, w = (got: string, more: object = {}) => ({ zone: 1, seed: 7, look: 2, got, wait: true, ...more })
+  const out = (s: any, zone: number) => { cycle.depart(s, zone); s.trips++; s.zone = zone; return s.cycle.wrecks }
+
+  it('waits in the next wood of its kind, in front of all the others, until he takes it', () => {
+    const s = game({ zone: 1, built: [BENCH], rig, trips: 5 })
+    s.cycle.wrecks = [{ zone: 1, seed: 3, look: 0, got: 'no' }, w('chain'), w('bolts', { seed: 8 })]
+    expect(cycle.owed(s).map((q: any) => q.got)).toEqual(['chain'])
+    // At home, in the quarry and in the next wood it is the same one. The nut is gone with the wood, like everything he leaves in a box.
+    expect(out(s, 0)).toEqual([w('chain')])
+    expect(out(s, 2)[0]).toEqual(w('chain'))
+    expect(s.cycle.wrecks.slice(1).every((q: any) => q.zone === 2 && !q.got && !q.wait)).toBe(true)
+    out(s, 0)
+    const next = out(s, 1)
+    expect([next[0], next.length > 2]).toEqual([w('chain'), true])
+    // Also after a new start of the page, on the way and at home.
+    expect(again(s).cycle.wrecks[0]).toEqual(w('chain'))
+    // Nobody finds a second chain meanwhile: the others hold what he has not seen yet.
+    for (let i = 0; i < 300; i++) { s.cycle.dry = 60; s.trips++; expect(cycle.loot(s, { zone: 1, seed: i * 977, look: 0, got: '' })).not.toBe('chain') }
+    for (let i = 0; i < 40; i++) { s.trips++; expect(cycle.chance(s, Array(10).fill(null), () => (i % 10) / 1000)).not.toBe('chain') }
+    // As soon as the bicycle stands nobody needs it any more.
+    s.built.push(bike())
+    expect([cycle.owed(s), out(s, 0)]).toEqual([[], []])
+  })
+
+  it('and the frame as well: one frame, never two, and he sees it there', () => {
+    const s = game({ zone: 1, built: [BENCH], trips: 2 })
+    s.cycle.wrecks = [{ zone: 1, seed: 9, look: 0, frame: true, got: '' }]
+    expect(cycle.loot(s, s.cycle.wrecks[0])).toBe(cycle.FRAME)
+    Object.assign(s.cycle.wrecks[0], { got: cycle.FRAME, wait: true })
+    out(s, 0)
+    const list = out(s, 1)
+    expect(list).toEqual([{ zone: 1, seed: 9, look: 0, frame: true, got: cycle.FRAME, wait: true }])
+    expect([cycle.takeOf(list[0]), cycle.takeOf({ frame: true, got: '' }), cycle.takeOf({ got: '' }), cycle.takeOf(w('chain')), cycle.busyAt(w('bikebar'))]).toEqual(['Забрать раму', 'Забрать раму', 'Обыскать велосипед', 'Забрать цепь', 'Забираю руль'])
+    // It stands in the wood with its picture, and the hand can reach it.
+    const world = createWorld(new Group(), s, true), o = world.objects.find((v: any) => v.t === 'wreck')
+    expect([o.empty, o.fill === list[0]]).toEqual([false, true])
+    world.clear()
+    // Somebody who lost his frame finds one again, whatever else waits for him.
+    const t = game({ zone: 0, built: [BENCH], rig: {}, trips: 4 })
+    t.cycle.wrecks = [w('chain')]
+    expect(out(t, 1).map((q: any) => [q.got, !!q.frame])).toEqual([['chain', false], ['', true]])
+  })
+
+  it('that lay in a box is not gone either', () => {
+    const s = game({ zone: 1, built: [BENCH], rig, trips: 3 })
+    s.rests = { '1:x:4': [{ k: 'nails', n: 3 }, { k: 'wheel', n: 1 }, null], '1:x:5': [{ k: 'log', n: 2 }], '2:x:1': [{ k: 'bikebar', n: 1 }] }
+    const [late, ...more] = out(s, 0)
+    expect([late.zone, late.got, late.wait, more]).toEqual([1, 'wheel', true, []])
+  })
+
+  it('and whatever a damaged game says about it, only what makes sense waits', () => {
+    const load = (wrecks: any[]) => again({ ...game(), cycle: { wrecks } }).cycle.wrecks
+    expect(load([w('gold'), w(''), w('no'), w('chain', { zone: 5 })])).toEqual([{ zone: 1, seed: 7, look: 2, got: 'no' }, { zone: 1, seed: 7, look: 2, got: '' }, { zone: 1, seed: 7, look: 2, got: 'no' }])
+    // Three old bicycles of this trip, and what waits beside them.
+    const plain = (seed: number) => ({ zone: 1, seed, look: 0, got: '' })
+    expect(load([w('chain'), w('wheel'), plain(1), plain(2), plain(3), plain(4)])).toEqual([w('chain'), w('wheel'), plain(1), plain(2), plain(3)])
+  })
 })
 
 describe('Sever chapter about the bicycle', () => {
@@ -416,7 +476,7 @@ describe('Sever bicycle in the game', () => {
     // Rare as they are in a box: this time he is lucky.
     const luck = (o: any) => { const m = vi.spyOn(Math, 'random').mockReturnValue(0.001); open(o); m.mockRestore() }
     luck(boxes[0])
-    const cell = $('.store .cell.rare')
+    const cell = $('.store .art.r3').closest('.cell')!
     expect(cell.getAttribute('aria-label')).toMatch(/^Велосипедн/)
     // As long as the window is open there is no card.
     $('[data-op=takeall]').click()
@@ -475,19 +535,84 @@ describe('Sever bicycle in the game', () => {
     run(2.6)
     expect([e.empty, s.cycle.wrecks[0].got, floats()]).toEqual([true, 'no', ['Пусто']])
     gone(e)
-    // Without any room with him the part lies at home then: such a thing is never lost.
+    // Without any room with him the part stays where it is. Nothing flies home, and he is told so in one line, with its picture.
+    document.querySelectorAll('.brought').forEach((e) => e.remove())
     s.trips++
     s.cycle.dry = 60
     s.bag.fill({ k: 'log', n: 20 })
-    const f = lay(13), had = cycle.PARTS.map((v: string) => of(s.chest, v)).reduce((a: number, n: number) => a + n, 0)
+    const f = lay(13), w = s.cycle.wrecks[0], rare = () => cycle.PARTS.reduce((a: number, v: string) => a + of(s.chest, v) + of(s.bag, v), 0), had = rare()
     near()
     run(0.1)
     g.use(f)
     run(2.6)
-    expect([f.empty, cycle.PARTS.map((v: string) => of(s.chest, v)).reduce((a: number, n: number) => a + n, 0) - had]).toEqual([true, 1])
-    expect(floats()[0]).toMatch(/^\+1 .+ на склад$/)
+    const what = w.got
+    expect([!!f.empty, w.wait, cycle.PARTS.includes(what), rare() - had, $('.part')]).toEqual([false, true, true, 0, null])
+    expect(floats()).toEqual([cycle.FULL(what)])
+    expect(cycle.FULL(what)).toMatch(/^Рюкзак полон\. \S+ ждёт здесь$/)
+    expect(document.querySelector('#floats .found .art')).not.toBeNull()
+    // The hand names it now, and the mark leads to it. He takes it without searching once more, but without room he cannot.
+    s.step = step('build:bike')
+    run(0.1)
+    expect([g.nearest() === f, $('#tip').textContent, g.goal().at === f]).toEqual([true, cycle.takeOf(w), true])
+    expect($('#tip').textContent).toMatch(/^Забрать (колесо|цепь|руль|седло)$/)
+    const dice = [s.cycle.dry, s.cycle.day]
+    document.querySelectorAll('#floats > span').forEach((e) => e.remove())
+    g.use(f)
+    run(1)
+    expect([w.wait, rare() - had, floats()]).toEqual([true, 0, [cycle.FULL(what)]])
+    // The page is loaded again: it still waits there.
+    expect(again(s).cycle.wrecks).toEqual([{ zone: 1, seed: 13, look: 1, got: what, wait: true }])
+    // With one free place it is his in less than a second: it lies in his backpack, with its picture and the row of parts.
+    s.bag[3] = null
+    document.querySelectorAll('#floats > span').forEach((e) => e.remove())
+    g.use(f)
+    run(1)
+    expect([f.empty, w.wait, s.bag[3], floats(), [s.cycle.dry, s.cycle.day]]).toEqual([true, undefined, { k: what, n: 1 }, ['+1 ' + ITEMS[what].name], dice])
+    expect([document.querySelector('#floats .found .art') !== null, text('.part h3')]).toEqual([true, ITEMS[what].name])
     gone(f)
-  }, 30000)
+    // At home it goes onto the shelves by itself, like all the rest.
+    await go(0)
+    expect([of(s.bag, what), of(s.chest, what)]).toEqual([0, 1])
+  }, 60000)
+
+  it('lets what he left there wait in the next wood: near the way in, and he says so', async () => {
+    s.step = step('build:bike')
+    s.built.push({ ...BENCH })
+    s.rig = { bike: { bikeframe: 1 } }
+    s.cycle.wrecks = [{ zone: 1, seed: 4711, look: 0, got: 'chain', wait: true }]
+    g.changed()
+    // Beside the stand and on the glass he reads where it is.
+    expect([g.goal().zone, g.goal().tip]).toEqual([1, 'Цепь: ждёт в бору на старом велосипеде'])
+    const rig = await import('../../sever/rig.js' as string)
+    expect(rig.no(s, 'bike', 'chain')).toBe('Цепь: ждёт в бору на старом велосипеде')
+    await go(1)
+    const o = g.world.objects.find((v: any) => v.t === 'wreck')
+    expect([o.fill.got, o.fill.wait, o.empty, g.goal().at === o, g.goal().tip]).toEqual(['chain', true, false, true, 'Цепь ждёт на старом велосипеде'])
+    expect(Math.hypot(o.x - s.x, o.z - s.z)).toBeLessThan(17)
+    Object.assign(s, { x: o.x + 0.9, z: o.z })
+    run(0.2)
+    expect(text('#speech')).toBe('Цепь на месте.')
+    g.use(o)
+    run(1)
+    expect([of(s.bag, 'chain'), s.cycle.wrecks.some((w: any) => w.wait)]).toEqual([1, false])
+    // What he fetched is not the find of this day: the others here are as good as ever.
+    expect(s.cycle.day).not.toBe(s.trips)
+    // In automatic mode he does not run to it without any room, and with room he fetches it by himself.
+    Object.assign(o.fill, { got: 'wheel', wait: true })
+    o.empty = false
+    for (const q of [...g.world.objects]) if (q !== o && (q.node || q.loot || q.t === 'wreck')) { g.world.remove(q); q.g.removeFromParent() }
+    g.world.place?.finds.splice(0)
+    s.bag.fill({ k: 'log', n: 20 })
+    Object.assign(s, { x: o.x + 3, z: o.z + 1 })
+    g.setAuto(true)
+    run(0.5)
+    expect([g.auto, o.fill.wait, g.job]).toEqual([false, true, null])
+    s.bag[0] = null
+    g.setAuto(true)
+    run(4)
+    g.setAuto(false)
+    expect([of(s.bag, 'wheel'), o.empty]).toEqual([1, true])
+  }, 60000)
 
   it('comes along to the far places only, and its box is empty as soon as he is home', async () => {
     s.built.push(bike())

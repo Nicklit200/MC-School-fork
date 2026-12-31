@@ -275,7 +275,7 @@ describe('Sever talks in the game', () => {
     run(1, empty)
     const f = g.spawn('heavy', s.x + 0.9, s.z, { alert: true })
     for (let i = 0; i < 400 && !g.panel.mode; i++) { s.hp = Math.min(s.hp, 1); f.x = s.x + 0.9; f.z = s.z; g.update(DT) }
-    expect(text('.dialog p')).toMatch(/Егор отбился и ждёт вас/)
+    expect(text('.dialog small')).toMatch(/Егор отбился и ждёт вас/)
     $('[data-op="choose:0"]').click()
     await until(() => s.zone === 0 && !g.paused)
     await go(9)
@@ -417,7 +417,7 @@ describe('Sever talks in the game', () => {
     if (g.panel.mode) g.panel.close(true)
     expect([s.gear.gun?.k, s.gear.gun?.w]).toEqual(['pistol', 8])
     await sleep(250)
-    expect(text('#toast')).toMatch(/^Пистолет в руках\. Осталось 8 выстрелов$/)
+    expect(text('#toast')).toMatch(/^Пистолет в руках$/)
     expect(windows).toEqual(['store'])
   })
 })

@@ -464,7 +464,7 @@ export function createCars(g) {
     if (!g.give(k, n)) return g.fail("Рюкзак полон");
     if (s.zone) ((s.places[s.zone] ??= {}).loot ??= {})["glove:" + c.id] = { t: s.time, g: 0 }; else s.count["glove:" + c.id] = 1;
     g.play("rummage");
-    g.float("+" + n + " " + ITEMS[k].name, "good");
+    g.float("+" + n + " " + ITEMS[k].name, "good", k);
     show(true);
     g.changed();
   }
