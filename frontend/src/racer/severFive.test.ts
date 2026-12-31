@@ -67,6 +67,7 @@ describe('Sever settlement of five in the game', () => {
     delete s.town
     Object.assign(s, { zone: 0, wave: 0, folk: Object.fromEntries(who.map((k) => [k, { x: HOMES[k][0], z: HOMES[k][1], t: -9999, rot: 0 }])), built: built.map((b) => ({ rot: 0, ...b })), follow: null, chest: [], buff: null, prints: [], ...more })
     delete s.village
+    Object.assign(s, { orders: {}, keep: {}, stove: { t: 'stove' } })
     delete s.count['once:order']
     lay({ can: 60, ...things })
     g.load()
@@ -94,7 +95,7 @@ describe('Sever settlement of five in the game', () => {
     Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, kill: 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'open:chest': 1, 'open:truck': 1, 'call:lodge': 1, 'call:adit': 1, call: 1, called: 1e9, 'once:mine': 1, 'once:eats': 1, 'zone:1': 1 })
   })
 
-  it('changes nothing for four of them: no word, no fence, no new building, no second page', () => {
+  it('changes nothing for four of them: no word, no fence, no new building', () => {
     yard(ALL.slice(0, 4), { plank: 90, stone: 90 })
     const calls = vi.spyOn(g.world, 'widen')
     run(25, listen)
@@ -115,8 +116,11 @@ describe('Sever settlement of five in the game', () => {
     }
     s.bag.splice(0, s.bag.length, ...bag)
     $('#settle').click()
-    expect([!!$('.tabs'), !!$('#settle u'), text('.folks h2')]).toEqual([false, false, 'Посёлок'])
+    // Who has what to do can be seen from the first man on, but nobody is reminded of somebody who has nothing.
+    expect([!!$('.tabs'), !!$('#settle u')]).toEqual([true, false])
     g.panel.close()
+    // Once he has given an order for the first time nothing more is said about it.
+    s.count['once:order'] = 1
     expect(inv.errands(s).some((e: any) => e.line === 'works')).toBe(false)
   }, 60000)
 
@@ -189,6 +193,9 @@ describe('Sever settlement of five in the game', () => {
     expect([stock.room(s), s.chest.length]).toEqual([240, 240])
     const after = sum()
     for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) expect(after[k] || 0, k).toBe((before[k] || 0) - (BUILDS.barn.cost[k] || 0) + (BUILDS.box.cost[k] || 0) + (BUILDS.wardrobe.cost[k] || 0))
+    // First he sees it grow and reads its name, then what came back.
+    expect($('.brought')).toBeNull()
+    run(6.4)
     expect(text('.brought')).toMatch(/Старое разобрали, вернулось/)
     // He walks in: it is the store, and it is full of what he has.
     const o = g.world.objects.find((v: any) => v.t === 'barn')
@@ -205,7 +212,7 @@ describe('Sever settlement of five in the game', () => {
     g.panel.close(true)
   }, 90000)
 
-  it('takes an order in the window of the building, and what he makes with his own hands is ready at once', () => {
+  it('takes an order in the window of the building, and what he makes with his own hands takes his time', () => {
     const at = [...OLD.filter((b) => !['furnace', 'bench', 'gunbench'].includes(b.t)), { t: 'smeltery', x: -5, z: 15 }, { t: 'smithy', x: 8, z: 10 }]
     yard(ALL, { ingot: 40, coal: 40, steel: 8, bolts: 20, titanbar: 8, kevlar: 8, hide: 8 }, at)
     s.town = { at: 1 }
@@ -215,18 +222,20 @@ describe('Sever settlement of five in the game', () => {
     g.use(o)
     expect([g.panel.mode, text('.recipes h2'), text('.queue p')]).toEqual(['craft', 'Плавильня', 'ТимурСвободен'])
     op('recipe:steel')
-    // The old way: at once, for the full price.
+    // The old way: over the fire, for the full price, and he sees it burn.
     const had = [of('steel'), of('ingot'), of('coal')]
     op('make')
-    expect([of('steel'), of('ingot'), of('coal')]).toEqual([had[0] + 1, had[1] - 2, had[2] - 2])
+    expect([of('steel'), of('ingot'), of('coal'), text('.queue.own p')]).toEqual([had[0], had[1] - 2, had[2] - 2, 'На огнеСлиток стали'])
+    for (let t = 0; t < 12.5; t += 0.05) g.panel.tick(0.05)
+    expect([of('steel'), $('.queue.own')]).toEqual([had[0] + 1, null])
     // The new one: ten of them, and a fifth of it stays on the shelves.
     op('times:10')
     expect([...document.querySelectorAll('.mats.duo > div:not(.head)')].map((e) => [...e.querySelectorAll('b')].map((b) => b.textContent))).toEqual([['38', '20', '16'], ['38', '20', '16']])
     expect(text('[data-op="order:put"]')).toMatch(/^Заказать, 10/)
     op('order:put')
-    const b = s.built.find((v: any) => v.t === 'smeltery')
+    const b = works.dutyOf(s, 'smelter')
     expect([b.jobs.map((q: any) => [q.k, q.n]), s.count['once:order'], text('.recipes header span')]).toEqual([[['steel', 10]], 1, 'Заказов: 1 из 3'])
-    // He has not begun yet, but he is not free any more either.
+    // He is not free any more.
     expect(text('.queue p')).toBe('ТимурЕщё 2 мин')
     // Two taps take it back.
     op('order:drop:0')
@@ -237,14 +246,15 @@ describe('Sever settlement of five in the game', () => {
     g.panel.close()
     // He works at it while the hero does something else.
     run(2.5 * works.secOf('steel'))
-    expect([b.jobs[0].done, of('steel')]).toEqual([2, had[0] + 3])
+    expect([works.jobsOf(s, 'smelter')[0].done, of('steel')]).toEqual([2, had[0] + 3])
     expect(works.label(s, 'smeltery')).toMatch(/слиток стали, готово 2 из 10/)
     // Experience is counted in whole points.
     expect(Number.isInteger(s.xp)).toBe(true)
     // What can only be ordered has no other button.
     g.use(g.world.objects.find((v: any) => v.t === 'smithy'))
     op('recipe:titanarmor')
-    expect([!!$('[data-op="make"]'), text('.plan .wait')]).toEqual([false, 'Не хватает: бронеплита, 2. Начнёт, как привезёте.'])
+    // What is made next door he need not bring: one tap leads there.
+    expect([!!$('[data-op="make"]'), text('.plan .wait span'), text('.plan .wait button')]).toEqual([false, 'Не хватает: 2', 'В плавильню'])
     expect($('#overlay').textContent).not.toMatch(/[–—]|undefined|NaN/)
     // Everything that can be opened there can be read.
     for (const c of [...document.querySelectorAll('.recipes .card')].map((e) => (e as HTMLElement).dataset.op!)) { op(c); expect($('#overlay').textContent, c).not.toMatch(/[–—]|undefined|NaN/); expect(text('.plan h1') + text('.plan h2'), c).not.toBe('') }
@@ -260,15 +270,17 @@ describe('Sever settlement of five in the game', () => {
     const t = s.time
     for (let i = 0; i < 9; i++) run(30)
     expect(s.time - t).toBeGreaterThan(260)
-    expect([of('steel'), s.built[1].jobs]).toEqual([10, []])
+    expect([of('steel'), works.jobsOf(s, 'smelter')]).toEqual([10, []])
     await go(0)
-    expect(text('.brought')).toMatch(/Тимур.*слиток стали, 10/)
+    // What he has made by order and the little thing he had for him stand in one line, in pictures.
+    const his = [...document.querySelectorAll('.brought .deeds li')].filter((e) => e.textContent!.startsWith('Тимур'))
+    expect([his.length, !!his[0].querySelector('.art'), his[0].querySelector('[aria-label]')!.getAttribute('aria-label')]).toEqual([1, true, 'слиток стали, 10'])
     quiet()
     run(1)
     // Told once.
     await go(1)
     await go(0)
-    expect(text('.brought')).not.toMatch(/слиток стали/)
+    expect(text('.brought')).not.toMatch(/Тимур/)
   }, 120000)
 
   it('has a page about the work: who does what, what is missing, and one tap to the building', () => {
@@ -289,17 +301,18 @@ describe('Sever settlement of five in the game', () => {
     const rows = [...document.querySelectorAll('.works li')].map((e) => plain(e.textContent).replace(/\s+/g, ' '))
     expect(rows).toHaveLength(5)
     expect(rows[0]).toMatch(/^Тимур, шахтёрПлавит: слиток стали, ещё .*0 \/ 10.*0 \/ 1/)
-    expect(rows[1]).toMatch(/^Семён, оружейник.*КузницаПостроить/)
+    expect(rows[1]).toMatch(/^Семён, оружейник.*Заказов нет/)
     expect(rows[2]).toMatch(/^Егор, плотник.*0 \/ 2.*Не хватает/)
-    expect(document.querySelectorAll('.works button.short, .works button.busy, .works button.free')).toHaveLength(2)
+    expect(document.querySelectorAll('.works button.short, .works button.busy, .works button.free')).toHaveLength(3)
     expect($('#overlay').textContent).not.toMatch(/[–—]|undefined|NaN/)
     op('town:hall:sawmill')
     expect([g.panel.mode, text('.recipes h2')]).toEqual(['craft', 'Лесопилка'])
     g.panel.close()
     $('#settle').click()
     expect(!!$('.works')).toBe(true)
-    op('town:hall:smithy')
-    expect([g.panel.mode, text('.plan h2')]).toEqual(['craft', 'Кузница'])
+    // Whoever has only his old bench takes orders there.
+    op('town:hall:bench')
+    expect([g.panel.mode, text('.recipes h2'), text('.queue p')]).toEqual(['craft', 'Верстак', 'СемёнСвободен'])
     g.panel.close()
     // Everything they have is what it takes: no sign.
     lay({ titan: 4, oakplank: 9, bolts: 9 })

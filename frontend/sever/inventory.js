@@ -11,6 +11,7 @@ import { blank, revive, runs } from "./grom.js";
 import { errand as below } from "./vault.js";
 import { errand as shopping } from "./mall.js";
 import { errand as works } from "./works.js";
+import { handy } from "./table.js";
 import { BUILDS, FOLK, ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STANDS, STURDY } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 15;
@@ -64,6 +65,8 @@ export function fresh() {
     sheath: null,
     // The campfire in the yard, see campfire.js: so many pieces the last log is still good for.
     fire: { t: "fire", heat: 0 },
+    // What lies on the stove, see labor.js, the orders of those who live here and what they keep ready by themselves, see works.js.
+    stove: { t: "stove" }, orders: {}, keep: {},
     // What was broken open and emptied in the big places, and the doors opened on this trip.
     places: {}, open: {},
     // The bicycle, see cycle.js: boxes without a part of it since the last one, what he was told of, the wreck of this trip, and
@@ -335,7 +338,7 @@ export const staffed = (s, r) => (!r.who || lives(s, r.who)) && (!r.at || r.at =
 export const voiced = (s) => { const c = STEPS[s.step]?.chapter; return c !== undefined && c === STEPS.find((v) => v.tasks[0].key === "with:out").chapter; };
 // What he has gathered and made alone until somebody came to help, for the card at the end of the first part.
 export const alone = (s) => [["log", ["log", "birchlog"]], ["stone", ["stone"]], ["iron", ["iron", "copper", "coal"]], ["ingot"], ["plank"]].map(([k, from]) => [k, from ? from.reduce((a, v) => a + (s.count["get:" + v] || 0), 0) : s.count["craft:" + k] || 0]).filter(([, n]) => n > 0);
-export const errands = (s) => { const own = voiced(s), list = [ride(s), works(s), ...lines(s), burglarLine(s), below(s), shopping(s)].filter((e) => e && !(own && (e.spot || ["tent", "crowbar"].includes(e.id)))); return s.zone > 3 ? list.reverse() : list; };
+export const errands = (s) => { const own = voiced(s), list = [ride(s), works(s), ...lines(s), burglarLine(s), below(s), shopping(s)].filter((e) => e && !(own && (e.spot || ["tent", "crowbar", "order"].includes(e.id)))); return s.zone > 3 ? list.reverse() : list; };
 // The one that is followed: a tap on the list goes through all of them.
 // Whoever walks at his side comes first: until he is home, there is no way to any other place.
 export function errand(s) { const all = errands(s); return (s.follow && all.find((e) => e.who === s.follow.k)) || all.find((e) => e.line === s.track) || all[0] || null; }
@@ -498,7 +501,7 @@ export function restore(raw, oldRaw) {
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
-      return recall(saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell(reforge({ ...base, story: 1, cleared: 0, rides: 0, parts: 0, plans: null, cycle: null, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }))), { put, slotCount, points }))))))));
+      return handy(recall(saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell(reforge({ ...base, story: 1, cleared: 0, rides: 0, parts: 0, plans: null, cycle: null, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }))), { put, slotCount, points })))))))));
     }
   } catch { /* A damaged save starts a new game. */ }
   try {
