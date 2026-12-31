@@ -554,7 +554,7 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
       // He has crawled back: at home on his feet, and what he rode is home as well. Out there it waits where it stood.
       if (!trial) { if (s.zone) s.riding = ""; else carried(s); }
       load(!trial);
-      if (!trial) [s.x, s.z] = s.zone ? world.start : [4.6, 4.4];
+      if (!trial) [s.x, s.z] = s.zone ? world.start : ARRIVE;
       unstick(s);
       beside();
       camAt.set(s.x, 0, s.z);
@@ -653,7 +653,7 @@ function arrive(i, spot = null) {
   const garden = i ? [] : plant(s);
   load(true);
   survey();
-  [s.x, s.z] = i ? world.start : [4.6, 4.4];
+  [s.x, s.z] = i ? world.start : ARRIVE;
   if (mate && !i) settle();
   // The last metres he rolls in on it.
   if (by === "grom") { repose(); cars.come(); } else if (by) saddle.come(by, [s.x, s.z], !i);
@@ -3429,7 +3429,7 @@ function news() {
   delete s.news;
   if (back) list.push(["home", full ? TIGHT : BACK]);
   // His yard has become one great house: everything he had built is a part of it.
-  if (estate) { list.push(["home", "Двор стал одним большим домом. Всё, что вы построили, теперь его части."]); if (estate.length) list.push(["home", "Стены и полки разобрали. На склад вернулось: " + estate.sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => ITEMS[k].name.toLowerCase() + ", " + n).join("; ") + (estate.length > 4 ? " и ещё" : "") + "."]); }
+  if (estate) { list.push(["home", "Двор стал одним большим домом, всё построенное теперь его части. Новые комнаты растут сами: нажмите кнопку с домиком."]); if (estate.length) list.push(["home", "Стены и полки разобрали. На склад вернулось: " + estate.sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => ITEMS[k].name.toLowerCase() + ", " + n).join("; ") + (estate.length > 4 ? " и ещё" : "") + "."]); }
   if (fog) list.push(["zombie", "На дорогах снова толпы зомби. Открытые места открыты."]);
   if (ride) list.push(["bike", NEWS]);
   if (store) list.push(["shelf", "Ящики стали полками: лут сам ложится на склад."]);
@@ -3450,7 +3450,7 @@ function news() {
 }
 // Icons need the textures, so the first frame waits for them.
 export const ready = textures.then(async () => {
-  try { await prepare(ZONES[s.due] ? s.due : s.zone, sharp()); } catch { delete s.due; s.zone = 0; [s.x, s.z] = [4.6, 4.4]; }
+  try { await prepare(ZONES[s.due] ? s.due : s.zone, sharp()); } catch { delete s.due; s.zone = 0; [s.x, s.z] = ARRIVE; }
   // He had reached the end of the road when the page went away.
   if (ZONES[s.due]) arrive(s.due, s.dueAt); else load();
   changed(true);

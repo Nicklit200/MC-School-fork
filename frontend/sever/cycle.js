@@ -1,6 +1,7 @@
 // The bicycle: which places are too far for somebody on foot, what it is built from, and how its rare parts are found: in
 // the boxes of the wood and the quarry, and now and then on a wreck in the grass there.
 // Rules and words without a screen, so that tests can cover them.
+import { ARRIVE } from "./plot.js";
 import { BUILDS, ITEMS, RECIPES, STEPS, ZONES } from "./data.js";
 import { ROADS, lockOf, trip } from "./roads.js";
 import { hash, random } from "./loot.js";
@@ -244,7 +245,7 @@ export function saddle(s) {
   // Without a bicycle he may still have got there on the motorcycle or in the car.
   if ((big || runs(s)) && (on || !out)) return s;
   const been = ZONES.some((z, i) => isFar(i) && s.count?.["zone:" + i] > 0);
-  if (out) Object.assign(s, { zone: 0, x: 4.6, z: 4.4, l: 0, due: 0 });
+  if (out) Object.assign(s, { zone: 0, x: ARRIVE[0], z: ARRIVE[1], l: 0, due: 0 });
   if ((old && been) || out) s.news = { ...s.news, ride: true, ...(out ? { back: true } : {}) };
   return s;
 }
