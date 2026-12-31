@@ -9,6 +9,7 @@ import { STANDS, small } from "./moto.js";
 import { PAPERS } from "./papers.js";
 import { isWild } from "./atlas.js";
 import { due, lies } from "./wheels.js";
+import { GOODS12, furniture } from "./stores12.js";
 
 const P = Math.PI, E = P / 2, { goods, bottle, wob } = kit;
 
@@ -78,7 +79,7 @@ const LOOSE = {
   spring: (b, m) => some(b, m, (x, z) => b.cyl("*metal", 0x9aa6ac, x, 0, z, 0.03, 0.12, 8)),
 };
 LOOSE.rifle = LOOSE.shotgun;
-Object.assign(LOOSE, small, PAPERS);
+Object.assign(LOOSE, small, PAPERS, GOODS12);
 const cardboard = (b) => { b.box("plain", 0xb58a5c, 0, 0, 0, 0.3, 0.22, 0.24).box("plain", 0xd8c090, 0, 0.221, 0, 0.05, 0.003, 0.24); };
 // `cell`: x, y, z of the front edge below, then width, height and depth. Flat cells look upwards.
 // On top of a rack and on a pallet stand closed cartons: from above nobody sees into a row of tins. The label tells what is in it.
@@ -188,6 +189,8 @@ const KINDS = {
   bag: { name: "Рюкзак", pool: "suitcase", cells: () => [[-0.13, 0.52, 0.1, 0.24, 0.2, 0.22], [0.13, 0.52, 0.1, 0.24, 0.2, 0.22], [-0.2, 0, 0.42, 0.26, 0.2, 0.22], [0.16, 0, 0.46, 0.26, 0.2, 0.22]], lid: () => {} },
   hive: { name: "Улей", pool: "honey", cells: () => [[0, 1.0, 0.14, 0.3, 0.3, 0.26]], lid: () => {} },
 };
+// What stands on the old airfield only, see stores12.js.
+Object.assign(KINDS, furniture(cols, rows));
 // Which furniture can be searched at all. `loot: 0` switches it off, `loot: "tools"` picks another pool.
 export function findOf(name, o, zone) {
   let kind = o.burnt && name === "car" ? KINDS.wreck : name === "car" && o.lift ? null : KINDS[name];

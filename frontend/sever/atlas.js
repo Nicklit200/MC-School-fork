@@ -21,9 +21,7 @@ export const SPOTS = [
   { id: "black2", zone: 11, name: "Гиблый лес", at: [21, 45] },
 ];
 // The places there is only one of. The farm lies where the road to the trading city begins.
-export const SITES = { 0: [0, 0], 3: [-5, -31], 4: [40, 30], 5: [-41, -29], 7: [47, -19], 6: [-22, 62], 8: [66, 22] };
-// It can be seen from afar, but nobody gets there yet.
-export const AIRFIELD = [57, 52];
+export const SITES = { 0: [0, 0], 3: [-5, -31], 4: [40, 30], 5: [-41, -29], 7: [47, -19], 6: [-22, 62], 8: [66, 22], 12: [57, 52] };
 export const isWild = (zone) => SPOTS.some((p) => p.zone === zone);
 export const spotsOf = (zone) => SPOTS.filter((p) => p.zone === zone);
 export const spotOf = (id) => SPOTS.find((p) => p.id === id) || null;
@@ -55,5 +53,5 @@ export const WAYS = [
   { road: "bunker", key: "7", path: [[16, -12.4], [19.6, -17.2], [29, -22], [38.6, -19.6], [43.4, -15.4]] },
   { road: "hospital", key: "6", path: [[-1, 4.8], [-2.4, 18], [-2.6, 34], [-9, 48], [-16.6, 56]] },
   { road: "city", key: "8", path: [[45.8, 28], [51, 23.4], [56, 21.6], [59.4, 22]] },
-  { road: "air", key: "far", path: [[42, 35.4], [45.6, 41], [50, 45.6]] },
+  { road: "air", key: "12", path: [[42, 35.4], [45.6, 41], [50, 45.6]] },
 ];

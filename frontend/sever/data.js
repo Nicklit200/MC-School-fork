@@ -98,6 +98,9 @@ export const ITEMS = {
   // The trading city, see mall.js. Gold and stones are good for nothing but the market on its roof.
   gold: { name: "Золото", max: 10, keep: true, note: "Кольца и цепочки. Торговцы на крыше торгового города берут их охотно." },
   gem: { name: "Самоцвет", max: 5, keep: true, note: "Рубины и сапфиры. За такие отдают лучшее, что есть под прилавком." },
+  // The old airfield, see stores12.js. fleet: how much faster whoever wears it is on his feet.
+  dural: { name: "Дюраль", max: 20, keep: true, note: "Лёгкий металл с самолётов. Для лучшей брони, а однажды и для своего самолёта." },
+  airradio: { name: "Авиационная рация", max: 1, keep: true, note: "С вышки. Дома слышит дальше: голоса в эфире будут чаще." },
   gnome: { name: "Садовый гном", max: 1, keep: true, note: "Стоит во дворе и держит фонарь. Ставится через меню стройки." },
   flamingo: { name: "Розовый фламинго", max: 1, keep: true, note: "Весёлая птица для двора. Ставится через меню стройки." },
   owl: { name: "Каменная сова", max: 1, keep: true, note: "Сторожит двор и никогда не моргает. Ставится через меню стройки." },
@@ -140,6 +143,7 @@ export const ITEMS = {
   visor: { name: "Шлем с забралом", slot: "head", def: 18, note: "Закрывает и лицо. Такие носил спецназ." },
   suit: { name: "Костюм сапёра", slot: "body", def: 52, note: "Плиты от шеи до пояса. С ним хватит и лёгкой обуви." },
   jacket: { name: "Куртка", slot: "body", def: 8, note: "Старая куртка на меху." },
+  flightjacket: { name: "Куртка пилота", slot: "body", def: 22, fleet: 1.08, note: "Кожа на меху. Тепло, и ноги будто сами несут." },
   vest: { name: "Бронежилет", slot: "body", def: 26, note: "Железные пластины под тканью." },
   armor: { name: "Тяжёлый бронежилет", slot: "body", def: 40, note: "Сталь и кевлар. В городке и больнице без него тяжело." },
   // cap: whoever wears it may be guarded better than all the others.
@@ -431,6 +435,13 @@ export const FOES = {
   commandant: { name: "Комендант", hp: 900, speed: 2.5, hit: 56, sight: 13, delay: 1.5, size: 1.6, xp: 420, big: true, boss: true, armor: 0.75, hue: "#b7e04a", loot: { kit: [1, 2, 1], kevlar: [3, 5, 1], chip: [2, 3, 1], titanbar: [2, 3, 1], smg: [1, 1, 1, 0.7, 0.9], berets: [1, 1, 0.6] } },
   // The one with the trolleys in the hall of the trading city, see storekeeper.js.
   storekeeper: { name: "Кладовщик", hp: 1300, speed: 2.1, hit: 60, sight: 15, delay: 1.42, size: 1.6, xp: 520, big: true, boss: true, armor: 0.68, hue: "#ff8a1e", loot: { gold: [4, 6, 1], kit: [1, 2, 1], plate: [5, 8, 1], steel: [5, 8, 1], chip: [1, 2, 1], stew: [3, 5, 1], motor: [1, 1, 1] } },
+  // The one who pushes a tractor for planes before him on the old airfield, see tug.js.
+  tug: { name: "Буксир", hp: 1500, speed: 2.3, hit: 58, sight: 17, delay: 1.45, size: 1.62, xp: 620, big: true, boss: true, armor: 0.68, hue: "#ffd02e", loot: { kit: [1, 2, 1], dural: [6, 10, 1], steel: [5, 8, 1], fuel: [2, 3, 1], motor: [1, 1, 1], kevlar: [2, 4, 1], stew: [2, 4, 1] } },
+  // Who still waits for his flight, who has loaded the cases, the dogs of the guard. And a fireman who has changed sides, see burner.js.
+  passenger: { name: "Пассажир", hp: 55, speed: 1.8, hit: 17, sight: 7.5, delay: 1.3, size: 1, xp: 20, loot: { cloth: 0.35, choco: [1, 1, 0.2], bandage: [1, 1, 0.18], water: [1, 1, 0.16], gold: [1, 1, 0.05] } },
+  loader: { name: "Грузчик", hp: 160, speed: 1.55, hit: 27, sight: 7.5, delay: 1.45, size: 1.14, xp: 52, loot: { bolts: [1, 3, 0.5], tape: [1, 2, 0.35], dural: [1, 1, 0.3], stew: [1, 1, 0.3], bandage: [1, 1, 0.25] } },
+  hound: { name: "Сторожевой пёс", hp: 55, speed: 4.5, hit: 15, sight: 10, delay: 1.1, size: 1.02, xp: 28, animal: true, loot: { meat: [1, 1, 0.8], hide: [1, 1, 0.8] } },
+  burner: { name: "Поджигатель", hp: 190, speed: 1.5, hit: 20, sight: 9, delay: 1.6, size: 1.1, xp: 74, hue: "#ff5a1e", loot: { fuel: [1, 1, 0.35], kevlar: [1, 2, 0.6], bandage: [1, 2, 0.4], axe: [1, 1, 0.2, 0.3, 0.6] } },
   zero: { name: "Нулевой пациент", hp: 900, speed: 2.1, hit: 42, sight: 11, delay: 1.5, size: 1.55, xp: 320, big: true, boss: true, loot: { kit: [1, 2, 1], chip: [2, 3, 1], kevlar: [2, 4, 1], smg: [1, 1, 1, 0.6, 0.8], motor: [1, 1, 0.6] } },
   // Each of these asks for another answer, see kinds.js. hue: his mark on the small map, low: he goes on all fours.
   leaper: { name: "Прыгун", hp: 75, speed: 3.3, hit: 22, sight: 9.5, delay: 1.5, size: 1, xp: 34, hue: "#ff7a22", low: true, loot: { hide: [1, 1, 0.9], rope: 0.2 } },
@@ -454,7 +465,8 @@ export const ZONES = [
   { name: "Торговый город", to: "До торгового города", here: "Вы у торгового города", risk: "Смертельно", info: "Двенадцать магазинов, на крыше живой рынок", at: [87.5, 57.4], marks: ["zombie", "locked", "stairs", "crate", "friend"] },
   { name: "Дубовый лес", to: "До дубового леса", here: "Вы в дубовом лесу", risk: "Опасно", info: "Дубы, волки и брошенные машины", at: [22, 40], marks: ["oak", "birch", "tree", "zombie", "wolf", "crate", "rock"] },
   { name: "Глубокий рудник", to: "До рудника", here: "Вы на руднике", risk: "Опасно", info: "Свинец, сера и титан", at: [78, 36], marks: ["lead", "sulfur", "coal", "ore", "rock", "zombie", "crate"] },
-  { name: "Чёрный лес", to: "До чёрного леса", here: "Вы в чёрном лесу", risk: "Смертельно", info: "Клёны и туман. Без хорошего оружия не ходят", at: [12, 60], marks: ["maple", "oak", "zombie", "wolf", "crate", "rock"] }
+  { name: "Чёрный лес", to: "До чёрного леса", here: "Вы в чёрном лесу", risk: "Смертельно", info: "Клёны и туман. Без хорошего оружия не ходят", at: [12, 60], marks: ["maple", "oak", "zombie", "wolf", "crate", "rock"] },
+  { name: "Старый аэродром", to: "До аэродрома", here: "Вы на аэродроме", risk: "Смертельно", info: "Полоса, где «Гром» разгонится, дюраль и бензин", at: [80, 82], marks: ["zombie", "locked", "stairs", "crate"] }
 ];
 
 // least, most, how often. A gun in a box or a pocket is an old one: the last two numbers say how much of it is left.

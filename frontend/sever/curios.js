@@ -1,5 +1,6 @@
 // What can be had in the trading city and nowhere else: gold and stones, what the armourer keeps under his table, and what the
 // old man sells for the yard. Drawn once, for the picture in the bag, for the hand of the hero and for the grass at home.
+import { ICONS12 } from "./stores12.js";
 const P = Math.PI, E = P / 2, { sin, cos } = Math, both = (fn) => { fn(-1); fn(1); };
 const GOLDEN = 0xf0bc40, STEEL = 0xc8d2d6, DARK = 0x23292c;
 // He stands in gardens and smiles.
@@ -20,6 +21,8 @@ export function owl(b) {
 }
 // Picture and hand: how it is drawn, and how far it turns to the side for the picture.
 export const CURIOS = {
+  // From the old airfield, see stores12.js.
+  ...ICONS12,
   gold: [(b) => { b.ring("*metal", GOLDEN, 0, 0.3, 0, 0.26, 0.03, 1.25, 0, 0.1, 26, 6); for (let i = 0; i < 9; i++) { const a = P * 0.72 + (i / 8) * P * 0.56; b.ring("*metal", GOLDEN, sin(a) * 0.0 + cos(a) * 0.26, 0.3 + sin(a) * 0.2, 0.02, 0.012, 0.006, 0, 0, 0, 6, 3); } b.ring("*metal", 0xf8d060, 0.18, 0.1, 0.2, 0.11, 0.024, 0.3, 0.4, 0, 20, 6).ball("*plain", 0xe8f4ff, 0.24, 0.17, 0.24, 0.045, 0.045, 0.045, 7, 5).ring("*metal", 0xf0b83c, -0.16, 0.08, 0.22, 0.13, 0.03, 0.1, 0, 0, 22, 6).ring("*metal", 0xf8cc58, 0.02, 0.05, 0.3, 0.09, 0.02, 0, 0, 0, 18, 5).ball("*plain", 0xe8283c, 0, 0.02, 0.02, 0.05, 0.06, 0.03, 8, 5); }, -0.3],
   gem: [(b) => { for (const [x, y, z, c, r, t] of [[-0.16, 0.2, 0.02, 0xf02a44, 0.17, 0.3], [0.19, 0.15, 0.06, 0x2a80ff, 0.14, 0.9], [0.02, 0.11, 0.26, 0x2ade78, 0.11, 0.1]]) b.frame(x, y, z, 0.35, t, 0, () => b.cyl("*plain", c, 0, -r * 0.95, 0, 0.004, r * 0.95, 8, r).cyl("*plain", c, 0, 0, 0, r, r * 0.38, 8, r * 0.62).cyl("*plain", 0xffffff, 0, r * 0.385, 0, r * 0.3, 0.004, 8)); }, -0.2],
   // An old cavalry sabre: long, bent, a brass guard.

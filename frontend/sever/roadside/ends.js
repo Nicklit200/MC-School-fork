@@ -1,6 +1,7 @@
 // What stands at a place, seen by somebody who comes out of the fog there: x to the right of the road, z metres behind its
 // end. The same list builds the real thing and paints its shape for the time when it is only a shadow in the fog.
 import { P } from "./kit.js";
+import { end as air } from "./air.js";
 import { end as bunker } from "./bunker.js";
 import { end as city } from "./city.js";
 import { end as depot } from "./depot.js";
@@ -22,7 +23,7 @@ export const ENDS = {
   9: { wide: 62, at: 0, list: [house(12, 13, 5.6, 5.4, 2.8, 0x6a5a40, "hut"), ...[[-7, 2, 1.5], [-11, 4, 1.7], [-8, 9, 1.6], [-15, 8, 1.75], [-12, 14, 1.8], [-20, 12, 1.7], [-6.8, 16, 1.7], [18.5, 9, 1.6], [22, 15, 1.75], [7.6, 21, 1.6]].map((v) => pine(...v))] },
   10: { wide: 40, at: 0, list: [house(10.5, 13, 9, 11, 5, 0x7a6a5e, "barn"), house(-11, 14, 6.4, 6.6, 3, 0x6a5e54), house(-18, 18, 5, 6, 2.8, 0x74685c)] },
   11: { wide: 62, at: 0, list: [[-6.6, 1, 1.7], [6.8, 2, 1.65], [-10.6, 4, 1.85], [10.8, 4.6, 1.8], [-7.4, 9, 1.8], [8, 10, 1.75], [-15, 8, 1.9], [15.4, 9, 1.85], [-11, 14, 1.9], [12, 15, 1.9], [-20, 13, 1.85], [20.6, 13, 1.9], [-25, 17, 1.8], [25.6, 17, 1.85], [-5.6, 18, 1.8], [5.8, 19, 1.8]].map((v) => pine(...v)) },
-  2: quarry, 3: depot, 5: town, 6: hospital, 7: bunker, 8: city,
+  2: quarry, 3: depot, 5: town, 6: hospital, 7: bunker, 8: city, 12: air,
 };
 
 // Everything of a place at the far or at the near end of a road, facing the road.

@@ -78,6 +78,12 @@ export const POOLS = {
   gold8: { shelf: true, calm: 0.8, slow: true, items: [["gold", 1, 3, 4], ["gem", 1, 1, 1]] },
   safe8: { calm: 0.8, slow: true, items: [["gold", 3, 6, 3], ["gem", 1, 2, 2], ["chip", 1, 2, 1], ["kit", 1, 1, 0.6]] },
   toys8: { items: [["cloth", 1, 2, 3], ["plastic", 1, 3, 4], ["battery", 1, 1, 0.7], ["choco", 1, 2, 2]] },
+  // The old airfield: what a plane is made of, cases nobody has fetched, what hung ready for the firemen, the boxes of the guard.
+  aero12: { shelf: true, calm: 0.42, slow: true, items: [["dural", 1, 4, 5], ["bolts", 3, 8, 5], ["steel", 1, 4, 3], ["copperbar", 1, 3, 2], ["tape", 1, 3, 2], ["plastic", 2, 5, 2], ["battery", 1, 1, 1], ["motor", 1, 1, 0.9], ["chip", 1, 1, 0.7], ["fuel", 1, 1, 0.6]] },
+  dural12: { shelf: true, calm: 0.62, slow: true, items: [["dural", 3, 7, 1]] },
+  lost12: { calm: 0.5, slow: true, items: [["cloth", 1, 4, 4], ["choco", 1, 3, 2.4], ["bandage", 1, 3, 2.4], ["water", 1, 2, 2], ["soda", 1, 3, 1.6], ["gold", 1, 2, 1.3], ["med", 1, 1, 1.2], ["jeans", 1, 1, 1], ["boots", 1, 1, 0.9], ["cap", 1, 1, 0.9], ["jacket", 1, 1, 0.8], ["battery", 1, 1, 0.6], ["kevlar", 1, 1, 0.5], ["gem", 1, 1, 0.25]] },
+  fire12: { calm: 0.5, slow: true, items: [["bandage", 1, 3, 3], ["rope", 1, 3, 2], ["cloth", 1, 3, 2], ["axe", 1, 1, 1.4], ["helmet", 1, 1, 1.4], ["pads", 1, 1, 1.2], ["berets", 1, 1, 1.2], ["crowbar", 1, 1, 1], ["med", 1, 1, 1]] },
+  arms12: { calm: 0.7, slow: true, items: [["powder", 5, 12, 4], ["lead", 4, 10, 3], ["kevlar", 1, 3, 2], ["kit", 1, 1, 1], ["rifle", 1, 1, 0.8], ["receiver", 1, 1, 0.8], ["smg", 1, 1, 0.7]] },
   honey: { items: [["honey", 1, 2, 1]] },
   petrol: { items: [["fuel", 1, 1, 1]] },
   tires: { items: [["bolts", 1, 3, 4], ["rope", 1, 1, 2], ["tape", 1, 1, 2], ["steel", 1, 1, 1]] },

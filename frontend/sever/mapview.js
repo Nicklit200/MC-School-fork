@@ -2,7 +2,7 @@
 // it, two fingers or the wheel bring it closer, a small button shows all of it. The pins with the names are buttons over the
 // picture, the card of a place is the business of mapcard.js. All of it is made when the map opens and gone when it closes.
 import * as T from "three";
-import { AIRFIELD, PINS, RINGS } from "./atlas.js";
+import { PINS, RINGS } from "./atlas.js";
 import { bend, besideOf } from "./mapland.js";
 import { LENS, TILT, createStage } from "./mapstage.js";
 
@@ -13,11 +13,11 @@ const NEAR = 11, HIGH = 373, CLOSER = 1.7, TALL = 1.02, HALF = tan((LENS * PI) /
 // How far the point in the middle of the screen may go, and how much of a pull beyond it is felt.
 const WORLD = { l: -46, r: 68, t: -33, b: 58 }, GIVE = 0.32;
 // Where the name of a place stands: in front of it, so that it covers nothing. In metres of the map.
-const FRONT = { 0: 5.2, 3: 6.6, 4: 9.6, 5: 7.8, 6: 6, 7: 5.6, 8: 8.4, far: 5.4, pine1: 2.7, pine2: 2.5, pine3: 2.5, mine1: 5.2, mine2: 4.7, oak1: 3.2, oak2: 3.2, deep1: 5.2, black1: 3.4, black2: 3.4 };
+const FRONT = { 0: 5.2, 3: 6.6, 4: 9.6, 5: 7.8, 6: 6, 7: 5.6, 8: 8.4, 12: 5.4, pine1: 2.7, pine2: 2.5, pine3: 2.5, mine1: 5.2, mine2: 4.7, oak1: 3.2, oak2: 3.2, deep1: 5.2, black1: 3.4, black2: 3.4 };
 // The same from far away: his house is only a sign then, and the depot makes room for the wood before it.
 const AFAR = { 0: 0.6, 3: -6 };
 // How big a place is for a finger that points at it and not at its name.
-const WIDE = { 0: 5, 3: 7, 4: 8, 5: 8, 6: 6, 7: 5, 8: 9, far: 9 };
+const WIDE = { 0: 5, 3: 7, 4: 8, 5: 8, 6: 6, 7: 5, 8: 9, 12: 9 };
 
 export function createMapView({ renderer: R, soil, shadow, chart, size = () => [innerWidth, innerHeight], calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches }) {
   let stage = null, host = null, layer = null, pins = [], rings = [], eye = { x: 0, z: 0, px: NEAR }, goal = null, run = null, still = 0, drawn = "", full = null, tapped = null, moved = false, last = "", born = 0, whole = null;
@@ -55,7 +55,7 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
     layer = root.querySelector(".atlas");
     if (!layer) return;
     full = root.querySelector(".whole");
-    const all = [...PINS, { key: "far", at: AIRFIELD }];
+    const all = PINS;
     pins = [...layer.querySelectorAll("[data-pin]")].map((el) => { const p = all.find((q) => q.key === el.dataset.pin), [x, z] = p.at, id = spotOfKey(p.key); return { el, key: p.key, x, z: z + (FRONT[id] ?? 3), y: 0.4, mid: [x, z], wide: WIDE[id] ?? 3.4, wild: !!p.spot, me: el.classList.contains("me"), w: el.offsetWidth }; });
     pins.push(...[...layer.querySelectorAll("[data-news]")].map((el) => { const p = PINS.find((q) => q.spot === el.dataset.news), by = besideOf(p.spot); return { el, news: true, x: p.at[0] + by[0], z: p.at[1] + by[1], y: 5, w: el.offsetWidth }; }));
     rings = [...layer.querySelectorAll("[data-ring]")].map((el) => ({ el, ...RINGS[el.dataset.ring], at: 0, w: el.offsetWidth, h: el.offsetHeight }));
@@ -129,7 +129,7 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
       stage.look(c.x, c.z, far(c.px), TALL);
       // Every place with all that stands on it, and with its name below it.
       let [l, t, r, b] = [1e9, 1e9, -1e9, -1e9];
-      for (const [key2, x, z] of [...PINS.map((p) => [p.key, ...p.at]), ["far", ...AIRFIELD]]) { const id = spotOfKey(key2), d = WIDE[id] ?? 3.4, [x1, y1] = project(x - d, id === "8" ? 9 : 2.5, z - d * 0.7), [x2, y2] = project(x + d, 0, z + (FRONT[id] ?? 3)); l = min(l, x1, (x1 + x2) / 2 - 44); r = max(r, x2, (x1 + x2) / 2 + 44); t = min(t, id in AFAR ? project(x, 1, z + AFAR[id])[1] - 16 : y1); b = max(b, y2 + 14); }
+      for (const [key2, x, z] of PINS.map((p) => [p.key, ...p.at])) { const id = spotOfKey(key2), d = WIDE[id] ?? 3.4, [x1, y1] = project(x - d, id === "8" ? 9 : 2.5, z - d * 0.7), [x2, y2] = project(x + d, 0, z + (FRONT[id] ?? 3)); l = min(l, x1, (x1 + x2) / 2 - 44); r = max(r, x2, (x1 + x2) / 2 + 44); t = min(t, id in AFAR ? project(x, 1, z + AFAR[id])[1] - 16 : y1); b = max(b, y2 + 14); }
       const k = min((w - 2 * edge) / (r - l), (h - 2 * edge * 0.5) / (b - t));
       c.x += ((l + r) / 2 - w / 2) / c.px;
       c.z += ((t + b) / 2 - h / 2) / c.px / sin(TALL);

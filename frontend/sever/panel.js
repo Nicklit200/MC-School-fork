@@ -14,7 +14,8 @@ import { createPack, route } from "./pack.js";
 import { PARTS, afar, rides as mounted } from "./cycle.js";
 import { WHOLE7, errand as object, heard as calledUp } from "./vault.js";
 import { WHOLE8, errand as shopping, heard as invited } from "./mall.js";
-import { AIR, NONE, createChart, keyOf } from "./mapcard.js";
+import { WHOLE12, errand as flight, heard as hailed } from "./flight.js";
+import { NONE, createChart, keyOf } from "./mapcard.js";
 import * as bay from "./bayview.js";
 import * as car from "./gromview.js";
 import { addTrunk, berthOf } from "./bay.js";
@@ -229,9 +230,10 @@ export function createPanel(g) {
       const e = all.find((q) => q.spot === v);
       return s.follow?.k === s.cast[v] ? row("", "next", nameOf(s, s.cast[v]) + (jobOf(s, s.cast[v]) && ", " + jobOf(s, s.cast[v])), s.follow.go ? "Пробивается с вами к выходу" : form(s.cast[v], "Свободен", "Свободна") + ". Ждёт вашего ответа") : e && led(s, s.cast[v]) && met(s, s.cast[v]) ? row("", "next", nameOf(s, s.cast[v]) + ", " + jobOf(s, s.cast[v]), "Ждёт у своей двери, позовите " + form(s.cast[v], "его", "её") + ": " + ZONES[SPOT[v].zone].name, "", e) : e && s.count[heard(v)] ? row("", "next", SPOT[v].title, "Там кто-то живой: " + ZONES[SPOT[v].zone].name, "", e) : null;
     }), hid = out.filter((v) => v === null).length;
-    return '<section class="plan story folk"><small>Кого можно найти</small><h1>Выжившие</h1><ul>' + home.join("") + out.filter(Boolean).join("") + (hid ? row("", "lock", "Где-то ещё", "Есть и другие живые. Слушайте и смотрите по сторонам") : "") + below() + market() + "</ul></section>";
+    return '<section class="plan story folk"><small>Кого можно найти</small><h1>Выжившие</h1><ul>' + home.join("") + out.filter(Boolean).join("") + (hid ? row("", "lock", "Где-то ещё", "Есть и другие живые. Слушайте и смотрите по сторонам") : "") + below() + market() + field() + "</ul></section>";
     // What was heard in the radio has its line here as well, see vault.js and mall.js.
     function market() { const e = shopping(s); return invited(s) ? row(e ? "" : "ok", e ? "next" : "check", "Торговый город", e ? e.text : "Рынок на крыше вам рад, часть схемы у вас", e ? "Шаг " + (e.step + 1) + " из " + WHOLE8 : "", e) : ""; }
+    function field() { const e = flight(s); return hailed(s) ? row(e ? "" : "ok", e ? "next" : "check", "Последний рейс", e ? e.text : "Огни полосы горят, схема собрана", e ? "Шаг " + (e.step + 1) + " из " + WHOLE12 : "", e) : ""; }
     function below() { const e = object(s); return calledUp(s) ? row(e ? "" : "ok", e ? "next" : "check", "Объект под землёй", e ? e.text : "Бункер свободен, часть схемы у вас", e ? "Шаг " + (e.step + 1) + " из " + WHOLE7 : "", e) : ""; }
   }
   // An older game may have passed the chapter about the bicycle without having one.
@@ -620,9 +622,9 @@ export function createPanel(g) {
     else if (cmd === "page") page = +a;
     else if (cmd === "house") return open("home");
     else if (cmd === "trace") { s.track = a; g.say("Метка ведёт: " + (lines(s).find((v) => v.line === a)?.text.toLowerCase() || "")); }
-    else if (cmd === "place" || cmd === "far") { play("click"); return point(cmd === "far" ? AIR : +a, b); }
+    else if (cmd === "place") { play("click"); return point(+a, b); }
     // A finger on the land itself: the place it means, or he only wants to see more of the map.
-    else if (cmd === "ground") { const [i, which] = (chartview?.under() || "").split(":"); play("click"); return i ? point(i === "far" ? AIR : +i, which) : point(NONE); }
+    else if (cmd === "ground") { const [i, which] = (chartview?.under() || "").split(":"); play("click"); return i ? point(+i, which) : point(NONE); }
     else if (cmd === "whole") { play("click"); if (!root.querySelector(".whole").classList.contains("on")) point(NONE); return chartview?.overview(); }
     // What he could ride there stands somewhere: the mark leads him to it.
     else if (cmd === "sit") { close(); return g.toward?.(a); }
