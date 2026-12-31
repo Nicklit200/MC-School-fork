@@ -92,15 +92,17 @@ function* pump(k, q, { step, at }) {
   }
   k.want = null;
 }
-// Slide: the stream goes where his thumb goes, from wherever it has touched the glass. Lower down it runs faster.
-function* stream(k, q, { step, px }) {
-  let x = 0, from = 0;
+// Slide: the stream goes to the mould over or under his thumb, wherever he puts it. Beside the row it goes along with him, a little faster
+// than he does. Lower down it runs faster. row(): where the middle of the row is on the glass, and how far it is from mould to mould.
+function* stream(k, q, { row, step }) {
+  let x = 0, from = 0, there = true;
+  const mid = (q.lot - 1) / 2;
   for (;;) {
-    const dt = yield, { thumb } = k, W = px();
-    if (thumb.hit) from = x;
-    if (thumb.down) x = clamp(from + ((thumb.x - thumb.x0) * GAIN) / W, -0.45, q.n - 0.55);
-    const more = thumb.down ? clamp(1 + (thumb.y - thumb.y0) / 140, 1, 1.5) : 1, done = pour(q, dt, x, thumb.down, more), i = q.lv.findIndex((v) => v < (thumb.down ? 0.98 : FULL)), a = [k.W * 0.6, k.H * 0.76], to = i < 0 ? x : i;
-    k.want = { how: "swipe", path: [a, [a[0] + ((q.lot - 1) * W) / GAIN, a[1]]], next: thumb.down ? [thumb.x + (((to - x) * W) / GAIN) * (abs(to - x) > 0.02 ? 1.6 : 1), thumb.y0] : a };
+    const dt = yield, { thumb } = k, r = row(), put = (px) => (px - r.x) / r.w + mid, spot = (i) => r.x + (i - mid) * r.w, low = min(k.H - 34, r.y + 60);
+    if (thumb.hit) { from = x; const i = put(thumb.x); there = i > -0.9 && i < q.n - 0.1; }
+    if (thumb.down) x = clamp(there ? put(thumb.x) : from + ((thumb.x - thumb.x0) * GAIN) / r.w, -0.45, q.n - 0.55);
+    const more = thumb.down ? clamp(1 + (thumb.y - thumb.y0) / 140, 1, 1.5) : 1, done = pour(q, dt, x, thumb.down, more), i = q.lv.findIndex((v) => v < (thumb.down ? 0.98 : FULL)), to = i < 0 ? x : i;
+    k.want = { how: "swipe", path: [[spot(0), low], [spot(q.lot - 1 || 0.6), low]], next: thumb.down ? [there ? spot(to) : thumb.x + ((to - x) * r.w) / GAIN, thumb.y0] : [spot(max(0, to)), low] };
     step(q, dt);
     if (done) break;
   }
@@ -352,7 +354,7 @@ export function foundry(k, o) {
         say("Лейте в формы");
         const t1 = k.clock(), off = { v: 0, x: X(0, lot) - 0.1, tilt: tilt0 - 0.16 };
         let told = 0, bad = c.bad, hiss = 0, gush = 0;
-        yield* stream(k, c, { px: () => { const a2 = k.pixels(F.at(0, SAND + HIGH, z)), b2 = k.pixels(F.at(STEP, SAND + HIGH, z)); return b2[0] - a2[0]; }, step(v, dt) {
+        yield* stream(k, c, { row: () => { const a2 = k.pixels(F.at(0, SAND + HIGH, z)), b2 = k.pixels(F.at(STEP, SAND + HIGH, z)); return { x: a2[0], y: a2[1], w: b2[0] - a2[0] }; }, step(v, dt) {
           const i = round(v.x), lx = (v.x - (lot - 1) / 2) * STEP, run = v.on >= 1, into = i >= 0 && i < v.n && abs(v.x - i) < m.wide / 2, y = into ? SAND + 0.013 + 0.053 * min(1, v.lv[i]) : SAND + HIGH * (abs(v.x - i) < m.wide / 2 + 0.09 ? 1 : 0.02);
           // It goes ahead of the stream a little and leans the way it goes: it is heavy.
           off.v += ((lx - off.x) / max(dt, 1e-3) - off.v) * (1 - exp(-dt * 12)); off.x = lx; const goal = lean() - (v.on > 0.01 ? 0 : 0.17); off.tilt += (goal - off.tilt) * (1 - exp(-dt * (v.on > 0.01 ? 22 : 9)));
