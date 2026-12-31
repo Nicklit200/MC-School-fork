@@ -128,7 +128,7 @@ export const ITEMS = {
   smg: { name: "Автомат", slot: "gun", dmg: 27, rate: 0.13, range: 11, aim: 68, auto: true, sound: "burst", wear: 180, note: "Стреляет очередью, пока держите кнопку." },
   // Only the armourer on the roof of the trading city has these.
   carbine: { name: "Тихий карабин", slot: "gun", dmg: 66, rate: 0.8, range: 14, aim: 90, fade: 6, pierce: 2, quiet: true, sound: "bow", wear: 60, note: "На стволе глушитель. Бьёт дальше винтовки, а слышно не дальше соседней комнаты." },
-  minigun: { name: "Миниган", slot: "gun", dmg: 25, rate: 0.07, range: 11, aim: 64, auto: true, spin: 0.8, slow: 0.4, pierce: 2, sound: "burst", wear: 500, note: "Раскручивается почти секунду и замедляет вас, зато косит толпу." },
+  minigun: { name: "Миниган", slot: "gun", dmg: 25, rate: 0.07, range: 11, aim: 64, auto: true, spin: 0.8, slow: 0.4, pierce: 2, sound: "burst", wear: 500, heavy: true, note: "Раскручивается почти секунду, зато косит толпу. Тяжёлый: в поход его не взять, он для Орды у дома." },
   axe: { name: "Топор", slot: "weapon", dmg: 16, rate: 0.7, reach: 1.7, wear: 45, note: "Рубит деревья. При добыче герой сам берёт его из рюкзака." },
   pick: { name: "Кирка", slot: "weapon", she: true, dmg: 15, rate: 0.75, reach: 1.7, wear: 45, note: "Разбивает валуны и железные жилы. При добыче герой сам берёт её из рюкзака." },
   // Power tools run as long as the button is held. power: what they cut besides zombies. bite: how many blows of a simple

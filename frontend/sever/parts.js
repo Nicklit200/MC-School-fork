@@ -2,10 +2,9 @@
 // And the wreck in the grass it may come from. The rules are in cycle.js.
 import { ITEMS, ZONES } from "./data.js";
 import { lockOf } from "./roads.js";
-import { ALL, PARTS, SAYS, chance, got as gathered, isBeyond, isFar, loot, needs, news, own } from "./cycle.js";
+import { ALL, FULL, PARTS, SAYS, STAYS, chance, got as gathered, isBeyond, isFar, loot, needs, news } from "./cycle.js";
 import { LIE, RUNS, SET, WHOLE, due, found, got as whole, kept, says } from "./wheels.js";
 import * as grom from "./grom.js";
-import { grant } from "./stock.js";
 
 export function createParts(g) {
   const { s } = g;
@@ -90,28 +89,42 @@ export function createParts(g) {
       const o = g.world.objects.find((v) => v.t === "wreck" && !v.empty && !v.told && Math.hypot(v.x - s.x, v.z - s.z) < (v.fill.frame ? 9 : 7.5));
       if (!o) return;
       o.told = true;
-      if (o.fill.frame) g.speak(SAYS.frame);
+      // What he had no room for the last time.
+      if (o.fill.wait) g.speak(STAYS(o.fill.got));
+      else if (o.fill.frame) g.speak(SAYS.frame);
       else if (!s.count["once:wreck"]) { s.count["once:wreck"] = 1; g.speak(SAYS.wreck); }
     },
     // He takes a part of the motorcycle or of the car from where it lies. Wheels of one kind fit into one cell.
     lift(o) {
       const k = o.piece, all = due(k) - kept(s, k), n = all - g.bring(s, k, all);
       if (!n) return g.fail("Ваш инвентарь полон");
+      g.gain(k, n);
       o.empty = true;
       if (o.find) g.world.place.redraw(o);
       else { o.fill = { got: true }; g.world.restyle(o); }
       g.burst(o.x, 0.5, o.z, [0x8a9092, 0x5a4a3a, 0x9a5a34], 11, 0.9, 0.07);
       g.changed();
     },
-    // He has searched an old bicycle: one part is his, or nothing. No window opens. Without any room with him it lies at home then,
-    // see grant() in stock.js: such a thing is never lost.
+    // He has searched an old bicycle: one part is his and goes into his backpack like everything he picks up, or there was nothing.
+    // No window opens. Without any room with him it stays where it is, and he is told so: such a thing is never lost, and when he
+    // comes back for it he need not look for it again.
     strip(o) {
-      const k = loot(s, o.fill);
-      o.fill.got = k || "no";
+      const w = o.fill, q = s.cycle, late = !!w.wait, k = late ? w.got : loot(s, w);
+      w.got = k || "no";
+      g.burst(o.x, 0.4, o.z, [0x9a5a34, 0x6e4a34, 0x8d8238], 7, 0.7, 0.06);
+      if (k && g.bring(s, k, 1)) {
+        w.wait = true;
+        // Found is found: the dice are as they are after every find.
+        if (!late && PARTS.includes(k)) { q.dry = 0; q.day = s.trips; }
+        g.float(FULL(k), "warn", k);
+        g.play(late ? "full" : "clang");
+        return g.changed();
+      }
+      delete w.wait;
+      if (late) q.late = true;
       o.empty = true;
       // Only the frame is seen no more: all the others were rust before and still are.
-      if (o.fill.frame) g.world.restyle(o);
-      g.burst(o.x, 0.4, o.z, [0x9a5a34, 0x6e4a34, 0x8d8238], 7, 0.7, 0.06);
+      if (w.frame) g.world.restyle(o);
       if (!k) {
         g.float("Пусто");
         g.play("drop");
@@ -119,9 +132,7 @@ export function createParts(g) {
         if (n % 3 === 1) setTimeout(() => g.speak(SAYS.empty[Math.floor(n / 3) % SAYS.empty.length]), 1500);
         return g.changed();
       }
-      const had = s.bag.reduce((a, v) => a + (v?.k === k ? v.n : 0), 0);
-      grant(s, k, 1);
-      g.gain(k, 1, s.bag.reduce((a, v) => a + (v?.k === k ? v.n : 0), 0) > had ? "" : " на склад");
+      g.gain(k, 1);
       g.play("clang");
       g.changed();
     },

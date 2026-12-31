@@ -273,11 +273,14 @@ describe('Sever coming home', () => {
     for (const [k, n] of [['receiver', 1], ['powder', 25], ['bandage', 3]] as const) stock.grant(s, k, n)
     expect([of(s.chest, 'receiver'), of(s.chest, 'powder'), of(s.chest, 'bandage')]).toEqual([1, 25, 3])
     sound(s)
-    // On the way it goes into the backpack, and what does not fit there waits at home.
-    const t = game({}, {}, { zone: 5, skills: { smith: 10 } })
+    // On the way it goes into the backpack. What does not fit there never flies home: it stays where the gun broke.
+    const t = game({}, {}, { zone: 5, skills: { smith: 10 } }), ground: string[] = []
     expect([guns.salvage(t, 'pistol'), of(t.bag, 'receiver'), of(t.chest, 'receiver')]).toEqual(['receiver', 1, 0])
     for (let i = 0; i < inv.slotCount(t); i++) t.bag[i] = { k: 'iron', n: 20 } as never
-    expect([guns.salvage(t, 'pistol'), of(t.chest, 'receiver')]).toEqual(['receiver', 1])
+    expect([guns.salvage(t, 'pistol', true, (k: string) => ground.push(k)), of(t.chest, 'receiver'), ground]).toEqual([null, 0, ['receiver']])
+    // On the road from home he is out already.
+    const u = game({}, {}, { skills: { smith: 10 }, count: { 'open:chest': 1 } })
+    expect([guns.salvage(u, 'pistol', true), of(u.bag, 'receiver'), of(u.chest, 'receiver')]).toEqual(['receiver', 1, 0])
   })
 })
 

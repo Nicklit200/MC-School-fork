@@ -36,6 +36,10 @@
 .ware u svg { width: 1.2em; height: 1.2em; }
 /* From here something was taken. */
 i.ware { background: #0c15134d; border-color: #ffffff0a; }
+/* Too heavy for the way: he sees it, but it stays at home. */
+.ware.heavy .art { opacity: 0.4; filter: grayscale(0.7) drop-shadow(0 2px 2px #0007); }
+.ware.heavy u { color: #ff9d80; }
+.ware small { display: block; color: #ff9d80; }
 .ware.best { border-color: #3fd0bb80; background: #14332fb0; }
 .ware.task { border-color: var(--gold); background: #33301ab0; }
 button.ware:active, .self .cell:active, .place:active { background: #24504a; }

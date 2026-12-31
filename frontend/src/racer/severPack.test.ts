@@ -79,6 +79,37 @@ describe('Sever taking along and putting back', () => {
   })
 })
 
+describe('Sever what is too heavy for the way', () => {
+  it('leaves the minigun at home: he sees it, but neither his hand nor the backpack takes it', () => {
+    const s = game({ minigun: 1, pistol: 1 })
+    expect(pack.goods(s, 'arms').map((o: Stack) => o.k)).toEqual(['pistol', 'minigun'])
+    expect([pack.isHeavy('minigun'), Object.keys(ITEMS).filter(pack.isHeavy)]).toEqual([true, ['minigun']])
+    const was = marks(s)
+    for (const to of [undefined, ['gear', 'gun'], ['bag', 0], ['bag']]) expect(take(s, 'minigun', to as never)).toBe('heavy')
+    // The best for his hand is the best of what he can run with.
+    expect([pack.best(s, 'gun').k, pack.takeBest(s).map((v: any) => v.k), worn(s).gun, marks(s)]).toEqual(['pistol', ['pistol'], 'pistol', was])
+    sound(s)
+  })
+  it('puts it onto the shelves when he sets out, from his hands and out of the backpack, and never loses it', () => {
+    for (const where of ['gear', 'bag']) {
+      const s = game({ log: 20 }, where === 'bag' ? { minigun: 1 } : {}, where === 'gear' ? { gun: 'minigun' } : {}), was = marks(s)
+      expect(all(s).minigun).toBe(1)
+      expect(pack.lighten(s)).toEqual(['minigun'])
+      expect([worn(s).gun, bag(s), at(s, 'minigun')[0], marks(s)]).toEqual([undefined, [], 'chest', was])
+      expect(pack.lighten(s)).toEqual([])
+      sound(s)
+    }
+    // Full shelves are no reason to lose it, and out there nothing is taken from him.
+    const full = game({}, {}, { gun: 'minigun' })
+    full.chest.forEach((_: unknown, i: number) => { full.chest[i] = { k: 'log', n: 20 } })
+    pack.lighten(full)
+    expect(all(full).minigun).toBe(1)
+    const out = game({}, {}, { gun: 'minigun' })
+    out.zone = 1
+    expect([pack.lighten(out), worn(out).gun]).toEqual([[], 'minigun'])
+  })
+})
+
 describe('Sever words before an outing', () => {
   it('takes a sensible part of a pile: five bandages, three meals, one of what is rare', () => {
     expect(['bandage', 'med', 'kit', 'roast', 'can', 'water', 'berry', 'log', 'nails', 'pistol', 'vest', 'knife'].map(pack.lot)).toEqual([5, 2, 1, 3, 3, 3, 5, 5, 5, 1, 1, 1])
