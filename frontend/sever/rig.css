@@ -15,6 +15,11 @@
 #rig header { position: absolute; left: calc(max(10px, var(--sl)) + 6px); top: calc(var(--st) + 8px); pointer-events: none; text-shadow: 0 1px 5px #000; }
 #rig h1 { font-size: 20px; line-height: 1.1; font-weight: 500; }
 #rig header small { display: block; margin-top: 1px; font-size: 14px; line-height: 1.2; color: #ffd36a; font-variant-numeric: tabular-nums; }
+/* The pin: what is missing for it stays on his screen. */
+#rig .keep { position: absolute; left: calc(max(10px, var(--sl)) + 4px); top: calc(var(--st) + 51px); }
+#rig .keep .pinner { position: relative; min-height: 32px; margin: 0; padding: 0 11px 0 7px; background: #140c0799; }
+#rig .keep .pinner::after { content: ""; position: absolute; inset: -6px -8px -8px; }
+#rig.won .keep { opacity: 0; pointer-events: none; transition: opacity 0.35s; }
 #rig .shut { position: absolute; z-index: 2; top: calc(var(--st) + 4px); right: max(calc(var(--sr) - 12px), 6px); width: 46px; height: 46px; border-radius: 50%; color: #f3e6cd; filter: drop-shadow(0 1px 3px #000c); }
 #rig .shut svg { width: 22px; height: 22px; }
 #rig .shut::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: #140c0780; z-index: -1; }

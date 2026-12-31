@@ -11,6 +11,7 @@ import { GHOST, LAMP, Shop, forged } from "./rigkit.js";
 import { room } from "./rigroom.js";
 import { motes } from "./worksite.js";
 import { MODELS } from "./rigmodels.js";
+import { button, idOf } from "./pins.js";
 import "./rigicons.js";
 import "./rigsound.js";
 
@@ -81,13 +82,15 @@ export function createRig(g) {
     // ---------- above the picture ----------
     const el = document.createElement("div");
     el.id = "rig";
-    el.innerHTML = '<header><h1>' + RIG[k].name + '</h1><small></small></header><button class="shut" data-r="shut" aria-label="Закрыть">' + glyph("close") + '</button><p class="line" role="status"><span></span><button data-r="make" hidden>Сделать</button></p><i class="hint" hidden><i></i>' + glyph("next") + '</i><b class="won" hidden></b><nav>' +
+    el.innerHTML = '<header><h1>' + RIG[k].name + '</h1><small></small></header><div class="keep"></div><button class="shut" data-r="shut" aria-label="Закрыть">' + glyph("close") + '</button><p class="line" role="status"><span></span><button data-r="make" hidden>Сделать</button></p><i class="hint" hidden><i></i>' + glyph("next") + '</i><b class="won" hidden></b><nav>' +
       many.map((p) => '<button data-r="put" data-p="' + p + '">' + g.art(p) + "<b></b><u hidden></u></button>").join("") + '</nav><i class="dark"></i>';
     const $ = (q) => el.querySelector(q), bar = $(".line"), word = $(".line span"), make = $(".line button"), hint = $(".hint"), won = $(".won");
     let wants = "";
     function line(text, sec = 3, p = "") { word.textContent = text; wants = p; make.hidden = !p; bar.className = "line on"; told = sec; }
     function tray() {
       $("header small").textContent = progress(s, k);
+      // What is still missing for it can stay on his screen, see pins.js.
+      $(".keep").innerHTML = button(s, k === "grom" ? idOf(k) : "build:" + k, { glyph });
       for (const b of el.querySelectorAll("nav button")) {
         const p = b.dataset.p, n = onIt(s, k, p), all = needs(k)[p], own = min(all - n, have(s, k, p)), can = !no(s, k, p);
         b.className = n >= all ? "done" : can ? "lit" : own ? "wait" : "none";
@@ -290,7 +293,7 @@ export function createRig(g) {
     const touch = {
       pointerdown(e) {
         awake = true;
-        if (e.target.closest?.("[data-r]") || e.button > 0 || turn || over) return;
+        if (e.target.closest?.("[data-r], [data-op]") || e.button > 0 || turn || over) return;
         e.preventDefault();
         if (phase === "won") { left = min(left, 0.42); return; }
         turn = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), how: "" };
@@ -316,7 +319,7 @@ export function createRig(g) {
       pointerup(e) { if (turn?.id !== e.pointerId) return; const j = last?.job; if (j) j.down = false; if (performance.now() - turn.t > 90) eye.w = eye.p = 0; turn = null; },
       pointercancel(e) { touch.pointerup(e); },
       // The finger that has opened all this is still on the glass: where it lets go nothing is meant.
-      click(e) { const b = awake && e.target.closest?.("[data-r]"); if (b) press(b); },
+      click(e) { const b = awake && e.target.closest?.("[data-r], [data-op]"); if (b?.dataset.op) { g.pin(b.dataset.op.slice(4)); tray(); } else if (b) press(b); },
       contextmenu(e) { e.preventDefault(); },
       wheel(e) { eye.w += clamp(e.deltaY, -60, 60) * 0.02; to = null; },
     };
