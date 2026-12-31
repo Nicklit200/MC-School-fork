@@ -15,6 +15,8 @@ const JOINTS = [
   ["up0", 1, -0.212, 1.355, 0], ["low0", 3, -0.212, 1.085, 0], ["hand0", 4, -0.212, 0.815, 0.01],
   ["up1", 1, 0.212, 1.355, 0], ["low1", 6, 0.212, 1.085, 0], ["hand1", 7, 0.212, 0.815, 0.01],
   ["thigh0", 0, -0.095, 0.89, 0], ["shin0", 9, -0.095, 0.46, 0], ["thigh1", 0, 0.095, 0.89, 0], ["shin1", 11, 0.095, 0.46, 0],
+  // What he carries on his back hangs on his shoulders and moves a little for itself.
+  ["load", 1, 0, 1.38, -0.12],
 ];
 const N = JOINTS.length, HOLD = [0, -0.03, 0.03], SOLE = 0.46;
 export const BONES = Object.fromEntries(JOINTS.map(([name], i) => [name, i]));
@@ -70,6 +72,12 @@ export function words({ body, legs, feet, head, back }, look) {
   return w.add(pair ? gloves : "hands:bare");
 }
 const fits = (on, w) => on.some((v) => v.every((q) => w.has(q)));
+// A bag is made so that the thickest armour has room below it. How far it comes nearer when he wears less: until it touches his back.
+function near(w, lady) {
+  const p = kit.bodies[lady].position.array, end = (list, best) => { let z; for (const o of list) for (const i of o.corners) if (abs(p[i * 3]) < 0.11 && p[i * 3 + 1] > 1.06 && p[i * 3 + 1] < 1.36) z = z === undefined ? p[i * 3 + 2] : best(z, p[i * 3 + 2]); return z; };
+  const on = kit.pieces.filter((o) => fits(o.on, w)), back = end(on.filter((o) => !o.bag && !o.strap), min), bag = end(on.filter((o) => o.bag), max);
+  return back === undefined || bag === undefined ? 0 : clamp(back - bag + 0.028, -0.03, 0.09);
+}
 
 // What was put on once stays ready: the list of corners of every set of pieces, the last ones he wore. All of them share the same
 // corners on the graphics chip, so nothing is sent there again but the list.
@@ -86,6 +94,7 @@ function wear(w, lady) {
     g = new T.BufferGeometry();
     g.attributes = kit.bodies[lady];
     g.setIndex(new T.BufferAttribute(all, 1));
+    g.userData.near = near(w, lady);
   }
   kept.set(key, g);
   if (kept.size > MOST) {
@@ -281,11 +290,17 @@ export function person(gear, look) {
   hold.userData.joint = true;
   hold.position.set(...HOLD);
   of("hand1").add(hold);
-  return { g, hips: of("hips"), torso: of("torso"), head: of("head"), arms: [0, 1].map((i) => ({ up: of("up" + i), low: of("low" + i), hand: of("hand" + i) })), legs: [0, 1].map((i) => ({ up: of("thigh" + i), low: of("shin" + i) })), hold, fine: mesh };
+  of("load").position.z += mesh.geometry.userData.near;
+  return { g, hips: of("hips"), torso: of("torso"), head: of("head"), arms: [0, 1].map((i) => ({ up: of("up" + i), low: of("low" + i), hand: of("hand" + i) })), legs: [0, 1].map((i) => ({ up: of("thigh" + i), low: of("shin" + i) })), hold, load: of("load"), fine: mesh };
 }
 
 // ---------- how he stands ----------
 const THIGH = 0.43, mixed = (o, axis, v, k) => { o[axis] += (v - o[axis]) * k; };
+// What he carries on his back is a little late: it goes up when he goes down, and the faster he runs the more. phase, move: as in pose().
+export function jolt(r, phase, move) {
+  r.load.position.y = 0.46 - abs(cos(phase)) * 0.016 * move;
+  r.load.rotation.set(0.05 * move * (0.4 + abs(cos(phase))), 0, sin(phase) * 0.03 * move);
+}
 // At ease: his weight on one leg, the other knee loose, his shoulders hanging the other way, breathing. After a while he shifts to the
 // other leg, and his feet stay where they are. Call it after pose(), in every frame and also with k at 0: what pose() does not touch
 // goes back to where it belongs. k: how much of it, t: the clock, tool: what he holds: it lies on his shoulder, a long one stands upright.
@@ -366,13 +381,14 @@ export function take({ unit, bones, pieces }, buffer, sheet, relief) {
     const on = [p.for].flat().map((v) => v.split(/[&+]/)), corners = [], dye = p.tint === "skin" ? 1 : p.tint === "hair" ? 2 : 0;
     for (const v of on.flat()) known.add(v);
     // Only what is a thing of its own can be torn, not what is seen without it as well.
+    const bag = on.every((v) => v.some((q) => q.startsWith("back:"))), strap = bag && p.id.includes("strap");
     const slots = Object.keys(SLOT).filter((slot) => on.every((v) => v.some((q) => q.startsWith(slot + ":") && !q.endsWith(":none")))), slot = dye ? 0 : SLOT[slots[0]] || 0;
     for (const side of p.sides ? [1, -1] : [1]) {
       for (let i = 0; i < n; i++) {
         const c = at + i, who = [];
         [[place, normal], [place2, normal2]].forEach(([a, b], k) => { for (let x = 0; x < 3; x++) { const s = x ? 1 : side; pos[k][c * 3 + x] = (s * a[i * 3 + x]) / unit; nor[k][c * 4 + x] = s * b[i * 3 + x]; } });
         uv[c * 2] = uvs[i * 2]; uv[c * 2 + 1] = uvs[i * 2 + 1];
-        for (let j = 0; j < 3; j++) if (weights[i * 3 + j]) { const b = joints[i * 3 + j]; who.push([name[side < 0 && b > 2 ? b + 5 : b], weights[i * 3 + j]]); }
+        for (let j = 0; j < 3; j++) if (weights[i * 3 + j]) { const b = joints[i * 3 + j]; who.push([bag && !strap && b === 1 ? BONES.load : name[side < 0 && b > 2 ? b + 5 : b], weights[i * 3 + j]]); }
         who.sort((a, b) => b[1] - a[1]);
         follow(who).forEach(([b, w], j) => { own[c * 4 + j] = b; share[c * 4 + j] = w; });
         mark[c * 2] = dye || (/knee|buckle|badge|plate/.test(p.id) ? 3 : 0);
@@ -381,7 +397,7 @@ export function take({ unit, bones, pieces }, buffer, sheet, relief) {
       for (let i = 0; i < p.m; i += 3) corners.push(at + tris[i], at + tris[i + (side < 0 ? 2 : 1)], at + tris[i + (side < 0 ? 1 : 2)]);
       at += n;
     }
-    list.push({ n: list.length, id: p.id, on, corners });
+    list.push({ n: list.length, id: p.id, on, corners, bag: bag && !strap, strap });
   }
   for (const g of kept.values()) g.dispose();
   kept.clear(); cloth?.dispose(); cloth = null;

@@ -85,7 +85,7 @@ import { createCars, spot as beside2 } from "./cars.js";
 import { createSaddle } from "./saddle.js";
 import * as gear from "./outfit.js";
 import { createTurntable, ridden } from "./turntable.js";
-import { stand as relax } from "./people3d.js";
+import { jolt, stand as relax } from "./people3d.js";
 import { car, twin } from "./car.js";
 import { follow } from "./parking.js";
 import { createCircuits } from "./circuits.js";
@@ -286,6 +286,7 @@ function hold(k = null) {
 function atEase(dt, busy) {
   const calm = combat <= 0 && hero.move < 0.12 && crouch < 0.1 && swing <= 0 && gunAt <= 0 && !job && !busy && !roll && !taken2(), k = hero.calm || 0;
   hero.calm = Math.max(0, Math.min(1, k + (calm ? 2.6 : -7) * dt));
+  jolt(hero, phase, hero.move);
   relax(hero, clock, hero.calm * hero.calm * (3 - 2 * hero.calm), { tool: held?.k, taken: powered(held?.k) });
 }
 // His hands and feet belong to what he sits on or pushes.
