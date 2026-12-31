@@ -233,7 +233,7 @@ export function foundry(k, o) {
     stoke();
     const v = live(t);
     voice("fire", S.roar * (0.16 + 0.5 * S.T) + 0.34 * S.gust, S.T * 0.8 + 0.3 * S.gust, S.good * S.roar);
-    sun.intensity = (4.1 - 1.1 * S.roar) * v; gauge.u.fire.value = v; sun.position.copy(from).addScaledVector(F.u, 0.05 * sin(t * 7.1) + 0.03 * sin(t * 16.3)).addScaledVector(UP, 0.03 * sin(t * 9.7));
+    sun.intensity = (4.1 - 1.1 * S.roar) * v; gauge.u.fire.value = 0.45 * v; sun.position.copy(from).addScaledVector(F.u, 0.05 * sin(t * 7.1) + 0.03 * sin(t * 16.3)).addScaledVector(UP, 0.03 * sin(t * 9.7));
     if (m.green) k.fire.hue(S.green);
     soft.copy(SOFT[0]).lerp(SOFT[1], S.green * 0.8);
     rays.set(0, mouth, 0.62, 0.17 * v, 0.5, soft);
