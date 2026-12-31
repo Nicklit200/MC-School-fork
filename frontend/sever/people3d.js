@@ -63,7 +63,7 @@ class Frame extends T.Skeleton {
 let kit = null;
 // The words that are true of somebody, and whether a piece is worn then: one of its lines has to be true, and all the words of it.
 export function words({ body, legs, feet, head, back }, look) {
-  const w = new Set(["always", look.sex ? "sex:lady" : "sex:man", "sex:" + (look.sex ? 1 : 0), "hair:" + (look.hair ?? 0), "beard:" + (look.sex ? 0 : look.beard ?? 0)]);
+  const w = new Set(["always", "sex:" + (look.sex ? "lady" : "man"), look.sex ? "lady" : "man", "hair:" + (look.hair ?? 0), "beard:" + (look.sex ? 0 : look.beard ?? 0)]);
   for (const [slot, o] of Object.entries({ body, legs, feet, head, back })) w.add(slot + ":" + (o?.k || "none"));
   // Some of what he wears brings its own gloves, as soon as there is a pair of them for it.
   const gloves = "hands:gloves", pair = kit.pieces.some((p) => p.on.some((v) => v.includes(gloves) && v.every((q) => q === gloves || w.has(q))));
@@ -200,7 +200,7 @@ const FRAGMENT = [["#include <common>", `#include <common>
 ["#include <map_fragment>", `#include <map_fragment>
   // Red and green are the relief, blue is how much it shines: cloth not at all, metal most.
   vec4 fine = texture2D(normalMap, vNormalMapUv);
-  diffuseColor.rgb *= vDye;
+  diffuseColor.rgb *= vDye * 1.14;
   if (vTorn.y > .5) {
     gash = edgeOf(vTorn);
     float soft = fwidth(gash) * .7 + .0004, hard = step(1.5, vTorn.y);
@@ -228,14 +228,14 @@ const FRAGMENT = [["#include <common>", `#include <common>
 ["#include <lights_fragment_end>", `#include <lights_fragment_end>
   #if NUM_HEMI_LIGHTS > 0
   {
-    // As on the pictures of the things: a thin line of the sky around whatever looks up, metal mirrors a sky that is not there, and the
-    // shadows are a little warm. All of it is as bright as the sky just is, so nothing glows at night.
+    // As on the pictures of the things: a thin line of the sky around whatever looks up, what shines mirrors a sky that is not there, and
+    // the shadows are warm and never quite dark. All of it is as bright as the sky just is, so nothing glows at night.
     vec3 air = hemisphereLights[0].skyColor, up = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz), away = inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix);
-    float turned = 1. - saturate(dot(geometryNormal, geometryViewDir)), edge = turned * turned * turned, high = smoothstep(-.45, .75, dot(normalize(nonPerturbedNormal), up));
-    reflectedLight.indirectDiffuse *= mix(vec3(1.1, 1., .9), vec3(1.), high);
-    reflectedLight.indirectDiffuse += air * edge * (.12 + .88 * high) * (diffuseColor.rgb * .55 + .02) * 1.6;
-    vec3 mirror = mix(hemisphereLights[0].groundColor * .35, air, smoothstep(-.12, .3, away.y)) * (.55 + .75 * smoothstep(.55, .95, away.y));
-    reflectedLight.indirectSpecular += mirror * material.specularColor * (1. - material.roughness * .75) * (.1 + .3 * edge) * 1.;
+    float turned = 1. - saturate(dot(geometryNormal, geometryViewDir)), edge = turned * turned * turned, high = smoothstep(-.5, .7, dot(normalize(nonPerturbedNormal), up)), shine = fine.b * (1. - gashed);
+    reflectedLight.indirectDiffuse *= mix(vec3(1.42, 1.24, 1.08), vec3(1.16), high);
+    reflectedLight.indirectDiffuse += air * edge * (.15 + .85 * high) * (diffuseColor.rgb * .8 + .018) * .85;
+    vec3 mirror = mix(hemisphereLights[0].groundColor * .3, air, smoothstep(-.15, .35, away.y)) * (.5 + .9 * smoothstep(.5, .95, away.y));
+    reflectedLight.indirectSpecular += mirror * mix(vec3(.05), diffuseColor.rgb * .9 + .06, smoothstep(.7, .95, shine)) * shine * shine * (.35 + edge);
   }
   #endif`]];
 let cloth = null;
@@ -360,7 +360,7 @@ export function take({ unit, bones, pieces }, buffer, sheet, relief) {
     const { n } = p, part = (Kind, size) => { const v = new Kind(buffer, o, n * size); o += v.byteLength; return v; }, place = part(Int16Array, 3), place2 = p.lady ? part(Int16Array, 3) : place, uvs = part(Uint16Array, 2), tris = new Uint16Array(buffer, o, p.m);
     o += tris.byteLength;
     const normal = part(Int8Array, 3), normal2 = p.lady ? part(Int8Array, 3) : normal, joints = part(Uint8Array, 3), weights = part(Uint8Array, 3);
-    const on = [p.for].flat().map((v) => v.split("&")), corners = [], dye = p.tint === "skin" ? 1 : p.tint === "hair" ? 2 : 0;
+    const on = [p.for].flat().map((v) => v.split(/[&+]/)), corners = [], dye = p.tint === "skin" ? 1 : p.tint === "hair" ? 2 : 0;
     for (const v of on.flat()) known.add(v);
     // Only what is a thing of its own can be torn, not what is seen without it as well.
     const slots = Object.keys(SLOT).filter((slot) => on.every((v) => v.some((q) => q.startsWith(slot + ":") && !q.endsWith(":none")))), slot = dye ? 0 : SLOT[slots[0]] || 0;
