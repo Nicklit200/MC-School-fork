@@ -658,7 +658,7 @@ describe('Sever storehouse in the game', () => {
       return text
     }
     s.bag[0] = { k: 'stone', n: 8 }
-    expect(faint()).toMatch(/^Вы потеряли сознание.*Все вещи целы\./)
+    expect(faint()).toMatch(/^Вы потеряли сознание.*все вещи целы\./)
     expect([of(s.chest, 'stone'), of(s.bag, 'stone')]).toEqual([8, 0])
     s.chest.fill({ k: 'log', n: 20 })
     s.bag[0] = { k: 'stone', n: 8 }

@@ -243,7 +243,7 @@ describe('Sever: dying in the game', () => {
     g.hurtHero(500)
     const now = written(), all = [...now.bag, ...now.chest]
     expect([inv.sumOf(all, 'log'), inv.sumOf(all, 'bandage'), inv.sumOf(all, 'axe'), now.wave, now.raid]).toEqual([11, 3, 1, 0, null])
-    expect([text('.dialog h1'), text('.dialog p'), $('#overlay').className]).toEqual(['Вы потеряли сознание', 'Причина: зомби. Вас отнесли в дом. Все вещи целы. Орда ушла.', 'view-dialog'])
+    expect([text('.dialog h1'), text('.dialog p'), $('#overlay').className]).toEqual(['Вы потеряли сознание', 'Причина: зомби. Вы очнётесь в доме, все вещи целы. Орда ушла.', 'view-dialog'])
     await press()
     expect([s.zone, s.wave]).toEqual([0, 0])
   })

@@ -345,8 +345,8 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
     flash = Math.max(0, flash - 0.03);
     few.classList.toggle("hit", flash > 0);
     $(".way .line i").style.width = (p * 100).toFixed(1) + "%";
-    // Red is only where somebody still waits.
-    dots.forEach((d, i) => d.classList.toggle("off", marks[i].m < run.m || !quietAt[road.groups.indexOf(marks[i].g)]));
+    // Red is only where somebody still waits, and nowhere any more when he has got the last of them.
+    dots.forEach((d, i) => d.classList.toggle("off", marks[i].m < run.m || soon() >= 100 || !quietAt[road.groups.indexOf(marks[i].g)]));
     const fire = $(".fire");
     fire.hidden = !gun || over || !!run.off || inside || tour;
     const hot = $(".boost");

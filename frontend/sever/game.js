@@ -1334,9 +1334,9 @@ function die(from) {
   const out = !!s.zone, lost = s.wave, horde = s.raid === "horde", foe = foes.filter((f) => f.alert && !hidden(f) && dist(f) < 3).sort((a, b) => dist(a) - dist(b))[0], end = perish(out), { who, home } = end;
   const left = who ? who.name + form(who.k, " отбился и ждёт вас там, где вы его нашли.", " отбилась и ждёт вас там, где вы её нашли.") : "";
   if (out) { topple(foe); return doom("Причина: " + from, { ...end, more: left.slice(0, -1) }, comeTo); }
-  // At home he is not dead: he is carried into the house, and nothing is lost.
+  // At home he is not dead: he comes to in his house, and nothing is lost.
   const stuck = home?.lack.length ? " Склад полон, часть вещей осталась " + stayed(home.lack) + ". " + wider(s) + "." : "";
-  panel.open("dialog", { title: "Вы потеряли сознание", text: "Причина: " + from + ". Вас отнесли в дом. Все вещи целы." + stuck + (horde ? " Орда ушла" + (battered() ? ", но забор побит." : ".") : lost ? " Сигнал прервался, передачу придётся начать заново." : "") + (left && " " + left), actions: [["Очнуться дома", comeTo]] });
+  panel.open("dialog", { title: "Вы потеряли сознание", text: "Причина: " + from + ". Вы очнётесь в доме, все вещи целы." + stuck + (horde ? " Орда ушла" + (battered() ? ", но забор побит." : ".") : lost ? " Сигнал прервался, передачу придётся начать заново." : "") + (left && " " + left), actions: [["Очнуться дома", comeTo]] });
 }
 // One rule for the fog and for every place out there: he is at home, what was in his backpack is gone, what he has in his hands and on
 // himself is not, and what he has come on is home as well with all that lies in its box, on the shelves by now. It is written down in
@@ -1352,11 +1352,8 @@ function perish(out) {
   s.trips++;
   const home = s.count["open:chest"] ? unload(s) : null;
   delete s.took;
-  // Where he wakes up. For the last picture of him he is still where he was.
-  const at = [s.x, s.z];
   [s.x, s.z] = RECOVER;
   save();
-  [s.x, s.z] = at;
   return { lost, home, who };
 }
 // The card, over the picture that gets dark and red, see doom.js. then: what happens when he taps on.
@@ -1364,12 +1361,13 @@ let trunk = null;
 function doom(why, { lost, home, more }, then) {
   trunk = home;
   document.body.classList.add("dead");
-  panel.open("dialog", { look: "doom", title: "Вы погибли", body: verdict({ why, lost, more, art: (k) => panel.art(k) }), actions: [["Домой", then]] });
+  panel.open("dialog", { look: "doom", title: "Вы погибли", body: verdict({ why, lost, more, art: (k) => panel.art(k) }), actions: [["Домой", then]], onClose() { grave = null; document.body.classList.remove("dead"); } });
 }
-// He falls: away from the one who has got him, on his back or on his face. Everything else stands still.
+// He falls: away from the one who has got him, on his back or on his face. Everything else stands still. For the game he is at home
+// already, so only where his figure stands counts here.
 let grave = null;
 function topple(foe) {
-  const p = hero.g.position, front = !foe || Math.cos(Math.atan2(foe.x - s.x, foe.z - s.z) - facing) > -0.2, off = saddle.way ? 0.9 : 0.35, a = foe ? Math.atan2(s.x - foe.x, s.z - foe.z) : facing + Math.PI;
+  const p = hero.g.position, a = foe ? Math.atan2(p.x - foe.x, p.z - foe.z) : facing + Math.PI, front = Math.cos(a - facing) < 0.2, off = saddle.way ? 0.9 : 0.35;
   grave = { t: 0, from: p.clone(), to: [p.x + Math.sin(a) * off, floorY + 0.14, p.z + Math.cos(a) * off], turn: hero.g.rotation.y, over: front ? -1.42 : 1.42, arms: hero.arms.map((v) => v.up.rotation.z), eye: cam.position.clone() };
   // What was drawn on the ground for him he needs no more.
   ring.visible = foeRing.visible = arrow.visible = false;
@@ -1395,8 +1393,7 @@ function comeTo() {
   veil.className = "on";
   void veil.offsetWidth;
   veil.style.transition = "";
-  grave = trunk = null;
-  document.body.classList.remove("dead");
+  trunk = null;
   load();
   saddle.upright(hero);
   [s.x, s.z] = RECOVER;
