@@ -43,11 +43,18 @@ export function hull(rows, { thick = 0, ring = false, flip = false, front = fals
 // Cloth, leather and rope change their form under his hand. Such a thing is told as a list of skins for every state it can be in: [kind,
 // colour, rows, more], see hull() in brushes.js. It is drawn as it is at the very end. A point is [along, down, x, how deep in truth].
 export const lay = (o, list) => { for (const [kind, hex, rows, more] of list) o.skin(kind, hex, rows, more); };
-// The same skins once more for another state: only the corners move. now: every step knows no more than its own number of the state.
+// The same skins once more for another state: only the corners move. now: every step knows no more than its own number of the state. How it
+// is before and after a step is asked for again and again when the table is laid, so that is kept.
 export function bend(group, skins, more) {
-  const now = Object.assign((group.userData.now ??= {}), more), kinds = new Map();
-  for (const [kind, , rows, how] of skins(now)) { const k = ["wood", "bark", "rock", "canvas"].includes(kind) ? "atlas" : kind; if (!kinds.has(k)) kinds.set(k, []); kinds.get(k).push(hull(rows, how)); }
-  [...kinds.values()].forEach((list, i) => { const m = group.children[0].children[i], { position: p, normal: n } = m.geometry.attributes; let k = 0; for (const { pos, nor } of list) { p.array.set(pos, k); n.array.set(nor, k); k += pos.length; } p.needsUpdate = n.needsUpdate = true; m.frustumCulled = false; });
+  const now = Object.assign((group.userData.now ??= {}), more), old = (group.userData.old ??= new Map()), whole = Object.values(now).flat().every((v) => v === 0 || v === 1), key = whole && JSON.stringify(now), meshes = group.children[0].children;
+  let list = whole && old.get(key);
+  if (!list) {
+    const kinds = new Map();
+    for (const [kind, , rows, how] of skins(now)) { const k = ["wood", "bark", "rock", "canvas"].includes(kind) ? "atlas" : kind; if (!kinds.has(k)) kinds.set(k, []); kinds.get(k).push(hull(rows, how)); }
+    list = [...kinds.values()];
+    if (whole) { list = list.map((l) => { const all = l.reduce((n, q) => n + q.pos.length, 0), pos = new Float32Array(all), nor = new Float32Array(all); let k = 0; for (const q of l) { pos.set(q.pos, k); nor.set(q.nor, k); k += q.pos.length; } return [{ pos, nor }]; }); old.set(key, list); }
+  }
+  list.forEach((l, i) => { const m = meshes[i], { position: p, normal: n } = m.geometry.attributes; let k = 0; for (const { pos, nor } of l) { p.array.set(pos, k); n.array.set(nor, k); k += pos.length; } p.needsUpdate = n.needsUpdate = true; m.frustumCulled = false; });
 }
 // Only while it really happens, not when a saved game is laid out again: chips are asked for, and none come.
 export const happens = (c) => { let on = false; c.chip(0, 0, 0, 0, { get far() { on = true; return 0; } }); return on; };

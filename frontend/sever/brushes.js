@@ -93,7 +93,7 @@ export function remains(o, step) {
 // The same as lines on paper. add(how high, path, { thin, open, fat }), ring(along, down, r).
 export const pens = ({ add, ring, round, self }) => ({
   soft: (kind, hex, pts, thick, { x = 0, seam, deep = 0.018 } = {}) => { let l = round(pts); if (l.reduce((a, [p, q], i) => a + p * l[(i + 1) % l.length][1] - l[(i + 1) % l.length][0] * q, 0) < 0) l = [...l].reverse(); add(thick / 2 - x, l); return seam === undefined ? self() : add(thick / 2 - x + 0.0005, inset(l, inwards(l), deep), { thin: true }); },
-  skin: (kind, hex, rows, { thin, fine } = {}) => { if (fine) return self(); const { pos } = hull(rows), l = []; let top = 1e9; for (let i = 0; i < pos.length; i += 3) { l.push(pos[i + 1], pos[i + 2]); top = min(top, pos[i]); } const [path] = rings(mask(l, 0.004)); return path ? add(-top, path, { thin }) : self(); },
+  skin: (kind, hex, rows, { thin, fine } = {}) => { if (fine) return self(); const { pos } = hull(rows), l = []; let top = 0; for (let i = 0; i < pos.length; i += 3) { l.push(pos[i + 1], pos[i + 2]); top -= (pos[i] * 3) / pos.length; } const [path] = rings(mask(l, 0.005)); return path ? add(top, path, { thin }) : self(); },
   stitches: (hex, pts, { closed = false, x = 0 } = {}) => add(-x, pts.map(([a, b]) => [a, b]), { thin: true, open: !closed }),
   dish: (kind, hex, pts, a, b, { x = 0 } = {}) => add(max(...pts.map(([, h]) => h)) - x, ring(a, b, max(...pts.map(([r]) => r)))),
   lump: (kind, hex, a, b, [w, h, up], { x = 0, turn = 0, seed = 0 } = {}) => add(up / 2 - x, Array.from({ length: 11 }, (_, i) => { const v = (i / 11) * 2 * P, r = 0.44 + 0.07 * sin(i * 2.7 + seed), p = cos(v) * w * r, q = sin(v) * h * r; return [a + p * cos(turn) - q * sin(turn), b + p * sin(turn) + q * cos(turn)]; })),
