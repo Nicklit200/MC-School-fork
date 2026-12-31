@@ -89,9 +89,11 @@ const LIES = {
 };
 // The reasons of the car in fewer words.
 const SHORT = [["гараж с воротами", "Сначала постройте гараж с воротами"], ["закатите", "Сначала закатите «Гром» в гараж"], ["механик", "Нужен механик. Ищите живых людей"], ["3 уровня", "Сначала улучшите гараж до 3 уровня"], ["схема", "Нужна схема двигателя из бункера"], ["вернитесь", "Собирать можно только дома"], ["атаку", "Сначала отбейте атаку"]];
+// Where a thing is made, when it is not the bench.
+const MAKES = { saw: "пилят на столярном столе", furnace: "плавят в печи", smithy: "куют в кузнице" };
 // Can he make it himself? Then a button leads to where.
 export const made = (p) => !!RECIPES[p];
-export const whence = (k, p) => (WORD[p] || ITEMS[p].name) + ": " + (LIES[p] || (made(p) ? "делают на верстаке" : FROM[p]));
+export const whence = (k, p) => (WORD[p] || ITEMS[p].name) + ": " + (LIES[p] || (made(p) ? MAKES[RECIPES[p].at] || "делают на верстаке" : FROM[p]));
 // What the hand says at the stand.
 export const label = (s, k) => (!on(s, k, RIG[k].first) && k !== "grom" ? (own(s, RIG[k].first) ? "Поставить раму" : k === "bike" ? "Подставка для велосипеда" : "Подставка для мотоцикла") : RIG[k].make);
 export const DONE = "Готово. Поехали!";
