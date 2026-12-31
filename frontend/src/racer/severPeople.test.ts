@@ -82,15 +82,17 @@ describe('Sever hero without his pictures', () => {
     people.take(...sheet())
     const real = survivor(s)
     expect(real.fine.isSkinnedMesh).toBe(true)
-    const places = (r: any) => { r.g.updateMatrixWorld(true); return [r.hips, r.torso, r.head, ...r.arms.flatMap((a: any) => [a.up, a.low, a.hand]), ...r.legs.flatMap((l: any) => [l.up, l.low]), r.hold].map((o) => new T.Vector3().setFromMatrixPosition(o.matrixWorld).toArray().map((v) => +v.toFixed(3) + 0)) }
+    const places = (r: any) => { r.g.updateMatrixWorld(true); return [r.hips, r.torso, r.head, ...r.arms.flatMap((a: any) => [a.up, a.low, a.hand]), ...r.legs.flatMap((l: any) => [l.up, l.low]), r.hold].map((o) => new T.Vector3().setFromMatrixPosition(o.matrixWorld).toArray().map((v: number) => +v.toFixed(3) + 0)) }
     expect(places(real)).toEqual(places(old))
     // And they go on doing so whatever he does.
     for (const what of [{ phase: 1.2, move: 1 }, { crouch: 1 }, { act: 0.5, chop: true }, { aim: 1 }]) { for (const r of [old, real]) pose(r, { idle: 1, ...what }); expect(places(real)).toEqual(places(old)) }
     for (const r of [old, real]) { r.g.position.set(0, 0, 0); somersault(r, 0.2, 0.7) }
     expect(places(real)).toEqual(places(old))
   })
-  it('is the old one as well when one of his things has not been painted yet', () => {
+  it('is the old one as well when one of his things has not been made yet, though his neck and his hair know its name', () => {
     const [list, bin] = sheet()
+    people.take({ ...list, pieces: list.pieces.filter((p: any) => !p.id.startsWith('jacket')) }, bin, {})
+    expect([survivor({ look: LOOK, gear: wearing({ ...FULL, body: 'vest' }) }), survivor({ look: LOOK, gear: wearing(FULL) })].map((r) => !!r.fine)).toEqual([true, false])
     people.take({ ...list, pieces: list.pieces.filter((p: any) => p.id !== 'visor') }, bin, {})
     expect([survivor({ look: LOOK, gear: wearing(FULL) }), survivor({ look: LOOK, gear: wearing({ ...FULL, head: 'visor' }) })].map((r) => !!r.fine)).toEqual([true, false])
   })
@@ -100,6 +102,7 @@ describe('Sever hero without his pictures', () => {
 describe('Sever hero on his way into the game', () => {
   async function start() {
     vi.resetModules()
+    // @ts-ignore: three comes without types
     const three: any = await import('three'), open: Record<string, { come: (v?: any) => void; lost: () => void }> = {}, name = (url: string) => url.replace(/[?#].*$/, '').split('/').pop()!
     vi.spyOn(three.FileLoader.prototype, 'load').mockImplementation(function (this: any, url: any, on: any, _: any, off: any) { this.manager.itemStart(url); open[name(url)] = { come: (v) => { on(v); this.manager.itemEnd(url) }, lost: () => { off?.(new Error('lost')); this.manager.itemError(url); this.manager.itemEnd(url) } } } as any)
     vi.spyOn(three.TextureLoader.prototype, 'load').mockImplementation(function (this: any, url: any, on: any, _: any, off: any) {
@@ -188,7 +191,7 @@ describe.each([['a sheet of the test', true], ['the sheet of the game', false]])
   // As much of an outfit as there is.
   const only = (v: Record<string, string | null>) => Object.fromEntries(Object.entries(v).filter(([slot, k]) => !k || HAS[slot].includes(k)))
   beforeAll(() => {
-    const files = own ? sheet() : real(), words = new Set(files[0].pieces.flatMap((p: any) => p.for.flatMap((v: string) => v.split('&'))))
+    const files = own ? sheet() : real(), words = new Set(files[0].pieces.filter((p: any) => !p.tint).flatMap((p: any) => p.for.flatMap((v: string) => v.split('&'))))
     people.take(...files)
     for (const slot of SLOTS) HAS[slot] = WEAR[slot].filter((k) => words.has(slot + ':' + k))
   })

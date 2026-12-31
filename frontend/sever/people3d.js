@@ -568,7 +568,8 @@ export function take({ v, sheet: size, unit, bones, pieces }, buffer, sheet) {
   let at = 0;
   for (const { p, a, b, joints, weights } of both) {
     const on = [p.for].flat().map((v) => v.split(/[&+]/)), corners = [], dye = { skin: 1, hair: 2, stubble: 4 }[p.tint] || 0;
-    for (const v of on.flat()) known.add(v);
+    // His skin and his hair look out of something, that does not mean that it has been made.
+    if (!dye) for (const v of on.flat()) known.add(v);
     // Only what is a thing of its own can be torn, not what is seen without it as well.
     const bag = on.every((v) => v.some((q) => q.startsWith("back:"))), strap = bag && p.id.includes("strap");
     const slots = Object.keys(SLOT).filter((slot) => on.every((v) => v.some((q) => q.startsWith(slot + ":") && !q.endsWith(":none")))), slot = dye ? 0 : SLOT[slots[0]] || 0, hard = /knee|buckle|badge|plate/.test(p.id) ? 3 : 0;
