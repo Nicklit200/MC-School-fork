@@ -174,10 +174,10 @@ const crease = (a, d) => creased(CREASED, a, d);
 // Where a point of the open cloth lies when it is folded so far, from 0 to 1. The far edge comes a little later than the rest.
 function folded(a, d, over) {
   const { fold, round: r, w } = LOOM, up = fold - d, wave = 0.003 * sin(a * 17 + d * 9) * sin(d * 21 + 1) + 0.0018 * sin(a * 31 - d * 14), soften = over ** 3;
-  let b = d, h = 0.0085 + wave + 0.003 * (a / w) ** 2 + crease(a, d) * soften * 1.35;
+  let b = d, h = max(0.0115, 0.0125 + wave) + 0.003 * (a / w) ** 2 + crease(a, d) * soften * 1.35;
   if (up > 0 && over > 0) {
     const turn = over * P, bend = (-1.7 * sin(over * P)) / fold, n = 14, step = up / n, low = d > 0.06 ? 0 : 1;
-    b = fold; h = 0.0085 + wave * (1 - over);
+    b = fold; h = max(0.0115, 0.0125 + wave * (1 - over));
     for (let i = 0; i < n; i++) { const s = (i + 0.5) * step, v = min(turn, s / r) + bend * max(0, s - r * turn) * 0.9; b -= cos(v) * step; h += sin(v) * step; }
     // On top it lies softly: high at the fold, flat towards its edge, a little askew, and one corner has turned over.
     h += soften * (wave * 1.4 + crease(a, d) * 1.5 - 0.015 * span(up, 0.04, fold));
@@ -239,7 +239,7 @@ const rip = (() => { const r = dice(61); return Array.from({ length: NS + 1 }, (
 // open: how far the packet has unfolded, rolled: how much of the winding is done, flap: how high the free end is still in the air.
 function strip(s, v, { open = 1, rolled = 0, flap = 0 }) {
   const { half, into, core, turn, left } = GAUZE, long = GAUZE.long, k = clamp(floor((s / long) * NS), 0, NS), in2 = into * rolled, b0 = v * half + (abs(v) > 0.99 ? rip[k][v > 0 ? 1 : 0] * (s < in2 ? 0.3 : 1) : 0), wave = 0.0022 * sin(s * 23 + v) * sin(v * 2.4 + s * 7);
-  let a = left + s - 0.5 * in2, h = 0.0075 + wave, b = b0;
+  let a = left + s - 0.5 * in2, h = 0.0095 + wave, b = b0;
   if (open < 1) {
     const q = PACK[clamp(Math.round((s / long) * (PACK.length - 1)), 0, PACK.length - 1)], back = floor(s / 0.23) % 2, t = (s % 0.23) / 0.23;
     a = mix(MID + q[0], a, open); h = mix(0.004 + q[1] * 1.15 + wave * 0.6, h, open) + sin(open * P) * (0.02 + 0.075 * back * sin(t * P));
@@ -247,7 +247,7 @@ function strip(s, v, { open = 1, rolled = 0, flap = 0 }) {
   }
   if (rolled > 0) {
     const R = sqrt(core ** 2 + (turn * in2) / P), at = left + 0.5 * in2;
-    if (s < in2) { const r = sqrt(core ** 2 + (turn * max(0, s)) / P), w = (2 * P * (R - r)) / turn; a = at - r * sin(w); h = 0.0075 + R - r * cos(w); b = b0 + 0.0045 * sin(w * 0.8 + 1) * rolled; }
+    if (s < in2) { const r = sqrt(core ** 2 + (turn * max(0, s)) / P), w = (2 * P * (R - r)) / turn; a = at - r * sin(w); h = 0.0095 + R - r * cos(w); b = b0 + 0.0045 * sin(w * 0.8 + 1) * rolled; }
     else { const t = (s - in2) / max(0.05, long - in2), free = rolled ** 2; b = b0 + free * 0.04 * t ** 2; a -= free * 0.02 * t * v; h += free * (0.011 * sin(t * P * 1.6) ** 2 * (1 + 0.5 * v) + flap * 0.11 * sin(t * P * 0.75) * t); }
   }
   return [a, b, -h];
@@ -361,7 +361,7 @@ export const KIT = {
     where: "hand", scale: 460, at: [30, -6], show: "sway", left: "fiber",
     parts: [
       {
-        id: "sheaf", name: "Пучок", at: [-206, 96, -8], from: [-0.06, 0.05], sound: "rope",
+        id: "sheaf", name: "Пучок", at: [-198, 97, -8], from: [-0.06, 0.05], sound: "rope",
         draw(o) {
           const done = stalks(1, 99, START), bundle = stalks(0, 0, START), r = dice(5), lines = rope(99, 1, START), T = COIL.thick, [ea, eb] = KNOT.at(-1), [fa, fb] = KNOT.at(-4), run = Math.atan2(eb - fb, ea - fa);
           // It lies there tied with a stalk. The page shows it like that.
@@ -389,7 +389,8 @@ export const KIT = {
         const how = q.twist || START;
         if (u < 1) {
           const at = floor(u * 26);
-          if (at > (q.bit || 0)) { const w = how.from + how.way * u * 4 * P; c.chip(cos(w) * COIL.mid, sin(w) * COIL.mid, 1, STRAW[at % 5], { far: 0.2, size: 4, long: 3.6 }); }
+          // Bits of straw fly off, and the ring gives way a little under his finger.
+          if (at > (q.bit || 0)) { const w = how.from + how.way * u * 4 * P; c.push(cos(w) * 20, sin(w) * 20, how.way * 0.03); c.chip(cos(w) * COIL.mid, sin(w) * COIL.mid, 1, STRAW[at % 5], { far: 0.2, size: 4, long: 3.6 }); }
           q.bit = at;
           return twine(c, 1, u * 4 * P, 0, how);
         }
@@ -476,7 +477,9 @@ export const KIT = {
     last: {
       do: "turn", text: "Скатайте бинт", on: "strip", at: [-0.26, 0], turns: 1.5, sound: "desk-cloth",
       show(u, c) {
-        const wet = c.part("berries");
+        const wet = c.part("berries"), at = floor(u * 9);
+        if (c.live && u < 1 && at > (c.q.bit || 0)) c.push(16, 0, 0.03);
+        c.q.bit = at;
         if (u < 1 || !c.live) return gauze(c, wet, { rolled: u }, 1);
         // The free end is still in the air and comes down.
         gauze(c, wet, { rolled: 1, flap: 1 }, 1);
