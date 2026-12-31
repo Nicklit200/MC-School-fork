@@ -125,13 +125,14 @@ describe('Sever fields in the fog', () => {
     expect(fair(-12, door, 3.2)).toBe(true)
   }, 60000)
 
-  it('are as hard as they should be: a sleepy one hardly ever, a normal one more often than not, a good one nearly always', async () => {
+  it('are as hard as they should be: on the first one a sleepy one hardly ever, a normal one nearly always', async () => {
     const N = 40, share = async (road: any, o: object) => { let ok = 0; for (let seed = 1; seed <= N; seed++, await breathe()) ok += go(road, { seed, ...o }).run.state === 'done' ? 1 : 0; return ok / N }
     const sleepy = await share(bor, { kind: 'sleepy' }), normal = await share(bor, { kind: 'normal' }), good = await share(bor, { kind: 'good' })
     expect(sleepy).toBeLessThan(0.28)
-    expect(normal).toBeGreaterThan(0.45)
-    expect(normal).toBeLessThan(0.8)
-    expect(good).toBeGreaterThan(0.74)
+    // On the very first road he has next to nothing to shoot with: whoever looks where he runs comes through without it.
+    expect(normal).toBeGreaterThan(0.7)
+    expect(normal).toBeLessThan(0.98)
+    expect(good).toBeGreaterThan(0.82)
     expect(await share(quarry, { kind: 'normal' })).toBeLessThan(normal)
     // With what he can carry it gets clearly better.
     expect(await share(bor, { kind: 'normal', knife: true, armor: 35, shots: 14, aim: (p: number) => 75 - 20 * p, rate: 0.5 })).toBeGreaterThan(Math.min(0.86, normal + 0.12))
@@ -329,15 +330,15 @@ describe('Sever roads that get free', () => {
   }
   it('count everybody he gets, whoever it was, and only when he arrives', () => {
     const s = {}
-    expect(runs.map(total)).toEqual([24, 52, 40, 56, 60, 72, 48, 52, 56, 52, 72])
+    expect(runs.map(total)).toEqual([16, 52, 40, 56, 60, 72, 48, 52, 56, 52, 72])
     // The story asks for all of them on the first road, not for half.
     expect(STEPS.flatMap((v: any) => v.tasks).find((v: any) => v.key === 'clear:bor').n).toBe(total(bor))
     const lost = startRun(s, bor, false, 5)
     Object.assign(lost, { killed: ['f0', 'f1'], state: 'lost' })
     expect(finishRun(s, lost)).toBeNull()
-    expect(sum(left(s, bor))).toBe(24)
+    expect(sum(left(s, bor))).toBe(16)
     const { run, result } = got(s, bor, 7, 6)
-    expect([result.killed, sum(result.left), result.freed]).toEqual([7, 17, false])
+    expect([result.killed, sum(result.left), result.freed]).toEqual([7, 9, false])
     // A finish counts once.
     const state = JSON.stringify(s)
     expect(finishRun(s, run)).toEqual(result)
@@ -347,12 +348,12 @@ describe('Sever roads that get free', () => {
     const near = {}, one = startRun(near, bor, true, 9)
     one.foes.push({ id: 'x', z: bor.length - bor.groups[0].at })
     Object.assign(one, { killed: ['x'], state: 'done' })
-    expect(finishRun(near, one).left).toEqual([5, 6, 6, 6])
+    expect(finishRun(near, one).left).toEqual([3, 4, 4, 4])
   })
 
   it('get thinner with everybody who is gone, but the crowd stays a crowd to the end', async () => {
     const placed = async (dead: number) => { let n = 0; for (let seed = 1; seed <= 6; seed++, await breathe()) n += go(bor, { kind: 'good', seed, hp: 1e5, max: 1e5, s: { roads: { bor: { dead: everybody(bor).slice(0, dead) } } } }).run.foes.length; return n / 6 }
-    const all = await placed(0), half = await placed(12), one = await placed(23)
+    const all = await placed(0), half = await placed(8), one = await placed(15)
     expect(half).toBeLessThan(all)
     expect(one).toBeLessThan(half)
     expect(one).toBeGreaterThan(all * 0.45)
@@ -385,7 +386,7 @@ describe('Sever roads that get free', () => {
       for (const r of runs) expect(isClear(q, r), ids.join() + r.id).toBe(false)
     }
     // The same for a game that knows the wide fields already, when the district has grown.
-    const wide: any = { roads: { bor: { v: 2, of: 24, dead: everybody(bor) }, quarry: { v: 2, of: 40, dead: everybody(quarry) } } }
+    const wide: any = { roads: { bor: { v: 2, of: 24, dead: Array.from({ length: 24 }, (_, i) => 'x' + i) }, quarry: { v: 2, of: 40, dead: everybody(quarry) } } }
     expect([4, 5, 6].filter((i) => !lockOf(wide, i))).toEqual([])
     widened(wide)
     expect([4, 5, 6].filter((i) => !lockOf(wide, i))).toEqual([4])
@@ -398,7 +399,7 @@ describe('Sever roads that get free', () => {
     expect(returned(s)).toBe(true)
     expect(s.fog).toBe(2)
     for (const r of runs) expect(isClear(s, r)).toBe(false)
-    expect([sum(left(s, bor)), sum(left(s, quarry))]).toEqual([24, 40])
+    expect([sum(left(s, bor)), sum(left(s, quarry))]).toEqual([16, 40])
     expect([1, 2, 3, 4, 5, 6].filter((i) => !lockOf(s, i))).toEqual([1, 2, 3, 4])
     expect(progressOf(s, bor).been).toBe(true)
     // What was closed opens as before.
@@ -408,7 +409,7 @@ describe('Sever roads that get free', () => {
     expect([returned({}), returned({ roads: 'x' }), returned({ roads: { bor: {} } })]).toEqual([false, false, false])
     // If one day more or fewer live on a road, the share he has got stays.
     const more = { roads: { bor: { v: 2, of: 12, dead: ['fence1', 'fence2', 'hay1'] }, quarry: { v: 2, of: 12, dead: Array.from({ length: 12 }, (_, i) => 'x' + i) } } }
-    expect([sum(left(more, bor)), isClear(more, quarry)]).toEqual([18, true])
+    expect([sum(left(more, bor)), isClear(more, quarry)]).toEqual([12, true])
   })
 
   it('lead everywhere only through the fog, until they are free', () => {
@@ -463,7 +464,7 @@ describe('Sever roads that get free', () => {
 
   it('survive a damaged save and do not lead beyond the motorcycle', () => {
     const s = { roads: { bor: { dead: ['fence1', 'nobody', 'fence1', 7, null], queue: { hay: ['hay3', 'x'], tree: null } } } }
-    expect(left(s, bor)).toEqual([5, 6, 6, 6])
+    expect(left(s, bor)).toEqual([3, 4, 4, 4])
     // Numbers and words where lists belong.
     for (const roads of [5, 'x', [1], { bor: 7 }, { bor: 'x' }, { bor: { dead: 'fence1', of: 'many' } }, { bor: { dead: 3, of: -4 } }, { bor: null }]) expect(left({ roads }, bor)).toEqual([6, 6, 6, 6])
     expect([ROADS.air.by, isRun(ROADS.air), ROADS.air.needs[0]]).toEqual(['moto', false, 'Мотоцикл'])

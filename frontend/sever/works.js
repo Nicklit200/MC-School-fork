@@ -27,7 +27,7 @@ export const LESS = 0.8, SLOW = 2, SWIFT = 1.2, ROW = 3, MOST = 60, STOCK = 20;
 const SEC = {
   plank: 2.5, birchplank: 2.5, oakplank: 4, mapleplank: 4, beam: 18, chainsaw: 60,
   ingot: 4, copperbar: 4, steel: 10, titanbar: 10, spring: 7, tube: 14, receiver: 18, plate: 7, disc: 10, armorplate: 18,
-  machete: 20, crowbar: 16, vest: 30, helmet: 30, armor: 90, pads: 30, berets: 25, bigpack: 30, cutter: 45, sledge: 30,
+  machete: 20, crowbar: 16, vest: 30, helmet: 30, armor: 90, pads: 30, berets: 25, bigpack: 30, armypack: 45, cutter: 45, sledge: 30,
   powder: 5, pistol: 60, shotgun: 90, rifle: 90, crossbow: 90, smg: 120, minigun: 240, section: 18, titanarmor: 180, cararmor: 180,
   wrench: 20, fuel: 10,
   skewer: 7, omelet: 7, broth: 8, ragout: 10, porridge: 10, soup: 12, pie: 15,
@@ -308,7 +308,7 @@ const low = (k) => { const { name } = ITEMS[k]; return name[0].toLowerCase() + n
 export const list = (o) => Object.entries(o).map(([k, n]) => low(k) + (n > 1 ? ", " + n : "")).join("; ");
 // What a master does with his hands, in one word before the thing.
 export const DOES = { smeltery: "Плавит", furnace: "Плавит", smithy: "Куёт", bench: "Куёт", gunbench: "Собирает", sawmill: "Пилит", saw: "Пилит", stove: "Готовит", garage: "Собирает" };
-const WOOD = ["beam", "chainsaw"], SEWN = ["bigpack", "pads", "berets"], MIXED = ["powder", "fuel"], PUT = ["pistol", "shotgun", "rifle", "crossbow", "smg", "minigun", "cutter", "chainsaw"];
+const WOOD = ["beam", "chainsaw"], SEWN = ["bigpack", "armypack", "pads", "berets"], MIXED = ["powder", "fuel"], PUT = ["pistol", "shotgun", "rifle", "crossbow", "smg", "minigun", "cutter", "chainsaw"];
 export const doing = (t, k) => (PUT.includes(k) ? "Собирает" : SEWN.includes(k) ? "Шьёт" : MIXED.includes(k) ? "Смешивает" : WOOD.includes(k) ? "Делает" : DOES[t]) + ": " + low(k);
 // What he does there when nothing is ordered, or while something is missing.
 export const TIDY = { smeltery: "Чистит печь", smithy: "Точит инструмент", sawmill: "Сметает опилки" };
