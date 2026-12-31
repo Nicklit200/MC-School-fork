@@ -430,24 +430,18 @@ describe('«Гром» in the game', () => {
     expect(s.riding).toBe('')
   })
 
-  it('stands in the window before the outing when he sits in it, and the map tells what each vehicle can do', () => {
-    s.chest[20] = { k: 'fuel', n: 1 }
-    g.panel.open('map', { place: 4 })
-    const fleet = () => [...document.querySelectorAll('.fleet li')].map((e) => [e.getAttribute('aria-label'), e.className])
-    // Over a free road all of them go without petrol.
-    expect(fleet()).toEqual([['Велосипед, мест: 15, не доедет', 'off'], ['Мотоцикл, мест: 30, без бензина', ''], ['«Гром», мест: 75, без бензина', '']])
-    // Through the fog it takes some.
+  it('stands in the window before the outing when he sits in it, with its boot, and there is nothing to choose from', () => {
+    s.chest[20] = { k: 'fuel', n: 5 }
     s.roads.farm.dead.pop()
-    g.panel.refresh()
-    expect(fleet()).toEqual([['Велосипед, мест: 15, не доедет', 'off'], ['Мотоцикл, мест: 30, бензин: 1', ''], ['«Гром», мест: 75, пустой бак', 'dry']])
     s.riding = 'grom'
-    g.panel.refresh()
-    expect(fleet()[2]).toEqual(['«Гром», мест: 75, пустой бак', 'dry on'])
-    s.chest[20].n = 5
-    g.panel.refresh()
+    g.panel.open('map', { place: 4 })
     op('go').click()
     expect([text('.leave .seat b'), document.querySelector('.steeds'), text('.leave p')]).toEqual(['75', null, expect.stringMatching(/^На «Громе» через туман/)])
+    // On his feet the same window leads him to it instead.
     s.riding = ''
+    s.cycle.pick = 'grom'
+    g.panel.refresh()
+    expect([text('.leave .walk'), text('.leave .gold')]).toEqual(['Пешком не дойти. Сядьте в «Гром»', 'К «Грому»'])
     g.panel.close(true)
   })
 
