@@ -114,7 +114,7 @@ const bolt = (b) => b.cyl("*metal", 0xd8dee1, 0, -0.006, 0, 0.017, 0.012, 6, 0.0
 // by: nail, screw, bolt, or knock (a mallet or the sledge, move(deep) lets the thing sink). at: a point on the surface.
 export function* fasten(k, F, by, [a, b, c = 0], o = {}) {
   const wall = abs(F.tilt) < 0.5, head = F.tilt > 0.5, inn = V().copy(F.n).negate(), axis = o.axis || (wall ? V().copy(UP).addScaledVector(F.u, 0.3) : head ? V().copy(F.u).multiplyScalar(-1).addScaledVector(F.v, 0.25) : V().copy(F.v).addScaledVector(F.u, -0.25));
-  const hold = () => { if (!o.both) { const p = F.at(a - 0.2, b + (o.steady ?? 0), c); k.busy(k.left); k.left.stiff = 12; k.left.aim(...against(p, F.n, V().copy(F.v).multiplyScalar(head ? -0.4 : 1).addScaledVector(F.u, 0.35), 0.021), "flat"); } };
+  const hold = () => { if (!o.both) { const p = F.at(a - 0.2, b + (o.steady ?? 0), c); k.busy(k.left); k.left.stiff = 12; k.left.aim(...against(p, F.n, V().copy(F.v).multiplyScalar(head ? (F.tilt > 1.3 ? -0.4 : 0.9) : 1).addScaledVector(F.u, 0.35), 0.021), "flat"); } };
   if (by === "nail") {
     const m = mesh(nail), show = (deep, bent) => { m.position.copy(F.at(a, b, c + 0.052 * (1 - deep))); m.quaternion.copy(F.q).multiply(EU(bent * 0.5, bent, 0)); };
     k.scene.add(m); show(0, 0); hold();
@@ -237,7 +237,7 @@ export const LAYERS = {
       weight: o.weight2 ?? max(0.8, own * 0.7 + (o.fix ? own * o.fix.at.length * 0.35 : 0)), view: () => view(o.view?.look ? { a: o.view.look[0], b: o.view.look[1] } : { a: mid[0], b: mid[1] }),
       *own() {
         for (const [j, i] of mine.entries()) {
-          const v = L[i], to = place(i), [w, h] = sz(v), [fa, fb, fc] = o.from || (F.tilt < -0.5 ? [0.1, -0.34, 0.3] : F.tilt > 0.5 ? [0, -0.1, 0.42] : [0.06, -0.3, 0.32]), q0 = F.q.clone().multiply(qs[i]);
+          const v = L[i], to = place(i), [w, h] = sz(v), [fa, fb, fc] = o.from || (F.tilt < -0.5 ? [0.1, -0.34, 0.3] : F.tilt > 0.5 ? [0, -0.1, 0.42] : [0.1, -0.26, 0.24]), q0 = F.q.clone().multiply(qs[i]);
           if (!o.still) { const w2 = view(v); k.stand(w2.p, w2.at); }
           let bed = null;
           if (H.prep) {
@@ -314,7 +314,7 @@ export const LAYERS = {
     const real = o.thing ? k.site.items.filter((q) => q.name === o.thing)[o.n || 0] : null;
     if (o.thing && !real) throw new Error("Nothing called " + o.thing);
     if (real) { real.used = true; const F0 = frame(k, { on: [real.home.x, real.home.z, o.yaw ?? real.turn, 0], free: true, ...o, item: undefined }), l = F0.local(real.home); o = { on: [real.home.x, real.home.z, o.yaw ?? real.turn, 0], free: true, size: [real.size.x, real.size.y], deep: real.size.z, ...o, at: [l.x, l.y, l.z] }; }
-    const F = frame(k, o), [a, b, c = 0, ry = 0, rz = 0] = o.at, [w, h] = o.size || [0.4, 0.3], d = o.deep || 0.1, turn = real ? F.q.clone().invert().multiply(real.g.quaternion) : EU(0, ry, rz), g = real ? real.g : mesh((q) => DRAW[o.what](q, w, h, { ...o.look2, art: o.art, hex: o.hex, thick2: o.thick2 }, o.k || 0)), q1 = F.q.clone().multiply(turn), to = F.at(a, b, c), ghost = real ? halo2(k, real.g.clone()) : halo2(k, (q) => DRAW[o.what](q, w, h, { ...o.look2, thick2: o.thick2, art: o.art }, 0)), [fa, fb, fc] = o.from || [0.08, -0.32, 0.36], n2 = 1 + (o.fix?.at.length || 0), glow = o.glow || o.then?.glow ? lightOf(k, g, o.glow || {}) : null;
+    const F = frame(k, o), [a, b, c = 0, ry = 0, rz = 0] = o.at, [w, h] = o.size || [0.4, 0.3], d = o.deep || 0.1, turn = real ? F.q.clone().invert().multiply(real.g.quaternion) : EU(0, ry, rz), g = real ? real.g : mesh((q) => DRAW[o.what](q, w, h, { ...o.look2, art: o.art, hex: o.hex, thick2: o.thick2 }, o.k || 0)), q1 = F.q.clone().multiply(turn), to = F.at(a, b, c), ghost = real ? halo2(k, real.g.clone()) : halo2(k, (q) => DRAW[o.what](q, w, h, { ...o.look2, thick2: o.thick2, art: o.art }, 0)), [fa, fb, fc] = o.from || [0.12, -0.26, 0.24], n2 = 1 + (o.fix?.at.length || 0), glow = o.glow || o.then?.glow ? lightOf(k, g, o.glow || {}) : null;
     k.scene.add(g); g.visible = false;
     ghost.position.copy(to); ghost.quaternion.copy(q1);
     // grow: [a large thing, how much of it stands already]: what he has put up is its beginning, and the rest of it grows.
