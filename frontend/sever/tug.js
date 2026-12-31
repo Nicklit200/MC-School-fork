@@ -23,7 +23,7 @@ const RUSH = 0xff4a2a;
 // sees the hero for the first time.
 export const TUG = {
   nose: 3.45, mid: 1.95, side: 1.12, near: 2.6, far: 20, coil: 1.1, lock: 0.38, lead: 0.5, pace: 13.4, way: 21, wide: 1.2, hurt: 88, crowd: 320, car: 8, reel: 0.5, drag: 0.4,
-  sink: 2.7, stuck: 4.2, pull: 1.3, brake: 0.95, crash: 1.8, front: 0.2, back: 0.8, open: 1.5, blade: 2.8, turn: 1.7, slow: 0.45, meet: 2.1, rest: [0.6, 1.2],
+  sink: 2.7, stuck: 4.2, pull: 1.3, brake: 0.95, crash: 1.8, front: 0.2, back: 0.8, open: 1.5, blade: 2, turn: 1.7, slow: 0.45, meet: 2.1, rest: [0.6, 1.2],
   // Whoever stays at his side: all the way round with it.
   sweep: { near: 2.3, after: 0.95, bend: 0.85, wide: 3.6, hurt: 42, crowd: 160, push: 3.2 },
   // A wheel in a high arc: from, to: how far off the hero is then, bend: he picks it up, air: it flies, wide, hurt. again: so long until

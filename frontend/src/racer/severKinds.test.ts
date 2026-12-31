@@ -522,7 +522,7 @@ describe('Щитоносец', () => {
     const f = g.spawn('tug', s.x + 2.5, s.z, { alert: true })
     Object.assign(f, { do: 'stuck', dir: 0 })
     const [blade, shot] = [g.kinds.takes(f, 20, 'machete', false, s), g.kinds.takes(f, 20, 'pistol', false, s)]
-    expect([blade, shot]).toEqual([56, 30])
+    expect([blade, shot]).toEqual([40, 30])
     // From the front, on firm ground.
     Object.assign(f, { do: '', dir: Math.atan2(s.x - f.x, s.z - f.z) })
     expect([g.kinds.takes(f, 20, 'machete', false, s), g.kinds.takes(f, 20, 'pistol', false, s)]).toEqual([4, 4])
