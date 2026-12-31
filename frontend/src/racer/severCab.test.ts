@@ -45,7 +45,7 @@ vi.mock('../../sever/sound.js', async (load) => ({ ...(await load<Record<string,
 vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 
-const ALL = Object.keys(FOLK), PLACES = Object.keys(SPOT), again = (s: any) => inv.restore(JSON.stringify(s), null) as any
+const ALL = Object.keys(FOLK), PLACES = Object.keys(SPOT)
 
 describe('Sever combine: the rules', () => {
   it('takes forty seconds of quiet work, stands still while somebody beats against it, and runs back slowly from three on', () => {

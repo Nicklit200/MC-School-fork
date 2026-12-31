@@ -52,7 +52,6 @@ describe('Sever knocking in the game', () => {
   let g: any, s: any
   const $ = (q: string) => document.querySelector(q) as HTMLElement, text = (q: string) => ($(q)?.textContent || '').replace(/ /g, ' ').replace(/‑/g, '-').replace(/\s+/g, ' ').trim()
   const empty = () => g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
-  const until = async (fine: () => boolean) => { for (let i = 0; i < 900 && !fine(); i++) await new Promise((go) => setTimeout(go, 10)); expect(fine()).toBe(true) }
   const run = (sec: number, each?: () => unknown, alone = true) => { let t = 0; for (; t < sec && !g.panel.mode; t += DT) { if (alone) empty(); Object.assign(s, { food: 100, water: 100 }); g.update(DT); g.animate(DT); if (each?.()) return t + DT } return null }
   const far = (a: any, b: any = s) => Math.hypot(a.x - b.x, a.z - b.z), tap = (id?: string) => g.world.taps.find((t: any) => !id || t.K.id === id)
   // Behind these doors sits what is wanted, and the place is built once more as if the hero had just come.
