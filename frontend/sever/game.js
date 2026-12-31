@@ -1880,7 +1880,7 @@ function raisePart(id) {
 // It is ready. Out there he does not see it: it is told when he comes home. At home he looks at it as soon as he has a moment.
 function stands() {
   if (s.zone) { s.ready = site.finish(s); return save(); }
-  if (s.wave || combat > 0 || hunted(10) || job || mate || taken2() || growth.busy || base.on || moment.on || bubble.busy || workshop.busy) return;
+  if (s.wave || combat > 0 || hunted(10) || job || mate || taken2() || growth.busy || base.on || moment.on || bubble.busy || workshop.busy || document.querySelector(".brought:not(.gone)")) return;
   const was = world.objects.filter((o) => o.built).map((o) => o.t + ":" + o.built.i), { id, to } = site.finish(s);
   gainXp(30 + to * 15);
   relay();
