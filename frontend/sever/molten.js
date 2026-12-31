@@ -3,7 +3,7 @@
 // the round eye of the furnace. Small shaders and no pictures; what they have in common is one clock.
 import * as T from "three";
 
-const { max, min, abs, sqrt, hypot } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), step = (a, b, v) => { const u = clamp((v - a) / (b - a)); return u * u * (3 - 2 * u); };
+const { max, min, abs, sqrt } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), step = (a, b, v) => { const u = clamp((v - a) / (b - a)); return u * u * (3 - 2 * u); };
 // How hot, and its light: red, green, blue.
 const SCALE = [[0, 0.014, 0.004, 0.003], [0.26, 0.09, 0.007, 0.002], [0.46, 0.52, 0.042, 0.005], [0.63, 1, 0.17, 0.014], [0.79, 1, 0.42, 0.055], [0.93, 1, 0.72, 0.25], [1.08, 1, 0.95, 0.76]];
 const C = new T.Color();
@@ -153,4 +153,3 @@ export function dial(gold, r) {
   m.scale.setScalar(r);
   return { m, u: m.material.uniforms };
 }
-export { hypot };

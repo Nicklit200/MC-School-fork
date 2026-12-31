@@ -23,6 +23,10 @@ const LONG = 82, GAIN = 1.7, STEP = 0.2;
 // How high the sand lies on the table, and how high a mould is.
 const SAND = 0.5, HIGH = 0.07, BRICK = tileOf("brick").layer;
 
+// His sparks and two tongues of fire are made once: what has been compiled for them stays, and the next time he does not wait for it.
+let lasting = null;
+const kept = () => (lasting ??= { sparks: motes(120, true), tongues: [0, 1].map(() => { const q = flames(0.26, 0.46); q.g.userData.own = false; return q; }) });
+
 // ---------- what stands there ----------
 // A rectangle with its corners cut off, seen from above and against the clock: whatever has a wall is a row of them.
 const block = (w, l, y, r = 0.01) => [[w, y, l - r], [w, y, r - l], [w - r, y, -l], [r - w, y, -l], [-w, y, r - l], [-w, y, l - r], [r - w, y, l], [w - r, y, l]];
@@ -109,11 +113,11 @@ export function foundry(k, o) {
 
   // ---------- the light ----------
   // T: how hot the fire is, gust: the breath that goes through it just now, green: copper is right, run: the stream, row: what glows in the moulds.
-  const S = { T: o.hot ? AIR.hot : AIR.cold, gust: 0, green: 0, run: 0, row: 0, flash: 0, roar: 1, good: 0, pile: 0 }, over2 = F.at(0.1, 0.86, z + 0.05), tone = new T.Color(...(TONE[o.k] || [1, 1, 1])), foot = V(), live = (t) => (0.3 + 0.7 * S.T) * (0.9 + 0.06 * sin(t * 11.3) + 0.05 * sin(t * 17.9 + 1)) + 0.7 * S.gust + 0.6 * S.flash;
+  const S = { T: o.hot ? AIR.hot : AIR.cold, gust: 0, green: 0, run: 0, row: 0, flash: 0, roar: 1, good: 0, pile: 0 }, lampAt = F.at(0.1, 0.86, z + 0.05), tone = new T.Color(...(TONE[o.k] || [1, 1, 1])), foot = V(), live = (t) => (0.3 + 0.7 * S.T) * (0.9 + 0.06 * sin(t * 11.3) + 0.05 * sin(t * 17.9 + 1)) + 0.7 * S.gust + 0.6 * S.flash;
   // The lamps of the furnace: before its mouth, where the stream falls, and over the moulds. They are asked in every picture, so a breath is seen at once.
   const WARM = new T.Color(0xffa060), GREEN = new T.Color(0x8cf09a), lampOf = (p, power, far, hex) => ({ p, far, get hex() { return typeof hex === "function" ? hex() : hex; }, u: 1, get power() { return power(); } }), C1 = new T.Color();
   k.glows.length = 0;
-  k.glows.push(lampOf(F.at(0, 0.9, front + 0.34), () => 1.5 * live(k.clock()), 4.2, () => C1.copy(WARM).lerp(GREEN, S.green * 0.5).getHex()), lampOf(foot, () => 0.04 + 1.7 * S.run, 2.4, 0xffb560), lampOf(over2, () => 0.02 + 0.55 * S.row + 0.55 * S.pile, 2, () => (S.pile > 0.1 ? 0xffd2a8 : 0xff7a30)), lampOf(F.at(0, big ? 0.76 : 0.68, front - 0.2), () => 0.36 * live(k.clock()), 1.1, 0xff7a2c), lampOf(F.at(-0.15, 1.2, front + 2.05), () => 1.05 * live(k.clock()), 4.4, 0xff9a5c));
+  k.glows.push(lampOf(F.at(0, 0.9, front + 0.34), () => 1.5 * live(k.clock()), 4.2, () => C1.copy(WARM).lerp(GREEN, S.green * 0.5).getHex()), lampOf(foot, () => 0.04 + 1.7 * S.run, 2.4, 0xffb560), lampOf(lampAt, () => 0.02 + 0.55 * S.row + 0.55 * S.pile, 2, () => (S.pile > 0.1 ? 0xffd2a8 : 0xff7a30)), lampOf(F.at(0, big ? 0.76 : 0.68, front - 0.2), () => 0.36 * live(k.clock()), 1.1, 0xff7a2c), lampOf(F.at(-0.15, 1.2, front + 2.05), () => 1.05 * live(k.clock()), 4.4, 0xff9a5c));
   // The sun is down. What is left of the day comes from above, and its lamp, the only one that throws shadows, stands in the mouth of the furnace.
   const { light } = k, { sun, sky } = light, set0 = light.set, from = F.at(0, 1.05, front - 0.06), to = F.at(0, 0.2, front + 1.2), hills = k.scene.children.filter((q) => q.userData.k);
   sun.shadow.mapSize.set(1024, 1024);
@@ -138,15 +142,16 @@ export function foundry(k, o) {
   const seen = V();
   k.alive.push(() => { for (const h of k.hands) { seen.copy(h.p).applyMatrix4(k.cam.matrixWorldInverse); h.shown = seen.y > seen.z * 0.95 - 0.04; } });
   // Sparks of his own, without the grey dust that comes with those of a hammer. p, where they fly, how many, how hot, how far.
-  const sparks = motes(120, true), HOT = [[1, 0.42, 0.1], [1, 0.68, 0.28], [1, 0.93, 0.78]], spray = (p, n, many, hot = 1, wide = 1) => { for (let i = 0; i < many; i++) { const a = Math.random() * 7, r = (0.15 + Math.random() * 0.75) * wide, c = HOT[min(2, floor(hot + Math.random() * 0.8))], v = 0.5 + Math.random() * 1.1; sparks.add({ x: p.x, y: p.y, z: p.z, vx: n.x * v * wide + cos(a) * r, vy: n.y * v * (0.6 + 0.5 * wide) + Math.random() * 0.4, vz: n.z * v * wide + sin(a) * r, life: 0.2 + Math.random() * 0.4, s: 0.0022 + Math.random() * 0.0042, r: c[0], g: c[1], b: c[2], fall: 5.2, drag: 1.1, low: 0.02 }); } };
-  k.scene.add(sparks.m); k.drops.push(() => sparks.dispose());
+  const { sparks, tongues } = kept(), HOT = [[1, 0.42, 0.1], [1, 0.68, 0.28], [1, 0.93, 0.78]], spray = (p, n, many, hot = 1, wide = 1) => { for (let i = 0; i < many; i++) { const a = Math.random() * 7, r = (0.15 + Math.random() * 0.75) * wide, c = HOT[min(2, floor(hot + Math.random() * 0.8))], v = 0.5 + Math.random() * 1.1; sparks.add({ x: p.x, y: p.y, z: p.z, vx: n.x * v * wide + cos(a) * r, vy: n.y * v * (0.6 + 0.5 * wide) + Math.random() * 0.4, vz: n.z * v * wide + sin(a) * r, life: 0.2 + Math.random() * 0.4, s: 0.0022 + Math.random() * 0.0042, r: c[0], g: c[1], b: c[2], fall: 5.2, drag: 1.1, low: 0.02 }); } };
+  for (const q of sparks.all) q.life = 0;
+  k.scene.add(sparks.m); k.drops.push(() => { sparks.m.geometry.dispose(); sparks.m.removeFromParent(); });
   const rays = halos(5), mouth = F.at(0, big ? 0.72 : 0.64, front - 0.02), SOFT = [new T.Color(1, 0.46, 0.13), new T.Color(0.5, 0.9, 0.42), new T.Color(1, 0.7, 0.34)], soft = new T.Color();
   k.scene.add(rays.m); k.drops.push(() => rays.m.dispose());
 
   // The coals around the crucible: every breath goes through them.
   const floorOf = big ? 0.42 : 0.36, wideOf = big ? 0.33 : 0.265, COALS = 46, bedOf = apart(81, () => Array.from({ length: COALS }, () => { const x = (rand() * 2 - 1) * wideOf, c = front - 0.045 - rand() * 0.4, near = Math.hypot(x, (c - front + 0.12) * 0.9), r = 0.022 + rand() * 0.022; return { x, c, r, y: floorOf + 0.02 + rand() * 0.05 + 0.05 * exp(-(((near - 0.15) / 0.07) ** 2)), k: clamp(1.15 - near * 1.9 + wob(0.7)), f: rand() * 7, a: [rand() * 6, rand() * 6] }; })), coals = apart(82, () => new Puppet(bedOf.map((q) => (b) => b.ball("rock", 0x4a4340, 0, 0, 0, q.r, q.r * (0.62 + rand() * 0.3), q.r * (0.8 + rand() * 0.5), 6, 4)), { cast: false })), hotCoal = bedOf.map((q, i) => { coals.put(i, F.at(q.x, q.y, q.c), EU(q.a[0], q.a[1], 0)); return warm(coals.mesh.geometry, coals.from[i], coals.from[i + 1]); }), base = F.at(0, 0, 0).y;
   // Two tongues beside the crucible, so that it stands in the fire and not before it.
-  const tongues = [-1, 1].map((s) => { const q = flames(big ? 0.3 : 0.26, big ? 0.52 : 0.46); q.g.position.copy(F.at(s * (big ? 0.2 : 0.17), floorOf + 0.07, front - 0.1)); k.scene.add(q.g); return q; });
+  tongues.forEach((q, i) => { q.g.scale.setScalar(big ? 1.14 : 1); q.g.position.copy(F.at((i * 2 - 1) * (big ? 0.2 : 0.17), floorOf + 0.07, front - 0.1)); q.hue(0); k.scene.add(q.g); k.drops.push(() => { q.g.geometry.dispose(); q.g.removeFromParent(); }); });
   let half2 = 0;
   k.scene.add(coals.mesh); k.drops.push(() => coals.dispose());
 
@@ -241,7 +246,6 @@ export function foundry(k, o) {
     for (let i = 0; i < DROPS; i++) if (spilt[i] > 0) { spilt[i] = max(0, spilt[i] - dt * 0.2); hotDrop[i](spilt[i]); }
   });
 
-  over2.copy(F.at(0.1, 0.86, z + 0.05));
 
   return {
     weight: 1, view: () => view.fire,
@@ -253,7 +257,7 @@ export function foundry(k, o) {
         if (turn) k.line(o.words());
         // A pile that has grown high is carried away while he looks into the fire.
         if (heap > PILE - 2 * LOT - 2) { heap = 0; for (let i = 0; i < PILE; i++) bars.hide(i); }
-        S.roar = 1; S.T = q.T; S.pile = reach.u = 0; over2.copy(F.at(0.1, 0.86, z + 0.05));
+        S.roar = 1; S.T = q.T; S.pile = reach.u = 0; lampAt.copy(F.at(0.1, 0.86, z + 0.05));
         k.stand(view.fire.p, view.fire.at, 7);
         for (const l of pairs) l.doll.mesh.castShadow = true;
         for (let i = 0; i < DROPS; i++) { drops.hide(i); spilt[i] = 0; }
@@ -305,13 +309,13 @@ export function foundry(k, o) {
           if (!c.parent) k.scene.add(c);
           c.visible = true; hole.position.copy(F.at(0, home.y - F.org.y + 0.13, front - 0.08));
           if (!i) say("Подбросьте уголь");
-          yield* carry(k, { from: { p: F.at(0.46, 0.66, front + 0.36), q: F.q.clone() }, to: { p: F.at(0, home.y - F.org.y + 0.13, front - 0.05), q: F.q }, n: F.n, near: 0.14, weight: 0.2, ghost: hole, sound: "hand-stone", put: (p, r) => { c.position.copy(p); c.quaternion.copy(r); }, hold: (p) => { k.busy(k.right); k.right.stiff = 24; k.right.aim(V().copy(p).addScaledVector(UP, 0.035).addScaledVector(F.n, 0.045).addScaledVector(F.u, 0.075), Hand.turn(V().copy(IN).addScaledVector(F.u, -0.75), V().copy(UP).addScaledVector(F.u, 0.6)), "claw"); over2.copy(p).addScaledVector(UP, 0.26).addScaledVector(F.n, 0.16); S.pile = 0.24; } });
+          yield* carry(k, { from: { p: F.at(0.46, 0.66, front + 0.36), q: F.q.clone() }, to: { p: F.at(0, home.y - F.org.y + 0.13, front - 0.05), q: F.q }, n: F.n, near: 0.14, weight: 0.2, ghost: hole, sound: "hand-stone", put: (p, r) => { c.position.copy(p); c.quaternion.copy(r); }, hold: (p) => { k.busy(k.right); k.right.stiff = 24; k.right.aim(V().copy(p).addScaledVector(UP, 0.035).addScaledVector(F.n, 0.045).addScaledVector(F.u, 0.075), Hand.turn(V().copy(IN).addScaledVector(F.u, -0.75), V().copy(UP).addScaledVector(F.u, 0.6)), "claw"); lampAt.copy(p).addScaledVector(UP, 0.26).addScaledVector(F.n, 0.16); S.pile = 0.24; } });
           c.visible = false; k.play("craft-lump", 0.8); S.gust = max(S.gust, 0.8); S.flash = 0.5; bath.u.flash.value = 0.6;
           for (let e = 0; e < 16; e++) k.ember(V().copy(home).addScaledVector(UP, 0.1), 1.5);
           spray(V().copy(home).addScaledVector(UP, 0.13), UP, 14, 1, 0.9);
           yield* over(0.12, (u) => { bath.u.flash.value = 0.6 * (1 - u); });
         }
-        bath.u.flash.value = S.pile = 0; over2.copy(F.at(0.1, 0.86, z + 0.05));
+        bath.u.flash.value = S.pile = 0; lampAt.copy(F.at(0.1, 0.86, z + 0.05));
         // ---------- out of the fire, by himself ----------
         k.rest(9);
         const c = moulds(o.k, lot, q.bad, o.first), cool = Array(LOT + 1).fill(0), paid = [], hot = bright(max(q.T, q.gold[0])), rest = [];
@@ -409,17 +413,17 @@ export function foundry(k, o) {
           say(kind === SHAPE.bar ? "Выбейте слитки" : "Выбейте отливки");
           const hit = F.at(STEP / 2 + wide / 2 - 0.015, 0.556, z + 0.11), flies = c.lv.map((_, j) => fly(j, 0.44));
           // The light goes with his eyes: to the hammer now, to the pile afterwards.
-          over2.copy(hit).addScaledVector(UP, 0.42).addScaledVector(F.n, 0.24).addScaledVector(F.u, -0.1); S.pile = 0.6;
+          lampAt.copy(hit).addScaledVector(UP, 0.42).addScaledVector(F.n, 0.24).addScaledVector(F.u, -0.1); S.pile = 0.6;
           k.busy(k.right);
           yield* strike(k, { tool: "smith", blows: 1, beat: 0.56, at: () => hit, axis: V().copy(IN).addScaledVector(F.u, -0.35), front: DOWN, show: () => {}, sound: "craft-knock", last: "craft-knock", dull: true, spark: "hot", force: 2.2, blow: (_, good2) => { k.halt(good2 ? 0.07 : 0.03); k.puff(hit, UP, 3, 0.8, [0.36, 0.27, 0.2]); for (let j = 0; j < 5; j++) k.puff(F.at(X(j), SAND + 0.02, z + 0.2), F.n, 1, 0.7, [0.42, 0.32, 0.24]); } });
           // They leap out of their moulds all at once, still dark red, and then onto the pile, one after the other.
           for (let j = 0; j <= LOT; j++) fill(j, lot, 0, 0);
           k.play("hand-anvil", 0.7);
           yield* over(0.16, (u) => flies.forEach((f, j) => { f(0.001); const i = (first + j) % PILE; bars.put(i, start(j).addScaledVector(UP, 0.07 * sin(u * P * 0.62) * (1 + 0.3 * sin(j * 5))), EU(P + 0.12 * sin(j * 3.1) * u, 0, 0.16 * sin(j * 4.7) * u).premultiply(F.q), 1); }));
-          k.rest(9); over2.copy(F.at(0.86, 0.8, z + 0.34)); S.pile = 1;
+          k.rest(9); lampAt.copy(F.at(0.86, 0.8, z + 0.34)); S.pile = 1;
           yield* over(0.66, (u) => { flies.forEach((f, j) => f(clamp(u * 1.62 - j * 0.115))); S.row *= 0.94; });
         }
-        if (m.dip) { over2.copy(F.at(0.86, 0.8, z + 0.34)); S.pile = 1; const flies = c.lv.map((_, j) => fly(j)); for (let j = 0; j <= LOT; j++) fill(j, lot, 0, 0); yield* over(0.66, (u) => { flies.forEach((f, j) => f(clamp(u * 1.62 - j * 0.115))); lay(0.95 * (1 - ease(clamp(u * 1.4)))); }); k.play("hand-board", 0.6); }
+        if (m.dip) { lampAt.copy(F.at(0.86, 0.8, z + 0.34)); S.pile = 1; const flies = c.lv.map((_, j) => fly(j)); for (let j = 0; j <= LOT; j++) fill(j, lot, 0, 0); yield* over(0.66, (u) => { flies.forEach((f, j) => f(clamp(u * 1.62 - j * 0.115))); lay(0.95 * (1 - ease(clamp(u * 1.4)))); }); k.play("hand-board", 0.6); }
         S.row = 0;
         if (extra) {
           // What he gets from the rest is his before the hours fly: he may leave at any moment.
