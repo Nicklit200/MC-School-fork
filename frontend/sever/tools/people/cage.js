@@ -1,6 +1,6 @@
 // The low models of people. A piece is a cage: rows of points from below upwards, set by hand like in a modelling program, and every field
 // between four of them is one flat facet. Nothing is rough or patterned: the facets catch the light, and the sheet holds only soft
-// colours and the soft darkness in the corners. Here is what turns cages into the files of the game (their format: format() below) and what
+// colours and the soft darkness in the corners. Here is what turns cages into the files of the game (their format: write() below) and what
 // paints them. The people themselves: man.js and what he wears. The script: low.js.
 import { clamp, mix, smooth } from "../tracer.js";
 
