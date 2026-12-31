@@ -361,7 +361,7 @@ describe('Sever garage in the game', () => {
     // The car: what it takes, and where each of it will be found.
     expect([text('.plan h2'), document.querySelectorAll('.plan .tiles button').length, text('.plan .where'), text('.plan .warn')]).toEqual(['«Гром»', 6, 'Широкое колесо: лежит дома', 'Сначала постройте автобокс.'])
     op('recipe:up').click()
-    expect(text('.plan')).toMatch(/Откроется: мотоцикл, разводной ключ, канистра бензина/)
+    expect(text('.plan')).toMatch(/Откроется: разводной ключ, канистра бензина/)
     expect(op('raise').disabled).toBe(true)
   })
 
