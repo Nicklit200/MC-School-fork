@@ -68,6 +68,8 @@ const STAY = { go: null, speed: 0 };
 const RIGHT = [cos(0.62), -sin(0.62)];
 
 // g: what it needs of the game, see game.js.
+// What he feels in whole points: over a head nobody wants to read 13.600000000000001. Nothing stays nothing.
+const points = (v) => (v > 0 ? Math.max(1, Math.round(v)) : v);
 export function createKinds(g) {
   const { s } = g, omens = createOmens(g.scene), waves = [], balls = [], pools = [];
   // vx, vz: where the hero is going, reel: he staggers, shove: something pushes him.
@@ -454,10 +456,10 @@ export function createKinds(g) {
     takes(f, n, k, mighty = false, by = s) {
       // Whoever hits him from a door has woken him.
       if (BOSS[f.kind]) Object.assign(f, { woken: true, sleep: false, alert: true, calm: 0 });
-      if (f.kind === "storekeeper") return porter.takes(f, n, by);
-      if (f.kind === "tug") return tug.takes(f, n, k, by);
-      if (f.kind === "burner") return burner.takes(f, n, k, by);
-      if (f.do === "lie") { const q = f.kind === "commandant" ? chief.open : 2; g.float(f, "×" + q, "crit"); return n * q; }
+      if (f.kind === "storekeeper") return points(porter.takes(f, n, by));
+      if (f.kind === "tug") return points(tug.takes(f, n, k, by));
+      if (f.kind === "burner") return points(burner.takes(f, n, k, by));
+      if (f.do === "lie") { const q = f.kind === "commandant" ? chief.open : 2; g.float(f, "×" + q, "crit"); return points(n * q); }
       // Whoever is hit has to begin again.
       if (f.do === "coil" || f.do === "spit") { end(f); f.rest = f.kind === "leaper" ? 0.8 : 1.3; }
       if (f.do === "breath") { end(f); f.rest = OWN.screamer.choke; f.stun = 0.9; g.float(f, "Не крикнет", "good"); cry("choke", f); }

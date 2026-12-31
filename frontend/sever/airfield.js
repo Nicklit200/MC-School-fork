@@ -139,7 +139,9 @@ export const airfield = {
   build(W, paint) {
     const { batch: b, put, fence } = W;
     // What shines outside of the rooms only when there is current, and the runway in six pieces, one after the other.
-    W.on12 = W.part(); W.strip12 = Array.from({ length: 6 }, () => W.part());
+    W.on12 = W.part(); W.strip12 = Array.from({ length: 6 }, () => W.part()); W.lamps12 = [];
+    // The lamps of the runway. n: with which of its six pieces it goes on.
+    const strip = (x, z, n, hex) => { put("runlamp", x, z, 0, { part: W.strip12[n], hex }); W.lamps12.push([x, z, n, hex]); };
     // ---------- the ground ----------
     paint.area(0, -EDGE12 - 14, RUNWAY[1], EDGE12 + 14, RUNWAY[3]); paint.area(0, ...APRON12); for (const q of TAXI) paint.area(0, ...q); paint.area(1, ROAD[0][0], ROAD[0][1], ROAD[0][2], EDGE12 + 14); paint.area(1, ...ROAD[1]); paint.road(1, [[-27.4, -20.4], [-27.4, -8], [-22.4, -8]], 3);
     // Where the wheels of the heavy ones have sunk in. Mud beside the concrete, driven to pieces: many soft patches one beside the other, so that the grass comes into it from everywhere.
@@ -163,7 +165,7 @@ export const airfield = {
     for (const [x, z, t] of [[-7.4, -5.2, 0], [11.4, -5.2, 0.1], [21, -5.2, -0.1], [-3, 10.2, 0.1], [12, 10.2, -0.1], [27, 10.2, 0], [-22.6, 10.2, 0.1]]) put("softsign", x, z, t, { solid: 0 });
 
     // ---------- lamps ----------
-    for (let i = 0; i < 12; i++) { const x = -31 + i * 5.64, part = W.strip12[min(5, i >> 1)]; for (const z of [-1.5, 9.5]) put("runlamp", x, z, 0, { part, hex: i < 1 || i > 10 ? 0xff5a34 : 0xffe0a0 }); } for (const s of [-1, 1]) for (let i = 0; i < 6; i++) put("runlamp", s * 33.2, 0.2 + i * 1.6, 0, { part: W.strip12[s < 0 ? 0 : 5], hex: 0x5aff7a });
+    for (let i = 0; i < 12; i++) for (const z of [-1.5, 9.5]) strip(-31 + i * 5.64, z, min(5, i >> 1), i < 1 || i > 10 ? 0xff5a34 : 0xffe0a0); for (const s of [-1, 1]) for (let i = 0; i < 6; i++) strip(s * 33.2, 0.2 + i * 1.6, s < 0 ? 0 : 5, 0x5aff7a);
     for (const x of [-20, -16.4, -7, -3, 1, 5, 9, 12, 20.6, 25, 29, 32.6]) put("runlamp", x, -5.75, 0, { hex: 0x3a7aff }); for (const [x0, x1] of [[-15.3, -8.7], [12.7, 19.3]]) for (const x of [x0, x1]) for (const z of [-4.2, -2.6]) put("runlamp", x, z, 0, { hex: 0x3a7aff });
     for (const [x, z, t, text, dark] of [[-8.2, -1.9, 0.2, "А", 0], [20, -1.9, -0.2, "Б", 0], [-17.4, -1.8, 0, "07-25", 1], [9.6, 10.4, P - 0.2, "25", 1], [-10, 10.4, 0.1, "07", 1], [32, -5.1, 0, "АПРОН", 0]]) put("taxisign", x, z, t, { text, dark });
     for (const [x, z, t] of [[-25.4, -4, 0.4], [10.6, -5.9, 0], [33, 10.6, 0.6], [-13.4, 12.4, 0.2]]) { put("speaker12", x, z, t); (W.horns12 ??= []).push({ x, z, l: 0 }); }

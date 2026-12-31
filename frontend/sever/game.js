@@ -2578,11 +2578,14 @@ function stalk(f) {
   return map.step(f);
 }
 // Only bodies near the picture are drawn, a crowd is dear.
+// The great ones, each of them alone in his place. What they are about to do lies on the ground far from them: it is drawn as well
+// while they themselves are still outside of the picture.
+const great = (f) => ["boss", "commandant", "storekeeper", "tug"].includes(f.kind);
 const onScreen = (f) => { v3.set(f.x, foot(f) + 1, f.z).project(cam); return Math.abs(v3.x) < 1.2 && Math.abs(v3.y) < 1.35; };
 // In the big places a wall hides the hero, and only what is near and in sight costs time.
 function watch(f, dt) {
   const L = s.l || 0, l = f.l || 0, away = Math.hypot(f.x - s.x, f.z - s.z), den = hidden(f);
-  const show = (f.g.visible = !den && away < 24 && world.place.seen(l, L, f) && onScreen(f));
+  const show = (f.g.visible = !den && away < 24 && world.place.seen(l, L, f) && (great(f) || onScreen(f)));
   // Out of sight means out of the scene: a hundred skeletons cost time even when nobody sees them.
   if (show !== !!f.g.parent) { if (show) scene.add(f.g); else scene.remove(f.g); }
   if (den) {
@@ -3079,7 +3082,8 @@ function hud() {
   set($("needs"), '<span class="' + (s.food < 20 ? "bad" : "") + '">' + glyph("food") + Math.ceil(s.food) + '</span><span class="' + (s.water < 20 ? "bad" : "") + '">' + glyph("drop") + Math.ceil(s.water) + "</span>" + (buffed(s) ? '<span class="meal">' + glyph(BUFFS[s.buff.k].icon) + lasts(s) + "</span>" : ""));
   $("xp").firstChild.textContent = "Ур. " + l.l;
   $("xp").querySelector("i i").style.width = (100 * l.xp) / l.need + "%";
-  const f = closestFoe(6.5) || foes.find((o) => ["boss", "commandant", "storekeeper", "tug"].includes(o.kind) && o.alert), box2 = $("foe"), show = f && (f.alert || dist(f) < 4);
+  // In a fight with one of the great ones it is his health that counts, however many others run about between them.
+  const f = foes.find((o) => great(o) && o.alert && !hidden(o) && dist(o) < 22) || closestFoe(6.5) || foes.find((o) => great(o) && o.alert), box2 = $("foe"), show = f && (f.alert || dist(f) < 4);
   box2.hidden = !show;
   if (show) {
     box2.children[0].textContent = f.spec.name;

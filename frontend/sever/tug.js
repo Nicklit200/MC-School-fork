@@ -21,7 +21,7 @@ const RUSH = 0xff4a2a;
 // around him, meet: so long he only stands there when he
 // sees the hero for the first time.
 export const TUG = {
-  nose: 3.45, mid: 1.95, side: 1.12, near: 2.6, far: 20, coil: 1.1, lock: 0.38, lead: 0.5, pace: 13.4, way: 21, wide: 1.2, hurt: 88, crowd: 320, car: 16, reel: 0.5, drag: 0.4,
+  nose: 3.45, mid: 1.95, side: 1.12, near: 2.6, far: 20, coil: 1.1, lock: 0.38, lead: 0.5, pace: 13.4, way: 21, wide: 1.2, hurt: 88, crowd: 320, car: 10, reel: 0.5, drag: 0.4,
   sink: 2.7, stuck: 4.2, pull: 1.3, brake: 0.95, crash: 1.8, front: 0.2, back: 0.8, open: 1.5, turn: 1.7, slow: 0.45, meet: 2.1, rest: [0.6, 1.2],
   // Whoever stays at his side: all the way round with it.
   sweep: { near: 2.3, after: 0.95, bend: 0.85, wide: 3.6, hurt: 42, crowd: 160, push: 3.2 },
@@ -31,7 +31,7 @@ export const TUG = {
   // The car: head: what a metre a second takes from him from the front, base and flank: the same from everywhere else, and what every
   // such blow takes at least. tip: from this speed on he falls over, down: so long he lies there. dents: what a blow costs the car,
   // from the front and from the side, steel, shield: all that with a ram before its nose.
-  ram: { head: 12, base: 90, flank: 34, tip: 3, steel: 1.35, dents: [16, 3], shield: [7, 1], down: 3.5 },
+  ram: { head: 12, base: 90, flank: 34, tip: 3, steel: 1.35, dents: [9, 2], shield: [4, 1], down: 3.5 },
 };
 export const TOLD_TUG = ["Буксир", "Заманите его с бетона в грязь и отскочите"];
 // Where he drives up and down until somebody comes.

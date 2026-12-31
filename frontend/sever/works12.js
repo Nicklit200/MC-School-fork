@@ -25,7 +25,7 @@ const TONES = [0x7a4a30, 0x3f5a6a, 0x8a3a4a, 0x4a6a4a, 0xc8a04a, 0x2f4a7a, 0xb8b
 
 export function createField(g) {
   const { s } = g;
-  let W = null, place = null, deeds = [], seen = {}, want = [], waits = null, won = false, clock = 0, talk = 0, humAt = 0, idleAt = 20, said = -99, wide = 1, look = 0, sheet = null, hero = null, table = null, belt = null, scope = null, marks = null, sleeper = null, heard = 0;
+  let W = null, place = null, deeds = [], seen = {}, want = [], waits = null, won = false, clock = 0, talk = 0, humAt = 0, idleAt = 20, said = -99, wide = 1, look = 0, sheet = null, hero = null, table = null, belt = null, scope = null, marks = null, sleeper = null, heard = 0, flow = -1, glows = null;
   const here = () => s.zone === FIELD && !!W, L = () => s.l || 0, far = (o) => ((o.l || 0) === L() ? hypot(o.x - s.x, o.z - s.z) : 99);
   const mark = (k) => { s.count[DID12[k]] = max(1, s.count[DID12[k]] || 0); };
   // Said once, and only when nothing else is going on.
@@ -34,7 +34,7 @@ export function createField(g) {
   const tell = (k, sec = 15) => { if (!says(k) && !seen[k] && !s.count["said12:" + k]) want.push({ k, until: clock + sec }); };
   const fuel = () => count(s, "fuel") > 0, roomOf = () => W.roomAt(s.x, s.z, L())?.name || "";
   // What shines outside of the rooms, and the six pieces of the runway. on: how many of them.
-  const shine = (on = did(s, "lights") ? 6 : 0) => { setCut(W.on12, lit(s) ? BRIGHT : 0); W.strip12.forEach((part, i) => setCut(part, i < on ? BRIGHT : 0)); W.lit12 = lit(s); };
+  const shine = (on = did(s, "lights") ? 6 : 0) => { setCut(W.on12, lit(s) ? BRIGHT : 0); W.strip12.forEach((part, i) => setCut(part, i < on ? BRIGHT : 0)); W.lit12 = lit(s); glows?.geometry.setDrawRange(0, lit(s) ? glows.userData.upTo[on] : 0); };
 
   // ---------- the voice of the field ----------
   // It comes out of the horn that is nearest to him, or up there out of the desk itself. Never twice in a breath.
@@ -65,15 +65,28 @@ export function createField(g) {
     return long;
   }
   function unlock(lock, quiet = false) { for (const d of place.doors) if (d.lock === lock) { place.openDoor(d, 1, quiet); if (!quiet) { g.play(lock === "den12" ? "shutter8" : "slide7", max(0.2, 1 - far({ x: d.x, z: d.z, l: 0 }) / 40)); s.open[d.id] = 1; } } }
+  // As he throws the switch we follow the lamps along the runway, one piece after the other, and come back to him. How much of it.
+  const TOUR = 5.2, ALONG = [-25, 17], soft = (u) => u * u * (3 - 2 * u), tour = () => (flow < 0 ? 0 : min(soft(min(1, flow / 0.7)), soft(min(1, max(0, TOUR - flow) / 1))));
+  // The light around every lamp of the runway: by day the lamp alone is only a dot. In the order in which they go on.
+  function halos() {
+    const lamps = W.lamps12.slice().sort((a, b) => a[2] - b[2]), pos = [], hue = [], c = new T.Color(), upTo = [0, 1, 2, 3, 4, 5, 6].map((n) => lamps.filter((l) => l[2] < n).length);
+    for (const [x, z, , hex] of lamps) { pos.push(x, 0.34, z); c.setHex(hex); hue.push(c.r, c.g, c.b); }
+    const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); geo.setAttribute("color", new T.Float32BufferAttribute(hue, 3));
+    const o = new T.Points(geo, new T.PointsMaterial({ map: g.halo, size: 3.4, vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
+    o.frustumCulled = false; o.renderOrder = 3; o.userData.upTo = upTo;
+    W.root.add(o);
+    return o;
+  }
   // One piece of the runway after the other, then the voice, then hers, and at last the gate of the first hangar.
   function lights() {
     mark("lights");
     if (W.switch12) W.switch12.rotation.x = 0.7;
     g.play("vault7", 0.6); g.shake(0.15); g.gainXp(60); g.event("lights12"); g.changed();
-    for (let i = 1; i <= 6; i++) g.later(250 + i * 280, () => { if (!here()) return; shine(i); g.play("relay", 0.9); });
+    flow = 0;
+    for (let i = 1; i <= 6; i++) g.later(450 + i * 430, () => { if (!here()) return; shine(i); g.play("relay", 0.9); });
     const then = (ms, fn) => g.later(ms, () => { if (here()) fn(); });
-    then(2500, () => voice(TOWER.lights, 2.6));
-    then(5400, () => voice(HER.said[0], 2.6, HER.name));
+    then(3300, () => voice(TOWER.lights, 2.6));
+    then(6000, () => voice(HER.said[0], 2.6, HER.name));
     then(8200, () => { voice(HER.said[1], 2.6, HER.name); if (table) table.call(); });
     then(11000, () => { heard = 1; tell("answer", 12); });
     then(9800, () => { if (!did(s, "boss")) summon(true); });
@@ -247,7 +260,7 @@ export function createField(g) {
     // He has come to a place, or the page was loaded again.
     enter() {
       if (g.world?.mood && g.world.mood.far12) { g.world.mood.near = g.world.mood.near12; g.world.mood.far = g.world.mood.far12; }
-      deeds = []; want = []; seen = {}; W = place = sheet = hero = table = belt = scope = marks = sleeper = null; wide = 1; look = 0; said = -99; idleAt = 16; heard = 0;
+      deeds = []; want = []; seen = {}; W = place = sheet = hero = table = belt = scope = marks = sleeper = glows = null; flow = -1; wide = 1; look = 0; said = -99; idleAt = 16; heard = 0;
       // At home with the drawing: that was the last of it.
       if (s.zone === 0 && did(s, "plan") && !did(s, "home")) { mark("home"); g.later(2600, () => { if (s.zone === 0) g.speak(SAYS12.home); }); g.gainXp(60); g.changed(); }
       if (s.zone !== FIELD || !g.world.place) return;
@@ -256,6 +269,7 @@ export function createField(g) {
       for (const k of Object.keys(DEED)) deed(k, SPOTS12[k], DEED[k](), { r: SIZE[k] });
       if (!did(s, "plan")) paper();
       if (did(s, "radio") && W.set12) { const m = W.set12, h = W.houses.find((q) => q.own.includes(m)); if (h) h.own.splice(h.own.indexOf(m), 1); m.removeFromParent(); dispose(m); W.set12 = null; }
+      glows = halos();
       shine();
       table = departures(); belt = carousel(); scope = radar(); marks = tyres();
       won = did(s, "boss");
@@ -304,13 +318,16 @@ export function createField(g) {
       if (k === "go" || k === "power") return fuel() ? { at: lead(SPOTS12.gen), tip: "Залейте бензин в генератор" } : { at: lead(SPOTS12.pump), tip: "Наберите бензина на складе" };
       if (k === "hush") { const f = g.foes.includes(sleeper) ? sleeper : null; return { at: lead(f || SPOTS12.howler), tip: "Поднимайтесь пригнувшись" }; }
       if (k === "lights") return { at: lead(SPOTS12.lights) };
-      if (k === "boss") { const f = g.foes.find((v) => v.kind === "tug"); return { at: f && !L() ? f : lead(SPOTS12.field), tip: "Заманите его с бетона в грязь или бейте машиной" }; }
+      if (k === "boss") { const f = g.foes.find((v) => v.kind === "tug"); return { at: f && !L() ? f : lead(SPOTS12.field), tip: "Заманите его в грязь или бейте машиной сбоку" }; }
       return { at: lead(SPOTS12.plan) };
     },
     tell12,
     // On top of the tower the picture goes far back and leans out over the field.
     get wide() { return wide; },
-    gaze: (eye) => (look > 0.01 && here() ? { x: eye.x + 9.8 * look, z: eye.z + 6.6 * look } : eye),
+    gaze(eye) {
+      const a = look > 0.01 && here() ? { x: eye.x + 9.8 * look, z: eye.z + 6.6 * look } : eye, k = here() ? tour() : 0;
+      return k ? { x: a.x + (ALONG[0] + (ALONG[1] - ALONG[0]) * soft(min(1, max(0, flow - 0.3) / 3.3)) - a.x) * k, z: a.z + (4 - a.z) * k } : a;
+    },
     step(dt) {
       if (!here()) return;
       clock += dt;
@@ -336,7 +353,8 @@ export function createField(g) {
     show(dt, night, facing, floorY) {
       if (!here()) return;
       const up = L() === 4 && W.inside?.tower === "tower" ? 1 : 0; look += (up - look) * min(1, dt * 1.6); if (look < 0.004 && !up) look = 0;
-      wide = 1 + 1.05 * look; const m = g.world.mood; m.near = m.near12 + 46 * look; m.far = m.far12 + 70 * look;
+      if (flow >= 0) { flow += dt; if (flow > 1.2 && g.pull() > 0.3) flow = max(flow, TOUR - 1); if (flow > TOUR) flow = -1; }
+      wide = 1 + 1.05 * look; wide += (1.5 - wide) * tour(); const m = g.world.mood; m.near = m.near12 + 46 * look; m.far = m.far12 + 70 * look;
       if (sheet) { sheet.visible = !!sheet.userData.R?.open && !L(); sheet.userData.light.material.opacity = 0.45 + 0.24 * sin(clock * 3.4); }
       const R = W.roomAt(s.x, s.z, L()), k = R && !L() && !R.lit && !R.bare ? max(0, 1 - (place.dusk - 0.3) * 1.5) : 0;
       if (k > 0.02 && !night) { const t = g.torch; t.color.setHex(0xffe2b0); t.distance = 9; t.intensity = 13 * k; t.position.set(s.x + sin(facing) * 1.7 + 0.35, floorY + 1.7, s.z + cos(facing) * 1.7 + 0.6); }
