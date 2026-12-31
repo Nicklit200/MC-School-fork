@@ -13,10 +13,10 @@ const SHOP = { furnace: FURNACE, smeltery: FURNACE, saw: SAW, sawmill: SAW };
 const HOT = 90, READS = 2, DEFT = 4;
 
 // g: what handiwork.js wants, and fail(text), say(text), nowhere(), made(k, n): counts as his work, after({ t, k, n, spent, goes }), and
-// alone(t): this device cannot show it, so it is made as it was before there was a game for it.
+// alone(t): this device cannot show it, so it is made as it was before there was a game for it. keep(): writes the game down.
 export function createCrafts(g) {
   const { s } = g, warm = {}, eyes = createHandiwork({ ...g, flow(dt) { s.time += dt; spent += dt; } });
-  let spent = 0, broken = false;
+  let spent = 0, broken = false, fresh = false;
   function open(t) {
     const q = labor.mineOf(s, t), shop = SHOP[t];
     if (eyes.on || !shop || !q || !labor.played(t, q.k)) return false;
@@ -25,7 +25,7 @@ export function createCrafts(g) {
     if (!labor.fits(s, k)) { g.play("full"); g.say(g.nowhere()); return false; }
     let n = 0, end = "";
     spent = 0;
-    const credit = (v) => { n += v.n; g.made(v.k, v.n); s.count["by:" + v.k] = (s.count["by:" + v.k] || 0) + v.n; }, goes = s.count[key] || 0;
+    const credit = (v) => { n += v.n; fresh = true; g.made(v.k, v.n); s.count["by:" + v.k] = (s.count["by:" + v.k] || 0) + v.n; }, goes = s.count[key] || 0;
     const job = {
       t, k, first: !(s.count["by:" + k] > 0), talk: goes < READS || !(s.count["by:" + k] > 0), deft: goes >= DEFT, hot: s.time - (warm[t] ?? -HOT) < HOT,
       // So many he can still make, and the same in words: "3 из 25".
@@ -45,5 +45,7 @@ export function createCrafts(g) {
     if (!ok) g.alone(t);
     return ok;
   }
-  return { open, get on() { return eyes.on; }, get now() { return eyes.now; }, frame: (dt) => eyes.frame(dt), close: () => eyes.close() };
+  return { open, get on() { return eyes.on; }, get now() { return eyes.now; }, 
+    // What is ready is written down in the same picture: the page may go away without a word.
+    frame(dt) { eyes.frame(dt); if (fresh) { fresh = false; g.keep?.(); } }, close: () => eyes.close() };
 }

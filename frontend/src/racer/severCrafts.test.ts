@@ -183,6 +183,15 @@ describe('Sever crafts in the game', () => {
       expect([t, labor.mineOf(s, t), goods()[k], shouts]).toEqual([t, null, 3, []])
     }
   })
+  it('writes down every piece as soon as it is ready', () => {
+    home(1, { iron: 40, log: 40 }); beside('furnace')
+    labor.start(s, 'furnace', 'ingot', 5)
+    g.crafts.open('furnace')
+    const kept = () => stock.tally(JSON.parse(localStorage.getItem('mindcrafti.sever.v3') || '{"chest":[]}').chest).ingot || 0
+    let most = 0
+    play(good, 60, () => { const n = goods().ingot || 0; if (n) { expect(kept()).toBe(n); most = Math.max(most, n) } return n > 2 })
+    expect([most, g.crafts.on]).toEqual([3, true])
+  })
   it('counts what went on meanwhile: the stove boils on, and the day passes', () => {
     home(1, { iron: 9, log: 9, meat: 9 })
     beside('furnace')
