@@ -55,18 +55,20 @@ export const brushes = ({ put, shape, round, wire, area, turned, stones, self })
   // Smooth and round: a berry, an egg, an apple.
   egg: (kind, hex, a, b, [w, h, up], { x = 0, turn = 0, seg = 16 } = {}) => put(kind, new T.SphereGeometry(0.5, seg, ceil(seg * 0.7)).scale(up, w, h).rotateX(turn).translate(x, a, b), hex, { worn: 0, fade: 0.3 }),
   // A skin over rows of corners [along, down, up]: branches, horns, split stone. The rows follow each other along the thing, the corners
-  // of a row go over it from its far side to his, or all the way round. both: the same again underneath. flat: every face by itself, by
-  // so much lighter or darker than its neighbour. grain: how often the picture lies on a metre, along and across.
-  skin(kind, hex, rows, { x = 0, both = false, flat = 0, grain = kind === "wood" ? [1.3, 5] : [4.5, 4.5], seed = 1, worn = 0.2, fade = 0.25 } = {}) {
-    const R = rows.length - 1, C = rows[0].length - 1, die = dice(seed * 131 + R), c = new T.Color(hex), v = (i, j) => new T.Vector3(-rows[i][j][2], rows[i][j][0], rows[i][j][1]), at = rows.map((r, i) => r.map((_, j) => v(i, j)));
-    const face = (i, j) => (i < 0 || j < 0 || i >= R || j >= C ? new T.Vector3() : at[i + 1][j + 1].clone().sub(at[i][j]).cross(at[i + 1][j].clone().sub(at[i][j + 1]))), go = (list) => list.reduce((a, p, i) => [...a, i ? a[i - 1] + p.distanceTo(list[i - 1]) : 0], []), fold = (u) => { const w = abs(u) % 2; return w > 1 ? 2 - w : w; };
-    const soft = at.map((r, i) => r.map((_, j) => face(i, j).add(face(i - 1, j)).add(face(i, j - 1)).add(face(i - 1, j - 1)).normalize())), far = go(at.map((r) => r[C >> 1])), wide = at.map(go), pos = [], nor = [], uv = [];
+  // of a row go over it from its far side to his; a row that ends where it began goes all the way round. both: the same again underneath.
+  // flat: every face by itself, by so much lighter or darker than its neighbour. grain: how often the picture lies on a metre, along and
+  // across. tone(row, corner, point): how bright it is there, one number or three.
+  skin(kind, hex, rows, { x = 0, both = false, flat = 0, grain = kind === "wood" ? [1.3, 5] : [4.5, 4.5], seed = 1, tone, worn = 0.2, fade = 0.25 } = {}) {
+    const R = rows.length - 1, C = rows[0].length - 1, die = dice(seed * 131 + R), at = rows.map((r) => r.map((p) => new T.Vector3(-p[2], p[0], p[1]))), ring = rows.every((r) => r[0].every((c, q) => abs(c - r[C][q]) < 1e-6)), none = new T.Vector3();
+    const faces = at.slice(1).map((r, i) => r.slice(1).map((p, j) => p.clone().sub(at[i][j]).cross(r[j].clone().sub(at[i][j + 1])))), face = (i, j) => faces[i]?.[ring ? (j + C) % C : j] || none, go = (list) => list.reduce((a, p, i) => [...a, i ? a[i - 1] + p.distanceTo(list[i - 1]) : 0], []), fold = (u) => { const w = abs(u) % 2; return w > 1 ? 2 - w : w; };
+    const soft = at.map((r, i) => r.map((_, j) => face(i, j).clone().add(face(i - 1, j)).add(face(i, j - 1)).add(face(i - 1, j - 1)).normalize())), far = go(at.map((r) => r[C >> 1])), wide = at.map(go), light = tone && rows.map((r, i) => r.map((p, j) => { const v = tone(i, j, p); return v.length ? v : [v, v, v]; })), pos = [], nor = [], uv = [], hue = [];
     for (const s of both ? [1, -1] : [1]) for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) {
-      const l = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]], n = face(i, j).normalize();
-      for (const k of s > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { const [a, b] = l[k], p = at[a][b], m = flat ? n : soft[a][b]; pos.push(p.x * s, p.y, p.z); nor.push(m.x * s, m.y, m.z); uv.push(fold(wide[a][b] * grain[1] + seed * 0.31), fold(far[a] * grain[0] + seed * 0.17)); }
-      if (flat) put(kind, shape(pos.splice(0), nor.splice(0)).translate(x, 0, 0), c.clone().multiplyScalar(1 + (die() - 0.5) * 2 * flat).getHex(), { worn, fade });
+      const l = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]], n = flat ? face(i, j).clone().normalize() : none, own = 1 + (die() - 0.5) * 2 * flat;
+      for (const k of s > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { const [a, b] = l[k], p = at[a][b], m = flat ? n : soft[a][b], h = light ? light[a][b] : [1, 1, 1]; pos.push(p.x * s, p.y, p.z); nor.push(m.x * s, m.y, m.z); uv.push(fold(wide[a][b] * grain[1] + seed * 0.31), fold(far[a] * grain[0] + seed * 0.17)); hue.push(h[0] * own, h[1] * own, h[2] * own); }
     }
-    if (!flat) { const g = shape(pos, nor); g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2)); put(kind, g.translate(x, 0, 0), hex, { worn, fade }); }
+    const g = shape(pos, nor);
+    g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+    put(kind, g.translate(x, 0, 0), hex, { worn, fade, hue });
     return self();
   },
   // Three strands around each other.

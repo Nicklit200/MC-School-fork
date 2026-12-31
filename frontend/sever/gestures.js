@@ -190,7 +190,8 @@ export function createGestures(h) {
   // step: what he does, q: the part it belongs to, end: what happens then. from: so much of it is done.
   function start(step, q, end) {
     const c = ctx(q), tool = step.tool ?? { sew: "needle", cut: "knife", rub: "stone", wind: "hand", turn: "hand", hit: "hammer", hold: "hand", pull: "hand" }[step.do], spec = TOOLS[tool] || null, holder = new T.Group(), hinge = new T.Group(), guide = new T.Group(), way = h.ink(GOLD, { blending: T.AdditiveBlending, depthTest: false });
-    const top = min(q.box.min.x, step.x ?? 9) - 0.004, high = () => world(0, 0, top).y, path = step.path && track(step.path);
+    // What is rubbed may lie deeper than the rest of the part: the edge of a thick stone.
+    const top = (step.do === "rub" && step.x !== undefined ? step.x : min(q.box.min.x, step.x ?? 9)) - 0.004, high = () => world(0, 0, top).y, path = step.path && track(step.path);
     let u = 0, over = false, grip = null, t = 0, idle = 0, show = 0, want = null, said = 0, turned = 0, dir = 1, spot = 0, blow = 0, raise = 1, lately = 0, angle = 0;
     // The tool: drawn once, moved with his finger.
     let limbs = {};
@@ -357,7 +358,7 @@ export function createGestures(h) {
         if (grip) {
           const p = tip(), a = path.at(0), b = path.at(1), at = [p[0] + grip.off[0], p[1] + grip.off[1]];
           if (grip.near) { const k = exp(-dt * 11); grip.off = [grip.off[0] * k, grip.off[1] * k]; }
-          const v = clamp(((at[0] - a[0]) * (b[0] - a[0]) + (at[1] - a[1]) * (b[1] - a[1])) / path.all ** 2), d = clamp(v - turned, -dt * 7, dt * 7);
+          const v = clamp(((at[0] - a[0]) * (b[0] - a[0]) + (at[1] - a[1]) * (b[1] - a[1])) / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1)), d = clamp(v - turned, -dt * 7, dt * 7);
           // Beyond the end he only has to turn round, wherever his finger is by then.
           if (v <= 0 || v >= 1) { const w = path.at(v); const k = 0.5; grip.off = [grip.off[0] + (w[0] - at[0]) * k, grip.off[1] + (w[1] - at[1]) * k]; }
           turned += d;
@@ -371,7 +372,7 @@ export function createGestures(h) {
         }
         const [a, b] = path.at(turned);
         setAt(a, b, top - 0.002);
-        aim((spec?.flat ? path.way(0.5) + (spec.across ? P / 2 : 0) : 0) + (spec?.turn ?? 0));
+        aim((spec?.flat ? path.way(clamp(turned, 0.02, 0.98)) + (spec.across ? P / 2 : 0) : 0) + (spec?.turn ?? 0));
         const ends = [spots(...path.at(0), top), spots(...path.at(1), top)].map((p) => [p[0], p[1] + 24 * f]), goal = turned > 0.93 ? 0 : turned < 0.07 ? 1 : dir > 0 ? 1 : 0, here = spots(a, b, top), p = grip ? ends[goal] : [here[0], here[1] + 24 * f];
         want = { how: "swipe", path: [ends[0], ends[1], ends[0], ends[1]], next: p };
       } else if (step.do === "wind" || step.do === "turn") {
