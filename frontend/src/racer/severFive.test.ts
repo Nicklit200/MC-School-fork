@@ -163,7 +163,7 @@ describe('Sever settlement of five in the game', () => {
     quiet()
     run(20, listen)
     expect(heard.some((t) => t.includes('не двор'))).toBe(false)
-    expect([s.track, inv.errand(s).text]).toEqual(['works', 'Построить большой склад'])
+    expect([s.track, inv.errand(s).text]).toEqual(['works', 'Построить амбар'])
     // The page is loaded again: the flags are up.
     const next = inv.restore(JSON.stringify(s), null)
     expect(next.town).toEqual(s.town)
