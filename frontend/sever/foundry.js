@@ -92,13 +92,13 @@ function* pump(k, q, { step, at }) {
   }
   k.want = null;
 }
-// Slide: the stream goes to the mould over or under his thumb, wherever he puts it. Beside the row it goes along with him, a little faster
+// Slide: the stream goes to the mould over or under his thumb, wherever he puts it: near enough is good enough, a thumb is no needle. Beside the row it goes along with him, a little faster
 // than he does. Lower down it runs faster. row(): where the middle of the row is on the glass, and how far it is from mould to mould.
 function* stream(k, q, { row, step }) {
   let x = 0, from = 0, there = true;
   const mid = (q.lot - 1) / 2;
   for (;;) {
-    const dt = yield, { thumb } = k, r = row(), put = (px) => (px - r.x) / r.w + mid, spot = (i) => r.x + (i - mid) * r.w, low = min(k.H - 34, r.y + 60);
+    const dt = yield, { thumb } = k, r = row(), put = (px) => { const v = (px - r.x) / r.w + mid, i = round(v), d = v - i; return i + Math.sign(d) * 0.5 * (2 * abs(d)) ** 2.4; }, spot = (i) => r.x + (i - mid) * r.w, low = min(k.H - 34, r.y + 60);
     if (thumb.hit) { from = x; const i = put(thumb.x); there = i > -0.9 && i < q.n - 0.1; }
     if (thumb.down) x = clamp(there ? put(thumb.x) : from + ((thumb.x - thumb.x0) * GAIN) / r.w, -0.45, q.n - 0.55);
     const more = thumb.down ? clamp(1 + (thumb.y - thumb.y0) / 140, 1, 1.5) : 1, done = pour(q, dt, x, thumb.down, more), i = q.lv.findIndex((v) => v < (thumb.down ? 0.98 : FULL)), to = i < 0 ? x : i;

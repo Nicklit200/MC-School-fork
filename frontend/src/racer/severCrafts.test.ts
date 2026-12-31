@@ -63,7 +63,7 @@ describe('Sever crafts in the game', () => {
     else if (w.how === 'drag') { free(w.from, what + ' from'); free(w.to, what + ' to') }
     else free(w.at, what)
   }
-  const { at, good, clumsy, fresh } = thumbs(() => now(), () => [W, H])
+  const { at, finger, good, clumsy, fresh } = thumbs(() => now(), () => [W, H])
 
   const lay = (things: Record<string, number>) => { for (const [k, n] of Object.entries(things)) for (let r = n; r > 0;) { const m = Math.min(r, ITEMS[k].max || 1); s.chest.push(inv.make(k, m)); r -= m } stock.arrange(s) }
   const goods = () => { const m: Record<string, number> = {}, add = (o: any) => { for (const [k, n] of Object.entries(o || {})) m[k] = (m[k] || 0) + (n as number) }; add(stock.tally([...s.chest, ...s.closet, ...s.bag])); for (const b of [...s.built, s.stove]) add(b?.mine?.took); return m }
@@ -218,6 +218,26 @@ describe('Sever crafts in the game', () => {
     play(good, 60)
     expect([g.crafts.on, labor.mineOf(s, 'furnace'), goods().ingot]).toEqual([false, null, 1])
     expect(document.body.textContent).toContain('Материал кончился')
+  })
+  it('pours into the mould he puts his finger on, one after the other, also when he does not hit it well', () => {
+    for (const [k, level] of [['ingot', 1], ['titanbar', 2]] as const) {
+      home(level, { iron: 40, log: 40, titan: 20, coal: 20 }); beside('furnace')
+      labor.start(s, 'furnace', k, 5)
+      g.crafts.open('furnace')
+      play(good, 60, () => now()?.want?.how === 'swipe')
+      const [a, b] = now().want.path as At[]
+      finger('pointerup', [0, 0])
+      for (const i of [3, 0, 4, 1, 2]) {
+        const p: At = [a[0] + ((b[0] - a[0]) * i) / 4 + (i % 2 ? 14 : -14), a[1] - 35]
+        finger('pointerdown', p)
+        for (let t = 0; t < 1.7; t += 1 / 60) g.crafts.frame(1 / 60)
+        finger('pointerup', p)
+        for (let t = 0; t < 0.2; t += 1 / 60) g.crafts.frame(1 / 60)
+        if (i !== 2) expect([k, i, goods()[k]]).toEqual([k, i, [3, 0, 4, 1].indexOf(i) + 1])
+      }
+      expect([k, goods()[k]]).toEqual([k, 5])
+      g.crafts.close(); for (let i = 0; i < 40 && g.crafts.on; i++) g.crafts.frame(0.05)
+    }
   })
   it('goes on with the next finger when the glass has lost the first one', () => {
     home(1, { iron: 40, log: 40 }); beside('saw')
