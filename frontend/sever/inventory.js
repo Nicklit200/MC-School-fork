@@ -69,6 +69,8 @@ export function fresh() {
     // The bicycle, see cycle.js: boxes without a part of it since the last one, what he was told of, the wreck of this trip, and
     // whether he rides it on this outing, or the motorcycle: "moto". tank: a canister of petrol that is in it already.
     cycle: { dry: 0, had: { wheel: 0, chain: 0, bike: false }, wreck: null, out: false, tank: 0 },
+    // What he sits on right now: "bike", "moto", "grom", or "" when he is on his feet, see saddle.js.
+    riding: "",
     // The car, see grom.js: what has been mounted on it, how whole it is, what hangs on it.
     grom: blank(),
     // At home: where he put the things of the old house, which of its walls he mended, what is left of his own ones.

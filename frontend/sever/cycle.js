@@ -62,7 +62,7 @@ export function afoot(s, place) {
 }
 export const SIT = { bike: "Сядьте на велосипед", moto: "Сядьте на мотоцикл", grom: "Сядьте в «Гром»", feet: "Бак пуст. Слезьте, туда дойти можно и пешком" };
 export const FORGOT = { bike: "Велосипед забуду!", moto: "Мотоцикл забуду!", grom: "«Гром» тут не брошу!" };
-// The same as the one line on the card of a place. A tap on it leads the mark to what he has to sit on, see seek() in game.js.
+// The same as the one line on the card of a place. A tap on it leads the mark to what he has to sit on, see toward() in game.js.
 export const lineOf = (s, place) => { const k = afoot(s, place), on = rides(s); return !k ? "" : (s.zone || k === "feet" ? "" : !on ? "Пешком не дойти. " : RANGE[on] < farOf(place) ? "На этом не доехать. " : "Бензина нет. ") + SIT[k]; };
 export const WHY = {
   none: "Пешком не дойти: зомби там слишком быстрые. Нужен велосипед", home: "Ваш транспорт стоит дома, вернитесь за ним", dry: "Мотоциклу нужна канистра бензина. Велосипед ездит и без неё",

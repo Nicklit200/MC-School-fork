@@ -246,7 +246,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     loose.forEach((o, i) => { const g = new T.Group(), inner = new T.Group(); things(tools, [o], 77 + i * 13); faces += tools.build(inner); inner.position.set(-o.x, 0, o.z); g.position.set(o.x, 0, -o.z); g.add(inner); field.add(g); o.body = g; });
     field.updateMatrixWorld(true);
     for (const o of field.children) sights.push({ o, edge: new T.Box3().setFromObject(o).max.z, goal: false });
-    mob = createMob(scene, { kinds: run.kinds, fast: run.fast, wild: run.wild, most: feel.most + 3, soft, far: feel.appear * 1.36 });
+    mob = createMob(scene, { kinds: run.kinds, fast: run.fast, wild: run.wild, most: feel.most + 3, soft, far: feel.appear * 1.36, brute: engine ? 1.34 : 0, sign: !car?.kit?.ram });
     mob.size(tall);
   }
   const lean = engine ? 0.2 : rides ? 0.13 : 0;

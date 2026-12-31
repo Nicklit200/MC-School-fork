@@ -31,7 +31,7 @@ const KINDS = ["bike", "moto"], NAME = { bike: "Велосипед", moto: "Мо
 // Seconds until he sits, until he stands beside it, and until he is on his feet again after a fall.
 export const IN = 0.62, OUT = 0.42, FALL = 1.05;
 // From so far he reaches it, and from so far before its place in the garage it is rolled in by itself.
-const REACH = 1.12, TIDY = 2.6;
+const REACH = 1.5, TIDY = 2.6;
 
 export function createSaddle(g) {
   const { s } = g;
@@ -90,7 +90,7 @@ export function createSaddle(g) {
     if (on || tidy) return null;
     let best = null, bd = REACH;
     for (const o of all()) {
-      if (abs(o.x - s.x) > 2.6 || abs(o.z - s.z) > 2.6 || s.l) continue;
+      if (abs(o.x - s.x) > 3 || abs(o.z - s.z) > 3 || s.l) continue;
       const f = FEEL[o.t], [, v] = seen(o, s), q = spot(o, 0, clamp(v, -f.long, f.long)), d = hypot(q.x - s.x, q.z - s.z);
       if (d >= bd || (world().place ? world().place.parted(s, q, 0) : apart(s, q))) continue;
       const box = o.built.store, n = box ? box.filter(Boolean).length : 0, back = !!box && v < -f.long * 0.62 && (!!s.zone || n > 0), no = still(s, o.t);
@@ -106,7 +106,7 @@ export function createSaddle(g) {
     const o = h.of;
     if (h.what === "box") return g.store(o);
     const no = still(s, o.t);
-    if (no) { g.play("cough"); return g.fail(WHY[no]); }
+    if (no) { g.play("cough"); return void g.say(WHY[no], 3800); }
     climb(o);
   }
   function climb(o) {

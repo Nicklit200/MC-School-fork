@@ -171,8 +171,9 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
       flash = 1;
       dentBy(e.n, !e.hard);
       if (big && !e.hard) voice("roar", 0.5, pan, 0.6);
-      row();
-      if (e.hard) teach("wall8", "Громила остановил «Гром». Таких объезжайте, пока нет тарана");
+      // Whoever has just been stopped dead wants to hear no praise.
+      if (e.hard) { run.car.row = 0; $(".combo").hidden = true; } else row();
+      if (e.hard) teach("wall8", "Громила остановил «Гром». Красных объезжайте, пока нет тарана");
     }
     else if (e.t === "spiked") { play("splat", 0.35, undefined, pan); view.dash?.fly("sparks", f.x, -f.z, 5); flash = 1; row(); }
     else if (e.t === "burst8") { view.smash(e.o, e.side); play("break", 1); play("bonk", 0.7); view.dash?.bump(e.side, 0.9); dentBy(e.n, true); }
@@ -331,7 +332,7 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
     if (rest) { set($(".balm b"), "textContent", rest > 1 ? String(rest) : ""); cure.classList.toggle("on", run.max - run.hp >= Math.min(balm.hp, run.max / 2) && !run.held); }
     // Nobody gets hold of him on a motorcycle, the knife stays on his belt.
     $(".blade").hidden = !run.knife || !!run.held || (engine && run.by !== "foot");
-    const tip = over ? "" : run.t < noteUntil ? note : run.t < tipUntil && !run.held && !tour ? (inside ? (run.car.kit.ram ? "Таран всё снесёт. Объезжайте только деревья и камни" : "Давите мелких. Громил и деревья объезжайте") : engine && run.by !== "foot" ? "Мелких мотоцикл сбивает. Громил и деревья объезжайте" : gun && n && !dry ? (mouse ? "A и D: уклониться, пробел: выстрел" : "Слева и справа: уклониться. Стреляет только кнопка") : mouse ? "A и D или стрелки, чтобы уклониться" : "Держите палец слева или справа, чтобы уклониться") : "";
+    const tip = over ? "" : run.t < noteUntil ? note : run.t < tipUntil && !run.held && !tour ? (inside ? (run.car.kit.ram ? "Таран всё снесёт. Объезжайте только деревья и камни" : "Мелких давите. Красных громил и деревья объезжайте") : engine && run.by !== "foot" ? "Мелких мотоцикл сбивает. Красных громил и деревья объезжайте" : gun && n && !dry ? (mouse ? "A и D: уклониться, пробел: выстрел" : "Слева и справа: уклониться. Стреляет только кнопка") : mouse ? "A и D или стрелки, чтобы уклониться" : "Держите палец слева или справа, чтобы уклониться") : "";
     set($(".tip"), "textContent", tip);
     // Somebody close who is out of the picture and can still reach him.
     let l = false, r = false;
