@@ -13,6 +13,8 @@ export const deskOf = (at) => inYard(at, DESK);
 // Is this point in the hall, or before its gate?
 export const covers = (at, p, more = 0) => { const [x0, z0, x1, z1] = WINGS.garage; return p.x > x0 - more && p.x < x1 + more && p.z > z0 - more && p.z < z1 + 2.4 + more; };
 
+// The one house wheels may roll into: the garage of the great house.
+export const garaged = (s, x, z) => !s.zone && (s.estate?.garage || 0) > 0 && x > WINGS.garage[0] && x < WINGS.garage[2] && z > WINGS.garage[1] && z < WINGS.garage[3] + 0.5;
 export const hallOf = (s) => built(s, "carbay") || null;
 // The car stands in it: 1 with its nose to the gate, -1 the other way round.
 export const homed = (s) => hallOf(s)?.car || 0;

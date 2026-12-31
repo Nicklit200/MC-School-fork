@@ -88,7 +88,7 @@ describe('Sever base in the game', () => {
     s.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' }
   }, 60000)
   beforeEach(() => {
-    Object.assign(s, { zone: 0, hp: 100, food: 90, water: 60, step: 99, wave: 0, raid: null, buff: null, skills: {}, follow: null, town: undefined, track: 'main' })
+    Object.assign(s, { cast: { lodge: 'carpenter', adit: 'smelter', cell: 'gunsmith' }, zone: 0, hp: 100, food: 90, water: 60, step: 99, wave: 0, raid: null, buff: null, skills: {}, follow: null, town: undefined, track: 'main' })
     Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'open:chest': 1, 'call:lodge': 1, 'call:adit': 1, call: 1 })
     rich()
   })
@@ -116,8 +116,21 @@ describe('Sever base in the game', () => {
   it('opens at the part somebody asks for, and says who is missing for it', () => {
     house({ workshop: 1, carpentry: 1 })
     g.base.open('carpentry')
-    expect([g.base.id, op('build').disabled]).toEqual(['carpentry', true])
-    expect(text('#base .who')).toMatch(new RegExp(FOLK.carpenter.job + '|плотник', 'i'))
+    // Somebody calls for help. Who it is nobody knows, so the button leads there.
+    expect([g.base.id, op('build')]).toEqual(['carpentry', null])
+    expect(text('#base .who')).toBe('Нужен плотникКто-то зовёт на помощь')
+    const seek = $('#base [data-op^="seek:"]') as HTMLButtonElement, line = seek.dataset.op!.slice(5)
+    seek.click()
+    run(1)
+    expect([g.base.on, s.track]).toEqual([false, line])
+    // Somebody walks beside him already: first he brings him home.
+    s.follow = { k: 'carpenter', hp: 100, left: 0 }
+    g.base.open('carpentry')
+    expect([op('build').disabled, text('#base .who small')]).toEqual([true, 'С вами идёт человек'])
+    s.follow = null
+    // What a thing is called, and where it is found.
+    op('thing:birchplank').click()
+    expect(text('#base .thing')).toMatch(/^Берёзовая доска ?столярный стол/)
     g.base.close()
     run(1)
     house({ workshop: 1, carpentry: 1 }, ['carpenter'])

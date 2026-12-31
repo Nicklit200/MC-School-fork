@@ -6,6 +6,7 @@ import { BUILDS } from "./data.js";
 import { FEEL, around, coming, loose, outline, ride, seen, spot } from "./drive.js";
 import { WHY, came, oiled, still } from "./cycle.js";
 import { berthOf, covers, garageOf } from "./bay.js";
+import { garaged } from "./carbay.js";
 import { isBig } from "./halls.js";
 import { beam, mount, moves, sit } from "./mounts.js";
 import { ahead, bumps, BLOW } from "./bumper.js";
@@ -42,7 +43,7 @@ export function createSaddle(g) {
   const world = () => g.world, find = (k) => world()?.objects.find((o) => o.t === k && o.built) || null, all = () => world()?.objects.filter((o) => KINDS.includes(o.t) && o.built) || [];
   // Where nobody rides: into the house, into the big buildings of the settlement, into any room, up the stairs.
   let halls = [];
-  const indoors = (x, z) => { const w = world(); return w.inHouse(x, z, 0) || (w.place ? !!w.place.stairAt(x, z, 0) : halls.some((o) => abs(o.x - x) < o.hw && abs(o.z - z) < o.hd)); };
+  const indoors = (x, z) => { const w = world(); return (w.inHouse(x, z, 0) && !garaged(s, x, z)) || (w.place ? !!w.place.stairAt(x, z, 0) : halls.some((o) => abs(o.x - x) < o.hw && abs(o.z - z) < o.hd)); };
   const hit = (x, z, r) => world().blocked(x, z, r, "hero", 0) || indoors(x, z), bad = (k) => outline(FEEL[k], hit), apart = (a, b) => !!world().between({ x: a.x, z: a.z, l: 0 }, { x: b.x, z: b.z, l: 0 });
 
   // ---------- where they stand ----------

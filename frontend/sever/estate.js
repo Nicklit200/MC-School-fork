@@ -168,7 +168,7 @@ export function sync(s) {
   s.built.splice(0, s.built.length, ...s.built.filter(own), ...now);
   // Nothing he has pushed about stands where a wall stands now.
   const car = s.spots?.truck;
-  if (car && !s.built.find((b) => b.t === "carbay")?.car && Object.entries(WINGS).some(([id, r]) => levelOf(s, id) && inside(car[0], car[1], r, 1.5))) delete s.spots.truck;
+  if (car && s.riding !== "grom" && !s.built.find((b) => b.t === "carbay")?.car && Object.entries(WINGS).some(([id, r]) => levelOf(s, id) && inside(car[0], car[1], r, 1.5))) delete s.spots.truck;
   for (const [k, h] of Object.entries(s.folk)) Object.assign(h, at(homeOf(s, k).spot));
   // Everything he rides is in its place.
   park(s);

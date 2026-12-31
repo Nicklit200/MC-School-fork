@@ -1849,7 +1849,7 @@ const parts = createParts({ s, play, speak, changed, bring, burst, fail, art: (k
 // The window of the base, and how a part of the house grows, see basewin.js and growth.js.
 const freeze = (on, name) => { setAuto(false); rest(); placing = on; paused = on || away; hudAt = 0; if (name) document.body.classList.toggle(name, on); };
 const base = createBase({
-  s, R, cam, sun, scene, play, eye: () => camAt, icon: (k) => icon(k), art: (k) => panel.art(k), face: (k) => views.face(k), shoot: (o, c, w, h, frame) => shoot(o, c, w, h, () => frame(studioCam)),
+  s, R, cam, sun, scene, play, eye: () => camAt, icon: (k) => icon(k), art: (k) => panel.art(k), from: (k) => panel.from(k), follow: (line) => { s.track = line; changed(); }, face: (k) => views.face(k), shoot: (o, c, w, h, frame) => shoot(o, c, w, h, () => frame(studioCam)),
   get world() { return world; },
   still(on) { if (!growth.busy) freeze(on); document.body.classList.toggle("basing", on); },
   // They go on with what they do while he looks at his plans.
