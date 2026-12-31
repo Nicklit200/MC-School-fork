@@ -81,9 +81,9 @@ describe('Sever building site', () => {
     expect(Math.round(site.left(twice))).toBe(100)
     expect(pass(twice, 95)).toBe(false)
     // If only a moment would be left after his work, it is ready.
-    Object.assign(twice.site, { hand: 0, t: twice.site.all - 30 })
+    Object.assign(twice.site, { hand: 0, t: twice.site.all - 50 })
     site.lend(twice, 0.9)
-    expect([Math.round(site.left(twice)), site.due(twice)]).toEqual([17, false])
+    expect([Math.round(site.left(twice)), site.due(twice)]).toEqual([28, false])
     site.lend(twice, 1)
     expect([site.due(twice), site.mayHelp(twice)]).toEqual([true, false])
   })

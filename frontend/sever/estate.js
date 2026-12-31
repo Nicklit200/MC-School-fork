@@ -74,7 +74,7 @@ export const IDS = Object.keys(PARTS);
 // Seconds of play it takes to build it with one pair of hands, level by level. The first things stand soon, a storey takes half
 // an hour. The site itself: site.js.
 export const SECS = {
-  house: [300, 900, 1800], workshop: [90, 480, 900, 1200, 1800], carpentry: [90, 600, 1500], smeltery: [90, 600, 1500], store: [60, 360, 900, 1800],
+  house: [120, 900, 1800], workshop: [90, 480, 900, 1200, 1800], carpentry: [90, 600, 1500], smeltery: [90, 600, 1500], store: [60, 360, 900, 1800],
   garage: [420, 1200, 1500], kitchen: [360, 480], farm: [180, 480, 1200], fence: [600, 1200, 1800], mast: [180, 600], mine: [900],
 };
 export const levelOf = (s, id) => s.estate?.[id] || 0;

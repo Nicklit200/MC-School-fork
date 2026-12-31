@@ -56,7 +56,7 @@ export function finish(s) {
 // ---------- his own hands ----------
 // What is left takes half as long when he has done all that is his. Whoever goes away in the middle gets his part of that, and can
 // do the rest another time. If only a moment would be left after that, it is ready.
-export const HALF = 0.5, MOMENT = 20;
+export const HALF = 0.5, MOMENT = 30;
 const factor = (hand) => 1 - (1 - HALF) * hand;
 export const mayHelp = (s) => !!s.site && !s.zone && !s.wave && s.site.hand < 0.999 && !due(s);
 // share: how much of the whole scene he has done by now, 0 to 1. Returns the seconds he has saved.
