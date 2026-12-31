@@ -370,7 +370,7 @@ export function createLife(g) {
       if (far(o, p.out) < 0.1) { p.out = null; p.at = null; }
     } else if (alarm) {
       // Home, as fast as he can. Whoever does not find the way in time is taken for being inside.
-      if (p.at?.id !== "hide") { p.aside = null; p.load = false; go(p, { id: "hide", ...(p.home.home?.bag ? refuge(p) : step(p)) }, HURRY); p.late += 3; }
+      if (p.at?.id !== "hide") { p.aside = null; p.load = false; go(p, { id: "hide", ...(open(p) ? refuge(p) : step(p)) }, HURRY); p.late += 3; }
       // In his chamber he crouches in the corner. Whoever has none runs into the house.
       if (room(p)) { if (!p.way.length || p.late < 0 || far(o, p.at) < 0.2) hide(p); else v = follow(p, dt); }
       else if (p.at.enter || !p.way.length || p.late < 0) {
@@ -487,13 +487,14 @@ export function createLife(g) {
     g.play(metal ? "anvil" : k.sound, loud(p, 0.4));
     if (hands !== "file" || n % 3 === 0) g.burst(x, hands === "poke" ? 0.75 : 1.02, z, metal ? k.metal : k.chips, k.n, 0.5, metal ? 0.025 : k.size);
   }
-  // Under a roof with walls, away from the windows.
+  // Whoever sleeps by the fire or in a wing without walls runs into the hall: there he is under a roof with walls, away from the windows.
+  const open = (p) => p.home.home?.bag || p.home.home?.shed;
   const refuge = (p) => nearby({ x: SHELTER[0] + (list.indexOf(p) % 3) * 0.9, z: SHELTER[1] + Math.floor(list.indexOf(p) / 3) * 0.8 }) || step(p);
   function hide(p, quiet) {
     p.inside = true;
     p.o.empty = true;
     if (room(p)) {
-      const q = p.at?.id === "hide" ? p.at : p.home.home?.bag ? refuge(p) : step(p);
+      const q = p.at?.id === "hide" ? p.at : open(p) ? refuge(p) : step(p);
       Object.assign(p.o, { x: q.x, z: q.z });
       Object.assign(p, { way: null, at: { id: "hide", x: q.x, z: q.z, low: true }, aside: null, pal: null, seat: null, v: 0, wait: 1.2 + list.indexOf(p) * 1.4 + dice() * 1.5 });
       return;

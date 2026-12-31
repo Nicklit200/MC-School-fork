@@ -4,6 +4,7 @@
 // pictures in moto.js.
 import { BUILDS, FROM, ITEMS } from "./data.js";
 import { moto, own } from "./cycle.js";
+import { on } from "./rig.js";
 import { lockOf } from "./roads.js";
 
 // In the order in which the places open one after the other. bar: it lies behind a gate that takes the crowbar.
@@ -23,13 +24,15 @@ export const LIE = {
 // The four of the motorcycle.
 export const SET = Object.keys(LIE).filter((k) => !LIE[k].car), WHOLE = 5;
 export const due = (k) => LIE[k]?.car || BUILDS.moto.cost[k];
+// So many of it he has: what is on the stand already counts as well, see rig.js.
+export const kept = (s, k) => own(s, k) + (LIE[k]?.car || moto(s) ? 0 : on(s, "moto", k));
 // He may have left it in a cupboard far away, or in a box of the yard.
 const put = (s, k) => Object.values(s.places || {}).some((p) => Object.values(p?.loot || {}).some((v) => v?.s?.some?.((o) => o?.[0] === k))) || Object.values(s.rests || {}).some((l) => l?.some?.((o) => o?.k === k));
-export const lies = (s, k) => (LIE[k].car ? !s.grom?.on?.[k] : !moto(s)) && own(s, k) < due(k) && !put(s, k);
+export const lies = (s, k) => (LIE[k].car ? !s.grom?.on?.[k] : !moto(s)) && kept(s, k) < due(k) && !put(s, k);
 // So many of the five he has, and which one he is after now: one that lies right here, else the first he can get to.
-export const got = (s) => SET.reduce((a, k) => a + Math.min(due(k), own(s, k)), 0);
+export const got = (s) => SET.reduce((a, k) => a + Math.min(due(k), kept(s, k)), 0);
 export function next(s) {
-  const miss = moto(s) ? [] : SET.filter((k) => own(s, k) < due(k));
+  const miss = moto(s) ? [] : SET.filter((k) => kept(s, k) < due(k));
   return miss.find((k) => LIE[k].zone === s.zone) || miss.find((k) => !lockOf(s, LIE[k].zone)) || miss[0] || null;
 }
 // The one that lies in this place, for the map.
@@ -43,9 +46,9 @@ export const RUNS = "Слышите, как рычит? С ним и туман 
 
 // Did he get one since he was told last? { k, n } or nothing. n: so many of the five there are now, "moto": it stands.
 export function found(s) {
-  const q = s.cycle, was = q.parts || {}, k = SET.find((v) => own(s, v) > (was[v] || 0)), built = !!moto(s), stood = !!was.moto;
-  q.parts = { ...Object.fromEntries(SET.map((v) => [v, own(s, v)])), moto: built };
+  const q = s.cycle, was = q.parts || {}, k = SET.find((v) => kept(s, v) > (was[v] || 0)), built = !!moto(s), stood = !!was.moto;
+  q.parts = { ...Object.fromEntries(SET.map((v) => [v, kept(s, v)])), moto: built };
   return built ? (stood ? null : { k: "moto" }) : k ? { k, n: got(s) } : null;
 }
 // What an older game says about it, as far as it makes sense.
-export const settle = (s, v) => ({ ...Object.fromEntries(SET.map((k) => [k, v ? Math.min(9, Math.max(0, Math.floor(+v[k]) || 0)) : own(s, k)])), moto: !!moto(s) });
+export const settle = (s, v) => ({ ...Object.fromEntries(SET.map((k) => [k, v ? Math.min(9, Math.max(0, Math.floor(+v[k]) || 0)) : kept(s, k)])), moto: !!moto(s) });

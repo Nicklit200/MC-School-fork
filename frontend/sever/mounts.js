@@ -25,32 +25,38 @@ function spokes(k, [x, y, z]) {
   for (let i = 0; i < 7; i++) { const a = (i / 7) * 2 * P; rod(k, "shiny", [0, y, z], [0, y + sin(a) * (R - 0.03), z + cos(a) * (R - 0.03)], 0.013, RIM); }
 }
 // k: where each piece of it goes: { frame, bar, fore, rear, crank, stand }, all of them the same one when it only stands there.
-// grade: 1 with the big box from the garage.
+// grade: 1 with the big box from the garage. While he still puts it together, see rigstand.js, more of its pieces go where they are
+// told: fork, seat, rack, guard: [rear, front], hood: over the chain, lamp, and only then one sees chain and tape.
 export function bicycle(k, grade = 0) {
-  const { frame: f, bar: b, fore, rear, crank: c, stand } = k, back = AXLE.rear, low = AXLE.crank, neck = [0, 0.92, 0.42], seat = [0, 0.86, -0.22];
+  const { frame: f, bar: b, fore, rear, crank: c, stand, fork = b, seat: saddle = f, rack = f, guard: [behind, ahead] = [f, b], hood = f, lamp = b, chain, tape } = k, back = AXLE.rear, low = AXLE.crank, neck = [0, 0.92, 0.42], seat = [0, 0.86, -0.22];
   spokes(rear, back);
   spokes(fore, AXLE.fore);
   // Two triangles, the way every one of them is built.
   for (const [p, q, r] of [[low, [0, 0.76, 0.46], 0.05], [low, seat, 0.045], [seat, neck, 0.045]]) rod(f, "shiny", p, q, r, PAINT);
   for (const s of [-1, 1]) { rod(f, "shiny", [s * 0.05, back[1], back[2]], [s * 0.03, low[1], low[2]], 0.026, PAINT); rod(f, "shiny", [s * 0.05, back[1], back[2]], [s * 0.03, seat[1] - 0.03, seat[2]], 0.026, PAINT); }
-  rod(f, "shiny", seat, [0, 0.97, -0.25], 0.032, 0xaab2b4);
-  f.add("plain", ball, 0x3a2418, [0, 0.99, -0.29], [0.21, 0.1, 0.26]).add("plain", ball, 0x3a2418, [0, 0.985, -0.17], [0.09, 0.075, 0.24]);
-  f.add("shiny", GUARDS[0], PAINT, back);
+  rod(saddle, "shiny", seat, [0, 0.97, -0.25], 0.032, 0xaab2b4);
+  saddle.add("plain", ball, 0x3a2418, [0, 0.99, -0.29], [0.21, 0.1, 0.26]).add("plain", ball, 0x3a2418, [0, 0.985, -0.17], [0.09, 0.075, 0.24]);
+  behind.add("shiny", GUARDS[0], PAINT, back);
   // The chain runs in its case, only to the right.
-  rod(f, "plain", [-0.075, 0.45, -0.62], [-0.075, 0.47, -0.05], 0.03, 0x2a2d2e);
+  rod(hood, "plain", [-0.075, 0.45, -0.62], [-0.075, 0.47, -0.05], 0.03, 0x2a2d2e);
+  if (chain) { chain.add("shiny", cyl, 0xc4ccce, [-0.06, ...low.slice(1)], [0.2, 0.012, 0.2], [0, 0, P / 2]).add("shiny", cyl, 0xb4bdc0, [-0.06, ...back.slice(1)], [0.1, 0.012, 0.1], [0, 0, P / 2]); for (const s of [-1, 1]) rod(chain, "shiny", [-0.062, back[1] + s * 0.045, back[2]], [-0.062, low[1] + s * 0.095, low[2]], 0.02, 0x8d979c); }
+  if (tape) for (const [p, q] of [[[-0.25, 1.123, 0.265], [-0.29, 1.12, 0.22]], [[0.25, 1.123, 0.265], [0.29, 1.12, 0.22]], [[0, 0.68, -0.15], [0, 0.76, -0.18]]]) rod(tape, "shiny", p, q, 0.056, 0x2f7cc4);
   // The fork, the handlebar with its grips, a lamp and the bell.
-  for (const s of [-1, 1]) rod(b, "shiny", [s * 0.055, AXLE.fore[1], AXLE.fore[2]], [s * 0.045, 0.79, 0.5], 0.028, PAINT);
-  rod(b, "shiny", [0, 0.76, 0.51], [0, 1.1, 0.37], 0.045, PAINT);
+  for (const s of [-1, 1]) rod(fork, "shiny", [s * 0.055, AXLE.fore[1], AXLE.fore[2]], [s * 0.045, 0.79, 0.5], 0.028, PAINT);
+  if (fork === b) rod(b, "shiny", [0, 0.76, 0.51], [0, 1.1, 0.37], 0.045, PAINT);
+  else { rod(fork, "shiny", [0, 0.76, 0.51], [0, 0.93, 0.44], 0.045, PAINT); rod(b, "shiny", [0, 0.92, 0.445], [0, 1.1, 0.37], 0.036, 0xaab2b4); }
   rod(b, "shiny", [0, 1.09, 0.37], [-0.17, 1.13, 0.35], 0.028, DARK); rod(b, "shiny", [0, 1.09, 0.37], [0.17, 1.13, 0.35], 0.028, DARK);
   for (const s of [-1, 1]) { rod(b, "shiny", [s * 0.17, 1.13, 0.35], [s * 0.29, 1.12, 0.22], 0.028, DARK); rod(b, "plain", [s * 0.25, 1.123, 0.265], [s * 0.305, 1.118, 0.2], 0.044, 0x5a3324); }
-  b.add("shiny", GUARDS[1], PAINT, AXLE.fore).add("shiny", cyl, 0xc8ced0, [0, 1.0, 0.5], [0.12, 0.1, 0.12], [P / 2, 0, 0]).add("glow", ball, 0xffe7a8, [0, 1.0, 0.555], [0.1, 0.1, 0.03]).add("shiny", ball, 0xe8c04a, [0.11, 1.15, 0.36], [0.085, 0.07, 0.085]);
+  ahead.add("shiny", GUARDS[1], PAINT, AXLE.fore);
+  lamp.add("shiny", cyl, 0xc8ced0, [0, 1.0, 0.5], [0.12, 0.1, 0.12], [P / 2, 0, 0]).add("glow", ball, 0xffe7a8, [0, 1.0, 0.555], [0.1, 0.1, 0.03]);
+  b.add("shiny", ball, 0xe8c04a, [0.11, 1.15, 0.36], [0.085, 0.07, 0.085]);
   // Two cranks, one up, one down, each with its pedal.
   c.add("shiny", cyl, 0x9aa2a5, [-0.06, low[1], low[2]], [0.21, 0.018, 0.21], [0, 0, P / 2]);
   for (const s of [-1, 1]) { rod(c, "shiny", [s * 0.09, low[1], low[2]], [s * 0.1, low[1] - s * ARM, low[2]], 0.03, 0x9aa2a5); c.add("plain", box, 0x26282a, [s * 0.16, low[1] - s * ARM, low[2]], [0.11, 0.035, 0.09]); }
   // The rack with its box: as it was built, or the one from the garage: fresh boards, iron at the corners, two straps and a rolled
   // tarpaulin on top.
-  for (const s of [-1, 1]) rod(f, "shiny", [s * 0.055, back[1], back[2]], [s * 0.16, 0.8, -0.72], 0.022, DARK);
-  if (!grade) f.add("wood", box, 0xc9a878, [0, 0.98, -0.72], [0.56, 0.34, 0.5]).add("wood", box, 0xe0c294, [0, 1.17, -0.72], [0.6, 0.05, 0.54]).add("shiny", box, 0x4d565a, [0, 0.98, -0.72], [0.58, 0.06, 0.52]);
+  for (const s of [-1, 1]) rod(rack, "shiny", [s * 0.055, back[1], back[2]], [s * 0.16, 0.8, -0.72], 0.022, DARK);
+  if (!grade) rack.add("wood", box, 0xc9a878, [0, 0.98, -0.72], [0.56, 0.34, 0.5]).add("wood", box, 0xe0c294, [0, 1.17, -0.72], [0.6, 0.05, 0.54]).add("shiny", box, 0x4d565a, [0, 0.98, -0.72], [0.58, 0.06, 0.52]);
   else {
     for (let i = 0; i < 3; i++) f.add("wood", box, i % 2 ? 0xd2a062 : 0xe6ba7c, [0, 0.93 + i * 0.17, -0.84], [0.74, 0.16, 0.72]);
     f.add("wood", box, 0xf0cd90, [0, 1.41, -0.84], [0.8, 0.06, 0.78]);
@@ -58,7 +64,7 @@ export function bicycle(k, grade = 0) {
     for (const x of [-0.2, 0.2]) f.add("plain", box, 0x5a3324, [x, 1.13, -0.84], [0.06, 0.62, 0.76]).add("shiny", box, 0xd8b45a, [x, 1.3, -0.45], [0.08, 0.07, 0.02]);
     f.add("canvas", cyl, 0x98a484, [0, 1.53, -0.86], [0.2, 0.7, 0.2], [0, 0, P / 2]);
   }
-  for (const x of [-1, 1]) f.add("canvas", box, 0xa8a878, [x * 0.24, 0.58, -0.66], [0.14, 0.36, 0.42]);
+  for (const x of [-1, 1]) rack.add("canvas", box, 0xa8a878, [x * 0.24, 0.58, -0.66], [0.14, 0.36, 0.42]);
   rod(stand, "shiny", [0.06, 0.4, -0.12], [0.26, 0.02, -0.16], 0.025, DARK);
 }
 

@@ -1,18 +1,17 @@
 // What the window of the garage shows besides its recipes: the bigger box of the bicycle, the motorcycle with its five parts
 // and where each of them is found, and «Гром», see gromview.js.
 import { BUILDS, FROM, ITEMS, TRUNK } from "./data.js";
-import { built, count, levelOf, missing } from "./inventory.js";
+import { built } from "./inventory.js";
 import { glyph } from "./icons.js";
 import { airway, canTrunk, hasTrunk, trunkNo } from "./bay.js";
 import { able, one, plan as car } from "./gromview.js";
 import { farOf, filled, petrol } from "./cycle.js";
 import { PARTS, dead, done as fitted, runs } from "./grom.js";
 import { homed } from "./carbay.js";
+import * as rig from "./rig.js";
 
 // The cards that are neither a building nor a recipe: first the box, and at the very end the car.
 export const EXTRA = ["trunk", "grom"];
-// The five things that make a motorcycle of it. The rest is material like everywhere.
-export const FIVE = ["frame", "block", "gastank", "tyre", "battery"];
 const card = (k, name, on, { ready, done, lock }, art) => '<button data-op="recipe:' + k + '" class="card' + (on ? " on" : "") + (ready || done ? " ready" : "") + '">' + art(k) + "<span>" + name + "</span>" + (ready || done ? "<em>" + glyph("check") + "</em>" : "") + (lock ? "<u>" + glyph("lock") + "<b>" + lock + "</b></u>" : "") + "</button>";
 // before: the cards of everything else that is made here.
 export const cards = (s, recipe, art, before) => card("trunk", TRUNK.name, recipe === "trunk", { ready: canTrunk(s), done: hasTrunk(s) }, art) + before + one(s, recipe, art);
@@ -21,18 +20,22 @@ export const ready = (s) => +canTrunk(s) + able(s);
 
 // tools: what panel.js lends: art, btn, mats.
 // part: the one of the five parts he wants to know more about.
-export function plan(s, recipe, { art, btn, mats, answer, part, pin }) {
+export function plan(s, recipe, { art, btn, mats, answer = "", part, pin }) {
   if (recipe === "grom") return car(s, recipe, { art, btn, mats, part, pin });
   if (recipe === "trunk") {
     const no = trunkNo(s), done = hasTrunk(s);
     return '<section class="plan make"><div class="blue">' + art("trunk") + "<h2>" + TRUNK.name + "</h2><small>" + (answer || "мест: " + TRUNK.cells + " вместо " + BUILDS.bike.cells) + "</small></div><p>" + TRUNK.note + "</p>" + (done ? "" : mats(TRUNK.cost)) + (no && !done ? '<p class="warn">' + no + ".</p>" : "") + "<footer>" + btn("trunk", done ? "Уже на велосипеде" : "Собрать", "gold wide", !canTrunk(s)) + "</footer></section>";
   }
-  // The motorcycle: a tile for each of its five parts, and under the one that is still missing where it lies.
-  const { cost, name, note, cells } = BUILDS.moto, done = !!built(s, "moto"), short = missing(s, cost), next = FIVE.includes(part) ? part : FIVE.find((k) => count(s, k) < cost[k]);
-  const tile = (k) => { const own = count(s, k), need = cost[k], ok = done || own >= need; return '<button data-op="part:' + k + '" class="' + (ok ? "" : "short") + (k === next && !done ? " next" : "") + '" aria-label="' + ITEMS[k].name + ": " + own + " из " + need + '">' + art(k) + "<b>" + (ok ? glyph("check") : own + " / " + need) + "</b></button>"; };
-  const rest = Object.fromEntries(Object.entries(cost).filter(([k]) => !FIVE.includes(k)));
-  return '<section class="plan make moto"><div class="blue">' + art("moto") + "<h2>" + name + "</h2><small>" + (answer || "мест: " + cells) + "</small>" + pin("moto") + '</div><div class="tiles">' + FIVE.map(tile).join("") + "</div>" +
-    (done ? "<p>" + note + "</p>" : next ? '<p class="where"><b>' + ITEMS[next].name + ":</b> " + (count(s, next) >= cost[next] ? "уже на складе" : FROM[next]) + "</p>" : "") + (done ? "" : mats(rest)) + "<footer>" + btn("make", done ? "Стоит в гараже" : "Собрать", "gold wide", done || !!short.length || !!s.zone || !!s.wave) + "</footer></section>";
+  return kit(s, recipe, { art, btn, part, pin });
+}
+// Bicycle and motorcycle: a tile for each thing it takes, what is on already with a tick, under the one he has touched where it
+// lies, and the button that opens it, see rigview.js. part: the thing he wants to know more about.
+export function kit(s, k, { art, btn, part, pin }) {
+  const { name, note, cells } = BUILDS[k], done = rig.whole(s, k), all = rig.list(k), next = done ? null : all.includes(part) ? part : rig.missing(s, k)[0]?.[0] || rig.ready(s, k)[0];
+  const tile = (p) => { const n = rig.on(s, k, p), need = rig.needs(k)[p], own = rig.have(s, k, p), ok = n >= need; return '<button data-op="part:' + p + '" class="' + (ok ? "in" : own + n < need ? "short" : "") + (p === next ? " next" : "") + '" aria-label="' + ITEMS[p].name + ": " + (n + own) + " из " + need + '">' + art(p) + "<b>" + (ok ? glyph("check") : n + own + " / " + need) + "</b></button>"; };
+  const where = next && (rig.on(s, k, next) >= rig.needs(k)[next] ? "уже стоит" : rig.have(s, k, next) + rig.on(s, k, next) >= rig.needs(k)[next] ? "лежит дома" : FROM[next] || rig.whence(k, next).split(": ")[1]);
+  return '<section class="plan make moto rig"><div class="blue">' + art(k) + "<h2>" + name + "</h2><small>" + (done ? "мест: " + cells : "на месте: " + rig.progress(s, k)) + "</small>" + (done ? "" : pin(k)) + "</div>" + (done ? "<p>" + note + "</p>" : '<div class="tiles">' + all.map(tile).join("") + '</div><p class="where"><b>' + ITEMS[next].name + ":</b> " + where + "</p>") +
+    "<footer>" + btn("rig:" + k, done ? "Уже собран" : "Собирать", "gold wide", done || !rig.opens(s, k)) + "</footer></section>";
 }
 
 // A place that only the motorcycle reaches, as long as it is closed: why, and what is there of what it takes.

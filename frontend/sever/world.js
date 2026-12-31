@@ -385,9 +385,12 @@ export function createWorld(scene, s, arrive) {
     add("room", x, z, rot, { folk: k, fill: k, guest: guest(s, k), home, body: new T.Group() });
     add("friend", x, z, rot, { folk: k, rig: villager(k), name: nameOf(s, k) });
   }
-  // Now and then something with a part for a bicycle rusts away in the grass. It keeps clear of everything, harvested or not.
-  const w = zone && s.cycle?.wreck?.zone === zone && s.cycle.wreck, at = w && lair(w, spots[0], free);
-  if (at) add("wreck", at.x, at.z, at.rot, { r: 0.7, fill: w, empty: !!w.got, name: WRECK[w.cart] });
+  // Old bicycles rust away in the grass, far from each other. They keep clear of everything, harvested or not.
+  const lying = [];
+  if (zone) (s.cycle?.wrecks || []).filter((w) => w.zone === zone).forEach((w, i) => {
+    const at = lair(w, spots[0], (x, z, d) => free(x, z, d) && lying.every((q) => Math.hypot(q.x - x, q.z - z) > 9), i);
+    if (at) { lying.push(at); add("wreck", at.x, at.z, at.rot, { r: 0.7, fill: w, empty: !!w.got, name: WRECK, seed: 1 + (w.seed % 1e6) }); }
+  });
   if (zone === 3) { const fill = { got: !lies(s, "gastank") }; add("oldmoto", ...scraps[0], 0.9, { piece: "gastank", fill, empty: fill.got, name: "Разбитый мотоцикл" }); }
   // What the car needs lies there until he has it, and so long somebody stands around it.
   for (const q of HEAPS) if (q.zone === zone && !wild) {
