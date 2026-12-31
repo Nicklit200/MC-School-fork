@@ -300,7 +300,7 @@ describe('Sever inventory', () => {
     for (const k of all) while (inv.rank(s, k) < 10) expect(inv.learn(s, k), k).toBe(true)
     expect([inv.points(s), inv.spent(s), inv.maxHp(s)]).toEqual([0, 90, 130])
     expect(inv.learn(s, 'lock')).toBe(false)
-    s.gear.back = inv.make('bigpack')
+    s.gear.back = inv.make('armypack')
     expect(inv.slotCount(s)).toBe(s.bag.length)
     // One point is not enough for a dear rank.
     s.skills = { melee: 5, shoot: 5, lock: 5, stamina: 5, health: 5, smith: 5 }
@@ -309,9 +309,31 @@ describe('Sever inventory', () => {
     expect([inv.points(s), all.some((k) => inv.canLearn(s, k))]).toEqual([1, false])
   })
 
-  it('carries more in the big backpack and does not swallow the lower rows', () => {
+  it('gives one row for the first backpack, two for the next and four for the best', () => {
+    const s = inv.fresh(), rows = (k: string) => { s.gear.back = inv.make(k); return (inv.slotCount(s) - inv.POCKETS) / inv.ROW }
+    expect(['pack', 'bigpack', 'armypack'].map(rows)).toEqual([1, 2, 4])
+  })
+
+  it('takes nothing away when the backpacks get smaller: what does not fit lies at home', () => {
+    // As a game was left in the wood before: a full backpack with fifteen places, and shelves that are nearly full.
+    const s = inv.fresh(), names = Object.keys(ITEMS).filter((k) => (ITEMS[k].max || 1) > 1).slice(0, 25)
+    Object.assign(s, { zone: 1, bag: Array(40).fill(null) })
+    s.gear.back = inv.make('pack')
+    names.forEach((k, i) => { s.bag[i] = { k, n: 1 } })
+    const all = (v: any) => { const m: Record<string, number> = {}; for (const o of [...v.bag, ...v.chest]) if (o) m[o.k] = (m[o.k] || 0) + o.n; return m }, before = all(s)
+    const again = inv.restore(JSON.stringify(s), null)
+    expect(all(again)).toEqual(before)
+    expect(again.bag.slice(inv.slotCount(again)).some(Boolean)).toBe(false)
+    expect(again.news.pack).toBe(true)
+    // Said once, and nothing more moves.
+    delete again.news
+    const third = inv.restore(JSON.stringify(again), null)
+    expect([third.news?.pack, all(third)]).toEqual([undefined, before])
+  })
+
+  it('carries more in the best backpack and does not swallow the lower rows', () => {
     const s = inv.fresh()
-    s.gear.back = inv.make('bigpack')
+    s.gear.back = inv.make('armypack')
     expect(inv.slotCount(s)).toBe(inv.POCKETS + inv.BIGPACK)
     s.bag[0] = inv.make('pack')
     s.bag[inv.POCKETS + inv.PACK] = { k: 'log', n: 3 }

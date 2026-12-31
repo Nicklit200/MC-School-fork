@@ -18,8 +18,9 @@ import { handy } from "./table.js";
 import { check } from "./pins.js";
 import { BUILDS, FOLK, ITEMS, REGROW, ZONES, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STANDS, STURDY } from "./data.js";
 export const POCKETS = 10;
-export const PACK = 15;
-export const BIGPACK = 25;
+export const PACK = 5;
+// The largest there is: so many places the list has for it.
+export const BIGPACK = 20;
 export const STORE = 15;
 // So many shots are left in the first pistol of the game: enough for the first road, if he aims a little.
 export const GIFT = 20;
@@ -484,6 +485,16 @@ export function migrate(old) {
   for (const o of old.built || []) for (const [k, n] of Object.entries(refund[o.t] || {})) drop(k, n);
   return s;
 }
+// The backpacks hold less than they did once. What lies in the rows that are gone goes where there is still room in it, and the
+// rest to the shelves at home, wherever he is: nothing is lost, and he is told so once.
+function fit(s) {
+  const over = s.bag.slice(slotCount(s)).filter(Boolean);
+  if (!over.length || !Array.isArray(s.chest)) return s;
+  s.bag.fill(null, slotCount(s));
+  for (const o of over) { let n = put(s.bag, slotCount(s), o.k, o.n, o.w); while (n > 0 && (n = put(s.chest, s.chest.length, o.k, n, o.w)) > 0) s.chest.push(null); }
+  s.news = { ...s.news, pack: true };
+  return s;
+}
 export function restore(raw, oldRaw) {
   try {
     const s = JSON.parse(raw);
@@ -513,7 +524,7 @@ export function restore(raw, oldRaw) {
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
-      return check(settleIn(handy(recall(settleWild(saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell(reforge({ ...base, estate: undefined, story: 1, cleared: 0, rides: 0, parts: 0, plans: null, cycle: null, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }))), { put, slotCount, points }))))))))))));
+      return check(settleIn(handy(recall(settleWild(saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell(reforge(fit({ ...base, estate: undefined, story: 1, cleared: 0, rides: 0, parts: 0, plans: null, cycle: null, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } })))), { put, slotCount, points }))))))))))));
     }
   } catch { /* A damaged save starts a new game. */ }
   try {

@@ -143,6 +143,14 @@ describe('Sever: every wood is another one', () => {
     expect(s.signs).toEqual([{ spot: 'pine1', kind: 'camp', left: 2 }])
   }, 30000)
 
+  it('shows everything he can gather: no tree is there only for the axe', () => {
+    // Twice the same wood: what was drawn once is used again, and that must be a picture, too.
+    for (const zone of ZONES) for (const seed of [3, 3, 8]) {
+      const { world } = wood(zone, seed), points = (o: any) => { let n = 0; o.g.traverse((m: any) => { if (m.isMesh && m.visible) n += m.geometry.attributes.position.count }); return n }
+      expect(world.objects.filter((o: any) => o.node && (points(o) < 12 || !o.g.parent)).map((o: any) => o.t), zone + ' ' + seed).toEqual([])
+    }
+  })
+
   it('draws by weight, and what is not wanted only when there is nothing else', () => {
     expect(draw({ a: 1, b: 3 }, () => 0.1)).toBe('a')
     expect(draw({ a: 1, b: 3 }, () => 0.9)).toBe('b')
