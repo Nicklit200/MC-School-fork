@@ -250,7 +250,8 @@ export const KIT = {
     last: {
       do: "turn", text: "Выточите биту", tool: "chisel", sound: "desk-stir", at: [0.36, 0], turns: 2, on: "log", falls: "_bark",
       show(u, c) {
-        const w = u * 5 * TURN, v = span(u, 0.02, 0.8), a = mix(0.856, -0.15, v), work = u > 0 && v < 1, slice = c.part("disc").own("_slice");
+        // The bark has to be gone before "falls" takes it away, at 0.7.
+        const w = u * 5 * TURN, v = span(u, 0.02, 0.75), a = mix(0.856, -0.15, v), work = u > 0 && v < 1, slice = c.part("disc").own("_slice");
         for (const n of ["bat", "grip", "_bark", "_slope"]) c.spin(c.own(n), w, "along");
         c.part("disc").body.rotation.y = w;
         c.go(c.own("_bark"), span(a, LOG[1] + 0.012, LOG[0] - 0.012), [[1, 0], [0, 0]]);
@@ -259,8 +260,8 @@ export const KIT = {
         const put = (name, on, size, ...to) => { const g = c.own(name); c.grow(g, on ? size : 0); c.slide(g, ...(on ? to : [0, 0])); return g; };
         put("_slope", work && a < LOG[1], a > LOG[0] ? 1 : 0.8, a - 0.36, 0);
         // The chisel comes from his side, trembles a little, and goes when it is done.
-        const near = (a > LOG[0] ? 0.1 : 0.08) + 0.004 * sin(u * 400) + 0.2 * span(u, 0.8, 0.9);
-        put("_chisel", u > 0 && u < 0.9, 1, a - 0.29, near, -0.02).rotation.x = PI / 2 - 0.16;
+        const near = (a > LOG[0] ? 0.1 : 0.08) + 0.004 * sin(u * 400) + 0.2 * span(u, 0.76, 0.87);
+        put("_chisel", u > 0 && u < 0.87, 1, a - 0.29, near, -0.02).rotation.x = PI / 2 - 0.16;
         // Behind it the shavings roll off, one after the other.
         for (let i = 0; i < 3; i++) { const k = (u * 7 + i / 3) % 1; put("_curl" + i, work, 0.35 + 0.9 * k, a - 0.34 + 0.09 * k, 0.09 + 0.17 * k * k, -0.05 - 0.12 * sin(PI * k)).rotation.set(k * 5 + i, k * 9, i); }
         // The heat of the last cut.
