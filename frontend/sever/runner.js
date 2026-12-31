@@ -29,7 +29,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
   // As long as he sits in the car nothing gets hold of him: what is hit is the car, and that is what stands in the corner.
   const seated = () => !!run.feel?.car;
   // Fire: the car has it, and the motorcycle as well when it hangs on it. Nobody pulls at that from the ground.
-  const torch = () => (run.wreck || run.off || tour || (car && !seated()) ? null : [run.car, run.trim].find((q) => q?.kit.turbo) || null);
+  const torch = () => (run.wreck || run.off || (car && !seated()) ? null : [run.car, run.trim].find((q) => q?.kit.turbo) || null);
   let dead = false, bitten = 0, acc = 0, wantShot = null, wantStab = false, wantHeal = false, wantBoost = false, paused = false, over = false, closed = false, walked = 0, dry = false, tipUntil = 4.5, note = "", noteUntil = 0;
   const mouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
   // At which landmarks nobody is left, and how far the road will be cleared when he arrives with those he has got so far.

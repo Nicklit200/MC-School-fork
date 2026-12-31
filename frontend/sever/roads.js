@@ -33,7 +33,8 @@ export const MOTO = { ...RIDE, engine: true, speed: 17, strafe: 8.5, ease: 0.8, 
 // much from him. ram: it meets the small ones before he does, and a big one flies aside instead of throwing him off: shove is what that
 // costs him, held: for so long it slows him. The fire: so long until the next one. The bags and the canister change nothing here.
 export const TRIM = {
-  lamp: { appear: 78, clear: 55, lay: 94 },
+  // Known from farther away, so there are more of them at a time: the crowd stays as thick as it was.
+  lamp: { appear: 78, clear: 55, lay: 94, most: 52, spare: 19 },
   spikes: { strafe: 11, ease: 0.58, brake: 0.48, stumble: 0.36, gear: 2.8, drag: 0.78 },
   plates: { hurt: 0.5 },
   ram: { ram: 5, shove: 8, held: 0.4 },
