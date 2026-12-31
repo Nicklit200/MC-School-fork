@@ -128,11 +128,12 @@ describe('Sever blueprints', () => {
     let seed = 7
     const dice = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
     for (const zone of [3, 9, 4, 5, 7, 6]) {
+      // In full trips: everything that can be opened there has been opened.
       const took: number[] = []
-      for (let i = 0; i < 400; i++) { const s = inv.fresh() as any; let n = 0; while (!prints.chance(s, zone, 1, dice)) n++; took.push(n + 1) }
+      for (let i = 0; i < 400; i++) { const s = inv.fresh() as any; let n = 0; while (!prints.chance(s, zone, 1, dice)) n++; took.push((n + 1) / prints.FULL[zone]) }
       took.sort((a, b) => a - b)
-      // Half of them have one after so many good chests, and the last one of all has it too.
-      expect([zone, took[200] > 9 && took[200] < 22, took[399] <= 31]).toEqual([zone, true, true])
+      // Half of them have one only after five trips or more, one in ten has luck at once, and the last one of all has it too.
+      expect([zone, took[200] > 4.5 && took[200] < 9, took[40] < 2.5, took[399] <= prints.LAST + 0.5], took[200] + ' ' + took[40] + ' ' + took[399]).toEqual([zone, true, true, true])
     }
     // A shelf in a kitchen holds none and counts for nothing. Whoever rules a place always has one, as long as there is a new one.
     const s = inv.fresh() as any

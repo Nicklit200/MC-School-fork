@@ -5,7 +5,7 @@ import * as T from "three";
 import { BRIGHT, Batch, setCut } from "./batch.js";
 import { GUARDS, MINES, SPOTS } from "./bunker.js";
 import { ITEMS } from "./data.js";
-import { count, give, take } from "./inventory.js";
+import { count, current, give, take } from "./inventory.js";
 import { dispose } from "./models.js";
 import { BLUE7, RED7, card, sheet } from "./papers.js";
 import { createPuffs } from "./puffs.js";
@@ -263,8 +263,9 @@ export function createCircuit(g) {
     },
     call() {
       mark("call");
-      // Also when what he follows has nothing left to do.
-      if (["main", "wheels", "bunker"].includes(s.track || "main") || g.follows() !== s.track) s.track = "bunker";
+      // The mark only when nothing else has it: as long as the story goes on it stays with that. Also when what he follows has
+      // nothing left to do.
+      if (!current(s) && (["main", "wheels", "bunker"].includes(s.track || "main") || g.follows() !== s.track)) s.track = "bunker";
       g.play("bell"); g.banner(...CALL7);
       g.later(900, () => g.speak(SAYS7.call));
       g.event("call7");

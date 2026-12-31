@@ -18,6 +18,8 @@ const EARLY = ["carpenter", "smelter"];
 // The first one sits in the depot, the next one in a wood or a mine that a bicycle gets to, and the mechanic always there where the
 // motorcycle leads.
 const FIRST = 3, NEXT = [9, 10], RIDE = [4, 5];
+// Only the car gets him there, and that is late: whose work he does himself until then never sits there.
+const LATE = 6;
 // The lodge in the wood and the gallery in the quarry are no more. from: where he has come from, in words. Whoever is at home already
 // has come from there all the same. INTO: and where he went.
 const GONE = { lodge: "из бора", adit: "из карьера" }, INTO = { 3: "в депо", 4: "на ферму", 5: "в городок", 6: "в больницу", 9: "в дубовый лес", 10: "на глубокий рудник" };
@@ -46,7 +48,7 @@ export function draw(s, dice = Math.random) {
   // He was heard where nobody is any more, or he was lost there: now he sits somewhere else, and that is said at home.
   const moved = out.filter((k) => GONE[seat(k)] && told(s, seat(k), k)).map((k) => [k, seat(k)]);
   let rest = out.filter((k) => !stays.includes(k));
-  const fits = rest.every((k) => SPOT[seat(k)]) && new Set(out.map(at)).size === out.length && !(rest.includes("mechanic") && !RIDE.includes(at("mechanic"))) && !(alone && !EARLY.some((k) => at(k) === FIRST)) && (out.length < 4 || among(NEXT));
+  const fits = rest.every((k) => SPOT[seat(k)]) && new Set(out.map(at)).size === out.length && !(rest.includes("mechanic") && !RIDE.includes(at("mechanic"))) && !(alone && !EARLY.some((k) => at(k) === FIRST)) && !rest.some((k) => EARLY.includes(k) && at(k) === LATE) && (out.length < 4 || among(NEXT));
   if (fits) return cast;
   for (const k of rest) delete cast[seat(k)];
   const keys = (z) => Object.keys(SPOT).filter((p) => SPOT[p].zone === z && !cast[p]), sit = (k, zones) => {
@@ -65,7 +67,8 @@ export function draw(s, dice = Math.random) {
   const mixed = () => rest.map((k) => [dice(), k]).sort((v, w) => v[0] - w[0]).map((v) => v[1]), next = (zones, likes = []) => { const l = among(zones) ? [] : mixed(), k = l.find((v) => moved.some(([m]) => m === v)) || l.find((v) => likes.includes(v)) || l[0]; if (k) sit(k, zones); };
   if (empty) next([FIRST], EARLY);
   next(NEXT);
-  for (const k of mixed()) sit(k, [...new Set(Object.values(SPOT).map((q) => q.zone))]);
+  const all = [...new Set(Object.values(SPOT).map((q) => q.zone))], left = mixed();
+  for (const k of [...left.filter((v) => EARLY.includes(v)), ...left.filter((v) => !EARLY.includes(v))]) if (!sit(k, all.filter((z) => z !== LATE || !EARLY.includes(k)))) sit(k, all);
   for (const [k, from] of moved) move(s, k, from, seat(k));
   return cast;
 }

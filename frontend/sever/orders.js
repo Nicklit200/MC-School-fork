@@ -2,6 +2,7 @@
 // two ways to get a thing, by his own hands or ordered, and the page "Работа" in the window "Посёлок": who has what to do, for
 // how long, and what is missing. What an order costs and how the masters work comes from works.js, what his own work costs
 // him from labor.js, how it looks is in orders.css.
+import { PARTS as GUNPARTS, stateOf as onTable } from "./table.js";
 import { BUILDS, FOLK, ITEMS, RECIPES, madeAt } from "./data.js";
 import { built, count, replaced, sumOf } from "./inventory.js";
 import { glyph } from "./icons.js";
@@ -110,7 +111,7 @@ export function createOrders(g) {
     const dial = one || locked ? "" : '<div class="dial' + (home ? " five" : "") + '">' + btn("times:" + (n - 1), glyph("minus"), "step", n < 2) + "<b>" + pieces(k, n) + "</b>" + btn("times:" + (n + 1), glyph("plus"), "step", n >= top(k)) + (home ? btn("times:10", pieces(k, 10) + "", "", n === 10) + (can > 1 ? btn("times:" + can, "Всё", "", n === can) : "") : btn("times:" + can, "Всё", "", can < 2 || n >= can)) + "</div>";
     const many = (v) => (pieces(k, v) > 1 ? ", " + pieces(k, v) : ""), less = Object.keys(r.cost).some((i) => cheap[i] < r.cost[i] * n), small = (text) => (text ? "<small>" + text + "</small>" : "");
     // His own hands. A weapon has no time: he puts it together himself. What waits half done here goes on with this button.
-    const goes = begun && !labor.isFire(t) && begun.k === k, own1 = locked || r.order ? "" : goes ? btn("order:go", "<span>Продолжить" + small(labor.count(begun) + ", " + secs(labor.rest(begun))) + "</span>", home ? "teal" : "gold wide") : btn("make", "<span>" + (gun ? "Собрать" : DO[t] || "Сделать") + many(mineN) + small(gun || !can ? "" : begun && begun.k !== k ? "вместо: " + low(ITEMS[begun.k].name) : secs(labor.ownOf(k) * mineN)) + "</span>", home ? "teal" : "gold wide", !can);
+    const laid = gun && GUNPARTS[k] ? onTable(s, k).n : 0, goes = begun && !labor.isFire(t) && begun.k === k, own1 = locked || r.order ? "" : goes ? btn("order:go", "<span>Продолжить" + small(labor.count(begun) + ", " + secs(labor.rest(begun))) + "</span>", home ? "teal" : "gold wide") : btn("make", "<span>" + (gun ? (laid ? "Продолжить, " + laid + " из " + GUNPARTS[k].length : "Собрать") : DO[t] || "Сделать") + many(mineN) + small(gun || !can ? "" : begun && begun.k !== k ? "вместо: " + low(ITEMS[begun.k].name) : secs(labor.ownOf(k) * mineN)) + "</span>", home ? "teal" : "gold wide", !can);
     const lesson = works.lesson(s, k), put = home ? btn("order:put", "<span>Заказать" + many(m) + small(lesson ? "сначала сами: " + lesson[0] + " из " + lesson[1] : works.span(p.sec) + (less ? ", дешевле" : "")) + "</span>", "gold wide" + (no || s.count["once:order"] ? "" : " first"), !!no || !!s.wave) : "";
     // Beside the order: so many of it always lie ready, if he says so once.
     const kept = works.kept(s, k), keep = home && works.piles(k) && works.able(s, k) ? btn("order:keep", "<span>" + (kept || (n > 1 ? pieces(k, n) : works.STOCK)) + small(kept ? "держит" : "держать") + "</span>", "keep" + (kept ? " on" : "")) : "";

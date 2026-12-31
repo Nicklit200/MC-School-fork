@@ -220,6 +220,11 @@ beforeEach(() => {
 
 describe('«Гром» in the yard', () => {
   it('means the boot behind it, the seat at his door, and pushing everywhere else', () => {
+    // His very first task is the boot of his own car: then it is enough to stand at the rear wheel.
+    delete s.count['open:truck']
+    beside(1.4, -1.8); run(0.2)
+    expect([g.nearest()?.what, tip()]).toEqual(['boot', 'Открыть багажник'])
+    s.count['open:truck'] = 1
     for (const [u, v, what] of [[0, -2.9, 'boot'], [1.4, 0.1, 'seat'], [0, 2.9, 'push'], [-1.4, 0.4, 'push'], [1.4, -1.8, 'push'], [1.4, 1.9, 'push']] as const) { beside(u, v); run(0.2); expect([u, v, g.nearest()?.what]).toEqual([u, v, what]) }
     beside(0, 4.2); run(0.1)
     expect(g.nearest()?.t).not.toBe('car')

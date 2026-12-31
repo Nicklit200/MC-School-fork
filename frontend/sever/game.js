@@ -70,17 +70,19 @@ import { KINDS as HAPPENED, createHappening } from "./events.js";
 import { createRadio } from "./radio.js";
 
 // The version of the friends keeps its game under names of its own, see kent/saves.js.
-const $ = (id) => document.getElementById(id), KEY = "mindcrafti.sever.v2", OLD = "mindcrafti.sever.v1", BEFORE = "mindcrafti.sever.before";
+const $ = (id) => document.getElementById(id), KEY = "mindcrafti.sever.v3", LAST = "mindcrafti.sever.v2", OLD = "mindcrafti.sever.v1", BEFORE = "mindcrafti.sever.before";
 const YAW = 0.62, COS = Math.cos(YAW), SIN = Math.sin(YAW);
 let storage = true, s, anew = false;
-// He asked to begin again: the game he had is kept beside the new one, and this happens only once.
+// He asked to begin again: the game he had is kept beside the new one, and this happens only once. The new one has a name of its own:
+// a page that is still open somewhere in the version before writes its game down every few seconds, and not over this one.
 try {
-  const raw = localStorage.getItem(KEY);
-  if (outdated(raw)) {
+  const mine = localStorage.getItem(KEY), raw = mine ?? localStorage.getItem(LAST);
+  if (raw && !outdated(raw)) { if (mine === null) localStorage.setItem(KEY, raw); }
+  else if (raw) {
+    const clear = () => { for (const k of [KEY, LAST, OLD]) localStorage.removeItem(k); };
     // Without room for two of them it takes the place of the one that goes.
-    try { localStorage.setItem(BEFORE, raw); } catch { localStorage.removeItem(KEY); try { localStorage.setItem(BEFORE, raw); } catch { /* No room at all. */ } }
-    localStorage.removeItem(KEY);
-    localStorage.removeItem(OLD);
+    try { localStorage.setItem(BEFORE, raw); } catch { clear(); try { localStorage.setItem(BEFORE, raw); } catch { /* No room at all. */ } }
+    clear();
     // A trip the page was loaded again for belonged to the old game.
     sessionStorage.removeItem("sever.go");
     anew = true;
@@ -1342,7 +1344,7 @@ function nearest() {
     if (!actionable(o) || (o.t === "corpse" && o.fall < 1)) continue;
     const g = gap(o);
     if (g > reachOf(o)) continue;
-    const ahead = Math.cos(Math.atan2((o.desk || o).x - s.x, (o.desk || o).z - s.z) - facing), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" ? (pit.most(s) ? 0.45 : 1.05) : 0) - (o.piece ? 0.8 : knocks.able(o) ? 1.6 : 0) - (o.t === "shop" && patrol.on ? 1.6 : 0) + (o.t === "car" ? { boot: 0.1, seat: 0.3, fix: 0.5, push: 1 }[o.what] : o.t === "saddle" ? (o.of.housed ? 0.25 : -0.15) : 0) + (isFort(o.built) || o.hole || o.ruin || o.leads || empty(o) ? 1.1 : o.t === "corpse" ? 0.25 : 0);
+    const ahead = Math.cos(Math.atan2((o.desk || o).x - s.x, (o.desk || o).z - s.z) - facing), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" ? (pit.most(s) ? 0.45 : 1.05) : 0) - (o.piece ? 0.8 : knocks.able(o) ? 1.6 : 0) - (o.t === "shop" && patrol.on ? 1.6 : 0) + (o.t === "car" ? { boot: 0.1, seat: 0.3, fix: 0.5, push: 1 }[o.what] : o.t === "saddle" ? (o.of.housed ? 0.25 : -0.15) : 0) + (isFort(o.built) || o.hole || o.ruin || o.leads || empty(o) ? 1.1 : o.t === "corpse" ? (o.beast ? -0.45 : 0.25) : 0);
     if (d < bd) { bd = d; best = o; }
   }
   // At a bed where everything only grows he can talk to the one who hoes it.
@@ -2063,7 +2065,7 @@ const panel = createPanel({
   pause() { if (placing) builder.close(); rest(); },
   resume() { paused = away; hudAt = 0; if (!s.look) panel.open("look"); },
   leave: () => { save(); $("overlay").dispatchEvent(new Event("leave")); },
-  reset() { wiped = true; try { localStorage.removeItem(KEY); localStorage.removeItem(OLD); } catch { /* Storage may be blocked. */ } location.reload(); },
+  reset() { wiped = true; try { for (const k of [KEY, LAST, OLD]) localStorage.removeItem(k); } catch { /* Storage may be blocked. */ } location.reload(); },
   journey, hands,
   // The mark leads to what he has to sit on: a tap on the line of a place he cannot walk to, see lineOf() in cycle.js. stand: what
   // that is for a place, "" when he can set out for it as he is.

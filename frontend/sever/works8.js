@@ -6,7 +6,7 @@ import * as T from "three";
 import { BRIGHT, Batch, setCut } from "./batch.js";
 import { SPOTS8 } from "./city.js";
 import { FOES, ITEMS } from "./data.js";
-import { count, give, take } from "./inventory.js";
+import { count, current, give, take } from "./inventory.js";
 import { dispose } from "./models.js";
 import { CALL8, DID8, GUARD8, MALL, SAYS8, barred, calls, did, lifts, lit, safe } from "./mall.js";
 import { createStalls } from "./stalls.js";
@@ -197,8 +197,8 @@ export function createWorks(g) {
     },
     call() {
       mark("call");
-      // Also when what he follows has nothing left to do.
-      if (["main", "wheels"].includes(s.track || "main") || g.follows() !== s.track) s.track = "city";
+      // As with the bunker: as long as the story goes on the mark stays with that.
+      if (!current(s) && (["main", "wheels"].includes(s.track || "main") || g.follows() !== s.track)) s.track = "city";
       g.play("bell"); g.banner(...CALL8);
       g.later(900, () => g.speak(SAYS8.call));
       g.event("call8");

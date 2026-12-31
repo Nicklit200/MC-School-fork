@@ -151,6 +151,8 @@ export function createCars(g) {
     // In its room it is worked on from a few steps away: he sees all of it then. But never through the wall from behind.
     const home = c.kind === "grom" && !s.zone && homed(s), work = home && covers(hallOf(s), s) ? "fix" : null;
     if (far > NEAR) return work;
+    // As long as he has not found the boot of his own car it is enough to stand at its rear wheel: that is his very first task.
+    if (c.thing && !(s.count["open:truck"] > 0) && v < -hd + 1.5 && abs(u) < hw + 0.9 && boot(c)) return "boot";
     if (back && abs(u) < hw + 0.35 && boot(c)) return "boot";
     if (u > hw - 0.15 && abs(v - door) < 0.66 && !c.is.burnt) return "seat";
     // In its room it stays where it is.
@@ -169,7 +171,7 @@ export function createCars(g) {
     }
     if (!best || (g.world.place && !g.reaches(best))) return (at = null);
     const { hw, hd, door } = best.m, [u, v] = seen(best, s), burnt = best.is.burnt, f = best.find;
-    const q = what === "boot" ? spot(best, 0, burnt ? hd : -hd) : what === "seat" ? spot(best, hw, door) : spot(best, clamp(u, -hw, hw), clamp(v, -hd, hd));
+    const q = what === "boot" && (burnt || v < -hd + 0.3) ? spot(best, 0, burnt ? hd : -hd) : what === "seat" ? spot(best, hw, door) : spot(best, clamp(u, -hw, hw), clamp(v, -hd, hd));
     const h = (best.hand ??= { t: "car", r: 0.3, size: 1, car: best });
     Object.assign(h, q, { r: what === "fix" ? 0.6 : 0.3, l: best.l, what, lock: what === "boot" ? f?.lock || null : null, name: f?.name, kind: f?.kind, seen: f?.seen });
     h.label = what === "boot" ? (f ? (burnt ? (f.seen ? "Взять вещи" : "Сгоревшая машина") : pickup(best) ? "Осмотреть кузов" : f.seen ? "Багажник: взять вещи" : "Открыть багажник") : best.is.alive ? "Багажник: занято " + s[best.thing.store].filter(Boolean).length + " из " + s[best.thing.store].length : best.lid > 0.5 ? "Багажник" : "Открыть багажник") : what === "seat" ? (best.is.locked ? "Дверь заперта" : best.kind === "tractor" ? "Залезть на трактор" : best.kind === "grom" ? "Сесть в «Гром»" : "Сесть в машину") : what === "fix" ? chore(s).text : best.kind === "grom" ? "Толкать «Гром»: держите и ведите" : "Толкать: держите и ведите";
@@ -236,8 +238,8 @@ export function createCars(g) {
     show(true);
     for (const f of g.foes) if (f.alert && !f.spec.timid && !String(f.id).startsWith("wave")) { const d = hypot(f.x - s.x, f.z - s.z); if (d > 11 || !!g.world.between(f, s)) { f.alert = false; f.home = { x: f.x, z: f.z }; f.calm = 0; } }
     // A word about it at the first quiet moment.
-    if (drives) { if (!s.count["once:wheel"]) { s.count["once:wheel"] = 1; g.say("Едет туда, куда ведёт джойстик. За зелёную границу: в путь", 5200); } }
-    else if (!c.is.alive && !s.count["once:seat"] && !g.foes.some((f) => f.alert && hypot(f.x - s.x, f.z - s.z) < 12)) { s.count["once:seat"] = 1; g.say("Кто не видел, как вы сели, тот вас не найдёт. Сигнал собирает толпу к машине", 5200); }
+    if (drives) { if (!s.count["once:wheel"]) { s.count["once:wheel"] = 1; g.say("Ведите джойстиком. За зелёной границей путь", 5200); } }
+    else if (!c.is.alive && !s.count["once:seat"] && !g.foes.some((f) => f.alert && hypot(f.x - s.x, f.z - s.z) < 12)) { s.count["once:seat"] = 1; g.say("В машине вас не найдут, если не видели", 5200); }
   }
   function sitting(dt) {
     const { c } = sat, u = c.model.userData, [sx, sy, sz] = u.seat, chair = spot(c, sx, sz);

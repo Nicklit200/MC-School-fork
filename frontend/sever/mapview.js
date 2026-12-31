@@ -65,13 +65,15 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
     lay(true);
   }
   // Every sign to its place on the screen. rest: the picture stands still, now the names may find their room.
+  let sorted = 0;
   function lay(rest) {
     if (!layer) return;
     const small = eye.px < near() * 0.62;
     // From far away the sign of a wood lies on the wood itself, so that every one of them has room for a finger.
     for (const p of pins) { const [x, y] = small && p.wide && (p.wild || p.key in AFAR) ? project(p.mid[0], 1, p.mid[1] + (AFAR[p.key] ?? 0.6)) : project(p.x, p.y, p.z); p.sx = x; p.sy = y; p.el.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0) translate(-50%,-50%)"; }
     if (small !== layer.classList.contains("small")) { layer.classList.toggle("small", small); full?.classList.toggle("on", small); }
-    if (rest) settle();
+    // While it moves they find their room again several times in a second.
+    if (rest || performance.now() - sorted > 160) { sorted = performance.now(); settle(); }
     for (const r of rings) { const [x, y] = project(...onRing(r, r.at)); r.el.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0) translate(-50%,-50%)"; }
   }
   // The last ring has no end: its word stands behind the line of the one before it.

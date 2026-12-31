@@ -59,7 +59,9 @@ describe('Sever locked rooms', () => {
       first[one] = (first[one] || 0) + 1
       expect(people.draw(s, dice(i + 7)), 'nobody moves when the page is loaded again').toEqual(cast)
     }
-    for (const p of PLACES) expect(where[p]?.size, p).toBeGreaterThanOrEqual(zone(p) === 3 ? 2 : 4)
+    for (const p of PLACES) expect(where[p]?.size, p).toBeGreaterThanOrEqual(zone(p) === 3 || zone(p) === 6 ? 2 : 4)
+    // Only the car gets to the hospital, and that is late: whose work he does himself until then never waits there.
+    for (const p of PLACES) if (zone(p) === 6) expect([...where[p]].sort(), p).toEqual(['farmer', 'gunsmith'])
     expect(Math.min(first.carpenter, first.smelter)).toBeGreaterThan(850)
   })
 
