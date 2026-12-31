@@ -129,7 +129,7 @@ const CRACKS = {
 // A wedge that opens towards one end, and a crack, both along a line of the length 1.
 const WEDGE = [[-0.5, 0], [0.2, 0.5], [0.5, 0.12], [0.12, -0.5]], CRACK = [[0, 0], [0.24, -0.36], [0.02, -0.6], [0.3, -1]], BRANCH = [[0.24, -0.36], [0.52, -0.5]];
 let paper = null;
-// Pure arithmetic without a canvas: a few milliseconds, once. Red: the cuts, green: the cracks.
+// Pure arithmetic without a canvas, once. Red: the cuts, green: the cracks.
 export function tears() {
   if (paper) return paper;
   const rows = ROW * TILES.length, d = new Uint8Array(LINE * rows * 4).fill(255);
@@ -144,19 +144,20 @@ export function tears() {
         if (v < d[o]) d[o] = v;
       }
     };
-    const near = (x, y, [ax, ay], [bx, by]) => { const ex = bx - ax, ey = by - ay, t = clamp(((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey)); return [hypot(x - ax - ex * t, y - ay - ey * t), t]; };
+    let part = 0;
+    const near = (x, y, a, b) => { const ex = b[0] - a[0], ey = b[1] - a[1], u = x - a[0], v = y - a[1]; part = max(0, min(1, (u * ex + v * ey) / (ex * ex + ey * ey))); return sqrt((u - ex * part) ** 2 + (v - ey * part) ** 2); };
     for (const [a, y0, long, turn, wide] of CUTS[name]) {
       const c = cos(turn), n = sin(turn), x0 = r ? a * r : a, pts = WEDGE.map(([u, v]) => [x0 + u * long * c - v * wide * n, y0 + u * long * n + v * wide * c]);
       draw(0, pts, (x, y) => {
         let best = 9, inside = false;
-        pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; best = min(best, near(x, y, p, q)[0]); if (p[1] > y !== q[1] > y && x < ((q[0] - p[0]) * (y - p[1])) / (q[1] - p[1]) + p[0]) inside = !inside; });
+        pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; best = min(best, near(x, y, p, q)); if (p[1] > y !== q[1] > y && x < ((q[0] - p[0]) * (y - p[1])) / (q[1] - p[1]) + p[0]) inside = !inside; });
         return inside ? -best : best;
       });
     }
     for (const [a, y0, long, side] of CRACKS[name]) for (const [line, w] of [[CRACK, 0.0062], [BRANCH, 0.0046]]) {
       const pts = line.map(([u, v]) => [(r ? a * r : a) + u * side * long, y0 + v * long]);
       // Narrow at its end.
-      draw(1, pts, (x, y) => { let best = 9; for (let i = 0; i < pts.length - 1; i++) { const [q, t] = near(x, y, pts[i], pts[i + 1]); best = min(best, q - w * (1 - (0.75 * (i + t)) / (pts.length - 1))); } return best; });
+      draw(1, pts, (x, y) => { let best = 9; for (let i = 0; i < pts.length - 1; i++) { const q = near(x, y, pts[i], pts[i + 1]); best = min(best, q - w * (1 - (0.75 * (i + part)) / (pts.length - 1))); } return best; });
     }
   });
   paper = new T.DataTexture(d, LINE, rows, T.RGBAFormat);
@@ -420,14 +421,22 @@ export function grip(r, i, at, along, k = 1) { inward(r); clasp(r, i, place(r, s
 const BOTH = { axe: 0.19, pick: 0.19, titanpick: 0.2, sledge: 0.21, bat: 0.1, nailbat: 0.1, crowbar: 0.2, spear: 0.4, fork: 0.42 }, SHORT = ["pistol", "zipgun"];
 export const both = (tool) => tool in BOTH;
 // tool: what is in his left hand. act: how far a blow is, as in pose(). gun: how much he aims, more than 1 when it has just gone off. rides,
-// drives, pushes: what his hands lie on. power: a tool with a motor, its grips are found in saw.js.
-export function hands(r, { tool = "", act = 0, gun = 0, rides = false, drives = false, pushes = false, power = false } = {}) {
-  const holds = !!tool, two = act > 0 && both(tool);
+// drives, pushes: what his hands lie on. pries: the clock while he breaks something open. power: a tool with a motor, its grips are found in
+// saw.js.
+export function hands(r, { tool = "", act = 0, gun = 0, pries = 0, rides = false, drives = false, pushes = false, power = false } = {}) {
+  const holds = !!tool, two = (act > 0 || pries) && both(tool);
   r.fists(!pushes && (holds || rides || drives || act > 0), !pushes && (rides || drives || (holds && (power || two || gun > 0))));
   if (rides) return;
   if (drives) { for (const i of [0, 1]) wring(r, i, across.set(i ? -0.5 : 0.5, 0.8, 0.2).normalize()); return; }
   if (pushes) return flat(r);
   if (power) return;
+  if (pries && two) {
+    // The bar sticks in the gap before him, he throws his weight on it.
+    const u = sin(pries * 7);
+    inward(r);
+    spot.set(0.1, 1.08 + 0.05 * u, 0.2 - 0.04 * u); lie.setFromAxisAngle(X, 1.5 - 0.16 * u); line.copy(Y).applyQuaternion(lie);
+    return grab(r, 1, BOTH[tool]);
+  }
   if (act > 0) {
     // As in pose(): he winds up, strikes and comes back.
     const v = act < 0.38 ? act / 0.38 : act < 0.56 ? 1 - ((act - 0.38) / 0.18) * 1.75 : -0.75 * (1 - (act - 0.56) / 0.44), u = clamp((1 - v) / 1.75), k = ease(act / 0.14) * (1 - ease((act - 0.8) / 0.2));
@@ -520,8 +529,8 @@ const SLOT = { body: 1, legs: 3, feet: 4, head: 5 };
 // like: what came out for the other one of them, so that both have the same corners. Returns { fields, pos, nor, uv, tris, points }.
 export function unfold({ w: W, h: H, open, turned = 0, place: [x0, y0, wide, tall] }, size, P, soft, like) {
   const cols = open ? W - 1 : W, at = (i, j) => (j * W + (i % W)) * 3, fields = like?.fields || [], flat = [], round3 = new Float64Array(W * H * 3), sign = turned & (like ? 2 : 1) ? -1 : 1, n = [0, 0, 0];
-  const cross = (a, b, c, d) => { const x = P[b] - P[a], y = P[b + 1] - P[a + 1], z = P[b + 2] - P[a + 2], u = P[d] - P[c], v = P[d + 1] - P[c + 1], w = P[d + 2] - P[c + 2]; n[0] = y * w - z * v; n[1] = z * u - x * w; n[2] = x * v - y * u; return hypot(n[0], n[1], n[2]); };
-  const four = (i, j) => [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)], add = (i, j) => { const q = four(i, j), l = cross(q[0], q[2], q[1], q[3]); if (l < 1e-9 && !like) return false; for (const a of q) for (let c = 0; c < 3; c++) round3[a + c] += sign * n[c]; flat.push(...n.map((v) => (sign * v) / (l || 1))); return true; };
+  const cross = (a, b, c, d) => { const x = P[b] - P[a], y = P[b + 1] - P[a + 1], z = P[b + 2] - P[a + 2], u = P[d] - P[c], v = P[d + 1] - P[c + 1], w = P[d + 2] - P[c + 2]; n[0] = y * w - z * v; n[1] = z * u - x * w; n[2] = x * v - y * u; return sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]); };
+  const four = (i, j) => [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)], add = (i, j) => { const q = four(i, j), l = cross(q[0], q[2], q[1], q[3]); if (l < 1e-9 && !like) return false; for (const a of q) for (let c = 0; c < 3; c++) round3[a + c] += sign * n[c]; const k = sign / (l || 1); flat.push(n[0] * k, n[1] * k, n[2] * k); return true; };
   if (like) for (let f = 0; f < fields.length; f += 2) add(fields[f], fields[f + 1]);
   else for (let j = 0; j < H - 1; j++) for (let i = 0; i < cols; i++) if (add(i, j)) fields.push(i, j);
   // Rows that run together in one point share their direction.
@@ -529,17 +538,17 @@ export function unfold({ w: W, h: H, open, turned = 0, place: [x0, y0, wide, tal
     let same = true;
     const s = [0, 0, 0];
     for (let i = 0; i < W; i++) for (let c = 0; c < 3; c++) { s[c] += round3[at(i, j) + c]; if (P[at(i, j) + c] !== P[at(0, j) + c]) same = false; }
-    for (let i = 0; i < W; i++) { const a = at(i, j); if (same) for (let c = 0; c < 3; c++) round3[a + c] = s[c]; const l = hypot(round3[a], round3[a + 1], round3[a + 2]) || 1; for (let c = 0; c < 3; c++) round3[a + c] /= l; }
+    for (let i = 0; i < W; i++) { const a = at(i, j); if (same) for (let c = 0; c < 3; c++) round3[a + c] = s[c]; const l = sqrt(round3[a] ** 2 + round3[a + 1] ** 2 + round3[a + 2] ** 2) || 1; for (let c = 0; c < 3; c++) round3[a + c] /= l; }
   }
-  const pos = [], nor = [], uv = [], tris = [], points = [], far = (a, b) => hypot(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2]);
+  const pos = [], nor = [], uv = [], tris = [], points = [], far = (a, b) => sqrt((P[a] - P[b]) ** 2 + (P[a + 1] - P[b + 1]) ** 2 + (P[a + 2] - P[b + 2]) ** 2);
   // Columns and rows lie in the picture as far apart as they are on him.
   const steps = (count, len) => { const l = [0]; for (let i = 0; i < count; i++) l.push(l[i] + max(0.004, len(i))); return l.map((v) => v / l[count]); };
   const gu = like ? null : steps(cols, (i) => { let m = 0; for (let j = 0; j < H; j++) m = max(m, far(at(i + 1, j), at(i, j))); return m; }), gv = like ? null : steps(H - 1, (j) => { let m = 0; for (let i = 0; i < W; i++) m += far(at(i, j + 1), at(i, j)) / W; return m; });
   for (let f = 0; f < fields.length / 2; f++) {
     const i = fields[f * 2], j = fields[f * 2 + 1], q = four(i, j);
     q.forEach((a, e) => {
-      const k = soft(a / 3), v = [0, 1, 2].map((c) => flat[f * 3 + c] + (round3[a + c] - flat[f * 3 + c]) * k), l = hypot(...v) || 1;
-      pos.push(P[a], P[a + 1], P[a + 2]); nor.push(...v.map((x) => round((x / l) * 127))); points.push(a / 3);
+      const k = soft(a / 3), o = f * 3, x = flat[o] + (round3[a] - flat[o]) * k, y = flat[o + 1] + (round3[a + 1] - flat[o + 1]) * k, z = flat[o + 2] + (round3[a + 2] - flat[o + 2]) * k, l = 127 / (sqrt(x * x + y * y + z * z) || 1);
+      pos.push(P[a], P[a + 1], P[a + 2]); nor.push(round(x * l), round(y * l), round(z * l)); points.push(a / 3);
       if (!like) uv.push(round(((x0 + gu[e === 1 || e === 2 ? i + 1 : i] * wide) / size) * 65535), round((1 - (y0 + (1 - gv[e > 1 ? j + 1 : j]) * tall) / size) * 65535));
     });
     // Two corners that lie on each other leave a triangle.
@@ -571,9 +580,9 @@ export function take({ v, sheet: size, unit, bones, pieces }, buffer, sheet) {
         l.sort((a, b) => b[1] - a[1]);
         return [follow(l), slot === 1 && /up|low|hand/.test(JOINTS[l[0]?.[0] ?? 0][0]) ? 2 : slot];
       });
+      [a, b].forEach(({ pos: v, nor: d }, k) => { const p1 = pos[k], n1 = nor[k]; for (let i = 0, c = at; i < v.length; i += 3, c++) { p1[c * 3] = side * v[i]; p1[c * 3 + 1] = v[i + 1]; p1[c * 3 + 2] = v[i + 2]; n1[c * 4] = side * d[i]; n1[c * 4 + 1] = d[i + 1]; n1[c * 4 + 2] = d[i + 2]; } });
       a.points.forEach((point, i) => {
         const c = at + i, [bound, where] = who[point];
-        for (const [k, { pos: v, nor: d }] of [a, b].entries()) for (let x = 0; x < 3; x++) { const s = x ? 1 : side; pos[k][c * 3 + x] = s * v[i * 3 + x]; nor[k][c * 4 + x] = s * d[i * 3 + x]; }
         uv[c * 2] = a.uv[i * 2]; uv[c * 2 + 1] = a.uv[i * 2 + 1];
         bound.forEach(([b, w], j) => { own[c * 4 + j] = b; share[c * 4 + j] = w; });
         mark[c * 2] = dye || hard; mark[c * 2 + 1] = where;

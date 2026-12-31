@@ -308,8 +308,9 @@ function atEase(dt, busy) {
 // His hands lie on whatever he holds, rides or pushes, see people3d.js.
 function handle(toil) {
   if (!hero.fine || roll) return;
-  const k = held?.m ? held.k : "", on = saddle.way;
-  grasp(hero, { tool: k, act: swing > 0 ? 1 - swing / swingLen : 0, gun: gunAt > 0 && swing <= 0 && !job && ITEMS[k]?.slot === "gun" ? 1 + recoil : 0, power: powered(k) || (toil && job.sound === "grind"), rides: !!on && on !== "fall", drives: !!cars.sat, pushes: !!cars.grip });
+  // At a bench something else than his weapon is in his hand, see toil.js.
+  const k = held?.m ? held.k : hero.hold.children.length ? "work" : "", on = saddle.way;
+  grasp(hero, { tool: k, pries: toil && job.sound === "pry" ? clock : 0, act: swing > 0 ? 1 - swing / swingLen : 0, gun: gunAt > 0 && swing <= 0 && !job && ITEMS[k]?.slot === "gun" ? 1 + recoil : 0, power: powered(k) || (toil && job.sound === "grind"), rides: !!on && on !== "fall", drives: !!cars.sat, pushes: !!cars.grip });
 }
 // His hands and feet belong to what he sits on or pushes.
 const taken2 = () => cars.busy || saddle.busy;
