@@ -259,7 +259,11 @@ export const api = {
     impersonateStudent: (studentId: string) => request<AuthResponse>('POST', `/auth/impersonate/student/${studentId}`),
     impersonateParent: (parentId: string) => request<AuthResponse>('POST', `/auth/impersonate/parent/${parentId}`),
   },
-  users: { updateLanguage: (preferredLanguage: Language) => request<User>('PUT', '/users/me/settings', { preferredLanguage }), changePassword: (password: string) => request<void>('PUT', '/users/me/password', { password }) },
+  users: { updateLanguage: (preferredLanguage: Language) => request<User>('PUT', '/users/me/settings', { preferredLanguage }), changePassword: (password: string) => request<AuthResponse | undefined>('PUT', '/users/me/password', { password }).then(answer => {
+    // All earlier sign-ins ended with the old password: go on with the new token.
+    if (!answer?.accessToken) return;
+    if (hasSessionAccessToken()) setSessionAccessToken(answer.accessToken); else setAccessToken(answer.accessToken);
+  }) },
   mobilePush: {
     status: () => request<{registeredDevices:number;ready:boolean}>('GET','/mobile-push/status'),
     test: () => request<{accepted:number}>('POST','/mobile-push/test'),

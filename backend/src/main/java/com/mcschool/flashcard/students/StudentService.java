@@ -4,6 +4,7 @@ import com.mcschool.flashcard.auth.AuthenticatedUser;
 import com.mcschool.flashcard.cards.Card;
 import com.mcschool.flashcard.cards.CardRepository;
 import com.mcschool.flashcard.cards.CardStatus;
+import com.mcschool.flashcard.common.ConflictException;
 import com.mcschool.flashcard.common.ResourceNotFoundException;
 import com.mcschool.flashcard.drive.GoogleDriveStructureService;
 import com.mcschool.flashcard.notifications.NotificationService;
@@ -112,6 +113,14 @@ public class StudentService {
         } else {
             if (parent.getRole() != Role.PARENT || parent.isArchived()) {
                 throw new IllegalArgumentException("An account with this email already exists and is not a parent account");
+            }
+            // Knowing an e-mail address is not enough to get at another teacher's parent account.
+            boolean known = parent.getTeacher() != null && parent.getTeacher().getId().equals(teacher.id())
+                    || userRepository.findAllByParentIdAndArchivedFalseOrderByFullNameAsc(parent.getId()).stream()
+                            .anyMatch(child -> child.getTeacher() != null && child.getTeacher().getId().equals(teacher.id()));
+            if (!known) {
+                throw new ConflictException("PARENT_OF_ANOTHER_TEACHER",
+                        "This parent belongs to another teacher; please ask the administrator to link the pupil");
             }
             if (parent.getStatus() == UserStatus.INVITED) {
                 token = parent.getInvitationToken();
