@@ -13,11 +13,19 @@ import { Hand, Puppet, V, around } from "./palms.js";
 import { tool } from "./handtools.js";
 import { clamp, ease, over, past, span, wait } from "./deeds.js";
 import { CHORES } from "./chores.js";
+import { LAYERS } from "./layers.js";
+import { LABOURS } from "./labours.js";
+import { LOOKS } from "./data.js";
 import { SCRIPTS } from "./scripts.js";
+import { topOfHouse } from "./wings.js";
 import "./handsound.js";
 
 const P = Math.PI, { sin, cos, max, min, abs, hypot, exp } = Math, FOV = 56, EYE = 1.6;
 const UP = V(0, 1, 0);
+const DO = { ...CHORES, ...LAYERS, ...LABOURS };
+// What he wears is on his arms; whoever wears nothing warm works in his shirt.
+const CLOTH = { jacket: [0x98a26e, 0x7e8a5a], vest: [0x7e8a92, 0x626e76], armor: [0x7c8a78, 0x5e6c5c], titanarmor: [0x59656e, 0x434e56], suit: [0x8a9a62, 0x6c7a4a] };
+const wearOf = (s) => { const c = CLOTH[s.gear?.body?.k]; return c ? { hex: c[0], trim: c[1] } : { bare: LOOKS.skin[s.look?.skin || 0] }; };
 // The small hands that show what to do. They are shown once, and again when nothing happens for a while.
 const seen = new Set();
 const FINGER = '<svg viewBox="0 0 48 60"><path d="M17 33V9.5a4.6 4.6 0 0 1 9.2 0V25l12.4 3.2c3.4.9 5.4 3.4 5 6.9l-1.4 11.4c-.8 6.4-5.4 10.4-11.8 10.4h-4.6c-4.6 0-7.8-1.6-10.6-5.2L5.4 39.4c-1.7-2.3-1.2-5.2 1-6.7 2-1.4 4.5-1 6.3.9z"/></svg>';
@@ -60,7 +68,7 @@ export function createHandiwork(g) {
     const line = (text) => { if (!text) { bar.classList.remove("on"); return; } bar.textContent = text; bar.classList.add("on"); told = 3.4; };
 
     // ---------- his hands ----------
-    const wear = g.sleeve?.() || {}, right = new Hand(1, wear), left2 = new Hand(-1, wear), hands = [right, left2];
+    const wear = wearOf(s), right = new Hand(1, wear), left2 = new Hand(-1, wear), hands = [right, left2];
     scene.add(right.mesh, left2.mesh);
     const free = new Map([[right, true], [left2, true]]);
     // What stays in the eye of his quick movements, when the hours fly: each hand as it was a moment ago, paler and paler.
@@ -91,11 +99,14 @@ export function createHandiwork(g) {
     const TINT = { steel: [1, 0.82, 0.46], hot: [1, 0.5, 0.16], stone: [0.9, 0.84, 0.74], white: [1, 0.96, 0.88] }, rnd = (a, b) => a + Math.random() * (b - a);
 
     const k = {
-      g, id, level, script, site, scene, cam, light, hands, right, left: left2, thumb, eye, front, up: UP, pixels, tools, U, clock: () => clock, want: null, V, junk,
+      g, id, level, script, site, scene, cam, light, hands, right, left: left2, thumb, eye, front, up: UP, pixels, tools, U, clock: () => clock, want: null, V, junk, drops: [], keep: [], alive: [], glows: [], lights: {},
       play: (n, vol = 1, extra) => g.play(n, vol, extra),
       buzz(ms) { try { navigator.vibrate?.(ms); } catch { /* Not everywhere. */ } },
       ray(x, y, at, n) { ray.setFromCamera({ x: (x / W) * 2 - 1, y: 1 - (y / H) * 2 }, cam); plane.setFromNormalAndCoplanarPoint(n, at); const p = V(); return ray.ray.intersectPlane(plane, p) || p.copy(at); },
       tool(name) { let t = tools.get(name); if (!t) { tools.set(name, (t = tool(name))); scene.add(t); } return t; },
+      // A tool in his hand, wherever the chore wants it.
+      show(t, h, p, q) { free.set(h, false); for (const o of tools.values()) if (o !== t && o.userData.hand === h && o.userData.with !== t.userData.name) o.visible = false; t.visible = true; t.userData.hand = h; t.userData.goal = { p: V().copy(p), q: q.clone() }; },
+      drop(p) { glow.add({ x: p.x, y: p.y, z: p.z, vx: rnd(-0.1, 0.1), vy: rnd(-0.6, -0.2), vz: rnd(-0.1, 0.1), life: 0.4, s: 0.012, r: 0.6, g: 0.78, b: 0.9, a: 0.8, fall: 7, low: 0.03 }); },
       // The hands let go of everything and sink out of the picture.
       rest(sec = 9) { for (const h of hands) { free.set(h, true); h.stiff = sec; } for (const t of tools.values()) { t.visible = false; t.userData.goal = null; } },
       busy(h) { free.set(h, false); },
@@ -170,7 +181,7 @@ export function createHandiwork(g) {
     function lamps(dt) {
       sunny.u = max(0, 1 - max(0, hour - 0.6) / 0.35); sunny.p.set(eye.pp.x + front.x * 0.35, eye.pp.y - 0.75, eye.pp.z + front.z * 0.35);
       // The nearest of them get real light.
-      const list = [...lit].map(([i, o]) => { o.t += dt; const l = site.lamps[i], u = min(1, o.t / 0.5), f = u < 1 ? u * (0.55 + 0.45 * sin(o.t * 46)) : 1 - (l.flicker || 0) * (0.3 + 0.3 * sin(clock * 11) * sin(clock * 7.3)); dark[i]?.set(max(0, f)); return { l, f: f * o.power }; }), extra = [...(k.glows || []), sunny];
+      const list = [...lit].map(([i, o]) => { o.t += dt; const l = site.lamps[i], u = min(1, o.t / 0.5), f = u < 1 ? u * (0.55 + 0.45 * sin(o.t * 46)) : 1 - (l.flicker || 0) * (0.3 + 0.3 * sin(clock * 11) * sin(clock * 7.3)); dark[i]?.set(max(0, f)); return { l, f: f * o.power }; }), extra = [...k.glows.filter((q) => q.u > 0.01), sunny];
       slots = [...extra.map((q) => ({ x: q.p.x, y: q.p.y, z: q.p.z, hex: q.hex, power: q.power * q.u, far: q.far })), ...list.sort((a, b) => hypot(a.l.x - eye.pp.x, a.l.z - eye.pp.z) - hypot(b.l.x - eye.pp.x, b.l.z - eye.pp.z)).map(({ l, f }) => ({ x: l.x, y: l.y, z: l.z, hex: l.hex, power: l.power * f, far: l.far }))].slice(0, bulbs.length);
       bulbs.forEach((b, i) => { const q = slots[i]; if (!q) { b.intensity = 0; return; } b.position.set(q.x, q.y, q.z); b.color.setHex(q.hex); b.distance = q.far; b.intensity = q.power; });
     }
@@ -178,12 +189,15 @@ export function createHandiwork(g) {
     // ---------- the story ----------
     // Everything in the room that is still to come is made ready first: one sees from the beginning what is missing.
     day(script.from ?? 0);
-    const chores = script.rounds.map((r, i) => r.do.map((c) => { const [name, o = {}] = Array.isArray(c) ? c : [c]; if (!CHORES[name]) throw new Error("No chore " + name); return CHORES[name](k, { ...o, i }); }));
+    const chores = script.rounds.map((r, i) => r.do.map((c) => { const [name, o = {}] = Array.isArray(c) ? c : [c]; if (!DO[name]) throw new Error("No chore " + name); return DO[name](k, { ...o, i }); }));
     const weights = chores.flat().map((c) => c.weight ?? 1), sum = weights.reduce((a, b) => a + b, 0);
     // What nobody carries in by hand comes in by itself, a few things every time the hours fly.
-    const spare = site.items.filter((q) => !q.used), turns = max(1, chores.flat().filter((c) => c.rest).length);
-    for (const q of site.items) { q.g.visible = false; scene.add(q.g); }
+    const spare = site.items.filter((q) => !q.used && !k.keep.includes(q)), turns = max(1, chores.flat().filter((c) => c.rest).length);
+    for (const q of site.items) { q.g.visible = k.keep.includes(q); scene.add(q.g); }
     k.spare = (last) => { const n = last ? spare.length : Math.ceil(spare.length / turns); return spare.splice(0, n); };
+    // As long as it has no roof the sky looks in.
+    const roofed = (on2) => { for (const m of site.roofs) m.visible = on2; };
+    if (script.roof !== undefined) roofed(false);
     function* story() {
       const all = chores.flat(), n = script.rounds.length, was = share;
       let run = 0, came = false;
@@ -195,7 +209,7 @@ export function createHandiwork(g) {
           run = to;
           // What he has done the last time is done.
           past.on = to <= was + 1e-4;
-          if (past.on) { try { yield* c.own(); if (c.rest) yield* c.rest(); c.end?.(); } finally { past.on = false; } k.rest(); continue; }
+          if (past.on) { try { yield* c.own(); if (c.rest) yield* c.rest(); c.end?.(); } finally { past.on = false; } k.rest(); if (script.roof === i) roofed(true); continue; }
           const view = c.view();
           // He comes in and looks around.
           if (!came) {
@@ -213,13 +227,29 @@ export function createHandiwork(g) {
           if (c.rest) { line(r.then ?? "Дальше сам"); yield* c.rest(); }
           c.end?.();
           bar.classList.remove("on");
+          if (script.roof === i && c === chores[i].at(-1)) yield* roofing();
         }
       }
       yield* finale();
     }
+    // The roof comes on while he looks up: sheets, blows, and it is dim in here.
+    function* roofing() {
+      const h0 = hour, p = eye.p.clone(), at = eye.at.clone(), up = V(p.x - front.x * 1.2, p.y + 1.5, p.z - front.z * 1.2);
+      line("Дальше сам");
+      k.play("hand-rush", 0.8); el.classList.add("fast");
+      let n = 0;
+      yield* over(2.6, (u, t) => {
+        k.stand(p, V().lerpVectors(at, up, ease(min(1, u * 2.2)) * (1 - ease(max(0, u * 3 - 2)))));
+        day(h0 + 0.2 * ease(u), 20 * sin(u * P * 2));
+        if (t * 11 > n) { n++; k.play(n % 6 === 0 ? "hand-sheet" : "hand-roll", 0.6, u); eye.tv += (Math.random() - 0.5) * 0.08; if (n % 2) k.puff(V(p.x + (Math.random() - 0.5) * 2.6, 2.5, p.z - front.z * 0.8 + (Math.random() - 0.5) * 2), V(0, -1, 0), 2, 1); }
+        if (u > 0.42) roofed(true);
+      });
+      el.classList.remove("fast"); line(null);
+      for (const q of k.spare()) k.pop(q, 1);
+    }
     // The hours fly: his hands are everywhere, shadows wander, the pieces come faster than one can look. list: [{ go(u), at: V,
     // sound }]: go moves a piece from where it comes from (0) to its place (1).
-    k.lapse = function* (list, { sec = 3.4, view, tool: name = "hammer", hour2, front: f = front, also = [] } = {}) {
+    k.lapse = function* (list, { sec = 3.4, view, tool: name, hour2, front: f = front, also = [], quiet = false } = {}) {
       if (past.on) { list.forEach((q) => q.go(1)); for (const q of also) k.pop(q, 1); return void day(hour2 ?? min(1, hour + 0.24)); }
       const n = list.length, h0 = hour, h1 = hour2 ?? min(1, hour + 0.24), start2 = eye.p.clone(), at0 = eye.at.clone(), extra = [...also], pops = extra.map((q, i) => ({ q, t: sec * (0.18 + (0.7 * i) / max(1, extra.length)), on: false }));
       let last = -1, beat = 0, flip = 0;
@@ -241,10 +271,10 @@ export function createHandiwork(g) {
         for (const p of pops) if (!p.on && t > p.t) { p.on = true; k.pop(p.q); }
         for (const p of pops) if (p.on) k.pop(p.q, (t - p.t) / 0.22);
         // One hand holds, the other one strikes, and both change their place all the time.
-        if ((beat -= k.dt) < 0) { beat = 0.085 - 0.03 * sin(u * P); flip++; k.play("hand-roll", 0.55 + 0.45 * sin(u * P), sin(u * P)); eye.tv += rnd(-0.05, 0.05); if (cur && flip % 3 === 0) k.chips(cur.at, f, 2, 0.7, list.stone); }
+        if ((beat -= k.dt) < 0) { beat = 0.085 - 0.03 * sin(u * P); flip++; if (!quiet) k.play("hand-roll", 0.55 + 0.45 * sin(u * P), sin(u * P)); else if (flip % 5 === 0) k.play("hand-brush", 0.5); eye.tv += rnd(-0.05, 0.05); if (cur && flip % 3 === 0 && !quiet) k.chips(cur.at, f, 2, 0.7, list.stone); }
         const j = (flip % 2) * 2 - 1;
         spot2.copy(spot).addScaledVector(k.side(f), 0.16 * j).addScaledVector(UP, 0.05 * sin(flip * 2.4));
-        k.pose2(spot2, f, name, flip % 2 ? 0 : 0.7, spot);
+        if (!quiet) k.pose2(spot2, f, name, flip % 2 ? 0 : 0.7, spot);
         const back = view || { p: start2.clone().addScaledVector(f, 0.55), at: at0 };
         const z = ease(min(1, u * 1.6));
         eye.p.lerpVectors(start2, back.p, z).addScaledVector(k.side(f), 0.06 * sin(u * 9));
@@ -290,7 +320,7 @@ export function createHandiwork(g) {
       line(null);
       for (const q of k.spare(true)) k.pop(q, 1);
       for (const c of chores.flat()) c.last?.();
-      const h0 = hour, a = script.end || {}, [x0, z0, x1, z1] = site.area, y = EYE + site.W.floorAt(a.at?.[0] ?? (x0 + x1) / 2, a.at?.[1] ?? (z0 + z1) / 2, a.at?.[2] || 0), mid = V(a.at?.[0] ?? (x0 + x1) / 2, y, a.at?.[1] ?? (z0 + z1) / 2), turn0 = Math.atan2(eye.at.x - eye.p.x, eye.at.z - eye.p.z), all = (a.turn ?? 360) * (P / 180), p0 = eye.p.clone(), low0 = eye.at.y - eye.p.y, far = hypot(eye.at.x - eye.p.x, eye.at.z - eye.p.z) || 1;
+      const h0 = hour, a = script.end || {}, [x0, z0, x1, z1] = site.area, y = EYE + (a.roof ? topOfHouse(site.st.house || 0) - 0.45 : site.W.floorAt(a.at?.[0] ?? (x0 + x1) / 2, a.at?.[1] ?? (z0 + z1) / 2, a.at?.[2] || 0)), mid = V(a.at?.[0] ?? (x0 + x1) / 2, y, a.at?.[1] ?? (z0 + z1) / 2), turn0 = Math.atan2(eye.at.x - eye.p.x, eye.at.z - eye.p.z), all = (a.turn ?? 360) * (P / 180), p0 = eye.p.clone(), low0 = eye.at.y - eye.p.y, far = hypot(eye.at.x - eye.p.x, eye.at.z - eye.p.z) || 1;
       site.lamps.forEach((_, i) => { if (!a.lamps || a.lamps.includes(i)) setLater(0.25 + i * 0.4, () => { if (!lit.has(i)) k.play("hand-lamp", 0.5); lamp(i); }); });
       k.play("hand-breath", 1);
       eye.soft = 12;
@@ -412,7 +442,7 @@ export function createHandiwork(g) {
       light.step(clock, dt, eye.pp);
       soft.step(dt); glow.step(dt);
       for (const q of bits) { if (q.life <= 0) continue; q.life -= dt; if (q.life <= 0) { chips.hide(q.i); continue; } q.v.y -= 6.5 * dt; q.p.addScaledVector(q.v, dt); q.r += q.w * dt; const low = 0.11; if (q.p.y < low) { q.p.y = low; q.v.set(q.v.x * 0.3, abs(q.v.y) * 0.2, q.v.z * 0.3); q.w *= 0.4; } chips.put(q.i, q.p, new T.Quaternion().setFromAxisAngle(q.a, q.r), min(1, q.life * 4)); }
-      for (const f of k.alive || []) f(clock, dt);
+      for (const f of k.alive) f(clock, dt);
       if (told > 0 && (told -= dt) <= 0) bar.classList.remove("on");
       hint(dt);
       const want = quit ? 1 : goal;
@@ -435,6 +465,7 @@ export function createHandiwork(g) {
       removeEventListener("blur", away);
       tale.return?.();
       for (const c of chores.flat()) c.drop?.();
+      for (const f of k.drops) f();
       for (const m of lawn) m.removeFromParent();
       const mats = new Set();
       scene.traverse((m) => { if (m.isMesh || m.isPoints || m.isSprite) { m.geometry?.dispose(); if (m.userData.own) mats.add(m.material); } });

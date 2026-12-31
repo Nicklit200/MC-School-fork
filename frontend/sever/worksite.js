@@ -5,15 +5,18 @@ import * as T from "three";
 import { Batch, MAT, U } from "./batch.js";
 import { apart, rand } from "./dice.js";
 import { sketch } from "./places.js";
-import { drawPart } from "./homestead.js";
 import { grounds } from "./estateground.js";
-import { stageOf } from "./estate.js";
+import { START, stageOf, stations } from "./estate.js";
+import { machine } from "./fittings.js";
+import { isBig } from "./halls.js";
+import { scenery } from "./models.js";
 import { wings } from "./wings.js";
 import { tree } from "./props.js";
 import { FARM, PINES, PIT, PORT, SHEDS, TERRACE, VERANDA, WINGS } from "./plot.js";
 
 const P = Math.PI, { sin, cos, max, min, abs, hypot } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const over = (a, b) => [min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])], within = (x, z, r, m = 0) => x > r[0] - m && x < r[2] + m && z > r[1] - m && z < r[3] + m;
+const SCENE = ["field", "coop", "mine", "pot", "smallbox", "box", "wardrobe"];
 // The ground that belongs to a part on this level.
 export function areaOf(id, l) {
   if (id === "house") return l > 1 ? over(WINGS.house, VERANDA) : WINGS.house;
@@ -75,6 +78,8 @@ export function raise(g, id, level, o = {}) {
       items.push(thing(W, name, x, z, turn, q));
     };
     W.house = (h) => {
+      // The stairs he builds himself: their place is there, and nothing in it.
+      if (o.stairs === false) for (const f of h.stairs || []) f.draw = () => {};
       for (const [dir, all] of [["h", h.h], ["v", h.v]]) for (const [line, list] of Object.entries(all || {})) for (const q of list) {
         const [type, at, w, more = {}] = q, x = dir === "h" ? at : +line, z = dir === "h" ? +line : at;
         if (!mine(x, z)) continue;
@@ -92,8 +97,26 @@ export function raise(g, id, level, o = {}) {
     const under = level > 1 || ["house", "kitchen"].includes(id) ? ROOF[id]?.(e, level) : null;
     if (under && !o.bare) timber(W.batch, id === "store" ? area : WINGS[id], under);
     grounds(W, paint, st, stage);
-    if (["mine", "farm", "fence"].includes(id)) o.more?.(W, st);
   }));
+  // The stations of this part are things of their own as well: machines, beds, shelves, hens, the shaft.
+  for (const q of stations({ ruins: [] }, { ...START, [id]: level })) {
+    if (q.mod !== id || id === "fence" || !(isBig(q.t) || SCENE.includes(q.t))) continue;
+    const g3 = isBig(q.t) ? machine(q.t, q.grade || 0, 3) : scenery(q.t, q.t === "field" ? { crop: ["cabbage", "corn", "gourd", "potato"][q.i], step: 3 } : 3), was = level > 1 && stations({ ruins: [] }, { ...START, [id]: level - 1 }).some((v) => v.t === q.t && v.i === q.i && abs(v.x - q.x) < 0.3 && abs(v.z - q.z) < 0.3 && (v.grade || 0) === (q.grade || 0));
+    g3.position.set(q.x, W.floorAt(q.x, q.z, 0), q.z);
+    g3.rotation.y = q.rot;
+    g3.updateMatrixWorld(true);
+    if (was) { root.add(g3); continue; }
+    const box = new T.Box3().setFromObject(g3);
+    items.push({ name: q.t, i: q.i, turn: q.rot, q: {}, l: 0, x: q.x, z: q.z, g: g3, home: g3.position.clone(), wall: false, box, size: box.getSize(V()), mid: box.getCenter(V()), fires: [], glow: glimmer(g3), prims: [], station: true });
+  }
+  // What he builds himself is left out of the big drawing: boxes of the yard, [x0, y0, z0, x1, y1, z1].
+  for (const [a, b, c, d, e2, f] of o.clear || []) for (const m of root.children) {
+    if (!m.isMesh || !m.geometry.index) continue;
+    const p = m.geometry.attributes.position, i = m.geometry.index, a2 = i.array;
+    let hit = false;
+    for (let t = 0; t < i.count; t += 3) { const [u, v, w] = [a2[t], a2[t + 1], a2[t + 2]], x = (p.getX(u) + p.getX(v) + p.getX(w)) / 3, y = (p.getY(u) + p.getY(v) + p.getY(w)) / 3, z = (p.getZ(u) + p.getZ(v) + p.getZ(w)) / 3; if (x > a && x < d && y > b && y < e2 && z > c && z < f) { a2[t + 1] = a2[t + 2] = u; hit = true; } }
+    if (hit) i.needsUpdate = true;
+  }
   // The forest throws no shadows, or the low sun would never come in.
   const wood = new Batch(), far = new T.Group(), mx = (area[0] + area[2]) / 2, mz = (area[1] + area[3]) / 2;
   apart(4100, () => trees(wood));
@@ -102,8 +125,9 @@ export function raise(g, id, level, o = {}) {
   root.add(far);
   root.updateMatrixWorld(true);
   root.traverse((m) => { if (m.isMesh && m.castShadow) { m.geometry.computeBoundingBox(); const c = m.geometry.boundingBox.getCenter(V()).applyMatrix4(m.matrixWorld); if (hypot(c.x - mx, c.z - mz) > 13) m.castShadow = false; } });
-  const roofs = [], solid = [];
-  for (const m of root.children) { const name = String(m.userData.square || ""); if (/(roof|cover):/.test(name)) { const own = name.includes("roof:" + id + ":") || name.includes("cover:" + id); if (own) roofs.push(m); } solid.push(m); }
+  const roofs = [];
+  for (const m of root.children) { const name = String(m.userData.square || ""); if (/(roof|cover):/.test(name)) { const own = name.includes("roof:" + id + ":") || name.includes("cover:" + id); if (own) roofs.push(m); }
+  }
   // The roofs of the next wings reach over their walls: not into this room.
   const [x0, z0, x1, z1] = area;
   if (level > 1 || ["house", "kitchen"].includes(id)) for (const m of root.children) {
@@ -111,7 +135,7 @@ export function raise(g, id, level, o = {}) {
     const p = m.geometry.attributes.position, a = p.array;
     for (let i = 0; i < a.length; i += 3) { const x = a[i], z = a[i + 2]; if (x <= x0 || x >= x1 || z <= z0 || z >= z1) continue; const d = [x - x0, x1 - x, z - z0, z1 - z], n = d.indexOf(min(...d)); if (d[n] > 1.1) continue; if (n < 2) a[i] = n ? x1 + 0.2 : x0 - 0.2; else a[i + 2] = n > 2 ? z1 + 0.2 : z0 - 0.2; }
   }
-  void solid; void drawPart; void PORT;
+  void PORT;
   return { root, W, items, lamps, holes, area, st, stage, roofs, fires: rest, draw: kinds };
 
   // Whatever is a thing of its own from now on.

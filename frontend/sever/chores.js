@@ -5,6 +5,7 @@ import * as T from "three";
 import { Batch } from "./batch.js";
 import { apart, rand } from "./dice.js";
 import { item } from "./models.js";
+import { tool } from "./handtools.js";
 import { Hand, Puppet, V, against, around } from "./palms.js";
 import { clamp, carry, draw, ease, facing, out, over, press, pull, span, strike, taps, turning, wait } from "./deeds.js";
 import { flames, glimmer, wallAt } from "./worksite.js";
@@ -29,6 +30,8 @@ export function halo(k, draw2, parent = k.scene) {
   parent.add(g);
   return g;
 }
+// The same for a thing that is there already.
+const shape = (k, it) => { const g = halo(k, (b) => b.box("plain", 0, 0, 0, 0, 0.001, 0.001, 0.001)); it.g.traverse((m) => { if (m.isMesh && m.visible && m.userData.type !== "decal" && m.userData.type !== "glass" && !m.material.transparent) { const c = new T.Mesh(m.geometry, k.gold); m.updateWorldMatrix(true, false); c.applyMatrix4(new T.Matrix4().copy(it.g.matrixWorld).invert().multiply(m.matrixWorld)); c.renderOrder = 6; g.add(c); } }); return g; };
 const eyeOf = (s) => 1.6 + (s.floor ?? 0);
 // He stands before it: far: how far away, side: how far to the right of it, y: how high he looks.
 const before = (s, far = 0.86, y = 1.15, side = 0, look = side * 0.4) => ({ p: s.at(side, eyeOf(s), far), at: s.at(look, y, 0), n: s.n });
@@ -93,7 +96,7 @@ export const CHORES = {
       *rest() {
         const list = [];
         for (let i = done + own; i < rows; i++) list.push({ at: s.at(((i * 7) % 5 - 2) * 0.22, y(i), z), go: fly(doll, i, V(pu * 0.6, 0.4, 0.8), V(0, y(i), z), EU(-1.2, 0.5, 0.2), I) });
-        yield* k.lapse(list, { sec: o.sec || 3.3, view: before(s, 1.24, y0 + rows * hi * 0.62, 0.06), front: s.n, also: k.spare() });
+        yield* k.lapse(list, { tool: "hammer", sec: o.sec || 3.3, view: before(s, 1.24, y0 + rows * hi * 0.62, 0.06), front: s.n, also: k.spare() });
       },
       last() { pile.visible = false; },
     };
@@ -105,7 +108,8 @@ export const CHORES = {
   // the wall behind it comes when it stands.
   place(k, o) {
     const it = take(k, o.item, o.n), [fu, fo] = o.from || [0.4, 0.8], turn = it.turn, n = V(sin(turn), 0, cos(turn)), u = V(cos(turn), 0, -sin(turn)), side = abs(cos(turn)) > 0.5, w = side ? it.size.x : it.size.z, d = side ? it.size.z : it.size.x, h = it.size.y, q = new T.Quaternion().setFromAxisAngle(UP, turn), high = o.high ?? min(h * 0.72, 0.84), far = o.far ?? 0.78 + max(0, w - 1.4) * 0.3 + max(0, h - 1.4) * 0.35, mid = V((it.box.min.x + it.box.max.x) / 2, it.home.y, (it.box.min.z + it.box.max.z) / 2), off = V().copy(mid).sub(it.home), late = o.wall ? behind(it, ...o.wall) : null;
-    const ghost = halo(k, (b) => k.site.draw(o.item, b, { ...it.q, ...o.look }));
+    it.g.updateMatrixWorld(true);
+    const ghost = shape(k, it);
     ghost.position.copy(it.home); ghost.rotation.y = turn;
     const from = V().copy(it.home).addScaledVector(u, fu).addScaledVector(n, fo).addScaledVector(UP, 0.05), eye = (p, t) => V().copy(p).add(off).addScaledVector(n, d / 2 + far).addScaledVector(u, (o.side || 0) - fu * 0.4 * (1 - t)).setY(it.home.y + 1.6), look = (p) => V().copy(p).add(off).lerp(mid, 0.5).addScaledVector(n, d * 0.1).setY(it.home.y + (o.look2 ?? min(1.05, max(0.5, h * 0.66))));
     return {
@@ -130,7 +134,8 @@ export const CHORES = {
     const it = take(k, o.item, o.n), turn = it.turn, s = spot(k, [it.home.x, it.home.z, turn, it.home.y]), q = s.q, mid = V().copy(it.mid), yy = mid.y - it.home.y, w = abs(cos(turn)) > 0.5 ? it.size.x : it.size.z, h = it.size.y;
     // It hangs on a point a little above its middle.
     const pivot = V(0, yy + h * 0.42, 0), pose = (p, r, a = 0) => { const t2 = r.clone().multiply(EU(0, 0, a)), c = pivot.clone().applyQuaternion(r), e = pivot.clone().applyQuaternion(t2); it.g.position.copy(p).add(c).sub(e); it.g.quaternion.copy(t2); };
-    const ghost = halo(k, (b) => k.site.draw(o.item, b, { ...it.q }));
+    it.g.updateMatrixWorld(true);
+    const ghost = shape(k, it);
     ghost.position.copy(it.home); ghost.rotation.y = turn;
     return {
       weight: 1, view: () => before(s, o.far ?? max(0.95, w * 0.8), yy - 0.06, o.side || 0),
@@ -386,8 +391,9 @@ export const CHORES = {
   hooks(k, o) {
     const s = spot(k, o.on, 0.002 + wallAt(k.site.W, ...o.on)), g = s.group(), list = o.list || ["pistol", "rifle", "shotgun", "crossbow"], own = o.own || 2, w = o.w || 0.42 * list.length + 0.2, y = o.y ?? 1.5, step = (w - 0.24) / max(1, list.length - 1), x = (i) => -w / 2 + 0.12 + i * step;
     g.add(mesh((b) => { b.box("grain", 0x8a5a38, 0, y, 0.014, w, 0.12, 0.028).box("grain", 0x6a4630, 0, y - 0.012, 0.012, w + 0.03, 0.012, 0.03).box("grain", 0x6a4630, 0, y + 0.12, 0.012, w + 0.03, 0.012, 0.03); list.forEach((_, i) => b.rod("*metal", 0xd0a040, x(i), y + 0.06, 0.02, x(i), y + 0.056, 0.075, 0.0055, 7).rod("*metal", 0xd0a040, x(i), y + 0.056, 0.075, x(i), y + 0.084, 0.085, 0.0055, 7)); }));
-    const guns = list.map((name) => { const m = item(name).mesh(), first = new T.Box3().setFromObject(m).getSize(V());
+    const guns = list.map((name) => { const m = o.tools ? tool(name) : item(name).mesh(), first = new T.Box3().setFromObject(m).getSize(V());
       // Its broad side looks to him.
+      m.visible = true;
       if (first.x < first.z) m.rotation.y = E;
       const box = new T.Box3().setFromObject(m), c = box.getCenter(V()), size = box.getSize(V()), wrap = new T.Group(), a = new T.Group(); m.position.sub(c); a.add(m); const long = max(size.x, size.y, size.z); a.scale.setScalar((o.long?.[name] ?? min(0.62, { pistol: 0.24, smg: 0.44, zipgun: 0.24 }[name] || 0.6)) / long); wrap.add(a); wrap.userData.half = (size.y * a.scale.y) / 2; wrap.visible = false; g.add(wrap); return wrap; });
     const hung = (i) => V(x(i), y + 0.05 - guns[i].userData.half, 0.06);
