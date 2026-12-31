@@ -38,8 +38,8 @@ export const BOXES = {
   trailer: { hw: 2.2, hd: 1.08, high: 2.4, door: [0.72, 1.08], w: 0.86, floor: 0.34, lock: "latch", metal: true },
 };
 export const isBox = (t) => !!BOXES[t];
-// Where the booth of the depot stands, its door towards the light. Far from every border, like the cage.
-export const BOOTH = [15.6, -3.6, 0.42];
+// Where the booth of the depot stands, between the containers, its door towards the light. Far from every border, like the cage.
+export const BOOTH = [-13, -0.2, 0];
 // The door of a box as a place in the world. Whoever has put it there may say it himself.
 export function doorOf(o) {
   if (o.door && !o.door.leaves) return { x: o.door.x, z: o.door.z, turn: o.door.turn || 0 };

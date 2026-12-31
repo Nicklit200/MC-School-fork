@@ -16,7 +16,7 @@ const turned = (a) => Math.atan2(Math.sin(a), Math.cos(a)), gap = (a, b) => Math
 
 // ---------- who stands in their way ----------
 // Every pack in two halves: those who come from ahead, and those who break out of the side when the first ones are there.
-const W = "walker", R = "runner", H = "heavy", C = "citizen", Q = "sprinter", O = "cop", B = "brute";
+const W = "walker", R = "runner", H = "heavy", C = "citizen", Q = "sprinter", O = "cop", B = "brute", F = "farmer", P1 = "patient", M = "medic";
 export const PACKS = {
   first: [[[H, W, W], [R]], [[H, W, W], [R, R, W]], [[W, H, W, H], [R, R]]],
   far: [[[H, W, W], [R, R]], [[W, H, W, W], [H, R, R]], [[W, H, W, H], [R, R, W, R]]],
@@ -25,7 +25,11 @@ export const PACKS = {
   // Out of the shop in the town they slip away while the siren howls: fewer of them, but the strong ones of the town. When the
   // second ones come it has fallen silent.
   town: [[[C, C, C], [Q]], [[C, O, C], [Q, Q]], [[O, B, C, C], [Q, C, Q]]],
-  // On the way out of the farm, see spent().
+  // From behind a door of the farm, of a flat or of a ward. The hero has a motorcycle or a car by then, and what belongs to it.
+  farm: [[[F, F, F], [Q]], [[F, H, F], [Q, F]], [[F, H, F, F], [Q, Q, F]]],
+  street: [[[C, C, C], [Q]], [[C, O, C], [Q, Q]], [[O, B, C, C], [Q, C, Q]]],
+  clinic: [[[P1, P1, C], [Q]], [[P1, M, P1], [Q, P1]], [[M, B, P1, P1], [Q, P1, Q]]],
+  // Out of the combine, see spent().
   tired: [[[W, W, W], [R]], [[W, H, W], [R, R]], [[W, H, W, W], [R, R]]],
   // Who has been out before finds only a few of them.
   again: [[[W, W], [R]], [[W, W, W], [R]]],
@@ -40,7 +44,9 @@ export const DODGE = 0.7;
 const from = (s) => Object.keys(s.cast || {}).find((p) => s.cast[p] === s.follow?.k);
 // He has just held the combine for a minute and a half, and has little left in his hands: fewer come, and they hit less hard.
 const spent = (s) => from(s) === "cab";
-export const packsOf = (s, again) => PACKS[again ? "again" : s.zone === SPOT.shop.zone ? "town" : spent(s) ? "tired" : seasoned(s) ? "late" : s.zone > 1 ? "far" : "first"];
+// The first human being of all sits in the depot, when the bicycle has just been built: there the hero is not well armed yet.
+const PLACES = { 3: "far", 4: "farm", 5: "street", 6: "clinic" };
+export const packsOf = (s, again) => PACKS[again ? "again" : from(s) === "shop" ? "town" : spent(s) ? "tired" : PLACES[s.zone] || (seasoned(s) ? "late" : s.zone > 1 ? "far" : "first")];
 // After which part of the way they come. The last ones stand before the path itself: they come LAST metres from it.
 export const MARKS = { 3: [0.2, 0.47, 2], 2: [0.34, 2] }, LAST = 11.5;
 // How many have come already when somebody has got so far, for a game that was saved before there were any.
@@ -85,7 +91,7 @@ export function createAlly(g) {
   // How far on the hero is: 0 in the wood, 1 further away, 2 well armed. might: how much harder his companion strikes then,
   // weak: how much more of a blow he feels (on the first way out he is still weak: he has been in there for days), fury: how
   // much harder the others hit.
-  const GRADE = { might: [1, 1.35, 1.9], weak: [1.25, 1, 0.75], fury: [1, 1, 1.75] }, of = (what) => (what === "fury" && spent(s) ? 1.15 : GRADE[what][seasoned(s) ? 2 : s.zone > 1 ? 1 : 0]), free = () => { const f = s.follow; return !!f?.go && f.wave >= packsOf(s, f.again).length && !(f.left > 0); };
+  const GRADE = { might: [1, 1.35, 1.9], weak: [1.25, 1, 0.75], fury: [1, 1, 1.75] }, of = (what) => (what === "fury" && spent(s) ? 1.15 : GRADE[what][seasoned(s) && s.zone !== 3 ? 2 : s.zone > 1 ? 1 : 0]), free = () => { const f = s.follow; return !!f?.go && f.wave >= packsOf(s, f.again).length && !(f.left > 0); };
 
   // ---------- the stands ----------
   function enter(m, kinds, last, side) {
@@ -362,6 +368,10 @@ export function createAlly(g) {
       motor(m, g, dt, m.down ? 0 : m.act > 0 || (v && gap(m, v) < 3.4) ? 2 : v ? 1 : 0, within(1.25 - gap(m, s) / 14, 0.3, 1), g.motor !== "off");
       bear(m, dt, { ready: !!v, act: m.act || 0, crouch: m.lie * 0.4 });
       if (m.sore) m.rig.torso.rotation.x -= m.sore * 0.9;
+      // Over the green border he does not go without the hero, and he is not thrown over it either.
+      const rim = g.world.edge - 0.2;
+      m.x = within(m.x, -rim, rim);
+      m.z = within(m.z, -rim, rim);
       m.g.position.set(m.x, m.lie * 0.17 + g.foot(m), m.z);
       m.g.rotation.set(-m.lie * 1.5, m.dir, 0, "YXZ");
       m.g.visible = g.seen(m);

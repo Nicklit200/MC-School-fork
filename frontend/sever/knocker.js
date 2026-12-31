@@ -3,7 +3,7 @@
 // nobody is left but his things, or a living human being steps over the threshold. Who it is: knock.js, where: rooms.js, how it looks:
 // bunk.js and booth.js. Somebody who comes to live with him goes on from here to den.js, moment.js and invite.js.
 import * as T from "three";
-import { FOLK, ITEMS, SPOT, isTree } from "./data.js";
+import { ITEMS, SPOT, isTree } from "./data.js";
 import { open as led, waits, there, heard } from "./people.js";
 import { BEAT, BREATH, EAR, EMPTY, FIRST, GUESTS, HAND, OVER, SAYS, SHY, bag, knockAt, thanks } from "./knock.js";
 import { BOXES, ROOMS, bunk, doorOf, isBox } from "./rooms.js";
@@ -74,7 +74,7 @@ export function furnish({ s, zone, place, root, objects, spawns, add, start, edg
       const id = zone + ":knock:" + K.id;
       if (s.taken[id] === undefined) {
         const [u, v] = tap.lay.bag, at = tap.world(u, v), body = picture((b) => rucksack(b), K.seed);
-        tap.pouch = add("pouch", at.x, at.z, turn + 0.5, { body, lift: y, l: tap.l, id, name: "Рюкзак", loot: s.rests[id] || full(bag(zone)), hid: !old });
+        tap.pouch = add("pouch", at.x, at.z, turn + 0.5, { body, lift: y, l: tap.l, id, name: "Рюкзак", loot: s.rests[id] || full(bag(zone)), hid: !old, skip: Infinity });
         body.scale.setScalar(1.15);
         // Into a box he only reaches from its door.
         if (tap.box) Object.assign(tap.pouch, tap.at(0, 0.05));
@@ -150,7 +150,7 @@ const PUSH = [1.25, 0.24], FAIR = 0.8, PACE = [1.9, 2.9], GONE = 15;
 export function createKnocks(g) {
   const { s } = g;
   let taps = [], clock = 0, bump = 0, shove = null, guest = null, crowd = null, said = 0, lent = 0;
-  const far = (o) => hypot(o.x - s.x, o.z - s.z), level = (o) => (o.l || 0) - (s.l || 0), of = (o) => taps.find((t) => t.hand === o || (t.R && o?.door === t.door)) || null;
+  const far = (o) => hypot(o.x - s.x, o.z - s.z), level = (o) => (o.l || 0) - (s.l || 0), of = (o) => (o ? taps.find((t) => t.hand === o || t.person === o || o.door === t.door) : null) || null;
   const side = (o) => (0.9 * ((o.x - s.x) * COS - (o.z - s.z) * SIN)) / max(7, far(o)), pan = (o) => clamp(side(o), -0.9, 0.9);
   const closed = (t) => !t.K.open, iron = (t) => !!t.box && BOXES[t.box.t]?.metal, crowbar = () => g.tool("crowbar");
 
@@ -162,7 +162,8 @@ export function createKnocks(g) {
     shove = crowd = null;
     for (const [i, t] of taps.entries()) {
       Object.assign(t, { next: 1.2 + i * 2.1, count: 0, round: i, beat: 9, jolt: 0, seen: !closed(t) });
-      if (t.box) { const q = t.at(0, 0.2); t.hand = { t: "door", door: t.door, x: q.x, z: q.z, l: 0, r: 0.6, size: 1, hw: 0, hd: 0, g: t.box.g }; }
+      const q = t.at(0, 0.2);
+      t.hand = { t: "door", door: t.door, x: q.x, z: q.z, l: t.l, r: 0.6, size: 1, hw: 0, hd: 0, g: t.box?.g };
       if (!closed(t)) reveal(t);
       // The page was gone just when somebody wanted to give him something.
       if (t.K.due) hand(t, null);
@@ -202,13 +203,13 @@ export function createKnocks(g) {
   // ---------- his hand ----------
   function use(o) {
     const t = of(o);
-    if (!t) return false;
+    if (!t || !closed(t)) return false;
     if (g.hunted(9)) { g.fail("Сначала отбейтесь от зомби"); return true; }
     if (t.K.lock === "bar" && !crowbar()) { g.fail("Заколочено: нужен лом"); return true; }
     const bar = t.K.lock === "bar", time = bar ? 3 / (1 + g.skill()) : HAND;
     // They do not wait for the last blow. Nobody can say when it comes.
     t.bursts = t.K.what === "dead" ? time * (0.55 + Math.random() * 0.3) : 1e9;
-    g.job = { o, t: 0, long: time, sound: bar ? "pry" : "boltback", loud: bar ? 9 : 5, word: SAYS.busy[t.K.lock], bite: () => bite(t), done: () => opened(t) };
+    g.job = { o: o.door ? o : t.hand, t: 0, long: time, sound: bar ? "pry" : "boltback", loud: bar ? 9 : 5, word: SAYS.busy[t.K.lock], bite: () => bite(t), done: () => opened(t) };
     return true;
   }
   function bite(t) {
@@ -235,7 +236,7 @@ export function createKnocks(g) {
     g.burst(t.x, t.base + 1, t.z, K.lock === "bar" ? [0xe6cfae, 0xb8946c, 0x8f6843] : [0xb8946c, 0x8a969a], K.lock === "bar" ? 16 : 6, 1.3, 0.1);
     g.play(K.lock === "bar" ? "break" : "drop");
     g.play("door", 0.8);
-    if (K.what === "one") return g.unbar(t.person);
+    if (K.what === "one") { s.count[heard(K.id)] ||= 1; return g.unbar(t.person); }
     if (K.what === "guest") return come(t);
     if (K.what === "left") later(1, () => g.speak(EMPTY[K.seed % EMPTY.length]));
     g.changed();
