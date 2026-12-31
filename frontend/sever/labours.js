@@ -133,11 +133,11 @@ export const LABOURS = {
       weight: 1.1, view: () => F.view({ look: [a, b - 0.02], far: c + 0.62, eye: 1.5 }),
       *own() {
         for (let turn = 0; turn < (o.times || 1); turn++) {
-          const spots = Array.from({ length: N }, (_, i) => F.at(a - L / 2 + ((i + 0.5) * L) / N, b + 0.004, c)), t = k.tool("plane"), q = new T.Quaternion(), way = V().copy(F.u), pos = V();
+          const spots = Array.from({ length: N }, (_, i) => F.at(a + L / 2 - ((i + 0.5) * L) / N, b + 0.004, c)), t = k.tool("plane"), q = new T.Quaternion(), way = V().copy(F.u).negate(), pos = V();
           q.setFromRotationMatrix(new T.Matrix4().makeBasis(V().crossVectors(UP, V().copy(way).negate()), UP, V().copy(way).negate()));
           let last = 0;
-          yield* draw(k, { spots, n: UP, line: true, reach: 0.075, rest: V().copy(spots[0]).addScaledVector(F.u, -0.04), sound: "hand-plane", every: 0.3,
-            touch: (i, p, still) => { rough.hide(i); if (still || past.on) return; const e = { i: last++ % 12, p: V().copy(spots[i]).addScaledVector(UP, 0.08), v: V((Math.random() - 0.5) * 0.7, 0.9 + Math.random() * 0.6, (Math.random() - 0.5) * 0.4).addScaledVector(F.h, 0.4), r: 0, w: 5 + Math.random() * 6, down: false }; const old = curls.findIndex((v) => v.i === e.i); if (old >= 0) curls.splice(old, 1); curls.push(e); },
+          yield* draw(k, { spots, n: UP, line: true, reach: 0.075, rest: V().copy(spots[0]).addScaledVector(F.u, 0.04), sound: "hand-plane", every: 0.3,
+            touch: (i, p, still) => { rough.hide(N - 1 - i); if (still || past.on) return; const e = { i: last++ % 12, p: V().copy(spots[i]).addScaledVector(UP, 0.08), v: V((Math.random() - 0.5) * 0.7, 0.9 + Math.random() * 0.6, (Math.random() - 0.5) * 0.4).addScaledVector(F.h, 0.4), r: 0, w: 5 + Math.random() * 6, down: false }; const old = curls.findIndex((v) => v.i === e.i); if (old >= 0) curls.splice(old, 1); curls.push(e); },
             move: (p) => { pos.copy(p).addScaledVector(UP, -0.002); k.show(t, k.right, pos, q); k.busy(k.right); k.right.stiff = 24; k.right.aim(V().copy(pos).addScaledVector(way, -0.085).addScaledVector(UP, 0.1), Hand.turn(V().copy(way).addScaledVector(UP, -0.35), V().copy(UP).addScaledVector(F.h, 0.3)), "claw"); k.busy(k.left); k.left.stiff = 24; k.left.aim(V().copy(pos).addScaledVector(way, 0.1).addScaledVector(UP, 0.115), Hand.turn(V().copy(way).multiplyScalar(0.5).addScaledVector(F.h, -0.8), UP), "claw"); } });
           k.jolt(0.2, way); k.share((turn + 1) / (o.times || 1));
         }

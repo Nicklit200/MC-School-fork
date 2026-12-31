@@ -10,7 +10,7 @@ export const SCRIPTS = {
   house: [
     // Light falls through the hole in the roof until the last board is on it; a door that shuts; the first fire at home.
     { sun: [-24, 26, 10, 7], end: { at: [0.3, -7.2] }, rounds: [
-      { say: "Заделайте крышу", do: [["series", { what: "plank", on: [-2.1, -5.55, N, 3.22], tilt: 57, back: "sky", grid: [1, 7, 1.7, 0.17], at: [0, -0.5], done: 1, own: 2, fix: { by: "nail", at: [[-0.3, 0]] }, view: { eye: 2.05, far: 0.62 }, wide: { eye: 1.9, far: 0.9 }, shaft: true, ground: 0.1 }]] },
+      { say: "Заделайте крышу", do: [["series", { what: "plank", on: [-0.62, -5.55, N, 3.22], tilt: 57, back: "sky", out: 0.106, grid: [1, 7, 1.7, 0.17], at: [0, -0.5], done: 1, own: 2, fix: { by: "nail", at: [[-0.3, 0]] }, view: { eye: 2.05, far: 0.62 }, wide: { eye: 1.9, far: 0.9 }, shaft: true, ground: 0.1 }]] },
       { say: "Навесьте дверь", do: [["leaf", { door: [0.5, -4], from2: N }]] },
       { say: "Поставьте стол", do: [["place", { item: "table", from: [0.3, 0.7] }]] },
       { say: "Разожгите очаг", do: [["kindle", { item: "fireplace", at: [0, 0.16, -0.05], eye: 1.15, big: 1.25, power: 18 }]] },
@@ -24,8 +24,8 @@ export const SCRIPTS = {
     ] },
     // Stairs to the upper floor, a great pane, and a chandelier that goes up and shines.
     { sun: [-14, 16, 8, 6], room: { stairs: false }, end: { at: [0.2, -6.9] }, rounds: [
-      { say: "Уложите ступень", do: [["series", { what: "tread", on: [4.36, -4.45, 0, 0.1], size: [1.02, 0.05], thick2: 0.27, places: Array.from({ length: 14 }, (_, i) => [0, 0.19 * (i + 1) - 0.03, -(i + 0.5) * 0.236]), back: null, done: 3, own: 2, fix: { by: "nail", at: [[-0.3, 0]], top: true, say: "Прибейте" }, from: [0.05, -0.12, 0.5], view: { far: 1.35, eye: 1.6 }, stringers: true }]] },
-      { say: "Вставьте стекло", do: [["pane", { on: [-2.3, -4, N], size: [1.5, 1.5], at: [0, 1.22, 0.03], hex: 0x33393d }]] },
+      { say: "Уложите ступень", do: [["series", { what: "tread", on: [4.36, -4.5, W, 0.1], thick: 0, ry: E, size: [1.02, 0.05], thick2: 0.27, places: Array.from({ length: 14 }, (_, i) => [-(i + 0.5) * 0.236, 0.19 * (i + 1) - 0.03, 0]), back: null, done: 3, own: 2, fix: { by: "nail", at: [[0.02, 0]], out: 0.4, top: true, say: "Прибейте ступень" }, from: [0.06, -0.12, 0.42], view: { far: 1.2, eye: 1.6 }, stringers: true }]] },
+      { say: "Вставьте стекло", do: [["pane", { on: [2.72, -4, N], size: [1.2, 1.5], at: [0, 1.22, 0.03], hex: 0x33393d }]] },
       { say: "Поднимите люстру", do: [["hoist", { on: [-1.2, -7.4, 0, 0.1], what: "chandelier", at: [0, 2.05, 0], size: [0.9, 0.3], low: 1.2, reel: 0.42, span: 0.02, far: 1.35, rope: 0.52, glow: { power: 16, far: 9 } }]] },
     ] },
   ],
@@ -36,7 +36,7 @@ export const SCRIPTS = {
       { say: "Поднимите балку", do: [["hoist", { on: [-6.9, -4.12, N, 0], at: [0, 2.2, 0], size: [3.4, 0.17], hex: 0xc89a68, low: 1.5, rope: 0.24, fix: { by: "nail", at: [[-0.3, 2.2, 0.09]], say: "Прибейте балку" } }]] },
       { say: "Поставьте верстак", do: [["place", { item: "workbench", from: [0.3, 0.8] }]] },
       { say: "Обстругайте доску", do: [["plane", { item: "workbench", on: [-6.9, -8.1, 0], at: [-0.1, 0.99, 0.12] }]] },
-      { say: "Повесьте фонарь", do: [["fit", { what: "lantern", on: [-5.4, -8.68, 0, 0], at: [0, 1.95, 0.12], sound: "hand-hook", hold: "one", glow: { power: 13, far: 8 }, then: { swing: 0.3 } }]] },
+      { say: "Повесьте фонарь", do: [["fit", { what: "lantern", on: [-5.6, -4.2, N, 0], thick: 0, at: [0, 2.02, 0.02], from: [0.06, -0.4, 0.4], hold: "one", glow: { power: 13, far: 8 }, then: { swing: 0.3 }, view: { eye: 1.65 } }]] },
     ] },
     // The room of the gunsmith: boards on the wall, his bench, the vice, weapons on hooks, light.
     { sun: [8, 13, -14, 7], end: { at: [-6.9, -6.4], way: 1 }, rounds: [
@@ -50,7 +50,7 @@ export const SCRIPTS = {
     { sun: [14, 15, -10, 7], end: { at: [-6.8, -6.3], way: -1 }, rounds: [
       { say: "Уложите плиту", do: [["series", { what: "slab", on: [-7.4, -5.9, 0], tilt: -90, grid: [4, 4, 0.5, 0.5], at: [0, -0.7], done: 5, own: 2, fix: { by: "knock", at: [[0.05, 0]], say: "Подбейте плиту" } }]] },
       { say: "Поставьте стойку", do: [["place", { item: "gunrack", from: [0.3, 0.8], high: 0.72 }]] },
-      { say: "Поставьте манекен", do: [["place", { item: "dummy", from: [0.35, 0.75], half: 0.24, high: 1.1 }]] },
+      { say: "Поставьте манекен", do: [["place", { item: "dummy", yaw: W, from: [0.35, 0.7], half: 0.24, high: 1.1 }]] },
       { say: "Зажгите лампу", do: [["cord", { lamp: 2, turn: 0 }]] },
     ] },
     // Pipes for the smoke with bolts in them, a wheel that spins, the target, and the current.
@@ -161,7 +161,7 @@ export const SCRIPTS = {
     ] },
     // Two blue posts that carry a car, a stripe of fresh paint, the bolt of the sign that begins to glow.
     { sun: [14, 14, -10, 5], end: { at: [14.6, -1.2], way: -1 }, rounds: [
-      { say: "Закрепите стойку", do: [["fit", { what: "beam", item: "pit", at: [-1.42, 1.25, 0.24], size: [0.24, 1.7], thick2: 0.1, hex: 0x3f86c0, from: [0.1, -0.12, 0.42], sound: "hand-tight", heavy: 1, fix: { by: "bolt", at: [[-1.42, 1.62, 0.3], [-1.42, 1.02, 0.3]] }, view: { far: 0.95 } }]] },
+      { say: "Закрепите стойку", do: [["fit", { what: "beam", on: [14.8, 0.4, 0, 0.1], thick: 0, at: [-1.42, 1.25, 0.24], size: [0.24, 1.7], thick2: 0.1, hex: 0x3f86c0, from: [0.1, -0.12, 0.42], sound: "hand-tight", heavy: 1, fix: { by: "bolt", at: [[-1.42, 1.62, 0.3], [-1.42, 1.02, 0.3]] }, view: { far: 0.95 } }]] },
       { say: "Покрасьте полосу", do: [["paint", { on: [16.6, -3.4, 0], at: [-0.35, 1.3], size: [1.5, 0.7], color: "#e0702c", wet: 0xe0702c }]] },
       { say: "Поставьте мотор", do: [["place", { item: "engine", from: [0.3, 0.7], half: 0.26, high: 0.62 }]] },
       { say: "Включите всё", do: [["lever", { on: [11, -3, E], at: [0, 1.42], then: { lamps: [1, 2, 3], sound: "hand-hum", look: [15, 1.7, -1], stay: 1.6 } }]] },

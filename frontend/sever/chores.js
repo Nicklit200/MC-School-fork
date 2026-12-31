@@ -107,7 +107,7 @@ export const CHORES = {
   // several, from: how far away from its place it waits: [to the right, towards him]. wall: [height, depth]: what of it hangs on
   // the wall behind it comes when it stands.
   place(k, o) {
-    const it = take(k, o.item, o.n), [fu, fo] = o.from || [0.4, 0.8], turn = it.turn, n = V(sin(turn), 0, cos(turn)), u = V(cos(turn), 0, -sin(turn)), side = abs(cos(turn)) > 0.5, w = side ? it.size.x : it.size.z, d = side ? it.size.z : it.size.x, h = it.size.y, q = new T.Quaternion().setFromAxisAngle(UP, turn), high = o.high ?? min(h * 0.72, 0.84), far = o.far ?? 0.78 + max(0, w - 1.4) * 0.3 + max(0, h - 1.4) * 0.35, mid = V((it.box.min.x + it.box.max.x) / 2, it.home.y, (it.box.min.z + it.box.max.z) / 2), off = V().copy(mid).sub(it.home), late = o.wall ? behind(it, ...o.wall) : null;
+    const it = take(k, o.item, o.n), [fu, fo] = o.from || [0.4, 0.8], turn = it.turn, yaw = o.yaw ?? turn, n = V(sin(yaw), 0, cos(yaw)), u = V(cos(yaw), 0, -sin(yaw)), side = abs(cos(yaw)) > 0.5, w = side ? it.size.x : it.size.z, d = side ? it.size.z : it.size.x, h = it.size.y, q = new T.Quaternion().setFromAxisAngle(UP, turn), high = o.high ?? min(h * 0.72, 0.84), far = o.far ?? 0.78 + max(0, w - 1.4) * 0.3 + max(0, h - 1.4) * 0.35, mid = V((it.box.min.x + it.box.max.x) / 2, it.home.y, (it.box.min.z + it.box.max.z) / 2), off = V().copy(mid).sub(it.home), late = o.wall ? behind(it, ...o.wall) : null;
     it.g.updateMatrixWorld(true);
     const ghost = shape(k, it);
     ghost.position.copy(it.home); ghost.rotation.y = turn;
@@ -120,7 +120,7 @@ export const CHORES = {
         yield* carry(k, { from: { p: from, q: q.clone().multiply(Y(o.twist ?? -0.2)) }, to: { p: it.home, q }, n: UP, grip: V().copy(off).setY(high * 0.9), lift: 0, ghost, near: 0.24, above: 6, stiff: 0.3, high: 0.05, sec: 0.24, weight: 1.1, sound: o.sound || "hand-heavy",
           put: (p, r) => { it.g.position.copy(p); it.g.quaternion.copy(r); },
           move: (p) => { const t = clamp(1 - p.distanceTo(it.home) / Math.hypot(fu, fo)); k.stand(eye(p, t), look(p)); },
-          hold: (p, r) => { const c = V().copy(off).applyQuaternion(q.clone().invert()).applyQuaternion(r).add(p); beside(k, V(c.x, p.y + high, c.z), r, min(w / 2, o.half ?? 0.42), n, 0, d / 2 - 0.02, "claw"); },
+          hold: (p, r) => { const c = V().copy(off).applyQuaternion(q.clone().invert()).applyQuaternion(r).add(p); beside(k, V(c.x, p.y + high, c.z), o.yaw === undefined ? r : Y(yaw), min(w / 2, o.half ?? 0.42), n, 0, d / 2 - 0.02, "claw"); },
           seat: (p) => { for (const s2 of [-1, 1]) k.puff(V().copy(mid).addScaledVector(u, (s2 * w) / 2).addScaledVector(n, d / 2).setY(p.y + 0.04), UP, 4, 1.1); } });
         it.g.position.copy(it.home); it.g.quaternion.copy(q);
         k.rest(9);

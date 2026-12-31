@@ -26,7 +26,7 @@ export function areaOf(id, l) {
   if (id === "farm") return FARM;
   if (id === "mine") return PIT;
   if (id === "mast") return WINGS.house;
-  if (id === "fence") return [-20, -20, 20, 19];
+  if (id === "fence") return [-6.2, 15.4, 1, 21];
   return l > 1 ? WINGS[id] : SHEDS[id];
 }
 

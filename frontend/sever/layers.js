@@ -42,7 +42,7 @@ export const DRAW = {
   brick: (b, w, h, o, i) => b.soft("concrete", (o.tones || CLAY)[(i * 5 + (i >> 2)) % 6], 0, -h / 2 + 0.006, 0, w - 0.012, h - 0.012, o.thick2 || 0.1, 0.007),
   stone: (b, w, h, o, i) => b.geo("rock", STONE[(i * 3) % 5], stone(i), 0, 0, 0, [w * 0.54, h * 0.56, (o.thick2 || 0.26) * 0.55], 0.2 * (i % 3), i * 1.3 * 0, 0.1 * ((i % 5) - 2), 1.6),
   tile: (b, w, h, o, i) => b.soft("*plain", (o.tones || [0xf2ecdc, 0xe8e2d2, 0xf6f0e2, 0x3f8a80])[i % 7 === 3 ? 3 : i % 3], 0, -h / 2 + 0.002, 0, w - 0.005, h - 0.005, 0.014, 0.004),
-  slab: (b, w, h, o, i) => b.soft(i % 3 ? "concrete" : "rock", [0xe4dccc, 0xcfc7b8, 0xdad0c0, 0xc4bcae][i % 4], 0, -h / 2 + 0.006, 0, w - 0.014, h - 0.014, 0.07, 0.012),
+  slab: (b, w, h, o, i) => b.soft("concrete", [0xd8ccb8, 0xc4b8a4, 0xe2d6c2, 0xb8ac9a, 0xcfc2ae][(i * 3) % 5], 0, -h / 2 + 0.006, 0, w - 0.014, h - 0.014, 0.07, 0.012),
   sheet: (b, w, h, o, i) => { b.box("*metal", o.hex ?? [0x9aa8ae, 0x8d9ba2, 0xa4b1b6][i % 3], 0, -h / 2, 0, w, h, 0.008); const m = Math.round(w / 0.075); for (let j = 0; j <= m; j++) b.rod("*metal", o.hex ?? [0xa8b5ba, 0x99a7ad][j % 2], -w / 2 + (j * w) / m, -h / 2, 0.004, -w / 2 + (j * w) / m, h / 2, 0.004, 0.0125, 5); },
   pale: (b, w, h, o, i) => b.lathe("bark", [0xe8b890, 0xd8a47c, 0xf0c8a0, 0xc8966e][i % 4], [[0, -h / 2], [w * 0.47, -h / 2], [w * 0.44, h / 2 - 0.24]], 0, 0, 0, 9).lathe("wood", 0xf6d8a4, [[w * 0.44, h / 2 - 0.24], [0, h / 2]], 0, 0, 0, 9),
   bar: (b, w, h) => b.box("*metal", 0x3b464c, 0, -h / 2, 0, w, h, w).lathe("*metal", 0xd8a848, [[w * 1.05, 0], [w * 0.55, 0.05], [0, 0.14]], 0, h / 2, 0, 4),
@@ -169,7 +169,7 @@ const BACKS = {
   sand(b, x0, y0, x1, y1) { b.box("dirt", 0xe8cfa4, (x0 + x1) / 2, y0, 0.006, x1 - x0, y1 - y0, 0.02); },
   rafters(b, x0, y0, x1, y1) { const w = x1 - x0, h = y1 - y0; for (let i = 0; i <= Math.round(w / 0.62); i++) b.box("grain", 0xb8885a, x0 + 0.04 + (i * (w - 0.08)) / Math.round(w / 0.62), y0 - 0.1, 0.035, 0.07, h + 0.2, 0.07); },
   // The hole in a roof: nothing but the sky.
-  sky(b, x0, y0, x1, y1) { const w = x1 - x0, h = y1 - y0; b.box("!plain", 0xb4c4cc, (x0 + x1) / 2, y0, 0.012, w, h, 0.004); for (let i = 0; i <= Math.round(w / 0.62); i++) b.box("grain", 0x8a6444, x0 + 0.04 + (i * (w - 0.08)) / Math.round(w / 0.62), y0 - 0.12, 0.05, 0.075, h + 0.24, 0.075); },
+  sky(b, x0, y0, x1, y1) { const w = x1 - x0, h = y1 - y0; b.box("!plain", 0x64808e, (x0 + x1) / 2, y0, 0.012, w, h, 0.004); for (let i = 0; i <= Math.round(w / 0.62); i++) b.box("grain", 0x8a6444, x0 + 0.04 + (i * (w - 0.08)) / Math.round(w / 0.62), y0 - 0.12, 0.05, 0.075, h + 0.24, 0.075); },
   frame(b, x0, y0, x1, y1) { const w = x1 - x0, h = y1 - y0; for (const y of [y0, (y0 + y1) / 2, y1 - 0.04]) b.box("*metal", 0x4a555b, (x0 + x1) / 2, y, 0.02, w, 0.05, 0.04); for (const x of [x0 + 0.02, x1 - 0.02]) b.box("*metal", 0x4a555b, x, y0, 0.02, 0.05, h, 0.04); },
   // Bare iron of the gate, a stone foot.
   foot(b, x0, y0, x1) { b.box("rock", 0xc8c0b4, (x0 + x1) / 2, y0 - 0.06, 0.03, x1 - x0 + 0.1, 0.1, 0.34); },
@@ -184,14 +184,14 @@ export const LAYERS = {
   // Many of one kind: some lie there already (done), some he lays himself (own), the rest comes while the hours fly. fix: { by, at: [[a,
   // b], ...] }: what holds each of his own, told from its middle. All the rest may be told and need not.
   series(k, o) {
-    const F = frame(k, o), H = { ...HOW[o.what], ...o }, L = places(o), done = o.done ?? 0, own = o.own ?? 2, g = F.group(), mine = L.map((_, i) => i).slice(done, done + own), solid = !["herbs"].includes(o.what), place = (i) => V(L[i].a, L[i].b, L[i].c + H.out), qs = L.map((v) => EU(0, 0, v.r)), lumps = [];
+    const F = frame(k, o), H = { ...HOW[o.what], ...o }, L = places(o), done = o.done ?? 0, own = o.own ?? 2, g = F.group(), mine = L.map((_, i) => i).slice(done, done + own), solid = !["herbs"].includes(o.what), place = (i) => V(L[i].a, L[i].b, L[i].c + H.out), qs = L.map((v) => EU(0, o.ry || 0, v.r)), lumps = [];
     const lo = [min(...L.map((v) => v.a - v.w / 2)), min(...L.map((v) => v.b - v.h / 2))], hi = [max(...L.map((v) => v.a + v.w / 2)), max(...L.map((v) => v.b + v.h / 2))], BG = o.back === undefined ? H.back : o.back;
     let doll = null, singles = null;
     if (BG) g.add(mesh((b) => BACKS[BG](b, lo[0], lo[1], hi[0], hi[1])));
     const draws = L.map((v, i) => (b) => DRAW[o.what](b, v.w, v.h, { ...o.look2, thick2: o.thick2, hex: o.hex, tones: o.tones, mine: mine.includes(i) && o.fix, heads: o.heads }, i));
     apart(83 + (o.i || 0) * 7, () => { if (solid) { doll = new Puppet(draws); g.add(doll.mesh); } else singles = draws.map((d) => { const m = mesh(d); m.visible = false; g.add(m); return m; }); });
     // What carries them: the sides of the stairs, brackets for a shelf, a rail with hooks, the two rails of a fence of bars.
-    if (o.stringers) g.add(mesh((b) => { const a = L[0], z = L[L.length - 1], q = 0.52; for (const e of [-1, 1]) b.bar("grain", 0x7a5236, e * q, a.b - 0.16, a.c + 0.12, e * q, z.b - 0.1, z.c - 0.02, 0.045, 0.24); }));
+    if (o.stringers) g.add(mesh((b) => { const a = L[0], z = L[L.length - 1], q = 0.52; for (const e of [-1, 1]) b.bar("grain", 0x7a5236, a.a + 0.12, a.b - 0.2, e * q, z.a - 0.04, z.b - 0.12, e * q, 0.045, 0.24); }));
     if (o.brackets) g.add(mesh((b) => { for (const v of L) for (const e of [-1, 1]) b.bar("*metal", IRON, v.a + e * v.w * 0.36, v.b - 0.2, 0.012, v.a + e * v.w * 0.36, v.b - 0.022, 0.24, 0.022).box("*metal", IRON, v.a + e * v.w * 0.36, v.b - 0.24, 0.008, 0.03, 0.24, 0.014).box("*metal", IRON, v.a + e * v.w * 0.36, v.b - 0.026, 0.13, 0.03, 0.012, 0.25); }));
     if (o.rail) g.add(mesh((b) => { b.rod("*metal", 0xb8703c, lo[0] - 0.14, o.rail, L[0].c, hi[0] + 0.14, o.rail, L[0].c, 0.011, 9); for (const x of [lo[0] - 0.06, hi[0] + 0.06]) b.bar("*metal", IRON, x, o.rail, 0, x, o.rail, L[0].c + 0.01, 0.018); }));
     if (o.rails) g.add(mesh((b) => { for (const y of [L[0].b - L[0].h * 0.36, L[0].b + L[0].h * 0.34]) b.box("*metal", 0x3b464c, (lo[0] + hi[0]) / 2, y, 0, hi[0] - lo[0] + 0.3, 0.05, 0.03); b.box("concrete", 0xd0c8bc, (lo[0] + hi[0]) / 2, lo[1] - 0.12, 0, hi[0] - lo[0] + 0.4, 0.12, 0.34).box("brick", 0xdcc0b2, (lo[0] + hi[0]) / 2, -0.05, 0, hi[0] - lo[0] + 0.36, max(0.05, lo[1] - 0.07), 0.26); }));
@@ -237,7 +237,7 @@ export const LAYERS = {
             const [a, b] = at, s = V(a, b, 0).applyQuaternion(qs[i]), c = H.out + H.d / 2;
             if (o.fix.say && !(j + o.fix.at.indexOf(at))) k.line(o.fix.say);
             if (!o.still) { const w2 = view(v); k.stand(V().copy(w2.p).addScaledVector(F.u, a * 0.5), V().copy(w2.at).addScaledVector(F.u, a * 0.7)); }
-            const top = o.fix.top ? { frame: { ...F, n: UP, v: V().copy(F.h).negate(), tilt: -E, q: new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(F.u, V().copy(F.h).negate(), UP)), at: (x, y, z) => F.at(v.a + a + x, v.b + h / 2 + z, H.out - y) } } : null;
+            const top = o.fix.top ? { frame: { ...F, n: UP, v: V().copy(F.h).negate(), tilt: -E, q: new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(F.u, V().copy(F.h).negate(), UP)), at: (x, y, z) => F.at(v.a + a + x, v.b + h / 2 + z, H.out + (o.fix.out || 0) - y) } } : null;
             if (top) yield* fasten(k, top.frame, o.fix.by, [0, 0, 0], { ...o.fix, move: (deep) => put(i, V(to.x, to.y - (o.fix.sink || 0) * deep, to.z), qs[i]) }); else yield* fasten(k, F, o.fix.by, [v.a + s.x, v.b + s.y, v.c + c], { ...o.fix, move: (deep) => put(i, V(to.x, to.y, to.z - (o.fix.sink || 0) * deep), qs[i]) });
             if (top) L[i].sunk = o.fix.sink || 0;
             step(1);
