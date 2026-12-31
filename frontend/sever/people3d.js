@@ -345,6 +345,8 @@ function open() {
   return !!kit;
 }
 export const there = () => !!kit || open();
+// As if they had never come, for tests.
+export const drop = () => { kit = null; };
 
 // How one joint of the file is called here: there the side with x > 0 comes first and the other one has a minus.
 const ours = (name) => BONES[/^(hips|torso|head)$/.test(name) ? name : name.replace("-", "") + (name.endsWith("-") ? 0 : 1)];
