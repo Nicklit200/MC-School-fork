@@ -22,8 +22,8 @@ export const ready = (s) => +canTrunk(s) + able(s);
 
 // tools: what panel.js lends: art, btn, mats.
 // part: the one of the five parts he wants to know more about.
-export function plan(s, recipe, { art, btn, mats, answer, part }) {
-  if (recipe === "grom") return car(s, recipe, { art, btn, mats, part });
+export function plan(s, recipe, { art, btn, mats, answer, part, pin }) {
+  if (recipe === "grom") return car(s, recipe, { art, btn, mats, part, pin });
   if (recipe === "trunk") {
     const no = trunkNo(s), done = hasTrunk(s);
     return '<section class="plan make"><div class="blue">' + art("trunk") + "<h2>" + TRUNK.name + "</h2><small>" + (answer || "мест: " + TRUNK.cells + " вместо " + BUILDS.bike.cells) + "</small></div><p>" + TRUNK.note + "</p>" + (done ? "" : mats(TRUNK.cost)) + (no && !done ? '<p class="warn">' + no + ".</p>" : "") + "<footer>" + btn("trunk", done ? "Уже на велосипеде" : "Собрать", "gold wide", !canTrunk(s)) + "</footer></section>";
@@ -32,7 +32,7 @@ export function plan(s, recipe, { art, btn, mats, answer, part }) {
   const { cost, name, note, cells } = BUILDS.moto, done = !!built(s, "moto"), short = missing(s, cost), next = FIVE.includes(part) ? part : FIVE.find((k) => count(s, k) < cost[k]);
   const tile = (k) => { const own = count(s, k), need = cost[k], ok = done || own >= need; return '<button data-op="part:' + k + '" class="' + (ok ? "" : "short") + (k === next && !done ? " next" : "") + '" aria-label="' + ITEMS[k].name + ": " + own + " из " + need + '">' + art(k) + "<b>" + (ok ? glyph("check") : own + " / " + need) + "</b></button>"; };
   const rest = Object.fromEntries(Object.entries(cost).filter(([k]) => !FIVE.includes(k)));
-  return '<section class="plan make moto"><div class="blue">' + art("moto") + "<h2>" + name + "</h2><small>" + (answer || "мест: " + cells) + '</small></div><div class="tiles">' + FIVE.map(tile).join("") + "</div>" +
+  return '<section class="plan make moto"><div class="blue">' + art("moto") + "<h2>" + name + "</h2><small>" + (answer || "мест: " + cells) + "</small>" + pin("moto") + '</div><div class="tiles">' + FIVE.map(tile).join("") + "</div>" +
     (done ? "<p>" + note + "</p>" : next ? '<p class="where"><b>' + ITEMS[next].name + ":</b> " + (count(s, next) >= cost[next] ? "уже на складе" : FROM[next]) + "</p>" : "") + (done ? "" : mats(rest)) + "<footer>" + btn("make", done ? "Стоит в гараже" : "Собрать", "gold wide", done || !!short.length || !!s.zone || !!s.wave) + "</footer></section>";
 }
 

@@ -21,10 +21,10 @@ export const able = (s) => PARTS.filter((k) => !fitNo(s, k)).length + KITS.filte
 
 const short = (t) => (t[0].toLowerCase() + t.slice(1)).replace("грома", "Грома");
 // The six parts: a tile for each. part: the one he wants to know more about.
-function repair(s, { art, btn, part }) {
+function repair(s, { art, btn, part, pin }) {
   const n = done(s), next = PARTS.includes(part) && !isOn(s, part) ? part : PARTS.find((k) => !fitNo(s, k)) || PARTS.find((k) => ready(s, k)) || PARTS.find((k) => !isOn(s, k)), why = fitNo(s, next), away = !ready(s, next), room = barred(s);
   const tile = (k) => { const ok = isOn(s, k), here = ready(s, k); return '<button data-op="grom:see:' + k + '" class="' + (ok ? "in" : here ? "here" : "short") + (k === next ? " next" : "") + '" aria-label="' + ITEMS[k].name + (ok ? ": стоит" : here ? ": можно ставить" : ": " + have(s, k) + " из " + NEED[k]) + '">' + art(k) + "<b>" + (ok ? glyph("check") : here ? "есть" : NEED[k] > 1 ? have(s, k) + " / " + NEED[k] : glyph("search")) + "</b></button>"; };
-  return '<section class="plan make grom"><div class="blue">' + art("grom") + "<h2>" + NAME + "</h2><small>" + (homed(s) ? n + " из 6 деталей на месте" : hallOf(s) ? "закатите его в гараж" : "ржавеет во дворе") + '</small></div><div class="tiles six">' + PARTS.map(tile).join("") + "</div>" +
+  return '<section class="plan make grom"><div class="blue">' + art("grom") + "<h2>" + NAME + "</h2><small>" + (homed(s) ? n + " из 6 деталей на месте" : hallOf(s) ? "закатите его в гараж" : "ржавеет во дворе") + "</small>" + pin("grom") + '</div><div class="tiles six">' + PARTS.map(tile).join("") + "</div>" +
     '<p class="where"><b>' + ITEMS[next].name + ":</b> " + (away ? why.split(": ").slice(1).join(": ") || why : next === "v8" && /схема/.test(why) ? short(why) : room ? "лежит дома" : "лежит дома, можно ставить") + "</p>" + (room ? '<p class="warn">' + room + ".</p>" : "") +
     "<footer>" + btn("grom:fit:" + next, "Поставить", "gold wide", !!why) + "</footer></section>";
 }
@@ -36,9 +36,9 @@ function whole(s, { art, btn, mats }) {
     (n ? mats({ steel: n }) : '<p class="note">Мелкие зомби отлетают сами. Громилы, деревья и камни мнут железо, чинят его сталью.</p>') +
     "<footer>" + btn("grom:mend", n ? (own && own < n ? "Починить, пока на " + (hp + use * PLATE) : "Починить") : "Цел и готов", "gold wide", !!mendNo(s)) + "</footer></section>";
 }
-function kit(s, k, { art, btn, mats }) {
+function kit(s, k, { art, btn, mats, pin }) {
   const q = KIT[k], on = hung(s, k), why = kitNo(s, k), plan = /^Нужна схема/.test(why);
-  return '<section class="plan make grom kit"><div class="blue">' + art("with-" + k) + "<h2>" + q.name + "</h2><small>" + q.gives + "</small></div><p>" + q.note + "</p>" + (plan ? '<p class="where">' + why.replace(/^(Нужна схема, часть \d из 3)\. /, "<b>$1:</b> ") + (k === "plates" && s.town ? ". Или закажите готовую броню в кузнице" : "") + "</p>" : "") + mats(priceOf(s, k)) + (why && !on && !plan ? '<p class="warn">' + why + ".</p>" : "") + "<footer>" + btn("grom:kit:" + k, on ? "Стоит на «Громе»" : "Поставить", "gold wide", !canKit(s, k)) + "</footer></section>";
+  return '<section class="plan make grom kit"><div class="blue">' + art("with-" + k) + "<h2>" + q.name + "</h2><small>" + q.gives + "</small>" + pin(k) + "</div><p>" + q.note + "</p>" + (plan ? '<p class="where">' + why.replace(/^(Нужна схема, часть \d из 3)\. /, "<b>$1:</b> ") + (k === "plates" && s.town ? ". Или закажите готовую броню в кузнице" : "") + "</p>" : "") + mats(priceOf(s, k)) + (why && !on && !plan ? '<p class="warn">' + why + ".</p>" : "") + "<footer>" + btn("grom:kit:" + k, on ? "Стоит на «Громе»" : "Поставить", "gold wide", !canKit(s, k)) + "</footer></section>";
 }
 function colours(s, { art, btn, mats, part }) {
   const now = s.grom.paint, i = PAINTS[part] ? +part : now, why = paintNo(s, i);

@@ -163,7 +163,7 @@ describe('Sever settlement of five in the game', () => {
     quiet()
     run(20, listen)
     expect(heard.some((t) => t.includes('не двор'))).toBe(false)
-    expect([s.track, inv.errand(s).text]).toEqual(['works', 'Построить большой склад'])
+    expect([s.track, inv.errand(s).text]).toEqual(['works', 'Построить амбар'])
     // The page is loaded again: the flags are up.
     const next = inv.restore(JSON.stringify(s), null)
     expect(next.town).toEqual(s.town)
@@ -197,8 +197,12 @@ describe('Sever settlement of five in the game', () => {
     run(0.8)
     expect([g.base.on, g.base.id, text('#base aside h2'), g.panel.mode]).toEqual([true, 'store', 'Амбар', null])
     ;($('#base [data-op="build"]') as HTMLButtonElement).click()
-    // Paid and written down before the picture moves.
-    expect([partOf(s, 'store'), inv.restore(JSON.stringify(s), null).estate.store, g.growth.on]).toEqual([3, 3, true])
+    // Paid and written down before the picture moves. It takes its time, see severSitePlay.test.ts: here it is ready at once.
+    expect([s.site.id, inv.restore(JSON.stringify(s), null).site.to, g.growth.on]).toEqual(['store', 3, true])
+    run(8, () => !g.growth.on && !g.paused)
+    s.site.t = s.site.all
+    g.update(1 / 30)
+    expect([partOf(s, 'store'), g.growth.on]).toEqual([3, true])
     const after = sum()
     for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) expect(after[k] || 0, k).toBe((before[k] || 0) - (cost[k] || 0))
     run(12, () => !g.growth.on && !g.paused)

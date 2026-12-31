@@ -3,6 +3,7 @@
 import { sumOf } from "./inventory.js";
 import { SOURCES, everyOf } from "./income.js";
 import { can, hindered } from "./estate.js";
+import { label } from "./site.js";
 
 // So many bottles the pump keeps ready at home: the rule itself knows only when it is enough.
 export const KEEPS = Array.from({ length: 50 }, (_, i) => i + 1).find((n) => SOURCES.pump.full?.({ chest: [{ k: "water", n }] })) || 0;
@@ -12,4 +13,4 @@ export function water(s) {
   return { home: sumOf(s.chest, "water"), enough: !!full?.(s), wait: Math.min(most, q.wait + Math.floor(past / every)), part, next: every * (1 - part) };
 }
 // What the button with the hand says about the board and the pump, or nothing.
-export const said = (s, o) => (o?.t === "board" ? "Планы дома" + (!hindered(s) && can(s, "house") ? ": можно строить дальше" : "") : o?.t === "well" && s.home.grade ? "Напиться у насоса" : "");
+export const said = (s, o) => (o?.t === "site" ? (s.site ? label(s) : "") : o?.t === "board" ? "Планы дома" + (!hindered(s) && can(s, "house") ? ": можно строить дальше" : "") : o?.t === "well" && s.home.grade ? "Напиться у насоса" : "");
