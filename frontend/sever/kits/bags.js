@@ -181,7 +181,7 @@ function bulk(now) {
   // On his back: a strap of leather for his shoulder.
   const back = through([[0, 0.36, -0.12], [0.08, 0.42, -0.13], [0.19, 0.42, -0.15], [0.28, 0.35, -0.17], [0.31, 0.23, -0.17], [0.285, 0.11, -0.16], [0.21, 0.04, -0.12], [0.12, 0.05, -0.1]], 14).map((p) => onSack(p, now, -0.012)), wide = (u) => 0.05 - 0.014 * u;
   list.push(["leather", HIDE, strap(back, wide), { thick: 0.014 }]);
-  for (const e of [0, 2]) list.push(["plain", CREAM, stitch(strap(back, (u) => wide(u) * 0.66).map((r) => [r[e][0], r[e][1], r[e][2] - 0.007, r[e][3]]), 9, 0.0048, { flat: true, lift: 0.001 }), { fine: true }]);
+  for (const e of [0, 2]) list.push(["plain", CREAM, stitch(strap(back, (u) => wide(u) * 0.66).map((r) => [r[e][0], r[e][1], r[e][2] - 0.007, r[e][3]]), 7, 0.0048, { flat: true, lift: 0.001 }), { fine: true }]);
   const ring = (n) => row(n - 1, -P, P - (2 * P) / n);
   list.push(["cloth", SAND, grid(ring(40), [1, 0.96, 0.89, 0.8, 0.7, 0.58, 0.45, 0.32, 0.2], (w, t) => onBig(w, t, now)), { ring: true, ink: faded }]);
   list.push(["cloth", 0x4a4030, grid(ring(40), [1, 0.82], (w, t) => onBig(w, t, now, -0.004 - 0.03 * (1 - t))), { ring: true, flip: true }]);
@@ -210,8 +210,8 @@ function old(now, to = (p) => p) {
   for (const e of [-1, 1]) put("leather", LEATHER, strap([0.16, 0.12, 0.08, 0.04, 0.012].map((u) => on(e * BELT, u, 0.04 * hill((u - 0.09) / 0.085) + 0.004 - 0.03 * clamp((0.036 - u) / 0.036), 0.004)), 0.034), { thick: 0.008, front: true });
   put("cloth", OLIVE, grid(row(8, -1, 1), row(8, 0, 7), (s, v) => flap(s * broad(v), v, a)), { thick: 0.011, front: true, ink: camo });
   const edge = [...row(6, 0.2, 6.4).map((v) => [-1, v]), ...row(7, -0.9, 0.9).map((s) => [s, 7 - 0.12 * abs(s) ** 6]), ...row(6, 6.4, 0.2).map((v) => [1, v])];
-  put("leather", LEATHER, tube(edge.map(([s, v]) => flap(s * broad(v), v, a, 0.001)), 0.0105, 5), { ring: true, fine: true });
-  put("plain", THREAD, stitch(edge.map(([s, v]) => flap(s * broad(v) * (abs(s) === 1 ? 0.89 : 1), abs(s) === 1 ? v : v - 0.45, a, 0.0065)), 24, 0.0062, { flat: true, lift: 0.0012 }), { fine: true });
+  put("leather", LEATHER, tube(edge.map(([s, v]) => flap(s * broad(v), v, a, 0.001)), 0.0105, 4), { ring: true, fine: true });
+  put("plain", THREAD, stitch(edge.map(([s, v]) => flap(s * broad(v) * (abs(s) === 1 ? 0.89 : 1), abs(s) === 1 ? v : v - 0.45, a, 0.0065)), 18, 0.0062, { flat: true, lift: 0.0012 }), { fine: true });
   for (const e of [-1, 1]) {
     put("leather", LEATHER, strap(row(6, 4.7, 9).map((v) => flap(e * BELT, v, a, 0.012, -0.006 * clamp(v - 7))), 0.034), { thick: 0.008, front: true });
     put("shiny", STEEL, tube(row(12).map((q) => { const w = q * 2 * P, k = 1 / (abs(cos(w)) ** 5 + abs(sin(w)) ** 5) ** 0.2, p = on(e * BELT, 0.172 + sin(w) * k * 0.023, 0.018, 0.024); return [p[0] - 0.006 + cos(w) * k * 0.029, p[1], p[2], p[3]]; }), 0.0062, 4), { ring: true, fine: true });
@@ -254,11 +254,11 @@ function blanket(now) {
 function ties(now) {
   const list = [], { tie = 1, hop = 0 } = now, R = thick(LONG - REST), [f, u] = wayAt(REST), on = (r, w, more) => onSack([r, u + R + hop - 0.03 * (r / HALF) ** 2 + sin(w) * (R + more), f + cos(w) * (R + more)], {}, 0.014 + more);
   for (const e of [-1, 1]) {
-    hide(list, row(8).map((v) => on(e * 0.168, mix(-0.7, 2.1, v * tie), 0.01)), 0.036, 6);
+    hide(list, row(8).map((v) => on(e * 0.168, mix(-0.7, 2.1, v * tie), 0.01)), 0.036, 5);
     const k = clamp(tie * 4 - 3);
     list.push(["shiny", BRASS, tube(row(12).map((q) => { const w = q * 2 * P, m = k / (abs(cos(w)) ** 5 + abs(sin(w)) ** 5) ** 0.2, p = on(e * 0.168, 0.3 + sin(w) * m * 0.36, 0.022); return [p[0] + cos(w) * m * 0.027, p[1], p[2] - 0.004, p[3]]; }), 0.0055 * k, 4), { ring: true, fine: true }]);
   }
-  for (const i of [0, 1, 2, 3]) { const v = clamp(tie * 4 - i); twine(row(8).map((q) => on(-0.038 + i * 0.025 + q * 0.008, mix(-0.75, 2.15, q * v), 0.007)), 0.0125, 1.4, i, 4).forEach((rows, j) => list.push(["plain", HEMP[j], v ? rows : rows.map((r) => r.map(() => rows[0][0])), { ring: true, fine: j > 0 }])); }
+  for (const i of [0, 1, 2, 3]) { const v = clamp(tie * 4 - i); twine(row(7).map((q) => on(-0.038 + i * 0.025 + q * 0.008, mix(-0.75, 2.15, q * v), 0.007)), 0.0125, 1.4, i, 4).forEach((rows, j) => list.push(["plain", HEMP[j], v ? rows : rows.map((r) => r.map(() => rows[0][0])), { ring: true, fine: j > 0 }])); }
   // The knot, and what is left of the rope hangs down over the sack.
   const k = clamp(tie * 5 - 4), mid = on(0.002, -0.1, 0.024);
   list.push(["plain", ROPE, knob(mid, 0.021 * k, 0.018 * k, 8), { ring: true, fine: true }]);
@@ -267,7 +267,7 @@ function ties(now) {
 }
 
 // ---------------------------------------------------------------- the backpack of the army
-const KEVLAR = 0x9aa384, WEB = 0x2c322a, FOAM = 0x5c7563, PLATE = 0x2b3236;
+const KEVLAR = 0x9aa384, WEB = 0x2c322a, FOAM = 0x5a6b5c, PLATE = 0x2b3236;
 // Everything is told as it is at the end: a box. left, right: how tight the buckles hold it at each side. Before that it is plump and hangs over.
 function tight([r, u, f], { left = 1, right = 1 }, more = 0) {
   const q = mix(left, right, soft(clamp((r + 0.12) / 0.24))), k = 1 - q, belly = sin(clamp((u + 0.05) / 0.52) * P), edge = min(1.5, abs(r / 0.17) ** 4), over = 1 - (left + right) / 2;
@@ -346,9 +346,9 @@ function pouches(now) {
 const MAT = [0.098, -0.05, 0.05];
 function mat(now) {
   const { come = 1 } = now, hang = 0.036 * (1 - ((now.left ?? 1) + (now.right ?? 1)) / 2), turn = (1 - come) * 5, at = (r, w, k = 1, more = 0) => { const p = tight([r, MAT[1] - hang + sin(w) * MAT[2] * k, MAT[0] + cos(w) * MAT[2] * k], now, 0.006 + more); return [p[0], p[1] + (1 - come) * 0.16, p[2], p[3]]; }, L = 0.232;
-  return [["cloth", FOAM, grid([-1, -0.94, -0.5, 0, 0.5, 0.94, 1], row(12, 2.6, -1.4), (s, w) => at(s * L, w, abs(s) > 0.97 ? 0.93 : 1)), {}],
+  return [["plain", FOAM, grid([-1, -0.94, -0.3, 0.3, 0.94, 1], row(16, 2.6, -1.4), (s, w) => at(s * L, w, abs(s) > 0.97 ? 0.93 : 1)), { ink: (c, a, b, x, i) => c.multiplyScalar(floor(i / 30) % 2 ? 0.86 : 1.06) }],
     ["plain", 0x33443a, strap(row(6, -1, 1).map((s) => at(s * L * 0.98, 0.9 + turn, 1.012)), 0.006), { fine: true }],
-    ["cloth", 0x93a892, grid(row(16, -P, P), [0.05, 0.93], (w, k) => { const p = tight([L, MAT[1] - hang + sin(w) * MAT[2] * k, MAT[0] - cos(w) * MAT[2] * k], now, 0.006); return [p[0], p[1] + (1 - come) * 0.16, p[2], p[3]]; }), {}],
+    ["plain", 0x8d9c88, grid(row(16, -P, P), [0.05, 0.93], (w, k) => { const p = tight([L, MAT[1] - hang + sin(w) * MAT[2] * k, MAT[0] - cos(w) * MAT[2] * k], now, 0.006); return [p[0], p[1] + (1 - come) * 0.16, p[2], p[3]]; }), {}],
     ["plain", 0x33443a, strap(row(26).map((v) => { const w = v * 15 + turn, k = (1 - v * 0.88) * 0.86; const p = tight([L + 0.002, MAT[1] - hang + sin(w) * MAT[2] * k, MAT[0] + cos(w) * MAT[2] * k], now, 0.008); return [p[0], p[1] + (1 - come) * 0.16, p[2], p[3]]; }), 0.0045), { fine: true }]];
 }
 // Two belts from the lid down around the mat and a short one in the middle, each with its buckle in two halves. run: how far they have
@@ -376,7 +376,7 @@ function belts(now) {
   const list = [], { run = 1, top = 1 } = now;
   for (const e of [-1, 1]) {
     list.push(["leather", WEB, strap(row(24).map((v) => belt(e, v, now)), 0.032), { thick: 0.008, front: true }]);
-    list.push(["plain", 0xb8bf9c, stitch(row(24).map((v) => belt(e, v, now, 0, 0.0052)), 22, 0.004, { flat: true, lift: 0.0006, share: 0.4 }), { fine: true }]);
+    for (const g of [-1, 1]) list.push(["plain", 0x8b937a, stitch(row(24).map((v) => belt(e, v, now, g * 0.0118, 0.0052)), 18, 0.0032, { flat: true, lift: 0.0006, share: 0.7 }), { fine: true }]);
     const mid = belt(e, CLASP, now, 0, 0.012), o = clamp(run * 4 - 3);
     buckle((a, d, z) => [mid[0] + a * o, mid[1] + d * o, mid[2] - z * o, mid[3] - z], 0.05 * (1 - (e < 0 ? now.left ?? 1 : now.right ?? 1)), list);
   }
