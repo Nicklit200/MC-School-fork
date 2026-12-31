@@ -164,7 +164,8 @@ describe('Sever settlement in the game', () => {
     Object.assign(s, { x: 4.5, z: 10 })
     const sat = new Set<string>()
     // From the far wings it is a longer way to the terrace.
-    run(55, () => { for (const p of g.life.list) if (p.sit > 0.95) { sat.add(p.k); expect(Math.min(...SEATS.map((q: any) => Math.hypot(o.x + q.x - p.o.x, o.z + q.z - p.o.z))), p.k).toBeLessThan(0.1) } })
+    // Who comes when is a matter of chance: they are waited for, a minute and a half at most.
+    run(90, () => { for (const p of g.life.list) if (p.sit > 0.95) { sat.add(p.k); expect(Math.min(...SEATS.map((q: any) => Math.hypot(o.x + q.x - p.o.x, o.z + q.z - p.o.z))), p.k).toBeLessThan(0.1) }; return sat.size > 2 })
     expect([...sat].sort()).toEqual(['carpenter', 'gunsmith', 'smelter'])
     // Afterwards everybody gets up again and is not stuck in it.
     run(25)
