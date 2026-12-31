@@ -440,7 +440,7 @@ describe('Sever wear in the game', () => {
     g.use(o)
     tap(slot())
     expect([mend().textContent, mend().disabled, slot().getAttribute('aria-label')]).toEqual(['Починить', true, 'Каска, цело на ' + Math.ceil(1000 / ITEMS.helmet.wear) + '%'])
-    expect(text('.store .note')).toMatch(/^Починить: слиток стали 1, есть 0\./)
+    expect(text('.store .note')).toMatch(/^Каска РедкоеПочинить: слиток стали 1, есть 0\./)
     g.panel.close(true)
     s.chest[3] = { k: 'steel', n: 1 }
     g.use(o)

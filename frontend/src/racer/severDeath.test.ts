@@ -154,11 +154,12 @@ describe('Sever: dying in the game', () => {
     freed('bor')
     g.travel(1); await until(() => s.zone === 1 && !g.paused); empty()
     goods({ log: 12, chain: 1, axe: 1 })
-    const trips = s.trips, gear = JSON.stringify(s.gear)
+    // The last blow tears his jacket like every other one, all the rest of what he has on him and in his hands stays as it is.
+    const trips = s.trips, onHim = (gear: any) => JSON.stringify({ ...gear, body: gear.body?.k }), gear = onHim(s.gear)
     g.hurtHero(500)
     // Written down before he has touched anything. A new start of the page brings nothing back.
     const now = written()
-    expect([now.zone, has(now.bag), now.due, now.took, now.trips, JSON.stringify(now.gear)]).toEqual([0, [], undefined, undefined, trips + 1, gear])
+    expect([now.zone, has(now.bag), now.due, now.took, now.trips, onHim(now.gear)]).toEqual([0, [], undefined, undefined, trips + 1, gear])
     expect([now.hp, now.food >= 45, now.water >= 45, now.risen, now.dead]).toEqual([70, true, true, false, []])
     // Whoever has not seen the card because the page went away is told at the next start.
     expect(now.news).toEqual({ died: true })
