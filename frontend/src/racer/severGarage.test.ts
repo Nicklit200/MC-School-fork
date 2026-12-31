@@ -210,7 +210,7 @@ describe('Sever garage', () => {
     expect([round(v.x, v.z), v.g.position.y]).toEqual([round(-8 + SLOTS.moto.x, 12 + SLOTS.moto.z), SLOTS.moto.y])
     const now = again(s)
     expect([find(now.world, 'moto').g.position.y, find(now.world, 'garage').parts.length]).toEqual([SLOTS.moto.y, o.parts.length])
-    // The road to the airfield: everything is there.
+    // What it takes for the places of the motorcycle: everything is there.
     expect(bay.airway(s).map(([ok]: [boolean]) => ok)).toEqual([true, true])
     expect(bay.airway(inv.fresh()).map(([ok]: [boolean]) => ok)).toEqual([false, false])
   })
@@ -407,11 +407,11 @@ describe('Sever garage in the game', () => {
     // It takes its time, and he stands beside it.
     run(17)
     expect([inv.count(s, 'fuel') - had, inv.count(s, 'corn')]).toEqual([1, 94])
-    // And the page of the airfield has all its ticks.
+    // The old airfield is for the car: a motorcycle is not enough for it.
     g.panel.close(true)
     g.panel.open('map')
-    op('far').click()
-    expect([document.querySelectorAll('.plan .needs .ok').length, text('.plan .note')]).toEqual([2, 'Эта дорога откроется позже.'])
+    op('place:12').click()
+    expect([text('.plan h1'), document.querySelectorAll('.plan .needs li').length, text('.plan .trail')]).toEqual(['Старый аэродром', 3, 'Туда доедет только «Гром»'])
   })
 
   it('is lifted and put down with everything that stands in it', () => {

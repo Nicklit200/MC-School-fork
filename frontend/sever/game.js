@@ -2465,7 +2465,7 @@ function watch(f, dt) {
     if (f.knock > 0 && (f.knock -= dt) <= 0) { const d = f.den.doors.find((q) => !q.free); f.knock = 0; if (d && away < 16) { d.rattle = 0.7; play("bang", 1 - away / 17); } }
     return false;
   }
-  return f.alert || f.act > 0 || away < 26 || !!f.lured;
+  return f.alert || f.act > 0 || away < 26 || !!f.lured || !!f.spec.boss;
 }
 function spotted(f, d, range, dt) {
   if (d > range || (f.look = (f.look || 0) - dt) > 0) return false;

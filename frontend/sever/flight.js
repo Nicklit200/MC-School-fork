@@ -84,4 +84,6 @@ export const EDGE12 = 34;
 export const RUNWAY = [-34, -1, 34, 9], APRON12 = [-23, -19.6, 33.4, -6], TAXI = [[-15, -6, -9, -1], [13, -6, 19, -1]], ROAD = [[-20.6, 9, -14.4, 34], [-14.4, 23, -5.6, 33]];
 export const FIRM = [RUNWAY, APRON12, ...TAXI, ...ROAD];
 // m: so much further than its edge.
+// ashore: the nearest place that bears, so far inside of its edge.
+export const ashore = (x, z, m = 1.4) => FIRM.map(([a, b, c, d]) => { const X = Math.max(a + m, Math.min(c - m, x)), Z = Math.max(b + m, Math.min(d - m, z)); return { x: X, z: Z, d: Math.hypot(X - x, Z - z) }; }).sort((p, q) => p.d - q.d)[0];
 export const firm = (x, z, m = 0) => FIRM.some(([a, b, c, d]) => x > a - m && x < c + m && z > b - m && z < d + m);

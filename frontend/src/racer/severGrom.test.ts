@@ -156,9 +156,8 @@ describe('the car on its way', () => {
 
 describe('a road that only the car can take', () => {
   it('is told apart from the others: who has nothing for it, whose car is broken, dry or stands at home', () => {
-    const air = (ROADS as any).air, was = [air.to, air.by]
-    try {
-      Object.assign(air, { to: 8, by: 'car' })
+    expect([(ROADS as any).city.by, (ROADS as any).air.by, cycle.farOf(12)]).toEqual(['car', 'car', 3])
+    {
       const mine = (more: object = {}, hp = 100) => { const s = whole({ ...more }); s.built.push(moto()); s.grom.hp = hp; inv.put(s.chest, s.chest.length, 'fuel', 2); return s }
       const no = game({ built: [moto()] })
       inv.put(no.chest, no.chest.length, 'fuel', 2)
@@ -173,7 +172,7 @@ describe('a road that only the car can take', () => {
       out.cycle.out = 'grom'
       expect(cycle.grounded(out, 8)).toBe('')
       for (const k of ['car', 'boxed', 'broken', 'thirst', 'tow']) expect((cycle.WHY as any)[k], k).toMatch(/Гром/)
-    } finally { Object.assign(air, { to: was[0], by: was[1] }) }
+    }
   })
 })
 

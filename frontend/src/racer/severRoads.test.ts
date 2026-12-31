@@ -461,11 +461,11 @@ describe('Sever roads that get free', () => {
     for (const r of runs) { const seen = new Set(); for (let q = r; q?.after; q = (ROADS as any)[q.after]) { expect(seen.has(q.id)).toBe(false); seen.add(q.id) } }
   })
 
-  it('survive a damaged save and do not lead beyond the motorcycle', () => {
+  it('survive a damaged save and lead as far as the airfield', () => {
     const s = { roads: { bor: { dead: ['fence1', 'nobody', 'fence1', 7, null], queue: { hay: ['hay3', 'x'], tree: null } } } }
     expect(left(s, bor)).toEqual([5, 6, 6, 6])
     // Numbers and words where lists belong.
     for (const roads of [5, 'x', [1], { bor: 7 }, { bor: 'x' }, { bor: { dead: 'fence1', of: 'many' } }, { bor: { dead: 3, of: -4 } }, { bor: null }]) expect(left({ roads }, bor)).toEqual([6, 6, 6, 6])
-    expect([ROADS.air.by, isRun(ROADS.air), ROADS.air.needs[0]]).toEqual(['moto', false, 'Мотоцикл'])
+    expect([ROADS.air.by, isRun(ROADS.air), ROADS.air.to]).toEqual(['car', true, 12])
   })
 })

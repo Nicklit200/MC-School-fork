@@ -308,7 +308,7 @@ export function createField(g) {
     tell12,
     // On top of the tower the picture goes far back and leans out over the field.
     get wide() { return wide; },
-    gaze: (eye) => (look > 0.01 && here() ? { x: eye.x + 6.4 * look, z: eye.z + 5.6 * look } : eye),
+    gaze: (eye) => (look > 0.01 && here() ? { x: eye.x + 11.5 * look, z: eye.z + 8 * look } : eye),
     step(dt) {
       if (!here()) return;
       clock += dt;
@@ -334,7 +334,7 @@ export function createField(g) {
     show(dt, night, facing, floorY) {
       if (!here()) return;
       const up = L() === 4 && W.inside?.tower === "tower" ? 1 : 0; look += (up - look) * min(1, dt * 1.6); if (look < 0.004 && !up) look = 0;
-      wide = 1 + 0.62 * look; const m = g.world.mood; m.near = m.near12 + 40 * look; m.far = m.far12 + 60 * look;
+      wide = 1 + 1.05 * look; const m = g.world.mood; m.near = m.near12 + 46 * look; m.far = m.far12 + 70 * look;
       if (sheet) { sheet.visible = !!sheet.userData.R?.open && !L(); sheet.userData.light.material.opacity = 0.45 + 0.24 * sin(clock * 3.4); }
       const R = W.roomAt(s.x, s.z, L()), k = R && !L() && !R.lit && !R.bare ? max(0, 1 - (place.dusk - 0.3) * 1.5) : 0;
       if (k > 0.02 && !night) { const t = g.torch; t.color.setHex(0xffe2b0); t.distance = 9; t.intensity = 13 * k; t.position.set(s.x + sin(facing) * 1.7 + 0.35, floorY + 1.7, s.z + cos(facing) * 1.7 + 0.6); }

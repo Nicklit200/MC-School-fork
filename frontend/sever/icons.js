@@ -97,6 +97,8 @@ export const MARKS = {
   deer: ["Олени", "#f1dcb2", "M5 1h2v4l2 2V3h2v6h2V3h2v4l2-2V1h2v5l-4 4.500 5-1-2 4-3 .5-1.500 6L12 23l-1.500-3L9 14l-3-.5-2-4 5 1L5 6Z"],
   wolf: ["Волки", "#b9a6ff", "M4 2l5 4h6l5-4 1 9-3 4-3 6-3 1.500L9 21l-3-6-3-4Zm3.500 8 1 2.500 2.500.5Zm9 0-3.500 3 2.500-.5Z"],
 };
+// The dogs of the guard on the old airfield have the head of a wolf.
+MARKS.hound = ["Собака", ...MARKS.wolf.slice(1)];
 export const mark = (k) => '<svg viewBox="0 0 24 24" fill-rule="evenodd" style="fill:' + MARKS[k][1] + '"><path d="' + MARKS[k][2] + '"/></svg>';
 export const glyph = (k) => '<svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="' + P[k] + '"/></svg>';
 // A sign from either list: the white ones of the buttons first, then the coloured ones of the small map.

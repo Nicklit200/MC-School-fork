@@ -23,8 +23,8 @@ export const TOWER12 = [-29.8, -15.4], DEN12 = [-20.6, -33], SHOP12 = [-5, -33],
 // Everything somebody has to find. l: the storey.
 const T4 = 4;
 export const SPOTS12 = {
-  gate: at(-17.5, 31.6), gen: at(-21.6, -8.6), pump: at(-29.2, -22.2), door: at(-24.4, -12.6), howler: at(TOWER12[0] + 3.9, TOWER12[1] + 1.6, 2), radio: at(TOWER12[0] + 2.7, TOWER12[1] + 1.05, 1), lights: at(TOWER12[0] + 2.7, TOWER12[1] + 1.25, T4), top: at(TOWER12[0] + 3, TOWER12[1] + 3, T4),
-  den: at(DEN12[0] + 7, DEN12[1] + 8.4), tug: at(-13.6, -16.4), field: at(-4, -12.6), plan: at(SHOP12[0] + 10.4, SHOP12[1] + 2.5), shop: at(SHOP12[0] + 4.8, SHOP12[1] + 13), belt: at(TERM12[0] + 18.4, TERM12[1] + 9.4),
+  gate: at(-17.5, 31.6), gen: at(-21.6, -8.6), pump: at(-29.2, -22.2), door: at(-24.4, -12.6), howler: at(TOWER12[0] + 3, TOWER12[1] + 3, 2), radio: at(TOWER12[0] + 2.9, TOWER12[1] + 1.15, 1), lights: at(TOWER12[0] + 2.7, TOWER12[1] + 1.25, T4), top: at(TOWER12[0] + 3, TOWER12[1] + 3, T4),
+  den: at(DEN12[0] + 7, DEN12[1] + 8.4), tug: at(-13.6, -16.4), field: at(-4, -12.6), plan: at(SHOP12[0] + 10.4, SHOP12[1] + 2.5), shop: at(SHOP12[0] + 4.8, SHOP12[1] + 13), belt: at(TERM12[0] + 18.4, TERM12[1] + 11.6),
 };
 
 // ---------- doors and rooms ----------
@@ -90,7 +90,7 @@ function hall(W, p, f) {
   // ---------- who is still here ----------
   const TABLE = [TERM12[0] + 5.4, TERM12[1] + 4.6], look = (list) => list.forEach(([k, x, z], i) => f(k, x, z, { v: (i * 3 + 1) % 5, gaze: [TABLE[0] + (TERM12[0] + x - TABLE[0]) * 0.5, TABLE[1]] }));
   look([["passenger", 4.4, 6.2], ["passenger", 5.6, 6.7], ["passenger", 6.8, 6.1], ["passenger", 8.1, 6.6], ["passenger", 9.4, 6.2], ["passenger", 7.4, 7.2], ["passenger", 3, 7], ["passenger", 11, 7]]);
-  for (const [k, x, z, o] of [["passenger", 4, 9], ["bloater", 12, 9.2], ["passenger", 8.2, 9], ["passenger", 2.4, 12], ["passenger", 11.6, 12.4], ["passenger", 2.8, 2.4], ["passenger", 4, 1.6], ["cop", 7.4, 1.4], ["riot", 8.2, 3.9], ["loader", 16, 11.4], ["loader", 21.6, 9.6], ["passenger", 15.4, 9.6], ["passenger", 19.6, 11.8], ["passenger", 22, 6.8], ["heavy", 17, 4.2], ["passenger", 20.4, 2.2], ["passenger", 21.8, 4]]) f(k, x, z, o);
+  for (const [k, x, z, o] of [["passenger", 4, 9], ["bloater", 12, 9.2], ["passenger", 8.2, 9], ["passenger", 2.4, 12], ["passenger", 11.6, 12.4], ["passenger", 2.8, 2.4], ["passenger", 4, 1.6], ["cop", 7.4, 1.4], ["riot", 8.2, 3.9], ["loader", 16, 11.4], ["loader", 21.6, 9.6], ["passenger", 14.7, 6.8], ["passenger", 19.6, 11.8], ["passenger", 22, 6.8], ["heavy", 17, 4.2], ["passenger", 20.4, 2.2], ["passenger", 21.8, 4]]) f(k, x, z, o);
 }
 function front(b, w, d, H) {
   // A flat roof that reaches far over the doors, and the name of the field in letters as high as a man.
@@ -117,7 +117,7 @@ const SEATS = {
   bar12: [1.6, 0.5, 1.2, (b) => { b.box("grain", 0x5a3424, 0, 0, 0, 1.6, 1.05, 0.45).box("*metal", 0xc8a050, 0, 1.05, 0.02, 1.7, 0.05, 0.55); for (let i = 0; i < 6; i++) b.cyl("*plain", pick([0x7a3a1c, 0x2a5a34, 0xc8a04a]), -0.6 + i * 0.24, 1.1, -0.08, 0.045, 0.26, 8, 0.03); }],
   poster12: [0, 0, 0, (b) => { b.box("*metal", 0x39454b, 0, 0.9, 0.04, 1.3, 1.3, 0.05); b.sign("travel", 0, 0.95, 0.07, 1.2, 1.2); }, "wall"],
 };
-const PLANE = { high: 1.42, skin: ["*metal", WHITE], trim: 0xb8c0c0, base: ["*metal", TEAL], plinth: 0.42, metal: true, map: "#c8d0d4", post: ["*metal", 0xb8c0c0, 0.16], stairs: [] };
+const PLANE = { high: 1.42, skin: ["*plain", WHITE], trim: 0xb8c0c0, base: ["*metal", TEAL], plinth: 0.42, metal: true, map: "#c8d0d4", post: ["*metal", 0xb8c0c0, 0.16], stairs: [] };
 
 // ---------- the place ----------
 const LENT = {}; for (const k of ["blood", "poster", "mess", "overturned", "spill", "gunrack", "windsock", "closed", "tag"]) if (hospital.things[k]) LENT[k] = hospital.things[k];
@@ -172,11 +172,12 @@ export const airfield = {
 
     // ---------- the tower ----------
     const inTower = {
-      0: (p, f) => { p("lockers", 3.2, 0.36, 0, { n: 4, hex: 0x5a7a72 }); p("desk", 4.7, 4.7, -E, { on: true, loot: "desk" }); p("bench7", 2.6, 4.96, P, {}); p("bulb", 5.4, 1.4, -E, {}); p("mess", 3, 2.6, 0, { n: 3 }); f("loader", 3.4, 2.6); },
-      1: (p, f) => { p("relay12", 1.7, 0.45, 0, {}); p("relay12", 3.9, 0.45, 0, {}); p("table", 2.8, 0.55, 0, { w: 1, d: 0.7, set: 0, loot: 0 }); p("set12", 2.7, 0.5, 0.2, { lift: 0.78 }); p("files", 1.6, 4.9, P, { n: 2 }); p("cables", 3, 5.4, P, {}); p("bulb", 0, 0.8, E, {}); p("mess", 3, 3.2, 0, { n: 4 }); f("passenger", 2.6, 3); },
-      2: (p, f) => { p("bunk2", 2.6, 4.2, 0, {}); p("sofa", 2.9, 0.55, 0, { hex: 0x6a4a3a }); p("coffee", 3, 1.6, 0, {}); p("bulb", 5.4, 4.9, -E, {}); p("fridge", 1.5, 0.5, 0, {}); f("screamer", 3.8, 2.6, { gaze: [TOWER12[0] + 4, TOWER12[1] - 4], tower: 1 }); },
-      3: (p, f) => { p("files", 2.2, 0.45, 0, { n: 4 }); p("bookshelf", 4.1, 0.32, 0, { w: 1.6, hex: 0x5a6a6a }); p("chart7", 0, 0.9, E, {}); p("table", 2.8, 3.6, 0, { w: 1.5, d: 0.9, set: 0 }); p("crates", 1.6, 4.8, 0.1, { loot: "arsenal", title: "Ящик связистов" }); p("medcab", 5, 1.9, -E, {}); p("bulb", 5.4, 4.9, -E, {}); },
-      4: (p) => { p("console12", 2.7, 0.62, 0, { w: 2.9, lever: 1 }); p("console12", 0.62, 2.7, E, { w: 2.2, scope: 1 }); p("console12", 4.78, 3.6, -E, { w: 2.2, mike: 1 }); p("office", 1.5, 3.6, 0.8, {}); p("office", 3.8, 3, -2, {}); p("bulb", 4.6, 0, 0, { hex: 0xffb070 }); p("mess", 2.8, 2.6, 0, { n: 5 }); },
+      0: (p, f) => { p("lockers", 3.9, 0.36, 0, { n: 4, hex: 0x5a7a72 }); p("desk", 4.6, 4.9, P, { on: true, loot: "desk" }); p("bench7", 1.9, 0.36, 0, {}); p("bulb", 5.4, 1.4, -E, {}); p("mess", 3, 2.6, 0, { n: 3 }); f("loader", 3.4, 2.6); },
+      // The stairs come up in one corner and go on in another one: between them the way stays free.
+      1: (p, f) => { p("table", 2.95, 0.5, 0, { w: 1, d: 0.7, set: 0, loot: 0 }); p("set12", 2.9, 0.46, 0.2, { lift: 0.78 }); p("relay12", 1.95, 4.95, P, {}); p("relay12", 2.9, 4.95, P, {}); p("files", 4.4, 4.95, P, { n: 2 }); p("bulb", 0, 0.7, E, {}); p("mess", 2.8, 3, 0, { n: 4 }); f("passenger", 2.6, 3); },
+      2: (p, f) => { p("bunk2", 2.1, 0.62, E, {}); p("sofa", 4.2, 0.55, 0, { hex: 0x6a4a3a }); p("coffee", 2.8, 2.1, 0.2, {}); p("bulb", 0, 0.7, E, {}); f("screamer", 3, 3, { gaze: [TOWER12[0] + 3, TOWER12[1] - 6], tower: 1 }); },
+      3: (p, f) => { p("files", 2.95, 0.45, 0, { n: 2 }); p("bookshelf", 4.4, 5.12, P, { w: 1.4, hex: 0x5a6a6a }); p("medcab", 3.1, 5.12, P, {}); p("table", 2.7, 2.8, 0, { w: 1.3, d: 0.8, set: 0 }); p("crates", 1.95, 4.85, 0.1, { loot: "arsenal", title: "Ящик связистов" }); p("bulb", 0, 0.7, E, {}); },
+      4: (p) => { p("console12", 2.7, 0.62, 0, { w: 2.9, lever: 1 }); p("console12", 0.62, 2.4, E, { w: 2, scope: 1 }); p("console12", 1.8, 4.78, P, { w: 2.2, mike: 1 }); p("office", 1.5, 3.7, 0.4, {}); p("office", 2.9, 2.2, 3.4, {}); p("bulb", 4.6, 0, 0, { hex: 0xffb070 }); p("mess", 2.8, 2.6, 0, { n: 5 }); },
     };
     W.house({
       id: "tower", at: TOWER12, high: 2.6, skin: ["plaster", 0xe0dccc], trim: 0x5a6a6c, base: ["concrete", 0xa09a90], map: "#a89c8a", metal: true, plinth: 0.4, post: ["plaster", 0xd0cabc],
@@ -219,7 +220,7 @@ export const airfield = {
     W.house({ id: "term", at: TERM12, high: 3.4, skin: ["plaster", 0xe4e2d6], trim: 0x3a5a60, base: ["terrazzo", 0x8a9494], map: "#8aa0a8", metal: true, plinth: 0.4, post: ["plaster", 0xd8d6ca], roof: { draw: (q, w, d) => front(q, w, d, 3.4) }, ...TERMINAL, inside: (p, f) => hall(W, p, f) });
 
     // ---------- on the apron ----------
-    for (const [x, z, t, k] of [[5, -15.4, 0.4, 0], [5.9, -12.9, 0.3, 2], [6.9, -10.4, 0.42, 4]]) put("bagtrain", x, z, t, { k, loot: k === 2 ? "lost12" : 0, title: "Тележка с багажом" }); put("airstairs", 26, -13.4, -0.5); put("flyer", 30.4, -9.4, -2.2, { k: 3 }); put("chocks", 30.4, -8.8, 0.9); for (const [x, z] of [[12.6, -17.6], [13.2, -16.8], [23, -16.4], [-7.4, -17.8], [-6.6, -17.2], [2.6, -18]]) put("cone12", x, z); put("bagtrain", 23.4, -16.6, E + 0.1, { k: 5, loot: "lost12", title: "Тележка с багажом" }); put("generator", 9, -17.6, 0.2); put("bowser", 20.4, -9.2, E + 0.14); put("barrier", -8, -7.2, 0.2, { solid: 1 }); for (const [x, z, t, h] of [[14.4, -13, 0.4, 0x7a4a30], [15.2, -11.6, 1.4, 0x3f5a6a], [10.6, -9.4, 0.8, 0x8a3a4a], [18.4, -15.6, 2.4, 0xc8a04a], [0.6, -14.2, 0.2, 0x4a6a4a]]) put("suitcase", x, z, t, { hex: h }); put("blood", 17, -10.2, 0.8, { art: "smear", w: 1, d: 4 }); put("blood", 3, -9, 0, { w: 1.8 }); put("mess", 16.4, -17.4, 0, { n: 8, r: 1.4 }); put("mess", 10.6, -12.6, 0, { n: 6 });
+    for (const [x, z, t, k] of [[5, -15.4, 0.4, 0], [5.9, -12.9, 0.3, 2], [6.9, -10.4, 0.42, 4]]) put("bagtrain", x, z, t, { k, loot: k === 2 ? "lost12" : 0, title: "Тележка с багажом" }); put("airstairs", 26, -13.4, -0.5); put("flyer", 30.4, -9.4, -2.2, { k: 3 }); put("chocks", 30.4, -8.8, 0.9); for (const [x, z] of [[12.6, -17.6], [13.2, -16.8], [23, -16.4], [-7.4, -17.8], [-6.6, -17.2], [2.6, -18]]) put("cone12", x, z); put("bagtrain", 23.4, -16.6, E + 0.1, { k: 5, loot: "lost12", title: "Тележка с багажом" }); put("generator", 9, -17.6, 0.2); put("bowser", 20.4, -9.2, E + 0.14); put("barrier", -8, -7.2, 0.2, { solid: 1 }); for (const [x, z, t, h] of [[14.4, -13, 0.4, 0x7a4a30], [15.2, -11.6, 1.4, 0x3f5a6a], [10.6, -9.4, 0.8, 0x8a3a4a], [18.4, -15.6, 2.4, 0xc8a04a], [0.6, -14.2, 0.2, 0x4a6a4a]]) put("suitcase", x, z, t, { hex: h, solid: 0 }); put("blood", 17, -10.2, 0.8, { art: "smear", w: 1, d: 4 }); put("blood", 3, -9, 0, { w: 1.8 }); put("mess", 16.4, -17.4, 0, { n: 8, r: 1.4 }); put("mess", 10.6, -12.6, 0, { n: 6 });
     put("radar12", 9.4, 28, 0); put("speaker12", 24.4, -18.6, 0);
 
     // ---------- the firemen ----------
@@ -248,12 +249,12 @@ export const airfield = {
     W.house({
       id: "tail", at: TAIL12, ...PLANE, roof: { draw: (q, w, d) => hull(q, w, d, 1.42) }, rooms: [room("Салон, хвост", [0, 0, 9.6, 3.9], ["fabric", 0x4a6a80], ["plaster", 0xe0e4de]), room("Багажный отсек", [9.6, 0.4, 12.4, 3.5], ["*metal", 0x6a7478], ["plaster", 0xb8c0bc])],
       h: { 0: [], 0.4: [], 3.5: [], 3.9: [] }, v: { 0: [["arch", 1.95, 3.3, { metal: true, top: 1.4 }]], 9.6: [["arch", 1.95, 0.95, { metal: true, top: 1.4 }]], 12.4: [] },
-      inside: (p, f) => { cabin(p, 1.7, 7); p("masks", 4.6, 0.86, 0, { n: 7 }); p("masks", 4.6, 3.04, 0, { n: 7 }); p("trolley12", 8.4, 1.95, 0.2, {}); p("lostcases", 11, 0.72, 0, { w: 2.2, loot: "lost12", title: "Багажный отсек" }); p("suitcase", 11.6, 2.6, 0.4, { hex: 0x3f5a6a }); p("suitcase", 10.6, 3, 1.2, { hex: 0xc8a04a }); p("mess", 5, 1.95, 0, { n: 7, r: 1 }); f("listener", 4.4, 1.95); f("listener", 10.4, 1.95); },
+      inside: (p, f) => { cabin(p, 1.7, 7); p("masks", 4.6, 0.86, 0, { n: 7 }); p("masks", 4.6, 3.04, 0, { n: 7 }); p("trolley12", 8.9, 0.6, 0.1, {}); p("lostcases", 11, 0.72, 0, { w: 2.2, loot: "lost12", title: "Багажный отсек" }); p("suitcase", 11.9, 2.9, 0.4, { hex: 0x3f5a6a }); p("mess", 5, 1.95, 0, { n: 7, r: 1 }); f("listener", 4.4, 1.95); f("listener", 10.4, 1.95); },
     });
     b.at(TAIL12[0], TAIL12[1] + 1.95); breach(b, -0.05, -1, 1.95, 1.42); b.at(TAIL12[0] + 12.4, TAIL12[1] + 1.95); fin(b, 0, 1.42, 1.95); W.solids.push({ x: TAIL12[0] + 13.7, z: TAIL12[1] + 1.95, hw: 1.5, hd: 0.9, turn: 0, h: 2 }, { x: TAIL12[0] + 14.4, z: TAIL12[1] + 1.95, hw: 1.2, hd: 3, turn: 0, h: 0.4 }, { x: NOSE12[0] - 0.7, z: NOSE12[1] + 1.95, hw: 0.8, hd: 1.3, turn: 0, h: 1.8 });
     // One wing still hangs on it, the other one lies where it has come down. Two engines have torn themselves loose.
-    b.at(-1.4, 18.6).frame(0, 0.5, 0, 0.09, 0.22, 0.03, () => { wing(b, "*metal", WHITE, [[-1.6, 0.2], [-2.4, 8.4], [-0.9, 8.6], [2.2, 0.2]], 0, 0.24); b.box("*metal", TEAL, -1.7, 0.22, 7.9, 1.5, 0.06, 1); b.bar("*metal", 0xb8c0c0, -1.7, 0.27, 1, -2.2, 0.27, 7.4, 0.06, 0.03); }); W.solids.push({ x: -1.6, z: 23, hw: 1.5, hd: 4.4, turn: 0.2, h: 0.8 });
-    b.at(12.4, 28.6, 0.5).frame(0, 0.2, 0, -0.03, 0, 0.05, () => { wing(b, "*metal", WHITE, [[-4.4, -1.3], [-4.6, 1.2], [4.2, 0.5], [4.2, -0.5]], 0, 0.22); b.box("*metal", TEAL, 3.6, 0.21, 0, 1, 0.05, 1.1); }); W.solids.push({ x: 12.4, z: 28.6, hw: 4.3, hd: 1, turn: 0.5, h: 0.6 }); put("jet12", 4.4, 13.4, 1.1); put("jet12", -6.4, 21.6, 2.4); for (const [x, z, t, h] of [[3.4, 16.4, 0.4, 0x7a4a30], [2.8, 20.4, 1.4, 0x4a6a4a], [4, 23.8, 0.8, 0xc8a04a], [6.4, 25.2, 2.4, 0x8a3a4a]]) put("suitcase", x, z, t, { hex: h }); put("planeseat", 2.4, 22, 0.8, { k: 1 }); put("planeseat", 7.6, 14.4, 2.2, { k: 2 }); put("mess", 3.2, 18.2, 0, { n: 9, r: 1.5 });
+    b.at(-1.4, 18.6).frame(0, 0.5, 0, 0.09, 0.22, 0.03, () => { wing(b, "*plain", WHITE, [[-1.6, 0.2], [-2.4, 8.4], [-0.9, 8.6], [2.2, 0.2]], 0, 0.24); b.box("*metal", TEAL, -1.7, 0.22, 7.9, 1.5, 0.06, 1); b.bar("*metal", 0xb8c0c0, -1.7, 0.27, 1, -2.2, 0.27, 7.4, 0.06, 0.03); }); W.solids.push({ x: -1.6, z: 23, hw: 1.5, hd: 4.4, turn: 0.2, h: 0.8 });
+    b.at(12.4, 28.6, 0.5).frame(0, 0.2, 0, -0.03, 0, 0.05, () => { wing(b, "*plain", WHITE, [[-4.4, -1.3], [-4.6, 1.2], [4.2, 0.5], [4.2, -0.5]], 0, 0.22); b.box("*metal", TEAL, 3.6, 0.21, 0, 1, 0.05, 1.1); }); W.solids.push({ x: 12.4, z: 28.6, hw: 4.3, hd: 1, turn: 0.5, h: 0.6 }); put("jet12", 4.4, 13.4, 1.1); put("jet12", -6.4, 21.6, 2.4); for (const [x, z, t, h] of [[3.4, 16.4, 0.4, 0x7a4a30], [2.8, 20.4, 1.4, 0x4a6a4a], [4, 23.8, 0.8, 0xc8a04a], [6.4, 25.2, 2.4, 0x8a3a4a]]) put("suitcase", x, z, t, { hex: h, solid: 0 }); put("planeseat", 2.4, 22, 0.8, { k: 1 }); put("planeseat", 7.6, 14.4, 2.2, { k: 2 }); put("mess", 3.2, 18.2, 0, { n: 9, r: 1.5 });
 
     // ---------- small ones in a row ----------
     put("flyer", 27.6, 14.8, -E + 0.08, { k: 0, a: 0.9 }); put("flyer", 28.2, 21.6, -E - 0.1, { k: 1, lost: 1, a: 1.6 }); put("flyer", 27.4, 28.6, -E + 0.2, { k: 2, down: 1 }); put("copter", 20.4, 28.4, -0.6); put("tires", 23.4, 24.4, 0.3); put("barrel", 31.8, 25, 0, { hex: 0xa8543c }); put("toolbox", 25.4, 18.2, 0.3, {}); put("crates", 32.4, 18.4, 0.2, { loot: "aero12" });

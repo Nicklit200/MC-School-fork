@@ -42,12 +42,12 @@ const WINDOWS = (b, x0, x1, H, D, s) => { const n = Math.floor((x1 - x0) / 0.62)
 export function hull(b, L, D, H, { nose = false } = {}) {
   const W = D + 0.12, tone = (a) => (abs(a) > 1.36 ? TEAL : abs(a) > 1.24 ? 0xd8a838 : WHITE), ring = (x, k = 1, y = 0) => ({ x, y: H + y, r: HULL * k, w: W * k });
   if (nose) {
-    skin(b, "*metal", tone, [ring(-L + 2.2), ring(L)]);
+    skin(b, "*plain", tone, [ring(-L + 2.2), ring(L)]);
     // The room of the pilots: it falls away in front, with four panes.
-    skin(b, "*metal", tone, [ring(-L - 0.1, 0.74, 0), ring(-L + 1, 0.93), ring(-L + 2.2)]);
+    skin(b, "*plain", tone, [ring(-L - 0.1, 0.74, 0), ring(-L + 1, 0.93), ring(-L + 2.2)]);
     for (const [a, w] of [[0.32, 0.74], [-0.32, 0.74], [0.86, 0.6], [-0.86, 0.6]]) b.frame(-L + 0.42, H + cos(a) * 1.66, sin(a) * W * 0.86, 0, 0, 0.42, () => b.box("*plain", GLASS, 0, 0, 0, 0.72, 0.05, w, a * 0.9, 0, 0));
   } else {
-    skin(b, "*metal", tone, [ring(-L), ring(L - 2.6), ring(L, 0.86, 0.16)]);
+    skin(b, "*plain", tone, [ring(-L), ring(L - 2.6), ring(L, 0.86, 0.16)]);
   }
   for (const s of [-1, 1]) WINDOWS(b, nose ? -L + 2.8 : -L + 0.7, nose ? L - 0.8 : L - 2.8, H, W, s);
   // Seams, and what the fall has left on it.
@@ -66,18 +66,18 @@ export function breach(b, x, out, D, H, n = 11) {
 }
 // The nose that sticks out of the grass, and the tail with its fin: they stay where they are when he is inside.
 export function snout(b, x, H, D) {
-  const W = D + 0.12; skin(b, "*metal", (a) => (abs(a) > 1.36 ? TEAL : WHITE), [{ x: x - 1.5, y: H - 0.5, r: 0.1, w: 0.1 }, { x: x - 1.36, y: H - 0.46, r: 0.55, w: 0.6 }, { x: x - 0.8, y: H - 0.24, r: 1.05, w: 1.24 }, { x: x - 0.1, y: H, r: HULL * 0.74, w: W * 0.74 }], -2.6, 2.6, 16);
+  const W = D + 0.12; skin(b, "*plain", (a) => (abs(a) > 1.36 ? TEAL : WHITE), [{ x: x - 1.5, y: H - 0.5, r: 0.1, w: 0.1 }, { x: x - 1.36, y: H - 0.46, r: 0.55, w: 0.6 }, { x: x - 0.8, y: H - 0.24, r: 1.05, w: 1.24 }, { x: x - 0.1, y: H, r: HULL * 0.74, w: W * 0.74 }], -2.6, 2.6, 16);
   b.mark("rubble", 0xffffff, x - 1.2, 0, 3.4, 4.4, 0.6, 0.9, 0.02); for (let i = 0; i < 6; i++) b.box("dirt", 0x9a8468, x - 1.6 + wob(1.4), 0, wob(3), 0.7 + abs(wob(0.7)), 0.3 + abs(wob(0.3)), 0.6, wob(0.4), wob(3), wob(0.4));
 }
 export function fin(b, x, H, D) {
-  skin(b, "*metal", (a) => (abs(a) > 1.36 ? TEAL : WHITE), [{ x, y: H + 0.16, r: HULL * 0.86, w: (D + 0.12) * 0.86 }, { x: x + 1.6, y: H + 0.5, r: 1.05, w: 1.05 }, { x: x + 3, y: H + 0.8, r: 0.4, w: 0.4 }, { x: x + 3.3, y: H + 0.86, r: 0.05, w: 0.05 }], -P, P, 14);
+  skin(b, "*plain", (a) => (abs(a) > 1.36 ? TEAL : WHITE), [{ x, y: H + 0.16, r: HULL * 0.86, w: (D + 0.12) * 0.86 }, { x: x + 1.6, y: H + 0.5, r: 1.05, w: 1.05 }, { x: x + 3, y: H + 0.8, r: 0.4, w: 0.4 }, { x: x + 3.3, y: H + 0.86, r: 0.05, w: 0.05 }], -P, P, 14);
   // Its fin is as high as a house, with a crane on it: that was the sign of the line.
   b.on({ tall: true }, () => {
     const y = H + 1.7, top = 3.9, f = (z) => [[x - 0.7, y, z], [x + 2.4, y - 0.5, z], [x + 3.7, y + top, z], [x + 2.2, y + top, z]];
     b.face("*metal", TEAL, f(0.11), 0, 1).face("*metal", TEAL, [...f(-0.11)].reverse(), 0, 1).bar("*metal", 0x257370, x - 0.7, y, 0, x + 2.2, y + top, 0, 0.22, 0.1).bar("*metal", 0x257370, x + 2.4, y - 0.5, 0, x + 3.7, y + top, 0, 0.22, 0.08).box("*metal", 0xd8a838, x + 2.95, y + top - 0.02, 0, 1.55, 0.1, 0.24);
     for (const s of [-1, 1]) b.frame(x + 1.7, y + 1.4, s * 0.125, 0, s < 0 ? P : 0, 0, () => { b.face("*plain", 0xf0ece0, [[-0.62, 0.34, 0], [0.1, 0.52, 0], [0.62, 1.24, 0], [0.2, 0.86, 0]]).face("*plain", 0xf0ece0, [[-0.1, 0.5, 0.002], [0.34, 0.14, 0.002], [0.8, 0.42, 0.002], [0.22, 0.62, 0.002]]).bar("*plain", 0xf0ece0, -0.62, 0.36, 0, -1, 0.7, 0, 0.05, 0.05); });
   });
-  for (const s of [-1, 1]) wing(b, "*metal", WHITE, s > 0 ? [[x + 0.6, 0.7], [x + 2.6, 0.5], [x + 3, 3.2], [x + 2.1, 3.2]] : [[x + 2.1, -3], [x + 3, -3], [x + 2.6, -0.5], [x + 0.6, -0.7]], H + 0.66, 0.12);
+  for (const s of [-1, 1]) wing(b, "*plain", WHITE, s > 0 ? [[x + 0.6, 0.7], [x + 2.6, 0.5], [x + 3, 3.2], [x + 2.1, 3.2]] : [[x + 2.1, -3], [x + 3, -3], [x + 2.6, -0.5], [x + 0.6, -0.7]], H + 0.66, 0.12);
 }
 // One of its engines: it lies in the grass and has dug itself in.
 export function jet(b, burnt = true) {
