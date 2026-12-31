@@ -66,8 +66,16 @@ function chain() {
   return g;
 }
 
+// The chain as a thing of its own, for whoever draws a saw around it.
+export function running() {
+  const c = new T.Mesh(chain(), chainStuff());
+  c.castShadow = c.receiveShadow = true;
+  return c;
+}
+
 // ---------- the saw ----------
-// g: an empty Kit, and the simple bodies of models.js. Everything but the chain is melted into two meshes there.
+// For its picture, the one he holds is in heldtools.js. g: an empty Kit, and the simple bodies of models.js. Everything but the chain is melted
+// into two meshes there.
 export function chainsaw(g, { box, cyl, ball, torus, capsule }) {
   const orange = (at, size, turn) => g.add("shiny", box, ORANGE, at, size, turn), dark = (at, size, turn, hex = BLACK) => g.add("plain", box, hex, at, size, turn);
   // Behind: the grip with its trigger and the guard below it.
@@ -93,9 +101,8 @@ export function chainsaw(g, { box, cyl, ball, torus, capsule }) {
   g.add("plain", box, 0x363d43, [x, 0.615, z], [0.025, 0.17, 0.042]).add("plain", box, BRIGHT, [x, 0.735, z], [0.025, 0.036, 0.042]).add("plain", cyl, GREY, [x, to, z], [0.036, 0.026, 0.036], [0, 0, P / 2]);
   return {
     mesh(parent) {
-      const m = g.mesh(parent), c = new T.Mesh(chain(), chainStuff());
-      c.castShadow = c.receiveShadow = true;
-      m.add(c);
+      const m = g.mesh(parent);
+      m.add(running());
       return m;
     },
   };

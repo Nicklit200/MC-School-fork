@@ -5,7 +5,7 @@ import { Kit, M, ball, box, cone, cyl, rand, stones, torus } from "./models.js";
 
 const P = Math.PI, SILVER = 0xa9d3ec, BLUE = 0x68abd8, DEEP = 0x3a7aa8, WHITE = 0xe2f4ff, STEEL = 0x3b464e;
 // It shines more than any other metal, and a little by itself.
-const metal = () => (M.titan ??= new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.24, metalness: 0.32, emissive: 0x1f5f8a, emissiveIntensity: 0.6 }));
+export const metal = () => (M.titan ??= new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.24, metalness: 0.32, emissive: 0x1f5f8a, emissiveIntensity: 0.6 }));
 // A flat shape given as [across, up], as thick as wanted, standing with its edge towards +z.
 const plate = (draw, thick, bevel = 0.012) => { const s = new T.Shape(); draw(s); return new T.ExtrudeGeometry(s, { depth: thick, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 1, curveSegments: 9 }).translate(0, 0, -thick / 2).rotateY(-P / 2); };
 
