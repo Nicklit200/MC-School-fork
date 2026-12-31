@@ -3,6 +3,11 @@ export const SHEET = [
   "axe", "pick", "spear", "vest", "log", "stone", "iron", "berry",
   "med", "chip", "bench", "radio", "floor", "wall", "bandage", "pack",
 ];
+// The second sheet, things.webp: painted by tools/pictures.js in this order, eight in a row.
+export const PICTURES = [
+  "gasket", "rubber", "spoke", "wire", "bulb", "fuse", "lever", "hose",
+  "bearing", "belt", "filter", "plug", "jet", "float", "valve", "cog", "piston",
+];
 
 export const ITEMS = {
   log: { name: "Сосновое бревно", max: 20, note: "Ветки можно поднять с земли. Чтобы свалить сосну, нужен топор." },

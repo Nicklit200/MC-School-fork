@@ -1,5 +1,5 @@
 import * as T from "three";
-import { ITEMS, BUFFS, WEARS, RECIPES, BUILDS, SKILLS, madeAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FOLK, SPOT, HEAVY, SAFES, REGROW } from "./data.js";
+import { ITEMS, BUFFS, WEARS, RECIPES, BUILDS, SKILLS, madeAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, PICTURES, FOLK, SPOT, HEAVY, SAFES, REGROW } from "./data.js";
 import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, guard, buffed, feast, lasts, level, maxHp, cureOf, findTool, wearOut, progress, howFar, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isFort, fortHp, rank, bonus, points, canLearn, effort, spend, errand, hereOf, errands, raise, KIN, staffed, nextLevel, gone, leaves, regrow, replaced, alone, voiced } from "./inventory.js";
 import { survivor, human, FACES, infected, beast, pose, item, dispose, textures } from "./models.js";
 import { createWorld, prepare, lootFor } from "./world.js";
@@ -3823,7 +3823,7 @@ export const ready = textures.then(async () => {
   // He had reached the end of the road when the page went away.
   if (ZONES[s.due]) arrive(s.due, s.dueAt); else load();
   changed(true);
-  for (const k of Object.keys(ITEMS)) if (!SHEET.includes(k)) icon(k);
+  for (const k of Object.keys(ITEMS)) if (!SHEET.includes(k) && !PICTURES.includes(k)) icon(k);
   hud();
   if (!s.look) panel.open("look");
   else if (s.news) news();

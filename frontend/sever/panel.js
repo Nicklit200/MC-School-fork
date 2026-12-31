@@ -1,6 +1,6 @@
 // Full screen windows: inventory, storehouse, stations, journal, map, settings.
 import { gradeOf, gradeTag } from "./rarity.js";
-import { ITEMS, BUFFS, SLOTS, RECIPES, BUILDS, madeAt, ZONES, CHAPTERS, STEPS, LOOKS, SHEET, GRADES, FROM, SKILLS, RANKS, TOP, FIXES, FOLK, SPOT, WEARS, LEVELS, STANDS, FORT } from "./data.js";
+import { ITEMS, BUFFS, SLOTS, RECIPES, BUILDS, madeAt, ZONES, CHAPTERS, STEPS, LOOKS, SHEET, PICTURES, GRADES, FROM, SKILLS, RANKS, TOP, FIXES, FOLK, SPOT, WEARS, LEVELS, STANDS, FORT } from "./data.js";
 import { POCKETS, enough, hasOne, replaced, slotCount, shift, split, tidy, pour, equip, unequip, dress, slotOf, guard, buffed, lasts, level, maxHp, cureOf, count, missing, progress, howFar, note, sumOf, built, fortHp, upgrade, repair, isFort, packSize, rank, bonus, price, points, canLearn, learn, canMend, mend, leftOf, staffed, levelOf, nextLevel, canRaise, raise, rollCost } from "./inventory.js";
 import { glyph, mark, sign } from "./icons.js";
 import { play, setVolume } from "./sound.js";
@@ -36,15 +36,18 @@ export const kindOf = (k) => { const it = ITEMS[k]; return WEARS.includes(it.slo
 const SPOTS = { chest: ["shelf", "на складе"], bag: ["pack", "в рюкзаке"], closet: ["shirt", "в шкафу"], gear: ["hand", "уже в руках"] };
 // What nobody puts anywhere by hand any more.
 const FORTS = [...FORT, "floor"];
+// Rows of the second sheet of pictures.
+const LINES = Math.ceil(PICTURES.length / 8);
 const cap = (t) => t.replace(/[&<>"]/g, (c) => "&#" + c.charCodeAt(0) + ";");
 export function createPanel(g) {
   const { s } = g, root = document.getElementById("overlay");
   let times = 1, mode = null, sel = null, store = null, recipe = "axe", tab = "items", place = 0, spot = null, page = 0, trash = false, tapped = null, onClose = null, look = null, part = "", sift = "all", word = "", made = null, lately = -1e3;
   const btn = (op, label, cls = "", off = false) => '<button data-op="' + op + '" class="' + cls + '"' + (off ? " disabled" : "") + ">" + label + "</button>";
   const art = (k, extra = "") => {
-    const n = SHEET.indexOf(k);
+    const n = SHEET.indexOf(k), q = PICTURES.indexOf(k);
     // How rare it is goes with the picture wherever that is shown.
     const rare = gradeOf(k) && " " + gradeOf(k);
+    if (q >= 0) return '<i class="art things' + rare + '" style="background-position:' + ((q % 8) * 100) / 7 + "% " + (Math.floor(q / 8) * 100) / (LINES - 1) + "%;background-size:800% " + LINES * 100 + "%" + extra + '"></i>';
     return n < 0 ? '<i class="art' + rare + '" style="background-image:url(' + g.icon(k) + ')' + extra + '"></i>'
       : '<i class="art sheet' + rare + '" style="background-position:' + ((n % 4) * 100) / 3 + "% " + (Math.floor(n / 4) * 100) / 3 + "%" + extra + '"></i>';
   };

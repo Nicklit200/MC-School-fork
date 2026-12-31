@@ -196,6 +196,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 
 .art { display: block; background: center / contain no-repeat; filter: drop-shadow(0 2px 2px #0007); }
 .art.sheet { background-image: url("./items.webp"); background-size: 400% 400%; }
+.art.things { background-image: url("./things.webp"); }
 
 /* Full screen windows */
 #overlay { position: fixed; inset: 0; z-index: 10; background: radial-gradient(ellipse at 72% 45%, #41574d, transparent 58%), linear-gradient(100deg, #3b3a31, #2f3a35 45%, #22302d); display: flex; justify-content: center; align-items: center; padding: max(calc(var(--u) * 1.6), var(--st)) max(calc(var(--side) * 2.4), calc(var(--sr) + 30px)) max(calc(var(--u) * 1.6), calc(var(--sb) * 0.7)) max(var(--side), var(--sl)); }
