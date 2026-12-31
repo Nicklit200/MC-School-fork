@@ -182,7 +182,8 @@ export function sawing(k, o) {
   // The log goes with his thumb wherever that lies, as fast as the blade can take it. q: the cut, see rip.js.
   let jams = 0;
   function* pass(q) {
-    const pinch = w.pinch ? w.pinch[0] + Math.random() * (w.pinch[1] - w.pinch[0]) : 9, a = [k.W * 0.82, k.H * 0.78]; let was = 0, shut = pinch, mark = "", since = 0, wide = -1;
+    // Maple closes on the blade in every board. The bark comes off without that, or it would be one blow more than fun.
+    const pinch = w.pinch && piece ? w.pinch[0] + Math.random() * (w.pinch[1] - w.pinch[0]) : 9, a = [k.W * 0.82, k.H * 0.78]; let was = 0, shut = pinch, mark = "", since = 0, wide = -1;
     now = q; q.turn = turn;
     for (;;) {
       const dt = yield;

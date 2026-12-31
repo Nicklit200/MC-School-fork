@@ -306,7 +306,7 @@ export function createHandiwork(g) {
         for (const p of pops) if (!p.on && t > p.t) { p.on = true; k.pop(p.q); }
         for (const p of pops) if (p.on) k.pop(p.q, (t - p.t) / (p.q.grow ? p.long : 0.22));
         // One hand holds, the other one strikes, and both change their place all the time.
-        if ((beat -= k.dt) < 0) { beat = 0.085 - 0.03 * sin(u * P); flip++; if (!quiet) k.play("hand-roll", 0.55 + 0.45 * sin(u * P), sin(u * P)); else if (flip % 5 === 0) k.play("hand-brush", 0.5); eye.tv += rnd(-0.05, 0.05); if (cur && flip % 3 === 0 && !quiet) k.chips(cur.at, f, 2, 0.7, list.stone); }
+        if ((beat -= k.dt) < 0) { beat = 0.085 - 0.03 * sin(u * P); flip++; if (!quiet) k.play("hand-roll", 0.55 + 0.45 * sin(u * P), sin(u * P)); else if (flip % 5 === 0) k.play("hand-brush", 0.5); eye.tv += rnd(-0.03, 0.03); if (cur && flip % 3 === 0 && !quiet) k.chips(cur.at, f, 2, 0.7, list.stone); }
         const j = (flip % 2) * 2 - 1;
         spot2.copy(spot).addScaledVector(k.side(f), 0.16 * j).addScaledVector(UP, 0.05 * sin(flip * 2.4));
         if (!quiet) k.pose2(spot2, f, name, flip % 2 ? 0 : 0.7, spot);
