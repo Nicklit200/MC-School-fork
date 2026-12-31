@@ -47,6 +47,8 @@ import { createPatrol } from "./patrol.js";
 import { lurk } from "./lurk.js";
 import { hasTrunk, berthOf } from "./bay.js";
 import { createWorkshop } from "./workshop.js";
+import { createTable } from "./tabletop.js";
+import { sheet as paperOf } from "./blueprint.js";
 import { createFounding } from "./founding.js";
 import { createOrders } from "./orders.js";
 import { TINT, isBig as isHouse, under } from "./halls.js";
@@ -1984,11 +1986,15 @@ const town = createSettle({ works: orders, s, views, changed, puff: (...a) => pu
 // The beds and the hens, see plots.js.
 const plots = createPlots({ s, play, burst, float, say, speak, fail, changed, event, gainXp, get world() { return world; }, get foes() { return foes; }, restyle: (o) => world.restyle(o), open: (id, o) => panel.open(id, o), close: () => panel.close() });
 
+// He puts his weapons together himself, part by part, see tabletop.js.
+const table = createTable({ R, scene, s, play, say, gainXp, save, changed, nowhere, resize, mild: () => ratio < 1.3, panel: () => panel, rest, resume() { paused = away; hudAt = 0; last = performance.now(); }, tell: (...a) => life.tell(...a), waits: () => life.waits });
+
 const panel = createPanel({
+  get table() { return table; },
   views, settle: town, plots, orders, garage: (what) => garage(what), get trade() { return circuit.trade; },
   // A big place starts to load as soon as it is picked on the map.
   warm: (i) => prepare(i, sharp()).catch(() => {}),
-  s, icon, figure: setFigure, say, changed, consume, begin() { banner("Часть первая", CHAPTERS[0].part); setTimeout(() => current(s)?.say && speak(current(s).say), 2600); }, craft, toil, roast, place, travel,
+  s, icon, figure: setFigure, say, changed, consume, sheet: (k) => { const v = paperOf(k); return typeof v === "string" ? v : v?.toDataURL?.() || ""; }, begin() { banner("Часть первая", CHAPTERS[0].part); setTimeout(() => current(s)?.say && speak(current(s).say), 2600); }, craft, toil, roast, place, travel,
   // The world stands still while a window is open. The fire and the masters go on, as long as nobody is after him.
   flow(dt) {
     if (s.zone || s.wave || combat > 0 || hunted(14)) return false;
@@ -3090,6 +3096,7 @@ function update(dt) {
   if (den.siege && den.hold(dt, !hunted(12))) unbar(den.o);
   life.update(dt);
   founding.tick(dt);
+  table.tick(dt);
   if (paused) return;
   if (roll) somersault(hero, roll.t, facing);
   setDanger(combat > 0 && foes.some((f) => f.alert && !f.spec.timid));
@@ -3290,6 +3297,7 @@ function loop(now) {
   last = now;
   if (document.hidden || innerWidth <= innerHeight) return;
   if (runner) return runner.frame(Math.min(0.1, real));
+  if (table.on) return table.frame(real);
   if (panel.mode) {
     if (figure) drawFigure(dt);
     panel.tick(dt);
@@ -3349,4 +3357,4 @@ export const ready = textures.then(async () => {
 setInterval(() => { if (world && !paused) save(); }, 4000);
 // travel: as if he had sat on whatever he needs for it, and there he gets off, for tests. leave: as he is.
 if (import.meta.env.DEV) window.sever = { s, scene, level, roast, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel: (i, spot) => { const k = afoot(s, i); lands = true; if (["bike", "moto", "grom"].includes(k)) s.riding = k; else if (k === "feet") s.riding = ""; return i > 7 && i !== s.zone && grounded(s, i) ? prepare(i, sharp()).then(() => arrive(i, spot)) : travel(i, spot); }, leave: travel, spawn, update, animate, raising, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, builder, place, make, give: (k, n) => give(s, k, n), render: () => { R.setClearColor(scene.fog.color, 1); R.render(scene, cam); }, info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
-if (import.meta.env.DEV) Object.defineProperties(Object.assign(window.sever, { founding, orders, cars, saddle, toward, hurtHero: (n) => damage(n, "зомби"), press: (v) => (using = v), stick: (x, z) => (joy = { x, z }), life, plots, combine: den.of("cab"), patrol, load, ally, moment, bubble, invite, say, news, hero: () => hero, unbar, kill, kinds, circuit, hit: kill, hud }), { slowed: { get: () => slowed }, aim: { get: () => aim } });
+if (import.meta.env.DEV) Object.defineProperties(Object.assign(window.sever, { table, founding, orders, cars, saddle, toward, hurtHero: (n) => damage(n, "зомби"), press: (v) => (using = v), stick: (x, z) => (joy = { x, z }), life, plots, combine: den.of("cab"), patrol, load, ally, moment, bubble, invite, say, news, hero: () => hero, unbar, kill, kinds, circuit, hit: kill, hud }), { slowed: { get: () => slowed }, aim: { get: () => aim } });

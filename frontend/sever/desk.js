@@ -1,0 +1,176 @@
+// What lies on the table besides the weapon: old boards, a grey cloth, a lamp at the left, a mug, some tools, the blueprint.
+// Whoever makes his first gun out in the wood kneels before a piece of canvas on the ground instead. Everything here is drawn
+// in points of the picture: 663 of them are its width on the narrowest phone, 373 its height, the middle is 0. So the table
+// looks the same however large the weapon on it is.
+import * as T from "three";
+import { Kit, M, ball, box, cyl, soil, stones } from "./models.js";
+import { apart, rand } from "./dice.js";
+import { brush } from "./gunparts.js";
+import { sheet } from "./blueprint.js";
+
+const P = Math.PI, { sin, cos, max, min, abs, hypot, exp } = Math, wob = (n) => (rand() - 0.5) * n;
+// The tools are drawn like the parts, as something seen from the side and as large as in the hand: so many points are a metre.
+const HAND = 470, FLAT = new T.Matrix4().makeBasis(new T.Vector3(0, -1, 0), new T.Vector3(1, 0, 0), new T.Vector3(0, 0, 1));
+
+const canvas = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
+// Threads across and along, none of them quite straight, and the spots of oil that a cloth like this has.
+const weave = (hue) => { const t = canvas(256, 256, (c, w, h) => {
+  c.fillStyle = hue;
+  c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 128; i++) for (const up of [0, 1]) { c.fillStyle = (i + up) % 2 ? "rgba(255,255,255," + (0.03 + rand() * 0.05).toFixed(3) + ")" : "rgba(0,0,0," + (0.03 + rand() * 0.06).toFixed(3) + ")"; if (up) c.fillRect(i * 2, 0, 1 + rand() * 0.6, h); else c.fillRect(0, i * 2, w, 1 + rand() * 0.6); }
+  for (let i = 0; i < 260; i++) { c.fillStyle = rand() < 0.5 ? "rgba(255,255,255,.09)" : "rgba(20,18,16,.12)"; c.fillRect(rand() * w, rand() * h, 1 + rand() * 9, 1); }
+}); t.wrapS = t.wrapT = T.RepeatWrapping; return t; };
+// The same kind of material as brick and metal have, so the renderer needs nothing new for it.
+const like = (map, rough = 1) => { const m = M.metal.clone(); Object.assign(m, { map, roughness: rough, metalness: 0 }); return m; };
+const glow = (stops) => canvas(128, 128, (c, n) => { const g = c.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); for (const [at, hue] of stops) g.addColorStop(at, hue); c.fillStyle = g; c.fillRect(0, 0, n, n); });
+
+// A cloth of this size, with folds that run out towards its middle, where the work is done, and one corner turned over.
+function cloth(w, h, mat, { fold = 58, tint = [1, 1, 1], folds, page = true } = {}) {
+  const nx = 46, nz = 26, pos = [], uv = [], col = [], idx = [], at = (i, j) => j * (nx + 1) + i;
+  const high = (x, z) => { const edge = max(abs(x) / (w / 2), abs(z) / (h / 2)), out = max(0, (edge - 0.5) / 0.5); let y = 0.9 + 0.5 * sin(x * 0.031 + z * 0.017) * sin(z * 0.043 - x * 0.012); for (const [px, pz, a, wide, tall] of folds) { const d = (x - px) * sin(a) - (z - pz) * cos(a), along = (x - px) * cos(a) + (z - pz) * sin(a); y += tall * exp(-((d / wide) ** 2)) * out * max(0, 1 - abs(along) / 190); } return y * min(1, (1.02 - edge) * 22) * (page && x < -130 && z < -50 ? 0.25 : 1); };
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+    let x = (i / nx - 0.5) * w, z = (j / nz - 0.5) * h;
+    // The border is never straight.
+    if (!i || i === nx) x += wob(3) + 2.5 * sin(z * 0.04 + i);
+    if (!j || j === nz) z += wob(3) + 2.5 * sin(x * 0.03 + j);
+    // What lies beyond the fold comes back over it.
+    const over = x / fold + z / fold - (w / 2 + h / 2 - fold) / fold;
+    if (over > 0) { const d = (over * fold) / 2; x -= d; z -= d; }
+    pos.push(x, max(0.15, high(x, z)), z);
+    uv.push(x / 118, z / 118);
+    const shade = 1 - 0.1 * max(0, abs(z) / (h / 2) - 0.6) + wob(0.03);
+    col.push(tint[0] * shade, tint[1] * shade, tint[2] * shade);
+  }
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) idx.push(at(i, j), at(i, j + 1), at(i + 1, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1));
+  // The corner that is turned over shows its lighter back.
+  const x1 = w / 2, z1 = h / 2, first = pos.length / 3, n = 7;
+  for (let i = 0; i <= n; i++) for (const s of [0, 1]) { const u = i / n, a = [x1 - fold * (1 - u), z1 - fold * u], tip = [x1 - fold + 5, z1 - fold + 4], k = s * (1 - 0.12 * sin(u * P)); pos.push(a[0] + (tip[0] - a[0]) * k, 2.2 + (s ? 1.4 : 2.8 * sin(u * P)), a[1] + (tip[1] - a[1]) * k); uv.push(a[1] / 118 + s * 0.2, a[0] / 118); const b = s ? 1.2 : 1.05; col.push(tint[0] * b, tint[1] * b, tint[2] * b); }
+  for (let i = 0; i < n; i++) { const k = first + i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  g.setAttribute("color", new T.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const m = new T.Mesh(g, mat);
+  m.receiveShadow = m.castShadow = true;
+  // Threads that have come loose at the short sides.
+  return m;
+}
+// One of the things at the edge: drawn like a part of a weapon, lying where it is said.
+const lay = (root, draw, x, z, turn = 0, size = 1, y = 0) => {
+  const k = new Kit(), g = new T.Group(), all = new T.Group();
+  draw(brush(k));
+  const m = k.mesh(g), low = new T.Box3();
+  m.setRotationFromMatrix(FLAT);
+  g.scale.setScalar(HAND * size);
+  g.updateMatrixWorld(true);
+  g.position.y = y - low.setFromObject(g).min.y;
+  all.add(g);
+  all.position.set(x, 0, z);
+  all.rotation.y = -turn;
+  root.add(all);
+  return all;
+};
+const TOOLS = {
+  // [along, down] as everywhere, the blade looks to the right.
+  driver(o) { o.lathe("shiny", 0xb8402c, [[0, -0.12], [0.02, -0.12], [0.025, -0.112], [0.026, -0.05], [0.021, -0.02], [0.024, 0], [0.016, 0.008], [0, 0.008]], 0, { seg: 10 }).rod("shiny", 0xaab5ba, 0.005, 0.135, 0, 0.0065, { seg: 8 }).slab("shiny", 0xaab5ba, [[0.125, -0.0065], [0.15, -0.009], [0.158, -0.0085], [0.158, 0.0085], [0.15, 0.009], [0.125, 0.0065]], 0.006, { bevel: 0.002 }); for (const z of [-0.012, 0.012]) o.line(0x7c2418, [-0.1, z], [-0.045, z], 0.004, 0.049); },
+  spanner(o) { o.slab("shiny", 0x8d9aa1, [[0.172, -0.03, 0.005], [0.14, -0.013, 0.006], [0.14, 0.013, 0.006], [0.172, 0.03, 0.005], [0.15, 0.047, 0.02], [0.108, 0.036, 0.02], [0.084, 0.013, 0.02], [-0.084, 0.011, 0.02], [-0.1, 0.031, 0.014], [-0.132, 0.034, 0.016], [-0.158, 0.014, 0.016], [-0.158, -0.014, 0.016], [-0.132, -0.034, 0.016], [-0.1, -0.031, 0.014], [-0.084, -0.011, 0.02], [0.084, -0.013, 0.02], [0.108, -0.036, 0.02], [0.15, -0.047, 0.02]], 0.017, { bevel: 0.004, hole: [Array.from({ length: 12 }, (_, i) => [-0.124 + cos((i / 6) * P) * 0.018, sin((i / 6) * P) * 0.018])] }).line(0x6b777e, [-0.06, 0], [0.066, 0], 0.007, 0.017); },
+  // A pencil, cut with a knife.
+  pencil(o) { o.lathe("plain", 0xd9a03a, [[0, -0.12], [0.0085, -0.12], [0.0085, 0.09], [0, 0.09]], 0, { seg: 6 }).lathe("plain", 0xe8cfa2, [[0.0085, 0.09], [0.003, 0.114]], 0, { seg: 6 }).lathe("plain", 0x2c2c30, [[0.003, 0.114], [0, 0.123]], 0, { seg: 6 }).lathe("plain", 0xa8442f, [[0.0088, -0.12], [0.0088, -0.104]], 0, { seg: 6 }); },
+  // A flat tin with a few screws in it.
+  tin(o) {
+    const ring = (r) => Array.from({ length: 22 }, (_, i) => [cos((i / 22) * 2 * P) * r, sin((i / 22) * 2 * P) * r]);
+    o.slab("shiny", 0x9aa5aa, ring(0.064), 0.026, { hole: [ring(0.057)], bevel: 0.002 }).slab("shiny", 0x59646b, ring(0.06), 0.006, { x: 0.011, bevel: 0.001 });
+    for (let i = 0; i < 6; i++) { const a = i * 2.4, r = 0.014 + (i % 3) * 0.013, y = cos(a) * r, z = sin(a) * r, t = i * 1.7; o.line(0xb9a06a, [y - cos(t) * 0.015, z - sin(t) * 0.015], [y + cos(t) * 0.015, z + sin(t) * 0.015], 0.006, 0.004, { x: -0.001 }).pin("shiny", i % 2 ? 0xd2a452 : 0xc3ccd0, y + cos(t) * 0.015, z + sin(t) * 0.015, 0.0075, 0.014, { x: 0.001, seg: 8 }); }
+  },
+  // A small can with a long nose, for the oil.
+  oil(o) { o.lathe("shiny", 0x3f6e63, [[0, -0.06], [0.036, -0.06], [0.04, -0.054], [0.04, 0.0], [0.03, 0.018], [0.012, 0.03], [0.009, 0.034]], 0, { seg: 16 }).rod("shiny", 0xb9a06a, 0.03, 0.12, 0, 0.0065, { r2: 0.003, seg: 8 }).lathe("shiny", 0xe0c070, [[0.0405, -0.044], [0.0412, -0.042], [0.0412, -0.012], [0.0405, -0.01]], 0, { seg: 16 }); },
+};
+// An enamel mug seen from above, with tea in it.
+function mug(x, z) {
+  const k = new Kit(), turned = (l, n = 26) => new T.LatheGeometry(l.map((p) => new T.Vector2(...p)), n);
+  k.add("shiny", turned([[0.1, 0], [21, 0], [23.5, 2], [24, 36], [25.4, 38], [25.4, 39.4], [24, 39.6], [22.4, 38], [22, 26]]), 0xe9e4d4).add("shiny", turned([[24.1, 34.6], [25.7, 37.4], [25.7, 39.6], [24.4, 40.4], [22.8, 39.4]]), 0x2b5a92).add("shiny", turned([[0.1, 27], [22.4, 27]]), 0x5a2f16).add("shiny", turned([[19.5, 27.15], [22, 27.3]]), 0x8a5426);
+  k.add("shiny", new T.TorusGeometry(11, 2.7, 8, 16, P * 1.12), 0xe9e4d4, [21.5, 20, 0], [1, 1.1, 1], [0, 0, -P * 0.56]);
+  const g = k.mesh();
+  g.position.set(x, 0, z);
+  g.rotation.y = -0.65;
+  return g;
+}
+// The lamp looks in from the left: its shade, seen from above, and a piece of its arm.
+function lamp(x, z) {
+  const k = new Kit(), turned = (l) => new T.LatheGeometry(l.map((p) => new T.Vector2(...p)), 30);
+  k.add("shiny", turned([[7, 62], [11, 61], [15, 56], [18, 46], [50, 6], [53, 2], [53, 0], [51, 0], [16, 44], [0.1, 47]]), 0x2f5a4a).add("shiny", turned([[53.4, 2.6], [54.6, 1.2], [54, -0.6], [52, -0.6]]), 0xd8c79a).add("shiny", turned([[0.1, 65], [6.4, 65], [7.6, 63.6], [7.6, 61]]), 0xb9a06a);
+  k.add("shiny", cyl, 0x8d9aa1, [-46, 70, -8], [6, 92, 6], [0, 0.18, P / 2 - 0.12]).add("shiny", ball, 0xb9a06a, [-3, 66, 0], [15, 15, 15]);
+  const g = k.mesh();
+  g.position.set(x, 62, z);
+  g.rotation.set(0.1, 0, -0.26);
+  // Its own light comes from below: it must not throw its shadow over the whole table.
+  g.traverse((m) => { m.castShadow = false; });
+  return g;
+}
+
+// Light and steam that are only drawn.
+export const glows = () => ({
+  glow: glow([[0, "rgba(255,226,170,1)"], [0.3, "rgba(255,190,110,.46)"], [0.65, "rgba(255,150,70,.12)"], [1, "rgba(255,140,60,0)"]]),
+  spark: glow([[0, "rgba(255,255,255,1)"], [0.16, "rgba(255,240,200,.9)"], [0.4, "rgba(255,200,110,.28)"], [1, "rgba(255,180,80,0)"]]),
+  steam: glow([[0, "rgba(255,255,255,.55)"], [0.5, "rgba(255,255,255,.2)"], [1, "rgba(255,255,255,0)"]]),
+});
+
+// ---------- the whole of it ----------
+// k: the weapon, wide: how wide the picture is, in points. Returns the group, everything that has to be thrown away with it, and
+// the page with the drawing.
+export function desk(k, wide) {
+  const wood = k !== "zipgun", root = new T.Group(), junk = [], keep = (v) => (junk.push(v), v), L = -wide / 2, R = wide / 2;
+  apart(4711 + k.length, () => {
+    const kit = new Kit(), hue = new T.Color();
+    if (wood) {
+      // Boards from the left to the right, every one with its own joint and its own tone, a dark gap between them.
+      kit.add("plain", box, 0x120c08, [0, -9, 0], [1500, 6, 900]);
+      for (let j = -4; j < 5; j++) for (let i = -2; i < 3; i++) { const h = 86, l = 420, x = i * l + (j & 1 ? 190 : 0) + wob(30); kit.add("wood", box, hue.setHex(0x9b8367).multiplyScalar(0.62 + rand() * 0.3).getHex(), [x, -5 + wob(0.7), j * h + 14], [h - 2.2, 8, l - 2], [0, P / 2, wob(0.004)]); for (const s of [-1, 1]) for (const v of [-24, 24]) kit.add("shiny", cyl, 0x2a2420, [x + s * (l / 2 - 13), -1.1, j * h + 14 + v], [5, 0.7, 5]); }
+      root.add(kit.mesh());
+      root.add(cloth(588, 316, keep(like(keep(weave("#8b8d8c")))), { folds: [[-60, -150, 1.7, 9, 5], [-120, 170, 1.9, 8, 5], [262, -120, 2.5, 10, 7], [150, 176, 1.1, 7, 4], [-290, 60, 0.15, 9, 5], [20, -168, 1.5, 8, 4]] }));
+      root.add(lamp(L + 2, 22));
+      // On the narrowest picture there is only room for the parts.
+      root.add(mug(R - (wide > 700 ? 27 : 2), 44));
+      if (wide > 700) { lay(root, TOOLS.driver, R - 25, -60, 1.72); lay(root, TOOLS.tin, L + 22, 162, 0.4); lay(root, TOOLS.spanner, R - 34, 165, -0.25, 0.9); }
+      if (k === "pistol") lay(root, TOOLS.pencil, L + 26, -60, 0.12);
+      else if (wide > 760) lay(root, TOOLS.oil, L + 34, 78, -1.2);
+    } else {
+      // The ground of the wood in autumn, with what has fallen on it.
+      const earth = new T.PlaneGeometry(1500, 900, 1, 1).rotateX(-P / 2), uv = earth.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 3.4, uv.getY(i) * 2);
+      earth.setAttribute("color", new T.Float32BufferAttribute(new Float32Array(12).fill(0.82), 3));
+      const m = new T.Mesh(earth, keep(like(soil)));
+      m.position.y = -3;
+      m.receiveShadow = true;
+      root.add(m);
+      const leaf = new T.Shape();
+      [[0, -9], [2, -5], [8, -5.500], [6, -1.500], [10, 1.500], [5.500, 2.500], [4.500, 6.500], [1.800, 5], [0, 10], [-1.800, 5], [-4.500, 6.500], [-5.500, 2.500], [-10, 1.500], [-6, -1.500], [-8, -5.500], [-2, -5]].forEach(([a, b], i) => leaf[i ? "lineTo" : "moveTo"](a, b));
+      const flat = new T.ShapeGeometry(leaf).rotateX(-P / 2);
+      for (let i = 0; i < 46; i++) { const x = wob(wide + 120), z = wob(460); if (abs(x) < 262 && abs(z) < 138) continue; kit.add("plain", flat, [0xb8752a, 0x9a5a22, 0xc79a34, 0x8a3f1e, 0x7a6a2c][i % 5], [x, -1.6 + rand() * 1.6, z], [1, 1, 1], [wob(0.3), rand() * 6, wob(0.3)]); }
+      for (const [x, z, r] of [[L + 26, 60, 26], [R - 18, -40, 30], [R - 60, 172, 20], [L + 80, 178, 18], [40, -182, 17]]) kit.add("rock", stones[(r * 7) % 4], 0x8d8a86, [x, -1, z], [r * 1.7, r * 0.9, r * 1.4], [0, r, 0]);
+      for (const [x, z, l, a] of [[L + 20, -20, 120, 0.5], [R - 40, 70, 110, 2.1], [-120, 180, 90, 0.15]]) kit.add("bark", cyl, 0xb09a80, [x, 1.5, z], [6, l, 6], [P / 2, a, 0]).add("bark", cyl, 0xb09a80, [x + sin(a) * l * 0.2 + 7, 2, z + cos(a) * l * 0.2], [3.4, l * 0.3, 3.4], [P / 2, a + 0.7, 0]);
+      root.add(kit.mesh());
+      flat.dispose();
+      root.add(cloth(560, 296, keep(like(keep(weave("#7d7f63")))), { fold: 74, folds: [[-240, -130, 0.8, 11, 8], [-100, 150, 1.8, 9, 7], [240, -110, 2.4, 12, 9], [180, 150, 1.2, 9, 6], [-270, 40, 0.2, 11, 7], [30, -150, 1.4, 9, 6], [90, 140, 1.9, 7, 5]] }));
+    }
+  });
+  // The page: it bends a little, and two pins hold it.
+  const map = keep(new T.CanvasTexture(sheet(k, 2.5))), w = 152, h = 104.5, page = new T.PlaneGeometry(w, h, 12, 6).rotateX(-P / 2), q = page.attributes.position;
+  map.colorSpace = T.SRGBColorSpace;
+  map.anisotropy = 8;
+  const curl = (x, z) => 0.9 + max(0, (x / w + z / h - 0.42) * 2) ** 2 * 20 + max(0, -x / w + z / h - 0.6) * 14;
+  for (let i = 0; i < q.count; i++) q.setY(i, curl(q.getX(i), q.getZ(i)));
+  page.setAttribute("color", new T.Float32BufferAttribute(new Float32Array(q.count * 3).fill(1), 3));
+  page.computeVertexNormals();
+  const g = new T.Group(), paper = new T.Mesh(page, keep(like(map, 0.92))), pins = new Kit();
+  paper.castShadow = paper.receiveShadow = true;
+  g.add(paper);
+  for (const s of [-1, 1]) pins.add("shiny", ball, 0xd8a03a, [s * (w / 2 - 7), 1.6, -h / 2 + 7], [7.4, 5, 7.4]);
+  g.add(pins.mesh());
+  g.position.set(L + 86, 2.6, -124);
+  g.rotation.y = 0.055;
+  root.add(g);
+  return { root, junk, page: g, pins: g.children[1], size: [w, h], mug: wood ? [R - (wide > 700 ? 27 : 2), 44] : null, lamp: wood ? [L + 2, 22] : null };
+}
