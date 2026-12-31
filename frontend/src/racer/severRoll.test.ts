@@ -80,7 +80,7 @@ describe('Sever blows', () => {
       expect(leadOf(f), f.kind).toBeGreaterThan(0)
     }
     const slow = enemies.filter(heavy), rest = enemies.filter((f) => !heavy(f))
-    expect(slow.map((f) => f.kind).sort()).toEqual(['boss', 'brute', 'commandant', 'heavy', 'storekeeper', 'zero'])
+    expect(slow.map((f) => f.kind).sort()).toEqual(['boss', 'brute', 'commandant', 'heavy', 'storekeeper', 'tug', 'zero'])
     expect(Math.min(...slow.map((f) => +signOf(f)))).toBeGreaterThan(Math.max(...rest.map((f) => +signOf(f))))
   })
 
