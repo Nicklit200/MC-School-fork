@@ -430,6 +430,8 @@ export function createPanel(g) {
     mode = id;
     hand = null;
     sel = tapped = made = null;
+    // He comes back from the table: here he reads that it is ready and where it lies.
+    if (o.made) answered(o.made.k, o.made.n, o.made.to);
     trash = false;
     sift = "all";
     word = "";
