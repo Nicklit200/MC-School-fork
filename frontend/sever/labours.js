@@ -46,11 +46,15 @@ export const LABOURS = {
     const F = frame(k, { free: true, ...o, item: undefined }), [a, b, c = 0, ry = 0] = o.at, [w, h] = o.size || [2.6, 0.18], it = o.item ? k.site.items.filter((q) => q.name === o.item)[o.n || 0] : null, g = it ? it.g : new T.Group(), low = o.low ?? 1.5, top = F.at(a, b + (o.reel ?? 0.75), c), q = F.q.clone().multiply(EU(0, ry, 0)), glow = o.glow ? lightOf(k, g, o.glow) : null;
     if (it) it.used = true;
     // Until then it is missing there.
-    if (o.into) { const m = k.site.items.find((q) => q.name === o.into.item); if (!m) throw new Error("Nothing called " + o.into.item); if (!m.used) { m.used = true; k.keep.push(m); } if (o.into.child !== undefined) m.g.children.at(o.into.child).visible = false; if (o.into.oven) k.oven(m, o.into.oven); }
-    if (!it) { const parts = o.what === "chandelier" ? CHANDELIER : o.what === "hood" ? (v) => v.lathe("*plain", 0xb8703c, [[(o.wide || 0.7), 0], [(o.wide || 0.7) * 0.385, 0.5], [(o.wide || 0.7) * 0.31, 0.52], [0, 0.52]], 0, 0, 0, 4, 0, P / 4) : (v) => DRAW[o.what || "beam"](v, w, h, { hex: o.hex, thick2: o.thick2 }, 0); g.add(mesh(parts)); k.scene.add(g); }
+    if (o.into) { const m = k.site.items.find((q) => q.name === o.into.item); if (!m) throw new Error("Nothing called " + o.into.item); if (!m.used) { m.used = true; k.keep.push(m); } if (o.into.child !== undefined) m.g.children.at(o.into.child).visible = false; if (o.into.part) m.g.userData[o.into.item][o.into.part].visible = false; if (o.into.oven) k.oven(m, o.into.oven); }
+    if (!it && o.into?.part) { const m = k.site.items.find((q) => q.name === o.into.item), c = m.g.userData[o.into.item][o.into.part].clone(); c.position.set(0, 0, 0); c.visible = true; g.add(c); k.scene.add(g); }
+    else if (!it) { const parts = o.what === "chandelier" ? CHANDELIER : o.what === "hood" ? (v) => v.lathe("*plain", 0xb8703c, [[(o.wide || 0.7), 0], [(o.wide || 0.7) * 0.385, 0.5], [(o.wide || 0.7) * 0.31, 0.52], [0, 0.52]], 0, 0, 0, 4, 0, P / 4) : (v) => DRAW[o.what || "beam"](v, w, h, { hex: o.hex, thick2: o.thick2 }, 0); g.add(mesh(parts)); k.scene.add(g); }
+    if (it?.part) it.g.visible = true;
+    // What it lies on, if there is nothing there.
+    if (o.posts) k.scene.add(mesh((v) => { v.at(0, 0); const y = k.site.W.floorAt(F.org.x, F.org.z, 0); for (const e of [-1, 1]) { const p = F.at(a + e * w * 0.42, b, c); v.box("grain", o.posts === true ? 0x8a5c3a : o.posts, p.x, y, p.z, 0.17, p.y - h / 2 - y, 0.17).box("rock", 0xb8b0a4, p.x, y, p.z, 0.3, 0.1, 0.3); } }));
     const lines = new Puppet([(v) => v.rod("fabric", 0xd8c49a, 0, 0, 0, 0, 1, 0, 0.009, 7), (v) => v.rod("fabric", 0xd8c49a, 0, 0, 0, 0, 1, 0, 0.009, 7), (v) => { v.rod("fabric", 0xe0cca0, 0, 0, 0, 0, 1, 0, 0.0125, 8); for (let i = 0; i < 22; i++) v.box("fabric", 0xa88a5c, 0, i / 22, 0, 0.027, 0.012, 0.027, 0, i * 0.4); }, (v) => v.cyl("*metal", 0x59646b, 0, -0.025, 0, 0.075, 0.05, 18, 0.075, 0, 0, E).cyl("*metal", 0xd0a040, 0, -0.035, 0, 0.02, 0.07, 10, 0.02, 0, 0, E).box("*metal", IRON, 0, 0.02, 0, 0.03, 0.16, 0.03), (v) => { for (let i = 0; i < 4; i++) v.ring("fabric", 0xd8c49a, wob(0.04), 0.014 + i * 0.02, wob(0.04), 0.15 - i * 0.012, 0.0115, 0, 0, 0, 18, 6); }]);
     k.scene.add(lines.mesh); k.drops.push(() => lines.dispose());
-    const he = F.view({ look: [a, b - low * 0.55], far: o.far ?? 1.5, side: o.side || 0, eye: o.eye }), hand = V().copy(he.p).addScaledVector(F.h, -0.46).addScaledVector(F.u, o.rope ?? 0.17), y0 = (o.ground ?? k.site.W.floorAt(he.p.x, he.p.z, o.l || 0)), M = new T.Matrix4(), Y = V(), X = V(), Z = V(), eyelets = [-1, 1].map((s) => s * (o.span ?? w * 0.36));
+    const he = F.view({ look: [a, b - low * 0.55], c: o.c ?? 0, far: o.far ?? 1.5, side: o.side || 0, eye: o.eye }), hand = V().copy(he.p).addScaledVector(F.h, -0.46).addScaledVector(F.u, o.rope ?? 0.17), y0 = (o.ground ?? k.site.W.floorAt(he.p.x, he.p.z, o.l || 0)), M = new T.Matrix4(), Y = V(), X = V(), Z = V(), eyelets = [-1, 1].map((s) => s * (o.span ?? w * 0.36));
     const cord = (i, p, r, shift = 0) => { const l = max(0.01, p.distanceTo(r)); Y.copy(r).sub(p).divideScalar(l); X.set(1, 0, 0).addScaledVector(Y, -Y.x).normalize(); Z.crossVectors(X, Y); lines.set(i, M.makeBasis(X, V().copy(Y).multiplyScalar(l), Z).setPosition(V().copy(p).addScaledVector(Y, shift))); };
     let now = 0, run = 0;
     const pose = (u, sway = 0) => {
@@ -64,9 +68,11 @@ export const LABOURS = {
     };
     if (it) { g.visible = true; g.scale.set(1, 1, 1); k.keep = [...(k.keep || []), it]; }
     pose(0);
+    // Without a roof there is no rope yet.
+    if (o.late) { lines.mesh.visible = false; if (!it) g.visible = false; }
     const n2 = 1 + (o.fix?.at.length || 0);
     return {
-      weight: 1.1 + (o.fix?.at.length || 0) * 0.45, view: () => he,
+      weight: 1.1 + (o.fix?.at.length || 0) * 0.45, view: () => he, begin() { lines.mesh.visible = g.visible = true; },
       *own() {
         let sway = 0, was = 0, half = 0;
         for (const e of [k.right, k.left]) { k.busy(e); e.stiff = 24; }
@@ -82,7 +88,7 @@ export const LABOURS = {
         k.share(1 / n2);
         k.rest(8);
         // From the rope it goes over to its real place, and is a part of the thing that stands there.
-        if (o.into) { const e = o.into, m = k.site.items.find((q) => q.name === e.item), p0 = g.position.clone(), q0 = g.quaternion.clone(), qm = new T.Quaternion().setFromAxisAngle(UP, m.turn), p1 = V(...e.to).applyQuaternion(qm).add(m.home), q1 = qm.clone().multiply(EU(0, e.ry || 0, 0)); lines.mesh.visible = false; yield* over(0.7, (u) => { const v = ease(u); g.position.lerpVectors(p0, p1, v).addScaledVector(UP, 0.12 * sin(u * P)); g.quaternion.slerpQuaternions(q0, q1, v); }); if (e.child !== undefined) m.g.children.at(e.child).visible = true; if (e.step) m.show?.(e.step); g.visible = false; k.play(o.sound || "hand-heavy"); k.jolt(0.6, UP); k.buzz(18); k.puff(p1, UP, 6, 1.1); }
+        if (o.into) { const e = o.into, m = k.site.items.find((q) => q.name === e.item), p0 = g.position.clone(), q0 = g.quaternion.clone(), qm = new T.Quaternion().setFromAxisAngle(UP, m.turn), p1 = V(...e.to).applyQuaternion(qm).add(m.home), q1 = qm.clone().multiply(EU(0, e.ry || 0, 0)); lines.mesh.visible = false; yield* over(0.7, (u) => { const v = ease(u); g.position.lerpVectors(p0, p1, v).addScaledVector(UP, 0.12 * sin(u * P)); g.quaternion.slerpQuaternions(q0, q1, v); }); if (e.child !== undefined) m.g.children.at(e.child).visible = true; if (e.part) m.g.userData[e.item][e.part].visible = true; if (e.step) m.show?.(e.step); g.visible = false; k.play(o.sound || "hand-heavy"); k.jolt(0.6, UP); k.buzz(18); k.puff(p1, UP, 6, 1.1); }
         if (o.fix) { lines.mesh.visible = o.keepRope || false; for (const [j, at] of o.fix.at.entries()) { if (!j && o.fix.say) k.line(o.fix.say); const w2 = F.view({ look: at, eye: 1.6, ...(o.fix.view || {}) }); k.stand(w2.p, w2.at); yield* wait(0.35); yield* fasten(k, F, o.fix.by, at, o.fix); k.share((2 + j) / n2); k.rest(9); } }
         if (glow) { k.play("hand-click"); yield* over(0.4, (u) => glow(u)); k.play("hand-lamp"); }
         yield* wait(0.4);
@@ -309,12 +315,15 @@ export const LABOURS = {
     box.position.copy(F.at(a, b, 0)); box.quaternion.copy(F.q); k.scene.add(box);
     arm.add(mesh((v) => v.rod("*metal", 0xc8d0d4, 0, 0, 0, 0, 0.17, 0, 0.0095, 8).ball("*plain", 0xc8382a, 0, 0.18, 0, 0.026, 0.026, 0.026, 13, 9).cyl("*metal", 0x59646b, 0, -0.02, 0, 0.02, 0.04, 12, 0.02, 0, 0, E))); arm.position.copy(F.at(a, b - 0.03, 0.08)); k.scene.add(arm);
     lamp2.position.copy(F.at(a + 0.07, b + 0.11, 0.07)); lamp2.quaternion.copy(F.q); k.scene.add(lamp2);
-    const pose = (u) => arm.quaternion.copy(F.q).multiply(EU(0.5 + 2.1 * u, 0, 0));
+    const pose = (u) => arm.quaternion.copy(F.q).multiply(EU(0.5 + 2.1 * u, 0, 0)), all = [box, arm, lamp2];
     pose(0);
+    if (o.late) for (const m of all) m.visible = false;
     let work = 0, want = 0;
+    const whirl = e.whirl ? k.site.items.find((q) => q.name === e.whirl[0])?.g.userData[e.whirl[0]]?.[e.whirl[1]] : null;
+    if (whirl) (k.alive ??= []).push((t, dt) => { work += (want - work) * min(1, dt * 1.6); whirl.rotation.x += work * dt * (e.whirl[2] || 1.6); });
     if (it) { it.used = true; it.g.visible = true; k.keep = [...(k.keep || []), it]; (k.alive ??= []).push((t, dt) => { work += (want - work) * min(1, dt * 1.4); if (it.g.userData.work?.(work < 0.03 ? 0 : work, t) && e.beat) k.play(e.beat, 0.5); }); }
     return {
-      weight: 0.8, view: () => F.view({ look: [a, b + 0.02], far: 0.7, ...o.view }),
+      weight: 0.8, view: () => F.view({ look: [a, b + 0.02], far: 0.7, ...o.view }), begin() { for (const m of all) m.visible = true; },
       *own() {
         const h = k.right, tip = V(), at = V();
         yield* pull(k, { at: F.at(a, b + 0.09, 0.15), pulls: 1, long: 80, notch: 1, sound: "hand-none", grab: "hand-none", step(u, dt, down) { pose(u); tip.set(0, 0.17, 0).applyQuaternion(arm.quaternion).add(arm.position); k.busy(h); h.stiff = 24; at.copy(tip).addScaledVector(F.n, 0.02); h.aim(...around(at, F.u, h.elbow, 1, 0.028, 0.03), down ? "tight" : "rest"); } });
@@ -326,7 +335,7 @@ export const LABOURS = {
         e.glows?.forEach((id, i) => k.later(0.2 + i * 0.18, () => k.lights?.[id]?.(1)));
         if (e.look) { const [x, y, z] = e.look; k.stand(V().copy(F.view({ look: [a, b], far: 0.7, ...o.view }).p).addScaledVector(F.h, 0.25), V(x, y, z)); yield* wait(e.stay ?? 1.6); } else yield* wait(0.6);
       },
-      end() { want = e.machine ? 1 : 0; },
+      end() { want = e.machine || whirl ? 1 : 0; },
       last() { want = 1; },
     };
   },
@@ -426,11 +435,13 @@ export const LABOURS = {
   },
   // Something long is laid along a line: a cable, wire along posts, a garland. path: [[right, up, out], ...]; it follows his hand.
   cable(k, o) {
-    const F = frame(k, { free: true, ...o }), pts = o.path.map((p) => V(...p)), curve = new T.CatmullRomCurve3(pts, false, "catmullrom", 0.3), N = o.pieces || 26, len = curve.getLength(), r = o.r || 0.011, hex = o.hex ?? 0x26282a, doll = new Puppet(Array.from({ length: N }, () => (b) => b.rod(o.tile || "*plain", hex, 0, 0, -len / N / 2 - 0.004, 0, 0, len / N / 2 + 0.004, r, 7))), clips = new Puppet(pts.map(() => (b) => (o.bulbs ? b.cyl("*metal", IRON, 0, -0.03, 0, 0.012, 0.03, 8).ball("!plain", 0xffd48a, 0, -0.055, 0, 0.03, 0.036, 0.03, 10, 7) : b.box("*metal", 0xb9c3c8, 0, -0.012, 0, 0.05, 0.024, 0.024).ball("*metal", 0xd0a040, 0, 0, 0.012, 0.007, 0.007, 0.006, 8, 5)))), g = F.group(), M = new T.Matrix4();
+    const F = frame(k, { free: true, ...o }), pts = o.path.map((p) => V(...p)), curve = new T.CatmullRomCurve3(pts, false, "catmullrom", 0.3), N = o.pieces || 26, len = curve.getLength(), r = o.r || 0.011, hex = o.hex ?? 0x26282a, doll = new Puppet(Array.from({ length: N }, () => (b) => b.rod(o.tile || "*plain", hex, 0, 0, -len / N / 2 - 0.004, 0, 0, len / N / 2 + 0.004, r, 7))), clips = new Puppet(pts.map(() => (b) => (o.bulbs ? b.cyl("*metal", IRON, 0, -0.03, 0, 0.012, 0.03, 8).ball("!plain", 0xffd48a, 0, -0.068, 0, o.bulbs, o.bulbs * 1.2, o.bulbs, 10, 7) : b.box("*metal", 0xb9c3c8, 0, -0.012, 0, 0.05, 0.024, 0.024).ball("*metal", 0xd0a040, 0, 0, 0.012, 0.007, 0.007, 0.006, 8, 5)))), g = F.group(), M = new T.Matrix4();
     for (let i = 0; i < N; i++) doll.hide(i);
     pts.forEach((_, i) => clips.hide(i));
     g.add(doll.mesh, clips.mesh);
     const lay = (i) => { const u0 = i / N, u1 = (i + 1) / N, a = curve.getPointAt(u0), b = curve.getPointAt(u1), z = b.clone().sub(a).normalize(), x = V().crossVectors(UP, z).normalize(), y = V().crossVectors(z, x); doll.set(i, M.makeBasis(x, y, z).setPosition(a.add(b).multiplyScalar(0.5))); }, us = pts.map((p, i) => { let best = 0, bd = 9; for (let j = 0; j <= 60; j++) { const d = curve.getPointAt(j / 60).distanceTo(p); if (d < bd) { bd = d; best = j / 60; } } return i ? best : 0; }), light = o.bulbs ? lightOf(k, clips.mesh, { power: 0 }) : null;
+    // more: other lengths of it, laid while the hours fly.
+    const others = (o.more || []).map((path) => { const p2 = path.map((p) => V(...p)), c2 = new T.CatmullRomCurve3(p2, false, "catmullrom", 0.3), g2 = new T.Group(), n2 = p2.length, bits = new Puppet(Array.from({ length: N }, () => (b) => b.rod(o.tile || "*plain", hex, 0, 0, -c2.getLength() / N / 2 - 0.004, 0, 0, c2.getLength() / N / 2 + 0.004, r, 7))), dots = mesh((b) => { for (const p of p2) if (o.bulbs) b.cyl("*metal", IRON, p.x, p.y - 0.03, p.z, 0.012, 0.03, 8).ball("!plain", 0xffd48a, p.x, p.y - 0.068, p.z, o.bulbs, o.bulbs * 1.2, o.bulbs, 10, 7); else b.box("*metal", 0xb9c3c8, p.x, p.y - 0.012, p.z, 0.05, 0.024, 0.024); }), lamps = o.bulbs ? lightOf(k, dots, { power: 0 }) : null; for (let i = 0; i < N; i++) bits.hide(i); dots.visible = false; g2.add(bits.mesh, dots); g.add(g2); k.drops.push(() => bits.dispose()); void n2; return { bits, dots, lamps, c2, mid: c2.getPointAt(0.5), lay: (i) => { const a = c2.getPointAt(i / N), b = c2.getPointAt((i + 1) / N), z = b.clone().sub(a).normalize(), x = V().crossVectors(UP, z).normalize(), y = V().crossVectors(z, x); bits.set(i, M.makeBasis(x, y, z).setPosition(a.add(b).multiplyScalar(0.5))); } }; });
     return {
       weight: 1, view: () => F.view({ look: [pts[0].x * 0.5 + pts[pts.length - 1].x * 0.5, pts[0].y * 0.5 + pts[pts.length - 1].y * 0.5], far: 0.95, ...o.view }),
       *own() {
@@ -442,9 +453,15 @@ export const LABOURS = {
           move: (p, u, down) => { k.busy(h); h.stiff = 24; h.aim(V().copy(p).addScaledVector(F.n, 0.05).addScaledVector(UP, -0.03), Hand.turn(V().copy(F.n).negate().addScaledVector(UP, 0.5).addScaledVector(F.u, -0.3), V().copy(UP).multiplyScalar(0.6).addScaledVector(F.n, 0.8)), down ? "pinch" : "rest"); } });
         pts.forEach((p, i) => { if (us[i] >= 0) { us[i] = -1; clips.put(i, p); } });
         k.rest(8);
-        if (light) { k.play("hand-click"); yield* over(0.4, (u) => light(u)); k.play("hand-lamp"); }
+        if (light && !others.length) { k.play("hand-click"); yield* over(0.4, (u) => light(u)); k.play("hand-lamp"); }
         yield* wait(0.25);
       },
+      rest: others.length ? function* () {
+        const v0 = F.view({ look: [others[0].mid.x, others[0].mid.y], ...o.view, ...o.wide }), all = others.flatMap((q) => Array.from({ length: N }, (_, i) => ({ at: F.at(...q.c2.getPointAt((i + 0.5) / N).toArray()), puff: 0, go: (u) => { if (u > 0) { q.lay(i); if (i === N - 1) q.dots.visible = true; } } })));
+        yield* k.lapse(all, { sec: o.sec || 1.9, view: v0, front: F.n, also: k.spare() });
+        for (const q of others) q.dots.visible = true;
+        if (light) { k.play("hand-click"); yield* over(0.4, (u) => { light(u); for (const q of others) q.lamps?.(u); }); k.play("hand-lamp"); }
+      } : undefined,
     };
   },
 };
