@@ -8,6 +8,8 @@ more(({ tone, hiss, rnd, sfx, echo }) => {
   const wood = (t, f, v) => { tone(f, t, 0.08, 0.3 * v, "triangle", sfx(), 0.001, 0.72); tone(f * 2.06, t, 0.04, 0.1 * v, "sine", sfx(), 0.001, 0.8); thud(t, f * 0.5, 0.32 * v); hiss(t, 0.022, 1600, 0.26 * v); };
   const ticks = (t, n, from, to, v) => { let a = t; for (let i = 0; i < n; i++) { const u = i / n; tone(rnd(2100, 2500), a, 0.014, 0.05 * v * (1 - u * 0.6), "square", sfx(), 0.001, 0.8); hiss(a, 0.01, 5200, 0.12 * v * (1 - u * 0.6)); a += from + (to - from) * u; } };
   return {
+    // He rummages in rust and tries a nut with the spanner.
+    scrap(t, v) { for (let i = 0; i < 3; i++) hiss(t + i * 0.1 + rnd(0, 0.04), 0.08, rnd(1500, 3000), 0.15 * v, { attack: 0.02 }); if (Math.random() < 0.6) for (let i = 0; i < 4; i++) { hiss(t + 0.22 + i * 0.05, 0.014, rnd(3000, 3900), 0.2 * v, { q: 2.4 }); tone(rnd(1450, 1700), t + 0.22 + i * 0.05, 0.018, 0.03 * v, "square", sfx(), 0.001, 0.8); } else { tone(rnd(300, 420), t + 0.24, 0.22, 0.05 * v, "sawtooth", sfx(), 0.05, rnd(1.15, 1.5)); ring(t + 0.3, [980, 1560, 2380], 0.09, 0.04 * v); } },
     "rig-open"(t, v) { thud(t, 82, 0.4 * v, 0.2); hiss(t, 0.3, 520, 0.12 * v, { type: "lowpass", attack: 0.08 }); wood(t + 0.05, 176, 0.35 * v); tone(118, t + 0.08, 0.7, 0.02 * v, "sawtooth", sfx(), 0.12, 1.01); },
     "rig-take"(t, v) { ring(t, [1320, 2110, 3170], 0.07, 0.04 * v); hiss(t, 0.09, 1900, 0.13 * v, { attack: 0.02, bend: 1.5 }); },
     "rig-fly"(t, v) { hiss(t, 0.42, 620, 0.17 * v, { attack: 0.16, bend: 2.5, q: 0.8 }); },

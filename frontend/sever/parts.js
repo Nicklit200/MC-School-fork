@@ -5,6 +5,7 @@ import { lockOf } from "./roads.js";
 import { ALL, PARTS, SAYS, chance, got as gathered, isBeyond, isFar, loot, needs, news, own } from "./cycle.js";
 import { LIE, RUNS, SET, WHOLE, due, found, got as whole, kept, says } from "./wheels.js";
 import * as grom from "./grom.js";
+import { grant } from "./stock.js";
 
 export function createParts(g) {
   const { s } = g;
@@ -81,15 +82,16 @@ export function createParts(g) {
     },
     // He opens a box: if there is one of them in it, he hears it before he sees it.
     look(o) { if (o.t === "crate" && chance(s, o.loot)) { rang = now(); g.play("bell"); } },
-    // The first time he comes near enough on this trip, he sees something in the grass.
+    // The first time he comes near one of them, he says what they are good for. The frame he announces every time.
     glimpse() {
       // A part of the motorcycle or of the car: he sees it before he can reach it.
       const near = (v) => v.piece && !v.empty && !v.told && (!v.R || v.R.open) && !(s.l || 0) && Math.hypot(v.x - s.x, v.z - s.z) < 7, at = g.world.objects.find(near) || g.world.place?.finds.find(near);
       if (at) { at.told = true; g.speak(LIE[at.piece].spy); }
-      const o = g.world.objects.find((v) => v.t === "wreck");
-      if (!o || o.empty || o.told || Math.hypot(o.x - s.x, o.z - s.z) > (o.fill.frame ? 9 : 7.5)) return;
+      const o = g.world.objects.find((v) => v.t === "wreck" && !v.empty && !v.told && Math.hypot(v.x - s.x, v.z - s.z) < (v.fill.frame ? 9 : 7.5));
+      if (!o) return;
       o.told = true;
-      g.speak(o.fill.frame ? SAYS.frame : SAYS.wreck);
+      if (o.fill.frame) g.speak(SAYS.frame);
+      else if (!s.count["once:wreck"]) { s.count["once:wreck"] = 1; g.speak(SAYS.wreck); }
     },
     // He takes a part of the motorcycle or of the car from where it lies. Wheels of one kind fit into one cell.
     lift(o) {
@@ -101,17 +103,26 @@ export function createParts(g) {
       g.burst(o.x, 0.5, o.z, [0x8a9092, 0x5a4a3a, 0x9a5a34], 11, 0.9, 0.07);
       g.changed();
     },
-    // He has searched it. What he takes is gone from it, and without room for it he can come back.
+    // He has searched an old bicycle: one part is his, or nothing. No window opens. Without any room with him it lies at home then,
+    // see grant() in stock.js: such a thing is never lost.
     strip(o) {
-      const k = loot(s, o.fill), most = k === "bolts" ? 2 : 1, n = most - g.bring(s, k, most);
-      if (!n) return g.fail("Ваш инвентарь полон");
-      o.fill.got = k;
+      const k = loot(s, o.fill);
+      o.fill.got = k || "no";
       o.empty = true;
-      g.world.restyle(o);
-      g.burst(o.x, 0.4, o.z, [0x9a5a34, 0x6e4a34, 0x8d8238], 9, 0.8, 0.07);
+      // Only the frame is seen no more: all the others were rust before and still are.
+      if (o.fill.frame) g.world.restyle(o);
+      g.burst(o.x, 0.4, o.z, [0x9a5a34, 0x6e4a34, 0x8d8238], 7, 0.7, 0.06);
+      if (!k) {
+        g.float("Пусто");
+        g.play("drop");
+        const n = (s.count["once:rust"] = (s.count["once:rust"] || 0) + 1);
+        if (n % 3 === 1) setTimeout(() => g.speak(SAYS.empty[Math.floor(n / 3) % SAYS.empty.length]), 500);
+        return g.changed();
+      }
+      const had = s.bag.reduce((a, v) => a + (v?.k === k ? v.n : 0), 0);
+      grant(s, k, 1);
+      g.gain(k, 1, s.bag.reduce((a, v) => a + (v?.k === k ? v.n : 0), 0) > had ? "" : " на склад");
       g.play("clang");
-      // Of a part the card tells him.
-      if (k === "bolts") g.float("+" + n + " " + ITEMS[k].name);
       g.changed();
     },
   };

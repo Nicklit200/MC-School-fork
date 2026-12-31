@@ -79,9 +79,9 @@ export function fresh() {
     places: {}, open: {},
     // What the radio has told him of and what he has found himself, see events.js. Which wood he is in: wild, see wild.js.
     signs: [],
-    // The bicycle, see cycle.js: boxes without a part of it since the last one, what he was told of, the wreck of this trip, and
+    // The bicycle, see cycle.js: boxes without a part of it since the last one, what he was told of, the old bicycles of this trip, and
     // whether he rides it on this outing, or the motorcycle: "moto". tank: a canister of petrol that is in it already.
-    cycle: { dry: 0, had: { bikeframe: 0, wheel: 0, chain: 0, bikebar: 0, bikeseat: 0, bike: false }, wreck: null, out: false, tank: 0 },
+    cycle: { dry: 0, had: { bikeframe: 0, wheel: 0, chain: 0, bikebar: 0, bikeseat: 0, bike: false }, wrecks: [], out: false, tank: 0 },
     // What he has put together so far on the stands at home: { bike: { bikeframe: 1, wheel: 2 }, moto: {...} }, see rig.js.
     rig: {},
     // What he sits on right now: "bike", "moto", "grom", or "" when he is on his feet, see saddle.js.
