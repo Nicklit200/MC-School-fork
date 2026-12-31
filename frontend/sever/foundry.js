@@ -317,6 +317,7 @@ export function foundry(k, o) {
           spray(V().copy(home).addScaledVector(UP, 0.13), UP, 14, 1, 0.9);
           yield* over(0.12, (u) => { bath.u.flash.value = 0.6 * (1 - u); });
         }
+        if (m.coal) say("");
         bath.u.flash.value = S.pile = 0; lampAt.copy(F.at(0.1, 0.86, z + 0.05));
         // ---------- out of the fire, by himself ----------
         k.rest(9);
