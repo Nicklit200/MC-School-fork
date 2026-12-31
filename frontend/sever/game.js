@@ -64,6 +64,9 @@ import { createSaddle } from "./saddle.js";
 import { car, twin } from "./car.js";
 import { follow } from "./parking.js";
 import { createCircuits } from "./circuits.js";
+import { isWild, placeOf as pointOf, setOut, titleOf as woodOf, wake as wakeWild } from "./wild.js";
+import { KINDS as HAPPENED, createHappening, prize } from "./events.js";
+import { createRadio } from "./radio.js";
 
 // The version of the friends keeps its game under names of its own, see kent/saves.js.
 const $ = (id) => document.getElementById(id), KEY = "mindcrafti.sever.v2", OLD = "mindcrafti.sever.v1", BEFORE = "mindcrafti.sever.before";
@@ -403,6 +406,8 @@ const event = (k, n) => { note(s, k, n); quests(); hudAt = 0; };
 // Travelling and spawning.
 function load(arrive) {
   world?.clear();
+  // From before the woods were different every time: he wakes up in a new one, where one comes in.
+  if (wakeWild(s)) arrive = true;
   foes.forEach((f) => { scene.remove(f.g); dispose(f.g); });
   corpses.forEach((c) => removeCorpse(c));
   foes = [];
@@ -441,6 +446,7 @@ function load(arrive) {
   invite.enter();
   kinds.clear();
   circuit.enter();
+  happening.enter();
   floorY = world.floor(s.x, s.z, s.l || 0);
   if (s.wave) spawnWave();
   life.start();
@@ -527,7 +533,7 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
     onStab() { if (!trial) { s.gear.knife = null; save(); } },
     onEnd(done, how) {
       // After a short ride its last picture stays until it is dark: the place he comes from is put away already.
-      if (done && tour) { away = paused = true; veil.firstElementChild.textContent = "В пути: " + ZONES[i].name; veil.className = "on"; return void setTimeout(() => { runner = null; document.body.classList.remove("running"); last = performance.now(); arrive(i, goal2); }, 420); }
+      if (done && tour) { away = paused = true; veil.firstElementChild.textContent = "В пути: " + roadTo(i); veil.className = "on"; return void setTimeout(() => { runner = null; document.body.classList.remove("running"); last = performance.now(); arrive(i, goal2); }, 420); }
       runner = null;
       // Once more: dark at once, the place behind is put away.
       if (how === "again") { veil.style.transition = "none"; veil.className = "on"; void veil.offsetWidth; veil.style.transition = ""; }
@@ -556,11 +562,14 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
   last = performance.now();
   veil.className = "";
 }
+// What is written while he is on his way: a wood is called by its point on the map.
+const roadTo = (i) => (isWild(i) && pointOf(s.bound)) || ZONES[i].name;
 // Whoever he leads knows a path home around the fog, nobody has to run with him. All other trips have to wait.
 // The same when the car has broken down on the way: the mechanic comes for both of them.
 const journey = (i) => (mate && i !== s.zone ? { road: null, back: false, stop: i, free: 1, [i ? "wait" : "guide"]: mate.name } : towed(s) && !i ? { road: null, back: false, stop: 0, free: 1, tow: FOLK.mechanic.name } : trip(s, s.zone, i));
 // Where he is on his way to, and to which of the many woods: also when the page is loaded again before he is there.
 function bound(i, spot = null) { if (i === undefined) delete s.due; else s.due = i; if (spot) s.dueAt = spot; else delete s.dueAt; }
+// spot: which wood or mine it is, a point of the map, see atlas.js.
 function travel(i, spot = null) {
   if (s.wave) return say("Сначала отбейте атаку");
   if (away) return;
@@ -570,6 +579,7 @@ function travel(i, spot = null) {
   // Something of his gets there, but he does not sit on it: then the mark leads to it.
   if (i !== s.zone && stand(i)) { toward(stand(i)); return say(lineOf(s, i)); }
   if (i && i !== s.zone && lockOf(s, i)) return say("Сначала очистите дорогу " + ZONES[lockOf(s, i).to].to.toLowerCase());
+  if (isWild(i)) s.bound = spot || null;
   if (!s.zone && i) {
     // A new outing begins at his own door, also after a run that went wrong.
     s.risen = false;
@@ -585,7 +595,7 @@ function travel(i, spot = null) {
   if (lap) return void runRoad(i, lap.road, { back: lap.back, tour: true, spot });
   const veil = $("fade"), text = (t) => (veil.firstElementChild.textContent = t);
   away = paused = true;
-  text("В пути: " + ZONES[i].name);
+  text("В пути: " + roadTo(i));
   veil.className = "on";
   play("open");
   const patience = setTimeout(() => text("Связь медленная, ещё немного"), 9000);
@@ -617,6 +627,7 @@ function arrive(i, spot = null) {
   parts.hide();
   // What the masters could do until now they have done with what was there: what he brings comes after that.
   mastered(works.work(s));
+  happening.leave();
   s.zone = i;
   s.l = 0;
   s.open = {};
@@ -627,6 +638,7 @@ function arrive(i, spot = null) {
   const got = i || !s.count["open:chest"] ? null : { ...unload(s), from: homeMade() };
   if (tow && got) got.from.unshift({ who: FOLK.mechanic.name, things: [], more: "притащил «Гром» на тросе, нужна сталь", lack: [] });
   if (got?.lack.length && s.news) s.news.full = true;
+  setOut(s, i);
   regrow(s, i);
   load(true);
   survey();
@@ -646,7 +658,7 @@ function arrive(i, spot = null) {
   paused = false;
   // The card of what he brought says that he is home.
   if (got?.moved.length || got?.lack.length || got?.from.length) $("banner").className = "";
-  else banner(ZONES[i].risk, ZONES[i].name);
+  else banner(ZONES[i].risk, woodOf(s, i));
   event("zone:" + i);
   // The pistol broke in the fog.
   if (got) brought(got);
@@ -680,7 +692,8 @@ function brought({ moved, lack, from = [] }, first) {
   if (moved.length || first || lack.length || from.length) panel.brought(moved, first, lack, from);
 }
 function spawn(kind, x, z, o = {}) {
-  const spec = FOES[kind], r = spec.animal ? beast(kind) : infected(kind, o.v), at = { x, z, l: o.l || 0 };
+  // as: he is not quite like the others of his kind, see den in eventprops.js.
+  const spec = o.as ? { ...FOES[kind], ...o.as } : FOES[kind], r = spec.animal ? beast(kind) : infected(kind, o.v), at = { x, z, l: o.l || 0 };
   unstick(at);
   scene.add(r.g);
   r.g.scale.setScalar(spec.size);
@@ -957,6 +970,8 @@ function chores() {
   if (new1) { if (!bubble.asks(resident(new1))) meet(new1); return; }
   // Another voice, from under the ground: see circuit.js.
   if (quiet && circuit.calling(clock - homeAt) && !bubble.busy) return circuit.call();
+  // And the little radio, which knows what has happened in the woods: see radio.js.
+  if (read && !bubble.busy && radio.call(clock - homeAt)) return;
   for (const p of Object.keys(SPOT)) if (read && clock - homeAt > 0.5 && rested(s) && calling(s, p) && !s.count[heard(p)] && s.time - (s.count.called ?? -1e9) > 300) return call(p);
   for (const k of Object.keys(FOLK)) {
     const id = line(s, k)?.id || "", was = lately[k], done = "errand:" + (k === "gunsmith" ? "" : k + ":") + was;
@@ -1479,6 +1494,8 @@ function inspect(f) {
   world.place.remember(f);
   world.place.redraw(f);
   event("search");
+  // The best box of an aeroplane or of a column of the army may hold a blueprint, see prints.js.
+  if (f.o.print) prize({ s, banner, play, gainXp, save }, f.o.print);
   openFind(f);
 }
 // The first gun of the game: he takes it into his hand, and is told that it does not last for ever.
@@ -1962,6 +1979,10 @@ const kinds = createKinds(Object.setPrototypeOf({
 }, helpers));
 
 // What works in the bunker and in the trading city, see circuits.js. land: a lift brings him somewhere else in the same place.
+// What the radio at home tells of, see radio.js. can: a place he could go to now.
+const radio = createRadio({ s, play, save, speak, say: (who, list, long) => bubble.say(who, list, long), can: (i) => !lockOf(s, i) && !grounded(s, i), after: (ms, fn) => setTimeout(() => { if (!s.zone && !paused) fn(); }, ms) });
+// What has happened in this wood, see events.js.
+const happening = createHappening({ s, get world() { return world; }, get foes() { return foes; }, speak, save, busy: () => bubble.busy || paused || combat > 0 || $("banner").className === "on" });
 const circuit = createCircuits(Object.setPrototypeOf({
   halo: sprite([[0, "#ffffffc0"], [0.45, "#ffffff70"], [1, "#ffffff00"]]), fail, event, noise, damage, follows: () => errand(s)?.line, hurtAround: (...a) => kinds.hurtAround(...a), later: (ms, fn) => setTimeout(fn, ms), job(j) { way = null; job = j; },
   float: (text, cls) => float(s, text, cls), get gone() { return paused; }, torch: fireLight, faces: views, window: (id) => panel.open(id), shut: () => !!panel.mode, note: (key, n) => note(s, key, n), say,
@@ -2596,7 +2617,7 @@ function smash(b) {
 }
 
 // What the campaign asks for, translated into a place on the map or a button.
-const HOME = ["truck", "house", "chest", "fire", "radio", "siren", "furnace", "fort", "field"], CRATES = ["crate:1", "crate:2", "crate:3"], SOURCE = { log: ["stick", "tree"], birchlog: ["birch:1", "birch:9"], oaklog: ["oak:9", "oak:4", "oak:11"], maplelog: ["maple:11", "maple:5"], stone: ["pebble", "rock"], iron: ["ore:2", "ore:10"], copper: ["copper:2"], coal: ["coal:2", "coal:10"], potato: ["tuber:4"], cabbage: ["kale:4"], corn: ["maize:4"], gourd: ["patch:4"], powder: ["crate:2", "crate:3"], fiber: ["grass"], hide: ["deer:1"], meat: ["deer:1"], nails: CRATES, tape: CRATES, bolts: CRATES, chip: ["cache:3"], lead: ["lead:10"], titan: ["titan:10"], sulfur: ["sulfur:10"], plastic: ["crate:3", "crate:2"], berry: ["bush"], motor: ["find:4"], battery: ["find:6"], kevlar: ["find:5"] };
+const HOME = ["truck", "house", "chest", "fire", "radio", "siren", "furnace", "fort", "field"], CRATES = ["crate:1", "crate:2", "crate:3", "crate:9", "crate:10", "crate:11"], SOURCE = { log: ["stick", "tree"], birchlog: ["birch:1", "birch:9"], oaklog: ["oak:9", "oak:11", "oak:4"], maplelog: ["maple:11", "maple:5"], stone: ["pebble", "rock"], iron: ["ore:2", "ore:10"], copper: ["copper:2"], coal: ["coal:2", "coal:10"], potato: ["tuber:4"], cabbage: ["kale:4"], corn: ["maize:4"], gourd: ["patch:4"], powder: ["crate:2", "crate:3"], fiber: ["grass"], hide: ["deer:1", "deer:9"], meat: ["deer:1", "deer:9"], nails: CRATES, tape: CRATES, bolts: CRATES, chip: ["cache:3"], lead: ["lead:10"], titan: ["titan:10"], sulfur: ["sulfur:10"], plastic: ["crate:3", "crate:2", "crate:10"], berry: ["bush"], motor: ["find:4"], battery: ["find:6"], kevlar: ["find:5"] };
 // The rare parts of the bicycle lie in boxes he can walk to. A wreck in the grass he has to find himself.
 SOURCE.wheel = SOURCE.chain = ["crate:1", "crate:2"];
 // Can he get it right where he is?
@@ -2606,7 +2627,7 @@ const isHere = (v) => { const [t, z] = v.split(":"), tool = NODES[t]?.tool; retu
 const placeOf = (v) => +v.split(":")[1] || 0, inReach = (v) => !grounded(s, placeOf(v));
 const sourceOf = (k) => { const all = SOURCE[k] || []; return all.filter(isHere).at(-1) || all.find((v) => inReach(v) && !firstLock(s, placeOf(v))) || all.find(inReach) || all[0] || ""; };
 // What had not grown again yet when he came to a place. Until it has, everything else that is missing comes first.
-const bare = {}, dry = (v) => s.time - bare[v] < REGROW;
+const bare = {}, dry = (v) => !isWild(placeOf(v)) && s.time - bare[v] < REGROW;
 function survey() {
   for (const v of new Set(Object.values(SOURCE).flat())) {
     const [t, z] = v.split(":");
@@ -2745,7 +2766,7 @@ function toPart(k) {
 const opens = (g) => { const l = SPOT[g]?.tool || []; return !l.length || led(s, s.cast[g]) || l.some((k) => has(k) && (k !== "cutter" || has("disc"))) ? [] : [l[0]]; };
 // Where something of this kind is: the nearest one here, or the place where it can be found.
 function spot(g, z, task = {}) {
-  if (g === "deer") z = 1;
+  if (g === "deer") z = s.zone === 9 ? 9 : 1;
   if (g === "zone") return { zone: +z };
   // What he needs for it: without the pick he would stand before the vein for nothing.
   let tools = [], tip;
@@ -2791,12 +2812,12 @@ function goalFor(g, z, task) {
   if (own && !mark) return { zone: 0, tip };
   // In the middle of a fight that is about something else than a place there is no mark.
   if (at) return mark === false ? {} : { at: mark || at.sill || (at.t === "garage" && at.desk) || at, ...(tip ? { tip } : {}) };
-  if (world.place) return { zone: 0 };
+  if (world.place && !isWild(s.zone)) return { zone: 0 };
   // Everything of this kind is gone here: a smaller source will do, and if there is none, another place.
   const base = (v) => v.split(":")[0], kin = Object.values(SOURCE).find((l) => l.some((v) => base(v) === g));
   if (!kin) return { at };
   const other = pickOf(world.objects.filter((o) => kin.some((v) => base(v) === o.t) && full(o) && (!o.node?.tool || findTool(s, o.node.tool))));
-  return other ? { at: other } : { zone: s.zone ? 0 : 1, tip: ["crate", "cache"].includes(g) ? "Ящики здесь пусты. К новой вылазке они снова полны" : "Здесь всё собрано, новое отрастает не сразу" };
+  return other ? { at: other } : { zone: s.zone ? 0 : 1, tip: ["crate", "cache"].includes(g) ? (isWild(s.zone) ? "Ящики здесь пусты. В другом месте найдутся новые" : "Ящики здесь пусты. К новой вылазке они снова полны") : isWild(s.zone) ? "Здесь всё собрано. В следующий раз будет другое место" : "Здесь всё собрано, новое отрастает не сразу" };
 }
 const goalZone = () => goal().zone;
 // What is still missing for the meat over the campfire: meat, wood, or only the way to it.
@@ -2806,7 +2827,7 @@ function stoke() {
     // Whoever has just shot a deer often forgets to look what it carries.
     const prey = closest(corpses.filter((c) => !c.empty && c.store.list.some((v) => v?.k === "meat")));
     if (prey) return { at: prey, tip: "Заберите мясо" };
-    return s.zone === 1 ? { at: closest(foes.filter((f) => f.kind === "deer")) || closest(foes.filter((f) => f.kind === "wolf")), tip: "Нужно сырое мясо" } : { zone: 1, tip: "Сырое мясо дают олени и волки" };
+    return s.zone === 1 || s.zone === 9 ? { at: closest(foes.filter((f) => f.kind === "deer")) || closest(foes.filter((f) => f.kind === "wolf")), tip: "Нужно сырое мясо" } : { zone: 1, tip: "Сырое мясо дают олени и волки" };
   }
   if (!pit.most(home)) {
     const wood = closest(world.objects.filter((o) => o.t === "stick" || (isTree(o.t) && findTool(s, "axe"))));
@@ -2975,6 +2996,9 @@ function radar() {
   }
   for (const o of world.objects) if (isFort(o.built) || o.ruin) { const q = o.ruin ? 0 : o.built.hp / fortHp(o.built, s), a = Math.abs(Math.cos(o.rot)) > 0.5 ? (o.ruin ? [0.4, 0] : [1, 0]) : o.ruin ? [0, 0.4] : [0, 1]; c.strokeStyle = q > 0.6 ? "#e8d9b0" : q > 0.3 ? "#ffb03a" : "#ff5140"; c.lineWidth = 6; c.beginPath(); c.moveTo(...spot({ x: o.x - a[0], z: o.z - a[1] })); c.lineTo(...spot({ x: o.x + a[0], z: o.z + a[1] })); c.stroke(); }
   for (const f of foes) { if (hidden(f) || f.dormant || (f.l || 0) !== L) continue; const [x, y] = spot(f); stamp(x, y, f.spec.animal ? f.kind : "zombie", isBoss(f) ? 44 : big ? 30 : 34, f.spec.hue || (!f.spec.animal && !f.alert ? "#e0705f" : null)); }
+  // What has happened here, from the moment he knows of it.
+  const what = !L && happening.mark();
+  if (what) stamp(...pinned(spot(what)), HAPPENED[what.kind].icon, 40);
   // Whoever knocks can be seen as well: rings go out from him.
   if (den.wave) { const [x, y] = pinned(spot(den.o)); for (const u of [den.wave, den.wave - 0.28, den.wave - 0.56]) if (u > 0) { c.strokeStyle = "rgba(143,232,180," + 0.9 * (1 - u) + ")"; c.lineWidth = 4; c.beginPath(); c.arc(x, y, 12 + u * 34, 0, 7); c.stroke(); } }
   if (mate) { const [x, y] = spot(mate); stamp(x, y, "friend", 34); }
@@ -3090,6 +3114,7 @@ function update(dt) {
   if (paused) return;
   circuit.step(dt);
   if (paused) return;
+  happening.tick(dt);
   // How he is stands over his head, or the hero would learn too late that he is in trouble.
   // Nobody walks with a hero who has nobody with him: whatever ended it, his figure goes too.
   if (mate && !s.follow) escort();
@@ -3365,4 +3390,4 @@ export const ready = textures.then(async () => {
 setInterval(() => { if (world && !paused) save(); }, 4000);
 // travel: as if he had sat on whatever he needs for it, and there he gets off, for tests. leave: as he is.
 if (import.meta.env.DEV) window.sever = { s, scene, level, roast, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel: (i, spot) => { const k = afoot(s, i); lands = true; if (["bike", "moto", "grom"].includes(k)) s.riding = k; else if (k === "feet") s.riding = ""; return i > 7 && i !== s.zone && grounded(s, i) ? prepare(i, sharp()).then(() => arrive(i, spot)) : travel(i, spot); }, leave: travel, spawn, update, animate, raising, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, builder, place, make, give: (k, n) => give(s, k, n), render: () => { R.setClearColor(scene.fog.color, 1); R.render(scene, cam); }, info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, improve, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
-if (import.meta.env.DEV) Object.defineProperties(Object.assign(window.sever, { table, founding, orders, cars, saddle, toward, hurtHero: (n) => damage(n, "зомби"), press: (v) => (using = v), stick: (x, z) => (joy = { x, z }), life, plots, combine: den.of("cab"), patrol, load, ally, moment, bubble, invite, say, news, hero: () => hero, unbar, kill, kinds, circuit, hit: kill, hud }), { slowed: { get: () => slowed }, aim: { get: () => aim } });
+if (import.meta.env.DEV) Object.defineProperties(Object.assign(window.sever, { table, founding, orders, cars, saddle, toward, hurtHero: (n) => damage(n, "зомби"), press: (v) => (using = v), stick: (x, z) => (joy = { x, z }), life, plots, combine: den.of("cab"), patrol, load, ally, moment, bubble, invite, say, news, hero: () => hero, unbar, kill, kinds, circuit, happening, arrive, R, hit: kill, hud }), { slowed: { get: () => slowed }, aim: { get: () => aim } });

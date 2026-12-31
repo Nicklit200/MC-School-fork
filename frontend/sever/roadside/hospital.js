@@ -374,4 +374,4 @@ export const hospital = {
   },
 };
 // Whatever the army has left on this road stands on the one to the bunker as well.
-export { bags, hedgehog, nest, wire };
+export { bags, hedgehog, nest, tent, wire };

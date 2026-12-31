@@ -7,6 +7,7 @@ import { ITEMS } from "./data.js";
 import { AGAIN, POOLS, hash, roll } from "./loot.js";
 import { STANDS, small } from "./moto.js";
 import { PAPERS } from "./papers.js";
+import { isWild } from "./atlas.js";
 import { due, lies } from "./wheels.js";
 
 const P = Math.PI, E = P / 2, { goods, bottle, wob } = kit;
@@ -183,12 +184,14 @@ const KINDS = {
   part: { prize: true, name: "Деталь", open: true, cells: () => [[0, 0, 0, 0.3, 0.3, 0.3]] },
   // A canister that somebody left behind: full again after a while, like every box.
   jerry: { name: "Канистра", pool: "petrol", open: true, loose: true, cells: () => [[0, 0, 0.12, 0.4, 0.42, 0.24]] },
+  // What somebody carried on his back, see eventprops.js.
+  bag: { name: "Рюкзак", pool: "suitcase", cells: () => [[-0.13, 0.52, 0.1, 0.24, 0.2, 0.22], [0.13, 0.52, 0.1, 0.24, 0.2, 0.22], [-0.2, 0, 0.42, 0.26, 0.2, 0.22], [0.16, 0, 0.46, 0.26, 0.2, 0.22]], lid: () => {} },
   hive: { name: "Улей", pool: "honey", cells: () => [[0, 1.0, 0.14, 0.3, 0.3, 0.26]], lid: () => {} },
 };
 // Which furniture can be searched at all. `loot: 0` switches it off, `loot: "tools"` picks another pool.
 export function findOf(name, o, zone) {
   let kind = o.burnt && name === "car" ? KINDS.wreck : name === "car" && o.lift ? null : KINDS[name];
-  if (!kind || o.loot === 0 || zone < 4) return null;
+  if (!kind || o.loot === 0 || (zone < 4 && !isWild(zone))) return null;
   if (kind.tier === undefined && o.loot === undefined && name === "shelf" && !["jars", "tins", "packs", "bottles", "medicine", "parts"].includes(o.goods)) return null;
   return kind;
 }
