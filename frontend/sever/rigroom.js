@@ -11,7 +11,7 @@ const P = Math.PI, { sin, cos, max } = Math, wob = (n) => (rand() - 0.5) * n;
 const picture = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
 export const LOOK = {
   shed: { wall: [0x9c8a6e, 0x8a795f, 0xaa987a], low: [0x857256, 0x77664c, 0x927e60], floor: "boards", rail: 0x5c4630 },
-  garage: { wall: [0xb4aea2, 0xa6a094, 0xc0baae], low: [0x4c7a6c, 0x446f62, 0x558576], floor: "stone", rail: 0x4a443c },
+  garage: { wall: [0x9d8f74, 0x93866b, 0xa6987d], low: [0x3a5f54, 0x35584d, 0x40675b], floor: "stone", rail: 0x3f5a50, kind: "plain" },
 };
 
 // ---------- pictures ----------
@@ -27,6 +27,15 @@ const pegs = () => picture(512, 288, (c, w, h) => {
 const evening = () => picture(256, 192, (c, w, h) => {
   const g = c.createLinearGradient(0, 0, 0, h); for (const [at, hue] of [[0, "#2c4a62"], [0.45, "#6f8f9c"], [0.7, "#e2b480"], [0.86, "#f08c4a"], [1, "#7a4a30"]]) g.addColorStop(at, hue); c.fillStyle = g; c.fillRect(0, 0, w, h);
   for (const [n, y, hue, big] of [[13, 0.96, "#3c5a5c", 0.8], [9, 1.04, "#1a2c2e", 1.25]]) for (let i = 0; i < n; i++) { const x = (i + 0.5 + wob(0.7)) * (w / n), t = h * (0.36 + rand() * 0.24) * big, s = 11 * big; c.fillStyle = hue; for (let k = 0; k < 5; k++) { const v = y * h - t + (k * t) / 5.6, r = s * (0.5 + k * 0.42); c.beginPath(); c.moveTo(x, v - s); c.lineTo(x + r, v + t / 4.4); c.lineTo(x - r, v + t / 4.4); c.fill(); } }
+});
+// Cast stone: grey, worn, with joints and a crack, and the marks of tyres.
+const stone = () => picture(1024, 1024, (c, w, h) => {
+  c.fillStyle = "#6a645c"; c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 260; i++) { const x = rand() * w, y = rand() * h, r = 20 + rand() * 90, g = c.createRadialGradient(x, y, 0, x, y, r), v = rand() < 0.5 ? "255,246,226" : "40,34,28"; g.addColorStop(0, "rgba(" + v + ",.055)"); g.addColorStop(1, "rgba(" + v + ",0)"); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
+  for (let i = 0; i < 5200; i++) { c.fillStyle = rand() < 0.5 ? "rgba(255,250,236,.1)" : "rgba(38,32,26,.13)"; c.fillRect(rand() * w, rand() * h, 1 + rand() * 2, 1 + rand() * 2); }
+  c.strokeStyle = "rgba(34,28,24,.62)"; c.lineWidth = 3; for (const u of [0.16, 0.42, 0.68, 0.94]) { c.beginPath(); c.moveTo(u * w, 0); c.lineTo(u * w, h); c.moveTo(0, u * h); c.lineTo(w, u * h); c.stroke(); }
+  c.strokeStyle = "rgba(38,30,26,.5)"; c.lineWidth = 1.6; c.beginPath(); let x = w * 0.7, y = h * 0.1; c.moveTo(x, y); for (let i = 0; i < 26; i++) { x += wob(26) - 5; y += 10 + rand() * 12; c.lineTo(x, y); } c.stroke();
+  for (const s of [0, 118]) { c.strokeStyle = "rgba(22,18,16,.13)"; c.lineWidth = 34; c.beginPath(); c.moveTo(w * 0.62 + s, h); c.quadraticCurveTo(w * 0.6 + s, h * 0.5, w * 0.74 + s, h * 0.2); c.stroke(); }
 });
 const stain = () => picture(128, 128, (c, n) => { for (let i = 0; i < 16; i++) { const x = n / 2 + wob(46), y = n / 2 + wob(40), r = 10 + rand() * 26, g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, "rgba(14,10,8,.36)"); g.addColorStop(0.7, "rgba(18,13,10,.2)"); g.addColorStop(1, "rgba(20,14,10,0)"); c.fillStyle = g; c.fillRect(0, 0, n, n); } });
 const halo = () => picture(128, 128, (c, n) => { const g = c.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); for (const [at, hue] of [[0, "rgba(255,240,205,1)"], [0.12, "rgba(255,218,150,.75)"], [0.35, "rgba(255,180,96,.26)"], [0.7, "rgba(255,150,70,.06)"], [1, "rgba(255,140,60,0)"]]) g.addColorStop(at, hue); c.fillStyle = g; c.fillRect(0, 0, n, n); });
@@ -52,14 +61,20 @@ export function room({ style = "garage", far = 1.95, round = 1.06, wide = 3.9 } 
   apart(6203, () => {
     const b = new Shop();
     // The floor: cast stone with its joints, or boards.
-    if (look.floor === "stone") { for (let i = -2; i < 4; i++) for (let j = -1; j < 3; j++) b.add("rock", box, [0x8e8a84, 0x868279, 0x949088][(i + j + 6) % 3], [i * 1.62 + 0.2, -0.03, z0 + 0.8 + j * 1.6], [1.61, 0.06, 1.59]); b.add("plain", box, 0x4c4843, [0.6, -0.05, 0.5], [wide * 2.6, 0.06, far * 5]); }
+    if (look.floor === "stone") {
+      const g = new T.PlaneGeometry(wide * 2.7, wide * 2.7).rotateX(-P / 2), m = new T.Mesh(g, like(stone(), 0.95));
+      g.setAttribute("color", new T.Float32BufferAttribute(new Float32Array(12).fill(1), 3));
+      m.position.set(0.5, 0, z0 + wide * 1.35 - 0.05);
+      m.receiveShadow = true;
+      root.add(m);
+    }
     else { b.add("plain", box, 0x1c120a, [0.6, -0.05, 0.5], [wide * 2.6, 0.06, far * 5]); for (let j = 0; j < 22; j++) for (let i = -1; i < 3; i++) { const l = 2.3, x = i * l + (j % 3) * 0.7 - 0.6; b.add("wood", box, [0x74624a, 0x68573f, 0x806d52, 0x6e5d45][(i + j * 3 + 4) % 4], [x, -0.02 + wob(0.004), z0 + 0.12 + j * 0.232], [l - 0.012, 0.05, 0.222], [0, wob(0.004), 0]); } }
     // The wall: boards standing side by side, the lower half in another colour, a rail between them, a beam on top.
     const n = Math.round((x1 - x0) / 0.24);
-    for (let i = 0; i < n; i++) { const x = x0 + (i + 0.5) * ((x1 - x0) / n), w = (x1 - x0) / n - 0.008; b.add("wood", box, look.low[(i * 7) % 3], [x, 0.52, z0 - 0.03 + wob(0.01)], [w, 1.06, 0.05], [0, 0, wob(0.004)]).add("wood", box, look.wall[(i * 5) % 3], [x, 2.0, z0 - 0.035 + wob(0.012)], [w, 1.95, 0.05], [0, 0, wob(0.004)]); }
+    for (let i = 0; i < n; i++) { const x = x0 + (i + 0.5) * ((x1 - x0) / n), w = (x1 - x0) / n - 0.008; b.add(look.kind || "wood", box, look.low[(i * 7) % 3], [x, 0.52, z0 - 0.03 + wob(0.01)], [w, 1.06, 0.05], [0, 0, wob(0.004)]).add(look.kind || "wood", box, look.wall[(i * 5) % 3], [x, 2.0, z0 - 0.035 + wob(0.012)], [w, 1.95, 0.05], [0, 0, wob(0.004)]); }
     b.add("plain", box, 0x120c08, [0.4, 1.5, z0 - 0.09], [wide * 2.2, 3.2, 0.04]).add("wood", box, look.rail, [(x0 + x1) / 2, 1.075, z0 + 0.012], [x1 - x0, 0.075, 0.06]).add("wood", box, look.rail, [(x0 + x1) / 2, 0.06, z0 + 0.01], [x1 - x0, 0.12, 0.05]).add("wood", box, 0x5a4028, [(x0 + x1) / 2, 2.82, z0 + 0.06], [x1 - x0, 0.2, 0.18]);
     // The wall on the left, running towards him, with a post in the corner.
-    const m = 13; for (let i = 0; i < m; i++) { const z = z0 + (i + 0.5) * 0.25; b.add("wood", box, look.low[(i * 7 + 1) % 3], [x0 - 0.03, 0.52, z], [0.05, 1.06, 0.242]).add("wood", box, look.wall[(i * 5 + 2) % 3], [x0 - 0.035, 2, z], [0.05, 1.95, 0.242]); }
+    const m = 13; for (let i = 0; i < m; i++) { const z = z0 + (i + 0.5) * 0.25; b.add(look.kind || "wood", box, look.low[(i * 7 + 1) % 3], [x0 - 0.03, 0.52, z], [0.05, 1.06, 0.242]).add(look.kind || "wood", box, look.wall[(i * 5 + 2) % 3], [x0 - 0.035, 2, z], [0.05, 1.95, 0.242]); }
     b.add("wood", box, look.rail, [x0 + 0.012, 1.075, z0 + m * 0.125], [0.06, 0.075, m * 0.25]).add("wood", box, 0x5a4028, [x0 + 0.06, 1.45, z0 + 0.06], [0.17, 2.9, 0.17]).add("wood", box, 0x5a4028, [x0 + 0.06, 2.82, z0 + m * 0.125], [0.18, 0.2, m * 0.25]);
     // The bench in the corner: a thick top on legs, a drawer, a vice, tins, a red box, an oil can.
     const X = x0 + 1.02, Z = z0 + 0.36;
@@ -117,7 +132,7 @@ export function room({ style = "garage", far = 1.95, round = 1.06, wide = 3.9 } 
     const oil = new T.Mesh(new T.PlaneGeometry(2.6, 1.7).rotateX(-P / 2), flat(stain(), { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     oil.position.set(round + 0.35, 0.004, 0.55);
     // Where the lamp falls on the floor it is brighter, softly to all sides.
-    const pool = new T.Mesh(new T.PlaneGeometry(5.6, 4.2).rotateX(-P / 2), flat(halo(), { transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0.2, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+    const pool = new T.Mesh(new T.PlaneGeometry(5.6, 4.2).rotateX(-P / 2), flat(halo(), { transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0.16, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
     pool.position.set(0.3, 0.005, 0.1);
     root.add(board, sky, oil, pool);
     // The light one sees: around the bulb, and a cone of it with dust.

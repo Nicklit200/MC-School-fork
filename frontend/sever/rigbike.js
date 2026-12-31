@@ -193,31 +193,31 @@ const metal = [
   (b) => { const c = [0, 0.985, 0.525]; b.lathe("chrome", STEEL, [[0, -0.052], [0.018, -0.05], [0.036, -0.034], [0.05, -0.004], [0.054, 0.018], [0.054, 0.026], [0.05, 0.03], [0.05, 0.026], [0.045, 0.02]], c, [P / 2, 0, 0], 32).lathe("lens", 0xfff0c8, [[0.049, 0.026], [0.04, 0.034], [0.02, 0.04], [0, 0.041]], c, [P / 2, 0, 0], 28).tube("chrome", IRON, [[0, 0.95, 0.52], [0, 0.93, 0.5], [0, 0.915, 0.462]], 0.009, { n: 8, seg: 10 }); },
 ];
 const nuts = [[-0.094, ...REAR.slice(1), -1], [-0.09, ...FORE.slice(1), -1], [0.03, 0.878, -0.262, 1], [0.094, ...REAR.slice(1), 1], [0.09, ...FORE.slice(1), 1]];
-const grip = (s) => [[s * 0.268, 1.1335, 0.246], [s * 0.306, 1.1205, 0.174], 0.0205], tapes = [grip(-1), grip(1), [mix(PEDAL, SEAT, 0.6), mix(PEDAL, SEAT, 0.76), 0.0215], [[0, 0.8835, 0.06], [0, 0.889, 0.17], 0.021], [mix(PEDAL, [0, 0.8, 0.49], 0.42), mix(PEDAL, [0, 0.8, 0.49], 0.6), 0.0245]];
+// Around the tubes of the frame first, and around the grips as soon as there is a handlebar, see AFTER in rig.js.
+const grip = (s) => [[s * 0.268, 1.1335, 0.246], [s * 0.306, 1.1205, 0.174], 0.0205], tapes = [[mix(PEDAL, [0, 0.8, 0.49], 0.42), mix(PEDAL, [0, 0.8, 0.49], 0.6), 0.0245], [mix(PEDAL, SEAT, 0.6), mix(PEDAL, SEAT, 0.76), 0.0215], [[0, 0.8835, 0.06], [0, 0.889, 0.17], 0.021], grip(-1), grip(1)];
 
 // ---------- the pieces ----------
 // k: which thing, at: what it turns around, and where one looks at it, see: [how far the stand is turned, how high one looks down,
-// how much closer], from: from where it comes, how: what his thumb does: push it in, or turn it until it is tight.
+// how much closer], from: from where it comes, how: what his thumb does: push it in, or turn it until it is tight. local: it is drawn
+// around its own middle, all the others where they are on the finished bicycle.
 const D = P / 180, side = (n) => n * D;
 export const LIFT = 0.17, MID = [0, 0.66, 0];
 export const BIKE = {
   lift: LIFT, mid: MID, wide: 1.02, high: 1.46,
   pieces: [
     { k: "bikeframe", at: [0, 0.66, 0.02], see: [side(64), 0.16, 1.06], from: [0, 0.5, 0], how: "push", way: [0, 1], sound: "frame", draw: frame },
-    { k: "wheel", at: REAR, see: [side(82), 0.12, 1.3], from: [0, -0.32, -0.1], how: "push", way: [0, -1], sound: "wheel", spin: true, draw: wheel },
-    { k: "wheel", at: FORE, see: [side(58), 0.12, 1.3], from: [0, -0.32, 0.06], how: "push", way: [0, -1], sound: "wheel", spin: true, draw: wheel },
+    { k: "wheel", at: REAR, see: [side(82), 0.12, 1.3], from: [0, -0.32, -0.1], how: "push", way: [0, -1], sound: "wheel", spin: true, local: true, draw: wheel },
+    { k: "wheel", at: FORE, see: [side(58), 0.12, 1.3], from: [0, -0.32, 0.06], how: "push", way: [0, -1], sound: "wheel", spin: true, local: true, draw: wheel },
     { k: "chain", at: [RINGS.x, 0.41, -0.33], see: [side(88), 0.1, 1.7], from: [-0.26, 0.1, 0], how: "hold", sound: "chain", chain: true },
     { k: "bikebar", at: [0, 1.07, 0.38], see: [side(38), 0.3, 1.55], from: [0, 0.3, -0.12], how: "push", way: [0, 1], sound: "bar", draw: handlebar },
     { k: "bikeseat", at: [0, 0.97, -0.2], see: [side(112), 0.32, 1.6], from: [0, 0.28, -0.1], how: "push", way: [0, 1], sound: "seat", draw: saddle },
     { k: "pedals", at: PEDAL, see: [side(76), 0.1, 1.7], from: [-0.3, 0, 0], how: "hold", sound: "pedal", crank: true, halves: [(b) => crank(b, -1), (b) => crank(b, 1)] },
     { k: "carrier", at: [0, 0.9, -0.71], see: [side(128), 0.3, 1.25], from: [0, 0.5, -0.1], how: "push", way: [0, 1], sound: "wood", draw: carrier },
-    ...nuts.map(([x, y, z, s], i) => ({ k: "bolts", at: [x, y, z], see: [side([80, 74, -72, -80, -76][i]), 0.12, 2.1], from: [s * 0.24, 0, 0], sound: "nut", nut: s, small: true, draw: (b) => b.nut([0, 0, 0], s) })),
-    ...tapes.map(([a, c, r], i) => ({ k: "tape", at: mix(a, c, 0.5), see: [side([52, -52, 96, 66, 72][i]), i < 2 ? 0.34 : 0.14, 1.9], from: [0, 0.2, 0.1], sound: "tape", wind: true, small: true, draw: (b) => b.wound(a.map((v, j) => v - mix(a, c, 0.5)[j]), c.map((v, j) => v - mix(a, c, 0.5)[j]), r) })),
+    ...nuts.map(([x, y, z, s], i) => ({ k: "bolts", at: [x, y, z], see: [side([80, 74, -72, -80, -76][i]), 0.12, 2.1], from: [s * 0.24, 0, 0], sound: "nut", nut: s, small: true, local: true, draw: (b) => b.nut([0, 0, 0], s) })),
+    ...tapes.map(([a, c, r], i) => ({ k: "tape", at: mix(a, c, 0.5), see: [side([72, 96, 66, 52, -52][i]), i > 2 ? 0.34 : 0.14, 1.9], from: [0, 0.2, 0.1], sound: "tape", wind: true, small: true, local: true, draw: (b) => b.wound(a.map((v, j) => v - mix(a, c, 0.5)[j]), c.map((v, j) => v - mix(a, c, 0.5)[j]), r) })),
     ...metal.map((draw, i) => ({ k: "ingot", at: [[0, 0.72, -0.72], [0, 0.72, 0.66], [RINGS.x, 0.47, -0.33], [0.12, 0.26, -0.18], [0, 0.98, 0.53]][i], see: [side([108, 60, 90, -72, 26][i]), [0.2, 0.18, 0.08, 0.1, 0.12][i], [1.3, 1.3, 1.6, 1.7, 2][i]], from: [[0, 0.3, -0.16], [0, 0.3, 0.16], [-0.3, 0, 0], [0.24, -0.1, 0], [0, 0.06, 0.34]][i], sound: "iron", lamp: i === 4, draw, whole: true })),
   ],
 };
-// Drawn around their own middle, all the others where they are on the finished bicycle.
-export const LOCAL = ["wheel", "pedals", "bolts", "tape"];
 // The chain with the two rings it runs over: { g, front, back, links }. front turns with the pedals, back with the wheel.
 export function chainset() {
   const g = new T.Group(), ring = (r, teeth, holes, at) => { const b = new Shop(), h = new T.Group(); sprocket(b, r, teeth, holes); b.mesh(h, { cast: false }); h.position.set(RINGS.x, at[1], at[2]); g.add(h); return h; };

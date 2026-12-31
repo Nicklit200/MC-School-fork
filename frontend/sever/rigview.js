@@ -7,7 +7,7 @@ import * as T from "three";
 import { ITEMS } from "./data.js";
 import { glyph } from "./icons.js";
 import { has, have, list, made, needs, no, on as onIt, progress, put, ready, RIG, DONE, WORD, full, whole } from "./rig.js";
-import { GHOST, LAMP, Shop } from "./rigkit.js";
+import { GHOST, LAMP, Shop, forged } from "./rigkit.js";
 import { room } from "./rigroom.js";
 import { motes } from "./worksite.js";
 import { MODELS } from "./rigmodels.js";
@@ -65,7 +65,7 @@ export function createRig(g) {
       q.in = onIt(s, k, spec.k) >= (k === "grom" ? 1 : n);
       if (kit.build) kit.build(q);
       else if (spec.chain) { const c = kit.chain(); q.chain = c; q.real.add(c.g); c.g.position.copy(q.local).negate(); }
-      else for (const draw of spec.halves || [spec.draw]) { const b = new Shop(), h = new T.Group(); draw(b); b.mesh(h, { cast: !spec.small }); if (!spec.halves && !kit.local.includes(spec.k)) h.position.copy(q.local).negate(); q.real.add(h); }
+      else for (const draw of spec.halves || [spec.draw]) { const h = new T.Group(); if (spec.batch) h.add(forged(spec.batch)); else { const b = new Shop(); draw(b); b.mesh(h, { cast: !spec.small }); } if (!spec.halves && !spec.local) h.position.copy(q.local).negate(); q.real.add(h); }
       // The same shape once more as pale light. It borrows the drawing, so it costs nothing but its picture.
       q.real.traverse((m) => { if (!m.isMesh) return; m.updateWorldMatrix(true, false); const o = m.isInstancedMesh ? Object.assign(new T.InstancedMesh(m.geometry, GHOST, m.count), { instanceMatrix: m.instanceMatrix, frustumCulled: false }) : new T.Mesh(m.geometry, GHOST); o.matrixAutoUpdate = false; o.matrix.copy(m.matrixWorld); o.matrixWorldNeedsUpdate = true; o.userData.lent = true; o.renderOrder = 4; q.ghost.add(o); });
       q.g.add(q.real, q.ghost);
@@ -273,12 +273,12 @@ export function createRig(g) {
       left -= dt;
       if (t > 0.42 && won.hidden) { won.textContent = DONE; won.hidden = false; }
       const up = soft(min(1, t / 0.7));
-      LAMP.value = 1 + up * 0.38;
+      LAMP.value = 1 + up * 0.26;
       spins.w += ((t > 0.35 && t < 2.3 ? 3.4 : 0) - spins.w) * min(1, dt * (t < 2.3 ? 2.4 : 1.3));
       spins.far += spins.w * dt;
       if (to) { to.yaw = kit.see[0] - 2 * P * soft(clamp((t - 0.5) / (left + t - 1.1), 0, 1)); eye.yaw = to.yaw; }
       if (Math.random() < dt * 26 && t < 2.6) { const a = rnd(0, 7), r = rnd(0.3, big); glow.add({ x: cos(a) * r, y: hall.high + rnd(0, 0.2), z: sin(a) * r, vx: rnd(-0.1, 0.1), vy: rnd(0.5, 1.2), vz: rnd(-0.1, 0.1), life: rnd(0.7, 1.4), s: rnd(0.006, 0.013), r: 1, g: rnd(0.7, 0.9), b: 0.4, a: 0.9, fall: -0.2, drag: 0.6 }); }
-      kit.cheer?.({ t, dt, play: g.play, pieces, sparks, body });
+      kit.cheer?.({ t, dt, play: g.play, pieces, puff: (at, n, f) => puff(body.localToWorld(v2.set(...at)), n, f), shake: (f) => kick(rnd(-f, f), rnd(-f, f), rnd(-f, f)) });
       if (!spins.rung && t > 0.55) { spins.rung = true; kit.ring(g.play); }
       if (left < 0.42) el.classList.add("out");
       if (left <= 0) shut();

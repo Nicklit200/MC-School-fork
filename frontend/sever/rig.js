@@ -39,6 +39,8 @@ export const progress = (s, k) => done(s, k) + " из " + all(k);
 export const stands = (s, k) => k !== "grom" && !whole(s, k) && !!built(s, RIG[k].at);
 
 // ---------- he puts something on ----------
+// What needs something else as well: the last two turns of tape go around the grips, so the handlebar has to be there.
+const AFTER = { bike: { tape: [0, 0, 0, "bikebar", "bikebar"] } };
 // So many of it lie at home or in his backpack. Of the wheels of the car he needs all four at once.
 export const have = (s, k, p) => Math.min(needs(k)[p] - on(s, k, p), own(s, p));
 // Why it cannot go on now, in a few words, or nothing.
@@ -49,7 +51,8 @@ export function no(s, k, p) {
   if (k === "grom") { const why = fitNo(s, p); return !why ? "" : own(s, p) < NEED[p] ? whence(k, p) : SHORT.find(([word]) => why.includes(word))?.[1] || why; }
   const { first } = RIG[k];
   if (p !== first && !on(s, k, first)) return own(s, first) ? "Сначала рама" : "Сначала рама: " + LIES[first];
-  return own(s, p) ? "" : whence(k, p);
+  const after = AFTER[k]?.[p]?.[on(s, k, p)];
+  return !own(s, p) ? whence(k, p) : after && !on(s, k, after) ? "Сначала " + WORD[after].toLowerCase() : "";
 }
 // What he can put on right now, what makes the greatest difference first.
 export const ready = (s, k) => (whole(s, k) ? [] : list(k).filter((p) => !no(s, k, p)));

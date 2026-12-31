@@ -3,7 +3,8 @@
 // for them. Rubber, leather, wood and cloth are the materials of the yard. What is still missing is a pale blue shape.
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { Kit, M } from "./models.js";
+import { Kit, M, unpack } from "./models.js";
+import { Batch } from "./batch.js";
 
 const P = Math.PI, up = new T.Vector3(0, 1, 0);
 
@@ -30,6 +31,12 @@ const lacquer = (c, n) => {
   glow(c, n, 0.97, 0.45, 0.24, [[0, "rgba(150,192,222,.75)"], [1, "rgba(140,180,214,0)"]]);
   glow(c, n, 0.34, 0.24, 0.1, [[0, "rgba(255,255,255,1)"], [0.5, "rgba(255,252,244,.8)"], [1, "rgba(255,248,232,0)"]]);
 };
+// Cast and brushed metal, as engines are made of: it has no picture of the room in it, only light and shade.
+const cast = (c, n) => {
+  glow(c, n, 0.4, 0.3, 0.86, [[0, "#ffffff"], [0.24, "#dcd8d1"], [0.5, "#a19c98"], [0.76, "#5d5a5e"], [1, "#2c2b32"]]);
+  glow(c, n, 0.55, 1, 0.45, [[0, "rgba(168,124,82,.6)"], [1, "rgba(150,110,70,0)"]]);
+  glow(c, n, 0.97, 0.45, 0.24, [[0, "rgba(158,200,228,.85)"], [1, "rgba(140,180,214,0)"]]);
+};
 // How bright the lamp is just now: everything that shines follows it.
 export const LAMP = { value: 1 };
 const shiny = (map, gain, spark) => {
@@ -44,7 +51,7 @@ const shiny = (map, gain, spark) => {
 };
 let skins = null;
 // Made once, for all pictures: they stay when he closes one.
-export const skin = () => (skins ??= { chrome: shiny(orb(chrome), 2.1, 0.7), paint: shiny(orb(lacquer), 3.1, 0.85) });
+export const skin = () => (skins ??= { chrome: shiny(orb(chrome), 2.1, 0.7), paint: shiny(orb(lacquer), 3.1, 0.85), cast: shiny(orb(cast), 1.12, 0.3) });
 
 // ---------- what is missing ----------
 export const GHOST = new T.ShaderMaterial({
@@ -144,9 +151,17 @@ export class Shop extends Kit {
     return g;
   }
 }
+// Something drawn with a Batch, as motorcycle and car are, for the large picture.
+export const forged = (draw) => { const b = new Batch(); b.at(0, 0); draw(b); return polish(unpack(b, [Infinity])); };
 // What was drawn with a Batch, see unpack() in models.js, in the same shine: painted things and bare metal.
 export function polish(g) {
   const own = skin();
-  g.traverse((m) => { if (!m.isMesh) return; if (m.material === M.metal) m.material = own.chrome; else if (m.material === M.shiny) m.material = own.paint; else return; m.receiveShadow = false; });
+  g.traverse((m) => {
+    if (!m.isMesh) return;
+    // Rubber as black as in the yard would be a hole in the picture up here.
+    if (m.material === M.plain) { const c = m.geometry.attributes.color.array; for (let i = 0; i < c.length; i++) c[i] = Math.max(c[i], 0.026); return; }
+    if (m.material === M.metal) m.material = own.cast; else if (m.material === M.shiny) m.material = own.paint; else return;
+    m.receiveShadow = false;
+  });
   return g;
 }
