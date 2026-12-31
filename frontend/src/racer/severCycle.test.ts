@@ -268,13 +268,13 @@ describe('Sever chapter about the bicycle', () => {
   // The story of the version before, task by task.
   const BEFORE = ['open:truck', 'equip:weapon', 'kill', 'get:berry', 'eat', 'house', 'open:chest', 'get:stone', 'craft:axe', 'cut:tree', 'craft:pick', 'cut:rock', 'craft:knife', 'zone:1', 'once:gate', 'kill:deer', 'roast', 'craft:spear', 'kill:1', 'clear:bor', 'get:iron', 'build:bench', 'build:furnace', 'craft:ingot', 'craft:machete', 'kill:boss', 'get:coal', 'craft:steel', 'build:gunbench', 'craft:pistol', 'build:fort', 'up', 'build:siren', 'horde', 'build:radio', 'signal', 'wave', 'end']
 
-  it('comes before the one about the depot: wheels, chain, and then the bicycle', () => {
+  it('comes before the first human being: wheels, chain, and then the bicycle', () => {
     const i = CHAPTERS.findIndex((c: any) => c.title === 'На двух колёсах')
-    expect([CHAPTERS[i - 1].title, CHAPTERS[i + 1].title, CHAPTERS[i].steps.length]).toEqual(['Огонь и металл', 'Хозяин депо', 2])
+    expect([CHAPTERS[i - 1].title, CHAPTERS[i + 1].title, CHAPTERS[i].steps.length]).toEqual(['Огонь и металл', 'Голос в эфире', 2])
     expect(CHAPTERS[i].steps.flatMap((v: any) => v.tasks.map((t: any) => [t.key, t.n]))).toEqual([['own:wheel', 2], ['own:chain', 1], ['build:bike', 1]])
     expect(JSON.stringify(CHAPTERS[i])).not.toMatch(/[–—!]/)
     // Nothing up to here needs a far place.
-    for (const step of STEPS.slice(0, at('kill:boss'))) for (const { goal } of step.tasks) { const [g, z] = goal.split(':'), cost = RECIPES[z]?.cost || BUILDS[z]?.cost || {}; expect(FAR, goal).not.toContain(+z); expect(Object.keys(cost).map((k) => cycle.afar(game(), k)).join(''), goal).toBe(''); expect(NODES[g] || ITEMS[g] ? +z || 0 : 0).toBeLessThan(3) }
+    for (const step of STEPS.slice(0, at('craft:crowbar') + 1)) for (const { goal } of step.tasks) { const [g, z] = goal.split(':'), cost = RECIPES[z]?.cost || BUILDS[z]?.cost || {}; expect(FAR, goal).not.toContain(+z); expect(Object.keys(cost).map((k) => cycle.afar(game(), k)).join(''), goal).toBe(''); expect(NODES[g] || ITEMS[g] ? +z || 0 : 0).toBeLessThan(3) }
   })
 
   it('counts parts wherever they lie, and is over at once for somebody who has built it already', () => {
@@ -287,19 +287,20 @@ describe('Sever chapter about the bicycle', () => {
     expect([inv.advance(s), key(s.step), inv.advance(s)]).toEqual([true, 'build:bike', false])
     const old = game({ step: at('own:wheel'), built: [bike()] })
     old.count['build:bike'] = 1
-    expect([inv.advance(old), inv.advance(old), key(old.step)]).toEqual([true, true, 'kill:boss'])
+    expect([inv.advance(old), inv.advance(old), key(old.step)]).toEqual([true, true, 'craft:crowbar'])
   })
 
   it('takes no task away from a game that has begun, wherever it stands', () => {
     for (const [i, k] of BEFORE.entries()) {
-      const { rides: _r, cycle: _c, ...old } = game({ step: i }), s = again(old)
-      expect(key(s.step), i + ' ' + k).toBe(k)
+      const { rides: _r, cycle: _c, parts: _p, ...old } = game({ step: i }), s = again(old)
+      // Nobody lives with him: then the voice from the depot comes before its boss.
+      expect(key(s.step), i + ' ' + k).toBe(k === 'kill:boss' ? 'craft:crowbar' : k)
       // Only once.
       expect(again(s).step).toBe(s.step)
     }
     // Two versions back: the task to clear the first road came in between as well.
-    const { rides: _r, cycle: _c, ...old } = game({ cleared: undefined })
-    expect([18, 19, 24, 29].map((step) => key(again({ ...old, step }).step))).toEqual(['kill:1', 'get:iron', 'kill:boss', 'build:fort'])
+    const { rides: _r, cycle: _c, parts: _p, ...old } = game({ cleared: undefined })
+    expect([18, 19, 24, 29].map((step) => key(again({ ...old, step }).step))).toEqual(['kill:1', 'get:iron', 'craft:crowbar', 'build:fort'])
   })
 
   it('stands beside the story for everybody who is past it and still walks', () => {

@@ -1,7 +1,7 @@
 // «Гром»: what it takes until the old car runs again, what can be hung on it, what it has gone through and what it carries.
 // Rules and words without a screen, so that tests can cover them. How it looks: car.js, its window: gromview.js, the work in
 // its room: fitting.js, the ride: roads.js and dash.js.
-import { ITEMS } from "./data.js";
+import { FROM, ITEMS } from "./data.js";
 import { count, levelOf, missing, take } from "./inventory.js";
 import { lives } from "./people.js";
 import { hallOf, homed } from "./carbay.js";
@@ -54,10 +54,9 @@ export function barred(s) {
 export function fitNo(s, k) {
   if (isOn(s, k)) return "Уже стоит";
   if (away(s)) return away(s);
-  if (have(s, k) < NEED[k]) return ITEMS[k].name + ": " + WHERE[k];
+  if (have(s, k) < NEED[k]) return ITEMS[k].name + ": " + FROM[k];
   return barred(s) || (k === "v8" && !drawn(s, 1) ? "Нужна схема, часть 1 из 3. " + PLANS[1][1] : "");
 }
-export const WHERE = { bigwheel: "Ржавый карьер, у старого пикапа", v8: "Грузовое депо, на поддоне", radiator: "Тихая ферма, у сломанного пикапа", gearbox: "Пустой городок, автосервис", pump: "Старая больница, гараж скорой", battery: "багажники, гаражи, автосервис" };
 export function fit(s, k) {
   if (fitNo(s, k)) return false;
   pull(s, k, NEED[k]);
