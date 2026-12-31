@@ -7,11 +7,11 @@ const both = (fn) => { fn(-1); fn(1); };
 // A lamp of the old kind, a wheel of a bicycle: seen from above both say at once whose box it is.
 const wheel = (b, x, y, z, r, lean) => b.frame(x, y, z, lean, 0, 0, () => { b.ring("plain", DARK, 0, 0, 0, r, 0.028, E, 0, 0, 20, 5).ring("*metal", STEEL, 0, 0, 0, r - 0.04, 0.012, E, 0, 0, 20, 4).cyl("*metal", IRON, 0, 0, -0.035, 0.03, 0.07, 8, 0.03, E); for (let i = 0; i < 6; i++) { const a = (i / 6) * P; b.rod("*metal", 0xd8dedf, Math.cos(a) * (r - 0.04), Math.sin(a) * (r - 0.04), 0, -Math.cos(a) * (r - 0.04), -Math.sin(a) * (r - 0.04), 0, 0.006, 3); } });
 
-// name: what stands over the window. holds: which of the ordinary things lie in it rather than in the others. parts: which small
-// parts. draw: about a metre wide, its front to +z.
+// name: what stands over the window. holds: which of the ordinary things lie in it rather than in the others. has: what lies in it in the
+// big places, where the cupboards have all the ordinary things: [thing, least, most, how often]. parts: which small parts. draw: about a metre wide, its front to +z.
 export const BOXES = {
   forester: {
-    name: "Ящик лесника", holds: ["nails", "rope", "bolts", "zipgun"], parts: ["rubber", "lever", "belt"],
+    name: "Ящик лесника", holds: ["nails", "rope", "bolts", "zipgun"], parts: ["rubber", "lever", "belt"], has: [["rope", 1, 2, 0.6], ["tape", 1, 1, 0.5]],
     draw(b) {
       b.box("wood", 0x8fd05a, 0, 0.06, 0, 0.98, 0.46, 0.66).box("wood", 0xa4e46c, 0, 0.52, 0, 1.08, 0.09, 0.76).box("plain", CREAM, 0, 0.23, 0.337, 0.96, 0.1, 0.012).box("plain", CREAM, 0, 0.612, 0, 0.16, 0.006, 0.76);
       both((s) => b.box("wood", 0x5f8a3a, s * 0.38, 0, 0, 0.1, 0.56, 0.72)); b.soft("*metal", GOLD, 0, 0.44, 0.35, 0.12, 0.14, 0.04, 0.02);
@@ -48,7 +48,7 @@ export const BOXES = {
     },
   },
   mechanic: {
-    name: "Ящик механика", holds: ["bolts", "tape", "nails", "steel", "fuel"], parts: ["gasket", "bearing", "cog", "jet", "plug", "piston", "float"],
+    name: "Ящик механика", holds: ["bolts", "tape", "nails", "steel", "fuel"], parts: ["gasket", "bearing", "cog", "jet", "plug", "piston", "float"], has: [["tape", 1, 2, 0.6], ["nails", 2, 4, 0.5]],
     draw(b) {
       // A red cabinet on wheels, its drawers full of tools.
       b.box("*plain", 0xc42c22, 0, 0.1, 0, 0.8, 0.68, 0.5).box("*plain", DARK, 0, 0.78, 0, 0.84, 0.05, 0.54).box("*plain", 0xd84a38, 0, 0.83, -0.12, 0.8, 0.1, 0.28);
@@ -69,7 +69,7 @@ export const BOXES = {
     },
   },
   trucker: {
-    name: "Ящик дальнобойщика", holds: ["fuel", "tape", "can", "water", "plastic", "stew", "battery"], parts: ["filter", "plug", "gasket", "rubber", "belt", "fuse"],
+    name: "Ящик дальнобойщика", holds: ["fuel", "tape", "can", "water", "plastic", "stew", "battery"], parts: ["filter", "plug", "gasket", "rubber", "belt", "fuse"], has: [["tape", 1, 1, 0.5], ["plastic", 1, 2, 0.5], ["rope", 1, 2, 0.3]],
     draw(b) {
       // The long case from under a lorry: blue, stripes that shine at night, two catches.
       b.box("*metal", 0x2c5f9c, 0, 0.04, 0, 1.2, 0.48, 0.56).box("*metal", 0x3f7cc0, 0, 0.52, 0, 1.24, 0.07, 0.6).box("*metal", 0xc4ccd0, 0, 0.592, 0, 1.02, 0.008, 0.38);
@@ -78,7 +78,7 @@ export const BOXES = {
     },
   },
   electric: {
-    name: "Щит электрика", holds: ["tape", "plastic", "bolts", "battery"], parts: ["wire", "fuse", "bulb", "plug", "filter"],
+    name: "Ящик электрика", holds: ["tape", "plastic", "bolts", "battery"], parts: ["wire", "fuse", "bulb", "plug", "filter"], has: [["tape", 1, 2, 0.7], ["plastic", 1, 2, 0.5]],
     draw(b) {
       // A grey cabinet that lies on its feet, the sign with the flash on its lid, a coil of cable beside it.
       b.box("*metal", 0x8c989c, 0, 0.05, -0.04, 0.78, 0.5, 0.6).box("*metal", 0xaab6ba, 0, 0.55, -0.04, 0.84, 0.05, 0.66); for (let i = 0; i < 4; i++) b.box("plain", 0x3a4246, -0.2, 0.2 + i * 0.07, 0.265, 0.26, 0.03, 0.012); b.box("*metal", DARK, 0.26, 0.24, 0.27, 0.05, 0.16, 0.03);
@@ -105,7 +105,7 @@ export const BOXES = {
     },
   },
   tractor: {
-    name: "Жестянка тракториста", holds: ["fuel", "bolts", "nails"], parts: ["piston", "valve", "belt", "hose", "rubber"],
+    name: "Жестянка тракториста", holds: ["fuel", "bolts", "nails"], parts: ["piston", "valve", "belt", "hose", "rubber"], has: [["rope", 1, 2, 0.5], ["nails", 2, 4, 0.5]],
     draw(b) {
       // A drum of grain oil cut down to a chest, yellow and green, an oil can on its lid.
       b.lathe("*metal", 0x4f8a3a, [[0.42, 0], [0.42, 0.18], [0.44, 0.2], [0.42, 0.22], [0.42, 0.42], [0.44, 0.44], [0.42, 0.46], [0.42, 0.62], [0, 0.62]], 0, 0, 0, 18).cyl("*metal", 0xf0c428, 0, 0.23, 0, 0.427, 0.18, 18).lathe("*metal", 0xf0c428, [[0.45, 0], [0.45, 0.05], [0.4, 0.07], [0, 0.07]], 0, 0.62, 0, 18);
@@ -113,7 +113,7 @@ export const BOXES = {
     },
   },
   medic: {
-    name: "Ящик скорой помощи", holds: ["bandage", "med", "cloth", "water"], parts: ["hose", "wire", "fuse", "valve", "filter"],
+    name: "Ящик скорой помощи", holds: ["bandage", "med", "cloth", "water"], parts: ["hose", "wire", "fuse", "valve", "filter"], has: [["bandage", 1, 2, 0.9], ["cloth", 1, 2, 0.5]],
     draw(b) {
       // White, and a red cross on the lid that one sees from anywhere.
       b.soft("*plain", 0xf0f2ee, 0, 0.02, 0, 0.94, 0.46, 0.62, 0.05).soft("*plain", 0xfafaf6, 0, 0.46, 0, 0.98, 0.12, 0.66, 0.04).box("*plain", 0x3a86b8, 0, 0.12, 0.312, 0.92, 0.07, 0.012);
@@ -121,7 +121,7 @@ export const BOXES = {
     },
   },
   ammo: {
-    name: "Патронный ящик", holds: ["powder", "lead", "kevlar", "pistol", "bandage", "steel", "tube", "spring", "med"], parts: ["bearing", "wire", "filter", "gasket", "plug"],
+    name: "Патронный ящик", holds: ["powder", "lead", "kevlar", "pistol", "bandage", "steel", "tube", "spring", "med"], parts: ["bearing", "wire", "filter", "gasket", "plug"], has: [["powder", 1, 3, 0.8], ["lead", 1, 3, 0.5]],
     draw(b) {
       // Two of them, one across the other, handles of rope, the pale letters of the army.
       const one = (x, y, z, t) => b.frame(x, y, z, 0, t, 0, () => { b.box("wood", 0xa6b862, 0, 0, 0, 1.12, 0.27, 0.42).box("wood", 0xbccc78, 0, 0.25, 0, 1.15, 0.05, 0.45); for (const u of [-0.36, 0.36]) b.box("*metal", 0x3a4240, u, -0.005, 0, 0.055, 0.31, 0.465); b.box("plain", 0xe8e6c8, 0, 0.1, 0.212, 0.36, 0.035, 0.01).box("plain", 0xe8e6c8, -0.06, 0.16, 0.212, 0.24, 0.03, 0.01).box("plain", 0xe8e6c8, 0, 0.302, 0, 0.3, 0.006, 0.07).box("plain", 0xe8e6c8, 0, 0.302, 0.11, 0.42, 0.006, 0.05); both((s) => b.ring("fabric", 0xc8a868, s * 0.57, 0.15, 0, 0.075, 0.016, 0, 0, E, 10, 4)); });
@@ -129,7 +129,7 @@ export const BOXES = {
     },
   },
   trader: {
-    name: "Короб торговца", holds: ["cloth", "tape", "can"], parts: ["bulb", "plug", "lever", "jet", "float", "spoke"],
+    name: "Короб торговца", holds: ["cloth", "tape", "can"], parts: ["bulb", "plug", "lever", "jet", "float", "spoke"], has: [["choco", 1, 2, 0.6], ["cloth", 1, 2, 0.5], ["soda", 1, 1, 0.4]],
     draw(b) {
       // Under a striped cloth, bright packets look out from below it.
       b.box("wood", 0xc89a5c, 0, 0, 0, 0.92, 0.42, 0.66); for (const [x, y, z, w, h, d, c] of [[-0.26, 0.42, 0.18, 0.3, 0.16, 0.26, 0x2f8fc0], [0.1, 0.42, 0.2, 0.26, 0.11, 0.22, 0xe05a8a], [0.32, 0.42, 0.12, 0.2, 0.2, 0.2, 0x4ab060]]) b.box("*plain", c, x, y, z, w, h, d, 0, x * 0.4);
@@ -138,7 +138,7 @@ export const BOXES = {
     },
   },
   pilot: {
-    name: "Кофр авиатехника", holds: ["steel", "tape", "bolts"], parts: ["valve", "piston", "bearing", "cog", "jet", "hose"],
+    name: "Кофр авиатехника", holds: ["steel", "tape", "bolts"], parts: ["valve", "piston", "bearing", "cog", "jet", "hose"], has: [["tape", 1, 2, 0.6], ["plastic", 1, 2, 0.5]],
     draw(b) {
       // Bright ribbed metal with black corners, and the orange ribbon every aeroplane wears on the ground.
       b.box("*metal", 0xccd4d8, 0, 0.04, 0, 0.98, 0.52, 0.56).box("*metal", 0xe4eaec, 0, 0.56, 0, 1, 0.05, 0.58); for (let i = 0; i < 8; i++) b.box("*metal", 0xaab4b8, -0.4 + i * 0.115, 0.05, 0, 0.022, 0.5, 0.575).box("*metal", 0xaab4b8, -0.4 + i * 0.115, 0.605, 0, 0.022, 0.012, 0.56);

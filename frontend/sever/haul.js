@@ -90,6 +90,7 @@ export function haul(s, zone, n, red = 0, { held = new Map(), inside = {} } = {}
   const free = (k) => !odd.has(k) && !L.not.includes(k);
   for (let i = 0; i < n; i++) for (const [k, [a, b, chance, ...left]] of Object.entries(table)) if (!special(k) && r() < chance) lay(one(fits("holds", k), r), k, a + Math.floor(r() * (b - a + 1)), left.length ? Math.max(1, Math.round(ITEMS[k].wear * (left[0] + r() * (left[1] - left[0])))) : undefined);
   for (let i = 0; i < red; i++) for (const [k, a, b, chance] of RED.items) if (r() < chance) lay({ list: reds[i] }, k, a + Math.floor(r() * (b - a + 1)));
+  if (PLACES[zone].n) for (const box of boxes) for (const [k, a, b, chance] of BOXES[box.kind].has || []) if (r() < chance) lay(box, k, a + Math.floor(r() * (b - a + 1)));
   // Of the special things one at the most, as likely as with many boxes before.
   const rare = random(seed ^ 0x6e3d);
   for (const k of new Set([...Object.keys(table), ...Object.keys(more)])) {

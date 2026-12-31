@@ -5,7 +5,7 @@ import { rand, reseed, dispose } from "./models.js";
 import { kit } from "./props.js";
 import { ITEMS } from "./data.js";
 import { AGAIN, POOLS, SPECIAL, hash, roll } from "./loot.js";
-import { share } from "./haul.js";
+import { luckOf, share } from "./haul.js";
 import { STANDS, small } from "./moto.js";
 import { PAPERS } from "./papers.js";
 import { isWild } from "./atlas.js";
@@ -232,8 +232,10 @@ export function recall(W, f) {
 // What this outing has put into the houses, see share() in haul.js. What he has looked into since he came counts as well, or another
 // cupboard would have the only motor as soon as the page is loaded again.
 export function deal(W) {
-  const { state: s, zone } = W, loot = s.places[zone]?.loot || {}, since = s.luck?.t ?? 0;
-  if (zone && W.finds.length) W.deal = share(s, zone, W.finds.filter((f) => !f.piece && (!loot[f.id] || loot[f.id].t >= since)), (f) => thrown(W, f));
+  const { state: s, zone } = W, loot = s.places[zone]?.loot || {};
+  if (!zone || !W.finds.length) return;
+  const since = luckOf(s).t;
+  W.deal = share(s, zone, W.finds.filter((f) => !f.piece && (!loot[f.id] || loot[f.id].t >= since)), (f) => thrown(W, f));
 }
 const thrown = (W, f, keep) => roll(f.pool, tierOf(f), hash(W.zone + f.id + (W.state.luck ? "/" + W.state.luck.seed : Math.floor(W.state.time / AGAIN[tierOf(f)]))), f.spots.length, f.once && W.state.count["once:" + f.once] ? {} : f.sure, keep);
 const tierOf = (f) => Math.max(f.kind.tier ?? 0, f.R?.tier || 0, f.kind.lock === "safe" ? 1 : 0);
