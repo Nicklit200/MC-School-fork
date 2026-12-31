@@ -259,7 +259,10 @@ function drawFigure(dt) {
   if (fine) relax(f.rig, f.t + 2, 1, { tool: f.spin ? "" : s.gear.weapon?.k, taken: !f.spin && powered(s.gear.weapon?.k), gaze: -f.rig.g.rotation.y });
   else if (s.gear.weapon && !f.spin) { f.rig.arms[1].up.rotation.x = 0.1; f.rig.arms[1].low.rotation.x = -0.9; }
   if (powered(s.gear.weapon?.k) && !f.spin) power.brace(f.rig, s.gear.weapon.k, f.rig.hold.children.at(-1), STILL);
-  shoot(f.rig.g, f.canvas, b.width * d, b.height * d, () => {
+  // What he carries may reach behind the slots on both sides: his picture is wider than its place, see .figure.wide.
+  const wide = fine && !f.spin ? 1.5 : 1;
+  f.host.classList.toggle("wide", wide > 1);
+  shoot(f.rig.g, f.canvas, b.width * wide * d, b.height * d, () => {
     if (!fine) { studioCam.position.set(0, 1.25, 5.3); studioCam.lookAt(0, 0.93, 0); return; }
     // He fills his window from the soles to the top of his hair, and to its sides with what he carries. A strong lamp stands beside him and
     // draws every facet of that side, before him it is half dark: so he looks like cut out of wood, and not like plastic.

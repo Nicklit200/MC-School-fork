@@ -286,10 +286,12 @@ export function jolt(r, phase, move) {
 }
 // At ease: his weight on one leg, the other knee loose, his shoulders hanging the other way, breathing. After a while he shifts to the
 // other leg, and his feet stay where they are. Call it after pose(), in every frame and also with k at 0: what pose() does not touch
-// goes back to where it belongs. k: how much of it, t: the clock, tool: what he holds: it lies on his shoulder, a long one stands upright.
+// goes back to where it belongs. k: how much of it, t: the clock, tool: what he holds: it lies on his shoulder, a long one stands on the
+// ground beside him.
 // taken: somebody else moves his arms. gaze: where whoever looks at him stands, as an angle to the side; then he looks there now and then.
-const LONG = ["spear", "fork"];
+const LONG = ["spear", "fork"], EDGED = ["machete", "sabre", "knife"];
 export function stand(r, t, k = 1, { tool = "", taken = false, gaze = null } = {}) {
+  settle(r);
   // From one leg to the other: long on each of them, quickly over. lazy: 1 on the side of +x.
   const lazy = ease(0.5 + sin(t * 0.21 + 1.1) * 3.2) * 2 - 1, breath = sin(t * 1.7), tilt = 0.052 * lazy, hx = 0.034 * lazy, feet = [[-0.128, 0.05], [0.112, -0.012]];
   const onto = (i) => { const s = i ? 1 : -1, c = cos(tilt), n = sin(tilt), x = feet[i][0] - hx, z = feet[i][1]; return { s, x: (h) => x * c - h * n - s * 0.095, y: (h) => -x * n - h * c + 0.03, z }; };
@@ -310,15 +312,16 @@ export function stand(r, t, k = 1, { tool = "", taken = false, gaze = null } = {
   r.torso.rotation.z = -tilt * 1.75 * k;
   r.arms.forEach((arm, i) => {
     if (taken) { arm.up.rotation.y = 0; arm.low.rotation.z = 0; arm.hand.rotation.set(0, 0, 0); return; }
-    const s = i ? 1 : -1, [x, y, z, low, wrist, side] = !tool || !i ? [i ? 0.06 : 0.01, -0.28, 0.17, -0.34, -0.05, 0] : LONG.includes(tool) ? [-0.12, -0.1, 0.16, -1.02, -0.18, 0] : [-0.2, 0.1, 0.12, -2.05, 0.12, 0.2];
+    const s = i ? 1 : -1, [x, y, z, low, wrist] = [i ? 0.06 : 0.01, -0.28, 0.17, -0.34, -0.05];
     mixed(arm.up.rotation, "x", x, k);
     arm.up.rotation.y = s * y * k;
     mixed(arm.up.rotation, "z", s * (z + breath * 0.008) + tilt * 0.9, k);
     mixed(arm.low.rotation, "x", low - breath * 0.012, k);
     // The elbow is a little outside of shoulder and hand.
-    arm.low.rotation.z = !tool || !i ? -s * 0.16 * k : 0;
-    arm.hand.rotation.set(wrist * k, side * k, 0);
+    arm.low.rotation.z = -s * 0.16 * k;
+    arm.hand.rotation.set(wrist * k, 0, 0);
   });
+  if (tool && !taken && k > 0) carry(r, tool, k);
   // He looks around, and at whoever stands before him.
   const u = (t * 0.115) % 1, at = gaze === null ? 0 : ease(u / 0.09) * (1 - ease((u - 0.42) / 0.12)), look = (sin(t * 0.37) * 0.34 + sin(t * 0.83 + 2) * 0.12) * (1 - at) + clamp((gaze ?? 0) - r.torso.rotation.y, -0.95, 0.95) * at;
   r.head.rotation.y = look * k;
@@ -386,6 +389,28 @@ function point(r, to, k) {
   r.hold.quaternion.identity().slerp(total, k);
   r.turned = true;
 }
+// Everything hangs in his hand again as it was put there.
+function settle(r) {
+  if (r.turned) { r.hold.quaternion.identity(); r.turned = false; }
+  if (r.slid) { r.slid.position.set(0, 0, 0); r.slid = null; }
+}
+// At ease: a tool lies on his shoulder and leans back, the end of a spear stands on the ground.
+function carry(r, tool, k) {
+  const m = r.hold.children.at(-1);
+  inward(r);
+  if (LONG.includes(tool)) {
+    place(r, spot.set(0.34, 1.16, 0.2)); line.set(0, 1, 0).applyQuaternion(trunk);
+    clasp(r, 1, spot, line, k); point(r, lie.setFromAxisAngle(Y, P).premultiply(trunk), k);
+    // So far his hand has gone up along the shaft.
+    if (m) { m.position.set(0, -0.99 * k, 0).applyQuaternion(m.quaternion); r.slid = m; }
+    return;
+  }
+  spot.set(0.21, 0.34, 0.19); line.set(0.04, tool === "sabre" ? 0.5 : 0.62, -0.78).normalize();
+  clasp(r, 1, spot, line, k);
+  // The edge looks away from his neck.
+  aim.set(0.75, EDGED.includes(tool) ? 0.6 : -0.6, 0.2).addScaledVector(line, -aim.dot(line)).normalize();
+  point(r, lie.setFromRotationMatrix(basis.makeBasis(third.crossVectors(line, aim), line, aim)), k);
+}
 // From where he looks to how his trunk sees it.
 const inward = (r) => trunk.copy(r.hips.quaternion).multiply(r.torso.quaternion).invert();
 const place = (r, v) => v.sub(r.hips.position).applyQuaternion(trunk);
@@ -397,7 +422,6 @@ export const both = (tool) => tool in BOTH;
 // tool: what is in his left hand. act: how far a blow is, as in pose(). gun: how much he aims, more than 1 when it has just gone off. rides,
 // drives, pushes: what his hands lie on. power: a tool with a motor, its grips are found in saw.js.
 export function hands(r, { tool = "", act = 0, gun = 0, rides = false, drives = false, pushes = false, power = false } = {}) {
-  if (r.turned) { r.hold.quaternion.identity(); r.turned = false; }
   const holds = !!tool, two = act > 0 && both(tool);
   r.fists(!pushes && (holds || rides || drives || act > 0), !pushes && (rides || drives || (holds && (power || two || gun > 0))));
   if (rides) return;
