@@ -13,7 +13,7 @@ more(({ tone, hiss, rnd, sfx, echo }) => {
     "tool-zip"(t, v, x = 0) { hiss(t, 0.055, 900 + x * 1300, 0.34 * v, { attack: 0.02, bend: 1.9, q: 1.8 }); tone(180 + x * 150, t + 0.045, 0.04, 0.16 * v, "triangle", sfx(), 0.001, 0.7); },
     // Stone in a slot of wood. x: how far it is through.
     "tool-grind"(t, v, x = 0) { hiss(t, 0.13, 330 + x * 260, 0.62 * v, { attack: 0.02, q: 1.1, bend: 1.25 }); for (let i = 0; i < 4; i++) hiss(t + i * 0.028 + rnd(0, 0.01), 0.022, rnd(1300, 2300), 0.2 * v, { q: 2 }); tone(84 + x * 46, t, 0.12, 0.14 * v, "sawtooth", sfx(), 0.02, 1.1); },
-    "tool-jam"(t, v) { thud(t, 88, 0.95 * v, 0.2); tone(214, t, 0.12, 0.46 * v, "triangle", sfx(), 0.001, 0.62); hiss(t, 0.05, 1500, 0.7 * v, { wet: 0.3 }); hiss(t + 0.04, 0.2, 700, 0.18 * v, { attack: 0.03, bend: 0.6 }); },
+    "tool-jam"(t, v) { v *= 0.78; thud(t, 88, 0.95 * v, 0.2); tone(214, t, 0.12, 0.46 * v, "triangle", sfx(), 0.001, 0.62); hiss(t, 0.05, 1500, 0.7 * v, { wet: 0.3 }); hiss(t + 0.04, 0.2, 700, 0.18 * v, { attack: 0.03, bend: 0.6 }); },
     "tool-peg"(t, v) { tone(540, t, 0.05, 0.44 * v, "triangle", sfx(), 0.001, 0.66); tone(1090, t, 0.024, 0.14 * v, "sine", sfx(), 0.001, 0.7); thud(t, 190, 0.5 * v, 0.08); hiss(t, 0.018, 2300, 0.4 * v, { wet: 0.15 }); },
     // The edge is good: light runs along it.
     "tool-ring"(t, v) { hiss(t, 0.2, 5200, 0.12 * v, { attack: 0.05, bend: 1.5, q: 2.4 }); [2349, 3520, 4699, 6271].forEach((f, i) => { const n = tone(f * rnd(0.997, 1.003), t + i * 0.012, 0.95 - i * 0.16, 0.05 * v * (1 - i * 0.17), "sine", sfx(), 0.004); n.connect(echo()); }); },

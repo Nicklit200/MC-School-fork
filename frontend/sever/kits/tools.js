@@ -2,7 +2,7 @@
 // the finished drawing is also what he holds in his hand. Each of them has one moment: the axe gets its bright edge, the stone of the
 // pick swings through the wood, the crooked branch of the spear snaps straight.
 const P = Math.PI, { sin, cos, min, max, abs, hypot, floor, atan2, exp } = Math;
-const WOOD = 0xf0c48c, PALE = 0xf0d6a2, DARK = 0x241710, BAST = 0x4a2f22, CORD = 0x9a7148, ROCK = 0xffffff, KEEN = 0xe3ebee, FLINT = 0x6a7883, ROPE = 0xcaa768;
+const WOOD = 0xf0c48c, PALE = 0xf0d6a2, DARK = 0x241710, BAST = 0x4a2f22, CORD = 0x9a7148, KEEN = 0xe3ebee, FLINT = 0x6a7883, ROPE = 0xcaa768;
 const mix = (a, b, u) => a + (b - a) * u, span = (v, a, b) => max(0, min(1, (v - a) / (b - a))), hard = (u) => u * u, out = (u) => 1 - (1 - u) ** 3;
 // A die that always falls the same way: a thing never changes its face.
 const die = (n) => { const v = sin(n * 91.7 + 3.1) * 43758.5453; return v - floor(v); };
@@ -24,7 +24,7 @@ function cap(o, ring, left, hex = PALE) {
   const mid = [0, 1, 2].map((c) => ring.slice(1).reduce((a, p) => a + p[c], 0) / (ring.length - 1)), rows = [0, 0.3, 0.36, 0.62, 0.68, 1].map((q) => ring.map((p) => p.map((c, k) => mid[k] + (c - mid[k]) * q)));
   return o.skin("plain", hex, left ? rows : rows.reverse(), { tone: (i) => [1.06, 0.98, 0.8, 0.96, 0.78, 0.92][left ? i : 5 - i] * (left ? 1 : 1.55), worn: 0, fade: 0.1 });
 }
-function stick(o, kind, hex, line, { n, lump, cut, ends = [1, 1], ...more } = {}) { const r = rings(line, n, { lump, cut }); o.skin(kind, hex, r, more); ends.forEach((on2, i) => on2 && cap(o, i ? r.at(-1) : r[0], !i)); return o; }
+function stick(o, kind, hex, line, { n, lump, cut, ends = [1, 1], ...more } = {}) { const r = rings(line, n, { lump, cut }); o.skin(kind, hex, r, more); ends.forEach((yes, i) => yes && cap(o, i ? r.at(-1) : r[0], !i)); return o; }
 // What is left of a twig: a stump that leans up to him, so that he sees its pale cut. side: over the far edge, -1, or over the near one, 1.
 function stump(o, a, b, side, r) {
   const ring = (t, q) => { const d = r * (0.62 + 0.92 * t), w0 = 0.72, k = 0.0118 * (1.2 - 0.3 * t) * q; return Array.from({ length: 11 }, (_, j) => { const w = (side * 2 * P * (j % 10)) / 10; return [a + 0.008 * t + cos(w) * k, b + side * (cos(w0) * d - sin(w0) * sin(w) * k), sin(w0) * d + cos(w0) * sin(w) * k]; }); };
@@ -40,7 +40,7 @@ function bark(o, line, from, to, w0, w1, seed) {
 const sheen = (v) => mix(1.2, 0.34, v ** 0.8);
 // The light that flashes on something sharp: a star, only there for a moment.
 function star(o, name, a, b, up, big = 1) { const g = o.own(name, [a, b, -up]); for (const [w, l] of [[0, 0.075], [P / 2, 0.05], [P / 4, 0.022], [-P / 4, 0.022]]) g.mark(0xffffff, [[-1, 0], [0, -0.055], [1, 0], [0, 0.055]].map(([p, q]) => [a + (p * cos(w) - q * sin(w)) * l * big, b + (p * sin(w) + q * cos(w)) * l * big]), 0, { kind: "glow", x: -up, both: false }); return o; }
-const flash = (c, name, sec = 0.26, big = 1.2) => { const g = c.own(name); gone(c, name, false); c.move(sec, (v) => { c.grow(g, big * sin(P * v) ** 0.7); c.spin(g, v * 0.9); }, () => c.grow(g, 0)); };
+const flash = (c, name, sec = 0.26, big = 1.2, at = c) => { const g = at.own(name); gone(at, name, false); c.move(sec, (v) => { c.grow(g, big * sin(P * v) ** 0.7); c.spin(g, v * 0.9); }, () => c.grow(g, 0)); };
 // Dark bast around the grip, strip over strip, and a cord crosswise over it.
 function wrap(o, line, from, to, { pitch = 0.03, n = 12 } = {}) {
   const m = Math.round((to - from) / 0.0055), at = Array.from({ length: m + 1 }, (_, i) => { const a = mix(from, to, i / m), [, b, r] = on(line, a); return [a, b, r + (i && i < m ? 0.004 : 0)]; }), saw = (a, w) => { const v = (a - from) / pitch + w / (2 * P) + 5; return v - floor(v); };
@@ -57,8 +57,8 @@ function loop(o, a, r, thick, down = 0) {
 const beat = (c, key, yes, fn) => { if (yes && !c[key] && c.live) fn(); c[key] = yes; };
 // The movement is done and everything that follows by itself is on its way: nobody disturbs it.
 const ends = (c, u) => { const on = c.live && u >= 1 && c.end; c.end = u >= 1; return on; };
-// A group that is only there until his hand has taken it away.
-const gone = (c, name, yes) => { (c.q.gone ??= {})[name] = yes; c.hide(c.own(name), yes); };
+// A group that is only there until his hand has taken it away. c: this part or another one, see part() in gestures.js.
+const gone = (c, name, yes) => { (c.q.gone ??= {})[name] = yes; c.own(name).visible = !yes; };
 
 // ---------- the axe ----------
 const HAFT = smooth([[-0.135, 0.02, 0.034], [-0.112, 0.016, 0.036], [-0.06, 0.004, 0.031], [0.02, -0.005, 0.0265], [0.16, -0.008, 0.025], [0.36, -0.003, 0.025], [0.54, 0.001, 0.0265], [0.66, 0, 0.0262], [0.752, 0, 0.0255]], 28);
@@ -72,8 +72,8 @@ const HEAD = [...smooth(LEFT, 14).reverse(), ...smooth([[0.6, -0.071], [0.64, -0
 // Both tips run out thin: how much of its thickness is left there.
 const tipped = (a, b) => min(1, 0.1 + min(...[LEFT.at(-1), RIGHT.at(-1)].map((p) => hypot(p[0] - a, p[1] - b))) / 0.065);
 // Thick around the handle, thinner and thinner towards the edge, its sides broken.
-const thick = (a, b) => { const mid = on([[-0.075, 0.03], [-0.03, 0.05], [0.035, 0.05], [0.09, 0.037], [0.17, 0.026], [0.25, 0.018], [0.32, 0.014]], b)[1], l = on(LEFT_BY, b)[1], r = on(RIGHT_BY, b)[1], side = min(a - l, r - a, b + 0.075); return (b > 0.2 ? max(0.0168, mid) : mid * (0.64 + 0.36 * out(span(side, 0, 0.03)))) * tipped(a, b); };
 const LEFT_BY = smooth(LEFT, 24).map(([a, b]) => [b, a]), RIGHT_BY = smooth(RIGHT, 24).map(([a, b]) => [b, a]);
+const thick = (a, b) => { const mid = on([[-0.075, 0.03], [-0.03, 0.05], [0.035, 0.05], [0.09, 0.037], [0.17, 0.026], [0.25, 0.018], [0.32, 0.014]], b)[1], l = on(LEFT_BY, b)[1], r = on(RIGHT_BY, b)[1], side = min(a - l, r - a, b + 0.075); return (b > 0.2 ? max(0.0168, mid) : mid * (0.64 + 0.36 * out(span(side, 0, 0.03)))) * tipped(a, b); };
 
 // ---------- the pick ----------
 const HELVE = smooth([[-0.13, 0.014, 0.034, 0.034], [-0.108, 0.011, 0.036, 0.036], [-0.05, 0.002, 0.03, 0.03], [0.05, -0.004, 0.0265, 0.0265], [0.25, -0.006, 0.026, 0.026], [0.45, -0.002, 0.028, 0.028], [0.57, 0, 0.032, 0.032], [0.625, 0, 0.048, 0.043], [0.66, 0, 0.063, 0.05], [0.7, 0, 0.067, 0.052], [0.745, 0, 0.066, 0.052], [0.785, 0, 0.059, 0.049], [0.815, 0, 0.047, 0.042]], 48);
@@ -119,7 +119,7 @@ export const KIT = {
       {
         id: "head", name: "Камень", at: [230, 82, 0], from: [0.26, 0], sound: "stone",
         draw(o) {
-          o.flint("metal", FLINT, HEAD, thick, { size: (a, b) => (b > 0.2 ? 0.03 : b > 0.12 ? 0.04 : 0.047), stretch: [1, 0.78], seed: 3 + (globalThis.__look || 0), tilt: 0.2 });
+          o.flint("metal", FLINT, HEAD, thick, { size: (a, b) => (b > 0.2 ? 0.03 : b > 0.12 ? 0.04 : 0.047), stretch: [1, 0.78], seed: 3, tilt: 0.2 });
           // Ground hollow: steel blue at its inner line, white at the edge, the marks of the whetstone across, and a light that lies on it.
           const keen = (from, to) => COLS.slice(1).flatMap((s, i) => [COLS[i], s - 1e-4].map((v) => [from, (from + to) / 2, to].map((q) => { const p = rim(v, q); return [...p, 0.001 + q * 0.0158 * tipped(...p)]; }))), shine = (from, to) => (i, j) => sheen(mix(from, to, j / 2)) * (0.86 + 0.28 * die(floor(i / 2) * 3)) * (1 + 0.3 * cos((i / 60) * 11 - 2.6));
           o.own("edge", [...rim(0.5, 0.2), 0]).skin("shiny", KEEN, keen(0.46, 0), { both: true, worn: 0, fade: 0, tone: shine(0.46, 0) });
@@ -133,13 +133,13 @@ export const KIT = {
           star(o, "_glint", 0.612, 0.2, 0.05);
           o.own("wedge", [0.74, 0, 0]).slab("plain", 0xc48a4e, [[0.655, -0.0025], [0.758, -0.0125, 0.003], [0.758, 0.0125, 0.003], [0.655, 0.0025]], 0.046, { bevel: 0.003 });
         },
-        // It hangs crooked, and the wedge in it drives itself home.
+        // It hangs crooked, and the wedge in it drives itself home: two knocks, and it sits straight.
         act: {
           sec: 0.46,
           show(u, c) {
-            const slack = out(span(u, 0, 0.16)), one = hard(span(u, 0.3, 0.44)), two = hard(span(u, 0.76, 0.9)), left = slack * (1 - 0.6 * one - 0.4 * two), rings = (at) => (u < at ? 0 : 0.03 * exp(-(u - at) * 16) * sin((u - at) * 60));
+            const slack = out(span(u, 0, 0.16)), one = hard(span(u, 0.3, 0.44)), two = hard(span(u, 0.76, 0.9)), left = slack * (1 - 0.6 * one - 0.4 * two), shiver = u < 0.44 ? 0 : 0.03 * exp(-(u - 0.44) * 16) * sin((u - 0.44) * 60);
             c.slide(c.own("wedge"), 0.075 * left, 0);
-            c.spin(c.body, u < 1 ? 0.15 * left + rings(0.44) : 0);
+            c.spin(c.body, u < 1 ? 0.15 * left + shiver : 0);
             beat(c, "k1", u >= 0.44, () => { c.play("tool-peg", 0.8); c.push(-40, 0, -0.2); c.quake(0.4); c.dust(0.72, 0, 1, 0xcfc4b0); });
             beat(c, "k2", u >= 0.9, () => { c.play("tool-jam", 0.8); c.push(-70, 0, 0.2); c.quake(0.8); c.dust(0.72, 0, 1, 0xcfc4b0); c.dust(0.57, 0, 1, 0xcfc4b0); c.chip(0.74, 0, 4, PALE, { size: 4 }); });
           },
@@ -162,7 +162,7 @@ export const KIT = {
         c.was = a;
         if (u < 1) { gone(c, "_spray" + n, false); c.grow(g, 0.8 + 0.7 * Math.random()); c.slide(g, a - 0.612 + way * 0.05, b - 0.19); c.spin(g, (way > 0 ? 0.55 : P - 0.55) + (Math.random() - 0.5) * 0.3); c.sparks(a + way * 0.06, b + 0.02, 2); c.wait(0.05, () => { if (c.turn === mine) c.grow(g, 0); }); }
         else { gone(c, "_glint", false); c.play("tool-ring"); c.move(0.34, (v) => { const [p, q] = place(EDGE, 0.04 + 0.92 * v); c.slide(glint, p - 0.612, q - 0.2); c.grow(glint, 1.25 * sin(P * min(1, v * 1.02)) ** 0.6); c.spin(glint, v * 0.9); }, () => c.grow(glint, 0)); }
-              },
+      },
     },
   },
 
@@ -186,7 +186,7 @@ export const KIT = {
         draw(o) {
           star(o, "_up", ...horn(-HALF), 0.03, 0.9); star(o, "_low", ...horn(HALF), 0.03, 0.9);
           const s = o.own("sickle", [...HUB, 0]);
-          s.flint("metal", FLINT, SICKLE, roof, { map: bend, size: (u) => 0.047 - 0.024 * abs(u / LONG), stretch: [0.85, 1], seed: 5 + (globalThis.__look || 0), tilt: 0.2, ridge: 0.36 });
+          s.flint("metal", FLINT, SICKLE, roof, { map: bend, size: (u) => 0.047 - 0.024 * abs(u / LONG), stretch: [0.85, 1], seed: 5, tilt: 0.2, ridge: 0.36 });
           // Both points are ground, wider and wider towards their ends.
           for (const e of [-1, 1]) for (const [side, f] of [[-1, outer], [1, inner]]) {
             const rows = Array.from({ length: 19 }, (_, i) => { const t = mix(0.46, 1, i / 18), u = e * t * LONG, w = f(u), wide = min(w, 0.021 * span(t, 0.46, 0.76)), at = (v, up) => [...bend(u, side * v).slice(0, 2), up]; return [at(w + 0.001, 0.0012), at(w - wide * 0.5, roof(u, side * (w - wide * 0.5)) + 0.0024), at(w - wide, roof(u, side * (w - wide)) + 0.0022)]; });
@@ -196,7 +196,7 @@ export const KIT = {
       },
     ],
     last: {
-      do: "pull", text: "Протяните камень", tool: "hand", on: "stone", from: horn(HALF + OPEN + 0.02), to: horn(HALF),
+      do: "pull", text: "Протяните камень", tool: "hand", sound: "tool-grind", on: "stone", from: horn(HALF + OPEN + 0.02), to: horn(HALF),
       show(u, c) {
         if (ends(c, u)) return;
         const sickle = c.own("sickle"), peg = c.part("haft").own("peg"), up = (h, w = 0) => { c.slide(peg, 0, 0, -h); c.spin(peg, w, "down"); };
@@ -207,7 +207,7 @@ export const KIT = {
         if (!c.live) return;
         if (u < 1) {
           const n = floor(u * 22);
-          if (n > (c.n ?? 0)) { c.dust(0.713, n % 2 ? 0.075 : -0.075, 1, 0xc9c4b8); c.chip(0.7 + 0.03 * Math.random(), 0.07, 2, n % 3 ? 0xe0b27a : 0x8d9aa2, { far: 0.3, size: 4 }); if (n % 3 === 0) c.play("tool-grind", 0.8, u); }
+          if (n > (c.n ?? 0)) { c.dust(0.713, n % 2 ? 0.075 : -0.075, 1, 0xc9c4b8); c.chip(0.7 + 0.03 * Math.random(), 0.07, 2, n % 3 ? 0xe0b27a : 0x8d9aa2, { far: 0.3, size: 4 }); }
           c.n = n;
           return;
         }
@@ -249,7 +249,7 @@ export const KIT = {
       },
     ],
     last: {
-      do: "hold", text: "Выпрямите копьё", tool: "hand", on: "shaft", at: [0.26, -0.066], sec: 0.8,
+      do: "hold", text: "Выпрямите копьё", tool: "hand", sound: "tool-creak", on: "shaft", at: [0.26, -0.066], sec: 0.8,
       show(u, c) {
         if (ends(c, u)) return;
         crook(c, u < 1 ? strain(u) + 0.02 * u * sin(u * 190) * (u > 0.62 ? 1 : 0.3) : 0, u < 1 ? LOOSE : undefined, u < 1 ? 1 : 0);
@@ -258,11 +258,7 @@ export const KIT = {
         BARKS.forEach((_, i) => { const at = [1, 0.34, 1, 0.64, 1][i]; gone(c, "_bark" + i, u >= at || c.most >= at); });
         c.grow(c.part("tip").own("_glint"), 0);
         for (const [n, at, a] of [[1, 0.34, 0.28], [2, 0.64, 0.47]]) beat(c, "crack" + n, u >= at, () => { c.play("tool-crack", 0.8); c.quake(0.5); c.chip(a, -0.05, 9, 0x5a3b26, { far: 0.5, long: 2.8 }); c.dust(a, -0.05, 1, 0xb59a78); });
-        if (!c.live) return;
-        const n = floor(u * 9);
-        if (n > (c.n ?? -1) && u < 1) c.play("tool-creak", 0.7, u);
-        c.n = u < 1 ? n : -1;
-        if (u < 1) return;
+        if (!c.live || u < 1) return;
         // Straight as an arrow: the rest of the bark flies off, it hums, and turn after turn the rope draws tight.
         c.play("tool-snap"); c.quake(1); c.push(0, 120, 0.2);
         for (const a of [0.16, 0.26, 0.38, 0.48]) c.chip(a, 0, 6, 0x5a3b26, { far: 0.75, long: 3 });
@@ -270,7 +266,7 @@ export const KIT = {
         const tight = (i, t) => 1 - span(t, 0.1 + (4 - i) * 0.055, 0.16 + (4 - i) * 0.055);
         crook(c, 0.12, LOOSE, 1);
         c.move(0.5, (v) => { const t = v * 0.5; crook(c, 0.13 * exp(-v * 4.5) * cos(v * 34), LOOSE.map((_, i) => tight(i, t)), 1 - out(span(t, 0.08, 0.3))); LOOSE.forEach((_, i) => { if (t > 0.15 + (4 - i) * 0.055) beat(c, "tight" + i, true, () => { c.play("tool-zip", 0.8, 1 - i / 5); c.push(-14, 0, 0); }); }); }, () => { crook(c, 0); LOOSE.forEach((_, i) => { c["tight" + i] = false; }); });
-        c.wait(0.36, () => { const g = c.part("tip").own("_glint"); (c.part("tip").q.gone ??= {})._glint = false; g.visible = true; c.play("tool-ring", 0.5); c.move(0.28, (v) => { c.grow(g, 1.3 * sin(P * v) ** 0.7); c.spin(g, v * 0.9); }, () => c.grow(g, 0)); });
+        c.wait(0.36, () => { c.play("tool-ring", 0.5); flash(c, "_glint", 0.28, 1.3, c.part("tip")); });
       },
     },
   },
