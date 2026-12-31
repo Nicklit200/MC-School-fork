@@ -1,6 +1,6 @@
 import * as T from "three";
 import { ITEMS, BUFFS, WEARS, RECIPES, BUILDS, SKILLS, madeAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FOLK, SPOT, HEAVY, SAFES, REGROW } from "./data.js";
-import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, guard, buffed, feast, lasts, level, maxHp, cureOf, findTool, wearOut, progress, howFar, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isFort, fortHp, rank, bonus, points, canLearn, effort, spend, errand, hereOf, errands, raise, KIN, staffed, nextLevel, gone, leaves, regrow, replaced, alone, voiced } from "./inventory.js";
+import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, guard, buffed, feast, lasts, level, maxHp, cureOf, findTool, wearOut, progress, howFar, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isFort, fortHp, rank, points, canLearn, effort, spend, errand, hereOf, errands, raise, KIN, staffed, nextLevel, gone, leaves, regrow, replaced, alone, voiced } from "./inventory.js";
 import { survivor, human, FACES, infected, beast, pose, item, dispose, textures } from "./models.js";
 import { createWorld, prepare, lootFor } from "./world.js";
 import { createPanel } from "./panel.js";
@@ -37,13 +37,14 @@ import { boxAt, haul } from "./mine.js";
 import { label as mineLine, tale, until } from "./cart.js";
 import { blow, createGlints, lie } from "./titan.js";
 import { card as verdict, fogged } from "./doom.js";
-import { arrange, attempt, bring, fillOf, grant, isLoot, knows, lacking, pack, produce, room, stow, tally, taught, times as fold, unload, used as taken, where as stayed, wider } from "./stock.js";
+import { arrange, attempt, bounty, bring, fillOf, grant, isLoot, knows, lacking, pack, produce, room, stow, tally, taught, times as fold, unload, used as taken, where as stayed, wider } from "./stock.js";
 import { createSpit } from "./flames.js";
 import { createLife } from "./life.js";
 import { createSettle } from "./settle.js";
 import { createPlots } from "./plots.js";
 import { ROLL, covered, pairs, somersault, upright } from "./roll.js";
 import { leftOf, rollCost, spared, tire, weak } from "./inventory.js";
+import * as skill from "./skills.js";
 import { createPuffs } from "./puffs.js";
 import { createViews } from "./manor.js";
 import { createMapView } from "./mapview.js";
@@ -575,14 +576,15 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
     keep: () => { if (!trial) { bound(i, goal2); save(); } return !!trial || storage; },
     gun: k, art: k ? panel.art(k) : "", sound: it?.sound || (it?.spread ? "blast" : "shot"), quiet: !!it?.quiet,
     shots: () => loads, few: it ? it.wear / 5 : 0, aim: k ? (part) => sureOf(s, k, part) : null, rate: k ? rateOf(s, k, RUN.rate) : 0, calm: calm(s, PAUSE) ? PAUSE : 0, knife: trial ? trial.knife : has.knife,
-    balm: cure ? { art: panel.art(cure.k), hp: cureOf(s, cure.k), long: ITEMS[cure.k].tend || RUN.salve, left: () => cures } : null,
-    ...(trial ? { retry: true } : { hp: Math.ceil(s.hp), max: maxHp(s), armor: guard(s), rise: rank(s, "health") >= 10 && !s.risen, quick: buffed(s, "swift") ? 1.25 : 1, smooth: by === "bike" ? oiled(s) : 1 }),
+    balm: cure ? { art: panel.art(cure.k), hp: cureOf(s, cure.k), long: skill.tend(s, ITEMS[cure.k].tend || RUN.salve), left: () => cures } : null,
+    ...(trial ? { retry: true } : { hp: Math.ceil(s.hp), max: maxHp(s), armor: guard(s), rise: skill.rises(s) && !s.risen, quick: buffed(s, "swift") ? 1.25 : 1, smooth: by === "bike" ? oiled(s) : by === "foot" ? skill.fleet(s) : 1 }),
     names: { broke: k ? broke(k) : "", to: ZONES[back ? road.from : road.to].to, here: trial ? "Проба окончена" : ZONES[i].here, link: road.link, stuck: trial ? "" : i ? "«Гром» остался на дороге. " + FOLK.mechanic.name + " заберёт его, когда вы поедете домой." : FOLK.mechanic.name + " уже тащит «Гром» домой. Понадобится сталь.", opens: opened(road), advice: trial || back || has.gun ? "" : has.spare ? "Возьмите огнестрел в руки: с ним обратный путь можно расчистить." : s.count["once:gate"] ? "С оружием обратный путь можно расчистить. Самопал собирают руками." : "Пистолет поможет расчистить обратный путь. " + (i === 1 ? "Осмотрите ящик у тропы." : i === 4 ? "Осмотрите ящик у ворот." : "Он лежит в ящике у тропы в Сосновом бору.") },
-    onShot() { loads--; if (trial) return; if (spend(s)) salvage(s, k, true); note(s, "shot"); save(); },
+    // A trained shooter saves some of them: then the gun is as good as before. True: this was such a one.
+    onShot() { if (trial) return void loads--; const had = loads; if (spend(s)) salvage(s, k, true); loads = s.gear.gun?.w || 0; note(s, "shot"); save(); return loads === had; },
     onHurt(hp, up) { if (trial) return; if (!up) bitten(s.hp - hp); s.hp = Math.max(1, hp); if (up) s.risen = true; save(); },
     // He is dead, and from this moment on that is so. how: how far it still was, and to where, see doom.js.
     onLost(how) { if (!trial) doom(fogged(how), perish(true), () => runner?.end(false, "lost")); },
-    onHeal(hp) { cures--; if (trial) return; s.hp = hp; if (!--s.gear.quick.n) s.gear.quick = null; save(); },
+    onHeal(hp) { cures--; if (trial) return; s.hp = hp; if (!--s.gear.quick.n) s.gear.quick = null; note(s, "heal"); save(); },
     onStab() { if (!trial) { s.gear.knife = null; save(); } },
     onEnd(done, how) {
       // After a short ride its last picture stays until it is dark: the place he comes from is put away already.
@@ -1107,7 +1109,8 @@ function attack() {
   if (powered(s.gear.weapon?.k)) { job = null; gunAt = 0; hold(s.gear.weapon.k); return power.press(); }
   const w = weapon(), f = closestFoe(w.reach + 0.5);
   job = null;
-  swing = swingLen = w.rate / (1 + bonus(s, "melee") / 2);
+  // A heavy thing without the strength for it: he can hardly lift it, see exert() in skills.js.
+  swing = swingLen = (w.rate / skill.tempo(s)) * (skill.limp(s, s.gear.weapon?.k) ? skill.LIMP.slow : 1);
   struck = false;
   swingAt = f;
   gunAt = 0;
@@ -1122,8 +1125,10 @@ function strike() {
   if (world.between(s, f, s.gear.weapon?.k === "spear")) return play("clang");
   // A master of close combat: every fourth blow of a held button is a heavy one.
   combo++;
-  const mighty = rank(s, "melee") >= 10 && combo > 0 && combo % 4 === 0;
-  const stealth = !f.alert && sneaking && !f.act, n = kinds.takes(f, Math.round(w.dmg * (1 + bonus(s, "melee")) * (buffed(s, "fierce") ? 1.25 : 1) * (mighty ? 1.8 : 1) * (stealth ? 2.5 : 1 - (f.spec.armor || 0)) * (0.92 + Math.random() * 0.16)), s.gear.weapon?.k, mighty);
+  const mighty = skill.mighty(s) && combo > 0 && combo % 4 === 0, faint = skill.limp(s, s.gear.weapon?.k);
+  // Every blow of the sledge takes food and water out of him, and the two bars show it.
+  if (w.toll) { if (skill.exert(s, s.gear.weapon.k)) strain("spent"); else tired(); hudAt = 0; }
+  const stealth = !f.alert && sneaking && !f.act, n = kinds.takes(f, Math.round(w.dmg * skill.force(s) * (faint ? skill.LIMP.weak : 1) * (buffed(s, "fierce") ? 1.25 : 1) * (mighty ? 1.8 : 1) * (stealth ? 2.5 : 1 - (f.spec.armor || 0)) * (0.92 + Math.random() * 0.16)), s.gear.weapon?.k, mighty);
   if (!n) return;
   f.hp -= n;
   f.alert = true;
@@ -1134,7 +1139,7 @@ function strike() {
   const full = (mighty || stealth) && !isBoss(f) && !isBig(f), d = Math.max(0.2, dist(f)), k = isBoss(f) ? 0.8 : isBig(f) ? 1 : full ? 3.6 : 1;
   f.push = { x: ((f.x - s.x) / d) * k, z: ((f.z - s.z) / d) * k };
   if (full && f.act) { f.act = 0; f.wait = 0.55; } else if (!f.spec.timid && !isBoss(f) && !isBig(f)) f.wait = Math.min(f.wait, ANGRY + leadOf(f));
-  if (!isBoss(f) && ((rank(s, "melee") >= 5 && Math.random() < 0.15) || (w.stun && combo > 0 && combo % w.stun === 0))) { f.stun = 1.4; f.act = 0; }
+  if (!isBoss(f) && ((skill.stuns(s) && Math.random() < 0.15) || (w.stun && !faint && combo > 0 && combo % w.stun === 0))) { f.stun = 1.4; f.act = 0; }
   play("hit");
   if (!stealth) noise(0, s, 5);
   shake = mighty ? 0.26 : 0.13;
@@ -1154,6 +1159,12 @@ function strike() {
   for (const other of foes) if (!other.spec.animal && !hidden(other) && dist(other, f) < (other.busy ? 2.2 : 5)) other.alert = true;
   if (n1 && next1.hp <= 0) kill(next1);
   if (f.hp <= 0) kill(f);
+}
+// Nothing left in him for it: he is told so, but not at every blow.
+let tiredAt = -99;
+function tired() {
+  strain("weak");
+  if (clock - tiredAt > 6) { tiredAt = clock; float(s, s.water < s.food ? "Нет сил: попейте" : "Нет сил: поешьте", "warn"); }
 }
 // The chainsaw, see power.js.
 const STILL = { run: 0, load: 0, fell: 0, sway: 0, pull: 0, step: 0, move: 0, crouch: 0 };
@@ -1255,8 +1266,12 @@ function fire() {
   combat = 6;
   // The shot is heard far away.
   if (it.quiet) { for (const o of foes) if (!o.sleep && !hidden(o) && dist(o, f) < 2) { o.alert = true; o.calm = 0; } } else noise(14);
-  if (spend(s)) snapped(g.k);
+  note(s, "shot");
+  const had = g.w;
+  if (spend(s)) snapped(g.k); else if (g.w === had) shines($("fire"));
 }
+// A shot that has cost the gun nothing: its ring shines for a moment.
+function shines(el) { el.classList.remove("free"); void el.offsetWidth; el.classList.add("free"); }
 // A miss: the bullet goes past him and throws up some dust.
 function wide(f, it) {
   const d = Math.max(0.5, dist(f)), side = (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.3), nx = (f.x - s.x) / d, nz = (f.z - s.z) / d, x = f.x + nx * 1.8 - nz * side, z = f.z + nz * 1.8 + nx * side;
@@ -1285,7 +1300,7 @@ function kill(f) {
   float(f, "+" + f.spec.xp + " опыта", "xp");
   scene.add(f.g);
   f.g.visible = true;
-  const c = { t: "corpse", g: f.g, rig: f.rig, beast: f.spec.animal || f.spec.low, x: f.x, z: f.z, l: f.l || 0, y: foot(f), r: 0, fall: 0, name: f.spec.name, age: 0, store: { list: lootFor(f.spec.loot) }, size: f.spec.size };
+  const c = { t: "corpse", g: f.g, rig: f.rig, beast: f.spec.animal || f.spec.low, x: f.x, z: f.z, l: f.l || 0, y: foot(f), r: 0, fall: 0, name: f.spec.name, age: 0, store: { list: f.spec.animal ? skill.butcher(s, lootFor(f.spec.loot)) : lootFor(f.spec.loot) }, size: f.spec.size };
   c.stain = new T.Mesh(new T.PlaneGeometry(1.7, 1.7), new T.MeshBasicMaterial({ map: stain, transparent: true, depthWrite: false, opacity: 0 }));
   c.stain.rotation.x = -Math.PI / 2;
   c.stain.position.set(f.x, c.y + 0.035, f.z);
@@ -1360,7 +1375,7 @@ function damage(n, from, by = null) {
   if (n >= 3 && saddle.way === "ride") saddle.fall(foes.filter((f) => f.alert && dist(f) < 3).sort((a, b) => dist(a) - dist(b))[0] || null);
 }
 function die(from) {
-  if (rank(s, "health") >= 10 && !s.risen) {
+  if (skill.rises(s) && !s.risen) {
     // Once per outing the hero gets back up and shoves everyone away.
     s.risen = true;
     s.hp = Math.round(maxHp(s) / 2);
@@ -1623,9 +1638,9 @@ const BREAK = { bar: ["pry", 3, 9], saw: ["grind", 7, 21], safe: ["dial", 6, 4] 
 // Starts to work on a lock. Every blow is heard, a master hardly makes a sound.
 function crack(o, lock, done) {
   const bad = refusal(lock);
-  if (bad) return fail(bad);
+  if (bad) { if (bad.includes("«")) note(s, "barred"); return fail(bad); }
   const [sound, long, loud] = BREAK[lock];
-  job = { o, t: 0, long: long / (1 + bonus(s, "lock")), sound, loud: rank(s, "lock") >= 10 ? loud * 0.35 : loud, done };
+  job = { o, t: 0, long: long * (1 - skill.pick(s)), sound, loud: loud * (1 - skill.hush(s)), done };
 }
 // What a lock costs him: the crowbar wears, the saw takes a disc.
 function toll(lock) {
@@ -1816,7 +1831,7 @@ function work(dt) {
     return done();
   }
   if (!n.tool) {
-    if (job.t < 0.42) return;
+    if (job.t < 0.42 * (1 - skill.deft(s))) return;
     job = null;
     const got = reap(o);
     if (got) collect(o, got);
@@ -1827,7 +1842,7 @@ function work(dt) {
   if (!tool) return (job = null);
   hold(tool.k);
   if (powered(tool.k)) return void power.work(o, tool);
-  swing = swingLen = 0.58;
+  swing = swingLen = 0.58 * (1 - skill.deft(s));
   struck = false;
   swingAt = o;
   play("swing");
@@ -1844,8 +1859,9 @@ function labour() {
 const yieldOf = ({ gives: [, n, more = 0] }) => n + (Math.random() < more + (buffed(s, "keen") ? 0.35 : 0) ? 1 : 0);
 // What it gives goes into the backpack, at home onto the shelves. Nothing when there is no room for any of it.
 function reap({ node }) {
-  const [k] = node.gives, n = yieldOf(node), had = sumOf(s.bag, k), got = n - bring(s, k, n);
-  if (got) return { n: got, home: sumOf(s.bag, k) === had };
+  // more: one on top, because he knows how to do it.
+  const [k] = node.gives, more = skill.lucky(s) ? 1 : 0, n = yieldOf(node) + more, had = sumOf(s.bag, k), got = n - bring(s, k, n);
+  if (got) return { n: got, home: sumOf(s.bag, k) === had, more: more && got === n };
   setAuto(false);
   fail(nowhere());
   return null;
@@ -1857,7 +1873,7 @@ function chop(o) {
   if (o.who) return splinter(o, tool);
   // The saw makes its own noise and its own chips, and its cuts are counted elsewhere.
   const motor = powered(tool.k);
-  o.left = (o.left ?? n.hits) - ((!motor && ITEMS[tool.k].bite) || 1);
+  o.left = (o.left ?? skill.hitsOf(s, n)) - ((!motor && ITEMS[tool.k].bite) || 1);
   if (!motor) {
     o.shake = 0.3;
     shake = 0.06;
@@ -1873,7 +1889,7 @@ function chop(o) {
   event("cut:" + o.t);
   collect(o, got);
   if (motor) return true;
-  if (wearOut(s, tool)) { play("break"); fail(ITEMS[tool.k].name + (ITEMS[tool.k].she ? " сломалась" : " сломался")); changed(); }
+  if (!skill.unbroken(s) && wearOut(s, tool)) { play("break"); fail(ITEMS[tool.k].name + (ITEMS[tool.k].she ? " сломалась" : " сломался")); changed(); }
 }
 // Something has come into his hands. If it is for what he has pinned the number stands beside it, and now and then he says so.
 let gladAt = -99;
@@ -1883,10 +1899,11 @@ function gain(k, n, more = "") {
   if (rareOf(k) > 3) play("rare", 1, rareOf(k) > 4 ? 1 : 0);
   if (of && clock - gladAt > 50 && !mate) { gladAt = clock; speak(["О, это мне нужно!", "Вот это пригодится.", "Как раз то, что искал."][Math.floor(Math.random() * 3)]); }
 }
-function collect(o, { n: amount, home }) {
+function collect(o, { n: amount, home, more }) {
   const [k] = o.node.gives;
   if (!o.node.tool) { play("pick"); burst(o.x, 0.35, o.z, JUNK[o.t], 5, 0.6, 0.06); }
   gain(k, amount, home ? " на склад" : "");
+  if (more) float(s, "+1 сверху", "top");
   gainXp(o.node.xp);
   // An apple tree stays where it is, only its apples are gone.
   if (o.t === "fruit") { s.taken[o.id] = s.time; o.empty = true; world.restyle(o); } else finish(o);
@@ -1900,13 +1917,14 @@ function consume(list, i) {
   if (it.water && !it.food && s.water > 98) return say("Пить не хочется");
   if (it.food && !it.buff && s.food > 98 && s.hp >= maxHp(s) && !current(s)?.tasks.some((t) => t.key === "eat" && progress(s, t) < t.n)) return say("Есть не хочется");
   feast(s, o.k);
-  const meal = 1 + bonus(s, "stamina"), cure = cureOf(s, o.k);
-  s.food = Math.min(100, s.food + (it.food || 0) * meal);
-  s.water = Math.min(100, s.water + (it.water || 0) * (it.water > 0 ? meal : 1));
+  const cure = cureOf(s, o.k);
+  s.food = Math.min(100, s.food + (it.food || 0));
+  s.water = Math.min(100, s.water + (it.water || 0));
   s.hp = Math.max(1, Math.min(maxHp(s), s.hp + cure));
   if (!--o.n) list[i] = null;
   play(it.sound);
   if (it.hp > 0) float(s, "+" + cure, "good");
+  if (it.quick) note(s, "heal");
   if (it.food) event("eat");
   if (it.buff) say(BUFFS[it.buff].name + ": " + it.long / 60 + " минут");
   changed();
@@ -1961,8 +1979,10 @@ function burn(dt) {
   }
 }
 // One piece is ready. It flies up over the station, and an open window tells it by itself.
-function gained(t, o, { k, n, home }) {
-  if (panel.mode) panel.ready(k, n, home); else if (o && dist(o) < 14) { const at = o.desk || o; float({ x: at.x, z: at.z, high: (HIGH[o.t] || 1.9) + 0.75 }, "+" + n + " " + ITEMS[k].name, "good", k); }
+function gained(t, o, { k, n, home, top }) {
+  if (panel.mode) panel.ready(k, n, home); else if (o && dist(o) < 14) { const at = o.desk || o; float({ x: at.x, z: at.z, high: (HIGH[o.t] || 1.9) + 0.75 }, "+" + n + " " + ITEMS[k].name, top ? "top" : "good", k); }
+  // What came on top teaches nothing and is no work of his.
+  if (top) return changed();
   if (!o || dist(o) < 14) play(labor.isFire(t) ? (t === "stove" ? "fire" : "smelt") : "pick", 0.8);
   gainXp(taught(k, n));
   event("craft:" + k, n);
@@ -1992,6 +2012,7 @@ function craft(k, times = 1) {
   if (o) { o.hot = clock + 2.5; if (r.at === "saw") burst(o.x, 1, o.z, [0xe6cfae, 0xb8946c], 12, 0.9, 0.06); }
   play(r.at === "stove" ? "fire" : r.at === "furnace" ? "smelt" : "craft");
   if (!panel.mode) say((r.at === "stove" ? "Готово: " : "Создано: ") + ITEMS[k].name + (got.n > 1 ? ", " + got.n : "") + (got.hand && isGun(k) ? ", уже в руках" : ""));
+  for (const v of bounty(s, k, times)) float(s, "+" + v.n + " " + ITEMS[v.k].name, "top", v.k);
   gainXp(taught(k, got.n));
   event("craft:" + k, got.n);
   save();
@@ -2221,7 +2242,7 @@ const saddle = createSaddle(Object.setPrototypeOf({
 const ally = createAlly(helpers), moment = createMoment(helpers);
 // Somebody knocks at a locked door from inside, see knocker.js.
 const knocks = createKnocks(Object.setPrototypeOf({
-  fail, hunted, unbar, wake: wakeRooms, get job() { return job; }, set job(j) { way = null; job = j; }, tool: (k) => findTool(s, k), skill: () => bonus(s, "lock"), used: (lock) => (lock === "bar" ? used(lock) : gainXp(8)),
+  fail, hunted, unbar, wake: wakeRooms, get job() { return job; }, set job(j) { way = null; job = j; }, tool: (k) => findTool(s, k), skill: () => 1 / (1 - skill.pick(s)) - 1, used: (lock) => (lock === "bar" ? used(lock) : gainXp(8)),
   float: (text, cls, k) => float(s, text, cls, k), lay: (list, at) => dropped.lay(list, at),
   // One beside the other, so that all three can be read.
   tuk: ({ x, z, l }) => { const n = live.filter((q) => q.el.className === "tuk" && q.t < 1).length - 0.6; float({ x: x + n * 0.85 * COS, z: z - n * 0.85 * SIN, l }, "тук", "tuk"); }, give: (k, n) => bring(s, k, n), busy: () => combat > 0 || moment.on || paused,
@@ -2572,12 +2593,12 @@ function dive() {
   }
   const [jx, jz] = pull();
   if (Math.hypot(jx, jz) > 0.05) facing = Math.atan2(jx * COS + jz * SIN, jz * COS - jx * SIN);
-  roll = { t: 0, x: Math.sin(facing), z: Math.cos(facing), dust: 0 };
+  roll = { t: 0, x: Math.sin(facing), z: Math.cos(facing), dust: 0, ...skill.rollOf(s, ROLL) };
   rolledAt = clock;
   // Until he is up again his hands are as busy as in the middle of a blow, and whatever he worked on has to wait.
   job = way = swingAt = null;
   struck = true;
-  swing = swingLen = ROLL.time;
+  swing = swingLen = roll.time;
   note(s, "roll");
   play("roll");
   $("sneak").classList.remove("glow");
@@ -2600,16 +2621,16 @@ function strain(how) {
 $("needs").onanimationend = () => { $("needs").className = ""; };
 const dust = (far, side = 0) => puffs.add(s.x + roll.x * far + roll.z * side, floorY + 0.16, s.z + roll.z * far - roll.x * side, world.hard(s.x, s.z, s.l || 0) ? 0xd8d0c4 : 0xc8b48a, 1.15, 0.6);
 function tumble(dt) {
-  const from = covered(roll.t), far = covered((roll.t += dt)) - from, n = Math.ceil(far / 0.12), { x, z } = roll;
+  const from = covered(roll.t, roll), far = covered((roll.t += dt), roll) - from, n = Math.ceil(far / 0.12), { x, z } = roll;
   going = [x, z];
   // In short steps, so that he never jumps over a wall.
   for (let i = 0; i < n; i++) { slide(s, (x * far) / n, (z * far) / n, girth(), "hero"); if (world.place?.step(s)) { tideAt = 0; hunt = null; } }
   if ((roll.dust -= dt) < 0) { roll.dust = 0.07; dust(-0.3); }
   hero.move = 0.7;
   rim();
-  if (roll.t < ROLL.time && !paused) return;
+  if (roll.t < roll.time && !paused) return;
+  winded = roll.rest;
   getUp();
-  winded = ROLL.rest;
 }
 // Does he get away from this blow by rolling? In the middle of a roll nothing reaches him. If he rolled earlier, after
 // the enemy took aim, he has to be out of its reach by now, or at its side.
@@ -2670,13 +2691,13 @@ function moveHero(dt) {
       if (!n || way.age > 60) { passBy(o); way = null; }
       else {
         const d = Math.hypot(n.x - s.x, n.z - s.z);
-        pace = Math.min(1, d / (4.5 * dt));
+        pace = Math.min(1, d / (4.5 * skill.fleet(s) * dt));
         dx = (n.x - s.x) / d;
         dz = (n.z - s.z) / d;
       }
     }
   }
-  const moving = !!(dx || dz), speed = (sneaking ? 2.3 : 4.5) * (buffed(s, "swift") ? 1.15 : 1) * (ITEMS[s.gear.body?.k]?.fleet || 1) * pace * (swing > 0 ? 0.42 : gunAt > 2 ? gun()?.slow || 0.6 : power.slow()) * (s.food <= 0 || s.water <= 0 ? 0.8 : 1) * kinds.drag();
+  const moving = !!(dx || dz), speed = (sneaking ? 2.3 : 4.5) * skill.fleet(s) * (skill.rushes(s) && clock - rolledAt < skill.RUSH.long ? skill.RUSH.fast : 1) * (buffed(s, "swift") ? 1.15 : 1) * (ITEMS[s.gear.body?.k]?.fleet || 1) * pace * skill.stride(s, swing > 0 ? 0.42 : gunAt > 2 ? gun()?.slow || 0.6 : power.slow()) * (s.food <= 0 || s.water <= 0 ? 0.8 : 1) * kinds.drag();
   going = [dx, dz];
   if (moving) {
     const turn = Math.atan2(dx, dz) - facing;
@@ -3506,14 +3527,16 @@ function update(dt) {
   if (roll) tumble(dt); else moveHero(dt);
   if (paused) return;
   // Needs. A fed and watered hero heals slowly outside of a fight.
-  const need = effort(s) / (buffed(s, "full") ? 2 : 1);
+  const need = effort(s) / (buffed(s, "full") ? 2 : 1), dry = s.food < 20 || s.water < 20;
   s.food = Math.max(0, s.food - (dt / 13) * need);
   s.water = Math.max(0, s.water - (dt / 10) * need);
+  // So often he has been hungry or thirsty: the page of the skills has a word of advice for him.
+  if (!dry && (s.food < 20 || s.water < 20)) note(s, "dry");
   if (s.buff && !buffed(s)) { say("Действие закончилось: " + BUFFS[s.buff.k].name.toLowerCase()); s.buff = null; changed(); }
   drain += dt;
   if (drain > 4) { drain = 0; if (!s.food || !s.water) { s.hp -= 2; float(s, "−2", "hurt"); if (s.hp <= 0) return die(s.water ? "голод" : "жажда"); } }
   const fire = world.objects.find((o) => o.t === "fire"), warm = fire && dist(fire) < 2.6;
-  regen += dt * (combat > 0 ? 0 : warm ? 3 : s.food > 40 && s.water > 40 ? 0.45 : 0) * (buffed(s, "mend") ? 3 : 1) * (!s.zone && s.estate?.house > 2 ? 2 : 1);
+  regen += dt * (combat > 0 ? 0 : warm ? 3 : s.food > 40 && s.water > 40 ? 0.45 : 0) * (buffed(s, "mend") ? 3 : 1) * skill.hale(s) * (!s.zone && s.estate?.house > 2 ? 2 : 1);
   if (regen > 1) { regen = 0; if (s.hp < maxHp(s)) s.hp = Math.min(maxHp(s), s.hp + 1); }
   if (!s.count.house && !s.zone && world.inHouse(s.x, s.z)) event("house");
   if (!s.zone && Math.floor(clock / 5) !== Math.floor((clock - dt) / 5)) world.sprout();
@@ -3559,7 +3582,7 @@ function update(dt) {
   founding.tick(dt);
   table.tick(dt);
   if (paused) return;
-  if (roll) somersault(hero, roll.t, facing);
+  if (roll) somersault(hero, roll.t, facing, roll.time);
   setDanger(combat > 0 && foes.some((f) => f.alert && !f.spec.timid));
   if (clock > hudAt) { hudAt = clock + 0.12; hud(); }
 }
@@ -3787,7 +3810,7 @@ function loop(now) {
 // Said once to somebody who played before something was changed: a card, one line for every thing. What there is to do about
 // it follows by itself: the star glows as long as there are points, and the new trace is the one he is after.
 function news() {
-  const { guns, points: n, store, folk, ride, back, full, fog, allies, horn, car, district, moved, estate, pack, rig: parted, crafts: hands, death, died } = s.news, list = [];
+  const { guns, skills: anew8, store, folk, ride, back, full, fog, allies, horn, car, district, moved, estate, pack, rig: parted, crafts: hands, death, died } = s.news, list = [];
   delete s.news;
   if (back) list.push(["home", full ? TIGHT : BACK]);
   // His yard has become one great house: everything he had built is a part of it.
@@ -3799,7 +3822,7 @@ function news() {
   if (ride) list.push(["bike", NEWS]);
   if (store) list.push(["shelf", "Ящики стали полками: лут сам ложится на склад."]);
   if (guns) list.push(["gun", "Патронов нет: у оружия свой запас выстрелов."]);
-  if (n) list.push(["skills", "Навыков теперь шесть. Раздайте очки заново, их " + n + "."]);
+  if (anew8) list.push(["skills", "Навыки стали понятнее. Очки вернулись."]);
   if (allies) list.push(["friend", "Спасённые теперь дерутся рядом с вами."]);
   if (car) list.push(["car", "Во дворе стоит «Гром». Его можно толкать, а в «Базе» для него есть гараж."]);
   if (district) list.push(["print", "Оружие собирают по целым чертежам. Их ищут в сейфах и ящиках военных."], ["map", "Карта стала больше: лес и рудники вокруг дома, ферма и городок дальше."]);

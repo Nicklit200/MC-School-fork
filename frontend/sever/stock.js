@@ -5,6 +5,8 @@ import { BUILDS, ITEMS, LEVELS, RECIPES, WEARS } from "./data.js";
 import { STORE, count, give, hasOne, make, missing, note, put, slotCount, staffed, take, tidy } from "./inventory.js";
 import { runs } from "./grom.js";
 import { knows as drawn } from "./prints.js";
+import { leftOf } from "./table.js";
+import { twins } from "./skills.js";
 
 // ---------- the shelves ----------
 export const isShelf = (b) => !!BUILDS[b?.t]?.shelf;
@@ -163,6 +165,15 @@ export function produce(s, k, times = 1, w) {
     return { n: i * (r.n || 1), hand };
   }
   return "full";
+}
+// A trained hand gets more out of the same material: now and then there are two instead of one, and of a big thing a piece of what it is
+// made of is left. lots: so many of it he has just made. Returns what came on top as toil() in labor.js tells it, and nothing without a place for it.
+export function bounty(s, k, lots = 1) {
+  let n = 0;
+  for (let i = 0; i < lots; i++) if (twins(s)) n++;
+  if (!n) return [];
+  const small = many(k), to = small ? k : leftOf(k), more = small ? n * (RECIPES[k].n || 1) : 1, had = s.bag.reduce((a, o) => a + (o?.k === to ? o.n : 0), 0);
+  return attempt(s, () => !bring(s, to, more)) ? [{ k: to, n: more, home: s.bag.reduce((a, o) => a + (o?.k === to ? o.n : 0), 0) === had, top: true }] : [];
 }
 // What making it teaches: a little for every batch of parts, more for what he carries or eats, most for a gun.
 export const taught = (k, n) => (n / (RECIPES[k].n || 1)) * (many(k) && isLoot(k) ? 3 : RECIPES[k].at === "gunbench" ? 20 : 8);

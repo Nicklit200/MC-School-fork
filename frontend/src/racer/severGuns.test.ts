@@ -81,7 +81,7 @@ describe('Sever guns without rounds', () => {
     expect(sure('shotgun', 0.2)).toBe(97)
     expect(sure('shotgun', 1)).toBeLessThan(60)
     s.skills.shoot = 10
-    expect(sure('pistol')).toBe(95)
+    expect(sure('pistol')).toBe(92)
     expect(sure('rifle', 0, false, true)).toBe(97)
     expect([guns.within(-20), guns.within(400)]).toEqual([35, 97])
   })
@@ -90,7 +90,7 @@ describe('Sever guns without rounds', () => {
     const s = inv.fresh()
     expect([guns.rateOf(s, 'rifle'), guns.calm(s, 99), guns.shotsOf(s, 'pistol'), guns.salvage(s, 'pistol')]).toEqual([ITEMS.rifle.rate, false, 50, null])
     s.skills = { shoot: 5, smith: 4 }
-    expect([guns.rateOf(s, 'rifle'), guns.shotsOf(s, 'pistol')]).toEqual([ITEMS.rifle.rate * 0.8, 60])
+    expect([guns.rateOf(s, 'rifle'), guns.shotsOf(s, 'pistol')]).toEqual([ITEMS.rifle.rate * 0.8, 50])
     s.skills = { shoot: 10, smith: 10 }
     expect([guns.calm(s, 3), guns.calm(s, 4), guns.shotsOf(s, 'pistol'), guns.shotsOf(s, 'zipgun')]).toEqual([false, true, 75, 12])
     expect(['pistol', 'crossbow', 'zipgun'].map((k) => guns.salvage(s, k))).toEqual(['receiver', 'spring', 'bolts'])
@@ -273,8 +273,8 @@ describe('Sever games from before', () => {
   })
 
   it('give all points back once, with a word about it, and lose nothing from the row that is gone', () => {
-    const s = open({ xp: 5000, skills: { live: 10, wood: 3, lock: 2 }, gear: { ...inv.fresh().gear, back: { k: 'pack', n: 1 } }, bag: Array.from({ length: 40 }, (_, i) => (i < 30 ? { k: i === 29 ? 'steel' : 'log', n: 20 } : null)) })
-    expect([s.skills, inv.points(s), s.news]).toEqual([{}, inv.level(s).l, { guns: false, points: inv.level(s).l, pack: true }])
+    const s = open({ xp: 5000, learns: undefined, skills: { live: 10, wood: 3, lock: 2 }, gear: { ...inv.fresh().gear, back: { k: 'pack', n: 1 } }, bag: Array.from({ length: 40 }, (_, i) => (i < 30 ? { k: i === 29 ? 'steel' : 'log', n: 20 } : null)) })
+    expect([s.skills, inv.points(s), s.news]).toEqual([{}, inv.level(s).l, { skills: true, pack: true }])
     expect(s.bag.slice(inv.slotCount(s)).some(Boolean)).toBe(false)
     expect([has(s.bag, 'log') + has(s.chest, 'log'), has(s.chest, 'steel')]).toEqual([580, 20])
     s.skills.shoot = 2
@@ -306,24 +306,19 @@ describe('Sever games from before', () => {
 })
 
 describe('Sever skills', () => {
-  it('say in numbers what a rank is good for', () => {
-    for (const [k, v] of Object.entries(SKILLS) as [string, any][]) {
-      expect(v.gives.length, k).toBeGreaterThan(0)
-      for (const [name, tell] of v.gives) for (let n = 0; n < 10; n++) { expect(String(tell(n * v.step)), name).not.toBe(String(tell((n + 1) * v.step))); expect(name + tell(n * v.step)).not.toMatch(/NaN|undefined|[–—]/) }
-      expect([v.five, v.ten].every(Boolean), k).toBe(true)
-    }
-  })
-
+  // What each of the eight is good for, and that its page says the same as the game does: severSkills.test.ts.
   it('do what they promise', () => {
     const s = inv.fresh(), at = (k: string, n: number) => { s.skills = { [k]: n }; return s }
-    expect([inv.effort(at('stamina', 0)), inv.rollPrice(s), inv.effort(at('stamina', 5)), inv.rollPrice(s), inv.effort(at('stamina', 10))]).toEqual([1, 1, 0.8, 0.5, 0.6])
-    expect([inv.maxHp(at('health', 1)), inv.cureOf(at('health', 4), 'bandage'), inv.cureOf(at('health', 5), 'bandage')]).toEqual([103, 25, 31])
+    // Hunger, thirst and a roll cost less with every rank, and from the fifth on a roll half of what it did.
+    expect([0, 5, 10].map((n) => inv.effort(at('stamina', n)).toFixed(2))).toEqual(['1.00', '0.70', '0.45'])
+    expect([0, 4, 5, 10].map((n) => inv.rollPrice(at('stamina', n)).toFixed(2))).toEqual(['1.00', '0.75', '0.49', '0.31'])
+    expect([inv.maxHp(at('health', 1)), inv.cureOf(at('health', 0), 'bandage'), inv.cureOf(at('health', 1), 'bandage'), inv.cureOf(at('health', 10), 'bandage')]).toEqual([106, 25, 27, 36])
     s.gear.back = inv.make('pack')
     expect([inv.slotCount(at('stamina', 9)), inv.slotCount(at('stamina', 10))]).toEqual([15, 20])
-    // A smith's axe takes no wear at half of the blows.
-    const wear = (n: number) => { at('smith', n); const axe = { k: 'axe', n: 1, w: 1e6 }; for (let i = 0; i < 4000; i++) inv.wearOut(s, axe); return 1e6 - axe.w }
-    expect(wear(0)).toBe(4000)
-    expect(Math.abs(wear(10) - 2000)).toBeLessThan(200)
+    // In the hands of a master an axe is good for half as many blows again.
+    const wear = (n: number) => { at('smith', n); const axe = { k: 'axe', n: 1, w: 1e6 }; for (let i = 0; i < 6000; i++) inv.wearOut(s, axe); return 1e6 - axe.w }
+    expect(wear(4)).toBe(6000)
+    expect(Math.abs(wear(5) - 4000)).toBeLessThan(250)
   })
 
   it('fires a quarter faster also in the fog, where nobody aims quicker than so', () => {

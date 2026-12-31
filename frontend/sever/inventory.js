@@ -17,6 +17,7 @@ import { errand as shopping } from "./mall.js";
 import { errand as flight } from "./flight.js";
 import { errand as works } from "./works.js";
 import { handy } from "./table.js";
+import { MENDS, effort, heals, life, rank, rollPrice, roomy, solid, spares } from "./skills.js";
 import { check } from "./pins.js";
 import { BUILDS, FOLK, ITEMS, REGROW, ZONES, STAYS, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STANDS, STURDY, WEARS } from "./data.js";
 export const POCKETS = 10;
@@ -27,9 +28,8 @@ export const STORE = 15;
 // So many shots are left in the first pistol of the game: enough for the first road, if he aims a little.
 export const GIFT = 20;
 export const ROW = 5;
-// Skills: every rank adds a step, something new comes at rank five and ten.
-export const rank = (s, k) => (SKILLS[k] && s.skills?.[k]) || 0;
-export const bonus = (s, k) => rank(s, k) * (SKILLS[k]?.step || 0);
+// Skills: what they do for him is in skills.js.
+export { effort, rank, rollPrice };
 // What the next rank costs, and what he has spent so far. The upper five cost twice as much.
 export const price = (s, k) => (rank(s, k) < RANKS / 2 ? 1 : 2);
 export const spent = (s) => Object.keys(SKILLS).reduce((a, k) => a + rank(s, k) + Math.max(0, rank(s, k) - RANKS / 2), 0);
@@ -38,13 +38,13 @@ export const points = (s) => Math.max(0, level(s).l + (s.count?.["once:book8"] ?
 export const canLearn = (s, k) => !!SKILLS[k] && rank(s, k) < RANKS && points(s) >= price(s, k);
 export function learn(s, k) {
   if (!canLearn(s, k)) return false;
+  const was = maxHp(s);
   s.skills[k] = rank(s, k) + 1;
+  // More life is there at once, and not only after the next bandage.
+  s.hp += maxHp(s) - was;
   return true;
 }
-// Who has stamina needs less food and water: this part of it is left. From rank five on a dodge costs half.
-export const effort = (s) => 1 - bonus(s, "stamina");
-export const rollPrice = (s) => (rank(s, "stamina") >= 5 ? 0.5 : 1);
-export const packSize = (s, back = s.gear.back) => (ITEMS[back?.k]?.cells || PACK) + (rank(s, "stamina") >= 10 ? ROW : 0);
+export const packSize = (s, back = s.gear.back) => (ITEMS[back?.k]?.cells || PACK) + (roomy(s) ? ROW : 0);
 export const slotCount = (s) => POCKETS + (s.gear.back ? packSize(s) : 0);
 const max = (k) => ITEMS[k].max || 1;
 export const make = (k, n = 1) => (ITEMS[k].wear ? { k, n, w: ITEMS[k].wear } : { k, n });
@@ -55,6 +55,8 @@ export function fresh() {
   return {
     v: 2, story: 3, begun: BEGUN, cleared: 1, rides: 1, parts: 1, arms: 2, crafts: 1, look: null, zone: 0, x: WAKE[0], z: WAKE[1], l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
     skills: {}, risen: false,
+    // Which skills these are: since the second edition there are eight, see retrain().
+    learns: 2,
     // Whoever dies out there loses his backpack: in this game that has been so from the beginning, see restore().
     mortal: 1,
     bag: Array(POCKETS + BIGPACK + ROW).fill(null),
@@ -256,8 +258,8 @@ export const level = (s) => {
   return { l, xp: Math.min(xp, needOf(l)), need: needOf(l) };
 };
 // What a thing heals. A healthy hero gets more out of bandages.
-export const cureOf = (s, k) => Math.round((ITEMS[k].hp || 0) * (ITEMS[k].quick && rank(s, "health") >= 5 ? 1.25 : 1));
-export const maxHp = (s) => Math.round(100 * (1 + bonus(s, "health"))) + (buffed(s, "tough") ? 30 : 0) + (s.estate ? HEARTS[s.estate.house] || 0 : s.home?.grade ? HEARTY : 0);
+export const cureOf = heals;
+export const maxHp = (s) => life(s) + (buffed(s, "tough") ? 30 : 0) + (s.estate ? HEARTS[s.estate.house] || 0 : s.home?.grade ? HEARTY : 0);
 // What the house gives him by its levels, see estate.js.
 export const HEARTS = [0, 5, HEARTY, 25];
 // Better ones do the same work: the one in his hand, else the first of them in the backpack. The saw stands last: its cuts
@@ -273,10 +275,10 @@ export function findTool(s, k) {
   if (k === "lock" && bag.some((o) => o?.k === "disc")) return bag.find((o) => o?.k === "cutter") || null;
   return null;
 }
-// The tools and blades of a smith sometimes take no wear at all.
-export const spared = (s) => Math.random() < bonus(s, "smith");
-// Tools and blades he can only mend as a trained smith, clothes and armour anybody can.
-export const canMend = (s, o) => !!FIXES[o?.k] && (WEARS.includes(ITEMS[o.k].slot) || rank(s, "smith") >= 5);
+// In the hands of a master tools, blades and clothes last longer: so often they take no wear at all.
+export const spared = (s) => solid(s) > 1 && Math.random() < 1 - 1 / solid(s);
+// Tools and blades he can only mend with a trained hand, clothes and armour anybody can.
+export const canMend = (s, o) => !!FIXES[o?.k] && (WEARS.includes(ITEMS[o.k].slot) || rank(s, "smith") >= MENDS);
 export function mend(s, o) {
   if (!canMend(s, o) || o.w >= ITEMS[o.k].wear || missing(s, FIXES[o.k]).length) return false;
   for (const [k, n] of Object.entries(FIXES[o.k])) take(s, k, n);
@@ -422,10 +424,11 @@ export function repair(s, b) {
   b.hp = fortHp(b, s);
   return true;
 }
-// Every shot takes one from the gun in his hand, a miss too. True when that was the last one: then the gun is gone.
+// Every shot takes one from the gun in his hand, a miss too, but for those a trained shooter saves. True when that was the last one: then
+// the gun is gone.
 export function spend(s) {
   const g = s.gear.gun;
-  if (!g || --g.w > 0) return false;
+  if (!g || spares(s) || --g.w > 0) return false;
   s.gear.gun = null;
   return true;
 }
@@ -531,6 +534,12 @@ function fit(s) {
   s.news = { ...s.news, pack: true };
   return s;
 }
+// From before the skills were eight, each with one promise that he feels: what he had learnt comes back as points, once, and he is told so.
+function retrain(s) {
+  if (s.learns === 2) return s;
+  if (Object.values(s.skills && typeof s.skills === "object" ? s.skills : {}).some((n) => n > 0)) s.news = { ...s.news, skills: true };
+  return Object.assign(s, { skills: {}, learns: 2 });
+}
 export function restore(raw, oldRaw) {
   try {
     const s = JSON.parse(raw);
@@ -564,7 +573,7 @@ export function restore(raw, oldRaw) {
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
-      return check(settleIn(handy(recall(settleWild(rigged(saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell(reforge(fit({ ...base, estate: undefined, story: 1, cleared: 0, rides: 0, parts: 0, plans: null, cycle: null, rig: null, pace: 1, arms: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } })))), { put, slotCount, points })))))))))))));
+      return check(settleIn(handy(recall(settleWild(rigged(saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell(reforge(fit(retrain({ ...base, estate: undefined, story: 1, cleared: 0, rides: 0, parts: 0, plans: null, cycle: null, rig: null, pace: 1, arms: 1, learns: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }))))), { put, slotCount })))))))))))));
     }
   } catch { /* A damaged save starts a new game. */ }
   try {

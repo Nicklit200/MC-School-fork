@@ -10,13 +10,14 @@ import { M } from "./models.js";
 import { glyph } from "./icons.js";
 import { hasOne, note } from "./inventory.js";
 import { lives } from "./people.js";
-import { attempt, bring, produce, taught } from "./stock.js";
+import { attempt, bounty, bring, produce, taught } from "./stock.js";
 import { shotsOf } from "./guns.js";
 import { knows, seek } from "./prints.js";
 import { PARTS, deft, did, doneOf, has, keep, known, learned, leftOf, nameOf, next, prizeOf, shotsFor, stateOf, twice, word } from "./table.js";
 import { KITS } from "./kits.js";
 import { FINGER, createGestures } from "./gestures.js";
 import { rareOf } from "./rarity.js";
+import { brisk } from "./skills.js";
 import { BEND, cord, partOf, partsOf, pieces, wire } from "./gunparts.js";
 import { band, covers, mask, rings } from "./chalk.js";
 import { desk, glows } from "./desk.js";
@@ -215,8 +216,9 @@ export function createTable(g) {
     Object.assign(dots.uniforms, { grain: { value: S * 0.5 }, ink: { value: 0.42 }, dash: { value: 15 / S } });
     // Everything that changes a thing of kits.js, in the order in which it happens: what a part does by itself, what his hand does with
     // it, the last touch. made: what is done. all: as it will be at the very end, for the outline.
-    const made = new Set(), paced = (step) => { if (!sure || !["rub", "wind", "turn"].includes(step.do)) return step; if (!quick.has(step)) quick.set(step, { ...step, ...(step.do === "rub" ? { times: max(1, (step.times || 3) * 0.6) } : step.do === "turn" ? { turns: (step.turns || 2) * 0.6 } : {}) }); return quick.get(step); };
-    const quick = new Map(), chain = !kit ? [] : [...parts.flatMap((q) => [q.spec.act, q.spec.then].filter((o) => typeof o === "object" && o).map((o) => [paced(o), q])), [paced(kit.last), of(kit.last.on) || parts.at(-1)]];
+    const made = new Set(), paced = (step) => { if (ease === 1 || !["rub", "wind", "turn"].includes(step.do)) return step; if (!quick.has(step)) quick.set(step, { ...step, ...(step.do === "rub" ? { times: max(1, (step.times || 3) * ease) } : step.do === "turn" ? { turns: (step.turns || 2) * ease } : {}) }); return quick.get(step); };
+    // Whoever has made it often, or has a trained hand, is done with it sooner.
+    const ease = (sure ? 0.6 : 1) * (1 - brisk(s)), quick = new Map(), chain = !kit ? [] : [...parts.flatMap((q) => [q.spec.act, q.spec.then].filter((o) => typeof o === "object" && o).map((o) => [paced(o), q])), [paced(kit.last), of(kit.last.on) || parts.at(-1)]];
     function restate(all) {
       for (const [o, q] of [...chain].reverse()) if (!all && !made.has(o)) hands.set(o, q, 0);
       for (const [o, q] of chain) if (all || made.has(o)) hands.set(o, q, 1);
@@ -615,6 +617,8 @@ export function createTable(g) {
       // Clean work leaves something over: a piece of the material, or one on top for every five.
       if (!bad && prize === "left") given.left = gift(leftOf(k), 1) && leftOf(k);
       if (!bad && prize === "more") { given.more = Math.floor(got.n / 5); if (given.more && !gift(k, given.more)) given.more = 0; }
+      // And what his trained hand has got out of it besides.
+      given.top = bounty(s, k, times)[0];
       if (did(s, k) && lives(s, "gunsmith")) s.watched = k;
       g.gainXp(taught(k, got.n));
       // For the story it counts at once. What the story says to it he hears when he has got up, see changed().
@@ -652,8 +656,9 @@ export function createTable(g) {
     // What is made in a moment needs no page of its own: that it is ready, how many there are, and he is back in the window.
     const small = kit && rareOf(k) < 3;
     // What clean work has brought him, in words.
-    const gain = () => (given.clean ? '<p class="clean">Без ошибок' + ({ wear: ": на 15% прочнее", left: given.left ? ". Осталось: " + ITEMS[given.left].name.toLowerCase() : "", more: given.more ? ": ещё " + given.more + " сверху" : "" }[prizeOf(k)] || "") + "</p>" : "");
-    function tally() { const w = $(".prize"), sum = given.n + (given.more || 0); w.innerHTML = "<h1>" + ITEMS[k].name + (sum > 1 ? ": " + sum : " " + isReady(k)) + "</h1>" + (given.more || given.left || prizeOf(k) === "wear" ? gain() : ""); w.hidden = false; void w.offsetWidth; w.classList.add("on"); }
+    const gain = () => (given.clean ? '<p class="clean">Без ошибок' + ({ wear: ": на 15% прочнее", left: given.left ? ". Осталось: " + ITEMS[given.left].name.toLowerCase() : "", more: given.more ? ": ещё " + given.more + " сверху" : "" }[prizeOf(k)] || "") + "</p>" : "") + (given.top ? '<p class="clean">' + (given.top.k === k ? "Мастер: ещё " + given.top.n + " сверху" : "Мастер сберёг: " + ITEMS[given.top.k].name.toLowerCase()) + "</p>" : "");
+    const above = () => (given.more || 0) + (given.top?.k === k ? given.top.n : 0);
+    function tally() { const w = $(".prize"), sum = given.n + above(); w.innerHTML = "<h1>" + ITEMS[k].name + (sum > 1 ? ": " + sum : " " + isReady(k)) + "</h1>" + (given.more || given.left || given.top || prizeOf(k) === "wear" ? gain() : ""); w.hidden = false; void w.offsetWidth; w.classList.add("on"); }
     function card() {
       const it = ITEMS[k], t = twice(s, k), master = lives(s, "gunsmith") ? FOLK.gunsmith.name : "Оружейник", w = $(".prize"), more = room(k), now = learned(s, k);
       if (kit) {
@@ -838,7 +843,7 @@ export function createTable(g) {
       g.changed();
       const panel = g.panel();
       // From the window he came from he goes on: there he sees how many there are now.
-      if (given && KITS[k] && panel.mode) panel.open(panel.mode, { recipe: k, times: 1, made: { k, n: given.n + (given.more || 0), to: [given.hand ? "gear" : s.zone ? "bag" : "chest"] } });
+      if (given && KITS[k] && panel.mode) panel.open(panel.mode, { recipe: k, times: 1, made: { k, n: given.n + above(), to: [given.hand ? "gear" : s.zone ? "bag" : "chest"] } });
       else if (given) {
         panel.close(true);
         if (!panel.mode) g.resume();

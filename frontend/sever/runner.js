@@ -198,7 +198,8 @@ export function createRunner({ R, s, road, by = "", car = null, tour = false, ba
     else if (e.t === "edge") play("rustle", 0.6, undefined, Math.sign(run.x) * 0.8);
     else if (e.t === "shot" || e.t === "miss") {
       const hit = e.t === "shot";
-      onShot?.();
+      // One that has cost the gun nothing: the button shines for a moment.
+      if (onShot?.()) { const b = $(".fire"); b.classList.remove("free"); void b.offsetWidth; b.classList.add("free"); }
       view.shot(run, f, hit);
       play(sound);
       setTimeout(() => play(hit ? "die" : "miss", 1, undefined, pan * 0.5), hit ? 90 : 50);

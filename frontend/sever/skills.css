@@ -1,0 +1,57 @@
+/* The page of the skills, see skillpage.js: all eight at once on the left, on the right what the chosen one does now and what it will do. */
+.window .tree { flex: 1.15; max-width: calc(var(--u) * 62); }
+.tree header .purse { margin-left: 0.9em; padding: 0.15em 0.7em; color: var(--dim); font-weight: 500; white-space: nowrap; }
+.tree header .purse.some { background: #846412; color: #ffe39a; }
+.tree header > span { white-space: nowrap; }
+.eight { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: max(5px, calc(var(--u) * 0.8)); margin-top: calc(var(--u) * 0.6); }
+.skill { position: relative; justify-content: flex-start; gap: 0.6em; min-width: 0; min-height: 0; padding: 0 0.7em 0 0.55em; background: #0c1513a8; border: 1px solid #ffffff14; text-align: left; line-height: 1.2; }
+.skill.on { border-color: var(--teal); background: #14403ab0; }
+.skill .art { flex: none; width: max(calc(var(--u) * 5.6), 36px); height: max(calc(var(--u) * 5.6), 36px); }
+.skill > span { flex: 1; min-width: 0; display: grid; gap: 0.16em; }
+.skill b { font-weight: 500; font-size: 1.16em; white-space: nowrap; }
+.skill small { color: var(--dim); white-space: nowrap; font-size: 0.94em; }
+/* How far he is, and what it does for him by now. */
+.skill > span > span { display: flex; align-items: center; gap: 0.45em; height: 1.2em; }
+.skill em { font-style: normal; font-weight: 600; color: #7fe6d6; }
+.skill.mastered em { color: #ffd76a; }
+.skill u { position: absolute; left: -1px; top: -1px; padding: 0 0.5em 0.06em; background: #e8b23c; color: #1d1604; font-size: 0.82em; font-weight: 700; text-decoration: none; line-height: 1.35; }
+.skill .pips { flex: 1; gap: 2px; height: 9px; }
+.skill .pips i { height: 4px; }
+.skill .pips .big { height: 9px; }
+.mastered .pips .on { background: var(--gold); }
+/* The chosen one. */
+.window .about { flex: 1; width: auto; max-width: calc(var(--u) * 48); gap: calc(var(--u) * 0.9); }
+.about header .art { width: 2.7em; height: 2.7em; }
+.about header h2 { white-space: nowrap; }
+.about header > span { white-space: nowrap; }
+.about .tip { display: block; color: var(--gold); }
+.about table { border-collapse: collapse; width: 100%; background: #0b1412a0; table-layout: fixed; }
+.about th { width: 4.6em; padding: 0 0 0 0.8em; text-align: left; font-weight: 500; color: var(--dim); }
+.about td { padding: 0.1em 0.3em; text-align: center; }
+.about td small { display: block; color: var(--dim); line-height: 1.15; padding-bottom: 0.2em; }
+.about td .art, .about td .sign { display: block; margin: 0.35em auto 0.15em; width: max(calc(var(--u) * 5), 36px); height: max(calc(var(--u) * 5), 36px); }
+.about td .sign svg { width: 100%; height: 100%; padding: 8%; color: #9fc6be; }
+.about .now td, .about .then td { font-size: 2.2em; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.about .now td + td, .about .then td + td { font-size: 1.6em; }
+.about .then { background: #1f726845; }
+.about .then th { color: #bff5ea; }
+.about .then td { color: #7fe6d6; }
+/* The next big step. */
+.about .mark { padding: 0.35em 0.8em 0.4em; border-left: 3px solid var(--gold); background: #0b141266; }
+.about .mark i { display: block; font-style: normal; color: var(--gold); font-size: 0.92em; line-height: 1.2; }
+.about footer .gold { height: max(calc(var(--u) * 5), 44px); }
+.about footer .gold span { display: grid; line-height: 1.15; }
+.window .about footer .gold:disabled { opacity: 0.62; }
+.about footer .gold small { text-transform: none; font-size: 0.86em; opacity: 0.85; }
+.about.won .now td { animation: grown 0.7s ease-out; }
+@keyframes grown { 0% { transform: scale(1); color: #ffd76a; } 35% { transform: scale(1.32); color: #ffd76a; } 100% { transform: scale(1); } }
+/* One piece more than usual: his own skill has brought it. */
+#floats .top { background: none; color: #ffd76a; font-size: 1.3em; font-weight: 600; text-shadow: 0 1px 3px #000; }
+/* A shot that has cost the gun nothing. */
+:is(#fire, #run .fire).free { animation: freeshot 0.5s ease-out; }
+@keyframes freeshot { 0% { box-shadow: 0 0 0 0 #ffe39aee; } 100% { box-shadow: 0 0 0 18px #ffe39a00; } }
+@media (max-width: 800px), (max-height: 350px) {
+  .skill { gap: 0.45em; padding: 0 0.5em 0 0.4em; }
+  .about header h2 { font-size: 1.2em; }
+}
+@media (prefers-reduced-motion: reduce) { .about.won .now td, :is(#fire, #run .fire).free { animation: none; } }
