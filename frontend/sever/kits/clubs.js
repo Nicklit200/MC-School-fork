@@ -93,7 +93,7 @@ function drive(c, k, was, w) {
     if (w < 1) { c.body.userData.busy = -1; return; }
     c.quake(1);
     c.push(0, 150, 0.1);
-    c.play("desk-wood", 0.9);
+    c.play("tool-crack");
     c.play("desk-steel", 0.5);
     for (const i of two) { const { exit: [a, b], way } = NAILS[i]; c.chip(a, b, 8, 0xf6d49c, { far: 0.5, size: 5, long: 3.2 }); c.sparks(a + way[0] * 0.1, b + way[1] * 0.1, 3, 0xffffff); }
     c.move(0.24, (v) => { both(1, -0.016 * Math.exp(-v * 4) * cos(v * 15)); two.forEach((i) => c.grow(c.own("+t" + i), min(1, 0.4 + v * 3))); }, () => { both(1); c.body.userData.busy = -1; });
@@ -109,7 +109,7 @@ const TONGUE = [[0.138, 0.034], [0.108, 0.03], [0.066, 0.026], [0.04, 0.012], [0
 // Where such a line is at a point along the handle.
 const on = (line, a) => { let i = 1; while (i < line.length - 1 && line[i][0] < a) i++; return mix(line[i - 1][1], line[i][1], span(a, line[i - 1][0], line[i][0])); };
 // Half of how thick it is at a place.
-const HIGH = [[0.03, 0.016], [0.13, 0.021], [0.2, 0.031], [0.4, 0.034], [0.52, 0.026], [0.612, 0.0008]];
+const HIGH = [[0.03, 0.016], [0.13, 0.021], [0.2, 0.028], [0.4, 0.03], [0.52, 0.023], [0.612, 0.0008]];
 const full = (a, b) => { if (a < 0.14) return on(HIGH, a) * max(0.1, 1 - (b / 0.036) ** 2 * 0.8); const p = on(BACK, a), q = on(BELLY, a), m = mix(p, q, 0.42), t = min(1, b < m ? (m - b) / (m - p + 1e-4) : (b - m) / (q - m + 1e-4)); return 0.0012 + on(HIGH, a) * (1 - t ** 1.35); };
 // The band that cuts: so far it reaches in from the belly. It is hollow: white at the edge, steel blue where it ends.
 const KEENS = BELLY.slice(3), wide = (i) => 0.0175 * sin(PI * (i + 1.2) / (KEENS.length + 0.6)) ** 0.5 * (0.88 + 0.24 * die(i * 7)), sheen = (v) => mix(1.6, 0.46, v ** 0.75);
@@ -117,7 +117,7 @@ const keen = (i, v) => { const p = KEENS[max(0, i - 1)], q = KEENS[min(KEENS.len
 function blade(o) {
   // Bite after bite from both edges, large ones and small ones, and a few where the tongue begins.
   const bites = (belly, n, k) => Array.from({ length: n }, (_, i) => { const a = mix(0.148, 0.59, (i + 0.5) / n) + 0.026 * (die(i + k) - 0.5), p = on(BACK, a), q = on(BELLY, a), m = mix(p, q, 0.42); return [a, mix(m, belly ? q : p, 0.3 + 0.42 * die(i * 3 + k))]; });
-  o.flint("metal", FLINT, [...BACK, ...BELLY.slice(0, -1).reverse(), ...TONGUE], full, { spots: [...bites(0, 9, 4), ...bites(1, 10, 9), [0.12, -0.012], [0.116, 0.016], [0.082, 0.002], [0.052, 0.004]], seed: 6, tilt: 0.2, flat: 0.16, scoop: 0.44, ridge: 0.42, grain: 4.4, tone: (a, b) => 1.06 + 0.14 * span(b, -0.06, 0.09) });
+  o.flint("metal", FLINT, [...BACK, ...BELLY.slice(0, -1).reverse(), ...TONGUE], full, { spots: [...bites(0, 9, 4), ...bites(1, 10, 9), [0.12, -0.012], [0.116, 0.016], [0.082, 0.002], [0.052, 0.004]], seed: 6, tilt: 0.2, flat: 0.16, scoop: 0.44, ridge: 0.42, grain: 4.4, tone: (a, b) => mix(1.05, 1.62, span(b, -0.035, 0.03)) });
   o.skin("shiny", KEEN, KEENS.map((_, i) => [1, 0.55, 0.2, 0].map((v) => { const p = keen(i, v); return [...p, v ? full(...p) + 0.0012 : 0.0004]; })), { both: true, worn: 0, fade: 0, tone: (i, j) => sheen([1, 0.55, 0.2, 0][j]) * (0.9 + 0.2 * die(i * 3)) });
 }
 // The shell: a fat pebble, chalk outside. How high it is at a place: it rises from its rim as soft() draws it.
@@ -194,8 +194,8 @@ export const KIT = {
         if (u < 1) return c.chip(0.5, 0, 5, CHALK, { far: 0.5, size: 5 }), c.dust(0.46, 0, 1, CHALK);
         // The shell bursts and flies to all sides, the blade is white from the blow for a moment, then the strip runs around the joint.
         c.body.userData.open = true;
-        c.quake(1); c.chip(0.42, 0, 22, CHALK, { far: 0.75, size: 6 }); c.chip(0.42, 0, 9, SPLIT, { far: 0.6, size: 5 }); c.dust(0.3, 0, 3, CHALK); c.play("desk-stone"); c.play("desk-glass", 0.6);
-        let said = 0;
+        c.quake(1); c.chip(0.42, 0, 22, CHALK, { far: 0.75, size: 6 }); c.chip(0.42, 0, 9, SPLIT, { far: 0.6, size: 5 }); c.dust(0.3, 0, 3, CHALK); c.play("desk-stone"); c.play("tool-crack");
+        let said = 0, rang = false;
         const fly = (v) => {
           SHARDS.forEach((l, i) => { const g = c.own("_s" + i), w = span(v, 0, 0.6), m = middle(l), a = Math.atan2(m[1] - 0.005, m[0] - 0.42), far = 0.34 * out(w); c.grow(g, w >= 1 ? 0 : 1 - span(w, 0.6, 1)); c.slide(g, cos(a) * far * 1.25, sin(a) * far, -0.5 * w * (1 - w)); g.rotation.set(w * 3 * (i % 2 ? 1 : -1), w * 4 * sin(i), w * 4 * cos(i)); });
           c.tint(c.own("blade"), 0xffffff, 1 - span(v, 0.05, 0.4));
@@ -205,7 +205,8 @@ export const KIT = {
           c.grow(star, k < 1 ? 1.2 * sin(PI * k) : 0);
           c.slide(star, at - 0.37, on(BELLY, at) - 0.016, -0.06);
           star.rotation.x = k * 1.2;
-          if (v > 0.3 + said * 0.23 && said < 3) c.play("desk-wind", 0.8, said++ / 3);
+          if (v > 0.3 + said * 0.23 && said < 3) c.play("tool-zip", 0.7, said++ / 3);
+          if (k > 0 && !rang) { rang = true; c.play("tool-ring", 0.8); }
         };
         fly(0);
         c.move(0.75, fly, () => { c.body.userData.open = false; });
