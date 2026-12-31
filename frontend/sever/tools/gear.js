@@ -1,5 +1,5 @@
 // Tools and bottles as they are painted for the windows, see pictures.js: whatever he looks at all day, on his buttons and in every box.
-import { E, PI, T, abs, ball, block, box, cos, curve, dice, drum, fbm, hex, hoop, hypot, lathe, max, min, noise, pipe, sin, skin, slab, torus } from "./forms.js";
+import { E, PI, T, abs, ball, block, box, cos, curve, dice, drum, fbm, hex, hoop, hypot, lathe, max, min, noise, pipe, sin, skin, slab, thread, torus } from "./forms.js";
 import { blend, dull, glass, metal, paint, rubber, set, smoothly, wood } from "./surfaces.js";
 import { clamp, lin, mix, rnd, smooth } from "./tracer.js";
 import { BRASS, BRIGHT, DARK, STEEL } from "./smallthings.js";
@@ -21,17 +21,20 @@ export const GEAR = {
     for (const y of [-0.18, -0.35, -0.52]) for (const z of [-1, 1]) s.add(BRASS, drum(0.022, 0.012, { n: 28 }), [0, y, z * 0.063], 1, [E, 0, 0]);
     s.add(dull({ hex: 0x9a2a1c, fade: 0.25 }), pipe([[0.03, -0.58, 0.05], [0.12, -0.7, 0.06], [0.04, -0.84, 0.02], [-0.08, -0.72, -0.05], [0.0, -0.58, -0.05]], 0.015, { n: 80, m: 10 }));
   } },
-  // A spanner: open on one side, a ring on the other.
-  wrench: { turn: [0.3, 0.2, -0.78], draw(s) {
-    const C = metal({ hex: 0xcfd5da, rough: 0.13, smudge: 0.14, grime: 0x0e0d0c, dirty: 0.9 }), jaw = new T.Shape();
-    // The jaw: a round head with a mouth that is a little turned.
-    for (let i = 0; i <= 60; i++) { const a = 0.5 + (i / 60) * (2 * PI - 1.0) + 0.26 + E, r = 0.3; i ? jaw.lineTo(cos(a) * r, sin(a) * r) : jaw.moveTo(cos(a) * r, sin(a) * r); }
-    const d = 0.26 + E; for (const [u, v] of [[0.03, 0.135], [-0.06, 0.13], [-0.1, 0.075], [-0.1, -0.075], [-0.06, -0.13], [0.03, -0.135]].reverse()) jaw.lineTo(cos(d) * u - sin(d) * v, sin(d) * u + cos(d) * v);
-    s.add(C, slab(jaw, 0.13, { edge: 0.022 }), [0, 0.72, 0]);
-    s.add(C, block(0.17, 1.12, 0.075, 0.03, 40, ([x, y, z]) => [x * (1 + 0.32 * (abs(y) / 0.56) ** 4), y, z * (abs(x) < 0.045 && abs(y) < 0.4 ? 0.62 : 1)]), [0, 0.0, 0]);
-    const twelve = new T.Shape().absarc(0, 0, 0.235, 0, 2 * PI, false), star = Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * 2 * PI, r = i % 2 ? 0.128 : 0.15; return new T.Vector2(cos(a) * r, sin(a) * r); }); twelve.holes.push(new T.Path(star.reverse()));
-    s.add(C, slab(twelve, 0.15, { edge: 0.024, n: 60 }), [0, -0.7, 0], 1, [0.1, 0, 0]);
-    s.add(paint({ hex: 0xc02a1c, chips: 0.55 }), block(0.15, 0.36, 0.084, 0.026, 16), [0, 0.02, 0]);
+  // An adjustable spanner: one jaw stands, the other one is moved by the ribbed screw between them.
+  wrench: { turn: [0.3, 0.26, -0.72], draw(s) {
+    const C = metal({ hex: 0xc6ccd1, rough: 0.17, smudge: 0.18, grime: 0x0e0d0c, dirty: 0.95, rust: 0.05 }), shape = (pts, r = 0.05) => { const q = new T.Shape(), n = pts.length, at = (i, j, k) => { const u = pts[(i + n) % n], v = pts[(j + n) % n], l = hypot(v[0] - u[0], v[1] - u[1]), t = min(k / l, 0.48); return [u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t]; }; pts.forEach((v, i) => { const k = v[2] ?? r, x = at(i, i - 1, k), y = at(i, i + 1, k); i ? q.lineTo(...x) : q.moveTo(...x); q.quadraticCurveTo(v[0], v[1], ...y); }); return q; };
+    // The handle: flat, a hole at its end, a red field in the middle.
+    const handle = shape([[-0.13, -1.02, 0.12], [0.13, -1.02, 0.12], [0.085, -0.5, 0.2], [0.11, 0.32], [-0.11, 0.32], [-0.085, -0.5, 0.2]]); handle.holes.push(new T.Path().absarc(0, -0.88, 0.052, 0, 2 * PI, true));
+    s.add(C, slab(handle, 0.12, { edge: 0.024, n: 40 })); s.add(paint({ hex: 0xc02a1c, chips: 0.5 }), slab(shape([[-0.055, -0.7], [0.055, -0.7], [0.05, 0.1], [-0.05, 0.1]], 0.05), 0.128, { edge: 0.006 }));
+    // The head is a little turned.
+    s.at([0.0, 0.34, 0], [0, 0, 0.3], () => {
+      const head = shape([[-0.1, -0.12, 0.1], [0.12, -0.12, 0.1], [0.34, 0.1, 0.08], [0.36, 0.21, 0.03], [-0.06, 0.21, 0.02], [-0.06, 0.6, 0.03], [-0.13, 0.66, 0.05], [-0.27, 0.56, 0.1], [-0.33, 0.26, 0.14], [-0.24, 0.02, 0.14]]);
+      head.holes.push(new T.Path([[-0.02, -0.01], [-0.02, 0.17], [0.26, 0.17], [0.26, -0.01]].map((v) => new T.Vector2(...v)))); s.add(C, slab(head, 0.19, { edge: 0.024, n: 30 }));
+      s.add(C, slab(shape([[0.11, 0.225, 0.02], [0.4, 0.225, 0.03], [0.37, 0.42, 0.08], [0.24, 0.6, 0.06], [0.11, 0.56, 0.03]]), 0.17, { edge: 0.022, n: 30 }));
+      // The screw lies in its window.
+      s.at([-0.005, 0.08, 0], [0, 0, -E], () => { s.add(BRIGHT, drum(0.075, 0.25), [0, 0.125, 0]); s.add(BRIGHT, thread(0.112, 0.25, 0.048, 0.03)); }); s.add(DARK, box(0.27, 0.17, 0.02, 0.004), [0.12, 0.08, -0.07]);
+    });
   } },
   // Bent and split at both ends, red paint, bare steel where it bites.
   crowbar: { turn: [0.2, 0.3, -0.72], draw(s) {
