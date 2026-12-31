@@ -2,9 +2,8 @@
 // to stay free before it, where the mechanic works, and the bigger box he makes there for the bicycle.
 // Measures and rules without a screen, so that tests can cover them. The picture is in garage.js.
 // Everything here is seen from the middle of the garage, x to its right, its open front is +z.
-import { FOLK, TRUNK } from "./data.js";
+import { TRUNK } from "./data.js";
 import { built, levelOf, missing, take } from "./inventory.js";
-import { lives } from "./people.js";
 import { arrange } from "./stock.js";
 
 // Half as wide and half as deep as the ground it takes, and so much of the yard before it has to stay free.
@@ -69,8 +68,7 @@ export function addTrunk(s) {
 // ---------- the road to the airfield ----------
 // What it takes, and what of it is there: a list with ticks.
 export const airway = (s) => [
-  [lives(s, "mechanic"), lives(s, "mechanic") ? FOLK.mechanic.name + ", механик, живёт у вас" : "Механик, который соберёт мотоцикл"],
-  [levelOf(s, "garage") > 1, "Гараж 2 уровня"],
+  [!!built(s, "garage"), "Гараж"],
   [!!built(s, "moto"), "Мотоцикл"],
 ];
 

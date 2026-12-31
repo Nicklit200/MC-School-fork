@@ -1,6 +1,6 @@
 import * as T from "three";
-import { ITEMS, BUFFS, WEARS, RECIPES, BUILDS, SKILLS, madeAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FOLK, SPOT, PRINTS, HEAVY, SAFES, REGROW } from "./data.js";
-import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, guard, buffed, feast, lasts, level, maxHp, cureOf, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isFort, fortHp, rank, bonus, points, canLearn, effort, spend, errand, errands, raise, KIN, staffed, nextLevel, gone, leaves, regrow, replaced } from "./inventory.js";
+import { ITEMS, BUFFS, WEARS, RECIPES, BUILDS, SKILLS, madeAt, isTree, FOES, ZONES, NODES, CHAPTERS, STEPS, SHEET, FOLK, SPOT, HEAVY, SAFES, REGROW } from "./data.js";
+import { restore, outdated, fresh, hasOne, equip, give, count, take, missing, guard, buffed, feast, lasts, level, maxHp, cureOf, findTool, wearOut, progress, current, note, advance, afterDeath, put, slotCount, pour, make, sumOf, built, isFort, fortHp, rank, bonus, points, canLearn, effort, spend, errand, errands, raise, KIN, staffed, nextLevel, gone, leaves, regrow, replaced, alone, voiced } from "./inventory.js";
 import { survivor, human, FACES, infected, beast, pose, item, dispose, textures } from "./models.js";
 import { createWorld, footprint, prepare, lootFor } from "./world.js";
 import { createPanel } from "./panel.js";
@@ -19,7 +19,8 @@ import { createRunner } from "./runner.js";
 import { loadArt } from "./batch.js";
 import { wake, play, setVolume, setMood, setDanger } from "./sound.js";
 import * as pit from "./campfire.js";
-import { TALK, WORDS, calling, draw, form, guest, heard, line, met, nameOf, open as led, rested, spotOf, waits } from "./people.js";
+import { TALK, WORDS, calling, draw, form, guest, heard, line, met, nameOf, open as led, rested, signal as sounded, spotOf, waits } from "./people.js";
+import { PLANS, chance as printIn, learn, seek } from "./prints.js";
 import { income, presents } from "./income.js";
 import { boxAt, haul } from "./mine.js";
 import { label as mineLine, tale, until } from "./cart.js";
@@ -377,7 +378,13 @@ function quests() {
   gainXp(15);
   const next = current(s);
   if (next) for (const task of next.tasks) lastProgress[s.step + task.key] = progress(s, task);
-  if (next && next.chapter !== chapter) { play("chapter"); banner("Глава " + (next.chapter + 1), CHAPTERS[next.chapter].title); }
+  if (next && next.chapter !== chapter) {
+    const { title, part } = CHAPTERS[next.chapter], no = CHAPTERS.slice(0, next.chapter + 1).filter((c) => c.part).length;
+    play("chapter");
+    banner(part ? "Часть " + ["первая", "вторая", "третья"][no - 1] + ": " + part : "Глава " + (next.chapter + 1), title);
+    // He has built it all alone: what that was.
+    if (next.tasks[0].key === "craft:crowbar") setTimeout(() => { if (!panel.mode) panel.brought(alone(s), false, [], [], "Сделано своими руками", ""); }, 3400);
+  }
   // What he says is a plan: nothing to plan when it is done already.
   if (next?.say && next.tasks.some((task) => progress(s, task) < task.n)) setTimeout(() => speak(next.say), 900);
   save();
@@ -823,7 +830,8 @@ function call(p) {
   const [title, text] = WORDS[p].call;
   s.count[heard(p)] = 1;
   s.count.called = s.time;
-  if (s.track === "main" || errand(s)?.line !== s.track) s.track = p;
+  // The story is about him already: then it stays with the story.
+  if (!voiced(s) && (s.track === "main" || errand(s)?.line !== s.track)) s.track = p;
   hudAt = 0;
   play("bell");
   banner("Где-то рядом живой человек", title);
@@ -920,6 +928,7 @@ function ambush(o, n, hard) {
 // What the people are after now. A step that is done is worth something, and a new voice waits for a quiet moment.
 const lately = {};
 function chores() {
+  unroll();
   const quiet = !paused && !s.wave && combat <= 0 && !job && !placing && !s.zone && !mate;
   if (!quiet) homeAt = clock;
   // A guest wants to know where he may sleep. First the hero looks around.
@@ -1179,6 +1188,8 @@ function kill(f) {
   if (!f.spec.animal) event("kill:" + s.zone);
   if (f.guard && !s.zone) event("kill:home");
   event("kill:" + f.kind);
+  // Whoever rules a place has one with him.
+  if (["boss", "zero", "commandant", "storekeeper"].includes(f.kind)) blueprint(9);
   if (f.kind === "boss" && s.zone === 3) banner("Депо свободно", "Смотритель повержен");
   if (f.kind === "zero") banner("Больница свободна", "Нулевой пациент повержен");
   kinds.gone(f);
@@ -1328,13 +1339,6 @@ function use(o) {
   if (o.t === "wreck") return void (job = { o, t: 0, long: 1.8, sound: "rummage", loud: 3, done: () => parts.strip(o) });
   if (o.leads) { s.track = o.leads; hudAt = 0; return speak(WORDS[o.leads].smell); }
   if (o.t === "mine") return panel.tell("Шахта", tale(s, panel.art));
-  if (o.t === "print") {
-    s.prints.push(s.zone);
-    finish(o);
-    play("level");
-    banner("Часть схемы минигана", s.prints.length + " из " + PRINTS);
-    return save();
-  }
   if (o.t === "fire") panel.open("fire");
   else if (o.t === "well") {
     if (cd > 0) return;
@@ -1420,8 +1424,29 @@ function search(f) {
   play("rummage");
   job = { o: f, t: 0, long: 0.65, sound: "rummage", loud: 0, done: () => inspect(f) };
 }
+// The blueprint of a weapon he cannot make yet lies among the things, see prints.js. He knows it from that moment on, and is told as soon
+// as no window is open and nobody is after him.
+const sheets = [];
+function blueprint(worth) {
+  const k = printIn(s, s.zone, worth);
+  if (!k || !learn(s, k)) return;
+  sheets.push(k);
+  save();
+}
+function unroll() {
+  if (!sheets.length || paused || panel.mode || combat > 0 || bubble.busy || document.querySelector(".brought:not(.gone)")) return;
+  const k = sheets.shift();
+  play("chapter");
+  gainXp(60);
+  panel.sheet(k);
+  hudAt = 0;
+}
+// What a cupboard in a house is worth for that: nothing, unless somebody has locked it up or it is something special.
+const secret = (f) => (f.kind?.lock === "safe" ? 2 : f.kind?.prize ? 1 : f.kind?.lock || f.barred ? 0.5 : 0);
+const CHESTS = { crate: 0.5, cache: 1 };
 function inspect(f) {
   f.seen = true;
+  if (!s.places[s.zone]?.loot?.[f.id]) blueprint(secret(f));
   const list = world.place.fill(f);
   // Lids creak: whoever stands close comes to look.
   noise(sneaking ? 1.8 : 3.6);
@@ -1495,7 +1520,7 @@ function openStore(o) {
   if (o.loot && !o.seen) {
     o.seen = true;
     // One he had looked into before a run that was broken off, or before a new start, is no new chance.
-    if (!s.rests[o.id]) parts.look(o);
+    if (!s.rests[o.id]) { parts.look(o); blueprint(CHESTS[o.t] || 0); }
     if (o.id) leaves(s, o.id, o.loot);
     // Lids creak: whoever stands close comes to look.
     for (const f of foes) if (!f.sleep && !f.alert && dist(f, o) < (sneaking ? 2.2 : 4.5)) f.alert = true;
@@ -1694,7 +1719,7 @@ function assemble(t) {
   if (!o) return play("full");
   gainXp(t === "moto" ? 120 : 8);
   workshop.assemble(o);
-  setTimeout(() => t === "moto" ? resident("mechanic") && bubble.say(resident("mechanic"), TALK.mechanic.last) : say(BUILDS[t].name + ": стоит в гараже"), 1300);
+  setTimeout(() => t === "moto" ? resident("mechanic") ? bubble.say(resident("mechanic"), TALK.mechanic.last) : speak("Завёлся! Теперь и до фермы недалеко.") : say(BUILDS[t].name + ": стоит в гараже"), 1300);
   changed();
 }
 const workshop = createWorkshop({
@@ -1891,7 +1916,7 @@ const panel = createPanel({
   views, settle: town, plots, orders, garage: (what) => garage(what), get trade() { return circuit.trade; },
   // A big place starts to load as soon as it is picked on the map.
   warm: (i) => prepare(i, sharp()).catch(() => {}),
-  s, icon, figure: setFigure, say, changed, consume, begin: () => current(s)?.say && speak(current(s).say), craft, roast, place, travel,
+  s, icon, figure: setFigure, say, changed, consume, begin() { banner("Часть первая", CHAPTERS[0].part); setTimeout(() => current(s)?.say && speak(current(s).say), 2600); }, craft, roast, place, travel,
   improve,
   // The old house gets better: whoever stands in it sees it at once.
   strengthen() { if (s.zone || s.wave || !raise(s, s.home)) return play("full"); changed(); panel.close(true); raising.start(); }, demolish(b) { const o = world.objects.find((v) => v.built === b), no = scrap(world, s, o); if (no) return fail(no); play("crumble"); burst(b.x, 0.8, b.z, [0xb98a5c, 0x8f6843], 14, 1.2, 0.14); save(); },
@@ -2473,7 +2498,7 @@ function smash(b) {
 }
 
 // What the campaign asks for, translated into a place on the map or a button.
-const HOME = ["truck", "house", "chest", "fire", "radio", "siren", "furnace", "fort", "field"], CRATES = ["crate:1", "crate:2", "crate:3"], SOURCE = { log: ["stick", "tree"], birchlog: ["birch:1"], oaklog: ["oak:4"], maplelog: ["maple:5"], stone: ["pebble", "rock"], iron: ["ore:2"], copper: ["copper:2"], coal: ["coal:2"], potato: ["tuber:4"], cabbage: ["kale:4"], corn: ["maize:4"], gourd: ["patch:4"], powder: ["crate:2", "crate:3"], fiber: ["grass"], hide: ["deer:1"], meat: ["deer:1"], nails: CRATES, tape: CRATES, bolts: CRATES, chip: ["cache:3"], lead: ["lead:2"], titan: ["titan:2"], sulfur: ["sulfur:2"], plastic: ["crate:3", "crate:2"], berry: ["bush"], motor: ["find:4"], battery: ["find:6"], kevlar: ["find:5"] };
+const HOME = ["truck", "house", "chest", "fire", "radio", "siren", "furnace", "fort", "field"], CRATES = ["crate:1", "crate:2", "crate:3"], SOURCE = { log: ["stick", "tree"], birchlog: ["birch:1", "birch:9"], oaklog: ["oak:9", "oak:4", "oak:11"], maplelog: ["maple:11", "maple:5"], stone: ["pebble", "rock"], iron: ["ore:2", "ore:10"], copper: ["copper:2"], coal: ["coal:2", "coal:10"], potato: ["tuber:4"], cabbage: ["kale:4"], corn: ["maize:4"], gourd: ["patch:4"], powder: ["crate:2", "crate:3"], fiber: ["grass"], hide: ["deer:1"], meat: ["deer:1"], nails: CRATES, tape: CRATES, bolts: CRATES, chip: ["cache:3"], lead: ["lead:10"], titan: ["titan:10"], sulfur: ["sulfur:10"], plastic: ["crate:3", "crate:2"], berry: ["bush"], motor: ["find:4"], battery: ["find:6"], kevlar: ["find:5"] };
 // The rare parts of the bicycle lie in boxes he can walk to. A wreck in the grass he has to find himself.
 SOURCE.wheel = SOURCE.chain = ["crate:1", "crate:2"];
 // Can he get it right where he is?
@@ -2565,6 +2590,14 @@ function target() {
   // The first order: to the next big building with a master in it.
   if (g === "hall") return s.zone ? { zone: 0 } : { at: world.objects.filter((o) => works.isHall(o.t)).sort((a, b) => dist(a) - dist(b))[0], tip: "Закажите мастеру вещь: он сделает её, пока вас нет" };
   if (g === "skill") return { button: "skills" };
+  // The first human being: he has been heard, he wants to know where he may sleep, he has nothing to do yet.
+  if (g === "voice") { const q = Object.keys(SPOT).map((p) => sounded(s, p)).find(Boolean); [g, z] = (q?.goal || "zone:3").split(":"); if (g === "zone") return { zone: +z }; }
+  if (g === "guest") { const k = Object.keys(s.folk).find((v) => guest(s, v)); return s.zone ? { zone: 0 } : { at: k && !bubble.speaker ? resident(k) : null }; }
+  if (g === "order") { const k = Object.keys(s.folk).find((v) => !guest(s, v) && built(s, FOLK[v].at)), o = k && world.objects.find((v) => v.t === FOLK[k].at); return s.zone ? { zone: 0 } : { at: o, tip: k ? "Закажите работу: " + nameOf(s, k) + " сделает её, пока вас нет" : "" }; }
+  if (g === "bike" && !z) return s.zone ? { zone: 0 } : { at: world.objects.find((o) => o.t === "bike") };
+  if (g === "mechanic") { const p = spotOf(s, "mechanic"), q = p && sounded(s, p); return q ? spot(...q.goal.split(":"), task) : { zone: SPOT[p]?.zone ?? 4 }; }
+  // A blueprint: to the first place that may have it and that he can get to.
+  if (g === "print") { const from = PLANS[z].from; return { zone: from.find((i) => i !== s.zone && !grounded(s, i) && !lockOf(s, i)) ?? from[0], tip: seek(z) + ". Ящики, сейфы, запертые комнаты" }; }
   if (task.goal === "build:bike") return toBike();
   // The first ride: onto it, and over the green border.
   if (g === "ride") return !s.riding && z !== "home" ? mount2(came(s) || "bike") : { zone: next2(), tip: "Выезжайте за зелёную границу" };
@@ -3177,7 +3210,7 @@ function loop(now) {
 // Said once to somebody who played before something was changed: a card, one line for every thing. What there is to do about
 // it follows by itself: the star glows as long as there are points, and the new trace is the one he is after.
 function news() {
-  const { guns, points: n, store, folk, ride, back, full, fog, allies, horn, car } = s.news, due = folk && calling(s, "lodge"), list = [];
+  const { guns, points: n, store, folk, ride, back, full, fog, allies, horn, car, district } = s.news, list = [];
   delete s.news;
   if (back) list.push(["home", full ? TIGHT : BACK]);
   if (fog) list.push(["zombie", "На дорогах снова толпы зомби. Открытые места открыты."]);
@@ -3187,11 +3220,11 @@ function news() {
   if (n) list.push(["skills", "Навыков теперь шесть. Раздайте очки заново, их " + n + "."]);
   if (allies) list.push(["friend", "Спасённые теперь дерутся рядом с вами."]);
   if (car) list.push(["car", "Во дворе стоит «Гром». Его можно толкать, а в «Стройке» для него есть автобокс."]);
-  // Somebody new can be found. If it is time for his call, this is the call.
-  if (folk) list.push(["friend", WORDS.lodge[due ? "news" : "soon"]]);
-  if (due) { Object.assign(s.count, { [heard("lodge")]: 1, called: s.time }); s.track = "lodge"; hudAt = 0; }
+  if (district) list.push(["print", "Оружие собирают по целым чертежам. Их ищут в сейфах и ящиках военных."], ["map", "Карта стала больше: лес и рудники вокруг дома, ферма и городок дальше."]);
+  // Somebody new can be found.
+  if (folk) list.push(["friend", "За запертыми дверями есть живые люди. Слушайте, где стучат."]);
   // The same for the one in the combine, unless he is after somebody else already.
-  if (horn && !due && !s.count[heard("cab")] && calling(s, "cab")) { list.push(["friend", WORDS.cab.news]); Object.assign(s.count, { [heard("cab")]: 1, called: s.time }); s.track = "cab"; hudAt = 0; }
+  if (horn && !s.count[heard("cab")] && calling(s, "cab")) { list.push(["friend", WORDS.cab.news]); Object.assign(s.count, { [heard("cab")]: 1, called: s.time }); s.track = "cab"; hudAt = 0; }
   // What has happened to his things comes first, then the newest. More than three lines nobody reads.
   const own = ([k]) => k === "home", most = [...list.filter(own), ...list.filter((v) => !own(v)).reverse()].slice(0, 3);
   if (list.length) panel.tell("Пока вас не было", '<ul class="tell">' + most.map(([k, t]) => "<li>" + sign(k) + "<span>" + t + "</span></li>").join("") + "</ul>");

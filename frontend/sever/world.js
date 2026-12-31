@@ -305,14 +305,6 @@ export function createWorld(scene, s, arrive) {
   const place = zone > 3 ? places.createPlace(zone, { root, walls, openings, mood, state: s, arrive }) : null;
   // The yard of a settlement is wider. It may grow while he looks at it.
   let edge = place?.edge ?? (zone ? EDGE : edgeOf(s, EDGE));
-  // One part of the blueprint lies in every place, well guarded. Its spot stays free when it is gone, so that
-  // nothing else moves when the page is loaded again.
-  if (zone && !place && s.folk.gunsmith) kept = [0, [-17, -16.5], [16.5, -17], [-17, 15]][zone];
-  if (kept && !s.prints.includes(zone)) {
-    const [x, z] = kept;
-    add("print", x, z);
-    foe("heavy", x + 1.6, z + (z > 0 ? -1.4 : 1.4), { guard: true }); foe("walker", x + (x > 0 ? -2.2 : 2.6), z, { guard: true }); foe("runner", x, z + (z > 0 ? -2.6 : 2.6), { guard: true });
-  }
   // Whoever has not been found yet, with those who have smelled him. The empty place stays.
   for (const [p, w] of Object.entries(WAITS)) if (SPOT[p].zone === zone) {
     const k = s.cast[p];

@@ -19,7 +19,7 @@ export const LESS = 0.8, SWIFT = 1.2, ROW = 3, MOST = 60;
 const SEC = {
   plank: 2.5, birchplank: 2.5, oakplank: 5, mapleplank: 5, beam: 18, chainsaw: 90,
   ingot: 4, copperbar: 4, steel: 10, titanbar: 10, spring: 7, tube: 16, receiver: 20, plate: 7, disc: 12, armorplate: 18,
-  machete: 40, crowbar: 30, vest: 60, helmet: 60, armor: 120, pads: 60, berets: 40, bigpack: 60, cutter: 80, titanpick: 60, blade: 90,
+  machete: 40, crowbar: 30, vest: 60, helmet: 60, armor: 120, pads: 60, berets: 40, bigpack: 60, cutter: 80, sledge: 60,
   powder: 5, pistol: 60, shotgun: 80, rifle: 90, crossbow: 80, smg: 110, minigun: 240, section: 18, titanarmor: 180, cararmor: 180,
 };
 export const secOf = (k) => SEC[k] || 60;

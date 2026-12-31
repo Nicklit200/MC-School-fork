@@ -190,11 +190,10 @@ describe('Sever garage', () => {
     expect([bay.addTrunk(t), t.built[1].store.length]).toEqual([false, 15])
   })
 
-  it('gets its second bay from the mechanic, and there the motorcycle stands on the lift as soon as it is built', () => {
+  it('gets its second bay from the mechanic, and there the motorcycle stands on the lift, which he can build before', () => {
     const { s, world } = home({ built: [{ t: 'garage', x: -8, z: 12, rot: Q }] }), b = s.built[0], o = find(world, 'garage')
-    expect([inv.canRaise(s, b), yard.lacks(s, 'moto')]).toEqual([false, 'Нужен механик'])
+    expect([inv.canRaise(s, b), yard.lacks(s, 'moto')]).toEqual([false, ''])
     s.folk = MAN
-    expect(yard.lacks(s, 'moto')).toBe('Нужен гараж 2 уровня')
     const before = o.parts.length
     expect(inv.raise(s, b)).toBe(true)
     world.restyle(o)
@@ -209,8 +208,8 @@ describe('Sever garage', () => {
     const now = again(s)
     expect([find(now.world, 'moto').g.position.y, find(now.world, 'garage').parts.length]).toEqual([SLOTS.moto.y, o.parts.length])
     // The road to the airfield: everything is there.
-    expect(bay.airway(s).map(([ok]: [boolean]) => ok)).toEqual([true, true, true])
-    expect(bay.airway(inv.fresh()).map(([ok]: [boolean]) => ok)).toEqual([false, false, false])
+    expect(bay.airway(s).map(([ok]: [boolean]) => ok)).toEqual([true, true])
+    expect(bay.airway(inv.fresh()).map(([ok]: [boolean]) => ok)).toEqual([false, false])
   })
 
   it('leaves games without a garage and without a mechanic as they were', () => {
@@ -351,18 +350,18 @@ describe('Sever garage in the game', () => {
     // The motorcycle tells where its next part lies, and where every other one of them.
     s.chest = s.chest.filter((o: any) => !['frame', 'tyre', 'block'].includes(o.k))
     op('recipe:moto').click()
-    expect(text('.plan .where')).toBe('Рама мотоцикла: Тихая ферма, гараж для техники')
+    expect(text('.plan .where')).toBe('Рама мотоцикла: Дубовый лес, разбитый мотоцикл')
     expect(document.querySelectorAll('.moto .tiles button').length).toBe(5)
     op('part:tyre').click()
-    expect(text('.plan .where')).toBe('Мотоколесо: Старая больница, у скорой')
+    expect(text('.plan .where')).toBe('Мотоколесо: Дубовый лес')
     op('part:battery').click()
     expect(text('.plan .where')).toBe('Аккумулятор: уже на складе')
-    expect([text('.plan .warn'), op('make').disabled]).toEqual(['Нужен механик. Ищите живых людей: кто-то из них это умеет.', true])
+    expect([text('.plan .warn'), op('make').disabled]).toEqual([undefined, true])
     op('recipe:grom').click()
     // The car: what it takes, and where each of it will be found.
     expect([text('.plan h2'), document.querySelectorAll('.plan .tiles button').length, text('.plan .where'), text('.plan .warn')]).toEqual(['«Гром»', 6, 'Широкое колесо: лежит дома', 'Сначала постройте автобокс.'])
     op('recipe:up').click()
-    expect(text('.plan')).toMatch(/Откроется: мотоцикл, разводной ключ, канистра бензина/)
+    expect(text('.plan')).toMatch(/Откроется: разводной ключ, канистра бензина/)
     expect(op('raise').disabled).toBe(true)
   })
 
@@ -399,7 +398,7 @@ describe('Sever garage in the game', () => {
     g.panel.close(true)
     g.panel.open('map')
     op('far').click()
-    expect([document.querySelectorAll('.plan .needs .ok').length, text('.plan .note')]).toEqual([3, 'Эта дорога откроется позже.'])
+    expect([document.querySelectorAll('.plan .needs .ok').length, text('.plan .note')]).toEqual([2, 'Эта дорога откроется позже.'])
   })
 
   it('is lifted and put down with everything that stands in it', () => {

@@ -1,4 +1,4 @@
-// What the smelter brings into the game, as far as it can be seen: titanium from the vein to the blade, and the furnace
+// What the miner brings into the game, as far as it can be seen: titanium from the vein to the bar, his hammer, and the furnace
 // that is hot enough for it.
 import * as T from "three";
 import { Kit, M, ball, box, cone, cyl, rand, stones, torus } from "./models.js";
@@ -81,20 +81,20 @@ const THINGS = {
     k.add("titan", head, SILVER, [0, 0.7, 0]).add("titan", ridge, WHITE, [0, 0.7, 0], [1, 1, 0.97]);
     k.add("shiny", box, STEEL, [0, 0.76, 0], [0.11, 0.17, 0.14]).add("titan", ball, BLUE, [0.058, 0.77, 0], [0.03, 0.06, 0.06]).add("titan", ball, BLUE, [-0.058, 0.77, 0], [0.03, 0.06, 0.06]);
   },
-  // Long and slim, with a bright edge and a dark groove.
-  blade(k) {
-    const body = plate((s) => { s.moveTo(-0.05, 0.12); s.lineTo(-0.042, 0.86); s.quadraticCurveTo(-0.01, 1.02, 0.075, 1.1); s.quadraticCurveTo(0.09, 0.9, 0.07, 0.62); s.lineTo(0.055, 0.12); s.lineTo(-0.05, 0.12); }, 0.016, 0.01), edge = plate((s) => { s.moveTo(0.05, 0.14); s.lineTo(0.066, 0.62); s.quadraticCurveTo(0.088, 0.9, 0.075, 1.1); s.quadraticCurveTo(0.05, 0.9, 0.042, 0.62); s.lineTo(0.03, 0.14); s.lineTo(0.05, 0.14); }, 0.03, 0.004);
-    k.add("titan", body, 0x93c8e6, [0, 0, 0]).add("titan", edge, WHITE, [0, 0, 0]).add("titan", box, DEEP, [0, 0.47, -0.012], [0.04, 0.58, 0.02]);
-    k.add("shiny", box, STEEL, [0, 0.1, 0.005], [0.06, 0.045, 0.24]).add("titan", ball, BLUE, [0, 0.1, 0.13], [0.06, 0.06, 0.06]).add("titan", ball, BLUE, [0, 0.1, -0.12], [0.06, 0.06, 0.06]);
-    k.add("plain", cyl, WRAP, [0, -0.03, 0], [0.058, 0.22, 0.07]);
-    for (let i = 0; i < 4; i++) k.add("plain", torus, 0x57402f, [0, -0.1 + i * 0.05, 0], [0.056, 0.068, 0.1], [P / 2 - 0.2, 0, 0]);
-    k.add("titan", ball, BLUE, [0, -0.16, 0], [0.075, 0.065, 0.085]);
+  // The hammer of a miner: a head as big as a brick, worn bright at both faces, on a long handle.
+  sledge(k) {
+    const face = new T.CylinderGeometry(0.5, 0.5, 1, 8).rotateX(P / 2);
+    k.add("wood", cyl, 0xb58a58, [0, 0.36, 0], [0.06, 0.98, 0.068]).add("plain", cyl, WRAP, [0, -0.02, 0], [0.076, 0.24, 0.084]);
+    for (let i = 0; i < 3; i++) k.add("plain", torus, 0x57402f, [0, -0.1 + i * 0.08, 0], [0.066, 0.074, 0.1], [P / 2, 0, 0]);
+    k.add("shiny", box, 0x4d575e, [0, 0.79, 0], [0.16, 0.18, 0.24]).add("shiny", box, 0x5f6a71, [0, 0.79, 0], [0.13, 0.2, 0.2]);
+    for (const z of [-1, 1]) k.add("shiny", face, 0x7d8890, [0, 0.79, z * 0.15], [0.19, 0.2, 0.08]).add("shiny", face, 0xb9c4ca, [0, 0.79, z * 0.193], [0.165, 0.175, 0.012]);
+    k.add("wood", box, 0xd9b888, [0, 0.885, 0], [0.045, 0.02, 0.06]);
   },
 };
 export const isTitan = (k) => k in THINGS;
 export function thing(k) { metal(); const g = new Kit(); THINGS[k](g); return g; }
 // How they lie in their picture: flat to the eye and askew, like the other weapons.
-const LIE = { titanpick: [0.18, 1.35, -0.55], blade: [0.12, 1.45, -0.8] };
+const LIE = { titanpick: [0.18, 1.35, -0.55], sledge: [0.16, 1.2, -0.7] };
 export function lie(k, holder, m) {
   if (!LIE[k]) return;
   const [tip, turn, tilt] = LIE[k];
