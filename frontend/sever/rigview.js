@@ -6,7 +6,7 @@
 import * as T from "three";
 import { ITEMS } from "./data.js";
 import { glyph } from "./icons.js";
-import { has, have, list, made, needs, no, on as onIt, progress, put, ready, RIG, DONE, WORD, full, whole } from "./rig.js";
+import { has, have, list, made, needs, no, on as onIt, opens, progress, put, ready, RIG, DONE, WORD, full } from "./rig.js";
 import { GHOST, LAMP, Shop, forged } from "./rigkit.js";
 import { room } from "./rigroom.js";
 import { motes } from "./worksite.js";
@@ -21,35 +21,35 @@ const soft = (u) => u * u * (3 - 2 * u), out = (u) => 1 - (1 - u) ** 3, hard = (
 const LOW = -0.06, HIGH = 0.72, PUSH = 58, HOLD = 0.85, ALONE = 3.4;
 const seen = new Set();
 
-// g: what the game lends: { R, scene, s, play, say, save, changed, resize, mild, panel, rest, resume, art(k), finish(k), born(k),
+// g: what the game lends: { R, scene, s, play, say, save, changed, resize, mild, panel, rest, resume, art(k), finish(k), born(k), left(k),
 // workshop(p): the window in which this can be made, garage(): is there one }.
 export function createRig(g) {
   const { s } = g;
   let on = null;
   function open(k) {
-    if (on || !has(k) || whole(s, k)) return false;
+    if (on || !opens(s, k)) return false;
     if (!g.panel().mode) g.rest();
     try { on = show(k); } catch (e) { console.error(e); on = null; document.body.classList.remove("rigging"); g.resize(); g.resume(); return false; }
     return true;
   }
 
   function show(k) {
-    const start = performance.now(), { R } = g, kit = MODELS[k], scene = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 2, 0.05, 60), junk = [], hall = room({ style: g.garage() ? "garage" : "shed", ...kit.room }), many = list(k);
+    const start = performance.now(), { R } = g, kit = typeof MODELS[k] === "function" ? MODELS[k](g) : MODELS[k], scene = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 2, 0.05, 60), junk = [], hall = room({ style: g.garage() ? "garage" : "shed", ...kit.room }), many = list(k);
     let clock = 0, W = 0, H = 0, size = "", over = false, phase = "work", told = 0, left = 0;
 
     // ---------- light ----------
     // The same kinds of light as in the yard: with others the renderer would have to build all its programs anew.
-    const sun = new T.DirectionalLight(0xffdcae, 2.5), sky = new T.HemisphereLight(0xc2d0dc, 0x7a5a3e, 1.5), lamps = [], [lx, ly, lz] = hall.lamp, big = kit.room.round || 1.1;
+    const sun = new T.DirectionalLight(0xffdcae, 2.5), sky = new T.HemisphereLight(0xc2d0dc, 0x7a5a3e, 1.5), lamps = [], [lx, ly, lz] = hall.lamp, big = kit.room.round || 1.1, grand = max(1, big / 1.3);
     scene.fog = new T.Fog(0x0d0906, 60, 90);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.012;
-    Object.assign(sun.shadow.camera, { left: -big * 2.1, right: big * 2.1, top: big * 2, bottom: -big * 1.6, near: 0.5, far: 14 });
-    sun.position.set(2.1, 4.7, 2.7);
+    Object.assign(sun.shadow.camera, { left: -big * 2.1, right: big * 2.1, top: big * 2, bottom: -big * 1.6, near: 0.5, far: 14 * grand });
+    sun.position.set(2.1 * grand, 4.7 * grand, 2.7 * grand);
     scene.add(sun, sun.target, sky, hall.root, hall.stage);
     let count = 0;
     g.scene?.traverseVisible((o) => { if (o.isPointLight) count++; });
-    for (let i = 0; i < max(1, count); i++) { const l = new T.PointLight(0xffb062, 0, 7, 1.5); lamps.push(l); scene.add(l); }
+    for (let i = 0; i < max(1, count); i++) { const l = new T.PointLight(0xffb062, 0, 7 * grand, 1.5); lamps.push(l); scene.add(l); }
     lamps[0].position.set(lx, ly - 0.22, lz + 0.1);
     LAMP.value = 1;
 
@@ -58,17 +58,19 @@ export function createRig(g) {
     hall.stage.add(car);
     car.position.y = hall.high + kit.lift;
     car.add(base, body);
+    kit.base?.(body);
     { const b = new Shop(); kit.stand?.(b, { shut: onIt(s, k, RIG[k].first) > 0 }); if (Object.keys(b.parts).length) b.mesh(base); }
     const tally = {}, spins = { wheel: [], crank: [], run: null, far: 0, w: 0 };
     const pieces = kit.pieces.map((spec, i) => {
       const n = (tally[spec.k] = (tally[spec.k] || 0) + 1), q = { ...spec, i, n, g: new T.Group(), real: new T.Group(), ghost: new T.Group(), job: null, flash: 0 };
       q.local = V(...spec.at);
       q.in = onIt(s, k, spec.k) >= (k === "grom" ? 1 : n);
-      if (kit.build) kit.build(q);
+      if (spec.object) { const h = new T.Group(); h.add(spec.object()); h.position.copy(q.local).negate(); q.real.add(h); }
       else if (spec.chain) { const c = kit.chain(); q.chain = c; q.real.add(c.g); c.g.position.copy(q.local).negate(); }
       else for (const draw of spec.halves || [spec.draw]) { const h = new T.Group(); if (spec.batch) h.add(forged(spec.batch)); else { const b = new Shop(); draw(b); b.mesh(h, { cast: !spec.small }); } if (!spec.halves && !spec.local) h.position.copy(q.local).negate(); q.real.add(h); }
       // The same shape once more as pale light. It borrows the drawing, so it costs nothing but its picture.
-      q.real.traverse((m) => { if (!m.isMesh) return; m.updateWorldMatrix(true, false); const o = m.isInstancedMesh ? Object.assign(new T.InstancedMesh(m.geometry, GHOST, m.count), { instanceMatrix: m.instanceMatrix, frustumCulled: false }) : new T.Mesh(m.geometry, GHOST); o.matrixAutoUpdate = false; o.matrix.copy(m.matrixWorld); o.matrixWorldNeedsUpdate = true; o.userData.lent = true; o.renderOrder = 4; q.ghost.add(o); });
+      const pale = kit.veil?.(q) || GHOST;
+      q.real.traverse((m) => { if (!m.isMesh) return; m.updateWorldMatrix(true, false); const o = m.isInstancedMesh ? Object.assign(new T.InstancedMesh(m.geometry, pale, m.count), { instanceMatrix: m.instanceMatrix, frustumCulled: false }) : new T.Mesh(m.geometry, pale); o.matrixAutoUpdate = false; o.matrix.copy(m.matrixWorld); o.matrixWorldNeedsUpdate = true; o.userData.lent = true; o.renderOrder = 4; q.ghost.add(o); });
       q.g.add(q.real, q.ghost);
       q.g.position.copy(q.local);
       body.add(q.g);
@@ -94,7 +96,8 @@ export function createRig(g) {
       for (const b of el.querySelectorAll("nav button")) {
         const p = b.dataset.p, n = onIt(s, k, p), all = needs(k)[p], own = min(all - n, have(s, k, p)), can = !no(s, k, p);
         b.className = n >= all ? "done" : can ? "lit" : own ? "wait" : "none";
-        b.querySelector("b").innerHTML = n >= all ? glyph("check") : n + "/" + all;
+        // Of the wheels of the car he needs all four at once: so many he has.
+        b.querySelector("b").innerHTML = n >= all ? glyph("check") : (k === "grom" ? own : n) + "/" + all;
         const u = b.querySelector("u"); u.hidden = !own || all < 2 || k === "grom"; u.textContent = "+" + own;
         b.setAttribute("aria-label", ITEMS[p].name + ": " + n + " из " + all + (can ? ", можно поставить" : ""));
       }
@@ -178,6 +181,7 @@ export function createRig(g) {
       bump(p);
       if (full(s, k)) { phase = "last"; g.finish(k); }
       g.save();
+      kit.prepare?.();
       lot.forEach((q, i) => { q.in = true; q.job = { t: -i * 0.34, way: "fly", u: 0, how: lot.length > 1 ? "" : q.how, from: null, tile: p, long: q.small ? 0.42 : 0.58, alone: 0, down: false }; dress(q); last = q; });
       const q = lot[0];
       look(...q.see, q.at, q.small ? 6.5 : 5);
@@ -247,6 +251,7 @@ export function createRig(g) {
       if (heavy) puff(p, 6);
       kick(-(d[1] || 0) * (heavy ? 0.9 : 0.25), (heavy ? 0.5 : 0.18) * (Math.random() < 0.5 ? -1 : 1), d[0] * (heavy ? 1.6 : 0.6));
       if (q.lamp) lit(0.55);
+      kit.seated?.(q, !pieces.some((o) => o !== q && o.k === q.k && o.job && o.job.way !== "sit"));
       if (last === q) hold = phase === "last" ? 0.3 : q.small ? 0.75 : 0.95;
       if (heavy && !q.whole && WORD[q.k] && phase !== "last") line(ITEMS[q.k].name, 1.5);
     }
@@ -281,7 +286,7 @@ export function createRig(g) {
       spins.far += spins.w * dt;
       if (to) { to.yaw = kit.see[0] - 2 * P * soft(clamp((t - 0.5) / (left + t - 1.1), 0, 1)); eye.yaw = to.yaw; }
       if (Math.random() < dt * 26 && t < 2.6) { const a = rnd(0, 7), r = rnd(0.3, big); glow.add({ x: cos(a) * r, y: hall.high + rnd(0, 0.2), z: sin(a) * r, vx: rnd(-0.1, 0.1), vy: rnd(0.5, 1.2), vz: rnd(-0.1, 0.1), life: rnd(0.7, 1.4), s: rnd(0.006, 0.013), r: 1, g: rnd(0.7, 0.9), b: 0.4, a: 0.9, fall: -0.2, drag: 0.6 }); }
-      kit.cheer?.({ t, dt, play: g.play, pieces, puff: (at, n, f) => puff(body.localToWorld(v2.set(...at)), n, f), shake: (f) => kick(rnd(-f, f), rnd(-f, f), rnd(-f, f)) });
+      kit.cheer?.({ t, dt, play: g.play, pieces, puff: (at, n, f) => puff(body.localToWorld(v2.set(...at)), n, f), shake: (f) => kick(rnd(-f, f), rnd(-f, f), rnd(-f, f)), sprite: hall.sprite, body });
       if (!spins.rung && t > 0.55) { spins.rung = true; kit.ring(g.play); }
       if (left < 0.42) el.classList.add("out");
       if (left <= 0) shut();
@@ -319,7 +324,7 @@ export function createRig(g) {
       pointerup(e) { if (turn?.id !== e.pointerId) return; const j = last?.job; if (j) j.down = false; if (performance.now() - turn.t > 90) eye.w = eye.p = 0; turn = null; },
       pointercancel(e) { touch.pointerup(e); },
       // The finger that has opened all this is still on the glass: where it lets go nothing is meant.
-      click(e) { const b = awake && e.target.closest?.("[data-r], [data-op]"); if (b?.dataset.op) { g.pin(b.dataset.op.slice(4)); tray(); } else if (b) press(b); },
+      click(e) { const b = awake ? e.target.closest?.("[data-r], [data-op]") : null; if (b?.dataset.op) { g.pin(b.dataset.op.slice(4)); tray(); } else if (b) press(b); },
       contextmenu(e) { e.preventDefault(); },
       wheel(e) { eye.w += clamp(e.deltaY, -60, 60) * 0.02; to = null; },
     };
@@ -347,9 +352,10 @@ export function createRig(g) {
       GHOST.uniforms.t.value = clock;
       GHOST.uniforms.k.value = 0.86 + 0.14 * sin(clock * 2.1);
       air.forEach((q, i) => { const o = floating[i]; o.x = q.x + sin(clock * 0.13 * q.w + q.a) * 0.24; o.y = ((q.y + clock * 0.018 * q.w) % 2.2) + 0.06; o.z = q.z + cos(clock * 0.11 * q.w + q.a * 2) * 0.2; o.a = (0.16 + 0.2 * sin(clock * q.w + q.a) ** 2) * LAMP.value; });
+      kit.step?.(dt, (at, n, f) => puff(body.localToWorld(v2.set(...at)), n, f));
       dust.step(dt); glow.step(dt);
       const flick = LAMP.value * (1 + 0.02 * sin(clock * 7.3) + 0.014 * sin(clock * 12.9 + 1));
-      lamps[0].intensity = 7.5 * flick; hall.bulb.material.opacity = 0.55 * flick; hall.beam.material.opacity = 0.3 * flick; sun.intensity = 2.5 * (0.55 + 0.45 * LAMP.value);
+      lamps[0].intensity = 7.5 * grand * flick; hall.bulb.material.opacity = 0.55 * flick; hall.beam.material.opacity = 0.3 * flick; sun.intensity = 2.5 * (0.55 + 0.45 * LAMP.value);
       if (head) { head.material.opacity += (head.userData.goal - head.material.opacity) * min(1, dt * 5); head.scale.setScalar(0.35 + head.material.opacity * 0.5); }
       if (told < 1e8 && told > -1) { told -= dt; if (told <= 0) { bar.className = "line"; told = -2; } }
     }
@@ -375,7 +381,7 @@ export function createRig(g) {
       g.resize();
       const panel = g.panel(), done = phase === "won" || phase === "last";
       if (panel.mode && !done) panel.open(panel.mode); else { panel.close(true); if (!panel.mode) g.resume(); }
-      if (done) g.born(k); else g.changed();
+      if (done) g.born(k); else { g.left?.(k); g.changed(); }
     }
 
     // ---------- everything stands there ----------

@@ -36,7 +36,7 @@ export function kit(s, k, { art, btn, part, pin }) {
   const tile = (p) => { const n = rig.on(s, k, p), need = rig.needs(k)[p], own = rig.have(s, k, p), ok = n >= need; return '<button data-op="part:' + p + '" class="' + (ok ? "in" : own + n < need ? "short" : "") + (p === next ? " next" : "") + '" aria-label="' + ITEMS[p].name + ": " + (n + own) + " из " + need + '">' + art(p) + "<b>" + (ok ? glyph("check") : n + own + " / " + need) + "</b></button>"; };
   const where = next && (rig.on(s, k, next) >= rig.needs(k)[next] ? "уже стоит" : rig.have(s, k, next) + rig.on(s, k, next) >= rig.needs(k)[next] ? "лежит дома" : rig.whence(k, next).split(": ")[1]);
   return '<section class="plan make moto rig"><div class="blue">' + art(k) + "<h2>" + name + "</h2><small>" + (done ? "мест: " + cells : "на месте: " + rig.progress(s, k)) + "</small>" + (done ? "" : pin(k)) + "</div>" + (done ? "<p>" + note + "</p>" : '<div class="tiles">' + all.map(tile).join("") + '</div><p class="where"><b>' + ITEMS[next].name + ":</b> " + where + "</p>") +
-    "<footer>" + btn("rig:" + k, done ? "Уже собран" : "Собирать", "gold wide", done || !!s.zone || !!s.wave || !rig.stands(s, k)) + "</footer></section>";
+    "<footer>" + btn("rig:" + k, done ? "Уже собран" : "Собирать", "gold wide", done || !rig.opens(s, k)) + "</footer></section>";
 }
 
 // A place that only the motorcycle reaches, as long as it is closed: why, and what is there of what it takes.

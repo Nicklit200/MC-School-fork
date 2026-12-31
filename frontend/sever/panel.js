@@ -575,7 +575,7 @@ export function createPanel(g) {
     else if (cmd === "putall") { if (!tracked(() => pour(s.bag, slotCount(s), store.list, store.list.length, (o) => (store.only ? !store.only.includes(ITEMS[o.k].slot) : ITEMS[o.k].slot === "weapon" || isGun(o.k))))) g.say(store.only ? "Шкаф полон" : "Ящик полон"); play("drop"); }
     else if (cmd === "dress") { if (tracked(() => dress(s))) { play("equip"); g.say("Надето лучшее из того, что есть"); } else g.say("На вас уже лучшее"); }
     // What he puts together part by part has a picture of its own: the button opens it, or a second tap on its card.
-    else if (cmd === "rig" || (cmd === "recipe" && a === recipe && rig.stands(s, a) && !s.zone && !s.wave)) { play("click"); return g.rig(a); }
+    else if (cmd === "rig" || (cmd === "recipe" && a === recipe && rig.opens(s, a))) { play("click"); return g.rig(a); }
     else if (cmd === "recipe") { recipe = a; times = 1; made = null; part = ""; }
     // One of the five parts of the motorcycle: where does it lie?
     else if (cmd === "part") { part = a; play("click"); return redraw(); }

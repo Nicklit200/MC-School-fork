@@ -179,7 +179,8 @@ const repose = () => { for (const k of Object.keys(iconCache)) if (/^(grom$|with
 const iconCache = {}, TILT = { bat: 0.75, machete: 0.75, crowbar: 0.7, fork: 0.72, water: 0.3, fiber: 0.15 };
 function icon(k) {
   if (iconCache[k]) return iconCache[k];
-  if (views[k]) return views[k]();
+  // The pump of his well has the same name as the one for petrol.
+  if (views[k] && !ITEMS[k]) return views[k]();
   // The car in the window is the one that stands in the yard, with everything that has been done to it. "with-ram", "tone-2": the
   // same with what he could hang on it, or in another colour.
   const [how, one] = k.split("-"), auto = k === "grom" || how === "with" || how === "tone", own = k === "grom" && cars?.grom?.model, holder = new T.Group(), m = own ? twin(own) : auto && k !== "grom" ? car(dressed(how, one)) : item(k).mesh(holder);
@@ -1862,11 +1863,13 @@ function place(t) {
 }
 // The last thing is on, see rigview.js: it is his, and stands in its place. Seen and told is it when he has closed the picture.
 function assembled(t) {
+  if (t === "grom") return;
   const b = build(world, s, { t });
   if (b) rig.finish(s, t);
   racks.sync();
 }
 function born(t) {
+  if (t === "grom") return roars();
   const o = world.objects.find((v) => v.t === t && v.built);
   if (!o) return changed();
   // He stands beside it and looks at it.
@@ -1997,7 +2000,8 @@ const cars = createCars({
   hush() { setAuto(false); job = way = swingAt = null; swing = gunAt = 0; hitting = firing = false; setSneak(false); hold(null); },
   puff: puffs.add,
   // His hand at the car in its room: he puts in what he has, or he sees what is still missing.
-  fix() { const { k } = chore(s); if (!k) return panel.open("craft", { tab: "carbay", recipe: "grom" }); garage(k === "mend" ? k : "fit:" + k); },
+  // As long as it does not run he puts it together in its own picture, see rigview.js.
+  fix() { if (!runs(s)) return rigs.open("grom"); const { k } = chore(s); if (!k) return panel.open("craft", { tab: "carbay", recipe: "grom" }); garage(k === "mend" ? k : "fit:" + k); },
   // He sits in it and wants to go.
   drive() { if (s.wave) return say("Сначала отбейте атаку"); halt(); const to = goalZone(); panel.open("map", { place: s.zone ? 0 : isFar(to) ? to : Math.max(1, ZONES.findIndex((z, i) => isFar(i) && !lockOf(s, i))) }); },
   // Everybody can see how far the horn reaches, and who has heard it.
@@ -2008,6 +2012,23 @@ const cars = createCars({
   job: (j) => (job = j), busy: (c) => !!job && (job.o === c.hand || job.o === c.find), search: (f) => search(f), store: (o) => openStore(o), give: (k, n) => !give(s, k, n),
   reaches: (c) => { const n = Math.sin(c.rot), k = Math.cos(c.rot), dx = s.x - c.x, dz = s.z - c.z, u = Math.max(-c.m.hw, Math.min(c.m.hw, dx * k - dz * n)) * 0.9, v = Math.max(-c.m.hd, Math.min(c.m.hd, dx * n + dz * k)) * 0.95; return !world.place.parted(s, { x: c.x + u * k + v * n, z: c.z + v * k - u * n }, s.l || 0); },
 });
+// The last part is in it and he has closed the picture: it stands in its room and runs. Heard has he it already.
+function roars() {
+  redress();
+  arrange(s);
+  gainXp(155);
+  changed();
+  cars.wake(() => {
+    play("chapter");
+    banner(FOLK.mechanic.name + ": «" + ROAR + "»", LOUD[0]);
+    const he = resident("mechanic");
+    if (he) bubble.say(he, ROAR, 2.6);
+    later.push({ t: TITLE + 0.4, then: () => { speak("Вот теперь поедем."); toward("grom"); } });
+    changed();
+  });
+}
+// What he has put in can be seen on the one in the yard as well, and on its pictures.
+function redress() { repose(); cars.dress(); }
 // Something is done to «Гром»: "fit:v8", "kit:rack", "paint:2", "mend". First it is written down, then it can be seen, see
 // fitting.js. When the last part is in it, it runs.
 function garage(what) {
@@ -2123,7 +2144,7 @@ const table = createTable({ R, scene, s, play, say, gainXp, save, changed, nowhe
 const racks = createStands({ s, get world() { return world; }, free: () => unstick(s) });
 const rigs = createRig({
   R, scene, s, play, say, save, changed, resize, rest, resume() { paused = away; hudAt = 0; last = performance.now(); }, mild: () => ratio < 1.3, panel: () => panel, art: (k) => panel.art(k), garage: () => !!built(s, "garage"),
-  finish: assembled, born, pin(id) { if (pins.toggle(s, id)) say(pins.said(pins.pinned(s).name)); play("click"); save(); },
+  finish: assembled, born, left: (k) => k === "grom" && redress(), pin(id) { if (pins.toggle(s, id)) say(pins.said(pins.pinned(s).name)); play("click"); save(); },
   // The window in which this can be made: the bench, or the furnace for a bar of iron.
   workshop(p) { const t = madeAt(p), o = standing(t); if (o) panel.open("craft", { tab: o.t, recipe: p }); else fail("Сначала постройте: " + BUILDS[t].name.toLowerCase()); },
 });

@@ -37,6 +37,8 @@ export const full = (s, k) => done(s, k) === all(k);
 export const progress = (s, k) => done(s, k) + " из " + all(k);
 // Is there a stand for it at home? The car needs none, it stands in its room or where he has pushed it.
 export const stands = (s, k) => k !== "grom" && !whole(s, k) && !!built(s, RIG[k].at);
+// Can he put something on it at all: is there a stand, or is it the car, which is always there?
+export const opens = (s, k) => has(k) && !s.zone && !s.wave && (k === "grom" ? !whole(s, k) : stands(s, k));
 
 // ---------- he puts something on ----------
 // What needs something else as well: the last two turns of tape go around the grips, so the handlebar has to be there.
