@@ -535,7 +535,8 @@ describe('Sever riding in the game', () => {
       }
       g.stick(0, 0)
       if (worst > (k === 'grom' ? 6 : 3)) log.push([zone, k, 'held for', worst.toFixed(1)].join(' '))
-      if (far < 40 && ran > 25) log.push([zone, k, 'hardly moves', far.toFixed(0)].join(' '))
+      // At home he comes out of the garage first, between walls.
+      if (far < (zone ? 40 : 25) && ran > 25) log.push([zone, k, 'hardly moves', far.toFixed(0)].join(' '))
       s.riding = on() || s.riding
       if (s.zone) { g.travel(0); await there(0) }
     }

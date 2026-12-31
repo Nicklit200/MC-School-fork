@@ -467,6 +467,8 @@ describe('Sever bicycle in the game', () => {
   it('gives a part of the wreck once, and with a full backpack he can come back for it', async () => {
     await go(1)
     s.cycle.wreck = { zone: 1, seed: 11, cart: true, got: '' }
+    // Every wood is another one: here nothing else grows within his reach.
+    for (const q of [...g.world.objects]) if (q.node && Math.hypot(q.x + 3, q.z - 12.6) < 3) { g.world.remove(q); q.g.removeFromParent() }
     const o = g.world.add('wreck', -3, 12, 0.4, { r: 0.7, fill: s.cycle.wreck, name: 'Старая тележка' }), near = () => Object.assign(s, { x: -3, z: 13.3 })
     near()
     s.bag.fill({ k: 'log', n: 20 })
