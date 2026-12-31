@@ -83,8 +83,11 @@
 .view-map .plan:not(:has(footer)) { padding-bottom: 12px; }
 .view-map .plan footer button { height: 44px; padding: 0 0.4em; font-size: 1.06em; white-space: nowrap; }
 .view-map .marks { display: flex; flex-wrap: wrap; gap: 4px; }
-.view-map .marks i { display: grid; place-items: center; width: 25px; height: 25px; background: #0c151399; border-radius: 4px; }
+.view-map .marks > i { display: grid; place-items: center; width: 25px; height: 25px; background: #0c151399; border-radius: 4px; }
 .view-map .marks svg { width: 17px; height: 17px; }
+.view-map .marks:has(.thing) { gap: 3px; }
+.view-map .marks > .thing { width: 30px; height: 30px; }
+.view-map .marks .thing .art { width: 27px; height: 27px; }
 .view-map .marks .rare { box-shadow: 0 0 0 1px #ffc94f, 0 0 8px #ffc94f66; }
 .view-map .afar { line-height: 1.22; }
 .view-map .told { display: flex; align-items: center; gap: 8px; padding: 5px 7px; background: #4a340e8c; border-left: 3px solid #ffc94f; line-height: 1.2; }

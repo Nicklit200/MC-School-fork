@@ -1,5 +1,6 @@
 // Full screen windows: inventory, storehouse, stations, journal, map, settings.
 import { gradeOf, gradeTag } from "./rarity.js";
+import { goesInto } from "./haul.js";
 import { ITEMS, BUFFS, SLOTS, RECIPES, BUILDS, madeAt, ZONES, CHAPTERS, STEPS, LOOKS, SHEET, GRADES, FROM, SKILLS, RANKS, TOP, FIXES, FOLK, SPOT, WEARS, LEVELS, STANDS, FORT } from "./data.js";
 import { POCKETS, enough, hasOne, replaced, slotCount, shift, split, tidy, pour, equip, unequip, dress, slotOf, guard, buffed, lasts, level, maxHp, cureOf, count, missing, progress, howFar, note, sumOf, built, fortHp, upgrade, repair, isFort, packSize, rank, bonus, price, points, canLearn, learn, canMend, mend, leftOf, staffed, levelOf, nextLevel, canRaise, raise, rollCost } from "./inventory.js";
 import { glyph, mark, sign } from "./icons.js";
@@ -66,7 +67,7 @@ export function createPanel(g) {
   const madeIn = (k) => { const { at, order } = RECIPES[k]; return PLACE[STANDS[at] && replaced(s, at) ? STANDS[at][0] : at] + (order ? ", на заказ" : ""); };
   const source = (k) => (RECIPES[k] ? (RECIPES[k].at === "stove" ? "готовят на плите в доме" : RECIPES[k].at ? madeIn(k) : "крафт") + (FROM[k] ? ", " + FROM[k] : "") : FROM[k]);
   function about(k, crafting) {
-    const from = !crafting && source(k), to = uses(k), gain = !crafting && BUFFS[ITEMS[k].buff];
+    const from = !crafting && source(k), known = uses(k), to = [...known.slice(0, 4), ...goesInto(s, k, known.length), ...known.slice(4)], gain = !crafting && BUFFS[ITEMS[k].buff];
     return ITEMS[k].note + (gain ? "<br><b>" + gain.name + ", " + ITEMS[k].long / 60 + " минут:</b> " + gain.note + "." : "") + (from ? "<br><b>Где взять:</b> " + from + "." : "") + (to.length ? "<br><b>Для чего:</b> " + to.slice(0, 5).join(", ") + (to.length > 5 ? " и другое" : "") + "." : "");
   }
   // What a thing does, in numbers. o: this very one, it may be worn.
@@ -107,7 +108,7 @@ export function createPanel(g) {
   const only = (where, list, kind) => '<div class="cells">' + list.map((o, i) => (o && (!kind || kindOf(o.k) === kind) ? cell(where, i, o) : "")).join("") + "</div>";
   // One thing in three lines: its name and numbers beside those of what he uses now, a word about it unless that only tells
   // the numbers again, what it is needed for.
-  const brief = (o) => { const it = ITEMS[o.k], old = ITEMS[s.gear[it.slot]?.k], what = facts(o.k, o) + (!old ? "" : it.def ? ", на вас " + old.def + "%" : it.slot === "weapon" && !it.power && !old.power ? ", в руках " + old.dmg : ""), to = it.dmg || it.def ? [] : uses(o.k); return fixing(o) + '<b class="named ' + gradeOf(o.k) + '">' + it.name + "</b> " + gradeTag(o.k) + (what ? ", " : ". ") + what + (it.hp > 0 && /\d/.test(it.note) ? "" : (what ? ". " : "") + it.note) + (to.length ? "<br><b>Для чего:</b> " + to.slice(0, 2).join(", ") + (to.length > 2 ? " и другое" : "") + "." : ""); };
+  const brief = (o) => { const it = ITEMS[o.k], old = ITEMS[s.gear[it.slot]?.k], what = facts(o.k, o) + (!old ? "" : it.def ? ", на вас " + old.def + "%" : it.slot === "weapon" && !it.power && !old.power ? ", в руках " + old.dmg : ""), known = it.dmg || it.def ? [] : uses(o.k), to = [...known.slice(0, 1), ...goesInto(s, o.k, known.length), ...known.slice(1)]; return fixing(o) + '<b class="named ' + gradeOf(o.k) + '">' + it.name + "</b> " + gradeTag(o.k) + (what ? ", " : ". ") + what + (it.hp > 0 && /\d/.test(it.note) ? "" : (what ? ". " : "") + it.note) + (to.length ? "<br><b>Для чего:</b> " + to.slice(0, 2).join(", ") + (to.length > 2 ? " и другое" : "") + "." : ""); };
   function stock() {
     const { all, n, free, mark } = load(), mine = sel?.[0] === "bag", o = at(sel), it = o && ITEMS[o.k], kinds = Object.entries(KINDS).filter(([k]) => lies(k));
     if (!lies(sift)) sift = "all";
@@ -471,7 +472,7 @@ export function createPanel(g) {
   function tracked(fn) {
     const mine = () => { const m = {}; for (const o of [...s.bag, ...Object.values(s.gear)]) if (o) m[o.k] = (m[o.k] || 0) + o.n; return m; };
     const before = mine(), armed = s.gear.weapon, r = fn();
-    if (mode === "store" && store.loot) for (const [k, n] of Object.entries(mine())) if (n > (before[k] || 0)) note(s, "get:" + k, n - (before[k] || 0));
+    if (mode === "store" && store.loot) for (const [k, n] of Object.entries(mine())) if (n > (before[k] || 0)) { g.unheard?.(k); note(s, "get:" + k, n - (before[k] || 0)); }
     if (s.gear.weapon && s.gear.weapon !== armed) note(s, "equip:weapon");
     g.changed();
     return r;

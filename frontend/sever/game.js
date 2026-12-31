@@ -83,7 +83,7 @@ import { createSaddle } from "./saddle.js";
 import { car, twin } from "./car.js";
 import { follow } from "./parking.js";
 import { createCircuits } from "./circuits.js";
-import { noted, pockets } from "./haul.js";
+import { WONDER, noted, pockets } from "./haul.js";
 import { isWild, placeOf as pointOf, setOut, titleOf as woodOf, wake as wakeWild } from "./wild.js";
 import { KINDS as HAPPENED, createHappening } from "./events.js";
 import { createRadio } from "./radio.js";
@@ -1672,7 +1672,15 @@ function blueprint(worth) {
   sheets.push(k);
   save();
 }
+// A part he has never held before: a bright sound, and he wonders what it is good for, as soon as no window is open any more.
+let wonder = "";
+function unheard(k) {
+  if (!WONDER[k] || s.count["get:" + k]) return;
+  play("rare", 1, 0);
+  wonder = k;
+}
 function unroll() {
+  if (wonder && !paused && !panel.mode && combat <= 0 && !bubble.busy) { speak(WONDER[wonder]); wonder = ""; }
   if (!sheets.length || paused || panel.mode || combat > 0 || bubble.busy || document.querySelector(".brought:not(.gone)")) return;
   const k = sheets.shift();
   play("chapter");
@@ -1881,6 +1889,7 @@ let gladAt = -99;
 function gain(k, n, more = "") {
   const of = pins.tally(s, k, n);
   float(s, "+" + n + " " + ITEMS[k].name + more + of, of ? "wished" : "", k);
+  unheard(k);
   if (rareOf(k) > 3) play("rare", 1, rareOf(k) > 4 ? 1 : 0);
   if (of && clock - gladAt > 50 && !mate) { gladAt = clock; speak(["О, это мне нужно!", "Вот это пригодится.", "Как раз то, что искал."][Math.floor(Math.random() * 3)]); }
 }
@@ -2331,7 +2340,7 @@ const panel = createPanel({
   views, settle: town, plots, orders, garage: (what) => garage(what), get trade() { return circuit.trade; },
   // A big place starts to load as soon as it is picked on the map.
   warm: (i) => prepare(i, sharp()).catch(() => {}),
-  s, icon, figure: setFigure, say, changed, consume, sheet: (k) => { const v = paperOf(k); return typeof v === "string" ? v : v?.toDataURL?.() || ""; }, begin() { banner("Часть первая", CHAPTERS[0].part); setTimeout(() => current(s)?.say && speak(current(s).say), 2600); }, craft, toil, roast, place, travel,
+  s, icon, figure: setFigure, say, unheard, changed, consume, sheet: (k) => { const v = paperOf(k); return typeof v === "string" ? v : v?.toDataURL?.() || ""; }, begin() { banner("Часть первая", CHAPTERS[0].part); setTimeout(() => current(s)?.say && speak(current(s).say), 2600); }, craft, toil, roast, place, travel,
   // The world stands still while a window is open. The fire and the masters go on, as long as nobody is after him.
   flow(dt) {
     if (s.zone || s.wave || combat > 0 || hunted(14)) return false;

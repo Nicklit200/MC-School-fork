@@ -58,7 +58,7 @@ export const BOXES = {
     },
   },
   miner: {
-    name: "Короб шахтёра", holds: ["powder", "nails", "can", "plastic"], parts: ["cog", "belt", "piston", "filter", "hose"],
+    name: "Короб шахтёра", holds: ["powder", "nails", "can", "plastic"], parts: ["cog", "belt", "piston", "gasket", "hose"],
     draw(b) {
       // The tub of a small tram, rusty, with a lamp that still burns.
       const at = (y, w, d) => [[-w, y, -d], [w, y, -d], [w, y, d], [-w, y, d]]; b.loft("metal", 0xa8623a, [at(0.12, 0.34, 0.24), at(0.56, 0.52, 0.36)], { crease: 0.1 });
@@ -203,7 +203,7 @@ export const PLACES = {
   },
   // Twelve shops and a hall with cars.
   8: {
-    kinds: ["trader", "mechanic", "trucker"], n: 5, parts: { gasket: 5, bulb: 4, jet: 3, plug: 2.8, lever: 1.8, float: 1.4 }, odd: {},
+    kinds: ["trader", "mechanic", "trucker"], n: 5, parts: { plug: 4.4, bulb: 3.8, gasket: 3.6, lever: 2.4, jet: 2.4, float: 1.4 }, odd: {},
     at: [[-20.8, -27.8], [19.7, -26.3], [-26.8, -0.8], [27.2, 1.2], [-0.8, -21.3], [-27.8, 26.7], [27.2, 23.7], [-16.3, 11.2], [15.2, 11.2], [26.7, -13.8], [-23.3, -14.3], [-27.8, 14.7], [15.7, 22.7], [0.7, 11.2]],
     gift: [["piston", 1, 3, 1.4], ["tube", 1, 2, 1], ["titanbar", 1, 1, 0.8], ["cog", 2, 4, 1.2], ["spring", 1, 2, 1]],
     shows: ["gold", "chip", "bulb", "plug", "lever", "jet"],
@@ -216,7 +216,7 @@ export const PLACES = {
   },
   // Winches, pumps, compressors.
   10: {
-    kinds: ["miner", "geologist", "mechanic"], parts: { valve: 3.8, cog: 3, bearing: 2.4, piston: 1.9, gasket: 1.8, filter: 0.8 }, odd: { motor: 0.22, disc: 0.2 },
+    kinds: ["miner", "geologist", "electric"], parts: { valve: 3.8, cog: 3, bearing: 2.4, piston: 1.9, gasket: 1.8, filter: 0.8 }, odd: { motor: 0.22, disc: 0.2 },
     gift: [["spring", 1, 2, 1.4], ["titanbar", 1, 1, 0.8], ["battery", 1, 1, 1.2], ["chip", 1, 1, 0.7], ["bulb", 1, 3, 1.4], ["kevlar", 1, 2, 0.8], ["gold", 1, 1, 0.9]],
     shows: ["lead", "titan", "piston", "valve", "cog", "bearing"],
   },
@@ -228,10 +228,10 @@ export const PLACES = {
   },
   // Engines with fourteen cylinders.
   12: {
-    kinds: ["pilot", "ammo", "electric"], n: 5, parts: { valve: 5.2, cog: 4, bearing: 3.6, piston: 3, jet: 2.6 }, odd: {},
+    kinds: ["pilot", "ammo", "electric"], n: 5, parts: { valve: 5, piston: 4.4, jet: 3.4, bearing: 3, cog: 2.6 }, odd: {},
     at: [[31.7, -18.3], [-24.3, -31.8], [31.7, 21.2], [1.7, -16.8], [-30.8, -4.3], [12.7, 30.7], [8.7, -31.8], [-29.3, 11.7], [-15.8, -18.8], [-4.8, 13.7], [-31.8, -19.3]],
     gift: [["titanbar", 1, 2, 1.2], ["receiver", 1, 1, 1], ["tube", 1, 2, 1], ["belt", 1, 2, 1], ["gem", 1, 1, 0.4], ["gold", 1, 3, 1]],
-    shows: ["dural", "fuel", "valve", "piston", "cog", "bearing"],
+    shows: ["dural", "fuel", "valve", "piston", "jet", "bearing"],
   },
 };
 // Of a small part: where it lies, the nearest place first.

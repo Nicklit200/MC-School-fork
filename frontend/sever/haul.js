@@ -4,14 +4,17 @@
 import { LOOT, ITEMS } from "./data.js";
 import { BOXES, PLACES } from "./boxes.js";
 import { isWild } from "./atlas.js";
-import { put } from "./inventory.js";
+import { built, put } from "./inventory.js";
 import { SPECIAL, hash, random } from "./loot.js";
+import { usesOf } from "./nodes.js";
+import { RIG, whole as stands } from "./rig.js";
 import { lockOf } from "./roads.js";
 import { SPOTS_OF, could } from "./wheels.js";
 
 const special = (k) => SPECIAL.includes(k);
-// How likely something is that he brought home last time, and how seldom one of the big parts lies somewhere, whole and in one piece.
-export const AGAIN = 0.3, LUCKY = 1 / 12;
+// How likely something is that he brought home last time, and how seldom one of the big parts lies whole and in one piece where it has
+// a spot: over all places that is about one outing in fifteen.
+export const AGAIN = 0.3, LUCKY = 1 / 9;
 const whole = (v, top) => Math.min(top, Math.max(0, Math.floor(+v) || 0)), some = (r, [k, a, b]) => ({ k, n: a + Math.floor(r() * (b - a + 1)) });
 const sum = (o) => Object.values(o).reduce((a, n) => a + n, 0);
 // One of them by weight: [thing, least, most, weight].
@@ -81,9 +84,11 @@ export const tableOf = (s, zone) => ({ 1: lockOf(s, 2) ? LOOT.field : LOOT.crate
 export function haul(s, zone, n, red = 0, { held = new Map(), inside = {} } = {}) {
   const L = luckOf(s), { gift, odd: more = {} } = PLACES[zone], seed = seedOf(s, zone), r = random(seed ^ 0x5bd1), table = tableOf(s, zone);
   const boxes = kinds(s, zone, n).map((kind) => ({ kind, list: Array(10).fill(null) })), reds = Array.from({ length: red }, () => Array(10).fill(null)), all = [...boxes, ...reds.map((list) => ({ kind: "red", list }))], odd = new Set(held.keys());
-  const lay = (box, k, m, w) => box && put(box.list, 10, k, m, w), one = (list, r) => list[Math.floor(r() * list.length)];
-  // The box it belongs to, else any.
-  const fits = (what, k, from = boxes) => { const l = from.filter((b) => (b.kind === "red" ? RED : BOXES[b.kind])[what].includes(k)); return l.length ? l : from; };
+  const full = (b) => b.list.filter(Boolean).length, one = (list, r) => list[Math.floor(r() * list.length)];
+  // What finds no room in it goes into the next one.
+  const lay = (box, k, m, w) => { for (const b of [box, ...all]) if (b && m) m = put(b.list, 10, k, m, w); };
+  // The box it belongs to, else any, and rather one that is not crammed already.
+  const fits = (what, k, from = boxes) => { const own = from.filter((b) => (b.kind === "red" ? RED : BOXES[b.kind])[what].includes(k)), l = own.length ? own : from, room = l.filter((b) => full(b) < 6); return room.length ? room : l; };
   const free = (k) => !odd.has(k) && !L.not.includes(k);
   for (let i = 0; i < n; i++) for (const [k, [a, b, chance, ...left]] of Object.entries(table)) if (!special(k) && r() < chance) lay(one(fits("holds", k), r), k, a + Math.floor(r() * (b - a + 1)), left.length ? Math.max(1, Math.round(ITEMS[k].wear * (left[0] + r() * (left[1] - left[0])))) : undefined);
   for (let i = 0; i < red; i++) for (const [k, a, b, chance] of RED.items) if (r() < chance) lay({ list: reds[i] }, k, a + Math.floor(r() * (b - a + 1)));
@@ -106,7 +111,7 @@ export function haul(s, zone, n, red = 0, { held = new Map(), inside = {} } = {}
   // What nobody expects here. It waits where there is least to be had.
   if (boxes.length) {
     const luck = random(L.seed ^ 0x4b2f), list = gift.filter(([k]) => !L.gifts.includes(k) && (!special(k) || free(k))), v = list.length && any(list, luck);
-    if (v) { const o = some(luck, v), wear = ITEMS[v[0]].wear, box = [...boxes].sort((a, b) => a.list.filter(Boolean).length - b.list.filter(Boolean).length)[0]; lay(box, o.k, o.n, wear ? Math.max(1, Math.round(wear * (0.4 + luck() * 0.35))) : undefined); if (special(o.k)) odd.add(o.k); box.gift = o.k; }
+    if (v) { const o = some(luck, v), wear = ITEMS[v[0]].wear, box = [...boxes].sort((a, b) => full(a) - full(b))[0]; lay(box, o.k, o.n, wear ? Math.max(1, Math.round(wear * (0.4 + luck() * 0.35))) : undefined); if (special(o.k)) odd.add(o.k); box.gift = o.k; }
   }
   // Nobody opens a box for nothing.
   for (const { list } of all) if (!list.some(Boolean)) put(list, 10, "cloth", 1);
@@ -144,3 +149,23 @@ export function pockets(s, spec, odd, make) {
   for (const o of list) if (o && special(o.k)) odd?.add(o.k);
   return list;
 }
+
+// ---------- what it is good for ----------
+// He finds the small parts long before he knows what they are good for. That he sees as soon as there is a stand for the motorcycle at
+// home, or a room for the car.
+export const sees = (s, kind) => stands(s, kind) || !!built(s, RIG[kind].at);
+const VEHICLE = { moto: "мотоцикл", grom: "«Гром»" }, low = (t) => t[0].toLowerCase() + t.slice(1);
+// One line on the page of a thing: "мотоцикл, двигатель", what most of them go into, or that nobody knows yet, or nothing at all for
+// what no vehicle needs. What drives already is no longer of interest. others: it is good for something else besides, and that he knows.
+export function goesInto(s, k, others = 0) {
+  const all = usesOf(k), known = Object.keys(VEHICLE).filter((v) => sees(s, v) && all.some((q) => q.kind === v));
+  if (!all.length) return [];
+  if (!known.length) return others ? [] : ["пока непонятно"];
+  const now = known.filter((v) => !stands(s, v)), list = now.length ? now : known, most = all.filter((q) => q.kind === list[0]).sort((a, b) => b.n - a.n)[0];
+  return [list.map((v) => VEHICLE[v]).join(" и ") + (others || list.length > 1 ? "" : ", " + low(most.name))];
+}
+// What he says when he holds one of them for the first time in his life.
+export const WONDER = {
+  gasket: "Резиновые кольца. От чего они?", rubber: "Кусок покрышки. Протектор ещё живой.", spoke: "Спицы. Ровные, без ржавчины.", wire: "Провод. Внутри ещё медь.", bulb: "Лампочка. И целая, надо же.", fuse: "Предохранитель. Откуда он тут?", lever: "Рычаг с ручкой. Тормоз, что ли?",
+  hose: "Шланг на хомутах. Что по нему текло?", bearing: "Подшипник. Щёлкнешь, и не остановить.", belt: "Зубчатый ремень. Крутил что-то большое.", filter: "Фильтр. Через него дышал мотор.", plug: "Свеча. Ей бы искру, и оживёт.", jet: "Латунный винтик с дыркой. Тонкая работа.", float: "Латунный бочонок. Лёгкий, внутри пусто.", valve: "Стальной грибок. Такие стучат в моторе.", cog: "Шестерня. Все зубья на месте.", piston: "Поршень! Настоящий, с кольцами.",
+};

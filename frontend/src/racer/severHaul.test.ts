@@ -1,0 +1,270 @@
+import { describe, expect, it, vi } from 'vitest'
+// @ts-ignore: three comes without types
+import { Group } from 'three'
+// @ts-ignore: plain JS game module
+import { createWorld, lootFor } from '../../sever/world.js'
+// @ts-ignore: plain JS game module
+import { fresh, note, regrow, restore } from '../../sever/inventory.js'
+// @ts-ignore: plain JS game module
+import { FOES, FROM, ITEMS, LOOT, ZONES } from '../../sever/data.js'
+// @ts-ignore: plain JS game module
+import { BOXES, KINDS, PLACES, places } from '../../sever/boxes.js'
+// @ts-ignore: plain JS game module
+import { AGAIN, WONDER, goesInto, haul, luckOf, parts, pockets, tableOf, turn } from '../../sever/haul.js'
+// @ts-ignore: plain JS game module
+import { SPECIAL } from '../../sever/loot.js'
+// @ts-ignore: plain JS game module
+import { SMALL, total } from '../../sever/nodes.js'
+// @ts-ignore: plain JS game module
+import { farOf } from '../../sever/cycle.js'
+// @ts-ignore: plain JS game module
+import { LIE, SPOTS_OF, lies, next } from '../../sever/wheels.js'
+// @ts-ignore: plain JS game module
+import { LANDS, setOut } from '../../sever/wild.js'
+// @ts-ignore: plain JS game module
+import { spotsOf } from '../../sever/atlas.js'
+
+// The machine of the checks is a slow one: a long game in a test may take its time.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
+// There is no picture in these tests: a canvas that accepts everything is enough to build the places.
+vi.hoisted(() => {
+  const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
+  HTMLCanvasElement.prototype.getContext = (() => new Proxy({} as Record<string, unknown>, {
+    get: (t, k: string) => (k === 'getImageData' || k === 'createImageData' ? blank : /Gradient|Pattern/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 10 }) : k in t ? t[k] : () => undefined),
+    set: (t, k: string, v) => { t[k] = v; return true },
+  })) as never
+})
+
+const ALL = Object.keys(PLACES).map(Number), WILD = Object.keys(LANDS).map(Number), BIG = ALL.filter((z) => PLACES[z].n)
+const dice = (seed: number) => { let n = seed; return () => (n = (n * 16807) % 2147483647) / 2147483647 }
+// He leaves his door for this place. The same game goes on and on, so what he found last time is remembered.
+const game = () => { const s = Object.assign(fresh(), { step: 60 }); s.count['build:radio'] = 1; return s }
+function leave(s: any, zone: number, r: () => number) {
+  s.zone = 0; setOut(s, 0, r)
+  s.trips++; s.time += 1900; s.zone = zone; s.bound = spotsOf(zone)[0]?.id
+  setOut(s, zone, r); regrow(s, zone)
+}
+const boxes = (zone: number) => (zone === 3 ? [4, 4] : [PLACES[zone].n || LANDS[zone].crates, 0])
+const sums = (lists: any[][]) => { const n: Record<string, number> = {}; for (const o of lists.flat()) if (o) n[o.k] = (n[o.k] || 0) + o.n; return n }
+const all = (h: any) => [...h.boxes.map((b: any) => b.list), ...h.reds]
+const small = (n: Record<string, number>) => SMALL.reduce((a: number, k: string) => a + (n[k] || 0), 0)
+const world = (s: any) => createWorld(new Group(), s, true)
+
+describe('Sever: whose box it is', () => {
+  it('gives every place three owners of its own, and every owner a name, a look and things', () => {
+    expect(KINDS.length).toBeGreaterThanOrEqual(8)
+    expect(new Set(KINDS.map((k: string) => BOXES[k].name)).size).toBe(KINDS.length)
+    for (const k of KINDS) {
+      expect(BOXES[k].name.length, k).toBeLessThan(24)
+      expect(typeof BOXES[k].draw, k).toBe('function')
+      expect(BOXES[k].parts.every((p: string) => SMALL.includes(p)), k).toBe(true)
+      expect(ALL.some((z) => PLACES[z].kinds.includes(k)), k).toBe(true)
+    }
+    for (const z of ALL) { expect(new Set(PLACES[z].kinds).size, ZONES[z].name).toBe(3); expect(PLACES[z].kinds.every((k: string) => BOXES[k])).toBe(true) }
+    expect(new Set(ALL.map((z) => [...PLACES[z].kinds].sort().join())).size).toBe(ALL.length)
+  })
+  it('puts two or three of them into every outing, and other ones the next time', () => {
+    for (const z of ALL) {
+      const s = game(), r = dice(z * 31 + 7), seen = new Set<string>()
+      for (let i = 0; i < 40; i++) { leave(s, z, r); const own = haul(s, z, ...boxes(z)).boxes.map((b: any) => b.kind), n = new Set(own).size; expect(n).toBeGreaterThanOrEqual(2); expect(n).toBeLessThanOrEqual(3); seen.add([...own].sort().join()) }
+      expect(seen.size, ZONES[z].name).toBeGreaterThan(6)
+    }
+  })
+  it('knows a place for every small part, all of the motorcycle within reach of feet and bicycle, and no two places are alike', () => {
+    for (const k of SMALL) { expect(places(k).length, k).toBeGreaterThan(0); expect(FROM[k], k).toBeTruthy(); expect(FROM[k].length, k).toBeLessThan(34) }
+    for (const k of Object.keys(total('moto')).filter((p) => SMALL.includes(p))) expect(places(k).some((z: number) => farOf(z) < 2), k).toBe(true)
+    for (const k of Object.keys(total('grom')).filter((p) => SMALL.includes(p))) expect(places(k).some((z: number) => farOf(z) < 3), k).toBe(true)
+    // What a place has most of is not what any other one has most of together with the same second thing.
+    const top = ALL.map((z) => Object.entries(PLACES[z].parts as Record<string, number>).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k).sort().join())
+    expect(new Set(top).size).toBe(ALL.length)
+    // Rubber rings he meets in many places, long before he knows what they are good for.
+    expect(places('gasket').filter((z: number) => farOf(z) < 2).length).toBeGreaterThanOrEqual(3)
+  })
+  it('shows six things on the card of every place, and really has the small ones of them', () => {
+    for (const z of ALL) {
+      const { shows, parts: own } = PLACES[z]
+      expect(shows.length).toBe(6); expect(new Set(shows).size).toBe(6)
+      for (const k of shows) { expect(ITEMS[k], k).toBeTruthy(); if (SMALL.includes(k)) expect(own[k], ZONES[z].name + ' ' + k).toBeGreaterThan(0) }
+    }
+    expect(new Set(ALL.map((z) => PLACES[z].shows.join())).size).toBe(ALL.length)
+  })
+})
+
+describe('Sever: what an outing brings', () => {
+  it('brings ten to sixteen small parts near his home and more farther out, never a single one and never a heap', () => {
+    const mean: Record<number, number> = {}
+    for (const z of ALL) {
+      const s = game(), r = dice(z * 77 + 5); let sum = 0
+      for (let i = 0; i < 200; i++) { leave(s, z, r); const n = small(parts(s, z)); expect(n, ZONES[z].name).toBeGreaterThanOrEqual(9); expect(n, ZONES[z].name).toBeLessThanOrEqual(21); sum += n / 200 }
+      mean[z] = sum
+    }
+    for (const z of ALL) { const [low, high] = [[10, 12.5], [11, 14.5], [14, 17.5], [17, 19.5]][farOf(z)]; expect(mean[z], ZONES[z].name).toBeGreaterThan(low); expect(mean[z], ZONES[z].name).toBeLessThan(high) }
+  })
+  it('puts exactly these parts into the boxes, and one thing that nobody expects', () => {
+    for (const z of ALL) {
+      const s = game(), r = dice(z * 13 + 3), gifts: string[] = []
+      for (let i = 0; i < 60; i++) {
+        leave(s, z, r)
+        const h = haul(s, z, ...boxes(z)), n = sums(all(h)), want = parts(s, z), gift = h.boxes.find((b: any) => b.gift)?.gift
+        for (const k of SMALL) expect(n[k] || 0, ZONES[z].name + ' ' + k).toBeGreaterThanOrEqual(want[k] || 0)
+        expect(small(n) - small(want)).toBeLessThanOrEqual(4)
+        expect(gift, ZONES[z].name).toBeTruthy()
+        // Nobody opens a box for nothing, and there is room for all of it.
+        for (const l of all(h)) { expect(l.length).toBe(10); expect(l.some(Boolean)).toBe(true); for (const o of l) if (o) expect(o.n).toBeLessThanOrEqual(ITEMS[o.k].max || 1) }
+        gifts.push(gift)
+      }
+      expect(new Set(gifts).size, ZONES[z].name).toBeGreaterThan(3)
+    }
+  })
+  it('leaves food, bandages, iron and all the rest as much of it as ever', () => {
+    // By the table of the place: chance times amount for every box, whoever it belongs to.
+    for (const z of WILD) {
+      const s = game(), r = dice(z * 5 + 1), n = LANDS[z].crates, got: Record<string, number> = {}
+      s.cleared = 9; for (const road of ['bor', 'quarry']) s.count['clear:' + road] = 1
+      for (let i = 0; i < 500; i++) { leave(s, z, r); for (const [k, m] of Object.entries(sums(all(haul(s, z, n))))) got[k] = (got[k] || 0) + m / 500 }
+      for (const [k, [a, b, c]] of Object.entries(tableOf(s, z) as Record<string, number[]>)) {
+        if (SPECIAL.includes(k)) continue
+        const want = n * c * (a + b) / 2, gift = PLACES[z].gift.some((g: any[]) => g[0] === k)
+        expect(got[k], ZONES[z].name + ' ' + k).toBeGreaterThan(want * 0.8); if (!gift && want > 0.4) expect(got[k], ZONES[z].name + ' ' + k).toBeLessThan(want * 1.2)
+      }
+    }
+    // What may be a surprise is neither food nor medicine nor metal he builds with.
+    for (const z of ALL) for (const [k] of PLACES[z].gift) if (k !== 'honey') { expect(!!ITEMS[k].food || !!ITEMS[k].water || !!ITEMS[k].hp, k).toBe(false); expect(['iron', 'ingot', 'steel', 'log', 'plank', 'plate'].includes(k), k).toBe(false) }
+  })
+  it('never has two handfuls of one special thing, in boxes, cupboards and pockets together', () => {
+    for (const z of [2, 3, 9, 11, 4, 5]) {
+      const s = game(), r = dice(z * 3 + 11)
+      for (let i = 0; i < (z > 3 && z < 9 ? 4 : 14); i++) {
+        leave(s, z, r); s.places = {}
+        const w = world(s), stacks: Record<string, number> = {}, see = (l: any[]) => { for (const o of l) if (o && SPECIAL.includes(o.k)) stacks[o.k] = (stacks[o.k] || 0) + 1 }
+        for (const o of w.objects) if (o.loot) see(o.loot)
+        for (const f of w.place?.finds || []) if (!f.piece) see(w.place.fill(f))
+        for (let k = 0; k < 30; k++) for (const kind of ['soldier', 'cop', 'riot']) see(pockets(s, FOES[kind], w.odd, lootFor))
+        for (const [k, n] of Object.entries(stacks)) expect(n, ZONES[z].name + ' ' + k).toBe(1)
+      }
+    }
+  })
+  it('has what he brought home last time less often', () => {
+    const s = game(), r = dice(99); let one = 0, two = 0, last = false
+    for (let i = 0; i < 1500; i++) {
+      leave(s, 9, r)
+      const has = !!sums(all(haul(s, 9, 4))).spring
+      if (last) { two++; if (has) one++ }
+      if (has) note(s, 'get:spring', 1)
+      last = has
+    }
+    const again = one / two
+    let base = 0; const q = game(), r2 = dice(7); for (let i = 0; i < 1500; i++) { leave(q, 9, r2); if (sums(all(haul(q, 9, 4))).spring) base += 1 / 1500 }
+    expect(base).toBeGreaterThan(0.35)
+    expect(again).toBeLessThan(base * (AGAIN + 0.12))
+  })
+  it('gives the boards for the radio in one red box, as long as the story asks for them', () => {
+    const s = fresh(), r = dice(21)
+    for (let i = 0; i < 30; i++) { leave(s, 3, r); const h = haul(s, 3, 4, 4), with3 = h.reds.filter((l: any[]) => l.some((o) => o?.k === 'chip')); expect(with3.length).toBe(1); expect(sums(h.reds).chip).toBe(3); note(s, 'get:chip', 3) }
+  })
+  it('is the same after a new start of the page, and other games lose nothing by it', () => {
+    for (const z of [1, 3, 9]) {
+      const s = game()
+      // Nobody is out there without what he came on.
+      if (z > 2) { s.built.push({ t: 'bike', x: 3, z: 3, rot: 0, store: Array(6).fill(null) }); s.cycle.out = true }
+      leave(s, z, dice(z + 40))
+      const look = (w: any) => w.objects.filter((o: any) => o.loot).map((o: any) => [o.t, o.box, o.x, o.z, o.name, o.loot])
+      const before = look(world(s)), again = restore(JSON.stringify(s))
+      expect(again.luck.seed).toBe(s.luck.seed)
+      expect(look(world(again))).toEqual(before)
+    }
+    // A game that knows nothing of it, and one that says nonsense about it.
+    for (const luck of [undefined, null, 7, 'x', {}, { seed: -4 }, { seed: 5, not: 'all', last: [1, 'spring'], sum: 3, gifts: {}, big: 'v8', t: 'now' }] as any[]) {
+      const s = game(); s.zone = 2; s.wild = { zone: 2, spot: spotsOf(2)[0].id, seed: 77, ground: 'pit', sky: 'day', event: null, trips: 3 }; s.luck = luck
+      const back = restore(JSON.stringify(s)), w = world(back)
+      expect(luckOf(back).seed).toBeGreaterThan(0)
+      expect(w.objects.filter((o: any) => o.box).length).toBe(4)
+      expect(Array.isArray(back.luck.not) && Array.isArray(back.luck.last) && Array.isArray(back.luck.gifts)).toBe(true)
+      expect(back.luck.big).toBe('')
+    }
+    // What he has left in a box he has looked into is still there.
+    const s = game(); leave(s, 1, dice(3)); const box = world(s).objects.find((o: any) => o.box); s.rests[box.id] = [{ k: 'gasket', n: 7 }, null]
+    expect(world(restore(JSON.stringify(s))).objects.find((o: any) => o.id === box.id).loot[0]).toEqual({ k: 'gasket', n: 7 })
+  })
+  it('keeps what he finds on one way through two places in mind, and starts anew at his own door', () => {
+    const s = game(), r = dice(5)
+    leave(s, 9, r); note(s, 'get:spring', 2)
+    s.zone = 11; setOut(s, 11, r)
+    expect(s.luck.not).toContain('spring')
+    s.zone = 0; setOut(s, 0, r); turn(s, 0, r)
+    expect(s.luck.last).toEqual(['spring'])
+    // What is made at the furnace at home is no find.
+    note(s, 'craft:spring', 4)
+    let free = 0; for (let i = 0; i < 300; i++) { const q = JSON.parse(JSON.stringify(s)); q.zone = 9; setOut(q, 9, r); if (!q.luck.not.includes('spring')) free++ }
+    expect(free / 300).toBeGreaterThan(0.15); expect(free / 300).toBeLessThan(0.45)
+  })
+})
+
+describe('Sever: the boxes in the big places', () => {
+  it.each(BIG)('stand outside in place %i, where he gets to them, and never in anything', (zone) => {
+    const s = game(), r = dice(zone + 2)
+    for (let i = 0; i < 3; i++) {
+      leave(s, zone, r)
+      const w = world(s), own = w.objects.filter((o: any) => o.box), [x0, z0] = w.start, job = w.chase({ x: x0, z: z0, l: 0 }, 4000)
+      for (let k = 0; k < 400 && !job.work(4000); k++);
+      expect(own.length).toBe(PLACES[zone].n)
+      for (const o of own) {
+        expect(w.place.roomAt(o.x, o.z, 0)).toBeNull()
+        expect(w.place.hits(o.x, o.z, 0.45, null, 0), ZONES[zone].name + [o.x, o.z]).toBeFalsy()
+        let near = false; for (let a = 0; a < 6.28 && !near; a += 0.39) near = job.maps[0].cost({ x: o.x + Math.cos(a) * 1.2, z: o.z + Math.sin(a) * 1.2 }) < 1e8
+        expect(near, ZONES[zone].name + [o.x, o.z]).toBe(true)
+      }
+    }
+  })
+  it('put a part of it into workbenches, boots and shelves, and altogether it is what the place is good for', () => {
+    for (const z of [4, 5]) {
+      const s = game(), r = dice(z + 60)
+      for (let i = 0; i < 3; i++) {
+        leave(s, z, r); s.places = {}
+        const w = world(s), inside = sums(w.place.finds.filter((f: any) => !f.piece).map((f: any) => w.place.fill(f))), out = sums(w.objects.filter((o: any) => o.box).map((o: any) => o.loot)), want = parts(s, z)
+        expect(small(inside)).toBeGreaterThan(1)
+        for (const k of Object.keys(want)) expect((inside[k] || 0) + (out[k] || 0), k).toBeGreaterThanOrEqual(want[k])
+        expect(small(inside) + small(out)).toBeLessThanOrEqual(small(want) + 4)
+      }
+    }
+  })
+})
+
+describe('Sever: the big parts are luck now', () => {
+  it('lie somewhere about once in fifteen outings, and no task asks for one', () => {
+    let n = 0, sum = 0
+    for (const z of ALL) { const s = game(), r = dice(z * 9 + 4); for (let i = 0; i < 400; i++) { leave(s, z, r); sum++; const own = Object.keys(LIE).filter((k) => lies(s, k)); expect(own.length).toBeLessThanOrEqual(1); if (own.length) { n++; expect(SPOTS_OF[z]).toContain(own[0]) } else expect(next(s)).toBeNull() } }
+    expect(sum / n).toBeGreaterThan(11); expect(sum / n).toBeLessThan(20)
+  })
+  it('lies at its old spot then, and nowhere in all other outings', () => {
+    for (const [z, k] of [[3, 'v8'], [3, 'gastank'], [9, 'frame'], [10, 'block'], [4, 'radiator'], [5, 'gearbox']] as [number, string][]) {
+      const s = game(); leave(s, z, dice(8))
+      const there = (w: any) => [...w.objects, ...(w.place?.finds || [])].filter((o: any) => o.piece && (o.find ? w.place.fill(o).some(Boolean) : !o.empty)).map((o: any) => o.piece)
+      s.luck.big = ''; expect(there(world(s)), k).toEqual([])
+      s.luck.big = k; expect(there(world(s)), k).toEqual([k])
+      // He has it: then it lies nowhere any more.
+      s.chest[0] = { k, n: LIE[k].car || 1 }; if (k !== 'tyre') expect(there(world(s)), k).toEqual([])
+    }
+  })
+})
+
+describe('Sever: what it is good for', () => {
+  it('stays dark until he has a stand for the motorcycle, then it is one line', () => {
+    const s = fresh()
+    for (const k of SMALL) { expect(goesInto(s, k), k).toEqual(['пока непонятно']); expect(WONDER[k].length, k).toBeLessThanOrEqual(48); expect(WONDER[k]).not.toMatch(/[—–]/) }
+    expect(goesInto(s, 'log')).toEqual([])
+    // Nuts have always been good for something.
+    expect(goesInto(s, 'bolts', 3)).toEqual([])
+    s.built.push({ t: 'garage', x: 0, z: 0, rot: 0 })
+    expect(goesInto(s, 'gasket')).toEqual(['мотоцикл, двигатель'])
+    expect(goesInto(s, 'jet')).toEqual(['мотоцикл, карбюратор'])
+    expect(goesInto(s, 'spring', 5)).toEqual(['мотоцикл'])
+    s.built.push({ t: 'carbay', x: 0, z: 0, rot: 0 })
+    expect(goesInto(s, 'gasket')).toEqual(['мотоцикл и «Гром»'])
+    s.built.push({ t: 'moto', x: 0, z: 0, rot: 0, store: [] })
+    expect(goesInto(s, 'gasket')).toEqual(['«Гром», двигатель V8'])
+    for (const k of SMALL) expect(('Для чего: ' + goesInto(s, k)[0]).length, k).toBeLessThan(42)
+  })
+  it('has no word in it that is too long for the glass', () => { for (const k of SMALL) expect(('Где взять: ' + FROM[k]).length, k).toBeLessThan(44); expect(LOOT.army.spring).toBeUndefined() })
+})
