@@ -1,5 +1,5 @@
-// A new part of his house takes its time: what he has paid for is a building site until it stands. It goes on while he plays, at
-// home and out there, faster with everybody who lives with him, and what is left takes half as long when he lends a hand himself,
+// A new part of his house takes its time: what he has paid for is a building site until it stands. Its minutes are those of the
+// clock on the wall: they pass at home, out there and while the game is shut. It goes faster with everybody who lives with him, and what is left takes half as long when he lends a hand himself,
 // see handiwork.js. One site at a time. Rules and words without a screen, so that tests can cover them. How long: estate.js, how
 // it looks: scaffold.js.
 import { FOLK } from "./data.js";
@@ -20,7 +20,8 @@ export const crew = (s, id) => Object.keys(FOLK).filter((k) => lives(s, k)).sort
 
 // ---------- the site ----------
 // s.site: { id, to, t, all, hand, at }: which part, which level it becomes, so many seconds of it are done, of how many, how much of
-// his own share he has done, 0 to 1, and until when it has been counted.
+// his own share he has done, 0 to 1, and until when it has been counted: the time of day. clock: for tests.
+export const clock = { now: () => Date.now() };
 export const part = (s) => (s.site ? Math.min(1, s.site.t / s.site.all) : 0);
 export const due = (s) => !!s.site && s.site.t >= s.site.all;
 // So long it still takes, by the clock on the wall.
@@ -30,17 +31,17 @@ export function begin(s, id) {
   if (!can(s, id)) return null;
   const to = levelOf(s, id) + 1;
   pay(s, next(s, id).cost);
-  s.site = { id, to, t: 0, all: secsOf(id, to), hand: 0, at: s.time };
+  s.site = { id, to, t: 0, all: secsOf(id, to), hand: 0, at: clock.now() };
   sync(s);
   return s.site;
 }
-// Counts what has passed since the last time, wherever he is. As long as they are attacked nobody holds a hammer. Says whether it is
+// Counts what has passed since the last time, wherever he was. As long as they are attacked nobody holds a hammer. Says whether it is
 // ready: the game finishes it when he can look, see finish().
 export function work(s) {
   const v = s.site;
   if (!v) return false;
-  const dt = Math.max(0, s.time - v.at);
-  v.at = s.time;
+  const now = clock.now(), dt = Math.max(0, (now - v.at) / 1000);
+  v.at = now;
   if (!s.wave) v.t = Math.min(v.all, v.t + dt * pace(s, v.id));
   return due(s);
 }
@@ -77,7 +78,7 @@ const low = (v) => titleOf(v).toLowerCase();
 export const label = (s) => (due(s) ? "Почти готово" : mayHelp(s) ? "Помочь строить: ещё " + span(left(s)) : low(s.site)[0].toUpperCase() + low(s.site).slice(1) + ": ещё " + span(left(s)));
 // How long it takes with those who live here now, for the window of the base before he begins.
 export const promise = (s, id) => span(secsOf(id, levelOf(s, id) + 1) / pace(s, id));
-export const begun = (s) => titleOf(s.site) + ": стройка на " + span(left(s));
+export const begun = (s) => "Стройка на " + span(left(s));
 // Where the story waits for it.
 export const waits = (s) => "Стройка: " + low(s.site) + ", ещё " + span(left(s));
 // Told once when he comes home and it has been finished meanwhile.

@@ -296,8 +296,8 @@ function ground(s) {
   const v = s.site;
   if (v === undefined) return;
   if (!v || typeof v !== "object" || !PARTS[v.id] || v.to !== levelOf(s, v.id) + 1 || v.to > topOf(v.id)) return void delete s.site;
-  const all = SECS[v.id][v.to - 1], num = (x, a, b) => (Number.isFinite(+x) ? Math.max(a, Math.min(b, +x)) : a);
-  s.site = { id: v.id, to: v.to, all, t: num(v.t, 0, all), hand: num(v.hand, 0, 1), at: num(v.at, 0, s.time) };
+  const all = SECS[v.id][v.to - 1], now = Date.now(), num = (x, a, b) => (Number.isFinite(+x) ? Math.max(a, Math.min(b, +x)) : a);
+  s.site = { id: v.id, to: v.to, all, t: num(v.t, 0, all), hand: num(v.hand, 0, 1), at: v.at > 0 && v.at <= now ? +v.at : now };
 }
 // Whoever has a yard full of huts and walls keeps everything: every station becomes the part it belongs to, and what has no place
 // any more comes back as material. Called for every game that is opened; one that has an estate already is only looked over.

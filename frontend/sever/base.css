@@ -62,8 +62,8 @@
 #base .going .face { width: 28px; height: 28px; border-radius: 50%; background: #2b4640 center/cover; }
 #base footer button small { display: block; font-size: 0.72em; line-height: 1.1; text-transform: none; opacity: 0.8; }
 #base footer button { display: grid; align-content: center; justify-items: center; }
-#base nav .going { border-color: var(--teal); }
-#base nav .going:after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--teal); animation: basebeat 1.3s ease-in-out infinite; }
+#base nav .site { border-color: var(--teal); }
+#base nav .site:after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--teal); animation: basebeat 1.3s ease-in-out infinite; }
 
 #base nav { position: absolute; left: var(--pad); right: var(--padr); bottom: calc(var(--sb) * 0.6 + 8px); height: var(--row); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
 #base nav button { position: relative; min-width: 0; flex-direction: column; justify-content: flex-end; padding: 0 0 3px; background: linear-gradient(#22362f, #12201c); border: 1px solid #ffffff20; border-radius: 3px; overflow: hidden; }

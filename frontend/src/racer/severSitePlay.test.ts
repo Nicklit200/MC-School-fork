@@ -43,7 +43,9 @@ vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string,
 describe('Sever building site in the game', () => {
   let g: any, s: any
   const $ = (q: string) => document.querySelector(q) as HTMLElement, text = (q: string) => $(q)?.textContent?.replace(/[\s\u00a0]+/g, ' ').trim() || '', op = (k: string) => $('#base [data-op="' + k + '"]') as HTMLButtonElement
-  const run = (sec: number, each?: () => unknown) => { for (let t = 0; t < sec; t += 1 / 30) { g.foes.splice(0).forEach((f: any) => f.g.removeFromParent()); Object.assign(s, { food: 90, hp: 100 }); g.update(1 / 30); g.animate(1 / 30); if (each?.()) return t } return sec }
+  // The clock on the wall goes as fast as the game.
+  let wall = Date.now() - 1e8
+  const run = (sec: number, each?: () => unknown) => { for (let t = 0; t < sec; t += 1 / 30) { wall += 1000 / 30; g.foes.splice(0).forEach((f: any) => f.g.removeFromParent()); Object.assign(s, { food: 90, hp: 100 }); g.update(1 / 30); g.animate(1 / 30); if (each?.()) return t } return sec }
   const rich = (n = 40) => { s.chest = Object.keys(ITEMS).flatMap((k) => Array.from({ length: Math.ceil(n / (ITEMS[k].max || 1)) }, () => ({ k, n: Math.min(n, ITEMS[k].max || 1) }))) }
   // The house at these levels, and who lives there.
   const house = (levels: object = {}, who: string[] = []) => {
@@ -67,6 +69,7 @@ describe('Sever building site in the game', () => {
     await game.ready
     g = (window as any).sever
     s = g.s
+    g.site.clock.now = () => wall
     s.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' }
   }, 60000)
   beforeEach(() => {
@@ -112,7 +115,8 @@ describe('Sever building site in the game', () => {
     expect(s.site.t - t).toBeCloseTo(4, 0)
     s.wave = 1
     const rest = s.site.t
-    g.update(1 / 30); g.update(1 / 30)
+    wall += 5000
+    g.update(1 / 30)
     expect(s.site.t).toBeCloseTo(rest, 3)
     s.wave = 0
     s.site.t = s.site.all - 1

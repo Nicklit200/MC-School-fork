@@ -37,6 +37,9 @@ export function createBase(g) {
   // The part as it is, or as it will be when it stands for the first time.
   const key = (i) => i + ":" + Math.max(1, levelOf(s, i)) + (i === "mast" ? ":" + levelOf(s, "house") : "");
   function shot(i) {
+    // What is only half built in the yard is whole in its picture.
+    const cut = U.lift.value;
+    U.lift.value = 99;
     const c = document.createElement("canvas"), l = Math.max(1, levelOf(s, i)), { root: m } = sketch(0, s, (W) => drawPart(W, i, { ...s.estate, [i]: l }, {})), box3 = new T.Box3().setFromObject(m), size = box3.getSize(new T.Vector3()), centre = box3.getCenter(new T.Vector3());
     // In its own colours, not in the glow of the chosen part.
     const glow = U.lure.value;
@@ -49,6 +52,7 @@ export function createBase(g) {
     });
     U.lure.value = glow;
     wipe(m);
+    U.lift.value = cut;
     return c.toDataURL();
   }
   function haunt() {
@@ -78,7 +82,7 @@ export function createBase(g) {
     const mend = hurt?.n ? '<div class="hurt"><p>' + (hurt.fallen ? "Проломов: " + hurt.fallen + ", повреждено: " + (hurt.n - hurt.fallen) : "Повреждено секций: " + hurt.n) + "</p>" + chips(hurt.cost) + '<button data-op="fix" class="teal"' + (mendable(s) ? "" : " disabled") + ">Починить</button></div>" : "";
     // It is being built just now: how long still, who is at it, and that he can take a hand in it himself.
     if (s.site?.id === id) return "<header><small>" + p.name + (l ? ", уровень " + (l + 1) : "") + "</small><h2>" + cur.name + '</h2><div class="rank">' + pips(l, top) + "</div></header>" +
-      '<div class="body"><div class="going"><p>Стройка идёт<b class="left"></b></p><i class="line"><i></i></i><p class="crew2">' + (works.crew(s, id).map((k) => '<i class="face" style="background-image:url(' + g.face(k) + ')" aria-label="' + FOLK[k].name + '"></i>').join("") || "<span>Идёт сама, пока вы играете</span>") + "</p></div>" +
+      '<div class="body"><div class="going"><p>Стройка идёт<b class="left"></b></p><i class="line"><i></i></i><p class="crew2">' + (works.crew(s, id).map((k) => '<i class="face" style="background-image:url(' + g.face(k) + ')" aria-label="' + FOLK[k].name + '"></i>').join("") || "<span>Идёт сама, даже пока вас нет</span>") + "</p></div>" +
       '<ul class="gives">' + cur.gives.map(([q, w]) => "<li>" + glyph(q) + "<span>" + w + "</span></li>").join("") + "</ul></div>" +
       (works.mayHelp(s) ? '<footer><button data-op="help" class="gold">Помочь строить<small>время вдвое меньше</small></button></footer>' : '<p class="done">' + glyph("check") + "Вы уже помогли</p>");
     return "<header><small>" + p.name + (n ? l ? ", уровень " + (l + 1) : "" : "") + "</small><h2>" + cur.name + '</h2><div class="rank">' + pips(l, top) + crew + "</div></header>" +
@@ -97,7 +101,7 @@ export function createBase(g) {
     tick();
     root.querySelectorAll("nav button").forEach((b, n) => {
       const i = IDS[n], l = levelOf(s, i), pic = shots.get(key(i));
-      b.className = (i === id ? "on" : "") + (l ? "" : " none") + (ready.includes(i) ? " ready" : "") + (l >= topOf(i) ? " full" : "") + (s.site?.id === i ? " going" : "") + (i === "fence" && damage(s).n ? " bad" : "");
+      b.className = (i === id ? "on" : "") + (l ? "" : " none") + (ready.includes(i) ? " ready" : "") + (l >= topOf(i) ? " full" : "") + (s.site?.id === i ? " site" : "") + (i === "fence" && damage(s).n ? " bad" : "");
       if (b.dataset.l !== String(l)) { b.dataset.l = l; b.querySelector(".pips")?.remove(); b.insertAdjacentHTML("beforeend", pips(l, topOf(i))); }
       const p = b.firstChild; if (pic && p.dataset.k !== key(i)) { p.dataset.k = key(i); p.style.backgroundImage = "url(" + pic + ")"; }
     });

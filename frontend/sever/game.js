@@ -1919,7 +1919,7 @@ const growth = createGrowth({
   frame: (dt) => life.update(dt),
   folk: (at, look) => life.watch(at, look),
   get site() { return scaffold; },
-  title(id, level, begun) { if (begun) return void banner(site.begun(s).split(": ")[1], site.titleOf({ id, to: level })); const p = PARTS[id].levels[level - 1], [k, word] = BOAST[id] || []; banner(k && s.folk[k] && !guest(s, k) ? FOLK[k].name + ": «" + word + "»" : id === "store" ? "Мест на складе: " + room(s) : p.gives[0]?.[1] || p.say, p.name); },
+  title(id, level, begun) { if (begun) return void banner(site.begun(s), site.titleOf({ id, to: level })); const p = PARTS[id].levels[level - 1], [k, word] = BOAST[id] || []; banner(k && s.folk[k] && !guest(s, k) ? FOLK[k].name + ": «" + word + "»" : id === "store" ? "Мест на складе: " + room(s) : p.gives[0]?.[1] || p.say, p.name); },
   done(id, level, begun) { changed(); quests(); unstick(s); if (begun) return; if (s.count["build:carbay"] === 1 && !s.count["once:carbay"]) { s.count["once:carbay"] = 1; speak("Места хватит. Осталось закатить сюда «Гром»."); } },
 });
 
@@ -2097,7 +2097,6 @@ const panel = createPanel({
     if (s.zone || s.wave || combat > 0 || hunted(14)) return false;
     s.time += dt;
     burn(dt);
-    site.work(s);
     if ((incomeAt -= dt) < 0) { mastered(works.work(s)); incomeAt = 0.5; }
     return true;
   },

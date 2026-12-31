@@ -19,8 +19,10 @@ const rich = (more: any = {}) => {
   s.chest = Object.keys(ITEMS).flatMap((k) => [1, 2, 3].map(() => ({ k, n: Math.min(99, ITEMS[k].max || 1) })))
   return inv.restore(JSON.stringify(s), null) as any
 }
-// So many seconds of play go by. Says whether the site is ready.
-const pass = (s: any, sec: number) => { s.time += sec; return site.work(s) }
+// So many seconds go by on the wall. Says whether the site is ready.
+let wall = 1e12
+site.clock.now = () => wall
+const pass = (s: any, sec: number) => { wall += sec * 1000; return site.work(s) }
 const sum = (s: any) => s.chest.reduce((a: number, o: any) => a + (o?.n || 0), 0)
 
 describe('Sever building site', () => {
@@ -91,14 +93,21 @@ describe('Sever building site', () => {
     const s = rich()
     expect(site.promise(s, 'house')).toBe('5 мин')
     site.begin(s, 'house')
-    expect(site.begun(s)).toBe('Починенный дом: стройка на 5 мин')
+    expect(site.begun(s)).toBe('Стройка на 5 мин')
     pass(s, 60)
     site.lend(s, 0.5)
     expect([site.label(s), site.waits(s)]).toEqual(['Помочь строить: ещё 3 мин', 'Стройка: починенный дом, ещё 3 мин'])
-    for (const id of IDS) for (let to = 1; to <= topOf(id); to++) for (const text of ['Стройка: ' + site.titleOf({ id, to }) + ', ещё 30 мин', site.told({ id, to }), site.titleOf({ id, to }) + ': стройка на 30 мин', 'Сначала достроим: ' + site.titleOf({ id, to })]) expect([text.length <= 48, /[\u2013\u2014]/.test(text)], text).toEqual([true, false])
+    for (const id of IDS) for (let to = 1; to <= topOf(id); to++) for (const text of ['Стройка: ' + site.titleOf({ id, to }) + ', ещё 30 мин', site.told({ id, to }), 'Сначала достроим: ' + site.titleOf({ id, to })]) expect([text.length <= 48, /[\u2013\u2014]/.test(text)], text).toEqual([true, false])
     const open = (more: any) => (settleIn({ ...JSON.parse(JSON.stringify(s)), ...more }) as any).site
     expect(open({})).toEqual(s.site)
+    // It has gone on while the game was shut. A clock that was turned back takes nothing away, and nobody gets it for nothing.
+    const later = settleIn(JSON.parse(JSON.stringify(s))) as any, was = later.site.t
+    expect([pass(later, 40), later.site.t - was]).toEqual([false, 40])
+    wall -= 1e7
+    expect([site.work(later), later.site.t - was]).toEqual([false, 40])
+    expect(open({ site: { ...s.site, at: Date.now() * 2 } }).at / Date.now()).toBeCloseTo(1, 3)
+    expect(open({ site: { ...s.site, at: 'x' } }).at / Date.now()).toBeCloseTo(1, 3)
     for (const bad of [null, 5, {}, { id: 'moon', to: 1 }, { id: 'house', to: 3, t: 1 }, { id: 'house', to: 0 }]) expect(open({ site: bad }), JSON.stringify(bad)).toBeUndefined()
-    expect(open({ site: { id: 'house', to: 1, t: 'x', all: 7, hand: 9 } })).toEqual({ id: 'house', to: 1, t: 0, all: 300, hand: 1, at: 0 })
+    expect(open({ site: { id: 'house', to: 1, t: 'x', all: 7, hand: 9 } })).toEqual({ id: 'house', to: 1, t: 0, all: 300, hand: 1, at: expect.any(Number) })
   })
 })
