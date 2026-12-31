@@ -329,6 +329,81 @@ describe('Sever blows in the game', () => {
     expect(moves.food).toBeLessThan(moves.water * 0.7)
   })
 
+  it('answers every blow: whoever only strikes gets hurt, whoever rolls away does not', () => {
+    // Axe in hand, the button held down from the first step on: that used to hold every small one up for good.
+    const fight = (kind: string, weapon: string, rolls: boolean) => {
+      stage()
+      s.gear.weapon = { k: weapon, n: 1, w: 999 }
+      const f = g.spawn(kind, s.x + 3, s.z, { alert: true })
+      let lost = 0, seen = 0
+      press('Space')
+      run(25, () => {
+        lost += 100 - Math.min(100, s.hp)
+        Object.assign(s, { hp: 100, food: 100, water: 100 })
+        if (rolls) {
+          const sign = f.aim > 0 || (f.act > 0 && f.act < 0.5)
+          if (sign && !seen) press('Space', 'keyup')
+          if (!sign && seen) press('Space')
+          seen = sign ? seen + DT : 0
+          if (seen >= 0.33 && seen < 0.33 + DT) crouch()
+        }
+        return !g.foes.includes(f)
+      })
+      press('Space', 'keyup')
+      return { lost, dead: !g.foes.includes(f) }
+    }
+    for (const [kind, weapon] of [['walker', 'axe'], ['runner', 'axe'], ['walker', 'machete'], ['citizen', 'machete']]) {
+      let hurt = 0
+      for (let i = 0; i < 6; i++) { const r = fight(kind, weapon, false); expect(r.dead).toBe(true); hurt += +(r.lost > 0) }
+      expect([kind, weapon, hurt]).toEqual([kind, weapon, 6])
+      const moves = [0, 1, 2, 3].map(() => fight(kind, weapon, true))
+      expect([kind, weapon, moves.every((r) => r.dead && r.lost === 0)]).toEqual([kind, weapon, true])
+    }
+  })
+
+  it('is neither thrown back nor held up by an ordinary blow, only by one out of the dark', () => {
+    stage()
+    s.gear.weapon = { k: 'axe', n: 1, w: 999 }
+    const f = g.spawn('walker', s.x + 1.2, s.z, { alert: true })
+    Object.assign(f, { hp: 999, act: 0.2, dir: -Math.PI / 2, wait: 9, done: false })
+    const x = f.x
+    g.attack()
+    run(0.4)
+    expect([f.hp < 999, f.act > 0.2, f.wait < 1.2, f.x - x < 0.2]).toEqual([true, true, true, true])
+    // Bosses keep their own pace.
+    stage()
+    s.gear.weapon = { k: 'axe', n: 1, w: 999 }
+    const b = g.spawn('boss', s.x + 1.6, s.z, { alert: true })
+    b.wait = 9
+    g.attack()
+    run(0.4)
+    expect([b.hp < b.spec.hp, b.wait > 8]).toEqual([true, true])
+  })
+
+  it('runners hear an axe, a fight and his steps from far away and come running, walkers do not', () => {
+    const wood = g.world.objects.find((o: any) => o.node?.tool === 'axe' && !g.world.blocked(o.x + 1.1, o.z, 0.3, o))
+    const come = (kind: string, away: number, what: () => void, o = {}) => {
+      stage(o)
+      s.gear.weapon = { k: 'axe', n: 1, w: 999 }
+      const f = g.spawn(kind, s.x + away, s.z)
+      Object.assign(f, { alert: false, dir: Math.PI / 2, home: { x: f.x, z: f.z }, think: 99 })
+      what()
+      run(0.1)
+      return f
+    }
+    const tree = () => { wood.left = 9; g.use(wood); run(1.2); delete wood.left }, at = { x: wood.x + 1.1, z: wood.z }
+    expect([come('runner', 15, tree, at).alert, come('walker', 15, tree, at).alert, come('runner', 17.5, tree, at).alert]).toEqual([true, false, false])
+    // His steps, unless he crouches.
+    const walk = (keys: boolean) => () => { g.setSneak(keys); press('KeyA'); run(1); press('KeyA', 'keyup'); g.setSneak(false) }
+    expect([come('runner', 7.5, walk(false)).alert, come('runner', 7.5, walk(true)).alert, come('walker', 8.5, walk(false)).alert]).toEqual([true, false, false])
+    // And they do not give up on the way.
+    const f = come('runner', 14, () => {}, at), l = Math.hypot(at.x, at.z)
+    Object.assign(f, { x: at.x - (at.x / l) * 13, z: at.z - (at.z / l) * 13 })
+    tree()
+    expect([f.alert, f.scent > 5]).toEqual([true, true])
+    expect(run(9, () => Math.hypot(f.x - s.x, f.z - s.z) < 2.5)).not.toBeNull()
+  })
+
   it('the first heavy one brings a lesson, once, and only if he has the strength to follow it', () => {
     stage({ water: 2 })
     delete s.count['once:roll']

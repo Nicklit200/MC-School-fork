@@ -1,7 +1,7 @@
 // How a blow announces itself: the enemy draws back, a red circle around it fills up, and when that is full it strikes.
 import * as T from "three";
 
-const quick = (f) => f.kind === "runner" || !!f.spec.quick || !!f.spec.animal;
+export const quick = (f) => f.kind === "runner" || !!f.spec.quick || !!f.spec.animal;
 export const heavy = (f) => f.spec.size > 1.2;
 // A blow takes so long, and lands after the first half of it.
 const long = (f) => (quick(f) ? 0.6 : 0.95), HALF = 0.49;
@@ -11,6 +11,8 @@ export const signOf = (f) => Math.min(heavy(f) ? 1 : quick(f) ? 0.6 : 0.7, f.spe
 // So much of that comes before the blow begins: on the last steps to him, and while it gets its breath back. That way
 // nobody strikes later or less often than he would without a sign.
 export const leadOf = (f) => signOf(f) - long(f) * HALF;
+// And so much from its beginning until it lands: so long he throws himself forward.
+export const windOf = (f) => long(f) * HALF;
 // How far it is, from 0 to 1: the blow lands at one half.
 export const stage = (f) => f.act || (f.alert && f.aim ? (0.5 * f.aim) / signOf(f) : 0);
 export const tempo = (f) => (f.act < 0.5 ? 0.5 / signOf(f) : 1 / long(f));

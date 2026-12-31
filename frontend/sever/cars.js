@@ -602,11 +602,13 @@ export function createCars(g) {
     dock = null;
     g.save();
   }
-  // Where he has to push it: a frame on the floor of the room, and an arrow before the gate.
-  let guide = null;
+  // Where he has to push it: a frame on the floor of the room with its name in it, and an arrow before the gate. As long as the old car
+  // stands outside it lies there whenever he is near, and once he walks in he is told what it is for.
+  let guide = null, told = -99;
   function point() {
     // Behind the wheel only when he is on his way there: whoever drives out of it does not want to be shown back.
-    const hall = !s.zone && !homed(s) && hallOf(s), b = !dock && sat?.body, room = hall && (grip?.c.kind === "grom" || (b && abs(b.v) > 0.3 && hypot(b.x - hall.x, b.z - hall.z) < 13 && (sin(b.rot) * (hall.x - b.x) + cos(b.rot) * (hall.z - b.z)) * sign(b.v) > hypot(b.x - hall.x, b.z - hall.z) * 0.6)) ? hall : null;
+    const hall = !s.zone && !homed(s) && hallOf(s), b = !dock && sat?.body, room = hall && (grip?.c.kind === "grom" || (b && abs(b.v) > 0.3 && hypot(b.x - hall.x, b.z - hall.z) < 13 && (sin(b.rot) * (hall.x - b.x) + cos(b.rot) * (hall.z - b.z)) * sign(b.v) > hypot(b.x - hall.x, b.z - hall.z) * 0.6) || (!runs(s) && !sat && hypot(s.x - hall.x, s.z - hall.z) < 8)) ? hall : null;
+    if (room && !grip && !sat && !dock && beat - told > 30 && covers(room, s)) { told = beat; g.say("Закатите сюда «Гром»: толкайте его к воротам", 3600); }
     if (guide) guide.visible = !!room;
     if (!room) return;
     if (!guide) {
@@ -615,6 +617,7 @@ export function createCars(g) {
       x.strokeStyle = "#6ff0d8"; x.lineWidth = 7; x.lineJoin = "round";
       x.strokeRect(12, 12, 104, 284);
       x.fillStyle = "#6ff0d8";
+      x.font = "800 32px system-ui, sans-serif"; x.textAlign = "center"; x.fillText("ГРОМ", 64, 166);
       for (let i = 0; i < 3; i++) { x.globalAlpha = 1 - i * 0.28; x.beginPath(); x.moveTo(64, 320 + i * 60); x.lineTo(104, 362 + i * 60); x.lineTo(104, 378 + i * 60); x.lineTo(64, 338 + i * 60); x.lineTo(24, 378 + i * 60); x.lineTo(24, 362 + i * 60); x.fill(); }
       guide = new T.Mesh(new T.PlaneGeometry(2.3, 9.2).rotateX(-P / 2), new T.MeshBasicMaterial({ map: new T.CanvasTexture(q), transparent: true, depthWrite: false, fog: false, toneMapped: false }));
       guide.renderOrder = 2;
@@ -622,7 +625,8 @@ export function createCars(g) {
     }
     if (guide.parent !== g.world.root) g.world.root.add(guide);
     const to = berth(s, room, 1);
-    guide.position.set(to.x + sin(room.rot) * 1.95, 0.085, to.z + cos(room.rot) * 1.95);
+    // Over the floor of the room and the rim of its pit.
+    guide.position.set(to.x + sin(room.rot) * 1.95, g.world.floor(to.x, to.z, 0) + 0.12, to.z + cos(room.rot) * 1.95);
     guide.rotation.y = room.rot;
     guide.material.opacity = 0.6 + 0.3 * sin(beat * 4);
   }

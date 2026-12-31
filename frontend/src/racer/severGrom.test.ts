@@ -80,11 +80,13 @@ describe('the repair of the car', () => {
   })
 
   it('asks for its room, for the car in it, for the mechanic and for the third level, one after the other', () => {
-    const s = put(game({ built: [], folk: {} }), all), why = () => grom.fitNo(s, 'pump')
+    const s = put(game({ built: [], folk: {} }), all), why = () => grom.fitNo(s, 'gearbox')
     expect(why()).toBe('Сначала постройте гараж с воротами')
     s.built.push({ ...room, car: 0 })
     expect(why()).toBe('Сначала закатите «Гром» в гараж')
     s.built[0].car = 1
+    // Only what is heavy takes the mechanic and his hoist: everything else he puts on by himself as soon as it stands in there.
+    expect(grom.PARTS.filter((k: string) => !grom.fitNo(s, k))).toEqual(['bigwheel', 'radiator', 'pump', 'battery'])
     expect(why()).toMatch(/^Нужен механик/)
     s.folk.mechanic = { x: 1, z: 1, t: 0 }
     expect(why()).toBe('Сначала улучшите гараж до 3 уровня')
@@ -110,6 +112,11 @@ describe('the repair of the car', () => {
     put(s, { plan: 1 })
     grom.fit(s, 'v8')
     expect(line(s, 'mechanic')).toBe(null)
+    // What he can put on by himself comes before the better garage.
+    const early = put(game({ built: [{ ...garage, grade: 1 }, { ...room }, moto()] }), { battery: 1 })
+    expect(line(early, 'mechanic')?.id).toBe('mount')
+    grom.fit(early, 'battery')
+    expect(line(early, 'mechanic')?.id).toBe('up3')
   })
 })
 
