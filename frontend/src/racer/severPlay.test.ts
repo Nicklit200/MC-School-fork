@@ -237,7 +237,7 @@ describe('Sever roll in the game', () => {
     // From everywhere around the house and inside it, into every direction.
     let stopped = 0
     for (let i = 0; i < 260; i++) {
-      const x = 2 + (i * 7.31) % 16.4, z = -13 + (i * 3.77) % 12.4
+      const x = -7 + (i * 7.31) % 14, z = -11.5 + (i * 3.77) % 12.4
       if (g.world.blocked(x, z, 0.3, 'hero')) continue
       stage({ x, z })
       if (g.panel.mode) continue
@@ -362,7 +362,9 @@ describe('Sever campfire in the game', () => {
     s.chest.fill(null)
     s.fire = { t: 'fire', heat: 0 }
     s.count['open:chest'] = 1
-    Object.assign(s, { x: 0.2, z: 2 })
+    // A step away from the stones of the fire in the court.
+    const fire = g.world.objects.find((o: any) => o.t === 'fire')
+    Object.assign(s, { x: fire.x + 1.25, z: fire.z })
     s.count.roast = 0
   })
 
@@ -444,7 +446,7 @@ describe('Sever border in the game', () => {
   it('a second finger counts in the window as well, but not on what has just come up under it', () => {
     stage()
     g.panel.open('map', { place: 1 })
-    const b = [...document.querySelectorAll<HTMLElement>('#panel [data-op], .screen [data-op], [data-op]')].find((e) => /close/.test(e.dataset.op!))!
+    const b = [...document.querySelectorAll<HTMLElement>('#overlay [data-op]')].find((e) => /close/.test(e.dataset.op!))!
     expect(b).toBeTruthy()
     const tap = () => { const e = new Event('pointerdown', { bubbles: true, cancelable: true }); Object.assign(e, { isPrimary: false, pointerType: 'touch' }); b.dispatchEvent(e) }
     tap()
@@ -497,7 +499,7 @@ describe('Sever new level in the game', () => {
     s.gear.weapon = g.make('machete')
     // At the shelf: the blow is still under way when he presses.
     const shelf = g.world.objects.find((v: any) => v.store === 'chest')
-    Object.assign(s, { x: shelf.x, z: shelf.z + 1.3 }); g.face(Math.PI)
+    Object.assign(s, { x: shelf.x, z: shelf.z + 1 }); g.face(Math.PI)
     run(0.2)
     expect(g.nearest()?.store).toBe('chest')
     g.attack(); g.use()
