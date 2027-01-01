@@ -4,12 +4,13 @@
 import { NEAR, ready } from "./stealth.js";
 import { classOf } from "./haul.js";
 import { guard, maxHp } from "./inventory.js";
-import { reach } from "./blows.js";
+import { quick, reach } from "./blows.js";
 
 const { sin, cos, atan2, hypot, min, max, ceil } = Math, gap = (a, b) => hypot(a.x - b.x, a.z - b.z), turned = (a) => atan2(sin(a), cos(a));
-// FAR: whom he reckons with. HUNT: so far he goes for somebody who knows nothing of him. SLIPS: this part of their blows still gets him. MOST:
+// FAR: whom he reckons with. HUNT: so far he goes for somebody who knows nothing of him. SLIPS: this part of their blows still gets him when he
+// steps back from them, and from the quick ones there is no stepping back. MOST:
 // more than this part of his health he does not risk, EASY: and for so little of it he does not go down on his knees.
-export const FAR = 7.5, HUNT = 8, SLIPS = 0.45, MOST = 0.5, EASY = 0.1;
+export const FAR = 7.5, HUNT = 12, SLIPS = 0.35, MOST = 0.5, EASY = 0.1;
 // What a fight against all of these would cost him, by and large: how long he needs for one after the other, and what those who are still on
 // their feet do to him meanwhile. blow, beat: what one of his takes off and how long it lasts, shell: out of a hundred so much never arrives.
 export function cost(list, blow, beat, shell = 0) {
@@ -17,7 +18,7 @@ export function cost(list, blow, beat, shell = 0) {
   const left = (f) => min(f.hp, f.spec.hp);
   for (const f of [...list].sort((a, b) => left(a) - left(b))) {
     t += ceil(left(f) / max(1, blow * (1 - (f.spec.armor || 0)))) * beat;
-    sum += ((f.spec.hit * (1 - shell / 100)) / (f.spec.delay * 0.9)) * t * SLIPS;
+    sum += ((f.spec.hit * (1 - shell / 100)) / (f.spec.delay * 0.9)) * t * (quick(f) ? 1 : SLIPS);
   }
   return sum;
 }
@@ -41,8 +42,8 @@ export function createWary(g) {
     if (g.sneaking) g.setSneak(false);
     if (d > 4.2 && !g.way?.back && list.every((o) => g.dist(o) > 4.2)) return false;
     // The blow has begun: now nobody can take it back any more, and right after it is the moment. As long as somebody only takes aim he lets
-    // him come, unless that one stands on his toes already.
-    const close = list.filter((o) => g.dist(o) < reach(o.spec) + 1.2), begun = close.some((o) => o.act > 0 && o.act < 0.5), aims = close.filter((o) => !o.act && o.aim > 0);
+    // him come, unless that one stands on his toes already. From a quick one nobody gets away like that: against him only blow after blow helps.
+    const close = list.filter((o) => !quick(o) && g.dist(o) < reach(o.spec) + 1.2), begun = close.some((o) => o.act > 0 && o.act < 0.5), aims = close.filter((o) => !o.act && o.aim > 0);
     if (begun || aims.some((o) => g.dist(o) < 1.6 * o.spec.size)) { if (!g.swings) back(list); return true; }
     if (aims.length) { g.way = null; return true; }
     if (g.way?.back) g.way = null;
@@ -74,8 +75,8 @@ export function createWary(g) {
         // Nothing left to heal him with, and they strike hard: from here on he needs his own hands.
         if (near.length && s.hp < maxHp(s) * 0.4) { if (g.cure()) g.heal(); else if (s.hp < maxHp(s) * 0.3) { g.stop("Мало здоровья: бейте и уходите сами"); return true; } }
         if (near.length && !g.yields()) { g.stop("Рядом зомби: держите кнопку удара"); return true; }
-        // A single one of the many he always takes on.
-        if (price(list) > s.hp * MOST && !(list.length === 1 && classOf(list[0].spec) === 0)) { g.stop("Слишком опасно: дальше сами"); return true; }
+        // A single one of the many he takes on rather than let him have his back.
+        if (price(list) > s.hp * (list.length === 1 && classOf(list[0].spec) === 0 ? 0.9 : MOST)) { g.stop("Слишком опасно: дальше сами"); return true; }
         return fight(list);
       }
       if (g.busy) return false;

@@ -3086,7 +3086,7 @@ function moveFoe(f, dt) {
     if (!f.done && f.act > 0.5 && !f.at && prey === s && slipped(f, d)) { f.done = true; play("swing"); float(s, "Мимо", "dodge"); note(s, "dodge"); }
     if (!f.done && f.act > 0.5) {
       f.done = true;
-      if (f.at) { if (f.at.m) cars.bang(f, f.at); else if (s.built.includes(f.at)) hitWall(f.at, spec.hit); }
+      if (f.at) { if (f.at.m) cars.bang(f, f.at); else if (s.built.includes(f.at)) hitWall(f.at, spec.hit * FENCE); }
       else if (d < 1.5 * spec.size + 0.25 && !(place && world.between(f, prey))) { const hit = spec.hit * (f.fury || 1); if (prey !== s) (prey.guard ? siege.hurt(prey, hit) : ally.hurt(mate, hit)); else if (cars.hides) cars.bang(f); else kinds.lands(f, damage(hit, spec.name.toLowerCase(), f)); if (paused) return; }
       else play("swing");
     }
@@ -3198,6 +3198,8 @@ function moveFoe(f, dt) {
   kinds.stand(f, dt);
   if (f.siege) siege.stand(f, dt);
 }
+// What hits him hard does not break his walls any sooner.
+const FENCE = 0.6;
 function hitWall(b, n) {
   const o = world.objects.find((v) => v.built === b);
   b.hp -= n * 0.9;

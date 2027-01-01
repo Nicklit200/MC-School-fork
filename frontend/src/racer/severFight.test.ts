@@ -57,8 +57,8 @@ beforeAll(async () => {
   g.arrive(1)
   if (g.panel.mode) g.panel.close(true)
   // An open field: neither trees nor walls.
-  Object.assign(g.world, { blocked: () => false, between: () => null, inHouse: () => false, path: () => [], edge: 90 })
-  g.world.objects.length = 0
+  if (!process.env.WOOD) Object.assign(g.world, { blocked: () => false, between: () => null, inHouse: () => false, path: () => [], edge: 90 })
+  if (!process.env.WOOD) g.world.objects.length = 0
 }, 60000)
 
 describe('Sever fights', () => {
@@ -81,5 +81,44 @@ describe('Sever fights', () => {
     vi.restoreAllMocks()
     console.log(rows.join('\n'), '\n', (Date.now() - T0) / 1000, 's')
     expect(rows.length).toBeGreaterThan(0)
+  }, 6e6)
+
+  // WOOD=6: so many different woods, with an axe and nothing else, by himself. What he finds he puts away at once, so that there is always
+  // something to do. When he hands over, the player walks away from them until nobody follows any more, and binds himself up.
+  const W = +(process.env.WOOD || 0)
+  it.runIf(W > 0)('measures how he gets on by himself in the wood', async () => {
+    vi.spyOn(Math, 'random').mockImplementation(luck)
+    const rows: string[] = []
+    for (let n = 0; n < W; n++) {
+      await new Promise((r) => setTimeout(r, 20))
+      dice = 100 + n * 977
+      for (const k of Object.keys(s.wild || {})) delete s.wild[k]
+      dressed()
+      Object.assign(s, { hp: 100, food: 95, water: 95, xp: 0, dead: [], bag: s.bag.map(() => null), zone: 0 })
+      s.gear.weapon = { k: process.env.ARM || 'axe', n: 1, w: 999 }
+      s.gear.gun = null
+      g.arrive(+(process.env.ZONE || 1))
+      const all = g.foes.filter((f: any) => !f.spec.timid).length, kills = s.kills, was = s.count.quiet || 0, stops: string[] = []
+      let t = 0, low = 100, end = '', calm = 0, blood = 0, had = s.hp, cures = 0
+      for (; t < 300 && !end; t += 1 / 30) {
+        if (Math.round(t * 30) % 150 === 0) { s.bag.fill(null); inv.give(s, 'pick') }
+        if (!g.auto && (calm -= 1 / 30) < 0) { g.stick(0, 0); g.setAuto(true); g.update(1 / 30); if (!g.auto && !g.foes.some((f: any) => f.alert && !f.spec.timid)) end = 'done' }
+        g.update(1 / 30)
+        if (g.panel.mode === 'map') { g.panel.close(true); s.x *= 0.9; s.z *= 0.9 } else if (g.paused) end = 'DIED'
+        if (s.hp < had) blood += had - s.hp
+        had = s.hp
+        low = Math.min(low, s.hp)
+        if (!g.auto && !end) {
+          const near = g.foes.filter((f: any) => f.alert && !f.spec.timid && Math.hypot(f.x - s.x, f.z - s.z) < 10)
+          if (calm <= 0) { if (near.length) stops.push(t.toFixed(0) + 's/' + Math.round(s.hp) + '/' + near.map((f: any) => f.kind[0]).join('')); calm = 8 }
+          if (near.length) { const x = near.reduce((a: number, f: any) => a + s.x - f.x, 0) - s.x * 0.3, z = near.reduce((a: number, f: any) => a + s.z - f.z, 0) - s.z * 0.3, l = Math.hypot(x, z) || 1, C = Math.cos(0.62), N = Math.sin(0.62); g.stick((x * C - z * N) / l, (x * N + z * C) / l) } else { g.stick(0, 0); calm = Math.min(calm, 0.5); if (s.hp < 70) { s.hp += 25; had = s.hp; cures++; calm = 1 } }
+        }
+      }
+      g.stick(0, 0)
+      if (g.panel.mode) g.panel.close(true)
+      rows.push([n, s.wild?.ground, 'there ' + all, 'killed ' + (s.kills - kills), 'quiet ' + ((s.count.quiet || 0) - was), 'blood ' + Math.round(blood), 'bandages ' + cures, 'low ' + Math.round(low), end || 'alive', t.toFixed(0) + 's', stops.slice(0, 9).join(' ')].join('\t'))
+    }
+    vi.restoreAllMocks()
+    console.log(rows.join('\n'))
   }, 6e6)
 })
