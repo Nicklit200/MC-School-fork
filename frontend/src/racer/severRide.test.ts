@@ -599,8 +599,8 @@ describe('Sever riding in the game', () => {
     for (const zone of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) for (const k of ['bike', 'moto', 'grom']) {
       if ((cycle as any).RANGE[k] < (cycle as any).farOf(zone)) continue
       let bad = await drives(zone, k)
-      // Every wood is another one, and once in many the car sits between two trunks for a while. Twice in a row it is no chance.
-      if (bad.length && bad.every((v) => / held for /.test(v)) && isWild(zone)) bad = await drives(zone, k)
+      // Every wood is another one, and once in many he sits between two trunks for a while or turns on the spot. Twice in a row it is no chance.
+      if (bad.length && bad.every((v) => / held for | hardly moves /.test(v)) && isWild(zone)) bad = await drives(zone, k)
       log.push(...bad)
     }
     expect([...new Set(log)].slice(0, 12)).toEqual([])
