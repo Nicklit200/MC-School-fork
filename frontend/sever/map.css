@@ -70,14 +70,7 @@
 @keyframes card { from { opacity: 0; transform: translateX(26px); } }
 .view-map .plan > small { font-size: 1em; line-height: 1.1; padding-right: 44px; }
 .view-map .plan h1 { margin-top: -3px; padding-right: 34px; font-size: 1.62em; line-height: 1.08; }
-.view-map .plan > p { font-size: 1em !important; line-height: 1.28 !important; }
-.view-map .plan .note { min-height: 0; }
-.view-map .plan .info { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; color: var(--dim); }
-.view-map .plan:has(.note, .fields) .info { -webkit-line-clamp: 3; }
-.view-map .plan:has(.told, .afar, .tiles, .needs, .sit) .info, .view-map .plan:has(.fields):has(.note) .info { -webkit-line-clamp: 2; }
-/* On a low screen the pictures of what he needs say more than words about the place. */
-@media (max-height: 410px) { .view-map .far .info, .view-map .plan:has(.told):has(.fields, .tiles, .trail) .info { display: none; } }
-.view-map .far .note { overflow: visible; }
+.view-map .plan > p { margin: 0; font-size: 1em !important; line-height: 1.28 !important; }
 .view-map .plan footer { position: sticky; bottom: 0; margin: auto -12px 0; padding: 7px 12px 11px; gap: 6px; background: linear-gradient(transparent, #0f1a17 7px); }
 .view-map .plan footer:empty { padding: 0 0 4px; }
 .view-map .plan:not(:has(footer)) { padding-bottom: 12px; }
@@ -92,17 +85,13 @@
 .view-map .marks .thing .art { width: 90%; height: 90%; }
 .view-map .marks .rare { box-shadow: 0 0 0 1px #ffc94f, 0 0 8px #ffc94f66; }
 .view-map .afar { line-height: 1.22; }
-.view-map .told { display: flex; align-items: center; gap: 8px; padding: 5px 7px; background: #4a340e8c; border-left: 3px solid #ffc94f; line-height: 1.2; }
+.view-map .told { display: flex; align-items: center; gap: 8px; padding: 5px 7px; background: #4a340e8c; border-left: 3px solid #ffc94f; line-height: 1.2; color: #ffe2a0; }
 .view-map .told i { flex: none; display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; background: #f0b43c; color: #2a1a04; }
 .view-map .told i svg { width: 17px; height: 17px; }
-.view-map .told b { display: block; font-weight: 500; font-size: 0.9em; color: #ffe2a0; }
-.view-map .trail svg { width: 1.45em; height: 1.45em; vertical-align: -0.36em; margin-right: 0.4em; }
-.view-map .trail.sit { padding: 6px 8px; background: #4a340e8c; border-left: 3px solid #ffc94f; color: #ffe2a0; }
-.view-map .fields { grid-template-columns: 1fr 1fr; gap: 3px; }
-.view-map .fields li { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 3px 6px; font-size: 0.9em; line-height: 1.15; }
-.view-map .fields b { font-size: 1.12em; }
+/* Why he does not get there yet. */
+.view-map .why { display: flex; align-items: center; gap: 0.55em; color: #ffcf9a; }
+.view-map .why svg { flex: none; width: 1.5em; height: 1.5em; }
 .view-map .tiles .art { width: 2.3em; height: 2em; }
-.view-map .needs { margin: 0; gap: 3px; line-height: 1.2; }
 /* Only while the map is open: the window keeps its name when it closes. */
 .view-map:not([hidden]) ~ #toast { bottom: auto; top: max(10px, var(--st)); }
 /* The way out of the map, over its card or, without one, in the corner. */

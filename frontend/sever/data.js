@@ -541,14 +541,14 @@ export const ZONES = [
   { name: "Старый дом", to: "До дома", here: "Туман позади", risk: "Дом", info: "Крыша над головой, колодец и костёр", at: [50, 51], marks: ["tree", "rock", "crate"] },
   { name: "Сосновый бор", to: "До бора", here: "Вы в Сосновом бору", risk: "Легко", info: "Сосны, берёзы, олени и чуть железа", at: [32, 29], marks: ["birch", "tree", "ore", "deer", "wolf", "zombie", "crate", "rock"] },
   { name: "Ржавый карьер", to: "До карьера", here: "Вы в карьере", risk: "Средне", info: "Железо, медь и уголь", at: [70, 26], marks: ["ore", "copper", "coal", "rock", "zombie", "wolf", "crate", "tree"] },
-  { name: "Грузовое депо", to: "До депо", here: "Вы в депо", risk: "Опасно", info: "Платы для рации и Смотритель", at: [15, 12], marks: ["crate", "zombie", "friend", "tree"] },
+  { name: "Грузовое депо", to: "До депо", here: "Вы в депо", risk: "Сложно", info: "Платы для рации и Смотритель", at: [15, 12], marks: ["crate", "zombie", "friend", "tree"] },
   { name: "Тихая ферма", to: "До фермы", here: "Вы на ферме", risk: "Средне", info: "Дубы, кукуруза, яблоки, мёд, детали и погреб с припасами", at: [29, 71], marks: ["oak", "zombie", "wolf", "locked", "stairs", "tree", "rock"] },
   { name: "Пустой городок", to: "До городка", here: "Вы в городке", risk: "Смертельно", info: "Толпы сильных зомби. Без брони не выжить", at: [85, 85], marks: ["maple", "zombie", "locked", "stairs", "crate"] },
   { name: "Старая больница", to: "До больницы", here: "Вы у больницы", risk: "Смертельно", info: "Лекарства, броня военных и тот, с кого всё началось", at: [67, 69], marks: ["maple", "zombie", "locked", "stairs", "crate", "tree", "rock"] },
   { name: "Старый бункер", to: "До бункера", here: "Вы у бункера", risk: "Смертельно", info: "Три этажа под землёй, без света. Внутри солдаты", at: [88, 46], marks: ["zombie", "locked", "stairs", "crate"] },
   { name: "Торговый город", to: "До торгового города", here: "Вы у торгового города", risk: "Смертельно", info: "Двенадцать магазинов, на крыше живой рынок", at: [87.5, 57.4], marks: ["zombie", "locked", "stairs", "crate", "friend"] },
-  { name: "Дубовый лес", to: "До дубового леса", here: "Вы в дубовом лесу", risk: "Опасно", info: "Дубы, волки и брошенные машины", at: [22, 40], marks: ["oak", "birch", "tree", "zombie", "wolf", "crate", "rock"] },
-  { name: "Глубокий рудник", to: "До рудника", here: "Вы на руднике", risk: "Опасно", info: "Свинец, сера и титан", at: [78, 36], marks: ["lead", "sulfur", "coal", "ore", "rock", "zombie", "crate"] },
+  { name: "Дубовый лес", to: "До дубового леса", here: "Вы в дубовом лесу", risk: "Сложно", info: "Дубы, волки и брошенные машины", at: [22, 40], marks: ["oak", "birch", "tree", "zombie", "wolf", "crate", "rock"] },
+  { name: "Глубокий рудник", to: "До рудника", here: "Вы на руднике", risk: "Сложно", info: "Свинец, сера и титан", at: [78, 36], marks: ["lead", "sulfur", "coal", "ore", "rock", "zombie", "crate"] },
   { name: "Чёрный лес", to: "До чёрного леса", here: "Вы в чёрном лесу", risk: "Смертельно", info: "Клёны и туман. Без хорошего оружия не ходят", at: [12, 60], marks: ["maple", "oak", "zombie", "wolf", "crate", "rock"] },
   { name: "Старый аэродром", to: "До аэродрома", here: "Вы на аэродроме", risk: "Смертельно", info: "Полоса, где «Гром» разгонится, дюраль и бензин", at: [80, 82], marks: ["zombie", "locked", "stairs", "crate"] }
 ];
@@ -631,7 +631,7 @@ export const CHAPTERS = [
   // being, whoever it is and wherever he was found, see inventory.js.
   { title: "Голос в эфире", part: "Люди", story: "Всё своими руками, и конца этому не видно. А приёмник по ночам хрипит чужим голосом: где-то в депо живой человек.", steps: [
     { say: "Его заперли. Без лома замок не сбить.", tasks: [t("craft:crowbar", 1, "Выковать лом у печи", "craft:crowbar")] },
-    { tasks: [t("once:saddle", 1, "Сесть на велосипед", "bike"), t("zone:3", 1, "Доехать до грузового депо", "zone:3")] },
+    { tasks: [t("zone:3", 1, "Доехать до грузового депо", "zone:3")] },
     { tasks: [t("with:out", 1, "Вызволить человека", "voice")] },
     { tasks: [t("with:home", 1, "Привести его домой", "zone:0")] },
     { tasks: [t("with:place", 1, "Сказать ему, где он будет спать", "guest")] },

@@ -7,13 +7,12 @@ import { play, setVolume } from "./sound.js";
 import { isGun, num, shots, sureOf } from "./guns.js";
 import { cuts, might, powered } from "./power.js";
 import * as pit from "./campfire.js";
-import { arrange, barnOf, loads, many, most, room, spoils, stow, unload, used, where, wider } from "./stock.js";
+import { arrange, barnOf, boxes, loads, many, most, packed, room, spoils, stow, unload, used, where, wider } from "./stock.js";
 import { form, guest, heard, jobOf, lines, lives, met, nameOf, open as led } from "./people.js";
 import { IDS, PARTS as PLACES, can as canBuild, later, levelOf as levelOfPart, partOf } from "./estate.js";
-import { isWild, spotOf as pointOf } from "./atlas.js";
-import { createPack, route } from "./pack.js";
+import { createPack } from "./pack.js";
 import { aims, inLine, windfall } from "./haul.js";
-import { afar, rides as mounted } from "./cycle.js";
+import { afar, mountOf } from "./cycle.js";
 import { WHOLE7, errand as object, heard as calledUp } from "./vault.js";
 import { WHOLE8, errand as shopping, heard as invited } from "./mall.js";
 import { WHOLE12, errand as flight, heard as hailed } from "./flight.js";
@@ -56,11 +55,11 @@ export function createPanel(g) {
     return n < 0 ? '<i class="art' + rare + '" style="background-image:url(' + g.icon(k) + ')' + extra + '"></i>'
       : '<i class="art sheet' + rare + '" style="background-position:' + ((n % 4) * 100) / 3 + "% " + (Math.floor(n / 4) * 100) / 3 + "%" + extra + '"></i>';
   };
-  const listOf = (where) => (where === "bag" || where === "mine" ? s.bag : where === "closet" ? s.closet : BOXES[where] ? loads(s)[where] : where === "chest" || mode === "stock" ? s.chest : store?.list);
+  const listOf = (where) => (where === "bag" || where === "mine" ? s.bag : where === "closet" ? s.closet : BOXES[where] ? boxes(s)[where] : where === "chest" || mode === "stock" ? s.chest : store?.list);
   // So many places has the best backpack.
   const MOST = Math.max(...Object.values(ITEMS).filter((v) => v.slot === "back").map((v) => v.cells || 0));
   // The boxes of what he rides, as they stand under his backpack when he comes home. goes: what one tap would put on the shelves now.
-  const BOXES = { bike: "Короб", moto: "Сумки", grom: "Багажник" };
+  const BOXES = { bike: "Багажник", moto: "Сумки", grom: "Багажник" };
   let goes = new Set();
   const at = (ref) => ref && (ref[0] === "gear" ? s.gear[ref[1]] : listOf(ref[0])?.[ref[1]]);
   const same = (a, b) => a && b && a[0] === b[0] && String(a[1]) === String(b[1]);
@@ -288,9 +287,9 @@ export function createPanel(g) {
     if (!s.zone) arrange(s);
     return true;
   }
-  // Packing before an outing, see pack.js.
+  // Packing before an outing, and the box of what he rides beside all he owns, see pack.js.
   const skills = createSkillpage({ s, art, play });
-  const kit = createPack({ g, s, root, art, btn, facts, tracked, render, trip: () => ({ ...route(chart.trip(place, spot), place, s.zone, mounted(s, place)), wood: isWild(place) ? pointOf(spot)?.name : "" }) });
+  const kit = createPack({ g, s, root, art, tracked, render, trip: () => ({ ...chart.trip(place, spot), on: mountOf(s, place) }) }), kitted = () => mode === "packing" || mode === "boot";
   function settings() {
     const bar = (k, label) => '<label class="slide">' + label + '<input type="range" min="0" max="1" step="0.05" value="' + s.sound[k] + '" data-volume="' + k + '" /></label>';
     return '<section class="plan narrow"><header>' + glyph("gear") + "<h2>Настройки</h2></header>" + bar("music", "Музыка и природа") + bar("sfx", "Звуки") +
@@ -326,7 +325,7 @@ export function createPanel(g) {
     const told = d.body ? d.body : d.list ? '<ul class="tell">' + d.list.map(([k, t]) => "<li>" + sign(k) + "<span>" + t + "</span></li>").join("") + "</ul>" : "<p>" + d.text + "</p>";
     return '<section class="plan narrow dialog' + (d.list ? " told" : "") + '"><h1>' + d.title + "</h1>" + told + '<div class="stack">' + d.actions.map(([label], i) => btn("choose:" + i, label, i ? "" : "gold")).join("") + "</div></section>";
   }
-  const VIEWS = { packing: () => kit.view(), bag: () => inventory() + hero(), store: () => inventory() + container(), craft: crafting, journal, map: chart.view, settings, look: creator, dialog, village: () => g.settle.view({ art, btn }), pot: () => g.settle.pot({ art, btn }), trade: () => g.trade.view({ art, glyph }), field: () => g.plots.view({ art, btn }), stock: () => { goes = new Set(spoils(s).map(([k]) => k)); return inventory() + stock(); }, fire: hearth, skills: () => skills.view(), help: () => '<section class="plan help"><header>' + glyph("journal") + "<h2>Как играть</h2></header><dl>" + HELP.map(([a, b]) => "<dt>" + a + "</dt><dd>" + b.replace("%WATER", plain(rollCost(s).water)).replace("%FOOD", plain(rollCost(s).food)) + "</dd>").join("") + "</dl></section>" };
+  const VIEWS = { packing: () => kit.view(), boot: () => kit.view(), bag: () => inventory() + hero(), store: () => inventory() + container(), craft: crafting, journal, map: chart.view, settings, look: creator, dialog, village: () => g.settle.view({ art, btn }), pot: () => g.settle.pot({ art, btn }), trade: () => g.trade.view({ art, glyph }), field: () => g.plots.view({ art, btn }), stock: () => { goes = new Set(spoils(s).map(([k]) => k)); return inventory() + stock(); }, fire: hearth, skills: () => skills.view(), help: () => '<section class="plan help"><header>' + glyph("journal") + "<h2>Как играть</h2></header><dl>" + HELP.map(([a, b]) => "<dt>" + a + "</dt><dd>" + b.replace("%WATER", plain(rollCost(s).water)).replace("%FOOD", plain(rollCost(s).food)) + "</dd>").join("") + "</dl></section>" };
   // ---------- by hand ----------
   // Out of the backpack a thing takes him about two seconds, see labor.js: the window stays open, the button fills, and the next
   // tap on it stops him. Nothing is taken before a piece is ready, so nothing is lost whatever he does.
@@ -340,8 +339,7 @@ export function createPanel(g) {
     if (!b) return;
     b.disabled = false;
     b.classList.add("busy");
-    if (h.op.startsWith("kit")) b.insertAdjacentHTML("afterbegin", '<i class="flow"></i>');
-    else b.innerHTML = '<i class="flow"></i><span>' + (h.k === "roast" ? "Жарю" : h.k === "trunk" ? "Собираю" : "Делаю") + (h.n > 1 && h.k !== "roast" ? ": " + (h.done + 1) + " из " + h.n : "") + "<small>стоп</small></span>";
+    b.innerHTML = '<i class="flow"></i><span>' + (h.k === "roast" ? "Жарю" : h.k === "trunk" ? "Собираю" : "Делаю") + (h.n > 1 && h.k !== "roast" ? ": " + (h.done + 1) + " из " + h.n : "") + "<small>стоп</small></span>";
   }
   function work(dt) {
     const h = hand;
@@ -414,14 +412,14 @@ export function createPanel(g) {
     const scroll = root.querySelector(".list,.bin")?.scrollTop;
     const lockedOpen = mode === "look" || mode === "dialog";
     root.className = "view-" + mode + (mode === "dialog" && store.look ? " " + store.look : "");
-    root.innerHTML = '<div class="window">' + VIEWS[mode]() + "</div>" + (lockedOpen ? "" : '<button id="close" data-op="close">' + glyph("close") + "<span>Закрыть</span></button>");
+    root.innerHTML = '<div class="window">' + VIEWS[mode]() + "</div>" + (lockedOpen ? "" : '<button id="close" data-op="close">' + glyph("close") + "<span>" + (mode === "packing" ? "Назад" : "Закрыть") + "</span></button>");
     const list = root.querySelector(".list,.bin"), mats = root.querySelector(".plan .mats");
     if (list && scroll) list.scrollTop = scroll;
     if (mats) (mats.onscroll = () => mats.classList.toggle("below", mats.scrollHeight - mats.clientHeight - mats.scrollTop > 6))();
     settle();
     const figure = root.querySelector(".figure");
     if (figure) g.figure(figure, mode === "look" ? look : null);
-    if (mode === "packing") kit.after();
+    if (kitted()) kit.after();
     seen = busy() ? g.orders.sum(tab) : "";
     unfold();
     if (mode === "map") chartview?.open(root, place === NONE ? "" : keyOf(place, spot));
@@ -472,6 +470,7 @@ export function createPanel(g) {
     onClose = o.onClose || null;
     home = !!o.home; unpacked = false;
     if (["store", "dialog"].includes(id)) store = o;
+    if (id === "boot") kit.begin(o.box);
     // The story may ask for several at once.
     times = Math.max(1, o.times || 1);
     // What was done at an old station is done in the big building that stands in its place.
@@ -490,7 +489,7 @@ export function createPanel(g) {
   function close(force) {
     if (!mode || (!force && (mode === "look" || mode === "dialog"))) return;
     // What his hands have begun is finished while he gets up: only a second tap on the button stops it, or somebody who attacks.
-    const done = onClose, was = mode, late = !force && hand && !BUILDS[hand.k] && !hand.op.startsWith("kit") ? hand : null;
+    const done = onClose, was = mode, late = !force && hand && !BUILDS[hand.k] ? hand : null;
     mode = store = onClose = hand = null;
     root.hidden = true;
     root.innerHTML = "";
@@ -503,10 +502,20 @@ export function createPanel(g) {
     g.resume();
     if (late?.then(late)) g.say("Готово: " + (ITEMS[late.k]?.name || "багажник").toLowerCase());
   }
+  // The cross: out of the window before an outing it leads back to the map, and only from there back into the game.
+  function out() {
+    if (mode !== "packing") return close();
+    kit.undo();
+    mode = "map";
+    fresh = true;
+    since = performance.now();
+    play("drop");
+    render();
+  }
   // Finding loot counts for the campaign, moving things at home does not.
   function tracked(fn) {
     const mine = () => { const m = {}; for (const o of [...s.bag, ...Object.values(s.gear)]) if (o) m[o.k] = (m[o.k] || 0) + o.n; return m; };
-    const before = mine(), armed = s.gear.weapon, r = fn();
+    const before = mine(), armed = s.gear.weapon, r = packed(s, fn);
     if (mode === "store" && store.loot) for (const [k, n] of Object.entries(mine())) if (n > (before[k] || 0)) { g.unheard?.(k); note(s, "get:" + k, n - (before[k] || 0)); }
     if (s.gear.weapon && s.gear.weapon !== armed) note(s, "equip:weapon");
     g.changed();
@@ -515,7 +524,7 @@ export function createPanel(g) {
   // The wardrobe takes clothes and armour only.
   const fitsIn = (o) => !store?.only || !o || store.only.includes(ITEMS[o.k].slot) || (g.say("Сюда кладут только одежду, броню и рюкзаки"), false);
   function transfer(a, b) {
-    if (mode === "packing") return void kit.move(a, b);
+    if (kitted()) return void kit.move(a, b);
     const o = at(a);
     if (!o || same(a, b)) return false;
     // Changing places works both ways, so both things have to fit.
@@ -592,10 +601,9 @@ export function createPanel(g) {
     if (!["trash", "reset"].includes(cmd)) trash = false;
     word = "";
     tapped = null;
-    if (cmd === "close") return close();
+    if (cmd === "close") return out();
     // What he makes by hand he leaves as soon as he does something else.
     if (hand && op !== hand.op) hand = null;
-    if (cmd === "kit" && a === "make" && RECIPES[b]) { if (hand) hand = null; else begin(op, b, 1, labor.handOf(b), () => { hand = null; kit.run(a, b); }); return render(); }
     if (cmd === "kit") return kit.run(a, b);
     // Pinned or taken off: what is missing for it stands on the left of the game from now on.
     if (cmd === "pin") { if (pins.toggle(s, op.slice(4))) g.say(pins.said(pins.pinned(s).name)); play("click"); g.changed(); return render(); }
@@ -671,9 +679,6 @@ export function createPanel(g) {
     // A finger on the land itself: the place it means, or he only wants to see more of the map.
     else if (cmd === "ground") { const [i, which] = (chartview?.under() || "").split(":"); play("click"); return i ? point(+i, which) : point(NONE); }
     else if (cmd === "whole") { play("click"); if (!root.querySelector(".whole").classList.contains("on")) point(NONE); return chartview?.overview(); }
-    // What he could ride there stands somewhere: the mark leads him to it.
-    else if (cmd === "sit") { close(); return g.toward?.(a); }
-    else if (cmd === "tomap") { mode = "map"; sel = null; }
     else if (cmd === "depart") { const to = place, at = spot; close(); g.travel(to, at); return; }
     else if (cmd === "go") {
       if (chart.packs(place, spot)) { mode = "packing"; sel = null; kit.begin(); fresh = true; since = performance.now(); play("open"); }
@@ -748,28 +753,38 @@ export function createPanel(g) {
     const c = e.target.closest("[data-slot]");
     if (!c || drag || e.button) return;
     const ref = c.dataset.slot.split(":");
-    // In a long list a finger that moves up or down scrolls, one that moves sideways carries the thing away.
-    drag = { ref, id: e.pointerId, x: e.clientX, y: e.clientY, has: !!at(ref), rolls: e.pointerType === "touch" && getComputedStyle(c).touchAction === "pan-y" };
+    // In a long list a finger that moves up or down scrolls, one that moves sideways carries the thing away. Where everything is there to be
+    // put somewhere else a finger that rests on it does so as well, and from then on the list stands still under it.
+    const mine = (drag = { ref, id: e.pointerId, x: e.clientX, y: e.clientY, has: !!at(ref), rolls: e.pointerType === "touch" && getComputedStyle(c).touchAction === "pan-y" });
+    if (kitted() && mine.has) mine.rest = setTimeout(() => { if (drag === mine && !mine.ghost) { lift(); trail(mine.x, mine.y); } }, 300);
   });
+  function lift() {
+    drag.ghost = document.createElement("div");
+    drag.ghost.className = "drag";
+    drag.ghost.innerHTML = art(at(drag.ref).k);
+    root.append(drag.ghost);
+    root.dataset.drag = drag.ref[0];
+    root.querySelector('[data-slot="' + drag.ref.join(":") + '"]')?.classList.add("away");
+  }
+  const trail = (x, y) => { drag.ghost.style.transform = "translate(" + x + "px," + y + "px) translate(-50%,-60%)"; };
+  root.addEventListener("touchmove", (e) => { if (drag?.ghost && e.cancelable) e.preventDefault(); }, { passive: false });
   window.addEventListener("pointermove", (e) => {
     if (!drag || drag.id !== e.pointerId || !drag.has) return;
-    if (!drag.ghost) {
-      const dx = Math.abs(e.clientX - drag.x), dy = Math.abs(e.clientY - drag.y);
-      if (Math.hypot(dx, dy) < 7 || (drag.rolls && dy > dx)) return;
-      drag.ghost = document.createElement("div");
-      drag.ghost.className = "drag";
-      drag.ghost.innerHTML = art(at(drag.ref).k);
-      root.append(drag.ghost);
-      root.dataset.drag = drag.ref[0];
-      root.querySelector('[data-slot="' + drag.ref.join(":") + '"]')?.classList.add("away");
-    }
-    drag.ghost.style.transform = "translate(" + e.clientX + "px," + e.clientY + "px) translate(-50%,-60%)";
+    const dx = Math.abs(e.clientX - drag.x), dy = Math.abs(e.clientY - drag.y);
+    if (Math.hypot(dx, dy) >= 7) { drag.far = true; clearTimeout(drag.rest); }
+    if (!drag.ghost) { if (!drag.far || (drag.rolls && dy > dx)) return; lift(); }
+    trail(e.clientX, e.clientY);
+    if (kitted()) kit.hover(e.clientX, e.clientY);
   });
   function drop(e) {
     if (!drag || drag.id !== e.pointerId) return;
-    const { ref, ghost, has } = drag;
+    const { ref, ghost, has, far, rest } = drag;
     drag = null;
-    if (!mode) return;
+    clearTimeout(rest);
+    kit.hover();
+    if (!mode) return void ghost?.remove();
+    // He has only rested on it a little longer: that was a touch.
+    if (ghost && !far && e.type === "pointerup") { ghost.remove(); delete root.dataset.drag; return kit.tap(ref); }
     if (ghost) {
       ghost.remove();
       delete root.dataset.drag;
@@ -782,7 +797,7 @@ export function createPanel(g) {
       return render();
     }
     if (e.type !== "pointerup") return;
-    if (mode === "packing") return kit.tap(ref);
+    if (kitted()) return kit.tap(ref);
     const now = performance.now();
     trash = false;
     word = "";
@@ -848,5 +863,5 @@ export function createPanel(g) {
     if (t === "carbay") { const m = car.able(s); return !homed(s) && !runs(s) ? "Закатите сюда «Гром»" : STATION[t][1] + (m ? ": можно поработать" : ""); }
     return STATION[t][1] + (n ? ": можно " + (t === "stove" ? "приготовить " + num(n, "блюдо", "блюда", "блюд") : "сделать " + num(n, "вещь", "вещи", "вещей")) : "");
   }
-  return { open, close, art, from: source, station, tell, sheet, tick, ready: ready2, get mode() { return mode; }, refresh: () => mode && render(), brought, sumOf };
+  return { open, close, out, art, from: source, station, tell, sheet, tick, ready: ready2, get mode() { return mode; }, refresh: () => mode && render(), brought, sumOf };
 }

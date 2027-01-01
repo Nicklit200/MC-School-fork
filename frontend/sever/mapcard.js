@@ -3,19 +3,15 @@
 import { BUILDS, ITEMS, ZONES } from "./data.js";
 import { PINS, RINGS, WAYS, isWild, spotOf, spotsOf } from "./atlas.js";
 import { count } from "./inventory.js";
-import { fleet as legs } from "./skills.js";
 import * as rig from "./rig.js";
 import { glyph, mark } from "./icons.js";
 import { PLACES } from "./boxes.js";
-import { ROADS, cleared, clearedAt, feelOf, isClear, left, lockOf, opensWith, progressOf } from "./roads.js";
-import { bar, saying, shade } from "./clearing.js";
+import { ROADS, cleared, firstLock, isClear, left, lockOf } from "./roads.js";
+import { big } from "./clearing.js";
 import { WORDS, caller } from "./people.js";
-import * as cycle from "./cycle.js";
+import { NEAR, WHY, farOf, grounded, isBeyond, lack, mountOf, owns } from "./cycle.js";
 import { BY, HAPPENED, NEED, happenedSign, mapGlyph, placeSign, trips } from "./mapsigns.js";
-import * as bay from "./bayview.js";
 
-const { NEAR, WHY, farOf, grounded, isBeyond, lack, owns, rides } = cycle;
-const CLASS = { bike: "bike", moto: "moto", grom: "car" }, RIDDEN = { bike: "На велосипеде", moto: "На мотоцикле", grom: "На «Громе»" }, SEEK = { bike: "К велосипеду", moto: "К мотоциклу", grom: "К «Грому»" };
 export const NONE = -2;
 
 // Which of the many woods or mines he is in. An older game does not say so: then it is the first one of its kind.
@@ -25,59 +21,37 @@ export const keyOf = (place, spot) => (isWild(place) ? place + ":" + (spot || sp
 export const signsAt = (s, spot) => (Array.isArray(s.signs) ? s.signs : []).filter((q) => q && q.spot === spot && q.left > 0 && (q.told !== false || q.seen));
 // So far everything is clear: as far as the best thing gets him that he owns.
 export const reachOf = (s) => (owns(s, "grom") ? 150 : RINGS[owns(s, "moto") ? 2 : owns(s, "bike") ? 1 : 0].edge);
-// What he sits on now, part RIDE writes it. As long as nobody does, what he would take.
-export const seat = (s, place) => (typeof s.riding === "string" ? s.riding : rides(s, place));
 
 export function createChart({ g, s, btn, art, at }) {
   // A place that cannot be reached yet: what he needs for it, or the road that has to be free first.
   const closed = (i) => (i > 0 && i !== s.zone ? (grounded(s, i) ? { ride: grounded(s, i) } : lockOf(s, i)) : null);
-  const afoot = (i) => (i !== s.zone && !closed(i) && cycle.afoot?.(s, i)) || "";
-  // From one wood into the other he goes past his own door: that is one road twice, and he has to be able to walk it.
+  // From one wood into the other he goes past his own door: that is one road twice.
   const beside = (i, spot) => i === s.zone && isWild(i) && !!spot && spot !== spotHere(s);
   const trip = (i, spot) => {
     if (!beside(i, spot)) return g.journey(i);
     const home = g.journey(0);
     return home.guide ? { ...home, wait: home.guide } : { ...home, stop: home.road ? 0 : i };
   };
-  // How far the whole road is cleared, and around which of its landmarks somebody still walks about: a sign where it is quiet, a line
-  // that has not grown to its end where it is not. No numbers: nobody tells him how many there are.
-  const fields = (road) => bar(cleared(s, road)) + '<ul class="fields">' + road.groups.map((v, i) => { const n = clearedAt(s, road)[i]; return '<li class="' + (n < 100 ? "" : "ok") + '" data-k="' + shade(n) + '" aria-label="' + v.name + ": " + saying(n).toLowerCase() + '">' + v.name + (n < 100 ? '<i style="width:' + n + '%"></i>' : "<b>" + glyph("check") + "</b>") + "</li>"; }).join("") + "</ul>";
-  // Why it is worth clearing.
-  const reward = (road) => { const list = opensWith(road).filter((i) => lockOf(s, i) === road).map((i) => ZONES[i].name + (grounded(s, i) ? " (нужен " + BY[NEED[farOf(i)]][1].replace("машина", "«Гром»") + ")" : "")); return list.length ? '<p class="note">Очистите дорогу, и откроется: ' + list.join(", ") + ".</p>" : ""; };
   // Somebody has been heard. In a wood he sits where something has happened, or at the first of them.
   const heardAt = (i, spot) => { const who = caller(s, i); if (!who || !isWild(i)) return who; const box = spotsOf(i).find((p) => signsAt(s, p.id).some((q) => ["train", "trailer"].includes(q.kind))) || spotsOf(i)[0]; return box.id === (spot || spotsOf(i)[0].id) ? who : null; };
   const whoIn = (i, spot) => { const t = WORDS[heardAt(i, spot)]?.afar; return t ? '<p class="afar">' + mark("friend") + t + ".</p>" : ""; };
   const kindOf = (kind) => ({ ...HAPPENED[kind], ...g.events?.[kind] });
-  const told = (spot) => signsAt(s, spot).map((q) => { const v = kindOf(q.kind); return '<p class="told"><i>' + happenedSign(q.kind) + "</i><span>" + (v.hint || v.name || "Там что-то случилось") + "<b>" + trips(q.left) + "</b></span></p>"; }).join("");
+  // How many outings it is still there says its sign on the map.
+  const told = (spot) => signsAt(s, spot).map((q) => '<p class="told"><i>' + happenedSign(q.kind) + "</i>" + (kindOf(q.kind).name || "Там что-то случилось") + "</p>").join("");
   const head = (i, name, cls = "") => '<section class="plan ' + cls + '"><small class="risk' + i + '">' + ZONES[i].risk + "</small><h1>" + name + "</h1>";
   // What is to be found there and hardly anywhere else, in six pictures. The rarest thing of all comes first.
   const finds = (i) => '<div class="marks">' + (NEAR.includes(i) && lack(s).length ? '<i class="rare" role="img" aria-label="Части велосипеда, на старых велосипедах">' + mark("bike") + "</i>" : "") + (PLACES[i]?.shows || []).map((k) => '<i class="thing" role="img" aria-label="' + ITEMS[k].name + '">' + art(k) + "</i>").join("") + "</div>";
-  // How he goes, how far it is and how long it takes, and what waits on the way.
-  // sit: what he could go on, as soon as he sits on it.
-  function way({ road, stop, free, guide, wait, tow }, place, spot, sit) {
-    const here = place === s.zone && !beside(place, spot), by = CLASS[sit] ? sit : seat(s, place), how = (road?.by === "foot" ? glyphOf("") : glyphOf(by)), word = road?.by === "foot" || !by ? "Пешком" : RIDDEN[by];
-    if (wait) return '<p class="trail">' + glyph("lock") + "Сначала вернитесь домой вдвоём</p>";
-    if (tow && !here) return '<p class="trail free">' + glyph("check") + tow + " едет за вами и заберёт «Гром». Дорога спокойная</p>";
-    if (guide && !here) return '<p class="trail free">' + glyph("check") + guide + " знает тропу в обход тумана</p>";
-    if (!road) return free && !here ? '<p class="trail free">' + glyph("check") + "Дорога свободна. Безопасно в обе стороны</p>" : "";
-    const { been } = progressOf(s, road), known = been || cleared(s, road) > 0;
-    return (stop === place ? "" : '<p class="note">Дорога туда идёт не прямо. Сначала ' + ZONES[stop].to.toLowerCase() + ".</p>") + '<p class="trail">' + how + "<b>" + road.length + "\u00a0м</b>" + word.toLowerCase().replace("громе", "Громе") + ", около " + Math.round(road.length / (feelOf(road, by || undefined).speed * (road.by === "foot" || !by ? legs(s) : 1))) + "\u00a0с" + (known ? "" : ". В тумане кто-то бродит") + "</p>" + (known ? fields(road) : "") + (sit ? "" : reward(road));
-  }
-  const glyphOf = (by) => (CLASS[by] ? glyph(CLASS[by]) : mapGlyph("foot"));
-  // Another road has to be free first.
-  function barred(place, name, lock) {
-    const ready = !lockOf(s, lock.to), goal = ZONES[lock.to];
-    return head(place, name) + finds(place) + '<p class="info">' + ZONES[place].info + '.</p><p class="trail">' + glyph("lock") + "Пока закрыто</p><p>Сначала очистите дорогу " + goal.to.toLowerCase() + (ready ? "" : ". Она пока тоже закрыта") + ".</p>" + (ready ? fields(lock) : "") +
-      "<footer>" + btn("place:" + keyOf(lock.to), goal.name, "wide") + "</footer></section>";
-  }
-  // Too far for him: why, and what he still needs. What lies at home counts wherever he looks at the map.
-  function tooFar(place, name, { ride }) {
-    if (isBeyond(place)) return bay.beyond(s, { ...ZONES[place], name }, place, WHY[ride], ride === "stable" || ride === "boxed" ? "<footer>" + btn("place:0", "Домой", "gold wide") + "</footer>" : "").replace("</h1><p>", "</h1>" + finds(place) + '<p class="info">');
-    const home = { ...s, zone: 0 }, lock = lockOf(s, place), rare = lack(s).length, ready = !rig.missing(s, "bike").length, top = head(place, name, "far") + finds(place) + '<p class="info">' + ZONES[place].info + '.</p><p class="trail">' + glyph("bike") + WHY[ride] + "</p>", road = lock ? '<p class="note">И очистите дорогу ' + ZONES[lock.to].to.toLowerCase() + ".</p>" : "";
-    if (ride !== "none") return top + road + "<footer>" + (s.zone ? btn("place:0", "Домой", "gold wide") : "") + "</footer></section>";
-    return top + '<div class="tiles"><p><span>Для велосипеда</span>есть / нужно</p>' + Object.entries(BUILDS.bike.cost).map(([k, n]) => { const own = count(home, k) + rig.on(s, "bike", k); return '<i class="' + (own < n ? "short" : "") + '" aria-label="' + ITEMS[k].name + ": " + own + " из " + n + '">' + art(k) + "<b>" + own + " / " + n + "</b></i>"; }).join("") + "</div>" +
-      '<p class="note">' + (rare ? "Обыщите старые велосипеды." : ready ? "Всё есть. Соберите его дома." : "Всё редкое есть. Соберите его дома.") + (lock ? " И очистите дорогу " + ZONES[lock.to].to.toLowerCase() + "." : "") + "</p>" +
-      "<footer>" + (rare ? [[1, "В лес"], [2, "На рудник"]].filter(([i]) => i !== s.zone && !lockOf(s, i)).map(([i, word]) => btn("place:" + keyOf(i), word, "wide")).join("") : "") + "</footer></section>";
+  // Why he does not get there yet, in one line.
+  const why = (sign, line) => '<p class="why">' + sign + "<span>" + line + "</span></p>";
+  // Another road comes first: where that one leads, how far it is cleared, and his thumb gets him there.
+  const first = (place, name, to, road) => head(place, name) + finds(place) + why(glyph("lock"), "Сначала дорога " + ZONES[to].to.toLowerCase() + ": " + cleared(s, road) + "%") +
+    "<footer>" + btn("place:" + keyOf(to), ZONES[to].name, "gold wide") + "</footer></section>";
+  // Too far for him: what he needs, and as long as that is the bicycle what it is made of. What lies at home counts wherever he looks at the map.
+  function tooFar(place, name, ride) {
+    const home = { ...s, zone: 0 }, parts = ride === "none", near = parts && lack(s).length ? [[1, "В лес"], [2, "На рудник"]].filter(([i]) => i !== s.zone && !lockOf(s, i)) : [];
+    return head(place, name, parts ? "far" : "") + finds(place) + why(isBeyond(place) ? BY[NEED[farOf(place)]][0]() : glyph("bike"), WHY[ride]) +
+      (parts ? '<div class="tiles"><p><span>Для велосипеда</span>есть / нужно</p>' + Object.entries(BUILDS.bike.cost).map(([k, n]) => { const own = count(home, k) + rig.on(s, "bike", k); return '<i class="' + (own < n ? "short" : "") + '" aria-label="' + ITEMS[k].name + ": " + own + " из " + n + '">' + art(k) + "<b>" + own + " / " + n + "</b></i>"; }).join("") + "</div>" : "") +
+      "<footer>" + (parts ? near.map(([i, word]) => btn("place:" + keyOf(i), word, "wide")).join("") : s.zone ? btn("place:0", "Домой", "gold wide") : "") + "</footer></section>";
   }
   // Before a run, and before every trip from home, he packs. On a safe way back nobody needs that.
   const packs = (place, spot) => !here(place, spot) && (!s.zone || !!trip(place, spot).road);
@@ -86,14 +60,15 @@ export function createChart({ g, s, btn, art, at }) {
     const [place, spot] = at();
     if (place === NONE) return "";
     const z = ZONES[place], name = spotOf(spot)?.name || z.name, lock = closed(place);
-    if (lock?.ride) return tooFar(place, name, lock);
-    if (lock) return barred(place, name, lock);
-    // Whoever leads somebody home, or waits for the mechanic, walks.
-    const t = trip(place, spot), run = !!t.road, sit = t.wait || t.guide || t.tow ? "" : afoot(place), stay = here(place, spot), word = stay ? "Остаться здесь" : packs(place, spot) ? "Собраться" : place ? "Перейти" : "Домой";
+    if (lock?.ride) return tooFar(place, name, lock.ride);
+    if (lock) { const road = firstLock(s, place); return first(place, name, road.to, road); }
+    const t = trip(place, spot), stay = here(place, spot), past = beside(place, spot) && !!t.road && !t.wait;
+    // The dead hold another road before that one: he comes out where it ends.
+    if (t.road && !past && !stay && t.stop !== place) return first(place, name, t.stop, t.road);
+    const word = stay ? "Остаться здесь" : packs(place, spot) ? "Собраться" : !place ? "Домой" : mountOf(s, place) ? "Ехать" : "Перейти";
     // The way to the other wood leads through his yard, and somebody still waits on it: first he goes home.
-    const past = beside(place, spot) && run && !t.wait, line = sit ? '<p class="trail sit">' + glyphOf(sit) + (cycle.lineOf?.(s, place) || cycle.SIT?.[sit] || "") + "</p>" : "";
-    return head(place, name) + (place ? finds(place) : "") + '<p class="info">' + z.info + ".</p>" + told(spot) + whoIn(place, spot) + line + way(t, place, spot, sit) +
-      "<footer>" + (sit ? btn("sit:" + sit, SEEK[sit] || "Понятно", "gold wide") : past ? btn("place:0", "Домой", "gold wide") : btn("go", word, "gold wide", (!!s.wave || !!t.wait) && !stay)) + "</footer></section>";
+    return head(place, name) + (place ? finds(place) : "") + told(spot) + whoIn(place, spot) + (t.wait ? why(glyph("lock"), "Сначала домой вдвоём") : stay ? "" : big(t.road ? cleared(s, t.road) : 100)) +
+      "<footer>" + (past ? btn("place:0", "Домой", "gold wide") : btn("go", word, "gold wide", (!!s.wave || !!t.wait) && !stay)) + "</footer></section>";
   }
 
   // Of the many woods and mines the one to show first: where he is, where somebody has been heard, where something has happened,
@@ -106,15 +81,16 @@ export function createChart({ g, s, btn, art, at }) {
 
   // ---------- the pins ----------
   const pin = ({ key, zone, name, spot }) => {
-    const [place, chosen] = at(), i = zone, lock = closed(i), me = i === s.zone && spot === spotHere(s), who = i > 0 && heardAt(i, spot), sit = i > 0 && afoot(i), task = i !== s.zone && i === g.aim?.();
+    const [place, chosen] = at(), i = zone, lock = closed(i), me = i === s.zone && spot === spotHere(s), who = i > 0 && heardAt(i, spot), task = i !== s.zone && i === g.aim?.();
     // What he needs to get there, or that another road comes first. Everything else shows what it is.
     const sign = me ? mapGlyph("near") : lock ? (lock.ride && farOf(i) ? BY[NEED[farOf(i)]][0]() : glyph("lock")) : placeSign(i);
-    return '<button data-op="place:' + key + '" data-pin="' + key + '" class="pin ' + (lock ? "shut" : "risk" + i) + (me ? " me" : "") + (i === place && (spot || null) === (chosen || null) ? " on" : "") + '"><i>' + sign + "</i><span>" + name + "</span>" + (me ? "<small>Вы здесь</small>" : "") + (task ? "<b></b>" : "") + (sit ? "<u>" + glyphOf(sit) + "</u>" : "") + (who === "lodge" ? '<em class="plume" aria-hidden="true">' + "<b></b>".repeat(5) + "</em>" : "") + (who ? '<em class="who">' + mark("friend") + "</em>" : "") + "</button>";
+    return '<button data-op="place:' + key + '" data-pin="' + key + '" class="pin ' + (lock ? "shut" : "risk" + i) + (me ? " me" : "") + (i === place && (spot || null) === (chosen || null) ? " on" : "") + '"><i>' + sign + "</i><span>" + name + "</span>" + (me ? "<small>Вы здесь</small>" : "") + (task ? "<b></b>" : "") + (who === "lodge" ? '<em class="plume" aria-hidden="true">' + "<b></b>".repeat(5) + "</em>" : "") + (who ? '<em class="who">' + mark("friend") + "</em>" : "") + "</button>";
   };
   const pins = () => PINS.map(pin).join("");
   // What has been announced: it glows, and everybody sees how long it is still there.
   const news = () => PINS.filter((p) => p.spot).flatMap((p) => signsAt(s, p.spot).map((q) => '<button data-op="place:' + p.key + '" data-news="' + p.spot + '" class="news ' + q.kind + '" aria-label="' + p.name + ": " + (kindOf(q.kind).name || "") + ", " + trips(q.left) + '">' + "<i>" + happenedSign(q.kind) + "</i><span>" + trips(q.left) + "</span></button>")).join("");
-  const rings = () => RINGS.map(({ by }, i) => '<em class="ring" data-ring="' + i + '">' + BY[by][0]() + BY[by][1] + "</em>").join("");
+  // Whoever has a bicycle goes nowhere on foot any more.
+  const rings = () => RINGS.map(({ by }, i) => (by === "foot" && owns(s, "bike") ? "" : '<em class="ring" data-ring="' + i + '">' + BY[by][0]() + BY[by][1] + "</em>")).join("");
   const view = () => '<div class="atlas" data-op="ground"><div class="pins">' + rings() + pins() + news() + "</div></div>" + '<button data-op="whole" class="whole" aria-label="Вся карта"><i>' + mapGlyph("whole") + "</i><i>" + mapGlyph("near") + "</i></button>" + card();
 
   // What the landscape has to know of his game, see build() in mapland.js.

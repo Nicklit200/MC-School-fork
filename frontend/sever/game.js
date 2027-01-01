@@ -18,7 +18,7 @@ import { arm } from "./gunparts.js";
 import { KITS } from "./kits.js";
 import { gradeOf, rareOf } from "./rarity.js";
 import { ROADS, RUN, cleared, firstLock, isRun, lockOf, opensWith, leg, trip } from "./roads.js";
-import { BACK, FORGOT, NEWS, SIT, TIGHT, WHY, afoot, awaits, busyAt, came, carried, depart, grounded, isBeyond, isFar, lack, lineOf, mount, oiled, owed, takeOf } from "./cycle.js";
+import { BACK, NEWS, TIGHT, WHY, awaits, busyAt, came, carried, depart, grounded, isBeyond, isFar, lack, mount, mountOf, oiled, owed, takeOf } from "./cycle.js";
 import { PAINTS, ROAR, TITLE as LOUD, chore, dents, hang, mend as steelIt, paint, runs, shape, towed } from "./grom.js";
 import { LIE } from "./wheels.js";
 import { SMALL } from "./nodes.js";
@@ -39,7 +39,7 @@ import { boxAt, haul } from "./mine.js";
 import { label as mineLine, tale, until } from "./cart.js";
 import { blow, createGlints, lie } from "./titan.js";
 import { BROUGHT, LEFT, card as verdict, fogged } from "./doom.js";
-import { arrange, attempt, bounty, bring, fillOf, grant, isLoot, knows, lacking, pack, produce, room, spoils, stow, tally, taught, times as fold, used as taken, where as stayed, wider } from "./stock.js";
+import { arrange, attempt, bounty, bring, fillOf, grant, isLoot, knows, lacking, pack, produce, room, spoils, stow, tally, taught, times as fold, used as taken, where as stayed, wider, pluck } from "./stock.js";
 import { createSpit } from "./flames.js";
 import { createLife } from "./life.js";
 import { createSettle } from "./settle.js";
@@ -637,6 +637,7 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
     if (await renew(i, trial && { road: road.id, trial }, goal2)) return;
     veil.className = "";
     away = paused = false;
+    stays();
     return fail("Нет связи. Попробуйте ещё раз");
   }
   // On whatever he sits, and where that has broken down he goes on foot, also when he tries once more.
@@ -711,8 +712,6 @@ function travel(i, spot = null) {
   const { road, back, stop, wait } = journey(i);
   if (wait) return say("Сначала вернитесь домой вдвоём");
   if (i !== s.zone && grounded(s, i)) return say(WHY[grounded(s, i)]);
-  // Something of his gets there, but he does not sit on it: then the mark leads to it.
-  if (i !== s.zone && stand(i)) { toward(stand(i)); return say(lineOf(s, i)); }
   if (i && i !== s.zone && lockOf(s, i)) return say("Сначала очистите дорогу " + ZONES[lockOf(s, i).to].to.toLowerCase());
   if (isWild(i)) s.bound = spot || null;
   if (!s.zone && i) {
@@ -724,8 +723,8 @@ function travel(i, spot = null) {
     lighten(s);
     pack(s);
   }
-  // He leaves on what he sits on, over a road that is not free with a canister in the tank.
-  if (i !== s.zone) { if (s.riding) event("once:rode"); mount(s, i, !!road); }
+  // He leaves on what gets him there, wherever that stands, over a road that is not free with a canister in the tank.
+  if (i !== s.zone) { sets(mountOf(s, i)); if (s.riding) event("once:rode"); mount(s, i, !!road); }
   if (road) return void runRoad(stop, road, { back, spot: stop === i ? spot : null });
   // All of it is free. On the motorcycle or in the car he rides the last stretch, one tap takes him there at once.
   const lap = !mate && ["moto", "grom"].includes(s.riding) && i !== s.zone && leg(s, s.zone, i);
@@ -743,12 +742,22 @@ function travel(i, spot = null) {
       if (await renew(i, null, spot)) return;
       veil.className = "";
       away = paused = false;
+      stays();
       return fail("Нет связи. Попробуйте ещё раз");
     }
     clearTimeout(patience);
     arrive(i, spot);
   }, 420);
 }
+// What he sets out on he sits on from this moment, and what he sat on before stays where it is.
+function sets(k) {
+  if (k === s.riding) return;
+  if (saddle.busy) saddle.leave();
+  if (cars.sat) cars.leave();
+  s.riding = k;
+}
+// He has not got away: he still stands where he stood.
+const stays = () => { if (!saddle.on && !cars.sat) s.riding = ""; };
 // For tests: whoever arrives gets off at once.
 let lands = false;
 // spot: which of the woods or mines it is, for wild.js.
@@ -760,7 +769,7 @@ function arrive(i, spot = null) {
   // What he comes in on. Until the place is laid out he is on his feet.
   const by = s.riding;
   s.riding = "";
-  toward();
+  onward();
   parts.hide();
   // What the masters could do until now they have done with what was there: what he brings comes after that.
   mastered(works.work(s));
@@ -779,7 +788,7 @@ function arrive(i, spot = null) {
   // A storehouse that has got ready meanwhile has its places before he puts anything away. Every other part waits for his eyes.
   if (!i && s.site?.id === "store" && site.work(s)) s.ready = site.finish(s);
   const parted = i ? "" : brings(), got = i || !s.count["open:chest"] ? null : { moved: [], lack: [], from: homeMade() };
-  if (parted) { const [who, more] = rig.fitting(parted, rig.fitsNow(s)[parted]); got?.from.push({ who, things: [], more, lack: [], first: true }); stood = parted; soughtAt = clock; }
+  if (parted) { const [who, more] = rig.fitting(parted, rig.fitsNow(s)[parted]); got?.from.push({ who, things: [], more, lack: [], first: true }); stood = parted; stoodAt = clock; }
   const paid = i ? null : rig.swap(s);
   if (paid && got) got.from.push({ who: "За схему", things: Object.entries(paid), more: "", lack: [] });
   if (tow && got) got.from.unshift({ who: FOLK.mechanic.name, things: [], more: "притащил «Гром» на тросе, нужна сталь", lack: [] });
@@ -1637,8 +1646,6 @@ function around(far = 4.5) {
   for (const o of locks) if (!o.door.free && near(o) && (o.door.a === R || o.door.b === R || (!R && (!o.door.a || !o.door.b)))) list.push(o);
   return list;
 }
-// At home there is nothing in the boxes of what he rides, everything lies on the shelves. So the bench beside them comes first.
-const empty = (o) => !s.zone && ["bike", "moto"].includes(o.t) && !o.built?.store?.some(Boolean);
 function nearest() {
   // Whoever sits in a car or pushes one has no hand free.
   if (taken2()) return null;
@@ -1652,7 +1659,7 @@ function nearest() {
     if (!actionable(o) || (o.t === "corpse" && o.fall < 1)) continue;
     const g = gap(o);
     if (g > reachOf(o)) continue;
-    const ahead = Math.cos(Math.atan2((o.desk || o).x - s.x, (o.desk || o).z - s.z) - facing), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" ? (pit.most(s) ? 0.45 : 1.05) : 0) - (o.piece ? 0.8 : knocks.able(o) ? 1.6 : 0) - (o.t === "shop" && patrol.on ? 1.6 : 0) + (o.t === "car" ? { boot: 0.1, seat: 0.3, fix: 0.5, strip: 0.6, push: 1 }[o.what] : o.t === "saddle" ? (o.of.housed ? 0.25 : -0.15) : 0) + (isFort(o.built) || o.ruin || o.leads || empty(o) ? 1.1 : o.t === "corpse" ? (o.beast ? -0.45 : 0.25) : 0);
+    const ahead = Math.cos(Math.atan2((o.desk || o).x - s.x, (o.desk || o).z - s.z) - facing), d = g - reachOf(o) - ahead * 0.35 + (o.node?.tool && !findTool(s, o.node.tool) ? 1.2 : 0) + (o.t === "fire" ? (pit.most(s) ? 0.45 : 1.05) : 0) - (o.piece ? 0.8 : knocks.able(o) ? 1.6 : 0) - (o.t === "shop" && patrol.on ? 1.6 : 0) + (o.t === "car" ? { boot: 0.1, seat: 0.3, fix: 0.5, strip: 0.6, push: 1 }[o.what] : o.t === "saddle" ? (o.of.housed ? 0.25 : -0.15) : 0) + (isFort(o.built) || o.ruin || o.leads ? 1.1 : o.t === "corpse" ? (o.beast ? -0.45 : 0.25) : 0);
     if (d < bd) { bd = d; best = o; }
   }
   // At a bed where everything only grows he can talk to the one who hoes it.
@@ -1925,6 +1932,8 @@ function openStore(o) {
   // Whose box it is stands over it as a picture as well, and what nobody expects in it glows.
   if (o.box) Object.assign(list, { art: "box-" + o.box, gift: o.gift });
   const grom = o.t === "truck" && runs(s);
+  // At home he packs the box of what he rides: all he owns stands beside it, see pack.js. Whatever he puts there stays there.
+  if (!s.zone && (grom || (["bike", "moto"].includes(o.t) && o.built))) return panel.open("boot", { box: grom ? "grom" : o.t, onClose: () => { event(key); changed(); } });
   panel.open("store", { ...(o.t === "bike" || o.t === "moto" ? { art: o.t } : grom ? { art: "grom" } : {}), name: o.t === "bike" ? "Багажник" : o.t === "moto" ? "Сумки мотоцикла" : grom ? "Багажник «Грома»" : o.t === "corpse" ? o.name : o.name || NODES[o.t]?.name || { crate: "Старый ящик", cache: "Красный ящик" }[o.t], list, loot: !!o.loot || o.t === "corpse", once: (o.t === "truck" && !grom) || o.t === "gift", only: o.store === "closet" ? WEARS : null, onClose: () => {
     if ((o.loot || o.t === "corpse") && !list.some(Boolean)) finish(o);
     if (key) event(key);
@@ -1995,7 +2004,7 @@ const yieldOf = ({ gives: [, n, more = 0] }) => n + (Math.random() < more + (buf
 // What it gives goes into the backpack, at home onto the shelves. Nothing when there is no room for any of it.
 function reap({ node }) {
   // more: one on top, because he knows how to do it.
-  const [k] = node.gives, more = skill.lucky(s) ? 1 : 0, n = yieldOf(node) + more, had = sumOf(s.bag, k), got = n - bring(s, k, n);
+  const [k] = node.gives, more = skill.lucky(s) ? 1 : 0, n = yieldOf(node) + more, had = sumOf(s.bag, k), got = n - pluck(s, k, n);
   if (got) return { n: got, home: sumOf(s.bag, k) === had, more: more && got === n };
   setAuto(false);
   fail(nowhere());
@@ -2223,7 +2232,7 @@ function rest() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = o
 // What he had no room for out there lies on the ground, see dropped.js.
 const dropped = createDropped({ s, play, fail, changed, gain, finish: (o) => finish(o), give: (k, n, w) => give(s, k, n, w), get facing() { return facing; }, get world() { return world; } });
 // The rare parts of the bicycle and the moment he finds one, see parts.js.
-const parts = createParts({ s, play, speak, changed, bring, burst, fail, art: (k) => panel.art(k), toward: (k) => toward(k), float: (text, cls, k) => float(s, text, cls, k), gain, marks: () => cars.grom, task: () => current(s)?.tasks[0].key, busy: () => !!panel.mode || placing || away || !!runner, get world() { return world; } });
+const parts = createParts({ s, play, speak, changed, bring, burst, fail, art: (k) => panel.art(k), float: (text, cls, k) => float(s, text, cls, k), gain, marks: () => cars.grom, task: () => current(s)?.tasks[0].key, busy: () => !!panel.mode || placing || away || !!runner, get world() { return world; } });
 // The window of the base, and how a part of the house grows, see basewin.js and growth.js.
 const freeze = (on, name) => { setAuto(false); rest(); placing = on; paused = on || away; hudAt = 0; if (name) document.body.classList.toggle(name, on); };
 const base = createBase({
@@ -2340,7 +2349,7 @@ const cars = createCars({
   // As long as it does not run he puts it together in its own picture, see rigview.js.
   fix() { if (!runs(s)) { bubble.quiet(s); return rigs.open("grom"); } if (!chore(s).k) return panel.open("craft", { tab: "carbay", recipe: "grom" }); garage("mend"); },
   // He sits in it and wants to go.
-  drive() { if (s.wave) return say("Сначала отбейте атаку"); halt(); const to = goalZone(); panel.open("map", { place: s.zone ? 0 : isFar(to) ? to : Math.max(1, ZONES.findIndex((z, i) => isFar(i) && !lockOf(s, i))) }); },
+  drive() { chooses(); },
   // Everybody can see how far the horn reaches, and who has heard it.
   rings: (c, r) => kinds.ring(c, foot(c), r, 0xffd257), heard: (f) => { if (!hidden(f) && dist(f) < 22) float(f, "!", "spot"); }, crowd: (c) => patrol.horn(c),
   ring: (at) => kinds.ring(at, floorY, 1, 0xff5a40, [0.5, 0.75]), nameOf: (o) => (isTree(o.t) ? "дерево" : o.wall ? "стена" : o.door ? "дверь" : (titleOf(o) || o.name || (o.car ? "машина" : "")).replace(/^[А-ЯЁ](?=[а-яё])/, (c) => c.toLowerCase()) ), known: () => hunted(10),
@@ -2360,7 +2369,7 @@ function roars() {
     banner(FOLK.mechanic.name + ": «" + ROAR + "»", LOUD[0]);
     const he = resident("mechanic");
     if (he) bubble.say(he, ROAR, 2.6);
-    later.push({ t: TITLE + 0.4, then: () => { speak("Вот теперь поедем."); toward("grom"); } });
+    later.push({ t: TITLE + 0.4, then: () => { speak("Вот теперь поедем."); } });
     changed();
   });
 }
@@ -2403,7 +2412,7 @@ const helpers = {
 };
 // The bicycle and the motorcycle: he sits on them and rides himself, see saddle.js.
 const saddle = createSaddle(Object.setPrototypeOf({
-  fail, puff: puffs.add, store: (o) => openStore(o), tune: () => panel.open("craft", { tab: "garage", recipe: "moto" }), note: (k) => event(k), hurt: (n, from) => damage(n, from), get time() { return clock; }, going: driving.going, folk: driving.folk, ram, pull: driving.pull, hush: driving.hush,
+  fail, hunted, whither: () => chooses(), puff: puffs.add, store: (o) => openStore(o), tune: () => panel.open("craft", { tab: "garage", recipe: "moto" }), note: (k) => event(k), hurt: (n, from) => damage(n, from), get time() { return clock; }, going: driving.going, folk: driving.folk, ram, pull: driving.pull, hush: driving.hush,
 }, helpers));
 const ally = createAlly(helpers), moment = createMoment(helpers);
 // With a wrench he takes apart the cars that stand out there, right where they stand, and everything around him goes on, see stripview.js.
@@ -2557,9 +2566,6 @@ const panel = createPanel({
   leave: () => { save(); $("overlay").dispatchEvent(new Event("leave")); },
   reset() { wiped = true; try { for (const k of [KEY, LAST, OLD]) localStorage.removeItem(k); } catch { /* Storage may be blocked. */ } location.reload(); },
   journey, hands,
-  // The mark leads to what he has to sit on: a tap on the line of a place he cannot walk to, see lineOf() in cycle.js. stand: what
-  // that is for a place, "" when he can set out for it as he is.
-  toward, stand: (i) => stand(i),
   // What he needs for his task: the window before an outing reminds him of it.
   tools: () => goal().tools,
   // The road without a journey: for a quick look at it, with things that are lent.
@@ -2634,7 +2640,7 @@ $("quest").onclick = (e) => {
   const lines = [...(current(s) ? ["main"] : []), ...errands(s).map((e) => e.line)];
   if (lines.length < 2 || s.follow) return OPEN.journal();
   s.track = lines[(Math.max(0, lines.indexOf(s.track)) + 1) % lines.length];
-  toward();
+  onward();
   play("click");
 };
 // Travelling starts at the green border only.
@@ -2659,7 +2665,7 @@ window.addEventListener("keydown", (e) => {
   if (["Space", "ArrowUp", "ArrowDown"].includes(k)) e.preventDefault();
   if (placing) return base.on ? base.key(e) : undefined;
   if (!paused && !e.repeat && (cars.key(k) || saddle.key(k))) return;
-  if (k === "Escape") return panel.mode ? panel.close() : undefined;
+  if (k === "Escape") return panel.mode ? panel.out() : undefined;
   const views = { KeyI: ["bag", OPEN.pack], Tab: ["bag", OPEN.pack], KeyC: ["craft", OPEN.craft], KeyJ: ["journal", OPEN.journal], KeyK: ["skills", OPEN.skills] }[k];
   if (views && !e.repeat && !["look", "dialog"].includes(panel.mode)) { e.preventDefault(); return panel.mode === views[0] ? panel.close() : views[1](); }
   if (paused || e.repeat || innerWidth <= innerHeight) return;
@@ -2907,17 +2913,19 @@ const FLEE = 0.7;
 let fleeAt = 0;
 // What he rides stands as soon as the map lies before him.
 const halt = () => { if (saddle.body) saddle.body.v = 0; cars.front?.hold(); };
-// Where he would go if nothing calls him anywhere: home, or as far as what he sits on gets him.
-const next2 = () => { const far = s.riding ? ZONES.findIndex((z, i) => isFar(i) && !lockOf(s, i) && !grounded(s, i) && !afoot(s, i)) : -1; return s.zone ? 0 : far > 0 ? far : 1; };
-// He has been told to sit on something: the mark stands over it until he does, or until he has had other things to do for a while.
+// Where he would go if nothing calls him anywhere: home, or as far as what he has gets him, if he sits on something already as far as that does.
+const next2 = () => { const far = s.zone ? 0 : ZONES.findIndex((z, i) => { const k = isFar(i) && !lockOf(s, i) && mountOf(s, i); return k && (!s.riding || k === s.riding); }); return s.zone ? 0 : far > 0 ? far : 1; };
+// He sits on what he wants to ride, or stands at the border: the map lies before him, and he chooses where to go.
+function chooses() {
+  if (s.wave) return say("Сначала отбейте атаку");
+  halt();
+  panel.open("map", { place: goalZone() ?? next2() });
+}
+// He has brought something that fits: the mark stands over the stand of that, "moto" or "grom", see brings(), until he has had other things
+// to do for a while.
 const RECALL = 60;
-// stood: the one whose stand he should look at, "moto" or "grom", see brings().
-let sought = "", soughtAt = 0, stood = "";
-function toward(k = "") { sought = ["bike", "moto", "grom"].includes(k) ? k : ""; stood = ""; soughtAt = clock; hudAt = 0; }
-// What he has to sit on before he can set out for a place, or nothing: as afoot() in cycle.js says, but nobody is ever held by
-// something that is not there.
-const stand = (i) => { const k = mate ? "" : afoot(s, i); return k && k !== "feet" && s.zone && !mount2(k).at ? "" : k; };
-const mount2 = (k) => { const c = k === "grom" && cars.grom; return { at: k === "grom" ? c && { ...beside2(c, c.m.hw, c.m.door), high: 1.6, l: 0 } : saddle.where(k), tip: SIT[k] }; };
+let stood = "", stoodAt = 0;
+const onward = () => { stood = ""; stoodAt = clock; hudAt = 0; };
 function rim() {
   const limit = world.edge + 1.2, at = cars.front || s;
   if (at === s) {
@@ -2928,15 +2936,12 @@ function rim() {
   const out = Math.max(Math.abs(at.x), Math.abs(at.z)) > world.edge + 0.6;
   // With somebody to bring home only the path by which they came leads out.
   const path = mate && ally.gateway(), stuck = mate && (mate.down ? form(mate.k, "Он ранен. Вернитесь и поднимите его", "Она ранена. Вернитесь и поднимите её") : Math.hypot(s.x - path.x, s.z - path.z) > 8 ? "Домой вдвоём только той же дорогой, которой вы пришли" : !ally.free ? "Дорогу держат зомби. Прорвитесь вдвоём" : dist(mate) > 7 ? form(mate.k, "Дождитесь его: он ещё идёт", "Дождитесь её: она ещё идёт") : "");
-  // What he has come on he does not leave behind: he says so, and the mark leads to it.
-  const left2 = out && s.zone && stand(0);
-  if (left2) { if (!atEdge) { atEdge = "wait"; speak(FORGOT[left2]); toward(left2); } return; }
   // "wait": something holds him back. As soon as nothing does the map opens by itself, he need not step back and come again.
   if (out && stuck) { if (!atEdge) say(stuck); if (atEdge !== true) atEdge = "wait"; }
   // One step back too far in a fight does not lay the map over it. Who goes on running over the border wants to get away.
   const pushes = (Math.abs(at.x) > world.edge + 0.6 ? going[0] * Math.sign(at.x) : 0) + (Math.abs(at.z) > world.edge + 0.6 ? going[1] * Math.sign(at.z) : 0) > 0.5;
   if (!out || !pushes) fleeAt = clock;
-  if (out && !stuck && atEdge !== true && !s.wave && (!hunted(7) || clock - fleeAt > FLEE)) { atEdge = true; halt(); $("toast").className = ""; panel.open("map", { place: goalZone() ?? next2() }); }
+  if (out && !stuck && atEdge !== true && !s.wave && (!hunted(7) || clock - fleeAt > FLEE)) { atEdge = true; $("toast").className = ""; chooses(); }
   if (!out && Math.max(Math.abs(at.x), Math.abs(at.z)) < world.edge) atEdge = false;
 }
 // lean: to which side the hero got past the last thing that stood at an angle.
@@ -3267,19 +3272,14 @@ const sideways = () => !!errand(s) && (s.track !== "main" || !!s.follow || !curr
 // A place that is still closed: the mark leads to the road that has to be cleared first.
 function goal() {
   const locked = (v) => (v.zone ? firstLock(s, v.zone) : v.clear || null);
-  if (sought && (s.riding === sought || mate || clock - soughtAt > RECALL || !mount2(sought).at)) sought = "";
-  if (sought) return mount2(sought);
   // He has brought something that fits: for a while the mark leads to the stand, whatever he is after.
-  if (stood && (s.zone || mate || clock - soughtAt > RECALL || !rig.fitsNow(s)[stood] || !toStand(stood).at)) stood = "";
+  if (stood && (s.zone || mate || clock - stoodAt > RECALL || !rig.fitsNow(s)[stood] || !toStand(stood).at)) stood = "";
   if (stood) return toStand(stood);
   let g = target();
   // Too far for somebody on foot: the bicycle comes first.
   const far = !mate && grounded(s, g.zone);
   if (far) g = toBike(far);
   let lock = locked(g);
-  // It stands ready: first he has to sit on it, wherever he wants to go from here.
-  const to = lock ? (s.zone === lock.to ? lock.from : lock.to) : g.zone, up = to !== undefined && to !== s.zone && !(g.tip && g.at) && stand(to);
-  if (up && up !== "feet") return mount2(up);
   // With somebody to bring home there is no way to any other place.
   if (mate && s.zone) return mate.down ? { at: mate, tip: form(mate.k, "Поднимите его", "Поднимите её") } : !s.follow.go ? (hunted(7) ? { tip: "Сначала отбейтесь" } : bubble.busy ? {} : { at: mate }) : { at: ally.brink(), tip: ally.tip };
   // Nobody frees a road with empty hands.
@@ -4093,6 +4093,6 @@ export const ready = textures.then(async () => {
   requestAnimationFrame(loop);
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);
-// travel: as if he had sat on whatever he needs for it, and there he gets off, for tests. leave: as he is.
-if (import.meta.env.DEV) window.sever = { kill, get corpses() { return corpses; }, cam, R, rig, rigs, racks, base, growth, scaffold, handiwork, crafts, site, stands, relay, raisePart, s, scene, level, roast, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel: (i, spot) => { const k = afoot(s, i); lands = true; if (["bike", "moto", "grom"].includes(k)) s.riding = k; else if (k === "feet") s.riding = ""; return i > 7 && i !== s.zone && grounded(s, i) ? prepare(i, sharp()).then(() => arrive(i, spot)) : travel(i, spot); }, leave: travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, place, make, give: (k, n) => give(s, k, n), render: () => { R.setClearColor(scene.fog.color, 1); R.render(scene, cam); }, info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
-if (import.meta.env.DEV) Object.defineProperties(Object.assign(window.sever, { siege, strips, knocks, table, founding, orders, cars, saddle, toward, hurtHero: (n, by) => damage(n, "зомби", by), press: (v) => (using = v), stick: (x, z) => (joy = { x, z }), life, plots, combine: den.of("cab"), patrol, load, ally, moment, bubble, invite, say, news, hero: () => hero, turned: () => turned, unbar, kill, kinds, circuit, happening, arrive, R, hit: kill, hud }), { slowed: { get: () => slowed }, aim: { get: () => aim } });
+// travel: where he arrives he gets off at once, for tests. leave: as in the game.
+if (import.meta.env.DEV) window.sever = { kill, get corpses() { return corpses; }, cam, R, rig, rigs, racks, base, growth, scaffold, handiwork, crafts, site, stands, relay, raisePart, s, scene, level, roast, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel: (i, spot) => { lands = true; return i > 7 && i !== s.zone && grounded(s, i) ? prepare(i, sharp()).then(() => arrive(i, spot)) : travel(i, spot); }, leave: travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, place, make, give: (k, n) => give(s, k, n), render: () => { R.setClearColor(scene.fog.color, 1); R.render(scene, cam); }, info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
+if (import.meta.env.DEV) Object.defineProperties(Object.assign(window.sever, { siege, strips, knocks, table, founding, orders, cars, saddle, hurtHero: (n, by) => damage(n, "зомби", by), press: (v) => (using = v), stick: (x, z) => (joy = { x, z }), life, plots, combine: den.of("cab"), patrol, load, ally, moment, bubble, invite, say, news, hero: () => hero, turned: () => turned, unbar, kill, kinds, circuit, happening, arrive, R, hit: kill, hud }), { slowed: { get: () => slowed }, aim: { get: () => aim } });
