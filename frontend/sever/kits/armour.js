@@ -61,9 +61,10 @@ export const ROWS = [1.266, 1.176], HALF = 0.148;
 export function strips({ one = 1, two = 1 }, put = V) {
   return [one, two].map((run, k) => ["shiny", TAPE, [0.021, 0.0205, -0.0205, -0.021].map((h, j) => row(18, -1, 1).map((u) => { const s = k ? -1 : 1, x = s * mix(-HALF, HALF, min((s * u + 1) / 2, run)), top = 0.01 + 0.012 * max(over(x, ROWS[k] - 0.022), over(x, ROWS[k] + 0.022)); return put([x, ROWS[k] + h * (run > 0.001 ? 1 : 0), 0.006 + top - (j % 3 ? 0 : 0.006)], 0.004); })).map((r) => (k ? r : r)), { low: 0.5, fade: 0, worn: 0.25 }]);
 }
-// The roll they come from, lying flat: its middle is [0, 0] of the paper.
+// The roll they come from, lying flat, where it lies before.
+export const ROLL = [0.15, 0.165];
 export function tapeRoll() {
-  const ring = (r, x) => row(21, 0, 2 * P - (2 * P) / 22).map((w) => [cos(w) * r, sin(w) * r, x]), low = -0.03, top = -0.078;
+  const ring = (r, x) => row(21, 0, 2 * P - (2 * P) / 22).map((w) => [ROLL[0] + cos(w) * r, ROLL[1] + sin(w) * r, x]), low = -0.03, top = -0.078;
   return [["shiny", TAPE, [ring(0.07, low), ring(0.07, top + 0.004), ring(0.066, top), ring(0.046, top), ring(0.044, top + 0.003)], { ring: true, fade: 0 }], ["plain", 0xcaa976, [ring(0.0445, top + 0.002), ring(0.0365, top + 0.002), ring(0.0355, low)], { ring: true, fade: 0 }], ...[0.052, 0.059].map((r) => ["shiny", 0x245488, [ring(r + 0.0016, top - 0.0006), ring(r, top - 0.0006)], { ring: true, fade: 0, fine: true }])];
 }
 // The front: a plate in its cover, three pouches. slack: how loose it still lies, so the iron below shows through.
@@ -157,7 +158,7 @@ export function chin({ swing = 0, spin = 0 }) {
 // The band as it lies there, rolled up like a snail, its end stands off. left: how much of it is still there, turn: how far it has turned.
 export function coil({ left = 1, turn = 0, in: on = 0 }) {
   const [a0, b0] = on ? COIL : [0, 0.05], n = 54, R = 0.026 + 0.05 * sqrt(max(0, left)), pts = row(n).map((v) => { const w = -v * 9 * P - turn - P / 2, r = mix(0.014, R, v) * (1 + (on ? 0 : 0.5 * max(0, v - 0.94) / 0.06)); return [a0 + cos(w) * r, b0 - sin(w) * r]; }), skin = (x, z) => pts.map(([a, b]) => [a, b, x, z]);
-  return [["cloth", BAND, [skin(-0.056, -0.056), skin(-0.008, -0.008)], { thick: 0.0062 }], ["plain", 0x2e2a20, [[1, 0.9], [0.06, 0.05]].map(([r, h]) => row(15, 0, 2 * P).map((w) => [a0 + cos(w) * R * 0.93 * r, b0 - sin(w) * R * 0.93 * r, -0.02 * h - 0.008, -0.02])), { fine: true }]];
+  return [["cloth", BAND, [skin(-0.056, -0.056), skin(-0.008, -0.008)], { thick: 0.0062, fine: true }], ["plain", 0x2e2a20, [[1, 0.9], [0.06, 0.05]].map(([r, h]) => row(15, 0, 2 * P).map((w) => [a0 + cos(w) * R * 0.93 * r, b0 - sin(w) * R * 0.93 * r, -0.02 * h - 0.008, -0.02])), { fine: true }]];
 }
 
 // ---------------------------------------------------------------- the heavy armour

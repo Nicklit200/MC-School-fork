@@ -123,7 +123,13 @@ const turned = (e) => (rows) => (e > 0 ? rows : other(rows)), foot = (e, lift = 
 const steps = (l) => (Array.isArray(l) ? l : [l, l]);
 // His low boots. lift: how high each of them still hangs, the one behind first.
 export function low({ lift = 0 }) { const h = steps(lift); return [-1, 1].map((e, i) => ["leather", BLACK, turned(e)(LOW).map((r) => r.map((p) => foot(e, h[i])(p))), { ring: true, low: 0.35, fade: 0.1 }]); }
-export function sole({ lift = 0 }) { const h = steps(lift); return [-1, 1].flatMap((e, i) => [["plain", RUBBER, turned(e)(SOLE).map((r) => r.map((p) => foot(e, h[i])(p, 0.002))), { ring: true, low: 0.25, fade: 0.1 }], ["plain", 0x211d18, [foot(e, h[i])([e * 0.107, 0, 0.06])].map((m) => turned(e)(SOLE).slice(2).map((r) => r.map((p) => foot(e, h[i])(p, 0.002)))).flatMap((l) => [l[0], l[0].map(() => foot(e, h[i])([e * 0.107, 0, 0.06]))]), { ring: true, low: 0, fine: true }]]); }
+export function sole({ lift = 0 }) {
+  const h = steps(lift);
+  return [-1, 1].flatMap((e, i) => {
+    const rows = turned(e)(SOLE).map((r) => r.map((p) => foot(e, h[i])(p, 0.002))), mid = foot(e, h[i])([e * 0.107, 0, 0.06]), seen = rows.map((r) => (e > 0 ? r.slice(3) : r.slice(0, 9)));
+    return [["plain", RUBBER, rows, { ring: true, low: 0.25, fade: 0.1, lines: [seen[1], seen[2]] }], ["plain", 0x211d18, [rows[2], rows[2].map(() => mid)], { ring: true, low: 0, fine: true }]];
+  });
+}
 // What he had in them: pale socks and short laces.
 const bar = (e, [[x, y, z], [u, v, w]], put, r, hex) => ["plain", hex, tube(row(3).map((t) => put([e * mix(x, u, t), mix(y, v, t), mix(z, w, t) + 0.003 * sin(t * P)], 0.004)), r, 6), { ring: true }];
 export function socks({ lift = 0 }) { const h = steps(lift); return [-1, 1].flatMap((e, i) => [["cloth", SOCK, turned(e)(CUFF).map((r) => r.map((p) => foot(e, h[i])(p))), { ring: true, low: 0.4 }], ...[[0.0925, 0.127], [0.12, 0.078], [0.152, 0.053]].map(([y, z], k) => bar(e, [[0.09 - k * 0.003, y, z], [0.131 - k * 0.003, y, z - 0.005]], foot(e, h[i]), 0.0068, LACE))]); }
@@ -158,5 +164,5 @@ export const lacing = () => HIGH.map((_, k) => { const [l, r] = holes(k, 6); ret
 // The same leather once more, polished: a skin over all of it in which the lamp stands, sharp like in a mirror.
 export const TIPS = [-1, 1].map((e) => stand([e * 0.096, 0.086, 0.15]).slice(0, 2));
 export function polish() {
-  return [-1, 1].flatMap((e) => [["leather", 0xffffff, turned(e)(LOW.slice(3)).map((r) => r.map((p) => foot(e)(p, 0.0012))), { ring: true, low: 0.16, fade: 0, lit: mirror(0x37352f, 0x6d6f6c) }], ["leather", 0xffffff, turned(e)(finer(SHAFT, 2, 1, { ring: true }).map((r) => flap(r, 6))).map((r) => r.map((p) => stand(p, 0.0032))), { low: 0.16, fade: 0, lit: mirror(0x37352f, 0x6d6f6c) }]]);
+  return [-1, 1].flatMap((e) => [["leather", 0xffffff, turned(e)(LOW.slice(3)).map((r) => r.map((p) => foot(e)(p, 0.0012))), { ring: true, low: 0.16, fade: 0, fine: true, lit: mirror(0x37352f, 0x6d6f6c) }], ["leather", 0xffffff, turned(e)(finer(SHAFT, 2, 1, { ring: true }).map((r) => flap(r, 6))).map((r) => r.map((p) => stand(p, 0.0032))), { low: 0.16, fade: 0, fine: true, lit: mirror(0x37352f, 0x6d6f6c) }]]);
 }
