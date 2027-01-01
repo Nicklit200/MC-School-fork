@@ -69,13 +69,13 @@ export const airway = (s) => [
 // In the yard: where he stands, what he looks at, and what his hands do there, see workshop.js. lvl: from which level on, or only
 // up to which. moto: only when it is there.
 export const WORK = [
-  { to: 1, x: 14.15, z: -3.36, look: [14.15, -4.1], hands: "turn" },
-  { to: 1, x: 12.8, z: -1.4, look: [12, -1.4], hands: "wipe" },
-  { to: 1, x: 15.3, z: -3.5, look: [16.2, -4], hands: "kick" },
+  { to: 1, x: 14.15, z: -4.56, look: [14.15, -5.3], hands: "turn" },
+  { to: 1, x: 12.8, z: -2.6, look: [12, -2.6], hands: "wipe" },
+  { to: 1, x: 15.3, z: -4.7, look: [16.2, -5.2], hands: "kick" },
   { lvl: 2, x: 12.25, z: -1.6, look: [11.4, -1.6], hands: "turn" },
   { lvl: 2, x: 16.8, z: -1.15, look: [17.6, -1.15], hands: "weld" },
   { lvl: 2, x: 12.6, z: 1.9, look: [11.8, 1.9], hands: "wipe" },
-  { lvl: 2, x: 11.7, z: -4.55, look: [11.65, -5.4], hands: "kick" },
+  { lvl: 2, x: 13.7, z: -4.3, look: [14.62, -4.35], hands: "kick" },
   { lvl: 2, x: 13.4, z: -4.75, look: [13.4, -5.6], hands: "listen" },
   { lvl: 3, x: 16.6, z: 3, look: [17.4, 3.2], hands: "listen" },
   { moto: true, x: 8.75, z: 3.1, look: [9.5, 3.1], hands: "wipe" },
