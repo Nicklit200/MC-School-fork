@@ -465,7 +465,8 @@ describe('Sever campfire in the game', () => {
     const xp = s.xp
     expect(g.roast(3)).toBe(3)
     // It lies on the shelves beside the meat.
-    expect([s.count.roast, of(s.chest, 'roast'), of(s.chest, 'meat'), s.bag[1].n, s.fire.heat, s.xp - xp]).toEqual([3, 3, 1, 4, 0, 9])
+    const lies = (k: string) => s.chest.reduce((n: number, o: any) => n + (o?.k === k ? o.n : 0), 0)
+    expect([s.count.roast, lies('roast'), lies('meat'), s.bag[1].n, s.fire.heat, s.xp - xp]).toEqual([3, 3, 1, 4, 0, 9])
     // More than he has is as much as he has.
     expect([g.roast(9), s.count.roast, s.fire.heat]).toEqual([1, 4, 2])
     g.animate(DT)
