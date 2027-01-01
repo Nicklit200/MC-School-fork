@@ -119,6 +119,8 @@ export function createPanel(g) {
     box.innerHTML = price(gear, !!ref);
     b.lastChild.textContent = then + "%";
     b.className = "guard" + (then > now ? " more" : then < now ? " less" : "");
+    // With that one on the set is no longer whole: what it gives fades.
+    root.querySelector(".vital ~ .suite")?.classList.toggle("off", !!ref && attire.wholeOf(gear) !== attire.wholeOf(s.gear));
   }
   function hero() {
     const l = level(s), w = ITEMS[s.gear.weapon?.k], bare = (slot, g2) => cell("gear", slot, s.gear[slot], false, '<span class="ghost">' + glyph(g2) + "</span>");

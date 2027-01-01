@@ -22,6 +22,8 @@
 /* From head to foot of one kind: what it gives him, in its colour. */
 .meal.suite { color: rgb(var(--rare)); }
 .meal.suite svg { color: inherit; }
+.meal.suite { transition: opacity 0.2s; }
+.meal.suite.off { opacity: 0.25; }
 .vital .cost { display: inline-flex; align-items: center; gap: 1px; opacity: 0.55; transition: opacity 0.2s; }
 .vital .cost.up, .vital .cost.down { opacity: 1; }
 .vital .cost > em { width: 0.72em; height: 0.72em; font-style: normal; opacity: 0; transition: transform 0.18s, opacity 0.18s; }

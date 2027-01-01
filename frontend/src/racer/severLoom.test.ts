@@ -355,7 +355,14 @@ describe('Sever loom in the game', () => {
     Object.assign(s.gear, Object.fromEntries(sets.WORN.map((slot: string, i: number) => [slot, { k: sets.SETS.scout.of[i], n: 1, w: 50 }])))
     g.panel.open('bag')
     expect(signs()).toEqual(['up good', 'down good'])
-    expect(document.querySelector('#overlay .suite')?.textContent).toContain(sets.SETS.scout.gives)
+    const suite = () => document.querySelector('#overlay .suite')!
+    expect(suite().textContent).toContain(sets.SETS.scout.gives)
+    // Another jacket over it: the set would be broken, and its line fades as long as he holds it.
+    const other = document.querySelector('#overlay [data-slot="bag:0"]')!
+    fire(other, 'pointerdown', 50, 50); fire(other, 'pointermove', 80, 70); fire(other, 'pointermove', 120, 90)
+    expect(suite().classList.contains('off')).toBe(true)
+    fire(other, 'pointercancel', 120, 90)
+    expect(suite().classList.contains('off')).toBe(false)
   })
   it('the dummy stands there from level two on, and changes its clothes', () => {
     home(1, {}); expect(g.world.dummy).toBeNull()

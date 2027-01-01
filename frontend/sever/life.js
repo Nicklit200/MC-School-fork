@@ -244,8 +244,9 @@ export function createLife(g) {
     const hungry = !guest(p) && idle(s) && find(p, "fire");
     if (hungry) { go(p, { id: "fire", ...hungry, low: true }); p.left = between(30, 50); return; }
     if (guest(p)) {
-      // A while beside the hero, then at the fire.
-      const by = p.was !== "side" && far(p.o, s) < 9 && find(p, "side"), q = by || find(p, "fire");
+      // A while beside the hero, then at the fire. Once: whoever had to step aside for him on the way there does not begin anew.
+      if (p.was === "side") p.stood = true;
+      const by = !p.stood && far(p.o, s) < 9 && find(p, "side"), q = by || find(p, "fire");
       if (q) { go(p, { id: by ? "side" : "fire", ...q }); p.left = by ? 40 : 1e9; } else Object.assign(p, { at: { id: "wait", x: p.o.x, z: p.o.z }, left: 5, way: null });
       return;
     }
