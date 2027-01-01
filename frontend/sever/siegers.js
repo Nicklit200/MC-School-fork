@@ -486,7 +486,8 @@ export function createSiege(g) {
     faint() { if (on) calm(); const v = stateOf(s); if (v) { Object.assign(v, { clear: s.time, list: [], spots: [], doors: {} }); delete v.left; } },
     // A gate with a crowd before it does not open by itself. Nothing for every other one.
     gate(o) { return places.some((p) => p.q.gate && o.built?.i === p.i && p.n) ? opens(o) : undefined; },
-    crowds: (o) => places.some((p) => o.built?.i === p.i && p.n > 0),
+    // From which share of its strength on a piece asks to be mended: with a crowd at it not for every scratch.
+    worn: (o) => (places.some((p) => o.built?.i === p.i && p.n > 0) ? BENT : 1),
     // For the small map: where they are, and how many.
     signs() {
       if (!on) return [];

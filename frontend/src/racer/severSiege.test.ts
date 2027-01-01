@@ -363,6 +363,9 @@ describe('Sever siege in the game', () => {
     run(30)
     expect(b.hp).toBeLessThan(all)
     expect(b.hp).toBeGreaterThan(all * 0.8)
+    // What is only bent looks whole, and nobody asks him to mend it. Then its rails and its tips go.
+    const { line } = g.world.place.W.palings[17]
+    for (const [k, whole] of [[0.9, true], [0.8, false]] as const) { b.hp = all * k; g.world.wear(); expect([k, line.high === line.full, !line.hurt, g.siege.worn({ built: b }) * all < b.hp]).toEqual([k, whole, whole, whole]) }
     b.hp = 0.5
     ;[s.x, s.z] = [-10, 12]
     expect(run(12, () => s.ruins.length)).not.toBeNull()
