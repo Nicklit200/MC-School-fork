@@ -431,6 +431,10 @@ describe('Sever siege in the game', () => {
     g.load(false, false)
     expect(mine().length).toBe(4)
     for (const f of mine()) expect(Math.hypot(f.x - at.get(f.siege.n).x, f.z - at.get(f.siege.n).z)).toBeLessThan(1.4)
+    // Whoever has fallen this very moment does not get up again.
+    g.kill(mine()[0])
+    g.load(false, false)
+    expect(mine().length).toBe(3)
   })
 
   it('tells him in one line when it is over, and then the yard is his until the next outing', () => {
@@ -447,6 +451,30 @@ describe('Sever siege in the game', () => {
     expect([mine().length, g.siege.on, g.siege.signs()]).toEqual([0, false, []])
     // What they have only bent nobody has to mend.
     expect(b.hp).toBe(all)
+  })
+
+  it('puts the title of a new chapter and his own thoughts off until nobody is at his throat, and not for those at the fence', () => {
+    const ends = STEPS.findIndex((q: any, i: number) => i > S.FIRST && STEPS[i + 1]?.chapter !== q.chapter && q.tasks.length === 1 && q.tasks[0].key.startsWith('craft:'))
+    for (const fence of [0, 1]) {
+      yard({ ...home, fence }, [], { step: ends })
+      const { key, n } = STEPS[ends].tasks[0]
+      delete s.count[key]
+      come(['walker', 'walker', 'walker'])
+      arm(null)
+      s.count[key] = n
+      g.changed(true)
+      run(1.5, () => { s.hp = 100; return false })
+      expect([s.step > ends, $('#banner').className, $('#speech').classList.contains('wait') || $('#speech').hidden]).toEqual(fence ? [true, 'on', true] : [true, '', true])
+      if (fence) continue
+      for (const f of [...mine()]) g.kill(f)
+      expect(run(1, () => $('#banner').className === 'on')).not.toBeNull()
+      expect($('#banner').textContent).toContain('Глава')
+      $('#banner').className = ''
+      // First what he has been thinking, then that it is over.
+      const said: string[] = []
+      run(12, () => { const t = $('#speech').hidden ? '' : ($('#speech').textContent || '').replace(/\u00a0/g, ' '); if (t && !said.includes(t)) said.push(t); $('#banner').className = ''; return false })
+      expect(said.at(-1)).toBe(S.SAID.over[0])
+    }
   })
 
   it('goes with the horde when he calls one', () => {

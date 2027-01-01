@@ -504,8 +504,9 @@ function quests() {
   if (next) for (const task of next.tasks) lastProgress[s.step + task.key] = progress(s, task);
   if (next && next.chapter !== chapter) {
     const { title, part } = CHAPTERS[next.chapter], no = CHAPTERS.slice(0, next.chapter + 1).filter((c) => c.part).length;
-    play("chapter");
-    banner(part ? "Часть " + ["первая", "вторая", "третья"][no - 1] + ": " + part : "Глава " + (next.chapter + 1), title);
+    // With the dead at his own door it comes when they are gone.
+    const tell = () => { if (siege.near(9)) return void later.push({ t: 0.6, then: tell }); play("chapter"); banner(part ? "Часть " + ["первая", "вторая", "третья"][no - 1] + ": " + part : "Глава " + (next.chapter + 1), title); };
+    tell();
     // He has built it all alone: what that was. The card about his bicycle has the first word, see parts.js. If he rides off on it at
     // once, he reads it when he is at home again.
     if (next.tasks[0].key === "craft:crowbar") setTimeout(function tell() { if (panel.mode || runner || s.zone || s.riding || document.querySelector(".brought:not(.gone)")) return void setTimeout(tell, 2500); panel.brought(alone(s), false, [], [], "Сделано своими руками", ""); }, 12200);
@@ -3708,7 +3709,7 @@ function update(dt) {
   clock += dt;
   s.time += dt;
   if (s.site && site.work(s)) stands();
-  bubble.step(dt, $("banner").className === "on");
+  bubble.step(dt, $("banner").className === "on" || siege.near(9));
   // While somebody comes to his help nothing else moves.
   if (moment.on) {
     shake = Math.max(0, shake - dt * moment.pace);
@@ -3994,7 +3995,7 @@ function animate(dt) {
   // While a title stands in the middle, what he says waits.
   rise(dt);
   const titled = $("banner").className === "on";
-  bubble.show(dt, titled);
+  bubble.show(dt, titled || siege.near(9));
   const way2 = $("waypoint"), g = aim.at && dist(aim.at) > 1.5 && !placing && !(den.speaks && aim.at === den.o?.sill) ? aim.at : null;
   way2.hidden = !g;
   if (g) {

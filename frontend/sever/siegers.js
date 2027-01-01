@@ -379,7 +379,8 @@ export function createSiege(g) {
   // ---------- one step of the clock ----------
   function step(dt) {
     clock += dt;
-    if (over > 0 && (over -= dt) <= 0 && !s.zone) g.speak(SAID.over[+(Object.keys(s.folk).length > 0)]);
+    // First what he has been thinking meanwhile, then this.
+    if (over > 0 && (over -= dt) <= 0 && !s.zone) { if (g.bubble.speaks(s)) over = 0.4; else g.speak(SAID.over[+(Object.keys(s.folk).length > 0)]); }
     if (!on) return;
     if (s.zone) return void (on = false);
     // A horde comes: whoever was there goes with it.
@@ -480,6 +481,8 @@ export function createSiege(g) {
       if (!v) return;
       if (v.slot && indoors(s)) { const [nx, nz] = outward(v.place.i), { q: o } = v.place; c.toss = { x: o.along ? f.x : o.x - nx * 1.15, z: o.along ? o.z - nz * 1.15 : f.z, l: 0 }; }
       leave(f);
+      // Struck off at once: whoever closes the page now does not find him there again.
+      q.list = q.list.filter((o) => o.n !== v.n);
       think = 0;
     },
     // He has fainted in his own yard, or died on his way: until he comes to they have gone.
