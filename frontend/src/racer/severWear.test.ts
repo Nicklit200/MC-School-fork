@@ -243,9 +243,9 @@ describe('Sever clothes among his things', () => {
     // A vest in rags still holds off more than a new jacket.
     s.gear.body = { k: 'vest', n: 1, w: 1 }
     expect([inv.dress(s), s.gear.body.k]).toEqual([0, 'vest'])
-    // Before he leaves he is offered a whole one for the one in rags, but not for one that is only a little worn.
-    const offer = (w: number) => { s.gear.body = { k: 'jacket', n: 1, w }; s.closet.fill(null); s.closet[0] = inv.make('jacket'); return pack.offer(s, 'body')?.k || null }
-    expect([offer(ITEMS.jacket.wear - 5), offer(ITEMS.jacket.wear * 0.4), offer(5)]).toEqual([null, null, 'jacket'])
+    // Before he leaves a whole one takes the place of the one in rags, but not of one that is only a little worn.
+    const swaps = (w: number) => { s.gear.body = { k: 'jacket', n: 1, w }; s.closet.fill(null); s.closet[0] = inv.make('jacket'); return !!(pack.grab(s, 'closet', 0) as any).old }
+    expect([swaps(ITEMS.jacket.wear - 5), swaps(ITEMS.jacket.wear * 0.4), swaps(5)]).toEqual([false, false, true])
   })
 
   it('found ones have been worn before, but nobody keeps rags: never under forty of a hundred', () => {

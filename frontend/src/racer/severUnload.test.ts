@@ -122,7 +122,7 @@ const until = async (fn: () => boolean) => { for (let i = 0; i < 400 && !fn(); i
     s.built.push({ t: 'bike', x: 9, z: 3, rot: 0, store: [{ k: 'iron', n: 3 }, null, { k: 'stone', n: 4 }] })
     bring()
     await arrive()
-    expect([g.panel.mode, all('.box .cell').map((e) => e.dataset.slot), $('.box label').textContent]).toEqual(['stock', ['bike:0', 'bike:2'], 'Короб'])
+    expect([g.panel.mode, all('.box .cell').map((e) => e.dataset.slot), $('.box label').textContent]).toEqual(['stock', ['bike:0', 'bike:2'], 'Багажник'])
     // One of them alone, with two taps.
     const c = $('[data-slot="bike:2"]')
     for (let i = 0; i < 2; i++) { const e = $('[data-slot="bike:2"]') || c; e.dispatchEvent(Object.assign(new MouseEvent('pointerdown', { bubbles: true }), { pointerId: 1 })); e.dispatchEvent(Object.assign(new MouseEvent('pointerup', { bubbles: true }), { pointerId: 1 })) }
