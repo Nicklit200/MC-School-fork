@@ -421,7 +421,7 @@ export function createWorld(scene, s, arrive) {
   // How whole the fence is one sees by its height.
   const wear = (now) => { if (!zone) for (const b of palings(s)) wane(place.W, b.i, b.hp / fortHp(b, s), now); };
   if (!zone) { for (const q of s.ruins) wane(place.W, q.i, 0, true); wear(true); }
-  const blocked = (x, z, r, skip, l = 0) => objects.some((o) => o.l === l && o !== skip && !((skip === "hero" || skip?.car) && o.t === "gate") && !(skip === "any" && FORT.includes(o.t)) && (o.parts ? o.parts.some((p) => Math.abs(p.x - x) < p.hw + r && Math.abs(p.z - z) < p.hd + r) : o.turned ? leans(o, x, z, r) : o.hw ? Math.abs(o.x - x) < o.hw + r && Math.abs(o.z - z) < o.hd + r : o.r && Math.hypot(o.x - x, o.z - z) < o.r * o.size + r)) || (place ? !!place.hits(x, z, r, skip, l) : walls.some((w) => Math.abs(w.x - x) < w.hw + r && Math.abs(w.z - z) < w.hd + r));
+  const blocked = (x, z, r, skip, l = 0) => objects.some((o) => o.l === l && o !== skip && !((skip === "hero" || skip?.car || (skip === "dead" && o.ajar)) && o.t === "gate") && !(skip === "any" && FORT.includes(o.t)) && (o.parts ? o.parts.some((p) => Math.abs(p.x - x) < p.hw + r && Math.abs(p.z - z) < p.hd + r) : o.turned ? leans(o, x, z, r) : o.hw ? Math.abs(o.x - x) < o.hw + r && Math.abs(o.z - z) < o.hd + r : o.r && Math.hypot(o.x - x, o.z - z) < o.r * o.size + r)) || (place ? !!place.hits(x, z, r, skip, l) : walls.some((w) => Math.abs(w.x - x) < w.hw + r && Math.abs(w.z - z) < w.hd + r));
 
   // What it is that stands there, or nothing: the same question, but he wants to know its name.
   const meets = (x, z, r, skip, l = 0) => objects.find((o) => o.l === l && o !== skip && (o.parts ? o.parts.some((p) => Math.abs(p.x - x) < p.hw + r && Math.abs(p.z - z) < p.hd + r) : o.turned ? leans(o, x, z, r) : o.hw ? Math.abs(o.x - x) < o.hw + r && Math.abs(o.z - z) < o.hd + r : o.r && Math.hypot(o.x - x, o.z - z) < o.r * o.size + r)) || (place ? place.hits(x, z, r, skip, l) : blocked(x, z, r, skip, l) ? { wall: true } : null);
@@ -435,10 +435,12 @@ export function createWorld(scene, s, arrive) {
   const wide = () => (place ? Math.ceil(edge + 2) : SIZE);
   const half = wide(), N = half * 4;
   const cell = (v) => Math.max(0, Math.min(N - 1, Math.floor((v + half) * 2))), pos = (i) => i / 2 - half + 0.25;
-  // Gates are open for the hero only, so there are two grids. A third one, "any", knows none of the walls he put up.
+  // Gates are open for the hero only, so there are two grids. A third one, "any", knows none of the walls he put up, and for the dead at his
+  // house, see siegers.js, a door there is a wall as long as nobody stands in it.
   const bake = (who) => {
     const grid = place ? firm(who).slice() : new Uint8Array(N * N);
-    for (const o of place ? objects.filter((v) => !v.l) : [...objects, ...walls]) if ((o.hw || o.r) && !(who === "hero" && o.t === "gate") && !(who === "any" && FORT.includes(o.t))) for (const p of o.parts || [o]) stamp(grid, p);
+    for (const o of place ? objects.filter((v) => !v.l) : [...objects, ...walls]) if ((o.hw || o.r) && !((who === "hero" || (who === "dead" && o.ajar)) && o.t === "gate") && !(who === "any" && FORT.includes(o.t))) for (const p of o.parts || [o]) stamp(grid, p);
+    if (who === "dead") for (const d of place?.doors || []) if (d.barred && !d.l) { const along = Math.abs(Math.cos(d.turn)) > 0.5; stamp(grid, { x: d.x, z: d.z, hw: along ? d.w / 2 : 0.09, hd: along ? 0.09 : d.w / 2 }); }
     return grid;
   };
   // Of a place the walls and everything that is drawn with it: asked cell by cell, that takes its time, so it is kept until a door
@@ -497,7 +499,7 @@ export function createWorld(scene, s, arrive) {
     const floor = a.l || 0;
     if (floor !== (b.l || 0)) return AFAR;
     const l = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(l / 0.15), dx = (b.x - a.x) / n, dz = (b.z - a.z) / n;
-    const list = objects.filter((o) => (FORT.includes(o.t) && !(shot && o.t !== "wall")) || (TALL.includes(o.t) && !o.manned)).flatMap((o) => o.parts?.filter((p) => p.tall) || o), solid = place ? [] : walls.filter((w) => !(shot && w.see));
+    const list = objects.filter((o) => (FORT.includes(o.t) && !o.ajar && !(shot && o.t !== "wall")) || (TALL.includes(o.t) && !o.manned)).flatMap((o) => o.parts?.filter((p) => p.tall) || o), solid = place ? [] : walls.filter((w) => !(shot && w.see));
     const inside = (o, x, z) => (o.turned ? leans(o, x, z, 0) : o.hw ? Math.abs(o.x - x) < o.hw && Math.abs(o.z - z) < o.hd : Math.hypot(o.x - x, o.z - z) < o.r);
     for (let i = 1; i < n; i++) {
       const x = a.x + dx * i, z = a.z + dz * i, hit = list.find((o) => inside(o, x, z)) || (place ? place.near(x, z, shot, floor) : solid.find((o) => inside(o, x, z)));
@@ -618,6 +620,13 @@ export function createWorld(scene, s, arrive) {
     // The cells nobody fits in, for the tests: the same as asking blocked() for every one of them.
     grid: (who) => ({ cells: bake(who), N, at: pos }),
     changed() { grids = {}; solid = {}; for (const r of Object.values(routes)) r.forget(); },
+    // A door of his house, or a gate, holds the dead back or lets them in. Only their own ways have to be looked at again.
+    latch(o, shut) {
+      if (o.t === "gate" ? !!o.ajar === !shut : !!o.barred === shut) return;
+      if (o.t === "gate") o.ajar = !shut; else o.barred = shut;
+      delete grids.dead;
+      routes[0]?.forget(o, (o.w || Math.max(o.hw || 0, o.hd || 0) * 2) / 2 + 1.2);
+    },
     // A new grade swaps the model, everything else stays. was: how full a shelf was before, what is new falls onto it.
     restyle(o, was) {
       // The big storehouse shows and hides what lies in it, and stays what it is.

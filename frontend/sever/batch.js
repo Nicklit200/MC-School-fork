@@ -412,14 +412,15 @@ export class Batch {
 // rise: in this box of the ground nothing is drawn above lift, because it is only growing. mark: this one glows as much as lure
 // says: he has chosen it.
 // Shared by all materials: heights of the walls, who has to stay visible, wind: the seconds that whatever moves by itself goes
-// by, and where plants are shaken: x, z, how far around, how hard. The air is calm: a plant moves only where it is touched.
-export const U = { tilesMap: { value: null }, decorMap: { value: null }, wordsMap: { value: null }, cuts: { value: Array.from({ length: 64 }, () => new T.Vector4(99, 99, 99, 99)) }, focus: { value: Array.from({ length: 4 }, () => new T.Vector4()) }, wind: { value: 0 }, stir: { value: Array.from({ length: 7 }, () => new T.Vector4(0, 0, 0, 0)) }, air: { value: new T.Color(0x9fb4c4) }, rise: { value: new T.Vector4() }, lift: { value: 99 }, heat: { value: 1 }, mark: { value: new T.Vector4() }, lure: { value: 0 }, hollow: { value: 0 }, rough: { value: tiles.names.map((n) => LAYER[n][1]) } };
+// by, and where plants are shaken: x, z, how far around, how hard. The air is calm: a plant moves only where it is touched. quake: a part
+// that trembles: which one, how far its top gives way in x and z, and how high it is.
+export const U = { tilesMap: { value: null }, decorMap: { value: null }, wordsMap: { value: null }, cuts: { value: Array.from({ length: 64 }, () => new T.Vector4(99, 99, 99, 99)) }, focus: { value: Array.from({ length: 4 }, () => new T.Vector4()) }, wind: { value: 0 }, stir: { value: Array.from({ length: 7 }, () => new T.Vector4(0, 0, 0, 0)) }, quake: { value: Array.from({ length: 3 }, () => new T.Vector4(-1, 0, 0, 2)) }, air: { value: new T.Color(0x9fb4c4) }, rise: { value: new T.Vector4() }, lift: { value: 99 }, heat: { value: 1 }, mark: { value: new T.Vector4() }, lure: { value: 0 }, hollow: { value: 0 }, rough: { value: tiles.names.map((n) => LAYER[n][1]) } };
 // Walls keep the height they are cut at, 99 is a whole wall. Closed rooms keep the height of the dark
 // that covers them, OPENING is added while it sinks, and BRIGHT rooms are open.
 export const setCut = (id, v) => U.cuts.value[id >> 2].setComponent(id & 3, v);
 export const OPENING = 1000, BRIGHT = 1e4, PARTS = 255;
 
-const VERTEX = `attribute vec4 tint, part; uniform vec4 cuts[64], focus[4], stir[7]; uniform float wind; varying vec4 vTint; varying vec2 vArt; varying vec3 vAt;`;
+const VERTEX = `attribute vec4 tint, part; uniform vec4 cuts[64], focus[4], stir[7], quake[3]; uniform float wind; varying vec4 vTint; varying vec2 vArt; varying vec3 vAt;`;
 const PLACE = `
   vTint = tint; vArt = uv;
   int id = int(part.x + .5), room = int(part.w + .5);
@@ -431,6 +432,7 @@ const PLACE = `
     else if (q > 500. || id == 0) transformed.y = min(transformed.y, q > 500. ? q - 1000. : q);
   }
   if (id > 0) {
+    for (int i = 0; i < 3; i++) if (abs(quake[i].x - float(id)) < .5) transformed.xz += quake[i].yz * pow(clamp(transformed.y / quake[i].w, 0., 1.), 1.5);
     float top = cuts[id >> 2][id & 3], up = (modelMatrix * vec4(transformed, 1.)).y;
     if (part.y > .5 && !veil) { if (top < 50.) gone = true; }
     else if (up > top) { if (part.z > 0.) vArt.y += (top - up) * 32. / part.z; transformed.y -= up - top; }

@@ -685,17 +685,18 @@ export function reveal(W, who, dt) {
   return (W.inside = at);
 }
 // A closed door opens when the hero walks into it, and stays open. Returns the ones that start to move.
-// by: at home every door opens for whoever comes, and falls shut behind him. Nothing is ever locked there.
+// by: at home every door opens for whoever comes, and falls shut behind him. Nothing is ever locked there. broke: who has broken it: it
+// hangs open.
 export function swing(W, who, dt, by) {
   const moved = [], hero = who[0];
   for (const d of W.doors) {
     if (by && !d.lock) {
-      const m = d.near || d.w / 2 + 0.7, p = by.find((q) => (q.l || 0) === d.l && Math.abs(q.x - d.x) < m && Math.abs(q.z - d.z) < m);
+      const m = d.near || d.w / 2 + 0.7, p = d.broke || by.find((q) => (q.l || 0) === d.l && Math.abs(q.x - d.x) < m && Math.abs(q.z - d.z) < m);
       d.free = true;
       if (!!p !== !!d.on) { if (p) { d.to = d.side ? -d.side : (p.x - d.x) * Math.sin(d.turn) + (p.z - d.z) * Math.cos(d.turn) > 0 ? 1 : -1; if (p === by[0]) moved.push(d); } d.on = !!p; d.still = false; }
     }
-    // Somebody bangs against it from inside.
-    if (d.rattle > 0) { d.rattle -= dt; for (const l of d.leaves) if (!d.roll && !d.slide) l.g.rotation.y = l.home + (d.free ? 0 : Math.sin(d.rattle * 70) * Math.max(0, d.rattle) * 0.07); }
+    // Somebody bangs against it from inside, or at home from outside.
+    if (d.rattle > 0) { d.rattle -= dt; if (!(by && d.on)) for (const l of d.leaves) if (!d.roll && !d.slide) l.g.rotation.y = l.home + (d.free && !by ? 0 : Math.sin(d.rattle * 70) * Math.max(0, d.rattle) * 0.07); }
     if (!d.free && !d.lock && (hero.l || 0) === d.l) {
       const c = Math.cos(d.turn), s = Math.sin(d.turn), x = hero.x - d.x, z = hero.z - d.z, u = Math.abs(x * c - z * s), v = x * s + z * c, push = -((hero.dx || 0) * s + (hero.dz || 0) * c) * Math.sign(v || 1);
       if (u < d.w / 2 + 0.12 && (Math.abs(v) < 0.42 || (Math.abs(v) < 0.85 && push > 0.35))) { W.openDoor(d, v > 0 ? 1 : -1); moved.push(d); }

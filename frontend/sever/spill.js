@@ -23,7 +23,8 @@ export function createSpill(g) {
   const { s } = g, all = [];
   let said = 0, clock = 0;
   const wipe = (q) => { q.g.removeFromParent(); q.body.traverse((m) => { if (m.isMesh) m.geometry.dispose(); }); for (const m of q.lit) m.material.dispose(); };
-  // Around him, where somebody can stand: the nearest free place, or at his feet.
+  // Around him, where somebody can stand: the nearest free place, or at his feet. toss: who falls outside of the fence, see siegers.js,
+  // leaves it on this side of it.
   function place(c, i) {
     const a0 = random() * 7;
     for (const r of [1.05, 0.85, 1.3, 0.6, 0.35]) for (let j = 0; j < 6; j++) { const a = a0 + i * 2.4 + j, x = c.x + sin(a) * r, z = c.z + cos(a) * r; if (!g.blocked(x, z, 0.16, c.l)) return [x, z]; }
@@ -33,7 +34,7 @@ export function createSpill(g) {
     lights();
     c.store.list.forEach((o, i) => {
       if (!o) return;
-      const rare = rareOf(o.k), hex = HUE[rare], [x, z] = place(c, all.length), y = g.floor(x, z, c.l), body = unpack(laid([[o, 0, 0, 0]]), [Infinity]), root = new T.Group(), disc = new T.Mesh(flat, shine(spot, hex, 0)), lit = [disc];
+      const rare = rareOf(o.k), hex = HUE[rare], [x, z] = place(c.toss || c, all.length), y = g.floor(x, z, c.l), body = unpack(laid([[o, 0, 0, 0]]), [Infinity]), root = new T.Group(), disc = new T.Mesh(flat, shine(spot, hex, 0)), lit = [disc];
       body.scale.setScalar(SIZE);
       body.traverse((m) => { if (m.isMesh) m.castShadow = true; });
       disc.scale.setScalar(rare > 2 ? 1.05 : 0.8);
