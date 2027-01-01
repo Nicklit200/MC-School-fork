@@ -82,8 +82,8 @@ the browser of a phone.
   into a refusal, an error or a log.
 - Counted in memory for each address (IPv6: for each /64 network): 12 new saves, 300 writes and 30 wrong codes an
   hour. After the thirtieth wrong code right ones are refused as well. A save has at most 96 KB, a longer body is not
-  read to its end. There are at most 50,000 saves and 1 GB of them, then 503. What nobody has touched for 540 days
-  is deleted.
+  read to its end. New ones are refused (503) from 50,000 saves or 1 GB on, every write from 2 GB on: the disk belongs
+  to the whole school. What nobody has touched for 540 days is deleted.
 - `GET` and `PUT /api/v1/sever-save` are for the account of the owner, everybody else gets 404.
 
 **What the cookie changes.** Until now this API knew no cookies. `sever_save` holds the code of a save: `HttpOnly`,

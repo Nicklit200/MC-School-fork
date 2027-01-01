@@ -245,6 +245,23 @@ class SeverSaveIntegrationTest extends AbstractIntegrationTest {
         assertThat(new SeverSaveService(db, transactions).create(game(3), LOW).rev()).isEqualTo(1);
     }
 
+    /** The disk belongs to the whole school. */
+    @Test
+    void theyNeverGrowWithoutAnEnd() {
+        String code = saves.create(game(1), LOW).code();
+        long there = db.queryForObject("SELECT pg_total_relation_size('sever_saves') + pg_total_relation_size('sever_save_backups') + pg_total_relation_size('sever_save_codes')", Long.class);
+        SeverSaveService roomy = new SeverSaveService(db, transactions, there + 1), full = new SeverSaveService(db, transactions, there),
+                over = new SeverSaveService(db, transactions, there / 2);
+        assertThat(roomy.create(game(2), LOW).rev()).isEqualTo(1);
+        assertThatThrownBy(() -> full.create(game(3), LOW)).isInstanceOfSatisfying(ResponseStatusException.class,
+                ex -> assertThat(ex.getStatusCode().value()).isEqualTo(503));
+        assertThat(full.put(code, 1, game(2), LOW, false).orElseThrow().written()).as("who plays already goes on").isTrue();
+        assertThatThrownBy(() -> over.put(code, 2, game(3), LOW, false)).isInstanceOfSatisfying(ResponseStatusException.class,
+                ex -> assertThat(ex.getStatusCode().value()).isEqualTo(503));
+        assertThat(over.get(code).orElseThrow().data()).as("reading needs no room").isEqualTo(game(2));
+        assertThat(count("sever_saves")).isEqualTo(2);
+    }
+
     @Test
     void theOwnerGetsHisGameBackWithHisSignIn() throws Exception {
         UUID owner = FullVersionTeachers.OWNER;

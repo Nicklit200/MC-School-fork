@@ -51,7 +51,7 @@ class SeverSaveReaderTest {
 
     @Test
     void whatIsNotAGameIsRefused() {
-        for (String text : new String[] {"", " ", "null", "[]", "{}", "3", "\"text\"", "{", GAME + "}", GAME + GAME, GAME + " x", "<html>",
+        for (String text : new String[] {"", " ", "null", "[]", "{}", "3", "\"text\"", "{", GAME + "}", GAME + GAME, GAME + " x", "\uFEFF" + GAME, "<html>",
                 GAME.replace("\"gear\":{\"gun\":null}", "\"gear\":[]"), GAME.replace("\"bag\":[null]", "\"bag\":{}"),
                 GAME.replace("\"chest\":[]", "\"chest\":null"), GAME.replace("\"story\":3", "\"story\":\"3\""),
                 GAME.replace("\"story\":3", "\"story\":NaN"), GAME.replace("\"story\":3,", ""), GAME.replace("\"", "'"),

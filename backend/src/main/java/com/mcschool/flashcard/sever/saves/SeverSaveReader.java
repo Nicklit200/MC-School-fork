@@ -8,6 +8,7 @@ import java.nio.CharBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.function.Supplier;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
@@ -49,7 +50,7 @@ public class SeverSaveReader {
             throw notASave();
         }
         if (bytes.length > MOST_BODY) throw tooLarge();
-        return object(bytes.length == 0 ? new byte[] {'{', '}'} : bytes);
+        return bytes.length == 0 ? json.createObjectNode() : object(() -> json.readTree(bytes));
     }
 
     /** The code as it was typed, without its gaps. Empty when there is none. */
@@ -83,7 +84,7 @@ public class SeverSaveReader {
             throw notASave();
         }
         if (size > MOST_DATA) throw tooLarge();
-        JsonNode game = object(text.getBytes(StandardCharsets.UTF_8));
+        JsonNode game = object(() -> json.readTree(text));
         if (!game.path("gear").isObject() || !game.path("bag").isArray() || !game.path("chest").isArray()
                 || !game.path("story").isNumber()) throw notASave();
         return text;
@@ -104,9 +105,9 @@ public class SeverSaveReader {
         return text.codePointCount(0, text.length()) > most ? text.substring(0, text.offsetByCodePoints(0, most)).strip() : text;
     }
 
-    private JsonNode object(byte[] text) {
+    private static JsonNode object(Supplier<JsonNode> read) {
         try {
-            JsonNode node = json.readTree(text);
+            JsonNode node = read.get();
             if (node.isObject()) return node;
         } catch (JacksonException ex) {
             // Falls through on purpose without the cause, which quotes the text.

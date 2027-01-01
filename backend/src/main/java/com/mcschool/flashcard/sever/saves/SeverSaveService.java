@@ -8,6 +8,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -57,11 +58,18 @@ public class SeverSaveService {
 
     private final JdbcTemplate db;
     private final TransactionTemplate tx;
+    private final long mostBytes;
     private final AtomicReference<Stock> stock = new AtomicReference<>(new Stock(0, 0, Instant.EPOCH));
 
+    @Autowired
     public SeverSaveService(JdbcTemplate db, PlatformTransactionManager transactions) {
+        this(db, transactions, MOST_BYTES);
+    }
+
+    SeverSaveService(JdbcTemplate db, PlatformTransactionManager transactions, long mostBytes) {
         this.db = db;
         this.tx = new TransactionTemplate(transactions);
+        this.mostBytes = mostBytes;
     }
 
     /** A new save with a code of its own. */
@@ -91,8 +99,8 @@ public class SeverSaveService {
      * look to the end, so that of two phones at the same moment only one is right. Empty: nobody knows this code.
      */
     public Optional<Put> put(String code, long rev, String data, Info info, boolean force) {
-        // Whoever plays already may go on longer than new ones may come, but not without an end.
-        if (stock().bytes() >= 2 * MOST_BYTES) throw noRoom();
+        // Whoever plays already may go on when no new ones may come any more, but not without an end.
+        if (stock().bytes() >= 2 * mostBytes) throw noRoom();
         String hash = SeverSaveCode.hash(code);
         return Optional.ofNullable(tx.execute(status -> {
             Row old = first("""
@@ -202,7 +210,7 @@ public class SeverSaveService {
         return counted;
     }
 
-    private static boolean full(Stock there) { return there.saves() >= MOST_SAVES || there.bytes() >= MOST_BYTES; }
+    private boolean full(Stock there) { return there.saves() >= MOST_SAVES || there.bytes() >= mostBytes; }
 
     private static ResponseStatusException noRoom() {
         return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "No more room for saved games");
