@@ -201,7 +201,7 @@ export function createNodes(t) {
     told(q);
   }
   // It stands in his book: with the last node it is his at once, also if the page went away now.
-  function told(q) { if (isIn(s, k, q.id)) { if (full(s, k)) { t.last(); g.finish(k); } g.learned?.(k); } g.save(); }
+  function told(q) { if (isIn(s, k, q.id)) { if (full(s, k)) { t.last(); g.finish(k); } g.learned?.(k); } g.save(); bag.draw(); }
   // All he has of one thing, or of everything this node takes: first out of the cell he has reached into.
   function pour(q, kinds, at = null, cell = null, held = 0) {
     if (t.phase() !== "work") return false;

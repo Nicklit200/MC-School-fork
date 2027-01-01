@@ -1,4 +1,4 @@
-// The pictures of the bicycle's parts for the tray, the shelves and the windows: the same drawings he later puts on it.
+// The pictures of the bicycle's parts for his bag, the shelves and the windows: the same drawings he later puts on it.
 import * as T from "three";
 import { MORE } from "./models.js";
 import { BIKE } from "./rigbike.js";

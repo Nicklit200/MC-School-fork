@@ -43,7 +43,7 @@ const see = (yaw, pitch, zoom) => [yaw * D, pitch, zoom], wipe = (m) => { m.remo
 // g: { s }. Made anew for every picture, because the car changes under his hands.
 export function grom({ s }) {
   let root = null, soon = null, holder = null, hood = 0, wish = 1, dust = null, lit = false;
-  // Without its own wheels, and nothing under the bonnet: he puts in the ones that lie in the tray.
+  // Without its own wheels, and nothing under the bonnet: he puts in his own ones.
   const draw = () => { const m = car({ ...shape(s), bay: {}, door: 0, kit: {} }), { body } = m.userData; body.rotation.set(0, 0, 0); body.position.y = 0; for (const c of m.children) if (c !== body) c.visible = false; return m; };
   const show = (m) => { if (root) wipe(root); root = m; holder.add(m); lifted(); }, lifted = () => { const h = root.userData.hood; h.j.rotation.x = h.open * soft(hood); };
   // Each wheel turns around its own middle when it runs. They grow one after the other, from the hub outwards and then all around.
