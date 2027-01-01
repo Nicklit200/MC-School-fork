@@ -1,5 +1,5 @@
-// The shelves of the storehouse at home. They are the racks of the stores and the shelves of the living rooms, drawn by the
-// same lines as there (props.js), only in the materials of the yard. What lies on them shows how full the storehouse is.
+// The shelves he builds, as pictures in the windows. They are the racks of the stores and the shelves of the living rooms, drawn by the
+// same lines as there (props.js), only in the materials of the yard. The storehouse itself: storeroom.js.
 import { Batch } from "./batch.js";
 import { PROPS, kit } from "./props.js";
 import { apart, rand } from "./dice.js";
@@ -108,28 +108,4 @@ export function shelf(t, stage = 0, seed = 1) {
     if (stage > 3) flat.forEach(put);
   });
   return { b, ends };
-}
-
-// ---------- new things ----------
-const FALL = 0.2, SPRING = 0.14, HEIGHT = 0.45;
-const height = (t) => (t < 0 ? -9 : t < FALL ? HEIGHT * (1 - (t / FALL) ** 2) : t < FALL + SPRING ? 0.24 * ((t - FALL) / SPRING) * (1 - (t - FALL) / SPRING) : 0);
-// They fall onto their boards one after the other, and each springs up once. Until then they wait under the ground. g: the
-// shelf as it looks in the end, first: the first of them. Returns what has to be called in every frame, true when all lie
-// still. Their corners are moved where they are, so it takes no other model.
-export function tumble(g, first) {
-  const parts = g.children.map(({ geometry }) => { geometry.computeBoundingSphere(); const { position } = geometry.attributes; return { position, own: position.array.slice(), ends: geometry.userData.ends }; }), n = parts[0].ends.length - 1 - first, now = [], gap = Math.min(0.07, 0.6 / n);
-  let t = 0;
-  const move = (dt) => {
-    t += dt;
-    for (let i = 0; i < n; i++) {
-      const y = height(t - i * gap);
-      if (y === now[i]) continue;
-      now[i] = y;
-      for (const { position, own, ends } of parts) for (let c = ends[first + i] * 3 + 1; c < ends[first + i + 1] * 3; c += 3) position.array[c] = own[c] + y;
-    }
-    for (const { position } of parts) position.needsUpdate = true;
-    return t > (n - 1) * gap + FALL + SPRING;
-  };
-  move(0);
-  return move;
 }

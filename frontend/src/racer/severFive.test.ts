@@ -65,7 +65,7 @@ describe('Sever settlement of five in the game', () => {
   const heard: string[] = [], listen = () => document.querySelectorAll('.plate').forEach((e) => { const t = plain(e.textContent); if (!(e as HTMLElement).hidden && t && !heard.includes(t)) heard.push(t) })
   const until = async (fine: () => boolean) => { for (let i = 0; i < 700 && !fine(); i++) await new Promise((r) => setTimeout(r, 10)); expect(fine()).toBe(true) }
   const go = async (zone: number) => { if (g.panel.mode) g.panel.close(true); g.travel(zone); await until(() => s.zone === zone && !g.paused); empty() }
-  const of = (k: string) => inv.sumOf(s.chest, k) + inv.sumOf(s.closet, k)
+  const of = (k: string) => inv.sumOf(s.chest, k)
   const lay = (things: Record<string, number>) => { for (const [k, n] of Object.entries(things)) for (let r = n; r > 0;) { const m = Math.min(r, ITEMS[k].max || 1); s.chest.push({ k, n: m }); r -= m } stock.arrange(s) }
   // The yard with these people and things.
   const yard = (who: string[], things: Record<string, number> = {}, built: object[] = OLD, more: object = {}) => {
@@ -194,7 +194,7 @@ describe('Sever settlement of five in the game', () => {
     s.town = { at: 1 }
     g.load()
     s.chest[s.chest.indexOf(null)] = inv.make('machete')
-    const sum = () => { const m: Record<string, number> = {}; for (const l of [s.chest, s.closet, s.bag]) for (const o of l) if (o) m[o.k] = (m[o.k] || 0) + o.n; return m }, before = sum(), { cost } = next(s, 'store')
+    const sum = () => { const m: Record<string, number> = {}; for (const l of [s.chest, s.bag]) for (const o of l) if (o) m[o.k] = (m[o.k] || 0) + o.n; return m }, before = sum(), { cost } = next(s, 'store')
     g.panel.open('craft', { tab: 'build', recipe: 'barn' })
     run(0.8)
     expect([g.base.on, g.base.id, text('#base aside h2'), g.panel.mode]).toEqual([true, 'store', 'Амбар', null])
@@ -210,11 +210,12 @@ describe('Sever settlement of five in the game', () => {
     run(12, () => !g.growth.on && !g.paused)
     expect([g.growth.on, g.base.on, g.paused, g.placing]).toEqual([false, false, false, false])
     expect([stock.room(s), s.chest.length]).toEqual([240, 240])
-    // He walks in: it is the store, and it is full of what he has.
-    const o = g.world.objects.find((v: any) => v.t === 'barn')
+    // He walks in: it is the store, and it is full of what he has. What he stands before there is told by storeplan.js.
+    const o = g.world.objects.find((v: any) => v.t === 'chest')
     quiet()
-    Object.assign(s, { x: o.x, z: o.z + 0.9 })
+    Object.assign(s, { x: o.x, z: o.z + o.hd + 0.6 })
     run(1)
+    expect(['plank#0', 'stone#3', 'machete#0', 'titan#0'].filter((id) => !g.world.store.shown.includes(id))).toEqual([])
     expect(g.nearest()).toBe(o)
     expect(text('#tip')).toMatch(/Склад: занято \d+ из 240/)
     g.use(o)

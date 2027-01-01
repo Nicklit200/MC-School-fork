@@ -90,7 +90,8 @@ export const readyLine = (k, n = 1) => ITEMS[k].name + (n > 1 ? ": " + n : " " +
 export const knownLine = (k) => ITEMS[k].name + ": дальше сразу";
 // What clean work is worth to him. "shots": more of them, "wear": it lasts longer, "more": one on top for every five of a small thing,
 // "left": one piece of the material is left over: the one there is most of.
-export const prizeOf = (k) => (ITEMS[k].slot === "gun" ? "shots" : ITEMS[k].wear ? "wear" : (ITEMS[k].max || 1) > 1 ? "more" : "left");
+// A knife for the road does what it does, clean or not: of that something is left over.
+export const prizeOf = (k) => (ITEMS[k].slot === "gun" ? "shots" : ITEMS[k].wear && ITEMS[k].slot !== "knife" ? "wear" : (ITEMS[k].max || 1) > 1 ? "more" : "left");
 export const leftOf = (k) => KITS[k]?.left || Object.entries(RECIPES[k].cost).sort((a, b) => b[1] - a[1])[0][0];
 
 // ---------- older games ----------

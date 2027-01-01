@@ -107,7 +107,7 @@ public class SeverNotes {
     /** Uses the code up and makes the secret that this phone keeps from now on. Empty: no such code, used or too old. */
     @Transactional
     public Optional<String> pair(String code, String label) {
-        if (code == null || !code.matches("[0-9]{8}")) return Optional.empty();
+        if (!looksRight(code)) return Optional.empty();
         int good = db.update("""
                 UPDATE sever_note_codes SET used_at = now()
                 WHERE code_hash = ? AND used_at IS NULL AND expires_at > now()
@@ -120,6 +120,10 @@ public class SeverNotes {
         return Optional.of(token);
     }
 
+    static boolean looksRight(String code) {
+        return code != null && code.matches("[0-9]{8}");
+    }
+
     public boolean knows(String token) {
         return token != null && token.length() == 43
                 && db.update("UPDATE sever_note_phones SET seen_at = now() WHERE token_hash = ?", hash(token)) > 0;
@@ -127,7 +131,10 @@ public class SeverNotes {
 
     // ---------- the developer ----------
 
+    /** Only the newest code is good: whoever still has an older one gets nothing with it. */
+    @Transactional
     public Code newCode() {
+        takeBack();
         String code = String.format("%08d", random.nextInt(100_000_000));
         Instant until = db.queryForObject("""
                 INSERT INTO sever_note_codes (code_hash, expires_at) VALUES (?, now() + interval '24 hours')
@@ -164,6 +171,21 @@ public class SeverNotes {
                 UPDATE sever_notes SET state = 'done', said = coalesce(?, said), done_at = coalesce(done_at, now())
                 WHERE id = ?
                 """, said, id) > 0;
+    }
+
+    public boolean drop(UUID id) {
+        return db.update("DELETE FROM sever_notes WHERE id = ?", id) > 0;
+    }
+
+    /** Returns how many there were. */
+    @Transactional
+    public int forgetPhones() {
+        takeBack();
+        return db.update("DELETE FROM sever_note_phones");
+    }
+
+    private void takeBack() {
+        db.update("UPDATE sever_note_codes SET expires_at = now() WHERE used_at IS NULL AND expires_at > now()");
     }
 
     private static Instant time(ResultSet row, String column) throws SQLException {

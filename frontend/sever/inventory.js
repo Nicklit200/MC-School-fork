@@ -19,6 +19,7 @@ import { errand as works } from "./works.js";
 import { handy } from "./table.js";
 import { MENDS, effort, heals, life, rank, rollPrice, roomy, solid, spares } from "./skills.js";
 import { check } from "./pins.js";
+import { lose, settleFallen } from "./fallen.js";
 import { BUILDS, FOLK, ITEMS, REGROW, ZONES, STAYS, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STANDS, STURDY, WEARS } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 5;
@@ -57,7 +58,7 @@ export function fresh() {
     v: 2, story: 3, begun: BEGUN, cleared: 1, rides: 1, parts: 1, arms: 3, crafts: 1, look: null, zone: 0, x: WAKE[0], z: WAKE[1], l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
     skills: {}, risen: false,
     // Which skills these are: since the second edition there are eight, see retrain().
-    learns: 2,
+    learns: 2, rolls: 1,
     // Every time he makes something is counted from the beginning, see table.js.
     tenth: 1,
     // Whoever dies out there loses his backpack: in this game that has been so from the beginning, see restore().
@@ -70,7 +71,7 @@ export function fresh() {
     // No more than his ten pockets can take together with what he has to gather next. And no tape: the first way through the fog is meant to be run with empty hands, a home made gun comes after it.
     // The storehouse, see stock.js. It bears the name of the box that once was all of it.
     chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("water", 2), make("bolts", 3), ...Array(STORE - 5).fill(null)],
-    built: [], taken: {}, rests: {}, dead: [], trips: 0, pace: 2, buff: null, closet: Array(12).fill(null), wave: 0, raid: null, hordes: 0, won: false,
+    built: [], taken: {}, rests: {}, dead: [], trips: 0, pace: 2, buff: null, wave: 0, raid: null, hordes: 0, won: false,
     // cast: who sits behind which locked door, drawn when the game begins, see people.js.
     folk: {}, follow: null, allied: 1, autos: 1, cast: {}, plans: {}, track: "main",
     // The fields between the places are as wide as they are since the second version of the fog.
@@ -128,7 +129,7 @@ export const sumOf = (list, k) => list.reduce((a, o) => a + (o?.k === k ? o.n : 
 // At home everything is at hand: the storehouse first, then what he carries.
 export function stores(s) {
   // The boot of the old car as well, as soon as he has looked into it: what lies there he has.
-  return s.zone ? [s.bag] : [s.chest, s.bag, s.closet, ...s.built.filter((o) => o.store).map((o) => o.store), ...(runs(s) || s.count?.["open:truck"] ? [s.truck] : [])];
+  return s.zone ? [s.bag] : [s.chest, s.bag, ...s.built.filter((o) => o.store).map((o) => o.store), ...(runs(s) || s.count?.["open:truck"] ? [s.truck] : [])];
 }
 export const count = (s, k) => stores(s).reduce((a, l) => a + sumOf(l, k), 0);
 // worn: here is noted how much is left of what was taken, if it is not new, for whoever may have to give it back.
@@ -224,14 +225,13 @@ export const isCure = (o) => !!ITEMS[o?.k]?.quick;
 export const remedy = (s) => { if (isCure(s.gear.quick)) return [s.gear, "quick"]; const i = s.bag.findIndex(isCure); return i < 0 ? null : [s.bag, i]; };
 // How good a piece of clothing is: what it holds off, and of two of a kind the one that is more whole.
 export const warmth = (o) => (ITEMS[o?.k]?.def || 0) + 0.9 * leftOf(o);
-// Puts on the best of what hangs in the wardrobe, lies in the backpack or, when both are full, on the shelves. What he wore
-// before takes its place there.
+// Puts on the best of what hangs in the storehouse or lies in the backpack. What he wore before takes its place there.
 export function dress(s) {
   const def = warmth;
   let n = 0;
   for (const slot of ["head", "body", "legs", "feet"]) {
     let from = null, best = -1;
-    for (const list of [s.closet, s.bag, s.chest]) list.forEach((o, i) => { if (o && ITEMS[o.k].slot === slot && def(o) > def(from ? from[best] : s.gear[slot])) { from = list; best = i; } });
+    for (const list of [s.chest, s.bag]) list.forEach((o, i) => { if (o && ITEMS[o.k].slot === slot && def(o) > def(from ? from[best] : s.gear[slot])) { from = list; best = i; } });
     if (from && equip(s, from, best)) n++;
   }
   return n;
@@ -356,14 +356,20 @@ export function advance(s) {
 
 // He has died. out: not at home, that is on a map or on the way through the fog. Then everything in his backpack is gone but for what
 // nobody finds twice, see STAYS in data.js. What he has in his hands and on himself stays, and what lies in the box of whatever he has
-// come on is not in the backpack. At home he loses nothing. Returns what is gone: [thing, how many].
-export function afterDeath(s, out = !!s.zone) {
-  const lost = {};
+// come on is not in the backpack. At home he loses nothing. Returns what is gone: [thing, how many]. It is not gone for good: it lies
+// where he fell, and the backpack itself with it, see fallen.js. at: where on a road that was.
+export function afterDeath(s, out = !!s.zone, at = null) {
+  const lost = {}, fell = [];
   if (out) s.bag.forEach((o, i) => {
     if (!o || STAYS.includes(o.k)) return;
     lost[o.k] = (lost[o.k] || 0) + o.n;
+    fell.push(o);
     s.bag[i] = null;
   });
+  const shelf = (o) => { let { n } = o; while ((n = put(s.chest, s.chest.length, o.k, n, o.w)) > 0) s.chest.push(null); };
+  if (out) lose(s, fell, at).forEach(shelf);
+  // Without a backpack he has his pockets only: what stays with him goes there.
+  s.bag.forEach((o, i) => { if (!o || i < slotCount(s)) return; s.bag[i] = null; const n = put(s.bag, slotCount(s), o.k, o.n, o.w); if (n) shelf({ ...o, n }); });
   s.hp = Math.round(maxHp(s) * 0.7);
   s.food = Math.max(s.food, 45);
   s.water = Math.max(s.water, 45);
@@ -586,6 +592,8 @@ export function restore(raw, oldRaw) {
       if (!s.crafts) { if (s.count?.["craft:ingot"] || s.count?.["craft:plank"]) s.news = { ...s.news, crafts: true }; s.crafts = 1; }
       // From before motorcycle and car had nodes: he may have to be told, see rigged() in rig.js.
       s.nodes ??= 0;
+      // From before the roll had to be learnt: whoever has used it is told once.
+      if (!s.rolls) { if (s.count?.roll > 0) s.news = { ...s.news, roll: true }; s.rolls = 1; }
       // From before he could really die out there: he is told once what it costs him now.
       if (!s.mortal) { if (s.trips) s.news = { ...s.news, death: true }; s.mortal = 1; }
       // From before the wide fields: once, everybody on the roads has come back.
@@ -595,7 +603,7 @@ export function restore(raw, oldRaw) {
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
-      return check(settleIn(handy(recall(settleWild(rigged(saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell(reforge(fit(retrain({ ...base, estate: undefined, story: 1, cleared: 0, rides: 0, parts: 0, plans: null, cycle: null, rig: null, pace: 1, arms: 1, learns: 1, tenth: 0, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }))))), { put, slotCount })))))))))))));
+      return settleFallen(check(settleIn(handy(recall(settleWild(rigged(saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell(reforge(fit(retrain({ ...base, estate: undefined, story: 1, cleared: 0, rides: 0, parts: 0, plans: null, cycle: null, rig: null, pace: 1, arms: 1, learns: 1, tenth: 0, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }))))), { put, slotCount }))))))))))))));
     }
   } catch { /* A damaged save starts a new game. */ }
   try {

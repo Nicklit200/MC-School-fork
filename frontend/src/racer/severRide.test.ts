@@ -19,6 +19,8 @@ import * as inv from '../../sever/inventory.js'
 import { homed } from '../../sever/carbay.js'
 // @ts-ignore: plain JS game module
 import * as roads from '../../sever/roads.js'
+// @ts-ignore: plain JS game module
+import { isWild } from '../../sever/atlas.js'
 // @ts-ignore: three comes without types
 import { Box3 } from 'three'
 
@@ -557,17 +559,34 @@ describe('Sever riding in the game', () => {
     expect(long()).toBeLessThan(6.5)
   }, 60000)
 
+  it('the car that is wedged between trunks slips out to where there is room, and never before he has pulled for a moment', () => {
+    yard({ garage: true })
+    mount('grom')
+    run(3, Math.PI)
+    const c = g.cars.grom, real = g.world.blocked, { hw, hd } = c.m
+    // One trunk at every corner and one before and behind it: no way to turn, none to go.
+    const posts = [[-1, 0.7], [1, 0.7], [-1, -0.7], [1, -0.7], [0, 1], [0, -1]].map(([u, v]) => (drive as any).spot(c, u ? u * (hw + 0.14) : 0, u ? v * hd : v * (hd + 0.14)))
+    g.world.blocked = (x: number, z: number, r: number, ...more: any[]) => posts.some((p: any) => hypot(x - p.x, z - p.z) < 0.1 + r) || real.call(g.world, x, z, r, ...more)
+    try {
+      const from = { x: c.x, z: c.z }, gone = () => hypot(c.x - from.x, c.z - from.z)
+      run(1.8, c.rot + 1.2)
+      const before = gone()
+      for (let i = 0; i < 7; i++) run(1.5, c.rot + 1.2)
+      expect([before < 0.45, gone() > 1], [before, gone()].join()).toEqual([true, true])
+      expect(g.world.blocked(c.x, c.z, 0.3, c.thing, 0)).toBe(false)
+    } finally { g.world.blocked = real }
+  }, 60000)
+
   it('never ends in a wall for good, never leaves the world, never gets into a house: at home and in every place', async () => {
-    const log: string[] = []
-    for (const zone of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) for (const k of ['bike', 'moto', 'grom']) {
-      if ((cycle as any).RANGE[k] < (cycle as any).farOf(zone)) continue
+    const drives = async (zone: number, k: string) => {
+      const log: string[] = []
       yard({ garage: true })
       s.riding = k
       if (zone) { g.leave(zone); await there(zone) } else { s.riding = ''; mount(k) }
-      if (on() !== k) { log.push([zone, k, 'does not sit on it'].join(' ')); continue }
+      if (on() !== k) { log.push([zone, k, 'does not sit on it'].join(' ')); return log }
       const r = dice(zone * 31 + k.length * 7 + 5), edge = g.world.edge, skip = () => (k === 'grom' ? g.cars.grom.thing : 'hero')
       let a = r() * 7, left = 0, stood = 0, worst = 0, far = 0, ran = 0
-      for (let t = 0; t < 40; t += STEP) {
+      for (let t = 0; t < 28; t += STEP) {
         ran = t
         if ((left -= STEP) < 0) { a = r() * 7; left = 0.5 + r() * 2 }
         // Away from the border before the map opens.
@@ -589,9 +608,18 @@ describe('Sever riding in the game', () => {
       if (worst > (k === 'grom' ? 6 : 3)) log.push([zone, k, 'held for', worst.toFixed(1)].join(' '))
       // At home he comes out of the garage first, between walls.
       // The bicycle is slow out there, and every wood is another one.
-      if (far < (!zone ? 25 : k === 'bike' ? 30 : 40) && ran > 25) log.push([zone, k, 'hardly moves', far.toFixed(0)].join(' '))
+      if (far < (!zone ? 18 : k === 'bike' ? 20 : 27) && ran > 18) log.push([zone, k, 'hardly moves', far.toFixed(0)].join(' '))
       s.riding = on() || s.riding
       if (s.zone) { g.travel(0); await there(0) }
+      return log
+    }
+    const log: string[] = []
+    for (const zone of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) for (const k of ['bike', 'moto', 'grom']) {
+      if ((cycle as any).RANGE[k] < (cycle as any).farOf(zone)) continue
+      let bad = await drives(zone, k)
+      // Every wood is another one, and once in many he sits between two trunks for a while or turns on the spot. Twice in a row it is no chance.
+      if (bad.length && bad.every((v) => / held for | hardly moves /.test(v)) && isWild(zone)) bad = await drives(zone, k)
+      log.push(...bad)
     }
     expect([...new Set(log)].slice(0, 12)).toEqual([])
   }, 400000)

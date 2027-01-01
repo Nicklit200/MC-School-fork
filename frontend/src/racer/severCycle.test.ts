@@ -602,14 +602,16 @@ describe('Sever bicycle in the game', () => {
     o.empty = false
     for (const q of [...g.world.objects]) if (q !== o && (q.node || q.loot || q.t === 'wreck')) { g.world.remove(q); q.g.removeFromParent() }
     g.world.place?.finds.splice(0)
+    // Nobody is near whom he would have to see to first.
+    for (const f of g.foes.splice(0)) f.g.removeFromParent()
     s.bag.fill({ k: 'log', n: 20 })
     Object.assign(s, { x: o.x + 3, z: o.z + 1 })
     g.setAuto(true)
     run(0.5)
     expect([g.auto, o.fill.wait, g.job]).toEqual([false, true, null])
     s.bag[0] = null
-    g.setAuto(true)
-    run(4)
+    // It takes as long as it takes, whatever stands between him and it in this wood.
+    for (let i = 0; i < 20 && !o.empty; i++) { if (!g.auto) g.setAuto(true); run(1) }
     g.setAuto(false)
     expect([of(s.bag, 'wheel'), o.empty]).toEqual([1, true])
   }, 60000)

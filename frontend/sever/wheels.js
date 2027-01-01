@@ -4,6 +4,7 @@
 // Rules and words without a screen, so that tests can cover them. Petrol and the choice of the vehicle are in cycle.js, the
 // pictures in moto.js.
 import { moto, own } from "./cycle.js";
+import { allOf } from "./fallen.js";
 import { hash, random } from "./loot.js";
 import { BIG, isIn } from "./rig.js";
 
@@ -27,8 +28,8 @@ export const due = (k) => BIG[kindOf(k)][k][k];
 // The number of the outing settles it, so neither a new start of the page nor going in and out of a door changes anything.
 export const LUCK = 0.06;
 export const lucky = (s, k) => random(hash(["big", k, s.trips || 0].join()))() < LUCK;
-// He may have left it in a cupboard far away, or in a box of the yard.
-const put = (s, k) => Object.values(s.places || {}).some((p) => Object.values(p?.loot || {}).some((v) => v?.s?.some?.((o) => o?.[0] === k))) || Object.values(s.rests || {}).some((l) => l?.some?.((o) => o?.k === k));
+// He may have left it in a cupboard far away, or in a box of the yard, or it is in the backpack he has lost: there is still only one of it.
+const put = (s, k) => allOf(s.fallen).some((o) => o.k === k) || Object.values(s.places || {}).some((p) => Object.values(p?.loot || {}).some((v) => v?.s?.some?.((o) => o?.[0] === k))) || Object.values(s.rests || {}).some((l) => l?.some?.((o) => o?.k === k));
 export const lies = (s, k) => lucky(s, k) && !isIn(s, kindOf(k), k) && own(s, k) < due(k) && !put(s, k);
 
 // ---------- words ----------

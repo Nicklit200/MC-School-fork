@@ -195,7 +195,7 @@ describe('Sever shots in the fog', () => {
         let gun = arms.filter((g) => g.w > 0).sort((a, b) => b.w - a.w)[0]
         if (!gun && n && Object.keys(parts).every((k) => parts[k] >= cost[k])) { for (const k of Object.keys(parts)) parts[k] -= cost[k]; arms.push((gun = { k: 'zipgun', w: ITEMS.zipgun.wear })) }
         // A knife is made by hand again after every trip.
-        const { run, shots }: any = go(ROADS.bor, { s, back: there, seed: game * 100 + n + 1, armor: 17, knife: blade, shots: gun?.w || 0, ...(gun ? { aim: (p: number) => guns.sureOf(hero, gun.k, p), rate: ITEMS[gun.k].rate } : {}) })
+        const { run, shots }: any = go(ROADS.bor, { s, back: there, seed: game * 100 + n + 1, armor: 17, knife: blade ? 1 : 0, shots: gun?.w || 0, ...(gun ? { aim: (p: number) => guns.sureOf(hero, gun.k, p), rate: ITEMS[gun.k].rate } : {}) })
         if (gun) gun.w = shots
         blade = run.knife > 0 || !there
         finishRun(s, run)
@@ -214,11 +214,12 @@ describe('Sever shots in the fog', () => {
     expect(Math.max(...runs)).toBeLessThan(10)
   }, 120000)
 
-  it('never leave a dead end: a knife alone takes one with every run', () => {
+  it('never leave a dead end: a knife alone takes somebody along, whenever one of them gets hold of him', () => {
     const s = {}, before = 16
     let n = 0, home = 0
-    for (; n < 12; n++) {
-      const { run } = go(ROADS.bor, { s, kind: 'good', back: n % 2 === 1, seed: n + 1, knife: true, armor: 17 })
+    // Who sees them all in time uses no knife. This one does not.
+    for (; n < 16; n++) {
+      const { run } = go(ROADS.bor, { s, kind: 'sleepy', back: n % 2 === 1, seed: n + 1, knife: 1, armor: 17 })
       if (finishRun(s, run)) home += run.killed.length
     }
     expect(home).toBeGreaterThan(3)
@@ -336,10 +337,10 @@ describe('Sever skills', () => {
   // What each of the eight is good for, and that its page says the same as the game does: severSkills.test.ts.
   it('do what they promise', () => {
     const s = inv.fresh(), at = (k: string, n: number) => { s.skills = { [k]: n }; return s }
-    // Hunger, thirst and a roll cost less with every rank, and from the fifth on a roll half of what it did.
+    // Hunger and thirst cost less with every rank. So does a roll for who has learnt it, and from the fifth on half of what it did.
     expect([0, 5, 10].map((n) => inv.effort(at('stamina', n)).toFixed(2))).toEqual(['1.00', '0.65', '0.40'])
-    expect([0, 4, 10].map((n) => inv.rollPrice(at('stamina', n)).toFixed(2))).toEqual(['1.00', '0.70', '0.28'])
-    expect(inv.rollPrice(at('stamina', 5))).toBeLessThan(0.5)
+    expect([0, 4, 10].map((n) => inv.rollPrice(at('roll', n)).toFixed(2))).toEqual(['1.00', '0.78', '0.25'])
+    expect(inv.rollPrice(at('roll', 5))).toBeLessThan(0.5)
     expect([inv.maxHp(at('health', 1)), inv.cureOf(at('health', 0), 'bandage'), inv.cureOf(at('health', 1), 'bandage'), inv.cureOf(at('health', 10), 'bandage')]).toEqual([110, 25, 28, 38])
     s.gear.back = inv.make('pack')
     expect([inv.slotCount(at('stamina', 9)), inv.slotCount(at('stamina', 10))]).toEqual([15, 20])

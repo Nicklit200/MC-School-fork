@@ -236,7 +236,7 @@ export const KIT = {
 
   // ---------------------------------------------------------------- the fattest log of all, and a slice of a branch
   bat: {
-    where: "hand", scale: 420, at: [20, -24], show: "roll", held: true, left: "log",
+    where: "bench", scale: 420, at: [20, -24], show: "roll", held: true, left: "log",
     parts: [
       {
         id: "log", name: "Бревно", at: [-14, 130, 0], from: [0, -0.12], sound: "wood",

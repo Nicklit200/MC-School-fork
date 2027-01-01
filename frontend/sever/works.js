@@ -27,7 +27,7 @@ export const LESS = 0.8, SLOW = 2, SWIFT = 1.2, ROW = 3, MOST = 60, STOCK = 20;
 const SEC = {
   plank: 2.5, birchplank: 2.5, oakplank: 4, mapleplank: 4, beam: 18, chainsaw: 60,
   ingot: 4, copperbar: 4, steel: 10, titanbar: 10, spring: 7, tube: 14, receiver: 18, plate: 7, disc: 10, armorplate: 18,
-  machete: 20, crowbar: 16, vest: 30, helmet: 30, armor: 90, pads: 30, berets: 25, bigpack: 30, armypack: 45, cutter: 45, sledge: 30,
+  machete: 20, crowbar: 16, vest: 30, helmet: 30, armor: 90, pads: 30, berets: 25, bigpack: 30, armypack: 45, cutter: 45, sledge: 30, armyknife: 20,
   powder: 5, pistol: 60, shotgun: 90, rifle: 90, crossbow: 90, smg: 120, minigun: 240, section: 18, titanarmor: 180, cararmor: 180,
   wrench: 20, fuel: 10,
   skewer: 7, omelet: 7, broth: 8, ragout: 10, porridge: 10, soup: 12, pie: 15,
@@ -84,9 +84,9 @@ export function inherit(s, b, list) {
 }
 
 // ---------- what an order takes ----------
-// The masters take from the shelves and out of the wardrobe, and while he is at home also what lies in his backpack. own: not
+// The masters take from the shelves, and while he is at home also what lies in his backpack. own: not
 // for what they make by themselves.
-const lists = (s, own) => [s.chest, s.closet, ...(own && !s.zone ? [s.bag] : [])];
+const lists = (s, own) => [s.chest, ...(own && !s.zone ? [s.bag] : [])];
 const lying = (s, k, own = true) => lists(s, own).reduce((a, l) => a + sumOf(l, k), 0);
 const cut = (s, k, n, worn) => pull(lists(s, true), k, n, worn);
 // So much of one thing for the i-th piece, the first is 0: all of them together cost a fifth less, rounded once.

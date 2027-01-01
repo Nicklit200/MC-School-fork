@@ -52,7 +52,7 @@ function stage(o = {}) {
   if (g.base.on) { g.base.close(); for (let i = 0; i < 30; i++) g.animate(1 / 30) }
   empty()
   for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space']) press(k, 'keyup')
-  Object.assign(s, { x: -4, z: -1, hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null }, o)
+  Object.assign(s, { x: -4, z: -1, hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: { roll: 1 } }, o)
   // Nobody calls for help in the middle of it.
   Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'call:lodge': 1, 'call:adit': 1, call: 1 })
   s.gear = { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: null, legs: null, feet: null }
@@ -300,10 +300,10 @@ describe('Sever blows in the game', () => {
     for (const v of signs) expect(v).toBeGreaterThan(size > 1.2 ? 0.9 : 0.55)
   })
 
-  it('a fed hero beats a brute with it, who would kill him otherwise', () => {
+  it('a fed hero with a machete beats a brute with it, who would kill him otherwise', () => {
     const duel = (rolls: boolean) => {
       stage()
-      s.gear.weapon = { k: 'bat', n: 1, w: 999 }
+      s.gear.weapon = { k: 'machete', n: 1, w: 999 }
       const f = g.spawn('brute', s.x + 4, s.z, { alert: true })
       let lost = 0, seen = 0
       press('Space')
@@ -414,6 +414,10 @@ describe('Sever blows in the game', () => {
     delete s.count['once:roll']
     const tired = meet('heavy')
     expect([g.panel.mode, tired.aim > 0]).toEqual([null, true])
+    // Who has not learnt to roll is told nothing of it, and nothing slows down.
+    stage({ skills: {} })
+    delete s.count['once:roll']
+    expect([meet('heavy').aim > 0, g.slowed, $('#hint').hidden, s.count['once:roll']]).toEqual([true, 0, true, undefined])
     stage()
     delete s.count['once:roll']
     // A small one is no reason.
@@ -424,7 +428,7 @@ describe('Sever blows in the game', () => {
     run(8, () => s.count['once:roll'])
     // No window: everything slows down, a plate at the button says what to do, and the button glows.
     expect([g.panel.mode, g.slowed, f.aim > 0, s.hp]).toEqual([null, 2.5, true, 100])
-    expect([$('#hint').hidden, $('#hint').textContent, $('#sneak').classList.contains('glow')]).toEqual([false, 'Дважды быстро: перекат', true])
+    expect([$('#hint').hidden, $('#hint').textContent, $('#sneak').classList.contains('glow')]).toEqual([false, 'Дважды быстро: кувырок', true])
     // At a sixth of its speed there are more than three seconds for him, a part of them is enough.
     let t = 0
     run(5, () => { t += DT; return s.hp < 100 })
@@ -674,12 +678,13 @@ describe('Sever storehouse in the game', () => {
   })
 
   it('takes what he picks up in the yard at once, says so, and shows it', () => {
-    const o = near('stick'), fill = () => near('chest').fill
-    expect(fill()).toBe(0)
+    const o = near('stick'), store = g.world.store
+    expect([store.shown.length, store.waiting]).toEqual([0, 0])
     Object.assign(s, { x: o.x + 0.5, z: o.z })
     g.use(o)
     run(1)
-    expect([of(s.chest, 'log'), of(s.bag, 'log'), fill()]).toEqual([1, 0, 1])
+    // It hops to its place in the storehouse as soon as he walks in there.
+    expect([of(s.chest, 'log'), of(s.bag, 'log'), store.waiting]).toEqual([1, 0, 1])
     expect([...document.querySelectorAll('#floats span')].at(-1)?.textContent).toBe('+1 Сосновое бревно на склад')
     // On full shelves it goes into the backpack.
     s.chest.fill({ k: 'stone', n: 20 })
@@ -779,7 +784,8 @@ describe('Sever storehouse in the game', () => {
     Object.assign(s, { step: step('get:coal'), base: {} })
     Object.assign(s.count, { 'get:coal': 0 })
     s.chest[0] = { k: 'pick', n: 1, w: 45 }
-    expect(mark()).toEqual(['chest', 'Кирка: возьмите со склада'])
+    // To the board where it hangs.
+    expect(mark()).toEqual(['stand', 'Кирка: возьмите со склада'])
     g.give('pick', 1)
     s.chest[0] = null
     expect(mark()).toEqual([2])
@@ -829,7 +835,7 @@ describe('Sever storehouse in the game', () => {
     s.chest[3] = { k: 'log', n: 1 }
     expect(mark()).toEqual(['craft', 'zipgun', 'Сначала соберите самопал'])
     s.chest[4] = { k: 'pistol', n: 1, w: 9 }
-    expect(mark()).toEqual(['chest', 'Возьмите со склада оружие'])
+    expect(mark()).toEqual(['stand', 'Возьмите со склада оружие'])
     // In the wood he is sent home for it.
     s.zone = 1
     expect(mark()).toEqual([0, 'Стрелять нечем. Оружие лежит дома на складе'])

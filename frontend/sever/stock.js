@@ -4,6 +4,7 @@
 import { BUILDS, ITEMS, LEVELS, RECIPES, WEARS } from "./data.js";
 import { STORE, count, give, hasOne, make, missing, note, put, slotCount, staffed, take, tidy } from "./inventory.js";
 import { runs } from "./grom.js";
+import { atHome } from "./fallen.js";
 import { knows as drawn } from "./prints.js";
 import { leftOf } from "./table.js";
 import { twins } from "./skills.js";
@@ -19,11 +20,6 @@ export const barnOf = (s) => s.built.find((b) => b.t === "barn") || null;
 export const wider = (s, how = 0) => [["Улучшите склад", "Улучшить склад"], ["Уберите лишнее", "Убрать лишнее"]][+!!barnOf(s)?.grade][how];
 export const room = (s) => shelves(s).reduce((a, b) => a + cellsOf(b), 0);
 export const used = (s) => s.chest.reduce((a, o) => a + (o ? 1 : 0), 0);
-// What can be seen on a shelf: 0 nothing, 1 something, 2 half, 3 three quarters, 4 full.
-export function fillOf(s, b = null) {
-  const list = shelves(s), n = used(s) - list.slice(0, list.indexOf(b)).reduce((a, v) => a + cellsOf(v), 0), all = cellsOf(b);
-  return n <= 0 ? 0 : Math.min(4, Math.max(1, Math.floor((4 * n) / all)));
-}
 // The same things together, in the order in which all things are written down, and one place for every place on the
 // shelves. An old game may have more than that: nothing is lost, only nothing is added.
 export function arrange(s) {
@@ -41,9 +37,8 @@ export function arrange(s) {
 export const isLoot = (k) => { const it = ITEMS[k]; return !it.slot && !it.quick && !it.food && !it.water && !it.carry; };
 // Before he has looked at the first shelf there is no storehouse for him.
 export const knows = (s) => !s.zone && !!s.count["open:chest"];
-// Puts something away: clothes and armour into the wardrobe, everything else on the shelves. Returns how many found no place.
+// Puts something away. Clothes and armour hang there as well, there is no wardrobe any more. Returns how many found no place.
 export function stow(s, k, n = 1, w) {
-  if (WEARS.includes(ITEMS[k].slot)) n = put(s.closet, s.closet.length, k, n, w);
   if (!n) return 0;
   // In order there is a free place in the list only as long as there is one on the shelves.
   arrange(s);
@@ -68,7 +63,7 @@ export function grant(s, k, n = 1, w) {
   while (n > 0) { s.chest.push(null); n = put(s.chest, s.chest.length, k, n, w); }
 }
 
-// What he has in his hands and on his belt. Clothes are no part of it: what he takes off goes to the wardrobe.
+// What he has in his hands and on his belt. Clothes are no part of it: what he takes off goes home.
 const held = (s) => Object.values(s.gear).filter((o) => o && !WEARS.includes(ITEMS[o.k].slot));
 export const tally = (list) => { const m = {}; for (const o of list) if (o) m[o.k] = (m[o.k] || 0) + o.n; return m; };
 // What he takes along when he leaves his door: so much of it stays with him when he comes back.
@@ -79,16 +74,17 @@ export function pack(s) {
 // goes anywhere by itself. all: also what he had taken along, but never his weapons and tools. Returns what was moved as [thing, how many] and how many places are missing for the rest.
 // lack: where something had to stay because the shelves are full, "bag", "trunk" and "moto".
 // What of all that he has on him, or in the box of what he rides, would go: [thing, how many]. Nothing is moved by this.
-export function spoils(s) { const t = JSON.parse(JSON.stringify(s)); Object.assign(t, { chest: [], closet: [] }); return unload(t).moved; }
+export function spoils(s) { const t = JSON.parse(JSON.stringify(s)); Object.assign(t, { chest: [] }); return unload(t).moved; }
 // What he rides has a box: whose it is, and what lies in it.
-export const loads = (s) => ({ bike: s.built.find((b) => b.t === "bike")?.store, moto: s.built.find((b) => b.t === "moto")?.store, grom: runs(s) ? s.truck : null });
+// fallen: the backpack he has fetched back and that lies beside him in the yard.
+export const loads = (s) => ({ bike: s.built.find((b) => b.t === "bike")?.store, moto: s.built.find((b) => b.t === "moto")?.store, grom: runs(s) ? s.truck : null, fallen: atHome(s) });
 // The same and the boot of the car before it runs, as soon as he has looked into it: everywhere in the yard where something of his can lie.
 export const boxes = (s) => ({ ...loads(s), grom: runs(s) || s.count?.["open:truck"] ? s.truck : null });
 // What he has put into such a box at home himself stays in it when he goes and when he comes back. s.stays says how much of what that is,
 // for every box: what he brings home in it lies there on top of that. fn: what his hand does with the boxes at home.
 export function packed(s, fn) {
   if (s.zone) return fn();
-  const was = Object.entries(loads(s)).filter(([, l]) => l).map(([id, l]) => [id, l, tally(l)]), got = fn();
+  const was = Object.entries(loads(s)).filter(([id, l]) => l && id !== "fallen").map(([id, l]) => [id, l, tally(l)]), got = fn();
   for (const [id, list, old] of was) {
     const now = tally(list), own = s.stays?.[id] || {}, out = {};
     for (const k of Object.keys(now)) {
@@ -131,6 +127,7 @@ export function unload(s, all = false) {
   // Out of the boxes goes what he has brought in them, and with all of it what he had put there himself as well. The boot of the car is
   // one of them since it runs, before that it is a box in the yard like any other.
   for (const [id, box] of Object.entries(loads(s))) {
+    if (id === "fallen") continue;
     const mine = all ? {} : { ...s.stays?.[id] };
     box?.forEach((o, i) => {
       if (!o) return;
@@ -139,6 +136,11 @@ export function unload(s, all = false) {
       if (stay < o.n) away(box, i, o.n - stay, { bike: "trunk", moto: "moto", grom: "grom" }[id]);
     });
   }
+  // And the backpack he has fetched back, see fallen.js: on his back with it if he has none, and when it is empty it is gone.
+  const own = atHome(s), pack = own && !s.gear.back ? own.findIndex((o) => ITEMS[o?.k]?.slot === "back") : -1;
+  if (pack >= 0) { s.gear.back = own[pack]; moved[own[pack].k] = (moved[own[pack].k] || 0) + 1; own[pack] = null; }
+  own?.forEach((o, i) => { if (o) away(own, i, o.n); });
+  if (own && !own.some(Boolean)) delete s.fallen;
   if (all) delete s.stays; else delete s.took;
   return { moved: Object.entries(moved), lack: [...lack] };
 }
@@ -167,7 +169,7 @@ export const most = (s, k) => (hasOne(s, k) || RECIPES[k].order || !drawn(s, k) 
 export const many = (k) => (ITEMS[k].max || 1) > 1;
 // Tries something with his things and puts everything back if it does not work out.
 export function attempt(s, fn) {
-  const lists = [s.bag, s.chest, s.closet, ...(s.truck ? [s.truck] : []), ...s.built.filter((b) => b.store).map((b) => b.store)], old = lists.map((l) => l.map((o) => o && { ...o })), gear = { ...s.gear };
+  const lists = [s.bag, s.chest, ...(s.truck ? [s.truck] : []), ...s.built.filter((b) => b.store).map((b) => b.store)], old = lists.map((l) => l.map((o) => o && { ...o })), gear = { ...s.gear };
   if (fn()) return true;
   lists.forEach((l, i) => l.splice(0, l.length, ...old[i]));
   Object.assign(s.gear, gear);
@@ -236,6 +238,10 @@ export const times = (cost, n) => Object.fromEntries(Object.entries(cost).map(([
 // There were boxes with their own content, and machines that kept what they worked on. All of it lies in the storehouse now.
 export function gather(s) {
   let old = false;
+  // And there was a wardrobe in the hall: everything that hung in it hangs in the storehouse now, as worn as it was, also when that is full.
+  if (s.closet?.some?.(Boolean)) s.news = { ...s.news, rail: true };
+  for (const o of Array.isArray(s.closet) ? s.closet : []) if (o && Object.hasOwn(ITEMS, o.k ?? "")) for (let n = Math.max(1, Math.floor(+o.n) || 1); n && (n = put(s.chest, s.chest.length, o.k, n, o.w)) > 0;) s.chest.push(null);
+  delete s.closet;
   for (const b of s.built) for (const part of ["store", "in", "out", "line"]) {
     if (b[part] === undefined || (part === "store" && BUILDS[b.t]?.cells && !isShelf(b))) continue;
     for (const o of Array.isArray(b[part]) ? b[part] : []) {

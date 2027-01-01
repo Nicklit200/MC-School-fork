@@ -120,7 +120,7 @@ describe('Words at the shop', () => {
     expect(people.line(s, 'farmer')).toMatchObject({ title: 'Галина', text: 'Позвать фермера в поселение' })
   })
   it('the pitchfork is what the plan says', () => {
-    expect(ITEMS.fork).toMatchObject({ name: 'Вилы', dmg: 26, rate: 0.7, reach: 2.6, wear: 90, through: 2 })
+    expect(ITEMS.fork).toMatchObject({ name: 'Вилы', dmg: 11, rate: 0.7, reach: 2.6, wear: 90, through: 2 })
     expect(FOLK.farmer).toMatchObject({ name: 'Галина', job: 'фермер', at: 'field', own: ['fork', 60], pause: 600 })
   })
 })

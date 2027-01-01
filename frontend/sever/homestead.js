@@ -12,6 +12,7 @@ import { ARRIVE, SHEDS, WINGS } from "./plot.js";
 import { nookOf, wallOf } from "./bay.js";
 import { WALLS } from "./bikewall.js";
 import { leanto } from "./leanto.js";
+import { showroom } from "./storeroom.js";
 
 export const homestead = {
   edge: 21.5,
@@ -48,10 +49,12 @@ export function drawPart(W, id, estate, folk = {}) {
   else if (id === "fence") fence({ W, b: W.batch, st, stage, put: W.put }, true);
   else if (id === "mast") mast(W.batch.at(0, 0), l, topOfHouse(st.house));
   else if (id !== "mine") wings(W, st, [id]);
+  // With a good deal in it, as it will look one day.
+  if (id === "store") return void W.root.add(showroom(l));
   // What is a thing of its own there: machines, beds, hens, the shaft.
   for (const q of stations({ ruins: [] }, { ...START, [id]: l })) {
     if (q.mod !== id || id === "fence") continue;
     if (isBig(q.t)) put(machine(q.t, q.grade, 3), q.x, q.z, q.rot);
-    else if (["field", "coop", "mine", "pot", "smallbox", "box", "wardrobe"].includes(q.t)) put(scenery(q.t, q.t === "field" ? { crop: ["cabbage", "corn", "gourd", "potato"][q.i], step: 3 } : 3), q.x, q.z, q.rot);
+    else if (["field", "coop", "mine", "pot"].includes(q.t)) put(scenery(q.t, q.t === "field" ? { crop: ["cabbage", "corn", "gourd", "potato"][q.i], step: 3 } : 3), q.x, q.z, q.rot);
   }
 }

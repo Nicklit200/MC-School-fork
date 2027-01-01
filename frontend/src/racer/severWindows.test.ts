@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 // @ts-ignore: plain JS game module
 import { START } from '../../sever/estate.js'
 // @ts-ignore: plain JS game module
-import { kindOf } from '../../sever/panel.js'
+import { CLASSES, classOf } from '../../sever/pack.js'
 // @ts-ignore: plain JS game module
 import * as stock from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
@@ -72,7 +72,7 @@ beforeAll(async () => {
 beforeEach(() => {
   if (g.panel.mode) g.panel.close(true)
   g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
-  Object.assign(s, { zone: 0, x: -4, z: -1, hp: 100, food: 60, water: 60, step: 99, wave: 0, buff: null, built: [], chest: Array(15).fill(null), closet: Array(12).fill(null), fire: { t: 'fire', heat: 0 }, roads: {} })
+  Object.assign(s, { zone: 0, x: -4, z: -1, hp: 100, food: 60, water: 60, step: 99, wave: 0, buff: null, built: [], chest: Array(15).fill(null), fire: { t: 'fire', heat: 0 }, roads: {} })
   Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'open:chest': 1 })
   s.bag.fill(null)
   s.gear = { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: null, legs: null, feet: null }
@@ -82,29 +82,38 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); document.querySelectorAll('.brought').forEach((e) => e.remove()) })
 
 describe('Sever storehouse window', () => {
-  it('has a round button for every kind of thing that is there, and for no other', () => {
-    for (const k of Object.keys(ITEMS)) expect(['raw', 'arms', 'food', 'wear'], k).toContain(kindOf(k))
-    expect(['log', 'chip', 'bandage', 'water', 'meat', 'knife', 'axe', 'cutter', 'disc', 'vest', 'pack'].map(kindOf)).toEqual(['raw', 'raw', 'food', 'food', 'food', 'arms', 'arms', 'arms', 'arms', 'wear', 'wear'])
-    const round = () => $$('.sift button').map((b) => b.dataset.op!.slice(5))
-    // One kind alone needs no buttons.
+  it('has the tabs of the packing window, and what is not there is pale', () => {
+    for (const k of Object.keys(ITEMS)) expect(Object.keys(CLASSES), k).toContain(classOf(k))
+    const tabs = () => $$('.stock .classes button').map((b) => b.dataset.op!.slice(5)), lit = () => $$('.stock .classes button:not([disabled])').map((b) => b.dataset.op!.slice(5))
     fill(s.chest, { log: 5, stone: 3 })
     open('chest')
-    expect(round()).toEqual([])
+    expect([tabs(), lit()]).toEqual([['all', 'arms', 'cure', 'tools', 'wear', 'food', 'raw'], ['all', 'raw']])
     fill(s.chest, { log: 5, stone: 3, bandage: 2, axe: 1 })
     g.panel.refresh()
-    expect(round()).toEqual(['all', 'raw', 'arms', 'food'])
-    expect($$('.sift button').every((b) => b.getAttribute('aria-label'))).toBe(true)
-    op('sift:food').click()
-    expect([$$('.bin .cell').length, text('.stock header small'), op('sift:food').getAttribute('aria-pressed')]).toEqual([1, 'Еда и лекарства', 'true'])
-    // The last bandage is gone: then he sees everything again, all places of the shelves.
+    expect(lit()).toEqual(['all', 'cure', 'tools', 'raw'])
+    expect($$('.stock .classes button').every((b) => b.getAttribute('aria-label'))).toBe(true)
+    op('sift:cure').click()
+    expect([$$('.bin .cell').length, text('.stock header small'), op('sift:cure').getAttribute('aria-pressed')]).toEqual([1, 'Лечение', 'true'])
+    // The last bandage is gone: the tab he is in stays where it is, and nothing is in it.
     s.chest[at(s.chest, 'bandage')] = null
     g.panel.refresh()
-    expect([round(), $$('.bin .cell').length]).toEqual([['all', 'raw', 'arms'], 15])
-    // Whoever looks for clothes sees the wardrobe too.
-    s.closet[3] = g.make('vest')
+    expect([lit(), $$('.bin .cell').length, text('.bin .bare')]).toEqual([['all', 'cure', 'tools', 'raw'], 0, 'Пусто'])
+    // Clothes lie there like everything else, and with one tap he wears the best of them.
+    s.chest[9] = g.make('vest')
     g.panel.refresh()
     op('sift:wear').click()
-    expect([$$('.bin .cell').map((c) => c.dataset.slot), text('.bin h3')]).toEqual([['closet:3'], 'В шкафу для одежды'])
+    expect($$('.bin .cell').map((c) => c.dataset.slot)).toEqual(['store:9'])
+    op('dress').click()
+    expect(s.gear.body.k).toBe('vest')
+  })
+
+  it('opens with the tab of what he stands before', () => {
+    fill(s.chest, { log: 5, pistol: 1, can: 2, axe: 1, vest: 1 })
+    for (const [tab, name, n] of [['arms', 'Оружие', 1], ['food', 'Еда и вода', 1], ['tools', 'Инструменты', 1], ['wear', 'Одежда и рюкзаки', 1], ['all', '', 15]] as [string, string, number][]) {
+      g.panel.open('stock', { tab })
+      expect([$('.stock .classes .on').dataset.op, text('.stock header small') || '', $$('.bin .cell').length]).toEqual(['sift:' + tab, name, n])
+      g.panel.close(true)
+    }
   })
 
   it('shows how rare a thing is wherever it lies, in one colour for each of the five steps', () => {
@@ -145,12 +154,12 @@ describe('Sever storehouse window', () => {
     expect(names(s.chest)).toEqual(['log5', 'hide2', 'nails7', 'can2'])
     twice('store:0')
     expect([names(s.chest), names(s.bag)]).toEqual([['hide2', 'nails7', 'can2'], ['log5', 'vest1']])
-    // Armour hangs in the wardrobe, and he is told so.
+    // Armour hangs there like everything else.
     twice('bag:2')
-    expect([names(s.closet), text('.stock .note')]).toEqual([['vest1'], 'Бронежилет теперь в шкафу для одежды.'])
+    expect([names(s.chest), names(s.bag)]).toEqual([['hide2', 'nails7', 'can2', 'vest1'], ['log5']])
     op('sift:wear').click()
-    twice('closet:0')
-    expect([names(s.closet), names(s.bag)]).toEqual([[], ['log5', 'vest1']])
+    twice('store:3')
+    expect([names(s.chest), names(s.bag)]).toEqual([['hide2', 'nails7', 'can2'], ['log5', 'vest1']])
     // One tap only chooses.
     op('sift:all').click()
     tap('store:1')
@@ -206,12 +215,12 @@ describe('Sever storehouse window', () => {
     // Armour stands beside what he wears now.
     expect(text('.stock .note')).toMatch(/^Бронежилет Редкое, защита 26%, на вас 8%/)
     use()
-    // What he wore hangs in the wardrobe now, not between the logs.
-    expect([s.gear.body.k, names(s.closet), text('.stock .note')]).toEqual(['vest', ['jacket1'], 'Бронежилет: уже на вас.'])
+    // What he wore hangs there now in its place.
+    expect([s.gear.body.k, sum(s.chest, 'jacket'), text('.stock .note')]).toEqual(['vest', 1, 'Бронежилет: уже на вас.'])
     tap('store:' + at(s.chest, 'machete'))
     expect($('.stock [data-op=use]').textContent).toBe('В руки')
     use()
-    expect([s.gear.weapon.k, s.chest.some(Boolean)]).toEqual(['machete', false])
+    expect([s.gear.weapon.k, names(s.chest)]).toEqual(['machete', ['jacket1']])
   })
 
   it('throws nothing away when he changes his weapon beside shelves that are more than full', () => {
@@ -472,7 +481,7 @@ describe('Sever packing before an outing', () => {
   it('has all he owns at home on the left, everything at once or one kind by its tab, and his plain inventory on the right', () => {
     fill(s.chest, { pistol: 1, bandage: 7, machete: 1, axe: 1, can: 4, log: 12, spear: 1 })
     s.chest[1 + at(s.chest, 'spear')] = { k: 'pistol', n: 1, w: 4 }
-    fill(s.closet, { vest: 1, cap: 1 })
+    s.chest[12] = g.make('vest'); s.chest[13] = g.make('cap')
     s.gear.back = g.make('pack')
     s.gear.weapon = null
     pack()
@@ -720,10 +729,10 @@ describe('Sever packing before an outing', () => {
     const pile = (k: string) => ({ ...g.make(k, 1 + Math.floor(random() * (ITEMS[k].max || 1))), ...(ITEMS[k].wear ? { w: 1 + Math.floor(random() * ITEMS[k].wear) } : {}) }), KINDS = Object.keys(ITEMS)
     s.built = [{ t: 'box', x: -8, z: 12, rot: 0 }]
     s.chest = Array.from({ length: 30 }, () => (random() < 0.7 ? pile(any(KINDS)) : null))
-    s.closet = Array.from({ length: 12 }, () => (random() < 0.5 ? pile(any(KINDS.filter((k) => WEARS.includes(ITEMS[k].slot)))) : null))
+    for (let i = 0; i < 6; i++) s.chest[i] = random() < 0.5 ? pile(any(KINDS.filter((k) => WEARS.includes(ITEMS[k].slot)))) : null
     if (random() < 0.7) s.gear.back = g.make('pack')
     // On every other one he rides, and looks into the box behind his bicycle as well.
-    const box = seed % 2 ? [] : bike(pile('rope'), pile('pistol')), lists = () => [...s.bag, ...s.chest, ...s.closet, ...box, ...s.truck, ...Object.values(s.gear)] as any[]
+    const box = seed % 2 ? [] : bike(pile('rope'), pile('pistol')), lists = () => [...s.bag, ...s.chest, ...box, ...s.truck, ...Object.values(s.gear)] as any[]
     if (seed > 2) { s.count['open:truck'] = 1; for (const i of [0, 3, 4]) s.truck[i] = pile(any(KINDS)) }
     const all = () => { const m: Record<string, number> = {}; for (const o of lists()) if (o) m[o.k] = (m[o.k] || 0) + o.n; m.marks = lists().filter((o) => o?.w).map((o) => o.k + ' ' + o.w).sort().join() as never; return m }
     const log: string[] = [], look = () => (box.length && random() < 0.4 ? g.panel.open('boot', { box: 'bike' }) : pack())
@@ -745,8 +754,7 @@ describe('Sever packing before an outing', () => {
   }, 30000)
 
   it('shows him and his inventory when he is far from home, and the box of what he has come on', () => {
-    fill(s.chest, { pistol: 1, knife: 1 })
-    fill(s.closet, { vest: 1 })
+    fill(s.chest, { pistol: 1, knife: 1, vest: 1 })
     fill(s.bag, { bandage: 1, can: 2 })
     s.zone = 1
     pack(0)

@@ -75,6 +75,8 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
     const all = PINS;
     pins = [...layer.querySelectorAll("[data-pin]")].map((el) => { const p = all.find((q) => q.key === el.dataset.pin), [x, z] = p.at, id = spotOfKey(p.key); return { el, key: p.key, x, z: z + (FRONT[id] ?? 3), y: 0.4, mid: [x, z], wide: WIDE[id] ?? 3.4, wild: !!p.spot, me: el.classList.contains("me"), w: el.offsetWidth }; });
     pins.push(...[...layer.querySelectorAll("[data-news]")].map((el) => { const p = PINS.find((q) => q.spot === el.dataset.news), by = besideOf(p.spot); return { el, news: true, x: p.at[0] + by[0], z: p.at[1] + by[1], y: 5, w: el.offsetWidth }; }));
+    // The backpack he has lost keeps its room among the names like something that has been announced.
+    pins.push(...[...layer.querySelectorAll("[data-flare]")].map((el) => { const [x, z] = el.dataset.flare.split(",").map(Number); return { el, news: true, flare: true, x, z, y: 0.3, w: el.offsetWidth }; }));
     choose();
     rings = [...layer.querySelectorAll("[data-ring]")].map((el) => ({ el, ...RINGS[el.dataset.ring], at: 0, w: el.offsetWidth, h: el.offsetHeight }));
     listen();
@@ -102,8 +104,8 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
   function settle() {
     // The two round buttons have their corners for themselves.
     const area = free(), [w, h] = size(), boxes = [], corners = [[0, h - 66, 66 + inset(), h], [w - 62, 0, w, 62]], hit = (b) => boxes.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
-    const rank = (p) => (p.news ? 0 : p.el.classList.contains("on") ? 1 : p.el.classList.contains("me") ? 2 : p.wild ? (p.el.classList.contains("shut") ? 5 : 4) : 3);
-    const small = layer.classList.contains("small"), dot = (p) => (p.news ? (small ? [p.sx - 16, p.sy - 16, p.sx + 16, p.sy + 16] : [p.sx - p.w / 2 - 3, p.sy - 16, p.sx + p.w / 2 + 3, p.sy + 16]) : [p.sx - 13, p.sy - 13, p.sx + 13, p.sy + 13]), order = [...pins].sort((a, b) => rank(a) - rank(b));
+    const rank = (p) => (p.flare ? 2.5 : p.news ? 0 : p.el.classList.contains("on") ? 1 : p.el.classList.contains("me") ? 2 : p.wild ? (p.el.classList.contains("shut") ? 5 : 4) : 3);
+    const small = layer.classList.contains("small"), dot = (p) => (p.flare ? [p.sx - 11, p.sy - 11, p.sx + 11, p.sy + 11] : p.news ? (small ? [p.sx - 16, p.sy - 16, p.sx + 16, p.sy + 16] : [p.sx - p.w / 2 - 3, p.sy - 16, p.sx + p.w / 2 + 3, p.sy + 16]) : [p.sx - 13, p.sy - 13, p.sx + 13, p.sy + 13]), order = [...pins].sort((a, b) => rank(a) - rank(b));
     for (const p of order) {
       const box = p.news ? dot(p) : [p.sx - p.w / 2 - 2, p.sy - 13, p.sx + p.w / 2 + 2, p.sy + (p.me ? 28 : 13)];
       // From far away the woods and mines around the house are only signs.
@@ -128,7 +130,9 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
 
   // ---------- his fingers ----------
   // Beyond the edge it goes harder and harder.
-  const limit = (px = eye.px) => { const k = hold((px - all().px) / (near() - all().px), 0, 1), c = all(), f = free(), side = (size()[0] - f.r) / 2 / px; return { l: mix(c.x, WORLD.l, k), r: mix(c.x, WORLD.r, k) + side, t: mix(c.z, WORLD.t, k), b: mix(c.z, WORLD.b, k) }; };
+  // kept: where it has been opened. From there he sees what he has chosen beside the card, and nothing pulls it back.
+  let kept = null;
+  const limit = (px = eye.px) => { const k = hold((px - all().px) / (near() - all().px), 0, 1), c = all(), f = free(), side = (size()[0] - f.r) / 2 / px, q = { l: mix(c.x, WORLD.l, k), r: mix(c.x, WORLD.r, k) + side, t: mix(c.z, WORLD.t, k), b: mix(c.z, WORLD.b, k) }; return kept && px >= kept.px - 0.01 ? { l: min(q.l, kept.x), r: max(q.r, kept.x), t: min(q.t, kept.z), b: max(q.b, kept.z) } : q; };
   function shift(dx, dz) {
     const q = limit();
     if ((eye.x < q.l && dx < 0) || (eye.x > q.r && dx > 0)) dx *= GIVE;
@@ -322,6 +326,7 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
         aim();
         if (take(two) || px <= least) break;
       }
+      kept = { ...eye };
       go({ ...eye }, true);
       if (!calm()) { const end = { ...eye }; Object.assign(eye, { px: end.px * 0.8, z: eye.z + 1.5 }); aim(); go(end); goal.long = 0.55; }
     },
@@ -357,7 +362,7 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
       if (!stage) return;
       window.removeEventListener("keydown", press);
       stage.gone();
-      stage = host = layer = goal = run = whole = full = null;
+      stage = host = layer = goal = run = whole = full = kept = null;
       pins = rings = [];
       goalOf = null;
       fingers.clear();

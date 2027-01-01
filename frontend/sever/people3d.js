@@ -322,7 +322,7 @@ export function jolt(r, phase, move) {
 // goes back to where it belongs. k: how much of it, t: the clock, tool: what he holds: it lies on his shoulder, a long one stands on the
 // ground beside him.
 // taken: somebody else moves his arms. gaze: where whoever looks at him stands, as an angle to the side; then he looks there now and then.
-const LONG = ["spear", "fork"], EDGED = ["machete", "sabre", "knife"];
+const LONG = ["spear", "fork"], EDGED = ["machete", "sabre", "knife", "armyknife"];
 export function stand(r, t, k = 1, { tool = "", taken = false, gaze = null } = {}) {
   settle(r);
   // From one leg to the other: long on each of them, quickly over. lazy: 1 on the side of +x.

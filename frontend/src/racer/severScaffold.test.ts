@@ -46,7 +46,7 @@ function yard(id: string, to: number, p: number, levels: object) {
   return { s, w, sc, scene }
 }
 const before = (w: any, o: any) => { const q = o.desk || o, hw = q.hw ?? q.r ?? 0.3, hd = q.hd ?? q.r ?? 0.3; for (let d = 0.3; d < 1.1; d += 0.15) for (let a = 0; a < 6.28; a += 0.26) { const at = { x: q.x + Math.cos(a) * (hw + d), z: q.z + Math.sin(a) * (hd + d) }; if (!w.blocked(at.x, at.z, 0.26, 'hero') && w.joined(HOME, at, 'hero')) return at } return null }
-const USED = ['bench', 'gunbench', 'saw', 'furnace', 'smithy', 'smeltery', 'sawmill', 'barn', 'garage', 'carbay', 'pot', 'coop', 'siren', 'radio', 'mine', 'chest', 'smallbox', 'box', 'wardrobe', 'cabinet', 'stove', 'sofa', 'board', 'well', 'fire', 'truck', 'field', 'site']
+const USED = ['bench', 'gunbench', 'saw', 'furnace', 'smithy', 'smeltery', 'sawmill', 'barn', 'garage', 'carbay', 'pot', 'coop', 'siren', 'radio', 'mine', 'chest', 'stand', 'smallbox', 'box', 'wardrobe', 'stove', 'sofa', 'board', 'well', 'fire', 'truck', 'field', 'site']
 
 describe.each([['while nearly everything else is still to come', {}], ['while everything else stands', TOP]] as [string, object][])('Sever scaffold: the ways %s', (_, levels) => {
   it.each(LEVELS)('%s, level %i', (id, to) => {

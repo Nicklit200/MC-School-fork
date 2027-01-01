@@ -217,6 +217,8 @@ describe('Sever ride with something on it', () => {
     add(run, 0.1, 10, 'heavy')
     expect(names(steps(run, 1, { boost: true }))).toEqual(['thrown'])
     run.trim.cool = 0
+    // Nobody is left who could get hold of him while he lies there.
+    run.foes.length = run.near.length = 0
     expect([!!run.off, names(steps(run, 0.5, { boost: true })), run.trim.boost]).toEqual([true, [], 0])
   })
 
@@ -238,13 +240,17 @@ describe('Sever ride with something on it', () => {
     for (const k of KITS) { const [n, m, top] = crowd({ [k]: 1 }), f = feelOf(farm, 'moto', { [k]: 1 }); expect(top, k).toBeLessThanOrEqual(((f.bodies || f.most) + 3) * 1.25 + 5); expect(Math.abs(n / all - 1), k).toBeLessThan(0.05); expect(Math.abs(m / big - 1), k + ' big').toBeLessThan(0.12) }
   })
 
-  it('does on the road what it promises: with each of them a normal one gets there more often, with all of them always', async () => {
-    // Half armour, the road into the town: the same crowds for everybody.
-    const N = 12, share = async (kit: object) => { let far = 0, ok = 0, hp = 0; for (let seed = 1; seed <= N; seed++, await breathe()) { const { run } = go(town, { kind: 'normal', seed, by: 'moto', armor: 35, kit }); far += run.m / town.length; ok += run.state === 'done' ? 1 : 0; hp += run.hp } return { ok: ok / N, far: far / N, hp: hp / N } }
+  it('does on the road what it promises: none of them makes the way harder, plates and fire spare him, and the searchlight helps whoever shoots', async () => {
+    // Half armour and a knife, the road into the town: the same crowds for everybody.
+    const N = 24, share = async (kit: object, more: object = { knife: 1 }) => { let ok = 0, hp = 0; for (let seed = 1; seed <= N; seed++, await breathe()) { const { run } = go(town, { kind: 'normal', seed, by: 'moto', armor: 35, kit, ...more }); ok += run.state === 'done' ? 1 : 0; hp += Math.max(0, run.hp) } return { ok: ok / N, hp: hp / N } }
     const bare = await share({})
-    for (const k of ['ram', 'plates', 'lamp', 'spikes', 'turbo']) { const q = await share({ [k]: 1 }); expect(q.hp, k).toBeGreaterThan(bare.hp); expect(q.far, k).toBeGreaterThan(bare.far) }
+    for (const k of ['ram', 'lamp', 'spikes']) { const q = await share({ [k]: 1 }); expect(q.ok, k).toBeGreaterThan(bare.ok - 0.09); expect(q.hp, k).toBeGreaterThan(bare.hp * 0.85) }
+    for (const k of ['plates', 'turbo']) { const q = await share({ [k]: 1 }); expect(q.ok, k).toBeGreaterThan(bare.ok - 0.09); expect(q.hp, k).toBeGreaterThan(bare.hp + 2) }
     const all = await share({ ram: 1, plates: 1, lamp: 1, spikes: 1, turbo: 1 })
-    expect([all.ok, all.hp > bare.hp * 1.3]).toEqual([1, true])
+    expect([all.ok > 0.9, all.hp > bare.hp + 8]).toEqual([true, true])
+    // Without a knife, but with a pistol: he hits them before they reach him.
+    const gun = { knife: 0, shots: 60 }, dark = await share({}, gun), light = await share({ lamp: 1 }, gun)
+    expect([light.hp > dark.hp, light.ok >= dark.ok]).toEqual([true, true])
   }, 120000)
 })
 
