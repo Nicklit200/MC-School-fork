@@ -26,17 +26,14 @@ export const RIDE = { ...RUN, speed: 11, strafe: 9, ease: 0.6, brake: 0.55, appe
 // And on the motorcycle: half as fast again, wide and heavy. He sees farther, and he has to. Whoever is small is knocked
 // aside, that costs him ram and a jolt, a big one throws him off: fall, and down seconds until he rides again. loud: they
 // hear it from so much farther away. gear: how quickly it is back at full speed, up: so long nobody can throw him again.
-// The crowd: long: how far a piece of it is drawn out along the way, air: how long the breaks are, few: how many wander about,
-// thin: up to so many of the rows are missing on a good day, big: how many of the others are big, rows: the same in the rows from edge to edge, which may have spare more than all others.
-export const MOTO = { ...RIDE, engine: true, speed: 17, strafe: 8.5, ease: 0.8, brake: 0.65, appear: 62, clear: 41, heard: 86, grab: 13, leap: 21, lunge: 3, range: 32, lay: 76, most: 44, spare: 16, start: 54, quiet: 58, knock: 16, stumble: 0.6, touch: 0.84, ram: 6, fall: 25, down: 2, up: 2.2, loud: 1.8, gear: 1.7, long: 0.8, air: 0.4, few: 0.7, big: 0.02, rows: 0.07, thin: 0.1 };
+// Who waits for him there, and who comes after him: chase.js.
+export const MOTO = { ...RIDE, engine: true, speed: 17, strafe: 8.5, ease: 0.8, brake: 0.65, appear: 62, clear: 41, heard: 86, grab: 13, leap: 21, lunge: 3, range: 32, lay: 76, start: 54, quiet: 58, knock: 16, stumble: 0.6, touch: 0.84, ram: 6, fall: 25, down: 2, up: 2.2, loud: 1.8, gear: 1.7 };
 // What hangs on his motorcycle, see outfit.js, and what it changes in the numbers above. lamp: he sees farther. spikes: he is at the
 // side sooner, and whatever shakes him holds him up less (drag: so much of his speed is left then). plates, hurt: everything takes half as
 // much from him. ram: it meets the small ones before he does, and a big one flies aside instead of throwing him off: shove is what that
 // costs him, held: for so long it slows him. The fire: so long until the next one. The bags and the canister change nothing here.
 export const TRIM = {
-  // stretch: the crowd is counted over as many metres as without it. So the very same one stands there, he only knows it earlier. bodies: so many
-  // of them there are to draw then.
-  lamp: { appear: 78, clear: 55, lay: 92, stretch: 76, bodies: 57 },
+  lamp: { appear: 78, clear: 55, lay: 92 },
   spikes: { strafe: 11, ease: 0.58, brake: 0.48, stumble: 0.36, gear: 2.8, drag: 0.78 },
   plates: { hurt: 0.5 },
   ram: { ram: 5, shove: 8, held: 0.4 },
@@ -52,6 +49,8 @@ const moto = (kit) => {
 // And in the car: half as fast again, heavy and wide. It does not dodge the small ones, they fly over its bonnet, and what that
 // costs is paid by the car, see ramming.js. bump, wall, crash, hop: what a small one, a big one, something high and something low
 // take from it, out of a hundred. nose: so far its front is before the one who drives.
+// The crowd: long: how far a piece of it is drawn out along the way, air: how long the breaks are, few: how many wander about,
+// thin: up to so many of the rows are missing on a good day, big: how many of the others are big, rows: the same in the rows from edge to edge, which may have spare more than all others.
 export const CAR = { ...MOTO, car: true, speed: 25.5, strafe: 8.5, ease: 0.95, brake: 0.8, appear: 80, clear: 54, heard: 104, grab: 19, leap: 30, lay: 96, lane: 10.5, most: 56, spare: 4, start: 78, quiet: 86, touch: 1.2, stumble: 0.4, gear: 1.15, loud: 1.5, long: 1.1, air: 0.3, few: 1.25, big: 0.14, rows: 0.28, thin: 0.12, bump: 2.2, wall: 28, crash: 28, hop: 4, nose: 1.25 };
 // With the searchlight on its roof he sees further.
 export const BEAM = { ...CAR, appear: 100, clear: 70, lay: 116 };
@@ -314,7 +313,7 @@ export function startRun(s, road, back = false, seed = 1, { by = "", knife = fal
   };
   // Big ones wait for a motorcycle on every road, but only half as much stands in its way that nobody gets over. pace: the part of its speed it has now, off: he lies on the ground.
   // The two special kinds are meant for his feet and for the bicycle.
-  if (feel.engine) Object.assign(run, { wild: [], kinds: [...run.kinds.filter((k) => k !== "heavy"), "heavy"], pace: 1, off: null, rammed: 0, thin: rnd() * feel.thin, things: run.things.filter((o, i, all) => !o.high || (back ? all.length - 1 - i : i) % 2) });
+  if (feel.engine) Object.assign(run, { wild: [], kinds: [...run.kinds.filter((k) => k !== "heavy"), "heavy"], pace: 1, off: null, rammed: 0, thin: rnd() * (feel.thin || 0), things: run.things.filter((o, i, all) => !o.high || (back ? all.length - 1 - i : i) % 2) });
   // feel: how it drives. boost: seconds of fire that are left, cool: until the next ones.
   run.feel = feel;
   // The same fire for the motorcycle, with what hangs on it.
@@ -333,11 +332,11 @@ export function startRun(s, road, back = false, seed = 1, { by = "", knife = fal
 function ahead(run, road, feel) {
   while (run.next - run.m < feel.lay) {
     let n = 0;
-    for (let i = 0; i < run.near.length; i++) { const f = run.near[i]; if (f.z > run.m - 4 || f.do === "chase") run.near[n++] = f; }
+    for (let i = 0; i < run.near.length; i++) { const f = run.near[i]; if (f.z > run.m - 4) run.near[n++] = f; }
     run.near.length = n;
     run.alive = 0;
-    // How many stand on the stretch before the next piece: as far as he has laid it out, or only as far as feel.stretch says.
-    const from = Math.max(run.m, run.next - (feel.stretch || feel.lay)) - 1;
+    // How many stand on the stretch before the next piece.
+    const from = Math.max(run.m, run.next - feel.lay) - 1;
     for (const f of run.near) if (f.state !== "down" && f.z > from) run.alive++;
     lay(run, road, feel);
   }
@@ -474,8 +473,8 @@ export function stepRun(run, input = {}, dt = RUN.step) {
     if (f.state === "down" || f.state === "past") continue;
     const away = f.z - run.m, fx = f.x, fz = f.z;
     if (run.free) { f.x += Math.sign(f.x - run.x || 1) * 1.4 * dt; f.state = f.state === "hidden" ? "hidden" : "seen"; if (away < -1) f.state = "past"; else if (away < feel.appear && f.state === "hidden") f.state = "seen"; continue; }
-    if (away < -1.1 && (f.do !== "chase" || f.t > 5.2)) { f.state = "past"; say(run, out, "past", f); continue; }
-    if (f.state === "hidden" && away <= feel.appear && f.do !== "chase") { f.state = "seen"; say(run, out, "seen", f); }
+    if (away < -1.1) { f.state = "past"; say(run, out, "past", f); continue; }
+    if (f.state === "hidden" && away <= feel.appear) { f.state = "seen"; say(run, out, "seen", f); }
     act(run, f, away, feel, dt, tell);
     if (f.state === "hidden") continue;
     if (away > -1.2 && away < 1.2 && !f.hit && f.state === "grab") f.least = Math.min(f.least, Math.abs(run.x - f.x));

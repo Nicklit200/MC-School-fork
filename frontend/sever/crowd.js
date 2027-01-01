@@ -1,5 +1,6 @@
 // The crowd in the fog: who stands where, what he does when the hero comes near, and the rhythm in which it all comes.
-// Pure rules without a picture. roads.js keeps the clock and the health, fog.js draws.
+// Pure rules without a picture. roads.js keeps the clock and the health, fog.js draws. This is the crowd for his feet and for the car: on the bicycle and
+// on the motorcycle they come after him, see chase.js.
 
 // Numbers that look random and are the same for the same run.
 export const dice = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -40,37 +41,34 @@ export function scatter(road, side, rnd, back) {
 // ---------- the rhythm ----------
 // q: quiet, p: pressure, P: a peak, s: a surprise, r: he can breathe.
 const BEATS = { q: ["strays", "cross"], p: ["turn", "clump", "crawl", "herd", "cross"], P: ["line", "slalom", "line"], s: ["charge", "rise", "ambush"], r: [] };
-const RIDE_BEATS = { q: ["strays", "cross"], p: ["clump", "cut", "herd", "strays"], P: ["line", "slalom", "line"], s: ["chase", "cut", "charge"], r: [] };
-// Nobody catches up with a motorcycle. What stands in its way are the big ones, with small ones between them.
-const MOTO_BEATS = { q: ["strays", "cross"], p: ["wall", "herd", "clump", "strays"], P: ["wall", "wall", "wall", "slalom"], s: ["brutes", "cut", "charge"], r: [] };
 // A car goes through whole crowds. What it has to look out for are the big ones: they stand among them, side by side, or one
 // behind the other.
 const CAR_BEATS = { q: ["strays", "herd"], p: ["mob", "wall", "herd", "mob"], P: ["wall", "gauntlet", "mob", "wall"], s: ["brutes", "charge", "gauntlet"], r: [] };
 const SONG = "qppPrspPrspPrsPprPsPrpPsPrsPP";
 // On some roads two special kinds are among them, see "wild" in roads.js. sign: so long the line of a leap is seen before it
-// comes, and on wheels, where everything is quicker, ride. air: so long he flies, wide: how far beside the way he sits.
+// comes. air: so long he flies, wide: how far beside the way he sits.
 // blast: how far it goes when somebody bursts, clear: from here on the hero gets nothing of it, share: nearer than that so
 // much of a bite, plug: how often one of them stands in a row.
-export const WILD = { sign: 0.7, ride: 0.95, air: 0.4, wide: 5.2, blast: 3.1, clear: 5, share: 0.3, plug: 0.4 };
+export const WILD = { sign: 0.7, air: 0.4, wide: 5.2, blast: 3.1, clear: 5, share: 0.3, plug: 0.4 };
 
 // Everything that a figure of the crowd needs to be put somewhere.
 function maker(run, road, feel, z) {
   const { rnd } = run, hard = run.hard + 0.55 * (z / road.length), W = widthAt(road, z, feel.side) - 0.7, x = clamp(run.x, -W, W), side = rnd() < 0.5 ? -1 : 1;
-  // On wheels everything comes faster, so it is drawn out along the way.
-  const long = feel.long || (feel.speed > 8 ? 1.75 : 1);
+  // In the car everything comes faster, so it is drawn out along the way.
+  const long = feel.long || 1;
   // A car is there so soon that only what stands before it matters: they are all put into its way, none at the far edge.
   const lane = feel.lane || 99, from0 = max(-W, x - lane), to0 = min(W, x + lane);
   const c = {
     run, road, feel, z, W, x, side, hard, rnd, long, laid: [],
     // How much wider the gaps are than for somebody on foot.
-    wide: feel.engine ? 1.2 : long > 1 ? 1.35 : 1,
+    wide: feel.engine ? 1.2 : 1,
     // How many of n: fewer when many of this road are gone, more on a hard one.
     many: (n) => max(1, Math.round(n * (feel.few || 1) * run.dense * (0.9 + 0.25 * hard) + (rnd() - 0.5) * 0.8)),
     in: (v) => clamp(v, -W, W),
     small: () => run.kinds[Math.floor(rnd() * (run.kinds.length - 1))],
     put(how, px, pz, more) {
       if (run.alive + c.laid.length >= feel.most - (more?.full || !feel.spare ? 0 : feel.spare)) return null;
-      // For a motorcycle some of those who are on their feet are big ones. They are the last of its kinds.
+      // For a car some of those who are on their feet are big ones. They are the last of its kinds.
       const n = run.foes.length, kinds = feel.engine ? run.kinds.slice(0, -1) : run.kinds, look = more?.look || (feel.engine && (how === "stand" || how === "drift") && rnd() < feel.big ? "heavy" : kinds[(n * 7 + Math.floor(rnd() * 3)) % kinds.length]), big = look === "heavy" || look === "bloater";
       const f = {
         id: "f" + n, n, look, do: how, x: c.in(px), z: z + (pz - z) * long, side: rnd() < 0.5 ? -1 : 1, vx: 0, state: "hidden", hit: false, aim: null, t: 0, r: how === "crawl" ? feel.touch + 0.12 : feel.touch + (big ? 0.12 : 0),
@@ -201,29 +199,8 @@ const PATTERNS = {
     for (let i = 0; i < n; i++) c.put("drift", x + (i - (n - 1) / 2) * 2.5 + (c.rnd() - 0.5), c.z + 2 + c.rnd() * 5, { vx: -c.side * (v + (c.rnd() - 0.5) * 0.2), deaf: true });
     return 15;
   },
-  // Only for somebody on wheels: they come from behind, draw level and cut in.
-  chase(c) {
-    const n = c.hard > 0.6 ? 2 : 1;
-    for (let i = 0; i < n; i++) c.put("chase", c.x + (i ? -c.side : c.side) * 5, c.z, { look: c.run.fast, side: i ? -c.side : c.side, start: c.z - 46 + i * 16 });
-    for (const x of c.spread(c.many(5))) c.put("stand", x, c.z + c.rnd() * 26);
-    return 28;
-  },
-  // Only for a motorcycle: shoulder to shoulder from edge to edge. There is no gap, he has to go through the small ones.
-  wall(c) {
-    if (c.feel.car) return ranks(c);
-    // From his side to the other one: should there be too many at once, the hole is where he is not.
-    const way = c.run.x > 0 ? -1 : 1;
-    let last = 1;
-    for (let x = -c.W, end = false; !end; x += 1.52 + c.rnd() * 0.14) {
-      // The last one stands right at the edge, or there would be a way past them.
-      end = x > c.W - 1.2;
-      // Never two big ones side by side.
-      const big = last < 1 && c.rnd() < c.feel.rows;
-      last = big ? 2 : last - 1;
-      c.put("stand", x * way, c.z + 2 + c.rnd() * 1.4, { look: big ? "heavy" : c.small(), deaf: true, full: true });
-    }
-    return 7;
-  },
+  // Only for a car: shoulder to shoulder from edge to edge. There is no gap, it has to go through the small ones.
+  wall: ranks,
   // Only for a car: thick as at a fair, a big one or two in the middle of them.
   mob(c) {
     const n = c.many(18), x = c.x + (c.rnd() - 0.5) * 6, big = c.rnd() < 0.45 + 0.4 * min(1, c.hard) ? 1 + (c.rnd() < 0.5 * c.hard ? 1 : 0) : 0;
@@ -237,8 +214,7 @@ const PATTERNS = {
     for (let i = 0; i < 3; i++) { c.put("stand", c.x + s * (0.4 + c.rnd() * 1.8), c.z + 2 + i * 15, { look: "heavy", deaf: true }); c.put("stand", c.x + s * (5.4 + c.rnd() * 2), c.z + 3 + i * 15, { look: "heavy", deaf: true }); for (let j = 0; j < 3; j++) c.put(j ? "stand" : "drift", c.x - s * (1.5 + j * 2 + c.rnd()), c.z + 4 + i * 15 + c.rnd() * 6, { look: c.small(), vx: s * 0.9 }); s = -s; }
     return 46;
   },
-  // Only for a motorcycle: big ones side by side, and small ones in the gaps between them. Through there, or all the way
-  // around.
+  // Only for a car: big ones side by side, and small ones in the gaps between them. Through there, or all the way around.
   brutes(c) {
     const n = max(2, Math.round(2.4 + c.hard + (c.rnd() - 0.5))), wide = 5.2, from = c.x - ((n - 1) / 2) * wide + (c.rnd() - 0.5) * 2;
     for (let i = 0; i < n; i++) {
@@ -247,13 +223,6 @@ const PATTERNS = {
     }
     for (const x of c.spread(c.many(3))) c.put("stand", x, c.z + 9 + c.rnd() * 6);
     return 16;
-  },
-  // Fast ones from the edge, straight across his way.
-  cut(c) {
-    const n = c.many(2.4);
-    for (let i = 0; i < n; i++) { const s = i % 2 ? -c.side : c.side; c.put("cut", s * c.W, c.z + 6 + i * 9, { look: c.run.fast, side: s, v: 5.2 + 1.4 * min(1, c.hard) + c.rnd() * 0.6, deaf: false }); }
-    for (const x of c.spread(c.many(4))) c.put("stand", x, c.z + c.rnd() * 24);
-    return 26;
   },
 };
 export const PATTERN_NAMES = Object.keys(PATTERNS);
@@ -275,20 +244,20 @@ export function stroll(run, road, feel, from) {
 export function lay(run, road, feel) {
   const z = run.next, last = road.length - feel.quiet;
   if (z >= last) { run.next = Infinity; return; }
-  const beat = SONG[run.beat++ % SONG.length], ride = feel.speed > 8, all = (feel.car ? CAR_BEATS : feel.engine ? MOTO_BEATS : ride ? RIDE_BEATS : BEATS)[beat], pool = beat === "s" && run.wild.includes("leaper") ? [...all, "pounce"] : all, hard = run.hard + 0.55 * (z / road.length);
-  // So much longer the breaks are than on foot. On a motorcycle they are short.
+  const beat = SONG[run.beat++ % SONG.length], all = (feel.car ? CAR_BEATS : BEATS)[beat], pool = beat === "s" && run.wild.includes("leaper") ? [...all, "pounce"] : all, hard = run.hard + 0.55 * (z / road.length);
+  // So much longer the breaks are than on foot. In the car they are short.
   const air = feel.air || feel.speed / 6;
   if (!pool.length) { run.next += mix(12, 5, min(1, hard)) * air; return; }
   let name = pool[Math.floor(run.rnd() * pool.length)];
   // Never the same twice in a row, if there is something else.
   if (name === run.pattern && pool.length > 1) name = pool[(pool.indexOf(name) + 1) % pool.length];
-  // On a motorcycle no two rides are alike: on some of them fewer rows stand in his way, see startRun().
+  // No two drives are alike: on some of them fewer rows stand in his way, see startRun().
   if (feel.engine && name === "wall" && run.rnd() < run.thin) name = "herd";
   run.pattern = name;
   run.song.push(name);
   const c = maker(run, road, feel, z);
   // Right where he is now somebody waits for him each time: who only runs on, or holds one finger down, runs into his arms.
-  // Whoever rides a motorcycle along the edge finds a big one there.
+  // Whoever drives along the edge finds a big one there.
   c.put("stand", c.x, z + 2 + run.rnd() * 5, { ...(feel.engine && abs(run.x) > c.W - 1.6 && { look: "heavy" }), x: clamp(run.x + (run.rnd() - 0.5) * 0.7, -c.W - 0.4, c.W + 0.4), deaf: false, wake: 6 });
   const l = PATTERNS[name](c) * c.long;
   settle(run, road, feel, c.laid, z + l, last);
@@ -331,7 +300,7 @@ function blocked(run, road, feel, to) {
     closed.fill(0);
     let who = null;
     for (const f of run.foes) {
-      if (f.state === "down" || abs(f.z - at) > 1 || f.do === "charge" || f.do === "chase" || f.do === "cut" || (feel.engine && f.look !== "heavy")) continue;
+      if (f.state === "down" || abs(f.z - at) > 1 || f.do === "charge" || (feel.engine && f.look !== "heavy")) continue;
       const x = meets(f, run.m, feel.speed), r = feel.engine ? f.r + 0.15 : feel.touch + 0.35 + (f.do === "stand" && !f.deaf ? 0.25 : 0);
       for (let i = Math.ceil((x - r) / CELL); i <= (x + r) / CELL; i++) closed[clamp(i + HALF, 0, FULL - 1)] = 1;
       who ||= f;
@@ -401,7 +370,7 @@ export function act(run, f, away, feel, dt, say) {
     }
     case "perch":
       // It takes him as long to press himself down and to fly as the hero to get there.
-      f.sign = feel.speed > 8 ? WILD.ride : WILD.sign;
+      f.sign = WILD.sign;
       if (away > feel.speed * (f.sign + WILD.air) || away < feel.speed * 0.7) return;
       f.do = "aim";
       f.t = 0;
@@ -433,28 +402,6 @@ export function act(run, f, away, feel, dt, say) {
         if (away < feel.leap && f.state === "seen") { f.state = "grab"; f.vx = clamp(f.vx, -1.2, 1.2); say("grab", f); }
       }
       f.x += f.vx * dt;
-      return;
-    }
-    case "cut": {
-      // From the edge straight to where he will be. Then only on and on.
-      if (away > feel.appear - 3) return;
-      if (!f.loud) { f.loud = true; say("howl", f); }
-      const left = max(0.3, away / feel.speed);
-      if (f.state !== "grab") { f.vx += clamp(clamp(dx / left, -f.v, f.v) - f.vx, -16 * dt, 16 * dt); if (away < feel.leap && f.state === "seen") { f.state = "grab"; say("grab", f); } }
-      f.x += f.vx * dt;
-      f.z -= 1.2 * dt;
-      return;
-    }
-    case "chase": {
-      // Starts behind his back as soon as the hero has come so far, and is there a moment later.
-      if (run.m < f.start) return;
-      if (!f.loud) { f.loud = true; f.state = "seen"; f.x = clamp(run.x + f.side * 4.5, -feel.side, feel.side); f.z = run.m - 9; f.t = 0; say("howl", f); }
-      const level = f.z - run.m, pace = feel.speed + (level < 1.2 ? 3.4 : level > 2.6 ? -2 : 0.3);
-      f.z += (f.t > 5.2 ? feel.speed - 4 : pace) * dt;
-      if (f.t < 5.2 && level > 0.2) {
-        if (f.state !== "grab") { f.state = "grab"; f.t = max(f.t, 4); say("grab", f); }
-        f.x += clamp(dx, -4.4 * dt, 4.4 * dt);
-      } else if (level < 0 && f.t < 5.2) f.x += clamp(run.x + f.side * 3.2 - f.x, -3 * dt, 3 * dt);
       return;
     }
     case "hunt": {

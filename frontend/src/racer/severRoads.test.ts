@@ -94,9 +94,8 @@ describe('Sever fields in the fog', () => {
     const twice = [1, 2].map(() => { const { run } = go(quarry, { seed: 5 }); return [run.m, run.x, run.hp, run.foes.length] })
     expect(twice[0]).toEqual(twice[1])
     // All kinds of trouble come up somewhere.
-    for (const seed of [1, 2, 3, 4, 5, 6]) go(ROADS.oak, { seed, hp: 1e5, max: 1e5 }).run.song.forEach((n: string) => names.add(n))
-    // Two of them come only for a motorcycle, see severMoto.test.ts, and three only for a car, see severGrom.test.ts.
-    for (const seed of [1, 2, 3]) go(town, { seed, by: 'moto', hp: 1e5, max: 1e5 }).run.song.forEach((n: string) => names.add(n))
+    for (const seed of [1, 2, 3, 4, 5, 6]) go(ROADS.oak, { seed, by: 'foot', hp: 1e5, max: 1e5 }).run.song.forEach((n: string) => names.add(n))
+    // Four of them come only for a car, see severGrom.test.ts. Who rides has other company, see severChase.test.ts.
     for (const seed of [1, 2, 3]) go(town, { seed, by: 'grom', car: { hp: 100, kit: { ram: 1, plates: 1 } } }).run.song.forEach((n: string) => names.add(n))
     expect([...names].sort()).toEqual([...PATTERN_NAMES].sort())
   }, 60000)
@@ -105,9 +104,9 @@ describe('Sever fields in the fog', () => {
     for (const road of runs) for (const back of [false, true]) for (const dir of [0, -1, 1]) for (let seed = 1; seed <= 6; seed++) {
       const { run, first } = go(road, { dir, seed, back, armor: 17 })
       expect(run.state, `${road.id} ${back} ${dir} ${seed}`).toBe('lost')
-      // A motorcycle breaks through the first ones and falls later.
-      if (road.by === 'moto' || road.by === 'car') expect(run.m, `${road.id} ${back} ${dir} ${seed}`).toBeLessThan(road.length * 0.9)
-      else expect(first, `${road.id} ${back} ${dir} ${seed}`).toBeLessThan(road.by === 'foot' ? 80 : 130)
+      // A car breaks through the first ones and is stopped later. Who rides is caught from behind, and that takes its time.
+      if (road.by !== 'foot') expect(run.m, `${road.id} ${back} ${dir} ${seed}`).toBeLessThan(road.length * 0.9)
+      else expect(first, `${road.id} ${back} ${dir} ${seed}`).toBeLessThan(80)
     }
   })
 
@@ -359,7 +358,8 @@ describe('Sever things in the field', () => {
     }
   })
   it('never close the field, and turn round with him on the way back', () => {
-    for (const road of runs) for (let seed = 1; seed <= 5; seed++) {
+    // What stands along the way of a ride belongs to that ride, see severChase.test.ts.
+    for (const road of runs.filter((r) => ['foot', 'car'].includes(r.by))) for (let seed = 1; seed <= 5; seed++) {
       const there = startRun({}, road, false, seed), back = startRun({}, road, true, seed)
       expect(there.things.length).toBeGreaterThan(20)
       for (const run of [there, back]) for (const o of run.things) { expect(Math.abs(o.x) + o.w).toBeLessThan(widthAt(road, o.z, RUN.side)); expect(o.z).toBeGreaterThan(14) }
