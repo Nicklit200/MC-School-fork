@@ -170,7 +170,7 @@ describe('Sever saw in the game', () => {
   // luck: a die of its own, so that every run saws the same logs.
   function open(k: string, n: number, { level = 1, went = 0, size = [734, 373] as At, luck = 11 } = {}) {
     ;[W, H] = size; Object.assign(window, { innerWidth: W, innerHeight: H })
-    s.count = Object.fromEntries(Object.entries(s.count).filter(([c]) => !/^(by|go):/.test(c)))
+    s.count = Object.fromEntries(Object.entries(s.count).filter(([c]) => !/^(by|go|clean):/.test(c)))
     if (went) Object.assign(s.count, { 'go:carpentry': went, ['by:' + k]: 9 })
     s.chest.length = 0; s.bag.fill(null); s.built.length = 0; s.orders = {}; s.keep = {}; s.estate = { ...START, house: 1, workshop: 1, carpentry: level }; s.folk = level > 1 ? { carpenter: { x: -11, z: 2, rot: 0 } } : {}
     s.built.push({ t: 'saw', x: -12.8, z: 3.2, rot: 1.57, grade: level - 1 }, ...Array.from({ length: 6 }, (_, i) => ({ t: 'wardrobe', x: i, z: -14, rot: 0 })))
