@@ -78,8 +78,8 @@ the browser of a phone.
 
 - `POST /api/v1/public/sever-saves/new`, `/put`, `/look` and `/get` are open, exactly these four. The secret of a
   save is a code of twelve random digits (`SecureRandom`). It travels in the body of a POST or in the cookie, never
-  in an address. The database knows only its SHA-256. Refusals are fixed texts: neither a code nor a game gets into
-  an answer, an error or a log.
+  in an address. The database knows only its SHA-256. Refusals are fixed texts: no code and no part of a game gets
+  into a refusal, an error or a log.
 - Counted in memory for each address (IPv6: for each /64 network): 12 new saves, 300 writes and 30 wrong codes an
   hour. After the thirtieth wrong code right ones are refused as well. A save has at most 96 KB, a longer body is not
   read to its end. There are at most 50,000 saves and 1 GB of them, then 503. What nobody has touched for 540 days
