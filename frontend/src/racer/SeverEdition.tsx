@@ -94,7 +94,7 @@ export default function SeverEdition({ uk }: { uk: boolean }) {
     <div className="racer-entry sever-entry">
       <div>
         <strong>Северный рубеж</strong>
-        <small>{uk ? 'Виживання для одного гравця · 4 локації · Прогрес у цьому браузері' : 'Одиночное выживание · 4 локации · Прогресс в этом браузере'}</small>
+        <small>{uk ? 'Виживання для одного гравця · 4 локації · Прогрес зберігається сам' : 'Одиночное выживание · 4 локации · Прогресс сохраняется сам'}</small>
       </div>
       <button ref={play} type="button" onClick={() => setOpen(true)}>{uk ? 'Грати' : 'Играть'} ›</button>
     </div>

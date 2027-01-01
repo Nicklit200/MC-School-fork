@@ -80,9 +80,13 @@ describe('Sever: what goes to the server', () => {
     p.hide()
     await tick(100)
     expect([at() - n, server.log[server.log.length - 1].keep, server.game().time]).toEqual([1, true, p.s.time])
-    // Put away twice, and nothing is new.
+    // Put away twice, and nothing is new: also when the phone says so twice in the same moment.
     p.c.flush(); await tick(100)
     expect(at() - n).toBe(1)
+    p.show(); p.s.food = 50
+    n = at()
+    p.hide(); p.c.flush(); await tick(10); p.c.flush(); await tick(300)
+    expect([at() - n, server.game().food, server.most]).toEqual([1, 50, 1])
     expect(await since(0)).toBe(0)
   })
 

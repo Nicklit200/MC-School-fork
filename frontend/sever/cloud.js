@@ -275,7 +275,9 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     }
     if (!real) return true;
     rules ??= await load();
-    return lost || !codeOf(read()) ? create(raw) : renew(raw);
+    if (lost || !codeOf(read())) return create(raw);
+    // The one before has brought it already.
+    return sumOf(raw) === note.sum && !note.force ? true : renew(raw);
   }
   // Somebody else is there. true: the game of this phone may go over it.
   async function pass(other, mine) {

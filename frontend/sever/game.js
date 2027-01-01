@@ -2540,7 +2540,7 @@ const panel = createPanel({
   events: HAPPENED,
   pause() { if (base.on) base.close(); rest(); },
   resume() { paused = away; hudAt = 0; if (!s.look) panel.open("look"); },
-  leave: () => { save(); $("overlay").dispatchEvent(new Event("leave")); },
+  leave: () => { stash(); $("overlay").dispatchEvent(new Event("leave")); },
   reset() { wiped = true; try { for (const k of [KEY, LAST, OLD]) localStorage.removeItem(k); } catch { /* Storage may be blocked. */ } cloud.reset(); location.reload(); },
   journey, hands,
   // The mark leads to what he has to sit on: a tap on the line of a place he cannot walk to, see lineOf() in cycle.js. stand: what
