@@ -345,7 +345,8 @@ describe('Sever mine in the game', () => {
     expect([s.income.mine.wait, s.income.mine.n]).toEqual([3, 1])
     s.bag[0] = { k: 'birchlog', n: 4 }
     await go(0)
-    expect(text('.brought h3')).toBe('Принесли на склад')
+    // What he has brought himself is still in his backpack, only the ore has gone to the shelves by itself.
+    expect([text('.brought h3'), s.bag[0]]).toEqual(['На складе прибавилось', { k: 'birchlog', n: 4 }])
     // In pictures with numbers, that have a name for whoever cannot see them.
     const line = [...document.querySelectorAll('.brought li')].filter((e) => e.textContent!.startsWith('Шахта')).flatMap((e) => [...e.querySelectorAll('[aria-label]')].map((v) => v.getAttribute('aria-label')!)).join()
     for (const k of kinds(1, 3)) expect(line, k).toContain(ITEMS[k].name.toLowerCase())

@@ -80,16 +80,17 @@ export function createBag(t) {
     const c = grip.cell;
     end();
     if (!c || !(count(c) > 0)) return void (grip.how = "no");
-    // dud: it is good for nothing here. It hangs on his finger as its picture and flies home when he lets go.
+    // dud: it is good for nothing here, or not yet, and he is told so at once. It hangs on his finger as its picture and flies home when
+    // he lets go.
     const fits = t.state(c.p) === "fit", got = fits ? t.lift(c) : { size: 58, lift: 30, dud: true };
     grip.how = got ? "take" : "no";
     if (!got) return void t.tap(c);
     picked = "";
     hand = { cell: c, p: c.p, n: 1, size: 90, lift: 40, fx: grip.x, fy: grip.y, x: grip.x, y: grip.y, px: SMALL, t: 0, back: null, snap: false, out: 0, free: 0, beyond: false, ...got };
-    if (hand.dud) t.play("rig-take", 0.5);
     held.innerHTML = t.art(c.p);
     draw();
     float();
+    if (hand.dud) t.tap(c);
   }
   // Over the column one sees its painted picture, beyond it the thing itself: in the same place, as large, and turned in the same way. Then
   // one fades into the other. out: how far that has come, free: for how long it has been the thing itself.
@@ -184,7 +185,7 @@ export function createBag(t) {
       if (how === "take" && hand) {
         hand.fx = grip.x; hand.fy = grip.y;
         // His thumb has only slipped in the cell: that was a touch. Or he has laid it back there himself.
-        if (own(cell)) end(); else if (hand.dud) { back(); t.tap(cell); } else if (t.drop(hand)) { s.count[KNOWN] = 1; hand = null; clear(); draw(); } else back(true);
+        if (own(cell)) end(); else if (hand.dud) back(); else if (t.drop(hand)) { s.count[KNOWN] = 1; hand = null; clear(); draw(); } else back(true);
       }
       const far = !how && grip.down;
       grip = null;

@@ -215,9 +215,9 @@ describe('Sever garage in the game', () => {
     expect(g.nearest()?.t).not.toBe('garage')
   })
 
-  it('shows what is made there: the box, the motorcycle with its parts, the spanner, petrol, and the car as a promise', () => {
+  it('shows what is made there: the box, the motorcycle with its parts, petrol, and the car as a promise', () => {
     g.use(near('garage'))
-    expect([g.panel.mode, cards()]).toEqual(['craft', ['recipe:up', 'recipe:trunk', 'recipe:moto', 'recipe:wrench', 'recipe:fuel', 'recipe:grom']])
+    expect([g.panel.mode, cards()]).toEqual(['craft', ['recipe:up', 'recipe:trunk', 'recipe:moto', 'recipe:fuel', 'recipe:grom']])
     // The big box: it stays in the window, and the bicycle carries it at once.
     expect(text('.plan h2')).toBe('Большой короб')
     const own = near('bike'), was = own.g, box = s.built.find((b: any) => b.t === 'bike')

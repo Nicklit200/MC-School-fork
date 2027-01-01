@@ -172,8 +172,8 @@ describe('Sever inside: games from before', () => {
     const s0 = Object.assign(inv.fresh(), { zone: 0, x: -8.6, z: -7.4, folk: {}, estate: { ...E.START, house: 1, workshop: 2, garage: 1, smeltery: 1 } }) as any
     s0.built = [{ t: 'bench', x: -9.42, z: -6.3, rot: Math.PI / 2, mod: 'workshop' }, { t: 'gunbench', x: -5.5, z: -10.42, rot: 0, mod: 'workshop', grade: 0 }, { t: 'furnace', x: -13.7, z: -2.7, rot: Math.PI / 2, mod: 'smeltery', grade: 0 }, { t: 'garage', x: 13.6, z: -1.4, rot: 0, mod: 'garage', grade: 0 }, { t: 'bike', x: 12, z: -1.4, rot: 0, store: box }]
     // Something lies half done on the furnace and on the bench.
-    s0.chest = [{ k: 'iron', n: 60 }, { k: 'coal', n: 40 }, { k: 'log', n: 20 }, { k: 'ingot', n: 20 }, { k: 'tape', n: 4 }]
-    labor.start(s0, 'furnace', 'ingot', 4); labor.toil(s0, 'furnace', 2); labor.start(s0, 'bench', 'crowbar', 1); labor.toil(s0, 'bench', 1)
+    s0.chest = [{ k: 'iron', n: 60 }, { k: 'coal', n: 40 }, { k: 'log', n: 20 }, { k: 'ingot', n: 20 }, { k: 'tape', n: 4 }, { k: 'hide', n: 4 }]
+    labor.start(s0, 'furnace', 'ingot', 4); labor.toil(s0, 'furnace', 2); labor.start(s0, 'bench', 'vest', 1); labor.toil(s0, 'bench', 1)
     const half = (v: any) => ['bench', 'furnace'].map((t) => v.built.find((b: any) => b.t === t).mine), was = JSON.parse(JSON.stringify(half(s0)))
     expect(was.every(Boolean)).toBe(true)
     const s = inv.restore(JSON.stringify(s0), null) as any, at = (t: string) => { const b = s.built.find((v: any) => v.t === t); return [b.x, b.z] }

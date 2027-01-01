@@ -403,7 +403,9 @@ describe('Sever inventory', () => {
 
   it('starts the base with a handmade bench that makes the other stations', () => {
     for (const k of ['bench', 'smallbox']) expect(madeAt(k)).toBe('items')
-    for (const k of ['furnace', 'saw', 'gunbench', 'siren', 'radio', 'machete']) expect(madeAt(k)).toBe('bench')
+    for (const k of ['furnace', 'saw', 'gunbench', 'siren', 'radio', 'vest']) expect(madeAt(k)).toBe('bench')
+    // What is of iron through and through is forged where the fire is.
+    for (const k of ['machete', 'crowbar', 'sledge', 'wrench', 'helmet']) expect(madeAt(k)).toBe('furnace')
     for (const k of ['wall', 'loop', 'gate', 'floor', 'box']) expect(madeAt(k)).toBe('build')
     // Nothing the bench or the first furnace needs may come out of a furnace.
     for (const k of ['bench', 'saw', 'furnace']) for (const i of Object.keys(BUILDS[k].cost)) expect(RECIPES[i]?.at, i).toBeUndefined()

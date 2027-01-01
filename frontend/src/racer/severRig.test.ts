@@ -592,19 +592,26 @@ describe('Sever rig in the game', () => {
     g.rigs.open('bike')
     look(0.5)
     const cells = () => [...document.querySelectorAll('#rig [data-cell]')].map((e) => [(e as HTMLElement).dataset.cell, e.className.replace('cell ', ''), e.querySelector('b')!.textContent])
-    // What fits lies in front. As long as there is no frame everything else waits for it. Of the shelves he sees only what belongs here.
-    expect(cells()).toEqual([['bag:2', 'wait', '1'], ['bag:0', 'dim', '5'], ['bag:3', 'dim', ''], ['home:bikeframe', 'fit', '1'], ['home:tape', 'wait', '12']])
-    expect(document.querySelectorAll('#rig .cells:first-of-type .none').length).toBe(1)
+    // In his backpack everything lies where it lies. As long as there is no frame everything else waits for it. Of the shelves he sees all
+    // there is, and what belongs here comes first.
+    expect(cells()).toEqual([['bag:0', 'dim', '5'], ['bag:2', 'wait', '1'], ['bag:3', 'dim', ''], ['home:bikeframe', 'fit', '1'], ['home:tape', 'wait', '12'], ['home:stone', 'dim', '9'], ['home:apple', 'dim', '3'], ['home:bat', 'dim', ''], ['home:bandage', 'dim', '3'], ['home:water', 'dim', '2']])
+    expect(document.querySelectorAll('#rig .cells:first-of-type > *').length).toBe(inv.slotCount(s))
+    expect([...document.querySelectorAll('#rig .rows p')].map((e) => e.textContent)).toEqual(['Рюкзак3 / ' + inv.slotCount(s), 'Складподходит 2'])
     // It waits for the frame: it does not come out, and he is told why. What does not belong here says only what it is.
     expect(f.take('wheel')).toBe(false)
     expect(told()).toBe('Сначала рама')
     f.up()
     f.tap(f.cell('log'))
-    expect([told(), g.rigs.now.work.bag.picked]).toEqual([ITEMS.log.name, null])
+    expect([told(), g.rigs.now.work.bag.picked]).toEqual([ITEMS.log.name + ': сюда не подходит', null])
+    // He may take it in his hand, but it is no part of it: it flies home again, and nothing has happened.
     expect(f.take('log')).toBe(false)
+    f.to(420, 180)
+    expect([g.rigs.now.work.bag.hand, $('#rig .held').innerHTML.length > 0, f.cell('log').classList.contains('dim')]).toEqual([null, true, true])
     f.up()
+    look(0.6)
+    expect([told(), $('#rig .held').innerHTML, s.bag[0], s.rig]).toEqual([ITEMS.log.name + ': сюда не подходит', '', { k: 'log', n: 5 }, undefined])
     f.put('bikeframe')
-    expect(cells()).toEqual([['bag:2', 'fit', '1'], ['bag:0', 'dim', '5'], ['bag:3', 'dim', ''], ['home:bikeframe', 'none', ''], ['home:tape', 'fit', '12']])
+    expect(cells()).toEqual([['bag:0', 'dim', '5'], ['bag:2', 'fit', '1'], ['bag:3', 'dim', ''], ['home:bikeframe', 'none', ''], ['home:tape', 'fit', '12'], ['home:stone', 'dim', '9'], ['home:apple', 'dim', '3'], ['home:bat', 'dim', ''], ['home:bandage', 'dim', '3'], ['home:water', 'dim', '2']])
     expect([cycle.own(s, 'log'), s.bag[3]]).toEqual([5, { k: 'axe', n: 1, w: 30 }])
   })
 

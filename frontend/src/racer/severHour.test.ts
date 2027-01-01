@@ -168,6 +168,16 @@ describe('Sever first hour', () => {
         if (aim.k && $('[data-op="recipe:' + aim.k + '"]')) { op('recipe:' + aim.k); while (aim.n > 1 && +$('.dial b').textContent! < aim.n && !($('[data-op="times:' + (+$('.dial b').textContent! + 1) + '"]') as HTMLButtonElement)?.disabled) op('times:' + (+$('.dial b').textContent! + 1)) }
         op('make')
         log.push(o.t + ': ' + aim.k + ' x' + (aim.n || 1))
+        // Iron is forged at the table beside the fire: his thumb is busy there as well.
+        if (g.table.on) {
+          const thumb = thumbs(() => g.table.now, () => [innerWidth, innerHeight])
+          let t = 0
+          for (; t < 240 && g.table.on && g.table.now.phase !== 'won'; t += 1 / 60) { wall += 1000 / 60; thumb.good(1 / 60); g.table.frame(1 / 60) }
+          still('window', t, '')
+          log.push('forged ' + aim.k + ' ' + Math.round(t) + ' s')
+          expect(g.table.now?.phase, aim.k).toBe('won')
+          g.table.close()
+        }
         if (g.panel.mode) g.panel.close(true)
       }
       // Metal and boards he makes through his own eyes: his thumb is busy there, nobody stands about.
