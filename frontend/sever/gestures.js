@@ -271,7 +271,9 @@ export function createGestures(h) {
         h.move(0.42, (v) => { const d = 0.16 * out(v); off.position.set(from.x + 0.01 * v, from.y - sin(w) * s * d, from.z + cos(w) * s * d); off.scale.setScalar(max(0.01, 1 - hard(span(v, 0.45, 1)))); }, () => { off.visible = false; off.scale.setScalar(1); off.position.copy(from); });
       }
       h.move(0.16, (v) => { holder.scale.multiplyScalar(1 - 0.12 * v); holder.position.y += (3 * v) / S; }, () => close());
-      h.wait(off ? 0.34 : 0.2, end);
+      // rest: so long he looks at what he has done before it goes on, and nothing is said meanwhile.
+      if (step.rest) h.line(step.text, 0.05);
+      h.wait(step.rest || (off ? 0.34 : 0.2), end);
     }
     function close() {
       holder.removeFromParent(); guide.removeFromParent();

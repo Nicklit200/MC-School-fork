@@ -140,7 +140,7 @@ function race(c, d, v, w, press) {
 }
 
 // ---------- the chainsaw ----------
-const ORANGE = 0xf26a20, COPPER = 0xe08a4c, HUB = [0.232, 0.014], CORD = 0.24, BAR = { a0: 0.4, a1: 0.782, b: 0.034, r: 0.053 }, CORE = [0.23, 0.022, -0.032], COIL = [0.146, 0.314], ALL = ["frame", "engine", "hood", "bar", "chain"];
+const ORANGE = 0xf26a20, COPPER = 0xe08a4c, HUB = [0.232, 0.014], CORD = 0.24, BAR = { a0: 0.4, a1: 0.782, b: 0.034, r: 0.053 }, CORE = [0.23, 0.022, -0.032], COIL = [0.146, 0.314], RUN = 2.65, ALL = ["frame", "engine", "hood", "bar", "chain"];
 const HOOD = [[0.098, -0.07, 0.05], [0.15, -0.118, 0.05], [0.33, -0.118, 0.06], [0.4, -0.075, 0.05], [0.42, 0.03, 0.05], [0.408, 0.1, 0.04], [0.36, 0.13, 0.04], [0.12, 0.13, 0.05], [0.085, 0.08, 0.05]];
 // The line of its bar, so far away from it.
 const nose = (r) => arc(BAR.a1, BAR.b, r, -P / 2, P / 2, 12), around = (r0, r1, a) => [[a, BAR.b - r1], ...nose(r1), [a, BAR.b + r1], [a, BAR.b + r0], ...nose(r0).reverse(), [a, BAR.b - r0]];
@@ -618,7 +618,7 @@ export const KIT = {
       },
     ],
     last: {
-      do: "hold", text: "Зажмите кнопку", tool: "hand", on: "case", at: KNOB, sec: 1.45, sound: "mach-whine",
+      do: "hold", text: "Зажмите кнопку", tool: "hand", on: "case", at: KNOB, sec: 1.45, rest: 0.55, sound: "mach-whine",
       show(u, c) {
         if (ends(c, u)) return;
         const d = c.part("disc"), hush = () => { race(c, d, 0, 0, 0); SPRAY.forEach((n) => gone(d, n, true)); c.fire("touch", ...TOUCH, 0.1, 0); };
@@ -630,9 +630,9 @@ export const KIT = {
         if (u < 1) return;
         // A whole sheaf of sparks, then it runs out, and shines once more while it rises.
         c.play("mach-cut"); c.sparks(...TOUCH, 12, 0xfff0c0);
-        c.move(1.5, (v) => {
+        c.move(1.95, (v) => {
           if (v >= 1) return hush();
-          const k = 1 - hard(span(v, 0.24, 1)), on2 = v < 0.3;
+          const k = 1 - hard(span(v, 0.38, 1)), on2 = v < 0.44;
           w += 0.66 * k * k;
           race(c, d, k, w, on2 ? 1 : 0); spray(c, d, on2 ? 1 : 0); c.fire("touch", ...TOUCH, 0.28, on2 ? 1 : 0, 0xffe2a0);
           if (on2) c.quake(0.6);
@@ -731,7 +731,7 @@ export const KIT = {
       },
     ],
     last: {
-      do: "pull", text: "Дёрните шнур", tool: "hand", on: "hood", from: HUB, to: [HUB[0], HUB[1] + CORD], sound: "mach-crank",
+      do: "pull", text: "Дёрните шнур", tool: "hand", on: "hood", from: HUB, to: [HUB[0], HUB[1] + CORD], rest: 1, sound: "mach-crank",
       show(u, c) {
         if (ends(c, u)) return;
         const chain = c.part("chain"), all = chain.own("links"), line = chain.own("_line");
@@ -741,19 +741,22 @@ export const KIT = {
         if (floor(u * 5) > (c.puff || 0)) { c.dust(0.4, -0.08, 1, 0xa8b4c2); c.quake(0.35); }
         c.puff = floor(u * 5);
         if (u < 1) return;
-        // And it catches: the handle snaps back, blue smoke, the teeth become one bright line, and everything on the table trembles.
-        let far = 0, next = 0;
+        // And it catches: the handle snaps back, smoke, the teeth become one bright line, the filings dance, and everything on the table
+        // trembles. It still runs while it rises, and has come to rest when he can take it.
+        let far = 0, puff = 0, next = 0.1;
         c.puff = 0;
-        c.play("mach-run"); c.hop(0.6);
-        c.move(2.3, (v) => {
-          const t = v * 2.3, fast = span(t, 0, 0.25) * (1 - span(t, 1.9, 2.3)), rough = t < 0.9 ? 1 : 0.35 * (1 - span(t, 1.7, 2.2)), last = v >= 1;
+        c.play("mach-run"); c.hop(0.7);
+        c.move(RUN, (v) => {
+          const t = v * RUN, fast = span(t, 0, 0.25) * (1 - span(t, RUN - 0.45, RUN)), rough = t < 1.25 ? 1 : 0.35 * (1 - span(t, 1.9, RUN)), last = v >= 1;
           tug(c, t < 0.14 ? 1 - hard(t / 0.14) : 0);
           chained(all, last ? 0 : (far += 0.031 * fast), 1, 1);
           gone(chain, "_line", fast < 0.35 || last); if (fast >= 0.35) c.fade(line, min(0.9, fast * (0.66 + 0.24 * random())));
-          tremble(c, last ? 0 : 0.008 * rough * fast);
+          tremble(c, last ? 0 : 0.009 * rough * fast);
           if (fast > 0.3) c.quake(rough);
-          if (t > next && t < 1.2) { next = t + 0.06; c.dust(0.4 + 0.08 * random(), -0.07 - 0.1 * random(), 1, 0x8aa2c2); if (random() < 0.3) c.steam(0.42, -0.1); }
-          if (t < 0.9 && random() < 0.3) c.sparks(BAR.a1 + 0.05, BAR.b, 1, 0xfff0d0);
+          if (t > 1.3) return;
+          if (t > puff) { puff = t + 0.12; c.steam(0.4 + 0.05 * random(), -0.1 - 0.04 * random()); }
+          if (t > next) { next = t + 0.16; c.hop(0.2 + 0.14 * random()); }
+          if (random() < 0.34) c.sparks(BAR.a1 + 0.05, BAR.b, 1, 0xfff0d0);
         });
       },
     },

@@ -269,7 +269,9 @@ export function createTable(g) {
     const inside = (l, p) => { let c = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i].y > p.y !== l[j].y > p.y && p.x < ((l[j].x - l[i].x) * (p.y - l[i].y)) / (l[j].y - l[i].y) + l[i].x) c = !c; return c; };
     // How high the weapon is where most of it lies.
     let tall = 0;
-    const height = () => tall, measure = () => { const b = new T.Box3(); for (const q of parts) if (q.in && q.g.parent === q.host) b.expandByObject(q.g); tall = b.isEmpty() ? 0 : b.max.y; };
+    const stand = new T.Box3(), height = () => tall, measure = () => { stand.makeEmpty(); for (const q of parts) if (q.in && q.g.parent === q.host) stand.expandByObject(q.g); tall = stand.isEmpty() ? 0 : stand.max.y; };
+    // What he holds flies over what stands there and not through it: 0 far away, 1 as soon as the two touch as seen from above.
+    const over2 = (q) => { if (!tall) return 0; const b = new T.Box3().setFromPoints(corners(new T.Box3().setFromCenterAndSize(q.shape.off, q.shape.size)).map((p) => p.applyQuaternion(q.g.quaternion).add(q.g.position))); return soft(span(hypot(max(0, stand.min.x - b.max.x, b.min.x - stand.max.x), max(0, stand.min.z - b.max.z, b.min.z - stand.max.z)) * S, 56, 10)); };
     // A spark runs once around the part that has just gone in.
     function glint(q) {
       empty(spark);
@@ -747,12 +749,12 @@ export function createTable(g) {
       if (held) {
         const { q } = held, mine = next(k, n) === q.id;
         held.t += dt;
-        const lift = (30 / S) * out(min(1, held.t / 0.16)), up = held.touch ? 15 * out(min(1, held.t / 0.3)) : 0, to = ground(held.x, held.y - up * f, lift + q.low).add(held.off), t = target(q), d = gapOf(q);
+        const lift = (30 / S) * out(min(1, held.t / 0.16)), up = held.touch ? 15 * out(min(1, held.t / 0.3)) : 0, to = ground(held.x, held.y - up * f, max(lift + q.low, q.g.position.y)).add(held.off), t = target(q), d = gapOf(q);
         // Near its place it is drawn there.
         const draws = mine ? 0.5 * span(d, 78, 34) : 0, near = soft(span(d, 125, 45)), x = to.x + (t.p.x - to.x) * draws, z = to.z + (t.p.z - to.z) * draws, w = 1 - exp(-dt * 24), px0 = q.g.position.x, pz0 = q.g.position.z;
         q.g.position.x += (x - px0) * w;
         q.g.position.z += (z - pz0) * w;
-        q.g.position.y += (max(lift + q.low, near * (height() + q.tall * 0.4)) - q.g.position.y) * w;
+        q.g.position.y += (max(lift + q.low, max(near, over2(q)) * (height() + q.tall * 0.4)) - q.g.position.y) * w;
         held.vx += ((q.g.position.x - px0) / max(dt, 0.004) - held.vx) * min(1, dt * 12);
         held.vz += ((q.g.position.z - pz0) / max(dt, 0.004) - held.vz) * min(1, dt * 12);
         const lean = new T.Quaternion().setFromEuler(new T.Euler(max(-0.22, min(0.22, held.vz * 0.16)), 0, max(-0.22, min(0.22, -held.vx * 0.16))));

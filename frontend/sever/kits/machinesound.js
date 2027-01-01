@@ -37,7 +37,7 @@ more(({ tone, hiss, rnd, sfx, echo }) => {
     "mach-nut"(t, v, x = 0) { v *= 1.4; for (let i = 0; i < 3; i++) tick(t + i * 0.032, 1300 + x * 800 + i * 70, 0.05 * v); tone(190 + x * 150, t, 0.11, 0.06 * v, "sawtooth", sfx(), 0.02, 1.12); ring(t + 0.03, [1650 + x * 500], 0.1, 0.02 * v * x); },
     // The disc climbs: every piece begins where the one before it has ended. x: how fast it runs.
     "mach-whine"(t, v, x = 0) { const f = 150 * 2 ** (x * 2.7), up = 2 ** 0.46; for (const [k, g] of [[1, 0.1], [2.01, 0.055], [3.98, 0.022]]) tone(f * k, t, 0.34, g * v, "sawtooth", sfx(), 0.05, up); hiss(t, 0.34, f * 5, (0.05 + 0.16 * x) * v, { attack: 0.06, bend: up, q: 2.2 }); if (x > 0.35) for (let i = 0; i < 6; i++) hiss(t + rnd(0, 0.26), 0.02, rnd(3800, 8200), 0.16 * v * x, { q: 1.6 }); },
-    "mach-cut"(t, v) { v *= 1.7; for (const [f, g] of [[975, 0.085], [1962, 0.05], [3880, 0.02]]) { tone(f, t, 0.5, g * v, "sawtooth", sfx(), 0.02, 1.03); tone(f * 1.03, t + 0.42, 1.25, g * 0.8 * v, "sawtooth", sfx(), 0.05, 0.16); } hiss(t, 0.46, 5200, 0.3 * v, { attack: 0.01, q: 0.9, wet: 0.2 }); hiss(t + 0.42, 1.1, 3600, 0.15 * v, { attack: 0.05, bend: 0.2, q: 1.8 }); for (let i = 0; i < 18; i++) hiss(t + i * 0.024, 0.018, rnd(3600, 9000), 0.2 * v, { q: 1.7 }); ring(t, [2960, 4430], 0.6, 0.04 * v, true); },
+    "mach-cut"(t, v) { v *= 1.7; for (const [f, g] of [[975, 0.085], [1962, 0.05], [3880, 0.02]]) { tone(f, t, 0.9, g * v, "sawtooth", sfx(), 0.02, 1.04); tone(f * 1.04, t + 0.8, 1.2, g * 0.8 * v, "sawtooth", sfx(), 0.05, 0.16); } hiss(t, 0.86, 5200, 0.3 * v, { attack: 0.01, q: 0.9, wet: 0.2 }); hiss(t + 0.8, 1, 3600, 0.15 * v, { attack: 0.05, bend: 0.2, q: 1.8 }); for (let i = 0; i < 34; i++) hiss(t + i * 0.025, 0.018, rnd(3600, 9000), 0.2 * v, { q: 1.7 }); ring(t, [2960, 4430], 0.6, 0.04 * v, true); },
     // An engine falls on its rubber feet and coughs.
     "mach-cough"(t, v) { [0, 0.13, 0.22].forEach((d, i) => { thud(t + d, 112 + i * 16, (0.6 - i * 0.18) * v, 0.1); ring(t + d, [820 + i * 90, 1410], 0.08, 0.05 * v * (1 - i * 0.25)); }); tone(74, t + 0.1, 0.2, 0.34 * v, "sawtooth", sfx(), 0.02, 0.6); hiss(t + 0.1, 0.22, 380, 0.5 * v, { type: "lowpass", attack: 0.02, bend: 0.6 }); },
     "mach-copper"(t, v, x = 0) { v *= 1.5; for (let i = 0; i < 3; i++) { ring(t + i * 0.04, [1120 + x * 420 + i * 40, 2210 + x * 700], 0.09, 0.022 * v); hiss(t + i * 0.04, 0.04, 1500 + x * 900, 0.16 * v, { q: 1.8 }); } tone(170 + x * 90, t + 0.1, 0.05, 0.09 * v, "triangle", sfx(), 0.003, 0.85); },
@@ -49,9 +49,9 @@ more(({ tone, hiss, rnd, sfx, echo }) => {
     "mach-run"(t, v) {
       v *= 1.35;
       const bang = (a, f, g, i) => { tone(f, a, 0.055, 0.34 * g, "sawtooth", sfx(), 0.003, 0.72); if (i % 2) hiss(a, 0.05, 700 + f * 4, 0.42 * g, { q: 0.8 }); else tone(f * 2.02, a, 0.04, 0.14 * g, "square", sfx(), 0.002, 0.8); };
-      for (let a = 0, i = 0; a < 2.15; i++) { const up = a < 0.35 ? a / 0.35 : a < 1.2 ? 1 : a < 1.9 ? 1 - ((a - 1.2) / 0.7) * 0.55 : 0.45 * (1 - (a - 1.9) / 0.25), gap = 0.052 - 0.029 * up; bang(t + a, 74 + 78 * up + (i % 2) * 5, v * (0.5 + 0.4 * up) * (a > 1.9 ? 1 - (a - 1.9) / 0.3 : 1), i); a += gap; }
-      for (const [f, g] of [[152, 0.11], [305, 0.06], [612, 0.025]]) { tone(f * 0.5, t, 0.4, g * v, "sawtooth", sfx(), 0.05, 2); tone(f, t + 0.36, 0.9, g * v, "sawtooth", sfx(), 0.05, 1.03); tone(f, t + 1.2, 0.95, g * 0.8 * v, "sawtooth", sfx(), 0.05, 0.42); }
-      hiss(t + 0.1, 1.5, 2600, 0.12 * v, { attack: 0.3, bend: 1.3, q: 1.4 }); hiss(t, 0.2, 420, 0.6 * v, { type: "lowpass", attack: 0.01 });
+      for (let a = 0, i = 0; a < 2.5; i++) { const up = a < 0.35 ? a / 0.35 : a < 1.5 ? 1 : a < 2.2 ? 1 - ((a - 1.5) / 0.7) * 0.55 : 0.45 * (1 - (a - 2.2) / 0.3), gap = 0.052 - 0.029 * up; bang(t + a, 74 + 78 * up + (i % 2) * 5, v * (0.5 + 0.4 * up) * (a > 2.2 ? 1 - (a - 2.2) / 0.3 : 1), i); a += gap; }
+      for (const [f, g] of [[152, 0.11], [305, 0.06], [612, 0.025]]) { tone(f * 0.5, t, 0.4, g * v, "sawtooth", sfx(), 0.05, 2); tone(f, t + 0.36, 1.2, g * v, "sawtooth", sfx(), 0.05, 1.03); tone(f, t + 1.5, 1, g * 0.8 * v, "sawtooth", sfx(), 0.05, 0.42); }
+      hiss(t + 0.1, 1.8, 2600, 0.12 * v, { attack: 0.3, bend: 1.3, q: 1.4 }); hiss(t, 0.2, 420, 0.6 * v, { type: "lowpass", attack: 0.01 });
     },
   };
 });
