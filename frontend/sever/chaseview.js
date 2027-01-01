@@ -13,6 +13,10 @@ import { shatter } from "./spray.js";
 const P = Math.PI, { sin, cos, abs, min, max, sign, atan2, hypot, exp, random } = Math, clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ease = (t) => { const v = clamp(t); return v * v * (3 - 2 * v); };
 const A = new T.Vector3(), B = new T.Vector3(), C = new T.Vector3(), D = new T.Vector3(), Q = new T.Quaternion(), M = new T.Matrix4(), EU = new T.Euler();
 
+const SIDES = [-1, 1], SPRING = new Set(["perch", "aim", "pounce", "sprawl", "stand"]);
+// Somebody who has stretched out his arms for a moment already.
+const reaching = (f) => (f?.do === "reach" && f.t > 0.3 ? f : null);
+
 // ---------- what there is to see between two of them ----------
 // Crows that sit on the way and fly up before his wheel, over his head and past his ears.
 function createCrows(scene, n = 13) {
@@ -108,7 +112,7 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
     const tied = did === "reach" || did === "hang" || did === "ride";
     let yaw = b.yaw, turn = 8, k = min(1, dt * 14), x = f.x + dx * come, y = 0, z = -f.z + dz * come, pitch = 0, roll = 0;
     r.hips.position.y = 0.92;
-    if (f.look === "leaper" && b.look === "leaper" && ["perch", "aim", "pounce", "sprawl", "stand"].includes(did)) {
+    if (f.look === "leaper" && b.look === "leaper" && SPRING.has(did)) {
       const u = did === "aim" ? min(1, t / LEAP.sign) : did === "pounce" ? min(1, t / LEAP.air) : 0.5;
       b.yaw += clamp(atan2(sin(atan2(dx, max(0.5, dz)) - b.yaw), cos(atan2(dx, max(0.5, dz)) - b.yaw)), -dt * 9, dt * 9);
       stance("leaper", r, { do: { aim: "coil", pounce: "leap", sprawl: "lie" }[did] || "", u, idle: b.idle, phase: b.phase, move: 0 });
@@ -224,7 +228,7 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
     if (tied) {
       g.updateMatrixWorld(true);
       const shiver = 0.02 * sin(now * 31 + n), mine = near > 0 ? L : R, other = near > 0 ? R : L;
-      if (did === "ride") for (const s of [-1, 1]) { out.spot("shoulder", s, A); hold(s > 0 ? R : L, A, away.set(s * 0.6, 0.6, 0), 0.8); }
+      if (did === "ride") for (const s of SIDES) { out.spot("shoulder", s, A); hold(s > 0 ? R : L, A, away.set(s * 0.6, 0.6, 0), 0.8); }
       else {
         // One claw on his shoulder, the other one in his backpack or on what is behind his seat.
         const u = did === "hang" ? 0.85 : ease(1 - f.rest / f.along) * 0.75;
@@ -248,7 +252,7 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
     follow(b, 0.3 + 0.7 * e);
     g.updateMatrixWorld(true);
     out.foe = g.localToWorld(B.set(0, r.hips.position.y + 0.34, 0.3));
-    for (const s of [-1, 1]) { out.spot("shoulder", s, A); A.y += 0.02 * sin(now * 31 + s); hold(near0(r.arms[0], r.arms[1], s), A, away.set(s, 0.6, 0), e * 0.9); }
+    for (const s of SIDES) { out.spot("shoulder", s, A); A.y += 0.02 * sin(now * 31 + s); hold(near0(r.arms[0], r.arms[1], s), A, away.set(s, 0.6, 0), e * 0.9); }
   }
   // The arm on that side of the picture, whichever way he sits.
   const near0 = (L, R, s) => { L.up.getWorldPosition(C); const l = C.x; R.up.getWorldPosition(C); return l < C.x === s < 0 ? L : R; };
@@ -315,12 +319,10 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
     },
     move(run, dt, now) {
       const c = run.chase, v = run.pace, hang = c.hang[-1] || c.hang[1];
-      let n = 0;
-      for (const f of run.near) if (["come", "chase", "reach", "hang", "ride"].includes(f.do) && f.state !== "down") n++;
       // When they come everything gets faster.
-      rush += ((n || hang ? 1 : 0) - rush) * min(1, dt * 1.6);
+      rush += ((out.after ? 1 : 0) - rush) * min(1, dt * 1.6);
       wind.move(dt, run.off ? 0 : clamp((0.25 + 0.55 * rush) * v - 0.1 + (run.trim?.boost > 0 ? 0.6 : 0)), feel.speed * v);
-      const to = hang || [c.beside[-1], c.beside[1]].find((f) => f?.do === "reach" && f.t > 0.3);
+      const to = hang || reaching(c.beside[-1]) || reaching(c.beside[1]);
       post.move(run, to ? to.side : 0, now);
       // Towards the end sparks come from whatever scrapes along the ground.
       if (hang && abs(c.tilt) > 0.68 && random() < dt * 70) { const s = sign(c.tilt); for (let i = 0; i < 2; i++) bits.add(run.x + s * (0.5 + random() * 0.2), 0.06, -run.m + 0.1 + random() * 0.4, s * (0.6 + random() * 1.6), 1.2 + random() * 2, -(3 + random() * 4) * v, 0.03, random() < 0.5 ? 0xffd27a : 0xff8a2a, 0.3 + random() * 0.25, 2.6); }

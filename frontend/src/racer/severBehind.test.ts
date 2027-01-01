@@ -28,7 +28,7 @@ import { mount, moves, weld } from '../../sever/mounts.js'
 // @ts-ignore: plain JS game module
 import { ROADS, startRun } from '../../sever/roads.js'
 
-const { abs, min, max } = Math, WIDE = 852 / 393, KIT = { ram: 1, plates: 1, lamp: 1, spikes: 1, bags: 1, turbo: 1 }
+const { abs, max } = Math, WIDE = 852 / 393, KIT = { ram: 1, plates: 1, lamp: 1, spikes: 1, bags: 1, turbo: 1 }
 const camera = () => new T.PerspectiveCamera(65, WIDE, 0.04, 260)
 // Where a place is in the picture: from the left and from the top, each from 0 to 1.
 const seen = (cam: any, x: number, y: number, z: number) => { cam.updateMatrixWorld(); const v = new T.Vector3(x, y, z).project(cam); return [(v.x + 1) / 2, (1 - v.y) / 2] }

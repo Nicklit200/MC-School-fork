@@ -13,6 +13,8 @@ import { createBits, createPuffs, shatter } from "./spray.js";
 import { createTumble } from "./tumble.js";
 
 const P = Math.PI, { sin, cos, abs, min, max, sign, atan2, hypot, random } = Math, clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t;
+// What somebody does who is after him.
+const AFTER = new Set(["come", "chase", "reach", "hang", "ride"]), SIDES = [-1, 1];
 // How far it leans over in the sharpest bend, and when somebody has pulled it nearly to the ground, in radians.
 const BEND = { bike: 0.4, moto: 0.52 }, LEANS = 0.74;
 const A = new T.Vector3(), B = new T.Vector3(), M = new T.Matrix4(), Q = new T.Quaternion(), EU = new T.Euler(), DOWN = new T.Vector3(0, -1, 0), FAR = new T.Vector3();
@@ -65,7 +67,7 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
 
   // What is behind his seat: the edge of the box, or of the blanket on the bags. Where somebody would sit there, and where something lies on top of it.
   const RACK = moto ? [0.36, 0.95, -0.7] : grade ? [0.36, 1.42, -0.52] : [0.28, 1.18, -0.5], SEAT = moto ? [1, -0.72] : [1.2, -0.7], LOAD = moto ? [0.97, -0.5] : grade ? [1.62, -0.56] : [1.2, -0.44];
-  let far = 0, pedal = 0, turn = 0, lean = 0, swing = 0, yaw = 0, look = 0, fear = 0, haste = 0, aim = 0, mark = null, kick = 0, drawn = null, revs = 0, dust = 0, hop = 0, high = false, peek = 0, tend = 0, last = 0, pace = 0, from = 0, over = false, glide = 0, stands = 0, bow = 0, whole = 0;
+  let far = 0, pedal = 0, turn = 0, lean = 0, swing = 0, yaw = 0, look = 0, fear = 0, haste = 0, aim = 0, mark = null, kick = 0, drawn = null, revs = 0, dust = 0, hop = 0, high = false, peek = 0, tend = 0, last = 0, pace = 0, from = 0, over = false, glide = 0, stands = 0, bow = 0, whole = 0, after = 0;
   // Who is the one he looks at? Whoever has got hold of him, then whoever runs beside him, then the nearest of those who come from behind, and at that one only now and then.
   function watch(run, dt) {
     const c = run.chase;
@@ -104,11 +106,11 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
     lean += swing * h;
     yaw = mix(yaw, way * 0.3, min(1, dt * 9));
     turn = mix(turn, -way * 0.3 + wob * 1.6, min(1, dt * 11));
-    let n = 0;
-    if (c) for (const f of run.near) if (["come", "chase", "reach", "hang", "ride"].includes(f.do) && f.state !== "down") n++;
-    fear += (min(1, n / 3) - fear) * min(1, dt * 2.5);
+    after = 0;
+    if (c) for (const f of run.near) if (AFTER.has(f.do) && f.state !== "down") after++;
+    fear += (min(1, after / 2) - fear) * min(1, dt * 2.5);
     // With them behind him he stands on the pedals.
-    haste += ((m.crank && n && !run.cure && !hang && pace > 0.7 ? 1 : 0) - haste) * min(1, dt * 3);
+    haste += ((m.crank && after && !run.cure && !hang && pace > 0.7 ? 1 : 0) - haste) * min(1, dt * 3);
     far += v * dt; pedal += on * v * dt * 0.62;
     stands += ((!on && v < 1.5 ? 1 : 0) - stands) * min(1, dt * 5);
     const tread = m.crank ? sin(pedal) : 0, rough = (sin(far * 1.7) * 0.5 + sin(far * 3.1 + 1) * 0.5) * 0.014 * pace + (moto ? sin(clock * 190) * 0.0025 : 0);
@@ -171,13 +173,15 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
     dust = rut ? 0.035 : 0.05;
     if (rut) {
       // To both sides, as high as his knees, and the wheel carries some of it up with it.
-      for (const q of [-1, 1]) { bits.add(bx + q * 0.06, 0.06, bz - random(), q * (1.1 + random() * 1.7), 1.4 + random() * 1.7, -v * (0.5 + random() * 0.3), 0.016 + random() * 0.02, random() < 0.5 ? 0xc3cdca : 0x7f7666, 0.5, 2.2); puffs.add(bx + q * 0.16, 0.14, bz - random() * 0.5, q * (0.9 + random()), 0.9 + random() * 0.8, -v * 0.36, 0.42, 1.9, 0xe2e6de, 0.75, 0.4); }
+      for (const q of SIDES) { bits.add(bx + q * 0.06, 0.06, bz - random(), q * (1.1 + random() * 1.7), 1.4 + random() * 1.7, -v * (0.5 + random() * 0.3), 0.016 + random() * 0.02, random() < 0.5 ? 0xc3cdca : 0x7f7666, 0.5, 2.2); puffs.add(bx + q * 0.16, 0.14, bz - random() * 0.5, q * (0.9 + random()), 0.9 + random() * 0.8, -v * 0.36, 0.42, 1.9, 0xe2e6de, 0.75, 0.4); }
     } else puffs.add(bx + s * hard * 0.12 + (random() - 0.5) * 0.3, 0.1, bz - random() * 0.35, s * hard * 2.2 + (random() - 0.5) * 1.5, 0.6 + random() * 0.8, -v * (0.5 + random() * 0.28), 0.42, 2.1 + hard * 1.2, dirt, (moto ? 0.66 : 0.52) + 0.3 * hard, 0.7);
     // Leaves and clods, where it throws itself around.
     if (hard > 0.5 && random() < 0.5) bits.add(bx, 0.08, bz, s * (1 + random() * 2.4), 1 + random() * 1.8, -v * 0.5, 0.035 + random() * 0.05, random() < 0.5 ? 0x5a4630 : 0xb08a48, 0.7, 0.6);
   }
   return {
     all, m, r, bits, puffs,
+    // How many of them are after him.
+    get after() { return after; },
     get lean() { return lean; }, get yaw() { return yaw; }, get revs() { return revs; },
     // Where something of him is in the world: his shoulder, his backpack or what is behind his seat, each on the side s, his chest, or the place behind him.
     spot(k, s, o) {
@@ -241,7 +245,7 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
       blot(0, x + sin(lean) * 0.55, z + 0.05, -yaw, 1.5 + abs(lean) * 1.3, moto ? 3.5 : 3);
       if (tumble.on) { m.g.getWorldPosition(A); blot(0, A.x, A.z, -yaw, 2.2, moto ? 3.5 : 3); r.hips.getWorldPosition(A); blot(1, A.x, A.z, 0, 2.1, 1.3); } else blot(1, 0, 0, 0, 0, 0);
       shade.instanceMatrix.needsUpdate = true;
-      if (light) { light.rotation.y = turn * 0.7; light.material.uniforms.glow.value = (kit.lamp ? 0.62 : 0.42) + sin(clock * 27) * 0.015; }
+      if (light) { light.rotation.y = turn * 0.7; light.material.uniforms.glow.value = ((kit.lamp ? 0.62 : 0.42) + sin(clock * 27) * 0.015) * (1 - 0.7 * lies); }
       if (fire) { const { burn, t, lean: tilt } = fire.material.uniforms, hot = run.trim?.boost > 0; burn.value += ((hot ? 1 : 0) - burn.value) * min(1, dt * (hot ? 14 : 7)); t.value = clock; tilt.value = m.g.rotation.z; fire.visible = burn.value > 0.02; }
       puffs.move(dt); bits.move(dt);
       whole += ((ahead(run) ? 1 : 0) - whole) * min(1, dt * 7);
