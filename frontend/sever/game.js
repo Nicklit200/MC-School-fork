@@ -99,6 +99,8 @@ import { KINDS as HAPPENED, createHappening } from "./events.js";
 import { createRadio } from "./radio.js";
 
 import { BEFORE, KEY, LAST, OLD, TRIP } from "./saves.js";
+import { cloud } from "./cloud.js";
+import { createCloudwin } from "./cloudwin.js";
 import { PICTURES } from "./data.js";
 
 const $ = (id) => document.getElementById(id);
@@ -121,7 +123,8 @@ try {
 } catch { /* Storage may be blocked. */ }
 // The game as it was before its yard became one house is kept once, in case something of it is missed. Without room there is no copy.
 try { const raw = localStorage.getItem(KEY); if (raw && !raw.includes('"estate":{') && !localStorage.getItem(KEY + ".yard")) localStorage.setItem(KEY + ".yard", raw); } catch { /* No room, or storage is blocked. */ }
-try { s = restore(localStorage.getItem(KEY), localStorage.getItem(OLD)); } catch { storage = false; s = fresh(); }
+// handed: it has come from the server, and the browser had no room for it, see cloud.js.
+try { s = restore(cloud.handed ?? localStorage.getItem(KEY), localStorage.getItem(OLD)); } catch { storage = false; s = cloud.handed ? restore(cloud.handed) : fresh(); }
 // Who sits where: drawn once in every game, and written down with it.
 s.cast = draw(s);
 let wiped = false;
@@ -130,7 +133,9 @@ let shelf = null;
 function save() {
   if (wiped) return;
   if (shelf) world.place.remember(shelf.f, shelf.mine());
-  try { localStorage.setItem(KEY, JSON.stringify(s)); storage = true; } catch { storage = false; }
+  const raw = JSON.stringify(s);
+  try { localStorage.setItem(KEY, raw); storage = true; } catch { storage = false; }
+  cloud.mark(s, raw);
 }
 setVolume(s.sound);
 
@@ -2504,8 +2509,10 @@ function sigh(t, k, goes) {
   if (k === "titanbar") once("titan", () => tells(who, "Понял. Дальше титан за мной.")); else once("his:" + who, () => tells(who, WISHES[who][1]));
 }
 
+// The copy on the server: what he sees of it in the settings, and the code for another phone.
+const copy = createCloudwin({ cloud, say, play, open: (o) => panel.open("dialog", o), live: () => panel.mode === "settings" && $("overlay") });
 const panel = createPanel({
-  get table() { return table; }, rig: (k) => rigs.open(k),
+  copy, get table() { return table; }, rig: (k) => rigs.open(k),
   views, settle: town, plots, orders, garage: (what) => garage(what), hang: (k) => hangOn(k), get trade() { return circuit.trade; },
   // A big place starts to load as soon as it is picked on the map.
   warm: (i) => prepare(i, sharp()).catch(() => {}),
@@ -2534,7 +2541,7 @@ const panel = createPanel({
   pause() { if (base.on) base.close(); rest(); },
   resume() { paused = away; hudAt = 0; if (!s.look) panel.open("look"); },
   leave: () => { save(); $("overlay").dispatchEvent(new Event("leave")); },
-  reset() { wiped = true; try { for (const k of [KEY, LAST, OLD]) localStorage.removeItem(k); } catch { /* Storage may be blocked. */ } location.reload(); },
+  reset() { wiped = true; try { for (const k of [KEY, LAST, OLD]) localStorage.removeItem(k); } catch { /* Storage may be blocked. */ } cloud.reset(); location.reload(); },
   journey, hands,
   // The mark leads to what he has to sit on: a tap on the line of a place he cannot walk to, see lineOf() in cycle.js. stand: what
   // that is for a place, "" when he can set out for it as he is.
@@ -2658,7 +2665,7 @@ window.addEventListener("keydown", (e) => {
 window.addEventListener("keyup", (e) => keys.delete(e.code));
 window.addEventListener("blur", () => { keys.clear(); hitting = other = using = false; save(); });
 // Whoever is in the middle of his own scene when the page goes away keeps what he has done in it.
-const stash = () => { if (handiwork.on && s.site) site.lend(s, handiwork.now?.share || 0); save(); };
+const stash = () => { if (handiwork.on && s.site) site.lend(s, handiwork.now?.share || 0); save(); cloud.flush(); };
 window.addEventListener("pagehide", stash);
 document.addEventListener("visibilitychange", () => { if (document.hidden) stash(); });
 for (const t of ["pointerdown", "pointerup", "touchend"]) window.addEventListener(t, wake);
@@ -4056,6 +4063,7 @@ export const ready = textures.then(async () => {
   for (const at of [new URL("./items.webp", import.meta.url), new URL("./things.webp", import.meta.url)]) new Image().src = at.href;
   try { const go = sessionStorage.getItem(TRIP); sessionStorage.removeItem(TRIP); if (go !== null) { const [i, how, spot] = [].concat(JSON.parse(go)); renewed = true; if (how) runRoad(i, ROADS[how.road], how); else travel(i, spot); } } catch { /* A private window without storage. */ }
   last = performance.now();
+  cloud.join({ say, idle: () => !paused && !midway(), offer: copy.offer, stop: () => (wiped = true), again: () => location.reload() });
   requestAnimationFrame(loop);
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);

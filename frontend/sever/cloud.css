@@ -1,0 +1,59 @@
+/* The copy on the server, see cloudwin.js: the question on the start page, the part in the settings, the card with a game, and the keys for
+   a code, see keypad.js. */
+#boot.asking > :not(.choice) { display: none; }
+#boot .choice { display: grid; grid-template-columns: repeat(2, minmax(0, 13em)); gap: 10px 12px; text-align: left; }
+.choice h2 { grid-column: 1 / -1; margin-bottom: 4px; font-size: clamp(19px, 6.4vh, 34px); line-height: 1.1; font-weight: 500; }
+.choice .card { display: grid; gap: 1px; align-content: start; padding: 10px 14px 12px; background: #0c1513c0; border-left: 3px solid #ffffff38; }
+.choice .card h3 { margin: 0; font-size: 13px; font-weight: 500; color: var(--dim); }
+.choice .card b, .visitor #boot .choice .card b { font-size: 27px; font-weight: 500; line-height: 1.15; }
+.choice .card span, .visitor #boot .choice .card span { color: #d3ddd6; line-height: 1.3; }
+.choice .card small, .visitor #boot .choice .card small { color: #f0cd7c; font-size: 14px; }
+#boot .choice button, .visitor #boot .choice button { margin: 0; padding: 0 0.6em; height: 50px; font-size: 16px; text-transform: none; color: var(--ink); background: #0d1614c0; border: 1px solid #ffffff40; }
+#boot .choice button.gold, .visitor #boot .choice button.gold { color: #ffe5a6; background: #8a6512; border-color: #c9982f; }
+.choice.done { opacity: 0.5; pointer-events: none; }
+@media (orientation: portrait) { .visitor #boot .choice { width: 100%; grid-template-columns: 1fr 1fr; } }
+
+/* In the settings, beside what was there before. */
+.view-settings .window > .plan { width: calc(var(--u) * 42); flex: 0 1 auto; }
+.view-settings .window > .cloud { width: calc(var(--u) * 38); }
+.cloud header svg { color: var(--teal); }
+.plan.cloud > p { margin: 0; font-size: 1.05em !important; }
+.cloud .kept { display: flex; align-items: center; gap: 0.6em; }
+.cloud .kept::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: #f0c14a; }
+.cloud .kept.on::before { background: #62d37a; }
+.cloud .kept.off::before { background: #ff6a4c; }
+.cloud .far { color: #f0cd7c; }
+.cloud .code { display: flex; justify-content: space-between; gap: 0.3em; padding: 0.3em 0.7em; background: #0c151390; border-left: 3px solid var(--gold); font-size: clamp(20px, calc(var(--u) * 3.5), 46px) !important; line-height: 1.25 !important; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
+.cloud .code b { color: var(--ink); font-weight: 500; letter-spacing: 0.04em; user-select: text; -webkit-user-select: text; }
+.cloud .stack button { padding: 0 0.4em; }
+.cloud .stack button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+.dialog .found { display: grid; gap: 0.2em; justify-items: center; padding: 0.7em 1em; background: #0c151390; border-left: 3px solid var(--gold); }
+.dialog .found b { font-size: 1.35em; color: var(--ink); font-weight: 500; }
+.dialog .found span { color: var(--dim); }
+
+/* Ten digits on the glass. */
+#typing { position: fixed; inset: 0; z-index: 12; background: radial-gradient(ellipse at 72% 45%, #41574d, transparent 58%), linear-gradient(100deg, #3b3a31, #2f3a35 45%, #22302d); }
+.keypad { position: absolute; inset: max(10px, var(--st)) max(66px, calc(var(--sr) + 30px)) max(10px, calc(var(--sb) * 0.7)) max(24px, calc(var(--sl) + 6px)); display: flex; align-items: center; justify-content: center; gap: clamp(16px, 4vw, 60px); }
+.keypad section { flex: 0 1 430px; min-width: 0; display: grid; gap: clamp(10px, 4vh, 26px); }
+.keypad h2 { font-size: 1.45em; text-transform: uppercase; font-weight: 400; }
+.keypad .digits { display: flex; justify-content: space-between; gap: 10px; }
+.keypad .digits span { flex: 1; display: flex; gap: 3px; }
+.keypad .digits b { flex: 1; height: clamp(38px, 13vh, 62px); display: grid; place-items: center; background: #0c151390; border-bottom: 2px solid #ffffff38; font-size: clamp(20px, 7vh, 34px); font-weight: 500; font-variant-numeric: tabular-nums; }
+.keypad .digits .next { border-color: var(--gold); background: #2b2f1fb0; }
+.keypad .digits.wrong { animation: wrong 0.34s ease-in-out; }
+.keypad .digits.wrong b { border-color: #ff6a4c; }
+.keypad.found .digits b { border-color: #62d37a; }
+@keyframes wrong { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+.keypad .said { min-height: 1.4em; color: var(--ink); font-size: 1.1em; }
+.keypad .said.bad { color: #ff9a80; }
+.keypad .keys { flex: none; display: grid; grid-template-columns: repeat(3, clamp(64px, 11.5vw, 96px)); grid-auto-rows: clamp(54px, 18vh, 76px); gap: 7px; }
+.keypad .keys button { background: #0d161475; border: 1px solid #ffffff30; font-size: 24px; font-weight: 500; }
+.keypad .keys button.down { background: #2c6b61; border-color: var(--teal); }
+.keypad .keys svg { width: 25px; height: 25px; }
+.keypad.busy .keys { opacity: 0.45; }
+.keypad .keys button[data-key="ok"]:not(:disabled) { background: #846412; border-color: #e8b23c90; color: #ffe39a; }
+.keypad .keys button:disabled { opacity: 0.38; }
+.keypad .shut { position: absolute; top: 0; right: min(-36px, calc(-30px)); width: 44px; height: 44px; }
+.keypad .shut svg { width: 24px; height: 24px; }
+@media (orientation: portrait) { .keypad { flex-direction: column; } .keypad section { flex: none; width: 100%; } }

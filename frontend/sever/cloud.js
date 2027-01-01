@@ -371,7 +371,7 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     told() { news = ""; },
     watch(f) { eyes = f; },
     get handed() { return handed; },
-    get state() { const n = read(); return { code: codeOf(n), at: n.at || 0, way, rival, waits: tries > 0, begun: begun(state), blind }; },
+    get state() { const n = read(); return { on, code: codeOf(n), at: n.at || 0, way, rival, waits: tries > 0, begun: begun(state), blind }; },
   };
 }
 export const cloud = createCloud();
