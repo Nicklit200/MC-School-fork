@@ -3,6 +3,7 @@
 import { WILD, act, cells, dice, lay, scatter, stroll, widthAt } from "./crowd.js";
 import { SOFT, alight, break8, bumped, plough, runOver } from "./ramming.js";
 import { beginChase, ridden, stepChase } from "./chase.js";
+import { grabs, room } from "./wayside.js";
 
 // How a run on foot feels. Metres and seconds. side: how far he can go to each side of the middle, ease: until he is at full
 // speed sideways, brake: until he stands again. appear: a silhouette, clear: everything can be seen, heard: how far a
@@ -217,7 +218,7 @@ export function leg(s, a, b) {
   const l = path(s, a, b).at(-1);
   return l ? { road: l.road, back: l.to === l.road.from } : null;
 }
-function path(s, a, b) {
+export function path(s, a, b) {
   const roads = Object.values(ROADS).filter(isRun), links = roads.map((road) => ({ p: road.from, q: road.to, w: isClear(s, road) ? 0 : 1, road }));
   const best = new Map([[a, { n: 0, way: [] }]]), open = [a];
   while (open.length) {
@@ -339,6 +340,7 @@ function ahead(run, road, feel) {
     const from = Math.max(run.m, run.next - feel.lay) - 1;
     for (const f of run.near) if (f.state !== "down" && f.z > from) run.alive++;
     lay(run, road, feel);
+    room(run);
   }
 }
 
@@ -468,6 +470,7 @@ export function stepRun(run, input = {}, dt = RUN.step) {
     run.x = x0 + (Math.sign(dx) || 1) * 5.2 * dt;
     run.vx = (Math.sign(dx) || 1) * 2;
   }
+  if (grabs(run, x0, m0)) say(run, out, "pack");
   ahead(run, road, feel);
   for (const f of run.near) {
     if (f.state === "down" || f.state === "past") continue;

@@ -158,7 +158,8 @@ describe('Sever: dying in the game', () => {
     g.travel(1); await until(() => s.zone === 1 && !g.paused); empty()
     goods({ log: 12, chain: 1, axe: 1 })
     // The last blow tears his jacket like every other one, all the rest of what he has on him and in his hands stays as it is.
-    const trips = s.trips, onHim = (gear: any) => JSON.stringify({ ...gear, body: gear.body?.k }), gear = onHim(s.gear)
+    // The backpack itself is gone with what was in it.
+    const trips = s.trips, onHim = (gear: any) => JSON.stringify({ ...gear, body: gear.body?.k }), gear = onHim({ ...s.gear, back: null })
     g.hurtHero(500)
     // Written down before he has touched anything. A new start of the page brings nothing back.
     const now = written()
