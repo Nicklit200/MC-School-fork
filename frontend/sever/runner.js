@@ -1,6 +1,6 @@
 // The run itself: keeps the clock, reads fingers and keys and shows what the rules in roads.js say.
 import { createFog } from "./fog.js";
-import { many } from "./boarders.js";
+import { many, shootable } from "./boarders.js";
 import { createBoardGlass } from "./boardglass.js";
 import { createGlass } from "./chaseglass.js";
 import { FIRE, RUN, canShoot, feelOf, finishRun, foesOf, left, startRun, stepRun } from "./roads.js";
@@ -26,8 +26,8 @@ export const sideOf = (x, w) => { const u = x / w - 0.5; return Math.abs(u) < 0.
 // by: "moto" when he rides the motorcycle, "grom" when he sits in the car. hung: what hangs on the motorcycle. car: how that one is, { hp, kit, look }, onDent(hp)
 // writes down what it has lost. tour: a short ride over a road that is free, see startRun: no shots, no report at the end, and one
 // tap takes him there at once.
-export function createRunner({ R, s, road, by = "", car = null, hung = null, tour = false, back = false, gun = null, art = "", sound = "shot", quiet = false, shots = () => 0, few = 0, aim = null, rate = 0, calm = 0, knife = 0, steel = "knife", balm = null, hp = 100, max = 100, armor = 0, rise = false, quick = 1, smooth = 1, retry = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, figure = null, grade = 0, onShot, onStab, onHeal, onHurt, onLost, onEnd, onDent }) {
-  const feel = feelOf(road, by, car?.kit || hung), wheels = feel !== RUN, engine = !!feel.engine, run = startRun(s, road, back, seed, { by, knife, hp, max, armor, rise, quick, smooth, aim, rate, calm, noisy: quiet ? 5 : 13, car, kit: hung, tour, first: !!s?.count && !s.count["met:run:scrape"] }), view = createFog({ road, by, back, gun, quiet, mild, steady, car, hung, steel, play, figure, grade, ridden: run.chase ? run.feel : null }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
+export function createRunner({ R, s, road, by = "", car = null, hung = null, tour = false, back = false, gun = null, art = "", sound = "shot", punch = 40, quiet = false, shots = () => 0, few = 0, aim = null, rate = 0, calm = 0, knife = 0, steel = "knife", balm = null, hp = 100, max = 100, armor = 0, rise = false, quick = 1, smooth = 1, retry = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, figure = null, grade = 0, onShot, onStab, onHeal, onHurt, onLost, onEnd, onDent }) {
+  const feel = feelOf(road, by, car?.kit || hung), wheels = feel !== RUN, engine = !!feel.engine, run = startRun(s, road, back, seed, { by, knife, hp, max, armor, rise, quick, smooth, aim, rate, punch, calm, noisy: quiet ? 5 : 13, car, kit: hung, tour, first: !!s?.count && !s.count["met:run:scrape"] }), view = createFog({ road, by, back, gun, quiet, mild, steady, car, hung, steel, play, figure, grade, ridden: run.chase ? run.feel : null }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
   view.meet(run);
   // Everything is prepared before the first step, so nothing jerks when somebody comes out of the fog.
   R.compile(view.scene, view.cam);
@@ -76,6 +76,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
   // The nearest one who can be hit. Nobody can aim at a small figure while he runs, so every shot goes for him.
   // Somebody beside the way is no danger: who stands in front of him comes first.
   function target() {
+    if (run.board) return shootable(run);
     let best = null, least = 1e9;
     for (const f of run.near) { if (!canShoot(run, f)) continue; const q = f.z - run.m + Math.abs(f.x - run.x) * 0.9; if (q < least && Math.abs(view.side(f)) < 0.96) { least = q; best = f; } }
     return best;
@@ -132,11 +133,11 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
       if (torch().cool) play("empty"); else wantBoost = true;
     } else if (k === "skip") { if (tour && !over) end(true); }
     else if (k === "fire") {
-      if (paused || over || !gun || tour || seated()) return;
+      if (paused || over || !gun || tour || (seated() && !run.board)) return;
       if (run.held) wantStab = true;
       else if (!armed()) play("empty");
       else if (target()) wantShot = target().id;
-      else say("Цель ещё далеко", 1);
+      else if (!run.board) say("Цель ещё далеко", 1);
     } else if (k === "heal") {
       if (paused || over || !balm?.left() || tour || seated()) return;
       if (run.held) wantStab = true;
@@ -230,13 +231,13 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     else if (e.t === "thrown") { seized(); view.thrown(Math.sign(pan)); play("crash"); onHurt?.(run.hp); lose(e.n); say(e.thing ? "Вы вылетели из седла" : "Громила сбил вас", 1.6); }
     else if (e.t === "mount") play("kick");
     else if (e.t === "edge") play("rustle", 0.6, undefined, Math.sign(run.x) * 0.8);
-    else if (e.t === "shot" || e.t === "miss") {
-      const hit = e.t === "shot";
+    else if (e.t === "shot" || e.t === "miss" || e.t === "hit8") {
+      const hit = e.t !== "miss";
       // One that has cost the gun nothing: the button shines for a moment.
       if (onShot?.()) { const b = $(".fire"); b.classList.remove("free"); void b.offsetWidth; b.classList.add("free"); }
       view.shot(run, f, hit);
       play(sound);
-      setTimeout(() => play(hit ? "die" : "miss", 1, undefined, pan * 0.5), hit ? 90 : 50);
+      setTimeout(() => play(e.t === "hit8" ? "attack" : hit ? "die" : "miss", 1, undefined, pan * 0.5), hit ? 90 : 50);
       if (!hit) miss(f);
       if (!armed()) { dry = true; view.disarm(); setTimeout(() => play("snap"), 160); say(names.broke + ". Уклоняйтесь", 2.6); }
     }
@@ -341,7 +342,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
         stepped = true;
         acc -= RUN.step;
         const at = run.m, events = stepRun(run, { dir: steer(), shoot: wantShot, armed: armed(), stab: wantStab, heal: wantHeal && balm?.left() ? balm.hp : 0, long: balm?.long || 0, boost: wantBoost, tap: !!ride?.tap });
-        if (wantShot && events.some((e) => e.t === "shot" || e.t === "miss")) wantShot = null;
+        if (wantShot && events.some((e) => e.t === "shot" || e.t === "miss" || e.t === "hit8")) wantShot = null;
         wantStab = wantHeal = wantBoost = false;
         ride?.done();
         walked += run.m - at;
@@ -398,7 +399,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     // Where his backpack stands. What he has he looks for no more, and what lies behind him stays for the next time.
     if (run.pack) { const c = $(".way .flare").classList; c.toggle("got", run.pack.got); c.toggle("off", !run.pack.got && run.m > run.pack.m + 2); }
     const fire = $(".fire"), blaze = torch();
-    fire.hidden = !gun || over || !!run.off || inside || tour;
+    fire.hidden = !gun || over || !!run.off || (inside && !run.board) || tour;
     const hot = $(".boost");
     hot.hidden = over || !blaze;
     if (!hot.hidden) { const { boost, cool } = blaze; hot.classList.toggle("on", !cool); hot.classList.toggle("burns", boost > 0); hot.querySelector(".v").style.strokeDashoffset = String(289 * (boost > 0 ? 1 - boost / break8.FIRE : cool / (break8.FIRE + (inside ? break8.COOL : FIRE.cool)))); }

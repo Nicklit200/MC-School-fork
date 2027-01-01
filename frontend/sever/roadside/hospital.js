@@ -321,7 +321,7 @@ export const hospital = {
   air: 0xa5bab2,
   drift: [0xc8b070, 0xb8944c, 0xdfe2da, 0x9ca270, 0xc88a48],
   sky: horizon,
-  ground: { lane: ["asphalt", [1.02, 1.08, 1.1]], stones: ["gravel", [0.62, 0.66, 0.66]], field: ["straw", [0.42, 0.48, 0.3]], turf: [0.95, 1.05, 0.72], mix: 0.78, ruts: 0.82, middle: 0, edge: 3.9 },
+  ground: { lane: ["asphalt", [1.02, 1.08, 1.1]], stones: ["gravel", [0.62, 0.66, 0.66]], field: ["straw", [0.42, 0.48, 0.3]], turf: [0.95, 1.05, 0.72], mix: 0.78, ruts: 0, middle: 0, edge: 3.9, tar: 6, tone: [0.94, 1, 1.04] },
   build(k) {
     const { b, put, fence, tree, bush, length } = k;
     // Both sides of a stretch go into one batch, they are always seen together.

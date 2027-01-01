@@ -405,6 +405,8 @@ describe('Sever things in the field', () => {
     // What stands along the way of a ride belongs to that ride, see severChase.test.ts.
     for (const road of runs.filter((r) => ['foot', 'car'].includes(r.by))) for (let seed = 1; seed <= 5; seed++) {
       const there = startRun({}, road, false, seed), back = startRun({}, road, true, seed)
+      // And what stands at the edge for those who jump on to the car, see severBoard.test.ts.
+      for (const run of [there, back]) run.things = run.things.filter((o: any) => !o.post)
       expect(there.things.length).toBeGreaterThan(20)
       for (const run of [there, back]) for (const o of run.things) { expect(Math.abs(o.x) + o.w).toBeLessThan(widthAt(road, o.z, RUN.side)); expect(o.z).toBeGreaterThan(14) }
       expect(back.things.map((o: any) => [o.k, +(road.length - o.z).toFixed(3), +(-o.x).toFixed(3)]).reverse()).toEqual(there.things.map((o: any) => [o.k, +o.z.toFixed(3), +o.x.toFixed(3)]))

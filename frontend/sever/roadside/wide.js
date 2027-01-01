@@ -153,7 +153,8 @@ const LOOKS = {
 };
 export const TURF = { bor: [LOOKS.field, LOOKS.wood, 150, 215], farm: [LOOKS.field, LOOKS.field, 1e4, 1e4], quarry: [LOOKS.dry, LOOKS.dry, 1e4, 1e4], depot: [LOOKS.wood, LOOKS.field, 180, 260], hospital: [LOOKS.field, LOOKS.wood, 200, 300], town: [LOOKS.wood, LOOKS.field, 1e4, 1e4], bunker: [LOOKS.dry, LOOKS.wood, 1e4, 1e4], city: [LOOKS.cracks, LOOKS.cracks, 1e4, 1e4], air: [LOOKS.field, LOOKS.field, 1e4, 1e4], oak: [LOOKS.wood, LOOKS.wood, 1e4, 1e4], deep: [LOOKS.dry, LOOKS.dry, 1e4, 1e4], black: [LOOKS.wood, LOOKS.wood, 1e4, 1e4] };
 // deep: how far ahead it reaches.
-export function turf(road, { mild = false, back = false, deep = 38 } = {}) {
+// tar: half as wide as the tarmac is: only in its cracks something grows, and little.
+export function turf(road, { mild = false, back = false, deep = 38, tar = 0 } = {}) {
   const CELL = [40, Math.round(deep)], N = Math.round((mild ? 16 : 30) * deep), g = new T.InstancedBufferGeometry(), pos = [], uv = [], idx = [];
   for (const a of [0, P / 2]) { const i = pos.length / 3; for (const [u, v] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]]) { pos.push(u * cos(a), v, u * sin(a)); uv.push(u + 0.5, v); } idx.push(i, i + 1, i + 2, i, i + 2, i + 3); }
   g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
@@ -182,6 +183,7 @@ export function turf(road, { mild = false, back = false, deep = 38 } = {}) {
         float m = eye.z - (p.y - eye.y), other = step(spot.w, smoothstep(turn.x, turn.y, m)), h = size.y * mix(turn.z, turn.w, other);
         // Hardly anything grows where the wheels go, and nothing right before his eyes.
         float lane = smoothstep(.5, 1.9, abs(p.x)), close = smoothstep(.1, 1.5, eye.y - p.y);
+        ${tar ? `lane = 1.; h *= mix(step(.94, fract(spot.w * 17.)) * .4, 1., smoothstep(${tar.toFixed(1)}, ${(tar + 1.6).toFixed(1)}, abs(p.x)));` : ""}
         h *= (.3 + .7 * lane) * close * (.25 + .75 * smoothstep(.2, .75, distance(p, wheel)));
         float s = sin(spot.z), o = cos(spot.z), sway = size.z * position.y * .13 * (sin(wind * 1.6 + p.x * .6 + p.y * .35) + .5 * sin(wind * 3.7 + p.y * 1.3));
         vec3 at = vec3(p.x + (position.x * o + position.z * s) * size.x * (.35 + .65 * lane) + sway, position.y * h, p.y - position.x * s + position.z * o);

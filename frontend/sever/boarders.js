@@ -19,16 +19,18 @@ export const SLOTS = [0.45, -0.75, -1.85], MID = 1.26, HALF = 0.9;
 // much of its speed each of them takes. scrape: so near past something high, and it takes him along. spikes: so long he holds out beside them.
 export const WEIGHT = { first: 1.5, every: 1.4, dent: 0.7, pull: 0.044, over: 0.06, back: 0.9, draw: 0.55, drag: 0.03, scrape: 1.15, spikes: 3.5 };
 
+// So much a bullet has to do before somebody lets go, and so long it takes until he shoots again with one hand at the wheel.
+export const TOUGH = 60, AGAIN = 0.6;
 // Along both edges stands something high every so many metres, so that there is always something to lead them against.
 export const POSTS = [32, 50];
 // calm: so many times longer they leave him alone on this road, for the one he drives first, without a ram.
 export function beginBoard(run, road, feel, calm = 1) {
-  run.board = { on: { "-1": [], 1: [] }, gap: 0, tilt: 0, calm, long: road.length, stats: { leaps: 0, aboard: 0, missed: 0, torn: 0, shed: 0, bangs: 0, hung: 0 } };
+  run.board = { on: { "-1": [], 1: [] }, gap: 0, tilt: 0, calm, long: road.length, stats: { leaps: 0, aboard: 0, missed: 0, torn: 0, shed: 0, shot: 0, bangs: 0, hung: 0 } };
   const high = [...new Set(road.field.flatMap((v) => v[3]).filter((k) => THINGS[k].high && !["bale", "crates"].includes(k)))], kinds = high.length ? high : ["wreck"];
   for (const s of [-1, 1]) for (let m = 64 + run.rnd() * 30; m < road.length - feel.quiet * 0.6; m += mix(...POSTS, run.rnd())) {
     const k = kinds[Math.floor(run.rnd() * kinds.length)], o = THINGS[k], x = s * (widthAt(road, m, feel.side) - o.w * 0.6 - 0.2);
     if (run.things.some((q) => abs(q.z - m) < q.d + o.d + 3 && abs(q.x - x) < q.w + o.w + 2.6)) continue;
-    run.things.push({ k, x, z: m, w: o.w, d: o.d, high: o.high, hit: false, bumped: false, turn: k === "tree" || k === "rock" ? run.rnd() * 6.3 : (run.rnd() - 0.5) * 0.24, n: 0 });
+    run.things.push({ k, post: true, x, z: m, w: o.w, d: o.d, high: o.high, hit: false, bumped: false, turn: k === "tree" || k === "rock" ? run.rnd() * 6.3 : (run.rnd() - 0.5) * 0.24, n: 0 });
   }
   run.things.sort((a, b) => a.z - b.z).forEach((o, i) => (o.n = i));
 }
@@ -38,12 +40,12 @@ export const many = (run) => aboard(run, -1).length + aboard(run, 1).length;
 // The next thing ahead on that side that would take them along, or nothing.
 export const scraper = (run, s) => run.things.find((o) => o.high && !o.hit && !o.bumped && o.z - o.d > run.m + 2 && o.z < run.m + 62 && (o.x - run.x) * s > -0.6) || null;
 
-// He is off the car. how: torn off at something (then it is o), thrown off by the fire, or his hold is gone.
+// He is off the car. how: torn off at something (then it is o), thrown off by the fire, shot, or his hold is gone.
 function off(run, f, s, how, drop, tell, o) {
   const b = run.board;
   b.on[s] = b.on[s].filter((q) => q !== f);
   f.board = "";
-  b.stats[how === "torn8" ? "torn" : "shed"]++;
+  b.stats[{ torn8: "torn", shot8: "shot" }[how] || "shed"]++;
   Object.assign(f, { hit: true, flung: s, over: 0, high: how === "torn8" ? 0.7 : 0.9, speed: run.pace * 0.7, t: 0 });
   drop(f);
   tell(how, f, { side: s, o, thing: o?.k });
@@ -71,6 +73,17 @@ export function scrapes(run, drop, tell) {
 export function showered(run, o, drop, tell) {
   const s = sign(o.x - run.x) || 1;
   for (const q of [-1, 1]) for (const f of [...run.board.on[q]]) if (q === s || !f.slot) off(run, f, q, "torn8", drop, tell, o);
+}
+// Whom a shot out of the window gets: on the side where more of them hang, the one who is nearest to the window. Nobody else can be aimed at from a car.
+export function shootable(run) {
+  const l = aboard(run, -1), r = aboard(run, 1), side = l.length > r.length || (l.length === r.length && run.board?.tilt < 0) ? l : r;
+  return side.reduce((a, f) => (!a || f.slot < a.slot ? f : a), null);
+}
+// punch: how hard the gun hits. Most of them need two of those before they let go. True when he is off, else he only slips a little.
+export function shotOff(run, f, punch, drop) {
+  if ((f.hurt = (f.hurt || 0) + punch) < TOUGH) { f.beat = f.t + WEIGHT.every; return false; }
+  off(run, f, f.side, "shot8", drop, () => {});
+  return true;
 }
 // Who leaps next? Somebody small who stands beside its way, as near as possible to where a leap ends, and only when he has the time for it.
 function pick(run, feel, tell) {

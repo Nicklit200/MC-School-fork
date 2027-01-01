@@ -12,6 +12,7 @@ import { createFogpack } from "./fogpack.js";
 import { kit } from "./roadside/kit.js";
 import { ENDS, raise, shape } from "./roadside/ends.js";
 import { SIDES } from "./roadside/index.js";
+import { tarmac } from "./highway.js";
 import { edges, turf } from "./roadside/wide.js";
 import { rock, things } from "./roadside/things.js";
 import { LIGHT, SOFT } from "./ramming.js";
@@ -86,7 +87,7 @@ const SKY = { trees: () => [treeline(5, 0.5, 0.35), treeline(9, 0.42, 0.6)], pin
 const GROUND = { lane: ["dirt", [0.62, 0.47, 0.36]], stones: ["gravel", [0.6, 0.52, 0.44]], field: ["straw", [0.62, 0.5, 0.3]], turf: [1.15, 1.05, 0.62], ruts: 1, middle: 1, edge: 3.2, mix: 0.45 };
 const f = (v) => v.toFixed(3), v3 = (l) => "vec3(" + l.map(f).join(", ") + ")";
 function ground(root, length, look = {}) {
-  const g0 = { ...GROUND, ...look }, m = new T.MeshStandardMaterial({ map: soil, roughness: 1 }), layers = [g0.lane, g0.stones, g0.field].map(([name]) => tileOf(name));
+  const g0 = { ...GROUND, ...look }, tar = g0.tar ? tarmac(g0) : null, m = new T.MeshStandardMaterial({ map: soil, roughness: 1 }), layers = [g0.lane, g0.stones, g0.field].map(([name]) => tileOf(name));
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { tilesMap: U.tilesMap, air: U.air, warm: { value: WARM } });
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vG;").replace("#include <uv_vertex>", "#include <uv_vertex>\nvG = position.xy;");
@@ -96,7 +97,7 @@ function ground(root, length, look = {}) {
       float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(dots(i), dots(i + vec2(1, 0)), f.x), mix(dots(i + vec2(0, 1)), dots(i + 1.), f.x), f.y); }
       // Two ruts that wander a little, with clods beside them.
       float dip(vec2 p) { float x = p.x + (soft(vec2(p.y * .21, 3.)) - .5) * .7, r = (abs(x) - 1.02) / .3; return ${f(g0.ruts)} * (-.1 * exp(-r * r) + .035 * exp(-x * x * 7.)) + (soft(p * 2.1) - .5) * .07 + (soft(p * 6.3) - .5) * .028; }
-      vec3 tileAt(float i, vec2 p) { return texture(tilesMap, vec3(p, i)).rgb; }`)
+      vec3 tileAt(float i, vec2 p) { return texture(tilesMap, vec3(p, i)).rgb; }${tar ? tar.head : ""}`)
       .replace("#include <map_fragment>", `
       float n1 = soft(vG * .8), n2 = soft(vG * 2.7 + 5.), edge = abs(vG.x) + (n1 - .5) * 1.5 + (n2 - .5) * .7, field = smoothstep(${f(g0.edge)}, ${f(g0.edge + 1.3)}, edge);
       float h = dip(vG); vec2 e = vec2(.05, 0.);
@@ -105,7 +106,7 @@ function ground(root, length, look = {}) {
       vec3 mud = tileAt(${layers[0].layer}., vG / 3.1) * ${v3(g0.lane[1])}, stones = tileAt(${layers[1].layer}., vG / 2.3 + .4) * ${v3(g0.stones[1])}, dry = tileAt(${layers[2].layer}., vG / 2.2) * ${v3(g0.field[1])}, turf = texture2D(map, vG / 6.).rgb * ${v3(g0.turf)};
       vec3 col = mix(mud, stones, smoothstep(.55, .8, n2) * .6) * (.74 + n1 * .42) * (1. + h * 3.2);
       float mid = exp(-vG.x * vG.x * 5.) * smoothstep(.42, .66, soft(vG * 1.25 + 3.)) * ${f(g0.middle)};
-      col = mix(col, mix(dry, turf, ${f(g0.mix)}), max(field, mid * .75) * (.8 + .2 * n2));
+      col = mix(col, mix(dry, turf, ${f(g0.mix)}), max(field, mid * .75) * (.8 + .2 * n2));${tar ? tar.paint : ""}
       diffuseColor.rgb *= mix(col, col * .3, wet);`)
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize((viewMatrix * vec4(normalize(mix(tilt, vec3(0., 1., 0.), smoothstep(0., .35, wet))), 0.)).xyz);")
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(1., .62, smoothstep(.3, 1., wet));")
@@ -253,7 +254,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
   // In the car he sees himself as well, and the car around him.
   if (feel.car) { out = dash = createOutcar({ figure, look: car?.look, kit: car?.kit, play, steady, mild }); scene.add(dash.all); }
   // The grass he runs through, and everybody who comes out of the fog.
-  const lawn = turf(road, { mild, back, deep: Math.min(64, feel.appear * 1.4) });
+  const lawn = turf(road, { mild, back, tar: side.ground?.tar || 0, deep: Math.min(64, feel.appear * 1.4) });
   scene.add(lawn.mesh);
   let mob = null;
   // The run is known: what lies in the field is built, and the bodies wait behind the fog.
