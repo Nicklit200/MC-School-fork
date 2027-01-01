@@ -112,12 +112,17 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     keep({ me: own });
     return own;
   }
-  // The game that lies here. Whatever cannot be read is none.
+  // The game that lies here. Whatever cannot be read is none. handed: for this one there was no room, so it goes from hand to hand, see
+  // place(), until another window has written down what came out of it.
+  let handed = null;
+  const gameOf = (raw) => { try { const game = JSON.parse(raw); return game?.v === 2 && Array.isArray(game.bag) ? { raw, game, line: lineOf(game, raw) } : null; } catch { return null; } };
   function here() {
-    try {
-      const raw = store().getItem(names.KEY) ?? store().getItem(names.LAST), game = JSON.parse(raw);
-      return game?.v === 2 && Array.isArray(game.bag) ? { raw, game, line: lineOf(game, raw) } : null;
-    } catch { return null; }
+    let kept = null;
+    try { kept = gameOf(store().getItem(names.KEY) ?? store().getItem(names.LAST)); } catch { /* Blocked. */ }
+    const given = handed && gameOf(handed);
+    if (given && !(kept && holds(kept.line, headOf(given.line)))) return given;
+    handed = null;
+    return kept;
   }
   // The browser may be full. Then what was put aside goes, the oldest first, and the game itself stays.
   function put(key, text) {
@@ -284,7 +289,6 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     if (there || it.code) keep({ left: [it, ...list.filter((q) => q?.code && q.code !== it.code)].slice(0, 6) });
   }
   // text: what lies here from now on, mine: what was played here until now.
-  let handed = null;
   function place(text, mine, facts) {
     if (mine) aside(mine);
     claim();
@@ -661,7 +665,7 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     // The start page has told him already.
     told() { news = ""; },
     watch(f) { eyes = f; },
-    get handed() { return handed; },
+    get handed() { here(); return handed; },
     get state() { const n = read(); return { on, code: codeOf(n), at: n.at || 0, way, rival, waits: tries > 0, refused, begun: begun(state), blind, left: !!beside() }; },
   };
 }

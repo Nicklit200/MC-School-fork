@@ -1071,6 +1071,32 @@ describe('Sever: the browser loses something', () => {
     expect((await wait<any>(c.c.earlier())).card.title).toBe(titleOf(7))
   })
 
+  it('a game that had no room goes from hand to hand, but only until another window has played on with it', async () => {
+    const server = createServer(), p = await played(server)
+    await p.close()
+    p.clear()
+    // A start page that stays open. The browser is full, and the game has come from the server.
+    const q = createPhone(server, { box: p.box, jar: p.jar })
+    q.page = Object.assign(new EventTarget(), { hidden: false }); q.win = Object.assign(new EventTarget(), { navigator: { cookieEnabled: true }, sessionStorage: { removeItem() {} } })
+    let full = true
+    // @ts-ignore: plain JS game module
+    const { createCloud } = await import('../../sever/cloud.js')
+    const c = createCloud({ names: p.k, link: true, store: () => ({ getItem: (k: string) => p.box.get(k) ?? null, setItem: (k: string, v: string) => { if (full && v.length > 1000) throw new Error('full'); p.box.set(k, v) }, removeItem: (k: string) => p.box.delete(k) }), send: server.send(p.jar), page: q.page, win: q.win })
+    expect((await wait<any>(c.begin({}))).line).toBe(returned({ name: 'Артур', level: inv.level(p.s).l }))
+    expect([p.box.has(p.k.KEY), JSON.parse(c.handed).step]).toEqual([false, 7])
+    // Without an answer it is still what he plays.
+    server.mode = 'away'
+    await tick(61000)
+    await wait(c.begin({}))
+    expect([JSON.parse(c.handed).step, (await wait<any>(c.mine())).title]).toEqual([7, titleOf(7)])
+    server.mode = 'up'
+    // In another window there was room again, and he has played for two hours.
+    full = false
+    await p.open(); await p.play(7200, { step: 12 }); await p.close()
+    expect([p.local().step, c.handed]).toEqual([12, null])
+    expect((await wait<any>(c.mine())).title).toBe(titleOf(12))
+  })
+
   it('there is no room for the game any more: what was put aside goes first', async () => {
     const server = createServer(), p = await played(server)
     p.box.set(p.k.KEY + '.yard', 'y'); p.box.set(p.k.LAST, 'l'); p.box.set(p.k.OLD, 'o'); p.box.set(p.k.BEFORE, 'b')
