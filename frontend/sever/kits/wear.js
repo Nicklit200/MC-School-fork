@@ -274,6 +274,8 @@ export const KIT = {
             const off = alone(c, u), v = clamp((u - 0.18) / 0.72);
             bend(c.own("all"), L.kevlar, { run: off ? 0.1 : 0.1 + 0.9 * soft(v), flat: off ? 1 : 1 - soft(clamp(u * 5.5)) });
             c.grow(c.own("waist"), off ? 0 : clamp((u - 0.86) * 12));
+            // Nothing is to be seen of his jeans from now on, not even a stitch.
+            c.hide(c.part("jeans").own("all"), u >= 1 && c.q.in);
             beat(c, "lands", u > 0.16 && c.q.in, () => { c.play("wear-drop", 0.7); c.push(0, 60, 0); });
             [0.3, 0.45, 0.6, 0.75].forEach((t, i) => beat(c, "run" + i, u > t && c.q.in, () => c.play("wear-roll", 0.6, t)));
             beat(c, "belt", u > 0.92 && c.q.in, () => { c.play("desk-hook", 0.6); c.sparks(0, -0.33, 4, 0xe8f0ff); });
@@ -285,7 +287,7 @@ export const KIT = {
             if (ends(c, u)) return;
             busy(c, u); if (u >= 1) comes(c, "shields");
             bend(c.own("all"), L.kevlar, { cut: u });
-            c.hide(c.part("jeans").own("all"), u >= 1); c.grow(c.own("_thread"), u > 0.5 && u < 1 ? 1 : 0);
+            c.hide(c.part("jeans").own("all"), u >= 1 || c.q.in); c.grow(c.own("_thread"), u > 0.5 && u < 1 ? 1 : 0);
             if (u < 1 || !c.live) { c.grow(c.own("pouches"), u >= 1 ? 1 : 0); return; }
             // Two legs again, and a pouch jumps out on each of them.
             c.play("desk-puff", 0.8); c.push(0, 50, 0);
