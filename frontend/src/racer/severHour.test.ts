@@ -197,7 +197,8 @@ describe('Sever first hour', () => {
     const all = spent.hands + spent.bench + spent.wait, most = [...pauses].sort((a, b) => b[1] - a[1]), round = (v: number) => Math.round(v * 10) / 10
     console.log('FIRST HOUR', JSON.stringify({ steps: [from, to], trips, standing: round(all), ...Object.fromEntries(Object.entries(spent).map(([k, v]) => [k, round(v)])), longest: most.slice(0, 5).map(([k, v]) => k + ' ' + round(v)) }), '\n' + log.join('\n'))
     expect(s.step).toBeGreaterThanOrEqual(to)
-    expect(all).toBeGreaterThan(45)
+    // Everything up to the bicycle he makes with his own hands now: nobody stands about beside a machine, but it is not there at once either.
+    expect(all + spent.window).toBeGreaterThan(60)
     expect(all).toBeLessThan(300)
     expect(most[0][1]).toBeLessThanOrEqual(45)
   }, 120000)

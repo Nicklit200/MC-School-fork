@@ -402,7 +402,7 @@ export const LEVELS = {
   smithy: [{ who: "gunsmith", cost: { steel: 8, plastic: 8, lead: 6, chip: 1 }, gives: ["minigun"] }],
   // The third one is for the car, see grom.js. opens: what that is good for, in words.
   garage: [
-    { who: "mechanic", cost: { steel: 8, oakplank: 6, plastic: 6, bolts: 12, tape: 4 }, gives: ["wrench", "fuel"] },
+    { who: "mechanic", cost: { steel: 8, oakplank: 6, plastic: 6, bolts: 12, tape: 4 }, gives: ["fuel"] },
     { who: "mechanic", cost: { steel: 12, mapleplank: 8, plastic: 8, bolts: 16, copperbar: 4 }, gives: [], opens: "ремонт «Грома», обвес и покраска" },
   ],
   // The old house itself. The plan hangs on the board in it.

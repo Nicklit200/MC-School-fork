@@ -45,7 +45,7 @@ export const PARTS = {
   ] },
   garage: { name: "Гараж", folk: "mechanic", levels: [
     { name: "Навес", say: "Крыша для велосипеда и верстак", cost: { plank: 16, ingot: 8, stone: 10, nails: 12, bolts: 6 }, gives: [["bike", "Большой короб"], ["wheel", "Здесь собирают мотоцикл"]], marks: ["build:garage"], goal: ["build:garage"] },
-    { name: "Гараж", say: "Ворота, яма и место для «Грома»", who: "mechanic", cost: { plank: 20, ingot: 10, stone: 16, steel: 8, oakplank: 6, bolts: 20, plastic: 6 }, gives: [["gears", "«Гром» под крышей"], ["fuel", "Бензин и ключ"]], marks: ["build:carbay"], goal: ["up:garage", "build:carbay"] },
+    { name: "Гараж", say: "Ворота, яма и место для «Грома»", who: "mechanic", cost: { plank: 20, ingot: 10, stone: 16, steel: 8, oakplank: 6, bolts: 20, plastic: 6 }, gives: [["gears", "«Гром» под крышей"], ["fuel", "Бензин"]], marks: ["build:carbay"], goal: ["up:garage", "build:carbay"] },
     { name: "Автомастерская", say: "Подъёмник, краска и свет", who: "mechanic", cost: { steel: 12, mapleplank: 8, plastic: 8, bolts: 16, copperbar: 4 }, gives: [["gears", "Ремонт «Грома», обвес, краска"]], goal: ["up:garage"] },
   ] },
   kitchen: { name: "Кухня", folk: "farmer", levels: [

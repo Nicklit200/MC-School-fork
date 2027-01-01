@@ -242,7 +242,7 @@ describe('Sever garage in the game', () => {
     // The car: its nodes, and what has to be there first.
     expect([text('.plan h2'), document.querySelectorAll('.plan .tiles button').length, text('.plan .warn')]).toEqual(['«Гром»', 7, 'Сначала постройте гараж с воротами.'])
     op('recipe:up').click()
-    expect(text('.plan')).toMatch(/Откроется: разводной ключ, канистра бензина/)
+    expect(text('.plan')).toMatch(/Откроется: канистра бензина/)
     // It gets better in the window of the base only.
     op('base:garage').click()
     expect([g.panel.mode, g.base.on, g.base.id]).toEqual([null, true, 'garage'])
