@@ -310,7 +310,9 @@ export function createOutcar({ figure, gun = null, look = {}, kit = {}, steady =
   const dive = [0, 0], tip = [0, 0], heave = [0, 0], surge = [0, 0], spring = (q, k, c, dt) => { q[1] += (-k * q[0] - c * q[1]) * dt; q[0] += q[1] * dt; };
   let yaw = 0, turnBy = 0, pace = null, revs = 0.2, shake = 0, clock = 0, gear = -1, dead = 0, air = 0, rise = 0, vx0 = 0, brake = 0, thrown = 0, spun = 0, vapour = 0, blown = 0, spat = 0, hoodV = 0, lifted = 0, dragged = 0, tilt = 0, roll = 0, rollV = 0, skid = 0, free = 0, heat = 0, ends = null, far = 0, known = false, ajar0 = 0, ajarV = 0;
   // How wet its two rear wheels are, and when it was last heard.
-  const soaked = [0, 0], sight = { x: 0, z: 0, sway: 0, shake: 0, lean: 0, rush: 0, lies: 0 };
+  const soaked = [0, 0], sight = { x: 0, z: 0, sway: 0, shake: 0, lean: 0, rush: 0, lies: 0, whole: 0 };
+  // Something high stands right on its way: that he must not fail to see, whatever it hides.
+  const ahead = (run) => { for (const o of run.things) { if (o.z - o.d > run.m + 30) break; if (o.high && !o.hit && o.z + o.d > run.m && abs(o.x - run.x) < o.w + 1) return true; } return false; };
   let swash = -9;
   const A = new T.Vector3(), B = new T.Vector3(), at = (x, y, z) => A.set(x, y, z).applyMatrix4(body.matrixWorld);
   // Something red on it. x: how far to the left of its middle.
@@ -436,6 +438,8 @@ export function createOutcar({ figure, gun = null, look = {}, kit = {}, steady =
     get revs() { return revs; }, get fog() { return vapour; },
     // Nothing of it depends on how large the picture is.
     size() {},
+    // Everything that comes only later is there once, behind the curtain, so that the first dust, the first shot and the first fire cost no picture. Returns what puts it back.
+    show() { const list = [plume.mesh, pieces.mesh, flames, fist, ...face].filter((o) => !o.visible), one = pieces.mesh.count; for (const o of list) o.visible = true; plume.mesh.geometry.instanceCount = pieces.mesh.count = 1; return () => { for (const o of list) o.visible = false; plume.mesh.geometry.instanceCount = 0; pieces.mesh.count = one; }; },
     move(run, dt, cam) {
       clock += dt;
       // He is there: the rules stand still, and he brakes and rolls out.
@@ -526,7 +530,7 @@ export function createOutcar({ figure, gun = null, look = {}, kit = {}, steady =
       plume.done();
 
       // ---------- his eyes ----------
-      sight.x = x; sight.z = z - clamp(surge[0], -1.2, 1.7) * calm; sight.sway = sway; sight.shake = shake; sight.lean = tilt + (over ? over * 0.6 : 0); sight.rush = hot ? 1.4 : clamp((v - 0.6) * 0.5, 0, 0.2); sight.lies = out && !steady ? ease(dead / 1.9) * 0.85 : 0;
+      sight.x = x; sight.z = z - clamp(surge[0], -1.2, 1.7) * calm; sight.sway = sway; sight.shake = shake; sight.lean = tilt + (over ? over * 0.6 : 0); sight.rush = hot ? 1.4 : clamp((v - 0.6) * 0.5, 0, 0.2); sight.lies = out && !steady ? ease(dead / 1.9) * 0.85 : 0; sight.whole += ((ahead(run) ? 1 : 0) - sight.whole) * min(1, dt * 7);
       eye.move(cam, sight, dt, clock);
       cam.position.y += air * 0.25 * calm;
     },

@@ -71,6 +71,11 @@ describe('the camera behind the car', () => {
     expect([he.x, he.w > 2, Math.abs(he.z + run.m) < 3]).toEqual([run.x, true, true])
     expect([before.w > VIEW.grom.back * 0.5, before.z < cam.position.z]).toEqual([true, true])
   })
+
+  it('leaves a tree whole that stands right on its way, and not one beside it', () => {
+    const wide = (x: number, away = 20) => { const { run, go } = ride(); run.things = [{ k: 'tree', x: run.x + x, z: run.m + 15 + away, w: 0.3, d: 0.3, high: 6, hit: false }]; go(0.6); return U.focus.value[1].w }
+    expect([wide(0) < 0.1, wide(1.2) < 0.1, wide(1.6) > 1.8, wide(0, 60) > 1.8]).toEqual([true, true, true, true])
+  })
 })
 
 describe('the car on the road', () => {

@@ -507,8 +507,8 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     // He has run into something: over a low thing he hops, a high one stops him.
     trip(high) { jolt = 1; hop = high ? 0 : 1; if (high) shake = Math.max(shake, 0.7); },
     get drawn() { return mob?.drawn || 0; },
-    // Everybody is drawn once behind the curtain, so that nobody costs a picture when he comes out of the fog.
-    warm(R) { mob.show(true); R.render(scene, cam); ride?.mirror(R); mob.show(false); },
+    // Everybody is drawn once behind the curtain, so that nobody costs a picture when he comes out of the fog, and so is the first shot, the first dust, the knife.
+    warm(R) { mob.show(true); const back = out?.show?.(); R.render(scene, cam); ride?.mirror(R); mob.show(false); back?.(); },
     // Where a zombie is on the picture, from -1 to 1. Outside of that he needs an arrow.
     side(f) { A.set(f.x, 1.1, -f.z).project(cam); return A.x; },
     size(w, h) { tall = h * (globalThis.devicePixelRatio || 1); cam.aspect = w / h; cam.updateProjectionMatrix(); mob?.size(tall); },
