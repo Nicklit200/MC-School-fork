@@ -158,6 +158,17 @@ describe('Sever: the start page', () => {
     expect([loaded.length, loaded[0].step, loaded[0].note.force, loaded[0].note.rev]).toEqual([1, 7, true, 5])
   })
 
+  it('a slow answer is good enough as long as he only looks at the page', async () => {
+    page()
+    server.slow = 2900
+    there()
+    localStorage.setItem(k.KEY, JSON.stringify(game({ step: 7, id: 'g1' })))
+    localStorage.setItem(k.CLOUD, JSON.stringify({ code: '700100200300', rev: 3, sum: 'x', id: 'g1', told: 1 }))
+    await start()
+    await vi.waitFor(() => expect($('.choice')).toBeTruthy(), { timeout: 15000 })
+    expect([text('.choice h2'), loaded.length]).toEqual(['На другом телефоне вы ушли дальше', 0])
+  })
+
   it('without an answer the tap leads to the game all the same', async () => {
     page()
     server.mode = 'deaf'

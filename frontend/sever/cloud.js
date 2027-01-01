@@ -156,9 +156,9 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
   // way: "dark" as long as the server has not answered, "clear", or "other": then nothing goes out any more until he has chosen.
   // lost: the server knows nothing of this game any more, rival: the other one.
   let way = "dark", lost = false, rival = null, ready = false, news = "";
-  // account: his own version asks his account as well. Answers { line }: what he is told, and { ask }: another phone has gone on, and he has
-  // to choose before the game is loaded.
-  async function begin({ account = null } = {}) {
+  // account: his own version asks his account as well. tapped: he wants to play. As long as he only looks at the start page nobody is in
+  // a hurry. Answers { line }: what he is told, and { ask }: another phone has gone on, and he has to choose before the game is loaded.
+  async function begin({ account = null, tapped = null } = {}) {
     bank = account;
     ready = true;
     try {
@@ -166,7 +166,7 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
       if (n.news) { news = String(n.news); keep({ news: undefined }); }
       // He has begun again himself: nothing is brought back.
       if (!real && n.anew) return {};
-      const got = await Promise.race([one(() => inquire(real)), rest(real ? PATIENCE.mine : PATIENCE.none)]);
+      const got = await Promise.race([one(() => inquire(real)), Promise.all([rest(real ? PATIENCE.mine : PATIENCE.none), tapped]).then(() => undefined)]);
       if (got === undefined) cut?.abort();
       if (!got) return { line: news };
       way = "clear";

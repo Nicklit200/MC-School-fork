@@ -53,9 +53,9 @@ export function welcome({ boot, status, button, play }) {
   }
   // Meanwhile it is asked what lies on the server, see cloud.js. It takes a few seconds at most, and only when another phone has gone on
   // there is something to choose: with that tap the game starts as well.
-  let tapped = false
-  const asked = cloud.begin().then(async (found) => {
+  let tapped = false, tap = null
+  const asked = cloud.begin({ tapped: new Promise((go) => { tap = go }) }).then(async (found) => {
     if (found.ask) { await question({ boot, ask: found.ask, tap: full }); if (!tapped) await go() } else if (found.line && !tapped) { cloud.told(); status.textContent = found.line }
   })
-  button.onclick = () => { tapped = true; full(); wait(); return asked.then(go) }
+  button.onclick = () => { tapped = true; tap(); full(); wait(); return asked.then(go) }
 }
