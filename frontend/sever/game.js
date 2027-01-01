@@ -56,6 +56,7 @@ import { createInvite } from "./invite.js";
 import { said } from "./plans.js";
 import { roomy } from "./estate.js";
 import { flank, createSigns, heavy, leadOf, reach, stage, tempo, threaten, quick, windOf } from "./blows.js";
+import * as quiet from "./stealth.js";
 import { createPower, powered, handOver } from "./power.js";
 import { EAR, HEED, createDen } from "./den.js";
 import { createKnocks } from "./knocker.js";
@@ -562,6 +563,8 @@ function load(arrive, keep) {
   scene.fog.far = m.far;
   setMood(s.zone);
   for (const p of world.spawns) if (!s.dead.includes(p.id)) spawn(p.kind, p.x, p.z, p);
+  quiet.muster(foes, s.zone ? world.start : [s.x, s.z]);
+  stealth.clear();
   den.enter(world, s, foes);
   knocks.enter();
   patrol.enter();
@@ -1195,7 +1198,7 @@ function removeCorpse(c) {
 
 // Fighting.
 // hand: the first one, or the other one if there is a weapon in it as well. What lies in it otherwise he does not strike with.
-const weapon = (hand = "weapon") => (wields(s.gear[hand]?.k) && ITEMS[s.gear[hand].k]) || { dmg: 8, rate: 0.5, reach: 1.45 };
+const weapon = (hand = "weapon") => (wields(s.gear[hand]?.k) && ITEMS[s.gear[hand].k]) || { dmg: 3, rate: 0.5, reach: 1.45 };
 // With nothing in the first hand he strikes with what the other one has.
 const striker = (hand) => (hand === "weapon" && !s.gear.weapon && wields(s.gear.quick?.k) && !powered(s.gear.quick.k) ? "quick" : hand);
 // Through a slit goes a spear. Who hangs at the bars of his fence is reached with more than that.
@@ -1212,23 +1215,32 @@ function closestFoe(range, k = s.gear.weapon?.k) {
 }
 // So soon after a blow of the hero he takes aim again, in seconds.
 const ANGRY = 0.12;
+// Whom he takes out of the dark with this blow, see stealth.js. In a car, on what he rides and with a running saw nobody is quiet.
+let sly = null;
+const stealth = quiet.createStealth({
+  s, dist, hidden, project, foot, host: floats, button: $("hit"), get foes() { return foes; }, get sneaking() { return sneaking; }, get time() { return clock; }, get fights() { return combat > 0; },
+  get busy() { return paused || placing || moment.on || taken2(); }, parted: (f) => !!world.between(s, f, slit(f, s.gear[striker("weapon")]?.k)), onScreen: (f) => onScreen(f),
+  reach: () => (powered(s.gear.weapon?.k) ? 0 : weapon(striker("weapon")).reach),
+  hint(text, sec) { bubble.hint("sneak", text, sec); $("sneak").classList.add("glow"); setTimeout(() => $("sneak").classList.remove("glow"), 12000); },
+});
 function attack(hand = "weapon") {
   if (taken2()) return;
   if (swing > 0 || paused || placing) return;
   hand = striker(hand);
   // A tool with a motor runs as long as this is asked for.
   if (hand === "weapon" && powered(s.gear.weapon?.k)) { job = null; gunAt = 0; hold(s.gear.weapon.k); return power.press(); }
-  const k = s.gear[hand]?.k, w = weapon(hand), f = closestFoe(w.reach + 0.5, k);
+  // Out of the dark he takes his knife, or else whatever he holds.
+  const k = s.gear[hand]?.k, w = weapon(hand), f = (sly = stealth.prey()) || closestFoe(w.reach + 0.5, k);
   job = null;
   fist = hand;
   // A heavy thing without the strength for it: he can hardly lift it, see exert() in skills.js.
-  swing = swingLen = (w.rate / skill.tempo(s)) * (skill.limp(s, k) ? skill.LIMP.slow : 1);
+  swing = swingLen = sly ? quiet.LONG : (w.rate / skill.tempo(s)) * (skill.limp(s, k) ? skill.LIMP.slow : 1);
   struck = false;
   swingAt = f;
   gunAt = 0;
-  hold(s.gear.weapon?.k);
+  hold(sly && s.gear.knife ? s.gear.knife.k : s.gear.weapon?.k);
   if (f) facing = Math.atan2(f.x - s.x, f.z - s.z);
-  play("swing");
+  play("swing", sly ? 0.35 : 1);
 }
 function strike() {
   const own = s.gear[fist], k1 = own?.k, w = weapon(fist), f = swingAt && foes.includes(swingAt) ? swingAt : closestFoe(w.reach, k1);
@@ -1240,7 +1252,7 @@ function strike() {
   const mighty = skill.mighty(s) && combo > 0 && combo % 4 === 0, faint = skill.limp(s, k1);
   // Every blow of the sledge takes food and water out of him, and the two bars show it.
   if (w.toll) { if (skill.exert(s, k1)) strain("spent"); else tired(); hudAt = 0; }
-  const stealth = !f.alert && sneaking && !f.act, n = kinds.takes(f, Math.round(w.dmg * skill.force(s) * (faint ? skill.LIMP.weak : 1) * (buffed(s, "fierce") ? 1.25 : 1) * (mighty ? 1.8 : 1) * (stealth ? 2.5 : 1 - (f.spec.armor || 0)) * (0.92 + Math.random() * 0.16)), k1, mighty);
+  const dark = sly === f && !f.alert && !f.act, n = kinds.takes(f, dark ? quiet.takes(f, !wields(k1) && !s.gear.knife, isBoss(f)) : Math.round(w.dmg * skill.force(s) * (faint ? skill.LIMP.weak : 1) * (buffed(s, "fierce") ? 1.25 : 1) * (mighty ? 1.8 : 1) * (1 - (f.spec.armor || 0)) * (0.92 + Math.random() * 0.16)), k1, mighty);
   if (!n) return;
   f.hp -= n;
   f.alert = true;
@@ -1249,18 +1261,21 @@ function strike() {
   siege.hit(f);
   // A blow hurts him, it does not hold him up: he comes on and strikes back all the same, and sooner than he would have. Whoever does
   // not want to be hit has to roll away. Only one out of the dark or with the whole weight throws him back.
-  const full = (mighty || stealth) && !isBoss(f) && !isBig(f), d = Math.max(0.2, dist(f)), k = isBoss(f) ? 0.8 : isBig(f) ? 1 : full ? 3.6 : 1;
+  const full = (mighty || dark) && !isBoss(f) && !isBig(f), d = Math.max(0.2, dist(f)), k = isBoss(f) ? 0.8 : isBig(f) ? 1 : full ? 3.6 : 1;
   f.push = { x: ((f.x - s.x) / d) * k, z: ((f.z - s.z) / d) * k };
   if (full && f.act) { f.act = 0; f.wait = 0.55; } else if (!f.spec.timid && !isBoss(f) && !isBig(f)) f.wait = Math.min(f.wait, ANGRY + leadOf(f));
   if (!isBoss(f) && ((skill.stuns(s) && Math.random() < 0.15) || (w.stun && !faint && combo > 0 && combo % w.stun === 0))) { f.stun = 1.4; f.act = 0; }
-  play("hit");
-  if (!stealth) noise(0, s, 5);
+  // Whoever outlives it reels for a moment: time enough for one more, or to get away.
+  if (dark && !isBoss(f)) f.stun = quiet.DAZED;
+  f.quiet = dark && f.hp <= 0;
+  play(dark ? "stab" : "hit");
+  if (!dark) noise(0, s, 5);
   shake = mighty ? 0.26 : 0.13;
-  combat = 6;
+  if (!dark || f.hp > 0) combat = 6;
   burst(f.x, 1.15 * f.spec.size, f.z, [0x6b1010, 0x861a14, 0x450a0a], 6, 0.8, 0.075);
-  float(f, stealth ? n + " скрытно" : mighty ? n + " мощно" : String(n), stealth || mighty ? "crit" : "hit");
+  float(f, dark ? (f.hp > 0 ? n + " скрытно" : "Тихо") : mighty ? n + " мощно" : String(n), dark || mighty ? "crit" : "hit");
   // A long one goes on into whoever stands behind him.
-  const way1 = Math.atan2(f.x - s.x, f.z - s.z), next1 = w.through && foes.find((o) => o !== f && !o.sleep && !hidden(o) && !o.spec.timid && dist(o) > dist(f) && dist(o) < w.reach + 0.9 && Math.cos(Math.atan2(o.x - s.x, o.z - s.z) - way1) > 0.95 && !world.between(s, o));
+  const way1 = Math.atan2(f.x - s.x, f.z - s.z), next1 = w.through && !dark && foes.find((o) => o !== f && !o.sleep && !hidden(o) && !o.spec.timid && dist(o) > dist(f) && dist(o) < w.reach + 0.9 && Math.cos(Math.atan2(o.x - s.x, o.z - s.z) - way1) > 0.95 && !world.between(s, o));
   const n1 = next1 && kinds.takes(next1, Math.round(n * 0.85 * (1 - (next1.spec.armor || 0))), k1, mighty);
   if (n1) {
     next1.hp -= n1;
@@ -1268,8 +1283,9 @@ function strike() {
     burst(next1.x, 1.15 * next1.spec.size, next1.z, [0x6b1010, 0x861a14, 0x450a0a], 5, 0.8, 0.07);
     float(next1, String(n1), "hit");
   }
-  if (wearOut(s, own)) { play("break"); fail("Оружие сломалось"); changed(); }
-  for (const other of foes) if (!other.spec.animal && !hidden(other) && dist(other, f) < (other.busy ? 2.2 : 5)) other.alert = true;
+  // Out of the dark it costs the blade nothing, and only whoever stands right beside him notices.
+  if (!dark && wearOut(s, own)) { play("break"); fail("Оружие сломалось"); changed(); }
+  for (const other of foes) if (!other.spec.animal && !hidden(other) && dist(other, f) < (dark ? quiet.NEAR : other.busy ? 2.2 : 5)) { if (dark && other !== f && !other.alert) float(other, "!", "spot"); other.alert = true; }
   if (n1 && next1.hp <= 0) kill(next1);
   if (f.hp <= 0) kill(f);
 }
@@ -1407,10 +1423,11 @@ function kill(f) {
   if (kinds.last(f)) return;
   foes.splice(foes.indexOf(f), 1);
   s.dead.push(f.id);
-  play(f.spec.animal ? "wolf" : "die");
-  gainXp(f.spec.xp);
+  play(f.spec.animal ? "wolf" : "die", f.quiet ? 0.3 : 1);
+  gainXp(quiet.xpOf(f));
+  if (f.quiet) note(s, "quiet");
   if (!f.spec.animal) s.kills++;
-  float(f, "+" + f.spec.xp + " опыта", "xp");
+  float(f, "+" + quiet.xpOf(f) + " опыта", "xp");
   scene.add(f.g);
   f.g.visible = true;
   const c = { t: "corpse", g: f.g, rig: f.rig, beast: f.spec.animal || f.spec.low, x: f.x, z: f.z, l: f.l || 0, y: foot(f), r: 0, fall: 0, name: f.spec.name, age: 0, store: { list: f.spec.animal ? skill.butcher(s, lootFor(f.spec.loot)) : f.spec.boss ? lootFor(f.spec.loot) : carries(s, f.spec, world.odd) }, size: f.spec.size };
@@ -2897,7 +2914,7 @@ function moveHero(dt) {
     phase += dt * speed * 2.35;
     stepAt -= dt * speed;
     // His steps are heard by those with good ears, unless he crouches.
-    if (stepAt < 0) { stepAt = 1.33; play("step", sneaking ? 0.3 : 0.9, world.hard(s.x, s.z, s.l || 0)); noise(0, s, sneaking ? 1 : 4); }
+    if (stepAt < 0) { stepAt = 1.33; play("step", sneaking ? 0.3 : 0.9, world.hard(s.x, s.z, s.l || 0)); noise(0, s, sneaking ? 0.45 : 4); }
   }
   hero.move = (hero.move || 0) + ((moving ? Math.min(1, speed / 4) : 0) - (hero.move || 0)) * Math.min(1, dt * 12);
   rim();
@@ -3030,8 +3047,8 @@ function moveFoe(f, dt) {
   // Noticing the hero: crouching helps, and helps more from behind. Whoever has no eyes only hears him.
   const heard = kinds.hears(f, d, dt);
   if (!f.alert) {
-    // Whoever beats against a wall has eyes for nothing else, and nobody disturbs two who speak with each other.
-    const behind = f.busy || Math.cos(Math.atan2(s.x - f.x, s.z - f.z) - f.dir) < -0.15, range = patrol.eyes(f) ?? spec.sight * (f.busy ? HEED : 1) * (sneaking ? (behind ? 0.2 : 0.45) : behind ? 0.7 : 1);
+    // How near he has to come: see stealth.js. Nobody disturbs two who speak with each other.
+    const range = patrol.eyes(f) ?? quiet.eyes(f, s, sneaking);
     if (!invite.lull && !cars.hides && !siege.blind(f) && (heard ?? (place ? spotted(f, d, range, dt) : d < range && (!world.inHouse(f.x, f.z) || d < 4.6 || world.inHouse(s.x, s.z))))) {
       f.alert = true;
       if (!spec.timid) { play(isBoss(f) ? "roar" : spec.animal ? "wolf" : "attack", 1); float(f, "!", "spot"); }
@@ -3142,12 +3159,7 @@ function moveFoe(f, dt) {
     }
   } else {
     speed *= spec.animal ? 0.22 : 0.42;
-    if ((f.think -= dt) < 0) {
-      f.think = 2 + Math.random() * 4;
-      const a = Math.random() * 7, r = f.guard ? 1.2 : 3.5;
-      f.goal = Math.random() < 0.55 ? { x: f.home.x + Math.cos(a) * r, z: f.home.z + Math.sin(a) * r } : null;
-    }
-    if (f.goal) { const l = Math.hypot(f.goal.x - f.x, f.goal.z - f.z); if (l > 0.3) go = [(f.goal.x - f.x) / l, (f.goal.z - f.z) / l]; else f.goal = null; }
+    go = quiet.stroll(f, dt);
   }
   if (go) {
     const turn = Math.atan2(go[0], go[1]) - f.dir;
@@ -3794,6 +3806,7 @@ function update(dt) {
   invite.step(dt);
   if (mate) { if (mate.out) comeOut(mate, dt); else { ally.move(mate, dt); if (mate) ally.waves(mate, dt); } if (mate) gauge(mate, s.follow.hp / 100, !mate.down && !mate.out && !!s.follow.go, 1.2); }
   patrol.step(dt);
+  stealth.step(dt);
   knocks.step(dt);
   if (paused) return;
   den.listen(dt, !!job || hunted(12));
@@ -3872,6 +3885,7 @@ function animate(dt) {
   else if (ring.visible && near.desk) { ring.position.set(near.desk.x, 0.12, near.desk.z); ring.scale.setScalar(1.1 + Math.sin(clock * 4) * 0.03); }
   else if (ring.visible) { ring.position.set(near.x, 0.09 + (big ? foot(near) : 0), near.z); ring.scale.setScalar(Math.max(0.55, (near.hw ? Math.max(near.hw, near.hd) : near.r * (near.size || 1)) + 0.25) + Math.sin(clock * 4) * 0.03); }
   signs.show(foes, foot);
+  stealth.show();
   kinds.show(dt);
   const f = closestFoe(6.5);
   foeRing.visible = !!f && (f.alert || dist(f) < 4) && !moment.on;
