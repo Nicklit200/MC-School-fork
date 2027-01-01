@@ -1,18 +1,18 @@
-/* The page of the skills, see skillpage.js: all eight at once on the left, on the right what the chosen one does now and what it will do. */
+/* The page of the skills, see skillpage.js: all nine at once on the left, three times three, on the right what the chosen one does now and what it will do. */
 .window .tree { flex: 1.15; max-width: calc(var(--u) * 62); }
 .tree header .purse { margin-left: 0.9em; padding: 0.15em 0.7em; color: var(--dim); font-weight: 500; white-space: nowrap; }
 .tree header .purse.some { background: #846412; color: #ffe39a; }
 .tree header > span { white-space: nowrap; }
-.eight { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: max(5px, calc(var(--u) * 0.8)); margin-top: calc(var(--u) * 0.6); }
-.skill { position: relative; justify-content: flex-start; gap: 0.6em; min-width: 0; min-height: 0; padding: 0 0.7em 0 0.55em; background: #0c1513a8; border: 1px solid #ffffff14; text-align: left; line-height: 1.2; }
+.nine { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: max(5px, calc(var(--u) * 0.8)); margin-top: calc(var(--u) * 0.6); }
+.skill { position: relative; flex-direction: column; justify-content: center; gap: 0.1em; min-width: 0; min-height: 0; padding: 0.2em 0.5em 0.35em; background: #0c1513a8; border: 1px solid #ffffff14; text-align: center; line-height: 1.15; }
 .skill.on { border-color: var(--teal); background: #14403ab0; }
-.skill .art { flex: none; width: max(calc(var(--u) * 5.6), 36px); height: max(calc(var(--u) * 5.6), 36px); }
-.skill > span { flex: 1; min-width: 0; display: grid; gap: 0.16em; }
-.skill b { font-weight: 500; font-size: 1.16em; white-space: nowrap; }
-.skill small { color: var(--dim); white-space: nowrap; font-size: 0.94em; }
-/* How far he is, and what it does for him by now. */
-.skill > span > span { display: flex; align-items: center; gap: 0.45em; height: 1.2em; }
-.skill em { font-style: normal; font-weight: 600; color: #7fe6d6; }
+.skill .art { flex: 0 1 auto; width: max(calc(var(--u) * 6.4), 38px); height: max(calc(var(--u) * 6.4), 38px); min-height: 26px; }
+.skill > span { flex: none; width: 100%; min-width: 0; display: grid; grid-template-columns: 100%; justify-items: center; gap: 0.1em; }
+.skill b { font-weight: 500; font-size: 1.12em; white-space: nowrap; }
+.skill small { color: var(--dim); white-space: nowrap; font-size: 0.9em; }
+/* How far he is. What it does for him by now stands in the corner. */
+.skill > span > span { display: flex; align-items: center; width: 100%; height: 1em; }
+.skill em { position: absolute; right: 0.45em; top: 0.3em; font-style: normal; font-weight: 600; color: #7fe6d6; }
 .skill.mastered em { color: #ffd76a; }
 .skill u { position: absolute; left: -1px; top: -1px; padding: 0 0.5em 0.06em; background: #e8b23c; color: #1d1604; font-size: 0.82em; font-weight: 700; text-decoration: none; line-height: 1.35; }
 .skill .pips { flex: 1; gap: 2px; height: 9px; }
@@ -29,7 +29,8 @@
 .about th { width: 4.6em; padding: 0 0 0 0.8em; text-align: left; font-weight: 500; color: var(--dim); }
 .about td { padding: 0.1em 0.3em; text-align: center; }
 .about td small { display: block; color: var(--dim); line-height: 1.15; padding-bottom: 0.2em; }
-.about td .art, .about td .sign { display: block; margin: 0.35em auto 0.15em; width: max(calc(var(--u) * 5), 36px); height: max(calc(var(--u) * 5), 36px); }
+.about td .sign { display: block; }
+.about td .art, .about td .sign { margin: 0.35em auto 0.15em; width: max(calc(var(--u) * 5), 36px); height: max(calc(var(--u) * 5), 36px); }
 .about td .sign svg { width: 100%; height: 100%; padding: 8%; color: #9fc6be; }
 .about .now td, .about .then td { font-size: 2.2em; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .about .now td + td, .about .then td + td { font-size: 1.6em; }
@@ -56,13 +57,13 @@
 :is(#fire, #run .fire).free { animation: freeshot 0.5s ease-out; }
 @keyframes freeshot { 0% { box-shadow: 0 0 0 0 #ffe39aee; } 100% { box-shadow: 0 0 0 18px #ffe39a00; } }
 @media (max-width: 800px), (max-height: 350px) {
-  .skill { gap: 0.45em; padding: 0 0.5em 0 0.4em; }
+  .skill { padding: 0.1em 0.35em 0.3em; }
+  .skill em { right: 0.35em; top: 0.25em; font-size: 0.92em; }
   .about header h2 { font-size: 1.2em; }
 }
 @media (max-width: 720px) {
-  .skill { gap: 0.35em; padding: 0 0.35em; }
-  .skill .art { width: 31px; height: 31px; }
-  .skill b { font-size: 1.06em; }
-  .skill small { font-size: 0.88em; }
+  .skill { padding: 0.1em 0.3em 0.3em; }
+  .skill b { font-size: 0.98em; }
+  .skill small { font-size: 0.82em; }
 }
 @media (prefers-reduced-motion: reduce) { .about.learnt .now td, :is(#fire, #run .fire).free { animation: none; } }

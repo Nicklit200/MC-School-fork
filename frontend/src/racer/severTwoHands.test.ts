@@ -157,7 +157,7 @@ describe('Sever two hands in the game', () => {
     has({ quick: m('nailbat') })
     const f = foe()
     down('#hit'); run(0.1); up('#hit'); run(1)
-    expect([f.hp < 500 - 20, s.gear.quick.w < ITEMS.nailbat.wear]).toEqual([true, true])
+    expect([f.hp < 500 - ITEMS.nailbat.dmg * 0.7, s.gear.quick.w < ITEMS.nailbat.wear]).toEqual([true, true])
   })
   it('a second gun changes places with the first one', () => {
     has({ gun: m('pistol'), quick: m('shotgun') })

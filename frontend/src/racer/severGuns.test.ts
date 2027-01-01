@@ -336,10 +336,10 @@ describe('Sever skills', () => {
   // What each of the eight is good for, and that its page says the same as the game does: severSkills.test.ts.
   it('do what they promise', () => {
     const s = inv.fresh(), at = (k: string, n: number) => { s.skills = { [k]: n }; return s }
-    // Hunger, thirst and a roll cost less with every rank, and from the fifth on a roll half of what it did.
+    // Hunger and thirst cost less with every rank. So does a roll for who has learnt it, and from the fifth on half of what it did.
     expect([0, 5, 10].map((n) => inv.effort(at('stamina', n)).toFixed(2))).toEqual(['1.00', '0.65', '0.40'])
-    expect([0, 4, 10].map((n) => inv.rollPrice(at('stamina', n)).toFixed(2))).toEqual(['1.00', '0.70', '0.28'])
-    expect(inv.rollPrice(at('stamina', 5))).toBeLessThan(0.5)
+    expect([0, 4, 10].map((n) => inv.rollPrice(at('roll', n)).toFixed(2))).toEqual(['1.00', '0.78', '0.25'])
+    expect(inv.rollPrice(at('roll', 5))).toBeLessThan(0.5)
     expect([inv.maxHp(at('health', 1)), inv.cureOf(at('health', 0), 'bandage'), inv.cureOf(at('health', 1), 'bandage'), inv.cureOf(at('health', 10), 'bandage')]).toEqual([110, 25, 28, 38])
     s.gear.back = inv.make('pack')
     expect([inv.slotCount(at('stamina', 9)), inv.slotCount(at('stamina', 10))]).toEqual([15, 20])

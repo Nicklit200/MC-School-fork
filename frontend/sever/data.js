@@ -152,13 +152,13 @@ export const ITEMS = {
   // one: he needs only one of it. With a name: for that thing, and what sits on it already counts as well, see hasOne().
   pedals: { name: "Педали", max: 1, one: "bike", note: "Пара педалей с шатунами. Делают на верстаке." },
   carrier: { name: "Багажник велосипеда", max: 1, one: "bike", note: "Ящик над задним колесом: 15 ячеек. Делают на верстаке." },
-  crowbar: { name: "Лом", slot: "weapon", dmg: 27, rate: 0.66, reach: 1.75, wear: 60, note: "Отрывает доски с заколоченных дверей. Герой сам берёт его из рюкзака. Годится и для драки." },
+  crowbar: { name: "Лом", slot: "weapon", dmg: 10, rate: 0.66, reach: 1.75, wear: 60, note: "Отрывает доски с заколоченных дверей. Герой сам берёт его из рюкзака. Годится и для драки." },
   cutter: { name: "Дисковая пила", carry: true, note: "Режет решётки и засовы. На каждую дверь уходит один отрезной диск. Очень громкая." },
-  bat: { name: "Бита", slot: "weapon", dmg: 20, rate: 0.62, reach: 1.75, wear: 60, note: "Надёжная, пока не треснет." },
-  nailbat: { name: "Бита с гвоздями", slot: "weapon", dmg: 31, rate: 0.66, reach: 1.75, wear: 70, note: "Для неё нужна целая бита, в рюкзаке или на складе. Надетую сначала снимите." },
+  bat: { name: "Бита", slot: "weapon", dmg: 8, rate: 0.62, reach: 1.75, wear: 60, note: "Надёжная, пока не треснет." },
+  nailbat: { name: "Бита с гвоздями", slot: "weapon", dmg: 14, rate: 0.66, reach: 1.75, wear: 70, note: "Для неё нужна целая бита, в рюкзаке или на складе. Надетую сначала снимите." },
   // Guns need no rounds. wear: how often a new one can fire, then it breaks. aim: how many shots of a hundred hit,
   // fade: how many of those are lost at the far end of its range. she: for the grammar.
-  zipgun: { name: "Самопал", slot: "gun", dmg: 36, rate: 1.1, range: 8, aim: 60, wear: 8, sound: "pop", note: "Деревяшка, болт и изолента. Бьёт куда попало и быстро разваливается, зато собирается руками где угодно." },
+  zipgun: { name: "Самопал", slot: "gun", dmg: 40, rate: 1.1, range: 8, aim: 60, wear: 8, sound: "pop", note: "Деревяшка, болт и изолента. Бьёт куда попало и быстро разваливается, зато собирается руками где угодно." },
   pistol: { name: "Пистолет", slot: "gun", dmg: 40, rate: 0.4, range: 10, aim: 70, wear: 130, note: "Лёгкий, быстрый и служит долго. Шум слышат все вокруг." },
   shotgun: { name: "Дробовик", slot: "gun", dmg: 62, rate: 1.1, range: 6.5, aim: 92, fade: 36, spread: 0.42, wear: 45, note: "Вблизи не промахнётся и заденет сразу нескольких. Издалека толку мало." },
   rifle: { name: "Винтовка", slot: "gun", dmg: 58, rate: 0.75, range: 13, aim: 84, fade: 8, pierce: 2, wear: 75, she: true, note: "Дальний бой. Пуля пробивает двоих." },
@@ -167,24 +167,24 @@ export const ITEMS = {
   // Only the armourer on the roof of the trading city has these.
   carbine: { name: "Тихий карабин", slot: "gun", dmg: 66, rate: 0.8, range: 14, aim: 90, fade: 6, pierce: 2, quiet: true, sound: "bow", wear: 90, note: "На стволе глушитель. Бьёт дальше винтовки, а слышно не дальше соседней комнаты." },
   minigun: { name: "Миниган", slot: "gun", dmg: 25, rate: 0.07, range: 11, aim: 64, auto: true, spin: 0.8, slow: 0.4, pierce: 2, sound: "burst", wear: 500, heavy: true, note: "Раскручивается почти секунду, зато косит толпу. Тяжёлый: в поход его не взять, он для Орды у дома." },
-  axe: { name: "Топор", slot: "weapon", dmg: 16, rate: 0.7, reach: 1.7, wear: 45, note: "Рубит деревья. При добыче герой сам берёт его из рюкзака." },
-  pick: { name: "Кирка", slot: "weapon", she: true, dmg: 15, rate: 0.75, reach: 1.7, wear: 45, note: "Разбивает валуны и железные жилы. При добыче герой сам берёт её из рюкзака." },
+  axe: { name: "Топор", slot: "weapon", dmg: 6, rate: 0.7, reach: 1.7, wear: 45, note: "Рубит деревья. При добыче герой сам берёт его из рюкзака." },
+  pick: { name: "Кирка", slot: "weapon", she: true, dmg: 5, rate: 0.75, reach: 1.7, wear: 45, note: "Разбивает валуны и железные жилы. При добыче герой сам берёт её из рюкзака." },
   // Power tools run as long as the button is held. power: what they cut besides zombies. bite: how many blows of a simple
   // tool one of theirs is worth. slow: how fast he walks while they run. wear: so many cuts. loud: how far they are heard.
   chainsaw: { name: "Бензопила", slot: "weapon", power: "wood", she: true, dmg: 14, rate: 0.2, reach: 2, wear: 160, slow: 0.65, loud: 12, note: "Валит дерево за секунду и режет всех, кто перед вами. Пилит, пока держите кнопку. Слышно на весь лес." },
-  titanpick: { name: "Титановая кирка", slot: "weapon", she: true, dmg: 17, rate: 0.7, reach: 1.7, wear: 135, bite: 1.5, note: "Бьёт быстрее обычной и служит втрое дольше. Таких больше не делают." },
-  sledge: { name: "Кувалда", slot: "weapon", she: true, dmg: 50, rate: 0.9, reach: 1.85, wear: 160, stun: 3, toll: { water: 3, food: 2 }, note: "Каждый третий удар оглушает, и громилу тоже. Без воды и еды бьёт слабо и медленно." },
-  sabre: { name: "Казачья шашка", slot: "weapon", she: true, dmg: 38, rate: 0.54, reach: 2.1, wear: 170, through: 2, note: "Старая, но острая. Одним взмахом достаёт двоих." },
+  titanpick: { name: "Титановая кирка", slot: "weapon", she: true, dmg: 8, rate: 0.7, reach: 1.7, wear: 135, bite: 1.5, note: "Бьёт быстрее обычной и служит втрое дольше. Таких больше не делают." },
+  sledge: { name: "Кувалда", slot: "weapon", she: true, dmg: 42, rate: 0.9, reach: 1.85, wear: 160, stun: 3, toll: { water: 3, food: 2 }, note: "Каждый третий удар оглушает, и громилу тоже. Без воды и еды бьёт слабо и медленно." },
+  sabre: { name: "Казачья шашка", slot: "weapon", she: true, dmg: 34, rate: 0.54, reach: 2.1, wear: 170, through: 2, note: "Старая, но острая. Одним взмахом достаёт двоих." },
   // stun: every so many blows the one who is hit stands dazed. toll: what every blow takes out of him, see exert() in skills.js.
-  wrench: { name: "Разводной ключ", slot: "weapon", dmg: 30, rate: 0.66, reach: 1.7, wear: 110, stun: 4, note: "Тяжёлый. Каждый четвёртый удар оглушает." },
+  wrench: { name: "Разводной ключ", slot: "weapon", dmg: 12, rate: 0.66, reach: 1.7, wear: 110, stun: 4, note: "Тяжёлый. Каждый четвёртый удар оглушает." },
   // through: whoever stands behind the one he strikes at gets the same.
-  fork: { name: "Вилы", slot: "weapon", dmg: 26, rate: 0.7, reach: 2.6, wear: 90, through: 2, note: "Длинные. Достают двоих, если они стоят друг за другом." },
+  fork: { name: "Вилы", slot: "weapon", dmg: 11, rate: 0.7, reach: 2.6, wear: 90, through: 2, note: "Длинные. Достают двоих, если они стоят друг за другом." },
   // One at a time. They are no weapons: whoever has got hold of the hero on the road is cut off with them, and nothing else helps against that. wear: so
   // often it does that, see knives.js.
   knife: { name: "Нож", slot: "knife", max: 1, one: true, note: "Спасает один раз, если зомби схватит вас в тумане. После удара ломается, драться им нельзя." },
   armyknife: { name: "Армейский нож", slot: "knife", max: 1, one: true, wear: 2, note: "Спасает два раза, если зомби схватит вас в тумане. Сталь с пилой по обуху, рукоять из кожи." },
-  spear: { name: "Копьё", slot: "weapon", dmg: 24, rate: 0.72, reach: 2.5, wear: 50, note: "Достаёт раньше, чем враг успеет ударить." },
-  machete: { name: "Мачете", slot: "weapon", dmg: 34, rate: 0.52, reach: 1.8, wear: 80, note: "Надёжный клинок, быстрый и острый." },
+  spear: { name: "Копьё", slot: "weapon", dmg: 9, rate: 0.72, reach: 2.5, wear: 50, note: "Достаёт раньше, чем враг успеет ударить." },
+  machete: { name: "Мачете", slot: "weapon", dmg: 26, rate: 0.52, reach: 1.8, wear: 80, note: "Надёжный клинок, быстрый и острый." },
   // def: out of a hundred so much of a blow never arrives. wear: so many blows it takes before it is through, see wear.js. Every blow
   // hits one place of his body, and only what he wears there takes it. Measured with a robot: on one outing a clumsy player takes about
   // twenty-two blows in the wood or the quarry and three more on the road there, in the town and the hospital two or three times that.
@@ -454,7 +454,7 @@ export const isTree = (t) => t === "tree" || t === "birch" || t === "oak" || t =
 export const madeAt = (k) => (RECIPES[k] ? RECIPES[k].at || "items" : BUILDS[k].hand ? "items" : BUILDS[k].at || "build");
 // How far the burglar has to be trained.
 export const HEAVY = 3, SAFES = 5;
-// Eight skills, ten ranks each, in the order in which he gets something out of them. The first five ranks cost one point, the other five
+// Nine skills, ten ranks each, in the order in which he gets something out of them. The first five ranks cost one point, the other five
 // two, and one comes with every level: for all of it that is not enough, he has to know what he wants. first: what the very first rank
 // brings, he has to feel it at once, step: what every one after that adds. note: the one thing it promises. marks: what comes on top at a
 // rank. What all of that does in the game, and the numbers of its page: skills.js.
@@ -463,9 +463,11 @@ export const TOP = 100;
 export const SKILLS = {
   gather: { name: "Добытчик", art: "axe", first: 0.2, step: 0.075, note: "Больше с дерева, камня, куста и туши", marks: { 5: "Дерево и камень: на удар меньше", 10: "Топор и кирка не ломаются" } },
   smith: { name: "Мастер", art: "bench", first: 0.15, step: 0.05, note: "Делаете быстрее, иногда сразу две вещи", marks: { 3: "Чините инструменты и биты", 5: "Оружие и вещи в 1,5 раза крепче", 10: "Запчасть из сломанного оружия" } },
-  legs: { name: "Ноги", art: "boots", first: 0.08, step: 0.02, note: "Быстрее бег, дальше и чаще перекат", marks: { 5: "Бьёте и стреляете на ходу", 10: "После переката рывок" } },
+  legs: { name: "Ноги", art: "boots", first: 0.08, step: 0.02, note: "Быстрее бег, быстрее крадётесь", marks: { 5: "Бьёте и стреляете на ходу", 10: "Бегуны не слышат ваших шагов" } },
+  // Without the first rank of it he cannot do it at all, so that one is the whole roll, and what every next one adds makes it longer.
+  roll: { name: "Кувырок", art: "roll", first: 1, step: 0.06, note: "Уходите кувырком из-под удара", marks: { 1: "Дважды быстро «Пригнуться»", 5: "Кувырок вдвое дешевле", 10: "После кувырка рывок" } },
   shoot: { name: "Стрелок", art: "pistol", first: 0.12, step: 0.035, note: "Меньше тратите выстрелов, чаще попадаете", marks: { 5: "Стрельба на 25% быстрее", 10: "Первый выстрел точный" } },
-  stamina: { name: "Выносливость", art: "water", first: 0.15, step: 0.05, note: "Меньше тратите еды и воды", marks: { 5: "Перекат вдвое дешевле", 10: "Ещё один ряд в рюкзаке" } },
+  stamina: { name: "Выносливость", art: "water", first: 0.15, step: 0.05, note: "Меньше тратите еды и воды", marks: { 5: "Раны заживают и натощак", 10: "Ещё один ряд в рюкзаке" } },
   melee: { name: "Сила", art: "machete", first: 0.1, step: 0.03, note: "Бьёте сильнее и чаще", marks: { 5: "Удар может оглушить", 10: "Каждый 4-й удар мощный" } },
   health: { name: "Здоровье", art: "med", first: 0.1, step: 0.03, note: "Больше здоровья, лучше лечат бинты", marks: { 5: "Раны заживают вдвое быстрее", 10: "Второй шанс раз за вылазку" } },
   lock: { name: "Взломщик", art: "crowbar", first: 0.2, step: 0.04, note: "Замки и сейфы быстрее и тише", marks: { 3: "Режете решётки пилой", 5: "Вскрываете сейфы", 10: "Взлом почти бесшумный" } },
@@ -505,21 +507,21 @@ export const GRADES = [
 ];
 
 export const FOES = {
-  walker: { name: "Зомби", hp: 40, speed: 1.35, hit: 8, sight: 6.5, delay: 1.5, size: 1, xp: 14, loot: { cloth: 0.35, nails: 0.3, rope: 0.2, water: 0.14, can: 0.14 } },
+  walker: { name: "Зомби", hp: 40, speed: 1.35, hit: 12, sight: 6.5, delay: 1.5, size: 1, xp: 14, loot: { cloth: 0.35, nails: 0.3, rope: 0.2, water: 0.14, can: 0.14 } },
   // ear: so many times as far as the others he hears, and he comes running, see noise() in game.js.
-  runner: { name: "Бегун", hp: 30, speed: 3.7, hit: 6, sight: 8.5, ear: 2.6, delay: 1.1, size: 0.96, xp: 18, loot: { cloth: 0.4, bandage: 0.45, tape: 0.2 } },
-  heavy: { name: "Громила", hp: 110, speed: 1.1, hit: 19, sight: 6.5, delay: 1.9, size: 1.24, xp: 32, loot: { bolts: 0.5, nails: 0.5, tape: 0.35, can: 0.35, powder: 0.4, gasket: [1, 2, 0.2] } },
-  boss: { name: "Смотритель", hp: 320, speed: 1.75, hit: 24, sight: 9, delay: 1.7, size: 1.45, xp: 90, loot: { med: 1, tape: 1, bolts: 1, can: 1 } },
-  wolf: { name: "Волк", hp: 34, speed: 4, hit: 7, sight: 7, delay: 1.2, size: 1, xp: 16, animal: true, loot: { meat: 1, hide: 1 } },
+  runner: { name: "Бегун", hp: 30, speed: 3.7, hit: 10, sight: 8.5, ear: 2.6, delay: 1.1, size: 0.96, xp: 18, loot: { cloth: 0.4, bandage: 0.45, tape: 0.2 } },
+  heavy: { name: "Громила", hp: 240, speed: 1.1, hit: 34, sight: 6.5, delay: 1.9, size: 1.24, xp: 32, loot: { bolts: 0.5, nails: 0.5, tape: 0.35, can: 0.35, powder: 0.4, gasket: [1, 2, 0.2] } },
+  boss: { name: "Смотритель", hp: 620, speed: 1.75, hit: 34, sight: 9, delay: 1.7, size: 1.45, xp: 90, loot: { med: 1, tape: 1, bolts: 1, can: 1 } },
+  wolf: { name: "Волк", hp: 22, speed: 4, hit: 7, sight: 7, delay: 1.2, size: 1, xp: 16, animal: true, loot: { meat: 1, hide: 1 } },
   // The big places. Without armour a few blows are enough.
-  farmer: { name: "Фермер", hp: 60, speed: 1.6, hit: 14, sight: 7, delay: 1.35, size: 1, xp: 20, loot: { nails: 0.3, rope: 0.25, apple: [1, 1, 0.3], corn: [1, 1, 0.25], cloth: 0.25, rubber: [1, 1, 0.12], seeds: [1, 1, 0.1] } },
+  farmer: { name: "Фермер", hp: 60, speed: 1.6, hit: 16, sight: 7, delay: 1.35, size: 1, xp: 20, loot: { nails: 0.3, rope: 0.25, apple: [1, 1, 0.3], corn: [1, 1, 0.25], cloth: 0.25, rubber: [1, 1, 0.12], seeds: [1, 1, 0.1] } },
   citizen: { name: "Горожанин", hp: 75, speed: 1.9, hit: 19, sight: 8, delay: 1.25, size: 1, xp: 24, loot: { cloth: 0.3, tape: [1, 1, 0.18], nails: 0.2, can: [1, 1, 0.14], choco: [1, 1, 0.12], bandage: [1, 1, 0.15], bulb: [1, 1, 0.06] } },
   sprinter: { name: "Спринтер", hp: 55, speed: 4.05, hit: 14, sight: 10, ear: 2.6, delay: 1, size: 0.97, xp: 30, quick: true, loot: { cloth: 0.4, bandage: [1, 2, 0.35], soda: [1, 1, 0.3], tape: [1, 1, 0.25] } },
-  cop: { name: "Полицейский", hp: 150, speed: 1.75, hit: 24, sight: 8.5, delay: 1.35, size: 1.06, xp: 55, armor: 0.25, loot: { pistol: [1, 1, 0.3], powder: [1, 2, 0.4], bandage: [1, 1, 0.35], kevlar: [1, 1, 0.35], tape: [1, 1, 0.3] } },
-  brute: { name: "Мясник", hp: 280, speed: 1.45, hit: 36, sight: 7.5, delay: 1.8, size: 1.34, xp: 90, big: true, loot: { stew: [1, 3, 0.7], bolts: [1, 3, 0.6], steel: [1, 2, 0.4], med: [1, 1, 0.3], powder: [2, 4, 0.5] } },
+  cop: { name: "Полицейский", hp: 210, speed: 1.75, hit: 24, sight: 8.5, delay: 1.35, size: 1.06, xp: 55, armor: 0.25, loot: { pistol: [1, 1, 0.3], powder: [1, 2, 0.4], bandage: [1, 1, 0.35], kevlar: [1, 1, 0.35], tape: [1, 1, 0.3] } },
+  brute: { name: "Мясник", hp: 480, speed: 1.45, hit: 48, sight: 7.5, delay: 1.8, size: 1.34, xp: 90, big: true, loot: { stew: [1, 3, 0.7], bolts: [1, 3, 0.6], steel: [1, 2, 0.4], med: [1, 1, 0.3], powder: [2, 4, 0.5] } },
   patient: { name: "Пациент", hp: 65, speed: 2.5, hit: 17, sight: 7, delay: 1.1, size: 0.97, xp: 26, loot: { bandage: [1, 2, 0.45], cloth: 0.35 } },
-  medic: { name: "Санитар", hp: 130, speed: 1.9, hit: 24, sight: 8, delay: 1.3, size: 1.06, xp: 48, loot: { bandage: [1, 3, 0.7], med: [1, 1, 0.3], tape: [1, 1, 0.3] } },
-  soldier: { name: "Солдат", hp: 190, speed: 1.8, hit: 28, sight: 9, delay: 1.35, size: 1.08, xp: 75, armor: 0.3, loot: { smg: [1, 1, 0.25, 0.1, 0.3], powder: [1, 3, 0.5], lead: [1, 3, 0.4], kevlar: [1, 1, 0.45], kit: [1, 1, 0.08], stew: [1, 1, 0.4] } },
+  medic: { name: "Санитар", hp: 170, speed: 1.9, hit: 24, sight: 8, delay: 1.3, size: 1.06, xp: 48, loot: { bandage: [1, 3, 0.7], med: [1, 1, 0.3], tape: [1, 1, 0.3] } },
+  soldier: { name: "Солдат", hp: 260, speed: 1.8, hit: 28, sight: 9, delay: 1.35, size: 1.08, xp: 75, armor: 0.3, loot: { smg: [1, 1, 0.25, 0.1, 0.3], powder: [1, 3, 0.5], lead: [1, 3, 0.4], kevlar: [1, 1, 0.45], kit: [1, 1, 0.08], stew: [1, 1, 0.4] } },
   // The one who gave the orders under the ground, see commandant.js.
   commandant: { name: "Комендант", hp: 900, speed: 2.5, hit: 56, sight: 13, delay: 1.5, size: 1.6, xp: 420, big: true, boss: true, armor: 0.75, hue: "#b7e04a", loot: { kit: [1, 2, 1], kevlar: [3, 5, 1], chip: [2, 3, 1], titanbar: [2, 3, 1], smg: [1, 1, 1, 0.7, 0.9], berets: [1, 1, 0.6] } },
   // The one with the trolleys in the hall of the trading city, see storekeeper.js.
@@ -528,17 +530,17 @@ export const FOES = {
   tug: { name: "Буксир", hp: 1550, speed: 2.3, hit: 58, sight: 17, delay: 1.45, size: 1.62, xp: 620, big: true, boss: true, armor: 0.68, hue: "#ffd02e", loot: { kit: [1, 2, 1], dural: [6, 10, 1], steel: [5, 8, 1], fuel: [2, 3, 1], motor: [1, 1, 1], kevlar: [2, 4, 1], stew: [2, 4, 1] } },
   // Who still waits for his flight, who has loaded the cases, the dogs of the guard. And a fireman who has changed sides, see burner.js.
   passenger: { name: "Пассажир", hp: 55, speed: 1.8, hit: 17, sight: 7.5, delay: 1.3, size: 1, xp: 20, loot: { cloth: 0.35, choco: [1, 1, 0.2], bandage: [1, 1, 0.18], water: [1, 1, 0.16], gold: [1, 1, 0.05] } },
-  loader: { name: "Грузчик", hp: 160, speed: 1.55, hit: 27, sight: 7.5, delay: 1.45, size: 1.14, xp: 52, loot: { bolts: [1, 3, 0.5], tape: [1, 2, 0.35], dural: [1, 1, 0.3], stew: [1, 1, 0.3], bandage: [1, 1, 0.25], bearing: [1, 2, 0.18] } },
+  loader: { name: "Грузчик", hp: 240, speed: 1.55, hit: 27, sight: 7.5, delay: 1.45, size: 1.14, xp: 52, loot: { bolts: [1, 3, 0.5], tape: [1, 2, 0.35], dural: [1, 1, 0.3], stew: [1, 1, 0.3], bandage: [1, 1, 0.25], bearing: [1, 2, 0.18] } },
   hound: { name: "Сторожевой пёс", hp: 55, speed: 4.5, hit: 15, sight: 10, ear: 2.6, delay: 1.1, size: 1.02, xp: 28, animal: true, loot: { meat: [1, 1, 0.8], hide: [1, 1, 0.8] } },
-  burner: { name: "Поджигатель", hp: 190, speed: 1.5, hit: 20, sight: 9, delay: 1.6, size: 1.1, xp: 74, hue: "#ff5a1e", loot: { fuel: [1, 1, 0.35], kevlar: [1, 2, 0.6], bandage: [1, 2, 0.4], axe: [1, 1, 0.2, 0.3, 0.6] } },
-  zero: { name: "Нулевой пациент", hp: 900, speed: 2.1, hit: 42, sight: 11, delay: 1.5, size: 1.55, xp: 320, big: true, boss: true, loot: { kit: [1, 2, 1], chip: [2, 3, 1], kevlar: [2, 4, 1], smg: [1, 1, 1, 0.6, 0.8], motor: [1, 1, 0.6] } },
+  burner: { name: "Поджигатель", hp: 250, speed: 1.5, hit: 20, sight: 9, delay: 1.6, size: 1.1, xp: 74, hue: "#ff5a1e", loot: { fuel: [1, 1, 0.35], kevlar: [1, 2, 0.6], bandage: [1, 2, 0.4], axe: [1, 1, 0.2, 0.3, 0.6] } },
+  zero: { name: "Нулевой пациент", hp: 1300, speed: 2.1, hit: 42, sight: 11, delay: 1.5, size: 1.55, xp: 320, big: true, boss: true, loot: { kit: [1, 2, 1], chip: [2, 3, 1], kevlar: [2, 4, 1], smg: [1, 1, 1, 0.6, 0.8], motor: [1, 1, 0.6] } },
   // Each of these asks for another answer, see kinds.js. hue: his mark on the small map, low: he goes on all fours.
   leaper: { name: "Прыгун", hp: 75, speed: 3.3, hit: 22, sight: 9.5, delay: 1.5, size: 1, xp: 34, hue: "#ff7a22", low: true, loot: { hide: [1, 1, 0.9], rope: 0.2 } },
   bloater: { name: "Бурдюк", hp: 90, speed: 0.9, hit: 32, sight: 7, delay: 1.6, size: 1.12, xp: 34, hue: "#ffc02e", loot: { cloth: [1, 2, 0.9], stew: [1, 1, 0.5] } },
   spitter: { name: "Плевун", hp: 45, speed: 1.7, hit: 5, sight: 9.5, delay: 1.5, size: 1, xp: 28, hue: "#86ff3c", loot: { sulfur: [1, 1, 0.8], cloth: 0.3 } },
   screamer: { name: "Крикун", hp: 40, speed: 1.6, hit: 0, sight: 10, delay: 1.5, size: 1.14, xp: 28, hue: "#ff3a78", loot: { tape: [1, 1, 0.75], cloth: 0.35 } },
-  riot: { name: "Щитоносец", hp: 130, speed: 1.35, hit: 10, sight: 8, delay: 1.7, size: 1.1, xp: 62, hue: "#5fb0ff", loot: { kevlar: [1, 1, 0.6], plastic: [1, 2, 0.75], bandage: [1, 1, 0.2] } },
-  listener: { name: "Слухач", hp: 125, speed: 3.6, hit: 38, sight: 11, delay: 1.3, size: 1.08, xp: 58, big: true, hue: "#f6e9e2", loot: { bandage: [1, 2, 0.8], cloth: 0.3 } },
+  riot: { name: "Щитоносец", hp: 180, speed: 1.35, hit: 10, sight: 8, delay: 1.7, size: 1.1, xp: 62, hue: "#5fb0ff", loot: { kevlar: [1, 1, 0.6], plastic: [1, 2, 0.75], bandage: [1, 1, 0.2] } },
+  listener: { name: "Слухач", hp: 170, speed: 3.6, hit: 38, sight: 11, delay: 1.3, size: 1.08, xp: 58, big: true, hue: "#f6e9e2", loot: { bandage: [1, 2, 0.8], cloth: 0.3 } },
   deer: { name: "Олень", hp: 20, speed: 5.3, hit: 0, sight: 5.2, delay: 1, size: 1, xp: 10, animal: true, timid: true, loot: { meat: [2, 3, 1], hide: 1 } },
 };
 
@@ -586,13 +588,13 @@ export const CHAPTERS = [
   { title: "Заселение", part: "Один", story: "Вы очнулись у разбитой машины. Рядом кто-то шевелится.", steps: [
     { say: "Как же болит голова... Где я?", tasks: [t("open:truck", 1, "Открыть багажник машины", "truck")] },
     { say: "Бита! Уже спокойнее.", tasks: [t("equip:weapon", 1, "Вооружиться битой", "bag")] },
-    { say: "Он поднимается... Надо бить первым.", tasks: [t("kill", 1, "Убить зомби", "foe", { fresh: true })] },
+    { say: "Он поднимается... Ударил и сразу назад.", tasks: [t("kill", 1, "Убить зомби", "foe", { fresh: true })] },
     // Whatever he gathered before counts too: with the automatic mode the yard can be empty when the task comes.
     { tasks: [t("get:berry", 3, "Собрать ягоды", "bush")] },
     { tasks: [t("eat", 1, "Съесть ягоды", "bag", { fresh: true })] },
   ] },
   { title: "Порядок дома", story: "За деревьями стоит брошенный дом. Стены ещё держатся, но две из них сломаны.", steps: [
-    { tasks: [t("house", 1, "Осмотреть дом", "house"), t("kill:home", 1, "Зачистить дом", "foe")] },
+    { tasks: [t("house", 1, "Осмотреть дом", "house"), t("kill:home", 1, "Убрать зомби у дома, лучше тихо", "foe")] },
     { say: "Тут можно жить. Но сперва порядок.", tasks: [t("open:chest", 1, "Осмотреть полку", "chest")] },
     { tasks: [t("get:stone", 3, "Собрать известняк", "pebble"), t("get:log", 3, "Собрать брёвна", "stick"), t("get:fiber", 4, "Собрать волокно", "grass")] },
   ] },
@@ -613,7 +615,7 @@ export const CHAPTERS = [
   ] },
   { title: "Шорох в бору", story: "Ночью из бора доносились шаги. Много шагов.", steps: [
     { tasks: [t("craft:spear", 1, "Сделать копьё", "craft:spear")] },
-    { tasks: [t("kill:1", 6, "Убить заражённых в бору", "foe:1", { fresh: true }), t("open:crate", 2, "Обыскать ящики", "crate:1", { fresh: true })] },
+    { say: "Их много. Буду брать по одному, со спины.", tasks: [t("kill:1", 6, "Убить заражённых в бору", "foe:1", { fresh: true }), t("open:crate", 2, "Обыскать ящики", "crate:1", { fresh: true })] },
     { say: "Перебью всех в тумане, и откроется путь дальше.", tasks: [t("clear:bor", 16, "Очистить дорогу до Соснового бора", "road:bor")] },
   ] },
   { title: "Ржавая жила", story: "Для брони и рации нужно железо. Его много в старом карьере.", steps: [

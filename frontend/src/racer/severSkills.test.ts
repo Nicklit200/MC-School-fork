@@ -49,7 +49,7 @@ vi.mock('three', async (load) => {
 })
 vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 
-const ALL = ['gather', 'smith', 'legs', 'shoot', 'stamina', 'melee', 'health', 'lock'], DT = 1 / 60
+const ALL = ['gather', 'smith', 'legs', 'roll', 'shoot', 'stamina', 'melee', 'health', 'lock'], DT = 1 / 60
 let g: any, s: any
 const $ = (q: string) => document.querySelector(q) as any, op = (k: string) => $('[data-op="' + k + '"]')
 const press = (code: string, type = 'keydown') => window.dispatchEvent(new KeyboardEvent(type, { code })), free = (...codes: string[]) => codes.forEach((k) => press(k, 'keyup'))
@@ -204,26 +204,63 @@ describe('Sever skills: the game does what their page says', () => {
     delete s.count['clean:vest']
   })
 
-  it('legs: so much faster on the map, and so far he rolls', () => {
-    // Along the free yard, with a finger on the stick.
-    const lane = () => { Object.assign(s, { x: -9, z: -2 }); g.stick(0, 0); run(0.2) }
-    const pace = () => { run(2); lane(); const x = s.x, z = s.z; g.stick(0.8, -0.58); run(0.6); const d = Math.hypot(s.x - x, s.z - z); g.stick(0, 0); return d }
-    const rolls = () => { lane(); run(2); g.face(Math.PI / 2); const x = s.x, z = s.z; s.water = s.food = 100; const at = performance.now(); for (const k of [0, 100]) window.dispatchEvent(Object.assign(new KeyboardEvent('keydown', { code: 'KeyX' }), {})), Object.defineProperty(new Event('x'), 'timeStamp', { value: at + k }); let far = 0; run(0.6, () => { far = Math.hypot(s.x - x, s.z - z) }); g.setSneak(false); return far }
-    const plain = pace()
-    expect(plain).toBeGreaterThan(2)
-    expect(Math.abs(rolls() - ROLL.way)).toBeLessThan(0.05)
+  // Along the free yard, with a finger on the stick.
+  const lane = () => { Object.assign(s, { x: -9, z: -2 }); g.stick(0, 0); run(0.2) }
+  const pace = (low = false) => { run(2); g.setSneak(low); lane(); const x = s.x, z = s.z; g.stick(0.8, -0.58); run(0.6); const d = Math.hypot(s.x - x, s.z - z); g.stick(0, 0); g.setSneak(false); return d }
+  // Every pair of taps long after the one before.
+  let tapped = 1e6
+  const twice = (gap = 100) => { const at = (tapped += 9000); for (const k of [0, gap]) window.dispatchEvent(Object.defineProperty(new KeyboardEvent('keydown', { code: 'KeyX' }), 'timeStamp', { value: at + k })) }
+
+  it('legs: so much faster on the map, and so much faster crouched', () => {
+    const plain = pace(), low = pace(true)
+    expect([plain > 2, low < plain * 0.6]).toEqual([true, true])
     for (const n of [1, 5, 10]) {
       know('legs', n)
       const { now } = page('legs')
       expect(Math.abs(pace() / plain - 1 - now[0] / 100), 'rank ' + n).toBeLessThan(0.012)
-      expect(Math.abs(rolls() - now[1]), 'rank ' + n).toBeLessThan(0.06)
+      expect(Math.abs(pace(true) / low - 1 - now[1] / 100), 'rank ' + n).toBeLessThan(0.012)
     }
-    // Sooner on his feet again, and sooner ready for the next one. Nothing reaches him for as long as before.
-    const r = skill.rollOf(s, ROLL)
-    expect([r.time < ROLL.time, r.time > ROLL.safe, r.rest < 0.05]).toEqual([true, true, true])
-    // From the fifth rank on a blow does not stop him, and a master shoots off out of his roll.
+    // From the fifth rank on a blow does not stop him.
     const swinging = (n: number) => { know('legs', n); run(2); lane(); s.gear.weapon = inv.make('sledge'); g.changed(); press('Space'); run(DT * 2); free('Space'); const x = s.x, z = s.z; g.stick(0.8, -0.58); run(0.4); g.stick(0, 0); s.gear.weapon = null; return Math.hypot(s.x - x, s.z - z) }
     expect(swinging(5) / swinging(4)).toBeGreaterThan(1.6)
+    // A runner has good ears, and not even he hears the steps of a master.
+    const heard = (n: number) => { stage(); know('legs', n); lane(); const f = g.spawn('runner', s.x + 8.9, s.z - 2, { guard: true }); Object.assign(f, { dir: 0, look2: 0, think: 99 }); g.stick(-0.3, 0.3); run(0.5); g.stick(0, 0); return f.alert }
+    expect([heard(9), heard(10)]).toEqual([true, false])
+  })
+
+  it('roll: nobody can do it before he has learnt it, then it goes so far and costs so much', () => {
+    const rolls = (gap = 100) => { lane(); run(2); g.face(Math.PI / 2); const x = s.x, z = s.z; s.water = s.food = 100; twice(gap); let far = 0; run(0.6, () => { far = Math.hypot(s.x - x, s.z - z) }); const low = $('#sneak').classList.contains('on'); g.setSneak(false); return [far, 100 - s.water, low] as [number, number, boolean] }
+    know('roll', 0)
+    expect(page('roll').text).toContain('нет')
+    // Two taps: down and up again. He stands where he stood, and it has cost him nothing.
+    const [far, cost, low] = rolls()
+    expect([far < 0.01, cost < 0.1, low]).toEqual([true, true, false])
+    for (const n of [1, 5, 10]) {
+      know('roll', n)
+      const { now } = page('roll'), [way, water] = rolls()
+      expect(Math.abs(way - now[0]), 'rank ' + n).toBeLessThan(0.06)
+      expect(Math.abs(water - now[1]), 'rank ' + n).toBeLessThan(0.16)
+    }
+    expect([skill.rollOf(know('roll', 1), ROLL), inv.rollCost(s)]).toEqual([{ way: ROLL.way, time: ROLL.time, rest: ROLL.rest }, { water: 4, food: 2 }])
+    expect(inv.rollPrice(know('roll', 5))).toBeCloseTo(0.5, 2)
+    // Sooner on his feet again, and sooner ready for the next one. Nothing reaches him for as long as before.
+    const r = skill.rollOf(know('roll', 10), ROLL)
+    expect([r.time < ROLL.time, r.time > ROLL.safe, r.rest < 0.05]).toEqual([true, true, true])
+    // A master shoots off out of his roll.
+    const after = (n: number) => { know('roll', n); lane(); run(2); g.face(Math.PI / 2); s.water = s.food = 100; twice(); run(0.4); const x = s.x, z = s.z; g.stick(0.8, -0.58); run(0.25); g.stick(0, 0); return Math.hypot(s.x - x, s.z - z) }
+    expect(after(10) / after(9)).toBeGreaterThan(1.2)
+  })
+
+  it('roll: in the middle of a fight a tap crouches at once, and the next one stands up again', () => {
+    know('roll', 0)
+    const f = g.spawn('boss', s.x + 2.4, s.z, { alert: true })
+    Object.assign(f, { hp: 1e5, wait: 99 })
+    run(0.3)
+    const on = () => $('#sneak').classList.contains('on'), tap = () => { press('KeyX'); free('KeyX') }
+    tap()
+    expect(on()).toBe(true)
+    tap()
+    expect(on()).toBe(false)
   })
 
   it('shooter: so many shots for nothing, and so much surer', () => {
@@ -242,15 +279,19 @@ describe('Sever skills: the game does what their page says', () => {
     expect(Math.abs((1e5 - s.gear.gun.w) / 20000 - (1 - page('shoot').now[0] / 100))).toBeLessThan(0.02)
   })
 
-  it('stamina: so much less hunger and thirst, and so much cheaper a roll', () => {
-    const drains = () => { Object.assign(s, { food: 80, water: 80 }); run(6); return [80 - s.food, 80 - s.water] }, plain = drains(), roll = inv.rollCost(s)
+  it('stamina: so much less hunger and thirst, and so long his water lasts', () => {
+    const drains = () => { Object.assign(s, { food: 80, water: 80 }); run(6); return [80 - s.food, 80 - s.water] }, plain = drains()
     for (const n of [1, 5, 10]) {
       know('stamina', n)
-      const { now } = page('stamina'), got = drains(), cost = inv.rollCost(s)
+      const { now } = page('stamina'), got = drains()
       for (const i of [0, 1]) expect(got[i] / plain[i], 'rank ' + n).toBeCloseTo(1 - now[0] / 100, 2)
-      expect(Math.abs(cost.water / roll.water - (1 - now[1] / 100)), 'rank ' + n).toBeLessThan(0.006)
+      // Six seconds have taken so much: a hundred last so many minutes.
+      expect(Math.abs(600 / got[1] / 60 - now[1]), 'rank ' + n).toBeLessThan(0.6)
     }
     expect([9, 10].map((n) => inv.packSize(know('stamina', n)))).toEqual([inv.PACK, inv.PACK + inv.ROW])
+    // From the fifth rank on his wounds close on an empty stomach as well, as long as there is anything in it.
+    const closes = (n: number, food: number) => { know('stamina', n); Object.assign(s, { hp: 30, food, water: 30 }); run(12); return s.hp > 32 }
+    expect([closes(4, 30), closes(5, 30), closes(5, 0)]).toEqual([false, true, false])
   })
 
   it('strength: so much harder and so much more often', () => {
@@ -315,10 +356,10 @@ describe('Sever skills: the game does what their page says', () => {
 })
 
 describe('Sever skills: their page', () => {
-  it('shows all eight at once, each with its place among them, and two lines for the chosen one', () => {
+  it('shows all nine at once, each with its place among them, and two lines for the chosen one', () => {
     s.xp = 5000
     g.panel.open('skills')
-    expect([...document.querySelectorAll('.eight .skill')].map((e: any) => e.dataset.op.slice(6))).toEqual(ALL)
+    expect([...document.querySelectorAll('.nine .skill')].map((e: any) => e.dataset.op.slice(6))).toEqual(ALL)
     for (const k of ALL) {
       op('skill:' + k).click()
       const { name, marks } = SKILLS[k], text = $('.about').textContent
@@ -349,7 +390,7 @@ describe('Sever skills: their page', () => {
   })
 
   it('the very first point can be felt: it brings more than twice as much as any later one', () => {
-    const least: Record<string, number> = { gather: 20, smith: 15, legs: 8, shoot: 12, stamina: 15, melee: 10, health: 10, lock: 20 }
+    const least: Record<string, number> = { gather: 20, smith: 15, legs: 8, roll: 2.8, shoot: 12, stamina: 15, melee: 10, health: 10, lock: 20 }
     for (const k of ALL) {
       const first = page((know(k, 0), k)), second = page((know(k, 1), k)), base = k === 'health' ? 100 : 0
       expect(second.now[0] - base, k).toBe(least[k])
@@ -367,7 +408,7 @@ describe('Sever skills: their page', () => {
     try {
       only({})
       expect(tip()).toEqual(['gather', 1, 'Совет: с него легко начать'])
-      const does: [string, object, object?][] = [['gather', { 'cut:tree': 90, 'get:stone': 80 }], ['smith', { 'craft:plank': 60, 'craft:ingot': 40 }], ['legs', { roll: 60 }], ['shoot', { shot: 80 }], ['stamina', { dry: 9 }], ['melee', {}, { kills: 90 }], ['health', { heal: 25 }], ['lock', { pry: 6, barred: 3 }]]
+      const does: [string, object, object?][] = [['gather', { 'cut:tree': 90, 'get:stone': 80 }], ['smith', { 'craft:plank': 60, 'craft:ingot': 40 }], ['legs', {}, { trips: 30 }], ['roll', { struck: 40 }], ['shoot', { shot: 80 }], ['stamina', { dry: 9 }], ['melee', {}, { kills: 90 }], ['health', { heal: 25 }], ['lock', { pry: 6, barred: 3 }]]
       for (const [k, c, more] of does) {
         only({ 'cut:tree': 10, shot: 5, 'craft:plank': 8, ...c }, more)
         // The page opens at it, and says why.
@@ -428,11 +469,11 @@ describe('Sever sledge', () => {
 
   it('without water he can hardly lift it: slow, weak, nobody is stunned, and it does not kill him with thirst', () => {
     const well = strikes(5), dry = strikes(5, { water: 11 })
-    expect([dry[0].n, Math.round((dry[2].t - dry[1].t) / (well[2].t - well[1].t) * 10) / 10]).toEqual([ITEMS.sledge.dmg * skill.LIMP.weak, skill.LIMP.slow])
+    expect([dry[0].n, Math.round((dry[2].t - dry[1].t) / (well[2].t - well[1].t) * 10) / 10]).toEqual([Math.round(ITEMS.sledge.dmg * skill.LIMP.weak), skill.LIMP.slow])
     expect(step(dry)[0]).toBeLessThan(0.3)
     expect(floats()).toContain('Нет сил: попейте')
     expect($('#needs').className).toBe('weak')
-    expect(strikes(3, { food: 8 })[0].n).toBe(ITEMS.sledge.dmg * skill.LIMP.weak)
+    expect(strikes(3, { food: 8 })[0].n).toBe(Math.round(ITEMS.sledge.dmg * skill.LIMP.weak))
     expect(floats()).toContain('Нет сил: поешьте')
     // However long he strikes: the last sips are his own.
     strikes(24, { water: 40 })
@@ -451,7 +492,7 @@ describe('Sever sledge', () => {
 
   it('leaves room for the others: a blade kills as fast for nothing, the sledge fells whoever is small with one blow', () => {
     const blows = (k: string, kind: string) => Math.ceil(FOES[kind].hp / Math.round(ITEMS[k].dmg * (1 - (FOES[kind].armor || 0)))), secs = (k: string, kind: string) => blows(k, kind) * ITEMS[k].rate
-    expect([blows('sledge', 'walker'), blows('machete', 'walker'), blows('sabre', 'walker'), blows('bat', 'walker')]).toEqual([1, 2, 2, 2])
+    expect([blows('sledge', 'walker'), blows('machete', 'walker'), blows('sabre', 'walker'), blows('bat', 'walker')]).toEqual([1, 2, 2, 5])
     for (const kind of ['citizen', 'heavy', 'cop', 'soldier']) { expect(secs('machete', kind), kind).toBeLessThan(secs('sledge', kind)); expect(secs('sabre', kind), kind).toBeLessThan(secs('sledge', kind)) }
     // The first club is the weakest of them and costs nothing but wood.
     expect(Object.keys(RECIPES.bat.cost)).toEqual(['log', 'nails'])

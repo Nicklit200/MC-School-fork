@@ -59,6 +59,8 @@ import { createInvite } from "./invite.js";
 import { said } from "./plans.js";
 import { roomy } from "./estate.js";
 import { flank, createSigns, heavy, leadOf, reach, stage, tempo, threaten, quick, windOf } from "./blows.js";
+import * as quiet from "./stealth.js";
+import { createWary } from "./wary.js";
 import { createPower, powered, handOver } from "./power.js";
 import { EAR, HEED, createDen } from "./den.js";
 import { createKnocks } from "./knocker.js";
@@ -210,6 +212,17 @@ function icon(k) {
   if (iconCache[k]) return iconCache[k];
   // The pump of his well has the same name as the one for petrol.
   if (views[k] && !ITEMS[k]) return views[k]();
+  // What he can do is shown by himself: in the middle of a somersault, for the page of the skills.
+  if (k === "roll") {
+    const { back, weapon, gun, knife, quick, ...gear } = s.gear, look = { ...s, gear }, r = survivor(look), holder = new T.Group();
+    kitOut(r, look);
+    pose(r, { idle: 1 });
+    somersault(r, ROLL.time * 0.24, 1);
+    holder.add(r.g);
+    holder.rotation.x = 0.25;
+    holder.updateMatrixWorld(true);
+    return (iconCache[k] = framed(holder, 160, 160, 0.7));
+  }
   // What he wears is shown as he wears it. Only his cap is a picture of its own.
   const worn = k === "cap" ? null : garment(k);
   if (worn) return (iconCache[k] = framed(worn, 160, 160, 0.7));
@@ -561,6 +574,8 @@ function load(arrive, keep) {
   scene.fog.far = m.far;
   setMood(s.zone);
   for (const p of world.spawns) if (!s.dead.includes(p.id)) spawn(p.kind, p.x, p.z, p);
+  quiet.muster(foes, s.zone ? world.start : [s.x, s.z]);
+  stealth.clear();
   den.enter(world, s, foes);
   knocks.enter();
   patrol.enter();
@@ -1216,7 +1231,7 @@ function removeCorpse(c) {
 
 // Fighting.
 // hand: the first one, or the other one if there is a weapon in it as well. What lies in it otherwise he does not strike with.
-const weapon = (hand = "weapon") => (wields(s.gear[hand]?.k) && ITEMS[s.gear[hand].k]) || { dmg: 8, rate: 0.5, reach: 1.45 };
+const weapon = (hand = "weapon") => (wields(s.gear[hand]?.k) && ITEMS[s.gear[hand].k]) || { dmg: 3, rate: 0.5, reach: 1.45 };
 // With nothing in the first hand he strikes with what the other one has.
 const striker = (hand) => (hand === "weapon" && !s.gear.weapon && wields(s.gear.quick?.k) && !powered(s.gear.quick.k) ? "quick" : hand);
 // Through a slit goes a spear. Who hangs at the bars of his fence is reached with more than that.
@@ -1231,25 +1246,36 @@ function closestFoe(range, k = s.gear.weapon?.k) {
   }
   return best;
 }
+// With the last drop of blood in him nobody stands up any more: what should fell him fells him, whatever the dice say.
+const drop = (f) => { if (f.hp > 0 && f.hp < f.spec.hp * 0.08 && !isBoss(f)) f.hp = 0; };
 // So soon after a blow of the hero he takes aim again, in seconds.
 const ANGRY = 0.12;
+// Whom he takes out of the dark with this blow, see stealth.js. In a car, on what he rides and with a running saw nobody is quiet.
+let sly = null;
+const stealth = quiet.createStealth({
+  s, dist, hidden, project, foot, host: floats, button: $("hit"), get foes() { return foes; }, get sneaking() { return sneaking; }, get time() { return clock; }, get fights() { return combat > 0; },
+  get busy() { return paused || placing || moment.on || taken2(); }, parted: (f) => !!world.between(s, f, slit(f, s.gear[striker("weapon")]?.k)), onScreen: (f) => onScreen(f),
+  reach: () => (powered(s.gear.weapon?.k) ? 0 : weapon(striker("weapon")).reach),
+  hint(text, sec) { bubble.hint("sneak", text, sec); $("sneak").classList.add("glow"); setTimeout(() => $("sneak").classList.remove("glow"), 12000); },
+});
 function attack(hand = "weapon") {
   if (taken2()) return;
   if (swing > 0 || paused || placing) return;
   hand = striker(hand);
   // A tool with a motor runs as long as this is asked for.
   if (hand === "weapon" && powered(s.gear.weapon?.k)) { job = null; gunAt = 0; hold(s.gear.weapon.k); return power.press(); }
-  const k = s.gear[hand]?.k, w = weapon(hand), f = closestFoe(w.reach + 0.5, k);
+  // Out of the dark he takes his knife, or else whatever he holds.
+  const k = s.gear[hand]?.k, w = weapon(hand), f = (sly = stealth.prey()) || closestFoe(w.reach + 0.5, k);
   job = null;
   fist = hand;
   // A heavy thing without the strength for it: he can hardly lift it, see exert() in skills.js.
-  swing = swingLen = (w.rate / skill.tempo(s)) * (skill.limp(s, k) ? skill.LIMP.slow : 1);
+  swing = swingLen = sly ? quiet.LONG : (w.rate / skill.tempo(s)) * (skill.limp(s, k) ? skill.LIMP.slow : 1);
   struck = false;
   swingAt = f;
   gunAt = 0;
-  hold(s.gear.weapon?.k);
+  hold(sly && s.gear.knife ? s.gear.knife.k : s.gear.weapon?.k);
   if (f) facing = Math.atan2(f.x - s.x, f.z - s.z);
-  play("swing");
+  play("swing", sly ? 0.35 : 1);
 }
 function strike() {
   const own = s.gear[fist], k1 = own?.k, w = weapon(fist), f = swingAt && foes.includes(swingAt) ? swingAt : closestFoe(w.reach, k1);
@@ -1261,27 +1287,31 @@ function strike() {
   const mighty = skill.mighty(s) && combo > 0 && combo % 4 === 0, faint = skill.limp(s, k1);
   // Every blow of the sledge takes food and water out of him, and the two bars show it.
   if (w.toll) { if (skill.exert(s, k1)) strain("spent"); else tired(); hudAt = 0; }
-  const stealth = !f.alert && sneaking && !f.act, n = kinds.takes(f, Math.round(w.dmg * skill.force(s) * (faint ? skill.LIMP.weak : 1) * (buffed(s, "fierce") ? 1.25 : 1) * (mighty ? 1.8 : 1) * (stealth ? 2.5 : 1 - (f.spec.armor || 0)) * (0.92 + Math.random() * 0.16)), k1, mighty);
+  const dark = sly === f && !f.alert && !f.act, n = kinds.takes(f, dark ? quiet.takes(f, !wields(k1) && !s.gear.knife, isBoss(f)) : Math.round(w.dmg * skill.force(s) * (faint ? skill.LIMP.weak : 1) * (buffed(s, "fierce") ? 1.25 : 1) * (mighty ? 1.8 : 1) * (1 - (f.spec.armor || 0)) * (0.92 + Math.random() * 0.16)), k1, mighty);
   if (!n) return;
   f.hp -= n;
+  drop(f);
   f.alert = true;
   f.calm = 0;
   f.flash = 0.16;
   siege.hit(f);
   // A blow hurts him, it does not hold him up: he comes on and strikes back all the same, and sooner than he would have. Whoever does
   // not want to be hit has to roll away. Only one out of the dark or with the whole weight throws him back.
-  const full = (mighty || stealth) && !isBoss(f) && !isBig(f), d = Math.max(0.2, dist(f)), k = isBoss(f) ? 0.8 : isBig(f) ? 1 : full ? 3.6 : 1;
+  const full = (mighty || dark) && !isBoss(f) && !isBig(f), d = Math.max(0.2, dist(f)), k = isBoss(f) ? 0.8 : isBig(f) ? 1 : full ? 3.6 : 1;
   f.push = { x: ((f.x - s.x) / d) * k, z: ((f.z - s.z) / d) * k };
   if (full && f.act) { f.act = 0; f.wait = 0.55; } else if (!f.spec.timid && !isBoss(f) && !isBig(f)) f.wait = Math.min(f.wait, ANGRY + leadOf(f));
   if (!isBoss(f) && ((skill.stuns(s) && Math.random() < 0.15) || (w.stun && !faint && combo > 0 && combo % w.stun === 0))) { f.stun = 1.4; f.act = 0; }
-  play("hit");
-  if (!stealth) noise(0, s, 5);
+  // Whoever outlives it reels for a moment: time enough for one more, or to get away.
+  if (dark && !isBoss(f)) f.stun = quiet.DAZED;
+  f.quiet = dark && f.hp <= 0;
+  play(dark ? "stab" : "hit");
+  if (!dark) noise(0, s, 5);
   shake = mighty ? 0.26 : 0.13;
-  combat = 6;
+  if (!dark || f.hp > 0) combat = 6;
   burst(f.x, 1.15 * f.spec.size, f.z, [0x6b1010, 0x861a14, 0x450a0a], 6, 0.8, 0.075);
-  float(f, stealth ? n + " скрытно" : mighty ? n + " мощно" : String(n), stealth || mighty ? "crit" : "hit");
+  float(f, dark ? (f.hp > 0 ? n + " скрытно" : "Тихо") : mighty ? n + " мощно" : String(n), dark || mighty ? "crit" : "hit");
   // A long one goes on into whoever stands behind him.
-  const way1 = Math.atan2(f.x - s.x, f.z - s.z), next1 = w.through && foes.find((o) => o !== f && !o.sleep && !hidden(o) && !o.spec.timid && dist(o) > dist(f) && dist(o) < w.reach + 0.9 && Math.cos(Math.atan2(o.x - s.x, o.z - s.z) - way1) > 0.95 && !world.between(s, o));
+  const way1 = Math.atan2(f.x - s.x, f.z - s.z), next1 = w.through && !dark && foes.find((o) => o !== f && !o.sleep && !hidden(o) && !o.spec.timid && dist(o) > dist(f) && dist(o) < w.reach + 0.9 && Math.cos(Math.atan2(o.x - s.x, o.z - s.z) - way1) > 0.95 && !world.between(s, o));
   const n1 = next1 && kinds.takes(next1, Math.round(n * 0.85 * (1 - (next1.spec.armor || 0))), k1, mighty);
   if (n1) {
     next1.hp -= n1;
@@ -1289,8 +1319,9 @@ function strike() {
     burst(next1.x, 1.15 * next1.spec.size, next1.z, [0x6b1010, 0x861a14, 0x450a0a], 5, 0.8, 0.07);
     float(next1, String(n1), "hit");
   }
-  if (wearOut(s, own)) { play("break"); fail("Оружие сломалось"); changed(); }
-  for (const other of foes) if (!other.spec.animal && !hidden(other) && dist(other, f) < (other.busy ? 2.2 : 5)) other.alert = true;
+  // Out of the dark it costs the blade nothing, and only whoever stands right beside him notices.
+  if (!dark && wearOut(s, own)) { play("break"); fail("Оружие сломалось"); changed(); }
+  for (const other of foes) if (!other.spec.animal && !hidden(other) && dist(other, f) < (dark ? quiet.NEAR : other.busy ? 2.2 : 5)) { if (dark && other !== f && !other.alert) float(other, "!", "spot"); other.alert = true; }
   if (n1 && next1.hp <= 0) kill(next1);
   if (f.hp <= 0) kill(f);
 }
@@ -1388,6 +1419,7 @@ function fire() {
     tracer(o.x, o.z);
     if (!n) continue;
     o.hp -= n;
+    drop(o);
     o.flash = 0.16;
     o.push = { x: ((o.x - s.x) / d) * k, z: ((o.z - s.z) / d) * k };
     burst(o.x, 1.2 * o.spec.size, o.z, [0x6b1010, 0x861a14, 0x450a0a], 6, 0.9, 0.07);
@@ -1428,10 +1460,11 @@ function kill(f) {
   if (kinds.last(f)) return;
   foes.splice(foes.indexOf(f), 1);
   s.dead.push(f.id);
-  play(f.spec.animal ? "wolf" : "die");
-  gainXp(f.spec.xp);
+  play(f.spec.animal ? "wolf" : "die", f.quiet ? 0.3 : 1);
+  gainXp(quiet.xpOf(f));
+  if (f.quiet) note(s, "quiet");
   if (!f.spec.animal) s.kills++;
-  float(f, "+" + f.spec.xp + " опыта", "xp");
+  float(f, "+" + quiet.xpOf(f) + " опыта", "xp");
   scene.add(f.g);
   f.g.visible = true;
   const c = { t: "corpse", g: f.g, rig: f.rig, beast: f.spec.animal || f.spec.low, x: f.x, z: f.z, l: f.l || 0, y: foot(f), r: 0, fall: 0, name: f.spec.name, age: 0, store: { list: f.spec.animal ? skill.butcher(s, lootFor(f.spec.loot)) : f.spec.boss ? lootFor(f.spec.loot) : carries(s, f.spec, world.odd) }, size: f.spec.size };
@@ -1509,6 +1542,7 @@ function damage(n, from, by = null) {
   float(s, "−" + d, "hurt");
   burst(s.x, 1.2, s.z, [0x7a1512], 4, 0.6, 0.06);
   if (by !== 0) rip(n, by);
+  if (by) note(s, "struck");
   if (job && !job.o.spec) job = null;
   if (s.hp <= 0) return die(from);
   // Whoever is hit on a bicycle or a motorcycle does not sit on it any more.
@@ -2642,6 +2676,8 @@ function press(id, down, up) {
 }
 function setAuto(on) {
   if (auto === on) return;
+  // What he does by himself crouched he does not leave behind like that.
+  if (!on && sneaking && way?.hunt) setSneak(false);
   auto = on;
   job = way = null;
   $("auto").classList.toggle("on", on);
@@ -2747,19 +2783,17 @@ function everywhere() {
   const p = world.place;
   return s.zone && p ? [...things(), ...knocks.hands, ...p.finds.filter((f) => !f.R || f.R.open)] : around(14);
 }
+// What he does about the dead when he works by himself.
+const wary = createWary({
+  s, dist, hidden, walkTo, attack: () => attack(), setSneak, cure, heal, straight, yields: () => power.yields(), pressed: (f) => siege.pressed(f), prey: () => stealth.prey(), stop(text) { setAuto(false); fail(text); },
+  blow: () => weapon(striker("weapon")).dmg * skill.force(s), beat: () => (powered(s.gear.weapon?.k) ? 0.2 : weapon(striker("weapon")).rate / skill.tempo(s)), reach: () => weapon(striker("weapon")).reach,
+  get foes() { return foes; }, get world() { return world; }, get mate() { return !!mate && !mate.down; }, get way() { return way; }, set way(v) { way = v; }, get sneaking() { return sneaking; }, get swings() { return swing > 0; }, get busy() { return !!job || swing > 0; }, get time() { return clock; },
+});
 // He could not get there. The second time he gives it up for good, or he would walk to and fro between two such things for ever.
 const passBy = (o, sec = 25) => { if (o) { o.skip = clock + sec; o.vain = (o.vain || 0) + 1; } };
 function advanceAuto() {
-  // Danger first, then loot, then whatever the bag and tools allow.
-  const f = closestFoe(4.2);
-  if (f && !f.spec.timid && (f.alert || dist(f) < 2.4) && !(siege.pressed(f) && dist(f) > weapon().reach + 0.3)) {
-    // Nothing left to heal him with, and they strike hard: from here on he needs his own hands, and room to roll away.
-    if (s.hp < maxHp(s) * 0.4) { if (cure()) heal(); else if (s.hp < maxHp(s) * 0.3) { setAuto(false); return fail("Мало здоровья: бейте и уходите сами"); } }
-    // With the saw he fights only himself. In automatic mode he takes what he had before.
-    if (!power.yields()) { setAuto(false); return fail("Рядом зомби: держите кнопку удара"); }
-    if (dist(f) <= weapon().reach + 0.3) { way = null; return attack(); }
-    return walkTo(f, f);
-  }
+  // Danger first, see wary.js, then loot, then whatever the bag and tools allow.
+  if (wary.step()) return;
   if (mate && s.follow.go) {
     if (job || swing > 0) return;
     if (mate.down && dist(mate) < 1.4) return use(mate);
@@ -2773,7 +2807,7 @@ function advanceAuto() {
   // The nearest first, but on the whole map: he goes on as long as there is a tool for something and room for it.
   let best = null, bd = 1e9;
   for (const o of everywhere()) {
-    if (o.skip > clock || o.vain > 1 || o.empty || circuit.mined(o) || (o.l || 0) !== (s.l || 0) || !(o.node || o.loot || o.t === "corpse" || o.t === "wreck" || (o.t === "find" && !o.lock)) || (o.node?.tool && !findTool(s, o.node.tool)) || (o.node?.gives && !fits(o.node.gives[0])) || (o.t === "wreck" && o.fill.wait && !fits(o.fill.got))) continue;
+    if (o.skip > clock || o.vain > 1 || o.empty || circuit.mined(o) || wary.shuns(o) || (o.l || 0) !== (s.l || 0) || !(o.node || o.loot || o.t === "corpse" || o.t === "wreck" || (o.t === "find" && !o.lock)) || (o.node?.tool && !findTool(s, o.node.tool)) || (o.node?.gives && !fits(o.node.gives[0])) || (o.t === "wreck" && o.fill.wait && !fits(o.fill.got))) continue;
     if (Math.max(Math.abs(o.x), Math.abs(o.z)) > world.edge - 0.6) continue;
     const d = dist(o) - (wanted.includes(o.t) ? 6 : 0) + (foes.some((e) => !e.spec.timid && !e.sleep && dist(e, o) < 5) ? 9 : 0) + (o.node?.tool ? 2 : 0);
     if (d < bd) { bd = d; best = o; }
@@ -2793,11 +2827,14 @@ const twice = pairs();
 $("sneak").addEventListener("touchend", (e) => e.preventDefault());
 // Seconds until he crouches after a press in the middle of a fight.
 let ducking = 0;
-// One press crouches, a second one right after it makes him roll. In a fight he waits with the crouching until it is clear
-// that no second press follows. After a roll he stays on his feet for a while: a press too many, or one that comes a little
+// One press crouches, the next one stands up again, at once. Whoever has learnt to roll does that with a second press right after the
+// first: then he waits with the crouching in a fight until it is clear that no second press follows. After a roll he stays on his feet for a while: a press too many, or one that comes a little
 // too late, must not bring him to his knees among them.
 function duck(at) {
   ducking = 0;
+  // He has found the button: nobody has to point at it any more.
+  if (!slowed) { bubble.calm(); $("sneak").classList.remove("glow"); }
+  if (!skill.rolls(s)) { play("click"); return setSneak(!sneaking); }
   if (twice(at) && !placing) { setSneak(false); return dive(); }
   play("click");
   if (clock - rolledAt < ROLL.stand) return;
@@ -2805,7 +2842,7 @@ function duck(at) {
   ducking = ROLL.twice;
 }
 function dive() {
-  if (taken2()) return;
+  if (taken2() || !skill.rolls(s)) return;
   // A little too early: he rolls as soon as he has his breath back.
   if (roll || winded > 0) return void (eager = ROLL.wait);
   if (paused || placing) return;
@@ -2868,13 +2905,13 @@ const TRACK = 0.3, leapOf = (f) => (isBoss(f) ? 0 : heavy(f) ? 1.7 : quick(f) ? 
 function lunge(f) {
   Object.assign(f, { act: Math.max(0.01, stage(f)), done: false, at: null, wait: f.spec.delay + leadOf(f) - f.aim, sign: clock - f.aim, dir: Math.atan2(f.prey.x - f.x, f.prey.z - f.z), aim: 0 });
 }
-// The first heavy blow of his life: everything slows down, and a plate at the button says how to get away from it. The
+// The first heavy blow since he has learnt to roll: everything slows down, and a plate at the button says how to get away from it. The
 // button glows until he has done it.
 function lesson(f) {
-  if (s.count["once:roll"] || roll || taken2() || !heavy(f) || weak(s).length) return;
+  if (!skill.rolls(s) || s.count["once:roll"] || roll || taken2() || !heavy(f) || weak(s).length) return;
   s.count["once:roll"] = 1;
   slowed = 2.5;
-  bubble.hint("sneak", (window.matchMedia?.("(hover: hover) and (pointer: fine)").matches ? "Дважды X" : "Дважды быстро") + ": перекат", 0.9);
+  bubble.hint("sneak", (window.matchMedia?.("(hover: hover) and (pointer: fine)").matches ? "Дважды X" : "Дважды быстро") + ": кувырок", 0.9);
   $("sneak").classList.add("glow");
   setTimeout(() => $("sneak").classList.remove("glow"), 12000);
 }
@@ -2924,7 +2961,7 @@ function moveHero(dt) {
       }
     }
   }
-  const moving = !!(dx || dz), speed = (sneaking ? 2.3 : 4.5) * skill.fleet(s) * (skill.rushes(s) && clock - rolledAt < skill.RUSH.long ? skill.RUSH.fast : 1) * (buffed(s, "swift") ? 1.15 : 1) * (ITEMS[s.gear.body?.k]?.fleet || 1) * pace * skill.stride(s, swing > 0 ? 0.42 : gunAt > 2 ? gun()?.slow || 0.6 : power.slow()) * (s.food <= 0 || s.water <= 0 ? 0.8 : 1) * kinds.drag();
+  const moving = !!(dx || dz), speed = (sneaking ? 2.3 * skill.creep(s) : 4.5 * skill.fleet(s)) * (skill.rushes(s) && clock - rolledAt < skill.RUSH.long ? skill.RUSH.fast : 1) * (buffed(s, "swift") ? 1.15 : 1) * (ITEMS[s.gear.body?.k]?.fleet || 1) * pace * skill.stride(s, swing > 0 ? 0.42 : gunAt > 2 ? gun()?.slow || 0.6 : power.slow()) * (s.food <= 0 || s.water <= 0 ? 0.8 : 1) * kinds.drag();
   going = [dx, dz];
   if (moving) {
     const turn = Math.atan2(dx, dz) - facing;
@@ -2938,7 +2975,7 @@ function moveHero(dt) {
     phase += dt * speed * 2.35;
     stepAt -= dt * speed;
     // His steps are heard by those with good ears, unless he crouches.
-    if (stepAt < 0) { stepAt = 1.33; play("step", sneaking ? 0.3 : 0.9, world.hard(s.x, s.z, s.l || 0)); noise(0, s, sneaking ? 1 : 4); }
+    if (stepAt < 0) { stepAt = 1.33; play("step", sneaking ? 0.3 : 0.9, world.hard(s.x, s.z, s.l || 0)); noise(0, s, skill.soft(s) ? 0 : sneaking ? 0.45 : 4); }
   }
   hero.move = (hero.move || 0) + ((moving ? Math.min(1, speed / 4) : 0) - (hero.move || 0)) * Math.min(1, dt * 12);
   rim();
@@ -3073,8 +3110,8 @@ function moveFoe(f, dt) {
   // Noticing the hero: crouching helps, and helps more from behind. Whoever has no eyes only hears him.
   const heard = kinds.hears(f, d, dt);
   if (!f.alert) {
-    // Whoever beats against a wall has eyes for nothing else, and nobody disturbs two who speak with each other.
-    const behind = f.busy || Math.cos(Math.atan2(s.x - f.x, s.z - f.z) - f.dir) < -0.15, range = patrol.eyes(f) ?? spec.sight * (f.busy ? HEED : 1) * (sneaking ? (behind ? 0.2 : 0.45) : behind ? 0.7 : 1);
+    // How near he has to come: see stealth.js. Nobody disturbs two who speak with each other.
+    const range = patrol.eyes(f) ?? quiet.eyes(f, s, sneaking);
     if (!invite.lull && !cars.hides && !siege.blind(f) && (heard ?? (place ? spotted(f, d, range, dt) : d < range && (!world.inHouse(f.x, f.z) || d < 4.6 || world.inHouse(s.x, s.z))))) {
       f.alert = true;
       if (!spec.timid) { play(isBoss(f) ? "roar" : spec.animal ? "wolf" : "attack", 1); float(f, "!", "spot"); }
@@ -3098,7 +3135,7 @@ function moveFoe(f, dt) {
     if (!f.done && f.act > 0.5 && !f.at && prey === s && slipped(f, d)) { f.done = true; play("swing"); float(s, "Мимо", "dodge"); note(s, "dodge"); }
     if (!f.done && f.act > 0.5) {
       f.done = true;
-      if (f.at) { if (f.at.m) cars.bang(f, f.at); else if (s.built.includes(f.at)) hitWall(f.at, spec.hit); }
+      if (f.at) { if (f.at.m) cars.bang(f, f.at); else if (s.built.includes(f.at)) hitWall(f.at, spec.hit * FENCE); }
       else if (d < 1.5 * spec.size + 0.25 && !(place && world.between(f, prey))) { const hit = spec.hit * (f.fury || 1); if (prey !== s) (prey.guard ? siege.hurt(prey, hit) : ally.hurt(mate, hit)); else if (cars.hides) cars.bang(f); else kinds.lands(f, damage(hit, spec.name.toLowerCase(), f)); if (paused) return; }
       else play("swing");
     }
@@ -3185,12 +3222,7 @@ function moveFoe(f, dt) {
     }
   } else {
     speed *= spec.animal ? 0.22 : 0.42;
-    if ((f.think -= dt) < 0) {
-      f.think = 2 + Math.random() * 4;
-      const a = Math.random() * 7, r = f.guard ? 1.2 : 3.5;
-      f.goal = Math.random() < 0.55 ? { x: f.home.x + Math.cos(a) * r, z: f.home.z + Math.sin(a) * r } : null;
-    }
-    if (f.goal) { const l = Math.hypot(f.goal.x - f.x, f.goal.z - f.z); if (l > 0.3) go = [(f.goal.x - f.x) / l, (f.goal.z - f.z) / l]; else f.goal = null; }
+    go = quiet.stroll(f, dt);
   }
   if (go) {
     const turn = Math.atan2(go[0], go[1]) - f.dir;
@@ -3215,6 +3247,8 @@ function moveFoe(f, dt) {
   kinds.stand(f, dt);
   if (f.siege) siege.stand(f, dt);
 }
+// What hits him hard does not break his walls any sooner.
+const FENCE = 0.6;
 function hitWall(b, n) {
   const o = world.objects.find((v) => v.built === b);
   b.hp -= n * 0.9;
@@ -3784,15 +3818,15 @@ function update(dt) {
   if (paused) return;
   // Needs. A fed and watered hero heals slowly outside of a fight.
   const need = effort(s) / (buffed(s, "full") ? 2 : 1), dry = s.food < 20 || s.water < 20;
-  s.food = Math.max(0, s.food - (dt / 13) * need);
-  s.water = Math.max(0, s.water - (dt / 10) * need);
+  s.food = Math.max(0, s.food - (dt / skill.USES.food) * need);
+  s.water = Math.max(0, s.water - (dt / skill.USES.water) * need);
   // So often he has been hungry or thirsty: the page of the skills has a word of advice for him.
   if (!dry && (s.food < 20 || s.water < 20)) note(s, "dry");
   if (s.buff && !buffed(s)) { say("Действие закончилось: " + BUFFS[s.buff.k].name.toLowerCase()); s.buff = null; changed(); }
   drain += dt;
   if (drain > 4) { drain = 0; if (!s.food || !s.water) { s.hp -= 2; float(s, "−2", "hurt"); if (s.hp <= 0) return die(s.water ? "голод" : "жажда"); } }
   const fire = world.objects.find((o) => o.t === "fire"), warm = fire && dist(fire) < 2.6;
-  regen += dt * (combat > 0 ? 0 : warm ? 3 : s.food > 40 && s.water > 40 ? 0.45 : 0) * (buffed(s, "mend") ? 3 : 1) * skill.hale(s) * (!s.zone && s.estate?.house > 2 ? 2 : 1);
+  regen += dt * (combat > 0 ? 0 : warm ? 3 : Math.min(s.food, s.water) > skill.sated(s) ? 0.45 : 0) * (buffed(s, "mend") ? 3 : 1) * skill.hale(s) * (!s.zone && s.estate?.house > 2 ? 2 : 1);
   if (regen > 1) { regen = 0; if (s.hp < maxHp(s)) s.hp = Math.min(maxHp(s), s.hp + 1); }
   if (!s.count.house && !s.zone && world.inHouse(s.x, s.z)) event("house");
   if (!s.zone && Math.floor(clock / 5) !== Math.floor((clock - dt) / 5)) world.sprout();
@@ -3836,6 +3870,7 @@ function update(dt) {
   invite.step(dt);
   if (mate) { if (mate.out) comeOut(mate, dt); else { ally.move(mate, dt); if (mate) ally.waves(mate, dt); } if (mate) gauge(mate, s.follow.hp / 100, !mate.down && !mate.out && !!s.follow.go, 1.2); }
   patrol.step(dt);
+  stealth.step(dt);
   knocks.step(dt);
   if (paused) return;
   den.listen(dt, !!job || hunted(12));
@@ -3914,6 +3949,7 @@ function animate(dt) {
   else if (ring.visible && near.desk) { ring.position.set(near.desk.x, 0.12, near.desk.z); ring.scale.setScalar(1.1 + Math.sin(clock * 4) * 0.03); }
   else if (ring.visible) { ring.position.set(near.x, 0.09 + (big ? foot(near) : 0), near.z); ring.scale.setScalar(Math.max(0.55, (near.hw ? Math.max(near.hw, near.hd) : near.r * (near.size || 1)) + 0.25) + Math.sin(clock * 4) * 0.03); }
   signs.show(foes, foot);
+  stealth.show();
   kinds.show(dt);
   const f = closestFoe(6.5);
   foeRing.visible = !!f && (f.alert || dist(f) < 4) && !moment.on;
@@ -4084,7 +4120,7 @@ function loop(now) {
 // Said once to somebody who played before something was changed: a card, one line for every thing. What there is to do about
 // it follows by itself: the star glows as long as there are points, and the new trace is the one he is after.
 function news() {
-  const { guns, skills: anew8, store, rail, folk, ride, back, full, fog, allies, horn, car, district, moved, estate, pack, rig: parted, crafts: hands, death, died } = s.news, list = [];
+  const { guns, skills: anew8, store, rail, folk, ride, back, full, fog, allies, horn, car, district, moved, estate, pack, rig: parted, crafts: hands, death, died, roll: rolled } = s.news, list = [];
   delete s.news;
   if (back) list.push(["home", full ? TIGHT : BACK]);
   // His yard has become one great house: everything he had built is a part of it.
@@ -4098,6 +4134,7 @@ function news() {
   if (rail) list.push(["shirt", "Шкафа больше нет: одежда висит на складе."]);
   if (guns) list.push(["gun", "Патронов нет: у оружия свой запас выстрелов."]);
   if (anew8) list.push(["skills", "Навыки стали понятнее. Очки вернулись."]);
+  if (rolled) list.push(["skills", "Кувырок теперь отдельный навык. Выучите его."]);
   if (allies) list.push(["friend", "Спасённые теперь дерутся рядом с вами."]);
   if (car) list.push(["car", "Во дворе стоит «Гром». Его можно толкать, а в «Базе» для него есть гараж."]);
   if (district) list.push(["print", "Оружие собирают по целым чертежам. Их ищут в сейфах и ящиках военных."], ["map", "Карта стала больше: лес и рудники вокруг дома, ферма и городок дальше."]);

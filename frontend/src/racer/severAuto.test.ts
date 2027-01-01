@@ -87,11 +87,11 @@ describe('Sever automatic mode', () => {
     const said = [...document.querySelectorAll('#floats .warn')].map((e) => e.textContent)
     expect(said).toEqual(['Мало здоровья: бейте и уходите сами'])
     // With a bandage he goes on by himself.
-    s.gear.quick = { k: 'bandage', n: 2 }
+    s.gear.quick = { k: 'bandage', n: 4 }
     s.hp = 24
     g.setAuto(true)
     run(1)
-    expect([g.auto, s.gear.quick?.n]).toEqual([true, 1])
+    expect([g.auto, s.gear.quick.n < 4, s.hp > 30]).toEqual([true, true, true])
     s.bag.splice(0, bag.length, ...bag); s.chest.splice(0, chest.length, ...chest)
     g.setAuto(false)
   })
@@ -119,5 +119,57 @@ describe('Sever automatic mode', () => {
     s.bag.splice(0, bag.length, ...bag); s.chest.splice(0, chest.length, ...chest)
     s.zone = zone
     g.load()
+  })
+
+  // The yard without anything that could be in the way, and somebody in it.
+  const field = () => { stage(); s.gear.weapon = { k: 'axe', n: 1, w: 999 }; g.world.objects.filter((o: any) => o.node || o.loot || o.t === 'wreck').forEach((o: any) => { g.world.objects.splice(g.world.objects.indexOf(o), 1); o.g.removeFromParent() }) }
+  const warned = () => [...document.querySelectorAll('#floats .warn')].map((e) => e.textContent)
+
+  it('takes one who knows nothing of him from behind, without a scratch, and goes on upright', () => {
+    field()
+    const f = g.spawn('walker', s.x + 5, s.z, { guard: true })
+    // He looks aside, so he has to go around him first.
+    Object.assign(f, { dir: -2.4, look2: -2.4, think: 99 })
+    g.setAuto(true)
+    const t = run(20, () => !g.foes.includes(f))
+    expect([t !== null, s.hp, g.corpses.at(-1)?.name]).toEqual([true, 100, 'Зомби'])
+    expect(s.gear.weapon.w).toBe(999)
+    run(0.5)
+    expect($('#sneak').classList.contains('on')).toBe(false)
+  })
+
+  it('steps back from the blows of a single one, and hands over in time when there are too many for an axe', () => {
+    field()
+    const one = g.spawn('walker', s.x + 3, s.z, { alert: true })
+    g.setAuto(true)
+    expect(run(25, () => !g.foes.includes(one))).not.toBeNull()
+    expect(s.hp).toBeGreaterThan(60)
+    field()
+    document.querySelectorAll('#floats > *').forEach((e) => e.remove())
+    for (const z of [-1.5, 0, 1.5]) g.spawn('walker', s.x + 6, s.z + z, { alert: true })
+    g.setAuto(true)
+    run(1)
+    // None of them has reached him yet.
+    expect([g.auto, s.hp, warned()]).toEqual([false, 100, ['Слишком опасно: дальше сами']])
+    // With a machete he takes them on.
+    field()
+    s.gear.weapon = { k: 'machete', n: 1, w: 999 }
+    const all = [-1.5, 0, 1.5].map((z) => g.spawn('walker', s.x + 4, s.z + z, { alert: true }))
+    g.setAuto(true)
+    expect(run(25, () => !all.some((f) => g.foes.includes(f)))).not.toBeNull()
+    expect([g.auto, s.hp > 50]).toEqual([true, true])
+  })
+
+  it('leaves alone what lies beside a strong one', () => {
+    g.load()
+    const far = g.world.objects.find((o: any) => o.node?.tool === 'axe')
+    field()
+    g.world.objects.push(far)
+    g.scene.add(far.g)
+    const o = { x: far.x, z: far.z }, f = g.spawn('heavy', o.x + 1.2, o.z + 1.2, { guard: true })
+    Object.assign(f, { think: 99 })
+    g.setAuto(true)
+    run(3)
+    expect([g.auto, f.alert]).toEqual([false, false])
   })
 })
