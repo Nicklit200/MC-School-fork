@@ -265,6 +265,8 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
         if (!b.f) { shade.setMatrixAt(i, NONE); glow[i * 2] = glow[i * 2 + 1] = 0; continue; }
         // Whoever is dead falls here as everybody does, also when somebody else says how he has held himself before.
         if (!own?.put(b, run, dt, clock) && !board?.put(b, run, dt)) put(b, run, dt, clock, has(run, f));
+        // Whoever is behind the eye of whoever looks on is not drawn at all.
+        if (seen) b.r.g.visible = -b.r.g.position.z - run.m > 1 - seen;
         // Never smaller than a thumb nail in the picture, however far he is, and gone when it is too late for it.
         const off = f.z - run.m;
         if (b.sign && brute && f.state !== "down" && off > 3) { const k = max(0.8, (off + seen) * 0.056) * (1 + 0.07 * sin(clock * 9)); b.sign.visible = true; b.sign.scale.set(k, k, 1); b.sign.position.set(b.r.g.position.x, 1.95 * brute + k * 0.55, b.r.g.position.z); b.sign.material.opacity = clamp((off - 3) / 6, 0, 1); }

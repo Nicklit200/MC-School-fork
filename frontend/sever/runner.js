@@ -115,7 +115,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     if (ride && on && !e.repeat && !paused && !over) ride.down(e.code);
     if (!on) ride?.up(e.code);
     if (["KeyA", "ArrowLeft", "KeyD", "ArrowRight"].includes(e.code)) { if (on && !paused) keys.add(e.code); else keys.delete(e.code); }
-    else if (on && !e.repeat && seated() && ["Space", "KeyF", "KeyE"].includes(e.code)) { if ($(".slip").hidden) act("boost"); else $(".slip button:focus")?.click(); }
+    else if (on && !e.repeat && seated() && ["Space", "KeyF", "KeyE"].includes(e.code)) { if ($(".slip").hidden) act(e.code === "Space" && gun && run.board ? "fire" : "boost"); else $(".slip button:focus")?.click(); }
     else if (on && !e.repeat && ["Space", "KeyF", "KeyE"].includes(e.code)) { if (run.held) wantStab = true; else if (e.code !== "Space" && torch()) act("boost"); else if (e.code === "Space") { if ($(".slip").hidden) act("fire"); else $(".slip button:focus")?.click(); } }
     else if (on && !e.repeat && e.code === "KeyH") act("heal");
     else if (on && !e.repeat && e.code === "Escape") { if (!over) pause(!paused); }
