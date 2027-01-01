@@ -269,11 +269,9 @@ export function createStrip(g) {
       if (!tool.visible || !focus) return;
       const gone2 = (1 - wrench.k) ** 2;
       if (phase === "hit" || strikeAt >= 0) {
-        // Raised, and down on them with all his weight.
-        const list = rest1(focus), n = list[0] && nutWay(list[0]), mid = V();
+        // Raised, and down on it with all his weight: on the hub of a wheel, everywhere else on a nut and never on the glass.
+        const list = rest1(focus), n = list[0] && nutWay(list[0]), mid = target();
         if (!n) return;
-        for (const q of list) mid.add(nutAt(q));
-        mid.divideScalar(list.length);
         const t = strikeAt < 0 ? 0 : (clock - strikeAt) / 0.13, raise = strikeAt < 0 ? 1 + sin(clock * 3) * 0.05 : t < 1 ? 1 - t * t : min(0.5, (t - 1) * 0.35), r = list[0].r;
         aim(mid, n, r * 1.15, -0.7 - gone2 * 0.4, 0.1 + raise * 0.85, r * 1.2 + raise * r * 2.6);
         v3.setFromMatrixColumn(cam.matrixWorld, 0); tool.position.addScaledVector(v3, gone2 * 0.5 + raise * r * 2.4).addScaledVector(v2.setFromMatrixColumn(cam.matrixWorld, 1), -gone2 * 0.4 + raise * r * 2.2);
@@ -288,6 +286,9 @@ export function createStrip(g) {
         if (hop >= 1 && wrench.k > 0.9) { const own = q1.setFromUnitVectors(v3.set(0, 0, 1), now.n); if (now.rides) own.premultiply(now.rides.quaternion); own.premultiply((spots[now.id].ground ? car : body).getWorldQuaternion(q2)); const rel = own.invert().multiply(flat); now.turn = 2 * atan2(rel.z, rel.w); nuts.draw(now); }
       } else { v3.setFromMatrixColumn(cam.matrixWorld, 0); tool.position.addScaledVector(v3, dt * 1.6).addScaledVector(v2.setFromMatrixColumn(cam.matrixWorld, 1), -dt * 1.2); }
     }
+
+    // Where the blow goes.
+    function target() { const list = rest1(focus), p = V(); if (!list.length) return p; if (!spots[focus].ground) return nutAt(list.reduce((a, q) => { const [x, y] = pixels(nutAt(q)), k = x * 0.6 + y; return k > a[1] ? [q, k] : a; }, [list[0], -1e9])[0]); for (const q of list) p.add(nutAt(q)); return p.divideScalar(list.length); }
 
     // ---------- he touches a ring ----------
     const swings = new Map();
@@ -309,7 +310,7 @@ export function createStrip(g) {
     // What there is to be done here now.
     function next() {
       const id = focus, { nuts: n, kind } = SPOTS[id];
-      pullOf = null; ratchet = null;
+      pullOf = null; ratchet = null; told = min(told, 0.02);
       if (kind === "lid") { phase = "pull"; wrench.want = 0; once("open", SAYS.open, 3); return; }
       if (strip.rusty(c, st, id)) { phase = "hit"; strikeAt = -1; wrench.want = 1; now = null; once("hit", SAYS.hit, 3); return; }
       const list = rest1(id);
@@ -385,7 +386,7 @@ export function createStrip(g) {
     }
     let aimed = 0.5;
     function turn(w) {
-      if (phase !== "nuts" || !now || hop < 1 || wrench.k < 0.55 || !w) return;
+      if (phase !== "nuts" || !now || now.hidden || hop < 1 || wrench.k < 0.55 || !w) return;
       const q = now, k = ratchet;
       idle = 0;
       if (!k.dir) { k.acc += w; if (abs(k.acc) < 0.3) return; k.dir = sign(k.acc); w = k.acc; }
@@ -411,7 +412,7 @@ export function createStrip(g) {
       spend(COST.nut);
       fresh = true;
       const fly = pocket(list, p);
-      if (fly.length) send(fly, p, 0, 40); else drop(q, p, n);
+      if (fly.length) send(fly, p, 0, 52); else drop(q, p, n);
       if (done) return;
       const rest2 = rest1(q.id);
       if (rest2.length) grab(rest2[0]);
@@ -419,7 +420,7 @@ export function createStrip(g) {
     }
     // A nut he has no use for jumps away over the ground.
     const loose = [];
-    function drop(q, p, n) { const m = new T.Mesh(nutOf(), car.strip.skin); m.scale.setScalar(q.r); m.position.copy(p); m.castShadow = true; scene.add(m); loose.push({ m, v: n.clone().multiplyScalar(rnd(0.7, 1.1)).add(V(rnd(-0.3, 0.3), rnd(0.5, 1), rnd(-0.3, 0.3))), w: V(rnd(-14, 14), rnd(-14, 14), rnd(-14, 14)), t: 0, n: 0 }); }
+    function drop(q, p, n) { const m = new T.Mesh(nutOf(), car.strip.skin); m.scale.setScalar(q.r); m.position.copy(p); m.castShadow = true; scene.add(m); loose.push({ m, v: n.clone().multiplyScalar(rnd(0.25, 0.5)).add(v3.setFromMatrixColumn(cam.matrixWorld, 0).multiplyScalar((Math.random() < 0.5 ? -1 : 1) * rnd(0.25, 0.7))).add(V(0, rnd(0.5, 1), 0)), w: V(rnd(-14, 14), rnd(-14, 14), rnd(-14, 14)), t: 0, n: 0 }); }
 
     // ---------- he pulls ----------
     let pullOf = null;
@@ -492,7 +493,7 @@ export function createStrip(g) {
         f.part.g.removeFromParent();
         g.play("strip-burst", 0.9);
         puff(mid, 8, 0.7, f.size * 0.3); flakes(mid, 16, 1, f.size * 0.3);
-        send(f.fly, mid, 0.02, 66);
+        send(f.fly, mid, 0.02, 78);
         return;
       }
       const t = f.t - 0.44, k = 1 - soft((t - 0.1) / 0.3);
@@ -594,7 +595,7 @@ export function createStrip(g) {
       if (!show1) return;
       const kind = phase === "nuts" ? "turn" : phase === "hit" ? "hit" : "pull";
       let x = free.x, y = free.y;
-      if (kind === "hit") { const list = rest1(focus), m = V(); for (const q of list) m.add(nutAt(q)); if (list.length) [x, y] = pixels(m.divideScalar(list.length)); }
+      if (kind === "hit") [x, y] = pixels(target());
       if (kind === "pull") { const lid = focus === "lid", p0 = pixels(inWorld(focus, lid ? spots.lid.mark : spots[focus].at)), a = inWorld(focus, lid ? spots.lid.mark : spots[focus].at), o = v2.set(...spots[focus].out).transformDirection(car.matrixWorld), p1 = pixels(a.addScaledVector(o, 0.3)), d = hypot(p1[0] - p0[0], p1[1] - p0[1]); [x, y] = p0; const dx = lid ? 0 : d > 26 ? ((p1[0] - p0[0]) / d) * 70 : 22, dy = lid ? -70 : d > 26 ? ((p1[1] - p0[1]) / d) * 70 : 66; wayOf.style.setProperty("--x", dx.toFixed(0) + "px"); wayOf.style.setProperty("--y", dy.toFixed(0) + "px"); }
       if (!wayOf.classList.contains(kind)) { wayOf.className = "way " + kind; wayOf.style.setProperty("--r", "78px"); }
       wayOf.style.transform = "translate(" + clamp(x, edge + 40, W - 40).toFixed(1) + "px," + clamp(y, 40, H - 40).toFixed(1) + "px)";
