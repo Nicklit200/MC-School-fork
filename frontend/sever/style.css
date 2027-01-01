@@ -527,7 +527,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #run .life[data-k="low"] .line i { background: #ee4a35; }
 #run .life[data-k="low"] b { background: #a02a1c; color: #fff; }
 #run .life em { position: absolute; left: 3.2em; top: 0; font-size: 1.35em; font-style: normal; font-weight: 600; color: #ff6a55; opacity: 0; }
-#run.bite .life em, #run.nick .life em { animation: loss 1.1s ease-out; }
+#run.bite .life em, #run.graze .life em { animation: loss 1.1s ease-out; }
 @keyframes loss { 0% { opacity: 0; transform: translateY(0.4em); } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-0.5em); } }
 #run .way { position: absolute; left: 50%; top: calc(var(--top) + var(--st)); width: min(42vw, 380px); transform: translateX(-50%); text-align: center; }
 #run .way b { font-size: 1.7em; font-weight: 500; line-height: 1.1; }

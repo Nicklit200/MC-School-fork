@@ -365,14 +365,15 @@ export function createOutcar({ figure, gun = null, look = {}, kit = {}, steady =
     }
   }
   // Smoke comes out of both sides of the bonnet, the more and the darker the less is left of it, and what hangs down or has no air any more strikes sparks.
-  const SMOKE = [0xd4d8d6, 0xb0b2b0, 0x7c7c7a, 0x4c4a48];
+  // Two tones each time, so that one sees it on grass and on tarmac.
+  const SMOKE = [[0xe6eae8, 0xcfd4d2], [0xc6c8c6, 0x8e908e], [0x8c8c8a, 0x3c3a38], [0x55524f, 0x141312]];
   function suffers(dt, c, speed, out) {
     if (out) { for (blown += dt * 24; blown > 1; blown--) steam(0.8); return; }
     const bad = c.hp > 75 ? 0 : clamp((80 - c.hp) / 78);
     for (blown += bad ? dt * (8 + bad * 24) : 0; blown > 1; blown--) {
       const s = random() < 0.62 ? 1 : -1;
-      at(s * (0.72 + random() * 0.15), 0.96, 1 + random() * 1.3);
-      plume.add(A.x, A.y, A.z, -s * (0.5 + random() * 0.8), 0.7 + random() * 0.8, -speed * (0.8 + random() * 0.12), 0.15 + bad * 0.08, 1 + bad * 0.5, SMOKE[min(3, Math.floor(bad * 4))], 0.6 + bad * 0.12, 0.7 + bad * 0.5, SMOKES);
+      at(s * (0.7 + random() * 0.15), 0.98, 1 + random() * 1.2);
+      plume.add(A.x, A.y, A.z, -s * (0.35 + random() * 0.7), 0.8 + random() * 0.9, -speed * (0.84 + random() * 0.1), 0.14 + bad * 0.08, 0.9 + bad * 0.4, SMOKE[min(3, Math.floor(bad * 4))][random() < 0.45 ? 0 : 1], 0.66 + bad * 0.24, 0.6 + bad * 0.5, SMOKES);
     }
     if (!ajar || air > 0) return;
     dragged += speed * dt;
