@@ -162,7 +162,7 @@ describe('Sever table in the game', () => {
     g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
     delete s.table; delete s.watched
     Object.assign(s, { hands: {}, plans: { shotgun: 1, crossbow: 1, rifle: 1, smg: 1, minigun: 1 }, folk: {}, skills: {}, zone: 0, step: 99, town: undefined, built: [{ t: 'gunbench', x: 6, z: 6, rot: 0, grade: 2 }] })
-    for (const k of Object.keys(s.count)) if (/^(craft|table):/.test(k)) delete s.count[k]
+    for (const k of Object.keys(s.count)) if (/^(craft|table|clean):/.test(k)) delete s.count[k]
     Object.assign(s.gear, { gun: null, back: { k: 'pack', n: 1 } })
     s.bag.fill(null)
     s.chest.fill(null)
@@ -226,7 +226,7 @@ describe('Sever table in the game', () => {
   it('gives fifteen in a hundred more for a work without a mistake', () => {
     open('pistol')
     build('pistol')
-    expect([s.gear.gun.w, text('#table .clean')]).toEqual([Math.round(ITEMS.pistol.wear * 1.15), 'Без ошибок: на 15% прочнее'])
+    expect([s.gear.gun.w, text('#table .clean')]).toEqual([Math.round(ITEMS.pistol.wear * 1.15), 'Без ошибок: на 15% прочнее. 1 из 3.'])
     // A smith gets more out of it as well.
     press('have')
     s.skills = { smith: 10 }

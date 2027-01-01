@@ -139,7 +139,8 @@ describe('Sever kits in the game', () => {
       expect(have(k) - had).toBe((r.n || 1) + more)
       expect([t().given.clean, t().bad]).toEqual([true, 0])
       if (one.wear) expect(t().given.w).toBe(Math.round(one.wear * 1.15))
-      expect(s.count['craft:' + k]).toBe(1)
+      // Counted are the pieces: of powder there are three in one go.
+      expect(s.count['craft:' + k]).toBe(r.n || 1)
       expect(s.table?.[k]).toBeUndefined()
     })
     it('comes together under a clumsy thumb as well, and is never lost by it', () => {
