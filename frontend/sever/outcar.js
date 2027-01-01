@@ -434,6 +434,8 @@ export function createOutcar({ figure, gun = null, look = {}, kit = {}, steady =
     disarm() { gun = null; },
     boil() { dead = 0; shake = 1.6; dive[1] += 1.2; hoodV = -7; for (let i = 0; i < 14; i++) steam(1); },
     get revs() { return revs; }, get fog() { return vapour; },
+    // Nothing of it depends on how large the picture is.
+    size() {},
     move(run, dt, cam) {
       clock += dt;
       // He is there: the rules stand still, and he brakes and rolls out.
