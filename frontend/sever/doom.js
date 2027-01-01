@@ -14,11 +14,13 @@ export function shown(lost, places = PLACES) {
   return { list: all.slice(0, n), more: all.length - n };
 }
 const LINE = "Оружие в руках и одежда при вас";
+// How he has got home, and why what was in his backpack has not.
+export const BROUGHT = "Неизвестный принёс вас домой", LEFT = "Рюкзак он не забрал";
 // why: one short line. lost: [thing, how many]. more: something else he has to know, or nothing.
 export function card({ why, lost, more = "", art }) {
   const { list, more: rest } = shown(lost);
   return '<p class="why">' + why + "</p>" + (list.length
-    ? '<h2>Потеряно</h2><ul class="gone">' + list.map(([k, n]) => '<li role="img" aria-label="' + ITEMS[k].name + (n > 1 ? ", " + n : "") + '">' + art(k) + (n > 1 ? "<b>" + n + "</b>" : "") + "</li>").join("") + (rest ? '<li class="rest">и ещё <b>' + rest + "</b></li>" : "") + "</ul>"
+    ? '<h2>' + LEFT + '</h2><ul class="gone">' + list.map(([k, n]) => '<li role="img" aria-label="' + ITEMS[k].name + (n > 1 ? ", " + n : "") + '">' + art(k) + (n > 1 ? "<b>" + n + "</b>" : "") + "</li>").join("") + (rest ? '<li class="rest">и ещё <b>' + rest + "</b></li>" : "") + "</ul>"
     : '<h2 class="none">Рюкзак был пуст</h2>') + "<small>" + LINE + (more && ". " + more) + "</small>";
 }
 // What has got him in the fog, and how far it still was. left: metres, home: was he on his way back. crash: he has not been bitten, he

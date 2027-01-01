@@ -9,6 +9,8 @@
 * { box-sizing: border-box; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 body { margin: 0; background: #131c1a; color: var(--ink); font: 500 clamp(12.5px, calc(var(--u) * 1.32), 19px)/1.35 "Roboto Condensed", "Arial Narrow", "Segoe UI", system-ui, sans-serif; overflow: hidden; }
 canvas { display: block; }
+/* An iPhone that is told its height wrong, see tall.js: the body is as high as the glass, and what is fixed is fixed to it. */
+.tall body { position: absolute; left: 0; top: 0; width: 100%; height: var(--tall); transform: translateZ(0); }
 [hidden] { display: none !important; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 button:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }

@@ -449,7 +449,7 @@ describe('Sever rescue in the game', () => {
     const f = g.spawn('heavy', s.x + 0.9, s.z, { alert: true }), { name } = (FOLK as any).smelter
     f.fond = 1
     for (let i = 0; i < 300 && g.panel.mode !== 'dialog'; i++) { s.hp = Math.min(s.hp, 1); f.x = s.x + 0.9; f.z = s.z; g.update(DT) }
-    expect([text('.dialog h1'), text('.dialog .why'), text('.dialog small').includes(name)]).toEqual(['Вы погибли', 'Причина: громила', true])
+    expect([text('.dialog h1'), text('.dialog .why'), text('.dialog small').includes(name)]).toEqual(['Неизвестный принёс вас домой', 'Причина: громила', true])
     expect(text('.dialog')).not.toMatch(/undefined|null|NaN/)
     choose()
     await until2(() => s.zone === 0 && !g.paused)

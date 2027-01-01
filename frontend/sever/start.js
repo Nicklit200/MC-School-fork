@@ -1,4 +1,7 @@
 import { OPEN } from './saves.js'
+import { install } from './tall.js'
+
+install()
 
 const frame = window.frameElement
 const boot = document.getElementById('boot')
