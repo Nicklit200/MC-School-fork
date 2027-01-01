@@ -99,7 +99,7 @@ describe('Sever kits in the game', () => {
   }
   // How long until something is so. Whoever plays is asked first.
   const until = (stop: () => any, most: number, thumb: (dt: number) => void) => { let sec = 0; while (sec < most && t() && !stop()) { thumb(1 / 60); t()?.step(1 / 60); sec += 1 / 60 } return sec }
-  const clean = () => { delete s.table; for (const k of Object.keys(s.count)) if (/^(craft|table):/.test(k)) delete s.count[k]; robot.fresh(7); load() }
+  const clean = () => { delete s.table; for (const k of Object.keys(s.count)) if (/^(craft|table|clean):/.test(k)) delete s.count[k]; robot.fresh(7); load() }
 
   beforeAll(async () => {
     document.body.innerHTML = readFileSync(resolve(process.cwd(), 'sever/index.html')).toString().replace(/^[\s\S]*<body>/, '').replace(/<script[\s\S]*$/, '')
@@ -239,5 +239,27 @@ describe('Sever kits in the game', () => {
       expect(box[3], 'the words').toBeLessThan(innerHeight - 92)
       expect(Math.max(box[2] - box[0], box[3] - box[1]), 'as large as it can be').toBeGreaterThan(150)
     })
+  })
+  // Three of them are made at benches that have a window and a master of their own, see orders.js.
+  const AT = [['chainsaw', 'saw'], ['fuel', 'garage'], ['powder', 'gunbench']].filter(([k]) => ALL.includes(k)), op = (v: string) => document.querySelector<HTMLButtonElement>('#overlay [data-op="' + v + '"]')
+  const window2 = (tab: string, recipe: string) => { if (g.panel.mode) g.panel.close(true); g.panel.open('craft', { tab, recipe }) }
+  for (const [k, tab] of AT) it(k + ': the table opens at its own bench as well, and what was begun there the old way is finished the old way', () => {
+    window2(tab, k)
+    expect([op('make')?.textContent, op('make')?.disabled, !!op('order:put')]).toEqual([expect.stringContaining('своими руками'), false, true])
+    op('make')!.click()
+    expect([g.table.now?.k, g.job]).toEqual([k, null])
+    until(() => t().phase === 'won', 40, robot.good)
+    run(1.5)
+    t()?.shut(true)
+    // He stands in the same window again and reads that it is ready.
+    expect([g.table.on, g.panel.mode, document.querySelector('#overlay .plan h2')?.textContent]).toEqual([false, 'craft', ITEMS[k].name])
+    expect(have(k)).toBeGreaterThanOrEqual(RECIPES[k].n || 1)
+    const b = s.built.find((v: any) => v.t === tab)
+    b.mine = { k, n: 1, done: 0, t: 2, took: { ...RECIPES[k].cost } }
+    window2(tab, k)
+    expect([!!op('make'), op('order:go')?.textContent]).toEqual([false, expect.stringContaining('Продолжить')])
+    op('order:go')!.click()
+    expect([g.table.on, b.mine.took, g.job?.k ?? k]).toEqual([false, RECIPES[k].cost, k])
+    delete b.mine
   })
 })

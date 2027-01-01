@@ -20,9 +20,9 @@ const stud = (o, hex, a, b, r, up, high = r * 0.6, seg = 8) => o.dish("shiny", h
 const paint = (o, hex, pts, up, kind = "plain") => o.mark(hex, pts, 0, { kind, x: 0.0008 - up, both: false });
 // A tube along some points, [along, down, how thick], and a board between two corners, [along, down, up]: its grain runs along, or down if so said.
 const tube = (o, kind, hex, pts, r, { x = 0, n = 8, tone } = {}) => o.skin(kind, hex, rings(pts.map(([a, b, q = r]) => [a, b, q]), n), { x, worn: 0.2, fade: 0.2, tone });
-function plank(o, hex, [a0, b0, u0], [a1, b1, u1], { seed = 1, down, tone = 1, e = 0 } = {}) {
+function plank(o, hex, [a0, b0, u0], [a1, b1, u1], { seed = 1, down, tone = 1, e = 0, under = 1 } = {}) {
   const [p0, p1] = down ? [a1, a0] : [b0, b1], s = Math.sign(p1 - p0), line = e ? [[p0, u0], [p0, u1 - e], [p0 + s * e, u1], [p1 - s * e, u1], [p1, u1 - e], [p1, u0], [p0, u0]] : [[p0, u0], [p0, u1], [p1, u1], [p1, u0], [p0, u0]], ring = line.flatMap((q) => [q, q]).slice(1, -1), [l0, l1] = down ? [b0, b1] : [a0, a1], mid = [(p0 + p1) / 2, (u0 + u1) / 2];
-  return o.skin("wood", hex, [[l0, 1], [l0, 0], [l0, 0], [l1, 0], [l1, 0], [l1, 1]].map(([l, q]) => ring.map((r) => { const [p, u] = q ? mid : r; return down ? [p, l, u] : [l, p, u]; })), { seed, grain: [1.2, 3.4], tone: (i) => tone * (i < 2 || i > 3 ? 1.15 : 1) });
+  return o.skin("wood", hex, [[l0, 1], [l0, 0], [l0, 0], [l1, 0], [l1, 0], [l1, 1]].map(([l, q]) => ring.map((r) => { const [p, u] = q ? mid : r; return down ? [p, l, u] : [l, p, u]; })), { seed, grain: [1.2, 3.4], tone: (i, j) => tone * (i < 2 || i > 3 ? 1.15 : 1) * (j > ring.length - 3 ? under : 1) });
 }
 
 // ---------- powder: a keg, a funnel, two tins ----------
@@ -32,7 +32,8 @@ function staves(o) {
   const n = 16, at = [-1, -0.97, -0.72, -0.4, 0, 0.4, 0.72, 0.97, 1].map((v) => v * KEG), across = [[0, -0.008], [0.06, 0], [0.5, 0.0014], [0.94, 0], [1, -0.008]];
   for (let k = 0; k < n; k++) o.skin("wood", 0xe2b07a, at.map((a, i) => across.map(([t, h]) => { const w = ((k + 1 - t) / n) * 2 * P, r = belly(a) + h - (i % 8 ? 0 : 0.01); return [a, cos(w) * r, sin(w) * r]; })), { seed: k * 7 + 2, grain: [1.1, 3], tone: (i, j) => (0.88 + 0.34 * die(k * 5 + 3)) * (j % 4 ? 1 : 0.3) });
   for (const s of [-1, 1]) {
-    o.lathe("plain", 0x7a4e2c, s < 0 ? [[0, -KEG + 0.02], [0.112, -KEG + 0.02]] : [[0.112, KEG - 0.02], [0, KEG - 0.02]], 0, { seg: 20 });
+    // Its two ends: the staves stand out over them.
+    for (const [hex, ...l] of [[0xb98450, [0.1085, 0.002], [0.094, 0.002], [0.094, 0.02]], [0x8a5a34, [0.094, 0.02], [0, 0.02]]]) { const q = l.map(([r, d]) => [r, s * (KEG - d)]); o.lathe("plain", hex, s < 0 ? q.reverse() : q, 0, { seg: 24 }); }
     for (const [p, q] of [[0.243, 0.201], [0.17, 0.144]]) {
       const [a0, a1] = s < 0 ? [-p, -q] : [q, p], m = (a0 + a1) / 2, r = belly(m) + 0.005;
       o.lathe("shiny", IRON, [[belly(a0) - 0.002, a0], [belly(a0) + 0.005, a0 + 0.003], [belly(a1) + 0.005, a1 - 0.003], [belly(a1) - 0.002, a1]], 0, { seg: 28 });
@@ -139,25 +140,32 @@ function race(c, v, w, press) {
 }
 
 // ---------- the chainsaw ----------
-const ORANGE = 0xf26a20, COPPER = 0xe08a4c, HUB = [0.232, 0.014], CORD = 0.24, BAR = { a0: 0.4, a1: 0.782, b: 0.034, r: 0.053 }, CORE = [[0.172, 0.022], [0.284, 0.022]], ALL = ["frame", "engine", "hood", "bar", "chain"];
+const ORANGE = 0xf26a20, COPPER = 0xe08a4c, HUB = [0.232, 0.014], CORD = 0.24, BAR = { a0: 0.4, a1: 0.782, b: 0.034, r: 0.053 }, CORE = [0.23, 0.022, -0.032], ALL = ["frame", "engine", "hood", "bar", "chain"];
 const HOOD = [[0.098, -0.07, 0.05], [0.15, -0.118, 0.05], [0.33, -0.118, 0.06], [0.4, -0.075, 0.05], [0.42, 0.03, 0.05], [0.408, 0.1, 0.04], [0.36, 0.13, 0.04], [0.12, 0.13, 0.05], [0.085, 0.08, 0.05]];
 // The line of its bar, so far away from it.
 const nose = (r) => arc(BAR.a1, BAR.b, r, -P / 2, P / 2, 12), around = (r0, r1, a) => [[a, BAR.b - r1], ...nose(r1), [a, BAR.b + r1], [a, BAR.b + r0], ...nose(r0).reverse(), [a, BAR.b - r0]];
 // Once around the bar: along its upper side, around the nose, back below, and around the wheel under the hood: where so much of it is, and
 // which way it goes there.
 const LOOP = (() => { const { a0, a1, b, r } = BAR, l = a1 - a0, all = 2 * l + 2 * P * r; return { all, at(s) { s = ((s % all) + all) % all; if (s < l) return [a0 + s, b - r, 0]; s -= l; if (s < P * r) { const w = s / r - P / 2; return [a1 + cos(w) * r, b + sin(w) * r, w + P / 2]; } s -= P * r; if (s < l) return [a1 - s, b + r, P]; const w = (s - l) / r + P / 2; return [a0 + cos(w) * r, b + sin(w) * r, w + P / 2]; } }; })();
+// Before that it lies there as one long loop, as somebody has dropped it: as long as the way around the bar.
+const LAZY = (() => {
+  const n = 120, l = Array.from({ length: n }, (_, i) => { const w = (i / n) * 2 * P - P / 2; const r = 1 + 0.16 * sin(w) ** 2 * cos(w) ** 2 + 0.05 * sin(3 * w + 1); return [0.1 * cos(w) * r + 0.016 * sin(2 * w), 0.18 * sin(w) * r]; }), far = [0];
+  l.forEach((p, i) => { const q = l[(i + 1) % n]; far.push(far[i] + hypot(q[0] - p[0], q[1] - p[1])); });
+  const k = LOOP.all / far[n];
+  return (s) => { const d = ((((s / k) % far[n]) + far[n]) % far[n]), i = max(0, far.findIndex((v) => v > d) - 1), a = l[i], b = l[(i + 1) % n], u = (d - far[i]) / (far[i + 1] - far[i] || 1); return [0.59 + mix(a[0], b[0], u) * k, BAR.b + mix(a[1], b[1], u) * k, Math.atan2(b[1] - a[1], b[0] - a[0])]; };
+})();
 // Two kinds of links, every second one carries a tooth that looks outwards: three corners after the other, [along, out, up].
 const LINKS = 42, TOOTH = 30, LINK = [0, 1].map((odd) => {
   const tri = [], brick = (x0, x1, y0, y1, z, k = 0) => { const [a, b, c, d, e, f, g, h] = [[x0, y0, z], [x1, y0, z], [x1 - k, y1, z], [x0, y1, z], [x0, y0, -z], [x1, y0, -z], [x1 - k, y1, -z], [x0, y1, -z]]; for (const [p, q, r, s] of [[a, d, c, b], [d, h, g, c], [a, b, f, e], [b, c, g, f], [a, e, h, d]]) tri.push(p, r, q, p, s, r); };
   if (odd) { brick(-0.0115, 0.0115, -0.009, 0.006, 0.011); brick(-0.0105, 0.0085, 0.006, 0.021, 0.0062, 0.011); } else brick(-0.0125, 0.0125, -0.0075, 0.0055, 0.0085);
   return tri;
 }), WHOSE = Array.from({ length: LINKS }, (_, i) => LINK[i % 2].map((_, k) => [i, k])).flat();
-// run: how far it has run around the bar, lie: how much of it lies there already: before that it is a bracelet of three turns.
+// run: how far it has run around the bar, lie: how much of it lies there already.
 function links(run, lie = 1) {
   const n = WHOSE.length * 3, pos = new Float32Array(n), nor = new Float32Array(n), step = LOOP.all / LINKS;
   let e = 0;
   for (let i = 0; i < LINKS; i++) {
-    const v = soft(span(lie, (1 - i / LINKS) * 0.5, (1 - i / LINKS) * 0.5 + 0.5)), [a1, b1, w1] = LOOP.at(i * step + run), t = (i / LINKS) * 5.6 * P, r = mix(0.082, 0.04, i / LINKS) + 0.006 * sin(i * 1.3), w0 = t + P / 2, w = w0 + ((((w1 - w0 + P) % (2 * P)) + 2 * P) % (2 * P) - P) * v, a = mix(0.59 + cos(t) * r * 1.15, a1, v), b = mix(BAR.b + sin(t) * r, b1, v), up = mix(0.057 + 0.02 * (i / LINKS) + 0.005 * die(i), 0.055, v) + 0.06 * sin(v * P), c = cos(w), s = sin(w), l = LINK[i % 2];
+    const first = ((i + 31) % LINKS) / LINKS, v = soft(span(lie, first * 0.5, first * 0.5 + 0.5)), [a1, b1, w1] = LOOP.at(i * step + run), [a0, b0, w0] = LAZY(i * step), w = w0 + ((((w1 - w0 + P) % (2 * P)) + 2 * P) % (2 * P) - P) * v, a = mix(a0, a1, v), b = mix(b0, b1, v), up = 0.055 + 0.07 * sin(v * P), c = cos(w), s = sin(w), l = LINK[i % 2];
     for (let k = 0; k < l.length; k += 3) {
       const p = [0, 1, 2].map((q) => { const [x, y, z] = l[k + q]; return [-(z + up), a + x * c + y * s, b + x * s - y * c]; }), u = p[1].map((q, j) => q - p[0][j]), q = p[2].map((q2, j) => q2 - p[0][j]), m = [u[1] * q[2] - u[2] * q[1], u[2] * q[0] - u[0] * q[2], u[0] * q[1] - u[1] * q[0]], d = hypot(...m) || 1;
       for (const z of p) for (let j = 0; j < 3; j++) { pos[e] = z[j]; nor[e++] = m[j] / d; }
@@ -166,7 +174,7 @@ function links(run, lie = 1) {
   return { pos, nor };
 }
 // Its teeth are dull before the file has been there and white after it. sharp: how far that is, from the hood to the nose.
-const DULL = lin(0x6a5f52), WHITE = lin(0xf4f8fa), PLATES = [lin(0x31383d), lin(0x59636a)];
+const DULL = lin(0x6b5440), WHITE = lin(0xf4f8fa), PLATES = [lin(0x20262a), lin(0x454f56)];
 const tooth = (sharp) => (i, k, at) => (i % 2 && k >= TOOTH ? blend(DULL, WHITE, span(sharp * 1.15 - span(at, BAR.a0, BAR.a1 + 0.05), 0, 0.12)) : times(PLATES[i % 2], k % TOOTH < 6 ? 1.15 : 0.85));
 function chained(g, run, lie, sharp) {
   let m = null;
@@ -429,8 +437,8 @@ export const KIT = {
           // Iron at the corners with a nail in each: at first they stand a little too high.
           for (const [i, [a, b]] of [[-1, 1], [1, 1], [-1, -1], [1, -1]].entries()) {
             const q = o.own("+iron" + i, [a * HALF, b * SIDE, -HIGH]), [x, y] = [a * (HALF + 0.002), b * (SIDE + 0.002)];
-            q.slab("shiny", 0x66737b, [[0.016, 0.016], [-0.058, 0.016], [-0.058, -0.0145], [-0.0145, -0.0145], [-0.0145, -0.058], [0.016, -0.058]].map(([p, d]) => [x + a * p, y + b * d]), 0.075, { x: -HIGH + 0.028, bevel: 0.005 });
-            q.dish("shiny", 0xe2e8eb, [[0.0045, HIGH - 0.06], [0.0045, HIGH + 0.021], [0.0135, HIGH + 0.0215], [0.0135, HIGH + 0.027], [0, HIGH + 0.031]], x, y, { seg: 10 });
+            q.slab("shiny", 0x66737b, [[0.016, 0.016], [-0.058, 0.016], [-0.058, -0.0145], [-0.0145, -0.0145], [-0.0145, -0.058], [0.016, -0.058]].map(([p, d]) => [x + a * p, y + b * d]), 0.07, { x: 0.0345 - HIGH, bevel: 0.005 });
+            q.dish("shiny", 0xe2e8eb, [[0.0045, HIGH - 0.06], [0.0045, HIGH + 0.001], [0.0135, HIGH + 0.0015], [0.0135, HIGH + 0.0065], [0, HIGH + 0.0105]], x, y, { seg: 10 });
           }
         },
         act: { sec: 0.62, sound: "mach-boards", show(u, c) { stand(c, u); for (let i = 0; i < 4; i++) gone(c, "+iron" + i, u < 0.86); drive(c, [0, 0, 0, 0]); } },
@@ -452,8 +460,8 @@ export const KIT = {
         id: "lid", name: "Крышка", at: [-210, 70, 0], from: [0, -0.1], sound: "wood",
         draw(o) {
           const q = o.own("lid", [0, -SIDE - 0.016, -HIGH]), [A, B] = [HALF + 0.022, SIDE + 0.024], up = HIGH + 0.024;
-          for (let i = 0; i < 4; i++) plank(q, PINE[(i * 3) % 4], [-A, -B + (i * B) / 2 + 0.0015, HIGH + 0.001], [A, -B + ((i + 1) * B) / 2 - 0.0015, up], { seed: i * 4 + 3, tone: 1 + 0.14 * die(i + 9), e: 0.004 });
-          for (const a of [-0.19, 0.19]) plank(q, 0xffe0ac, [a - 0.02, -SIDE + 0.03, HIGH - 0.016], [a + 0.02, SIDE - 0.03, HIGH + 0.002], { down: true, seed: 8, tone: 1.3 });
+          for (let i = 0; i < 4; i++) plank(q, PINE[(i * 3) % 4], [-A, -B + (i * B) / 2 + 0.0015, HIGH + 0.001], [A, -B + ((i + 1) * B) / 2 - 0.0015, up], { seed: i * 4 + 3, tone: 1 + 0.14 * die(i + 9), e: 0.004, under: 2 });
+          for (const a of [-0.19, 0.19]) plank(q, 0xffe0ac, [a - 0.02, -SIDE + 0.03, HIGH - 0.016], [a + 0.02, SIDE - 0.03, HIGH + 0.002], { down: true, seed: 8, tone: 1.2, under: 2.4 });
           // Two straps with their buckles, and a nail at every end of a board.
           for (const a of [-0.118, 0.118]) {
             q.slab("leather", LEATHER, box(a - 0.021, -B - 0.003, a + 0.021, B + 0.006), 0.008, { x: -up - 0.003, bevel: 0.0025, steps: 1 }).slab("leather", LEATHER, box(a - 0.021, B, a + 0.021, B + 0.008), 0.11, { x: -HIGH + 0.024, bevel: 0.002, steps: 1 });
@@ -576,7 +584,7 @@ export const KIT = {
           for (let i = 0; i < 20; i++) t.slab("shiny", 0xf2f6f8, moved([[FAR - 0.008, -0.012], [FAR + 0.014, 0], [FAR + 0.011, 0.011], [FAR - 0.008, 0.018]], ...a, (i / 20) * 2 * P), 0.013, { x: -X, bevel: 0.002, steps: 1, worn: 1 });
           for (let i = 0; i < 4; i++) paint(paint(t, 0x59646b, moved(bow(0, 0, 0.118, 0.13, 0.25, 1.05, 7), ...a, i * P / 2), X + 0.0074), 0x242a2e, circle(a[0] + cos(i * P / 2 + 1.3) * 0.165, a[1] + sin(i * P / 2 + 1.3) * 0.165, 0.0075, 10), X + 0.0078);
           l.dish("shiny", RED, [[0.079, X + 0.006], [0.078, X + 0.0105], [0.07, X + 0.0115], [0.04, X + 0.0115]], ...a, { seg: 30 }).dish("shiny", 0xbcc7cc, [[0.043, X + 0.01], [0.043, X + 0.015], [0.039, X + 0.0175], [0, X + 0.0175]], ...a, { seg: 24 });
-          for (let i = 0; i < 3; i++) paint(l, CREAM, moved([...arc(0, 0, 0.0635, 0.1, 1.25, 8), [0.07 * cos(1.25), 0.07 * sin(1.25)], [0.0595 * cos(1.53), 0.0595 * sin(1.53)], [0.049 * cos(1.25), 0.049 * sin(1.25)], ...arc(0, 0, 0.055, 1.25, 0.1, 8)], ...a, (i * 2 * P) / 3), X + 0.0124);
+          for (let i = 0; i < 3; i++) paint(l, CREAM, moved([...arc(0, 0, 0.0635, 0.1, 1.25, 8), [0.07 * cos(1.25), 0.07 * sin(1.25)], [0.0595 * cos(1.53), 0.0595 * sin(1.53)], [0.049 * cos(1.25), 0.049 * sin(1.25)], ...arc(0, 0, 0.055, 1.25, 0.1, 8)].map(([p, q]) => [p, -q]).reverse(), ...a, (i * 2 * P) / 3), X + 0.0124);
           o.own("nut", [...a, -X]).slab("shiny", 0x424c53, circle(...a, 0.0285, 6, 0.2), 0.022, { x: -X - 0.0275, bevel: 0.005, worn: 1 }).dish("shiny", PALE, [[0.0115, X + 0.036], [0.0115, X + 0.0405], [0, X + 0.042]], ...a, { seg: 12 });
           // What is only there while it runs: teeth that are one, a ring of light, sparks.
           const band = (q, hex, r0, r1, up) => { for (const s of [0, 1]) paint(q, hex, bow(...a, r0, r1, s * P, (s + 1) * P, 24), up, "glow"); };
@@ -644,13 +652,15 @@ export const KIT = {
       {
         id: "engine", name: "Мотор", at: [250, 44, 0], from: [0, -0.06, -0.1], sound: "steel",
         draw(o) {
-          for (let i = 0; i < 6; i++) { const e = i % 5 ? 0.006 : 0; o.slab("shiny", i % 5 ? 0x86a0af : 0x9cb3c0, box(0.122 + e, -0.064 + i * 0.011, 0.338 - e, -0.0575 + i * 0.011), 0.09, { x: -0.012, bevel: 0.0025, steps: 1 }); }
-          o.slab("shiny", 0x56707f, box(0.136, -0.058, 0.324, 0), 0.07, { x: -0.012, bevel: 0.004, steps: 1 });
-          o.slab("shiny", 0x7390a0, [[0.13, 0.05], [0.33, 0.05], [0.336, 0.105, 0.03], [0.29, 0.122, 0.03], [0.17, 0.122, 0.03], [0.124, 0.105, 0.03]], 0.08, { x: -0.006, bevel: 0.012, fine: 0.04, ink: steel(3) }).dish("shiny", 0xc3cdd2, [[0.028, 0.045], [0.028, 0.049], [0.024, 0.053], [0.013, 0.053], [0.012, 0.049], [0, 0.049]], 0.23, 0.086, { seg: 20 });
+          for (let i = 0; i < 4; i++) { const e = i % 3 ? 0.006 : 0; o.slab("shiny", i % 3 ? 0x86a0af : 0x9cb3c0, box(0.118 + e, -0.064 + i * 0.011, 0.342 - e, -0.0575 + i * 0.011), 0.09, { x: -0.012, bevel: 0.0025, steps: 1 }); }
+          o.slab("shiny", 0x3c4f5a, box(0.14, -0.05, 0.32, 0.08), 0.05, { x: 0.006, bevel: 0.004, steps: 1 });
+          o.slab("shiny", 0x7390a0, [[0.128, 0.066], [0.332, 0.066], [0.338, 0.11, 0.03], [0.296, 0.128, 0.03], [0.164, 0.128, 0.03], [0.122, 0.11, 0.03]], 0.08, { x: -0.006, bevel: 0.012, fine: 0.04, ink: steel(3) }).dish("shiny", 0xc3cdd2, [[0.022, 0.045], [0.022, 0.049], [0.018, 0.053], [0.01, 0.053], [0.009, 0.049], [0, 0.049]], 0.23, 0.097, { seg: 18 });
           // Between two cheeks of steel a bare iron core: there the copper goes around. Its end is waiting for him.
-          for (const a of [0.158, 0.298]) o.slab("shiny", 0xcfd8dd, box(a - 0.008, -0.006, a + 0.008, 0.05), 0.084, { x: -0.02, bevel: 0.004 });
-          o.rod("shiny", 0x6a767d, 0.16, 0.296, CORE[0][1], 0.0185, { x: -0.034, seg: 12 });
-          o.own("tail", [0.168, 0.01, -0.05]).wire("shiny", COPPER, [[-0.05, 0.168, 0.012], [-0.058, 0.16, 0], [-0.062, 0.146, -0.006], [-0.06, 0.136, 0.006], [-0.056, 0.142, 0.018]], 0.0052, 6);
+          for (const a of [0.136, 0.324]) o.slab("shiny", 0xcfd8dd, box(a - 0.008, -0.018, a + 0.008, 0.06), 0.084, { x: -0.02, bevel: 0.004 });
+          o.rod("shiny", 0x7c8890, 0.138, 0.322, CORE[1], 0.0165, { x: CORE[2], seg: 12 });
+          const turns = 15, [c0, c1] = [0.146, 0.314];
+          o.own("coil", [0, CORE[1], CORE[2]]).lathe("shiny", COPPER, Array.from({ length: turns * 2 + 1 }, (_, i) => [i % 2 ? 0.0265 : 0.021, mix(c0, c1, i / (turns * 2))]), CORE[1], { x: CORE[2], seg: 12 });
+          o.own("tail", [0, CORE[1], CORE[2]]).wire("shiny", 0xffa866, [[0, 0.022], [0.02, 0.026], [0.036, 0.034], [0.044, 0.05], [0.04, 0.066], [0.03, 0.072], [0.024, 0.062], [0.03, 0.052]].map(([up, d], i) => [CORE[2] - up, i * 0.0022, CORE[1] + d]), 0.0054, 6);
           // The plug, and the pipe for the smoke.
           o.slab("plain", 0xf1ead9, box(0.222, -0.088, 0.24, -0.062), 0.018, { x: -0.03, bevel: 0.005 }).slab("plain", BLACK, box(0.216, -0.104, 0.246, -0.084), 0.026, { x: -0.03, bevel: 0.006 });
           paint(o.slab("shiny", 0xb9c4ca, [[0.33, -0.05], [0.392, -0.05, 0.012], [0.398, -0.012, 0.012], [0.33, -0.004]], 0.06, { x: -0.02, bevel: 0.01 }), PITCH, circle(0.376, -0.031, 0.0095, 12), 0.0506);
@@ -658,8 +668,14 @@ export const KIT = {
         // It jumps on its rubber feet and coughs.
         act: { sec: 0.42, sound: "mach-cough", show(u, c) { const h = u > 0.02 && u < 1 ? abs(cos(u * 2.5 * P)) * exp(-u * 4) * 0.05 : 0; c.body.position.set(-h, 0, -h * 0.5); beat(c, "cough", u > 0.24, () => { for (let i = 0; i < 3; i++) c.dust(0.38 + i * 0.02, -0.06 - i * 0.02, 1, 0x3c3d42); }); } },
         then: {
-          do: "wind", text: "Намотайте медь", what: "rope", tool: "hand", path: CORE, r: [0.0185, 0.0185], x: -0.034, thick: 0.019, turns: 3, hex: COPPER, sound: "mach-copper",
-          show(u, c) { c.hide(c.own("tail"), u >= 1); if (c.live && u >= 1) { c.play("mach-zap"); c.sparks(...CORE[1], 9, 0x9fd6ff); c.sparks(...CORE[0], 4, 0xffc08a); } },
+          do: "turn", text: "Намотайте медь", tool: "hand", at: CORE.slice(0, 2), r: 0.06, turns: 2.5, sound: "mach-copper",
+          show(u, c) {
+            // Turn beside turn from the left to the right, and the end of the wire goes around with his finger.
+            const coil = c.own("coil"), tail = c.own("tail");
+            c.hide(coil, u <= 0); if (u > 0) c.come(coil, u, [[0.14, 0], [0.32, 0]]);
+            c.slide(tail, mix(0.146, 0.314, u), 0); tail.rotation.y = u < 1 ? -u * 5 * P : 0.5;
+            if (c.live && u >= 1) { c.play("mach-zap"); c.sparks(0.31, CORE[1], 9, 0x9fd6ff); c.sparks(0.15, CORE[1], 4, 0xffc08a); }
+          },
         },
       },
       {
@@ -724,7 +740,7 @@ export const KIT = {
           gone(chain, "_line", fast < 0.35 || last); if (fast >= 0.35) c.fade(line, min(0.9, fast * (0.66 + 0.24 * random())));
           tremble(c, last ? 0 : 0.008 * rough * fast);
           if (fast > 0.3) c.quake(rough);
-          if (t > next && t < 1.1) { next = t + 0.08; c.dust(0.41 + 0.06 * random(), -0.08 - 0.06 * random(), 1, 0x93a8c4); }
+          if (t > next && t < 1.2) { next = t + 0.06; c.dust(0.4 + 0.08 * random(), -0.07 - 0.1 * random(), 1, 0x8aa2c2); if (random() < 0.3) c.steam(0.42, -0.1); }
           if (t < 0.9 && random() < 0.3) c.sparks(BAR.a1 + 0.05, BAR.b, 1, 0xfff0d0);
         });
       },
