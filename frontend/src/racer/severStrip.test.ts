@@ -408,7 +408,9 @@ describe('Sever strip, what goes on around him', () => {
     beside(c, c.m.hw + 0.4, c.m.axle); run(0.3)
     g.strips.open(c); run(1)
     // Out in the open, so far away: nobody hears anything through the wall of a house.
-    const open = (d: number) => { for (let i = 0; i < 32; i++) { const a = Math.atan2(s.x - c.x, s.z - c.z) + ((i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI) / 16, p = { x: s.x + Math.sin(a) * d, z: s.z + Math.cos(a) * d, l: 0 }; if (!g.world.blocked(p.x, p.z, 0.5, null, 0) && !g.world.between(p, { x: s.x, z: s.z, l: 0 }) && !g.world.inHouse(p.x, p.z, 0)) return p } throw new Error('no room') }
+    // And he can walk straight to him: who has to go around a hedge first may lose him on the way.
+    const straight = (p: any) => [0.15, 0.3, 0.45, 0.6, 0.75, 0.88].every((t) => !g.world.blocked(p.x + (s.x - p.x) * t, p.z + (s.z - p.z) * t, 0.4, null, 0))
+    const open = (d: number) => { for (let i = 0; i < 32; i++) { const a = Math.atan2(s.x - c.x, s.z - c.z) + ((i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI) / 16, p = { x: s.x + Math.sin(a) * d, z: s.z + Math.cos(a) * d, l: 0 }; if (!g.world.blocked(p.x, p.z, 0.5, null, 0) && !g.world.between(p, { x: s.x, z: s.z, l: 0 }) && !g.world.inHouse(p.x, p.z, 0) && straight(p)) return p } throw new Error('no room') }
     const from = open(7), foe = g.spawn('walker', from.x, from.z, {})
     foe.alert = false; foe.face = Math.atan2(foe.x - s.x, foe.z - s.z)
     const red = () => Math.max(...[...document.querySelectorAll<HTMLElement>('#strip .edge')].map((e) => +e.style.getPropertyValue('--a') || 0)), far = Math.hypot(foe.x - s.x, foe.z - s.z)
