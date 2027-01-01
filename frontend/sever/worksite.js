@@ -11,6 +11,7 @@ import { machine } from "./fittings.js";
 import { isBig } from "./halls.js";
 import { scenery } from "./models.js";
 import { topOfHouse, wings } from "./wings.js";
+import { furnishings } from "./storeroom.js";
 import { tree } from "./props.js";
 import { FARM, PINES, PIT, PORT, SHEDS, TERRACE, VERANDA, WINGS } from "./plot.js";
 
@@ -107,9 +108,13 @@ export function raise(g, id, level, o = {}) {
     if (level < 2) { b.on({ name: "stub" }, () => b.at(3.2, -7.5).box("*metal", iron, 0, top - 0.25, 0, 0.5, 0.3, 0.6).cyl("*metal", 0x59646b, 0, top, 0, 0.06, 0.8, 8).box("*metal", iron, 0, top + 0.72, 0, 0.22, 0.2, 0.2)); root.add(b.mesh()); }
     else { b.on({ name: "ropes" }, () => { for (const [x, z] of [[2.6, 2.2], [-2.6, 2.2], [0, -2.6]]) b.at(0, 0).rod("*metal", 0x8c979c, 0, 3.52, 0, x, -1.5, z, 0.008, 3); }); const g3 = b.mesh(); g3.position.set(1.6, top, -7.5); items.push({ name: "ropes", turn: 0, q: {}, l: 0, x: 1.6, z: -7.5, g: g3, home: g3.position.clone(), wall: true, box: new T.Box3(), size: V(1, 1, 1), mid: V(1.6, top + 1, -7.5), fires: [], glow: glimmer(g3), prims: [], whole: true }); }
   }
+  // What stands in the storehouse behind the hall: boards, a stall, a rail, benches, see storeroom.js. The gallery comes into a room that is
+  // full of them already, and the crates for the ore he puts there himself, see scripts.js.
+  const own = id === "store" && level > 1;
+  if (own) for (const { name, x, z, turn, g: g3 } of furnishings(level)) { g3.updateMatrixWorld(true); if (level > 3 && name !== "stand") { root.add(g3); continue; } if (level === 3 && name === "metal") continue; const box = new T.Box3().setFromObject(g3); items.push({ name, turn: 0, yaw: turn, q: {}, l: 0, x, z, g: g3, home: g3.position.clone(), wall: false, box, size: box.getSize(V()), mid: box.getCenter(V()), fires: [], glow: glimmer(g3), prims: [], station: true, shine: [] }); }
   // The stations of this part are things of their own as well: machines, beds, shelves, hens, the shaft.
   for (const q of stations({ ruins: [] }, { ...START, [id]: level })) {
-    if (q.mod !== id || id === "fence" || !(isBig(q.t) || SCENE.includes(q.t))) continue;
+    if (q.mod !== id || id === "fence" || own || !(isBig(q.t) || SCENE.includes(q.t))) continue;
     const g3 = isBig(q.t) ? machine(q.t, q.grade || 0, 3) : scenery(q.t, q.t === "field" ? { crop: ["cabbage", "corn", "gourd", "potato"][q.i], step: 3 } : 3), was = level > 1 && stations({ ruins: [] }, { ...START, [id]: level - 1 }).some((v) => v.t === q.t && v.i === q.i && abs(v.x - q.x) < 0.3 && abs(v.z - q.z) < 0.3 && (v.grade || 0) === (q.grade || 0));
     g3.position.set(q.x, W.floorAt(q.x, q.z, 0), q.z);
     g3.rotation.y = q.rot;

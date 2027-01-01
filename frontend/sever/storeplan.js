@@ -222,7 +222,7 @@ const behind = (q) => (q.turn ? { x: q.back - 0.1, d: q.x - q.back + 0.1 + q.d }
 // ---------- who stands where just now ----------
 // Where a thing may lie when its own place is not there on this level, or is taken: what suits it best comes first.
 const ELSE = { arms: ["hook", "keg"], tools: ["hook", "stand", "keg"], food: ["food", "board", "parts", "big", "floor"], wood: ["floor", "board", "big"], metal: ["floor", "board", "parts", "big"], iron: ["floor", "big", "board"], soft: ["board", "parts", "big", "food", "floor"], parts: ["parts", "board", "big", "food", "floor"], big: ["big", "floor", "board", "parts"] };
-const LONG = ["spear", "fork"], GUNS = ["rifle", "shotgun", "smg", "crossbow", "carbine", "minigun", "pistol", "zipgun"];
+const GUNS = ["rifle", "shotgun", "smg", "crossbow", "carbine", "minigun", "pistol", "zipgun"];
 const wants = (k) => { const { slot } = ITEMS[k]; return slot === "feet" || slot === "back" ? ["foot", "fold"] : slot === "head" ? ["head", "fold"] : WEARS.includes(slot) ? ["hanger", "fold"] : single(k) && GUNS.includes(k) ? ["hook", "gun", "keg", "stand"] : ELSE[sortOf(k)]; };
 // A thing keeps its place as long as it is there, and whoever comes later takes what is free: nothing ever moves because of something else.
 // of(k, i): the place of the i-th piece of a single kind, or the one of a whole pile. Nothing when there is no room for one more: then those
@@ -261,4 +261,3 @@ export function scene(list, level, places = createPlaces(level)) {
   }
   return out;
 }
-export const LONGS = LONG, round3 = (v) => round(v * 1e3) / 1e3;

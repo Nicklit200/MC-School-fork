@@ -31,6 +31,8 @@ import * as people from '../../sever/people.js'
 // @ts-ignore: plain JS game module
 import { PLAN, jobs, partsOf } from '../../sever/halls.js'
 // @ts-ignore: plain JS game module
+import { solidsOf } from '../../sever/storeplan.js'
+// @ts-ignore: plain JS game module
 import { machine } from '../../sever/fittings.js'
 // @ts-ignore: plain JS game module
 import { EDGE, createWorld } from '../../sever/world.js'
@@ -124,10 +126,12 @@ describe('Sever settlement: the big buildings', () => {
   it('stands in its wing of the great house, and everybody gets to his work in it', () => {
     for (const t of BIG) {
       const me = intoHouse(game({}, { built: [at(t)], town: { at: 1 } })) as any, w = createWorld(new Group(), me, true), o = w.objects.find((v: any) => v.t === t), out = { x: 2, z: 5 }
-      expect([!!o, o.parts.length], t).toEqual([true, PLAN[t].solid.length])
+      // What stands in the storehouse are things of their own, each with a word for his hand, see storeplan.js.
+      const own = t === 'barn' ? w.objects.filter((v: any) => v.store === 'chest' && !v.hid) : partsOf(o)
+      expect([!!o, own.length], t).toEqual([true, t === 'barn' ? solidsOf(me.estate.store).length : PLAN[t].solid.length])
       for (const p of jobs(o)) expect([w.blocked(p.x, p.z, 0.22), w.joined(p, out, 'hero'), w.joined(p, out, 'foe')], t + JSON.stringify(p)).toEqual([false, true, true])
       // What stands in it stops him.
-      expect(w.blocked(partsOf(o)[0].x, partsOf(o)[0].z, 0.1), t).toBe(true)
+      for (const q of own) expect(w.blocked(q.x, q.z, 0.1), t).toBe(true)
     }
   }, 60000)
 

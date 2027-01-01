@@ -130,6 +130,8 @@ const DRAW = {
     for (const s of [-1, 1]) for (const v of [0.03, q.d - 0.03]) b.box(m, post, s * (w / 2 - 0.02), 0, v, 0.045, 1.02, 0.05);
     for (const y of [0.05, 0.46, 0.88]) b.box(m, hex, 0, y, q.d / 2, w, 0.04, q.d);
     b.bar(m, hex, -w / 2 + 0.03, 0.06, 0.01, w / 2 - 0.03, 0.96, 0.01, 0.05, 0.018);
+    // A dark back, so that one sees what stands on the light boards.
+    if (!old) b.box("grain", 0x6a4830, 0, 0.06, 0.012, w - 0.05, 0.94, 0.02);
     // Somebody mended it with fresh wood.
     if (old) b.box("wood", 0xf0d09a, 0.06, 0.5, 0.01, w * 0.8, 0.09, 0.02, 0, 0, 0.07).box("wood", 0xf0d09a, w * 0.2, 0.885, q.d / 2, w * 0.3, 0.042, q.d + 0.01);
   },
@@ -170,22 +172,34 @@ function carpet(b, level) {
   b.at(x, mid, 0, 0).box("fabric", main, 0, 0, 0, w, 0.022, l);
   for (const s of [-1, 1]) b.box("fabric", edge, s * (w / 2 - 0.07), 0, 0, 0.05, 0.025, l - 0.1).box("fabric", edge, 0, 0, s * (l / 2 - 0.06), w, 0.025, 0.05).box("fabric", edge, s * (w / 2 - 0.15), 0, 0, 0.016, 0.0245, l - 0.24);
 }
-// Everything that stands there when the storehouse is empty. wall: "north", "west" or "" for what stands on the floor.
+// Everything that stands there when the storehouse is empty. which: "north", "west" or "" for what stands on the floor, or a question to
+// every piece of it.
 const wallOf = (q) => (q.id === "iron" || q.id === "soft" || q.id === "parts" ? "" : ["arms", "tools", "food", "wear", "deck", "hooks", "ladder"].includes(q.id) ? (q.turn ? "west" : "north") : "");
-export function furniture(level, wall) {
-  const b = new Batch(), plan = planOf(level);
+const RUNNER = { id: "carpet" };
+export function furniture(level, which) {
+  const b = new Batch(), plan = planOf(level), wants = typeof which === "function" ? which : (q) => wallOf(q) === which;
   b.base = FLOOR;
   apart(5300 + level, () => {
-    for (const q of plan.units) if (wallOf(q) === wall) {
+    for (const q of plan.units) if (wants(q)) {
       DRAW[q.id]?.(b, q, plan);
       if (q.id === "arms" || q.id === "tools") pegs(b, q, plan, q.id === "tools" ? 0x6a9890 : null, q.id === "tools" ? 0xc8d0d4 : BRASS);
       if (q.id === "arms" && level > 2) { at(b, q); for (const i of level > 3 ? [0, 1, 2] : [1]) lampOver(b, -q.w / 2 + q.pole + q.third * (i + 0.5), plan.room.top - 0.06, 0.22, i === 1 ? q.third * 0.7 : q.third * 0.5); }
     }
     let n = 0;
-    for (const [k, p] of [...plan.own].filter(([id, p]) => !id.includes("#") && p.form === undefined).concat(Object.entries(plan.free).flatMap(([sort, l]) => l.filter((p) => !p.form).map((p) => ["", { ...p, sort }])))) { n++; if (wallOf(plan.units.find((q) => q.id === p.unit && (q.id !== "deck" || q.turn === p.turn)) || {}) === wall) holder(b, k, p, n); }
-    if (!wall) carpet(b, level);
+    for (const [k, p] of [...plan.own].filter(([id, p]) => !id.includes("#") && p.form === undefined).concat(Object.entries(plan.free).flatMap(([sort, l]) => l.filter((p) => !p.form).map((p) => ["", { ...p, sort }])))) { n++; if (wants(plan.units.find((q) => q.id === p.unit && (q.id !== "deck" || q.turn === p.turn)) || {})) holder(b, k, p, n); }
+    if (wants(RUNNER)) carpet(b, level);
   });
   return b.mesh();
+}
+
+// The same for the scene in which he builds it himself: piece by piece, each around its own middle. See worksite.js.
+export function furnishings(level) {
+  return [...planOf(level).units, RUNNER].map((q) => {
+    const body = furniture(level, (v) => v === q), g = new T.Group(), { x = 1.1, z = -14, turn = 0 } = q;
+    body.position.set(-x, -FLOOR, -z); body.updateMatrix();
+    g.add(body); g.position.set(x, FLOOR, z);
+    return { name: q.id, x, z, turn, g };
+  }).filter((q) => q.g.children[0].children.length);
 }
 
 // ---------- the things ----------
@@ -337,7 +351,7 @@ export function createStoreroom({ s, W, root, level }) {
     if (glow) glow.material.opacity = 0.86 + sin(now * 1.9) * 0.14;
     const sees = looks();
     // In there the picture comes nearer and looks a little more at the show than at him. In the hall only when he stands before it.
-    const show = !sees ? null : room ? [-0.1, room.in[1] + 2.5] : corners.find(([x, z]) => hypot(s.x - x, s.z - z) < 1.9);
+    const show = !sees ? null : room ? [-0.1, room.in[1] + 2.5] : corners.find(([x, z]) => hypot(s.x - x, s.z - z) < 2.2);
     k += ((show ? 1 : 0) - k) * min(1, dt * 2.4);
     if (show) ["x", "z"].forEach((c, i) => { eye[c] += (max(-1.5, min(1.5, (show[i] - s[c]) * 0.34)) - eye[c]) * min(1, dt * 4); });
     let done = false;
