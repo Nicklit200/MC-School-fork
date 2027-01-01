@@ -23,7 +23,8 @@ const OWN = {
   powder: 6, wrench: 30, fuel: 15,
   skewer: 8, omelet: 8, broth: 10, ragout: 12, porridge: 12, soup: 15, pie: 18,
 };
-export const ownOf = (k) => (isGun(k) || !RECIPES[k]?.at ? 0 : OWN[k] || 30);
+// What he wears has none either: it is sewn on the table as well, and nothing of it lies half done at the loom.
+export const ownOf = (k) => (isGun(k) || !RECIPES[k]?.at || RECIPES[k].at === "loom" ? 0 : OWN[k] || 30);
 // So many of a kind in one go.
 export const MANY = 99;
 // Where the fire works for him. Everywhere else it is his hands.

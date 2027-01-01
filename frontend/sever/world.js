@@ -80,7 +80,9 @@ export const MOODS = [
 const RADIUS = { gnome: 0.24, flamingo: 0.24, owl: 0.28, tree: 0.36, birch: 0.3, oak: 0.5, maple: 0.4, fruit: 0.3, saw: 0.7, bike: 0.35, moto: 0.55, oldmoto: 0.8, v8stand: 0.7, wheelstand: 0.75, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, lead: 0.78, sulfur: 0.78, titan: 0.78, print: 0.3, friend: 0.3, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, cabinet: 0.5, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15, gift: 0.5 };
 const BOXES = { cab: [3.5, 1.4], cell: [2.7, 1.25], ...Object.fromEntries(Object.entries(CABINS).map(([t, q]) => [t, [q.hw, q.hd]])), mine: [1.4, 1.95], hut: [1.4, 1.2], camp: [1.4, 1.2], sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [0.98, 2.5], pickup: [0.9, 2.15], wardrobe: [0.88, 0.36], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], steelfence: [1, 0.15], fence: [1, 0.1], ...Object.fromEntries(Object.entries(BIG).map(([t, p]) => [t, p.half])),
   // What is longer than deep, so that it matters which way it is turned.
-  garage: [2.3, 1.8], coop: [1.6, 1.3], moto: [0.46, 1.12], pot: [1.6, 0.9], bench: [1, 0.5], gunbench: [1, 0.5], saw: [1, 0.5], box: [0.55, 0.36], chest: [0.55, 0.36], smallbox: [0.39, 0.25], radio: [0.65, 0.42], stove: [0.46, 0.37], cabinet: [0.59, 0.32], board: [0.8, 0.12], bike: [0.3, 1] };
+  garage: [2.3, 1.8], coop: [1.6, 1.3], moto: [0.46, 1.12], pot: [1.6, 0.9], bench: [1, 0.5], loom: [0.95, 0.72], gunbench: [1, 0.5], saw: [1, 0.5], box: [0.55, 0.36], chest: [0.55, 0.36], smallbox: [0.39, 0.25], radio: [0.65, 0.42], stove: [0.46, 0.37], cabinet: [0.59, 0.32], board: [0.8, 0.12], bike: [0.3, 1] };
+// What he works at in the weaving room: the loom, the sewing machine, the great table.
+const LOOMS = [[0.95, 0.72], [0.63, 0.34], [1.1, 0.58]];
 // Nobody runs into these, but they need their room when he puts something down.
 const FLAT = { floor: [1, 1], field: [1.3, 0.9], rug: [1.15, 0.75], junk: [0.75, 0.75], stump: [0.32, 0.32], rubble: [0.95, 0.3] };
 // The cars at home and in the quarry and the depot, and what they are measured by.
@@ -92,7 +94,7 @@ const leans = ({ x, z, turned: q }, X, Z, r) => { const dx = X - x, dz = Z - z; 
 function sized(o) {
   // Only the mark of a wagon or a trailer that the wood has built as a little house: its own walls stop somebody, and one can go in.
   if (CABINS[o.t] && o.door) return o;
-  const own = o.built?.mod === "fence" && LINE[o.built.i], b = own ? [own.half, 0.18] : BOXES[o.t], c = Math.abs(Math.cos(o.rot)), n = Math.abs(Math.sin(o.rot));
+  const own = o.built?.mod === "fence" && LINE[o.built.i], b = own ? [own.half, 0.18] : o.t === "loom" ? LOOMS[o.built?.grade || 0] : BOXES[o.t], c = Math.abs(Math.cos(o.rot)), n = Math.abs(Math.sin(o.rot));
   if (b && !(o.r && c > 0.01 && n > 0.01)) Object.assign(o, { hw: b[0] * c + b[1] * n, hd: b[1] * c + b[0] * n });
   else delete o.hw, delete o.hd;
   // A car stands as it was pushed, and a booth, a wagon or a trailer as it fell: what stops somebody is turned with it. For everything
@@ -108,7 +110,7 @@ function sized(o) {
   return o;
 }
 // These are part of the picture of the house.
-const DRAWN = ["bench", "gunbench", "saw", "furnace", "garage", "carbay", "siren", "radio"];
+const DRAWN = ["bench", "loom", "gunbench", "saw", "furnace", "garage", "carbay", "siren", "radio"];
 // The room something takes: a box, or a circle when it has only a radius.
 export function footprint(t, rot = 0) {
   const { r, hw, hd } = sized({ t, rot, r: RADIUS[t] || 0 }), f = FLAT[t], side = Math.abs(Math.sin(rot)) > 0.5;

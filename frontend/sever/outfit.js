@@ -54,7 +54,7 @@ export function roomy(s) {
 // ---------- words ----------
 // What he lacks most of a price, and where a thing of it is to be had.
 export const lacks = (s, k) => missing(s, KIT[k].cost).sort(([a, n], [b, m]) => m / KIT[k].cost[b] - n / KIT[k].cost[a])[0]?.[0] || "";
-const MAKES = { furnace: "плавят в печи", saw: "пилят на столярном столе", smithy: "куют в кузнице" };
+const MAKES = { loom: "ткут и шьют в ткацкой", furnace: "плавят в печи", saw: "пилят на столярном столе", smithy: "куют в кузнице" };
 export const whence = (k) => FROM[k] || (RECIPES[k] ? MAKES[RECIPES[k].at] || (RECIPES[k].at ? "делают на верстаке" : "делают руками") : "ящики и старые машины");
 
 // What a thing is good for on the motorcycle once that stands: [{ id, name, n }], for its page. Those that hang there already want nothing more.

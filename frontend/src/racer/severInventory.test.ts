@@ -120,7 +120,7 @@ describe('Sever inventory', () => {
     }
     // Nothing works on its own and nothing has to be waited for: a recipe is only a price and a place. Only the things of a
     // settlement say that somebody has to make them for him, see works.js.
-    for (const [k, r] of Object.entries(RECIPES) as [string, any][]) expect(Object.keys(r).filter((v) => !['cost', 'at', 'n', 'lvl', 'who'].includes(v)), k).toEqual(r.order ? ['order'] : [])
+    for (const [k, r] of Object.entries(RECIPES) as [string, any][]) expect(Object.keys(r).filter((v) => !['cost', 'at', 'also', 'n', 'lvl', 'who'].includes(v)), k).toEqual(r.order ? ['order'] : [])
     inv.give(s, 'iron', 4)
     inv.give(s, 'log', 2)
     expect([produce(s, 'ingot', 5), inv.count(s, 'iron'), inv.count(s, 'log')]).toEqual([{ n: 2, hand: false }, 0, 0])
@@ -403,7 +403,9 @@ describe('Sever inventory', () => {
 
   it('starts the base with a handmade bench that makes the other stations', () => {
     for (const k of ['bench', 'smallbox']) expect(madeAt(k)).toBe('items')
-    for (const k of ['furnace', 'saw', 'gunbench', 'siren', 'radio', 'vest']) expect(madeAt(k)).toBe('bench')
+    for (const k of ['furnace', 'saw', 'gunbench', 'siren', 'radio', 'loom', 'bat']) expect(madeAt(k)).toBe('bench')
+    // What he wears comes from the loom.
+    for (const k of ['cap', 'jacket', 'jeans', 'boots', 'vest', 'armor', 'bigpack', 'med']) expect(madeAt(k)).toBe('loom')
     // What is of iron through and through is forged where the fire is.
     for (const k of ['machete', 'crowbar', 'sledge', 'wrench', 'helmet']) expect(madeAt(k)).toBe('furnace')
     for (const k of ['wall', 'loop', 'gate', 'floor', 'box']) expect(madeAt(k)).toBe('build')

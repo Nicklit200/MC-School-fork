@@ -83,7 +83,7 @@ const again = (s: any) => inv.restore(JSON.stringify(s), null) as any
 const before = (s: any, t: string) => { delete labor.mineOf(s, t).own }
 const pass = (s: any, sec: number, step = 2) => { const out: any[] = []; for (let t = 0; t < sec; t += step) { s.time += step; out.push(...works.work(s)) } return out }
 const dice = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
-const OWN = Object.keys(RECIPES).filter((k) => RECIPES[k].at && !RECIPES[k].order && !isGun(k))
+const OWN = Object.keys(RECIPES).filter((k) => RECIPES[k].at && RECIPES[k].at !== 'loom' && !RECIPES[k].order && !isGun(k))
 const times = (cost: Goods, n: number) => Object.fromEntries(Object.entries(cost).map(([k, c]) => [k, c * n])) as Goods
 
 describe('Sever own work', () => {
@@ -91,10 +91,12 @@ describe('Sever own work', () => {
     for (const k of Object.keys(RECIPES).filter((q) => !RECIPES[q].at)) expect(labor.handOf(k), k).toSatisfy((v: number) => v >= 1.2 && v <= 3)
     expect(['axe', 'knife', 'spear', 'bandage', 'rope'].map(labor.handOf)).toEqual([3, 3, 3, 1.2, 2])
     for (const k of OWN) expect(labor.ownOf(k), k).toSatisfy((v: number) => v >= 3 && v <= 90)
-    expect(['plank', 'oakplank', 'ingot', 'steel', 'spring', 'tube', 'receiver', 'plate', 'disc', 'crowbar', 'machete', 'vest', 'armor', 'powder'].map(labor.ownOf)).toEqual([3, 5, 5, 12, 8, 16, 20, 8, 12, 25, 30, 45, 90, 6])
+    expect(['plank', 'oakplank', 'ingot', 'steel', 'spring', 'tube', 'receiver', 'plate', 'disc', 'crowbar', 'machete', 'helmet', 'cutter', 'powder'].map(labor.ownOf)).toEqual([3, 5, 5, 12, 8, 16, 20, 8, 12, 25, 30, 45, 60, 6])
     for (const k of OWN.filter((q) => RECIPES[q].at === 'stove')) expect(labor.ownOf(k), k).toSatisfy((v: number) => v >= 8 && v <= 18)
     // A weapon he puts together himself, on the table: it has no time.
     for (const k of Object.keys(RECIPES).filter((q) => isGun(q))) expect(labor.ownOf(k), k).toBe(0)
+    // What he wears is sewn on the table as well, and nobody does it for him.
+    for (const k of Object.keys(RECIPES).filter((q) => RECIPES[q].at === 'loom')) expect([labor.ownOf(k), works.masterOf(works.standOf(game(), k)), works.refuses(game(), k)], k).toEqual([0, null, 'Это делают руками'])
     expect(Object.keys(works.WHO).filter(labor.isFire).sort()).toEqual(['furnace', 'smeltery', 'stove'])
   })
 
@@ -254,9 +256,9 @@ describe('Sever orders at the ordinary stations', () => {
     // Great things take long, that is why others make them: minutes at a bench, half of it in the smithy.
     const min = (k: string, t: string) => works.secOf(k, t) / 60
     expect(['pistol', 'shotgun', 'rifle', 'crossbow', 'smg', 'minigun'].map((k) => min(k, 'gunbench'))).toEqual([2, 3, 3, 3, 4, 8])
-    expect(min('armor', 'bench')).toBe(3)
+    expect(min('cutter', 'bench')).toBe(1.5)
     for (const k of Object.keys(RECIPES).filter((q) => works.placeOf(q) && !RECIPES[q].order)) expect(works.secOf(k, RECIPES[k].at), k).toBe(2 * works.secOf(k, works.placeOf(k)))
-    for (const [k, t] of [['steel', 'furnace'], ['machete', 'furnace'], ['vest', 'bench']]) { expect(works.price(k, 10, t)).toEqual(times(RECIPES[k].cost, 10)); expect(works.price(k, 10, works.placeOf(k))).toEqual(works.price(k, 10)) }
+    for (const [k, t] of [['steel', 'furnace'], ['machete', 'furnace'], ['cutter', 'bench']]) { expect(works.price(k, 10, t)).toEqual(times(RECIPES[k].cost, 10)); expect(works.price(k, 10, works.placeOf(k))).toEqual(works.price(k, 10)) }
   })
 
   it('have a master for every station, one man with two benches is one man', () => {
@@ -264,18 +266,18 @@ describe('Sever orders at the ordinary stations', () => {
     // Titanium he melts himself once before anybody does it for him.
     expect(works.refuses(s, 'titanbar')).toBe('Сначала выплавьте сами: 0 из 1')
     s.count['craft:titanbar'] = 1
-    for (const k of Object.keys(RECIPES).filter((q) => RECIPES[q].at && !RECIPES[q].order)) expect(works.refuses(s, k), k).toBe('')
+    for (const k of Object.keys(RECIPES).filter((q) => RECIPES[q].at && RECIPES[q].at !== 'loom' && !RECIPES[q].order)) expect(works.refuses(s, k), k).toBe('')
     // The gunsmith has his hands full with three things. What is of iron is the smelter's, he has room for it.
     inv.put(s.chest, s.chest.length, 'hide', 9)
-    expect([works.order(s, 'vest'), works.order(s, 'pistol'), works.order(s, 'powder', 2), works.order(s, 'bigpack'), works.masterOf(works.standOf(s, 'helmet'))]).toEqual([true, true, true, false, 'smelter'])
+    expect([works.order(s, 'pedals'), works.order(s, 'pistol'), works.order(s, 'powder', 2), works.order(s, 'carrier'), works.masterOf(works.standOf(s, 'helmet'))]).toEqual([true, true, true, false, 'smelter'])
     expect(works.jobsOf(s, 'gunbench')).toBe(works.jobsOf(s, 'bench'))
     works.work(s)
     // He is at one of them at a time.
     s.time += 1
     works.work(s)
     expect([works.busyAt(s, 'gunsmith'), works.active(s, 'bench'), works.active(s, 'gunbench')]).toEqual(['bench', true, false])
-    pass(s, 2 * works.secOf('vest') + 4)
-    expect([works.busyAt(s, 'gunsmith'), of(s, 'vest')]).toEqual(['gunbench', 1])
+    pass(s, 2 * works.secOf('pedals') + 4)
+    expect([works.busyAt(s, 'gunsmith'), of(s, 'pedals')]).toEqual(['gunbench', 1])
     works.order(s, 'broth', 2)
     works.order(s, 'fuel', 1)
     pass(s, 60)

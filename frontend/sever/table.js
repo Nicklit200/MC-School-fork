@@ -1,7 +1,7 @@
 // He puts his weapons together himself, part by part, on a table. What belongs to each of them and in which order it goes in,
 // how often he has to do it before his gunsmith can, how his hands get faster with every time, and what is kept of a work that is not
 // finished. Pure rules, no picture: how the parts look is in gunparts.js, the table itself in tabletop.js.
-import { ITEMS, RECIPES } from "./data.js";
+import { ITEMS, RECIPES, WEARS } from "./data.js";
 import { KITS } from "./kits.js";
 
 // The parts in the order in which they go in, with the name he reads. One can think it out: nothing goes in where something
@@ -21,6 +21,8 @@ export const PARTS = {
 export const TIMES = { pistol: 2, shotgun: 2, rifle: 2, crossbow: 2, smg: 2, minigun: 1, zipgun: Infinity };
 // Without a mistake it lasts so much longer.
 export const CLEAN = 1.15;
+// And what he wears by a fifth: that is worth doing well.
+export const SEAM = 1.2;
 
 const whole = (v) => Math.max(0, Math.floor(+v) || 0);
 export const has = (k) => Object.hasOwn(PARTS, k);
@@ -77,6 +79,10 @@ export function did(s, k, bad = 1) {
 }
 // So many shots it has: his own work without a mistake is good for more, and never for less.
 export const shotsFor = (n, bad) => Math.round(n * (bad ? 1 : CLEAN));
+// The same for everything else that wears out.
+const seam = (k) => (WEARS.includes(ITEMS[k].slot) ? SEAM : CLEAN);
+export const wearFor = (k, bad) => Math.round(ITEMS[k].wear * (bad ? 1 : seam(k)));
+export const betterBy = (k) => "на " + Math.round((seam(k) - 1) * 100) + "% прочнее";
 // For the page of the recipe: ten dots, one for every time, those without a mistake shine, and the tenth is the one for which there is no game.
 export const skillLine = (s, k) => {
   const n = TENTH - 1 - leftTo(s, k), c = Math.min(n, cleanOf(s, k));

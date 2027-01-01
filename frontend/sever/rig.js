@@ -205,7 +205,7 @@ export const LINE = 48;
 // As many of the places as one line has room for.
 const cut = (text, room) => { const all = text.split(", "); while (all.length > 1 && all.join(", ").length > room) all.pop(); return all.join(", "); };
 // Where a thing is made, when it is not the bench.
-const MAKES = { saw: "пилят на столярном столе", furnace: "плавят в печи", smithy: "куют в кузнице", "": "можно сделать руками" };
+const MAKES = { loom: "ткут и шьют в ткацкой", saw: "пилят на столярном столе", furnace: "плавят в печи", smithy: "куют в кузнице", "": "можно сделать руками" };
 // Can he make it himself? Then a button leads to where.
 export const made = (p) => !!RECIPES[p];
 export const whence = (k, p) => { const name = (WORD[p] || ITEMS[p].name) + ": "; return name + (LIES[p] || (made(p) ? MAKES[RECIPES[p].at || ""] || "делают на верстаке" : cut(FROM[p] || "ящики в любой вылазке", LINE - name.length))); };

@@ -2,6 +2,7 @@
 // the fence. How far everything is stands in the state of the game, see estate.js.
 import { farm } from "./farm.js";
 import { FIT } from "./fittings.js";
+import { SHOP } from "./loomshop.js";
 import { YARDS, back, fence, grounds, paintGround } from "./estateground.js";
 import { START, plan, roomy, stageOf, stations } from "./estate.js";
 import { machine } from "./fittings.js";
@@ -23,7 +24,7 @@ export const homestead = {
   herbs: [["grass", 0xe0ecc4, 0.62, 0.42], ["meadow", 0xf4f0dc, 0.66, 0.5], ["hay", 0xe8dcb8, 0.55, 0.45], ["fern", 0xd0e0b8, 0.8, 0.5]],
   litter: 26,
   drift: { n: 18 },
-  things: { ...farm.things, ...FIT, ...YARDS, ...WALLS },
+  things: { ...farm.things, ...FIT, ...SHOP, ...YARDS, ...WALLS },
   build(W, paint) {
     const { estate = {}, folk = {}, town, site } = W.state, st = { ...plan(W.state), folk, town: !!town, site: site && { id: site.id, from: estate[site.id] || 0 } }, stage = stageOf(estate);
     paintGround(paint, st, stage);

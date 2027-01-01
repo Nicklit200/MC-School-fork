@@ -384,7 +384,7 @@ export const enough = (s, t) => { const { once, most } = BUILDS[t], n = s.built.
 // Stations keep their level in "grade", like walls do.
 export const levelOf = (s, t) => { const b = built(s, t); return (b?.grade || 0) + (b && b.t !== t && STANDS[t] ? STANDS[t][1] : 1); };
 export const nextLevel = (b) => LEVELS[b?.t]?.[b.grade || 0] || null;
-export const canRaise = (s, b) => { const n = nextLevel(b); return !!n && lives(s, n.who) && !missing(s, n.cost).length; };
+export const canRaise = (s, b) => { const n = nextLevel(b); return !!n && (!n.who || lives(s, n.who)) && !missing(s, n.cost).length; };
 export function raise(s, b) {
   if (!canRaise(s, b)) return false;
   for (const [k, n] of Object.entries(nextLevel(b).cost)) take(s, k, n);

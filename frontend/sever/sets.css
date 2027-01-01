@@ -1,0 +1,20 @@
+/* Clothes in sets, see sets.js. In the window of the weaving room every set has its name in its colour and four marks: so many of its
+   pieces he has on. */
+.view-craft .list h3 { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.6em; margin: 0.35em 0 0; font-size: 0.95em; font-weight: 500; color: var(--dim); }
+.view-craft .list h3:first-child { margin-top: 0; }
+.list h3.set { color: rgb(var(--rare)); }
+.list h3.set > i { display: flex; gap: 3px; }
+.list h3.set > i > * { width: 0.5em; height: 0.5em; border-radius: 1px; background: rgb(var(--rare) / 0.22); }
+.list h3.set > i > b { background: rgb(var(--rare)); box-shadow: 0 0 5px rgb(var(--rare) / 0.7); }
+/* Beside his protection: a boot for how fast he is, an ear for how far he is heard, each with an arrow when it differs from a shirt. */
+.vital .cost { display: inline-flex; align-items: center; gap: 1px; opacity: 0.55; transition: opacity 0.2s; }
+.vital .cost.up, .vital .cost.down { opacity: 1; }
+.vital .cost > em { width: 0.72em; height: 0.72em; font-style: normal; opacity: 0; transition: transform 0.18s, opacity 0.18s; }
+.vital .cost > em svg { display: block; width: 100%; height: 100%; }
+.vital .cost.up > em, .vital .cost.down > em { opacity: 1; }
+.vital .cost.down > em { transform: rotate(180deg); }
+.vital .cost.good { color: #7fe08a; }
+.vital .cost.bad { color: #ff8a70; }
+.vital .cost.try > em { animation: costs 0.5s ease-in-out infinite alternate; }
+@keyframes costs { to { translate: 0 -2px; } }
+@media (prefers-reduced-motion: reduce) { .vital .cost.try > em { animation: none; } }

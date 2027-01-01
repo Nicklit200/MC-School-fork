@@ -497,7 +497,7 @@ export function stepRun(run, input = {}, dt = RUN.step) {
 // He is off: what it costs, and that he lies there for a while. Armour is made for teeth: against the ground and against his
 // own handlebar it helps only half as much.
 export function fall(run, out, f, feel) {
-  const n = Math.max(1, Math.round(feel.fall * (feel.hurt || 1) * (1 - run.armor / 200)));
+  const n = Math.max(1, Math.round(feel.fall * (feel.hurt || 1) * (run.soft || 1) * (1 - run.armor / 200)));
   run.hp = Math.max(0, run.hp - n);
   Object.assign(run, { off: { t: 0, id: f.id }, vx: 0 });
   say(run, out, "thrown", f);

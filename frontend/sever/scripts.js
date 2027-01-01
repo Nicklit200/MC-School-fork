@@ -69,6 +69,32 @@ export const SCRIPTS = {
       { say: "Закалите железо", do: [["quench", { item: "smithy", from: [0.02, 0.905, 0.02], at: [1.15, 0.6, -0.35] }]] },
     ] },
   ],
+  // ---------- the weaving room ----------
+  tailor: [
+    // Boards on the wall, the loom goes to its place, then the spinning wheel, and the lamp over the threads.
+    { sun: [22, 20, -6, 8], end: { at: [-6.5, -12.6], face: [-7.6, -14.7, 1], hour: 0.9 }, rounds: [
+      { say: "Прибейте доску", do: [["boards", { on: [-10, -15.9, E], w: 1.6, rows: 14, done: 6, own: 2, pile: [1.2, 1.2, 1.2] }]] },
+      { say: "Поставьте станок", do: [["place", { item: "loom", from: [0.3, 0.7] }]] },
+      { say: "Поставьте прялку", do: [["place", { item: "spinwheel", from: [0.2, 0.8] }]] },
+      { say: "Зажгите лампу", do: [["cord", { lamp: [-7.4, -13.6] }]] },
+    ] },
+    // The shelf for the cloth, the sewing machine, a mirror, a rug under his feet, light.
+    { sun: [14, 15, -12, 7], room: { renew: ["rug", "chair"] }, end: { at: [-5.6, -12.4], face: [-6.9, -13.4, 0.9] }, rounds: [
+      { say: "Поставьте стеллаж", do: [["place", { item: "clothrolls", from: [-0.3, 0.8], high: 1.1 }]] },
+      { say: "Расстелите ковёр", do: [["unroll", { item: "rug", then: ["chair"] }]] },
+      { say: "Поставьте машинку", do: [["place", { item: "sewing", from: [0.3, 0.8] }]] },
+      { say: "Поставьте зеркало", do: [["place", { item: "standmirror", from: [0.3, 0.7], high: 1 }]] },
+      { say: "Зажгите лампу", do: [["cord", { lamp: [-6.9, -13.2] }]] },
+    ] },
+    // A great pane, slabs on the floor, the press, the table for armour, and all the light at once.
+    { sun: [8, 14, -14, 6], end: { at: [-5.2, -12.5], face: [-6.3, -14, 0.9] }, rounds: [
+      { say: "Вставьте стекло", do: [["pane", { on: [-7, -17, 0], size: [1.1, 1.2], at: [0.1, 1.6, 0.03], hex: 0x33393d, view: { eye: 1.65 } }]] },
+      { say: "Уложите плиту", do: [["series", { what: "slab", on: [-7.4, -12.5, 0], tilt: -90, grid: [4, 3, 0.5, 0.5], at: [0, -0.5], done: 4, own: 2, fix: { by: "knock", at: [[0.05, 0]], say: "Подбейте плиту" } }]] },
+      { say: "Поставьте пресс", do: [["place", { item: "press", from: [0.3, 0.8], high: 1.1 }]] },
+      { say: "Поставьте стол", do: [["place", { item: "armortable", from: [0.3, 0.8] }]] },
+      { say: "Включите свет", do: [["lever", { on: [-10, -16, E], at: [0, 1.42], then: { lamps: [[-6.2, -13.6], [-8.6, -15.4], [-5, -16]], sound: "hand-hum", look: [-6.2, 1.6, -14], stay: 1.5 } }]] },
+    ] },
+  ],
   // ---------- the carpentry ----------
   carpentry: [
     // A log is sawn, the table is set up, and the round blade is put on it.

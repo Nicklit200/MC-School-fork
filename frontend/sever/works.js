@@ -131,7 +131,7 @@ export const lesson = (s, k) => (k === "titanbar" ? (s.count["craft:titanbar"] >
 // Why it cannot be ordered now, or nothing.
 export function refuses(s, k, n = 1) {
   const t = standOf(s, k), r = RECIPES[k], home = lives(s, masterOf(t));
-  if (!t) return "Это делают руками";
+  if (!t || !masterOf(t)) return "Это делают руками";
   if (!knows(s, k)) return "Нужен чертёж";
   if (!stands(s, t)) return "Сначала " + BUILDS[t].name.toLowerCase();
   if (!home) return "Нужен " + FOLK[masterOf(t)].job;
@@ -345,8 +345,10 @@ export function sane(s) {
   for (const b of s.built) if (isHall(b.t)) { if (b.jobs || b.ready || b.made) old[WHO[b.t]] = { at: b.at, jobs: b.jobs, ready: b.ready, made: b.made }; for (const k of ["at", "jobs", "ready", "made"]) delete b[k]; }
   const now = (q) => (q && fine(q.t) && fine(q.all) && q.all > 0 ? { now: { t: Math.max(0, Math.min(q.t, q.all)), all: q.all, took: bag(q.took), ...(q.worn ? { worn: bag(q.worn) } : {}), ...(q.more ? { more: bag(q.more) } : {}) } } : {});
   const all = { ...old, ...obj(s.orders) };
-  // What another one makes now goes over to him, and what had been taken for the piece in hand lies on the shelves again.
-  for (const [w, o] of Object.entries(all)) for (const q of [...arr(o?.jobs)]) { const to = WHO[standOf(s, q?.k)]; if (!to || to === w || !FOLK[w]) continue; o.jobs.splice(o.jobs.indexOf(q), 1); for (const [k, n] of Object.entries(bag(q.now?.took))) shelve(s, k, n, q.now.worn?.[k]); const { now: _, ...rest } = q; (all[to] ||= { at: s.time, jobs: [] }).jobs = [...arr(all[to].jobs), rest]; }
+  // What another one makes now goes over to him, and what had been taken for the piece in hand lies on the shelves again. What nobody makes
+  // for him any more, like clothes since there is a loom, is no order any more either.
+  for (const [w, o] of Object.entries(all)) for (const q of [...arr(o?.jobs)]) { const to = WHO[standOf(s, q?.k)]; if (!ITEMS[q?.k] || to === w || !FOLK[w]) continue; o.jobs.splice(o.jobs.indexOf(q), 1); for (const [k, n] of Object.entries(bag(q.now?.took))) shelve(s, k, n, q.now.worn?.[k]); if (!to) continue; const { now: _, ...rest } = q; (all[to] ||= { at: s.time, jobs: [] }).jobs = [...arr(all[to].jobs), rest]; }
+  for (const o of Object.values(all)) if (o?.extra && ITEMS[o.extra.k] && !WHO[standOf(s, o.extra.k)]) { for (const [k, n] of Object.entries(bag(o.extra.now?.took))) shelve(s, k, n, o.extra.now.worn?.[k]); delete o.extra; }
   s.orders = {};
   for (const [w, o] of Object.entries(all)) {
     if (!FOLK[w] || !o || typeof o !== "object") continue;

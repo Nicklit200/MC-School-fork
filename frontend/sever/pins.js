@@ -16,7 +16,7 @@ import { standOf, unknown } from "./works.js";
 export const owned = (s, k) => lists(s).reduce((a, l) => a + sumOf(l, k), 0) + sumOf(s.closet || [], k);
 const low = (t) => t.replace(/^[А-ЯЁ](?![А-ЯЁ])/, (c) => c.toLowerCase());
 // Where he goes as soon as he has everything.
-const TO = { bench: "к верстаку", gunbench: "к верстаку", saw: "к столярному столу", furnace: "к печи", stove: "к плите", garage: "в гараж", smeltery: "в плавильню", smithy: "в кузницу", sawmill: "на лесопилку" };
+const TO = { bench: "к верстаку", loom: "к ткацкому станку", gunbench: "к верстаку", saw: "к столярному столу", furnace: "к печи", stove: "к плите", garage: "в гараж", smeltery: "в плавильню", smithy: "в кузницу", sawmill: "на лесопилку" };
 const lacking = (r) => (r.who ? "Нужен " + FOLK[r.who].job : "");
 // The node of motorcycle or car that lacks least, see aim() in rig.js: its name, what is not in it yet, and what is.
 const within = (s, k, i) => (rig.aim(s, k) ? rig.into(s, k, rig.aim(s, k), i) : 0), owing = (s, k) => { const id = rig.aim(s, k); return id ? Object.fromEntries(Object.entries(rig.nodeOf(k, id).need).map(([i, n]) => [i, n - rig.into(s, k, id, i)]).filter(([, n]) => n > 0)) : {}; };
@@ -99,7 +99,7 @@ export function html(s, { glyph, art, open = false }) {
   const list = p.lack.map(([k, has, n]) => (open ? "<li>" + pic(k) + "<span>" + ITEMS[k].name + " <em>" + has + "/" + n + "</em>" + (from(k) ? "<small>" + from(k) + "</small>" : "") + "</span></li>" : "<li>" + pic(k) + "<em>" + has + "/" + n + "</em></li>")).join("");
   return '<div class="wish' + (open ? " open" : "") + (p.lack.length ? "" : " full") + '"><b>' + glyph("pin") + p.name + "</b>" + (list ? "<ul>" + list + "</ul>" : '<span class="ok">' + glyph("check") + "Всё есть: " + p.to + "</span>") + (p.no ? '<span class="no">' + glyph("lock") + p.no + "</span>" : "") + "</div>";
 }
-const MADE = { bench: "верстак", saw: "столярный стол", furnace: "печь", gunbench: "верстак", garage: "гараж", stove: "плита", smeltery: "плавильня", smithy: "кузница", sawmill: "лесопилка" };
+const MADE = { bench: "верстак", loom: "ткацкая", saw: "столярный стол", furnace: "печь", gunbench: "верстак", garage: "гараж", stove: "плита", smeltery: "плавильня", smithy: "кузница", sawmill: "лесопилка" };
 const from = (k) => (RECIPES[k] ? (RECIPES[k].at ? "делают: " + MADE[RECIPES[k].at] : "можно сделать руками") : FROM[k] || "");
 // The button for a window. small: only the sign and one word.
 export const button = (s, id, { glyph }) => (!isPinned(s, id) && !mayPin(s, id) ? "" : '<button data-op="pin:' + id + '" class="pinner' + (isPinned(s, id) ? " on" : "") + '" aria-pressed="' + isPinned(s, id) + '">' + glyph("pin") + "<span>" + (isPinned(s, id) ? "Закреплено" : "Закрепить") + "</span></button>");

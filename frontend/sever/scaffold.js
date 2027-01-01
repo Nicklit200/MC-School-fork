@@ -24,7 +24,7 @@ const post = (x, z, h, w = 0.15, c = WOOD, y = 0) => put(x, y + h / 2, z, w, h, 
 const steps = (a, b, far) => { const n = Math.max(1, Math.round(Math.abs(b - a) / far)); return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n); };
 
 // The frame of a roof over closed rooms: beams on the walls, posts at both ends, the ridge, then one pair of rafters after the other.
-const RIDGE = { house: ["x", 2.3, 2.65], workshop: ["x", 1.75, 1.75], kitchen: ["x", 1.75, 1.75], store: ["z", 1.6, 1.6, 2.75], smeltery: ["z", 1.9, 1.9], carpentry: ["z", 1.95, 1.95], garage: ["z", 1.35, 1.35] };
+const RIDGE = { house: ["x", 2.3, 2.65], workshop: ["x", 1.75, 1.75], tailor: ["x", 1.7, 1.7], kitchen: ["x", 1.75, 1.75], store: ["z", 1.6, 1.6, 2.75], smeltery: ["z", 1.9, 1.9], carpentry: ["z", 1.95, 1.95], garage: ["z", 1.35, 1.35] };
 const roomOf = (id, to) => (id === "store" && to === 2 ? [-1.6, -15.2, 5, -11] : WINGS[id]);
 function gableFrame([x0, z0, x1, z1], axis, rise, y = H, over = 0.3) {
   const along = axis === "x", a0 = along ? x0 : z0, a1 = along ? x1 : z1, b0 = along ? z0 : x0, b1 = along ? z1 : x1, m = (b0 + b1) / 2, v = (a, h, b) => (along ? [a, h, b] : [b, h, a]), top = y + rise - 0.2, list = [];
