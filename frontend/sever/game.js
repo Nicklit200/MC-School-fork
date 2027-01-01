@@ -3019,8 +3019,9 @@ function rim() {
   if (out && !stuck && atEdge !== true && !s.wave && ((!hunted(7) && (mate || !atWheels())) || clock - fleeAt > FLEE)) { atEdge = true; $("toast").className = ""; chooses(); }
   if (!out && Math.max(Math.abs(at.x), Math.abs(at.z)) < world.edge) atEdge = false;
 }
-// lean: to which side the hero got past the last thing that stood at an angle.
+// lean: to which side the hero got past the last thing that stood at an angle. ROUND: so far he is led around a corner he only brushes.
 let lean = 1;
+const ROUND = [0.04, 0.08, 0.12];
 function slide(o, dx, dz, r, who) {
   const l = o.l || 0, inside = world.blocked(o.x, o.z, r * 0.9, who, l), X = o.x, Z = o.z;
   if (inside || !world.blocked(o.x + dx, o.z, r, who, l)) o.x += dx;
@@ -3033,6 +3034,16 @@ function slide(o, dx, dz, r, who) {
     const c = Math.cos(a), n = Math.sin(a) * k, x = (dx * c + dz * n) * c, z = (dz * c - dx * n) * c;
     if (world.blocked(X + x, Z + z, r, who, l)) continue;
     if (want * c > got) { o.x = X + x; o.z = Z + z; lean = k; }
+    return;
+  }
+  // Only the corner of something stands in his way: a little to the side there is room, so he glides past it instead of stopping.
+  if (got > want * 0.2) return;
+  const fx = dx / want, fz = dz / want;
+  for (const k of [lean, -lean]) for (const far of ROUND) {
+    const sx = -fz * k, sz = fx * k, step = Math.min(want, far);
+    if (world.blocked(X + sx * step, Z + sz * step, r, who, l)) break;
+    if (world.blocked(X + sx * far + fx * 0.06, Z + sz * far + fz * 0.06, r, who, l)) continue;
+    o.x = X + sx * step; o.z = Z + sz * step; lean = k;
     return;
   }
 }

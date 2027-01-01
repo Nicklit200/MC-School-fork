@@ -65,7 +65,7 @@ const sum = (l) => l.reduce((a, v) => a + v, 0);
 const ROOMS = {
   2: { in: [-1.5, -15.1, 4.9, -11.1], deck: 0.42, top: 2.34, scale: 0.78, tools: 0.86, food: 1.72, wearTo: -12.36 },
   3: { in: [-3.9, -17.4, 4.9, -11.1], deck: 0.5, top: 2.42, scale: 0.9, tools: 1.1, food: 2.5, wearTo: -12.36 },
-  4: { in: [-3.9, -17.4, 4.9, -11.1], deck: 0.85, top: 2.42, scale: 0.9, tools: 1.02, food: 2.5, wearTo: -12.52 },
+  4: { in: [-3.9, -17.4, 4.9, -11.1], deck: 0.85, top: 2.42, scale: 0.9, tools: 1.02, food: 2.5, wearTo: -12.74 },
 };
 export const roomOf = (level) => ROOMS[level] || null;
 
@@ -110,21 +110,21 @@ function plan(level) {
     // In the hall of the old house: the shelf that came with it, beside it on the floor the wood, and a few hooks.
     const first = add("shelf", -3.3, -10.86, 0, 1.04, 0.44, 1.5, { main: true }), boards = [[0.09, 0.3], [0.5, 0.32], [0.92, 0.5]];
     boards.forEach(([y, h]) => piles(first, [0, 0, 0], 0.22, y, 0.36, { sort: "board", small: true, h }, -0.47, 0.94));
-    if (level) { const two = add("shelf", -2.24, -10.86, 0, 0.98, 0.42, 1.5, { fresh: true }); boards.forEach(([y, h]) => piles(two, [0, 0, 0], 0.21, y, 0.34, { sort: "board", small: true, h }, -0.45, 0.9)); }
+    if (level) { const two = add("shelf", -2.14, -10.86, 0, 1.2, 0.42, 1.5, { fresh: true }); boards.forEach(([y, h]) => piles(two, [0, 0, 0], 0.21, y, 0.34, { sort: "board", small: true, h }, -0.55, 1.1)); }
     // Where the second shelf comes later there is room for it at first.
-    const floor2 = level ? add("ground", -3.86, -9.84, E, 1.08, 0.76, 0.6) : add("ground", -2.14, -10.86, 0, 1.08, 0.76, 0.6);
+    const floor2 = level ? add("ground", -3.86, -9.74, E, 1.28, 0.76, 0.6) : add("ground", -2.14, -10.86, 0, 1.08, 0.76, 0.6);
     piles(floor2, [0, 0, 0], 0.38, 0.1, 0.7, { sort: "floor", small: true });
     // Hooks for what he strikes and works with, a rail for what he wears, a barrel for what finds no hook.
     const pegs = level ? 8 : 5, rack = add("hooks", level ? -3.86 : 2.42, level ? -9.72 : -10.86, level ? E : 0, level ? 1.16 : 0.92, 0.16, 2, { tab: "arms", name: "Оружие" });
     for (let i = 0; i < pegs; i++) { const u = -rack.w / 2 + (rack.w * (i + 0.5)) / pegs; spare("hook", place(rack, u, 0.1, 1.02, { form: "up", k: 0.84, w: 0.2 })); }
-    const cloth = add("rail", level ? 2.8 : 3.28, -10.86, 0, level ? 1.34 : 0.72, 0.62, 2);
+    const cloth = add("rail", level ? 3.01 : 3.41, -10.86, 0, level ? 1.76 : 0.98, 0.62, 2);
     Object.assign(cloth, { tab: "wear", name: "Одежда" });
     for (let i = 0; i < (level ? 5 : 3); i++) { const n = level ? 5 : 3; spare("hanger", place(cloth, -cloth.w / 2 + (cloth.w * (i + 0.5)) / n, 0.3, 1.72, { form: "worn", k: 0.9, yaw: 0.5 })); }
     for (let i = 0; i < (level ? 4 : 2); i++) { const n = level ? 4 : 2; spare("foot", place(cloth, -cloth.w / 2 + (cloth.w * (i + 0.5)) / n, 0.34, 0.08, { form: "stood", k: 1, yaw: 0.45 })); spare("head", place(cloth, -cloth.w / 2 + (cloth.w * (i + 0.5)) / n, 0.16, 1.98, { form: "stood", k: 1, yaw: 0.5 })); }
-    const keg = add("barrel", 1.9, -10.72, 0, 0.4, 0.4, 0.62, { tab: "arms", name: "Оружие" });
+    const keg = add("barrel", level ? 1.9 : 2.68, -10.72, 0, 0.4, 0.4, 0.62, { tab: "arms", name: "Оружие" });
     bunch(keg, place, (p) => spare("keg", p), 12);
     // What finds no hanger lies folded on a box.
-    const box = add("stool", 1.3, -10.8, 0, 0.4, 0.4, 0.3, { tab: "wear", name: "Одежда" });
+    const box = add("stool", level ? 1.48 : 2.26, -10.8, 0, 0.4, 0.4, 0.3, { tab: "wear", name: "Одежда" });
     for (let i = 0; i < 9; i++) spare("fold", place(box, 0, 0.2, 0.3 + i * 0.06, { form: "folded", k: 0.9, yaw: (i % 3) * 0.12 - 0.12 }));
     return { level, units, own, free, room: null };
   }
@@ -145,10 +145,11 @@ function plan(level) {
   // Small things on hooks of their own, between the others.
   give("disc", place(side, R.tools * 0.3, v, big ? 1.14 : 1.1, { form: "pile", w: 0.3, small: true })); give("bluecard", place(side, -R.tools * 0.34, v, 1.3, { form: "pile", w: 0.3 })); give("redcard", place(side, -R.tools * 0.14, v, 1.3, { form: "pile", w: 0.3 }));
   // In the corner they stand in a stand, in front of the weapons in a barrel and in a long crate.
-  const stand = add("stand", fx + 0.44, fz + 0.24, 0, 0.56, 0.4, 0.5);
+  // The stand reaches from one board to the clothes: nobody gets caught in the corner.
+  const stand = add("stand", fx + 0.44, fz + 0.2, 0, 0.56, R.tools - 0.13, 0.5);
   bunch(stand, place, (p) => spare("stand", p), big ? 10 : 7);
   Object.assign(stand, { tab: "tools", name: "Инструменты" });
-  const keg = add("barrel", arms.x + L + third * 0.5, fz + 0.2, 0, 0.44, 0.44, 0.62);
+  const keg = add("barrel", arms.x + L + third * 0.5 + (big ? 0 : 0.29), fz + 0.2, 0, 0.44, 0.44, 0.62);
   Object.assign(keg, { tab: "arms", name: "Оружие" });
   bunch(keg, place, (p) => spare("keg", p), big ? 11 : 8);
   const crate = add("crate", arms.x + L + third * 2.5, fz + 0.2, 0, third * 0.92, 0.42, 0.26);
@@ -174,21 +175,23 @@ function plan(level) {
   row(["boots", "berets", "pack", "bigpack", "armypack"], big ? 2 : 1, 0.62, 0.3, "stood", -0.5);
   row(["cap", "helmet", "visor"], big ? 3 : 2, 0.16, 2.02, "stood", -0.5);
   // What finds no hanger any more lies folded on a stool at the end of the rail. In the big storehouse a ladder leads up to the gallery there.
-  const stool = add("stool", ...(level > 3 ? [x0, -11.5] : spotIn(wear, -half - 0.24, 0.08)), E, 0.42, 0.44, 0.46, { tab: "wear", name: "Одежда" });
-  for (let i = 0; i < 12; i++) spare("fold", place(stool, 0, 0.22, 0.46 + i * 0.07, { form: "folded", k: 1, yaw: (i % 3) * 0.12 - 0.12 }));
-  if (level > 3) add("ladder", ...spotIn(wear, -half - 0.24, -0.72), E, 0.44, 0.5, 2.4);
+  // Before that it is a low bench that fills the room between the clothes and the near side.
+  const near = z1 - (big ? 0.68 : 0.74), stool = level > 3 ? add("stool", x0, -11.52, E, 0.42, 0.44, 0.46) : add("stool", x0, (R.wearTo + near) / 2, E, near - R.wearTo - 0.08, big ? 1.26 : 1.18, 0.46);
+  Object.assign(stool, { tab: "wear", name: "Одежда" });
+  for (let i = 0; i < 12; i++) { const n = level > 3 ? 1 : 3; spare("fold", place(stool, 0, 0.22 + (i % n) * 0.4, 0.46 + floor(i / n) * 0.07, { form: "folded", k: 1, yaw: (i % 3) * 0.12 - 0.12 })); }
+  if (level > 3) add("ladder", ...spotIn(wear, -half - 0.47, -0.72), E, 0.9, 0.5, 2.4);
 
   // ---------- the near side and the middle ----------
   if (big) {
     const wood = add("wood", -0.4, -14.82, 0, 1.8, 1.7, 0.7, { main: true });
     piles(wood, named("wood", 0, 4), 0.47, 0.1, 0.92); piles(wood, named("wood", 4), 1.3, 0.1, 0.72);
-    const metal = add("metal", 2.9, -14.76, 0, 2.1, 1.7, 0.6);
+    const metal = add("metal", 2.87, -14.76, 0, 2.1, 1.7, 0.6);
     piles(metal, named("metal", 0, 4), 0.26, 0.08, 0.48); piles(metal, named("metal", 4, 8), 0.8, 0.08, 0.48); piles(metal, named("metal", 8), 1.36, 0.14, 0.52);
     const bench = add("parts", level > 3 ? -1.58 : -1.82, z1, P, level > 3 ? 3.6 : 4.08, 0.68, 0.8), list = named("parts");
     piles(bench, list.slice(0, 14), 0.5, 0.86, 0.28); piles(bench, [...list.slice(14), 0], 0.19, 0.78, 0.28);
-    const soft = add("soft", 3.38, z1, P, 2.9, 0.62, 0.6);
+    const soft = add("soft", 3.18, z1, P, 2.5, 0.62, 0.6);
     piles(soft, named("soft"), 0.31, 0.42, 0.5);
-    const iron = add("iron", x1, -12.52, -E, 1.16, 0.42, 1);
+    const iron = add("iron", x1, -11.68, -E, 1.16, 0.42, 1);
     piles(iron, named("iron"), 0.2, 0.06, 0.36);
     // Over the show: a board on brackets in the barn, a gallery in the big storehouse.
     const north = right - x0 - 0.1, west = R.wearTo - fz, two = level > 3, deep = R.deck - 0.1, list2 = named("big");
@@ -197,7 +200,7 @@ function plan(level) {
     if (two) { shelf(deck, list2.slice(0, 13), 0.24, deep / 2); shelf(wing, list2.slice(13), 0.24, deep / 2); shelf(deck, Array(11).fill(0), 0.62, deep / 2); shelf(wing, Array(9).fill(0), 0.62, deep / 2); } else { shelf(deck, list2.slice(0, 15), 0.25, deep); shelf(wing, list2.slice(15), 0.25, deep); }
   } else {
     // The store room behind the hall: a low stack in the middle, a bench with boxes under the near wall, a board above the show.
-    const wood = add("wood", 3.2, -13.34, 0, 2.3, 0.84, 0.6, { main: true });
+    const wood = add("wood", x1, -12.91, -E, 2.22, 0.84, 0.6, { main: true });
     piles(wood, [0, 0, 0, 0, 0], 0.42, 0.1, 0.78, { sort: "floor" });
     const more = add("wood", -0.6, z1, P, 1.66, 0.74, 0.6);
     piles(more, [0, 0, 0, 0], 0.38, 0.1, 0.66, { sort: "floor" });

@@ -138,7 +138,7 @@ export const YARDS = {
 
 // ---------- the garden ----------
 // The red tree with the bench around it, an arm's length from where his old car lies. And what is round stops somebody as a round thing.
-const RED = [7.45, 13.75], round = (x, z, r) => ({ x, z, hw: r, hd: r, turn: 0, test: (X, Z, m) => Math.hypot(X - x, Z - z) < r + m });
+const RED = [7.45, 13.75], round = (x, z, r) => ({ x, z, hw: r, hd: r, turn: 0, round: r, test: (X, Z, m) => Math.hypot(X - x, Z - z) < r + m });
 function garden(c) {
   const { W, b, st, stage, put } = c;
   // Trees that belong to the house: they get out of the way when somebody stands behind them.
@@ -153,7 +153,7 @@ function garden(c) {
       for (let i = 0; i < 16; i++) { const a = (i / 16) * P * 2; b.at(x + Math.sin(a) * r, z + Math.cos(a) * r, a).box("rock", pick(STONE), 0, -0.03, 0, 0.42, 0.18, 0.2); }
       b.at(x, z).cyl("dirt", 0x9a8878, 0, 0, 0, r * 0.95, 0.09, 16);
       for (let i = 0; i < 26; i++) { const a = i * 2.4, q = r * 0.86 * Math.sqrt((i + 0.5) / 26); b.at(x + Math.sin(a) * q, z + Math.cos(a) * q).on({ vary: 0.2 }, () => b.plant("bloom", BLOOM[Math.floor((i / 26) * 4)], 0, 0, 0.5, 0.46 + (1 - i / 26) * 0.25, rand() * 3, 2, 0.35, 0.06)); }
-      W.solids.push({ x, z, hw: r * 0.86, hd: r * 0.86, turn: 0 });
+      W.solids.push(round(x, z, r * 0.96));
     }
   }
   // Right at the fence, beside the small gate.
@@ -168,7 +168,7 @@ export function back(c) {
   if (l < 3) {
     // A low fence around the beds, its gate open to the kitchen.
     const post = (x, z) => b.at(x, z).box("wood", 0xd8b890, 0, 0, 0, 0.1, 0.72, 0.1), rail = (x0, z0, x1, z1) => { const n = Math.round(Math.hypot(x1 - x0, z1 - z0) / 1.5); for (let i = 0; i <= n; i++) post(x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n); for (const y of [0.28, 0.56]) b.at(0, 0).bar("wood", 0xc8a47c, x0, y + 0.03, z0, x1, y + 0.03, z1, 0.05, 0.08); };
-    rail(6.3, -18.4, 13.6, -18.4); rail(13.6, -18.4, 13.6, -12.3); rail(7.6, -12.3, 13.6, -12.3); put("scarecrow", 9.9, -18, 0.2);
+    rail(6.3, -18.4, 13.6, -18.4); rail(13.6, -18.4, 13.6, -12.3); rail(7.6, -12.3, 13.6, -12.3); put("scarecrow", 9.85, -15.4, 0.2);
   } else greenhouse(c);
   put("barrow", 13.96, -15.2, 0); if (l > 1) { put("hive", 15.2, -18.48, 0.04, { hex: 0xe8c468 }); put("hive", 16.8, -18.48, -0.04, { hex: 0x8ab0b8 }); put("bale", 17.5, -10.88, 0); put("picnic", 16.8, -15.2, 0.1, { solid: 1 }); }
   for (let i = 0; i < 3; i++) b.at(6.5 + i * 0.36, -11.7).lathe("*metal", 0x8fb0b8, [[0.1, 0], [0.13, 0.26], [0.11, 0.26], [0, 0.04]], 0, 0, 0, 9);

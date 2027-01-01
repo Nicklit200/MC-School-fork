@@ -21,6 +21,7 @@ import { createGrid } from "./grid.js";
 import { ROOMS, boxOf, doorAt } from "./rooms.js";
 
 const P = Math.PI;
+const ROUND = new Set(["round", "parasol", "stool", "barstool", "barrel", "biobarrel", "cask", "stump", "well", "tires", "fountain", "silo", "carousel", "bucket", "milkcan", "bin", "ficus", "hydrant"]);
 export const prepare = (sharp) => loadArt(sharp);
 const PLACES = { 0: homestead, 4: farm, 5: town, 6: hospital, 7: bunker, 8: city, 12: airfield };
 
@@ -87,7 +88,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
         if (find) stock(W, find, name, c ? x : at, c ? at : z, turn, o, R, [w || o.w || 1, 0.4], o.y0 ?? FLOOR, line.id);
         return;
       }
-      const each = o.n && { lockers: 0.4, files: 0.5, seats: 0.5 }[name];
+      const each = o.n && { lockers: 0.4, files: 0.5, seats: 0.5, orebins: 0.8 }[name];
       const lift = o.lift ?? floorAt(x, z, W.l) - batch.base, hw = (o.w || (each ? each * o.n : w)) / 2, hd = (o.d || d) / 2;
       const seed = dice(), drawn = (name === "car" || name === "tractor") && !o.lift && !o.still ? traces(batch) : null;
       // What hangs above a head, like the car on its lift, may not hide the hero either.
@@ -96,7 +97,8 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
         draw(batch, o, W);
       });
       batch.bare = false;
-      if (w && o.solid !== 0) W.solids.push({ x, z, hw, hd, turn, h, tall: h > 1.3, name });
+      // What is round stops him as a round thing: its corners would be there and not to be seen.
+      if (w && o.solid !== 0) W.solids.push({ x, z, hw, hd, turn, h, tall: h > 1.3, name, ...(ROUND.has(name) && hw === hd ? { round: hw, test: (X, Z, m) => Math.hypot(X - x, Z - z) < hw + m } : {}) });
       // Where somebody can lie, for knocker.js: along its own x, his head at the left end.
       if (name === "mattress") W.beds.push([x, z, turn - Math.PI / 2]);
       if (find) stock(W, find, name, x, z, turn, o, R, [hw * 2, hd * 2], lift, 0);

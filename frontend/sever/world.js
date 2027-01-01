@@ -27,7 +27,7 @@ import { mist } from "./mist.js";
 import { solidsOf } from "./storeplan.js";
 import { createStoreroom } from "./storeroom.js";
 import { villager } from "./homes.js";
-import { deskOf, park, partsOf, berthOf } from "./bay.js";
+import { deskOf, inYard, park, partsOf, berthOf } from "./bay.js";
 import { resting } from "./mounts.js";
 import * as hall from "./carbay.js";
 import { PLAN as BIG, deskOf as deskIn, isBig, partsOf as wallsOf } from "./halls.js";
@@ -81,7 +81,7 @@ export const MOODS = [
 const RADIUS = { gnome: 0.24, flamingo: 0.24, owl: 0.28, tree: 0.36, birch: 0.3, oak: 0.5, maple: 0.4, fruit: 0.3, saw: 0.7, bike: 0.35, moto: 0.55, oldmoto: 0.8, v8stand: 0.7, wheelstand: 0.75, rock: 0.85, ore: 0.8, copper: 0.78, coal: 0.78, lead: 0.78, sulfur: 0.78, titan: 0.78, print: 0.3, friend: 0.3, furnace: 0.75, siren: 0.25, gunbench: 0.7, fire: 0.6, well: 0.95, bench: 0.7, radio: 0.6, chest: 0.45, box: 0.45, smallbox: 0.35, crate: 0.5, cache: 0.55, barrel: 0.36, table: 0.65, chair: 0.25, stove: 0.42, board: 0.5, lamp: 0.15, tire: 0.4, sign: 0.15, gift: 0.5 };
 const BOXES = { cab: [3.5, 1.4], cell: [2.7, 1.25], ...Object.fromEntries(Object.entries(CABINS).map(([t, q]) => [t, [q.hw, q.hd]])), mine: [1.4, 1.95], hut: [1.4, 1.2], camp: [1.4, 1.2], sofa: [0.85, 0.42], container: [1.3, 2.85], ruin: [2, 0.3], truck: [0.98, 2.5], pickup: [0.9, 2.15], wardrobe: [0.88, 0.36], wall: [1, 0.15], loop: [1, 0.15], gate: [1, 0.15], steelfence: [1, 0.15], fence: [1, 0.1], ...Object.fromEntries(Object.entries(BIG).map(([t, p]) => [t, p.half])),
   // What is longer than deep, so that it matters which way it is turned.
-  garage: [2.3, 1.8], coop: [1.6, 1.3], moto: [0.46, 1.12], pot: [1.6, 0.8], bench: [1, 0.5], gunbench: [1, 0.5], saw: [1, 0.5], box: [0.55, 0.36], chest: [0.55, 0.36], smallbox: [0.39, 0.25], radio: [0.65, 0.42], stove: [0.46, 0.37], board: [0.8, 0.12], bike: [0.3, 1] };
+  garage: [2.3, 1.8], coop: [1.6, 1.3], moto: [0.46, 1.12], pot: [1.6, 0.8], bench: [1, 0.39], gunbench: [1, 0.5], saw: [1, 0.5], box: [0.55, 0.36], chest: [0.55, 0.36], smallbox: [0.39, 0.25], radio: [0.65, 0.42], stove: [0.46, 0.37], board: [0.8, 0.12], bike: [0.3, 1] };
 // Nobody runs into these, but they need their room when he puts something down.
 const FLAT = { floor: [1, 1], field: [1.3, 0.9], rug: [1.15, 0.75], junk: [0.75, 0.75], stump: [0.32, 0.32], rubble: [0.95, 0.3] };
 // The cars at home and in the quarry and the depot, and what they are measured by.
@@ -104,6 +104,8 @@ function sized(o) {
   if (o.t === "garage" && o.x !== undefined) Object.assign(o, { parts: partsOf(o, o.built?.grade), desk: deskOf(o), high: 3.2 });
   // Over a bed everybody walks, but his hand reaches it from its edge.
   if (o.t === "field" && o.x !== undefined) { const [w, d] = FLAT.field; o.desk = { x: o.x, z: o.z, hw: w * c + d * n, hd: d * c + w * n }; }
+  // The furnace with its bellows and its tongs: as much as one sees of it.
+  if (o.t === "furnace" && o.x !== undefined) { const big = (o.built?.grade || 0) > 0, q = inYard(o, { x: -0.15, z: 0.06, hw: big ? 1.28 : 1.1, hd: big ? 0.84 : 0.74 }); Object.assign(o, { parts: [q], desk: q }); }
   if (o.t === "carbay" && o.x !== undefined) Object.assign(o, { parts: hall.partsOf(o), desk: hall.deskOf(o), high: 3.4 });
   if (isBig(o.t) && o.x !== undefined) Object.assign(o, { parts: wallsOf(o), desk: deskIn(o), high: 4.2 });
   return o;

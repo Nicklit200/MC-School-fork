@@ -137,7 +137,7 @@ const BIG = {
   // The great furnace against the west wall, the sand before it, the ladle on its crane.
   smeltery() {
     const root = grp((b) => {
-      const X = -0.74, Z = -2.15, S = -0.14, V = 0.42;
+      const X = -0.74, Z = -2.15, S = -0.11, V = 0.42;
       b.box("rock", 0xb0a8a0, X, 0, Z + 0.1, 2.7, 0.16, 1.9).box("brick", 0xe0c8bc, X, 0, Z, 2.4, 1.3, 1.6).box("brick", 0xd0b4a6, X, 1.3, Z, 2.1, 0.7, 1.45).lathe("brick", 0xd8bcae, [[1.42, 0], [0.62, 0.75], [0, 0.75]], X, 2, Z, 4, 0, P / 4, 0, 1, 0.8);
       for (const y of [0.3, 1.24, 1.92]) b.box("*metal", IRON, X, y, Z, y > 1.5 ? 2.16 : 2.46, 0.1, y > 1.5 ? 1.5 : 1.66);
       const z = Z + 0.82; b.box("*metal", DARK, X, 0.2, z, 1.35, 1.0, 0.08).box("!plain", 0xb83206, X, 0.26, z + 0.05, 1.05, 0.8, 0.02).box("!plain", EMBER, X, 0.26, z + 0.06, 0.86, 0.56, 0.02).box("!plain", HOT, X, 0.26, z + 0.07, 0.62, 0.34, 0.02).box("!plain", 0xfff0c0, X, 0.26, z + 0.08, 0.36, 0.18, 0.02).box("*metal", 0x59646b, X, 1.24, z + 0.06, 1.2, 0.55, 0.06).box("*metal", GOLD, X, 1.46, z + 0.1, 0.44, 0.05, 0.04);
@@ -150,7 +150,7 @@ const BIG = {
       b.box("!plain", HOT, -0.44, 0.336, V - 0.47, 1.1, 0.014, 0.07).box("*metal", DARK, X, 0.42, z + 0.2, 0.3, 0.1, 0.34, 0.14);
       // The crane stands in the corner beside the furnace, its arm reaches over the sand.
       b.box("*plain", 0xe07a2a, -1.95, 0, -1.05, 0.18, 2.42, 0.18).box("*plain", 0xe07a2a, -1.12, 2.3, -0.56, 0.14, 0.16, 2.1, 0, 1.03).bar("*plain", 0xb85a1e, -1.95, 1.6, -1.05, -1.42, 2.28, -0.74, 0.08);
-      bars(b, 0xaab6bd, -0.66, 0.02, 1.46, 4, 4, E); bars(b, 0xd0744a, -0.14, 0.02, 1.46, 4, 2, E); bars(b, 0x7f9fbc, 0.38, 0.02, 1.46, 4, 3, E);
+      bars(b, 0xaab6bd, S - 0.52, 0.02, 1.46, 4, 4, E); bars(b, 0xd0744a, S, 0.02, 1.46, 4, 2, E); bars(b, 0x7f9fbc, S + 0.52, 0.02, 1.46, 4, 3, E);
     });
     const ladle = joint(-0.25, 1.42, -0.18, (b) => b.lathe("*metal", 0x4a4340, [[0.2, -0.24], [0.28, 0.24], [0.25, 0.24], [0.2, 0.05], [0, 0.05]], 0, 0, 0, 12).ring("*metal", IRON, 0, 0.22, 0, 0.29, 0.03, 0, 0, 0, 14, 5).cyl("!plain", HOT, 0, 0.17, 0, 0.23, 0.02, 12)), chain = joint(-0.25, 1.66, -0.18, (b) => { for (let i = 0; i < 6; i++) b.box("*metal", STEEL, 0, i * 0.115, 0, i % 2 ? 0.05 : 0.02, 0.12, i % 2 ? 0.02 : 0.05); }), run = joint(0.05, 0.34, -0.18, (b) => b.cyl("!plain", HOT, 0, 0, 0, 0.028, 1.0, 7).ball("!plain", 0xfff0c0, 0, 0.01, 0, 0.12, 0.04, 0.12, 8, 4));
     const glow = glowing([[0xff6a1c, -0.74, 0.09, -0.8, 3.6, 2.6, true], [0xff7a24, -0.14, 0.35, 0.46, 3, 2.4, true], [0xff8a34, -0.74, 0.8, -1.15, 2.4, 2]]);

@@ -18,7 +18,11 @@ const { abs, hypot, min, max, floor, ceil, cos, sin, PI } = Math
 function shape(o: any, name: string, wall = false, line?: unknown): Thing {
   const { x, z } = o, l = o.l || 0
   let pts: P[], r = 0, inside: Thing['inside']
-  if (o.test) {
+  if (o.round) {
+    r = o.round
+    pts = [[x, z]]
+    inside = (X, Z, m = 0) => hypot(X - x, Z - z) < r + m
+  } else if (o.test) {
     pts = Array.from({ length: 48 }, (_, i) => {
       const a = (i / 48) * 2 * PI, far = hypot(o.hw, o.hd) + 0.3
       let q = far
@@ -103,6 +107,7 @@ function depth(p: P, q: P, side: number, taken: (x: number, z: number) => boolea
   }
   return best
 }
+const odd = (t: Thing) => t.raw.test && !t.raw.round
 // Every gap that is neither shut nor wide enough. dent: notches less deep than this do not count.
 export function gaps(w: any, { shut = SHUT, wide = WIDE, dent = DENT, list = things(w) } = {}): Gap[] {
   const near = field(list), out: Gap[] = [], done = new Set<string>(), no = new Map(list.map((t, i) => [t, i])), at = new Map<Thing, Set<unknown>>(), least = new Map<string, number>(), lines = new Map<unknown, number>(), side = (t: Thing) => (t.wall ? 'w' + (lines.get(t.line) ?? (lines.set(t.line, lines.size), lines.size - 1)) : 't' + no.get(t))
@@ -133,7 +138,7 @@ export function gaps(w: any, { shut = SHUT, wide = WIDE, dent = DENT, list = thi
       if (ways[0][0] < shut || a.inside(b.pts[0][0], b.pts[0][1]) || b.inside(a.pts[0][0], a.pts[0][1])) continue
       for (const [d, p, q] of ways) {
         // Only where they are nearest to each other: a slanting line across the corner that two things form is no gap.
-        if (d >= wide - 1e-6 || (d > ways[0][0] + 0.015 && !a.raw.test && !b.raw.test)) break
+        if (d >= wide - 1e-6 || (d > ways[0][0] + 0.015 && !odd(a) && !odd(b))) break
         const mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2, others = [...new Set([...near(mx, mz, a.l), ...near(p[0], p[1], a.l), ...near(q[0], q[1], a.l)])], n = ceil(d / 0.04)
         let open = true
         for (let v = 1; v < n && open; v++) { const X = p[0] + ((q[0] - p[0]) * v) / n, Z = p[1] + ((q[1] - p[1]) * v) / n; for (const c of others) if (c !== a && c !== b && c.inside(X, Z, 0.01)) { open = false; break } }

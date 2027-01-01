@@ -193,7 +193,7 @@ const PARTS = {
         inside(p) { p("bed", -1.76, -9.78, 0, { w: 1.7 }); p("nightstand", -0.64, -10.64, 0); p("wardrobe", 0.28, -10.57, 0, { hex: 0x7a5236 }); p("rug", -1.5, -7, 0, { w: 2.8, d: 2 }); p("armchair", -3.22, -4.78, 2.356); p("floorlamp", -3.7, -5.29, 0); p("bookshelf", 2.58, -10.7, 0, { w: 2.94 }); p("desk", 4.47, -10.1, -E, { lamp: true, on: true }); p("office", 3.85, -10.17, E); p("ficus", 1.31, -4.35, 0); p("picture", -3.1, z0, 0, { art: "lake", w: 0.9, y: 1.5 }); W.lamp(-1.5, 2.1, -7, 0xffc890, 16, 8); W.lamp(3.2, 2.1, -8.4, 0xffc890, 12, 7); } });
     }
     c.plan.inside.push(() => {
-      if (l) put("fireplace", -0.6, -10.62, 0); else { b.at(-0.6, -10.6).box("brick", 0xb8a098, 0, 0, 0, 1.7, 0.7, 0.6).box("brick", 0xb8a098, -0.6, 0.7, 0, 0.5, 0.6, 0.6); put("rubble", 0.5, -9.9, 0.4, { solid: 0 }); put("rubble", 3.4, -5, 1.4, { solid: 0 }); put("barrel", 4.3, -8.9, 0); }
+      if (l) put("fireplace", -0.6, -10.62, 0); else { b.at(-0.6, -10.6).box("brick", 0xb8a098, 0, 0, 0, 1.7, 0.7, 0.6).box("brick", 0xb8a098, -0.6, 0.7, 0, 0.5, 0.6, 0.6); put("rubble", 0.5, -9.9, 0.4, { solid: 0 }); put("rubble", 3.4, -5, 1.4, { solid: 0 }); put("barrel", 4.56, -8.85, 0); }
       put("rug", -1.5, -8, 0, { w: l > 1 ? 3 : 2.3, d: l > 1 ? 2.2 : 1.6, hex: l ? 0xffffff : 0xa89888 });
       if (l > 1) { put("coffee", -1.77, -8.05, E); put("armchair", -0.06, -8.25, -E - 0.06, { hex: 0x9a5a3c }); put("floorlamp", -3.7, -7.17, 0); if (c.st.store !== 1) put("picture", x0, -9.7, E, { art: "lake", w: 0.8, y: 1.45 }); }
       // Around it one can walk, the chairs are pushed under it.
@@ -203,7 +203,7 @@ const PARTS = {
       put("easel", ...AT.board, { solid: 0 });
       if (c.st.mast) put("sirenbox", AT.siren[0], z1, 0);
       if (c.st.mast > 1) put("radiodesk", ...AT.radio, { solid: 0 });
-      if (l > 2) put("ficus", 4.66, -10.66, 0);
+      if (l > 2) put("ficus", 2.35, -4.37, 0);
       lamp(c, 0.4, -7.4, 2.1, l ? 20 : 9, 10);
     });
   },
@@ -213,7 +213,7 @@ const PARTS = {
     if (!l) return;
     if (l < 2) return shed(c, "workshop", { back: "n", side: "w", gap: (c.st.smeltery || c.st.carpentry) && DOORS.smeltery, low: "s", y: 2.3, rise: 0.75, kind: "rust", floor: ["wood", 0xb09a80] }, () => {
       const [x, z, turn] = AT.bench[0];
-      put("workbench", x, z, turn, { solid: 0 }); put("crates", -8.95, -8.05, 0.1); put("barrel", -4.75, -8.25, 0); camp(c, "gunsmith");
+      put("workbench", x, z, turn, { solid: 0 }); put("crates", -9.23, -8.18, 0.05); put("barrel", -4.46, -8.32, 0); camp(c, "gunsmith");
     });
     const s = l > 4 ? { ...SKIN.modern, skin: ["paving", 0xb8b0a4], base: ["rock", 0xa8a098] } : l > 2 ? SKIN.strong : SKIN.mended, glow = { lit: 0x8f4f18 };
     c.skin = s;
@@ -231,7 +231,7 @@ const PARTS = {
       put("toolwall", x0, AT.bench[1][1], E, { w: 1.8 });
       if (l < 5) {
         const [bx, bz, bt] = AT.bench[1], [gx, gz, gt] = AT.gunbench;
-        put("workbench", bx, bz, bt, { solid: 0 }); put("gunbench", gx, gz, gt, { level: l - 1, solid: 0 }); put("lockers", -6.5, -10.6, 0, { n: 2, hex: 0x5a6a58 }); if (l < 3) put("crates", -4.6, -7.84, 0.1);
+        put("workbench", bx, bz, bt, { solid: 0 }); put("gunbench", gx, gz, gt, { level: l - 1, solid: 0 }); put("crates", -6.51, -10.46, 0); if (l < 3) put("crates", -4.6, -7.84, 0.1);
       }
       // Coal for the forge lies beside it, up to the wall.
       if (l > 4) put("sacks", -6.56, -10.31, E, { n: 3, w: 1.1 });
@@ -297,7 +297,7 @@ const PARTS = {
     if (!l) return;
     if (l < 2) return shed(c, "smeltery", { back: "w", side: "n", low: "e", y: 2.25, rise: 0.8, kind: "rust", wall: ["brick", 0xdcc4b8], floor: ["gravel", 0x9a948c] }, () => {
       const [x, z, turn] = AT.furnace[0];
-      chimney(b.at(0, 0), -14.45, -2.7, 0, 3.7, { w: 0.6 }); put("furnace", x, z, turn, { level: 1, solid: 0 }); put("anvil", -12.6, -4.15, 0.3); put("orebins", -13, -5.52, 0, { n: 2 }); put("ingots", -14.15, -4.35, 0.1); camp(c, "smelter");
+      chimney(b.at(0, 0), -14.56, z, 0, 3.7, { w: 0.6 }); put("furnace", x, z, turn, { level: 1, solid: 0 }); put("anvil", -11.72, -3.1, 0.3); put("orebins", -13.81, -5.43, 0, { n: 2 }); put("ingots", -12.53, -5.47, 0); camp(c, "smelter");
     });
     const s = SKIN.brick;
     c.skin = s;
@@ -324,7 +324,7 @@ const PARTS = {
     if (!l) return;
     if (l < 2) return shed(c, "carpentry", { back: "w", side: "n", gap: DOORS.carpentry, low: "e", y: 2.3, rise: 0.8, kind: "old", floor: ["dirt", 0xc8a878] }, () => {
       const [x, z, turn] = AT.saw[0];
-      put("sawtable", x, z, turn, { level: 1, solid: 0 }); put("logs", -14.55, 4.8, E, { n: 3, l: 1.7 }); put("boards", -11.2, 5.4, 0, { n: 3 }); put("shavings", x + 0.6, z, 0, { n: 16, w: 2, d: 2 }); camp(c, "carpenter");
+      put("sawtable", x, z, turn, { level: 1, solid: 0 }); put("logs", -14.56, 4.84, E, { n: 3, l: 1.7 }); put("boards", -11.2, 5.63, 0, { n: 3 }); put("shavings", x + 0.6, z, 0, { n: 16, w: 2, d: 2 }); camp(c, "carpenter");
     });
     const s = l > 2 ? { ...SKIN.modern, base: ["rock", 0xc8c0b4] } : SKIN.mended;
     c.skin = s;
@@ -349,7 +349,7 @@ const PARTS = {
     const { put, b, W } = c, R = WINGS.garage, [x0, z0, x1, z1] = R;
     if (!l) return;
     c.plan.after.push(() => port(c, l));
-    if (l < 2) return shed(c, "garage", { back: "n", side: "w", rail: "w", gap: DOORS.garage, low: "n", y: 2.2, rise: 0.75, kind: "rust", floor: ["concrete", 0xb0aca4], wall: ["sheet", 0xc8c0b4] }, () => { const [x, z] = AT.garage[0]; put("carbench", x + 0.55, z - 2.7, 0, { level: 1, solid: 0 }); put("tires", x + 2.6, z - 2.55, 0.2); put("barrel", x + 2.65, z + 2.6, 0); if (!W.near) b.at(11.185, LEAN.shed.at[1], E).on({ tall: true }, () => bikewall(b, 1)); camp(c, "mechanic"); });
+    if (l < 2) return shed(c, "garage", { back: "n", side: "w", rail: "w", gap: DOORS.garage, low: "n", y: 2.2, rise: 0.75, kind: "rust", floor: ["concrete", 0xb0aca4], wall: ["sheet", 0xc8c0b4] }, () => { const [x, z] = AT.garage[0]; put("carbench", x + 0.55, z - 2.7, 0, { level: 1, solid: 0 }); put("tires", x + 1.91, z - 2.57, 0.2); put("barrel", x + 2.76, z + 2.76, 0); if (!W.near) b.at(11.185, LEAN.shed.at[1], E).on({ tall: true }, () => bikewall(b, 1)); camp(c, "mechanic"); });
     const s = SKIN.steel;
     c.skin = s;
     chamber(c, "mechanic", l - 1);
@@ -393,7 +393,7 @@ export const topOfHouse = (l) => H + [2, 2.36, 2.72, 5.26][l];
 function camp(c, k) {
   if (!c.lives(k)) return;
   const [x, z, turn] = CHAMBERS[k].shed, side = Math.abs(Math.sin(turn)) > 0.5;
-  c.put("fieldbed", x, z, turn); c.put("suitcase", x + (side ? 0.75 : 0.1), z + (side ? 0.6 : 1.2), 0.3, { solid: 0 }); c.put("lantern", x - (side ? 1.15 : 0.6), z - (side ? 0 : 0.8), 0, { solid: 0 });
+  c.put("fieldbed", x, z, turn); c.put("suitcase", x + (side ? 1.28 : 0.1), z + (side ? 0.04 : 1.2), side ? 1.3 : 0.3, { solid: 0 }); c.put("lantern", x + (side ? 1.2 : -0.6), z - (side ? 0.3 : 0.8), 0, { solid: 0 });
 }
 // The motorcycle stands before the house: under boards at first, then under glass, so that one sees it from above.
 function port(c, l) {
@@ -419,7 +419,8 @@ function shed(c, id, o, more) {
     b.at(cx, cz).box(o.floor[0], o.floor[1], 0, 0, 0, w, 0.06, d).shade(w, d, 0.4);
     W.floor(x0, z0, x1, z1, 0.06, o.floor[0] === "wood");
     const y1 = o.y + o.rise, high = (x, z) => { const u = { s: (z1 - z) / d, n: (z - z0) / d, e: (x1 - x) / w, w: (x - x0) / w }[o.low]; return o.y + o.rise * u; };
-    for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1], ...(w > d ? [[0.5, 0], [0.5, 1]] : [[0, 0.5], [1, 0.5]])]) { const x = x0 + 0.12 + (w - 0.24) * i, z = z0 + 0.12 + (d - 0.24) * j; b.at(x, z).box("wood", 0xd8b890, 0, 0, 0, 0.17, high(x, z) - 0.05, 0.17, 0, 0, 0).box("rock", 0xb0a8a0, 0, 0, 0, 0.32, 0.14, 0.32); W.solids.push({ x, z, hw: 0.1, hd: 0.1, turn: 0 }); }
+    // The one in the middle of the smeltery stands at the front of the workshop: beside it nobody gets caught.
+    for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1], ...(w > d ? [[0.5, 0], [0.5, 1]] : [[0, 0.5], [1, 0.5]])]) { const x = x0 + 0.12 + (w - 0.24) * i, z = id === "smeltery" && i && j === 0.5 ? WINGS.workshop[3] - 0.08 : z0 + 0.12 + (d - 0.24) * j; b.at(x, z).box("wood", 0xd8b890, 0, 0, 0, 0.17, high(x, z) - 0.05, 0.17, 0, 0, 0).box("rock", 0xb0a8a0, 0, 0, 0, 0.32, 0.14, 0.32); W.solids.push({ x, z, hw: 0.1, hd: 0.1, turn: 0 }); }
     for (const at of [o.back, o.side]) {
       const flat = at === "n" || at === "s", long = flat ? w : d, z = at === "n" ? z0 + 0.06 : at === "s" ? z1 - 0.06 : cz, x = at === "w" ? x0 + 0.06 : at === "e" ? x1 - 0.06 : cx, n = Math.round(long / 0.27), wall = o.wall;
       // gap: here one goes through to the neighbour, the boards leave room for it. [from, to] along the wall, in pieces.
@@ -533,7 +534,7 @@ function terrace(c) {
   const { b, W, put } = c, [x0, z0, x1, z1] = TERRACE, w = x1 - x0 - 0.15, d = z1 - z0, cx = (x0 + x1) / 2 + 0.05, cz = (z0 + z1) / 2;
   b.at(cx, cz).box("plank", 0xc0946a, 0, 0, 0, w, 0.1, d).box("grain", OAK, 0, 0, d / 2, w, 0.11, 0.07).shade(w, d, 0.35);
   W.floor(x0, z0, x1, z1, 0.1);
-  const px = [x0 + 0.35, cx, x1 - 0.2];
+  const px = [x0 + 0.35, cx, x1 - 0.12];
   for (const x of px) { b.at(x, z1 - 0.08).on({ tall: true }, () => b.box("grain", OAK, 0, 0, 0, 0.17, 2.45, 0.17).box("rock", 0xc8c0b4, 0, 0, 0, 0.32, 0.26, 0.32)); W.solids.push({ x, z: z1 - 0.08, hw: 0.11, hd: 0.11, turn: 0 }); }
   W.cover("terrace", TERRACE, 2.7, (q) => {
     q.at(cx, cz);
@@ -543,7 +544,7 @@ function terrace(c) {
     // Nor do its beams hang before the doors of the kitchen while he cooks.
   }, WINGS.kitchen);
   for (let i = 0; i < 12; i++) b.at(cx, z1 - 0.2).ball("!plain", 0xffd48a, -w / 2 + 0.4 + (i * (w - 0.8)) / 11, 2.24 - Math.sin(((i % 6) / 5.5) * P) * 0.16, 0, 0.055, 0.065, 0.055, 6, 4);
-  for (const x of [x0 + 0.95, x1 - 0.7]) { b.at(x, z1 + 0.05); planter(b, 1.1); W.solids.push({ x, z: z1 + 0.05, hw: 0.55, hd: 0.2, turn: 0 }); }
+  for (const x of [x0 + 0.95, x1 - 0.58]) { b.at(x, z1 + 0.05); planter(b, 1.1); W.solids.push({ x, z: z1 + 0.05, hw: 0.55, hd: 0.2, turn: 0 }); }
   W.lamp(cx, 2, cz + 0.4, 0xffc070, 15, 8);
   void put;
 }
