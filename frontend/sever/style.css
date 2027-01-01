@@ -258,7 +258,9 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .bin, .bin * , .list, .list *, .chapters, .chapters *, .help dl, .help dl * { touch-action: pan-y; }
 .bin .cell { touch-action: none; }
 .deep .bin .cell, .mine .cell { touch-action: pan-y; }
-.bags { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; margin-left: -1.4em; padding-left: 1.4em; scrollbar-width: none; }
+/* A finger rolls it only if everything between it and the list allows that. */
+.bags, .bags * { touch-action: pan-y; }
+.bags { flex: 1; min-height: 0; overflow-y: auto; margin-left: -1.4em; padding-left: 1.4em; scrollbar-width: none; }
 .bags::-webkit-scrollbar { display: none; }
 .hero header h1 { font-size: 2.1em; font-weight: 400; }
 .hero header div { flex: 1; }
