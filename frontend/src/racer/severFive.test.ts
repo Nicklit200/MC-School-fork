@@ -209,11 +209,12 @@ describe('Sever settlement of five in the game', () => {
     run(12, () => !g.growth.on && !g.paused)
     expect([g.growth.on, g.base.on, g.paused, g.placing]).toEqual([false, false, false, false])
     expect([stock.room(s), s.chest.length]).toEqual([240, 240])
-    // He walks in: it is the store, and it is full of what he has.
-    const o = g.world.objects.find((v: any) => v.t === 'barn')
+    // He walks in: it is the store, and it is full of what he has. What he stands before there is told by storeplan.js.
+    const o = g.world.objects.find((v: any) => v.t === 'chest')
     quiet()
-    Object.assign(s, { x: o.x, z: o.z + 0.9 })
+    Object.assign(s, { x: o.x, z: o.z + o.hd + 0.6 })
     run(1)
+    expect(['plank#0', 'stone#3', 'machete#0', 'titan#0'].filter((id) => !g.world.store.shown.includes(id))).toEqual([])
     expect(g.nearest()).toBe(o)
     expect(text('#tip')).toMatch(/Склад: занято \d+ из 240/)
     g.use(o)
