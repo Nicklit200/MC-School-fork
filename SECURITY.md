@@ -18,7 +18,7 @@ the access-control / sensitive-data / security-headers skills.
 | Mass assignment | ✅ Sound | Explicit DTO records; role/status/teacher set server-side; entities never bound from requests |
 | JWT signing/verification | ✅ Sound + hardened | jjwt 0.12 blocks `alg:none`/confusion; **added guard against the committed default secret** |
 | CORS | ✅ Sound | Config-driven allowlist (no wildcard), no credentials, explicit methods/headers |
-| CSRF | ✅ Correct | Disabled — stateless bearer-token API uses no cookies |
+| CSRF | ✅ Correct | Disabled: the bearer-token API uses no cookies. The one exception is the cookie of section 6, which is `SameSite=Strict` and only works with JSON |
 | Sensitive-data exposure | ✅ Mostly | No password hash / stack traces / user-enumeration; invitation-token handling documented below |
 | HTTP security headers | ⚠️ Fixed | **Added full header set** to nginx + hardened API response headers |
 | Committed secrets | ⚠️ Fixed | Only a dummy test key flagged; **added Gitleaks config + CI + JWT default-secret guard** |
@@ -70,6 +70,21 @@ placeholders. A ready-to-use CI pipeline is provided at **`ci/security-scan.yml`
 (Gitleaks + npm audit + Trivy); to activate it, move it to
 `.github/workflows/security-scan.yml` — that requires pushing with a token that has
 the `workflow` scope, or adding the file via the GitHub web UI.
+
+### 6. Spoken notes of the owner about his game (sever/notes)
+The owner can record what he does not like while he plays. Nobody else is ever recorded, and nobody else can send.
+- `POST /api/v1/sever-notes`: signed in, the same check as the private racing game, 404 for every other account.
+- `POST /api/v1/public/sever-notes` (and `/pair`, `/me`): for the open link of the game, which has no accounts. A phone
+  is paired once with a code of eight digits (24 hours, works once, at most 10 wrong ones an hour from one address and
+  200 from everywhere). It gets the cookie `sever_phone`: 256 random bits, `HttpOnly`, `Secure`, `SameSite=Strict`, sent
+  to this path only, 400 days. Without it: 404 before the body is read.
+- `POST /api/v1/public/sever-notes/reader/*`: the developer's side, header `X-Sever-Reader`, compared in constant time
+  with the SHA-256 in `app.sever.notes-reader` (`SEVER_NOTES_READER`; empty switches reading off). The key is not in the
+  repository. To change it, set the hash of a new one.
+- Codes, cookies and the key are stored as SHA-256 only and never stand in an address or a log.
+- Limits: 4 MB for a request, 2 MB of sound, 60 notes an hour, 300 notes or 300 MB kept, done ones 30 days.
+- To take a phone back: delete its row in `sever_note_phones`.
+- `Permissions-Policy` allows the microphone for `/sever/index.html` and `/sever/play/` of this origin only.
 
 ## Accepted residual risks (documented, not changed)
 

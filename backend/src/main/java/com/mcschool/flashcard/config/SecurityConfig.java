@@ -61,6 +61,17 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/public/notebook-cameras/*/claim",
                                 "/api/v1/public/notebook-cameras/*/connection").permitAll()
+                        // Spoken notes of the owner about his own game. Exactly these routes, and each checks for itself:
+                        // the cookie of a phone he has paired, a pairing code that works once, or the developer's key
+                        // (only its hash is known here). Everybody else gets a 404.
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/v1/public/sever-notes",
+                                "/api/v1/public/sever-notes/pair",
+                                "/api/v1/public/sever-notes/me",
+                                "/api/v1/public/sever-notes/reader/list",
+                                "/api/v1/public/sever-notes/reader/get",
+                                "/api/v1/public/sever-notes/reader/done",
+                                "/api/v1/public/sever-notes/reader/code").permitAll()
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/public/trial-leads/**", "/api/v1/public/site-visits/**").permitAll()
                         // These two read-only routes validate expiry, file kind, revision and HMAC themselves.
                         .requestMatchers(HttpMethod.GET,
