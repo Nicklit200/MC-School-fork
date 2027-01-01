@@ -716,6 +716,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .have .new { color: #8ff0a4; animation: jump 0.55s 0.42s ease-out; }
 @keyframes jump { 0% { transform: none; } 35% { transform: scale(1.7); } 100% { transform: none; } }
 .won { font-weight: 500; color: #8ff0a4; }
+.won .lost { font-style: normal; color: #ffb27a; }
 
 /* The campfire: the spit over the flames shows what he has chosen. */
 .pit { flex: 1; max-width: calc(var(--u) * 46); }

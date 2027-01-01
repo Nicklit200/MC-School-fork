@@ -1,5 +1,6 @@
 // The rules of the fire and of the pouring, without a picture. Everything is told in seconds and shares, places in steps of the row.
-export const LOT = 5;
+// So many moulds stand in a row, and so many of them a trained hand still fills itself.
+export const LOT = 5, FEW = 3;
 const { max, min, abs, exp, floor, round } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v));
 // gold: where the needle belongs. gain: what a whole breath gives, cool: how fast it dies. long: how much longer than iron it melts. dips: when a lump falls in. wide: the opening of a mould
 // as a share of one step, brim: here it runs over. flow: seconds to fill one. spare: seconds of metal he may lose and still gets all that he has ordered.
@@ -72,15 +73,16 @@ export function lead(h, dt, thumb, w, last) {
 
 // ---------- the moulds ----------
 // FULL: here is the mark. THIN, BROAD: how fast it runs, as against flow. DROP: seconds of metal that nobody sees.
-export const FULL = 0.8, THIN = 0.4, BROAD = 1.5, DROP = 0.06, SLOW = [0, 1.9, 1.4, 1.15, 1, 1];
+export const FULL = 0.8, THIN = 0.4, BROAD = 1.5, DROP = 0.06, SLOW = [0, 1.9, 1.4, 1.15, 1, 1], dropOf = (soft) => DROP * (soft ? 2 : 1);
 // How fast it is led aside, in moulds a second: upright, and when it is tipped and heavy.
 const UPRIGHT = 12, TIPPED = 1.7;
 // hot: so many seconds the fire was too hot: the metal that is burnt goes into the first of them. bad: seconds of metal that are lost by now, spoil: the
-// same for every mould. gift: one more can be won, as long as nothing is lost. brief: as in fire(). He has to do it himself, so that gets faster by less.
-export function moulds(k, lot, hot = 0, soft = false, brief = 1) {
-  const m = METAL[k], spoil = Array(lot).fill(0);
+// same for every mould. prize: one more can be won, and it waits as long as nothing is lost (gift). brief: as in fire(). He has to do it himself, so that
+// gets faster by less.
+export function moulds(k, lot, hot = 0, soft = false, brief = 1, prize = lot === LOT) {
+  const m = METAL[k], drop = dropOf(soft), spoil = Array(lot).fill(0);
   for (let i = 0, rest = hot; rest > 0 && i < lot; i++, rest -= 0.5) spoil[i] = i === lot - 1 ? rest : min(0.5, rest);
-  return { m, lot, n: lot, x: 0, on: 0, rate: 0, runs: false, late: 0, lv: Array(lot).fill(0), bad: hot, spoil, spare: m.spare * (soft ? 2 : 1), drop: DROP * (soft ? 2 : 1), gift: lot === LOT && hot <= DROP, flow: m.flow * SLOW[lot] * brief ** 0.5 };
+  return { m, lot, n: lot, x: 0, on: 0, rate: 0, runs: false, late: 0, lv: Array(lot).fill(0), bad: hot, spoil, spare: m.spare * (soft ? 2 : 1), drop, gift: prize && hot <= drop, flow: m.flow * SLOW[prize ? LOT : lot] * brief ** 0.5 };
 }
 // x: where his hand has it, in steps of the row, tip: how far he tips it. Returns true when all of them are full and nothing runs any more.
 export function pour(q, dt, x, tip) {
