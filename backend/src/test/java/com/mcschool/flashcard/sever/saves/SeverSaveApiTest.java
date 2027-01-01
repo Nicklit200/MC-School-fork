@@ -189,6 +189,8 @@ class SeverSaveApiTest {
                 .andExpect(header().string("Set-Cookie", containsString("sever_save=482913077561;")));
         mvc.perform(ask("get", "{}")).andExpect(status().isNoContent()).andExpect(content().string(""));
         mvc.perform(ask("look", "{\"code\":null}").cookie(cookie(""))).andExpect(status().isNoContent());
+        mvc.perform(ask("look", "").cookie(cookie(CODE))).andExpect(status().isOk());
+        mvc.perform(ask("look", "{}").cookie(cookie("%zz"))).andExpect(status().isNotFound());
     }
 
     @Test

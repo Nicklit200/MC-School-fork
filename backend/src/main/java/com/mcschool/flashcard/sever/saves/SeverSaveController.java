@@ -8,6 +8,7 @@ import com.mcschool.flashcard.sever.saves.SeverSaveService.Info;
 import com.mcschool.flashcard.sever.saves.SeverSaveService.Made;
 import com.mcschool.flashcard.sever.saves.SeverSaveService.Opened;
 import com.mcschool.flashcard.sever.saves.SeverSaveService.Put;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Duration;
 import java.time.Instant;
@@ -17,11 +18,11 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.util.WebUtils;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -75,21 +76,22 @@ public class SeverSaveController {
     }
 
     @PostMapping("/look")
-    public ResponseEntity<?> look(HttpServletRequest request, @CookieValue(name = COOKIE, required = false) String cookie) {
-        return answer(request, cookie, saves::look, seen -> ResponseEntity.ok(seen));
+    public ResponseEntity<?> look(HttpServletRequest request) {
+        return answer(request, saves::look, ResponseEntity::ok);
     }
 
     @PostMapping("/get")
-    public ResponseEntity<?> get(HttpServletRequest request, @CookieValue(name = COOKIE, required = false) String cookie) {
-        return answer(request, cookie, saves::get, (Opened game) -> ResponseEntity.ok()
+    public ResponseEntity<?> get(HttpServletRequest request) {
+        return answer(request, saves::get, (Opened game) -> ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, cookie(game.code(), request)).body(game));
     }
 
     /** The code in the body counts, without one the cookie. Without both there is nothing to say. */
-    private <T> ResponseEntity<?> answer(HttpServletRequest request, String cookie, Function<String, Optional<T>> find,
+    private <T> ResponseEntity<?> answer(HttpServletRequest request, Function<String, Optional<T>> find,
                                          Function<T, ResponseEntity<?>> found) {
         String typed = reader.code(reader.body(request));
-        String code = typed.isEmpty() && cookie != null ? cookie : typed;
+        Cookie remembered = typed.isEmpty() ? WebUtils.getCookie(request, COOKIE) : null;
+        String code = remembered == null ? typed : remembered.getValue();
         if (code.isEmpty()) return ResponseEntity.noContent().build();
         return found.apply(limiter.open(LoginThrottle.addressOf(request), () -> find.apply(code))
                 .orElseThrow(SeverSaveController::unknown));

@@ -151,6 +151,12 @@ class SeverSaveReaderTest {
                 .isEqualTo(new Info("img src=x onerror=alert(", 1, ""));
         assertThat(reader.info(with("info", Map.of("name", "\uD83D\uDC3B".repeat(30), "level", 1e300, "title", "я".repeat(61)))))
                 .isEqualTo(new Info("\uD83D\uDC3B".repeat(24), 99, "я".repeat(60)));
+        for (String level : new String[] {"-3", "0", "0.5", "1", "1.9", "-1e999", "-" + "9".repeat(900)}) {
+            assertThat(reader.info(json.readTree("{\"info\":{\"level\":" + level + "}}"))).as(level).isEqualTo(new Info("", 1, ""));
+        }
+        for (String level : new String[] {"99", "99.9", "100", "1e999", "9".repeat(15), "9".repeat(300)}) {
+            assertThat(reader.info(json.readTree("{\"info\":{\"level\":" + level + "}}"))).as(level).isEqualTo(new Info("", 99, ""));
+        }
         refused(400, () -> reader.info(json.createObjectNode()));
         refused(400, () -> reader.info(with("info", "text")));
         refused(400, () -> reader.info(with("info", Map.of("name", "x", "level", "7"))));

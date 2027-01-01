@@ -93,7 +93,7 @@ public class SeverSaveReader {
     Info info(JsonNode body) {
         JsonNode info = body.path("info");
         if (!info.isObject() || !info.path("level").isNumber()) throw notASave();
-        int level = (int) Math.max(1, Math.min(LEVEL, info.path("level").doubleValue()));
+        int level = (int) Math.max(1, Math.min(LEVEL, info.path("level").asDouble(1)));
         return new Info(line(info.path("name"), NAME), level, line(info.path("title"), TITLE));
     }
 
