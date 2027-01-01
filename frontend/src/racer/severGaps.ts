@@ -4,17 +4,18 @@
 
 // So close it is one piece, so wide he goes through without touching anything. BODY: half as wide as he is, see girth() in game.js.
 // DENT: so deep a notch may be, between the backs of two chairs under a table for example: nobody gets into it, or caught in it.
-export const SHUT = 0.12, WIDE = 0.95, BODY = 0.25, DENT = 0.2
+// PASS: between two walls only what leads on counts, as a door or a passage does. The corner beside a door is no gap.
+export const SHUT = 0.12, WIDE = 0.95, BODY = 0.25, DENT = 0.2, PASS = 0.8
 
 type P = [number, number]
 export type Thing = { name: string; l: number; x: number; z: number; pts: P[]; r: number; wall: boolean; line?: unknown; box: [number, number, number, number]; inside: (x: number, z: number, m?: number) => boolean; raw: any }
-export type Gap = { a: Thing; b: Thing; d: number; x: number; z: number; l: number; room: string }
+export type Gap = { a: Thing; b: Thing; d: number; x: number; z: number; l: number; room: string; p: P; q: P; both: string }
 
 const { abs, hypot, min, max, floor, ceil, cos, sin, PI } = Math
 
 // ---------- what stands there ----------
 // A box that is turned, a circle, or something with a test of its own, like a pond: then its border is felt from its middle.
-function shape(o: any, name: string, wall = false): Thing {
+function shape(o: any, name: string, wall = false, line?: unknown): Thing {
   const { x, z } = o, l = o.l || 0
   let pts: P[], r = 0, inside: Thing['inside']
   if (o.test) {
@@ -35,7 +36,7 @@ function shape(o: any, name: string, wall = false): Thing {
     inside = (X, Z, m = 0) => hypot(X - x, Z - z) < r + m
   }
   const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1])
-  return { name, l, x, z, pts, r, wall, line: wall ? o.line || o : undefined, box: [min(...xs) - r, min(...zs) - r, max(...xs) + r, max(...zs) + r], inside, raw: o }
+  return { name, l, x, z, pts, r, wall, line: line ?? (wall ? o.line || o : undefined), box: [min(...xs) - r, min(...zs) - r, max(...xs) + r, max(...zs) + r], inside, raw: o }
 }
 // What does not count: whoever lives there walks about, and what has no body stops nobody.
 const LOOSE = ['friend', 'room', 'gate']
@@ -46,6 +47,8 @@ export function things(w: any): Thing[] {
   for (const q of W?.solids || []) if (!q.pass) list.push(shape(q, q.name || (q.test ? 'round' : 'post')))
   for (const o of w.objects || []) {
     if (LOOSE.includes(o.t) || o.rig) continue
+    // The pieces of his fence stand in four rows: each of them is one wall.
+    if (o.built?.mod === 'fence' && o.hw) { list.push(shape({ x: o.x, z: o.z, l: o.l, hw: o.hw, hd: o.hd }, o.t, true, 'fence ' + (o.hw > o.hd ? 'z' + o.z.toFixed(1) : 'x' + o.x.toFixed(1)))); continue }
     if (o.parts) for (const p of o.parts) list.push(shape({ ...p, l: o.l }, o.t))
     else if (o.turned) list.push(shape({ x: o.x, z: o.z, l: o.l, hw: o.turned.hw, hd: o.turned.hd, turn: Math.atan2(o.turned.s, o.turned.c) }, o.t))
     else if (o.hw || o.r) list.push(shape({ x: o.x, z: o.z, l: o.l, hw: o.hw, hd: o.hd, r: o.r * (o.size || 1) }, o.t))
@@ -76,6 +79,7 @@ export function field(list: Thing[]) {
   return (x: number, z: number, l: number) => cells.get([l, floor(x / 2), floor(z / 2)].join()) || []
 }
 // Cuts the gap between p and q shut and looks how far one gets from it on that side, up to `far`. A notch ends soon.
+// What is narrower there than SHUT is shut as well.
 function depth(p: P, q: P, side: number, taken: (x: number, z: number) => boolean, far: number) {
   const d = hypot(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / d, uz = (q[1] - p[1]) / d, nx = -uz * side, nz = ux * side, C = 0.04, seen = new Set<string>(), todo: [number, number][] = []
   // u runs from p to q, v away from the gap.
@@ -101,7 +105,13 @@ function depth(p: P, q: P, side: number, taken: (x: number, z: number) => boolea
 }
 // Every gap that is neither shut nor wide enough. dent: notches less deep than this do not count.
 export function gaps(w: any, { shut = SHUT, wide = WIDE, dent = DENT, list = things(w) } = {}): Gap[] {
-  const near = field(list), out: Gap[] = [], done = new Set<string>(), no = new Map(list.map((t, i) => [t, i]))
+  const near = field(list), out: Gap[] = [], done = new Set<string>(), no = new Map(list.map((t, i) => [t, i])), at = new Map<Thing, Set<unknown>>(), least = new Map<string, number>(), lines = new Map<unknown, number>(), side = (t: Thing) => (t.wall ? 'w' + (lines.get(t.line) ?? (lines.set(t.line, lines.size), lines.size - 1)) : 't' + no.get(t))
+  // Every wall a thing stands right at: what is between it and the next piece of the same wall is a corner and no gap.
+  for (const a of list) if (!a.wall) {
+    const own = new Set<unknown>()
+    for (let x = floor(a.box[0] / 2 - 0.1); x <= floor(a.box[2] / 2 + 0.1); x++) for (let z = floor(a.box[1] / 2 - 0.1); z <= floor(a.box[3] / 2 + 0.1); z++) for (const b of near(x * 2 + 1, z * 2 + 1, a.l)) if (b.wall && !own.has(b.line) && (rim(a).some((p) => nearest(p, b)[0] < shut) || rim(b).some((p) => nearest(p, a)[0] < shut))) own.add(b.line)
+    at.set(a, own)
+  }
   for (const a of list) {
     const beside = new Set<Thing>()
     for (let x = floor((a.box[0] - wide) / 2); x <= floor((a.box[2] + wide) / 2); x++) for (let z = floor((a.box[1] - wide) / 2); z <= floor((a.box[3] + wide) / 2); z++) for (const b of near(x * 2 + 1, z * 2 + 1, a.l)) beside.add(b)
@@ -110,40 +120,57 @@ export function gaps(w: any, { shut = SHUT, wide = WIDE, dent = DENT, list = thi
       const i = no.get(a)!, j = no.get(b)!, k = min(i, j) + ':' + max(i, j)
       if (done.has(k)) continue
       done.add(k)
+      if ((b.wall && at.get(a)?.has(b.line)) || (a.wall && at.get(b)?.has(a.line)) || (a.wall && b.wall && a.line === b.line && a.line && typeof a.line === 'string')) continue
       if (a.box[0] - b.box[2] >= wide || b.box[0] - a.box[2] >= wide || a.box[1] - b.box[3] >= wide || b.box[1] - a.box[3] >= wide) continue
       // From every point of the one to the nearest of the other, and the other way round.
       const ways: [number, P, P][] = []
       for (const p of rim(a)) { const [d, q] = nearest(p, b); ways.push([d, p, q]) }
       for (const p of rim(b)) { const [d, q] = nearest(p, a); ways.push([d, p, q]) }
       ways.sort((p, q) => p[0] - q[0])
+      // A wall is cut into pieces: what counts is how near the whole of it comes.
+      const both = [side(a), side(b)].sort().join()
+      least.set(both, min(least.get(both) ?? 9, ways[0][0]))
       if (ways[0][0] < shut || a.inside(b.pts[0][0], b.pts[0][1]) || b.inside(a.pts[0][0], a.pts[0][1])) continue
       for (const [d, p, q] of ways) {
-        if (d >= wide - 1e-6) break
+        // Only where they are nearest to each other: a slanting line across the corner that two things form is no gap.
+        if (d >= wide - 1e-6 || (d > ways[0][0] + 0.015 && !a.raw.test && !b.raw.test)) break
         const mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2, others = [...new Set([...near(mx, mz, a.l), ...near(p[0], p[1], a.l), ...near(q[0], q[1], a.l)])], n = ceil(d / 0.04)
         let open = true
-        for (let v = 1; v < n && open; v++) { const X = p[0] + ((q[0] - p[0]) * v) / n, Z = p[1] + ((q[1] - p[1]) * v) / n; for (const c of others) if (c !== a && c !== b && c.inside(X, Z)) { open = false; break } }
+        for (let v = 1; v < n && open; v++) { const X = p[0] + ((q[0] - p[0]) * v) / n, Z = p[1] + ((q[1] - p[1]) * v) / n; for (const c of others) if (c !== a && c !== b && c.inside(X, Z, 0.01)) { open = false; break } }
         if (!open) continue
-        const taken = (X: number, Z: number) => near(X, Z, a.l).some((c) => c.inside(X, Z))
-        if (depth(p, q, 1, taken, dent) < dent || depth(p, q, -1, taken, dent) < dent) continue
-        out.push({ a, b, d, x: mx, z: mz, l: a.l, room: w.place?.roomAt(mx, mz, a.l)?.name || '' })
+        const taken = (X: number, Z: number) => near(X, Z, a.l).some((c) => c.inside(X, Z, SHUT / 2 - 0.005)), deep = a.wall && b.wall ? PASS : dent
+        if (depth(p, q, 1, taken, deep) < deep || depth(p, q, -1, taken, deep) < deep) continue
+        out.push({ a, b, d, x: mx, z: mz, l: a.l, room: w.place?.roomAt(mx, mz, a.l)?.name || '', p, q, both })
         break
       }
     }
   }
   // A wall is cut into pieces by its windows: one thing and one wall are one gap, the narrowest of them.
-  const best = new Map<string, Gap>(), ids = new Map<unknown, number>(), id = (o: unknown) => ids.get(o) ?? (ids.set(o, ids.size), ids.size - 1)
-  for (const g of out) { const k = [g.a, g.b].map((t) => (t.wall ? 'w' + id(t.line) : 't' + no.get(t))).sort().join(), v = best.get(k); if (!v || g.d < v.d) best.set(k, g) }
+  const best = new Map<string, Gap>()
+  for (const g of out) { const k = g.both, v = best.get(k); if (g.d < least.get(k)! + 0.02 && (!v || g.d < v.d)) best.set(k, g) }
   return [...best.values()]
 }
 export const tell = (g: Gap) => `${g.room || 'outside'}${g.l ? ' (' + g.l + ')' : ''}: ${g.a.name} [${g.a.x.toFixed(2)}, ${g.a.z.toFixed(2)}] - ${g.b.name} [${g.b.x.toFixed(2)}, ${g.b.z.toFixed(2)}] ${g.d.toFixed(2)} m at ${g.x.toFixed(2)}, ${g.z.toFixed(2)}`
 
 // ---------- where he gets ----------
-// Every storey in squares of an eighth of a metre: 1 he fits there, 2 he gets there from where one comes in. All doors are open.
-export function walk(w: any, step = 0.125, body = BODY) {
-  const E = w.edge ?? w.place?.edge ?? 21.5, N = ceil((E * 2) / step), stairs = w.place?.stairs || [], levels = [...new Set<number>([0, ...stairs.flatMap((f: any) => [f.a, f.b])])], at = (i: number) => -E + (i + 0.5) * step, cell = (v: number) => floor((v + E) / step)
-  const maps = new Map<number, Uint8Array>()
-  // Above and below only what has a floor counts: under open sky there is nothing to stand on.
-  for (const l of levels) { const m = new Uint8Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = at(i), z = at(j); if ((!l || w.place.roomAt(x, z, l)) && !w.blocked(x, z, body, 'hero', l)) m[j * N + i] = 1 } maps.set(l, m) }
+// Every storey in squares of an eighth of a metre: 1 he fits there, 2 he gets there from where one comes in. All doors are open. The same as
+// asking blocked() for every square, only much quicker: every thing marks what lies under it.
+export function walk(w: any, { step = 0.125, body = BODY, list = things(w) } = {}) {
+  // So far over the border he walks before the map opens, see rim() in game.js.
+  const E = (w.edge ?? w.place?.edge ?? 21.5) + 0.6, N = ceil((E * 2) / step), stairs = w.place?.stairs || [], levels = [...new Set<number>([0, ...stairs.flatMap((f: any) => [f.a, f.b])])], at = (i: number) => -E + (i + 0.5) * step, cell = (v: number) => floor((v + E) / step)
+  const maps = new Map<number, Uint8Array>(), clip = (v: number) => max(0, min(N - 1, v))
+  for (const l of levels) {
+    const m = new Uint8Array(N * N)
+    // Above and below only what has a floor counts: under open sky there is nothing to stand on.
+    if (!l) m.fill(1)
+    else for (const R of w.place.W.rooms) if (R.l === l) for (let j = clip(cell(R.r[1])); j <= clip(cell(R.r[3])); j++) for (let i = clip(cell(R.r[0])); i <= clip(cell(R.r[2])); i++) { const x = at(i), z = at(j); if (x > R.r[0] && x < R.r[2] && z > R.r[1] && z < R.r[3]) m[j * N + i] = 1 }
+    maps.set(l, m)
+  }
+  for (const t of list) {
+    const m = maps.get(t.l), far = body * 1.5
+    if (!m) continue
+    for (let j = clip(cell(t.box[1] - far)); j <= clip(cell(t.box[3] + far)); j++) for (let i = clip(cell(t.box[0] - far)); i <= clip(cell(t.box[2] + far)); i++) if (m[j * N + i] && t.inside(at(i), at(j), body)) m[j * N + i] = 0
+  }
   const todo: [number, number, number][] = [], put = (x: number, z: number, l: number) => { for (let r = 0; r < 4; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const a = cell(x) + i, b = cell(z) + j; if (maps.get(l)?.[b * N + a] === 1) return void todo.push([a, b, l]) } }
   const [sx, sz] = w.start || w.place.start
   put(sx, sz, 0)

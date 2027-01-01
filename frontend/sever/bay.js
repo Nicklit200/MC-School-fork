@@ -8,7 +8,7 @@ import { AT, LEAN, NOOKS, SHEDS, WINGS } from "./plot.js";
 
 export const PARKED = ["bike", "moto"];
 // The workbench, seen from the middle of the garage: under its first roof at the back, in the closed one at the left wall.
-export const DESK = [{ x: 0.55, z: -2.7, hw: 0.86, hd: 0.36 }, { x: -3.3, z: -2, hw: 0.36, hd: 0.86 }];
+export const DESK = [{ x: 0.55, z: -2.7, hw: 0.86, hd: 0.36 }, { x: -3.3, z: -1.88, hw: 0.36, hd: 0.86 }];
 
 // A point or a box of the garage in the yard. It only stands in quarters, so a box stays a box.
 export function inYard({ x, z, rot = 0 }, q) {

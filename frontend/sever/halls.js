@@ -17,16 +17,17 @@ export const PLAN = {
   },
   // The great furnace, the bed of sand with the moulds before it, the crane, the bars that have cooled.
   smeltery: {
-    half: [2.2, 3.25], desk: { x: 0, z: 0.35, hw: 1, hd: 0.65 },
-    solid: [{ x: 0, z: -2.35, hw: 1.35, hd: 0.95, tall: true }, { x: 0, z: 0.35, hw: 1, hd: 0.65 }, { x: -1.5, z: -1.1, hw: 0.12, hd: 0.12 }, { x: -1.7, z: 0.35, hw: 0.36, hd: 0.8 }],
-    work: [{ x: 0, z: -0.8, look: [0, -2.35], hands: "poke" }, { x: 0.2, z: 1.42, look: [0.2, 0.35], hands: "poke" }, { x: 1.42, z: 0.5, look: [0, 0.35], hands: "poke" }],
+    half: [2.2, 3.25], desk: { x: -0.14, z: 0.42, hw: 1, hd: 0.65 },
+    // The furnace stands in the corner, the crane beside it. Around the sand, with the bars right behind it, one can walk.
+    solid: [{ x: -0.74, z: -2.15, hw: 1.35, hd: 0.95, tall: true }, { x: -0.14, z: 0.42, hw: 1, hd: 0.65 }, { x: -1.95, z: -1.05, hw: 0.12, hd: 0.12 }, { x: -0.14, z: 1.46, hw: 0.8, hd: 0.36 }],
+    work: [{ x: -0.74, z: -0.72, look: [-0.74, -2.15], hands: "poke" }, { x: -1.6, z: 0.42, look: [-0.14, 0.42], hands: "poke" }, { x: 1.34, z: 0.5, look: [-0.14, 0.42], hands: "poke" }],
   },
   // The anvil in the middle, the great hammer left of it, the forge under its hood in the back.
   smithy: {
     half: [3, 2.4], desk: { x: 0, z: 0, hw: 0.55, hd: 0.45 },
-    solid: [{ x: 0, z: 0, hw: 0.4, hd: 0.32 }, { x: 1.5, z: -3.75, hw: 0.98, hd: 0.58, tall: true }, { x: -2.15, z: -0.6, hw: 0.68, hd: 0.7, tall: true }, { x: 1.15, z: -0.35, hw: 0.3, hd: 0.3 }],
+    solid: [{ x: 0, z: 0, hw: 0.4, hd: 0.32 }, { x: 1.86, z: -3.87, hw: 0.98, hd: 0.58, tall: true }, { x: -2.15, z: -1.19, hw: 0.68, hd: 0.7, tall: true }, { x: 0.62, z: 0.5, hw: 0.3, hd: 0.3 }],
     // Behind the anvil and close to the hammer: between the two doors of the room nobody stands in the way.
-    work: [{ x: 0, z: -0.78, look: [0, 0], hands: "nail" }, { x: -2.15, z: 0.42, look: [-2.15, -0.6], hands: "poke" }, { x: 1.5, z: -2.7, look: [1.5, -3.75], hands: "poke" }],
+    work: [{ x: 0, z: -0.78, look: [0, 0], hands: "nail" }, { x: -2.15, z: -0.17, look: [-2.15, -1.19], hands: "poke" }, { x: 1.86, z: -2.82, look: [1.86, -3.87], hands: "poke" }],
   },
   // The gang saw with the log on its carriage.
   sawmill: {

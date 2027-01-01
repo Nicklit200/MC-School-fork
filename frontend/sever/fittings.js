@@ -36,7 +36,8 @@ export const FIT = {
     for (let i = 0; i < 12; i++) b.ball("plain", pick([0xecca8c, 0xe0b878]), wob(1.7), 0.02, 0.6 + wob(0.5), 0.14 + rand() * 0.1, 0.05, 0.12, 6, 3);
   }],
   logs: [1.9, 0.9, 0.9, (b, o) => { const n = o.n || 4; for (let r = 0, k = n; k > 0 && r < 3; r++, k--) for (let i = 0; i < k; i++) log(b, wob(0.08), 0.17 + r * 0.29, (i - (k - 1) / 2) * 0.35, 0.17, o.l || 1.8); }],
-  boards: [1.9, 0.9, 0.7, (b, o) => { for (let r = 0; r < (o.n || 6); r++) { for (let i = 0; i < 4; i++) b.box("wood", pick(FRESH), wob(0.06), 0.09 + r * 0.115, (i - 1.5) * 0.22, 1.85, 0.05, 0.2); for (const x of [-0.7, 0, 0.7]) b.box("wood", 0xb08a5c, x, 0.05 + r * 0.115, 0, 0.06, 0.04, 0.88); } }],
+  // d: how deep the stack is, l: how long.
+  boards: [1.9, 0.9, 0.7, (b, o) => { const d = o.d || 0.9, k = Math.round(d / 0.225), l = (o.w || 1.9) - 0.05; for (let r = 0; r < (o.n || 6); r++) { for (let i = 0; i < k; i++) b.box("wood", pick(FRESH), wob(0.06), 0.09 + r * 0.115, (i - (k - 1) / 2) * 0.22, l, 0.05, 0.2); for (const x of [-0.37 * l, 0, 0.37 * l]) b.box("wood", 0xb08a5c, x, 0.05 + r * 0.115, 0, 0.06, 0.04, d - 0.02); } }],
   sawdust: [0, 0, 0, (b) => { b.lathe("straw", 0xf8e0b0, [[0.62, 0], [0.34, 0.2], [0, 0.32]], 0, 0, 0, 10).lathe("straw", 0xf0d498, [[0.4, 0], [0.2, 0.12], [0, 0.18]], 0.5, 0, 0.3, 8); b.rod("grain", 0xc8a070, 0.2, 0.1, 0, 0.5, 0.95, -0.2, 0.02, 5); }],
   shavings: [0, 0, 0, (b, o) => { for (let i = 0; i < (o.n || 26); i++) b.box("wood", pick(FRESH), wob(o.w || 2.6), 0.005, wob(o.d || 1.6), 0.05 + rand() * 0.14, 0.012, 0.03, 0, rand() * 3); }],
   chairs: [1.1, 0.6, 1, (b) => { for (const [x, y, t] of [[-0.3, 0, 0.1], [0.3, 0, -0.2]]) b.frame(x, y, 0, 0, t, 0, () => { for (const u of [-0.17, 0.17]) for (const v of [-0.17, 0.17]) b.box("wood", FRESH[0], u, 0, v, 0.045, v < 0 ? 0.9 : 0.42, 0.045); b.box("wood", FRESH[2], 0, 0.42, 0, 0.42, 0.05, 0.42).box("wood", FRESH[1], 0, 0.72, -0.17, 0.34, 0.12, 0.03); }); }],
@@ -101,6 +102,8 @@ export const FIT = {
   // The plans of the house on a stand.
   easel: [0, 0, 0, (b) => { for (const [x, z, X] of [[-0.36, 0.1, -0.1], [0.36, 0.1, 0.1], [0, -0.36, 0]]) b.bar("grain", 0x9a6a42, x, 0, z, X, 1.72, -0.06, 0.05); b.box("grain", 0x8a5a38, 0, 0.72, 0.07, 0.86, 0.05, 0.1).frame(0, 0.76, 0.05, -0.12, 0, 0, () => b.box("plain", 0x2f5f98, 0, 0, 0, 0.8, 0.86, 0.02).box("grain", OAK, 0, 0.86, 0, 0.86, 0.04, 0.04).sign("plan", 0, 0.03, 0.013, 0.74)); }],
   sirenbox: [0, 0, 0, (b) => { b.box("*plain", RED, 0, 1, 0.09, 0.3, 0.42, 0.16).box("*metal", STEEL, 0, 1.05, 0.175, 0.2, 0.3, 0.012).rod("*metal", GOLD, 0.02, 1.16, 0.18, 0.02, 1.36, 0.3, 0.02, 6).ball("*plain", RED, 0.02, 1.37, 0.31, 0.045, 0.045, 0.045, 8, 5).rod("*plain", DARK, 0, 1.42, 0.06, 0, 2.5, 0.06, 0.016, 5); }],
+  // At the foot of a bed, right up to the wall: a chest with bands of iron, a blanket folded on it. d: how deep.
+  trunk: [1, 0.24, 0.45, (b, o) => { const d = o.d || 0.24, w = o.w || 1, c = o.hex ?? 0x8a5f3c; b.box("grain", c, 0, 0.03, 0, w - 0.04, 0.29, d - 0.02).box("grain", c, 0, 0.32, 0, w, 0.07, d); for (const x of [-0.32 * w, 0.32 * w]) b.box("*metal", IRON, x, 0.03, 0, 0.06, 0.365, d + 0.012); b.box("*metal", GOLD, 0, 0.25, 0, 0.1, 0.1, d + 0.016).soft("fabric", o.cloth ?? 0xc8b48c, -0.05, 0.385, 0, w * 0.5, 0.09, d * 0.86, 0.03); }],
   // ---------- the garage ----------
   carbench: [1.7, 0.7, 0.95, (b, o) => {
     for (const x of [-0.72, 0.72]) for (const z of [-0.26, 0.26]) b.box("*metal", 0x5d6b73, x, 0, z, 0.08, 0.84, 0.08); b.box("*metal", 0x5d6b73, 0, 0.22, 0, 1.4, 0.05, 0.5).box("grain", HONEY, 0, 0.84, 0, 1.7, 0.08, 0.7);
@@ -134,43 +137,45 @@ const BIG = {
   // The great furnace against the west wall, the sand before it, the ladle on its crane.
   smeltery() {
     const root = grp((b) => {
-      const X = 0, Z = -2.35;
+      const X = -0.74, Z = -2.15, S = -0.14, V = 0.42;
       b.box("rock", 0xb0a8a0, X, 0, Z + 0.1, 2.7, 0.16, 1.9).box("brick", 0xe0c8bc, X, 0, Z, 2.4, 1.3, 1.6).box("brick", 0xd0b4a6, X, 1.3, Z, 2.1, 0.7, 1.45).lathe("brick", 0xd8bcae, [[1.42, 0], [0.62, 0.75], [0, 0.75]], X, 2, Z, 4, 0, P / 4, 0, 1, 0.8);
       for (const y of [0.3, 1.24, 1.92]) b.box("*metal", IRON, X, y, Z, y > 1.5 ? 2.16 : 2.46, 0.1, y > 1.5 ? 1.5 : 1.66);
       const z = Z + 0.82; b.box("*metal", DARK, X, 0.2, z, 1.35, 1.0, 0.08).box("!plain", 0xb83206, X, 0.26, z + 0.05, 1.05, 0.8, 0.02).box("!plain", EMBER, X, 0.26, z + 0.06, 0.86, 0.56, 0.02).box("!plain", HOT, X, 0.26, z + 0.07, 0.62, 0.34, 0.02).box("!plain", 0xfff0c0, X, 0.26, z + 0.08, 0.36, 0.18, 0.02).box("*metal", 0x59646b, X, 1.24, z + 0.06, 1.2, 0.55, 0.06).box("*metal", GOLD, X, 1.46, z + 0.1, 0.44, 0.05, 0.04);
       for (const s of [-1, 1]) b.cyl("*metal", 0xb8703c, X + s * 1.32, 0.2, Z + 0.2, 0.13, 2.1, 10).ring("*metal", GOLD, X + s * 1.32, 1.1, Z + 0.2, 0.14, 0.025, 0, 0, 0, 12, 5);
       heap(b, "!plain", [EMBER, 0xe0480c, HOT], X, 0.17, z + 0.24, 0.9, 0.16, 8, 0.07);
       // The bed of sand with its moulds: white where metal has just run in, grey where it is cold.
-      b.box("rock", 0xa89c94, 0, 0, 0.35, 2.0, 0.3, 1.3).box("dirt", 0xa08c78, 0, 0.3, 0.35, 1.84, 0.03, 1.14);
-      for (let i = 0; i < 6; i++) { const u = -0.75 + i * 0.3; b.box("plain", 0x2a221c, u, 0.325, 0.42, 0.24, 0.012, 0.86).box(i < 4 ? "!plain" : "*metal", [0xfff0c0, HOT, EMBER, 0xb83206, 0x8a959b, 0xaab6bd][i], u, 0.333, 0.42, 0.17, 0.014, 0.78); }
-      b.box("!plain", HOT, -0.3, 0.336, -0.12, 1.1, 0.014, 0.07).box("*metal", DARK, 0, 0.42, -1.05, 0.3, 0.1, 0.8, 0.14);
-      b.box("*plain", 0xe07a2a, -1.5, 0, -1.1, 0.18, 2.42, 0.18).box("*plain", 0xe07a2a, -0.62, 2.3, -0.62, 0.14, 0.16, 2.2, 0, 1.05).bar("*plain", 0xb85a1e, -1.5, 1.6, -1.1, -0.95, 2.28, -0.8, 0.08);
-      bars(b, 0xaab6bd, -1.7, 0.02, 0.88, 4, 4); bars(b, 0xd0744a, -1.7, 0.02, 0.33, 4, 2); bars(b, 0x7f9fbc, -1.7, 0.02, -0.17, 4, 3);
+      b.box("rock", 0xa89c94, S, 0, V, 2.0, 0.3, 1.3).box("dirt", 0xa08c78, S, 0.3, V, 1.84, 0.03, 1.14);
+      for (let i = 0; i < 6; i++) { const u = S - 0.75 + i * 0.3; b.box("plain", 0x2a221c, u, 0.325, V + 0.07, 0.24, 0.012, 0.86).box(i < 4 ? "!plain" : "*metal", [0xfff0c0, HOT, EMBER, 0xb83206, 0x8a959b, 0xaab6bd][i], u, 0.333, V + 0.07, 0.17, 0.014, 0.78); }
+      // A lip under its mouth: from there on the ladle carries it, and between furnace and sand one walks through.
+      b.box("!plain", HOT, -0.44, 0.336, V - 0.47, 1.1, 0.014, 0.07).box("*metal", DARK, X, 0.42, z + 0.2, 0.3, 0.1, 0.34, 0.14);
+      // The crane stands in the corner beside the furnace, its arm reaches over the sand.
+      b.box("*plain", 0xe07a2a, -1.95, 0, -1.05, 0.18, 2.42, 0.18).box("*plain", 0xe07a2a, -1.12, 2.3, -0.56, 0.14, 0.16, 2.1, 0, 1.03).bar("*plain", 0xb85a1e, -1.95, 1.6, -1.05, -1.42, 2.28, -0.74, 0.08);
+      bars(b, 0xaab6bd, -0.66, 0.02, 1.46, 4, 4, E); bars(b, 0xd0744a, -0.14, 0.02, 1.46, 4, 2, E); bars(b, 0x7f9fbc, 0.38, 0.02, 1.46, 4, 3, E);
     });
     const ladle = joint(-0.25, 1.42, -0.18, (b) => b.lathe("*metal", 0x4a4340, [[0.2, -0.24], [0.28, 0.24], [0.25, 0.24], [0.2, 0.05], [0, 0.05]], 0, 0, 0, 12).ring("*metal", IRON, 0, 0.22, 0, 0.29, 0.03, 0, 0, 0, 14, 5).cyl("!plain", HOT, 0, 0.17, 0, 0.23, 0.02, 12)), chain = joint(-0.25, 1.66, -0.18, (b) => { for (let i = 0; i < 6; i++) b.box("*metal", STEEL, 0, i * 0.115, 0, i % 2 ? 0.05 : 0.02, 0.12, i % 2 ? 0.02 : 0.05); }), run = joint(0.05, 0.34, -0.18, (b) => b.cyl("!plain", HOT, 0, 0, 0, 0.028, 1.0, 7).ball("!plain", 0xfff0c0, 0, 0.01, 0, 0.12, 0.04, 0.12, 8, 4));
-    const glow = glowing([[0xff6a1c, 0, 0.09, -0.9, 3.6, 2.6, true], [0xff7a24, 0, 0.35, 0.4, 3, 2.4, true], [0xff8a34, 0, 0.8, -1.35, 2.4, 2]]);
+    const glow = glowing([[0xff6a1c, -0.74, 0.09, -0.8, 3.6, 2.6, true], [0xff7a24, -0.14, 0.35, 0.46, 3, 2.4, true], [0xff8a34, -0.74, 0.8, -1.15, 2.4, 2]]);
     root.add(ladle, chain, run, glow);
-    Object.assign(root.userData, { work(on, clock) { run.visible = on > 0.5; ladle.rotation.z = -0.62 * on; glow.material.opacity = 0.4 + on * (0.36 + Math.sin(clock * 7) * 0.05 + Math.sin(clock * 17.3) * 0.03); }, smoke: [0, 7.9, -2.5] });
+    Object.assign(root.userData, { work(on, clock) { run.visible = on > 0.5; ladle.rotation.z = -0.62 * on; glow.material.opacity = 0.4 + on * (0.36 + Math.sin(clock * 7) * 0.05 + Math.sin(clock * 17.3) * 0.03); }, smoke: [-0.74, 7.9, -2.3] });
     return root;
   },
   // The forge under its hood, the anvil in the middle, the great hammer with its red wheel.
   smithy() {
+    const HX = -2.15, HZ = -1.19;
     const root = grp((b) => {
-      const X = 1.5, Z = -3.75;
+      const X = 1.86, Z = -3.87;
       b.box("rock", 0xb8b0a8, X, 0, Z, 1.9, 0.86, 1.1).box("*metal", DARK, X, 0.86, Z, 1.98, 0.09, 1.18).box("!plain", 0x8a2006, X, 0.95, Z, 1.4, 0.02, 0.76);
       heap(b, "!plain", [EMBER, HOT, 0xe0480c], X, 0.95, Z, 1.0, 0.5, 18, 0.09); heap(b, "plain", [0x1b1715, 0x2a2420], X, 0.95, Z, 1.2, 0.66, 12, 0.09); b.ball("!plain", 0xfff0c0, X, 0.99, Z + 0.03, 0.22, 0.06, 0.16, 8, 4);
       b.lathe("*metal", 0x5b5560, [[1.18, 0], [0.46, 0.75], [0, 0.75]], X, 1.72, Z - 0.05, 4, 0, P / 4, 0, 1, 0.7).box("*metal", 0xb8703c, X, 1.66, Z - 0.05, 1.8, 0.07, 1.24); for (const s of [-1, 1]) b.box("*metal", DARK, X + s * 0.86, 0.95, Z + 0.5, 0.06, 0.74, 0.06);
       b.box("rock", 0xb8b0a8, X, 2.45, Z - 0.1, 0.7, 0.6, 0.6);
       // The anvil on its stump, a barrel to quench in.
       b.lathe("bark", 0xe0b490, [[0.34, 0], [0.31, 0.52], [0, 0.52]], 0, 0, 0, 12).ring("*metal", IRON, 0, 0.42, 0, 0.325, 0.02, 0, 0, 0, 14, 5).box("*metal", 0x4d585f, 0, 0.52, 0, 0.42, 0.1, 0.3).box("*metal", 0x4d585f, 0, 0.62, 0, 0.24, 0.12, 0.18).box("*metal", 0x8d9aa1, -0.03, 0.74, 0, 0.62, 0.15, 0.24).lathe("*metal", 0x8d9aa1, [[0.09, 0], [0, 0.32]], 0.28, 0.82, 0, 9, 0, 0, -E).box("!plain", HOT, -0.1, 0.892, 0.01, 0.4, 0.03, 0.06, 0, 0.3);
-      b.lathe("wood", 0xc09468, [[0.25, 0], [0.3, 0.34], [0.26, 0.66], [0.23, 0.66], [0.23, 0.6], [0, 0.6]], 1.15, 0, -0.35, 12).cyl("*plain", 0x2f6a80, 1.15, 0.6, -0.35, 0.23, 0.01, 12); for (const y of [0.16, 0.48]) b.ring("*metal", IRON, 1.15, y, -0.35, 0.29, 0.018, 0, 0, 0, 14, 5); b.rod("*metal", 0x59666e, 1.2, 0.4, -0.4, 1.38, 1.05, -0.36, 0.018, 5);
+      const BX = 0.62, BZ = 0.5; b.lathe("wood", 0xc09468, [[0.25, 0], [0.3, 0.34], [0.26, 0.66], [0.23, 0.66], [0.23, 0.6], [0, 0.6]], BX, 0, BZ, 12).cyl("*plain", 0x2f6a80, BX, 0.6, BZ, 0.23, 0.01, 12); for (const y of [0.16, 0.48]) b.ring("*metal", IRON, BX, y, BZ, 0.29, 0.018, 0, 0, 0, 14, 5); b.rod("*metal", 0x59666e, BX + 0.05, 0.4, BZ - 0.05, BX + 0.23, 1.05, BZ - 0.01, 0.018, 5);
       // The hammer: a frame of iron like a bent arm.
-      const HX = -2.15, HZ = -0.6; b.box("*metal", 0x4a545c, HX, 0, HZ, 1.3, 0.26, 1.35).box("*plain", 0x4f8272, HX, 0.26, HZ - 0.4, 0.6, 1.95, 0.42).box("*plain", 0x4f8272, HX, 1.98, HZ, 0.52, 0.42, 1.1).box("*metal", 0x59666e, HX, 0.26, HZ + 0.32, 0.5, 0.42, 0.48).box("*metal", STEEL, HX, 0.68, HZ + 0.32, 0.42, 0.06, 0.4).box("!plain", HOT, HX + 0.05, 0.74, HZ + 0.34, 0.6, 0.07, 0.14).box("*metal", GOLD, HX, 2.12, HZ + 0.56, 0.36, 0.16, 0.02);
+      b.box("*metal", 0x4a545c, HX, 0, HZ, 1.3, 0.26, 1.35).box("*plain", 0x4f8272, HX, 0.26, HZ - 0.4, 0.6, 1.95, 0.42).box("*plain", 0x4f8272, HX, 1.98, HZ, 0.52, 0.42, 1.1).box("*metal", 0x59666e, HX, 0.26, HZ + 0.32, 0.5, 0.42, 0.48).box("*metal", STEEL, HX, 0.68, HZ + 0.32, 0.42, 0.06, 0.4).box("!plain", HOT, HX + 0.05, 0.74, HZ + 0.34, 0.6, 0.07, 0.14).box("*metal", GOLD, HX, 2.12, HZ + 0.56, 0.36, 0.16, 0.02);
       for (const s of [-1, 1]) b.box("*plain", 0x3a6256, HX + s * 0.2, 1.4, HZ + 0.32, 0.08, 0.66, 0.34);
-      b.at(-0.35, -1.62).on({}, () => {}); b.at(0, 0);
     });
-    const HX = -2.15, HZ = -0.6, ram = joint(HX, 1.05, HZ + 0.32, (b) => b.box("*metal", STEEL, 0, -0.02, 0, 0.26, 0.86, 0.26).box("*metal", 0x59666e, 0, -0.24, 0, 0.4, 0.22, 0.36)), wheel2 = joint(HX + 0.52, 0.95, HZ - 0.3, (b) => { b.ring("*plain", RED, 0, 0, 0, 0.5, 0.05, 0, 0, E, 20, 6).cyl("*metal", IRON, 0, -0.12, 0, 0.1, 0.24, 9, 0.1, 0, 0, E); for (let i = 0; i < 3; i++) b.box("*plain", RED, 0, -0.48, 0, 0.05, 0.96, 0.08, (i * P) / 3); });
-    const glow = glowing([[0xff6a1c, 1.5, 0.09, -2.6, 3.6, 2.6, true], [0xffa050, 0.1, 0.095, 0.4, 3.4, 2, true], [0xff8a34, 1.5, 1.1, -3.2, 2, 1.5], [0xff7a24, HX, 0.85, HZ + 0.6, 1.2, 1]]);
+    const ram = joint(HX, 1.05, HZ + 0.32, (b) => b.box("*metal", STEEL, 0, -0.02, 0, 0.26, 0.86, 0.26).box("*metal", 0x59666e, 0, -0.24, 0, 0.4, 0.22, 0.36)), wheel2 = joint(HX + 0.52, 0.95, HZ - 0.3, (b) => { b.ring("*plain", RED, 0, 0, 0, 0.5, 0.05, 0, 0, E, 20, 6).cyl("*metal", IRON, 0, -0.12, 0, 0.1, 0.24, 9, 0.1, 0, 0, E); for (let i = 0; i < 3; i++) b.box("*plain", RED, 0, -0.48, 0, 0.05, 0.96, 0.08, (i * P) / 3); });
+    const glow = glowing([[0xff6a1c, 1.86, 0.09, -2.72, 3.6, 2.6, true], [0xffa050, 0.1, 0.095, 0.4, 3.4, 2, true], [0xff8a34, 1.86, 1.1, -3.32, 2, 1.5], [0xff7a24, HX, 0.85, HZ + 0.6, 1.2, 1]]);
     root.add(ram, wheel2, glow);
     let was = 0;
     Object.assign(root.userData, { work(on, clock) {
@@ -181,7 +186,7 @@ const BIG = {
       const hit = on > 0.5 && was < 0.79 && u >= 0.79;
       was = u;
       return hit;
-    }, spot: [HX, 0.8, HZ + 0.36], spark: [0xffd060, 0xffb040, 0xfff0b0], sound: "anvil", smoke: [1.5, 6.4, -3.7] });
+    }, spot: [HX, 0.8, HZ + 0.36], spark: [0xffd060, 0xffb040, 0xfff0b0], sound: "anvil", smoke: [1.86, 6.4, -3.82] });
     return root;
   },
   // The gang saw: a gate of beams with six blades, and the log that comes through it on its carriage.

@@ -147,19 +147,21 @@ function chamber(c, k, level) {
   c.room("Комната", r, { floor: [level > 2 ? "herring" : "floor", level > 1 ? 0xc89c74 : 0x9a8268], wall: own.wall, ...(c.skin || {}) });
   c.plan.inside.push(() => {
     if (!c.lives(k)) { put("boxes", x0 + 0.7, z0 + 0.6, 0.2, { solid: 0 }); put("bucket", x1 - 0.5, z0 + 0.5, 0, { solid: 0 }); return; }
-    if (level < 2) { put("fieldbed", bx, bz, turn); put("suitcase", x1 - 0.6, z0 + 0.45, 0.3, { solid: 0 }); put("lantern", x1 - 0.45, z0, 0, { y: 1.5 }); }
-    else { put("bed", bx, bz, turn, { w: 1.05, cloth: level > 2 ? "plaid" : "fabric", hex: level > 2 ? 0xffffff : own.cloth }); put("nightstand", bx + 0.86, z0 + 0.34, 0); put("mat", x0 + 1.9, z1 - 0.75, 0, { hex: own.cloth, w: 1.1, d: 0.7 }); }
+    // The bed in the corner, what belongs to it right beside it, and at its foot whatever reaches as far as the wall: nowhere a gap to get caught in.
+    const end = z1 - 0.08;
+    if (level < 2) { const x = bx - 0.15, z = bz - 0.1; put("fieldbed", x, z, turn); put("suitcase", x, (z + 0.95 + end) / 2, 0, { d: Math.max(0.3, end - z - 1) }); put("lantern", x1 - 0.45, z0, 0, { y: 1.5 }); }
+    else { const foot = bz + 1.075, d = end - foot - 0.03; put("bed", bx, bz, turn, { w: 1.05, cloth: level > 2 ? "plaid" : "fabric", hex: level > 2 ? 0xffffff : own.cloth }); put("trunk", bx, foot + 0.015 + d / 2, 0, { d, w: 1.02, cloth: own.cloth }); put("mat", x0 + 1.9, z1 - 0.75, 0, { hex: own.cloth, w: 1.1, d: 0.7 }); }
     THINGS[k](c, r, level);
     c.W.lamp(bx + 1, 1.5, bz - 0.2, 0xffc890, 8, 4.5);
   });
 }
 // What each of them has on the wall and in the corner.
 const THINGS = {
-  gunsmith(c, [x0, z0, x1], l) { c.put("picture", x0 + 2.1, z0, 0, { art: "travel", w: 0.6, y: 1.5 }); if (l > 1) c.put("dresser", x1 - 0.65, z0 + 0.32, 0, { hex: 0x6e4c34 }); },
-  smelter(c, [x0, z0, x1], l) { c.put("picture", x0 + 2.2, z0, 0, { art: "lake", w: 0.55, y: 1.5 }); if (l > 1) c.put("wardrobe", x1 - 0.7, z0 + 0.36, 0, { hex: 0x5e4434 }); },
-  carpenter(c, [x0, z0, x1], l) { c.put("shelf", x0 + 2.1, z0, 0, { w: 1, goods: "books" }); if (l > 1) c.put("dresser", x1 - 0.65, z0 + 0.32, 0, { hex: 0xb88858 }); },
-  mechanic(c, [x0, z0, x1], l) { c.put("picture", x0 + 2.1, z0, 0, { art: "clock", w: 0.36, h: 0.36, y: 1.6, frame: 0 }); if (l > 1) c.put("tv", x1 - 0.68, z0 + 0.36, 0); },
-  farmer(c, [x0, z0, x1], l) { c.put("picture", x0 + 0.9, z0, 0, { art: "family", w: 0.5, y: 1.5 }); if (l > 1) { c.put("dresser", x0 + 0.75, z0 + 0.32, 0, { hex: 0xd8c4a4, mirror: true }); c.put("ficus", x0 + 0.4, z0 + 1.5, 0); } void x1; },
+  gunsmith(c, [x0, z0, x1], l) { c.put("picture", x0 + 2.1, z0, 0, { art: "travel", w: 0.6, y: 1.5 }); if (l > 1) { c.put("nightstand", x0 + 1.46, z0 + 0.34, 0); c.put("dresser", x1 - 0.65, z0 + 0.32, 0, { hex: 0x6e4c34 }); } },
+  smelter(c, [x0, z0, x1], l) { c.put("picture", x0 + 2.2, z0, 0, { art: "lake", w: 0.55, y: 1.5 }); if (l > 1) { c.put("stool", x0 + 1.39, z0 + 0.31, 0, { pad: 0x8a5a3a }); c.put("lantern", x0 + 1.38, z0, 0, { y: 1.35 }); c.put("wardrobe", x1 - 0.7, z0 + 0.36, 0, { hex: 0x5e4434 }); } },
+  carpenter(c, [x0, z0, x1], l) { c.put("shelf", x0 + 2.1, z0, 0, { w: 1, goods: "books" }); if (l > 1) { c.put("nightstand", x0 + 1.45, z0 + 0.34, 0); c.put("dresser", x1 - 0.65, z0 + 0.32, 0, { hex: 0xb88858 }); } },
+  mechanic(c, [x0, z0, x1], l) { c.put("picture", x0 + 2.1, z0, 0, { art: "clock", w: 0.36, h: 0.36, y: 1.6, frame: 0 }); if (l > 1) { c.put("nightstand", x0 + 1.39, z0 + 0.34, 0); c.put("tv", x1 - 0.68, z0 + 0.36, 0); } },
+  farmer(c, [x0, z0, x1], l) { c.put("picture", x0 + 0.34, z0, 0, { art: "family", w: 0.4, y: 1.55 }); if (l > 1) { c.put("ficus", x0 + 0.3, z0 + 0.34, 0); c.put("dresser", x0 + 1.1, z0 + 0.32, 0, { hex: 0xd8c4a4, mirror: true }); } void x1; },
 };
 
 // ---------- the parts ----------
@@ -188,19 +190,20 @@ const PARTS = {
       c.plan.stairs.push({ from: 0, at: [4.36, -5.2], go: "n", run: 2.9, w: 1.05, look: "grain", hex: 0xb98a5c });
       c.plan.above.push({ rooms: [{ name: "Спальня", r: [x0, z0, 1, z1], floor: ["herring", 0xd8b488], wall: ["plank", 0xd8b088], bare: true }, { name: "Кабинет", r: [1, z0, x1, z1], floor: ["herring", 0xd8b488], wall: ["plain", 0xe8dcc4], bare: true }], skin: WOODEN, trim: 0x33393d,
         h: { [z1]: [["shop", -1.5, 3.4, { sill: 0.1, top: 2.3, metal: true }], ["shop", 3, 2.4, { sill: 0.1, top: 2.3, metal: true }]], [z0]: [["window", -1.5, 1.6, { metal: true }]] }, v: { 1: [["arch", -8.4, 1.4]] },
-        inside(p) { p("bed", -2.6, -9.7, 0, { w: 1.7 }); p("nightstand", -1.4, -10.6, 0); p("wardrobe", 0.2, -10.6, 0, { hex: 0x7a5236 }); p("rug", -1.2, -7, 0, { w: 2.8, d: 2 }); p("armchair", -3.3, -5.1, 2.4); p("floorlamp", -3.6, -6.2, 0); p("bookshelf", 2.3, -10.75, 0, { w: 1.8 }); p("desk", 3.7, -9.6, -E, { lamp: true, on: true }); p("office", 2.9, -9.5, E); p("ficus", 1.5, -4.5, 0); p("picture", -2.6, z0, 0, { art: "lake", w: 0.9, y: 1.5 }); W.lamp(-1.5, 2.1, -7, 0xffc890, 16, 8); W.lamp(3.2, 2.1, -8.4, 0xffc890, 12, 7); } });
+        inside(p) { p("bed", -1.76, -9.78, 0, { w: 1.7 }); p("nightstand", -0.64, -10.64, 0); p("wardrobe", 0.28, -10.57, 0, { hex: 0x7a5236 }); p("rug", -1.5, -7, 0, { w: 2.8, d: 2 }); p("armchair", -3.22, -4.78, 2.356); p("floorlamp", -3.7, -5.29, 0); p("bookshelf", 2.58, -10.7, 0, { w: 2.94 }); p("desk", 4.47, -10.1, -E, { lamp: true, on: true }); p("office", 3.85, -10.17, E); p("ficus", 1.31, -4.35, 0); p("picture", -3.1, z0, 0, { art: "lake", w: 0.9, y: 1.5 }); W.lamp(-1.5, 2.1, -7, 0xffc890, 16, 8); W.lamp(3.2, 2.1, -8.4, 0xffc890, 12, 7); } });
     }
     c.plan.inside.push(() => {
       if (l) put("fireplace", -0.6, -10.62, 0); else { b.at(-0.6, -10.6).box("brick", 0xb8a098, 0, 0, 0, 1.7, 0.7, 0.6).box("brick", 0xb8a098, -0.6, 0.7, 0, 0.5, 0.6, 0.6); put("rubble", 0.5, -9.9, 0.4, { solid: 0 }); put("rubble", 3.4, -5, 1.4, { solid: 0 }); put("barrel", 4.3, -8.9, 0); }
       put("rug", -1.5, -8, 0, { w: l > 1 ? 3 : 2.3, d: l > 1 ? 2.2 : 1.6, hex: l ? 0xffffff : 0xa89888 });
-      if (l > 1) { put("coffee", -1.6, -8, E); put("armchair", 0, -8.3, -E - 0.2, { hex: 0x9a5a3c }); put("floorlamp", -3.6, -6.75, 0); if (c.st.store !== 1) put("picture", x0, -9.7, E, { art: "lake", w: 0.8, y: 1.45 }); }
-      put("table", 2.5, -7.1, 0, { hex: l ? 0xb08258 : 0x94806c, cloth: l > 1 ? "plaid" : 0, set: l ? 4 : 2 });
-      for (const [x, z, t] of [[2.1, -7.85, 0], [2.9, -7.85, 0.1], [2.1, -6.35, P], [2.95, -6.3, P + 0.3]].slice(0, l ? 4 : 2)) put("chair", x, z, t, { hex: l ? 0x8a6040 : 0x8c7c6a, pad: l > 1 ? 0x3f7a74 : 0 });
+      if (l > 1) { put("coffee", -1.77, -8.05, E); put("armchair", -0.06, -8.25, -E - 0.06, { hex: 0x9a5a3c }); put("floorlamp", -3.7, -7.17, 0); if (c.st.store !== 1) put("picture", x0, -9.7, E, { art: "lake", w: 0.8, y: 1.45 }); }
+      // Around it one can walk, the chairs are pushed under it.
+      put("table", 2.07, -7.1, 0, { w: 1.44, hex: l ? 0xb08258 : 0x94806c, cloth: l > 1 ? "plaid" : 0, set: l ? 4 : 2 });
+      for (const [x, z, t] of [[1.71, -7.53, 0], [2.43, -7.53, 0.06], [1.71, -6.67, P], [2.43, -6.67, P - 0.06]].slice(0, l ? 4 : 2)) put("chair", x, z, t, { hex: l ? 0x8a6040 : 0x8c7c6a, pad: l > 1 ? 0x3f7a74 : 0 });
       if (l) { put("boots", 1.7, -4.35, P); put("hooks", -0.7, z1, P); }
       put("easel", ...AT.board, { solid: 0 });
       if (c.st.mast) put("sirenbox", AT.siren[0], z1, 0);
       if (c.st.mast > 1) put("radiodesk", ...AT.radio, { solid: 0 });
-      if (l > 2) put("ficus", -3.5, -4.6, 0);
+      if (l > 2) put("ficus", 4.66, -10.66, 0);
       lamp(c, 0.4, -7.4, 2.1, l ? 20 : 9, 10);
     });
   },
@@ -218,19 +221,21 @@ const PARTS = {
     c.room("Мастерская", [x0, -8.4, x1, z1], { floor: l > 2 ? ["paving", 0xb0aaa2] : ["plank", 0xa88a68], wall: l > 4 ? ["brick", 0xc8b0a4] : ["plank", 0xb89470], ...s });
     c.room("Мастерская", [-7, z0, x1, -8.4], { floor: l > 2 ? ["paving", 0xb0aaa2] : ["plank", 0xa88a68], wall: l > 4 ? ["brick", 0xc8b0a4] : ["plank", 0xb89470], ...s });
     c.h(-8.4, "arch", -5.75, 2, { top: 2.3, trim: OAK }); c.h(-8.4, "door", -7.75, 1.05, { hex: 0x8a5a3a, trim: OAK });
-    c.h(z1, "gate", -7.5, 2.2, { hex: l > 2 ? 0x3f6a64 : 0x9a6a44, trim: OAK, swing: 2.6 }); c.h(z1, "window", -5.05, 1.3, glow); c.h(z0, "window", -8.4, 1, glow); if (!c.st.smeltery && !c.st.carpentry) c.v(x0, "window", -5.2, 1.2, glow);
+    c.h(z1, "gate", -7.5, 2.2, { hex: l > 2 ? 0x3f6a64 : 0x9a6a44, trim: OAK, swing: 3.1 }); c.h(z1, "window", -4.8, 1.1, glow); c.h(z0, "window", -8.4, 1, glow); if (!c.st.smeltery && !c.st.carpentry) c.v(x0, "window", -5.2, 1.2, glow);
     c.roof("workshop", [x0, z0, x1, z1], (q) => gable(q, [x0, z0, x1, z1], { kind: l > 4 ? "steel" : l > 2 ? "slate" : "wood", rise: 1.75, ends: [1, 0], skin: s.skin, attic: true, gutter: l > 2 ? TONE.copper : 0, pipes: (e) => e < 0, more(r) {
       if (l > 2) { skylight(r, 1, -1.2, 1.9); skylight(r, 1, 0.4, 1.9); } else dormer(r, 1, -0.6, 2.4, { kind: "wood", w: 1.15 });
-      if (l > 4) chimney(q.at(0, 0), -5.5, -10.1, 2.6, 3.4, { w: 0.95, mat: ["brick", 0xc8a898] }); else if (l > 3) chimney(q.at(0, 0), -9, -10, 2.6, 2.6, { w: 0.5, steel: true });
+      if (l > 4) chimney(q.at(0, 0), -5.14, -10.2, 2.6, 3.4, { w: 0.95, mat: ["brick", 0xc8a898] }); else if (l > 3) chimney(q.at(0, 0), -9, -10, 2.6, 2.6, { w: 0.5, steel: true });
     } }));
     c.plan.inside.push(() => {
       // Nothing stands between the two doors, nor before one of them.
       put("toolwall", x0, AT.bench[1][1], E, { w: 1.8 });
       if (l < 5) {
         const [bx, bz, bt] = AT.bench[1], [gx, gz, gt] = AT.gunbench;
-        put("workbench", bx, bz, bt, { solid: 0 }); put("gunbench", gx, gz, gt, { level: l - 1, solid: 0 }); if (l < 3) put("crates", -4.6, -7.5, 0.1);
+        put("workbench", bx, bz, bt, { solid: 0 }); put("gunbench", gx, gz, gt, { level: l - 1, solid: 0 }); put("lockers", -6.5, -10.6, 0, { n: 2, hex: 0x5a6a58 }); if (l < 3) put("crates", -4.6, -7.84, 0.1);
       }
-      if (l > 2) { put("gunrack", -4.3, -7.5, -E, { n: 6 }); put("dummy", -4.45, -4.45, -0.9); } else put("barrel", -4.45, -4.45, 0);
+      // Coal for the forge lies beside it, up to the wall.
+      if (l > 4) put("sacks", -6.56, -10.31, E, { n: 3, w: 1.1 });
+      if (l > 2) { put("gunrack", -4.3, -7.5, -E, { n: 6 }); put("dummy", -4.45, -4.45, -0.9); } else put("barrel", -4.42, -4.46, 0);
       if (l > 3) put("target", -9.1, -8.4, 0);
       lamp(c, -7.4, -6.2, 2.05, 18, 9); if (l > 2) lamp(c, -5.5, -9.6, 2.05, 12, 6);
     });
@@ -246,13 +251,13 @@ const PARTS = {
     const tiles = { floor: l > 1 ? ["checker", 0xe8e0d4] : ["tile", 0xc8bca8], wall: ["tile", 0xe8e0d0], ...s };
     c.room("Кухня", [x0, -8.3, x1, z1], tiles); c.room("Кладовая", [x0, z0, 8.1, -8.3], tiles);
     c.h(-8.3, "arch", 6.3, 1.7, { trim: OAK }); c.h(-8.3, "door", 9.25, 1.02, { hex: 0xe8dcc4 });
-    c.h(z1, "window", 6.1, 1.3, glow); c.h(z1, l > 1 ? "gate" : "door", 8.5, l > 1 ? 1.9 : 1.2, l > 1 ? { hex: 0x3f6a64, trim: CREAM, swing: 2.6 } : { hex: 0x9a6a44, light: true });
+    c.h(z1, "window", 6.1, 1.3, glow); c.h(z1, l > 1 ? "gate" : "door", 8.5, l > 1 ? 1.9 : 1.2, l > 1 ? { hex: 0x3f6a64, trim: CREAM, swing: 3.1 } : { hex: 0x9a6a44, light: true });
     c.h(z0, "door", 6.6, 1.15, { hex: 0x9a6a44 }); c.v(x1, "window", -7, 1.4, glow); c.v(x1, "window", -9.6, 1.1, { ...glow, flowers: null });
     c.roof("kitchen", WINGS.kitchen, (q) => gable(q, WINGS.kitchen, { kind: l > 1 ? "slate" : "wood", rise: 1.75, ends: [0, 1], skin: s.skin, attic: true, gutter: l > 1 ? TONE.copper : 0, pipes: (e) => e > 0, more(r) { dormer(r, 1, 0.3, 2.3, { kind: l > 1 ? "slate" : "wood", w: 1.3, hex: l > 1 ? 0xf0e3c8 : TONE.cedar }); if (l > 1) skylight(r, 1, -1.8, 2); chimney(q.at(0, 0), 10.25, -8.2, 2.6, 2.7, { w: 0.62 }); } }));
     c.plan.inside.push(() => {
-      put("counter", 7.7, -7.95, 0, { w: 1.9, sink: -0.35, hex: l > 1 ? 0x3f7a74 : 0x9ab0a4 }); put("cupboard", 7.4, -8.3, 0, { w: 0.7, hex: l > 1 ? 0x3f7a74 : 0x9ab0a4 }); if (l > 1) { put("counter", 5.35, -5.88, E, { w: 1.9, hex: 0x3f7a74 }); put("fridge", 5.42, -7.4, E); }
-      put("table", 7.3, -5.9, 0, { w: 1.7, cloth: "plaid" }); for (const [x, z, t] of [[6.9, -6.65, 0], [7.7, -6.65, 0.1], [6.9, -5.15, P], [7.75, -5.15, P + 0.2]]) put("chair", x, z, t, { hex: 0x9a6c48, pad: 0xc8603c });
-      put("shelf", 5, -10.42, E, { w: 0.9, goods: "jars", y: 1.2 }); put("sacks", 7.6, -10.12, 0, { n: 2 }); put("cask", 5.5, -10.5, 0); if (l > 1) { put("shelf", 5, -10.42, E, { w: 0.9, goods: "jars", y: 1.62 }); put("applebox", 7.6, -9.4, 0.1, { solid: 0 }); }
+      put("counter", 7.9, -7.91, 0, { w: 1.5, sink: -0.3, hex: l > 1 ? 0x3f7a74 : 0x9ab0a4 }); put("cupboard", 7.55, -8.3, 0, { w: 0.7, hex: l > 1 ? 0x3f7a74 : 0x9ab0a4 }); if (l > 1) { put("counter", 5.4, -5.33, E, { w: 2.3, hex: 0x3f7a74 }); put("fridge", 5.44, -6.88, E); }
+      put("table", 7.62, -5.9, 0, { w: 1.7, cloth: "plaid" }); for (const [x, z, t] of [[7.22, -6.33, 0], [8.02, -6.33, 0.06], [7.22, -5.47, P], [8.02, -5.47, P - 0.06]]) put("chair", x, z, t, { hex: 0x9a6c48, pad: 0xc8603c });
+      put("shelf", 5, -10.42, E, { w: 0.9, goods: "jars", y: 1.2 }); put("sacks", 7.66, -10.36, E, { n: 2 }); put("cask", 5.46, -10.5, 0); if (l > 1) { put("shelf", 5, -10.42, E, { w: 0.9, goods: "jars", y: 1.62 }); put("applebox", 7.7, -9.6, 0.1, { solid: 0 }); }
       lamp(c, 7.6, -6, 2.05, 20, 9); lamp(c, 6.4, -9.7, 2.05, 9, 5);
     });
     c.W.smokes.push([10.25, H + 3.2, -8.2]);
@@ -273,7 +278,7 @@ const PARTS = {
     }
     const s = l > 3 ? SKIN.strong : SKIN.mended, tall = l > 3 ? 1.1 : 0.35;
     c.room("Склад", WINGS.store, { floor: ["plank", 0xa88c68], wall: ["plank", 0xc4a078], ...s, skin: ["plank", l > 3 ? 0x8a3c2c : 0xb98a5c] });
-    c.v(x1, "gate", -14.6, 2.8, { hex: l > 3 ? 0xe8dcc4 : 0x8a5a3a, trim: CREAM, swing: 2.7 }); c.v(x0, "window", -14.4, 1.4, { lit: 0x8a4c18 }); c.h(z0, "high", 0.5, 2.4, { lit: 0x8a4c18 });
+    c.v(x1, "gate", -14.6, 2.8, { hex: l > 3 ? 0xe8dcc4 : 0x8a5a3a, trim: CREAM, swing: 3.1 }); c.v(x0, "window", -14.4, 1.4, { lit: 0x8a4c18 }); c.h(z0, "high", 0.5, 2.4, { lit: 0x8a4c18 });
     c.roof("store", WINGS.store, (q) => {
       // The upper part of its walls belongs to the roof: it is higher than the rest of the house.
       const skin = ["plank", l > 3 ? 0x8a3c2c : 0xb98a5c], y = H + tall;
@@ -300,16 +305,16 @@ const PARTS = {
     const stone = { floor: ["paving", 0x9a928a], wall: ["brick", 0xc8aca0], ...s };
     c.room("Плавильня", [x0, -4.4, x1, z1], stone); c.room("Плавильня", [-13.6, z0, x1, -4.4], stone);
     c.h(-4.4, "arch", -11.8, 2.9, { top: 2.3, trim: IRON, metal: true }); c.h(-4.4, "door", -14.25, 1.05, { hex: 0x5a6268, leaf: "metal", trim: IRON });
-    c.v(x1, "gate", -1.65, 2.1, { hex: 0x4a5258, trim: IRON, swing: 2.95 }); c.v(x0, "window", -1.2, 1.2, { lit: 0xb0480e, metal: true }); if (!(c.st.carpentry > 1)) c.h(z1, "window", -13.4, 1.6, { lit: 0xb0480e, metal: true }); c.h(z0, "window", -11.8, 1.4, { lit: 0xb0480e, metal: true });
+    c.v(x1, "gate", -1.65, 2.1, { hex: 0x4a5258, trim: IRON, swing: 3.1 }); c.v(x0, "window", -1.2, 1.2, { lit: 0xb0480e, metal: true }); if (!(c.st.carpentry > 1)) c.h(z1, "window", -13.4, 1.6, { lit: 0xb0480e, metal: true }); c.h(z0, "window", -11.8, 1.4, { lit: 0xb0480e, metal: true });
     c.roof("smeltery", R, (q) => gable(q, R, { kind: l > 2 ? "steel" : "slate", rise: 1.9, axis: "z", ends: [c.st.carpentry > 1 ? 0 : 1, 1], skin: s.skin, beams: 0xb8a094, trim: IRON, gutter: 0x4a5359, pipes: (e, z) => z < 0, more(r) {
       // A raised ridge lets out the heat: from above one sees it glow.
       q.box("plain", 0x2f373c, 0, r.top - 0.1, 0, 3.4, 0.5, 1.1).box("!plain", 0xff7a28, 0, r.top + 0.12, 0, 3.3, 0.16, 1.14); for (const e of [-1, 1]) q.frame(0, r.top + 0.62, 0, 0.42, e > 0 ? 0 : P, 0, () => q.box("plain", 0x39434b, 0, 0, 0.36, 3.7, 0.05, 0.86));
       if (l > 2) { skylight(r, 1, 1.9, 2.2, 0.9, 1.1); skylight(r, 1, -1.9, 2.2, 0.9, 1.1); }
-      stack(q.at(0, 0), -15.75, -2.2, l > 2 ? 7.6 : 5.2, l > 2 ? 1.05 : 0.8);
+      stack(q.at(0, 0), -15.7, l > 2 ? -1.46 : -1.55, l > 2 ? 7.6 : 5.2, l > 2 ? 1.05 : 0.8);
     } }));
     c.plan.inside.push(() => {
       put("orebins", -12.28, -6.55, 0, { n: 3 });
-      if (l < 3) { const [x, z, turn] = AT.furnace[1]; put("furnace", x, z, turn, { level: 2, solid: 0 }); put("anvil", -14.75, -0.7, P + 0.2); put("mould", -13.1, -1.9, E); put("ingots", -13.5, -0.5, P, { rich: true }); put("tools", x0, -3.8, E); } else { put("ingots", -10.6, -6.57, 0, { rich: true }); put("anvil", -13.1, -5.25, E); }
+      if (l < 3) { const [x, z, turn] = AT.furnace[1]; put("furnace", x, z, turn, { level: 2, solid: 0 }); put("mould", -13.2, -1.62, E); put("ingots", -13.2, -0.54, E, { rich: true }); put("anvil", -12.57, -1.42, E); put("tools", x0, -3.8, E); } else { put("ingots", -10.6, -6.57, 0, { rich: true }); put("anvil", -13.23, -5.78, E); }
       lamp(c, -11.7, -5.7, 2.05, 9, 6); c.W.lamp(-14.2, 1.2, -2.1, 0xff7a30, 26, 9, 0.3);
     });
   },
@@ -327,14 +332,15 @@ const PARTS = {
     const wood = { floor: ["plank", 0xc8a478], wall: ["plank", 0xd8b488], ...s };
     c.room("Столярная", [x0, 2.6, x1, z1], wood); c.room("Столярная", [-13.6, z0, x1, 2.6], wood);
     c.h(2.6, "arch", -11.8, 3, { top: 2.35, trim: OAK }); c.h(2.6, "door", -14.25, 1.05, { hex: 0xb88858, trim: OAK });
-    c.v(x1, "gate", 4.9, 3.2, { hex: l > 2 ? 0x3f6a64 : 0xb98450, trim: OAK, swing: 2.7 }); c.v(x1, "window", 1.4, 1.3, { lit: 0xa05a1c }); c.v(x0, "window", 5.4, 1.8, { lit: 0x8a4c18 }); c.h(z1, "window", -13.2, 2.2, { lit: 0xa05a1c });
+    c.v(x1, "gate", 4.9, 3.2, { hex: l > 2 ? 0x3f6a64 : 0xb98450, trim: OAK, swing: 3.1 }); c.v(x1, "window", 1.4, 1.3, { lit: 0xa05a1c }); c.v(x0, "window", 5.4, 1.8, { lit: 0x8a4c18 }); c.h(z1, "window", -13.2, 2.2, { lit: 0xa05a1c });
     c.roof("carpentry", R, (q) => gable(q, R, { kind: l > 2 ? "slate" : "wood", rise: 1.95, axis: "z", ends: [1, c.st.smeltery > 1 ? 0 : 1], skin: s.skin, attic: true, gutter: l > 2 ? TONE.copper : 0, pipes: (e) => e < 0, more(r) {
       dormer(r, 1, -2.1, 2.5, { kind: l > 2 ? "slate" : "wood", w: 1.4 }); dormer(r, 1, 1.6, 2.5, { kind: l > 2 ? "slate" : "wood", w: 1.4 });
       if (l > 2) { skylight(r, 1, -0.25, 2.1, 1, 1.3); chimney(q.at(0, 0), -15.6, 1, 2.6, 2.9, { w: 0.55 }); }
     } }));
     c.plan.inside.push(() => {
-      put("toolwall", x0, 3.7, E, { w: 1.7 }); put("boards", -12.2, 6.9, 0, { n: 6, solid: 1 }); put("shavings", -12.6, 5, 0, { n: 34, w: 4.4, d: 3.6 });
-      if (l < 3) { const [x, z, turn] = AT.saw[1]; put("sawtable", x, z, turn, { level: 2, solid: 0 }); put("logs", -15.85, 5.9, E, { n: 4 }); put("sawdust", -14.6, 6.8, 0); put("chairs", -10.7, 7, P); } else { put("logs", -15.95, 3.7, E, { n: 4, l: 1.7 }); put("chairs", -10.45, 1.85, -E); }
+      put("toolwall", x0, 3.7, E, { w: 1.7 }); put("shavings", -12.6, 5, 0, { n: 34, w: 4.4, d: 3.6 });
+      // Behind the gang saw its boards lie along the wall, on both sides of it.
+      if (l < 3) { const [x, z, turn] = AT.saw[1]; put("sawtable", x, z, turn, { level: 2, solid: 0 }); put("logs", -15.9, 6.4, E, { n: 4 }); put("sawdust", -14.6, 6.8, 0); put("boards", -12.2, 6.91, 0, { n: 6 }); put("chairs", -10.68, 7.05, P); } else { for (const x of [-15.4, -12.46]) put("boards", x, 7.13, 0, { n: 7, d: 0.46, w: 1.86 }); put("logs", -15.93, 3.6, E, { n: 4, l: 1.7 }); put("chairs", -10.42, 1.85, -E); }
       lamp(c, -13.2, 5, 2.1, 20, 9); lamp(c, -11.7, 1.3, 2.05, 9, 6);
     });
   },
@@ -350,18 +356,18 @@ const PARTS = {
     const hall = { floor: ["concrete", l > 3 ? 0xd0ccc4 : 0xb0aca4], wall: ["plain", l > 3 ? 0xc8ccca : 0xa8aca8], ...s };
     c.room("Гараж", [x0, -3.4, x1, z1], hall); c.room("Гараж", [x0, z0, 15.2, -3.4], hall);
     c.h(-3.4, "arch", 12.9, 3.2, { top: 2.4, trim: IRON, metal: true }); c.h(-3.4, "door", 17.25, 1.05, { hex: 0x4a6a7a, leaf: "metal", trim: IRON });
-    c.h(z1, "gate", 14.8, 3.3, { hex: 0xc85a28, trim: IRON, swing: 2.7 }); c.h(z1, "window", 12.05, 1, { lit: 0x7a8e96, metal: true }); c.v(x1, "shop", 0.2, 2.6, { sill: 0.9, top: 2.1, lit: 0x9a6a2c, metal: true }); c.v(x1, "window", -4.7, 1.3, { lit: 0x9a6a2c, metal: true }); c.v(x0, "window", 3.1, 1.3, { lit: 0x9a6a2c, metal: true }); c.h(z0, "window", 13, 1.8, { lit: 0x9a6a2c, metal: true });
+    c.h(z1, "gate", 14.8, 3.2, { hex: 0xc85a28, trim: IRON, swing: 3.1 }); c.h(z1, "window", 12.05, 1, { lit: 0x7a8e96, metal: true }); c.v(x1, "shop", 0.2, 2.6, { sill: 0.9, top: 2.1, lit: 0x9a6a2c, metal: true }); c.v(x1, "window", -4.7, 1.3, { lit: 0x9a6a2c, metal: true }); c.v(x0, "window", 3.1, 1.3, { lit: 0x9a6a2c, metal: true }); c.h(z0, "window", 13, 1.8, { lit: 0x9a6a2c, metal: true });
     c.roof("garage", R, (q) => gable(q, R, { kind: "steel", rise: 1.35, axis: "z", over: 0.35, ends: [1, 1], skin: ["plain", 0x57636b], beams: 0x39424a, trim: 0x2b3135, gutter: 0x3f484e, pipes: (e) => e < 0, more(r) {
       for (const u of [-2.6, 0, 2.6]) skylight(r, 1, u, 1.9, 1.5, 1.3, l > 2);
       if (l > 3) solar(r, -1, 0, 1.4, 6, 1); if (l > 2) chimney(q.at(0, 0), 17.3, -5.2, 2.6, 2.3, { w: 0.5, steel: true });
       emblem(q.at(14.8, z1 + 0.1), l);
     } }));
     c.plan.inside.push(() => { 
-      put("tires", 14.62, -4.35, 0.2); put("rack", 13.4, -5.55, 0, { w: 2.2, goods: "parts" }); put("barrel", 14.8, -5.4, 0); put("toolwall", x0, -1.6, E, { w: 2.2 });
-      put("carbench", 11.5, -1.6, E, { level: l - 1, solid: 0 }); put("toolchest", 17.55, -1.15, -E, { paint: l > 3, solid: 0 }); put("pit", 14.8, 0.4, 0, { hoist: l > 2 });
+      put("tires", 14.66, -5.42, 0); put("rack", 13.13, -5.56, 0, { w: 2.14, goods: "parts" }); put("barrel", 17.56, -0.56, 0); put("toolwall", x0, -1.6, E, { w: 2.2 });
+      put("carbench", 11.5, -1.48, E, { level: l - 1, solid: 0 }); put("toolchest", 17.55, -1.35, -E, { paint: l > 3, solid: 0 }); put("pit", 14.8, 0.4, 0, { hoist: l > 2 });
       // Where his bicycle leans. near: the large picture, there this wall is drawn finer, see rigplace.js.
       if (!W.near) put("bikewall", x0, LEAN.garage.at[1], E, { level: l, reach: [-3.4, 3.8, -1.86] });
-      if (l > 2) { W.solids.push({ x: 11.37, z: LEAN.garage.at[1] + 1.5, hw: 0.24, hd: 0.3, turn: 0 }); for (const s of [-1, 1]) W.solids.push({ x: 14.8 + s * 1.42, z: 0.4, hw: 0.17, hd: 0.2, turn: 0 }); put("engine", 17.35, 3.2, -0.6); put("bottles", 17.66, 2.1, -E, { solid: 1 }); }
+      if (l > 2) { W.solids.push({ x: 11.37, z: LEAN.garage.at[1] + 1.5, hw: 0.24, hd: 0.3, turn: 0 }); for (const s of [-1, 1]) W.solids.push({ x: 14.8 + s * 1.42, z: 0.4, hw: 0.17, hd: 0.2, turn: 0 }); put("engine", 17.37, 3.37, -0.6); put("bottles", 17.7, 2.72, -E); }
       if (l > 3) { put("neon", 14.2, -3.4, 0); put("flags", x1, 2.6, -E, { w: 2.2 }); }
       lamp(c, 14.8, -0.8, 2.3, 24, 10); lamp(c, 14.8, 2.6, 2.3, 12, 7); lamp(c, 13, -4.7, 2.1, 9, 5); });
   },
@@ -514,7 +520,7 @@ function veranda(c, up) {
     for (const x of [1, 2.2, 3.4]) q.frame(x, 2.72, d / 2 - 0.2, 0, 0, 0, () => planter(q, 0.9));
     // In the hall it would hang before the door to the workshop.
   }, WINGS.house);
-  put("bench", -2.7, -3.55, 0, { lift: 0.12 }); put("woodpile", 3.6, -3.62, 0, { lift: 0.12, solid: 1, w: 1.8 });
+  put("bench", -2.7, -3.55, 0, { lift: 0.12 }); put("woodpile", 3.27, -3.62, 0, { lift: 0.12, solid: 1, w: 1.8 });
   W.lamp(-0.9, 2.1, -2.6, 0xffb860, 13, 7); W.lamp(3.4, 2.1, -2.6, 0xffb860, 11, 6);
 }
 export function planter(b, w = 1, hexes = [0xe05a4a, 0xf4e4c8, 0xf0b83c, 0xd878a8]) {
@@ -528,16 +534,16 @@ function terrace(c) {
   b.at(cx, cz).box("plank", 0xc0946a, 0, 0, 0, w, 0.1, d).box("grain", OAK, 0, 0, d / 2, w, 0.11, 0.07).shade(w, d, 0.35);
   W.floor(x0, z0, x1, z1, 0.1);
   const px = [x0 + 0.35, cx, x1 - 0.2];
-  for (const x of px) { b.at(x, z1 - 0.2).on({ tall: true }, () => b.box("grain", OAK, 0, 0, 0, 0.17, 2.45, 0.17).box("rock", 0xc8c0b4, 0, 0, 0, 0.32, 0.26, 0.32)); W.solids.push({ x, z: z1 - 0.2, hw: 0.11, hd: 0.11, turn: 0 }); }
+  for (const x of px) { b.at(x, z1 - 0.08).on({ tall: true }, () => b.box("grain", OAK, 0, 0, 0, 0.17, 2.45, 0.17).box("rock", 0xc8c0b4, 0, 0, 0, 0.32, 0.26, 0.32)); W.solids.push({ x, z: z1 - 0.08, hw: 0.11, hd: 0.11, turn: 0 }); }
   W.cover("terrace", TERRACE, 2.7, (q) => {
     q.at(cx, cz);
-    for (const z of [d / 2 - 0.2, -d / 2 + 0.12]) q.box("grain", OAK, 0, 2.42, z, w + 0.3, 0.17, 0.13);
+    for (const z of [d / 2 - 0.08, -d / 2 + 0.12]) q.box("grain", OAK, 0, 2.42, z, w + 0.3, 0.17, 0.13);
     for (let i = 0; i < 9; i++) q.box("grain", BEAM, -w / 2 + 0.1 + (i * (w - 0.2)) / 8, 2.58, 0.05, 0.08, 0.14, d + 0.5);
     for (let i = 0; i < 30; i++) q.tuft("vineleaf", pick([0x9ac86a, 0xb8d880, 0x7fb058, 0xd8a850]), -w / 2 + rand() * w * 0.62, 2.76 + wob(0.14), -d / 2 + rand() * d, 0.55, 0.55, 2, 0.12);
     // Nor do its beams hang before the doors of the kitchen while he cooks.
   }, WINGS.kitchen);
-  for (let i = 0; i < 12; i++) b.at(cx, z1 - 0.32).ball("!plain", 0xffd48a, -w / 2 + 0.4 + (i * (w - 0.8)) / 11, 2.24 - Math.sin(((i % 6) / 5.5) * P) * 0.16, 0, 0.055, 0.065, 0.055, 6, 4);
-  for (const x of [x0 + 0.95, x1 - 0.9]) { b.at(x, z1 + 0.05); planter(b, 1.1); W.solids.push({ x, z: z1 + 0.05, hw: 0.55, hd: 0.2, turn: 0 }); }
+  for (let i = 0; i < 12; i++) b.at(cx, z1 - 0.2).ball("!plain", 0xffd48a, -w / 2 + 0.4 + (i * (w - 0.8)) / 11, 2.24 - Math.sin(((i % 6) / 5.5) * P) * 0.16, 0, 0.055, 0.065, 0.055, 6, 4);
+  for (const x of [x0 + 0.95, x1 - 0.7]) { b.at(x, z1 + 0.05); planter(b, 1.1); W.solids.push({ x, z: z1 + 0.05, hw: 0.55, hd: 0.2, turn: 0 }); }
   W.lamp(cx, 2, cz + 0.4, 0xffc070, 15, 8);
   void put;
 }
