@@ -118,6 +118,7 @@ try {
     clear();
     // A trip the page was loaded again for belonged to the old game.
     sessionStorage.removeItem(TRIP);
+    cloud.reset();
     anew = true;
   }
 } catch { /* Storage may be blocked. */ }
@@ -4063,7 +4064,7 @@ export const ready = textures.then(async () => {
   for (const at of [new URL("./items.webp", import.meta.url), new URL("./things.webp", import.meta.url)]) new Image().src = at.href;
   try { const go = sessionStorage.getItem(TRIP); sessionStorage.removeItem(TRIP); if (go !== null) { const [i, how, spot] = [].concat(JSON.parse(go)); renewed = true; if (how) runRoad(i, ROADS[how.road], how); else travel(i, spot); } } catch { /* A private window without storage. */ }
   last = performance.now();
-  copy.join({ idle: () => !paused && !midway(), stop: () => (wiped = true), again: () => location.reload() });
+  copy.join({ s, idle: () => !paused && !midway(), stop: () => (wiped = true), again: () => location.reload() });
   requestAnimationFrame(loop);
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);

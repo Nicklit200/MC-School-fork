@@ -126,7 +126,7 @@ export function createPhone(server: Server, { link = true, box = new Map<string,
       p.s = way.blocked ? (c.handed ? inv.restore(c.handed, null) : inv.fresh()) : inv.restore(c.handed ?? box.get(k.KEY) ?? null, null)
       let wiped = false
       p.save = () => { if (wiped) return; const raw = JSON.stringify(p.s); try { store.setItem(k.KEY, raw) } catch { /* No room. */ } c.mark(p.s, raw) }
-      c.join({ say: (t: string) => p.lines.push(t), idle: () => p.idle, offer: (o: any) => p.offers.push(o), stop: () => { wiped = true }, again: () => { p.reloads++ } })
+      c.join({ s: p.s, say: (t: string) => p.lines.push(t), idle: () => p.idle, offer: (o: any) => p.offers.push(o), stop: () => { wiped = true }, again: () => { p.reloads++ } })
       p.reset = () => { wiped = true; for (const q of [k.KEY, k.LAST, k.OLD]) box.delete(q); c.reset() }
       p.save()
       await tick()

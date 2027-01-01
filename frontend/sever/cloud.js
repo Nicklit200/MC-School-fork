@@ -29,7 +29,7 @@ export function sumOf(text) {
   for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = (Math.imul(b, 33) + c) | 0; }
   return [text.length, a >>> 0, b >>> 0].map((n) => n.toString(36)).join(".");
 }
-const whole = (n) => Number.isInteger(n) && n > 0, digits = (v) => String(v ?? "").replace(/\D/g, ""), day = (v) => Date.parse(v) || 0;
+const newId = () => Math.random().toString(36).slice(2, 12), whole = (n) => Number.isInteger(n) && n > 0, digits = (v) => String(v ?? "").replace(/\D/g, ""), day = (v) => Date.parse(v) || 0;
 // What another phone has sent is never more than words, and no more of them than there may be.
 const words = (v, n) => (typeof v === "string" ? v.slice(0, n).replace(/\p{C}/gu, "").trim() : "");
 export const clean = (i) => ({ name: words(i?.name, 24) || "Выживший", level: Math.min(99, Math.max(1, Math.floor(i?.level) || 1)), title: words(i?.title, 60) });
@@ -58,9 +58,9 @@ export async function examine(raw) {
 // the account of the owner does the same.
 export function createCloud({ names = saves, link = saves.OPEN, store = () => localStorage, send = (...a) => fetch(...a), now = () => Date.now(), page = document, win = window } = {}) {
   // ---------- what this browser knows ----------
-  // code, rev: the last version it has seen, sum: what that was, sent: what has gone out and was never answered, at: when the copy was
-  // renewed, seen: when he played here last, force: he has decided against the version on the server, anew: he has begun again,
-  // bound: the code his account knows, told: what he was told already, skip: a copy nobody can read, was: the code before this one.
+  // code, rev: the last version it has seen, sum: what that was, id: which game that is, sent: what has gone out and was never answered,
+  // at: when the copy was renewed, seen: when he played here last, force: he has decided against the version on the server, anew: he has
+  // begun again, bound: the code his account knows, told: what he was told already, skip: a copy nobody can read, was: the code before.
   let note = {}, blind = false;
   function read() {
     // What could not be written is only in the memory.
@@ -72,6 +72,9 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     try { store().setItem(names.CLOUD, JSON.stringify(note)); blind = false; } catch { blind = true; }
   }
   const codeOf = (n) => (CODE.test(n.code) && whole(n.rev) ? n.code : "");
+  // Every game has a name of its own, see join(). Only the game of which this browser knows the copy may renew it, or one that he has put in
+  // its place himself. Another one may lie here: in a second window, or when his own was lost and nobody has answered yet.
+  const same = (g) => !!read().force || (!!g?.id && note.id === g.id);
   // The game that lies here. Whatever cannot be read is none.
   function here() {
     try {
@@ -94,7 +97,7 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     } catch { return null; } finally { clearTimeout(timer); }
   }
   const nothing = (r) => r?.status === 204 || r?.status === 404;
-  // What /get has answered. mine: see inquire().
+  // What /get has answered. mine: see inquire(), its text and the game itself.
   function sift(r, mine) {
     if (nothing(r)) return { none: true };
     const { rev, at, data } = (r?.status === 200 && r.got) || {}, code = digits(r?.got?.code);
@@ -102,12 +105,12 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     const sum = sumOf(data), n = read();
     if (sum === n.skip) return { none: true };
     // An answer was lost on its way, but what was sent has arrived: this is his own.
-    if (mine && [...(n.sent || []), n.sum, sumOf(mine)].includes(sum)) { keep({ code, rev, sum, sent: [] }); return { same: true }; }
+    if (mine && (sum === sumOf(mine.raw) || (same(mine.game) && [...(n.sent || []), n.sum].includes(sum)))) { keep({ code, rev, sum, id: mine.game.id, sent: [] }); return { same: true }; }
     return { other: { code, rev, at: day(at), data, since: now() } };
   }
   // Where does this phone stand? null: no answer. none: there is nothing for it. same: the server has what this phone knows.
   // other: another phone has gone on, or there is a game this phone knows nothing of.
-  // mine: the game that is played here. Without one the other is fetched in any case.
+  // mine: the game that is played here, { raw, game }. Without one the other is fetched in any case.
   async function inquire(mine) {
     const code = codeOf(read());
     const seek = async (by) => {
@@ -115,7 +118,7 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
         const r = await ask("look", by);
         if (nothing(r)) return { none: true };
         if (r?.status !== 200 || !whole(r.got?.rev)) return null;
-        if (by.code && r.got.rev === read().rev) return { same: true };
+        if (by.code && r.got.rev === read().rev && same(mine.game)) return { same: true };
       }
       return sift(await ask("get", by), mine);
     };
@@ -128,7 +131,7 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
   async function weigh(other, mine) {
     const seen = await examine(other.data);
     if (seen.way === "new") return { ...other, why: "new" };
-    if (seen.way === "good" && begun(seen.game)) return { ...other, ...seen.info, why: codeOf(read()) === other.code ? "phone" : "found" };
+    if (seen.way === "good" && begun(seen.game)) return { ...other, ...seen.info, why: mine && codeOf(read()) === other.code && same(mine.game) ? "phone" : "found" };
     if (mine || seen.way !== "bad") keep({ code: other.code, rev: other.rev, force: true, sent: [] });
     else keep({ code: "", was: other.code, skip: sumOf(other.data) });
     return null;
@@ -136,7 +139,8 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
   // The game goes where the other one was, and that one beside it.
   let handed = null;
   function place({ code, rev, at, data, name, level }, tell) {
-    const old = here(), was = codeOf(read());
+    const old = here(), was = codeOf(read()), sum = sumOf(data), game = JSON.parse(data), id = (game.id ||= newId());
+    data = JSON.stringify(game);
     handed = null;
     try {
       const box = store(), aside = () => { if (old && begun(old.game)) box.setItem(names.BEFORE, old.raw); };
@@ -145,7 +149,7 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     } catch { handed = data; /* No storage at all, or no room: the game gets it from hand to hand. */ }
     // A trip the page was loaded again for belonged to the other game.
     try { win.sessionStorage.removeItem(names.TRIP); } catch { /* Blocked. */ }
-    keep({ code, rev, sum: sumOf(data), sent: [], at: at || now(), seen: at, force: undefined, anew: undefined, skip: undefined, news: tell ? returned({ name, level }) : undefined, ...(was && was !== code ? { was } : {}) });
+    keep({ code, rev, id, sum, sent: [], at: at || now(), seen: at, force: undefined, anew: undefined, skip: undefined, news: tell ? returned({ name, level }) : undefined, ...(was && was !== code ? { was } : {}) });
   }
 
   // ---------- before the game is loaded ----------
@@ -158,11 +162,11 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     bank = account;
     ready = true;
     try {
-      const all = here(), real = !!all && begun(all.game), n = read();
+      const all = here(), real = begun(all?.game) ? all : null, n = read();
       if (n.news) { news = String(n.news); keep({ news: undefined }); }
       // He has begun again himself: nothing is brought back.
       if (!real && n.anew) return {};
-      const got = await Promise.race([one(() => inquire(real ? all.raw : "")), rest(real ? PATIENCE.mine : PATIENCE.none)]);
+      const got = await Promise.race([one(() => inquire(real)), rest(real ? PATIENCE.mine : PATIENCE.none)]);
       if (got === undefined) cut?.abort();
       if (!got) return { line: news };
       way = "clear";
@@ -172,14 +176,16 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
       way = "other";
       rival = other;
       if (other.why === "new") return { line: (news = LINES.newer) };
-      const own = real ? await examine(all.raw) : null, bring = (o) => { place(o); way = "clear"; rival = null; return returned(o); };
+      const own = real && (await examine(all.raw)), bring = (o) => { place(o); way = "clear"; rival = null; return returned(o); };
+      // This page is older than what lies here.
+      if (own?.way === "new") return { line: (news = LINES.newer) };
       // Nothing of his own, or only what is put away when everybody begins again.
       if (own?.way !== "good") return { line: (news = bring(other)) };
       return { ask: {
         why: other.why, there: other, here: { ...own.info, at: n.seen || 0 }, behind: (all.game.xp || 0) > (JSON.parse(other.data).xp || 0),
         // He may have thought about it for a while, and the other phone has gone on meanwhile.
         take: async () => {
-          const late = now() - other.since > MINUTE ? await Promise.race([one(() => inquire("")), rest(PATIENCE.none)]) : null, seen = late?.other && (await examine(late.other.data));
+          const late = now() - other.since > MINUTE ? await Promise.race([one(() => inquire(null)), rest(PATIENCE.none)]) : null, seen = late?.other && (await examine(late.other.data));
           bring(seen?.way === "good" ? { ...late.other, ...seen.info } : other);
         },
         stay: () => stay(),
@@ -202,13 +208,14 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
   // Said, or shown, when nobody is at his throat and no window is open.
   const calm = (f, wait = 1200) => { const at = Math.max(now() + wait, talk + 6000); talk = at; setTimeout(function look() { if (g.idle()) f(); else setTimeout(look, 3000); }, at - now()); };
   const tell = (words, wait) => calm(() => g.say(words, 5000), wait);
-  // The game is there. say: a line on the glass, idle: nothing happens that must not be disturbed, offer: a window with a game that was
+  // The game is there. s: the game itself, say: a line on the glass, idle: nothing happens that must not be disturbed, offer: a window with a game that was
   // found, stop: it writes nothing down any more, again: the page is loaded once more.
   function join(game) {
     // Without its start page nothing of this happens: in the tests of the game, and in a viewer.
     if (!ready || on) return;
     on = true;
     g = game;
+    if (g.s) g.s.id ||= newId();
     upAt = now() - MINUTE + FIRST;
     load().then((v) => (rules = v)).catch(() => {});
     if (news) tell(news);
@@ -240,7 +247,8 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     if (timer && due <= at) return;
     clearTimeout(timer);
     due = at;
-    timer = setTimeout(() => { timer = 0; if (!page.hidden) go(); }, Math.max(0, at - now()));
+    // Somebody may turn the clock of the phone back.
+    timer = setTimeout(() => { timer = 0; if (!page.hidden) go(); }, Math.min(AGAIN[2], Math.max(0, at - now())));
   }
   // To the server, if there is anything to ask or to bring.
   function go() {
@@ -264,10 +272,10 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
   }
   // One errand. false: no answer.
   async function step() {
-    const raw = text, real = begun(state);
+    const raw = text, real = begun(state) ? { raw, game: state } : null;
     // Before something new is created, and before he goes over something, it is asked what lies there.
-    if (way === "dark" || lost || !codeOf(read()) || note.force) {
-      const got = await inquire(real ? raw : "");
+    if (way === "dark" || lost || !codeOf(read()) || note.force || !same(state)) {
+      const got = await inquire(real);
       if (!got) return false;
       way = "clear";
       lost = !!got.none;
@@ -288,7 +296,7 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     if (seen.why === "found") calm(() => g.offer(seen)); else tell(seen.why === "new" ? LINES.newer : LINES.other, 300);
     return false;
   }
-  const sending = (sum) => keep({ sent: [...(read().sent || []), sum].slice(-6) });
+  const sending = (sum) => keep({ id: state.id, sent: [...(read().sent || []), sum].slice(-6) });
   async function create(raw) {
     // Nobody would ever find it again.
     if (blind && win.navigator.cookieEnabled === false) return true;
@@ -307,15 +315,15 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     keep({ sent: before });
     if (r.status === 404) lost = true;
     if (r.status !== 409 || once) return false;
-    const got = await inquire(raw);
+    const mine = { raw, game: state }, got = await inquire(mine);
     if (!got || got.none) return false;
-    return got.other && !(await pass(got.other, true)) ? true : renew(raw, true);
+    return got.other && !(await pass(got.other, mine)) ? true : renew(raw, true);
   }
   async function done(code, rev, sum) {
     // He has begun again or taken another game while the answer was on its way.
     if (!on) return true;
     const first = !read().told, was = codeOf(note);
-    keep({ code, rev, sum, sent: [], at: now(), seen: now(), force: undefined, anew: undefined, skip: undefined, told: note.told || 1, ...(was && was !== code ? { was } : {}) });
+    keep({ code, rev, sum, id: state.id, sent: [], at: now(), seen: now(), force: undefined, anew: undefined, skip: undefined, told: note.told || 1, ...(was && was !== code ? { was } : {}) });
     lost = false;
     if (first) tell(LINES.kept);
     // His account finds it also where nothing of it is left in the browser.
@@ -333,7 +341,7 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
   function back() {
     const long = now() - gone > MINUTE, safe = !stale();
     if (way === "clear" && long && codeOf(read()) && begun(state)) one(async () => {
-      const got = await inquire(text), other = got?.other && (await weigh(got.other, true));
+      const mine = { raw: text, game: state }, got = await inquire(mine), other = got?.other && (await weigh(got.other, mine));
       if (!other) return;
       if (safe && g.idle()) return g.again();
       way = "other";
@@ -354,7 +362,7 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
   // He plays that one from now on. His own one is renewed on the server before it goes, if there is an answer. Returns a line when it cannot be.
   async function take({ code }) {
     if (way !== "other" && begun(state) && stale()) await Promise.race([go(), rest(PATIENCE.none)]).catch(() => {});
-    const r = await one(() => ask("get", { code })), other = sift(r, "")?.other;
+    const r = await one(() => ask("get", { code })), other = sift(r, null)?.other;
     if (!other) return r?.status === 429 ? LINES.often : nothing(r) ? LINES.none : LINES.away;
     let seen = null;
     try { seen = await examine(other.data); } catch { return LINES.away; }
