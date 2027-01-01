@@ -10,6 +10,7 @@ import { scenery } from "./models.js";
 import { mast, topOfHouse, wings } from "./wings.js";
 import { ARRIVE, SHEDS, WINGS } from "./plot.js";
 import { nookOf, wallOf } from "./bay.js";
+import { WALLS } from "./bikewall.js";
 import { leanto } from "./leanto.js";
 
 export const homestead = {
@@ -22,7 +23,7 @@ export const homestead = {
   herbs: [["grass", 0xe0ecc4, 0.62, 0.42], ["meadow", 0xf4f0dc, 0.66, 0.5], ["hay", 0xe8dcb8, 0.55, 0.45], ["fern", 0xd0e0b8, 0.8, 0.5]],
   litter: 26,
   drift: { n: 18 },
-  things: { ...farm.things, ...FIT, ...YARDS },
+  things: { ...farm.things, ...FIT, ...YARDS, ...WALLS },
   build(W, paint) {
     const { estate = {}, folk = {}, town, site } = W.state, st = { ...plan(W.state), folk, town: !!town, site: site && { id: site.id, from: estate[site.id] || 0 } }, stage = stageOf(estate);
     paintGround(paint, st, stage);

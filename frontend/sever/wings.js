@@ -4,7 +4,8 @@
 import { HIGH as H, FLOOR } from "./houses.js";
 import { rand } from "./dice.js";
 import { kit } from "./props.js";
-import { AT, CHAMBERS, DOORS, PASSAGES, PORT, SHEDS, TERRACE, WINGS, passages } from "./plot.js";
+import { bikewall } from "./bikewall.js";
+import { AT, CHAMBERS, DOORS, LEAN, PASSAGES, PORT, SHEDS, TERRACE, WINGS, passages } from "./plot.js";
 import { roomy } from "./estate.js";
 import { TONE, chimney, dormer, gable, lean, pane, skylight, solar } from "./roofs.js";
 
@@ -339,7 +340,7 @@ const PARTS = {
     const { put, b, W } = c, R = WINGS.garage, [x0, z0, x1, z1] = R;
     if (!l) return;
     c.plan.after.push(() => port(c, l));
-    if (l < 2) return shed(c, "garage", { back: "n", side: "w", rail: "w", gap: DOORS.garage, low: "n", y: 2.2, rise: 0.75, kind: "rust", floor: ["concrete", 0xb0aca4], wall: ["sheet", 0xc8c0b4] }, () => { const [x, z] = AT.garage[0]; put("carbench", x + 0.55, z - 2.7, 0, { level: 1, solid: 0 }); put("tires", x + 2.6, z - 2.55, 0.2); put("barrel", x + 2.65, z + 2.6, 0); camp(c, "mechanic"); });
+    if (l < 2) return shed(c, "garage", { back: "n", side: "w", rail: "w", gap: DOORS.garage, low: "n", y: 2.2, rise: 0.75, kind: "rust", floor: ["concrete", 0xb0aca4], wall: ["sheet", 0xc8c0b4] }, () => { const [x, z] = AT.garage[0]; put("carbench", x + 0.55, z - 2.7, 0, { level: 1, solid: 0 }); put("tires", x + 2.6, z - 2.55, 0.2); put("barrel", x + 2.65, z + 2.6, 0); if (!W.near) b.at(11.185, LEAN.shed.at[1], E).on({ tall: true }, () => bikewall(b, 1)); camp(c, "mechanic"); });
     const s = SKIN.steel;
     c.skin = s;
     chamber(c, "mechanic", l - 1);
@@ -355,10 +356,11 @@ const PARTS = {
     c.plan.inside.push(() => { 
       put("tires", 14.62, -4.35, 0.2); put("rack", 13.4, -5.55, 0, { w: 2.2, goods: "parts" }); put("barrel", 14.8, -5.4, 0); put("toolwall", x0, -1.6, E, { w: 2.2 });
       put("carbench", 11.5, -1.6, E, { level: l - 1, solid: 0 }); put("toolchest", 17.55, -1.15, -E, { paint: l > 3, solid: 0 }); put("pit", 14.8, 0.4, 0, { hoist: l > 2 });
-      if (l > 2) { for (const s of [-1, 1]) W.solids.push({ x: 14.8 + s * 1.42, z: 0.4, hw: 0.17, hd: 0.2, turn: 0 }); put("engine", 17.35, 3.2, -0.6); put("bottles", 17.66, 2.1, -E, { solid: 1 }); }
+      // Where his bicycle leans. near: the large picture, there this wall is drawn finer, see rigplace.js.
+      if (!W.near) put("bikewall", x0, LEAN.garage.at[1], E, { level: l, reach: [-3.4, 3.8, -1.86] });
+      if (l > 2) { W.solids.push({ x: 11.37, z: LEAN.garage.at[1] + 1.5, hw: 0.24, hd: 0.3, turn: 0 }); for (const s of [-1, 1]) W.solids.push({ x: 14.8 + s * 1.42, z: 0.4, hw: 0.17, hd: 0.2, turn: 0 }); put("engine", 17.35, 3.2, -0.6); put("bottles", 17.66, 2.1, -E, { solid: 1 }); }
       if (l > 3) { put("neon", 14.2, -3.4, 0); put("flags", x1, 2.6, -E, { w: 2.2 }); }
       lamp(c, 14.8, -0.8, 2.3, 24, 10); lamp(c, 14.8, 2.6, 2.3, 12, 7); lamp(c, 13, -4.7, 2.1, 9, 5); });
-    void b;
   },
 };
 

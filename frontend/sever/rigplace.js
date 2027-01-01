@@ -6,7 +6,7 @@
 import * as T from "three";
 import { Batch, MAT, U, fading } from "./batch.js";
 import { wallOf } from "./bay.js";
-import { bikewall } from "./bikewall.js";
+import { bikewall, enamel } from "./bikewall.js";
 import { apart, rand } from "./dice.js";
 import { START, plan, stageOf } from "./estate.js";
 import { grounds } from "./estateground.js";
@@ -18,7 +18,7 @@ import { blot, halo, pane, ray } from "./rigroom.js";
 import { daylight, trees } from "./worksite.js";
 import { wings } from "./wings.js";
 
-const P = Math.PI, E = P / 2, { sin, cos, max, min, abs, exp } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const P = Math.PI, E = P / 2, { sin, cos, max, min, abs, exp } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 // The rail it leans on lies in this plane of the picture.
 export const WALL = -0.36;
 // What the light is like, level by level. All directions are those of the yard: 0 the south, a quarter turn the east. sun: [from where, how high,
@@ -27,8 +27,8 @@ export const WALL = -0.36;
 const LIGHT = [
   { sun: [41, 15, 5.2, 0xffcf96], low: [-38, 9], sky: [0xb4c4e4, 0x94785c, 2.05], lamp: [[-0.9, 1.3, 0.72], 0xffb25a, 3.4, 3.4], shine: [0.85, 0.62], dusk: 0.5 },
   { sun: [-80, 25, 5.6, 0xffc988], low: [-62, 10], sky: [0xbccbe0, 0x9a7c5c, 2.5], lamp: [[1.3, 1.66, 0.36], 0xffb562, 4.6, 4.6], shine: [0.7, 0.5], dusk: 0.5 },
-  { sun: [46, 13, 5.4, 0xffc489], low: [-38, 9], sky: [0xb8c6d4, 0x7e6a54, 1.55], lamp: [[1.08, 1.62, 0.62], 0xffb062, 7, 6], shine: [1.3, 0.55], dusk: 0.55 },
-  { sun: [46, 13, 3.6, 0xffcf9c], low: [-38, 9], sky: [0xe4ecf2, 0xa09a90, 2.7], lamp: [[0.05, 1.6, 0.34], 0xfff2e0, 5, 5], shine: [0.01, 0], dusk: 0.5 },
+  { sun: [46, 10, 6, 0xffc489], low: [-38, 9], sky: [0xb8c6d4, 0x7e6a54, 1.55], lamp: [[1.08, 1.62, 0.62], 0xffb062, 7, 6], shine: [1.3, 0.55], dusk: 0.55 },
+  { sun: [46, 10, 3.8, 0xffcf9c], low: [-38, 9], sky: [0xe4ecf2, 0xa09a90, 2.7], lamp: [[0.05, 1.6, 0.34], 0xfff2e0, 5, 5], shine: [0.01, 0], dusk: 0.5 },
 ];
 
 // The ground and the grass of the yard, as they lie in the game just now: lent, not drawn again. at: where the picture is taken, there no blade
@@ -110,11 +110,14 @@ export function place(s, world) {
   const inYard = (x, y, z) => V(x0 + z, y + low, z0 - x), skinAt = WALL - (w.face - { house: 5.12, kitchen: 11.12, shed: 11.185, garage: 11.12 }[w.id]);
   // What of the house one sees from here: inside the garage only that, outside everything that stands.
   const all = Object.keys(START).filter((k) => st[k] > 0 && !["farm", "fence", "mast", "mine"].includes(k)), only = level > 1 ? ["garage"] : ["house", ...all.filter((k) => k !== "house")], brush = new Proxy({}, { get: () => () => brush }), stand = [];
+  let bench = null;
   const house = apart(4000, () => sketch(0, { ...s, estate: e }, (W) => {
     const { put } = W;
-    W.lamp = () => {}; W.fire = () => {};
-    // Under the lift he would stand with his own head.
-    if (level > 1) W.put = (name, ...a) => (["pit"].includes(name) ? null : put(name, ...a));
+    // Nothing of it leaves the picture one by one: so it is in few pieces instead of many small ones.
+    W.batch.square = 64;
+    W.lamp = () => {}; W.fire = () => {}; W.near = true;
+    // Under the lift he would stand with his own head, and the bench gives way when it comes between: it is drawn by itself.
+    if (level > 1) W.put = (name, x, z, turn, o) => (name === "pit" ? null : name === "carbench" ? void (bench = (b) => W.draw(name, b.at(z0 - z, x - x0), { ...o })) : put(name, x, z, turn, o));
     wings(W, st, only);
     if (level < 2) { W.put = (name, x, z, ...a) => (abs(x - x0 - 1.6) < 3.4 && abs(z - z0) < 3.4 ? null : put(name, x, z, ...a)); grounds(W, brush, st, stageOf(e)); }
   })).root;
@@ -128,7 +131,9 @@ export function place(s, world) {
   const draw = (fn, at = near) => { const b = new Batch(); fn(b.at(0, 0)); const g = b.mesh(); at.add(g); return g; };
   apart(5117 + level, () => {
     const wallward = (b) => b.at(0, skinAt);
-    draw((b) => { if (!level) oldWall(wallward(b), w.skin); else bikewall(wallward(b), level, { fine: true, reach: level > 1 ? [-3.4, 3.8] : undefined }); ground(b.at(0, WALL), level); });
+    draw((b) => { if (!level) oldWall(wallward(b), w.skin); else bikewall(wallward(b), level, { fine: true, reach: level > 1 ? [-3.4, 3.8, -1.86] : undefined }); ground(b.at(0, WALL), level); });
+    if (bench) veil(draw(bench), { box: [1.15, -0.5, 2.95, 0.5, 1.2] });
+    if (level === 2) veil(draw((b) => enamel(b, tone.lamp[0][0], tone.lamp[0][1] + 0.06, tone.lamp[0][2])), { x: tone.lamp[0][0], z: tone.lamp[0][2], y: tone.lamp[0][1], lamp: true });
     if (level) return;
     // The lean-to is drawn from the line of the wall, in the measures of the yard.
     const [, n0, , n1] = NOOKS[w.id], half = (n1 - n0) / 2, mid = (n0 + n1) / 2, here = (b) => b.at(z0 - mid, skinAt - 0.12, -E), o = { half, fine: true };
@@ -139,7 +144,7 @@ export function place(s, world) {
   });
   // The roofs of shed and garage hang over him as well.
   if (level) { const roofs = house.children.filter((m) => /(roof|cover):/.test(String(m.userData.square || ""))); for (const m of roofs) veil(m, { high: [-9, -9, 9, 9, 2.5, 2.5] }); }
-  if (level < 2) { const far = new Batch(), g = new T.Group(); apart(4100, () => trees(far)); far.build(g); for (const m of g.children) m.castShadow = false; root.add(g); stand.push(g); }
+  if (level < 2) { const far = new Batch(), g = new T.Group(); far.square = 64; apart(4100, () => trees(far)); far.build(g); for (const m of g.children) m.castShadow = false; root.add(g); stand.push(g); }
 
   // ---------- the light ----------
   // Through which openings it falls: between the boards of the shed, through gate and window of the garage.
@@ -188,6 +193,7 @@ export function place(s, world) {
   // Places on the bicycle that have to stay in sight.
   const MARKS = [[-0.9, 0.4], [-0.62, 0.75], [-0.3, 1.02], [0, 0.45], [0.42, 1.12], [0.62, 0.78], [0.95, 0.4]], q = V();
   function hides(o, eye) {
+    if (o.box) { const [a, b, c, d, top] = o.box; for (const [x, y] of MARKS) for (let i = 1; i < 20; i++) { q.set(x, y, 0).lerp(eye, i / 20); if (q.x > a && q.x < c && q.z > b && q.z < d && q.y < top) return true; } return false; }
     if (!o.high) { if (eye.z < o.z + 0.2) return false; const x = eye.x + ((o.x - eye.x) * eye.z) / (eye.z - o.z); return x > -1.16 && x < 1.16; }
     const [a, b, c, d, top, low] = o.high;
     for (const [x, y] of MARKS) for (let i = 1; i < 14; i++) { q.set(x, y, 0).lerp(eye, i / 14); if (q.x > a && q.x < c && q.z > b && q.z < d && q.y > top + ((low - top) * (q.z - b)) / (d - b) - 0.06) return true; }
@@ -200,16 +206,17 @@ export function place(s, world) {
       o.shown += (want - o.shown) * (1 - exp(-dt * 8));
       if (abs(o.shown - want) < 0.01) o.shown = want;
       const clear = o.shown < 1;
-      if (clear) (o.mat ??= keep(fading())).opacity = o.shown;
+      // While it is hardly there any more it may not hide the pale parts behind it either.
+      if (clear) Object.assign(o.mat ??= keep(fading()), { opacity: o.shown, depthWrite: o.shown > 0.6 });
       (o.g.isMesh ? [o.g] : o.g.children).forEach((m) => { const type = m.userData.type; if (type === "solid" || type === "tall") { m.material = clear ? o.mat : MAT[type]; m.visible = o.shown > 0.01; } else m.visible = o.shown > 0.6; });
-      if (o.lamp) bulb.material.opacity = tone.shine[1] * o.shown;
+      if (o.lamp) out.shine = tone.shine[1] * o.shown;
     }
   }
   // All drawings share these numbers with the yard. Here nothing grows, and nobody has to stay visible.
   const was = { focus: U.focus.value.map((v) => v.clone()), rise: U.rise.value.clone(), lift: U.lift.value, mark: U.mark.value.clone(), lure: U.lure.value };
   U.focus.value.forEach((v) => v.set(0, -99, 0, 0)); U.rise.value.set(0, 0, 0, 0); U.lift.value = 99; U.mark.value.set(0, 0, 0, 0); U.lure.value = 0;
   const air = world?.mood ? [world.mood.sky, world.mood.air ?? 0.8] : null;
-  return {
+  const out = {
     root: whole, stage, level, wall: w, sun, sky, fog: root.fog, hue: tone.lamp[1], power: tone.lamp[2], far: tone.lamp[3], clear: root.fog?.color, lamp: [lamp.x, lamp.y + 0.22, lamp.z - 0.1], bulb, beam, sprite, shade: () => blot(keep), high: 0, veils, shine: tone.shine[1],
     // eye: from where he looks, in the picture.
     step(dt, eye) {
@@ -231,5 +238,5 @@ export function place(s, world) {
       whole.removeFromParent(); stage.removeFromParent();
     },
   };
+  return out;
 }
-void max; void min; void clamp;

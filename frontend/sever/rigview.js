@@ -323,11 +323,18 @@ export function createRig(g) {
       kit.step?.(dt, (at, n, f) => puff(body.localToWorld(v2.set(...at)), n, f));
       dust.step(dt); glow.step(dt);
       const flick = LAMP.value * (1 + 0.02 * sin(clock * 7.3) + 0.014 * sin(clock * 12.9 + 1));
-      lamps[0].intensity = power * grand * flick; hall.bulb.material.opacity = 0.55 * flick; hall.beam.material.opacity = 0.3 * flick; sun.intensity = bright * (0.55 + 0.45 * LAMP.value);
+      lamps[0].intensity = power * grand * flick; hall.bulb.material.opacity = (hall.shine ?? 0.55) * flick; hall.beam.material.opacity = 0.3 * flick; sun.intensity = bright * (0.55 + 0.45 * LAMP.value);
       if (head) { head.material.opacity += (head.userData.goal - head.material.opacity) * min(1, dt * 5); head.scale.setScalar(0.35 + head.material.opacity * 0.5); }
       if (told < 1e8 && told > -1) { told -= dt; if (told <= 0) { bar.className = "line"; told = -2; } }
     }
-    function paint() { R.setClearColor(hall.clear ?? 0x0d0906, 1); R.render(scene, cam); }
+    // At its wall the sun draws the shadows anew only while something moves, and now and then in between: that is half of the work.
+    let beat = 0;
+    function paint() {
+      const map = R.shadowMap, auto = map.autoUpdate;
+      if (lean && phase === "work" && !work.busy && !lean.moving && beat++ % 5) map.autoUpdate = false;
+      R.setClearColor(hall.clear ?? 0x0d0906, 1); R.render(scene, cam);
+      map.autoUpdate = auto;
+    }
 
     // ---------- he goes ----------
     function shut() {
@@ -356,6 +363,8 @@ export function createRig(g) {
 
     // ---------- everything stands there ----------
     document.body.classList.add("rigging");
+    // What the yard has said last does not belong into this picture.
+    document.getElementById("toast")?.removeAttribute("class");
     document.body.append(el);
     if (kit.leans) lean = createRest({ stage: hall.stage, car, body, far: -WALL, play: g.play, puff });
     work = (kit.nodes ? createNodes : createPieces)({

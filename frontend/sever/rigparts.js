@@ -19,6 +19,8 @@ const PUSH = 42, HOLD = 0.85, ALONE = 3.4;
 const GAP = 0.09, WAY = { frame: 0.3, wheel: 0.3, chain: 1.1, bar: 0.32, seat: 0.3, pedal: 0.8, wood: 0.36, nut: 0.42, tape: 0.3, iron: 0.34 }, NEXT = { nut: 0.4, tape: 0.34, iron: 0.62 }, NEAR = 60, FAR = 125, LOOSE = 1.45;
 // The place for what he has in his hand, and everything else that is missing meanwhile.
 const HOT = pale(1.5, 1), FAINT = pale(0.36);
+// What only the sun sees: it throws its shadow and is not drawn itself.
+const UNSEEN = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 // The roll of tape is a little larger than life, so that one sees it run around the tube.
 const BIGGER = 1.35;
 // How a part is turned in his painted picture, see rigicons.js: so it comes out of its cell. [to the side, towards him].
@@ -56,6 +58,7 @@ export function createPieces(t) {
       b.mesh(forks[0], { cast: true });
       forks[0].traverse((m) => m.isMesh && pale2(m, forks[1]));
     }
+    if (spec.shade) { const b = new Shop(), h = new T.Group(); spec.shade(b); b.mesh(h); h.traverse((m) => { if (m.isMesh) { m.material = UNSEEN; m.receiveShadow = false; } }); q.real.add(h); }
     q.g.add(q.real);
     for (const o of [q.g, q.ghost]) { o.position.copy(q.local); root(q).add(o); }
     return q;
