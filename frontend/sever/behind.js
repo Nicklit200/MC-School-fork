@@ -9,7 +9,7 @@ import { coarsely, dispose, item } from "./models.js";
 import { mount, moves, sit, weld } from "./mounts.js";
 import { jolt } from "./people3d.js";
 import { flames, ray } from "./rideglow.js";
-import { createBits, createPuffs } from "./spray.js";
+import { createBits, createPuffs, shatter } from "./spray.js";
 import { createTumble } from "./tumble.js";
 
 const P = Math.PI, { sin, cos, abs, min, max, sign, atan2, hypot, random } = Math, clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t;
@@ -65,7 +65,7 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
 
   // What is behind his seat: the edge of the box, or of the blanket on the bags. Where somebody would sit there, and where something lies on top of it.
   const RACK = moto ? [0.36, 0.95, -0.7] : grade ? [0.36, 1.42, -0.52] : [0.28, 1.18, -0.5], SEAT = moto ? [1, -0.72] : [1.2, -0.7], LOAD = moto ? [0.97, -0.5] : grade ? [1.62, -0.56] : [1.2, -0.44];
-  let far = 0, pedal = 0, turn = 0, lean = 0, swing = 0, yaw = 0, look = 0, fear = 0, haste = 0, aim = 0, mark = null, kick = 0, drawn = null, revs = 0, dust = 0, hop = 0, high = false, peek = 0, tend = 0, last = 0, pace = 0, from = 0, over = false, glide = 0, stands = 0, bow = 0;
+  let far = 0, pedal = 0, turn = 0, lean = 0, swing = 0, yaw = 0, look = 0, fear = 0, haste = 0, aim = 0, mark = null, kick = 0, drawn = null, revs = 0, dust = 0, hop = 0, high = false, peek = 0, tend = 0, last = 0, pace = 0, from = 0, over = false, glide = 0, stands = 0, bow = 0, whole = 0;
   // Who is the one he looks at? Whoever has got hold of him, then whoever runs beside him, then the nearest of those who come from behind, and at that one only now and then.
   function watch(run, dt) {
     const c = run.chase;
@@ -82,6 +82,16 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
   }
   // The way is at its end, or he has nothing left to hold on with: nobody counts metres any more, but it still rolls on for a few.
   function coast(dt) { pace *= Math.exp(-dt * (over ? 3.4 : 1.9)); if (pace < 0.05) pace = 0; glide += pace * dt; return pace; }
+  // What he has ridden straight into, and on which side of it there is room for him to get past.
+  function struck(run) {
+    for (const o of run.things) if (o.high && abs(o.z - o.d - 0.3 - run.m) < 0.9 && abs(o.x - run.x) < o.w + 0.6) { const q = sign(run.x - o.x) || 1, s = abs(o.x + q * (o.w + 0.45)) > run.feel.side ? -sign(o.x) : q; return { o, s, x: o.x + s * (o.w + 0.65) - run.x }; }
+    return null;
+  }
+  // Something high stands right on his way, and he comes up to it: that he must not fail to see.
+  function ahead(run) {
+    for (const o of run.things) { if (o.z - o.d > run.m + 30) break; if (o.high && o.z + o.d > run.m && abs(o.x - run.x) < o.w + 0.5) return true; }
+    return false;
+  }
   // ---------- on it ----------
   function ride(run, dt, clock) {
     const { feel, chase: c } = run, on = run.state === "run" ? 1 : 0, pace = run.pace ?? 1, v = on ? feel.speed * pace : coast(dt), way = clamp(run.vx / feel.strafe, -1.2, 1.2), hang = c ? c.hang[-1] || c.hang[1] : null, two = c && c.hang[-1] && c.hang[1], tilt = c?.tilt || 0, hot = run.trim?.boost > 0;
@@ -204,7 +214,12 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
     trip(tall) { hop = 1; high = tall; for (let i = 0; i < 5; i++) puffs.add(all.position.x + (random() - 0.5), 0.15, all.position.z - 0.4, (random() - 0.5) * 2, 0.8 + random(), -3, 0.5, 2, dirt, 0.5, 0.8); },
     move(run, dt, cam, z, clock, shake) {
       const { x } = run, way = clamp(run.vx / run.feel.strafe, -1, 1);
-      if ((run.off && (!tumble.on || tumble.rises)) || (over && !tumble.on)) { tumble.begin({ side: run.off?.side || from || sign(x - last), tip: !run.off || !!run.off.tip, lean, v: pace, shift: last - x }); from = 0; }
+      if ((run.off && (!tumble.on || tumble.rises)) || (over && !tumble.on)) { 
+        const q = run.off?.crash ? struck(run) : null;
+        tumble.begin({ side: q?.s || run.off?.side || from || sign(x - last), tip: !run.off || !!run.off.tip, lean, v: pace, shift: last - x, beyond: q && q.x });
+        if (q) shatter({ bits, puffs }, q.o, mix(last, q.o.x, 0.5), -(q.o.z - q.o.d) + 0.1);
+        from = 0;
+      }
       all.position.set(x, 0, z);
       if (tumble.on) {
         // He has let go of everything, and lies there with it.
@@ -212,7 +227,7 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
         yaw = mix(yaw, 0, min(1, dt * 9)); turn = mix(turn, 0.5, min(1, dt * 4)); lean = swing = look = haste = hop = 0;
         all.rotation.set(0, P - yaw, 0);
         far += tumble.move(run, dt, clock) * dt;
-        if (over) coast(dt);
+        if (over && !run.off) coast(dt);
         moves(m, far, turn, pedal);
       } else {
         const v = ride(run, dt, clock);
@@ -229,13 +244,16 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
       if (light) { light.rotation.y = turn * 0.7; light.material.uniforms.glow.value = (kit.lamp ? 0.62 : 0.42) + sin(clock * 27) * 0.015; }
       if (fire) { const { burn, t, lean: tilt } = fire.material.uniforms, hot = run.trim?.boost > 0; burn.value += ((hot ? 1 : 0) - burn.value) * min(1, dt * (hot ? 14 : 7)); t.value = clock; tilt.value = m.g.rotation.z; fire.visible = burn.value > 0.02; }
       puffs.move(dt); bits.move(dt);
-      eye.move(cam, { x, z: z - tumble.ahead * lies, sway: way, shake, rush: run.trim?.boost > 0 ? 1 : 0, lies, lean }, dt, clock);
+      whole += ((ahead(run) ? 1 : 0) - whole) * min(1, dt * 7);
+      eye.move(cam, { x: x + tumble.beside * lies, z: z - tumble.ahead * lies, sway: way, shake, rush: run.trim?.boost > 0 ? 1 : 0, lies, lean, whole }, dt, clock);
       // Whoever holds on to him wants to know where he is.
       all.updateMatrixWorld(true);
       flash.visible = kick > 0.72;
       if (flash.visible) flash.position.setFromMatrixPosition(muzzle.matrixWorld);
     },
     size(h) { puffs.size(h); },
+    // All that hides until it is needed is to be seen for one picture. Returns what hides it again.
+    show() { const list = [fist, flash, knife, sleeve, roll, strip, fire, bits.m, puffs.m].filter((o) => o && !o.visible); for (const o of list) o.visible = true; return () => { for (const o of list) o.visible = false; }; },
     clear() { bits.clear(); puffs.clear(); dispose(all); shade.dispose(); shade.material.dispose(); flash.material.dispose(); linen.dispose(); for (const o of [light, star, fire]) o?.material.dispose(); },
   };
 }

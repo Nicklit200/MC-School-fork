@@ -18,6 +18,8 @@ import { U } from '../../sever/batch.js'
 // @ts-ignore: plain JS game module
 import { createBehind } from '../../sever/behind.js'
 // @ts-ignore: plain JS game module
+import { THINGS } from '../../sever/crowd.js'
+// @ts-ignore: plain JS game module
 import { createFollow } from '../../sever/follow.js'
 // @ts-ignore: plain JS game module
 import { dispose, survivor } from '../../sever/models.js'
@@ -69,6 +71,9 @@ describe('Sever ride from outside: the camera', () => {
     const free = (p: any, k = 1) => U.focus.value.some((f: any) => { const to = cam.position.clone().sub(new T.Vector3(f.x, f.y, f.z)), long = to.length(), v = p.clone().sub(new T.Vector3(f.x, f.y, f.z)), on = v.dot(to.normalize()); return f.w > 0 && on > 0 && on < long && v.addScaledVector(to, -on).length() < f.w * k })
     for (const y of [0.4, 1, 1.6]) for (const u of [0.25, 0.5, 0.75]) expect(free(new T.Vector3(7, y, -60).lerp(cam.position, u), U.slim.value)).toBe(true)
     for (const away of [6, 12, 20]) expect(free(new T.Vector3(7, 1, -60 - away).lerp(cam.position, 0.5))).toBe(true)
+    // But whatever stands right on his way he has to see, all of it.
+    createFollow('bike').move(cam, { x: 7, z: -60, whole: 1 }, 1)
+    for (const away of [3, 6, 12, 20]) for (const y of [0.5, 2, 4]) expect(free(new T.Vector3(7, y, -60 - away))).toBe(false)
   })
 })
 
@@ -173,6 +178,29 @@ describe('Sever ride from outside: how he falls', () => {
       go(0.9, () => { out.spot('chest', 0, chest); high = max(high, chest.y) })
       out.spot('chest', 0, chest)
       expect([high > 1.6, chest.y < 0.5, chest.z < at(m.g).z - 1, (chest.x - run.x) * side < 0]).toEqual([true, true, true, true])
+    }
+  })
+  it('straight into something its front wheel stops dead, he is flung past it and lies there for good: only iron health gets him up, beside it', () => {
+    for (const by of ['bike', 'moto']) for (const [k, side] of [['tree', 1], ['tree', -1], ['wreck', 1]] as const) for (const rise of [false, true]) {
+      const { m, r, run, out, go } = ride(by), o = { k, ...THINGS[k], high: THINGS[k].high, x: run.x - side * 0.1, z: run.m + THINGS[k].d + 0.3 }, chest = new T.Vector3(), name = [by, k, side, rise].join()
+      run.things = [o]
+      Object.assign(run, { off: { t: 0, id: null, crash: true }, pace: 0 }, rise ? { x: o.x + side * (o.w + 0.5) } : { state: 'lost' })
+      if (rise) run.off.free = true
+      out.thrown(0)
+      if (!rise) out.die(0)
+      let high = 0
+      go(0.9, () => { out.spot('chest', 0, chest); high = max(high, chest.y) })
+      out.spot('chest', 0, chest)
+      // Beside it and behind its front, and what he rode lies before it.
+      expect([name, high > 1.5, chest.y < 0.5, (chest.x - o.x) * side > o.w + 0.2, chest.z < -run.m - 1, at(m.fore).z > -(o.z - o.d) - 0.3, abs(up(m.g).y) < 0.5]).toEqual([name, true, true, true, true, true, true])
+      go(0.8)
+      out.spot('chest', 0, chest)
+      expect([name, chest.y > 0.5, out.glide]).toEqual([name, rise, 0])
+      if (!rise) continue
+      run.off = null; run.pace = 1
+      go(1.4)
+      out.spot('chest', 0, chest)
+      expect([name, chest.y > 1.2, up(m.g).y > 0.97, abs(at(r.hips).x - run.x) < 0.1]).toEqual([name, true, true, true])
     }
   })
   it('when nothing of his health is left it tips over by itself, and at the end of the way it rolls out and he puts a foot down', () => {

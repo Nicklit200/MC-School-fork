@@ -7,7 +7,8 @@ import { stance } from "./brood.js";
 import { HOLD, LEAP, scraper } from "./chase.js";
 import { hold } from "./grasp.js";
 import { HEAD, J, LOW0, LOW1, SHIN0, SHIN1, THIGH0, THIGH1, TORSO, UP0, UP1, follow } from "./joints.js";
-import { beast, infected } from "./models.js";
+import { beast } from "./models.js";
+import { shatter } from "./spray.js";
 
 const P = Math.PI, { sin, cos, abs, min, max, sign, atan2, hypot, exp, random } = Math, clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ease = (t) => { const v = clamp(t); return v * v * (3 - 2 * v); };
 const A = new T.Vector3(), B = new T.Vector3(), C = new T.Vector3(), D = new T.Vector3(), Q = new T.Quaternion(), M = new T.Matrix4(), EU = new T.Euler();
@@ -81,16 +82,13 @@ function createSign(scene) {
   };
 }
 
-// What flies when somebody is torn off there: two colours, how many pieces, how large, and how much longer than wide.
-const PIECES = { tree: [0x55683a, 0x6a4a30, 30, 0.07, 3.5], bale: [0xe0c070, 0xb8944a, 34, 0.05, 5], crates: [0xb88c58, 0x7a5a38, 22, 0.06, 6], pallets: [0xb88c58, 0x7a5a38, 22, 0.06, 6], pole: [0x8a6a48, 0x5a4430, 18, 0.05, 6], rock: [0x9a9488, 0x6a645a, 20, 0.09, 1], drum: [0x9a5a34, 0x5a5550, 18, 0.06, 2], box: [0x8a8f92, 0xa86a40, 18, 0.06, 2] };
-
 // ---------- all of it ----------
 // out: he himself on what he rides, see behind.js.
 export function createRide({ scene, cam, feel, out, mild = false, play = () => {} }) {
-  const { bits, puffs } = out, stir = U.stir.value[0], crows = createCrows(scene, mild ? 8 : 13), wind = createWind(cam, mild ? 9 : 16), post = createSign(scene);
+  const { bits } = out, stir = U.stir.value[0], crows = createCrows(scene, mild ? 8 : 13), wind = createWind(cam, mild ? 9 : 16), post = createSign(scene);
   // Who sticks to something high right now, and how near its front is.
   const flat = { f: null, z: 0 };
-  let watcher = null, wolves = null, rush = 0;
+  let wolves = null, rush = 0;
   // ---------- the bodies ----------
   const away = new T.Vector3();
   function put(b, run, dt, now) {
@@ -101,12 +99,14 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
     if (f.state === "down" && did !== "smash") return false;
     b.idle += dt;
     // dx, dz: where he is beside the hero. A body that was somebody else before begins anew.
-    if (b.who !== f) { b.who = f; b.dx = -dx; b.dz = -dz; b.dy = b.home = b.px = b.pz = 0; }
+    if (b.who !== f) { b.who = f; b.dx = -dx; b.dz = -dz; b.dy = b.home = b.px = b.pz = b.late = 0; }
     // He lies there, and this one is over him.
     if (did === "pin" || run.held?.id === f.id || run.taken === f.id) { over(b, dt, now); return true; }
-    const v = hypot(f.vx, f.vz), t = f.t, [L, R] = r.arms, near = f.side;
+    // It is over, and nobody counts their steps any more: they run on until they are there.
+    const wide = hypot(dx, dz), past = (b.late = run.state === "lost" ? b.late + dt : 0) * hypot(f.vx, f.vz), come = past ? min(1, past / max(0.1, wide - 1.3)) * max(0, 1 - 1.3 / max(1.3, wide)) : 0;
+    const v = come && past > wide - 1.3 ? 0 : hypot(f.vx, f.vz), t = f.t, [L, R] = r.arms, near = f.side;
     const tied = did === "reach" || did === "hang" || did === "ride";
-    let yaw = b.yaw, turn = 8, k = min(1, dt * 14), x = f.x, y = 0, z = -f.z, pitch = 0, roll = 0;
+    let yaw = b.yaw, turn = 8, k = min(1, dt * 14), x = f.x + dx * come, y = 0, z = -f.z + dz * come, pitch = 0, roll = 0;
     r.hips.position.y = 0.92;
     if (f.look === "leaper" && b.look === "leaper" && ["perch", "aim", "pounce", "sprawl", "stand"].includes(did)) {
       const u = did === "aim" ? min(1, t / LEAP.sign) : did === "pounce" ? min(1, t / LEAP.air) : 0.5;
@@ -332,15 +332,12 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
     grip() { out.jerk(); },
     // Torn off at something high: needles, boards, rust or stone fly, and what has leaves shakes them.
     wreck(f, o) {
-      const [a, b2, many, size, long] = PIECES[o.k] || PIECES.box, x = mix(f.x, o.x, 0.4), z = -min(f.z, o.z - o.d + 0.2);
+      const z = -min(f.z, o.z - o.d + 0.2);
       flat.f = f; flat.z = -z;
       out.jerk();
-      for (let i = 0; i < many; i++) bits.add(x + (random() - 0.5) * 0.7, 0.5 + random() * 1.4, z, (random() - 0.5) * 6.5, 1.2 + random() * 4, 1.5 - random() * 9, size * (0.5 + random()), i % 2 ? a : b2, 1, i % 3 ? long : 1);
-      for (let i = 0; i < 7; i++) puffs.add(x + (random() - 0.5) * 0.6, 0.4 + i * 0.22, z + 0.1, (random() - 0.5) * 3.4, 0.5 + random(), -3 - random() * 3, 0.5, 2.6, a, 0.8, 0.6);
-      if (["wreck", "box", "drum", "tub"].includes(o.k)) for (let i = 0; i < 14; i++) bits.add(x, 0.8 + random() * 0.6, z, (random() - 0.5) * 6, 1 + random() * 3.4, -(3 + random() * 7), 0.035, random() < 0.5 ? 0xffe0a0 : 0xff9a3a, 0.45, 2.6);
-      if (o.k === "tree") { stir.set(o.x, -o.z, 3.4, 1.6); }
+      shatter(out, o, mix(f.x, o.x, 0.4), z);
     },
-    clear() { stir.w = 0; crows.clear(); wind.clear(); post.clear(); for (const m of darker.values()) m.dispose(); if (watcher) scene.remove(watcher.r.g); },
+    clear() { stir.w = 0; crows.clear(); wind.clear(); post.clear(); for (const m of darker.values()) m.dispose(); },
   };
 
   // ---------- between two of them ----------
@@ -348,22 +345,11 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
     for (const q of run.chase.sights) {
       const dz = q.at - run.m;
       if (q.done || dz > (q.k === "wolves" ? feel.speed * 2.5 : feel.appear * 1.1)) continue;
-      if (!q.on) { q.on = true; if (q.k === "crows") crows.sit(run.x * 0.4, -q.at, q.side); else if (q.k === "watcher") watch(q); else pack(q); }
+      if (!q.on) { q.on = true; if (q.k === "crows") crows.sit(run.x * 0.4, -q.at, q.side); else pack(q); }
       if (q.k === "crows") { if (dz < feel.speed * 1.25 && crows.fly()) { q.done = true; play("caw", 1); } }
       else if (dz < -10) q.done = true;
     }
     crows.move(dt, now);
-    if (watcher) {
-      // He stands in the middle of the way and only looks. Whoever comes near finds nobody there: he goes backwards into the fog.
-      const dz = watcher.z - run.m;
-      if (dz < feel.speed * 1.6) { if (!watcher.v) play("breath", 0.5); watcher.v = min(feel.speed * 1.9, watcher.v + dt * 26); }
-      watcher.z += watcher.v * dt;
-      const { r } = watcher, h = sin(now * 1.1) * 0.05;
-      r.g.position.set(watcher.x, 0, -watcher.z); r.g.rotation.set(0, atan2(run.x - watcher.x, max(1, dz)), h * 0.5);
-      r.torso.rotation.set(0.08, 0, h); r.head.rotation.set(0.05, 0, 0.42); r.arms[0].up.rotation.set(-0.05, 0, -0.06); r.arms[1].up.rotation.set(-0.05, 0, 0.06); r.arms[0].low.rotation.x = r.arms[1].low.rotation.x = -0.1;
-      r.g.visible = dz > 0 && dz < feel.appear * 1.36;
-      if (watcher.v && dz > feel.appear * 1.36) { scene.remove(r.g); watcher = null; }
-    }
     if (wolves) {
       wolves.t += dt;
       let gone = true;
@@ -377,14 +363,6 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
       }
       if (gone) { for (const w of wolves.list) scene.remove(w.r.g); wolves = null; }
     }
-  }
-  function watch(q) {
-    // A woman in a long dress. She never does anything.
-    const r = infected("screamer", 1);
-    r.g.traverse((o) => { if (o.isMesh) { o.material = dark(o.material); o.castShadow = o.receiveShadow = false; o.frustumCulled = false; } });
-    r.g.rotation.order = "YXZ";
-    scene.add(r.g);
-    watcher = { r, x: q.side * 1.1, z: q.at, v: 0 };
   }
   function pack(q) { play("wolf", 0.9, undefined, q.side * 0.7); const list = [0, 0.42, 0.8].map((lag, i) => { const r = beast("wolf"); r.g.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; } }); r.g.rotation.order = "YXZ"; scene.add(r.g); return { r, lag, x: 0, z: q.at - 2 + i * 1.5, v: 10.5 }; }); wolves = { side: q.side, t: 0, list }; }
 }
