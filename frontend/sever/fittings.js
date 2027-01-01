@@ -150,7 +150,7 @@ const BIG = {
       b.box("!plain", HOT, -0.44, 0.336, V - 0.47, 1.1, 0.014, 0.07).box("*metal", DARK, X, 0.42, z + 0.2, 0.3, 0.1, 0.34, 0.14);
       // The crane stands in the corner beside the furnace, its arm reaches over the sand.
       b.box("*plain", 0xe07a2a, -1.95, 0, -1.05, 0.18, 2.42, 0.18).box("*plain", 0xe07a2a, -1.12, 2.3, -0.56, 0.14, 0.16, 2.1, 0, 1.03).bar("*plain", 0xb85a1e, -1.95, 1.6, -1.05, -1.42, 2.28, -0.74, 0.08);
-      bars(b, 0xaab6bd, S - 0.52, 0.02, 1.46, 4, 4, E); bars(b, 0xd0744a, S, 0.02, 1.46, 4, 2, E); bars(b, 0x7f9fbc, S + 0.52, 0.02, 1.46, 4, 3, E);
+      bars(b, 0xaab6bd, S - 0.52, 0.02, 1.38, 3, 4, E); bars(b, 0xd0744a, S, 0.02, 1.38, 3, 2, E); bars(b, 0x7f9fbc, S + 0.52, 0.02, 1.38, 3, 3, E);
     });
     const ladle = joint(-0.25, 1.42, -0.18, (b) => b.lathe("*metal", 0x4a4340, [[0.2, -0.24], [0.28, 0.24], [0.25, 0.24], [0.2, 0.05], [0, 0.05]], 0, 0, 0, 12).ring("*metal", IRON, 0, 0.22, 0, 0.29, 0.03, 0, 0, 0, 14, 5).cyl("!plain", HOT, 0, 0.17, 0, 0.23, 0.02, 12)), chain = joint(-0.25, 1.66, -0.18, (b) => { for (let i = 0; i < 6; i++) b.box("*metal", STEEL, 0, i * 0.115, 0, i % 2 ? 0.05 : 0.02, 0.12, i % 2 ? 0.02 : 0.05); }), run = joint(0.05, 0.34, -0.18, (b) => b.cyl("!plain", HOT, 0, 0, 0, 0.028, 1.0, 7).ball("!plain", 0xfff0c0, 0, 0.01, 0, 0.12, 0.04, 0.12, 8, 4));
     const glow = glowing([[0xff6a1c, -0.74, 0.09, -0.8, 3.6, 2.6, true], [0xff7a24, -0.14, 0.35, 0.46, 3, 2.4, true], [0xff8a34, -0.74, 0.8, -1.15, 2.4, 2]]);
@@ -169,7 +169,7 @@ const BIG = {
       b.box("rock", 0xb8b0a8, X, 2.45, Z - 0.1, 0.7, 0.6, 0.6);
       // The anvil on its stump, a barrel to quench in.
       b.lathe("bark", 0xe0b490, [[0.34, 0], [0.31, 0.52], [0, 0.52]], 0, 0, 0, 12).ring("*metal", IRON, 0, 0.42, 0, 0.325, 0.02, 0, 0, 0, 14, 5).box("*metal", 0x4d585f, 0, 0.52, 0, 0.42, 0.1, 0.3).box("*metal", 0x4d585f, 0, 0.62, 0, 0.24, 0.12, 0.18).box("*metal", 0x8d9aa1, -0.03, 0.74, 0, 0.62, 0.15, 0.24).lathe("*metal", 0x8d9aa1, [[0.09, 0], [0, 0.32]], 0.28, 0.82, 0, 9, 0, 0, -E).box("!plain", HOT, -0.1, 0.892, 0.01, 0.4, 0.03, 0.06, 0, 0.3);
-      const BX = 0.62, BZ = 0.5; b.lathe("wood", 0xc09468, [[0.25, 0], [0.3, 0.34], [0.26, 0.66], [0.23, 0.66], [0.23, 0.6], [0, 0.6]], BX, 0, BZ, 12).cyl("*plain", 0x2f6a80, BX, 0.6, BZ, 0.23, 0.01, 12); for (const y of [0.16, 0.48]) b.ring("*metal", IRON, BX, y, BZ, 0.29, 0.018, 0, 0, 0, 14, 5); b.rod("*metal", 0x59666e, BX + 0.05, 0.4, BZ - 0.05, BX + 0.23, 1.05, BZ - 0.01, 0.018, 5);
+      const BX = 0.93, BZ = -0.02; b.lathe("wood", 0xc09468, [[0.25, 0], [0.3, 0.34], [0.26, 0.66], [0.23, 0.66], [0.23, 0.6], [0, 0.6]], BX, 0, BZ, 12).cyl("*plain", 0x2f6a80, BX, 0.6, BZ, 0.23, 0.01, 12); for (const y of [0.16, 0.48]) b.ring("*metal", IRON, BX, y, BZ, 0.29, 0.018, 0, 0, 0, 14, 5); b.rod("*metal", 0x59666e, BX + 0.05, 0.4, BZ - 0.05, BX + 0.23, 1.05, BZ - 0.01, 0.018, 5);
       // The hammer: a frame of iron like a bent arm.
       b.box("*metal", 0x4a545c, HX, 0, HZ, 1.3, 0.26, 1.35).box("*plain", 0x4f8272, HX, 0.26, HZ - 0.4, 0.6, 1.95, 0.42).box("*plain", 0x4f8272, HX, 1.98, HZ, 0.52, 0.42, 1.1).box("*metal", 0x59666e, HX, 0.26, HZ + 0.32, 0.5, 0.42, 0.48).box("*metal", STEEL, HX, 0.68, HZ + 0.32, 0.42, 0.06, 0.4).box("!plain", HOT, HX + 0.05, 0.74, HZ + 0.34, 0.6, 0.07, 0.14).box("*metal", GOLD, HX, 2.12, HZ + 0.56, 0.36, 0.16, 0.02);
       for (const s of [-1, 1]) b.box("*plain", 0x3a6256, HX + s * 0.2, 1.4, HZ + 0.32, 0.08, 0.66, 0.34);

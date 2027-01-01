@@ -100,23 +100,23 @@ function court(c) {
   // Beds of flowers under the windows, hedges at the end.
   if (st.house > 1) for (const [x0, x1] of [[-3.9, -0.9], [2, 4.9]]) for (let x = x0 + 0.35; x < x1; x += 0.5) b.at(x, -1.32 + wob(0.1)).on({ vary: 0.2 }, () => (rand() < 0.55 ? b.plant("bloom", pick(BLOOM), 0, 0, 0.55, 0.5, rand() * 3, 2, 0.3) : b.tuft("clump", pick([0x7aa050, 0x90b868]), 0, 0.18, 0, 0.5, 0.42, 2, 0.12)));
   if (stage > 3) {
-    W.hedge(-1.05, 7, -1.05, 11.6, { h: 0.55, w: 0.5 }); W.hedge(2.05, 7, 2.05, 9.8, { h: 0.55, w: 0.5 }); W.hedge(-1.05, 13.1, -1.05, 16.8, { h: 0.55, w: 0.5 }); W.hedge(2.05, 12.28, 2.05, 15.2, { h: 0.55, w: 0.5 });
+    W.hedge(-1.05, 7.5, -1.05, 11.6, { h: 0.55, w: 0.5 }); W.hedge(2.05, 7.5, 2.05, 9.8, { h: 0.55, w: 0.5 }); W.hedge(-1.05, 13.1, -1.05, 16.8, { h: 0.55, w: 0.5 }); W.hedge(2.05, 12.28, 2.05, 15.2, { h: 0.55, w: 0.5 });
     // As long as his old car lies where he has found it there is no room for the hedge beside the drive. It ends at the tower.
     if (st.garage && W.state.built?.some((b) => b.t === "carbay" && b.car)) W.hedge(12, 9, 12, st.fence > 2 ? 15.98 : 16.6, { h: 0.7, w: 0.55 });
   }
   // Tubs with flowers left and right of the door, a bench in the sun.
   if (stage > 2) for (const [x, z] of [[-0.9, -1.34], [1.9, -1.34]]) { b.at(x, z).lathe("claytile", 0xd89a78, [[0.24, 0], [0.34, 0.42], [0.37, 0.44], [0.33, 0.44], [0.3, 0.36], [0, 0.36]], 0, 0, 0, 12); for (let i = 0; i < 5; i++) b.plant("bloom", pick(BLOOM), wob(0.3), wob(0.3), 0.42, 0.42, rand() * 3, 2, 0.3, 0.4); W.solids.push({ x, z, hw: 0.32, hd: 0.32, turn: 0 }); }
   if (stage > 1) put("bench", 3.35, 0.2, 0.15);
-  if (stage > 2) { put("parasol", 6.5, 5.2, 0, { solid: 1 }); }
+  if (stage > 2) { put("parasol", 6.3, 5.3, 0, { solid: 1 }); }
 }
 // ---------- the fire ----------
 function camp(c) {
   const { W, b, st, stage, put } = c, [fx, fz] = FIRE;
-  // Something to sit on: two logs, later benches in a half circle.
+  // Something to sit on: two logs, later benches in a half circle, open towards the door of the house.
   if (stage < 3) for (const [a, l] of [[2.4, 1.9], [4.1, 1.7]]) { const x = fx + Math.sin(a) * 2.1, z = fz + Math.cos(a) * 2.1; b.at(x, z, a).rod("bark", 0xe0b494, -l / 2, 0.2, 0, l / 2, 0.2, 0, 0.2, 9); for (const s of [-1, 1]) b.cyl("plain", 0xeac890, s * (l / 2 + 0.004), 0.2, 0, 0.18, 0.012, 9, 0.18, 0, 0, E); W.solids.push({ x, z, hw: l / 2, hd: 0.2, turn: a }); }
   else {
     for (let i = 0; i < 26; i++) { const a = (i / 26) * P * 2; b.at(fx + Math.sin(a) * 1.18, fz + Math.cos(a) * 1.18, a).box("rock", pick(STONE), 0, -0.02, 0, 0.27, 0.13, 0.2); }
-    for (const a of [2.1, 3.35, 4.6]) { const x = fx + Math.sin(a) * 2.3, z = fz + Math.cos(a) * 2.3; b.at(x, z, a).box("grain", 0xc08c58, 0, 0.36, 0, 1.75, 0.09, 0.44); for (const s of [-1, 1]) b.box("rock", 0xc8c0b4, s * 0.62, 0, 0, 0.26, 0.36, 0.4); W.solids.push({ x, z, hw: 0.88, hd: 0.22, turn: a }); }
+    for (const a of [1.35, 3.05, 4.3]) { const x = fx + Math.sin(a) * 2.3, z = fz + Math.cos(a) * 2.3; b.at(x, z, a).box("grain", 0xc08c58, 0, 0.36, 0, 1.75, 0.09, 0.44); for (const s of [-1, 1]) b.box("rock", 0xc8c0b4, s * 0.62, 0, 0, 0.26, 0.36, 0.4); W.solids.push({ x, z, hw: 0.88, hd: 0.22, turn: a }); }
   }
   // Lights on strings over it.
   if (stage > 3) {

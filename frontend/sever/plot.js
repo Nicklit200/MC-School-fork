@@ -38,7 +38,7 @@ const BEHIND = { workshop: ["smeltery", "carpentry"], smeltery: ["carpentry"], k
 export const passages = (e, site) => Object.keys(PASSAGES).filter((id) => !e[id] && site !== id && BEHIND[id].some((k) => e[k] > 0));
 // What else has its ground: the terrace, the veranda, the roof for the motorcycle, the yard behind the kitchen, the mine, and the
 // corner that waits for the generator.
-export const TERRACE = [5, -4, 11, 0.2], VERANDA = [-4, -4, 5, -1.7], PORT = [8, 1.7, 11, 4.7], FARM = [5.6, -18.6, 18.6, -11.4], PIT = [-18.2, 9.6, -11.6, 17.2], POWER = [-18.6, -18.4, -11, -8.6];
+export const TERRACE = [5, -4, 11, 0.2], VERANDA = [-4, -4, 5, -1.7], PORT = [7.8, 1.7, 11.05, 4.7], FARM = [5.6, -18.6, 18.6, -11.4], PIT = [-18.2, 9.6, -11.6, 17.2], POWER = [-18.6, -18.4, -11, -8.6];
 // The little lean-to for his bicycle, as long as he has no garage: at the south east corner of the house, and at that of the kitchen as soon
 // as somebody builds there. And where the bicycle leans then, later against the boards of the shed and the wall of the garage: every one of
 // these walls stands to the west of it, so from his camera the wall is behind it, and its nose looks to the north. face: of the rail it
@@ -62,8 +62,8 @@ export const AT = {
   stove: [[4.39, -10.5, 0], [10.38, -7.82, 0], [10.38, -7.82, 0]],
   shelves: { smallbox: [[-2.25, -10.64, 0], [-0.75, -14.62, 0]], chest: [[-3.3, -10.58, 0], [0.4, -14.6, 0]], box: [[0, 0, 0], [1.75, -14.6, 0]], wardrobe: [[0, 0, 0], [3.7, -14.58, 0]] },
   bench: [[-6.75, -8.22, 0], [-9.51, -7.29, E]], gunbench: [-5.11, -10.42, 0],
-  furnace: [[-13.95, -3.02, E], [-15.58, -1.55, E]], saw: [[-12.6, 3.2, E], [-12.25, 4.5, E]],
-  bikes: [LEAN.shed.at, LEAN.garage.at], moto: [9.5, 3, 0], pot: [7.6, -1.9, 0], mine: [-15.4, 13.4, E],
+  furnace: [[-13.95, -3.02, E], [-15.58, -1.55, E]], saw: [[-12.6, 3.2, E], [-12.15, 4.4, E]],
+  bikes: [LEAN.shed.at, LEAN.garage.at], moto: [9.42, 3, 0], pot: [7.6, -1.9, 0], mine: [-15.4, 13.4, E],
   garage: [[13.6, -2.6, 0], [14.8, 0.4, 0]], carbay: [14.8, 0.4, 0],
   barn: [0.5, -14.25, 0], smeltery: [-13.25, -2.2, E], smithy: [-7, -6.4, 0], sawmill: [-13.93, 6.45, P],
   fields: [[8.2, -13.9, 0], [8.2, -16.9, 0], [11.5, -13.9, 0], [11.5, -16.9, 0]], coop: [16.5, -9.2, 0],

@@ -8,7 +8,7 @@ import { AT, LEAN, NOOKS, SHEDS, WINGS } from "./plot.js";
 
 export const PARKED = ["bike", "moto"];
 // The workbench, seen from the middle of the garage: under its first roof at the back, in the closed one at the left wall.
-export const DESK = [{ x: 0.55, z: -2.7, hw: 0.86, hd: 0.36 }, { x: -3.3, z: -1.88, hw: 0.36, hd: 0.86 }];
+export const DESK = [{ x: 2.09, z: -2.7, hw: 0.86, hd: 0.36 }, { x: -3.3, z: -1.88, hw: 0.36, hd: 0.86 }];
 
 // A point or a box of the garage in the yard. It only stands in quarters, so a box stays a box.
 export function inYard({ x, z, rot = 0 }, q) {
@@ -17,12 +17,13 @@ export function inYard({ x, z, rot = 0 }, q) {
 }
 // The other way round.
 export const inside = ({ x, z, rot = 0 }, p) => { const c = Math.cos(rot), n = Math.sin(rot), dx = p.x - x, dz = p.z - z; return { x: dx * c - dz * n, z: dz * c + dx * n }; };
-const deskAt = (grade) => DESK[+(grade > 0)];
+// While the closed one is being built around the roof its bench stands at the wall already.
+const deskAt = (grade, at) => DESK[+(grade > 0 || at.x === AT.garage[1][0])];
 // Is this point on its ground? more: so much further out counts as well.
 export const covers = (at, p, more = 0) => { const [x0, z0, x1, z1] = at.grade || at.built?.grade ? WINGS.garage : SHEDS.garage; return p.x > x0 - more && p.x < x1 + more && p.z > z0 - more && p.z < z1 + more; };
 // What stops somebody: only the bench, the walls belong to the house.
-export const partsOf = (at, grade = 0) => [inYard(at, deskAt(grade))];
-export const deskOf = (at, grade = at.built?.grade || 0) => inYard(at, deskAt(grade));
+export const partsOf = (at, grade = 0) => [inYard(at, deskAt(grade, at))];
+export const deskOf = (at, grade = at.built?.grade || 0) => inYard(at, deskAt(grade, at));
 
 // ---------- what stands in it ----------
 export const garageOf = (s) => s.built?.find((b) => b.t === "garage") || null;
@@ -71,16 +72,16 @@ export function addTrunk(s) {
 // In the yard: where he stands, what he looks at, and what his hands do there, see workshop.js. lvl: from which level on, or only
 // up to which. moto: only when it is there.
 export const WORK = [
-  { to: 1, x: 14.15, z: -4.56, look: [14.15, -5.3], hands: "turn" },
+  { to: 1, x: 15.6, z: -4.52, look: [15.6, -5.3], hands: "turn" },
   { to: 1, x: 12.6, z: -1.45, look: [11.6, -1.45], hands: "wipe" },
-  { to: 1, x: 15.3, z: -4.7, look: [16.2, -5.2], hands: "kick" },
-  { lvl: 2, x: 12.25, z: -1.6, look: [11.4, -1.6], hands: "turn" },
-  { lvl: 2, x: 16.8, z: -1.15, look: [17.6, -1.15], hands: "weld" },
+  { to: 1, x: 13.45, z: -4.9, look: [14.33, -5.2], hands: "kick" },
+  { lvl: 2, x: 12.25, z: -1.48, look: [11.4, -1.48], hands: "turn" },
+  { lvl: 2, x: 16.8, z: -1.35, look: [17.6, -1.35], hands: "weld" },
   { lvl: 2, x: 12.6, z: 0.45, look: [11.6, 0.45], hands: "wipe" },
-  { lvl: 2, x: 13.7, z: -4.3, look: [14.62, -4.35], hands: "kick" },
-  { lvl: 2, x: 13.4, z: -4.75, look: [13.4, -5.6], hands: "listen" },
-  { lvl: 3, x: 16.6, z: 3, look: [17.4, 3.2], hands: "listen" },
-  { moto: true, x: 8.75, z: 3.1, look: [9.5, 3.1], hands: "wipe" },
+  { lvl: 2, x: 14.6, z: -4.5, look: [14.66, -5.42], hands: "kick" },
+  { lvl: 2, x: 13.1, z: -4.75, look: [13.1, -5.6], hands: "listen" },
+  { lvl: 3, x: 16.45, z: 3.1, look: [17.4, 3.35], hands: "listen" },
+  { moto: true, x: 8.58, z: 3.1, look: [9.42, 3.1], hands: "wipe" },
 ];
 // The places in the yard, the next one of them first. n: how many times he has gone to work.
 export function jobs(at, grade, moto, n = 0) {

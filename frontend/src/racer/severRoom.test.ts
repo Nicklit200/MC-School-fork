@@ -1,0 +1,79 @@
+import { describe, expect, it, vi } from 'vitest'
+// @ts-ignore: three comes without types
+import { Group } from 'three'
+// @ts-ignore: plain JS game module
+import { createWorld } from '../../sever/world.js'
+// @ts-ignore: plain JS game module
+import * as inv from '../../sever/inventory.js'
+// @ts-ignore: plain JS game module
+import * as E from '../../sever/estate.js'
+// @ts-ignore: plain JS game module
+import { FOLK } from '../../sever/data.js'
+import { BODY, blockedTables, gaps, pockets, tell, things, walk } from './severGaps'
+
+// Room to walk. Between two things one either sees no gap at all, or one goes through it with ease: nothing in between, for that is where
+// he gets caught. He comes to every piece of the floor, and around every table that stands free. Measured by severGaps.ts, which knows
+// everything that stops somebody. What a new part of the house or a new place brings with it is measured here by itself.
+
+vi.hoisted(() => {
+  const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
+  HTMLCanvasElement.prototype.getContext = (() => new Proxy({} as Record<string, unknown>, {
+    get: (t, k: string) => (k === 'getImageData' || k === 'createImageData' ? blank : /Gradient|Pattern/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 10 }) : k in t ? t[k] : () => undefined),
+    set: (t, k: string, v) => { t[k] = v; return true },
+  })) as never
+})
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 })
+
+type Estate = Record<string, number>
+const ALL = Object.keys(FOLK), TOP: Estate = Object.fromEntries(E.IDS.map((id: string) => [id, E.topOf(id)]))
+// His yard as far as e says, with everybody who lives there or with nobody. more: what else is to be in the game.
+function yard(e: Estate, folk = true, more = {}) {
+  const s = Object.assign(inv.fresh(), { zone: 0, folk: folk ? Object.fromEntries(ALL.map((k) => [k, { x: 0, z: 9, t: 0 }])) : {}, ...(folk ? { town: { at: 1 } } : {}), estate: { ...E.START, ...e }, ...more }) as any
+  E.sync(s)
+  const w = createWorld(new Group(), s, true) as any
+  // Whoever lives here is no hindrance, see life.js.
+  for (const o of w.objects) if (o.rig) o.r = 0
+  return w
+}
+// What is wrong there, in words.
+function wrong(w: any) {
+  const list = things(w), map = walk(w, { list })
+  return [
+    ...gaps(w, { list }).map(tell),
+    ...pockets(w, map).map((q) => `nobody gets to ${q.room || 'outside'} (${q.l}) ${q.x.toFixed(1)}, ${q.z.toFixed(1)}: ${q.area.toFixed(2)}`),
+    ...blockedTables(w, map, list).map((q) => `no way around the ${q.name} in ${q.room || 'outside'} (${q.l}) ${q.x.toFixed(1)}, ${q.z.toFixed(1)}`),
+  ]
+}
+// Every level of every part by itself and with all the others finished, and the whole house step by step.
+const STATES: [string, Estate, boolean][] = [
+  ['nothing', {}, false],
+  ...E.IDS.flatMap((id: string) => Array.from({ length: TOP[id] }, (_, i) => [[`${id} ${i + 1} alone`, { house: 1, [id]: i + 1 }, false], [`${id} ${i + 1}, all the rest finished`, { ...TOP, [id]: i + 1 }, true]]).flat()),
+  ...[1, 2, 3, 4].map((k) => [`everything on level ${k}`, Object.fromEntries(E.IDS.map((id: string) => [id, Math.min(k, TOP[id])])), true]),
+] as [string, Estate, boolean][]
+
+describe('Sever room: the ruler', () => {
+  it('sees what the game sees', () => {
+    const w = yard(TOP), map = walk(w), bad: string[] = []
+    for (const [l, m] of map.maps) for (let j = 1; j < map.N; j += 4) for (let i = 1; i < map.N; i += 4) { const x = map.at(i), z = map.at(j); if ((!l || w.place.roomAt(x, z, l)) && m[j * map.N + i] > 0 === w.blocked(x, z, BODY, 'hero', l)) bad.push([x, z, l].join()) }
+    expect(bad).toEqual([])
+  })
+  it('finds a stool between two cupboards, and the niche behind it, but not the corner of a wall', () => {
+    const box = (name: string, x: number, z: number, hw: number, hd: number, more = {}) => ({ name, x, z, hw, hd, turn: 0, l: 0, ...more }), place = (...solids: any[]) => ({ place: { edge: 6, start: [0, 3], stairs: [], roomAt: () => null, W: { walls: [{ x: 0, z: -3, hw: 3, hd: 0.1, l: 0, line: 'n' }, { x: -3, z: 0, hw: 0.1, hd: 3, l: 0, line: 'w' }], solids, rooms: [] } }, objects: [] })
+    const names = (...solids: any[]) => gaps(place(...solids)).map((g) => [g.a.name, g.b.name].sort().join(' ') + ' ' + g.d.toFixed(2)).sort()
+    expect(names(box('a', 0, -2.6, 0.5, 0.3), box('b', 1.6, -2.6, 0.5, 0.3))).toEqual(['a b 0.60'])
+    expect(names(box('a', 0, -2.6, 0.5, 0.3), box('b', 1.05, -2.6, 0.5, 0.3))).toEqual([])
+    expect(names(box('a', 0, -2.6, 0.5, 0.3), box('b', 2, -2.6, 0.5, 0.3))).toEqual([])
+    expect(names(box('table', 0, -2.2, 0.7, 0.4))).toEqual(['table wall 0.30'])
+    expect(names(box('table', 0, 0, 0.7, 0.4), box('chair', -0.35, -0.42, 0.22, 0.2), box('chair', 0.35, -0.42, 0.22, 0.2))).toEqual([])
+  })
+})
+
+describe('Sever room: his house', () => {
+  it.each(STATES)('%s', (_, e, folk) => { expect(wrong(yard(e, folk))).toEqual([]) })
+  it('with everything that has wheels in its place', () => {
+    for (const garage of [1, 2, 3, 4]) {
+      const w = yard({ ...TOP, garage }, true, { built: [{ t: 'bike', x: 0, z: 0, rot: 0, grade: 0 }, { t: 'moto', x: 0, z: 0, rot: 0, grade: 0 }] })
+      expect([garage, wrong(w)]).toEqual([garage, []])
+    }
+  })
+})

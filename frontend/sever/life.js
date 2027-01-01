@@ -294,9 +294,12 @@ export function createLife(g) {
   // ---------- one step ----------
   const turn = (p, a, k) => { p.dir += angle(a - p.dir) * Math.min(1, k); };
   function shift(o, dx, dz) {
-    const w = g.world, inside = w.blocked(o.x, o.z, 0.18, "hero");
+    const w = g.world, inside = w.blocked(o.x, o.z, 0.18, "hero"), { x, z } = o, want = Math.hypot(dx, dz);
     if (inside || !w.blocked(o.x + dx, o.z, 0.2, "hero")) o.x += dx;
     if (inside || !w.blocked(o.x, o.z + dz, 0.2, "hero")) o.z += dz;
+    // At the end of a log, or at a corner, he goes along it and does not stay there.
+    if (want < 1e-4 || Math.hypot(o.x - x, o.z - z) > want * 0.3) return;
+    for (const a of [0.5, -0.5, 1, -1, 1.5, -1.5]) { const c = Math.cos(a) * 0.8, n = Math.sin(a) * 0.8, X = x + dx * c + dz * n, Z = z + dz * c - dx * n; if (!w.blocked(X, Z, 0.2, "hero")) { o.x = X; o.z = Z; return; } }
   }
   // Walks towards a point and says how fast he really was.
   function walk(p, to, speed, dt, ghost) {
