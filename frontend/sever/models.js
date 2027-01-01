@@ -722,7 +722,7 @@ export function item(k, picture = false) {
   if (k === "armypack") g.add("camo", box, 0xffffff, [0, 0.46, 0], [0.82, 1.06, 0.44]).add("camo", ball, 0xffffff, [0, 0.98, 0], [0.84, 0.36, 0.5]).add("camo", box, 0xffffff, [0, 0.3, 0.29], [0.56, 0.46, 0.18]).add("camo", box, 0xffffff, [0, 0.76, 0.27], [0.5, 0.24, 0.12]).add("plain", cyl, 0x5a6b5c, [0, -0.06, 0.06], [0.26, 0.9, 0.26], [0, 0, P / 2]).add("camo", box, 0xffffff, [0.5, 0.36, 0], [0.2, 0.62, 0.36]).add("camo", box, 0xffffff, [-0.5, 0.36, 0], [0.2, 0.62, 0.36]).add("shiny", box, 0x20241f, [0, 0.5, 0.39], [0.12, 0.07, 0.03]).add("plain", box, 0x23281f, [-0.2, 0.62, 0.34], [0.05, 0.62, 0.03]).add("plain", box, 0x23281f, [0.2, 0.62, 0.34], [0.05, 0.62, 0.03]);
   if (k === "bigpack") g.add("plain", ball, 0xc6b98c, [0, 0.42, 0], [0.86, 1.1, 0.6]).add("plain", ball, 0x74774a, [0, 0.24, 0.3], [0.5, 0.36, 0.16]).add("plain", cyl, 0xa03c2e, [0, 0.98, 0.02], [0.24, 0.86, 0.24], [0, 0, P / 2]).add("plain", box, 0x3b2b1d, [-0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("plain", box, 0x3b2b1d, [0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("plain", box, 0x64402a, [0.44, 0.3, 0], [0.16, 0.4, 0.34]).add("plain", box, 0x64402a, [-0.44, 0.3, 0], [0.16, 0.4, 0.34]);
   // Pictures of what stands at home are taken from the thing itself.
-  if (["furnace", "saw", "gunbench", "loop", "gate", "siren", "bike", "moto", "sofa", "table", "chair", "stove", "cabinet", "rug", "board", "junk", "tire", "barrel", "fire", "stump", "camp", "hut"].includes(k)) return { mesh: (at) => { const m = scenery(k); at?.add(m); return m; } };
+  if (["furnace", "saw", "gunbench", "loop", "gate", "siren", "bike", "moto", "sofa", "table", "chair", "stove", "rug", "board", "junk", "tire", "barrel", "fire", "stump", "camp", "hut"].includes(k)) return { mesh: (at) => { const m = scenery(k); at?.add(m); return m; } };
   if (k === "pot") return { mesh: (at) => { const m = pot(1); m.rotation.set(0.35, -0.95, 0, "XYZ"); at?.add(m); return m; } };
   if (k === "mine") return { mesh: (at) => { const m = mine(); m.rotation.set(0.22, -1.12, 0, "XYZ"); at?.add(m); return m; } };
   if (isBig(k)) return { mesh: (at) => { const m = machine(k, 0, 3); m.rotation.set(0.3, k === "barn" ? -0.62 : -0.5, 0, "XYZ"); at?.add(m); return m; } };
@@ -739,25 +739,6 @@ function planks(g, w, d, y, tint, n = Math.round(w / 0.4)) {
     const v = 0.82 + rand() * 0.3, c = new T.Color(tint).multiplyScalar(Math.min(1, v)).getHex();
     g.add("wood", box, c, [-w / 2 + (i + 0.5) * (w / n), y, (rand() - 0.5) * 0.03], [w / n - 0.022, 0.08, d - 0.02]);
   }
-}
-// The wardrobe in the house. With something inside, one door stands open and the clothes can be seen.
-const CLOTH = { jacket: 0x6a7250, flightjacket: 0x6b4126, vest: 0x4a5257, armor: 0x34403a, titanarmor: 0x6fa9cc, jeans: 0x4c6382, pads: 0x3f4a44, boots: 0x744d30, berets: 0x2e2a26, cap: 0xb24331, helmet: 0x55654c, visor: 0x2c3a46, suit: 0x56653a, pack: 0x6a6a44, bigpack: 0xc6b98c, armypack: 0x4e6139 };
-function closet(g, list) {
-  const wood = 0x8a5f3e, dark = 0x3a2a1e, edge = 0x6f4a30, front = 0x9c7048, open = list.length > 0;
-  for (const x of [-0.53, 0.53]) g.add("wood", box, wood, [x, 0.98, 0], [0.05, 1.96, 0.56]);
-  g.add("wood", box, dark, [0, 0.98, -0.26], [1.06, 1.92, 0.03]).add("wood", box, wood, [0, 0.06, 0], [1.06, 0.12, 0.56]).add("wood", box, edge, [0, 1.99, 0], [1.18, 0.08, 0.64]).add("wood", box, wood, [0, 1.56, -0.02], [1.02, 0.03, 0.48]);
-  const door = (x, turn) => {
-    const c = Math.cos(turn), n = Math.sin(turn), side = Math.sign(x), at = (d, y, out) => [x * 1.04 - side * d * c + out * n * side, y, 0.29 + d * n + out * c];
-    g.add("wood", box, front, at(0.255, 0.98, 0), [0.5, 1.78, 0.035], [0, side * turn, 0]).add("wood", box, 0xae8258, at(0.255, 1.36, 0.02), [0.36, 0.72, 0.02], [0, side * turn, 0]).add("wood", box, 0xae8258, at(0.255, 0.52, 0.02), [0.36, 0.66, 0.02], [0, side * turn, 0]).add("shiny", ball, 0xd8b45a, at(0.45, 0.98, 0.04), [0.055, 0.055, 0.055]);
-  };
-  door(0.5, 0);
-  door(-0.5, open ? 1.9 : 0);
-  if (!open) return;
-  g.add("shiny", cyl, 0xaab2b5, [0, 1.47, 0], [0.025, 1.02, 0.025], [0, 0, Math.PI / 2]);
-  const hung = list.filter((k) => ["jacket", "flightjacket", "vest", "armor", "titanarmor", "suit"].includes(k)), low = list.filter((k) => ["jeans", "pads", "boots", "berets", "pack", "bigpack", "armypack"].includes(k)), high = list.filter((k) => ["cap", "helmet", "visor"].includes(k));
-  hung.slice(0, 4).forEach((k, i) => { const x = -0.42 + i * 0.16; g.add("plain", box, CLOTH[k], [x, 1.08, 0.02], [0.11, 0.62, 0.42]).add("plain", box, CLOTH[k], [x, 1.36, 0.02], [0.1, 0.1, 0.3]).add("shiny", torus, 0xaab2b5, [x, 1.45, 0.02], [0.06, 0.08, 0.06]); });
-  low.slice(0, 4).forEach((k, i) => { const x = -0.38 + (i % 2) * 0.26, y = 0.19 + Math.floor(i / 2) * 0.16; g.add("plain", box, CLOTH[k], [x, y, 0.06], [0.22, 0.14, 0.34]); });
-  high.slice(0, 2).forEach((k, i) => g.add("plain", ball, CLOTH[k], [-0.34 + i * 0.28, 1.66, 0.04], [0.24, 0.2, 0.26]));
 }
 // The box in the picture of everything he searches.
 function chestBox(g) {
@@ -975,7 +956,6 @@ export function scenery(t, grade = 0, seed) {
   if (t === "sofa") { g.add("plain", box, 0x4b5148, [0, 0.28, 0], [1.7, 0.4, 0.8]).add("plain", box, 0x434941, [0, 0.62, -0.33], [1.7, 0.7, 0.22]); for (const x of [-0.8, 0.8]) g.add("plain", box, 0x3e443d, [x, 0.45, 0], [0.22, 0.56, 0.84]); for (const x of [-0.36, 0.36]) g.add("plain", box, 0x5b6256, [x, 0.5, 0.05], [0.68, 0.14, 0.62], [0, x * 0.1, 0]); }
   if (t === "table") { g.add("wood", cyl, 0xb08c66, [0, 0.72, 0], [1.35, 0.08, 1.35]).add("wood", cyl, 0x86694c, [0, 0.36, 0], [0.16, 0.7, 0.16]).add("wood", cyl, 0x86694c, [0, 0.04, 0], [0.7, 0.07, 0.7]).add("plain", cyl, 0xd8d8d2, [0.25, 0.78, 0.2], [0.32, 0.03, 0.32]).add("shiny", cyl, 0x7fa1a5, [-0.2, 0.88, -0.1], [0.12, 0.26, 0.12]); }
   if (t === "chair") { g.add("wood", box, 0x96775a, [0, 0.44, 0], [0.46, 0.06, 0.46]).add("wood", box, 0x96775a, [0, 0.8, -0.21], [0.44, 0.42, 0.04]); for (const x of [-0.19, 0.19]) for (const z of [-0.19, 0.19]) g.add("wood", box, 0x7a6048, [x, 0.22, z], [0.055, 0.44, 0.055]); }
-  if (t === "cabinet") closet(g, Array.isArray(grade) ? grade : []);
   if (t === "stove") {
     // Enamel, a glowing oven, a pipe up the wall and a pot that never gets cold.
     g.add("metal", box, 0xc9cfc9, [0, 0.46, 0], [0.86, 0.84, 0.68]).add("shiny", box, 0x2a2f31, [0, 0.9, 0], [0.92, 0.05, 0.74]).add("metal", box, 0x3a4043, [0, 0.05, 0], [0.8, 0.1, 0.62]);

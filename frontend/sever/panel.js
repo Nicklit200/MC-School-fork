@@ -1,7 +1,7 @@
 // Full screen windows: inventory, storehouse, stations, journal, map, settings.
 import { gradeOf, gradeTag } from "./rarity.js";
 import { ITEMS, BUFFS, SLOTS, RECIPES, BUILDS, madeAt, ZONES, CHAPTERS, STEPS, LOOKS, SHEET, GRADES, FROM, FIXES, FOLK, SPOT, LEVELS, STANDS, FORT, forged } from "./data.js";
-import { POCKETS, enough, hasOne, replaced, slotCount, shift, split, tidy, pour, equip, pass, unequip, dress, slotOf, guard, buffed, lasts, level, maxHp, cureOf, count, missing, progress, howFar, note, sumOf, built, fortHp, upgrade, repair, isFort, packSize, canMend, mend, leftOf, staffed, levelOf, nextLevel, canRaise, raise, rollCost } from "./inventory.js";
+import { POCKETS, enough, hasOne, replaced, slotCount, shift, split, tidy, pour, equip, pass, unequip, dress as putOnBest, slotOf, guard, buffed, lasts, level, maxHp, cureOf, count, missing, progress, howFar, note, sumOf, built, fortHp, upgrade, repair, isFort, packSize, canMend, mend, leftOf, staffed, levelOf, nextLevel, canRaise, raise, rollCost } from "./inventory.js";
 import { glyph, mark, sign } from "./icons.js";
 import { play, setVolume } from "./sound.js";
 import { isGun, num, shots, sureOf } from "./guns.js";
@@ -629,7 +629,7 @@ export function createPanel(g) {
       }
     } else if (cmd === "takeall") { const all = tracked(() => pour(store.list, store.list.length, s.bag, slotCount(s))); play("pick"); if (all && (store.loot || store.once)) return close(); if (!all) g.say("Ваш инвентарь полон"); }
     else if (cmd === "putall") { if (!tracked(() => pour(s.bag, slotCount(s), store.list, store.list.length, (o) => ITEMS[o.k].slot === "weapon" || isGun(o.k)))) g.say("Ящик полон"); play("drop"); }
-    else if (cmd === "dress") { if (tracked(() => dress(s))) { play("equip"); g.say("Надето лучшее из того, что есть"); } else g.say("На вас уже лучшее"); }
+    else if (cmd === "dress") { if (tracked(() => putOnBest(s))) { play("equip"); g.say("Надето лучшее из того, что есть"); } else g.say("На вас уже лучшее"); }
     // What he puts together part by part has a picture of its own: the button opens it, or a second tap on its card.
     else if (cmd === "rig" || (cmd === "recipe" && a === recipe && rig.opens(s, a))) { play("click"); return g.rig(a); }
     else if (cmd === "recipe") { recipe = a; times = 1; made = null; part = ""; }

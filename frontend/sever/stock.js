@@ -19,11 +19,6 @@ export const barnOf = (s) => s.built.find((b) => b.t === "barn") || null;
 export const wider = (s, how = 0) => [["Улучшите склад", "Улучшить склад"], ["Уберите лишнее", "Убрать лишнее"]][+!!barnOf(s)?.grade][how];
 export const room = (s) => shelves(s).reduce((a, b) => a + cellsOf(b), 0);
 export const used = (s) => s.chest.reduce((a, o) => a + (o ? 1 : 0), 0);
-// What can be seen on a shelf: 0 nothing, 1 something, 2 half, 3 three quarters, 4 full.
-export function fillOf(s, b = null) {
-  const list = shelves(s), n = used(s) - list.slice(0, list.indexOf(b)).reduce((a, v) => a + cellsOf(v), 0), all = cellsOf(b);
-  return n <= 0 ? 0 : Math.min(4, Math.max(1, Math.floor((4 * n) / all)));
-}
 // The same things together, in the order in which all things are written down, and one place for every place on the
 // shelves. An old game may have more than that: nothing is lost, only nothing is added.
 export function arrange(s) {

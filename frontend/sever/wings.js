@@ -193,7 +193,7 @@ const PARTS = {
     c.plan.inside.push(() => {
       if (l) put("fireplace", -0.6, -10.62, 0); else { b.at(-0.6, -10.6).box("brick", 0xb8a098, 0, 0, 0, 1.7, 0.7, 0.6).box("brick", 0xb8a098, -0.6, 0.7, 0, 0.5, 0.6, 0.6); put("rubble", 0.5, -9.9, 0.4, { solid: 0 }); put("rubble", 3.4, -5, 1.4, { solid: 0 }); put("barrel", 4.3, -8.9, 0); }
       put("rug", -1.5, -8, 0, { w: l > 1 ? 3 : 2.3, d: l > 1 ? 2.2 : 1.6, hex: l ? 0xffffff : 0xa89888 });
-      if (l > 1) { put("coffee", -1.6, -8, E); put("armchair", 0, -8.3, -E - 0.2, { hex: 0x9a5a3c }); put("floorlamp", -3.6, -6.75, 0); put("picture", x0, -9.7, E, { art: "lake", w: 0.8, y: 1.45 }); }
+      if (l > 1) { put("coffee", -1.6, -8, E); put("armchair", 0, -8.3, -E - 0.2, { hex: 0x9a5a3c }); put("floorlamp", -3.6, -6.75, 0); if (c.st.store !== 1) put("picture", x0, -9.7, E, { art: "lake", w: 0.8, y: 1.45 }); }
       put("table", 2.5, -7.1, 0, { hex: l ? 0xb08258 : 0x94806c, cloth: l > 1 ? "plaid" : 0, set: l ? 4 : 2 });
       for (const [x, z, t] of [[2.1, -7.85, 0], [2.9, -7.85, 0.1], [2.1, -6.35, P], [2.95, -6.3, P + 0.3]].slice(0, l ? 4 : 2)) put("chair", x, z, t, { hex: l ? 0x8a6040 : 0x8c7c6a, pad: l > 1 ? 0x3f7a74 : 0 });
       if (l) { put("boots", 1.7, -4.35, P); put("hooks", -0.7, z1, P); }

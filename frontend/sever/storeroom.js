@@ -125,9 +125,9 @@ const DRAW = {
   },
   // ---------- in the hall of the old house ----------
   shelf(b, q) {
-    const w = q.w, old = !q.fresh, hex = old ? 0xa89c8c : 0xd8ac78, m = old ? "wood" : "grain";
+    const w = q.w, old = !q.fresh, hex = old ? 0xccb898 : 0xd8ac78, post = old ? hex : OAK, m = old ? "wood" : "grain";
     at(b, q);
-    for (const s of [-1, 1]) for (const v of [0.03, q.d - 0.03]) b.box(m, hex, s * (w / 2 - 0.02), 0, v, 0.045, 1.02, 0.05);
+    for (const s of [-1, 1]) for (const v of [0.03, q.d - 0.03]) b.box(m, post, s * (w / 2 - 0.02), 0, v, 0.045, 1.02, 0.05);
     for (const y of [0.05, 0.46, 0.88]) b.box(m, hex, 0, y, q.d / 2, w, 0.04, q.d);
     b.bar(m, hex, -w / 2 + 0.03, 0.06, 0.01, w / 2 - 0.03, 0.96, 0.01, 0.05, 0.018);
     // Somebody mended it with fresh wood.
@@ -137,6 +137,9 @@ const DRAW = {
   hooks(b, q, { level }) {
     const fine = level > 0, w = q.w, n = fine ? 8 : 5;
     at(b, q);
+    // A few boards behind them, later a green field like the one in the great storehouse.
+    if (fine) { b.box("fabric", FELT, 0, 0.84, -0.004, w - 0.06, 1.02, 0.022); frame(b, OAK, 0, 0.84, 0.01, w - 0.06, 1.02, 0.036); }
+    else for (let i = 0; i < 4; i++) b.box("wood", [0xcbb698, 0xb8a284, 0xd6c2a4, 0xc0aa8c][i], wob(0.03), 0.84 + i * 0.235, 0, w + wob(0.05), 0.22, 0.02, 0, 0, wob(0.012));
     for (const y of fine ? [1.5, 1.66] : [1.56]) b.box(fine ? "grain" : "wood", fine ? OAK : 0xb0a08a, wob(0.01), y, 0.02, w, 0.14, 0.03, 0, 0, fine ? 0 : 0.012);
     for (let i = 0; i < n; i++) b.box("*metal", fine ? 0x8a969c : 0x8a5a3c, -w / 2 + (w * (i + 0.5)) / n, 1.55, 0.07, 0.02, 0.02, 0.1).box("*metal", fine ? 0x8a969c : 0x8a5a3c, -w / 2 + (w * (i + 0.5)) / n, 1.55, 0.12, 0.02, 0.05, 0.02);
   },
@@ -333,9 +336,10 @@ export function createStoreroom({ s, W, root, level }) {
     for (const name of ["north", "west"]) { const line = lines[name] ??= W?.houses.find((h) => h.id === "manor")?.lines.filter((l) => l.dir === (name === "north" ? "h" : "v") && abs(l.at - (name === "north" ? inHouse[1] : inHouse[0])) < 0.3)[0] || {}; walls[name].visible = line.now === undefined || line.now > line.high - 0.4; }
     if (glow) glow.material.opacity = 0.86 + sin(now * 1.9) * 0.14;
     const sees = looks();
-    // In there the picture comes nearer and looks a little more at the show than at him.
-    k += ((room && sees ? 1 : 0) - k) * min(1, dt * 2.4);
-    for (const [c, to] of room && sees ? [["x", -0.1], ["z", room.in[1] + 2.5]] : []) eye[c] += (max(-1.5, min(1.5, (to - s[c]) * 0.34)) - eye[c]) * min(1, dt * 4);
+    // In there the picture comes nearer and looks a little more at the show than at him. In the hall only when he stands before it.
+    const show = !sees ? null : room ? [-0.1, room.in[1] + 2.5] : corners.find(([x, z]) => hypot(s.x - x, s.z - z) < 1.9);
+    k += ((show ? 1 : 0) - k) * min(1, dt * 2.4);
+    if (show) ["x", "z"].forEach((c, i) => { eye[c] += (max(-1.5, min(1.5, (show[i] - s[c]) * 0.34)) - eye[c]) * min(1, dt * 4); });
     let done = false;
     for (const o of going) {
       o.t += dt;
@@ -364,7 +368,7 @@ export function createStoreroom({ s, W, root, level }) {
     if (done) { for (const z of zones.values()) if (z.stale) weave(z); light(); }
     return done;
   }
-  const lines = {};
+  const lines = {}, corners = [[-2.9, -10.1], [2.6, -10.1]];
   sync(true);
   return {
     g, level, sync: () => sync(false), step, walls,

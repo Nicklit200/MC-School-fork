@@ -78,7 +78,7 @@ describe('What lies where in the storehouse', () => {
       const places = createPlaces(level), chest = fill(['log', 'nails', 'rope', 'water', 'axe', 'bat', 'jacket', 'can']), at = () => new Map(scene(chest, level, places).map(([k, i, p]: [string, number, Place]) => [k + i, spot(p)])), before = at()
       chest.push(...fill(['plank', 'stone', 'pistol', 'boots', 'apple', 'bolts']))
       const more = at()
-      for (const [id, v] of before) expect(more.get(id), level + id).toBe(v)
+      for (const [id, v] of before) expect(more.get(id), level + String(id)).toBe(v)
       chest.splice(0, 3)
       for (const [id, v] of at()) expect(v, level + String(id)).toBe(more.get(id))
       // A second one of a kind stands beside the first.

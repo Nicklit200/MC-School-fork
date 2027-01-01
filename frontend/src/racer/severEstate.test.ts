@@ -174,7 +174,7 @@ describe.each(Object.entries(STAGES))('Sever estate: the ways when it is %s', (_
   for (const o of w.objects) if (o.rig) o.r = 0
   it('lets the hero reach everything he can use', () => {
     for (const o of w.objects) {
-      if (!['bench', 'gunbench', 'saw', 'furnace', 'smithy', 'smeltery', 'sawmill', 'barn', 'garage', 'carbay', 'pot', 'coop', 'siren', 'radio', 'mine', 'chest', 'smallbox', 'box', 'wardrobe', 'cabinet', 'stove', 'sofa', 'board', 'well', 'fire', 'truck', 'field'].includes(o.t)) continue
+      if (!['bench', 'gunbench', 'saw', 'furnace', 'smithy', 'smeltery', 'sawmill', 'barn', 'garage', 'carbay', 'pot', 'coop', 'siren', 'radio', 'mine', 'chest', 'stand', 'smallbox', 'box', 'wardrobe', 'stove', 'sofa', 'board', 'well', 'fire', 'truck', 'field'].includes(o.t)) continue
       expect(before(w, o), o.t + ' ' + [o.x, o.z]).toBeTruthy()
     }
   })

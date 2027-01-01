@@ -133,15 +133,12 @@ describe('Sever settlement: the big buildings', () => {
 
   it('has 240 places in the storehouse, 400 on its second level, the old shelf in the house among them', () => {
     const s = game({}, { built: [at('barn')] })
-    expect([stock.room(s), s.chest.length, stock.fillOf(s, s.built[0])]).toEqual([240, 240, 0])
+    expect([stock.room(s), s.chest.length]).toEqual([240, 240])
     lay(s, LEVELS.barn[0].cost)
     expect(inv.raise(s, s.built[0])).toBe(true)
     stock.arrange(s)
     expect([stock.room(s), s.chest.length]).toEqual([400, 400])
-    // Nothing, something, half, three quarters, all of it can be seen. The first fifteen lie on the old shelf in the house.
-    const seen = [15, 16, 208, 304, 400].map((n) => { s.chest = Array.from({ length: n }, () => ({ k: 'stone', n: 20 })); stock.arrange(s); return stock.fillOf(s, s.built[0]) })
-    expect(seen).toEqual([0, 1, 2, 3, 4])
-    // And it can be seen in the house itself: with every stage there is more in it, and the second level has more of it.
+    // In the picture of it there is more with every stage, and the second level has more of it. What one sees in the house: severStoreroom.test.ts.
     const faces = (grade: number, fill: number) => { let n = 0; machine('barn', grade, fill).traverseVisible((m: any) => { if (m.geometry && m.visible) n += Math.min(m.geometry.drawRange.count, m.geometry.index?.count || m.geometry.attributes.position.count) / 3 }); return n }
     for (const grade of [0, 1]) for (const fill of [1, 2, 3, 4]) expect(faces(grade, fill), grade + ':' + fill).toBeGreaterThan(faces(grade, fill - 1))
     expect([stock.wider(s), stock.wider(game({}, { built: [at('barn')] })), stock.wider(game())]).toEqual(['Уберите лишнее', 'Улучшите склад', 'Улучшите склад'])

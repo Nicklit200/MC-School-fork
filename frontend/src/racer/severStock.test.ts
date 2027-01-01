@@ -47,26 +47,13 @@ describe('Sever storehouse', () => {
     stock.arrange(s)
     expect([stock.room(s), s.chest.length, stock.shelves(s).map((b: any) => b?.t ?? 'old')]).toEqual([70, 70, ['old', 'box', 'wardrobe', 'smallbox']])
     expect(Object.keys(BUILDS).filter((t) => BUILDS[t].shelf && !BUILDS[t].town).map((t) => [t, BUILDS[t].cells])).toEqual([['smallbox', 10], ['box', 15], ['wardrobe', 30]])
-    // Sixteen piles: the first shelf is full, on the second one lies one of them.
+    // Sixteen piles, one more than the old shelf alone can hold.
     for (let i = 0; i < 16; i++) stock.stow(s, 'stone', 20)
-    expect(stock.shelves(s).map((b: any) => stock.fillOf(s, b))).toEqual([4, 1, 0, 0])
+    expect([stock.used(s), stock.room(s)]).toEqual([16, 70])
     // Taken away in between, the ones behind it move up.
     s.built.splice(0, 1)
     stock.arrange(s)
-    expect(stock.shelves(s).map((b: any) => stock.fillOf(s, b))).toEqual([4, 1, 0])
-  })
-
-  it('shows nothing, something, half, three quarters and full, on every kind of shelf', () => {
-    for (const [t, cells] of [[null, 15], ['smallbox', 10], ['box', 15], ['wardrobe', 30]] as const) {
-      const s = game(), b = t && shelf(t)
-      if (b) { s.built.push(b); for (let i = 0; i < 15; i++) stock.stow(s, 'stone', 20) }
-      const seen: number[] = [stock.fillOf(s, b)]
-      for (let i = 0; i < cells; i++) { stock.stow(s, 'iron', 20); seen.push(stock.fillOf(s, b)) }
-      // Something as soon as one thing lies there, and full only when nothing more finds a place.
-      expect([seen[0], seen[1], seen[cells - 1], seen[cells]], String(t)).toEqual([0, 1, 3, 4])
-      for (let i = 1; i < cells; i++) expect(seen[i], t + ' with ' + i).toBe(i < cells / 2 ? 1 : i < cells * 0.75 ? 2 : 3)
-      expect(stock.stow(s, 'iron', 1)).toBe(1)
-    }
+    expect([stock.used(s), stock.room(s), s.chest.length]).toEqual([16, 55, 55])
   })
 
   it('keeps the same things together, tops up a pile before it begins a new one, and is always in order', () => {
@@ -84,7 +71,7 @@ describe('Sever storehouse', () => {
     const s = game()
     s.chest = [...filled(20), { k: 'log', n: 7 }] as never
     stock.arrange(s)
-    expect([stock.used(s), stock.room(s), s.chest.length, stock.fillOf(s)]).toEqual([21, 15, 21, 4])
+    expect([stock.used(s), stock.room(s), s.chest.length]).toEqual([21, 15, 21])
     expect([stock.stow(s, 'iron', 3), stock.stow(s, 'log', 3), of(s.chest, 'log')]).toEqual([3, 0, 10])
     // Something is used, and still there are more things than places.
     inv.take(s, 'stone', 40)
@@ -528,7 +515,7 @@ describe('Sever games with boxes and machines', () => {
 
   it('has more than the shelves can hold, if there was so much in the machines', () => {
     const now = open(old({ chest: Array(15).fill({ k: 'stone', n: 20 }), built: [{ t: 'furnace', x: 1, z: 1, rot: 0, k: 'ingot', in: [{ k: 'iron', n: 20 }, { k: 'log', n: 10 }], out: [{ k: 'ingot', n: 20 }, { k: 'ingot', n: 5 }, null] }] }))
-    expect([stock.used(now), stock.room(now), stock.fillOf(now), stock.stow(now, 'hide', 1)]).toEqual([19, 15, 4, 1])
+    expect([stock.used(now), stock.room(now), stock.stow(now, 'hide', 1)]).toEqual([19, 15, 1])
     expect(stock.produce(now, 'ingot', 10)).toEqual({ n: 10, hand: false })
   })
 

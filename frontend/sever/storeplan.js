@@ -65,7 +65,7 @@ const sum = (l) => l.reduce((a, v) => a + v, 0);
 const ROOMS = {
   2: { in: [-1.5, -15.1, 4.9, -11.1], deck: 0.42, top: 2.34, scale: 0.78, tools: 0.86, food: 1.72, wearTo: -12.36 },
   3: { in: [-3.9, -17.4, 4.9, -11.1], deck: 0.5, top: 2.42, scale: 0.9, tools: 1.1, food: 2.5, wearTo: -12.36 },
-  4: { in: [-3.9, -17.4, 4.9, -11.1], deck: 0.85, top: 2.42, scale: 0.9, tools: 1.02, food: 2.5, wearTo: -12.36 },
+  4: { in: [-3.9, -17.4, 4.9, -11.1], deck: 0.85, top: 2.42, scale: 0.9, tools: 1.02, food: 2.5, wearTo: -12.52 },
 };
 export const roomOf = (level) => ROOMS[level] || null;
 
@@ -111,7 +111,8 @@ function plan(level) {
     const first = add("shelf", -3.3, -10.86, 0, 1.04, 0.44, 1.5, { main: true }), boards = [[0.09, 0.3], [0.5, 0.32], [0.92, 0.5]];
     boards.forEach(([y, h]) => piles(first, [0, 0, 0], 0.22, y, 0.36, { sort: "board", small: true, h }, -0.47, 0.94));
     if (level) { const two = add("shelf", -2.24, -10.86, 0, 0.98, 0.42, 1.5, { fresh: true }); boards.forEach(([y, h]) => piles(two, [0, 0, 0], 0.21, y, 0.34, { sort: "board", small: true, h }, -0.45, 0.9)); }
-    const floor2 = add("ground", -3.86, -9.84, E, 1.08, 0.76, 0.6);
+    // Where the second shelf comes later there is room for it at first.
+    const floor2 = level ? add("ground", -3.86, -9.84, E, 1.08, 0.76, 0.6) : add("ground", -2.14, -10.86, 0, 1.08, 0.76, 0.6);
     piles(floor2, [0, 0, 0], 0.38, 0.1, 0.7, { sort: "floor", small: true });
     // Hooks for what he strikes and works with, a rail for what he wears, a barrel for what finds no hook.
     const pegs = level ? 8 : 5, rack = add("hooks", level ? -3.86 : 2.42, level ? -9.72 : -10.86, level ? E : 0, level ? 1.16 : 0.92, 0.16, 2, { tab: "arms", name: "Оружие" });

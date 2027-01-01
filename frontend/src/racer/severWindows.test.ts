@@ -132,8 +132,7 @@ describe('Sever storehouse window', () => {
 
   it('tells by a line how much of a thing is left, by its length and its colour, and never by a number', () => {
     s.chest.fill(null)
-    const W = { pistol: 50, axe: 45, minigun: 500 } as Record<string, number>
-    Object.entries({ pistol: 1, axe: 0.5, minigun: 0.2 }).forEach(([k, u], i) => { s.chest[i] = { k, n: 1, w: Math.round(W[k] * u) } })
+    Object.entries({ pistol: 1, axe: 0.5, minigun: 0.2 }).forEach(([k, u], i) => { s.chest[i] = { k, n: 1, w: Math.round(ITEMS[k].wear * u) } })
     open('chest')
     const line = (i: number) => { const e = cell('store:' + i).querySelector('em')!; return [e.className, (e.firstElementChild as HTMLElement).style.width, cell('store:' + i).textContent] }
     // The shelves put guns before tools.
@@ -220,7 +219,7 @@ describe('Sever storehouse window', () => {
     tap('store:' + at(s.chest, 'machete'))
     expect($('.stock [data-op=use]').textContent).toBe('В руки')
     use()
-    expect([s.gear.weapon.k, s.chest.some(Boolean)]).toEqual(['machete', false])
+    expect([s.gear.weapon.k, names(s.chest)]).toEqual(['machete', ['jacket1']])
   })
 
   it('throws nothing away when he changes his weapon beside shelves that are more than full', () => {
@@ -477,7 +476,7 @@ describe('Sever packing before an outing', () => {
   it('has all he owns at home on the left, by class and the best first, and himself on the right', () => {
     fill(s.chest, { pistol: 1, bandage: 7, machete: 1, axe: 1, can: 4, log: 12, spear: 1 })
     s.chest[1 + at(s.chest, 'spear')] = { k: 'pistol', n: 1, w: 4 }
-    fill(s.closet, { vest: 1, cap: 1 })
+    s.chest[12] = g.make('vest'); s.chest[13] = g.make('cap')
     s.gear.back = g.make('pack')
     pack()
     expect([g.panel.mode, kinds(), text('.goods h2')]).toEqual(['packing', ['arms', 'cure', 'tools', 'wear', 'food', 'raw'], 'Оружие'])
@@ -555,8 +554,7 @@ describe('Sever packing before an outing', () => {
   })
 
   it('fills every empty place with one button and puts on the better armour', () => {
-    fill(s.chest, { machete: 1, axe: 1, zipgun: 1, knife: 1, bandage: 4 })
-    fill(s.closet, { vest: 1, helmet: 1, cap: 1, jeans: 1, bigpack: 1 })
+    fill(s.chest, { machete: 1, axe: 1, zipgun: 1, knife: 1, bandage: 4, vest: 1, helmet: 1, cap: 1, jeans: 1, bigpack: 1 })
     s.gear.body = g.make('jacket')
     s.gear.legs = g.make('pads')
     s.bag[0] = g.make('boots')
@@ -564,7 +562,7 @@ describe('Sever packing before an outing', () => {
     op('kit:best').click()
     expect(Object.fromEntries(Object.entries(s.gear).map(([k, v]: any) => [k, v?.k ?? null]))).toEqual({ weapon: 'machete', gun: 'zipgun', knife: 'knife', back: 'bigpack', quick: 'bandage', head: 'helmet', body: 'vest', legs: 'pads', feet: 'boots' })
     // Nothing is lost: the jacket took the place of the vest, and there is nothing left to be offered.
-    expect([names(s.closet).sort(), op('kit:best'), names(s.chest)]).toEqual([['cap1', 'jacket1', 'jeans1'], null, ['axe1']])
+    expect([names(s.chest).sort(), op('kit:best')]).toEqual([['axe1', 'cap1', 'jacket1', 'jeans1'], null])
     expect([$('.self .can'), text('.lack')]).toEqual([null, 'Всё нужное с вами'])
   })
 
@@ -680,7 +678,7 @@ describe('Sever packing before an outing', () => {
     const pile = (k: string) => ({ ...g.make(k, 1 + Math.floor(random() * (ITEMS[k].max || 1))), ...(ITEMS[k].wear ? { w: 1 + Math.floor(random() * ITEMS[k].wear) } : {}) }), KINDS = Object.keys(ITEMS)
     s.built = [{ t: 'box', x: -8, z: 12, rot: 0 }]
     s.chest = Array.from({ length: 30 }, () => (random() < 0.7 ? pile(any(KINDS)) : null))
-    s.closet = Array.from({ length: 12 }, () => (random() < 0.5 ? pile(any(KINDS.filter((k) => WEARS.includes(ITEMS[k].slot)))) : null))
+    for (let i = 0; i < 6; i++) s.chest[i] = random() < 0.5 ? pile(any(KINDS.filter((k) => WEARS.includes(ITEMS[k].slot)))) : null
     if (random() < 0.7) s.gear.back = g.make('pack')
     const all = () => { const m: Record<string, number> = {}; for (const o of [...s.bag, ...s.chest, ...Object.values(s.gear)] as any[]) if (o) m[o.k] = (m[o.k] || 0) + o.n; m.marks = [...s.bag, ...s.chest, ...Object.values(s.gear) as any[]].filter((o) => o?.w).map((o) => o.k + ' ' + o.w).sort().join() as never; return m }
     const log: string[] = []
@@ -707,8 +705,7 @@ describe('Sever packing before an outing', () => {
   }, 30000)
 
   it('has only the backpack on the left when he is far from home', () => {
-    fill(s.chest, { pistol: 1, knife: 1 })
-    fill(s.closet, { vest: 1 })
+    fill(s.chest, { pistol: 1, knife: 1, vest: 1 })
     fill(s.bag, { bandage: 1, can: 2 })
     s.zone = 1
     pack(0)
