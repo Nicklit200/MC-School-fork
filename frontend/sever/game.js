@@ -134,9 +134,9 @@ let shelf = null;
 function save() {
   if (wiped) return;
   if (shelf) world.place.remember(shelf.f, shelf.mine());
-  const raw = JSON.stringify(s);
-  try { localStorage.setItem(KEY, raw); storage = true; } catch { storage = false; }
-  cloud.mark(s, raw);
+  let raw = "";
+  try { raw = JSON.stringify(s); localStorage.setItem(KEY, raw); storage = true; } catch { storage = false; }
+  if (raw) cloud.mark(s, raw);
 }
 setVolume(s.sound);
 

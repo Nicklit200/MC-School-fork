@@ -185,8 +185,12 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
         why: other.why, there: other, here: { ...own.info, at: n.seen || 0 }, behind: (all.game.xp || 0) > (JSON.parse(other.data).xp || 0),
         // He may have thought about it for a while, and the other phone has gone on meanwhile.
         take: async () => {
-          const late = now() - other.since > MINUTE ? await Promise.race([one(() => inquire(null)), rest(PATIENCE.none)]) : null, seen = late?.other && (await examine(late.other.data));
-          bring(seen?.way === "good" ? { ...late.other, ...seen.info } : other);
+          let newest = other;
+          try {
+            const late = now() - other.since > MINUTE ? await Promise.race([one(() => inquire(null)), rest(PATIENCE.none)]) : null, seen = late?.other && (await examine(late.other.data));
+            if (seen?.way === "good") newest = { ...late.other, ...seen.info };
+          } catch { /* What he has been shown is good enough. */ }
+          bring(newest);
         },
         stay: () => stay(),
       } };

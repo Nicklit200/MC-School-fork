@@ -423,6 +423,31 @@ describe('Sever: the server is slow, away or out of its mind', () => {
   })
 })
 
+describe('Sever: he thinks about it for a while', () => {
+  it('and gets what the other phone has done meanwhile', async () => {
+    const server = createServer(), a = await played(server, { step: 7 })
+    await a.close()
+    const b = createPhone(server)
+    await b.open()
+    await wait(b.c.take({ code: server.code }))
+    await b.open()
+    await b.play(60, { step: 12, xp: 2000 })
+    await a.open({ choose: '' })
+    expect(a.found.ask.there.title).toBe(titleOf(12))
+    await b.play(200, { step: 15 })
+    await wait(a.found.ask.take())
+    expect([a.local().step, a.note().rev]).toEqual([15, server.at().rev])
+    // Without an answer what he has been shown is good enough.
+    await b.play(80, { step: 16 })
+    a.box.set(a.k.KEY, JSON.stringify(game({ step: 7, id: a.note().id })))
+    await a.open({ choose: '' })
+    await tick(90000)
+    server.mode = 'deaf'
+    await wait(a.found.ask.take())
+    expect(a.local().step).toBe(16)
+  })
+})
+
 describe('Sever: he begins again', () => {
   it('the code stays, nothing is brought back, and the server keeps the old game when the new one has really begun', async () => {
     const server = createServer(), p = await played(server, { step: 12, xp: 2000 }), { code } = p.note()

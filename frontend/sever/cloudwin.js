@@ -32,8 +32,9 @@ export function question({ boot, ask, tap = () => {} }) {
       // The finger was still on its way to the button that stood here before.
       if (performance.now() - since < 450 || box.classList.contains("done")) return;
       box.classList.add("done");
-      tap();
-      await what();
+      // Whatever goes wrong here, the game starts.
+      try { tap(); } catch { /* No full screen. */ }
+      try { await what(); } catch { /* Then with what lies here, and he is asked once more the next time. */ }
       box.remove();
       boot.classList.remove("asking");
       go();
