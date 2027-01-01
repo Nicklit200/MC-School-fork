@@ -14,6 +14,7 @@ import { edges, turf } from "./roadside/wide.js";
 import { rock, things } from "./roadside/things.js";
 import { LIGHT, SOFT } from "./ramming.js";
 import { createRide } from "./chaseview.js";
+import { createGrasp } from "./grasp.js";
 
 const P = Math.PI, AIR = 0xaebcb4, WARM = new T.Color(0xffc77a), EYE = 1.65;
 const pick = (l) => l[Math.floor(rand() * l.length)], wob = (n) => (rand() - 0.5) * n;
@@ -239,6 +240,9 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
   if (feel.car) { dash = createDash({ soft, hand, look: car?.look, kit: car?.kit, steady }); scene.add(dash.root, dash.beams, dash.pool, dash.bits); }
   if (bike) { bike.all.position.set(0, -0.3, -0.62); bike.all.scale.setScalar(1.12); cam.add(bike.all); }
   const ride = ridden ? createRide({ scene, cam, feel, soft, hand, bike, gun, steady, mild, play }) : null;
+  // The hands of whoever has got him.
+  const grasp = createGrasp(cam, steady);
+  let pulled = 0;
 
   // The grass he runs through, and everybody who comes out of the fog.
   const lawn = turf(road, { mild, back, deep: Math.min(64, feel.appear * 1.4) });
@@ -420,6 +424,16 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     blade.position.set(0.27 * wide - hit * 0.2, -0.17 + hit * 0.05 + Math.sin(clock * 9) * 0.006, -0.5 - hit * 0.24);
     blade.rotation.set(0.5 - hit * 0.35, 0.35 + hit * 0.2, 0);
     if (ride && !dead) fallen = Math.max(fallen, ride.move(run, dt, clock, { left, right }));
+    // They pull him towards them, and his own hands are nowhere to be seen.
+    const pull = grasp.move(dt, clock);
+    pulled += (pull - pulled) * Math.min(1, dt * 22);
+    if (pulled > 0.01) {
+      const way = grasp.dead ? 1 : 0.55, j = steady ? 0.25 : 1;
+      cam.rotation.x += pulled * (0.03 + way * 0.05) + Math.sin(clock * 41) * 0.007 * pulled * j; cam.rotation.z += pulled * (way * 0.07 + Math.sin(clock * 29) * 0.012) * j;
+      cam.position.z -= pulled * way * 0.1; cam.position.y -= pulled * way * 0.03;
+      left.visible = false; if (!blade.visible || grasp.dead) right.visible = false;
+      if (grasp.dead) blade.visible = false;
+    }
     mob?.move(run, dt, clock);
   }
   const A = new T.Vector3(), B = new T.Vector3();
@@ -437,8 +451,12 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     },
     // Where the head of a zombie is on the screen.
     spot(f, w, h) { if (!mob.head(f, A)) A.set(f.x, 1.7, -f.z); A.y += 0.3; A.project(cam); return [((A.x + 1) * w) / 2, ((1 - A.y) * h) / 2]; },
-    stab() { thrust = 1; },
+    stab() { thrust = 1; grasp.free(); },
     hurt() { shake = 1; },
+    // Somebody has got him, side: on which one he came. end: nothing can be done any more, and after CUT seconds the picture is cut off.
+    seize(f, side, end = false) { shake = 1; grasp.seize(f, side, end); },
+    release() { grasp.free(); },
+    get gone() { return grasp.dead; },
     // The car, as long as he sits in it, see dash.js.
     get dash() { return dash; }, smash,
     // It has broken down, and he is out of it: nothing but the road, his feet, and what he has in his hands.

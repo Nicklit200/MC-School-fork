@@ -28,6 +28,7 @@ import { lighten } from "./pack.js";
 import { createDropped } from "./dropped.js";
 import { createWear, endOf, harm, ragged, soundOf, tear, toneOf } from "./wear.js";
 import { PAUSE, bestGun, broke, calm, isGun, low, num, rateOf, salvage, shotsOf, spareGun, sureOf, wanted } from "./guns.js";
+import { cutFree, cuts } from "./knives.js";
 import { createRunner } from "./runner.js";
 import { loadArt } from "./batch.js";
 import { wake, play, setVolume, setMood, setDanger } from "./sound.js";
@@ -616,7 +617,7 @@ let runner = null;
 const remedyOf = () => { const at = remedy(s); return at && at[0][at[1]]; };
 export const hands = () => {
   const g = s.gear.gun;
-  return { gun: g?.k || null, shots: g?.w || 0, few: low(g), sure: g ? sureOf(s, g.k) : 0, knife: !!s.gear.knife, balm: remedyOf(), hp: Math.ceil(s.hp), max: maxHp(s), armor: guard(s), spare: s.bag[spareGun(s)]?.k || null };
+  return { gun: g?.k || null, shots: g?.w || 0, few: low(g), sure: g ? sureOf(s, g.k) : 0, knife: cuts(s.gear.knife), balm: remedyOf(), hp: Math.ceil(s.hp), max: maxHp(s), armor: guard(s), spare: s.bag[spareGun(s)]?.k || null };
 };
 // The places a free road opens, in words.
 const opened = (road) => {
@@ -664,7 +665,7 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
     // He is dead, and from this moment on that is so. how: how far it still was, and to where, see doom.js.
     onLost(how) { if (!trial) doom(fogged(how), perish(true), () => runner?.end(false, "lost")); },
     onHeal(hp) { cures--; if (trial) return; s.hp = hp; const at = remedy(s); if (at && !--at[0][at[1]].n) at[0][at[1]] = null; note(s, "heal"); save(); },
-    onStab() { if (!trial) { s.gear.knife = null; save(); } },
+    onStab() { if (!trial) { cutFree(s); save(); } },
     onEnd(done, how) {
       // After a short ride its last picture stays until it is dark: the place he comes from is put away already.
       if (done && tour) { away = paused = true; veil.firstElementChild.textContent = "В пути: " + roadTo(i); veil.className = "on"; return void setTimeout(() => { runner = null; document.body.classList.remove("running"); last = performance.now(); arrive(i, goal2); }, 420); }

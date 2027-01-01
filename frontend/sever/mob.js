@@ -204,13 +204,15 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
     g.rotation.set(down ? -1.5 * e : (runs ? 0.1 : 0.06) + lunge * 0.16, b.yaw, down ? 0.25 * e * f.side : sin(b.idle * 0.8 + f.turn) * 0.035 - (runs ? clamp(f.vx * 0.05, -0.2, 0.2) : 0));
   }
   const ARMS = [[0, -1], [1, 1]];
+  // Is he the one who has got hold of him?
+  const has = (run, f) => run.held?.id === f.id || run.taken === f.id;
 
   return {
     // Everybody at once, once for every picture.
     move(run, dt, clock) {
       for (const f of run.near) {
         const away = f.z - run.m, shown = own ? own.shown(f, away, far) : f.state === "down" ? away > -2.6 : away < far && away > -1.25 && !(f.state === "past" && away < -1);
-        if (shown || run.held?.id === f.id) f.body || take(f);
+        if (shown || has(run, f)) f.body || take(f);
         else if (f.body) give(f.body);
       }
       for (let i = 0; i < top; i++) {
@@ -219,7 +221,7 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
         if (f && f.z < run.m - (own ? 34 : 6)) give(b);
         if (b.sign) b.sign.visible = false;
         if (!b.f) { shade.setMatrixAt(i, NONE); glow[i * 2] = glow[i * 2 + 1] = 0; continue; }
-        if (own) own.put(b, run, dt, clock); else put(b, run, dt, clock, run.held?.id === f.id);
+        if (own) own.put(b, run, dt, clock); else put(b, run, dt, clock, has(run, f));
         // Never smaller than a thumb nail in the picture, however far he is, and gone when it is too late for it.
         const off = f.z - run.m;
         if (b.sign && brute && f.state !== "down" && off > 3) { const k = max(0.8, off * 0.056) * (1 + 0.07 * sin(clock * 9)); b.sign.visible = true; b.sign.scale.set(k, k, 1); b.sign.position.set(b.r.g.position.x, 1.95 * brute + k * 0.55, b.r.g.position.z); b.sign.material.opacity = clamp((off - 3) / 6, 0, 1); }

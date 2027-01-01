@@ -217,6 +217,8 @@ export function createRide({ scene, cam, feel, soft, hand, bike, gun = null, ste
     // Whoever is dead falls as everybody does in the fog, only who was torn off at something has a picture of his own.
     if (f.state === "down" && did !== "smash") return false;
     b.idle += dt;
+    // He lies there, and this one is over him.
+    if (did === "pin" || run.held?.id === f.id || run.taken === f.id) { over(b, run, dt, now); return true; }
     const v = hypot(f.vx, f.vz), t = f.t, [L, R] = r.arms, near = f.side;
     let yaw = b.yaw, turn = 8, k = min(1, dt * 14), x = f.x, y = 0, z = -f.z, pitch = 0, roll = 0;
     r.hips.position.y = 0.92;
@@ -327,6 +329,25 @@ export function createRide({ scene, cam, feel, soft, hand, bike, gun = null, ste
     }
     return true;
   }
+  // On his knees before the face of whoever lies there, wherever that one looks: bent down to him, both claws at his shoulders.
+  const ahead = new T.Vector3(), HOLDS = [[-0.24, -0.24, -0.42], [0.24, -0.24, -0.42]];
+  function over(b, run, dt, now) {
+    const { r } = b, g = r.g, [L, R] = r.arms, u = (b.upon = min(1, (b.upon || 0) + dt * 5)), e = ease(u), big = b.look === "heavy" ? 1.22 : 1, w = sin(now * 23) * 0.03;
+    cam.updateMatrixWorld(true);
+    ahead.set(0, 0, -1).applyQuaternion(cam.quaternion); ahead.y = 0; ahead.normalize();
+    // From where he was to where he wants to be.
+    const x = cam.position.x + ahead.x * 0.98 * big, z = cam.position.z + ahead.z * 0.98 * big;
+    g.position.set(mix(g.position.x, x, 0.25 + 0.75 * e), 0, mix(g.position.z, z, 0.25 + 0.75 * e));
+    b.yaw = atan2(-ahead.x, -ahead.z);
+    g.rotation.set(0, b.yaw, w);
+    r.hips.position.y = mix(0.92, 0.52, e);
+    J(TORSO, 0.98 + w, 0, 0.06); J(HEAD, -0.98 + sin(now * 17) * 0.07, 0, 0.16 + w * 2);
+    J(UP0, -1.7, 0, -0.2); J(LOW0, -0.3); J(UP1, -1.7, 0, 0.2); J(LOW1, -0.3);
+    J(THIGH0, -1.25, 0, -0.26); J(SHIN0, 1.95); J(THIGH1, -0.35, 0, 0.26); J(SHIN1, 1.72);
+    follow(b, 0.3 + 0.7 * e);
+    g.updateMatrixWorld(true);
+    for (const [arm, at] of [[L, 1], [R, 0]]) hold(arm, E.set(...HOLDS[at]).applyMatrix4(cam.matrixWorld), away.set(0, -1, 0), 0.5 + 0.5 * e);
+  }
   // Each claw takes the shoulder on its own side, whichever way he sits.
   const near0 = (L, R, left, right, first) => { L.up.getWorldPosition(C); const l = C.x; R.up.getWorldPosition(C); return (first ? l < C.x : l >= C.x) ? left : right; };
   // Thrown off: his face gives way, he turns over in the air and rolls away. Or something stood in his way.
@@ -365,7 +386,7 @@ export function createRide({ scene, cam, feel, soft, hand, bike, gun = null, ste
     g.rotation.copy(EU);
   }
   // In front of him they are in the large picture, behind him only in the mirror. Whoever lies on the ground looks back at all of them.
-  function layer(b, dz) { const q = looks ? FRONT | BACK : dz > 1.6 ? FRONT : dz < -0.5 ? BACK : FRONT | BACK; if (b.mask === q) return; b.mask = q; for (const o of b.parts) o.layers.mask = q; }
+  function layer(b, dz) { const q = looks || b.f.do === "pin" ? FRONT | BACK : dz > 1.6 ? FRONT : dz < -0.5 ? BACK : FRONT | BACK; if (b.mask === q) return; b.mask = q; for (const o of b.parts) o.layers.mask = q; }
   // In the fog everything gets pale, but they stay dark shapes in it for longer: whoever looks ahead sees in time that somebody stands there.
   const darker = new Map(), dark = (m) => {
     if (!darker.has(m)) {
@@ -391,7 +412,7 @@ export function createRide({ scene, cam, feel, soft, hand, bike, gun = null, ste
     if (off && !down) down = { side: off.side, t: 0, up: 0, yaw: 0 };
     if (!down) return 0;
     down.t += dt;
-    if (!off) down.up += dt / 0.5;
+    if (!off && run.state === "run") down.up += dt / 0.5;
     if (down.up >= 1) { down = null; looks = false; return 0; }
     const s = down.side, t = down.t, back = 1 - ease(down.up), fell = ease(t / 0.36), spun = ease((t - 0.1) / 0.85), w = fell * back;
     const shakeIt = t < 0.5 ? (random() - 0.5) * 0.05 * (1 - t * 2) : 0;

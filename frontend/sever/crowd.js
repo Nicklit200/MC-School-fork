@@ -98,6 +98,8 @@ function ranks(c) {
   }
   return 11;
 }
+// So far apart they stand in a row through which nobody gets.
+const ROW = 1.45;
 const PATTERNS = {
   // Single ones all over the field, one of them right in his way.
   strays(c) {
@@ -114,7 +116,7 @@ const PATTERNS = {
   // All with their backs to him, until they hear his steps.
   turn(c) {
     const n = c.many(5);
-    for (let i = 0; i < n; i++) c.put("stand", c.x + (i - (n - 1) / 2) * 3.3 + (c.rnd() - 0.5) * 1.4, c.z + c.rnd() * 5, { deaf: false, wake: 13 + c.rnd() * 4 });
+    for (let i = 0; i < n; i++) c.put("stand", c.x + (i - (n - 1) / 2) * ROW + Math.floor(i / 3) * 5.2, c.z + c.rnd() * 1.5, { deaf: false, wake: 13 + c.rnd() * 4 });
     for (const x of c.spread(c.many(5))) c.put("stand", x, c.z + 6 + c.rnd() * 8);
     return 15;
   },
@@ -126,13 +128,15 @@ const PATTERNS = {
     c.put("drift", x - c.side * 8, c.z + 9, { vx: c.side * 0.9 });
     return 17;
   },
-  // From one edge to the other with one way through.
+  // From one edge to the other, shoulder to shoulder, with one way through. Where many of this road are gone there is a second one.
   line(c) {
-    const gap = (mix(5.4, 4, min(1, c.hard)) / 2) * c.wide, step = 2.05 / min(1, c.run.dense + 0.12), far = 4 + c.rnd() * 5;
+    const gap = (mix(7.8, 6.4, min(1, c.hard)) / 2) * c.wide, far = 4 + c.rnd() * 5;
     let g = c.x + c.side * far;
     if (abs(g) > c.W - 2.5) g = c.x - c.side * far;
-    for (let x = g + gap, i = 0; x < c.W + 0.6; x += step * (0.9 + c.rnd() * 0.25), i++) c.put("stand", x, c.z + 2 + c.rnd() * 2.6, { deaf: i > 1 && c.rnd() < 0.6, wake: 9, v: 1.1 + 0.5 * c.hard, closes: !i });
-    for (let x = g - gap, i = 0; x > -c.W - 0.6; x -= step * (0.9 + c.rnd() * 0.25), i++) c.put("stand", x, c.z + 2 + c.rnd() * 2.6, { deaf: i > 1 && c.rnd() < 0.6, wake: 9, v: 1.1 + 0.5 * c.hard, closes: !i });
+    for (const s of [-1, 1]) for (let x = gap, i = 0; x < c.W + 0.6 - g * s; x += ROW * (0.92 + c.rnd() * 0.1), i++) {
+      if (i && c.rnd() > c.run.dense + 0.08 * i) { x += gap * 2; continue; }
+      c.put("stand", g + s * x, c.z + 2 + c.rnd() * 1.8, { deaf: i > 1 && c.rnd() < 0.6, wake: 9, v: 1.1 + 0.5 * c.hard, closes: !i });
+    }
     // Right before him one stands among them who bursts: a shot from afar opens another way.
     if (c.run.wild.includes("bloater") && c.rnd() < WILD.plug) {
       const f = c.laid.filter((o) => o.do === "stand" && !o.closes && abs(o.x - c.x) < 5).sort((a, b) => abs(a.x - c.x) - abs(b.x - c.x))[0];
@@ -148,7 +152,7 @@ const PATTERNS = {
       x = c.in(x + s * (3.4 + c.rnd() * 2.4));
       if (abs(x) > c.W - 2) { s = -s; x = c.in(x + s * 6); }
       const z = c.z + 1 + i * 8.5;
-      for (const k of [-1, 1]) for (let j = 0; j < (c.hard > 0.5 || k === -s ? 3 : 2); j++) c.put("stand", x + k * ((2.35 - 0.3 * min(1, c.hard)) * c.wide + j * 2.05), z + c.rnd() * 1.6, { deaf: j > 0, wake: 8 });
+      for (const k of [-1, 1]) for (let j = 0; j < (c.hard > 0.5 || k === -s ? 4 : 3); j++) c.put("stand", x + k * ((3.4 - 0.5 * min(1, c.hard)) * c.wide + j * ROW), z + c.rnd() * 1.2, { deaf: j > 0, wake: 8 });
       s = -s;
     }
     return 28;
@@ -193,10 +197,10 @@ const PATTERNS = {
     for (const x of c.spread(c.many(5))) c.put("stand", x, c.z + c.rnd() * 17);
     return 18;
   },
-  // A whole herd on its way: before the first one or behind the last.
+  // A whole herd on its way: before the first one or behind the last. A car meets a larger one with more room in it.
   herd(c) {
-    const n = c.many(8), v = 1 + 0.5 * c.hard, t = (c.z + 4 - c.run.m) / c.feel.speed, x = c.x + c.side * v * t;
-    for (let i = 0; i < n; i++) c.put("drift", x + (i - (n - 1) / 2) * 2.5 + (c.rnd() - 0.5), c.z + 2 + c.rnd() * 5, { vx: -c.side * (v + (c.rnd() - 0.5) * 0.2), deaf: true });
+    const car = c.feel.car, n = c.many(car ? 8 : 6), v = car ? 1 + 0.5 * c.hard : 0.9 + 0.4 * c.hard, t = (c.z + 4 - c.run.m) / c.feel.speed, x = c.x + c.side * v * t;
+    for (let i = 0; i < n; i++) if (car) c.put("drift", x + (i - (n - 1) / 2) * 2.5 + (c.rnd() - 0.5), c.z + 2 + c.rnd() * 5, { vx: -c.side * (v + (c.rnd() - 0.5) * 0.2), deaf: true }); else c.put("drift", x + (i - (n - 1) / 2) * ROW, c.z + 2 + c.rnd() * 2, { vx: -c.side * v, deaf: true });
     return 15;
   },
   // Only for a car: shoulder to shoulder from edge to edge. There is no gap, it has to go through the small ones.
@@ -263,12 +267,27 @@ export function lay(run, road, feel) {
   settle(run, road, feel, c.laid, z + l, last);
   run.next = z + l + mix(6.5, 1.5, min(1, hard)) * air * (0.7 + run.rnd() * 0.6);
 }
+// Between two of them there is either no room at all, and everybody can see that, or enough of it for somebody who looks where he runs. Whoever makes a
+// trap of it is not there. TIGHT: shoulder to shoulder.
+const TIGHT = 1.55;
+function weed(run, feel, laid) {
+  const at = (f) => meets(f, run.m, feel.speed), goes = (f) => f.do === "charge" || f.do === "perch" || f.do === "lurk" || f.state === "down", all = () => [...run.near, ...laid];
+  for (let i = laid.length; i--; ) {
+    const f = laid[i], x = at(f);
+    if (goes(f)) continue;
+    const row = all().filter((o) => o !== f && !goes(o) && abs(o.z - f.z) < feel.deep).map(at);
+    if (!row.some((q) => abs(q - x) > TIGHT && abs(q - x) < feel.apart && !row.some((v) => v > min(q, x) && v < max(q, x)))) continue;
+    laid.splice(i, 1);
+    run.foes.splice(run.foes.indexOf(f), 1);
+  }
+}
 // Nobody stands inside of something, nobody in front of the last gate, and there is always a way through.
 function settle(run, road, feel, laid, to, last) {
   for (const f of laid) {
     if (f.do === "lurk") continue;
     for (const o of run.things) if (abs(o.z - f.z) < o.d + 0.6 && abs(o.x - f.x) < o.w + 0.6) f.x = o.x + (sign(f.x - o.x) || 1) * (o.w + 0.75);
   }
+  if (feel.apart) weed(run, feel, laid);
   for (let i = 0; i < 12; i++) {
     const shut = blocked(run, road, feel, to);
     if (!shut) break;
@@ -301,7 +320,7 @@ function blocked(run, road, feel, to) {
     let who = null;
     for (const f of run.foes) {
       if (f.state === "down" || abs(f.z - at) > 1 || f.do === "charge" || (feel.engine && f.look !== "heavy")) continue;
-      const x = meets(f, run.m, feel.speed), r = feel.engine ? f.r + 0.15 : feel.touch + 0.35 + (f.do === "stand" && !f.deaf ? 0.25 : 0);
+      const x = meets(f, run.m, feel.speed), r = feel.engine ? f.r + 0.15 : feel.touch + feel.berth + (f.do === "stand" && !f.deaf ? feel.more : 0);
       for (let i = Math.ceil((x - r) / CELL); i <= (x + r) / CELL; i++) closed[clamp(i + HALF, 0, FULL - 1)] = 1;
       who ||= f;
     }
@@ -327,6 +346,12 @@ function blocked(run, road, feel, to) {
 }
 
 // ---------- what they do ----------
+// Whoever has not noticed him by now lets him pass: who comes for him he sees in time. And only so many come for him at once, the others go on dozing.
+// In a car he does not mind.
+const may = (run, away, feel) => !feel.pack || (away > feel.settled && run.pack < feel.pack);
+// How many of them come for him right now.
+export const comers = (run) => { let n = 0; for (const f of run.near) if (f.state !== "down" && f.state !== "past" && !f.hit && f.z > run.m - 0.5 && (COMES[f.do] || f.state === "grab")) n++; return n; };
+const COMES = { turn: 1, hunt: 1, rise: 1, step: 1, charge: 1, aim: 1, pounce: 1 };
 // One step of somebody in the crowd. say(what, who) tells what can be heard.
 export function act(run, f, away, feel, dt, say) {
   const dx = run.x - f.x, near = hypot(dx, away);
@@ -334,7 +359,7 @@ export function act(run, f, away, feel, dt, say) {
   switch (f.do) {
     case "stand":
       // He hears the steps, turns round and comes. Who hears nothing still reaches for somebody who brushes past.
-      if (!f.deaf && near < f.wake) { f.do = "turn"; f.t = 0; say("wake", f); }
+      if (!f.deaf && near < f.wake && may(run, away, feel)) { f.do = "turn"; f.t = 0; say("wake", f); }
       else if (away < 3.4 && abs(dx) < 1.9 && f.state === "seen") { f.state = "grab"; f.aim = f.x + clamp(dx, -0.55, 0.55); say("grab", f); }
       if (f.state === "grab") f.x += clamp(f.aim - f.x, -1.8 * dt, 1.8 * dt);
       return;
@@ -346,10 +371,10 @@ export function act(run, f, away, feel, dt, say) {
       f.x += f.vx * dt;
       if (abs(f.x) > feel.side - 0.6 && f.x * f.vx > 0) f.vx = -f.vx;
       if (away < 5 && abs(dx) < 2.4 && f.state === "seen") { f.state = "grab"; f.do = "hunt"; f.aim = run.x; say("grab", f); }
-      else if (!f.deaf && near < f.wake * 0.8) { f.do = "hunt"; say("wake", f); }
+      else if (!f.deaf && near < f.wake * 0.8 && may(run, away, feel)) { f.do = "hunt"; say("wake", f); }
       return;
     case "lie":
-      if (near < f.wake) { f.do = "rise"; f.t = 0; say("wake", f); }
+      if (near < f.wake && may(run, away, feel)) { f.do = "rise"; f.t = 0; say("wake", f); }
       return;
     case "rise":
       if (f.t > 0.95) f.do = "hunt";
@@ -359,7 +384,7 @@ export function act(run, f, away, feel, dt, say) {
       if (away < 3 && abs(dx) < 1.5 && f.state === "seen") { f.state = "grab"; f.aim = run.x; say("grab", f); }
       return;
     case "lurk":
-      if (away < f.wake) { f.do = "step"; say("wake", f); }
+      if (away < f.wake && may(run, away, feel)) { f.do = "step"; say("wake", f); }
       return;
     case "step": {
       const goal = f.from + f.side * (f.wide + 1.25);
