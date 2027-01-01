@@ -307,7 +307,7 @@ export function createPanel(g) {
       '<div class="side">' + row("skin", "Цвет кожи", "hand", LOOKS.skin.length) + row("tone", "Цвет волос", "brush", LOOKS.tone.length) + '</div><div class="figure"><svg class="ring" viewBox="0 0 220 84" aria-hidden="true"><path d="M112 5C52 3 8 20 8 42c0 17 26 31 62 36C36 71 20 58 20 43c0-18 40-31 92-31v9l34-12L112-2ZM108 79c60 2 104-15 104-37 0-17-26-31-62-36 34 7 50 20 50 35 0 18-40 31-92 31v-9L74 75l34 11Z"/></svg></div><div class="side">' + row("hair", "Причёска", "hair", LOOKS.hair.length) + (look.sex ? "" : row("beard", "Борода", "beard", LOOKS.beard.length)) +
       '</div><label class="sign"><span class="nick" data-name="' + cap(look.name) + '"><input id="nick" maxlength="14" aria-label="Имя героя" autocomplete="off" spellcheck="false" value="' + cap(look.name) + '" /></span>' + glyph("pencil") + "</label>" + btn("accept", "Принять", "gold go") + "</section>";
   }
-  HELP.splice(1, 0, ["Погоня", "На велосипеде и мотоцикле зомби бегут следом: смотрите в зеркала. Кто поравнялся с вами, тот хватается за руль и тянет. Прижмитесь к столбу, дереву или машине с его стороны, и его снесёт. Если долго его не сбрасывать, он перевернёт вас."]);
+  HELP.splice(1, 0, ["Погоня", "На велосипеде и мотоцикле зомби бегут следом: смотрите в зеркала. Кто поравнялся с вами, тот хватается за руль и тянет. Прижмитесь к столбу, дереву или машине с его стороны, и его снесёт. Если долго его не сбрасывать, он перевернёт вас. А в то, что стоит на самой дороге, не врезайтесь: лоб в лоб это конец."]);
   HELP.splice(1, 0, ["Потерянный рюкзак", "Кто погиб вне дома, приходит в себя без рюкзака: он остаётся там, где вы упали, вместе с вещами. Над ним горит красный дым, его видно издалека, и на карте он отмечен. Пробегите рядом, и рюкзак снова у вас, а на месте он ляжет рядом с вами. Упадёте снова с вещами, и прежний пропадёт"], ["Толпа в тумане", "Кто стоит спиной, вас ещё не заметил. Кто поднял руки, идёт к вам. В последний миг он уже не свернёт: тогда и уходите в сторону. Бегуна слышно раньше, чем видно. В траве могут ползти и лежать. О бревно можно споткнуться, а за стогом могут ждать. Убитые идут в счёт дороги, только если вы добрались до конца. На велосипеде всё быстрее: догоняют и сбоку, а руль слушается не сразу"]);
   HELP.unshift(["Большие здания", "Когда у вас живут " + CROWD + " человек, двор становится посёлком, и в «Базе» открываются последние уровни мастерской, столярной, плавильни и склада: кузница, лесопилка, большая печь и второй ярус. Они встают на место старых станков, вещи и уровни останутся"], ["Заказы", "Каждый, кто живёт у вас, берёт заказы на своём станке: плотник пилит, шахтёр плавит, оружейник куёт, Галина готовит, механик возится в гараже. Скажите только, сколько нужно: до трёх заказов подряд, до " + MOST + " штук в каждом. Мастер работает и тогда, когда вас нет. Материалы он берёт со склада и из рюкзака, готовое кладёт на склад. Кнопка «Держать»: столько штук всегда будет лежать наготове. В больших зданиях посёлка заказ вдвое быстрее и на пятую часть дешевле. Оружие оружейник собирает тогда, когда вы сами собрали его пару раз. Кто чем занят и чего не хватает, видно в окне «Посёлок», на странице «Работа»"], ["Работа", "Руками вещь готова за пару секунд. За верстаком и столярным столом герой работает сам, пока стоит рядом. Отойдёте, и начатое подождёт: нажмите кнопку руки, и работа пойдёт дальше. На плите огонь работает один, но только пока вы дома"]);
   HELP.unshift(["Посёлок", "Каждый, кто живёт у вас, тоже ест: " + EATS + " еды в день, а день длится " + DAY / 60 + " минут игры. Еду они сами берут со склада, сначала ту, что проще. Вверху справа видно, сколько у вас людей, сколько еды и на сколько её хватит. Коснитесь этих чисел: там видно, кто чего хочет, и можно закрыть еду, которую нельзя брать. Довольные чаще делают подарки, голодные перестают работать, но никто не уходит"], ["Грядки и куры", "Грядки разбивают в «Базе», часть «Задний двор»: сначала две, потом четыре и куры, в конце теплица, в ней всё растёт в полтора раза быстрее. Подойдите к грядке и выберите, что посеять: картошка, капуста, кукуруза или тыква, одна штука на семена. Семена растут на Тихой ферме. Урожай созревает за день посёлка, растёт и без вас. Одному достаётся половина, с Галиной весь: она сама собирает и сеет снова. Зомби вытаптывают грядки, прячьте их за забором. Пять кур несут яйца, пока на складе есть кукуруза"], ["Общий котёл", "Собирается на верстаке. Горячее из котла нравится всем больше, чем еда из банки, и продуктов уходит меньше. Включите «Каждый день», и он будет варить сам"]);
@@ -758,10 +758,10 @@ export function createPanel(g) {
     const c = e.target.closest("[data-slot]");
     if (!c || drag || e.button) return;
     const ref = c.dataset.slot.split(":");
-    // In a long list a finger that moves up or down scrolls, one that moves sideways carries the thing away. Where everything is there to be
-    // put somewhere else a finger that rests on it does so as well, and from then on the list stands still under it.
-    const mine = (drag = { ref, id: e.pointerId, x: e.clientX, y: e.clientY, has: !!at(ref), rolls: e.pointerType === "touch" && getComputedStyle(c).touchAction === "pan-y" });
-    if (kitted() && mine.has) mine.rest = setTimeout(() => { if (drag === mine && !mine.ghost) { lift(); trail(mine.x, mine.y); } }, 300);
+    // In a long list a finger that moves up or down rolls it, also when it sets out a little slantwise. Only one that clearly goes to the side carries the
+    // thing away, or one that has rested on it: from then on the list stands still under it.
+    const mine = (drag = { ref, id: e.pointerId, x: e.clientX, y: e.clientY, has: !!at(ref), rolls: e.pointerType === "touch" && getComputedStyle(c).touchAction === "pan-y", list: c.closest(".bin, .bags, .list") });
+    if ((kitted() || mine.rolls) && mine.has) mine.rest = setTimeout(() => { if (drag === mine && !mine.ghost) { lift(); trail(mine.x, mine.y); } }, kitted() ? 300 : 380);
   });
   function lift() {
     drag.ghost = document.createElement("div");
@@ -771,26 +771,55 @@ export function createPanel(g) {
     root.dataset.drag = drag.ref[0];
     root.querySelector('[data-slot="' + drag.ref.join(":") + '"]')?.classList.add("away");
   }
+  // Metres a second do not matter here, pixels a millisecond do: it runs out within half a second, or stops under the next finger.
+  function glide(list, v) {
+    let last = performance.now();
+    const on = (now) => {
+      const dt = Math.min(40, now - last);
+      last = now;
+      if (drag || Math.abs(v) < 0.03 || !list.isConnected) return;
+      list.scrollTop += v * dt;
+      v *= Math.exp(-dt / 190);
+      requestAnimationFrame(on);
+    };
+    requestAnimationFrame(on);
+  }
   const trail = (x, y) => { drag.ghost.style.transform = "translate(" + x + "px," + y + "px) translate(-50%,-60%)"; };
   root.addEventListener("touchmove", (e) => { if (drag?.ghost && e.cancelable) e.preventDefault(); }, { passive: false });
   window.addEventListener("pointermove", (e) => {
     if (!drag || drag.id !== e.pointerId || !drag.has) return;
     const dx = Math.abs(e.clientX - drag.x), dy = Math.abs(e.clientY - drag.y);
     if (Math.hypot(dx, dy) >= 7) { drag.far = true; clearTimeout(drag.rest); }
-    if (!drag.ghost) { if (!drag.far || (drag.rolls && dy > dx)) return; lift(); }
+    if (!drag.ghost) {
+      if (!drag.far) return;
+      if (drag.rolls) {
+        // A browser that rolls the list by itself takes the finger away from here at once. Where it does not it is done here.
+        if (drag.top === undefined && dy > dx * 0.55) { drag.top = drag.list?.scrollTop ?? 0; drag.y0 = e.clientY; drag.speed = 0; drag.was = [e.clientY, performance.now()]; }
+        if (drag.top !== undefined) {
+          const now = performance.now(), [y, t] = drag.was;
+          if (now > t) { drag.speed = drag.speed * 0.4 + ((y - e.clientY) / (now - t)) * 0.6; drag.was = [e.clientY, now]; }
+          if (drag.list) drag.list.scrollTop = drag.top + drag.y0 - e.clientY;
+          return;
+        }
+        if (dx < 18) return;
+      }
+      lift();
+    }
     trail(e.clientX, e.clientY);
     if (kitted()) kit.hover(e.clientX, e.clientY);
   });
   function drop(e) {
     if (!drag || drag.id !== e.pointerId) return;
-    const { ref, ghost, has, far, rest } = drag;
+    const { ref, ghost, has, far, rest, top: rolled, list, speed } = drag;
     drag = null;
     clearTimeout(rest);
     kit.hover();
     if (!mode) return void ghost?.remove();
+    // He has rolled the list: nothing was touched in it, and it runs on a little.
+    if (rolled !== undefined) return void (e.type === "pointerup" && list && Math.abs(speed) > 0.25 && glide(list, speed));
     // He has only rested on it a little longer: that was a touch.
-    if (ghost && !far && e.type === "pointerup") { ghost.remove(); delete root.dataset.drag; return kit.tap(ref); }
-    if (ghost) {
+    if (ghost && !far && e.type === "pointerup") { ghost.remove(); delete root.dataset.drag; if (kitted()) return kit.tap(ref); }
+    else if (ghost) {
       ghost.remove();
       delete root.dataset.drag;
       // The browser took over to scroll. A new list under the finger would stop it at once.

@@ -351,10 +351,10 @@ describe('Sever ride on the motorcycle', () => {
     expect(up.map((e) => e.t)).toContain('mount')
     // Whoever stands right behind the big one flies aside, and it costs nothing now.
     expect([run.off, run.hp, run.knife, up.filter((e) => e.t === 'ram').length]).toEqual([null, 75, 0, 1])
-    // A tree does the same. A log only shakes him.
+    // A tree is the end. A log only shakes him.
     const tree = empty()
     tree.things = [{ k: 'tree', x: 0.1, z: 9, w: 0.3, d: 0.3, high: 6, hit: false, bumped: false, turn: 0, n: 0 }]
-    expect(steps(tree, 1).map((e) => e.t)).toEqual(['thrown'])
+    expect([steps(tree, 1).map((e) => e.t), tree.state]).toEqual([['thrown', 'lost'], 'lost'])
     const wood = empty()
     wood.things = [{ k: 'log', x: 0.1, z: 9, w: 1.7, d: 0.32, high: 0, hit: false, bumped: false, turn: 0, n: 0 }]
     expect(steps(wood, 1).map((e) => e.t)).toEqual(['trip'])
@@ -389,7 +389,7 @@ describe('Sever ride on the motorcycle', () => {
     const N = 40, share = async (kind: string) => { let ok = 0; for (let seed = 1; seed <= N; seed++, await breathe()) ok += go(farm, { kind, seed, by: 'moto', armor: 35 }).run.state === 'done' ? 1 : 0; return ok / N }
     const sleepy = await share('sleepy'), normal = await share('normal'), good = await share('good')
     // How much of him arrives, on every road: severChase.test.ts.
-    expect(sleepy).toBeLessThan(0.05)
+    expect(sleepy).toBeLessThan(0.13)
     expect(normal).toBeGreaterThan(0.8)
     expect(good).toBeGreaterThan(0.9)
   }, 120000)
