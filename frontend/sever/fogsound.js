@@ -33,6 +33,12 @@ more(({ tone, hiss, growl, rnd, sfx, echo }) => ({
   // It lies on its side: steel on stones, a wheel that runs on.
   slide(t, v) { hiss(t, 0.85, 1150, 0.5 * v, { attack: 0.02, bend: 0.4, q: 0.6 }); for (let i = 0; i < 9; i++) { const a = t + i * 0.075 + rnd(0, 0.03); tone(rnd(480, 1900), a, 0.07, 0.07 * v * (1 - i / 11), "triangle", sfx(), 0.001, 0.8); hiss(a, 0.04, rnd(600, 2400), 0.3 * v * (1 - i / 11)); } for (let i = 0; i < 12; i++) hiss(t + 0.5 + i * (0.05 + i * 0.006), 0.014, 3800, 0.12 * v * (1 - i / 13), { q: 2 }); },
   caw(t, v) { for (let i = 0; i < 9; i++) { const a = t + rnd(0, 1.3), f = rnd(430, 560); tone(f, a, 0.2, 0.05 * v, "sawtooth", echo(), 0.02, 0.72); hiss(a, 0.16, 1700, 0.05 * v, { attack: 0.02, q: 1.6 }); } for (let i = 0; i < 16; i++) hiss(t + i * 0.055 + rnd(0, 0.03), 0.05, rnd(500, 900), 0.17 * v * (1 - i / 18), { attack: 0.015 }); },
+  // Two hands that close on his jacket, and a voice right at his ear.
+  grasp(t, v) { for (const d of [0, 0.07]) { tone(rnd(120, 142), t + d, 0.11, 0.75 * v, "sine", sfx(), 0.002, 0.45); hiss(t + d, 0.06, 900, 0.6 * v, { type: "lowpass" }); } for (let i = 0; i < 6; i++) hiss(t + 0.03 + i * 0.045 + rnd(0, 0.015), 0.07, rnd(1700, 3000), 0.17 * v, { attack: 0.015, q: 0.9 }); growl(t + 0.04, rnd(102, 118), 0.6, 0.85 * v, 1.5); },
+  // And when nothing helps any more: a jerk, and then it is quiet.
+  maul(t, v) { growl(t + 0.06, 168, 0.34, 0.9 * v, 2.1); hiss(t + 0.06, 0.34, 760, 0.3 * v, { attack: 0.2, bend: 2.6, q: 1.1 }); tone(52, t + 0.41, 0.75, 1.15 * v, "sine", sfx(), 0.002, 0.42); hiss(t + 0.41, 0.07, 480, 0.95 * v, { type: "lowpass" }); },
+  // The knife: out of its sheath and through the air.
+  slash(t, v) { hiss(t, 0.05, 5200, 0.3 * v, { q: 2.4, attack: 0.004 }); for (const f of [2380, 3570, 5120]) tone(f * rnd(0.99, 1.01), t, 0.34, 0.03 * v, "triangle", sfx(), 0.001, 0.985); hiss(t + 0.03, 0.17, 1500, 0.55 * v, { bend: 3.2, attack: 0.03, q: 1.2 }); tone(148, t + 0.09, 0.15, 0.6 * v, "sine", sfx(), 0.002, 0.35); hiss(t + 0.09, 0.09, 820, 0.5 * v); },
   pant(t, v) { for (const d of [0, 0.17]) { hiss(t + d, 0.12, d ? 900 : 1300, 0.2 * v, { attack: 0.04, q: 1.4 }); tone(75, t + d, 0.06, 0.2 * v, "sine", sfx(), 0.003, 0.6); } },
 }));
 

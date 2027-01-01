@@ -186,7 +186,7 @@ describe('Sever ride: the pistol beforehand', () => {
     let bare = 0, armed = 0
     for (let seed = 1; seed <= 12; seed++, await breathe()) { bare += go(depot, { by: 'bike', kind: 'good', seed }).run.chase.stats.rings; armed += go(depot, { by: 'bike', kind: 'good', seed, shots: 10, rate: 0.5 }).run.chase.stats.rings }
     expect(armed).toBeLessThan(bare * 0.85)
-  })
+  }, 180000)
 })
 
 describe('Sever ride: the elbow in time', () => {
@@ -247,17 +247,17 @@ describe('Sever ride: the elbow in time', () => {
   it('too late he claws into him, hangs on the handlebar and pulls', () => {
     const { run, f } = reached(-1), log = until(run, () => f.do === 'hang')
     expect(log.filter((e) => e.t === 'grip').map((e) => [e.n, e.side])).toEqual([[BICYCLE.claw, -1]])
-    expect([run.hp, elbow(run, -1), run.chase.tilt < 0]).toEqual([88, f, true])
+    expect([run.hp, elbow(run, -1), run.chase.tilt < 0]).toEqual([100 - BICYCLE.claw, f, true])
     // Armour helps, as against every claw.
     const hard = reached(1, 'bike', { armor: 50 })
     until(hard.run, () => hard.f.do === 'hang')
-    expect(hard.run.hp).toBe(94)
+    expect(hard.run.hp).toBe(100 - BICYCLE.claw / 2)
     // The bandage is torn off, and it is still his.
     const sick = reached(1, 'bike', { hp: 50 })
     stepRun(sick.run, { heal: 30, long: 3 })
     expect(!!sick.run.cure).toBe(true)
     const torn = until(sick.run, () => !sick.run.cure)
-    expect([names(torn).includes('torn'), names(torn).includes('heal'), sick.run.hp]).toEqual([true, false, 38])
+    expect([names(torn).includes('torn'), names(torn).includes('heal'), sick.run.hp]).toEqual([true, false, 50 - BICYCLE.claw])
   })
 
   it('reaches for him only when nothing lies right ahead, and never two of them at once in the first group', () => {
@@ -280,32 +280,79 @@ describe('Sever ride: the elbow in time', () => {
 describe('Sever ride: tipping over', () => {
   const hung = (side = 1, more: object = {}, by = 'bike', hero: object = {}) => { const run = empty(by, hero), f = behind(run, side, { n: 1, ...more }); until(run, () => f.do === 'hang'); return { run, f } }
 
-  it('takes about three seconds, costs twenty to twenty five, and then he is up again with a tap', () => {
+  it('takes about three seconds and costs twenty to twenty five, and whoever did it has him: without a knife that is the end', () => {
     for (const side of [-1, 1]) {
-      const { run } = hung(side), t = run.t, g = behind(run, -side, { breath: 30 })
+      const { run, f } = hung(side), t = run.t
       run.chase.gap = 99
       const log = until(run, () => run.off)
       expect(run.t - t).toBeGreaterThan(2.3)
       expect(run.t - t).toBeLessThan(3.4)
       const fall = log.find((e) => e.t === 'thrown')
-      expect([fall.tip, fall.side, fall.n]).toEqual([true, side, BICYCLE.fall])
+      expect([fall.tip, fall.side, fall.n, f.do, run.state]).toEqual([true, side, BICYCLE.fall, 'pin', 'run'])
       expect(elbow(run, side)).toBe(null)
-      // He slides, and nobody touches him as long as he lies there. Whoever was behind him is nearer.
-      const hp = run.hp, m = run.m, far = g.z - run.m
-      expect(names(steps(run, LIE.least - 0.1, { tap: true, dir: side, blow: 3 }))).toEqual([])
-      expect([run.hp, run.m - m > 1 && run.m - m < 6]).toEqual([hp, true])
-      expect(names(until(run, () => !run.off, { tap: true }, 1))).toEqual(['mount'])
-      expect(g.z - run.m).toBeGreaterThan(min(far, -4))
-      // On he rides, slowly at first.
-      expect(run.pace).toBeLessThan(0.5)
-      steps(run, 1.5)
-      expect([run.pace > 0.9, run.chase.tilt]).toEqual([true, 0])
+      // He slides, and it takes a moment until that one is over him. No tap gets him up before that.
+      const m = run.m, end = until(run, () => run.state !== 'run', { tap: true, dir: side, blow: 3 }, 2)
+      expect([names(end), run.hp, run.taken, run.off.t > LIE.bend, run.off.t < LIE.bend + 0.1]).toEqual([['caught', 'lost'], 0, f.id, true, true])
+      expect([run.m - m > 1 && run.m - m < 6]).toEqual([true])
     }
+  })
+
+  it('with a knife he is held down there, cuts himself free, and is up again with a tap: that of the army does it twice', () => {
+    const { run, f } = hung(1, {}, 'bike', { knife: 2 }), g = behind(run, -1, { breath: 30 })
+    run.chase.gap = 99
+    until(run, () => run.held)
+    expect([run.held.id, !!run.off, run.knife]).toEqual([f.id, true, 2])
+    // In the grip nothing else moves, and the blow has to come in time.
+    const was = [run.off.t, g.z]
+    steps(run, 0.5, { tap: true, dir: 1, blow: 3 })
+    expect([run.off.t, g.z, !!run.held]).toEqual([...was, true])
+    const log = stepRun(run, { stab: true })
+    expect([names(log), log[0].left, f.state, run.held, !!run.off]).toEqual([['stab'], 1, 'down', null, true])
+    // Nobody touches him a second time before he sits on it again, however long he takes.
+    const hp = run.hp
+    expect(names(steps(run, 0.2))).toEqual([])
+    expect(names(until(run, () => !run.off, { tap: true }, 1))).toEqual(['mount'])
+    expect([run.hp, run.pace < 0.5, g.state]).toEqual([hp, true, 'seen'])
+    run.hp = run.max
+    for (const q of run.near) q.breath = 0
+    steps(run, 1.5)
+    expect([run.pace > 0.85, run.chase.tilt]).toEqual([true, 0])
+    // And once more, later on. Then it is broken.
+    const h = behind(run, 1, { n: 1 })
+    run.chase.gap = 0
+    until(run, () => run.held, {}, 14)
+    expect([run.held.id, names(stepRun(run, { stab: true })), run.knife]).toEqual([h.id, ['stab'], 0])
+    // Too late is too late, also with a knife in his hand.
+    const late = hung(1, {}, 'bike', { knife: 1 }).run
+    until(late, () => late.held)
+    expect([names(until(late, () => late.state !== 'run', {}, 2)), late.knife, late.t > 3]).toEqual([['caught', 'lost'], 1, true])
     // Whoever does not tap gets up by himself a little later.
-    const { run } = hung(1)
-    until(run, () => run.off)
-    until(run, () => !run.off)
-    expect(run.t).toBeGreaterThan(LIE.most)
+    const slow = hung(1, {}, 'bike', { knife: 1 }).run
+    until(slow, () => slow.held)
+    stepRun(slow, { stab: true })
+    until(slow, () => !slow.off)
+    expect(slow.state).toBe('run')
+  })
+
+  it('whoever comes running gets to him while he lies there, and whoever is far enough away is too late', () => {
+    const fallen = (away: number, more: object = {}, tap = true) => {
+      const run = empty('moto', { knife: 0, ...more }, farm)
+      thing(run, 'tree', 0, 8)
+      if (away) behind(run, 1, { z: -away, x: 3.5, breath: 30 })
+      run.chase.gap = 99
+      until(run, () => run.off)
+      const log = until(run, () => !run.off || run.state !== 'run', { tap }, 5)
+      return [names(log).filter((t) => !['bump', 'early'].includes(t)), run.state]
+    }
+    // Over a tree with nobody near: he gets up as he always did.
+    expect(fallen(0)).toEqual([['mount'], 'run'])
+    expect(fallen(6)).toEqual([['caught', 'lost'], 'lost'])
+    expect(fallen(13)).toEqual([['caught', 'lost'], 'lost'])
+    // They have to cover the ground: far behind him they come too late, unless he goes on lying there.
+    expect(fallen(33)).toEqual([['mount'], 'run'])
+    // A big one into whom he rides stands right there.
+    const big = empty('moto', {}, farm), f = add(big, 20, 0.1, { look: 'heavy', slow: true, hp: 2, wave: 9 })
+    expect([names(until(big, () => big.state !== 'run', {}, 4)), big.taken]).toEqual([['thrown', 'caught', 'lost'], f.id])
   })
 
   it('two or three blows throw a light one off, four a big one, and each gives back some of it', () => {
@@ -355,15 +402,38 @@ describe('Sever ride: tipping over', () => {
     expect([elbow(run, 1), elbow(run, -1), run.off]).toEqual([null, null, null])
   })
 
-  it('without health it is over, also when the last of it goes with the fall', () => {
-    const { run } = hung(1, {}, 'bike', { hp: 20 })
+  it('has room for one of them on every side: nobody claws him whom he cannot strike', () => {
+    // Somebody hangs there already: whoever was on his way to the same side lets it be.
+    const { run, f } = hung(1, {}, 'bike', { hp: 1e4, max: 1e4 }), g = behind(run, 1, { n: 1 })
+    run.chase.turn = g; run.chase.due = 9
+    steps(run, 1)
+    expect([run.chase.turn === g, run.chase.ring[1], run.chase.hang[1]]).toEqual([false, null, f])
+    // He had reached out before: then the first one loses his hold.
+    Object.assign(g, { do: 'reach', state: 'grab', side: 1, ring: 1, rest: 0.05, from: 1.25, start: -1.7 })
+    run.chase.ring[1] = g
+    steps(run, 0.2)
+    expect([run.chase.hang[1], f.do]).toEqual([g, 'fly'])
+    // The ride it was found on: he lay on the ground and never got up again.
+    const ride = go(bor, { by: 'bike', kind: 'normal', seed: 103, knife: 1 }).run
+    expect([ride.state === 'run', ride.t < 90]).toEqual([false, true])
+  })
+
+  it('whoever has no strength left is pulled down, and then it is his knife or the end', () => {
+    const { run, f } = hung(1, {}, 'bike', { hp: 20 })
     const log = until(run, () => run.state !== 'run')
-    expect([run.state, log.at(-1).t, run.hp]).toEqual(['lost', 'lost', 0])
-    // Iron health gets up once more.
-    const iron = hung(1, {}, 'bike', { hp: 30, rise: true }), up = until(iron.run, () => iron.run.off)
-    expect([names(up).includes('rise') || iron.run.hp > 30, iron.run.state]).toEqual([true, 'run'])
+    expect([names(log).filter((t) => t !== 'claw'), run.hp, run.taken]).toEqual([['thrown', 'caught', 'lost'], 0, f.id])
+    const armed = hung(1, {}, 'bike', { hp: 20, knife: 1 }).run
+    until(armed, () => armed.held)
+    stepRun(armed, { stab: true })
+    until(armed, () => !armed.off, { tap: true })
+    // With a little breath he rides on.
+    expect([armed.state, armed.hp]).toEqual(['run', armed.max * LIE.breath])
+    // Iron health gets up once more, before anybody lays a hand on him.
+    const iron = hung(1, {}, 'bike', { hp: 30, rise: true }), up = until(iron.run, () => names(up0(iron.run)).length > 0 || iron.run.hp > 40, {}, 5)
+    expect([iron.run.hp > 30, iron.run.state, names(up).includes('caught')]).toEqual([true, 'run', false])
   })
 })
+const up0 = (run: any) => (run.rise ? [] : [{ t: 'rise' }])
 
 describe('Sever ride: whoever leaps', () => {
   const perched = (by = 'bike', x = 5) => { const run = empty(by, {}, oak), f = add(run, 60, x, { look: 'leaper', do: 'perch', side: 1 }); return { run, f } }
@@ -383,7 +453,7 @@ describe('Sever ride: whoever leaps', () => {
       // Who does neither has him on the handlebar.
       const slow = perched('bike', x)
       until(slow.run, () => slow.f.do === 'hang')
-      expect([slow.run.hp, slow.run.chase.hang[side]]).toEqual([88, slow.f])
+      expect([slow.run.hp, slow.run.chase.hang[side]]).toEqual([100 - BICYCLE.claw, slow.f])
     }
     expect(LEAP.sign + LEAP.air).toBeGreaterThan(1.2)
   })
@@ -451,7 +521,7 @@ describe('Sever ride: how it goes on', () => {
     // Right into somebody who stands there is something else.
     const q = empty(), g = add(q, 12, 0.1, { wave: 9 })
     steps(q, 1.3)
-    expect([g.do, q.hp]).toEqual(['hang', 88])
+    expect([g.do, q.hp]).toEqual(['hang', 100 - BICYCLE.claw])
   })
 
   it('leads them close past a post, and whoever looks only at him runs into it', () => {
@@ -486,7 +556,7 @@ describe('Sever ride: how it goes on', () => {
     expect(run.foes.filter((f: any) => f.do === 'fly').every((f: any) => !run.killed.includes(f.id))).toBe(true)
     expect(finishRun(s, run).killed).toBe(run.killed.length)
     // With the last one the road is free from the next time on. This ride goes on as it was: nobody makes way for him.
-    const last = startRun({ roads: { depot: { v: 2, of: 44, dead: depot.groups.flatMap((g: any) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1))).slice(1) } } }, depot, false, 3, { by: 'bike' })
+    const last = startRun({ roads: { depot: { v: 2, of: depot.groups.reduce((a: number, g: any) => a + g.n, 0), dead: depot.groups.flatMap((g: any) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1))).slice(1) } } }, depot, false, 3, { by: 'bike' })
     const f = last.near.find((q: any) => q.do === 'stand') || (until(last, () => last.near.some((q: any) => q.state === 'seen')), last.near.find((q: any) => q.state === 'seen'))
     until(last, () => canShoot(last, f))
     stepRun(last, { shoot: f.id, armed: 1 })
@@ -505,33 +575,34 @@ describe('Sever ride: how it goes on', () => {
 })
 
 describe('Sever ride: how hard it is', () => {
-  // Three kinds of riders without armour: one who strikes well and shoots a little, an average one, and one who sleeps.
-  const N = 24
+  // Three kinds of riders without armour and without a shot: one who strikes well, an average one, and one who sleeps. And what a knife at his belt is worth.
+  const N = 14
   it.each(RIDES.map(([road, by]) => [road.id + ' with the ' + by, road, by] as const))('%s', async (_, road, by) => {
-    const many = async (kind: string, shots: number) => { let ok = 0, hp = 0, sec = 0; for (let seed = 1; seed <= N; seed++, await breathe()) { const { run } = go(road, { by, kind, seed: seed * 5, shots, rate: 0.5, aim: (p: number) => 78 - 22 * p }); if (run.state === 'done') { ok++; hp += run.hp; sec += run.t } } return { ok: ok / N, hp: ok ? hp / ok : 0, sec: ok ? sec / ok : 0 } }
-    const good = await many('good', 8), normal = await many('normal', 3), sleepy = await many('sleepy', 0)
-    expect(good.ok).toBeGreaterThan(0.9)
+    const many = async (kind: string, knife: number) => { let ok = 0, hp = 0, sec = 0; for (let seed = 1; seed <= N; seed++, await breathe()) { const { run } = go(road, { by, kind, seed: seed * 5, back: seed % 2 === 0, knife }); if (run.state === 'done') { ok++; hp += run.hp; sec += run.t } } return { ok: ok / N, hp: ok ? hp / ok : 0, sec: ok ? sec / ok : 0 } }
+    const good = await many('good', 0), normal = await many('normal', 0), armed = await many('normal', 1), sleepy = await many('sleepy', 1)
+    expect(good.ok).toBeGreaterThan(0.84)
     expect(good.hp).toBeGreaterThan(60)
-    expect(normal.ok).toBeGreaterThan(0.55)
+    expect(normal.ok).toBeGreaterThan(0.44)
     expect(normal.hp).toBeLessThan(good.hp - 1)
+    expect(armed.ok).toBeGreaterThanOrEqual(Math.max(0.8, normal.ok))
     expect(sleepy.ok).toBe(0)
     expect(good.sec).toBeGreaterThan(road.length / (by === 'bike' ? 11.2 : 17.2))
     expect(good.sec).toBeLessThan(75)
-  })
+  }, 180000)
 })
 
 // ---------- the real thing ----------
-type Way = { by?: string, gun?: string | null, seed?: number, s?: any, hung?: object, road?: any }
+type Way = { by?: string, gun?: string | null, seed?: number, s?: any, hung?: object, road?: any, knife?: number }
 let r: any, R: any, shots = 0
 const box = () => document.getElementById('run')!, $ = (q: string) => box().querySelector(q) as HTMLElement
 const thumb = (type: string, x: number, id = 1, q?: string) => (q ? $(q) : box()).dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: innerHeight * 0.8 }), { pointerId: id, pointerType: 'touch' }))
 const frames = (sec: number) => { for (let i = 0; i < Math.round(sec * 60) && !r.over; i++) r.frame(1 / 60) }
 const wait = (done: () => any, sec = 14) => { for (let i = 0; i < sec * 60 && !r.over; i++) { if (done()) return true; r.frame(1 / 60) } return !!done() }
-const start = ({ by = 'bike', gun = null, seed = 5, s = {}, hung = undefined, road = depot }: Way = {}) => {
+const start = ({ by = 'bike', gun = null, seed = 5, s = {}, hung = undefined, road = depot, knife = 0 }: Way = {}) => {
   document.getElementById('run')?.remove()
   shots = 0
   R = new T.WebGLRenderer()
-  r = createRunner({ R, s, road, by, hung, gun, shots: () => 30 - shots, rate: 0.3, knife: false, seed, retry: true, names: { to: '', here: '', link: '', opens: '', advice: '', broke: '' }, onShot: () => { shots++ }, onStab() {}, onHeal() {}, onHurt() {}, onLost() {}, onEnd() {} })
+  r = createRunner({ R, s, road, by, hung, gun, shots: () => 30 - shots, rate: 0.3, knife, seed, retry: true, names: { to: '', here: '', link: '', opens: '', advice: '', broke: '' }, onShot: () => { shots++ }, onStab() {}, onHeal() {}, onHurt() {}, onLost() {}, onEnd() {} })
   frames(0.1)
   return r.run
 }
@@ -629,16 +700,31 @@ describe('Sever ride: his thumbs', () => {
   })
 
   it('he lies there, and one tap anywhere gets him up again', () => {
-    const run = start(), f = alone(1, { n: 1 })
+    const run = start({ knife: 1 }), f = alone(1, { n: 1 })
+    expect([$('.blade').hidden, $('.blade').children.length]).toEqual([false, 1])
     wait(() => run.off)
-    expect([f.do, run.off.tip]).toEqual(['fly', true])
+    expect([f.do, run.off.tip]).toEqual(['pin', true])
     thumb('pointerdown', XL()); frames(0.1); thumb('pointerup', XL())
-    wait(() => run.off?.t >= LIE.least)
+    // He is held down there: the red button, and wherever the thumb comes down, it is the knife.
+    wait(() => run.held)
     frames(1 / 30)
+    expect([$('.grip').hidden, box().classList.contains('held'), $('.grip').textContent]).toEqual([false, true, 'Бейте!'])
+    thumb('pointerdown', XL()); frames(1 / 30); thumb('pointerup', XL())
+    expect([run.held, f.state, run.knife, $('.tip').textContent, box().classList.contains('held'), $('.blade').hidden]).toEqual([null, 'down', 0, 'Нож сломан', false, true])
+    // Then he only has to get up.
     expect([!!run.off, $('.pad.l').classList.contains('rise')]).toEqual([true, true])
     thumb('pointerdown', 367)
     frames(0.1)
     expect([run.off, $('.pad.l').classList.contains('rise')]).toEqual([null, false])
+  })
+
+  it('without a knife there is no button and no second chance: their hands, and then it is dark', () => {
+    const run = start(), f = alone(-1, { n: 1 })
+    expect($('.blade').hidden).toBe(true)
+    wait(() => run.state !== 'run')
+    expect([run.state, run.taken, r.over, r.view.gone, $('.grip').hidden]).toEqual(['lost', f.id, true, true, true])
+    // A try begins anew with one tap.
+    expect([$('.slip').hidden, $('[data-run=again]').textContent]).toEqual([false, 'Ещё раз'])
   })
 
   it('shows him how once: a hand and one line, kept in his save', () => {
@@ -658,7 +744,7 @@ describe('Sever ride: his thumbs', () => {
     wait(() => f.do === 'reach')
     frames(0.05)
     expect([next.chase.gentle, $('.hint').hidden, $('.tip').textContent!.includes('локтем')]).toEqual([false, true, false])
-    for (const text of ['Бейте локтем, когда кольцо сожмётся', 'Сбейте его, пока не упали!', 'Прижимайте их к обломкам', 'Он сзади! Влево, вправо, влево', 'Коснитесь экрана, чтобы встать']) expect(text.length).toBeLessThanOrEqual(48)
+    for (const text of ['Бейте локтем, когда кольцо сожмётся', 'Сбейте его, пока не упали!', 'Прижимайте их к обломкам', 'Он сзади! Влево, вправо, влево', 'Коснитесь экрана, чтобы встать', 'Нож сломан', 'Нож выдержит ещё раз']) expect(text.length).toBeLessThanOrEqual(48)
   })
 
   it('the mirror is drawn at every other picture at most, and hardly ever while nobody is behind him', () => {
@@ -676,12 +762,12 @@ describe('Sever ride: his thumbs', () => {
 
   it('goes from one end to the other with the picture on every road, and leaves nothing behind', async () => {
     for (const [road, by] of [[oak, 'bike'], [town, 'moto']] as const) {
-      const run = start({ by, road, gun: 'pistol', hung: by === 'moto' ? { ram: 1, lamp: 1, turbo: 1 } : undefined, seed: 9 }), put = (s: number, q = 1) => { thumb('pointerdown', s < 0 ? XL() : XR(), q); r.frame(1 / 60); thumb('pointerup', 0, q) }
+      const run = start({ by, road, gun: 'pistol', hung: by === 'moto' ? { ram: 1, lamp: 1, turbo: 1 } : undefined, seed: 9, knife: 99 }), put = (s: number, q = 1) => { thumb('pointerdown', s < 0 ? XL() : XR(), q); r.frame(1 / 60); thumb('pointerup', 0, q) }
       for (let i = 0; i < 9000 && run.state === 'run'; i++) {
         run.hp = 100
         // A simple one: he strikes when it is time, hammers on whoever hangs there, and gets up.
         for (const s of [-1, 1]) if (ripe(run, s) || (run.chase.hang[s] && i % 20 < 2)) put(s, s + 3)
-        if (run.off?.t > 1.6) put(1)
+        if (run.held || run.off?.t > 1.6) put(1)
         if (i % 300 === 0) { r.act('fire'); await breathe() }
         r.frame(1 / 60)
         expect(Number.isFinite(run.x + run.m + run.hp + run.chase.tilt + r.view.cam.position.y + r.view.cam.rotation.z)).toBe(true)

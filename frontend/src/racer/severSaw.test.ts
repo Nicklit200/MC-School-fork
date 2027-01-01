@@ -500,7 +500,7 @@ describe('Sever saw in the game', () => {
     free('Space')
     expect(s.gear.gun.w).toBeLessThan(ITEMS.pistol.wear)
     s.gear.gun = null
-    expect(hands()).toMatchObject({ gun: null, shots: 0, knife: false })
+    expect(hands()).toMatchObject({ gun: null, shots: 0, knife: 0 })
   })
 })
 

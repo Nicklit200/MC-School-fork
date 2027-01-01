@@ -13,23 +13,29 @@ export function rider({ react = 0.4, err = 0.13, skip = 0.17, calm = 0.5, asleep
   // Every spot across the way, and what it would cost him to be there.
   function choose(run, road) {
     const { feel } = run, W = widthAt(road, run.m, feel.side) - 0.4, v = feel.speed * run.pace, hang = run.chase.hang[-1] ? -1 : run.chase.hang[1] ? 1 : 0;
+    // Where he will be by then when he sets out for a spot now: his thumb needs its moment, and the handlebar as well. So he does not cut in right before
+    // somebody. A button that is an elbow does not steer until that one is off: he may still be here then, or he may have got away. was: what he has
+    // decided before.
+    const was = plans.length ? plans.at(-1)[1] : goal, from = run.x + run.vx * min(react, 0.3) * 0.7, top = feel.strafe * 0.9;
+    const then = (x, t) => { const far = top * max(0, t - react - 0.16); return from + max(-far, min(far, x - from)); };
+    const meets = (x, t, at, wide) => abs(then(x, t) - at) < wide || (abs(from - at) < wide && !!elbow(run, sign(x - from)));
     let best = run.x, least = 1e9;
     for (let x = -W; x <= W; x += 0.5) {
-      let cost = abs(x - run.x) * 0.05 + abs(x) * 0.03 + max(0, abs(x) - W + 1.6) * 0.4;
+      let cost = abs(x - run.x) * 0.05 + abs(x - was) * 0.06 + abs(x) * 0.03 + max(0, abs(x) - W + 1.6) * 0.4;
       for (const o of run.things) {
         const dz = o.z - o.d - run.m;
         if (o.z + o.d < run.m || o.hit) continue;
-        if (dz > 30) break;
+        if (dz > max(30, v * 2.6)) break;
         const t = max(0, dz) / v, d = abs(x - o.x) - o.w;
-        if (d < 0.7) cost += 6 / (0.4 + t);
+        if (meets(x, t, o.x, o.w + 0.7)) cost += (o.high ? DEADLY : 5) / (0.4 + t);
         // Somebody hangs there: close past something high, and he is gone.
         else if (wrecks && hang && o.high && d < 1.3 && (o.x - x) * hang > 0 && t < 2.2 && t > 0.3) cost -= 3 / (0.5 + t);
       }
       for (const f of run.near) {
         const dz = f.z - run.m;
-        if (dz < 0.5 || dz > 40 || f.state !== "seen" || ["chase", "reach"].includes(f.do)) continue;
+        if (dz < 0.5 || dz > max(40, v * 2.6) || f.state !== "seen" || ["chase", "reach"].includes(f.do)) continue;
         const d = abs(x - f.x);
-        if (d < 1.2) cost += (f.slow ? 9 : 5) / (0.4 + dz / v); else cost += (calm * max(0, 9 - d) * 0.12) / (0.6 + dz / v);
+        if (meets(x, dz / v, f.x, 1.35)) cost += (f.slow ? DEADLY : 5) / (0.4 + dz / v); else cost += (calm * max(0, 9 - d) * 0.12) / (0.6 + dz / v);
       }
       if (cost < least) { least = cost; best = x; }
     }
@@ -38,6 +44,8 @@ export function rider({ react = 0.4, err = 0.13, skip = 0.17, calm = 0.5, asleep
   return (run, armed = 0) => {
     const c = run.chase, road = ROADS[run.road], { feel } = run, out = { dir: 0, armed, blow: 0, tap: false };
     if (asleep) return out;
+    // One of them has got to him while he lies there: his knife, if he has one.
+    if (run.held) return { ...out, stab: run.held.t > react };
     if (run.off) return { ...out, tap: run.off.t > 1.5 + react };
     if (run.t >= next) {
       next = run.t + 0.12;
@@ -50,7 +58,8 @@ export function rider({ react = 0.4, err = 0.13, skip = 0.17, calm = 0.5, asleep
       const f = c.ring[s], h = c.hang[s];
       // Once for everybody who reaches for him he decides when to strike.
       if (f && !seen.has(f)) { const blind = rnd() < skip; seen.set(f, true); if (!blind) blows.push({ f, s, at: max(run.t + react, run.t + f.rest - 0.14 + bell() * err) }); }
-      if (h) { if (!hitAt[s]) hitAt[s] = run.t + react + rnd() * 0.15; else if (run.t >= hitAt[s]) { out.blow |= s < 0 ? 1 : 2; hitAt[s] = run.t + 0.31 + rnd() * react * 0.4; } }
+      // Whoever has not seen him come does not always know at once what hangs there either.
+      if (h) { if (!hitAt[s]) hitAt[s] = run.t + react + rnd() * 0.15 + (rnd() < skip * 0.6 ? 0.8 : 0); else if (run.t >= hitAt[s]) { out.blow |= s < 0 ? 1 : 2; hitAt[s] = run.t + 0.31 + rnd() * react * 0.4; } }
       else hitAt[s] = 0;
     }
     for (let i = blows.length; i--; ) { const b = blows[i]; if (c.ring[b.s] !== b.f) blows.splice(i, 1); else if (run.t >= b.at) { out.blow |= b.s < 0 ? 1 : 2; blows.splice(i, 1); if (b.f.rest > 0.5) blows.push({ ...b, at: run.t + 0.5 }); } }
@@ -66,4 +75,5 @@ export function rider({ react = 0.4, err = 0.13, skip = 0.17, calm = 0.5, asleep
     return out;
   };
 }
-const { abs, max } = Math;
+// What throws him off is worse than anything else.
+const DEADLY = 40, { abs, max, min, sign } = Math;
