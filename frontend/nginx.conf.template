@@ -71,7 +71,7 @@ server {
     }
 
     # Only the school can embed the survival game. No sensors or camera access. The microphone is for the spoken notes of the
-    # owner (sever/note.js): nobody else has the button, and nothing else in the game asks for the microphone.
+    # owner (sever/note.js): nobody else ever sees the button, and the browser asks before it listens.
     location = /sever/index.html {
         try_files $uri =404;
         expires -1;
