@@ -33,13 +33,8 @@ const PEOPLE = {
 };
 for (const [k, v] of Object.entries(PEOPLE)) FACES[k + "8"] = v;
 const bodies = {}, body = (k) => clone((bodies[k] ??= apart(k.length * 811 + k.charCodeAt(0) * 53, () => fuse(coarsely(() => human(PEOPLE[k]))))));
-// Not a wolf any more: small, sandy, one ear hangs.
-function hound() {
-  const r = beast("wolf"), sand = [0.42, 0.22, 0.09], pale = [0.66, 0.5, 0.32];
-  r.g.traverse((m) => { const c = m.isMesh && m.geometry.attributes.color; if (!c) return; for (let i = 0; i < c.count; i++) { const l = c.getX(i), t = l > 0.22 ? pale : l > 0.06 ? sand : null; if (t) c.setXYZ(i, ...t.map((v) => v * 0.8)); } });
-  r.g.scale.setScalar(0.72);
-  return r;
-}
+// Small, sandy, one ear hangs.
+function hound() { const r = beast("dog"); r.g.scale.setScalar(0.72); return r; }
 // ---------- how they stand ----------
 const limb = (o, x, y = 0, z = 0) => o.rotation.set(x, y, z);
 const HOW = {

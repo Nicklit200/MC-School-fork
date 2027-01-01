@@ -36,6 +36,7 @@ import { isBig } from "./halls.js";
 import { arrived, load as sculpted, person } from "./people3d.js";
 import * as crowd from "./crowd3d.js";
 import { KINDS } from "./crowdkinds.js";
+import { BEASTS } from "./beasts3d.js";
 import { isTool, tool } from "./heldtools.js";
 export { rand, reseed };
 
@@ -514,31 +515,14 @@ function dead(kind, v) {
   return human({ ...base, top: pick([0x6a4a44, 0x4f5a4c, 0x5a5548, 0x475566, 0x74624c]) });
 }
 export function beast(kind) {
-  const deer = kind === "deer", g = new T.Group(), body = joint(g, 0, deer ? 0.95 : 0.62), black = kind === "hound", fur = deer ? 0x8d5f3c : black ? 0x1b1b20 : 0x5d5f62, pale = deer ? 0xcdb393 : black ? 0x5c3820 : 0x8f8f8c;
-  const k = new Kit();
-  k.add("plain", ball, fur, [0, 0, 0], deer ? [0.38, 0.45, 1.05] : [0.32, 0.38, 0.95]).add("plain", ball, fur, [0, 0.04, deer ? 0.3 : 0.26], deer ? [0.36, 0.47, 0.5] : [0.36, 0.44, 0.48]);
-  k.add("plain", ball, pale, [0, -0.09, 0], deer ? [0.31, 0.34, 0.86] : [0.25, 0.28, 0.75]);
-  k.add("plain", deer ? ball : cone, deer ? 0xe8dcc8 : fur, [0, deer ? 0.1 : 0.02, deer ? -0.53 : -0.62], deer ? [0.1, 0.17, 0.1] : [0.15, 0.55, 0.15], [deer ? 0.4 : -2, 0, 0]);
-  if (black) k.add("shiny", torus, 0xd8301c, [0, 0.09, 0.42], [0.3, 0.33, 0.5], [0.5, 0, 0]);
-  k.mesh(body);
-  const head = joint(body, 0, deer ? 0.13 : 0.1, deer ? 0.44 : 0.42), n = new Kit();
-  if (deer) n.add("plain", capsule(0.09, 0.4), fur, [0, 0.2, 0.11], [1, 1, 1.15], [0.5, 0, 0]);
-  const hy = deer ? 0.47 : 0.12, hz = deer ? 0.28 : 0.13;
-  n.add("plain", ball, fur, [0, hy, hz], [0.2, 0.21, 0.27]).add("plain", ball, pale, [0, hy - 0.04, hz + 0.16], [0.11, 0.11, 0.24]).add("plain", ball, 0x15110f, [0, hy - 0.02, hz + 0.27], [0.055, 0.045, 0.04]);
-  for (const i of [-1, 1]) {
-    n.add("plain", cone, fur, [i * (deer ? 0.13 : 0.07), hy + 0.13, hz - 0.05], [0.08, 0.17, 0.05], [0, 0, i * (deer ? -0.95 : -0.15)]);
-    n.add(deer ? "plain" : "glow", ball, deer ? 0x120e0c : 0xffc65a, [i * 0.082, hy + 0.03, hz + 0.075], [0.03, 0.03, 0.03]);
-    if (deer) for (const [x, y, z, l, r] of [[0.1, 0.25, -0.03, 0.34, -0.35], [0.19, 0.4, -0.01, 0.2, 0.25], [0.2, 0.42, -0.06, 0.24, -0.85]]) n.add("plain", cyl, 0xb59d79, [i * x, hy + y, hz + z], [0.028, l, 0.028], [0, 0, i * r]);
-  }
-  n.mesh(head);
-  const legs = [];
-  for (const z of [0.33, -0.35]) for (const i of [-1, 1]) {
-    const up = joint(body, i * 0.12, -0.08, z), low = joint(up, 0, deer ? -0.42 : -0.26), len = deer ? 0.42 : 0.26;
-    new Kit().add("plain", capsule(0.055, len * 0.7), fur, [0, -len / 2, 0], [1, 1, 1.35]).mesh(up);
-    new Kit().add("plain", capsule(0.03, len * 0.8), fur, [0, -len / 2, 0]).add("plain", ball, 0x1f1915, [0, -len, 0.015], [0.075, 0.07, 0.1]).mesh(low);
-    legs.push({ up, low });
-  }
-  return { g, hips: body, torso: body, head, arms: [], legs, beast: true };
+  const r = clone((bodies["beast-" + kind] ??= fuse(wild(BEASTS[kind]()))));
+  return Object.assign(r, { arms: [], beast: true });
+}
+// A body of low facets on its joints, to be fused into one mesh.
+function wild({ y, head: at, body, face, eyes, legs, leg: [x, h, front, back, knee] }) {
+  const g = new T.Group(), trunk = joint(g, 0, y), head = joint(trunk, ...at), put = (c, where, m = M.plain) => { const q = new T.BufferGeometry(); for (const [name, l] of [["position", c.at], ["normal", c.to], ["color", c.tint]]) q.setAttribute(name, new T.Float32BufferAttribute(l, 3)); q.setIndex(c.tri); where.add(new T.Mesh(q, m)); };
+  put(body, trunk); put(face, head); put(eyes, head, M.glow);
+  return { g, hips: trunk, torso: trunk, head, arms: [], legs: legs.map(([a, b], i) => { const up = joint(trunk, i % 2 ? x : -x, h, i < 2 ? front : back), low = joint(up, 0, knee); put(a, up); put(b, low); return { up, low }; }) };
 }
 
 // Walk cycle, crouch, swing. act runs 0..1 through one attack.
