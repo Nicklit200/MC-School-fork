@@ -634,7 +634,7 @@ export function createTable(g) {
     const centre = V(), upTo = V(), veil = new T.Mesh(new T.PlaneGeometry(6, 4).rotateX(-P / 2), keepJunk(new T.MeshBasicMaterial({ color: 0x0c0906, transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false })));
     let aura = null;
     function rise() {
-      const at0 = gun.position.clone().add(middle.clone().applyQuaternion(lie0)), far = cam.position.length(), long = (whole.max.y - whole.min.y) * S, broad = k === "crossbow" ? whole.max.x - whole.min.x : whole.max.z - whole.min.z, grow = max(1.03, min(1.32, 590 / long, 200 / (broad * S))), rolls = kit ? kit.show === "roll" : k !== "crossbow", dusk = 46 / S, high = max(far * (1 - 1 / grow) + 0.03, rolls ? dusk + 0.02 + max(...corners(whole).map((p) => hypot(p.x - middle.x, p.z - middle.z))) : 0.2);
+      const at0 = gun.position.clone().add(middle.clone().applyQuaternion(lie0)), far = cam.position.length(), long = (whole.max.y - whole.min.y) * S, broad = k === "crossbow" ? whole.max.x - whole.min.x : whole.max.z - whole.min.z, grow = max(1.03, min(1.32, 590 / long, 200 / (broad * S))), rolls = kit ? kit.show === "roll" : k !== "crossbow", dusk = 46 / S, high = max(far * (1 - 1 / grow) + 0.03, rolls ? dusk + 0.02 + max(...corners(whole).map((p) => hypot(p.x - middle.x, p.z - middle.z))) : kit ? max(0.2, dusk + 0.03 + max(...corners(whole).map((p) => abs(p.z - middle.z) * sin(0.5) + abs(p.x - middle.x)))) : 0.2);
       upTo.copy(ground(px(0), py(rolls ? -56 : -50), high));
       // Whatever is broad for its length gets a little smaller on its way up, or its ends would be cut off by the edge and the words.
       const near = far / (far - high), reach = kit?.show === "turn" ? 2 * max(...corners(whole).map((p) => hypot(p.y - middle.y, p.z - middle.z))) : max(broad, rolls ? whole.max.x - whole.min.x : 0), size1 = kit ? min(1, 222 / (reach * S * near), 610 / (long * near)) : 1;
@@ -644,10 +644,10 @@ export function createTable(g) {
       veil.renderOrder = 7;
       scene.add(veil);
       gun.traverse((m) => { if (m.isMesh) m.castShadow = true; });
-      aura = new T.Sprite(keepJunk(new T.SpriteMaterial({ map: light.glow, blending: T.AdditiveBlending, depthWrite: false, fog: false, transparent: true, opacity: 0 })));
-      aura.scale.set((long * 1.7) / S, 330 / S, 1);
-      aura.position.copy(upTo);
-      aura.position.y = max(veil.position.y + 0.01, upTo.y - 0.16);
+      // The glow lies flat on that: a picture that looks at him would cut through what sways in front of it.
+      aura = new T.Mesh(keepJunk(new T.PlaneGeometry(1, 1).rotateX(-P / 2)), keepJunk(new T.MeshBasicMaterial({ map: light.glow, blending: T.AdditiveBlending, depthWrite: false, fog: false, transparent: true, opacity: 0 })));
+      aura.scale.set((long * 1.7) / S, 1, 330 / S);
+      aura.position.copy(ground(px(0), py(rolls ? -56 : -50), dusk + 0.01));
       aura.renderOrder = 8;
       scene.add(aura);
       g.play("desk-rise");
