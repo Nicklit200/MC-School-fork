@@ -723,7 +723,7 @@ describe('The new kinds in the run through the fog', () => {
       const seen = new Set<string>()
       // Two of these roads are for an engine now, and there they do not jump: whoever has only his bicycle would still meet them.
       if (['moto', 'car'].includes(road.by)) continue
-      for (let seed = 1; seed < 7; seed++) { const r = startRun({}, road, false, seed, { hp: 1e7, max: 1e7 }); while (r.state === 'run') stepRun(r); for (const f of r.foes) if (OWN[f.look]) seen.add(f.look) }
+      for (let seed = 1; seed < 7; seed++) { const r = startRun({}, road, false, seed, { hp: 1e7, max: 1e7, knife: 1e6 }); while (r.state === 'run') stepRun(r); for (const f of r.foes) if (OWN[f.look]) seen.add(f.look) }
       expect([...seen].sort(), road.id).toEqual([...(road.wild || [])].sort())
       for (const k of road.wild || []) expect(BITE[k]).toBeGreaterThan(30)
     }

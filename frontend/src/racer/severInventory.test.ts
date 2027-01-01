@@ -391,7 +391,7 @@ describe('Sever inventory', () => {
 
   it('mends tools and blades at rank three, clothes and armour at once, a gun never', () => {
     const s = inv.fresh(), axe = { k: 'axe', n: 1, w: 3 }, gun = { k: 'pistol', n: 1, w: 3 }
-    for (const k of Object.keys(FIXES)) expect([ITEMS[k].wear > 0, ITEMS[k].def ? 'clothes' : ITEMS[k].slot], k).toEqual([true, ITEMS[k].def ? 'clothes' : 'weapon'])
+    for (const k of Object.keys(FIXES)) expect([ITEMS[k].wear > 0, ITEMS[k].def ? 'clothes' : ITEMS[k].slot], k).toEqual([true, ITEMS[k].def ? 'clothes' : k === 'armyknife' ? 'knife' : 'weapon'])
     for (const k of ['log', 'stone', 'steel']) inv.give(s, k, 1)
     s.skills.smith = 2
     expect(inv.mend(s, axe)).toBe(false)

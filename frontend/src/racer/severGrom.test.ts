@@ -546,8 +546,9 @@ describe('«Гром» in the game', () => {
     s.grom.kit = {}
     g.travel(4)
     await until(() => !!g.runner)
-    Object.assign(g.runner.run, { hp: 1e4, max: 1e4 })
-    for (let i = 0; i < 9000 && g.runner.run.state === 'run'; i++) g.runner.frame(DT)
+    // On foot whoever is caught is dead: this one has a knife for every one of them.
+    Object.assign(g.runner.run, { hp: 1e4, max: 1e4, knife: 1e4 })
+    for (let i = 0; i < 9000 && g.runner.run.state === 'run'; i++) { if (g.runner.run.held) for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code: 'KeyE' })); g.runner.frame(DT) }
     expect([g.runner.run.state, g.runner.run.by, g.runner.view.dash, s.grom.hp]).toEqual(['done', 'foot', null, 0])
     expect(text('#run .slip')).toMatch(/Трасса зачищена на \d+%/)
     s.hp = 100

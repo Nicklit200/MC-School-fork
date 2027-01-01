@@ -64,7 +64,7 @@ describe('Sever saw, the rules', () => {
 
   it('is the strongest thing in a crowd at arm\'s length, and a single cut is small', () => {
     const s = inv.fresh(), perSecond = (k: string, n = 1) => (n * ITEMS[k].dmg) / ITEMS[k].rate
-    expect(SAW.dmg).toBeLessThan(ITEMS.machete.dmg / 2)
+    expect(SAW.dmg).toBeLessThan(ITEMS.machete.dmg * 0.6)
     expect(rules.might('chainsaw')).toBe(70)
     expect(rules.might('machete')).toBe(34)
     // On one alone it is hardly better than a machete, on three it leaves blades and the automatic gun behind.

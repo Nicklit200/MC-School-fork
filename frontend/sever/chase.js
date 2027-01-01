@@ -59,11 +59,11 @@ const huge = (f) => f.look === "heavy";
 export const HOLD = 0.13;
 
 // ---------- before he sets out ----------
-// The numbers of such a ride. hung: what hangs on the motorcycle: with the searchlight he sees them from farther away, and they him.
+// The numbers of such a ride. hung: what hangs on the motorcycle: with the searchlight he hits them from farther away.
 export function ridden(feel, hung) {
   if (!feel.engine) return { ...feel, ...BICYCLE, chase: true };
   const far = feel.appear + 6, more = hung?.lamp ? 1.22 : 1;
-  return { ...feel, ...MOTORCYCLE, strafe: MOTORCYCLE.strafe * (hung?.spikes ? 1.3 : 1), ease: MOTORCYCLE.ease * (hung?.spikes ? 0.75 : 1), drag: feel.drag || 0.55, appear: far, clear: feel.clear + 4, lay: far + 40, range: round(MOTORCYCLE.range * more), ear: MOTORCYCLE.ear * more, chase: true };
+  return { ...feel, ...MOTORCYCLE, strafe: MOTORCYCLE.strafe * (hung?.spikes ? 1.3 : 1), ease: MOTORCYCLE.ease * (hung?.spikes ? 0.75 : 1), drag: feel.drag || 0.55, appear: far, clear: feel.clear + 4, lay: far + 40, range: round(MOTORCYCLE.range * more), chase: true };
 }
 // Everybody and everything on the way is known from the start: the same for the same seed. gentle: the first ride ever.
 export function beginChase(run, road, feel, gentle = false) {

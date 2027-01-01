@@ -262,10 +262,12 @@ describe('Sever big things of the motorcycle', () => {
     s.bag[0] = null; s.places[4] = { loot: { '0:1:1': { t: 0, g: 0, s: [['frame', 1, 0]], k: 1 } } }
     expect(wheels.lies(s, 'frame')).toBe(false)
     s.places = {}
-    // He dies with it in his backpack: it is gone, and it lies in its old place again.
+    // He dies with it in his backpack: as long as that lies out there it is still his. When he has lost it for good it lies in its old place again.
     s.bag[0] = { k: 'frame', n: 1 }
     s.zone = 9
-    expect([wheels.lies(s, 'frame'), inv.afterDeath(s).map(([k]: [string]) => k).includes('frame'), s.bag[0], wheels.lies(s, 'frame')]).toEqual([false, true, null, true])
+    expect([wheels.lies(s, 'frame'), inv.afterDeath(s).map(([k]: [string]) => k).includes('frame'), s.bag[0], wheels.lies(s, 'frame')]).toEqual([false, true, null, false])
+    delete s.fallen
+    expect(wheels.lies(s, 'frame')).toBe(true)
     s.zone = 0
     // The node is complete, whatever it was put together from, or the motorcycle stands: nothing lies anywhere.
     s.rig = { moto: { frame: 2 } }

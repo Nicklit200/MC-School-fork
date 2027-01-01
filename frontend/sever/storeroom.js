@@ -1,5 +1,5 @@
-// The storehouse as he sees it when he walks in: boards, racks, a stall, rails and boxes, and in them everything he owns. Empty hooks wait
-// with the outline of what belongs there. What he brings jumps out of his backpack to its place, one after the other, as soon as he stands in
+// The storehouse as he sees it when he walks in: boards, racks, a stall, rails and boxes, and in them everything he owns. Where nothing hangs
+// the board is just a board: nothing tells him what he could have there. What he brings jumps out of his backpack to its place, one after the other, as soon as he stands in
 // the room, and what he takes is gone from there. Where everything stands: storeplan.js, how each thing looks: storegoods.js.
 import * as T from "three";
 import { Batch, MAT } from "./batch.js";
@@ -9,7 +9,7 @@ import { rareOf } from "./rarity.js";
 import { play } from "./sound.js";
 import { WINGS, inside } from "./plot.js";
 import { ORDER, SIZE, createPlaces, planOf, roomOf, scene as contents, single, spotIn } from "./storeplan.js";
-import { baked, clothes, draw, isWorn, outline, scaleOf } from "./storegoods.js";
+import { baked, clothes, draw, isWorn, scaleOf } from "./storegoods.js";
 
 const P = Math.PI, E = P / 2, { abs, cos, hypot, max, min, sin } = Math, { pick, wob } = kit;
 // Everything stands on the floor of the house.
@@ -26,16 +26,6 @@ const frame = (b, hex, x, y, z, w, h, t = 0.06, m = "grain") => { for (const s o
 function open(b, m, hex, x, y, z, w, h, d, dark = 0x2a2018, t = 0.022) {
   b.box(m, hex, x, y, z + d / 2 - t / 2, w, h, t).box(m, hex, x, y, z - d / 2 + t / 2, w, h, t).box("plain", dark, x, y + 0.004, z, w - 2 * t, 0.01, d - 2 * t);
   for (const s of [-1, 1]) b.box(m, hex, x + s * (w / 2 - t / 2), y, z, t, h, d - 2 * t);
-}
-// What hangs on a wall has two pegs, and as long as it is not there one sees where it belongs.
-function pegs(b, q, plan, hex, lit) {
-  for (const [id, p] of plan.own) {
-    const k = id.split("#")[0];
-    if (p.unit !== q.id || p.turn !== q.turn || !SIZE[k]) continue;
-    outline(b, k, p, hex ?? (q.third && abs(p.x - q.x - q.pole / 2) < q.third / 2 ? 0xa04a3e : 0x4f7d6c), 0.08);
-    const [, low, high] = SIZE[k], lies = p.form === "along" || p.form === "flat", c = cos(p.turn), n = sin(p.turn);
-    for (const s of lies ? [-low * 0.5, high * 0.5] : [high * 0.62]) for (const e of lies ? [0] : [-0.035, 0.035]) b.at(p.x + (lies ? s * p.k : e) * c, p.z - (lies ? s * p.k : e) * n, p.turn, p.y + (lies ? -0.03 : s * p.k)).box("*metal", lit, 0, 0, -0.045, 0.018, 0.018, 0.07);
-  }
 }
 const lampOver = (b, x, y, z, w) => b.box("*metal", BRASS, x, y + 0.03, z - 0.14, 0.03, 0.03, 0.3).box("*metal", BRASS, x, y, z, w, 0.045, 0.08).box("!plain", 0xffe0a0, x, y - 0.012, z, w * 0.94, 0.014, 0.055);
 
@@ -54,7 +44,7 @@ const DRAW = {
     // The long ones stand in a rack of their own.
     b.box("grain", OAK, -w / 2 + q.pole / 2, 0.12, 0.1, q.pole - 0.02, 0.07, 0.2).box("grain", OAK, -w / 2 + q.pole / 2, 1.3, 0.04, q.pole - 0.02, 0.06, 0.05);
   },
-  // A board with holes, and everything that belongs there is painted on it.
+  // A board with holes.
   tools(b, q, { level, room: R }) {
     at(b, q);
     planks(b, "grain", level > 3 ? [0x4a3020, 0x53371f] : [0x7d5a3c, 0x866244], 0, 0, -0.03, q.w, R.top, 0.06, Math.round(q.w / 0.2));
@@ -182,7 +172,6 @@ export function furniture(level, which) {
   apart(5300 + level, () => {
     for (const q of plan.units) if (wants(q)) {
       DRAW[q.id]?.(b, q, plan);
-      if (q.id === "arms" || q.id === "tools") pegs(b, q, plan, q.id === "tools" ? 0x6a9890 : null, q.id === "tools" ? 0xc8d0d4 : BRASS);
       if (q.id === "arms" && level > 2) { at(b, q); for (const i of level > 3 ? [0, 1, 2] : [1]) lampOver(b, -q.w / 2 + q.pole + q.third * (i + 0.5), plan.room.top - 0.06, 0.22, i === 1 ? q.third * 0.7 : q.third * 0.5); }
     }
     let n = 0;

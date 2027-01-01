@@ -9,7 +9,7 @@ const P = Math.PI, E = P / 2, { ceil, cos, floor, max, min, round, sin, sqrt } =
 // ---------- who belongs where ----------
 // The order in every line is the order in which the things stand there.
 export const SORTS = {
-  arms: "bat nailbat machete wrench sledge knife carbine sabre crossbow minigun rifle shotgun smg pistol zipgun spear fork",
+  arms: "bat nailbat machete wrench sledge knife armyknife carbine sabre crossbow minigun rifle shotgun smg pistol zipgun spear fork",
   tools: "axe pick crowbar titanpick chainsaw cutter disc bluecard redcard",
   wear: "jacket flightjacket vest armor titanarmor suit jeans pads boots berets cap helmet visor pack bigpack armypack",
   food: "gourd potato cabbage apple corn water soda egg berry meat can stew jam honey roast bandage med kit choco crackers skewer broth ragout porridge pie omelet soup",
@@ -56,7 +56,7 @@ export function amounts(list) {
 // ---------- the room of every level ----------
 // How large the things on the walls are: [how wide on the wall, how far below and above his hand], in the size in which he holds them.
 export const SIZE = {
-  bat: [0.15, 0.13, 0.8], nailbat: [0.3, 0.13, 0.8], machete: [0.17, 0.2, 0.71], wrench: [0.24, 0.19, 0.75], sledge: [0.4, 0.14, 0.89], knife: [0.17, 0.15, 0.61], sabre: [0.22, 0.19, 1.04], spear: [0.13, 0.13, 1.61], fork: [0.33, 0.38, 1.63],
+  bat: [0.15, 0.13, 0.8], nailbat: [0.3, 0.13, 0.8], machete: [0.17, 0.2, 0.71], wrench: [0.24, 0.19, 0.75], sledge: [0.4, 0.14, 0.89], knife: [0.17, 0.15, 0.61], armyknife: [0.17, 0.15, 0.66], sabre: [0.22, 0.19, 1.04], spear: [0.13, 0.13, 1.61], fork: [0.33, 0.38, 1.63],
   crowbar: [0.23, 0.22, 0.85], axe: [0.38, 0.14, 0.82], pick: [0.55, 0.14, 0.81], titanpick: [0.98, 0.14, 0.85], chainsaw: [0.4, 0.14, 1.08], cutter: [0.61, 0.17, 0.98],
   rifle: [0.36, 0.43, 1], shotgun: [0.28, 0.43, 0.89], smg: [0.45, 0.47, 0.81], crossbow: [0.64, 0.39, 0.78], carbine: [0.28, 0.41, 1.1], minigun: [0.56, 0.39, 0.94], pistol: [0.35, 0.06, 0.43], zipgun: [0.34, 0.18, 0.61],
 };
@@ -122,7 +122,7 @@ function plan(level) {
     for (let i = 0; i < (level ? 5 : 3); i++) { const n = level ? 5 : 3; spare("hanger", place(cloth, -cloth.w / 2 + (cloth.w * (i + 0.5)) / n, 0.3, 1.72, { form: "worn", k: 0.9, yaw: 0.5 })); }
     for (let i = 0; i < (level ? 4 : 2); i++) { const n = level ? 4 : 2; spare("foot", place(cloth, -cloth.w / 2 + (cloth.w * (i + 0.5)) / n, 0.34, 0.08, { form: "stood", k: 1, yaw: 0.45 })); spare("head", place(cloth, -cloth.w / 2 + (cloth.w * (i + 0.5)) / n, 0.16, 1.98, { form: "stood", k: 1, yaw: 0.5 })); }
     const keg = add("barrel", 1.9, -10.72, 0, 0.4, 0.4, 0.62, { tab: "arms", name: "Оружие" });
-    bunch(keg, place, (p) => spare("keg", p), 12);
+    bunch(keg, place, (p) => spare("keg", p), 13);
     // What finds no hanger lies folded on a box.
     const box = add("stool", 1.3, -10.8, 0, 0.4, 0.4, 0.3, { tab: "wear", name: "Одежда" });
     for (let i = 0; i < 9; i++) spare("fold", place(box, 0, 0.2, 0.3 + i * 0.06, { form: "folded", k: 0.9, yaw: (i % 3) * 0.12 - 0.12 }));
@@ -136,7 +136,7 @@ function plan(level) {
   // Long ones stand at the edge. Then blades and bats, in the middle what is best and rarest, and the guns in rows.
   Object.assign(arms, { third, pole });
   for (let i = 0; i < (big ? 2 : 1); i++) { give("spear#" + i, place(arms, -W / 2 + 0.09 + i * 0.1, v, 0.2, { form: "up", k: k * 1.04 })); give("fork#" + i, place(arms, -W / 2 + (big ? 0.32 : 0.2) + i * 0.05, v + 0.03 + i * 0.07, 0.43, { form: "front", k: k * 0.86 })); }
-  hung(arms, L + third / 2, third * 0.97, v, k, big ? [[1.42, ["machete", "machete", "bat", "bat", "nailbat", "wrench"]], [0.5, ["sledge", "knife", "knife", "wrench", "nailbat"]]] : [[1.42, ["machete", "bat", "nailbat", "wrench"]], [0.58, ["sledge", "knife", "bat", "knife"]]]);
+  hung(arms, L + third / 2, third * 0.97, v, k, big ? [[1.42, ["machete", "machete", "bat", "bat", "nailbat", "wrench"]], [0.5, ["sledge", "knife", "armyknife", "wrench", "nailbat"]]] : [[1.42, ["machete", "bat", "nailbat", "wrench"]], [0.58, ["sledge", "knife", "bat", "armyknife"]]]);
   rows(arms, L + third * 1.5, third, v, k, big ? [[2.06, ["carbine#0"]], [1.66, ["sabre#0"]], [1.44, ["sabre#1"]], [1.1, ["crossbow#0"]], [0.56, ["minigun#0"]]] : [[2.04, ["carbine#0"]], [1.7, ["sabre#0"]], [1.28, ["crossbow#0"]], [0.72, ["minigun#0"]]]);
   rows(arms, L + third * 2.5, third, v, k, big ? [[2.1, ["rifle#0"]], [1.83, ["rifle#1"]], [1.56, ["shotgun#0"]], [1.3, ["shotgun#1"]], [1.02, ["smg#0"]], [0.62, ["pistol#0", "pistol#1", "pistol#2"]]] : [[2.06, ["rifle#0"]], [1.74, ["shotgun#0"]], [1.42, ["smg#0"]], [0.98, ["zipgun#0", "pistol#0"]], [0.64, ["pistol#1", "pistol#2"]]]);
   if (big) rows(arms, L + third * 2.5, third, v, k * 0.95, [[0.34, ["zipgun#0", "zipgun#1"]]]);

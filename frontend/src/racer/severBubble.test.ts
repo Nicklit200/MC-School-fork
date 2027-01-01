@@ -293,7 +293,10 @@ describe('Sever talks in the game', () => {
     s.built.push({ t: 'saw', x: -9, z: 6, rot: 0 })
     s.gear.gun = inv.make('pistol')
     Object.assign(s.count, { 'met:carpenter': 1, 'way:carpenter': 1, 'out:carpenter': 1 })
-    Object.assign(s, { follow: { k: 'carpenter', hp: 100, left: 0, met: 1, go: 1 }, track: 'trailer9', zone: 1, x: 0, z: 0 })
+    // Nobody stands at the door when they come home, or the title and all he has to say would wait: severSiege.
+    Object.assign(s, { follow: { k: 'carpenter', hp: 100, left: 0, met: 1, go: 1 }, track: 'trailer9', zone: 1, x: 0, z: 0, siege: false })
+    // And what he has lost out there before is no news any more.
+    delete s.fallen; s.count['told:stray'] = 1
     g.load()
     await go(0)
     windows = []

@@ -8,6 +8,8 @@ import * as fire from '../../sever/campfire.js'
 // @ts-ignore: plain JS game module
 import * as guns from '../../sever/guns.js'
 // @ts-ignore: plain JS game module
+import { allOf } from '../../sever/fallen.js'
+// @ts-ignore: plain JS game module
 import { BUILDS, ITEMS, NODES, RECIPES, LEVELS } from '../../sever/data.js'
 
 // The machine of the checks is a slow one: a long game in a test may take its time.
@@ -467,7 +469,15 @@ describe('Sever things that wander about', () => {
       else if (act === 'eat') { const j = s.bag.findIndex((o: any) => o); if (j >= 0) { const o = s.bag[j] as any; add(o.k, -1); if (!--o.n) s.bag[j] = null as never } }
       else if (act === 'forgot') { if (!s.zone) stock.carry(s, stock.forgot(s, ['pick', 'disc'])) }
       else if (act === 'save') { const now = inv.restore(JSON.stringify(s), null); expect(JSON.stringify(now)).toBe(JSON.stringify(inv.restore(JSON.stringify(now), null))); for (const key of Object.keys(s)) delete (s as any)[key]; Object.assign(s, now) }
-      else if (act === 'fall') { const had = stock.tally(s.bag); inv.afterDeath(s); const now = stock.tally(s.bag); for (const q of Object.keys(had)) if (had[q] !== (now[q] || 0)) add(q, (now[q] || 0) - had[q]) }
+      else if (act === 'fall') {
+        // What he had on him lies where he fell, and only what had lain out there before is gone for good.
+        const out = () => stock.tally(allOf(s.fallen)) as Goods, had = all(s), before = out(); inv.afterDeath(s); const now = all(s), lies = out()
+        for (const q of new Set([had, before, now, lies].flatMap((v) => Object.keys(v)))) {
+          const gone = (had[q] || 0) + (before[q] || 0) - (now[q] || 0) - (lies[q] || 0)
+          expect([gone >= 0, gone <= (before[q] || 0)], log.slice(-3).join() + ': ' + q).toEqual([true, true])
+          if ((now[q] || 0) !== (had[q] || 0)) add(q, (now[q] || 0) - (had[q] || 0))
+        }
+      }
       if (JSON.stringify(Object.entries(all(s)).sort()) !== JSON.stringify(Object.entries(sum).sort())) expect({ after: log.slice(-3), have: all(s) }).toEqual({ after: log.slice(-3), have: sum })
       for (const o of lists(s)) if (o && (!(o.n > 0) || o.n > (ITEMS[o.k].max || 1))) throw new Error(log.slice(-3).join(', ') + ': ' + JSON.stringify(o))
       if (s.bag.slice(inv.slotCount(s)).some(Boolean)) throw new Error('beyond the backpack after ' + log.slice(-3).join(', '))
