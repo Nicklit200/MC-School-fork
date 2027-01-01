@@ -7,9 +7,10 @@ import { KIT as soft } from "./kits/soft.js";
 import { KIT as bags } from "./kits/bags.js";
 import { KIT as iron } from "./kits/iron.js";
 import { KIT as wear } from "./kits/wear.js";
+import { KIT as outfit } from "./kits/outfit.js";
 import { KIT as meals } from "./kits/meals.js";
 import { KIT as bakes } from "./kits/bakes.js";
 import { KIT as machines } from "./kits/machines.js";
 
-export const KITS = { ...tools, ...clubs, ...soft, ...bags, ...iron, ...wear, ...meals, ...bakes, ...machines };
+export const KITS = { ...tools, ...clubs, ...soft, ...bags, ...iron, ...wear, ...outfit, ...meals, ...bakes, ...machines };
 export const isKit = (k) => Object.hasOwn(KITS, k);

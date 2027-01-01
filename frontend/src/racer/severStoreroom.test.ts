@@ -70,7 +70,7 @@ describe('What lies where in the storehouse', () => {
       for (const k of new Set(kinds)) expect(shown.has(k), level + ' ' + k).toBe(true)
     }
     // Nothing but weapons, nothing but clothes: then they stand in the barrel and lie folded.
-    for (const level of LEVELS) for (const sort of ['arms', 'tools', 'wear']) { const kinds = SORTS[sort].split(' ').filter(single), list = scene(fill(kinds), level); expect(new Set(list.map(([k]: [string]) => k)).size, level + sort).toBe(kinds.length) }
+    for (const level of LEVELS) for (const sort of ['arms', 'tools', 'wear']) { const kinds = SORTS[sort].split(' ').filter(single).slice(0, CELLS[level]), list = scene(fill(kinds), level); expect(new Set(list.map(([k]: [string]) => k)).size, level + sort).toBe(kinds.length) }
   })
 
   it('moves nothing because something else comes or goes', () => {

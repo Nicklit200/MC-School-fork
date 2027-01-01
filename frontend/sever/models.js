@@ -34,7 +34,7 @@ import { bicycle } from "./mounts.js";
 import { machine } from "./fittings.js";
 import { DESKS, exhibit } from "./loomshop.js";
 import { isBig } from "./halls.js";
-import { arrived, load as sculpted, person } from "./people3d.js";
+import { arrived, load as sculpted, fabrics, person } from "./people3d.js";
 import * as crowd from "./crowd3d.js";
 import { KINDS } from "./crowdkinds.js";
 import { BEASTS } from "./beasts3d.js";
@@ -217,7 +217,7 @@ export class Kit {
   mesh(parent) {
     const g = new T.Group();
     for (const [kind, list] of Object.entries(this.parts)) {
-      const m = new T.Mesh(mergeGeometries(list), M[kind] || fabric(kind));
+      const m = new T.Mesh(mergeGeometries(list), M[kind] || (kind === "garb" ? fabrics() : fabric(kind)));
       list.forEach((o) => o.dispose());
       m.castShadow = kind !== "glow";
       m.receiveShadow = kind !== "glow";

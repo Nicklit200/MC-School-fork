@@ -126,7 +126,7 @@ function plan(level) {
     bunch(keg, place, (p) => spare("keg", p), 12);
     // What finds no hanger lies folded on a box.
     const box = add("stool", 1.3, -10.8, 0, 0.4, 0.4, 0.3, { tab: "wear", name: "Одежда" });
-    for (let i = 0; i < (level ? 10 : 9); i++) spare("fold", place(box, 0, 0.2, 0.3 + i * 0.06, { form: "folded", k: 0.9, yaw: (i % 3) * 0.12 - 0.12 }));
+    for (let i = 0; i < (level ? 10 : 12); i++) spare("fold", place(box, 0, 0.2, 0.3 + i * 0.06, { form: "folded", k: 0.9, yaw: (i % 3) * 0.12 - 0.12 }));
     return { level, units, own, free, room: null };
   }
 

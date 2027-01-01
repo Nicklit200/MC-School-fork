@@ -137,6 +137,8 @@ function tools(k, own, top, bent) {
     // Steel wire wound around something.
     coil: (hex, from, to, z, R, r, turns, { x = 0 } = {}) => { const n = turns * 11, l = to - from; return put("shiny", wire(Array.from({ length: n + 1 }, (_, i) => { const u = i / n, a = u * turns * 2 * P, flat = max(0, min(1, (u - 0.06) / 0.88)); return [x + cos(a) * R, from + r + flat * (l - 2 * r), z + sin(a) * R]; }), r), hex, { worn: 0, fade: 0.25 }); },
     wire: (kind, hex, pts, r, seg) => put(kind, wire(pts, r, seg), hex, { worn: 0, fade: 0 }),
+    // Cloth that has its colours in a picture of its own: pieces of what he wears, see kits/outfit.js.
+    garb(pos, nor, at) { const g = new T.BufferGeometry(); for (const [name, l, n] of [["position", pos, 3], ["normal", nor, 3], ["uv", at, 2], ["color", new Float32Array(pos.length).fill(1), 3]]) g.setAttribute(name, new T.Float32BufferAttribute(l, n)); (k.parts.garb ??= []).push(g); return t; },
     ball: (kind, hex, y, z, r, { x = 0, flat = 1 } = {}) => put(kind, new T.SphereGeometry(r, 12, 9).scale(flat, 1, 1).translate(x, y, z), hex, { worn: 0, fade: 0.2 }),
     // Something that moves by itself: at: the point it turns around or grows from, [along, down, across].
     own,
