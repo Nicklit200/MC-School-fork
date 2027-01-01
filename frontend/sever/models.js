@@ -617,9 +617,9 @@ export function item(k, picture = false) {
   // What can be hung on the car, for its window.
   if (k.startsWith("kit-")) return { mesh: (at) => { const g = new T.Group(), m = emblem(k.slice(4)); m.rotation.y = { ram: -0.9, rack: -0.7, spikes: -1.15, plates: -1.2, turbo: -0.35 }[k.slice(4)]; g.add(m); at?.add(g); return g; } };
   if (ICONS[k]) return { mesh: (at) => { const m = metalwork(ICONS[k][0]), g = new T.Group(); m.rotation.y = ICONS[k][1]; g.add(m); at?.add(g); return g; } };
-  if (isTitan(k)) return thing(k);
   // Firearms point up like every handle, the grip goes towards +z. They are the parts from the table in one piece.
   if (isArm(k)) return arm(k);
+  if (isTitan(k)) return thing(k);
   if (isFruit(k)) return fruit(k);
   // Stand-ins until these have a picture of their own.
   const like = { titanpick: "pick", sledge: "pick", titan: "lead" }[k];

@@ -1,31 +1,12 @@
 // Tools he makes out of a log and a stone, wherever he is: see kits.js. The first number goes along the handle, the second down to him;
 // the finished drawing is also what he holds in his hand. Each of them has one moment: the axe gets its bright edge, the stone of the
 // pick swings through the wood, the crooked branch of the spear snaps straight.
+import { beat, cap, die, ends, flash, gone, hard, mix, on, out, place, rings, sheen, smooth, span, star, stick } from "./shapes.js";
+
 const P = Math.PI, { sin, cos, min, max, abs, hypot, floor, atan2, exp } = Math;
 const WOOD = 0xf0c48c, PALE = 0xf0d6a2, DARK = 0x241710, BAST = 0x4a2f22, CORD = 0x9a7148, KEEN = 0xe3ebee, FLINT = 0x6a7883, ROPE = 0xcaa768;
-const mix = (a, b, u) => a + (b - a) * u, span = (v, a, b) => max(0, min(1, (v - a) / (b - a))), hard = (u) => u * u, out = (u) => 1 - (1 - u) ** 3;
-// A die that always falls the same way: a thing never changes its face.
-const die = (n) => { const v = sin(n * 91.7 + 3.1) * 43758.5453; return v - floor(v); };
 
 // ---------- shapes ----------
-// A smooth line through some points, every number of them is carried along: one place on it, from 0 to 1, and n + 1 of them.
-const place = (pts, t) => { const v = t * (pts.length - 1), k = max(0, min(pts.length - 2, floor(v))), u = v - k, [a, b, c, d] = [-1, 0, 1, 2].map((q) => pts[max(0, min(pts.length - 1, k + q))]); return b.map((_, j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * u + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * u * u + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * u ** 3)); };
-const smooth = (pts, n) => Array.from({ length: n + 1 }, (_, i) => place(pts, i / n));
-// Where such a line is at a point along the handle.
-const on = (line, a) => { let i = 1; while (i < line.length - 1 && line[i][0] < a) i++; const p = line[i - 1], q = line[i], u = span(a, p[0], q[0]); return p.map((c, k) => mix(c, q[k], u)); };
-// Rings around a line of [along, down, how wide, how high]. They begin underneath, nobody sees where they close. cut: how far its ends
-// lean, so that one looks onto the pale wood from above: everything that would stand out over the cut lies on it.
-const rings = (line, n = 12, { lump, cut } = {}) => line.map(([a, b, r, h = r], i) => {
-  const m = line.length - 1, p = line[max(0, i - 1)], q = line[min(m, i + 1)], l = hypot(q[0] - p[0], q[1] - p[1]) || 1, c = (q[0] - p[0]) / l, s = (q[1] - p[1]) / l;
-  return Array.from({ length: n + 1 }, (_, j) => { const w = P * 1.5 - (2 * P * (j % n)) / n, k = lump ? lump(i, j % n, a, w) : 1, u = cos(w) * r * k, up = sin(w) * h * k; return [cut ? max(line[0][0] + cut[0] * (up + h), min(line[m][0] - cut[1] * (up + h), i === 0 ? -9 : i === m ? 9 : a - s * u)) : a - s * u, b + c * u, up]; });
-});
-// The cut end of a stick with its year rings and the dark rim of the bark. The right one looks away from the lamp: it is painted
-// warmer and brighter, or it would have the colour of the cloth.
-function cap(o, ring, left) {
-  const mid = [0, 1, 2].map((c) => ring.slice(1).reduce((a, p) => a + p[c], 0) / (ring.length - 1)), rows = [0, 0.3, 0.36, 0.6, 0.66, 0.88, 1].map((q) => ring.map((p) => p.map((c, k) => mid[k] + (c - mid[k]) * q))), light = [1.06, 0.98, 0.72, 0.96, 0.7, 0.95, 0.4];
-  return o.skin("plain", left ? PALE : 0xf6b466, left ? rows : rows.reverse(), { tone: (i) => (left ? light[i] : light[6 - i] * 1.7), worn: 0, fade: 0.1 });
-}
-function stick(o, kind, hex, line, { n, lump, cut, ends = [1, 1], ...more } = {}) { const r = rings(line, n, { lump, cut }); o.skin(kind, hex, r, more); ends.forEach((yes, i) => yes && cap(o, i ? r.at(-1) : r[0], !i)); return o; }
 // What is left of a twig: a stump that leans up to him, so that he sees its pale cut. side: over the far edge, -1, or over the near one, 1.
 function stump(o, a, b, side, r) {
   const ring = (t, q) => { const d = r * (0.62 + 0.92 * t), w0 = 0.72, k = 0.0118 * (1.2 - 0.3 * t) * q; return Array.from({ length: 11 }, (_, j) => { const w = (side * 2 * P * (j % 10)) / 10; return [a + 0.008 * t + cos(w) * k, b + side * (cos(w0) * d - sin(w0) * sin(w) * k), sin(w0) * d + cos(w0) * sin(w) * k]; }); };
@@ -37,11 +18,6 @@ function bark(o, line, from, to, w0, w1, seed) {
   const N = 9, C = 8;
   return o.skin("bark", 0xffffff, Array.from({ length: N + 1 }, (_, i) => Array.from({ length: C + 1 }, (_, j) => { const rag = (i === 0 ? 1 : i === N ? -1 : 0) * 0.022 * die(seed + j * 3 + i), a = mix(from, to, i / N) + rag, [, b, r] = on(line, a), w = (mix(w1, w0, j / C) * P) / 180, edge = i === 0 || i === N || j === 0 || j === C, R = r * (edge ? 1.03 : 1.17 + 0.09 * die(seed * 3 + i * 7 + j * 13)); return [a, b + cos(w) * R, sin(w) * R]; })), { grain: [3.2, 6], seed, tone: () => 1.1, worn: 0.1 });
 }
-// How bright ground stone is, from its edge, 0, to where the grinding ends, 1.
-const sheen = (v) => mix(1.2, 0.34, v ** 0.8);
-// The light that flashes on something sharp: a star, only there for a moment.
-function star(o, name, a, b, up, big = 1) { const g = o.own(name, [a, b, -up]); for (const [w, l] of [[0, 0.075], [P / 2, 0.05], [P / 4, 0.022], [-P / 4, 0.022]]) g.mark(0xffffff, [[-1, 0], [0, -0.055], [1, 0], [0, 0.055]].map(([p, q]) => [a + (p * cos(w) - q * sin(w)) * l * big, b + (p * sin(w) + q * cos(w)) * l * big]), 0, { kind: "glow", x: -up, both: false }); return o; }
-const flash = (c, name, sec = 0.26, big = 1.2, at = c) => { const g = at.own(name); gone(at, name, false); c.move(sec, (v) => { c.grow(g, big * sin(P * v) ** 0.7); c.spin(g, v * 0.9); }, () => c.grow(g, 0)); };
 // Dark bast around the grip, strip over strip, and a cord crosswise over it.
 function wrap(o, line, from, to, { pitch = 0.03, n = 12 } = {}) {
   const m = Math.round((to - from) / 0.0055), at = Array.from({ length: m + 1 }, (_, i) => { const a = mix(from, to, i / m), [, b, r] = on(line, a); return [a, b, r + (i && i < m ? 0.004 : 0)]; }), saw = (a, w) => { const v = (a - from) / pitch + w / (2 * P) + 5; return v - floor(v); };
@@ -54,12 +30,6 @@ function loop(o, a, r, thick, down = 0) {
   for (let s = 0; s < 3; s++) o.wire("plain", [ROPE, 0xb08c50, 0xdcbd84][s], Array.from({ length: 23 }, (_, i) => { const w = (i / 22) * 2 * P - P / 2, v = w * 4 + (s * 2 * P) / 3, R = r + cos(v) * thick * 0.42; return [-sin(w) * R, a + sin(v) * thick * 0.42 + 0.004 * cos(w), down + cos(w) * R]; }), thick * 0.62, 4);
   return o;
 }
-// So much of a thing is done: something happens once, and never when a saved game is laid out.
-const beat = (c, key, yes, fn) => { if (yes && !c[key] && c.live) fn(); c[key] = yes; };
-// The movement is done and everything that follows by itself is on its way: nobody disturbs it.
-const ends = (c, u) => { const on = c.live && u >= 1 && c.end; c.end = u >= 1; return on; };
-// A group that is only there until his hand has taken it away. c: this part or another one, see part() in gestures.js.
-const gone = (c, name, yes) => { (c.q.gone ??= {})[name] = yes; c.own(name).visible = !yes; };
 
 // ---------- the axe ----------
 const HAFT = smooth([[-0.135, 0.02, 0.034], [-0.112, 0.016, 0.036], [-0.06, 0.004, 0.031], [0.02, -0.005, 0.0265], [0.16, -0.008, 0.025], [0.36, -0.003, 0.025], [0.54, 0.001, 0.0265], [0.66, 0, 0.0262], [0.752, 0, 0.0255]], 28);

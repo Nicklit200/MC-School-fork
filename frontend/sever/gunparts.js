@@ -26,7 +26,8 @@ function round(pts) {
 }
 // A side view cut out of something as thick as wanted. Its edges are broken all around, in as many steps as asked for: only an
 // edge that catches the light makes steel out of a grey face.
-function carve(outer, holes, thick, bevel, steps) {
+// fine: its two faces are laid out in pieces no larger than that, so that something can be painted on them.
+function carve(outer, holes, thick, bevel, steps, fine) {
   const pos = [], nor = [], half = thick / 2, b = min(bevel, half * 0.95), tri = (v) => {
     const [p, q, r] = v.map((o) => o[0]), u = q.map((c, i) => c - p[i]), w = r.map((c, i) => c - p[i]), c = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
     const n = v.reduce((a, [, m]) => a + m[0] * c[0] + m[1] * c[1] + m[2] * c[2], 0);
@@ -44,6 +45,15 @@ function carve(outer, holes, thick, bevel, steps) {
       for (const side of [-1, 1]) for (let s = 0; s < steps; s++) face(ring(s, side), ring(s + 1, side));
     }
     inner.push(loop.map((_, i) => at(i, b, 0).slice(1)));
+  }
+  if (fine) {
+    // From corner to corner along the paper: in between only straight sides run through, and always two of them hold a piece of the face.
+    const sides = inner.flatMap((l) => l.map((p, i) => { const q = l[(i + 1) % l.length]; return p[0] < q[0] ? [p, q] : [q, p]; })), cuts = [...new Set(inner.flat().map((p) => p[0].toFixed(5)))].map(Number).sort((a, b) => a - b), at = ([p, q], a) => p[1] + ((q[1] - p[1]) * (a - p[0])) / (q[0] - p[0] || 1);
+    for (let i = 1; i < cuts.length; i++) {
+      const [a, c] = [cuts[i - 1], cuts[i]], m = (a + c) / 2, run = c - a < 1e-5 ? [] : sides.filter(([p, q]) => p[0] < m && q[0] > m).sort((p, q) => at(p, m) - at(q, m)), n = Math.ceil((c - a) / fine);
+      for (let k = 0; k + 1 < run.length; k += 2) { const w = max(1, Math.ceil(max(at(run[k + 1], a) - at(run[k], a), at(run[k + 1], c) - at(run[k], c)) / fine)), spot = (u, v) => { const y = a + ((c - a) * u) / n, lo = at(run[k], y), hi = at(run[k + 1], y); return [y, lo + ((hi - lo) * v) / w]; }; for (let u = 0; u < n; u++) for (let v = 0; v < w; v++) { const [p, q, r, t] = [spot(u, v), spot(u + 1, v), spot(u + 1, v + 1), spot(u, v + 1)]; for (const side of [-1, 1]) for (const f of [[p, q, r], [p, r, t]]) tri(f.map((o) => [[side * half, ...o], [side, 0, 0]])); } }
+    }
+    return shape(pos, nor);
   }
   const all = inner.flat(), v2 = (l) => l.map((p) => new T.Vector2(...p));
   for (const f of T.ShapeUtils.triangulateShape(v2(inner[0]), inner.slice(1).map(v2))) for (const side of [-1, 1]) tri(f.map((i) => [[side * half, ...all[i]], [side, 0, 0]]));
@@ -109,8 +119,8 @@ function tools(k, own, top, bent) {
     return t;
   };
   const t = {
-    // A side view, thick: across, x: how far it lies to one side, hole: side views of what is cut out of it.
-    slab: (kind, hex, pts, thick, { x = 0, bevel = 0.006, steps = 2, hole = [], ...more } = {}) => put(kind, carve(round(pts), hole.map(round), thick, bevel, steps).translate(x, 0, 0), hex, more),
+    // A side view, thick: across, x: how far it lies to one side, hole: side views of what is cut out of it, fine: see carve().
+    slab: (kind, hex, pts, thick, { x = 0, bevel = 0.006, steps = 2, hole = [], fine, ...more } = {}) => put(kind, carve(round(pts), hole.map(round), thick, bevel, steps, fine).translate(x, 0, 0), hex, more),
     // A tube or a stick along the barrel, from one place to the other. r2: thinner or thicker at its end.
     rod: (kind, hex, from, to, z, r, { x = 0, r2 = r, seg = 14, edge = min(0.006, r * 0.3) } = {}) => put(kind, turned([[0, from], [r - edge, from], [r, from + edge], [r2, to - edge], [r2 - edge, to], [0, to]], seg).translate(x, 0, z), hex, { worn: 0.1, fade: 0.1 }),
     // The same with a shape of its own: [how thick, how far along].

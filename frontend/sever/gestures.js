@@ -52,6 +52,13 @@ export function createGestures(h) {
   const clouds = Array.from({ length: 7 }, () => { const o = new T.Sprite(h.keep(new T.SpriteMaterial({ map: h.light.steam, depthWrite: false, fog: false, transparent: true, opacity: 0 }))); o.visible = false; o.renderOrder = 8; scene.add(o); return { o, t: 1, all: 1 }; });
   function cloud(p, hex, { size = 60, up = 0.12, sec = 1.1, thick = 0.4 } = {}) { const c = clouds.reduce((a, b) => (a.t / a.all > b.t / b.all ? a : b)); Object.assign(c, { t: 0, all: sec, p: p.clone(), up, size, thick, side: (Math.random() - 0.5) * 0.05 }); c.o.material.color.setHex(hex); c.o.material.rotation = Math.random() * 6; }
 
+  // Hot iron lights up everything around it: its light breathes, and now and then a thread of smoke rises.
+  const fires = [];
+  function fire(q, name, a, b, wide, power, hex = 0xffffff) {
+    const all = (q.fires ??= {}), f = (all[name] ??= (() => { const o = new T.Sprite(h.keep(new T.SpriteMaterial({ map: h.light.glow, blending: T.AdditiveBlending, depthWrite: false, depthTest: false, fog: false, opacity: 0 }))), v = { o, t: Math.random() * 9, smoke: 0.4 }; o.renderOrder = 5; q.body.add(o); fires.push(v); return v; })());
+    f.o.position.set(-0.02, a - q.c.y, b - q.c.z); f.o.scale.setScalar(wide); f.o.material.color.setHex(hex); f.power = power; f.o.visible = power > 0.01;
+  }
+
   // ---------- how a thing changes ----------
   // Every corner of a group on the paper, [along, down], as it was drawn, wherever it has been moved since; g: a group of the part q.
   const m5 = new T.Matrix4(), p5 = V();
@@ -115,7 +122,11 @@ export function createGestures(h) {
       come: (g, u, line) => along(g, q, u, line, false),
       go: (g, u, line) => along(g, q, u, line, true),
       fade: (g, v) => fade(g, v),
+      // The light of something hot, as wide as said around this place, and how strong it is: 0 puts it out.
+      fire: (name, a, b, wide, power, hex) => fire(q, name, a, b, wide, power, hex),
       quake: when((n = 1) => { h.quake(n); h.buzz(20); }),
+      // A blow so hard that everything on the bench jumps.
+      hop: when((n = 1) => { h.hop?.(n); for (const b of bits) if (b.lies) { b.lies = false; b.v.set((Math.random() - 0.5) * 0.12, (0.25 + Math.random() * 0.35) * n, (Math.random() - 0.5) * 0.12); } }),
       sparks: when((a, b, n = 6, hex = 0xffd890) => h.fly(...world(a, b, top()).toArray(), n, 190 / S, hex)),
       chip: when((a, b, n = 2, hex = 0xe0b67c, more) => chip(world(a, b, top()), n, hex, more)),
       dust: when((a, b, n = 1, hex = 0xd8c8a8) => { for (let i = 0; i < n; i++) cloud(world(a, b, top()), hex, { size: 46, up: 0.03, sec: 0.7, thick: 0.34 }); }),
@@ -391,8 +402,9 @@ export function createGestures(h) {
         sign.rotation.y = -t * 2.6;
         sign.material.opacity = grip ? 0.22 : 0.45 + 0.3 * sin(t * 5);
       } else if (step.do === "pull") {
-        const v = u, [a, b] = [step.from[0] + (step.to[0] - step.from[0]) * v, step.from[1] + (step.to[1] - step.from[1]) * v], p = spots(...step.from, top), z = spots(...step.to, top), l = hypot(z[0] - p[0], z[1] - p[1]) || 1;
-        setAt(a, b); aim(spec?.turn ?? 0.5);
+        // hand(u): where the tool is and how it is turned, if what he pulls at does not go straight.
+        const v = u, [a, b, w] = step.hand ? step.hand(v) : [step.from[0] + (step.to[0] - step.from[0]) * v, step.from[1] + (step.to[1] - step.from[1]) * v], p = spots(...step.from, top), z = spots(...step.to, top), l = hypot(z[0] - p[0], z[1] - p[1]) || 1;
+        setAt(a, b); aim(w ?? spec?.turn ?? 0.5);
         want = { how: "pull", at: p, dir: [(z[0] - p[0]) / l, (z[1] - p[1]) / l], long: max(44, l * 0.92) * 1.06, free: true };
         const go = (((t * 0.9) % 1) * 18 - 9) / S;
         sign.position.copy(sign.userData.home).add(V(want.dir[0] * go, 0, want.dir[1] * go));
@@ -456,6 +468,7 @@ export function createGestures(h) {
       heap.setMatrixAt(b.i, m4.compose(b.p, new T.Quaternion().setFromEuler(b.r), b.s));
     }
     if (any) heap.instanceMatrix.needsUpdate = true;
+    for (const f of fires) { f.t += dt; f.o.material.opacity = f.power * (1 + 0.08 * sin(f.t * 6.1) + 0.05 * sin(f.t * 13.7)); if (f.power > 0.3 && f.o.parent && (f.smoke -= dt) < 0) { f.smoke = 0.3 + Math.random() * 0.5; const p = f.o.getWorldPosition(V()); p.x += (Math.random() - 0.5) * f.o.scale.x * 0.4; cloud(p, 0xe8ddd0, { size: 30, up: 0.15, sec: 1.3, thick: 0.1 }); } }
     for (const q of clouds) { if (q.t >= q.all) { q.o.visible = false; continue; } q.t += dt; const v = min(1, q.t / q.all); q.o.visible = true; q.o.position.set(q.p.x + q.side * v, q.p.y + q.up * v, q.p.z - q.up * 0.4 * v); q.o.scale.setScalar((q.size * (0.5 + v)) / S); q.o.material.opacity = q.thick * sin(v * P); }
   }
   return { start, set, play, tick, small, ctx, seen: (w) => seen.add(kindOf(w)), dispose() { heap.geometry.dispose(); heap.material.dispose(); heap.dispose(); } };
