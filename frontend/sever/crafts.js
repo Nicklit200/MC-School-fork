@@ -24,7 +24,7 @@ export function createCrafts(g) {
   function swift(t, k) {
     let n = 0, top = 0, end = "";
     while (labor.mineOf(s, t) && labor.fits(s, k)) { const r = labor.piece(s, t); end = r.end; for (const v of r.got) if (v.top) top += v.n; else n += v.n; if (!r.got.length) break; }
-    for (let i = labor.extra(k, n / labor.batch(k)); i > 0; i--) n += labor.gift(s, k).n;
+    for (let lots = n / labor.batch(k), i = labor.yieldOf(lots, 1) - lots; i > 0; i--) n += labor.gift(s, k).n;
     if (n) { g.made(k, n); counted(s, k); }
     return { n, top, end };
   }
