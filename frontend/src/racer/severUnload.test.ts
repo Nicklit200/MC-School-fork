@@ -155,7 +155,12 @@ const until = async (fn: () => boolean) => { for (let i = 0; i < 400 && !fn(); i
     s.riding = 'bike'
     for (let i = 0; i < 30; i++) run(DT)
     expect(g.panel.mode).toBe(null)
+    // Nor while he gets into his car: nobody is held up in the middle of it.
     s.riding = ''
+    const busy = vi.spyOn(g.cars, 'busy', 'get').mockReturnValue(true)
+    for (let i = 0; i < 30; i++) run(DT)
+    expect(g.panel.mode).toBe(null)
+    busy.mockRestore()
     for (let i = 0; i < 60 && !g.panel.mode; i++) run(DT)
     expect(g.panel.mode).toBe('stock')
   })

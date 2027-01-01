@@ -940,8 +940,8 @@ let mate = null, homeAt = 0;
 let laden = 0;
 function unpack(dt) {
   if (s.zone) return void (laden = 0);
-  // A room that is just growing is looked at first.
-  if (s.wave || combat > 0 || job || placing || mate || panel.mode || s.riding || runner || bubble.busy || growth.busy || moment.on || workshop.busy || base.on) return void (laden = 0.45);
+  // A room that is just growing is looked at first, and nobody is held up while he gets into his car.
+  if (s.wave || combat > 0 || job || placing || mate || panel.mode || s.riding || runner || bubble.busy || growth.busy || moment.on || workshop.busy || base.on || cars.busy || saddle.busy) return void (laden = 0.45);
   if ((laden -= dt) > 0) return;
   laden = 0;
   if (s.count["open:chest"] && spoils(s).length) panel.open("stock", { home: true, onClose: () => changed() });

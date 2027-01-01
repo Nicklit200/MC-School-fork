@@ -235,7 +235,8 @@ describe('Sever riding in the game', () => {
   const ALL = ['bor', 'quarry', 'depot', 'farm', 'hospital', 'town', 'bunker', 'city', 'oak', 'deep', 'black']
   // Beside it, as he would walk up to it, and on it by the hand button.
   const beside = (k: string) => { const o = k === 'grom' ? g.cars.grom : find(k), u = k === 'grom' ? o.m.hw + 0.45 : 0.9, v = k === 'grom' ? o.m.door : 0, c = cos(o.rot), n = sin(o.rot); Object.assign(s, { x: o.x + u * c + v * n, z: o.z + v * c - u * n }) }
-  const mount = (k: string) => { beside(k); run(0.15); g.use(); run(k === 'grom' ? 1.4 : 0.9) }
+  // He has looked at what he brought home, and now he gets on.
+  const mount = (k: string) => { if (g.panel.mode) g.panel.close(true); beside(k); run(0.15); g.use(); run(k === 'grom' ? 1.4 : 0.9) }
   const on = () => (g.cars.drives ? 'grom' : g.saddle.on), at = () => (g.cars.drives ? g.cars.grom : g.saddle.body)
   // The page goes away and comes back.
   const again = () => { const raw = JSON.stringify(s); for (const k of Object.keys(s)) delete s[k]; Object.assign(s, inv.restore(raw, null)); g.load(); empty() }
