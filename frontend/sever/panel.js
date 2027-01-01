@@ -1,7 +1,7 @@
 // Full screen windows: inventory, storehouse, stations, journal, map, settings.
 import { gradeOf, gradeTag } from "./rarity.js";
-import { ITEMS, BUFFS, SLOTS, RECIPES, BUILDS, madeAt, ZONES, CHAPTERS, STEPS, LOOKS, SHEET, GRADES, FROM, FIXES, FOLK, SPOT, WEARS, LEVELS, STANDS, FORT, forged } from "./data.js";
-import { POCKETS, enough, hasOne, replaced, slotCount, shift, split, tidy, pour, equip, pass, unequip, dress, slotOf, guard, buffed, lasts, level, maxHp, cureOf, count, missing, progress, howFar, note, sumOf, built, fortHp, upgrade, repair, isFort, packSize, canMend, mend, leftOf, staffed, levelOf, nextLevel, canRaise, raise, rollCost } from "./inventory.js";
+import { ITEMS, BUFFS, SLOTS, RECIPES, BUILDS, madeAt, ZONES, CHAPTERS, STEPS, LOOKS, SHEET, GRADES, FROM, FIXES, FOLK, SPOT, LEVELS, STANDS, FORT, forged } from "./data.js";
+import { POCKETS, enough, hasOne, replaced, slotCount, shift, split, tidy, pour, equip, pass, unequip, dress as putOnBest, slotOf, guard, buffed, lasts, level, maxHp, cureOf, count, missing, progress, howFar, note, sumOf, built, fortHp, upgrade, repair, isFort, packSize, canMend, mend, leftOf, staffed, levelOf, nextLevel, canRaise, raise, rollCost } from "./inventory.js";
 import { glyph, mark, sign } from "./icons.js";
 import { play, setVolume } from "./sound.js";
 import { isGun, num, shots, sureOf } from "./guns.js";
@@ -10,7 +10,7 @@ import * as pit from "./campfire.js";
 import { arrange, barnOf, boxes, loads, many, most, packed, room, spoils, stow, unload, used, where, wider } from "./stock.js";
 import { form, guest, heard, jobOf, lines, lives, met, nameOf, open as led } from "./people.js";
 import { IDS, PARTS as PLACES, can as canBuild, later, levelOf as levelOfPart, partOf } from "./estate.js";
-import { createPack } from "./pack.js";
+import { CLASSES, classOf, createPack } from "./pack.js";
 import { aims, inLine, windfall } from "./haul.js";
 import { afar, mountOf } from "./cycle.js";
 import { WHOLE7, errand as object, heard as calledUp } from "./vault.js";
@@ -35,11 +35,10 @@ import { PICTURES } from "./data.js";
 import { enter, takers } from "./keypad.js";
 import * as voice from "./notes.js";
 
-// What lies at home by its use: the round buttons beside the shelves.
-const KINDS = { all: ["Все вещи", "all"], raw: ["Материалы", "logs"], arms: ["Оружие и инструменты", "sword"], food: ["Еда и лекарства", "food"], wear: ["Одежда и броня", "shirt"] };
-export const kindOf = (k) => { const it = ITEMS[k]; return WEARS.includes(it.slot) ? "wear" : it.slot || it.carry ? "arms" : it.food || it.water || it.quick ? "food" : "raw"; };
+// What lies at home by its use: the same tabs as when he packs, see pack.js.
+const KINDS = { all: ["Все", "all"], ...CLASSES };
 // Where a thing can be at home, with its glyph and in words.
-const SPOTS = { chest: ["shelf", "на складе"], bag: ["pack", "в рюкзаке"], closet: ["shirt", "в шкафу"], gear: ["hand", "уже в руках"] };
+const SPOTS = { chest: ["shelf", "на складе"], bag: ["pack", "в рюкзаке"], gear: ["hand", "уже в руках"] };
 // What nobody puts anywhere by hand any more.
 const FORTS = [...FORT, "floor"];
 // Rows of the second sheet of pictures.
@@ -57,7 +56,7 @@ export function createPanel(g) {
     return n < 0 ? '<i class="art' + rare + '" style="background-image:url(' + g.icon(k) + ')' + extra + '"></i>'
       : '<i class="art sheet' + rare + '" style="background-position:' + ((n % 4) * 100) / 3 + "% " + (Math.floor(n / 4) * 100) / 3 + "%" + extra + '"></i>';
   };
-  const listOf = (where) => (where === "bag" || where === "mine" ? s.bag : where === "closet" ? s.closet : BOXES[where] ? boxes(s)[where] : where === "chest" || mode === "stock" ? s.chest : store?.list);
+  const listOf = (where) => (where === "bag" || where === "mine" ? s.bag : BOXES[where] ? boxes(s)[where] : where === "chest" || mode === "stock" ? s.chest : store?.list);
   // So many places has the best backpack.
   const MOST = Math.max(...Object.values(ITEMS).filter((v) => v.slot === "back").map((v) => v.cells || 0));
   // The boxes of what he rides, as they stand under his backpack when he comes home. goes: what one tap would put on the shelves now.
@@ -117,25 +116,22 @@ export function createPanel(g) {
   }
   function container() {
     const n = store.list.length;
-    return '<section class="store' + (n > 15 ? " deep" : "") + '"><header>' + art(store.only ? "jacket" : store.art || store.list.art || "crate") + "<h2>" + store.name + "</h2><span>" + store.list.filter(Boolean).length + " / " + n + '</span></header><div class="bin">' + grid("store", store.list, 0, n) + "</div>" +
-      '<p class="note">' + (at(sel) ? '<b class="named ' + gradeOf(at(sel).k) + '">' + ITEMS[at(sel).k].name + "</b> " + gradeTag(at(sel).k) + "<br>" + fixing(at(sel)) + ready(at(sel)) + about(at(sel).k) : store.only ? "Сюда кладут одежду, броню и рюкзаки. Коснитесь вещи дважды, чтобы переложить её." : "Коснитесь вещи дважды, чтобы переложить её.") + "</p><footer>" + (store.only ? btn("dress", "Надеть лучшее", "teal wide", ![...store.list, ...s.bag].some((o) => o && ITEMS[o.k].def)) : btn("takeall", "Взять всё", "teal wide", !store.list.some(Boolean))) + btn("sortstore", glyph("sort"), "square teal") + (store.find ? "" : btn("putall", "Сложить всё", "teal wide", !s.bag.some((o) => o && (!store.only || store.only.includes(ITEMS[o.k].slot))))) + "</footer></section>";
+    return '<section class="store' + (n > 15 ? " deep" : "") + '"><header>' + art(store.art || store.list.art || "crate") + "<h2>" + store.name + "</h2><span>" + store.list.filter(Boolean).length + " / " + n + '</span></header><div class="bin">' + grid("store", store.list, 0, n) + "</div>" +
+      '<p class="note">' + (at(sel) ? '<b class="named ' + gradeOf(at(sel).k) + '">' + ITEMS[at(sel).k].name + "</b> " + gradeTag(at(sel).k) + "<br>" + fixing(at(sel)) + ready(at(sel)) + about(at(sel).k) : "Коснитесь вещи дважды, чтобы переложить её.") + "</p><footer>" + btn("takeall", "Взять всё", "teal wide", !store.list.some(Boolean)) + btn("sortstore", glyph("sort"), "square teal") + (store.find ? "" : btn("putall", "Сложить всё", "teal wide", !s.bag.some(Boolean))) + "</footer></section>";
   }
-  // The storehouse: everything at home in one list, always in order, and a round button for every kind of thing. The
-  // wardrobe keeps the clothes: whoever looks for them finds them here as well.
-  const lies = (kind) => kind === "all" || s.chest.some((o) => o && kindOf(o.k) === kind) || (kind === "wear" && s.closet.some(Boolean));
-  const only = (where, list, kind) => '<div class="cells">' + list.map((o, i) => (o && (!kind || kindOf(o.k) === kind) ? cell(where, i, o) : "")).join("") + "</div>";
+  // The storehouse: everything at home in one list, always in order, and a tab for every kind of thing.
+  const lies = (kind) => kind === "all" || s.chest.some((o) => o && classOf(o.k) === kind);
+  const only = (where, list, kind) => '<div class="cells">' + list.map((o, i) => (o && (!kind || classOf(o.k) === kind) ? cell(where, i, o) : "")).join("") + "</div>";
   // One thing in three lines: its name and numbers beside those of what he uses now, a word about it unless that only tells
   // the numbers again, what it is needed for.
   const brief = (o) => { const it = ITEMS[o.k], old = ITEMS[s.gear[it.slot]?.k], what = facts(o.k, o) + (!old ? "" : it.def ? ", на вас " + old.def + "%" : it.slot === "weapon" && !it.power && !old.power ? ", в руках " + old.dmg : ""), to = it.dmg || it.def ? [] : aims(s, o.k, uses(o.k)); return fixing(o) + '<b class="named ' + gradeOf(o.k) + '">' + it.name + "</b> " + gradeTag(o.k) + (what ? ", " : ". ") + what + (it.hp > 0 && /\d/.test(it.note) ? "" : (what ? ". " : "") + it.note) + (to.length ? "<br>" + inLine("Для чего", to, " и другое") : ""); };
   function stock() {
-    const { all, n, free, mark } = load(), mine = !!sel && !athome(sel[0]), o = at(sel), loot = goes.size > 0, it = o && ITEMS[o.k], kinds = Object.entries(KINDS).filter(([k]) => lies(k));
-    if (!lies(sift)) sift = "all";
-    const bin = sift === "all" ? grid("store", s.chest, 0, s.chest.length) : (s.chest.some((v) => v && kindOf(v.k) === sift) ? only("store", s.chest, sift) : "") + (sift === "wear" && s.closet.some(Boolean) ? "<h3>В шкафу для одежды</h3>" + only("closet", s.closet) : "");
+    const { all, n, free, mark } = load(), mine = !!sel && !athome(sel[0]), o = at(sel), loot = goes.size > 0, it = o && ITEMS[o.k];
+    const bin = sift === "all" ? grid("store", s.chest, 0, s.chest.length) : lies(sift) ? only("store", s.chest, sift) : '<p class="bare">Пусто</p>', tabs = '<nav class="classes">' + Object.entries(KINDS).map(([k, [name, icon]]) => '<button data-op="sift:' + k + '" aria-label="' + name + '" aria-pressed="' + (k === sift) + '"' + (k === sift ? ' class="on"' : "") + (lies(k) || k === sift ? "" : " disabled") + ">" + glyph(icon) + "</button>").join("") + "</nav>";
     const hint = mark === "full" ? "<b>Склад полон.</b> Новое останется в рюкзаке. " + wider(s) + ", и места станет больше." : mark ? "<b>Осталось " + num(free, "место", "места", "мест") + ".</b> " + wider(s) + "." : loot ? "Можно и закрыть: тогда всё останется в рюкзаке." : "Станции берут материалы прямо отсюда.";
-    return '<section class="store deep stock" data-drop="store"><div class="rack"><header>' + art(built(s, "barn") ? "barn" : "box") + "<h2>Склад</h2>" + (sift === "all" ? "" : "<small>" + KINDS[sift][0] + "</small>") + '<span class="' + mark + '">' + n + " / " + all + '</span></header><i class="line fill ' + mark + '"><i style="width:' + Math.min(100, (100 * n) / all) + '%"></i></i><div class="bin">' + bin + "</div>" +
+    return '<section class="store deep stock" data-drop="store">' + tabs + '<div class="rack"><header>' + art(built(s, "barn") ? "barn" : "box") + "<h2>Склад</h2>" + (sift === "all" ? "" : "<small>" + KINDS[sift][0] + "</small>") + '<span class="' + mark + '">' + n + " / " + all + '</span></header><i class="line fill ' + mark + '"><i style="width:' + Math.min(100, (100 * n) / all) + '%"></i></i><div class="bin">' + bin + "</div>" +
       '<p class="note">' + (word || (o ? brief(o) : hint)) + "</p><footer>" +
-      (home && unpacked ? btn("close", "Готово", "gold wide") : o && !mine ? btn("fetch", "Взять", "gold wide") + (usable(it) ? btn("use", verb(it), "teal wide") : "") + (canMend(s, o) && leftOf(o) < 1 ? btn("mend", glyph("craft"), "square teal", !!missing(s, FIXES[o.k]).length) : "") + btn("trash", trash ? "Точно?" : glyph("trash"), "square" + (trash ? " red" : "")) : (o ? btn("fetch", "На склад", "gold wide") : (loot && mark !== "full") || barnOf(s)?.grade ? "" : btn("more", glyph("plus") + "Улучшить склад", mark === "full" || canBuild(s, "store") ? "gold wide" : "wide")) + (loot ? btn("unload", glyph("pack") + "Разгрузить рюкзак", o || mark === "full" ? "teal wide" : "gold wide") : spare() ? btn("unload", "Сложить всё", "teal wide") : "")) + "</footer></div>" +
-      (kinds.length > 2 ? '<nav class="sift">' + kinds.map(([k, [name, icon]]) => '<button data-op="sift:' + k + '" aria-label="' + name + '" aria-pressed="' + (k === sift) + '"' + (k === sift ? ' class="on"' : "") + ">" + glyph(icon) + "</button>").join("") + "</nav>" : "") + "</section>";
+      (home && unpacked ? btn("close", "Готово", "gold wide") : o && !mine ? btn("fetch", "Взять", "gold wide") + (usable(it) ? btn("use", verb(it), "teal wide") : "") + (canMend(s, o) && leftOf(o) < 1 ? btn("mend", glyph("craft"), "square teal", !!missing(s, FIXES[o.k]).length) : "") + btn("trash", trash ? "Точно?" : glyph("trash"), "square" + (trash ? " red" : "")) : (o ? btn("fetch", "На склад", "gold wide") : sift === "wear" && !loot ? btn("dress", "Надеть лучшее", "gold wide", !s.chest.some((v) => v && ITEMS[v.k].def)) : (loot && mark !== "full") || barnOf(s)?.grade ? "" : btn("more", glyph("plus") + "Улучшить склад", mark === "full" || canBuild(s, "store") ? "gold wide" : "wide")) + (loot ? btn("unload", glyph("pack") + "Разгрузить рюкзак", o || mark === "full" ? "teal wide" : "gold wide") : spare() ? btn("unload", "Сложить всё", "teal wide") : "")) + "</footer></div></section>";
   }
   // home: he has just come home, unpacked: and has put away what he brought. What he sees then are his own things on their way: each of them
   // flies from its cell to where it lies now.
@@ -157,7 +153,7 @@ export function createPanel(g) {
   // Is there anything to put away? Weapons and tools stay with him.
   const spare = () => s.bag.some((o) => o && !["weapon", "gun", "knife"].includes(ITEMS[o.k].slot)) || Object.values(loads(s)).some((l) => l?.some(Boolean));
   // How much of a thing he has, and where. After he has made some the number there jumps.
-  const spots = (k) => ({ chest: s.zone ? 0 : sumOf(s.chest, k), bag: sumOf(s.bag, k), closet: s.zone ? 0 : sumOf(s.closet, k), gear: Object.values(s.gear).reduce((a, o) => a + (o?.k === k ? o.n : 0), 0) });
+  const spots = (k) => ({ chest: s.zone ? 0 : sumOf(s.chest, k), bag: sumOf(s.bag, k), gear: Object.values(s.gear).reduce((a, o) => a + (o?.k === k ? o.n : 0), 0) });
   const have = (k) => { const list = Object.entries(spots(k)).filter(([, n]) => n); return list.length ? '<p class="have">У вас' + list.map(([w, n]) => '<i class="' + (made?.k === k && made.to.includes(w) ? "new" : "") + '" aria-label="' + SPOTS[w][1] + ": " + n + '">' + glyph(SPOTS[w][0]) + n + "</i>").join("") + "</p>" : ""; };
   const answer = (k) => (made?.k === k ? '<b class="won">' + (made.line ? made.line + "</b>" : "Готово" + (made.n > 1 ? ", " + made.n : "") + ": " + (k === "knife" && made.to[0] === "gear" ? "уже на поясе" : SPOTS[made.to[0] || "bag"][1]) + "</b>") : "");
   // What it takes: how much of it there is, and how much is needed for so many.
@@ -298,7 +294,7 @@ export function createPanel(g) {
     return '<section class="plan narrow"><header>' + glyph("gear") + "<h2>Настройки</h2></header>" + bar("music", "Музыка и природа") + bar("sfx", "Звуки") +
       '<div class="stack">' + btn("help", "Как играть") + btn("trial", "Проба забега") + btn("steady", "Камера в забеге: " + (s.steady ? "ровно" : "покачивание")) + btn("face", "Изменить внешность") + btn("full", "На весь экран") + btn("leave", "Выйти к играм") + btn("reset", trash ? "Точно начать заново?" : "Новая игра", trash ? "red" : "") + (takers.size ? btn("code", "Ввести код") : "") + (voice.listens() === null ? "" : btn("mic", "Микрофон: " + (voice.listens() ? "включён" : "выключен"))) + '</div><p class="note">' + (g.saved() ? "Прогресс сохраняется в этом браузере." : "Хранилище браузера недоступно: прогресс не сохранится.") + "</p></section>";
   }
-  const HELP = [["Забег сквозь туман", "Между домом и другими местами герой бежит сам. Палец слева или справа, A и D: уклониться. Стреляет только круглая кнопка, всегда в ближайшего зомби. Здоровье то же, что и в игре, броня бережёт его и здесь. С собой оружие и нож, а лечитесь тем, что во второй руке или в рюкзаке. Перевязка идёт пару секунд, большая аптечка дольше: герой сбавляет ход и не стреляет. Перед дорогой пустую руку можно наполнить одним касанием, прямо со склада. Чем ближе зомби, тем проще попасть, а после промаха можно выстрелить ещё раз. Перед дорогой видно, на сколько она зачищена. Кого вы застрелили на бегу, тот не вернётся, если вы добежали. На 100% бежать больше не нужно, и откроются места дальше"], ["Две руки", "Первая рука бьёт, во вторую можно положить что угодно: бинт, ещё одно оружие, второй ствол, еду. У неё своя кнопка рядом с ударом, на клавиатуре G: битой она бьёт, стволы меняет местами, еду съедает. Всё, что при вас, видно на герое: топор и бита в руках или на поясе, пистолет в кобуре, автомат на ремне, винтовка за спиной"], ["Если вы погибли", "Вне дома это всерьёз, и в тумане, и на любой карте: всё, что лежало в рюкзаке, пропадает. То, что в обеих руках, одежда и сам рюкзак остаются, и то, чего второй раз не найти, как чертежи «Грома». Велосипед, мотоцикл и «Гром» вернутся домой, и всё, что лежало в их багажнике, тоже. Во дворе вы ничего не теряете. В забеге можно нажать паузу и повернуть назад: рюкзак цел, но убитые не в счёт"], ["Кухня", "На плите в доме готовят блюда. Каждое даёт усиление на несколько минут: быстрее бег, больше здоровья, сильнее удар. Действует только последнее блюдо, и в забеге тоже"], ["База", "Кнопка с домом: весь ваш дом перед вами, поверните его пальцем. Коснитесь части дома или картинки внизу: видно, какой она станет, что даст, что для неё нужно и кто должен жить у вас. Одна кнопка, и она вырастает на своём месте сама. Ставить ничего не надо"], ["Забор и Орда", "Частокол, кирпич со сталью, каменная стена с башней. Орда ломает секции и ворота, стрелять можно прямо через щели. Повреждённое место чинят рукой, а всё сразу в «Базе»"], ["Дом", "В шкафу хранят одежду и броню: «Надеть лучшее» переоденет вас сразу. На диване восстанавливают здоровье"], ["Ресурсы", "Всё отрастает примерно за 12 минут игры. Если вернуться раньше, часть деревьев, руды и кустов ещё не выросла"], ["Деревья", "Каждое дерево можно срубить топором. Дома растут только сосны. Берёзы ищите в Сосновом бору, дубы на Тихой ферме, клёны в городке и у больницы"], ["Закрытые двери", "Доски отрывают ломом, решётки режут дисковой пилой с отрезным диском. Для решёток нужен «Взломщик» 3 ступени, для сейфов 5"], ["Обыск", "Кнопка с лупой: шкафы, холодильники, багажники, полки. Что видно на полке, то и лежит внутри"], ["Этажи", "По лестнице просто идите, вверх или вниз"], ["Городок и больница", "Без каски, бронежилета и оружия там долго не прожить. Шум собирает зомби со всей улицы"], ["Навыки", "За каждый уровень даётся очко. Кнопка со звездой, K: восемь навыков по десять ступеней. Первые пять ступеней стоят по одному очку, остальные по два"], ["Крафт", "Кнопка с инструментами: простые вещи, которые делают руками, топор, кирка, повязки. Всё остальное делают на станках, а станки стоят в комнатах вашего дома"], ["Огнестрел", "Отдельная кнопка с оружием, Q. Герой сам целится в ближнего врага. Кольцо вокруг кнопки показывает, сколько оно ещё прослужит, промах тоже считается. Потом оно ломается, и нужно новое. Точнее всего стрелять вблизи, стоя или пригнувшись"], ["Самопал", "Собирается руками из бревна, гвоздей, болта и изоленты. Быстро разваливается, зато можно сделать где угодно"], ["Станции", "Материалы берутся сами, со склада и из рюкзака. Число на карточке показывает, сколько можно сделать сейчас. Удерживайте плюс, чтобы набрать много"], ["Стройка", "Кнопка с кирпичами на базе. Выберите вещь и нажмите «Разместить»: база откроется сверху. Вещь тянут пальцем, «Повернуть» поворачивает её. Два пальца приближают и отдаляют. «Переставить вещи»: всё, что уже стоит, и мебель старого дома можно передвинуть, повернуть или починить"], ["Переставить вещи", "Кнопка в окне стройки. Коснитесь того, что уже стоит, чтобы передвинуть, повернуть, починить или убрать"], ["Стены", "Подойдите к стене, чтобы улучшить или починить её. Сломанную стену дома и обломки своей можно собрать заново. Стреляют через бойницы и окна"], ["Орда", "Зовите её сиреной, когда готовы. Враги приходят с одной стороны и ломают стены. Обломки остаются на месте, собрать их заново вдвое дешевле"], ["Движение", "Джойстик, на компьютере WASD"], ["Удар", "Круглая кнопка с оружием, пробел. Удерживайте, чтобы бить подряд"], ["Действие", "Кнопка с рукой, E: собрать, обыскать, открыть"], ["Тише", "Ящик скрипит, и враги рядом могут услышать. Пригнитесь, чтобы открыть его тише"], ["Пригнуться", "Кнопка с фигурой, Ctrl или X. Вас хуже замечают, первый удар сильнее"], ["Авто", "F: герой сам собирает всё вокруг и защищается"], ["Инструменты", "Ветки, камни и траву берут руками. Для сосен нужен топор, для валунов и руды кирка"], ["Еда и вода", "Если они на нуле, здоровье тает. Сытый герой лечится сам"], ["Зелёная граница", "Дойдите до неё и перейдите, чтобы выбрать другое место. Других выходов нет"], ["Клавиши", "I рюкзак, C крафт, B стройка, J журнал, H лечение, Esc закрыть. В стройке: R повернуть, Enter поставить, Esc отмена"]];
+  const HELP = [["Забег сквозь туман", "Между домом и другими местами герой бежит сам. Палец слева или справа, A и D: уклониться. Стреляет только круглая кнопка, всегда в ближайшего зомби. Здоровье то же, что и в игре, броня бережёт его и здесь. С собой оружие и нож, а лечитесь тем, что во второй руке или в рюкзаке. Перевязка идёт пару секунд, большая аптечка дольше: герой сбавляет ход и не стреляет. Перед дорогой пустую руку можно наполнить одним касанием, прямо со склада. Чем ближе зомби, тем проще попасть, а после промаха можно выстрелить ещё раз. Перед дорогой видно, на сколько она зачищена. Кого вы застрелили на бегу, тот не вернётся, если вы добежали. На 100% бежать больше не нужно, и откроются места дальше"], ["Две руки", "Первая рука бьёт, во вторую можно положить что угодно: бинт, ещё одно оружие, второй ствол, еду. У неё своя кнопка рядом с ударом, на клавиатуре G: битой она бьёт, стволы меняет местами, еду съедает. Всё, что при вас, видно на герое: топор и бита в руках или на поясе, пистолет в кобуре, автомат на ремне, винтовка за спиной"], ["Если вы погибли", "Вне дома это всерьёз, и в тумане, и на любой карте: всё, что лежало в рюкзаке, пропадает. То, что в обеих руках, одежда и сам рюкзак остаются, и то, чего второй раз не найти, как чертежи «Грома». Велосипед, мотоцикл и «Гром» вернутся домой, и всё, что лежало в их багажнике, тоже. Во дворе вы ничего не теряете. В забеге можно нажать паузу и повернуть назад: рюкзак цел, но убитые не в счёт"], ["Кухня", "На плите в доме готовят блюда. Каждое даёт усиление на несколько минут: быстрее бег, больше здоровья, сильнее удар. Действует только последнее блюдо, и в забеге тоже"], ["База", "Кнопка с домом: весь ваш дом перед вами, поверните его пальцем. Коснитесь части дома или картинки внизу: видно, какой она станет, что даст, что для неё нужно и кто должен жить у вас. Одна кнопка, и она вырастает на своём месте сама. Ставить ничего не надо"], ["Забор и Орда", "Частокол, кирпич со сталью, каменная стена с башней. Орда ломает секции и ворота, стрелять можно прямо через щели. Повреждённое место чинят рукой, а всё сразу в «Базе»"], ["Дом", "Одежда и броня висят на складе: «Надеть лучшее» переоденет вас сразу. На диване восстанавливают здоровье"], ["Ресурсы", "Всё отрастает примерно за 12 минут игры. Если вернуться раньше, часть деревьев, руды и кустов ещё не выросла"], ["Деревья", "Каждое дерево можно срубить топором. Дома растут только сосны. Берёзы ищите в Сосновом бору, дубы на Тихой ферме, клёны в городке и у больницы"], ["Закрытые двери", "Доски отрывают ломом, решётки режут дисковой пилой с отрезным диском. Для решёток нужен «Взломщик» 3 ступени, для сейфов 5"], ["Обыск", "Кнопка с лупой: шкафы, холодильники, багажники, полки. Что видно на полке, то и лежит внутри"], ["Этажи", "По лестнице просто идите, вверх или вниз"], ["Городок и больница", "Без каски, бронежилета и оружия там долго не прожить. Шум собирает зомби со всей улицы"], ["Навыки", "За каждый уровень даётся очко. Кнопка со звездой, K: восемь навыков по десять ступеней. Первые пять ступеней стоят по одному очку, остальные по два"], ["Крафт", "Кнопка с инструментами: простые вещи, которые делают руками, топор, кирка, повязки. Всё остальное делают на станках, а станки стоят в комнатах вашего дома"], ["Огнестрел", "Отдельная кнопка с оружием, Q. Герой сам целится в ближнего врага. Кольцо вокруг кнопки показывает, сколько оно ещё прослужит, промах тоже считается. Потом оно ломается, и нужно новое. Точнее всего стрелять вблизи, стоя или пригнувшись"], ["Самопал", "Собирается руками из бревна, гвоздей, болта и изоленты. Быстро разваливается, зато можно сделать где угодно"], ["Станции", "Материалы берутся сами, со склада и из рюкзака. Число на карточке показывает, сколько можно сделать сейчас. Удерживайте плюс, чтобы набрать много"], ["Стройка", "Кнопка с кирпичами на базе. Выберите вещь и нажмите «Разместить»: база откроется сверху. Вещь тянут пальцем, «Повернуть» поворачивает её. Два пальца приближают и отдаляют. «Переставить вещи»: всё, что уже стоит, и мебель старого дома можно передвинуть, повернуть или починить"], ["Переставить вещи", "Кнопка в окне стройки. Коснитесь того, что уже стоит, чтобы передвинуть, повернуть, починить или убрать"], ["Стены", "Подойдите к стене, чтобы улучшить или починить её. Сломанную стену дома и обломки своей можно собрать заново. Стреляют через бойницы и окна"], ["Орда", "Зовите её сиреной, когда готовы. Враги приходят с одной стороны и ломают стены. Обломки остаются на месте, собрать их заново вдвое дешевле"], ["Движение", "Джойстик, на компьютере WASD"], ["Удар", "Круглая кнопка с оружием, пробел. Удерживайте, чтобы бить подряд"], ["Действие", "Кнопка с рукой, E: собрать, обыскать, открыть"], ["Тише", "Ящик скрипит, и враги рядом могут услышать. Пригнитесь, чтобы открыть его тише"], ["Пригнуться", "Кнопка с фигурой, Ctrl или X. Вас хуже замечают, первый удар сильнее"], ["Авто", "F: герой сам собирает всё вокруг и защищается"], ["Инструменты", "Ветки, камни и траву берут руками. Для сосен нужен топор, для валунов и руды кирка"], ["Еда и вода", "Если они на нуле, здоровье тает. Сытый герой лечится сам"], ["Зелёная граница", "Дойдите до неё и перейдите, чтобы выбрать другое место. Других выходов нет"], ["Клавиши", "I рюкзак, C крафт, B стройка, J журнал, H лечение, Esc закрыть. В стройке: R повернуть, Enter поставить, Esc отмена"]];
   // As he stands before a mirror: two signs above him, on both sides what can be chosen, a ring below him that says he can be turned.
   // What he has turned at last is lit up. His name is as wide as it is written, so the pencil stands right behind it.
   let picked = "";
@@ -469,7 +465,7 @@ export function createPanel(g) {
     // He comes back from the table: here he reads that it is ready and where it lies. His next tap counts at once.
     if (o.made) { answered(o.made.k, o.made.n, o.made.to, o.made.line); since = -1e9; }
     trash = false;
-    sift = "all";
+    sift = KINDS[o.tab] ? o.tab : "all";
     word = "";
     lately = -1e3;
     onClose = o.onClose || null;
@@ -529,14 +525,11 @@ export function createPanel(g) {
     g.changed();
     return r;
   }
-  // The wardrobe takes clothes and armour only.
-  const fitsIn = (o) => !store?.only || !o || store.only.includes(ITEMS[o.k].slot) || (g.say("Сюда кладут только одежду, броню и рюкзаки"), false);
   function transfer(a, b) {
     if (kitted()) return void kit.move(a, b);
     const o = at(a);
     if (!o || same(a, b)) return false;
     // Changing places works both ways, so both things have to fit.
-    if (mode === "store" && ((b[0] === "store" && a[0] !== "store" && !fitsIn(o)) || (a[0] === "store" && b[0] === "bag" && at(b)?.k !== o.k && !fitsIn(at(b))))) return false;
     let ok = false;
     // On the shelves everything finds its place by itself, and what comes from there takes the place he chose.
     if (mode === "stock" && (athome(a[0]) || athome(b[0]))) { if (!athome(a[0])) putAway(a); else if (b[0] === "bag") fetch(a, b[1]); return false; }
@@ -554,14 +547,14 @@ export function createPanel(g) {
     if (ok) play(b[0] === "gear" ? "equip" : "drop");
     return ok;
   }
-  const athome = (where) => ["store", "chest", "closet"].includes(where);
+  const athome = (where) => ["store", "chest"].includes(where);
   // One thing onto the shelves, or as much of it as finds a place.
   function putAway(ref) {
-    const list = listOf(ref[0]), o = list[ref[1]], hung = sumOf(s.closet, o.k), rest = tracked(() => { const n = stow(s, o.k, o.n, o.w); list[ref[1]] = n ? { ...o, n } : null; return n; });
+    const list = listOf(ref[0]), o = list[ref[1]], rest = tracked(() => { const n = stow(s, o.k, o.n, o.w); list[ref[1]] = n ? { ...o, n } : null; return n; });
     play(rest ? "full" : "drop");
-    word = rest ? "<b>Склад полон.</b> " + wider(s) + ", и места станет больше." : sumOf(s.closet, o.k) > hung ? "<b>" + ITEMS[o.k].name + "</b> теперь в шкафу для одежды." : "";
+    word = rest ? "<b>Склад полон.</b> " + wider(s) + ", и места станет больше." : "";
   }
-  // From the shelves or the wardrobe into the backpack. j: the cell he let go of it over, if there is room.
+  // From the shelves into the backpack. j: the cell he let go of it over, if there is room.
   function fetch(ref, j) {
     const list = listOf(ref[0]), i = +ref[1], o = list[i], free = j !== undefined && (!s.bag[j] || s.bag[j].k === o.k);
     const rest = tracked(() => { if (free) shift(list, i, s.bag, +j); if (list[i]) { const one = [list[i]]; pour(one, 1, s.bag, slotCount(s)); list[i] = one[0]; } const n = list[i]?.n || 0; arrange(s); return n; });
@@ -573,9 +566,8 @@ export function createPanel(g) {
     if (!o) return;
     if (mode === "stock") { (athome(ref[0]) ? fetch : putAway)(ref);
     } else if (mode === "store") {
-      if (ref[0] !== "store" && !fitsIn(o)) return;
       const from = listOf(ref[0]), to = ref[0] === "store" ? s.bag : store.list, limit = ref[0] === "store" ? slotCount(s) : store.list.length, one = [o];
-      tracked(() => { if (!pour(one, 1, to, limit)) g.say(ref[0] === "store" ? "Ваш инвентарь полон" : store.only ? "Шкаф полон" : "Ящик полон"); from[ref[1]] = one[0]; });
+      tracked(() => { if (!pour(one, 1, to, limit)) g.say(ref[0] === "store" ? "Ваш инвентарь полон" : "Ящик полон"); from[ref[1]] = one[0]; });
       play("drop");
     } else useItem(ref);
     sel = null;
@@ -641,8 +633,8 @@ export function createPanel(g) {
         g.changed();
       }
     } else if (cmd === "takeall") { const all = tracked(() => pour(store.list, store.list.length, s.bag, slotCount(s))); play("pick"); if (all && (store.loot || store.once)) return close(); if (!all) g.say("Ваш инвентарь полон"); }
-    else if (cmd === "putall") { if (!tracked(() => pour(s.bag, slotCount(s), store.list, store.list.length, (o) => (store.only ? !store.only.includes(ITEMS[o.k].slot) : ITEMS[o.k].slot === "weapon" || isGun(o.k))))) g.say(store.only ? "Шкаф полон" : "Ящик полон"); play("drop"); }
-    else if (cmd === "dress") { if (tracked(() => dress(s))) { play("equip"); g.say("Надето лучшее из того, что есть"); } else g.say("На вас уже лучшее"); }
+    else if (cmd === "putall") { if (!tracked(() => pour(s.bag, slotCount(s), store.list, store.list.length, (o) => ITEMS[o.k].slot === "weapon" || isGun(o.k)))) g.say("Ящик полон"); play("drop"); }
+    else if (cmd === "dress") { if (tracked(() => putOnBest(s))) { play("equip"); g.say("Надето лучшее из того, что есть"); } else g.say("На вас уже лучшее"); }
     // What he puts together part by part has a picture of its own: the button opens it, or a second tap on its card.
     else if (cmd === "rig" || (cmd === "recipe" && a === recipe && rig.opens(s, a))) { play("click"); return g.rig(a); }
     else if (cmd === "recipe") { recipe = a; times = 1; made = null; part = ""; }

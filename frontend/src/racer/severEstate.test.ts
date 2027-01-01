@@ -40,7 +40,7 @@ const rich = (more: object = {}) => {
   E.sync(s)
   return s
 }
-const tally = (s: any) => { const all: Record<string, number> = {}; for (const l of [s.bag, s.chest, s.closet, ...s.built.map((b: any) => b.store || [])]) for (const o of l) if (o) all[o.k] = (all[o.k] || 0) + o.n; return all }
+const tally = (s: any) => { const all: Record<string, number> = {}; for (const l of [s.bag, s.chest, ...s.built.map((b: any) => b.store || [])]) for (const o of l) if (o) all[o.k] = (all[o.k] || 0) + o.n; return all }
 const dice = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
 const world = (s: any) => createWorld(new Group(), s, true) as any
 const again = (s: any) => inv.restore(JSON.stringify(s), null) as any
@@ -174,7 +174,7 @@ describe.each(Object.entries(STAGES))('Sever estate: the ways when it is %s', (_
   for (const o of w.objects) if (o.rig) o.r = 0
   it('lets the hero reach everything he can use', () => {
     for (const o of w.objects) {
-      if (!['bench', 'gunbench', 'saw', 'furnace', 'smithy', 'smeltery', 'sawmill', 'barn', 'garage', 'carbay', 'pot', 'coop', 'siren', 'radio', 'mine', 'chest', 'smallbox', 'box', 'wardrobe', 'cabinet', 'stove', 'sofa', 'board', 'well', 'fire', 'truck', 'field'].includes(o.t)) continue
+      if (!['bench', 'gunbench', 'saw', 'furnace', 'smithy', 'smeltery', 'sawmill', 'barn', 'garage', 'carbay', 'pot', 'coop', 'siren', 'radio', 'mine', 'chest', 'stand', 'smallbox', 'box', 'wardrobe', 'stove', 'sofa', 'board', 'well', 'fire', 'truck', 'field'].includes(o.t)) continue
       expect(before(w, o), o.t + ' ' + [o.x, o.z]).toBeTruthy()
     }
   })

@@ -99,7 +99,7 @@ export function createOrders(g) {
     const can = hands ? most(s, k) : 0, n = one ? 1 : Math.max(1, Math.min(times, top(k) || 1)), mineN = Math.min(n, Math.max(1, can)), m = Math.min(n, works.MOST), p = works.plan(s, k, m), no = home ? works.refuses(s, k, m) : "", lack = Object.keys(p.lack), cheap = works.price(k, m, t);
     const line = (i) => {
       // What lies in his backpack counts as well: at home the masters take it from there, too.
-      const has = count(s, i), once = r.cost[i] * n, less = cheap[i], lies = sumOf(s.chest, i) + sumOf(s.closet, i) + (s.zone ? 0 : sumOf(s.bag, i)), self = home && lies < less && works.standOf(s, i) === t && !lack.length, short = r.order || (home && !hands) ? lies < less && !self : has < once;
+      const has = count(s, i), once = r.cost[i] * n, less = cheap[i], lies = sumOf(s.chest, i) + (s.zone ? 0 : sumOf(s.bag, i)), self = home && lies < less && works.standOf(s, i) === t && !lack.length, short = r.order || (home && !hands) ? lies < less && !self : has < once;
       return '<div class="' + (short ? "short" : "") + '">' + art(i) + "<span>" + ITEMS[i].name + (short && source(i) ? "<small>" + source(i) + "</small>" : "") + "</span>" + (hall ? "<b>" + has + "</b>" + (r.order ? "" : '<b class="' + (has < once ? "no" : "") + '">' + once + "</b>") + '<b class="' + (self ? "does" : lies < less ? "no" : "") + '">' + less + "</b>" : "<b>" + has + " / " + once + "</b>") + "</div>";
     };
     const order = Object.keys(r.cost).sort((a, b) => (count(s, a) >= r.cost[a] * n) - (count(s, b) >= r.cost[b] * n));

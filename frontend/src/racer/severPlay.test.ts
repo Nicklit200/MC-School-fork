@@ -674,12 +674,13 @@ describe('Sever storehouse in the game', () => {
   })
 
   it('takes what he picks up in the yard at once, says so, and shows it', () => {
-    const o = near('stick'), fill = () => near('chest').fill
-    expect(fill()).toBe(0)
+    const o = near('stick'), store = g.world.store
+    expect([store.shown.length, store.waiting]).toEqual([0, 0])
     Object.assign(s, { x: o.x + 0.5, z: o.z })
     g.use(o)
     run(1)
-    expect([of(s.chest, 'log'), of(s.bag, 'log'), fill()]).toEqual([1, 0, 1])
+    // It hops to its place in the storehouse as soon as he walks in there.
+    expect([of(s.chest, 'log'), of(s.bag, 'log'), store.waiting]).toEqual([1, 0, 1])
     expect([...document.querySelectorAll('#floats span')].at(-1)?.textContent).toBe('+1 Сосновое бревно на склад')
     // On full shelves it goes into the backpack.
     s.chest.fill({ k: 'stone', n: 20 })

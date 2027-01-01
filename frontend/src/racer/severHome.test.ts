@@ -51,23 +51,22 @@ describe('Sever house', () => {
     expect(way(1.25)).toBeGreaterThan(way(1) * 1.2)
   })
 
-  it('keeps clothes and armour in the wardrobe, where recipes find them', () => {
+  it('keeps clothes and armour in the storehouse, where recipes find them', () => {
     const s = inv.fresh()
-    Object.assign(s.closet, { 0: inv.make('vest'), 1: inv.make('cap'), 2: inv.make('helmet') })
+    s.chest = [inv.make('vest'), inv.make('cap'), inv.make('helmet')]
     expect(WEARS).toEqual(['head', 'body', 'legs', 'feet', 'back'])
-    // At home the wardrobe counts like every other box, on a trip it is far away.
+    // At home it counts, on a trip it is far away.
     expect(inv.count(s, 'vest')).toBe(1)
     expect(inv.count({ ...s, zone: 2 }, 'vest')).toBe(0)
     // The best of everything goes on, what he wore before stays there.
     expect(inv.dress(s)).toBe(2)
-    expect([s.gear.head.k, s.gear.body.k, s.closet.filter(Boolean).map((o: any) => o.k).sort()]).toEqual(['helmet', 'vest', ['cap', 'jacket']])
+    expect([s.gear.head.k, s.gear.body.k, s.chest.filter(Boolean).map((o: any) => o.k).sort()]).toEqual(['helmet', 'vest', ['cap', 'jacket']])
     expect(inv.dress(s)).toBe(0)
     // A better piece in the backpack counts as well, what he wore goes there.
     s.bag[4] = inv.make('armor')
     expect([inv.dress(s), s.gear.body.k, s.bag[4].k]).toEqual([1, 'armor', 'vest'])
-    // A game from before the wardrobe gets one.
-    const { closet: _, buff: __, ...old } = s
-    const now = inv.restore(JSON.stringify(old), null)
-    expect([now.closet.length, now.closet.some(Boolean), now.buff]).toEqual([12, false, null])
+    // A game from the days of the wardrobe brings what hung in it along, see severStoreroom.test.ts.
+    const { buff: _, ...old } = s, now = inv.restore(JSON.stringify({ ...old, closet: [inv.make('jeans'), null] }), null)
+    expect([now.closet, inv.count(now, 'jeans'), now.buff]).toEqual([undefined, 1, null])
   })
 })

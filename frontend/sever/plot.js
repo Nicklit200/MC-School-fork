@@ -58,7 +58,7 @@ export const STONES = [[-8.4, -12.9], [2.6, 20.2], [-13.4, 20.2], [20.3, 7.4], [
 // ---------- where everything stands ----------
 // Everything he can use, by part and level: [thing, x, z, turn]. A quarter turn looks east.
 export const AT = {
-  chest: [-3.3, -10.58, 0], closet: [2.7, -10.55, 0], sofa: [-3.45, -8.2, E], board: [-3.42, -4.55, 2.3], radio: [-2.4, -4.55, P], siren: [2.05, -3.72, 0],
+  chest: [-3.3, -10.58, 0], sofa: [-3.45, -8.2, E], board: [-3.42, -4.55, 2.3], radio: [-2.4, -4.55, P], siren: [2.05, -3.72, 0],
   stove: [[4.25, -10.5, 0], [10.3, -7.72, 0], [10.3, -7.72, 0]],
   shelves: { smallbox: [[-2.25, -10.64, 0], [-0.75, -14.62, 0]], chest: [[-3.3, -10.58, 0], [0.4, -14.6, 0]], box: [[0, 0, 0], [1.75, -14.6, 0]], wardrobe: [[0, 0, 0], [3.7, -14.58, 0]] },
   bench: [[-6.9, -8.1, 0], [-9.42, -7.15, E]], gunbench: [-5.5, -10.42, 0],

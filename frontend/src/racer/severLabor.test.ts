@@ -76,8 +76,8 @@ const game = (things: Goods = {}, more: object = {}) => {
   lay(s, things)
   return s
 }
-const of = (s: any, k: string) => inv.sumOf(s.chest, k) + inv.sumOf(s.closet, k) + inv.sumOf(s.bag, k)
-const goods = (s: any) => { const m: Goods = {}; const add = (o: Goods) => { for (const [k, n] of Object.entries(o)) m[k] = (m[k] || 0) + n }; add(stock.tally([...s.chest, ...s.closet, ...s.bag])); for (const b of [...s.built, s.stove]) add(b.mine?.took || {}); for (const o of Object.values(s.orders) as any[]) { for (const q of [...o.jobs, ...(o.extra ? [o.extra] : [])]) add(q.now?.took || {}); for (const q of o.ready || []) add({ [q.k]: q.n }) } return m }
+const of = (s: any, k: string) => inv.sumOf(s.chest, k) + inv.sumOf(s.bag, k)
+const goods = (s: any) => { const m: Goods = {}; const add = (o: Goods) => { for (const [k, n] of Object.entries(o)) m[k] = (m[k] || 0) + n }; add(stock.tally([...s.chest, ...s.bag])); for (const b of [...s.built, s.stove]) add(b.mine?.took || {}); for (const o of Object.values(s.orders) as any[]) { for (const q of [...o.jobs, ...(o.extra ? [o.extra] : [])]) add(q.now?.took || {}); for (const q of o.ready || []) add({ [q.k]: q.n }) } return m }
 const again = (s: any) => inv.restore(JSON.stringify(s), null) as any
 // What was put on the fire before metal had a game of its own burns alone, see crafts.js.
 const before = (s: any, t: string) => { delete labor.mineOf(s, t).own }
@@ -231,7 +231,7 @@ describe('Sever own work', () => {
         }
         const now = goods(s)
         for (const q of new Set([...Object.keys(want), ...Object.keys(now)])) expect(now[q] || 0, n + ' step ' + i + ' act ' + act + ' ' + q).toBe(want[q] || 0)
-        for (const l of [s.chest, s.bag, s.closet]) for (const o of l) if (o) expect(o.n > 0 && o.n <= (ITEMS[o.k].max || 1), o.k + o.n).toBe(true)
+        for (const l of [s.chest, s.bag]) for (const o of l) if (o) expect(o.n > 0 && o.n <= (ITEMS[o.k].max || 1), o.k + o.n).toBe(true)
       }
       // The only things that may appear out of a master's hands are the ones left over of a batch.
       for (const q of seen.keys()) expect(labor.batch(q), q).toBeGreaterThan(1)
