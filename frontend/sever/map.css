@@ -4,7 +4,8 @@
 .mapping #hud { display: none; }
 #overlay.view-map { background: none; padding: 0; }
 .view-map .window { position: static; display: block; height: 100%; max-height: none; }
-.view-map .atlas { position: absolute; inset: 0; overflow: hidden; cursor: grab; }
+/* Its signs stay below the card and its button, also the one he has chosen. */
+.view-map .atlas { position: absolute; inset: 0; isolation: isolate; overflow: hidden; cursor: grab; }
 .view-map .atlas.drag { cursor: grabbing; }
 /* Darker towards the corners, so that the names can be read and it looks deep. */
 .view-map .atlas:before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 42% 48%, transparent 52%, #07100ea8 118%); }
