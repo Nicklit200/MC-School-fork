@@ -2,6 +2,7 @@
 // Who waits in the fog is in crowd.js, the picture in fog.js. Everything here works without a screen.
 import { WILD, act, cells, dice, lay, scatter, stroll, widthAt } from "./crowd.js";
 import { SOFT, alight, break8, bumped, plough, runOver } from "./ramming.js";
+import { beginChase, ridden, stepChase } from "./chase.js";
 
 // How a run on foot feels. Metres and seconds. side: how far he can go to each side of the middle, ease: until he is at full
 // speed sideways, brake: until he stands again. appear: a silhouette, clear: everything can be seen, heard: how far a
@@ -297,11 +298,13 @@ export const opensWith = (road) => Object.values(ROADS).filter((r) => isRun(r) &
 // between two shots. calm: after so many seconds without a shot the next one always hits. noisy: how far a shot is heard.
 // tour: the road is free, and he rides the last stretch of it for the joy of it. Nothing can happen to him there: no tree stands
 // in his way, nobody gets hold of him, no blow counts. TOUR: so many seconds. kit: what hangs on his motorcycle.
+// On the bicycle and on the motorcycle a road that is not free is a chase with rules of its own, see chase.js. first: his very first one.
 export const TOUR = 12;
-export function startRun(s, road, back = false, seed = 1, { by = "", knife = false, hp = 100, max = 100, armor = 0, rise = false, quick = 1, aim = null, rate = 0, calm = 0, noisy = 13, smooth = 1, car = null, kit = null, tour = false } = {}) {
+export function startRun(s, road, back = false, seed = 1, { by = "", knife = false, hp = 100, max = 100, armor = 0, rise = false, quick = 1, aim = null, rate = 0, calm = 0, noisy = 13, smooth = 1, car = null, kit = null, tour = false, first = false } = {}) {
   // mild: what is different on this road for the car, so that it gets there without a ram as well. calm: the same for his feet,
   // on the very first road, where he has nothing to shoot with yet.
   let feel = feelOf(road, by, car?.kit || kit), soft = feel.car ? road.mild : feel === RUN ? road.calm : null; if (soft) feel = { ...feel, ...soft };
+  if (!tour && !feel.car && feel.speed > 8) feel = ridden(feel, kit);
   const rnd = dice(seed * 7919 + 13), living = left(s, road).reduce((a, b) => a + b, 0), share = living / total(road);
   const run = {
     id: "run" + seed, road: road.id, by, back, smooth, m: 0, x: 0, vx: 0, hp: Math.max(1, Math.min(max, hp)), max, armor, rise, quick, mercy: 0, balm: 0, cure: null, gait: 1, slow: 0, t: 0, wait: 0, shots: 0, aim, rate: rate || RUN.rate, calm, noisy, last: -1e3, luck: dice(seed ^ 0x5bd1e995), knife: knife ? 1 : 0, held: null, killed: [], state: "run", free: false,
@@ -322,6 +325,7 @@ export function startRun(s, road, back = false, seed = 1, { by = "", knife = fal
     Object.assign(run, { tour: true, from, m: from, living: 0, dense: 0, next: Infinity, wild: [], things: feel.car ? run.things.filter((o) => SOFT.includes(o.k) && o.z > from + 20) : [] });
     stroll(run, road, feel, from);
   }
+  if (feel.chase) beginChase(run, road, feel, first);
   ahead(run, road, feel);
   return run;
 }
@@ -349,12 +353,12 @@ export function fair(x, foes, time, feel = RUN) {
   return free.some(([a, b]) => b - a >= feel.room - feel.touch && (x >= a && x <= b ? 0 : Math.min(Math.abs(a - x), Math.abs(b - x))) <= reach);
 }
 
-const say = (run, list, t, f) => list.push({ t, id: f?.id, side: f ? Math.sign(f.x - run.x) || 1 : 0 });
+export const say = (run, list, t, f) => list.push({ t, id: f?.id, side: f ? Math.sign(f.x - run.x) || 1 : 0 });
 // Whoever hears a shot turns round and comes.
 function wake(run, x, z, far, tell) {
   for (const f of run.near) if (["stand", "drift", "lie"].includes(f.do) && f.state !== "down" && Math.hypot(f.x - x, f.z - z) < far) { f.do = f.do === "lie" ? "rise" : "turn"; f.t = 0; f.deaf = false; tell("wake", f); }
 }
-function drop(run, f) {
+export function drop(run, f) {
   f.state = "down";
   f.fell = f.z;
   run.killed.push(f.id);
@@ -363,7 +367,9 @@ function drop(run, f) {
 }
 // One step of the clock. input: dir -1, 0 or 1, shoot with the id of a zombie, stab while one of them
 // holds the hero, heal with what a bandage gives. Returns what happened.
-export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, heal = 0, long = 0, boost = false } = {}, dt = RUN.step) {
+export function stepRun(run, input = {}, dt = RUN.step) {
+  if (run.chase) return stepChase(run, input, dt);
+  const { dir = 0, shoot = null, armed = 0, stab = false, heal = 0, long = 0, boost = false } = input;
   const out = [], road = ROADS[run.road], feel = run.feel || feelOf(road, run.by), { car } = run, fire = feel.car ? car : run.trim;
   if (run.state !== "run") return out;
   run.t += dt;
@@ -492,7 +498,7 @@ export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, h
 }
 // He is off: what it costs, and that he lies there for a while. Armour is made for teeth: against the ground and against his
 // own handlebar it helps only half as much.
-function fall(run, out, f, feel) {
+export function fall(run, out, f, feel) {
   const n = Math.max(1, Math.round(feel.fall * (feel.hurt || 1) * (1 - run.armor / 200)));
   run.hp = Math.max(0, run.hp - n);
   Object.assign(run, { off: { t: 0, id: f.id }, vx: 0 });
@@ -503,7 +509,7 @@ function fall(run, out, f, feel) {
 }
 // He rides into somebody. A small one flies aside and stays there, a big one throws him, unless there is a ram before the wheel or fire
 // in the pipes: then he flies as well, high and far. True when he is off.
-function ram(run, out, f, feel) {
+export function ram(run, out, f, feel) {
   const { kit, boost } = run.trim, huge = f.look === "heavy", hot = boost > 0, big = huge && !kit.ram && !hot, n = run.tour || hot ? 0 : Math.max(1, Math.round((huge ? feel.shove : feel.ram) * (feel.hurt || 1) * (1 - run.armor / 200)));
   f.flung = Math.sign(f.x - run.x) || f.side;
   if (!big) { drop(run, f); run.rammed++; if (huge || hot) Object.assign(f, { over: 0, high: huge ? 1.3 : 0.9, speed: huge ? 1.28 : run.pace }); }
@@ -518,7 +524,7 @@ function ram(run, out, f, feel) {
   return false;
 }
 // He bursts and takes everybody around him along. Too near, and the hero gets his share.
-function blast(run, out, f) {
+export function blast(run, out, f) {
   say(run, out, "blast", f);
   for (const o of run.near) if (o.state !== "down" && o.state !== "past" && o !== f && Math.hypot(o.x - f.x, o.z - f.z) < WILD.blast) { drop(run, o); say(run, out, "torn", o); }
   if (f.z - run.m > WILD.clear || run.mercy > 0) return;
@@ -537,11 +543,11 @@ function bite(run, out, f, part = 1) {
   if (!run.hp && run.rise) { run.rise = false; run.hp = Math.round(run.max / 2); say(run, out, "rise"); }
 }
 // The shortest way of the origin to the straight line between two points.
-function gap(ax, az, bx, bz) {
+export function gap(ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz, t = l ? Math.max(0, Math.min(1, -(ax * dx + az * dz) / l)) : 0;
   return Math.hypot(ax + dx * t, az + dz * t);
 }
-export const canShoot = (run, f) => { const away = f.z - run.m; return !run.feel?.car && (f.state === "seen" || f.state === "grab") && away > 0 && away <= feelOf(ROADS[run.road], run.by).range && f.do !== "lurk"; };
+export const canShoot = (run, f) => { const away = f.z - run.m; return !run.feel?.car && (f.state === "seen" || f.state === "grab") && away > (run.chase ? 2.2 : 0) && away <= (run.chase ? run.feel : feelOf(ROADS[run.road], run.by)).range && f.do !== "lurk"; };
 
 // The end of an attempt. Only a run to the far end counts, and it counts once. Everybody he has got is one less, around
 // the landmark where he fell or, if nobody is left there, around the next one.

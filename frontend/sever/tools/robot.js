@@ -3,6 +3,7 @@
 import { dice, widthAt } from "../crowd.js";
 import { ROADS, canShoot, feelOf, startRun, stepRun } from "../roads.js";
 import { LIGHT, SOFT } from "../ramming.js";
+import { RIDERS, rider } from "./rider.js";
 
 export const KINDS = { sleepy: { react: 0.8, sees: 12, err: 0.55 }, normal: { react: 0.45, sees: 18, err: 0.3 }, good: { react: 0.3, sees: 22, err: 0.15 } };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -83,10 +84,10 @@ export function robot({ react, sees, err = 0.2, seed = 1, shoots = false }) {
 
 // One whole run. dir: a finger that only ever does this. Returns the run and what happened on the way.
 export function go(road, { kind = "normal", seed = 1, back = false, dir = null, s = {}, shots = 0, step, react, sees, err, ...hero } = {}) {
-  const run = startRun(s, road, back, seed, hero), bot = dir === null ? robot({ ...(KINDS[kind] || { react, sees, err }), seed, shoots: shots > 0 }) : () => ({ dir }), log = {};
+  const run = startRun(s, road, back, seed, hero), bot = dir !== null ? () => ({ dir }) : run.chase ? rider({ ...(RIDERS[kind] || { react, err }), seed, shoots: shots > 0 }) : robot({ ...(KINDS[kind] || { react, sees, err }), seed, shoots: shots > 0 }), log = {};
   let first = null, most = 0;
   while (run.state === "run") {
-    for (const e of stepRun(run, bot(run, shots), step)) { log[e.t] = (log[e.t] || 0) + 1; if (e.t === "shot" || e.t === "miss") shots--; if ((e.t === "hurt" || e.t === "held") && first === null) first = run.m; }
+    for (const e of stepRun(run, bot(run, shots), step)) { log[e.t] = (log[e.t] || 0) + 1; if (e.t === "shot" || e.t === "miss") shots--; if ((e.t === "hurt" || e.t === "held" || e.t === "grip") && first === null) first = run.m; }
     let n = 0;
     for (const f of run.near) if (f.state === "seen" || f.state === "grab") n++;
     most = Math.max(most, n);

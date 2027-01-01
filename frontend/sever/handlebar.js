@@ -21,6 +21,8 @@ export function handlebar() {
   b.cyl("*metal", STEEL, 0, -0.035, -0.115, 0.036, 0.075, 14, 0.03, P / 2).cyl("*metal", 0xb8bcb8, 0, -0.03, -0.155, 0.04, 0.014, 14, 0.04, P / 2).box("*metal", STEEL, 0, -0.05, -0.05, 0.014, 0.014, 0.1);
   // The bell: a bright dome with a small lever.
   b.box("*metal", 0xb8bcb8, -0.175, 0.006, -0.012, 0.028, 0.014, 0.026).lathe("*metal", 0xfff4d8, [[0.027, 0], [0.026, 0.008], [0.021, 0.018], [0.012, 0.025], [0, 0.028]], -0.175, 0.02, -0.012, 14).rod("*metal", STEEL, -0.175, 0.012, -0.012, -0.138, 0.018, 0.012, 0.0035, 5).ball("plain", DARK, -0.136, 0.018, 0.014, 0.007, 0.005, 0.007, 7, 5);
+  // A round mirror on a thin stalk, on his left: what is in it is drawn by chaseview.js.
+  b.rod("*metal", STEEL, -0.262, 0.004, 0.022, -0.29, 0.07, -0.03, 0.0058, 6).rod("*metal", STEEL, -0.29, 0.07, -0.03, -0.335, 0.11, -0.066, 0.0055, 6).cyl("*metal", 0x3a3e3e, -0.352, 0.162, -0.052, 0.074, 0.02, 18, 0.058, P / 2, 0.24);
   const bar = b.mesh();
   all.add(bar);
   // The wheel and its mudguard, further down and ahead.
@@ -38,7 +40,7 @@ export function handlebar() {
   all.add(front);
   all.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; o.renderOrder = 6; } });
   return {
-    all,
+    all, glass: { at: all, x: -0.3495, y: 0.162, z: -0.0395, r: 0.07, turn: 0.24 },
     // steer: from -1 to 1. wobble: how badly he has lost his balance.
     move(steer, wobble, metres, clock) {
       wheel.rotation.x = -metres / R;
