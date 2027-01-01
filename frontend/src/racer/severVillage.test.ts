@@ -117,8 +117,10 @@ describe('Sever levels', () => {
       for (const [i, { who, cost, gives }] of list.entries()) {
         rich(s, cost)
         s.folk = {}
-        expect([inv.canRaise(s, b), inv.raise(s, b), inv.levelOf(s, t)], t).toEqual([false, false, i + 1])
-        s.folk = home(who)
+        // The weaving room is his own: nobody has to live here for it.
+        if (who) expect([inv.canRaise(s, b), inv.raise(s, b), inv.levelOf(s, t)], t).toEqual([false, false, i + 1])
+        else expect(t).toBe('loom')
+        s.folk = who ? home(who) : {}
         for (const k of gives) expect(inv.staffed(s, RECIPES[k]), k).toBe(false)
         expect([inv.canRaise(s, b), inv.raise(s, b), inv.levelOf(s, t)], t).toEqual([true, true, i + 2])
         for (const k of gives) expect(inv.staffed(s, RECIPES[k]), k).toBe(true)

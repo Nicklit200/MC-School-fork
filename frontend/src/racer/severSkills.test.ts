@@ -149,9 +149,9 @@ describe('Sever skills: the game does what their page says', () => {
   })
 
   it('craftsman: so much quicker by hand, at the station and on the building site, and so often there are two', () => {
-    const takes = () => { s.built = [{ t: 'bench', x: 5, z: 5, rot: 0 }]; s.chest.fill(null); s.bag.fill(null); inv.put(s.chest, 15, 'ingot', 9); inv.put(s.chest, 15, 'tape', 3); inv.put(s.chest, 15, 'hide', 3); expect(labor.start(s, 'bench', 'vest')).toBe(true); let t = 0; while (inv.count(s, 'vest') < 1) { labor.toil(s, 'bench', 0.05); t += 0.05 } delete s.built[0].mine; return t }
+    const takes = () => { s.built = [{ t: 'bench', x: 5, z: 5, rot: 0 }]; s.chest.fill(null); s.bag.fill(null); inv.put(s.chest, 15, 'log', 9); inv.put(s.chest, 15, 'nails', 3); expect(labor.start(s, 'bench', 'bat')).toBe(true); let t = 0; while (inv.count(s, 'bat') < 1) { labor.toil(s, 'bench', 0.05); t += 0.05 } delete s.built[0].mine; return t }
     const plain = takes(), pace = site.pace(s, 'house')
-    expect(plain).toBeCloseTo(labor.ownOf('vest'), 0)
+    expect(plain).toBeCloseTo(labor.ownOf('bat'), 0)
     for (const n of [1, 5, 10]) {
       know('smith', n)
       const { now } = page('smith'), part = 1 - now[0] / 100

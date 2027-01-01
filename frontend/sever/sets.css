@@ -7,7 +7,11 @@
 .list h3.set > i > * { width: 0.5em; height: 0.5em; border-radius: 1px; background: rgb(var(--rare) / 0.22); }
 .list h3.set > i > b { background: rgb(var(--rare)); box-shadow: 0 0 5px rgb(var(--rare) / 0.7); }
 /* What the room becomes next lies over them, no higher than a line: the clothes are what he has come for. */
-.view-craft .list .card.slim { grid-column: 1 / -1; flex-direction: row; justify-content: flex-start; gap: 0.6em; min-height: 0; padding: 0.1em 0.6em; opacity: 0.85; text-align: left; }
+.view-craft .list .card.slim { grid-column: 1 / -1; flex-direction: row; justify-content: flex-start; gap: 0.6em; min-height: 2.5em; padding: 0.1em 0.6em; opacity: 0.85; text-align: left; }
+/* What a piece costs him needs the whole line: there the pin is only its sign. */
+.make .blue.worn small { padding-right: 1.6em; }
+.make .blue.worn .pinner { padding: 0.5em; border-radius: 50%; }
+.make .blue.worn .pinner span { display: none; }
 .view-craft .list .card.slim > .art { width: 2.3em; height: 2.3em; flex: none; margin: 0; }
 .plan p b.named:is(.r2, .r3, .r4, .r5), .note b.named:is(.r2, .r3, .r4, .r5) { color: rgb(var(--rare)); }
 /* Beside his protection: a boot for how fast he is, an ear for how far he is heard, each with an arrow when it differs from a shirt. */

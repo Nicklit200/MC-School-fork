@@ -7,7 +7,7 @@ import { bonesArm, bonesFoot, bonesHead, bonesPants, bonesTrunk } from "./man.js
 import { ARMY, BACK, CORNER, FORK, FRONT, HIGH, KNEEROW, LOOSE, LOW, MID, PADS, SEAT, SIDE, TALL, TUCKED, add, arm, bar, bonesCoat, box, buckle, cuff, follows, girdle, into, lady, last, led, leg, legs, mouth, onto, shaft, shoe, short, sky, sole, strap, turned, under } from "./wear1.js";
 import { SHOULDER, above, cloth, cube, fit, flat, head, inward, loop, neckEnd, open, pair, plate, ring, shell, shine, slab, sleeve, thin, tight } from "./wear2.js";
 
-const { PI, abs, cos, floor, hypot, sign, sin } = Math, D = PI / 180;
+const { PI, abs, cos, floor, hypot, max, sign, sin } = Math, D = PI / 180;
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = hypot(...a) || 1; return a.map((v) => v / l); };
 
 // ---------- many small ones ----------
@@ -17,6 +17,12 @@ export const many = (bodies) => bodies.flat();
 export const leaf = (p, along, out, long, wide, lift = 0.012) => {
   const l = unit(along), s = unit(cross(l, out)), o = cross(s, l), at = (a, b, c) => p.map((v, i) => v + l[i] * a * long + s[i] * b * wide * 0.5 + o[i] * c);
   return [point(4, at(0, 0, 0.003)), [at(0.42, -1, 0.004), at(0.46, 0, 0.015 + lift * 0.5), at(0.42, 1, 0.004), at(0.46, 0, -0.002)], point(4, at(1, 0, lift))];
+};
+// A strip with a pointed end, as they lie over each other like the feathers of a bird: as wide at its top, which nobody sees, as further down, and
+// nearly flat.
+export const tongue = (p, along, out, long, wide, lift = 0.01) => {
+  const l = unit(along), s = unit(cross(l, out)), o = cross(s, l), at = (a, b, c) => p.map((v, i) => v + l[i] * a * long + s[i] * b * wide * 0.5 + o[i] * c), r = (a, w, high) => [at(a, -w, 0.002), at(a, 0.08, high), at(a, w, 0.002), at(a, 0, -0.003)];
+  return [point(4, at(-0.04, 0, 0)), r(0, 0.8, 0.007), r(0.6, 1, 0.008 + lift * 0.5), point(4, at(1, 0.1, lift))];
 };
 // Something round on an axis: [how far along, how thick], it begins and ends with nothing.
 export const spun = (p, along, list, n = 8, turn = 0.5) => {
@@ -103,7 +109,7 @@ const fall = ([y, w, zs, zb], j) => [...SEVEN.map((u, i) => [u * w, y + (j > 4 ?
 const bonesFall = ([x, y]) => { if (y > 1) return bonesTrunk([0, y]); const t = 0.55 * smooth(0.95, 0.7, y) * smooth(0, 0.12, abs(x)); return [["hips", 1 - t], ["thigh", t]]; };
 // A place on it, by how far to the side and how high.
 const behindHim = (u, y) => { let j = 0; while (j < FALL.length - 2 && y < FALL[j + 1][0]) j++; const a = FALL[j], b = FALL[j + 1], t = (a[0] - y) / (a[0] - b[0]); return [u * mix(a[1], b[1], t), y, mix(mix(a[2], b[2], t), mix(a[3], b[3], t), round(u)) - 0.002]; };
-const SHINGLES = [[1.25, [-0.62, -0.22, 0.2, 0.6]], [1.13, [-0.8, -0.42, 0, 0.4, 0.78]], [1.01, [-0.64, -0.22, 0.22, 0.62]], [0.9, [-0.8, -0.4, 0.02, 0.42, 0.8]]].flatMap(([y, l], j) => l.map((u, i) => leaf(behindHim(u, y + (i % 2 ? 0.016 : -0.012)), [u * 0.12 + ((i * 3 + j) % 3) * 0.05 - 0.05, -1, -0.1], [u * 0.35, 0, -1], 0.165 + ((i + j) % 3) * 0.018, 0.074, 0.014)));
+const SHINGLES = [[1.262, [-0.66, -0.34, 0, 0.34, 0.66]], [1.16, [-0.82, -0.5, -0.17, 0.17, 0.5, 0.82]], [1.05, [-0.7, -0.35, 0, 0.35, 0.7]], [0.945, [-0.84, -0.52, -0.18, 0.18, 0.52, 0.84]]].flatMap(([y, l], j) => l.map((u, i) => tongue(behindHim(u, y + (i % 2 ? 0.012 : -0.01)), [u * 0.1 + ((i * 3 + j) % 3) * 0.05 - 0.05, -1, -0.07], [u * 0.35, 0, -1], 0.168 + ((i * 2 + j) % 3) * 0.02, 0.068, 0.012)));
 // Around the cape, near its edge: at which angle and how far down between its two last rings.
 const ON_MANTLE = [24, 52, 78, 104, 130, 158].flatMap((a, k) => [[a, 1, k % 2 ? 0.1 : 0.42], [a + 9, -1, k % 2 ? 0.45 : 0.14]]).map(([a, s, t], k) => { const at = ([X, F, B, yf, ys, yb]) => { const c = cos(a * D), q = abs(c) ** 1.3; return [s * X * abs(sin(a * D)) ** 0.82, mix(ys, c > 0 ? yf : yb, q), (c > 0 ? F : B) * sign(c) * abs(c) ** 0.86]; }, p = at([0.286, 0.176, 0.182, 1.34, 1.4, 1.386]), q = at([0.312, 0.192, 0.2, 1.245, 1.3, 1.262]), v = add(q, p, -1); return leaf(add(p, v, t), [v[0], v[1], v[2]], [p[0], 0.06, p[2]], k % 2 ? 0.13 : 0.108, k % 2 ? 0.058 : 0.046, 0.012); });
 // The long shirt below it, its edge cut into strips as well.
@@ -120,7 +126,11 @@ const cloak = [
   { ...scout, id: "cloak-fall", size: [130, 120], soft: 0.3, bones: bonesFall, rows: lady(FALL.map(fall)), paint: ({ i, j, p }) => (i > 5 && i < 11 ? hue(0x242c19) : over(sky(hue([MOSS, PINE, 0x5c6936, PINE, MOSS, 0x6f7d40][(i * 2 + j) % 6]), p[1], 0.7, 1.4), hue(0x3a4226), 0.45 * smooth(0.95, 0.72, p[1]))), with: ["cloak-fall", "cloak-mantle"] },
   { ...scout, id: "cloak-mantle", size: [170, 80], soft: 0.28, bones: bonesCape, rows: lady(MANTLE), paint: ({ i, j, p }) => (j > 3 ? hue(0x242c19) : sky(scraps(i, j), p[1], 1.2, 1.48)), with: ["cloak-mantle", "cloak-cowl"] },
   { ...scout, id: "cloak-under", size: [150, 30], soft: 0.25, bones: bonesCape, rows: lady(UNDER), paint: ({ i, j }) => (j > 0 ? hue(0x1f2617) : hue([PINE, 0x4f5c33, 0x3e4a29][i % 3])), with: ["cloak-under", "cloak-mantle"] },
-  { ...scout, id: "cloak-leaves", size: [34, 170], soft: 0.1, bones: (p) => (p[1] < 1.235 ? bonesFall(p) : bonesCape(p)), away: [0, 1.2, 0], rows: lady(many([...ON_MANTLE, ...SHINGLES])), paint: (s) => { const k = nth(3)(s), c = k < ON_MANTLE.length ? LEAVES[(k * 2) % 5] : hue([MOSS, FERN, PINE, 0x788644, STRAW, PINE, FERN][(k * 3) % 7]); return over(c, [0, 0, 0], s.b < 0.5 && s.j % 3 < 1 ? 0.18 : 0); }, deep: 0.6 },
+  { ...scout, id: "cloak-leaves", size: [34, 170], soft: 0.1, bones: (p) => (p[1] < 1.235 ? bonesFall(p) : bonesCape(p)), away: [0, 1.2, 0], rows: lady(many([...ON_MANTLE, ...SHINGLES])), paint: (s) => {
+      // The small ones on the mantle have three rows, the strips below it four. Where one lies under the next it is dark.
+      const m = ON_MANTLE.length * 3, low = s.j < m, k = low ? floor(s.j / 3) : ON_MANTLE.length + floor((s.j - m) / 4), row = low ? s.j % 3 : (s.j - m) % 4;
+      return low ? over(LEAVES[(k * 2) % 5], [0, 0, 0], s.b < 0.5 && row < 1 ? 0.18 : 0) : over(hue([MOSS, FERN, PINE, 0x6d7a3e, 0x8a8a4a, PINE, 0x5f6d38][(k * 3) % 7]), [0, 0, 0], 0.42 * max(0, 1 - (row + s.b) / 2));
+    }, deep: 0.6 },
   // Rolled up around his neck.
   { ...scout, id: "cloak-cowl", size: [110, 40], soft: 0.3, bones: () => [["torso", 1]], rows: lady([loop(1.448, 1.48, 0.126, 0.116, 0.132), loop(1.464, 1.502, 0.148, 0.136, 0.154), loop(1.49, 1.528, 0.138, 0.124, 0.145), loop(1.486, 1.52, 0.106, 0.092, 0.114)]), paint: ({ i, j }) => hue(j > 1 ? 0x55632f : [STRAW, 0xa38c50][i % 2]), deep: 0.6 },
   // A tooth of an animal holds it together.
