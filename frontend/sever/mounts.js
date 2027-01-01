@@ -56,6 +56,8 @@ export function bicycle(k, grade = 0) {
   ahead.add("shiny", GUARDS[1], PAINT, AXLE.fore);
   lamp.add("shiny", cyl, 0xc8ced0, [0, 1.0, 0.5], [0.12, 0.1, 0.12], [P / 2, 0, 0]).add("glow", ball, 0xffe7a8, [0, 1.0, 0.555], [0.1, 0.1, 0.03]);
   b.add("shiny", ball, 0xe8c04a, [0.11, 1.15, 0.36], [0.085, 0.07, 0.085]);
+  // A small round mirror on each side, on a stalk as high as his shoulder.
+  for (const s of [-1, 1]) { rod(b, "shiny", [s * 0.17, 1.13, 0.345], [s * 0.235, 1.36, 0.33], 0.016, DARK); b.add("plain", cyl, SKIN, [s * 0.24, 1.42, 0.332], [0.136, 0.022, 0.136], [P / 2 - 0.12, s * -0.12, 0]).add("glow", cyl, 0x93abb3, [s * 0.239, 1.42, 0.318], [0.116, 0.012, 0.116], [P / 2 - 0.12, s * -0.12, 0]); }
   // Two cranks, one up, one down, each with its pedal.
   c.add("shiny", cyl, 0x9aa2a5, [-0.06, low[1], low[2]], [0.21, 0.018, 0.21], [0, 0, P / 2]);
   for (const s of [-1, 1]) { rod(c, "shiny", [s * 0.09, low[1], low[2]], [s * 0.1, low[1] - s * ARM, low[2]], 0.03, 0x9aa2a5); c.add("plain", box, 0x26282a, [s * 0.16, low[1] - s * ARM, low[2]], [0.11, 0.035, 0.09]); }
@@ -131,27 +133,30 @@ function reach(y, z, a, b, way) {
 }
 const THIGH = 0.43, SHIN = 0.46, UPPER = 0.27, LOWER = 0.31;
 // r: his bones, m: what he sits on, k: how far he is on it already, from 0 to 1, pedal: as above, o.lean: how far he lies forward
-// over the handlebar because he is in a hurry, o.look: where his head turns to, o.over: one leg swings over it.
-export function sit(r, m, k, pedal, { hurry = 0, look = 0, over = 0, sway = 0 } = {}) {
-  const [, sy, sz] = m.seat, hy = sy + 0.06, bend = m.bend + hurry * 0.22, mix = (o, axis, v) => { o[axis] += (v - o[axis]) * k; };
+// over the handlebar because he is in a hurry, o.look: where his head turns to, o.over: one leg swings over it. o.stand: how far he stands on the pedals,
+// o.tip: how far his trunk leans to the side, o.twist: how far it turns, o.free: the arm that has something else to do, 0 or 1.
+export function sit(r, m, k, pedal, { hurry = 0, look = 0, over = 0, sway = 0, stand = 0, tip = 0, twist = 0, free = -1 } = {}) {
+  const [, sy, sz] = m.seat, hy = sy + 0.06 + stand * 0.12, fore = stand * 0.12, bend = m.bend + hurry * 0.22 + stand * 0.12, mix = (o, axis, v) => { o[axis] += (v - o[axis]) * k; };
   mix(r.hips.position, "y", hy);
+  if (fore || r.hips.position.z) mix(r.hips.position, "z", fore);
   r.legs.forEach((leg, i) => {
     const s = i ? 1 : -1, a = pedal, low = AXLE.crank, foot = m.crank ? [low[1] - s * ARM * cos(a) + 0.045, low[2] - s * ARM * sin(a)] : [m.pegs[1], m.pegs[2]];
-    const [u, v] = reach(foot[0] - (hy - 0.03), foot[1] - sz, THIGH, SHIN, 1);
+    const [u, v] = reach(foot[0] - (hy - 0.03), foot[1] - sz - fore, THIGH, SHIN, 1);
     mix(leg.up.rotation, "x", u);
     mix(leg.low.rotation, "x", v);
     mix(leg.up.rotation, "z", s * (m.crank ? 0.05 : 0.17));
   });
   if (over > 0) { const leg = r.legs[0]; leg.up.rotation.x += (0.5 - leg.up.rotation.x) * over; leg.up.rotation.z -= over * 1.15; leg.low.rotation.x += (0.7 - leg.low.rotation.x) * over; }
   mix(r.torso.rotation, "x", bend);
-  mix(r.torso.rotation, "y", sway * 0.12);
-  mix(r.torso.rotation, "z", 0);
+  mix(r.torso.rotation, "y", sway * 0.12 + twist);
+  mix(r.torso.rotation, "z", tip);
   mix(r.head.rotation, "x", -bend * 0.75);
   mix(r.head.rotation, "y", look);
   const [w, gy, gz] = m.grips, t = m.bar.rotation.y;
   // Real arms do not get longer in a bend: he goes with the handlebar.
-  if (r.fine) { const far = Math.abs(t) * 0.4; mix(r.torso.rotation, "x", bend + far); mix(r.torso.rotation, "y", sway * 0.12 + t * 0.75); mix(r.head.rotation, "x", -(bend + far) * 0.75); mix(r.head.rotation, "y", look - t * 0.75); }
+  if (r.fine) { const far = Math.abs(t) * 0.4; mix(r.torso.rotation, "x", bend + far); mix(r.torso.rotation, "y", sway * 0.12 + twist + t * 0.75); mix(r.head.rotation, "x", -(bend + far) * 0.75); mix(r.head.rotation, "y", look - t * 0.75); }
   r.arms.forEach((arm, i) => {
+    if (i === free) return;
     const s = i ? 1 : -1, x = s * w * cos(t) + (gz - m.bar.position.z) * sin(t), z = m.bar.position.z + (gz - m.bar.position.z) * cos(t) - s * w * sin(t), y = gy - (hy + 0.435 * cos(bend)), far = z - (sz + 0.435 * sin(bend)), [u, v] = reach(y, far, UPPER, LOWER, -1);
     mix(arm.up.rotation, "x", u - bend);
     mix(arm.low.rotation, "x", v);

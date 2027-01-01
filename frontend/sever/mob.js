@@ -233,12 +233,12 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
         M.makeScale(1.7 * flat, 1, 1.5 * flat).setPosition(p.x, 0.03, p.z + (f.do === "crawl" ? 0.8 : 0));
         shade.setMatrixAt(i, M);
         b.r.g.updateMatrixWorld(true);
-        const e = b.r.head.matrixWorld.elements, on = own ? own.gleam(f) : f.state === "down" || f.do === "lie" ? 0 : 1, to = own && off < 0 ? -2 : 2;
+        const e = b.r.head.matrixWorld.elements, on = own ? own.gleam(f) : f.state === "down" || f.do === "lie" ? 0 : 1;
         for (let k = 0; k < 2; k++) {
           const x = k ? 0.045 : -0.045, y = 0.158, z = 0.135;
           at[j + k * 3] = e[0] * x + e[4] * y + e[8] * z + e[12]; at[j + k * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; at[j + k * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
           // They only shine for somebody who is in front of them.
-          glow[i * 2 + k] = on * max(0, min(1, e[10] * to));
+          glow[i * 2 + k] = on * max(0, min(1, e[10] * 2));
         }
       }
       omens.begin(dt);
@@ -261,8 +261,6 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
     // The head of somebody in the world, or null when he has no body.
     head(f, out) { return f.body ? out.setFromMatrixPosition(f.body.r.head.matrixWorld) : null; },
     get drawn() { let n = 0; for (const b of all) if (b.f) n++; return n; },
-    // What the mirror needs of it, see chaseview.js.
-    bodies: all, spark, shade, gleam,
     clear() { shade.dispose(); alert?.dispose(); for (const m of red.values()) m.dispose(); },
     V,
   };

@@ -24,7 +24,7 @@ export const sideOf = (x, w) => { const u = x / w - 0.5; return Math.abs(u) < 0.
 // by: "moto" when he rides the motorcycle, "grom" when he sits in the car. hung: what hangs on the motorcycle. car: how that one is, { hp, kit, look }, onDent(hp)
 // writes down what it has lost. tour: a short ride over a road that is free, see startRun: no shots, no report at the end, and one
 // tap takes him there at once.
-export function createRunner({ R, s, road, by = "", car = null, hung = null, tour = false, back = false, gun = null, art = "", sound = "shot", quiet = false, shots = () => 0, few = 0, aim = null, rate = 0, calm = 0, knife = 0, steel = "knife", balm = null, hp = 100, max = 100, armor = 0, rise = false, quick = 1, smooth = 1, retry = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, figure = null, grade = 0, onShot, onStab, onHeal, onHurt, onLost, onEnd, onDent }) {
+export function createRunner({ R, s, road, by = "", car = null, hung = null, tour = false, back = false, gun = null, art = "", sound = "shot", quiet = false, shots = () => 0, few = 0, aim = null, rate = 0, calm = 0, knife = 0, steel = "knife", balm = null, hp = 100, max = 100, armor = 0, rise = false, quick = 1, smooth = 1, retry = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, figure, grade = 0, onShot, onStab, onHeal, onHurt, onLost, onEnd, onDent }) {
   const feel = feelOf(road, by, car?.kit || hung), wheels = feel !== RUN, engine = !!feel.engine, run = startRun(s, road, back, seed, { by, knife, hp, max, armor, rise, quick, smooth, aim, rate, calm, noisy: quiet ? 5 : 13, car, kit: hung, tour, first: !!s?.count && !s.count["met:run:scrape"] }), view = createFog({ road, by, back, gun, quiet, mild, steady, car, hung, steel, play, figure, grade, ridden: run.chase ? run.feel : null }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
   view.meet(run);
   // Everything is prepared before the first step, so nothing jerks when somebody comes out of the fog.
@@ -353,7 +353,6 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     if (!paused && !over) { if (run.pack) fizz(); if (!seated()) heart(dt); if (wheels && run.by !== "foot") rush(); if (seated()) { if (!run.wreck) v8(view.dash.revs, { load: run.pace < 0.9 || run.car.boost ? 1 : 0.55, blower: !!run.car.kit.turbo }); } else if (engine && run.by !== "foot") rev(run.off ? (run.off.t > 1.4 ? 0.1 : 0) : Math.min(1.25, 0.12 + view.revs * 0.88 + (run.trim?.boost > 0 ? 0.3 : 0)), run.pace, Math.abs(run.vx) / feel.strafe); }
     if (grown) grow(dt);
     view.move(run, paused ? 0 : dt * (slow > 0 ? 0.42 : 1));
-    view.ride?.mirror(R);
     R.setClearColor(view.scene.fog.color, 1);
     R.render(view.scene, view.cam);
     hud();
@@ -391,14 +390,16 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     dots.forEach((d, i) => d.classList.toggle("off", marks[i].m < run.m || run.free || !quietAt[road.groups.indexOf(marks[i].g)]));
     // Where his backpack stands. What he has he looks for no more, and what lies behind him stays for the next time.
     if (run.pack) { const c = $(".way .flare").classList; c.toggle("got", run.pack.got); c.toggle("off", !run.pack.got && run.m > run.pack.m + 2); }
-    const fire = $(".fire"), blaze = torch();
+    // Whom he could hit is in his sights.
+    const mark = n && !run.held && !over && !run.cure ? target() : null, fire = $(".fire"), blaze = torch();
+    view.aim(mark);
     fire.hidden = !gun || over || !!run.off || inside || tour;
     const hot = $(".boost");
     hot.hidden = over || !blaze;
     if (!hot.hidden) { const { boost, cool } = blaze; hot.classList.toggle("on", !cool); hot.classList.toggle("burns", boost > 0); hot.querySelector(".v").style.strokeDashoffset = String(289 * (boost > 0 ? 1 - boost / break8.FIRE : cool / (break8.FIRE + (inside ? break8.COOL : FIRE.cool)))); }
     if (!$(".combo").hidden && run.t - comboAt > 1.3) $(".combo").hidden = true;
     // The button lights up while somebody is near enough.
-    if (gun) { const left = Math.min(1, n / (few * 5 || 1)), bar = $(".fire b i").style, wide = Math.ceil(left * 100) + "%"; if (bar.width !== wide) bar.width = wide; fire.classList.toggle("empty", !n); fire.classList.toggle("some", left < 0.6 && left >= 0.3); fire.classList.toggle("few", left < 0.3); fire.classList.toggle("on", !!n && !run.held && run.wait <= 0 && !!target()); }
+    if (gun) { const left = Math.min(1, n / (few * 5 || 1)), bar = $(".fire b i").style, wide = Math.ceil(left * 100) + "%"; if (bar.width !== wide) bar.width = wide; fire.classList.toggle("empty", !n); fire.classList.toggle("some", left < 0.6 && left >= 0.3); fire.classList.toggle("few", left < 0.3); fire.classList.toggle("on", !!mark && run.wait <= 0); }
     const cure = $(".balm"), rest = balm?.left() || 0;
     cure.hidden = !rest || over || !!run.off || inside || tour;
     // As long as he puts it on: the ring closes, the bar shows how far it will go, and his gun is down.
