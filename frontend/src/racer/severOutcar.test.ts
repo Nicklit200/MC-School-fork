@@ -1,4 +1,5 @@
 // «Гром» on the road as one sees it from behind: how large it is, how it leans, turns over and is worn down, where he shoots, and that all of it is given back.
+// @ts-ignore: three comes without types here
 import { PerspectiveCamera, Vector3 } from 'three'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
