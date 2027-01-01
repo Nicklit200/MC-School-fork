@@ -6,7 +6,7 @@ import { car } from "./car.js";
 import { shape } from "./grom.js";
 import { carburettor, gearbox, pump, radiator, v8, wheel } from "./gromparts.js";
 import { v8 as roar } from "./roar.js";
-import { GHOST } from "./rigkit.js";
+import { GHOST, pale } from "./rigkit.js";
 import { rim } from "./rigmoto.js";
 
 const P = Math.PI, D = P / 180, { min, random } = Math, soft = (u) => { u = u < 0 ? 0 : u > 1 ? 1 : u; return u * u * (3 - 2 * u); };
@@ -16,8 +16,8 @@ const FORE = 1.5, REAR = -1.36, WIDE = 0.83, HUB = 0.345;
 let through = null;
 // The same in green for what is in it already.
 let inside = null;
-const within = () => (inside ??= Object.assign(GHOST.clone(), { depthTest: false, depthWrite: false, uniforms: { t: GHOST.uniforms.t, k: { value: 0.5 } }, fragmentShader: GHOST.fragmentShader.replace(/vec3\(\.24, [^)]*\)/, "vec3(.34, .7, .28)").replace("vec3(.78, .95, 1.)", "vec3(.84, 1., .7)") }));
-const xray = () => (through ??= Object.assign(GHOST.clone(), { depthTest: false, depthWrite: false, uniforms: { t: GHOST.uniforms.t, k: { value: 0.62 } } }));
+const within = () => (inside ??= Object.assign(GHOST.clone(), { depthTest: false, depthWrite: false, uniforms: { t: GHOST.uniforms.t, k: { value: 0.5 }, h: { value: 0 } }, fragmentShader: GHOST.fragmentShader.replace(/vec3\(\.24, [^)]*\)/, "vec3(.34, .7, .28)").replace("vec3(.78, .95, 1.)", "vec3(.84, 1., .7)") }));
+const xray = (hot) => (through ??= [0, 1].map((h) => Object.assign(pale(h ? 1 : 0.62, h), { depthTest: false, depthWrite: false })))[hot ? 1 : 0];
 
 // Four stands of iron under the sills: a foot of four legs, a pin with teeth, a head that holds the car.
 export function stands(b) {
@@ -43,7 +43,7 @@ const see = (yaw, pitch, zoom) => [yaw * D, pitch, zoom], wipe = (m) => { m.remo
 // g: { s }. Made anew for every picture, because the car changes under his hands.
 export function grom({ s }) {
   let root = null, soon = null, holder = null, hood = 0, wish = 1, dust = null, lit = false;
-  // Without its own wheels, and nothing under the bonnet: he puts in the ones that lie in the tray.
+  // Without its own wheels, and nothing under the bonnet: he puts in his own ones.
   const draw = () => { const m = car({ ...shape(s), bay: {}, door: 0, kit: {} }), { body } = m.userData; body.rotation.set(0, 0, 0); body.position.y = 0; for (const c of m.children) if (c !== body) c.visible = false; return m; };
   const show = (m) => { if (root) wipe(root); root = m; holder.add(m); lifted(); }, lifted = () => { const h = root.userData.hood; h.j.rotation.x = h.open * soft(hood); };
   // Each wheel turns around its own middle when it runs. They grow one after the other, from the hub outwards and then all around.
@@ -62,7 +62,7 @@ export function grom({ s }) {
     ],
     // The car itself. Its bonnet is still shut and opens as soon as he looks at it.
     base(to) { holder = to; show(draw()); },
-    veil: (q) => (q.hidden ? xray() : GHOST), within,
+    veil: (q, hot) => (q.hidden ? xray(hot) : GHOST), within,
     // He has put something in: its new look is made ready while the part is on its way.
     prepare() { if (soon) wipe(soon); soon = draw(); },
     seated() { if (!soon) return; show(soon); soon = null; for (const at of [[0, 0.75, 1.4], [-0.9, 0.5, 0], [0.9, 0.5, -0.4]]) dust?.(at, 5, 1.9); },

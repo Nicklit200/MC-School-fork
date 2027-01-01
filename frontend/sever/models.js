@@ -302,10 +302,16 @@ export function human(o) {
   if (o.apron) b.add("plain", box, o.apron, [0, 0.16, 0.135 * (o.wide ? 1.14 : 1)], [0.3 * w, 0.5, 0.025]).add("plain", box, 0x6a1c16, [0.04, 0.14, 0.15 * (o.wide ? 1.14 : 1)], [0.12, 0.2, 0.02], [0, 0, 0.3]);
   if (o.torn) for (let i = 0; i < 4; i++) b.add("plain", box, i % 2 ? skin : 0x4a1512, [rand() * 0.24 - 0.12, 0.05 + rand() * 0.36, 0.122], [0.07, 0.05 + rand() * 0.06, 0.02], [0, 0, rand()]);
   if (o.hivis) for (const y of [0.12, 0.3]) b.add("glow", chestGeo, 0xd7c85a, [0, y, 0], [1.03 * w, 0.075, 0.71]);
+  // On his back: the small one, the big one with its red blanket, the one of the army with its mat. They look like those he has made, see kits/bags.js.
   if (o.pack) {
-    if (o.pack > 1) b.add("canvas", ball, 0xb8c0a0, [0, 0.42, -0.24], [0.44, 0.62, 0.34]).add("plain", cyl, 0x4a5c4a, [0, 0.76, -0.22], [0.16, 0.46, 0.16], [0, 0, Math.PI / 2]);
-    b.add("canvas", ball, 0xffffff, [0, 0.27, -0.21], [0.36, 0.5, 0.26]).add("canvas", box, 0xd9d2b4, [0, 0.16, -0.32], [0.22, 0.17, 0.09]);
-    b.add("plain", cyl, 0x5b6046, [0, 0.52, -0.2], [0.13, 0.4, 0.13], [0, 0, Math.PI / 2]);
+    const across = [0, 0, Math.PI / 2];
+    if (o.pack === 3) {
+      b.add("camo", box, 0xffffff, [0, 0.33, -0.23], [0.35, 0.52, 0.22]).add("camo", box, 0xffffff, [0, 0.64, -0.23], [0.39, 0.13, 0.27]).add("camo", box, 0xffffff, [0, 0.27, -0.375], [0.27, 0.3, 0.09]).add("plain", cyl, 0x5a6b5c, [0, 0.03, -0.3], [0.12, 0.46, 0.12], across);
+      for (const i of [-1, 1]) b.add("camo", box, 0xffffff, [i * 0.2, 0.25, -0.26], [0.08, 0.27, 0.17]).add("plain", box, 0x2c322a, [i * 0.09, 0.64, -0.23], [0.035, 0.14, 0.28]).add("plain", box, 0x2c322a, [i * 0.09, 0.3, -0.38], [0.035, 0.56, 0.1]).add("shiny", box, 0xb9c3c6, [i * 0.09, 0.13, -0.436], [0.06, 0.05, 0.02]);
+    } else if (o.pack === 2) {
+      b.add("plain", ball, 0xc6b98c, [0, 0.35, -0.23], [0.42, 0.6, 0.33]).add("plain", ball, 0x64402a, [0, 0.17, -0.23], [0.38, 0.28, 0.31]).add("plain", ball, 0x74774a, [0, 0.29, -0.385], [0.23, 0.28, 0.12]).add("plain", cyl, 0xa03c2e, [0, 0.67, -0.21], [0.155, 0.44, 0.155], across).add("plain", cyl, 0xd9b878, [0, 0.67, -0.21], [0.166, 0.07, 0.166], across);
+      for (const i of [-1, 1]) b.add("plain", cyl, 0xeddfbe, [i * 0.225, 0.67, -0.21], [0.156, 0.04, 0.156], across).add("plain", box, 0x8a5230, [i * 0.13, 0.4, -0.35], [0.03, 0.5, 0.05], [-0.1, 0, 0]);
+    } else b.add("canvas", ball, 0xffffff, [0, 0.27, -0.21], [0.36, 0.5, 0.26]).add("canvas", box, 0xd9d2b4, [0, 0.16, -0.32], [0.22, 0.17, 0.09]).add("plain", cyl, 0x5b6046, [0, 0.52, -0.2], [0.13, 0.4, 0.13], across);
     for (const i of [-1, 1]) b.add("plain", box, 0x3b2b1d, [i * 0.115, 0.27, 0.11], [0.04, 0.42, 0.045], [0.06, 0, 0]);
   }
   o.more?.(b, "torso", w);
@@ -388,7 +394,7 @@ export function survivor(s) {
     female: !!l.sex, skin: LOOKS.skin[l.skin], hairColor: LOOKS.tone[l.tone], hair: l.hair, beard: l.sex ? 0 : l.beard,
     top: body === "jacket" ? 0x5a6142 : body === "flightjacket" ? 0x6b4126 : body === "vest" ? 0x4a5257 : body === "armor" ? 0x4b5648 : body === "titanarmor" ? 0x252d33 : body === "suit" ? 0x4e5c36 : 0xb9b4a4, trim: body === "flightjacket" ? 0xe4d2a4 : 0x8a7656, jacket: body === "jacket" || body === "flightjacket", vest: body === "vest", armor: body === "armor" ? 0x2e3833 : body === "suit" ? 0x56653a : 0, pouch: 0x4a5444, bare: !body,
     pants: gear.legs?.k === "pads" ? 0x4a5240 : gear.legs ? 0x3d4e63 : 0x7e3b34, pads: gear.legs?.k === "pads", shorts: !gear.legs, boots: gear.feet?.k === "berets" ? 0x23221f : gear.feet ? 0x5e4028 : LOOKS.skin[l.skin],
-    peaked: gear.head?.k === "cap", helmet: gear.head?.k === "helmet" ? 0x4d5c46 : gear.head?.k === "visor" ? 0x2c3a46 : 0, more(k, part, w) { if (body === "titanarmor") titanium(k, part, w); if (gear.head?.k === "visor" || body === "suit") clad(gear, { ball, box, cyl, torus })(k, part, w); }, rags: rags(gear, LOOKS.skin[l.skin]), pack: ["bigpack", "armypack"].includes(gear.back?.k) ? 2 : gear.back ? 1 : 0,
+    peaked: gear.head?.k === "cap", helmet: gear.head?.k === "helmet" ? 0x4d5c46 : gear.head?.k === "visor" ? 0x2c3a46 : 0, more(k, part, w) { if (body === "titanarmor") titanium(k, part, w); if (gear.head?.k === "visor" || body === "suit") clad(gear, { ball, box, cyl, torus })(k, part, w); }, rags: rags(gear, LOOKS.skin[l.skin]), pack: { bigpack: 2, armypack: 3 }[gear.back?.k] ?? (gear.back ? 1 : 0),
   });
 }
 // What hangs on him by a thread: from a third downwards one sees it on him. Claws have gone through cloth, with a dark edge and what is
@@ -608,9 +614,9 @@ export function item(k, picture = false) {
   // What can be hung on the car, for its window.
   if (k.startsWith("kit-")) return { mesh: (at) => { const g = new T.Group(), m = emblem(k.slice(4)); m.rotation.y = { ram: -0.9, rack: -0.7, spikes: -1.15, plates: -1.2, turbo: -0.35 }[k.slice(4)]; g.add(m); at?.add(g); return g; } };
   if (ICONS[k]) return { mesh: (at) => { const m = metalwork(ICONS[k][0]), g = new T.Group(); m.rotation.y = ICONS[k][1]; g.add(m); at?.add(g); return g; } };
-  if (isTitan(k)) return thing(k);
   // Firearms point up like every handle, the grip goes towards +z. They are the parts from the table in one piece.
   if (isArm(k)) return arm(k);
+  if (isTitan(k)) return thing(k);
   if (isFruit(k)) return fruit(k);
   // Stand-ins until these have a picture of their own.
   const like = { titanpick: "pick", sledge: "pick", titan: "lead" }[k];
@@ -684,6 +690,7 @@ export function item(k, picture = false) {
   const jar = (hex, top) => g.add("shiny", cyl, hex, [0, 0.27, 0], [0.42, 0.5, 0.42]).add("shiny", cyl, top, [0, 0.56, 0], [0.44, 0.1, 0.44]).add("plain", box, 0xf4ead0, [0, 0.27, 0.2], [0.26, 0.24, 0.04]);
   if (k === "stew") g.add("shiny", cyl, 0xb9c0c2, [0, 0.24, 0], [0.56, 0.48, 0.56]).add("plain", cyl, 0x4a6a3f, [0, 0.24, 0], [0.57, 0.36, 0.57]).add("plain", cyl, 0xe8d8a8, [0, 0.24, 0], [0.575, 0.13, 0.575]).add("shiny", torus, 0xd6dbdc, [0, 0.48, 0], [0.5, 0.5, 0.2], [P / 2, 0, 0]);
   if (k === "crackers") g.add("plain", box, 0xd89a3c, [0, 0.36, 0], [0.62, 0.72, 0.24]).add("plain", box, 0xf4e6c0, [0, 0.4, 0.121], [0.46, 0.34, 0.01]).add("plain", box, 0xb8683a, [0, 0.4, 0.13], [0.24, 0.24, 0.02], [0, 0, 0.2]).add("plain", box, 0x9a3c2a, [0, 0.12, 0.121], [0.62, 0.12, 0.01]);
+  if (k === "seeds") { const a = [-0.18, 0.35, 0.06]; g.add("plain", box, 0xeadfba, [0, 0.42, 0], [0.56, 0.78, 0.1], a).add("plain", box, 0xc8603c, [-0.03, 0.72, -0.05], [0.57, 0.16, 0.11], a).add("plain", box, 0xfff6dc, [0.02, 0.36, 0.06], [0.42, 0.44, 0.02], a); for (const [x, y, s, hue, t] of [[-0.07, 0.38, 0.2, 0x4f9a34, 0.6], [0.11, 0.42, 0.22, 0x7cc648, -0.6]]) g.add("plain", ball, hue, [x, y, 0.1], [s * 0.62, s * 1.25, 0.05], [-0.18, 0.35, t]); g.add("plain", box, 0x5d8a34, [0.02, 0.24, 0.09], [0.03, 0.18, 0.03], a); for (let i = 0; i < 5; i++) g.add("plain", ball, [0xe8cf8a, 0xd8b860][i % 2], [0.2 + (i % 3) * 0.11, 0.03, 0.24 + ((i * 7) % 4) * 0.06], [0.09, 0.05, 0.06], [0, i, 0]); }
   if (k === "choco") g.add("plain", box, 0x8a2f3c, [0, 0.2, 0], [0.86, 0.1, 0.42], [0.3, 0, 0.12]).add("plain", box, 0xe8c050, [0.2, 0.235, 0.02], [0.3, 0.1, 0.43], [0.3, 0, 0.12]).add("plain", box, 0x4a2418, [-0.5, 0.13, 0], [0.24, 0.07, 0.36], [0.3, 0, 0.12]);
   // From the stove: a bowl or a plate, and what lies on it.
   const bowl = (hex, food, r = 0.42) => g.add("shiny", lathe([[0.001, 0], [r * 0.55, 0.01], [r * 0.95, 0.16], [r * 1.04, 0.27], [r * 0.98, 0.27], [r * 0.86, 0.17], [0.001, 0.12]]), hex).add("plain", cyl, food, [0, 0.215, 0], [r * 1.86, 0.03, r * 1.86]);
@@ -712,8 +719,8 @@ export function item(k, picture = false) {
   if (k === "armor") { g.add("plain", chestGeo, 0x34403a, [0, 0, 0], [1.6, 1.15, 1]).add("plain", box, 0x4a5648, [0, 0.36, 0.17], [0.36, 0.2, 0.05]); for (const x of [-0.17, 0, 0.17]) g.add("plain", box, 0x55624c, [x, 0.14, 0.18], [0.14, 0.18, 0.08]); for (const x of [-1, 1]) g.add("plain", ball, 0x3c4a42, [x * 0.29, 0.5, 0], [0.24, 0.18, 0.28]); }
   if (k === "pads") { g.add("plain", box, 0x55604a, [0, 0.62, 0], [0.42, 0.2, 0.24]).add("plain", box, 0x2a2a24, [0, 0.71, 0], [0.43, 0.05, 0.25]); for (const i of [-1, 1]) g.add("plain", capsule(0.11, 0.5), 0x55604a, [i * 0.115, 0.28, 0]).add("shiny", ball, 0x1f2326, [i * 0.115, 0.26, 0.09], [0.18, 0.22, 0.12]); }
   if (k === "berets") for (const i of [-1, 1]) g.add("plain", ball, 0x2c2a26, [i * 0.17, 0.08, 0.1 + i * 0.05], [0.24, 0.2, 0.56]).add("plain", cyl, 0x2c2a26, [i * 0.17, 0.32, -0.03 + i * 0.05], [0.23, 0.52, 0.26]).add("plain", box, 0x14130f, [i * 0.17, 0, 0.08 + i * 0.05], [0.21, 0.06, 0.54]).add("plain", box, 0x6a6658, [i * 0.17, 0.32, 0.1 + i * 0.05], [0.05, 0.4, 0.02]);
-  if (k === "armypack") g.add("canvas", box, 0x8f9a72, [0, 0.46, 0], [0.82, 1.06, 0.44]).add("canvas", ball, 0x8f9a72, [0, 0.98, 0], [0.84, 0.36, 0.5]).add("canvas", box, 0x76825c, [0, 0.3, 0.29], [0.56, 0.46, 0.18]).add("canvas", box, 0x76825c, [0, 0.76, 0.27], [0.5, 0.24, 0.12]).add("plain", cyl, 0x3c4a3a, [0, -0.06, 0.06], [0.26, 0.9, 0.26], [0, 0, P / 2]).add("canvas", box, 0x76825c, [0.5, 0.36, 0], [0.2, 0.62, 0.36]).add("canvas", box, 0x76825c, [-0.5, 0.36, 0], [0.2, 0.62, 0.36]).add("shiny", box, 0x20241f, [0, 0.5, 0.39], [0.12, 0.07, 0.03]).add("plain", box, 0x23281f, [-0.2, 0.62, 0.34], [0.05, 0.62, 0.03]).add("plain", box, 0x23281f, [0.2, 0.62, 0.34], [0.05, 0.62, 0.03]);
-  if (k === "bigpack") g.add("canvas", ball, 0xb8c4a0, [0, 0.42, 0], [0.86, 1.1, 0.6]).add("canvas", box, 0x98a484, [0, 0.24, 0.3], [0.5, 0.36, 0.16]).add("plain", cyl, 0x4a5c4a, [0, 0.98, 0.02], [0.24, 0.86, 0.24], [0, 0, P / 2]).add("plain", box, 0x3b2b1d, [-0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("plain", box, 0x3b2b1d, [0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("canvas", box, 0x98a484, [0.44, 0.3, 0], [0.16, 0.4, 0.34]).add("canvas", box, 0x98a484, [-0.44, 0.3, 0], [0.16, 0.4, 0.34]);
+  if (k === "armypack") g.add("camo", box, 0xffffff, [0, 0.46, 0], [0.82, 1.06, 0.44]).add("camo", ball, 0xffffff, [0, 0.98, 0], [0.84, 0.36, 0.5]).add("camo", box, 0xffffff, [0, 0.3, 0.29], [0.56, 0.46, 0.18]).add("camo", box, 0xffffff, [0, 0.76, 0.27], [0.5, 0.24, 0.12]).add("plain", cyl, 0x5a6b5c, [0, -0.06, 0.06], [0.26, 0.9, 0.26], [0, 0, P / 2]).add("camo", box, 0xffffff, [0.5, 0.36, 0], [0.2, 0.62, 0.36]).add("camo", box, 0xffffff, [-0.5, 0.36, 0], [0.2, 0.62, 0.36]).add("shiny", box, 0x20241f, [0, 0.5, 0.39], [0.12, 0.07, 0.03]).add("plain", box, 0x23281f, [-0.2, 0.62, 0.34], [0.05, 0.62, 0.03]).add("plain", box, 0x23281f, [0.2, 0.62, 0.34], [0.05, 0.62, 0.03]);
+  if (k === "bigpack") g.add("plain", ball, 0xc6b98c, [0, 0.42, 0], [0.86, 1.1, 0.6]).add("plain", ball, 0x74774a, [0, 0.24, 0.3], [0.5, 0.36, 0.16]).add("plain", cyl, 0xa03c2e, [0, 0.98, 0.02], [0.24, 0.86, 0.24], [0, 0, P / 2]).add("plain", box, 0x3b2b1d, [-0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("plain", box, 0x3b2b1d, [0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("plain", box, 0x64402a, [0.44, 0.3, 0], [0.16, 0.4, 0.34]).add("plain", box, 0x64402a, [-0.44, 0.3, 0], [0.16, 0.4, 0.34]);
   // Pictures of what stands at home are taken from the thing itself.
   if (["furnace", "saw", "gunbench", "loop", "gate", "siren", "bike", "moto", "sofa", "table", "chair", "stove", "cabinet", "rug", "board", "junk", "tire", "barrel", "fire", "stump", "camp", "hut"].includes(k)) return { mesh: (at) => { const m = scenery(k); at?.add(m); return m; } };
   if (k === "pot") return { mesh: (at) => { const m = pot(1); m.rotation.set(0.35, -0.95, 0, "XYZ"); at?.add(m); return m; } };
@@ -734,7 +741,7 @@ function planks(g, w, d, y, tint, n = Math.round(w / 0.4)) {
   }
 }
 // The wardrobe in the house. With something inside, one door stands open and the clothes can be seen.
-const CLOTH = { jacket: 0x6a7250, flightjacket: 0x6b4126, vest: 0x4a5257, armor: 0x34403a, titanarmor: 0x6fa9cc, jeans: 0x4c6382, pads: 0x3f4a44, boots: 0x744d30, berets: 0x2e2a26, cap: 0xb24331, helmet: 0x55654c, visor: 0x2c3a46, suit: 0x56653a, pack: 0x6a6a44, bigpack: 0x55603c, armypack: 0x4a5438 };
+const CLOTH = { jacket: 0x6a7250, flightjacket: 0x6b4126, vest: 0x4a5257, armor: 0x34403a, titanarmor: 0x6fa9cc, jeans: 0x4c6382, pads: 0x3f4a44, boots: 0x744d30, berets: 0x2e2a26, cap: 0xb24331, helmet: 0x55654c, visor: 0x2c3a46, suit: 0x56653a, pack: 0x6a6a44, bigpack: 0xc6b98c, armypack: 0x4e6139 };
 function closet(g, list) {
   const wood = 0x8a5f3e, dark = 0x3a2a1e, edge = 0x6f4a30, front = 0x9c7048, open = list.length > 0;
   for (const x of [-0.53, 0.53]) g.add("wood", box, wood, [x, 0.98, 0], [0.05, 1.96, 0.56]);

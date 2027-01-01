@@ -151,13 +151,15 @@ describe('Sever building site in the game', () => {
     run(1)
     op('help').click()
     run(1)
-    expect([seen[1].slice(0, 3), Math.round((g.site.left(s) / was) * 100), g.site.mayHelp(s)]).toEqual([['kitchen', 1, 0.5], 50, false])
+    // His half is done, and the other one has gone on by itself for these two seconds.
+    const rest = (g.site.left(s) / was) * 100
+    expect([seen[1].slice(0, 3), rest > 48.5 && rest <= 50, g.site.mayHelp(s)]).toEqual([['kitchen', 1, 0.5], true, false])
     // More than that he cannot do.
     g.use(g.scaffold.work)
     expect(seen).toHaveLength(2)
     g.base.open()
     run(0.5)
-    expect([op('help'), text('#base .done')]).toEqual([null, 'Вы уже помогли'])
+    expect([op('help'), text('#base .done')]).toEqual([null, 'Ваша половина'])
     op('shut').click()
     run(1)
     open.mockRestore()
@@ -187,7 +189,12 @@ describe('Sever building site in the game', () => {
     g.arrive(1)
     s.bag[0] = { k: 'iron', n: 5 }
     g.arrive(0)
-    expect([levelOf(s, 'store'), s.bag[0], s.chest.some((o: any) => o?.k === 'iron' && o.n === 5)]).toEqual([1, null, true])
+    // It stays in his backpack until he puts it away himself, and then there is room for it.
+    expect([levelOf(s, 'store'), s.bag[0]]).toEqual([1, { k: 'iron', n: 5 }])
+    for (let i = 0; i < 40 && g.panel.mode !== 'stock'; i++) run(0.5)
+    ;(document.querySelector('[data-op=unload]') as HTMLElement).click()
+    expect([s.bag[0], s.chest.some((o: any) => o?.k === 'iron' && o.n === 5)]).toEqual([null, true])
+    g.panel.close(true)
     // It is told first of all, however many have made something meanwhile.
     expect(text('.brought .deeds li')).toBe('Построенополки в доме')
     document.querySelectorAll('.brought').forEach((e) => e.remove())

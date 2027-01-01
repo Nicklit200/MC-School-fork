@@ -9,6 +9,8 @@ export const HIGH = 2.6, FLOOR = 0.1, STOREY = 2.7;
 const DARK = 0.075;
 const TOP = 0x40372f, P2 = Math.PI / 2;
 const within = (p, [x0, z0, x1, z1], m = 0) => p.x > x0 - m && p.x < x1 + m && p.z > z0 - m && p.z < z1 + m;
+// The same for one piece of ground or for a list of them.
+const beside = (p, r) => (r[0]?.length ? r.some((q) => within(p, q)) : r.length > 0 && within(p, r));
 
 // Sorted runs of a wall line, each with the room on either side.
 function runs(rooms, dir) {
@@ -238,9 +240,9 @@ function storey(W, o, l, y, H) {
     });
   }
   if (!l) {
-    const top = (name, box, draw) => { const q = { name: name + o.id, box, shown: 1, high: 0 }; h.tops.push(q); b.on({ name: q.name }, () => { b.at(X, Z); q.high = draw(); }); };
+    const top = (name, box, draw, near) => { const q = { name: name + o.id, box, shown: 1, high: 0, near }; h.tops.push(q); b.on({ name: q.name }, () => { b.at(X, Z); q.high = draw(); }); };
     if (o.roof) top("roof:", h.box, () => H + roof(b, { x0, z0, x1, z1, H, skin, trim, ...o.roof }));
-    for (const q of o.roofs || []) top("roof:" + q.id + ":", [X + q.r[0], Z + q.r[1], X + q.r[2], Z + q.r[3]], () => q.draw(b));
+    for (const q of o.roofs || []) top("roof:" + q.id + ":", [X + q.r[0], Z + q.r[1], X + q.r[2], Z + q.r[3]], () => q.draw(b), q.near);
     for (const [i, p] of (o.porches || []).entries()) porch(W, b, h, { X, Z, trim, ...p }, (box, draw) => top("porch" + i + ":", box, draw));
   }
   W.chart.push({ t: "house", l, house: h, hex: o.map || "#8a6f5c" });
@@ -425,7 +427,7 @@ function doorIn(b, o) {
   }
   // Leaves that slide go apart along the wall.
   if (type === "slide") for (const l of leaves) l.way = [l.side * c * (lw - 0.06), -l.side * s * (lw - 0.06), l.g.position.x, l.g.position.z];
-  hang(W, o, leaves, { see: type === "glass" || type === "bars", ...(type === "slide" ? { slide: true } : {}), ...(type === "vault" ? { wide: 1.9, slow: 1.1, side: -(o.swing || 1) } : {}) });
+  hang(W, o, leaves, { see: type === "glass" || type === "bars", ...(o.wide && { wide: o.wide, near: o.near, side: o.side }), ...(type === "slide" ? { slide: true } : {}), ...(type === "vault" ? { wide: 1.9, slow: 1.1, side: -(o.swing || 1) } : {}) });
 }
 function gateIn(b, o) {
   const { w, top, out, W, wx, wz, turn, id } = o;
@@ -649,7 +651,7 @@ export function reveal(W, who, dt) {
     const out = who.filter((p, i) => (p.l || 0) >= 0 && (!i || !within(p, h.box)));
     for (const q of h.tops) {
       // wait: it is not there yet, see scaffold.js. top: so high the wall has been built by now.
-      const want = q.wait ? 0 : !(h.apart && L > 1) && (home || (q.near && !L && within(hero, q.near)) || out.some((p) => hides(p, q.box, q.high))) ? 0 : 1;
+      const want = q.wait ? 0 : !(h.apart && L > 1) && (home || (q.near && !L && beside(hero, q.near)) || out.some((p) => hides(p, q.box, q.high))) ? 0 : 1;
       if (q.shown === want) continue;
       q.shown += (want - q.shown) * ease;
       if (Math.abs(q.shown - want) < 0.02) q.shown = want;
@@ -688,7 +690,7 @@ export function swing(W, who, dt, by) {
   const moved = [], hero = who[0];
   for (const d of W.doors) {
     if (by && !d.lock) {
-      const m = d.w / 2 + 0.7, p = by.find((q) => (q.l || 0) === d.l && Math.abs(q.x - d.x) < m && Math.abs(q.z - d.z) < m);
+      const m = d.near || d.w / 2 + 0.7, p = by.find((q) => (q.l || 0) === d.l && Math.abs(q.x - d.x) < m && Math.abs(q.z - d.z) < m);
       d.free = true;
       if (!!p !== !!d.on) { if (p) { d.to = d.side ? -d.side : (p.x - d.x) * Math.sin(d.turn) + (p.z - d.z) * Math.cos(d.turn) > 0 ? 1 : -1; if (p === by[0]) moved.push(d); } d.on = !!p; d.still = false; }
     }

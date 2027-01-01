@@ -268,6 +268,9 @@ describe('Sever storehouse window', () => {
     s.bag[2] = g.make('can', 1)
     g.panel.refresh()
     op('unload').click()
+    // First what he has found, then what he would eat on the way.
+    expect([names(s.bag), names(s.chest), op('unload').textContent]).toEqual([['axe1', 'can1'], ['log5', 'hide2'], 'Сложить всё'])
+    op('unload').click()
     expect([names(s.bag), names(s.chest), !!op('unload')]).toEqual([['axe1'], ['log5', 'hide2', 'can1'], false])
     s.chest = Array.from({ length: 30 }, (_, i) => (i < 27 ? g.make('stone', 20) : null))
     open('chest')
@@ -741,7 +744,7 @@ describe('Sever words about the storehouse', () => {
   it('speaks of no boxes at home, no waiting and nothing to be fetched in the help', () => {
     g.panel.open('help')
     const help = $('.help').textContent!
-    expect(help).toMatch(/СкладВсё, что вы приносите домой, само ложится на полки/)
+    expect(help).toMatch(/СкладВсё, что вы приносите домой, лежит у вас в рюкзаке, пока вы его не разгрузите/)
     for (const old of [/маленьк\S+ ящик/i, /ждёт внутри/, /займитесь делами/, /забрать готов/i, /жарится сам/, /Положите сырьё/, /Станки/]) expect(help).not.toMatch(old)
     // No long dashes in anything he reads here.
     expect(help).not.toMatch(/[\u2013\u2014]/)

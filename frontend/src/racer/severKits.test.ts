@@ -55,7 +55,7 @@ describe('Sever kits, what is written down', () => {
   for (const k of ALL) it(k + ': is told in short words, in few parts, and with something for his hand to do', () => {
     const q = KITS[k], r = RECIPES[k], names = q.parts.map((p: any) => p.name), ids = q.parts.map((p: any) => p.id)
     expect(r, 'a recipe').toBeTruthy()
-    expect(q.where, 'the table fits the place where it is made').toBe(!r.at ? 'hand' : r.at === 'stove' ? 'kitchen' : 'bench')
+    expect(q.where, 'the table fits the place where it is made').toBe(!r.at ? 'hand' : r.at === 'stove' ? 'kitchen' : r.at === 'furnace' ? 'forge' : 'bench')
     expect(['roll', 'sway', 'turn']).toContain(q.show)
     // Ordinary things are done in a moment, the rare ones are a small work.
     const rare = rareOf(k), plain = rare === 1
@@ -99,7 +99,7 @@ describe('Sever kits in the game', () => {
   }
   // How long until something is so. Whoever plays is asked first.
   const until = (stop: () => any, most: number, thumb: (dt: number) => void) => { let sec = 0; while (sec < most && t() && !stop()) { thumb(1 / 60); t()?.step(1 / 60); sec += 1 / 60 } return sec }
-  const clean = () => { delete s.table; for (const k of Object.keys(s.count)) if (/^(craft|table):/.test(k)) delete s.count[k]; robot.fresh(7); load() }
+  const clean = () => { delete s.table; for (const k of Object.keys(s.count)) if (/^(craft|table|clean):/.test(k)) delete s.count[k]; robot.fresh(7); load() }
 
   beforeAll(async () => {
     document.body.innerHTML = readFileSync(resolve(process.cwd(), 'sever/index.html')).toString().replace(/^[\s\S]*<body>/, '').replace(/<script[\s\S]*$/, '')
@@ -139,7 +139,8 @@ describe('Sever kits in the game', () => {
       expect(have(k) - had).toBe((r.n || 1) + more)
       expect([t().given.clean, t().bad]).toEqual([true, 0])
       if (one.wear) expect(t().given.w).toBe(Math.round(one.wear * 1.15))
-      expect(s.count['craft:' + k]).toBe(1)
+      // Counted are the pieces: of powder there are three in one go.
+      expect(s.count['craft:' + k]).toBe(r.n || 1)
       expect(s.table?.[k]).toBeUndefined()
     })
     it('comes together under a clumsy thumb as well, and is never lost by it', () => {
@@ -158,6 +159,18 @@ describe('Sever kits in the game', () => {
       expect([t().n, t().bad], 'nothing but the first of them goes in').toEqual([0, parts - 1])
       hand(0)
       expect(t().n).toBe(1)
+    })
+    const busy = KITS[k].parts.findIndex((p: any, i: number) => p.then && i < parts - 1)
+    if (busy >= 0) it('lets nothing else in while a part waits for his hand, also right after he comes back', () => {
+      const other = () => { const id = rules.PARTS[k][busy + 1][0], a = t().from(id) as At, b = t().to(id) as At; robot.finger('pointerup', a); robot.fresh(); robot.finger('pointerdown', a); for (let n = 1; n <= 20; n++) { robot.finger('pointermove', [a[0] + ((b[0] - a[0]) * n) / 20, a[1] + ((b[1] - a[1]) * n) / 20]); t().step(1 / 60) } robot.finger('pointerup', b); run(0.1) }
+      g.table.open(k)
+      until(() => t().n > busy, 40, robot.good)
+      other()
+      expect([t().n, t().bad], 'just laid down').toEqual([busy + 1, 0])
+      g.table.close()
+      expect(g.table.open(k)).toBe(true)
+      other()
+      expect([t().n, t().bad, t().phase], 'just come back').toEqual([busy + 1, 0, 'hand'])
     })
     it('stays as he has left it, after every part and in the middle of every movement', () => {
       g.table.open(k)
@@ -238,5 +251,27 @@ describe('Sever kits in the game', () => {
       expect(box[3], 'the words').toBeLessThan(innerHeight - 92)
       expect(Math.max(box[2] - box[0], box[3] - box[1]), 'as large as it can be').toBeGreaterThan(150)
     })
+  })
+  // Three of them are made at benches that have a window and a master of their own, see orders.js.
+  const AT = [['chainsaw', 'saw'], ['fuel', 'garage'], ['powder', 'gunbench']].filter(([k]) => ALL.includes(k)), op = (v: string) => document.querySelector<HTMLButtonElement>('#overlay [data-op="' + v + '"]')
+  const window2 = (tab: string, recipe: string) => { if (g.panel.mode) g.panel.close(true); g.panel.open('craft', { tab, recipe }) }
+  for (const [k, tab] of AT) it(k + ': the table opens at its own bench as well, and what was begun there the old way is finished the old way', () => {
+    window2(tab, k)
+    expect([op('make')?.textContent, op('make')?.disabled, !!op('order:put')]).toEqual([expect.stringContaining('своими руками'), false, true])
+    op('make')!.click()
+    expect([g.table.now?.k, g.job]).toEqual([k, null])
+    until(() => t().phase === 'won', 40, robot.good)
+    run(1.5)
+    t()?.shut(true)
+    // He stands in the same window again and reads that it is ready.
+    expect([g.table.on, g.panel.mode, document.querySelector('#overlay .plan h2')?.textContent]).toEqual([false, 'craft', ITEMS[k].name])
+    expect(have(k)).toBeGreaterThanOrEqual(RECIPES[k].n || 1)
+    const b = s.built.find((v: any) => v.t === tab)
+    b.mine = { k, n: 1, done: 0, t: 2, took: { ...RECIPES[k].cost } }
+    window2(tab, k)
+    expect([!!op('make'), op('order:go')?.textContent]).toEqual([false, expect.stringContaining('Продолжить')])
+    op('order:go')!.click()
+    expect([g.table.on, b.mine.took, g.job?.k ?? k]).toEqual([false, RECIPES[k].cost, k])
+    delete b.mine
   })
 })

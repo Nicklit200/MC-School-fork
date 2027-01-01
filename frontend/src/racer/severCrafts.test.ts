@@ -69,6 +69,8 @@ describe('Sever crafts in the game', () => {
   const goods = () => { const m: Record<string, number> = {}, add = (o: any) => { for (const [k, n] of Object.entries(o || {})) m[k] = (m[k] || 0) + (n as number) }; add(stock.tally([...s.chest, ...s.closet, ...s.bag])); for (const b of [...s.built, s.stove]) add(b?.mine?.took); return m }
   const home = (level: number, things: Record<string, number>) => {
     s.chest.length = 0; s.bag.fill(null); s.built.length = 0; s.stove = { t: 'stove' }; s.orders = {}; s.keep = {}
+    // Nobody has learned anything yet: after three clean ones he would not come to the fire any more.
+    for (const k of Object.keys(s.count)) if (k.startsWith('clean:')) delete s.count[k]
     s.estate = { ...START, house: 1, workshop: 1, smeltery: level, carpentry: level }; s.folk = level > 1 ? { smelter: { x: -11, z: -3, rot: 0 }, carpenter: { x: -11, z: 2, rot: 0 } } : {}
     s.built.push({ t: 'furnace', x: -13.7, z: -2.7, rot: 1.57, grade: level - 1 }, { t: 'saw', x: -12.8, z: 3.2, rot: 1.57, grade: level - 1 }, ...Array.from({ length: 6 }, (_, i) => ({ t: 'wardrobe', x: i, z: -14, rot: 0 })))
     lay(things); g.load(); g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
@@ -183,7 +185,7 @@ describe('Sever crafts in the game', () => {
     home(1, { iron: 40, log: 40 })
     for (const k of Object.keys(s.count)) if (/^(hint:|go:|by:)/.test(k)) delete s.count[k]
     const said: (string | undefined)[] = []
-    for (let i = 0; i < 4; i++) { beside('furnace'); labor.start(s, 'furnace', 'ingot', 1); g.crafts.open('furnace'); play(good); said.push(s.count['hint:no:smelter'] ? 'said' : undefined) }
+    for (let i = 0; i < 4; i++) { beside('furnace'); delete s.count['clean:ingot']; labor.start(s, 'furnace', 'ingot', 1); g.crafts.open('furnace'); play(good); said.push(s.count['hint:no:smelter'] ? 'said' : undefined) }
     expect(said).toEqual([undefined, undefined, 'said', 'said'])
     expect(s.count['go:smeltery']).toBe(4)
   })

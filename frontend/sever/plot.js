@@ -19,8 +19,23 @@ export const WINGS = {
   house: [-4, -11, 5, -4], workshop: [-10, -11, -4, -4], kitchen: [5, -11, 11, -4], store: [-4, -17.5, 5, -11],
   smeltery: [-16.5, -7, -10, 0], carpentry: [-16.5, 0, -10, 7.5], garage: [11, -6, 18, 4],
 };
-// The same while there is only a roof on posts: smaller, and closed on one or two sides at most.
-export const SHEDS = { workshop: [-9.6, -8.8, -4.1, -4], smeltery: [-14.8, -5, -10.1, -0.4], carpentry: [-15.2, 0.6, -10.1, 6], garage: [11.1, -4.6, 16.8, 1.8] };
+// The same while there is only a roof on posts: smaller, and closed on one or two sides at most. Each of them reaches so far that
+// its neighbour stands close to it, whether that is a room or a roof as well.
+export const SHEDS = { workshop: [-9.88, -8.8, -4.1, -4], smeltery: [-14.8, -6, -10.1, -0.1], carpentry: [-15.2, 0.1, -10.1, 6], garage: [11.1, -5.8, 16.8, 0.6] };
+// ---------- from one part into the next ----------
+// Nobody has to go outside to get from one part of the house into another: the doors between them, by the part that lies behind
+// them. v: in a wall that runs along z at x = line, h: along x at z = line. at: the middle of the door, w: how wide. Their middle is
+// that of a cell of the ways, and nothing stands before them. hall: from the house into the passage to the garage.
+export const DOORS = {
+  workshop: { dir: "v", line: -4, at: -5.75, w: 1.2 }, kitchen: { dir: "v", line: 5, at: -9.25, w: 1.2 }, store: { dir: "h", line: -11, at: 1.1, w: 1.3 },
+  smeltery: { dir: "v", line: -10, at: -5.25, w: 1.1 }, carpentry: { dir: "h", line: 0, at: -11.25, w: 1.2 }, garage: { dir: "v", line: 11, at: -4.75, w: 1.2 }, hall: { dir: "v", line: 5, at: -4.75, w: 1 },
+};
+// Where the part between two others is still missing a small passage leads across its ground: by the part that is missing. It is gone
+// as soon as that one is begun.
+export const PASSAGES = { workshop: [-10, -6.7, -4, -4.4], smeltery: [-12.3, -6.2, -10, 0], kitchen: [5, -5.9, 11, -4] };
+const BEHIND = { workshop: ["smeltery", "carpentry"], smeltery: ["carpentry"], kitchen: ["garage"] };
+// e: how far every part is, site: which one is being built. Which passages there are then.
+export const passages = (e, site) => Object.keys(PASSAGES).filter((id) => !e[id] && site !== id && BEHIND[id].some((k) => e[k] > 0));
 // What else has its ground: the terrace, the veranda, the roof for the motorcycle, the yard behind the kitchen, the mine, and the
 // corner that waits for the generator.
 export const TERRACE = [5, -4, 11, 0.2], VERANDA = [-4, -4, 5, -1.7], PORT = [8, 1.7, 11, 4.7], FARM = [5.6, -18.6, 18.6, -11.4], PIT = [-18.2, 9.6, -11.6, 17.2], POWER = [-18.6, -18.4, -11, -8.6];
@@ -40,10 +55,10 @@ export const AT = {
   chest: [-3.3, -10.58, 0], closet: [2.7, -10.55, 0], sofa: [-3.45, -8.2, E], board: [-3.42, -4.55, 2.3], radio: [-2.4, -4.55, P], siren: [2.05, -3.72, 0],
   stove: [[4.25, -10.5, 0], [10.3, -7.72, 0], [10.3, -7.72, 0]],
   shelves: { smallbox: [[-2.25, -10.64, 0], [-0.75, -14.62, 0]], chest: [[-3.3, -10.58, 0], [0.4, -14.6, 0]], box: [[0, 0, 0], [1.75, -14.6, 0]], wardrobe: [[0, 0, 0], [3.7, -14.58, 0]] },
-  bench: [[-6.9, -8.1, 0], [-9.42, -6.3, E]], gunbench: [-5.5, -10.42, 0],
+  bench: [[-6.9, -8.1, 0], [-9.42, -7.15, E]], gunbench: [-5.5, -10.42, 0],
   furnace: [[-13.7, -2.7, E], [-15.55, -2.2, E]], saw: [[-12.8, 3.2, E], [-13.4, 4.7, E]],
-  bikes: [[12, -1.4, 0], [11.8, 1.9, 0]], moto: [9.5, 3, 0], pot: [7.6, -1.9, 0], mine: [-15.4, 13.4, E],
-  garage: [[13.6, -1.4, 0], [14.8, 0.4, 0]], carbay: [14.8, 0.4, 0],
+  bikes: [[12, -2.6, 0], [11.8, 1.9, 0]], moto: [9.5, 3, 0], pot: [7.6, -1.9, 0], mine: [-15.4, 13.4, E],
+  garage: [[13.6, -2.6, 0], [14.8, 0.4, 0]], carbay: [14.8, 0.4, 0],
   barn: [0.5, -14.25, 0], smeltery: [-13.25, -2.2, E], smithy: [-7, -6.4, 0], sawmill: [-13.85, 5.95, P],
   fields: [[8.2, -13.9, 0], [8.2, -16.9, 0], [11.5, -13.9, 0], [11.5, -16.9, 0]], coop: [16.4, -9.2, 0],
 };
@@ -51,10 +66,10 @@ export const AT = {
 // shed: his bed as long as the wing is only a roof, by: where he stands beside it. The doors of the chambers lie in the middle of a
 // cell of the ways, see world.js, or nobody would find through them.
 export const CHAMBERS = {
-  gunsmith: { part: "workshop", r: [-10, -11, -7, -8.4], bed: [-9.2, -9.85, 0], spot: [-7.75, -9.1, 0], shed: [-8.95, -6.1, 0], by: [-8.15, -6.1] },
-  smelter: { part: "smeltery", r: [-16.5, -7, -13.6, -4.4], bed: [-15.7, -5.85, 0], spot: [-14.35, -5.1, 0], shed: [-11.2, -4.2, E], by: [-11.2, -3.35] },
-  carpenter: { part: "carpentry", r: [-16.5, 0, -13.6, 2.6], bed: [-15.7, 1.15, 0], spot: [-14.4, 1.9, 0], shed: [-11.4, 1.35, E], by: [-11.4, 2.2] },
-  mechanic: { part: "garage", r: [15.2, -6, 18, -3.4], bed: [16, -4.85, 0], spot: [17.2, -4.2, 0], shed: [16.3, -1.5, 0], by: [15.45, -1.5] },
+  gunsmith: { part: "workshop", r: [-10, -11, -7, -8.4], bed: [-9.2, -9.85, 0], spot: [-7.75, -9.1, 0], shed: [-8.5, -6.75, E], by: [-8.5, -6.05] },
+  smelter: { part: "smeltery", r: [-16.5, -7, -13.6, -4.4], bed: [-15.7, -5.85, 0], spot: [-14.35, -5.1, 0], shed: [-13.3, -0.6, E], by: [-12.6, -1.3] },
+  carpenter: { part: "carpentry", r: [-16.5, 0, -13.6, 2.6], bed: [-15.7, 1.15, 0], spot: [-14.4, 1.9, 0], shed: [-13.75, 0.75, E], by: [-13.75, 1.5] },
+  mechanic: { part: "garage", r: [15.2, -6, 18, -3.4], bed: [16, -4.85, 0], spot: [17.2, -4.2, 0], shed: [16.3, -2.7, 0], by: [15.45, -2.7] },
   farmer: { part: "kitchen", r: [8.1, -11, 11, -8.3], bed: [10.2, -9.85, 0], spot: [9.25, -9.1, 0], shed: [10.2, -9.85, 0], by: [9.25, -9.1] },
 };
 // By the fire, for whoever has no wing yet: a sleeping bag each.

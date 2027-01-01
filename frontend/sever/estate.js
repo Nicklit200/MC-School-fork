@@ -4,7 +4,7 @@
 // stands: plot.js, how it looks: wings.js and estateground.js, the window: basewin.js, how it grows before his eyes: growth.js.
 import { BUILDS, FOLK, GRADES, ITEMS } from "./data.js";
 import { HEARTS, built, count, fortHp, isFort, missing, note, put, take } from "./inventory.js";
-import { ARRIVE, AT, BAGS, CHAMBERS, CLEAR, GARDEN, LINE, WINGS, inside } from "./plot.js";
+import { ARRIVE, AT, BAGS, CHAMBERS, CLEAR, GARDEN, LINE, PASSAGES, WINGS, inside, passages } from "./plot.js";
 import { lives } from "./people.js";
 import { park } from "./bay.js";
 import { held, worth } from "./works.js";
@@ -21,7 +21,7 @@ export const PARTS = {
     { name: "Усадьба", say: "Второй этаж, стекло и терраса", who: "carpenter", cost: { oakplank: 14, mapleplank: 8, stone: 20, steel: 8, plastic: 8, copperbar: 6, bolts: 12 }, gives: [["heart", "Ещё +10 здоровья"], ["home", "Второй этаж"], ["mend", "Дома раны заживают вдвое быстрее"]] },
   ] },
   workshop: { name: "Мастерская", folk: "gunsmith", levels: [
-    { name: "Верстак", say: "Навес и верстак для первых вещей", cost: { log: 6, stone: 4, nails: 4 }, gives: [["craft", "Лом, мачете, броня, велосипед"]], marks: ["build:bench"], goal: ["build:bench"] },
+    { name: "Верстак", say: "Навес и верстак для первых вещей", cost: { log: 6, stone: 4, nails: 4 }, gives: [["craft", "Броня, рюкзак, велосипед"]], marks: ["build:bench"], goal: ["build:bench"] },
     { name: "Оружейная", say: "Четыре стены и оружейный верстак", at: "bench", cost: { ingot: 4, plank: 6, bolts: 4 }, gives: [["gun", "Порох и огнестрел"]], marks: ["build:gunbench"], goal: ["build:gunbench"] },
     { name: "Большая оружейная", say: "Свет, тиски, стена с инструментом", who: "gunsmith", cost: { steel: 4, oakplank: 4, plastic: 4, bolts: 4 }, gives: [["gun", "Арбалет и автомат"]], goal: ["up:gunbench"] },
     { name: "Цех оружейника", say: "Станки, вытяжка и стенд", who: "gunsmith", cost: { steel: 8, plastic: 8, lead: 6, chip: 1 }, gives: [["gun", "Миниган"]], goal: ["up:gunbench"] },
@@ -33,7 +33,7 @@ export const PARTS = {
     { name: "Лесопилка", say: "Рама с пилами, бревно идёт само", who: "carpenter", town: true, cost: { log: 16, plank: 14, ingot: 8, rope: 4 }, gives: [["logs", "Усиленные балки"], ["craft", "Заказы на пятую часть дешевле"]], marks: ["build:sawmill"], goal: ["build:sawmill"] },
   ] },
   smeltery: { name: "Плавильня", folk: "smelter", levels: [
-    { name: "Печь", say: "Печь в кирпичной нише", at: "bench", cost: { stone: 12, iron: 3 }, gives: [["fire", "Слитки, сталь, части оружия"]], marks: ["build:furnace"], goal: ["build:furnace"] },
+    { name: "Печь", say: "Печь в кирпичной нише и наковальня", at: "bench", cost: { stone: 12, iron: 3 }, gives: [["fire", "Слитки, сталь, части оружия"], ["sword", "Мачете, лом, каска"]], marks: ["build:furnace"], goal: ["build:furnace"] },
     { name: "Плавильня", say: "Кирпич, труба и новая печь", who: "smelter", cost: { steel: 6, stone: 16, copperbar: 4, coal: 6 }, gives: [["fire", "Титан"]], goal: ["up:furnace"] },
     { name: "Большая плавильня", say: "Печь до потолка, ковш и кран", who: "smelter", town: true, cost: { stone: 16, ingot: 12, plank: 12, bolts: 6, steel: 2 }, gives: [["fire", "Бронеплиты"], ["craft", "Заказы на пятую часть дешевле"]], marks: ["build:smeltery"], goal: ["build:smeltery"] },
   ] },
@@ -45,7 +45,7 @@ export const PARTS = {
   ] },
   garage: { name: "Гараж", folk: "mechanic", levels: [
     { name: "Навес", say: "Крыша для велосипеда и верстак", cost: { plank: 16, ingot: 8, stone: 10, nails: 12, bolts: 6 }, gives: [["bike", "Большой короб"], ["wheel", "Здесь собирают мотоцикл"]], marks: ["build:garage"], goal: ["build:garage"] },
-    { name: "Гараж", say: "Ворота, яма и место для «Грома»", who: "mechanic", cost: { plank: 20, ingot: 10, stone: 16, steel: 8, oakplank: 6, bolts: 20, plastic: 6 }, gives: [["gears", "«Гром» под крышей"], ["fuel", "Бензин и ключ"]], marks: ["build:carbay"], goal: ["up:garage", "build:carbay"] },
+    { name: "Гараж", say: "Ворота, яма и место для «Грома»", who: "mechanic", cost: { plank: 20, ingot: 10, stone: 16, steel: 8, oakplank: 6, bolts: 20, plastic: 6 }, gives: [["gears", "«Гром» под крышей"], ["fuel", "Бензин"]], marks: ["build:carbay"], goal: ["up:garage", "build:carbay"] },
     { name: "Автомастерская", say: "Подъёмник, краска и свет", who: "mechanic", cost: { steel: 12, mapleplank: 8, plastic: 8, bolts: 16, copperbar: 4 }, gives: [["gears", "Ремонт «Грома», обвес, краска"]], goal: ["up:garage"] },
   ] },
   kitchen: { name: "Кухня", folk: "farmer", levels: [
@@ -162,7 +162,7 @@ function raise(s, q) {
 // something better has taken the place of goes. Nothing that lies in it is lost.
 export function sync(s) {
   s.home = { t: "house", grade: Math.max(0, levelOf(s, "house") - 1), mod: "house" };
-  const p = plan(s), list = stations(s, s.estate, p), own = (b) => !b.mod || b.mod === "garden", left = s.built.filter((b) => !own(b)), now = [];
+  const p = plan(s), list = stations(s, s.estate, p), walls = [...Object.keys(WINGS).filter((id) => p[id]).map((id) => WINGS[id]), ...passages(p, s.site?.id).map((id) => PASSAGES[id])], own = (b) => !b.mod || b.mod === "garden", left = s.built.filter((b) => !own(b)), now = [];
   for (const q of list) {
     let i = left.findIndex((b) => b.t === q.t && b.i === q.i);
     if (i < 0 && q.mod !== "fence") i = left.findIndex((b) => b.t === q.t);
@@ -176,13 +176,13 @@ export function sync(s) {
   // What lay in them, and what lay half done on them, is his. The orders belong to the master and go on by themselves.
   for (const b of left) for (const o of [...(b.store || []), ...Object.entries(held(b)).map(([k, n]) => ({ k, n, w: b.mine.worn?.[k] }))]) if (o) shelve(s, o.k, o.n, o.w);
   // What he rides stays where he has left it, unless a wall stands there now.
-  for (const b of s.built) if (b.loose && s.riding !== b.t && Object.entries(WINGS).some(([id, r]) => (p[id] || id === "house") && inside(b.x, b.z, r, 0.8))) delete b.loose;
+  for (const b of s.built) if (b.loose && s.riding !== b.t && [WINGS.house, ...walls].some((r) => inside(b.x, b.z, r, 0.8))) delete b.loose;
   // What he has bought for his garden stands where it stood.
   for (const b of s.built) if (b.mod === "garden") Object.assign(b, at(GARDEN[(b.i || 0) % GARDEN.length]));
   s.built.splice(0, s.built.length, ...s.built.filter(own), ...now);
   // Nothing he has pushed about stands where a wall stands now.
   const car = s.spots?.truck;
-  if (car && s.riding !== "grom" && !s.built.find((b) => b.t === "carbay")?.car && Object.entries(WINGS).some(([id, r]) => p[id] && inside(car[0], car[1], r, 1.5))) delete s.spots.truck;
+  if (car && s.riding !== "grom" && !s.built.find((b) => b.t === "carbay")?.car && walls.some((r) => inside(car[0], car[1], r, 1.5))) delete s.spots.truck;
   for (const [k, h] of Object.entries(s.folk)) Object.assign(h, at(homeOf(s, k).spot));
   // Everything he rides is in its place.
   park(s);

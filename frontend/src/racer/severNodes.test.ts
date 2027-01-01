@@ -15,6 +15,7 @@ import * as inv from '../../sever/inventory.js'
 import { NODES, SMALL, nodesOf, total } from '../../sever/nodes.js'
 // @ts-ignore: plain JS game module
 import { ITEMS, STEPS } from '../../sever/data.js'
+import { finger } from './severFinger'
 
 // The machine of the checks is a slow one: a long game in a test may take its time.
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
@@ -282,12 +283,14 @@ describe('Sever nodes in the game', () => {
   let g: any, s: any
   const DT = 1 / 30, empty = () => { g.foes.splice(0).forEach((f: any) => f.g.removeFromParent()) }, look = (seconds: number) => { for (let t = 0; t < seconds && g.rigs.on; t += DT) g.rigs.now.step(DT) }
   const $ = (q: string) => document.querySelector(q) as HTMLElement, text = (q: string) => $(q)?.textContent?.replace(/\s+/g, ' ').trim(), rack = () => g.world.objects.find((o: any) => o.t === 'rig' && o.k === 'moto')
-  const tile = (key: string) => $('#rig nav [data-key="' + key + '"]'), keys = () => [...document.querySelectorAll('#rig nav [data-r="tile"]')].map((e) => (e as HTMLElement).dataset.key)
+  // The signs along the lower edge: first the nodes, then the kinds of parts of the one he stands before. Out of his inventory he pulls with his
+  // finger, see severFinger.ts.
+  const tile = (key: string) => $('#rig .signs [data-key="' + key + '"]'), keys = () => [...document.querySelectorAll('#rig .signs [data-r="tile"]')].map((e) => (e as HTMLElement).dataset.key), f = finger(() => g.rigs.now, look), cell = (p: string) => f.cell(p)
   const ev = (el: HTMLElement, type: string, x: number, y: number, id = 7) => el.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, detail: 1 }), { pointerId: id, pointerType: 'touch' }))
   const tap = (el: HTMLElement, x = 200, y = 330) => { ev(el, 'pointerdown', x, y); ev(el, 'pointerup', x, y) }
   const until = async (fine: () => boolean) => { for (let i = 0; i < 900 && !fine(); i++) await new Promise((go) => setTimeout(go, 10)); expect(fine()).toBe(true) }
   // The finger that opened it is still on the glass: only what it presses after that counts.
-  const open = (k = 'moto') => { expect(g.rigs.open(k)).toBe(true); ev($('#rig'), 'pointerdown', 5, 5, 1); ev($('#rig'), 'pointercancel', 5, 5, 1); const box = { left: 0, right: 700, top: 300, bottom: 370, width: 700, height: 70, x: 0, y: 300 } as DOMRect; $('#rig nav').getBoundingClientRect = () => box }
+  const open = (k = 'moto') => { expect(g.rigs.open(k)).toBe(true); ev($('#rig'), 'pointerdown', 400, 5, 1); ev($('#rig'), 'pointercancel', 400, 5, 1) }
   const give = (list: Record<string, number>) => { s.chest.push(...things(list)); g.changed() }
 
   beforeAll(async () => {
@@ -326,13 +329,18 @@ describe('Sever nodes in the game', () => {
     for (const q of nodes) expect([q.real.visible, q.ghost.visible], q.id).toEqual([false, true])
     tap(tile('carb'))
     expect([g.rigs.now.work.focus, keys()]).toEqual(['carb', Object.keys(need('moto', 'carb'))])
-    expect([tile('gasket').className, tile('float').className, tile('gasket').textContent]).toEqual(['lit', 'none', '0 из 4+4'])
+    expect([tile('gasket').className, tile('float').className, tile('gasket').getAttribute('aria-label'), cell('gasket').className, cell('gasket').textContent]).toEqual(['own', 'none', ITEMS.gasket.name + ': 0 из 4', 'cell fit', '6'])
     // The click of the same finger comes a moment later and means nothing any more, whatever lies there now.
-    $('#rig nav .back').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    $('#rig .signs .back').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
     expect(g.rigs.now.work.focus).toBe('carb')
-    tap(tile('gasket'))
+    look(1)
+    f.take('gasket')
+    // A handful of them hangs on his finger, nothing is in yet, and the cell has as many less as the node takes.
+    expect([f.hand.lot.length, s.rig, cycle.own(s, 'gasket'), $('#rig [data-p="gasket"] b').textContent]).toEqual([4, {}, 6, '2'])
+    expect(f.bring('gasket')).toBe(true)
+    f.up()
     // It stands in his book at once, and then all four of them fly in within about a second.
-    expect([s.rig, cycle.own(s, 'gasket')]).toEqual([{ moto: { carb: { gasket: 4 } } }, 2])
+    expect([s.rig, cycle.own(s, 'gasket'), f.hand ?? null]).toEqual([{ moto: { carb: { gasket: 4 } } }, 2, null])
     const seen: number[] = []
     for (let t = 0; t < 1.3; t += DT) { look(DT); if (seen.at(-1) !== carb.shown) seen.push(carb.shown) }
     expect(seen.length).toBeGreaterThanOrEqual(4)
@@ -345,46 +353,117 @@ describe('Sever nodes in the game', () => {
     expect(count(real)).toBeGreaterThan(whole * 0.1)
     expect(count(real)).toBeLessThan(whole * 0.9)
     expect(count(real) + count(carb.ghost.children)).toBe(whole)
-    expect([tile('gasket').className, text('#rig h1')]).toEqual(['done', 'Мотоцикл ' + rig.percent(s, 'moto') + '%'])
-    // What he lacks says where it is found, below the head line and in the line over the tray.
+    expect([tile('gasket').className, text('#rig h1')]).toEqual(['full', 'Мотоцикл ' + rig.percent(s, 'moto') + '%'])
+    // Two are left over: here nobody needs them any more.
+    expect($('#rig [data-p="gasket"]').className).toBe('cell dim')
+    // What he lacks says where it is found, over the picture and in the line over the signs.
     tap(tile('float'))
     expect([g.rigs.now.told, text('#rig header small')]).toEqual([rig.whence('moto', 'float'), rig.whence('moto', 'float')])
     expect(s.rig).toEqual({ moto: { carb: { gasket: 4 } } })
+    tap(tile('gasket'))
+    expect(g.rigs.now.told).toBe(ITEMS.gasket.name + ': 4 из 4')
     look(0.5)
-    $('#rig nav .back').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }))
-    expect([g.rigs.now.work.focus, keys()[0]]).toEqual(['', 'carb'])
+    $('#rig .signs .back').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }))
+    expect([g.rigs.now.work.focus, keys()[0], cell('gasket').className]).toEqual(['', 'carb', 'cell fit'])
     $('#rig .shut').click()
     expect([g.rigs.on, rack().sub]).toEqual([false, 'готово ' + rig.percent(s, 'moto') + '%, есть 3 детали'])
   }, 60000)
 
-  it('lets him pull a handful out of the tray onto the node, and back over the tray nothing has happened', () => {
-    give({ bolts: 9, ingot: 2 })
+  it('lets him pull a handful out of his inventory onto the node, and anywhere else nothing has happened', () => {
+    s.bag[3] = { k: 'bolts', n: 2 }; s.bag[4] = { k: 'apple', n: 2 }
+    give({ bolts: 7, ingot: 2 })
     open()
     tap(tile('frame'))
     look(1)
-    const pull = (key: string, x: number, y: number) => { const e = tile(key); ev(e, 'pointerdown', 200, 330); for (let i = 1; i <= 8; i++) { ev(e, 'pointermove', 200 + ((x - 200) * i) / 8, 330 + ((y - 330) * i) / 8); look(0.04) } return e }
-    let e = pull('bolts', 380, 150)
-    expect([rig.into(s, 'moto', 'frame', 'bolts'), e.classList.contains('out')]).toEqual([0, true])
-    ev(e, 'pointermove', 300, 350); ev(e, 'pointerup', 300, 350)
-    look(0.4)
-    expect([rig.into(s, 'moto', 'frame', 'bolts'), cycle.own(s, 'bolts'), g.rigs.now.busy]).toEqual([0, 9, false])
-    e = pull('bolts', 380, 150)
-    ev(e, 'pointerup', 380, 150)
-    expect([rig.into(s, 'moto', 'frame', 'bolts'), cycle.own(s, 'bolts')]).toEqual([6, 3])
+    // Of his backpack he sees everything, of the shelves only what fits this node.
+    expect([...document.querySelectorAll('#rig [data-cell]')].map((e) => [(e as HTMLElement).dataset.cell, e.className])).toEqual([['bag:3', 'cell fit'], ['bag:4', 'cell dim'], ['home:ingot', 'cell fit'], ['home:bolts', 'cell fit']])
+    f.take('bolts', 'bag'); f.to(700, 340)
+    expect([rig.into(s, 'moto', 'frame', 'bolts'), $('#rig [data-cell="bag:3"]').className]).toEqual([0, 'cell away'])
+    f.up()
+    expect(g.rigs.now.told).toBe('Поднесите к светящемуся месту')
+    look(0.6)
+    expect([rig.into(s, 'moto', 'frame', 'bolts'), cycle.own(s, 'bolts'), g.rigs.now.busy, s.bag[3]]).toEqual([0, 9, false, { k: 'bolts', n: 2 }])
+    // All he has of it goes in: first what he had in his hand, and the rest comes after it from the shelves.
+    expect(f.put('bolts', 'bag')).toBe(true)
+    expect([rig.into(s, 'moto', 'frame', 'bolts'), cycle.own(s, 'bolts'), s.bag[3]]).toEqual([6, 3, null])
     look(1.6)
-    // What he has nothing of cannot be pulled, and it says where it lies.
-    e = pull('bearing', 380, 150); ev(e, 'pointerup', 380, 150)
+    // What he has nothing of is no cell of his, its sign says where it lies.
+    expect(cell('bearing')).toBeUndefined()
+    tap(tile('bearing'))
     expect(g.rigs.now.told).toBe(rig.whence('moto', 'bearing'))
-    // A whole node pulled out of the tray brings everything he has for it.
-    $('#rig nav .back').click()
+    $('#rig .signs .back').click()
     look(1)
-    e = pull('frame', 380, 150); ev(e, 'pointerup', 380, 150)
-    expect(rig.into(s, 'moto', 'frame', 'ingot')).toBe(2)
+    // Before all of them every place glows that takes the thing, and the nearest one has it.
+    expect(f.take('bolts')).toBe(true)
+    look(0.4)
+    expect(f.hand.to.map((q: any) => q.id).sort()).toEqual(['block', 'seat'])
+    const seat = g.rigs.now.place('seat')
+    f.to(seat[0], seat[1] + 24)
+    look(0.2)
+    expect([f.hand.snap, f.hand.at.id]).toEqual([true, 'seat'])
+    f.up()
+    expect([rig.into(s, 'moto', 'seat', 'bolts'), rig.into(s, 'moto', 'block', 'bolts'), cycle.own(s, 'bolts')]).toEqual([3, 0, 0])
     look(1.5)
-    // The X while something hangs on his finger: it is still his.
-    pull('seat', 380, 150)
+    // The X while something hangs on his finger: it is still his. A call does the same.
+    f.take('ingot'); f.to(300, 120); f.cancel(); look(0.5)
+    expect([f.hand ?? null, cycle.own(s, 'ingot')]).toEqual([null, 2])
+    f.take('ingot'); f.to(300, 120)
     $('#rig .shut').click()
-    expect([g.rigs.on, cycle.own(s, 'bolts')]).toEqual([false, 3])
+    expect([g.rigs.on, cycle.own(s, 'ingot'), rig.into(s, 'moto', 'frame', 'ingot')]).toEqual([false, 2, 0])
+  }, 60000)
+
+  it('takes two plain touches as well, and a whole big thing in one piece', () => {
+    give({ block: 1, wire: 8 })
+    s.rig = { moto: { block: { gasket: 3 } } }
+    open()
+    look(0.5)
+    tap(tile('battery'))
+    look(1)
+    const at = f.cell('wire').getBoundingClientRect()
+    tap(f.cell('wire'), at.left + 20, at.top + 20)
+    expect([rig.into(s, 'moto', 'battery', 'wire'), f.cell('wire').className]).toEqual([0, 'cell fit up'])
+    look(0.5)
+    const [x, y] = g.rigs.now.place('battery')
+    f.touch(x, y)
+    expect([rig.into(s, 'moto', 'battery', 'wire'), cycle.own(s, 'wire')]).toEqual([8, 0])
+    look(1.6)
+    $('#rig .signs .back').click()
+    look(1)
+    // The old engine from the mine: it goes in as it is, and what was in the node already is his again.
+    expect([f.take('block'), f.hand.lot.length]).toEqual([true, 1])
+    expect(f.bring('block')).toBe(true)
+    f.up()
+    expect([rig.isIn(s, 'moto', 'block'), rig.isIn(s, 'moto', 'carb'), cycle.own(s, 'block'), cycle.own(s, 'gasket')]).toEqual([true, true, 0, 3])
+    look(3)
+    expect([g.rigs.now.work.nodes.find((q: any) => q.id === 'block').shown, cell('gasket').className]).toEqual([1, 'cell fit'])
+    g.rigs.close()
+  }, 60000)
+
+  it('is put together by a robot with one finger, node after node, and nothing is lost or doubled', () => {
+    const all = Object.fromEntries(Object.entries(total('moto')).map(([p, n]) => [p, (n as number) + 1]))
+    s.bag[0] = { k: 'gasket', n: 9 }; s.bag[1] = { k: 'apple', n: 2 }; s.bag[2] = { k: 'bolts', n: 3 }
+    give({ ...all, gasket: all.gasket - 9, bolts: all.bolts - 3 })
+    const have = () => Object.fromEntries(Object.keys(all).map((p) => [p, rig.on(s, 'moto', p) + cycle.own(s, p)]))
+    open()
+    look(0.5)
+    let pulls = 0
+    for (const { id } of nodesOf('moto')) {
+      tap(tile(id))
+      look(0.8)
+      for (const p of Object.keys(need('moto', id))) {
+        // Now and then he lets go of it beside the place, or somebody calls.
+        if (pulls % 3 === 1) { f.take(p); f.to(700, 350); pulls % 2 ? f.up() : f.cancel(); look(0.5); expect(rig.into(s, 'moto', id, p), id + p).toBe(0) }
+        expect(f.put(p, '', 0.2), id + ' ' + p).toBe(true); pulls++
+        expect(rig.into(s, 'moto', id, p), id + p).toBe(need('moto', id)[p])
+        if (!s.built.some((b: any) => b.t === 'moto')) expect(have(), id + p).toEqual(all)
+      }
+      // As long as it is only complete in his book the picture goes on, and then he stands before all of them again.
+      look(3.2)
+    }
+    expect([s.built.some((b: any) => b.t === 'moto'), pulls, s.bag[1]]).toEqual([true, nodesOf('moto').reduce((a: number, v: any) => a + Object.keys(v.need).length, 0), { k: 'apple', n: 2 }])
+    for (const p of Object.keys(all)) expect(cycle.own(s, p), p).toBe(1)
+    look(12)
+    expect(g.rigs.on).toBe(false)
   }, 60000)
 
   it('puts on everything with one button, node after node, and says which one is ready', () => {
@@ -395,11 +474,11 @@ describe('Sever nodes in the game', () => {
     for (let t = 0; t < 14; t += DT) { look(DT); if (g.rigs.now.told) told.add(g.rigs.now.told); if (!g.rigs.now.busy && t > 3) break }
     expect(told).toContain('Карбюратор готов')
     expect([rig.isIn(s, 'moto', 'carb'), rig.into(s, 'moto', 'seat', 'hide'), cycle.own(s, 'gasket'), g.rigs.now.busy, rig.fitsNow(s).moto]).toEqual([true, 4, 0, false, 0])
-    expect([$('#rig .all').hidden, tile('carb').classList.contains('done')]).toEqual([true, true])
+    expect([$('#rig .all').hidden, tile('carb').classList.contains('full')]).toEqual([true, true])
     // Whoever does not want to wait taps on the glass, and all that is in the air is there.
     give({ wire: 8 })
     g.rigs.close(); open()
-    tap(tile('battery')); tap(tile('wire'))
+    tap(tile('battery')); g.rigs.now.tap('wire')
     look(0.1)
     expect(g.rigs.now.busy).toBe(true)
     tap($('#rig'), 300, 120)
@@ -408,11 +487,22 @@ describe('Sever nodes in the game', () => {
     g.rigs.close()
   }, 60000)
 
+  it('lets the lamp shine as soon as the wiring is complete, also when he comes back to it', () => {
+    const lamp = () => { const q = g.rigs.now.work.nodes.find((v: any) => v.lamp); return q.g.children.some((o: any) => o.isSprite && o.userData.goal > 0) }
+    open(); look(0.5)
+    expect(lamp()).toBe(false)
+    g.rigs.close()
+    s.rig = { moto: { battery: 2 } }
+    open(); look(0.5)
+    expect(lamp()).toBe(true)
+    g.rigs.close()
+  })
+
   it('is his with the last small part, at once, and he sees it run', () => {
     s.rig = { moto: { ...Object.fromEntries(nodesOf('moto').map((v: any) => [v.id, 2])), tyre: { ...need('moto', 'tyre'), spoke: 10 } } }
     give({ spoke: 5 })
     open()
-    tap(tile('tyre')); tap(tile('spoke'))
+    tap(tile('tyre')); look(1); f.take('spoke'); f.bring('spoke'); f.up()
     // Also if the page went away now.
     expect([s.built.some((b: any) => b.t === 'moto'), s.rig, s.count['build:moto'], cycle.own(s, 'spoke')]).toEqual([true, {}, 1, 5 - (need('moto', 'tyre').spoke - 10)])
     look(2.2)

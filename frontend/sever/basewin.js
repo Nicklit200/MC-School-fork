@@ -85,9 +85,9 @@ export function createBase(g) {
     if (harm && mendable(s) && !s.wave) return head + '<div class="body"><div class="hurt"><p>' + harm + "</p>" + named(hurt.cost) + chips(hurt.cost) + '</div></div><footer><button data-op="fix" class="gold">Починить</button></footer>';
     // It is being built just now: how long still, who is at it, and that he can take a hand in it himself.
     if (s.site?.id === id) return head +
-      '<div class="body"><div class="going"><p>Стройка идёт<b class="left"></b></p><i class="line"><i></i></i><p class="crew2">' + (works.crew(s, id).map((k) => '<i class="face" style="background-image:url(' + g.face(k) + ')" aria-label="' + FOLK[k].name + '"></i>').join("") || "<span>Идёт сама, даже пока вас нет</span>") + "</p></div>" +
+      '<div class="body"><div class="going"><ul class="halves"><li class="own' + (s.site.hand > 0.999 ? " done" : "") + '">' + glyph("craft") + "<span>Ваша половина</span><b>" + (s.site.hand > 0.999 ? glyph("check") : "руками") + '</b><i class="line"><i></i></i></li><li class="alone">' + glyph("clock") + '<span>Остальное само</span><b class="left"></b><i class="line"><i></i></i></li></ul><p class="crew2">' + (works.crew(s, id).map((k) => '<i class="face" style="background-image:url(' + g.face(k) + ')" aria-label="' + FOLK[k].name + '"></i>').join("") || "<span>Идёт сама, даже пока вас нет</span>") + "</p></div>" +
       '<ul class="gives">' + cur.gives.map(([q, w]) => "<li>" + glyph(q) + "<span>" + w + "</span></li>").join("") + "</ul></div>" +
-      (works.mayHelp(s) ? '<footer><button data-op="help" class="gold">Помочь строить<small>время вдвое меньше</small></button></footer>' : works.due(s) ? '<p class="done">' + glyph("check") + "Готово, закройте окно и смотрите</p>" : s.wave ? '<p class="stop">В атаку никто не строит</p>' : '<p class="done">' + glyph("check") + "Вы уже помогли</p>");
+      (works.mayHelp(s) ? '<footer><button data-op="help" class="gold">' + (s.site.hand ? "Достроить" : "Построить") + " руками<small>" + (works.after(s) ? "останется " + works.span(works.after(s)) : "и сразу готово") + "</small></button></footer>" : works.due(s) ? '<p class="done">' + glyph("check") + "Готово, закройте окно и смотрите</p>" : s.wave ? '<p class="stop">В атаку никто не строит</p>' : '<p class="done">' + glyph("check") + "Ваша половина готова</p>");
     return head + '<div class="body">' + (stop ? '<p class="stop">' + stop + "</p>" : named(n?.cost) || who || '<p class="say">' + (harm || cur.say) + "</p>") + '<ul class="gives">' + cur.gives.map(([q, w]) => "<li>" + glyph(q) + "<span>" + w + "</span></li>").join("") + "</ul>" + (n ? chips(n.cost) : "") + "</div>" +
       (call ? '<footer><button data-op="seek:' + call.line + '" class="gold">Показать дорогу</button></footer>' : n ? "<footer>" + pins.button(s, "part:" + id, { glyph }) + '<button data-op="build" class="gold"' + (can(s, id) ? "" : " disabled") + ">" + (l ? "Улучшить" : "Построить") + "<small>" + works.promise(s, id) + "</small></button></footer>" : '<p class="done">' + glyph("check") + "Лучше уже не сделать</p>");
   }
@@ -117,7 +117,8 @@ export function createBase(g) {
     works.work(s);
     const text = works.due(s) ? "готово" : "ещё " + works.span(works.left(s));
     if (q.textContent !== text) q.textContent = text;
-    root.querySelector(".going .line i").style.width = (works.part(s) * 100).toFixed(1) + "%";
+    root.querySelector(".going .own .line i").style.width = (s.site.hand * 100).toFixed(1) + "%";
+    root.querySelector(".going .alone .line i").style.width = (works.alone(s) * 100).toFixed(1) + "%";
   }
   // The signs over what can be built now.
   function flags() {

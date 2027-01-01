@@ -13,7 +13,7 @@ import { lives } from "./people.js";
 import { attempt, bounty, bring, produce, taught } from "./stock.js";
 import { shotsOf } from "./guns.js";
 import { knows, seek } from "./prints.js";
-import { PARTS, deft, did, doneOf, has, keep, known, learned, leftOf, nameOf, next, prizeOf, shotsFor, stateOf, twice, word } from "./table.js";
+import { CLEANS, PARTS, cleanOf, deft, did, doneOf, has, keep, known, learned, leftOf, mastered, nameOf, next, prizeOf, shotsFor, stateOf, twice, word } from "./table.js";
 import { KITS } from "./kits.js";
 import { FINGER, createGestures } from "./gestures.js";
 import { rareOf } from "./rarity.js";
@@ -23,6 +23,8 @@ import { band, covers, mask, rings } from "./chalk.js";
 import { desk, glows } from "./desk.js";
 import "./tablesound.js";
 import "./kits/toolsound.js";
+import "./kits/ironsound.js";
+import "./kits/machinesound.js";
 
 // The picture in points: so high it always is, and so wide at least, whatever the screen.
 export const HIGH = 373, WIDE = 663;
@@ -107,7 +109,7 @@ export function createTable(g) {
   // ---------- he sits down ----------
   function sit(k, times) {
     const { R } = g, kit = KITS[k] || null, set = layout(k), S = set.scale, start = performance.now(), scene = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 2, 0.02, 40), junk = [], keepJunk = (v) => (junk.push(v), v), moves = [];
-    const light = glows(), where = !kit ? (k === "zipgun" ? "ground" : "bench") : kit.where === "hand" ? (s.zone ? "ground" : "home") : kit.where, outside = where === "ground", day = where === "kitchen", first = !known(s, k), sure = deft(s, k), lie0 = k === "crossbow" ? LIE.belly : LIE.side;
+    const light = glows(), where = !kit ? (k === "zipgun" ? "ground" : "bench") : kit.where === "hand" ? (s.zone ? "ground" : "home") : kit.where, outside = where === "ground", day = where === "kitchen", forge = where === "forge", first = !known(s, k), sure = deft(s, k), lie0 = k === "crossbow" ? LIE.belly : LIE.side;
     for (const o of Object.values(light)) keepJunk(o);
     let { n, bad, open: undone } = stateOf(s, k), rests = n - (undone ? 1 : 0), work = null, still2 = 0, seenFor = 0, slips = 0, phase = "build", held = null, grip = null, clock = 0, size = "", W = 0, H = 0, f = 1, cx = 0, cy = 0, wide = WIDE, table = null, reading = 0, read = false, shown = null, given = null, quake = 0, over = false;
 
@@ -129,7 +131,7 @@ export function createTable(g) {
     scene.add(sun, sun.target, sky);
     let many = 0;
     g.scene?.traverseVisible((o) => { if (o.isPointLight) many++; });
-    for (let i = 0; i < max(1, many); i++) { const l = new T.PointLight(0xffb765, 0, 4, 1.4); lamps.push(l); scene.add(l); }
+    for (let i = 0; i < max(1, many); i++) { const l = new T.PointLight(forge ? 0xff7428 : 0xffb765, 0, 4, 1.4); lamps.push(l); scene.add(l); }
 
     // From a point of the picture to a point of the table, and back.
     const ray = new T.Raycaster(), flat = new T.Plane(V(0, 1, 0), 0), v = V(), px = (u) => cx + u * f, py = (w) => cy + w * f;
@@ -250,7 +252,10 @@ export function createTable(g) {
       if (place.userData.of !== q) {
         empty(place);
         place.userData.of = q;
+        // Shown is where it will lie in the end, also if it moves there by itself once it is in.
+        restate(true);
         const coil = q.spec.sound === "spring", list = rings(mask(seated([q], () => shadowOf([q])), 2 / S, (coil ? 7 : 1.5) / S), !coil), y = height() + 3 / S, shape = [];
+        restate();
         for (const r of list) { const s2 = new T.Shape(r.map(([x, z]) => new T.Vector2(x, z))); shape.push(s2); }
         if (shape.length) { const outer = shape.shift(); outer.holes = shape.filter((h) => inside(outer.getPoints(), h.getPoints()[0])); const m = new T.Mesh(new T.ShapeGeometry([outer, ...shape.filter((h) => !outer.holes.includes(h))]).rotateX(P / 2), fill); m.position.y = y; m.renderOrder = 3; place.add(m); }
         const e = strip(list, 7, y, edge);
@@ -264,7 +269,9 @@ export function createTable(g) {
     const inside = (l, p) => { let c = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i].y > p.y !== l[j].y > p.y && p.x < ((l[j].x - l[i].x) * (p.y - l[i].y)) / (l[j].y - l[i].y) + l[i].x) c = !c; return c; };
     // How high the weapon is where most of it lies.
     let tall = 0;
-    const height = () => tall, measure = () => { const b = new T.Box3(); for (const q of parts) if (q.in && q.g.parent === q.host) b.expandByObject(q.g); tall = b.isEmpty() ? 0 : b.max.y; };
+    const stand = new T.Box3(), height = () => tall, measure = () => { stand.makeEmpty(); for (const q of parts) if (q.in && q.g.parent === q.host) stand.expandByObject(q.g); tall = stand.isEmpty() ? 0 : stand.max.y; };
+    // What he holds flies over what stands there and not through it: 0 far away, 1 as soon as the two touch as seen from above.
+    const over2 = (q) => { if (!tall) return 0; const b = new T.Box3().setFromPoints(corners(new T.Box3().setFromCenterAndSize(q.shape.off, q.shape.size)).map((p) => p.applyQuaternion(q.g.quaternion).add(q.g.position))); return soft(span(hypot(max(0, stand.min.x - b.max.x, b.min.x - stand.max.x), max(0, stand.min.z - b.max.z, b.min.z - stand.max.z)) * S, 56, 10)); };
     // A spark runs once around the part that has just gone in.
     function glint(q) {
       empty(spark);
@@ -279,6 +286,8 @@ export function createTable(g) {
     // ---------- things that move ----------
     function move(sec, fn, then) { moves.push({ t: 0, sec, fn, then }); }
     const wait = (sec, then) => move(sec, () => {}, then);
+    // The bench booms, and what lies around on it jumps, everything as it likes, and rattles when it lands.
+    const hop = (n) => { for (const o of table.root.children) { if (!o.userData.hops) continue; const home2 = (o.userData.home ??= [o.position.y, o.rotation.x, o.rotation.z]), high = (13 + Math.random() * 12) * n, a = (Math.random() - 0.5) * 0.3 * n, b = (Math.random() - 0.5) * 0.3 * n; move(0.3 + Math.random() * 0.12, (u) => { const v = sin(min(1, u * 1.55) * P), w = u > 0.65 ? 0.22 * sin(((u - 0.65) / 0.35) * P) : 0; o.position.y = home2[0] + high * max(v, w); o.rotation.x = home2[1] + a * max(0, v); o.rotation.z = home2[2] + b * max(0, v); }, () => { o.position.y = home2[0]; o.rotation.x = home2[1]; o.rotation.z = home2[2]; g.play("desk-lay", 0.5); }); } };
     // The weapon gives way a little when something hits it, and swings back.
     const nudge = { x: 0, z: 0, a: 0, vx: 0, vz: 0, va: 0 };
     const push = (x, z, a = 0) => { nudge.vx += x / S; nudge.vz += z / S; nudge.va += a; };
@@ -433,6 +442,8 @@ export function createTable(g) {
       n++;
       slips = 0;
       q.in = true;
+      // His hand has something to do with this one: until that is done nothing else can be taken, also while it is still busy with itself.
+      if (q.spec.then) phase = "hand";
       keep(s, k, n, bad, !!q.spec.then);
       g.save();
       if (bar.classList.contains("warn")) told = 0;
@@ -613,13 +624,13 @@ export function createTable(g) {
       // Only now he pays for it, and only now it is his.
       const prize = prizeOf(k), w = prize === "shots" ? shotsFor(shotsOf(s, k), bad) : prize === "wear" ? shotsFor(ITEMS[k].wear, bad) : undefined, got = produce(s, k, times, w);
       if (!got || got === "full") { phase = "last"; g.say(got ? g.nowhere() : "Не хватает деталей"); return shut(); }
-      given = { ...got, clean: !bad, w, before: learned(s, k) };
+      given = { ...got, clean: !bad, w, before: learned(s, k), knew: mastered(s, k) };
       // Clean work leaves something over: a piece of the material, or one on top for every five.
       if (!bad && prize === "left") given.left = gift(leftOf(k), 1) && leftOf(k);
       if (!bad && prize === "more") { given.more = Math.floor(got.n / 5); if (given.more && !gift(k, given.more)) given.more = 0; }
       // And what his trained hand has got out of it besides.
       given.top = bounty(s, k, times)[0];
-      if (did(s, k) && lives(s, "gunsmith")) s.watched = k;
+      if (did(s, k, bad) && lives(s, "gunsmith")) s.watched = k;
       g.gainXp(taught(k, got.n));
       // For the story it counts at once. What the story says to it he hears when he has got up, see changed().
       note(s, "craft:" + k, got.n);
@@ -631,7 +642,7 @@ export function createTable(g) {
     const centre = V(), upTo = V(), veil = new T.Mesh(new T.PlaneGeometry(6, 4).rotateX(-P / 2), keepJunk(new T.MeshBasicMaterial({ color: 0x0c0906, transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false })));
     let aura = null;
     function rise() {
-      const at0 = gun.position.clone().add(middle.clone().applyQuaternion(lie0)), far = cam.position.length(), long = (whole.max.y - whole.min.y) * S, broad = k === "crossbow" ? whole.max.x - whole.min.x : whole.max.z - whole.min.z, grow = max(1.03, min(1.32, 590 / long, 200 / (broad * S))), rolls = kit ? kit.show === "roll" : k !== "crossbow", dusk = 46 / S, high = max(far * (1 - 1 / grow) + 0.03, rolls ? dusk + 0.02 + max(...corners(whole).map((p) => hypot(p.x - middle.x, p.z - middle.z))) : 0.2);
+      const at0 = gun.position.clone().add(middle.clone().applyQuaternion(lie0)), far = cam.position.length(), long = (whole.max.y - whole.min.y) * S, broad = k === "crossbow" ? whole.max.x - whole.min.x : whole.max.z - whole.min.z, grow = max(1.03, min(1.32, 590 / long, 200 / (broad * S))), rolls = kit ? kit.show === "roll" : k !== "crossbow", dusk = 46 / S, high = max(far * (1 - 1 / grow) + 0.03, rolls ? dusk + 0.02 + max(...corners(whole).map((p) => hypot(p.x - middle.x, p.z - middle.z))) : kit ? max(0.2, dusk + 0.03 + max(...corners(whole).map((p) => abs(p.z - middle.z) * sin(0.5) + abs(p.x - middle.x)))) : 0.2);
       upTo.copy(ground(px(0), py(rolls ? -56 : -50), high));
       // Whatever is broad for its length gets a little smaller on its way up, or its ends would be cut off by the edge and the words.
       const near = far / (far - high), reach = kit?.show === "turn" ? 2 * max(...corners(whole).map((p) => hypot(p.y - middle.y, p.z - middle.z))) : max(broad, rolls ? whole.max.x - whole.min.x : 0), size1 = kit ? min(1, 222 / (reach * S * near), 610 / (long * near)) : 1;
@@ -641,10 +652,10 @@ export function createTable(g) {
       veil.renderOrder = 7;
       scene.add(veil);
       gun.traverse((m) => { if (m.isMesh) m.castShadow = true; });
-      aura = new T.Sprite(keepJunk(new T.SpriteMaterial({ map: light.glow, blending: T.AdditiveBlending, depthWrite: false, fog: false, transparent: true, opacity: 0 })));
-      aura.scale.set((long * 1.7) / S, 330 / S, 1);
-      aura.position.copy(upTo);
-      aura.position.y = max(veil.position.y + 0.01, upTo.y - 0.16);
+      // The glow lies flat on that: a picture that looks at him would cut through what sways in front of it.
+      aura = new T.Mesh(keepJunk(new T.PlaneGeometry(1, 1).rotateX(-P / 2)), keepJunk(new T.MeshBasicMaterial({ map: light.glow, blending: T.AdditiveBlending, depthWrite: false, fog: false, transparent: true, opacity: 0 })));
+      aura.scale.set((long * 1.7) / S, 1, 330 / S);
+      aura.position.copy(ground(px(0), py(rolls ? -56 : -50), dusk + 0.01));
       aura.renderOrder = 8;
       scene.add(aura);
       g.play("desk-rise");
@@ -656,14 +667,16 @@ export function createTable(g) {
     // What is made in a moment needs no page of its own: that it is ready, how many there are, and he is back in the window.
     const small = kit && rareOf(k) < 3;
     // What clean work has brought him, in words.
-    const gain = () => (given.clean ? '<p class="clean">Без ошибок' + ({ wear: ": на 15% прочнее", left: given.left ? ". Осталось: " + ITEMS[given.left].name.toLowerCase() : "", more: given.more ? ": ещё " + given.more + " сверху" : "" }[prizeOf(k)] || "") + "</p>" : "") + (given.top ? '<p class="clean">' + (given.top.k === k ? "Мастер: ещё " + given.top.n + " сверху" : "Мастер сберёг: " + ITEMS[given.top.k].name.toLowerCase()) + "</p>" : "");
+    // So many times of three, and then that he need not sit at the table for it again.
+    const counted = () => (given.knew || !given.clean ? "" : mastered(s, k) ? " Освоено: дальше делаете сразу." : " " + cleanOf(s, k) + " из " + CLEANS + ".");
+    const gain = () => (given.clean ? '<p class="clean">Без ошибок' + ({ wear: ": на 15% прочнее", left: given.left ? ". Осталось: " + ITEMS[given.left].name.toLowerCase() : "", more: given.more ? ": ещё " + given.more + " сверху" : "" }[prizeOf(k)] || "") + (counted() && "." + counted()) + "</p>" : "") + (given.top ? '<p class="clean">' + (given.top.k === k ? "Мастер: ещё " + given.top.n + " сверху" : "Мастер сберёг: " + ITEMS[given.top.k].name.toLowerCase()) + "</p>" : "");
     const above = () => (given.more || 0) + (given.top?.k === k ? given.top.n : 0);
-    function tally() { const w = $(".prize"), sum = given.n + above(); w.innerHTML = "<h1>" + ITEMS[k].name + (sum > 1 ? ": " + sum : " " + isReady(k)) + "</h1>" + (given.more || given.left || given.top || prizeOf(k) === "wear" ? gain() : ""); w.hidden = false; void w.offsetWidth; w.classList.add("on"); }
+    function tally() { const w = $(".prize"), sum = given.n + above(); w.innerHTML = "<h1>" + ITEMS[k].name + (sum > 1 ? ": " + sum : " " + isReady(k)) + "</h1>" + (given.more || given.left || given.top || counted() || prizeOf(k) === "wear" ? gain() : ""); w.hidden = false; void w.offsetWidth; w.classList.add("on"); }
     function card() {
       const it = ITEMS[k], t = twice(s, k), master = lives(s, "gunsmith") ? FOLK.gunsmith.name : "Оружейник", w = $(".prize"), more = room(k), now = learned(s, k);
       if (kit) {
         w.innerHTML = "<h1>" + it.name + (given.n > 1 ? ": " + given.n : " " + isReady(k)) + "</h1>" + (gain() || "<p>Ошибок: " + bad + "</p>") + '<div><button data-t="have" class="gold">Забрать</button></div>';
-      } else w.innerHTML = "<h1>" + it.name + (it.she ? " готова" : " готов") + "</h1><p" + (given.clean ? ' class="clean">Без ошибок: на 15% прочнее' : ">Ошибок: " + bad + ". Без них было бы на 15% прочнее") + "</p>" + (t && !given.before ? "<p>" + pips(t) + (now ? master + " теперь соберёт " + (it.she ? "её" : "его") + " сам" : master + " сможет собирать сам: " + t[0] + " из " + t[1]) + "</p>" : "") +
+      } else w.innerHTML = "<h1>" + it.name + (it.she ? " готова" : " готов") + "</h1><p" + (given.clean ? ' class="clean">Без ошибок: на 15% прочнее' + (counted() && "." + counted()) : ">Ошибок: " + bad + ". Без них было бы на 15% прочнее") + "</p>" + (t && !given.before ? "<p>" + pips(t) + (now ? master + " теперь соберёт " + (it.she ? "её" : "его") + " сам" : master + " сможет собирать сам: " + t[0] + " из " + t[1]) + "</p>" : "") +
         '<div><button data-t="have" class="gold">Забрать</button>' + (more && more !== "full" ? '<button data-t="again">Собрать ещё</button>' : "") + "</div>";
       w.hidden = false;
       void w.offsetWidth;
@@ -736,12 +749,12 @@ export function createTable(g) {
       if (held) {
         const { q } = held, mine = next(k, n) === q.id;
         held.t += dt;
-        const lift = (30 / S) * out(min(1, held.t / 0.16)), up = held.touch ? 15 * out(min(1, held.t / 0.3)) : 0, to = ground(held.x, held.y - up * f, lift + q.low).add(held.off), t = target(q), d = gapOf(q);
+        const lift = (30 / S) * out(min(1, held.t / 0.16)), up = held.touch ? 15 * out(min(1, held.t / 0.3)) : 0, to = ground(held.x, held.y - up * f, max(lift + q.low, q.g.position.y)).add(held.off), t = target(q), d = gapOf(q);
         // Near its place it is drawn there.
         const draws = mine ? 0.5 * span(d, 78, 34) : 0, near = soft(span(d, 125, 45)), x = to.x + (t.p.x - to.x) * draws, z = to.z + (t.p.z - to.z) * draws, w = 1 - exp(-dt * 24), px0 = q.g.position.x, pz0 = q.g.position.z;
         q.g.position.x += (x - px0) * w;
         q.g.position.z += (z - pz0) * w;
-        q.g.position.y += (max(lift + q.low, near * (height() + q.tall * 0.4)) - q.g.position.y) * w;
+        q.g.position.y += (max(lift + q.low, max(near, over2(q)) * (height() + q.tall * 0.4)) - q.g.position.y) * w;
         held.vx += ((q.g.position.x - px0) / max(dt, 0.004) - held.vx) * min(1, dt * 12);
         held.vz += ((q.g.position.z - pz0) / max(dt, 0.004) - held.vz) * min(1, dt * 12);
         const lean = new T.Quaternion().setFromEuler(new T.Euler(max(-0.22, min(0.22, held.vz * 0.16)), 0, max(-0.22, min(0.22, -held.vx * 0.16))));
@@ -794,9 +807,11 @@ export function createTable(g) {
       for (const m of motes) { if (m.life <= 0) continue; m.life -= dt; const u = max(0, m.life / m.all); m.vy -= 1.1 * dt * m.fall; m.o.position.x += m.vx * dt; m.o.position.y += m.vy * dt; m.o.position.z += m.vz * dt; m.vx *= 1 - dt * 3; m.vz *= 1 - dt * 3; m.o.visible = m.life > 0; m.o.scale.setScalar(m.big * (0.4 + u)); m.o.material.opacity = min(1, u * 1.6); }
       if (told < 1e8 && told > -1) { told -= dt; if (told <= 0) { bar.classList.remove("on"); told = -2; } }
       // The lamp lives a little.
-      const flick = 1 + 0.025 * sin(clock * 7.3) + 0.018 * sin(clock * 12.9 + 1);
+      const flick = forge ? 1 + 0.13 * sin(clock * 6.1) + 0.08 * sin(clock * 11.9 + 1) + 0.05 * sin(clock * 23.3) : 1 + 0.025 * sin(clock * 7.3) + 0.018 * sin(clock * 12.9 + 1);
+      // Now and then a spark climbs out of the coals.
+      if (forge && Math.random() < dt * 2.6) fly((table.fire[0] + Math.random() * 30) / S, 20 / S, (table.fire[1] + (Math.random() - 0.5) * 230) / S, 1, 70 / S, 0xffb050);
       lamps[0].intensity = outside || day ? 0 : warm * flick;
-      if (beam) beam.material.opacity = 0.2 * flick;
+      if (beam) beam.material.opacity = (forge ? 0.34 : 0.2) * flick;
       steam.forEach((o, i) => { const u = (clock * 0.21 + i / steam.length) % 1; o.position.set((table.mug[0] + 5 * sin(u * 5 + i * 2)) / S, (44 + u * 70) / S, (table.mug[1] - u * 22) / S); o.scale.setScalar((17 + u * 34) / S); o.material.opacity = 0.2 * sin(u * P); o.material.rotation = i + u; });
       quake = max(0, quake - dt * 5.5);
     }
@@ -852,7 +867,7 @@ export function createTable(g) {
     }
 
     // ---------- everything is laid out ----------
-    const hands = createGestures({ S, scene, gun, whole, light, ink, keep: keepJunk, move, wait, play: (...a) => g.play(...a), buzz, fly, push, quake: (v) => { quake = max(quake, v); }, line, el, lie: lie0, height, of, scale: () => f, pixel: (p) => { const [u, w] = point(p); return [px(u), py(w)]; }, paper: (x, y, high) => { const p = gun.worldToLocal(ground(x, y, high)); return [p.y, p.z]; } });
+    const hands = createGestures({ S, scene, gun, whole, light, ink, keep: keepJunk, move, wait, play: (...a) => g.play(...a), buzz, fly, push, quake: (v) => { quake = max(quake, v); }, hop, line, el, lie: lie0, height, of, scale: () => f, pixel: (p) => { const [u, w] = point(p); return [px(u), py(w)]; }, paper: (x, y, high) => { const p = gun.worldToLocal(ground(x, y, high)); return [p.y, p.z]; } });
     // What a good finger does now, for the small hand and for a robot.
     const undone2 = () => phase !== "build";
     const wants = () => { const q = of(next(k, n)); if (!q || q.job) return null; const a = out0(q), [c, d] = point(target(q).p); return { how: "drag", from: a, to: [px(c), py(d) + 15 * f], lift: 0, free: true }; };
@@ -869,14 +884,15 @@ export function createTable(g) {
     // What he has done before is done, what comes later has not begun.
     if (kit) { for (const [o, q] of chain) if (q.in && o !== paced(kit.last) && !(undone && q.i === n - 1 && q.spec.then && o === paced(q.spec.then))) made.add(o); draw(); }
     measure();
-    warm = outside || day ? 0 : 0.42;
+    warm = outside || day ? 0 : forge ? 0.95 : 0.42;
     if (!outside && !day) {
       beam = new T.Sprite(keepJunk(new T.SpriteMaterial({ map: light.glow, blending: T.AdditiveBlending, depthWrite: false, depthTest: false, fog: false, opacity: 0.34 })));
-      beam.scale.set(440 / S, 380 / S, 1);
-      beam.position.set((table.lamp[0] + 26) / S, 40 / S, table.lamp[1] / S);
+      beam.scale.set((forge ? 420 : 440) / S, (forge ? 560 : 380) / S, 1);
+      if (forge) beam.material.color.setHex(0xff8a3c);
+      beam.position.set(((table.fire || table.lamp)[0] + 26) / S, 40 / S, (table.fire || table.lamp)[1] / S);
       beam.renderOrder = 2;
       scene.add(beam);
-      for (let i = 0; i < 3; i++) { const o = new T.Sprite(keepJunk(new T.SpriteMaterial({ map: light.steam, depthWrite: false, fog: false, opacity: 0 }))); steam.push(o); scene.add(o); }
+      if (!forge) for (let i = 0; i < 3; i++) { const o = new T.Sprite(keepJunk(new T.SpriteMaterial({ map: light.steam, depthWrite: false, fog: false, opacity: 0 }))); steam.push(o); scene.add(o); }
     }
     for (let i = 0; i < 26; i++) { const o = new T.Sprite(keepJunk(new T.SpriteMaterial({ map: light.spark, blending: T.AdditiveBlending, depthWrite: false, fog: false }))); o.visible = false; o.renderOrder = 9; motes.push({ o, life: 0 }); scene.add(o); }
     parts.filter((q) => !q.in).forEach((q, i) => { q.fall = -0.06 - i * 0.045; });
@@ -885,7 +901,7 @@ export function createTable(g) {
     gun.updateMatrixWorld(true);
     step(0);
     paint();
-    if (undone) wait(0.3, () => handle(parts[n - 1]));
+    if (undone) { phase = "hand"; wait(0.3, () => handle(parts[n - 1])); }
     else if (n >= parts.length) wait(0.3, last);
     else {
       if (!known(s, k) && !n) line("Соберите по порядку", 2.2);
@@ -913,7 +929,8 @@ export function createTable(g) {
   // ---------- what the game asks ----------
   let asked = 0;
   return {
-    has, open,
+    // Once his hands know it there is no table for it any more.
+    has: (k) => has(k) && !mastered(s, k), open,
     // What the button says when something of it lies there already.
     begun: (k) => { const o = has(k) && stateOf(s, k); return o && o.n ? "Продолжить, " + o.n + " из " + PARTS[k].length : ""; },
     get on() { return !!on; },

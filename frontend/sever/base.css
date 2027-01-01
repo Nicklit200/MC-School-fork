@@ -58,6 +58,13 @@
 #base .going .left { font-weight: 500; color: #9fe6dc; white-space: nowrap; }
 #base .going .line { display: block; height: 7px; background: #ffffff1c; border-radius: 4px; overflow: hidden; }
 #base .going .line i { display: block; height: 100%; background: var(--teal); }
+#base .halves { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+#base .halves li { display: grid; grid-template-columns: 17px 1fr auto; align-items: center; gap: 4px 6px; line-height: 1.15; }
+#base .halves svg { width: 16px; height: 16px; color: var(--teal); }
+#base .halves .line { grid-column: 1 / -1; }
+#base .halves b { font-weight: 500; color: #9fe6dc; white-space: nowrap; }
+#base .halves .own svg, #base .halves .own b { color: var(--gold); }
+#base .halves .own .line i { background: var(--gold); }
 #base .going .crew2 { justify-content: flex-start; color: var(--dim); min-height: 28px; }
 #base .going .face { width: 28px; height: 28px; border-radius: 50%; background: #2b4640 center/cover; }
 #base footer button small { display: block; font-size: 0.72em; line-height: 1.1; text-transform: none; opacity: 0.8; }

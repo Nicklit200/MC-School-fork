@@ -69,6 +69,12 @@ export const FIT = {
   mould: [1.2, 0.7, 0.4, (b) => { b.box("wood", 0xb08a5c, 0, 0, 0, 1.2, 0.2, 0.7).box("dirt", 0xb09880, 0, 0.2, 0, 1.12, 0.03, 0.62); for (let i = 0; i < 4; i++) b.box("plain", 0x2a221c, -0.4 + i * 0.27, 0.225, 0, 0.2, 0.012, 0.5).box(i < 2 ? "!plain" : "*metal", [HOT, EMBER, 0x8a959b, 0xaab6bd][i], -0.4 + i * 0.27, 0.232, 0, 0.14, 0.014, 0.44); }],
   // ---------- the workshop ----------
   // The bench of the gunsmith: a green cloth, a vice, what he is at just now; with every level more stands and hangs there.
+  // The anvil on its stump and a barrel to quench in: what is of iron is forged beside the furnace.
+  anvil: [0.66, 0.5, 0.8, (b) => {
+    b.lathe("bark", 0xe0b490, [[0.27, 0], [0.25, 0.46], [0, 0.46]], 0, 0, 0, 12).ring("*metal", IRON, 0, 0.37, 0, 0.262, 0.018, 0, 0, 0, 14, 5).box("*metal", 0x4d585f, 0, 0.46, 0, 0.34, 0.08, 0.24).box("*metal", 0x4d585f, 0, 0.54, 0, 0.19, 0.1, 0.15).box("*metal", 0x8d9aa1, -0.03, 0.64, 0, 0.5, 0.12, 0.2).lathe("*metal", 0x8d9aa1, [[0.075, 0], [0, 0.26]], 0.22, 0.7, 0, 10, 0, 0, -E);
+    // A hammer on it, and a bar that still glows a little.
+    b.box("grain", 0x9a6a42, 0.02, 0.765, 0.03, 0.34, 0.03, 0.035, 0, 0.5).box("*metal", 0x59666e, -0.12, 0.76, -0.05, 0.08, 0.07, 0.15, 0, 0.5).box("!plain", 0xe0480c, 0.09, 0.765, -0.05, 0.16, 0.025, 0.035, 0, -0.3);
+  }],
   gunbench: [2, 1, 0.95, (b, o) => {
     const l = o.level || 1, w = 2;
     for (const x of [-0.86, 0.86]) b.box("grain", OAK, x, 0, 0, 0.2, 0.82, 0.8); b.box("grain", OAK, 0, 0.16, -0.1, 1.6, 0.06, 0.6).box("grain", HONEY, 0, 0.82, 0, w, 0.09, 0.94).box("fabric", 0x4f7a5a, -0.1, 0.912, 0.1, 1.15, 0.012, 0.56);
@@ -139,7 +145,7 @@ const BIG = {
       for (let i = 0; i < 6; i++) { const u = -0.75 + i * 0.3; b.box("plain", 0x2a221c, u, 0.325, 0.42, 0.24, 0.012, 0.86).box(i < 4 ? "!plain" : "*metal", [0xfff0c0, HOT, EMBER, 0xb83206, 0x8a959b, 0xaab6bd][i], u, 0.333, 0.42, 0.17, 0.014, 0.78); }
       b.box("!plain", HOT, -0.3, 0.336, -0.12, 1.1, 0.014, 0.07).box("*metal", DARK, 0, 0.42, -1.05, 0.3, 0.1, 0.8, 0.14);
       b.box("*plain", 0xe07a2a, -1.5, 0, -1.1, 0.18, 2.42, 0.18).box("*plain", 0xe07a2a, -0.62, 2.3, -0.62, 0.14, 0.16, 2.2, 0, 1.05).bar("*plain", 0xb85a1e, -1.5, 1.6, -1.1, -0.95, 2.28, -0.8, 0.08);
-      bars(b, 0xaab6bd, -1.7, 0.02, 1.9, 4, 4); bars(b, 0xd0744a, -1.7, 0.02, 1.35, 4, 2); bars(b, 0x7f9fbc, -1.7, 0.02, 0.85, 4, 3);
+      bars(b, 0xaab6bd, -1.7, 0.02, 0.88, 4, 4); bars(b, 0xd0744a, -1.7, 0.02, 0.33, 4, 2); bars(b, 0x7f9fbc, -1.7, 0.02, -0.17, 4, 3);
     });
     const ladle = joint(-0.25, 1.42, -0.18, (b) => b.lathe("*metal", 0x4a4340, [[0.2, -0.24], [0.28, 0.24], [0.25, 0.24], [0.2, 0.05], [0, 0.05]], 0, 0, 0, 12).ring("*metal", IRON, 0, 0.22, 0, 0.29, 0.03, 0, 0, 0, 14, 5).cyl("!plain", HOT, 0, 0.17, 0, 0.23, 0.02, 12)), chain = joint(-0.25, 1.66, -0.18, (b) => { for (let i = 0; i < 6; i++) b.box("*metal", STEEL, 0, i * 0.115, 0, i % 2 ? 0.05 : 0.02, 0.12, i % 2 ? 0.02 : 0.05); }), run = joint(0.05, 0.34, -0.18, (b) => b.cyl("!plain", HOT, 0, 0, 0, 0.028, 1.0, 7).ball("!plain", 0xfff0c0, 0, 0.01, 0, 0.12, 0.04, 0.12, 8, 4));
     const glow = glowing([[0xff6a1c, 0, 0.09, -0.9, 3.6, 2.6, true], [0xff7a24, 0, 0.35, 0.4, 3, 2.4, true], [0xff8a34, 0, 0.8, -1.35, 2.4, 2]]);
@@ -157,7 +163,7 @@ const BIG = {
       b.box("rock", 0xb8b0a8, X, 2.45, Z - 0.1, 0.7, 0.6, 0.6);
       // The anvil on its stump, a barrel to quench in.
       b.lathe("bark", 0xe0b490, [[0.34, 0], [0.31, 0.52], [0, 0.52]], 0, 0, 0, 12).ring("*metal", IRON, 0, 0.42, 0, 0.325, 0.02, 0, 0, 0, 14, 5).box("*metal", 0x4d585f, 0, 0.52, 0, 0.42, 0.1, 0.3).box("*metal", 0x4d585f, 0, 0.62, 0, 0.24, 0.12, 0.18).box("*metal", 0x8d9aa1, -0.03, 0.74, 0, 0.62, 0.15, 0.24).lathe("*metal", 0x8d9aa1, [[0.09, 0], [0, 0.32]], 0.28, 0.82, 0, 9, 0, 0, -E).box("!plain", HOT, -0.1, 0.892, 0.01, 0.4, 0.03, 0.06, 0, 0.3);
-      b.lathe("wood", 0xc09468, [[0.25, 0], [0.3, 0.34], [0.26, 0.66], [0.23, 0.66], [0.23, 0.6], [0, 0.6]], 1.15, 0, 0.35, 12).cyl("*plain", 0x2f6a80, 1.15, 0.6, 0.35, 0.23, 0.01, 12); for (const y of [0.16, 0.48]) b.ring("*metal", IRON, 1.15, y, 0.35, 0.29, 0.018, 0, 0, 0, 14, 5); b.rod("*metal", 0x59666e, 1.2, 0.4, 0.3, 1.38, 1.05, 0.34, 0.018, 5);
+      b.lathe("wood", 0xc09468, [[0.25, 0], [0.3, 0.34], [0.26, 0.66], [0.23, 0.66], [0.23, 0.6], [0, 0.6]], 1.15, 0, -0.35, 12).cyl("*plain", 0x2f6a80, 1.15, 0.6, -0.35, 0.23, 0.01, 12); for (const y of [0.16, 0.48]) b.ring("*metal", IRON, 1.15, y, -0.35, 0.29, 0.018, 0, 0, 0, 14, 5); b.rod("*metal", 0x59666e, 1.2, 0.4, -0.4, 1.38, 1.05, -0.36, 0.018, 5);
       // The hammer: a frame of iron like a bent arm.
       const HX = -2.15, HZ = -0.6; b.box("*metal", 0x4a545c, HX, 0, HZ, 1.3, 0.26, 1.35).box("*plain", 0x4f8272, HX, 0.26, HZ - 0.4, 0.6, 1.95, 0.42).box("*plain", 0x4f8272, HX, 1.98, HZ, 0.52, 0.42, 1.1).box("*metal", 0x59666e, HX, 0.26, HZ + 0.32, 0.5, 0.42, 0.48).box("*metal", STEEL, HX, 0.68, HZ + 0.32, 0.42, 0.06, 0.4).box("!plain", HOT, HX + 0.05, 0.74, HZ + 0.34, 0.6, 0.07, 0.14).box("*metal", GOLD, HX, 2.12, HZ + 0.56, 0.36, 0.16, 0.02);
       for (const s of [-1, 1]) b.box("*plain", 0x3a6256, HX + s * 0.2, 1.4, HZ + 0.32, 0.08, 0.66, 0.34);

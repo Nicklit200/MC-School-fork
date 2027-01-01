@@ -26,6 +26,7 @@ import { FROM } from "./data.js";
 import { createParts } from "./parts.js";
 import { lighten } from "./pack.js";
 import { createDropped } from "./dropped.js";
+import { createSpill } from "./spill.js";
 import { createWear, endOf, harm, ragged, soundOf, tear, toneOf } from "./wear.js";
 import { PAUSE, bestGun, broke, calm, isGun, low, num, rateOf, salvage, shotsOf, spareGun, sureOf, wanted } from "./guns.js";
 import { createRunner } from "./runner.js";
@@ -39,7 +40,7 @@ import { boxAt, haul } from "./mine.js";
 import { label as mineLine, tale, until } from "./cart.js";
 import { blow, createGlints, lie } from "./titan.js";
 import { card as verdict, fogged } from "./doom.js";
-import { arrange, attempt, bounty, bring, fillOf, grant, isLoot, knows, lacking, pack, produce, room, stow, tally, taught, times as fold, unload, used as taken, where as stayed, wider } from "./stock.js";
+import { arrange, attempt, bounty, bring, fillOf, grant, isLoot, knows, lacking, pack, produce, room, spoils, stow, tally, taught, times as fold, used as taken, where as stayed, wider } from "./stock.js";
 import { createSpit } from "./flames.js";
 import { createLife } from "./life.js";
 import { createSettle } from "./settle.js";
@@ -66,6 +67,7 @@ import { lurk } from "./lurk.js";
 import { hasTrunk, berthOf } from "./bay.js";
 import { createWorkshop } from "./workshop.js";
 import { createTable } from "./tabletop.js";
+import { has as tabled, leftOf as leftOver, mastered as knowsHow, prizeOf, shotsFor } from "./table.js";
 import { createHandiwork } from "./handiwork.js";
 import { createCrafts } from "./crafts.js";
 import * as rig from "./rig.js";
@@ -91,7 +93,7 @@ import { kitOut, reveal, wields } from "./gearup.js";
 import { car, twin } from "./car.js";
 import { follow } from "./parking.js";
 import { createCircuits } from "./circuits.js";
-import { WONDER, noted, pockets, fallen } from "./haul.js";
+import { WONDER, noted, enrich, pockets, fallen } from "./haul.js";
 import { isWild, placeOf as pointOf, setOut, titleOf as woodOf, wake as wakeWild } from "./wild.js";
 import { KINDS as HAPPENED, createHappening } from "./events.js";
 import { createRadio } from "./radio.js";
@@ -197,15 +199,15 @@ function dressed(how, k) {
 // Its pictures are taken anew as soon as something has been done to it, and that of the motorcycle as well.
 const repose = () => { for (const k of Object.keys(iconCache)) if (/^(grom$|with-|tone-|moto$)/.test(k)) delete iconCache[k]; };
 // What he makes at the table is shown as it lies there when it is ready, a little tilted: tools across the picture, clothes from
-// the front, whatever something is in from above.
-const POSE = { roll: [0.3, -0.35, 0.62], sway: [0.1, -0.28, 0], turn: [-0.92, 0, 0.12] }, onTable = (k) => (KITS[k] && !SHEET.includes(k) ? KITS[k] : null);
+// the front, whatever something is in from above. icon: another turn for this one, or false: it keeps the picture it has.
+const POSE = { roll: [0.3, -0.35, 0.62], sway: [0.1, -0.28, 0], turn: [-0.92, 0, 0.12] }, onTable = (k) => (KITS[k] && KITS[k].icon !== false && !SHEET.includes(k) ? KITS[k] : null);
 const iconCache = {}, TILT = { bat: 0.75, machete: 0.75, crowbar: 0.7, fork: 0.72, water: 0.3, fiber: 0.15 };
 function icon(k) {
   if (iconCache[k]) return iconCache[k];
   // The pump of his well has the same name as the one for petrol.
   if (views[k] && !ITEMS[k]) return views[k]();
-  // What he wears is shown as he wears it, unless he sewed it himself at the table.
-  const worn = onTable(k) ? null : garment(k);
+  // What he wears is shown as he wears it. Only his cap is a picture of its own.
+  const worn = k === "cap" ? null : garment(k);
   if (worn) return (iconCache[k] = framed(worn, 160, 160, 0.7));
   // The car in the window is the one that stands in the yard, with everything that has been done to it. "with-ram", "tone-2": the
   // same with what he could hang on it, or in another colour.
@@ -221,7 +223,7 @@ function icon(k) {
   if (powered(k)) holder.rotation.set(0.34, -0.5, 0.72);
   if (k === "nailbat") holder.rotation.set(0.3, 0.4, -0.75);
   lie(k, holder, m);
-  if (kit) { m.setRotationFromMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(1, 0, 0), new T.Vector3(0, -1, 0))); m.position.set(0, 0, 0); holder.position.set(0, 0, 0); holder.rotation.set(...POSE[kit.show]); }
+  if (kit) { m.setRotationFromMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(1, 0, 0), new T.Vector3(0, -1, 0))); m.position.set(0, 0, 0); holder.position.set(0, 0, 0); holder.rotation.set(...(kit.icon || POSE[kit.show])); }
   // The car in its best light, on a picture of its own shape.
   const [w, h] = auto ? [440, 260] : [160, 160];
   if (auto) { m.rotation.set(0, -0.86, 0); holder.rotation.set(0.4, 0, 0); }
@@ -527,7 +529,7 @@ function load(arrive, keep) {
   // From before the woods were different every time: he wakes up in a new one, where one comes in.
   if (wakeWild(s)) arrive = true;
   foes.forEach((f) => { scene.remove(f.g); dispose(f.g); });
-  if (!keep) { corpses.forEach((c) => removeCorpse(c)); corpses = []; }
+  if (!keep) { corpses.forEach((c) => removeCorpse(c)); corpses = []; spill.clear(); }
   foes = [];
   job = way = swingAt = null;
   swing = 0;
@@ -767,16 +769,15 @@ function arrive(i, spot = null) {
   s.dead = [];
   // Whoever has not been heard yet sits behind another door this time.
   shift(s);
-  // Back home the outing is over, and what he brought lies on the shelves.
+  // Back home the outing is over. What he brought stays on him until he puts it away himself.
   if (!i) s.risen = false;
   // A storehouse that has got ready meanwhile has its places before he puts anything away. Every other part waits for his eyes.
   if (!i && s.site?.id === "store" && site.work(s)) s.ready = site.finish(s);
-  const parted = i ? "" : brings(), got = i || !s.count["open:chest"] ? null : { ...unload(s), from: homeMade() };
+  const parted = i ? "" : brings(), got = i || !s.count["open:chest"] ? null : { moved: [], lack: [], from: homeMade() };
   if (parted) { const [who, more] = rig.fitting(parted, rig.fitsNow(s)[parted]); got?.from.push({ who, things: [], more, lack: [], first: true }); stood = parted; soughtAt = clock; }
   const paid = i ? null : rig.swap(s);
   if (paid && got) got.from.push({ who: "За схему", things: Object.entries(paid), more: "", lack: [] });
   if (tow && got) got.from.unshift({ who: FOLK.mechanic.name, things: [], more: "притащил «Гром» на тросе, нужна сталь", lack: [] });
-  if (got?.lack.length && s.news) s.news.full = true;
   if (!i && s.ready && got) got.from.unshift({ who: "Построено", things: [], more: site.titleOf(s.ready).toLowerCase(), lack: [], first: true });
   setOut(s, i, Math.random, needs(s, i)?.event);
   regrow(s, i);
@@ -804,6 +805,7 @@ function arrive(i, spot = null) {
   event("zone:" + i);
   // The pistol broke in the fog.
   if (got) brought(got);
+  laden = i ? 0 : 0.45;
   if (garden.length) setTimeout(() => speak(BUILDS[garden[0]].name + ". Пусть стоит в саду."), 2600);
   if (!i && s.ready) { const v = s.ready; delete s.ready; gainXp(30 + v.to * 15); if (!got) setTimeout(() => speak(site.told(v) + "."), 2600); }
   if (s.count["once:gate"]) improvise();
@@ -933,6 +935,17 @@ function hordeWon() {
 // Survivors. A freed one walks with the hero and settles at home. As long as the real people are not there, one of balls and tubes.
 const somebody = (o) => living(o) || human(o);
 let mate = null, homeAt = 0;
+// laden: he has come home and has not looked yet at what he brought: so many seconds until he does. As soon as he stands at home he sees it in
+// his backpack: one button puts it all away, or he closes it and keeps everything.
+let laden = 0;
+function unpack(dt) {
+  if (s.zone) return void (laden = 0);
+  // A room that is just growing is looked at first, and nobody is held up while he gets into his car.
+  if (s.wave || combat > 0 || job || placing || mate || panel.mode || s.riding || runner || bubble.busy || growth.busy || moment.on || workshop.busy || base.on || cars.busy || saddle.busy) return void (laden = 0.45);
+  if ((laden -= dt) > 0) return;
+  laden = 0;
+  if (s.count["open:chest"] && spoils(s).length) panel.open("stock", { home: true, onClose: () => changed() });
+}
 function escort() {
   if (mate) { scene.remove(mate.g); dispose(mate.g); }
   mate = null;
@@ -1166,6 +1179,7 @@ function unloaded(o, list) {
 }
 
 function removeCorpse(c) {
+  c.lost = true;
   scene.remove(c.g);
   dispose(c.g);
   if (c.stain) { scene.remove(c.stain); c.stain.geometry.dispose(); c.stain.material.dispose(); }
@@ -1392,9 +1406,14 @@ function kill(f) {
   c.stain = new T.Mesh(new T.PlaneGeometry(1.7, 1.7), new T.MeshBasicMaterial({ map: stain, transparent: true, depthWrite: false, opacity: 0 }));
   c.stain.rotation.x = -Math.PI / 2;
   c.stain.position.set(f.x, c.y + 0.035, f.z);
+  enrich(s, f.spec, c.store.list, world.odd);
   pockets(s, f.spec, c.store.list, world.odd);
   scene.add(c.stain);
   corpses.push(c);
+  // Meat and hides are work for a knife, everything else jumps out of his pockets.
+  if (!f.spec.animal) spill.drop(c);
+  // Whoever has nothing on him does not lie about for long.
+  if (!c.store.list.some(Boolean)) { c.empty = true; c.age = 1e3 - 25; }
   if (corpses.length > (world.place ? 14 : 10)) removeCorpse(corpses.shift());
   if (!f.spec.animal) event("kill");
   if (!f.spec.animal) event("kill:" + s.zone);
@@ -1503,7 +1522,8 @@ function perish(out) {
   if (out) fallen(s);
   Object.assign(s, { zone: 0, risen: false, dead: [] });
   s.trips++;
-  const home = s.count["open:chest"] ? unload(s) : null;
+  // What has come home in the box of what he rode waits for him there.
+  const home = null;
   delete s.took;
   [s.x, s.z] = RECOVER;
   // Should the page go away before he has seen the card, he is told at the next start: nothing of his ever just vanishes.
@@ -1562,6 +1582,7 @@ function comeTo() {
   // What has come home in the box of what he rode is told of like everything he brings.
   if (home?.moved.length || home?.lack.length) brought(home);
   else banner("Дом", ZONES[0].name);
+  laden = 0.45;
   changed(true);
   veil.className = "";
 }
@@ -1889,7 +1910,7 @@ function openStore(o) {
   if (o.store === "chest") {
     arrange(s);
     // The first look makes a storehouse of it: what he carries goes onto the shelves, and he is told so.
-    return panel.open("stock", { onClose: () => { const first = !s.count["open:chest"]; event("open:chest"); if (first) brought(unload(s), true); changed(); } });
+    return panel.open("stock", { onClose: () => { const first = !s.count["open:chest"]; event("open:chest"); if (first) brought({ moved: [], lack: [] }, true); changed(); } });
   }
   // Whose box it is stands over it as a picture as well, and what nobody expects in it glows.
   if (o.box) Object.assign(list, { art: "box-" + o.box, gift: o.gift });
@@ -2129,13 +2150,16 @@ const toils = createToil({ s, play, burst, station: (t) => (t === "site" ? scaff
 function craft(k, times = 1) {
   const r = RECIPES[k];
   if (hasOne(s, k)) { play("full"); return say(ITEMS[k].name + (sumOf(s.bag, k) ? " у вас уже есть" : s.gear.knife?.k === k ? " уже на поясе" : " уже лежит на складе")); }
-  const got = produce(s, k, times, isGun(k) ? shotsOf(s, k) : undefined);
+  // What his hands know from the table they make without a mistake.
+  const sure = tabled(k) && knowsHow(s, k), prize = sure && prizeOf(k), w = isGun(k) ? shotsOf(s, k) : ITEMS[k].wear, got = produce(s, k, times, sure && w ? shotsFor(w, 0) : isGun(k) ? w : undefined);
   if (got === "full") { play("full"); return say(nowhere()); }
   if (!got) return play("full");
   const o = ["saw", "furnace"].includes(r.at) && standing(r.at);
   if (o) { o.hot = clock + 2.5; if (r.at === "saw") burst(o.x, 1, o.z, [0xe6cfae, 0xb8946c], 12, 0.9, 0.06); }
   play(r.at === "stove" ? "fire" : r.at === "furnace" ? "smelt" : "craft");
   if (!panel.mode) say((r.at === "stove" ? "Готово: " : "Создано: ") + ITEMS[k].name + (got.n > 1 ? ", " + got.n : "") + (got.hand && isGun(k) ? ", уже в руках" : ""));
+  if (prize === "left" && !bring(s, leftOver(k), 1)) float(s, "+1 " + ITEMS[leftOver(k)].name, "top", leftOver(k));
+  if (prize === "more" && got.n > 4) bring(s, k, Math.floor(got.n / 5));
   for (const v of bounty(s, k, times)) float(s, "+" + v.n + " " + ITEMS[v.k].name, "top", v.k);
   gainXp(taught(k, got.n));
   event("craft:" + k, got.n);
@@ -2187,6 +2211,7 @@ const workshop = createWorkshop({
 // Whatever his hands and feet were doing stops.
 function rest() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = other = using = firing = false; job = way = null; power.stop(); }
 // What he had no room for out there lies on the ground, see dropped.js.
+const spill = createSpill({ s, scene, play, give: (k, n, w) => give(s, k, n, w), took(k, n) { gain(k, n); event("get:" + k, n); changed(); }, full: () => fail("Рюкзак полон"), floor: (x, z, l) => world.floor(x, z, l), blocked: (x, z, r, l) => world.blocked(x, z, r, null, l), done: (c) => { c.empty = true; c.age = Math.max(c.age, 1e3 - 6); } });
 const dropped = createDropped({ s, play, fail, changed, gain, finish: (o) => finish(o), give: (k, n, w) => give(s, k, n, w), get facing() { return facing; }, get world() { return world; } });
 // The rare parts of the bicycle and the moment he finds one, see parts.js.
 const parts = createParts({ s, play, speak, changed, bring, burst, fail, art: (k) => panel.art(k), toward: (k) => toward(k), float: (text, cls, k) => float(s, text, cls, k), gain, marks: () => cars.grom, task: () => current(s)?.tasks[0].key, busy: () => !!panel.mode || placing || away || !!runner, get world() { return world; } });
@@ -2225,7 +2250,7 @@ function stands() {
   growth.start(id, to, was, roomy(id, to) ? "close" : "");
 }
 let goesOn = false;
-// He takes a hand in it himself, see handiwork.js: what is left takes half as long.
+// He builds his half himself, see handiwork.js: then only the other half takes its time.
 function lend() {
   if (!s.site) return;
   if (hunted(10)) return fail("Сначала отбейтесь от зомби");
@@ -2233,7 +2258,7 @@ function lend() {
   const { id, to, hand } = s.site;
   handiwork.open(id, to, { from: hand, left: site.left(s), done(share) {
     const won = site.lend(s, share);
-    if (won > 1 && !site.due(s)) say("Быстрее на " + site.span(won));
+    if (won > 1 && !site.due(s)) say((s.site.hand > 0.999 ? "Ваша половина готова. Остальное: " : "Быстрее на " + site.span(won) + ". Ещё ") + site.span(site.left(s)));
     hudAt = 0;
     save();
   } });
@@ -2458,13 +2483,14 @@ const crafts = createCrafts({
   made(k, n) { gainXp(taught(k, n)); note(s, "craft:" + k, n); },
   // Whatever goes wrong with the picture: metal melts by itself, and at the saw he stands as before.
   alone(t) { const q = labor.mineOf(s, t), o = standing(t); if (!q) return; if (labor.isFire(t)) { delete q.own; play("smelt"); changed(); } else if (o) job = { o, t: 0, craft: true, k: q.k, word: labor.doing(t, q.k) }; },
-  after({ t, k, n, top, spent, end, goes }) {
+  after({ t, k, n, top, spent, end, sure, goes }) {
     burn(spent);
     mastered(works.work(s));
     const o = standing(t), at = o && (o.desk || o);
     if (o && n) { o.hot = clock + 2.5; float({ x: at.x, z: at.z, high: (HIGH[o.t] || 1.9) + 0.75 }, "+" + n + " " + ITEMS[k].name, "good", k); if (top) float({ x: at.x, z: at.z, high: (HIGH[o.t] || 1.9) + 1.5 }, "+" + top + " сверху", "top"); }
     quests();
     changed();
+    if (sure) say("Освоено: " + ITEMS[k].name + ", дальше без мини-игры");
     if (end === "short") fail("Материал кончился");
     else if (n) sigh(t, k, goes);
   },
@@ -3655,6 +3681,7 @@ function update(dt) {
   }
   cars.step(dt);
   if (paused) return;
+  if (laden) { unpack(dt); if (paused) return; }
   if ((incomeAt -= dt) < 0) { earned(); incomeAt = Math.min(2, until(s) + 0.05); }
   burn(dt);
   for (const q of later.splice(0)) if ((q.t -= dt) > 0) later.push(q); else q.then();
@@ -3890,13 +3917,22 @@ function animate(dt) {
     } else o.g.scale.setScalar(Math.max(0.01, (o.size || 1) * (1 - o.gone * 5)));
     if (o.gone > (o.fell !== undefined ? 2.8 : 0.2)) { o.g.removeFromParent(); dispose(o.g); fading.splice(i, 1); }
   }
+  spill.step(dt, { x: s.x, y: floorY, z: s.z, l: s.l || 0, busy: paused || !!s.riding || s.hp <= 0 });
   for (let i = corpses.length - 1; i >= 0; i--) {
     const c = corpses[i];
     c.fall = Math.min(1, c.fall + dt * 1.7);
     c.age += dt;
     const e = c.fall * c.fall;
     if (c.beast) { c.g.rotation.z = e * 1.5; c.g.position.y = c.y - e * 0.12; }
-    else { c.g.rotation.x = -e * 1.5; c.g.position.y = c.y + e * 0.17; }
+    else {
+      c.g.rotation.x = -e * 1.5; c.g.position.y = c.y + e * 0.17;
+      // His arms fall to his sides, one a little farther out than the other. Nobody reaches for the sky when he is dead.
+      if (c.rig?.arms && !c.limp) {
+        c.held ??= c.rig.arms.map((a) => [a.up.rotation.clone(), a.low.rotation.clone(), 0.35 + Math.random() * 0.55, Math.random() * 0.5]);
+        c.rig.arms.forEach((a, n) => { const [u, l, out, bow] = c.held[n], k = 1 - e; a.up.rotation.set(u.x * k - 0.1 * e, u.y * k, u.z * k + (n ? out : -out) * e); a.low.rotation.set(l.x * k - bow * e, l.y * k, l.z * k); });
+        c.limp = c.fall >= 1;
+      }
+    }
     if (big) c.g.visible = c.stain.visible = big.seen(c.l, s.l || 0, c);
     c.stain.material.opacity = e * 0.8;
     c.stain.scale.setScalar(0.4 + Math.min(1, c.age / 3) * 0.7);
@@ -4024,5 +4060,5 @@ export const ready = textures.then(async () => {
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);
 // travel: as if he had sat on whatever he needs for it, and there he gets off, for tests. leave: as he is.
-if (import.meta.env.DEV) window.sever = { cam, R, rig, rigs, racks, base, growth, scaffold, handiwork, crafts, site, stands, relay, raisePart, s, scene, level, roast, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel: (i, spot) => { const k = afoot(s, i); lands = true; if (["bike", "moto", "grom"].includes(k)) s.riding = k; else if (k === "feet") s.riding = ""; return i > 7 && i !== s.zone && grounded(s, i) ? prepare(i, sharp()).then(() => arrive(i, spot)) : travel(i, spot); }, leave: travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, place, make, give: (k, n) => give(s, k, n), render: () => { R.setClearColor(scene.fog.color, 1); R.render(scene, cam); }, info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
+if (import.meta.env.DEV) window.sever = { kill, spill, get corpses() { return corpses; }, cam, R, rig, rigs, racks, base, growth, scaffold, handiwork, crafts, site, stands, relay, raisePart, s, scene, level, roast, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel: (i, spot) => { const k = afoot(s, i); lands = true; if (["bike", "moto", "grom"].includes(k)) s.riding = k; else if (k === "feet") s.riding = ""; return i > 7 && i !== s.zone && grounded(s, i) ? prepare(i, sharp()).then(() => arrive(i, spot)) : travel(i, spot); }, leave: travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, place, make, give: (k, n) => give(s, k, n), render: () => { R.setClearColor(scene.fog.color, 1); R.render(scene, cam); }, info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
 if (import.meta.env.DEV) Object.defineProperties(Object.assign(window.sever, { knocks, table, founding, orders, cars, saddle, toward, hurtHero: (n, by) => damage(n, "зомби", by), press: (v) => (using = v), stick: (x, z) => (joy = { x, z }), life, plots, combine: den.of("cab"), patrol, load, ally, moment, bubble, invite, say, news, hero: () => hero, turned: () => turned, unbar, kill, kinds, circuit, happening, arrive, R, hit: kill, hud }), { slowed: { get: () => slowed }, aim: { get: () => aim } });

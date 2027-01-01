@@ -153,5 +153,7 @@ export function room({ style = "garage", far = 1.95, round = 1.06, wide = 3.9, p
     root.add(bulb, beam);
     Object.assign(root.userData, { bulb, beam, sprite });
   });
-  return { root, stage, lamp: root.userData.lamp, bulb: root.userData.bulb, beam: root.userData.beam, sprite: root.userData.sprite, high: stage.userData.high, dispose() { for (const o of [root, stage]) { o.traverse((m) => m.isMesh && m.geometry.dispose()); o.removeFromParent(); } for (const j of junk) j.dispose(); } };
+  // The shadow of something that hangs in the air: a soft dark spot, one metre wide.
+  const shade = () => { const m = new T.Mesh(keep(new T.PlaneGeometry(1, 1).rotateX(-P / 2)), flat(picture(64, 64, (c, n) => { const g = c.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); for (const [at, a] of [[0, 0.95], [0.35, 0.7], [0.7, 0.22], [1, 0]]) g.addColorStop(at, "rgba(12,7,3," + a + ")"); c.fillStyle = g; c.fillRect(0, 0, n, n); }), { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.visible = false; m.renderOrder = 2; return m; };
+  return { root, stage, shade, lamp: root.userData.lamp, bulb: root.userData.bulb, beam: root.userData.beam, sprite: root.userData.sprite, high: stage.userData.high, dispose() { for (const o of [root, stage]) { o.traverse((m) => m.isMesh && m.geometry.dispose()); o.removeFromParent(); } for (const j of junk) j.dispose(); } };
 }

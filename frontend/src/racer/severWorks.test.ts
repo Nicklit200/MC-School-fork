@@ -349,8 +349,9 @@ describe('Sever settlement: orders', () => {
     pass(v, 100)
     expect(b.jobs[0].done).toBeGreaterThan(1)
     // Whatever stands there, only what makes sense is used, and a game that was opened twice is the same.
+    // An order that lies with the wrong man goes to the one who can do it.
     const odd = again({ ...game(RAW, { built: [at('saw')] }), orders: { carpenter: { at: 'x', jobs: [{ k: 'plank', n: 3, done: 3 }, { k: 'steel', n: 2, done: 0 }, { k: 'plank', n: 4, done: 1 }], extra: { k: 'plank', done: 0, now: { t: 1, all: 5, took: { log: 1 } } }, ready: 7 }, nobody: { jobs: [] }, smelter: null }, keep: { plank: 20, pistol: 3, steel: -1, ingot: 'x', nothing: 4 } })
-    expect([odd.orders, odd.keep]).toEqual([{ carpenter: { at: odd.time, jobs: [{ k: 'plank', n: 4, done: 1 }], extra: { k: 'plank', n: 1, done: 0, keep: 1, now: { t: 1, all: 5, took: { log: 1 } } } } }, { plank: 20 }])
+    expect([odd.orders, odd.keep]).toEqual([{ carpenter: { at: odd.time, jobs: [{ k: 'plank', n: 4, done: 1 }], extra: { k: 'plank', n: 1, done: 0, keep: 1, now: { t: 1, all: 5, took: { log: 1 } } } }, smelter: { at: odd.time, jobs: [{ k: 'steel', n: 2, done: 0 }] } }, { plank: 20 }])
     expect(again(odd).orders).toEqual(odd.orders)
   })
 

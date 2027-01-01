@@ -499,7 +499,7 @@ describe('Sever motorcycle in the game', () => {
     expect([g.saddle.on, s.riding]).toEqual(['', ''])
   })
 
-  it('burns one canister for there and back where there is a road to ride, waits at the border, and empties its box at home', async () => {
+  it('burns one canister for there and back where there is a road to ride, waits at the border, and keeps in its bags what he has put there until he unloads it at home', async () => {
     // All roads are free here: he is there at once, and that costs no petrol. The rule for the others is below.
     await travel(3)
     const stands = () => g.world.objects.filter((o: any) => o.t === 'moto' || o.t === 'bike').map((o: any) => o.t)
@@ -517,7 +517,11 @@ describe('Sever motorcycle in the game', () => {
     g.panel.close(true)
     s.built[1].store[7] = { k: 'plastic', n: 11 }
     await travel(0)
-    expect([of(s.chest, 'plastic'), s.built[1].store.some(Boolean), s.cycle.out, s.cycle.tank, of(s.chest, 'fuel')]).toEqual([11, false, false, 0, 2])
+    expect([of(s.chest, 'plastic'), s.built[1].store[7], s.cycle.out, s.cycle.tank, of(s.chest, 'fuel')]).toEqual([0, { k: 'plastic', n: 11 }, false, 0, 2])
+    g.panel.open('stock', { home: true })
+    ;(document.querySelector('[data-op=unload]') as HTMLElement).click()
+    expect([of(s.chest, 'plastic'), s.built[1].store.some(Boolean)]).toEqual([11, false])
+    g.panel.close(true)
     // Through the fog: one canister goes into the tank, it is used up when he is home again.
     const q = JSON.parse(JSON.stringify(s))
     q.riding = 'moto'

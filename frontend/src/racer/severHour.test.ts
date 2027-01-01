@@ -29,6 +29,7 @@ vi.mock('three', async (load) => {
 // The house is drawn with pictures from a file, and nobody loads them here.
 vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 import { thumbs } from './severThumbs'
+import { finger } from './severFinger'
 // @ts-ignore: plain JS game module
 import { aimOf, next as nextOf } from '../../sever/estate.js'
 // @ts-ignore: plain JS game module
@@ -153,9 +154,10 @@ describe('Sever first hour', () => {
       if (g.rigs.on) {
         // The picture of the bicycle: he puts on whatever he has, one after the other. His thumb is busy there, so nobody stands about.
         const view = (seconds: number) => { for (let t = 0; t < seconds && g.rigs.on; t += DT) { wall += DT * 1000; g.rigs.now.step(DT); still('window', DT, '') } }, had = rig.progress(s, 'bike')
-        $('#rig').dispatchEvent(new Event('pointerdown', { bubbles: true }))
+        // He pulls every part out of his inventory and brings it to its place, see severFinger.ts.
+        const thumb = finger(() => g.rigs.now, view)
         view(1)
-        for (let j = 0; j < 40 && g.rigs.on && g.rigs.now.phase === 'work' && rig.ready(s, 'bike')[0]; j++) { ($('#rig [data-p="' + rig.ready(s, 'bike')[0] + '"]') as HTMLElement).click(); view(0.7); g.rigs.now?.thumb(); view(0.7) }
+        for (let j = 0; j < 40 && g.rigs.on && g.rigs.now.phase === 'work' && rig.ready(s, 'bike')[0]; j++) thumb.put(rig.ready(s, 'bike')[0])
         if (inv.built(s, 'bike')) view(9)
         log.push('rig: from ' + had + ' to ' + (inv.built(s, 'bike') ? 'the end' : rig.progress(s, 'bike')))
         if (g.rigs.on) g.rigs.close()
@@ -166,6 +168,16 @@ describe('Sever first hour', () => {
         if (aim.k && $('[data-op="recipe:' + aim.k + '"]')) { op('recipe:' + aim.k); while (aim.n > 1 && +$('.dial b').textContent! < aim.n && !($('[data-op="times:' + (+$('.dial b').textContent! + 1) + '"]') as HTMLButtonElement)?.disabled) op('times:' + (+$('.dial b').textContent! + 1)) }
         op('make')
         log.push(o.t + ': ' + aim.k + ' x' + (aim.n || 1))
+        // Iron is forged at the table beside the fire: his thumb is busy there as well.
+        if (g.table.on) {
+          const thumb = thumbs(() => g.table.now, () => [innerWidth, innerHeight])
+          let t = 0
+          for (; t < 240 && g.table.on && g.table.now.phase !== 'won'; t += 1 / 60) { wall += 1000 / 60; thumb.good(1 / 60); g.table.frame(1 / 60) }
+          still('window', t, '')
+          log.push('forged ' + aim.k + ' ' + Math.round(t) + ' s')
+          expect(g.table.now?.phase, aim.k).toBe('won')
+          g.table.close()
+        }
         if (g.panel.mode) g.panel.close(true)
       }
       // Metal and boards he makes through his own eyes: his thumb is busy there, nobody stands about.
@@ -185,7 +197,8 @@ describe('Sever first hour', () => {
     const all = spent.hands + spent.bench + spent.wait, most = [...pauses].sort((a, b) => b[1] - a[1]), round = (v: number) => Math.round(v * 10) / 10
     console.log('FIRST HOUR', JSON.stringify({ steps: [from, to], trips, standing: round(all), ...Object.fromEntries(Object.entries(spent).map(([k, v]) => [k, round(v)])), longest: most.slice(0, 5).map(([k, v]) => k + ' ' + round(v)) }), '\n' + log.join('\n'))
     expect(s.step).toBeGreaterThanOrEqual(to)
-    expect(all).toBeGreaterThan(45)
+    // Everything up to the bicycle he makes with his own hands now: nobody stands about beside a machine, but it is not there at once either.
+    expect(all + spent.window).toBeGreaterThan(60)
     expect(all).toBeLessThan(300)
     expect(most[0][1]).toBeLessThanOrEqual(45)
   }, 120000)

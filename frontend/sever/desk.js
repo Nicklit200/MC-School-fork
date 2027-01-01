@@ -70,6 +70,8 @@ const lay = (root, draw, x, z, turn = 0, size = 1, y = 0) => {
   all.add(g);
   all.position.set(x, 0, z);
   all.rotation.y = -turn;
+  // A hard blow makes it jump, see hop() in tabletop.js.
+  all.userData.hops = true;
   root.add(all);
   return all;
 };
@@ -96,7 +98,38 @@ function mug(x, z) {
   const g = k.mesh();
   g.position.set(x, 0, z);
   g.rotation.y = -0.65;
+  g.userData.hops = true;
   return g;
+}
+// Where iron is forged there is no cloth: a plate of steel on thick blocks, scratched by thousands of blows, blue and brown where it has been
+// hot, and with scale on it. Returns its picture, which repeats nowhere.
+const plated = () => canvas(1024, 560, (c, w, h) => {
+  c.fillStyle = "#6a7378"; c.fillRect(0, 0, w, h);
+  for (const [x, y, r, hue] of [[0.12, 0.3, 0.3, "rgba(120,74,40,.5)"], [0.16, 0.34, 0.2, "rgba(70,66,110,.38)"], [0.7, 0.75, 0.3, "rgba(40,52,62,.5)"], [0.9, 0.2, 0.26, "rgba(118,84,52,.34)"], [0.45, 0.5, 0.36, "rgba(190,204,210,.2)"]]) { const g = c.createRadialGradient(x * w, y * h, 0, x * w, y * h, r * w); g.addColorStop(0, hue); g.addColorStop(1, hue.replace(/[\d.]+\)$/, "0)")); c.fillStyle = g; c.fillRect(0, 0, w, h); }
+  // Long scratches of the files, short ones of everything else, the round marks of a hammer.
+  for (let i = 0; i < 620; i++) { const x = rand() * w, y = rand() * h, a = (rand() < 0.7 ? 0.12 : 1.3) + wob(0.5), l = 8 + rand() ** 3 * 190; c.strokeStyle = rand() < 0.55 ? "rgba(225,236,240," + (0.05 + rand() * 0.16).toFixed(3) + ")" : "rgba(16,20,24," + (0.08 + rand() * 0.2).toFixed(3) + ")"; c.lineWidth = 0.6 + rand() * 1.2; c.beginPath(); c.moveTo(x, y); c.lineTo(x + cos(a) * l, y + sin(a) * l); c.stroke(); }
+  for (let i = 0; i < 70; i++) { const x = (0.2 + rand() * 0.6) * w, y = (0.15 + rand() * 0.7) * h, r = 6 + rand() * 9; c.fillStyle = "rgba(20,26,30,.2)"; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.strokeStyle = "rgba(220,232,236,.2)"; c.lineWidth = 1.2; c.beginPath(); c.arc(x, y, r, 0.6, 2.7); c.stroke(); }
+});
+// The fire beside it: glowing coals behind a low wall of brick, seen from above, with tongs and a hammer at the other side.
+function fire(root, L, R, wide, keep) {
+  const k = new Kit(), hot = [0xff6a1c, 0xff8a2c, 0xffb650, 0xe0480c, 0xffd890], x0 = L - 6;
+  for (let i = 0; i < 9; i++) k.add("plain", box, [0x8a4a38, 0x9a5844, 0x7c4232][i % 3], [x0 + 58 + wob(1.5), 5, -168 + i * 33], [18, 20, 31], [0, wob(0.03), 0]);
+  k.add("plain", box, 0x140a07, [x0 - 8, -4, -30], [124, 6, 330]);
+  root.add(k.mesh());
+  // The bed glows by itself, brightest in the middle, and black coals lie on it: what one sees is the fire in the gaps between them.
+  const bed = new T.Mesh(new T.PlaneGeometry(118, 320).rotateX(-P / 2), keep(new T.MeshBasicMaterial({ map: keep(canvas(128, 320, (c, w, h) => { c.fillStyle = "#3a0d04"; c.fillRect(0, 0, w, h); for (const [x, y, r, hue] of [[0.5, 0.42, 0.95, "#ff5a12"], [0.5, 0.45, 0.6, "#ff8a24"], [0.42, 0.42, 0.34, "#ffd070"], [0.6, 0.66, 0.26, "#ffb347"]]) { const g = c.createRadialGradient(x * w, y * h, 0, x * w, y * h, r * w); g.addColorStop(0, hue); g.addColorStop(1, hue + "00"); c.fillStyle = g; c.fillRect(0, 0, w, h); } })), fog: false })));
+  bed.position.set(x0 - 8, 1, -30);
+  root.add(bed);
+  const coal = new Kit();
+  for (let i = 0; i < 92; i++) { const x = x0 - 46 + rand() * 92, z = -176 + rand() * 300, r = 7 + rand() * 8, near = 1 - min(1, hypot((x - x0) / 60, (z + 40) / 150)); coal.add("plain", stones[i % 4], rand() < 0.3 + near * 0.25 ? 0x7a2a12 : rand() < 0.5 ? 0x241c1a : 0x332624, [x, 4 + rand() * 5, z], [r * 1.5, r, r * 1.3], [rand() * 3, rand() * 6, rand() * 3]); }
+  for (let i = 0; i < 16; i++) coal.add("glow", stones[i % 4], hot[i % 3], [x0 - 34 + rand() * 66, 8 + rand() * 4, -120 + rand() * 190], [6 + rand() * 5, 5, 6 + rand() * 4], [rand() * 3, rand() * 6, 0]);
+  root.add(coal.mesh());
+  // Tongs and the hammer wait within his reach.
+  const iron = 0x59646b;
+  if (wide > 690) {
+    lay(root, (o) => { for (const s of [-1, 1]) o.slab("shiny", iron, [[-0.2, s * 0.03, 0.01], [0.02, s * 0.006, 0.02], [0.08, s * 0.03, 0.02], [0.14, s * 0.012, 0.01], [0.135, s * 0.001], [0.075, s * 0.016, 0.02], [0.02, s * -0.008, 0.02], [-0.2, s * 0.018, 0.01]], 0.012, { x: s * 0.005, bevel: 0.003 }); o.pin("shiny", 0x9aa5aa, 0.02, 0, 0.012, 0.03); }, R - 24, 118, 1.35, 1);
+    lay(root, (o) => { o.rod("wood", 0xb98348, -0.16, 0.09, 0, 0.011, { r2: 0.013, seg: 9 }).slab("shiny", iron, [[0.07, -0.052, 0.008], [0.118, -0.052, 0.008], [0.122, 0.03, 0.008], [0.112, 0.058, 0.01], [0.078, 0.058, 0.01], [0.066, 0.03, 0.008]], 0.042, { bevel: 0.006 }); }, R - 26, -52, 1.72, 1.05);
+  }
 }
 // The lamp looks in from the left: its shade, seen from above, and a piece of its arm.
 function lamp(x, z) {
@@ -132,7 +165,7 @@ const onion = (o) => { o.egg("plain", 0xc9803a, 0, 0, [0.1, 0.1, 0.085]).egg("pl
 // k: what he makes, wide: how wide the picture is, in points, where: "bench", "home", "kitchen" or "ground". Returns the group,
 // everything that has to be thrown away with it, and the page with the drawing.
 export function desk(k, wide, where = k === "zipgun" ? "ground" : "bench") {
-  const wood = where !== "ground", home = where === "home", kitchen = where === "kitchen", root = new T.Group(), junk = [], keep = (v) => (junk.push(v), v), L = -wide / 2, R = wide / 2;
+  const wood = where !== "ground", home = where === "home", kitchen = where === "kitchen", forge = where === "forge", root = new T.Group(), junk = [], keep = (v) => (junk.push(v), v), L = -wide / 2, R = wide / 2;
   apart(4711 + k.length, () => {
     const kit = new Kit(), hue = new T.Color();
     if (wood) {
@@ -140,11 +173,22 @@ export function desk(k, wide, where = k === "zipgun" ? "ground" : "bench") {
       // sides: seen from straight above, their ends would show through the cloth as thin dark lines.
       const flat = new T.PlaneGeometry(1, 1).rotateX(-P / 2);
       kit.add("plain", box, 0x120c08, [0, -9, 0], [1500, 6, 900]);
-      for (let j = -4; j < 5; j++) for (let i = -2; i < 3; i++) { const h = 86, l = 420, x = i * l + (j & 1 ? 190 : 0) + wob(30); kit.add("wood", flat, hue.setHex(kitchen ? 0xd8b98a : home ? 0xa88a64 : 0x9b8367).multiplyScalar(0.62 + rand() * 0.3).getHex(), [x, -1 + wob(0.7), j * h + 14], [h - 2.2, 1, l - 2], [0, P / 2, wob(0.004)]); for (const s of [-1, 1]) for (const v of [-24, 24]) kit.add("shiny", cyl, 0x2a2420, [x + s * (l / 2 - 13), -1.1, j * h + 14 + v], [5, 0.7, 5]); }
+      // By the fire it is a floor of stone.
+      if (forge) for (let j = -3; j < 4; j++) for (let i = -5; i < 6; i++) { const d = 104, x = i * d + (j & 1 ? 52 : 0); kit.add("rock", flat, hue.setHex(0x8a8078).multiplyScalar(0.5 + rand() * 0.24).getHex(), [x, -1.2, j * 82 + 8], [d - 3.5, 1, 78.5], [0, wob(0.008), 0]); }
+      else for (let j = -4; j < 5; j++) for (let i = -2; i < 3; i++) { const h = 86, l = 420, x = i * l + (j & 1 ? 190 : 0) + wob(30); kit.add("wood", flat, hue.setHex(kitchen ? 0xd8b98a : home ? 0xa88a64 : 0x9b8367).multiplyScalar(0.62 + rand() * 0.3).getHex(), [x, -1 + wob(0.7), j * h + 14], [h - 2.2, 1, l - 2], [0, P / 2, wob(0.004)]); for (const s of [-1, 1]) for (const v of [-24, 24]) kit.add("shiny", cyl, 0x2a2420, [x + s * (l / 2 - 13), -1.1, j * h + 14 + v], [5, 0.7, 5]); }
       root.add(kit.mesh());
       flat.dispose();
-      root.add(cloth(588, 316, keep(like(keep(kitchen ? checks() : weave(home ? "#a89f86" : "#8b8d8c")))), { folds: [[-60, -150, 1.7, 9, 5], [-120, 170, 1.9, 8, 5], [262, -120, 2.5, 10, 7], [150, 176, 1.1, 7, 4], [-290, 60, 0.15, 9, 5], [20, -168, 1.5, 8, 4]] }));
-      if (!kitchen) root.add(lamp(L + 2, 22));
+      if (forge) {
+        // One thick plate, its edge broken a little, and the shadow under it.
+        const s = new T.Shape(), a = 297, b = 160, r = 9; s.moveTo(-a + r, -b).lineTo(a - r, -b).lineTo(a, -b + r).lineTo(a, b - r).lineTo(a - r, b).lineTo(-a + r, b).lineTo(-a, b - r).lineTo(-a, -b + r);
+        const slab = new T.ExtrudeGeometry(s, { depth: 7, bevelEnabled: true, bevelSize: 2.5, bevelThickness: 2, bevelSegments: 1 }).rotateX(-P / 2), uv = slab.attributes.uv, q = slab.attributes.position;
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, q.getX(i) / (a * 2) + 0.5, 0.5 - q.getZ(i) / (b * 2));
+        slab.setAttribute("color", new T.Float32BufferAttribute(new Float32Array(q.count * 3).fill(1), 3));
+        const m = new T.Mesh(slab, keep(Object.assign(M.metal.clone(), { map: keep(plated()), roughness: 0.62, metalness: 0.25 })));
+        m.position.y = -8.6; m.receiveShadow = true; root.add(m);
+        fire(root, L, R, wide, keep);
+      } else root.add(cloth(588, 316, keep(like(keep(kitchen ? checks() : weave(home ? "#a89f86" : "#8b8d8c")))), { folds: [[-60, -150, 1.7, 9, 5], [-120, 170, 1.9, 8, 5], [262, -120, 2.5, 10, 7], [150, 176, 1.1, 7, 4], [-290, 60, 0.15, 9, 5], [20, -168, 1.5, 8, 4]] }));
+      if (!kitchen && !forge) root.add(lamp(L + 2, 22));
       // The chopping board on which a dish comes together: five planks of maple, dark at the edges, with a hole to hang it up.
       if (kitchen) {
         const [bw, bh, by] = BOARD, plank = new Kit(), n = 5, rim = (r, out) => { const s = new T.Shape(), a = bw / 2 + out, c = bh / 2 + out; s.moveTo(-a + r, -c).lineTo(a - r, -c).quadraticCurveTo(a, -c, a, -c + r).lineTo(a, c - r).quadraticCurveTo(a, c, a - r, c).lineTo(-a + r, c).quadraticCurveTo(-a, c, -a, c - r).lineTo(-a, -c + r).quadraticCurveTo(-a, -c, -a + r, -c); return new T.ShapeGeometry(s, 6).rotateX(-P / 2); };
@@ -158,12 +202,13 @@ export function desk(k, wide, where = k === "zipgun" ? "ground" : "bench") {
         face.dispose();
       }
       // On the narrowest picture there is only room for the parts.
-      root.add(mug(R - (wide > 700 ? 27 : 2), 44));
-      if (kitchen) { if (wide > 690) { lay(root, salt, L + 20, 60, 0.4, 0.8); lay(root, onion, L + 24, 150, 0.3, 0.8); lay(root, onion, R - 22, 160, 1.4, 0.7); } }
+      if (!forge) root.add(mug(R - (wide > 700 ? 27 : 2), 44));
+      if (forge) { /* The fire, tongs and a hammer lie there already. */ }
+      else if (kitchen) { if (wide > 690) { lay(root, salt, L + 20, 60, 0.4, 0.8); lay(root, onion, L + 24, 150, 0.3, 0.8); lay(root, onion, R - 22, 160, 1.4, 0.7); } }
       else if (home) { if (wide > 690) { lay(root, reel(0xb8342a), R - 20, -58, 0.2, 0.9); lay(root, reel(0x2f5a8a), R - 24, 150, 0.2, 0.9); lay(root, shears, L + 34, 158, -0.5, 0.8); } }
       else if (wide > 700) { lay(root, TOOLS.driver, R - 25, -60, 1.72); lay(root, TOOLS.tin, L + 22, 162, 0.4); lay(root, TOOLS.spanner, R - 34, 165, -0.25, 0.9); }
       if (k === "pistol") lay(root, TOOLS.pencil, L + 26, -60, 0.12);
-      else if (wide > 760 && !kitchen && !home) lay(root, TOOLS.oil, L + 34, 78, -1.2);
+      else if (wide > 760 && !kitchen && !home && !forge) lay(root, TOOLS.oil, L + 34, 78, -1.2);
     } else {
       // The ground of the wood in autumn, with what has fallen on it.
       const earth = new T.PlaneGeometry(1500, 900, 1, 1).rotateX(-P / 2), uv = earth.attributes.uv;
@@ -197,8 +242,8 @@ export function desk(k, wide, where = k === "zipgun" ? "ground" : "bench") {
   g.add(paper);
   for (const s of [-1, 1]) pins.add("shiny", ball, 0xd8a03a, [s * (w / 2 - 7), 1.6, -h / 2 + 7], [7.4, 5, 7.4]);
   g.add(pins.mesh());
-  g.position.set(L + 86, 2.6, -124);
+  g.position.set(L + (where === "forge" ? 136 : 86), 2.6, -124);
   g.rotation.y = 0.055;
   root.add(g);
-  return { root, junk, page: g, pins: g.children[1], size: [w, h], mug: wood ? [R - (wide > 700 ? 27 : 2), 44] : null, lamp: wood && !kitchen ? [L + 2, 22] : null };
+  return { root, junk, page: g, pins: g.children[1], size: [w, h], mug: wood && !forge ? [R - (wide > 700 ? 27 : 2), 44] : null, lamp: wood && !kitchen && !forge ? [L + 2, 22] : null, fire: forge ? [L + 14, -34] : null };
 }

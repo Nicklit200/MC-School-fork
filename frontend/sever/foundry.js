@@ -442,6 +442,7 @@ export function foundry(k, o) {
           for (const q2 of dark) q2.castShadow = q2 !== ore.mesh && q2 !== slag?.mesh;
         }
         log.push({ lot, go, fire: a, pour: b, all: k.clock() - t0, bad: c.bad, gift: c.n > c.lot, made: made + extra });
+        if (c.bad <= c.spare) o.clean?.();
         o.went(); turn++;
       }
       yield* wait(0.35);

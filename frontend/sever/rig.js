@@ -21,7 +21,7 @@ export const KINDS = Object.keys(RIG);
 export const has = (k) => Object.hasOwn(RIG, k);
 // Is it put together from nodes?
 export const noded = (k) => Object.hasOwn(NODES, k);
-// The things in the order in which they lie in the tray, and how many of each it takes: of motorcycle and car the sum of all nodes.
+// The things in the order in which their signs stand below the picture, and how many of each it takes: of motorcycle and car the sum of all nodes.
 export const needs = (k) => (noded(k) ? total(k) : BUILDS[k].cost);
 export const list = (k) => Object.keys(needs(k));
 
@@ -68,7 +68,7 @@ export const BIG = { moto: { frame: { frame: 1 }, block: { block: 1 }, tyre: { t
 export const bigs = (s, k, id) => (isIn(s, k, id) ? [] : Object.keys(BIG[k][id] || {}).filter((p) => own(s, p) > 0));
 // Why he cannot work on it now, in a few words, or nothing: the car has to stand in its room.
 export const bar = (s, k) => (s.zone ? "Собирать можно только дома" : s.wave ? "Сначала отбейте атаку" : k === "grom" ? barred(s, "small") : "");
-// The nodes as they lie in the tray: nearest to its end first, those that are complete at the end.
+// The nodes as their signs stand below the picture: nearest to its end first, those that are complete at the end.
 export const order = (s, k) => nodesOf(k).map(({ id }, i) => ({ id, i, u: isIn(s, k, id) ? -1 : share(s, k, id) })).sort((a, b) => b.u - a.u || a.i - b.i).map(({ id }) => id);
 // All he has for it: the next node he should fill, { id, big: [thing], parts: [[thing, how many]] }, or nothing. First whatever is
 // whole, then the one that gets complete with it or nearest to that.
@@ -99,20 +99,20 @@ function add(s, k, id, more, mark = 2) {
   if (!Object.keys(book).length) delete s.rig[k];
   return back;
 }
-// He puts so many of a thing into a node, or all that fits. Returns how many went in.
-export function fill(s, k, id, p, n = Infinity) {
+// He puts so many of a thing into a node, or all that fits. where: the cell he took it from, see pull(). Returns how many went in.
+export function fill(s, k, id, p, n = Infinity, where) {
   n = bar(s, k) || whole(s, k) ? 0 : Math.min(n, fits(s, k, id, p));
   if (!(n > 0)) return 0;
-  pull(s, p, n);
+  pull(s, p, n, where);
   add(s, k, id, { [p]: n });
   arrange(s);
   return n;
 }
 // And a whole big thing. What was in the node already is his again. Returns that, or nothing when it cannot go in.
-export function fillBig(s, k, id, p) {
+export function fillBig(s, k, id, p, where) {
   const n = BIG[k][id]?.[p];
   if (!n || bar(s, k) || !bigs(s, k, id).includes(p)) return null;
-  pull(s, p, 1);
+  pull(s, p, 1, where);
   if (p === "plan") s.grom.plans.push(1);
   const part = (v) => Object.fromEntries(Object.entries(nodeOf(k, v).need).map(([q, all]) => [q, Math.ceil(all / n)])), back = {};
   // The carburettor that sits on a whole engine makes the one he had begun superfluous.
@@ -137,8 +137,27 @@ export function swap(s) {
 // ---------- he puts something on ----------
 // What needs something else as well: the last two turns of tape go around the grips, so the handlebar has to be there.
 const AFTER = { bike: { tape: [0, 0, 0, 0, 0, 0, 0, 0, "bikebar", "bikebar"] } };
+// Nuts, tape and iron are many small pieces, and twenty pulls for them would be a nuisance: with one pull go on as many as belong to one
+// spot, one after the other. The nuts of both axles, then the one under the saddle. The tubes of the frame, then the grips. The sheets over
+// both wheels, then what hangs around the chain, the leg and the lamp. In the same order they lie in rigbike.js.
+const SPOTS = { bike: { bolts: [4, 1], tape: [8, 2], ingot: [2, 3] } };
 // So many of it lie at home or in his backpack.
 export const have = (s, k, p) => Math.min(needs(k)[p] - on(s, k, p), own(s, p));
+// So many places of one spot are free for it now, and so many of them he would fill with one pull.
+export function spot(s, k, p) { const n = on(s, k, p); let end = 0; for (const m of SPOTS[k]?.[p] || [1, 1]) if ((end += m) > n) return end - n; return 0; }
+export const lot = (s, k, p) => (no(s, k, p) ? 0 : Math.min(spot(s, k, p), have(s, k, p)));
+// Where he reaches for it: a cell of his backpack, by its number, or "home", everything that lies there. So many are in it.
+export const home = (s) => [s.chest, ...lists(s).filter((l) => l !== s.chest && l !== s.bag)];
+export const within = (s, where, p) => (where === "home" ? home(s).flat() : [s.bag[where]]).reduce((a, o) => a + (o?.k === p ? o.n : 0), 0);
+// What a thing he has is good for here: "fit", it can go on now, "wait", something else has to be there first, or nothing. id: only for
+// this node.
+export function good(s, k, p, id) {
+  if (whole(s, k)) return "";
+  if (!noded(k)) return !(on(s, k, p) < needs(k)[p]) ? "" : no(s, k, p) && own(s, p) ? "wait" : "fit";
+  return nodesOf(k).some((v) => (!id || v.id === id) && (fits(s, k, v.id, p) > 0 || bigs(s, k, v.id).includes(p))) ? (bar(s, k) ? "wait" : "fit") : "";
+}
+// Every kind of thing that belongs to it, or to one of its nodes: the whole big ones first.
+export const kindsOf = (k, id) => (noded(k) ? [...new Set(nodesOf(k).filter((v) => !id || v.id === id).flatMap((v) => Object.keys(BIG[k][v.id] || {})).concat(nodesOf(k).filter((v) => !id || v.id === id).flatMap((v) => Object.keys(v.need))))] : list(k));
 // Why it cannot go on now, in a few words, or nothing.
 export function no(s, k, p) {
   if (on(s, k, p) >= needs(k)[p]) return "Уже стоит";
@@ -153,14 +172,17 @@ export function no(s, k, p) {
 }
 // What he can put on right now, what makes the greatest difference first. Of motorcycle and car: the nodes he has something for.
 export const ready = (s, k) => (whole(s, k) ? [] : noded(k) ? (bar(s, k) ? [] : order(s, k).filter((id) => !isIn(s, k, id) && (bigs(s, k, id).length || Object.keys(nodeOf(k, id).need).some((p) => fits(s, k, id, p) > 0)))) : list(k).filter((p) => !no(s, k, p)));
-// Takes it from wherever it lies. The shelves first, as everywhere at home.
-function pull(s, p, n) {
-  for (const l of [s.chest, ...lists(s).filter((v) => v !== s.chest)]) for (let i = l.length; i-- && n; ) if (l[i]?.k === p) { const c = Math.min(n, l[i].n); n -= c; if (!(l[i].n -= c)) l[i] = null; }
+// Takes it from where he has reached for it, see within(). What is not enough there comes from wherever else it lies: the shelves first, as
+// everywhere at home.
+function pull(s, p, n, where) {
+  const take = (l, i) => { if (l[i]?.k !== p) return; const c = Math.min(n, l[i].n); n -= c; if (!(l[i].n -= c)) l[i] = null; };
+  if (where !== undefined && where !== "home") take(s.bag, where);
+  for (const l of where === "home" ? [...home(s), s.bag] : [s.chest, ...lists(s).filter((v) => v !== s.chest)]) for (let i = l.length; i-- && n; ) take(l, i);
 }
 // One more of it is on the bicycle. Returns which one it was, from 1 on, or 0 when it cannot go on.
-export function put(s, k, p) {
+export function put(s, k, p, where) {
   if (noded(k) || no(s, k, p)) return 0;
-  pull(s, p, 1);
+  pull(s, p, 1, where);
   const book = ((s.rig ??= {})[k] ??= {});
   book[p] = on(s, k, p) + 1;
   arrange(s);

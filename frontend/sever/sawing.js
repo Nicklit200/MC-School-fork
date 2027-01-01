@@ -300,6 +300,7 @@ export function sawing(k, o) {
         }
         told.push({ lot, take: all, own, passes, gift, all: +(k.clock() - t0).toFixed(1) });
         yield* rest(all, lot, own, gift);
+        if (bad <= most) o.clean?.();
         o.went(); goes++;
       }
       // The last board lies, he sees it for a moment.

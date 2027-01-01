@@ -4,7 +4,7 @@
 // costs, and what the masters do while the hero is out. Rules and words without a screen, so that tests can cover them. How the
 // buildings look and where one stands in them: halls.js and hallview.js, the windows: orders.js, the moment itself: founding.js,
 // what he makes with his own hands: labor.js.
-import { BUILDS, FOLK, ITEMS, LEVELS, RECIPES, STANDS } from "./data.js";
+import { BUILDS, FOLK, ITEMS, LEVELS, RECIPES, STANDS, forged } from "./data.js";
 import { built, count, levelOf, missing, nextLevel, note, pull, sumOf } from "./inventory.js";
 import { form, lives } from "./people.js";
 import { arrange, barnOf, isLoot, stow } from "./stock.js";
@@ -307,7 +307,7 @@ export const list = (o) => Object.entries(o).map(([k, n]) => low(k) + (n > 1 ? "
 // What a master does with his hands, in one word before the thing.
 export const DOES = { smeltery: "Плавит", furnace: "Плавит", smithy: "Куёт", bench: "Куёт", gunbench: "Собирает", sawmill: "Пилит", saw: "Пилит", stove: "Готовит", garage: "Собирает" };
 const WOOD = ["beam", "chainsaw"], SEWN = ["bigpack", "armypack", "pads", "berets"], MIXED = ["powder", "fuel"], PUT = ["pistol", "shotgun", "rifle", "crossbow", "smg", "minigun", "cutter", "chainsaw"];
-export const doing = (t, k) => (PUT.includes(k) ? "Собирает" : SEWN.includes(k) ? "Шьёт" : MIXED.includes(k) ? "Смешивает" : WOOD.includes(k) ? "Делает" : DOES[t]) + ": " + low(k);
+export const doing = (t, k) => (PUT.includes(k) ? "Собирает" : SEWN.includes(k) ? "Шьёт" : MIXED.includes(k) ? "Смешивает" : WOOD.includes(k) ? "Делает" : forged(k) ? "Куёт" : DOES[t]) + ": " + low(k);
 // What he does there when nothing is ordered, or while something is missing.
 export const TIDY = { smeltery: "Чистит печь", smithy: "Точит инструмент", sawmill: "Сметает опилки" };
 // Beside the button with the hand, "" when there is nothing to tell. name: whose station it is.
@@ -345,6 +345,8 @@ export function sane(s) {
   for (const b of s.built) if (isHall(b.t)) { if (b.jobs || b.ready || b.made) old[WHO[b.t]] = { at: b.at, jobs: b.jobs, ready: b.ready, made: b.made }; for (const k of ["at", "jobs", "ready", "made"]) delete b[k]; }
   const now = (q) => (q && fine(q.t) && fine(q.all) && q.all > 0 ? { now: { t: Math.max(0, Math.min(q.t, q.all)), all: q.all, took: bag(q.took), ...(q.worn ? { worn: bag(q.worn) } : {}), ...(q.more ? { more: bag(q.more) } : {}) } } : {});
   const all = { ...old, ...obj(s.orders) };
+  // What another one makes now goes over to him, and what had been taken for the piece in hand lies on the shelves again.
+  for (const [w, o] of Object.entries(all)) for (const q of [...arr(o?.jobs)]) { const to = WHO[standOf(s, q?.k)]; if (!to || to === w || !FOLK[w]) continue; o.jobs.splice(o.jobs.indexOf(q), 1); for (const [k, n] of Object.entries(bag(q.now?.took))) shelve(s, k, n, q.now.worn?.[k]); const { now: _, ...rest } = q; (all[to] ||= { at: s.time, jobs: [] }).jobs = [...arr(all[to].jobs), rest]; }
   s.orders = {};
   for (const [w, o] of Object.entries(all)) {
     if (!FOLK[w] || !o || typeof o !== "object") continue;

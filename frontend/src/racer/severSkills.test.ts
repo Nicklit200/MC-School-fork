@@ -149,9 +149,9 @@ describe('Sever skills: the game does what their page says', () => {
   })
 
   it('craftsman: so much quicker by hand, at the station and on the building site, and so often there are two', () => {
-    const takes = () => { s.built = [{ t: 'bench', x: 5, z: 5, rot: 0 }]; s.chest.fill(null); s.bag.fill(null); inv.put(s.chest, 15, 'ingot', 9); inv.put(s.chest, 15, 'tape', 3); expect(labor.start(s, 'bench', 'crowbar')).toBe(true); let t = 0; while (inv.count(s, 'crowbar') < 1) { labor.toil(s, 'bench', 0.05); t += 0.05 } delete s.built[0].mine; return t }
+    const takes = () => { s.built = [{ t: 'bench', x: 5, z: 5, rot: 0 }]; s.chest.fill(null); s.bag.fill(null); inv.put(s.chest, 15, 'ingot', 9); inv.put(s.chest, 15, 'tape', 3); inv.put(s.chest, 15, 'hide', 3); expect(labor.start(s, 'bench', 'vest')).toBe(true); let t = 0; while (inv.count(s, 'vest') < 1) { labor.toil(s, 'bench', 0.05); t += 0.05 } delete s.built[0].mine; return t }
     const plain = takes(), pace = site.pace(s, 'house')
-    expect(plain).toBeCloseTo(labor.ownOf('crowbar'), 0)
+    expect(plain).toBeCloseTo(labor.ownOf('vest'), 0)
     for (const n of [1, 5, 10]) {
       know('smith', n)
       const { now } = page('smith'), part = 1 - now[0] / 100
@@ -182,21 +182,26 @@ describe('Sever skills: the game does what their page says', () => {
 
   it('craftsman: the time on the button of a station is the time it takes him', () => {
     s.built = [{ t: 'bench', x: 5, z: 5, rot: 0 }]
-    inv.put(s.chest, 15, 'ingot', 9)
-    inv.put(s.chest, 15, 'tape', 3)
-    const told = () => { g.panel.open('craft', { tab: 'bench', recipe: 'crowbar' }); const t = op('make').querySelector('small').textContent; g.panel.close(true); return t }
-    for (const [n, sec] of [[0, 25], [1, 22], [10, 10]]) {
+    const told = (tab: string, recipe: string) => { g.panel.open('craft', { tab, recipe }); const t = op('make').querySelector('small').textContent; g.panel.close(true); return t }
+    for (const [n, sec] of [[0, 15], [1, 13], [10, 6]]) {
+      for (const [k, v] of [['gourd', 9], ['corn', 9], ['log', 9]] as [string, number][]) { s.chest.forEach((o: any, c: number) => { if (o?.k === k) s.chest[c] = null }); inv.put(s.chest, 15, k, v) }
       know('smith', n)
-      expect(told(), 'rank ' + n).toBe(sec + '\u00a0с')
-      expect(Math.ceil(labor.takes(s, 'crowbar') - 1e-6), 'rank ' + n).toBe(sec)
-      labor.start(s, 'bench', 'crowbar')
-      expect(labor.rest(labor.mineOf(s, 'bench'), s)).toBeCloseTo(labor.takes(s, 'crowbar'))
-      labor.toil(s, 'bench', labor.takes(s, 'crowbar') - 0.1)
-      expect(labor.mineOf(s, 'bench'), 'rank ' + n).toBeTruthy()
-      luck(0.999, () => labor.toil(s, 'bench', 0.2))
-      expect([labor.mineOf(s, 'bench'), inv.count(s, 'crowbar')], 'rank ' + n).toEqual([null, 1])
-      inv.take(s, 'crowbar', 1)
+      expect(told('stove', 'soup'), 'rank ' + n).toBe(sec + '\u00a0с')
+      expect(Math.ceil(labor.takes(s, 'soup') - 1e-6), 'rank ' + n).toBe(sec)
+      labor.start(s, 'stove', 'soup')
+      expect(labor.rest(labor.mineOf(s, 'stove'), s)).toBeCloseTo(labor.takes(s, 'soup'))
+      labor.toil(s, 'stove', labor.takes(s, 'soup') - 0.1)
+      expect(labor.mineOf(s, 'stove'), 'rank ' + n).toBeTruthy()
+      luck(0.999, () => labor.toil(s, 'stove', 0.2))
+      expect(labor.mineOf(s, 'stove'), 'rank ' + n).toBeNull()
     }
+    // What he makes at the table has no time, and what his hands know from there takes two seconds and not the long time of before.
+    for (const [k, v] of [['ingot', 9], ['hide', 9], ['tape', 9]] as [string, number][]) inv.put(s.chest, 15, k, v)
+    know('smith', 0)
+    expect(told('bench', 'vest')).toBe('своими руками')
+    s.count['clean:vest'] = 3
+    expect(told('bench', 'vest')).toBe('2\u00a0с')
+    delete s.count['clean:vest']
   })
 
   it('legs: so much faster on the map, and so far he rolls', () => {

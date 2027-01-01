@@ -1,7 +1,7 @@
 // What he sews out of cloth, rope and hide: see kits.js. Soft things change their form under his hand, see skin.js.
-import { bend, clamp, corners, grid, happens, hill, hull, knob, lay, mix, out, row, soft, stitch, strap, strips, through, tube, twine } from "../skin.js";
+import { bend, clamp, coat, corners, dots, grid, hill, hull, knob, lay, mix, out, row, soft, stitch, strap, strips, through, tube, twine } from "../skin.js";
 
-const { sin, cos, exp, hypot, max, min, abs, floor, asin, PI: P } = Math, D = P / 180;
+const { sin, cos, exp, hypot, max, min, abs, floor, asin, sqrt, PI: P } = Math, D = P / 180;
 
 // ---------------------------------------------------------------- the cap
 const RED = [0xa83b2a, 0xb24331, 0xb94836, 0xb24331, 0xa83b2a, 0xa83b2a], NAVY = 0x30415f, INK = 0x24314b, THREAD = 0xf0dfba, ROPE = 0xd9b878, HEMP = [0xb08c50, ROPE, 0xe8cd94], BRASS = 0xd0a044;
@@ -164,6 +164,237 @@ function lid(now) {
   return list;
 }
 
+// ---------------------------------------------------------------- the big backpack
+const SAND = 0xd3c497, SHADOW = 0xb5a67c, HIDE = 0x64402a, WOOL = 0xa03c2e, CREAM = 0xeddfbe;
+const faded = (c, a, b) => c.multiplyScalar(0.95 - 0.3 * b + 0.07 * sin(a * 23 + b * 11) * sin(b * 31 - a * 9)), wool = (c, a, b) => c.multiplyScalar(0.97 + 0.06 * sin(a * 47 + 2 * sin(b * 31)));
+// The sack: the same words as for the small one. shut: something lies on its mouth.
+const BIG = [0.205, 0.138, 0.46];
+function big(w, t, { full = 1, shut = 1 }, more = 0) {
+  const low = clamp(t / 0.16), up = soft(clamp((t - 0.72) / 0.28)), n = 2.7, s = sin(w), c = cos(w), empty = 1 - full;
+  const k = (low < 1 ? sin((low * P) / 2) ** 0.55 : 1 + 0.06 * sin(clamp((t - 0.16) / 0.62) * P)) * (1 - 0.09 * up), fold = (0.008 + 0.022 * empty) * sin(w * 5 + t * 6) * t + 0.03 * empty * sin(w * 9 - t * 10) * t + (0.012 + 0.03 * shut) * up * cos(w * 13);
+  const R = (k * (1 + fold)) / (abs(s / BIG[0]) ** n + abs(c / (BIG[1] * mix(1, 0.6, up * shut))) ** n) ** (1 / n) + more;
+  return [s * R, BIG[2] * (low < 1 ? 0.09 * (1 - cos((low * P) / 2)) : 0.09 + (0.91 * (t - 0.16)) / 0.84) - empty * 0.07 * (0.5 + sin(w * 2 + 1)) * t * t, c * R];
+}
+const onBig = (w, t, now, more = 0) => onSack(big(w, t, now, more), now), belly = (r) => 0.1463 * (1 - min(1, abs(r / 0.2173)) ** 2.7) ** (1 / 2.7);
+function bulk(now) {
+  const list = [], on = (r, u, x, more) => onSack([r, u, belly(r) + x], now, more), side = (e, a, v, x = 0) => { const f = -e * a * 0.09; return onSack([e * (0.2173 * (1 - abs(f / 0.1463) ** 2.7) ** (1 / 2.7) - 0.008 + (0.05 + x) * (1 - abs(a) ** 7) * (1 - abs(v * 2 - 1) ** 7) ** 0.8), mix(0.27, 0.05, v), f], now, x); };
+  // On his back: a strap of leather for his shoulder.
+  const back = through([[0, 0.36, -0.12], [0.08, 0.42, -0.13], [0.19, 0.42, -0.15], [0.28, 0.35, -0.17], [0.31, 0.23, -0.17], [0.285, 0.11, -0.16], [0.21, 0.04, -0.12], [0.12, 0.05, -0.1]], 14).map((p) => onSack(p, now, -0.012)), wide = (u) => 0.05 - 0.014 * u;
+  list.push(["leather", HIDE, strap(back, wide), { thick: 0.014 }]);
+  for (const e of [0, 2]) list.push(["plain", CREAM, stitch(strap(back, (u) => wide(u) * 0.66).map((r) => [r[e][0], r[e][1], r[e][2] - 0.007, r[e][3]]), 7, 0.0048, { flat: true, lift: 0.001 }), { fine: true }]);
+  const ring = (n) => row(n - 1, -P, P - (2 * P) / n);
+  list.push(["cloth", SAND, grid(ring(40), [1, 0.96, 0.89, 0.8, 0.7, 0.58, 0.45, 0.32, 0.2], (w, t) => onBig(w, t, now)), { ring: true, ink: faded }]);
+  list.push(["cloth", 0x4a4030, grid(ring(40), [1, 0.82], (w, t) => onBig(w, t, now, -0.004 - 0.03 * (1 - t))), { ring: true, flip: true }]);
+  list.push(["plain", HIDE, stitch(row(50, -1.9, 1.5).map((w) => onBig(w, 0.965, now, 0.002)), 22, 0.0052, { flat: true, lift: 0.0015 }), { fine: true }]);
+  // Its bottom is leather, sewn on and riveted.
+  list.push(["leather", HIDE, grid(ring(28), [0.25, 0.2, 0.15, 0.09, 0], (w, t) => onBig(w, t, now, 0.004)), { ring: true }]);
+  list.push(["plain", CREAM, stitch(row(40, -1.9, 1.5).map((w) => onBig(w, 0.225, now, 0.006)), 21, 0.005, { flat: true, lift: 0.0012 }), { fine: true }]);
+  for (const e of [-1, 1]) {
+    list.push(["cloth", SAND, grid([-1, -0.95, -0.84, -0.5, 0, 0.5, 0.84, 0.95, 1], [0, 0.04, 0.12, 0.5, 0.86, 0.96, 1], (a, v) => side(e, a, v)), { ink: faded }]);
+    list.push(["leather", HIDE, grid([-1, -0.95, -0.84, -0.5, 0, 0.5, 0.84, 0.95, 1], [0.03, 0.12, 0.3, 1], (a, v) => side(e, a * 0.985, v * (0.36 + 0.07 * (1 - a * a)), 0.008)), { thick: 0.008, front: true }]);
+  }
+  list.push(["shiny", BRASS, knob(side(1, -0.1, 0.37, 0.018), 0.012, 0.009, 8), { ring: true, fine: true }]);
+  // Two straps over its front, up to the mouth.
+  for (const e of [-1, 1]) hide(list, [0.455, 0.4, 0.33, 0.25, 0.17, 0.1, 0.05, 0.02].map((u) => on(e * 0.168, u, 0.006 - 0.06 * clamp((0.06 - u) / 0.06) ** 2 - 0.02 * clamp((u - 0.36) / 0.1), 0.006)), 0.036, 10, 7);
+  return list;
+}
+// His old backpack in fewer corners, laid down somewhere else: to(point). tuck: the strap for his shoulder and the loop have slipped behind it.
+function old(now, to = (p) => p) {
+  const list = [], a = {}, on = (r, u, x, more) => onSack([r, u, face(r) + x], a, more), put = (...q) => list.push([q[0], q[1], q[2].map((r) => r.map(to)), q[3]]), ring = (n) => row(n - 1, -P, P - (2 * P) / n), { tuck = 1 } = now;
+  const back = through([[-0.03, 0.31, -0.1], [0.05, 0.36, -0.11], [0.15, 0.375, -0.13], [0.232, 0.32, -0.15], [0.262, 0.22, -0.15], [0.245, 0.11, -0.14], [0.19, 0.03, -0.1]], 11).map(([r, u, f]) => stand([r * mix(1, 0.25, tuck), mix(u, 0.2, tuck * 0.6), f], -0.012));
+  put("cloth", DUSK, strap(back, (u) => 0.044 - 0.012 * u), { thick: 0.012, ink: camo });
+  put("leather", LEATHER, strap(through([[-0.05, 0.31, -0.09], [-0.048, 0.42, -0.095], [0, 0.47, -0.1], [0.048, 0.42, -0.095], [0.05, 0.31, -0.09]], 8).map(([r, u, f]) => stand([r, mix(u, 0.2, tuck), f], -0.01)), 0.017), { thick: 0.012 });
+  put("cloth", OLIVE, grid(ring(24), [0.8, 0.68, 0.56, 0.42, 0.26, 0.14, 0.06, 0], (w, t) => onBag(w, t, a)), { ring: true, ink: camo });
+  for (const e of [-1, 1]) put("cloth", OLIVE, grid([-1, -0.92, -0.5, 0.5, 0.92, 1], [0, 0.08, 0.5, 0.92, 1], (q, v) => { const f = -e * q * 0.082; return stand([e * (0.1806 * (1 - abs(f / 0.1176) ** 2.9) ** (1 / 2.9) - 0.008 + 0.052 * (1 - tuck) * (1 - abs(q) ** 7) * (1 - abs(v * 2 - 1) ** 7) ** 0.8), mix(0.185, 0.022, v), f]); }), { ink: camo });
+  put("cloth", DUSK, grid(row(6, -1, 1), row(4), (q, v) => on(q * 0.127, mix(0.175, 0.03, v), 0.04 * (1 - abs(q) ** 5) * (1 - abs(v * 2 - 1) ** 5) + 0.002)), { ink: camo });
+  for (const e of [-1, 1]) put("leather", LEATHER, strap([0.16, 0.12, 0.08, 0.04, 0.012].map((u) => on(e * BELT, u, 0.04 * hill((u - 0.09) / 0.085) + 0.004 - 0.03 * clamp((0.036 - u) / 0.036), 0.004)), 0.034), { thick: 0.008, front: true });
+  put("cloth", OLIVE, grid(row(8, -1, 1), row(8, 0, 7), (s, v) => flap(s * broad(v), v, a)), { thick: 0.011, front: true, ink: camo });
+  const edge = [...row(6, 0.2, 6.4).map((v) => [-1, v]), ...row(7, -0.9, 0.9).map((s) => [s, 7 - 0.12 * abs(s) ** 6]), ...row(6, 6.4, 0.2).map((v) => [1, v])];
+  put("leather", LEATHER, tube(edge.map(([s, v]) => flap(s * broad(v), v, a, 0.001)), 0.0105, 4), { ring: true, fine: true });
+  put("plain", THREAD, stitch(edge.map(([s, v]) => flap(s * broad(v) * (abs(s) === 1 ? 0.89 : 1), abs(s) === 1 ? v : v - 0.45, a, 0.0065)), 18, 0.0062, { flat: true, lift: 0.0012 }), { fine: true });
+  for (const e of [-1, 1]) {
+    put("leather", LEATHER, strap(row(6, 4.7, 9).map((v) => flap(e * BELT, v, a, 0.012, -0.006 * clamp(v - 7))), 0.034), { thick: 0.008, front: true });
+    put("shiny", STEEL, tube(row(12).map((q) => { const w = q * 2 * P, k = 1 / (abs(cos(w)) ** 5 + abs(sin(w)) ** 5) ** 0.2, p = on(e * BELT, 0.172 + sin(w) * k * 0.023, 0.018, 0.024); return [p[0] - 0.006 + cos(w) * k * 0.029, p[1], p[2], p[3]]; }), 0.0062, 4), { ring: true, fine: true });
+  }
+  return list;
+}
+// Where the old one lies on the big one: on: it is there, sewn: how far the thread has drawn it down.
+const SIZE = 0.54;
+function under(a, b) { let r = (a + 0.057) / cos(TURN), f = belly(r); r = (a - f * sin(TURN)) / cos(TURN); f = belly(r); const d = f * cos(TURN) - r * sin(TURN); return stand([r, 0.2 + (d * sin(DOWN) - b) / cos(DOWN), f])[2]; }
+function lapped(p, { on = 1, sewn = 1 }) { const s = SIZE * (1 + 0.05 * sewn), a = -0.041 + (p[0] + 0.005) * s, b = 0.05 + (p[1] + 0.012) * s; return [a, b, mix(-0.045, under(a, b) - 0.006, on) + (p[2] + 0.006) * s * mix(1, 0.7, sewn), p[3] * s]; }
+// The seam around three sides of it. It is drawn as far as the needle has come.
+const seam = (now) => through([[-0.235, -0.12], [-0.238, 0.02], [-0.232, 0.16], [-0.14, 0.214], [0.02, 0.226], [0.145, 0.214], [0.206, 0.15], [0.21, 0.02], [0.206, -0.1]], 40).map(([u, v]) => { const [a, b, , z] = lapped([u, v, 0, -0.05], now); return [a, b, under(a, b) - 0.007, z]; });
+function lap(now) {
+  const n = 15, done = floor((now.sewn ?? 1) * n + 0.02), way = seam(now);
+  return [...old(now, (p) => lapped(p, now)), ["plain", CREAM, stitch(way, n, 0.0115, { lift: 0.004, share: 0.62 }).map((r) => r.map((p, i) => (floor(i / 4) < done ? p : way[0]))), { fine: true }]];
+}
+// The blanket: s across, q along it from its upper edge. roll: how far it has rolled itself up, flat: it lies on the table. It goes over the
+// rim of the sack and hangs into its mouth: there the roll drops in at the end.
+const WAY = [[-0.08, 0.452], [-0.025, 0.442], [0.03, 0.436], [0.085, 0.455], [0.13, 0.462], [0.172, 0.415], [0.196, 0.34], [0.204, 0.255], [0.203, 0.17], [0.2, 0.085]], FAR = WAY.map((_, i) => WAY.slice(1, i + 1).reduce((a, p, j) => a + hypot(p[0] - WAY[j][0], p[1] - WAY[j][1]), 0)), LONG = FAR.at(-1), HALF = 0.262, REST = FAR[2] - 0.008, ROLL = [-0.012, -0.31];
+function wayAt(l) { let i = 1; while (i < WAY.length - 1 && FAR[i] < l) i++; const u = (l - FAR[i - 1]) / (FAR[i] - FAR[i - 1]), q = (k) => WAY[max(0, min(WAY.length - 1, k))], c = (k) => { const [a, b, d, e] = [q(i - 2)[k], q(i - 1)[k], q(i)[k], q(i + 1)[k]]; return b + 0.5 * u * (d - a + u * (2 * a - 5 * b + 4 * d - e + u * (3 * (b - d) + e - a))); }; return [c(0), c(1)]; }
+// How thick the roll is with so much of it rolled up.
+const thick = (l) => sqrt(0.012 ** 2 + l * 0.0076);
+function sheet(s, q, { roll = 1, flat = 0, hop = 0, lift = 0 }) {
+  const at = q * LONG, end = mix(LONG - 0.012, REST, roll), r = s * HALF, R = thick(LONG - end), on = min(at, end), [f, u] = wayAt(on), [f1, u1] = wayAt(min(LONG, on + 0.004)), [f0, u0] = wayAt(max(0, on - 0.004)), l = hypot(f1 - f0, u1 - u0) || 1, T = [(f1 - f0) / l, (u1 - u0) / l], N = [-T[1], T[0]];
+  let x = f, y = u;
+  if (at > end) { const p = sqrt(mix(R * R, 0.012 ** 2, (at - end) / (LONG - end))), w = (2 * (LONG - end) * (R - p)) / (R * R - 0.012 ** 2 || 1), c = p * cos(w), d = p * sin(w); x += N[0] * (R - c) + T[0] * d; y += N[1] * (R - c) + T[1] * d; }
+  // Its sides fall back around the sack, its lower edge is wavy.
+  const low = clamp((on - 0.2) / (LONG - 0.2)), side = max(0, abs(s) - 0.55), p = onSack([r * (1 - 0.05 * low), y - 0.03 * s * s * (1 - low) - 0.045 * side * side * low + hop + 0.012 * sin(s * 7 + 0.6) * low ** 3 * (1 - roll), x - 0.5 * side ** 1.5 * low + 0.018 * sin(s * 8 + 1) * low * low], {}, 0.012 + 0.05 * soft(clamp((on - REST) / 0.1)));
+  const a = sin(s * 9 + at * 21) + sin(at * 33);
+  return flat ? p.map((c, i) => mix(c, [ROLL[0] + r * 0.88, ROLL[1] + (at - LONG / 2) * 0.62 + 0.006 * sin(s * 5), -0.045 - lift - 0.004 * a, -0.04 - 0.012 * a][i], flat)) : p;
+}
+const BANDS = [-1, -0.88, -0.77, -0.68, -0.46, -0.23, 0, 0.23, 0.46, 0.68, 0.77, 0.88, 1], PALE = [0, 2, 9, 11];
+function blanket(now) {
+  const n = 26, m = BANDS.length - 1, side = n * m * 6, round = [...row(m).map((j) => j), ...Array(n).fill(m), ...row(m - 1).reverse(), ...Array(n - 1).fill(0)];
+  // Which of its stripes a corner belongs to, on both its sides and around its edge.
+  const wool = (c, a, b, x, i) => { const j = min(m - 1, i < side * 2 ? floor(i / 6) % m : round[floor((i - side * 2) / 12)] ?? 0); if (PALE.includes(j)) c.setHex(CREAM).multiplyScalar(0.86); c.multiplyScalar(0.97 + 0.06 * sin(a * 47 + 2 * sin(b * 31))); };
+  return [["cloth", WOOL, grid(BANDS, row(n).map((v) => 1 - (1 - v) ** 1.15), (s, q) => sheet(s, q, now)), { thick: 0.02, ink: wool }]];
+}
+// What holds the roll: a loop of leather at each side, a rope around its middle. tie: how far they have gone around it.
+function ties(now) {
+  const list = [], { tie = 1, hop = 0 } = now, R = thick(LONG - REST), [f, u] = wayAt(REST), on = (r, w, more) => onSack([r, u + R + hop - 0.03 * (r / HALF) ** 2 + sin(w) * (R + more), f + cos(w) * (R + more)], {}, 0.014 + more);
+  for (const e of [-1, 1]) {
+    hide(list, row(8).map((v) => on(e * 0.168, mix(-0.7, 2.1, v * tie), 0.01)), 0.036, 5);
+    const k = clamp(tie * 4 - 3);
+    list.push(["shiny", BRASS, tube(row(12).map((q) => { const w = q * 2 * P, m = k / (abs(cos(w)) ** 5 + abs(sin(w)) ** 5) ** 0.2, p = on(e * 0.168, 0.3 + sin(w) * m * 0.36, 0.022); return [p[0] + cos(w) * m * 0.027, p[1], p[2] - 0.004, p[3]]; }), 0.0055 * k, 4), { ring: true, fine: true }]);
+  }
+  for (const i of [0, 1, 2, 3]) { const v = clamp(tie * 4 - i); twine(row(7).map((q) => on(-0.038 + i * 0.025 + q * 0.008, mix(-0.75, 2.15, q * v), 0.007)), 0.0125, 1.4, i, 4).forEach((rows, j) => list.push(["plain", HEMP[j], v ? rows : rows.map((r) => r.map(() => rows[0][0])), { ring: true, fine: j > 0 }])); }
+  // The knot, and what is left of the rope hangs down over the sack.
+  const k = clamp(tie * 5 - 4), mid = on(0.002, -0.1, 0.024);
+  list.push(["plain", ROPE, knob(mid, 0.021 * k, 0.018 * k, 8), { ring: true, fine: true }]);
+  for (const e of [-1, 1]) twine(row(5).map((v) => [mid[0] + e * (0.01 + 0.03 * sin(v * 2.4)) * k, mid[1] + (0.012 + 0.085 * v) * k, mid[2] + 0.012 * v, mid[3]]), 0.0105 * k, 1.2, 0, 4).forEach((rows, j) => list.push(["plain", HEMP[j], rows, { ring: true, fine: true }]));
+  return list;
+}
+
+// ---------------------------------------------------------------- the backpack of the army
+const KEVLAR = 0x9aa384, WEB = 0x2c322a, FOAM = 0x5a6b5c, PLATE = 0x2b3236;
+// Everything is told as it is at the end: a box. left, right: how tight the buckles hold it at each side. Before that it is plump and hangs over.
+function tight([r, u, f], { left = 1, right = 1 }, more = 0) {
+  const q = mix(left, right, soft(clamp((r + 0.12) / 0.24))), k = 1 - q, belly = sin(clamp((u + 0.05) / 0.52) * P), edge = min(1.5, abs(r / 0.17) ** 4), over = 1 - (left + right) / 2;
+  return stand([r * (1 + 0.17 * k * belly) - (0.11 * over + 0.05 * (right - left)) * max(0, u), u - k * (0.02 * belly + 0.045 * edge * clamp(u / 0.4)), f * (1 + 0.2 * k * belly) - (f > 0.05 ? 0.05 * k * edge * belly : 0)], more);
+}
+// A tower with four corners: w around it, u: how high, wide and deep: half of it. n: the more, the sharper the corners.
+const AROUND = [0, 22, 40, 48, 53, 57, 61, 68, 90, 112, 119, 123, 127, 132, 140, 158].flatMap((a) => [a, a - 180]).sort((a, b) => a - b).map((a) => a * D);
+const tower = (w, u, wide, deep, n, more = 0) => { const s = sin(w), c = cos(w), R = 1 / (abs(s / wide) ** n + abs(c / deep) ** n) ** (1 / n) + more; return [s * R, u, c * R]; };
+// The lid is a box of its own. top: how far it is shut.
+const lifted = ([r, u, f], { top = 1 }) => { const a = (1 - top) * 19 * D, x = f + 0.13, y = u - 0.4; return [r, 0.4 + y * cos(a) + x * sin(a), -0.13 + x * cos(a) - y * sin(a)]; };
+const onLid = (p, now, more) => tight(lifted(p, now), now, more);
+// What he has made himself: the big one, simpler than it was, with its blanket, its rope and his very first one in front. gone: the blanket is folded away, the old one pressed flat, something lies over them.
+function former(now) {
+  const { gone = 1, left = 1, right = 1 } = now, list = [], q = clamp((left + right) / 2), n = mix(2.7, 8, q), at = (r, u, f, more) => tight([r, u, f], now, more), ring = (k) => row(k - 1, -P, P - (2 * P) / k), body = (w, t) => at(...tower(w, 0.43 * t, 0.172 * (t < 0.08 ? 0.86 + 1.75 * t : 1), 0.112 * (t < 0.08 ? 0.86 + 1.75 * t : 1), n));
+  const back = through([[0, 0.36, -0.1], [0.08, 0.42, -0.12], [0.18, 0.41, -0.14], [0.255, 0.33, -0.15], [0.272, 0.22, -0.15], [0.245, 0.11, -0.14], [0.17, 0.05, -0.1]], 11).map((p) => at(p[0], p[1], p[2], -0.012));
+  list.push(["camo", 0xffffff, strap(back, (u) => 0.05 - 0.012 * u), { thick: 0.014, raw: HIDE }]);
+  list.push(["camo", 0xffffff, grid(AROUND, [1, 0.8, 0.6, 0.4, 0.2], body), { ring: true, raw: SAND }], ["camo", 0xffffff, grid(AROUND, [0.24, 0.12, 0.05, 0], body), { ring: true, raw: HIDE }]);
+  list.push(["cloth", 0x4a4030, grid(AROUND, [1, 1.0001], (w, t) => at(...tower(w, 0.428, t > 1 ? 0.01 : 0.172, t > 1 ? 0.01 : 0.112, n))), { ring: true, flip: true }]);
+  for (const e of [-1, 1]) list.push(["camo", 0xffffff, strap([0.42, 0.34, 0.26, 0.18, 0.1, 0.04].map((u) => at(e * 0.145, u, 0.113, 0.006)), 0.034), { thick: 0.008, front: true, raw: LEATHER }]);
+  // His first backpack.
+  const o = 1 - gone, f = (r, u, x) => at(r * 1.02, u, 0.108 + x * mix(0.12, 1, o), 0.003), P0 = [0.115, 0.05];
+  list.push(["cloth", OLIVE, grid(row(8, -1, 1), row(6), (a, v) => f(a * P0[0], mix(0.27, 0.045, v), 0.06 * (1 - abs(a) ** 4) * (1 - abs(v * 2 - 1) ** 5))), { ink: camo }]);
+  list.push(["cloth", OLIVE, grid(row(6, -1, 1), row(5), (a, v) => f(a * 0.108 * (v > 0.7 ? 1 - 0.9 * (v - 0.7) ** 2 : 1), mix(0.295, 0.165, v), 0.028 + 0.045 * sin(v * 2.1) - 0.03 * a ** 4)), { thick: 0.009, front: true, ink: camo }]);
+  list.push(["leather", LEATHER, tube([[-1, 0.1], [-1, 0.6], [-0.9, 0.95], [-0.4, 1.02], [0.4, 1.02], [0.9, 0.95], [1, 0.6], [1, 0.1]].map(([a, v]) => f(a * 0.106, mix(0.295, 0.165, v), 0.03 + 0.045 * sin(v * 2.1) - 0.03 * a ** 4)), 0.007, 4), { ring: true, fine: true }]);
+  for (const e of [-1, 1]) {
+    list.push(["leather", LEATHER, strap([0.26, 0.2, 0.15, 0.1, 0.055].map((u) => f(e * 0.052, u, 0.076 - 0.6 * (u - 0.17) ** 2)), 0.021), { thick: 0.007, front: true }]);
+    list.push(["shiny", STEEL, tube(row(8).map((v) => { const w = v * 2 * P, p = f(e * 0.052, 0.15 + sin(w) * 0.015, 0.084); return [p[0] + cos(w) * 0.017 * o, p[1], p[2] - 0.006, p[3]]; }), 0.004 * o, 4), { ring: true, fine: true }]);
+  }
+  // The blanket on top, with what ties it.
+  const R = 0.056 * mix(0.55, 1, o), L = 0.235 * mix(0.6, 1, o), C = [0.0, 0.415 + 0.75 * R], top = (r, w, x) => at(r, C[1] + sin(w) * (R + x) - 0.4 * r * r, C[0] + cos(w) * (R + x), 0.006), bands = [-1, -0.88, -0.78, -0.68, -0.3, 0.3, 0.68, 0.78, 0.88, 1], pale = [0, 2, 6, 8];
+  list.push(["cloth", WOOL, grid(bands, row(10, 2.5, -1.2), (s, w) => top(s * L, w, 0)), { ink(c, a, b, x, i) { if (pale.includes(floor(i / 6) % 9)) c.setHex(CREAM).multiplyScalar(0.86); } }]);
+  // Seen from its end it is a snail.
+  list.push(["cloth", CREAM, grid(row(14, -P, P), [0.05, 1], (w, v) => at(L, C[1] + sin(w) * R * v - 0.4 * L * L, C[0] - cos(w) * R * v, 0.006)), {}], ["cloth", 0x7a5a48, strap(row(20).map((v) => at(L + 0.002, C[1] + sin(v * 12) * R * (1 - v * 0.86) * 0.9 - 0.4 * L * L, C[0] + cos(v * 12) * R * (1 - v * 0.86) * 0.9, 0.008)), 0.004), { fine: true }]);
+  for (const e of [-1, 1]) list.push(["leather", LEATHER, strap(row(6, -0.8, 1.9).map((w) => top(e * 0.145 * mix(0.6, 1, o), w, 0.007)), 0.03), { thick: 0.007, front: true }]);
+  for (const i of [-1, 0, 1]) list.push(["plain", HEMP[i + 1], tube(row(7, -0.8, 1.9).map((w) => top(i * 0.022 + w * 0.004, w, 0.008)), 0.011), { ring: true, fine: true }]);
+  return [...list, ...dots(at(0, 0.2, 0))];
+}
+// A row of short bars across a band, as on everything where more can be hung on.
+const bars = (xs, half, at) => [-1, 1].map((e) => xs.flatMap((x) => [[x - half, 0], [x - half, 1], [x + half, 1], [x + half, 0]].map(([r, k]) => at(r, e * k))));
+// The cover out of the first kevlar: a lid like a box, a big pocket in front with bands to hang things on, and his sign.
+function cover(now) {
+  const list = [], n = 8, lidAt = (w, u, k, more) => { const [r, , f] = tower(w, u, 0.186, 0.132, n); return onLid([r * k, u, f * k], now, more); }, pocket = (a, v, x = 0) => tight([a * 0.14, mix(0.32, 0.045, v), 0.108 + (0.06 + x) * (1 - abs(a) ** 11) * (1 - abs(v * 2 - 1) ** 13)], now, 0.004 + x * 0.3), wall = [-1, -0.985, -0.94, -0.6, 0, 0.6, 0.94, 0.985, 1];
+  list.push(["camo", 0xffffff, grid(wall, [0, 0.012, 0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95, 0.988, 1], (a, v) => pocket(a, v)), { raw: KEVLAR }], ["camo", 0xffffff, grid(row(4, -1, 1), row(4, 0.44, 0.3), (a, u) => tight([a * 0.135, u, 0.121], now, 0.004)), { raw: KEVLAR }]);
+  list.push(["camo", 0xffffff, grid(wall, [0.004, 0.03, 0.3], (a, v) => pocket(a * 0.996, v, 0.009)), { thick: 0.008, front: true, raw: 0xa8b092 }]);
+  // The bands, sewn on every few centimetres.
+  for (const v of [0.45, 0.62, 0.79]) {
+    list.push(["plain", WEB, [-0.045, 0.045].map((e) => row(8, -0.9, 0.9).map((a) => pocket(a, v + e, 0.004))), { fine: true }]);
+    list.push(["plain", 0x7d8a6c, bars(row(6, -0.78, 0.78), 0.016, (a, e) => pocket(a, v + e * 0.034, 0.0055)), { fine: true }]);
+  }
+  list.push(["camo", 0xffffff, grid(AROUND, [[0.51, 0], [0.508, 0.86], [0.5, 0.965], [0.485, 1], [0.45, 1.003], [0.41, 1.004], [0.38, 1.003], [0.352, 1]], (w, [u, k]) => lidAt(w, u, k)), { ring: true, raw: KEVLAR }]);
+  const rim = (u, more) => row(26, -125, 125).map((w) => { const a = AROUND.reduce((p, q) => (abs(q - w * D) < abs(p - w * D) ? q : p)); return lidAt(a, u, 1, more); });
+  list.push(["plain", WEB, tube(rim(0.354, 0.004), 0.0085, 5), { ring: true, fine: true }], ["plain", 0xcfd3b4, stitch(rim(0.376, 0.008), 24, 0.0042, { flat: true, lift: 0.001 }), { fine: true }]);
+  // The loop to carry it.
+  list.push(["plain", WEB, strap(through([[-0.055, 0.47, -0.12], [-0.05, 0.545, -0.12], [0, 0.562, -0.12], [0.05, 0.545, -0.12], [0.055, 0.47, -0.12]], 9).map((p) => onLid(p, now, -0.006)), 0.02), { thick: 0.011 }]);
+  // His sign, the same as on the cap.
+  const sign = (more, k = 1) => ([x, y]) => onLid([x * 0.044 * k, 0.436 - y * 0.05 * k, 0.133], now, more);
+  list.push(["plain", BRASS, COAT.map((r) => r.map(sign(0.004, 1.14))), { thick: 0.006, front: true }], ["cloth", INK, COAT.map((r) => r.map(sign(0.009))), { fine: true }]);
+  WOLF.forEach(([hex, rows], i) => { for (const side of rows[0].length === 2 && rows.some((r) => r[0][0] > 0.05) ? [1, -1] : [1]) list.push([hex === 0xffb43a ? "glow" : "plain", hex, rows.map((r) => (side > 0 ? r : [...r].reverse()).map(([x, y]) => sign(0.0105 + i * 0.0009)([x * side, y]))), { fine: true }]); });
+  return [...list, ...dots(tight([0, 0.2, 0.12], now))];
+}
+// Two tall pouches out of the second. far: how far they have flown apart.
+const SIDES = [[0.128, 0.098], [0.13, 0.128], [0.142, 0.14], [0.17, 0.142], [0.205, 0.142], [0.228, 0.137], [0.24, 0.12], [0.244, 0.07], [0.24, 0.0], [0.225, -0.03]];
+function pouches(now) {
+  const list = [], { far = 1 } = now, shift = 0.11 * (1 - far);
+  for (const e of [-1, 1]) {
+    const line = e > 0 ? SIDES : [...SIDES].reverse(), at = ([r, f], u, out = 0, more = 0) => { const p = tight([e * (r + out * (r > 0.2 ? 1 : 0)), u, f + out * (f > 0.12 ? 1 : 0)], now, 0.008 + more); return [p[0] - e * shift, p[1], p[2], p[3]]; }, close = (p, k) => [mix(0.185, p[0], k), mix(0.06, p[1], k)];
+    list.push(["camo", 0xffffff, [[0.313, 0.02], [0.312, 0.8], [0.306, 0.95], [0.294, 1], [0.25, 1], [0.21, 1], [0.17, 1], [0.13, 1], [0.095, 1], [0.07, 1], [0.06, 0.93], [0.058, 0.6]].map(([u, k]) => line.map((p) => at(close(p, k), u))), { raw: KEVLAR }]);
+    list.push(["camo", 0xffffff, [[0.317, 0.1], [0.316, 0.86], [0.306, 1], [0.268, 1.005], [0.232, 1.01]].map(([u, k]) => line.map((p) => at(close(p, k), u, 0.006, 0.004))), { thick: 0.007, front: true, raw: 0xa8b092 }]);
+    list.push(["plain", WEB, strap([0.316, 0.3, 0.27, 0.235, 0.205].map((u) => at([0.183, 0.142], u, 0.012, 0.01)), 0.024), { thick: 0.006, front: true }]);
+    list.push(["shiny", BRASS, knob(at([0.183, 0.142], 0.218, 0.018, 0.013), 0.009, 0.007, 8), { ring: true, fine: true }]);
+    for (const u of [0.165, 0.115]) list.push(["plain", WEB, [0.011, -0.011].map((d) => line.slice(e > 0 ? 1 : 2, e > 0 ? 8 : 9).map((p) => at(p, u + d, 0.003, 0.003))), { fine: true }]);
+  }
+  return [...list, ...dots(tight([0, 0.2, 0.12], now))];
+}
+// The third one, rolled up tight. come: how far it has rolled in.
+const MAT = [0.098, -0.05, 0.05];
+function mat(now) {
+  const { come = 1 } = now, hang = 0.036 * (1 - ((now.left ?? 1) + (now.right ?? 1)) / 2), turn = (1 - come) * 5, at = (r, w, k = 1, more = 0) => { const p = tight([r, MAT[1] - hang + sin(w) * MAT[2] * k, MAT[0] + cos(w) * MAT[2] * k], now, 0.006 + more); return [p[0], p[1] + (1 - come) * 0.16, p[2], p[3]]; }, L = 0.232;
+  return [["plain", FOAM, grid([-1, -0.94, -0.3, 0.3, 0.94, 1], row(16, 2.6, -1.4), (s, w) => at(s * L, w, abs(s) > 0.97 ? 0.93 : 1)), { ink: (c, a, b, x, i) => c.multiplyScalar(floor(i / 30) % 2 ? 0.86 : 1.06) }],
+    ["plain", 0x33443a, strap(row(6, -1, 1).map((s) => at(s * L * 0.98, 0.9 + turn, 1.012)), 0.006), { fine: true }],
+    ["plain", 0x8d9c88, grid(row(16, -P, P), [0.05, 0.93], (w, k) => { const p = tight([L, MAT[1] - hang + sin(w) * MAT[2] * k, MAT[0] - cos(w) * MAT[2] * k], now, 0.006); return [p[0], p[1] + (1 - come) * 0.16, p[2], p[3]]; }), {}],
+    ["plain", 0x33443a, strap(row(26).map((v) => { const w = v * 15 + turn, k = (1 - v * 0.88) * 0.86; const p = tight([L + 0.002, MAT[1] - hang + sin(w) * MAT[2] * k, MAT[0] + cos(w) * MAT[2] * k], now, 0.008); return [p[0], p[1] + (1 - come) * 0.16, p[2], p[3]]; }), 0.0045), { fine: true }]];
+}
+// Two belts from the lid down around the mat and a short one in the middle, each with its buckle in two halves. run: how far they have
+// unrolled, left, right, top: how far each of them is closed: before that it hangs loose.
+const DOWNWARDS = [[-0.1, 0.516], [0.0, 0.519], [0.1, 0.516], [0.134, 0.5], [0.141, 0.46], [0.142, 0.4], [0.14, 0.35], [0.162, 0.328], [0.18, 0.3], [0.182, 0.22], [0.182, 0.13], [0.18, 0.06], ...[72, 48, 22, -5, -32, -60, -88].map((a) => [MAT[0] + 0.059 * cos(a * D), MAT[1] + 0.059 * sin(a * D)])];
+// v: how far along it, across: beside its middle.
+function belt(e, v, now, across = 0, more = 0) {
+  const { run = 1 } = now, k = 1 - (e < 0 ? now.left ?? 1 : now.right ?? 1), n = DOWNWARDS.length - 1, x = clamp(v * run) * n, j = min(n - 1, floor(x)), u = x - j, a = DOWNWARDS[j], b = DOWNWARDS[j + 1], free = clamp((v - 0.32) * 5) * clamp((1 - v) * 6);
+  const p = (x < 6.5 ? onLid : tight)([e * 0.092 + across, mix(a[1], b[1], u), mix(a[0], b[0], u)], now, 0.012 + more + 0.02 * max(0, k) * free);
+  return [p[0] + 0.02 * k * free * sin(v * 17 + 1), p[1] + 0.012 * k * free, p[2], p[3]];
+}
+const CLASP = 0.6;
+// A plate at each side of the gap, dark with a bright rim, two pins of steel between them, a button of brass. at(across, down, up).
+function buckle(at, gap, list) {
+  const g = max(0, gap) / 2 + 0.0015;
+  for (const e of [-1, 1]) {
+    const plate = (wide, from, to, z, thin) => [from, from + thin, to - thin, to].map((v, i, l) => (e > 0 ? v : l[3 - i])).map((v, i) => [-1, -1 + thin / wide, 1 - thin / wide, 1].map((a, j) => at(a * wide, e * (g + v), z - (i % 3 && j % 3 ? 0 : 0.004))));
+    list.push(["shiny", 0xb9c3c6, plate(0.041, 0, 0.033, 0.006, 0.003), { thick: 0.004, front: true }], ["shiny", PLATE, plate(0.035, 0.0045, 0.0285, 0.0115, 0.004), { fine: true }]);
+    if (gap > 0.004) list.push(["shiny", STEEL, tube([0, 1].map((v) => at(e * 0.018, (v * 2 - 1) * (g + 0.004), 0.006)), 0.0055, 4), { ring: true, fine: true }]);
+    else list.push(["shiny", STEEL, tube([0, 1].map(() => at(0, 0, 0)), 0.0001, 4), { ring: true, fine: true }]);
+  }
+  list.push(["shiny", BRASS, knob(at(0, -g - 0.0165, 0.013), 0.0075, 0.006, 8), { ring: true, fine: true }]);
+}
+function belts(now) {
+  const list = [], { run = 1, top = 1 } = now;
+  for (const e of [-1, 1]) {
+    list.push(["leather", WEB, strap(row(24).map((v) => belt(e, v, now)), 0.032), { thick: 0.008, front: true }]);
+    for (const g of [-1, 1]) list.push(["plain", 0x8b937a, stitch(row(24).map((v) => belt(e, v, now, g * 0.0118, 0.0052)), 18, 0.0032, { flat: true, lift: 0.0006, share: 0.7 }), { fine: true }]);
+    const mid = belt(e, CLASP, now, 0, 0.012), o = clamp(run * 4 - 3);
+    buckle((a, d, z) => [mid[0] + a * o, mid[1] + d * o, mid[2] - z * o, mid[3] - z], 0.05 * (1 - (e < 0 ? now.left ?? 1 : now.right ?? 1)), list);
+  }
+  const o = clamp(run * 3 - 1), path = [onLid([0, 0.378, 0.137], now, 0.012), onLid([0, 0.352, 0.143], now, 0.016), tight([0, 0.318, 0.168], now, 0.018), tight([0, 0.29, 0.182], now, 0.018), tight([0, 0.258, 0.182], now, 0.016)].map((p, i, l) => p.map((c, j) => mix(l[0][j], c, o))), c = [0, 1, 2, 3].map((j) => (path[1][j] + path[3][j]) / 2);
+  list.push(["leather", WEB, strap(path, 0.03 * o + 0.0001), { thick: 0.007, front: true }]);
+  buckle((a, d, z) => [c[0] + a * o, c[1] + d * o, c[2] - (0.012 + z) * o, c[3] - z], 0.05 * (1 - top), list);
+  return list;
+}
+// Before that they are rolled up like two snails, their buckles beside them.
+function snails() {
+  const list = [], C = [-0.05, -0.01];
+  for (const e of [-1, 1]) {
+    list.push(["leather", WEB, tube(row(30).map((v) => { const w = v * 15 * e + 1, R = 0.052 - 0.04 * v; return [C[0] + e * 0.066 + cos(w) * R, C[1] - 0.015 + sin(w) * R, -0.03 - 0.004 * v]; }), 0.0085, 5), { ring: true }]);
+    buckle((a, d, z) => [C[0] + e * 0.066 + a, C[1] + 0.078 + d, -0.026 - z, -0.026 - z], 0.012, list);
+  }
+  return list;
+}
+
 export const KIT = {
   // ---------------------------------------------------------------- crown, visor, a rope between them, and his thumb
   cap: {
@@ -179,11 +410,13 @@ export const KIT = {
       show(u, c) {
         const [top, cord] = [c.part("crown"), c.part("rope")], set = (b, limp) => { bend(top.own("all"), crown, { b, limp }); bend(c.own("all"), visor, { b }); bend(cord.own("+rope"), braid, { b }); }, far = 0.6;
         if (u < 1) return set(far * u ** 1.15 + 0.01 * sin(u * 80) * u * u, 1);
-        if (!happens(c)) return set(1, 0);
+        if (!c.live) return set(1, 0);
         c.play("desk-snap"); c.quake(0.7);
         for (const [a, b] of [[-0.06, 0.13], [0.06, 0.19], [0.2, 0.15]]) c.dust(a, b, 1, 0xe8dcc0);
         c.sparks(0.1, -0.06, 5, 0xffc860);
+        let down = false;
         c.move(0.5, (v) => {
+          if (v > 0.46 && !down) { down = true; for (const [a, b] of [[-0.17, 0.02], [0.02, 0.2], [0.22, 0.12]]) c.dust(a, b, 1, 0xe8dcc0); }
           const t = v * 0.5, k = max(0, t - 0.035), hop = t < 0.23 ? sin((t / 0.23) * P) * 0.065 : t < 0.33 ? sin(((t - 0.23) / 0.1) * P) * 0.009 : 0;
           set(1 - (1 - far) * exp(-t * 45) + (v < 1 ? 0.55 * exp(-t * 9) * sin(t * 33) : 0), v < 1 ? exp(-k * 38) - 0.6 * exp(-k * 8) * sin(k * 30) : 0);
           for (const q of [top, c, cord]) q.body.position.x = -hop;
@@ -205,7 +438,7 @@ export const KIT = {
           do: "pull", text: "Затяните верёвку", tool: "hand", from: [-0.05, -0.13], to: [-0.05, 0.04],
           show(u, c) {
             const set = (drawn) => { bend(c.own("+cord"), cord, { drawn }); bend(c.part("sack").own("all"), sack, { drawn }); };
-            if (u < 1 || !happens(c)) return set(u);
+            if (u < 1 || !c.live) return set(u);
             c.play("desk-puff"); c.dust(-0.05, -0.17, 1, 0xe8dcc0); c.dust(0.02, -0.18, 1, 0xe8dcc0); c.push(0, 60, 0.05);
             c.move(0.3, (v) => set(1 + (v < 1 ? 0.13 * exp(-v * 4) * sin(v * 11) : 0)));
           },
@@ -222,10 +455,76 @@ export const KIT = {
         all.userData.told = u;
         const push = soft(clamp(u / 0.4));
         if (u < 1) return set(push);
-        if (!happens(c)) return set(0);
+        if (!c.live) return set(0);
         c.play("desk-puff", 0.8); c.quake(0.4);
         for (const e of [-1, 1]) c.dust(0.02 + e * 0.23, 0.12, 1, 0xe8dcc0);
         c.move(0.45, (v) => set(v < 1 ? exp(-v * 5) * cos(v * 15) : 0));
+      },
+    },
+  },
+  // ---------------------------------------------------------------- a big sack, his old backpack on its belly, a blanket that rolls itself up
+  bigpack: {
+    where: "bench", scale: 335, at: [20, 6], show: "sway", left: "rope",
+    parts: [
+      { id: "sack", name: "Мешок", at: [-202, 68, 0], from: [0, 0.08], sound: "cloth", draw(o) { lay(o.own("all"), bulk({})); }, act: { sec: 0.32, sound: ["desk-puff", 0.7], show(u, c) { bend(c.own("all"), bulk, { full: u < 1 ? 0.12 + 0.88 * out(u) + 0.12 * sin(u * P) : 1 }); } } },
+      {
+        id: "pack", name: "Рюкзак", at: [246, 104, 0], from: [0.02, 0.1], sound: "cloth",
+        draw(o) { lay(o.own("all"), lap({})); },
+        act: { sec: 0.24, show(u, c) { bend(c.own("all"), lap, { tuck: u, on: c.q.in ? 1 : 0 }); } },
+        then: { do: "sew", text: "Пришейте рюкзак", path: seam({}).filter((_, i) => i % 4 === 0).map(([a, b]) => [a, b + 0.012]), n: 15, r: 0.0001, show(u, c) { bend(c.own("all"), lap, { sewn: u }); } },
+      },
+      { id: "blanket", name: "Одеяло", at: [240, -48, 0], from: [0, -0.1], sound: "cloth", draw(o) { lay(o.own("all"), blanket({})); lay(o.own("+tie"), ties({})); }, act: { sec: 0.3, show(u, c) { bend(c.own("all"), blanket, { flat: 1 - soft(u), lift: c.q.in ? 0.09 : 0 }); } } },
+    ],
+    last: {
+      do: "pull", text: "Скатайте одеяло", on: "blanket", from: [-0.06, 0.1], to: [-0.03, -0.24], tool: "hand",
+      show(u, c) {
+        const [all, tie, sack] = [c.own("all"), c.own("+tie"), c.part("sack").own("all")], set = (roll, hop, t, push) => { bend(all, blanket, { roll, hop }); bend(tie, ties, { tie: t, hop }); bend(sack, bulk, { shut: roll, push }); };
+        if (u < 1) return set(u, 0, 0, 0);
+        if (!c.live) return set(1, 0, 1, 0);
+        // It drops into the mouth of the sack, that gives way, and leather and rope are around it in a moment.
+        let far = 0;
+        c.play("desk-dough", 0.7); c.play("desk-puff", 0.8); c.quake(0.6);
+        for (const e of [-1, 1]) c.dust(-0.01 + e * 0.24, -0.2, 1, 0xe8dcc0);
+        c.move(0.62, (v) => {
+          const t = v * 0.62, tied = clamp((t - 0.16) / 0.34);
+          set(1, v < 1 ? 0.045 * exp(-t * 9) * sin(t * 21 + 0.9) - 0.035 * exp(-t * 30) : 0, tied, v < 1 ? 0.8 * exp(-t * 7) * sin(t * 19) : 0);
+          for (const k of [0.1, 0.4, 0.7]) if (far < k && tied >= k) c.play("desk-wind", 0.8, k);
+          if (far < 1 && tied >= 1) { c.play("desk-click", 0.9); c.sparks(-0.15, -0.3, 3, 0xffd890); c.sparks(0.14, -0.28, 3, 0xffd890); c.push(0, 50, 0.04); }
+          far = tied;
+        });
+      },
+    },
+  },
+  // ---------------------------------------------------------------- his big one, kevlar around it, paint over it, a mat, belts, and three clicks
+  armypack: {
+    where: "bench", scale: 312, at: [22, 2], show: "sway", left: "hide",
+    parts: [
+      { id: "bigpack", name: "Рюкзак", at: [-204, 64, 0], from: [0, 0.08], sound: "cloth", act: "press", draw(o) { lay(o.own("all"), former({})); } },
+      { id: "cover", name: "Чехол", at: [250, 74, 0], from: [0, 0.1], sound: "cloth", draw(o) { lay(o.own("all"), cover({})); }, act: { sec: 0.26, show(u, c) { bend(c.part("bigpack").own("all"), former, { gone: soft(u) }); } } },
+      {
+        id: "pouches", name: "Подсумки", at: [214, -98, 0], from: [0, 0.06], sound: "cloth", draw(o) { lay(o.own("all"), pouches({})); }, act: { sec: 0.28, show(u, c) { bend(c.own("all"), pouches, { far: soft(u) }); } },
+        then: {
+          do: "rub", text: "Нанесите камуфляж", tool: "paint", sound: "desk-paint", path: [[-0.03, -0.3], [-0.03, 0.21]], times: 2, x: -0.115,
+          show(u, c) { for (const [id, list] of [["bigpack", former], ["cover", cover], ["pouches", pouches]]) coat(c.part(id).own("all"), list({}), u, -0.33, 0.24); },
+        },
+      },
+      { id: "mat", name: "Коврик", at: [0, 145, 0], from: [0, 0.05], sound: "cloth", draw(o) { lay(o.own("all"), mat({})); }, act: { sec: 0.3, show(u, c) { bend(c.own("all"), mat, { come: c.q.in ? out(u) : 1 }); } } },
+      { id: "belts", name: "Ремни", at: [-120, -96, 0], from: [0, -0.1], sound: "leather", draw(o) { lay(o.own("+belts"), belts({})); lay(o.own("_rolls"), snails()); }, act: { sec: 0.36, sound: "desk-leather", show(u, c) { bend(c.own("+belts"), belts, { run: c.q.in ? soft(u) : 1 }); } } },
+    ],
+    last: {
+      do: "hit", text: "Защёлкните пряжки", on: "belts", at: [...[-1, 1].map((e) => belt(e, CLASP, {}).slice(0, 2)), [-0.066, -0.055]], tool: "hand", sound: "desk-click",
+      show(u, c) {
+        const all = c.own("+belts"), d = all.userData, goal = [0, 1, 2].map((i) => clamp(u * 3 - i)), things = [["bigpack", former], ["cover", cover], ["pouches", pouches], ["mat", mat]];
+        const set = ([left, right, top], hop = 0) => { for (const [id, list] of things) { bend(c.part(id).own("all"), list, { left, right, top }); c.part(id).body.position.x = -hop; } bend(all, belts, { left, right, top }); c.body.position.x = -hop; };
+        const from = d.at ?? [0, 0, 0], new1 = goal.findIndex((v, i) => v !== from[i]), end = u >= 1;
+        d.at = goal;
+        if (!c.live) return set(goal);
+        if (new1 < 0) return;
+        // Both halves shoot together, the belt pulls tight, and at this place the plump thing becomes a box.
+        const turn = (d.turn = (d.turn || 0) + 1), [a, b] = [[-0.16, 0.1], [0.03, 0.12], [-0.06, -0.05]][new1];
+        if (goal[new1] === 1) { c.play("desk-hook", 0.8); c.sparks(a, b, 6, 0xe8f4ff); c.quake(end ? 1 : 0.5); c.push([-60, 60, 0][new1], [30, 30, -110][new1], [-0.12, 0.12, 0.2][new1]); }
+        if (end) { c.play("desk-snap"); for (const [x, y] of [[-0.24, 0.24], [0.02, 0.29], [0.24, 0.2], [0.24, -0.1]]) c.dust(x, y, 1, 0xe0d8c0); }
+        c.move(0.42, (v) => { if (d.turn !== turn) return; const t = v * 0.42, k = v < 1 ? 1 - exp(-t * 34) + 0.34 * exp(-t * 10) * sin(t * 34) : 1; set(goal.map((g, i) => from[i] + (g - from[i]) * k), end && t < 0.22 ? sin((t / 0.22) * P) * 0.06 : 0); });
       },
     },
   },

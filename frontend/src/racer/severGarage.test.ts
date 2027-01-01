@@ -215,9 +215,9 @@ describe('Sever garage in the game', () => {
     expect(g.nearest()?.t).not.toBe('garage')
   })
 
-  it('shows what is made there: the box, the motorcycle with its parts, the spanner, petrol, and the car as a promise', () => {
+  it('shows what is made there: the box, the motorcycle with its parts, petrol, and the car as a promise', () => {
     g.use(near('garage'))
-    expect([g.panel.mode, cards()]).toEqual(['craft', ['recipe:up', 'recipe:trunk', 'recipe:moto', 'recipe:wrench', 'recipe:fuel', 'recipe:grom']])
+    expect([g.panel.mode, cards()]).toEqual(['craft', ['recipe:up', 'recipe:trunk', 'recipe:moto', 'recipe:fuel', 'recipe:grom']])
     // The big box: it stays in the window, and the bicycle carries it at once.
     expect(text('.plan h2')).toBe('Большой короб')
     const own = near('bike'), was = own.g, box = s.built.find((b: any) => b.t === 'bike')
@@ -242,7 +242,7 @@ describe('Sever garage in the game', () => {
     // The car: its nodes, and what has to be there first.
     expect([text('.plan h2'), document.querySelectorAll('.plan .tiles button').length, text('.plan .warn')]).toEqual(['«Гром»', 7, 'Сначала постройте гараж с воротами.'])
     op('recipe:up').click()
-    expect(text('.plan')).toMatch(/Откроется: разводной ключ, канистра бензина/)
+    expect(text('.plan')).toMatch(/Откроется: канистра бензина/)
     // It gets better in the window of the base only.
     op('base:garage').click()
     expect([g.panel.mode, g.base.on, g.base.id]).toEqual([null, true, 'garage'])
