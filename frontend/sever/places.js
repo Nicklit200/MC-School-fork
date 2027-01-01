@@ -96,7 +96,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
         draw(batch, o, W);
       });
       batch.bare = false;
-      if (w && o.solid !== 0) W.solids.push({ x, z, hw, hd, turn, h, tall: h > 1.3 });
+      if (w && o.solid !== 0) W.solids.push({ x, z, hw, hd, turn, h, tall: h > 1.3, name });
       // Where somebody can lie, for knocker.js: along its own x, his head at the left end.
       if (name === "mattress") W.beds.push([x, z, turn - Math.PI / 2]);
       if (find) stock(W, find, name, x, z, turn, o, R, [hw * 2, hd * 2], lift, 0);
