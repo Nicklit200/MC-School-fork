@@ -484,6 +484,8 @@ export function createPanel(g) {
     if (id === "look") picked = "", look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: "Выживший", ...s.look };
     root.hidden = false;
     render();
+    // He comes back from his work: the list is where he has left it.
+    if (o.down) { const list = root.querySelector(".list"); if (list) list.scrollTop = o.down; }
     if (o.made?.from) fly(o.made.from);
     // It takes a moment to knead the land: the finger that opened the map may still be on the glass after that.
     if (id === "map") since = performance.now();
