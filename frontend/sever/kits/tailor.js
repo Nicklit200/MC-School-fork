@@ -61,6 +61,8 @@ export function plate(rows, { rim = 0.007, back = 0.035, drop = 0.005, wide = 0.
 }
 // What is below it, never seen: without it the light would shine through it, and all it throws is the shadow of a frame.
 export const below = (rows, hex = 0x404040) => ["plain", hex, rows.map((r) => [r[0], r[r.length - 1]]), { flip: true, low: 1, fine: true }];
+// What closes something hollow, a leg or a helmet, at this row of it. Without it the lamp shines through, and its shadow has a hole.
+export const lid = (ring, hex = 0x1d1f18) => { const mid = [0, 1, 2, 3].map((i) => ring.reduce((a, p) => a + p[i], 0) / ring.length); return ["plain", hex, [ring, ring.map(() => mid)], { ring: true, low: 0, fine: true }]; };
 // Which part of such a plate a corner of it belongs to: 2 its edge, 1 its side, 0 its face. R and C: the last of its rows and columns.
 export const part = (i, j, R, C) => { const a = min(i, j, R - i, C - j); return a === 0 ? 1 : a === 1 ? 2 : 0; };
 
