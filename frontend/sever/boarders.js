@@ -23,7 +23,7 @@ export const WEIGHT = { first: 1.5, every: 1.4, dent: 0.7, pull: 0.044, over: 0.
 export const POSTS = [32, 50];
 // calm: so many times longer they leave him alone on this road, for the one he drives first, without a ram.
 export function beginBoard(run, road, feel, calm = 1) {
-  run.board = { on: { "-1": [], 1: [] }, gap: 0, tilt: 0, calm, long: road.length, stats: { leaps: 0, aboard: 0, missed: 0, torn: 0, shed: 0, bangs: 0, hung: 0 } };
+  run.board = { on: { "-1": [], 1: [] }, gap: 0, tilt: 0, calm, long: road.length, stats: { leaps: 0, aboard: 0, missed: 0, torn: 0, shed: 0, shot: 0, bangs: 0, hung: 0 } };
   const high = [...new Set(road.field.flatMap((v) => v[3]).filter((k) => THINGS[k].high && !["bale", "crates"].includes(k)))], kinds = high.length ? high : ["wreck"];
   for (const s of [-1, 1]) for (let m = 64 + run.rnd() * 30; m < road.length - feel.quiet * 0.6; m += mix(...POSTS, run.rnd())) {
     const k = kinds[Math.floor(run.rnd() * kinds.length)], o = THINGS[k], x = s * (widthAt(road, m, feel.side) - o.w * 0.6 - 0.2);
@@ -38,12 +38,12 @@ export const many = (run) => aboard(run, -1).length + aboard(run, 1).length;
 // The next thing ahead on that side that would take them along, or nothing.
 export const scraper = (run, s) => run.things.find((o) => o.high && !o.hit && !o.bumped && o.z - o.d > run.m + 2 && o.z < run.m + 62 && (o.x - run.x) * s > -0.6) || null;
 
-// He is off the car. how: torn off at something (then it is o), thrown off by the fire, or his hold is gone.
+// He is off the car. how: torn off at something (then it is o), thrown off by the fire, shot, or his hold is gone.
 function off(run, f, s, how, drop, tell, o) {
   const b = run.board;
   b.on[s] = b.on[s].filter((q) => q !== f);
   f.board = "";
-  b.stats[how === "torn8" ? "torn" : "shed"]++;
+  b.stats[{ torn8: "torn", shot8: "shot" }[how] || "shed"]++;
   Object.assign(f, { hit: true, flung: s, over: 0, high: how === "torn8" ? 0.7 : 0.9, speed: run.pace * 0.7, t: 0 });
   drop(f);
   tell(how, f, { side: s, o, thing: o?.k });
@@ -72,6 +72,12 @@ export function showered(run, o, drop, tell) {
   const s = sign(o.x - run.x) || 1;
   for (const q of [-1, 1]) for (const f of [...run.board.on[q]]) if (q === s || !f.slot) off(run, f, q, "torn8", drop, tell, o);
 }
+// Whom a shot out of the window gets: on the side where more of them hang, the one who is nearest to the window. Nobody else can be aimed at from a car.
+export function shootable(run) {
+  const l = aboard(run, -1), r = aboard(run, 1), side = l.length > r.length || (l.length === r.length && run.board?.tilt < 0) ? l : r;
+  return side.reduce((a, f) => (!a || f.slot < a.slot ? f : a), null);
+}
+export function shotOff(run, f, drop) { off(run, f, f.side, "shot8", drop, () => {}); }
 // Who leaps next? Somebody small who stands beside its way, as near as possible to where a leap ends, and only when he has the time for it.
 function pick(run, feel, tell) {
   const b = run.board, v = feel.speed * run.pace, need = LEAP.sign + LEAP.air;

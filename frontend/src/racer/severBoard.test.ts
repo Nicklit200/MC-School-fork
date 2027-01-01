@@ -1,11 +1,11 @@
 // Those who jump on to «Гром»: crouch, leap, hold on, beat and pull, and how the driver gets rid of them.
 import { describe, expect, it } from 'vitest'
 // @ts-ignore: plain JS game module
-import { POSTS, LEAP, SLOTS, WEIGHT, aboard, many, scraper } from '../../sever/boarders.js'
+import { POSTS, LEAP, SLOTS, WEIGHT, aboard, many, scraper, shootable } from '../../sever/boarders.js'
 // @ts-ignore: plain JS game module
 import { THINGS, widthAt } from '../../sever/crowd.js'
 // @ts-ignore: plain JS game module
-import { CAR, ROADS, RUN, finishRun, left, startRun, stepRun } from '../../sever/roads.js'
+import { CAR, ROADS, RUN, canShoot, finishRun, left, startRun, stepRun } from '../../sever/roads.js'
 // @ts-ignore: plain JS game module
 import { break8 } from '../../sever/ramming.js'
 // @ts-ignore: plain JS game module
@@ -144,6 +144,17 @@ describe('how he gets rid of them', () => {
     run.board.gap = 0
     add(run, 2.6, 36)
     expect(names(until(run, () => run.car.boost <= 0.2, {}, break8.FIRE)).includes('aboard')).toBe(false)
+  })
+
+  it('out of the window he shoots who hangs there, first on the side where more of them are, and nobody else', () => {
+    const run = empty({}, 1e6), r = hung(run, 1, 3), l = hung(run, -1, 1), far = add(run, 0.4, 30, 'walker', { state: 'seen' })
+    expect([canShoot(run, far), canShoot(run, r[0]), canShoot(run, l[0])]).toEqual([false, true, true])
+    const order: any[] = []
+    for (let i = 0; i < 4; i++) { const f = shootable(run)!; order.push(f); const log = stepRun(run, { shoot: f.id, armed: 9 }); expect(log.filter((e: any) => e.t === 'shot').map((e: any) => e.id)).toEqual([f.id]); run.wait = 0; expect([f.state, f.board, run.killed.includes(f.id)]).toEqual(['down', '', true]) }
+    // The window is at the front: from there to the back, and the other side as soon as as many hang there.
+    expect(order).toEqual([r[2], r[0], expect.anything(), expect.anything()])
+    expect(new Set(order)).toEqual(new Set([...r, ...l]))
+    expect([many(run), shootable(run), run.shots]).toEqual([0, null, 4])
   })
 
   it('beside spikes nobody holds out for long, but at the boot there are none', () => {

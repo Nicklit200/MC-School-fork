@@ -1,7 +1,7 @@
 // Roads that have to be run, seen through the eyes of the hero: numbers, progress and rules.
 // Who waits in the fog is in crowd.js, the picture in fog.js. Everything here works without a screen.
 import { WILD, act, cells, comers, dice, lay, scatter, stroll, widthAt } from "./crowd.js";
-import { beginBoard, leave, scrapes, showered, slowed, stepBoard } from "./boarders.js";
+import { beginBoard, leave, scrapes, shotOff, showered, slowed, stepBoard } from "./boarders.js";
 import { SOFT, alight, beaten, break8, bumped, plough, runOver } from "./ramming.js";
 import { beginChase, ridden, stepChase } from "./chase.js";
 import { grabs, room } from "./wayside.js";
@@ -423,11 +423,11 @@ export function stepRun(run, input = {}, dt = RUN.step) {
   if (shoot && armed > 0 && run.wait <= 1e-9) {
     const f = run.near.find((o) => o.id === shoot);
     if (f && canShoot(run, f)) {
-      const luck = run.luck() * 100, hit = !run.aim || (run.calm > 0 && run.t - run.last >= run.calm) || luck < run.aim((f.z - run.m) / feel.appear);
+      const luck = run.luck() * 100, hit = f.board === "on" || !run.aim || (run.calm > 0 && run.t - run.last >= run.calm) || luck < run.aim((f.z - run.m) / feel.appear);
       run.wait = run.rate;
       run.last = run.t;
       run.shots++;
-      if (hit) drop(run, f);
+      if (hit) { if (f.board) shotOff(run, f, (q) => drop(run, q)); else drop(run, f); }
       if (hit && f.look === "bloater") blast(run, out, f);
       say(run, out, hit ? "shot" : "miss", f);
       wake(run, f.x, f.z, run.noisy, tell);
@@ -577,7 +577,8 @@ export function gap(ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz, t = l ? Math.max(0, Math.min(1, -(ax * dx + az * dz) / l)) : 0;
   return Math.hypot(ax + dx * t, az + dz * t);
 }
-export const canShoot = (run, f) => { const away = f.z - run.m; return !run.feel?.car && (f.state === "seen" || f.state === "grab") && away > (run.chase ? 2.2 : 0) && away <= (run.chase ? run.feel : feelOf(ROADS[run.road], run.by)).range && f.do !== "lurk"; };
+// Out of the car only whoever hangs on it can be shot.
+export const canShoot = (run, f) => { const away = f.z - run.m; return run.feel?.car ? f.board === "on" : (f.state === "seen" || f.state === "grab") && away > (run.chase ? 2.2 : 0) && away <= (run.chase ? run.feel : feelOf(ROADS[run.road], run.by)).range && f.do !== "lurk"; };
 
 // The end of an attempt. Only a run to the far end counts, and it counts once. Everybody he has got is one less, around
 // the landmark where he fell or, if nobody is left there, around the next one.

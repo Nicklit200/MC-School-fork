@@ -1,6 +1,6 @@
 // The run itself: keeps the clock, reads fingers and keys and shows what the rules in roads.js say.
 import { createFog } from "./fog.js";
-import { many } from "./boarders.js";
+import { many, shootable } from "./boarders.js";
 import { createBoardGlass } from "./boardglass.js";
 import { createGlass } from "./chaseglass.js";
 import { FIRE, RUN, canShoot, feelOf, finishRun, foesOf, left, startRun, stepRun } from "./roads.js";
@@ -76,6 +76,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
   // The nearest one who can be hit. Nobody can aim at a small figure while he runs, so every shot goes for him.
   // Somebody beside the way is no danger: who stands in front of him comes first.
   function target() {
+    if (run.board) return shootable(run);
     let best = null, least = 1e9;
     for (const f of run.near) { if (!canShoot(run, f)) continue; const q = f.z - run.m + Math.abs(f.x - run.x) * 0.9; if (q < least && Math.abs(view.side(f)) < 0.96) { least = q; best = f; } }
     return best;
@@ -132,11 +133,11 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
       if (torch().cool) play("empty"); else wantBoost = true;
     } else if (k === "skip") { if (tour && !over) end(true); }
     else if (k === "fire") {
-      if (paused || over || !gun || tour || seated()) return;
+      if (paused || over || !gun || tour || (seated() && !run.board)) return;
       if (run.held) wantStab = true;
       else if (!armed()) play("empty");
       else if (target()) wantShot = target().id;
-      else say("Цель ещё далеко", 1);
+      else if (!run.board) say("Цель ещё далеко", 1);
     } else if (k === "heal") {
       if (paused || over || !balm?.left() || tour || seated()) return;
       if (run.held) wantStab = true;
@@ -398,7 +399,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     // Where his backpack stands. What he has he looks for no more, and what lies behind him stays for the next time.
     if (run.pack) { const c = $(".way .flare").classList; c.toggle("got", run.pack.got); c.toggle("off", !run.pack.got && run.m > run.pack.m + 2); }
     const fire = $(".fire"), blaze = torch();
-    fire.hidden = !gun || over || !!run.off || inside || tour;
+    fire.hidden = !gun || over || !!run.off || (inside && !run.board) || tour;
     const hot = $(".boost");
     hot.hidden = over || !blaze;
     if (!hot.hidden) { const { boost, cool } = blaze; hot.classList.toggle("on", !cool); hot.classList.toggle("burns", boost > 0); hot.querySelector(".v").style.strokeDashoffset = String(289 * (boost > 0 ? 1 - boost / break8.FIRE : cool / (break8.FIRE + (inside ? break8.COOL : FIRE.cool)))); }
