@@ -216,7 +216,7 @@ describe('Sever crafts in the game', () => {
       expect([ninth.won, document.querySelector('.knack')?.textContent]).toEqual([ITEMS[k].name + ': дальше сразу', 'Освоено'])
       const had = s.chest.reduce((a: number, o: any) => a + (o?.k === k ? o.n : 0), 0)
       ;(document.querySelector('[data-op="make"]') as HTMLButtonElement).click()
-      expect([g.crafts.on, g.panel.mode, s.chest.reduce((a: number, o: any) => a + (o?.k === k ? o.n : 0), 0)]).toEqual([false, 'craft', had + 6])
+      expect([g.crafts.on, g.panel.mode, s.chest.reduce((a: number, o: any) => a + (o?.k === k ? o.n : 0), 0)]).toEqual([false, 'craft', had + 5])
       g.panel.close(true)
     }
   })
@@ -229,8 +229,8 @@ describe('Sever crafts in the game', () => {
     play(good)
     const of = (k: string) => s.chest.reduce((a: number, o: any) => a + (o?.k === k ? o.n : 0), 0)
     expect([labor.mineOf(s, 'furnace'), s.count['table:ingot'], of('iron'), of('ingot')]).toEqual([null, 9, 60 - 46, labor.yieldOf(23, 1)])
-    // And what his hands know gives just as much without the fire.
-    labor.start(s, 'furnace', 'ingot', 7); expect(g.crafts.open('furnace')).toBe(true); expect([g.crafts.on, of('ingot')]).toEqual([false, labor.yieldOf(23, 1) + labor.yieldOf(7, 1)])
+    // And what his hands know is there without the fire, but not one more than he has asked for.
+    labor.start(s, 'furnace', 'ingot', 7); expect(g.crafts.open('furnace')).toBe(true); expect([g.crafts.on, of('ingot')]).toEqual([false, labor.yieldOf(23, 1) + 7])
   })
   it('stands at the great smeltery and the sawmill of the settlement as well', () => {
     for (const [t, k, id, things] of [['smeltery', 'steel', 'smeltery', { ingot: 30, coal: 30 }], ['sawmill', 'oakplank', 'carpentry', { oaklog: 30 }]] as const) {
@@ -449,8 +449,8 @@ describe('Sever crafts in the game', () => {
       g.update(1 / 20)
       expect(g.nearest().t).toBe('furnace'); g.use()
       ;(document.querySelector('[data-op="order:go"]') as HTMLButtonElement).click()
-      // Five were left, and clean work gives one more. No picture of its own opens for it.
-      expect([labor.mineOf(s, 'furnace'), goods().ingot, g.crafts.on]).toEqual([null, 6, false])
+      // Five were left, and five it is: one more only comes out of work he does himself. No picture of its own opens for it.
+      expect([labor.mineOf(s, 'furnace'), goods().ingot, g.crafts.on]).toEqual([null, 5, false])
     }
   })
 })
