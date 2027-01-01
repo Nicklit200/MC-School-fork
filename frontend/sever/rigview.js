@@ -92,12 +92,15 @@ export function createRig(g) {
     const look = (yaw, pitch, zoom = 1, at = null, speed = 5) => { to = { yaw: eye.yaw + near(eye.yaw, yaw), pitch, zoom, at, speed }; eye.w = eye.p = 0; };
     const rest = () => { work.calm?.(); if (to?.at || eye.zoom > 1.02) to = { yaw: eye.yaw, pitch: clamp(eye.pitch, 0.08, 0.34), zoom: 1, at: null, speed: 3.2 }; };
     // The picture has the glass to the right of his inventory for itself, down to the signs. In the end it has all of it.
-    function fit() {
-      W = innerWidth; H = innerHeight;
+    function share() {
       const css = getComputedStyle(document.documentElement), pad = (n) => parseFloat(css.getPropertyValue(n)) || 0, edge = phase === "won" ? pad("--sl") : work.bag.fit(), side = W - pad("--sr"), bottom = ($(".signs").offsetHeight || 24) + pad("--sb") * 0.6 + 10;
       goal = { x: (edge + side) / 2, y: (H - bottom) / 2 + 3, h: H - bottom - 12, w: side - edge - 12 };
-      if (!free.h) free = { ...goal };
       el.style.setProperty("--edge", edge + "px");
+    }
+    function fit() {
+      W = innerWidth; H = innerHeight;
+      share();
+      if (!free.h) free = { ...goal };
       R.setPixelRatio(min(g.mild?.() ? 1.25 : 2, window.devicePixelRatio || 1));
       R.setSize(W, H);
       cam.aspect = W / H;
@@ -164,7 +167,7 @@ export function createRig(g) {
       hold = 1e9;
       look(kit.see[0], 0.13, 1.04, null, 3);
       el.classList.add("won");
-      fit();
+      share();
       g.play("rig-done");
       lit(1);
     }
