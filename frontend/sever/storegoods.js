@@ -308,7 +308,7 @@ const CRATED = ["gourd", "potato", "cabbage", "apple", "corn"];
 export const scaleOf = (k, p) => { const [w, d] = CRATED.includes(k) ? ROOM.crate : roomFor(k); return min(1.25, p.w / w, p.d / d); };
 
 // ---------- one piece at its place ----------
-export const CLOTH = { jacket: 0x5f6a3e, flightjacket: 0x6b4126, vest: 0x46603c, armor: 0x3a4640, titanarmor: 0x4f94c4, suit: 0x8c8a5c, jeans: 0x42597a, pads: 0x4a5444, boots: 0x744d30, berets: 0x2e2a26, cap: 0xb01818, helmet: 0x4a5a44, visor: 0x2c3a46, pack: 0xa07a40, bigpack: 0xb8a468, armypack: 0x5a6a3a };
+export const CLOTH = { jacket: 0x5f6a3e, flightjacket: 0x6b4126, vest: 0x46603c, armor: 0x3a4640, titanarmor: 0x4f94c4, suit: 0x8c8a5c, jeans: 0x42597a, pads: 0x4a5444, boots: 0x744d30, berets: 0x2e2a26, cap: 0xb01818, helmet: 0x4a5a44, visor: 0x2c3a46, pack: 0xa07a40, bigpack: 0xb8a468, armypack: 0x5a6a3a, hood: 0x66743c, cloak: 0x5c6936, softpants: 0x75724c, wraps: 0xbcaa7c, goggles: 0xb2301f, leather: 0x453b3c, chaps: 0x433a3a, highboots: 0x443a3a, mask: 0x87949c, platevest: 0x66727a, greaves: 0x574739, ironboots: 0x87949c, nvhelmet: 0xa89a72, platecarrier: 0x48524f, tacpants: 0x8c8260, assault: 0xa0865a };
 const isCloth = (k) => WEARS.includes(ITEMS[k]?.slot);
 // Clothes keep the picture that is painted on them, so they have a mesh of their own, see clothes(). Folded they are only cloth.
 export const isWorn = (k, p) => isCloth(k) && p.form !== "folded";

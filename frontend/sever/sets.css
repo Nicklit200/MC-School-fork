@@ -11,14 +11,21 @@
 .view-craft .list .card.slim > .art { width: 2.3em; height: 2.3em; flex: none; margin: 0; }
 .plan p b.named:is(.r2, .r3, .r4, .r5), .note b.named:is(.r2, .r3, .r4, .r5) { color: rgb(var(--rare)); }
 /* Beside his protection: a boot for how fast he is, an ear for how far he is heard, each with an arrow when it differs from a shirt. */
+.vital .guard b { font-weight: inherit; }
+.vital .guard.more b { color: #7fe08a; }
+.vital .guard.less b { color: #ff8a70; }
+.vital .price { gap: 0.55em; }
+/* From head to foot of one kind: what it gives him, in its colour. */
+.meal.suite { color: rgb(var(--rare)); }
+.meal.suite svg { color: inherit; }
 .vital .cost { display: inline-flex; align-items: center; gap: 1px; opacity: 0.55; transition: opacity 0.2s; }
 .vital .cost.up, .vital .cost.down { opacity: 1; }
 .vital .cost > em { width: 0.72em; height: 0.72em; font-style: normal; opacity: 0; transition: transform 0.18s, opacity 0.18s; }
 .vital .cost > em svg { display: block; width: 100%; height: 100%; }
 .vital .cost.up > em, .vital .cost.down > em { opacity: 1; }
 .vital .cost.down > em { transform: rotate(180deg); }
-.vital .cost.good { color: #7fe08a; }
-.vital .cost.bad { color: #ff8a70; }
+.vital .cost.good, .vital .cost.good svg { color: #7fe08a; }
+.vital .cost.bad, .vital .cost.bad svg { color: #ff8a70; }
 .vital .cost.try > em { animation: costs 0.5s ease-in-out infinite alternate; }
 @keyframes costs { to { translate: 0 -2px; } }
 @media (prefers-reduced-motion: reduce) { .vital .cost.try > em { animation: none; } }

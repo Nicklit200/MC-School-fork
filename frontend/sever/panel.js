@@ -108,11 +108,23 @@ export function createPanel(g) {
       boxes.map(([k, l]) => '<div class="shelf box"><label>' + BOXES[k] + "</label>" + only(k, l) + "</div>").join("") + "</div>" +
       '<footer>' + btn("use", name, "gold", !it || !usable(it)) + (it?.wear && canMend(s, o) ? mender(o) : btn("split", "Разделить", "", !(o?.n > 1 && sel[0] !== "gear"))) + btn("sort", glyph("sort"), "square teal") + btn("trash", trash && o ? "Точно?" : glyph("trash"), "square" + (trash && o ? " red" : ""), !o) + "</footer></section>";
   }
+  // What his clothes cost him, for his eyes: a boot for how fast he is, an ear for how far he is heard, each with an arrow when it is not as in a
+  // shirt. tried: he holds something over himself, that is how it would be.
+  const SIGNS = { pace: ["boot", "Бежать легче", "Бежать тяжелее"], loud: ["ear", "Слышно дальше", "Слышно хуже"] };
+  const price = (gear, tried) => attire.signs(gear).map(({ id, way, good }) => '<span class="cost' + (way ? (way > 0 ? " up" : " down") + (good ? " good" : " bad") : "") + (tried ? " try" : "") + '"' + (way ? ' role="img" aria-label="' + SIGNS[id][way > 0 ? 1 : 2] + '"' : "") + ">" + glyph(SIGNS[id][0]) + "<em>" + glyph("rise") + "</em></span>").join("");
+  function weigh(ref) {
+    const box = root.querySelector(".vital .price"), o = ref && at(ref), slot = ITEMS[o?.k]?.slot, b = root.querySelector(".vital .guard");
+    if (!box || (ref && !attire.WORN.includes(slot))) return;
+    const gear = !ref ? s.gear : ref[0] === "gear" ? { ...s.gear, [slot]: null } : attire.wearing(s.gear, o), now = guard(s), then = guard({ ...s, gear });
+    box.innerHTML = price(gear, !!ref);
+    b.lastChild.textContent = then + "%";
+    b.className = "guard" + (then > now ? " more" : then < now ? " less" : "");
+  }
   function hero() {
     const l = level(s), w = ITEMS[s.gear.weapon?.k], bare = (slot, g2) => cell("gear", slot, s.gear[slot], false, '<span class="ghost">' + glyph(g2) + "</span>");
     const o = at(sel);
     return '<section class="hero"><header><h1>' + String(l.l).padStart(2, "0") + "</h1><div><span>" + cap(s.look.name) + "<small>" + Math.ceil(s.hp) + " / " + maxHp(s) + '</small></span><i class="line"><i style="width:' + (100 * s.hp) / maxHp(s) + '%"></i></i></div></header>' +
-      '<div class="vital"><span>' + glyph("food") + Math.round(s.food) + "</span><span>" + glyph("drop") + Math.round(s.water) + "</span><span>" + glyph("sword") + Math.round((w ? might(s.gear.weapon.k) : 8) * force(s)) + "</span><span>" + glyph("shield") + guard(s) + "%</span></div>" + (buffed(s) ? '<p class="meal">' + glyph(BUFFS[s.buff.k].icon) + BUFFS[s.buff.k].name + ", ещё " + lasts(s) + "</p>" : "") +
+      '<div class="vital"><span>' + glyph("food") + Math.round(s.food) + "</span><span>" + glyph("drop") + Math.round(s.water) + "</span><span>" + glyph("sword") + Math.round((w ? might(s.gear.weapon.k) : 8) * force(s)) + "</span><span class=\"guard\">" + glyph("shield") + "<b>" + guard(s) + "%</b></span><span class=\"price\">" + price(s.gear) + "</span></div>" + (attire.wholeOf(s.gear) ? '<p class="meal suite r' + attire.SETS[attire.wholeOf(s.gear)].rare + '">' + glyph("shirt") + attire.SETS[attire.wholeOf(s.gear)].gives + "</p>" : "") + (buffed(s) ? '<p class="meal">' + glyph(BUFFS[s.buff.k].icon) + BUFFS[s.buff.k].name + ", ещё " + lasts(s) + "</p>" : "") +
       '<div class="doll"><div class="gears">' + bare("weapon", "fist") + bare("gun", "gun") + bare("knife", "knife") + bare("back", "pack") + bare("quick", "hand") + '</div><div class="figure"></div><div class="gears">' + bare("head", "hair") + bare("body", "shield") + bare("legs", "craft") + bare("feet", "sneak") + "</div></div>" +
       '<p class="note">' + (o ? fixing(o) + gradeTag(o.k) + ". " + ready(o) + about(o.k) : "Перетащите вещь в ячейку или коснитесь её дважды.") + "</p></section>";
   }
@@ -775,6 +787,7 @@ export function createPanel(g) {
     root.append(drag.ghost);
     root.dataset.drag = drag.ref[0];
     root.querySelector('[data-slot="' + drag.ref.join(":") + '"]')?.classList.add("away");
+    weigh(drag.ref);
   }
   const trail = (x, y) => { drag.ghost.style.transform = "translate(" + x + "px," + y + "px) translate(-50%,-60%)"; };
   root.addEventListener("touchmove", (e) => { if (drag?.ghost && e.cancelable) e.preventDefault(); }, { passive: false });
@@ -794,12 +807,12 @@ export function createPanel(g) {
     kit.hover();
     if (!mode) return void ghost?.remove();
     // He has only rested on it a little longer: that was a touch.
-    if (ghost && !far && e.type === "pointerup") { ghost.remove(); delete root.dataset.drag; return kit.tap(ref); }
+    if (ghost && !far && e.type === "pointerup") { ghost.remove(); delete root.dataset.drag; weigh(); return kit.tap(ref); }
     if (ghost) {
       ghost.remove();
       delete root.dataset.drag;
       // The browser took over to scroll. A new list under the finger would stop it at once.
-      if (e.type === "pointercancel") return void root.querySelector(".away")?.classList.remove("away");
+      if (e.type === "pointercancel") { weigh(); return void root.querySelector(".away")?.classList.remove("away"); }
       word = "";
       // It need not be a cell: somewhere on the other side is enough.
       const on = e.type === "pointerup" && document.elementFromPoint(e.clientX, e.clientY), to = on && (on.closest("[data-slot]:not([disabled])")?.dataset.slot || on.closest("[data-drop]")?.dataset.drop);
