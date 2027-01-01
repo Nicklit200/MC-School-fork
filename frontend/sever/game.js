@@ -1411,7 +1411,8 @@ function kill(f) {
   corpses.push(c);
   // Meat and hides are work for a knife, everything else jumps out of his pockets.
   if (!f.spec.animal) spill.drop(c);
-  if (!c.store.list.some(Boolean)) c.empty = true;
+  // Whoever has nothing on him does not lie about for long.
+  if (!c.store.list.some(Boolean)) { c.empty = true; c.age = 1e3 - 25; }
   if (corpses.length > (world.place ? 14 : 10)) removeCorpse(corpses.shift());
   if (!f.spec.animal) event("kill");
   if (!f.spec.animal) event("kill:" + s.zone);
