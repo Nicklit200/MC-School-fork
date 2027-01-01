@@ -480,13 +480,13 @@ describe('Sever wear in the game', () => {
     const { run: road } = g.runner, all = () => SLOTS.reduce((a, k) => a + (s.gear[k]?.w || 0), 0)
     expect(road.armor).toBe(inv.guard(s))
     g.runner.frame(0)
-    // He runs straight on without looking, until something has hurt him. Whoever gets hold of him is cut off: without a knife he would be dead.
-    road.knife = 1e4
+    // He runs straight on without looking, and a log lies in his way.
+    Object.assign(road, { foes: [], near: [], next: Infinity, things: [{ k: 'log', x: road.x, z: road.m + 14, w: 1.7, d: 0.32, high: 0, hit: false, bumped: false, turn: 0, n: 0 }] })
     let had = all(), hp = s.hp, bites = 0
     s.gear.body.w = 1
     had = all()
     const m = vi.spyOn(Math, 'random').mockReturnValue(at.body)
-    for (let i = 0; i < 3000 && s.hp >= hp && road.state === 'run'; i++) { if (road.held) for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code: 'KeyE' })); g.runner.frame(DT) }
+    for (let i = 0; i < 900 && s.hp >= hp && road.state === 'run'; i++) g.runner.frame(DT)
     m.mockRestore()
     if (s.hp < hp) bites++
     expect([bites, s.gear.body, had - all()]).toEqual([1, null, 1])

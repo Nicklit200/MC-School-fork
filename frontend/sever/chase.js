@@ -489,7 +489,7 @@ function beside(run, out, tell, feel, m0, x0, dt) {
     // Close past it: whoever is on that side stays there, and the handlebar is free again. He is soft, so it costs the hero nothing. Whoever runs along is a
     // little ahead of him and farther out. Over something low he only stumbles: he has lost his hold, but he gets up again.
     const f = c.hang[s] || (c.beside[s]?.do === "reach" && c.beside[s].along - c.beside[s].rest > 0.3 ? c.beside[s] : null), runs = f && f.do === "reach";
-    if (f && (runs ? f.z + 0.3 > o.z - o.d && f.z - 0.5 < o.z + o.d : level) && near < (o.high ? feel.scrape + (runs ? 0.3 : 0) : runs ? 1.5 : 1)) {
+    if (f && (runs ? f.z + 0.3 > o.z - o.d && f.z - 0.5 < o.z + o.d : level) && near < (o.high ? feel.scrape + (runs ? 0.3 : 0) : runs ? 1.5 : -9)) {
       if (o.high) torn(run, tell, f, s, o);
       else { c.hang[s] = c.beside[s] = null; c.tilt *= 0.25; c.stats.off++; away(run, f, s, 0.8); tell("off", f, { side: s, thing: o.k }); }
       if (near < 0.5) { run.x = o.x - s * (o.w + 0.55); run.vx = -s * 2.6; }
@@ -503,8 +503,11 @@ function beside(run, out, tell, feel, m0, x0, dt) {
     if (!o.bumped) {
       o.bumped = true;
       if (feel.engine && o.high && run.mercy <= 0 && abs(dx) < o.w - 0.05) { lost(run); fall(run, out, o, feel); run.m = min(run.m, in0); run.x = o.x + by * (o.w + 0.4); return true; }
+      const n = max(1, round(feel.knock * (feel.hurt || 1) * (1 - run.armor / 100)));
+      // One post after the other, and no strength left to hold the handlebar: that throws him off a bicycle as well.
+      if (o.high && run.mercy <= 0 && run.hp <= n) { lost(run); fall(run, out, o, feel, 1); run.m = min(run.m, in0); run.x = o.x + by * (o.w + 0.4); return true; }
       run.slow = feel.stumble;
-      if (run.mercy <= 0) run.hp = max(1, run.hp - max(1, round(feel.knock * (feel.hurt || 1) * (1 - run.armor / 100))));
+      if (run.mercy <= 0) run.hp = max(1, run.hp - n);
       tell("trip", null, { thing: o.k, high: !!o.high });
     }
     if (!o.high) { o.hit = true; continue; }
@@ -575,7 +578,7 @@ function tilting(run, out, tell, feel, dt) {
   if (!pull) { c.tilt -= c.tilt * min(1, dt * 3.4); return; }
   const rate = (feel.pull + feel.over * max(0, c.tilt * s)) * (c.gentle ? GENTLE.pull : 1);
   // Leaning to the other side only slows that down: he has to be got rid of.
-  c.tilt += s * rate * (abs(pull) - (c.lean === -s ? 0.6 : 0)) * dt;
+  c.tilt += s * rate * (abs(pull) - (c.lean === -s ? 0.25 : 0)) * dt;
   if (c.tilt * s >= 1) topple(run, out, tell, s);
 }
 // A leaper has landed on the seat behind him: he looks over his shoulder, and a few quick turns shake him off.
