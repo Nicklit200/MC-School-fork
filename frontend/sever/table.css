@@ -4,7 +4,7 @@
 /* The light of one lamp: warm where it stands, dark in the corners it does not reach. */
 #table::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 92% 120% at 30% 42%, transparent 42%, #0b060499 118%); }
 /* It comes out of the dark, so that nothing jumps. */
-#table::after { content: ""; position: absolute; inset: 0; background: #0d0906; pointer-events: none; animation: tabled 0.32s ease-out forwards; }
+#table::after { content: ""; position: absolute; inset: 0; background: #0d0906; pointer-events: none; animation: tabled calc(0.32s / var(--pace, 1)) ease-out forwards; }
 @keyframes tabled { to { opacity: 0; } }
 #table.holds { cursor: grabbing !important; }
 /* Whatever else the game has on the screen is behind the table now. */
@@ -38,6 +38,8 @@
 /* It is done. */
 #table .prize { position: absolute; left: 0; right: 0; bottom: 0; padding: calc(var(--f) * 34px) 20px calc(var(--sb) * 0.6 + var(--f) * 12px); display: flex; flex-direction: column; align-items: center; gap: calc(var(--f) * 3px); text-align: center; background: linear-gradient(transparent, #0b0604cc 42%, #0b0604f0); opacity: 0; transform: translateY(10px); transition: opacity 0.35s, transform 0.4s cubic-bezier(0.2, 1.2, 0.5, 1); }
 #table .prize.on { opacity: 1; transform: none; }
+/* Only a glance: its name, and nothing to tap. */
+#table .prize.quick { transition: opacity 0.1s, transform 0.16s; }
 #table .prize h1 { font-size: max(21px, calc(var(--f) * 25px)); line-height: 1.1; font-weight: 500; text-shadow: 0 2px 8px #000; }
 #table .prize p { font-size: max(13px, calc(var(--f) * 14.5px)); line-height: 1.25; color: #d9cbb4; display: flex; align-items: center; gap: 0.55em; }
 #table .prize .clean { color: #ffd36a; }
@@ -53,9 +55,14 @@
 .twice i.on { background: #ffd36a; }
 @media (prefers-reduced-motion: reduce) { #table .mark::before { animation: none; } #table .line, #table .prize { transition: opacity 0.2s; } #table::after { animation-duration: 0.01s; } }
 
-/* How often he has made it without a mistake: three times, and his hands know it. */
-.knack { display: flex; align-items: center; gap: 4px; margin: 0.35em 0 0.2em; color: #c9d6cf; font-size: 0.92em; line-height: 1.15; }
-.knack i, .knack u { flex: none; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #ffd36a; box-sizing: border-box; }
-.knack i { background: #ffd36a; }
+/* How often he has made it: ten dots, a full one for every time, a bright one for a time without a mistake. The tenth is a bolt of lightning:
+   from then on it is there at once. */
+.knack { display: flex; align-items: center; gap: 3px; margin: 0.35em 0 0.2em; color: #c9d6cf; font-size: 0.92em; line-height: 1.15; white-space: nowrap; }
+.knack i, .knack u { flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #c99a3a; box-sizing: border-box; }
+.knack u { border-color: #ffe3a466; }
+.knack i { background: #c99a3a; }
+.knack i.clean { background: #ffd36a; border-color: #ffd36a; box-shadow: 0 0 5px #ffc65a90; }
+.knack b { flex: none; width: 10px; height: 14px; margin-left: 1px; background: #ffe3a466; clip-path: polygon(62% 0, 8% 56%, 44% 56%, 30% 100%, 92% 38%, 54% 38%); }
 .knack span { margin-left: 5px; }
 .knack.on { color: #ffd98a; }
+.knack.on b { background: #ffd36a; width: 12px; height: 17px; }

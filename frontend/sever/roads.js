@@ -2,6 +2,7 @@
 // Who waits in the fog is in crowd.js, the picture in fog.js. Everything here works without a screen.
 import { WILD, act, cells, dice, lay, scatter, stroll, widthAt } from "./crowd.js";
 import { SOFT, alight, break8, bumped, plough, runOver } from "./ramming.js";
+import { beginChase, ridden, stepChase } from "./chase.js";
 
 // How a run on foot feels. Metres and seconds. side: how far he can go to each side of the middle, ease: until he is at full
 // speed sideways, brake: until he stands again. appear: a silhouette, clear: everything can be seen, heard: how far a
@@ -25,17 +26,14 @@ export const RIDE = { ...RUN, speed: 11, strafe: 9, ease: 0.6, brake: 0.55, appe
 // And on the motorcycle: half as fast again, wide and heavy. He sees farther, and he has to. Whoever is small is knocked
 // aside, that costs him ram and a jolt, a big one throws him off: fall, and down seconds until he rides again. loud: they
 // hear it from so much farther away. gear: how quickly it is back at full speed, up: so long nobody can throw him again.
-// The crowd: long: how far a piece of it is drawn out along the way, air: how long the breaks are, few: how many wander about,
-// thin: up to so many of the rows are missing on a good day, big: how many of the others are big, rows: the same in the rows from edge to edge, which may have spare more than all others.
-export const MOTO = { ...RIDE, engine: true, speed: 17, strafe: 8.5, ease: 0.8, brake: 0.65, appear: 62, clear: 41, heard: 86, grab: 13, leap: 21, lunge: 3, range: 32, lay: 76, most: 44, spare: 16, start: 54, quiet: 58, knock: 16, stumble: 0.6, touch: 0.84, ram: 6, fall: 25, down: 2, up: 2.2, loud: 1.8, gear: 1.7, long: 0.8, air: 0.4, few: 0.7, big: 0.02, rows: 0.07, thin: 0.1 };
+// Who waits for him there, and who comes after him: chase.js.
+export const MOTO = { ...RIDE, engine: true, speed: 17, strafe: 8.5, ease: 0.8, brake: 0.65, appear: 62, clear: 41, heard: 86, grab: 13, leap: 21, lunge: 3, range: 32, lay: 76, start: 54, quiet: 58, knock: 16, stumble: 0.6, touch: 0.84, ram: 6, fall: 25, down: 2, up: 2.2, loud: 1.8, gear: 1.7 };
 // What hangs on his motorcycle, see outfit.js, and what it changes in the numbers above. lamp: he sees farther. spikes: he is at the
 // side sooner, and whatever shakes him holds him up less (drag: so much of his speed is left then). plates, hurt: everything takes half as
 // much from him. ram: it meets the small ones before he does, and a big one flies aside instead of throwing him off: shove is what that
 // costs him, held: for so long it slows him. The fire: so long until the next one. The bags and the canister change nothing here.
 export const TRIM = {
-  // stretch: the crowd is counted over as many metres as without it. So the very same one stands there, he only knows it earlier. bodies: so many
-  // of them there are to draw then.
-  lamp: { appear: 78, clear: 55, lay: 92, stretch: 76, bodies: 57 },
+  lamp: { appear: 78, clear: 55, lay: 92 },
   spikes: { strafe: 11, ease: 0.58, brake: 0.48, stumble: 0.36, gear: 2.8, drag: 0.78 },
   plates: { hurt: 0.5 },
   ram: { ram: 5, shove: 8, held: 0.4 },
@@ -51,6 +49,8 @@ const moto = (kit) => {
 // And in the car: half as fast again, heavy and wide. It does not dodge the small ones, they fly over its bonnet, and what that
 // costs is paid by the car, see ramming.js. bump, wall, crash, hop: what a small one, a big one, something high and something low
 // take from it, out of a hundred. nose: so far its front is before the one who drives.
+// The crowd: long: how far a piece of it is drawn out along the way, air: how long the breaks are, few: how many wander about,
+// thin: up to so many of the rows are missing on a good day, big: how many of the others are big, rows: the same in the rows from edge to edge, which may have spare more than all others.
 export const CAR = { ...MOTO, car: true, speed: 25.5, strafe: 8.5, ease: 0.95, brake: 0.8, appear: 80, clear: 54, heard: 104, grab: 19, leap: 30, lay: 96, lane: 10.5, most: 56, spare: 4, start: 78, quiet: 86, touch: 1.2, stumble: 0.4, gear: 1.15, loud: 1.5, long: 1.1, air: 0.3, few: 1.25, big: 0.14, rows: 0.28, thin: 0.12, bump: 2.2, wall: 28, crash: 28, hop: 4, nose: 1.25 };
 // With the searchlight on its roof he sees further.
 export const BEAM = { ...CAR, appear: 100, clear: 70, lay: 116 };
@@ -70,7 +70,7 @@ export const ROADS = {
   // The first one of the game: over the field to the edge of the pines.
   bor: {
     // The very first one: fewer of them, further apart, because every shot counts as long as he has no better gun.
-    id: "bor", from: 0, to: 1, by: "foot", length: 300, hard: 0, calm: { few: 0.75, air: 1.35 }, link: "Сосновый бор связан с домом.",
+    id: "bor", from: 0, to: 1, by: "foot", length: 300, hard: 0, calm: { few: 0.75, air: 1.35 },
     groups: [
       { id: "fence", name: "Изгородь", at: 62, n: 4, look: ["citizen", "walker", "farmer"] },
       { id: "hay", name: "Сено", at: 124, n: 4, look: ["farmer", "citizen", "walker"] },
@@ -80,37 +80,37 @@ export const ROADS = {
     field: [[34, 92, 8, ["rail", "rail", "stump", "bale"]], [92, 158, 7, ["bale", "bale", "log"]], [158, 214, 6, ["log", "log", "tree", "stump"]], [200, 286, 5.5, ["tree", "tree", "tree", "log", "stump"]]],
   },
   farm: {
-    id: "farm", from: 0, to: 4, by: "moto", after: "depot", length: 620, hard: 0.35, wild: ["leaper"], link: "Ферма связана с домом.",
+    id: "farm", from: 0, to: 4, by: "moto", after: "depot", length: 620, hard: 0.35, wild: ["leaper"],
     groups: [
-      { id: "fence", name: "Изгородь", at: 130, n: 13, look: ["citizen", "farmer", "walker"] },
-      { id: "hay", name: "Сено", at: 255, n: 13, look: ["farmer", "farmer", "citizen"] },
-      { id: "tree", name: "Дерево", at: 385, n: 13, look: ["farmer", "walker", "citizen"] },
-      { id: "cart", name: "Телега", at: 515, n: 13, look: ["farmer", "citizen", "farmer"] },
+      { id: "fence", name: "Изгородь", at: 130, n: 10, look: ["citizen", "farmer", "walker"] },
+      { id: "hay", name: "Сено", at: 255, n: 10, look: ["farmer", "farmer", "citizen"] },
+      { id: "tree", name: "Дерево", at: 385, n: 10, look: ["farmer", "walker", "citizen"] },
+      { id: "cart", name: "Телега", at: 515, n: 10, look: ["farmer", "citizen", "farmer"] },
     ],
     field: [[60, 190, 15, ["rail", "stump", "bale"]], [190, 330, 13, ["bale", "bale", "log"]], [330, 450, 14, ["tree", "log", "stump"]], [450, 590, 13, ["bale", "rail", "tub", "crates"]]],
   },
   quarry: {
-    id: "quarry", from: 0, to: 2, by: "foot", after: "bor", length: 360, hard: 0.07, wild: ["bloater"], link: "Карьер связан с домом.",
+    id: "quarry", from: 0, to: 2, by: "foot", after: "bor", length: 360, hard: 0.07, wild: ["bloater"],
     groups: [
-      { id: "rocks", name: "Валуны", at: 78, n: 10, look: ["walker", "citizen", "walker"] },
-      { id: "poles", name: "Столбы", at: 152, n: 10, look: ["citizen", "walker", "farmer"] },
-      { id: "digger", name: "Экскаватор", at: 228, n: 10, look: ["heavy", "walker", "citizen"] },
-      { id: "belt", name: "Конвейер", at: 302, n: 10, look: ["walker", "heavy", "walker"] },
+      { id: "rocks", name: "Валуны", at: 78, n: 5, look: ["walker", "citizen", "walker"] },
+      { id: "poles", name: "Столбы", at: 152, n: 5, look: ["citizen", "walker", "farmer"] },
+      { id: "digger", name: "Экскаватор", at: 228, n: 5, look: ["heavy", "walker", "citizen"] },
+      { id: "belt", name: "Конвейер", at: 302, n: 5, look: ["walker", "heavy", "walker"] },
     ],
     field: [[34, 112, 6.5, ["rock", "rock", "stump", "rail"]], [112, 190, 7.5, ["drum", "pole", "rock", "pipe"]], [190, 266, 6.5, ["rock", "tyres", "pipe", "drum"]], [266, 340, 6.5, ["tub", "rock", "pipe", "crates"]]],
   },
   depot: {
-    id: "depot", from: 1, to: 3, by: "cycle", after: "bor", length: 600, hard: 0.3, wild: ["bloater"], link: "Депо связано с бором.",
+    id: "depot", from: 1, to: 3, by: "cycle", after: "bor", length: 600, hard: 0.3, wild: ["bloater"],
     groups: [
-      { id: "timber", name: "Лесовоз", at: 125, n: 14, look: ["walker", "farmer", "citizen"] },
-      { id: "bar", name: "Шлагбаум", at: 250, n: 14, look: ["cop", "walker", "citizen"] },
-      { id: "boxes", name: "Контейнеры", at: 375, n: 14, look: ["walker", "heavy", "citizen", "walker"] },
-      { id: "crane", name: "Кран", at: 495, n: 14, look: ["heavy", "walker", "cop"] },
+      { id: "timber", name: "Лесовоз", at: 125, n: 11, look: ["walker", "farmer", "citizen"] },
+      { id: "bar", name: "Шлагбаум", at: 250, n: 11, look: ["cop", "walker", "citizen"] },
+      { id: "boxes", name: "Контейнеры", at: 375, n: 11, look: ["walker", "heavy", "citizen", "walker"] },
+      { id: "crane", name: "Кран", at: 495, n: 11, look: ["heavy", "walker", "cop"] },
     ],
     field: [[60, 185, 13, ["log", "tree", "stump"]], [185, 310, 14, ["barrier", "pallets", "drum"]], [310, 440, 14, ["box", "crates", "pallets", "barrier"]], [440, 570, 13, ["drum", "pipe", "crates", "box"]]],
   },
   hospital: {
-    id: "hospital", from: 0, to: 6, by: "car", after: "town", length: 680, hard: 0.5, wild: ["leaper", "bloater"], link: "Больница связана с домом.",
+    id: "hospital", from: 0, to: 6, by: "car", after: "town", length: 680, hard: 0.5, wild: ["leaper", "bloater"],
     groups: [
       { id: "ambulance", name: "Скорая", at: 145, n: 15, look: ["medic", "patient", "citizen"] },
       { id: "stop", name: "Остановка", at: 285, n: 15, look: ["citizen", "patient", "citizen"] },
@@ -120,63 +120,63 @@ export const ROADS = {
     field: [[60, 210, 14, ["wreck", "tyres", "barrier"]], [210, 350, 14, ["wreck", "wreck", "crates"]], [350, 490, 12, ["barrier", "barrier", "wreck", "tyres"]], [490, 640, 13, ["crates", "barrier", "pallets"]]],
   },
   town: {
-    id: "town", from: 0, to: 5, by: "moto", after: "farm", length: 740, hard: 0.65, wild: ["leaper", "bloater"], link: "Городок связан с домом.",
+    id: "town", from: 0, to: 5, by: "moto", after: "farm", length: 740, hard: 0.65, wild: ["leaper", "bloater"],
     groups: [
-      { id: "crash", name: "Авария", at: 155, n: 18, look: ["citizen", "walker", "citizen", "cop"] },
-      { id: "board", name: "Щит", at: 310, n: 18, look: ["citizen", "walker", "citizen"] },
-      { id: "bus", name: "Автобус", at: 465, n: 18, look: ["citizen", "citizen", "walker"] },
-      { id: "wall", name: "Баррикада", at: 620, n: 18, look: ["cop", "citizen", "cop", "walker"] },
+      { id: "crash", name: "Авария", at: 155, n: 14, look: ["citizen", "walker", "citizen", "cop"] },
+      { id: "board", name: "Щит", at: 310, n: 14, look: ["citizen", "walker", "citizen"] },
+      { id: "bus", name: "Автобус", at: 465, n: 14, look: ["citizen", "citizen", "walker"] },
+      { id: "wall", name: "Баррикада", at: 620, n: 14, look: ["cop", "citizen", "cop", "walker"] },
     ],
     field: [[60, 230, 13, ["wreck", "wreck", "barrier"]], [230, 390, 13, ["wreck", "tyres", "crates"]], [390, 540, 12, ["wreck", "barrier", "wreck"]], [540, 700, 12, ["wreck", "barrier", "tyres", "crates"]]],
   },
   // Where the pines end: a forest road between old oaks.
   oak: {
-    id: "oak", from: 0, to: 9, by: "cycle", after: "bor", length: 560, hard: 0.25, wild: ["leaper"], link: "Дубовый лес связан с домом.",
+    id: "oak", from: 0, to: 9, by: "cycle", after: "bor", length: 560, hard: 0.25, wild: ["leaper"],
     groups: [
-      { id: "ford", name: "Брод", at: 118, n: 12, look: ["walker", "farmer", "citizen"] },
-      { id: "trunk", name: "Упавший дуб", at: 232, n: 12, look: ["farmer", "walker", "walker"] },
-      { id: "caravan", name: "Трейлер", at: 348, n: 12, look: ["citizen", "walker", "citizen"] },
-      { id: "stand", name: "Засидка", at: 462, n: 12, look: ["walker", "heavy", "farmer"] },
+      { id: "ford", name: "Брод", at: 118, n: 9, look: ["walker", "farmer", "citizen"] },
+      { id: "trunk", name: "Упавший дуб", at: 232, n: 9, look: ["farmer", "walker", "walker"] },
+      { id: "caravan", name: "Трейлер", at: 348, n: 9, look: ["citizen", "walker", "citizen"] },
+      { id: "stand", name: "Засидка", at: 462, n: 9, look: ["walker", "heavy", "farmer"] },
     ],
     field: [[60, 175, 13, ["log", "stump", "tree"]], [175, 290, 13, ["log", "log", "tree", "rock"]], [290, 405, 14, ["tree", "stump", "crates"]], [405, 530, 13, ["tree", "tree", "log", "rail"]]],
   },
   // Along the ore railway, behind the first mines.
   deep: {
-    id: "deep", from: 0, to: 10, by: "cycle", after: "quarry", length: 640, hard: 0.35, wild: ["bloater"], link: "Глубокий рудник связан с домом.",
+    id: "deep", from: 0, to: 10, by: "cycle", after: "quarry", length: 640, hard: 0.35, wild: ["bloater"],
     groups: [
-      { id: "sidings", name: "Тупик", at: 135, n: 13, look: ["walker", "citizen", "walker"] },
-      { id: "wagons", name: "Вагонетки", at: 268, n: 13, look: ["walker", "heavy", "citizen"] },
-      { id: "slag", name: "Отвал", at: 402, n: 13, look: ["heavy", "walker", "farmer"] },
-      { id: "headframe", name: "Копёр", at: 535, n: 13, look: ["walker", "heavy", "walker"] },
+      { id: "sidings", name: "Тупик", at: 135, n: 11, look: ["walker", "citizen", "walker"] },
+      { id: "wagons", name: "Вагонетки", at: 268, n: 11, look: ["walker", "heavy", "citizen"] },
+      { id: "slag", name: "Отвал", at: 402, n: 11, look: ["heavy", "walker", "farmer"] },
+      { id: "headframe", name: "Копёр", at: 535, n: 11, look: ["walker", "heavy", "walker"] },
     ],
     field: [[60, 200, 14, ["rock", "pole", "drum"]], [200, 335, 13, ["tub", "tub", "rock", "pipe"]], [335, 470, 13, ["rock", "rock", "pipe"]], [470, 610, 14, ["tub", "pole", "rock", "crates"]]],
   },
   // Into the wood nobody comes back from. The fog is thicker there.
   black: {
-    id: "black", from: 0, to: 11, by: "moto", after: "oak", length: 900, hard: 0, link: "Чёрный лес связан с домом.",
+    id: "black", from: 0, to: 11, by: "moto", after: "oak", length: 900, hard: 0,
     groups: [
-      { id: "crosses", name: "Кресты", at: 185, n: 14, look: ["walker", "farmer", "walker"] },
-      { id: "swamp", name: "Гать", at: 375, n: 14, look: ["walker", "citizen", "walker"] },
-      { id: "masts", name: "Вышки", at: 565, n: 14, look: ["soldier", "walker", "walker"] },
-      { id: "gate", name: "Заслон", at: 755, n: 14, look: ["soldier", "walker", "heavy"] },
+      { id: "crosses", name: "Кресты", at: 185, n: 12, look: ["walker", "farmer", "walker"] },
+      { id: "swamp", name: "Гать", at: 375, n: 12, look: ["walker", "citizen", "walker"] },
+      { id: "masts", name: "Вышки", at: 565, n: 12, look: ["soldier", "walker", "walker"] },
+      { id: "gate", name: "Заслон", at: 755, n: 12, look: ["soldier", "walker", "heavy"] },
     ],
     field: [[70, 275, 16, ["tree", "tree", "log"]], [275, 470, 16, ["log", "stump", "tree"]], [470, 660, 17, ["tree", "barrier", "rock"]], [660, 850, 16, ["tree", "barrier", "log", "crates"]]],
   },
   // The old road of the army, from the quarry to the bunker. Only the motorcycle gets that far.
   bunker: {
-    id: "bunker", from: 2, to: 7, by: "moto", length: 900, hard: 0, link: "Бункер связан с карьером.",
+    id: "bunker", from: 2, to: 7, by: "moto", length: 900, hard: 0,
     groups: [
-      { id: "post", name: "КПП", at: 185, n: 13, look: ["soldier", "walker", "citizen"] },
-      { id: "column", name: "Сгоревшая колонна", at: 375, n: 13, look: ["walker", "soldier", "citizen"] },
-      { id: "hedgehogs", name: "Ежи", at: 565, n: 13, look: ["soldier", "medic", "walker"] },
-      { id: "lights", name: "Прожекторы", at: 755, n: 13, look: ["soldier", "walker", "walker"] },
+      { id: "post", name: "КПП", at: 185, n: 12, look: ["soldier", "walker", "citizen"] },
+      { id: "column", name: "Сгоревшая колонна", at: 375, n: 12, look: ["walker", "soldier", "citizen"] },
+      { id: "hedgehogs", name: "Ежи", at: 565, n: 12, look: ["soldier", "medic", "walker"] },
+      { id: "lights", name: "Прожекторы", at: 755, n: 12, look: ["soldier", "walker", "walker"] },
     ],
     field: [[70, 275, 17, ["barrier", "tyres", "drum"]], [275, 470, 16, ["wreck", "tyres", "crates"]], [470, 660, 18, ["barrier", "pallets", "rock"]], [660, 850, 17, ["drum", "crates", "barrier", "pipe"]]],
   },
   // The old motorway to the trading city. Only the car gets that far, and the first time it has no ram: so there are longer breaks
   // between them here, and fewer big ones.
   city: {
-    id: "city", from: 4, to: 8, by: "car", length: 1100, hard: 0, mild: { air: 2.2, big: 0.03, rows: 0.05, few: 0.8 }, link: "Торговый город связан с фермой.",
+    id: "city", from: 4, to: 8, by: "car", length: 1100, hard: 0, mild: { air: 2.2, big: 0.03, rows: 0.05, few: 0.8 },
     groups: [
       { id: "jam", name: "Пробка", at: 230, n: 18, look: ["citizen", "citizen", "walker"] },
       { id: "span", name: "Мост", at: 460, n: 18, look: ["citizen", "cop", "walker"] },
@@ -187,7 +187,7 @@ export const ROADS = {
   },
   // The straight road of concrete to the old airfield, through fields of dry grass. As with the trading city only the car gets that far.
   air: {
-    id: "air", from: 4, to: 12, by: "car", length: 1200, hard: 0, mild: { air: 2.2, big: 0.03, rows: 0.05, few: 0.8 }, link: "Аэродром связан с фермой.",
+    id: "air", from: 4, to: 12, by: "car", length: 1200, hard: 0, mild: { air: 2.2, big: 0.03, rows: 0.05, few: 0.8 },
     groups: [
       { id: "beacons", name: "Огни", at: 250, n: 16, look: ["walker", "farmer", "citizen"] },
       { id: "glider", name: "Планёр", at: 500, n: 16, look: ["citizen", "farmer", "walker"] },
@@ -297,11 +297,13 @@ export const opensWith = (road) => Object.values(ROADS).filter((r) => isRun(r) &
 // between two shots. calm: after so many seconds without a shot the next one always hits. noisy: how far a shot is heard.
 // tour: the road is free, and he rides the last stretch of it for the joy of it. Nothing can happen to him there: no tree stands
 // in his way, nobody gets hold of him, no blow counts. TOUR: so many seconds. kit: what hangs on his motorcycle.
+// On the bicycle and on the motorcycle a road that is not free is a chase with rules of its own, see chase.js. first: his very first one.
 export const TOUR = 12;
-export function startRun(s, road, back = false, seed = 1, { by = "", knife = false, hp = 100, max = 100, armor = 0, rise = false, quick = 1, aim = null, rate = 0, calm = 0, noisy = 13, smooth = 1, car = null, kit = null, tour = false } = {}) {
+export function startRun(s, road, back = false, seed = 1, { by = "", knife = false, hp = 100, max = 100, armor = 0, rise = false, quick = 1, aim = null, rate = 0, calm = 0, noisy = 13, smooth = 1, car = null, kit = null, tour = false, first = false } = {}) {
   // mild: what is different on this road for the car, so that it gets there without a ram as well. calm: the same for his feet,
   // on the very first road, where he has nothing to shoot with yet.
   let feel = feelOf(road, by, car?.kit || kit), soft = feel.car ? road.mild : feel === RUN ? road.calm : null; if (soft) feel = { ...feel, ...soft };
+  if (!tour && !feel.car && feel.speed > 8) feel = ridden(feel, kit);
   const rnd = dice(seed * 7919 + 13), living = left(s, road).reduce((a, b) => a + b, 0), share = living / total(road);
   const run = {
     id: "run" + seed, road: road.id, by, back, smooth, m: 0, x: 0, vx: 0, hp: Math.max(1, Math.min(max, hp)), max, armor, rise, quick, mercy: 0, balm: 0, cure: null, gait: 1, slow: 0, t: 0, wait: 0, shots: 0, aim, rate: rate || RUN.rate, calm, noisy, last: -1e3, luck: dice(seed ^ 0x5bd1e995), knife: knife ? 1 : 0, held: null, killed: [], state: "run", free: false,
@@ -311,7 +313,7 @@ export function startRun(s, road, back = false, seed = 1, { by = "", knife = fal
   };
   // Big ones wait for a motorcycle on every road, but only half as much stands in its way that nobody gets over. pace: the part of its speed it has now, off: he lies on the ground.
   // The two special kinds are meant for his feet and for the bicycle.
-  if (feel.engine) Object.assign(run, { wild: [], kinds: [...run.kinds.filter((k) => k !== "heavy"), "heavy"], pace: 1, off: null, rammed: 0, thin: rnd() * feel.thin, things: run.things.filter((o, i, all) => !o.high || (back ? all.length - 1 - i : i) % 2) });
+  if (feel.engine) Object.assign(run, { wild: [], kinds: [...run.kinds.filter((k) => k !== "heavy"), "heavy"], pace: 1, off: null, rammed: 0, thin: rnd() * (feel.thin || 0), things: run.things.filter((o, i, all) => !o.high || (back ? all.length - 1 - i : i) % 2) });
   // feel: how it drives. boost: seconds of fire that are left, cool: until the next ones.
   run.feel = feel;
   // The same fire for the motorcycle, with what hangs on it.
@@ -322,6 +324,7 @@ export function startRun(s, road, back = false, seed = 1, { by = "", knife = fal
     Object.assign(run, { tour: true, from, m: from, living: 0, dense: 0, next: Infinity, wild: [], things: feel.car ? run.things.filter((o) => SOFT.includes(o.k) && o.z > from + 20) : [] });
     stroll(run, road, feel, from);
   }
+  if (feel.chase) beginChase(run, road, feel, first);
   ahead(run, road, feel);
   return run;
 }
@@ -329,11 +332,11 @@ export function startRun(s, road, back = false, seed = 1, { by = "", knife = fal
 function ahead(run, road, feel) {
   while (run.next - run.m < feel.lay) {
     let n = 0;
-    for (let i = 0; i < run.near.length; i++) { const f = run.near[i]; if (f.z > run.m - 4 || f.do === "chase") run.near[n++] = f; }
+    for (let i = 0; i < run.near.length; i++) { const f = run.near[i]; if (f.z > run.m - 4) run.near[n++] = f; }
     run.near.length = n;
     run.alive = 0;
-    // How many stand on the stretch before the next piece: as far as he has laid it out, or only as far as feel.stretch says.
-    const from = Math.max(run.m, run.next - (feel.stretch || feel.lay)) - 1;
+    // How many stand on the stretch before the next piece.
+    const from = Math.max(run.m, run.next - feel.lay) - 1;
     for (const f of run.near) if (f.state !== "down" && f.z > from) run.alive++;
     lay(run, road, feel);
   }
@@ -349,21 +352,23 @@ export function fair(x, foes, time, feel = RUN) {
   return free.some(([a, b]) => b - a >= feel.room - feel.touch && (x >= a && x <= b ? 0 : Math.min(Math.abs(a - x), Math.abs(b - x))) <= reach);
 }
 
-const say = (run, list, t, f) => list.push({ t, id: f?.id, side: f ? Math.sign(f.x - run.x) || 1 : 0 });
+export const say = (run, list, t, f) => list.push({ t, id: f?.id, side: f ? Math.sign(f.x - run.x) || 1 : 0 });
 // Whoever hears a shot turns round and comes.
 function wake(run, x, z, far, tell) {
   for (const f of run.near) if (["stand", "drift", "lie"].includes(f.do) && f.state !== "down" && Math.hypot(f.x - x, f.z - z) < far) { f.do = f.do === "lie" ? "rise" : "turn"; f.t = 0; f.deaf = false; tell("wake", f); }
 }
-function drop(run, f) {
+export function drop(run, f) {
   f.state = "down";
   f.fell = f.z;
   run.killed.push(f.id);
-  // The last one of this road: nobody else has a heart for it. They all turn away.
+  // That was the last one of this road: from the next time on it is free. This run he plays to its end all the same, and nobody makes way for him.
   if (run.living && run.killed.length >= run.living) run.free = true;
 }
 // One step of the clock. input: dir -1, 0 or 1, shoot with the id of a zombie, stab while one of them
 // holds the hero, heal with what a bandage gives. Returns what happened.
-export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, heal = 0, long = 0, boost = false } = {}, dt = RUN.step) {
+export function stepRun(run, input = {}, dt = RUN.step) {
+  if (run.chase) return stepChase(run, input, dt);
+  const { dir = 0, shoot = null, armed = 0, stab = false, heal = 0, long = 0, boost = false } = input;
   const out = [], road = ROADS[run.road], feel = run.feel || feelOf(road, run.by), { car } = run, fire = feel.car ? car : run.trim;
   if (run.state !== "run") return out;
   run.t += dt;
@@ -467,9 +472,8 @@ export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, h
   for (const f of run.near) {
     if (f.state === "down" || f.state === "past") continue;
     const away = f.z - run.m, fx = f.x, fz = f.z;
-    if (run.free) { f.x += Math.sign(f.x - run.x || 1) * 1.4 * dt; f.state = f.state === "hidden" ? "hidden" : "seen"; if (away < -1) f.state = "past"; else if (away < feel.appear && f.state === "hidden") f.state = "seen"; continue; }
-    if (away < -1.1 && (f.do !== "chase" || f.t > 5.2)) { f.state = "past"; say(run, out, "past", f); continue; }
-    if (f.state === "hidden" && away <= feel.appear && f.do !== "chase") { f.state = "seen"; say(run, out, "seen", f); }
+    if (away < -1.1) { f.state = "past"; say(run, out, "past", f); continue; }
+    if (f.state === "hidden" && away <= feel.appear) { f.state = "seen"; say(run, out, "seen", f); }
     act(run, f, away, feel, dt, tell);
     if (f.state === "hidden") continue;
     if (away > -1.2 && away < 1.2 && !f.hit && f.state === "grab") f.least = Math.min(f.least, Math.abs(run.x - f.x));
@@ -492,7 +496,7 @@ export function stepRun(run, { dir = 0, shoot = null, armed = 0, stab = false, h
 }
 // He is off: what it costs, and that he lies there for a while. Armour is made for teeth: against the ground and against his
 // own handlebar it helps only half as much.
-function fall(run, out, f, feel) {
+export function fall(run, out, f, feel) {
   const n = Math.max(1, Math.round(feel.fall * (feel.hurt || 1) * (1 - run.armor / 200)));
   run.hp = Math.max(0, run.hp - n);
   Object.assign(run, { off: { t: 0, id: f.id }, vx: 0 });
@@ -503,7 +507,7 @@ function fall(run, out, f, feel) {
 }
 // He rides into somebody. A small one flies aside and stays there, a big one throws him, unless there is a ram before the wheel or fire
 // in the pipes: then he flies as well, high and far. True when he is off.
-function ram(run, out, f, feel) {
+export function ram(run, out, f, feel) {
   const { kit, boost } = run.trim, huge = f.look === "heavy", hot = boost > 0, big = huge && !kit.ram && !hot, n = run.tour || hot ? 0 : Math.max(1, Math.round((huge ? feel.shove : feel.ram) * (feel.hurt || 1) * (1 - run.armor / 200)));
   f.flung = Math.sign(f.x - run.x) || f.side;
   if (!big) { drop(run, f); run.rammed++; if (huge || hot) Object.assign(f, { over: 0, high: huge ? 1.3 : 0.9, speed: huge ? 1.28 : run.pace }); }
@@ -518,7 +522,7 @@ function ram(run, out, f, feel) {
   return false;
 }
 // He bursts and takes everybody around him along. Too near, and the hero gets his share.
-function blast(run, out, f) {
+export function blast(run, out, f) {
   say(run, out, "blast", f);
   for (const o of run.near) if (o.state !== "down" && o.state !== "past" && o !== f && Math.hypot(o.x - f.x, o.z - f.z) < WILD.blast) { drop(run, o); say(run, out, "torn", o); }
   if (f.z - run.m > WILD.clear || run.mercy > 0) return;
@@ -537,11 +541,11 @@ function bite(run, out, f, part = 1) {
   if (!run.hp && run.rise) { run.rise = false; run.hp = Math.round(run.max / 2); say(run, out, "rise"); }
 }
 // The shortest way of the origin to the straight line between two points.
-function gap(ax, az, bx, bz) {
+export function gap(ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz, t = l ? Math.max(0, Math.min(1, -(ax * dx + az * dz) / l)) : 0;
   return Math.hypot(ax + dx * t, az + dz * t);
 }
-export const canShoot = (run, f) => { const away = f.z - run.m; return !run.feel?.car && (f.state === "seen" || f.state === "grab") && away > 0 && away <= feelOf(ROADS[run.road], run.by).range && f.do !== "lurk"; };
+export const canShoot = (run, f) => { const away = f.z - run.m; return !run.feel?.car && (f.state === "seen" || f.state === "grab") && away > (run.chase ? 2.2 : 0) && away <= (run.chase ? run.feel : feelOf(ROADS[run.road], run.by)).range && f.do !== "lurk"; };
 
 // The end of an attempt. Only a run to the far end counts, and it counts once. Everybody he has got is one less, around
 // the landmark where he fell or, if nobody is left there, around the next one.

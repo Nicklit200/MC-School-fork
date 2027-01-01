@@ -25,7 +25,8 @@ export const PACK = 5;
 // The largest there is: so many places the list has for it.
 export const BIGPACK = 20;
 export const STORE = 15;
-// So many shots are left in the first pistol of the game: enough for the first road, if he aims a little.
+// So many shots are left in the first pistol of the game: enough for the first road, if he aims a little. It is old and worn, what he makes
+// himself later is good for many times as many.
 export const GIFT = 20;
 export const ROW = 5;
 // Skills: what they do for him is in skills.js.
@@ -53,10 +54,12 @@ export const leftOf = (o) => { const all = ITEMS[o?.k]?.wear; return !o ? 0 : al
 
 export function fresh() {
   return {
-    v: 2, story: 3, begun: BEGUN, cleared: 1, rides: 1, parts: 1, arms: 2, crafts: 1, look: null, zone: 0, x: WAKE[0], z: WAKE[1], l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
+    v: 2, story: 3, begun: BEGUN, cleared: 1, rides: 1, parts: 1, arms: 3, crafts: 1, look: null, zone: 0, x: WAKE[0], z: WAKE[1], l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
     skills: {}, risen: false,
     // Which skills these are: since the second edition there are eight, see retrain().
     learns: 2,
+    // Every time he makes something is counted from the beginning, see table.js.
+    tenth: 1,
     // Whoever dies out there loses his backpack: in this game that has been so from the beginning, see restore().
     mortal: 1,
     bag: Array(POCKETS + BIGPACK + ROW).fill(null),
@@ -592,7 +595,7 @@ export function restore(raw, oldRaw) {
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
-      return check(settleIn(handy(recall(settleWild(rigged(saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell(reforge(fit(retrain({ ...base, estate: undefined, story: 1, cleared: 0, rides: 0, parts: 0, plans: null, cycle: null, rig: null, pace: 1, arms: 1, learns: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }))))), { put, slotCount })))))))))))));
+      return check(settleIn(handy(recall(settleWild(rigged(saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell(reforge(fit(retrain({ ...base, estate: undefined, story: 1, cleared: 0, rides: 0, parts: 0, plans: null, cycle: null, rig: null, pace: 1, arms: 1, learns: 1, tenth: 0, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }))))), { put, slotCount })))))))))))));
     }
   } catch { /* A damaged save starts a new game. */ }
   try {

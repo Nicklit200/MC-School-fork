@@ -145,7 +145,7 @@ export const ITEMS = {
   wheel: { name: "Велосипедное колесо", max: 4, note: "На велосипед нужно два. Их снимают со старых велосипедов." },
   chain: { name: "Велосипедная цепь", max: 2, note: "Без неё педали крутятся впустую. Ищите на старых велосипедах." },
   // The rest of the bicycle, see rig.js: three more to be found, two he makes himself.
-  bikeframe: { name: "Рама велосипеда", max: 1, note: "С неё всё начинается. Её ставят на подставку дома." },
+  bikeframe: { name: "Рама велосипеда", max: 1, note: "С неё всё начинается. Дома её прислоняют к стене." },
   bikebar: { name: "Руль велосипеда", max: 1, note: "Со звонком. Ищите на старых велосипедах." },
   bikeseat: { name: "Седло велосипеда", max: 1, note: "Кожа потёрта, пружины целы. Ищите на старых велосипедах." },
   // one: he needs only one of it. With a name: for that thing, and what sits on it already counts as well, see hasOne().
@@ -158,13 +158,13 @@ export const ITEMS = {
   // Guns need no rounds. wear: how often a new one can fire, then it breaks. aim: how many shots of a hundred hit,
   // fade: how many of those are lost at the far end of its range. she: for the grammar.
   zipgun: { name: "Самопал", slot: "gun", dmg: 36, rate: 1.1, range: 8, aim: 60, wear: 8, sound: "pop", note: "Деревяшка, болт и изолента. Бьёт куда попало и быстро разваливается, зато собирается руками где угодно." },
-  pistol: { name: "Пистолет", slot: "gun", dmg: 40, rate: 0.4, range: 10, aim: 70, wear: 50, note: "Лёгкий и быстрый. Шум слышат все вокруг." },
-  shotgun: { name: "Дробовик", slot: "gun", dmg: 62, rate: 1.1, range: 6.5, aim: 92, fade: 36, spread: 0.42, wear: 24, note: "Вблизи не промахнётся и заденет сразу нескольких. Издалека толку мало." },
-  rifle: { name: "Винтовка", slot: "gun", dmg: 58, rate: 0.75, range: 13, aim: 84, fade: 8, pierce: 2, wear: 45, she: true, note: "Дальний бой. Пуля пробивает двоих." },
-  crossbow: { name: "Арбалет", slot: "gun", dmg: 55, rate: 1.1, range: 11, aim: 84, fade: 10, quiet: true, sound: "bow", wear: 35, note: "Стреляет почти бесшумно. По врагу, который вас не видит, бьёт вдвое сильнее." },
-  smg: { name: "Автомат", slot: "gun", dmg: 27, rate: 0.13, range: 11, aim: 68, auto: true, sound: "burst", wear: 180, note: "Стреляет очередью, пока держите кнопку." },
+  pistol: { name: "Пистолет", slot: "gun", dmg: 40, rate: 0.4, range: 10, aim: 70, wear: 130, note: "Лёгкий, быстрый и служит долго. Шум слышат все вокруг." },
+  shotgun: { name: "Дробовик", slot: "gun", dmg: 62, rate: 1.1, range: 6.5, aim: 92, fade: 36, spread: 0.42, wear: 45, note: "Вблизи не промахнётся и заденет сразу нескольких. Издалека толку мало." },
+  rifle: { name: "Винтовка", slot: "gun", dmg: 58, rate: 0.75, range: 13, aim: 84, fade: 8, pierce: 2, wear: 75, she: true, note: "Дальний бой. Пуля пробивает двоих." },
+  crossbow: { name: "Арбалет", slot: "gun", dmg: 55, rate: 1.1, range: 11, aim: 84, fade: 10, quiet: true, sound: "bow", wear: 60, note: "Стреляет почти бесшумно. По врагу, который вас не видит, бьёт вдвое сильнее." },
+  smg: { name: "Автомат", slot: "gun", dmg: 27, rate: 0.13, range: 11, aim: 68, auto: true, sound: "burst", wear: 260, note: "Стреляет очередью, пока держите кнопку." },
   // Only the armourer on the roof of the trading city has these.
-  carbine: { name: "Тихий карабин", slot: "gun", dmg: 66, rate: 0.8, range: 14, aim: 90, fade: 6, pierce: 2, quiet: true, sound: "bow", wear: 60, note: "На стволе глушитель. Бьёт дальше винтовки, а слышно не дальше соседней комнаты." },
+  carbine: { name: "Тихий карабин", slot: "gun", dmg: 66, rate: 0.8, range: 14, aim: 90, fade: 6, pierce: 2, quiet: true, sound: "bow", wear: 90, note: "На стволе глушитель. Бьёт дальше винтовки, а слышно не дальше соседней комнаты." },
   minigun: { name: "Миниган", slot: "gun", dmg: 25, rate: 0.07, range: 11, aim: 64, auto: true, spin: 0.8, slow: 0.4, pierce: 2, sound: "burst", wear: 500, heavy: true, note: "Раскручивается почти секунду, зато косит толпу. Тяжёлый: в поход его не взять, он для Орды у дома." },
   axe: { name: "Топор", slot: "weapon", dmg: 16, rate: 0.7, reach: 1.7, wear: 45, note: "Рубит деревья. При добыче герой сам берёт его из рюкзака." },
   pick: { name: "Кирка", slot: "weapon", she: true, dmg: 15, rate: 0.75, reach: 1.7, wear: 45, note: "Разбивает валуны и железные жилы. При добыче герой сам берёт её из рюкзака." },
@@ -330,8 +330,8 @@ export const RECIPES = {
   titanarmor: { cost: { titanbar: 4, armorplate: 2, kevlar: 4, hide: 2 }, at: "smithy", who: "gunsmith", order: true },
   cararmor: { cost: { armorplate: 4, plate: 4, bolts: 8 }, at: "smithy", who: "gunsmith", order: true },
   powder: { cost: { sulfur: 1, coal: 1 }, at: "gunbench", n: 3 },
-  // What the rounds used to cost is in the gun itself.
-  pistol: { cost: { tube: 1, receiver: 1, spring: 1, birchplank: 1, copperbar: 3, powder: 6 }, at: "gunbench" },
+  // An ordinary pistol: four things, and it lasts long once it is made. In the bigger ones is also what their rounds used to cost.
+  pistol: { cost: { tube: 1, receiver: 1, spring: 1, birchplank: 1 }, at: "gunbench" },
   shotgun: { cost: { tube: 2, receiver: 1, spring: 1, birchplank: 3, copperbar: 3, powder: 6 }, at: "gunbench" },
   rifle: { cost: { tube: 2, receiver: 2, spring: 2, oakplank: 3, copperbar: 4, powder: 8 }, at: "gunbench" },
   // "lvl" is the level the station needs.
@@ -541,14 +541,14 @@ export const ZONES = [
   { name: "Старый дом", to: "До дома", here: "Туман позади", risk: "Дом", info: "Крыша над головой, колодец и костёр", at: [50, 51], marks: ["tree", "rock", "crate"] },
   { name: "Сосновый бор", to: "До бора", here: "Вы в Сосновом бору", risk: "Легко", info: "Сосны, берёзы, олени и чуть железа", at: [32, 29], marks: ["birch", "tree", "ore", "deer", "wolf", "zombie", "crate", "rock"] },
   { name: "Ржавый карьер", to: "До карьера", here: "Вы в карьере", risk: "Средне", info: "Железо, медь и уголь", at: [70, 26], marks: ["ore", "copper", "coal", "rock", "zombie", "wolf", "crate", "tree"] },
-  { name: "Грузовое депо", to: "До депо", here: "Вы в депо", risk: "Опасно", info: "Платы для рации и Смотритель", at: [15, 12], marks: ["crate", "zombie", "friend", "tree"] },
+  { name: "Грузовое депо", to: "До депо", here: "Вы в депо", risk: "Сложно", info: "Платы для рации и Смотритель", at: [15, 12], marks: ["crate", "zombie", "friend", "tree"] },
   { name: "Тихая ферма", to: "До фермы", here: "Вы на ферме", risk: "Средне", info: "Дубы, кукуруза, яблоки, мёд, детали и погреб с припасами", at: [29, 71], marks: ["oak", "zombie", "wolf", "locked", "stairs", "tree", "rock"] },
   { name: "Пустой городок", to: "До городка", here: "Вы в городке", risk: "Смертельно", info: "Толпы сильных зомби. Без брони не выжить", at: [85, 85], marks: ["maple", "zombie", "locked", "stairs", "crate"] },
   { name: "Старая больница", to: "До больницы", here: "Вы у больницы", risk: "Смертельно", info: "Лекарства, броня военных и тот, с кого всё началось", at: [67, 69], marks: ["maple", "zombie", "locked", "stairs", "crate", "tree", "rock"] },
   { name: "Старый бункер", to: "До бункера", here: "Вы у бункера", risk: "Смертельно", info: "Три этажа под землёй, без света. Внутри солдаты", at: [88, 46], marks: ["zombie", "locked", "stairs", "crate"] },
   { name: "Торговый город", to: "До торгового города", here: "Вы у торгового города", risk: "Смертельно", info: "Двенадцать магазинов, на крыше живой рынок", at: [87.5, 57.4], marks: ["zombie", "locked", "stairs", "crate", "friend"] },
-  { name: "Дубовый лес", to: "До дубового леса", here: "Вы в дубовом лесу", risk: "Опасно", info: "Дубы, волки и брошенные машины", at: [22, 40], marks: ["oak", "birch", "tree", "zombie", "wolf", "crate", "rock"] },
-  { name: "Глубокий рудник", to: "До рудника", here: "Вы на руднике", risk: "Опасно", info: "Свинец, сера и титан", at: [78, 36], marks: ["lead", "sulfur", "coal", "ore", "rock", "zombie", "crate"] },
+  { name: "Дубовый лес", to: "До дубового леса", here: "Вы в дубовом лесу", risk: "Сложно", info: "Дубы, волки и брошенные машины", at: [22, 40], marks: ["oak", "birch", "tree", "zombie", "wolf", "crate", "rock"] },
+  { name: "Глубокий рудник", to: "До рудника", here: "Вы на руднике", risk: "Сложно", info: "Свинец, сера и титан", at: [78, 36], marks: ["lead", "sulfur", "coal", "ore", "rock", "zombie", "crate"] },
   { name: "Чёрный лес", to: "До чёрного леса", here: "Вы в чёрном лесу", risk: "Смертельно", info: "Клёны и туман. Без хорошего оружия не ходят", at: [12, 60], marks: ["maple", "oak", "zombie", "wolf", "crate", "rock"] },
   { name: "Старый аэродром", to: "До аэродрома", here: "Вы на аэродроме", risk: "Смертельно", info: "Полоса, где «Гром» разгонится, дюраль и бензин", at: [80, 82], marks: ["zombie", "locked", "stairs", "crate"] }
 ];
@@ -631,7 +631,7 @@ export const CHAPTERS = [
   // being, whoever it is and wherever he was found, see inventory.js.
   { title: "Голос в эфире", part: "Люди", story: "Всё своими руками, и конца этому не видно. А приёмник по ночам хрипит чужим голосом: где-то в депо живой человек.", steps: [
     { say: "Его заперли. Без лома замок не сбить.", tasks: [t("craft:crowbar", 1, "Выковать лом у печи", "craft:crowbar")] },
-    { tasks: [t("once:saddle", 1, "Сесть на велосипед", "bike"), t("zone:3", 1, "Доехать до грузового депо", "zone:3")] },
+    { tasks: [t("zone:3", 1, "Доехать до грузового депо", "zone:3")] },
     { tasks: [t("with:out", 1, "Вызволить человека", "voice")] },
     { tasks: [t("with:home", 1, "Привести его домой", "zone:0")] },
     { tasks: [t("with:place", 1, "Сказать ему, где он будет спать", "guest")] },
@@ -641,10 +641,10 @@ export const CHAPTERS = [
     { say: "Аптечки, вода, оружие. Проверю всё ещё раз.", tasks: [t("kill:boss", 1, "Победить Смотрителя", "boss:3"), t("get:chip", 3, "Найти платы", "cache:3")] },
   ] },
   { title: "Оружейник", story: "Огнестрел в магазине не купишь. Его придётся собрать по частям.", steps: [
-    { say: "Для стали нужен уголь, для пистолета медь.", tasks: [t("get:coal", 6, "Добыть уголь в карьере", "coal:2"), t("get:copper", 6, "Добыть медь в карьере", "copper:2")] },
+    { say: "Пистолет из стали, а для стали нужен уголь.", tasks: [t("get:coal", 6, "Добыть уголь в карьере", "coal:2")] },
     { tasks: [t("craft:steel", 2, "Сварить сталь в печи", "craft:steel")] },
     { tasks: [t("build:gunbench", 1, "Построить оружейный верстак", "build:gunbench")] },
-    { say: "Ствол, затвор, пружина. Соберу как конструктор.", tasks: [t("craft:pistol", 1, "Собрать пистолет из частей", "craft:pistol"), t("craft:powder", 3, "Смешать порох из серы и угля", "craft:powder")] },
+    { say: "Ствол, затвор, пружина. Соберу как конструктор.", tasks: [t("craft:pistol", 1, "Собрать пистолет из частей", "craft:pistol")] },
   ] },
   { title: "Мотор", story: "Дальше дубового леса на велосипеде не уехать. Мотоцикл можно собрать и самому, были бы детали.", steps: [
     // From small parts that lie in boxes everywhere: this many of them, and he knows what they are good for. Two steps, as before.

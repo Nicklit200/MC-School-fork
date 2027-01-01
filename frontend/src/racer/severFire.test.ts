@@ -57,16 +57,16 @@ describe('Sever campfire', () => {
     for (const n of [0, -1, NaN]) expect([fire.roast(camp([['meat', 2], ['log', 2]]), n)], String(n)).toEqual([0])
   })
 
-  it('takes meat and wood from the shelves as well, and gives the roast into his hands', () => {
+  it('takes meat and wood from the shelves as well, and lays the roast there', () => {
     const s = camp()
     s.chest[3] = { k: 'meat', n: 4 } as never
     s.chest[5] = { k: 'birchlog', n: 2 } as never
-    expect([fire.roast(s, 4), counts(s), inv.sumOf(s.bag, 'roast')]).toEqual([4, [0, 0, 2, 4], 4])
-    // The backpack is full: then it lies on the shelves. Everything is full: then nothing happens at all.
+    expect([fire.roast(s, 4), inv.sumOf(s.chest, 'roast'), inv.sumOf(s.bag, 'roast')]).toEqual([4, 4, 0])
+    // Everything is full: then nothing happens at all.
     s.bag.fill({ k: 'stone', n: 20 } as never)
     s.chest[3] = { k: 'meat', n: 4 } as never
     s.chest[5] = { k: 'birchlog', n: 2 } as never
-    expect([fire.roast(s, 2), inv.sumOf(s.chest, 'roast')]).toEqual([2, 2])
+    expect([fire.roast(s, 2), inv.sumOf(s.chest, 'roast')]).toEqual([2, 6])
     s.chest = s.chest.map((o: any) => o || { k: 'stone', n: 20 }) as never
     first(s, 'roast').n = ITEMS.roast.max
     const before = JSON.stringify(s)

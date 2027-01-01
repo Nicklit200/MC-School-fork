@@ -94,9 +94,8 @@ describe('Sever fields in the fog', () => {
     const twice = [1, 2].map(() => { const { run } = go(quarry, { seed: 5 }); return [run.m, run.x, run.hp, run.foes.length] })
     expect(twice[0]).toEqual(twice[1])
     // All kinds of trouble come up somewhere.
-    for (const seed of [1, 2, 3, 4, 5, 6]) go(ROADS.oak, { seed, hp: 1e5, max: 1e5 }).run.song.forEach((n: string) => names.add(n))
-    // Two of them come only for a motorcycle, see severMoto.test.ts, and three only for a car, see severGrom.test.ts.
-    for (const seed of [1, 2, 3]) go(town, { seed, by: 'moto', hp: 1e5, max: 1e5 }).run.song.forEach((n: string) => names.add(n))
+    for (const seed of [1, 2, 3, 4, 5, 6]) go(ROADS.oak, { seed, by: 'foot', hp: 1e5, max: 1e5 }).run.song.forEach((n: string) => names.add(n))
+    // Four of them come only for a car, see severGrom.test.ts. Who rides has other company, see severChase.test.ts.
     for (const seed of [1, 2, 3]) go(town, { seed, by: 'grom', car: { hp: 100, kit: { ram: 1, plates: 1 } } }).run.song.forEach((n: string) => names.add(n))
     expect([...names].sort()).toEqual([...PATTERN_NAMES].sort())
   }, 60000)
@@ -105,9 +104,9 @@ describe('Sever fields in the fog', () => {
     for (const road of runs) for (const back of [false, true]) for (const dir of [0, -1, 1]) for (let seed = 1; seed <= 6; seed++) {
       const { run, first } = go(road, { dir, seed, back, armor: 17 })
       expect(run.state, `${road.id} ${back} ${dir} ${seed}`).toBe('lost')
-      // A motorcycle breaks through the first ones and falls later.
-      if (road.by === 'moto' || road.by === 'car') expect(run.m, `${road.id} ${back} ${dir} ${seed}`).toBeLessThan(road.length * 0.9)
-      else expect(first, `${road.id} ${back} ${dir} ${seed}`).toBeLessThan(road.by === 'foot' ? 80 : 130)
+      // A car breaks through the first ones and is stopped later. Who rides is caught from behind, and that takes its time.
+      if (road.by !== 'foot') expect(run.m, `${road.id} ${back} ${dir} ${seed}`).toBeLessThan(road.length * 0.9)
+      else expect(first, `${road.id} ${back} ${dir} ${seed}`).toBeLessThan(80)
     }
   })
 
@@ -359,7 +358,8 @@ describe('Sever things in the field', () => {
     }
   })
   it('never close the field, and turn round with him on the way back', () => {
-    for (const road of runs) for (let seed = 1; seed <= 5; seed++) {
+    // What stands along the way of a ride belongs to that ride, see severChase.test.ts.
+    for (const road of runs.filter((r) => ['foot', 'car'].includes(r.by))) for (let seed = 1; seed <= 5; seed++) {
       const there = startRun({}, road, false, seed), back = startRun({}, road, true, seed)
       expect(there.things.length).toBeGreaterThan(20)
       for (const run of [there, back]) for (const o of run.things) { expect(Math.abs(o.x) + o.w).toBeLessThan(widthAt(road, o.z, RUN.side)); expect(o.z).toBeGreaterThan(14) }
@@ -378,7 +378,7 @@ describe('Sever roads that get free', () => {
   }
   it('count everybody he gets, whoever it was, and only when he arrives', () => {
     const s = {}
-    expect(runs.map(total)).toEqual([16, 52, 40, 56, 60, 72, 48, 52, 56, 52, 72, 64])
+    expect(runs.map(total)).toEqual([16, 40, 20, 44, 60, 56, 36, 44, 48, 48, 72, 64])
     // The story asks for all of them on the first road, not for half.
     expect(STEPS.flatMap((v: any) => v.tasks).find((v: any) => v.key === 'clear:bor').n).toBe(total(bor))
     const lost = startRun(s, bor, false, 5)
@@ -407,15 +407,17 @@ describe('Sever roads that get free', () => {
     expect(one).toBeGreaterThan(all * 0.45)
   }, 60000)
 
-  it('are free for ever with the last one, and from that moment nobody bites', () => {
+  it('are free for ever with the last one, but this run he plays to its end: nobody makes way for him', () => {
     const s: any = { roads: { bor: { dead: everybody(bor).slice(1) } } }
     const run = startRun(s, bor, false, 3)
     while (!run.near.some((f: any) => canShoot(run, f))) stepRun(run)
     const f = run.near.find((v: any) => canShoot(run, v))
     stepRun(run, { shoot: f.id, armed: 1 })
     expect(run.free).toBe(true)
-    while (run.state === 'run') stepRun(run)
-    expect([run.state, run.hp >= 100 - 5 * RUN.knock]).toEqual(['done', true])
+    // They go on coming for him: whoever does not look where he runs is bitten as before.
+    const after: string[] = []
+    while (run.state === 'run') { run.hp = 100; for (const e of stepRun(run)) after.push(e.t) }
+    expect([run.state, after.includes('hurt') || after.includes('held')]).toEqual(['done', true])
     expect(finishRun(s, run)).toMatchObject({ killed: 1, freed: true })
     expect(isClear(s, bor)).toBe(true)
     expect(startRun(s, bor, false, 99).foes).toEqual([])
@@ -434,7 +436,7 @@ describe('Sever roads that get free', () => {
       for (const r of runs) expect(isClear(q, r), ids.join() + r.id).toBe(false)
     }
     // The same for a game that knows the wide fields already, when the district has grown.
-    const wide: any = { roads: { bor: { v: 2, of: 24, dead: Array.from({ length: 24 }, (_, i) => 'x' + i) }, quarry: { v: 2, of: 40, dead: everybody(quarry) } } }
+    const wide: any = { roads: { bor: { v: 2, of: 24, dead: Array.from({ length: 24 }, (_, i) => 'x' + i) }, quarry: { v: 2, of: 40, dead: Array.from({ length: 40 }, (_, i) => 'y' + i) } } }
     expect([4, 5, 6].filter((i) => !lockOf(wide, i))).toEqual([])
     widened(wide)
     expect([4, 5, 6].filter((i) => !lockOf(wide, i))).toEqual([4])
@@ -447,7 +449,7 @@ describe('Sever roads that get free', () => {
     expect(returned(s)).toBe(true)
     expect(s.fog).toBe(2)
     for (const r of runs) expect(isClear(s, r)).toBe(false)
-    expect([sum(left(s, bor)), sum(left(s, quarry))]).toEqual([16, 40])
+    expect([sum(left(s, bor)), sum(left(s, quarry))]).toEqual([16, 20])
     expect([1, 2, 3, 4, 5, 6].filter((i) => !lockOf(s, i))).toEqual([1, 2, 3, 4])
     expect(progressOf(s, bor).been).toBe(true)
     // What was closed opens as before.

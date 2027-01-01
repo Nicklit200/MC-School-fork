@@ -152,6 +152,37 @@ describe('Sever kits in the game', () => {
       for (const [c, n] of Object.entries(r.cost)) expect(have(c), c).toBe(before[c] - (n as number) + (t().given.left === c ? 1 : 0))
       expect(have(k)).toBeGreaterThan(had)
     })
+    it('goes as fast as he can, the seventh time: whatever he does counts at once, and nothing of it is lost', () => {
+      // Thumbs that are quicker than any human: a part flies over in three pictures, a seam takes eight, a blow comes every third one. When there is
+      // nothing for them to do they touch the glass all the same, and then the game has to be ready.
+      const swift = () => {
+        const hand = (p: At, type = 'pointermove') => robot.finger(type, p), tick = () => { t()?.step(1 / 60); return 1 / 60 }, go = (list: At[], n: number) => { let sec = 0; hand(list[0], 'pointerdown'); for (let i = 1; i <= n && t(); i++) { const u = (i / n) * (list.length - 1), j = Math.min(list.length - 2, Math.floor(u)), v = u - j; hand([list[j][0] + (list[j + 1][0] - list[j][0]) * v, list[j][1] + (list[j + 1][1] - list[j][1]) * v]); sec += tick() } if (t()) hand(list.at(-1)!, 'pointerup'); return sec + tick() }
+        let sec = 0
+        while (sec < 20 && g.table.on && t().phase !== 'won') {
+          const w = t().want
+          if (!w) { const c: At = [innerWidth / 2, innerHeight - 8]; hand(c, 'pointerdown'); hand(c, 'pointerup'); sec += tick(); continue }
+          if (w.how === 'drag') sec += go([w.from, w.to], 3)
+          else if (w.how === 'swipe') sec += go(w.path, 8)
+          else if (w.how === 'pull') sec += go([w.at, [w.at[0] + w.dir[0] * w.long * 1.1, w.at[1] + w.dir[1] * w.long * 1.1]], 3)
+          else if (w.how === 'turn') sec += go(Array.from({ length: 25 }, (_, i) => [w.at[0] + Math.cos(i * 0.5) * w.r, w.at[1] + Math.sin(i * 0.5) * w.r] as At), 12)
+          else if (w.how === 'hold') { const work = t().work; hand(w.at, 'pointerdown'); while (t()?.work === work && !work.over && sec < 20) sec += tick(); if (t()) hand(w.at, 'pointerup') }
+          else { hand(w.at, 'pointerdown'); hand(w.at, 'pointerup'); sec += tick() + tick() + tick() }
+        }
+        return sec
+      }
+      const first = (g.table.open(k), swift())
+      expect(t().bad).toBe(0)
+      t().shut(true)
+      clean()
+      for (const p of Object.keys(s.gear)) if (one.one && s.gear[p]?.k === k) s.gear[p] = null
+      s.count['table:' + k] = 6
+      expect(g.table.open(k)).toBe(true)
+      expect([t().pace, t().show]).toEqual([2, 0])
+      const seventh = swift()
+      expect([g.table.on, s.count['craft:' + k], s.count['clean:' + k]], 'after ' + seventh.toFixed(1) + ' s').toEqual([false, r.n || 1, 1])
+      // For them it is over in a moment the first time already. What the game would take for itself is what gets shorter.
+      expect(seventh, 'the first time ' + first.toFixed(2) + ' s').toBeLessThanOrEqual(Math.min(2.5, first + 0.05))
+    })
     it('goes together in one order and in no other', () => {
       g.table.open(k)
       const id = (i: number) => rules.PARTS[k][i][0], hand = (i: number) => { const a = t().from(id(i)) as At, b = t().to(id(i)) as At; robot.finger('pointerdown', a); for (let n = 1; n <= 20; n++) { robot.finger('pointermove', [a[0] + ((b[0] - a[0]) * n) / 20, a[1] + ((b[1] - a[1]) * n) / 20]); t().step(1 / 60) } robot.finger('pointerup', b); run(0.6) }

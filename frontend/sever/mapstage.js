@@ -103,7 +103,7 @@ export function createStage(R, { soil, state, shadow }) {
   sun.position.add(sun.target.position);
   return {
     scene, cam, sun,
-    size: { corners: heap.corners, faces: heap.faces },
+    size: { corners: heap.corners, faces: heap.faces }, ground: heap.ground,
     // x, z: the point in the middle, far: how far away the eye is, tilt: from how high it looks down.
     look(x, z, far, tilt = TILT, shift = 0) {
       cam.position.set(x + shift, Math.sin(tilt) * far, z + Math.cos(tilt) * far);

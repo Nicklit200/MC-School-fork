@@ -1,0 +1,90 @@
+/* He takes a car apart, see stripview.js. The picture is the place itself, this is only what lies over it: his backpack at the left edge, a
+   ring on everything that can be undone, the cross, one short line, a sign that shows his finger the way, and a red edge where somebody comes
+   from. --c: a cell of his backpack, --edge: where the column of it ends and the picture begins. */
+#strip { position: fixed; inset: 0; z-index: 12; color: #fff3dc; touch-action: none; overflow: hidden; cursor: grab; --c: clamp(38px, 10.8vh, 50px); --edge: 190px; }
+#strip:active { cursor: grabbing; }
+/* Behind his things it is darker, and a little around the rim of the picture. */
+#strip::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, #0a0806e0, #0a0806a8 calc(var(--edge) * 0.7), #0a080600 calc(var(--edge) * 1.4)), radial-gradient(ellipse 66% 92% at 62% 48%, transparent 56%, #0a080652 92%, #0a0806a0 122%); opacity: var(--k, 0); }
+/* Whatever else the game has on the screen waits. */
+.stripping > :not(canvas, #strip, #toast, #rotate, #fade) { visibility: hidden !important; }
+.stripping > :not(canvas, #strip, #toast, #rotate, #fade) * { pointer-events: none !important; }
+.stripping #toast { bottom: auto; top: max(8px, var(--st)); }
+#strip > * { opacity: var(--k, 0); }
+
+#strip header { position: absolute; left: calc(max(10px, var(--sl)) + 2px); top: calc(var(--st) + 7px); pointer-events: none; text-shadow: 0 1px 5px #000; }
+#strip h1 { font-size: 18px; line-height: 1.15; font-weight: 500; white-space: nowrap; }
+#strip header small { display: block; margin-top: 1px; font-size: 13.5px; line-height: 1.2; color: #ffd36a; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#strip .shut, #strip .back { position: absolute; z-index: 2; top: calc(var(--st) + 4px); width: 46px; height: 46px; padding: 0; border-radius: 50%; color: #f3e6cd; filter: drop-shadow(0 1px 3px #000c); }
+#strip .shut { right: max(calc(var(--sr) - 12px), 6px); }
+#strip .back { right: calc(max(calc(var(--sr) - 12px), 6px) + 48px); transition: opacity 0.2s; }
+#strip .shut svg, #strip .back svg { width: 22px; height: 22px; }
+#strip .back svg { transform: scaleX(-1); }
+#strip .shut::before, #strip .back::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: #120d09a8; z-index: -1; }
+#strip .back[hidden] { display: none; }
+/* Somebody is near: the way out glows. */
+#strip.near .shut::before { background: #8e1f14d0; box-shadow: 0 0 12px #ff4a30a0; }
+
+/* His backpack, as he knows it from the other large pictures, see rigbag.js. */
+#strip .bag { position: absolute; left: calc(max(10px, var(--sl)) + 2px); top: calc(var(--st) + 47px); width: calc(var(--c) * 4 + 9px); pointer-events: none; }
+#strip .bag p { display: flex; align-items: center; gap: 5px; height: 15px; margin: 0; color: #ffe9c6a0; }
+#strip .bag p::after { content: ""; flex: 1; height: 1px; background: #ffe9c630; }
+#strip .bag p svg { width: 11px; height: 11px; }
+#strip .cells { grid-template-columns: repeat(4, var(--c)); gap: 3px; }
+#strip .cell { aspect-ratio: auto; height: var(--c); background-color: #17100cc4; transition: background-color 0.25s, border-color 0.25s, box-shadow 0.25s; }
+#strip .cell:not(:has(.art)) { opacity: 0.72; }
+#strip .cell .art { position: relative; margin: auto; }
+#strip .cell b { right: 3px; bottom: 1px; font-size: 12.5px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+#strip .cell::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #ffe9c630, transparent 68%); }
+/* What has come in just now: the cell flashes, and a small green number stays on it. */
+#strip .cell.in { border-color: #ffe39a; background-color: #5a4316d8; box-shadow: inset 0 0 0 1px #ffe39a, 0 0 16px #ffc24a9c; animation: stripin 0.3s ease-out; }
+#strip .cell u { position: absolute; left: 3px; top: 1px; font-size: 11.5px; line-height: 1.2; font-weight: 500; color: #9be27a; text-decoration: none; text-shadow: 0 1px 2px #000, 0 0 4px #000; font-variant-numeric: tabular-nums; }
+@keyframes stripin { 40% { transform: scale(1.17); } }
+#strip .bag.full p { color: #ff8a6a; }
+#strip .bag.full p::after { background: #ff8a6a80; }
+#strip .bag.shake { animation: stripno 0.3s ease-out; }
+@keyframes stripno { 25% { transform: translateX(-4px); } 60% { transform: translateX(4px); } }
+
+/* A quiet golden ring on everything that can be undone. What has rusted fast is a dull one. */
+#strip .spot { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; will-change: transform, opacity; }
+#strip .spot i { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; border-radius: 50%; border: 2px solid #ffd36a; background: radial-gradient(circle, #ffe9b0 0 2.5px, #ffc24a2e 3.5px, #ffc24a14 60%, transparent 70%); box-shadow: 0 0 9px #ffb63a70, 0 0 2px #0009, inset 0 0 6px #ffb63a50; animation: stripask 2.4s ease-in-out infinite; }
+#strip .spot.rust i { border-color: #f0913a; background: radial-gradient(circle, #ffd9a0 0 2.5px, #c8601e66 3.5px, #c8601e33 62%, transparent 70%); }
+#strip .spot.fast i { left: -11px; top: -11px; width: 22px; height: 22px; border: 2px dashed #a8683cc0; background: #3a1c0c70; box-shadow: none; animation: none; }
+#strip .spot.no i { animation: stripno 0.3s ease-out; }
+#strip .spot.open i { width: 34px; height: 34px; left: -17px; top: -17px; }
+@keyframes stripask { 50% { transform: scale(1.12); box-shadow: 0 0 14px #ffb63ab0, 0 0 2px #0009, inset 0 0 6px #ffb63a50; } }
+
+/* How his finger goes: around in a circle, a blow, a pull. And how far the nut is. */
+#strip .way { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; will-change: transform; transition: opacity 0.18s; }
+#strip .way > i { position: absolute; left: calc(var(--r) * -1); top: calc(var(--r) * -1); width: calc(var(--r) * 2); height: calc(var(--r) * 2); border-radius: 50%; }
+#strip .way.turn > i { background: conic-gradient(from -90deg, #ffe3a400 0 20%, #ffe3a4c8 96%, #ffe3a400 97%); -webkit-mask: radial-gradient(circle, transparent calc(var(--r) - 6px), #000 calc(var(--r) - 5px)); mask: radial-gradient(circle, transparent calc(var(--r) - 6px), #000 calc(var(--r) - 5px)); animation: stripround 1.25s linear infinite; }
+#strip .way.turn > svg { left: -15px; top: calc(var(--r) * -1 - 12px); transform-origin: 15px calc(var(--r) + 12px); animation: stripround 1.25s linear infinite; }
+@keyframes stripround { to { transform: rotate(360deg); } }
+#strip .way > svg { position: absolute; width: 30px; height: 30px; color: #fff6e0; filter: drop-shadow(0 2px 3px #000); }
+#strip .way.hit > i { --r: 30px; border: 3px solid #ffb25a; box-shadow: 0 0 14px #ff8a2a90; animation: striphit 0.8s ease-in infinite; }
+#strip .way.hit > svg { left: 0; top: 2px; animation: striptap 0.8s ease-in infinite; }
+@keyframes striphit { 0% { transform: scale(1.7); opacity: 0; } 60% { opacity: 1; } 80%, 100% { transform: scale(0.8); opacity: 1; } }
+@keyframes striptap { 0%, 30% { translate: 16px -18px; } 78%, 100% { translate: 0 0; } }
+#strip .way.pull > svg { left: -9px; top: -4px; animation: strippull 1.15s cubic-bezier(0.5, 0, 0.3, 1) infinite; }
+#strip .way.pull > i { --r: 21px; border: 2px solid #ffe3a4b0; }
+@keyframes strippull { 0%, 12% { translate: 0 0; opacity: 0; } 25% { opacity: 1; } 80% { translate: var(--x, 0) var(--y, 60px); opacity: 1; } 100% { translate: var(--x, 0) var(--y, 60px); opacity: 0; } }
+/* A thin ring around the nut fills as it comes loose. */
+#strip .gauge { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; will-change: transform; }
+#strip .gauge i { position: absolute; left: calc(var(--r) * -1); top: calc(var(--r) * -1); width: calc(var(--r) * 2); height: calc(var(--r) * 2); border-radius: 50%; background: conic-gradient(#ffd36a calc(var(--u, 0) * 1turn), #00000070 0); -webkit-mask: radial-gradient(circle, transparent calc(var(--r) - 4.5px), #000 calc(var(--r) - 4px)); mask: radial-gradient(circle, transparent calc(var(--r) - 4.5px), #000 calc(var(--r) - 4px)); }
+#strip [hidden] { display: none; }
+
+/* One short line. */
+#strip .said { position: absolute; left: calc((var(--edge) + 100vw - var(--sr)) / 2); bottom: calc(var(--sb) * 0.6 + 12px); transform: translate(-50%, 8px); margin: 0; padding: 7px 16px; background: #150d08e0; border-bottom: 2px solid #e8b23c; font-size: 15px; line-height: 1.2; white-space: nowrap; opacity: 0; transition: opacity 0.18s, transform 0.24s cubic-bezier(0.2, 1.3, 0.5, 1); pointer-events: none; }
+#strip .said.on { opacity: 1; transform: translate(-50%, 0); }
+#strip .said.bad { border-color: #e0523a; }
+
+/* Somebody comes: the edge he comes from is red, and beats faster the nearer he is. */
+#strip .edge { position: absolute; inset: 0; pointer-events: none; opacity: var(--a, 0); }
+#strip .edge.l { background: linear-gradient(90deg, #e0240fd0, #c81c0a50 34px, transparent 104px); }
+#strip .edge.r { background: linear-gradient(270deg, #e0240fd0, #c81c0a50 34px, transparent 104px); }
+#strip .edge.t { background: linear-gradient(180deg, #e0240fb8, #c81c0a40 24px, transparent 74px); }
+#strip .edge.b { background: linear-gradient(0deg, #e0240fd0, #c81c0a50 28px, transparent 88px); }
+
+/* Nothing is left on it. */
+#strip .won { position: absolute; left: var(--edge); right: var(--sr); bottom: calc(var(--sb) * 0.6 + 22px); text-align: center; font-size: 25px; font-weight: 500; color: #ffe3a4; text-shadow: 0 2px 10px #000, 0 0 24px #ff9a2a80; animation: stripwon 0.5s cubic-bezier(0.2, 1.4, 0.5, 1); pointer-events: none; }
+@keyframes stripwon { from { opacity: 0; transform: translateY(14px) scale(0.92); } }
+@media (prefers-reduced-motion: reduce) { #strip .spot i { animation: none; } }

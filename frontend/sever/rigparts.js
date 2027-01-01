@@ -1,14 +1,15 @@
 // The bicycle in the large picture, part by part. He pulls a part out of his inventory, see rigbag.js, and it hangs above his finger as it
-// is, while the stand turns until its place is well to be seen. Near the place, which glows like gold, the part is drawn in like by a magnet
+// is, while his eye goes round until its place is well to be seen. Near the place, which glows like gold, the part is drawn in like by a magnet
 // and lies in line with it: he lets go and it goes home, every part in its own way, the wheel into the fork, the chain over both rings, the
 // tape around the tube. Or he pushes it home himself, as his thumb did before. Let go anywhere else it flies back into its cell.
 // Nothing is taken from him before it is in its place, and then it stands in his book at once. The rules: rig.js. How the parts look and
-// from where they come: rigbike.js. The stage, the light and his eye belong to rigview.js, which lends them here as t.
+// from where they come: rigbike.js, how it leans: rigrest.js. The light and his eye belong to rigview.js, which lends them here as t.
 import * as T from "three";
 import { ITEMS } from "./data.js";
-import { RIG, WORD, full, good, have, list, lot, made, needs, no, on as onIt, progress, put, ready, spot, within } from "./rig.js";
+import { WORD, full, good, have, list, lot, made, needs, no, on as onIt, progress, put, ready, spot, within } from "./rig.js";
 import { createBag } from "./rigbag.js";
 import { GHOST, Shop, pale } from "./rigkit.js";
+import { UP } from "./mounts.js";
 
 const { min, max, sin, cos, hypot, abs, exp, random, PI: P } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), soft = (u) => u * u * (3 - 2 * u), out = (u) => 1 - (1 - u) ** 3, hard = (u) => u * u, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // How long his thumb pushes or holds, and when something that nobody brings in goes in by itself.
@@ -18,6 +19,8 @@ const PUSH = 42, HOLD = 0.85, ALONE = 3.4;
 const GAP = 0.09, WAY = { frame: 0.3, wheel: 0.3, chain: 1.1, bar: 0.32, seat: 0.3, pedal: 0.8, wood: 0.36, nut: 0.42, tape: 0.3, iron: 0.34 }, NEXT = { nut: 0.4, tape: 0.34, iron: 0.62 }, NEAR = 60, FAR = 125, LOOSE = 1.45;
 // The place for what he has in his hand, and everything else that is missing meanwhile.
 const HOT = pale(1.5, 1), FAINT = pale(0.36);
+// What only the sun sees: it throws its shadow and is not drawn itself.
+const UNSEEN = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 // The roll of tape is a little larger than life, so that one sees it run around the tube.
 const BIGGER = 1.35;
 // How a part is turned in his painted picture, see rigicons.js: so it comes out of its cell. [to the side, towards him].
@@ -27,12 +30,14 @@ const FLAT = { ingot: 58, bolts: 52, tape: 52, chain: 70 };
 const seen = new Set();
 
 export function createPieces(t) {
-  const { g, k, kit, body, base, cam, el, line, look, play } = t, { s } = g, many = list(k), $ = (q) => el.querySelector(q), signs = $(".signs"), hint = $(".hint");
+  const { g, k, kit, body, cam, el, line, look, play, lean } = t, { s } = g, many = list(k), $ = (q) => el.querySelector(q), signs = $(".signs"), hint = $(".hint");
   // lights: the places that glow. last: what he has put on last. clock: for everything that breathes.
   // batch: what he has put on together goes one after the other, and his eye follows only the latest of them.
   let lights = [], last = null, clock = 0, shown = "", batch = 0;
 
   // ---------- what stands there ----------
+  // Whatever turns with the front wheel hangs on that, everything else on the frame.
+  const root = (q) => (q.turns ? lean.front : body);
   const tally = {};
   const pieces = kit.pieces.map((spec, i) => {
     const n = (tally[spec.k] = (tally[spec.k] || 0) + 1), q = { ...spec, i, n, g: new T.Group(), real: new T.Group(), ghost: new T.Group(), job: null, hand: false, m: 0, vel: 0, lean: 0, tint: GHOST };
@@ -44,9 +49,18 @@ export function createPieces(t) {
     if (spec.chain) { const c = kit.chain(); q.chain = c; q.real.add(c.g); c.g.position.copy(q.local).negate(); }
     else for (const draw of spec.halves || [spec.draw]) { const h = new T.Group(), b = new Shop(); draw(b); b.mesh(h, { cast: !spec.small }); if (!spec.halves && !spec.local) h.position.copy(q.local).negate(); q.real.add(h); }
     // The same shape once more as pale light. It borrows the drawing, so it costs nothing but its picture.
-    q.real.traverse((m) => { if (!m.isMesh) return; m.updateWorldMatrix(true, false); const o = m.isInstancedMesh ? Object.assign(new T.InstancedMesh(m.geometry, GHOST, m.count), { instanceMatrix: m.instanceMatrix, frustumCulled: false }) : new T.Mesh(m.geometry, GHOST); o.matrixAutoUpdate = false; o.matrix.copy(m.matrixWorld); o.matrixWorldNeedsUpdate = true; o.userData.lent = true; o.renderOrder = 4; q.ghost.add(o); });
+    const pale2 = (m, at) => { const o = m.isInstancedMesh ? Object.assign(new T.InstancedMesh(m.geometry, GHOST, m.count), { instanceMatrix: m.instanceMatrix, frustumCulled: false }) : new T.Mesh(m.geometry, GHOST); o.userData.lent = true; o.renderOrder = 4; at.add(o); return o; };
+    q.real.traverse((m) => { if (!m.isMesh) return; m.updateWorldMatrix(true, false); const o = pale2(m, q.ghost); o.matrixAutoUpdate = false; o.matrix.copy(m.matrixWorld); o.matrixWorldNeedsUpdate = true; });
+    // What of it turns with the handlebar: the fork.
+    if (spec.fork) {
+      const b = new Shop(), forks = [q.real, q.ghost].map((to) => { const at = new T.Group(), turn = new T.Group(); at.position.copy(q.local).negate(); at.add(turn); to.add(at); lean.turning.push(turn); return turn; });
+      spec.fork(b);
+      b.mesh(forks[0], { cast: true });
+      forks[0].traverse((m) => m.isMesh && pale2(m, forks[1]));
+    }
+    if (spec.shade) { const b = new Shop(), h = new T.Group(); spec.shade(b); b.mesh(h); h.traverse((m) => { if (m.isMesh) { m.material = UNSEEN; m.receiveShadow = false; } }); q.real.add(h); }
     q.g.add(q.real);
-    for (const o of [q.g, q.ghost]) { o.position.copy(q.local); body.add(o); }
+    for (const o of [q.g, q.ghost]) { o.position.copy(q.local); root(q).add(o); }
     return q;
   });
   // The pale shape stays until the thing itself is there.
@@ -57,17 +71,17 @@ export function createPieces(t) {
   const places = (p) => { const n = onIt(s, k, p), m = spot(s, k, p), h = have(s, k, p); return of(p).filter((q) => q.n > n && q.n <= n + (h ? min(m, h) : m)); };
   function glow(list = []) {
     lights = list;
-    for (const q of pieces) { const m = !list.length ? GHOST : list.includes(q) ? HOT : FAINT; if (q.tint === m) continue; q.tint = m; for (const o of q.ghost.children) { o.material = m; o.renderOrder = m === HOT ? 5 : 4; } }
+    for (const q of pieces) { const m = !list.length ? GHOST : list.includes(q) ? HOT : FAINT; if (q.tint === m) continue; q.tint = m; q.ghost.traverse((o) => { if (o.isMesh) { o.material = m; o.renderOrder = m === HOT ? 5 : 4; } }); }
     // A warm light at the place itself: a nut behind a bag or a chain before its spokes would be seen by nobody.
-    t.beacons(list.map((q) => [q.local, clamp(q.big * 1.1, 0.3, 0.9)]));
+    t.beacons(list.map((q) => [q.local, clamp(q.big * 1.1, 0.3, 0.9), root(q)]));
   }
-  // The clamp closes around the frame.
-  function jaws(shut) { const b = new Shop(); kit.stand?.(b, { shut }); for (const m of [...base.children]) { m.traverse((o) => o.isMesh && o.geometry.dispose()); m.removeFromParent(); } if (Object.keys(b.parts).length) b.mesh(base); }
-  jaws(onIt(s, k, RIG[k].first) > 0);
+  // What is on it, as far as it changes how it leans: with every such part it finds another rest.
+  const has = () => { const n = (p) => pieces.filter((q) => q.k === p && q.in && (!q.job || q.job.way === "sit")).length; return { wheel: n("wheel"), bar: n("bikebar"), seat: n("bikeseat"), carrier: n("carrier") }; };
+  lean.set(has(), true);
   // The rolls he winds from: one in his hand, and one that may still be busy with what he has put on before. They are drawn once.
   const rolls = [];
   let reel = null;
-  function roll() {
+  function roll(q) {
     let r = rolls.find((v) => !v.userData.busy);
     if (!r) {
       if (!reel) {
@@ -77,8 +91,8 @@ export function createPieces(t) {
       }
       rolls.push((r = new T.Group()));
       r.add(reel.clone(true));
-      body.add(r);
     }
+    root(q).add(r);
     r.userData.busy = true;
     r.visible = false;
     return r;
@@ -109,7 +123,7 @@ export function createPieces(t) {
     hurry();
     bag.pick("");
     glow(list);
-    look(...q.see, q.at, 5);
+    look(...q.see, q.at, 5, root(q));
     t.hold(lack ? 3.6 : 2.6);
     mark(p);
     if (!lack) play("click"); else { play("desk-no", 0.6); again(sign(p), "no"); }
@@ -127,25 +141,26 @@ export function createPieces(t) {
     const list = places(p), q = list[0];
     glow(list);
     mark(p);
-    look(...q.see, q.at, 5);
+    look(...q.see, q.at, 5, root(q));
     t.hold(1e9);
     play("rig-near", 0.7);
     if (twice) { const [x, y, r] = glass(q); t.ring(x, y, r); line("Коснитесь светящегося места", 2.4); } else if (!seen.has("pick")) { seen.add("pick"); line("Тяните на светящееся место", 2.8); }
   }
 
   // ---------- where things are ----------
-  const qb = new T.Quaternion(), qi = new T.Quaternion(), qh = new T.Quaternion(), q0 = new T.Quaternion(), qt = new T.Quaternion(), e0 = new T.Euler(), pa = V(), pb = V(), v = V(), v2 = V();
+  const qb = new T.Quaternion(), qi = new T.Quaternion(), qh = new T.Quaternion(), q0 = new T.Quaternion(), qt = new T.Quaternion(), e0 = new T.Euler(), pa = V(), pb = V(), v = V(), v2 = V(), vd = V(), vs = V(), qo = new T.Quaternion();
   // How many metres so many pixels are, so far from his eye.
   const across = (px, far) => (px * far * 2 * Math.tan((cam.fov * P) / 360)) / innerHeight;
-  const world = (q, to = V()) => body.localToWorld(to.copy(q.local));
+  const world = (q, to = V()) => root(q).localToWorld(to.copy(q.local));
   // So far it is on its way: where it is then, on the bicycle.
   const from = (q, w, to) => to.copy(q.local).add(v2.set(...q.from).multiplyScalar(1 - w));
   // Its place on the glass, and how near to it the magnet takes hold: of big things from farther away.
-  function glass(q) { body.updateWorldMatrix(true, false); const p = world(q, v), [x, y] = t.pixels(p); return [x, y, clamp((q.big / across(1, cam.position.distanceTo(p))) * 0.4, NEAR, FAR)]; }
+  function glass(q) { root(q).updateWorldMatrix(true, false); const p = world(q, v), [x, y] = t.pixels(p); return [x, y, clamp((q.big / across(1, cam.position.distanceTo(p))) * 0.4, NEAR, FAR)]; }
   const still = (q) => { q.g.position.copy(q.local); q.g.quaternion.identity(); q.g.scale.setScalar(1); q.real.rotation.x = q.angle || 0; if (q.crank) halves(q, 1); };
   const halves = (q, w) => q.real.children.forEach((h, i) => { h.position.x = (i ? 1 : -1) * (1 - w) * 0.3; });
-  // Where it is in the world, though it hangs on the bicycle.
-  function put3(o, p, a, k0) { o.position.copy(p); body.worldToLocal(o.position); o.quaternion.copy(qt.copy(qb).invert()).multiply(a); o.scale.setScalar(k0); }
+  // Where it is in the world, though it hangs on the bicycle. lie(): and how it would lie there.
+  const lie = (q, to) => { const r = root(q); r.updateWorldMatrix(true, false); r.matrixWorld.decompose(vd, to, vs); return to; };
+  function put3(o, p, a, k0) { o.position.copy(p); o.parent.worldToLocal(o.position); o.parent.matrixWorld.decompose(vd, qt, vs); o.quaternion.copy(qt.invert()).multiply(a); o.scale.setScalar(k0); }
   // What belongs to it while it comes in: pedals and nuts turn on their thread, the chain runs, the tape is wound on.
   function works(q, w) {
     if (q.crank) { q.real.rotation.x = (1 - w) * 24; halves(q, w); }
@@ -196,17 +211,17 @@ export function createPieces(t) {
     for (const o of set) { measure(o); o.hand = true; o.m = 0; dress(o); }
     glow(list);
     mark(p);
-    look(...q.see, q.at, 5);
+    look(...q.see, q.at, 5, root(q));
     t.hold(1e9);
     play("rig-take", 0.8);
     // As large as it is in its place, but never so large that it hides where it belongs. Of several each one is smaller.
     const px = (o) => o.big / across(1, t.reach(q.see[2])), one = set.length > 1 && !q.wind, size = q.wind ? 48 : one ? clamp(px(q), 30, 84) : clamp(px(q), 54, 140);
-    return { n: q.wind ? n : set.length, set, set0: list, size, lift: clamp(size * 0.34 + 18, 36, 70), flat: FLAT[p] || 999, roll: q.wind ? roll() : null, turn: 0, u: 0, at: 0, sy: null, tick: 0 };
+    return { n: q.wind ? n : set.length, set, set0: list, size, lift: clamp(size * 0.34 + 18, 36, 70), flat: FLAT[p] || 999, roll: q.wind ? roll(q) : null, turn: 0, u: 0, at: 0, sy: null, tick: 0 };
   }
-  // The way from his finger to the magnet and home, in every picture anew: the stage turns under it meanwhile.
+  // The way from his finger to the magnet and home, in every picture anew: his eye goes round it meanwhile.
   function hang(h, dt) {
     const q = h.set[0], a = 1 - exp(-dt * 15);
-    body.updateWorldMatrix(true, false); body.getWorldQuaternion(qb);
+    lie(q, qb);
     const d = cam.position.distanceTo(world(q, v)), [x, y, R] = glass(q), gap = min(hypot(h.x - x, h.y - y), hypot(h.fx - x, h.fy - y)), near = !h.back && gap < R * (h.snap ? LOOSE : 1) && (h.snap || t.still());
     h.gap = gap; h.R = R;
     if (near && !h.snap) { h.snap = true; h.u = h.at = 0; h.sy = null; play("rig-snap"); t.ring(x, y, R); } else if (!near && h.snap) { h.snap = false; hint.hidden = true; play("rig-loose", 0.5); }
@@ -226,9 +241,9 @@ export function createPieces(t) {
       const ang = (i / n) * 2 * P + clock * 0.9, r = n > 1 ? h.px * 0.5 : 0, w = q.near + (1 - q.near) * (h.u && !i ? h.u : 0.1 + 0.1 * sin(clock * 6 + i));
       t.inside(hx + cos(ang) * r, hy + sin(ang) * r * 0.8, far, pa);
       if (!i) t.shade(pa, across(h.px, far), (1 - o.m) * h.out);
-      body.localToWorld(from(o, w, pb));
+      root(o).localToWorld(from(o, w, pb));
       const k0 = across(h.px, far) / o.wide, k1 = k0 + (1 - k0) * o.m;
-      q0.copy(qh).slerp(qb, o.m);
+      q0.copy(qh).slerp(lie(o, qo), o.m);
       // Its middle hangs there, not the point around which it is drawn.
       pa.sub(v2.copy(o.mid).multiplyScalar(k0).applyQuaternion(q0));
       put3(o.g, pa.lerp(pb, o.m), q0, k1);
@@ -250,7 +265,7 @@ export function createPieces(t) {
     put3(h.roll, pa.lerp(pb, q.m), qh.slerp(qi, q.m), k0 + (BIGGER - k0) * q.m);
   }
   // The roll in the world, where it begins.
-  function beside(q) { reeled(q, 0, -0.6); body.localToWorld(pb); qi.premultiply(qb); }
+  function beside(q) { reeled(q, 0, -0.6); root(q).localToWorld(pb); qi.premultiply(qb); }
   // At the magnet his thumb can bring it home itself: he goes on pushing, or he holds still and it is screwed in.
   function thumb(h, q, dt) {
     h.at += dt;
@@ -268,7 +283,7 @@ export function createPieces(t) {
     if (!h.snap) { const [x, y, R] = glass(h.set[0]); if (min(hypot(h.x - x, h.y - y), hypot(h.fx - x, h.fy - y)) > R) return false; }
     return fix(h);
   }
-  // When each of them starts: one after the other, and a little later when the stand has to turn its other side to him first.
+  // When each of them starts: one after the other, and a little later when his eye has to go a long way first.
   function starts(list) {
     let at = 0;
     return list.map((q, i) => { if (i) { const far = abs(q.see[0] - list[i - 1].see[0]) % (2 * P); at += (NEXT[q.sound] || 0.4) + (min(far, 2 * P - far) > 1.2 ? 0.3 : 0); } return at; });
@@ -286,7 +301,7 @@ export function createPieces(t) {
       dress(o);
     });
     last = list.at(-1);
-    look(...q.see, q.at, 5);
+    look(...q.see, q.at, 5, root(q));
     t.hold(1e9);
     return true;
   }
@@ -307,12 +322,12 @@ export function createPieces(t) {
     const c = bag.of(p), at = c ? bag.middle(c) : [bag.edge / 2, innerHeight / 2], list = give(p, where);
     if (!list.length) return false;
     const thumbs = hand && list.length < 2 && list[0].how;
-    const r = list[0].wind ? roll() : null, when = starts(list);
+    const r = list[0].wind ? roll(list[0]) : null, when = starts(list);
     batch++;
     list.forEach((q, i) => { q.job = q.wind && i ? { batch, i, way: "home", t: -0.36 - when[i], u: q.near, roll: r } : { batch, i, roll: r, way: "fly", t: -when[i], at, how: thumbs ? q.how : "", u: 0, alone: 0, down: false, rung: false }; dress(q); });
     glow(list);
     last = list.at(-1);
-    look(...list[0].see, list[0].at, list[0].small ? 6.5 : 5);
+    look(...list[0].see, list[0].at, list[0].small ? 6.5 : 5, root(list[0]));
     t.hold(1e9);
     play("rig-take", 0.8);
     return true;
@@ -337,13 +352,13 @@ export function createPieces(t) {
       if (j.t < 0) { q.real.visible = false; return; }
       if (!j.rung) { j.rung = true; play("rig-fly", q.small ? 0.35 : 0.7); if (j.i) turnTo(q); }
       q.real.visible = !q.wind;
-      body.updateWorldMatrix(true, false); body.getWorldQuaternion(qb);
+      lie(q, qb);
       const long = q.small ? 0.36 : 0.5, u = min(1, j.t / long), w = soft(u), d = cam.position.distanceTo(world(q, v)) * 0.84;
       t.inside(...j.at, d, pa);
       poseOf(q.k); qh.copy(cam.quaternion).multiply(qp);
       const small = across(44, d) / (q.wind ? 0.07 : q.big);
       if (q.wind) { j.roll.visible = true; beside(q); put3(j.roll, pa.lerp(pb, w), qh.slerp(qi, w), small + (BIGGER - small) * w); }
-      else { body.localToWorld(from(q, q.near, pb)); put3(q.g, pa.lerp(pb, w).add(v.set(0, sin(u * P) * 0.14, 0)), qh.slerp(qb, w), small + (1 - small) * w); works(q, q.near); }
+      else { root(q).localToWorld(from(q, q.near, pb)); put3(q.g, pa.lerp(pb, w).add(v.set(0, sin(u * P) * 0.14, 0)), qh.slerp(qb, w), small + (1 - small) * w); works(q, q.near); }
       if (u >= 1) { j.t = 0; if (j.how) { j.way = "hand"; show(q, true); } else Object.assign(j, { way: "home", u: q.near, p: null }); }
     } else if (j.way === "hand") {
       // His thumb brings it in. Left alone for a while it finds its way by itself.
@@ -388,6 +403,7 @@ export function createPieces(t) {
     if (q.wind) {
       // The roll runs around the tube, and behind it lies the tape.
       const r = j.roll, w = j.p ? soft(min(1, j.t / 0.09)) : 1;
+      if (r.parent !== root(q)) root(q).add(r);
       r.visible = true;
       wind(q, u);
       reeled(q, u, -0.6 + u * 2.6 * 2 * P);
@@ -418,7 +434,7 @@ export function createPieces(t) {
     if (a >= 1) j.p = null;
   }
   // One after the other he sees where each of them goes, as long as he has nothing else in his hand.
-  const turnTo = (q) => { if ((bag.hand && !bag.hand.back) || q.job.batch !== batch) return; look(...q.see, q.at, 5); t.hold(1e9); };
+  const turnTo = (q) => { if ((bag.hand && !bag.hand.back) || q.job.batch !== batch) return; look(...q.see, q.at, 5, root(q)); t.hold(1e9); };
   // What one hears and feels of it.
   function strike(q) {
     const d = q.from, heavy = !q.small, p = world(q, V());
@@ -426,7 +442,9 @@ export function createPieces(t) {
     try { navigator.vibrate?.(heavy ? 14 : 7); } catch { /* Not everywhere. */ }
     t.sparks(p, q.wind ? 3 : heavy ? 14 : 8, heavy ? 1 : 0.6);
     if (heavy) t.puff(p, 6);
-    t.kick(-(d[1] || 0) * (heavy ? 0.9 : 0.25), (heavy ? 0.5 : 0.18) * (random() < 0.5 ? -1 : 1), d[0] * (heavy ? 1.6 : 0.6));
+    t.kick(-(d[1] || 0) * (heavy ? 0.9 : 0.25), (heavy ? 0.5 : 0.18) * (random() < 0.5 ? -1 : 1), 0);
+    // It is pushed off the wall, and falls back against it.
+    lean.give(heavy ? 0.3 : 0.13);
   }
   function sit(q) {
     const j = q.job;
@@ -436,7 +454,7 @@ export function createPieces(t) {
     if (q.wind) wind(q, 1);
     still(q);
     dress(q);
-    if (q.k === RIG[k].first) jaws(true);
+    lean.set(has());
     // It runs on for a while, as a wheel does.
     if (q.spin) q.vel = 11;
     if (q.lamp) t.lit(0.55);
@@ -451,7 +469,7 @@ export function createPieces(t) {
 
   // ---------- the small sign for his thumb ----------
   function show(q, say = false) { hint.hidden = false; hint.className = "hint " + q.how; hint.style.setProperty("--turn", (q.way?.[1] < 0 ? -90 : 90) + "deg"); hint.style.setProperty("--way", q.way?.[1] < 0 ? -1 : 1); const way = q.how + (q.way?.[1] < 0 ? " up" : ""); if (say && !seen.has(way)) { seen.add(way); line(q.how === "push" ? (q.way?.[1] < 0 ? "Толкните вверх" : "Прижмите вниз") : "Держите палец", 2.6); } }
-  function guide(q, u) { body.updateWorldMatrix(true, false); const [x, y] = t.pixels(body.localToWorld(v2.copy(q.g.position))); hint.style.transform = "translate(" + clamp(x, bag.edge + 40, innerWidth - 60).toFixed(1) + "px," + clamp(y, 46, innerHeight - 70).toFixed(1) + "px)"; hint.style.setProperty("--u", u.toFixed(3)); }
+  function guide(q, u) { root(q).updateWorldMatrix(true, false); const [x, y] = t.pixels(root(q).localToWorld(v2.copy(q.g.position))); hint.style.transform = "translate(" + clamp(x, bag.edge + 40, innerWidth - 60).toFixed(1) + "px," + clamp(y, 46, innerHeight - 70).toFixed(1) + "px)"; hint.style.setProperty("--u", u.toFixed(3)); }
 
   if (pieces.some((q) => q.lamp && q.in)) t.later(0, () => t.lit(0.4));
   bag.lay();
@@ -486,6 +504,8 @@ export function createPieces(t) {
       if (!can.length && t.phase() === "work") line(no(s, k, many.find((p) => onIt(s, k, p) < needs(k)[p])), 3.4);
       else if (!seen.has("turn")) { seen.add("turn"); line("Тяните деталь на её место", 3.2); }
     },
+    // The two legs under the pedals, u: how far they are down.
+    legs(u) { for (const q of pieces) if (q.legs && q.in && !q.job) q.real.rotation.x = q.angle = -UP * u; },
     // What turns when he is through: wheels and pedals, and the chain between them.
     turn(far) { for (const q of pieces) if (q.in && !q.job) { if (q.spin) q.real.rotation.x = (q.angle || 0) - far / 0.4; if (q.crank) q.real.rotation.x = (q.angle || 0) - far / 0.92; if (q.chain) { q.chain.front.rotation.x = -far / 0.92; q.chain.back.rotation.x = -far / 0.4; q.chain.run(far / ((0.92 * 0.0254) / 0.094)); } } },
     // The place he looked at fades when his eye goes back.
@@ -497,6 +517,6 @@ export function createPieces(t) {
       if (bag.hand) hang(bag.hand, dt);
       for (const q of pieces) { if (q.job) carry(q, dt); else if (q.vel) { q.vel *= exp(-dt * 0.85); q.angle = (q.angle || 0) - q.vel * dt; q.real.rotation.x = q.angle; if (q.vel < 0.25) q.vel = 0; } }
     },
-    dispose() { for (const q of pieces) q.g.traverse((m) => { if (m.isMesh && !m.userData.lent) m.geometry.dispose(); if (m.isInstancedMesh) m.dispose(); }); reel?.traverse((m) => m.isMesh && m.geometry.dispose()); base.traverse((m) => m.isMesh && m.geometry.dispose()); },
+    dispose() { for (const q of pieces) q.g.traverse((m) => { if (m.isMesh && !m.userData.lent) m.geometry.dispose(); if (m.isInstancedMesh) m.dispose(); }); reel?.traverse((m) => m.isMesh && m.geometry.dispose()); },
   };
 }

@@ -34,8 +34,8 @@ export const isFire = (t) => FIRE.includes(t);
 // What is forged has a table of its own, see kits/iron.js.
 export const played = (t, k) => ((t === "furnace" || t === "smeltery") && !forged(k)) || ((t === "saw" || t === "sawmill") && /plank$/.test(k));
 export const burns = (t, q) => isFire(t) && !q.own && !forged(q.k);
-// Does it lie there until he comes? Not in the fire, once he can do it in his sleep.
-const waitsFor = (s, t, k) => played(t, k) && !(isFire(t) && mastered(s, k));
+// Clean work leaves one over: of metal for every five pieces, of boards for every six, see melt.js and rip.js.
+export const extra = (k, n) => Math.floor(n / (/plank$/.test(k) ? 6 : 5));
 
 // ---------- what lies at a station ----------
 // The stove belongs to the house and is no building of his.
@@ -48,8 +48,6 @@ export const waits = (s, t) => { const q = mineOf(s, t); return !!q && !burns(t,
 // All that is under way, as [station, mine].
 export const all = (s) => [...s.built, ...(s.stove ? [s.stove] : [])].filter((b) => b.mine).map((b) => [b.t, b.mine]);
 // Seconds he needs for so many of them, and until all of it is ready: a trained hand is quicker than the clock of the station.
-// And what his hands know from the table: only as long as he needs to pick it all up.
-export const quick = (s, k, n = 1) => handOf(k) * n * (1 - brisk(s));
 export const takes = (s, k, n = 1) => ownOf(k) * n * (1 - brisk(s));
 export const rest = (q, s) => takes(s, q.k, q.n - q.done - q.t / ownOf(q.k));
 export const batch = (k) => RECIPES[k].n || 1;
@@ -85,8 +83,8 @@ export function refuses(s, t, k) {
 export function start(s, t, k, n = 1) {
   if (!(n >= 1) || refuses(s, t, k)) return false;
   const b = desk(s, t), old = b.mine;
-  if (old?.k === k) { old.n = Math.min(MANY, old.n + n); if (waitsFor(s, t, k)) old.own = 1; return true; }
-  const mine = { k, n: Math.min(MANY, Math.floor(n)), done: 0, t: 0, ...(waitsFor(s, t, k) ? { own: 1 } : {}) };
+  if (old?.k === k) { old.n = Math.min(MANY, old.n + n); if (played(t, k)) old.own = 1; return true; }
+  const mine = { k, n: Math.min(MANY, Math.floor(n)), done: 0, t: 0, ...(played(t, k) ? { own: 1 } : {}) };
   // The old one goes first: its material may be what the new one needs.
   if (old) drop(s, t);
   if (!fetch(s, mine)) return false;
@@ -172,6 +170,8 @@ export function sane(s) {
     const q = b.mine;
     if (q === undefined) continue;
     if (!q || typeof q !== "object" || !ownOf(q.k) || !fine(q.n) || !fine(q.done) || q.done < 0 || q.done >= q.n) { delete b.mine; back(s, good(q?.took), good(q?.worn)); continue; }
+    // No clock runs for what his hands know by heart: it waits for one touch, and then all of it is there.
+    if (played(b.t, q.k) && mastered(s, q.k)) q.own = 1;
     // What is made somewhere else now lies on the shelves again.
     const home = RECIPES[q.k].at;
     if (b.t !== home && b.t !== STANDS[home]?.[0]) { delete b.mine; back(s, good(q.took), good(q.worn)); continue; }

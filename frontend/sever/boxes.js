@@ -153,85 +153,86 @@ export const KINDS = Object.keys(BOXES);
 // kinds: whose boxes stand there, two or three of them on one outing. n: so many boxes stand about outside in the big places, at: in
 // which of these corners; in the wild and in the depot it is told by the place itself. parts: so many of each small part one outing brings
 // on the average to somebody who searches well. odd: how likely one of the special things lies there, over what the boxes have
-// anyway. gift: the one thing nobody expects there: [thing, least, most, weight]. shows: what stands on its card, six pictures.
+// anyway. gift: the one thing nobody expects there: [thing, least, most, weight]. common: what stands on its card: the four things he
+// meets there again and again, what is rare is not promised.
 export const PLACES = {
   // Old bicycles and tents.
   1: {
     kinds: ["tourist", "forester", "fisher"], parts: { spoke: 5.5, rubber: 2.6, bulb: 1.5, lever: 1.2 },
     gift: [["spring", 1, 2, 2], ["disc", 1, 1, 2], ["plastic", 2, 4, 2], ["powder", 2, 4, 2], ["gasket", 2, 3, 2], ["honey", 1, 1, 1], ["knife", 1, 1, 0.6], ["helmet", 1, 1, 0.6], ["motor", 1, 1, 0.4], ["gold", 1, 1, 0.5]],
-    shows: ["log", "hide", "spoke", "rubber", "lever", "bulb"],
+    common: ["log", "birchlog", "stone", "berry"],
   },
   // Machines that have stood still for years.
   2: {
     kinds: ["geologist", "mechanic", "miner"], parts: { gasket: 3.4, cog: 2.4, bearing: 2.3, hose: 1.6, belt: 1.1 }, odd: { disc: 0.3 },
     gift: [["spring", 1, 2, 2], ["battery", 1, 1, 1], ["plug", 1, 2, 2], ["copperbar", 2, 3, 1.5], ["motor", 1, 1, 0.8], ["helmet", 1, 1, 0.8], ["wrench", 1, 1, 0.3], ["kevlar", 1, 1, 0.5], ["gold", 1, 1, 0.6]],
-    shows: ["iron", "coal", "gasket", "bearing", "cog", "belt"],
+    common: ["iron", "copper", "coal", "stone"],
   },
   // Lorries that never left.
   3: {
     kinds: ["trucker", "electric", "mechanic"], parts: { wire: 4.6, gasket: 3, plug: 1.8, fuse: 1.8, filter: 1.3 }, odd: {},
     gift: [["motor", 1, 1, 1.4], ["disc", 1, 2, 1.6], ["float", 1, 1, 1.4], ["piston", 1, 1, 1.2], ["kevlar", 1, 2, 1], ["receiver", 1, 1, 0.5], ["helmet", 1, 1, 0.8], ["gold", 1, 1, 0.7]],
-    shows: ["chip", "battery", "wire", "plug", "fuse", "filter"],
+    common: ["wire", "gasket", "plug", "log"],
   },
   // Tractors.
   4: {
     kinds: ["tractor", "forester", "mechanic"], n: 5, parts: { rubber: 4.6, valve: 4, hose: 3, piston: 2.5, belt: 1.5 }, odd: {},
-    at: [[20.7, -27.3], [-17.3, -20.8], [-27.3, 3.7], [27.2, 0.7], [4.2, -8.3], [-26.3, 23.7], [-8.3, 4.2], [9.7, 7.7], [23.7, -13.3], [-27.3, -10.3], [23.7, 14.2], [-14.3, 16.7], [-5.3, -16.8], [11.2, -18.8]],
+    at: [[20.7, -27.3], [-17.3, -20.2], [-27.3, 3.7], [27.2, 0.7], [4.2, -8.3], [-26.3, 23.7], [-8.3, 4.2], [9.7, 7.7], [23.7, -13.3], [-27.3, -10.3], [23.7, 14.2], [-14.3, 16.7], [-5.3, -16.8], [11.2, -18.8]],
     gift: [["spring", 1, 2, 1.6], ["battery", 1, 1, 1.4], ["motor", 1, 1, 1], ["wrench", 1, 1, 0.6], ["tube", 1, 1, 0.7], ["fuse", 1, 3, 1.4], ["gold", 1, 1, 0.8]],
-    shows: ["corn", "piston", "valve", "belt", "hose", "rubber"],
+    common: ["oaklog", "corn", "apple", "rubber"],
   },
   // The town and its garage.
   5: {
     kinds: ["mechanic", "trader", "electric"], n: 5, parts: { gasket: 5.4, bulb: 3, jet: 2.6, cog: 2.6, float: 1.2 }, odd: {},
     at: [[31.7, -28.8], [-28.8, -30.8], [2.2, -14.8], [31.7, 2.7], [-31.8, -0.3], [29.7, 25.7], [-31.8, 25.2], [-11.3, 3.7], [11.2, 3.7], [-17.3, -15.3], [21.2, -12.3], [-3.8, -31.8], [13.7, -27.3], [15.2, 18.7]],
     gift: [["receiver", 1, 1, 1], ["tube", 1, 1, 1], ["piston", 1, 2, 1.4], ["spring", 1, 2, 1], ["chip", 1, 1, 0.8], ["gold", 1, 2, 1]],
-    shows: ["motor", "kevlar", "jet", "float", "bulb", "gasket"],
+    common: ["maplelog", "gasket", "bulb", "cog"],
   },
   // Old machines that breathed for others.
   6: {
     kinds: ["medic", "electric", "trucker"], n: 5, parts: { wire: 5.6, hose: 4.6, fuse: 3.6, valve: 2.8, filter: 1.6 }, odd: {},
     at: [[24.7, -25.8], [-29.8, -27.8], [27.7, 3.7], [-2.8, -23.3], [-29.8, -0.3], [29.7, 28.2], [5.2, -1.3], [-11.8, 4.7], [-29.8, 25.7], [17.2, 16.7], [18.7, -9.8], [-21.3, -14.8], [-23.8, 12.7], [12.7, -21.3]],
     gift: [["motor", 1, 1, 1.2], ["battery", 1, 1, 1.2], ["receiver", 1, 1, 1], ["bearing", 1, 3, 1], ["titanbar", 1, 1, 0.8], ["gold", 1, 2, 1]],
-    shows: ["med", "kit", "hose", "wire", "fuse", "valve"],
+    common: ["wire", "hose", "log", "stone"],
   },
   // Air and light for three floors under the ground.
   7: {
     kinds: ["ammo", "electric", "medic"], n: 4, parts: { wire: 5, gasket: 4, fuse: 3, bearing: 2.6, filter: 1.8 }, odd: {},
     at: [[-19.3, -19.3], [19.7, -19.8], [0.2, -14.8], [-19.3, 1.7], [19.7, -0.8], [-19.3, 18.2], [-0.3, -0.3], [19.7, 12.2], [-12.3, -8.8], [10.7, -8.8], [-10.3, 8.7], [10.7, 8.7], [19.7, -9.8], [-9.8, -0.3]],
     gift: [["titanbar", 1, 2, 1.2], ["battery", 1, 1, 1], ["jet", 1, 2, 1], ["plug", 1, 3, 1], ["gold", 1, 2, 1]],
-    shows: ["chip", "kevlar", "titanbar", "filter", "fuse", "wire"],
+    common: ["wire", "gasket", "stone", "log"],
   },
   // Twelve shops and a hall with cars.
   8: {
     kinds: ["trader", "mechanic", "trucker"], n: 5, parts: { plug: 4.4, bulb: 3.8, gasket: 3.6, lever: 2.4, jet: 2.4, float: 1.4 }, odd: {},
     at: [[-20.8, -27.8], [19.7, -26.3], [-26.8, -0.8], [27.2, 1.2], [-0.8, -21.3], [-27.8, 26.7], [27.2, 23.7], [-16.3, 11.2], [15.2, 11.2], [26.7, -13.8], [-23.3, -14.3], [-27.8, 14.7], [15.7, 22.7], [0.7, 11.2]],
     gift: [["piston", 1, 3, 1.4], ["tube", 1, 2, 1], ["titanbar", 1, 1, 0.8], ["cog", 2, 4, 1.2], ["spring", 1, 2, 1]],
-    shows: ["gold", "chip", "bulb", "plug", "lever", "jet"],
+    common: ["maplelog", "plug", "bulb", "gasket"],
   },
   // Hunters came here on their motorcycles.
   9: {
     kinds: ["hunter", "biker", "forester"], parts: { rubber: 3.2, jet: 2.4, gasket: 2.4, float: 1.2, lever: 1.2, plug: 0.9 }, odd: { spring: 0.5, hide: 0.7 },
     gift: [["battery", 1, 1, 1.6], ["receiver", 1, 1, 0.7], ["tube", 1, 1, 0.8], ["kevlar", 1, 2, 1], ["crossbow", 1, 1, 0.5], ["helmet", 1, 1, 0.8], ["wire", 2, 4, 1.2], ["gold", 1, 1, 0.8]],
-    shows: ["oaklog", "hide", "spring", "jet", "float", "rubber"],
+    common: ["oaklog", "birchlog", "stone", "berry"],
   },
   // Winches, pumps, compressors.
   10: {
     kinds: ["miner", "geologist", "electric"], parts: { valve: 3.8, cog: 3, bearing: 2.4, piston: 1.9, gasket: 1.8, filter: 0.8 }, odd: { motor: 0.22, disc: 0.2 },
     gift: [["spring", 1, 2, 1.4], ["titanbar", 1, 1, 0.8], ["battery", 1, 1, 1.2], ["chip", 1, 1, 0.7], ["bulb", 1, 3, 1.4], ["kevlar", 1, 2, 0.8], ["gold", 1, 1, 0.9]],
-    shows: ["lead", "titan", "piston", "valve", "cog", "bearing"],
+    common: ["lead", "sulfur", "coal", "iron"],
   },
   // Whoever left these had come to stay.
   11: {
     kinds: ["ammo", "hunter", "trucker"], parts: { rubber: 5.4, bearing: 3.4, plug: 2.6, piston: 2.2, belt: 1.2, filter: 1.2 }, odd: { spring: 0.5, tube: 0.3 },
     gift: [["receiver", 1, 1, 1.2], ["chip", 1, 1, 1], ["battery", 1, 1, 1.2], ["titanbar", 1, 1, 0.8], ["float", 1, 1, 1], ["motor", 1, 1, 0.9], ["gold", 1, 2, 1]],
-    shows: ["maplelog", "kevlar", "spring", "rubber", "bearing", "plug"],
+    common: ["maplelog", "oaklog", "stone", "berry"],
   },
   // Engines with fourteen cylinders.
   12: {
     kinds: ["pilot", "ammo", "mechanic"], n: 5, parts: { valve: 5, piston: 4.4, jet: 3.4, bearing: 3, cog: 2.6 }, odd: {},
     at: [[31.7, -18.3], [-24.3, -31.8], [31.7, 21.2], [1.7, -16.8], [-30.8, -4.3], [12.7, 30.7], [8.7, -31.8], [-29.3, 11.7], [-15.8, -18.8], [-4.8, 13.7], [-31.8, -19.3]],
     gift: [["titanbar", 1, 2, 1.2], ["receiver", 1, 1, 1], ["tube", 1, 2, 1], ["belt", 1, 2, 1], ["gem", 1, 1, 0.4], ["gold", 1, 3, 1]],
-    shows: ["dural", "fuel", "valve", "piston", "jet", "bearing"],
+    common: ["valve", "piston", "jet", "bearing"],
   },
 };
 // Of a small part: where it lies, the nearest place first.

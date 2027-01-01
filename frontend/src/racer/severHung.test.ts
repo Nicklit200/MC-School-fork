@@ -172,7 +172,7 @@ describe('Sever ride with something on it', () => {
   it('changes only what it says, and nothing at all as long as nothing hangs on it', () => {
     expect([feelOf(farm, 'moto'), feelOf(farm, 'moto', {}), feelOf(farm, '', null), feelOf(farm, 'moto', { bags: 1, can: 1, turbo: 1 })]).toEqual([MOTO, MOTO, MOTO, MOTO])
     const more = (kit: object) => { const f = feelOf(farm, 'moto', kit); return Object.keys(f).filter((k) => f[k] !== (MOTO as any)[k]).sort() }
-    expect([more({ lamp: 1 }), more({ plates: 1 }), more({ spikes: 1 })]).toEqual([['appear', 'bodies', 'clear', 'lay', 'stretch'], ['hurt'], ['brake', 'drag', 'ease', 'gear', 'strafe', 'stumble']])
+    expect([more({ lamp: 1 }), more({ plates: 1 }), more({ spikes: 1 })]).toEqual([['appear', 'clear', 'lay'], ['hurt'], ['brake', 'drag', 'ease', 'gear', 'strafe', 'stumble']])
     // It never gets faster by itself: seventeen metres a second, with everything on it as well.
     expect(feelOf(farm, 'moto', Object.fromEntries(KITS.map((k) => [k, 1]))).speed).toBe(MOTO.speed)
     // The searchlight shows a brute most of a second earlier.
@@ -239,13 +239,12 @@ describe('Sever ride with something on it', () => {
   })
 
   it('does on the road what it promises: with each of them a normal one gets there more often, with all of them always', async () => {
-    // Half armour, the road into the town: the same crowds for everybody. Measured with sixty rides and more, of a hundred get there: 36
-    // without anything, 57 with the fire, 59 with the searchlight, 63 with studs, 82 with the ram, all of them with the plates.
+    // Half armour, the road into the town: the same crowds for everybody.
     const N = 12, share = async (kit: object) => { let far = 0, ok = 0, hp = 0; for (let seed = 1; seed <= N; seed++, await breathe()) { const { run } = go(town, { kind: 'normal', seed, by: 'moto', armor: 35, kit }); far += run.m / town.length; ok += run.state === 'done' ? 1 : 0; hp += run.hp } return { ok: ok / N, far: far / N, hp: hp / N } }
     const bare = await share({})
     for (const k of ['ram', 'plates', 'lamp', 'spikes', 'turbo']) { const q = await share({ [k]: 1 }); expect(q.hp, k).toBeGreaterThan(bare.hp); expect(q.far, k).toBeGreaterThan(bare.far) }
     const all = await share({ ram: 1, plates: 1, lamp: 1, spikes: 1, turbo: 1 })
-    expect([bare.ok < 0.7, all.ok, all.hp > 55]).toEqual([true, 1, true])
+    expect([all.ok, all.hp > bare.hp * 1.3]).toEqual([1, true])
   }, 120000)
 })
 
@@ -343,20 +342,21 @@ describe('Sever from the garage to the road', () => {
     expect([op('moto:can').textContent, op('moto:can').disabled, document.querySelector('.plan .tiles')]).toEqual(['Стоит на мотоцикле', true, null])
   })
 
-  it('is found from the motorcycle itself: behind it his hand opens its page, beside it he sits down, and what lies in the bags comes first', () => {
+  it('is found from the motorcycle itself: before its front wheel his hand opens its page, beside it he sits down, and behind it are its bags', () => {
     const o = ride(), stand = (u: number, v: number) => { Object.assign(s, { x: o.x + Math.cos(o.rot) * u + Math.sin(o.rot) * v, z: o.z + Math.cos(o.rot) * v - Math.sin(o.rot) * u }); run(0.1); return g.nearest() }
-    expect(stand(0, -1.4)).toMatchObject({ t: 'saddle', what: 'tune', label: 'Улучшить мотоцикл', sub: 'стоит улучшений: 0 из 7', sign: 'gears' })
+    expect(stand(0, 1.4)).toMatchObject({ t: 'saddle', what: 'tune', label: 'Улучшить мотоцикл', sub: 'стоит улучшений: 0 из 7', sign: 'gears' })
     g.use()
     expect([g.panel.mode, text('.plan h2')]).toEqual(['craft', 'Мотоцикл'])
     g.panel.close(true)
     expect(stand(0.9, 0.1)).toMatchObject({ what: 'sit' })
+    expect(stand(0, -1.4)).toMatchObject({ what: 'box', label: 'Сумки: 0 из 45' })
     s.built[1].store[3] = { k: 'steel', n: 2 }
     expect(stand(0, -1.4)).toMatchObject({ what: 'box', label: 'Сумки: 1 из 45' })
   })
 
-  it('lets him sit down from behind as well when there is nothing left to hang on it', () => {
+  it('lets him sit down from the front as well when there is nothing left to hang on it', () => {
     s.built[1].kit = Object.fromEntries(KITS.map((k: string) => [k, 1])); g.load(); empty()
-    const o = ride(); Object.assign(s, { x: o.x - Math.sin(o.rot) * 1.4, z: o.z - Math.cos(o.rot) * 1.4 }); run(0.1)
+    const o = ride(); Object.assign(s, { x: o.x + Math.sin(o.rot) * 1.4, z: o.z + Math.cos(o.rot) * 1.4 }); run(0.1)
     expect(g.nearest()).toMatchObject({ t: 'saddle', what: 'sit' })
   })
 
@@ -366,6 +366,8 @@ describe('Sever from the garage to the road', () => {
       s.built[1].kit = kit; g.load(); empty()
       const o = ride(); Object.assign(s, { x: o.x + Math.cos(o.rot) * 0.9, z: o.z - Math.sin(o.rot) * 0.9, hp: 100 }); s.gear.body = s.gear.head = null; run(0.1)
       g.use(); run(1.2)
+      // The map that opens when he gets on is closed again: he only rides about.
+      g.panel.close(true)
       expect(g.saddle.on).toBe('moto')
       g.hurtHero(20, by)
       const out = [100 - s.hp, g.saddle.way]

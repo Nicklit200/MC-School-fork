@@ -16,7 +16,7 @@ import { BUILDS, CHAPTERS, FOES, FROM, ITEMS, LEVELS, LOOT, NODES, RECIPES, STAY
 // @ts-ignore: plain JS game module
 import { POOLS } from '../../sever/loot.js'
 // @ts-ignore: plain JS game module
-import { ROADS, isRun, lockOf } from '../../sever/roads.js'
+import { ROADS, foesOf, isRun, lockOf } from '../../sever/roads.js'
 // @ts-ignore: plain JS game module
 import { createWorld } from '../../sever/world.js'
 
@@ -66,11 +66,9 @@ describe('Sever far places', () => {
     expect(no(s)).toEqual(ring('none', 'beast', 'car'))
     s.built.push(bike())
     expect(no(s)).toEqual(ring('', 'beast', 'car'))
-    expect(cycle.WHY.car).toBe('Туда доедет только «Гром»')
-    expect(cycle.WHY.beast).toBe('Туда доедет только мотоцикл или «Гром»')
+    expect([cycle.WHY.none, cycle.WHY.beast, cycle.WHY.car]).toEqual(['Нужен велосипед', 'Нужен мотоцикл', 'Нужен «Гром»'])
     // Which road has to be free first is a question of its own, and the answer stays what it was.
     expect([3, 9, 10].map((i) => lockOf(s, i).id)).toEqual(['bor', 'bor', 'quarry'])
-    expect(cycle.WHY.none).toBe('Пешком не дойти: зомби там слишком быстрые. Нужен велосипед')
   })
 
   it('wait for him to fetch it when he went out on foot, but he may take it from one far place to the next', () => {
@@ -417,13 +415,13 @@ describe('Sever bicycle in the game', () => {
     s.chest[0] = { k: 'wheel', n: 1 }
     s.bag[0] = { k: 'bolts', n: 6 }
     g.panel.open('map', { place: 3 })
-    expect(text('.far .trail')).toBe(cycle.WHY.none)
-    expect([...document.querySelectorAll('.far .tiles i[aria-label]')].map((e) => e.getAttribute('aria-label'))).toEqual(['Рама велосипеда: 0 из 1', 'Велосипедное колесо: 1 из 2', 'Велосипедная цепь: 0 из 1', 'Руль велосипеда: 0 из 1', 'Седло велосипеда: 0 из 1', 'Педали: 0 из 1', 'Багажник велосипеда: 0 из 1', 'Болты: 6 из 5', 'Изолента: 0 из 10', 'Слиток железа: 0 из 5'])
+    // One line, and not a table of all its parts.
+    expect([text('.plan .why'), $('.plan .tiles'), $('.plan footer')]).toEqual([cycle.WHY.none, null, null])
     // Only what he can walk to is not locked: his house, the woods and the mines around it.
     expect([...document.querySelectorAll<HTMLElement>('.pin:not(.shut)')].map((e) => e.dataset.pin)).toEqual(['0', '1:pine1', '1:pine2', '1:pine3', '2:mine1', '2:mine2'])
     expect($('[data-op=go]')).toBeNull()
-    $('.far [data-op^="place:1"]').click()
-    expect([text('.view-map h1'), $('.marks .rare').getAttribute('aria-label')]).toEqual(['Северный бор', expect.stringMatching(/Части велосипеда/)])
+    $('.pin[data-pin="1:pine1"]').click()
+    expect([text('.view-map h1'), text('.common .rare')]).toEqual(['Северный бор', 'Части велосипеда'])
   })
 
   it('leads the story to the bicycle first: its stand, the frame, what he finds, and then the rest', () => {
@@ -457,9 +455,9 @@ describe('Sever bicycle in the game', () => {
     s.rig = {}
     s.step = step('kill:boss')
     s.built.push(bike())
-    // It stands in the yard: first the mark leads to it, and as soon as he sits on it to the border.
+    // It stands in the yard: the mark leads to the border at once, he rides off on it wherever it stands.
     g.load(); empty()
-    expect(mark()).toEqual(['Сядьте на велосипед'])
+    expect(mark()).toEqual([3])
     s.riding = 'bike'
     expect(mark()).toEqual([3])
     s.riding = ''
@@ -506,7 +504,8 @@ describe('Sever bicycle in the game', () => {
     document.querySelectorAll('.brought').forEach((e) => e.remove())
     // Every wood is another one: here nothing else grows within his reach, and no box stands there.
     for (const q of [...g.world.objects]) if (q.t === 'wreck' || ((q.node || q.t === 'crate') && Math.hypot(q.x + 3, q.z - 12.6) < 3.5)) { g.world.remove(q); q.g.removeFromParent() }
-    const floats = () => [...document.querySelectorAll('#floats > span')].map((e) => plain(e.textContent)), plain = (v?: string | null) => v?.replace(/\u2011/g, '-').replace(/\s+/g, ' ').trim(), near = () => Object.assign(s, { x: -3, z: 13.3 })
+    // Somebody may be knocking somewhere in this wood, that is another story.
+    const floats = () => [...document.querySelectorAll('#floats > span')].map((e) => plain(e.textContent)).filter((v) => v !== 'тук'), plain = (v?: string | null) => v?.replace(/\u2011/g, '-').replace(/\s+/g, ' ').trim(), near = () => Object.assign(s, { x: -3, z: 13.3 })
     const lay = (seed: number) => { const w = { zone: 1, seed, look: seed % 4, got: '' }; s.cycle.wrecks = [w]; return g.world.add('wreck', -3, 12, 0.4, { r: 0.7, fill: w, name: cycle.WRECK }) }, gone = (o: any) => { g.world.remove(o); o.g.removeFromParent(); document.querySelectorAll('#floats > span').forEach((e) => e.remove()) }
     // The first one: he says what such a thing is good for, once and never again.
     s.count['once:wreck'] = 0
@@ -615,20 +614,22 @@ describe('Sever bicycle in the game', () => {
     expect([of(s.bag, 'wheel'), o.empty]).toEqual([1, true])
   }, 60000)
 
-  it('comes along to the far places only, and its box is emptied at home by one button', async () => {
+  it('comes along wherever he goes, and its box is emptied at home by one button', async () => {
     s.built.push(bike())
     g.changed()
     s.step = step('kill:boss')
     await go(1)
     const there = () => g.world.objects.find((o: any) => o.t === 'bike')
-    expect(there()).toBeUndefined()
-    // Out on foot, the depot is out of reach.
+    expect([!!there(), s.cycle.out, s.riding]).toEqual([true, true, ''])
+    // In an older game he is out there on foot: the depot is out of reach, and he walks home.
+    s.cycle.out = false
     g.travel(3)
     expect([s.zone, $('#toast').textContent, g.goal().zone, g.goal().tip]).toEqual([1, cycle.WHY.home, 0, cycle.WHY.home])
     g.panel.open('map', { place: 3 })
-    expect([text('.far .trail'), $('.far .tiles')]).toEqual([cycle.WHY.home, null])
+    expect([text('.plan .why'), $('.plan .tiles')]).toEqual([cycle.WHY.home, null])
     g.panel.close(true)
     await go(0)
+    expect([s.zone, s.riding, s.built.filter((b: any) => b.t === 'bike').length]).toEqual([0, '', 1])
     await go(3)
     const o = there()
     expect([!!o, Math.hypot(o.x - s.x, o.z - s.z) < 4]).toEqual([true, true])
@@ -656,13 +657,75 @@ describe('Sever bicycle in the game', () => {
     g.changed()
     vi.advanceTimersByTime(700)
     vi.useRealTimers()
-    expect(text('.part')).toMatch(/^Велосипед готовСядьте на него и выезжайте за зелёную границу\. Доедет: Грузовое депо, Дубовый лес/)
-    // The mark stands over it until he sits on it.
-    g.load(); empty()
-    g.toward('bike')
-    expect(g.goal()).toMatchObject({ tip: 'Сядьте на велосипед', at: { x: g.world.objects.find((o: any) => o.t === 'bike').x } })
-    s.riding = 'bike'
-    expect(g.goal().tip).not.toBe('Сядьте на велосипед')
-    s.riding = ''
+    expect(text('.part')).toMatch(/^Велосипед готовТеперь вы всегда на колёсах\. Доедет и туда: Грузовое депо, Дубовый лес/)
   })
+
+  it('opens the map when he sits on it at home, not when he comes home on it, and lets him ride about in the yard', async () => {
+    s.built.push(bike())
+    g.load(); empty()
+    Object.assign(s, { step: step('kill:boss'), wave: 0 })
+    const o = g.world.objects.find((v: any) => v.t === 'bike')
+    Object.assign(s, { x: o.x + 0.9, z: o.z })
+    run(0.1)
+    g.use()
+    run(1)
+    expect([g.saddle.on, g.saddle.way, g.panel.mode, text('.plan h1')]).toEqual(['bike', 'ride', 'map', 'Грузовое депо'])
+    $('#close').click()
+    run(0.5)
+    expect([g.saddle.on, g.panel.mode]).toEqual(['bike', null])
+    // While the horde is there nobody is asked where he wants to go.
+    g.saddle.off(); run(2)
+    s.wave = 1
+    Object.assign(s, { x: g.world.objects.find((v: any) => v.t === 'bike').x + 0.9, z: g.world.objects.find((v: any) => v.t === 'bike').z })
+    run(0.1); g.use(); run(1)
+    expect([g.saddle.on, g.panel.mode]).toEqual(['bike', null])
+    s.wave = 0
+    g.saddle.off(); run(2)
+  })
+
+  it('at home he gets off by himself when he comes in on it, and out there he sits on it', async () => {
+    s.built.push(bike())
+    s.roads = Object.fromEntries((Object.values(ROADS) as any[]).filter(isRun).map((r) => [r.id, { v: 2, dead: r.groups.flatMap(foesOf) }]))
+    g.load(); empty()
+    const ride = async (i: number) => { if (g.panel.mode) g.panel.close(true); g.leave(i); for (let n = 0; n < 900 && (s.zone !== i || g.paused); n++) await new Promise((r) => setTimeout(r, 8)); empty() }
+    await ride(1)
+    expect([s.zone, g.saddle.on, s.riding, s.cycle.out]).toEqual([1, 'bike', 'bike', true])
+    // He walks about, and leaves from wherever he stands: it comes home with him.
+    run(1); g.saddle.off(); run(1)
+    expect([g.saddle.on, s.riding]).toEqual(['', ''])
+    await ride(0)
+    run(2)
+    expect([s.zone, g.saddle.on, s.riding, s.cycle.out, g.world.objects.filter((o: any) => o.t === 'bike').length]).toEqual([0, '', '', false, 1])
+    if (g.panel.mode) g.panel.close(true)
+  }, 60000)
+
+  it('has its box behind it at home as well, beside all he owns, and what he puts there stays there', async () => {
+    s.built.push({ ...bike(), x: 2, z: 9, rot: 3.7 })
+    s.chest[0] = { k: 'zipgun', n: 1, w: 9 }; s.chest[1] = { k: 'log', n: 12 }; s.bag[2] = { k: 'rope', n: 4 }
+    s.count['open:chest'] = 1
+    g.load(); empty(); g.changed()
+    const o = g.world.objects.find((v: any) => v.t === 'bike'), box = () => s.built.at(-1).store.map((v: any, i: number) => v && i + v.k + v.n).filter(Boolean)
+    // It leans against its wall: he stands beside its rear wheel, on the side where he can.
+    for (const u of [0.9, -0.9]) { Object.assign(s, { x: o.x - Math.sin(o.rot) * 0.6 + Math.cos(o.rot) * u, z: o.z - Math.cos(o.rot) * 0.6 - Math.sin(o.rot) * u }); run(0.1); if (g.nearest()) break }
+    expect(g.nearest()).toMatchObject({ t: 'saddle', what: 'box', label: 'Багажник: 0 из 15' })
+    g.use()
+    expect([g.panel.mode, text('.store h2'), document.querySelectorAll('.store [data-slot^="bike:"]').length]).toEqual(['boot', 'Багажник', 15])
+    // First his backpack, then all that lies at home.
+    expect([...document.querySelectorAll('.goods h3')].map((e) => e.textContent)).toEqual([expect.stringMatching(/^(Рюкзак|Карманы)$/), 'Склад'])
+    const tap = (q: string) => { const e = $(q); e.dispatchEvent(Object.assign(new MouseEvent('pointerdown', { bubbles: true }), { pointerId: 1 })); e.dispatchEvent(Object.assign(new MouseEvent('pointerup', { bubbles: true }), { pointerId: 1 })) }
+    tap('.goods button.ware'); tap('.goods [data-slot="bag:2"]'); tap('.goods button.ware')
+    expect([box(), of(s.chest, 'log'), s.bag[2]]).toEqual([['0zipgun1', '1rope4', '2log5'], 7, null])
+    // Back home with a tap on it.
+    tap('.store [data-slot="bike:1"]')
+    expect([box(), of(s.chest, 'rope')]).toEqual([['0zipgun1', '2log5'], 4])
+    g.panel.close()
+    // He goes and comes back: it still lies there, and unloading what he has brought leaves it there.
+    await go(1)
+    s.bag[0] = { k: 'iron', n: 3 }; s.built.at(-1).store[5] = { k: 'iron', n: 2 }
+    await go(0)
+    g.panel.open('stock', { home: true })
+    $('[data-op=unload]').click()
+    expect([box(), of(s.chest, 'iron'), s.bag.some(Boolean)]).toEqual([['0zipgun1', '2log5'], 5, false])
+    g.panel.close(true)
+  }, 60000)
 })

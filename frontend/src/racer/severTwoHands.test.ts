@@ -8,7 +8,7 @@ import { ITEMS } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
-import { grab, lacks, offer } from '../../sever/pack.js'
+import { fits, grab } from '../../sever/pack.js'
 
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
@@ -80,15 +80,13 @@ describe('Sever two hands: the rules', () => {
     expect(inv.remedy(s)).toEqual([s.gear, 'quick'])
     s.gear.quick = m('nailbat')
     expect(inv.remedy(s)).toEqual([s.bag, 1])
-    expect(lacks(s, true, '', 1)).not.toMatch(/Лечиться/)
     s.bag[1] = null
-    Object.assign(s.gear, { knife: m('knife'), gun: m('pistol') })
-    expect([inv.remedy(s), lacks(s, true, '', 1)]).toEqual([null, 'Лечиться в пути будет нечем'])
+    expect(inv.remedy(s)).toBeNull()
   })
-  it('before an outing he can take a second weapon from the shelves, and is offered only what heals', () => {
+  it('before an outing he can take a second weapon from the shelves, but never a knife or what is too heavy', () => {
     const s = man({ weapon: m('axe') })
     s.chest = [m('nailbat'), m('bandage', 5), ...Array(8).fill(null)]
-    expect(offer(s, 'quick')?.k).toBe('bandage')
+    expect(['bandage', 'nailbat', 'axe', 'pistol', 'roast', 'knife', 'minigun', 'log'].filter((k) => fits('quick', k))).toEqual(['bandage', 'nailbat', 'axe', 'pistol', 'roast'])
     expect(grab(s, 'chest', s.chest.findIndex((o: any) => o?.k === 'nailbat'), ['gear', 'quick'])).toMatchObject({ k: 'nailbat', to: [['gear', 'quick']] })
     expect(keys(s)).toEqual(['axe', 'nailbat'])
   })

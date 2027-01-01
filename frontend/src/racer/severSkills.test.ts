@@ -149,7 +149,7 @@ describe('Sever skills: the game does what their page says', () => {
   })
 
   it('craftsman: so much quicker by hand, at the station and on the building site, and so often there are two', () => {
-    const takes = () => { s.built = [{ t: 'bench', x: 5, z: 5, rot: 0 }]; s.chest.fill(null); s.bag.fill(null); inv.put(s.chest, 15, 'ingot', 9); inv.put(s.chest, 15, 'tape', 3); inv.put(s.chest, 15, 'hide', 3); expect(labor.start(s, 'bench', 'vest')).toBe(true); let t = 0; while (inv.count(s, 'vest') < 1) { labor.toil(s, 'bench', 0.05); t += 0.05 } delete s.built[0].mine; return t }
+    const takes = () => { s.built = [{ t: 'bench', x: 5, z: 5, rot: 0 }]; s.chest.fill(null); s.closet.fill(null); s.bag.fill(null); inv.put(s.chest, 15, 'ingot', 9); inv.put(s.chest, 15, 'tape', 3); inv.put(s.chest, 15, 'hide', 3); expect(labor.start(s, 'bench', 'vest')).toBe(true); let t = 0; while (inv.count(s, 'vest') < 1) { labor.toil(s, 'bench', 0.05); t += 0.05 } delete s.built[0].mine; return t }
     const plain = takes(), pace = site.pace(s, 'house')
     expect(plain).toBeCloseTo(labor.ownOf('vest'), 0)
     for (const n of [1, 5, 10]) {
@@ -195,12 +195,12 @@ describe('Sever skills: the game does what their page says', () => {
       luck(0.999, () => labor.toil(s, 'stove', 0.2))
       expect(labor.mineOf(s, 'stove'), 'rank ' + n).toBeNull()
     }
-    // What he makes at the table has no time, and what his hands know from there takes two seconds and not the long time of before.
+    // What he makes at the table has no time, and what his hands know from there is ready at once.
     for (const [k, v] of [['ingot', 9], ['hide', 9], ['tape', 9]] as [string, number][]) inv.put(s.chest, 15, k, v)
     know('smith', 0)
     expect(told('bench', 'vest')).toBe('своими руками')
     s.count['clean:vest'] = 3
-    expect(told('bench', 'vest')).toBe('2\u00a0с')
+    expect(told('bench', 'vest')).toBe('сразу')
     delete s.count['clean:vest']
   })
 

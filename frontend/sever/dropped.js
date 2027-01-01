@@ -22,8 +22,14 @@ export function createDropped(g) {
   return {
     // He has come to a place, or the page was loaded again.
     enter() { for (const [id, list] of Object.entries(s.rests)) if (+NAME.exec(id)?.[1] === s.zone && list?.length && list.every(Boolean)) put(id, list); },
-    // list: [[thing, how many, how worn], ...], at: where, one step before him if nothing is said.
-    lay(list, at = null) {
+    // list: [[thing, how many, how worn], ...], at: where, one step before him if nothing is said. onto: a heap that lies there already, as
+    // long as it has room the new things go onto it, and he bends down once for all of them.
+    lay(list, at = null, onto = null) {
+      if (onto && s.rests[onto.id]) {
+        const all = onto.loot.map((v) => ({ ...v }));
+        for (const v of full(list)) { const q = all.find((w) => w.k === v.k && w.w === undefined && v.w === undefined); if (q) q.n += v.n; else all.push(v); }
+        if (all.length < 10) { g.world.remove(onto); onto.g.removeFromParent(); onto.g.traverse((m) => m.isMesh && !m.userData.shared && m.geometry.dispose()); leaves(s, onto.id, all); return put(onto.id, all); }
+      }
       const l = at?.l ?? (s.l || 0), step = { x: s.x + Math.sin(g.facing) * 0.6, z: s.z + Math.cos(g.facing) * 0.6 }, to = at || (g.world.blocked(step.x, step.z, 0.2, "hero", l) ? s : step);
       const id = [s.zone, "fell", [to.x.toFixed(1), to.z.toFixed(1), l].join(), Object.keys(s.rests).length].join(":"), things = full(list);
       leaves(s, id, things);

@@ -36,13 +36,13 @@ vi.mock('three', async (load) => {
   return { ...real, WebGLRenderer, TextureLoader }
 })
 
-let R: any, A: any, C: any, G: any, D: any, M: any, L: any, V: any, dice: any, inv: any
+let R: any, A: any, G: any, D: any, M: any, L: any, V: any, dice: any, inv: any
 beforeAll(async () => {
   // One after the other: the paper renderer has to be there before the first of them asks for it.
   // @ts-ignore: plain JS game modules
   R = await import('../../sever/roads.js'); D = await import('../../sever/data.js'); inv = await import('../../sever/inventory.js'); dice = await import('../../sever/dice.js')
   // @ts-ignore: plain JS game modules
-  A = await import('../../sever/atlas.js'); C = await import('../../sever/cycle.js'); G = await import('../../sever/grom.js'); L = await import('../../sever/mapland.js')
+  A = await import('../../sever/atlas.js'); G = await import('../../sever/grom.js'); L = await import('../../sever/mapland.js')
   // @ts-ignore: plain JS game modules
   V = await import('../../sever/mapview.js'); M = await import('../../sever/mapcard.js')
 }, 60000)
@@ -74,7 +74,7 @@ function desk(s: any, where: [number, string?], extra: any = {}) {
   const at: any[] = [where[0], where[1] ?? null], g = { icon: () => '', journey: (i: number) => R.trip(s, s.zone, i), ...extra }
   const chart = M.createChart({ g, s, at: () => at, art: (k: string) => '<i class="art" title="' + k + '"></i>', btn: (op: string, label: string, cls = '', off = false) => '<button data-op="' + op + '" class="' + cls + '"' + (off ? ' disabled' : '') + '>' + label + '</button>' })
   const show = (html: string) => { const e = document.createElement('div'); e.innerHTML = html; return e }, say = (e: Element | null) => (e?.textContent || '').replace(/\s+/g, ' ').trim()
-  const card = (place = at[0], spot = at[1]) => { at[0] = place; at[1] = spot; const e = show(chart.card()); return { e, text: say(e), name: say(e.querySelector('h1')), way: say(e.querySelector('.trail')), button: e.querySelector('footer button.gold') as HTMLButtonElement | null, say: (q: string) => say(e.querySelector(q)) } }
+  const card = (place = at[0], spot = at[1]) => { at[0] = place; at[1] = spot; const e = show(chart.card()); return { e, text: say(e), name: say(e.querySelector('h1')), why: say(e.querySelector('.why')), road: say(e.querySelector('.road')), button: e.querySelector('footer button.gold') as HTMLButtonElement | null, say: (q: string) => say(e.querySelector(q)) } }
   return { chart, card, view: () => show(chart.view()), at }
 }
 
@@ -86,121 +86,123 @@ describe('Sever map: what it says', () => {
     expect([of('.me'), of('.on')]).toEqual([['0'], ['1:pine1']])
     const c = card()
     expect([c.name, c.button?.dataset.op, c.button?.textContent, c.button?.disabled]).toEqual(['Северный бор', 'go', 'Собраться', false])
-    expect(c.way).toBe('300 мпешком, около 50 с. В тумане кто-то бродит')
-    // Whoever is quick on his feet is there sooner, and the map knows it. On two wheels his legs do not count.
-    const quick = (legs: number) => desk(Object.assign(game(), { skills: { legs } }), [1, 'pine1']).card().way.match(/около (\d+)/)?.[1]
-    expect([quick(0), quick(1), quick(5), quick(10)]).toEqual(['50', '46', '43', '40'])
-    expect(c.text).toContain('Очистите дорогу, и откроется: Ржавый карьер, Грузовое депо (нужен велосипед), Дубовый лес (нужен велосипед).')
-    // The rarest thing first.
-    expect([...c.e.querySelectorAll('.marks i')].map((e) => e.getAttribute('aria-label')).slice(0, 2)).toEqual(['Части велосипеда, на старых велосипедах', 'Сосновое бревно'])
-    // Then six things that lie there and hardly anywhere else.
-    expect([...c.e.querySelectorAll('.marks > .thing')].map((e) => e.getAttribute('aria-label'))).toEqual(['Сосновое бревно', 'Шкура', 'Спицы', 'Резина', 'Рычаг', 'Лампочка'])
+    // How hard it is, what it is called, what lies there, how far the road is cleared: nothing else.
+    expect([c.road, c.text]).toEqual(['Дорога зачищена на 0%', 'ЛегкоСеверный борСоснаБерёзаВалуныЯгодыЧасти велосипедаДорога зачищена на 0%Собраться'])
+    // What he meets there again and again has a picture and its word, and no number. The parts of a bicycle as long as he looks for them.
+    const things = (e: Element) => [...e.querySelectorAll('.common li')].map((q) => [(q.querySelector('.art') as HTMLElement | null)?.title || '', q.textContent])
+    expect(things(c.e)).toEqual([['log', 'Сосна'], ['birchlog', 'Берёза'], ['stone', 'Валуны'], ['berry', 'Ягоды'], ['', 'Части велосипеда']])
+    expect(things(desk(own(game(), 'bike'), [1, 'pine1']).card().e)).toHaveLength(4)
+    for (let i = 1; i < D.ZONES.length; i++) for (const [k, word] of things(desk(own(game(), 'bike'), [i]).card().e)) { expect(D.ITEMS[k!], String(k)).toBeTruthy(); expect(word, String(k)).toMatch(/^[А-ЯЁ][а-яё]{2,10}$/) }
   })
 
-  it('names the road that has to be free first, and what is still on it', () => {
+  it('lays the way from him to there over the land, in the order he goes it', () => {
+    const near = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]), at = (key: string) => A.PINS.find((p: any) => p.key === key).at
+    const ways = (from: string, to: string) => M.wayTo(from, to) as number[][][]
+    expect(ways('0', '0')).toEqual([])
+    expect(ways('0', '1:pine1')).toEqual([A.WAYS[0].path])
+    expect(ways('1:pine1', '0')).toEqual([[...A.WAYS[0].path].reverse()])
+    // From wood to wood he goes past his house, from there to a place behind another one through that one.
+    expect(ways('1:pine1', '1:pine2')).toHaveLength(2)
+    expect(ways('0', '8')).toHaveLength(2)
+    expect(ways('4', '8')).toHaveLength(1)
+    for (const p of A.PINS) for (const q of A.PINS) {
+      if (p === q) continue
+      const l = ways(p.key, q.key)
+      expect(l.length, p.key + ' ' + q.key).toBeGreaterThan(0)
+      expect(near(l[0][0], at(p.key)), p.key + ' ' + q.key).toBeLessThan(11)
+      expect(near(l.at(-1)!.at(-1)!, at(q.key)), p.key + ' ' + q.key).toBeLessThan(11)
+    }
+  })
+
+  it('names the road that has to be free first in one line, and leads him there', () => {
     const s = game(), { card } = desk(s, [2, 'mine2'])
     let c = card()
-    expect([c.name, c.way, c.e.querySelector('footer button')?.getAttribute('data-op'), c.button]).toEqual(['Старый рудник', 'Пока закрыто', 'place:1:pine1', null])
-    // How far it is, and never how many are left.
-    expect([c.text.includes('Сначала очистите дорогу до бора.'), c.e.querySelector('.cleared')?.textContent, /осталось|из 16/.test(c.text)]).toEqual([true, 'Трасса зачищена на 0%', false])
+    expect([c.name, c.why, c.road, c.button?.dataset.op, c.button?.textContent, c.text]).toEqual(['Старый рудник', 'Сначала дорога до бора: 0%', '', 'place:1:pine1', 'Сосновый бор', 'СреднеСтарый рудникЖелезоМедьУгольВалуныЧасти велосипедаСначала дорога до бора: 0%Сосновый бор'])
+    s.roads.bor.dead = R.ROADS.bor.groups.flatMap(R.foesOf).slice(0, 6)
+    expect(card().why).toBe('Сначала дорога до бора: 38%')
     clear(s, 'bor')
     c = card()
-    expect([c.button?.textContent, c.way]).toEqual(['Собраться', '360 мпешком, около 60 с. В тумане кто-то бродит'])
+    expect([c.button?.textContent, c.road, c.why]).toEqual(['Собраться', 'Дорога зачищена на 0%', ''])
+    // Behind two of them it is the first one he can do something about.
+    const far = own(game(), 'bike'), deep = desk(far, [10]).card()
+    expect([deep.why, deep.button?.dataset.op]).toEqual(['Сначала дорога до бора: 0%', 'place:1:pine1'])
+    // A place that was open once, and the dead are back on the road before it: he comes out where that one ends.
+    const open = own(game({ roads: { depot: { v: 2, dead: [], open: true } } }), 'bike'), d = desk(open, [3]).card()
+    expect([d.why, d.button?.dataset.op]).toEqual(['Сначала дорога до бора: 0%', 'place:1:pine1'])
   })
 
-  it('says for every place far out what gets him there: the bicycle with all it takes, the motorcycle, the car', () => {
+  it('says for every place far out what he needs in one line, and nothing of how he gets it', () => {
     const s = game(), { card } = desk(s, [3])
     let c = card()
-    expect([!!c.e.querySelector('.far'), c.way, c.e.querySelectorAll('.tiles i[aria-label]').length, c.button]).toEqual([true, C.WHY.none, 10, null])
-    expect([...c.e.querySelectorAll('footer button')].map((e) => e.getAttribute('data-op'))).toEqual(['place:1:pine1'])
+    expect([c.why, c.text, c.e.querySelectorAll('button').length]).toEqual(['Нужен велосипед', 'СложноГрузовое депоПроводаПрокладкиСвечиСоснаНужен велосипед', 0])
     c = card(4)
-    expect([c.name, c.way, c.button]).toEqual(['Тихая ферма', C.WHY.beast, null])
+    expect([c.name, c.why, c.button, c.text]).toEqual(['Тихая ферма', 'Нужен мотоцикл', null, 'СреднеТихая фермаДубКукурузаЯблокиРезинаНужен мотоцикл'])
     c = card(8)
-    expect([c.name, c.way, c.button]).toEqual(['Торговый город', C.WHY.car, null])
+    expect([c.name, c.why, c.button]).toEqual(['Торговый город', 'Нужен «Гром»', null])
     // Out in the wood on foot, and his bicycle stands at home.
     own(clear(s, 'bor'), 'bike').zone = 1
     c = card(3)
-    expect([c.way, c.button?.dataset.op]).toEqual([C.WHY.home, 'place:0'])
+    expect([c.why, c.button?.dataset.op]).toEqual(['Велосипед ждёт дома', 'place:0'])
   })
 
-  it('shows what he sits on beside the road, and how long it takes with that', () => {
-    const s = own(clear(game(), 'bor', 'depot'), 'bike', 'moto'), { card } = desk(s, [3])
+  it('asks nobody to sit down first, and offers his feet to nobody who has a bicycle', () => {
+    const s = own(clear(game({ riding: '' }), 'bor'), 'bike', 'moto'), { card, view } = desk(s, [3])
     s.chest[0] = { k: 'fuel', n: 3 }
-    s.riding = 'bike'
-    clear(s, 'oak')
-    expect(desk(clear(game({ riding: 'bike', built: s.built }), 'bor'), [3]).card().way).toBe('600 мна велосипеде, около 55 с. В тумане кто-то бродит')
-    s.riding = 'moto'
-    const c = card(4)
-    expect(c.way).toBe('620 мна мотоцикле, около 36 с. В тумане кто-то бродит')
-    // There is nothing to choose here any more. As long as nobody writes what he sits on, it is what he would take.
-    expect(card(4).e.querySelector('.fleet')).toBeNull()
-    delete s.riding
-    if (!C.afoot) expect(card(4).way).toBe(c.way)
-  })
-
-  it('leads him to what stands in the yard, when that would get him there and he does not sit on it', () => {
-    // Written for the rules of the part that lets him ride, see afoot() in cycle.js. Without them he only has to have it.
-    if (!C.afoot) return
-    const s = own(clear(game({ riding: '' }), 'bor'), 'bike'), { card, view } = desk(s, [3])
-    let c = card()
-    expect([c.way, c.button?.dataset.op, c.button?.textContent, c.e.querySelector('.far')]).toEqual([C.lineOf(s, 3), 'sit:bike', 'К велосипеду', null])
-    expect(view().querySelectorAll('.pin u').length).toBeGreaterThan(1)
-    s.riding = 'bike'
-    c = card()
-    expect([c.way, c.button?.dataset.op]).toEqual(['600 мна велосипеде, около 55 с. В тумане кто-то бродит', 'go'])
+    for (const riding of ['', 'bike', 'moto']) for (const [place, spot] of [[1, 'pine1'], [2, 'mine1'], [3], [9, 'oak1']] as [number, string?][]) { s.riding = riding; const c = card(place, spot ?? null as never); expect([c.button?.dataset.op, c.why], riding + place).toEqual(['go', '']); expect(c.text).not.toMatch(/пешком|[Сс]ядьте|метр|\d ?м\b|около/i) }
     expect(view().querySelectorAll('.pin u')).toHaveLength(0)
+    expect([view().querySelectorAll('.ring').length, view().textContent]).toEqual([A.RINGS.length - 1, expect.not.stringMatching(/пешком/)])
+    expect(desk(game(), [1, 'pine1']).view().querySelectorAll('.ring')).toHaveLength(A.RINGS.length)
   })
 
   it('knows a free road, the way home, and a place where he is already', () => {
     const s = clear(game(), 'bor', 'quarry'), { card, view } = desk(s, [1, 'pine2'])
     let c = card()
-    expect([c.name, c.way, c.button?.textContent, c.e.querySelector('.fields')]).toEqual(['Западный бор', 'Дорога свободна. Безопасно в обе стороны', 'Собраться', null])
+    expect([c.name, c.road, c.button?.textContent, c.e.querySelector('.fields')]).toEqual(['Западный бор', 'Дорога свободна', 'Собраться', null])
     Object.assign(s, { zone: 1, wild: { spot: 'pine2' } })
     c = card(0, null)
     expect([c.name, c.button?.textContent, c.button?.disabled]).toEqual(['Старый дом', 'Домой', false])
     expect(view().querySelector<HTMLElement>('.pin.me')?.dataset.pin).toBe('1:pine2')
     c = card(1, 'pine2')
-    expect([c.way, c.button?.textContent]).toEqual(['', 'Остаться здесь'])
+    expect([c.road, c.button?.textContent]).toEqual(['', 'Остаться здесь'])
     // Another wood of the same kind is another place.
     c = card(1, 'pine3')
-    expect([c.way, c.button?.textContent, c.button?.dataset.op]).toEqual(['Дорога свободна. Безопасно в обе стороны', 'Перейти', 'go'])
+    expect([c.road, c.button?.textContent, c.button?.dataset.op]).toEqual(['Дорога свободна', 'Перейти', 'go'])
     // Where somebody still waits on the road he has to pass his own door first.
     s.roads.bor.dead = s.roads.bor.dead.slice(0, 12)
     c = card()
-    expect([c.text.includes('Сначала до дома'), c.button?.textContent, c.button?.dataset.op]).toEqual([true, 'Домой', 'place:0'])
+    expect([c.road, c.button?.textContent, c.button?.dataset.op]).toEqual(['Дорога зачищена на 75%', 'Домой', 'place:0'])
     c = card(0, null)
-    expect([c.button?.textContent, c.way, c.e.querySelector('.cleared')?.textContent]).toEqual(['Собраться', '300 мпешком, около 50 с', 'Трасса зачищена на 75%'])
-    expect([...c.e.querySelectorAll('.fields li')].map((e) => [e.textContent, e.className])).toEqual([['Изгородь', 'ok'], ['Сено', 'ok'], ['Бурелом', 'ok'], ['Вышка', '']])
+    expect([c.button?.textContent, c.text]).toEqual(['Собраться', 'Старый домДорога зачищена на 75%Собраться'])
   })
 
   it('leads home with somebody at his side, or behind the mechanic, and nowhere else', () => {
     const s = own(clear(game({ zone: 3 }), 'bor'), 'bike'), mate = (i: number) => (i !== s.zone ? { road: null, back: false, stop: i, free: 1, [i ? 'wait' : 'guide']: 'Егор' } : R.trip(s, s.zone, i))
     Object.assign(s, { follow: { k: 'carpenter', hp: 100, left: 0, met: 1, go: 1, x: 0, z: 0 } }).cycle.out = true
     let { card } = desk(s, [1, 'pine1'], { journey: mate }), c = card()
-    expect([c.way, c.button?.disabled]).toEqual(['Сначала вернитесь домой вдвоём', true])
+    expect([c.why, c.button?.disabled]).toEqual(['Сначала домой вдвоём', true])
     c = card(0, null)
-    expect([c.way, c.button?.disabled, c.button?.textContent]).toEqual(['Егор знает тропу в обход тумана', false, 'Домой'])
+    expect([c.road, c.button?.disabled, c.button?.textContent]).toEqual(['Дорога свободна', false, 'Домой'])
     // From one wood into the next one does not work with him either.
     Object.assign(s, { zone: 1, wild: { spot: 'pine1' } })
     c = card(1, 'pine2')
-    expect([c.way, c.button?.disabled]).toEqual(['Сначала вернитесь домой вдвоём', true])
+    expect([c.why, c.button?.disabled]).toEqual(['Сначала домой вдвоём', true])
     ;({ card } = desk(s, [0], { journey: () => ({ road: null, back: false, stop: 0, free: 1, tow: 'Михалыч' }) }))
-    expect(card().way).toBe('Михалыч едет за вами и заберёт «Гром». Дорога спокойная')
+    expect(card().road).toBe('Дорога свободна')
     // During an attack he stays.
     Object.assign(s, { zone: 0, wave: 1 })
     expect(desk(s, [1, 'pine1']).card().button?.disabled).toBe(true)
   })
 
-  it('tells what has been announced, for how long, and takes the words of the one who writes it', () => {
+  it('tells what has been announced in one line, its sign on the map says for how long, and takes the words of the one who writes it', () => {
     const s = clear(game({ signs: [{ spot: 'pine2', kind: 'plane', left: 2, told: true }, { spot: 'oak1', kind: 'train', left: 1, told: true }, { spot: 'pine1', kind: 'camp', left: 0 }, { spot: 'pine3', kind: 'den', left: 3, told: false }, { spot: 'nowhere', kind: 'camp', left: 2 }, null] }), 'bor')
     const { card, view, chart } = desk(s, [1, 'pine2'], { events: { plane: { name: 'Борт', hint: 'Над лесом чёрный дым' } } })
-    expect(card().say('.told')).toBe('Над лесом чёрный дымещё 2 вылазки')
+    expect(card().say('.told')).toBe('Над лесом чёрный дым')
     expect([...view().querySelectorAll<HTMLElement>('.news')].map((e) => [e.dataset.op, e.textContent])).toEqual([['place:1:pine2', 'ещё 2 вылазки'], ['place:9:oak1', 'последняя вылазка']])
     expect(card(1, 'pine1').say('.told')).toBe('')
     expect(chart.state().signs).toEqual([{ spot: 'pine2', kind: 'plane' }, { spot: 'oak1', kind: 'train' }])
     // Something new nobody has drawn yet, and games that know nothing of all this.
     s.signs = [{ spot: 'pine2', kind: 'ufo', left: 22 }]
-    expect([card(1, 'pine2').say('.told'), view().querySelectorAll('.news')]).toEqual(['Там что-то случилосьещё 22 вылазки', expect.objectContaining({ length: 1 })])
+    expect([card(1, 'pine2').say('.told'), view().querySelectorAll('.news')]).toEqual(['Там что-то случилось', expect.objectContaining({ length: 1 })])
     for (const v of [undefined, null, {}, 'x', 7]) { s.signs = v; expect(view().querySelectorAll('.news')).toHaveLength(0) }
   })
 
@@ -435,7 +437,7 @@ describe('Sever map in the game', () => {
     expect([$('.atlas') === land, text('.plan h1'), $('.pin.on').dataset.pin]).toEqual([true, 'Западный бор', '1:pine2'])
     // The old airfield is a place like every other one now: he needs the car for it.
     tap('place:12')
-    expect([text('.plan h1'), document.querySelectorAll('.plan .needs li').length, text('.plan .trail')]).toEqual(['Старый аэродром', 4, 'Туда доедет только «Гром»'])
+    expect([text('.plan h1'), text('.plan .why')]).toEqual(['Старый аэродром', 'Нужен «Гром»'])
     // Nothing is meant: the card goes away and he sees more of the map.
     ;(window as any).land.look(-30, 45)
     tap('ground')
@@ -451,7 +453,7 @@ describe('Sever map in the game', () => {
     tap('go')
     // While he packs the land waits behind the window: he may come back to it.
     expect([g.panel.mode, (window as any).land.on]).toEqual(['packing', true])
-    tap('tomap')
+    $('#close').click()
     expect([g.panel.mode, text('.plan h1')]).toEqual(['map', 'Южный бор'])
     clear(s, 'bor')
     g.panel.refresh()

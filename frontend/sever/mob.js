@@ -20,7 +20,8 @@ function alarm() {
 }
 // How near somebody has to be to be drawn at all: before that the fog has swallowed him. brute: for somebody with an engine the big
 // ones are what counts: so much taller they are than the others then, and red. sign: and they have a sign over their heads.
-export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far = 36, quick = null, brute = 0, sign: marked = false }) {
+// own: on a ride somebody else says who can be seen and how he holds himself, see chaseview.js. need: how many of each kind there are then at once.
+export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far = 36, quick = null, brute = 0, sign: marked = false, own = null, need = null }) {
   const free = new Map(), all = [], red = new Map(), alert = brute && marked ? alarm() : null;
   const tint = (m) => { if (!red.has(m)) { const q = m.clone(); q.onBeforeCompile = m.onBeforeCompile; q.customProgramCacheKey = m.customProgramCacheKey; q.color?.setRGB(1.75, 0.62, 0.46); red.set(m, q); } return red.get(m); };
   function grow(look) {
@@ -32,6 +33,7 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
       if (alert) { b.sign = new T.Sprite(new T.SpriteMaterial({ map: alert, transparent: true, depthWrite: false, depthTest: false, fog: false, toneMapped: false })); b.sign.visible = false; b.sign.renderOrder = 6; scene.add(b.sign); }
     }
     r.g.visible = false;
+    if (own) { b.parts = []; r.g.traverse((o) => { if (o.isMesh) { o.material = own.dark(o.material); b.parts.push(o); } }); }
     r.g.rotation.order = "YXZ";
     scene.add(r.g);
     all.push(b);
@@ -39,9 +41,12 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
   }
   // Enough of each kind from the start, so that nothing has to be built while he runs.
   const each = Math.ceil((most * 1.25) / kinds.length);
-  for (const k of kinds) for (let i = 0; i < each; i++) grow(k);
-  for (let i = 0; i < 5; i++) grow(fast);
-  for (const k of wild) for (let i = 0; i < 3; i++) grow(k);
+  if (need) for (const k in need) for (let i = 0; i < need[k]; i++) grow(k);
+  else {
+    for (const k of kinds) for (let i = 0; i < each; i++) grow(k);
+    for (let i = 0; i < 5; i++) grow(fast);
+    for (const k of wild) for (let i = 0; i < 3; i++) grow(k);
+  }
   // The line of a leap on the ground, and the wave when somebody bursts.
   const omens = createOmens(scene), waves = [];
   const top = all.length;
@@ -94,10 +99,10 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
       case "step": return f.side * 1.1;
       case "lie": case "rise": return f.do === "rise" && f.t > 0.4 ? atan2(dx, away) : f.turn;
       case "charge": return atan2(f.vx, f.v);
-      case "cut": return atan2(f.vx, 1.6);
       case "perch": case "aim": return atan2((f.mark ?? run?.x ?? 0) - f.x, 0.4);
       case "pounce": case "sprawl": return f.side > 0 ? -P / 2 : P / 2;
-      case "chase": return f.z - (run?.m || 0) > 0.6 && f.state === "grab" ? sign(dx || 1) * 1.9 : P - sign(dx || 1) * 0.4;
+      // Somebody who ran beside him when it happened.
+      case "chase": case "reach": case "come": return f.vz > 1 ? P - sign(dx || 1) * 0.4 : atan2(dx, away);
       default: return atan2(dx, away);
     }
   }
@@ -108,7 +113,7 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
     const f = b.f, { r } = b, g = r.g, away = f.z - run.m, dx = run.x - f.x, down = f.state === "down", v = abs(f.x - b.x) / max(dt, 1e-3), did = f.do;
     b.x = f.x;
     b.idle += dt;
-    const runs = did === "charge" || did === "cut" || did === "chase", moves = down ? 0 : runs ? 1 : did === "stand" || did === "lie" || did === "lurk" || did === "turn" ? 0 : did === "rise" ? 0 : min(1, 0.45 + v * 0.3);
+    const runs = did === "charge", moves = down ? 0 : runs ? 1 : did === "stand" || did === "lie" || did === "lurk" || did === "turn" ? 0 : did === "rise" ? 0 : min(1, 0.45 + v * 0.3);
     b.swing += (moves - b.swing) * min(1, dt * 7);
     b.phase += dt * (runs ? 12.5 : 2.2 + min(5, v * 2.4)) * (moves ? 1 : 0.25);
     const want = held ? 0 : facing(f, run), turn = atan2(sin(want - b.yaw), cos(want - b.yaw));
@@ -204,17 +209,17 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
     // Everybody at once, once for every picture.
     move(run, dt, clock) {
       for (const f of run.near) {
-        const away = f.z - run.m, back = f.do === "chase" ? -1.4 : -1.25, shown = f.state === "down" ? away > -2.6 : f.do === "chase" ? f.loud && away > back : away < far && away > back && !(f.state === "past" && away < -1);
+        const away = f.z - run.m, shown = own ? own.shown(f, away, far) : f.state === "down" ? away > -2.6 : away < far && away > -1.25 && !(f.state === "past" && away < -1);
         if (shown || run.held?.id === f.id) f.body || take(f);
         else if (f.body) give(f.body);
       }
       for (let i = 0; i < top; i++) {
         const b = all[i], f = b.f, j = i * 6;
         // Whoever is no longer among those who matter has gone.
-        if (f && f.z < run.m - 6) give(b);
+        if (f && f.z < run.m - (own ? 34 : 6)) give(b);
         if (b.sign) b.sign.visible = false;
         if (!b.f) { shade.setMatrixAt(i, NONE); glow[i * 2] = glow[i * 2 + 1] = 0; continue; }
-        put(b, run, dt, clock, run.held?.id === f.id);
+        if (own) own.put(b, run, dt, clock); else put(b, run, dt, clock, run.held?.id === f.id);
         // Never smaller than a thumb nail in the picture, however far he is, and gone when it is too late for it.
         const off = f.z - run.m;
         if (b.sign && brute && f.state !== "down" && off > 3) { const k = max(0.8, off * 0.056) * (1 + 0.07 * sin(clock * 9)); b.sign.visible = true; b.sign.scale.set(k, k, 1); b.sign.position.set(b.r.g.position.x, 1.95 * brute + k * 0.55, b.r.g.position.z); b.sign.material.opacity = clamp((off - 3) / 6, 0, 1); }
@@ -222,17 +227,17 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
         M.makeScale(1.7 * flat, 1, 1.5 * flat).setPosition(p.x, 0.03, p.z + (f.do === "crawl" ? 0.8 : 0));
         shade.setMatrixAt(i, M);
         b.r.g.updateMatrixWorld(true);
-        const e = b.r.head.matrixWorld.elements, on = f.state === "down" || f.do === "lie" ? 0 : 1;
+        const e = b.r.head.matrixWorld.elements, on = own ? own.gleam(f) : f.state === "down" || f.do === "lie" ? 0 : 1, to = own && off < 0 ? -2 : 2;
         for (let k = 0; k < 2; k++) {
           const x = k ? 0.045 : -0.045, y = 0.158, z = 0.135;
           at[j + k * 3] = e[0] * x + e[4] * y + e[8] * z + e[12]; at[j + k * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; at[j + k * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
           // They only shine for somebody who is in front of them.
-          glow[i * 2 + k] = on * max(0, min(1, e[10] * 2));
+          glow[i * 2 + k] = on * max(0, min(1, e[10] * to));
         }
       }
       omens.begin(dt);
       for (const f of run.near) {
-        if (!f.line || f.do === "sprawl" || f.state === "down" || !f.body) continue;
+        if (!f.line || f.do === "sprawl" || f.do === "ride" || f.do === "hang" || f.state === "down" || !f.body) continue;
         const [a, z] = f.line, long = abs(z - a), sure = f.do === "pounce";
         omens.put(LINE, HUES.leaper, (a + z) / 2, 0, -f.z, 0.62, { fill: sure ? 1 : min(1, f.t / f.sign), light: sure ? 1 - f.t / WILD.air : min(1, f.t * 8), long: long / 2, own: long, turn: z > a ? P / 2 : -P / 2 });
       }
@@ -250,6 +255,8 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
     // The head of somebody in the world, or null when he has no body.
     head(f, out) { return f.body ? out.setFromMatrixPosition(f.body.r.head.matrixWorld) : null; },
     get drawn() { let n = 0; for (const b of all) if (b.f) n++; return n; },
+    // What the mirror needs of it, see chaseview.js.
+    bodies: all, spark, shade, gleam,
     clear() { shade.dispose(); alert?.dispose(); for (const m of red.values()) m.dispose(); },
     V,
   };

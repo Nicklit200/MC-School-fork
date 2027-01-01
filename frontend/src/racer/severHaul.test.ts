@@ -10,7 +10,7 @@ import { BUILDS, FOES, FROM, ITEMS, LOOT, ZONES } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { BOXES, KINDS, PLACES, places } from '../../sever/boxes.js'
 // @ts-ignore: plain JS game module
-import { AGAIN, WONDER, aims, fallen, goesInto, haul, inLine, luckOf, once, parts, pockets, tableOf, turn } from '../../sever/haul.js'
+import { AGAIN, WONDER, aims, fallen, goesInto, haul, inLine, luckOf, once, parts, carries, tableOf, turn } from '../../sever/haul.js'
 // @ts-ignore: plain JS game module
 import { bag } from '../../sever/knock.js'
 // @ts-ignore: plain JS game module
@@ -85,13 +85,17 @@ describe('Sever: whose box it is', () => {
     // Rubber rings he meets in many places, long before he knows what they are good for.
     expect(places('gasket').filter((z: number) => farOf(z) < 2).length).toBeGreaterThanOrEqual(3)
   })
-  it('shows six things on the card of every place, and really has the small ones of them', () => {
+  it('promises on the card of a place only what he meets there again and again: what grows there, and what the boxes are full of', () => {
     for (const z of ALL) {
-      const { shows, parts: own } = PLACES[z]
-      expect(shows.length).toBe(6); expect(new Set(shows).size).toBe(6)
-      for (const k of shows) { expect(ITEMS[k], k).toBeTruthy(); if (SMALL.includes(k)) expect(own[k], ZONES[z].name + ' ' + k).toBeGreaterThan(0) }
+      const { common, parts: own } = PLACES[z], s = game(), n: Record<string, number> = {}
+      leave(s, z, dice(z * 19 + 3))
+      for (const o of world(s).objects) if (o.node) n[o.node.gives[0]] = (n[o.node.gives[0]] || 0) + 1
+      expect([common.length, new Set(common).size], ZONES[z].name).toEqual([4, 4])
+      for (const k of common) { expect(ITEMS[k], k).toBeTruthy(); if (SMALL.includes(k)) expect(own[k], ZONES[z].name + ' ' + k).toBeGreaterThan(1.5); else expect(n[k] || 0, ZONES[z].name + ' ' + k).toBeGreaterThan(3) }
+      // What kind of wood stands there he reads on it, if any does.
+      const wood = ['log', 'birchlog', 'oaklog', 'maplelog'].sort((a, b) => (n[b] || 0) - (n[a] || 0))[0]
+      if ((n[wood] || 0) > 9 && wood !== 'log') expect(common, ZONES[z].name).toContain(wood)
     }
-    expect(new Set(ALL.map((z) => PLACES[z].shows.join())).size).toBe(ALL.length)
   })
 })
 
@@ -151,7 +155,7 @@ describe('Sever: what an outing brings', () => {
         const w = world(s), stacks: Record<string, number> = {}, see = (l: any[]) => { for (const o of l) if (o && SPECIAL.includes(o.k)) stacks[o.k] = (stacks[o.k] || 0) + 1 }
         for (const o of w.objects) if (o.loot) see(o.loot)
         for (const f of w.place?.finds || []) if (!f.piece) see(w.place.fill(f))
-        for (let k = 0; k < 30; k++) for (const kind of ['soldier', 'cop', 'riot']) { const l = lootFor(FOES[kind].loot); pockets(s, FOES[kind], l, w.odd); expect(l.some(Boolean)).toBe(true); see(l) }
+        for (let k = 0; k < 30; k++) for (const kind of ['soldier', 'cop', 'riot']) see(carries(s, FOES[kind], w.odd))
         for (const [k, n] of Object.entries(stacks)) expect(n, ZONES[z].name + ' ' + k).toBe(1)
       }
     }

@@ -4,9 +4,9 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game modules
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore
-import { ROADS, RUNS, cleared, clearedAt, finishRun, foesOf, isClear, percent, progressOf, startRun, total } from '../../sever/roads.js'
+import { ROADS, RUNS, cleared, clearedAt, finishRun, foesOf, isClear, percent, progressOf, startRun, total, drop } from '../../sever/roads.js'
 // @ts-ignore
-import { bar, how, saying, shade } from '../../sever/clearing.js'
+import { bar, big, saying, shade } from '../../sever/clearing.js'
 
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 // The real game with a renderer of paper, as in severPlay.
@@ -78,7 +78,7 @@ describe('Sever: how far a road is cleared', () => {
   it('stays the same share in a game from before the crowds were as large as now, and damaged ones do no harm', () => {
     const old = { roads: { depot: { v: 1, of: 26, dead: everybody(ROADS.depot).slice(0, 13) } } } as any
     expect(cleared(old, ROADS.depot)).toBe(50)
-    expect(total(ROADS.depot)).toBe(56)
+    expect(total(ROADS.depot)).toBe(44)
     for (const roads of [undefined, null, [], 'x', { bor: null }, { bor: { dead: 'x' } }, { bor: { dead: [1, null, 'fence1', 'fence1', 'nobody'] } }]) expect(cleared({ roads } as any, ROADS.bor)).toBe(JSON.stringify(roads)?.includes('fence1') ? 6 : 0)
     // The same through the whole of an old game.
     const s = inv.restore(JSON.stringify({ ...inv.fresh(), roads: { bor: { of: 24, dead: ['fence1', 'fence2', 'fence3', 'fence4', 'fence5', 'fence6'] } } }), null) as any
@@ -106,18 +106,9 @@ describe('Sever: the words for it', () => {
     expect([box.textContent, box.querySelector('p')!.className, !!box.querySelector('svg')]).toEqual(['Трасса свободна', 'cleared free', true])
   })
 
-  it('and what helps, by what he goes on and by what he has in his hands', () => {
-    const all = ['', 'bike', 'moto', 'grom'].flatMap((on) => [true, false].flatMap((gun) => [true, false].flatMap((spare) => [true, false].flatMap((ram) => [true, false].map((first) => how({ on, gun, spare, ram, first }))))))
-    expect(how({ gun: true })).toBe('Стреляйте и добегите: убитые не вернутся')
-    expect(how({ on: 'bike', gun: true })).toMatch(/доезжайте/)
-    // On foot and on the bicycle nothing kills but shots: without a gun he is told so, and where one is to be had.
-    expect([how({ spare: true }), how({ on: 'bike', spare: true }), how({})]).toEqual(['Возьмите огнестрел: зачищают выстрелами', 'Возьмите огнестрел: зачищают выстрелами', 'Зачищают выстрелами. Соберите самопал'])
-    // The very first way is meant for empty hands: he has nothing to make a gun of yet.
-    expect([how({ first: true }), how({ first: true, spare: true }), how({ first: true, gun: true })]).toEqual(['Зачищают выстрелами. Пока просто бегите', 'Возьмите огнестрел: зачищают выстрелами', 'Стреляйте и добегите: убитые не вернутся'])
-    // Whoever sits in the car does not shoot, and on the motorcycle he need not.
-    expect([how({ on: 'grom', gun: true }), how({ on: 'grom', ram: true }), how({ on: 'moto' })]).toEqual(['Давите мелких и доезжайте: не вернутся', 'Давите всех и доезжайте: не вернутся', 'Сбивайте мелких и доезжайте: не вернутся'])
-    // One short line each, on the narrowest phone as well, and nothing that depends on who the hero is.
-    for (const t of all) { expect(t.length, t).toBeLessThanOrEqual(42); expect(t).not.toMatch(/живым|живой|—|осталось/) }
+  it('on the card of a place it is one big number over its bar', () => {
+    const box = document.createElement('div'), card = (n: number) => { box.innerHTML = big(n); return [box.textContent, box.querySelector('b')?.textContent, box.querySelector('u')!.style.width, box.querySelector('p')!.dataset.k] }
+    expect([card(0), card(60), card(100)]).toEqual([['Дорога зачищена на 0%', '0%', '0%', 'low'], ['Дорога зачищена на 60%', '60%', '60%', 'mid'], ['Дорога свободна', undefined, '100%', '']])
   })
 })
 
@@ -126,8 +117,7 @@ describe('Sever: a road in percent, in the game', () => {
   const DT = 1 / 30, $ = (q: string) => document.querySelector(q) as HTMLElement, text = (q: string) => $(q)?.textContent ?? null
   const until = async (fine: () => boolean) => { for (let i = 0; i < 900 && !fine(); i++) await new Promise((go) => setTimeout(go, 10)); expect(fine()).toBe(true) }
   const setOut = async (to: number) => { g.leave(to); await until(() => !!g.runner && !document.querySelector('#fade')!.className) }
-  const pack = (place: number) => { if (g.panel.mode) g.panel.close(true); g.panel.open('map', { place }); $('[data-op="go"]').click() }
-  const kill = (n: number) => { const { run } = g.runner; for (let i = 0; i < n; i++) run.killed.push('t' + i) }
+  const kill = (n: number) => { const { run } = g.runner; for (let i = 0; i < n; i++) drop(run, { id: 't' + i, z: 0 }) }
 
   beforeAll(async () => {
     document.body.innerHTML = readFileSync(resolve(process.cwd(), 'sever/index.html')).toString().replace(/^[\s\S]*<body>/, '').replace(/<script[\s\S]*$/, '')
@@ -152,47 +142,33 @@ describe('Sever: a road in percent, in the game', () => {
     await until(() => !g.paused)
   })
 
-  it('stands on the page where he gets ready, with what helps, until it is free', () => {
-    const says = () => [text('.leave .cleared'), text('.leave .how'), text('.leave .lack')]
-    pack(1)
-    expect(says()).toEqual(['Трасса зачищена на 38%', 'Стреляйте и добегите: убитые не вернутся', 'Всё нужное с вами'])
-    expect([$('.leave .cleared i').style.width, $('.leave .cleared').dataset.k]).toEqual(['38%', 'mid'])
-    // Nothing on it tells how many there are.
-    expect($('.leave').textContent).not.toMatch(/осталось|из 16|\b10\b/)
-    s.gear.gun = null
-    pack(1)
-    expect(says()).toEqual(['Трасса зачищена на 38%', 'Зачищают выстрелами. Соберите самопал', 'Огнестрела нет: в тумане только уклоняться'])
-    delete s.count['once:gate']
-    pack(1)
-    expect(says()[1]).toBe('Зачищают выстрелами. Пока просто бегите')
-    s.count['once:gate'] = 1
-    s.chest[0] = inv.make('pistol')
-    pack(1)
-    expect(says()[1]).toBe('Возьмите огнестрел: зачищают выстрелами')
+  it('stands on the card of the place, going out and coming back, and not a word of it where he packs', async () => {
+    const card = (place: number) => { if (g.panel.mode) g.panel.close(true); g.panel.open('map', { place }); return [text('.plan .road'), $('.plan .road u').style.width] }, words = () => $('.window').textContent
+    expect(card(1)).toEqual(['Дорога зачищена на 38%', '38%'])
+    // Nothing on it tells how many there are, how far it is and how long it takes.
+    expect($('.plan').textContent).not.toMatch(/осталось|из 16|\b10\b|\d\s?м\b|около/)
+    $('[data-op="go"]').click()
+    expect([g.panel.mode, /зачищ|Трасса|Дорога|Бор|бор|туман|м\b.*\d|%/.test(words()!)]).toEqual(['packing', false])
     Object.assign(s, gone('bor', 0))
-    pack(1)
-    expect(says()[0]).toBe('Трасса зачищена на 0%')
+    expect(card(1)[0]).toBe('Дорога зачищена на 0%')
     Object.assign(s, gone('bor', 16))
-    pack(1)
-    expect([...says(), text('.leave h1 + p')]).toEqual(['Трасса свободна', null, says()[2], 'Пешком'])
-  })
-
-  it('and on the page before the way back, out there', async () => {
-    s.zone = 1
+    expect(card(1)[0]).toBe('Дорога свободна')
+    Object.assign(s, gone('bor', 6), { zone: 1 })
     g.load(true)
-    pack(0)
-    expect([text('.leave .cleared'), text('.leave .how')]).toEqual(['Трасса зачищена на 38%', 'Стреляйте и добегите: убитые не вернутся'])
+    expect(card(0)).toEqual(['Дорога зачищена на 38%', '38%'])
+    $('[data-op="go"]').click()
+    expect([g.panel.mode, /зачищ|Трасса|Дорога|дом|туман|%/.test(words()!)]).toEqual(['packing', false])
   })
 
-  it('stands on top of the run and goes up with everybody he gets, and it is what he has when he arrives', async () => {
+  it('is no number on the way: he sees it when he has arrived, and it grows from where it stood', async () => {
     await setOut(1)
     g.runner.frame(DT)
-    const top = () => { g.runner.frame(DT); return text('#run .way small') }
-    expect(top()).toBe('Зачищено 38%')
+    const told = () => { g.runner.frame(DT); return document.querySelector('#run')!.textContent!.match(/%|[Зз]ачищен/) }
+    expect(told()).toBe(null)
     kill(1)
-    expect(top()).toBe('Зачищено 44%')
+    expect(told()).toBe(null)
     kill(4)
-    expect(top()).toBe('Зачищено 69%')
+    expect(told()).toBe(null)
     Object.assign(g.runner.run, { m: ROADS.bor.length - 1, mercy: 99 })
     for (let i = 0; i < 60 && !g.runner.over; i++) g.runner.frame(DT)
     // The card begins where it stood before, and the bar grows from there.
@@ -201,20 +177,20 @@ describe('Sever: a road in percent, in the game', () => {
     const seen = new Set<string>()
     for (let i = 0; i < 60; i++) { g.runner.frame(DT); seen.add(card()[1]!) }
     expect([card(), seen.size > 8]).toEqual([['Трасса зачищена на 69%', '69%'], true])
-    expect([...document.querySelectorAll('#run .slip .fields li')].map((e) => e.textContent)).toEqual(['Пробежали300 м', 'Убито5'])
-    expect([$('#run .slip').textContent!.includes('Осталось'), text('#run .way small'), cleared(s, ROADS.bor)]).toEqual([false, '', 69])
+    // Nothing else stands there: where he is, how far the road is, and the way on.
+    expect([text('#run .slip'), cleared(s, ROADS.bor)]).toEqual([text('#run .slip h1') + 'Трасса зачищена на 69%Дальше', 69])
     g.runner.act('next')
     await until(() => s.zone === 1 && !g.paused)
   })
 
-  it('and when nobody is left there, that is the news', async () => {
+  it('he hears at once that it is done, the run goes on to its end, and the card says what is open now', async () => {
     await setOut(1)
     kill(12)
     g.runner.frame(DT)
-    expect(text('#run .way small')).toBe('Зачищено 100%')
+    expect([g.runner.run.free, g.runner.over, /Дорога зачищена/.test(text('#run')!)]).toEqual([true, false, true])
     Object.assign(g.runner.run, { m: ROADS.bor.length - 1, mercy: 99 })
     for (let i = 0; i < 120; i++) g.runner.frame(DT)
-    expect([text('#run .slip .cleared'), /Дорога свободна\. Сосновый бор связан с домом\..*Открылись новые места/.test(text('#run .slip p')!), !!$('#run .slip .cleared svg')]).toEqual(['Трасса свободна', true, true])
+    expect([text('#run .slip .cleared'), /^Открылось: Ржавый карьер/.test([...document.querySelectorAll('#run .slip p')].at(-1)!.textContent!), !!$('#run .slip .cleared svg')]).toEqual(['Трасса свободна', true, true])
     g.runner.act('next')
     await until(() => s.zone === 1 && !g.paused)
   })

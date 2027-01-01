@@ -355,10 +355,10 @@ function grid(W) {
   const shift = (o, x, z, turn) => { for (const list of cells.values()) { const i = list.indexOf(o); if (i >= 0) list.splice(i, 1); } lay(Object.assign(o, { x, z, turn })); };
   const inside = (o, x, z, r) => { if (o.test) return o.test(x, z, r); const dx = x - o.x, dz = z - o.z; return Math.abs(dx * o.c - dz * o.s) < o.hw + r && Math.abs(dx * o.s + dz * o.c) < o.hd + r; };
   // The hero opens unlocked doors by himself, everybody else stops at a closed one.
-  // pass: he walks through it, and nobody else does.
-  const hits = (x, z, r, who, l = 0) => { for (const o of cells.get(key(x, z)) || []) if (o.l === l && o !== who && !(o.pass && who === "hero") && !(o.door && (o.door.free || (who === "hero" && !o.door.lock))) && inside(o, x, z, r)) return o; return null; };
+  // pass: he walks through it, and nobody else does. barred: at home, as long as the dead are there: it is shut for them, see siegers.js.
+  const hits = (x, z, r, who, l = 0) => { for (const o of cells.get(key(x, z)) || []) if (o.l === l && o !== who && !(o.pass && who === "hero") && !(o.door && (who === "dead" ? !o.door.barred : o.door.free || (who === "hero" && !o.door.lock))) && inside(o, x, z, r)) return o; return null; };
   // What stands between two points and blocks the view. A wall that is only being built is no cover before it is high enough.
-  hits.near = (x, z, shot, l = 0) => { for (const o of cells.get(key(x, z)) || []) if (o.l === l && (o.door ? !o.door.free && !(shot && o.door.see) : o.wall ? !(shot && (o.see || o.wall.line.top < 1.2)) : o.tall && !o.manned) && inside(o, x, z, 0)) return o; return null; };
+  hits.near = (x, z, shot, l = 0) => { for (const o of cells.get(key(x, z)) || []) if (o.l === l && (o.door ? (!o.door.free || o.door.barred) && !(shot && o.door.see) : o.wall ? !(shot && (o.see || o.wall.line.top < 1.2)) : o.tall && !o.manned) && inside(o, x, z, 0)) return o; return null; };
   // What a finger points at, with its present height, and whether two points lie on different sides of a wall.
   const thing = (x, z, l = 0) => { for (const o of cells.get(key(x, z)) || []) if (o.l === l && !(o.door && o.door.free) && inside(o, x, z, 0)) return { x: o.x, z: o.z, high: o.wall ? o.wall.line.now - o.wall.house.y : o.door ? 2.1 : o.h ?? (o.tall ? 1.8 : 0.9) }; return null; };
   function parted(a, b, l = 0) {

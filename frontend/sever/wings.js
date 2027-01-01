@@ -4,7 +4,8 @@
 import { HIGH as H, FLOOR } from "./houses.js";
 import { rand } from "./dice.js";
 import { kit } from "./props.js";
-import { AT, CHAMBERS, DOORS, PASSAGES, PORT, SHEDS, TERRACE, WINGS, passages } from "./plot.js";
+import { bikewall } from "./bikewall.js";
+import { AT, CHAMBERS, DOORS, LEAN, PASSAGES, PORT, SHEDS, TERRACE, WINGS, passages } from "./plot.js";
 import { roomy } from "./estate.js";
 import { TONE, chimney, dormer, gable, lean, pane, skylight, solar } from "./roofs.js";
 
@@ -175,7 +176,7 @@ const PARTS = {
       c.h(z1, "door", 0.5, 1.35, { hex: [0, 0x9a6a44, 0x3f6a64, 0x2f3a3e][l], light: true, leaf: l > 2 ? "glass" : "wood" });
       if (l > 2) { c.h(z1, "shop", -2.3, 2.5, { sill: 0.12, top: 2.36, ...win }); c.h(z1, "shop", 3.15, 2.2, { sill: 0.12, top: 2.36, ...win }); } else { c.h(z1, "window", -2.25, 1.5, win); c.h(z1, "window", 3.1, 1.5, win); }
       if (!(c.st.workshop > 1)) c.v(x0, "window", -7.6, 1.4, win);
-      if (!(c.st.kitchen > 0)) c.v(x1, "window", c.st.garage ? -7.2 : -6.4, 1.5, win);
+      if (!(c.st.kitchen > 0)) c.v(x1, "window", -7.9, 1.5, win);
       if (!(c.st.store > 1)) c.h(z0, "window", 1.2, 1.2, win);
     }
     if (l) W.smokes.push(l > 2 ? [-0.6, H + 6.6, -10.2] : [-0.6, H + (l > 1 ? 3.9 : 3.4), -10.3]);
@@ -339,14 +340,14 @@ const PARTS = {
     const { put, b, W } = c, R = WINGS.garage, [x0, z0, x1, z1] = R;
     if (!l) return;
     c.plan.after.push(() => port(c, l));
-    if (l < 2) return shed(c, "garage", { back: "n", side: "w", gap: DOORS.garage, low: "n", y: 2.2, rise: 0.75, kind: "rust", floor: ["concrete", 0xb0aca4], wall: ["sheet", 0xc8c0b4] }, () => { const [x, z] = AT.garage[0]; put("carbench", x + 0.55, z - 2.7, 0, { level: 1, solid: 0 }); put("tires", x + 2.6, z - 2.55, 0.2); put("barrel", x + 2.65, z + 2.6, 0); camp(c, "mechanic"); });
+    if (l < 2) return shed(c, "garage", { back: "n", side: "w", rail: "w", gap: DOORS.garage, low: "n", y: 2.2, rise: 0.75, kind: "rust", floor: ["concrete", 0xb0aca4], wall: ["sheet", 0xc8c0b4] }, () => { const [x, z] = AT.garage[0]; put("carbench", x + 0.55, z - 2.7, 0, { level: 1, solid: 0 }); put("tires", x + 2.6, z - 2.55, 0.2); put("barrel", x + 2.65, z + 2.6, 0); if (!W.near) b.at(11.185, LEAN.shed.at[1], E).on({ tall: true }, () => bikewall(b, 1)); camp(c, "mechanic"); });
     const s = SKIN.steel;
     c.skin = s;
     chamber(c, "mechanic", l - 1);
     const hall = { floor: ["concrete", l > 3 ? 0xd0ccc4 : 0xb0aca4], wall: ["plain", l > 3 ? 0xc8ccca : 0xa8aca8], ...s };
     c.room("Гараж", [x0, -3.4, x1, z1], hall); c.room("Гараж", [x0, z0, 15.2, -3.4], hall);
     c.h(-3.4, "arch", 12.9, 3.2, { top: 2.4, trim: IRON, metal: true }); c.h(-3.4, "door", 17.25, 1.05, { hex: 0x4a6a7a, leaf: "metal", trim: IRON });
-    c.h(z1, "gate", 14.8, 3.3, { hex: 0xc85a28, trim: IRON, swing: 2.7 }); c.h(z1, "window", 12.05, 1, { lit: 0x7a8e96, metal: true }); c.v(x1, "shop", 0.2, 2.6, { sill: 0.9, top: 2.1, lit: 0x9a6a2c, metal: true }); c.v(x1, "window", -4.7, 1.3, { lit: 0x9a6a2c, metal: true }); c.v(x0, "window", 0.9, 1.4, { lit: 0x9a6a2c, metal: true }); c.h(z0, "window", 13, 1.8, { lit: 0x9a6a2c, metal: true });
+    c.h(z1, "gate", 14.8, 3.3, { hex: 0xc85a28, trim: IRON, swing: 2.7 }); c.h(z1, "window", 12.05, 1, { lit: 0x7a8e96, metal: true }); c.v(x1, "shop", 0.2, 2.6, { sill: 0.9, top: 2.1, lit: 0x9a6a2c, metal: true }); c.v(x1, "window", -4.7, 1.3, { lit: 0x9a6a2c, metal: true }); c.v(x0, "window", 3.1, 1.3, { lit: 0x9a6a2c, metal: true }); c.h(z0, "window", 13, 1.8, { lit: 0x9a6a2c, metal: true });
     c.roof("garage", R, (q) => gable(q, R, { kind: "steel", rise: 1.35, axis: "z", over: 0.35, ends: [1, 1], skin: ["plain", 0x57636b], beams: 0x39424a, trim: 0x2b3135, gutter: 0x3f484e, pipes: (e) => e < 0, more(r) {
       for (const u of [-2.6, 0, 2.6]) skylight(r, 1, u, 1.9, 1.5, 1.3, l > 2);
       if (l > 3) solar(r, -1, 0, 1.4, 6, 1); if (l > 2) chimney(q.at(0, 0), 17.3, -5.2, 2.6, 2.3, { w: 0.5, steel: true });
@@ -355,10 +356,11 @@ const PARTS = {
     c.plan.inside.push(() => { 
       put("tires", 14.62, -4.35, 0.2); put("rack", 13.4, -5.55, 0, { w: 2.2, goods: "parts" }); put("barrel", 14.8, -5.4, 0); put("toolwall", x0, -1.6, E, { w: 2.2 });
       put("carbench", 11.5, -1.6, E, { level: l - 1, solid: 0 }); put("toolchest", 17.55, -1.15, -E, { paint: l > 3, solid: 0 }); put("pit", 14.8, 0.4, 0, { hoist: l > 2 });
-      if (l > 2) { for (const s of [-1, 1]) W.solids.push({ x: 14.8 + s * 1.42, z: 0.4, hw: 0.17, hd: 0.2, turn: 0 }); put("engine", 17.35, 3.2, -0.6); put("bottles", 11.35, 3.55, E, { solid: 1 }); }
+      // Where his bicycle leans. near: the large picture, there this wall is drawn finer, see rigplace.js.
+      if (!W.near) put("bikewall", x0, LEAN.garage.at[1], E, { level: l, reach: [-3.4, 3.8, -1.86] });
+      if (l > 2) { W.solids.push({ x: 11.37, z: LEAN.garage.at[1] + 1.5, hw: 0.24, hd: 0.3, turn: 0 }); for (const s of [-1, 1]) W.solids.push({ x: 14.8 + s * 1.42, z: 0.4, hw: 0.17, hd: 0.2, turn: 0 }); put("engine", 17.35, 3.2, -0.6); put("bottles", 17.66, 2.1, -E, { solid: 1 }); }
       if (l > 3) { put("neon", 14.2, -3.4, 0); put("flags", x1, 2.6, -E, { w: 2.2 }); }
       lamp(c, 14.8, -0.8, 2.3, 24, 10); lamp(c, 14.8, 2.6, 2.3, 12, 7); lamp(c, 13, -4.7, 2.1, 9, 5); });
-    void b;
   },
 };
 
@@ -416,7 +418,8 @@ function shed(c, id, o, more) {
       b.at(x, z, flat ? 0 : E).on({ tall: true }, () => {
         if (wall && at === o.back) for (const [a, e] of rows) b.box(wall[0], wall[1], (a + e) / 2, 0, 0, e - a, 1.9, 0.18);
         else for (let i = 0; i < n; i++) { const u = -long / 2 + (long * (i + 0.5)) / n, hex = pick([0xd8c0a0, 0xc4a884, 0xb49878, 0xe4ccaa]), dz = wob(0.02), h = 1.75 + wob(0.12), t = wob(0.02); if (rows.some(([a, e]) => u > a && u < e)) b.box("wood", hex, u, 0.08, dz, long / n - 0.02, h, 0.05, 0, 0, t); }
-        for (const y of [0.5, 1.5]) if (!(wall && at === o.back)) for (const [a, e] of rows) b.box("wood", 0xb8946c, (a + e) / 2, y, 0.05, e - a, 0.12, 0.05);
+        // rail: at this wall somebody leans his bicycle, so there is one more at the height of its saddle.
+        for (const y of [0.5, 1.5, ...(o.rail === at ? [1] : [])]) if (!(wall && at === o.back)) for (const [a, e] of rows) b.box("wood", 0xb8946c, (a + e) / 2, y, 0.05, e - a, 0.12, 0.05);
         if (q) { for (const s of [-1, 1]) b.box("grain", CREAM, m + s * (q.w / 2 + 0.03), 0, 0, 0.11, 2.02, 0.16); b.box("grain", CREAM, m, 2, 0, q.w + 0.3, 0.11, 0.18).rod("*metal", IRON, m, 1.95, 0, m, 2.02, 0, 0.012, 4).ball("!plain", 0xf0a04a, m, 1.9, 0, 0.07, 0.08, 0.07, 9, 6); }
       });
       for (const [a, e] of rows) { const u = (a + e) / 2, k = (e - a) / 2; W.solids.push({ x: flat ? x + u : x, z: flat ? z : z - u, hw: flat ? k : 0.1, hd: flat ? 0.1 : k, turn: 0, tall: true }); }

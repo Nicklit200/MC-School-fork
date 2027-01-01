@@ -3,7 +3,7 @@
 // picture, the card of a place is the business of mapcard.js. All of it is made when the map opens and gone when it closes.
 import * as T from "three";
 import { PINS, RINGS } from "./atlas.js";
-import { bend, besideOf } from "./mapland.js";
+import { bend, besideOf, curve } from "./mapland.js";
 import { LENS, TILT, createStage } from "./mapstage.js";
 
 const { min, max, hypot, sin, cos, tan, exp, abs, PI } = Math;
@@ -50,6 +50,23 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
 
   // ---------- what stands on it ----------
   const spotOfKey = (key) => key.split(":")[1] || key;
+  // What he has chosen: the ring around it, how wide that is, and the way from him to there.
+  let goalOf = null;
+  function choose() {
+    const all = layer.querySelector(".chosen"), el = all.querySelector(".goal"), p = pins.find((q) => q.key && !q.me && q.el.classList.contains("on"));
+    all.hidden = !p;
+    all.classList.toggle("shut", !!p?.el.classList.contains("shut"));
+    goalOf = p ? { el, lines: [...layer.querySelectorAll(".route polyline")], at: p.mid, wide: p.wide + 0.6, way: chart.way(p.key).flatMap((path) => curve(path, 1.1)) } : null;
+  }
+  const over = (x, z) => max(0.3, stage.ground(x, z)) + 0.2;
+  function shine() {
+    if (!goalOf) return;
+    const { el, lines, at: [x, z], wide } = goalOf, [sx, sy] = project(x, over(x, z), z), w = 2 * wide * eye.px;
+    el.style.cssText = "transform:translate3d(" + sx.toFixed(1) + "px," + sy.toFixed(1) + "px,0);--w:" + w.toFixed(0) + "px;--h:" + (w * sin(tilt(eye.px))).toFixed(0) + "px";
+    // It ends at the ring and does not run through it.
+    const pts = goalOf.way.filter(([a, b]) => hypot(a - x, b - z) > wide * 0.9).map(([a, b]) => project(a, over(a, b), b).map((q) => q.toFixed(1)).join()).join(" ");
+    for (const l of lines) l.setAttribute("points", pts);
+  }
   function attach(root) {
     host = root;
     layer = root.querySelector(".atlas");
@@ -58,6 +75,7 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
     const all = PINS;
     pins = [...layer.querySelectorAll("[data-pin]")].map((el) => { const p = all.find((q) => q.key === el.dataset.pin), [x, z] = p.at, id = spotOfKey(p.key); return { el, key: p.key, x, z: z + (FRONT[id] ?? 3), y: 0.4, mid: [x, z], wide: WIDE[id] ?? 3.4, wild: !!p.spot, me: el.classList.contains("me"), w: el.offsetWidth }; });
     pins.push(...[...layer.querySelectorAll("[data-news]")].map((el) => { const p = PINS.find((q) => q.spot === el.dataset.news), by = besideOf(p.spot); return { el, news: true, x: p.at[0] + by[0], z: p.at[1] + by[1], y: 5, w: el.offsetWidth }; }));
+    choose();
     rings = [...layer.querySelectorAll("[data-ring]")].map((el) => ({ el, ...RINGS[el.dataset.ring], at: 0, w: el.offsetWidth, h: el.offsetHeight }));
     listen();
     last = drawn = "";
@@ -71,6 +89,7 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
     const small = eye.px < near() * 0.62;
     // From far away the sign of a wood lies on the wood itself, so that every one of them has room for a finger.
     for (const p of pins) { const [x, y] = small && p.wide && (p.wild || p.key in AFAR) ? project(p.mid[0], 1, p.mid[1] + (AFAR[p.key] ?? 0.6)) : project(p.x, p.y, p.z); p.sx = x; p.sy = y; p.el.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0) translate(-50%,-50%)"; }
+    shine();
     if (small !== layer.classList.contains("small")) { layer.classList.toggle("small", small); full?.classList.toggle("on", small); }
     // While it moves they find their room again several times in a second.
     if (rest || performance.now() - sorted > 160) { sorted = performance.now(); settle(); }
@@ -232,7 +251,7 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
   }
   // The point in the middle of the screen that brings a place into the middle of what the card leaves free.
   const centred = ([x, z], px) => { const [w] = size(), f = free(); return { x: x + (w - (f.l + f.r)) / 2 / px, z: z + 2.7, px }; };
-  // Only when it cannot be seen completely beside the card. Then it comes into the middle of what is free.
+  // Only when it cannot be seen completely beside the card, with the sign above it. Then it comes into the middle of what is free.
   function show(key) {
     const p = pins.find((q) => q.key === key);
     if (!p || !stage) return;
@@ -241,10 +260,10 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
     const was = { ...eye }, f = free();
     if (goal) Object.assign(eye, goal.to);
     aim();
-    const [x, y] = project(p.x, p.y, p.z), up = project(p.mid[0], p.key === "8" ? 9 : 3, p.mid[1] - p.wide * 0.8)[1], half = max(p.w / 2, p.wide * px * 0.9) + 6, seen = x - half > f.l && x + half < f.r && up > f.t + 4 && y + 20 < f.b, to = { ...eye };
+    const [x, y] = project(p.x, p.y, p.z), up = project(p.mid[0], p.key === "8" ? 9 : 3, p.mid[1] - p.wide * 0.8)[1], half = max(p.w / 2, p.wide * px * 0.9) + 6, seen = x - half > f.l && x + half < f.r && up > f.t + 34 && y + 20 < f.b, to = { ...eye };
     Object.assign(eye, was);
     aim();
-    if (!seen) go(centred([p.mid[0], p.mid[1] - (p.key === "8" ? 3 : 1)], px)); else if (goal) go(to);
+    if (!seen) go(centred([p.mid[0], p.mid[1] - (p.key === "8" ? 4 : 2)], px)); else if (goal) go(to);
   }
   // The pin a finger means that has come down on the land: the nearest one, by its name or by the place itself.
   function under() {
@@ -280,7 +299,7 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
       go(centred([here[0] + pull(there[0] - here[0], wide, wide), here[1] + pull(there[1] - here[1], up - 4, max(0, up - 6.5 - low))], px), true);
       if (!calm()) { const to = { ...eye }; Object.assign(eye, { px: px * 0.8, z: eye.z + 1.5 }); aim(); go(to); goal.long = 0.55; }
     },
-    attach, show, under, overview, look: (x, z, px = eye.px) => go({ x, z, px }, true),
+    attach, show, under, overview, choose: () => { if (layer) { choose(); shine(); } }, look: (x, z, px = eye.px) => go({ x, z, px }, true),
     // The next picture. It is only drawn when something has moved.
     frame(dt) {
       if (!stage) return;
@@ -314,6 +333,7 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
       stage.gone();
       stage = host = layer = goal = run = whole = full = null;
       pins = rings = [];
+      goalOf = null;
       fingers.clear();
       drawn = last = "";
       room = null;

@@ -83,8 +83,8 @@ describe('Sever table, the rules', () => {
     const a = rules.handy(s({ count: { 'craft:pistol': 1, 'craft:minigun': 4, 'craft:zipgun': 3 } }))
     expect(a.hands).toEqual({ pistol: 2, minigun: 1, zipgun: 3 })
     expect(['pistol', 'minigun', 'zipgun', 'rifle'].map((k) => rules.learned(a, k))).toEqual([true, true, false, false])
-    // But at the table he has never sat: every right place shows itself.
-    expect(rules.known(a, 'pistol')).toBe(false)
+    // But at the table he has never sat: every right place shows itself. How often he has made it is behind him all the same.
+    expect([rules.known(a, 'pistol'), rules.timesOf(a, 'pistol'), rules.timesOf(a, 'zipgun')]).toEqual([false, 1, 3])
     // Nothing is counted twice, and nothing that makes no sense stays.
     const b = rules.handy(s({ hands: { pistol: 1, sword: 4, rifle: 'x', smg: -3 }, table: { pistol: { n: 99, bad: 2 }, rifle: 7, sword: { n: 1 }, smg: { n: 3.7, bad: 'a' } }, watched: 'rifle', count: { 'craft:pistol': 5 } }))
     expect([b.hands, b.table, b.watched]).toEqual([{ pistol: 1 }, { pistol: { n: 6, bad: 2 }, smg: { n: 3, bad: 0 } }, undefined])
@@ -105,6 +105,52 @@ describe('Sever table, the rules', () => {
   it('speaks of a rifle as of a she', () => {
     expect([rules.word('rifle'), rules.word('pistol')]).toEqual(['Понял, как ты её собираешь. Дальше я сам.', 'Понял, как ты его собираешь. Дальше я сам.'])
     for (const k of ALL) expect(rules.word(k)).not.toMatch(/[—–]/)
+  })
+})
+
+describe('Sever table, the more often the faster', () => {
+  const s = (o: object = {}) => ({ count: {}, ...o }) as any, after = (n: number, k = 'zipgun') => { const a = s(); for (let i = 0; i < n; i++) rules.did(a, k); return a }
+
+  it('counts every time, and goes by a third faster the third time and twice as fast the seventh time', () => {
+    expect([0, 1, 2, 6, 8].map((n) => +rules.paceOf(after(n), 'zipgun').toFixed(2))).toEqual([1, 1.17, 1.33, 2, 2.33])
+    expect(rules.paceOf(after(40), 'zipgun')).toBe(2.5)
+    // Every thing for itself.
+    expect(rules.paceOf(after(6), 'axe')).toBe(1)
+  })
+
+  it('shows less and less at the end: all of it twice, a glance twice, and then nothing', () => {
+    expect([0, 1, 2, 3, 4, 5, 20].map((n) => rules.showOf(after(n), 'zipgun'))).toEqual([2, 2, 1, 1, 0, 0, 0])
+  })
+
+  it('needs no game any more the tenth time, or after three times without a mistake', () => {
+    expect([8, 9, 10, 30].map((n) => [rules.mastered(after(n), 'zipgun'), rules.leftTo(after(n), 'zipgun')])).toEqual([[false, 1], [true, 0], [true, 0], [true, 0]])
+    const a = s()
+    for (let i = 0; i < 3; i++) { expect(rules.mastered(a, 'axe')).toBe(false); rules.did(a, 'axe', 0) }
+    expect([rules.mastered(a, 'axe'), rules.leftTo(a, 'axe')]).toEqual([true, 6])
+  })
+
+  it('counts what he had made before it was counted, once, and not what others make for him later', () => {
+    const a = rules.handy(s({ count: { 'craft:zipgun': 12, 'table:zipgun': 12, 'craft:powder': 27, 'table:powder': 1, 'craft:ingot': 40, 'craft:plank': 4, 'craft:beam': 30 } }))
+    expect(['zipgun', 'powder', 'ingot', 'plank', 'beam'].map((k) => rules.timesOf(a, k))).toEqual([12, 9, 40, 4, 0])
+    expect(['zipgun', 'powder', 'ingot', 'plank'].map((k) => rules.mastered(a, k))).toEqual([true, true, true, false])
+    // The carpenter has sawn a hundred boards since then.
+    a.count['craft:plank'] = 104
+    expect(rules.timesOf(rules.handy(JSON.parse(JSON.stringify(a))), 'plank')).toBe(4)
+    // In a new game every time is counted from the beginning.
+    const fresh = inv.fresh()
+    fresh.count['craft:plank'] = 60; fresh.count['table:plank'] = 2
+    expect(rules.timesOf(inv.restore(JSON.stringify(fresh), null), 'plank')).toBe(2)
+  })
+
+  it('says on the page how often he has to, in dots and a few words, and then only that it is his', () => {
+    const box = document.createElement('div'), see = (a: any) => { box.innerHTML = rules.skillLine(a, 'zipgun'); return [box.querySelectorAll('i').length, box.querySelectorAll('i.clean').length, box.querySelectorAll('u').length, box.querySelectorAll('b').length, box.textContent] }
+    expect(see(s())).toEqual([0, 0, 9, 1, 'Ещё 9, и делаете сразу'])
+    const a = after(6)
+    a.count['clean:zipgun'] = 2
+    expect(see(a)).toEqual([6, 2, 3, 1, 'Ещё 3, и делаете сразу'])
+    expect(see(after(9))).toEqual([0, 0, 0, 1, 'Освоено'])
+    for (const k of Object.keys(rules.PARTS)) for (const line of [rules.readyLine(k), rules.readyLine(k, 12), rules.knownLine(k)]) { expect(line.length, line).toBeLessThanOrEqual(48); expect(line).not.toMatch(/[—–]/) }
+    expect([rules.readyLine('zipgun'), rules.readyLine('rifle'), rules.readyLine('rope', 3), rules.knownLine('zipgun')]).toEqual(['Самопал готов', 'Винтовка готова', 'Верёвка: 3', 'Самопал: дальше сразу'])
   })
 })
 
@@ -193,7 +239,8 @@ describe('Sever table in the game', () => {
       for (const [c, n] of Object.entries(RECIPES[k].cost) as [string, number][]) expect(have(c), c).toBe((before[c] as number) - n)
       expect([s.gear.gun, s.hands[k], s.count['craft:' + k], s.table]).toEqual([{ k, n: 1, w: ITEMS[k].wear }, 1, 1, undefined])
       press('have')
-      expect([g.table.on, g.panel.mode, $('#table'), document.body.classList.contains('tabled')]).toEqual([false, null, null, false])
+      // In the window he came from he reads that it is ready.
+      expect([g.table.on, g.panel.mode, $('#table'), document.body.classList.contains('tabled'), text('.plan .won')]).toEqual([false, 'craft', null, false, ITEMS[k].name + (ITEMS[k].she ? ' готова' : ' готов')])
       for (const [c, n] of Object.entries(RECIPES[k].cost) as [string, number][]) expect(have(c), c).toBe((before[c] as number) - n)
     }, 60000)
   }
@@ -228,7 +275,7 @@ describe('Sever table in the game', () => {
   it('gives fifteen in a hundred more for a work without a mistake', () => {
     open('pistol')
     build('pistol')
-    expect([s.gear.gun.w, text('#table .clean')]).toEqual([Math.round(ITEMS.pistol.wear * 1.15), 'Без ошибок: на 15% прочнее. 1 из 3.'])
+    expect([s.gear.gun.w, text('#table .clean')]).toEqual([Math.round(ITEMS.pistol.wear * 1.15), 'Без ошибок: на 15% прочнее'])
     // A smith gets more out of it as well.
     press('have')
     s.skills = { smith: 10 }
@@ -393,6 +440,143 @@ describe('Sever table in the game', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', cancelable: true }))
     expect([g.table.on, g.panel.mode]).toEqual([false, 'craft'])
   })
+
+  // ---------- the more often the faster ----------
+  // A thumb of its own, as quick as he likes: id: which one, n: so many pictures for the whole way.
+  const flick = (id: string, n = 3, who = 3) => { const a = t().from(id) as At, z = t().to(id) as At; finger('pointerdown', a, who); for (let i = 1; i <= n; i++) { finger('pointermove', [a[0] + ((z[0] - a[0]) * i) / n, a[1] + ((z[1] - a[1]) * i) / n], who); t()?.step(1 / 60) } finger('pointerup', z, who) }
+  const often = (k: string, n: number) => { s.count['table:' + k] = n }
+  const go = () => ($('[data-op="make"]') as HTMLButtonElement).click()
+  const bolt = (n = 3) => { const a = t().to('bolt') as At; finger('pointerdown', [a[0] + 20, a[1]]); for (let i = 1; i <= n; i++) { finger('pointermove', [a[0] + 20 - (110 * i) / n, a[1]]); t()?.step(1 / 60) } finger('pointerup', [a[0] - 90, a[1]]) }
+
+  it('loses no touch of a quick finger: a flick of three pictures puts a part in, the very first time', () => {
+    open('zipgun')
+    for (const id of ids('zipgun')) { flick(id); t().step(1 / 60) }
+    expect([t().n, t().bad]).toEqual([4, 0])
+    // And he need not wait for the last part either: what still goes on is done the moment he touches the glass.
+    bolt()
+    run(0.1)
+    expect([t().phase, s.count['craft:zipgun']]).toEqual(['rise', 1])
+    // A thumb that was still at work does not take the sight of it from him. Touched once more after that, it is over at once.
+    const touch = () => { finger('pointerdown', [300, 180]); finger('pointerup', [300, 180]); return t().phase }
+    expect(touch()).toBe('rise')
+    run(0.3)
+    expect(touch()).toBe('won')
+    press('have')
+  }, 30000)
+
+  it('knows a mere touch from a flick, and a flick to nowhere is no mistake', () => {
+    open('zipgun')
+    const a = t().from('tube') as At
+    finger('pointerdown', a); finger('pointermove', [a[0] + 4, a[1] + 3]); finger('pointerup', [a[0] + 4, a[1] + 3]); run(0.5)
+    finger('pointerdown', a); finger('pointermove', [a[0] + 60, a[1] - 10]); finger('pointerup', [a[0] + 60, a[1] - 10]); run(0.5)
+    expect([t().n, t().bad]).toEqual([0, 0])
+    // Of a flick the browser may tell only where it began and where it ended.
+    const b = t().from('wood') as At
+    finger('pointerdown', b); finger('pointerup', t().to('wood'))
+    expect(t().n).toBe(1)
+  }, 30000)
+
+  it('has room for both thumbs: the next part waits over its place until the one before it is in', () => {
+    open('zipgun')
+    const at = (id: string) => [t().from(id), t().to(id)] as [At, At], [a, a2] = at('wood'), [b, b2] = at('tube')
+    finger('pointerdown', a, 3); finger('pointerdown', b, 4)
+    expect(t().holds).toEqual(['wood', 'tube'])
+    for (let i = 1; i <= 6; i++) { finger('pointermove', [b[0] + ((b2[0] - b[0]) * i) / 6, b[1] + ((b2[1] - b[1]) * i) / 6], 4); t().step(1 / 60) }
+    finger('pointerup', b2, 4)
+    run(0.5)
+    // Over its place, no mistake, and not in.
+    expect([t().n, t().bad, t().holds]).toEqual([0, 0, ['wood']])
+    for (let i = 1; i <= 6; i++) { finger('pointermove', [a[0] + ((a2[0] - a[0]) * i) / 6, a[1] + ((a2[1] - a[1]) * i) / 6], 3); t().step(1 / 60) }
+    finger('pointerup', a2, 3)
+    run(0.1)
+    expect([t().n, t().bad]).toEqual([2, 0])
+    // Laid down again, the one that waited goes back as well.
+    const [c, c2] = at('tape'), [d, d2] = at('bolt')
+    finger('pointerdown', c, 3); finger('pointerdown', d, 4)
+    for (let i = 1; i <= 6; i++) { finger('pointermove', [d[0] + ((d2[0] - d[0]) * i) / 6, d[1] + ((d2[1] - d[1]) * i) / 6], 4); t().step(1 / 60) }
+    finger('pointerup', d2, 4)
+    run(0.3)
+    finger('pointermove', [c[0] + 30, c[1] + 10], 3); finger('pointerup', [c[0] + 30, c[1] + 10], 3)
+    run(1)
+    expect([t().n, t().bad, t().from('bolt').map(Math.round)]).toEqual([2, 0, d.map(Math.round)])
+    void c2
+    // But two wrong ones at once do not help him.
+    finger('pointerdown', d, 4); for (let i = 1; i <= 20; i++) { finger('pointermove', [d[0] + ((d2[0] - d[0]) * i) / 20, d[1] + ((d2[1] - d[1]) * i) / 20], 4); t().step(1 / 60) } finger('pointerup', d2, 4)
+    run(0.6)
+    expect([t().n, t().bad]).toEqual([2, 1])
+  }, 30000)
+
+  it('is done in less than half a second by a robot quicker than any human, the seventh time', () => {
+    often('zipgun', 6)
+    open('zipgun')
+    expect([t().pace, t().show]).toEqual([2, 0])
+    let sec = 0
+    const plan = ids('zipgun').map((id) => [t().from(id), t().to(id)] as [At, At]), tick = () => { t()?.step(1 / 60); sec += 1 / 60 }
+    // Two thumbs: the second one begins while the first one still pulls.
+    for (let f = 0; f <= 14; f++) { plan.forEach(([a, z], j) => { const u = (f - j * 3) / 5; if (u < 0 || u > 1) return; const p: At = [a[0] + (z[0] - a[0]) * u, a[1] + (z[1] - a[1]) * u]; finger(u ? 'pointermove' : 'pointerdown', p, 3 + (j % 2)); if (u === 1) finger('pointerup', p, 3 + (j % 2)) }); tick() }
+    bolt(3); sec += 3 / 60
+    while (g.table.on && sec < 5) tick()
+    expect(sec).toBeLessThan(0.5)
+    expect([s.count['craft:zipgun'], s.count['clean:zipgun'], g.panel.mode, text('.plan .won'), text('.knack')]).toEqual([1, 1, 'craft', 'Самопал готов', 'Ещё 2, и делаете сразу'])
+  }, 30000)
+
+  it('does what it does by itself a third faster the third time, and twice as fast the seventh time', () => {
+    // From the last part in his hand to the last touch, while he only looks on: it flies over, is screwed in, and the arrow comes.
+    const looks = (times: number) => { delete s.table; often('zipgun', times); open('zipgun'); for (const id of ids('zipgun').slice(0, 3)) { flick(id); run(1.5) } flick('bolt'); let sec = 0; while (t().phase !== 'last' && sec < 4) { t().step(1 / 60); sec += 1 / 60 } g.table.close(); g.panel.close(true); return sec }
+    const [first, third, seventh] = [looks(0), looks(2), looks(6)]
+    expect(first).toBeGreaterThan(0.7)
+    // To a picture or two.
+    expect(Math.abs(third / first - 0.75), 'third ' + third.toFixed(2) + ' of ' + first.toFixed(2)).toBeLessThan(0.08)
+    expect(Math.abs(seventh / first - 0.5), 'seventh ' + seventh.toFixed(2) + ' of ' + first.toFixed(2)).toBeLessThan(0.08)
+  }, 30000)
+
+  it('shows it whole twice, for half a second the third time, and not at all from the fifth time on, and one tap makes the next one', () => {
+    const end = () => { let sec = 0; while (g.table.on && sec < 4) { if (t().phase === 'won' && $('#table [data-t="have"]')) return 'page'; t().step(1 / 60); sec += 1 / 60 } return sec }, seen: unknown[] = []
+    g.panel.open('craft', { tab: 'items', recipe: 'zipgun' })
+    for (let i = 0; i < 10; i++) {
+      go()
+      if (!g.table.on) { seen.push('at once'); continue }
+      // One mistake every time, or his hands would know it after three.
+      flick('tape'); run(0.8)
+      for (const id of ids('zipgun')) { flick(id); run(0.3) }
+      run(1)
+      bolt()
+      const sec = end()
+      seen.push(typeof sec === 'number' ? (sec < 0.1 ? 'nothing' : sec < 0.62 ? 'a glance' : sec) : sec)
+      if (g.table.on) press('have')
+      expect([g.panel.mode, text('.plan h2'), ($('[data-op="make"]') as HTMLButtonElement).disabled], 'time ' + (i + 1)).toEqual(['craft', 'Самопал', false])
+    }
+    expect(seen).toEqual(['page', 'page', 'a glance', 'a glance', 'nothing', 'nothing', 'nothing', 'nothing', 'nothing', 'at once'])
+    // The last one is as good as his best, without a game.
+    const all = [...s.bag, ...s.chest].filter((o: any) => o?.k === 'zipgun')
+    expect([all.length, Math.max(...all.map((o: any) => o.w)), s.count['table:zipgun'], text('.knack')]).toEqual([9, Math.round(ITEMS.zipgun.wear * 1.15), 10, 'Освоено'])
+  }, 60000)
+
+  it('tells in one line what has to be told, when there is no page for it any more', () => {
+    // From an older game: he has made many, and the gunsmith has watched only once.
+    often('pistol', 5); s.hands = { pistol: 1 }; s.folk = { gunsmith: { x: 5, z: 5, rot: 0, at: 0 } }
+    open('pistol')
+    for (const id of ids('pistol')) { flick(id); run(0.2) }
+    last('pistol'); run(0.3)
+    expect([g.table.on, text('.plan .won'), s.watched]).toEqual([false, 'Семён теперь соберёт его сам', 'pistol'])
+    // And the time after which his hands know it.
+    often('pistol', 8)
+    open('pistol')
+    flick('slide'); run(0.8)
+    for (const id of ids('pistol')) { flick(id); run(0.2) }
+    last('pistol'); run(0.3)
+    expect([g.table.on, text('.plan .won'), text('.knack')]).toEqual([false, 'Пистолет: дальше сразу', 'Освоено'])
+  }, 60000)
+
+  it('is there at once the tenth time, whatever lay half done on the table', () => {
+    often('zipgun', 9); s.table = { zipgun: { n: 2, bad: 1 } }
+    const before = costs('zipgun')
+    g.panel.open('craft', { tab: 'items', recipe: 'zipgun' })
+    expect(text('[data-op="make"]')).toBe('Сделатьсразу')
+    go()
+    expect([g.table.on, g.panel.mode, s.gear.gun, s.table, text('.plan .won')]).toEqual([false, 'craft', { k: 'zipgun', n: 1, w: Math.round(ITEMS.zipgun.wear * 1.15) }, undefined, 'Самопал готов'])
+    for (const [c, n] of Object.entries(RECIPES.zipgun.cost) as [string, number][]) expect(have(c), c).toBe((before[c] as number) - n)
+  }, 30000)
 
   it('is made on the way as well: the home made one needs no bench', () => {
     s.bag[0] = { k: 'log', n: 1 }; s.bag[1] = { k: 'nails', n: 3 }; s.bag[2] = { k: 'tape', n: 1 }; s.bag[3] = { k: 'bolts', n: 1 }

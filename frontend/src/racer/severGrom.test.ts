@@ -178,7 +178,7 @@ describe('the car on its way', () => {
     s.zone = 4
     s.truck[40] = { k: 'steel', n: 7 }
     grom.dents(s, 0)
-    expect([grom.towed(s), cycle.rides(s), cycle.came(s), cycle.waiting(s), cycle.grounded(s, 6), cycle.grounded(s, 1), cycle.grounded(s, 0), cycle.afoot(s, 0)]).toEqual([true, '', '', null, 'tow', 'tow', '', ''])
+    expect([grom.towed(s), cycle.rides(s), cycle.came(s), cycle.waiting(s), cycle.grounded(s, 6), cycle.grounded(s, 1), cycle.grounded(s, 0), cycle.mountOf(s, 0)]).toEqual([true, '', '', null, 'tow', 'tow', '', ''])
     const r = again(s)
     expect([r.zone, r.grom.left, r.truck[40], r.riding]).toEqual([4, 1, { k: 'steel', n: 7 }, ''])
     cycle.depart(r, 0)
@@ -481,12 +481,16 @@ describe('«Гром» in the game', () => {
 
   it('can be sat in at home, and from its seat he goes to the map', () => {
     const q = g.cars.grom
-    Object.assign(s, { x: q.x + q.m.hw + 0.5, z: q.z + q.m.door }); run(0.2)
+    // Nothing that has been announced somewhere calls him there instead.
+    Object.assign(s, { signs: [], track: 'main', x: q.x + q.m.hw + 0.5, z: q.z + q.m.door }); run(0.2)
     expect([g.nearest()?.what, plain(g.nearest()?.label)]).toEqual(['seat', 'Сесть в «Гром»'])
     g.use(); run(1.6)
+    // He is asked at once where he wants to go, and when he has closed the map the button opens it again.
+    expect([g.cars.drives, s.riding, g.panel.mode]).toEqual([true, 'grom', 'map'])
+    g.panel.close(true)
+    run(0.3)
     const go = document.querySelector<HTMLButtonElement>('#carbar [data-c=go]')!
-    expect(plain(go.getAttribute('aria-label'))).toMatch(/Карта/)
-    expect([g.cars.drives, s.riding]).toEqual([true, 'grom'])
+    expect([plain(go.getAttribute('aria-label')), g.panel.mode]).toEqual([expect.stringMatching(/Карта/), null])
     go.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }))
     expect([g.panel.mode, text('.panel h1') || text('#overlay h1')]).toEqual(['map', 'Грузовое депо'])
     g.panel.close(true)
@@ -494,30 +498,30 @@ describe('«Гром» in the game', () => {
     expect(s.riding).toBe('')
   })
 
-  it('stands in the window before the outing when he sits in it, and the map says what he goes on', () => {
+  it('is taken by itself where the bicycle does not get, as long as there is petrol for it, and its boot stands in the window before the outing', () => {
     s.chest[20] = { k: 'fuel', n: 1 }
     s.roads.farm.dead.pop()
-    g.panel.open('map', { place: 4 })
-    // On his feet: the card says what he has to sit on, and its button leads him there. There is nothing to choose any more.
-    expect([document.querySelector('.fleet'), plain(text('.trail.sit')), op('go')]).toEqual([null, expect.stringMatching(/Сядьте/), null])
-    s.riding = 'grom'
-    s.chest[20].n = 5
-    g.panel.refresh()
-    expect(plain(text('.trail'))).toMatch(/на «Громе», около \d+ с/)
-    op('go').click()
-    expect([text('.leave .seat b'), document.querySelector('.steeds'), text('.leave p')]).toEqual(['75', null, expect.stringMatching(/^На «Громе» через туман/)])
-    // On his feet the same window leads him to it instead.
     s.riding = ''
-    s.cycle.pick = 'grom'
-    g.panel.refresh()
-    expect([text('.leave .walk'), text('.leave .gold')]).toEqual(['Пешком не дойти. Сядьте в «Гром»', 'К «Грому»'])
+    // One canister is enough for the motorcycle only, two of them for the car.
+    expect(cycle.mountOf(s, 4)).toBe('moto')
+    s.chest[20].n = 5
+    expect(cycle.mountOf(s, 4)).toBe('grom')
+    g.panel.open('map', { place: 4 })
+    expect([document.querySelector('.fleet'), text('.plan .why'), text('.plan .road')]).toEqual([null, undefined, expect.stringMatching(/^Дорога зачищена на \d+%$/)])
+    op('go').click()
+    expect([document.querySelectorAll('.kit [data-slot^="grom:"]').length, text('.kit .box label'), text('[data-op=depart]')]).toEqual([75, 'Багажник', 'Ехать'])
+    g.panel.close(true)
+    // Behind it at home its boot opens beside all he owns.
+    const q = g.cars.grom
+    Object.assign(s, { x: q.x - Math.sin(q.rot) * (q.m.hd + 0.5), z: q.z - Math.cos(q.rot) * (q.m.hd + 0.5) }); run(0.2)
+    g.use(); run(1)
+    expect([g.panel.mode, document.querySelectorAll('.store [data-slot^="grom:"]').length, !!document.querySelector('.goods')]).toEqual(['boot', 75, true])
     g.panel.close(true)
   })
 
   it('goes through the fog: two canisters, every dent is written down at once, a new start of the page costs nothing', async () => {
     s.roads.farm = { v: 2, dead: [], open: true }
     s.grom.hp = 90
-    s.cycle.pick = 'grom'
     g.changed()
     g.travel(4)
     await until(() => !!g.runner)
@@ -540,13 +544,12 @@ describe('«Гром» in the game', () => {
     s.truck[4] = { k: 'plastic', n: 6 }
     g.changed()
     s.grom.kit = {}
-    s.cycle.pick = 'grom'
     g.travel(4)
     await until(() => !!g.runner)
     Object.assign(g.runner.run, { hp: 1e4, max: 1e4 })
     for (let i = 0; i < 9000 && g.runner.run.state === 'run'; i++) g.runner.frame(DT)
     expect([g.runner.run.state, g.runner.run.by, g.runner.view.dash, s.grom.hp]).toEqual(['done', 'foot', null, 0])
-    expect(text('#run .slip')).toMatch(/Проехали\d+ м/)
+    expect(text('#run .slip')).toMatch(/Трасса зачищена на \d+%/)
     s.hp = 100
     ;(document.querySelector('[data-run=next]') as HTMLElement).click()
     await there(4)
@@ -555,10 +558,9 @@ describe('«Гром» in the game', () => {
     const back = again(s)
     expect([back.zone, back.grom.left, back.grom.hp, back.truck[4]]).toEqual([4, 1, 0, { k: 'plastic', n: 6 }])
     g.panel.open('map', { place: 6 })
-    expect([text('.trail, .note, .warn'), op('travel:6')]).toEqual([expect.any(String), null])
-    expect(document.querySelector('.pick, .plan, .place')?.textContent).toBeTruthy()
+    expect(plain(text('.plan .why'))).toMatch(/^«Гром» заглох/)
     g.panel.open('map', { place: 0 })
-    expect(plain(document.querySelector('.trail')!.textContent)).toBe('Михалыч едет за вами и заберёт «Гром». Дорога спокойная')
+    expect(text('.plan .road')).toBe('Дорога свободна')
     g.panel.close(true)
     const had = own('plastic')
     g.travel(0)
@@ -575,7 +577,6 @@ describe('«Гром» in the game', () => {
 
   it('waits at the arrival with its boot, and what he puts in it comes home with him, even if he faints', async () => {
     Object.assign(s.grom, { hp: 100 })
-    Object.assign(s.cycle, { pick: 'grom' })
     s.roads = freed('bor', 'quarry', 'depot', 'farm', 'hospital', 'town')
     s.chest[20] = { k: 'fuel', n: 3 }
     g.changed()

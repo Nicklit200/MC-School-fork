@@ -15,11 +15,11 @@ METAL.plate = { ...METAL.ingot };
 // down, up: so many ways of the lever in a second. lag: so long the air needs into the coals.
 export const AIR = { down: 4, up: 1 / 0.42, lag: 0.3, cold: 0.32, hot: 0.5, dip: 0.09, grace: 0.4 };
 // soft: the first time ever with this metal: the gold is wider on both sides. brief: this part of the time it takes a trained hand.
-export const fire = (k, lot, { hot = false, soft = false, brief = 1 } = {}) => { const m = METAL[k], w = soft ? 0.04 : 0; return { m, lot, gold: [m.gold[0] - w, m.gold[1] + w], T: hot ? AIR.hot : AIR.cold, p: [0, 0], air: 0, melt: 0, over: 0, bad: 0, dips: 0, sec: (3.2 + 1.1 * (lot - 1)) * m.long * brief }; };
+export const fire = (k, lot, { hot = false, soft = false, brief = 1 } = {}) => { const m = METAL[k], w = soft ? 0.04 : 0; return { m, lot, gold: [m.gold[0] - w, m.gold[1] + w], brief, T: hot ? AIR.hot : AIR.cold, p: [0, 0], air: 0, melt: 0, over: 0, bad: 0, dips: 0, sec: (3.2 + 1.1 * (lot - 1)) * m.long * brief }; };
 // want: how far his thumb has pulled each of the two levers, from 0 to 1. Returns true when all of it is liquid and hot enough.
 export function blow(q, dt, want) {
   const { m } = q, [lo, hi] = q.gold;
-  for (let i = 0; i < 2; i++) { const d = clamp((want[i] || 0) - q.p[i], -AIR.up * dt, AIR.down * dt); q.p[i] += d; if (d > 0) q.air += d * m.gain; }
+  for (let i = 0; i < 2; i++) { const d = clamp((want[i] || 0) - q.p[i], (-AIR.up * dt) / q.brief, AIR.down * dt); q.p[i] += d; if (d > 0) q.air += d * m.gain; }
   const b = q.air * (1 - exp(-dt / AIR.lag));
   q.air -= b;
   q.T = clamp(q.T + b - m.cool * (0.35 + q.T) * dt, 0, 1.12);
@@ -33,7 +33,8 @@ export function blow(q, dt, want) {
 }
 // ---------- the moulds ----------
 export const FULL = 0.86, BRIM = 1.1, RIM = 0.16, SLOW = [0, 1.9, 1.4, 1.15, 1, 1];
-export const moulds = (k, lot, bad = 0, soft = false) => ({ m: METAL[k], lot, n: lot, x: -0.6, on: 0, lv: Array(lot).fill(0), bad, slip: 0, spare: METAL[k].spare * (soft ? 2 : 1), gift: lot === LOT && bad <= METAL[k].spare * (soft ? 2 : 1), flow: METAL[k].flow * SLOW[lot] });
+// brief: as in fire(). He has to follow the stream himself, so that gets faster by less.
+export const moulds = (k, lot, bad = 0, soft = false, brief = 1) => ({ m: METAL[k], lot, n: lot, x: -0.6, on: 0, lv: Array(lot).fill(0), bad, slip: 0, spare: METAL[k].spare * (soft ? 2 : 1), gift: lot === LOT && bad <= METAL[k].spare * (soft ? 2 : 1), flow: METAL[k].flow * SLOW[lot] * brief ** 0.5 });
 // x: where his thumb wants the stream, down: it runs, more: how far he tips it, from 1 to 1.5. Returns true when all of them are full.
 export function pour(q, dt, x, down, more = 1) {
   q.x += clamp((x - q.x) * (1 - exp(-dt * 14)), -5 * dt, 5 * dt);

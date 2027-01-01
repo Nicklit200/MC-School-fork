@@ -1,5 +1,5 @@
-// Three times without a mistake, and his hands know it: from then on a thing is made at once and as well as his best, at the table, at the
-// furnace and at the saw. And what is of iron is forged where the fire is.
+// Ten times, or three times without a mistake, and his hands know it: from then on a thing is made at once and as well as his best, at the
+// table, at the furnace and at the saw. And what is of iron is forged where the fire is. How he gets there: severTable.test.ts.
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -55,12 +55,6 @@ describe('Sever what his hands know: the rules', () => {
     for (let i = 0; i < 4; i++) table.did(s, 'axe', 0)
     expect([...now(), s.count['clean:axe'], table.mastered(s, 'pick')]).toEqual([3, true, 3, false])
   })
-  it('says it in dots and a few words, without a long dash', () => {
-    const s: any = inv.fresh(), box = document.createElement('div'), see = (n: number) => { s.count['clean:axe'] = n; box.innerHTML = table.skillLine(s, 'axe'); return [box.querySelectorAll('i').length, box.querySelectorAll('u').length, box.textContent] }
-    expect(see(0)).toEqual([0, 3, 'Без ошибок 0 из 3, потом делаете сразу'])
-    expect(see(2)).toEqual([2, 1, 'Без ошибок 2 из 3, потом делаете сразу'])
-    expect(see(3)).toEqual([3, 0, 'Освоено: делаете сразу, без ошибок'])
-  })
   it('forges at the furnace what is of iron, and only pours the rest', () => {
     expect(['machete', 'crowbar', 'sledge', 'wrench', 'helmet'].map((k) => [RECIPES[k].at, forged(k), labor.played('furnace', k)])).toEqual(Array(5).fill(['furnace', true, false]))
     expect(['ingot', 'steel', 'spring', 'disc'].map((k) => [forged(k), labor.played('furnace', k)])).toEqual(Array(4).fill([false, true]))
@@ -79,7 +73,7 @@ describe('Sever what his hands know: the rules', () => {
 
 describe('Sever what his hands know, in the game', () => {
   let g: any, s: any
-  const DT = 1 / 20, $ = (q: string) => document.querySelector(q) as HTMLElement, run = (sec: number) => { for (let t = 0; t < sec; t += DT) { g.update(DT); g.panel.tick?.(DT) } }
+  const $ = (q: string) => document.querySelector(q) as HTMLElement
   const page = (tab: string, recipe: string) => { if (g.panel.mode) g.panel.close(true); g.panel.open('craft', { tab, recipe }); return $('[data-op="make"]') as HTMLButtonElement }
   beforeAll(async () => {
     document.body.innerHTML = readFileSync(resolve(process.cwd(), 'sever/index.html')).toString().replace(/^[\s\S]*<body>/, '').replace(/<script[\s\S]*$/, '')
@@ -108,37 +102,42 @@ describe('Sever what his hands know, in the game', () => {
     g.table.close()
     s.count['clean:axe'] = 3
     expect(page('items', 'axe').textContent).toMatch(/^Сделать/)
-    expect($('.knack').textContent).toBe('Освоено: делаете сразу, без ошибок')
+    expect($('.knack').textContent).toBe('Освоено')
     ;($('[data-op="make"]') as HTMLButtonElement).click()
+    // Nothing goes by: it is there.
     expect([g.table.on, g.panel.mode]).toEqual([false, 'craft'])
-    for (let i = 0; i < 200 && !of([...s.bag, ...s.chest, s.gear.weapon], 'axe'); i++) run(DT)
     const axe = [...s.bag, ...s.chest, s.gear.weapon].find((o: any) => o?.k === 'axe')
     expect(axe.w ?? ITEMS.axe.wear).toBe(Math.round(ITEMS.axe.wear * 1.15))
   })
-  it('forges a crowbar at the furnace: the table at the fire first, later with a few blows', () => {
+  it('forges a crowbar at the furnace: the table at the fire first, later at once', () => {
     expect([madeAt('crowbar'), page('furnace', 'crowbar').textContent]).toEqual(['furnace', 'Выковатьсвоими руками'])
     ;($('[data-op="make"]') as HTMLButtonElement).click()
     expect([g.table.on, g.table.now.table.fire.length]).toEqual([true, 2])
     g.table.close()
     s.count['clean:crowbar'] = 3
-    page('furnace', 'crowbar').click()
+    expect(page('furnace', 'crowbar').textContent).toBe('Выковатьсразу')
+    ;($('[data-op="make"]') as HTMLButtonElement).click()
     expect(g.table.on).toBe(false)
-    for (let i = 0; i < 300 && !of([...s.bag, ...s.chest, s.gear.weapon], 'crowbar'); i++) run(DT)
     expect([of([...s.bag, ...s.chest, s.gear.weapon], 'crowbar'), of(s.chest, 'ingot')]).toEqual([1, 17])
   })
-  it('lets the metal he knows melt by itself, and the boards he knows he saws without looking', () => {
-    s.count['clean:ingot'] = 3; s.count['clean:plank'] = 3
-    labor.start(s, 'furnace', 'ingot', 2)
-    expect([labor.mineOf(s, 'furnace').own, labor.burns('furnace', labor.mineOf(s, 'furnace')), g.crafts.open('furnace'), g.crafts.on]).toEqual([undefined, true, true, false])
-    run(90)
-    expect(of(s.chest, 'ingot')).toBe(22)
-    labor.start(s, 'saw', 'plank', 1)
-    const o = g.world.objects.find((v: any) => v.t === 'saw')
-    Object.assign(s, { x: (o.desk || o).x + 1.2, z: (o.desk || o).z })
-    // Whoever speaks to him meanwhile stops the time: here nobody does.
-    if (g.panel.mode) g.panel.close(true)
-    expect([g.crafts.open('saw'), g.crafts.on]).toEqual([true, false])
-    for (let i = 0; i < 60 && !of([...s.bag, ...s.chest], 'plank'); i++) { if (g.panel.mode) g.panel.close(true); run(1) }
-    expect(of([...s.bag, ...s.chest], 'plank')).toBe(1)
+  it('has metal and boards he knows at once, from the window and where something of it had been begun', () => {
+    s.count['clean:ingot'] = 3; s.count['table:plank'] = 9
+    // Five of them in one tap, and one on top as for his clean work.
+    const five = (tab: string, k: string) => { page(tab, k); for (let i = 1; i < 5; i++) ($('[data-op="times:' + (i + 1) + '"]') as HTMLButtonElement).click(); const b = $('[data-op="make"]') as HTMLButtonElement, said = b.textContent; b.click(); return [said, g.panel.mode, g.crafts.on, g.job, $('.plan .won')?.textContent] }
+    expect(five('furnace', 'ingot')).toEqual(['Выплавить, 5сразу', 'craft', false, null, 'Слиток железа: 6'])
+    expect([of(s.chest, 'ingot'), of(s.chest, 'iron'), labor.mineOf(s, 'furnace'), s.count['craft:ingot']]).toEqual([26, 10, null, 5])
+    expect(five('saw', 'plank')).toEqual(['Распилить, 5сразу', 'craft', false, null, 'Сосновая доска: 5'])
+    expect([of(s.chest, 'plank'), s.count['table:plank']]).toEqual([5, 10])
+    // What lies there from before he knew it is finished with one tap as well, and he stays in the window.
+    const log = of(s.chest, 'log')
+    s.built.find((b: any) => b.t === 'saw').mine = { k: 'plank', n: 4, done: 1, t: 0, took: { log: 1 }, own: 1 }
+    page('saw', 'plank')
+    ;($('[data-op="order:go"]') as HTMLButtonElement).click()
+    expect([labor.mineOf(s, 'saw'), of(s.chest, 'plank'), of(s.chest, 'log'), g.panel.mode, g.crafts.on]).toEqual([null, 8, log - 2, 'craft', false])
+    // Nobody stands at the fire while they come over the fence.
+    s.wave = 1
+    page('furnace', 'ingot').click()
+    expect([of(s.chest, 'ingot'), g.panel.mode]).toEqual([26, null])
+    s.wave = 0
   })
 })

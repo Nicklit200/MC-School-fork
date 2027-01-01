@@ -464,7 +464,9 @@ describe('Sever campfire in the game', () => {
     s.bag[1] = { k: 'log', n: 5 }
     const xp = s.xp
     expect(g.roast(3)).toBe(3)
-    expect([s.count.roast, s.bag[0], s.chest[0], s.bag[1].n, s.fire.heat, s.xp - xp]).toEqual([3, { k: 'roast', n: 3 }, { k: 'meat', n: 1 }, 4, 0, 9])
+    // It lies on the shelves beside the meat.
+    const lies = (k: string) => s.chest.reduce((n: number, o: any) => n + (o?.k === k ? o.n : 0), 0)
+    expect([s.count.roast, lies('roast'), lies('meat'), s.bag[1].n, s.fire.heat, s.xp - xp]).toEqual([3, 3, 1, 4, 0, 9])
     // More than he has is as much as he has.
     expect([g.roast(9), s.count.roast, s.fire.heat]).toEqual([1, 4, 2])
     g.animate(DT)
@@ -710,29 +712,16 @@ describe('Sever storehouse in the game', () => {
     g.panel.close()
   }, 30000)
 
-  it('shows in the window before the outing the tool he will need and left on the shelf, and asks nothing after it', async () => {
+  it('says nothing of a tool he leaves on the shelf when he packs, and takes along only what he has put in himself', async () => {
     free('bor', 'quarry')
     Object.assign(s, { step: step('get:coal'), base: {} })
     s.count['get:coal'] = 0
     s.chest[0] = { k: 'pick', n: 1, w: 30 }
-    const packs = (place: number) => { g.panel.open('map', { place }); $('[data-op=go]').click() }, off = async (zone: number) => { $('[data-op=depart]').click(); expect(g.panel.mode).toBeNull(); await until(() => s.zone === zone && !g.paused) }
-    packs(2)
-    expect($('.errand').textContent).toBe('Кирка' + 'для вашего задания' + 'Взять')
-    // He may leave it there.
-    await off(2)
-    expect(of(s.bag, 'pick')).toBe(0)
+    g.panel.open('map', { place: 2 }); $('[data-op=go]').click()
+    expect([g.panel.mode, $('.errand'), $('.window').textContent!.match(/задани|Взять/)]).toEqual(['packing', null, null])
+    $('[data-op=depart]').click(); expect(g.panel.mode).toBeNull(); await until(() => s.zone === 2 && !g.paused)
+    expect([of(s.bag, 'pick'), of(s.chest, 'pick')]).toEqual([0, 1])
     await go(0)
-    // Another time, another tool: one tap, and it is in the backpack.
-    s.step = step('cut:tree')
-    s.count['cut:tree'] = 0
-    s.chest[1] = { k: 'axe', n: 1, w: 12 }
-    packs(1)
-    $('.errand').click()
-    expect([$('.errand'), s.bag.find((o: any) => o?.k === 'axe')]).toEqual([null, { k: 'axe', n: 1, w: 12 }])
-    await off(1)
-    await go(0)
-    // It is his own and stays with him.
-    expect(of(s.bag, 'axe')).toBe(1)
   }, 30000)
 
   it('counts for every mark, wherever he is: one trip for everything raw, then from station to station', async () => {
@@ -763,7 +752,8 @@ describe('Sever storehouse in the game', () => {
     const order: string[] = []
     for (let i = 0; i < 9 && !s.count['craft:pistol']; i++) { const { k, n } = g.goal(); order.push(k + ' ' + n); g.craft(k, n) }
     expect(order).toEqual(['tube 1', 'steel 2', 'ingot 1', 'receiver 1', 'pistol 1'])
-    expect(of(s.bag, 'pistol')).toBe(1)
+    // What he makes at home lies on the shelves, among the weapons.
+    expect(of(s.chest, 'pistol')).toBe(1)
   }, 30000)
 
   it('leads to as many as the task asks for, in one go', () => {

@@ -9,6 +9,9 @@ import { isBig } from "./halls.js";
 import { scenery } from "./models.js";
 import { mast, topOfHouse, wings } from "./wings.js";
 import { ARRIVE, SHEDS, WINGS } from "./plot.js";
+import { nookOf, wallOf } from "./bay.js";
+import { WALLS } from "./bikewall.js";
+import { leanto } from "./leanto.js";
 
 export const homestead = {
   edge: 21.5,
@@ -20,14 +23,18 @@ export const homestead = {
   herbs: [["grass", 0xe0ecc4, 0.62, 0.42], ["meadow", 0xf4f0dc, 0.66, 0.5], ["hay", 0xe8dcb8, 0.55, 0.45], ["fern", 0xd0e0b8, 0.8, 0.5]],
   litter: 26,
   drift: { n: 18 },
-  things: { ...farm.things, ...FIT, ...YARDS },
+  things: { ...farm.things, ...FIT, ...YARDS, ...WALLS },
   build(W, paint) {
     const { estate = {}, folk = {}, town, site } = W.state, st = { ...plan(W.state), folk, town: !!town, site: site && { id: site.id, from: estate[site.id] || 0 } }, stage = stageOf(estate);
     paintGround(paint, st, stage);
     // The grass under a new room is dug up on the first day.
     const [x0, z0, x1, z1] = (site && (roomy(site.id, site.to) ? WINGS : SHEDS)[site.id]) || [];
     if (x1) paint.area(2, x0 - 0.7, z0 - 0.7, x1 + 0.7, z1 + 0.7, 0.95);
+    // And under the lean-to of his bicycle, as long as there is one, it is trodden down.
+    const nook = nookOf(W.state);
+    if (nook) paint.area(2, nook[0], nook[1] + 0.2, nook[2] + 0.5, nook[3] - 0.1, 0.95);
     wings(W, st);
+    if (nook) leanto(W, wallOf(W.state), nook);
     grounds(W, paint, st, stage);
     // Nobody ever stands before a shut door at home.
     for (const d of W.doors) d.free = true;

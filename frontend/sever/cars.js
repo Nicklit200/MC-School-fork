@@ -104,6 +104,8 @@ export function createCars(g) {
       if (c.kind === "grom" && !s.zone && homed(s) < 0 && s.riding !== "grom") { hallOf(s).car = 1; house(s); place(c, ...s.spots.truck); world.parked(c); }
       if (c.kind === "grom") light(c);
       if (c.find) c.find.car = c;
+      // He has taken something off it: it gets its own body as soon as he is near, see animate().
+      if ((c.torn = g.strip.touched(c)) && c.thing) swap(c, g.strip.body(c));
       const old = s.zone && s.open["car:" + c.id];
       if (old) { wakeUp(c); place(c, ...old); world.parked(c); }
     }
@@ -118,7 +120,7 @@ export function createCars(g) {
   // It leaves the big drawing of the place and gets a body of its own.
   function wakeUp(c) {
     if (c.model) return;
-    const world = g.world, big = world.place, m = chassis(c.name, c.o, { seed: c.seed });
+    const world = g.world, big = world.place, m = c.torn ? g.strip.body(c) : chassis(c.name, c.o, { seed: c.seed });
     big.take(c);
     m.position.set(c.x, c.y, c.z);
     m.rotation.y = c.rot;
@@ -158,9 +160,11 @@ export function createCars(g) {
     // As long as he has not found the boot of his own car it is enough to stand at its rear wheel: that is his very first task.
     if (c.thing && !(s.count["open:truck"] > 0) && v < -hd + 1.5 && abs(u) < hw + 0.9 && boot(c)) return "boot";
     if (back && abs(u) < hw + 0.35 && boot(c)) return "boot";
-    if (u > hw - 0.15 && abs(v - door) < 0.66 && !c.is.burnt) return "seat";
+    if (u > hw - 0.15 && abs(v - door) < 0.66 && !c.is.burnt && g.strip.seat(c)) return "seat";
+    // With a wrench he takes apart whatever is not his own, at its nose or at a wheel, see stripview.js. Without its wheels nobody pushes it.
+    if (g.strip.means(c) === "strip") return "strip";
     // In its room it stays where it is.
-    return home ? work : "push";
+    return home ? work : g.strip.rolls(c) ? "push" : null;
   }
   const pickup = (c) => c.kind === "pickup";
   // The one he stands at, as a thing for the hand button.
@@ -170,7 +174,7 @@ export function createCars(g) {
     // Between two cars a door or a boot goes before pushing.
     for (const c of list) {
       if (abs(c.x - s.x) > 4.2 || abs(c.z - s.z) > 4.2) continue;
-      const w = deed(c), d = hull(c, s) + (w === "push" || w === "fix" ? NEAR : 0);
+      const w = deed(c), d = hull(c, s) + (w === "push" || w === "fix" || w === "strip" ? NEAR : 0);
       if (w && d < bd) { bd = d; best = c; what = w; }
     }
     if (!best || (g.world.place && !g.reaches(best))) return (at = null);
@@ -178,11 +182,11 @@ export function createCars(g) {
     const q = what === "boot" && (burnt || v < -hd + 0.3) ? spot(best, 0, burnt ? hd : -hd) : what === "seat" ? spot(best, hw, door) : spot(best, clamp(u, -hw, hw), clamp(v, -hd, hd));
     const h = (best.hand ??= { t: "car", r: 0.3, size: 1, car: best });
     Object.assign(h, q, { r: 0.3, l: best.l, what, lock: what === "boot" ? f?.lock || null : null, name: f?.name, kind: f?.kind, seen: f?.seen });
-    h.label = what === "boot" ? (f ? (burnt ? (f.seen ? "Взять вещи" : "Сгоревшая машина") : pickup(best) ? "Осмотреть кузов" : f.seen ? "Багажник: взять вещи" : "Открыть багажник") : best.is.alive ? "Багажник: занято " + s[best.thing.store].filter(Boolean).length + " из " + s[best.thing.store].length : best.lid > 0.5 ? "Багажник" : "Открыть багажник") : what === "seat" ? (best.is.locked ? "Дверь заперта" : best.kind === "tractor" ? "Залезть на трактор" : best.kind === "grom" ? "Сесть в «Гром»" : "Сесть в машину") : what === "fix" ? chore(s).text : best.kind === "grom" ? "Толкать «Гром»: держите и ведите" : "Толкать: держите и ведите";
+    h.label = what === "boot" ? (f ? (burnt ? (f.seen ? "Взять вещи" : "Сгоревшая машина") : pickup(best) ? "Осмотреть кузов" : f.seen ? "Багажник: взять вещи" : "Открыть багажник") : best.is.alive ? "Багажник: занято " + s[best.thing.store].filter(Boolean).length + " из " + s[best.thing.store].length : best.lid > 0.5 ? "Багажник" : "Открыть багажник") : what === "seat" ? (best.is.locked ? "Дверь заперта" : best.kind === "tractor" ? "Залезть на трактор" : best.kind === "grom" ? "Сесть в «Гром»" : "Сесть в машину") : what === "fix" ? chore(s).text : what === "strip" ? g.strip.label : best.kind === "grom" ? "Толкать «Гром»: держите и ведите" : g.strip.means(best) ? g.strip.lacks : "Толкать: держите и ведите";
     // Two things in one place: what a tap does, and in small letters under it what holding does.
-    h.sub = what === "boot" && both(best) ? "держать: толкать" : what === "fix" ? chore(s).sub || "" : "";
+    h.sub = (what === "boot" && both(best)) || (what === "strip" && g.strip.rolls(best)) || h.label === g.strip.lacks ? g.strip.sub : what === "fix" ? chore(s).sub || "" : "";
     if (what === "boot" && h.sub && !h.lock && !best.is.alive) h.label = burnt ? "Сгоревшая машина" : pickup(best) ? "Кузов" : "Багажник";
-    h.sign = what === "boot" ? (h.lock ? "lock" : "hand") : what === "seat" ? (best.is.locked ? "lock" : "wheel") : what === "fix" ? "gears" : "push";
+    h.sign = what === "boot" ? (h.lock ? "lock" : "hand") : what === "seat" ? (best.is.locked ? "lock" : "wheel") : what === "fix" ? "gears" : what === "strip" || h.label === g.strip.lacks ? "craft" : "push";
     return (at = h);
   }
   function use(h) {
@@ -190,15 +194,16 @@ export function createCars(g) {
     if (h.what === "fix") return g.fix();
     armed = c;
     if (h.what === "seat") return c.is.locked ? (g.play("latch"), g.float("Заперто"), (c.shake = 0.12)) : climb(c);
-    if (h.what === "push") return void g.play("latch", 0.4);
-    if (both(c)) return void (wait = { h, t: 0 });
+    if (h.what === "push") return h.label === g.strip.lacks ? g.fail(h.label) : void g.play("latch", 0.4);
+    if (h.what === "strip" ? g.strip.rolls(c) : both(c)) return void (wait = { h, t: 0 });
     lift(h);
   }
   // Behind a car his hand can do two things: a short tap opens the boot, whoever keeps his thumb on the button or pulls the stick
   // meanwhile pushes. Not before he has looked into his own for the first time, and in its room «Гром» stays where it is.
-  const both = (c) => (!c.thing || s.count["open:truck"] > 0) && !(c.kind === "grom" && !s.zone && homed(s));
+  const both = (c) => (!c.thing || s.count["open:truck"] > 0) && !(c.kind === "grom" && !s.zone && homed(s)) && g.strip.rolls(c);
   function lift(h) {
     const c = h.car;
+    if (h.what === "strip") return g.strip.open(c);
     if (c.find) { if (!c.find.lock) unlatch(c); return g.search(c.find); }
     unlatch(c);
     g.job({ o: h, t: 0, long: 0.7, sound: "rummage", loud: 0, word: "Открываю багажник", done: () => { c.known = true; g.store(c.thing); } });
@@ -241,8 +246,9 @@ export function createCars(g) {
     const drives = c.is.alive && ignite(c);
     show(true);
     for (const f of g.foes) if (f.alert && !f.spec.timid && !String(f.id).startsWith("wave")) { const d = hypot(f.x - s.x, f.z - s.z); if (d > 11 || !!g.world.between(f, s)) { f.alert = false; f.home = { x: f.x, z: f.z }; f.calm = 0; } }
+    // At home he wants to go somewhere: the map lies before him, as on the bicycle, see saddle.js.
+    if (drives) { if (!s.zone && !g.known()) g.drive(); }
     // A word about it at the first quiet moment.
-    if (drives) { if (!s.count["once:wheel"]) { s.count["once:wheel"] = 1; g.say("Ведите джойстиком. За зелёной границей путь", 5200); } }
     else if (!c.is.alive && !s.count["once:seat"] && !g.foes.some((f) => f.alert && hypot(f.x - s.x, f.z - s.z) < 12)) { s.count["once:seat"] = 1; g.say("В машине вас не найдут, если не видели", 5200); }
   }
   function sitting(dt) {
@@ -315,7 +321,7 @@ export function createCars(g) {
     // The stick that has brought him here does not drive off with him at once.
     sat.wait = g.pull() > 0.1 ? WAIT : 0;
     sat.from = { x: c.x, z: c.z, l: 0 };
-    s.riding = s.cycle.pick = "grom";
+    s.riding = "grom";
     if (!s.zone) s.grom.from ||= [c.x, c.z, around(c.rot), homed(s)];
     c.lit = true;
     c.fade = 0;
@@ -327,7 +333,7 @@ export function createCars(g) {
   function board(c) {
     wakeUp(c);
     sat = { c, way: "sit", t: 0, from: { x: c.x, z: c.z, l: 0 }, still: true, hits: 0, since: 0, dir: c.rot, deep: 1, wait: WAIT, pull: null, body: { x: c.x, z: c.z, rot: c.rot, v: 0, w: 0, gear: 1, turn: 0 } };
-    s.riding = s.cycle.pick = "grom";
+    s.riding = "grom";
     if (!s.zone) s.grom.from ||= [c.x, c.z, around(c.rot), homed(s)];
     c.lit = true;
     c.lid = 0;
@@ -352,6 +358,7 @@ export function createCars(g) {
   // How much of it would be in something there.
   const solid = (c) => { const w = g.world, skip = c.thing || c.solid || c, far = w.edge + 1.25; return chassis2([c.m.hw, c.m.hd], (x, z, r) => w.blocked(x, z, r, skip, 0) || max(abs(x), abs(z)) > far - r || (w.inHouse(x, z, 0) && !garaged(s, x, z))); };
   function drive(dt) {
+    if (!s.count["once:wheel"]) { s.count["once:wheel"] = 1; g.say("Ведите джойстиком. За зелёной границей путь", 5200); }
     const { c, body: b } = sat, bad = solid(c), hard = g.world.hard(b.x, b.z, 0);
     // Where there is a runway it may run, and beside it the ground holds it: a place may have a feel of its own.
     const own = s.zone && g.world.place?.plan.feel?.(b, hard), f = own ? { ...AFIELD, ...own } : s.zone ? AFIELD : FEEL.grom;
@@ -664,7 +671,7 @@ export function createCars(g) {
     const l = at ? hypot(at.x - s.x, at.z - s.z) || 1 : 1;
     lean = held && dir && at && ((at.x - s.x) * dir.x + (at.z - s.z) * dir.z) / l > 0.6 && hull(at.car, s) < 0.5 ? lean + dt : 0;
     if (lean > 0.25) armed = at.car;
-    if (!dir || !armed || at?.car !== armed) return false;
+    if (!dir || !armed || at?.car !== armed || !g.strip.rolls(armed)) return false;
     grab(armed);
     armed = null;
     return drag(dt, dir, held);
@@ -751,6 +758,8 @@ export function createCars(g) {
     if (dock) docking(dt);
   }
   function animate(dt) {
+    const torn = list.find((c) => c.torn && !c.model && abs(c.x - s.x) < 30 && abs(c.z - s.z) < 30);
+    if (torn) wakeUp(torn);
     for (const c of list) {
       if (!c.model) continue;
       const u = c.model.userData, mine = sat?.c === c, f = c.find;
@@ -847,6 +856,8 @@ export function createCars(g) {
     get hides() { return sat?.way === "sit" || !!sat?.by; }, get busy() { return !!sat || !!grip || !!dock || fitting.on; },
     // Something is hung on «Гром», it is painted or mended, see fitting.js.
     work(k, then) { const c = list.find((q) => q.kind === "grom"); if (c) fitting.begin(c, k, then); else then?.(); },
+    // He has taken something off it: from now on it looks like that.
+    refit(c) { c.torn = true; if (!c.model) return wakeUp(c); swap(c, g.strip.body(c)); if (c.find) g.world.place.carry(c.find, c.model.userData.body); },
     // After he has put something in: it looks like that out here as well. wake: from now on it runs.
     dress() { const c = his(); if (c) swap(c, car(shape(s))); },
     wake(then) { const c = his(); if (c) { c.is = nature(c, s.zone, true); c.glow = 5; } then?.(); },
