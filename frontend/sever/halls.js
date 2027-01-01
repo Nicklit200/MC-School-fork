@@ -16,7 +16,7 @@ export const PLAN = {
   // The great furnace, the bed of sand with the moulds before it, the crane, the bars that have cooled.
   smeltery: {
     half: [2.2, 3.25], desk: { x: 0, z: 0.35, hw: 1, hd: 0.65 },
-    solid: [{ x: 0, z: -2.35, hw: 1.35, hd: 0.95, tall: true }, { x: 0, z: 0.35, hw: 1, hd: 0.65 }, { x: -1.5, z: -1.1, hw: 0.12, hd: 0.12 }, { x: -1.7, z: 1.37, hw: 0.36, hd: 0.8 }],
+    solid: [{ x: 0, z: -2.35, hw: 1.35, hd: 0.95, tall: true }, { x: 0, z: 0.35, hw: 1, hd: 0.65 }, { x: -1.5, z: -1.1, hw: 0.12, hd: 0.12 }, { x: -1.7, z: 0.35, hw: 0.36, hd: 0.8 }],
     work: [{ x: 0, z: -0.8, look: [0, -2.35], hands: "poke" }, { x: 0.2, z: 1.42, look: [0.2, 0.35], hands: "poke" }, { x: 1.42, z: 0.5, look: [0, 0.35], hands: "poke" }],
   },
   // The anvil in the middle, the great hammer left of it, the forge under its hood in the back.
