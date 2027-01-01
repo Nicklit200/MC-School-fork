@@ -516,6 +516,35 @@ describe('Sever rig in the game', () => {
     expect([s.rig, s.built.filter((b: any) => b.t === 'bike').length]).toEqual([{}, 1])
   }, 60000)
 
+  it('survives a child that plays with it: ten fingers, calls, keys and the X at random, and nothing is lost or doubled', () => {
+    for (const seed of [3, 8, 21, 34]) {
+      const r = dice(seed), pick = <V,>(l: V[]) => l[Math.floor(r() * l.length)], second = finger(() => g.rigs.now, look, 9)
+      if (g.rigs.on) g.rigs.close()
+      s.bag.fill(null); s.chest = Array(15).fill(null); s.rig = {}; s.built.splice(1)
+      pack()
+      const had = sum(), rest = () => [...s.bag, ...s.chest].filter((o: any) => o && ['log', 'apple'].includes(o.k)).reduce((n: number, o: any) => n + o.n, 0)
+      let down = false, puts = 0
+      for (let i = 0; i < 260 && !s.built.some((b: any) => b.t === 'bike'); i++) {
+        if (!g.rigs.on) { expect(g.rigs.open('bike')).toBe(true); look(0.4); down = false }
+        const u = r(), cells = [...document.querySelectorAll('#rig [data-cell]')]
+        // Now and then it even does the right thing.
+        if (!down && u < 0.25 && next()) { if (f.put(next(), '', r() * 0.6)) puts++; down = false }
+        else if (!down) { u < 0.8 ? f.down(pick(cells)) : f.down($('#rig'), 200 + r() * 500, r() * 370); down = true }
+        else if (u < 0.45) f.to(r() * 734, r() * 373, 2000)
+        else if (u < 0.7) { f.up(); down = false }
+        else if (u < 0.78) { f.cancel(); down = false }
+        else if (u < 0.84) second.touch(200 + r() * 500, r() * 370)
+        else if (u < 0.88) second.tap(pick(cells))
+        else if (u < 0.92) key(pick(['Enter', 'Space', 'ArrowLeft']))
+        else if (u < 0.95) { $('#rig .shut').click(); down = false }
+        else { s.wave = 1; f.up(); look(0.1); s.wave = 0; down = false }
+        look(r() * 0.3)
+        if (!s.built.some((b: any) => b.t === 'bike')) expect([seed, i, sum(), rest()]).toEqual([seed, i, had, 7])
+      }
+      expect([seed, puts > 3, s.built.filter((b: any) => b.t === 'bike').length <= 1]).toEqual([seed, true, true])
+    }
+  }, 60000)
+
   it('puts on every single part: what was a pale shape is a real thing then', () => {
     // The motorcycle grows node by node: severNodes.test.ts.
     s.chest = [...things('bike'), ...Array(10).fill(null)]
