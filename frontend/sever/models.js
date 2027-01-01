@@ -297,10 +297,16 @@ export function human(o) {
   if (o.apron) b.add("plain", box, o.apron, [0, 0.16, 0.135 * (o.wide ? 1.14 : 1)], [0.3 * w, 0.5, 0.025]).add("plain", box, 0x6a1c16, [0.04, 0.14, 0.15 * (o.wide ? 1.14 : 1)], [0.12, 0.2, 0.02], [0, 0, 0.3]);
   if (o.torn) for (let i = 0; i < 4; i++) b.add("plain", box, i % 2 ? skin : 0x4a1512, [rand() * 0.24 - 0.12, 0.05 + rand() * 0.36, 0.122], [0.07, 0.05 + rand() * 0.06, 0.02], [0, 0, rand()]);
   if (o.hivis) for (const y of [0.12, 0.3]) b.add("glow", chestGeo, 0xd7c85a, [0, y, 0], [1.03 * w, 0.075, 0.71]);
+  // On his back: the small one, the big one with its red blanket, the one of the army with its mat. They look like those he has made, see kits/bags.js.
   if (o.pack) {
-    if (o.pack > 1) b.add("canvas", ball, 0xb8c0a0, [0, 0.42, -0.24], [0.44, 0.62, 0.34]).add("plain", cyl, 0x4a5c4a, [0, 0.76, -0.22], [0.16, 0.46, 0.16], [0, 0, Math.PI / 2]);
-    b.add("canvas", ball, 0xffffff, [0, 0.27, -0.21], [0.36, 0.5, 0.26]).add("canvas", box, 0xd9d2b4, [0, 0.16, -0.32], [0.22, 0.17, 0.09]);
-    b.add("plain", cyl, 0x5b6046, [0, 0.52, -0.2], [0.13, 0.4, 0.13], [0, 0, Math.PI / 2]);
+    const across = [0, 0, Math.PI / 2];
+    if (o.pack === 3) {
+      b.add("camo", box, 0xffffff, [0, 0.33, -0.23], [0.35, 0.52, 0.22]).add("camo", box, 0xffffff, [0, 0.64, -0.23], [0.39, 0.13, 0.27]).add("camo", box, 0xffffff, [0, 0.27, -0.375], [0.27, 0.3, 0.09]).add("plain", cyl, 0x5a6b5c, [0, 0.03, -0.3], [0.12, 0.46, 0.12], across);
+      for (const i of [-1, 1]) b.add("camo", box, 0xffffff, [i * 0.2, 0.25, -0.26], [0.08, 0.27, 0.17]).add("plain", box, 0x2c322a, [i * 0.09, 0.64, -0.23], [0.035, 0.14, 0.28]).add("plain", box, 0x2c322a, [i * 0.09, 0.3, -0.38], [0.035, 0.56, 0.1]).add("shiny", box, 0xb9c3c6, [i * 0.09, 0.13, -0.436], [0.06, 0.05, 0.02]);
+    } else if (o.pack === 2) {
+      b.add("plain", ball, 0xc6b98c, [0, 0.35, -0.23], [0.42, 0.6, 0.33]).add("plain", ball, 0x64402a, [0, 0.17, -0.23], [0.38, 0.28, 0.31]).add("plain", ball, 0x74774a, [0, 0.29, -0.385], [0.23, 0.28, 0.12]).add("plain", cyl, 0xa03c2e, [0, 0.67, -0.21], [0.155, 0.44, 0.155], across).add("plain", cyl, 0xd9b878, [0, 0.67, -0.21], [0.166, 0.07, 0.166], across);
+      for (const i of [-1, 1]) b.add("plain", cyl, 0xeddfbe, [i * 0.225, 0.67, -0.21], [0.156, 0.04, 0.156], across).add("plain", box, 0x8a5230, [i * 0.13, 0.4, -0.35], [0.03, 0.5, 0.05], [-0.1, 0, 0]);
+    } else b.add("canvas", ball, 0xffffff, [0, 0.27, -0.21], [0.36, 0.5, 0.26]).add("canvas", box, 0xd9d2b4, [0, 0.16, -0.32], [0.22, 0.17, 0.09]).add("plain", cyl, 0x5b6046, [0, 0.52, -0.2], [0.13, 0.4, 0.13], across);
     for (const i of [-1, 1]) b.add("plain", box, 0x3b2b1d, [i * 0.115, 0.27, 0.11], [0.04, 0.42, 0.045], [0.06, 0, 0]);
   }
   o.more?.(b, "torso", w);
@@ -383,7 +389,7 @@ export function survivor(s) {
     female: !!l.sex, skin: LOOKS.skin[l.skin], hairColor: LOOKS.tone[l.tone], hair: l.hair, beard: l.sex ? 0 : l.beard,
     top: body === "jacket" ? 0x5a6142 : body === "flightjacket" ? 0x6b4126 : body === "vest" ? 0x4a5257 : body === "armor" ? 0x4b5648 : body === "titanarmor" ? 0x252d33 : body === "suit" ? 0x4e5c36 : 0xb9b4a4, trim: body === "flightjacket" ? 0xe4d2a4 : 0x8a7656, jacket: body === "jacket" || body === "flightjacket", vest: body === "vest", armor: body === "armor" ? 0x2e3833 : body === "suit" ? 0x56653a : 0, pouch: 0x4a5444, bare: !body,
     pants: gear.legs?.k === "pads" ? 0x4a5240 : gear.legs ? 0x3d4e63 : 0x7e3b34, pads: gear.legs?.k === "pads", shorts: !gear.legs, boots: gear.feet?.k === "berets" ? 0x23221f : gear.feet ? 0x5e4028 : LOOKS.skin[l.skin],
-    peaked: gear.head?.k === "cap", helmet: gear.head?.k === "helmet" ? 0x4d5c46 : gear.head?.k === "visor" ? 0x2c3a46 : 0, more(k, part, w) { if (body === "titanarmor") titanium(k, part, w); if (gear.head?.k === "visor" || body === "suit") clad(gear, { ball, box, cyl, torus })(k, part, w); }, rags: rags(gear, LOOKS.skin[l.skin]), pack: ["bigpack", "armypack"].includes(gear.back?.k) ? 2 : gear.back ? 1 : 0,
+    peaked: gear.head?.k === "cap", helmet: gear.head?.k === "helmet" ? 0x4d5c46 : gear.head?.k === "visor" ? 0x2c3a46 : 0, more(k, part, w) { if (body === "titanarmor") titanium(k, part, w); if (gear.head?.k === "visor" || body === "suit") clad(gear, { ball, box, cyl, torus })(k, part, w); }, rags: rags(gear, LOOKS.skin[l.skin]), pack: { bigpack: 2, armypack: 3 }[gear.back?.k] ?? (gear.back ? 1 : 0),
   });
 }
 // What hangs on him by a thread: from a third downwards one sees it on him. Claws have gone through cloth, with a dark edge and what is
@@ -721,8 +727,8 @@ export function item(k, picture = false) {
   if (k === "armor") { g.add("plain", chestGeo, 0x34403a, [0, 0, 0], [1.6, 1.15, 1]).add("plain", box, 0x4a5648, [0, 0.36, 0.17], [0.36, 0.2, 0.05]); for (const x of [-0.17, 0, 0.17]) g.add("plain", box, 0x55624c, [x, 0.14, 0.18], [0.14, 0.18, 0.08]); for (const x of [-1, 1]) g.add("plain", ball, 0x3c4a42, [x * 0.29, 0.5, 0], [0.24, 0.18, 0.28]); }
   if (k === "pads") { g.add("plain", box, 0x55604a, [0, 0.62, 0], [0.42, 0.2, 0.24]).add("plain", box, 0x2a2a24, [0, 0.71, 0], [0.43, 0.05, 0.25]); for (const i of [-1, 1]) g.add("plain", capsule(0.11, 0.5), 0x55604a, [i * 0.115, 0.28, 0]).add("shiny", ball, 0x1f2326, [i * 0.115, 0.26, 0.09], [0.18, 0.22, 0.12]); }
   if (k === "berets") for (const i of [-1, 1]) g.add("plain", ball, 0x2c2a26, [i * 0.17, 0.08, 0.1 + i * 0.05], [0.24, 0.2, 0.56]).add("plain", cyl, 0x2c2a26, [i * 0.17, 0.32, -0.03 + i * 0.05], [0.23, 0.52, 0.26]).add("plain", box, 0x14130f, [i * 0.17, 0, 0.08 + i * 0.05], [0.21, 0.06, 0.54]).add("plain", box, 0x6a6658, [i * 0.17, 0.32, 0.1 + i * 0.05], [0.05, 0.4, 0.02]);
-  if (k === "armypack") g.add("canvas", box, 0x8f9a72, [0, 0.46, 0], [0.82, 1.06, 0.44]).add("canvas", ball, 0x8f9a72, [0, 0.98, 0], [0.84, 0.36, 0.5]).add("canvas", box, 0x76825c, [0, 0.3, 0.29], [0.56, 0.46, 0.18]).add("canvas", box, 0x76825c, [0, 0.76, 0.27], [0.5, 0.24, 0.12]).add("plain", cyl, 0x3c4a3a, [0, -0.06, 0.06], [0.26, 0.9, 0.26], [0, 0, P / 2]).add("canvas", box, 0x76825c, [0.5, 0.36, 0], [0.2, 0.62, 0.36]).add("canvas", box, 0x76825c, [-0.5, 0.36, 0], [0.2, 0.62, 0.36]).add("shiny", box, 0x20241f, [0, 0.5, 0.39], [0.12, 0.07, 0.03]).add("plain", box, 0x23281f, [-0.2, 0.62, 0.34], [0.05, 0.62, 0.03]).add("plain", box, 0x23281f, [0.2, 0.62, 0.34], [0.05, 0.62, 0.03]);
-  if (k === "bigpack") g.add("canvas", ball, 0xb8c4a0, [0, 0.42, 0], [0.86, 1.1, 0.6]).add("canvas", box, 0x98a484, [0, 0.24, 0.3], [0.5, 0.36, 0.16]).add("plain", cyl, 0x4a5c4a, [0, 0.98, 0.02], [0.24, 0.86, 0.24], [0, 0, P / 2]).add("plain", box, 0x3b2b1d, [-0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("plain", box, 0x3b2b1d, [0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("canvas", box, 0x98a484, [0.44, 0.3, 0], [0.16, 0.4, 0.34]).add("canvas", box, 0x98a484, [-0.44, 0.3, 0], [0.16, 0.4, 0.34]);
+  if (k === "armypack") g.add("camo", box, 0xffffff, [0, 0.46, 0], [0.82, 1.06, 0.44]).add("camo", ball, 0xffffff, [0, 0.98, 0], [0.84, 0.36, 0.5]).add("camo", box, 0xffffff, [0, 0.3, 0.29], [0.56, 0.46, 0.18]).add("camo", box, 0xffffff, [0, 0.76, 0.27], [0.5, 0.24, 0.12]).add("plain", cyl, 0x5a6b5c, [0, -0.06, 0.06], [0.26, 0.9, 0.26], [0, 0, P / 2]).add("camo", box, 0xffffff, [0.5, 0.36, 0], [0.2, 0.62, 0.36]).add("camo", box, 0xffffff, [-0.5, 0.36, 0], [0.2, 0.62, 0.36]).add("shiny", box, 0x20241f, [0, 0.5, 0.39], [0.12, 0.07, 0.03]).add("plain", box, 0x23281f, [-0.2, 0.62, 0.34], [0.05, 0.62, 0.03]).add("plain", box, 0x23281f, [0.2, 0.62, 0.34], [0.05, 0.62, 0.03]);
+  if (k === "bigpack") g.add("plain", ball, 0xc6b98c, [0, 0.42, 0], [0.86, 1.1, 0.6]).add("plain", ball, 0x74774a, [0, 0.24, 0.3], [0.5, 0.36, 0.16]).add("plain", cyl, 0xa03c2e, [0, 0.98, 0.02], [0.24, 0.86, 0.24], [0, 0, P / 2]).add("plain", box, 0x3b2b1d, [-0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("plain", box, 0x3b2b1d, [0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("plain", box, 0x64402a, [0.44, 0.3, 0], [0.16, 0.4, 0.34]).add("plain", box, 0x64402a, [-0.44, 0.3, 0], [0.16, 0.4, 0.34]);
   // Pictures of what stands at home are taken from the thing itself.
   if (["furnace", "saw", "gunbench", "loop", "gate", "siren", "bike", "moto", "sofa", "table", "chair", "stove", "cabinet", "rug", "board", "junk", "tire", "barrel", "fire", "stump", "camp", "hut"].includes(k)) return { mesh: (at) => { const m = scenery(k); at?.add(m); return m; } };
   if (k === "pot") return { mesh: (at) => { const m = pot(1); m.rotation.set(0.35, -0.95, 0, "XYZ"); at?.add(m); return m; } };
@@ -743,7 +749,7 @@ function planks(g, w, d, y, tint, n = Math.round(w / 0.4)) {
   }
 }
 // The wardrobe in the house. With something inside, one door stands open and the clothes can be seen.
-const CLOTH = { jacket: 0x6a7250, flightjacket: 0x6b4126, vest: 0x4a5257, armor: 0x34403a, titanarmor: 0x6fa9cc, jeans: 0x4c6382, pads: 0x3f4a44, boots: 0x744d30, berets: 0x2e2a26, cap: 0xb24331, helmet: 0x55654c, visor: 0x2c3a46, suit: 0x56653a, pack: 0x6a6a44, bigpack: 0x55603c, armypack: 0x4a5438 };
+const CLOTH = { jacket: 0x6a7250, flightjacket: 0x6b4126, vest: 0x4a5257, armor: 0x34403a, titanarmor: 0x6fa9cc, jeans: 0x4c6382, pads: 0x3f4a44, boots: 0x744d30, berets: 0x2e2a26, cap: 0xb24331, helmet: 0x55654c, visor: 0x2c3a46, suit: 0x56653a, pack: 0x6a6a44, bigpack: 0xc6b98c, armypack: 0x4e6139 };
 function closet(g, list) {
   const wood = 0x8a5f3e, dark = 0x3a2a1e, edge = 0x6f4a30, front = 0x9c7048, open = list.length > 0;
   for (const x of [-0.53, 0.53]) g.add("wood", box, wood, [x, 0.98, 0], [0.05, 1.96, 0.56]);

@@ -81,6 +81,8 @@ more(({ tone, hiss, rnd, sfx, echo }) => {
       for (let i = 0; i < 4; i++) hiss(t + 0.07 + i * 0.045, 0.028, rnd(900, 1500), 0.16 * v * (1 - i * 0.2), { q: 1.1 });
       thud(t + 0.235, 112, 0.42 * v); hiss(t + 0.235, 0.09, 480, 0.34 * v, { type: "lowpass" });
     },
+    // A wet roller: it sticks a little and comes off again.
+    "desk-paint"(t, v) { hiss(t, 0.2, 520, 0.34 * v, { attack: 0.04, bend: 1.3, q: 0.7 }); for (let i = 0; i < 5; i++) hiss(t + 0.02 + i * 0.034, 0.02, rnd(1500, 2600), 0.13 * v, { q: 2 }); thud(t, 84, 0.2 * v, 0.14); },
     "desk-puff"(t, v) { hiss(t, 0.05, 2100, 0.4 * v, { q: 0.9 }); tone(196, t, 0.07, 0.3 * v, "triangle", sfx(), 0.002, 0.6); hiss(t + 0.03, 0.26, 760, 0.46 * v, { attack: 0.03, bend: 0.5, q: 0.6 }); thud(t + 0.03, 98, 0.3 * v, 0.12); },
     "desk-good"(t, v) { tone(784, t, 0.16, 0.08 * v, "triangle", sfx(), 0.004).connect(echo()); tone(1175, t + 0.06, 0.3, 0.075 * v, "triangle", sfx(), 0.004).connect(echo()); },
     // A page of paper.
