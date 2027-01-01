@@ -48,6 +48,7 @@ public class SeverSaveOwnerController {
     public Seen bind(@AuthenticationPrincipal AuthenticatedUser user, HttpServletRequest request) {
         authorize(user);
         String code = reader.code(reader.body(request));
+        if (code.isEmpty()) throw SeverSaveReader.notASave();
         return limiter.open(LoginThrottle.addressOf(request), () -> saves.bind(code, user.id()))
                 .orElseThrow(SeverSaveController::unknown);
     }

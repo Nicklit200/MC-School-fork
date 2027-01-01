@@ -24,7 +24,7 @@ CREATE INDEX ix_sever_saves_owner ON sever_saves(owner_id, bound_at DESC) WHERE 
 -- One game may have several codes: the one it was made with, and one for every device on which its owner has signed in. So a new code
 -- never shuts out the phone that still has an older one.
 CREATE TABLE sever_save_codes (
-    code_hash   CHAR(64) PRIMARY KEY,
+    code_hash   VARCHAR(64) PRIMARY KEY,
     save_id     UUID NOT NULL REFERENCES sever_saves(id) ON DELETE CASCADE,
     for_account BOOLEAN NOT NULL DEFAULT FALSE,
     used_at     TIMESTAMPTZ NOT NULL DEFAULT now()
