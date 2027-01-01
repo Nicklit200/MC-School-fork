@@ -32,8 +32,8 @@ const body = [
   { ...his("neck"), size: [60, 36], for: "always" },
   // Somebody who sleeps: a lid over each eye.
   { id: "lid", for: "eyes:shut", sides: true, ring: false, away: [0.03, 1.66, 0], size: [16, 12], soft: 0.3, bones: bonesHead, tint: "skin", deep: 0, paint: ({ v }) => over([0.84, 0.76, 0.72], [0.34, 0.24, 0.22], smooth(0.34, 0.06, v)), rows: () => [[0.0178, 1.6535, 0.1045], [0.0345, 1.6505, 0.0985], [0.0525, 1.6535, 0.088]].map(([x, y, z]) => [[x, y, z], [x, y + 0.0105, z + 0.0016]]).reduce((r, [a, b]) => [[...r[0], a], [...r[1], b]], [[], []]) },
-  // Where his sleeves are rolled up.
-  { ...his("arm"), id: "forearm", for: "arm:rolled", size: [50, 70], rows: rowsOf("arm", [0, 2, 3, 5, 6]) },
+  // Where his sleeves are rolled up. It has no corner at the elbow: that one would come through the cloth when he bends it.
+  { ...his("arm"), id: "forearm", for: "arm:rolled", size: [50, 70], rows: rowsOf("arm", [0, 2, 3, 6]) },
   // His hands are open, or closed around what he holds: hold is the hand that has the tool, grip the other one. Gloves are the same hands in another colour.
   ...["hand-open", "thumb-open", "hand-fist", "thumb-fist", "hand-right", "thumb-right", "hand-right-fist", "thumb-right-fist"].map((id) => ({ ...his(id), tint: "hands", size: id.startsWith("hand") ? [44, 44] : [16, 20], rows: id === "hand-open" || id === "hand-right" ? rowsOf(id, [0, 1, 2, 3, 5]) : his(id).rows, paint: (s) => over(his(id).paint(s), [0.9, 0.88, 0.86], 0.45) })),
   { id: "gauntlet", for: "glove:long", sides: true, size: [40, 30], soft: 0.3, bones: bonesArm, tint: "hands", paint: ({ j }) => grey(j > 1 ? 0.99 : 0.86), rows: arm([[0.806, 0.212, 0.01, 0.022, 0.023, 0.029, 0.029], [0.84, 0.212, 0.008, 0.036, 0.038, 0.044, 0.044], [0.935, 0.212, 0.005, 0.052, 0.057, 0.061, 0.06], [0.93, 0.212, 0.005, 0.042, 0.046, 0.05, 0.049]].map((r) => eight(r))) },
@@ -44,7 +44,8 @@ const bare = (k, ...hats) => ["none", ...hats].map((h) => "hair:" + k + "&head:"
 const beards = (id, k, size, more = {}) => ({ ...his(id), for: "beard:" + k, size, ...more });
 const hairs = [
   { ...his("hair-short"), for: bare("cut", "mask"), size: [90, 60] }, { ...his("hair-fringe"), for: bare("cut"), size: [50, 44] },
-  { ...his("hair-stubble"), for: bare("crop", "mask"), size: [90, 60] }, { ...his("hair-shaved"), for: bare("crest"), size: [90, 60] },
+  // Cropped hair is so thin that it also lies below every hat.
+  { ...his("hair-stubble"), for: bare("crop", "mask", ...HATS), size: [90, 60] }, { ...his("hair-shaved"), for: bare("crest"), size: [90, 60] },
   ...[0, 1, 2, 3, 4, 5].map((i) => ({ ...his("hair-crest" + i), for: bare("crest"), size: [20, 20] })),
   { ...his("hair-back"), for: bare("tail"), size: [90, 60] }, { ...his("hair-tail"), for: ["hair:tail"], size: [24, 50] },
   { ...his("hair-long"), for: bare("mane"), size: [100, 90] },
@@ -148,12 +149,12 @@ const around = (rows) => rows.map(([y, f, x, b, up = 0]) => half(y, [[0, f, y + 
 const TAILS = around([[0.62, 0.15, 0.19, 0.16, 0.14], [0.52, 0.17, 0.212, 0.184, 0.2], [0.72, 0.16, 0.208, 0.172, 0.05], [0.9, 0.144, 0.199, 0.156], [1.0, 0.126, 0.176, 0.118], [1.03, 0.124, 0.175, 0.112]]);
 const overs = [
   // Braces: straight in front, crossed on his back.
-  { ...laid, id: "braces", for: "over:braces", sides: true, size: [14, 100], tint: "strap", paint: plain(0.95), rows: lady(tape(SHIRT, bonesTrunk, [[FRONT, 0.084, 0.99], [FRONT, 0.086, 1.12], [FRONT, 0.088, 1.24], [FRONT, 0.089, 1.3], ...OVER(0.091), [BACK, 0.066, 1.36], [BACK, 0.036, 1.28], [BACK, -0.02, 1.13], [BACK, -0.06, 0.99]], 0.017, 0.008)) },
+  { ...laid, id: "braces", for: "over:braces", sides: true, size: [14, 100], tint: "strap", paint: plain(0.95), rows: lady(tape(SHIRT, bonesTrunk, [[FRONT, 0.084, 0.99], [FRONT, 0.085, 1.055], [FRONT, 0.086, 1.12], [FRONT, 0.087, 1.18], [FRONT, 0.088, 1.24], [FRONT, 0.089, 1.3], ...OVER(0.091), [BACK, 0.066, 1.36], [BACK, 0.04, 1.3], [BACK, 0.018, 1.24], [BACK, -0.002, 1.18], [BACK, -0.022, 1.12], [BACK, -0.042, 1.055], [BACK, -0.06, 0.99]], 0.017, 0.008)) },
   { ...laid, id: "braces-clip", for: "over:braces", sides: true, ring: true, size: [14, 14], soft: 0, paint: own(0xd8b45a), rows: lady(box(SHIRT, bonesTrunk, FRONT, [[0.064, 1.0], [0.104, 1.0], [0.104, 1.034], [0.064, 1.034]], 0.014)) },
   // The bib of his overall, its pocket with a spanner in it, and straps that meet behind him.
-  { ...laid, id: "bib", for: "over:bib", size: [60, 70], tint: "bib", paint: cloth(0.96, 0.95, 1.4), rows: lady(patch(SHIRT, bonesTrunk, FRONT, [[0.985, -0.136, -0.1, -0.05, 0, 0.05, 0.1, 0.136], [1.055, -0.13, -0.1, -0.05, 0, 0.05, 0.1, 0.13], [1.12, -0.116, -0.1, -0.05, 0, 0.05, 0.1, 0.116], [1.24, -0.1, -0.09, -0.05, 0, 0.05, 0.09, 0.1], [1.335, -0.096, -0.088, -0.05, 0, 0.05, 0.088, 0.096]], 0.011)) },
-  { ...laid, id: "bib-back", for: "over:bib", size: [50, 40], tint: "bib", paint: cloth(0.9, 0.95, 1.4), rows: lady(patch(SHIRT, bonesTrunk, BACK, [[0.985, -0.125, -0.06, 0, 0.06, 0.125], [1.055, -0.115, -0.06, 0, 0.06, 0.115], [1.18, -0.06, -0.03, 0, 0.03, 0.06]], 0.011)) },
-  { ...laid, id: "bib-strap", for: "over:bib", sides: true, size: [14, 70], tint: "bib", paint: plain(0.8), rows: lady(tape(SHIRT, bonesTrunk, [[FRONT, 0.078, 1.3], ...OVER(0.086), [BACK, 0.06, 1.34], [BACK, 0.03, 1.17]], 0.02, 0.01)) },
+  { ...laid, id: "bib", for: "over:bib", size: [60, 70], tint: "bib", paint: cloth(0.96, 0.95, 1.4), rows: lady(patch(SHIRT, bonesTrunk, FRONT, [[0.985, -0.136, -0.1, -0.05, 0, 0.05, 0.1, 0.136], [1.004, -0.135, -0.1, -0.05, 0, 0.05, 0.1, 0.135], [1.055, -0.13, -0.1, -0.05, 0, 0.05, 0.1, 0.13], [1.12, -0.116, -0.1, -0.05, 0, 0.05, 0.1, 0.116], [1.24, -0.1, -0.09, -0.05, 0, 0.05, 0.09, 0.1], [1.335, -0.096, -0.088, -0.05, 0, 0.05, 0.088, 0.096]], 0.011)) },
+  { ...laid, id: "bib-back", for: "over:bib", size: [50, 40], tint: "bib", paint: cloth(0.9, 0.95, 1.4), rows: lady(patch(SHIRT, bonesTrunk, BACK, [[0.985, -0.125, -0.06, 0, 0.06, 0.125], [1.004, -0.122, -0.06, 0, 0.06, 0.122], [1.055, -0.115, -0.06, 0, 0.06, 0.115], [1.18, -0.06, -0.03, 0, 0.03, 0.06]], 0.011)) },
+  { ...laid, id: "bib-strap", for: "over:bib", sides: true, size: [14, 70], tint: "bib", paint: plain(0.8), rows: lady(tape(SHIRT, bonesTrunk, [[FRONT, 0.078, 1.3], ...OVER(0.086), [BACK, 0.06, 1.34], [BACK, 0.046, 1.26], [BACK, 0.03, 1.17]], 0.02, 0.01)) },
   { ...laid, id: "bib-button", for: "over:bib", sides: true, ring: true, size: [12, 12], soft: 0, paint: own(0xe0b048), rows: lady(box(SHIRT, bonesTrunk, FRONT, [[0.062, 1.292], [0.096, 1.292], [0.096, 1.326], [0.062, 1.326]], 0.022, 0.25)) },
   { ...laid, id: "bib-pocket", for: "over:bib", ring: true, size: [36, 36], soft: 0, tint: "bib", paint: plain(0.72), rows: lady(box(SHIRT, bonesTrunk, FRONT, [[-0.056, 1.12], [0, 1.11], [0.056, 1.12], [0.056, 1.215], [0, 1.215], [-0.056, 1.215]], 0.018, 0.05)) },
   { ...laid, id: "bib-tool", for: "over:bib", size: [14, 34], soft: 0, paint: own(0xc3ccd0), rows: lady(patch(SHIRT, bonesTrunk, FRONT, [[1.2, 0.018, 0.034], [1.252, 0.018, 0.034], [1.266, 0.006, 0.046], [1.292, 0.01, 0.042]], 0.026, -0.008)) },
@@ -304,5 +305,9 @@ const packs = [
 ].map((p, i) => ({ ...p, for: "over:pack", tint: i === 3 ? "roll" : "pack", paint: ({ p: q }) => grey((i === 1 ? 1 : i === 2 ? 0.86 : 0.92) * mix(0.84, 1, smooth(1.0, 1.4, q[1]))), bones: () => [["torso", 1]], rows: (l) => p.rows(l).map((v) => v.map(([x, y, z]) => [x, y, z + 0.02])) }));
 packs.push({ ...his("strap-pack-jacket"), id: "pack-strap", for: "over:pack", size: [16, 70], tint: "strap", paint: plain(0.9) });
 
-// Nothing of this is worn by the dead: every line of it asks for somebody who lives.
-export const PIECES = [...body, ...hairs, ...shirts, ...jackets, ...overs, ...lower, ...shoes, ...hats, ...eyewear, ...packs].map((p) => ({ deep: 0.7, ...p, id: "l-" + p.id, with: undefined, for: [p.for].flat().map((v) => (v === "always" ? "skin:living" : v + "&skin:living")) }));
+// Nothing of this is worn by the dead: every line of it asks for somebody who lives. And nothing of the dead by them: what they wear has an l-
+// before its name, here and in folk3d.js, whoever else calls something of his own a straw hat.
+// The whole crowd shares one sheet: what has one clean colour needs few dots on it, only faces, checks and stripes want sharp edges.
+const FINE = /^(head|nose|brow|lid|plaid|stripes|quilt|flower|mask-pane|belt-buckle|goggles|glasses|eyepatch|beard-stubble|hair-stubble|hair-shaved|bandolier)/;
+const theirs = (v) => (v === "always" ? "" : v.replace(/:(?!(none|yes|no|man|lady)(&|$))/g, ":l-") + "&") + "skin:living";
+export const PIECES = [...body, ...hairs, ...shirts, ...jackets, ...overs, ...lower, ...shoes, ...hats, ...eyewear, ...packs].map((p) => ({ deep: 0.7, ...p, id: "l-" + p.id, with: undefined, for: [p.for].flat().map(theirs), size: FINE.test(p.id) ? p.size : p.size.map((v) => max(8, Math.round(v * 0.66))) }));

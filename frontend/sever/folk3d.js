@@ -11,7 +11,7 @@ const a = new T.Color(), b = new T.Color(), between = (x, y, k) => a.setHex(x).l
 function worn(o) {
   const over = [o.vest || o.armor ? "rig" : o.apron ? "apron" : "none", ...(o.pack ? ["pack"] : [])].filter((v, _, l) => v !== "none" || l.length < 2);
   return {
-    skin: "living", body: o.jacket ? "bomber" : "linen", arm: o.bare && !o.jacket ? "rolled" : "long", collar: o.jacket ? "ruff" : "fold", over, coat: o.coat ? "tails" : "none", belt: "none", sash: "none",
+    skin: "living", body: o.jacket ? "bomber" : "linen", arm: o.jacket ? "none" : o.bare ? "rolled" : "long", collar: o.jacket ? "ruff" : "fold", over, coat: o.coat ? "tails" : "none", belt: "none", sash: "none",
     legs: "trousers", feet: "ankle", head: o.peaked ? "visor" : o.cap ? "beanie" : o.hat ? "brim" : o.helmet ? "steel" : "none", hair: HAIR[o.hair ?? 0] || "none", beard: o.female ? "none" : BEARD[o.beard || 0], eyes: "none", hands: "bare", glove: "none",
   };
 }
@@ -59,12 +59,15 @@ const OWN = {
   sleeper: { wear: { eyes: "shut", feet: "ankle" } },
   gardener: { wear: { head: "straw", legs: "tucked", feet: "welly" }, dye: { band: 0x9a3a2c }, tall: 0.96 },
 };
-// Everything crowd3d.js wants to know of him.
-export function of(o, lit = 0) {
+// The pieces of the living have an l- before their names, see the end of plain.js.
+const theirs = (v) => (/^(none|yes|no)$/.test(v) ? v : "l-" + v);
+// Everything crowd3d.js wants to know of him. hold, grip: whether his hands are closed.
+export function of(o, lit = 0, hold = "no", grip = "no") {
   const own = OWN[o.who] || {}, wear = { ...worn(o), ...own.wear }, dye = { ...dyed(o), ...own.dye };
   // Whoever has a lamp beside him is a little lighter than the dark around him.
   if (lit) for (const k in dye) dye[k] = [dye[k], lit];
-  return { lady: !!o.female, wear, dye, size: built(own.wide ?? (o.female ? 1 : o.wide || 1)) };
+  for (const slot in wear) if (slot !== "skin") wear[slot] = Array.isArray(wear[slot]) ? wear[slot].map(theirs) : theirs(wear[slot]);
+  return { lady: !!o.female, wear: { ...wear, hold, grip }, dye, size: built(own.wide ?? (o.female ? 1 : o.wide || 1)) };
 }
 
 // ---------- himself ----------
@@ -72,13 +75,13 @@ export function of(o, lit = 0) {
 const fists = new WeakMap();
 // lit: how much he shines in the dark, see den.js.
 export function living(o, { lit = 0 } = {}) {
-  const key = "living:" + JSON.stringify(o) + (lit || ""), who = (hold, grip) => () => { const w = of(o, lit); return { ...w, wear: { ...w.wear, hold, grip } }; }, r = figure(key, who("no", "no"));
+  const key = "living:" + JSON.stringify(o) + (lit || ""), r = figure(key, () => of(o, lit));
   if (!r) return null;
   const mesh = r.crowd, open = mesh.geometry, kept = fists.get(open) || fists.set(open, { nono: open }).get(open);
   // left: the one with the tool in it, as with the hero, see hands() in people3d.js.
   r.fists = (left, right) => {
     const k = (left ? "yes" : "no") + (right ? "yes" : "no");
-    if (!kept[k]) { const q = figure(key + k, who(left ? "yes" : "no", right ? "yes" : "no")); kept[k] = q.crowd.geometry; q.crowd.skeleton.dispose(); }
+    if (!kept[k]) { const q = figure(key + k, () => of(o, lit, left ? "yes" : "no", right ? "yes" : "no")); kept[k] = q.crowd.geometry; q.crowd.skeleton.dispose(); }
     mesh.geometry = kept[k];
   };
   // First around the arm, then the wrist, as his.
