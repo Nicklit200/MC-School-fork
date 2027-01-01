@@ -415,12 +415,12 @@ describe('Sever bicycle in the game', () => {
     s.chest[0] = { k: 'wheel', n: 1 }
     s.bag[0] = { k: 'bolts', n: 6 }
     g.panel.open('map', { place: 3 })
-    expect(text('.far .why')).toBe(cycle.WHY.none)
-    expect([...document.querySelectorAll('.far .tiles i[aria-label]')].map((e) => e.getAttribute('aria-label'))).toEqual(['Рама велосипеда: 0 из 1', 'Велосипедное колесо: 1 из 2', 'Велосипедная цепь: 0 из 1', 'Руль велосипеда: 0 из 1', 'Седло велосипеда: 0 из 1', 'Педали: 0 из 1', 'Багажник велосипеда: 0 из 1', 'Болты: 6 из 5', 'Изолента: 0 из 10', 'Слиток железа: 0 из 5'])
+    // One line, and not a table of all its parts.
+    expect([text('.plan .why'), $('.plan .tiles'), $('.plan footer')]).toEqual([cycle.WHY.none, null, null])
     // Only what he can walk to is not locked: his house, the woods and the mines around it.
     expect([...document.querySelectorAll<HTMLElement>('.pin:not(.shut)')].map((e) => e.dataset.pin)).toEqual(['0', '1:pine1', '1:pine2', '1:pine3', '2:mine1', '2:mine2'])
     expect($('[data-op=go]')).toBeNull()
-    $('.far [data-op^="place:1"]').click()
+    $('.pin[data-op^="place:1"]').click()
     expect([text('.view-map h1'), $('.marks .rare').getAttribute('aria-label')]).toEqual(['Северный бор', expect.stringMatching(/Части велосипеда/)])
   })
 
@@ -709,10 +709,10 @@ describe('Sever bicycle in the game', () => {
     expect(g.nearest()).toMatchObject({ t: 'saddle', what: 'box', label: 'Багажник: 0 из 15' })
     g.use()
     expect([g.panel.mode, text('.store h2'), document.querySelectorAll('.store [data-slot^="bike:"]').length]).toEqual(['boot', 'Багажник', 15])
-    // First his backpack, then the whole storehouse, section after section.
-    expect([...document.querySelectorAll('.goods h3')].map((e) => e.textContent)).toEqual([expect.stringMatching(/^(Рюкзак|Карманы)$/), 'Оружие', 'Материалы'])
+    // First his backpack, then all that lies at home.
+    expect([...document.querySelectorAll('.goods h3')].map((e) => e.textContent)).toEqual([expect.stringMatching(/^(Рюкзак|Карманы)$/), 'Склад'])
     const tap = (q: string) => { const e = $(q); e.dispatchEvent(Object.assign(new MouseEvent('pointerdown', { bubbles: true }), { pointerId: 1 })); e.dispatchEvent(Object.assign(new MouseEvent('pointerup', { bubbles: true }), { pointerId: 1 })) }
-    tap('.goods [data-part="arms"] .ware'); tap('.goods [data-slot="bag:2"]'); tap('.goods [data-part="raw"] .ware')
+    tap('.goods button.ware'); tap('.goods [data-slot="bag:2"]'); tap('.goods button.ware')
     expect([box(), of(s.chest, 'log'), s.bag[2]]).toEqual([['0zipgun1', '1rope4', '2log5'], 7, null])
     // Back home with a tap on it.
     tap('.store [data-slot="bike:1"]')

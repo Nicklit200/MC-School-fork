@@ -366,6 +366,8 @@ describe('Sever from the garage to the road', () => {
       s.built[1].kit = kit; g.load(); empty()
       const o = ride(); Object.assign(s, { x: o.x + Math.cos(o.rot) * 0.9, z: o.z - Math.sin(o.rot) * 0.9, hp: 100 }); s.gear.body = s.gear.head = null; run(0.1)
       g.use(); run(1.2)
+      // The map that opens when he gets on is closed again: he only rides about.
+      g.panel.close(true)
       expect(g.saddle.on).toBe('moto')
       g.hurtHero(20, by)
       const out = [100 - s.hp, g.saddle.way]

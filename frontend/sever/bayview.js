@@ -1,14 +1,9 @@
 // What the window of the garage shows besides its recipes: the bigger box of the bicycle, the motorcycle with its nodes and where what
 // is missing is found, and «Гром», see gromview.js.
-import { BUILDS, FROM, ITEMS, TRUNK, ZONES } from "./data.js";
-import { built } from "./inventory.js";
+import { BUILDS, FROM, ITEMS, TRUNK } from "./data.js";
 import { glyph } from "./icons.js";
-import { airway, canTrunk, hasTrunk, trunkNo } from "./bay.js";
+import { canTrunk, hasTrunk, trunkNo } from "./bay.js";
 import { able, one, plan as car } from "./gromview.js";
-import { farOf, filled, petrol } from "./cycle.js";
-import { dead, runs } from "./grom.js";
-import { homed } from "./carbay.js";
-import { firstLock } from "./roads.js";
 import * as rig from "./rig.js";
 import * as ride from "./motoview.js";
 
@@ -50,14 +45,4 @@ export function kit(s, k, { art, btn, part, pin }) {
   const where = next && (rig.on(s, k, next) >= rig.needs(k)[next] ? "уже стоит" : rig.have(s, k, next) + rig.on(s, k, next) >= rig.needs(k)[next] ? "лежит дома" : FROM[next] || rig.whence(k, next).split(": ")[1]);
   return '<section class="plan make moto rig"><div class="blue">' + art(k) + "<h2>" + name + "</h2><small>" + (done ? "мест: " + cells : "на месте: " + rig.progress(s, k)) + "</small>" + (done ? "" : pin(k)) + "</div>" + (done ? "<p>" + note + "</p>" : '<div class="tiles">' + all.map(tile).join("") + '</div><p class="where"><b>' + ITEMS[next].name + ":</b> " + where + "</p>") +
     "<footer>" + btn("rig:" + k, done ? "Уже собран" : "Собирать", "gold wide", done || !rig.opens(s, k)) + "</footer></section>";
-}
-
-// A place that only the motorcycle reaches, as long as it is closed: why, and what is there of what it takes.
-export function beyond(s, z, place, why, foot) {
-  // What only the car reaches: how it is built up is told in its own room, see gromview.js.
-  const list = farOf(place) > 2 ? [[!!homed(s), "«Гром» в гараже"], [runs(s) && !dead(s), runs(s) ? "«Гром» на ходу" : "«Гром» собран на " + rig.percent(s, "grom") + "%"], [filled(s), "Две канистры бензина на дорогу"]] : [...airway(s), [petrol(s) > 0 || s.cycle?.tank === 1, "Канистра бензина на дорогу"]];
-  // The way there has to be free as well: which piece of it comes first.
-  const lock = firstLock(s, place);
-  list.push([!lock, lock ? "Расчистите дорогу: " + ZONES[lock.to].name : "Дорога туда свободна"]);
-  return '<section class="plan"><small class="risk' + place + '">' + z.risk + "</small><h1>" + z.name + "</h1><p>" + z.info + '.</p><p class="trail">' + glyph("lock") + why + '</p><ul class="needs">' + list.map(([ok, text]) => '<li class="' + (ok ? "ok" : "") + '">' + glyph(ok ? "check" : "next") + text + "</li>").join("") + "</ul>" + foot + "</section>";
 }

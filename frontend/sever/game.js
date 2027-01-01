@@ -2923,6 +2923,8 @@ function moveHero(dt) {
   hero.move = (hero.move || 0) + ((moving ? Math.min(1, speed / 4) : 0) - (hero.move || 0)) * Math.min(1, dt * 12);
   rim();
 }
+// Does he stand beside what he has come on?
+const atWheels = () => { const k = s.zone && !s.riding && came(s), o = k && (k === "grom" ? cars.grom : saddle.where(k)); return !!o && dist(o) < (k === "grom" ? 4.6 : 2.4); };
 // The border of a place: behind it begins the map.
 const FLEE = 0.7;
 let fleeAt = 0;
@@ -2953,10 +2955,11 @@ function rim() {
   const path = mate && ally.gateway(), stuck = mate && (mate.down ? form(mate.k, "Он ранен. Вернитесь и поднимите его", "Она ранена. Вернитесь и поднимите её") : Math.hypot(s.x - path.x, s.z - path.z) > 8 ? "Домой вдвоём только той же дорогой, которой вы пришли" : !ally.free ? "Дорогу держат зомби. Прорвитесь вдвоём" : dist(mate) > 7 ? form(mate.k, "Дождитесь его: он ещё идёт", "Дождитесь её: она ещё идёт") : "");
   // "wait": something holds him back. As soon as nothing does the map opens by itself, he need not step back and come again.
   if (out && stuck) { if (!atEdge) say(stuck); if (atEdge !== true) atEdge = "wait"; }
-  // One step back too far in a fight does not lay the map over it. Who goes on running over the border wants to get away.
+  // One step back too far in a fight does not lay the map over it, nor does one behind what he has come on, to get at its box. Who goes on
+  // running over the border wants to get away.
   const pushes = (Math.abs(at.x) > world.edge + 0.6 ? going[0] * Math.sign(at.x) : 0) + (Math.abs(at.z) > world.edge + 0.6 ? going[1] * Math.sign(at.z) : 0) > 0.5;
   if (!out || !pushes) fleeAt = clock;
-  if (out && !stuck && atEdge !== true && !s.wave && (!hunted(7) || clock - fleeAt > FLEE)) { atEdge = true; $("toast").className = ""; chooses(); }
+  if (out && !stuck && atEdge !== true && !s.wave && ((!hunted(7) && !atWheels()) || clock - fleeAt > FLEE)) { atEdge = true; $("toast").className = ""; chooses(); }
   if (!out && Math.max(Math.abs(at.x), Math.abs(at.z)) < world.edge) atEdge = false;
 }
 // lean: to which side the hero got past the last thing that stood at an angle.

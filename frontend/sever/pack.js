@@ -292,8 +292,9 @@ export function createPack({ g, s, root, art, tracked, render, trip }) {
   function run(what, a) {
     last = null;
     if (what !== "class") return;
+    // An empty place he has touched still waits for something: it may lie under another tab.
     turn(a);
-    glow = said = "";
+    said = "";
     play("click");
     render();
   }

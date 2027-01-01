@@ -194,7 +194,7 @@ describe('Sever what he sits on, as rules', () => {
   it('a car that has broken down is towed home and nothing else, and says so', () => {
     const s = game({ zone: 4, riding: '' }); s.cycle.out = 'grom'; s.grom.hp = 0; s.grom.left = 1
     expect([1, 3, 6, 8].map((i) => C.grounded(s, i))).toEqual(Array(4).fill('tow'))
-    expect([C.grounded(s, 0), C.came(s), C.afoot(s, 0), /Михалыч/.test(C.WHY.tow)]).toEqual(['', '', '', true])
+    expect([C.grounded(s, 0), C.came(s), C.mountOf(s, 0), /Михалыч/.test(C.WHY.tow)]).toEqual(['', '', '', true])
   })
 
   it('what lies in the boot of the car he has never opened does not count as his, and from then on it does', () => {
@@ -235,8 +235,8 @@ describe('Sever riding in the game', () => {
   const ALL = ['bor', 'quarry', 'depot', 'farm', 'hospital', 'town', 'bunker', 'city', 'oak', 'deep', 'black']
   // Beside it, as he would walk up to it, and on it by the hand button. The bicycle leans against a wall: he comes from the other side.
   const beside = (k: string) => { const o = k === 'grom' ? g.cars.grom : find(k), c = cos(o.rot), n = sin(o.rot), u = k === 'grom' ? o.m.hw + 0.45 : o.leans && c < 0 ? -0.9 : 0.9, v = k === 'grom' ? o.m.door : 0; Object.assign(s, { x: o.x + u * c + v * n, z: o.z + v * c - u * n }) }
-  // He has looked at what he brought home, and now he gets on.
-  const mount = (k: string) => { if (g.panel.mode) g.panel.close(true); beside(k); run(0.15); g.use(); run(k === 'grom' ? 1.4 : 0.9) }
+  // He has looked at what he brought home, and now he gets on. At home the map opens at once: he closes it and only rides about.
+  const mount = (k: string) => { if (g.panel.mode) g.panel.close(true); beside(k); run(0.15); g.use(); run(k === 'grom' ? 1.4 : 0.9); if (g.panel.mode === 'map') { g.panel.close(true); run(0.05) } }
   const on = () => (g.cars.drives ? 'grom' : g.saddle.on), at = () => (g.cars.drives ? g.cars.grom : g.saddle.body)
   // The page goes away and comes back.
   const again = () => { const raw = JSON.stringify(s); for (const k of Object.keys(s)) delete s[k]; Object.assign(s, inv.restore(raw, null)); g.load(); empty() }
@@ -282,6 +282,8 @@ describe('Sever riding in the game', () => {
       beside(k); run(0.2)
       expect([g.nearest().t, g.nearest().what, text('#tip')], k).toEqual(['saddle', 'sit', k === 'bike' ? 'Сесть на велосипед' : 'Сесть на мотоцикл'])
       g.use(); run(0.9)
+      expect(g.panel.mode, k).toBe('map')
+      g.panel.close(true); run(0.05)
       expect([g.saddle.on, s.riding, s.count['once:saddle'], !!find(k), g.hero().g.rotation.z === 0 || abs(g.hero().g.rotation.z) < 0.05], k).toEqual([k, k, 1, false, true])
       // Neither blow nor shot nor roll as long as he sits there.
       const from = { x: s.x, z: s.z }, way = g.saddle.body.rot
@@ -447,18 +449,14 @@ describe('Sever riding in the game', () => {
     expect([inv.built(s, 'bike').loose, g.saddle.tidy]).toEqual([undefined, false])
   }, 60000)
 
-  it('rides over the green border and is on its way with it; on foot only the near places are to be had', async () => {
-    // On foot: he is told, and the mark leads to it.
-    s.cycle.pick = 'bike'
-    g.leave(3)
-    expect([s.zone, text('#toast'), g.goal().tip, hypot(g.goal().at.x - find('bike').x, g.goal().at.z - find('bike').z) < 0.1]).toEqual([0, 'Пешком не дойти. Сядьте на велосипед', 'Сядьте на велосипед', true])
-    mount('bike')
-    expect(g.goal().tip).not.toBe('Сядьте на велосипед')
-    run(18, 0)
-    expect([g.panel.mode, Math.abs(s.z) > g.world.edge]).toEqual(['map', true])
+  it('takes him to the border and away, and whoever does not sit on it yet leaves on it all the same, from wherever he stands', async () => {
+    // At the border on his feet: the map opens, and he is on his bicycle from there on.
+    Object.assign(s, { x: 0, z: g.world.edge - 0.6 })
+    run(1.4, 0)
+    expect([g.panel.mode, g.saddle.on]).toEqual(['map', ''])
     g.panel.close(true)
-    expect(g.saddle.on).toBe('bike')
     g.leave(3)
+    expect(s.riding).toBe('bike')
     await there(3)
     expect([s.zone, g.saddle.on, s.riding, s.count['once:rode'], s.cycle.out]).toEqual([3, 'bike', 'bike', 1, true])
     // At home it stands where he had taken it from, should it ever come back without him.
@@ -466,19 +464,37 @@ describe('Sever riding in the game', () => {
     // It has rolled in and stands free, not far from where one comes in.
     run(1.5)
     expect([g.saddle.body.v, hypot(s.x - g.world.start[0], s.z - g.world.start[1]) < 3.2]).toEqual([0, true])
-    // On his feet nobody leaves without it: he says so, no map opens.
+    // He gets off and walks to another border. Nobody sends him back for it: the map opens, and it takes him home.
     g.saddle.off(); run(0.8)
-    const e = g.world.edge
-    Object.assign(s, { x: g.world.start[0], z: e - 0.5 })
+    Object.assign(s, { x: 9, z: g.world.edge - 0.5 })
     run(1.2, 0)
-    expect([g.panel.mode, g.goal().tip, [...document.querySelectorAll('.voice, #speech')].some((v) => /Велосипед забуду!/.test(v.textContent || ''))]).toEqual([null, 'Сядьте на велосипед', true])
+    expect([g.panel.mode, [...document.querySelectorAll('.voice, #speech, #tip, #toast')].some((v) => /забуду|[Сс]ядьте/.test(v.textContent || ''))]).toEqual(['map', false])
+    g.panel.close(true)
     g.leave(0)
-    expect([s.zone, text('#toast')]).toEqual([3, 'Сядьте на велосипед'])
-    mount('bike')
-    expect(g.saddle.on).toBe('bike')
-    g.leave(0); await there(0)
-    expect([s.zone, g.saddle.on, s.cycle.out, s.riding]).toEqual([0, 'bike', false, 'bike'])
+    expect(s.riding).toBe('bike')
+    await there(0)
+    // At home he gets off by himself as soon as it stands.
+    run(1.8)
+    expect([s.zone, g.saddle.on, s.cycle.out, s.riding]).toEqual([0, '', false, ''])
+    // And on the saddle over the green border, as ever.
+    if (g.panel.mode) g.panel.close(true)
+    yard(); mount('bike'); run(18, 0)
+    expect([g.panel.mode, Math.abs(s.z) > g.world.edge, g.saddle.on]).toEqual(['map', true, 'bike'])
   }, 90000)
+
+  it('behind it at the border he gets at its box: the map waits until he really walks away', async () => {
+    g.leave(3); await there(3)
+    run(1.5); g.saddle.off(); run(0.8)
+    const o = find('bike'), e = g.world.edge + 0.9
+    // It stands at the very edge, and its box is on the other side of the line.
+    g.world.set(o, 0, e - 0.6, PI)
+    Object.assign(s, { x: 0.3, z: e })
+    run(0.6)
+    expect([g.panel.mode, g.nearest()?.what]).toEqual([null, 'box'])
+    run(1, 0)
+    expect(g.panel.mode).toBe('map')
+    g.panel.close(true)
+  }, 60000)
 
   it('goes there and back with each of the three, with a full tank and over free roads without one', async () => {
     for (const [k, zone] of [['bike', 3], ['moto', 5], ['moto', 7], ['grom', 6], ['grom', 8]] as const) for (const fuel of [5, 0]) {
@@ -494,8 +510,9 @@ describe('Sever riding in the game', () => {
       expect([free, g.world.inHouse(q.x, q.z, 0)], k + zone).toEqual([true, false])
       run(1.2, 2)
       g.leave(0); await there(0)
-      expect([s.zone, on(), cans(), s.cycle.out, s.cycle.tank, s.grom.tank], k + zone).toEqual([0, k, fuel - want, false, 0, 0])
       run(3.2)
+      // Off the bicycle and the motorcycle he gets by himself, in the car he sits in its room.
+      expect([s.zone, on(), cans(), s.cycle.out, s.cycle.tank, s.grom.tank], k + zone).toEqual([0, k === 'grom' ? k : '', fuel - want, false, 0, 0])
       if (k === 'grom') { g.cars.out(); run(1.2); expect([homed(s) !== 0, roofed(g.cars.grom), s.riding]).toEqual([true, true, '']) }
     }
   }, 240000)
