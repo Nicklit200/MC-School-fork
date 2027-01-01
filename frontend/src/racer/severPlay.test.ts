@@ -638,23 +638,23 @@ describe('Sever storehouse in the game', () => {
     g.changed()
   })
 
-  it('becomes one with the first look at the shelf: what he carries lies there, and he is told so', () => {
+  it('becomes one with the first look at the shelf: what he carries stays on him until he puts it there, and he is told so', () => {
     delete s.count['open:chest']
     Object.assign(s.bag, { 0: { k: 'log', n: 2 }, 1: { k: 'bandage', n: 3 }, 2: { k: 'nails', n: 4 } })
     g.use(near('chest'))
     expect([g.panel.mode, of(s.chest, 'log')]).toEqual(['stock', 0])
     g.panel.close()
-    expect([s.count['open:chest'], of(s.chest, 'log'), of(s.chest, 'nails'), s.bag.filter(Boolean)]).toEqual([1, 2, 4, [{ k: 'bandage', n: 3 }]])
-    expect($('.brought').textContent).toMatch(/склад.*само ложится на полки/is)
+    expect([s.count['open:chest'], of(s.chest, 'log'), of(s.bag, 'log'), of(s.bag, 'nails')]).toEqual([1, 0, 2, 4])
+    expect($('.brought').textContent).toMatch(/склад.*вы разгружаете рюкзак/is)
     // With an empty backpack he is told as well.
     $('.brought').remove()
     delete s.count['open:chest']
     g.use(near('chest'))
     g.panel.close()
-    expect($('.brought').textContent).toMatch(/само ложится на полки/)
+    expect($('.brought').textContent).toMatch(/вы разгружаете рюкзак/)
   })
 
-  it('says after a faint in his own yard that nothing is lost, and where his things are when the shelves are full', () => {
+  it('says after a faint in his own yard that nothing is lost, and what he carries is still on him', () => {
     const faint = () => {
       Object.assign(s, { hp: 1, food: 0, water: 50 })
       for (let i = 0; i < 80 && !g.panel.mode; i++) run(0.1)
@@ -664,11 +664,11 @@ describe('Sever storehouse in the game', () => {
     }
     s.bag[0] = { k: 'stone', n: 8 }
     expect(faint()).toMatch(/^Вы потеряли сознание.*все вещи целы\./)
-    expect([of(s.chest, 'stone'), of(s.bag, 'stone')]).toEqual([8, 0])
-    s.chest.fill({ k: 'log', n: 20 })
-    s.bag[0] = { k: 'stone', n: 8 }
-    expect(faint()).toMatch(/Склад полон, часть вещей осталась в рюкзаке\. Улучшите склад\./)
     expect([of(s.chest, 'stone'), of(s.bag, 'stone')]).toEqual([0, 8])
+    // As soon as he stands he sees it, as when he comes home.
+    for (let i = 0; i < 40 && !g.panel.mode; i++) run(0.1)
+    expect([g.panel.mode, document.querySelectorAll('.goes').length]).toEqual(['stock', 1])
+    g.panel.close()
   })
 
   it('takes what he picks up in the yard at once, says so, and shows it', () => {
@@ -698,11 +698,16 @@ describe('Sever storehouse in the game', () => {
     for (const [k, n] of [['birchlog', 6], ['hide', 2], ['bandage', 1], ['spear', 1]] as const) g.give(k, n)
     s.gear.quick.n = 3
     await go(0)
+    // Nothing goes by itself: he sees it in his backpack, and puts it away with one tap.
+    expect(['birchlog', 'hide', 'bandage', 'spear'].map((k) => [of(s.bag, k), of(s.chest, k)])).toEqual([[6, 0], [2, 0], [1, 0], [1, 0]])
+    for (let i = 0; i < 40 && !g.panel.mode; i++) run(0.1)
+    expect(g.panel.mode).toBe('stock')
+    ;($('[data-op=unload]') as HTMLElement).click()
     // Two bandages are used up, the one he found takes the place of one of them. The rest is loot.
     expect(s.bag.filter(Boolean)).toEqual([{ k: 'bandage', n: 1 }])
     expect(['birchlog', 'hide', 'bandage', 'spear'].map((k) => of(s.chest, k))).toEqual([6, 2, 0, 1])
-    expect($('.brought').textContent).toMatch(/склад/i)
     expect(s.took).toBeUndefined()
+    g.panel.close()
   }, 30000)
 
   it('shows in the window before the outing the tool he will need and left on the shelf, and asks nothing after it', async () => {

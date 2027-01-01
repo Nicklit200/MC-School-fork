@@ -570,9 +570,9 @@ describe('Sever bicycle in the game', () => {
     expect([f.empty, w.wait, s.bag[3], floats(), [s.cycle.dry, s.cycle.day]]).toEqual([true, undefined, { k: what, n: 1 }, ['+1 ' + ITEMS[what].name], dice])
     expect([document.querySelector('#floats .found .art') !== null, text('.part h3')]).toEqual([true, ITEMS[what].name])
     gone(f)
-    // At home it goes onto the shelves by itself, like all the rest.
+    // At home it stays on him until he puts it away.
     await go(0)
-    expect([of(s.bag, what), of(s.chest, what)]).toEqual([0, 1])
+    expect([of(s.bag, what), of(s.chest, what)]).toEqual([1, 0])
   }, 60000)
 
   it('lets what he left there wait in the next wood: near the way in, and he says so', async () => {
@@ -614,7 +614,7 @@ describe('Sever bicycle in the game', () => {
     expect([of(s.bag, 'wheel'), o.empty]).toEqual([1, true])
   }, 60000)
 
-  it('comes along to the far places only, and its box is empty as soon as he is home', async () => {
+  it('comes along to the far places only, and its box is emptied at home by one button', async () => {
     s.built.push(bike())
     g.changed()
     s.step = step('kill:boss')
@@ -639,7 +639,11 @@ describe('Sever bicycle in the game', () => {
     g.panel.close()
     expect([of(s.bag, 'chip'), of(s.built[0].store, 'chip')]).toEqual([0, 2])
     await go(0)
-    expect([of(s.chest, 'chip'), s.built[0].store.some(Boolean), s.cycle.out, !!there()]).toEqual([2, false, false, true])
+    expect([of(s.chest, 'chip'), of(s.built[0].store, 'chip'), s.cycle.out, !!there()]).toEqual([0, 2, false, true])
+    g.panel.open('stock', { home: true })
+    $('[data-op=unload]').click()
+    expect([of(s.chest, 'chip'), s.built[0].store.some(Boolean), $('.stock footer').textContent]).toEqual([2, false, 'Готово'])
+    g.panel.close()
   }, 60000)
 
   it('opens the map as soon as it stands, and tells him where he can go now', async () => {

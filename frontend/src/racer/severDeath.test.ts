@@ -223,12 +223,14 @@ describe('Sever: dying in the game', () => {
     expect([g.runner.run.back, g.runner.run.road]).toEqual([true, 'bor'])
     bite()
     const now = written()
-    // The only sheet of the drawing stays his, and lies on the shelves by now.
-    expect([now.zone, has(now.bag), has(now.chest), now.built[0].store.some(Boolean), now.riding, now.cycle.out, now.due, now.dueAt, now.took]).toEqual([0, [], [['hide', 4], ['plan', 1]], false, '', false, undefined, undefined, undefined])
+    // The only sheet of the drawing stays his. Nothing goes to the shelves by itself: it is on him, and the hides lie in the box.
+    expect([now.zone, has(now.bag), has(now.chest), now.built[0].store.some(Boolean), now.riding, now.cycle.out, now.due, now.dueAt, now.took]).toEqual([0, [['plan', 1]], [], true, '', false, undefined, undefined, undefined])
     expect([/до дома остава/.test(text('.dialog .why')!), [...document.querySelectorAll('.gone li')].map((e) => e.getAttribute('aria-label'))]).toEqual([true, ['Самоцвет, 2', 'Сосновое бревно, 20', 'Железная руда, 9'].sort((a, b) => ['Самоцвет, 2', 'Сосновое бревно, 20', 'Железная руда, 9'].indexOf(a) - ['Самоцвет, 2', 'Сосновое бревно, 20', 'Железная руда, 9'].indexOf(b))])
     await press()
-    // What has come home in its box is told of like everything he brings.
-    expect([s.zone, text('.brought')!.includes('4'), g.world.objects.some((o: any) => o.t === 'bike')]).toEqual([0, true, true])
+    // What has come home in its box he sees as soon as he stands, like everything he brings.
+    for (let i = 0; i < 90 && !g.panel.mode; i++) g.update(DT)
+    expect([s.zone, g.panel.mode, document.querySelectorAll('.goes').length, g.world.objects.some((o: any) => o.t === 'bike')]).toEqual([0, 'stock', 2, true])
+    g.panel.close(true)
   })
 
   it('the second chance of the skill comes first, in the fog as on the maps, once on every outing', async () => {

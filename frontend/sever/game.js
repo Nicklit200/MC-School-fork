@@ -803,7 +803,7 @@ function arrive(i, spot = null) {
   event("zone:" + i);
   // The pistol broke in the fog.
   if (got) brought(got);
-  laden = !i;
+  laden = i ? 0 : 0.45;
   if (garden.length) setTimeout(() => speak(BUILDS[garden[0]].name + ". Пусть стоит в саду."), 2600);
   if (!i && s.ready) { const v = s.ready; delete s.ready; gainXp(30 + v.to * 15); if (!got) setTimeout(() => speak(site.told(v) + "."), 2600); }
   if (s.count["once:gate"]) improvise();
@@ -931,8 +931,17 @@ function hordeWon() {
   setTimeout(() => { banner("Побед над Ордой: " + lv, "Орда отбита"); panel.brought(Object.entries(prize), false, [], [], "Награда"); }, 1500);
 }
 // Survivors. A freed one walks with the hero and settles at home.
-// laden: he has come home and has not looked yet at what he brought.
-let mate = null, homeAt = 0, laden = false;
+let mate = null, homeAt = 0;
+// laden: he has come home and has not looked yet at what he brought: so many seconds until he does. As soon as he stands at home he sees it in
+// his backpack: one button puts it all away, or he closes it and keeps everything.
+let laden = 0;
+function unpack(dt) {
+  if (s.zone) return void (laden = 0);
+  if (s.wave || combat > 0 || job || placing || mate || panel.mode || s.riding || runner || bubble.busy) return void (laden = 0.45);
+  if ((laden -= dt) > 0) return;
+  laden = 0;
+  if (s.count["open:chest"] && spoils(s).length) panel.open("stock", { home: true, onClose: () => changed() });
+}
 function escort() {
   if (mate) { scene.remove(mate.g); dispose(mate.g); }
   mate = null;
@@ -1117,11 +1126,6 @@ function chores() {
   unroll();
   const quiet = !paused && !s.wave && combat <= 0 && !job && !placing && !s.zone && !mate;
   if (!quiet) homeAt = clock;
-  // As soon as he stands at home he sees in his backpack what he has brought: one button puts it all away, or he closes it and keeps everything.
-  if (laden && quiet && !panel.mode && !s.riding && !runner && !bubble.busy && clock - homeAt > 0.45) {
-    laden = false;
-    if (s.count["open:chest"] && spoils(s).length) return panel.open("stock", { home: true, onClose: () => changed() });
-  }
   // A guest wants to know where he may sleep. First the hero looks around.
   // Nobody asks him anything under a card or a title, or the plate with the buttons would lie below it or run away from his thumb.
   const read = quiet && $("banner").className !== "on" && !document.querySelector(".brought"), new1 = read && clock - homeAt > 1.4 && Object.keys(s.folk).find((k) => guest(s, k));
@@ -1568,6 +1572,7 @@ function comeTo() {
   // What has come home in the box of what he rode is told of like everything he brings.
   if (home?.moved.length || home?.lack.length) brought(home);
   else banner("Дом", ZONES[0].name);
+  laden = 0.45;
   changed(true);
   veil.className = "";
 }
@@ -3665,6 +3670,7 @@ function update(dt) {
   }
   cars.step(dt);
   if (paused) return;
+  if (laden) { unpack(dt); if (paused) return; }
   if ((incomeAt -= dt) < 0) { earned(); incomeAt = Math.min(2, until(s) + 0.05); }
   burn(dt);
   for (const q of later.splice(0)) if ((q.t -= dt) > 0) later.push(q); else q.then();
