@@ -12,7 +12,8 @@ const { abs, min, max, sign, hypot, round, floor, sqrt, sin, cos } = Math, clamp
 // side: so far he can go to each side: the way is narrower than the field is for his feet, so everything flies past him. range: from here on he can
 // shoot. start, span, tail, quiet: before the first group, from one to the next, after the last one, and the last metres, where nobody is any more.
 // ear: so far the first of them hears him when he comes straight at them, aside: every metre to the side counts as so many: whoever keeps to the
-// other side of the way wakes fewer. turn: so long one of them needs until he runs.
+// other side of the way wakes fewer. turn: so long one of them needs until he runs, meet: so fast he comes towards him then, wide: so far beside him,
+// bend: so near he turns round and runs along.
 // ring: so long one reaches for him, win: struck in the last part of it he flies, late: and so little after the end, crack: a perfect one. rest:
 // the arm after a blow into the air, again: after one that has hit. claw: what it costs to be caught, fall: to be tipped over.
 // pull, over: how fast one who hangs there tips him over, at the beginning and at the end, drift: so fast he is drawn to that side when it lies
@@ -21,13 +22,13 @@ const { abs, min, max, sign, hypot, round, floor, sqrt, sin, cos } = Math, clamp
 // beat: from one who reaches for him to the next, in the first group and in the last.
 export const BICYCLE = {
   side: 7.8, appear: 56, clear: 37, range: 45, lay: 96, strafe: 9, ease: 0.5, brake: 0.45, gear: 2.2, drag: 0.5,
-  start: 84, span: 95, tail: 58, quiet: 60, ear: 30, aside: 3, turn: 0.45, meet: 6, bend: 7,
+  start: 84, span: 95, tail: 58, quiet: 60, ear: 30, aside: 3, turn: 0.45, meet: 6, wide: 1.9, bend: 7,
   ring: 0.9, win: 0.36, late: 0.09, crack: 0.13, rest: 0.45, again: 0.3, claw: 12, fall: 22,
   pull: 0.2, over: 0.22, drift: 6, scrape: 1.45, near: 4.4, legs: 17, breath: [6, 9], beat: [1.8, 1.15], more: 0, posts: [13, 20],
 };
 export const MOTORCYCLE = {
   side: 8.4, range: 56, strafe: 9.5, ease: 0.6, brake: 0.5,
-  start: 104, span: 122, tail: 84, quiet: 60, ear: 46, aside: 3.3, turn: 0.32, meet: 8, bend: 13,
+  start: 104, span: 122, tail: 84, quiet: 60, ear: 46, aside: 3.3, turn: 0.32, meet: 8, wide: 2.5, bend: 13,
   ring: 0.76, win: 0.32, late: 0.08, crack: 0.12, rest: 0.42, again: 0.27, claw: 10, fall: 25,
   pull: 0.24, over: 0.25, drift: 7, scrape: 1.6, near: 6.4, legs: 27, breath: [6, 8], beat: [1.15, 0.72], more: 1, posts: [17, 26],
 };
@@ -35,8 +36,8 @@ export const MOTORCYCLE = {
 export const LIE = { least: 1.5, most: 3, up: 1.2 };
 // Somebody leaps: so long he presses himself down, so long he flies, and so near to the spot he has to be to be hit.
 export const LEAP = { sign: 0.85, air: 0.55, hit: 1.05 };
-// Whoever is left hanging there bites as well: the first time after so long, and then every so often.
-export const GNAW = { first: 1.6, every: 1.4, bite: 6 };
+// Whoever is left hanging there bites as well: the first time after so long, then every so often, and every time it costs so much more.
+export const GNAW = { first: 1.35, every: 1.1, bite: 7, more: 5, most: 22 };
 // On the seat behind him: so many quick turns to the other side shake him off, each of them within so long. bite: what he takes, every so often.
 export const SEAT = { turns: 3, within: 1, bite: 6, every: 1.3, first: 1.1 };
 // The very first ride of all is gentle: the ring closes slowly for the first ones, there are fewer of them, and they leave him time.
@@ -81,14 +82,15 @@ export function beginChase(run, road, feel, gentle = false) {
   };
   // So many of them around a spot, none upon the other.
   const crowd = (many, x, z, wave, looks = quick) => { const a0 = rnd() * 6.3; for (let i = 0; i < many; i++) { const a = a0 + i * 2.4, r = 1.25 * sqrt(i + 0.25); put(pick(looks), x + cos(a) * r, z + sin(a) * r * 1.2, wave); } };
-  const thin = (v) => max(2, round(v * run.dense)), more = feel.more + (hard > 0.5 ? 1 : 0) - (gentle ? 1 : 0);
+  // On a long road there are more groups, and a few less in each of them.
+  const thin = (v) => max(2, round(v * run.dense * min(1, 5 / n))), more = feel.more + (hard > 0.5 ? 1 : 0) - (gentle ? 1 : 0), short = n < 3 && !gentle ? 1 : 0;
   for (let i = 0; i < n; i++) {
     const at = first + ((last - first) * i) / (n - 1) + (i && i < n - 1 ? (rnd() - 0.5) * 12 : 0);
     let kind = !i ? "few" : i === n - 1 ? "many" : order[(i - 1 + shift) % order.length];
     if (kind === "jump" && (!jump || gentle)) kind = "block";
-    const w = { i, at, kind, side, beat: mix(...feel.beat, i / (n - 1)) * (gentle ? GENTLE.beat : 1), two: !gentle && (kind === "pair" || kind === "many" || (moto && i > 0)), cried: null };
+    const w = { i, at, kind, side, beat: mix(...feel.beat, i / (n - 1)) * (gentle ? GENTLE.beat : 1), two: !gentle && (kind === "pair" || kind === "many" || !!short || (moto && i > 0)), cried: null };
     c.waves.push(w);
-    if (kind === "few") crowd(gentle ? 2 : thin(3 + feel.more), side * (2.6 + rnd() * 1.6), at, i);
+    if (kind === "few") crowd(gentle ? 2 : thin(3 + feel.more + short), side * (2.6 + rnd() * 1.6), at, i);
     else if (kind === "side") crowd(thin(4 + more), side * (3 + rnd() * 1.8), at, i);
     else if (kind === "pair") { crowd(thin(3 + feel.more), side * 4.6, at, i); crowd(thin(3), side * -4.4, at + 11 + rnd() * 5, i); }
     else if (kind === "block") {
@@ -98,7 +100,7 @@ export function beginChase(run, road, feel, gentle = false) {
       [side, -side, ...(moto ? [side] : [])].forEach((s, j) => put("leaper", s * (5 + rnd() * 1.6), at + j * (moto ? 24 : 15), i, { do: "perch", side: s }));
       crowd(thin(2 + feel.more), side * -3.8, at + 6, i);
     } else {
-      const all = thin(6 + more), here = Math.ceil(all * 0.6);
+      const all = thin(6 + more + short), here = Math.ceil(all * 0.6);
       crowd(here, side * (3.4 + rnd()), at, i);
       crowd(all - here, side * -4.2, at + 7 + rnd() * 4, i);
       if (moto || hard > 0.25) put("heavy", side * (0.6 + rnd()), at + 14, i, { slow: true, deaf: true });
@@ -187,7 +189,7 @@ function grip(run, tell, f, s) {
   c.stats.late++;
   c.met = run.t;
   // So many blows it takes. Spikes at the wheels get at his legs: he holds out less.
-  Object.assign(f, { do: "hang", state: "grab", hit: true, t: 0, gnaw: GNAW.first, side: s, left: max(1, (huge(f) ? 4 : f.n % 3 ? 2 : 3) - (run.trim?.kit.spikes ? 1 : 0)) });
+  Object.assign(f, { do: "hang", state: "grab", hit: true, t: 0, gnaw: GNAW.first, bites: 0, side: s, left: max(1, (huge(f) ? 4 : f.n % 3 ? 2 : 3) - (run.trim?.kit.spikes ? 1 : 0)) });
   c.tilt = clamp(c.tilt + s * 0.1, -0.9, 0.9);
   c.gap = max(c.gap, 0.7);
   hurt(run, tell, "grip", f, n, { side: s });
@@ -212,6 +214,7 @@ function lost(run) {
   const c = run.chase;
   for (const s of [-1, 1]) { const h = c.hang[s], f = c.ring[s]; if (h) away(run, h, s, 0.6); if (f) Object.assign(f, f.look === "leaper" ? { do: "sprawl", state: "past" } : { do: f.slow ? "stand" : "chase", state: "seen" }); c.hang[s] = c.ring[s] = null; c.arm[s] = { rest: 0, keep: false }; }
   if (c.seat) { away(run, c.seat.f, c.tilt > 0 ? 1 : -1, 0.6); c.seat = null; }
+  c.turn = null;
   c.gap = 1;
 }
 // Torn off at something high beside the way: he is dead, and that counts.
@@ -262,8 +265,8 @@ function behave(run, tell, f, v, feel, dt) {
     case "come": {
       // As long as he is ahead he runs towards him, along his own side. Then he turns round on his heel and runs along with him.
       const bend = feel.bend * (0.8 + f.lag * 0.4);
-      if (dz > bend) { const tx = run.x + s * 1.9 - f.x, tz = min(-2, -(dz - bend * 0.6)), l = hypot(tx * 1.6, tz) || 1, run1 = feel.meet * f.dash; legs(f, ((tx * 1.6) / l) * run1, (tz / l) * run1, feel.legs * 0.8, dt); }
-      else { const tx = run.x + s * 1.7 - f.x; legs(f, clamp(tx * 2.4, -4, 4), v + (dz > 1 ? -1.2 : 1), feel.legs, dt); if (f.vz > pace * 0.55 && dz < 3.4) { f.do = "chase"; f.t = 0; } if (dz < -3) { f.do = "chase"; f.t = 0; } }
+      if (dz > bend) { const tx = run.x + s * feel.wide - f.x, tz = min(-2, -(dz - bend * 0.6)), l = hypot(tx * 1.6, tz) || 1, run1 = feel.meet * f.dash; legs(f, ((tx * 1.6) / l) * run1, (tz / l) * run1, feel.legs * 0.8, dt); }
+      else { const tx = run.x + s * 1.75 - f.x; legs(f, clamp(tx * 4, -6, 6) + (dz < 5 ? run.vx : 0), v + (dz > 1 ? -1.2 : 1), feel.legs, dt); if (f.vz > pace * 0.55 && dz < 3.4) { f.do = "chase"; f.t = 0; } if (dz < -3) { f.do = "chase"; f.t = 0; } }
       return;
     }
     case "stumble":
@@ -272,13 +275,14 @@ function behave(run, tell, f, v, feel, dt) {
       return;
     case "chase": {
       // Out of breath: he stands there with his hands on his knees.
-      if ((f.breath -= dt) <= 0 && c.turn !== f) { f.do = "spent"; f.state = "past"; f.t = 0; c.stats.spent++; tell("spent", f); return; }
+      // As long as he lies there they do not have to run.
+      if (run.off) f.breath = max(f.breath, 4); else if ((f.breath -= dt) <= 0 && c.turn !== f) { f.do = "spent"; f.state = "past"; f.t = 0; c.stats.spent++; tell("spent", f); return; }
       // Each of them has his place behind him, one after the other. Whoever is next comes close.
       let j = 0;
       for (const o of run.near) if (o !== f && o.do === "chase" && o.side === f.side && (o === c.turn || (f !== c.turn && o.z > f.z))) j++;
       const mine = c.turn === f, tz = mine ? -1.7 : -3 - j * 2.1, tx = f.side * (mine ? 1.25 : 1.05 + j * 0.35) + sin(run.t * 2.1 + f.turn) * 0.25, top = pace + feel.near;
-      // To his other side he gets behind his back, never through him.
-      const wx = dz > -1.6 && dx * f.side < 0 ? 0 : clamp((run.x + tx - f.x) * 2.6, -4.5, 4.5) + run.vx * 0.5, wz = clamp(v + clamp((tz - dz) * 1.9, -5, feel.near), 0, top);
+      // As long as he is beside him he keeps his distance, whichever way the hero steers. To his other side he gets behind his back, never through him.
+      const level = dz > -1.4 && !mine, wx = level ? clamp((s * 1.75 - dx) * 5, -6, 6) + run.vx : clamp((run.x + tx - f.x) * 2.6, -4.5, 4.5) + run.vx * 0.5, wz = clamp(v + clamp((tz - dz) * 1.9, -5, feel.near), 0, top);
       legs(f, wx, wz, feel.legs, dt);
       if (mine && abs(dz - tz) < 1 && abs(dx - tx) < 0.9) { c.turn = null; reach(run, tell, f, f.side, ringOf(run)); }
       return;
@@ -298,7 +302,7 @@ function behave(run, tell, f, v, feel, dt) {
       return;
     case "hang":
       f.x = run.x + f.side * 0.9; f.z = run.m + 0.95; f.vx = run.vx; f.vz = v;
-      if (f.t >= f.gnaw) { f.gnaw = f.t + GNAW.every; hurt(run, tell, "claw", f, max(1, round(GNAW.bite * (c.gentle ? GENTLE.claw : 1) * (feel.hurt || 1) * (1 - run.armor / 100))), { side: f.side }); }
+      if (f.t >= f.gnaw) { f.gnaw = f.t + GNAW.every; hurt(run, tell, "claw", f, max(1, round(min(GNAW.most, GNAW.bite + GNAW.more * f.bites++) * (c.gentle ? GENTLE.claw : 1) * (feel.hurt || 1) * (1 - run.armor / 100))), { side: f.side }); }
       return;
     case "ride": f.x = run.x; f.z = run.m - 0.75; f.vz = v; return;
     case "perch": {
@@ -344,7 +348,8 @@ function reach(run, tell, f, s, left) {
 function direct(run, v, feel, dt) {
   const c = run.chase, w = c.waves[max(0, c.wave)];
   c.gap -= dt;
-  if (c.turn && (c.turn.do !== "chase" || c.turn.state === "past")) c.turn = null;
+  // Whoever does not get there in time leaves it to the next one.
+  if (c.turn && (c.turn.do !== "chase" || c.turn.state === "past" || (c.due -= dt) < 0)) c.turn = null;
   if (c.turn || c.gap > 0 || run.mercy > 0 || c.over) return;
   const busy = (s) => c.ring[s] || c.hang[s], held = (s) => c.ring[s] || (c.hang[s] && c.hang[s].t < 1.3), long = ringOf(run) + 0.9;
   // Somebody who lets them hang there gets the next one on his other side, in every group.
@@ -360,6 +365,7 @@ function direct(run, v, feel, dt) {
   }
   if (!best) return;
   c.turn = best;
+  c.due = 2.4;
   c.was = best.side;
   c.gap = w.beat * (run.cure ? 0.75 : 1) * (0.85 + run.rnd() * 0.3);
 }
@@ -433,7 +439,7 @@ export function stepChase(run, { dir = 0, shoot = null, armed = 0, heal = 0, lon
   crowd(run, tell, v, feel, dt, m0, x0, out);
   if (run.state !== "run" || run.off) return out;
   // ---------- who has him ----------
-  for (const s of [-1, 1]) { const f = c.ring[s]; if (f && f.rest < -feel.late) { if (f.look === "leaper" && feel.engine && !c.seat && f.n % 2) mounted(run, tell, f); else grip(run, tell, f, s); } if (run.state !== "run") return out; }
+  for (const s of [-1, 1]) { const f = c.ring[s]; if (f && f.rest < -feel.late) { if (f.look === "leaper" && feel.engine && !c.seat) mounted(run, tell, f); else grip(run, tell, f, s); } if (run.state !== "run") return out; }
   tilting(run, out, tell, feel, dt);
   if (run.off || run.state !== "run") return out;
   if (c.seat) shaking(run, tell, way || (blow & 1 ? -1 : blow & 2 ? 1 : 0), dt);
@@ -500,8 +506,12 @@ function crowd(run, tell, v, feel, dt, m0 = run.m, x0 = run.x, out = []) {
     // Something high: they run around it. But when he has led them close past it himself, whoever looks only at him runs into it, and stays there.
     if (f.do === "chase" || f.do === "come") for (const o of run.things) { if (o.z + o.d < f.z - 1) continue; if (o.z - o.d > f.z + 1) break; if (o.high && abs(f.x - o.x) < o.w + 0.22 && abs(f.z - o.z) < o.d + 0.3) { if (!(run.t - o.passed < 1.6)) { f.x = o.x + (sign(f.x - o.x) || 1) * (o.w + 0.24); continue; } if (c.turn === f) c.turn = null; torn(run, tell, f, sign(f.x - run.x) || 1, o); break; } }
     if (f.state === "down" || ["reach", "hang", "ride", "pounce"].includes(f.do) || f.hit || run.off) continue;
+    if (f.z - run.m > 2 || f.z - run.m < -1 || gap(x0 - fx, fz - m0, run.x - f.x, f.z - run.m) > f.r) continue;
+    // Whoever runs beside him is only pushed away when he swerves into him, and stumbles.
+    if ((f.do === "chase" || f.do === "come") && v - f.vz < 5) { const s = sign(f.x - run.x) || f.side; if (c.turn === f) c.turn = null; f.x = run.x + s * (f.r + 0.25); f.vx = run.vx * 0.5 + s * 4; run.vx *= 0.35; f.do = "stumble"; f.t = 0; tell("bump", f, { side: s }); continue; }
     // He rides right into somebody.
-    if (f.z - run.m < 2 && f.z - run.m > -1 && gap(x0 - fx, fz - m0, run.x - f.x, f.z - run.m) <= f.r) { f.hit = true; if (meet(run, out, tell, f, feel)) return; }
+    f.hit = true;
+    if (meet(run, out, tell, f, feel)) return;
   }
 }
 // A motorcycle knocks the small ones aside, as it always did: that costs it something, and they are dead. Who sits on a bicycle has them on the handlebar.

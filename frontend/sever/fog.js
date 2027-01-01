@@ -139,7 +139,7 @@ const SAME = 41;
 // heard inside of it. ridden: how it feels when he rides and they are after him, see chase.js: the way is narrower then, and chaseview.js draws them.
 export function createFog({ road, by = "", back = false, gun = null, quiet = false, mild = false, steady = false, car = null, hung = null, ridden = null, play = () => {} }) {
   if (ridden) road = { ...road, side: ridden.side + 1.5 };
-  let feel = ridden || feelOf(road, by, car?.kit || hung), BLIND = feel.appear * (ridden ? 1.8 : 2.1), dash = null;
+  let feel = ridden || feelOf(road, by, car?.kit || hung), BLIND = feel.appear * (ridden ? 1.5 : 2.1), dash = null;
   const side = SIDES[road.id], FOG = side.air ?? AIR, thick = 1.27 / feel.appear, rides = feel !== RUN, engine = !!feel.engine;
   // From a motorcycle he sees the place he is heading for from further away as well.
   let near41 = engine ? Math.min(66, feel.appear * 0.98) : SAME;
@@ -194,7 +194,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
   const lamp = glow(1.5, 0xff9a3c, 1), halo = glow(8, 0xff8a30, 0.5);
 
   // Rags of fog that drift past, and leaves in the wind.
-  const rags = Array.from({ length: mild ? 8 : 16 }, (_, i) => { const s = new T.Sprite(new T.SpriteMaterial({ map: soft, color: FOG, transparent: true, opacity: 0.16, depthWrite: false, fog: false })); s.scale.set(9 + rand() * 7, 2.6 + rand() * 2.4, 1); s.userData = { x: wob(20), z: i * 2.4 + rand() * 2, y: 0.6 + rand() * 1.4, v: 0.3 + rand() * 0.5 }; s.renderOrder = 4; scene.add(s); return s; });
+  const rags = Array.from({ length: mild || ridden ? 8 : 16 }, (_, i) => { const s = new T.Sprite(new T.SpriteMaterial({ map: soft, color: FOG, transparent: true, opacity: 0.16, depthWrite: false, fog: false })); s.scale.set(9 + rand() * 7, 2.6 + rand() * 2.4, 1); s.userData = { x: wob(20), z: i * 2.4 + rand() * 2, y: 0.6 + rand() * 1.4, v: 0.3 + rand() * 0.5 }; s.renderOrder = 4; scene.add(s); return s; });
   const N = mild ? 14 : 26, leaf = new T.InstancedMesh(mapleLeaf(), new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 1 }), N), drift = [], M4 = new T.Matrix4(), Q = new T.Quaternion(), EU = new T.Euler(), V = new T.Vector3(), SIZE = new T.Vector3(), C = new T.Color();
   for (let i = 0; i < N; i++) { drift.push({ x: wob(12), y: rand() * 4, z: rand() * 16, a: rand() * 6, v: 0.5 + rand() * 0.5 }); leaf.setColorAt(i, C.setHex(pick(side.drift || [0xd8942e, 0xc8602a, 0xb8482a, 0xe0b048]))); }
   leaf.frustumCulled = false;
@@ -377,7 +377,8 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
       if (engine) revs += ((run.off ? 0.12 : [0.35 + pace * 1.7, 0.3 + (pace - 0.34) * 1.6, 0.45 + (pace - 0.68) * 0.9][gear]) - revs) * Math.min(1, dt * 7);
       const swing = bike.move(sway, wob, m, clock, pace, revs, run.trim?.boost > 0) ?? bike.all.rotation.y;
       // With fire behind him the world comes faster.
-      if (engine) { const fov = 73 + (bike.burn || 0) * (steady ? 4 : 10); if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = fov; cam.updateProjectionMatrix(); } if (run.trim?.boost > 0) shake = Math.max(shake, steady ? 0 : 0.12); }
+      if (engine && !ride) { const fov = 73 + (bike.burn || 0) * (steady ? 4 : 10); if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = fov; cam.updateProjectionMatrix(); } }
+      if (run.trim?.boost > 0) shake = Math.max(shake, steady ? 0 : 0.12);
       w.y = -0.3 + Math.sin(clock * 31) * 0.0025 * on - trip * 0.02 - fallen * 0.75;
       if (engine) { const q = Math.sin(clock * 0.7) * 0.01; bike.beam.position.set(x + swing * -0.2, 0.98, z - 1.1); bike.beam.rotation.set(-0.045 + q - Math.sin(bump * P) * 0.05, swing * 0.8 - sway * 0.05, 0); bike.pool.position.set(x - swing * 12, 0.05, z - 15.5); bike.pool.rotation.y = swing * 0.8; bike.beam.visible = bike.pool.visible = fallen < 0.5; }
       // The hands follow the grips.
