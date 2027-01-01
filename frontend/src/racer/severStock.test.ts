@@ -26,7 +26,7 @@ const game = (bag: Goods = {}, shelf: Goods = {}, more: object = {}) => {
   return Object.assign(s, more)
 }
 const shelf = (t: string) => ({ t, x: 0, z: 0, rot: 0 }) as never
-const lists = (s: any): (Stack | null)[] => [...s.bag, ...s.chest, ...s.closet, ...Object.values(s.gear), ...s.built.flatMap((b: any) => b.store || [])] as never
+const lists = (s: any): (Stack | null)[] => [...s.bag, ...s.chest, ...Object.values(s.gear), ...s.built.flatMap((b: any) => b.store || [])] as never
 const all = (s: any): Goods => stock.tally(lists(s))
 const of = (list: any[], k: string) => inv.sumOf(list, k)
 const filled = (n: number) => Array.from({ length: n }, () => ({ k: 'stone', n: 20 }))
@@ -47,26 +47,13 @@ describe('Sever storehouse', () => {
     stock.arrange(s)
     expect([stock.room(s), s.chest.length, stock.shelves(s).map((b: any) => b?.t ?? 'old')]).toEqual([70, 70, ['old', 'box', 'wardrobe', 'smallbox']])
     expect(Object.keys(BUILDS).filter((t) => BUILDS[t].shelf && !BUILDS[t].town).map((t) => [t, BUILDS[t].cells])).toEqual([['smallbox', 10], ['box', 15], ['wardrobe', 30]])
-    // Sixteen piles: the first shelf is full, on the second one lies one of them.
+    // Sixteen piles, one more than the old shelf alone can hold.
     for (let i = 0; i < 16; i++) stock.stow(s, 'stone', 20)
-    expect(stock.shelves(s).map((b: any) => stock.fillOf(s, b))).toEqual([4, 1, 0, 0])
+    expect([stock.used(s), stock.room(s)]).toEqual([16, 70])
     // Taken away in between, the ones behind it move up.
     s.built.splice(0, 1)
     stock.arrange(s)
-    expect(stock.shelves(s).map((b: any) => stock.fillOf(s, b))).toEqual([4, 1, 0])
-  })
-
-  it('shows nothing, something, half, three quarters and full, on every kind of shelf', () => {
-    for (const [t, cells] of [[null, 15], ['smallbox', 10], ['box', 15], ['wardrobe', 30]] as const) {
-      const s = game(), b = t && shelf(t)
-      if (b) { s.built.push(b); for (let i = 0; i < 15; i++) stock.stow(s, 'stone', 20) }
-      const seen: number[] = [stock.fillOf(s, b)]
-      for (let i = 0; i < cells; i++) { stock.stow(s, 'iron', 20); seen.push(stock.fillOf(s, b)) }
-      // Something as soon as one thing lies there, and full only when nothing more finds a place.
-      expect([seen[0], seen[1], seen[cells - 1], seen[cells]], String(t)).toEqual([0, 1, 3, 4])
-      for (let i = 1; i < cells; i++) expect(seen[i], t + ' with ' + i).toBe(i < cells / 2 ? 1 : i < cells * 0.75 ? 2 : 3)
-      expect(stock.stow(s, 'iron', 1)).toBe(1)
-    }
+    expect([stock.used(s), stock.room(s), s.chest.length]).toEqual([16, 55, 55])
   })
 
   it('keeps the same things together, tops up a pile before it begins a new one, and is always in order', () => {
@@ -84,7 +71,7 @@ describe('Sever storehouse', () => {
     const s = game()
     s.chest = [...filled(20), { k: 'log', n: 7 }] as never
     stock.arrange(s)
-    expect([stock.used(s), stock.room(s), s.chest.length, stock.fillOf(s)]).toEqual([21, 15, 21, 4])
+    expect([stock.used(s), stock.room(s), s.chest.length]).toEqual([21, 15, 21])
     expect([stock.stow(s, 'iron', 3), stock.stow(s, 'log', 3), of(s.chest, 'log')]).toEqual([3, 0, 10])
     // Something is used, and still there are more things than places.
     inv.take(s, 'stone', 40)
@@ -93,13 +80,12 @@ describe('Sever storehouse', () => {
     expect([stock.stow(s, 'iron', 3), stock.used(s)]).toEqual([0, 15])
   })
 
-  it('puts clothes and armour into the wardrobe, and on the shelves when that is full', () => {
+  it('puts clothes and armour there like everything else, there is no wardrobe', () => {
     const s = game()
-    expect([stock.stow(s, 'vest', 1), s.closet[0]?.k, stock.used(s)]).toEqual([0, 'vest', 0])
-    s.closet.fill(inv.make('cap'))
+    expect([stock.stow(s, 'vest', 1), of(s.chest, 'vest'), stock.used(s), s.closet]).toEqual([0, 1, 1, undefined])
     expect([stock.stow(s, 'helmet', 1), of(s.chest, 'helmet')]).toEqual([0, 1])
-    // From there it is still the best he has.
-    expect([inv.dress(s), s.gear.head?.k]).toEqual([1, 'helmet'])
+    // From there he puts on the best he has.
+    expect([inv.dress(s), s.gear.head?.k, s.gear.body?.k]).toEqual([2, 'helmet', 'vest'])
     s.chest = filled(15) as never
     expect(stock.stow(s, 'vest', 1)).toBe(1)
   })
@@ -154,7 +140,7 @@ describe('Sever coming home', () => {
     expect(Object.fromEntries(moved)).toEqual({ log: 2, bandage: 1, can: 2, iron: 9, meat: 2, hide: 1, spear: 1, vest: 1 })
     // As many bandages as before, the medicine he used is there again, and the discs belong to the saw.
     expect(stock.tally(s.bag)).toEqual({ bandage: 3, water: 1, axe: 1, disc: 2, med: 1 })
-    expect([of(s.closet, 'vest'), of(s.chest, 'iron'), s.took]).toEqual([1, 9, undefined])
+    expect([of(s.chest, 'vest'), of(s.chest, 'iron'), s.took]).toEqual([1, 9, undefined])
     expect(all(s)).toEqual(before)
     sound(s)
   })
@@ -358,7 +344,7 @@ describe('Sever stations', () => {
       expect(got?.n, k).toBe(RECIPES[k].n || 1)
       for (const i of Object.keys({ ...before, ...now })) expect(now[i] || 0, i + ' for ' + k).toBe((before[i] || 0) - (RECIPES[k].cost[i] || 0) + (i === k ? got.n : 0))
       // It lies on the shelves among its kind, or in the wardrobe, and only the first tool of its kind is with him.
-      const at = got.hand ? s.gear[ITEMS[k].slot] : (['axe', 'pick', 'crowbar'].includes(k) ? s.bag : [...s.chest, ...s.closet]).find((o: any) => o?.k === k)
+      const at = got.hand ? s.gear[ITEMS[k].slot] : (['axe', 'pick', 'crowbar'].includes(k) ? s.bag : s.chest).find((o: any) => o?.k === k)
       expect([!!at, at?.w], k).toEqual([true, ITEMS[k].wear])
       expect([stock.most(s, k), stock.produce(s, k)], k).toEqual([0, null])
       sound(s)
@@ -496,7 +482,7 @@ describe('Sever games with boxes and machines', () => {
   const old = (more: object) => ({ ...inv.fresh(), count: { 'open:chest': 1 }, fire: { t: 'fire', in: [null, null], out: [null, null, null], burnt: 0 }, ...more })
   const open = (s: object) => inv.restore(JSON.stringify(s), null)
   // Everything he had, wherever it lay. Written down without the code of the game.
-  const owned = (s: any) => { const m: Goods = {}; for (const l of [s.bag, s.chest, s.closet, s.truck, Object.values(s.gear), ...s.built.flatMap((b: any) => [b.store, b.in, b.out, b.line]), s.fire.in, s.fire.out]) for (const o of (Array.isArray(l) ? l : []) as any[]) if (o) m[o.k] = (m[o.k] || 0) + o.n; return m }
+  const owned = (s: any) => { const m: Goods = {}; for (const l of [s.bag, s.chest, s.truck, Object.values(s.gear), ...s.built.flatMap((b: any) => [b.store, b.in, b.out, b.line]), s.fire.in, s.fire.out]) for (const o of (Array.isArray(l) ? l : []) as any[]) if (o) m[o.k] = (m[o.k] || 0) + o.n; return m }
 
   it('becomes one storehouse: what lay in boxes, in the furnace, on the saw and over the fire', () => {
     const s = old({
@@ -530,7 +516,7 @@ describe('Sever games with boxes and machines', () => {
 
   it('has more than the shelves can hold, if there was so much in the machines', () => {
     const now = open(old({ chest: Array(15).fill({ k: 'stone', n: 20 }), built: [{ t: 'furnace', x: 1, z: 1, rot: 0, k: 'ingot', in: [{ k: 'iron', n: 20 }, { k: 'log', n: 10 }], out: [{ k: 'ingot', n: 20 }, { k: 'ingot', n: 5 }, null] }] }))
-    expect([stock.used(now), stock.room(now), stock.fillOf(now), stock.stow(now, 'hide', 1)]).toEqual([19, 15, 4, 1])
+    expect([stock.used(now), stock.room(now), stock.stow(now, 'hide', 1)]).toEqual([19, 15, 1])
     expect(stock.produce(now, 'ingot', 10)).toEqual({ n: 10, hand: false })
   })
 

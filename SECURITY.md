@@ -72,18 +72,21 @@ placeholders. A ready-to-use CI pipeline is provided at **`ci/security-scan.yml`
 the `workflow` scope, or adding the file via the GitHub web UI.
 
 ### 6. Spoken notes of the owner about his game (sever/notes)
-The owner can record what he does not like while he plays. Nobody else is ever recorded, and nobody else can send.
+The owner can record what he does not like while he plays. Nobody else has the button and nobody else can send. Whoever
+holds his paired phone, or sits where he is signed in, has it too: it is red and counts while it listens, and he can switch
+it off in the settings before he hands the phone over.
 - `POST /api/v1/sever-notes`: signed in, the same check as the private racing game, 404 for every other account.
 - `POST /api/v1/public/sever-notes` (and `/pair`, `/me`): for the open link of the game, which has no accounts. A phone
-  is paired once with a code of eight digits (24 hours, works once, at most 10 wrong ones an hour from one address and
-  200 from everywhere). It gets the cookie `sever_phone`: 256 random bits, `HttpOnly`, `Secure`, `SameSite=Strict`, sent
+  is paired once with a code of eight digits (24 hours, works once, only the newest one is good). In the life of a code
+  5,000 tries are looked at, from everybody together: behind the proxies an address is either shared or made up. That is
+  one chance in 20,000, and a new code begins the count again. The phone gets the cookie `sever_phone`: 256 random bits, `HttpOnly`, `Secure`, `SameSite=Strict`, sent
   to this path only, 400 days. Without it: 404 before the body is read.
 - `POST /api/v1/public/sever-notes/reader/*`: the developer's side, header `X-Sever-Reader`, compared in constant time
   with the SHA-256 in `app.sever.notes-reader` (`SEVER_NOTES_READER`; empty switches reading off). The key is not in the
   repository. To change it, set the hash of a new one.
 - Codes, cookies and the key are stored as SHA-256 only and never stand in an address or a log.
 - Limits: 4 MB for a request, 2 MB of sound, 60 notes an hour, 300 notes or 300 MB kept, done ones 30 days.
-- To take a phone back: delete its row in `sever_note_phones`.
+- To take back every phone: `/reader/phones/forget`. To delete a note at once: `/reader/drop`.
 - `Permissions-Policy` allows the microphone for `/sever/index.html` and `/sever/play/` of this origin only.
 
 ## Accepted residual risks (documented, not changed)

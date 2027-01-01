@@ -5,7 +5,7 @@
 import { ITEMS, RECIPES, STANDS, forged } from "./data.js";
 import { built, hasOne, put, staffed, sumOf, take, missing } from "./inventory.js";
 import { arrange, attempt, bounty, bring, most, stow } from "./stock.js";
-import { isGun } from "./guns.js";
+import { isGun, num } from "./guns.js";
 import { brisk } from "./skills.js";
 import { mastered } from "./table.js";
 
@@ -35,8 +35,17 @@ export const isFire = (t) => FIRE.includes(t);
 // What is forged has a table of its own, see kits/iron.js.
 export const played = (t, k) => ((t === "furnace" || t === "smeltery") && !forged(k)) || ((t === "saw" || t === "sawmill") && /plank$/.test(k));
 export const burns = (t, q) => isFire(t) && !q.own && !forged(q.k);
-// Clean work leaves one over: of metal for every five pieces, of boards for every six, see melt.js and rip.js.
-export const extra = (k, n) => Math.floor(n / (/plank$/.test(k) ? 6 : 5));
+// ---------- how well he does it ----------
+// One log or one crucible stands for the whole order, and what his hands do with it decides how many come out of it. n: so many pieces were
+// ordered, skill: 1 without a mistake, 0 with a small one, and below that the part of it that went wrong, down to -1. Clean work gives one more
+// for every nine, from five on, and the worst costs every sixth. Of less than five no more than one is spoilt, and a single one never is.
+export function yieldOf(n, skill) {
+  if (skill > 0) return n + Math.round(n / 9);
+  if (!(skill < 0)) return n;
+  return Math.max(1, n - (n < 5 ? 1 : Math.max(1, Math.round((n * Math.min(1, -skill)) / 6))));
+}
+// bad: so many of all the pieces he has made himself went wrong. One of four or more is a small mistake.
+export const skillOf = (bad, all) => (!bad ? 1 : bad < 2 && all > 3 ? 0 : -bad / all);
 
 // ---------- what lies at a station ----------
 // The stove belongs to the house and is no building of his.
@@ -122,12 +131,12 @@ export function toil(s, t, sec) {
 export const reach = (s, t) => { const q = mineOf(s, t); return q ? Math.min(q.n - q.done, (q.took ? 1 : 0) + most(s, q.k)) : 0; };
 const lay = (s, k) => { const n = batch(k), had = sumOf(s.bag, k); if (!attempt(s, () => !bring(s, k, n))) shelve(s, k, n); return { k, n, home: sumOf(s.bag, k) === had }; };
 // One piece is ready: it is his at once, and the material for the next one lies there. Without a free place it lies on top of the
-// full shelves. end as in toil(), but never "full".
-export function piece(s, t) {
+// full shelves. end as in toil(), but never "full". good: false: it is spoilt, and what was taken for it is gone with it.
+export function piece(s, t, good = true) {
   const b = desk(s, t), q = b?.mine;
   if (!q) return { got: [], end: "done" };
   if (!q.took && !fetch(s, q)) { delete b.mine; return { got: [], end: "short" }; }
-  const got = [lay(s, q.k), ...bounty(s, q.k)];
+  const got = good ? [lay(s, q.k), ...bounty(s, q.k)] : [];
   q.done++;
   q.t = 0;
   delete q.took;
@@ -137,6 +146,7 @@ export function piece(s, t) {
   if (!fetch(s, q)) { delete b.mine; return { got, end: "short" }; }
   return { got, end: "" };
 }
+export const waste = (s, t) => piece(s, t, false);
 // What was left over in the crucible, or of the log: one more, for which nothing is taken.
 export const gift = (s, k) => lay(s, k);
 // Is there room for one of it? Tried out and taken back, so that he does not work for nothing.
@@ -159,6 +169,13 @@ export const count = (q) => q.done * batch(q.k) + " из " + q.n * batch(q.k);
 export const secs = (v) => Math.max(1, Math.ceil(v)) + "\u00a0с";
 // Beside the button with the hand: what waits there, or what burns.
 export const label = (s, t) => { const q = mineOf(s, t), of = q && q.n * batch(q.k) > 1; return !q ? "" : burns(t, q) ? (q.full !== undefined ? "склад полон, " : "") + low(q.k) + (of ? ", готово " + count(q) : ", ещё " + secs(rest(q, s))) : played(t, q.k) ? (of ? "" : "начато, ") + low(q.k) + (of ? ", " + count(q) : "") : "Продолжить: " + low(q.k) + (of ? ", " + count(q) : ""); };
+// What has become of his order, when he is through: n were ordered, so many have come out of it. skill: as in yieldOf().
+const PIECES = { plank: ["доска", "доски", "досок", "вышла"], bar: ["слиток", "слитка", "слитков", "вышел"], spring: ["пружина", "пружины", "пружин", "вышла"], tube: ["ствол", "ствола", "стволов", "вышел"], receiver: ["затвор", "затвора", "затворов", "вышел"], plate: ["лист", "листа", "листов", "вышел"], disc: ["диск", "диска", "дисков", "вышел"] };
+export function verdict(k, n, made, skill) {
+  const lot = batch(k), all = made * lot, [one, few, many, came] = PIECES[/plank$/.test(k) ? "plank" : k] || PIECES.bar, got = num(all, one, few, many);
+  if (made < n) return "Испорчено " + (n - made) * lot + ": " + (all % 10 === 1 && all % 100 !== 11 ? came : "вышло") + " " + got;
+  return (skill > 0 ? "Чисто! " : n > 1 ? "Ровно " : "Готово: ") + got + (made > n ? " вместо " + n * lot : "");
+}
 // What he does with his hands, in one word.
 const DOES = { saw: "Пилю", sawmill: "Пилю", bench: "Мастерю", gunbench: "Собираю", garage: "Собираю", smithy: "Кую" }, SEWN = ["bigpack", "armypack", "pads", "berets"], MIXED = ["powder", "fuel"];
 export const doing = (t, k) => (SEWN.includes(k) ? "Шью" : MIXED.includes(k) ? "Смешиваю" : k === "chainsaw" ? "Собираю" : forged(k) ? "Кую" : DOES[t] || "Делаю") + ": " + low(k);

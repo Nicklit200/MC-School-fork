@@ -184,17 +184,16 @@ describe('Sever mending clothes', () => {
 
 describe('Sever clothes among his things', () => {
   it('the worst one goes first when something is made of them', () => {
-    // Two pairs of trousers on the shelves, one in the wardrobe and one in the backpack: the most worn one becomes the pads.
-    const s = game({ built: [{ t: 'loom', x: 0, z: 0, rot: 0, grade: 1 }], chest: box({ k: 'kevlar', n: 9 }, { k: 'plastic', n: 9 }, { k: 'jeans', n: 1, w: 30 }, { k: 'jeans', n: 1, w: 12 }), count: { 'open:chest': 1 } })
-    s.closet[0] = { k: 'jeans', n: 1, w: 21 }
+    // Three pairs of trousers on the shelves and one in the backpack: the most worn one becomes the pads.
+    const s = game({ built: [{ t: 'loom', x: 0, z: 0, rot: 0, grade: 1 }], chest: box({ k: 'kevlar', n: 9 }, { k: 'plastic', n: 9 }, { k: 'jeans', n: 1, w: 30 }, { k: 'jeans', n: 1, w: 12 }, { k: 'jeans', n: 1, w: 21 }), count: { 'open:chest': 1 } })
     s.bag[0] = { k: 'jeans', n: 1, w: 7 }
-    const rest = () => [...s.chest, ...s.closet, ...s.bag].filter((o: any) => o?.k === 'jeans').map((o: any) => o.w).sort((a: number, b: number) => a - b)
+    const rest = () => [...s.chest, ...s.bag].filter((o: any) => o?.k === 'jeans').map((o: any) => o.w).sort((a: number, b: number) => a - b)
     for (const left of [[12, 21, 30], [21, 30], [30]]) {
       expect(stock.produce(s, 'pads', 1)).toBeTruthy()
       expect(rest()).toEqual(left)
     }
     // What he has made is new.
-    expect([...s.chest, ...s.closet, ...s.bag].filter((o: any) => o?.k === 'pads').map((o: any) => o.w)).toEqual([ITEMS.pads.wear, ITEMS.pads.wear, ITEMS.pads.wear])
+    expect([...s.chest, ...s.bag].filter((o: any) => o?.k === 'pads').map((o: any) => o.w)).toEqual([ITEMS.pads.wear, ITEMS.pads.wear, ITEMS.pads.wear])
     // Blades as well: a bat for the bat with nails.
     const t = game({ zone: 1, chest: box() })
     t.bag.fill(null)
@@ -209,7 +208,7 @@ describe('Sever clothes among his things', () => {
   })
 
   it('what lay half done at the bench or at a master before there was a loom is his again, and as worn as it was', () => {
-    const jeans = (s: any) => [...s.chest, ...s.closet, ...s.bag].filter((o: any) => o?.k === 'jeans'), took = { jeans: 1, kevlar: 2, plastic: 2 }
+    const jeans = (s: any) => [...s.chest, ...s.bag].filter((o: any) => o?.k === 'jeans'), took = { jeans: 1, kevlar: 2, plastic: 2 }
     const s = again(game({ built: [{ t: 'bench', x: 0, z: 0, rot: 0, mine: { k: 'pads', n: 1, done: 0, t: 3, took, worn: { jeans: 5 } } }], chest: box(), count: { 'open:chest': 1 } }))
     expect([labor.mineOf(s, 'bench'), jeans(s), of(s.chest, 'kevlar'), of(s.chest, 'plastic')]).toEqual([null, [{ k: 'jeans', n: 1, w: 5 }], 2, 2])
     // An order nobody can carry out any more is gone, what had been taken for it is not.
@@ -226,23 +225,23 @@ describe('Sever clothes among his things', () => {
     // They never lie in one pile, and two of them can change places.
     const a = [{ k: 'cap', n: 1, w: 2 }], b = [{ k: 'cap', n: 1, w: 9 }]
     expect([inv.shift(a, 0, b, 0), a[0].w, b[0].w]).toEqual([true, 9, 2])
-    // Into the wardrobe and out of it with the same number.
+    // Onto the shelves and back with the same number.
     const s = game()
-    expect([stock.stow(s, 'jacket', 1, 5), s.closet.find(Boolean)]).toEqual([0, { k: 'jacket', n: 1, w: 5 }])
+    expect([stock.stow(s, 'jacket', 1, 5), s.chest.find((o: any) => o?.k === 'jacket')]).toEqual([0, { k: 'jacket', n: 1, w: 5 }])
   })
 
   it('of two of a kind he puts on the more whole one, but never the weaker one', () => {
     const s = game()
     s.gear.body = { k: 'jacket', n: 1, w: 4 }
-    s.closet[0] = { k: 'jacket', n: 1, w: 30 }
-    s.closet[1] = { k: 'cap', n: 1, w: 1 }
+    s.chest[8] = { k: 'jacket', n: 1, w: 30 }
+    s.chest[9] = { k: 'cap', n: 1, w: 1 }
     expect([inv.dress(s), s.gear.body.w, s.gear.head.k]).toEqual([2, 30, 'cap'])
     expect(inv.dress(s)).toBe(0)
     // A vest in rags still holds off more than a new jacket.
     s.gear.body = { k: 'vest', n: 1, w: 1 }
     expect([inv.dress(s), s.gear.body.k]).toEqual([0, 'vest'])
     // Before he leaves a whole one takes the place of the one in rags, but not of one that is only a little worn.
-    const swaps = (w: number) => { s.gear.body = { k: 'jacket', n: 1, w }; s.closet.fill(null); s.closet[0] = inv.make('jacket'); return !!(pack.grab(s, 'closet', 0) as any).old }
+    const swaps = (w: number) => { s.gear.body = { k: 'jacket', n: 1, w }; s.chest = Array(15).fill(null); s.chest[0] = inv.make('jacket'); return !!(pack.grab(s, 'chest', 0) as any).old }
     expect([swaps(ITEMS.jacket.wear - 5), swaps(ITEMS.jacket.wear * 0.4), swaps(5)]).toEqual([false, false, true])
   })
 
@@ -271,18 +270,18 @@ describe('Sever older games and their clothes', () => {
       rests: { '3:1': [bare('jeans'), null] }, places: { 5: { loot: { shelf: { t: 1, g: 0, s: [['jacket', 1, 0], ['can', 2, 1], ['berets', 1, 2, 12]] } } } },
       orders: { gunsmith: { at: 0, jobs: [{ k: 'titanarmor', n: 1, done: 0 }], ready: [bare('titanarmor')] } },
     })
-    s.closet[3] = bare('armor')
+    s.closet = [null, bare('armor')]
     s.bag[2] = bare('visor')
-    const t = again(s), all = [...t.bag, ...t.chest, ...t.truck, ...t.closet, ...t.gift, ...Object.values(t.gear), ...t.built.flatMap((b: any) => b.store || []), ...Object.values(t.rests).flat()].filter((o: any) => ITEMS[o?.k]?.def) as any[]
+    const t = again(s), all = [...t.bag, ...t.chest, ...t.truck, ...t.gift, ...Object.values(t.gear), ...t.built.flatMap((b: any) => b.store || []), ...Object.values(t.rests).flat()].filter((o: any) => ITEMS[o?.k]?.def) as any[]
     expect(all.map((o) => o.k).sort()).toEqual(['armor', 'berets', 'boots', 'boots', 'cap', 'helmet', 'jacket', 'jeans', 'jeans', 'pads', 'vest', 'visor'])
     for (const o of all) expect(o.w, o.k).toBe(ITEMS[o.k].wear)
     expect(t.places[5].loot.shelf.s).toEqual([['jacket', 1, 0, ITEMS.jacket.wear], ['can', 2, 1], ['berets', 1, 2, 12]])
     // The backpack on his back has no number, and the bat keeps its own.
     expect([t.gear.back, t.gear.weapon.w, inv.defence(t)]).toEqual([bare('pack'), 9, inv.defence(s)])
-    // What a master has ready goes into the wardrobe as a new one.
+    // What a master has ready hangs there as a new one.
     t.count['open:chest'] = 1
     works.work(t)
-    expect(t.closet.concat(t.chest).find((o: any) => o?.k === 'titanarmor')).toEqual(inv.make('titanarmor'))
+    expect(t.chest.find((o: any) => o?.k === 'titanarmor')).toEqual(inv.make('titanarmor'))
     // A second start changes nothing any more.
     expect(again(t)).toEqual(t)
   })
@@ -357,7 +356,6 @@ describe('Sever wear in the game', () => {
     s.gear = { weapon: null, gun: null, knife: null, back: null, quick: null, head: inv.make('cap'), body: inv.make('jacket'), legs: inv.make('jeans'), feet: inv.make('boots') }
     s.bag.fill(null)
     s.chest = Array(15).fill(null)
-    s.closet.fill(null)
     g.changed(true)
     run(0.3)
     quiet()
@@ -439,21 +437,21 @@ describe('Sever wear in the game', () => {
     $('[data-op=mend]').click()
     expect([s.gear.body.w, of(s.chest, 'cloth'), cell().querySelector('em')!.className, ($('[data-op=mend]') as HTMLButtonElement).disabled]).toEqual([ITEMS.jacket.wear, 1, 'good', true])
     g.panel.close(true)
-    // The helmet in the wardrobe: for that he needs a bar of steel, and he reads how much of it there is.
-    s.closet[0] = { k: 'helmet', n: 1, w: 10 }
-    const o = g.world.objects.find((v: any) => v.store === 'closet'), slot = () => $('.store [data-slot="store:0"]'), mend = () => $('[data-op=mend]') as HTMLButtonElement
-    expect(!!o).toBe(true)
+    // The helmet on its peg in the storehouse: for that he needs a bar of steel, and he reads how much of it there is.
+    s.chest = [{ k: 'helmet', n: 1, w: 10 }, ...Array(14).fill(null)]
+    const o = g.world.objects.find((v: any) => v.tab === 'wear'), slot = () => $('.stock [data-slot="store:' + s.chest.findIndex((v: any) => v?.k === 'helmet') + '"]'), mend = () => $('.stock [data-op=mend]') as HTMLButtonElement
+    expect([!!o, o.store]).toEqual([true, 'chest'])
     Object.assign(s, { x: o.x, z: o.z + 1 })
     g.use(o)
     tap(slot())
-    expect([mend().textContent, mend().disabled, slot().getAttribute('aria-label')]).toEqual(['Починить', true, 'Каска, цело на ' + Math.ceil(1000 / ITEMS.helmet.wear) + '%'])
-    expect(text('.store .note')).toMatch(/^Каска РедкоеПочинить: слиток стали 1, есть 0\./)
+    expect([!!mend(), mend().disabled, slot().getAttribute('aria-label')]).toEqual([true, true, 'Каска, цело на ' + Math.ceil(1000 / ITEMS.helmet.wear) + '%'])
+    expect(text('.stock .note')).toMatch(/^Починить: слиток стали 1, есть 0\./)
     g.panel.close(true)
     s.chest[3] = { k: 'steel', n: 1 }
     g.use(o)
     tap(slot())
     mend().click()
-    expect([s.closet[0].w, of(s.chest, 'steel'), mend().disabled]).toEqual([ITEMS.helmet.wear, 0, true])
+    expect([s.chest.find((v: any) => v?.k === 'helmet').w, of(s.chest, 'steel')]).toEqual([ITEMS.helmet.wear, 0])
     g.panel.close(true)
   })
 

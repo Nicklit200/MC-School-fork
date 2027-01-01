@@ -107,7 +107,7 @@ describe('Sever alone', () => {
   it('has no sword of titanium any more: whoever had one has a hammer now', () => {
     expect([ITEMS.blade, RECIPES.blade, RECIPES.titanpick, FOLK.smelter.own[0], FOLK.smelter.job]).toEqual([undefined, undefined, undefined, 'sledge', 'шахтёр'])
     const o = () => ({ k: 'blade', n: 1, w: 200 }), s = before({ gear: { ...(inv.fresh() as any).gear, weapon: o() }, built: [{ t: 'bike', x: 0, z: 0, store: [o()] }], rests: { '3:crate:1': [null, o()] } })
-    s.bag[2] = o(); s.chest[1] = o(); s.closet[0] = o()
+    s.bag[2] = o(); s.chest[1] = o(); (s as any).closet = [o()]
     const r = again(s)
     for (const v of [r.gear.weapon, r.bag[2], r.rests['3:crate:1'][1]]) expect(v).toEqual({ k: 'sledge', n: 1, w: ITEMS.sledge.wear })
     expect(JSON.stringify(r)).not.toContain('"blade"')

@@ -30,13 +30,32 @@ const bySite = async (note) => {
   try { await request("POST", "/sever-notes", await letter(note), 90000); return true; } catch (e) { if (NEVER.includes(e?.status)) return false; throw e; }
 };
 
-let sign = null;
+// make: brings the sign. null as long as this is not his phone.
+let sign = null, make = null;
+// He switches it off before he hands his phone to somebody else. It stays off until he switches it on again.
+const OFF = KEY + ".mic.off";
+const isOff = () => { try { return !!localStorage.getItem(OFF); } catch { return false; } };
+const putOff = (on) => { try { if (on) localStorage.setItem(OFF, "1"); else localStorage.removeItem(OFF); } catch { /* Storage may be blocked. */ } };
+// For the settings: null where it is not his, otherwise whether it is there.
+export const listens = () => (make ? !!sign : null);
+export async function toggle() {
+  const old = sign;
+  putOff(!!old);
+  if (!old) return make();
+  sign = null;
+  // What he is just saying still goes off.
+  await old.end();
+  old.away();
+}
 // Before the page is left, see start.js: null, or a promise that what he is just saying is put away.
 export const end = () => sign?.end() || null;
 
 // game: its module, for what it says of itself. open: by the open link.
 export async function begin(game, open) {
-  const give = async (send) => { const { createNote } = await import("./note.js"); sign ??= createNote({ now: () => game.now(), send }); };
+  const give = async (send) => {
+    make = async () => { const { createNote } = await import("./note.js"); sign ??= createNote({ now: () => game.now(), send }); };
+    if (!isOff()) await make();
+  };
   if (!open) return give(bySite);
   const mark = (on) => { try { if (on) localStorage.setItem(MINE, "1"); else localStorage.removeItem(MINE); } catch { /* Storage may be blocked. */ } };
   let his = false;
@@ -56,6 +75,7 @@ export async function begin(game, open) {
     if (!r.ok) return { ok: false, line: r.status === 404 ? "Код не подошёл" : r.status === 429 ? "Много попыток. Подождите час" : "Не получилось. Попробуйте ещё раз" };
     takers.delete(DIGITS);
     mark(true);
+    putOff(false);
     await give(byLink);
     return { ok: true, line: "Микрофон включён" };
   });

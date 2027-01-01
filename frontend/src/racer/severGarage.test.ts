@@ -184,7 +184,7 @@ describe('Sever garage in the game', () => {
   }, 60000)
   beforeEach(() => {
     if (g.panel.mode) g.panel.close(true)
-    Object.assign(s, { zone: 0, x: -7, z: 13, hp: 100, food: 60, water: 60, step: 99, wave: 0, built: [{ t: 'garage', x: -6, z: 12, rot: 0 }, bike()], folk: {}, closet: Array(12).fill(null), fire: { t: 'fire', heat: 0 } })
+    Object.assign(s, { zone: 0, x: -7, z: 13, hp: 100, food: 60, water: 60, step: 99, wave: 0, built: [{ t: 'garage', x: -6, z: 12, rot: 0 }, bike()], folk: {}, fire: { t: 'fire', heat: 0 } })
     Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'open:chest': 1, kill: 1, call: 1, 'call:lodge': 1, 'call:adit': 1, called: 1e9 })
     intoHouse(rich(s))
     g.load()

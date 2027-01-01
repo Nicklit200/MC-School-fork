@@ -404,10 +404,13 @@ describe('Sever note: the sound of the game', () => {
     // Nobody has said anything: nothing goes off. Where nobody could measure it, it does.
     voice = (a) => { a.fill(128); a[3] = 129 }
     await down(); await settle(3000); await up(); expect(send).toHaveBeenCalledTimes(1)
+    // For two seconds nobody could measure anything, so what he said then must not be taken for silence.
+    desk.state = 'interrupted'; const sleep = desk.resume; desk.resume = vi.fn()
+    await down(); await settle(2000); desk.state = 'running'; desk.resume = sleep; await settle(1500); await up(); expect(send).toHaveBeenCalledTimes(2)
     voice = (a) => { a.fill(128) }
     await down(); await settle(3000)
     expect((document.querySelector('#note i') as HTMLElement).style.transform).toBe('')
-    await up(); expect(send).toHaveBeenCalledTimes(2)
+    await up(); expect(send).toHaveBeenCalledTimes(3)
     // When the microphone is let go the phone puts the sound to sleep once more.
     desk.state = 'interrupted'; await settle(62000); expect(desk.state).toBe('running')
     delete (window as any).AudioContext
@@ -462,6 +465,30 @@ describe('Sever note: who has it', () => {
       await (await modules.notes()).begin(game, true); await settle()
       expect(!!document.querySelector('#note'), 'away ' + away).toBe(true)
     }
+  })
+
+  it('he switches it off before he hands his phone to somebody else, and it stays off until he wants it back', async () => {
+    const net = vi.fn(async (url: string, _: any) => answer(url.endsWith('/me') ? 200 : 201, { paired: true }))
+    vi.stubGlobal('fetch', net)
+    const there = () => !!document.querySelector('#note'), sent = () => net.mock.calls.filter(([u]) => u === '/api/v1/public/sever-notes').length
+    let notes = await modules.notes()
+    expect(notes.listens()).toBeNull()
+    await notes.begin(game, true); await settle()
+    expect([there(), notes.listens()]).toEqual([true, true])
+    // He is just saying something: that still goes off, and then there is nothing left that could listen.
+    await tap(); await settle(1000)
+    const ends = notes.toggle(); await settle(400); await ends
+    await vi.waitFor(() => expect(sent()).toBe(1))
+    expect([there(), notes.listens(), ask.mock.results.length]).toEqual([false, false, 1])
+    // After the next start as well.
+    vi.resetModules(); notes = await modules.notes()
+    await notes.begin(game, true); await settle()
+    expect([there(), notes.listens()]).toEqual([false, false])
+    await notes.toggle(); await settle()
+    expect([there(), notes.listens()]).toEqual([true, true])
+    vi.resetModules(); document.querySelector('#note')!.remove(); notes = await modules.notes()
+    await notes.begin(game, true); await settle()
+    expect(there()).toBe(true)
   })
 
   it('in the site he has it by his sign-in, and nobody is asked for a code', async () => {

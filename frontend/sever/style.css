@@ -683,12 +683,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .stock .note { min-height: 4.05em; margin-top: 5px; }
 .stock footer { margin-top: 6px; }
 .stock footer button { gap: 0.4em; }
-.sift { display: flex; flex-direction: column; justify-content: center; gap: max(calc(var(--u) * 0.8), 5px); flex: none; }
-.sift button { width: max(calc(var(--u) * 4.6), 46px); height: max(calc(var(--u) * 4.6), 46px); border-radius: 50%; border: 1px solid #ffffff2b; background: #0d161475; color: #cfdcd4; }
-.sift svg { width: 54%; height: 54%; }
-.sift .on { background: #1f7268; border-color: var(--teal); color: #fff; }
 /* While he drags something, the side where it can go lights up. */
-[data-drag="bag"] .stock .bin, [data-drag="store"] .mine .bags, [data-drag="closet"] .mine .bags { outline: 2px dashed #3fd0bb; outline-offset: 2px; }
+[data-drag="bag"] .stock .bin, [data-drag="store"] .mine .bags { outline: 2px dashed #3fd0bb; outline-offset: 2px; }
 
 /* The stations: what can be made now carries a number, and the dial lies under the thumb. */
 .view-craft .recipes { flex: 1; max-width: calc(var(--u) * 58); }
@@ -718,6 +714,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .have .new { color: #8ff0a4; animation: jump 0.55s 0.42s ease-out; }
 @keyframes jump { 0% { transform: none; } 35% { transform: scale(1.7); } 100% { transform: none; } }
 .won { font-weight: 500; color: #8ff0a4; }
+.won .lost { font-style: normal; color: #ffb27a; }
 
 /* The campfire: the spit over the flames shows what he has chosen. */
 .pit { flex: 1; max-width: calc(var(--u) * 46); }

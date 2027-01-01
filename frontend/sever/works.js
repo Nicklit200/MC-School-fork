@@ -84,9 +84,9 @@ export function inherit(s, b, list) {
 }
 
 // ---------- what an order takes ----------
-// The masters take from the shelves and out of the wardrobe, and while he is at home also what lies in his backpack. own: not
+// The masters take from the shelves, and while he is at home also what lies in his backpack. own: not
 // for what they make by themselves.
-const lists = (s, own) => [s.chest, s.closet, ...(own && !s.zone ? [s.bag] : [])];
+const lists = (s, own) => [s.chest, ...(own && !s.zone ? [s.bag] : [])];
 const lying = (s, k, own = true) => lists(s, own).reduce((a, l) => a + sumOf(l, k), 0);
 const cut = (s, k, n, worn) => pull(lists(s, true), k, n, worn);
 // So much of one thing for the i-th piece, the first is 0: all of them together cost a fifth less, rounded once.

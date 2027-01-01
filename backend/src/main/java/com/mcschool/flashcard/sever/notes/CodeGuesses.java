@@ -7,34 +7,30 @@ import java.util.Deque;
 import org.springframework.stereotype.Component;
 
 /**
- * Nobody finds a pairing code by trying. Wrong ones are counted in memory for an hour: a few from one address, and
- * a good many from everywhere together, because whoever wants to can have a new address for every try. Every try
+ * Nobody finds a pairing code by trying: as long as a code lives only so many are looked at, out of a hundred
+ * million. They are counted for everybody together and not by address. Behind the proxies an address is either the
+ * same for all visitors, and then one of them could keep the owner out, or one that anybody can make up. Every try
  * counts before the code is looked at, so a thousand at the same moment are not a way around it.
  */
 @Component
 public class CodeGuesses {
 
-    static final Duration WINDOW = Duration.ofHours(1);
-    static final int PER_ADDRESS = 10;
-    static final int ALTOGETHER = 200;
+    /** As long as a code lives. */
+    static final Duration WINDOW = Duration.ofHours(24);
+    static final int ALTOGETHER = 5_000;
 
-    private record Guess(String address, Instant at) {}
+    private final Deque<Instant> tried = new ArrayDeque<>();
 
-    private final Deque<Guess> wrong = new ArrayDeque<>();
-
-    /** Call before the code is looked at. False: enough for this hour. */
-    synchronized boolean mayTry(String address, Instant now) {
-        while (!wrong.isEmpty() && wrong.peekFirst().at().isBefore(now.minus(WINDOW))) wrong.pollFirst();
-        if (wrong.size() >= ALTOGETHER
-                || wrong.stream().filter(guess -> guess.address().equals(address)).count() >= PER_ADDRESS) {
-            return false;
-        }
-        wrong.addLast(new Guess(address, now));
+    /** Call before the code is looked at. False: enough, until there is a new code. */
+    synchronized boolean mayTry(Instant now) {
+        while (!tried.isEmpty() && tried.peekFirst().isBefore(now.minus(WINDOW))) tried.pollFirst();
+        if (tried.size() >= ALTOGETHER) return false;
+        tried.addLast(now);
         return true;
     }
 
-    /** The code was right: what this address got wrong on the way to it is forgotten. */
-    synchronized void right(String address) {
-        wrong.removeIf(guess -> guess.address().equals(address));
+    /** There is a new code, and nobody has guessed at that one yet. */
+    synchronized void fresh() {
+        tried.clear();
     }
 }

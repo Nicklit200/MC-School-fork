@@ -70,7 +70,7 @@ export function fresh() {
     // No more than his ten pockets can take together with what he has to gather next. And no tape: the first way through the fog is meant to be run with empty hands, a home made gun comes after it.
     // The storehouse, see stock.js. It bears the name of the box that once was all of it.
     chest: [make("nails", 6), make("rope", 3), make("cloth", 3), make("water", 2), make("bolts", 3), ...Array(STORE - 5).fill(null)],
-    built: [], taken: {}, rests: {}, dead: [], trips: 0, pace: 2, buff: null, closet: Array(12).fill(null), wave: 0, raid: null, hordes: 0, won: false,
+    built: [], taken: {}, rests: {}, dead: [], trips: 0, pace: 2, buff: null, wave: 0, raid: null, hordes: 0, won: false,
     // cast: who sits behind which locked door, drawn when the game begins, see people.js.
     folk: {}, follow: null, allied: 1, autos: 1, cast: {}, plans: {}, track: "main",
     // The fields between the places are as wide as they are since the second version of the fog.
@@ -128,7 +128,7 @@ export const sumOf = (list, k) => list.reduce((a, o) => a + (o?.k === k ? o.n : 
 // At home everything is at hand: the storehouse first, then what he carries.
 export function stores(s) {
   // The boot of the old car as well, as soon as he has looked into it: what lies there he has.
-  return s.zone ? [s.bag] : [s.chest, s.bag, s.closet, ...s.built.filter((o) => o.store).map((o) => o.store), ...(runs(s) || s.count?.["open:truck"] ? [s.truck] : [])];
+  return s.zone ? [s.bag] : [s.chest, s.bag, ...s.built.filter((o) => o.store).map((o) => o.store), ...(runs(s) || s.count?.["open:truck"] ? [s.truck] : [])];
 }
 export const count = (s, k) => stores(s).reduce((a, l) => a + sumOf(l, k), 0);
 // worn: here is noted how much is left of what was taken, if it is not new, for whoever may have to give it back.
@@ -224,14 +224,13 @@ export const isCure = (o) => !!ITEMS[o?.k]?.quick;
 export const remedy = (s) => { if (isCure(s.gear.quick)) return [s.gear, "quick"]; const i = s.bag.findIndex(isCure); return i < 0 ? null : [s.bag, i]; };
 // How good a piece of clothing is: what it holds off, and of two of a kind the one that is more whole.
 export const warmth = (o) => (ITEMS[o?.k]?.def || 0) + 0.9 * leftOf(o);
-// Puts on the best of what hangs in the wardrobe, lies in the backpack or, when both are full, on the shelves. What he wore
-// before takes its place there.
+// Puts on the best of what hangs in the storehouse or lies in the backpack. What he wore before takes its place there.
 export function dress(s) {
   const def = warmth;
   let n = 0;
   for (const slot of ["head", "body", "legs", "feet"]) {
     let from = null, best = -1;
-    for (const list of [s.closet, s.bag, s.chest]) list.forEach((o, i) => { if (o && ITEMS[o.k].slot === slot && def(o) > def(from ? from[best] : s.gear[slot])) { from = list; best = i; } });
+    for (const list of [s.chest, s.bag]) list.forEach((o, i) => { if (o && ITEMS[o.k].slot === slot && def(o) > def(from ? from[best] : s.gear[slot])) { from = list; best = i; } });
     if (from && equip(s, from, best)) n++;
   }
   return n;

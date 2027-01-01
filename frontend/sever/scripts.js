@@ -151,26 +151,26 @@ export const SCRIPTS = {
       { say: "Приверните полку", do: [["series", { what: "shelfboard", on: [-3.12, -11, 0, 0.1], size: [1.2, 0.032], thick2: 0.26, places: [[0, 0.95, 0.15], [0, 1.32, 0.15], [0, 1.69, 0.15]], done: 0, own: 1, brackets: true, fix: { by: "screw", top: true, at: [[-0.43, 0], [0.43, 0]], say: "Закрутите шуруп" }, view: { eye: 1.62, far: 0.8 } }]] },
       { say: "Расставьте банки", do: [["series", { what: "jar", on: [-3.12, -11, 0, 0.1], size: [0.13, 0.18], places: [[-0.42, 1.056, 0.15], [-0.22, 1.056, 0.15], [-0.02, 1.056, 0.15], [0.2, 1.056, 0.15], [0.42, 1.056, 0.15], [-0.34, 1.426, 0.15], [-0.1, 1.426, 0.15], [0.16, 1.426, 0.15], [0.4, 1.426, 0.15], [-0.25, 1.796, 0.15], [0.05, 1.796, 0.15], [0.32, 1.796, 0.15]], own: 2, sec: 2.2, view: { eye: 1.5 } }]] },
     ] },
-    // Boards under his feet, a rack, boxes on it, light.
+    // Boards under his feet, the stall for his food, a barrel, light.
     { sun: [96, 14, 80, 6], end: { at: [1.4, -13] }, rounds: [
       { say: "Прибейте доску", do: [["series", { what: "plank", on: [1.3, -12.5, 0], tilt: -90, back: "joists", grid: [1, 9, 1.9, 0.19], at: [0, -0.7], done: 2, own: 2, fix: { by: "nail", at: [[0.28, 0]] } }]] },
-      { say: "Поставьте стеллаж", do: [["place", { item: "box", from: [0.25, 0.8], high: 1.05 }]] },
-      { say: "Уберите ящики", do: [["series", { what: "crate", on: [-1.6, -12.6, E], size: [0.42, 0.34], places: [[-0.5, 0.17, 0.26], [0, 0.17, 0.26], [0.5, 0.17, 0.26], [-0.26, 0.51, 0.26], [0.24, 0.51, 0.26], [0, 0.85, 0.26]], done: 1, own: 2, view: { look: [0, 0.5], eye: 1.5, far: 1.1 } }]] },
+      { say: "Поставьте стеллаж", do: [["place", { item: "food", from: [0.25, 0.8], high: 1.05 }]] },
+      { say: "Поставьте бочку", do: [["place", { item: "barrel", from: [0.4, 0.8] }]] },
       { say: "Зажгите лампу", do: [["cord", { lamp: [1.6, -13] }]] },
     ] },
-    // The great beam of the barn, the bolts of its gate, sacks and boxes up to the roof.
+    // The great beam of the barn, the bolts of its gate, the crates for stone and ore.
     { sun: [92, 15, 74, 6], end: { at: [1.2, -13.6], face: [-1.8, -16.9, 1.25] }, rounds: [
       { say: "Поднимите балку", do: [["hoist", { on: [1.2, -13.6, 0, 0.1], at: [0, 2.5, 0], size: [3.4, 0.22], hex: 0x9a6a42, low: 1.9, rope: 0.3, reel: 0.9, posts: true, fix: { by: "nail", at: [[0.3, 2.42, 0.12]], say: "Закрепите балку", view: { eye: 1.95, far: 0.8 } } }]] },
       { say: "Навесьте засов", do: [["fit", { what: "beam", on: [5, -12.3, W], at: [0, 1.2, 0.08], size: [1.1, 0.11], hex: 0xc89a68, hold: "under", fix: { by: "bolt", at: [[-0.34, 1.2, 0.14], [0.34, 1.2, 0.14]] } }]] },
-      { say: "Сложите ящики", do: [["series", { what: "crate", on: [-1.7, -11.5, N, 0.1], size: [0.5, 0.4], thick2: 0.4, places: [[-0.6, 0.2, 0], [0, 0.2, 0], [0.6, 0.2, 0], [-0.3, 0.6, 0], [0.3, 0.6, 0], [0, 1.0, 0]], done: 2, own: 2, sec: 3.8, view: { look: [0, 0.55], eye: 1.55, far: 1.25 }, wide: { eye: 1.65, far: 2.7, side: -1.1 } }]] },
+      { say: "Расставьте ящики", do: [["series", { what: "crate", on: [2.9, -14.76, 0], size: [0.49, 0.25], thick2: 0.48, places: [[-0.79, 0.18, 0.26], [-0.26, 0.18, 0.26], [0.26, 0.18, 0.26], [0.79, 0.18, 0.26], [-0.79, 0.18, 0.8], [-0.26, 0.18, 0.8], [0.26, 0.18, 0.8], [0.79, 0.18, 0.8]], done: 2, own: 2, sec: 3.8, view: { look: [0, 0.3], eye: 1.55, far: 1.5 }, wide: { eye: 1.65, far: 2.7, side: -1.1 } }]] },
       { say: "Зажгите свет", do: [["cord", { lamp: [0.5, -13], turn: 0, also: [[0.5, -15.8]] }]] },
     ] },
-    // A rack of steel up to the roof, up the ladder, boxes on its highest shelf, and lamps under the ridge.
-    { sun: [90, 16, 72, 6], carve: [["barn", "post", [0.76, -0.1, -2.58, 0.9, 2.6, -2.42]], ["barn", null, [0.7, 2.27, -3.3, 2.1, 3.2, -2.3]]], end: { at: [0.5, -14.2], face: [0.2, -17, 1.3] }, rounds: [
-      { say: "Закрепите стойку", do: [["fit", { thing: "post", grow: ["barn", 0.12], from: [0.14, -0.1, 0.42], size: [0.1, 2.5], deep: 0.1, near: 0.2, sound: "hand-tight", heavy: 0.9, fix: { by: "bolt", at: [[0, 1.42, 0.05], [0, 0.94, 0.05]] }, view: { eye: 1.6, far: 1.05, look: [0, 1.25] }, wide: { eye: 1.65, far: 2.5, side: -0.5, look: [-0.6, 1.2] }, with: "wrench" }]] },
-      { say: "Поднимитесь выше", do: [["climb", { on: [2.85, -16.66, 0, 0.1], high: 1.25 }]] },
-      { say: "Поставьте ящики наверх", do: [["series", { what: "crate", on: [1.85, -17.05, 0, 2.36], size: [0.44, 0.32], places: [[-0.5, 0.16, 0], [0, 0.16, 0], [0.5, 0.16, 0], [-0.26, 0.48, 0], [0.24, 0.48, 0]], done: 1, own: 2, ground: 1.25, view: { eye: 1.75, far: 1, side: 0.25 }, wide: { eye: 1.8, far: 1.3, side: 0.2 }, sec: 2 }]] },
-      { say: "Зажгите свет", do: [["lever", { on: [-4, -13.4, E], at: [0, 1.42], then: { lamps: [[0.5, -13], [0.5, -15.8]], look: [0.6, 2, -14.5], stay: 1.4 } }]] },
+    // A stand for the tools, up the ladder, boxes onto the gallery, and lamps under the ridge.
+    { sun: [90, 16, 72, 6], end: { at: [0.5, -14.2], face: [0.2, -17, 1.3] }, rounds: [
+      { say: "Поставьте стойку", do: [["place", { item: "stand", from: [0.5, 0.7] }]] },
+      { say: "Поднимитесь выше", do: [["climb", { on: [0.2, -16.5, 0, 0.1], high: 1.25 }]] },
+      { say: "Поставьте ящики наверх", do: [["series", { what: "crate", on: [-0.8, -17, 0, 2.57], size: [0.44, 0.32], places: [[-0.5, 0.16, 0], [0, 0.16, 0], [0.5, 0.16, 0], [-0.26, 0.48, 0], [0.24, 0.48, 0]], done: 1, own: 2, ground: 1.25, view: { eye: 1.75, far: 1, side: 0.25 }, wide: { eye: 1.8, far: 1.3, side: 0.2 }, sec: 2 }]] },
+      { say: "Зажгите свет", do: [["lever", { on: [-0.6, -11, N], at: [0, 1.42], then: { lamps: [[0.5, -13], [0.5, -15.8]], look: [0.6, 2, -14.5], stay: 1.4 } }]] },
     ] },
   ],
   // ---------- the garage ----------

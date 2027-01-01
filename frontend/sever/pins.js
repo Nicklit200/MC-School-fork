@@ -13,7 +13,7 @@ import * as rig from "./rig.js";
 import { standOf, unknown } from "./works.js";
 
 // Wherever something of his lies, at home and with him. Outside he sees the same numbers as at home.
-export const owned = (s, k) => lists(s).reduce((a, l) => a + sumOf(l, k), 0) + sumOf(s.closet || [], k);
+export const owned = (s, k) => lists(s).reduce((a, l) => a + sumOf(l, k), 0);
 const low = (t) => t.replace(/^[А-ЯЁ](?![А-ЯЁ])/, (c) => c.toLowerCase());
 // Where he goes as soon as he has everything.
 const TO = { bench: "к верстаку", loom: "к ткацкому станку", gunbench: "к верстаку", saw: "к столярному столу", furnace: "к печи", stove: "к плите", garage: "в гараж", smeltery: "в плавильню", smithy: "в кузницу", sawmill: "на лесопилку" };

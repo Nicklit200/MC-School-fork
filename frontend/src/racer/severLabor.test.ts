@@ -76,8 +76,8 @@ const game = (things: Goods = {}, more: object = {}) => {
   lay(s, things)
   return s
 }
-const of = (s: any, k: string) => inv.sumOf(s.chest, k) + inv.sumOf(s.closet, k) + inv.sumOf(s.bag, k)
-const goods = (s: any) => { const m: Goods = {}; const add = (o: Goods) => { for (const [k, n] of Object.entries(o)) m[k] = (m[k] || 0) + n }; add(stock.tally([...s.chest, ...s.closet, ...s.bag])); for (const b of [...s.built, s.stove]) add(b.mine?.took || {}); for (const o of Object.values(s.orders) as any[]) { for (const q of [...o.jobs, ...(o.extra ? [o.extra] : [])]) add(q.now?.took || {}); for (const q of o.ready || []) add({ [q.k]: q.n }) } return m }
+const of = (s: any, k: string) => inv.sumOf(s.chest, k) + inv.sumOf(s.bag, k)
+const goods = (s: any) => { const m: Goods = {}; const add = (o: Goods) => { for (const [k, n] of Object.entries(o)) m[k] = (m[k] || 0) + n }; add(stock.tally([...s.chest, ...s.bag])); for (const b of [...s.built, s.stove]) add(b.mine?.took || {}); for (const o of Object.values(s.orders) as any[]) { for (const q of [...o.jobs, ...(o.extra ? [o.extra] : [])]) add(q.now?.took || {}); for (const q of o.ready || []) add({ [q.k]: q.n }) } return m }
 const again = (s: any) => inv.restore(JSON.stringify(s), null) as any
 // What was put on the fire before metal had a game of its own burns alone, see crafts.js.
 const before = (s: any, t: string) => { delete labor.mineOf(s, t).own }
@@ -233,12 +233,49 @@ describe('Sever own work', () => {
         }
         const now = goods(s)
         for (const q of new Set([...Object.keys(want), ...Object.keys(now)])) expect(now[q] || 0, n + ' step ' + i + ' act ' + act + ' ' + q).toBe(want[q] || 0)
-        for (const l of [s.chest, s.bag, s.closet]) for (const o of l) if (o) expect(o.n > 0 && o.n <= (ITEMS[o.k].max || 1), o.k + o.n).toBe(true)
+        for (const l of [s.chest, s.bag]) for (const o of l) if (o) expect(o.n > 0 && o.n <= (ITEMS[o.k].max || 1), o.k + o.n).toBe(true)
       }
       // The only things that may appear out of a master's hands are the ones left over of a batch.
       for (const q of seen.keys()) expect(labor.batch(q), q).toBeGreaterThan(1)
     }
   }, 60000)
+})
+
+describe('Sever how well he does it', () => {
+  const N = Array.from({ length: 99 }, (_, i) => i + 1)
+  it('gives one more for every nine without a mistake, from five on, and with a small one just what was ordered', () => {
+    expect([1, 4, 5, 10, 12, 13, 14, 22, 23, 35, 99].map((n) => labor.yieldOf(n, 1) - n)).toEqual([0, 0, 1, 1, 1, 1, 2, 2, 3, 4, 11])
+    for (const n of N) expect(labor.yieldOf(n, 0), '' + n).toBe(n)
+  })
+  it('takes as much of it as went wrong, every sixth at the worst, one of a few, and never the only one', () => {
+    expect([1 / 3, 2 / 3, 1].map((u) => labor.yieldOf(35, -u))).toEqual([33, 31, 29])
+    expect([1 / 3, 2 / 3, 1].map((u) => labor.yieldOf(10, -u))).toEqual([9, 9, 8])
+    expect([1, 2, 3, 4, 5, 6, 99].map((n) => labor.yieldOf(n, -1))).toEqual([1, 1, 2, 3, 4, 5, 82])
+    // Every mistake beyond the small one is felt, and another one never helps him.
+    for (const n of N) { let last = labor.yieldOf(n, 1); for (let bad = 0; bad <= 24; bad++) { const got = labor.yieldOf(n, -bad / 24); expect(Number.isInteger(got) && got >= 1 && got <= last, n + ' ' + bad).toBe(true); if (bad && n > 1) expect(got, n + ' ' + bad).toBeLessThan(n); expect(n - got).toBeLessThanOrEqual(n / 6 + 0.5 + +(n < 5)); last = got } }
+    // And whoever orders more never gets less.
+    for (const n of N.slice(1)) for (const u of [1, 0, -0.2, -0.5, -1]) expect(labor.yieldOf(n, u), n + ' ' + u).toBeGreaterThanOrEqual(labor.yieldOf(n - 1, u))
+  })
+  it('forgives one of four or more of those he makes himself', () => {
+    expect([[0, 6], [1, 6], [2, 6], [6, 6], [1, 4], [1, 3], [0, 1], [1, 1]].map(([bad, all]) => +labor.skillOf(bad, all).toFixed(2))).toEqual([1, 0, -0.33, -1, 0, -0.33, 1, -1])
+  })
+  it('says what has become of his order in one short line', () => {
+    const line = (k: string, n: number, skill: number) => labor.verdict(k, n, labor.yieldOf(n, skill), skill)
+    expect([line('plank', 10, 1), line('plank', 10, 0), line('plank', 10, -1), line('plank', 35, 1)]).toEqual(['Чисто! 11 досок вместо 10', 'Ровно 10 досок', 'Испорчено 2: вышло 8 досок', 'Чисто! 39 досок вместо 35'])
+    expect([line('ingot', 20, 1), line('ingot', 21, 0), line('steel', 2, -1), line('titanbar', 3, -1), line('oakplank', 1, 1), line('oakplank', 1, -1)]).toEqual(['Чисто! 22 слитка вместо 20', 'Ровно 21 слиток', 'Испорчено 1: вышел 1 слиток', 'Испорчено 1: вышло 2 слитка', 'Чисто! 1 доска', 'Готово: 1 доска'])
+    // Of some there are two in one go.
+    expect([line('disc', 10, 1), line('disc', 10, -1), line('spring', 24, -1), line('tube', 5, 1), line('receiver', 2, 1), line('plate', 7, 0)]).toEqual(['Чисто! 22 диска вместо 20', 'Испорчено 4: вышло 16 дисков', 'Испорчено 4: вышло 20 пружин', 'Чисто! 6 стволов вместо 5', 'Чисто! 2 затвора', 'Ровно 7 листов'])
+    for (const k of Object.keys(RECIPES).filter((q) => ['furnace', 'saw'].some((t) => labor.played(t, q)))) for (const n of N) for (const u of [1, 0, -0.4, -1]) { const text = line(k, n, u); expect(text.length, text).toBeLessThanOrEqual(48); expect(text).not.toMatch(/[–—]|undefined|NaN/) }
+  })
+  it('takes what is spoilt off the order, with its material, and lays nothing down for it', () => {
+    let s = game({ log: 6 })
+    labor.start(s, 'saw', 'plank', 5)
+    expect([labor.piece(s, 'saw').got.length, labor.waste(s, 'saw'), labor.mineOf(s, 'saw').done, of(s, 'plank'), goods(s).log]).toEqual([1, { got: [], end: '' }, 2, 1, 4])
+    // He goes, and comes back another day: what is spoilt stays spoilt, what is not done yet waits.
+    s = again(s)
+    expect([labor.reach(s, 'saw'), labor.label(s, 'saw')]).toEqual([3, 'сосновая доска, 2 из 5'])
+    expect([labor.waste(s, 'saw').end, labor.piece(s, 'saw').end, labor.waste(s, 'saw').end, labor.mineOf(s, 'saw'), of(s, 'plank'), goods(s).log]).toEqual(['', '', 'done', null, 2, 1])
+  })
 })
 
 describe('Sever orders at the ordinary stations', () => {

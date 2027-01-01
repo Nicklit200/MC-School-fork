@@ -152,8 +152,6 @@ export function stations(s, e = s.estate, p = e) {
 }
 // One piece of the fence, or a gate. Through all of them one can shoot.
 export const section = (q, i, level) => ({ t: q.gate ? "gate" : level === 2 ? "steelfence" : "loop", x: q.x, z: q.z, rot: q.along ? 0 : Math.PI / 2, mod: "fence", i, grade: level - 1 });
-// Where the shelf stands that came with the house: with the others in their room as soon as there is one.
-export const chestAt = (e) => AT.shelves.chest[+(e?.store === 2)];
 export const stoveAt = (e) => AT.stove[e?.kitchen || 0];
 
 // What is new in the yard begins like this.

@@ -435,7 +435,7 @@ export const TRUNK = { name: "Большой короб", cost: { plank: 4, ingo
 // What it takes to put a broken wall of the old house together again.
 export const MEND = { log: 4, nails: 2 };
 // What came with the house. He may put it elsewhere and turn it, but it cannot be taken apart.
-export const LOOSE = { chest: "Старая полка", fire: "Костёр", sofa: "Диван", stove: "Кухонная плита", cabinet: "Шкаф для одежды", table: "Стол", chair: "Стул", rug: "Ковёр", board: "Доска с планами", junk: "Куча хлама", tire: "Старые шины", barrel: "Бочка", stump: "Пенёк" };
+export const LOOSE = { chest: "Старая полка", fire: "Костёр", sofa: "Диван", stove: "Кухонная плита", table: "Стол", chair: "Стул", rug: "Ковёр", board: "Доска с планами", junk: "Куча хлама", tire: "Старые шины", barrel: "Бочка", stump: "Пенёк" };
 // Which big building does the work of an old station, and how good it is at it as soon as it stands.
 // What is forged at the fire: whatever he can hold or wear. Everything else that comes from the furnace is poured.
 export const forged = (k) => ["furnace", "smeltery"].includes(RECIPES[k]?.at) && !!ITEMS[k].slot;
