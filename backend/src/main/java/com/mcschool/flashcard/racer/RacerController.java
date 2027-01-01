@@ -41,7 +41,7 @@ public class RacerController {
     public record Action(String action, int car, int item, String mode, String race,
                          int meters, int near, int speed, boolean won) {}
 
-    static void authorize(AuthenticatedUser user) {
+    public static void authorize(AuthenticatedUser user) {
         if (user == null || !FullVersionTeachers.OWNER.equals(user.id()) || user.role() != Role.TEACHER)
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }

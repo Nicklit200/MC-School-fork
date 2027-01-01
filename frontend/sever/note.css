@@ -1,0 +1,53 @@
+/* The small sign with which he says aloud what he does not like, see note.js. It lies above everything, on the right where his thumb is:
+   above the button he strikes with, clear of it, of the gun, of the bandage and of the house. --right and --low: how far from the edges of
+   the glass inside the camera. The finger has more room than the eye. */
+#note { position: fixed; z-index: 120; inset: var(--st) var(--sr) calc(var(--sb) * 0.6) var(--sl); pointer-events: none; font-size: 13px; --right: calc(var(--er) + var(--k) * 46); --low: calc(var(--eb) + var(--k) * 154); }
+/* Scenes put everything away that is not their own. This one stays. */
+#note#note { display: block !important; }
+#note button { position: absolute; right: var(--right); bottom: var(--low); width: calc(var(--k) * 32); height: calc(var(--k) * 32); border-radius: 50%; pointer-events: auto; -webkit-touch-callout: none; color: #f4ecd9; background: #0d1614; box-shadow: 0 0 0 1.2px #ffffff5c; opacity: 0.55; transition: opacity 0.2s, background 0.2s; }
+#note button::after { content: ""; position: absolute; inset: calc(var(--k) * -6); border-radius: 50%; }
+
+/* At home with the saw beside the house there is no room any more: a little further in. Weaker than every rule below. */
+:where(#hud:has(> #build:not([hidden]) ~ #saw:not([hidden]))) ~ #note { --right: calc(var(--er) + var(--k) * 107); }
+/* Beside the lamps of a car, and beside the lenses while he puts something down. */
+.seated #note { --right: calc(var(--er) + var(--k) * 63); }
+.building #note { --right: calc(var(--side) + 60px); }
+/* In a window: under the word that closes it, there is never anything else. */
+#overlay:not([hidden]) ~ #note { --right: calc(max(var(--sr) - 7px, 16px) - var(--sr)); }
+/* On the map: at the foot of its card. */
+.mapping #overlay ~ #note { --right: calc(clamp(214px, calc(var(--k) * 226), 330px) + 18px - var(--sr) * 0.3); --low: 12px; }
+/* In the picture of the house: between its card and the row below. */
+.basing #note#note { --right: calc(max(9px, var(--sr)) - var(--sr) + clamp(238px, 35vw, 400px) + 10px); --low: calc(var(--k) * 62 + 21px); }
+/* At the table, at the stand and wherever he works with his own hands: under the cross. */
+.tabled #note#note, .rigging #note#note, .handmade #note#note { --right: calc(max(var(--sr) - 12px, 6px) - var(--sr) + 23px - var(--k) * 16); --low: calc(100% - var(--k) * 32 - 60px); }
+/* On the road: above the right arrow, which is also his elbow. */
+.running #note#note { --right: calc(var(--er) + var(--k) * 19.2); --low: calc(var(--sb) * 0.4 + var(--k) * 91); }
+
+#note svg { position: absolute; width: 54%; height: 54%; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+#note .mic rect { fill: currentColor; stroke: none; }
+#note .done { opacity: 0; stroke-width: 2.6; }
+/* The seconds stand beside it: on it lies his thumb. */
+#note b { position: absolute; right: calc(100% + var(--k) * 16); padding: 0 7px 1px; border-radius: 9px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: #ffe3dd; background: #0b1412d8; }
+#note b:empty { display: none; }
+/* In a window there is room above it and none beside it, and on the road the bandage lies there. */
+#overlay:not([hidden]) ~ #note b, .running #note#note b { right: auto; bottom: calc(100% + var(--k) * 15); }
+/* It breathes with his voice, wider than his thumb. */
+#note i { position: absolute; inset: 0; border-radius: 50%; border: 2px solid #ff5a45; opacity: 0; transition: transform 0.1s linear, opacity 0.2s; }
+#note .ask { opacity: 1; animation: notice 0.5s ease-in-out infinite alternate; }
+#note .rec { opacity: 1; background: #d0301f; box-shadow: 0 0 0 1.2px #ffffff90; }
+#note .rec i { opacity: 0.9; animation: breath 1.6s ease-in-out infinite; }
+#note .rec i[style*="scale"] { animation: none; }
+/* No net: it has been kept and goes off later. */
+#note .waits { opacity: 0.85; }
+#note .waits::before { content: ""; position: absolute; right: -1px; top: -1px; width: 8px; height: 8px; border-radius: 50%; background: #ffb52e; box-shadow: 0 0 0 1.5px #0d1614; }
+#note .sent { opacity: 1; background: #1f7a3c; box-shadow: 0 0 0 1.2px #8df0a6; }
+#note .sent .mic { opacity: 0; }
+#note .sent .done { opacity: 1; }
+#note .no { animation: refused 0.4s ease-in-out; }
+/* The one line there is. */
+#note p { position: absolute; right: calc(var(--right) + var(--k) * 32 + 10px); bottom: var(--low); height: calc(var(--k) * 32); display: flex; align-items: center; padding: 0 12px; white-space: nowrap; color: #fff3dc; background: #0b1412ea; border-right: 3px solid var(--teal); }
+#note .bad { border-color: #ff7a5e; }
+@keyframes notice { to { box-shadow: 0 0 0 4px #ffe39a90; } }
+@keyframes breath { 0%, 100% { transform: scale(1.5); } 50% { transform: scale(1.9); opacity: 0.5; } }
+@keyframes refused { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+@media (prefers-reduced-motion: reduce) { #note .rec i, #note .ask, #note .no { animation: none; } #note .rec i { transform: scale(1.6); } }
