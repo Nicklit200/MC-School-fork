@@ -72,7 +72,7 @@ function SeverPlayer({ close, uk }: { close: () => void; uk: boolean }) {
   }, [close, passInsets])
   return createPortal(
     <div className="sever-player" role="dialog" aria-modal="true" aria-label="Северный рубеж">
-      <iframe ref={frame} data-sever="" title="Северный рубеж" src="/sever/index.html" allow="fullscreen"
+      <iframe ref={frame} data-sever="" title="Северный рубеж" src="/sever/index.html" allow="fullscreen; microphone"
         onLoad={() => { passInsets(); watchZoom(); frame.current?.contentWindow?.focus() }} />
       <p className="sever-zoom" ref={note} hidden>{uk ? 'Сторінку збільшено. Зведіть два пальці, щоб повернути розмір.' : 'Страница увеличена. Сведите два пальца, чтобы вернуть размер.'}</p>
       <div className="sever-insets" ref={probe} />

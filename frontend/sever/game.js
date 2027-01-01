@@ -2601,6 +2601,8 @@ const panel = createPanel({
 // Would it hurt to load the page anew right now? On the road he would begin again, and in a fight he needs his hands.
 export const midway = () => !!runner || !!s.wave || combat > 0 || !!panel.mode;
 export const onLeave = (fn) => $("overlay").addEventListener("leave", fn);
+// What a spoken note of his takes along, see notesight.js: the game as it is kept, and what fills the glass right now.
+export const now = () => ({ s, mode: panel.mode, run: runner?.run, scene: table.on ? "table" : handiwork.on ? "hands" : crafts.on ? "crafts" : rigs.on ? "rig" : base.on ? "base" : "", what: (table.now || rigs.now)?.k || (base.on && base.id) || "", placing });
 
 // Controls.
 const keys = new Set(), stick = $("stick"), nub = $("nub");

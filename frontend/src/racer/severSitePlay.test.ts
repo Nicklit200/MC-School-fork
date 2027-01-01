@@ -186,6 +186,8 @@ describe('Sever building site in the game', () => {
     build('store')
     s.chest = Array.from({ length: 15 }, () => ({ k: 'log', n: 20 }))
     s.site.t = s.site.all
+    // With the dead at his door the card would wait until they are gone: severSiege.
+    s.siege = false
     g.arrive(1)
     s.bag[0] = { k: 'iron', n: 5 }
     g.arrive(0)

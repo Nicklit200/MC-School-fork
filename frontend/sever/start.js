@@ -9,12 +9,17 @@ const status = boot.querySelector('[role=status]')
 const button = document.getElementById('cancel')
 const leave = () => frame?.dispatchEvent(new Event('sever-leave'))
 
+// The small sign with which he says aloud what he does not like, see notes.js. Only he has it, and the game never waits for it.
+let notes = null
+
 async function play() {
-  const { onLeave, midway, ready } = await import('./game.js')
+  const game = await import('./game.js'), { onLeave, midway, ready } = game
   await ready
-  onLeave(OPEN ? () => {} : leave)
+  // What he is just saying is put away before the page is gone.
+  onLeave(OPEN ? () => {} : () => { const said = notes?.end(); if (said) said.then(leave); else leave() })
   boot.remove()
   window.focus()
+  import('./notes.js').then((m) => (notes = m).begin(game, OPEN)).catch(() => {})
   return midway
 }
 
