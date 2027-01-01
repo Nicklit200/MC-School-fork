@@ -115,18 +115,23 @@ export function createStrip(g) {
         if (rest) lie.push([k, rest]);
       }
       if (lie.length) {
-        const o = g.lay(lie, { ...heap(where), l }), m = o?.body || o?.g;
-        if (m) { m.visible = false; fly.filter((f) => f.i < 0).forEach((f, i, a) => { f.to = { x: o.x, z: o.z }; if (i === a.length - 1) f.then = () => { m.visible = true; }; }); }
+        const h = heap(where), old = h.o, o = (h.o = g.lay(lie, { x: h.x, z: h.z, l }, old));
+        // A new heap is seen when the last of it has come down.
+        fly.filter((f) => f.i < 0).forEach((f, i, a) => { f.to = h; if (i === a.length - 1 && !old && o?.g) { o.g.visible = false; f.then = () => { if (h.o === o) o.g.visible = true; }; } });
         bag.classList.add("full"); again(bag, "shake"); g.play("full", 0.5); say(SAYS.full, 2.6);
       }
       return fly;
     }
-    // A free place on the ground beside the spot it came from, and never two heaps in one place.
+    // A free place on the ground beside the spot it came from, and never two heaps in one place. Where one lies already it gets this as well.
     const heaps = [];
     function heap(where) {
+      const far = (h) => hypot(h.x - where.x, h.z - where.z), old = heaps.filter((h) => s.rests[h.o?.id] && h.o.loot.length < 7).sort((a, b) => far(a) - far(b))[0];
+      if (old && far(old) < 2.6) return old;
       const [u, w] = seen(c, where), a0 = atan2(u, w);
       for (let r = 0.55; r < 1.5; r += 0.3) for (let i = 0; i < 12; i++) { const a = a0 + ((i % 2 ? 1 : -1) * Math.ceil(i / 2) * P) / 9, q = rim(a, r); if (!world.blocked(q.x, q.z, 0.2, null, l) && heaps.every((h) => hypot(h.x - q.x, h.z - q.z) > 0.5)) { heaps.push(q); return q; } }
-      return { x: s.x, z: s.z };
+      const q = { x: s.x, z: s.z };
+      heaps.push(q);
+      return q;
     }
 
     // ---------- his eye ----------
