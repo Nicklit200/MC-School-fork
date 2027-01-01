@@ -370,7 +370,7 @@ describe('Sever trading city: how he gets there', () => {
     g.load(true)
     g.panel.open('map', { place: 8 })
     const text = (q: string) => plain(document.querySelector(q)?.textContent || '')
-    expect([text('.view-map .plan h1'), text('.view-map .plan .trail')]).toEqual(['Торговый город', 'Туда доедет только «Гром»'])
+    expect([text('.view-map .plan h1'), text('.view-map .plan .why')]).toEqual(['Торговый город', 'Нужен «Гром»'])
     expect(document.querySelector('[data-op=go]')).toBeNull()
     g.panel.close(true)
     const trips = s.trips

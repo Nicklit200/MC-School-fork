@@ -207,11 +207,11 @@ describe('Sever crafts in the game', () => {
       expect(seventh.sec, k + ' the third time ' + third.sec.toFixed(1)).toBeLessThan(third.sec * 0.86)
       expect([third.mode, third.won]).toEqual([null, undefined])
       expect([seventh.mode, seventh.more, seventh.won]).toEqual(['craft', false, expect.stringMatching(ITEMS[k].name + ': [56]')])
-      // From now on without him.
+      // From now on without him: all five he has asked for are there with one tap, and of bars one more for clean work.
       expect([ninth.won, document.querySelector('.knack')?.textContent]).toEqual([ITEMS[k].name + ': дальше сразу', 'Освоено'])
       const had = s.chest.reduce((a: number, o: any) => a + (o?.k === k ? o.n : 0), 0)
       ;(document.querySelector('[data-op="make"]') as HTMLButtonElement).click()
-      expect([g.crafts.on, g.panel.mode, s.chest.reduce((a: number, o: any) => a + (o?.k === k ? o.n : 0), 0)]).toEqual([false, 'craft', had + 1])
+      expect([g.crafts.on, g.panel.mode, s.chest.reduce((a: number, o: any) => a + (o?.k === k ? o.n : 0), 0)]).toEqual([false, 'craft', had + (k === 'ingot' ? 6 : 5)])
       g.panel.close(true)
     }
   })
@@ -383,5 +383,21 @@ describe('Sever crafts in the game', () => {
     b.mine = { k: 'ingot', n: 3, done: 1, t: 2, took: { iron: 2, log: 1 } }
     labor.start(s, 'furnace', 'ingot', 2)
     expect([labor.fires(s), labor.waits(s, 'furnace'), labor.label(s, 'furnace')]).toEqual([[], true, 'слиток железа, 1 из 5'])
+  })
+  it('runs no clock for what his hands know by heart, also where a fire of an older game still burns: one tap, and all of it is there', () => {
+    for (const old of [false, true]) {
+      home(1, { iron: 40, log: 40 })
+      s.count['clean:ingot'] = 3
+      const b = s.built.find((v: any) => v.t === 'furnace'); beside('furnace')
+      if (old) { b.mine = { k: 'ingot', n: 6, done: 1, t: 2, took: { iron: 2, log: 1 } }; labor.sane(s) } else labor.start(s, 'furnace', 'ingot', 5)
+      expect([labor.fires(s), labor.waits(s, 'furnace')]).toEqual([[], true])
+      for (let t = 0; t < 8; t += 1 / 20) g.update(1 / 20)
+      expect([labor.mineOf(s, 'furnace')?.k, goods().ingot || 0]).toEqual(['ingot', 0])
+      g.update(1 / 20)
+      expect(g.nearest().t).toBe('furnace'); g.use()
+      ;(document.querySelector('[data-op="order:go"]') as HTMLButtonElement).click()
+      // Five were left, and clean work gives one more. No picture of its own opens for it.
+      expect([labor.mineOf(s, 'furnace'), goods().ingot, g.crafts.on]).toEqual([null, 6, false])
+    }
   })
 })

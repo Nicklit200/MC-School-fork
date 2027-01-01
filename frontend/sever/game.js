@@ -2955,11 +2955,11 @@ function rim() {
   const path = mate && ally.gateway(), stuck = mate && (mate.down ? form(mate.k, "Он ранен. Вернитесь и поднимите его", "Она ранена. Вернитесь и поднимите её") : Math.hypot(s.x - path.x, s.z - path.z) > 8 ? "Домой вдвоём только той же дорогой, которой вы пришли" : !ally.free ? "Дорогу держат зомби. Прорвитесь вдвоём" : dist(mate) > 7 ? form(mate.k, "Дождитесь его: он ещё идёт", "Дождитесь её: она ещё идёт") : "");
   // "wait": something holds him back. As soon as nothing does the map opens by itself, he need not step back and come again.
   if (out && stuck) { if (!atEdge) say(stuck); if (atEdge !== true) atEdge = "wait"; }
-  // One step back too far in a fight does not lay the map over it, nor does one behind what he has come on, to get at its box. Who goes on
-  // running over the border wants to get away.
+  // One step back too far in a fight does not lay the map over it, nor does one behind what he has come on, to get at its box, unless he brings
+  // somebody home. Who goes on running over the border wants to get away.
   const pushes = (Math.abs(at.x) > world.edge + 0.6 ? going[0] * Math.sign(at.x) : 0) + (Math.abs(at.z) > world.edge + 0.6 ? going[1] * Math.sign(at.z) : 0) > 0.5;
   if (!out || !pushes) fleeAt = clock;
-  if (out && !stuck && atEdge !== true && !s.wave && ((!hunted(7) && !atWheels()) || clock - fleeAt > FLEE)) { atEdge = true; $("toast").className = ""; chooses(); }
+  if (out && !stuck && atEdge !== true && !s.wave && ((!hunted(7) && (mate || !atWheels())) || clock - fleeAt > FLEE)) { atEdge = true; $("toast").className = ""; chooses(); }
   if (!out && Math.max(Math.abs(at.x), Math.abs(at.z)) < world.edge) atEdge = false;
 }
 // lean: to which side the hero got past the last thing that stood at an angle.
@@ -3385,7 +3385,8 @@ function target() {
   // The first human being: he has been heard, he wants to know where he may sleep, he has nothing to do yet. Whoever was lost on the
   // way home, or was not wanted, waits where he was found.
   if (task.key === "with:home" && !s.follow) g = "voice";
-  if (g === "voice") { const q = Object.keys(SPOT).map((p) => sounded(s, p)).find(Boolean); [g, z] = (q?.goal || "zone:3").split(":"); if (g === "zone") return { zone: +z }; }
+  // Who is free already and only waits for a yes comes first, and of two voices the one he hears right here.
+  if (g === "voice") { const late = (p) => (led(s, s.cast[p]) ? 0 : 2) + (SPOT[p].zone === s.zone ? 0 : 1), p = Object.keys(SPOT).filter((v) => sounded(s, v)).sort((a, b) => late(a) - late(b))[0]; [g, z] = (p ? sounded(s, p).goal : "zone:3").split(":"); if (g === "zone") return { zone: +z }; }
   if (g === "guest") { const k = Object.keys(s.folk).find((v) => guest(s, v)); return s.zone ? { zone: 0 } : { at: k && !bubble.speaker ? resident(k) : null }; }
   if (g === "order") { const k = Object.keys(s.folk).find((v) => !guest(s, v) && built(s, FOLK[v].at)), o = k && world.objects.find((v) => v.t === FOLK[k].at); return s.zone ? { zone: 0 } : { at: o, ...(k ? { k: works.WANT[k], n: 10 } : {}), tip: k ? "Закажите работу: " + nameOf(s, k) + " сделает её, пока вас нет" : "" }; }
   if (g === "bike" && !z) return s.zone ? { zone: 0 } : { at: world.objects.find((o) => o.t === "bike") };

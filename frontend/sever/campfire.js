@@ -1,6 +1,6 @@
 // The campfire in the yard: raw meat and any log, and the roast is ready at once.
 import { count, put, take } from "./inventory.js";
-import { attempt, pluck, tell } from "./stock.js";
+import { attempt, bring, tell } from "./stock.js";
 
 // Any wood will do. The one that grows at home comes first.
 export const WOOD = ["log", "birchlog", "oaklog", "maplelog"];
@@ -19,8 +19,7 @@ export function roast(s, times = 1) {
     take(s, "meat", n);
     let need = logs;
     for (const k of WOOD) { const add = Math.min(need, count(s, k)); if (add && take(s, k, add)) need -= add; }
-    // He stands there with an empty stomach: it goes into his hands, and onto the shelves only when those are full.
-    return !pluck(s, "roast", n);
+    return !bring(s, "roast", n);
   })) return "full";
   s.fire.heat += logs * LASTS - n;
   return n;

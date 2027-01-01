@@ -540,8 +540,7 @@ describe('Sever bunker: words and old saves', () => {
     run(12)
     expect(s.count[(DID as any).call]).toBeUndefined()
     run(14)
-    // First onto the motorcycle, then to the border.
-    expect([s.count[(DID as any).call], s.track, errand(s).id, g.goal().tip]).toEqual([1, 'bunker', 'go', 'Сядьте на мотоцикл'])
+    expect([s.count[(DID as any).call], s.track, errand(s).id, g.goal().tip]).toEqual([1, 'bunker', 'go', undefined])
     s.riding = 'moto'
     expect(g.goal()).toEqual({ zone: 7 })
     s.riding = ''
