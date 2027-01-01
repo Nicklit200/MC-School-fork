@@ -2413,7 +2413,7 @@ const saddle = createSaddle(Object.setPrototypeOf({
 const ally = createAlly(helpers), moment = createMoment(helpers);
 // With a wrench he takes apart the cars that stand out there, right where they stand, and everything around him goes on, see stripview.js.
 const strips = createStrip(Object.setPrototypeOf({
-  R, lamp: fireLight, hunted, fail, get cars() { return cars; }, panel: () => panel, art: (k) => panel.art(k), give: (k, n) => give(s, k, n), took(k, n) { unheard(k); event("get:" + k, n); }, lay: (list, at) => dropped.lay(list, at), hush: driving.hush, noted: (k) => event(k),
+  R, lamp: fireLight, hunted, fail, get cars() { return cars; }, panel: () => panel, art: (k) => panel.art(k), give: (k, n) => give(s, k, n), took(k, n) { unheard(k); event("get:" + k, n); }, lay: (...a) => dropped.lay(...a), hush: driving.hush, noted: (k) => event(k),
   live(dt) { update(dt); puffs.move(dt); moveBits(dt); kinds.show(dt); }, hide(on) { for (const o of [hero.g, shadow]) o.visible = !on; if (on) for (const o of [ring, foeRing, arrow]) o.visible = false; },
 }, helpers));
 // Somebody knocks at a locked door from inside, see knocker.js.

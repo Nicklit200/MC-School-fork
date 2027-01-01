@@ -118,20 +118,20 @@ export const seat = (s, c) => { const st = stateOf(s, c); return !st || !gone(st
 
 // ---------- what his hand does ----------
 // The nuts give him some of the bolts while he is at it: [[thing, how many]], or nothing when there is none left.
-const bolts = (c, st, id) => planOf(c, st.s).gives[id].find((v) => v[0] === "bolts")?.[1] || 0;
+const gives = (c, st, id) => planOf(c, st.s).gives[id] || [], bolts = (c, st, id) => gives(c, st, id).find((v) => v[0] === "bolts")?.[1] || 0;
 export const strike = (st, id) => { if (at(st, id) < 0) st.n[id] = 0; };
 export function nut(c, st, id) {
   const n = undone(st, id), all = SPOTS[id].nuts, b = bolts(c, st, id);
-  if (gone(st, id) || fast(c, st, id) || n >= all || rusty(c, st, id)) return null;
+  if (gone(st, id) || fast(c, st, id) || n >= all || rusty(c, st, id) || bare(c.o || {}, id)) return null;
   st.n[id] = n + 1;
   const got = floor(((n + 1) * b) / all) - floor((n * b) / all);
   return got ? [["bolts", got]] : [];
 }
 // It comes off. What it was made of is his, without the bolts he has already.
 export function take(c, st, id) {
-  if (!free(c, st, id) || fast(c, st, id) || undone(st, id) < SPOTS[id].nuts) return null;
+  if (!free(c, st, id) || fast(c, st, id) || undone(st, id) < SPOTS[id].nuts || bare(c.o || {}, id)) return null;
   st.n[id] = OFF;
-  return planOf(c, st.s).gives[id].filter(([k]) => k !== "bolts" || !SPOTS[id].nuts).map(([k, n]) => [k, n]);
+  return gives(c, st, id).filter(([k]) => k !== "bolts" || !SPOTS[id].nuts).map(([k, n]) => [k, n]);
 }
 // Everything one of them has for him, in one sum: { thing: how many }.
 export const sum = (c, seed) => Object.values(planOf(c, seed).gives).flat().reduce((a, [k, n]) => { a[k] = (a[k] || 0) + n; return a; }, {});

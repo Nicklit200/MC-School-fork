@@ -409,8 +409,9 @@ export class Batch {
   }
 }
 
-// gap: while he kneels at a car nothing that stands between his eye and it is drawn, only the ground: the way to his eye, how far along it
-// that begins, and from which height on, see stripview.js. Its shadow stays.
+// gap: while he kneels at a car nothing that stands between his eye and it is drawn, only the ground: [the way to his eye, how far along it
+// that begins, from which height on], and for a wall beside it [where the car stands, its sine and cosine], [half of its size, its middle].
+// See stripview.js. The shadow of all that stays.
 // rise: in this box of the ground nothing is drawn above lift, because it is only growing. mark: this one glows as much as lure
 // says: he has chosen it.
 // Shared by all materials: heights of the walls, who has to stay visible, wind: the seconds that whatever moves by itself goes
@@ -452,12 +453,17 @@ const PLACE = `
   }
   #endif
   vAt = (modelMatrix * vec4(transformed, 1.)).xyz;`;
-const FRAGMENT = `precision highp sampler2DArray; uniform sampler2DArray tilesMap; uniform sampler2D decorMap, wordsMap; uniform vec4 focus[4], rise, mark, gap; uniform vec3 air; uniform float rough[32], lift, heat, lure, hollow; varying vec4 vTint; varying vec2 vArt; varying vec3 vAt;`;
+const FRAGMENT = `precision highp sampler2DArray; uniform sampler2DArray tilesMap; uniform sampler2D decorMap, wordsMap; uniform vec4 focus[4], gap[3], rise, mark; uniform vec3 air; uniform float rough[32], lift, heat, lure, hollow; varying vec4 vTint; varying vec2 vArt; varying vec3 vAt;`;
 // Nothing tall may hide the hero: what stands between him and the camera gets a hole.
 const HOLE = `
   bool grows = vAt.x > rise.x && vAt.x < rise.z && vAt.z > rise.y && vAt.z < rise.w; if (grows && vAt.y > lift) discard;
   #ifndef DEPTH_PACKING
-  if (gap.w > 0. && vAt.y > gap.w && dot(vAt.xz, gap.xy) > gap.z) discard;
+  if (gap[0].w > 0. && vAt.y > gap[0].w) {
+    if (dot(vAt.xz, gap[0].xy) > gap[0].z) discard;
+    mat2 r = mat2(gap[1].w, gap[1].z, -gap[1].z, gap[1].w); vec3 e = cameraPosition - vec3(gap[1].x, gap[2].w, gap[1].y), m = vAt - cameraPosition;
+    e.xz = r * e.xz; m.xz = r * m.xz; vec3 q = abs(e + m) - gap[2].xyz + vec3(.14, 0., .4); m = 1. / m; vec3 k = abs(m) * gap[2].xyz, a = -m * e - k, b = k - m * e; float t = max(max(a.x, a.y), a.z), u = min(min(b.x, b.y), b.z);
+    if (t < u && u > 1. && (t > 1. || q.x > 0. || q.z > 0.)) discard;
+  }
   #endif
   #ifdef HOLES
   { float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
