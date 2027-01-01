@@ -58,9 +58,9 @@ export function barred(s, small) {
 
 // ---------- how it looks by now ----------
 // Every small part that is in it takes away some of the rust, and of every complete node something of its own can be seen: see car.js.
-// Once it runs, what the road has done to it can be seen as well: first the windscreen, then the wing, a lamp and a tyre, and in the end
-// it stands there like a wreck.
-const SCARS = [[75, "crack"], [50, "dent"], [35, "drop"], [20, "gone"], [0, "flat"]];
+// Once it runs, what the road has done to it can be seen as well, and out there while it happens, see outcar.js: first the glass, then the tin, a window and two
+// lamps, a tyre, and in the end it stands there like a wreck.
+export const SCARS = [[75, "crack"], [50, "dent"], [35, "drop"], [35, "gone"], [20, "flat"]];
 // Paint: the old orange first. ink: the stripes and the bolt.
 export const PAINTS = [
   { name: "Огонь", hex: 0xa83a08, ink: "#121010" }, { name: "Вишня", hex: 0x7a0d12, ink: "#e8e2d2" }, { name: "Гроза", hex: 0x123a78, ink: "#e8e2d2" },

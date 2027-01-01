@@ -6,7 +6,8 @@ import { RUN, feelOf } from "./roads.js";
 import { createMob } from "./mob.js";
 import { handlebar } from "./handlebar.js";
 import { cockpit } from "./cockpit.js";
-import { createDash } from "./dash.js";
+import { FRONT, createOutcar } from "./outcar.js";
+import { VIEW } from "./follow.js";
 import { createFogpack } from "./fogpack.js";
 import { kit } from "./roadside/kit.js";
 import { ENDS, raise, shape } from "./roadside/ends.js";
@@ -111,7 +112,7 @@ function ground(root, length, look = {}) {
       .replace("#include <emissivemap_fragment>", "{ float f = pow(1. - max(0., dot(normal, normalize(vViewPosition))), 2.4); totalEmissiveRadiance += mix(air, warm, .35 * exp(-vG.x * vG.x * .4)) * wet * f * .62; }");
   };
   m.customProgramCacheKey = () => "road" + JSON.stringify(g0);
-  const g = new T.Mesh(new T.PlaneGeometry(110, length + 160), m);
+  const g = new T.Mesh(new T.PlaneGeometry(320, length + 320), m);
   g.rotation.x = -P / 2;
   g.position.z = -length / 2;
   // The shader wants metres along the road, not from the middle of the plane.
@@ -138,6 +139,10 @@ function hand(gun) {
 // mild: fewer leaves and rags of fog for a weak device. steady: the camera does not nod with the steps.
 // How far he sees at all, and how near the end is when its shape in the fog is as large as the real thing.
 const SAME = 41;
+// So many seconds he looks back at the car when he has left it, and then he has turned round.
+const GLANCE = [1.45, 2];
+// So far behind him is who sees him from outside when he sits in the car.
+const SEEN = VIEW.grom.back + FRONT;
 // by: what he rides, see feelOf(). hung: what hangs on his motorcycle. car: how «Гром» looks and what hangs on it, { look, kit }, when it is that. play: for what can be
 // heard inside of it. steel: which knife he has. ridden: how it feels when he rides and they are after him, see chase.js: the way is narrower then, and chaseview.js draws them.
 export function createFog({ road, by = "", back = false, gun = null, quiet = false, mild = false, steady = false, car = null, hung = null, ridden = null, steel = "knife", figure = null, grade = 0, play = () => {} }) {
@@ -162,6 +167,8 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
   const tools = kit(road, root), goalAt = ENDS[back ? road.from : road.to];
   // The place he runs to comes first and on its own. For what stands behind the end of the road the shape in the fog
   // is there, until both are of one size.
+  // Whoever sees himself from behind has a camera over his shoulder: what comes before it gets a hole, see HOLES in batch.js and follow.js.
+  tools.b.tall = rides;
   const ends = [() => raise(tools, road.to, true), () => raise(tools, road.from, false)], soil = root.children.length;
   ends[back ? 1 : 0]();
   let faces = tools.build();
@@ -185,7 +192,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
   scene.add(far);
   const dome = new T.Mesh(new T.SphereGeometry(100, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, depthTest: false, uniforms: { low: { value: fog }, high: { value: new T.Color(0x8fa9a6) }, warm: { value: WARM }, sun: { value: sunAt } },
     vertexShader: "varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-    fragmentShader: "uniform vec3 low, high, warm, sun; varying vec3 vD; void main() { vec3 d = normalize(vD); float s = max(0., dot(d, sun)); vec3 c = mix(low, high, smoothstep(.02, .75, d.y)); c = mix(c, warm, pow(s, 5.) * .72); c += warm * (pow(s, 500.) * 1.1 + pow(s, 70.) * .55 + pow(s, 14.) * .16); gl_FragColor = vec4(c, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}" }));
+    fragmentShader: "uniform vec3 low, high, warm, sun; varying vec3 vD; void main() { vec3 d = normalize(vD); float s = max(0., dot(d, sun)); vec3 c = mix(low, high, smoothstep(.02, .75, d.y)); c = mix(c, warm, pow(s, 5.) * .72); c += warm * (pow(s, 500.) * 1.1 + pow(s, 70.) * .55 + pow(s, 14.) * .16); gl_FragColor = vec4(c, 1.);\n#include <tonemapping_fragment>\n" + (rides ? "gl_FragColor.rgb = mix(low, gl_FragColor.rgb, smoothstep(0., .13, d.y));\n" : "") + "#include <colorspace_fragment>\n}" }));
   dome.renderOrder = -10;
   far.add(dome);
   const layer = (tex, w, h, z, dark, y = 0) => { const m = new T.Mesh(new T.PlaneGeometry(w, h).translate(0, h / 2, 0), new T.MeshBasicMaterial({ alphaMap: tex, transparent: true, depthWrite: false, fog: false, color: fog.clone().lerp(new T.Color(0x48584f), dark) })); m.position.set(0, y, z); m.renderOrder = -9 + (100 + z) / 100; far.add(m); junk.push(tex); return m; };
@@ -238,13 +245,13 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
   // On a bicycle both hands lie on the bar, unless one of them holds a gun.
   const bike = !rides || feel.car ? null : engine ? cockpit(soft, hung || {}) : handlebar();
   if (bike?.beam) scene.add(bike.beam, bike.pool);
-  // In the car he sits in the car.
-  if (feel.car) { dash = createDash({ soft, hand, look: car?.look, kit: car?.kit, steady }); scene.add(dash.root, dash.beams, dash.pool, dash.bits); }
   if (bike) { bike.all.position.set(0, -0.3, -0.62); bike.all.scale.setScalar(1.12); cam.add(bike.all); }
   // Whoever has got him holds him like this.
   const grasp = createGrasp(cam, steady), ride = ridden ? createRide({ scene, cam, feel, soft, bike, grasp, steady, mild, play }) : null;
 
-  const out = rides && figure ? createBehind({ scene, by: feel.car ? "grom" : engine ? "moto" : "bike", figure, grade, kit: hung || {}, steady }) : null;
+  let out = rides && figure && !feel.car ? createBehind({ scene, by: engine ? "moto" : "bike", figure, grade, kit: hung || {}, steady }) : null;
+  // In the car he sees himself as well, and the car around him.
+  if (feel.car) { out = dash = createOutcar({ figure, look: car?.look, kit: car?.kit, play, steady, mild }); scene.add(dash.all); }
   // The grass he runs through, and everybody who comes out of the fog.
   const lawn = turf(road, { mild, back, deep: Math.min(64, feel.appear * 1.4) });
   scene.add(lawn.mesh);
@@ -260,19 +267,20 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     loose.forEach((o, i) => { const g = new T.Group(), inner = new T.Group(); things(tools, [o], 77 + i * 13); faces += tools.build(inner); inner.position.set(-o.x, 0, o.z); g.position.set(o.x, 0, -o.z); g.add(inner); field.add(g); o.body = g; });
     field.updateMatrixWorld(true);
     for (const o of field.children) sights.push({ o, edge: new T.Box3().setFromObject(o).max.z, goal: false });
-    mob = createMob(scene, { kinds: run.kinds, fast: run.fast, wild: run.wild, most: (feel.bodies || feel.most) + 3, soft, far: feel.appear * 1.36, brute: engine ? 1.34 : ride ? 1.2 : 0, sign: !(car?.kit || hung)?.ram, own: ride?.own, need: ride?.need(run), grasp });
+    mob = createMob(scene, { kinds: run.kinds, fast: run.fast, wild: run.wild, most: (feel.bodies || feel.most) + 3, soft, far: feel.appear * 1.36, brute: engine ? 1.34 : ride ? 1.2 : 0, sign: !(car?.kit || hung)?.ram, own: ride?.own, need: ride?.need(run), grasp, seen: feel.car ? SEEN + 1.5 : 0 });
     mob.size(tall);
     ride?.meet(run, mob, [root.children[0], dome, ...field.children]);
   }
   const lean = engine ? 0.2 : rides ? 0.13 : 0;
   // Steam that stands before his eyes when it boils over: behind it one picture becomes the other.
-  const veil = new T.Sprite(new T.SpriteMaterial({ map: soft, color: 0xf2f5f3, transparent: true, opacity: 0, depthWrite: false, depthTest: false, fog: false }));
-  veil.scale.setScalar(9);
+  const veil = new T.Sprite(new T.SpriteMaterial({ map: canvas(64, 64, (c, n) => { const g = c.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); g.addColorStop(0, "#fff"); g.addColorStop(0.55, "#fff"); g.addColorStop(1, "#fff0"); c.fillStyle = g; c.fillRect(0, 0, n, n); }), color: 0xf2f5f3, transparent: true, opacity: 0, depthWrite: false, depthTest: false, fog: false }));
+  junk.push(veil.material.map);
+  veil.scale.setScalar(7);
   veil.position.z = -1.2;
   veil.renderOrder = 20;
   veil.visible = false;
   cam.add(veil);
-  let mist = 0;
+  let mist = 0, wreck = null, back8 = 9;
   let kick = 0, thrust = 0, step = 0, sway = 0, clock = 0, shake = 0, jolt = 0, hop = 0, roll = 0, tall = 390, down = 0, bump = 0, fallen = 0, flat = 0, revs = 0, dead = null;
   // What was hit and flies: straw and boards go to pieces, a wreck turns over and lies there.
   const thrown = [];
@@ -302,16 +310,14 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     jolt = Math.max(0, jolt - dt * 1.9);
     bump = Math.max(0, bump - dt * 3.4);
     const bob = engine ? (Math.sin(m * 0.83) * 0.014 + Math.sin(m * 2.1) * 0.007) * (steady ? 0.3 : 1) - 0.1 + Math.sin(bump * P) * 0.05 : Math.abs(Math.sin(step)) * 0.035 * (steady ? 0.3 : 1), trip = Math.sin(Math.min(1, (1 - jolt) * 1.25) * P) * (jolt > 0 ? 1 : 0);
-    if (dash) {
-      // The petrol goes down with the way: half of it there, half of it back.
-      const wide = dash.move(run, dt, cam, play, (back ? 0.5 : 0) + 0.46 * (m / length)), fov = 66 + (steady ? wide * 0.4 : wide);
-      if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = fov; cam.updateProjectionMatrix(); }
-      mist = dash.fog;
-    } else {
+    if (dash) { dash.move(run, dt, cam); mist = dash.fog; } else {
     cam.position.set(x + Math.sin(clock * 53) * shake * 0.05, EYE + bob + Math.sin(clock * 47) * shake * 0.04 + trip * (hop ? 0.28 : -0.22), z);
     cam.rotation.set(-0.055 - tend * 0.05 + kick * 0.018 - trip * (hop ? 0.1 : 0.17) - Math.sin(bump * P) * 0.035, 0, roll + trip * 0.05 * (hop ? 1 : -1), "YXZ");
-      mist = Math.max(0, mist - dt * 0.9);
+      mist = Math.max(0, mist - dt * (wreck ? 1.5 : 0.9));
+      // He runs already, his head is still turned back: there it stands in its steam. Then he looks where he goes.
+      if (back8 < GLANCE[1]) { back8 += dt; const u = 1 - Math.min(1, Math.max(0, (back8 - GLANCE[0]) / (GLANCE[1] - GLANCE[0]))), e = u * u * (3 - 2 * u); cam.rotation.y = P * 0.97 * e; cam.rotation.x -= 0.05 * e; cam.position.x += 0.35 * e; }
     }
+    if (wreck) { wreck.stands(dt); if (z - wreck.body.parent.position.z < -60) { scene.remove(wreck.all); wreck.clear(); dispose(wreck.all); wreck = null; } }
     veil.visible = mist > 0.01;
     veil.material.opacity = Math.min(1, mist * 1.5);
     // Thrown off: over the handlebar into the grass, he looks at the sky, and gets up again.
@@ -330,16 +336,18 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
       cam.rotation.set(cam.rotation.x + lies * 0.36, dead.side * lies * -0.35, cam.rotation.z + dead.side * lies * (steady ? 0.5 : 1.05), "YXZ");
       fallen = Math.max(fallen, lies);
     }
-    lawn.move(x, z, m, !!ride?.looks);
-    U.focus.value[0].set(x, 0, z, 0);
+    // Grass grows from where the picture begins, and no longer where his wheels are. He sees the edge of the world from higher up.
+    const near = out ? cam.position.z - 1.8 - z : 0, eye = out ? cam.position.y : EYE, lag = out ? cam.position.z - z : 0;
+    lawn.move(x, z, m, near);
+    if (!out) U.focus.value[0].set(x, 0, z, 0);
     for (const v of sights) v.o.visible = v.goal ? length - m < near41 : z - v.edge < BLIND;
-    far.position.set(x * 0.94, 0, z);
-    dome.position.set(x * 0.06, EYE, 0);
+    if (out) far.position.set(cam.position.x * 0.94, 0, cam.position.z); else far.position.set(x * 0.94, 0, z);
+    dome.position.set(x * 0.06, eye, 0);
     // The lights of the place he runs to come closer, everything behind them hardly moves.
     const rest = Math.max(4, length - m), k = Math.min(1, 40 / (rest + 14)), side = back ? -1 : 1, gx = side * (7 - 2 * k) - x * k * 0.7;
     // The shape is as large and in the same place as the real thing as soon as that is near enough. Then it fades.
-    const end = goalAt, near = 46 / (rest + 6), size = feel.engine ? near * (1 + 0.27 * Math.max(0, Math.min(1, (rest - near41) / 60))) : Math.max(0.55 + 0.6 * k, near);
-    goal.position.set(end.at * size - x * near * 1.174 + x * 0.06, 1.65 - 2.25 * size, -54);
+    const end = goalAt, big = 46 / (rest + 6 + lag), size = feel.engine ? big * (1 + 0.27 * Math.max(0, Math.min(1, (rest - near41) / 60))) : Math.max(0.55 + 0.6 * k, big);
+    goal.position.set(end.at * size - x * big * 1.174 + x * 0.06, eye - 2.25 * size - ((eye - 1.65) * 54) / (rest + 6 + lag), -54);
     goal.scale.setScalar((size * end.wide) / 26);
     // Most shapes fade behind the real thing. A wide front is simply replaced by it.
     goal.visible = !(end.swap && rest < near41);
@@ -419,8 +427,8 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     // The knife is in his hand while he is held, and strikes once.
     thrust = Math.max(0, thrust - dt * 3.2);
     blade.visible = (!!run.held && run.knife > 0) || thrust > 0;
-    right.visible = !blade.visible && fallen < 0.4 && !dash;
-    left.visible = fallen < 0.4 && !dash;
+    right.visible = !blade.visible && fallen < 0.4 && !dash && back8 >= GLANCE[1];
+    left.visible = fallen < 0.4 && !dash && back8 >= GLANCE[1];
     const hit = thrust > 0 ? Math.sin(Math.min(1, (1 - thrust) * 2.2) * P) : 0;
     blade.position.set(0.27 * wide - hit * 0.2, -0.17 + hit * 0.05 + Math.sin(clock * 9) * 0.006, -0.5 - hit * 0.24);
     blade.rotation.set(0.5 - hit * 0.35, 0.35 + hit * 0.2, 0);
@@ -435,7 +443,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
       left.visible = false;
       if (grasp.dead) blade.visible = right.visible = false;
     }
-    if (out) { out.move(run, dt, cam, dash ? dash.body.position.z : z, clock, shake); if (bike) bike.all.visible = false; left.visible = right.visible = false; far.position.set(cam.position.x * 0.94, 0, cam.position.z); }
+    if (out && !dash) { out.move(run, dt, cam, z, clock, shake); if (bike) bike.all.visible = false; left.visible = right.visible = false; far.position.set(cam.position.x * 0.94, 0, cam.position.z); }
     mob?.move(run, dt, clock);
     lost?.move(run, dt, { left, right, busy: !!dash || !!dead || !!run.held || fallen > 0.4 });
   }
@@ -463,12 +471,12 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     get gone() { return grasp.dead; },
     // The car, as long as he sits in it, see dash.js.
     get dash() { return dash; }, smash,
-    // It has broken down, and he is out of it: nothing but the road, his feet, and what he has in his hands.
+    // It has broken down, and he is out of it: nothing but the road, his feet, and what he has in his hands. It stands there, and he looks back at it once.
     alight() {
-      scene.remove(dash.root, dash.beams, dash.pool, dash.bits);
-      dash.clear();
-      dispose(dash.root);
-      dash = null;
+      wreck = dash;
+      wreck.leave();
+      out = dash = null;
+      back8 = steady ? 9 : 0;
       feel = RUN;
       BLIND = feel.appear * 2.1;
       near41 = SAME;
@@ -496,6 +504,6 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     // Where a zombie is on the picture, from -1 to 1. Outside of that he needs an arrow.
     side(f) { A.set(f.x, 1.1, -f.z).project(cam); return A.x; },
     size(w, h) { tall = h * (globalThis.devicePixelRatio || 1); cam.aspect = w / h; cam.updateProjectionMatrix(); mob?.size(tall); },
-    clear() { ride?.clear(); lost?.clear(); bike?.drop?.(); dash?.clear(); mob?.clear(); lawn.mesh.geometry.dispose(); dispose(scene); scene.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); soft.dispose(); junk.forEach((t) => t.dispose()); },
+    clear() { ride?.clear(); lost?.clear(); bike?.drop?.(); dash?.clear(); wreck?.clear(); mob?.clear(); lawn.mesh.geometry.dispose(); dispose(scene); scene.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); soft.dispose(); junk.forEach((t) => t.dispose()); },
   };
 }
