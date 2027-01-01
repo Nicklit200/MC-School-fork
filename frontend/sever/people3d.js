@@ -56,7 +56,7 @@ export class Frame extends T.Skeleton {
     const b = this.bones;
     for (let i = 1; i < N; i++) {
       const own = b[i], q = turn.identity().slerp(own.quaternion, 0.5), s = 1 + SWELL[i] * 2 * hypot(q.x, q.z);
-      b[half(i)].matrixWorld.compose(own.position, q, wide.set(s, 1, s)).premultiply(b[JOINTS[i][1]].matrixWorld);
+      b[half(i)].matrixWorld.compose(own.position, q, wide.set(s, 1, s)).premultiply(own.parent.matrixWorld);
     }
     super.update();
     this.boneMatrices.set(this.look, LOOK * 16);

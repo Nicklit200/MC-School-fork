@@ -48,18 +48,24 @@ function fabric() {
 // ---------- a body ----------
 const v = new T.Vector3(), n = new T.Vector3(), o = new T.Vector3(), c = new T.Color();
 // who: { lady, wear: { skin, body, legs, feet, head, hair, hands ...: name }, dye: { skin, body, ...: colour, or [colour, how much it shines] }, torn:
-// { body, legs, feet, head: 1 or 2 }, shirt: what is below, size: { torso: [across, up, deep], ... }, bend: how far he is bent forward, more: { name: [joint, x, y, z] } }.
+// { body, legs, feet, head: 1 or 2 }, shirt: what is below, bend: how far he is bent forward, size: { torso: [across, up, deep], ... }: low for both arms,
+// low0 only for the one on the side of -x, more: { name: [joint, x, y, z] }: a joint of his own, on one of the usual ones or on one named before
+// it, hang: { head: [joint, x, y, z] }: his head sits somewhere else, on a long neck }.
 function make(who) {
   const words = new Set([who.lady ? "sex:lady" : "sex:man", ...Object.entries(who.wear).flatMap(([slot, k]) => [k].flat().map((k) => slot + ":" + k))]);
   for (const slot of ["body", "legs", "feet", "head", "hair", "hands"]) if (!who.wear[slot]) words.add(slot + ":none");
   const worn = kit.list.filter((p) => fits(p.on, words)), pos = kit.pos[who.lady ? 1 : 0], nor = kit.nor[who.lady ? 1 : 0];
   // Where his joints are with his measures: everything hangs on the one before it.
-  const size = JOINTS.map((_, i) => who.size?.[NAME[i]] || [1, 1, 1]), at = JOINTS.map(([, , ...p]) => p), to = [];
+  const size = JOINTS.map(([name], i) => who.size?.[name] || who.size?.[NAME[i]] || [1, 1, 1]), at = JOINTS.map(([, , ...p]) => p), to = [];
   JOINTS.forEach(([, on], i) => (to[i] = on < 0 ? [at[i][0], at[i][1], at[i][2]] : at[i].map((q, k) => to[on][k] + (q - at[on][k]) * size[on][k])));
   // With longer legs he stands higher.
   const sole = to[10][1] - at[10][1] * size[10][1];
   for (const p of to) p[1] -= sole;
-  const more = Object.entries(who.more || {}), extra = more.map(([, [on, ...p]]) => { const i = JOINTS.findIndex(([name]) => name === on); return { i, p: p.map((q, k) => to[i][k] + (q - at[i][k]) * size[i][k]) }; });
+  // on: what it hangs on, i: the usual joint at the end of that line, whose measures count.
+  const more = Object.entries(who.more || {}), extra = [], find = (on) => { const i = JOINTS.findIndex(([name]) => name === on); return i < 0 ? MORE + more.findIndex(([k]) => k === on) : i; }, place3 = ([on, ...p]) => { const o = find(on), i = o < N ? o : extra[o - MORE].i; return { on: o, i, p: p.map((q, k) => to[i][k] + (q - at[i][k]) * size[i][k]) }; };
+  for (const [, l] of more) extra.push(place3(l));
+  const hung = {};
+  for (const [name, l] of Object.entries(who.hang || {})) { const i = find(name), { on, p } = place3(l); to[i] = p; hung[i] = on; }
   // A corner goes where its bones take it.
   const move = (out, i, w, p) => { const [a, b] = i < N ? [i, i] : i < LOOK ? [i - N + 1, JOINTS[i - N + 1][1]] : [-1, -1]; if (a < 0) { const e = extra[i - MORE], j = e?.i ?? 1; out.x += w * (p.x - at[j][0] + to[j][0]); out.y += w * (p.y - at[j][1] + to[j][1]); out.z += w * (p.z - at[j][2] + to[j][2]); return; } for (const j of [a, b]) { out.x += w * 0.5 * (to[j][0] + (p.x - at[j][0]) * size[j][0]); out.y += w * 0.5 * (to[j][1] + (p.y - at[j][1]) * size[j][1]); out.z += w * 0.5 * (to[j][2] + (p.z - at[j][2]) * size[j][2]); } };
   const map = new Map(), P = [], D = [], U = [], I = [], W = [], C = [], M = [], tri = [];
@@ -87,7 +93,7 @@ function make(who) {
   const place = (p) => new T.Matrix4().makeTranslation(-p[0], -p[1], -p[2]), look = new Float32Array(16), under = (hex, i) => c.setHex([hex ?? 0].flat()[0]).toArray(look, i);
   under(who.dye.skin, 0); under(who.dye.hair, 4); under(who.shirt ?? who.dye.skin, 8);
   look[3] = who.torn?.body || 0; look[7] = who.torn?.legs || 0; look[11] = who.torn?.feet || 0; look[15] = who.torn?.head || 0;
-  return { g, to, extra, names: more.map(([k]) => k), look, bend: who.bend || 0, inverse: [...to.map(place), ...to.slice(1).map(place), new T.Matrix4(), ...extra.map((e) => place(e.p))] };
+  return { g, to, extra, hung, names: more.map(([k]) => k), look, bend: who.bend || 0, inverse: [...to.map(place), ...to.slice(1).map(place), new T.Matrix4(), ...extra.map((e) => place(e.p))] };
 }
 
 // ---------- everybody ----------
@@ -98,9 +104,11 @@ export function figure(key, who) {
   if (!there()) return null;
   let b = bodies.get(key);
   if (!b) bodies.set(key, (b = make(who())));
-  const g = new T.Group(), bones = JOINTS.map(([name, on], i) => { const p = b.to[i], q = b.to[on] || [0, 0, 0], j = new T.Bone(); j.name = name; j.position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); return j; });
-  JOINTS.forEach(([, on], i) => (on < 0 ? g : bones[on]).add(bones[i]));
-  const between = Array.from({ length: N }, () => { const j = new T.Bone(); j.matrixAutoUpdate = false; return j; }), more = b.extra.map((e, k) => { const j = new T.Bone(), q = b.to[e.i]; j.name = b.names[k]; j.position.set(e.p[0] - q[0], e.p[1] - q[1], e.p[2] - q[2]); bones[e.i].add(j); return j; });
+  const g = new T.Group(), named = (name) => { const j = new T.Bone(); j.name = name; return j; }, bones = JOINTS.map(([name]) => named(name)), more = b.names.map(named), spot = (i) => (i < 0 ? [0, 0, 0] : i < N ? b.to[i] : b.extra[i - MORE].p);
+  const put = (j, i, on) => { const p = spot(i), q = spot(on); j.position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); (on < 0 ? g : bones[on] || more[on - MORE]).add(j); };
+  JOINTS.forEach(([, on], i) => put(bones[i], i, b.hung[i] ?? on));
+  more.forEach((j, k) => put(j, MORE + k, b.extra[k].on));
+  const between = Array.from({ length: N }, () => { const j = new T.Bone(); j.matrixAutoUpdate = false; return j; });
   const m = new T.SkinnedMesh(b.g, fabric());
   m.bind(new Frame([...bones, ...between, ...more], b.look, b.inverse), new T.Matrix4());
   Object.assign(m, { castShadow: true, receiveShadow: true, frustumCulled: false, customDepthMaterial: SHADE });
