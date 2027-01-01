@@ -7,6 +7,7 @@ import { createMob } from "./mob.js";
 import { handlebar } from "./handlebar.js";
 import { cockpit } from "./cockpit.js";
 import { createDash } from "./dash.js";
+import { createFogpack } from "./fogpack.js";
 import { kit } from "./roadside/kit.js";
 import { ENDS, raise, shape } from "./roadside/ends.js";
 import { SIDES } from "./roadside/index.js";
@@ -421,8 +422,10 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     blade.rotation.set(0.5 - hit * 0.35, 0.35 + hit * 0.2, 0);
     if (ride && !dead) fallen = Math.max(fallen, ride.move(run, dt, clock, { left, right }));
     mob?.move(run, dt, clock);
+    lost?.move(run, dt, { left, right, busy: !!dash || !!dead || !!run.held || fallen > 0.4 });
   }
   const A = new T.Vector3(), B = new T.Vector3();
+  let lost = null;
   return {
     scene, cam, faces, meet, move, ride,
     // run and f: the one he aimed at. The last shot of a gun is the end of it.
@@ -463,6 +466,9 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     // The last of all pictures. side: where the one was who has got him, he falls to the other one.
     die(side) { dead = { t: 0, side: -side || 1 }; shake = 1; },
     get revs() { return revs; },
+    // The backpack he has lost stands beside this road, see fogpack.js. at: run.pack, kind: which one it is.
+    stray(at, kind) { lost = createFogpack({ scene, cam, at, kind, low: mild, steady }); },
+    get pack() { return lost; },
     // He has run into something: over a low thing he hops, a high one stops him.
     trip(high) { jolt = 1; hop = high ? 0 : 1; if (high) shake = Math.max(shake, 0.7); },
     get drawn() { return mob?.drawn || 0; },
@@ -471,6 +477,6 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     // Where a zombie is on the picture, from -1 to 1. Outside of that he needs an arrow.
     side(f) { A.set(f.x, 1.1, -f.z).project(cam); return A.x; },
     size(w, h) { tall = h * (globalThis.devicePixelRatio || 1); cam.aspect = w / h; cam.updateProjectionMatrix(); mob?.size(tall); },
-    clear() { ride?.clear(); bike?.drop?.(); dash?.clear(); mob?.clear(); lawn.mesh.geometry.dispose(); dispose(scene); scene.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); soft.dispose(); junk.forEach((t) => t.dispose()); },
+    clear() { ride?.clear(); lost?.clear(); bike?.drop?.(); dash?.clear(); mob?.clear(); lawn.mesh.geometry.dispose(); dispose(scene); scene.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); soft.dispose(); junk.forEach((t) => t.dispose()); },
   };
 }

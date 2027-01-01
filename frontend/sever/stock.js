@@ -4,6 +4,7 @@
 import { BUILDS, ITEMS, LEVELS, RECIPES, WEARS } from "./data.js";
 import { STORE, count, give, hasOne, make, missing, note, put, slotCount, staffed, take, tidy } from "./inventory.js";
 import { runs } from "./grom.js";
+import { atHome } from "./fallen.js";
 import { knows as drawn } from "./prints.js";
 import { leftOf } from "./table.js";
 import { twins } from "./skills.js";
@@ -75,14 +76,15 @@ export function pack(s) {
 // What of all that he has on him, or in the box of what he rides, would go: [thing, how many]. Nothing is moved by this.
 export function spoils(s) { const t = JSON.parse(JSON.stringify(s)); Object.assign(t, { chest: [] }); return unload(t).moved; }
 // What he rides has a box: whose it is, and what lies in it.
-export const loads = (s) => ({ bike: s.built.find((b) => b.t === "bike")?.store, moto: s.built.find((b) => b.t === "moto")?.store, grom: runs(s) ? s.truck : null });
+// fallen: the backpack he has fetched back and that lies beside him in the yard.
+export const loads = (s) => ({ bike: s.built.find((b) => b.t === "bike")?.store, moto: s.built.find((b) => b.t === "moto")?.store, grom: runs(s) ? s.truck : null, fallen: atHome(s) });
 // The same and the boot of the car before it runs, as soon as he has looked into it: everywhere in the yard where something of his can lie.
 export const boxes = (s) => ({ ...loads(s), grom: runs(s) || s.count?.["open:truck"] ? s.truck : null });
 // What he has put into such a box at home himself stays in it when he goes and when he comes back. s.stays says how much of what that is,
 // for every box: what he brings home in it lies there on top of that. fn: what his hand does with the boxes at home.
 export function packed(s, fn) {
   if (s.zone) return fn();
-  const was = Object.entries(loads(s)).filter(([, l]) => l).map(([id, l]) => [id, l, tally(l)]), got = fn();
+  const was = Object.entries(loads(s)).filter(([id, l]) => l && id !== "fallen").map(([id, l]) => [id, l, tally(l)]), got = fn();
   for (const [id, list, old] of was) {
     const now = tally(list), own = s.stays?.[id] || {}, out = {};
     for (const k of Object.keys(now)) {
@@ -125,6 +127,7 @@ export function unload(s, all = false) {
   // Out of the boxes goes what he has brought in them, and with all of it what he had put there himself as well. The boot of the car is
   // one of them since it runs, before that it is a box in the yard like any other.
   for (const [id, box] of Object.entries(loads(s))) {
+    if (id === "fallen") continue;
     const mine = all ? {} : { ...s.stays?.[id] };
     box?.forEach((o, i) => {
       if (!o) return;
@@ -133,6 +136,11 @@ export function unload(s, all = false) {
       if (stay < o.n) away(box, i, o.n - stay, { bike: "trunk", moto: "moto", grom: "grom" }[id]);
     });
   }
+  // And the backpack he has fetched back, see fallen.js: on his back with it if he has none, and when it is empty it is gone.
+  const own = atHome(s), pack = own && !s.gear.back ? own.findIndex((o) => ITEMS[o?.k]?.slot === "back") : -1;
+  if (pack >= 0) { s.gear.back = own[pack]; moved[own[pack].k] = (moved[own[pack].k] || 0) + 1; own[pack] = null; }
+  own?.forEach((o, i) => { if (o) away(own, i, o.n); });
+  if (own && !own.some(Boolean)) delete s.fallen;
   if (all) delete s.stays; else delete s.took;
   return { moved: Object.entries(moved), lack: [...lack] };
 }

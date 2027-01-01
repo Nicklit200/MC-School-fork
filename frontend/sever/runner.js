@@ -3,14 +3,16 @@ import { createFog } from "./fog.js";
 import { createGlass } from "./chaseglass.js";
 import { FIRE, RUN, canShoot, feelOf, finishRun, foesOf, left, startRun, stepRun } from "./roads.js";
 import { bar, saying, shade } from "./clearing.js";
-import { glyph } from "./icons.js";
+import { flareSign, glyph } from "./icons.js";
 import { play } from "./sound.js";
 import { rev } from "./fogsound.js";
 import { v8 } from "./roar.js";
 import { break8 } from "./ramming.js";
 import "./howls.js";
+import "./flaresound.js";
 import { num } from "./guns.js";
 import { fleet } from "./skills.js";
+import { room, stand } from "./wayside.js";
 
 // Half of the screen is a direction. A narrow strip in the middle means straight on.
 export const sideOf = (x, w) => { const u = x / w - 0.5; return Math.abs(u) < 0.03 ? 0 : Math.sign(u); };
@@ -48,6 +50,17 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
   const teach = (k, text, sec = 4) => { const c = s?.count; if (!c || c["met:run:" + k]) return false; c["met:run:" + k] = 1; say(text, sec); return true; };
   // On the bicycle and on the motorcycle they come after him: what his thumbs do then is told by chaseglass.js.
   const ride = run.chase ? createGlass({ run, view, box, play, say, teach, engine, onHurt, lose: (n) => lose(n), slowly: (sec) => { if (!steady) slow = Math.max(slow, sec); } }) : null;
+  // The backpack he has lost stands beside this road, and he is told so before the first step. at: where, { m, x } as they are written down, see
+  // wayside.js, look: which one it is, see flare.js, then: he has it.
+  let mine = null;
+  function stray(at, look, then) {
+    mine = { look, then };
+    run.pack = stand(run, road, at);
+    room(run, run.foes);
+    view.stray(run.pack, look);
+    R.compile(view.scene, view.cam);
+    $(".way .line").insertAdjacentHTML("beforeend", '<s class="flare" style="left:' + (100 * run.pack.m) / road.length + '%">' + flareSign() + "</s>");
+  }
   // The word flies up where the bullet went past.
   function miss(f) { const el = document.createElement("span"), [x, y] = view.spot(f, innerWidth, innerHeight); el.className = "miss"; el.textContent = "Мимо"; el.style.left = x + "px"; el.style.top = Math.max(60, y) + "px"; box.append(el); setTimeout(() => el.remove(), 900); }
 
@@ -165,6 +178,8 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
   const voice = (name, v, pan, rest) => { if (run.t < hush) return; hush = run.t + rest; play(name, v, undefined, pan); };
   function event(e) {
     const f = e.id ? run.near.find((o) => o.id === e.id) || run.foes.find((o) => o.id === e.id) : null, pan = f ? Math.max(-0.95, Math.min(0.95, (f.x - run.x) / 7)) : 0;
+    // He has it back. The flare stays where it is, behind him.
+    if (e.t === "pack") { view.pack.take(); play("strap"); try { navigator.vibrate?.(26); } catch { /* Not everywhere. */ } say(mine.look ? "Рюкзак у вас!" : "Вещи у вас!", 2.4); return void mine.then(); }
     if (f && ["hurt", "ram", "thrown", "grip", "claw"].includes(e.t)) bitten = Math.sign(pan);
     if (ride) { if (e.t === "thrown") seized(); if (ride.event(e, f)) return; }
     if (e.t === "seen" && f.look === "bloater" && gun && armed()) teach("bloater", "Бурдюк: выстрел издали, и он снесёт всех рядом");
@@ -330,7 +345,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
       if (stepped && !(run.wait > 0 && run.wait < 0.3)) wantShot = null;
     }
     if (closed) return;
-    if (!paused && !over) { if (!seated()) heart(dt); if (wheels && run.by !== "foot") rush(); if (seated()) { if (!run.wreck) v8(view.dash.revs, { load: run.pace < 0.9 || run.car.boost ? 1 : 0.55, blower: !!run.car.kit.turbo }); } else if (engine && run.by !== "foot") rev(run.off ? (run.off.t > 1.4 ? 0.1 : 0) : Math.min(1.25, 0.12 + view.revs * 0.88 + (run.trim?.boost > 0 ? 0.3 : 0)), run.pace, Math.abs(run.vx) / feel.strafe); }
+    if (!paused && !over) { if (run.pack) fizz(); if (!seated()) heart(dt); if (wheels && run.by !== "foot") rush(); if (seated()) { if (!run.wreck) v8(view.dash.revs, { load: run.pace < 0.9 || run.car.boost ? 1 : 0.55, blower: !!run.car.kit.turbo }); } else if (engine && run.by !== "foot") rev(run.off ? (run.off.t > 1.4 ? 0.1 : 0) : Math.min(1.25, 0.12 + view.revs * 0.88 + (run.trim?.boost > 0 ? 0.3 : 0)), run.pace, Math.abs(run.vx) / feel.strafe); }
     if (grown) grow(dt);
     view.move(run, paused ? 0 : dt * (slow > 0 ? 0.42 : 1));
     view.ride?.mirror(R);
@@ -346,6 +361,9 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     fear += (Math.min(1, n / 3 + (run.hp / run.max < 0.36 ? 0.35 : 0)) - fear) * Math.min(1, dt * 3);
     if (fear > 0.22 && run.t > beatAt) { beatAt = run.t + 0.86 - fear * 0.42; play("heart", 0.35 + fear * 0.65); }
   }
+  // The flare hisses: louder the nearer he is, and from its side.
+  let hissAt = 0;
+  function fizz() { const p = run.pack, d = Math.hypot(p.m - run.m, p.x - run.x); if (!p.got && p.m - run.m > 8 && p.m - run.m < feel.appear * 1.5) teach("pack", mine.look ? "Красный дым: ваш рюкзак. Пробегите рядом" : "Красный дым: ваши вещи. Пробегите рядом"); if (d < 16 && run.t > hissAt) { hissAt = run.t + 0.3; play("flare", (1 - d / 16) ** 1.5, undefined, Math.max(-0.8, Math.min(0.8, (p.x - run.x) / 4))); } }
   // On wheels the wind blows in his ears, and somebody who runs beside him can be heard breathing.
   let gustAt = 1.5;
   function rush() {
@@ -366,6 +384,8 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     $(".way .line i").style.width = (p * 100).toFixed(1) + "%";
     // Red is only where somebody still waits, and nowhere any more when he has got the last of them.
     dots.forEach((d, i) => d.classList.toggle("off", marks[i].m < run.m || run.free || !quietAt[road.groups.indexOf(marks[i].g)]));
+    // Where his backpack stands. What he has he looks for no more, and what lies behind him stays for the next time.
+    if (run.pack) { const c = $(".way .flare").classList; c.toggle("got", run.pack.got); c.toggle("off", !run.pack.got && run.m > run.pack.m + 2); }
     const fire = $(".fire"), blaze = torch();
     fire.hidden = !gun || over || !!run.off || inside || tour;
     const hot = $(".boost");
@@ -408,5 +428,5 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     $(".grip").hidden = !run.held;
     if (run.held) $(".grip .v").style.strokeDashoffset = String(289 * (run.held.t / RUN.hold));
   }
-  return { run, view, frame, act, end, get paused() { return paused; }, get over() { return over; }, foesOf };
+  return { run, view, frame, stray, act, end, get paused() { return paused; }, get over() { return over; }, foesOf };
 }

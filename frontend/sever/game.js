@@ -26,6 +26,8 @@ import { FROM } from "./data.js";
 import { createParts } from "./parts.js";
 import { lighten } from "./pack.js";
 import { createDropped } from "./dropped.js";
+import { createBackpack } from "./backpack.js";
+import * as stray from "./fallen.js";
 import { createWear, endOf, harm, ragged, soundOf, tear, toneOf } from "./wear.js";
 import { PAUSE, bestGun, broke, calm, isGun, low, num, rateOf, salvage, shotsOf, spareGun, sureOf, wanted } from "./guns.js";
 import { createRunner } from "./runner.js";
@@ -353,6 +355,7 @@ function changed(force) {
   s.hp = Math.min(s.hp, maxHp(s));
   restock();
   racks.sync();
+  backpack.sync();
   hudAt = 0;
   quests();
   parts.tell();
@@ -564,6 +567,7 @@ function load(arrive, keep) {
   kinds.clear();
   circuit.enter();
   dropped.enter();
+  backpack.enter();
   happening.enter();
   if (arrive) attend();
   floorY = world.floor(s.x, s.z, s.l || 0);
@@ -630,6 +634,7 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
   play("open");
   try { await Promise.all([Promise.race([loadArt(sharp()), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 60000))]), new Promise((go) => setTimeout(go, 420))]); } catch {
     if (await renew(i, trial && { road: road.id, trial }, goal2)) return;
+    stray.leave(s);
     veil.className = "";
     away = paused = false;
     stays();
@@ -638,6 +643,8 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
   // On whatever he sits, and where that has broken down he goes on foot, also when he tries once more.
   const by = trial ? trial.by || "" : s.riding && !(s.riding === "grom" && s.grom.hp <= 0) ? s.riding : "foot", has = hands(), k = trial ? trial.gun : has.gun, it = ITEMS[k], cure = trial ? trial.balm : remedyOf();
   let loads = trial ? trial.shots || 0 : has.shots, cures = cure?.n || 0;
+  // Which of the lines on the map he runs along, and whether the backpack he has lost stands beside it, see fallen.js.
+  const line = trial ? null : stray.lineOf(s, i, road, goal2);
   // Both pictures at once are too much for a phone: the place he leaves is put away.
   world.clear();
   $("tip").textContent = "";
@@ -648,7 +655,7 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
     // What the car has lost is lost at once.
     onDent(hp) { if (trial) return; dents(s, hp); save(); },
     // The arrival is written down together with the finish: the page may be gone before he taps on.
-    keep: () => { if (!trial) { bound(i, goal2); save(); } return !!trial || storage; },
+    keep: () => { if (!trial) { if (stray.passing(s, s.zone, i, goal2, road) === "then") stray.pickUp(s); bound(i, goal2); save(); } return !!trial || storage; },
     gun: k, art: k ? panel.art(k) : "", sound: it?.sound || (it?.spread ? "blast" : "shot"), quiet: !!it?.quiet,
     shots: () => loads, few: it ? it.wear / 5 : 0, aim: k ? (part) => sureOf(s, k, part) : null, rate: k ? rateOf(s, k, RUN.rate) : 0, calm: calm(s, PAUSE) ? PAUSE : 0, knife: trial ? trial.knife : has.knife,
     balm: cure ? { art: panel.art(cure.k), hp: cureOf(s, cure.k), long: skill.tend(s, ITEMS[cure.k].tend || RUN.salve), left: () => cures } : null,
@@ -658,7 +665,7 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
     onShot() { if (trial) return void loads--; const had = loads; if (spend(s)) salvage(s, k, true); loads = s.gear.gun?.w || 0; note(s, "shot"); save(); return loads === had; },
     onHurt(hp, up) { if (trial) return; if (!up) bitten(s.hp - hp); s.hp = Math.max(1, hp); if (up) s.risen = true; save(); },
     // He is dead, and from this moment on that is so. how: how far it still was, and to where, see doom.js.
-    onLost(how) { if (!trial) doom(fogged(how), perish(true), () => runner?.end(false, "lost")); },
+    onLost(how) { if (!trial) doom(fogged(how), perish(true, stray.stretch(runner.run, road, line)), () => runner?.end(false, "lost")); },
     onHeal(hp) { cures--; if (trial) return; s.hp = hp; const at = remedy(s); if (at && !--at[0][at[1]].n) at[0][at[1]] = null; note(s, "heal"); save(); },
     onStab() { if (!trial) { s.gear.knife = null; save(); } },
     onEnd(done, how) {
@@ -680,6 +687,8 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
       load(!trial);
       if (!trial) [s.x, s.z] = s.zone ? world.start : ARRIVE;
       unstick(s);
+      // What he had picked up before he turned round has come back with him.
+      if (!trial && s.fallen?.got) backpack.arrive(s.zone ? world.start : ARRIVE);
       beside();
       camAt.set(s.x, 0, s.z);
       atEdge = false;
@@ -687,6 +696,8 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
       changed(true);
     },
   });
+  const lies = trial || tour ? null : stray.beside(s, road, line);
+  if (lies) runner.stray(lies, stray.lookOf(s.fallen), () => { stray.pickUp(s); save(); });
   // On a free road he is as good as there: also when the page is loaded again on the way.
   if (tour) { bound(i, goal2); save(); }
   away = false;
@@ -720,6 +731,8 @@ function travel(i, spot = null) {
   }
   // He leaves on what gets him there, wherever that stands, over a road that is not free with a canister in the tank.
   if (i !== s.zone) { sets(mountOf(s, i)); if (s.riding) event("once:rode"); mount(s, i, !!road); }
+  // Where the way is free, or somebody leads him, he takes along what he has lost there without a run.
+  if (stray.passing(s, s.zone, stop, stop === i ? spot : null, road) === "now") stray.pickUp(s);
   if (road) return void runRoad(stop, road, { back, spot: stop === i ? spot : null });
   // All of it is free. On the motorcycle or in the car he rides the last stretch, one tap takes him there at once.
   const lap = !mate && ["moto", "grom"].includes(s.riding) && i !== s.zone && leg(s, s.zone, i);
@@ -735,6 +748,7 @@ function travel(i, spot = null) {
     try { await get; } catch {
       clearTimeout(patience);
       if (await renew(i, null, spot)) return;
+      stray.leave(s);
       veil.className = "";
       away = paused = false;
       stays();
@@ -802,6 +816,8 @@ function arrive(i, spot = null) {
   if (!by || lands) unstick(s);
   lands = false;
   if (tow) repose();
+  // The backpack he has picked up on the way lies beside him now.
+  if (s.fallen?.got) backpack.arrive(!i ? ARRIVE : by === "grom" ? [s.x, s.z] : world.start, by === "grom" ? 2.2 : by ? 1.7 : undefined);
   beside();
   camAt.set(s.x, 0, s.z);
   floorY = 0;
@@ -1524,9 +1540,10 @@ function die(from) {
 // One rule for the fog and for every place out there: he is at home, what was in his backpack is gone, what he has in his hands and on
 // himself is not, and what he has come on is home as well with all that lies in its box, on the shelves by now. It is written down in
 // this very moment: when the page is loaded again nothing of it comes back. out: false when it has happened in his own yard, then he
-// keeps everything. Returns what the card has to tell: lost, home: what has got to the shelves, who: whom he had at his side.
-function perish(out) {
-  const who = mate, lost = afterDeath(s, out);
+// keeps everything. Returns what the card has to tell: lost, home: what has got to the shelves, who: whom he had at his side. at: where on a
+// road he has fallen, see fallen.js: there his backpack stands from now on.
+function perish(out, at = null) {
+  const who = mate, lost = afterDeath(s, out, at);
   reserve = [];
   if (!out) saddle.forget();
   siege.faint();
@@ -1596,6 +1613,8 @@ function comeTo() {
   if (home?.moved.length || home?.lack.length) brought(home);
   else banner("Дом", ZONES[0].name);
   laden = 0.45;
+  // The first time he thinks of what he has left out there. Later he knows where to look for it.
+  if (s.fallen && !s.count["told:stray"]) { s.count["told:stray"] = 1; setTimeout(() => speak(stray.lookOf(s.fallen) ? "Рюкзак остался там. Он отмечен на карте." : "Вещи остались там. Они отмечены на карте."), 3200); }
   changed(true);
   veil.className = "";
 }
@@ -1687,6 +1706,7 @@ function use(o, own) {
   if (o.piece) return void (job = { o, t: 0, long: 2.2, sound: "rummage", loud: 4, word: LIE[o.piece].busy, done: () => parts.lift(o) });
   if (o.t === "find") return search(o);
   if (o.fell) return dropped.take(o);
+  if (o.stray) return backpack.open(auto);
   if (o.t === "corpse" || o.store || o.loot) return openStore(o);
   if (torn(o)) return mendFence(o);
   if (o.sill) return void (o.empty || breakIn(o));
@@ -2237,6 +2257,8 @@ const workshop = createWorkshop({
 function rest() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = other = using = firing = false; job = way = null; power.stop(); }
 // What he had no room for out there lies on the ground, see dropped.js.
 const dropped = createDropped({ s, play, fail, changed, gain, finish: (o) => finish(o), give: (k, n, w) => give(s, k, n, w), get facing() { return facing; }, get world() { return world; } });
+// The backpack he has lost, see backpack.js.
+const backpack = createBackpack({ s, play, changed, unstick: (p) => unstick(p), finish: (o) => finish(o), had: () => tally(s.bag), onwards: (had) => onwards(had), full() { fail("Ваш инвентарь полон"); setAuto(false); }, smoke: (pack) => setTimeout(() => { if (backpack.mark() && !paused && combat <= 0 && dist(backpack.mark()) > 3) speak(pack ? "Красный дым. Там мой рюкзак." : "Красный дым. Там мои вещи."); }, 3000), get panel() { return panel; }, get world() { return world; } });
 // The rare parts of the bicycle and the moment he finds one, see parts.js.
 const parts = createParts({ s, play, speak, changed, bring, burst, fail, art: (k) => panel.art(k), float: (text, cls, k) => float(s, text, cls, k), gain, marks: () => cars.grom, task: () => current(s)?.tasks[0].key, busy: () => !!panel.mode || placing || away || !!runner, get world() { return world; } });
 // The window of the base, and how a part of the house grows, see basewin.js and growth.js.
@@ -3579,7 +3601,7 @@ function hud() {
   $("build").classList.toggle("glow", aim.button === "build");
   const boards = (o) => o?.t === "door" || o?.kind?.boards;
   const toil = { pry: boards(job?.o) ? "Отрываю доски" : "Вскрываю ломом", grind: "Пилю решётку", dial: "Вскрываю сейф", rummage: "Обыскиваю" }[!job?.bite && job?.sound] || (job?.o.who && WORDS[job.o.t][job.bite ? "saw" : "busy"].replace("...", "")), opens = { bar: boards(near) ? "Оторвать доски ломом" : "Вскрыть ломом", saw: "Распилить решётку", safe: "Вскрыть сейф", ...circuit.says };
-  const label = cars.line ? cars.line : job ? job.word || toil || (job.rest ? "Отдыхаю" : "") : !near ? "" : near.deed ? circuit.label(near) : knocks.owns(near) ? knocks.label(near) : near.t === "saddle" || near.t === "rig" ? near.label : near.t === "pouch" ? (near.fell ? "Забрать: " : "Осмотреть: ") + near.name.toLowerCase() : near.t === "car" ? near.label + (bar ? ": " + bar.replace(/^[^:]*: /, "") : shut ? ": " + opens[shut].toLowerCase() : "") : near.piece ? LIE[near.piece].take : near.t === "patrol" ? patrol.label : said(s, near) ? said(s, near) : near.hole ? "Стена сломана: собрать" : near.ruin ? titleOf(near) + ": собрать заново" : near.t === "door" ? bar || opens[shut] : near.t === "find" ? (shut ? near.name + ": " + (bar ? bar.replace(/^[^:]*: /, "") : opens[shut].toLowerCase()) : (near.seen ? "Взять вещи: " : "Обыскать: ") + near.name.toLowerCase()) : near.t === "corpse" ? (near.empty ? "" : "Обыскать: " + near.name) : near.node ? (needs ? near.node.name + (near.node.tool === "axe" ? ": нужен топор" : ": нужна кирка") : near.node.name) : near.store === "chest" ? (near.sign ? near.name : shelfLine()) : near.who ? WORDS[near.t].enter : near.store || near.box ? near.name : { print: "Забрать часть схемы", friend: "Поговорить: " + near.name, mate: "Поднять: " + near.name, fire: "Костёр" + (pit.most(s) ? ": пожарить мясо" : count(s, "meat") ? ": нужны дрова" : ""), well: "Напиться из колодца", sofa: "Отдохнуть на диване", board: "Доска с планами дома", siren: "Сирена: позвать Орду", pot: town.said(), ...(near.t === "field" || near.t === "coop" ? { [near.t]: plots.said(near) } : {}),  radio: "Радиостанция" }[near.t] || panel.station(near.t) || (isFort(near.built) ? BUILDS[near.t].name + ": " + Math.ceil(near.built.hp) + " из " + fortHp(near.built, s) : "") || { crate: "Старый ящик", cache: "Красный ящик" }[near.t] || "";
+  const label = cars.line ? cars.line : job ? job.word || toil || (job.rest ? "Отдыхаю" : "") : !near ? "" : near.deed ? circuit.label(near) : knocks.owns(near) ? knocks.label(near) : near.t === "saddle" || near.t === "rig" || near.stray ? near.label : near.t === "pouch" ? (near.fell ? "Забрать: " : "Осмотреть: ") + near.name.toLowerCase() : near.t === "car" ? near.label + (bar ? ": " + bar.replace(/^[^:]*: /, "") : shut ? ": " + opens[shut].toLowerCase() : "") : near.piece ? LIE[near.piece].take : near.t === "patrol" ? patrol.label : said(s, near) ? said(s, near) : near.hole ? "Стена сломана: собрать" : near.ruin ? titleOf(near) + ": собрать заново" : near.t === "door" ? bar || opens[shut] : near.t === "find" ? (shut ? near.name + ": " + (bar ? bar.replace(/^[^:]*: /, "") : opens[shut].toLowerCase()) : (near.seen ? "Взять вещи: " : "Обыскать: ") + near.name.toLowerCase()) : near.t === "corpse" ? (near.empty ? "" : "Обыскать: " + near.name) : near.node ? (needs ? near.node.name + (near.node.tool === "axe" ? ": нужен топор" : ": нужна кирка") : near.node.name) : near.store === "chest" ? (near.sign ? near.name : shelfLine()) : near.who ? WORDS[near.t].enter : near.store || near.box ? near.name : { print: "Забрать часть схемы", friend: "Поговорить: " + near.name, mate: "Поднять: " + near.name, fire: "Костёр" + (pit.most(s) ? ": пожарить мясо" : count(s, "meat") ? ": нужны дрова" : ""), well: "Напиться из колодца", sofa: "Отдохнуть на диване", board: "Доска с планами дома", siren: "Сирена: позвать Орду", pot: town.said(), ...(near.t === "field" || near.t === "coop" ? { [near.t]: plots.said(near) } : {}),  radio: "Радиостанция" }[near.t] || panel.station(near.t) || (isFort(near.built) ? BUILDS[near.t].name + ": " + Math.ceil(near.built.hp) + " из " + fortHp(near.built, s) : "") || { crate: "Старый ящик", cache: "Красный ящик" }[near.t] || "";
   $("tip").textContent = label || (job ? "" : said(s, near) || (near?.t === "mine" ? mineLine(s) : near?.t === "wreck" ? takeOf(near.fill) : ""));
   // The second thing his hand can do there, in small letters.
   if ((near?.t === "car" || near?.t === "saddle" || near?.t === "rig") && near.sub && !job && !cars.line) $("tip").dataset.sub = near.sub; else delete $("tip").dataset.sub;
@@ -3674,6 +3696,8 @@ function radar() {
   // What has happened here, from the moment he knows of it.
   const what = !L && happening.mark();
   if (what) stamp(...pinned(spot(what)), HAPPENED[what.kind].icon, 40);
+  // And the backpack he has lost.
+  if (backpack.mark()) stamp(...pinned(spot(backpack.mark())), "flare", 40);
   // Whoever knocks can be seen as well: rings go out from him.
   if (den.wave) { const [x, y] = pinned(spot(den.o)); for (const u of [den.wave, den.wave - 0.28, den.wave - 0.56]) if (u > 0) { c.strokeStyle = "rgba(143,232,180," + 0.9 * (1 - u) + ")"; c.lineWidth = 4; c.beginPath(); c.arc(x, y, 12 + u * 34, 0, 7); c.stroke(); } }
   for (const v of knocks.waves) { const [x, y] = pinned(spot(v)); for (const u of [v.k, v.k - 0.28, v.k - 0.56]) if (u > 0) { c.strokeStyle = "rgba(255,214,140," + 0.9 * (1 - u) + ")"; c.lineWidth = 4; c.beginPath(); c.arc(x, y, 9 + u * 30, 0, 7); c.stroke(); } }
@@ -3802,6 +3826,7 @@ function update(dt) {
   circuit.step(dt);
   if (paused) return;
   happening.tick(dt);
+  backpack.tick(dt);
   // How he is stands over his head, or the hero would learn too late that he is in trouble.
   // Nobody walks with a hero who has nobody with him: whatever ended it, his figure goes too.
   if (mate && !s.follow) escort();
@@ -3904,6 +3929,7 @@ function animate(dt) {
   if (fire) fireLight.position.set(fire.x, 1.1, fire.z);
   // The lamps of a car light up what stands before it.
   else if (cars.lamp || saddle.lamp) { const { x, y, z, power = 11 } = cars.lamp || saddle.lamp; fireLight.intensity = power; fireLight.position.set(x, y, z); }
+  else if (backpack.lamp(fireLight)) { /* It shines there. */ }
   else if (!dark && !placing) patrol.beam(fireLight);
   // It hangs a little on the side of the camera, or he would be a black shape against his own light.
   else if (dark) { const k = torch ? torch.ahead : 0.7, q = torch ? 0.8 : 0; fireLight.position.set(s.x + Math.sin(facing) * k + q * 0.45, floorY + (torch?.high ?? 2), s.z + Math.cos(facing) * k + q); }
@@ -4063,7 +4089,7 @@ function news() {
   // His yard has become one great house: everything he had built is a part of it.
   if (estate) { list.push(["home", "Двор стал одним большим домом, всё построенное теперь его части. Новые комнаты растут сами: нажмите кнопку с домиком."]); if (estate.length) list.push(["home", "Стены и полки разобрали. На склад вернулось: " + estate.sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => ITEMS[k].name.toLowerCase() + ", " + n).join("; ") + (estate.length > 4 ? " и ещё" : "") + "."]); }
   if (died) list.push(["home", BROUGHT + ". " + LEFT + "."]);
-  if (death) list.push(["zombie", "Кто погиб вне дома, теряет теперь всё из рюкзака. Что в руках и на себе, остаётся."]);
+  if (death) list.push(["zombie", "Погибнете вне дома, и рюкзак останется там, под красным дымом. Его можно забрать."]);
   if (pack) list.push(["home", "Рюкзаки стали меньше. Что не влезло, лежит дома на полках."]);
   if (fog) list.push(["zombie", "На дорогах снова толпы зомби. Открытые места открыты."]);
   if (ride) list.push(["bike", NEWS]);
