@@ -176,6 +176,16 @@ describe('the roads for the car', () => {
     }
   })
 
+  it('nobody is stuck behind something that stands at the edge, neither in the car nor on foot', () => {
+    for (const by of ['grom', 'foot']) for (const s of [-1, 1]) {
+      const run = Object.assign(startRun({}, hospital, false, 7, { by, car: { hp: 100, kit: {} } }) as any, { next: Infinity, foes: [], near: [], things: [], m: 140 }), w = THINGS.wreck.w, W = widthAt(hospital, 170, run.feel.side), o = thing(run, 'wreck', s * (W - w * 0.6 - 0.2), 30)
+      if (run.board) run.board.gap = 1e9
+      run.x = s * W
+      const log = until(run, () => run.m > o.z + 8, { dir: s }, 20)
+      expect([run.m > o.z + 8, Math.abs(run.x) <= W + 0.2, names(log).filter((t) => t === 'crash8').length < 2], by + ' ' + s + ' ' + run.m.toFixed(0) + ' ' + run.x.toFixed(1)).toEqual([true, true, true])
+    }
+  })
+
   it('nobody jumps on a road that is free, and nobody on to a bicycle or on to him', () => {
     const s: any = { roads: { hospital: { dead: hospital.groups.flatMap((g: any) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1))) } } }
     expect([(startRun(s, hospital, false, 3, { by: 'grom', car: { hp: 100, kit: {} } }) as any).board || null, (startRun({}, ROADS.town, false, 3, { by: 'moto' }) as any).board || null, (startRun({}, hospital, false, 3, { by: 'foot' }) as any).board || null]).toEqual([null, null, null])

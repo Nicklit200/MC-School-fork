@@ -452,13 +452,15 @@ export function stepRun(run, input = {}, dt = RUN.step) {
     const dx = run.x - o.x, in0 = o.z - o.d - (feel.car ? feel.nose : 0.3);
     if (Math.abs(dx) > o.w + (feel.car ? 0.86 : 0.28) || run.m < in0 || run.m > o.z + o.d + 0.2) continue;
     if (feel.car) {
-      const end = bumped(run, o, dx, in0, m0, feel, (t, n) => more(t, null, { n, thing: o.k, high: !!o.high, side: Math.sign(o.x - run.x) || 1, o }));
+      const end = bumped(run, o, dx, in0, m0, feel, (t, n) => more(t, null, { n, thing: o.k, high: !!o.high, side: Math.sign(o.x - run.x) || 1, o }), W);
       if (o.burst && run.board) showered(run, o, (f) => drop(run, f), more);
       if (end) return out;
       continue;
     }
+    // To that side of it he goes: the nearer one, or the other one where it stands so close to the edge that nobody fits between the two.
+    const by = (Math.sign(dx) || 1) * (Math.abs(o.x + (Math.sign(dx) || 1) * (o.w + 0.29)) > W ? -1 : 1);
     // He came from the side and only brushes past it.
-    if (o.high && m0 > in0 + 0.25) { run.x = o.x + (Math.sign(dx) || 1) * (o.w + 0.29); run.vx = 0; continue; }
+    if (o.high && m0 > in0 + 0.25) { run.x = o.x + by * (o.w + 0.29); run.vx = 0; continue; }
     if (!o.bumped) {
       o.bumped = true;
       // At this speed nobody stops at a tree: it throws him like a big one does.
@@ -473,8 +475,8 @@ export function stepRun(run, input = {}, dt = RUN.step) {
     if (!o.high) { o.hit = true; continue; }
     // Something high has to be passed: he is thrown to the nearer side of it, wherever he wants to go.
     run.m = Math.min(run.m, in0);
-    run.x = x0 + (Math.sign(dx) || 1) * 5.2 * dt;
-    run.vx = (Math.sign(dx) || 1) * 2;
+    run.x = Math.max(-W, Math.min(W, x0)) + by * 5.2 * dt;
+    run.vx = by * 2;
   }
   if (grabs(run, x0, m0)) say(run, out, "pack");
   ahead(run, road, feel);
