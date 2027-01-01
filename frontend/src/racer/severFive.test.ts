@@ -73,7 +73,8 @@ describe('Sever settlement of five in the game', () => {
     g.founding.stop()
     heard.length = 0
     delete s.town
-    Object.assign(s, { zone: 0, wave: 0, folk: Object.fromEntries(who.map((k) => [k, { x: HOMES[k][0], z: HOMES[k][1], t: -9999, rot: 0 }])), built: built.map((b) => ({ rot: 0, ...b })), follow: null, chest: [], buff: null, prints: [], ...more })
+    // Nobody bangs at his doors in these tests, see severSiege.test.ts.
+    Object.assign(s, { zone: 0, wave: 0, siege: false, folk: Object.fromEntries(who.map((k) => [k, { x: HOMES[k][0], z: HOMES[k][1], t: -9999, rot: 0 }])), built: built.map((b) => ({ rot: 0, ...b })), follow: null, chest: [], buff: null, prints: [], ...more })
     delete s.village
     Object.assign(s, { orders: {}, keep: {}, stove: { t: 'stove' } })
     // What stood in a yard belongs to the great house now.

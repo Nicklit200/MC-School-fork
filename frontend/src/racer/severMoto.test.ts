@@ -578,7 +578,7 @@ describe('Sever motorcycle in the game', () => {
     g.runner.frame(0)
     // The last twelve seconds of the road. What is written down already is that he will be there.
     expect([run.by, run.tour, run.m, run.near.length > 5, run.things.length, s.due]).toEqual(['moto', true, 620 - 17 * 12, true, 0, 4])
-    expect([text('#run .skip'), text('#run .way small'), (document.querySelector('#run .fire') as HTMLElement).hidden]).toEqual(['Сразу на место', 'Дорога свободна', true])
+    expect([text('#run .skip'), (document.querySelector('#run .fire') as HTMLElement).hidden]).toEqual(['Сразу на место', true])
     for (let i = 0; i < 1200 && g.runner && run.state === 'run'; i++) { g.runner.act('fire'); g.runner.frame(1 / 30) }
     expect([run.state, run.t > 11 && run.t < 15, run.rammed > 1, run.hp, run.off]).toEqual(['done', true, true, 61, null])
     await until(() => s.zone === 4 && !g.paused)

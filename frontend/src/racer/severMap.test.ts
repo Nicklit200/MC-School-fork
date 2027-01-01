@@ -36,13 +36,13 @@ vi.mock('three', async (load) => {
   return { ...real, WebGLRenderer, TextureLoader }
 })
 
-let R: any, A: any, C: any, G: any, D: any, M: any, L: any, V: any, dice: any, inv: any
+let R: any, A: any, G: any, D: any, M: any, L: any, V: any, dice: any, inv: any
 beforeAll(async () => {
   // One after the other: the paper renderer has to be there before the first of them asks for it.
   // @ts-ignore: plain JS game modules
   R = await import('../../sever/roads.js'); D = await import('../../sever/data.js'); inv = await import('../../sever/inventory.js'); dice = await import('../../sever/dice.js')
   // @ts-ignore: plain JS game modules
-  A = await import('../../sever/atlas.js'); C = await import('../../sever/cycle.js'); G = await import('../../sever/grom.js'); L = await import('../../sever/mapland.js')
+  A = await import('../../sever/atlas.js'); G = await import('../../sever/grom.js'); L = await import('../../sever/mapland.js')
   // @ts-ignore: plain JS game modules
   V = await import('../../sever/mapview.js'); M = await import('../../sever/mapcard.js')
 }, 60000)

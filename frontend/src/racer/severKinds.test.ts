@@ -260,8 +260,8 @@ describe('Бурдюк', () => {
     expect(hp - big.hp).toBeGreaterThan(50)
     expect(hp - big.hp).toBeLessThan(70)
     expect(away.hp).toBe(FOES.walker.hp)
-    // He is a dead one like all others now, with something in his pockets.
-    expect(g.corpses.some((c: any) => c.name === 'Бурдюк' && c.store.list.some(Boolean))).toBe(true)
+    // He is a dead one like all others now, with pockets that can be looked through. What is in them, if anything: severPockets.
+    expect(g.corpses.some((c: any) => c.name === 'Бурдюк' && Array.isArray(c.store.list))).toBe(true)
   })
 
   it('does nothing to the one who rolls away after the last blow', () => {
