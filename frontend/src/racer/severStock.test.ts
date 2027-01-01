@@ -407,7 +407,8 @@ describe('Sever stations', () => {
     expect(need({ steel: 1 }, { spring: 1, disc: 1 })).toEqual({ iron: 4, log: 2, coal: 2, stone: 2 })
     // Powder comes in threes: six of it are two batches, and what is left of the second one serves the next.
     expect(need({}, { powder: 6 })).toEqual({ sulfur: 2, coal: 2 })
-    expect(need({ powder: 1 }, RECIPES.pistol.cost)).toEqual({ iron: 22, log: 14, coal: 14, copper: 6, birchlog: 1, sulfur: 2 })
+    expect(need({}, RECIPES.pistol.cost)).toEqual({ iron: 22, log: 11, coal: 12, birchlog: 1 })
+    expect(need({ powder: 1 }, RECIPES.shotgun.cost)).toEqual({ iron: 30, log: 18, coal: 19, copper: 6, birchlog: 3, sulfur: 2 })
   })
 })
 
