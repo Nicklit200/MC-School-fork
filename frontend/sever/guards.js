@@ -169,6 +169,8 @@ export function createGuards(g) {
 
   return {
     get list() { return list; },
+    // For whom a door opens by itself: for whoever goes through it, and not for who fights before it.
+    passes: (p) => !p.guard || p.guard.state === "back" || g.world.inHouse(p.guard.x, p.guard.z),
     // Those somebody of them could go for.
     get out() { return list.filter(out); },
     // The yard has been laid out anew, and those who live in it as well, see life.js.

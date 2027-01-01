@@ -102,7 +102,7 @@ export function createSiege(g) {
   function atDoors(list) {
     const free = list.filter((f) => !f.siege.post && !f.siege.in), n = list.length, some = fronts.filter((o) => !o.d?.broke);
     // Two or three at a door, so many doors as there are enough of them for, one at a window here and there, and the rest roams the yard.
-    const doors = some.filter((o) => o.d).slice(0, n < 4 ? 1 : n < 8 ? 2 : 3), panes = some.filter((o) => !o.d && !o.inner).slice(0, n < 5 ? 1 : round(n * 0.34)), roam = n < 4 ? +(n > 2 && !panes.length) : round(n * 0.22);
+    const doors = some.filter((o) => o.d).slice(0, n < 6 ? 1 : n < 9 ? 2 : 3), panes = some.filter((o) => !o.d && !o.inner).slice(0, n < 5 ? 1 : round(n * 0.34)), roam = n < 4 ? +(n > 2 && !panes.length) : round(n * 0.22);
     for (const f of free) {
       if (f.siege.slot) leave(f);
       if (list.filter((o) => !o.siege.post && !o.siege.in && !o.alert).length <= roam && !(f.siege.stray < clock)) { f.siege.stray ??= clock + 20 + random() * 25; continue; }
@@ -126,11 +126,11 @@ export function createSiege(g) {
     for (const v of U.quake.value) v.x = -1;
     places = [];
   }
-  // How his doors are: shut for them, as long as neither he nor one of those who fight stands in them, or broken.
+  // How his doors are: shut for them, unless he stands in them or they have broken them. His people slam them behind themselves.
   function latches(off) {
     for (const d of g.world.place?.doors || []) {
       if (d.l || !d.leaves.length) continue;
-      const r = d.w / 2 + 0.45, open = off || !!d.broke || [s, ...guards.out].some((o) => !(o.l || 0) && abs(o.x - d.x) < r && abs(o.z - d.z) < r);
+      const r = (d.near || d.w / 2 + 0.7) - 0.15, open = off || !!d.broke || (!(s.l || 0) && abs(s.x - d.x) < r && abs(s.z - d.z) < r);
       g.world.latch(d, !open);
       if (off) d.broke = null;
     }
@@ -141,6 +141,8 @@ export function createSiege(g) {
   function raise(v, at) {
     const f = g.spawn(v.k, at.x, at.z, { id: "siege" + v.n, v: v.v }), had = isFinite(v.x);
     if (v.hp > 0) f.hp = min(f.hp, v.hp);
+    // Everybody at his house is worth half of what he is out there: going out and in again is no way to learn something.
+    f.spec = { ...f.spec, xp: round(f.spec.xp / 2) };
     f.siege = { n: v.n, v: v.v, k: v.k, place: null, slot: null, front: null, post: null, there: false, blind: true, prey: null, look: random() * 0.3, up: 0, want: 0, claw: -random(), fist: random(), blows: 2, in: had && !!v.in, fresh: !had };
     Object.assign(f, { guard: false, fist: random(), blows: 2 });
     return f;
@@ -259,13 +261,14 @@ export function createSiege(g) {
     if ((v.idle = (v.idle || 0) - dt) > 0) return [null, 0];
     // Inside he goes from the door into the room, outside from here to there, as far as nothing is in his way: no path is looked for.
     v.goal ??= ahead(f);
-    if (!v.goal || gap(f, v.goal) < 0.3 || f.still > 0.6) { v.goal = null; v.idle = 0.6 + random() * 2.6; return [null, 0]; }
+    if (!v.goal || gap(f, v.goal) < 0.25 || f.still > 0.6) { v.idle = v.goal?.sure ? 0 : 0.6 + random() * 2.6; v.goal = null; return [null, 0]; }
     const l = gap(f, v.goal);
     return [[(v.goal.x - f.x) / l, (v.goal.z - f.z) / l], f.spec.speed * 0.45];
   }
   function ahead(f) {
-    const v = f.siege, in1 = v.in, o = v.door;
-    if (o) { v.door = null; return { x: o.x - o.out[0] * 1.6, z: o.z - o.out[1] * 1.6 }; }
+    // First before the middle of the door, or he would hang on its frame, then through it.
+    const v = f.siege, in1 = v.in, k = v.door?.pop();
+    if (k) return { ...k, sure: true };
     for (let i = 0; i < 10; i++) {
       const a = random() * 7, d = 2 + random() * 4.5, n = Math.ceil(d / 0.4), x = f.x + sin(a) * d, z = f.z + cos(a) * d;
       if (!in1 && (!indoors({ x, z }, -1) || g.world.inHouse(x, z))) continue;
@@ -350,7 +353,7 @@ export function createSiege(g) {
     if (!d) return;
     if (d.broke) {
       // One after the other they come in by it.
-      if ((o.next -= dt) < 0) { const f = o.posts.map((p) => p.f).filter((v) => v && !v.alert)[0]; o.next = NEXT * (0.8 + random() * 0.5); if (f) { leave(f); Object.assign(f.siege, { in: true, door: o, goal: null, idle: 0 }); } }
+      if ((o.next -= dt) < 0) { const f = o.posts.map((p) => p.f).filter((v) => v && !v.alert)[0]; o.next = NEXT * (0.8 + random() * 0.5); if (f) { leave(f); Object.assign(f.siege, { in: true, door: [1.7, -0.3].map((k) => ({ x: o.x - o.out[0] * k, z: o.z - o.out[1] * k })), goal: null, idle: 0 }); } }
       return;
     }
     if (!n) return;
@@ -450,6 +453,7 @@ export function createSiege(g) {
     blind: (f) => !!f.siege && f.siege.blind,
     prey: (f) => f.siege?.prey || null,
     hurt: (m, hit) => guards.hurt(m, hit),
+    passes: guards.passes,
     // Does a blow with this get through to him, between the bars?
     through: (f, k) => pressed(f) && SLIM.includes(k),
     // Somebody near to him whom nothing holds back, whether he has seen the hero already or not.
