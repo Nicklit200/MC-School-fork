@@ -332,7 +332,9 @@ export function stand(r, t, k = 1, { tool = "", taken = false, gaze = null } = {
   mixed(r.hips.position, "y", high, k);
   r.legs.forEach((leg, i) => {
     const f = onto(i), x = f.x(high), y = f.y(high), v = acos(clamp((x * x + y * y + f.z * f.z - THIGH * THIGH - SOLE * SOLE) / (2 * THIGH * SOLE), -1, 1)), out = f.s * (i ? 0.2 : 0.3), l = THIGH + SOLE * cos(v), back = SOLE * sin(v), side = Math.asin(clamp((x + back * sin(out)) / (l * cos(out)), -1, 1));
-    mixed(leg.up.rotation, "x", atan2(f.z, y) - atan2(-l * sin(side) * sin(out) - back * cos(out), -l * cos(side)), k);
+    // Both angles lie near half a turn, one of them on its other side: without this his leg would go once around on the way from walking to standing.
+    const swing = atan2(f.z, y) - atan2(-l * sin(side) * sin(out) - back * cos(out), -l * cos(side));
+    mixed(leg.up.rotation, "x", atan2(sin(swing), cos(swing)), k);
     leg.up.rotation.y = out * k;
     mixed(leg.up.rotation, "z", side, k);
     mixed(leg.low.rotation, "x", v, k);

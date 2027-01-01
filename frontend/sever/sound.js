@@ -189,7 +189,54 @@ function crow(at) {
     hiss(t, 0.22, 1700, 0.05, { to: f, attack: 0.03 });
   }
 }
+// The voice of somebody who is dead and wants to get up all the same: a throat that no longer closes as it should. Three rough waves, one of them
+// an octave below, and none of it even: chance pulls at the pitch and at the strength, like a real throat does, for a beat that comes
+// back again and again sounds like a frog in a pond. The mouth opens and closes again, and there is as much breath in it as voice.
+let crush = null;
 function growl(at, base, len, vol, bend = 0.75) {
+  const end = at + len, gain = (v, to) => { const g = ac.createGain(); g.gain.value = v; g.connect(to); return g; }, band = (from, top, last, q, v) => { const f = ac.createBiquadFilter(); f.type = "bandpass"; f.Q.value = q; f.frequency.setValueAtTime(from, at); f.frequency.linearRampToValueAtTime(top, at + len * 0.38); f.frequency.linearRampToValueAtTime(last, end); f.connect(gain(v, mouth)); return f; };
+  const mouth = ac.createGain(), throat = ac.createWaveShaper(), body = ac.createGain(), all = [];
+  // Small voices are higher in the mouth as well.
+  const high = Math.pow(base / 90, 0.3), lips = rnd(0.9, 1.12) * high;
+  mouth.gain.setValueAtTime(0, at);
+  mouth.gain.linearRampToValueAtTime(vol * 1.15, at + Math.min(0.16, len * 0.28));
+  mouth.gain.setValueAtTime(vol * 1.15, at + len * 0.45);
+  mouth.gain.exponentialRampToValueAtTime(0.001, end);
+  mouth.connect(sfx);
+  mouth.connect(echo);
+  const mouths = [band(330 * lips, 620 * lips, 380 * lips, 4.5, 1), band(900 * lips, 1180 * lips, 760 * lips, 5.5, 0.62), band(2300, 2700, 2100, 4, 0.2)];
+  // What the throat gives: pressed, so that it rattles when it is loud.
+  if (crush?.ac !== ac) { const c = new Float32Array(257); for (let i = 0; i < 257; i++) { const x = i / 128 - 1; c[i] = Math.tanh(x * 2.6 + 0.35) - 0.33; } crush = { ac, c }; }
+  throat.curve = crush.c;
+  body.gain.value = 0.62;
+  body.connect(throat);
+  for (const f of mouths) throat.connect(f);
+  // Chance, slow for the pitch and fast for the strength: the same noise through a narrow door, every time from another place.
+  const luck = (rate, depth, to) => { const n = ac.createBufferSource(), f = ac.createBiquadFilter(); n.buffer = noise; n.loop = true; f.type = "lowpass"; f.frequency.value = rate; f.Q.value = 0.3; n.connect(f); f.connect(gain(depth, to)); n.start(at, Math.random() * 2.5); all.push(n); };
+  const drop = Math.max(0.3, bend);
+  for (const [k, v, type] of [[1, 0.5, "sawtooth"], [0.5, 0.42, "sawtooth"], [1.013, 0.24, "square"]]) {
+    const o = ac.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(base * k * rnd(0.96, 1.02), at);
+    o.frequency.linearRampToValueAtTime(base * k * (drop > 1 ? (1 + drop) / 2 : 1.06), at + len * 0.3);
+    o.frequency.exponentialRampToValueAtTime(base * k * drop, end);
+    luck(7, base * k * 2.2, o.frequency);
+    o.connect(gain(v, body));
+    o.start(at);
+    all.push(o);
+  }
+  luck(75, 5.5, body.gain);
+  // The breath, through the same mouth.
+  const air = ac.createBufferSource(), wind1 = gain(0.5, body);
+  air.buffer = noise; air.loop = true;
+  for (const f of mouths) air.connect(gain(0.3, f));
+  air.connect(wind1);
+  air.start(at, Math.random() * 2.5);
+  all.push(air);
+  for (const n of all) n.stop(end + 0.05);
+}
+// An engine, and only that: its beat comes back again and again.
+function rumble(at, base, len, vol, bend = 0.75) {
   const f = ac.createBiquadFilter(), f2 = ac.createBiquadFilter(), out = ac.createGain();
   f.type = f2.type = "bandpass";
   f.frequency.setValueAtTime(rnd(420, 600), at);
@@ -405,4 +452,4 @@ export const soundNames = Object.keys(SOUNDS);
 // For somebody who builds a motor of his own, see fogsound.js: as long as nothing can be heard there is nothing.
 export const desk = () => (ac && ac.state === "running" ? { ac, sfx, noise } : null);
 // Another file may bring sounds of its own, made with the same tools.
-export const more = (make) => Object.assign(SOUNDS, make({ tone, hiss, growl, rnd, sfx: () => sfx, echo: () => echo }));
+export const more = (make) => Object.assign(SOUNDS, make({ tone, hiss, growl, rumble, rnd, sfx: () => sfx, echo: () => echo }));
