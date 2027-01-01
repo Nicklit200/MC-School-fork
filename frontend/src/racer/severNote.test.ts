@@ -43,7 +43,8 @@ const now = () => ({ s, ...w })
 // The clock is ours, but a blob is read in real time: now and then the real one may go on as well.
 const settle = async (ms = 0) => { await vi.advanceTimersByTimeAsync(ms); for (let i = 0; i < 8; i++) { await new Promise((go) => setImmediate(go)); await vi.advanceTimersByTimeAsync(0) } }
 const sign = () => document.querySelector('#note button') as HTMLButtonElement, line = () => document.querySelector('#note p') as HTMLElement, is = () => sign().className.split(' ').filter(Boolean)
-const touch = (type: string, x: number, y: number, id = 5) => sign().dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y }), { pointerId: id, pointerType: 'touch', isPrimary: false }))
+// at: when the finger did it, if the page only hears of it later.
+const touch = (type: string, x: number, y: number, id = 5, at = performance.now()) => sign().dispatchEvent(Object.defineProperty(Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y }), { pointerId: id, pointerType: 'touch', isPrimary: false }), 'timeStamp', { value: at }))
 // down: he holds it. tap: he only taps it, the second way.
 const down = async () => { touch('pointerdown', 10, 10); await settle() }, up = async (ms = 400) => { touch('pointerup', 10, 10); await settle(ms) }
 const tap = async () => { touch('pointerdown', 10, 10); touch('pointerup', 10, 10); await settle() }
@@ -146,6 +147,23 @@ describe('Sever note: the sign', () => {
     expect(tracks[2].stopped).toBe(1)
   })
 
+  it('a tap stays a tap while the picture stutters, and where the microphone is allowed he is never told to wait', async () => {
+    const may = { state: 'prompt' }
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => may } })
+    const n = await create(), from = performance.now()
+    // The page hears of both only after a second and a half, but his finger was quick.
+    touch('pointerdown', 10, 10, 5, from); await settle(1500); touch('pointerup', 10, 10, 5, from + 120); await settle(1000)
+    expect(n.state).toBe('rec')
+    await tap(); await settle(62000)
+    const slow = () => ask.mockImplementationOnce(() => new Promise((yes) => setTimeout(() => { const t = new Track(); tracks.push(t); yes({ getTracks: () => [t] }) }, 2500)))
+    // It takes two seconds and a half to open. He may have been asked: nothing is recorded.
+    slow(); await tap(); await settle(2600); expect([n.state, line().textContent]).toEqual(['', 'Зажмите и говорите'])
+    await settle(62000); may.state = 'granted'
+    // This time nobody has asked him anything.
+    slow(); await tap(); await settle(2600); expect(n.state).toBe('rec')
+    delete (navigator as any).permissions
+  })
+
   it('he lets go and presses again at once: the next one begins while the first is still being put away', async () => {
     const sent: any[] = [], n = await create(async (v) => { sent.push(v); return true })
     await down(); await settle(2000)
@@ -202,7 +220,7 @@ describe('Sever note: the sign', () => {
     const heard: string[] = [], types = ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click'], hear = (e: Event) => heard.push(e.type)
     for (const t of types) { window.addEventListener(t, hear); document.body.addEventListener(t, hear) }
     const n = await create()
-    for (const t of types) { const e = Object.assign(new MouseEvent(t, { bubbles: true, cancelable: true }), { pointerId: 2, isPrimary: false }); sign().dispatchEvent(e); expect(e.defaultPrevented, t).toBe(true) }
+    for (const t of types) { const e = Object.assign(new MouseEvent(t, { bubbles: true, cancelable: true }), { pointerId: 2, isPrimary: false }); Object.defineProperty(e, 'timeStamp', { value: performance.now() }); sign().dispatchEvent(e); expect(e.defaultPrevented, t).toBe(true) }
     await settle()
     // All of it together was one tap, and only he and the sign know of it.
     expect([heard, n.state]).toEqual([[], 'rec'])
