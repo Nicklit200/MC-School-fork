@@ -375,6 +375,8 @@ describe('Sever riding in the game', () => {
       expect(g.nearest()?.label, k).toBe('Поднять и сесть')
       g.use(); run(1)
       expect([g.saddle.on, abs(g.hero().g.rotation.x) < 0.01], k).toEqual([k, true])
+      // Who sits down on it at home is asked where he wants to go. He only wants to ride on.
+      if (g.panel.mode === 'map') g.panel.close(true)
       // At full speed into a big one: he flies, the big one stands.
       const c = g.saddle.body, [x, z] = lane(0.5, 12); Object.assign(c, { x, z, rot: PI * 1.5, v: 0 }); run(0.01)
       const big = g.spawn('heavy', x - 9, z, {}); big.x = x - 9; big.z = z
@@ -476,8 +478,10 @@ describe('Sever riding in the game', () => {
     // At home he gets off by himself as soon as it stands.
     run(1.8)
     expect([s.zone, g.saddle.on, s.cycle.out, s.riding]).toEqual([0, '', false, ''])
-    // And on the saddle over the green border, as ever.
+    // What he has brought home is shown to him first.
+    run(0.6)
     if (g.panel.mode) g.panel.close(true)
+    // And on the saddle over the green border, as ever.
     yard(); mount('bike'); run(18, 0)
     expect([g.panel.mode, Math.abs(s.z) > g.world.edge, g.saddle.on]).toEqual(['map', true, 'bike'])
   }, 90000)
@@ -584,7 +588,8 @@ describe('Sever riding in the game', () => {
       g.stick(0, 0)
       if (worst > (k === 'grom' ? 6 : 3)) log.push([zone, k, 'held for', worst.toFixed(1)].join(' '))
       // At home he comes out of the garage first, between walls.
-      if (far < (zone ? 40 : 25) && ran > 25) log.push([zone, k, 'hardly moves', far.toFixed(0)].join(' '))
+      // The bicycle is slow out there, and every wood is another one.
+      if (far < (!zone ? 25 : k === 'bike' ? 30 : 40) && ran > 25) log.push([zone, k, 'hardly moves', far.toFixed(0)].join(' '))
       s.riding = on() || s.riding
       if (s.zone) { g.travel(0); await there(0) }
     }
