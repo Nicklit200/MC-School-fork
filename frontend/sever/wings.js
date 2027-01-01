@@ -110,17 +110,17 @@ function doors(c) {
 // From his camera a door in a wall is easy to overlook, and where the wall has sunk nothing is left of it but a gap. So what leads
 // through it lies on the floor: a runner, boards under an open roof. Over it hangs a lamp, and its light falls on both sides.
 function threshold(c, { k, a, b, dir, line, at, w }) {
-  const { W, ties: { closed } } = c, B = W.batch, v = dir === "v", x = v ? line : at, z = v ? at : line, turn = v ? E : 0, home = a === "house", wall = W.houses.find((h) => h.id === "manor")?.lines.find((l) => l.dir === dir && Math.abs(l.at - line) < 0.01 && l.spans.some((r) => at > r.from && at < r.to));
-  // Seen along the way: here u runs along the wall, and o across it, to the south or to the east.
+  const { W, st, ties: { closed } } = c, B = W.batch, v = dir === "v", x = v ? line : at, z = v ? at : line, turn = v ? E : 0, home = a === "house", wall = W.houses.find((h) => h.id === "manor")?.lines.find((l) => l.dir === dir && Math.abs(l.at - line) < 0.01 && l.spans.some((r) => at > r.from && at < r.to));
+  // In here the first number runs along the wall, the last one across it: s 1 is the side to the south or to the east.
   B.at(x, z, turn);
   for (const s of [-1, 1]) {
     const room = closed(s > 0 === ONWARD.includes(k) ? b : a), y = room ? FLOOR : 0.06, far = 0.92;
     if (room) {
-      const m = w - 0.3, [main, edge] = home ? [0x8f3a2c, 0xe8d4ac] : [0xb08c58, 0x4a3a2c];
+      const m = w - 0.3, [main, edge] = !home ? [0xb08c58, 0x4a3a2c] : st.house ? [0x8f3a2c, 0xe8d4ac] : [0x6a4438, 0xa8987e];
       B.box("fabric", main, 0, y, (s * far) / 2, m, 0.024, far).box("fabric", edge, 0, y, s * (far - 0.05), m, 0.027, 0.07).box("fabric", edge, 0, y, s * (far - 0.18), m, 0.027, 0.03);
       for (const e of [-1, 1]) B.box("fabric", edge, e * (m / 2 - 0.05), y, (s * far) / 2, 0.035, 0.026, far);
     } else for (let i = 0; i < 4; i++) B.box("wood", pick([0xe6cfae, 0xd8bc94, 0xcfae84]), ((i - 1.5) * (w - 0.1)) / 4 + wob(0.02), y, s * (0.55 + wob(0.08)), (w - 0.1) / 4 - 0.03, 0.035, 1.05 + wob(0.14), 0, wob(0.03));
-    if (wall && room) B.on({ part: wall.id, hung: 1 }, () => B.box("*metal", 0x8a6a3c, 0, 2.28, s * 0.11, 0.12, 0.14, 0.05).box("*metal", 0x8a6a3c, 0, 2.3, s * 0.18, 0.04, 0.03, 0.16).cyl("*metal", 0x8a6a3c, 0, 2.27, s * 0.25, 0.07, 0.05, 9, 0.05).ball("!plain", 0xffcf80, 0, 2.4, s * 0.25, 0.1, 0.11, 0.1, 10, 7));
+    if (wall && room) B.on({ part: wall.id, hung: 1 }, () => B.box("*metal", 0x8a6a3c, 0, 2.28, s * 0.11, 0.12, 0.14, 0.05).box("*metal", 0x8a6a3c, 0, 2.3, s * 0.18, 0.04, 0.03, 0.16).cyl("*metal", 0x8a6a3c, 0, 2.27, s * 0.25, 0.07, 0.05, 9, 0.05).ball("!plain", 0xf0a04a, 0, 2.4, s * 0.25, 0.1, 0.11, 0.1, 10, 7));
   }
   W.lamp(x, 1.8, z, 0xffb460, 7, 3.6);
 }
@@ -131,7 +131,7 @@ function passage(c, id) {
   if (turned) { c.v(x1, "window", -2, 1.4, glow); c.v(x0, "window", -3.4, 1.2, glow); } else { const m = (x0 + x1) / 2; for (const e of [-1.45, 1.45]) c.h(z1, "window", m + e, 1.3, glow); c.h(z0, "window", m, 1.2, glow); }
   // Where its ridge runs into the roof of a garage with walls it goes on a little way.
   const q = turned ? r : [x0, z0, id === "kitchen" && c.st.garage > 1 ? x1 + 1.4 : x1, z1];
-  c.roof("way-" + id, q, (b) => gable(b, q, { kind: fine ? "steel" : "wood", rise: 0.72, axis: turned ? "z" : "x", over: 0.28, out: 0.2, ends: turned ? [1, roomy("carpentry", c.st.carpentry) ? 0 : 1] : [0, id === "kitchen" && c.st.garage > 1 ? 0 : 1], skin: s.skin, trim: fine ? OAK : BEAM, beams: 0 }));
+  c.roof("way-" + id, q, (b) => gable(b, q, { kind: fine ? "steel" : l > 1 ? "wood" : "old", patches: 2, rise: 0.72, axis: turned ? "z" : "x", over: 0.28, out: 0.2, ends: turned ? [1, roomy("carpentry", c.st.carpentry) ? 0 : 1] : [0, id === "kitchen" && c.st.garage > 1 ? 0 : 1], skin: s.skin, trim: fine ? OAK : BEAM, beams: 0 }));
   c.plan.inside.push(() => { if (turned) lamp(c, (x0 + x1) / 2, -3.1, 2.05, 13, 7); else lamp(c, (x0 + x1) / 2, (z0 + z1) / 2, 2.05, 13, 7); });
 }
 
@@ -192,7 +192,7 @@ const PARTS = {
     c.plan.inside.push(() => {
       if (l) put("fireplace", -0.6, -10.62, 0); else { b.at(-0.6, -10.6).box("brick", 0xb8a098, 0, 0, 0, 1.7, 0.7, 0.6).box("brick", 0xb8a098, -0.6, 0.7, 0, 0.5, 0.6, 0.6); put("rubble", 0.5, -9.9, 0.4, { solid: 0 }); put("rubble", 3.4, -5, 1.4, { solid: 0 }); put("barrel", 4.3, -8.9, 0); }
       put("rug", -1.5, -8, 0, { w: l > 1 ? 3 : 2.3, d: l > 1 ? 2.2 : 1.6, hex: l ? 0xffffff : 0xa89888 });
-      if (l > 1) { put("coffee", -1.6, -8, E); put("armchair", 0.5, -8.3, -E - 0.2, { hex: 0x9a5a3c }); put("floorlamp", -3.6, -6.75, 0); put("picture", x0, -9.7, E, { art: "lake", w: 0.8, y: 1.45 }); }
+      if (l > 1) { put("coffee", -1.6, -8, E); put("armchair", 0, -8.3, -E - 0.2, { hex: 0x9a5a3c }); put("floorlamp", -3.6, -6.75, 0); put("picture", x0, -9.7, E, { art: "lake", w: 0.8, y: 1.45 }); }
       put("table", 2.5, -7.1, 0, { hex: l ? 0xb08258 : 0x94806c, cloth: l > 1 ? "plaid" : 0, set: l ? 4 : 2 });
       for (const [x, z, t] of [[2.1, -7.85, 0], [2.9, -7.85, 0.1], [2.1, -6.35, P], [2.95, -6.3, P + 0.3]].slice(0, l ? 4 : 2)) put("chair", x, z, t, { hex: l ? 0x8a6040 : 0x8c7c6a, pad: l > 1 ? 0x3f7a74 : 0 });
       if (l) { put("boots", 1.7, -4.35, P); put("hooks", -0.7, z1, P); }
@@ -217,7 +217,7 @@ const PARTS = {
     c.room("Мастерская", [x0, -8.4, x1, z1], { floor: l > 2 ? ["paving", 0xb0aaa2] : ["plank", 0xa88a68], wall: l > 4 ? ["brick", 0xc8b0a4] : ["plank", 0xb89470], ...s });
     c.room("Мастерская", [-7, z0, x1, -8.4], { floor: l > 2 ? ["paving", 0xb0aaa2] : ["plank", 0xa88a68], wall: l > 4 ? ["brick", 0xc8b0a4] : ["plank", 0xb89470], ...s });
     c.h(-8.4, "arch", -5.75, 2, { top: 2.3, trim: OAK }); c.h(-8.4, "door", -7.75, 1.05, { hex: 0x8a5a3a, trim: OAK });
-    c.h(z1, "gate", -7.6, 2.4, { hex: l > 2 ? 0x3f6a64 : 0x9a6a44, trim: OAK, swing: 2.6 }); c.h(z1, "window", -5.05, 1.3, glow); c.h(z0, "window", -8.4, 1, glow); if (!c.st.smeltery && !c.st.carpentry) c.v(x0, "window", -5.2, 1.2, glow);
+    c.h(z1, "gate", -7.5, 2.2, { hex: l > 2 ? 0x3f6a64 : 0x9a6a44, trim: OAK, swing: 2.6 }); c.h(z1, "window", -5.05, 1.3, glow); c.h(z0, "window", -8.4, 1, glow); if (!c.st.smeltery && !c.st.carpentry) c.v(x0, "window", -5.2, 1.2, glow);
     c.roof("workshop", [x0, z0, x1, z1], (q) => gable(q, [x0, z0, x1, z1], { kind: l > 4 ? "steel" : l > 2 ? "slate" : "wood", rise: 1.75, ends: [1, 0], skin: s.skin, attic: true, gutter: l > 2 ? TONE.copper : 0, pipes: (e) => e < 0, more(r) {
       if (l > 2) { skylight(r, 1, -1.2, 1.9); skylight(r, 1, 0.4, 1.9); } else dormer(r, 1, -0.6, 2.4, { kind: "wood", w: 1.15 });
       if (l > 4) chimney(q.at(0, 0), -5.5, -10.1, 2.6, 3.4, { w: 0.95, mat: ["brick", 0xc8a898] }); else if (l > 3) chimney(q.at(0, 0), -9, -10, 2.6, 2.6, { w: 0.5, steel: true });
@@ -249,7 +249,7 @@ const PARTS = {
     c.h(z0, "door", 6.6, 1.15, { hex: 0x9a6a44 }); c.v(x1, "window", -7, 1.4, glow); c.v(x1, "window", -9.6, 1.1, { ...glow, flowers: null });
     c.roof("kitchen", WINGS.kitchen, (q) => gable(q, WINGS.kitchen, { kind: l > 1 ? "slate" : "wood", rise: 1.75, ends: [0, 1], skin: s.skin, attic: true, gutter: l > 1 ? TONE.copper : 0, pipes: (e) => e > 0, more(r) { dormer(r, 1, 0.3, 2.3, { kind: l > 1 ? "slate" : "wood", w: 1.3, hex: l > 1 ? 0xf0e3c8 : TONE.cedar }); if (l > 1) skylight(r, 1, -1.8, 2); chimney(q.at(0, 0), 10.25, -8.2, 2.6, 2.7, { w: 0.62 }); } }));
     c.plan.inside.push(() => {
-      put("counter", 7.7, -7.95, 0, { w: 1.9, sink: -0.35, hex: l > 1 ? 0x3f7a74 : 0x9ab0a4 }); put("cupboard", 7.4, -8.3, 0, { w: 0.7, hex: l > 1 ? 0x3f7a74 : 0x9ab0a4 }); if (l > 1) { put("counter", 10.65, -6.5, -E, { w: 1.5, hex: 0x3f7a74 }); put("fridge", 5.42, -7.4, E); }
+      put("counter", 7.7, -7.95, 0, { w: 1.9, sink: -0.35, hex: l > 1 ? 0x3f7a74 : 0x9ab0a4 }); put("cupboard", 7.4, -8.3, 0, { w: 0.7, hex: l > 1 ? 0x3f7a74 : 0x9ab0a4 }); if (l > 1) { put("counter", 5.35, -5.88, E, { w: 1.9, hex: 0x3f7a74 }); put("fridge", 5.42, -7.4, E); }
       put("table", 7.3, -5.9, 0, { w: 1.7, cloth: "plaid" }); for (const [x, z, t] of [[6.9, -6.65, 0], [7.7, -6.65, 0.1], [6.9, -5.15, P], [7.75, -5.15, P + 0.2]]) put("chair", x, z, t, { hex: 0x9a6c48, pad: 0xc8603c });
       put("shelf", 5, -10.42, E, { w: 0.9, goods: "jars", y: 1.2 }); put("sacks", 7.6, -10.12, 0, { n: 2 }); put("cask", 5.5, -10.5, 0); if (l > 1) { put("shelf", 5, -10.42, E, { w: 0.9, goods: "jars", y: 1.62 }); put("applebox", 7.6, -9.4, 0.1, { solid: 0 }); }
       lamp(c, 7.6, -6, 2.05, 20, 9); lamp(c, 6.4, -9.7, 2.05, 9, 5);
@@ -296,7 +296,7 @@ const PARTS = {
     const stone = { floor: ["paving", 0x9a928a], wall: ["brick", 0xc8aca0], ...s };
     c.room("Плавильня", [x0, -4.4, x1, z1], stone); c.room("Плавильня", [-13.6, z0, x1, -4.4], stone);
     c.h(-4.4, "arch", -11.8, 2.9, { top: 2.3, trim: IRON, metal: true }); c.h(-4.4, "door", -14.25, 1.05, { hex: 0x5a6268, leaf: "metal", trim: IRON });
-    c.v(x1, "gate", -2, 2.9, { trim: IRON, roll: true }); c.v(x0, "window", -1.2, 1.2, { lit: 0xb0480e, metal: true }); if (!(c.st.carpentry > 1)) c.h(z1, "window", -13.4, 1.6, { lit: 0xb0480e, metal: true }); c.h(z0, "window", -11.8, 1.4, { lit: 0xb0480e, metal: true });
+    c.v(x1, "gate", -1.65, 2.1, { hex: 0x4a5258, trim: IRON, swing: 2.95 }); c.v(x0, "window", -1.2, 1.2, { lit: 0xb0480e, metal: true }); if (!(c.st.carpentry > 1)) c.h(z1, "window", -13.4, 1.6, { lit: 0xb0480e, metal: true }); c.h(z0, "window", -11.8, 1.4, { lit: 0xb0480e, metal: true });
     c.roof("smeltery", R, (q) => gable(q, R, { kind: l > 2 ? "steel" : "slate", rise: 1.9, axis: "z", ends: [c.st.carpentry > 1 ? 0 : 1, 1], skin: s.skin, beams: 0xb8a094, trim: IRON, gutter: 0x4a5359, pipes: (e, z) => z < 0, more(r) {
       // A raised ridge lets out the heat: from above one sees it glow.
       q.box("plain", 0x2f373c, 0, r.top - 0.1, 0, 3.4, 0.5, 1.1).box("!plain", 0xff7a28, 0, r.top + 0.12, 0, 3.3, 0.16, 1.14); for (const e of [-1, 1]) q.frame(0, r.top + 0.62, 0, 0.42, e > 0 ? 0 : P, 0, () => q.box("plain", 0x39434b, 0, 0, 0.36, 3.7, 0.05, 0.86));
@@ -417,7 +417,7 @@ function shed(c, id, o, more) {
         if (wall && at === o.back) for (const [a, e] of rows) b.box(wall[0], wall[1], (a + e) / 2, 0, 0, e - a, 1.9, 0.18);
         else for (let i = 0; i < n; i++) { const u = -long / 2 + (long * (i + 0.5)) / n, hex = pick([0xd8c0a0, 0xc4a884, 0xb49878, 0xe4ccaa]), dz = wob(0.02), h = 1.75 + wob(0.12), t = wob(0.02); if (rows.some(([a, e]) => u > a && u < e)) b.box("wood", hex, u, 0.08, dz, long / n - 0.02, h, 0.05, 0, 0, t); }
         for (const y of [0.5, 1.5]) if (!(wall && at === o.back)) for (const [a, e] of rows) b.box("wood", 0xb8946c, (a + e) / 2, y, 0.05, e - a, 0.12, 0.05);
-        if (q) { for (const s of [-1, 1]) b.box("grain", CREAM, m + s * (q.w / 2 + 0.03), 0, 0, 0.11, 2.02, 0.16); b.box("grain", CREAM, m, 2, 0, q.w + 0.3, 0.11, 0.18); }
+        if (q) { for (const s of [-1, 1]) b.box("grain", CREAM, m + s * (q.w / 2 + 0.03), 0, 0, 0.11, 2.02, 0.16); b.box("grain", CREAM, m, 2, 0, q.w + 0.3, 0.11, 0.18).rod("*metal", IRON, m, 1.95, 0, m, 2.02, 0, 0.012, 4).ball("!plain", 0xf0a04a, m, 1.9, 0, 0.07, 0.08, 0.07, 9, 6); }
       });
       for (const [a, e] of rows) { const u = (a + e) / 2, k = (e - a) / 2; W.solids.push({ x: flat ? x + u : x, z: flat ? z : z - u, hw: flat ? k : 0.1, hd: flat ? 0.1 : k, turn: 0, tall: true }); }
     }
@@ -528,7 +528,8 @@ function terrace(c) {
     for (const z of [d / 2 - 0.2, -d / 2 + 0.12]) q.box("grain", OAK, 0, 2.42, z, w + 0.3, 0.17, 0.13);
     for (let i = 0; i < 9; i++) q.box("grain", BEAM, -w / 2 + 0.1 + (i * (w - 0.2)) / 8, 2.58, 0.05, 0.08, 0.14, d + 0.5);
     for (let i = 0; i < 30; i++) q.tuft("vineleaf", pick([0x9ac86a, 0xb8d880, 0x7fb058, 0xd8a850]), -w / 2 + rand() * w * 0.62, 2.76 + wob(0.14), -d / 2 + rand() * d, 0.55, 0.55, 2, 0.12);
-  });
+    // Nor do its beams hang before the doors of the kitchen while he cooks.
+  }, WINGS.kitchen);
   for (let i = 0; i < 12; i++) b.at(cx, z1 - 0.32).ball("!plain", 0xffd48a, -w / 2 + 0.4 + (i * (w - 0.8)) / 11, 2.24 - Math.sin(((i % 6) / 5.5) * P) * 0.16, 0, 0.055, 0.065, 0.055, 6, 4);
   for (const x of [x0 + 0.95, x1 - 0.9]) { b.at(x, z1 + 0.05); planter(b, 1.1); W.solids.push({ x, z: z1 + 0.05, hw: 0.55, hd: 0.2, turn: 0 }); }
   W.lamp(cx, 2, cz + 0.4, 0xffc070, 15, 8);

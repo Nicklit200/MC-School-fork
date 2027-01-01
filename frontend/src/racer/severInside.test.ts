@@ -104,6 +104,22 @@ describe('Sever inside: from the hall into every part of the house, and back', (
   })
 })
 
+describe('Sever inside: straight on', () => {
+  // A thumb on the stick knows no ways: he walks as the crow flies, a little broader than he is.
+  const line = (w: any, pts: number[][], r = 0.3) => { const bad: string[] = []; pts.slice(1).forEach(([x1, z1], i) => { const [x0, z0] = pts[i], n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.05); for (let k = 0; k <= n; k++) { const x = x0 + ((x1 - x0) * k) / n, z = z0 + ((z1 - z0) * k) / n; if (w.blocked(x, z, r, 'hero')) { bad.push([x, z].map((v) => v.toFixed(2)).join()); break } } }); return bad }
+  const door = (k: string, o = 0) => { const q = DOORS[k]; return q.dir === 'v' ? [q.line + o, q.at] : [q.at, q.line + o] }
+  it.each([1, 2, 3, 4, 5].map((l) => [l]))('from one door of the workshop to the other, level %i, and through the smeltery to the carpentry', (workshop) => {
+    const { w } = yard({ house: Math.min(3, workshop), workshop, smeltery: Math.min(3, workshop), carpentry: Math.min(3, workshop) })
+    expect(line(w, [door('workshop', 1), door('workshop'), door('smeltery'), [-11.25, -5.25], [-11.25, 0], [-11.25, 2.6]])).toEqual([])
+  })
+  it('from the door of the house to the storehouse behind the hall', () => {
+    for (const house of [1, 2, 3]) expect([house, line(yard({ house, store: house + 1 }).w, [[0.5, -3.6], [0.5, -4.4], [1.1, -10.2], door('store', -1)])]).toEqual([house, []])
+  })
+  it('through both passages', () => {
+    for (const l of [1, 2, 3]) { const { w } = yard({ house: l, workshop: l, garage: l, carpentry: l }); expect([l, line(w, [door('hall', -1), door('garage', 1)]), line(w, [door('workshop', 1), door('workshop'), door('smeltery'), [-11.25, -5.25], door('carpentry', 1)])]).toEqual([l, [], []]) }
+  })
+})
+
 describe('Sever inside: while something is being built', () => {
   // A room that grows has its doors from the first day. Only behind a part of which there is nothing yet but a frame of beams one
   // has to go around for a minute: the passage across its ground is gone.

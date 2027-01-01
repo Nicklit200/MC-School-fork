@@ -66,7 +66,7 @@ export const SCRIPTS = {
       { do: [["series", { what: "stone", on: [-5.5, -9.58, 0, 0.1], thick: 0.02, grid: [5, 3, 0.38, 0.26], odd: true, at: [0, 0.14], thick2: 0.2, out: 0.06, d: 0.2, done: 6, own: 2, view: { eye: 1.35, far: 0.95 } }]] },
       { say: "Разожгите горн", do: [["kindle", { item: "smithy", at: [1.5, 1.02, -3.6], eye: 1.55, big: 1.3, power: 20, far2: 8 }]] },
       { say: "Куйте железо", do: [["anvil", { item: "smithy", at: [0, 0.892, 0.02] }]] },
-      { say: "Закалите железо", do: [["quench", { item: "smithy", from: [0.02, 0.905, 0.02], at: [1.15, 0.6, 0.35] }]] },
+      { say: "Закалите железо", do: [["quench", { item: "smithy", from: [0.02, 0.905, 0.02], at: [1.15, 0.6, -0.35] }]] },
     ] },
   ],
   // ---------- the carpentry ----------

@@ -22,8 +22,9 @@ export const PLAN = {
   // The anvil in the middle, the great hammer left of it, the forge under its hood in the back.
   smithy: {
     half: [3, 2.4], desk: { x: 0, z: 0, hw: 0.55, hd: 0.45 },
-    solid: [{ x: 0, z: 0, hw: 0.4, hd: 0.32 }, { x: 1.5, z: -3.75, hw: 0.98, hd: 0.58, tall: true }, { x: -2.15, z: -0.6, hw: 0.68, hd: 0.7, tall: true }, { x: 1.15, z: 0.35, hw: 0.3, hd: 0.3 }],
-    work: [{ x: 0, z: 0.78, look: [0, 0], hands: "nail" }, { x: -2.15, z: 0.62, look: [-2.15, -0.6], hands: "poke" }, { x: 1.5, z: -2.7, look: [1.5, -3.75], hands: "poke" }],
+    solid: [{ x: 0, z: 0, hw: 0.4, hd: 0.32 }, { x: 1.5, z: -3.75, hw: 0.98, hd: 0.58, tall: true }, { x: -2.15, z: -0.6, hw: 0.68, hd: 0.7, tall: true }, { x: 1.15, z: -0.35, hw: 0.3, hd: 0.3 }],
+    // Behind the anvil and close to the hammer: between the two doors of the room nobody stands in the way.
+    work: [{ x: 0, z: -0.78, look: [0, 0], hands: "nail" }, { x: -2.15, z: 0.42, look: [-2.15, -0.6], hands: "poke" }, { x: 1.5, z: -2.7, look: [1.5, -3.75], hands: "poke" }],
   },
   // The gang saw with the log on its carriage.
   sawmill: {
