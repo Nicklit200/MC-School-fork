@@ -299,7 +299,7 @@ describe('Sever orders at the ordinary stations', () => {
   })
 
   it('have a master for every station, one man with two benches is one man', () => {
-    const s = game({ steel: 40, ingot: 40, sulfur: 20, coal: 20, tape: 9, tube: 4, receiver: 4, spring: 4, birchplank: 9, copperbar: 20, powder: 20, meat: 9, log: 9, corn: 20 }, { folk: folk(...ALL) })
+    const s = game({ steel: 40, ingot: 40, sulfur: 20, coal: 20, tape: 9, bolts: 9, tube: 4, receiver: 4, spring: 4, birchplank: 9, copperbar: 20, powder: 20, meat: 9, log: 9, corn: 20 }, { folk: folk(...ALL) })
     // Titanium he melts himself once before anybody does it for him.
     expect(works.refuses(s, 'titanbar')).toBe('Сначала выплавьте сами: 0 из 1')
     s.count['craft:titanbar'] = 1

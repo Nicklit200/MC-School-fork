@@ -29,7 +29,7 @@ export const SHEDS = { workshop: [-9.88, -8.8, -4.1, -4], smeltery: [-14.8, -6, 
 export const DOORS = {
   workshop: { dir: "v", line: -4, at: -5.75, w: 1.2 }, kitchen: { dir: "v", line: 5, at: -9.25, w: 1.2 }, store: { dir: "h", line: -11, at: 1.1, w: 1.3 },
   smeltery: { dir: "v", line: -10, at: -5.25, w: 1.1 }, carpentry: { dir: "h", line: 0, at: -11.25, w: 1.2 }, garage: { dir: "v", line: 11, at: -4.75, w: 1.2 }, hall: { dir: "v", line: 5, at: -4.75, w: 1 },
-  tailor: { dir: "h", line: -11, at: -4.75, w: 1.2 }, back: { dir: "h", line: -8.8, at: -4.75, w: 1.1 },
+  tailor: { dir: "h", line: -11, at: -4.75, w: 1.2 }, back: { dir: "h", line: -8.8, at: -4.75, w: 0.9 },
 };
 // Where the part between two others is still missing a small passage leads across its ground: by the part that is missing. It is gone
 // as soon as that one is begun. back: from the roof over the first bench to the weaving room behind it, until the workshop has walls and

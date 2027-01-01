@@ -490,7 +490,7 @@ export const KIT = {
   },
   // ---------------------------------------------------------------- white, a cross of tape, red all over, and off with the tape
   med: {
-    where: "hand", scale: 420, at: [44, 2], show: "sway", left: "berry",
+    where: "bench", scale: 420, at: [44, 2], show: "sway", left: "berry",
     parts: [
       {
         id: "bag", name: "Сумка", at: [-206, 74, 0], from: [-0.08, 0.04], sound: "cloth", act: "press",

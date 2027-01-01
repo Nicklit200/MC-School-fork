@@ -22,6 +22,7 @@ const LIES = {
 // Around the middle of the picture, in points: [across, down, how wide and how high it may be at most]. The page lies at the upper left, the cross
 // at the upper right.
 const SPOTS = [[-243, -8, 128, 104], [-243, 114, 128, 112], [229, -106, 98, 88], [244, 2, 126, 104], [244, 116, 126, 108], [-76, 154, 112, 52], [76, 154, 112, 52]];
+// What stands high over the table looks larger than it is, and two thin strips want to lie close together: fold says how much smaller still they lie.
 // For so many parts these of them.
 const TAKEN = { 1: [3], 2: [0, 3], 3: [0, 3, 1], 4: [0, 3, 1, 4], 5: [0, 3, 1, 4, 2], 6: [0, 3, 1, 4, 2, 5], 7: [0, 3, 1, 4, 2, 5, 6] };
 const LEAN = [3, -4, -3, 4, 2, -2, 3];
@@ -56,7 +57,7 @@ function make(k, q) {
   return {
     where: "bench", scale: q.scale, at: q.at || [0, 0], show: q.show || "sway", left: q.left,
     parts: q.parts.map(([id, name, , sound, size, then], i) => {
-      const [x, y, w, h] = SPOTS[spots[i]], wide = size[1] - size[0], high = size[3] - size[2], u = min(1, w / (wide * q.scale), h / (high * q.scale)), mid = [(size[0] + size[1]) / 2, (size[2] + size[3]) / 2];
+      const [x, y, w, h] = SPOTS[spots[i]], wide = size[1] - size[0], high = size[3] - size[2], u = min(1, w / (wide * q.scale), h / (high * q.scale)) * (q.fold?.[id] || 1), mid = [(size[0] + size[1]) / 2, (size[2] + size[3]) / 2];
       return {
         id, name, at: [x, y, LEAN[i]], from: [0, i % 2 ? -0.07 : 0.07], sound, ...(then ? { then } : {}),
         draw(o) {
@@ -137,7 +138,7 @@ export const OUTFITS = {
   },
   // ---------------------------------------------------------------- the rider
   goggles: {
-    lies: "head", scale: 600, at: [0, -6], left: "cloth",
+    lies: "head", scale: 600, at: [0, -6], left: "cloth", fold: { scarf: 0.76 },
     parts: [
       ["scarf", "Шарф", /^goggles-(scarf|ends)/, "cloth", [-0.135, 0.14, 0.02, 0.232]], ["band", "Ремешок", /^goggles-(band|clasp)/, "leather", [-0.113, 0.129, -0.081, 0.031]], ["frame", "Оправа", /^goggles-(frame|bridge)/, "steel", [-0.123, 0.04, -0.035, 0.057]],
       ["glass", "Стёкла", /^goggles-glass/, "steel", [-0.114, 0.022, -0.018, 0.048], { do: "rub", text: "Протрите стёкла", tool: "rag", path: [[-0.105, 0.015], [0.015, 0.02]], times: 2, show(u, c) { if (c.live && c.tool && u > 0.4) c.sparks(...c.tool, 1, 0xfff0c0); } }],
@@ -145,7 +146,7 @@ export const OUTFITS = {
     last: { do: "pull", text: "Затяните узел", tool: "hand", on: "scarf", from: [0.0, 0.1], to: [-0.11, 0.17], show: (u, c) => thump(c, u) },
   },
   leather: {
-    lies: "back", scale: 392, at: [0, -2], left: "hide",
+    lies: "back", scale: 392, at: [0, -2], left: "hide", fold: { collar: 0.82 },
     parts: [
       ["body", "Полы", /^leather-(body|zip|pocket|belt|buckle)/, "leather", [-0.211, 0.211, -0.335, 0.22]], ["sleeves", "Рукава", /^leather-sleeve/, "leather", [-0.427, 0.427, -0.309, 0.337]], ["collar", "Воротник", /^leather-collar/, "leather", [-0.152, 0.152, -0.382, -0.092]], ["pads", "Щитки", /^leather-plate/, "steel", [-0.372, 0.372, -0.327, 0.144]],
       ["patch", "Нашивка", /^leather-(disc|wolf|eye|rocker)/, "cloth", [-0.093, 0.093, -0.212, 0.028], { do: "sew", text: "Пришейте волка", path: Array.from({ length: 21 }, (_, i) => [0.092 * sin((i / 20) * 2 * P), -0.092 - 0.092 * cos((i / 20) * 2 * P)]), n: 16, hex: 0xe8dcc2 }],
@@ -153,7 +154,7 @@ export const OUTFITS = {
     last: { do: "hit", text: "Защёлкните кнопки", tool: "hand", on: "pads", at: [[-0.25, -0.22], [0.25, -0.22]], sound: "desk-click", show: (u, c) => thump(c, u) },
   },
   chaps: {
-    lies: "along", scale: 356, left: "hide",
+    lies: "along", scale: 356, left: "hide", fold: { stripe: 0.78 },
     parts: [
       ["legs", "Штанины", /^chaps-(legs|seat|hem)/, "leather", [-0.463, 0.45, -0.188, 0.188]], ["knees", "Щитки", /^chaps-(plate-knee|rib)/, "leather", [-0.023, 0.123, -0.148, 0.148], { do: "hit", text: "Забейте заклёпки", at: [[-0.01, 0.1], [0.12, 0.1], [0.055, -0.1]] }], ["stripe", "Лампасы", /^chaps-stripe/, "cloth", [-0.236, 0.11, -0.192, 0.192]], ["belt", "Ремень", /^chaps-(belt|buckle|chain)/, "steel", [-0.452, -0.3, -0.199, 0.169]],
     ],

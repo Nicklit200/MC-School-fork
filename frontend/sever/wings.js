@@ -217,20 +217,20 @@ const PARTS = {
     chamber(c, "gunsmith", l - 1);
     c.room("Мастерская", [x0, -8.4, x1, z1], { floor: l > 2 ? ["paving", 0xb0aaa2] : ["plank", 0xa88a68], wall: l > 4 ? ["brick", 0xc8b0a4] : ["plank", 0xb89470], ...s });
     c.room("Мастерская", [-7, z0, x1, -8.4], { floor: l > 2 ? ["paving", 0xb0aaa2] : ["plank", 0xa88a68], wall: l > 4 ? ["brick", 0xc8b0a4] : ["plank", 0xb89470], ...s });
-    c.h(-8.4, "arch", -5.75, 2, { top: 2.3, trim: OAK }); c.h(-8.4, "door", -7.75, 1.05, { hex: 0x8a5a3a, trim: OAK });
+    c.h(-8.4, "arch", -5.4, 2, { top: 2.3, trim: OAK }); c.h(-8.4, "door", -7.75, 1.05, { hex: 0x8a5a3a, trim: OAK });
     c.h(z1, "gate", -7.5, 2.2, { hex: l > 2 ? 0x3f6a64 : 0x9a6a44, trim: OAK, swing: 2.6 }); c.h(z1, "window", -5.05, 1.3, glow); if (!c.st.tailor) { c.h(z0, "window", -8.4, 1, glow); c.h(z0, "window", -5.1, 1.2, glow); } if (!c.st.smeltery && !c.st.carpentry) c.v(x0, "window", -5.2, 1.2, glow);
     c.roof("workshop", [x0, z0, x1, z1], (q) => gable(q, [x0, z0, x1, z1], { kind: l > 4 ? "steel" : l > 2 ? "slate" : "wood", rise: 1.75, ends: [1, 0], skin: s.skin, attic: true, gutter: l > 2 ? TONE.copper : 0, pipes: (e) => e < 0, more(r) {
       if (l > 2) { skylight(r, 1, -1.2, 1.9); skylight(r, 1, 0.4, 1.9); } else dormer(r, 1, -0.6, 2.4, { kind: "wood", w: 1.15 });
-      if (l > 4) chimney(q.at(0, 0), -5.5, -10.1, 2.6, 3.4, { w: 0.95, mat: ["brick", 0xc8a898] }); else if (l > 3) chimney(q.at(0, 0), -9, -10, 2.6, 2.6, { w: 0.5, steel: true });
+      if (l > 4) chimney(q.at(0, 0), -6.14, -10.1, 2.6, 3.4, { w: 0.95, mat: ["brick", 0xc8a898] }); else if (l > 3) chimney(q.at(0, 0), -9, -10, 2.6, 2.6, { w: 0.5, steel: true });
     } }));
     c.plan.inside.push(() => {
-      // Nothing stands between the two doors, nor before one of them.
+      // Nothing stands between the doors, nor before one of them: to the loom behind it he goes straight along the east wall, through the arch.
       put("toolwall", x0, AT.bench[1][1], E, { w: 1.8 });
       if (l < 5) {
         const [bx, bz, bt] = AT.bench[1], [gx, gz, gt] = AT.gunbench;
-        put("workbench", bx, bz, bt, { solid: 0 }); put("gunbench", gx, gz, gt, { level: l - 1, solid: 0 }); if (l < 3) put("crates", -4.6, -7.5, 0.1);
+        put("workbench", bx, bz, bt, { solid: 0 }); put("gunbench", gx, gz, gt, { level: l - 1, solid: 0 }); if (l < 3) put("crates", -5.6, -4.5, 0.06);
       }
-      if (l > 2) { put("gunrack", -4.3, -7.5, -E, { n: 6 }); put("dummy", -4.45, -4.45, -0.9); } else put("barrel", -4.45, -4.45, 0);
+      if (l > 2) { put("gunrack", -4.24, -7.5, -E, { n: 6 }); put("dummy", -4.45, -4.45, -0.9); } else put("barrel", -4.45, -4.45, 0);
       if (l > 3) put("target", -9.1, -8.4, 0);
       lamp(c, -7.4, -6.2, 2.05, 18, 9); if (l > 2) lamp(c, -5.5, -9.6, 2.05, 12, 6);
     });

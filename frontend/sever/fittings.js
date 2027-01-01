@@ -156,11 +156,11 @@ const BIG = {
   // The forge under its hood, the anvil in the middle, the great hammer with its red wheel.
   smithy() {
     const root = grp((b) => {
-      const X = 1.5, Z = -3.75;
-      b.box("rock", 0xb8b0a8, X, 0, Z, 1.9, 0.86, 1.1).box("*metal", DARK, X, 0.86, Z, 1.98, 0.09, 1.18).box("!plain", 0x8a2006, X, 0.95, Z, 1.4, 0.02, 0.76);
-      heap(b, "!plain", [EMBER, HOT, 0xe0480c], X, 0.95, Z, 1.0, 0.5, 18, 0.09); heap(b, "plain", [0x1b1715, 0x2a2420], X, 0.95, Z, 1.2, 0.66, 12, 0.09); b.ball("!plain", 0xfff0c0, X, 0.99, Z + 0.03, 0.22, 0.06, 0.16, 8, 4);
-      b.lathe("*metal", 0x5b5560, [[1.18, 0], [0.46, 0.75], [0, 0.75]], X, 1.72, Z - 0.05, 4, 0, P / 4, 0, 1, 0.7).box("*metal", 0xb8703c, X, 1.66, Z - 0.05, 1.8, 0.07, 1.24); for (const s of [-1, 1]) b.box("*metal", DARK, X + s * 0.86, 0.95, Z + 0.5, 0.06, 0.74, 0.06);
-      b.box("rock", 0xb8b0a8, X, 2.45, Z - 0.1, 0.7, 0.6, 0.6);
+      const X = 0.86, Z = -3.75;
+      b.box("rock", 0xb8b0a8, X, 0, Z, 1.46, 0.86, 1.1).box("*metal", DARK, X, 0.86, Z, 1.54, 0.09, 1.18).box("!plain", 0x8a2006, X, 0.95, Z, 1.1, 0.02, 0.76);
+      heap(b, "!plain", [EMBER, HOT, 0xe0480c], X, 0.95, Z, 0.8, 0.5, 16, 0.09); heap(b, "plain", [0x1b1715, 0x2a2420], X, 0.95, Z, 0.94, 0.66, 10, 0.09); b.ball("!plain", 0xfff0c0, X, 0.99, Z + 0.03, 0.22, 0.06, 0.16, 8, 4);
+      b.lathe("*metal", 0x5b5560, [[1.02, 0], [0.42, 0.75], [0, 0.75]], X, 1.72, Z - 0.05, 4, 0, P / 4, 0, 1, 0.7).box("*metal", 0xb8703c, X, 1.66, Z - 0.05, 1.5, 0.07, 1.08); for (const s of [-1, 1]) b.box("*metal", DARK, X + s * 0.68, 0.95, Z + 0.46, 0.06, 0.74, 0.06);
+      b.box("rock", 0xb8b0a8, X, 2.45, Z - 0.1, 0.62, 0.6, 0.58);
       // The anvil on its stump, a barrel to quench in.
       b.lathe("bark", 0xe0b490, [[0.34, 0], [0.31, 0.52], [0, 0.52]], 0, 0, 0, 12).ring("*metal", IRON, 0, 0.42, 0, 0.325, 0.02, 0, 0, 0, 14, 5).box("*metal", 0x4d585f, 0, 0.52, 0, 0.42, 0.1, 0.3).box("*metal", 0x4d585f, 0, 0.62, 0, 0.24, 0.12, 0.18).box("*metal", 0x8d9aa1, -0.03, 0.74, 0, 0.62, 0.15, 0.24).lathe("*metal", 0x8d9aa1, [[0.09, 0], [0, 0.32]], 0.28, 0.82, 0, 9, 0, 0, -E).box("!plain", HOT, -0.1, 0.892, 0.01, 0.4, 0.03, 0.06, 0, 0.3);
       b.lathe("wood", 0xc09468, [[0.25, 0], [0.3, 0.34], [0.26, 0.66], [0.23, 0.66], [0.23, 0.6], [0, 0.6]], 1.15, 0, -0.35, 12).cyl("*plain", 0x2f6a80, 1.15, 0.6, -0.35, 0.23, 0.01, 12); for (const y of [0.16, 0.48]) b.ring("*metal", IRON, 1.15, y, -0.35, 0.29, 0.018, 0, 0, 0, 14, 5); b.rod("*metal", 0x59666e, 1.2, 0.4, -0.4, 1.38, 1.05, -0.36, 0.018, 5);
@@ -170,7 +170,7 @@ const BIG = {
       b.at(-0.35, -1.62).on({}, () => {}); b.at(0, 0);
     });
     const HX = -2.15, HZ = -0.6, ram = joint(HX, 1.05, HZ + 0.32, (b) => b.box("*metal", STEEL, 0, -0.02, 0, 0.26, 0.86, 0.26).box("*metal", 0x59666e, 0, -0.24, 0, 0.4, 0.22, 0.36)), wheel2 = joint(HX + 0.52, 0.95, HZ - 0.3, (b) => { b.ring("*plain", RED, 0, 0, 0, 0.5, 0.05, 0, 0, E, 20, 6).cyl("*metal", IRON, 0, -0.12, 0, 0.1, 0.24, 9, 0.1, 0, 0, E); for (let i = 0; i < 3; i++) b.box("*plain", RED, 0, -0.48, 0, 0.05, 0.96, 0.08, (i * P) / 3); });
-    const glow = glowing([[0xff6a1c, 1.5, 0.09, -2.6, 3.6, 2.6, true], [0xffa050, 0.1, 0.095, 0.4, 3.4, 2, true], [0xff8a34, 1.5, 1.1, -3.2, 2, 1.5], [0xff7a24, HX, 0.85, HZ + 0.6, 1.2, 1]]);
+    const glow = glowing([[0xff6a1c, 0.86, 0.09, -2.6, 3.6, 2.6, true], [0xffa050, 0.1, 0.095, 0.4, 3.4, 2, true], [0xff8a34, 0.86, 1.1, -3.2, 2, 1.5], [0xff7a24, HX, 0.85, HZ + 0.6, 1.2, 1]]);
     root.add(ram, wheel2, glow);
     let was = 0;
     Object.assign(root.userData, { work(on, clock) {
@@ -181,7 +181,7 @@ const BIG = {
       const hit = on > 0.5 && was < 0.79 && u >= 0.79;
       was = u;
       return hit;
-    }, spot: [HX, 0.8, HZ + 0.36], spark: [0xffd060, 0xffb040, 0xfff0b0], sound: "anvil", smoke: [1.5, 6.4, -3.7] });
+    }, spot: [HX, 0.8, HZ + 0.36], spark: [0xffd060, 0xffb040, 0xfff0b0], sound: "anvil", smoke: [0.86, 6.4, -3.7] });
     return root;
   },
   // The gang saw: a gate of beams with six blades, and the log that comes through it on its carriage.
