@@ -7,7 +7,7 @@ export const KINDS2 = {
   // His head sits on a neck as long as his forearm, and the sack below his chin fills up before he spits.
   spitter: (v) => dead(v, {
     wear: { body: "hunch", arms: "bare", neck: "bird", legs: "pants", feet: pick(["shoe", "none", "shoes", "none", "shoe"], v), hair: pick(["strands", "none", "strands", "none", "strands"], v) },
-    dye: { skin: pick([0xb4bd84, 0xa6b086, 0xbcbb80, 0x9fae7c, 0xb2b68c], v), body: pick([0x66704a, 0x5f5a44, 0x56684e, 0x6c6646, 0x4f5c4c], v), legs: pick([0x3a4034, 0x443c32, 0x34403e, 0x403c30, 0x3a3a3c], v), feet: 0x2e2a22, eyes: [0xe4ff7a, 1], sack: [0x86c81e, 0.24], pus: [0xa4f032, 0.9] },
+    dye: { skin: pick([0xb4bd84, 0xa6b086, 0xbcbb80, 0x9fae7c, 0xb2b68c], v), body: pick([0x66704a, 0x5f5a44, 0x56684e, 0x6c6646, 0x4f5c4c], v), legs: pick([0x3a4034, 0x443c32, 0x34403e, 0x403c30, 0x3a3a3c], v), feet: 0x2e2a22, eyes: [0xe4ff7a, 1], sack: [0x86c81e, 0.24], pus: [0x9cec2c, 0.55] },
     more: { neck: ["torso", 0, 1.42, 0.03], sac: ["neck", 0, 1.62, 0.08] }, hang: { head: ["neck", 0, 1.92, 0.08] },
   }),
   // As wide as he is tall to the shoulder, and about to burst.
@@ -15,7 +15,7 @@ export const KINDS2 = {
     wear: { body: "shirt", belly: "burst", legs: "pants", feet: pick(["shoes", "shoe", "shoes", "none", "shoe"], v), hair: pick(["strands", "none", "none", "strands", "none"], v) },
     dye: { skin: pick([0xc0a565, 0xb79d62, 0xc4aa74, 0xb0a060, 0xbe9c5c], v), body: pick([0x6b5236, 0x5a4a52, 0x4d5a44, 0x6a4038, 0x57503c], v), legs: pick([0x3c3a48, 0x46403a, 0x3a4240, 0x3c3c40, 0x443a34], v), feet: 0x2c2622, eyes: [0xffd75a, 1], pus: [0xff7a14, 0.9] },
     size: { torso: [1.34, 1, 1.22], hips: [1.42, 1, 1.3], head: [1.06, 0.95, 1.05], up: [1.36, 1, 1.36], low: [1.34, 1, 1.34], hand: [1.25, 1.05, 1.25], thigh: [1.52, 1, 1.45], shin: [1.4, 1, 1.35] },
-    more: { belly: ["torso", 0, 1.02, 0.1] }, hang: { head: ["torso", 0, 1.475, 0.06] },
+    more: { belly: ["torso", 0, 1.0, 0] }, hang: { head: ["torso", 0, 1.475, 0.06] },
   }),
   // Nobody can tell any more who it has been. Everything on him is long: the dress, the hair, the arms.
   screamer: (v) => dead(v, {
@@ -54,7 +54,7 @@ export const KINDS2 = {
   // Coat, cape and cap of an officer, a mask for a face. He hunts by ear: nobody has ever seen his eyes.
   commandant: (v) => dead(v, {
     wear: { skin: "raw", face: "mask", body: "coat", cape: "long", legs: "low", feet: "boots", hands: "fist", head: "officer", belt: "yes", hair: "none" },
-    dye: { body: 0x46543b, legs: 0x2f382c, feet: 0x141617, hands: 0x1c1e20, belt: 0x4a3222, trim: 0x9a2c22, brass: 0xc8983a, buckle: 0xc8983a, eyes: [0xb7e04a, 1] },
+    dye: { body: 0x5a6a4a, legs: 0x3a4436, feet: 0x141617, hands: 0x1c1e20, belt: 0x4a3222, trim: [0xb0301f, 0.12], brass: 0xd8a840, buckle: 0xc8983a, gas: [0x8fd028, 0.5], eyes: [0xa8e03c, 0.7] },
     size: { torso: [1.36, 1, 1.24], hips: [1.34, 1, 1.24], thigh: [1.34, 1, 1.24], shin: [1.3, 1, 1.24], head: [1.14, 1.08, 1.14], up: [1.34, 1, 1.34], low: [1.3, 1, 1.3], hand: [1.3, 1.05, 1.3] }, torn: { body: 0, legs: 0 },
   }),
   // An orange vest over a heavy body, and yellow muffs: he has not heard anybody for years.
