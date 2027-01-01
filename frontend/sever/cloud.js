@@ -259,7 +259,7 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
       still = ok ? 0 : now() + AGAIN[Math.min(tries, AGAIN.length) - 1];
       // Whatever was planned while it was on its way waits as well.
       if (!ok) { clearTimeout(timer); timer = 0; plan(still); }
-      eyes?.();
+      try { eyes?.(); } catch { /* What is drawn must not stop what is kept. */ }
     });
   }
   // One errand. false: no answer.
@@ -351,7 +351,7 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
   }
   // He plays that one from now on. His own one is renewed on the server before it goes, if there is an answer. Returns a line when it cannot be.
   async function take({ code }) {
-    if (way !== "other" && begun(state) && stale()) await Promise.race([go(), rest(PATIENCE.none)]);
+    if (way !== "other" && begun(state) && stale()) await Promise.race([go(), rest(PATIENCE.none)]).catch(() => {});
     const r = await one(() => ask("get", { code })), other = sift(r, "")?.other;
     if (!other) return r?.status === 429 ? LINES.often : nothing(r) ? LINES.none : LINES.away;
     let seen = null;

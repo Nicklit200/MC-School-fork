@@ -1,0 +1,22 @@
+/* The keypad for codes, see keypad.js. */
+#keypad { position: fixed; z-index: 55; inset: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; align-content: center; gap: 22px clamp(28px, 7vw, 70px); padding: max(10px, var(--st)) max(14px, var(--sr)) max(10px, calc(var(--sb) * 0.7)) max(14px, var(--sl)); background: linear-gradient(100deg, #2b2f29f7, #22302df7); }
+#keypad .code { display: grid; justify-items: center; gap: 16px; min-width: 236px; }
+#keypad h2 { font-size: 1.45em; font-weight: 400; text-transform: uppercase; }
+#keypad .cells { display: flex; gap: 12px; }
+#keypad .cells span { display: flex; gap: 4px; }
+#keypad .cells i { width: 24px; height: 36px; display: grid; place-content: center; font-style: normal; font-size: 21px; font-variant-numeric: tabular-nums; color: #fff3dc; background: #0d1614; border-bottom: 2px solid #ffffff2e; transition: border-color 0.15s, background 0.15s; }
+#keypad .cells i.on { border-color: var(--teal); }
+#keypad p { min-height: 1.35em; color: var(--dim); text-align: center; }
+#keypad .keys { display: grid; grid-template-columns: repeat(3, 62px); gap: 8px; }
+#keypad .keys button { height: clamp(46px, 14vh, 56px); font-size: 22px; color: #f1ead9; background: #14211e; border: 1px solid #ffffff26; }
+#keypad button:active { background: #2c6b61; border-color: var(--teal); }
+#keypad svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#keypad > button { position: absolute; top: calc(var(--st) + 6px); right: max(calc(var(--sr) + 6px), 10px); width: 44px; height: 44px; }
+#keypad.busy .cells i { animation: asked 0.7s ease-in-out infinite alternate; }
+#keypad.busy .keys { opacity: 0.45; }
+#keypad.right .cells i { color: #c9ffd2; background: #1f5a33; border-color: #5fe07c; animation: none; }
+#keypad.right p { color: #9ff0b0; }
+#keypad.wrong .cells { animation: nope 0.32s ease-in-out; }
+#keypad.wrong p { color: #ff9a80; }
+@keyframes asked { to { background: #20463f; } }
+@keyframes nope { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }

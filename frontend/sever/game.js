@@ -2510,7 +2510,7 @@ function sigh(t, k, goes) {
 }
 
 // The copy on the server: what he sees of it in the settings, and the code for another phone.
-const copy = createCloudwin({ cloud, say, play, open: (o) => panel.open("dialog", o), live: () => panel.mode === "settings" && $("overlay") });
+const copy = createCloudwin({ cloud, say, open: (o) => panel.open("dialog", o), live: () => (panel.mode === "settings" ? $("overlay") : null) });
 const panel = createPanel({
   copy, get table() { return table; }, rig: (k) => rigs.open(k),
   views, settle: town, plots, orders, garage: (what) => garage(what), hang: (k) => hangOn(k), get trade() { return circuit.trade; },
@@ -4063,7 +4063,7 @@ export const ready = textures.then(async () => {
   for (const at of [new URL("./items.webp", import.meta.url), new URL("./things.webp", import.meta.url)]) new Image().src = at.href;
   try { const go = sessionStorage.getItem(TRIP); sessionStorage.removeItem(TRIP); if (go !== null) { const [i, how, spot] = [].concat(JSON.parse(go)); renewed = true; if (how) runRoad(i, ROADS[how.road], how); else travel(i, spot); } } catch { /* A private window without storage. */ }
   last = performance.now();
-  cloud.join({ say, idle: () => !paused && !midway(), offer: copy.offer, stop: () => (wiped = true), again: () => location.reload() });
+  copy.join({ idle: () => !paused && !midway(), stop: () => (wiped = true), again: () => location.reload() });
   requestAnimationFrame(loop);
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);
