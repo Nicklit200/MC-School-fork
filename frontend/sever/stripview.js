@@ -189,12 +189,16 @@ export function createStrip(g) {
     // ---------- nothing stands in his way ----------
     // What is nearer to his eye than the car is not drawn, see gap in batch.js: the fence he looks through, the next car, the wall of a house. He
     // looks into a house that is cut open like this, and no roof and no wall sinks as it does when he walks past.
+    const aims = [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([i, j]) => { const u = i * hw * 0.9, w = j * hd * 0.9, n = sin(c.rot), m = cos(c.rot); return [c.x + u * m + w * n, c.z + w * m - u * n]; });
     function clear(dt, k) {
       const dx = sin(look.az), dz = cos(look.az), n = sin(c.rot), m = cos(c.rot), wide = (q) => abs(dx * cos(q.rot) - dz * sin(q.rot)) * q.m.hw + abs(dx * sin(q.rot) + dz * cos(q.rot)) * q.m.hd, lim = c.x * dx + c.z * dz + abs(dx * m - dz * n) * hw + abs(dx * n + dz * m) * hd + 0.34 + (1 - soft(k * 1.6 - 0.5)) * 14;
-      U.gap.value.set(dx, dz, lim, ground + 0.13);
+      const [way, here, size1] = U.gap.value, grown = soft(k * 2 - 0.9);
+      way.set(dx, dz, lim, ground + 0.13); here.set(c.x, c.z, n, m); size1.set((S.wide(0) + 0.16) * grown, (S.roof / 2 + 0.06) * grown, (high + 0.15) * grown, ground + S.roof / 2);
       for (const q of U.focus.value) q.w = 0;
-      for (const q of others) veil(q, q.x * dx + q.z * dz + wide(q) > lim + 0.22);
-      for (const o of world.objects) if (o.g && o.t !== "pouch" && !o.car && hypot(o.x - c.x, o.z - c.z) < 16 && (o.l || 0) === l) veil(o, o.x * dx + o.z * dz + min(1.4, max(o.hw || 0, o.hd || 0, o.r || 0)) > lim + 0.3);
+      // A thing is there as a whole or not at all: gone when it stands nearer than the car, or in the line from his eye to one of its corners.
+      const eye2 = cam.position, hides = (x, z, r) => k > 0.5 && aims.some(([ax, az]) => { const ex = ax - eye2.x, ez = az - eye2.z, t = ((x - eye2.x) * ex + (z - eye2.z) * ez) / (ex * ex + ez * ez); return t < 0.97 && hypot(eye2.x + ex * t - x, eye2.z + ez * t - z) < r; });
+      for (const q of others) veil(q, q.x * dx + q.z * dz + wide(q) > lim + 0.22 || [-1, 0, 1].some((i) => hides(q.x + sin(q.rot) * i * q.m.hd * 0.6, q.z + cos(q.rot) * i * q.m.hd * 0.6, 0.8)));
+      for (const o of world.objects) if (o.g && o.t !== "pouch" && !o.car && hypot(o.x - c.x, o.z - c.z) < 16 && (o.l || 0) === l) { const r = min(1.4, max(o.hw || 0, o.hd || 0, o.r || 0)); veil(o, o.x * dx + o.z * dz + r > lim + 0.3 || hides(o.x, o.z, r * 0.8)); }
       for (const f of [...g.foes, ...(g.mate ? [g.mate] : [])]) { const tight = hypot(f.x - cam.position.x, f.z - cam.position.z) < 0.85; if (tight || hidden.has(f)) { f.g.visible = !tight; tight ? hidden.set(f, true) : hidden.delete(f); } }
       for (const h of houses) {
         const [x0, z0, x1, z1] = h.box, cut = max(x0 * dx, x1 * dx) + max(z0 * dz, z1 * dz) > lim;
@@ -204,7 +208,7 @@ export function createStrip(g) {
       }
     }
     function restore() {
-      U.gap.value.w = 0;
+      U.gap.value[0].w = 0;
       for (const o of [...hidden.keys()]) if (o !== c) { if (o.spec) { o.g.visible = true; hidden.delete(o); } else veil(o, false); }
       for (const h of houses) for (const q of h.rooms) if (q.laid !== undefined) { delete q.laid; q.set = false; }
       fog.near = was.near; fog.far = was.far;
