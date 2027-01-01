@@ -226,8 +226,8 @@ export function weaving(k, o) {
         for (const e of step(q, dt, { flick, pull })) happens(e);
         if (q.phase === "done") break;
         // Where a good thumb goes now.
-        const a = k.pixels(F.at(lie.x * 0.8, 1.0, RUN)), m = k.pixels(F.at(-q.side * 0.27, 1.144, REST));
-        k.want = q.phase === "throw" && q.beam < 0.3 ? { how: "swipe", path: [[clamp(a[0], 60, k.W - 60), clamp(a[1] + 30, 60, k.H - 60)], [clamp(a[0], 60, k.W - 60) - q.side * k.W * 0.3, clamp(a[1] + 30, 60, k.H - 60)]], sec: 1.3 } : q.phase === "beat" ? { how: "pull", at: [m[0], min(m[1], k.H - 120)], dir: [0, 1], long: REACH * 1.25, sec: 1.3 } : null;
+        const a = k.pixels(F.at(lie.x * 0.8, 1.0, RUN)), m = k.pixels(F.at(-q.side * 0.27, 1.144, REST)), x = clamp(a[0], 60, k.W - 60), y = clamp(a[1] + 30, 60, k.H - 60), path = [[x, y], [x - q.side * k.W * 0.3, y]];
+        k.want = q.phase === "throw" && q.beam < 0.3 ? { how: "swipe", path, next: path[thumb.down ? 1 : 0], sec: 1.3 } : q.phase === "beat" ? { how: "pull", at: [m[0], min(m[1], k.H - 120)], dir: [0, 1], long: REACH * 1.25, sec: 1.3, free: true } : null;
       }
       k.want = null;
       const skill = skillOf(q.bad.length, own), mine = k.clock() - t0;

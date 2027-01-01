@@ -69,8 +69,10 @@ export const thumb = () => ({ on: false, x: 0, y: 0, way: "" });
 export function read(h, { down, x, y }) {
   if (!down) { h.on = false; h.way = ""; return { flick: 0, pull: 0 }; }
   if (!h.on) Object.assign(h, { on: true, x, y, way: "" });
-  if (h.way !== "side") h.y = min(h.y, y);
+  h.y = min(h.y, y);
   const dx = x - h.x, dy = y - h.y;
+  // After a throw his thumb slides on a little: whoever goes down now means the beam all the same.
+  if (h.way === "side" && dy > LOOSE * 1.5 && dy > abs(dx)) Object.assign(h, { way: "down", y: y - LOOSE * 1.5 });
   if (!h.way && hypot(dx, dy) > LOOSE) h.way = abs(dx) > abs(dy) ? "side" : "down";
   if (h.way === "side" && abs(dx) >= FLICK) { anew(h, x, y); return { flick: sign(dx), pull: 0 }; }
   return { flick: 0, pull: h.way === "down" ? clamp((dy - LOOSE) / REACH) : 0 };
