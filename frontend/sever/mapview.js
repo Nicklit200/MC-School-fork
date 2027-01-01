@@ -251,19 +251,37 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
   }
   // The point in the middle of the screen that brings a place into the middle of what the card leaves free.
   const centred = ([x, z], px) => { const [w] = size(), f = free(); return { x: x + (w - (f.l + f.r)) / 2 / px, z: z + 2.7, px }; };
-  // Only when it cannot be seen completely beside the card, with the sign above it. Then it comes into the middle of what is free.
+  // What a place takes on the screen: left, top, right, bottom, with its name below it and the sign above it.
+  const box = (p) => { const [x, y] = project(p.x, p.y, p.z), half = max(p.w / 2, p.wide * eye.px * 0.9) + 6; return [x - half, project(p.mid[0], p.key === "8" ? 9 : 3, p.mid[1] - p.wide * 0.8)[1] - 34, x + half, y + 20]; };
+  // Can it be seen completely beside the card?
+  const seen = (p) => { const f = free(), [l, t, r, b] = box(p); return l > f.l && r < f.r && t > f.t && b < f.b; };
+  // Moves the view just so far that all of these can be seen, and into the middle of them when they are too far apart. Is there room for them?
+  function take(list) {
+    const f = free(), by = (a, z) => (a + z < 0 ? (a - z) / 2 : a < 0 ? a : z < 0 ? -z : 0);
+    let fits = true;
+    // Three times, because what is farther away on the land is smaller on the screen.
+    for (let i = 0; i < 3; i++) {
+      const at = list.map(box), l = min(...at.map((q) => q[0])) - f.l, t = min(...at.map((q) => q[1])) - f.t, r = f.r - max(...at.map((q) => q[2])), b = f.b - max(...at.map((q) => q[3]));
+      fits = l + r >= 0 && t + b >= 0;
+      eye.x += by(l, r) / eye.px;
+      eye.z += by(t, b) / eye.px / sin(tilt(eye.px));
+      aim();
+    }
+    return fits;
+  }
+  // Only when it cannot be seen like that. Then it comes into the middle of what is free.
   function show(key) {
     const p = pins.find((q) => q.key === key);
     if (!p || !stage) return;
     const px = goal ? goal.to.px : eye.px, small = px < near() * 0.62;
     if (small) return go(centred(p.mid, near()));
-    const was = { ...eye }, f = free();
+    const was = { ...eye };
     if (goal) Object.assign(eye, goal.to);
     aim();
-    const [x, y] = project(p.x, p.y, p.z), up = project(p.mid[0], p.key === "8" ? 9 : 3, p.mid[1] - p.wide * 0.8)[1], half = max(p.w / 2, p.wide * px * 0.9) + 6, seen = x - half > f.l && x + half < f.r && up > f.t + 34 && y + 20 < f.b, to = { ...eye };
+    const ok = seen(p), to = { ...eye };
     Object.assign(eye, was);
     aim();
-    if (!seen) go(centred([p.mid[0], p.mid[1] - (p.key === "8" ? 4 : 2)], px)); else if (goal) go(to);
+    if (!ok) go(centred([p.mid[0], p.mid[1] - (p.key === "8" ? 4 : 2)], px)); else if (goal) go(to);
   }
   // The pin a finger means that has come down on the land: the nearest one, by its name or by the place itself.
   function under() {
@@ -294,10 +312,18 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
       attach(root);
       if (!this.fresh) return;
       this.fresh = false;
-      // It goes only so far that both can be seen, and as long as his own place stays in the picture.
-      const here = chart.point(chart.me), there = chart.point(key || chart.me), px = near(), f = free(), wide = ((f.r - f.l) / px / 2) * 0.86 - 5, up = (f.b - f.t) / px / 2 / sin(TILT), low = FRONT[spotOfKey(chart.me)] ?? 3, pull = (d, a, b) => hold(d * 0.04 + (d < -a ? d + a : d > b ? d - b : 0), -b, a);
-      go(centred([here[0] + pull(there[0] - here[0], wide, wide), here[1] + pull(there[1] - here[1], up - 4, max(0, up - 6.5 - low))], px), true);
-      if (!calm()) { const to = { ...eye }; Object.assign(eye, { px: px * 0.8, z: eye.z + 1.5 }); aim(); go(to); goal.long = 0.55; }
+      // It goes only so far that both can be seen, and as long as his own place stays in the picture. When there is no room for both it
+      // looks from higher up: what he has chosen, and the way there, he sees at once.
+      const here = chart.point(chart.me), there = chart.point(key || chart.me), f = free(), low = FRONT[spotOfKey(chart.me)] ?? 3, least = all().px, two = pins.filter((p) => p.key && [chart.me, key].includes(p.key));
+      const pull = (d, a, b) => hold(d * 0.04 + (d < -a ? d + a : d > b ? d - b : 0), -b, a);
+      for (let px = near(); ; px = max(px * 0.94, least)) {
+        const wide = ((f.r - f.l) / px / 2) * 0.86 - 5, up = (f.b - f.t) / px / 2 / sin(TILT);
+        Object.assign(eye, centred([here[0] + pull(there[0] - here[0], wide, wide), here[1] + pull(there[1] - here[1], up - 4, max(0, up - 6.5 - low))], px));
+        aim();
+        if (take(two) || px <= least) break;
+      }
+      go({ ...eye }, true);
+      if (!calm()) { const end = { ...eye }; Object.assign(eye, { px: end.px * 0.8, z: eye.z + 1.5 }); aim(); go(end); goal.long = 0.55; }
     },
     attach, show, under, overview, choose: () => { if (layer) { choose(); shine(); } }, look: (x, z, px = eye.px) => go({ x, z, px }, true),
     // The next picture. It is only drawn when something has moved.
