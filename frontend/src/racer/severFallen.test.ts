@@ -251,7 +251,7 @@ describe('Sever: he opens it', () => {
     f.gear.back = inv.make('pack')
     fallen.layDown(f, { x: 1, z: 1 })
     unload(f)
-    expect([has(f.fallen.list), f.gear.back.k, has(f.closet)]).toEqual([[['axe', 1], ['log', 3]], 'pack', [['bigpack', 1]]])
+    expect([has(f.fallen.list), f.gear.back.k]).toEqual([[['axe', 1], ['bigpack', 1], ['log', 3]], 'pack'])
   })
 })
 
@@ -280,7 +280,7 @@ describe('Sever: what a game says about it', () => {
 describe('Sever: a hundred lives', () => {
   const dice = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
   const KINDS = ['log', 'nails', 'chain', 'axe', 'bandage', 'plan', 'pack', 'bigpack', 'armypack', 'hide', 'flightjacket', 'fork', 'can', 'pistol', 'bolts', 'bikeframe']
-  const all = (s: any) => { const m: Record<string, number> = {}; for (const o of [...s.bag, ...s.chest, ...s.closet, ...Object.values(s.gear), ...fallen.allOf(s.fallen)] as any[]) if (o) m[o.k] = (m[o.k] || 0) + o.n; return m }
+  const all = (s: any) => { const m: Record<string, number> = {}; for (const o of [...s.bag, ...s.chest, ...Object.values(s.gear), ...fallen.allOf(s.fallen)] as any[]) if (o) m[o.k] = (m[o.k] || 0) + o.n; return m }
 
   it('and nothing is ever there twice, and nothing is lost but what lay out there when he fell again', () => {
     let falls = 0, fetched = 0, merged = 0, gone = 0
@@ -314,7 +314,7 @@ describe('Sever: a hundred lives', () => {
         find()
         look()
         if (r() < 0.5) { unload(s, true); check('unloaded') }
-        if (!s.gear.back) for (const list of [s.closet, s.chest, s.bag]) { const i = list.findIndex((o: any) => o && inv.slotOf(o.k) === 'back'); if (i >= 0) { inv.equip(s, list, i); break } }
+        if (!s.gear.back) for (const list of [s.chest, s.bag]) { const i = list.findIndex((o: any) => o && inv.slotOf(o.k) === 'back'); if (i >= 0) { inv.equip(s, list, i); break } }
         check('packed')
         reload()
         // Out through the fog, and back again.
@@ -531,7 +531,7 @@ describe('Sever: in the game', () => {
     expect(bag().length).toBe(1)
     await setOut(1)
     fall(100)
-    expect([has(written().chest), has(written().closet), written().fallen.at.road]).toEqual([[['gem', 2], ['pack', 1]], [], 'bor'])
+    expect([has(written().chest), written().fallen.at.road]).toEqual([[['gem', 2], ['pack', 1]], 'bor'])
     await press()
     expect(bag().length).toBe(0)
   })
