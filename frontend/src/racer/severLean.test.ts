@@ -269,7 +269,9 @@ describe('Sever lean in the game', () => {
     expect([h?.t, h?.label]).toEqual(['saddle', 'Сесть на велосипед'])
     g.use(h)
     run(1)
-    expect([s.riding, book().loose]).toEqual(['bike', undefined])
+    // The map opens as soon as he sits on it. He closes it: today he only rides about.
+    expect([s.riding, book().loose, g.panel.mode]).toEqual(['bike', undefined, 'map'])
+    g.panel.close(true)
     // Out into the open, whichever way he pulls first: to the east, and round to the south.
     const from = [s.x, s.z], far = () => Math.hypot(s.x - from[0], s.z - from[1])
     pull(1, 0.1)
@@ -288,6 +290,7 @@ describe('Sever lean in the game', () => {
     Object.assign(s, { x: q.face + 1.1, z: q.at[1] }); g.face(-Math.PI / 2)
     g.use(g.nearest())
     run(1)
+    g.panel.close(true)
     expect(s.riding).toBe('bike')
     const off = () => document.querySelector<HTMLElement>('#ridebar [data-c="out"]')!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
     off()
@@ -297,6 +300,7 @@ describe('Sever lean in the game', () => {
     Object.assign(s, { x: q.face + 1.1, z: q.at[1] }); g.face(-Math.PI / 2)
     g.use(g.nearest())
     run(1)
+    g.panel.close(true)
     pull(0.4, 1)
     expect(run(14, () => s.z > 3)).toBe(true)
     pull(0, 0)

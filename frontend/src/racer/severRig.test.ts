@@ -281,7 +281,7 @@ describe('Sever rig, older games', () => {
   it('find every task where it was: the chapter about the bicycle still has two steps', () => {
     // The first task of every step of the version before, by its number. A running game knows its place only by that.
     const WAS = ['open:truck', 'equip:weapon', 'kill', 'get:berry', 'eat', 'house', 'open:chest', 'get:stone', 'craft:axe', 'cut:tree', 'craft:pick', 'cut:rock', 'craft:knife', 'zone:1', 'once:gate', 'kill:deer', 'roast', 'craft:spear', 'kill:1', 'clear:bor', 'get:iron', 'build:bench', 'build:furnace', 'craft:ingot', 'craft:machete', 'own:wheel', 'build:bike', 'craft:crowbar', 'once:saddle', 'with:out', 'with:home', 'with:place', 'with:order', 'kill:boss', 'get:coal', 'craft:steel', 'build:gunbench', 'craft:pistol', 'own:frame', 'build:garage', 'with:mechanic', 'build:fort', 'up', 'build:siren', 'horde', 'build:radio', 'signal', 'wave']
-    expect(STEPS.map((v: any) => v.tasks[0].key)).toEqual(WAS.map((k) => (({ 'own:wheel': 'own:bikeframe', 'own:frame': 'bits:moto' }) as any)[k] || k))
+    expect(STEPS.map((v: any) => v.tasks[0].key)).toEqual(WAS.map((k) => (({ 'own:wheel': 'own:bikeframe', 'own:frame': 'bits:moto', 'once:saddle': 'zone:3' }) as any)[k] || k))
     for (let step = 0; step < STEPS.length; step++) expect(again(game({ step })).step).toBe(step)
   })
 

@@ -322,8 +322,8 @@ export function createPack({ g, s, root, art, tracked, render, trip }) {
     fresh = [];
     if (bags && rolled) bags.scrollTop = rolled;
     if (bin) {
-      bin.onscroll = () => light(bin);
-      bin.onpointerdown = bin.onwheel = () => { aim = ""; };
+      bin.addEventListener("scroll", () => light(bin), { passive: true });
+      for (const type of ["pointerdown", "wheel"]) bin.addEventListener(type, () => { aim = ""; }, { passive: true });
       const to = aim && bin.querySelector('[data-part="' + aim + '"]');
       if (to) { if (bin.scrollTo && !still()) bin.scrollTo({ top: to.offsetTop, behavior: "smooth" }); else bin.scrollTop = to.offsetTop; }
     }
