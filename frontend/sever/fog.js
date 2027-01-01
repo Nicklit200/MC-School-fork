@@ -238,7 +238,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
   // In the car he sits in the car.
   if (feel.car) { dash = createDash({ soft, hand, look: car?.look, kit: car?.kit, steady }); scene.add(dash.root, dash.beams, dash.pool, dash.bits); }
   if (bike) { bike.all.position.set(0, -0.3, -0.62); bike.all.scale.setScalar(1.12); cam.add(bike.all); }
-  const ride = ridden ? createRide({ scene, cam, feel, soft, hand, bike, gun, steady, mild }) : null;
+  const ride = ridden ? createRide({ scene, cam, feel, soft, hand, bike, gun, steady, mild, play }) : null;
 
   // The grass he runs through, and everybody who comes out of the fog.
   const lawn = turf(road, { mild, back, deep: Math.min(64, feel.appear * 1.4) });
@@ -325,7 +325,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
       cam.rotation.set(cam.rotation.x + lies * 0.36, dead.side * lies * -0.35, cam.rotation.z + dead.side * lies * (steady ? 0.5 : 1.05), "YXZ");
       fallen = Math.max(fallen, lies);
     }
-    lawn.move(x, ride?.looks ? z + 50 : z, m);
+    lawn.move(x, z, m, !!ride?.looks);
     U.focus.value[0].set(x, 0, z, 0);
     for (const v of sights) v.o.visible = v.goal ? length - m < near41 : z - v.edge < BLIND;
     far.position.set(x * 0.94, 0, z);

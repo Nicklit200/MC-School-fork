@@ -8,7 +8,7 @@ import "./chase.css";
 
 const { abs, min, max, sign, sin, random } = Math;
 // An arm that is bent, and what it meets: for the left button, mirrored for the right one.
-const ARM = '<svg class="joint" viewBox="0 0 24 24" aria-hidden="true"><path class="a" d="M21 4.800 8.600 9.200 16.800 17.400"/><circle cx="18" cy="18.600" r="3.100"/><path class="b" d="M4.300 5.600 2.300 3.700M3.400 9.700H.700M4.300 13.800 2.300 15.700"/></svg>';
+const ARM = '<svg class="joint" viewBox="0 0 24 24" aria-hidden="true"><path class="a" d="M22.500 6.300 9.300 7.700 15.700 17.200"/><path class="c" d="M14 16.800a3.700 3.700 0 0 1 5-1.100l1.200.9a3.300 3.300 0 0 1 .6 4.500l-1 1.300a3.500 3.500 0 0 1-4.800.7l-1-.8a3.500 3.500 0 0 1-.6-4.700Z"/><path class="b" d="M5 3.300 3.300 1M4 7.600.8 7.500M5.100 11.800 2.700 13.700"/></svg>';
 // A finger that has struck steers again only after so long, if it has stayed on the glass.
 const REST = 0.32;
 
@@ -16,7 +16,7 @@ const REST = 0.32;
 // moment, and the share that lights up.
 export function createGlass({ run, view, box, play, say, teach, lose, slowly, shine, onHurt, engine, mouse }) {
   const c = run.chase, ride = view.ride, sides = [-1, 1], el = { "-1": {}, 1: {} }, struck = new Map();
-  let blow = 0, tap = false, steps = 0, breath = 0, hoofs = { "-1": 0, 1: 0 }, last = { "-1": null, 1: null }, told = false;
+  let blow = 0, tap = false, steps = 0, breath = 0, hoofs = { "-1": 0, 1: 0 }, last = { "-1": null, 1: null }, told = false, rose = false;
   for (const s of sides) {
     const pad = box.querySelector(s < 0 ? ".pad.l" : ".pad.r"), edge = document.createElement("i");
     pad.insertAdjacentHTML("beforeend", ARM + '<b class="hoop"></b>');
@@ -98,6 +98,7 @@ export function createGlass({ run, view, box, play, say, teach, lose, slowly, sh
       const q = el[s], f = over ? null : elbow(run, s), u = over ? null : closing(run, s), lies = !over && run.off && run.off.t >= LIE.least, on = f ? (ripe(run, s) || !u && u !== 0 ? "elbow ripe" : "elbow") : lies ? "rise" : "";
       if (q.on !== on) { q.on = on; q.pad.classList.remove("elbow", "ripe", "rise"); if (on) q.pad.classList.add(...on.split(" ")); }
       // A thin ring that gets smaller. Whoever hangs there already needs none: simply strike.
+      if (lies && !rose) { rose = true; teach("up", "Коснитесь экрана, чтобы встать", 2); }
       const size = u === null ? 0 : 2.25 - 1.25 * u;
       if (q.u !== size) { q.u = size; q.hoop.style.transform = "scale(" + size.toFixed(3) + ")"; q.hoop.style.opacity = u === null ? 0 : min(1, 0.35 + u); }
       const red = f ? (u === null ? 0.75 + 0.2 * sin(run.t * 11) : 0.25 + 0.75 * u) : 0;

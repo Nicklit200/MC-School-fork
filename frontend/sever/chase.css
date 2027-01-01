@@ -3,9 +3,9 @@
 #run .edge.l { left: 0; background: radial-gradient(ellipse at 0% 58%, #ff2a12b8 0%, #e01c0a5c 38%, #c0140600 72%); }
 #run .edge.r { right: 0; background: radial-gradient(ellipse at 100% 58%, #ff2a12b8 0%, #e01c0a5c 38%, #c0140600 72%); }
 #run .pad .joint { display: none; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; width: calc(var(--k) * 37); height: calc(var(--k) * 37); }
-#run .pad .joint .a { stroke-width: 4.6; }
-#run .pad .joint circle { fill: currentColor; stroke: none; }
-#run .pad .joint .b { stroke-width: 1.7; }
+#run .pad .joint .a { stroke-width: 5; }
+#run .pad .joint .c { fill: currentColor; stroke: none; }
+#run .pad .joint .b { stroke-width: 1.9; }
 #run .pad.r .joint { transform: scaleX(-1); }
 #run .pad > * { grid-area: 1 / 1; }
 #run .pad.elbow > svg:first-child { display: none; }

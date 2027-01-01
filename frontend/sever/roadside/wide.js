@@ -172,8 +172,8 @@ export function turf(road, { mild = false, back = false, deep = 38 } = {}) {
   for (const [n, a, k] of [["spot", spot, 4], ["size", size, 4], ["art", art, 4], ["art2", art2, 4], ["hue", hue, 3], ["hue2", hue2, 3]]) g.setAttribute(n, new T.InstancedBufferAttribute(a, k));
   const m = new T.ShaderMaterial({
     side: T.DoubleSide, fog: true,
-    uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), decorMap: U.decorMap, wind: U.wind, eye: { value: new T.Vector3() }, turn: { value: new T.Vector4(from, to, A.tall, B.tall) } },
-    vertexShader: `attribute vec4 spot, size, art, art2; attribute vec3 hue, hue2; uniform vec3 eye; uniform float wind; uniform vec4 turn; varying vec2 vU; varying vec3 vC;
+    uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), decorMap: U.decorMap, wind: U.wind, eye: { value: new T.Vector3() }, turn: { value: new T.Vector4(from, to, A.tall, B.tall) }, hole: { value: new T.Vector2(1e4, 1e4) } },
+    vertexShader: `attribute vec4 spot, size, art, art2; attribute vec3 hue, hue2; uniform vec3 eye; uniform float wind; uniform vec4 turn; uniform vec2 hole; varying vec2 vU; varying vec3 vC;
       #include <fog_pars_vertex>
       void main() {
         const vec2 cell = vec2(${CELL[0]}., ${CELL[1]}.);
@@ -182,7 +182,7 @@ export function turf(road, { mild = false, back = false, deep = 38 } = {}) {
         float m = eye.z - (p.y - eye.y), other = step(spot.w, smoothstep(turn.x, turn.y, m)), h = size.y * mix(turn.z, turn.w, other);
         // Hardly anything grows where the wheels go, and nothing right before his eyes.
         float lane = smoothstep(.5, 1.9, abs(p.x)), close = smoothstep(.1, 1.5, eye.y - p.y);
-        h *= (.3 + .7 * lane) * close;
+        h *= (.3 + .7 * lane) * close * smoothstep(.9, 2.2, distance(p, hole));
         float s = sin(spot.z), o = cos(spot.z), sway = size.z * position.y * .13 * (sin(wind * 1.6 + p.x * .6 + p.y * .35) + .5 * sin(wind * 3.7 + p.y * 1.3));
         vec3 at = vec3(p.x + (position.x * o + position.z * s) * size.x * (.35 + .65 * lane) + sway, position.y * h, p.y - position.x * s + position.z * o);
         vec4 r = mix(art, art2, other);
@@ -206,5 +206,6 @@ export function turf(road, { mild = false, back = false, deep = 38 } = {}) {
   });
   const mesh = new T.Mesh(g, m);
   mesh.frustumCulled = false;
-  return { mesh, move(x, z, metres) { m.uniforms.eye.value.set(x, z, back ? road.length - metres : metres); } };
+  // behind: whoever lies there and looks back has the grass behind him, and none right before his eyes.
+  return { mesh, move(x, z, metres, behind = false) { m.uniforms.eye.value.set(x, behind ? z + deep * 0.8 : z, back ? road.length - metres : metres); m.uniforms.hole.value.set(behind ? x : 1e4, z); } };
 }
