@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { intoHouse } from './severHouse'
+import { finger } from './severFinger'
 // @ts-ignore: plain JS game module
 import { WINGS } from '../../sever/plot.js'
 // @ts-ignore: plain JS game module
@@ -384,14 +385,14 @@ describe('«Гром» in the game', () => {
   it('is put together in its own picture, node by node, and every node changes how it looks', () => {
     // The hand at the car opens the picture, see rigview.js and rignodes.js.
     const $ = (q: string) => document.querySelector(q) as HTMLElement, look = (seconds: number) => { for (let t = 0; t < seconds && g.rigs.on; t += DT) g.rigs.now.step(DT) }
-    const tap = (key: string) => { $('#rig').dispatchEvent(new Event('pointerdown', { bubbles: true })); $('#rig [data-key="' + key + '"]').click() }
+    const tap = (key: string) => { $('#rig').dispatchEvent(new Event('pointerdown', { bubbles: true })); $('#rig .signs [data-key="' + key + '"]').click() }, f = finger(() => g.rigs.now, look)
     before()
     expect([g.nearest()?.what, plain(g.nearest()?.label), g.nearest()?.sub]).toEqual(['fix', 'Собирать «Гром»', 'готово 0%'])
     g.use()
     // With nothing at home the picture says where the first missing thing is found, and so does every small part he touches.
-    expect([g.rigs.on, text('#rig h1'), document.querySelectorAll('#rig nav [data-r="tile"]').length, $('#rig .all').hidden]).toEqual([true, '«Гром» 0%', 7, true])
+    expect([g.rigs.on, text('#rig h1'), document.querySelectorAll('#rig .signs [data-r="tile"]').length, $('#rig .all').hidden]).toEqual([true, '«Гром» 0%', 7, true])
     tap('radiator')
-    expect([g.rigs.now.work.focus, [...document.querySelectorAll('#rig nav [data-r="tile"]')].map((e) => (e as HTMLElement).dataset.key)]).toEqual(['radiator', ['copperbar', 'hose', 'gasket', 'belt', 'bolts']])
+    expect([g.rigs.now.work.focus, [...document.querySelectorAll('#rig .signs [data-r="tile"]')].map((e) => (e as HTMLElement).dataset.key)]).toEqual(['radiator', ['copperbar', 'hose', 'gasket', 'belt', 'bolts']])
     tap('hose')
     expect([g.rigs.now.told, text('#rig header small'), s.grom.on]).toEqual([rig.whence('grom', 'hose'), rig.whence('grom', 'hose'), {}])
     $('#rig .shut').click()
@@ -417,7 +418,9 @@ describe('«Гром» in the game', () => {
       expect([id, g.nearest()?.what, g.nearest()?.sub]).toEqual([id, 'fix', 'готово ' + rig.percent(s, 'grom') + '%, есть ' + rig.pieces(all)])
       g.use()
       tap(id)
-      for (const [p] of need) { tap(p); expect([id, p, rig.lacks(s, 'grom', id).length]).toEqual([id, p, 0]) }
+      look(1)
+      // Out of his inventory onto the node, one kind of parts after the other.
+      for (const [p] of need) { expect(f.put(p, '', 0.1), id + ' ' + p).toBe(true); expect([id, p, rig.lacks(s, 'grom', id).length]).toEqual([id, p, 0]) }
       // Written down at once, whatever happens to the picture.
       expect([grom.isOn(s, id), need.every(([p]) => !own(p)), grom.done(s)]).toEqual([true, true, i + 1])
       look(2)

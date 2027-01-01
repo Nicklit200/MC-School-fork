@@ -221,7 +221,7 @@ export const BIKE = {
     { k: "bikeseat", big: 0.34, at: [0, 0.97, -0.2], see: [side(112), 0.32, 1.6], from: [0, 0.28, -0.1], how: "push", way: [0, 1], sound: "seat", draw: saddle },
     { k: "pedals", big: 0.44, at: PEDAL, see: [side(76), 0.1, 1.7], from: [-0.3, 0, 0], how: "hold", sound: "pedal", crank: true, halves: [(b) => crank(b, -1), (b) => crank(b, 1)] },
     { k: "carrier", big: 0.66, at: [0, 0.9, -0.71], see: [side(128), 0.3, 1.25], from: [0, 0.5, -0.1], how: "push", way: [0, 1], sound: "wood", draw: carrier },
-    ...nuts.map(([x, y, z, s, from]) => ({ k: "bolts", at: [x, y, z], see: [side(from), 0.12, 2.1], from: [s * 0.24, 0, 0], sound: "nut", nut: s, small: true, local: true, big: 0.06, draw: (b) => b.nut([0, 0, 0], s) })),
+    ...nuts.map(([x, y, z, s, from]) => ({ k: "bolts", at: [x, y, z], see: [side(from), 0.12, 2.5], from: [s * 0.24, 0, 0], sound: "nut", nut: s, small: true, local: true, big: 0.06, draw: (b) => b.nut([0, 0, 0], s) })),
     ...tapes.map(([a, c, r, from], i) => ({ k: "tape", at: mix(a, c, 0.5), see: [side(from), i > 7 ? 0.34 : 0.14, 1.9], from: [0, 0.2, 0.1], sound: "tape", wind: [a, c, r], small: true, local: true, big: 0.12, draw: (b) => b.wound(a.map((v, j) => v - mix(a, c, 0.5)[j]), c.map((v, j) => v - mix(a, c, 0.5)[j]), r) })),
     ...metal.map((draw, i) => ({ k: "ingot", at: [[0, 0.72, -0.72], [0, 0.72, 0.66], [RINGS.x, 0.47, -0.33], [0.12, 0.26, -0.18], [0, 0.98, 0.53]][i], see: [side([108, 60, 90, -72, 26][i]), [0.2, 0.18, 0.08, 0.1, 0.12][i], [1.3, 1.3, 1.6, 1.7, 2][i]], from: [[0, 0.3, -0.16], [0, 0.3, 0.16], [-0.3, 0, 0], [0.24, -0.1, 0], [0, 0.06, 0.34]][i], sound: "iron", lamp: i === 4, big: [0.72, 0.72, 0.66, 0.36, 0.14][i], draw, whole: true })),
   ],

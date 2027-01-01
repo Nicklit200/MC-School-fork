@@ -67,7 +67,7 @@ export function createRig(g) {
     const el = document.createElement("div");
     el.id = "rig";
     el.innerHTML = '<header><h1>' + RIG[k].name + '</h1><small></small></header><div class="keep"></div><section class="bag"><div class="rows"></div></section><button class="shut" data-r="shut" aria-label="Закрыть">' + glyph("close") + '</button><nav class="signs"></nav>' + (kit.nodes ? '<button class="all" data-r="all" hidden>Поставить всё</button>' : "") +
-      '<p class="line" role="status"><span></span><button data-r="make" hidden>Сделать</button></p><i class="halo" hidden></i><i class="hint" hidden><i></i>' + glyph("next") + '</i><b class="won" hidden></b><i class="held"></i><i class="dark"></i>';
+      '<p class="line" role="status"><span></span><button data-r="make" hidden>Сделать</button></p><i class="halo" hidden></i><i class="hint" hidden><i></i>' + glyph("next") + '</i><b class="won" hidden></b><i class="guide"></i><i class="held"></i><i class="dark"></i>';
     const $ = (q) => el.querySelector(q), bar = $(".line"), word = $(".line span"), make = $(".line button"), won = $(".won"), halo = $(".halo");
     let wants = "";
     function line(text, sec = 3, p = "") { word.textContent = text; wants = p; make.hidden = !p; bar.className = "line on"; told = sec; }
@@ -142,6 +142,15 @@ export function createRig(g) {
     scene.add(shadow);
     let shaded = 0;
     function shade(p, wide, a) { const on = hypot(p.x, p.z) < (kit.room.round ?? 1.06) ? hall.high : 0, high = max(0, p.y - on); shaded = a; shadow.position.set(p.x, on + 0.006, p.z); shadow.scale.set(wide * (1 + high * 0.35), 1, wide * (0.62 + high * 0.3)); shadow.material.opacity = 0.62 * a * clamp(1.25 - high * 0.45, 0.35, 1); }
+
+    // Warm lights at the places where something belongs: [where on the vehicle, how wide]. They shine through whatever stands before them.
+    const fires = [];
+    let burn = 0;
+    function beacons(list) {
+      list.forEach(([at, wide], i) => { const q = (fires[i] ??= hall.sprite(1, 1, { opacity: 0, depthTest: false })); if (!q.parent) { q.renderOrder = 9; body.add(q); } q.position.copy(at); q.userData.wide = wide; });
+      burn = list.length;
+    }
+    const flare = (dt) => fires.forEach((q, i) => { const m = q.material; m.opacity += ((i < burn ? 0.2 + 0.2 * sin(clock * 5) ** 2 : 0) - m.opacity) * min(1, dt * 7); q.visible = m.opacity > 0.01; q.scale.setScalar(q.userData.wide * (1.5 + 0.2 * sin(clock * 5) ** 2)); });
 
     // ---------- the lamp in front ----------
     let head = null;
@@ -246,6 +255,7 @@ export function createRig(g) {
       shaded = 0;
       work.step(dt);
       shadow.visible = shaded > 0.02;
+      flare(dt);
       if (over) return;
       if (phase === "won") { celebrate(dt); if (over) return; work.turn(spins.far); }
       const small = min(dt, 0.033);
@@ -292,9 +302,9 @@ export function createRig(g) {
     document.body.classList.add("rigging");
     document.body.append(el);
     work = (kit.nodes ? createNodes : createPieces)({
-      g, k, kit, scene, hall, body, base, cam, el, line, look, inside, pixels, ring, shade, sparks, puff, kick, lit, pin, through, play: g.play, reach, phase: () => phase, last() { phase = "last"; }, hold(sec) { hold = sec; }, later: (sec, fn) => waits.push({ t: sec, fn }),
+      g, k, kit, scene, hall, body, base, cam, el, line, look, inside, pixels, ring, shade, beacons, sparks, puff, kick, lit, pin, through, play: g.play, reach, phase: () => phase, last() { phase = "last"; }, hold(sec) { hold = sec; }, later: (sec, fn) => waits.push({ t: sec, fn }),
       // Has the stage come round so far that he can aim at something on it?
-      still: () => !to || abs(to.yaw - eye.yaw) < 0.3,
+      still: () => !to || abs(to.yaw - eye.yaw) < 0.3, quiet: () => told < 0.4,
     });
     work.tray();
     fit();

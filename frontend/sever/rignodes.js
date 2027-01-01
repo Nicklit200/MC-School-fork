@@ -70,6 +70,7 @@ export function createNodes(t) {
     s, el, art: g.art, play, state: (p) => good(s, k, p, focus?.id), kinds: () => kindsOf(k, focus?.id), tap: pick, lift, drop,
     miss(h) { play("drop", 0.5); line(h.why || "Поднесите к светящемуся месту", 2.4); },
     end(h) { for (const v of h.lot) back(v.p, v.o); if (glows === h.to) glow(); if (!focus) t.hold(0.3); },
+    aim(p) { const [q] = takers(p); return q ? glass(q) : null; }, point(p) { if (!bag.hand && !bag.picked) glow(p ? takers(p).slice(0, 1) : []); }, free: () => t.phase() === "work" && !flights.length && !rush && t.still(),
   });
   const card = (key, cls, pic, u, say) => '<button data-r="tile" data-key="' + key + '" class="' + cls + '" style="--u:' + u + '%" aria-label="' + say + '">' + pic + "</button>", stage = (n, all, has) => (n >= all ? "full" : n ? "half" : has ? "own" : "none");
   // So many pieces he has for a node.
@@ -124,6 +125,8 @@ export function createNodes(t) {
     return o;
   }
   const back = (p, o) => { o.removeFromParent(); models.get(p).free.push(o); };
+  // So far from his eye is what hangs before this node, however close he looks at it.
+  const before = (q) => min(1.5, cam.position.distanceTo(body.localToWorld(here.copy(q.spot))) * 0.72);
   // How large a thing is that takes up so many pixels at this distance.
   const across = (px, far) => (px * far * 2 * Math.tan((cam.fov * P) / 360)) / innerHeight;
   const from = (p) => { const c = bag.cells.find((v) => v.p === p); return c ? bag.middle(c) : [bag.edge / 2, innerHeight / 2]; }, goal = V(), here = V();
@@ -138,7 +141,7 @@ export function createNodes(t) {
     q.grown ? q.grown.at(f.u, goal) : goal.copy(q.spot);
     body.updateWorldMatrix(true, false);
     body.localToWorld(goal);
-    const a = t.inside(...f.at, 1.5), far = here.lerpVectors(a, goal, w).distanceTo(cam.position);
+    const a = t.inside(...f.at, before(q)), far = here.lerpVectors(a, goal, w).distanceTo(cam.position);
     here.y += sin(u * P) * across(46 * f.far, far);
     f.o.position.copy(here);
     f.o.rotation.set(f.turn + u * 5, f.turn * 2 + u * 7, 0);
@@ -328,7 +331,7 @@ export function createNodes(t) {
     if (best && (!h.snap || h.at !== best.q)) { h.at = best.q; play("rig-snap"); t.ring(best.x, best.y, best.R); } else if (!best && h.snap) play("rig-loose", 0.5);
     h.snap = !!best;
     h.near += ((best ? 1 : 0) - h.near) * (1 - Math.exp(-dt * 14));
-    const far = 1.5, grown = h.px / h.size, px = (h.big ? 92 : 30) * grown;
+    const far = before(h.at || h.to[0]), grown = h.px / h.size, px = (h.big ? 92 : 30) * grown;
     t.inside(h.x, h.y, far, goal);
     t.shade(goal, across(h.px, far) * 2.2, 1 - h.near);
     if (h.at) { const [x, y] = glass(h.at); h.x += (x - h.x) * h.near; h.y += (y - h.y) * h.near; }
@@ -399,7 +402,7 @@ export function createNodes(t) {
         if (t.phase() === "last") { focus = null; tint(); return t.through(); }
         if (bag.hand) after = 0.3;
         else if (focus && isIn(s, k, focus.id)) home();
-        else if (!focus && !rush && !bag.picked) { row = order(s, k); bag.lay(); tray(); t.hold(0.4); }
+        else if (!focus && !rush && !bag.picked) { row = order(s, k); tray(); t.hold(0.4); }
       }
       if (rush && !flights.length && after < 0.75) hurry();
     },

@@ -29,6 +29,7 @@ vi.mock('three', async (load) => {
 // The house is drawn with pictures from a file, and nobody loads them here.
 vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 import { thumbs } from './severThumbs'
+import { finger } from './severFinger'
 // @ts-ignore: plain JS game module
 import { aimOf, next as nextOf } from '../../sever/estate.js'
 // @ts-ignore: plain JS game module
@@ -153,9 +154,10 @@ describe('Sever first hour', () => {
       if (g.rigs.on) {
         // The picture of the bicycle: he puts on whatever he has, one after the other. His thumb is busy there, so nobody stands about.
         const view = (seconds: number) => { for (let t = 0; t < seconds && g.rigs.on; t += DT) { wall += DT * 1000; g.rigs.now.step(DT); still('window', DT, '') } }, had = rig.progress(s, 'bike')
-        $('#rig').dispatchEvent(new Event('pointerdown', { bubbles: true }))
+        // He pulls every part out of his inventory and brings it to its place, see severFinger.ts.
+        const thumb = finger(() => g.rigs.now, view)
         view(1)
-        for (let j = 0; j < 40 && g.rigs.on && g.rigs.now.phase === 'work' && rig.ready(s, 'bike')[0]; j++) { ($('#rig [data-p="' + rig.ready(s, 'bike')[0] + '"]') as HTMLElement).click(); view(0.7); g.rigs.now?.thumb(); view(0.7) }
+        for (let j = 0; j < 40 && g.rigs.on && g.rigs.now.phase === 'work' && rig.ready(s, 'bike')[0]; j++) thumb.put(rig.ready(s, 'bike')[0])
         if (inv.built(s, 'bike')) view(9)
         log.push('rig: from ' + had + ' to ' + (inv.built(s, 'bike') ? 'the end' : rig.progress(s, 'bike')))
         if (g.rigs.on) g.rigs.close()

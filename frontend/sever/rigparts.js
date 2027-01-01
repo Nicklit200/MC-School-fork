@@ -18,6 +18,8 @@ const PUSH = 42, HOLD = 0.85, ALONE = 3.4;
 const GAP = 0.09, WAY = { frame: 0.3, wheel: 0.3, chain: 1.1, bar: 0.32, seat: 0.3, pedal: 0.8, wood: 0.36, nut: 0.42, tape: 0.3, iron: 0.34 }, NEXT = { nut: 0.4, tape: 0.34, iron: 0.62 }, NEAR = 60, FAR = 125, LOOSE = 1.45;
 // The place for what he has in his hand, and everything else that is missing meanwhile.
 const HOT = pale(1.5, 1), FAINT = pale(0.36);
+// The roll of tape is a little larger than life, so that one sees it run around the tube.
+const BIGGER = 1.35;
 // How a part is turned in his painted picture, see rigicons.js: so it comes out of its cell. [to the side, towards him].
 const POSE = { bikeframe: [P / 2 - 0.3, 0.12], wheel: [P / 2 - 0.5, 0.1], bikebar: [0.42, 0.34], bikeseat: [P / 2 + 0.55, 0.3], pedals: [0.42, 0.62], carrier: [P / 2 + 0.7, 0.3], chain: [P / 2 - 0.3, 0.4], ingot: [P / 2 - 0.5, 0.3], bolts: [0.5, 0.4], tape: [0.66, 0.16] };
 // The painted picture of these is another thing than what it becomes: it stays small.
@@ -55,6 +57,8 @@ export function createPieces(t) {
   function glow(list = []) {
     lights = list;
     for (const q of pieces) { const m = !list.length ? GHOST : list.includes(q) ? HOT : FAINT; if (q.tint === m) continue; q.tint = m; for (const o of q.ghost.children) { o.material = m; o.renderOrder = m === HOT ? 5 : 4; } }
+    // A warm light at the place itself: a nut behind a bag or a chain before its spokes would be seen by nobody.
+    t.beacons(list.map((q) => [q.local, clamp(q.big * 1.1, 0.3, 0.9)]));
   }
   // The clamp closes around the frame.
   function jaws(shut) { const b = new Shop(); kit.stand?.(b, { shut }); for (const m of [...base.children]) { m.traverse((o) => o.isMesh && o.geometry.dispose()); m.removeFromParent(); } if (Object.keys(b.parts).length) b.mesh(base); }
@@ -77,6 +81,7 @@ export function createPieces(t) {
     s, el, art: g.art, play, state: (p) => good(s, k, p), kinds: () => many, tap: pick, lift, drop: let2,
     miss(h) { play("drop", 0.5); line(h.why || "Поднесите к светящемуся месту", 2.4); },
     end(h) { for (const q of h.set) { q.hand = false; q.m = 0; still(q); dress(q); } if (roll && !pieces.some((q) => q.wind && q.job)) roll.visible = false; if (lights === h.set0) glow(); hint.hidden = true; t.hold(0.25); },
+    aim(p) { const [q] = places(p); return q ? glass(q) : null; }, point(p) { if (!bag.hand && !bag.picked) glow(p ? places(p) : []); }, free: () => t.phase() === "work" && !pieces.some((q) => q.job) && t.still(),
   });
   function tray() {
     $("header small").textContent = progress(s, k);
@@ -113,7 +118,7 @@ export function createPieces(t) {
     look(...q.see, q.at, 5);
     t.hold(1e9);
     play("rig-near", 0.7);
-    if (twice) { const [x, y, r] = glass(q); t.ring(x, y, r); line("Коснитесь светящегося места", 2.4); } else if (!seen.has("pick")) { seen.add("pick"); line("Тяните её на светящееся место", 2.8); }
+    if (twice) { const [x, y, r] = glass(q); t.ring(x, y, r); line("Коснитесь светящегося места", 2.4); } else if (!seen.has("pick")) { seen.add("pick"); line("Тяните на светящееся место", 2.8); }
   }
 
   // ---------- where things are ----------
@@ -144,7 +149,7 @@ export function createPieces(t) {
     const [a, c, r] = q.wind, { d, n, m } = tube;
     d.set(...c).sub(tube.a.set(...a)).normalize();
     n.set(0, 1, 0).cross(d); if (n.lengthSq() < 0.01) n.set(1, 0, 0); n.normalize(); m.copy(d).cross(n);
-    const R = r + 0.034;
+    const R = r + 0.034 * BIGGER;
     pb.set(...a).lerp(tube.b.set(...c), u).addScaledVector(n, cos(w) * R).addScaledVector(m, sin(w) * R);
     qi.setFromUnitVectors(tube.x, d);
     return pb;
@@ -182,10 +187,12 @@ export function createPieces(t) {
     h.vx = (h.vx || 0) * 0.86 + ((h.x - (h.px0 ?? h.x)) / max(dt, 0.004)) * 0.14; h.px0 = h.x;
     qh.copy(qi).slerp(qb, h.turn);
     if (q.wind) return rolls(h, q, far, a);
+    // The magnet is felt a little before it has the thing: it leans over to its place.
+    const pull = h.back || h.snap ? 0 : hard(clamp(2 - gap / R, 0, 1)) * 0.34, hx = h.x + (x - h.x) * pull, hy = h.y + (y - h.y) * pull;
     h.set.forEach((o, i) => {
       o.m += ((h.snap ? 1 : 0) - o.m) * a;
-      const ang = (i / n) * 2 * P + clock * 0.9, r = n > 1 ? h.px * 0.5 : 0, w = q.near + (1 - q.near) * h.u * (i ? 0 : 1);
-      t.inside(h.x + cos(ang) * r, h.y + sin(ang) * r * 0.8, far, pa);
+      const ang = (i / n) * 2 * P + clock * 0.9, r = n > 1 ? h.px * 0.5 : 0, w = q.near + (1 - q.near) * (h.u && !i ? h.u : 0.1 + 0.1 * sin(clock * 6 + i));
+      t.inside(hx + cos(ang) * r, hy + sin(ang) * r * 0.8, far, pa);
       if (!i) t.shade(pa, across(h.px, far), 1 - o.m);
       body.localToWorld(from(o, w, pb));
       put3(o.g, pa.lerp(pb, o.m), q0.copy(qh).slerp(qb, o.m), across(h.px, far) / o.big + (1 - across(h.px, far) / o.big) * o.m);
@@ -203,7 +210,7 @@ export function createPieces(t) {
     qh.copy(cam.quaternion).multiply(q0.setFromEuler(e0.set(0.2, 0.7 + sin(clock * 1.3) * 0.3, 0)));
     const k0 = across(h.px, far) / 0.07;
     roll.visible = true;
-    put3(roll, pa.lerp(pb, q.m), qh.slerp(qi, q.m), k0 + (1 - k0) * q.m);
+    put3(roll, pa.lerp(pb, q.m), qh.slerp(qi, q.m), k0 + (BIGGER - k0) * q.m);
   }
   // The roll in the world, where it begins.
   function beside(q) { reeled(q, 0, -0.6); body.localToWorld(pb); qi.premultiply(qb); }
@@ -291,7 +298,7 @@ export function createPieces(t) {
       t.inside(...j.at, d, pa);
       qh.copy(cam.quaternion).multiply(q0.setFromEuler(e0.set(POSE[q.k]?.[1] || 0.2, POSE[q.k]?.[0] || 0, 0, "XYZ")));
       const small = across(44, d) / (q.wind ? 0.07 : q.big);
-      if (q.wind) { reel().visible = true; beside(q); put3(roll, pa.lerp(pb, w), qh.slerp(qi, w), small + (1 - small) * w); }
+      if (q.wind) { reel().visible = true; beside(q); put3(roll, pa.lerp(pb, w), qh.slerp(qi, w), small + (BIGGER - small) * w); }
       else { body.localToWorld(from(q, q.near, pb)); put3(q.g, pa.lerp(pb, w).add(v.set(0, sin(u * P) * 0.14, 0)), qh.slerp(qb, w), small + (1 - small) * w); works(q, q.near); }
       if (u >= 1) { j.t = 0; if (j.how) { j.way = "hand"; show(q, true); } else Object.assign(j, { way: "home", u: q.near, p: null }); }
     } else if (j.way === "hand") {
@@ -341,7 +348,7 @@ export function createPieces(t) {
       wind(q, u);
       reeled(q, u, -0.6 + u * 2.6 * 2 * P);
       if (w < 1 && u < 0.3) { r.position.lerp(pb, w); r.quaternion.slerp(qi, w); } else { r.position.copy(pb); r.quaternion.copy(qi); }
-      r.scale.setScalar(1);
+      r.scale.setScalar(BIGGER);
       still(q);
     } else if (q.chain) {
       // Over both rings first, and then once around.
@@ -391,9 +398,11 @@ export function createPieces(t) {
     if (q.spin) q.vel = 11;
     if (q.lamp) t.lit(0.55);
     if (lights.includes(q)) { const rest = lights.filter((o) => o !== q); rest.length ? glow(rest) : glow(); }
+    if (onIt(s, k, q.k) >= needs(k)[q.k] && !pieces.some((o) => o.k === q.k && o.job && o.job.way !== "sit")) again(sign(q.k), "bump");
     if (roll && !pieces.some((o) => o.wind && o.job && o.job.way !== "sit") && !bag.hand?.set[0].wind) roll.visible = false;
     if (last === q && !bag.hand && !bag.picked) { mark(); t.hold(t.phase() === "last" ? 0.3 : q.small ? 0.6 : 0.9); }
-    if (!q.small && !q.whole && WORD[q.k] && t.phase() !== "last") line(ITEMS[q.k].name, 1.5);
+    // What it is called, unless he is told something else just now.
+    if (!q.small && !q.whole && WORD[q.k] && t.phase() !== "last" && t.quiet()) line(ITEMS[q.k].name, 1.5);
   }
   function rested() { if (t.phase() === "last" && !pieces.some((o) => o.job)) t.through(); }
 
@@ -419,8 +428,10 @@ export function createPieces(t) {
       if (last?.job?.way === "hand") { last.job.alone = 1e9; return; }
       const c = bag.picked, q = c && places(c.p)[0];
       if (!q) return;
-      const [X, Y, R] = glass(q);
-      if (hypot(x - X, y - Y) > R * 1.15) return;
+      const [X, Y, R] = glass(q), far = hypot(x - X, y - Y);
+      // Beside it: he has thought better of it. Only just beside it: there it is.
+      if (far > R * 2) { bag.pick(""); glow(); mark(); return t.hold(0.1); }
+      if (far > R * 1.15) return t.ring(X, Y, R);
       bag.pick("");
       t.ring(X, Y, R);
       send(c.p, c.where, false);

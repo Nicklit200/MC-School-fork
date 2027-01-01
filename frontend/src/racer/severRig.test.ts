@@ -13,6 +13,7 @@ import * as pins from '../../sever/pins.js'
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
 import { BUILDS, ITEMS, RECIPES, STAYS, STEPS } from '../../sever/data.js'
+import { finger } from './severFinger'
 
 // The machine of the checks is a slow one: a long game in a test may take its time.
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
@@ -109,6 +110,59 @@ describe('Sever rig, the rules', () => {
     expect(cycle.lack(s)).toEqual(['chain', 'bikebar', 'bikeseat'])
   })
 
+  it('puts nuts, tape and iron on by the spot: fourteen pulls for the whole bicycle, whatever he has', () => {
+    const s = game({ built: [BENCH], chest: [...things('bike'), ...Array(10).fill(null)] })
+    // Nothing holds without the frame, and of a thing he does not have nothing goes on.
+    expect([rig.lot(s, 'bike', 'bolts'), rig.spot(s, 'bike', 'bolts'), rig.lot(s, 'bike', 'bikeframe')]).toEqual([0, 4, 1])
+    let pulls = 0
+    const lots: Record<string, number[]> = {}
+    for (const p of rig.list('bike')) for (let n; (n = rig.lot(s, 'bike', p)); pulls++) { (lots[p] ??= []).push(n); for (let i = 0; i < n; i++) expect(rig.put(s, 'bike', p), p).toBeGreaterThan(0) }
+    expect(lots).toEqual({ bikeframe: [1], wheel: [1, 1], chain: [1], bikebar: [1], bikeseat: [1], pedals: [1], carrier: [1], bolts: [4, 1], tape: [8, 2], ingot: [2, 3] })
+    expect([pulls, rig.full(s, 'bike')]).toEqual([14, true])
+    // With fewer than belong there it takes as many as there are, and the next pull fills up the same spot.
+    const few = game({ built: [BENCH], rig: { bike: { bikeframe: 1 } }, chest: [{ k: 'bolts', n: 3 }, ...Array(10).fill(null)] })
+    expect(rig.lot(few, 'bike', 'bolts')).toBe(3)
+    for (let i = 0; i < 3; i++) rig.put(few, 'bike', 'bolts')
+    few.chest[1] = { k: 'bolts', n: 7 }
+    expect([rig.spot(few, 'bike', 'bolts'), rig.lot(few, 'bike', 'bolts')]).toEqual([1, 1])
+    // The last turns of tape go around the grips: they wait for the handlebar.
+    few.chest[2] = { k: 'tape', n: 10 }
+    for (let i = rig.lot(few, 'bike', 'tape'); i--; ) rig.put(few, 'bike', 'tape')
+    expect([rig.on(few, 'bike', 'tape'), rig.lot(few, 'bike', 'tape'), rig.good(few, 'bike', 'tape')]).toEqual([8, 0, 'wait'])
+  })
+
+  it('takes a thing out of the cell he has reached into, and only then from wherever else it lies', () => {
+    const fresh = () => { const s = game({ built: [BENCH, { t: 'box', x: 3, z: 3, rot: 0, store: [{ k: 'bolts', n: 2 }] }], rig: { bike: { bikeframe: 1 } }, chest: [{ k: 'bolts', n: 2 }, { k: 'wheel', n: 1 }, ...Array(13).fill(null)] }); s.bag[1] = { k: 'bolts', n: 1 }; s.bag[4] = { k: 'bolts', n: 2 }; s.bag[2] = { k: 'apple', n: 3 }; return s }
+    let s = fresh()
+    const cells = () => [rig.within(s, 1, 'bolts'), rig.within(s, 4, 'bolts'), rig.within(s, 'home', 'bolts')]
+    expect([cells(), rig.within(s, 2, 'bolts'), rig.within(s, 7, 'bolts')]).toEqual([[1, 2, 4], 0, 0])
+    rig.put(s, 'bike', 'bolts', 4)
+    expect(cells()).toEqual([1, 1, 4])
+    // That cell is empty after the next one: then the shelves, then the rest of his backpack.
+    for (let i = 0; i < 2; i++) rig.put(s, 'bike', 'bolts', 4)
+    expect([cells(), s.bag[4]]).toEqual([[1, 0, 3], null])
+    s = fresh()
+    for (let i = 0; i < 5; i++) rig.put(s, 'bike', 'bolts', 'home')
+    expect([cells().slice(0, 2).reduce((a, n) => a + n), cells()[2], rig.on(s, 'bike', 'bolts')]).toEqual([2, 0, 5])
+    // Without a word about it the shelves come first, as everywhere at home.
+    s = fresh()
+    rig.put(s, 'bike', 'bolts')
+    expect(cells()).toEqual([1, 2, 3])
+    expect(s.bag[2]).toEqual({ k: 'apple', n: 3 })
+  })
+
+  it('knows of everything he carries what it is good for here', () => {
+    const s = game({ built: [BENCH], chest: [{ k: 'bikeframe', n: 1 }, { k: 'wheel', n: 1 }, ...Array(13).fill(null)] })
+    s.bag[0] = { k: 'chain', n: 1 }
+    expect(['bikeframe', 'wheel', 'chain', 'apple', 'gasket'].map((p) => rig.good(s, 'bike', p))).toEqual(['fit', 'wait', 'wait', '', ''])
+    rig.put(s, 'bike', 'bikeframe')
+    expect(['bikeframe', 'wheel', 'chain', 'apple'].map((p) => rig.good(s, 'bike', p))).toEqual(['', 'fit', 'fit', ''])
+    expect(rig.good({ ...s, wave: 1 }, 'bike', 'wheel')).toBe('wait')
+    expect(rig.kindsOf('bike')).toEqual(rig.list('bike'))
+    s.built.push(bike())
+    expect(rig.good(s, 'bike', 'chain')).toBe('')
+  })
+
   it('tells the pinned recipe only what is not complete on the stand yet, and counts like the tiles do', () => {
     const s = game({ built: [BENCH], rig: { bike: { bikeframe: 1, wheel: 1, bolts: 2 } }, chest: [{ k: 'wheel', n: 1 }, { k: 'bolts', n: 1 }, ...Array(13).fill(null)] })
     expect(pins.toggle(s, 'build:bike')).toBe(true)
@@ -131,7 +185,7 @@ describe('Sever rig, the rules', () => {
     for (const k of rig.KINDS) for (const p of rig.list(k)) { fits(rig.whence(k, p)); fits(rig.WORD[p] || ITEMS[p].name); fits(ITEMS[p].name); fits(rig.no(s, k, p)) }
     for (const k of ['bike', 'moto']) { fits(rig.label(s, k)); fits(rig.no({ ...s, zone: 1 }, k, rig.list(k)[0])); fits(rig.no({ ...s, wave: 1 }, k, rig.list(k)[0])) }
     for (const t of [rig.DONE, ...Object.values(cycle.SAYS).flat() as string[], cycle.WRECK]) fits(t)
-    for (const f of ['rigview.js', 'rignodes.js', 'rig.js']) for (const [t] of readFileSync(resolve(process.cwd(), 'sever', f), 'utf8').matchAll(/"[А-ЯЁ][^"]*"/g)) if (![rig.NEWS, rig.LAID, rig.KNOTS].includes(t.slice(1, -1))) fits(t.slice(1, -1)) // Those three stand on a card with room for them.
+    for (const f of ['rigview.js', 'rigparts.js', 'rigbag.js', 'rignodes.js', 'rig.js']) for (const [t] of readFileSync(resolve(process.cwd(), 'sever', f), 'utf8').matchAll(/"[А-ЯЁ][^"]*"/g)) if (![rig.NEWS, rig.LAID, rig.KNOTS].includes(t.slice(1, -1))) fits(t.slice(1, -1)) // Those three stand on a card with room for them.
   })
 })
 
@@ -276,10 +330,14 @@ describe('Sever rig in the game', () => {
   let g: any, s: any
   const at = (k: string) => STEPS.findIndex((v: any) => v.tasks.some((t: any) => t.key === k))
   const DT = 1 / 30, empty = () => { g.foes.splice(0).forEach((f: any) => f.g.removeFromParent()) }, run = (seconds: number) => { for (let t = 0; t < seconds - 1e-9; t += DT) { empty(); g.update(DT) } }
-  const $ = (q: string) => document.querySelector(q) as HTMLElement, look = (seconds: number) => { for (let t = 0; t < seconds && g.rigs.on; t += DT) g.rigs.now.step(DT) }, rack = (k = 'bike') => g.world.objects.find((o: any) => o.t === 'rig' && o.k === k)
-  // His thumb: a tap on a tile, and whatever the picture asks him to do then.
-  const tap = (p: string) => { for (const type of ['pointerdown', 'pointerup']) $('#rig').dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { pointerId: 9, clientX: 9, clientY: 9 })); $('#rig [data-p="' + p + '"]').click() }
-  const put = (p: string) => { tap(p); look(0.8); g.rigs.now?.thumb(); look(0.7) }
+  let wall = 0
+  const $ = (q: string) => document.querySelector(q) as HTMLElement, look = (seconds: number) => { for (let t = 0; t < seconds - 1e-9 && g.rigs.on; t += DT) { wall += DT; g.rigs.now.step(DT) } }, rack = (k = 'bike') => g.world.objects.find((o: any) => o.t === 'rig' && o.k === k)
+  // His finger pulls things out of his inventory, see severFinger.ts.
+  const f = finger(() => g.rigs.now, look), key = (code: string) => window.dispatchEvent(new KeyboardEvent('keydown', { code, cancelable: true }))
+  const sign = (p: string) => $('#rig .signs [data-p="' + p + '"]'), told = () => g.rigs.now.told
+  // Everything there is of it: what is on, and what he has anywhere. Nothing may ever be lost or doubled.
+  const sum = () => Object.fromEntries(rig.list('bike').map((p: string) => [p, rig.on(s, 'bike', p) + cycle.own(s, p)]))
+  const MISS = 'Поднесите к светящемуся месту'
 
   beforeAll(async () => {
     document.body.innerHTML = readFileSync(resolve(process.cwd(), 'sever/index.html')).toString().replace(/^[\s\S]*<body>/, '').replace(/<script[\s\S]*$/, '')
@@ -291,6 +349,7 @@ describe('Sever rig in the game', () => {
     s.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' }
   }, 60000)
   beforeEach(() => {
+    Object.assign(window, { innerWidth: 734, innerHeight: 373 })
     if (g.rigs.on) g.rigs.close()
     if (g.panel.mode) g.panel.close(true)
     document.querySelectorAll('.brought').forEach((e) => e.remove())
@@ -305,6 +364,7 @@ describe('Sever rig in the game', () => {
     g.load()
     empty()
     g.changed()
+    wall = 0
   })
   const give = (...list: [string, number][]) => { for (const [k, n] of list) s.chest.push({ k, n }); g.changed() }
 
@@ -312,14 +372,17 @@ describe('Sever rig in the game', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     // The stand is there with the bench, and the mark leads into the wood for the frame.
     expect([rack().label, rack().sub, g.goal().zone]).toEqual(['Подставка для велосипеда', 'деталей: 0 из 10', 1])
-    give(['bikeframe', 1])
+    // The frame is in his backpack, where he has carried it home.
+    s.bag[0] = { k: 'apple', n: 2 }; s.bag[1] = { k: 'bikeframe', n: 1 }
+    g.changed()
     expect([rack().label, g.goal().at === rack(), s.step]).toEqual(['Поставить раму', true, at('own:bikeframe')])
     Object.assign(s, { x: rack().x - 1.2, z: rack().z })
     expect(g.nearest()).toBe(rack())
     g.use(rack())
     expect([g.rigs.on, g.paused, document.body.classList.contains('rigging')]).toEqual([true, true, true])
-    put('bikeframe')
-    expect(s.rig).toEqual({ bike: { bikeframe: 1 } })
+    look(0.5)
+    expect(f.put('bikeframe', 'bag')).toBe(true)
+    expect([s.rig, s.bag[0], s.bag[1]]).toEqual([{ bike: { bikeframe: 1 } }, { k: 'apple', n: 2 }, null])
     // The X in the middle: everything stays as it is, and the story goes on.
     $('#rig .shut').click()
     expect([g.rigs.on, g.paused, $('#rig'), s.rig, s.step]).toEqual([false, false, null, { bike: { bikeframe: 1 } }, at('build:bike')])
@@ -327,18 +390,23 @@ describe('Sever rig in the game', () => {
     // Whatever he finds goes on, in any order.
     give(['wheel', 2], ['chain', 1], ['bikebar', 1], ['bikeseat', 1], ['pedals', 1], ['carrier', 1], ['bolts', 2], ['tape', 10], ['ingot', 5])
     g.use(rack())
-    // Nuts, tape and iron with one tap, as many as he has. Everything else piece by piece.
-    for (const [p, n] of [['bolts', 2], ['chain', 1], ['wheel', 2], ['bikebar', 1], ['tape', 10], ['carrier', 1], ['pedals', 1], ['ingot', 5], ['bikeseat', 1]] as [string, number][]) {
-      if (['bolts', 'tape', 'ingot'].includes(p)) { put(p); expect(rig.on(s, 'bike', p), p).toBe(n) } else for (let i = 0; i < n; i++) { put(p); expect(rig.on(s, 'bike', p), p).toBe(i + 1) }
-    }
-    expect([g.rigs.now.phase, s.built.some((b: any) => b.t === 'bike')]).toEqual(['work', false])
+    look(0.5)
+    // Nuts, tape and iron as many as belong to one spot with one pull. Everything else piece by piece.
+    for (const [p, n] of [['bolts', 2], ['chain', 1], ['wheel', 1], ['wheel', 2], ['bikebar', 1], ['tape', 8], ['tape', 10], ['carrier', 1], ['pedals', 1], ['ingot', 2], ['ingot', 5], ['bikeseat', 1]] as [string, number][]) { expect(f.put(p), p).toBe(true); expect(rig.on(s, 'bike', p), p).toBe(n) }
+    look(3)
+    expect([g.rigs.now.phase, g.rigs.now.busy, s.built.some((b: any) => b.t === 'bike'), text('#rig header small')]).toEqual(['work', false, false, '9 из 10'])
     expect(rig.missing(s, 'bike')).toEqual([['bolts', 3]])
     give(['bolts', 5])
-    put('bolts')
+    g.rigs.now.work.tray()
+    expect(f.put('bolts')).toBe(true)
+    look(1)
+    expect([rig.on(s, 'bike', 'bolts'), g.rigs.now.phase]).toEqual([4, 'work'])
+    expect(f.take('bolts') && f.bring('bolts')).toBe(true)
+    f.up()
     // The last one: it is his at once, also if the page went away now.
     expect(s.built.find((b: any) => b.t === 'bike').store.length).toBe(15)
     expect([s.rig, s.count['build:bike'], cycle.own(s, 'bolts')]).toEqual([{}, 1, 2])
-    look(1.2)
+    look(1.5)
     expect([g.rigs.now.phase, $('#rig .won').textContent]).toEqual(['won', rig.DONE])
     look(6)
     expect([g.rigs.on, rack(), s.step]).toEqual([false, undefined, at('craft:crowbar')])
@@ -355,38 +423,185 @@ describe('Sever rig in the game', () => {
     run(1.2)
     expect(s.riding).toBe('bike')
   }, 60000)
+  const text = (q: string) => $(q)?.textContent?.replace(/\s+/g, ' ').trim()
 
-  it('puts on every single part: what was a pale shape is a real thing then', () => {
-    s.built.push({ t: 'garage', x: 13.6, z: -1.4, rot: 0 })
-    g.load()
-    empty()
-    // The motorcycle grows node by node: severNodes.test.ts.
-    for (const k of ['bike']) {
-      s.rig = {}
-      s.chest = [...things(k), ...Array(10).fill(null)]
-      g.changed()
-      expect(g.rigs.open(k)).toBe(true)
-      const { pieces } = g.rigs.now, sum = Object.values(rig.needs(k)).reduce((a: number, n) => a + (n as number), 0)
-      expect(pieces.length).toBe(sum)
-      for (const q of pieces) expect([q.real.visible, q.ghost.visible, q.real.children.length > 0], q.k).toEqual([false, true, true])
-      const order = rig.list(k)
-      for (const p of order) for (let i = 0; i < rig.needs(k)[p]; i++) { if (p === order.at(-1) && i === rig.needs(k)[p] - 1) break; put(p); look(1); const q = pieces.find((v: any) => v.k === p && v.n === i + 1); expect([q.real.visible, q.ghost.visible, q.job], p + i).toEqual([true, false, null]); expect(q.g.position.distanceTo(q.local)).toBeLessThan(0.01) }
-      g.rigs.close()
-      expect(g.rigs.on).toBe(false)
-    }
+  // ---------- three robots ----------
+  const ALL: [string, number][] = [['bikeframe', 1], ['wheel', 2], ['chain', 1], ['bikebar', 1], ['bikeseat', 1], ['pedals', 1], ['carrier', 1], ['bolts', 5], ['tape', 10], ['ingot', 5]]
+  // Half of it he has with him, the rest lies at home. Everything in his backpack that does not belong here stays there.
+  const pack = () => { s.bag[0] = { k: 'log', n: 5 }; s.bag[1] = { k: 'wheel', n: 1 }; s.bag[2] = { k: 'bolts', n: 1 }; s.bag[5] = { k: 'chain', n: 1 }; s.bag[7] = { k: 'bikeframe', n: 1 }; s.bag[8] = { k: 'apple', n: 2 }; give(['wheel', 1], ['bikebar', 1], ['bikeseat', 1], ['pedals', 1], ['carrier', 1], ['bolts', 4], ['tape', 12], ['ingot', 6]) }
+  const next = () => ALL.map(([p]) => p).find((p) => rig.lot(s, 'bike', p)) as string
+
+  it('is built by a robot that pulls well: at most fourteen pulls, and everything sits', () => {
+    pack()
+    const had = sum()
+    g.rigs.open('bike')
+    look(0.6)
+    let pulls = 0
+    for (let p; (p = next()); ) { expect(f.put(p), p).toBe(true); pulls++; if (!s.built.some((b: any) => b.t === 'bike')) expect(sum(), p).toEqual(had) }
+    expect(pulls).toBeLessThanOrEqual(14)
+    expect(s.built.filter((b: any) => b.t === 'bike').length).toBe(1)
+    // What was left over is still his, and nothing else was touched.
+    expect([cycle.own(s, 'tape'), cycle.own(s, 'ingot'), cycle.own(s, 'bolts'), s.bag.filter(Boolean)]).toEqual([2, 1, 0, [{ k: 'log', n: 5 }, { k: 'apple', n: 2 }]])
+    for (let t = 0; t < 8 && g.rigs.now?.phase === 'last'; t += DT) look(DT)
+    for (const q of g.rigs.now.pieces) { expect([q.real.visible, q.ghost.visible, q.job], q.k + q.n).toEqual([true, false, null]); expect(q.g.position.distanceTo(q.local), q.k + q.n).toBeLessThan(0.001) }
+    // Less than half a minute of it, for a hand that knows where everything goes.
+    expect(wall).toBeLessThan(30)
   }, 60000)
 
-  it('says where a dark one is to be had, and leads to the bench for what he can make', () => {
-    s.rig = { bike: { bikeframe: 1 } }
+  it('is built by a robot that lets go in the wrong places: everything flies back into its cell, and nothing is lost', () => {
+    pack()
+    const had = sum(), before = JSON.stringify([s.bag, s.chest])
+    g.rigs.open('bike')
+    look(0.6)
+    const wrong: [number, number][] = [[700, 340], [20, 360], [715, 12], [120, 200]]
+    let n = 0, missed = 0
+    for (let p; (p = next()); n++) {
+      const on = JSON.stringify(s.rig), bag = JSON.stringify([s.bag, s.chest]), e = f.cell(p), shown = e.querySelector('b')!.textContent
+      expect(f.take(p), p).toBe(true)
+      // The cell has less already, but it is only his finger that has it.
+      expect(+(e.querySelector('b')!.textContent || 0), p).toBeLessThan(+shown!)
+      expect(JSON.stringify([s.bag, s.chest])).toBe(bag)
+      const [x, y] = wrong[n % wrong.length], q = g.rigs.now.place(p)
+      f.to(x, y)
+      look(0.3)
+      // Near its place he would have let go of it in the right place after all.
+      if (!f.hand.snap && Math.hypot(q[0] - x, q[1] - y) > q[2] * 1.6) {
+        f.up()
+        missed++
+        expect(told(), p).toBe(MISS)
+        look(0.6)
+        expect([f.hand, JSON.stringify(s.rig), JSON.stringify([s.bag, s.chest]), e.querySelector('b')!.textContent, sum()], p).toEqual([null, on, bag, shown, had])
+      } else f.cancel()
+      look(0.5)
+      expect(f.put(p), p).toBe(true)
+      if (!s.built.some((b: any) => b.t === 'bike')) expect(sum(), p).toEqual(had)
+    }
+    expect(missed).toBeGreaterThan(9)
+    expect([n <= 14, before.length > 0, s.built.filter((b: any) => b.t === 'bike').length]).toEqual([true, true, 1])
+    expect([cycle.own(s, 'tape'), cycle.own(s, 'ingot'), cycle.own(s, 'bolts')]).toEqual([2, 1, 0])
+  }, 60000)
+
+  it('is built by a robot that is interrupted all the time: a call, the X, the phone turned, the horde', () => {
+    pack()
+    const had = sum()
+    g.rigs.open('bike')
+    look(0.6)
+    let n = 0
+    const again = () => { if (!g.rigs.on) { expect(g.rigs.open('bike')).toBe(true); look(0.6) } }
+    const STOPS: [string, () => void][] = [
+      ['a call', () => f.cancel()],
+      ['the X', () => { $('#rig .shut').click(); expect(g.rigs.on).toBe(false) }],
+      ['the phone turned', () => { Object.assign(window, { innerWidth: 373, innerHeight: 734 }); look(0.1); expect(f.hand).toBe(null); Object.assign(window, { innerWidth: 734, innerHeight: 373 }); look(0.1); f.up() }],
+      ['another window', () => { window.dispatchEvent(new Event('blur')); look(0.1); f.up() }],
+      // It is at its door while he lets go: nothing goes on any more, and he is told why.
+      ['the horde', () => { s.wave = 1; if (f.hand?.snap) { f.up(); expect(told()).toBe('Сначала отбейте атаку') } else f.up(); look(0.5); s.wave = 0 }],
+    ]
+    for (let p; (p = next()); n++) {
+      for (const half of [true, false]) {
+        const [name, stop] = STOPS[(n * 2 + (half ? 0 : 1)) % STOPS.length], on = JSON.stringify(s.rig)
+        expect(f.take(p), p).toBe(true)
+        // Once in the middle of the way, once at the magnet.
+        if (half) { f.to(250, 120); look(0.1) } else expect(f.bring(p), p).toBe(true)
+        stop()
+        look(0.5)
+        expect([name, p, JSON.stringify(s.rig), sum(), f.hand ?? null]).toEqual([name, p, on, had, null])
+        again()
+      }
+      expect(f.put(p), p).toBe(true)
+      if (!s.built.some((b: any) => b.t === 'bike')) expect(sum(), p).toEqual(had)
+    }
+    expect([s.built.filter((b: any) => b.t === 'bike').length, cycle.own(s, 'tape'), cycle.own(s, 'ingot'), cycle.own(s, 'bolts')]).toEqual([1, 2, 1, 0])
+    // And when he goes while the very last one is still on its way.
+    g.rigs.close()
+    expect([s.rig, s.built.filter((b: any) => b.t === 'bike').length]).toEqual([{}, 1])
+  }, 60000)
+
+  it('puts on every single part: what was a pale shape is a real thing then', () => {
+    // The motorcycle grows node by node: severNodes.test.ts.
+    s.chest = [...things('bike'), ...Array(10).fill(null)]
+    g.changed()
+    expect(g.rigs.open('bike')).toBe(true)
+    const { pieces } = g.rigs.now, all = Object.values(rig.needs('bike')).reduce((a: number, n) => a + (n as number), 0)
+    expect(pieces.length).toBe(all)
+    for (const q of pieces) expect([q.real.visible, q.ghost.visible, q.real.children.length > 0], q.k).toEqual([false, true, true])
+    for (const p of rig.list('bike')) while (rig.lot(s, 'bike', p) && !(p === 'ingot' && rig.on(s, 'bike', p))) {
+      f.put(p); look(4)
+      for (const v of pieces.filter((q: any) => q.k === p)) { const on = v.n <= rig.on(s, 'bike', p); expect([v.real.visible, v.ghost.visible, v.job], p + v.n).toEqual([on, !on, null]); expect(v.g.position.distanceTo(v.local)).toBeLessThan(0.01) }
+    }
+    g.rigs.close()
+    expect(g.rigs.on).toBe(false)
+  }, 60000)
+
+  it('has a sign for every kind of part: it says where a missing one is to be had, and leads to the bench for what he can make', () => {
+    s.rig = { bike: { bikeframe: 1, bolts: 2 } }
+    s.bag[0] = { k: 'wheel', n: 1 }
     g.changed()
     g.rigs.open('bike')
-    tap('chain')
-    expect([g.rigs.now.told, $('#rig .line button').hidden]).toEqual(['Цепь: старые велосипеды в бору и карьере', true])
-    tap('pedals')
-    expect([g.rigs.now.told, $('#rig .line button').hidden]).toEqual(['Педали: делают на верстаке', false])
+    look(1)
+    expect([...document.querySelectorAll('#rig .signs [data-p]')].map((e) => [(e as HTMLElement).dataset.p, e.className])).toEqual([['bikeframe', 'full'], ['wheel', 'own'], ['chain', 'none'], ['bikebar', 'none'], ['bikeseat', 'none'], ['pedals', 'none'], ['carrier', 'none'], ['bolts', 'half'], ['tape', 'none'], ['ingot', 'none']])
+    f.tap(sign('chain'))
+    expect([told(), $('#rig .line button').hidden]).toEqual(['Цепь: старые велосипеды в бору и карьере', true])
+    // Its pale shape shines, and his eye goes there.
+    const q = g.rigs.now.pieces.find((v: any) => v.k === 'chain'), plain = g.rigs.now.pieces.find((v: any) => v.k === 'bikeseat')
+    expect([q.ghost.children[0].material !== plain.ghost.children[0].material, g.rigs.now.to.at]).toEqual([true, q.at])
+    look(5)
+    expect(q.ghost.children[0].material).toBe(plain.ghost.children[0].material)
+    f.tap(sign('wheel'))
+    expect([told(), rig.on(s, 'bike', 'wheel')]).toEqual([ITEMS.wheel.name + ': 0 из 2', 0])
+    f.tap(sign('bikeframe'))
+    expect(told()).toBe(ITEMS.bikeframe.name)
+    f.tap(sign('pedals'))
+    expect([told(), $('#rig .line button').hidden]).toEqual(['Педали: делают на верстаке', false])
     $('#rig .line button').click()
     expect([g.rigs.on, g.panel.mode, $('.window .plan h2')?.textContent]).toEqual([false, 'craft', ITEMS.pedals.name])
     g.panel.close(true)
+  })
+
+  it('shows his backpack first and the shelves below: what fits is bright, the rest is only there', () => {
+    s.bag[0] = { k: 'log', n: 5 }; s.bag[2] = { k: 'wheel', n: 1 }; s.bag[3] = { k: 'axe', n: 1, w: 30 }
+    give(['bikeframe', 1], ['tape', 12], ['stone', 9], ['apple', 3])
+    g.rigs.open('bike')
+    look(0.5)
+    const cells = () => [...document.querySelectorAll('#rig [data-cell]')].map((e) => [(e as HTMLElement).dataset.cell, e.className.replace('cell ', ''), e.querySelector('b')!.textContent])
+    // What fits lies in front. As long as there is no frame everything else waits for it. Of the shelves he sees only what belongs here.
+    expect(cells()).toEqual([['bag:2', 'wait', '1'], ['bag:0', 'dim', '5'], ['bag:3', 'dim', ''], ['home:bikeframe', 'fit', '1'], ['home:tape', 'wait', '12']])
+    expect(document.querySelectorAll('#rig .cells:first-of-type .none').length).toBe(1)
+    // It waits for the frame: it does not come out, and he is told why. What does not belong here says only what it is.
+    expect(f.take('wheel')).toBe(false)
+    expect(told()).toBe('Сначала рама')
+    f.up()
+    f.tap(f.cell('log'))
+    expect([told(), g.rigs.now.work.bag.picked]).toEqual([ITEMS.log.name, null])
+    expect(f.take('log')).toBe(false)
+    f.up()
+    f.put('bikeframe')
+    expect(cells()).toEqual([['bag:2', 'fit', '1'], ['bag:0', 'dim', '5'], ['bag:3', 'dim', ''], ['home:bikeframe', 'none', ''], ['home:tape', 'fit', '12']])
+    expect([cycle.own(s, 'log'), s.bag[3]]).toEqual([5, { k: 'axe', n: 1, w: 30 }])
+  })
+
+  it('rolls a long backpack under his finger, and takes out only what he pulls to the side', () => {
+    s.rig = { bike: { bikeframe: 1 } }
+    for (let i = 0; i < 9; i++) s.bag[i] = { k: i ? 'log' : 'wheel', n: 1 }
+    give(['chain', 1])
+    g.rigs.open('bike')
+    look(0.5)
+    const rows = $('#rig .rows')
+    Object.defineProperties(rows, { scrollHeight: { value: 900 }, clientHeight: { value: 320 } })
+    f.down(f.cell('wheel'), 30, 200)
+    f.to(34, 120)
+    expect([rows.scrollTop > 60, f.hand]).toEqual([true, null])
+    f.up()
+    expect([g.rigs.now.work.bag.picked, rig.on(s, 'bike', 'wheel')]).toEqual([null, 0])
+    look(1)
+    rows.scrollTop = 0
+    expect(f.take('wheel')).toBe(true)
+    f.cancel()
+    look(0.6)
+    // Held for a moment it comes out as well, wherever he goes then.
+    f.down(f.cell('chain'))
+    look(0.5)
+    expect(f.hand.p).toBe('chain')
+    f.cancel()
   })
 
   it('opens from the windows of bench and garage as well, and comes back to them', () => {
@@ -407,8 +622,8 @@ describe('Sever rig in the game', () => {
     give(['tape', 1])
     g.rigs.open('bike')
     // The click of the finger that was still on the glass.
-    $('#rig [data-p="tape"]').click()
-    expect(rig.on(s, 'bike', 'tape')).toBe(0)
+    f.cell('tape').click()
+    expect([rig.on(s, 'bike', 'tape'), g.rigs.now.work.bag.picked]).toEqual([0, null])
     look(3)
     const el = $('#rig'), ev = (type: string, x: number, y: number) => el.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), { pointerId: 5, clientX: x, clientY: y, button: 0, pointerType: 'touch' })), yaw = g.rigs.now.eye.yaw
     ev('pointerdown', 40, 120)
@@ -419,58 +634,91 @@ describe('Sever rig in the game', () => {
     g.rigs.close()
   })
 
-  it('lets him pull a part out of the tray with his finger, and takes a thumb that has slipped for a tap', () => {
+  it('hangs on his finger, is caught by the magnet near its place, and comes loose again when he pulls it away', () => {
     s.rig = { bike: { bikeframe: 1 } }
-    give(['wheel', 2], ['chain', 1], ['bolts', 4])
+    give(['wheel', 2])
     g.rigs.open('bike')
-    look(1)
-    // The tray is the lowest part of the glass.
-    const nav = $('#rig nav'), box = { left: 0, right: 700, top: 300, bottom: 370, width: 700, height: 70, x: 0, y: 300 } as DOMRect
-    nav.getBoundingClientRect = () => box
-    const tile = (p: string) => $('#rig nav [data-p="' + p + '"]'), real = (p: string) => g.rigs.now.pieces.find((q: any) => q.k === p && (q.job || !q.in))
-    const ev = (el: HTMLElement, type: string, x: number, y: number) => el.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, detail: 1 }), { pointerId: 7, pointerType: 'touch' }))
-    const pull = (p: string, x: number, y: number) => { ev(tile(p), 'pointerdown', 200, 330); for (let i = 1; i <= 8; i++) { ev(tile(p), 'pointermove', 200 + ((x - 200) * i) / 8, 330 + ((y - 330) * i) / 8); look(0.04) } }
-    pull('wheel', 380, 160)
-    // It hangs on his finger, nothing is taken yet, and its place glows.
-    const q = real('wheel')
-    expect([q.real.visible, q.ghost.visible, q.ghost.parent !== q.g, rig.on(s, 'bike', 'wheel')]).toEqual([true, true, true, 0])
-    ev(tile('wheel'), 'pointerup', 380, 160)
-    expect(rig.on(s, 'bike', 'wheel')).toBe(1)
-    look(1.2)
-    // It sits: no second push is asked for.
-    expect([q.in, q.job, q.ghost.visible, q.ghost.parent === q.g, q.g.position.distanceTo(q.local) < 1e-6]).toEqual([true, null, false, true, true])
-    // Back over the tray: nothing has happened.
-    pull('wheel', 380, 160)
-    ev(tile('wheel'), 'pointermove', 300, 340)
-    ev(tile('wheel'), 'pointerup', 300, 340)
+    look(0.5)
+    const q = g.rigs.now.pieces.find((v: any) => v.k === 'wheel')
+    expect(f.take('wheel')).toBe(true)
+    f.to(260, 90)
     look(0.6)
-    expect([rig.on(s, 'bike', 'wheel'), rig.have(s, 'bike', 'wheel'), g.rigs.now.pieces.filter((v: any) => v.k === 'wheel' && v.in).length]).toEqual([1, 1, 1])
-    // The thumb slips on the tile, and the click that follows is the same tap: one wheel, not two.
-    ev(tile('wheel'), 'pointerdown', 200, 330)
-    ev(tile('wheel'), 'pointermove', 212, 322)
-    ev(tile('wheel'), 'pointerup', 212, 322)
-    ev(tile('wheel'), 'click', 212, 322)
-    expect(rig.on(s, 'bike', 'wheel')).toBe(2)
-    look(0.8); g.rigs.now.thumb(); look(0.7)
-    // The other thumb rests on the picture: the tap counts as well.
-    $('#rig').dispatchEvent(Object.assign(new MouseEvent('pointerdown', { bubbles: true, clientX: 90, clientY: 120 }), { pointerId: 1 }))
-    ev(tile('bolts'), 'pointerdown', 260, 330); ev(tile('bolts'), 'pointerup', 260, 330)
-    expect(rig.on(s, 'bike', 'bolts')).toBe(4)
-    $('#rig').dispatchEvent(Object.assign(new MouseEvent('pointerup', { bubbles: true, clientX: 90, clientY: 120 }), { pointerId: 1 }))
-    look(3)
-    give(['tape', 4])
-    // All the tape with one pull. What he does not have cannot be pulled, and it says why.
-    pull('tape', 380, 160); ev(tile('tape'), 'pointerup', 380, 160); look(3)
-    expect(rig.on(s, 'bike', 'tape')).toBe(4)
-    pull('bikeseat', 380, 160); ev(tile('bikeseat'), 'pointerup', 380, 160)
-    expect([rig.on(s, 'bike', 'bikeseat'), g.rigs.now.told]).toEqual([0, rig.whence('bike', 'bikeseat')])
-    // The X while it hangs on his finger: it is still his.
-    pull('chain', 380, 160)
-    $('#rig .shut').click()
-    expect([g.rigs.on, rig.on(s, 'bike', 'chain'), cycle.own(s, 'chain')]).toEqual([false, 0, 1])
+    // It hangs a little above his finger, turned away, nothing is taken yet, and its place glows.
+    expect([q.real.visible, q.ghost.visible, rig.on(s, 'bike', 'wheel'), f.hand.snap, f.hand.y < 90]).toEqual([true, true, 0, false, true])
+    expect(q.g.position.distanceTo(q.local)).toBeGreaterThan(0.3)
+    expect(f.bring('wheel')).toBe(true)
+    look(0.5)
+    // In line with its place, a hand's breadth before it.
+    expect(q.g.position.distanceTo(q.local)).toBeLessThan(0.12)
+    expect(Math.abs(q.g.quaternion.w)).toBeGreaterThan(0.999)
+    expect([f.hand.snap, rig.on(s, 'bike', 'wheel')]).toEqual([true, 0])
+    f.to(700, 340)
+    expect([f.hand.snap, q.g.position.distanceTo(q.local) > 0.3]).toEqual([false, true])
+    f.bring('wheel')
+    f.up()
+    expect([rig.on(s, 'bike', 'wheel'), cycle.own(s, 'wheel')]).toEqual([1, 1])
+    look(1)
+    expect([q.in, q.job, q.ghost.visible, q.g.position.distanceTo(q.local) < 1e-6]).toEqual([true, null, false, true])
+    // A thumb that has slipped a little in the cell has only touched it.
+    f.down(f.cell('wheel')); f.to(f.at[0] + 12, f.at[1] - 6); f.up()
+    expect([rig.on(s, 'bike', 'wheel'), g.rigs.now.work.bag.picked.p, f.hand]).toEqual([1, 'wheel', null])
   })
 
-  it('puts what he leaves hanging in by itself, or with any tap, and ends only when he has seen it', () => {
+  it('lets his thumb push it home at the magnet, or hold it until it is tight', () => {
+    s.rig = { bike: { bikeframe: 1 } }
+    give(['bikebar', 1], ['chain', 1])
+    g.rigs.open('bike')
+    look(0.5)
+    f.take('bikebar'); f.bring('bikebar'); look(0.4)
+    expect(rig.on(s, 'bike', 'bikebar')).toBe(0)
+    // From above into the frame: his finger goes on downwards, and it is in although he still touches the glass.
+    f.to(f.at[0], f.at[1] + 60, 200)
+    expect([rig.on(s, 'bike', 'bikebar'), f.hand]).toEqual([1, null])
+    f.up()
+    look(1)
+    expect(g.rigs.now.pieces.find((v: any) => v.k === 'bikebar').job).toBe(null)
+    f.take('chain'); f.bring('chain')
+    look(0.3)
+    expect(rig.on(s, 'bike', 'chain')).toBe(0)
+    look(1.4)
+    expect([rig.on(s, 'bike', 'chain'), f.hand]).toEqual([1, null])
+    f.up()
+    look(1)
+    expect([rig.on(s, 'bike', 'chain'), cycle.own(s, 'chain'), g.rigs.now.busy]).toEqual([1, 0, false])
+  })
+
+  it('takes two plain touches from whoever cannot pull: the cell, and the place that glows then', () => {
+    s.rig = { bike: { bikeframe: 1 } }
+    s.bag[0] = { k: 'wheel', n: 1 }
+    give(['wheel', 1], ['bolts', 7])
+    g.rigs.open('bike')
+    look(0.5)
+    f.tap(f.cell('wheel', 'bag'))
+    // Nothing is on yet: it has risen in its cell, its place glows, and the stand turns there.
+    const q = g.rigs.now.pieces.find((v: any) => v.k === 'wheel')
+    expect([rig.on(s, 'bike', 'wheel'), f.cell('wheel', 'bag').className, g.rigs.now.to.at]).toEqual([0, 'cell fit up', q.at])
+    f.tap(f.cell('wheel', 'bag'))
+    expect([rig.on(s, 'bike', 'wheel'), told()]).toEqual([0, 'Коснитесь светящегося места'])
+    look(1)
+    const [x, y] = g.rigs.now.place('wheel')
+    f.touch(x + 10, y - 10)
+    expect([rig.on(s, 'bike', 'wheel'), s.bag[0], g.rigs.now.work.bag.picked]).toEqual([1, null, null])
+    look(1.4)
+    expect([q.job, q.g.position.distanceTo(q.local) < 1e-6]).toEqual([null, true])
+    // Somewhere else on the glass: he has thought better of it.
+    f.tap(f.cell('bolts'))
+    look(1)
+    f.touch(715, 355)
+    expect([g.rigs.now.work.bag.picked, rig.on(s, 'bike', 'bolts')]).toEqual([null, 0])
+    // And with a thumb that rests on the picture a touch counts as well.
+    $('#rig').dispatchEvent(Object.assign(new MouseEvent('pointerdown', { bubbles: true, clientX: 420, clientY: 120 }), { pointerId: 1 }))
+    f.tap(f.cell('bolts'))
+    expect(g.rigs.now.work.bag.picked.p).toBe('bolts')
+    $('#rig').dispatchEvent(Object.assign(new MouseEvent('pointerup', { bubbles: true, clientX: 420, clientY: 120 }), { pointerId: 1 }))
+    g.rigs.close()
+  })
+
+  it('still goes by the keys, and puts what he leaves hanging in by itself, or with any tap', () => {
     const FULL = { bikeframe: 1, wheel: 1, chain: 1, bikebar: 1, bikeseat: 1, pedals: 1, carrier: 1, bolts: 5, tape: 10, ingot: 5 }
     s.rig = { bike: { ...FULL } }
     give(['wheel', 1])
@@ -478,7 +726,7 @@ describe('Sever rig in the game', () => {
     look(1)
     const el = $('#rig'), ev = (type: string, x: number, y: number) => el.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), { pointerId: 5, clientX: x, clientY: y, button: 0, pointerType: 'touch' }))
     // The last wheel: he takes his hands off, and it still goes in.
-    tap('wheel')
+    key('Enter')
     look(1)
     expect([g.rigs.now.held, g.rigs.now.phase]).toEqual(['wheel', 'last'])
     look(4.6)
@@ -505,18 +753,34 @@ describe('Sever rig in the game', () => {
     g.rigs.open('bike')
     look(1)
     const el = $('#rig'), ev = (type: string, x: number, y: number) => el.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), { pointerId: 5, clientX: x, clientY: y, button: 0, pointerType: 'touch' }))
-    tap('wheel'); look(0.8)
+    g.rigs.now.tap('wheel'); look(0.8)
     expect(g.rigs.now.held).toBe('wheel')
     ev('pointerdown', 300, 160); ev('pointerup', 300, 160)
-    look(0.4)
+    look(0.5)
     expect(g.rigs.now.held).toBe(null)
-    tap('wheel'); look(0.8)
+    g.rigs.now.tap('wheel'); look(0.8)
     ev('pointerdown', 300, 200)
     for (let i = 1; i <= 8; i++) { ev('pointermove', 300, 200 - i * 5); look(DT) }
     ev('pointerup', 300, 160)
     look(0.5)
     expect([g.rigs.now.held, rig.on(s, 'bike', 'wheel')]).toEqual([null, 2])
     g.rigs.close()
+  })
+
+  it('shows him once how it is done, and never again', () => {
+    delete s.count['hint:pull']
+    s.rig = { bike: { bikeframe: 1 } }
+    give(['wheel', 2])
+    g.rigs.open('bike')
+    look(3)
+    expect([$('#rig .guide').innerHTML.length > 0, +$('#rig .guide').style.opacity > 0]).toEqual([true, true])
+    // As soon as he touches something himself it is gone.
+    f.take('wheel')
+    expect($('#rig .guide').innerHTML).toBe('')
+    f.bring('wheel'); f.up(); look(1)
+    expect(s.count['hint:pull']).toBe(1)
+    g.rigs.close(); g.rigs.open('bike'); look(6)
+    expect($('#rig .guide').innerHTML).toBe('')
   })
 
   it('makes the pedals and the carrier only once, and leads him to the furnace and the bench before he goes out again', () => {
@@ -534,7 +798,7 @@ describe('Sever rig in the game', () => {
     s.chest.length = 0
     give(['pedals', 1])
     expect([inv.hasOne(s, 'pedals'), mark()]).toEqual([true, ['rig']])
-    g.rigs.open('bike'); look(1); put('pedals'); g.rigs.close()
+    g.rigs.open('bike'); look(1); f.put('pedals'); g.rigs.close()
     expect([rig.on(s, 'bike', 'pedals'), inv.hasOne(s, 'pedals'), inv.hasOne(s, 'carrier')]).toEqual([1, true, false])
     s.rig = {}
     s.built.push(bike())
