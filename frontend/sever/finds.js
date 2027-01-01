@@ -28,6 +28,8 @@ const LOOSE = {
   can: (b, m) => some(b, m, (x, z, i) => tin(b, x, z, [0xb8512a, 0xc8862c, 0x8a3a2c][i % 3])),
   stew: (b, m) => some(b, m, (x, z, i) => tin(b, x, z, [0x3f5f3a, 0x55704a][i % 2])),
   crackers: (b, m) => some(b, Math.ceil(m / 2), (x, z, i) => b.box("*plain", [0xd8a24a, 0xc84a38, 0x4a7fa8][i % 3], x, 0, z, 0.15, 0.2, 0.06, 0, wob(0.5))),
+  // A packet of paper with a green leaf on it, leaning a little.
+  seeds: (b, m) => some(b, m, (x, z, i) => b.box("*plain", 0xe9dcb4, x, 0.01, z, 0.13, 0.19, 0.03, -0.25, wob(0.5)).box("*plain", 0xc8603c, x, 0.16, z - 0.035, 0.134, 0.04, 0.034, -0.25, 0).ball("*plain", 0x5fae3a, x - 0.02, 0.1, z + 0.005, 0.045, 0.06, 0.02, 6, 4).ball("*plain", 0x86cc4e, x + 0.026, 0.085, z + 0.008, 0.035, 0.05, 0.018, 6, 4)),
   choco: (b, m) => some(b, m, (x, z, i) => b.box("*plain", [0x6a2f22, 0x8a3c5a][i % 2], x, 0.01 * i, z, 0.17, 0.02, 0.08, 0, wob(1.4))),
   water: (b, m) => some(b, m, (x, z) => bottle(b, x, 0, z, 0x8ac4e0, 1.1)),
   soda: (b, m) => some(b, m, (x, z, i) => bottle(b, x, 0, z, [0xd86a2c, 0x5a9a3a][i % 2], 1)),

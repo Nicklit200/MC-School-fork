@@ -90,6 +90,8 @@ export const ITEMS = {
   gourd: { name: "Тыква", max: 5, note: "Тяжёлая, но сытная.", food: 26, water: 10, sound: "eat" },
   // From his own beds and from his own hens, see field.js.
   potato: { name: "Картошка", max: 20, note: "Печёная на углях хороша. Одной хватит, чтобы засеять грядку.", food: 16, sound: "eat" },
+  // A packet of them: what grows out of it he says at the bed, see field.js.
+  seeds: { name: "Семена", max: 10, note: "Пакетик семян. Что из них вырастет, решаете на грядке." },
   cabbage: { name: "Капуста", max: 20, note: "Хрустит. Одного кочана хватит, чтобы засеять грядку.", food: 15, water: 6, sound: "eat" },
   egg: { name: "Яйцо", max: 20, note: "От своих кур.", food: 17, hp: 3, sound: "eat" },
   // From the stove in the house. buff: what it does, long: for how many seconds.
@@ -477,7 +479,7 @@ export const RAGS = 1 / 3;
 // Where raw things come from. Recipes add their own workplace.
 export const FROM = {
   log: "ветки на земле, сосны топором", birchlog: "берёзы в ближнем бору, топор", oaklog: "дубы, Дубовый лес и ферма", maplelog: "клёны, Чёрный лес и городок", stone: "камни на земле, валуны киркой", iron: "рыжие жилы в карьере, кирка", copper: "зелёные жилы в карьере, кирка", coal: "чёрные глыбы в карьере, кирка",
-  fiber: "сухая трава", hide: "олени и волки в бору", meat: "олени и волки в бору", nails: "ящики, карманы зомби", tape: "ящики в бору, карьере и депо", bolts: "ящики, громилы", powder: "карьер, депо, громилы", lead: "Глубокий рудник, серые глыбы", sulfur: "Глубокий рудник, жёлтые глыбы", plastic: "ящики депо и карьера",
+  fiber: "сухая трава", hide: "олени и волки в бору", meat: "олени и волки в бору", nails: "ящики, карманы зомби", seeds: "карманы зомби и ящики, очень редко, мешки на Тихой ферме", tape: "ящики в бору, карьере и депо", bolts: "ящики, громилы", powder: "карьер, депо, громилы", lead: "Глубокий рудник, серые глыбы", sulfur: "Глубокий рудник, жёлтые глыбы", plastic: "ящики депо и карьера",
   jeans: "шкафы и чемоданы", boots: "шкафы и чемоданы", stew: "магазины и подвалы городка", crackers: "магазины и кухни", choco: "магазины, столы, шкафчики", jam: "погреба и кухни", honey: "ульи на ферме", apple: "яблони на ферме", corn: "поле на ферме, своя грядка", gourd: "огород на ферме, своя грядка", potato: "огород на ферме, своя грядка", cabbage: "огород на ферме, своя грядка", egg: "свой курятник", soda: "магазины, холодильники", kit: "больница, сейфы, солдаты",
   kevlar: "полиция, больница, солдаты", motor: "автосервис в городке, ферма, Глубокий рудник", battery: "ящики депо, разбитые мотоциклы, автосервис", disc: "гаражи, котельная больницы", wheel: "старые велосипеды в бору и карьере, изредка ящики", chain: "старые велосипеды в бору и карьере, изредка ящики", bikeframe: "в траве ближнего бора, её видно издалека", bikebar: "старые велосипеды в бору и карьере, изредка ящики", bikeseat: "старые велосипеды в бору и карьере, изредка ящики", helmet: "полиция, солдаты", pads: "запертые комнаты", berets: "полиция, армейские грузовики",
   gold: "торговый город, ювелирный", gem: "торговый город, ювелирный", jacket: "торговый город, магазин одежды", carbine: "Барс, крыша торгового города", sabre: "Барс, крыша торгового города", visor: "Барс, крыша торгового города", suit: "Барс, крыша торгового города", gnome: "Матвей, крыша торгового города", flamingo: "Матвей, крыша торгового города", owl: "Матвей, крыша торгового города",
@@ -504,7 +506,7 @@ export const FOES = {
   boss: { name: "Смотритель", hp: 320, speed: 1.75, hit: 24, sight: 9, delay: 1.7, size: 1.45, xp: 90, loot: { med: 1, tape: 1, bolts: 1, can: 1 } },
   wolf: { name: "Волк", hp: 34, speed: 4, hit: 7, sight: 7, delay: 1.2, size: 1, xp: 16, animal: true, loot: { meat: 1, hide: 1 } },
   // The big places. Without armour a few blows are enough.
-  farmer: { name: "Фермер", hp: 60, speed: 1.6, hit: 14, sight: 7, delay: 1.35, size: 1, xp: 20, loot: { nails: 0.3, rope: 0.25, apple: [1, 1, 0.3], corn: [1, 1, 0.25], cloth: 0.25, rubber: [1, 1, 0.12] } },
+  farmer: { name: "Фермер", hp: 60, speed: 1.6, hit: 14, sight: 7, delay: 1.35, size: 1, xp: 20, loot: { nails: 0.3, rope: 0.25, apple: [1, 1, 0.3], corn: [1, 1, 0.25], cloth: 0.25, rubber: [1, 1, 0.12], seeds: [1, 1, 0.1] } },
   citizen: { name: "Горожанин", hp: 75, speed: 1.9, hit: 19, sight: 8, delay: 1.25, size: 1, xp: 24, loot: { cloth: 0.3, tape: [1, 1, 0.18], nails: 0.2, can: [1, 1, 0.14], choco: [1, 1, 0.12], bandage: [1, 1, 0.15], bulb: [1, 1, 0.06] } },
   sprinter: { name: "Спринтер", hp: 55, speed: 4.05, hit: 14, sight: 10, ear: 2.6, delay: 1, size: 0.97, xp: 30, quick: true, loot: { cloth: 0.4, bandage: [1, 2, 0.35], soda: [1, 1, 0.3], tape: [1, 1, 0.25] } },
   cop: { name: "Полицейский", hp: 150, speed: 1.75, hit: 24, sight: 8.5, delay: 1.35, size: 1.06, xp: 55, armor: 0.25, loot: { pistol: [1, 1, 0.3], powder: [1, 2, 0.4], bandage: [1, 1, 0.35], kevlar: [1, 1, 0.35], tape: [1, 1, 0.3] } },
@@ -557,9 +559,9 @@ for (const k of new Set(Object.values(PLACES).flatMap((p) => Object.keys(p.parts
 
 // least, most, how often. A gun in a box or a pocket is an old one: the last two numbers say how much of it is left.
 export const LOOT = {
-  crate: { nails: [2, 4, 0.75], rope: [1, 2, 0.4], cloth: [1, 2, 0.4], tape: [1, 1, 0.5], bolts: [1, 2, 0.5], can: [1, 1, 0.35], water: [1, 1, 0.35], bandage: [1, 1, 0.3], zipgun: [1, 1, 0.1, 0.3, 0.7] },
+  crate: { nails: [2, 4, 0.75], rope: [1, 2, 0.4], cloth: [1, 2, 0.4], tape: [1, 1, 0.5], bolts: [1, 2, 0.5], can: [1, 1, 0.35], water: [1, 1, 0.35], bandage: [1, 1, 0.3], zipgun: [1, 1, 0.1, 0.3, 0.7], seeds: [1, 1, 0.04] },
   // The same boxes as long as the first road is not free: he needs something to shoot with, so its parts lie on top.
-  field: { nails: [2, 4, 0.85], tape: [1, 1, 0.6], bolts: [1, 2, 0.6], zipgun: [1, 1, 0.15, 0.3, 0.8], rope: [1, 2, 0.4], cloth: [1, 2, 0.4], can: [1, 1, 0.35], water: [1, 1, 0.35], bandage: [1, 1, 0.3] },
+  field: { nails: [2, 4, 0.85], tape: [1, 1, 0.6], bolts: [1, 2, 0.6], zipgun: [1, 1, 0.15, 0.3, 0.8], rope: [1, 2, 0.4], cloth: [1, 2, 0.4], can: [1, 1, 0.35], water: [1, 1, 0.35], bandage: [1, 1, 0.3], seeds: [1, 1, 0.04] },
   // Quarry and depot.
   army: { nails: [2, 3, 0.5], bolts: [1, 2, 0.5], tape: [1, 1, 0.35], powder: [1, 2, 0.4], plastic: [1, 3, 0.65], can: [1, 1, 0.35], water: [1, 1, 0.35], bandage: [1, 1, 0.45], pistol: [1, 1, 0.05, 0.1, 0.35] },
   // The depot had trucks: now and then a canister stands in a box, or a battery. Without one there is no motorcycle.

@@ -41,7 +41,7 @@ export const POOLS = {
   trash: { items: [["cloth", 1, 1, 4], ["plastic", 1, 2, 4], ["nails", 1, 3, 2], ["can", 1, 1, 1.5], ["rope", 1, 1, 1]] },
   box: { items: [["can", 1, 2, 3], ["cloth", 1, 2, 3], ["nails", 2, 5, 3], ["tape", 1, 2, 2], ["plastic", 1, 3, 2], ["bandage", 1, 1, 1.5], ["crackers", 1, 4, 2]] },
   crate: { items: [["nails", 2, 5, 4], ["bolts", 1, 3, 3], ["can", 1, 2, 2], ["powder", 1, 3, 1.5], ["plastic", 1, 3, 2], ["rope", 1, 2, 2], ["stew", 1, 2, 1, 1]] },
-  sack: { items: [["apple", 2, 5, 3], ["corn", 2, 5, 4], ["cloth", 1, 1, 2]] },
+  sack: { items: [["apple", 2, 5, 3], ["corn", 2, 5, 4], ["cloth", 1, 1, 2], ["seeds", 1, 3, 3]] },
   locker: { items: [["cloth", 1, 2, 4], ["bandage", 1, 2, 3], ["tape", 1, 1, 3], ["choco", 1, 1, 2], ["boots", 1, 1, 0.8], ["powder", 1, 3, 0.8], ["pistol", 1, 1, 0.2], ["pads", 1, 1, 0.5, 1]] },
   police: { items: [["pistol", 1, 1, 1.6], ["shotgun", 1, 1, 0.5], ["powder", 2, 5, 3], ["lead", 2, 4, 1.5], ["bandage", 1, 2, 3], ["kevlar", 1, 1, 1.6], ["berets", 1, 1, 0.8], ["helmet", 1, 1, 0.7], ["pads", 1, 1, 0.6], ["tape", 1, 1, 2]] },
   safe: { items: [["powder", 6, 14, 3], ["lead", 5, 12, 2], ["smg", 1, 1, 1], ["chip", 1, 2, 2], ["kit", 1, 1, 2], ["steel", 2, 4, 3], ["kevlar", 1, 3, 2], ["receiver", 1, 1, 1.5], ["tube", 1, 1, 1.5], ["motor", 1, 1, 1], ["pistol", 1, 1, 1.4]] },

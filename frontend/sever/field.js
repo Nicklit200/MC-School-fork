@@ -36,11 +36,12 @@ export const seen = (b) => ({ crop: b.crop || "", step: stepOf(b), flat: b.flat 
 export const yieldOf = (k, mine) => (mine ? Math.round(CROPS[k].day * HALF) : CROPS[k].day);
 
 // ---------- sowing ----------
-// A seed is the thing itself: one potato, one cabbage, one cob, one pumpkin.
-export const seeds = (s, k) => count(s, k);
+// A seed is the thing itself: one potato, one cabbage, one cob, one pumpkin. Or it comes out of a packet, and that can become any of them.
+export const packets = (s) => count(s, "seeds");
+export const seeds = (s, k) => count(s, k) + packets(s);
 const clean = (b) => { for (const k of ["was", "next", "left", "flat", "hurt", "bare"]) delete b[k]; };
 export function sow(s, b, k) {
-  if (!CROPS[k] || !take(s, k, 1)) return false;
+  if (!CROPS[k] || !take(s, count(s, k) > 0 ? k : "seeds", 1)) return false;
   arrange(s);
   clean(b);
   Object.assign(b, { crop: k, grown: 0, at: s.time });

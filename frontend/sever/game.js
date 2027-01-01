@@ -26,6 +26,7 @@ import { FROM } from "./data.js";
 import { createParts } from "./parts.js";
 import { lighten } from "./pack.js";
 import { createDropped } from "./dropped.js";
+import { createSpill } from "./spill.js";
 import { createWear, endOf, harm, ragged, soundOf, tear, toneOf } from "./wear.js";
 import { PAUSE, bestGun, broke, calm, isGun, low, num, rateOf, salvage, shotsOf, spareGun, sureOf, wanted } from "./guns.js";
 import { createRunner } from "./runner.js";
@@ -91,7 +92,7 @@ import { kitOut, reveal, wields } from "./gearup.js";
 import { car, twin } from "./car.js";
 import { follow } from "./parking.js";
 import { createCircuits } from "./circuits.js";
-import { WONDER, noted, pockets, fallen } from "./haul.js";
+import { WONDER, noted, enrich, pockets, fallen } from "./haul.js";
 import { isWild, placeOf as pointOf, setOut, titleOf as woodOf, wake as wakeWild } from "./wild.js";
 import { KINDS as HAPPENED, createHappening } from "./events.js";
 import { createRadio } from "./radio.js";
@@ -527,7 +528,7 @@ function load(arrive, keep) {
   // From before the woods were different every time: he wakes up in a new one, where one comes in.
   if (wakeWild(s)) arrive = true;
   foes.forEach((f) => { scene.remove(f.g); dispose(f.g); });
-  if (!keep) { corpses.forEach((c) => removeCorpse(c)); corpses = []; }
+  if (!keep) { corpses.forEach((c) => removeCorpse(c)); corpses = []; spill.clear(); }
   foes = [];
   job = way = swingAt = null;
   swing = 0;
@@ -1175,6 +1176,7 @@ function unloaded(o, list) {
 }
 
 function removeCorpse(c) {
+  c.lost = true;
   scene.remove(c.g);
   dispose(c.g);
   if (c.stain) { scene.remove(c.stain); c.stain.geometry.dispose(); c.stain.material.dispose(); }
@@ -1401,9 +1403,13 @@ function kill(f) {
   c.stain = new T.Mesh(new T.PlaneGeometry(1.7, 1.7), new T.MeshBasicMaterial({ map: stain, transparent: true, depthWrite: false, opacity: 0 }));
   c.stain.rotation.x = -Math.PI / 2;
   c.stain.position.set(f.x, c.y + 0.035, f.z);
+  enrich(s, f.spec, c.store.list, world.odd);
   pockets(s, f.spec, c.store.list, world.odd);
   scene.add(c.stain);
   corpses.push(c);
+  // Meat and hides are work for a knife, everything else jumps out of his pockets.
+  if (!f.spec.animal) spill.drop(c);
+  if (!c.store.list.some(Boolean)) c.empty = true;
   if (corpses.length > (world.place ? 14 : 10)) removeCorpse(corpses.shift());
   if (!f.spec.animal) event("kill");
   if (!f.spec.animal) event("kill:" + s.zone);
@@ -2201,6 +2207,7 @@ const workshop = createWorkshop({
 // Whatever his hands and feet were doing stops.
 function rest() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = other = using = firing = false; job = way = null; power.stop(); }
 // What he had no room for out there lies on the ground, see dropped.js.
+const spill = createSpill({ s, scene, play, give: (k, n, w) => give(s, k, n, w), took(k, n) { gain(k, n); event("get:" + k, n); changed(); }, full: () => fail("Рюкзак полон"), floor: (x, z, l) => world.floor(x, z, l), blocked: (x, z, r, l) => world.blocked(x, z, r, null, l), done: (c) => { c.empty = true; c.age = Math.max(c.age, 1e3 - 6); } });
 const dropped = createDropped({ s, play, fail, changed, gain, finish: (o) => finish(o), give: (k, n, w) => give(s, k, n, w), get facing() { return facing; }, get world() { return world; } });
 // The rare parts of the bicycle and the moment he finds one, see parts.js.
 const parts = createParts({ s, play, speak, changed, bring, burst, fail, art: (k) => panel.art(k), toward: (k) => toward(k), float: (text, cls, k) => float(s, text, cls, k), gain, marks: () => cars.grom, task: () => current(s)?.tasks[0].key, busy: () => !!panel.mode || placing || away || !!runner, get world() { return world; } });
@@ -3906,13 +3913,22 @@ function animate(dt) {
     } else o.g.scale.setScalar(Math.max(0.01, (o.size || 1) * (1 - o.gone * 5)));
     if (o.gone > (o.fell !== undefined ? 2.8 : 0.2)) { o.g.removeFromParent(); dispose(o.g); fading.splice(i, 1); }
   }
+  spill.step(dt, { x: s.x, y: floorY, z: s.z, l: s.l || 0, busy: paused || !!s.riding || s.hp <= 0 });
   for (let i = corpses.length - 1; i >= 0; i--) {
     const c = corpses[i];
     c.fall = Math.min(1, c.fall + dt * 1.7);
     c.age += dt;
     const e = c.fall * c.fall;
     if (c.beast) { c.g.rotation.z = e * 1.5; c.g.position.y = c.y - e * 0.12; }
-    else { c.g.rotation.x = -e * 1.5; c.g.position.y = c.y + e * 0.17; }
+    else {
+      c.g.rotation.x = -e * 1.5; c.g.position.y = c.y + e * 0.17;
+      // His arms fall to his sides, one a little farther out than the other. Nobody reaches for the sky when he is dead.
+      if (c.rig?.arms && !c.limp) {
+        c.held ??= c.rig.arms.map((a) => [a.up.rotation.clone(), a.low.rotation.clone(), 0.35 + Math.random() * 0.55, Math.random() * 0.5]);
+        c.rig.arms.forEach((a, n) => { const [u, l, out, bow] = c.held[n], k = 1 - e; a.up.rotation.set(u.x * k - 0.1 * e, u.y * k, u.z * k + (n ? out : -out) * e); a.low.rotation.set(l.x * k - bow * e, l.y * k, l.z * k); });
+        c.limp = c.fall >= 1;
+      }
+    }
     if (big) c.g.visible = c.stain.visible = big.seen(c.l, s.l || 0, c);
     c.stain.material.opacity = e * 0.8;
     c.stain.scale.setScalar(0.4 + Math.min(1, c.age / 3) * 0.7);
@@ -4040,5 +4056,5 @@ export const ready = textures.then(async () => {
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);
 // travel: as if he had sat on whatever he needs for it, and there he gets off, for tests. leave: as he is.
-if (import.meta.env.DEV) window.sever = { cam, R, rig, rigs, racks, base, growth, scaffold, handiwork, crafts, site, stands, relay, raisePart, s, scene, level, roast, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel: (i, spot) => { const k = afoot(s, i); lands = true; if (["bike", "moto", "grom"].includes(k)) s.riding = k; else if (k === "feet") s.riding = ""; return i > 7 && i !== s.zone && grounded(s, i) ? prepare(i, sharp()).then(() => arrive(i, spot)) : travel(i, spot); }, leave: travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, place, make, give: (k, n) => give(s, k, n), render: () => { R.setClearColor(scene.fog.color, 1); R.render(scene, cam); }, info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
+if (import.meta.env.DEV) window.sever = { kill, spill, get corpses() { return corpses; }, cam, R, rig, rigs, racks, base, growth, scaffold, handiwork, crafts, site, stands, relay, raisePart, s, scene, level, roast, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel: (i, spot) => { const k = afoot(s, i); lands = true; if (["bike", "moto", "grom"].includes(k)) s.riding = k; else if (k === "feet") s.riding = ""; return i > 7 && i !== s.zone && grounded(s, i) ? prepare(i, sharp()).then(() => arrive(i, spot)) : travel(i, spot); }, leave: travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, place, make, give: (k, n) => give(s, k, n), render: () => { R.setClearColor(scene.fog.color, 1); R.render(scene, cam); }, info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
 if (import.meta.env.DEV) Object.defineProperties(Object.assign(window.sever, { knocks, table, founding, orders, cars, saddle, toward, hurtHero: (n, by) => damage(n, "зомби", by), press: (v) => (using = v), stick: (x, z) => (joy = { x, z }), life, plots, combine: den.of("cab"), patrol, load, ally, moment, bubble, invite, say, news, hero: () => hero, turned: () => turned, unbar, kill, kinds, circuit, happening, arrive, R, hit: kill, hud }), { slowed: { get: () => slowed }, aim: { get: () => aim } });
