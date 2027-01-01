@@ -20,10 +20,10 @@ function words(g) {
 const thing = (o) => (o ? { k: o.k, ...(o.n > 1 && { n: o.n }), ...(o.w !== undefined && { w: Math.round(o.w) }) } : null);
 
 // g: what the game says of itself, see now() in game.js. Nothing in here may keep him from being heard: what cannot be told is left out.
-export function tale(g) {
+export function tale(g = {}) {
   const out = { build: parts().map((v) => v.split("/").pop()), glass: [innerWidth, innerHeight, +(devicePixelRatio || 1).toFixed(2)], since: Math.round(performance.now() / 1000), agent: navigator.userAgent.slice(0, 200) };
   const tell = (f) => { try { Object.assign(out, f()); } catch (e) { out.missing = [...(out.missing || []), String(e?.message || e).slice(0, 120)].slice(0, 5); } };
-  const s = g?.s, round = (v) => Math.round((v || 0) * 10) / 10;
+  const s = g.s, round = (v) => Math.round((v || 0) * 10) / 10;
   tell(() => { const css = getComputedStyle(document.documentElement); return { insets: ["--st", "--sr", "--sb", "--sl"].map((n) => parseFloat(css.getPropertyValue(n)) || 0) }; });
   tell(() => ({ open: scene(g), ...(g.detail && { detail: g.detail }), text: words(g) }));
   if (s) {
@@ -33,15 +33,15 @@ export function tale(g) {
     // What he holds, what he wears, what he sits on.
     tell(() => ({ gear: Object.fromEntries(Object.entries(s.gear || {}).filter(([, o]) => o).map(([k, o]) => [k, thing(o)])), rides: s.riding || "" }));
   }
-  if (g?.run) tell(() => ({ run: { road: g.run.road, by: g.run.by, m: Math.round(g.run.m), hp: Math.round(g.run.hp), back: !!g.run.back } }));
+  if (g.run) tell(() => ({ run: { road: g.run.road, by: g.run.by, m: Math.round(g.run.m), hp: Math.round(g.run.hp), back: !!g.run.back } }));
   return out;
 }
 // What is known only when he has finished. trail: every window and scene he has come through while he spoke, with the second.
-// The server takes so much and no more: what was to be read is the first to get shorter.
+// The server takes so much and no more: then the longest part goes, until the rest fits.
 export function finish(tale, { errors = [], fps = 0, trail = [] } = {}) {
   const out = { ...tale, fps, ...(trail.length > 1 && { trail: trail.slice(-40) }), ...(errors.length && { errors: errors.slice(-5) }) };
-  const size = () => new TextEncoder().encode(JSON.stringify(out)).length;
-  for (const k of ["text", "errors", "trail", "gear", "story"]) { if (size() <= MOST) break; if (k === "text") out.text = out.text.slice(0, 400); else delete out[k]; }
+  const size = (v) => new TextEncoder().encode(JSON.stringify(v) ?? "").length;
+  while (size(out) > MOST) delete out[Object.keys(out).sort((a, b) => size(out[b]) - size(out[a]))[0]];
   return out;
 }
 

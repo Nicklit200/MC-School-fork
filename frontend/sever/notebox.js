@@ -25,22 +25,22 @@ function shelf(name, idb) {
   };
 }
 
-// send(note): true, it is there. false: it will never be taken. Whatever it throws: later again.
-// tell(n, sent): so many are waiting, sent: one has just arrived.
 const store = () => { try { return globalThis.indexedDB; } catch { return null; } };
-export function createBox({ send, name, tell = () => {}, idb = store(), first = FIRST }) {
+// send(note): true, it is there. false: it will never be taken. Whatever it throws: later again.
+// tell(n, sent): so many are waiting, sent: one has just arrived. signal: the sign has been taken away, and with it this box.
+export function createBox({ send, name, tell = () => {}, idb = store(), first = FIRST, signal }) {
   const at = shelf(name, idb);
   let busy = null, timer = 0, pause = first;
   async function run() {
     clearTimeout(timer);
-    for (;;) {
+    while (!signal?.aborted) {
       const [note] = await at.all();
       if (!note) { pause = first; return void tell(0, false); }
       let sent;
       try { sent = await send(note); } catch {
         // No net, or the server is being started anew. Every time it waits a little longer.
         tell((await at.all()).length, false);
-        timer = setTimeout(flush, pause);
+        if (!signal?.aborted) timer = setTimeout(flush, pause);
         pause = Math.min(LAST, pause * 2);
         return;
       }
@@ -51,8 +51,9 @@ export function createBox({ send, name, tell = () => {}, idb = store(), first = 
   }
   const flush = () => (busy ??= run().catch(() => {}).finally(() => (busy = null)));
   const soon = () => { pause = first; return flush(); };
-  addEventListener("online", soon);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) soon(); });
+  addEventListener("online", soon, { signal });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) soon(); }, { signal });
+  signal?.addEventListener("abort", () => clearTimeout(timer));
   return {
     flush: soon,
     // Resolves as soon as it is put away: from then on it cannot be lost any more.

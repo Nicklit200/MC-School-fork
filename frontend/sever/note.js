@@ -59,7 +59,7 @@ export function createNote({ now = () => ({}), send, first }) {
     sign.setAttribute("aria-pressed", state === "rec");
     if (state !== "rec") { clock.textContent = ""; ring.style.transform = ""; }
   }
-  const box = createBox({ send, first, name: KEY + ".notes", tell(n, arrived) {
+  const box = createBox({ send, first, signal: gone.signal, name: KEY + ".notes", tell(n, arrived) {
     waits = n;
     if (arrived) { clearTimeout(sent); sent = setTimeout(() => { sent = 0; show(); }, 1100); }
     show();
