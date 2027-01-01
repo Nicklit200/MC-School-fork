@@ -88,7 +88,7 @@ export const air = {
   air: 0xb4b2ac,
   drift: [0xd8c08a, 0xc8a868, 0xe8dcb4, 0xb89c68],
   sky: "trees",
-  ground: { lane: ["concrete", [0.86, 0.84, 0.78]], stones: ["gravel", [0.58, 0.54, 0.46]], field: ["straw", [0.66, 0.6, 0.42]], turf: [1, 0.92, 0.62], mix: 0.5, ruts: 0.24, middle: 0.1, edge: 4.4 },
+  ground: { lane: ["concrete", [0.86, 0.84, 0.78]], stones: ["gravel", [0.58, 0.54, 0.46]], field: ["straw", [0.66, 0.6, 0.42]], turf: [1, 0.92, 0.62], mix: 0.5, ruts: 0, middle: 0, edge: 4.4, tar: 6.4, tone: [1.1, 1.06, 0.98] },
   build(k) {
     const { b, put, fence, bush, tree, length } = k;
     // Slabs with tar between them, dashes, black stripes of wheels that have come down.
