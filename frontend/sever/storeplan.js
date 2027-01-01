@@ -155,8 +155,8 @@ function plan(level) {
   for (let i = 0; i < (big ? 8 : 5); i++) spare("gun", place(crate, -crate.w / 2 + 0.47 * k + (i % 2) * 0.06, 0.07 + (i % 4) * 0.095, 0.2 + floor(i / 4) * 0.12, { form: "lying", k: k * 0.8 }));
 
   // ---------- food: a stall with steps, so that from above everything is seen ----------
-  const food = add("food", right + 0.06 + R.food / 2, z0, 0, R.food, big ? 1.62 : 1.3, 2.2), FW = R.food - 0.1;
-  const steps = big ? [[1.98, 0.16, 0.26, ["skewer", "broth", "ragout", "porridge", "pie", "omelet", "soup"]], [1.56, 0.46, 0.28, ["bandage", "med", "kit", "choco", "crackers"]], [1.12, 0.76, 0.28, ["can", "stew", "jam", "honey", "roast"]], [0.68, 1.06, 0.28, ["water", "soda", "egg", "berry"]], [0.12, 1.42, 0.36, ["gourd", "potato", "cabbage", "apple", "corn"]]] : [[1.6, 0.15, 0.26, [0, 0, 0, 0]], [1.12, 0.43, 0.26, [0, 0, 0, 0]], [0.64, 0.73, 0.28, [0, 0, 0, 0]], [0.12, 1.1, 0.36, [0, 0, 0, 0]]];
+  const food = add("food", right + 0.06 + R.food / 2, z0, 0, R.food, big ? 1.62 : 1.05, 2.2), FW = R.food - 0.1;
+  const steps = big ? [[1.98, 0.16, 0.26, ["skewer", "broth", "ragout", "porridge", "pie", "omelet", "soup"]], [1.56, 0.46, 0.28, ["bandage", "med", "kit", "choco", "crackers"]], [1.12, 0.76, 0.28, ["can", "stew", "jam", "honey", "roast"]], [0.68, 1.06, 0.28, ["water", "soda", "egg", "berry"]], [0.12, 1.42, 0.36, ["gourd", "potato", "cabbage", "apple", "corn"]]] : [[1.6, 0.14, 0.24, [0, 0, 0, 0]], [1.14, 0.38, 0.24, [0, 0, 0, 0]], [0.66, 0.62, 0.24, [0, 0, 0, 0]], [0.12, 0.88, 0.32, [0, 0, 0, 0]]];
   food.steps = steps.map(([y, v2, d]) => [y, v2, d]);
   for (const [y, v2, d, list] of steps) piles(food, list, v2, y, d, { sort: "food" }, -FW / 2, FW);
   // Raw meat hangs on hooks over all of it.
@@ -195,8 +195,8 @@ function plan(level) {
     if (two) { shelf(deck, list2.slice(0, 13), 0.24, deep / 2); shelf(wing, list2.slice(13), 0.24, deep / 2); shelf(deck, Array(11).fill(0), 0.62, deep / 2); shelf(wing, Array(9).fill(0), 0.62, deep / 2); } else { shelf(deck, list2.slice(0, 15), 0.25, deep); shelf(wing, list2.slice(15), 0.25, deep); }
   } else {
     // The store room behind the hall: a low stack in the middle, a bench with boxes under the near wall, a board above the show.
-    const wood = add("wood", 3.2, -13.52, 0, 2.3, 0.94, 0.6, { main: true });
-    piles(wood, [0, 0, 0, 0, 0], 0.47, 0.1, 0.86, { sort: "floor" });
+    const wood = add("wood", 3.2, -13.34, 0, 2.3, 0.84, 0.6, { main: true });
+    piles(wood, [0, 0, 0, 0, 0], 0.42, 0.1, 0.78, { sort: "floor" });
     const more = add("wood", -0.6, z1, P, 1.66, 0.74, 0.6);
     piles(more, [0, 0, 0, 0], 0.38, 0.1, 0.66, { sort: "floor" });
     const bench = add("parts", 3.4, z1, P, 2.84, 0.66, 0.8);
