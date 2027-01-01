@@ -230,7 +230,7 @@ const PARTS = {
         const [bx, bz, bt] = AT.bench[1], [gx, gz, gt] = AT.gunbench;
         put("workbench", bx, bz, bt, { solid: 0 }); put("gunbench", gx, gz, gt, { level: l - 1, solid: 0 }); if (l < 3) put("crates", -4.6, -7.5, 0.1);
       }
-      if (l > 2) { put("gunrack", -4.3, -7.5, -E, { n: 6 }); put("dummy", -4.45, -4.45, -0.9); } else put("barrel", -4.45, -4.45, 0);
+      if (l > 2) { put("partscase", -4.3, -7.5, -E); put("dummy", -4.45, -4.45, -0.9); } else put("barrel", -4.45, -4.45, 0);
       if (l > 3) put("target", -9.1, -8.4, 0);
       lamp(c, -7.4, -6.2, 2.05, 18, 9); if (l > 2) lamp(c, -5.5, -9.6, 2.05, 12, 6);
     });
