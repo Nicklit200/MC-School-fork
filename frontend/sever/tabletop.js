@@ -24,6 +24,7 @@ import { desk, glows } from "./desk.js";
 import "./tablesound.js";
 import "./kits/toolsound.js";
 import "./kits/ironsound.js";
+import "./kits/machinesound.js";
 
 // The picture in points: so high it always is, and so wide at least, whatever the screen.
 export const HIGH = 373, WIDE = 663;
@@ -251,7 +252,10 @@ export function createTable(g) {
       if (place.userData.of !== q) {
         empty(place);
         place.userData.of = q;
+        // Shown is where it will lie in the end, also if it moves there by itself once it is in.
+        restate(true);
         const coil = q.spec.sound === "spring", list = rings(mask(seated([q], () => shadowOf([q])), 2 / S, (coil ? 7 : 1.5) / S), !coil), y = height() + 3 / S, shape = [];
+        restate();
         for (const r of list) { const s2 = new T.Shape(r.map(([x, z]) => new T.Vector2(x, z))); shape.push(s2); }
         if (shape.length) { const outer = shape.shift(); outer.holes = shape.filter((h) => inside(outer.getPoints(), h.getPoints()[0])); const m = new T.Mesh(new T.ShapeGeometry([outer, ...shape.filter((h) => !outer.holes.includes(h))]).rotateX(P / 2), fill); m.position.y = y; m.renderOrder = 3; place.add(m); }
         const e = strip(list, 7, y, edge);
@@ -436,6 +440,8 @@ export function createTable(g) {
       n++;
       slips = 0;
       q.in = true;
+      // His hand has something to do with this one: until that is done nothing else can be taken, also while it is still busy with itself.
+      if (q.spec.then) phase = "hand";
       keep(s, k, n, bad, !!q.spec.then);
       g.save();
       if (bar.classList.contains("warn")) told = 0;

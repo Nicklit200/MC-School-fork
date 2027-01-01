@@ -164,7 +164,7 @@ describe('Sever table in the game', () => {
     // Nobody has learned anything yet: after three clean ones there would be no table any more.
     for (const k of Object.keys(s.count)) if (k.startsWith('clean:')) delete s.count[k]
     Object.assign(s, { hands: {}, plans: { shotgun: 1, crossbow: 1, rifle: 1, smg: 1, minigun: 1 }, folk: {}, skills: {}, zone: 0, step: 99, town: undefined, built: [{ t: 'gunbench', x: 6, z: 6, rot: 0, grade: 2 }] })
-    for (const k of Object.keys(s.count)) if (/^(craft|table):/.test(k)) delete s.count[k]
+    for (const k of Object.keys(s.count)) if (/^(craft|table|clean):/.test(k)) delete s.count[k]
     Object.assign(s.gear, { gun: null, back: { k: 'pack', n: 1 } })
     s.bag.fill(null)
     s.chest.fill(null)
