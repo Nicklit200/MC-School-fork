@@ -39,7 +39,7 @@ import { boxAt, haul } from "./mine.js";
 import { label as mineLine, tale, until } from "./cart.js";
 import { blow, createGlints, lie } from "./titan.js";
 import { card as verdict, fogged } from "./doom.js";
-import { arrange, attempt, bounty, bring, fillOf, grant, isLoot, knows, lacking, pack, produce, room, stow, tally, taught, times as fold, unload, used as taken, where as stayed, wider } from "./stock.js";
+import { arrange, attempt, bounty, bring, fillOf, grant, isLoot, knows, lacking, pack, produce, room, spoils, stow, tally, taught, times as fold, used as taken, where as stayed, wider } from "./stock.js";
 import { createSpit } from "./flames.js";
 import { createLife } from "./life.js";
 import { createSettle } from "./settle.js";
@@ -767,16 +767,15 @@ function arrive(i, spot = null) {
   s.dead = [];
   // Whoever has not been heard yet sits behind another door this time.
   shift(s);
-  // Back home the outing is over, and what he brought lies on the shelves.
+  // Back home the outing is over. What he brought stays on him until he puts it away himself.
   if (!i) s.risen = false;
   // A storehouse that has got ready meanwhile has its places before he puts anything away. Every other part waits for his eyes.
   if (!i && s.site?.id === "store" && site.work(s)) s.ready = site.finish(s);
-  const parted = i ? "" : brings(), got = i || !s.count["open:chest"] ? null : { ...unload(s), from: homeMade() };
+  const parted = i ? "" : brings(), got = i || !s.count["open:chest"] ? null : { moved: [], lack: [], from: homeMade() };
   if (parted) { const [who, more] = rig.fitting(parted, rig.fitsNow(s)[parted]); got?.from.push({ who, things: [], more, lack: [], first: true }); stood = parted; soughtAt = clock; }
   const paid = i ? null : rig.swap(s);
   if (paid && got) got.from.push({ who: "За схему", things: Object.entries(paid), more: "", lack: [] });
   if (tow && got) got.from.unshift({ who: FOLK.mechanic.name, things: [], more: "притащил «Гром» на тросе, нужна сталь", lack: [] });
-  if (got?.lack.length && s.news) s.news.full = true;
   if (!i && s.ready && got) got.from.unshift({ who: "Построено", things: [], more: site.titleOf(s.ready).toLowerCase(), lack: [], first: true });
   setOut(s, i, Math.random, needs(s, i)?.event);
   regrow(s, i);
@@ -804,6 +803,7 @@ function arrive(i, spot = null) {
   event("zone:" + i);
   // The pistol broke in the fog.
   if (got) brought(got);
+  laden = !i;
   if (garden.length) setTimeout(() => speak(BUILDS[garden[0]].name + ". Пусть стоит в саду."), 2600);
   if (!i && s.ready) { const v = s.ready; delete s.ready; gainXp(30 + v.to * 15); if (!got) setTimeout(() => speak(site.told(v) + "."), 2600); }
   if (s.count["once:gate"]) improvise();
@@ -931,7 +931,8 @@ function hordeWon() {
   setTimeout(() => { banner("Побед над Ордой: " + lv, "Орда отбита"); panel.brought(Object.entries(prize), false, [], [], "Награда"); }, 1500);
 }
 // Survivors. A freed one walks with the hero and settles at home.
-let mate = null, homeAt = 0;
+// laden: he has come home and has not looked yet at what he brought.
+let mate = null, homeAt = 0, laden = false;
 function escort() {
   if (mate) { scene.remove(mate.g); dispose(mate.g); }
   mate = null;
@@ -1116,6 +1117,11 @@ function chores() {
   unroll();
   const quiet = !paused && !s.wave && combat <= 0 && !job && !placing && !s.zone && !mate;
   if (!quiet) homeAt = clock;
+  // As soon as he stands at home he sees in his backpack what he has brought: one button puts it all away, or he closes it and keeps everything.
+  if (laden && quiet && !panel.mode && !s.riding && !runner && !bubble.busy && clock - homeAt > 0.45) {
+    laden = false;
+    if (s.count["open:chest"] && spoils(s).length) return panel.open("stock", { home: true, onClose: () => changed() });
+  }
   // A guest wants to know where he may sleep. First the hero looks around.
   // Nobody asks him anything under a card or a title, or the plate with the buttons would lie below it or run away from his thumb.
   const read = quiet && $("banner").className !== "on" && !document.querySelector(".brought"), new1 = read && clock - homeAt > 1.4 && Object.keys(s.folk).find((k) => guest(s, k));
@@ -1502,7 +1508,8 @@ function perish(out) {
   if (out) fallen(s);
   Object.assign(s, { zone: 0, risen: false, dead: [] });
   s.trips++;
-  const home = s.count["open:chest"] ? unload(s) : null;
+  // What has come home in the box of what he rode waits for him there.
+  const home = null;
   delete s.took;
   [s.x, s.z] = RECOVER;
   // Should the page go away before he has seen the card, he is told at the next start: nothing of his ever just vanishes.
@@ -1888,7 +1895,7 @@ function openStore(o) {
   if (o.store === "chest") {
     arrange(s);
     // The first look makes a storehouse of it: what he carries goes onto the shelves, and he is told so.
-    return panel.open("stock", { onClose: () => { const first = !s.count["open:chest"]; event("open:chest"); if (first) brought(unload(s), true); changed(); } });
+    return panel.open("stock", { onClose: () => { const first = !s.count["open:chest"]; event("open:chest"); if (first) brought({ moved: [], lack: [] }, true); changed(); } });
   }
   // Whose box it is stands over it as a picture as well, and what nobody expects in it glows.
   if (o.box) Object.assign(list, { art: "box-" + o.box, gift: o.gift });

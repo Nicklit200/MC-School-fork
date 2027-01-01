@@ -75,9 +75,13 @@ const WORK = ["axe", "pick", "crowbar"], ARMS = ["weapon", "gun", "knife"];
 export function pack(s) {
   s.took = tally([...held(s), ...s.bag.slice(0, slotCount(s))].filter((o) => o && !isLoot(o.k)));
 }
-// Home again: everything he brought goes to the shelves by itself. all: also what he had taken along, but never his
-// weapons and tools. Returns what was moved as [thing, how many] and how many places are missing for the rest.
+// Home again, and he puts on the shelves what he has brought: one button, see panel.js. Until then it stays on him, and nothing
+// goes anywhere by itself. all: also what he had taken along, but never his weapons and tools. Returns what was moved as [thing, how many] and how many places are missing for the rest.
 // lack: where something had to stay because the shelves are full, "bag", "trunk" and "moto".
+// What of all that he has on him, or in the box of what he rides, would go: [thing, how many]. Nothing is moved by this.
+export function spoils(s) { const t = JSON.parse(JSON.stringify(s)); Object.assign(t, { chest: [], closet: [] }); return unload(t).moved; }
+// What he rides has a box: whose it is, and what lies in it.
+export const loads = (s) => ({ bike: s.built.find((b) => b.t === "bike")?.store, moto: s.built.find((b) => b.t === "moto")?.store, grom: runs(s) ? s.truck : null });
 export function unload(s, all = false) {
   const moved = {}, list = s.bag, keep = { ...s.took }, lack = new Set();
   let gun = !!s.gear.gun;
