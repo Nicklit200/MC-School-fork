@@ -6,17 +6,11 @@ import { U } from "./batch.js";
 import { stance } from "./brood.js";
 import { HOLD, LEAP, scraper } from "./chase.js";
 import { hold } from "./grasp.js";
+import { HEAD, J, LOW0, LOW1, SHIN0, SHIN1, THIGH0, THIGH1, TORSO, UP0, UP1, follow } from "./joints.js";
 import { beast, infected } from "./models.js";
 
 const P = Math.PI, { sin, cos, abs, min, max, sign, atan2, hypot, exp, random } = Math, clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ease = (t) => { const v = clamp(t); return v * v * (3 - 2 * v); };
 const A = new T.Vector3(), B = new T.Vector3(), C = new T.Vector3(), D = new T.Vector3(), OUT = new T.Vector3(), Q = new T.Quaternion(), M = new T.Matrix4(), EU = new T.Euler();
-
-// ---------- how they hold themselves ----------
-// The ten joints that count: body, head, and both halves of arms and legs. What a pose wants is written down here, and the body follows softly.
-const TORSO = 0, HEAD = 1, UP0 = 2, LOW0 = 3, UP1 = 4, LOW1 = 5, THIGH0 = 6, SHIN0 = 7, THIGH1 = 8, SHIN1 = 9, want = new Float32Array(30);
-const J = (i, x, y = 0, z = 0) => { want[i * 3] = x; want[i * 3 + 1] = y; want[i * 3 + 2] = z; };
-const jointsOf = (r) => [r.torso, r.head, r.arms[0].up, r.arms[0].low, r.arms[1].up, r.arms[1].low, r.legs[0].up, r.legs[0].low, r.legs[1].up, r.legs[1].low];
-function follow(b, k) { b.j ||= jointsOf(b.r); b.j.forEach((o, i) => { const q = o.rotation, n = i * 3; o.rotation.set(q.x + (want[n] - q.x) * k, q.y + (want[n + 1] - q.y) * k, q.z + (want[n + 2] - q.z) * k); }); }
 
 // ---------- what there is to see between two of them ----------
 // Crows that sit on the way and fly up before his wheel, over his head and past his ears.
@@ -109,6 +103,7 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
     // He lies there, and this one is over him.
     if (did === "pin" || run.held?.id === f.id || run.taken === f.id) { over(b, run, dt, now); return true; }
     const v = hypot(f.vx, f.vz), t = f.t, [L, R] = r.arms, near = f.side;
+    const tied = did === "reach" || did === "hang" || did === "ride";
     let yaw = b.yaw, turn = 8, k = min(1, dt * 14), x = f.x, y = 0, z = -f.z, pitch = 0, roll = 0;
     r.hips.position.y = 0.92;
     if (f.look === "leaper" && b.look === "leaper" && ["perch", "aim", "pounce", "sprawl", "stand"].includes(did)) {
@@ -170,6 +165,8 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
       else if (style === 1) { J(UP0, -1.75 + s * 0.28, 0, -0.14); J(LOW0, -0.3 - q * 0.2); J(UP1, -1.6 - s * 0.28, 0, 0.14); J(LOW1, -0.3 + q * 0.2); }
       else { J(UP0, 0.95 + s * 0.16, 0, -0.42); J(LOW0, -0.12 - abs(q) * 0.3); J(UP1, 0.95 - s * 0.16, 0, 0.42); J(LOW1, -0.12 - abs(q) * 0.3); }
       k = min(1, dt * 22);
+      // He lies there, and this one stands over him and reaches down.
+      if (run.off && v < 2.5 && hypot(dx, dz) < 2) { J(TORSO, 0.75, 0, 0.1 * sin(b.idle * 3)); J(HEAD, -0.4); J(UP0, -1.5 + sin(b.idle * 7) * 0.2, 0, -0.1); J(LOW0, -0.3); J(UP1, -1.4 - sin(b.idle * 7) * 0.2, 0, 0.1); J(LOW1, -0.3); J(THIGH0, -0.5, 0, -0.12); J(SHIN0, 0.6); J(THIGH1, 0.2, 0, 0.12); J(SHIN1, 0.5); r.hips.position.y = 0.84; }
       if (did === "stumble") { J(TORSO, 1.15, 0, s * 0.3); J(UP0, -2.2, 0, -0.3); J(UP1, -2, 0, 0.3); J(HEAD, -0.7); y = -0.12; }
       if (did === "reach") {
         // He runs beside him, turned to him with his trunk and his face, and both arms go out to him: nearer and nearer.
@@ -199,15 +196,17 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
         J(THIGH0, -1.5, 0, -0.55); J(SHIN0, 1.7); J(THIGH1, -1.5, 0, 0.55); J(SHIN1, 1.7);
       }
     }
+    // He does not always lie where the rules have put him down: whoever comes for him comes to where he is.
+    if (run.off && !tied) { const e = clamp(1.25 - hypot(dx, dz) / 3.2); out.spot("chest", 0, A); x += (A.x - run.x) * e; z += (A.z + run.m) * e; const q = out.bike(A), far = hypot(x - q.x, z - q.z); if (far < 1.1) { x = q.x + ((x - q.x) / (far || 1)) * 1.1; z = q.z + ((z - q.z) / (far || 1)) * 1.1; } }
     // Whoever is at him moves with him: from one hold to the next without a jump.
-    if (did === "reach" || did === "hang" || did === "ride") { const e = min(1, dt * 11); b.dx += (x - run.x - b.dx) * e; b.dy += (y - b.dy) * e; b.dz += (z + run.m - b.dz) * e; x = run.x + b.dx; y = b.dy; z = b.dz - run.m; }
+    if (tied) { const e = min(1, dt * 11); b.dx += (x - run.x - b.dx) * e; b.dy += (y - b.dy) * e; b.dz += (z + run.m - b.dz) * e; x = run.x + b.dx; y = b.dy; z = b.dz - run.m; }
     else { b.dx = x - run.x; b.dy = y; b.dz = z + run.m; }
     b.yaw += atan2(sin(yaw - b.yaw), cos(yaw - b.yaw)) * min(1, dt * turn);
     follow(b, k);
     b.x = f.x;
     g.position.set(x, y, z);
     g.rotation.set(pitch, b.yaw, roll);
-    if (did === "hang" || did === "ride" || did === "reach") {
+    if (tied) {
       g.updateMatrixWorld(true);
       const shiver = 0.02 * sin(now * 31 + n), mine = near > 0 ? L : R, other = near > 0 ? R : L;
       if (did === "ride") for (const s of [-1, 1]) { out.spot("shoulder", s, A); hold(s > 0 ? R : L, A, away.set(s * 0.6, 0.6, 0), 0.8); }
@@ -233,6 +232,7 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
     J(THIGH0, -1.5, 0, -0.3); J(SHIN0, 2.2); J(THIGH1, -0.9, 0, 0.3); J(SHIN1, 2.2);
     follow(b, 0.3 + 0.7 * e);
     g.updateMatrixWorld(true);
+    out.foe = g.localToWorld(B.set(0, r.hips.position.y + 0.34, 0.3));
     for (const s of [-1, 1]) { out.spot("shoulder", s, A); A.y += 0.02 * sin(now * 31 + s); hold(near0(r.arms[0], r.arms[1], s), A, away.set(s, 0.6, 0), e * 0.9); }
   }
   // The arm on that side of the picture, whichever way he sits.

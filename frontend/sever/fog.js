@@ -214,13 +214,14 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
   let trail = 0, cloud = 0;
   streak.renderOrder = 5;
   scene.add(streak);
+  // From the muzzle to where it goes.
+  function fly() { streak.position.copy(A).lerp(END, 0.5); streak.scale.z = A.distanceTo(END); streak.lookAt(END); }
   function bullet(f, hit, run) {
     // A miss goes past him, on the side of the gun, and into the road behind.
     if (out) out.shot(f, A); else A.set(cam.position.x + 0.17, EYE - 0.17, -run.m - 0.95);
     if (hit) B.set(f.x, 1.2, -f.z); else B.set(f.x + (A.x < f.x ? -0.9 : 0.9), 0.05, -f.z - 2.6);
-    streak.position.copy(A).lerp(B, 0.5);
-    streak.scale.z = A.distanceTo(B);
-    streak.lookAt(B);
+    END.copy(B);
+    fly();
     trail = 1;
     if (hit) return;
     cloud = 1;
@@ -286,7 +287,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     clock += dt;
     U.wind.value = clock;
     if (thrown.length) flying(dt);
-    const { m, x, vx } = run, z = -m, on = run.state === "run" ? 1 : 0;
+    const { x, vx } = run, m = run.m + (out?.glide || 0), z = -m, on = run.state === "run" ? 1 : 0;
     step += dt * on * 2.75 * P * (run.slow > 0 ? 0.6 : 0.45 + 0.55 * (run.gait ?? 1));
     tend += ((run.cure ? 1 : 0) - tend) * Math.min(1, dt * 8);
     if (tend < 0.004) tend = 0;
@@ -386,6 +387,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     trail = Math.max(0, trail - dt * 11);
     streak.material.opacity = trail * (quiet ? 0.35 : 0.9);
     streak.visible = trail > 0;
+    if (out && trail > 0) { out.muzzle(A); fly(); }
     cloud = Math.max(0, cloud - dt * 1.7);
     for (const s of dust) { const u = s.userData, t = 1 - cloud; s.visible = cloud > 0; if (s.visible) { s.position.set(u.x + u.side * t, 0.15 + u.up * t * (1.7 - t), u.z); s.scale.setScalar((0.65 + t * 1.5) * (u.big || 1)); s.material.opacity = 0.95 * cloud; } }
     // The knife is in his hand while he is held, and strikes once.
@@ -410,7 +412,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     mob?.move(run, dt, clock);
     lost?.move(run, dt, { left, right, busy: !!dash || !!dead || !!run.held || fallen > 0.4 });
   }
-  const A = new T.Vector3(), B = new T.Vector3();
+  const A = new T.Vector3(), B = new T.Vector3(), END = new T.Vector3();
   let lost = null;
   return {
     scene, cam, faces, meet, move, ride,
@@ -428,7 +430,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     },
     // Where the head of a zombie is on the screen.
     spot(f, w, h) { if (!mob.head(f, A)) A.set(f.x, 1.7, -f.z); A.y += 0.3; A.project(cam); return [((A.x + 1) * w) / 2, ((1 - A.y) * h) / 2]; },
-    stab() { thrust = 1; grasp.free(); },
+    stab() { thrust = 1; grasp.free(); out?.stab(); },
     hurt() { shake = 1; },
     // Somebody has got him, side: on which one he came. end: nothing can be done any more, and after CUT seconds the picture is cut off.
     seize(f, side, end = false) { shake = 1; grasp.seize(side, end, !!f && !ride && (f.do === "crawl" || f.do === "lie")); },
@@ -454,9 +456,9 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     },
     // Somebody small flies aside, or a big one throws him. side: where that one is.
     ram(big) { shake = Math.max(shake, big ? 0.8 : 0.45); },
-    thrown(side) { shake = 1; out?.thrown?.(side); },
+    thrown(side) { shake = 1; out?.thrown(side); },
     // The last of all pictures. side: where the one was who has got him, he falls to the other one.
-    die(side) { dead = { t: 0, side: -side || 1 }; shake = 1; },
+    die(side) { dead = { t: 0, side: -side || 1 }; shake = 1; out?.die(side); },
     get revs() { return out?.revs || 0; },
     // The backpack he has lost stands beside this road, see fogpack.js. at: run.pack, kind: which one it is.
     stray(at, kind) { lost = createFogpack({ scene, cam, at, kind, low: mild, steady }); },
