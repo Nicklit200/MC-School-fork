@@ -232,18 +232,23 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .window .red { background: #8c2a1e; color: #fff; padding: 0 0.3em; }
 .window .wide { flex: 1; }
 .mine, .hero, .store { width: calc(var(--u) * 40); }
+/* Every cell is a square, in every window. How large it is comes from the height of the glass: five rows and a bit more find room. */
+.window { --cell: clamp(40px, 12.3vh, 74px); }
+.window .mine, .window .store:not(.stock) { flex: none; width: auto; }
 .shelf { position: relative; }
 .shelf + .shelf { margin-top: calc(var(--u) * 1); padding-top: calc(var(--u) * 1); border-top: 1px solid #ffffff1c; }
 .shelf label { position: absolute; right: calc(100% + 0.25em); top: calc(var(--u) * 0.4); writing-mode: vertical-rl; transform: rotate(180deg); text-transform: uppercase; color: var(--dim); font-size: 0.86em; line-height: 1; }
 .mine { padding-left: calc(var(--u) * 1.6); }
-.cells { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; }
-.cell { position: relative; aspect-ratio: 1.06; background: #0c1513a8; border: 1px solid #ffffff12; width: 100%; }
+.cells { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
+.window .cells { grid-template-columns: repeat(5, var(--cell)); }
+.window .store:not(.stock) .cells { grid-template-columns: repeat(5, minmax(var(--cell), 1fr)); }
+.cell { position: relative; aspect-ratio: 1; background: #0c1513a8; border: 1px solid #ffffff12; width: 100%; }
 .cell:hover:not(:disabled) { background: #1a2a27b8; }
 .cell .art { width: 82%; height: 82%; }
 .cell.chosen { border-color: var(--teal); background: #14403ab0; box-shadow: inset 0 0 0 1px var(--teal); }
 /* There, but not his yet: no more than the outline of a place. */
 .cell.locked { background: #ffffff05; border-color: #ffffff0f; opacity: 1 !important; }
-.cells + .cells { margin-top: 2px; }
+.cells + .cells { margin-top: 3px; }
 .cell.away .art { opacity: 0.25; }
 .cell em { position: absolute; left: 8%; right: 8%; bottom: 6%; height: 4px; border-radius: 2px; background: #000b; overflow: hidden; }
 .cell em i { display: block; height: 100%; background: var(--tone, #62d37a); }
@@ -252,11 +257,9 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .bin { flex: 1; min-height: 0; overflow: auto; background: #0c15132e; }
 .bin, .bin * , .list, .list *, .chapters, .chapters *, .help dl, .help dl * { touch-action: pan-y; }
 .bin .cell { touch-action: none; }
-.deep .bin .cell, .huge .cell { touch-action: pan-y; }
-.bags { flex: 1; min-height: 0; }
-.huge .bags { overflow-y: auto; touch-action: pan-y; margin-left: -1.4em; padding-left: 1.4em; }
-.huge .cell { aspect-ratio: 1.42; }
-.huge .cell .art { height: 96%; width: 72%; }
+.deep .bin .cell, .mine .cell { touch-action: pan-y; }
+.bags { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; margin-left: -1.4em; padding-left: 1.4em; scrollbar-width: none; }
+.bags::-webkit-scrollbar { display: none; }
 .hero header h1 { font-size: 2.1em; font-weight: 400; }
 .hero header div { flex: 1; }
 .hero header div > span { display: flex; justify-content: space-between; }
@@ -401,9 +404,6 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .pair > div { display: flex; flex-direction: column; gap: 0.5em; }
 .pair > div > button { margin-top: auto; height: 40px; text-transform: uppercase; border: 1px solid #ffffff30; }
 
-/* The master survivor carries one more row. */
-.roomy .cell { aspect-ratio: 1.36; }
-.roomy .art { height: 96%; width: 72%; }
 .pips { display: flex; gap: 3px; align-items: center; height: 11px; flex: none; }
 .pips i { flex: 1; height: 6px; background: #ffffff20; }
 .pips .on { background: var(--teal); }
@@ -437,9 +437,6 @@ h1, h2, p { margin: 0; font-weight: 500; }
   .window h2 { font-size: 1.25em; white-space: nowrap; }
 }
 /* A phone with the bars of the browser: things move closer, then only what he has to know stays. */
-@media (max-height: 380px) {
-  .mine .cell { aspect-ratio: 1.18; }
-}
 @media (max-height: 350px) {
   .plan { gap: calc(var(--u) * 0.7); }
   .plan .tale, .what .note { display: none; }
@@ -679,7 +676,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .fill.tight i { background: #ffc04a; }
 .fill.full i { background: #ee4a35; }
 .fill::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 2px), #2c3833 calc(25% - 2px) 25%); }
-.stock .cells { grid-template-columns: repeat(auto-fill, minmax(max(calc(var(--u) * 6.4), 48px), 1fr)); }
+.window .stock .cells { grid-template-columns: repeat(auto-fill, minmax(var(--cell), 1fr)); }
 .stock h3 { margin: 0.7em 0 0.4em; font-size: 1em; font-weight: 500; color: var(--dim); }
 .stock .note { min-height: 4.05em; margin-top: 5px; }
 .stock footer { margin-top: 6px; }
@@ -810,10 +807,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
   .window footer button, .window .stack button { height: 44px; }
   .window footer .square { flex: none; width: 46px; }
   .window footer .square.red { width: auto; padding: 0 0.5em; }
-  .mine footer button:not(.square) { flex: 1 1 0; min-width: 0; padding: 0; }
+  .mine footer button:not(.square) { flex: 1 1 0; min-width: 0; padding: 0; font-size: 0.82em; }
   .mine footer:has(.red) button:not(.square) { font-size: 0.8em; }
-  .mine .cell { aspect-ratio: 1.08; }
-  .stock .cell { aspect-ratio: 1.06; }
   .window .stock .note { line-height: 1.3; min-height: 3.9em; }
   .fill { margin-bottom: 5px; }
   .card em { font-size: 1.08em; }
@@ -830,8 +825,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
 /* There is more below. */
 .mats.rolls { mask-image: linear-gradient(#000 calc(100% - 22px), #0003); -webkit-mask-image: linear-gradient(#000 calc(100% - 22px), #0003); }
 @media (max-height: 380px) {
-  .mine .cell { aspect-ratio: 1.18; }
   .mine footer button:not(.square), .store:not(.stock) footer button:not(.square) { flex: 1 1 0; min-width: 0; padding: 0; font-size: 0.88em; }
+  .mine footer button:not(.square) { font-size: 0.78em; }
 }
 @media (max-height: 350px) { .view-settings .plan, .view-settings .stack { gap: 5px; } .view-settings .slide input { height: 26px; } }
 
@@ -881,11 +876,7 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .stock footer .gold svg { width: 1.3em; height: 1.3em; }
 .mine header .put { display: inline-flex; align-items: center; gap: 0.35em; height: 30px; padding: 0 0.7em; }
 .mine header .put svg { width: 1.2em; height: 1.2em; }
-/* With the places that are still shut it is six rows or seven: on a phone they are flat enough to stand there without rolling. */
+/* With the places that are still shut it is six rows or seven: what finds no room is rolled. */
 @media (max-height: 520px) {
-  .window .mine.roomy .cell { aspect-ratio: 1.28; }
-  .window .mine.huge .cell { aspect-ratio: 1.5; }
   .window .mine .shelf + .shelf { margin-top: 5px; padding-top: 5px; }
-  .window .mine.roomy .art, .window .mine.huge .art { height: 96%; width: 72%; }
 }
-@media (max-height: 380px) { .window .mine.roomy .cell { aspect-ratio: 1.3; } .window .mine.huge .cell { aspect-ratio: 1.54; } }
