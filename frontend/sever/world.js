@@ -25,6 +25,7 @@ import { strongbox } from "./boxlook.js";
 import { corners, haul } from "./haul.js";
 import { mist } from "./mist.js";
 import { solidsOf } from "./storeplan.js";
+import { createMannequin } from "./mannequin.js";
 import { createStoreroom } from "./storeroom.js";
 import { villager } from "./homes.js";
 import { deskOf, park, partsOf, berthOf } from "./bay.js";
@@ -394,7 +395,7 @@ export function createWorld(scene, s, arrive) {
   if (!zone) park(s);
   if (!zone) for (const b of s.built) if (BUILDS[b.t]) add(b.t, b.x, b.z, b.rot, { built: b, ...looks(b), ...(b.loose ? {} : lodge(b.t)), ...(b.t === "field" ? { fill: seen(b) } : {}), store: b.store ? b : null, name: b.store ? BUILDS[b.t].name : undefined });
   if (!zone) for (const o of objects) if (o.hid && isShelf(o.built)) { o.r = 0; delete o.hw; delete o.hd; delete o.parts; delete o.desk; }
-  const store = zone ? null : createStoreroom({ s, W: place?.W, root, level: s.estate?.store || 0 });
+  const store = zone ? null : createStoreroom({ s, W: place?.W, root, level: s.estate?.store || 0 }), dummy = zone ? null : createMannequin({ s, W: place?.W, root, level: s.estate?.tailor || 0 });
   if (!zone) for (const k of Object.keys(s.folk)) {
     // Everybody has a chamber in his own wing, or a sleeping bag by the fire. It is drawn with the house: here is only its place.
     const home = homeOf(s, k), [x, z, rot] = home.spot;
@@ -649,9 +650,9 @@ export function createWorld(scene, s, arrive) {
       // The second bay brings a lift nobody walks through.
       if (o.parts) { sized(o); grids = {}; }
     },
-    store,
+    store, dummy,
     // In every frame: true when something came to lie just now.
-    settle: (dt) => !!store?.step(dt),
+    settle: (dt) => { const turned = dummy?.step(dt); return !!store?.step(dt) || !!turned; },
     remove(o) {
       const i = objects.indexOf(o);
       if (i >= 0) objects.splice(i, 1);
@@ -670,6 +671,7 @@ export function createWorld(scene, s, arrive) {
       land?.dispose();
       thin();
       store?.clear();
+      dummy?.clear();
       place?.clear();
     },
     // How high somebody stands.

@@ -278,10 +278,10 @@ const PARTS = {
         lamp(c, -7.4, -13.6, 2.05, 20, 9); lamp(c, -5, -14.9, 2.05, 9, 5);
       } else if (l < 3) {
         put("sewing", ...AT.loom[1], { solid: 0 }); put("chair", -6.95, -12.78, P, { hex: 0x8a6040, pad: 0xc8603c }); put("rug", -6.9, -13, 0, { w: 2.5, d: 1.7 });
-        put("loom", -8.75, -15.7, 0, { level: 2 }); put("clothrolls", -5.35, -16.66, 0, { w: 2.3 }); put("patterns", x0, -12.3, E); put("skeins", x0, -15.9, E, { w: 1.3 }); put("standmirror", -9.35, -11.6, 2.2); put("woolbaskets", -4.45, -14.2, E, { n: 2 });
+        put("loom", -8.75, -15.7, 0, { level: 2 }); put("clothrolls", -5.35, -16.66, 0, { w: 2.3 }); put("patterns", x0, -12.3, E); put("skeins", x0, -15.9, E, { w: 1.3 }); put("standmirror", -9.35, -11.6, 2.2); put("woolbaskets", -4.45, -14.2, E, { n: 2 }); put("figurestand", ...AT.mannequin[1]);
         lamp(c, -6.9, -13.2, 2.05, 22, 9); lamp(c, -7.4, -15.6, 2.05, 12, 7);
       } else {
-        put("armortable", ...AT.loom[2], { solid: 0 }); put("press", -9.3, -16.3, 0); put("hideframe", -7.55, -16.72, 0); put("loom", -5.15, -16.1, 0, { level: 2 }); put("sewing", -9.5, -13.1, E); put("platewall", x0, -13.3, E, { w: 2.4 }); put("stool", -8.6, -13.1, 0, { pad: 0x8a3440 });
+        put("armortable", ...AT.loom[2], { solid: 0 }); put("press", -9.3, -16.3, 0); put("hideframe", -7.55, -16.72, 0); put("loom", -5.15, -16.1, 0, { level: 2 }); put("sewing", -9.5, -13.1, E); put("platewall", x0, -13.3, E, { w: 2.4 }); put("stool", -8.6, -13.1, 0, { pad: 0x8a3440 }); put("figurestand", ...AT.mannequin[2]);
         W.lamp(-6.2, 2, -13.6, 0xfff0d8, 30, 10); W.lamp(-8.6, 2, -15.4, 0xffe2b4, 13, 7); W.lamp(-5, 2, -16, 0xffe2b4, 9, 5);
         const top = W.houses.at(-1)?.tops.find((q) => q.name.startsWith("roof:tailor")); c.b.at(-6.2, -14).on(top ? { name: top.name } : { tall: true, hung: 1 }, () => { for (const e of [-0.75, 0.75]) { c.b.box("*metal", 0x33393d, e, 2.12, 0, 1.3, 0.09, 0.26).box("!plain", 0xfff2d8, e, 2.105, 0, 1.2, 0.012, 0.18); for (const u of [-0.5, 0.5]) c.b.rod("*metal", 0x33393d, e + u, 2.2, 0, e + u, H + 0.6, 0, 0.01, 4); } });
       }

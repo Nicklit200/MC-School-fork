@@ -52,6 +52,8 @@ export const SHOP = {
     b.frame(0.2, 0.99, 0.3, 0, 0.3, 0, () => b.lathe("*plain", 0x9a5a34, [[0, -0.15], [0.022, -0.09], [0.03, 0], [0.022, 0.09], [0, 0.15]], 0, 0.02, 0, 8, 0, 0, E, 1, 1.2).rod("fabric", CREAM, -0.06, 0.035, 0, 0.06, 0.035, 0, 0.018, 7)); b.rod("plain", CREAM, 0.2, 1.01, 0.3, -w, 0.985, 0.18, 0.005, 3);
     for (const s of [-1, 1]) b.bar("grain", wood, s * 0.17, 0.16, front - 0.05, s * 0.14, 0.07, back + 0.1, 0.1, 0.035);
   }],
+  // What the dummy stands on, see mannequin.js: a round foot of oak and a pole at its back.
+  figurestand: [0.5, 0.5, 1.7, (b) => b.cyl("grain", OAK, 0, 0, 0, 0.3, 0.035, 18, 0.29).cyl("grain", HONEY, 0, 0.035, 0, 0.26, 0.018, 18, 0.25).rod("*metal", IRON, 0, 0.04, -0.17, 0, 0.98, -0.155, 0.014, 7).rod("*metal", IRON, 0, 0.97, -0.157, 0, 1.0, -0.06, 0.012, 6)],
   loomseat: [1.1, 0.32, 0.5, (b) => { for (const s of [-1, 1]) b.box("grain", 0xa87444, s * 0.44, 0, 0, 0.07, 0.44, 0.28); b.box("grain", HONEY, 0, 0.44, 0, 1.1, 0.055, 0.32).box("grain", 0xa87444, 0, 0.16, 0, 0.84, 0.06, 0.05).soft("fabric", TEAL, 0, 0.495, 0, 0.62, 0.05, 0.28, 0.02); }],
   // A wheel that turns by a tread, the thread runs from the wool on the distaff to the bobbin.
   spinwheel: [0.95, 0.5, 1.15, (b) => {

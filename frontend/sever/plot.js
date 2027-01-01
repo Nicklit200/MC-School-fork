@@ -66,6 +66,8 @@ export const AT = {
   bench: [[-6.9, -8.1, 0], [-9.42, -7.15, E]], gunbench: [-6.38, -9.74, E],
   // The loom, then the table with the sewing machine, then the great table for armour: where he makes what he wears.
   loom: [[-7.6, -14.7, 0], [-6.9, -13.4, 0], [-6.2, -14, 0]],
+  // The dummy that wears the best he has made: from level two on.
+  mannequin: [null, [-9.2, -14.1, 0.8], [-8.9, -11.85, 0.75]],
   furnace: [[-13.7, -2.7, E], [-15.55, -2.2, E]], saw: [[-12.8, 3.2, E], [-13.4, 4.7, E]],
   bikes: [LEAN.shed.at, LEAN.garage.at], moto: [9.5, 3, 0], pot: [7.6, -1.9, 0], mine: [-15.4, 13.4, E],
   garage: [[13.6, -2.6, 0], [14.8, 0.4, 0]], carbay: [14.8, 0.4, 0],

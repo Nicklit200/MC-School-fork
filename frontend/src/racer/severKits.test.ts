@@ -109,7 +109,9 @@ describe('Sever kits in the game', () => {
     g = (window as any).sever
     s = g.s
     // His clothes are cut from his own model: here it is, as in the game.
+    // @ts-ignore: plain JS game module
     const people: any = await import('../../sever/people3d.js'), file = (n: string) => readFileSync(resolve(process.cwd(), 'sever/people.' + n)), bin = file('bin')
+    // @ts-ignore: no types for three in this project
     people.take(JSON.parse(file('json').toString()), bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.length), new (await import('three')).Texture())
     s.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' }
   }, 60000)

@@ -299,23 +299,36 @@ let shown = null;
 export const fabrics = () => (shown ??= new T.MeshStandardMaterial({ map: kit.sheet, roughness: 0.84 }));
 // Its corners, three for every facet, as it hangs on him with his arms so far from his body: { pos, nor, at }, or nothing. keep: only those of its
 // pieces, by their names, for the table where he sews it.
-export function sewn(k, { keep, arms = 0.2 } = {}) {
+export function sewn(k, o) {
   const slot = ITEMS[k]?.slot, word = slot + ":" + k;
   if (!SEEN[slot] || !there() || !kit.known.has(word)) return null;
-  const alone = { [slot]: { k, w: 1e9 } }, look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 0 }, r = person(alone, look), w = words(alone, look), { position, normal, uv, mark } = kit.bodies[0];
+  return cut({ [slot]: { k, w: 1e9 } }, [word], o).cloth;
+}
+// Several of them on one figure, and that figure by itself, for the dummy in his sewing room: { cloth, body }, each of them as above.
+export function figure(gear, o) {
+  if (!there()) return null;
+  const id = wholeOf(gear);
+  return cut(gear, [...Object.values(gear).map((v) => ITEMS[v.k].slot + ":" + v.k), ...(id ? ["set:" + id] : [])], { ...o, body: true });
+}
+// mine: the words of what is taken.
+function cut(alone, mine, { keep, arms = 0.2, body } = {}) {
+  const look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 0 }, r = person(alone, look), w = words(alone, look), { position, normal, uv, mark } = kit.bodies[0];
   r.arms.forEach((arm, i) => { arm.up.rotation.z = (i ? 1 : -1) * arms; arm.low.rotation.x = -0.2; });
   r.g.updateMatrixWorld(true);
   r.fine.skeleton.update();
   // Without his gloves, and without what is his own: the neck in the collar, the hair below the hat.
-  const list = kit.pieces.filter((p) => fits(p.on, w) && p.on.some((v) => v.includes(word)) && !p.on.some((v) => v.some((q) => q.startsWith("hands:"))) && [0, 3, 5].includes(mark.getX(p.corners[0])) && (!keep || keep(p.id)));
-  const pos = [], nor = [], at = [], p = new T.Vector3(), q = new T.Vector3(), up = new T.Vector3();
-  for (const o of list) for (const i of o.corners) {
-    q.fromBufferAttribute(position, i).addScaledVector(up.fromBufferAttribute(normal, i), 0.01);
-    r.fine.getVertexPosition(i, p); r.fine.applyBoneTransform(i, q);
-    pos.push(p.x, p.y, p.z); q.sub(p).normalize(); nor.push(q.x, q.y, q.z); at.push(uv.getX(i), uv.getY(i));
-  }
+  const here = kit.pieces.filter((p) => fits(p.on, w)), list = here.filter((p) => p.on.some((v) => mine.some((m) => v.includes(m))) && !p.on.some((v) => v.some((q) => q.startsWith("hands:"))) && [0, 3, 5].includes(mark.getX(p.corners[0])) && (!keep || keep(p.id)));
+  const p = new T.Vector3(), q = new T.Vector3(), up = new T.Vector3(), take = (list) => {
+    const pos = [], nor = [], at = [];
+    for (const o of list) for (const i of o.corners) {
+      q.fromBufferAttribute(position, i).addScaledVector(up.fromBufferAttribute(normal, i), 0.01);
+      r.fine.getVertexPosition(i, p); r.fine.applyBoneTransform(i, q);
+      pos.push(p.x, p.y, p.z); q.sub(p).normalize(); nor.push(q.x, q.y, q.z); at.push(uv.getX(i), uv.getY(i));
+    }
+    return { pos, nor, at };
+  }, all = { cloth: take(list), body: body ? take(here.filter((p) => mark.getX(p.corners[0]) === 1)) : null };
   r.fine.skeleton.dispose();
-  return { pos, nor, at };
+  return all;
 }
 export function garment(k) {
   const l = sewn(k);
