@@ -343,7 +343,7 @@ export const RECIPES = {
   machete: { cost: { ingot: 3, log: 2, tape: 1 }, at: "furnace" },
   pedals: { cost: { ingot: 2, bolts: 2 }, at: "bench" },
   carrier: { cost: { plank: 3, nails: 4 }, at: "bench" },
-  vest: { cost: { ingot: 5, hide: 2, tape: 2 }, at: "loom", lvl: 2 },
+  vest: { cost: { ingot: 5, hide: 2, tape: 2 }, at: "loom", lvl: 3 },
   crowbar: { cost: { ingot: 3, tape: 1 }, at: "furnace" },
   cutter: { cost: { motor: 1, battery: 1, disc: 2, steel: 3, plastic: 2 }, at: "bench" },
   bigpack: { cost: { pack: 1, hide: 4, cloth: 5, rope: 4 }, at: "loom", lvl: 2 },
@@ -444,8 +444,8 @@ export const STANDS = { bench: ["smithy", 1], gunbench: ["smithy", 2], furnace: 
 // The weaving room takes nobody: what he wears he makes himself.
 export const LEVELS = {
   loom: [
-    { cost: { plank: 14, ingot: 4, cloth: 6, nails: 10, bolts: 4 }, gives: ["goggles", "leather", "chaps", "highboots", "vest", "pads", "berets", "bigpack"] },
-    { cost: { steel: 8, oakplank: 8, plastic: 6, bolts: 10, copperbar: 3 }, gives: ["mask", "platevest", "greaves", "ironboots", "nvhelmet", "platecarrier", "tacpants", "assault", "armor", "armypack"] },
+    { cost: { plank: 14, ingot: 4, cloth: 6, nails: 10, bolts: 4 }, gives: ["goggles", "leather", "chaps", "highboots", "pads", "berets", "bigpack"] },
+    { cost: { steel: 8, oakplank: 8, plastic: 6, bolts: 10, copperbar: 3 }, gives: ["mask", "platevest", "greaves", "ironboots", "nvhelmet", "platecarrier", "tacpants", "assault", "vest", "armor", "armypack"] },
   ],
   gunbench: [
     { who: "gunsmith", cost: { steel: 4, oakplank: 4, plastic: 4, bolts: 4 }, gives: ["crossbow", "smg"] },

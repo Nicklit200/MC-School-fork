@@ -187,6 +187,9 @@ describe('Sever sets: five ways to dress, each of them the best for something', 
   })
   it('every piece can be made in the weaving room, at the level that was ordered', () => {
     for (const [id, lvl] of [['plain', 1], ['scout', 1], ['biker', 2], ['iron', 3], ['army', 3]] as [string, number][]) for (const k of sets.SETS[id].of) expect([k, RECIPES[k]?.at, RECIPES[k]?.lvl || 1]).toEqual([k, 'loom', lvl])
+    // Serious protection is made in the last of the three rooms: both bulletproof vests as well.
+    expect([RECIPES.vest.lvl, RECIPES.armor.lvl, RECIPES.pads.lvl, RECIPES.berets.lvl]).toEqual([3, 3, 2, 2])
+    for (const [i, v] of LEVELS.loom.entries()) expect([...v.gives].sort()).toEqual(Object.keys(RECIPES).filter((k) => RECIPES[k].at === 'loom' && RECIPES[k].lvl === i + 2).sort())
     expect([RECIPES.pack.also, RECIPES.bigpack.lvl, RECIPES.armypack.lvl, RECIPES.med.at, RECIPES.rope.also, RECIPES.cloth.also, RECIPES.bandage.also]).toEqual(['loom', 2, 3, 'loom', 'loom', 'loom', 'loom'])
     // Nothing of cloth or leather is left at the workbench, and the bat is made only there.
     expect(Object.keys(RECIPES).filter((k) => RECIPES[k].at === 'bench' && sets.WORN.concat('back').includes(ITEMS[k].slot))).toEqual([])

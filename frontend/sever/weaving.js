@@ -53,8 +53,9 @@ function folded() {
 // The light of this room: the sun stands low in the window to his left and lies across the cloth. The colours of his threads are to be seen as they
 // are, so it is not as red as outside.
 function shine(k) {
-  const { light } = k, set = light.set, white = new T.Color(1, 0.93, 0.82), cool = new T.Color(0.78, 0.86, 1);
-  light.set = (u, e = 0) => { const r = set(u, e); light.sun.color.lerp(white, 0.62); light.sun.intensity *= 0.74; light.sky.color.lerp(cool, 0.35); light.sky.intensity *= 1.12; return r; };
+  // On the first level it falls right on the cloth, later the loom stands aside.
+  const { light } = k, set = light.set, bright = k.level > 1 ? 0.74 : 0.55, white = new T.Color(1, 0.93, 0.82), cool = new T.Color(0.78, 0.86, 1);
+  light.set = (u, e = 0) => { const r = set(u, e); light.sun.color.lerp(white, 0.62); light.sun.intensity *= bright; light.sky.color.lerp(cool, 0.35); light.sky.intensity *= 1.12; return r; };
   k.day(k.script.from ?? 0.55);
 }
 
@@ -218,7 +219,7 @@ export function weaving(k, o) {
     *own() {
       const t0 = k.clock();
       it.g.visible = true;
-      for (const [x, z, f] of [[it.home.x + 0.2, it.home.z + 1.1, 0.75], [it.home.x + 2.4, it.home.z - 0.2, 0.55]]) k.lamp([x, z], f);
+      for (const [x, z, f] of [[it.home.x + 0.2, it.home.z + 1.1, 0.75], [it.home.x + 2.4, it.home.z - 0.2, 0.55]]) k.lamp([x, z], k.level > 1 ? f : f * 0.5);
       k.stand(view.p, view.at, 7);
       say("Бросьте челнок");
       for (;;) {

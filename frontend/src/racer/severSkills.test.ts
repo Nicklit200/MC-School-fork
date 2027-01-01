@@ -196,12 +196,12 @@ describe('Sever skills: the game does what their page says', () => {
       expect(labor.mineOf(s, 'stove'), 'rank ' + n).toBeNull()
     }
     // What he makes at the table has no time, and what his hands know from there is ready at once.
-    for (const [k, v] of [['ingot', 9], ['hide', 9], ['tape', 9]] as [string, number][]) inv.put(s.chest, 15, k, v)
+    for (const [k, v] of [['log', 9], ['nails', 9]] as [string, number][]) inv.put(s.chest, 15, k, v)
     know('smith', 0)
-    expect(told('bench', 'vest')).toBe('своими руками')
-    s.count['clean:vest'] = 3
-    expect(told('bench', 'vest')).toBe('сразу')
-    delete s.count['clean:vest']
+    expect(told('bench', 'bat')).toBe('своими руками')
+    s.count['clean:bat'] = 3
+    expect(told('bench', 'bat')).toBe('сразу')
+    delete s.count['clean:bat']
   })
 
   it('legs: so much faster on the map, and so far he rolls', () => {

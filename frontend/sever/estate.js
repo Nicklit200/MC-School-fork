@@ -31,7 +31,7 @@ export const PARTS = {
   tailor: { name: "Ткацкая", levels: [
     { name: "Ткацкая", say: "Станок, прялка, корзины шерсти", at: "bench", cost: { log: 10, stone: 4, rope: 2, nails: 4 }, gives: [["shirt", "Вся одежда и «Следопыт»"], ["mend", "Ткани и бинтов на треть больше"]], marks: ["build:loom"], goal: ["build:loom"], shows: ["jacket", "jeans", "boots", "hood", "cloak"] },
     { name: "Швейная", say: "Машинка, манекен, рулоны ткани", cost: { plank: 14, ingot: 4, cloth: 6, nails: 10, bolts: 4 }, gives: [["shirt", "Набор «Байкер»"], ["pack", "Большой рюкзак"]], goal: ["up:loom"], shows: ["goggles", "leather", "chaps", "highboots", "bigpack"] },
-    { name: "Мастерская защиты", say: "Большой стол, пресс и хороший свет", cost: { steel: 8, oakplank: 8, plastic: 6, bolts: 10, copperbar: 3 }, gives: [["shield", "«Железная маска» и «Спецназ»"], ["pack", "Армейский рюкзак"]], goal: ["up:loom"], shows: ["mask", "platevest", "nvhelmet", "platecarrier", "armypack"] },
+    { name: "Мастерская защиты", say: "Большой стол, пресс и хороший свет", cost: { steel: 8, oakplank: 8, plastic: 6, bolts: 10, copperbar: 3 }, gives: [["shield", "«Железная маска» и «Спецназ»"], ["pack", "Бронежилеты, армейский рюкзак"]], goal: ["up:loom"], shows: ["mask", "platevest", "armor", "nvhelmet", "platecarrier"] },
   ] },
   carpentry: { name: "Столярная", folk: "carpenter", levels: [
     { name: "Пила под навесом", say: "Столярный стол и крыша над ним", at: "bench", cost: { log: 8, iron: 2, nails: 4 }, gives: [["logs", "Доски из любого дерева"]], marks: ["build:saw"], goal: ["build:saw"] },
