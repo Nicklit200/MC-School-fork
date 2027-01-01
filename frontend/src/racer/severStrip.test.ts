@@ -420,7 +420,8 @@ describe('Sever strip, what goes on around him', () => {
     run(2, () => { f.step(); return red() > 0.15 })
     expect([red() > 0.15, far > 3]).toEqual([true, true])
     const close = () => document.querySelector('#strip')!.classList.contains('near')
-    run(14, () => { f.step(); return close() })
+    // Whoever loses him on the way would turn back: this one does not.
+    run(14, () => { f.step(); foe.alert = true; return close() })
     expect([close(), s.hp]).toEqual([true, 100])
     document.querySelector<HTMLElement>('#strip .shut')!.click()
     expect(run(1, () => !g.strips.on)).toBeLessThan(0.25)

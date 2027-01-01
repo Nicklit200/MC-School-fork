@@ -339,6 +339,8 @@ describe('Sever mine in the game', () => {
   }, 60000)
 
   it('stands on the card when he comes home, in a line of its own', async () => {
+    // With the dead at his door the card would wait until they are gone: severSiege.
+    s.siege = false
     run(8)
     await go(1)
     run(every * 3)
