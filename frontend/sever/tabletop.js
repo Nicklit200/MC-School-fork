@@ -254,7 +254,8 @@ export function createTable(g) {
         place.userData.of = q;
         // Shown is where it will lie in the end, also if it moves there by itself once it is in.
         restate(true);
-        const coil = q.spec.sound === "spring", list = rings(mask(seated([q], () => shadowOf([q])), 2 / S, (coil ? 7 : 1.5) / S), !coil), y = height() + 3 / S, shape = [];
+        // It is drawn above everything that stands there, and yet he sees it where the part belongs, deep down in a case as well.
+        const coil = q.spec.sound === "spring", y = height() + 3 / S, e0 = cam.position, k0 = min(1, (e0.y - y) / (e0.y - target(q).p.y)), list = rings(mask(seated([q], () => shadowOf([q])), 2 / S, (coil ? 7 : 1.5) / S), !coil).map((r) => r.map(([x, z]) => [e0.x + (x - e0.x) * k0, e0.z + (z - e0.z) * k0])), shape = [];
         restate();
         for (const r of list) { const s2 = new T.Shape(r.map(([x, z]) => new T.Vector2(x, z))); shape.push(s2); }
         if (shape.length) { const outer = shape.shift(); outer.holes = shape.filter((h) => inside(outer.getPoints(), h.getPoints()[0])); const m = new T.Mesh(new T.ShapeGeometry([outer, ...shape.filter((h) => !outer.holes.includes(h))]).rotateX(P / 2), fill); m.position.y = y; m.renderOrder = 3; place.add(m); }
@@ -269,7 +270,9 @@ export function createTable(g) {
     const inside = (l, p) => { let c = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i].y > p.y !== l[j].y > p.y && p.x < ((l[j].x - l[i].x) * (p.y - l[i].y)) / (l[j].y - l[i].y) + l[i].x) c = !c; return c; };
     // How high the weapon is where most of it lies.
     let tall = 0;
-    const stand = new T.Box3(), height = () => tall, measure = () => { stand.makeEmpty(); for (const q of parts) if (q.in && q.g.parent === q.host) stand.expandByObject(q.g); tall = stand.isEmpty() ? 0 : stand.max.y; };
+    const stand = new T.Box3(), height = () => tall, measure = () => { stand.makeEmpty(); for (const q of parts) if (q.in && q.g.parent === q.host) stand.expandByObject(q.g); tall = stand.isEmpty() ? 0 : stand.max.y; if (shineFor) again(place.userData.of); };
+    // A quick hand holds the next part already when this one sits down: its place is to be seen above that.
+    const again = (q) => { if (!q || q.in) return; place.userData.of = null; shine(q, shineFor, bright); };
     // What he holds flies over what stands there and not through it: 0 far away, 1 as soon as the two touch as seen from above.
     const over2 = (q) => { if (!tall) return 0; const b = new T.Box3().setFromPoints(corners(new T.Box3().setFromCenterAndSize(q.shape.off, q.shape.size)).map((p) => p.applyQuaternion(q.g.quaternion).add(q.g.position))); return soft(span(hypot(max(0, stand.min.x - b.max.x, b.min.x - stand.max.x), max(0, stand.min.z - b.max.z, b.min.z - stand.max.z)) * S, 56, 10)); };
     // A spark runs once around the part that has just gone in.
