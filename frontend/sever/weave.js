@@ -1,8 +1,7 @@
 // The rules of the loom, without a screen, so that tests can cover them: when the shuttle may fly, when the beam may come, and what goes
-// wrong for somebody who cannot wait. How it looks: weaving.js, what is told to the rest of the game: crafts.js.
-import { num } from "./guns.js";
+// wrong for somebody who cannot wait. How it looks: weaving.js, how much comes off it: labor.js, what is told to the rest of the game: crafts.js.
 
-const { abs, hypot, max, min, round, sign } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v));
+const { abs, hypot, max, min, sign } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v));
 
 // ---------- the numbers ----------
 // So many rows he weaves himself, by how often he has sat here: a dozen the first times, the picture in the cloth is whole then, and later
@@ -78,15 +77,3 @@ export function read(h, { down, x, y }) {
   return { flick: 0, pull: h.way === "down" ? clamp((dy - LOOSE) / REACH) : 0 };
 }
 export const anew = (h, x, y) => Object.assign(h, { x, y, way: "" });
-
-// ---------- what comes out of it ----------
-// As at the saw and at the furnace: without a mistake one more for every nine, from five on, one bad row of a dozen costs nothing, and the
-// more of them the fewer, up to every sixth piece. 1: clean, 0: a small mistake, below that the part that went wrong.
-export const skillOf = (q) => (!q.bad.length ? 1 : q.bad.length < 2 ? 0 : -q.bad.length / q.rows);
-export function yields(n, skill) {
-  if (skill > 0) return n + round(n / 9);
-  if (!(skill < 0)) return n;
-  return max(1, n - (n < 5 ? 1 : max(1, round((n * min(1, -skill)) / 6))));
-}
-// n: so many there should have been, got: so many there are.
-export const verdict = (n, got, skill) => (got < n ? "Испорчено " + (n - got) + ": вышло " : skill > 0 ? "Чисто! " : n > 1 ? "Ровно " : "Готово: ") + num(got, "отрез", "отреза", "отрезов") + (got > n ? " вместо " + n : "");
