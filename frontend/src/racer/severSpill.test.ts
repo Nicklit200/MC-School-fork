@@ -16,7 +16,7 @@ import { rareOf } from '../../sever/rarity.js'
 // @ts-ignore: plain JS game module
 import { packets, seeds, sow } from '../../sever/field.js'
 // @ts-ignore: plain JS game module
-import { POOLS } from '../../sever/loot.js'
+import { POOLS, random } from '../../sever/loot.js'
 
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
@@ -45,8 +45,7 @@ vi.mock('three', async (load) => {
   return { ...real, WebGLRenderer, TextureLoader }
 })
 
-// Neighbouring seeds throw alike at first, so a few throws go by.
-const dice = (start: number) => { let seed = (start * 7919 + 104729) % 2147483647; const r = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; for (let i = 0; i < 5; i++) r(); return r }
+const dice = (start: number) => random(start * 1000003)
 const of = (list: any[], k: string) => list.reduce((a, o) => a + (o?.k === k ? o.n : 0), 0)
 
 describe('Sever what the dead leave: the rules', () => {
@@ -54,7 +53,7 @@ describe('Sever what the dead leave: the rules', () => {
     expect(['walker', 'runner', 'citizen', 'heavy', 'cop', 'riot', 'spitter', 'brute', 'soldier', 'boss', 'listener', 'commandant', 'wolf'].map((k) => classOf(FOES[k]))).toEqual([0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 0])
   })
   it('gives a strong one something rare every time, and one who asks for care something uncommon', () => {
-    const s = Object.assign(inv.fresh(), { zone: 5, trips: 9 }), best = (kind: string, n = 300) => Array.from({ length: n }, (_, i) => { const list = Array(10).fill(null); enrich(s, FOES[kind], list, new Set(), dice(i * 7 + 3)); return Math.max(0, ...list.filter(Boolean).map((o: any) => rareOf(o.k))) })
+    const s: any = Object.assign(inv.fresh(), { zone: 5, trips: 9, count: { 'get:seeds': 1 } }), best = (kind: string, n = 300) => Array.from({ length: n }, (_, i) => { const list = Array(10).fill(null); enrich(s, FOES[kind], list, new Set(), dice(i * 7 + 3)); return Math.max(0, ...list.filter(Boolean).map((o: any) => rareOf(o.k))) })
     expect(Math.min(...best('brute'))).toBe(3)
     expect(best('brute').filter((r) => r > 3).length / 300).toBeCloseTo(0.14, 1)
     expect(Math.min(...best('cop'))).toBe(2)
