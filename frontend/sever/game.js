@@ -2148,7 +2148,7 @@ function gained(t, o, { k, n, home, top }) {
   event("craft:" + k, n);
   changed();
 }
-// from: the window he has gone to his work from.
+// from: the window he has gone to his work from, and how many he had chosen there.
 let from = null;
 // From the window of a station: so many more of it, or on with what lies there. Over the fire it burns before his eyes, with
 // his hands he works outside, where one can see him.
@@ -2160,7 +2160,7 @@ function toil(t, k, n) {
   // What his hands know is there at once, and he stays where he is.
   if (labor.waits(s, t) && labor.played(t, q.k) && knowsHow(s, q.k)) return void crafts.open(t);
   if (!labor.waits(s, t)) { play(t === "stove" ? "fire" : "smelt"); return changed(); }
-  from = panel.mode === "craft" ? { tab: t } : null;
+  from = panel.mode === "craft" ? { tab: t, times: n } : null;
   panel.close();
   changed();
   if (o) toilAt(o);
@@ -2531,7 +2531,7 @@ const crafts = createCrafts({
     const back = from;
     from = null;
     // He has seen it often enough, and stands in the window again from which he came: one tap makes the next ones.
-    if (back && n && !showOf(s, k) && !s.wave && !panel.mode) return void panel.open("craft", { tab: back.tab, recipe: k, made: { k, n: n + top, to: ["chest"], line: sure ? knownLine(k) : readyLine(k, n + top) } });
+    if (back && n && !showOf(s, k) && !s.wave && !panel.mode) return void panel.open("craft", { ...back, recipe: k, made: { k, n: n + top, to: ["chest"], line: sure ? knownLine(k) : readyLine(k, n + top) } });
     if (sure) say(knownLine(k));
     if (end === "short") fail("Материал кончился");
     else if (n) sigh(t, k, goes);

@@ -659,7 +659,7 @@ export function createTable(g) {
       note(s, "craft:" + k, got.n);
       g.save();
       // The fifth time he has seen it often enough: he is at the next one already.
-      if (!show) return shut(true);
+      if (!show) { g.play("desk-done", 0.7); buzz(20); return shut(true); }
       if (show > 1) wait(0.3, rise); else rise();
     }
     const lies = () => ({ gear: Object.values(s.gear).reduce((a, o) => a + (o?.k === k ? o.n : 0), 0), bag: sumOf(s.bag, k), closet: sumOf(s.closet, k), chest: sumOf(s.chest, k) });
@@ -935,7 +935,7 @@ export function createTable(g) {
       g.changed();
       const panel = g.panel();
       // From the window he came from he goes on: it flies from the table to where it lies now, and one tap makes the next one.
-      if (given && panel.mode) panel.open(panel.mode, { recipe: k, times: 1, made: { k, n: given.n + above(), to: given.to, line: news(), from: seat0 } });
+      if (given && panel.mode) panel.open(panel.mode, { recipe: k, times, made: { k, n: given.n + above(), to: given.to, line: news(), from: seat0 } });
       else if (given) { g.resume(); g.say(news()); }
       else if (panel.mode) panel.open(panel.mode); else g.resume();
     }
