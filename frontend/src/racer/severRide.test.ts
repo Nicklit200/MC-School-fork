@@ -559,6 +559,24 @@ describe('Sever riding in the game', () => {
     expect(long()).toBeLessThan(6.5)
   }, 60000)
 
+  it('the car that is wedged between trunks slips out to where there is room, and never before he has pulled for a moment', () => {
+    yard({ garage: true })
+    mount('grom')
+    run(3, Math.PI)
+    const c = g.cars.grom, real = g.world.blocked, { hw, hd } = c.m
+    // One trunk at every corner and one before and behind it: no way to turn, none to go.
+    const posts = [[-1, 0.7], [1, 0.7], [-1, -0.7], [1, -0.7], [0, 1], [0, -1]].map(([u, v]) => (drive as any).spot(c, u ? u * (hw + 0.14) : 0, u ? v * hd : v * (hd + 0.14)))
+    g.world.blocked = (x: number, z: number, r: number, ...more: any[]) => posts.some((p: any) => hypot(x - p.x, z - p.z) < 0.1 + r) || real.call(g.world, x, z, r, ...more)
+    try {
+      const from = { x: c.x, z: c.z }, gone = () => hypot(c.x - from.x, c.z - from.z)
+      run(1.8, c.rot + 1.2)
+      const before = gone()
+      for (let i = 0; i < 7; i++) run(1.5, c.rot + 1.2)
+      expect([before < 0.45, gone() > 1], [before, gone()].join()).toEqual([true, true])
+      expect(g.world.blocked(c.x, c.z, 0.3, c.thing, 0)).toBe(false)
+    } finally { g.world.blocked = real }
+  }, 60000)
+
   it('never ends in a wall for good, never leaves the world, never gets into a house: at home and in every place', async () => {
     const drives = async (zone: number, k: string) => {
       const log: string[] = []

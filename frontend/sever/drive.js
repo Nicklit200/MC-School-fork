@@ -140,9 +140,9 @@ export function ride(b, dir, dt, f, bad) {
 // So fast somebody has to come in to stand after so many metres.
 export const coming = (far, f) => Math.sqrt(2 * f.roll * far);
 
-// Nothing holds him for ever: the nearest place where it fits, on this side of every wall, or nothing.
-export function loose(b, bad, apart, far = 2.4) {
-  for (let r = 0.1; r <= far; r += 0.15) for (let i = 0; i < 16; i++) for (const t of [0, 0.4, -0.4, 0.9, -0.9, P / 2]) {
+// Nothing holds him for ever: the nearest place where it fits, on this side of every wall, or nothing. near: at least so far away.
+export function loose(b, bad, apart, far = 2.4, near = 0.1) {
+  for (let r = near; r <= far; r += 0.15) for (let i = 0; i < 16; i++) for (const t of [0, 0.4, -0.4, 0.9, -0.9, P / 2]) {
     const q = { x: b.x + sin((i * P) / 8) * r, z: b.z + cos((i * P) / 8) * r, rot: around(b.rot + t) };
     if (!bad(q) && !apart(b, q)) return q;
   }

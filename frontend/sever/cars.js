@@ -19,7 +19,7 @@ import { chore, dead, dents, runs, shape } from "./grom.js";
 import { car } from "./car.js";
 import { createFitting } from "./fitting.js";
 import { v8 } from "./roar.js";
-import { AFIELD, FEEL, chassis as chassis2, coming, ride, seen, spot } from "./drive.js";
+import { AFIELD, FEEL, chassis as chassis2, coming, loose, ride, seen, spot } from "./drive.js";
 import { bumps } from "./bumper.js";
 import { WHY, still } from "./cycle.js";
 import { beam } from "./mounts.js";
@@ -364,6 +364,15 @@ export function createCars(g) {
     const own = s.zone && g.world.place?.plan.feel?.(b, hard), f = own ? { ...AFIELD, ...own } : s.zone ? AFIELD : FEEL.grom;
     sat.wait = g.pull() < 0.1 ? 0 : max(0, sat.wait - dt);
     const dir = sat.pull && !sat.wait && !sat.halt ? { ...sat.pull, k: min(1, g.pull()) } : null, v0 = b.v, got = ride(b, dir, dt, f, bad);
+    // Wedged between two trunks: he has pulled for a while, and it is still on the same spot and has no room to turn. Then it slips out to where it has
+    // some, on this side of every wall, and if that was not enough, farther away the next time.
+    const m = sat.mark, roomy = (q) => !bad(q) && [0.6, -0.6].some((t) => !bad({ ...q, rot: q.rot + t }));
+    if (!dir || !m || hypot(b.x - m.x, b.z - m.z) > 0.3) sat.mark = { x: b.x, z: b.z, t: 0 };
+    else if ((m.t += dt) > 2.4) {
+      const n = sat.slip && s.time - sat.slip.t < 9 ? sat.slip.n + 1 : 0, q = (n || !roomy(b)) && loose(b, (o) => !roomy(o), (p, o) => !!g.world.between({ x: p.x, z: p.z, l: 0 }, { x: o.x, z: o.z, l: 0 }), 2.4 + n, 0.1 + n * 0.8);
+      if (q) { Object.assign(b, q, { v: 0, w: 0, out: 0, held: 0 }); got.far = max(got.far, 0.01); sat.slip = { n, t: s.time }; }
+      sat.mark = null;
+    }
     if (got.far > 0) {
       c.moved = true;
       c.v = b.v;
