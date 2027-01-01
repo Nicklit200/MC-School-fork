@@ -641,11 +641,13 @@ export function createTable(g) {
     const gift = (i, c) => attempt(s, () => !bring(s, i, c));
     const centre = V(), upTo = V(), veil = new T.Mesh(new T.PlaneGeometry(6, 4).rotateX(-P / 2), keepJunk(new T.MeshBasicMaterial({ color: 0x0c0906, transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false })));
     let aura = null;
+    // lean: how it hangs in the light at the end, [back, round]. What is a box would look flat from above.
+    const leans = (v) => new T.Quaternion().setFromAxisAngle(V(1, 0, 0), kit.lean[0] * v).multiply(new T.Quaternion().setFromAxisAngle(V(0, 1, 0), kit.lean[1] * v));
     function rise() {
       const at0 = gun.position.clone().add(middle.clone().applyQuaternion(lie0)), far = cam.position.length(), long = (whole.max.y - whole.min.y) * S, broad = k === "crossbow" ? whole.max.x - whole.min.x : whole.max.z - whole.min.z, grow = max(1.03, min(1.32, 590 / long, 200 / (broad * S))), rolls = kit ? kit.show === "roll" : k !== "crossbow", dusk = 46 / S, high = max(far * (1 - 1 / grow) + 0.03, rolls ? dusk + 0.02 + max(...corners(whole).map((p) => hypot(p.x - middle.x, p.z - middle.z))) : 0.2);
       upTo.copy(ground(px(0), py(rolls ? -56 : -50), high));
       // Whatever is broad for its length gets a little smaller on its way up, or its ends would be cut off by the edge and the words.
-      const near = far / (far - high), reach = kit?.show === "turn" ? 2 * max(...corners(whole).map((p) => hypot(p.y - middle.y, p.z - middle.z))) : max(broad, rolls ? whole.max.x - whole.min.x : 0), size1 = kit ? min(1, 222 / (reach * S * near), 610 / (long * near)) : 1;
+      const near = far / (far - high), deep = kit?.lean && corners(whole).map((p) => p.clone().sub(middle).applyQuaternion(lie0).applyQuaternion(leans(1)).z), reach = deep ? max(...deep) - min(...deep) : kit?.show === "turn" ? 2 * max(...corners(whole).map((p) => hypot(p.y - middle.y, p.z - middle.z))) : max(broad, rolls ? whole.max.x - whole.min.x : 0), size1 = kit ? min(1, 222 / (reach * S * near), 610 / (long * near)) : 1;
       for (const m of lines.children) m.visible = false;
       // The table around it gets dark, but nothing of the weapon dips into that when it turns.
       veil.position.y = dusk;
@@ -660,7 +662,7 @@ export function createTable(g) {
       scene.add(aura);
       g.play("desk-rise");
       shown = { t: 0, a: 0, p: at0, size: 1 };
-      move(small ? 0.7 : 1.55, (u) => { const w = soft(min(1, u * 1.45)); shown.p = at0.clone().lerp(upTo, w); shown.size = 1 + (size1 - 1) * w; const turn = soft(span(u, 0.12, 1));
+      move(small ? 0.7 : 1.55, (u) => { const w = soft(min(1, u * 1.45)); shown.p = at0.clone().lerp(upTo, w); shown.size = 1 + (size1 - 1) * w; shown.w = w; const turn = soft(span(u, 0.12, 1));
         // Once around. The bow is too wide for that: it is shown from one side and from the other.
         shown.a = rolls ? (small ? P * 0.5 * sin(turn * P) : 2 * P * turn) : (kit?.show === "turn" ? 0.16 : 0.5) * sin(turn * 2 * P); shown.turn = kit?.show === "turn" ? 2 * P * turn : 0; veil.material.opacity = 0.62 * span(w, 0.3, 1); aura.material.opacity = 0.5 * w; }, () => { shown.a = 0; g.play("desk-done"); buzz(20); fly(upTo.x, upTo.y, upTo.z, 22, 420 / S, 0xffe0a0, 13); if (small) { phase = "won"; tally(); wait(0.75, () => press("have")); } else card(); });
     }
@@ -779,6 +781,7 @@ export function createTable(g) {
         shown.t += dt;
         const rest = phase === "won" ? 1 : 0, a = shown.a + rest * 0.16 * sin(shown.t * 1.1), q = new T.Quaternion().setFromAxisAngle(V(1, 0, 0), a).multiply(new T.Quaternion().setFromAxisAngle(V(0, 1, 0), rest * 0.05 * sin(shown.t * 0.7)));
         gun.quaternion.copy(q);
+        if (kit?.lean) gun.quaternion.multiply(leans(shown.w || 0));
         if (shown.turn) gun.quaternion.multiply(new T.Quaternion().setFromAxisAngle(V(0, 1, 0), shown.turn));
         gun.quaternion.multiply(lie0);
         gun.scale.setScalar(shown.size);

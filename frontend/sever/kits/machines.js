@@ -416,7 +416,7 @@ export const KIT = {
 
   // ---------------------------------------------------------------- a rack with boards on it, four walls that stand up, a lid
   carrier: {
-    where: "bench", scale: 340, at: [0, 32], show: "sway", icon: false, left: "nails",
+    where: "bench", scale: 340, at: [0, 32], show: "sway", icon: false, lean: [-0.62, 0.3], left: "nails",
     parts: [
       {
         id: "floor", name: "Днище", at: [212, -64, 0], from: [0.07, 0], sound: "wood", act: "settle",
