@@ -486,6 +486,9 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .pinner.on { border-color: #ffd76a; color: #ffd76a; }
 .make .blue { position: relative; }
 .make .blue .pinner { position: absolute; right: 0.4em; bottom: 0.4em; }
+/* Beside the line of what he has of it there is no room for a word. */
+.make .blue .have ~ .pinner { padding: 0.5em; border-radius: 50%; }
+.make .blue .have ~ .pinner span { display: none; }
 /* What nobody expects in this box: it shines, now more and now less. */
 .cell.gift { z-index: 1; background: radial-gradient(circle, #ffd76a66, transparent 74%), #16211c; }
 .cell.gift::before { content: ""; position: absolute; inset: 0; box-shadow: 0 0 12px 3px #ffd76ab3; animation: gift 1.6s ease-in-out infinite; pointer-events: none; }

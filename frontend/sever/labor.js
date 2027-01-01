@@ -34,6 +34,8 @@ export const isFire = (t) => FIRE.includes(t);
 // What is forged has a table of its own, see kits/iron.js.
 export const played = (t, k) => ((t === "furnace" || t === "smeltery") && !forged(k)) || ((t === "saw" || t === "sawmill") && /plank$/.test(k));
 export const burns = (t, q) => isFire(t) && !q.own && !forged(q.k);
+// Clean work leaves one over: of metal for every five pieces, of boards for every six, see melt.js and rip.js.
+export const extra = (k, n) => Math.floor(n / (/plank$/.test(k) ? 6 : 5));
 // Does it lie there until he comes? Not in the fire, once he can do it in his sleep.
 const waitsFor = (s, t, k) => played(t, k) && !(isFire(t) && mastered(s, k));
 
@@ -48,8 +50,6 @@ export const waits = (s, t) => { const q = mineOf(s, t); return !!q && !burns(t,
 // All that is under way, as [station, mine].
 export const all = (s) => [...s.built, ...(s.stove ? [s.stove] : [])].filter((b) => b.mine).map((b) => [b.t, b.mine]);
 // Seconds he needs for so many of them, and until all of it is ready: a trained hand is quicker than the clock of the station.
-// And what his hands know from the table: only as long as he needs to pick it all up.
-export const quick = (s, k, n = 1) => handOf(k) * n * (1 - brisk(s));
 export const takes = (s, k, n = 1) => ownOf(k) * n * (1 - brisk(s));
 export const rest = (q, s) => takes(s, q.k, q.n - q.done - q.t / ownOf(q.k));
 export const batch = (k) => RECIPES[k].n || 1;

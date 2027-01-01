@@ -23,7 +23,9 @@ function track(path) {
   return { all, at, way: (t) => { const a = at(t - 0.01), b = at(t + 0.01); return Math.atan2(b[1] - a[1], b[0] - a[0]); } };
 }
 
-// h: what the table lends: { S, scene, gun, whole, light, ink, keep, move, wait, play, buzz, fly, push, line, el, height(), scale(): how
+// Nothing of his movement is lost: where his finger has been the tool comes after it, also when the finger has gone already, and a blow that comes
+// while the hammer still swings is the next one.
+// h: what the table lends: { S, pace: how fast everything goes by now, scene, gun, whole, light, ink, keep, move, wait, play, buzz, fly, push, line, el, height(), scale(): how
 // many pixels a point has, pixel(world): on the glass, paper(x, y, high): back to the paper, of(id), lie, first }.
 export function createGestures(h) {
   const { S, scene, gun, el } = h, world = (a, b, x = 0) => gun.localToWorld(V(x, a, b)), spots = (a, b, x) => h.pixel(world(a, b, x));
@@ -206,7 +208,7 @@ export function createGestures(h) {
     const c = ctx(q), tool = step.tool ?? { sew: "needle", cut: "knife", rub: "stone", wind: "hand", turn: "hand", hit: "hammer", hold: "hand", pull: "hand" }[step.do], spec = TOOLS[tool] || null, holder = new T.Group(), hinge = new T.Group(), guide = new T.Group(), way = h.ink(GOLD, { blending: T.AdditiveBlending, depthTest: step.do === "rub" && step.x !== undefined });
     // What is rubbed may lie deeper than the rest of the part: the edge of a thick stone.
     const top = (step.do === "rub" && step.x !== undefined ? step.x : min(q.box.min.x, step.x ?? 9)) - 0.004, high = () => world(0, 0, top).y, path = step.path && track(step.path);
-    let u = 0, over = false, grip = null, t = 0, idle = 0, show = 0, want = null, said = 0, turned = 0, dir = 1, spot = 0, blow = 0, raise = 1, lately = 0, angle = 0;
+    let goal = 0, there = 0, again = false, u = 0, over = false, grip = null, t = 0, idle = 0, show = 0, want = null, said = 0, turned = 0, dir = 1, spot = 0, blow = 0, raise = 1, lately = 0, angle = 0;
     // The tool: drawn once, moved with his finger.
     let limbs = {};
     if (spec) {
@@ -282,6 +284,20 @@ export function createGestures(h) {
     }
 
     // ---------- the finger ----------
+    // So far along the line his finger has been: the nearest place ahead, only that far, and never back.
+    function follow() {
+      const p = tip(), at = [p[0] + grip.off[0], p[1] + grip.off[1]];
+      let best = goal, bd = 1e9;
+      for (let i = 0; i <= 24; i++) { const v = goal + (i / 24) * 0.34, w = path.at(v), d = hypot(w[0] - at[0], w[1] - at[1]); if (d < bd - 1e-5 && v <= 1.001) { bd = d; best = v; } }
+      if (bd * S * h.scale() < 90) goal = clamp(max(goal, best));
+    }
+    // And the same for what goes to and fro: how far along it is now.
+    function across() {
+      const p = tip(), a = path.at(0), b = path.at(1), at = [p[0] + grip.off[0], p[1] + grip.off[1]], v = clamp(((at[0] - a[0]) * (b[0] - a[0]) + (at[1] - a[1]) * (b[1] - a[1])) / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1));
+      there = v;
+      // Beyond the end he only has to turn round, wherever his finger is by then.
+      if (v <= 0 || v >= 1) { const w = path.at(v), k = 0.5; grip.off = [grip.off[0] + (w[0] - at[0]) * k, grip.off[1] + (w[1] - at[1]) * k]; }
+    }
     function down(e) {
       if (over) return;
       grip = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, mouse: e.pointerType === "mouse", off: [0, 0], near: true };
@@ -305,6 +321,7 @@ export function createGestures(h) {
       if (!grip || over) return;
       const dx = e.clientX - grip.x, dy = e.clientY - grip.y;
       grip.x = e.clientX; grip.y = e.clientY;
+      if (step.do === "sew" || step.do === "cut") follow();
       if (step.do === "wind" || step.do === "turn") {
         const a = Math.atan2(grip.y - grip.c[1], grip.x - grip.c[0]);
         let d = a - grip.a;
@@ -328,15 +345,18 @@ export function createGestures(h) {
         if (v >= 0.94) done();
       }
     }
-    function up() {
+    // Where he lets go counts as well, e: of a quick flick nothing else may have been told.
+    function up(e) {
       if (!grip) return;
+      if (e && hypot(e.clientX - grip.x, e.clientY - grip.y) > 1) { move(e); if (grip && step.do === "rub") across(); }
       grip = null;
       if (over) return;
       if (step.do === "pull" && u > 0) { const from = u; h.move(0.2, (v) => { if (over || grip) return; u = from * (1 - out(v)); live = false; set(step, q, u); }); }
     }
     function strike() {
-      if (blow > 0) return;
-      const good = abs(t - 0.62) < 0.2, at = step.at[min(step.at.length - 1, floor(spot + 0.01))];
+      if (blow > 0) return void (again = true);
+      // Whoever has done it a few times strikes as he likes: every blow is a good one.
+      const good = h.pace > 1.3 || abs(t - 0.62) < 0.2, at = step.at[min(step.at.length - 1, floor(spot + 0.01))];
       blow = 0.0001;
       ringEl.hidden = true;
       const s0 = raise;
@@ -347,7 +367,7 @@ export function createGestures(h) {
         h.push(0, good ? 90 : 40, 0.1);
         progress(spot / step.at.length);
         h.fly(...world(at[0], at[1], top).toArray(), good ? 8 : 3, 200 / S);
-        h.move(0.2, (v) => { raise = out(v); }, () => { blow = 0; t = 0; if (spot > step.at.length - 0.1) done(); });
+        h.move(0.2, (v) => { raise = out(v); }, () => { blow = 0; t = 0; if (spot > step.at.length - 0.1) done(); else if (again) { again = false; strike(); } });
       });
     }
 
@@ -357,13 +377,9 @@ export function createGestures(h) {
       t += dt;
       const f = h.scale(), glow = grip ? 0.3 : 0.6 + 0.3 * sin(t * 5);
       if (step.do === "sew" || step.do === "cut") {
-        if (grip) {
-          const p = tip(), at = [p[0] + grip.off[0], p[1] + grip.off[1]];
-          if (grip.near) { const k = exp(-dt * 11); grip.off = [grip.off[0] * k, grip.off[1] * k]; }
-          // The nearest place ahead of the needle: only that far, and never back.
-          let best = u, bd = 1e9;
-          for (let i = 0; i <= 24; i++) { const v = u + (i / 24) * 0.34, w = path.at(v), d = hypot(w[0] - at[0], w[1] - at[1]); if (d < bd - 1e-5 && v <= 1.001) { bd = d; best = v; } }
-          if (bd * S * f < 90) progress(u + clamp(best - u, 0, dt * 1.25));
+        if (grip) { if (grip.near) { const k = exp(-dt * 11); grip.off = [grip.off[0] * k, grip.off[1] * k]; } follow(); }
+        if (grip || goal > u) {
+          progress(u + clamp(goal - u, 0, dt * 1.25));
           const n = floor(u * (step.do === "sew" ? step.n || 8 : 9));
           if (n > said) { said = n; h.play(step.sound || (step.do === "sew" ? "desk-stitch" : "desk-snip"), 0.8, tool === "scissors" ? 1 : tool === "saw" ? 2 : 0); h.buzz(5); if (step.do === "cut" && tool === "saw") c.chip(...path.at(u), 0); }
           if (limbs.one) { const w = 0.28 * abs(sin(u * 26)); limbs.one.rotation.x = -w; limbs.two.rotation.x = w; }
@@ -374,12 +390,9 @@ export function createGestures(h) {
         aim(spec?.turn ?? 0.6);
         want = { how: "swipe", path: [0, 0.34, 0.67, 1].map((v) => { const p = spots(...path.at(u + (1 - u) * v), top); return [p[0], p[1] + 24 * f]; }), next: (() => { const p = spots(...path.at(min(1, u + 0.16)), top); return [p[0], p[1] + 24 * f]; })() };
       } else if (step.do === "rub") {
-        if (grip) {
-          const p = tip(), a = path.at(0), b = path.at(1), at = [p[0] + grip.off[0], p[1] + grip.off[1]];
-          if (grip.near) { const k = exp(-dt * 11); grip.off = [grip.off[0] * k, grip.off[1] * k]; }
-          const v = clamp(((at[0] - a[0]) * (b[0] - a[0]) + (at[1] - a[1]) * (b[1] - a[1])) / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1)), d = clamp(v - turned, -dt * 7, dt * 7);
-          // Beyond the end he only has to turn round, wherever his finger is by then.
-          if (v <= 0 || v >= 1) { const w = path.at(v); const k = 0.5; grip.off = [grip.off[0] + (w[0] - at[0]) * k, grip.off[1] + (w[1] - at[1]) * k]; }
+        if (grip) { if (grip.near) { const k = exp(-dt * 11); grip.off = [grip.off[0] * k, grip.off[1] * k]; } across(); }
+        if (grip || abs(there - turned) > 0.002) {
+          const d = clamp(there - turned, -dt * 7, dt * 7);
           turned += d;
           lately += abs(d);
           if (abs(d) > 0.0005) dir = Math.sign(d);
@@ -434,7 +447,7 @@ export function createGestures(h) {
     function hint(dt) { if (grip) { idle = show = 0; finger.hidden = true; return; } idle += dt; show = small(want, idle, show, dt); }
     set(step, q, 0);
     if (step.text) h.line(step.text, 1e9);
-    return { step, of: q, down, move, up, tick, close, cancel() { up(); }, get id() { return grip?.id; }, get want() { return over ? null : want; }, get u() { return u; }, get over() { return over; } };
+    return { step, of: q, down, move, up, tick, close, cancel() { up(); goal = u; there = turned; again = false; }, get id() { return grip?.id; }, get want() { return over ? null : want; }, get u() { return u; }, get over() { return over; } };
   }
 
   // The small hand that shows a movement. Returns for how long it has been seen.

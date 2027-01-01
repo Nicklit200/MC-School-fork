@@ -66,7 +66,7 @@ import { lurk } from "./lurk.js";
 import { hasTrunk, berthOf } from "./bay.js";
 import { createWorkshop } from "./workshop.js";
 import { createTable } from "./tabletop.js";
-import { has as tabled, leftOf as leftOver, mastered as knowsHow, prizeOf, shotsFor } from "./table.js";
+import { counted, has as tabled, keep as keepTable, knownLine, leftOf as leftOver, mastered as knowsHow, prizeOf, readyLine, shotsFor, showOf } from "./table.js";
 import { createHandiwork } from "./handiwork.js";
 import { createCrafts } from "./crafts.js";
 import * as rig from "./rig.js";
@@ -2152,14 +2152,19 @@ function gained(t, o, { k, n, home, top }) {
   event("craft:" + k, n);
   changed();
 }
+// from: the window he has gone to his work from.
+let from = null;
 // From the window of a station: so many more of it, or on with what lies there. Over the fire it burns before his eyes, with
 // his hands he works outside, where one can see him.
 function toil(t, k, n) {
   // Nobody stands at the fire while they come over the fence.
   if (s.wave && labor.played(t, k || labor.mineOf(s, t)?.k)) { panel.close(); return fail("Сначала отбейте атаку"); }
   if (k && !labor.start(s, t, k, n)) return play("full");
-  const o = standing(t);
+  const o = standing(t), q = labor.mineOf(s, t);
+  // What his hands know is there at once, and he stays where he is.
+  if (labor.waits(s, t) && labor.played(t, q.k) && knowsHow(s, q.k)) return void crafts.open(t);
   if (!labor.waits(s, t)) { play(t === "stove" ? "fire" : "smelt"); return changed(); }
+  from = panel.mode === "craft" ? { tab: t } : null;
   panel.close();
   changed();
   if (o) toilAt(o);
@@ -2169,8 +2174,11 @@ const toils = createToil({ s, play, burst, station: (t) => (t === "site" ? scaff
 function craft(k, times = 1) {
   const r = RECIPES[k];
   if (hasOne(s, k)) { play("full"); return say(ITEMS[k].name + (sumOf(s.bag, k) ? " у вас уже есть" : s.gear.knife?.k === k ? " уже на поясе" : " уже лежит на складе")); }
-  // What his hands know from the table they make without a mistake.
-  const sure = tabled(k) && knowsHow(s, k), prize = sure && prizeOf(k), w = isGun(k) ? shotsOf(s, k) : ITEMS[k].wear, got = produce(s, k, times, sure && w ? shotsFor(w, 0) : isGun(k) ? w : undefined);
+  const cast = labor.played(r.at, k);
+  // Nobody stands at the fire while they come over the fence.
+  if (s.wave && cast) { panel.close(); return fail("Сначала отбейте атаку"); }
+  // What his hands know from the table, the furnace or the saw they make without a mistake.
+  const sure = (tabled(k) || cast) && knowsHow(s, k), prize = sure && (cast ? "more" : prizeOf(k)), w = isGun(k) ? shotsOf(s, k) : ITEMS[k].wear, got = produce(s, k, times, sure && w ? shotsFor(w, 0) : isGun(k) ? w : undefined);
   if (got === "full") { play("full"); return say(nowhere()); }
   if (!got) return play("full");
   const o = ["saw", "furnace"].includes(r.at) && standing(r.at);
@@ -2178,12 +2186,15 @@ function craft(k, times = 1) {
   play(r.at === "stove" ? "fire" : r.at === "furnace" ? "smelt" : "craft");
   if (!panel.mode) say((r.at === "stove" ? "Готово: " : "Создано: ") + ITEMS[k].name + (got.n > 1 ? ", " + got.n : "") + (got.hand && isGun(k) ? ", уже в руках" : ""));
   if (prize === "left" && !bring(s, leftOver(k), 1)) float(s, "+1 " + ITEMS[leftOver(k)].name, "top", leftOver(k));
-  if (prize === "more" && got.n > 4) bring(s, k, Math.floor(got.n / 5));
-  for (const v of bounty(s, k, times)) float(s, "+" + v.n + " " + ITEMS[v.k].name, "top", v.k);
+  let sum = got.n;
+  if (prize === "more") { const more = cast ? labor.extra(k, got.n / (r.n || 1)) * (r.n || 1) : Math.floor(got.n / 5); if (more) sum += more - bring(s, k, more); }
+  // That is one more he has made, and what lay half done on the table is done with it.
+  if (sure) { counted(s, k); if (tabled(k)) keepTable(s, k, 0, 0); }
+  for (const v of bounty(s, k, times)) { float(s, "+" + v.n + " " + ITEMS[v.k].name, "top", v.k); if (v.k === k) sum += v.n; }
   gainXp(taught(k, got.n));
   event("craft:" + k, got.n);
   save();
-  return got.n;
+  return sum;
 }
 
 // The yard from above, see builder.js. t: what he chose in the window; without it he goes round what stands already.
@@ -2520,7 +2531,11 @@ const crafts = createCrafts({
     if (o && n) { o.hot = clock + 2.5; float({ x: at.x, z: at.z, high: (HIGH[o.t] || 1.9) + 0.75 }, "+" + n + " " + ITEMS[k].name, "good", k); if (top) float({ x: at.x, z: at.z, high: (HIGH[o.t] || 1.9) + 1.5 }, "+" + top + " сверху", "top"); }
     quests();
     changed();
-    if (sure) say("Освоено: " + ITEMS[k].name + ", дальше без мини-игры");
+    const back = from;
+    from = null;
+    // He has seen it often enough, and stands in the window again from which he came: one tap makes the next ones.
+    if (back && n && !showOf(s, k) && !s.wave && !panel.mode) return void panel.open("craft", { tab: back.tab, recipe: k, made: { k, n: n + top, to: ["chest"], line: sure ? knownLine(k) : readyLine(k, n + top) } });
+    if (sure) say(knownLine(k));
     if (end === "short") fail("Материал кончился");
     else if (n) sigh(t, k, goes);
   },

@@ -57,6 +57,8 @@ export function fresh() {
     skills: {}, risen: false,
     // Which skills these are: since the second edition there are eight, see retrain().
     learns: 2,
+    // Every time he makes something is counted from the beginning, see table.js.
+    tenth: 1,
     // Whoever dies out there loses his backpack: in this game that has been so from the beginning, see restore().
     mortal: 1,
     bag: Array(POCKETS + BIGPACK + ROW).fill(null),
@@ -592,7 +594,7 @@ export function restore(raw, oldRaw) {
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
-      return check(settleIn(handy(recall(settleWild(rigged(saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell(reforge(fit(retrain({ ...base, estate: undefined, story: 1, cleared: 0, rides: 0, parts: 0, plans: null, cycle: null, rig: null, pace: 1, arms: 1, learns: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }))))), { put, slotCount })))))))))))));
+      return check(settleIn(handy(recall(settleWild(rigged(saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell(reforge(fit(retrain({ ...base, estate: undefined, story: 1, cleared: 0, rides: 0, parts: 0, plans: null, cycle: null, rig: null, pace: 1, arms: 1, learns: 1, tenth: 0, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }))))), { put, slotCount })))))))))))));
     }
   } catch { /* A damaged save starts a new game. */ }
   try {
