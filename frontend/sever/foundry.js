@@ -96,17 +96,20 @@ function* pump(k, q, { step, at }) {
 // Aside the ladle goes along with his thumb, wherever that lies, and nothing runs out. Down it is tipped, the further the faster it runs, up again or
 // lifted it rights itself. What his thumb means: lead() in melt.js. row(): where the first mould is on the glass, and how far it is to the next.
 function* stream(k, q, { row, step }) {
-  const h = grip();
-  let base = 0;
+  // As long as the small hand shows how it is done, the ladle goes along with that, but nothing runs.
+  const h = grip(), ghost = grip(), shows = (x, y, down) => { hand = { x, y, down: !!down }; };
+  let base = 0, hand = null;
   for (;;) {
     const dt = yield, { thumb } = k, { x: x0, w } = row();
     if (thumb.hit) base = thumb.y;
     lead(h, dt, thumb, w, q.n - 1);
-    const done = pour(q, dt, settled(h.x), h.tip), over2 = clamp(round(h.x), 0, q.n - 1), open = q.lv.findIndex((v) => v < FULL), i = q.lv[over2] < FULL || open < 0 ? over2 : open, full = q.lv[over2] + (q.runs ? (q.rate * 0.11) / q.flow : 0) >= 0.94 || q.lv[over2] >= FULL && h.tip <= 0;
-    // What a good thumb does now, for the robots, and what the small hand shows: down and up, aside, down and up.
-    const a = [clamp(x0 + over2 * w, k.W * 0.2, k.W * 0.66), k.H * 0.5], deep = 56, side = w / GAIN, put = (x, y) => [a[0] + x, a[1] + y];
-    k.want = { how: "swipe", path: [put(0, 0), put(0, deep), put(0, 0), put(side, 0), put(side, deep), put(side, 0)], next: !thumb.down ? a : full || i !== over2 ? (h.tip > 0 || q.on > 0 ? [thumb.x, base] : [thumb.x + ((i - h.x) * w) / GAIN, base]) : [thumb.x, h.top + DEAD + 44] };
-    step(q, dt, h);
+    lead(ghost, dt, (!thumb.down && hand) || { down: false }, w, q.n - 1);
+    const shown = !thumb.down && hand ? ghost : null; if (!shown) ghost.x = q.x; hand = null;
+    const done = pour(q, dt, settled(h.x), h.tip), over2 = clamp(round(h.x), 0, q.n - 1), open = q.lv.findIndex((v) => v < FULL), i = q.lv[over2] < FULL || open < 0 ? over2 : open, full = q.lv[over2] + (q.runs ? (q.rate * 0.11) / q.flow : 0) >= 0.94 || (q.lv[over2] >= FULL && h.tip <= 0);
+    // What a good thumb does now, for the robots, and what the small hand shows: down and up, aside, down and up. Over a full one it goes aside first.
+    const fresh = q.lv[over2] < FULL, side = ((fresh ? (over2 < q.n - 1 ? 1 : -1) : i - over2) * w) / GAIN, a = [clamp(x0 + over2 * w, k.W * 0.16 + max(0, -side), k.W * 0.8 - max(0, side)), k.H * 0.5], put = (x, y) => [a[0] + x, a[1] + y], way = [put(0, 0), put(side, 0), put(side, 56), put(side, 0)];
+    k.want = { how: "swipe", kind: "ladle", sec: fresh ? 3.4 : 2.6, shows, path: fresh ? [way[0], put(0, 56), ...way] : way, next: !thumb.down ? a : full || i !== over2 ? (h.tip > 0 || q.on > 0 ? [thumb.x, base] : [thumb.x + ((i - h.x) * w) / GAIN, base]) : [thumb.x, h.top + DEAD + 44] };
+    step(q, dt, h, shown);
     if (done) break;
   }
   k.want = null;
@@ -263,7 +266,7 @@ export function foundry(k, o) {
     weight: 1, view: () => view.fire,
     *own() {
       // The whole order is one crucible and one row of moulds.
-      const { all } = o, lot = min(LOT, all), t0 = k.clock(), q = fire(o.k, lot, { hot: o.hot, soft: o.first, brief: o.brief }), say = (text) => { if (o.talk) k.line(text); }, full = 0.03 + 0.008 * lot, sink = spots.map(() => 0);
+      const { all } = o, lot = min(LOT, all), t0 = k.clock(), q = fire(o.k, lot, { hot: o.hot, soft: o.first, brief: o.brief }), say = (text) => { if (o.talk) k.line(text); }, full = 0.005 * lot - 0.005, sink = spots.map(() => 0);
       S.T = q.T; k.stand(view.fire.p, view.fire.at, 7);
       bath.m.visible = false; stand(home); spots.forEach((s, i) => { ore.put(i, s.p, s.q); hotOre[i](0); });
       // ---------- the fire ----------
@@ -328,7 +331,7 @@ export function foundry(k, o) {
       for (let i = 0; i <= LOT; i++) { const on = i < lot || (i === LOT && o.prize); for (const d of [forms, marks]) if (on) d.put(i, F.at(X(i, lot), SAND, z), F.q); else d.hide(i); fill(i, lot, 0, 0); }
       rim.position.copy(F.at(X(LOT), SAND + HIGH - 0.006, z)); rim.quaternion.copy(F.q); rim.visible = c.gift;
       // How far it has to be tipped so that it just runs over: the less there is in it, the further. When nothing is to run it stands upright.
-      const REST = 0.22, tilt0 = atan((LIP.y - full) / EDGE), lean = () => tilt0 + (1.16 - tilt0) * clamp(c.lv.reduce((s, v) => s + v, 0) / (lot + (c.gift ? 1 : 0.4))) ** 0.9, mouthAt = (x) => F.at(x, SAND + 0.36, z - 0.085), p0 = ladle.position.clone(), q1 = V();
+      const REST = 0.05, tilt0 = atan((LIP.y - full) / EDGE), lean = () => tilt0 + (1.16 - tilt0) * clamp(c.lv.reduce((s, v) => s + v, 0) / (lot + (c.gift ? 1 : 0.4))) ** 0.9, mouthAt = (x) => F.at(x, SAND + 0.36, z - 0.085), p0 = ladle.position.clone(), q1 = V();
       k.stand(view.pour.p, view.pour.at, 6);
       for (const l of pairs) l.doll.mesh.castShadow = false;
       ladle.quaternion.copy(EU(REST, 0, 0)).premultiply(F.q); q1.copy(mouthAt(X(0, lot))).sub(V().copy(LIP).applyQuaternion(ladle.quaternion));
@@ -354,14 +357,15 @@ export function foundry(k, o) {
       }
       // ---------- into the moulds ----------
       say("Ведите вбок, тяните вниз и лейте");
-      const t1 = k.clock(), off = { v: 0, x: X(0, lot), tilt: REST };
+      const t1 = k.clock(), off = { v: 0, x: X(0, lot), tilt: REST, g: 0 };
       let told = 0, bad = c.bad, hiss = 0, gush = 0, lost = 0, wet = null;
       // A mould that is full is his at once. What has gone wrong by then takes one of them away.
       const pays = (v) => v.lv.forEach((l, j) => { if (l < FULL || paid[j] || (v.runs && v.into === j)) return; paid[j] = true; if (j >= lot) { o.gift(); return; } const gone = o.costs(worth(v)) > lost; o.piece(!gone); if (gone) lost++; });
-      yield* stream(k, c, { row: () => { const a2 = k.pixels(F.at(X(0, lot), SAND + HIGH, z)), b2 = k.pixels(F.at(X(0, lot) + STEP, SAND + HIGH, z)); return { x: a2[0], w: b2[0] - a2[0] }; }, step(v, dt, h) {
-        const i = round(v.x), lx = X(0, lot) + v.x * STEP, run = v.runs, into = v.into >= 0, y = into ? SAND + 0.013 + 0.053 * min(1, v.lv[i]) : SAND + HIGH * (abs(v.x - i) < m.wide / 2 + 0.09 ? 1 : 0.02), thick = (v.rate - 0.4) / 1.1;
+      yield* stream(k, c, { row: () => { const a2 = k.pixels(F.at(X(0, lot), SAND + HIGH, z)), b2 = k.pixels(F.at(X(0, lot) + STEP, SAND + HIGH, z)); return { x: a2[0], w: b2[0] - a2[0] }; }, step(v, dt, h, shown) {
+        off.g += ((shown ? settled(shown.x) - v.x : 0) - off.g) * (1 - exp(-dt * (k.thumb.down ? 30 : 12)));
+        const i = round(v.x), lx = X(0, lot) + (v.x + off.g) * STEP, near = shown ? max(shown.near, shown.tip && 1) : h.near, run = v.runs, into = v.into >= 0, y = into ? SAND + 0.013 + 0.053 * min(1, v.lv[i]) : SAND + HIGH * (abs(v.x - i) < m.wide / 2 + 0.09 ? 1 : 0.02), thick = (v.rate - 0.4) / 1.1;
         // It leans the way it goes: it is heavy. In the dead way of his thumb it leans over already, and runs when that is behind him.
-        off.v += ((lx - off.x) / max(dt, 1e-3) - off.v) * (1 - exp(-dt * 12)); off.x = lx; const goal = h.tip > 0 ? lean() + 0.09 * h.tip : REST + (lean() - REST) * 0.7 * h.near; off.tilt += (goal - off.tilt) * (1 - exp(-dt * (h.tip > 0 ? 26 : 18)));
+        off.v += ((lx - off.x) / max(dt, 1e-3) - off.v) * (1 - exp(-dt * 12)); off.x = lx; const goal = h.tip > 0 ? lean() + 0.09 * h.tip : REST + (lean() - REST) * 0.7 * near; off.tilt += (goal - off.tilt) * (1 - exp(-dt * (h.tip > 0 ? 26 : 18)));
         level = LIP.y - EDGE * tan(lean());
         tip(mouthAt(lx + clamp(off.v * 0.035, -0.03, 0.03)), off.tilt, clamp(-off.v * 0.14, -0.13, 0.13)); tongs(ladle.position);
         bath.u.heat.value = hot; bath.u.skin.value = 0.12; pot.heat(min(q.T, 0.92) * 0.95, level, off.tilt);

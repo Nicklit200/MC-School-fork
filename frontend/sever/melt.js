@@ -74,7 +74,7 @@ export function lead(h, dt, thumb, w, last) {
 // FULL: here is the mark. THIN, BROAD: how fast it runs, as against flow. DROP: seconds of metal that nobody sees.
 export const FULL = 0.8, THIN = 0.4, BROAD = 1.5, DROP = 0.06, SLOW = [0, 1.9, 1.4, 1.15, 1, 1];
 // How fast it is led aside, in moulds a second: upright, and when it is tipped and heavy.
-const UPRIGHT = 7, TIPPED = 1.7;
+const UPRIGHT = 12, TIPPED = 1.7;
 // hot: so many seconds the fire was too hot: the metal that is burnt goes into the first of them. bad: seconds of metal that are lost by now, spoil: the
 // same for every mould. gift: one more can be won, as long as nothing is lost. brief: as in fire(). He has to do it himself, so that gets faster by less.
 export function moulds(k, lot, hot = 0, soft = false, brief = 1) {

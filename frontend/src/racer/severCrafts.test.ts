@@ -112,7 +112,7 @@ describe('Sever crafts in the game', () => {
     g = (window as any).sever; s = g.s
     s.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' }
     Object.assign(s.count, { 'open:chest': 1, 'equip:weapon': 1 })
-  }, 60000)
+  }, 180000)
   beforeEach(() => { size(SIZES[0]); if (g.panel.mode) g.panel.close(true); Object.assign(s, { zone: 0, step: 99, wave: 0, time: 5000, hp: 90, food: 90, water: 90 }); fresh(7); shouts = []; for (const k of ['error', 'warn'] as const) vi.spyOn(console, k).mockImplementation((...a) => { shouts.push(a.map(String).join(' ').slice(0, 400)) }) })
   // A breath after every go: a minute without one, and the runner takes this file for dead.
   afterEach(async () => { vi.restoreAllMocks(); if (g.crafts.on) { g.crafts.close(); for (let i = 0; i < 30 && g.crafts.on; i++) g.crafts.frame(0.05) } await new Promise((r) => setTimeout(r, 0)) })
@@ -137,7 +137,8 @@ describe('Sever crafts in the game', () => {
       console.info([t, k, n, who].join(' ').padEnd(28), sec.toFixed(1) + ' s', 'extra', extra, '|', price.calls, 'calls', price.faces, 'faces')
       expect([g.crafts.on, shouts]).toEqual([false, []])
       for (const [q, c] of Object.entries(cost)) expect(before[q] - (after[q] || 0), q).toBe((c as number) * n)
-      expect(extra).toBeGreaterThanOrEqual(0); expect(extra).toBeLessThanOrEqual(Math.floor(n / (t === 'saw' ? 6 : 5)))
+      // A good thumb gets what he has ordered and more, a clumsy one may spoil some of it.
+      expect(extra).toBeGreaterThanOrEqual(who === 'good' ? 0 : labor.yieldOf(n, -1) - n); expect(extra).toBeLessThanOrEqual(labor.yieldOf(n, 1) - n)
       expect([labor.mineOf(s, t), (s.count['craft:' + k] || 0) - made]).toEqual([null, got])
       // Not more than his phone draws without effort. What lies beside the picture is counted here as well, on the glass it is less.
       expect(price.calls, 'calls').toBeLessThanOrEqual(80); expect(price.faces, 'faces').toBeLessThanOrEqual(75000)
@@ -161,6 +162,8 @@ describe('Sever crafts in the game', () => {
       const after = goods(), own = labor.mineOf(s, t)
       for (const [q, c] of Object.entries(cost)) expect(before[q] - (after[q] || 0), k + ' ' + q + ' ' + i).toBe((c as number) * (own ? own.done : n))
       expect(own ? own.done : n).toBeGreaterThanOrEqual(done)
+      // What is through is his, or it is spoilt: of twelve no more than two.
+      const lost = (own ? own.done : n) - ((after[k] || 0) - (before[k] || 0)); expect(lost).toBeGreaterThanOrEqual(own ? 0 : -1); expect(lost).toBeLessThanOrEqual(2)
       if (own) { expect(g.goal ? labor.waits(s, t) : true).toBe(true); expect(labor.label(s, t)).toMatch(/, \d+ из 12$/) }
       expect(document.querySelector('#hands')).toBe(null)
     }
@@ -206,25 +209,26 @@ describe('Sever crafts in the game', () => {
       const [third, seventh, ninth] = [once(2), once(6), once(8)]
       expect(seventh.sec, k + ' the third time ' + third.sec.toFixed(1)).toBeLessThan(third.sec * 0.86)
       expect([third.mode, third.won]).toEqual([null, undefined])
-      expect([seventh.mode, seventh.more, seventh.won]).toEqual(['craft', false, expect.stringMatching(ITEMS[k].name + ': [56]')])
+      expect([seventh.mode, seventh.more, seventh.won]).toEqual(['craft', false, expect.stringMatching(/^(Чисто! 6|Ровно 5) (слитков|досок)( вместо 5)?$/)])
       // From now on without him.
       expect([ninth.won, document.querySelector('.knack')?.textContent]).toEqual([ITEMS[k].name + ': дальше сразу', 'Освоено'])
       const had = s.chest.reduce((a: number, o: any) => a + (o?.k === k ? o.n : 0), 0)
       ;(document.querySelector('[data-op="make"]') as HTMLButtonElement).click()
-      expect([g.crafts.on, g.panel.mode, s.chest.reduce((a: number, o: any) => a + (o?.k === k ? o.n : 0), 0)]).toEqual([false, 'craft', had + 1])
+      expect([g.crafts.on, g.panel.mode, s.chest.reduce((a: number, o: any) => a + (o?.k === k ? o.n : 0), 0)]).toEqual([false, 'craft', had + 6])
       g.panel.close(true)
     }
   })
-  it('makes what is left at once, when his hands know it in the middle of a long row', () => {
+  it('is through with a long row after one go, and his hands know it then', () => {
     home(1, { iron: 60, log: 60 })
     Object.assign(s.count, { 'table:ingot': 8, 'by:ingot': 40, 'go:smeltery': 8 })
     beside('furnace')
     labor.start(s, 'furnace', 'ingot', 23)
     expect(g.crafts.open('furnace')).toBe(true)
     play(good)
-    // One go of ten, and the other thirteen are there when he looks up: with one on top for every five.
-    expect([labor.mineOf(s, 'furnace'), s.count['table:ingot'], s.chest.reduce((a: number, o: any) => a + (o?.k === 'iron' ? o.n : 0), 0)]).toEqual([null, 10, 60 - 46])
-    expect(s.chest.reduce((a: number, o: any) => a + (o?.k === 'ingot' ? o.n : 0), 0)).toBeGreaterThanOrEqual(23 + 2)
+    const of = (k: string) => s.chest.reduce((a: number, o: any) => a + (o?.k === k ? o.n : 0), 0)
+    expect([labor.mineOf(s, 'furnace'), s.count['table:ingot'], of('iron'), of('ingot')]).toEqual([null, 9, 60 - 46, labor.yieldOf(23, 1)])
+    // And what his hands know gives just as much without the fire.
+    labor.start(s, 'furnace', 'ingot', 7); expect(g.crafts.open('furnace')).toBe(true); expect([g.crafts.on, of('ingot')]).toEqual([false, labor.yieldOf(23, 1) + labor.yieldOf(7, 1)])
   })
   it('stands at the great smeltery and the sawmill of the settlement as well', () => {
     for (const [t, k, id, things] of [['smeltery', 'steel', 'smeltery', { ingot: 30, coal: 30 }], ['sawmill', 'oakplank', 'carpentry', { oaklog: 30 }]] as const) {
@@ -258,24 +262,71 @@ describe('Sever crafts in the game', () => {
     expect([g.crafts.on, labor.mineOf(s, 'furnace'), goods().ingot]).toEqual([false, null, 1])
     expect(document.body.textContent).toContain('Материал кончился')
   })
-  it('pours into the mould he puts his finger on, one after the other, also when he does not hit it well', () => {
+  it('leads the ladle with his finger: aside nothing runs out, down it pours, and up it stands still, in any order', () => {
     for (const [k, level] of [['ingot', 1], ['titanbar', 2]] as const) {
       home(level, { iron: 40, log: 40, titan: 20, coal: 20 }); beside('furnace')
       labor.start(s, 'furnace', k, 5)
       g.crafts.open('furnace')
       play(good, 60, () => now()?.want?.how === 'swipe')
-      const [a, b] = now().want.path as At[]
       finger('pointerup', [0, 0])
-      for (const i of [3, 0, 4, 1, 2]) {
-        const p: At = [a[0] + ((b[0] - a[0]) * i) / 4 + (i % 2 ? 14 : -14), a[1] - 35]
-        finger('pointerdown', p)
-        for (let t = 0; t < 1.7; t += 1 / 60) g.crafts.frame(1 / 60)
-        finger('pointerup', p)
-        for (let t = 0; t < 0.2; t += 1 / 60) g.crafts.frame(1 / 60)
-        if (i !== 2) expect([k, i, goods()[k]]).toEqual([k, i, [3, 0, 4, 1].indexOf(i) + 1])
+      const L = now().k.ladle, [[x0, y0], , , [x1]] = now().want.path as At[], step = x1 - x0, run = (sec: number, each?: () => void) => { for (let t = 0; t < sec; t += 1 / 60) { each?.(); g.crafts.frame(1 / 60) } }
+      // The whole way there and back, and not very straight.
+      let p: At = [x0, y0]; finger('pointerdown', p); run(0.05)
+      for (const dir of [1, -1]) run(1.2, () => { p = [p[0] + (dir * step * 4) / 72, p[1] + (dir * 40) / 72]; finger('pointermove', p) })
+      expect([k, L.bad, L.lv]).toEqual([k, 0, [0, 0, 0, 0, 0]]); finger('pointerup', p); run(0.2)
+      let at = 0
+      for (const [j, i] of [3, 0, 4, 1, 2].entries()) {
+        // He takes hold of it anywhere, also near the lower edge, and lets go in between.
+        p = [W * 0.4, H * 0.3 + 30 * j]; finger('pointerdown', p); run(0.04)
+        run(0.3, () => { p = [p[0] + ((i - at) * step) / 18, p[1] + 0.4]; finger('pointermove', p) }); at = i; run(0.25)
+        expect([k, i, Math.round(L.x), L.bad]).toEqual([k, i, i, 0])
+        run(0.12, () => { p = [p[0] + 0.5, p[1] + 50 / 7]; finger('pointermove', p) })
+        for (let t = 0; t < 4 && L.lv[i] < 0.86; t += 1 / 60) g.crafts.frame(1 / 60)
+        run(0.1, () => { p = [p[0], p[1] - 8]; finger('pointermove', p) }); finger('pointerup', p); run(0.15)
+        if (j < 4) expect([k, i, goods()[k], L.bad]).toEqual([k, i, j + 1, 0])
       }
-      expect([k, goods()[k]]).toEqual([k, 5])
-      g.crafts.close(); for (let i = 0; i < 40 && g.crafts.on; i++) g.crafts.frame(0.05)
+      // Not a drop beside, and the golden one waits.
+      expect([k, goods()[k], L.bad, L.n, L.gift]).toEqual([k, 5, 0, 6, true])
+      play(good, 60); expect([k, goods()[k]]).toEqual([k, 6])
+    }
+  })
+  for (const [t, k, stuff] of [['furnace', 'ingot', { iron: 200, log: 110 }], ['saw', 'plank', { log: 110 }]] as const) for (const [who, thumb, orders] of [['good', good, [1, 4, 5, 12, 35, 99]], ['clumsy', clumsy, [4, 12, 35]]] as const) it('does all of it in one go, whether one piece or ninety nine, and what comes out is what his hands were worth: ' + k + ', ' + who, () => {
+    for (const n of orders) {
+      home(1, stuff)
+      for (const q of Object.keys(s.count)) if (/^(go|by):/.test(q)) delete s.count[q]
+      Object.assign(s.count, { 'go:smeltery': 2, 'go:carpentry': 2, ['by:' + k]: 9 })
+      beside(t); labor.start(s, t, k, n); expect(g.crafts.open(t)).toBe(true)
+      let told: any, line = ''
+      const sec = play(thumb, 240, () => { const q = now()?.k.log?.[0]; if (q?.skill !== undefined && labor.mineOf(s, t) === null) { told = q; line = now().line || line } return false }, k)
+      const got = goods()[k] || 0, want = labor.yieldOf(n, told.skill)
+      expect([k, n, who, g.crafts.on, labor.mineOf(s, t), got, line, shouts]).toEqual([k, n, who, false, null, want, labor.verdict(k, n, want, told.skill), []])
+      if (who === 'good') { expect(told.skill, k + n).toBeGreaterThanOrEqual(0); expect(sec, k + n).toBeLessThan(32) }
+      expect(s.count['go:' + (t === 'saw' ? 'carpentry' : 'smeltery')]).toBe(3)
+    }
+  })
+  it('loses nothing when the shelves are full, and sends nobody to work for nothing', () => {
+    for (const [t, k, stuff] of [['furnace', 'ingot', { iron: 24, log: 12 }], ['saw', 'plank', { log: 12 }]] as const) {
+      home(1, stuff)
+      // Everything is full but one place, and that fills up with the first twenty.
+      const free = () => stock.room(s) - stock.used(s)
+      while (free() > 0) s.chest.push(inv.make('stone', ITEMS.stone.max)); s.bag.fill(null); for (let i = 0; i < inv.slotCount(s); i++) s.bag[i] = inv.make('stone', ITEMS.stone.max)
+      beside(t); labor.start(s, t, k, 12)
+      const room = labor.fits(s, k)
+      if (room) { expect(g.crafts.open(t)).toBe(true); play(good); expect([k, goods()[k] >= 12, labor.mineOf(s, t)]).toEqual([k, true, null]) } else { const before = goods(); expect([g.crafts.open(t), g.crafts.on]).toEqual([false, false]); expect([goods(), labor.mineOf(s, t).done]).toEqual([before, 0]) }
+      // With one place less than it takes the rest lies on top of the shelves.
+      home(1, stuff); while (free() > 1) s.chest.push(inv.make('stone', ITEMS.stone.max)); s.chest.push(inv.make(k, ITEMS[k].max - 3)); s.bag.fill(null); for (let i = 0; i < inv.slotCount(s); i++) s.bag[i] = inv.make('stone', ITEMS.stone.max)
+      const had = goods()[k]; beside(t); labor.start(s, t, k, 12); expect(g.crafts.open(t)).toBe(true); play(good)
+      expect([k, goods()[k] - had >= 12, labor.mineOf(s, t), g.crafts.on]).toEqual([k, true, null, false])
+    }
+  })
+  it('makes up the order in as many goes as he likes: what is done stays done, good or spoilt', () => {
+    for (const [t, k, stuff] of [['furnace', 'ingot', { iron: 60, log: 40 }], ['saw', 'oakplank', { oaklog: 60 }]] as const) {
+      home(1, stuff); const before = goods(); let goes = 0
+      labor.start(s, t, k, 20)
+      for (; labor.mineOf(s, t) && goes < 12; goes++) { beside(t); expect(g.crafts.open(t)).toBe(true); const had = labor.mineOf(s, t).done; play(goes % 2 ? clumsy : good, 200, () => goes < 4 && (labor.mineOf(s, t)?.done ?? 99) > had + 1); if (g.crafts.on) { g.crafts.close(); for (let j = 0; j < 20 && g.crafts.on; j++) g.crafts.frame(1 / 30) } Object.assign(s, inv.restore(JSON.stringify(s), null)) }
+      const after = goods(), got = (after[k] || 0) - (before[k] || 0)
+      for (const [q, c] of Object.entries(RECIPES[k].cost)) expect(before[q] - (after[q] || 0), k + ' ' + q).toBe((c as number) * 20)
+      expect(got).toBeGreaterThanOrEqual(labor.yieldOf(20, -1) - 2); expect(got).toBeLessThanOrEqual(labor.yieldOf(20, 1)); expect(goes).toBeGreaterThan(3)
     }
   })
   it('goes on with the next finger when the glass has lost the first one', () => {

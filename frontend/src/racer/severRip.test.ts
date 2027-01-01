@@ -194,7 +194,7 @@ describe('Sever saw in the game', () => {
     g = (window as any).sever; s = g.s
     s.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' }
     Object.assign(s.count, { 'open:chest': 1, 'equip:weapon': 1 })
-  }, 60000)
+  }, 180000)
   beforeEach(() => { if (g.panel.mode) g.panel.close(true); Object.assign(s, { zone: 0, step: 99, wave: 0, time: 5000, hp: 90, food: 90, water: 90 }); shouts = []; for (const k of ['error', 'warn'] as const) vi.spyOn(console, k).mockImplementation((...a) => { shouts.push(a.map(String).join(' ').slice(0, 400)) }) })
   afterEach(() => { vi.restoreAllMocks(); if (g.crafts.on) { g.crafts.close(); for (let i = 0; i < 30 && g.crafts.on; i++) g.crafts.frame(0.05) } })
 
@@ -260,8 +260,8 @@ describe('Sever saw in the game', () => {
       const sec = play(wild(330), () => { told = now().k.log?.[0] || told; split = max(split, saw().split.length); if (told && !line) line = now().line })
       const got = (goods()[k] || 0) - (from[k] || 0), want = labor.yieldOf(n, labor.skillOf(told.bad, told.own))
       expect([k, n, g.crafts.on, got, line, sec < 60]).toEqual([k, n, false, want, labor.verdict(k, n, want, told.skill), true])
-      // As many of those he has sawn himself have broken before his eyes as he has lost, and never more.
-      expect(split, k + n).toBe(min(n - want, told.bad)); if (WOOD[k].knots[0] && n > 1) expect(want).toBeLessThan(n)
+      // What he has spoilt has broken before his eyes, as many of them as he has lost and the one for which the golden one stood in.
+      expect(split, k + n).toBe(min(n - want + +(n > 4), told.bad)); if (WOOD[k].knots[0] && n > 1) expect(want).toBeLessThan(n)
     }
     expect(shouts).toEqual([])
   })

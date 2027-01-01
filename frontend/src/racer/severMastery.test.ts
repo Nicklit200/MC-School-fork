@@ -73,7 +73,7 @@ describe('Sever what his hands know: the rules', () => {
 
 describe('Sever what his hands know, in the game', () => {
   let g: any, s: any
-  const DT = 1 / 20, $ = (q: string) => document.querySelector(q) as HTMLElement, run = (sec: number) => { for (let t = 0; t < sec; t += DT) { g.update(DT); g.panel.tick?.(DT) } }
+  const $ = (q: string) => document.querySelector(q) as HTMLElement
   const page = (tab: string, recipe: string) => { if (g.panel.mode) g.panel.close(true); g.panel.open('craft', { tab, recipe }); return $('[data-op="make"]') as HTMLButtonElement }
   beforeAll(async () => {
     document.body.innerHTML = readFileSync(resolve(process.cwd(), 'sever/index.html')).toString().replace(/^[\s\S]*<body>/, '').replace(/<script[\s\S]*$/, '')

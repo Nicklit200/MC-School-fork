@@ -27,8 +27,9 @@ const DO = { ...CHORES, ...LAYERS, ...LABOURS };
 const CLOTH = { jacket: [0x98a26e, 0x7e8a5a], vest: [0x7e8a92, 0x626e76], armor: [0x7c8a78, 0x5e6c5c], titanarmor: [0x59656e, 0x434e56], suit: [0x8a9a62, 0x6c7a4a] };
 const wearOf = (s) => { const c = CLOTH[s.gear?.body?.k]; return c ? { hex: c[0], trim: c[1] } : { bare: LOOKS.skin[s.look?.skin || 0] }; };
 // The small hands that show what to do. They are shown until he has done it once, and again when nothing happens for a while. A pull
-// that way is another one than a pull this way.
-const seen = new Set(), kindOf = (w) => w.how + (w.how === "pull" ? " " + w.dir : "");
+// that way is another one than a pull this way, and so is one of its own kind. sec: so long it takes the hand, shows(x, y, down): where it is, for
+// whoever wants to go along with it.
+const seen = new Set(), kindOf = (w) => w.how + (w.how === "pull" ? " " + w.dir : "") + (w.kind ? " " + w.kind : "");
 const FINGER = '<svg viewBox="0 0 48 60"><path d="M17 33V9.5a4.6 4.6 0 0 1 9.2 0V25l12.4 3.2c3.4.9 5.4 3.4 5 6.9l-1.4 11.4c-.8 6.4-5.4 10.4-11.8 10.4h-4.6c-4.6 0-7.8-1.6-10.6-5.2L5.4 39.4c-1.7-2.3-1.2-5.2 1-6.7 2-1.4 4.5-1 6.3.9z"/></svg>';
 
 // g: what the game lends: { R, scene, s, play }, and if it has them: resize, rest, resume, mild (a weak device), threat (somebody is
@@ -439,7 +440,7 @@ export function createHandiwork(g) {
       if (idle < (seen.has(kindOf(w)) ? 3.2 : 0.5)) { finger.hidden = true; return; }
       show += dt;
       let x = 0, y = 0, down = 0, a = 1;
-      const at = (p) => (Array.isArray(p) ? p : pixels(p)), T0 = 1.7, u = (show % T0) / T0;
+      const at = (p) => (Array.isArray(p) ? p : pixels(p)), T0 = w.sec || 1.7, u = (show % T0) / T0;
       if (w.how === "tap") { [x, y] = at(w.at); if (w.due !== undefined && w.due > 0) down = w.due < 0.12 ? 1 : 0; else down = u > 0.4 && u < 0.6 ? 1 : 0; }
       else if (w.how === "hold") { [x, y] = at(w.at); down = u > 0.2 && u < 0.9 ? 1 : 0; }
       else if (w.how === "drag") { const p = at(w.from), q = at(w.to), e = ease(span(u, 0.2, 0.75)); x = p[0] + (q[0] - p[0]) * e; y = p[1] + (q[1] - p[1]) * e; down = u > 0.12 && u < 0.82 ? 1 : 0; a = u > 0.88 ? 0 : 1; }
@@ -450,6 +451,7 @@ export function createHandiwork(g) {
       finger.style.opacity = a * min(1, show * 4);
       finger.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) scale(" + (down ? 0.88 : 1) + ")";
       finger.classList.toggle("down", !!down);
+      w.shows?.(x, y, down);
     }
     const idle2 = (h, dt) => {
       // Where a free hand is: at the lower edge of the picture, it swings when he walks.
