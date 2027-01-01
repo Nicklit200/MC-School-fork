@@ -193,6 +193,8 @@ export function createRig(g) {
       pointerdown(e) {
         awake = true;
         if (e.button > 0 || over) return;
+        work.bag.hush();
+        if (e.isPrimary) tip = turn = null;
         if (phase === "work" && work.bag.down(e)) return;
         // Also while his other thumb rests on the picture: the browser makes no click of such a tap.
         const b = e.target.closest?.(".signs [data-r], .all");

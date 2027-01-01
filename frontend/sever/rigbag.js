@@ -98,6 +98,7 @@ export function createBag(t) {
     h.beyond = far;
     h.out = clamp(h.out + (far ? dt : -dt) / 0.09, 0, 1);
     h.free = h.out > 0 && far ? h.free + dt : 0;
+    if (h.out === 1 && held.style.opacity === "0") return;
     const px = min(h.px, h.flat || 999) * DRAWN;
     Object.assign(held.style, { width: px + "px", height: px + "px", opacity: 1 - h.out, transform: "translate(" + (h.x - px / 2).toFixed(1) + "px," + (h.y - px / 2).toFixed(1) + "px)" });
   }
@@ -145,14 +146,16 @@ export function createBag(t) {
     of(p) { return cells.find((c) => c.p === p && count(c) > 0) || null; },
     // Measured anew when the glass has changed: where it stands, not where it is while it still slides in.
     fit() { edge = box.offsetLeft + box.offsetWidth || EDGE; fade(); return edge; },
+    // He does something himself: the hand that shows it goes away for a while.
+    hush() { if (show) hide(); wait = max(wait, 5); },
     // ---------- fingers ----------
     down(e) {
       if (!e.target.closest?.(".bag")) return false;
+      // The first finger on the glass: whatever was there before is gone, even if nobody has told so.
+      if (grip && e.isPrimary) this.off();
       if (grip) return true;
       const id = e.target.closest("[data-cell]")?.dataset.cell;
       run = 0;
-      if (show) hide();
-      wait = 5;
       grip = { id: e.pointerId, down: !!e.target.closest(".shelf"), cell: cells.find((c) => c.id === id) || null, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: 0, at: performance.now(), how: "", rolls: list.scrollHeight > list.clientHeight + 4 };
       // The cells may be drawn anew while it is down: its way is told to the whole page.
       try { el.setPointerCapture?.(e.pointerId); } catch { /* The finger is up again already. */ }
@@ -180,8 +183,8 @@ export function createBag(t) {
       if (performance.now() - grip.at > 90) run = 0;
       if (how === "take" && hand) {
         hand.fx = grip.x; hand.fy = grip.y;
-        // His thumb has only slipped in the cell: that was a touch.
-        if (slip) end(); else if (hand.dud) { back(); t.tap(cell); } else if (t.drop(hand)) { s.count[KNOWN] = 1; hand = null; clear(); draw(); } else back(true);
+        // His thumb has only slipped in the cell: that was a touch. Or he has laid it back there himself.
+        if (own(cell)) end(); else if (hand.dud) { back(); t.tap(cell); } else if (t.drop(hand)) { s.count[KNOWN] = 1; hand = null; clear(); draw(); } else back(true);
       }
       const far = !how && grip.down;
       grip = null;
@@ -192,8 +195,7 @@ export function createBag(t) {
     },
     // His hand was taken away from it, by a call, by the X or because the glass was turned. now: there is no time to fly.
     off(e, now = false) {
-      if (e && grip?.id !== e.pointerId) return false;
-      if (grip?.how !== "take" && !now && !grip) return false;
+      if (e ? grip?.id !== e.pointerId : !grip && !hand) return false;
       grip = null; run = 0;
       if (now) end(); else back();
       return true;

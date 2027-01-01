@@ -21,7 +21,7 @@ export const KINDS = Object.keys(RIG);
 export const has = (k) => Object.hasOwn(RIG, k);
 // Is it put together from nodes?
 export const noded = (k) => Object.hasOwn(NODES, k);
-// The things in the order in which they lie in the tray, and how many of each it takes: of motorcycle and car the sum of all nodes.
+// The things in the order in which their signs stand below the picture, and how many of each it takes: of motorcycle and car the sum of all nodes.
 export const needs = (k) => (noded(k) ? total(k) : BUILDS[k].cost);
 export const list = (k) => Object.keys(needs(k));
 
@@ -68,7 +68,7 @@ export const BIG = { moto: { frame: { frame: 1 }, block: { block: 1 }, tyre: { t
 export const bigs = (s, k, id) => (isIn(s, k, id) ? [] : Object.keys(BIG[k][id] || {}).filter((p) => own(s, p) > 0));
 // Why he cannot work on it now, in a few words, or nothing: the car has to stand in its room.
 export const bar = (s, k) => (s.zone ? "Собирать можно только дома" : s.wave ? "Сначала отбейте атаку" : k === "grom" ? barred(s, "small") : "");
-// The nodes as they lie in the tray: nearest to its end first, those that are complete at the end.
+// The nodes as their signs stand below the picture: nearest to its end first, those that are complete at the end.
 export const order = (s, k) => nodesOf(k).map(({ id }, i) => ({ id, i, u: isIn(s, k, id) ? -1 : share(s, k, id) })).sort((a, b) => b.u - a.u || a.i - b.i).map(({ id }) => id);
 // All he has for it: the next node he should fill, { id, big: [thing], parts: [[thing, how many]] }, or nothing. First whatever is
 // whole, then the one that gets complete with it or nearest to that.

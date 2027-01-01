@@ -149,7 +149,11 @@ export function createPieces(t) {
     if (q.nut) q.real.rotation.x = -(1 - w) * 26 * q.nut;
     if (q.chain) runs(q, (w - q.near) * 40);
   }
-  function runs(q, far) { q.chain.run(-far); q.chain.front.rotation.x = (far * 0.0254) / 0.094; q.chain.back.rotation.x = (far * 0.0254) / 0.041; }
+  function runs(q, far) {
+    const a = (-far * 0.0254) / 0.094, c = pieces.find((o) => o.crank);
+    q.chain.run(far); q.chain.front.rotation.x = a; q.chain.back.rotation.x = (-far * 0.0254) / 0.041;
+    if (c.in && !c.job) c.real.rotation.x = c.angle = a;
+  }
   // So much of the tape is around its tube.
   function wind(q, u) { q.real.traverse((m) => { if (m.isMesh) { const all = m.geometry.index?.count ?? m.geometry.attributes.position.count; m.geometry.setDrawRange(0, u >= 1 ? Infinity : Math.ceil(u * 5) * Math.floor(all / 5)); } }); }
   const tube = { a: V(), b: V(), d: V(), x: V(1, 0, 0), n: V(), m: V() };
@@ -194,7 +198,7 @@ export function createPieces(t) {
     play("rig-take", 0.8);
     // As large as it is in its place, but never so large that it hides where it belongs. Of several each one is smaller.
     const px = (o) => o.big / across(1, t.reach(q.see[2])), one = set.length > 1 && !q.wind, size = q.wind ? 48 : one ? clamp(px(q), 30, 84) : clamp(px(q), 54, 140);
-    return { n: q.wind ? n : set.length, set, set0: list, size, lift: clamp(size * 0.34 + 18, 36, 70), flat: FLAT[p] || 999, roll: q.wind ? roll() : null, turn: 0, u: 0, at: 0, sy: null, tick: 0, px };
+    return { n: q.wind ? n : set.length, set, set0: list, size, lift: clamp(size * 0.34 + 18, 36, 70), flat: FLAT[p] || 999, roll: q.wind ? roll() : null, turn: 0, u: 0, at: 0, sy: null, tick: 0 };
   }
   // The way from his finger to the magnet and home, in every picture anew: the stage turns under it meanwhile.
   function hang(h, dt) {
@@ -248,9 +252,8 @@ export function createPieces(t) {
   function thumb(h, q, dt) {
     h.at += dt;
     if (!q.how || h.set.length > 1 || h.at < 0.22) return false;
-    const was = h.u;
     if (q.how === "hold") { if (h.at > 0.4) { h.u = min(1, h.u + dt / HOLD); if ((h.tick -= dt) < 0) { h.tick = q.chain ? 0.17 : 0.12; play(q.chain ? "hand-chain" : "hand-notch", 0.6, h.u); } } }
-    else { h.sy ??= h.fy; h.u = clamp(((h.fy - h.sy) * q.way[1] - 6) / PUSH, 0, 1); if (h.u >= 1 && was < 1) h.u = 1; }
+    else { h.sy ??= h.fy; h.u = clamp(((h.fy - h.sy) * q.way[1] - 6) / PUSH, 0, 1); }
     if (h.at > 0.5) { if (hint.hidden) show(q); guide(q, h.u); }
     if (h.u < 1) return false;
     hint.hidden = true;
@@ -268,10 +271,10 @@ export function createPieces(t) {
     if (!list.length) { h.why = no(s, k, h.p); return false; }
     hint.hidden = true;
     batch++;
-    for (const o of h.set) o.hand = false;
+    for (const o of h.set) { o.hand = false; if (!list.includes(o)) { still(o); dress(o); } }
     list.forEach((o, i) => {
       const mine = h.set.includes(o) || !!o.wind;
-      o.job = { batch, way: "home", t: -i * (NEXT[o.sound] || 0.4), u: i ? o.near : q.near + (1 - q.near) * h.u, late: !mine, cell: mine ? null : bag.middle(bag.of(h.p) || h.cell), p: mine ? o.g.position.clone() : null, q: o.g.quaternion.clone(), k: o.g.scale.x, roll: h.roll };
+      o.job = { batch, i, way: "home", t: -i * (NEXT[o.sound] || 0.4), u: i ? o.near : q.near + (1 - q.near) * h.u, late: !mine, cell: mine ? null : bag.middle(bag.of(h.p) || h.cell), p: mine ? o.g.position.clone() : null, q: o.g.quaternion.clone(), k: o.g.scale.x, roll: h.roll };
       dress(o);
     });
     last = list.at(-1);
@@ -298,7 +301,7 @@ export function createPieces(t) {
     const thumbs = hand && list.length < 2 && list[0].how;
     const r = list[0].wind ? roll() : null;
     batch++;
-    list.forEach((q, i) => { q.job = q.wind && i ? { batch, way: "home", t: -0.36 - i * NEXT.tape, u: q.near, roll: r } : { batch, roll: r, way: "fly", t: -i * (NEXT[q.sound] || 0.4), at, how: thumbs ? q.how : "", u: 0, alone: 0, down: false, rung: false }; dress(q); });
+    list.forEach((q, i) => { q.job = q.wind && i ? { batch, i, way: "home", t: -0.36 - i * NEXT.tape, u: q.near, roll: r } : { batch, i, roll: r, way: "fly", t: -i * (NEXT[q.sound] || 0.4), at, how: thumbs ? q.how : "", u: 0, alone: 0, down: false, rung: false }; dress(q); });
     glow(list);
     last = list.at(-1);
     look(...list[0].see, list[0].at, list[0].small ? 6.5 : 5);
@@ -324,7 +327,7 @@ export function createPieces(t) {
     j.t += dt;
     if (j.way === "fly") {
       if (j.t < 0) { q.real.visible = false; return; }
-      if (!j.rung) { j.rung = true; play("rig-fly", q.small ? 0.35 : 0.7); if (q !== pieces.find((o) => o.job)) turnTo(q); }
+      if (!j.rung) { j.rung = true; play("rig-fly", q.small ? 0.35 : 0.7); if (j.i) turnTo(q); }
       q.real.visible = !q.wind;
       body.updateWorldMatrix(true, false); body.getWorldQuaternion(qb);
       const long = q.small ? 0.36 : 0.5, u = min(1, j.t / long), w = soft(u), d = cam.position.distanceTo(world(q, v)) * 0.84;
@@ -355,7 +358,7 @@ export function createPieces(t) {
       q.g.scale.setScalar(1 + a * (q.small ? 0.1 : 0.018));
       if (q.k === "carrier") q.g.rotation.x = a * 0.05;
       if (q.k === "bikeseat" || q.k === "bikebar") q.g.rotation.z = a * 0.03;
-      if (u >= 1) { still(q); q.job = null; dress(q); rested(q); }
+      if (u >= 1) { still(q); q.job = null; dress(q); rested(); }
     }
   }
   // The last bit, in its own way: pressed in, slid into its slot, laid over both rings and run once, screwed in, wound around.
@@ -363,12 +366,12 @@ export function createPieces(t) {
     if (j.t < 0) {
       // It waits in front of its place until it is its turn, or in its cell.
       q.real.visible = !j.late && !q.wind;
-      if (!j.late) { mix(q, j, dt, q.near); if (q.nut) q.real.rotation.x += clock * 1.5; }
+      if (!j.late) { mix(q, j, dt, q.near); if (q.nut) q.real.rotation.x = clock * 3; }
       return;
     }
     if (!j.begun) {
       j.begun = true;
-      if (q !== first(q)) turnTo(q);
+      if (j.i) turnTo(q);
       if (j.late) { Object.assign(j, { way: "fly", t: 0, at: j.cell, how: "", rung: false }); return; }
       if (q.chain || q.crank) play(q.chain ? "hand-chain" : "hand-notch", 0.7, 0.3); else if (!q.small) play("rig-slide", 0.5);
     }
@@ -388,7 +391,7 @@ export function createPieces(t) {
       const lay = min(1, u / 0.3), w = j.u + (1 - j.u) * soft(lay);
       mix(q, j, dt, w);
       runs(q, (1 - (1 - u) ** 2) * 46);
-      if (lay >= 1 && !j.rung) { j.rung = true; strike(q); }
+      if (lay >= 1 && !j.rung) { j.rung = true; strike(q); const o = pieces.find((w) => w.spin); if (o.in && !o.job) o.vel = max(o.vel, 7); }
     } else {
       const w = j.u + (1 - j.u) * (q.crank || q.nut ? u : hard(u));
       mix(q, j, dt, w);
@@ -398,7 +401,6 @@ export function createPieces(t) {
     }
     if (u >= 1) sit(q);
   }
-  const first = (q) => pieces.find((o) => o.k === q.k && o.job);
   // Out of his hand it swings onto its way: no jump, wherever he has let go of it.
   function mix(q, j, dt, w) {
     from(q, w, pa);
@@ -469,7 +471,7 @@ export function createPieces(t) {
       t.ring(X, Y, R);
       send(c.p, c.where, false);
     },
-    enter() { const c = bag.picked, p = c?.p || ready(s, k)[0]; if (p) tap(p); },
+    enter() { const c = bag.picked, p = ready(s, k)[0]; if (c) this.touch(c.id); else if (p) tap(p); },
     off(e) { return bag.off(e); },
     start() {
       const can = ready(s, k);
@@ -477,7 +479,7 @@ export function createPieces(t) {
       else if (!seen.has("turn")) { seen.add("turn"); line("Тяните деталь на её место", 3.2); }
     },
     // What turns when he is through: wheels and pedals, and the chain between them.
-    turn(far) { for (const q of pieces) if (q.in && !q.job) { if (q.spin) q.real.rotation.x = (q.angle || 0) - far / 0.4; if (q.crank) q.real.rotation.x = -far / 0.92; if (q.chain) { q.chain.front.rotation.x = -far / 0.92; q.chain.back.rotation.x = -far / 0.4; q.chain.run(far / ((0.92 * 0.0254) / 0.094)); } } },
+    turn(far) { for (const q of pieces) if (q.in && !q.job) { if (q.spin) q.real.rotation.x = (q.angle || 0) - far / 0.4; if (q.crank) q.real.rotation.x = (q.angle || 0) - far / 0.92; if (q.chain) { q.chain.front.rotation.x = -far / 0.92; q.chain.back.rotation.x = -far / 0.4; q.chain.run(far / ((0.92 * 0.0254) / 0.094)); } } },
     // The place he looked at fades when his eye goes back.
     calm() { if (!bag.hand && !bag.picked) { glow(); mark(); } },
     step(dt) {
