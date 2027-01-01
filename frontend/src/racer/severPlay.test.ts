@@ -529,6 +529,48 @@ describe('Sever border in the game', () => {
     g.panel.close(true)
   })
 
+  it('at home a tap on the small map opens it as well, wherever he stands, and he sets out from there', () => {
+    stage({ x: 6, z: 9 })
+    $('#map').click()
+    expect([g.panel.mode, Math.hypot(s.x - 6, s.z - 9) < 0.5]).toEqual(['map', true])
+    // To look at it and close it costs nothing.
+    g.panel.close(true)
+    run(0.5)
+    expect([g.panel.mode || null, s.zone, Math.hypot(s.x - 6, s.z - 9) < 0.5]).toEqual([null, 0, true])
+    $('#map').click()
+    const go = $('#overlay [data-op=go]') as HTMLButtonElement
+    expect(go && !go.disabled).toBe(true)
+    go.click()
+    expect([g.panel.mode, !!g.runner]).not.toEqual(['map', false])
+    if (g.panel.mode) g.panel.close(true)
+  })
+
+  it('but not out of a fight, not while the yard is attacked, and out there only over the border', () => {
+    const line = () => $('#toast').textContent
+    stage({ x: 6, z: 9 })
+    const f = g.spawn('walker', 9, 9, { alert: true })
+    f.wait = 99
+    $('#map').click()
+    expect([g.panel.mode || null, line()]).toEqual([null, 'Рядом зомби. Сначала отбейтесь'])
+    // Somebody who sleeps or is far away keeps nobody.
+    f.alert = false
+    $('#map').click()
+    expect(g.panel.mode).toBe('map')
+    g.panel.close(true)
+    f.alert = true; f.x = 30
+    $('#map').click()
+    expect(g.panel.mode).toBe('map')
+    g.panel.close(true)
+    s.wave = 1
+    $('#map').click()
+    expect([g.panel.mode || null, line()]).toEqual([null, 'Сначала отбейте атаку'])
+    s.wave = 0
+    s.zone = 1
+    $('#map').click()
+    s.zone = 0
+    expect([g.panel.mode || null, line()]).toEqual([null, 'Чтобы уйти отсюда, перейдите зелёную границу'])
+  })
+
   it('a second finger counts in the window as well, but not on what has just come up under it', () => {
     stage()
     g.panel.open('map', { place: 1 })
