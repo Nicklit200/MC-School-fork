@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game modules
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore
@@ -11,6 +13,35 @@ import { ROADS, finishRun, startRun, stepRun } from '../../sever/roads.js'
 import { spoils, unload } from '../../sever/stock.js'
 // @ts-ignore
 import { ITEMS, STAYS } from '../../sever/data.js'
+
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+// The real game with a renderer of paper, as in severDeath.
+vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
+vi.hoisted(() => {
+  const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
+  HTMLCanvasElement.prototype.getContext = (() => new Proxy({} as Record<string, unknown>, {
+    get: (t, k: string) => (k === 'getImageData' || k === 'createImageData' ? blank : /Gradient|Pattern/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 10 }) : k in t ? t[k] : () => undefined),
+    set: (t, k: string, v) => { t[k] = v; return true },
+  })) as never
+  HTMLCanvasElement.prototype.toDataURL = () => 'data:,'
+  Element.prototype.setPointerCapture = () => {}
+  Object.assign(globalThis, { Path2D: class {} })
+  // The loop of the game waits in "frame": only the tests let it go on.
+  window.requestAnimationFrame = (f) => { Object.assign(globalThis, { frame: f }); return 0 }
+})
+vi.mock('three', async (load) => {
+  const real = await load<Record<string, any>>()
+  class WebGLRenderer {
+    domElement = document.createElement('canvas'); shadowMap = {}; info = { render: {}, memory: {}, programs: [] }
+    getPixelRatio() { return 1 }
+    setPixelRatio() {} setSize() {} setViewport() {} setScissor() {} setScissorTest() {} setClearColor() {} clear() {} render() {} compile() {}
+  }
+  class TextureLoader {
+    constructor(private manager: any) {}
+    load(url: string) { this.manager.itemStart(url); setTimeout(() => this.manager.itemEnd(url)); return new real.Texture() }
+  }
+  return { ...real, WebGLRenderer, TextureLoader }
+})
 
 const game = (o: object = {}) => Object.assign(inv.fresh(), { count: { 'open:chest': 1 } }, o) as any
 const goods = (s: any, o: Record<string, number>) => { s.bag.fill(null); Object.entries(o).forEach(([k, n], i) => { s.bag[i] = inv.make(k, n) }); return s }
@@ -283,5 +314,188 @@ describe('Sever: a hundred lives', () => {
     }
     // All of that has really happened, many times.
     expect([falls > 300, fetched > 60, merged > 15, gone > 30]).toEqual([true, true, true, true])
+  })
+})
+
+describe('Sever: in the game', () => {
+  let g: any, s: any
+  const DT = 1 / 30, KEY = 'mindcrafti.sever.v3', $ = (q: string) => document.querySelector(q) as HTMLElement, text = (q: string) => $(q)?.textContent ?? null
+  const until = async (fine: () => boolean) => { for (let i = 0; i < 900 && !fine(); i++) await new Promise((go) => setTimeout(go, 10)); expect(fine()).toBe(true) }
+  const written = () => inv.restore(localStorage.getItem(KEY), null) as any
+  const empty = () => { g.foes.splice(0).forEach((f: any) => f.g.removeFromParent()) }
+  const wait = (sec: number) => { for (let i = 0; i < sec / DT; i++) { g.update(DT); g.animate(DT) } }
+  const press = async () => { $('#overlay [data-op="choose:0"]').click(); await until(() => !g.runner && !g.paused && !g.panel.mode) }
+  const bag = () => g.world.objects.filter((o: any) => o.stray)
+  const there = (i: number) => until(() => s.zone === i && !g.paused && !g.runner)
+  const setOut = async (to: number, spot: string | null = null) => { g.leave(to, spot); await until(() => !!g.runner && !document.querySelector('#fade')!.className) }
+  // Nobody stands in his way, and he gets there in a moment. aim: to the side of the backpack, or past it.
+  const quiet = () => { const { run } = g.runner; run.near.length = run.foes.length = run.things.length = 0; run.next = 1e9; run.mercy = 1e3; return run }
+  const past = (off: number) => { const run = quiet(); Object.assign(run, { m: run.pack.m - 2, x: run.pack.x - Math.sign(run.pack.x) * off }); for (let i = 0; i < 40; i++) g.runner.frame(DT); return run }
+  const through = async () => { const run = quiet(); run.m = (ROADS as any)[run.road].length - 1; for (let i = 0; i < 30 && !g.runner.over; i++) g.runner.frame(DT); $('#run [data-run=next]').click() }
+  // He is bitten at the next step, and with that he is ten centimetres further.
+  const fall = (at: number) => { const m = at - 0.1, run = quiet(); Object.assign(run, { m, x: 7, mercy: 0, hp: 1 }); run.near.push({ id: 'f0', n: 0, look: 'walker', do: 'drift', state: 'grab', x: 7, z: m + 0.3, r: 0.72, t: 9, v: 0, vx: 0, vz: 0, aim: 7, side: 1, least: 9, hit: false }); for (let i = 0; i < 60 && !g.runner.over; i++) g.runner.frame(DT); expect(g.runner.over).toBe(true) }
+
+  beforeAll(async () => {
+    document.body.innerHTML = readFileSync(resolve(process.cwd(), 'sever/index.html')).toString().replace(/^[\s\S]*<body>/, '').replace(/<script[\s\S]*$/, '')
+    // @ts-ignore: plain JS game module
+    const play = await import('../../sever/game.js')
+    await play.ready
+    g = (window as any).sever
+    s = g.s
+    s.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' }
+  }, 60000)
+  beforeEach(async () => {
+    if (g.runner) g.runner.end(false, 'quit')
+    if (g.panel.mode) g.panel.close(true)
+    document.querySelectorAll('.brought').forEach((e) => e.remove())
+    for (const k of ['due', 'dueAt', 'fallen', 'took', 'bound', 'news']) delete s[k]
+    Object.assign(s, { zone: 0, x: -4, z: -1, l: 0, hp: 100, food: 100, water: 100, step: 99, base: {}, wave: 0, raid: null, buff: null, risen: false, track: 'main', folk: {}, follow: null, riding: '', roads: {}, skills: {}, chest: Array(15).fill(null), places: {} })
+    s.built.length = 0
+    Object.assign(s.cycle, { out: false, tank: 0 })
+    Object.assign(s.count, { 'open:chest': 1, 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'call:lodge': 1, 'call:adit': 1, call: 1 })
+    s.gear = { weapon: inv.make('bat'), gun: null, knife: null, back: inv.make('pack'), quick: inv.make('bandage', 2), head: null, body: inv.make('jacket'), legs: null, feet: null }
+    goods(s, { log: 12, chain: 1, axe: 1 })
+    g.load()
+    empty()
+    await until(() => !g.paused)
+  })
+
+  it('he dies on the road, sees it on the map, runs again, takes it, and it lies beside him where he arrives', async () => {
+    await setOut(1, 'pine2')
+    fall(150)
+    expect([written().fallen, s.gear.back, has(s.bag)]).toEqual([{ at: { road: 'bor', m: 150, x: 7, spot: 'pine2' }, back: { k: 'pack', n: 1 }, list: [{ k: 'log', n: 12 }, { k: 'chain', n: 1 }, { k: 'axe', n: 1, w: ITEMS.axe.wear }] }, null, []])
+    await press()
+    // The sign is on that line of the map, a tap on it leads to the card of the wood, and that has one line about it. The other woods know nothing.
+    g.panel.open('map', { place: 1, spot: 'pine1' })
+    expect([document.querySelectorAll('.pins .flare').length, $('.pins .flare').dataset.op, text('.plan .stray')]).toEqual([1, 'place:1:pine2', null])
+    $('.pins .flare').click()
+    expect([text('.plan h1'), text('.plan .stray')]).toEqual(['Западный бор', 'Ваш рюкзак на этой дороге'])
+    g.panel.close(true)
+    // On the road to another wood it is not.
+    await setOut(1, 'pine1')
+    expect([g.runner.run.pack, $('#run .way .flare')]).toEqual([undefined, null])
+    g.runner.end(false, 'quit')
+    await until(() => !g.runner && !g.paused)
+    await setOut(1, 'pine2')
+    const at = g.runner.run.pack.m
+    expect([Math.abs(at - 150) < 8, parseFloat($('#run .way .flare').style.left)]).toEqual([true, (100 * at) / 300])
+    const run = past(0.5)
+    expect([run.pack.got, text('#run .tip'), $('#run .way .flare').classList.contains('got'), !!g.runner.view.pack.taken, s.fallen.got, has(s.bag)]).toEqual([true, 'Рюкзак у вас!', true, true, 1, []])
+    await through()
+    await there(1)
+    empty()
+    const [o] = bag()
+    expect([bag().length, s.fallen.at.zone, s.fallen.at.spot, s.fallen.at.out, s.fallen.got, Math.hypot(o.x - s.x, o.z - s.z) < 1.3, o.loot.length]).toEqual([1, 1, 'pine2', 1, undefined, true, 3])
+    // A new start of the page: it lies where it lay.
+    expect(written().fallen).toEqual(s.fallen)
+    g.load()
+    empty()
+    expect([bag().length, bag()[0].x, bag()[0].z]).toEqual([1, s.fallen.at.x, s.fallen.at.z])
+    // His hand opens it: on the left his own things, on the right what is in it, the backpack among them.
+    wait(0.3)
+    g.use(bag()[0])
+    expect([g.panel.mode, text('.store h2'), [...document.querySelectorAll('.store .cell')].map((e) => e.getAttribute('aria-label')).filter((t) => t !== 'Пусто'), written().fallen.back?.k]).toEqual(['store', 'Ваш рюкзак', ['Рюкзак', 'Сосновое бревно, 12', 'Велосипедная цепь', 'Топор, цело на 100%'], 'pack'])
+    $('[data-op=takeall]').click()
+    expect([g.panel.mode, s.fallen, written().fallen, s.gear.back.k, has(s.bag), bag().length]).toEqual([null, undefined, undefined, 'pack', [['axe', 1], ['chain', 1], ['log', 12]], 0])
+  })
+
+  it('whoever runs past leaves it there, and the next time it is still there', async () => {
+    await setOut(1)
+    fall(90)
+    await press()
+    await setOut(1)
+    const run = past(2.2)
+    expect([run.pack.got, text('#run .tip') === 'Рюкзак у вас!', $('#run .way .flare').className]).toEqual([false, false, 'flare off'])
+    await through()
+    await there(1)
+    expect([bag().length, s.fallen.at.road, s.fallen.at.m]).toEqual([0, 'bor', 90])
+    // On his way home he meets it again, from the other side.
+    empty()
+    await setOut(0)
+    expect([g.runner.run.back, Math.abs(g.runner.run.pack.m - 210) < 8]).toEqual([true, true])
+    past(0.5)
+    await through()
+    await there(0)
+    expect([bag().length, s.fallen.at.zone, has(s.fallen.list)]).toEqual([1, 0, [['axe', 1], ['chain', 1], ['log', 12], ['pack', 1]]])
+    // At home he sees it as soon as he stands, and one button puts it all away. He has his backpack on again.
+    for (let i = 0; i < 90 && !g.panel.mode; i++) g.update(DT)
+    expect([g.panel.mode, document.querySelectorAll('.mine .box .goes').length]).toEqual(['stock', 4])
+    $('#overlay [data-op=unload]').click()
+    expect([s.fallen, s.gear.back.k, has(s.chest), bag().length]).toEqual([undefined, 'pack', [['axe', 1], ['chain', 1], ['log', 12]], 0])
+  })
+
+  it('he falls again with it: now it lies there, with what he had on him besides', async () => {
+    s.fallen = { at: { road: 'bor', m: 60, x: 2, spot: 'pine1' }, back: { k: 'bigpack', n: 1 }, list: [{ k: 'gem', n: 1 }] }
+    await setOut(1)
+    past(0)
+    expect(s.fallen.got).toBe(1)
+    fall(200)
+    expect([written().fallen.at, written().fallen.back.k, has(written().fallen.list), written().fallen.got]).toEqual([{ road: 'bor', m: 200, x: 7, spot: 'pine1' }, 'pack', [['axe', 1], ['bigpack', 1], ['chain', 1], ['gem', 1], ['log', 12]], undefined])
+    await press()
+  })
+
+  it('whoever turns round with it has it at home', async () => {
+    s.fallen = { at: { road: 'bor', m: 60, x: 2, spot: 'pine1' }, back: null, list: [{ k: 'gem', n: 1 }] }
+    await setOut(1)
+    past(0)
+    expect(text('#run .tip')).toBe('Вещи у вас!')
+    g.runner.act('pause'); g.runner.act('quit')
+    await until(() => !g.runner && !g.paused)
+    expect([s.fallen.at.zone, bag().length, bag()[0].label, has(s.bag)]).toEqual([0, 1, 'Развязать узел', [['axe', 1], ['chain', 1], ['log', 12]]])
+  })
+
+  it('on a free way he picks it up without a run', async () => {
+    free(s, 'bor')
+    s.fallen = { at: { road: 'bor', m: 60, x: 2, spot: 'pine3' }, back: null, list: [{ k: 'gem', n: 1 }] }
+    g.leave(1, 'pine1'); await there(1)
+    expect([bag().length, s.fallen.at.road]).toEqual([0, 'bor'])
+    empty()
+    g.leave(1, 'pine3'); await until(() => s.wild.spot === 'pine3' && !g.paused)
+    expect([bag().length, s.fallen.at.spot, s.fallen.at.zone]).toEqual([1, 'pine3', 1])
+  })
+
+  it('in a place it stands where he fell, and in another wood at the same point of the map near his way in', async () => {
+    free(s, 'bor')
+    g.leave(1, 'pine1'); await there(1); empty()
+    Object.assign(s, { x: 3, z: 4 }); g.unstick(s)
+    const { x, z } = s, { seed } = s.wild
+    g.hurtHero(500)
+    expect(written().fallen.at).toMatchObject({ zone: 1, spot: 'pine1', seed })
+    expect(Math.hypot(s.fallen.at.x - x, s.fallen.at.z - z)).toBeLessThan(0.02)
+    await press()
+    g.leave(1, 'pine1'); await there(1); empty()
+    const [o] = bag(), [x0, z0] = g.world.start
+    expect([s.wild.seed !== seed, s.fallen.at.seed === s.wild.seed, bag().length, s.fallen.at.out]).toEqual([true, true, 1, undefined])
+    const d = Math.hypot(o.x - x0, o.z - z0)
+    expect([d > 4, d < 9.5, g.world.blocked(o.x, o.z, 0.3, null, 0)]).toEqual([true, true, false])
+    // He can walk there.
+    const end = (g.world.path({ x: x0, z: z0, l: 0 }, { x: o.x, z: o.z, l: 0 }) || []).at(-1)
+    expect(Math.hypot(end.x - o.x, end.z - o.z)).toBeLessThan(1.1)
+    // Once more: this wood is the same one as long as he is in it.
+    g.load(); empty()
+    expect([bag()[0].x, bag()[0].z]).toEqual([o.x, o.z])
+  })
+
+  it('the automatic mode takes it along, the backpack on his back first, and what finds no room stays in it', async () => {
+    free(s, 'bor')
+    goods(s, Object.fromEntries(['nails', 'hide', 'iron', 'coal', 'rope', 'cloth', 'tape', 'bolts', 'berry'].map((k) => [k, 1])))
+    s.gear.back = null
+    s.fallen = { at: { road: 'bor', m: 60, x: 2, spot: 'pine1' }, back: { k: 'pack', n: 1 }, list: ['pistol', 'axe', 'pick', 'machete', 'spear', 'bat', 'crowbar', 'helmet'].map((k) => inv.make(k)) }
+    g.leave(1, 'pine1'); await there(1); empty()
+    Object.assign(s, { x: s.fallen.at.x + 0.5, z: s.fallen.at.z })
+    g.setAuto(true)
+    g.use(bag()[0])
+    expect([g.panel.mode, g.auto, s.gear.back.k, s.bag.filter(Boolean).length, s.fallen.list.length, s.fallen.back, bag().length]).toEqual([null, false, 'pack', 15, 2, null, 1])
+  })
+
+  it('at home it is never lost: when he falls out there the next time it goes onto the shelves', async () => {
+    s.fallen = { at: { zone: 0, x: -3, z: -1, l: 0, out: 1 }, back: null, list: [{ k: 'pack', n: 1 }, { k: 'gem', n: 2 }] }
+    g.load()
+    expect(bag().length).toBe(1)
+    await setOut(1)
+    fall(100)
+    expect([has(written().chest), has(written().closet), written().fallen.at.road]).toEqual([[['gem', 2], ['pack', 1]], [], 'bor'])
+    await press()
+    expect(bag().length).toBe(0)
   })
 })

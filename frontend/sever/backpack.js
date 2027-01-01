@@ -30,6 +30,8 @@ export function createBackpack(g) {
     body.add(pack, stick, flare.g);
     o = g.world.add("pouch", at.x, at.z, TURN, { body, lift: g.world.floor(at.x, at.z, at.l), l: at.l, r: 0, stray: true, name: look ? "Рюкзак" : "Ваши вещи", label: look ? "Открыть рюкзак" : "Развязать узел", loot: list });
     body.scale.setScalar(LARGE);
+    // What lies in a cellar hangs under a node of its own, see places.js: down there the yard is out of sight.
+    if (at.l < 0) g.world.place?.deep?.add(o.g);
   }
   // A free spot near a point that he can walk to, rather on the side of `to`. far: so near to it at the least.
   function beside(p, to, far) {
@@ -71,8 +73,9 @@ export function createBackpack(g) {
     },
     tick(dt) {
       if (!o) return;
-      const R = g.world.place?.roomAt?.(o.x, o.z, o.l || 0);
-      o.g.visible = (o.l || 0) === (s.l || 0) && (!R || R.open !== false);
+      // On his own storey, and not behind a door that is still shut. What stands outside he sees from upstairs as well.
+      const R = g.world.place?.roomAt?.(o.x, o.z, o.l || 0), l = s.l || 0;
+      o.g.visible = (o.l || 0) === l ? !R || R.open !== false : !o.l && l > 0 && !R;
       if (!o.g.visible) return;
       flare.move(dt);
       const d = hypot(o.x - s.x, o.z - s.z);
