@@ -1225,6 +1225,8 @@ function closestFoe(range, k = s.gear.weapon?.k) {
   }
   return best;
 }
+// With the last drop of blood in him nobody stands up any more: what should fell him fells him, whatever the dice say.
+const drop = (f) => { if (f.hp > 0 && f.hp < f.spec.hp * 0.08 && !isBoss(f)) f.hp = 0; };
 // So soon after a blow of the hero he takes aim again, in seconds.
 const ANGRY = 0.12;
 // Whom he takes out of the dark with this blow, see stealth.js. In a car, on what he rides and with a running saw nobody is quiet.
@@ -1267,6 +1269,7 @@ function strike() {
   const dark = sly === f && !f.alert && !f.act, n = kinds.takes(f, dark ? quiet.takes(f, !wields(k1) && !s.gear.knife, isBoss(f)) : Math.round(w.dmg * skill.force(s) * (faint ? skill.LIMP.weak : 1) * (buffed(s, "fierce") ? 1.25 : 1) * (mighty ? 1.8 : 1) * (1 - (f.spec.armor || 0)) * (0.92 + Math.random() * 0.16)), k1, mighty);
   if (!n) return;
   f.hp -= n;
+  drop(f);
   f.alert = true;
   f.calm = 0;
   f.flash = 0.16;
@@ -1395,6 +1398,7 @@ function fire() {
     tracer(o.x, o.z);
     if (!n) continue;
     o.hp -= n;
+    drop(o);
     o.flash = 0.16;
     o.push = { x: ((o.x - s.x) / d) * k, z: ((o.z - s.z) / d) * k };
     burst(o.x, 1.2 * o.spec.size, o.z, [0x6b1010, 0x861a14, 0x450a0a], 6, 0.9, 0.07);

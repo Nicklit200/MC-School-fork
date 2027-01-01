@@ -603,6 +603,8 @@ describe('Sever bicycle in the game', () => {
     o.empty = false
     for (const q of [...g.world.objects]) if (q !== o && (q.node || q.loot || q.t === 'wreck')) { g.world.remove(q); q.g.removeFromParent() }
     g.world.place?.finds.splice(0)
+    // Nobody is near whom he would have to see to first.
+    for (const f of g.foes.splice(0)) f.g.removeFromParent()
     s.bag.fill({ k: 'log', n: 20 })
     Object.assign(s, { x: o.x + 3, z: o.z + 1 })
     g.setAuto(true)

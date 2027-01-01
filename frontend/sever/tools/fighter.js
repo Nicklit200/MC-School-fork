@@ -1,7 +1,7 @@
 // A player who fights, made of rules, for the tests and for measuring how hard a fight is: how long he needs from the first sign of a blow
 // to his step back, how often he does not see it at all, and what he holds. He plays the real game and has only what a thumb has: the
 // stick, the buttons, and what is in the picture. g: the game as a test gets it. See severFight.test.ts.
-import { flank, reach } from "../blows.js";
+import { flank, heavy, reach } from "../blows.js";
 
 const { hypot, atan2, sin, cos, min, max, round } = Math, COS = cos(0.62), SIN = sin(0.62);
 // react: seconds between seeing and doing, miss: how often he does not see it. sly: he comes crouched and from behind. roll: he rolls.
@@ -46,8 +46,9 @@ export function fight(g, { kinds, hand = null, gun = null, manner = "back", far 
     const live = g.foes.filter((f) => all.includes(f) && f.hp > 0);
     if (!live.length) break;
     const near = live.reduce((a, f) => (gap(f, s) < gap(a, s) ? f : a)), d = gap(near, s), calm = live.every((f) => !f.alert);
-    // What he has seen: everybody who is taking aim at him, and since when.
-    for (const f of live) { if (!sign(f)) seen.delete(f); else if (!seen.has(f)) seen.set(f, { t, blind: Math.random() < (how.miss ?? 1), after: (how.react || 0) * (0.8 + Math.random() * 0.4) }); }
+    // What he has seen: everybody who is taking aim at him, and since when. A heavy one lifts his arms for long: whoever runs away at once
+    // only makes him come after, so he waits until the blow has begun.
+    for (const f of live) { if (!sign(f)) seen.delete(f); else if (!seen.has(f)) seen.set(f, { t, blind: Math.random() < (how.miss ?? 1), after: (how.react || 0) * (0.8 + Math.random() * 0.4) + (heavy(f) ? 0.3 : 0) }); }
     const now = live.filter((f) => { const v = seen.get(f); return v && !v.blind && t - v.t >= v.after && gap(f, s) < reach(f.spec) + 2.2; });
     if (gun) g.firing = true;
     if (manner === "stands") { /* He stands there. */ }

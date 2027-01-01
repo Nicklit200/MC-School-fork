@@ -205,6 +205,18 @@ describe('Sever quiet work in the game', () => {
     expect([g.foes.includes(f), s.gear.knife?.k]).toEqual([false, 'knife'])
   })
 
+  it('one bullet that hits fells one of the many, out of a home made gun as well, whatever the dice say', () => {
+    for (const k of ['zipgun', 'pistol']) for (const v of [0, 0.5]) {
+      stage({ hand: null })
+      s.gear.gun = { k, n: 1, w: 9 }
+      const f = g.spawn('walker', 0, 4, { alert: true })
+      vi.spyOn(Math, 'random').mockReturnValue(v)
+      g.fire()
+      vi.restoreAllMocks()
+      expect(g.foes.includes(f), k + ' ' + v).toBe(false)
+    }
+  })
+
   it('tells him once how it is done, at the button for it', () => {
     stage()
     delete s.count['once:sly']
