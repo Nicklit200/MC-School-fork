@@ -48,7 +48,7 @@ function fabric() {
 // ---------- a body ----------
 const v = new T.Vector3(), n = new T.Vector3(), o = new T.Vector3(), c = new T.Color();
 // who: { lady, wear: { skin, body, legs, feet, head, hair, hands ...: name }, dye: { skin, body, ...: colour, or [colour, how much it shines] }, torn:
-// { body, legs, feet, head: 1 or 2 }, shirt: what is below, size: { torso: [across, up, deep], ... }, more: { name: [joint, x, y, z] } }.
+// { body, legs, feet, head: 1 or 2 }, shirt: what is below, size: { torso: [across, up, deep], ... }, bend: how far he is bent forward, more: { name: [joint, x, y, z] } }.
 function make(who) {
   const words = new Set([who.lady ? "sex:lady" : "sex:man", ...Object.entries(who.wear).flatMap(([slot, k]) => [k].flat().map((k) => slot + ":" + k))]);
   for (const slot of ["body", "legs", "feet", "head", "hair", "hands"]) if (!who.wear[slot]) words.add(slot + ":none");
@@ -87,7 +87,7 @@ function make(who) {
   const place = (p) => new T.Matrix4().makeTranslation(-p[0], -p[1], -p[2]), look = new Float32Array(16), under = (hex, i) => c.setHex([hex ?? 0].flat()[0]).toArray(look, i);
   under(who.dye.skin, 0); under(who.dye.hair, 4); under(who.shirt ?? who.dye.skin, 8);
   look[3] = who.torn?.body || 0; look[7] = who.torn?.legs || 0; look[11] = who.torn?.feet || 0; look[15] = who.torn?.head || 0;
-  return { g, to, extra, names: more.map(([k]) => k), look, inverse: [...to.map(place), ...to.slice(1).map(place), new T.Matrix4(), ...extra.map((e) => place(e.p))] };
+  return { g, to, extra, names: more.map(([k]) => k), look, bend: who.bend || 0, inverse: [...to.map(place), ...to.slice(1).map(place), new T.Matrix4(), ...extra.map((e) => place(e.p))] };
 }
 
 // ---------- everybody ----------
@@ -108,5 +108,5 @@ export function figure(key, who) {
   g.add(m);
   const of = (name) => bones[JOINTS.findIndex((j) => j[0] === name)], hold = new T.Group();
   hold.userData.joint = true; hold.position.set(...HOLD); of("hand1").add(hold);
-  return { g, hips: of("hips"), torso: of("torso"), head: of("head"), arms: [0, 1].map((i) => ({ up: of("up" + i), low: of("low" + i), hand: of("hand" + i) })), legs: [0, 1].map((i) => ({ up: of("thigh" + i), low: of("shin" + i) })), hold, crowd: m, more: Object.fromEntries(b.names.map((k, i) => [k, more[i]])) };
+  return { g, bend: b.bend, hips: of("hips"), torso: of("torso"), head: of("head"), arms: [0, 1].map((i) => ({ up: of("up" + i), low: of("low" + i), hand: of("hand" + i) })), legs: [0, 1].map((i) => ({ up: of("thigh" + i), low: of("shin" + i) })), hold, crowd: m, more: Object.fromEntries(b.names.map((k, i) => [k, more[i]])) };
 }
