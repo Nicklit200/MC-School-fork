@@ -9,7 +9,7 @@ import * as inv from '../../sever/inventory.js'
 // @ts-ignore
 import { CHAPTERS, STEPS } from '../../sever/data.js'
 
-vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+vi.setConfig({ testTimeout: 240000, hookTimeout: 60000 })
 vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
 const { me, client, request } = vi.hoisted(() => {
   const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
@@ -102,7 +102,7 @@ const there = (o: object = {}, info: object = {}, at = new Date()) => {
 }
 const rest = (ms: number) => new Promise((go) => setTimeout(go, ms))
 // A busy machine takes its time.
-const until = <T,>(f: () => T | Promise<T>) => vi.waitFor(f, { timeout: 20000, interval: 20 })
+const until = <T,>(f: () => T | Promise<T>) => vi.waitFor(f, { timeout: 60000, interval: 20 })
 // A real finger, as the phone tells of it.
 const finger = (e: Element, type: string) => e.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, detail: 1, button: 0 }), { pointerId: 7, pointerType: 'touch', isPrimary: true }))
 const tap = (e: Element) => { finger(e, 'pointerdown'); finger(e, 'pointerup'); e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })) }

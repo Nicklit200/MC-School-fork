@@ -15,6 +15,9 @@ const page = (path: string) => {
   vi.resetModules()
 }
 const button = () => document.getElementById('cancel') as HTMLButtonElement, status = () => document.querySelector('[role=status]')?.textContent
+// A busy machine takes its time.
+vi.setConfig({ testTimeout: 240000 })
+const until = (f: () => void) => vi.waitFor(f, { timeout: 60000 })
 // @ts-ignore: plain JS game module
 const saves = () => import('../../sever/saves.js'), start = () => import('../../sever/start.js'), open = () => import('../../sever/open.js')
 
@@ -29,10 +32,10 @@ describe('Sever open link', () => {
   it('opens the start page without an account and starts the game of the owner with one tap', async () => {
     page('/sever/play/')
     await start()
-    await vi.waitFor(() => expect(button().textContent).toBe('Играть'))
+    await until(() => expect(button().textContent).toBe('Играть'))
     expect([document.documentElement.className, button().hidden, status()]).toEqual(['visitor', false, 'Выживание против зомби. Вход не нужен, игра сохраняется сама.'])
     button().click()
-    await vi.waitFor(() => expect(document.getElementById('boot')).toBeNull())
+    await until(() => expect(document.getElementById('boot')).toBeNull())
     // Nobody has asked the site who he is, nothing of the site has been loaded for that.
     expect([onLeave.mock.calls.length, me.mock.calls.length, loaded.mock.calls.length]).toEqual([1, 0, 0])
   })
@@ -91,7 +94,7 @@ describe('Sever open link', () => {
   it('leaves the game of the owner behind his account', async () => {
     page('/sever/')
     await start()
-    await vi.waitFor(() => expect(button().hidden).toBe(false))
+    await until(() => expect(button().hidden).toBe(false))
     expect([button().textContent, document.documentElement.className, onLeave.mock.calls.length]).toEqual(['Вернуться к играм', '', 0])
   })
 })

@@ -65,8 +65,9 @@ const both = (...lines) => { const all = {}; for (const l of lines) for (const [
 const words = (v, n) => (typeof v === "string" ? v.slice(0, n).replace(/\p{C}/gu, "").trim() : "");
 export const clean = (i) => ({ name: words(i?.name, 24) || "Выживший", level: Math.min(99, Math.max(1, Math.floor(i?.level) || 1)), title: words(i?.title, 60) });
 
-// The rules of the game itself are large, and only needed when something has come from the server.
-const load = async () => [await import("./inventory.js"), await import("./data.js")];
+// The rules of the game itself are large, and only needed when something has come from the server. They are loaded once, whoever asks first.
+let book = null;
+const load = () => (book ||= (async () => [await import("./inventory.js"), await import("./data.js")])().catch((e) => { book = null; throw e; }));
 // Who that is, how far and in which chapter.
 const infoOf = ([{ level }, { CHAPTERS, STEPS }], s) => clean({ name: s.look?.name, level: level(s).l, title: CHAPTERS[STEPS[s.step]?.chapter ?? CHAPTERS.length - 1].title });
 // A game is looked at with the eyes of this version before it may take the place of anything. way: "good", "old": from before everybody has

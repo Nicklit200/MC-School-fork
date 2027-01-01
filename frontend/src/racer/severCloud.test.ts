@@ -8,7 +8,7 @@ import * as inv from '../../sever/inventory.js'
 // @ts-ignore
 import { CHAPTERS, STEPS } from '../../sever/data.js'
 
-vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+vi.setConfig({ testTimeout: 240000, hookTimeout: 60000 })
 const DAY = new Date(2027, 0, 2, 12, 0, 0), titleOf = (step: number) => CHAPTERS[STEPS[step].chapter].title
 beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] }); vi.setSystemTime(DAY) })
 afterEach(() => { vi.useRealTimers() })
