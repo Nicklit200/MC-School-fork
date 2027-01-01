@@ -500,6 +500,19 @@ describe('Sever sledge', () => {
 })
 
 describe('Sever skills in older games', () => {
+  it('keep every rank and every point now that the roll is a skill, and whoever has rolled before is told so once', () => {
+    const old = Object.assign(inv.fresh(), { xp: 5000, skills: { legs: 7, stamina: 5 } }) as any
+    old.count = { 'open:chest': 1, roll: 12 }
+    delete old.rolls
+    const left = inv.points(old), next = inv.restore(JSON.stringify(old), null)
+    expect([next.skills, inv.points(next), inv.rank(next, 'roll'), next.news]).toEqual([{ legs: 7, stamina: 5 }, left, 0, { roll: true }])
+    delete next.news
+    expect(inv.restore(JSON.stringify(next), null).news).toBeUndefined()
+    // Who has never done it is not told of something he never had.
+    delete old.count.roll
+    expect(inv.restore(JSON.stringify(old), null).news).toBeUndefined()
+  })
+
   const again = (o: object) => inv.restore(JSON.stringify(o), null)
   const old = (o: object) => { const { learns, ...rest } = inv.fresh() as any; expect(learns).toBe(2); return again({ ...rest, ...o }) }
 

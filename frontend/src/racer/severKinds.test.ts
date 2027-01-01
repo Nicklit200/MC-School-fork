@@ -207,8 +207,11 @@ describe('Прыгун', () => {
       Object.assign(f, { rest: 9, hp: 500 })
       if (what) Object.assign(f, { do: what, n: 0, u: 0, long: 1.4 })
       g.face(Math.PI / 2)
+      // With the same dice for both.
+      const dice = vi.spyOn(Math, 'random').mockReturnValue(0.5)
       g.attack()
       run(0.5)
+      dice.mockRestore()
       return 500 - f.hp
     }
     const stands = blow(''), lies = blow('lie')
