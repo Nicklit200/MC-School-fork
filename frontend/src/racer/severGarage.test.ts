@@ -200,7 +200,8 @@ describe('Sever garage in the game', () => {
     // Beside the bicycle it means the saddle, and behind it the box, as long as something lies in there.
     expect([g.nearest().t, g.nearest().what, g.nearest().label]).toEqual(['saddle', 'sit', 'Сесть на велосипед'])
     s.built.find((b: any) => b.t === 'bike').store[0] = { k: 'log', n: 1 }
-    to({ x: own.x + 0.3, z: own.z - 1.1 }); g.face(0)
+    // Its nose looks to the north, so behind it is the south.
+    to({ x: own.x + 0.3, z: own.z + 1.1 }); g.face(Math.PI)
     expect([g.nearest().t, g.nearest().what]).toEqual(['saddle', 'box'])
     g.use()
     expect([g.panel.mode, text('.store h2')]).toEqual(['store', 'Багажник'])

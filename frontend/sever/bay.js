@@ -4,7 +4,7 @@
 import { TRUNK } from "./data.js";
 import { built, missing, take } from "./inventory.js";
 import { arrange } from "./stock.js";
-import { AT, SHEDS, WINGS } from "./plot.js";
+import { AT, LEAN, NOOKS, SHEDS, WINGS } from "./plot.js";
 
 export const PARKED = ["bike", "moto"];
 // The workbench, seen from the middle of the garage: under its first roof at the back, in the closed one at the left wall.
@@ -26,14 +26,23 @@ export const deskOf = (at, grade = at.built?.grade || 0) => inYard(at, deskAt(gr
 
 // ---------- what stands in it ----------
 export const garageOf = (s) => s.built?.find((b) => b.t === "garage") || null;
-// Bicycle and motorcycle have their places, he never has to look for one: the one in the garage as soon as it stands, the other
-// one under its own roof before the house. As long as there is no garage the bicycle stands there. Returns it, or nothing.
-export function berthOf(s, t, at = garageOf(s)) {
-  const q = t === "moto" || (t === "bike" && !at) ? AT.moto : t === "bike" ? AT.bikes[+(at.grade > 0)] : null;
-  return q ? { x: q[0], z: q[1], rot: q[2], y: 0 } : null;
+// The wall his bicycle leans against now: { id, face, at, level: how far the garage is, skin: what the wall is made of }. As long as there is
+// no garage it is the house itself, or the kitchen from the first day on which somebody builds there.
+export function wallOf(s, at = garageOf(s)) {
+  const e = s.estate || {}, kitchen = Math.max(e.kitchen || 0, s.site?.id === "kitchen" ? s.site.to : 0), house = Math.max(e.house || 0, s.site?.id === "house" ? s.site.to : 0), level = at ? Math.min(3, 1 + (at.grade || 0)) : 0;
+  const id = level > 1 ? "garage" : level ? "shed" : kitchen ? "kitchen" : "house";
+  return { id, ...LEAN[id], level, kitchen, skin: level > 1 ? "steel" : level ? "boards" : kitchen ? (kitchen > 1 ? "strong" : "mended") : ["old", "mended", "strong", "modern"][Math.min(3, house)] };
 }
-// Writes down where they stand: with the garage they move, and without one they stay where they are. loose: he has ridden it
-// out and left it somewhere in the yard, there it stays, see saddle.js.
+// The ground of the lean-to, or nothing once there is a garage.
+export const nookOf = (s) => { const q = wallOf(s); return q.level ? null : NOOKS[q.id]; };
+// Bicycle and motorcycle have their places, he never has to look for one: the bicycle leans against its wall, the motorcycle stands under
+// its own roof before the house. leans: the wall behind it. Returns it, or nothing.
+export function berthOf(s, t, at = garageOf(s)) {
+  const w = t === "bike" ? wallOf(s, at) : null, q = w ? w.at : t === "moto" ? AT.moto : null;
+  return q ? { x: q[0], z: q[1], rot: q[2], y: 0, ...(w ? { leans: w } : {}) } : null;
+}
+// Writes down where they stand: with the house they move, see wallOf(). loose: he has ridden it out and left it somewhere in the yard,
+// there it stays, see saddle.js.
 export function park(s) {
   for (const b of s.built) { const q = !b.loose && berthOf(s, b.t); if (q) Object.assign(b, { x: q.x, z: q.z, rot: q.rot }); }
   return s;
@@ -70,11 +79,11 @@ export const airway = (s) => [
 // up to which. moto: only when it is there.
 export const WORK = [
   { to: 1, x: 14.15, z: -4.56, look: [14.15, -5.3], hands: "turn" },
-  { to: 1, x: 12.8, z: -2.6, look: [12, -2.6], hands: "wipe" },
+  { to: 1, x: 12.6, z: -1.45, look: [11.6, -1.45], hands: "wipe" },
   { to: 1, x: 15.3, z: -4.7, look: [16.2, -5.2], hands: "kick" },
   { lvl: 2, x: 12.25, z: -1.6, look: [11.4, -1.6], hands: "turn" },
   { lvl: 2, x: 16.8, z: -1.15, look: [17.6, -1.15], hands: "weld" },
-  { lvl: 2, x: 12.6, z: 1.9, look: [11.8, 1.9], hands: "wipe" },
+  { lvl: 2, x: 12.6, z: 0.45, look: [11.6, 0.45], hands: "wipe" },
   { lvl: 2, x: 13.7, z: -4.3, look: [14.62, -4.35], hands: "kick" },
   { lvl: 2, x: 13.4, z: -4.75, look: [13.4, -5.6], hands: "listen" },
   { lvl: 3, x: 16.6, z: 3, look: [17.4, 3.2], hands: "listen" },

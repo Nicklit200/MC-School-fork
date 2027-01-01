@@ -36,7 +36,7 @@ const KINDS = {
     // The bicycle is put together part by part: what is on the stand already is not looked for any more. Of the motorcycle he sees the
     // node he is after, all of it at once would be a list as long as his arm.
     cost: (s, k) => (rig.noded(k) ? owing(s, k) : rig.has(k) ? rig.rest(s, k) : BUILDS[k].cost), on: (s, k, i) => (rig.noded(k) ? within(s, k, i) : rig.has(k) ? rig.on(s, k, i) : 0),
-    no: (s, k) => (BUILDS[k].who && !lives(s, BUILDS[k].who) ? lacking(BUILDS[k]) : ""), to: (s, k) => (rig.has(k) ? "к подставке" : TO[BUILDS[k].at] || "можно строить"),
+    no: (s, k) => (BUILDS[k].who && !lives(s, BUILDS[k].who) ? lacking(BUILDS[k]) : ""), to: (s, k) => (rig.has(k) ? (k === "bike" ? "к велосипеду" : "к подставке") : TO[BUILDS[k].at] || "можно строить"),
     so: (s, k) => s.built.filter((b) => b.t === k).length, over: (s, k) => enough(s, k),
   },
   part: {

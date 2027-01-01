@@ -1,35 +1,17 @@
-// What bicycle and motorcycle stand on while he puts them together: a post with a clamp for the one, two sawn blocks and a rack of
-// iron for the other, with a rag and a pump beside it. In the large picture and in the yard it is the same thing, and on it one
-// sees exactly what he has put on so far: up close with every spoke, from above drawn like everything else out there.
+// Bicycle and motorcycle in the yard while he puts them together. The bicycle leans against its wall, see lean.js, and as long as it has no
+// wheels it stands on a low crate with two bricks. The motorcycle has two sawn blocks and a rack of iron. In the large picture and in the
+// yard it is the same thing, and on it one sees exactly what he has put on so far: up close with every spoke, from above drawn like
+// everything else out there.
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Kit, box, dispose, unpack } from "./models.js";
 import { Batch } from "./batch.js";
 import { growth } from "./grow.js";
-import { Shop } from "./rigkit.js";
-import { bicycle } from "./mounts.js";
+import { bicycle, leaned } from "./mounts.js";
 import { RIG, below, filled, isIn, label, needs, noded, on, share, stands } from "./rig.js";
 import { berthOf } from "./bay.js";
-import { LIFT } from "./rigbike.js";
+import { CRATE, lay, propped, rest } from "./lean.js";
 import { LIFT as HIGH, MOTO, trestle } from "./rigmoto.js";
-
-const IRON = 0x59646a, RED = 0xb8342a, WOOD = [0xa87e4c, 0x8f6a3e];
-
-// In the measures of the bicycle: the floor is at -LIFT, the clamp holds the tube under the saddle. shut: it holds something.
-export function post(b, { shut = true } = {}) {
-  const y0 = -LIFT, x = 0.43, z = -0.145, grip = 0.665, open = shut ? 0 : 0.026;
-  b.add("wood", box, WOOD[0], [0.12, y0 + 0.035, z], [1.14, 0.066, 0.105]).add("wood", box, WOOD[1], [x, y0 + 0.04, z + 0.02], [0.11, 0.076, 0.98]);
-  for (const s of [-1, 1]) b.add("chrome", box, IRON, [x, y0 + 0.082, z + s * 0.1], [0.09, 0.008, 0.06]).rod("chrome", IRON, [x, y0 + 0.08, z + s * 0.3], [x, y0 + 0.3, z + s * 0.012], 0.0085, { n: 8 });
-  b.rod("paint", 0x2f5a6a, [x, y0 + 0.07, z], [x, 0.98, z], 0.0225, { n: 16 }).rod("chrome", 0xc6cfd2, [x, 0.98, z], [x, 1.03, z], 0.026, { r2: 0.02, n: 16 });
-  // The arm, a sleeve with its screw, and the two jaws.
-  b.rod("chrome", IRON, [x, grip, z], [0.07, grip, z], 0.0165, { n: 14 }).rod("paint", RED, [x, grip - 0.05, z], [x, grip + 0.05, z], 0.033, { n: 18 }).rod("chrome", 0xc6cfd2, [x + 0.03, grip, z], [x + 0.085, grip, z], 0.008, { n: 8 }).rod("chrome", 0xc6cfd2, [x + 0.085, grip - 0.045, z], [x + 0.085, grip + 0.045, z], 0.006, { n: 8 });
-  for (const s of [-1, 1]) b.add("paint", box, RED, [s * (0.037 + open), grip, z], [0.024, 0.115, 0.062], [0.37, 0, 0]).add("plain", box, 0x1c1d1f, [s * (0.0245 + open), grip, z], [0.006, 0.105, 0.05], [0.37, 0, 0]);
-  b.rod("chrome", 0xc6cfd2, [-0.075, grip + 0.012, z + 0.045], [0.08, grip + 0.012, z + 0.045], 0.0065, { n: 8 }).add("chrome", box, 0xc6cfd2, [-0.08, grip + 0.012, z + 0.045], [0.012, 0.055, 0.014]);
-  // A rag over the arm, and the pump against the post.
-  b.add("canvas", box, 0xc0583a, [0.27, grip - 0.07, z + 0.022], [0.15, 0.19, 0.012], [0.05, 0, 0.05]).add("canvas", box, 0xa84a30, [0.275, grip - 0.05, z - 0.022], [0.14, 0.14, 0.012], [-0.06, 0, -0.04]).add("canvas", box, 0xc86244, [0.27, grip + 0.02, z], [0.15, 0.014, 0.05]);
-  b.rod("paint", 0xd8a02c, [x + 0.1, y0 + 0.02, z + 0.24], [x + 0.045, y0 + 0.42, z + 0.05], 0.018, { n: 14 }).rod("chrome", 0xc6cfd2, [x + 0.045, y0 + 0.42, z + 0.05], [x + 0.036, y0 + 0.49, z + 0.018], 0.0065, { n: 8 }).rod("plain", 0x26282a, [x - 0.01, y0 + 0.487, z + 0.03], [x + 0.08, y0 + 0.497, z + 0.006], 0.0125, { n: 10 }).add("chrome", box, IRON, [x + 0.1, y0 + 0.012, z + 0.245], [0.13, 0.014, 0.05]);
-  b.tube("plain", 0x1c1d1f, [[x + 0.098, y0 + 0.05, z + 0.245], [x + 0.16, y0 + 0.05, z + 0.34], [x + 0.08, y0 + 0.02, z + 0.42], [x - 0.08, y0 + 0.015, z + 0.36]], 0.007, { n: 6, seg: 18 });
-}
 
 // ---------- in the yard ----------
 // Which of the things are on it, as a word: when it changes the picture is drawn anew.
@@ -60,26 +42,47 @@ function half(s) {
   }
   return g;
 }
-// k: "bike" or "moto". Things that are not there yet are simply not drawn. Under it a few boards: one sees from afar that this is
-// a place where something is made.
-export function rigged(s, k) {
-  const g = new T.Group(), n = (p) => on(s, k, p), floor = new Kit(), w = k === "moto" ? 1.5 : 1.36, l = k === "moto" ? 2.5 : 2.2;
-  for (let i = 0; i < 7; i++) floor.add("wood", box, [0xf0d2a0, 0xdcb684, 0xffe2b0, 0xe6c492][(i * 3) % 4], [((i + 0.5) / 7 - 0.5) * w, 0.03, ((i * 5) % 3) * 0.05 - 0.05], [w / 7 - 0.02, 0.05, l]);
-  for (const z of [-0.8, 0.8]) floor.add("wood", box, 0x9a7a50, [0, 0.012, z * (l / 2.2)], [w, 0.03, 0.12]);
-  floor.mesh(g);
-  if (k === "moto") { g.add(half(s)); return g; }
-  const b = new Shop();
-  post(b, { shut: n("bikeframe") > 0 });
-  b.mesh(g, { yard: true });
-  const all = new Kit(), none = new Kit(), if2 = (v) => (v ? all : none);
-  bicycle({ frame: if2(n("bikeframe")), bar: if2(n("bikebar")), fork: if2(n("bikeframe")), rear: if2(n("wheel")), fore: if2(n("wheel") > 1), crank: if2(n("pedals")), chain: if2(n("chain")), seat: if2(n("bikeseat")), rack: if2(n("carrier")), guard: [if2(n("ingot")), if2(n("ingot") > 1)], hood: if2(n("ingot") > 2), stand: if2(n("ingot") > 3), lamp: if2(n("ingot") > 4), tape: if2(n("tape") > 8) });
-  for (const l of Object.values(none.parts)) for (const o of l) o.dispose();
-  if (Object.keys(all.parts).length) { const m = all.mesh(g); m.position.y = LIFT + 0.05; }
-  g.children[1].position.y = LIFT + 0.05;
+// What the bicycle has on it by now, as far as it changes how it leans, see rest() in lean.js.
+export const has = (s) => { const n = (p) => on(s, "bike", p); return { wheel: n("wheel"), bar: n("bikebar"), seat: n("bikeseat"), carrier: n("carrier") }; };
+// The crate with its two bricks: under the pedals as long as a wheel is missing, later beside it at the wall. far: how far the wall is away
+// from the middle. Where it stands is asked by the large picture as well: [along the bicycle, across it, turned].
+export function underIt(o, far) {
+  if (!propped(o.wheel)) { const [z, x, turn] = CRATE.aside; return [z, far - x, turn]; }
+  const g = lay(new T.Object3D(), rest(o), far), v = new T.Vector3(0, 0, CRATE.under[0]);
+  g.updateMatrix();
+  v.applyMatrix4(g.matrix);
+  return [v.z, v.x + 0.05, g.rotation.y * 0.6];
+}
+function crate(k, [z, x, turn]) {
+  const c = Math.cos(turn), n = Math.sin(turn), put = (kind, hex, [u, y, v], size, t = 0) => k.add(kind, box, hex, [x + u * c + v * n, y, z + v * c - u * n], size, [0, turn + t, 0]), h = CRATE.high;
+  for (const y of [0.05, 0.125, 0.2]) { for (const e of [-1, 1]) put("wood", [0xd8b080, 0xc49a68, 0xe0bc8c][Math.round(y * 13) % 3], [e * 0.135, y, 0], [0.016, 0.062, 0.4]); for (const e of [-1, 1]) put("wood", 0xcaa070, [0, y, e * 0.195], [0.27, 0.062, 0.016]); }
+  put("wood", 0xb08a58, [0, h - 0.008, 0], [0.29, 0.016, 0.42]);
+  put("plain", 0xa8563c, [0, h + CRATE.brick * 0.5, 0.006], [0.1, CRATE.brick - 0.006, 0.235], 0.05);
+  put("plain", 0xb8684a, [0, h + CRATE.brick * 1.5, -0.004], [0.098, CRATE.brick - 0.006, 0.235], -0.04);
+}
+// k: "bike" or "moto". Things that are not there yet are simply not drawn. far: from the middle of the bicycle to its wall. Under the
+// motorcycle lie a few boards: one sees from afar that this is a place where something is made.
+export function rigged(s, k, far = 0.3) {
+  const g = new T.Group(), n = (p) => on(s, k, p);
+  if (k === "moto") {
+    const floor = new Kit(), w = 1.5, l = 2.5;
+    for (let i = 0; i < 7; i++) floor.add("wood", box, [0xf0d2a0, 0xdcb684, 0xffe2b0, 0xe6c492][(i * 3) % 4], [((i + 0.5) / 7 - 0.5) * w, 0.03, ((i * 5) % 3) * 0.05 - 0.05], [w / 7 - 0.02, 0.05, l]);
+    for (const z of [-0.8, 0.8]) floor.add("wood", box, 0x9a7a50, [0, 0.012, z * (l / 2.2)], [w, 0.03, 0.12]);
+    floor.mesh(g);
+    g.add(half(s));
+    return g;
+  }
+  const o = has(s), low = new Kit();
+  crate(low, underIt(o, far));
+  if (!n("bikeframe")) { low.mesh(g); return g; }
+  const none = new Kit(), if2 = (v, kit) => (v ? kit : none), m = leaned((all, front, legs) => bicycle({ frame: all, bar: if2(n("bikebar"), front), fork: front, rear: if2(n("wheel"), all), fore: if2(n("wheel") > 1, front), crank: if2(n("pedals"), all), chain: if2(n("chain"), all), seat: if2(n("bikeseat"), all), rack: if2(n("carrier"), all), guard: [if2(n("ingot"), all), if2(n("ingot") > 1, front)], hood: if2(n("ingot") > 2, all), stand: if2(n("ingot") > 3, legs), lamp: if2(n("ingot") > 4, front), tape: if2(n("tape") > 8, front), wrap: if2(n("tape") > 1, all) }), o, far);
+  for (const l of Object.values(none.parts)) for (const v of l) v.dispose();
+  low.mesh(g);
+  g.add(m);
   return g;
 }
-// The stands at home: each comes with the bench or the garage, shows what he has put on, moves into the garage as soon as there is
-// one, and makes room for what has been put together on it. free: he may stand where it comes to stand.
+// The places at home: each comes with the bench or the garage, shows what he has put on, moves with the house, and makes room for what has
+// been put together there. free: he may stand where it comes to stand.
 export function createStands(g) {
   const { s } = g;
   return {
@@ -90,8 +93,8 @@ export function createStands(g) {
         if ((old?.key || "") === key) continue;
         if (old) { w.remove(old); old.g.removeFromParent(); dispose(old.g); }
         if (q) {
-          const o = w.add("rig", q.x, q.z, q.rot, { k, key, body: rigged(s, k), r: 0.5, high: 1.7, name: RIG[k].name });
-          Object.assign(o, k === "bike" ? { hw: 0.42, hd: 0.95 } : { hw: 0.5, hd: 1.1 });
+          const o = w.add("rig", q.x, q.z, q.rot, { k, key, body: rigged(s, k, q.leans ? q.x - q.leans.face : 0), r: 0.5, high: k === "bike" ? 1.35 : 1.7, name: RIG[k].name });
+          Object.assign(o, k === "bike" ? { hw: 0.3, hd: 1 } : { hw: 0.5, hd: 1.1 });
           o.g.position.y = w.floor(q.x, q.z, 0);
           Object.defineProperties(o, { label: { get: () => label(s, k) }, sub: { get: () => below(s, k) } });
         }

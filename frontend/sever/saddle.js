@@ -8,7 +8,8 @@ import { WHY, came, oiled, still } from "./cycle.js";
 import { berthOf, covers, garageOf } from "./bay.js";
 import { garaged } from "./carbay.js";
 import { isBig } from "./halls.js";
-import { beam, mount, moves, sit } from "./mounts.js";
+import { UP, beam, mount, moves, sit } from "./mounts.js";
+import { rest } from "./lean.js";
 import { ahead, bumps, BLOW } from "./bumper.js";
 import { dispose } from "./models.js";
 import { createHanging } from "./hanging.js";
@@ -52,6 +53,9 @@ export function createSaddle(g) {
   const indoors = (x, z) => { const w = world(); return (w.inHouse(x, z, 0) && !garaged(s, x, z)) || (w.place ? !!w.place.stairAt(x, z, 0) : halls.some((o) => abs(o.x - x) < o.hw && abs(o.z - z) < o.hd)); };
   const hit = (x, z, r) => world().blocked(x, z, r, "hero", 0) || indoors(x, z), bad = (k) => outline(FEEL[k], hit), apart = (a, b) => !!world().between({ x: a.x, z: a.z, l: 0 }, { x: b.x, z: b.z, l: 0 });
 
+  // Has it a place at home from which he can take it away? The bicycle has one from the first day.
+  const homed = (k) => k === "bike" || !!garageOf(s);
+
   // ---------- where they stand ----------
   // A new place, or the same one after a new start of the page: who sat on something then sits on it again.
   function enter() {
@@ -83,9 +87,11 @@ export function createSaddle(g) {
   }
   // The picture that only stands there makes room for the one that moves.
   function take(o) {
-    const k = o.t, m = mount(k, o.built.grade || 0, o.built.kit), body = { x: o.x, z: o.z, rot: o.rot || 0, v: 0, w: 0, lean: 0 };
-    on = { k, o, m, body, way: "in", t: 0, far: 0, pedal: 0.6, lift: max(0, o.g.position.y - world().floor(o.x, o.z, 0) - (o.down ? 0.12 : 0)), tip: o.down || (k === "moto" ? 0.055 : 0), stuck: 0, deep: 0, sound: 0, dust: 0, bell: 0, y: world().floor(o.x, o.z, 0), from: { x: s.x, z: s.z }, dir: g.facing, parked: { x: o.x, z: o.z } };
+    // Against its wall it stands a little turned, and tilted: from there he takes it.
+    const k = o.t, m = mount(k, o.built.grade || 0, o.built.kit), wall = o.leans, q = wall && rest({ wheel: 2, bar: 1, seat: 1, carrier: 1, trunk: o.built.grade > 0 }), body = { x: q ? wall.face + q.gap : o.x, z: o.z, rot: (o.rot || 0) - (q?.yaw || 0), v: 0, w: 0, lean: 0 };
+    on = { k, o, m, body, way: "in", t: 0, far: 0, pedal: 0.6, lift: max(0, o.g.position.y - world().floor(o.x, o.z, 0) - (o.down ? 0.12 : 0)), tip: o.down || (k === "moto" ? 0.055 : q ? -q.tilt : 0), turn: q?.turn || 0, leaned: !!q, stuck: 0, deep: 0, sound: 0, dust: 0, bell: 0, y: world().floor(o.x, o.z, 0), from: { x: s.x, z: s.z }, dir: g.facing, parked: { x: o.x, z: o.z } };
     world().remove(o);
+    if (wall) world().lean(o, null);
     o.g.visible = false;
     world().root.add(m.g);
     draw(0);
@@ -163,15 +169,17 @@ export function createSaddle(g) {
     s.riding = "";
     show(false);
     g.unstick(s);
-    // Before its garage: from there it is rolled to its place, and stands under a roof again.
-    const bay = !s.zone && garageOf(s), slot = bay && berthOf(s, k, bay);
-    if (slot && hypot(slot.x - at.x, slot.z - at.z) < TIDY + 2 && (covers(bay, at, 1.2) || hypot(slot.x - at.x, slot.z - at.z) < TIDY)) tidy = { o, from: { ...at, y: o.g.position.y }, to: slot, t: 0 };
+    // Near its place: from there it is rolled home, the motorcycle under its roof, the bicycle to its wall.
+    const bay = !s.zone && garageOf(s), slot = !s.zone && (bay || k === "bike") && berthOf(s, k), far = slot && hypot(slot.x - at.x, slot.z - at.z);
+    if (slot && far < TIDY + 2 && ((bay && covers(bay, at, 1.2)) || far < TIDY)) { tidy = { o, from: { ...at, y: o.g.position.y }, to: slot, t: 0 }; if (slot.leans) { world().lean(o, slot.leans); o.g.rotation.z = rest({ wheel: 2, bar: 1, seat: 1, carrier: 1, trunk: o.built.grade > 0 }).tilt; tidy.tilt = o.g.rotation.z; } }
     g.save();
   }
   function rolls(dt) {
     const { o, from, to } = tidy, k = ease((tidy.t += dt / 0.8)), turn = around(to.rot - from.rot);
     o.g.position.set(from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k + world().floor(to.x, to.z, 0) * k, from.z + (to.z - from.z) * k);
     o.g.rotation.y = from.rot + turn * k;
+    // The last bit it falls against the wall.
+    if (tidy.tilt) o.g.rotation.z = tidy.tilt * (1 - ease((tidy.t - 0.7) / 0.3) ** 2);
     if (tidy.t < 1) return;
     delete o.built.loose;
     delete o.built.from;
@@ -199,7 +207,7 @@ export function createSaddle(g) {
     g.facing = on.dir + around(body.rot - on.dir) * ease(t / 0.6);
     on.tip *= Math.exp(-dt * 7);
     if (t < 1) return;
-    Object.assign(on, { way: "ride", t: 0, tip: 0 });
+    Object.assign(on, { way: "ride", t: 0, tip: 0, leaned: false });
     settle();
   }
   function settle() {
@@ -214,7 +222,7 @@ export function createSaddle(g) {
     if (on.halt) dir = null;
     const pull = dir ? { ...dir, k: min(1, g.pull()) } : null, v0 = body.v, got = ride(body, pull, dt, f, no), limit = w.edge + 1.1;
     // Off the lift and out of the garage: it belongs to the yard from now on.
-    if (got.far > 0) { on.lift = max(0, on.lift - got.far * 0.45); if (!s.zone && garageOf(s) && !o.built.loose && hypot(body.x - on.parked.x, body.z - on.parked.z) > 0.4) o.built.loose = 1; }
+    if (got.far > 0) { on.lift = max(0, on.lift - got.far * 0.45); if (!s.zone && homed(o.t) && !o.built.loose && hypot(body.x - on.parked.x, body.z - on.parked.z) > 0.4) o.built.loose = 1; }
     body.x = clamp(body.x, -limit, limit);
     body.z = clamp(body.z, -limit, limit);
     // It hangs in something, or nothing moves although he pulls: then it is lifted out of there, on this side of every wall.
@@ -279,7 +287,7 @@ export function createSaddle(g) {
     if (on.slide > 0.05) { const q = { x: body.x + sin(body.rot) * on.slide * dt, z: body.z + cos(body.rot) * on.slide * dt, rot: body.rot }; if (!bad(on.k)(q)) { body.x = q.x; body.z = q.z; } on.slide *= Math.exp(-dt * 6); }
     if (t < 1) return;
     const { o, over, m, k } = on, at = { x: body.x, z: body.z, rot: body.rot };
-    if (!s.zone && garageOf(s)) o.built.loose = 1;
+    if (!s.zone && homed(k)) o.built.loose = 1;
     keep(o, at);
     put(o, at.x, at.z, at.rot);
     // It lies there until he picks it up.
@@ -313,7 +321,7 @@ export function createSaddle(g) {
       }
     }
     if (!world().objects.includes(o)) world().set(o, at?.x ?? x, at?.z ?? z, at?.rot ?? in0);
-    if (!s.zone && garageOf(s)) o.built.loose = 1;
+    if (!s.zone && homed(k)) o.built.loose = 1;
     take(o);
     s.riding = k;
     Object.assign(on, { way: "ride", t: 0, lift: 0, tip: 0, y: world().floor(on.body.x, on.body.z, 0) });
@@ -328,13 +336,13 @@ export function createSaddle(g) {
   // ---------- in every picture ----------
   function draw(dt) {
     const { m, body, way, t } = on, turn = clamp(body.w * 0.32, -0.55, 0.55) * (abs(body.v) > 0.3 || way === "ride" ? 1 : 0.4);
-    on.turn = (on.turn || 0) + (turn - (on.turn || 0)) * min(1, dt * 12);
+    on.turn += (turn - on.turn) * min(1, dt * (on.leaned && way === "in" ? 6 : 12));
     m.g.position.set(body.x, (on.y || 0) + on.lift, body.z);
     m.g.rotation.set(0, body.rot, 0);
     m.body.rotation.z = way === "fall" ? on.over * ease(t / 0.34) * (on.k === "moto" ? 1.12 : 1.36) : on.tip - (body.lean || 0);
     m.body.position.y = way === "fall" ? 0.1 * ease(t / 0.3) : 0;
-    moves(m, on.far, way === "ride" || way === "fall" ? on.turn : on.turn * (1 - ease(t / 0.4)), on.pedal);
-    if (m.stand) m.stand.rotation.x = way === "ride" || way === "fall" ? -1.45 : way === "in" ? -1.45 * ease(t / IN) : -1.45 * (1 - ease(t / OUT));
+    moves(m, on.far, way === "ride" || way === "fall" || on.leaned ? on.turn : on.turn * (1 - ease(t / 0.4)), on.pedal);
+    if (m.stand) m.stand.rotation.x = way === "ride" || way === "fall" || on.leaned ? UP : way === "in" ? UP * ease(t / IN) : UP * (1 - ease(t / OUT));
   }
   function animate(dt) {
     hanging.animate(dt);

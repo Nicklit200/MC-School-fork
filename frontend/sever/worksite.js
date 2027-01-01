@@ -276,7 +276,7 @@ export function wallAt(W, x, z, turn) {
 }
 const inWing = (x, z) => Object.values(WINGS).some((r) => within(x, z, r, -0.05));
 // The forest around the yard: pines near the fence, others behind them, and the light between the trunks.
-function trees(b, fell = []) {
+export function trees(b, fell = []) {
   for (const [x, z] of PINES) if (!fell.some(([a, c, r]) => hypot(x - a, z - c) < r)) tree(b, x, z, { kind: "pine", k: 1.05 + rand() * 0.35, far: true });
   for (let i = 0; i < 34; i++) { const a = (i / 34) * 2 * P + rand() * 0.12, r = 27 + rand() * 9; tree(b, sin(a) * r, cos(a) * r, { kind: "pine", k: 1.2 + rand() * 0.6, far: true }); }
 }

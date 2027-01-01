@@ -8,10 +8,11 @@ import { apart, rand } from "./dice.js";
 import { Shop } from "./rigkit.js";
 
 const P = Math.PI, { sin, cos, max } = Math, wob = (n) => (rand() - 0.5) * n;
-const picture = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
+export const picture = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
 export const LOOK = {
   shed: { wall: [0x9c8a6e, 0x8a795f, 0xaa987a], low: [0x857256, 0x77664c, 0x927e60], floor: "boards", rail: 0x5c4630 },
   garage: { wall: [0x9d8f74, 0x93866b, 0xa6987d], low: [0x3a5f54, 0x35584d, 0x40675b], floor: "stone", rail: 0x3f5a50, kind: "plain" },
+  works: { wall: [0xc4cac8, 0xbac0be, 0xced4d2], low: [0x59707c, 0x526874, 0x617884], floor: "stone", rail: 0xd88a2c, kind: "plain" },
 };
 
 // ---------- pictures ----------
@@ -38,8 +39,12 @@ const stone = () => picture(1024, 1024, (c, w, h) => {
   for (const s of [0, 118]) { c.strokeStyle = "rgba(22,18,16,.13)"; c.lineWidth = 34; c.beginPath(); c.moveTo(w * 0.62 + s, h); c.quadraticCurveTo(w * 0.6 + s, h * 0.5, w * 0.74 + s, h * 0.2); c.stroke(); }
 });
 const stain = () => picture(128, 128, (c, n) => { for (let i = 0; i < 16; i++) { const x = n / 2 + wob(46), y = n / 2 + wob(40), r = 10 + rand() * 26, g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, "rgba(14,10,8,.36)"); g.addColorStop(0.7, "rgba(18,13,10,.2)"); g.addColorStop(1, "rgba(20,14,10,0)"); c.fillStyle = g; c.fillRect(0, 0, n, n); } });
-const halo = () => picture(128, 128, (c, n) => { const g = c.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); for (const [at, hue] of [[0, "rgba(255,240,205,1)"], [0.12, "rgba(255,218,150,.75)"], [0.35, "rgba(255,180,96,.26)"], [0.7, "rgba(255,150,70,.06)"], [1, "rgba(255,140,60,0)"]]) g.addColorStop(at, hue); c.fillStyle = g; c.fillRect(0, 0, n, n); });
-const ray = () => picture(64, 128, (c, w, h) => { for (let y = 0; y < h; y++) { const g = c.createLinearGradient(0, 0, w, 0), a = 0.55 * (1 - y / h) ** 1.5; g.addColorStop(0, "rgba(255,214,150,0)"); g.addColorStop(0.5, "rgba(255,220,160," + a.toFixed(3) + ")"); g.addColorStop(1, "rgba(255,214,150,0)"); c.fillStyle = g; c.fillRect(0, y, w, 1); } });
+export const halo = () => picture(128, 128, (c, n) => { const g = c.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); for (const [at, hue] of [[0, "rgba(255,240,205,1)"], [0.12, "rgba(255,218,150,.75)"], [0.35, "rgba(255,180,96,.26)"], [0.7, "rgba(255,150,70,.06)"], [1, "rgba(255,140,60,0)"]]) g.addColorStop(at, hue); c.fillStyle = g; c.fillRect(0, 0, n, n); });
+export const ray = () => picture(64, 128, (c, w, h) => { for (let y = 0; y < h; y++) { const g = c.createLinearGradient(0, 0, w, 0), a = 0.55 * (1 - y / h) ** 1.5; g.addColorStop(0, "rgba(255,214,150,0)"); g.addColorStop(0.5, "rgba(255,220,160," + a.toFixed(3) + ")"); g.addColorStop(1, "rgba(255,214,150,0)"); c.fillStyle = g; c.fillRect(0, y, w, 1); } });
+
+// The shadow of something that hangs in the air: a soft dark spot, one metre wide. keep: what has to be thrown away later.
+export const pane = (keep, map, o) => keep(new T.MeshBasicMaterial({ map: keep(map), fog: false, ...o }));
+export const blot = (keep) => { const m = new T.Mesh(keep(new T.PlaneGeometry(1, 1).rotateX(-P / 2)), pane(keep, picture(64, 64, (c, n) => { const g = c.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); for (const [at, a] of [[0, 0.95], [0.35, 0.7], [0.7, 0.22], [1, 0]]) g.addColorStop(at, "rgba(12,7,3," + a + ")"); c.fillStyle = g; c.fillRect(0, 0, n, n); }), { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.visible = false; m.renderOrder = 2; return m; };
 
 // ---------- tools ----------
 // Hanging on the wall, their upper end at the origin, flat against it.
@@ -58,7 +63,7 @@ const TOOLS = {
 export function room({ style = "garage", far = 1.95, round = 1.06, wide = 3.9, plate = false } = {}) {
   const look = LOOK[style], junk = [], keep = (v) => (junk.push(v), v), root = new T.Group(), stage = new T.Group(), z0 = -far, x0 = -wide * 0.72, x1 = wide;
   const like = (map, rough) => { const m = keep(M.metal.clone()); Object.assign(m, { map: keep(map), roughness: rough, metalness: 0 }); return m; };
-  const flat = (map, o) => keep(new T.MeshBasicMaterial({ map: keep(map), fog: false, ...o }));
+  const flat = (map, o) => pane(keep, map, o);
   apart(6203, () => {
     const b = new Shop();
     // The floor: cast stone with its joints, or boards.
@@ -153,7 +158,6 @@ export function room({ style = "garage", far = 1.95, round = 1.06, wide = 3.9, p
     root.add(bulb, beam);
     Object.assign(root.userData, { bulb, beam, sprite });
   });
-  // The shadow of something that hangs in the air: a soft dark spot, one metre wide.
-  const shade = () => { const m = new T.Mesh(keep(new T.PlaneGeometry(1, 1).rotateX(-P / 2)), flat(picture(64, 64, (c, n) => { const g = c.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); for (const [at, a] of [[0, 0.95], [0.35, 0.7], [0.7, 0.22], [1, 0]]) g.addColorStop(at, "rgba(12,7,3," + a + ")"); c.fillStyle = g; c.fillRect(0, 0, n, n); }), { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.visible = false; m.renderOrder = 2; return m; };
-  return { root, stage, shade, lamp: root.userData.lamp, bulb: root.userData.bulb, beam: root.userData.beam, sprite: root.userData.sprite, high: stage.userData.high, dispose() { for (const o of [root, stage]) { o.traverse((m) => m.isMesh && m.geometry.dispose()); o.removeFromParent(); } for (const j of junk) j.dispose(); } };
+  const shade = () => blot(keep);
+  return { root, stage, style, shade, lamp: root.userData.lamp, bulb: root.userData.bulb, beam: root.userData.beam, sprite: root.userData.sprite, high: stage.userData.high, dispose() { for (const o of [root, stage]) { o.traverse((m) => m.isMesh && m.geometry.dispose()); o.removeFromParent(); } for (const j of junk) j.dispose(); } };
 }
