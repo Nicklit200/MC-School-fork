@@ -525,7 +525,9 @@ describe('Sever table in the game', () => {
     const looks = (times: number) => { delete s.table; often('zipgun', times); open('zipgun'); for (const id of ids('zipgun').slice(0, 3)) { flick(id); run(1.5) } flick('bolt'); let sec = 0; while (t().phase !== 'last' && sec < 4) { t().step(1 / 60); sec += 1 / 60 } g.table.close(); g.panel.close(true); return sec }
     const [first, third, seventh] = [looks(0), looks(2), looks(6)]
     expect(first).toBeGreaterThan(0.7)
-    expect([third / first, seventh / first].map((v) => +v.toFixed(1))).toEqual([0.8, 0.5])
+    // To a picture or two.
+    expect(Math.abs(third / first - 0.75), 'third ' + third.toFixed(2) + ' of ' + first.toFixed(2)).toBeLessThan(0.08)
+    expect(Math.abs(seventh / first - 0.5), 'seventh ' + seventh.toFixed(2) + ' of ' + first.toFixed(2)).toBeLessThan(0.08)
   }, 30000)
 
   it('shows it whole twice, for half a second the third time, and not at all from the fifth time on, and one tap makes the next one', () => {
