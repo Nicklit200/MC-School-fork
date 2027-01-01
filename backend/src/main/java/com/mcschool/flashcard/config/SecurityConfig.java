@@ -71,7 +71,9 @@ public class SecurityConfig {
                                 "/api/v1/public/sever-notes/reader/list",
                                 "/api/v1/public/sever-notes/reader/get",
                                 "/api/v1/public/sever-notes/reader/done",
-                                "/api/v1/public/sever-notes/reader/code").permitAll()
+                                "/api/v1/public/sever-notes/reader/code",
+                                "/api/v1/public/sever-notes/reader/drop",
+                                "/api/v1/public/sever-notes/reader/phones/forget").permitAll()
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/public/trial-leads/**", "/api/v1/public/site-visits/**").permitAll()
                         // These two read-only routes validate expiry, file kind, revision and HMAC themselves.
                         .requestMatchers(HttpMethod.GET,

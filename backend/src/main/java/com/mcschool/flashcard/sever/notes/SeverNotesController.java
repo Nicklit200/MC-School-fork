@@ -1,7 +1,6 @@
 package com.mcschool.flashcard.sever.notes;
 
 import com.mcschool.flashcard.auth.AuthenticatedUser;
-import com.mcschool.flashcard.auth.LoginThrottle;
 import com.mcschool.flashcard.racer.RacerController;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
@@ -73,6 +72,8 @@ public class SeverNotesController {
 
     public record One(String id, String said) {}
 
+    public record Forgotten(int phones) {}
+
     // ---------- he himself ----------
 
     @PostMapping("/sever-notes")
@@ -101,13 +102,13 @@ public class SeverNotesController {
     @PostMapping("/public/sever-notes/pair")
     public ResponseEntity<Paired> pair(HttpServletRequest request) throws IOException {
         Code code = read(request, FEW, Code.class);
-        String address = LoginThrottle.addressOf(request);
-        if (!guesses.mayTry(address, Instant.now())) {
+        // What is no code at all uses nothing up.
+        if (!SeverNotes.looksRight(code.code())) throw nothing();
+        if (!guesses.mayTry(Instant.now())) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many wrong codes, try again later");
         }
         String token = notes.pair(code.code(), device(request.getHeader(HttpHeaders.USER_AGENT)))
                 .orElseThrow(SeverNotesController::nothing);
-        guesses.right(address);
         return paired(token, request);
     }
 
@@ -174,7 +175,26 @@ public class SeverNotesController {
     @PostMapping("/public/sever-notes/reader/code")
     public SeverNotes.Code code(@RequestHeader(name = "X-Sever-Reader", required = false) String key) {
         developer(key);
-        return notes.newCode();
+        SeverNotes.Code code = notes.newCode();
+        guesses.fresh();
+        return code;
+    }
+
+    /** A note that should never have been spoken: gone at once, with everything that came with it. */
+    @PostMapping("/public/sever-notes/reader/drop")
+    public Kept drop(@RequestHeader(name = "X-Sever-Reader", required = false) String key, HttpServletRequest request)
+            throws IOException {
+        developer(key);
+        UUID id = id(read(request, FEW, One.class));
+        if (!notes.drop(id)) throw nothing();
+        return new Kept(id);
+    }
+
+    /** No phone is his any more, and no code that is still on its way makes one: for a phone that is lost or sold. */
+    @PostMapping("/public/sever-notes/reader/phones/forget")
+    public Forgotten forget(@RequestHeader(name = "X-Sever-Reader", required = false) String key) {
+        developer(key);
+        return new Forgotten(notes.forgetPhones());
     }
 
     private void developer(String key) {

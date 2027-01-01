@@ -21,31 +21,33 @@ class SeverNotesRulesTest {
     private static final byte[] JPEG = {(byte) 0xff, (byte) 0xd8, (byte) 0xff, 1};
     private static final Instant NOON = Instant.parse("2027-01-01T12:00:00Z");
 
+    /** Twenty children who each try ten codes out of curiosity do not keep him out. */
     @Test
-    void tenWrongCodesAnHourFromOneAddress() {
+    void whoeverIsCuriousKeepsNobodyOut() {
         CodeGuesses guesses = new CodeGuesses();
-        for (int i = 0; i < 10; i++) assertThat(guesses.mayTry("a", NOON.plusSeconds(i))).isTrue();
-        assertThat(guesses.mayTry("a", NOON.plusSeconds(20))).isFalse();
-        assertThat(guesses.mayTry("b", NOON.plusSeconds(20))).isTrue();
-        // Being refused does not make it longer.
-        assertThat(guesses.mayTry("a", NOON.plusSeconds(3598))).isFalse();
-        assertThat(guesses.mayTry("a", NOON.plusSeconds(3602))).isTrue();
+        for (int i = 0; i < 200; i++) assertThat(guesses.mayTry(NOON.plusSeconds(i))).isTrue();
+        assertThat(guesses.mayTry(NOON.plusSeconds(300))).isTrue();
     }
 
     @Test
-    void aRightCodeForgivesTheWrongOnesBeforeIt() {
+    void aCodeCannotBeFoundByTrying() {
         CodeGuesses guesses = new CodeGuesses();
-        for (int i = 0; i < 9; i++) guesses.mayTry("a", NOON);
-        guesses.right("a");
-        for (int i = 0; i < 10; i++) assertThat(guesses.mayTry("a", NOON)).isTrue();
+        for (int i = 0; i < CodeGuesses.ALTOGETHER; i++) assertThat(guesses.mayTry(NOON)).isTrue();
+        assertThat(guesses.mayTry(NOON)).isFalse();
+        // Being refused does not make it longer, and after the life of a code it begins again.
+        assertThat(guesses.mayTry(NOON.plus(CodeGuesses.WINDOW).minusSeconds(1))).isFalse();
+        assertThat(guesses.mayTry(NOON.plus(CodeGuesses.WINDOW).plusSeconds(1))).isTrue();
+        // One in twenty thousand, for somebody who does nothing else for a day.
+        assertThat(CodeGuesses.ALTOGETHER * 20_000L).isLessThanOrEqualTo(100_000_000L);
     }
 
     @Test
-    void aNewAddressForEveryTryHelpsNobody() {
+    void aNewCodeOpensTheDoorAgainAtOnce() {
         CodeGuesses guesses = new CodeGuesses();
-        for (int i = 0; i < CodeGuesses.ALTOGETHER; i++) assertThat(guesses.mayTry("address " + i, NOON)).isTrue();
-        assertThat(guesses.mayTry("one more", NOON)).isFalse();
-        assertThat(guesses.mayTry("one more", NOON.plus(CodeGuesses.WINDOW).plusSeconds(1))).isTrue();
+        for (int i = 0; i <= CodeGuesses.ALTOGETHER; i++) guesses.mayTry(NOON);
+        assertThat(guesses.mayTry(NOON)).isFalse();
+        guesses.fresh();
+        assertThat(guesses.mayTry(NOON)).isTrue();
     }
 
     @Test

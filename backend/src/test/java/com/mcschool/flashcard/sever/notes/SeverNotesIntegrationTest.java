@@ -53,6 +53,7 @@ class SeverNotesIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private JdbcTemplate db;
     @Autowired private SeverNotes notes;
+    @Autowired private CodeGuesses guesses;
     @Autowired private ObjectMapper json;
     private int recordings;
 
@@ -84,6 +85,7 @@ class SeverNotesIntegrationTest {
     @BeforeEach
     void empty() {
         db.execute("TRUNCATE TABLE sever_notes, sever_note_phones, sever_note_codes");
+        guesses.fresh();
     }
 
     // ---------- who may what ----------
@@ -124,7 +126,8 @@ class SeverNotesIntegrationTest {
 
     @Test
     void nothingIsThereForGetAndNothingBesidesTheseRoutes() throws Exception {
-        for (String route : List.of("", "/pair", "/me", "/reader/list", "/reader/get", "/reader/done", "/reader/code")) {
+        for (String route : List.of("", "/pair", "/me", "/reader/list", "/reader/get", "/reader/done", "/reader/code",
+                "/reader/drop", "/reader/phones/forget")) {
             assertThat(mvc.perform(get(LINK + route).header("X-Sever-Reader", KEY)).andReturn().getResponse().getStatus())
                     .as(route).isEqualTo(401);
         }
@@ -138,16 +141,15 @@ class SeverNotesIntegrationTest {
     void aCodeMakesAPhoneHisOnceAndForGood() throws Exception {
         String code = code();
         assertThat(code).matches("[0-9]{8}");
-        MockHttpServletResponse pairing = pair(code, "pairs");
+        MockHttpServletResponse pairing = pair(code);
         assertThat(pairing.getStatus()).isEqualTo(200);
         assertThat(pairing.getContentAsString()).isEqualTo("{\"paired\":true}");
         assertThat(pairing.getHeader("Set-Cookie")).startsWith("sever_phone=").contains("; Path=/api/v1/public/sever-notes;")
                 .contains("Max-Age=34560000").contains("; Secure").contains("; HttpOnly").contains("; SameSite=Strict");
         Cookie phone = phone(pairing);
 
-        // The same code again, from the same address or another one: worth nothing any more.
-        assertThat(pair(code, "pairs").getStatus()).isEqualTo(404);
-        assertThat(pair(code, "another").getStatus()).isEqualTo(404);
+        // The same code again: worth nothing any more.
+        assertThat(pair(code).getStatus()).isEqualTo(404);
 
         MockHttpServletResponse me = call(post(LINK + "/me").cookie(phone).header("Origin", "http://localhost:5173"), Map.of());
         assertThat(me.getContentAsString()).isEqualTo("{\"paired\":true}");
@@ -169,22 +171,57 @@ class SeverNotesIntegrationTest {
     void anOldCodeAndNoCodeAreWorthNothing() throws Exception {
         String code = code();
         db.update("UPDATE sever_note_codes SET expires_at = now() - interval '1 second'");
-        assertThat(pair(code, "old").getStatus()).isEqualTo(404);
+        assertThat(pair(code).getStatus()).isEqualTo(404);
         for (String wrong : List.of("", "1234567", "123456789", "1234 678", "１２３４５６７８")) {
-            assertThat(pair(wrong, "old").getStatus()).as(wrong).isEqualTo(404);
+            assertThat(pair(wrong).getStatus()).as(wrong).isEqualTo(404);
         }
-        assertThat(call(post(LINK + "/pair").header("X-Forwarded-For", "old"), Map.of()).getStatus()).isEqualTo(404);
+        assertThat(call(post(LINK + "/pair"), Map.of()).getStatus()).isEqualTo(404);
         Duration life = Duration.between(Instant.now(), Instant.parse(read("code", Map.of()).get("until").asString()));
         assertThat(life).isBetween(Duration.ofHours(23), Duration.ofHours(24).plusMinutes(1));
     }
 
+    /** Somebody tries codes as fast as he can: the right one gets him in, if it is asked for before that, and a new one at once. */
     @Test
-    void afterTenWrongCodesEvenTheRightOneHasToWait() throws Exception {
-        String code = code();
-        String wrong = code.equals("00000000") ? "00000001" : "00000000";
-        for (int i = 0; i < 10; i++) assertThat(pair(wrong, "guesser, 10.0.0.1").getStatus()).isEqualTo(404);
-        assertThat(pair(code, "guesser, 10.0.0.1").getStatus()).isEqualTo(429);
-        assertThat(pair(code, "he himself, 10.0.0.1").getStatus()).isEqualTo(200);
+    void wrongCodesKeepHimOutOnlyUntilThereIsANewOne() throws Exception {
+        String code = code(), wrong = code.equals("00000000") ? "00000001" : "00000000";
+        for (int i = 0; i < 20; i++) assertThat(pair(wrong).getStatus()).isEqualTo(404);
+        for (int i = 20; i < CodeGuesses.ALTOGETHER; i++) guesses.mayTry(Instant.now());
+        assertThat(pair(code).getStatus()).isEqualTo(429);
+        // What is no code at all is told so without being counted.
+        assertThat(pair("12").getStatus()).isEqualTo(404);
+        assertThat(pair(code()).getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void onlyTheNewestCodeIsGood() throws Exception {
+        String first = code(), second = code();
+        assertThat(pair(first).getStatus()).isEqualTo(404);
+        assertThat(pair(second).getStatus()).isEqualTo(200);
+    }
+
+    /** His phone is lost or sold. */
+    @Test
+    void phonesCanBeTakenBackAndCodesWithThem() throws Exception {
+        Cookie phone = phone(pair(code()));
+        assertThat(call(post(LINK).cookie(phone), note()).getStatus()).isEqualTo(201);
+        String open = code();
+        assertThat(read("phones/forget", Map.of()).get("phones").asInt()).isEqualTo(1);
+        assertThat(call(post(LINK).cookie(phone), note()).getStatus()).isEqualTo(404);
+        assertThat(call(post(LINK + "/me").cookie(phone), Map.of()).getContentAsString()).isEqualTo("{\"paired\":false}");
+        assertThat(pair(open).getStatus()).isEqualTo(404);
+        // What he has said before is still there.
+        assertThat(count("sever_notes")).isEqualTo(1);
+    }
+
+    @Test
+    void aNoteThatShouldNeverHaveBeenSpokenIsGoneAtOnce() throws Exception {
+        UUID wrong = send(note()), good = send(note());
+        assertThat(read("drop", Map.of("id", wrong)).get("id").asString()).isEqualTo(wrong.toString());
+        assertThat(kept()).containsExactly(good);
+        for (Object id : List.of(wrong, "x", "")) {
+            assertThat(call(post(LINK + "/reader/drop").header("X-Sever-Reader", KEY), Map.of("id", id)).getStatus()).isEqualTo(404);
+        }
+        assertThat(kept()).containsExactly(good);
     }
 
     // ---------- the developer ----------
@@ -192,7 +229,7 @@ class SeverNotesIntegrationTest {
     @Test
     void onlyTheKeyOfTheDeveloperReads() throws Exception {
         UUID id = send(note());
-        for (String route : List.of("list", "get", "done", "code")) {
+        for (String route : List.of("list", "get", "done", "code", "drop", "phones/forget")) {
             for (String key : new String[] {null, "", "wrong", SeverNotes.hash(KEY)}) {
                 MockHttpServletRequestBuilder request = post(LINK + "/reader/" + route)
                         .with(as(FullVersionTeachers.OWNER, Role.TEACHER));
@@ -343,8 +380,8 @@ class SeverNotesIntegrationTest {
         return read("code", Map.of()).get("code").asString();
     }
 
-    private MockHttpServletResponse pair(String code, String address) throws Exception {
-        return call(post(LINK + "/pair").header("X-Forwarded-For", address).header("Origin", "https://mindcrafti.de")
+    private MockHttpServletResponse pair(String code) throws Exception {
+        return call(post(LINK + "/pair").header("Origin", "https://mindcrafti.de")
                 .header("User-Agent", "Mozilla/5.0 (iPhone)"), Map.of("code", code));
     }
 
