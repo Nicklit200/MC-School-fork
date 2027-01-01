@@ -351,7 +351,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
   }
   // The flare hisses: louder the nearer he is, and from its side.
   let hissAt = 0;
-  function fizz() { const p = run.pack, d = p ? Math.hypot(p.m - run.m, p.x - run.x) : 99; if (d < 16 && run.t > hissAt) { hissAt = run.t + 0.3; play("flare", (1 - d / 16) ** 1.5, undefined, Math.max(-0.8, Math.min(0.8, (p.x - run.x) / 4))); } }
+  function fizz() { const p = run.pack, d = Math.hypot(p.m - run.m, p.x - run.x); if (!p.got && p.m - run.m > 8 && p.m - run.m < feel.appear * 1.5) teach("pack", packed ? "Красный дым: ваш рюкзак. Пробегите рядом" : "Красный дым: ваши вещи. Пробегите рядом"); if (d < 16 && run.t > hissAt) { hissAt = run.t + 0.3; play("flare", (1 - d / 16) ** 1.5, undefined, Math.max(-0.8, Math.min(0.8, (p.x - run.x) / 4))); } }
   // On wheels the wind blows in his ears, and somebody who runs beside him can be heard breathing.
   let gustAt = 1.5;
   function rush() {

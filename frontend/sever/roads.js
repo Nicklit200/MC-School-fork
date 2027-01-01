@@ -3,7 +3,7 @@
 import { WILD, act, cells, dice, lay, scatter, stroll, widthAt } from "./crowd.js";
 import { SOFT, alight, break8, bumped, plough, runOver } from "./ramming.js";
 import { beginChase, ridden, stepChase } from "./chase.js";
-import { grabs, stand } from "./wayside.js";
+import { grabs, room, stand } from "./wayside.js";
 
 // How a run on foot feels. Metres and seconds. side: how far he can go to each side of the middle, ease: until he is at full
 // speed sideways, brake: until he stands again. appear: a silhouette, clear: everything can be seen, heard: how far a
@@ -327,7 +327,7 @@ export function startRun(s, road, back = false, seed = 1, { by = "", knife = fal
     stroll(run, road, feel, from);
   }
   if (feel.chase) beginChase(run, road, feel, first);
-  if (pack) run.pack = stand(run, road, pack);
+  if (pack) { run.pack = stand(run, road, pack); room(run, run.foes); }
   ahead(run, road, feel);
   return run;
 }
@@ -342,6 +342,7 @@ function ahead(run, road, feel) {
     const from = Math.max(run.m, run.next - feel.lay) - 1;
     for (const f of run.near) if (f.state !== "down" && f.z > from) run.alive++;
     lay(run, road, feel);
+    room(run);
   }
 }
 

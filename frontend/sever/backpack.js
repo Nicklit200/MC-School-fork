@@ -48,6 +48,8 @@ export function createBackpack(g) {
       clear();
       if (!isHere(s)) return;
       const { at } = s.fallen;
+      // He sees the smoke as he comes in, and knows what it is.
+      if (!at.out && s.zone) g.smoke(!!lookOf(s.fallen));
       if (at.seed && at.seed !== s.wild?.seed) { const [x, z] = g.world.start, q = { x, z, l: 0 }; s.fallen.at = { ...hereOf(s, beside(q, { x: 0, z: 0 }, 5.5)), ...(at.out ? { out: 1 } : {}) }; }
       else if (s.zone || g.world.blocked(at.x, at.z, 0.2, null, at.l)) g.unstick(at);
       put();

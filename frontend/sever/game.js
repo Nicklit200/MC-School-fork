@@ -1608,6 +1608,8 @@ function comeTo() {
   if (home?.moved.length || home?.lack.length) brought(home);
   else banner("Дом", ZONES[0].name);
   laden = 0.45;
+  // The first time he thinks of what he has left out there. Later he knows where to look for it.
+  if (s.fallen && !s.count["told:stray"]) { s.count["told:stray"] = 1; setTimeout(() => speak(stray.lookOf(s.fallen) ? "Рюкзак остался там. Он отмечен на карте." : "Вещи остались там. Они отмечены на карте."), 3200); }
   changed(true);
   veil.className = "";
 }
@@ -2240,7 +2242,7 @@ function rest() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = o
 // What he had no room for out there lies on the ground, see dropped.js.
 const dropped = createDropped({ s, play, fail, changed, gain, finish: (o) => finish(o), give: (k, n, w) => give(s, k, n, w), get facing() { return facing; }, get world() { return world; } });
 // The backpack he has lost, see backpack.js.
-const backpack = createBackpack({ s, play, changed, unstick: (p) => unstick(p), finish: (o) => finish(o), had: () => tally(s.bag), onwards: (had) => onwards(had), full() { fail("Ваш инвентарь полон"); setAuto(false); }, get panel() { return panel; }, get world() { return world; } });
+const backpack = createBackpack({ s, play, changed, unstick: (p) => unstick(p), finish: (o) => finish(o), had: () => tally(s.bag), onwards: (had) => onwards(had), full() { fail("Ваш инвентарь полон"); setAuto(false); }, smoke: (pack) => setTimeout(() => { if (backpack.mark() && !paused && combat <= 0 && dist(backpack.mark()) > 3) speak(pack ? "Красный дым. Там мой рюкзак." : "Красный дым. Там мои вещи."); }, 3000), get panel() { return panel; }, get world() { return world; } });
 // The rare parts of the bicycle and the moment he finds one, see parts.js.
 const parts = createParts({ s, play, speak, changed, bring, burst, fail, art: (k) => panel.art(k), toward: (k) => toward(k), float: (text, cls, k) => float(s, text, cls, k), gain, marks: () => cars.grom, task: () => current(s)?.tasks[0].key, busy: () => !!panel.mode || placing || away || !!runner, get world() { return world; } });
 // The window of the base, and how a part of the house grows, see basewin.js and growth.js.
@@ -4070,7 +4072,7 @@ function news() {
   // His yard has become one great house: everything he had built is a part of it.
   if (estate) { list.push(["home", "Двор стал одним большим домом, всё построенное теперь его части. Новые комнаты растут сами: нажмите кнопку с домиком."]); if (estate.length) list.push(["home", "Стены и полки разобрали. На склад вернулось: " + estate.sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => ITEMS[k].name.toLowerCase() + ", " + n).join("; ") + (estate.length > 4 ? " и ещё" : "") + "."]); }
   if (died) list.push(["home", BROUGHT + ". " + LEFT + "."]);
-  if (death) list.push(["zombie", "Кто погиб вне дома, теряет теперь всё из рюкзака. Что в руках и на себе, остаётся."]);
+  if (death) list.push(["zombie", "Погибнете вне дома, и рюкзак останется там, под красным дымом. Его можно забрать."]);
   if (pack) list.push(["home", "Рюкзаки стали меньше. Что не влезло, лежит дома на полках."]);
   if (fog) list.push(["zombie", "На дорогах снова толпы зомби. Открытые места открыты."]);
   if (ride) list.push(["bike", NEWS]);

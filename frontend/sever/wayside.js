@@ -6,6 +6,8 @@ export const REACH = { foot: 1.3, wheels: 1.8 };
 // It stands so far beside the middle at most, wherever he fell: there he gets at it on everything he rides. And not so near to either end
 // that he sees it only when he is past it.
 const ASIDE = 2.4, NEAR = 1, END = { foot: 14, wheels: 36 };
+// Nobody stands right at it: so far to both sides there is room for whoever wants to take it.
+const ROOM = 2.1;
 
 // Is the spot free, and can he run straight at it? Something high right before it would hide it, and whoever runs there does not get there.
 const free = (things, x, m) => things.every((o) => {
@@ -21,6 +23,11 @@ export function stand(run, road, at) {
     for (const k of [x, s * NEAR, s * ASIDE, -x, -s * ASIDE]) if (free(run.things, k, z)) return { m: z, x: k, got: false };
   }
   return { m, x, got: false };
+}
+// Whoever would wait on top of it waits a step farther aside. list: those who are not in sight yet.
+export function room(run, list = run.near) {
+  const p = run.pack;
+  if (p && !p.got) for (const f of list) if (f.state === "hidden" && abs(f.z - p.m) < 1.8 && abs(f.x - p.x) < ROOM) f.x = p.x + (sign(f.x - p.x) || 1) * ROOM;
 }
 // Has he come near enough in this step? x0, m0: where he was before it. True once, and from then on he has it.
 export function grabs(run, x0, m0) {

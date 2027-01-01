@@ -422,7 +422,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     blade.position.set(0.27 * wide - hit * 0.2, -0.17 + hit * 0.05 + Math.sin(clock * 9) * 0.006, -0.5 - hit * 0.24);
     blade.rotation.set(0.5 - hit * 0.35, 0.35 + hit * 0.2, 0);
     if (ride && !dead) fallen = Math.max(fallen, ride.move(run, dt, clock, { left, right }));
-    if (!dead) lost?.move(run, dt, { left, right, busy: !!dash || fallen > 0.4 });
+    lost?.move(run, dt, { left, right, busy: !!dash || !!dead || fallen > 0.4 });
     mob?.move(run, dt, clock);
   }
   const A = new T.Vector3(), B = new T.Vector3();

@@ -12,6 +12,8 @@ import { ROADS, finishRun, startRun, stepRun } from '../../sever/roads.js'
 // @ts-ignore
 import { spoils, unload } from '../../sever/stock.js'
 // @ts-ignore
+import * as wheels from '../../sever/wheels.js'
+// @ts-ignore
 import { ITEMS, STAYS } from '../../sever/data.js'
 
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
@@ -115,6 +117,17 @@ describe('Sever: the backpack lies where he fell', () => {
     expect([there.fallen.at, there.fallen.back.k, has(there.fallen.list)]).toEqual([{ zone: 4, x: 5, z: 5, l: 0 }, 'pack', [['chain', 1], ['log', 2]]])
   })
 
+  it('a whole engine in it does not lie in its old place once more', () => {
+    // The luck of this outing says that it lies there.
+    const trips = Array.from({ length: 999 }, (_, i) => i).find((i) => wheels.lucky({ trips: i }, 'block'))!, s = game({ zone: 10, trips })
+    expect(wheels.lies(s, 'block')).toBe(true)
+    s.bag[0] = inv.make('block')
+    inv.afterDeath(s)
+    expect([wheels.lies(s, 'block'), s.fallen.list[0].k]).toEqual([false, 'block'])
+    delete s.fallen
+    expect(wheels.lies(s, 'block')).toBe(true)
+  })
+
   it('what lies in his own yard is never lost: it goes onto the shelves', () => {
     const s = goods(game({ chest: Array(15).fill(null), fallen: { at: { zone: 0, x: 1, z: 1, l: 0, out: 1 }, back: { k: 'pack', n: 1 }, list: [{ k: 'chain', n: 1 }] } }), { log: 2 })
     inv.afterDeath(s, true, { road: 'bor', m: 80, x: 0, spot: 'pine1' })
@@ -157,6 +170,14 @@ describe('Sever: the backpack beside the road', () => {
     const { r, seen } = run(ROADS.bor, false, { by: 'foot' }, (p) => p.x - Math.sign(p.x) * 2.6)
     expect([seen, r.pack.got, r.state]).toEqual([[], false, 'done'])
     expect([wayside.REACH.foot, wayside.REACH.wheels]).toEqual([1.3, 1.8])
+  })
+
+  it('nobody waits right on top of it: to both sides there is room for whoever takes it', () => {
+    for (const [id, by] of [['bor', 'foot'], ['quarry', 'foot'], ['depot', 'bike'], ['farm', 'moto']] as const) for (let seed = 1; seed < 12; seed++) {
+      const r = startRun({}, ROADS[id], seed % 2 === 0, seed, { by, hp: 1e9, max: 1e9, pack: { m: 60 + seed * 23, x: 1.6 } }), p = r.pack
+      // As he comes nearer, piece by piece: whoever is not in sight yet keeps away from it.
+      for (let i = 0; i < 60 * 90 && r.state === 'run' && r.m < p.m - 30; i++) { r.hp = r.max; stepRun(r, {}); for (const f of r.near) if (f.state === 'hidden' && Math.abs(f.z - p.m) < 1.7) expect(Math.abs(f.x - p.x), id + seed + f.do).toBeGreaterThan(2.05) }
+    }
   })
 
   it('a run without it knows nothing of it', () => {
