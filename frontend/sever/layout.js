@@ -18,6 +18,10 @@ const SIDES = [0, 0, 0, 1, 1, 3, 3, 2];
 // How much room everything needs, measured from its middle, and what a hand has to reach.
 const BIG = { tree: 0.44, birch: 0.36, oak: 0.6, maple: 0.5, rock: 0.95, ore: 0.9, copper: 0.9, coal: 0.9, lead: 0.9, sulfur: 0.9, titan: 0.9, crate: 0.6 }, WIDE = { tree: 2.3, birch: 2.2, oak: 3, maple: 2.7 };
 
+// Between two things he either walks with ease or there is no gap at all: closer than SHUT it is one piece, and nothing may lie between
+// that and EASY. HALF: how far what grows or lies there reaches from its middle at most. severRoom.test.ts measures all of it.
+const SHUT = 0.1, EASY = 0.97, HALF = { tree: 0.4, birch: 0.33, oak: 0.56, maple: 0.47, rock: 0.99, ore: 0.75, copper: 0.82, coal: 0.87, lead: 0.94, sulfur: 0.88, titan: 0.94, crate: 0.51 };
+
 // The sheet before anything stands on it. sx: where he comes in, metres from the middle of the lower edge.
 export function lay(w, E) {
   const dice = random(w.seed), q = SIDES[floor(dice() * SIDES.length)], m = dice() < 0.5 ? -1 : 1, [c, s] = QUARTER[q], sx = dice() * 11 - 5.5;
@@ -64,7 +68,7 @@ function open(sheet, W, paint, w, s, mood = {}) {
     smoke(x, z, k = 1, dark = false, y = 0.3) { const [X, Z] = to(x, z); wild.smokes.push({ x: X, y, z: Z, k, dark }); },
     // ---------- what stops somebody ----------
     box(x, z, hw, hd, t = 0, o = {}) { const [X, Z] = to(x, z); W.solids.push({ x: X, z: Z, hw, hd, turn: turn(t), h: 0.9, ...o }); },
-    round(x, z, q, o = {}) { const [X, Z] = to(x, z); W.solids.push({ x: X, z: Z, hw: q, hd: q, turn: 0, h: 1.2, ...o, test: (a, c, e) => hypot(a - X, c - Z) < q + e }); },
+    round(x, z, q, o = {}) { const [X, Z] = to(x, z); W.solids.push({ x: X, z: Z, hw: q, hd: q, turn: 0, h: 1.2, ...o, round: q, test: (a, c, e) => hypot(a - X, c - Z) < q + e }); },
     // ---------- ways ----------
     // keep: so far from its middle nothing big grows.
     path(pts, wide, { ch = 2, soft = 1, keep = wide / 2 + 0.5 } = {}) { paint.road(ch, pts.map((p) => to(...p)), wide, soft); ways.push({ list: line(pts, 0.9), r: keep }); },
@@ -79,13 +83,16 @@ function open(sheet, W, paint, w, s, mood = {}) {
     cutting(pts, half, gaps, { rim = 0.34, wall = 0, fill = 0.02 } = {}) {
       const mid = line(pts, 0.7), wide = mid.map((p, i) => half * (1 + sin(i * 0.55 + pts[0][1]) * 0.09)), side = (i, k) => [mid[i][0] + cos(mid[i][2]) * k, mid[i][1] - sin(mid[i][2]) * k];
       this.hole([...mid.map((_, i) => side(i, wide[i] + rim)), ...mid.map((_, i) => side(i, -wide[i] - rim)).reverse()]);
-      const open2 = (p) => gaps.some(([x, q]) => abs(p[0] - x) < q);
-      for (let i = 0; i < mid.length - 1; ) {
-        if (open2(mid[i])) { i++; continue; }
+      // A crossing is as wide as it says: the line gets a point of its own where each of them begins and ends.
+      const open2 = (p) => gaps.some(([x, q]) => abs(p[0] - x) < q - 1e-6), edge = mid.flatMap((p, i) => { const n = mid[i + 1], cuts = n ? gaps.flatMap(([x, q]) => [x - q, x + q]).filter((v) => (v - p[0]) * (v - n[0]) < 0).sort((u, v) => abs(u - p[0]) - abs(v - p[0])) : []; return [[p[0], p[1], wide[i]], ...cuts.map((v) => [v, p[1] + ((n[1] - p[1]) * (v - p[0])) / (n[0] - p[0]), wide[i]])]; });
+      for (let i = 0; i < edge.length - 1; ) {
+        if (open2(edge[i])) { i++; continue; }
         let j = i + 1;
-        while (j < mid.length - 1 && j < i + 3 && !open2(mid[j])) j++;
-        const a = mid[i], c = mid[j], l = hypot(c[0] - a[0], c[1] - a[1]);
-        if (abs(a[0]) < E + 2 || abs(c[0]) < E + 2) this.box((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, max(wide[i], wide[j]) + fill, l / 2 + 0.12, atan2(c[0] - a[0], c[1] - a[1]), { h: 0.05 });
+        while (j < edge.length - 1 && j < i + 3 && !open2(edge[j]) && !gaps.some(([x]) => (edge[j - 1][0] - x) * (edge[j][0] - x) < 0)) j++;
+        const a = edge[i], c = edge[j], l = hypot(c[0] - a[0], c[1] - a[1]);
+        // From one side of a crossing to the other there is nothing.
+        if (open2(c) || gaps.some(([x]) => (a[0] - x) * (c[0] - x) < 0)) { i = j; continue; }
+        if (abs(a[0]) < E + 2 || abs(c[0]) < E + 2) this.box((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, max(a[2], c[2]) + fill, l / 2 + 0.12, atan2(c[0] - a[0], c[1] - a[1]), { h: 0.05 });
         i = j;
       }
       const run = (x) => { let k = 0; for (let i = 0; i < mid.length; i++) if (abs(mid[i][0] - x) < abs(mid[k][0] - x)) k = i; return mid[k][1]; };
@@ -177,6 +184,7 @@ function open(sheet, W, paint, w, s, mood = {}) {
     prize(name, x, z, t, o) { this.put(name, x, z, t, { ...o, prize: 1 }); },
     settle(land, look) {
       // In the dark a lamp burns where he comes in, and he sees at once what kind of place it is.
+      wedge(L, w);
       if (mood.dark && !look.mine) for (const q of [2.4, -2.8, 3.4]) if (this.bare(sx + q, start[1] - 2.8, 0.3)) { this.lamp(sx + q, start[1] - 2.8, 1.6); break; }
       fill(L, land, look, { ways, kept, nooks, placed, s, w });
     },
@@ -206,6 +214,57 @@ function gapTo(o, X, Z) {
   if (o.test) { if (o.test(X, Z, 0)) return 0; for (const q of [0.3, 0.6, 1, 1.5, 2.2, 3.2]) if (o.test(X, Z, q)) return q * 0.85; return 99; }
   const c = cos(o.turn || 0), s = sin(o.turn || 0), dx = X - o.x, dz = Z - o.z;
   return hypot(max(0, abs(dx * c - dz * s) - o.hw), max(0, abs(dx * s + dz * c) - o.hd));
+}
+
+// Where two things leave a gap in which he would only get stuck a few stones lie, as if they had rolled there. Not in a house, not where
+// one goes in, and never across a brook or a trench: there it is a ford.
+function wedge(L, w) {
+  const { W, back } = L, list = [...W.solids.filter((o) => !o.l && !o.pass), ...W.walls.filter((o) => !o.l)], much = (o) => hypot(o.hw, o.hd), ditch = (o) => o.h === 0.05;
+  // How far a point is from it, as exactly as it can be asked.
+  const gap = (o, x, z) => { if (!o.test) return gapTo(o, x, z); if (o.round) return max(0, hypot(x - o.x, z - o.z) - o.round); if (!o.test(x, z, EASY)) return 9; let a = 0, c = EASY; for (let i = 0; i < 7; i++) { const m = (a + c) / 2; if (o.test(x, z, m)) c = m; else a = m; } return c; };
+  const rim = (o) => {
+    if (o.round) return Array.from({ length: 16 }, (_, i) => [o.x + cos(i * P / 8) * o.round, o.z + sin(i * P / 8) * o.round]);
+    if (o.test) return Array.from({ length: 40 }, (_, i) => { const a = i * P / 20; let q = much(o) + 0.2; while (q > 0 && !o.test(o.x + cos(a) * q, o.z + sin(a) * q, 0)) q -= 0.1; return [o.x + cos(a) * q, o.z + sin(a) * q]; });
+    const c = cos(o.turn || 0), s = sin(o.turn || 0), out = [], side = (x0, z0, x1, z1) => { const n = max(1, ceil(hypot(x1 - x0, z1 - z0) / 0.3)); for (let i = 0; i < n; i++) { const u = x0 + ((x1 - x0) * i) / n, v = z0 + ((z1 - z0) * i) / n; out.push([o.x + u * c + v * s, o.z - u * s + v * c]); } };
+    side(-o.hw, -o.hd, o.hw, -o.hd); side(o.hw, -o.hd, o.hw, o.hd); side(o.hw, o.hd, -o.hw, o.hd); side(-o.hw, o.hd, -o.hw, -o.hd);
+    return out;
+  };
+  const rims = new Map(), of = (o) => rims.get(o) || (rims.set(o, rim(o)), rims.get(o)), laid = [];
+  const drop = (X, Z, r) => { const [x, z] = back(X, Z); laid.push([X, Z, r]); apart((w.seed % 9973) + 31 + laid.length, () => L.stone(x, z, r * 1.12)); L.round(x, z, r, { h: 0.6 }); list.push(W.solids.at(-1)); };
+  // A stone may come to lie too close to something else: then there is another one between them.
+  for (let from = 0, turn = 0; turn < 9 && from < list.length; turn++) {
+    const all = list.length;
+    for (let i = 0; i < all; i++) for (let j = max(i + 1, from); j < all; j++) {
+      const a = list[i], c = list[j];
+      if (hypot(a.x - c.x, a.z - c.z) > much(a) + much(c) + EASY || (ditch(a) && ditch(c)) || (a.line && a.line === c.line)) continue;
+      const ways = [...of(a).map(([x, z]) => [gap(c, x, z), x, z, c]), ...of(c).map(([x, z]) => [gap(a, x, z), x, z, a])].sort((p, q) => p[0] - q[0]), least = ways[0][0];
+      if (least <= SHUT || least >= EASY) continue;
+      for (const [d, x, z, o] of ways) {
+        if (d > least + 0.04) break;
+        // Half way from the one to the other.
+        const e = 0.02, u = gap(o, x + e, z) - gap(o, x - e, z), v = gap(o, x, z + e) - gap(o, x, z - e), n = hypot(u, v) || 1, X = x - (u / n) * d / 2, Z = z - (v / n) * d / 2;
+        // It never comes through a wall.
+        const r = min(d / 2 + 0.05, ...W.rooms.filter((R) => !R.l).map((R) => hypot(max(0, R.r[0] - X, X - R.r[2]), max(0, R.r[1] - Z, Z - R.r[3])) + 0.1));
+        if (laid.some((q) => hypot(q[0] - X, q[1] - Z) < q[2]) || W.roomAt(X, Z, 0) || W.doors.some((q) => !q.l && hypot(q.x - X, q.z - Z) < 1.3)) continue;
+        // Something else lies between them, the wall of a wagon for example.
+        if (list.some((q) => { if (q !== a && q !== c && hypot(q.x - X, q.z - Z) < much(q) + d) for (let k = 0.1; k < 1; k += 0.1) if (q.test ? q.test(x - (u / n) * d * k, z - (v / n) * d * k, 0) : gapTo(q, x - (u / n) * d * k, z - (v / n) * d * k) === 0) return true; return false; })) continue;
+        drop(X, Z, r);
+      }
+    }
+    from = all;
+  }
+  if (!laid.length) return;
+  // What is shut in by them now fills up as well: no corner he can look into and never get to. In quarters of a metre, for a body like his.
+  const E = L.E + 0.5, N = ceil(E * 8), at = (i) => -E + (i + 0.5) / 4, cell = (v) => max(0, min(N - 1, floor((v + E) * 4))), free = new Float32Array(N * N).fill(1), near = (o) => { const q = much(o) + 1.3; for (let j = cell(o.z - q); j <= cell(o.z + q); j++) for (let i = cell(o.x - q); i <= cell(o.x + q); i++) { const n = j * N + i; if (free[n] > 0) free[n] = min(free[n], gap(o, at(i), at(j)) - 0.25); } };
+  for (const o of list) near(o);
+  const seen = new Uint8Array(N * N), flood = (n) => { const out = [], go = [n]; while (go.length) { const c = go.pop(), x = c % N; if (seen[c] || free[c] <= 0) continue; seen[c] = 1; out.push(c); if (x) go.push(c - 1); if (x < N - 1) go.push(c + 1); if (c >= N) go.push(c - N); if (c < N * N - N) go.push(c + N); } return out; };
+  const [S0, S1] = L.to(...L.start);
+  flood(cell(S1) * N + cell(S0));
+  for (let n = 0; n < N * N; n++) if (!seen[n] && free[n] > 0) {
+    let shut = flood(n);
+    if (shut.length > 120 || W.roomAt(at(n % N), at(floor(n / N)), 0)) continue;
+    for (let k = 0; k < 9 && shut.length; k++) { const c = shut.reduce((p, q) => (free[q] > free[p] ? q : p)); drop(at(c % N), at(floor(c / N)), min(0.9, free[c] + 0.3)); near(W.solids.at(-1)); shut = shut.filter((q) => free[q] > 0); }
+  }
 }
 
 // ---------- what grows, who walks about, where the boxes lie ----------
@@ -245,8 +304,9 @@ function fill(L, land, { mine, dark, snow }, { kept, nooks, placed, s, w }) {
   // Boxes: at the spots a place has for them, then anywhere. Never two close together, never at the way in.
   let left = land.crates;
   // Its corners stick out: here the exact distance counts, not the one of the half metres.
-  const snug = (x, z, q) => { const [X, Z] = to(x, z); return shut.some((o) => (o.test ? o.test(X, Z, q) : gapTo(o, X, Z) < q)); };
-  const box = (x, z, q) => { if (!there(x, z, max(q, 0.72)) || snug(x, z, 0.7) || !far(x, z, 6) || !apart2(x, z, 0.8) || placed.some((k) => k[3] && hypot(k[0] - x, k[1] - z) < 7)) return false; placed.push([x, z, 0.9, 1]); W.node("crate", ...to(x, z)); left--; return true; };
+  // So far from everything that one walks past it with ease. Corners stick out: here the exact distance counts, not the one of the half metres.
+  const ease = (t, x, z) => { const [X, Z] = to(x, z), q = HALF[t]; return shut.every((o) => (o.test ? !o.test(X, Z, q + EASY) : gapTo(o, X, Z) > q + EASY)); };
+  const box = (x, z, q) => { if (!there(x, z, max(q, 0.72)) || !ease("crate", x, z) || !far(x, z, 6) || !apart2(x, z, 0.8) || placed.some((k) => k[3] && hypot(k[0] - x, k[1] - z) < 7)) return false; placed.push([x, z, HALF.crate + EASY / 2, 1]); W.node("crate", ...to(x, z)); left--; return true; };
   for (const [x, z] of nooks.sort((a, c) => c[2] - a[2])) for (let k = 0; left && k < 9; k++) if (box(x + (k ? wob(0.4 * k) : 0), z + (k ? wob(0.4 * k) : 0), 0.62)) break;
   for (let i = 0; left > 0 && i < 500; i++) box(...anywhere(2), i < 300 ? 0.9 : 0.6);
 
@@ -260,8 +320,8 @@ function fill(L, land, { mine, dark, snow }, { kept, nooks, placed, s, w }) {
       const [x, z] = anywhere(1.4), loose = i > 520;
       if (!loose && r() > (want(x, z) * (tree ? min(1, max(0, noise(x, z) * 2.4 - 0.7)) : 1))) continue;
       if (loose && want(x, z) < 0.02 && i < 800) continue;
-      if (!there(x, z, q + (loose ? 0.5 : 0.75)) || !L.clear(x, z, q * 0.7) || !far(x, z, 3.4) || !apart2(x, z, tree ? WIDE[t] / 2 : q + 0.35)) continue;
-      node(t, x, z, tree ? WIDE[t] / 2 : q + 0.3);
+      if (!there(x, z, q + (loose ? 0.5 : 0.75)) || !ease(t, x, z) || !L.clear(x, z, q * 0.7) || !far(x, z, 3.4) || !apart2(x, z, max(HALF[t] + EASY / 2, tree ? WIDE[t] / 2 : 0))) continue;
+      node(t, x, z, max(HALF[t] + EASY / 2, tree ? WIDE[t] / 2 : 0));
       k++;
     }
   }
@@ -281,7 +341,7 @@ function fill(L, land, { mine, dark, snow }, { kept, nooks, placed, s, w }) {
     for (let i = 0; i < 500 && !at; i++) { const [x, z] = anywhere(2.6); if (there(x, z, 0.7) && far(x, z, kind === "deer" ? 8 : i < 300 ? 11.5 : 9.5) && !camps.some((c) => hypot(c[0] - x, c[1] - z) < (i < 250 ? 6 : 3.4)) && !(st && hypot(st.at[0] - x, st.at[1] - z) < st.r + 4)) at = [x, z]; }
     if (!at) continue;
     camps.push(at);
-    for (let i = 0; i < n; i++) for (let k = 0; k < 30; k++) { const a = i * 2.3 + k * 0.8, d = i ? 1.3 + (k % 6) * 0.4 : k * 0.2, x = at[0] + sin(a) * d, z = at[1] + cos(a) * d; if (there(x, z, 0.4) && (kind === "deer" || far(x, z, 9)) && !placed.some((q) => hypot(q[0] - x, q[1] - z) < q[2] * 0.6 + 0.2)) { L.foe(kind, x, z); break; } }
+    for (let i = 0; i < n; i++) for (let k = 0; k < 30; k++) { const a = i * 2.3 + k * 0.8, d = i ? 1.3 + (k % 6) * 0.4 : k * 0.2, x = at[0] + sin(a) * d, z = at[1] + cos(a) * d; if (there(x, z, 0.4) && far(x, z, kind === "deer" ? 7.6 : 9) && !placed.some((q) => hypot(q[0] - x, q[1] - z) < q[2] * 0.6 + 0.2)) { L.foe(kind, x, z); break; } }
   }
 
   // And what is only to be looked at. None of it stops anybody.

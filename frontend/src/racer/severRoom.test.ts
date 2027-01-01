@@ -8,7 +8,13 @@ import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
 import * as E from '../../sever/estate.js'
 // @ts-ignore: plain JS game module
-import { FOLK } from '../../sever/data.js'
+import { FOLK, ZONES } from '../../sever/data.js'
+// @ts-ignore: plain JS game module
+import { KINDS } from '../../sever/events.js'
+// @ts-ignore: plain JS game module
+import { spotsOf } from '../../sever/atlas.js'
+// @ts-ignore: plain JS game module
+import { LANDS } from '../../sever/wild.js'
 import { BODY, blockedTables, gaps, pockets, tell, things, walk } from './severGaps'
 
 // Room to walk. Between two things one either sees no gap at all, or one goes through it with ease: nothing in between, for that is where
@@ -75,5 +81,22 @@ describe('Sever room: his house', () => {
       const w = yard({ ...TOP, garage }, true, { built: [{ t: 'bike', x: 0, z: 0, rot: 0, grade: 0 }, { t: 'moto', x: 0, z: 0, rot: 0, grade: 0 }] })
       expect([garage, wrong(w)]).toEqual([garage, []])
     }
+  })
+})
+
+// A wood or a mine as the seed grows it, with something that has happened there or without.
+function wood(zone: number, n: number) {
+  const s = Object.assign(inv.fresh(), { zone, trips: n }) as any, grounds = Object.keys(LANDS[zone].grounds), skies = Object.keys(LANDS[zone].skies), kinds = Object.keys(KINDS).filter((k) => KINDS[k].zones.includes(zone))
+  const event = n % 2 ? kinds[((n - 1) / 2) % kinds.length] : null, ground = (event && KINDS[event].ground?.(zone)) || grounds[Math.floor(n / 2) % grounds.length]
+  s.wild = { zone, spot: spotsOf(zone)[0].id, seed: n * 7919 + 31, ground, sky: skies[n % skies.length], event, trips: 4, dry: 0, past: [], last: [] }
+  return { name: [n, ground, event || ''].join(' ').trim(), w: createWorld(new Group(), s, true) as any }
+}
+const open = (w: any) => { for (const d of w.place?.doors || []) if (!d.free) w.place.W.openDoor(d, 1, true); return w }
+
+describe('Sever room: where nobody tidies up', () => {
+  it.each(Object.keys(LANDS).map((z) => [ZONES[z].name, +z] as [string, number]))('%s, grown from thirty seeds', (_, zone) => {
+    const bad: string[] = []
+    for (let n = 1; n <= 30; n++) { const { name, w } = wood(zone, n); bad.push(...wrong(open(w)).map((v) => name + ' ' + v)) }
+    expect(bad).toEqual([])
   })
 })

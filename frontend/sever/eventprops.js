@@ -149,16 +149,16 @@ export const STAGES = {
       id: "plane", x0: x - hw, x1: x + hw, z0: zn, z1, long: "z", walls: [z0], high: H, skin, trim: 0xb8c0c0, post: ["metal", 0xd8dcda, 0.26], map: "#c8d0d0",
       room: (u) => (u > z0 ? { name: "Салон", floor: ["metal", 0x8a9698], wall: ["plain", 0xd8dcd4], skirt: 0x8a9698 } : { name: "Кабина", floor: ["metal", 0x5a6466], wall: ["plain", 0x7c8886], skirt: 0x5a6466 }),
       holes: [["+z", x, "arch", 2.3, { top: 1.96, metal: true }], ...wins, ["+x", zn + 1.2, "window", 1.3, { sill: 1, top: 1.7, metal: true, broken: true, bars: 2 }], ["-x", zn + 1.2, "window", 1.3, { sill: 1, top: 1.7, metal: true, broken: true, bars: 2 }]],
-      inner: [[z0, "door", 0.86, { leaf: "metal", hex: 0x9aa6a4, metal: true, mat: 0, step: 0, ...(k > 1 ? { lock: "bar" } : {}) }]],
+      inner: [[z0, "door", 1, { leaf: "metal", hex: 0x9aa6a4, metal: true, mat: 0, step: 0, ...(k > 1 ? { lock: "bar" } : {}) }]],
       roof: () => roof(zn, z1, [round((z1 - zn) / 0.7) - 1, round((z1 - zn) / 0.7) - 2, 5]),
       inside: (put) => {
         // Seats along the sides, stretchers, and the cargo in front.
-        times(3, (i) => { const z = z1 - 1.2 - i * 1.5; for (const s of [-1, 1]) if (!(i === 1 && s > 0)) put("busseat", x + s * 1.04, z, i === 2 && s < 0 ? 2.5 : P, { hex: 0x3f6a8a }); });
+        times(3, (i) => { const z = z1 - [0.58, 2.56, 4.2][i]; for (const s of [-1, 1]) if (!(i === 1 && s > 0)) put("busseat", x + s * 1.04, z, i === 2 && s < 0 ? 2.5 : P, { hex: 0x3f6a8a }); });
         put("fieldbed", x + 0.98, z1 - 3.4, 0.06, { hex: 0xb8c4bc });
-        chest(L, "crates", x - 0.98, z0 + 0.9, E2, "Медицинский груз", "aid", { med: k, bandage: 3, ...(k > 1 ? { kit: 1 } : {}) }, { n: 2 });
-        chest(L, "crates", x + 1, z0 + 0.8, -E2, "Груз борта", k > 2 ? "army" : "crate", { plastic: 3, bolts: 4, ...(k > 1 ? { steel: 2, chip: 1 } : { tape: 2 }) });
-        put("sitter", x - 0.62, zn + 1.15, P, {}); put("office", x + 0.7, zn + 0.9, P + 0.7, { solid: 0 }); put("console7", x, zn + 0.36, 0, { w: 2.4 });
-        chest(L, "bag", x + 1.08, z0 - 0.5, 0.4, "Сумка пилота", "desk", { choco: 2, [k > 1 ? "powder" : "bandage"]: k > 1 ? 4 : 1, ...(k > 2 ? { kevlar: 1 } : {}) }, { print: 2 });
+        chest(L, "crates", x - 0.98, z0 + 0.59, E2, "Медицинский груз", "aid", { med: k, bandage: 3, ...(k > 1 ? { kit: 1 } : {}) }, { n: 2 });
+        chest(L, "crates", x + 1, z0 + 0.62, -E2, "Груз борта", k > 2 ? "army" : "crate", { plastic: 3, bolts: 4, ...(k > 1 ? { steel: 2, chip: 1 } : { tape: 2 }) });
+        put("sitter", x - 0.62, zn + 1.15, P, {}); put("office", x + 0.7, zn + 0.9, P + 0.7, { solid: 0 }); put("console7", x, zn + 0.36, 0, { w: 2.6 });
+        chest(L, "bag", x + 1.14, z0 - 0.4, 0.4, "Сумка пилота", "desk", { choco: 2, [k > 1 ? "powder" : "bandage"]: k > 1 ? 4 : 1, ...(k > 2 ? { kevlar: 1 } : {}) }, { print: 2 });
       },
     });
     W.lamp(...((p) => [p[0], 1.7, p[1]])(L.to(x, z1 - 2)), 0xc8e4ff, 9, 6, 0.8);
@@ -248,7 +248,7 @@ export const STAGES = {
       door: [door, u0 - 1.1, "door", 0.84, { lock: "bar", leaf: "metal", hex: tone, metal: true, step: 0, mat: 0, right: s < 0 }],
       holes: [[door, u0 + 0.75, "window", 1.3, { sill: 1, top: 1.66, metal: true, curtain: tone, bars: 1 }], [door[1] === "x" ? (s > 0 ? "-x" : "+x") : s > 0 ? "-z" : "+z", u0 + 0.2, "window", 1.1, { sill: 1, top: 1.66, metal: true, bars: 1 }]],
       roof: () => { const n = 9, rows = [-1, 1].map((e) => Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * P, u = cos(a) * (h + 0.1), v = 2.03 + sin(a) * 0.34, p = long === "x" ? [x + e * (l + 0.1), z + u] : [x + u, z + e * (l + 0.1)], [A, C] = L.to(...p); return [A, v, C]; })); b.at(0, 0); for (const r of [rows, rows.map((q) => [...q].reverse())]) b.loft("plain", 0xe8e4d8, r, { closed: false, caps: false, crease: 0.3 }); for (const e of [0, 1]) b.face("plain", 0xe0dcd0, e ? rows[1] : [...rows[1]].reverse(), long === "x" === (L.q % 2 === 0) ? 2 : 0, 1).face("plain", 0xe0dcd0, e ? rows[0] : [...rows[0]].reverse(), long === "x" === (L.q % 2 === 0) ? 2 : 0, 1); const [A, C] = L.to(...side(0.4, 0)); b.at(A, C).cyl("*metal", 0xb8c0c0, 0, 2.3, 0, 0.09, 0.4, 9).box("plain", 0xc8c8c0, 0.5, 2.3, 0.2, 0.5, 0.12, 0.5); return 0.5; },
-      inside: (put) => { const v = (u, q) => side(u, q), t = out; put("mattress", ...v(1.45, -0.32), t + E2, {}); put("lantern", ...v(0.35, -0.5), 0, { lift: 0.1 }); chest(L, "boxes", ...v(-0.55, -0.72), t, "Коробки жильца", "aid", { can: 2, water: 2, crackers: 3 }); chest(L, "bag", ...v(0.5, 0.45), t + 1, "Рюкзак жильца", "suitcase", { bandage: 2, [k > 1 ? "powder" : "tape"]: k > 1 ? 3 : 1, ...(k > 2 ? { med: 1, kevlar: 1 } : {}) }); W.lamp(...((p) => [p[0], 1.2, p[1]])(L.to(...v(0.35, -0.3))), 0xffb060, 9, 5, 0.3); },
+      inside: (put) => { const v = (u, q) => side(u, q), t = out; put("mattress", ...v(1.21, -0.5), t + E2, {}); put("lantern", ...v(0.35, 0.2), 0, { lift: 0.1 }); chest(L, "boxes", ...v(-0.21, -0.72), t, "Коробки жильца", "aid", { can: 2, water: 2, crackers: 3 }); chest(L, "bag", ...v(-0.9, -0.74), t + 1, "Рюкзак жильца", "suitcase", { bandage: 2, [k > 1 ? "powder" : "tape"]: k > 1 ? 3 : 1, ...(k > 2 ? { med: 1, kevlar: 1 } : {}) }); W.lamp(...((p) => [p[0], 1.2, p[1]])(L.to(...v(0.35, -0.3))), 0xffb060, 9, 5, 0.3); },
     });
     // A stripe around it, wheels, the bar in front, two steps, the awning on its poles.
     for (const q of [-1, 1]) { const p = side(0, q * (h + 0.13)); L.at(...p, out + (q < 0 ? P : 0)); if (q < 0) b.box("*plain", tone, 0, 0.62, 0, l * 2, 0.2, 0.02); b.cyl("plain", 0x1c1d1f, 0.2, 0.14, 0.02, 0.32, 0.16, 14, 0.32, E2).cyl("*metal", 0xb8c0c0, 0.2, 0.16, 0.05, 0.17, 0.14, 10, 0.17, E2); }
@@ -297,8 +297,8 @@ function wagon(L, xa, xb, z, { id, hex, lock, first, k }) {
     roof: () => { const n = 7, arc = (u) => Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * P, [X, Z] = L.to(u, z + cos(a) * (h + 0.16)); return [X, H - 0.02 + sin(a) * 0.42, Z]; }), rows = [x0 - 0.12, x, x1 + 0.12].map(arc); b.at(0, 0); for (const r of [rows, rows.map((q) => [...q].reverse())]) b.loft("metal", 0xa8a49c, r, { closed: false, caps: false, crease: 0.4 }); for (const e of [0, 2]) for (const f of [rows[e], [...rows[e]].reverse()]) b.face("plank", hex, f, L.q % 2 ? 0 : 2, 1); times(4, (i) => { const r = arc(x0 + ((i + 0.5) * (x1 - x0)) / 4).map(([X, Y, Z]) => [X, Y + 0.02, Z]); for (let j = 1; j < r.length; j++) b.bar("metal", 0x8a847c, ...r[j - 1], ...r[j], 0.05, 0.03); }); return 0.5; },
     inside: (put) => {
       const v = (u, q) => [x + u, z - s * q];
-      if (first) { chest(L, "crates", ...v(-2, 0.5), 0.1, "Груз вагона", k > 1 ? "depot7" : "crate", { plastic: 3, nails: 8, [k > 1 ? "steel" : "ingot"]: 2 }, { print: 1, n: 2 }); chest(L, "crates", ...v(1.7, 0.6), -0.2, "Ящик проводника", "box", { can: 2, tape: 2 }); put("sacks", ...v(0.3, 0.72), 0.2, { loot: 0 }); put("barrel", ...v(2.45, -0.4), 0, { hex: 0x4f7480 }); }
-      else { put("mattress", ...v(1.7, 0.4), E2, {}); put("lantern", ...v(0.7, 0.8), 0, { lift: 0.1 }); chest(L, "boxes", ...v(-1.9, 0.7), 0.1, "Запасы из вагона", "aid", { can: 2, water: 2, bandage: 1 }); chest(L, "bag", ...v(-0.7, 0.8), 0.4, "Узел с вещами", "suitcase", { cloth: 2, bandage: 1, [k > 1 ? "med" : "rope"]: 1 }); put("crates", ...v(2.5, -0.5), 0.3, { loot: 0 }); W.lamp(...((p) => [p[0], 1.1, p[1]])(L.to(...v(0.7, 0.6))), 0xffb060, 9, 5, 0.35); }
+      if (first) { chest(L, "crates", ...v(-2.36, 0.72), 0.1, "Груз вагона", k > 1 ? "depot7" : "crate", { plastic: 3, nails: 8, [k > 1 ? "steel" : "ingot"]: 2 }, { print: 1, n: 2 }); chest(L, "crates", ...v(2.4, 0.75), 0, "Ящик проводника", "box", { can: 2, tape: 2 }); put("sacks", ...v(1.42, 0.74), 0.2, { loot: 0 }); put("barrel", ...v(-1.55, 0.86), 0, { hex: 0x4f7480 }); }
+      else { put("mattress", ...v(1.8, 0.58), E2, {}); put("lantern", ...v(0.7, 0.8), 0, { lift: 0.1 }); chest(L, "boxes", ...v(-2.4, 0.76), 0.1, "Запасы из вагона", "aid", { can: 2, water: 2, bandage: 1 }); chest(L, "bag", ...v(-0.78, 0.87), 0.4, "Узел с вещами", "suitcase", { cloth: 2, bandage: 1, [k > 1 ? "med" : "rope"]: 1 }); put("crates", ...v(-1.44, 0.76), 0, { loot: 0 }); W.lamp(...((p) => [p[0], 1.1, p[1]])(L.to(...v(0.7, 0.6))), 0xffb060, 9, 5, 0.35); }
     },
   });
   // What it stands on: axles and wheels, one of them deep in the stones. Beams on the walls, a ladder at its end.

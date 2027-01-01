@@ -48,7 +48,7 @@ const LOOSE = ['friend', 'room', 'gate']
 export function things(w: any): Thing[] {
   const W = w.place?.W, list: Thing[] = []
   for (const q of W?.walls || w.walls || []) list.push(shape(q, 'wall', true))
-  for (const q of W?.solids || []) if (!q.pass) list.push(shape(q, q.name || (q.test ? 'round' : 'post')))
+  for (const q of W?.solids || []) if (!q.pass) list.push(shape(q, q.name || (q.test ? 'mound' : 'post')))
   for (const o of w.objects || []) {
     if (LOOSE.includes(o.t) || o.rig) continue
     // The pieces of his fence stand in four rows: each of them is one wall.
@@ -137,8 +137,9 @@ export function gaps(w: any, { shut = SHUT, wide = WIDE, dent = DENT, list = thi
       least.set(both, min(least.get(both) ?? 9, ways[0][0]))
       if (ways[0][0] < shut || a.inside(b.pts[0][0], b.pts[0][1]) || b.inside(a.pts[0][0], a.pts[0][1])) continue
       for (const [d, p, q] of ways) {
-        // Only where they are nearest to each other: a slanting line across the corner that two things form is no gap.
-        if (d >= wide - 1e-6 || (d > ways[0][0] + 0.015 && !odd(a) && !odd(b))) break
+        // Only straight across from the one to the other and back: a slanting line over the corner that two things form is no gap.
+        if (d >= wide - 1e-6) break
+        if (d > ways[0][0] + 0.015 && !odd(a) && !odd(b)) { const o = a.inside(p[0], p[1], 0.01) ? a : b, [, r] = nearest(q, o); if (hypot(r[0] - p[0], r[1] - p[1]) > 0.16) continue }
         const mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2, others = [...new Set([...near(mx, mz, a.l), ...near(p[0], p[1], a.l), ...near(q[0], q[1], a.l)])], n = ceil(d / 0.04)
         let open = true
         for (let v = 1; v < n && open; v++) { const X = p[0] + ((q[0] - p[0]) * v) / n, Z = p[1] + ((q[1] - p[1]) * v) / n; for (const c of others) if (c !== a && c !== b && c.inside(X, Z, 0.01)) { open = false; break } }
