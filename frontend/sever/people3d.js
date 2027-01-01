@@ -67,9 +67,11 @@ export class Frame extends T.Skeleton {
 // kit: everything that can be worn. bodies: the corners of all pieces for him and for her, sent to the graphics chip once; whoever changes
 // his clothes only gets another list of corners. pieces: { id, on: when it is worn, corners }.
 let kit = null;
+// What covers his mouth and his chin: nobody sees whether he has a beard.
+const VEILED = ["hood", "goggles", "mask", "nvhelmet"];
 // The words that are true of somebody, and whether a piece is worn then: one of its lines has to be true, and all the words of it.
 export function words({ body, legs, feet, head, back, weapon }, look) {
-  const w = new Set(["always", "sex:" + (look.sex ? "lady" : "man"), look.sex ? "lady" : "man", "hair:" + (look.hair ?? 0), "beard:" + (look.sex ? 0 : look.beard ?? 0), "hold:" + (weapon ? "yes" : "no"), "grip:no"]);
+  const w = new Set(["always", "sex:" + (look.sex ? "lady" : "man"), look.sex ? "lady" : "man", "hair:" + (look.hair ?? 0), "beard:" + (look.sex || VEILED.includes(head?.k) ? 0 : look.beard ?? 0), "hold:" + (weapon ? "yes" : "no"), "grip:no"]);
   for (const [slot, o] of Object.entries({ body, legs, feet, head, back })) w.add(slot + ":" + (o?.k || "none"));
   // Some of what he wears brings its own gloves, as soon as there is a pair of them for it.
   const gloves = "hands:gloves", pair = kit.pieces.some((p) => p.on.some((v) => v.includes(gloves) && v.every((q) => q === gloves || w.has(q))));
@@ -168,9 +170,9 @@ export function tears() {
   return paper;
 }
 // What a worn down thing shows, by slot: 1 claws through cloth and leather, 2 cracks in what is hard.
-const HARD = ["armor", "titanarmor", "helmet", "visor"];
+const HARD = ["armor", "titanarmor", "helmet", "visor", "mask", "platevest", "nvhelmet", "platecarrier"];
 // What is below: his shirt, the kevlar of a vest, the wadding of the suit.
-const SHIRT = 0xcfc6ae, BELOW = { vest: 0xb59a4e, suit: 0xd8cda6 };
+const SHIRT = 0xcfc6ae, BELOW = { vest: 0xb59a4e, suit: 0xd8cda6, platecarrier: 0xb59a4e };
 export const tornBy = (gear) => Object.fromEntries(["body", "legs", "feet", "head"].map((slot) => { const o = gear[slot], wear = ITEMS[o?.k]?.wear; return [slot, wear && o.w < wear * RAGS ? (HARD.includes(o.k) ? 2 : 1) : 0]; }));
 
 // ---------- the material ----------

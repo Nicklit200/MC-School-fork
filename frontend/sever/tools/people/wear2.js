@@ -240,13 +240,14 @@ const thick = (rows, d) => rows.map((r) => { const n = r.length, x = r.reduce((a
 // Every bare hand of man.js gets one, worn when that hand would be seen. The colour of the armour lies on the back of the hand and around the
 // cuff, field by field.
 const PAIRS = { armor: [DUSK, STEEL], titanarmor: [NIGHT, BLUE], suit: [SEAM, MOSS] }, LINES = [-0.0165, 0.001, 0.0185], bare = (p) => [p.for].flat().some((v) => v.includes("hands:bare"));
-const gloves = Object.entries(PAIRS).flatMap(([k, [palm, back]]) => MAN.filter(bare).map((o) => {
+const pair = (k, palm, back) => MAN.filter(bare).map((o) => {
   const hand = o.rows(0), right = hand[0][0][0] < 0, wide = o.id.startsWith("hand"), fist = o.id.endsWith("fist"), a = hue(palm), b = hue(back), dark = over(a, [0, 0, 0], 0.35), n = hand.length - 1;
   const gap = ([, y, z]) => max(...LINES.map((t) => (fist ? stroke([0, y, z], [[0, 0.785, 0.036 + t * 1.2], [0, 0.735, 0.036 + t * 1.2]], 0.005) : stroke([0, y, z], [[0, 0.757, 0.012 + t], [0, 0.65, 0.0145 + t * 0.75]], 0.0048))));
   return { id: "glove-" + k + "-" + o.id, for: [o.for].flat().map((v) => v.replace("hands:bare", "hands:gloves&body:" + k)), size: wide ? [52, 60] : [12, 16], soft: 0.3, bones: o.bones,
     rows: () => { const r = thick(hand, k === "suit" ? 0.006 : 0.004); return wide ? [...r.slice(0, -1), ...[[0.834, 0.016], [0.868, 0.021], [0.872, 0.01]].map(([y, d]) => sleeve(y, d).map(([x, h, z]) => [right ? -x : x, h, z]))] : r; },
     paint: ({ p, i, j }) => (!wide ? a : j >= n || (i > 3 && i < 7 && j > (fist ? 0 : 1)) ? b : over(a, dark, gap(p))) };
-}));
+});
+const gloves = Object.entries(PAIRS).flatMap(([k, [palm, back]]) => pair(k, palm, back));
 
 // ---------- on his head ----------
 const head = (id, on, rows, paint, more = {}) => ({ id, for: "head:" + on, size: [80, 60], soft: 0.15, rows: () => rows, bones: bonesHead, paint, reach: 0.06, ...more });
@@ -276,4 +277,4 @@ const heads = [
 
 export const PIECES = [...vest, ...armor, ...titan, ...suit, ...gloves, ...heads];
 // The same for plain.js.
-export { behind, both, forward, loop, plate, ring, shell };
+export { FOOT, FOREARM, HANG, SHOULDER, above, band, behind, belt, belted, block, bag, both, box as cube, cloth, collar, fit, flat, forward, hang, head, inside, inward, lame, loop, nape, neckEnd, only, open, pair, plate, ring, shell, shine, slab, sleeve, stiff, strap as shoulder, thin, tight, tongue, turn, upper };

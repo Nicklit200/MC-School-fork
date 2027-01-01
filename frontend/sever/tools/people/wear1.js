@@ -185,10 +185,16 @@ const BACKPOCKET = [[0.043, 0.866], [0.038, 0.912], [0.036, 0.946], [0.107, 0.94
 const mouth = ([x, y, z]) => (z > 0 && y > 0.85 ? 0.8 * stroke([x, y, 0], [[0.07, 0.96, 0], [0.088, 0.925, 0], [0.148, 0.897, 0]], 0.006) : 0);
 const worn = ({ p, j }) => { const [x, y, z] = p, out = x - 0.096; return y < 0.2 && j < 4 ? (j < 1 ? GLOOM : TURNUP) : over(over(sky(DENIM, y, 0.1, 0.95), INDIGO, mouth(p)), WORN, 0.7 * blot([out, y, z], [0, 0.48, 0.07], [0.1, 0.13, 0.12]) + 0.4 * blot([out, y, z], [0.004, 0.7, 0.095], [0.07, 0.2, 0.09])); };
 // What the field jacket covers is not drawn below it.
-const short = (legs) => ["none", ...Object.keys(BODIES).filter((k) => k !== "jacket")].map((k) => "legs:" + legs + "&body:" + k);
+const LONG = ["jacket", "cloak", "leather"], short = (legs) => ["none", ...Object.keys(BODIES).filter((k) => !LONG.includes(k))].map((k) => "legs:" + legs + "&body:" + k);
+// Shoes are low, go up to the calf or up to the knee. Over low ones trousers hang, into the others they are tucked.
+const LOW = ["none", "boots"], MID = ["berets", "assault", "ironboots", "wraps"], TALL = ["highboots"], into = (legs, feet) => feet.map((k) => "legs:" + legs + "&feet:" + k);
 const inJeans = { for: "legs:jeans", bones: bonesPants };
+// Below the knee they go into what reaches up to the calf, over its edge they puff out, or into the top of a boot for a rider.
+const PUFF = [[0.255, 0.095, -0.005, 0.046, 0.048, 0.043, 0.06], [0.284, 0.095, -0.005, 0.049, 0.052, 0.047, 0.066], [0.302, 0.095, -0.004, 0.068, 0.072, 0.07, 0.089, 0.004, -0.006], [0.334, 0.095, -0.004, 0.068, 0.073, 0.07, 0.09, -0.006, 0.004]], DEEP = [[0.345, 0.095, -0.003, 0.046, 0.048, 0.048, 0.06], [0.385, 0.095, -0.001, 0.056, 0.058, 0.06, 0.068]];
 const jeans = [
-  { ...inJeans, id: "jeans-legs", sides: true, size: [130, 220], soft: 0.3, rows: legs(JEANS), paint: worn, with: ["jeans-*"] },
+  { ...inJeans, id: "jeans-legs", for: into("jeans", [...LOW, "berets", "assault"]), sides: true, size: [130, 220], soft: 0.3, rows: legs(JEANS), paint: worn, with: ["jeans-*"] },
+  { ...inJeans, id: "jeans-tuck", for: into("jeans", ["ironboots", "wraps"]), sides: true, size: [110, 170], soft: 0.3, rows: legs([...PUFF.map(leg), ...JEANS.slice(8)]), paint: worn, with: ["jeans-tuck", "jeans-seat"] },
+  { ...inJeans, id: "jeans-high", for: into("jeans", TALL), sides: true, size: [110, 150], soft: 0.3, rows: legs([...DEEP.map(leg), ...JEANS.slice(8)]), paint: worn, with: ["jeans-high", "jeans-seat"] },
   { ...inJeans, id: "jeans-seat", sides: true, ring: false, away: [0.03, 0.92, 0], size: [100, 60], soft: 0.3, rows: legs(SEAT), paint: worn, with: ["jeans-*"] },
   { ...inJeans, id: "jeans-belt", for: short("jeans"), size: [130, 14], soft: 0.2, rows: lady(girdle(0.957, 0.99, 0.006)), paint: () => BELT, deep: 0.3 },
   { ...inJeans, id: "jeans-buckle", for: short("jeans"), size: [16, 16], soft: 0, rows: lady(buckle(0.973, 0.022, 0.021)), paint: ({ j }) => (j > 2 ? BELT : BRASS), deep: 0.2 },
@@ -198,7 +204,7 @@ const FIELD = hue(0x4c5342), SHADY = hue(0x3a4033), WEB = hue(0x1f211e), HARD = 
 // Wide on the thighs. Below the knee they hang over a low shoe, or they puff out over the edge of a high boot and go into it.
 const KNEEROW = [0.413, 0.095, 0, 0.06, 0.063, 0.067, 0.073];
 const PADS = [...[KNEEROW, [0.465, 0.095, 0.001, 0.061, 0.065, 0.076, 0.067], [0.533, 0.0955, 0.001, 0.065, 0.071, 0.08, 0.071], [0.71, 0.099, -0.002, 0.081, 0.092, 0.097, 0.095]].map(leg), ...FORK];
-const TUCKED = [[0.255, 0.095, -0.005, 0.046, 0.048, 0.043, 0.06], [0.284, 0.095, -0.005, 0.049, 0.052, 0.047, 0.066], [0.302, 0.095, -0.004, 0.068, 0.072, 0.07, 0.089, 0.004, -0.006], [0.334, 0.095, -0.004, 0.068, 0.073, 0.07, 0.09, -0.006, 0.004], KNEEROW].map(cuff);
+const TUCKED = [...PUFF, KNEEROW].map(cuff), HIGH = [...DEEP, KNEEROW].map(cuff);
 const LOOSE = [inside(8), ...[[0.1, 0.095, -0.002, 0.054, 0.057, 0.059, 0.064, 0, 0.004], [0.095, 0.095, -0.002, 0.06, 0.063, 0.066, 0.071, 0, 0.004], [0.146, 0.095, -0.004, 0.059, 0.062, 0.068, 0.071, 0.006, -0.009], [0.184, 0.095, -0.004, 0.054, 0.057, 0.053, 0.073, -0.008, 0.004], [0.226, 0.095, -0.004, 0.061, 0.065, 0.065, 0.079, 0.006, -0.004], KNEEROW].map(cuff)];
 // The strap of a knee pad, over the cloth: it goes from the inside around the back to the outside, before the leg lies the pad.
 const strap = (y, x, z, ri, ro, rf, rb, h = 0.011) => [[y - h, -0.003], [y - h, 0.0045], [y + h, 0.0045], [y + h, -0.003]].map(([a, d]) => { const r = cuff([a, x, z, ri + d, ro + d, rf + d, rb + d]); return [r[3], r[2], r[1], r[0], r[7], r[6], r[5], r[4]]; });
@@ -212,8 +218,9 @@ const inPads = { for: "legs:pads", bones: bonesPants };
 const pads = [
   { ...inPads, id: "pads-legs", sides: true, size: [130, 120], soft: 0.3, rows: legs(PADS), paint: ({ p }) => sky(FIELD, p[1], 0.1, 0.95), with: ["pads-legs", "pads-seat", "pads-pouch*", "pads-knee", "pads-strap*"] },
   { ...inPads, id: "pads-seat", sides: true, ring: false, away: [0.03, 0.92, 0], size: [100, 60], soft: 0.3, rows: legs(SEAT), paint: ({ p }) => over(sky(FIELD, p[1], 0.1, 0.95), SHADY, mouth(p)), with: ["pads-legs", "pads-seat", "pads-belt"] },
-  { ...inPads, id: "pads-tuck", for: "legs:pads&feet:berets", sides: true, size: [96, 40], soft: 0.3, rows: legs(TUCKED), paint: ({ p }) => sky(FIELD, p[1], 0.1, 0.95), with: ["pads-tuck", "berets-upper"] },
-  { ...inPads, id: "pads-hem", for: ["legs:pads&feet:none", "legs:pads&feet:boots"], sides: true, size: [96, 70], soft: 0.3, rows: legs(LOOSE), paint: ({ p, j }) => (j < 1 ? GLOOM : sky(FIELD, p[1], 0.1, 0.95)) },
+  { ...inPads, id: "pads-tuck", for: into("pads", MID), sides: true, size: [96, 40], soft: 0.3, rows: legs(TUCKED), paint: ({ p }) => sky(FIELD, p[1], 0.1, 0.95), with: ["pads-tuck", "berets-upper"] },
+  { ...inPads, id: "pads-high", for: into("pads", TALL), sides: true, size: [90, 24], soft: 0.3, rows: legs(HIGH), paint: ({ p }) => sky(FIELD, p[1], 0.1, 0.95) },
+  { ...inPads, id: "pads-hem", for: into("pads", LOW), sides: true, size: [96, 70], soft: 0.3, rows: legs(LOOSE), paint: ({ p, j }) => (j < 1 ? GLOOM : sky(FIELD, p[1], 0.1, 0.95)) },
   { ...inPads, id: "pads-belt", for: short("pads"), size: [130, 14], soft: 0.2, rows: lady(girdle(0.955, 0.991, 0.0065)), paint: () => WEB, deep: 0.3 },
   { ...inPads, id: "pads-buckle", for: short("pads"), size: [16, 12], soft: 0, rows: lady(buckle(0.973, 0.027, 0.0165)), paint: () => STEEL, deep: 0.2 },
   { ...inPads, id: "pads-pouch", sides: true, size: [40, 50], soft: 0, rows: legs(box(PADS, bonesPants, SIDE, POUCH, 0.014)), bones: follows, paint: ({ p }) => sky(FIELD, p[1], 0.4, 0.8), deep: 0.6 },
@@ -266,4 +273,4 @@ const berets = [
 
 export const PIECES = [...jacket, ...flight, ...jeans, ...pads, ...boots, ...berets];
 // What a tailor needs, for whoever else is dressed here: plain.js.
-export { BACK, CORNER, FRONT, SIDE, TOP, add, arm, bonesCoat, box, buckle, cuff, follows, girdle, lady, led, onto, shoe, strip };
+export { ARMY, BACK, CORNER, FORK, FRONT, HIGH, KNEE, KNEEROW, LOOSE, LOW, MID, PADS, SEAT, SIDE, SLEEVE, TALL, TOP, TUCKED, add, arm, bar, blend, bonesCoat, box, buckle, cuff, follows, girdle, into, lady, last, led, leg, legs, mouth, onto, shaft, shoe, short, sky, sole, strap, strip, turned, under };
