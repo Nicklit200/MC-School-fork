@@ -2,6 +2,7 @@
 // seeing to doing, how well he judges a distance. He knows nothing that is not in the picture.
 import { dice, widthAt } from "../crowd.js";
 import { ROADS, canShoot, feelOf, startRun, stepRun } from "../roads.js";
+import { aboard } from "../boarders.js";
 import { LIGHT, SOFT } from "../ramming.js";
 import { RIDERS, rider } from "./rider.js";
 
@@ -69,6 +70,17 @@ export function robot({ react, sees, err = 0.2, seed = 1, shoots = false }) {
         if (o.z + o.d < run.m || o.hit) continue;
         const t = Math.max(0, away) / feel.speed, reach = top * 0.92 * Math.max(0, t - 0.14), d = Math.abs(run.x + clamp(c - run.x, -reach, reach) - o.x) - o.w - (feel.car ? 0.75 : 0);
         cost += feel.car && (SOFT.includes(o.k) || (ram && LIGHT.includes(o.k)) || !o.high) ? (d < 0.4 ? 0.6 : 0) / (0.45 + t) : (d < 0.4 ? 5 : d < 0.8 ? 1.2 : 0) / (0.45 + t);
+      }
+      // Somebody hangs on his side: he leads him close past something high, as near as he dares.
+      if (run.board) for (const s of [-1, 1]) {
+        const l = aboard(run, s).length;
+        if (l) for (const o of run.things) {
+          const away = o.z - run.m;
+          if (away > feel.speed * 2.4 || away > far) break;
+          if (away < 2 || !o.high || o.hit || o.bumped) continue;
+          const t = away / feel.speed, reach = top * 0.92 * Math.max(0, t - 0.14), d = (o.x - (run.x + clamp(c - run.x, -reach, reach))) * s - o.w - 0.9 + (rnd() - 0.5) * err;
+          if (d > 0.1 && d < 1.05) cost -= ((2.2 + 6 * Math.max(0, run.board.tilt * s)) * l) / (0.45 + t);
+        }
       }
       if (cost < lowest) { lowest = cost; best = c; }
     }

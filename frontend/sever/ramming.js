@@ -21,6 +21,9 @@ function dent(run, n, tell) {
 }
 const cost = (run, n) => Math.round(n * share(run) * 10) / 10;
 
+// Somebody who hangs on it beats on the tin. True when that was the end of it.
+export const beaten = (run, n, tell) => { tell("", cost(run, n)); return dent(run, n, tell); };
+
 // f: whom it hits. drop(f): he is done for, tell(what, how much, hard). True when the car has had enough.
 export function plough(run, f, feel, drop, tell) {
   const { car } = run, big = f.look === "heavy", hot = car.boost > 0, hard = big && !car.kit.ram && !hot, dx = f.x - run.x;
@@ -45,7 +48,9 @@ export function plough(run, f, feel, drop, tell) {
 export const runOver = (run, f) => !f.hit && f.state !== "down" && f.state !== "hidden" && f.state !== "past" && abs(f.z - run.m) < 2 && abs(f.x - run.x) < f.r + 0.95 && ((f.hit = true), (f.flung = sign(f.x - run.x) || f.side), (f.over = 0), (f.high = 0.6), (f.speed = run.pace * 0.6), true);
 
 // Something in the field. dx: how far beside its middle, in0: where its front begins, m0: where the car was before this step.
-export function bumped(run, o, dx, in0, m0, feel, tell) {
+// W: so far to the side he gets. Where something stands so close to the edge that the car does not fit between the two it goes past on the other side.
+export function bumped(run, o, dx, in0, m0, feel, tell, W = 99) {
+  const near = sign(dx) || 1, by = abs(o.x + near * (o.w + 0.87)) > W ? -near : near;
   const { car } = run, hot = car.boost > 0, light = SOFT.includes(o.k) || ((car.kit.ram || hot) && LIGHT.includes(o.k));
   if (light || !o.high) {
     o.hit = true;
@@ -58,7 +63,7 @@ export function bumped(run, o, dx, in0, m0, feel, tell) {
   }
   // From the side it only scrapes along.
   if (m0 > in0 + 0.6 || abs(dx) > o.w + 0.55) {
-    run.x = o.x + (sign(dx) || 1) * (o.w + 0.87);
+    run.x = o.x + by * (o.w + 0.87);
     run.vx = 0;
     if (o.bumped) return false;
     o.bumped = true;
@@ -68,7 +73,7 @@ export function bumped(run, o, dx, in0, m0, feel, tell) {
   }
   // A tree is a tree, also for a car.
   run.m = min(run.m, in0);
-  run.x = o.x + (sign(dx) || 1) * (o.w + 0.95);
+  run.x = o.x + by * (o.w + 0.95);
   run.vx = 0;
   run.pace = 0.05;
   run.mercy = 0.5;

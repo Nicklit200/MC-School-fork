@@ -264,7 +264,7 @@ describe('the ride in the car', () => {
     const run = empty(), a = add(run, 0.2, 14), b = add(run, 1.1, 20), c = add(run, 4, 20)
     const log = steps(run, 1.2)
     expect([names(log), log.filter((e) => e.t === 'bonk').map((e) => e.n), a.over, b.over, a.flung, c.state]).toEqual([['bonk', 'bonk'], [CAR.bump, CAR.bump], 1, 0, 1, 'past'])
-    expect([run.car.hp, run.hp, run.rammed, run.killed, run.pace > 0.8]).toEqual([100 - 2 * CAR.bump, 100, 2, ['f0', 'f1'], true])
+    expect([+run.car.hp.toFixed(3), run.hp, run.rammed, run.killed, run.pace > 0.8]).toEqual([100 - 2 * CAR.bump, 100, 2, ['f0', 'f1'], true])
   })
 
   it('is stopped by a big one, and with the ram he flies as well', () => {

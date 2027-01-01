@@ -1,5 +1,7 @@
 // The run itself: keeps the clock, reads fingers and keys and shows what the rules in roads.js say.
 import { createFog } from "./fog.js";
+import { many } from "./boarders.js";
+import { createBoardGlass } from "./boardglass.js";
 import { createGlass } from "./chaseglass.js";
 import { FIRE, RUN, canShoot, feelOf, finishRun, foesOf, left, startRun, stepRun } from "./roads.js";
 import { bar, saying, shade } from "./clearing.js";
@@ -50,6 +52,8 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
   const teach = (k, text, sec = 4) => { const c = s?.count; if (!c || c["met:run:" + k]) return false; c["met:run:" + k] = 1; say(text, sec); return true; };
   // On the bicycle and on the motorcycle they come after him: what his thumbs do then is told by chaseglass.js.
   const ride = run.chase ? createGlass({ run, view, box, play, say, teach, engine, onHurt, lose: (n) => lose(n), slowly: (sec) => { if (!steady) slow = Math.max(slow, sec); } }) : null;
+  // In the car they jump on to it from the side: boardglass.js.
+  const hold = run.board ? createBoardGlass({ run, view, box, play, say, teach, letGo: () => letGo(), dent: (n, little) => dentBy(n, little), row: () => row(), slowly: (sec) => { if (!steady) slow = Math.max(slow, sec); } }) : null;
   // The backpack he has lost stands beside this road, and he is told so before the first step. at: where, { m, x } as they are written down, see
   // wayside.js, look: which one it is, see flare.js, then: he has it.
   let mine = null;
@@ -171,7 +175,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     // Out of a grip nobody turns round, and badly hurt he would not get far either: this is no door out of his death.
     // Two thumbs need a moment until they lie where they lay.
     if (!on && ride) slow = Math.max(slow, 0.9);
-    const stuck = retry || tour ? "" : run.held || run.chase?.hang[-1] || run.chase?.hang[1] ? "Вас держат, назад не повернуть." : near() ? "Они уже рядом, назад не повернуть." : run.hp <= run.max / 4 ? "Вы ранены, назад не добежать." : "";
+    const stuck = retry || tour ? "" : run.held || run.chase?.hang[-1] || run.chase?.hang[1] || many(run) ? "Вас держат, назад не повернуть." : near() ? "Они уже рядом, назад не повернуть." : run.hp <= run.max / 4 ? "Вы ранены, назад не добежать." : "";
     card(on ? "<h1>Пауза</h1><p>" + names.to + ": ещё " + num(Math.ceil(road.length - run.m), "метр", "метра", "метров") + ". " + (retry || tour ? "" : stuck || "Если повернуть назад, рюкзак цел, но убитые не в счёт.") + '</p><footer><button data-run="on" class="gold">Продолжить</button>' + (stuck ? "" : '<button data-run="quit">' + (retry || tour ? "Вернуться" : "Повернуть назад") + "</button>") + "</footer>" : null);
   }
   function card(html) { const c = $(".slip"); if (html && c.hidden) shown = performance.now(); c.hidden = !html; c.innerHTML = html || ""; c.querySelector("button")?.focus({ preventScroll: true }); }
@@ -184,6 +188,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     if (e.t === "pack") { view.pack.take(); play("strap"); try { navigator.vibrate?.(26); } catch { /* Not everywhere. */ } say(mine.look ? "Рюкзак у вас!" : "Вещи у вас!", 2.4); return void mine.then(); }
     if (f && ["hurt", "ram", "thrown", "grip", "claw"].includes(e.t)) bitten = Math.sign(pan);
     if (ride) { if (e.t === "thrown") seized(); if (ride.event(e, f)) return; }
+    if (hold?.event(e, f)) return;
     if (e.t === "seen" && f.look === "bloater" && gun && armed()) teach("bloater", "Бурдюк: выстрел издали, и он снесёт всех рядом");
     if (e.t === "wake") voice("groan", 0.85, pan, 0.3);
     else if (e.t === "seen") { if (f.do === "drift" || f.do === "stand") voice("groan", 0.35, pan, 0.8); }
@@ -374,6 +379,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
   function rush() {
     if (run.t > gustAt) { gustAt = run.t + (engine ? 3.4 : 1.9) + Math.random() * 1.6; play("gust", 0.7 + Math.random() * 0.4, undefined, Math.random() - 0.5); }
     ride?.hear();
+    hold?.hear();
   }
   const set = (el, k, v) => { if (el[k] !== v) el[k] = v; };
   function hud() {
@@ -421,6 +427,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     // Somebody close who is out of the picture and can still reach him.
     let l = false, r = false;
     ride?.hud(over);
+    hold?.hud(inside && !over && !run.wreck);
     if (!inside && !ride) for (const f of run.near) {
       const away = f.z - run.m;
       if ((f.state !== "seen" && f.state !== "grab") || f.hit || away > 9 || f.do === "stand") continue;

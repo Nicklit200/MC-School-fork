@@ -1,7 +1,8 @@
 // Roads that have to be run, seen through the eyes of the hero: numbers, progress and rules.
 // Who waits in the fog is in crowd.js, the picture in fog.js. Everything here works without a screen.
 import { WILD, act, cells, comers, dice, lay, scatter, stroll, widthAt } from "./crowd.js";
-import { SOFT, alight, break8, bumped, plough, runOver } from "./ramming.js";
+import { beginBoard, leave, scrapes, showered, slowed, stepBoard } from "./boarders.js";
+import { SOFT, alight, beaten, break8, bumped, plough, runOver } from "./ramming.js";
 import { beginChase, ridden, stepChase } from "./chase.js";
 import { grabs, room } from "./wayside.js";
 
@@ -56,7 +57,7 @@ const moto = (kit) => {
 // take from it, out of a hundred. nose: so far its front is before the one who drives.
 // The crowd: long: how far a piece of it is drawn out along the way, air: how long the breaks are, few: how many wander about,
 // thin: up to so many of the rows are missing on a good day, big: how many of the others are big, rows: the same in the rows from edge to edge, which may have spare more than all others.
-export const CAR = { ...MOTO, car: true, gang: 0, apart: 0, speed: 25.5, strafe: 8.5, ease: 0.95, brake: 0.8, appear: 80, clear: 54, heard: 104, grab: 19, leap: 30, lay: 96, lane: 10.5, most: 56, spare: 4, start: 78, quiet: 86, touch: 1.2, stumble: 0.4, gear: 1.15, loud: 1.5, long: 1.1, air: 0.3, few: 1.25, big: 0.14, rows: 0.28, thin: 0.12, bump: 2.2, wall: 28, crash: 28, hop: 4, nose: 1.25 };
+export const CAR = { ...MOTO, car: true, gang: 0, apart: 0, speed: 25.5, strafe: 8.5, ease: 0.95, brake: 0.8, appear: 80, clear: 54, heard: 104, grab: 19, leap: 30, lay: 96, lane: 10.5, most: 56, spare: 4, start: 78, quiet: 86, touch: 1.2, stumble: 0.4, gear: 1.15, loud: 1.5, long: 1.1, air: 0.3, few: 1.05, big: 0.11, rows: 0.22, thin: 0.12, bump: 0.9, wall: 18, crash: 18, hop: 4, nose: 1.25 };
 // With the searchlight on its roof he sees further.
 export const BEAM = { ...CAR, appear: 100, clear: 70, lay: 116 };
 // by: what he rides: "bike", "moto", "grom", or "foot", also when he has had to get out. That is how it feels on every road, on
@@ -115,7 +116,7 @@ export const ROADS = {
     field: [[60, 185, 13, ["log", "tree", "stump"]], [185, 310, 14, ["barrier", "pallets", "drum"]], [310, 440, 14, ["box", "crates", "pallets", "barrier"]], [440, 570, 13, ["drum", "pipe", "crates", "box"]]],
   },
   hospital: {
-    id: "hospital", from: 0, to: 6, by: "car", after: "town", length: 680, hard: 0.5, wild: ["leaper", "bloater"],
+    id: "hospital", from: 0, to: 6, by: "car", after: "town", length: 680, hard: 0.5, leaps: 1.35, wild: ["leaper", "bloater"],
     groups: [
       { id: "ambulance", name: "Скорая", at: 145, n: 15, look: ["medic", "patient", "citizen"] },
       { id: "stop", name: "Остановка", at: 285, n: 15, look: ["citizen", "patient", "citizen"] },
@@ -324,6 +325,8 @@ export function startRun(s, road, back = false, seed = 1, { by = "", knife = 0, 
   // The same fire for the motorcycle, with what hangs on it.
   if (feel.engine && !feel.car) run.trim = { kit: kit || {}, boost: 0, cool: 0 };
   if (feel.car) run.car = { hp: Math.max(1, car?.hp ?? 100), max: 100, kit: car?.kit || {}, boost: 0, cool: 0, row: 0, rowAt: -9 };
+  // And from the side they jump on to it, see boarders.js.
+  if (feel.car && !tour && living) beginBoard(run, road, feel, road.leaps);
   if (tour) {
     const from = Math.max(0, road.length - feel.speed * TOUR);
     Object.assign(run, { tour: true, from, m: from, living: 0, dense: 0, next: Infinity, wild: [], things: feel.car ? run.things.filter((o) => SOFT.includes(o.k) && o.z > from + 20) : [] });
@@ -384,7 +387,7 @@ export function stepRun(run, input = {}, dt = RUN.step) {
     run.pace *= Math.exp(-dt * 2.6);
     run.vx *= Math.exp(-dt * 4);
     run.m = Math.min(road.length - 1, run.m + feel.speed * run.pace * dt);
-    if (run.wreck.t >= break8.OUT) { alight(run, road, RUN, cells); say(run, out, "alight"); }
+    if (run.wreck.t >= break8.OUT) { leave(run); run.board = null; alight(run, road, RUN, cells); say(run, out, "alight"); }
     return out;
   }
   if (fire) {
@@ -435,19 +438,29 @@ export function stepRun(run, input = {}, dt = RUN.step) {
   const most = feel.strafe * (car && feel.car ? Math.min(1, 0.25 + run.pace) : run.quick) * run.smooth, drag = feel.drag || 0.55, want = dir * most * (run.slow > 0 ? drag : run.cure ? RUN.duck : 1), stop = !dir || dir * run.vx < 0, push = (most / (stop ? feel.brake : feel.ease)) * dt, x0 = run.x, m0 = run.m, W = widthAt(road, m0, feel.side);
   run.vx += Math.max(-push, Math.min(push, want - run.vx));
   run.x += run.vx * dt;
-  if (feel.engine) run.pace += ((run.slow > 0 && !feel.car ? drag : run.cure && !feel.car ? RUN.tend : hot ? break8.FAST : 1) - run.pace) * Math.min(1, dt * ((run.slow > 0 || run.cure) && !feel.car ? 6 : feel.gear * (hot ? 2.4 : 1)));
+  if (feel.engine) run.pace += ((run.slow > 0 && !feel.car ? drag : run.cure && !feel.car ? RUN.tend : hot ? break8.FAST : run.board ? slowed(run) : 1) - run.pace) * Math.min(1, dt * ((run.slow > 0 || run.cure) && !feel.car ? 6 : feel.gear * (hot ? 2.4 : 1)));
   run.m += feel.speed * run.smooth * (feel.engine ? run.pace : run.slow > 0 ? 0.42 : run.gait) * dt;
   // At the edge something grows or lies that lets nobody through.
   if (Math.abs(run.x) > W) { const s = Math.sign(run.x); run.x = s * W; if (run.vx * s > 0) { if (run.vx * s > 2) say(run, out, "edge"); run.vx = 0; } }
+  // For those who jump on to the car: what has happened, to whom, and more about it.
+  const more = (t, f, v) => { say(run, out, t, f); Object.assign(out.at(-1), v); };
+  if (run.board) scrapes(run, (f) => drop(run, f), more);
   for (const o of run.things) {
     if (o.z + o.d < run.m - 1) continue;
     if (o.z - o.d > run.m + 2) break;
     if (o.hit) continue;
     const dx = run.x - o.x, in0 = o.z - o.d - (feel.car ? feel.nose : 0.3);
     if (Math.abs(dx) > o.w + (feel.car ? 0.86 : 0.28) || run.m < in0 || run.m > o.z + o.d + 0.2) continue;
-    if (feel.car) { if (bumped(run, o, dx, in0, m0, feel, (t, n) => { say(run, out, t); Object.assign(out.at(-1), { n, thing: o.k, high: !!o.high, side: Math.sign(o.x - run.x) || 1, o }); })) return out; continue; }
+    if (feel.car) {
+      const end = bumped(run, o, dx, in0, m0, feel, (t, n) => more(t, null, { n, thing: o.k, high: !!o.high, side: Math.sign(o.x - run.x) || 1, o }), W);
+      if (o.burst && run.board) showered(run, o, (f) => drop(run, f), more);
+      if (end) return out;
+      continue;
+    }
+    // To that side of it he goes: the nearer one, or the other one where it stands so close to the edge that nobody fits between the two.
+    const by = (Math.sign(dx) || 1) * (Math.abs(o.x + (Math.sign(dx) || 1) * (o.w + 0.29)) > W ? -1 : 1);
     // He came from the side and only brushes past it.
-    if (o.high && m0 > in0 + 0.25) { run.x = o.x + (Math.sign(dx) || 1) * (o.w + 0.29); run.vx = 0; continue; }
+    if (o.high && m0 > in0 + 0.25) { run.x = o.x + by * (o.w + 0.29); run.vx = 0; continue; }
     if (!o.bumped) {
       o.bumped = true;
       // At this speed nobody stops at a tree: it throws him like a big one does.
@@ -462,14 +475,14 @@ export function stepRun(run, input = {}, dt = RUN.step) {
     if (!o.high) { o.hit = true; continue; }
     // Something high has to be passed: he is thrown to the nearer side of it, wherever he wants to go.
     run.m = Math.min(run.m, in0);
-    run.x = x0 + (Math.sign(dx) || 1) * 5.2 * dt;
-    run.vx = (Math.sign(dx) || 1) * 2;
+    run.x = Math.max(-W, Math.min(W, x0)) + by * 5.2 * dt;
+    run.vx = by * 2;
   }
   if (grabs(run, x0, m0)) say(run, out, "pack");
   ahead(run, road, feel);
   run.gang = comers(run);
   for (const f of run.near) {
-    if (f.state === "down" || f.state === "past") continue;
+    if (f.state === "down" || f.state === "past" || (f.board && f.board !== "sign")) continue;
     const away = f.z - run.m, fx = f.x, fz = f.z;
     // Behind him, unless he has run right through him between two pictures.
     if (away < -1.1 && (f.hit || gap(x0 - fx, fz - m0, run.x - fx, away) > f.r)) { f.state = "past"; say(run, out, "past", f); continue; }
@@ -489,8 +502,9 @@ export function stepRun(run, input = {}, dt = RUN.step) {
   }
   // Whoever stands right beside it meets the spikes.
   if (feel.car && car.kit.spikes) for (const f of run.near) if (runOver(run, f, feel)) { drop(run, f); run.rammed++; say(run, out, "spiked", f); }
+  if (run.board && stepBoard(run, feel, dt, { drop: (f) => drop(run, f), tell: more, dent: (n, then) => beaten(run, n, (t, v) => (t ? say(run, out, t) : then(v))) })) return out;
   if (run.hp <= 0) { run.state = "lost"; say(run, out, "lost"); }
-  else if (run.m >= road.length) { run.m = road.length; run.state = "done"; say(run, out, "done"); }
+  else if (run.m >= road.length) { run.m = road.length; run.state = "done"; leave(run); say(run, out, "done"); }
   return out;
 }
 // One of them has got him. With a knife he is held and can strike, without one it is over at once, however healthy he was.
