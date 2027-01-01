@@ -1044,6 +1044,33 @@ describe('Sever: the browser loses something', () => {
     expect([p.s.step, p.found.line?.startsWith('Игра восстановлена')]).toEqual([12, true])
   })
 
+  it('it was full, and he had not chosen: his game was in the memory of one window only, and another one was opened', async () => {
+    const server = createServer(), [a, b] = await pairOf(server)
+    await a.open()
+    await b.open(); await b.play(200, { step: 12 })
+    a.way.full = true
+    await a.play(80)
+    expect([a.offers.length, a.c.state.way, a.fine]).toEqual([1, 'other', false])
+    // He has put the question away. Nothing can be written down and nothing goes out, so he is asked every five minutes.
+    await a.play(1000)
+    expect(a.offers.length).toBe(4)
+    const time = a.s.time
+    a.hide(); await tick(300)
+    // The browser does not wake the first window before it is closed.
+    const held: any[] = [], tell = a.win.dispatchEvent.bind(a.win)
+    a.win.dispatchEvent = (e: any) => { if (e.type === 'storage') held.push(e); else tell(e); return true }
+    const c = createPhone(server, { box: a.box, jar: a.jar })
+    await c.open({ choose: 'here' })
+    await c.play(3000, { step: 9 })
+    c.way.full = a.way.full = false
+    for (const e of held) tell(e)
+    await a.close()
+    await c.play(8)
+    // What was only in its memory lies beside the other one, and a button leads to it.
+    expect([c.s.step, c.local().step, JSON.parse(c.box.get(c.k.BEFORE)!).time, c.c.state.left]).toEqual([9, 9, time, true])
+    expect((await wait<any>(c.c.earlier())).card.title).toBe(titleOf(7))
+  })
+
   it('there is no room for the game any more: what was put aside goes first', async () => {
     const server = createServer(), p = await played(server)
     p.box.set(p.k.KEY + '.yard', 'y'); p.box.set(p.k.LAST, 'l'); p.box.set(p.k.OLD, 'o'); p.box.set(p.k.BEFORE, 'b')

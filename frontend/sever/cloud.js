@@ -47,7 +47,7 @@ const isObject = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 // { k3f9ax7a2: 57, ... }: one entry for every page in which it was played, in this order, and how often it was written down there. The last
 // one is this version itself. So a version is part of another one if that one knows its last entry. What is older than forty pages is
 // forgotten: then he is asked once more than he would have to be.
-const PAGES = 40, BROWSER = 5, PAGE = /^[a-z\d=.]{6,40}$/;
+const PAGES = 40, BROWSER = 5, FEW = 15, PAGE = /^[a-z\d=.]{6,40}$/;
 export function lineOf(g, raw) {
   const all = Object.entries(isObject(g?.line) ? g.line : {}).filter(([k, n]) => PAGE.test(k) && whole(n)).slice(-PAGES);
   // From before there were lines: then the text itself is the name of the version.
@@ -55,6 +55,8 @@ export function lineOf(g, raw) {
 }
 export const headOf = (line) => Object.entries(line || {}).pop() || null;
 export const holds = (line, head) => !!head && (line?.[head[0]] || 0) >= head[1];
+// How often it was written down since the other one knew of it.
+const fresh = (line, other) => { const [page, n] = headOf(line); return n - (other?.[page] || 0); };
 const alike = (a, b) => !!a && !!b && a[0] === b[0] && a[1] === b[1];
 // Everything that one of them contains.
 const both = (...lines) => { const all = {}; for (const l of lines) for (const [k, n] of Object.entries(l || {})) all[k] = Math.max(all[k] || 0, n); return all; };
@@ -201,8 +203,8 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
   // ---------- several windows ----------
   // leaf: this page in the line of the game. Only the page that was opened last writes the game down: the others sleep until he comes back.
   // lies: what this page has written down last, or read. mute: where not even a name can be written nobody knows who else is there, and
-  // then no window ever waits for another one.
-  let leaf = "", asleep = false, lies = null, mute = false;
+  // then no window ever waits for another one. safe: up to which second of the game it has been written down.
+  let leaf = "", asleep = false, lies = null, mute = false, safe = 0;
   function claim() {
     leaf ||= me() + random(4);
     try { const box = store(), was = box.getItem(names.PAGE); box.setItem(names.PAGE, leaf); mute = false; return !!was && was !== leaf; } catch { mute = true; return false; }
@@ -212,9 +214,15 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     try { const box = store(); return [mute ? leaf : box.getItem(names.PAGE), box.getItem(names.KEY)]; } catch { return [leaf, null]; /* Blocked: nobody else is there. */ }
   }
   // Another window has begun. What he has done here in the last seconds belongs to the game it is about to read, unless it has written already.
+  // Then only that stays beside what this window could not write down for a while, because there was no room.
   function sleep() {
     if (!on || asleep) return;
-    try { if (store().getItem(names.KEY) === lies) put(names.KEY, (lies = written(state || g.s))); } catch { /* No room. */ }
+    const s = state || g.s;
+    try {
+      const raw = written(s);
+      if (store().getItem(names.KEY) === lies) put(names.KEY, (lies = raw));
+      else if (begun(s) && (s.time || 0) > safe + MINUTE / 1000) aside({ raw, line: s.line });
+    } catch { /* No room. */ }
     doze();
   }
   function doze() { asleep = true; if (!page.hidden) g.say(LINES.window, 5000); }
@@ -258,9 +266,11 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     if (owner !== leaf && (owner || other !== "old")) { doze(); return true; }
     if (!owner) claim();
     // It has written something in its very last moment. A whole game stays beside, a few seconds do not.
-    if (other !== "old" && begun(other.game) && (other.game.time || 0) > (s.time || 0) + 60) aside(other);
+    if (other !== "old" && begun(other.game) && (fresh(other.line, s.line) > FEW || (other.game.time || 0) > (s.time || 0) + 60)) aside(other);
     const raw = written(s);
-    try { if (there !== raw) put(names.KEY, raw); lies = raw; } catch { fine = false; }
+    try { if (there !== raw) put(names.KEY, raw); lies = raw; safe = s.time || 0; } catch { fine = false; }
+    // Nothing goes out either as long as he has not chosen: then the question is worth being asked again.
+    if (!fine && way === "other" && Math.abs(now() - posed) > AGAIN[2]) pose();
     mark(s, raw);
     return fine;
   }
@@ -362,7 +372,7 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
   // ---------- while he plays ----------
   // text: the game as it was written down last, state: the game itself, upAt: when something went out last, still: not before that.
   // refused: the server does not want this game, it is too large.
-  let on = false, g = null, rules = null, text = "", state = null, last = null, timer = 0, due = 0, queued = false, upAt = 0, still = 0, tries = 0, seenAt = 0, gone = 0, talk = 0, eyes = null, offered = false, posing = false, refused = false;
+  let on = false, g = null, rules = null, text = "", state = null, last = null, timer = 0, due = 0, queued = false, upAt = 0, still = 0, tries = 0, seenAt = 0, gone = 0, talk = 0, eyes = null, offered = false, posing = false, posed = 0, refused = false;
   const played = () => ({ raw: text, game: state, line: { ...state.line } });
   const stale = () => lost || !codeOf(read()) || !alike(headOf(state.line), note.head);
   // Said, or shown, when nobody is at his throat and no window is open.
@@ -378,6 +388,7 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     claim();
     let was = null;
     lies = raw || null;
+    safe = s.time || 0;
     try { was = raw ? JSON.parse(raw) : null; } catch { /* A new one. */ }
     // What could not be read has become a new game. The old one stays beside it, and nothing of its line is in the new one.
     const goes = !!was && (was.id ? s.id === was.id : (s.time || 0) >= (was.time || 0));
@@ -485,7 +496,7 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
   function pose() {
     if (posing) return;
     posing = true;
-    calm(() => { posing = false; if (rival && rival.why !== "new") g.offer(rival); }, 300);
+    calm(() => { posing = false; posed = now(); if (rival && rival.why !== "new") g.offer(rival); }, 300);
   }
   async function create(mine) {
     // Nobody would ever find it again.
