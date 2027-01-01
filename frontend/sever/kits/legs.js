@@ -3,7 +3,7 @@
 import { clamp, mix, row, soft, stitch, through, tube } from "../skin.js";
 import { bolt, cage, finer, other, spot, stage } from "./tailor.js";
 
-const { abs, cos, hypot, max, min, sin, sqrt, PI: P } = Math;
+const { abs, cos, hypot, max, sin, sqrt, PI: P } = Math;
 
 // ---------------------------------------------------------------- trousers
 // On himself they are long and narrow. Here they lie a little shorter, so that one sees what is done at the knees.
@@ -24,7 +24,7 @@ const frame = (put, y, w, h, hex, mid) => { const q = (k, l) => [[-w * k, y + h 
 // Two lines for the mouths of his pockets, the seam in the middle.
 const pocket = (put, e) => through([[0.072, 0.965], [0.087, 0.926], [0.15, 0.9]], 7).map(([x, y]) => { const z = 0.102 - 0.7 * max(0, x - 0.1); return put(e * x, y, z, 0.0035); });
 
-// The jeans. fold: how far they are folded in the middle, so that they take less room. swing: their legs.
+// His jeans. swing: how far their legs swing to the side when he lays them down.
 export function jeans({ swing = 0 }) {
   const list = [], put = (x, y, z, more = 0) => { const low = clamp((0.8 - y) / 0.7); return onPants(x + swing * low * 0.05, y, z, more); };
   for (const e of [-1, 1]) {
@@ -55,14 +55,14 @@ const skirt = (x, y, z, cut) => {
   const k = (1 - open) * clamp((0.094 - q) / 0.05), front = z > 0;
   return [e * mix(q, q < 0.05 ? 0 : 0.045, k), y, mix(z, front ? 0.07 : -0.06, k) + 0.05 * curl * clamp((0.07 - q) / 0.04), k];
 };
-export function kevlar({ run = 1, cut = 1, flat = 0, rock = 0 }) {
+export function kevlar({ run = 1, cut = 1, flat = 0 }) {
   const list = [], edge = mix(TOP, HEM - 0.01, run), R = run < 1 ? mix(0.05, 0.012, run) : 0.0001, down = flat * (MIDDLE - onPants(0, edge + 0.03, 0)[1]), sink = ([a, b, x, z]) => [a, b + down, x, z], put = ([x, y, z], more = 0) => { const q = max(y, edge), [a, b, c] = skirt(x, q, z, cut); return sink(onPants(a, b, y < edge ? mix(c, 0.1, 0.4) : c, more + 0.004 + 0.006 * clamp((y - 0.9) / 0.05))); };
   for (const e of [-1, 1]) {
     const side = (rows) => (e > 0 ? rows : other(rows));
     list.push(["cloth", FIELD, finer(side(SEAT), 1, 1, { fn: (p) => put(p) }), { low: 0.35, fade: 0.05 }], ["cloth", FIELD, finer(side(PADS), 2, 1, { ring: true, fn: (p) => put(p) }), { low: 0.35, ring: true, fade: 0.16 }]);
     list.push(["plain", 0x3d4532, tube(pocket((x, y, z, m) => put([x, y, z], m), e), 0.0026, 4), { ring: true, fine: true }]);
   }
-  list.push(...bolt({ w: 0.2, r: R, at: (x) => sink(onPants(x, edge, 0.115, R * 0.8)), turn: run * 11 + rock }));
+  list.push(...bolt({ w: 0.2, r: R, at: (x) => sink(onPants(x, edge, 0.115, R * 0.8)), turn: run * 11 }));
   return list;
 }
 // Its belt, and the pouches on both thighs.
@@ -77,9 +77,9 @@ const RIM = [[-36, 538, 76], [38, 538, 81], [62, 503, 54], [64, 438, 42], [38, 4
 const KNEE = 1.12, off = (d) => ([x, y, z]) => [x * KNEE / 1000, 0.47 + ((y - 470) * 1.06) / 1000, z / 1000 + d];
 // The middle of both of them on the paper.
 export const KNEES = [-1, 1].map((e) => onPants(e * 0.0955, 0.471, 0.09).slice(0, 2));
-// One shell for each knee. high: how far above the cloth it still stands.
-export function shells({ high = 0 }) {
-  return [-1, 1].flatMap((e) => { const put = ([x, y, z]) => onPants(e * 0.0955 + x, y, z, 0.01 + high), ring = (l, d, k = 1) => l.map(off(d)).map(([x, y, z]) => put([x * k, 0.47 + (y - 0.47) * k, z])), dark = ring(FACE, 0.012, 0.01);
+// One shell for each knee.
+export function shells() {
+  return [-1, 1].flatMap((e) => { const put = ([x, y, z]) => onPants(e * 0.0955 + x, y, z, 0.01), ring = (l, d, k = 1) => l.map(off(d)).map(([x, y, z]) => put([x * k, 0.47 + (y - 0.47) * k, z])), dark = ring(FACE, 0.012, 0.01);
     return [["shiny", 0xffffff, [dark, ring(FACE, 0.01, 0.9), ring(FACE, 0.006), ring(RIM, 0.012, 0.94), ring(RIM, 0.004), ring(RIM, -0.03, 1)], { ring: true, flip: true, low: 0.12, fade: 0, lit: mirror(0x22272a, 0x4a5357, -0.07) }]]; });
 }
 // The straps behind them. tight: 0 they lie there spread out.
@@ -95,13 +95,13 @@ export function gloss() {
 export const thread = () => [["plain", 0x3a4030, tube(through([[-0.012, 0.3], [0.006, 0.325], [-0.004, 0.345], [0.01, 0.37]], 9).map(([x, y]) => onPants(x, y, 0.07, 0.008)), 0.0024, 4), { ring: true, fine: true }]];
 // The film over both of them, dull and blue. gone: how far it has been pulled off, from the left to the right: it rolls itself up.
 const LEFT = -0.182, LONG = 0.364;
-export const peel = (u) => LEFT + 0.012 + u * (LONG + 0.02);
-export function film({ off: u = 0, high = 0, fly = 0 }) {
+const peel = (u) => LEFT + 0.012 + u * (LONG + 0.02);
+export function film({ off: u = 0, fly = 0 }) {
   const n = 40, f = u > 0 ? peel(u) : LEFT - 0.01, R = 0.011 + 0.014 * sqrt(u), bulge = (x, y) => { const q = abs(abs(x) - 0.0955) / 0.066, v = abs(y - 0.471) / 0.074; return 0.064 + 0.05 * soft(clamp((1.08 - max(q, v)) / 0.4)); };
   return [["shiny", 0x6fb6d6, row(6, 0.552, 0.39).map((y, j) => row(n, LEFT, LEFT + LONG).map((x, i) => {
     const d = f - x, z = bulge(d > 0 ? f : x, y), wave = 0.0022 * sin(i * 1.9 + j * 2.3);
-    if (d <= 0) return onPants(x + fly * 0.5, y + (i < 1 ? (j - 3) * 0.006 : 0), z, 0.0115 + high + wave * 0.5);
-    const a = d / R, r = R * (1 - 0.028 * a), p = onPants(f - sin(a) * r + fly * 0.62, y + fly * 0.12, z, 0.013 + R + high - cos(a) * r + wave + fly * 0.35);
+    if (d <= 0) return onPants(x + fly * 0.5, y + (i < 1 ? (j - 3) * 0.006 : 0), z, 0.0115 + wave * 0.5);
+    const a = d / R, r = R * (1 - 0.028 * a), p = onPants(f - sin(a) * r + fly * 0.62, y + fly * 0.12, z, 0.013 + R - cos(a) * r + wave + fly * 0.35);
     return [p[0], p[1], p[2], p[3] - (1 - cos(a)) * r];
   })), { fade: 0, both: true, thick: 0.0012 }]];
 }
@@ -146,7 +146,7 @@ export function shafts({ laced = 6, up = 0 }) {
   const list = [], all = steps(laced);
   [-1, 1].forEach((e, i) => {
     const put = (p, more = 0) => stand([p[0], p[1] + up, p[2]], more + 0.002), rows = finer(SHAFT, 2, 1, { ring: true }), side = turned(e)(rows.map((r) => flap(r, all[i])));
-    list.push(["leather", BLACK, side.map((r) => r.map((p) => put(p))), { low: 0.35, fade: 0.14, thick: undefined }], ["leather", 0x2b2823, turned(e)(rows.slice(1).map((r) => flap(r, all[i]).map(([x, y, z]) => [0.098 + (x - 0.098) * 0.93, y, -0.008 + (z + 0.008) * 0.93]))).map((r) => r.map((p) => put(p, -0.001))), { flip: true, low: 0.35, fine: true }]);
+    list.push(["leather", BLACK, side.map((r) => r.map((p) => put(p))), { low: 0.35, fade: 0.14 }], ["leather", 0x2b2823, turned(e)(rows.slice(1).map((r) => flap(r, all[i]).map(([x, y, z]) => [0.098 + (x - 0.098) * 0.93, y, -0.008 + (z + 0.008) * 0.93]))).map((r) => r.map((p) => put(p, -0.001))), { flip: true, low: 0.35, fine: true }]);
   });
   return list;
 }

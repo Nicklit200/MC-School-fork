@@ -9,9 +9,9 @@ const { cos, floor, hypot, max, min, sign, sin, PI: P } = Math;
 // From his body to the paper: k: so large, y: what lies in the middle, yaw and pitch: from where one looks at it. It is pressed flat to so
 // much of its depth, z, but lit as if it were so much deeper than it is, deep, like the picture on a coin. low: the deepest point of all of it,
 // this touches the table.
-export function stage({ k = 1, x = 0, y = 0, z = 0.24, low = -0.14, yaw = 0, pitch = 0, deep: more1 = 1.25 }) {
+export function stage({ k = 1, x = 0, y = 0, z = 0.24, low = -0.14, yaw = 0, pitch = 0, deep: far = 1.25 }) {
   const cy = cos(yaw), sy = sin(yaw), cp = cos(pitch), sp = sin(pitch);
-  return ([a, u, f], more = 0) => { const p = a * cy + f * sy, d = f * cy - a * sy, q = u - y, deep = q * sp + d * cp; return [(p - x) * k, (d * sp - q * cp) * k, -(0.009 + (deep - low) * z * k + more), -deep * k * more1]; };
+  return ([a, u, f], more = 0) => { const p = a * cy + f * sy, d = f * cy - a * sy, q = u - y, deep = q * sp + d * cp; return [(p - x) * k, (d * sp - q * cp) * k, -(0.009 + (deep - low) * z * k + more), -deep * k * far]; };
 }
 // The other side of him.
 export const other = (rows) => rows.map((r) => [...r].reverse().map(([x, ...p]) => [-x, ...p]));
@@ -66,8 +66,8 @@ export const part = (i, j, R, C) => { const a = min(i, j, R - i, C - j); return 
 
 // ---------- a list of skins ----------
 // [kind, colour, rows, more], as in skin.js. low: faces instead of a round skin. paint(i, j): the colour of a corner, by its row and its
-// column. fine: too small for the page with the drawing, lines: what the pen draws of it there. weave: so many times finer than usual are its threads. lit([x, along, down]): the
-// colour of a corner by where it looks, for what is polished: there stands the lamp.
+// column. lit([x, along, down]): the colour of a corner by where it looks, for what is polished: there stands the lamp. fine: too small for
+// the page with the drawing, lines: what the pen draws of it there. weave: so many times finer than usual are its threads.
 const form = (rows, how) => (how?.low !== undefined ? faces(rows, how) : hull(rows, how)), family = (kind) => (["wood", "bark", "rock", "canvas"].includes(kind) ? "atlas" : kind);
 export function lay(o, list) {
   for (const [kind, hex, rows, how = {}] of list) {

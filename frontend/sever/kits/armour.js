@@ -9,17 +9,17 @@ const INK = 0x23292c, TAPE = 0x2f6fb0;
 // ---------------------------------------------------------------- the bulletproof vest
 const SAND = 0xc4b98f, PALE = 0xe2d8b2, EARTH = 0x8f8562, LID = 0xa99d76, WEB = 0xaca07a, LINING = 0x55503c, IRON = 0x8b979e, THREAD = 0xf0e6c4;
 // So large, and what lies in its middle.
-export const VEST = { k: 1.2, y: 1.302, z: 0.25, low: -0.155 };
+const VEST = { k: 1.2, y: 1.302, z: 0.25, low: -0.155 };
 const V = stage(VEST);
 // The front as he wears it: rows from above downwards, [to the side, to the front].
 const FRONT = [both(1.43, [[0.07, 0.14], [0.1, 0.12]]), both(1.386, [[0.082, 0.16], [0.124, 0.134]]), both(1.302, [[0.088, 0.173], [0.146, 0.133]]), both(1.112, [[0.082, 0.146], [0.136, 0.12]]), both(1.08, [[0.07, 0.139], [0.108, 0.127]])];
 const BACK = [both(1.478, [[0.05, -0.085], [0.07, -0.085]]), both(1.442, [[0.07, -0.092], [0.128, -0.082]]), both(1.36, [[0.08, -0.1], [0.132, -0.08]]), both(1.29, [[0.085, -0.1], [0.15, -0.075]]), both(1.118, [[0.08, -0.095], [0.142, -0.07]]), both(1.084, [[0.07, -0.09], [0.112, -0.075]])];
 // A strap: shut it goes over his shoulder down to its buckle, open it lies aside. e: the side, open: how far.
 const SHUT = [[1.41, -0.095], [1.47, -0.098], [1.518, -0.062], [1.534, -0.006], [1.514, 0.056], [1.462, 0.106], [1.404, 0.15]], ASIDE = [[0.102, 1.41], [0.104, 1.478], [0.124, 1.535], [0.168, 1.566], [0.22, 1.56], [0.258, 1.524], [0.276, 1.47]];
-function strapped(put, e, open, hop = 0) {
+function strapped(put, e, open) {
   const n = 16, shut = through(SHUT, n), side = through(ASIDE, n), w = 0.028;
   const rows = shut.map(([y, z], i) => {
-    const a = side[max(0, i - 1)], b = side[min(n, i + 1)], l = hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / l, ny = -(b[0] - a[0]) / l, v = i / n, lift = sin(open * P) * 0.16 * v + hop * v * v;
+    const a = side[max(0, i - 1)], b = side[min(n, i + 1)], l = hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / l, ny = -(b[0] - a[0]) / l, v = i / n, lift = sin(open * P) * 0.16 * v;
     return [-1, 0, 1].map((s) => [e * (mix(0.102, side[i][0], open) + s * w * mix(1, nx, open)), mix(y, side[i][1] + s * w * ny, open), mix(z, -0.085, open) + lift]);
   });
   return (e > 0 ? rows : rows.map((r) => [...r].reverse())).map((r) => r.map((p) => put(p, 0.002)));
@@ -30,13 +30,13 @@ function wing(put, e, open) {
   return (e > 0 ? rows : rows.map((r) => [...r].reverse())).map((r) => r.map((p) => put(p)));
 }
 // The back of it with everything that hangs on it. left, right: how far this strap lies open, wings: the bands at the sides.
-export function vestBack({ left = 0, right = 0, wings = 0, hop = 0 }, put = V) {
+export function vestBack({ left = 0, right = 0, wings = 0 }, put = V) {
   const list = [], rows = plate(BACK, { rim: 0.014, back: 0.055, drop: -0.006, wide: 0.002 }).map((r) => r.map((p) => put(p))), R = rows.length - 1, C = rows[0].length - 1;
   list.push(["cloth", 0xffffff, rows, { low: 0.35, paint: (i, j) => [LINING, SAND, WEB][part(i, j, R, C)] }], below(rows));
   for (const e of [-1, 1]) {
     list.push(["cloth", EARTH, wing(put, e, wings), { thick: 0.012 }]);
-    for (const q of [0, 2]) list.push(["plain", THREAD, stitch(wing(put, e, wings).map((r) => r)[q].map(([a, b, x, z]) => [a, b + (q ? -0.012 : 0.012), x - 0.0075, z]), 7, 0.0045, { flat: true, lift: 0.0008 }), { fine: true }]);
-    const s = strapped(put, e, e < 0 ? left : right, hop);
+    for (const q of [0, 2]) list.push(["plain", THREAD, stitch(wing(put, e, wings)[q].map(([a, b, x, z]) => [a, b + (q ? -0.012 : 0.012), x - 0.0075, z]), 7, 0.0045, { flat: true, lift: 0.0008 }), { fine: true }]);
+    const s = strapped(put, e, e < 0 ? left : right);
     list.push(["cloth", WEB, s, { thick: 0.014 }]);
     for (const q of [0, 2]) list.push(["plain", THREAD, stitch(s.slice(4).map((r) => { const a = r[1], b = r[q]; return [mix(a[0], b[0], 0.68), mix(a[1], b[1], 0.68), min(a[2], b[2]) - 0.0088, mix(a[3], b[3], 0.68)]; }), 9, 0.004, { flat: true, lift: 0.0008 }), { fine: true }]);
   }
@@ -59,7 +59,7 @@ export function plates({ fly = THERE, shake = CALM, t = 0 }, put = V) {
 // Two strips of tape that hold all of them. one, two: how far each of them has run, the first from the left, the second back from the right.
 export const ROWS = [1.266, 1.176], HALF = 0.148;
 export function strips({ one = 1, two = 1 }, put = V) {
-  return [one, two].map((run, k) => ["shiny", TAPE, [0.021, 0.0205, -0.0205, -0.021].map((h, j) => row(18, -1, 1).map((u) => { const s = k ? -1 : 1, x = s * mix(-HALF, HALF, min((s * u + 1) / 2, run)), top = 0.01 + 0.012 * max(over(x, ROWS[k] - 0.022), over(x, ROWS[k] + 0.022)); return put([x, ROWS[k] + h * (run > 0.001 ? 1 : 0), 0.006 + top - (j % 3 ? 0 : 0.006)], 0.004); })).map((r) => (k ? r : r)), { low: 0.5, fade: 0, worn: 0.25 }]);
+  return [one, two].map((run, k) => ["shiny", TAPE, [0.021, 0.0205, -0.0205, -0.021].map((h, j) => row(18, -1, 1).map((u) => { const s = k ? -1 : 1, x = s * mix(-HALF, HALF, min((s * u + 1) / 2, run)), top = 0.01 + 0.012 * max(over(x, ROWS[k] - 0.022), over(x, ROWS[k] + 0.022)); return put([x, ROWS[k] + h * (run > 0.001 ? 1 : 0), 0.006 + top - (j % 3 ? 0 : 0.006)], 0.004); })), { low: 0.5, fade: 0, worn: 0.25 }]);
 }
 // The roll they come from, lying flat, where it lies before.
 export const ROLL = [0.15, 0.165];
@@ -97,9 +97,8 @@ export const lamp = (put = V) => [["glow", 0x9dff8a, knob(put([0.111, 1.486, 0.1
 // ---------------------------------------------------------------- the helmet
 const GREEN = 0x6f7f63, BRIM = 0x55634f, BAND = 0xb0a67a, STRAP = 0x43382a, STEEL = 0xa4b3be, RING = Array.from({ length: 12 }, (_, i) => (i * 30 - 180) * D);
 // It is seen as in his bag: turned a little to the left and from above.
-export const HEAD = { k: 1.9, y: 1.712, z: 0.17, low: -0.19, yaw: -0.62, pitch: 0.36 };
+const HEAD = { k: 1.9, y: 1.712, z: 0.17, low: -0.19, yaw: -0.62, pitch: 0.36 };
 const seen = (spin = 0, tip = 1, more = 0) => stage({ ...HEAD, yaw: HEAD.yaw + spin, pitch: mix(P / 2, HEAD.pitch, tip) + more });
-export const H = seen();
 // From its crown down to the inside of its brim: how high in front and behind, how wide, how far to the front and to the back.
 const SHELL = [[1.833, 1.833, 0.0006, 0.0006, 0.0006], [1.822, 1.82, 0.055, 0.062, 0.072], [1.79, 1.784, 0.094, 0.11, 0.12], [1.746, 1.734, 0.111, 0.133, 0.142], [1.708, 1.694, 0.112, 0.136, 0.144], [1.708, 1.694, 0.112, 0.136, 0.144], [1.688, 1.67, 0.126, 0.152, 0.16], [1.682, 1.664, 0.122, 0.146, 0.154], [1.692, 1.678, 0.1, 0.122, 0.13]];
 // more: so much outside of it, but not at the crown, or there would be a hole.
@@ -131,15 +130,16 @@ export function cover({ on = 1, flat = 0, spin = 0 }) {
 // Where the steel is at a height, in this direction.
 const over3 = (y, w) => { let i = 0; while (i < 3 && mix(SHELL[i + 1][0], SHELL[i + 1][1], 0.5) > y) i++; const a = mix(SHELL[i][0], SHELL[i][1], 0.5), b = mix(SHELL[i + 1][0], SHELL[i + 1][1], 0.5), t = clamp((a - y) / (a - b || 1)); return loop(SHELL[i].map((v, c) => mix(v, SHELL[i + 1][c], t)), w); };
 // The band around it: so much of it has been wound on while the helmet turns. Every turn lies over the one before. It comes from the right,
-// from its roll: at. TAKES: the place of the helmet that took hold of it first.
+// from its roll. TAKES: the place of the helmet that took hold of it first. lead: how far its end has come over from the roll, see coil().
 const LACE = [[1.711, 1.698, 0.108, 0.132, 0.14], [1.712, 1.699, 0.118, 0.1425, 0.1505], [1.7385, 1.7265, 0.117, 0.141, 0.149], [1.74, 1.728, 0.108, 0.13, 0.14]], SIDE = 1.62, TAKES = SIDE - HEAD.yaw, TURNS = 2;
-export const COIL = [0.37, 0.06];
-export function belt({ run = 1, lead = 0, more = 0 }) {
+// Where the roll lies: below the brim, as he lays it down, and on the right, from where it is wound on.
+const COIL = [[0, 0.236], [0.37, 0.06]], coilAt = (way) => [0, 1].map((i) => mix(COIL[0][i], COIL[1][i], way));
+export function belt({ run = 1, lead = 1, more = 0 }) {
   const put = seen(spun(run) + more), n = 24, far = run * TURNS * 2 * P, list = [];
   for (let k = 0; k < TURNS; k++) { const from = k * 2 * P, rows = [3, 2, 1, 0].map((q) => row(n).map((v) => { const w = TAKES + min(max(far, from), from + v * 2 * P); return put(loop(LACE[q], w, k * 0.002 - (far <= from ? 0.03 : 0))); })); list.push(["cloth", BAND, rows, { low: 0.3, fade: 0.1, fine: k > 0 }]); }
   // What is still on its way from the roll to the helmet, and the pin that holds it at the end.
-  const ends = [2, 1].map((q) => put(loop(LACE[q], TAKES + far, 0.003))), off = clamp(run * 12 - 11), to = [0.032, -0.03].map((h, i) => [mix(COIL[0] - 0.035, ends[i][0], off), mix(COIL[1] - h, ends[i][1], off), -0.05, -0.05]);
-  list.push(["cloth", BAND, ends.map((p, i) => row(6).map((v) => p.map((c, k) => mix(c, lead ? to[i][k] : c, v)).map((c, k) => (k === 1 && lead ? c + 0.02 * sin(v * P) * (1 - off) : c)))), { thick: 0.005, fine: true }]);
+  const ends = [2, 1].map((q) => put(loop(LACE[q], TAKES + far, 0.003))), off = clamp(run * 12 - 11), [a, b] = coilAt(lead), rim = [0.032, -0.03].map((h) => [a - 0.035, b - h, -0.05, -0.05]), mixed = (p, q, v) => p.map((c, i) => mix(c, q[i], v));
+  list.push(["cloth", BAND, [0, 1].map((i) => row(6).map((v) => { const p = mixed(mixed(rim[i], ends[i], soft(lead)), mixed(rim[i], ends[i], off), v); p[1] += 0.02 * sin(v * P) * (1 - off) * lead; return p; })), { thick: 0.005, fine: true }]);
   const k = clamp(run * 20 - 19), at = put(loop(LACE[1].map((v, c) => mix(v, LACE[2][c], 0.5)), TAKES - 1.05, 0.006));
   list.push(["shiny", 0xcdb366, knob(at, 0.0125 * k + 1e-5, 0.007 * k, 10), { ring: true, fine: true }]);
   return list;
@@ -155,9 +155,10 @@ export function chin({ swing = 0, spin = 0 }) {
   list.push(["shiny", 0xb9a365, tube(ring, 0.0042, 5), { ring: true, fine: true }]);
   return list;
 }
-// The band as it lies there, rolled up like a snail, its end stands off. left: how much of it is still there, turn: how far it has turned.
-export function coil({ left = 1, turn = 0, in: on = 0 }) {
-  const [a0, b0] = on ? COIL : [0, 0.05], n = 54, R = 0.026 + 0.05 * sqrt(max(0, left)), pts = row(n).map((v) => { const w = -v * 9 * P - turn - P / 2, r = mix(0.014, R, v) * (1 + (on ? 0 : 0.5 * max(0, v - 0.94) / 0.06)); return [a0 + cos(w) * r, b0 - sin(w) * r]; }), skin = (x, z) => pts.map(([a, b]) => [a, b, x, z]);
+// The band as it lies there, rolled up like a snail, its end stands off. left: how much of it is still there, turn: how far it has turned. way:
+// how far it has rolled over to the right.
+export function coil({ left = 1, turn = 0, way = 0 }) {
+  const [a0, b0] = coilAt(way), n = 54, R = 0.026 + 0.05 * sqrt(max(0, left)), pts = row(n).map((v) => { const w = -v * 9 * P - turn - P / 2, r = mix(0.014, R, v) * (1 + 0.5 * (1 - way) * max(0, v - 0.94) / 0.06); return [a0 + cos(w) * r, b0 - sin(w) * r]; }), skin = (x, z) => pts.map(([a, b]) => [a, b, x, z]);
   return [["cloth", BAND, [skin(-0.056, -0.056), skin(-0.008, -0.008)], { thick: 0.0062, fine: true }], ["plain", 0x2e2a20, [[1, 0.9], [0.06, 0.05]].map(([r, h]) => row(15, 0, 2 * P).map((w) => [a0 + cos(w) * R * 0.93 * r, b0 - sin(w) * R * 0.93 * r, -0.02 * h - 0.008, -0.02])), { fine: true }]];
 }
 

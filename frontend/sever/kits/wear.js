@@ -149,9 +149,19 @@ export const KIT = {
         act: { sec: 0.42, sound: ["desk-puff", 0.7], show(u, c) { const off = alone(c, u), v = clamp(u * 1.3); if (c.q.in && c.part("sheet").q.busy) { if (u < 0.1) bend(c.own("all"), A.cover, { flat: 1, on: 1 }); return; } bend(c.own("all"), A.cover, { flat: off ? 1 : 0, on: off ? 1 : v < 1 ? 0.94 * soft(v) : 1 - 0.06 * exp(-(u - 0.77) * 30) }); beat(c, "over", u > 0.74, () => { c.play("desk-click", 0.6); c.push(0, 60, 0); for (const a of [-0.24, 0.24]) c.dust(a, 0.08, 1, 0xa8b894); }); } },
       },
       {
-        id: "belt", name: "Ремень", at: [224, -62, 0], from: [0.1, 0.05], sound: "leather",
+        id: "belt", name: "Ремень", at: [224, -136, 0], from: [0.1, 0.05], sound: "leather",
         draw(o) { lay(o.own("belt"), A.belt({})); lay(o.own("chin"), A.chin({})); lay(o.own("_coil"), A.coil({})); },
-        act: { sec: 0.24, show(u, c) { const off = alone(c, u); c.grow(c.own("chin"), off ? 0 : 1); if (!off) bend(c.own("chin"), A.chin, { swing: u < 1 ? exp(-u * 3) * sin(u * 15) : 0 }); bend(c.own("belt"), A.belt, { lead: off ? 0 : 1 }); bend(c.own("_coil"), A.coil, { in: off ? 0 : 1 }); gone(c, "_coil", u >= 1 && !c.q.in); } },
+        // The strap falls out of it, and the roll runs over to the right: from there the band comes.
+        act: {
+          sec: 0.34,
+          show(u, c) {
+            const off = alone(c, u), way = off ? 0 : soft(clamp(u * 1.25));
+            c.grow(c.own("chin"), off ? 0 : clamp(u * 3.2)); if (!off) bend(c.own("chin"), A.chin, { swing: u < 1 ? exp(-u * 3) * sin(u * 15) : 0 });
+            bend(c.own("belt"), A.belt, { lead: way }); bend(c.own("_coil"), A.coil, { way, turn: off ? 0 : -2 * P * (1 - way) });
+            gone(c, "_coil", u >= 1 && !c.q.in);
+            beat(c, "falls", u > 0.25 && c.q.in, () => c.play("desk-leather", 0.6));
+          },
+        },
       },
     ],
     // He turns the whole helmet, and it winds the band onto itself.
@@ -286,7 +296,7 @@ export const KIT = {
       },
       {
         id: "shields", name: "Щитки", at: [-216, 106, 0], from: [0, 0.1], sound: "box",
-        draw(o) { lay(o.own("straps"), L.straps({})); lay(o.own("shells"), L.shells({})); lay(o.own("gloss"), L.gloss()); lay(o.own("_film"), L.film({})); L.KNEES.forEach(([a, b], i) => star(o, "_star" + i, a, b, 0.09)); },
+        draw(o) { lay(o.own("straps"), L.straps({})); lay(o.own("shells"), L.shells()); lay(o.own("gloss"), L.gloss()); lay(o.own("_film"), L.film({})); L.KNEES.forEach(([a, b], i) => star(o, "_star" + i, a, b, 0.09)); },
         act: {
           sec: 0.3,
           show(u, c) {
