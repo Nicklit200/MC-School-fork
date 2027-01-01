@@ -6,6 +6,7 @@ import { Batch, LOW, setCut } from "./batch.js";
 import { kit, tree } from "./props.js";
 import { AT, BAGS, CHAMBERS, FARM, FIRE, GARDEN, GATES, LINE, PASSAGES, PIT, WINGS, YARD, passages } from "./plot.js";
 import { TONE } from "./roofs.js";
+import { BENT } from "./siege.js";
 import { planter } from "./wings.js";
 
 const P = Math.PI, E = P / 2, { pick, wob } = kit, IRON = TONE.iron, OAK = TONE.oak, BEAM = TONE.beam;
@@ -312,8 +313,9 @@ export function wane(W, i, k, now) {
   const p = W.palings?.[i];
   if (!p) return;
   const { line } = p;
-  line.high = k >= 1 ? line.full : k <= 0 ? 0.16 : line.full * (0.5 + 0.5 * k);
-  line.hurt = k < 1;
+  // A scratch does not take the rails and the tips off it: what is only bent looks whole.
+  line.high = k >= BENT ? line.full : k <= 0 ? 0.16 : line.full * (0.5 + 0.5 * k);
+  line.hurt = k < BENT;
   if (now) line.now = line.high;
   setCut(line.id, line.now === line.high && !line.hurt ? 99 : line.now);
   void LOW;
