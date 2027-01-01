@@ -1,8 +1,8 @@
-// How far a road is cleared, for his eyes: one line in a bar, the same where he gets ready, on the map and after a run. How many are
+// How far a road is cleared, for his eyes: one big number on the card of a place, one line in a bar after a run. How many are
 // left he is never told. The rule itself: cleared() in roads.js, the look: clearing.css.
 import { glyph } from "./icons.js";
 
-export const saying = (n) => (n >= 100 ? "Дорога свободна" : "Дорога зачищена на " + n + "%");
+export const saying = (n) => (n >= 100 ? "Трасса свободна" : "Трасса зачищена на " + n + "%");
 // The colour tells it as well: red as long as hardly anybody has been killed there, green when it is nearly free.
 export const shade = (n) => (n < 34 ? "low" : n < 67 ? "mid" : "");
 export const bar = (n) => '<p class="cleared' + (n >= 100 ? " free" : "") + '" data-k="' + shade(n) + '"><i style="width:' + n + '%"></i><b>' + (n >= 100 ? glyph("check") : "") + saying(n) + "</b></p>";

@@ -97,7 +97,8 @@ export function packed(s, fn) {
       const n = now[k] >= had ? mine + now[k] - had : Math.min(mine, now[k]);
       if (n) out[k] = n;
     }
-    if (Object.keys(out).length) (s.stays ||= {})[id] = out; else if (s.stays) delete s.stays[id];
+    if (!s.stays || typeof s.stays !== "object") s.stays = {};
+    if (Object.keys(out).length) s.stays[id] = out; else delete s.stays[id];
   }
   return got;
 }

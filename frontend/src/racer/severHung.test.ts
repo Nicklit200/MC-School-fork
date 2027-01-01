@@ -342,20 +342,21 @@ describe('Sever from the garage to the road', () => {
     expect([op('moto:can').textContent, op('moto:can').disabled, document.querySelector('.plan .tiles')]).toEqual(['Стоит на мотоцикле', true, null])
   })
 
-  it('is found from the motorcycle itself: behind it his hand opens its page, beside it he sits down, and what lies in the bags comes first', () => {
+  it('is found from the motorcycle itself: before its front wheel his hand opens its page, beside it he sits down, and behind it are its bags', () => {
     const o = ride(), stand = (u: number, v: number) => { Object.assign(s, { x: o.x + Math.cos(o.rot) * u + Math.sin(o.rot) * v, z: o.z + Math.cos(o.rot) * v - Math.sin(o.rot) * u }); run(0.1); return g.nearest() }
-    expect(stand(0, -1.4)).toMatchObject({ t: 'saddle', what: 'tune', label: 'Улучшить мотоцикл', sub: 'стоит улучшений: 0 из 7', sign: 'gears' })
+    expect(stand(0, 1.4)).toMatchObject({ t: 'saddle', what: 'tune', label: 'Улучшить мотоцикл', sub: 'стоит улучшений: 0 из 7', sign: 'gears' })
     g.use()
     expect([g.panel.mode, text('.plan h2')]).toEqual(['craft', 'Мотоцикл'])
     g.panel.close(true)
     expect(stand(0.9, 0.1)).toMatchObject({ what: 'sit' })
+    expect(stand(0, -1.4)).toMatchObject({ what: 'box', label: 'Сумки: 0 из 45' })
     s.built[1].store[3] = { k: 'steel', n: 2 }
     expect(stand(0, -1.4)).toMatchObject({ what: 'box', label: 'Сумки: 1 из 45' })
   })
 
-  it('lets him sit down from behind as well when there is nothing left to hang on it', () => {
+  it('lets him sit down from the front as well when there is nothing left to hang on it', () => {
     s.built[1].kit = Object.fromEntries(KITS.map((k: string) => [k, 1])); g.load(); empty()
-    const o = ride(); Object.assign(s, { x: o.x - Math.sin(o.rot) * 1.4, z: o.z - Math.cos(o.rot) * 1.4 }); run(0.1)
+    const o = ride(); Object.assign(s, { x: o.x + Math.sin(o.rot) * 1.4, z: o.z + Math.cos(o.rot) * 1.4 }); run(0.1)
     expect(g.nearest()).toMatchObject({ t: 'saddle', what: 'sit' })
   })
 

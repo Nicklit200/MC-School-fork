@@ -106,10 +106,17 @@ describe('Sever storehouse', () => {
 })
 
 describe('Sever coming home', () => {
-  it('brings raw things straight to the shelves, everything else into the backpack', () => {
+  it('lays everything new on the shelves among its kind, only his first axe, pick and crowbar stay with him', () => {
     const s = game()
-    expect([stock.bring(s, 'log', 3), stock.bring(s, 'bandage', 2), stock.bring(s, 'roast', 1), stock.bring(s, 'spear', 1)]).toEqual([0, 0, 0, 0])
-    expect([of(s.chest, 'log'), stock.used(s), of(s.bag, 'bandage'), of(s.bag, 'roast'), of(s.bag, 'spear')]).toEqual([3, 1, 2, 1, 1])
+    expect([stock.bring(s, 'log', 3), stock.bring(s, 'bandage', 2), stock.bring(s, 'roast', 1), stock.bring(s, 'spear', 1), stock.bring(s, 'zipgun', 1)]).toEqual([0, 0, 0, 0, 0])
+    expect([of(s.chest, 'log'), stock.used(s), of(s.chest, 'bandage'), of(s.chest, 'roast'), of(s.chest, 'spear'), of(s.chest, 'zipgun'), s.bag.some(Boolean)]).toEqual([3, 5, 2, 1, 1, 1, false])
+    for (const k of ['axe', 'pick', 'crowbar']) expect([stock.bring(s, k, 1), of(s.bag, k), stock.bring(s, k, 1), of(s.bag, k), of(s.chest, k)], k).toEqual([0, 1, 0, 1, 1])
+    // One in his hand is one he has with him.
+    const armed = game({}, {}, { gear: { ...game().gear, weapon: inv.make('axe') } })
+    expect([stock.bring(armed, 'axe', 1), of(armed.bag, 'axe'), of(armed.chest, 'axe')]).toEqual([0, 0, 1])
+    // What he picks to eat in his own yard he keeps on him, a stick goes to the shelves.
+    expect([stock.pluck(s, 'berry', 3), of(s.bag, 'berry'), stock.pluck(s, 'log', 2), of(s.chest, 'log')]).toEqual([0, 3, 0, 5])
+    for (const list of [s.bag, s.chest]) list.fill(null)
     // What finds no room goes to the other one.
     s.chest = filled(15) as never
     expect([stock.bring(s, 'log', 3), of(s.bag, 'log')]).toEqual([0, 3])
@@ -255,11 +262,35 @@ describe('Sever coming home', () => {
     expect([stock.tally(s.bag), bike.store.some(Boolean), of(s.chest, 'oaklog')]).toEqual([{}, false, 6])
   })
 
+  it('leaves in the box of what he rides what he has put there himself at home, and a second time empties it', () => {
+    const s = game({}, { rope: 6, bandage: 5 }), box = Array(15).fill(null) as any[]
+    s.built.push({ t: 'bike', x: 0, z: 0, rot: 0, store: box } as never)
+    const put = (k: string, n: number) => stock.packed(s, () => { inv.take({ ...s, zone: 9, bag: s.chest }, k, n); inv.put(box, 15, k, n) }), home = () => { s.zone = 0; return Object.fromEntries(stock.unload(s).moved) }
+    put('rope', 4); put('bandage', 2)
+    expect([s.stays, stock.spoils(s)]).toEqual([{ bike: { rope: 4, bandage: 2 } }, []])
+    // Out there something of the same kind comes on top of it, and something new. He uses one of his own.
+    stock.pack(s); s.zone = 1
+    inv.put(box, 15, 'rope', 3); inv.put(box, 15, 'iron', 7); box.find((o) => o?.k === 'bandage').n = 1
+    expect([home(), stock.tally(box), of(s.chest, 'rope')]).toEqual([{ rope: 3, iron: 7 }, { rope: 4, bandage: 1 }, 5])
+    // There and back once more: it is still there. What he takes out at home is his own again.
+    stock.pack(s); s.zone = 2
+    expect([home(), stock.tally(box)]).toEqual([{}, { rope: 4, bandage: 1 }])
+    stock.packed(s, () => { const o = box.find((v) => v?.k === 'rope'); o.n = 1; stock.stow(s, 'rope', 3) })
+    expect([s.stays, of(s.chest, 'rope')]).toEqual([{ bike: { rope: 1, bandage: 1 } }, 8])
+    expect([Object.fromEntries(stock.unload(s, true).moved), stock.tally(box), s.stays]).toEqual([{ rope: 1, bandage: 1 }, {}, undefined])
+  })
+  it('knows nothing of it in an older game: then all of the box is what he has brought, and nothing is lost or doubled', () => {
+    const s = game(), box = [{ k: 'iron', n: 9 }, { k: 'med', n: 1 }, ...Array(13).fill(null)]
+    s.built.push({ t: 'bike', x: 0, z: 0, rot: 0, store: box } as never)
+    for (const stays of [undefined, null, 'x', { bike: 'x' }, { bike: { iron: NaN } }] as any[]) { const t = JSON.parse(JSON.stringify(s)); t.stays = stays; const before = all(t); expect(Object.fromEntries(stock.unload(t).moved), JSON.stringify(stays)).toEqual({ iron: 9, med: 1 }); expect(all(t)).toEqual(before) }
+  })
+
   it('counts anew when a run was broken off and he leaves once more', () => {
     const s = game({ bandage: 1 })
     stock.pack(s)
     stock.produce(Object.assign(s, { chest: [{ k: 'cloth', n: 3 }, { k: 'berry', n: 3 }, ...Array(13).fill(null)] }), 'bandage', 3)
-    expect(of(s.bag, 'bandage')).toBe(4)
+    expect([of(s.bag, 'bandage'), of(s.chest, 'bandage')]).toEqual([1, 3])
+    inv.give(s, 'bandage', 3)
     stock.pack(s)
     s.zone = 1
     s.zone = 0
@@ -326,8 +357,8 @@ describe('Sever stations', () => {
       const got = stock.produce(s, k, 1, guns.isGun(k) ? guns.shotsOf(s, k) : undefined), now = all(s)
       expect(got?.n, k).toBe(RECIPES[k].n || 1)
       for (const i of Object.keys({ ...before, ...now })) expect(now[i] || 0, i + ' for ' + k).toBe((before[i] || 0) - (RECIPES[k].cost[i] || 0) + (i === k ? got.n : 0))
-      // Raw things and parts lie on the shelves again, everything else is with him.
-      const at = got.hand ? s.gear[ITEMS[k].slot] : (stock.isLoot(k) ? s.chest : s.bag).find((o: any) => o?.k === k)
+      // It lies on the shelves among its kind, or in the wardrobe, and only the first tool of its kind is with him.
+      const at = got.hand ? s.gear[ITEMS[k].slot] : (['axe', 'pick', 'crowbar'].includes(k) ? s.bag : [...s.chest, ...s.closet]).find((o: any) => o?.k === k)
       expect([!!at, at?.w], k).toEqual([true, ITEMS[k].wear])
       expect([stock.most(s, k), stock.produce(s, k)], k).toEqual([0, null])
       sound(s)
@@ -356,11 +387,11 @@ describe('Sever stations', () => {
     expect(stock.produce(none, 'ingot')).toBeNull()
   })
 
-  it('put the first knife on his belt and the first gun into his hand, the next ones into the backpack', () => {
+  it('put the first knife on his belt and the first gun into his hand, the next ones on the shelves', () => {
     const s = game({}, { stone: 4, log: 4, cloth: 4, nails: 9, tape: 3, bolts: 3 })
     expect([stock.produce(s, 'knife'), s.gear.knife?.k, stock.most(s, 'knife'), stock.produce(s, 'knife')]).toEqual([{ n: 1, hand: true }, 'knife', 0, null])
     expect([stock.produce(s, 'zipgun', 1, 12), s.gear.gun]).toEqual([{ n: 1, hand: true }, { k: 'zipgun', n: 1, w: 12 }])
-    expect([stock.produce(s, 'zipgun', 1, 12)?.hand, s.bag.find((o: any) => o?.k === 'zipgun')]).toEqual([false, { k: 'zipgun', n: 1, w: 12 }])
+    expect([stock.produce(s, 'zipgun', 1, 12)?.hand, s.chest.find((o: any) => o?.k === 'zipgun')]).toEqual([false, { k: 'zipgun', n: 1, w: 12 }])
   })
 
   it('work out of the backpack on the way, by hand only', () => {
@@ -414,10 +445,10 @@ describe('Sever stations', () => {
 describe('Sever roast', () => {
   it('is ready at once: one log for three pieces, and what is left of it goes on burning', () => {
     const s = game({ meat: 5 }, { log: 4 })
-    expect([fire.most(s), fire.roast(s, 2), of(s.bag, 'roast'), of(s.chest, 'log'), s.fire.heat]).toEqual([5, 2, 2, 3, 1])
+    expect([fire.most(s), fire.roast(s, 2), of(s.chest, 'roast'), of(s.chest, 'log'), s.fire.heat]).toEqual([5, 2, 2, 3, 1])
     // The third piece costs no wood.
     expect([fire.logsFor(s, 1), fire.roast(s, 1), of(s.chest, 'log'), s.fire.heat]).toEqual([0, 1, 3, 0])
-    expect([fire.roast(s, 99), of(s.bag, 'roast'), of(s.chest, 'log'), s.fire.heat, fire.roast(s, 1)]).toEqual([2, 5, 2, 1, 0])
+    expect([fire.roast(s, 99), of(s.chest, 'roast'), of(s.chest, 'log'), s.fire.heat, fire.roast(s, 1)]).toEqual([2, 5, 2, 1, 0])
   })
 })
 
