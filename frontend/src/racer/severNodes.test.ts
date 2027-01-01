@@ -487,6 +487,17 @@ describe('Sever nodes in the game', () => {
     g.rigs.close()
   }, 60000)
 
+  it('lets the lamp shine as soon as the wiring is complete, also when he comes back to it', () => {
+    const lamp = () => { const q = g.rigs.now.work.nodes.find((v: any) => v.lamp); return q.g.children.some((o: any) => o.isSprite && o.userData.goal > 0) }
+    open(); look(0.5)
+    expect(lamp()).toBe(false)
+    g.rigs.close()
+    s.rig = { moto: { battery: 2 } }
+    open(); look(0.5)
+    expect(lamp()).toBe(true)
+    g.rigs.close()
+  })
+
   it('is his with the last small part, at once, and he sees it run', () => {
     s.rig = { moto: { ...Object.fromEntries(nodesOf('moto').map((v: any) => [v.id, 2])), tyre: { ...need('moto', 'tyre'), spoke: 10 } } }
     give({ spoke: 5 })
