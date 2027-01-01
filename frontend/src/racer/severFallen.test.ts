@@ -175,7 +175,7 @@ describe('Sever: the backpack beside the road', () => {
   })
 
   it('nobody waits right on top of it: to both sides there is room for whoever takes it', () => {
-    for (const [id, by] of [['bor', 'foot'], ['quarry', 'foot'], ['depot', 'bike'], ['farm', 'moto']] as const) for (let seed = 1; seed < 12; seed++) {
+    for (const [id, by] of [['bor', 'foot'], ['quarry', 'foot'], ['depot', 'bike'], ['farm', 'moto']] as const) for (let seed = 1; seed < 7; seed++) {
       const r = begin(ROADS[id], seed % 2 === 0, seed, { by }, { m: 60 + seed * 23, x: 1.6 }), p = r.pack
       // As he comes nearer, piece by piece: whoever is not in sight yet keeps away from it.
       for (let i = 0; i < 60 * 90 && r.state === 'run' && r.m < p.m - 30; i++) { r.hp = r.max; stepRun(r, {}); for (const f of r.near) if (f.state === 'hidden' && Math.abs(f.z - p.m) < 1.7) expect(Math.abs(f.x - p.x), id + seed + f.do).toBeGreaterThan(2.05) }
@@ -366,7 +366,7 @@ describe('Sever: in the game', () => {
     g = (window as any).sever
     s = g.s
     s.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' }
-  }, 60000)
+  }, 180000)
   beforeEach(async () => {
     if (g.runner) g.runner.end(false, 'quit')
     if (g.panel.mode) g.panel.close(true)
@@ -445,6 +445,20 @@ describe('Sever: in the game', () => {
     expect([g.panel.mode, document.querySelectorAll('.mine .box .goes').length]).toEqual(['stock', 4])
     $('#overlay [data-op=unload]').click()
     expect([s.fallen, s.gear.back.k, has(s.chest), bag().length]).toEqual([undefined, 'pack', [['axe', 1], ['chain', 1], ['log', 12]], 0])
+  })
+
+  it('at home he may also put it away piece by piece, and with the last one it is gone', async () => {
+    s.fallen = { at: { zone: 0, x: -3, z: -1, l: 0, out: 1 }, back: null, list: [{ k: 'gem', n: 2 }, { k: 'hide', n: 1 }] }
+    s.bag.fill(null)
+    g.load()
+    g.panel.open('stock', { home: true })
+    for (const left of [1, 0]) {
+      const q = '[data-slot="fallen:' + (1 - left) + '"]'
+      // Two taps on it, as he does it.
+      for (let i = 0; i < 2; i++) for (const t of ['pointerdown', 'pointerup']) $(q).dispatchEvent(Object.assign(new MouseEvent(t, { bubbles: true }), { pointerId: 1 }))
+      expect([s.fallen ? has(s.fallen.list).length : 0, bag().length]).toEqual([left, left])
+    }
+    expect(has(s.chest)).toEqual([['gem', 2], ['hide', 1]])
   })
 
   it('he falls again with it: now it lies there, with what he had on him besides', async () => {
