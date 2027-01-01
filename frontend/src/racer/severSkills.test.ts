@@ -195,12 +195,12 @@ describe('Sever skills: the game does what their page says', () => {
       luck(0.999, () => labor.toil(s, 'stove', 0.2))
       expect(labor.mineOf(s, 'stove'), 'rank ' + n).toBeNull()
     }
-    // What he makes at the table has no time, and what his hands know from there takes two seconds and not the long time of before.
+    // What he makes at the table has no time, and what his hands know from there is ready at once.
     for (const [k, v] of [['ingot', 9], ['hide', 9], ['tape', 9]] as [string, number][]) inv.put(s.chest, 15, k, v)
     know('smith', 0)
     expect(told('bench', 'vest')).toBe('своими руками')
     s.count['clean:vest'] = 3
-    expect(told('bench', 'vest')).toBe('2\u00a0с')
+    expect(told('bench', 'vest')).toBe('сразу')
     delete s.count['clean:vest']
   })
 

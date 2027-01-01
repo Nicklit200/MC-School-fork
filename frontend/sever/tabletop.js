@@ -112,6 +112,9 @@ export function createTable(g) {
     for (const o of Object.values(light)) keepJunk(o);
     let { n, bad, open: undone } = stateOf(s, k), rests = n - (undone ? 1 : 0), work = null, still2 = 0, seenFor = 0, slips = 0, phase = "build", grip = null, clock = 0, wall = 0, ready0 = 0, size = "", W = 0, H = 0, f = 1, cx = 0, cy = 0, wide = WIDE, table = null, reading = 0, read = false, shown = null, given = null, quake = 0, over = false;
 
+    // How far down the list in the window was: there he finds it again.
+    const down0 = document.querySelector("#overlay .list")?.scrollTop || 0;
+
     // ---------- the frame around the picture ----------
     const el = document.createElement("div");
     el.id = "table";
@@ -659,7 +662,7 @@ export function createTable(g) {
       note(s, "craft:" + k, got.n);
       g.save();
       // The fifth time he has seen it often enough: he is at the next one already.
-      if (!show) return shut(true);
+      if (!show) { g.play("desk-done", 0.7); buzz(20); return shut(true); }
       if (show > 1) wait(0.3, rise); else rise();
     }
     const lies = () => ({ gear: Object.values(s.gear).reduce((a, o) => a + (o?.k === k ? o.n : 0), 0), bag: sumOf(s.bag, k), closet: sumOf(s.closet, k), chest: sumOf(s.chest, k) });
@@ -692,7 +695,7 @@ export function createTable(g) {
       if (show < 2) tally();
       move(show < 2 ? 0.4 * pace : small ? 0.7 : 1.55, (u) => { const w = soft(min(1, u * 1.45)); shown.p = at0.clone().lerp(upTo, w); shown.size = 1 + (size1 - 1) * w; shown.w = w; const turn = soft(span(u, 0.12, 1));
         // Once around. The bow is too wide for that: it is shown from one side and from the other.
-        shown.a = rolls ? (small || show < 2 ? P * 0.5 * sin(turn * P) : 2 * P * turn) : (kit?.show === "turn" ? 0.16 : 0.5) * sin(turn * 2 * P); shown.turn = kit?.show === "turn" ? 2 * P * turn : 0; veil.material.opacity = 0.62 * span(w, 0.3, 1); aura.material.opacity = 0.5 * w; }, () => { shown.a = 0; g.play("desk-done"); buzz(20); fly(upTo.x, upTo.y, upTo.z, 22, 420 / S, 0xffe0a0, 13); if (show < 2) { phase = "won"; wait(0.1 * pace, () => shut(true)); } else if (small) { phase = "won"; tally(); wait(0.75, () => press("have")); } else card(); });
+        shown.a = rolls ? (small || show < 2 ? P * 0.5 * sin(turn * P) : 2 * P * turn) : (kit?.show === "turn" ? 0.16 : 0.5) * sin(turn * (show < 2 ? 1 : 2) * P); shown.turn = kit?.show !== "turn" ? 0 : show < 2 ? P * 0.3 * sin(turn * P) : 2 * P * turn; veil.material.opacity = 0.62 * span(w, 0.3, 1); aura.material.opacity = 0.5 * w; }, () => { shown.a = 0; g.play("desk-done"); buzz(20); fly(upTo.x, upTo.y, upTo.z, 22, 420 / S, 0xffe0a0, 13); if (show < 2) { phase = "won"; wait(0.1 * pace, () => shut(true)); } else if (small) { phase = "won"; tally(); wait(0.75, () => press("have")); } else card(); });
     }
     // What is made in a moment needs no page of its own: that it is ready, how many there are, and he is back in the window.
     const small = kit && rareOf(k) < 3;
@@ -935,9 +938,9 @@ export function createTable(g) {
       g.changed();
       const panel = g.panel();
       // From the window he came from he goes on: it flies from the table to where it lies now, and one tap makes the next one.
-      if (given && panel.mode) panel.open(panel.mode, { recipe: k, times: 1, made: { k, n: given.n + above(), to: given.to, line: news(), from: seat0 } });
+      if (given && panel.mode) panel.open(panel.mode, { recipe: k, times, made: { k, n: given.n + above(), to: given.to, line: news(), from: seat0 }, down: down0 });
       else if (given) { g.resume(); g.say(news()); }
-      else if (panel.mode) panel.open(panel.mode); else g.resume();
+      else if (panel.mode) panel.open(panel.mode, { down: down0 }); else g.resume();
     }
 
     // ---------- everything is laid out ----------
