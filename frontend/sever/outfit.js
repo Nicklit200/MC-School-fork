@@ -1,5 +1,5 @@
 // What he can hang on his motorcycle: what it takes, what it is good for, and how many bags it carries. Rules and words without a
-// screen, so that tests can cover them. How it looks: motokit.js, from the saddle: cockpit.js, its page in the garage: motoview.js, the
+// screen, so that tests can cover them. How it looks: motokit.js, while he rides: behind.js, its page in the garage: motoview.js, the
 // moment it is put on: hanging.js, what it does in the fog: roads.js (TRIM), on the maps: bumper.js. It is written down on the motorcycle
 // itself: { t: "moto", store, kit: { ram: 1 } }.
 import { BUILDS, FROM, RECIPES } from "./data.js";

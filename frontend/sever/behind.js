@@ -12,7 +12,7 @@ import { flames, ray } from "./rideglow.js";
 import { createBits, createPuffs } from "./spray.js";
 import { createTumble } from "./tumble.js";
 
-const P = Math.PI, { sin, cos, abs, min, max, sign, atan2, hypot, random } = Math, clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ease = (t) => { const v = clamp(t); return v * v * (3 - 2 * v); };
+const P = Math.PI, { sin, cos, abs, min, max, sign, atan2, hypot, random } = Math, clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t;
 // How far it leans over in the sharpest bend, and when somebody has pulled it nearly to the ground, in radians.
 const BEND = { bike: 0.4, moto: 0.52 }, LEANS = 0.74;
 const A = new T.Vector3(), B = new T.Vector3(), M = new T.Matrix4(), Q = new T.Quaternion(), EU = new T.Euler(), DOWN = new T.Vector3(0, -1, 0), FAR = new T.Vector3();

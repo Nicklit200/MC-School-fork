@@ -10,7 +10,7 @@ import { HEAD, J, LOW0, LOW1, SHIN0, SHIN1, THIGH0, THIGH1, TORSO, UP0, UP1, fol
 import { beast, infected } from "./models.js";
 
 const P = Math.PI, { sin, cos, abs, min, max, sign, atan2, hypot, exp, random } = Math, clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ease = (t) => { const v = clamp(t); return v * v * (3 - 2 * v); };
-const A = new T.Vector3(), B = new T.Vector3(), C = new T.Vector3(), D = new T.Vector3(), OUT = new T.Vector3(), Q = new T.Quaternion(), M = new T.Matrix4(), EU = new T.Euler();
+const A = new T.Vector3(), B = new T.Vector3(), C = new T.Vector3(), D = new T.Vector3(), Q = new T.Quaternion(), M = new T.Matrix4(), EU = new T.Euler();
 
 // ---------- what there is to see between two of them ----------
 // Crows that sit on the way and fly up before his wheel, over his head and past his ears.
@@ -90,7 +90,7 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
   const { bits, puffs } = out, stir = U.stir.value[0], crows = createCrows(scene, mild ? 8 : 13), wind = createWind(cam, mild ? 9 : 16), post = createSign(scene);
   // Who sticks to something high right now, and how near its front is.
   const flat = { f: null, z: 0 };
-  let mob = null, watcher = null, wolves = null, rush = 0;
+  let watcher = null, wolves = null, rush = 0;
   // ---------- the bodies ----------
   const away = new T.Vector3();
   function put(b, run, dt, now) {
@@ -103,7 +103,7 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
     // dx, dz: where he is beside the hero. A body that was somebody else before begins anew.
     if (b.who !== f) { b.who = f; b.dx = -dx; b.dz = -dz; b.dy = b.home = b.px = b.pz = 0; }
     // He lies there, and this one is over him.
-    if (did === "pin" || run.held?.id === f.id || run.taken === f.id) { over(b, run, dt, now); return true; }
+    if (did === "pin" || run.held?.id === f.id || run.taken === f.id) { over(b, dt, now); return true; }
     const v = hypot(f.vx, f.vz), t = f.t, [L, R] = r.arms, near = f.side;
     const tied = did === "reach" || did === "hang" || did === "ride";
     let yaw = b.yaw, turn = 8, k = min(1, dt * 14), x = f.x, y = 0, z = -f.z, pitch = 0, roll = 0;
@@ -142,7 +142,7 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
       J(TORSO, 0.42, 0, 0); J(HEAD, -0.3, 0, 0.15); J(UP0, -1.6 + w, 0, -0.06); J(LOW0, -0.16); J(UP1, -1.5 - w, 0, 0.06); J(LOW1, -0.12);
       J(THIGH0, -0.35, 0, -0.05); J(SHIN0, 0.4); J(THIGH1, 0.35, 0, 0.06); J(SHIN1, 0.3);
     } else if (did === "fly" || did === "smash") {
-      tumbling(b, run, dt, did, t, now);
+      tumbling(b, dt, did, t, now);
       return true;
     } else if (did === "spent") {
       // Hands on his knees, and he looks after him.
@@ -235,7 +235,7 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
     return true;
   }
   // Over him who lies there: on his knees on the far side of him, his face to whoever looks on, bent down, both claws on his shoulders.
-  function over(b, run, dt, now) {
+  function over(b, dt, now) {
     const { r } = b, g = r.g, e = ease((b.upon = min(1, (b.upon || 0) + dt * 4.5))), big = b.look === "heavy" ? 1.2 : 1, w = sin(now * 23) * 0.025;
     out.spot("chest", 0, D);
     g.position.set(mix(g.position.x, D.x, 0.2 + 0.8 * e), 0, mix(g.position.z, D.z - 0.62 * big, 0.2 + 0.8 * e));
@@ -253,7 +253,7 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
   // The arm on that side of the picture, whichever way he sits.
   const near0 = (L, R, s) => { L.up.getWorldPosition(C); const l = C.x; R.up.getWorldPosition(C); return l < C.x === s < 0 ? L : R; };
   // Thrown off: his face gives way, he turns over in the air and rolls away. Or something stood in his way.
-  function tumbling(b, run, dt, did, t, now) {
+  function tumbling(b, dt, did, t, now) {
     const f = b.f, { r } = b, g = r.g, s = f.flung, h = f.hard || 1, loose = exp(-t * 1.6), w = now * 17 + f.n;
     if (did === "smash") {
       // Flat against it with all four limbs, for a moment. Then he slides down.
@@ -313,7 +313,6 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
       for (const f of run.foes) { const l = (all[f.look] ||= { z: [], n: 0 }); l.z.push(f.z); while (f.z - l.z[0] > far) l.z.shift(); l.n = max(l.n, l.z.length); }
       return Object.fromEntries(Object.entries(all).map(([k, l]) => [k, l.n]));
     },
-    meet(run, m) { mob = m; },
     move(run, dt, now) {
       const c = run.chase, v = run.pace, hang = c.hang[-1] || c.hang[1];
       let n = 0;

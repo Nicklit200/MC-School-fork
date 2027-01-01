@@ -415,7 +415,7 @@ describe('Sever from the garage to the road', () => {
   it('has its button in the fog beside the gun, only when the bottle hangs there, and it burns', async () => {
     const start = async (kit: object) => { s.built[1].kit = kit; g.changed(); s.riding = 'moto'; g.travel(4); await until(() => g.runner?.run.state === 'run'); g.runner.frame(0) }, fire = () => document.querySelector('#run .boost') as HTMLElement
     await start({ ram: 1 })
-    expect([g.runner.run.trim.kit, fire().hidden, document.querySelector('#run')!.className, text('#run .tip')]).toEqual([{ ram: 1 }, true, 'riding', expect.stringMatching(/^Таран/)])
+    expect([g.runner.run.trim.kit, fire().hidden, document.querySelector('#run')!.className, text('#run .tip')]).toEqual([{ ram: 1 }, true, 'riding outer', expect.stringMatching(/^Таран/)])
     g.runner.end(false, 'quit')
     await until(() => !g.runner && !g.paused)
     await start({ turbo: 1, lamp: 1 })

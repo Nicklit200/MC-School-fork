@@ -5,7 +5,7 @@ import * as T from "three";
 import { Batch } from "./batch.js";
 import { STRAP, createFlare, drawFlare, drawPack } from "./flare.js";
 
-const { sin, cos, abs, min, max, exp, sign, PI } = Math, clamp = (v) => max(0, min(1, v)), ease = (t) => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t;
+const { sin, abs, min, max, exp, sign, PI } = Math, clamp = (v) => max(0, min(1, v)), ease = (t) => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t;
 // Seconds: until his hand is at the strap, until it hangs on his back, until the hand is back where it was.
 const REACH = 0.09, SWING = 0.56, BACK = 0.84;
 // The way of his hand with the strap in it, from the ground over his shoulder, seen by his own eyes: x to the side he takes it from, and when.

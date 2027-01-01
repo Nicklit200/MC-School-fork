@@ -9,7 +9,7 @@ import { FORE, HEAD, HUB, REAR, motorcycle, wheel as tyred } from "./moto.js";
 import { grip } from "./people3d.js";
 import { lay, rest, steered } from "./lean.js";
 
-const P = Math.PI, { sin, cos, max, min, hypot, atan2, acos } = Math, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const P = Math.PI, { sin, cos, hypot, atan2, acos } = Math, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 // ---------- the bicycle ----------
 const PAINT = 0x3a8a76, DARK = 0x3a3e40, RIM = 0xb0b8ba, SKIN = 0x1a1b1d;
@@ -34,7 +34,7 @@ function spokes(k, [x, y, z]) {
 // told: fork, seat, rack, guard: [rear, front], hood: over the chain, lamp, and only then one sees chain and tape. wrap: the tape that is not on
 // the handlebar. mirrors: how far out they stand: whoever rides turns them out, at the wall they are turned in.
 export function bicycle(k, grade = 0) {
-  const { frame: f, bar: b, fore, rear, crank: c, stand, fork = b, seat: saddle = f, rack = f, guard: [behind, ahead] = [f, b], hood = f, lamp = b, chain, tape, wrap = tape, mirrors = 0.24 } = k, back = AXLE.rear, low = AXLE.crank, neck = [0, 0.92, 0.42], seat = [0, 0.86, -0.22];
+  const { frame: f, bar: b, fore, rear, crank: c, stand, fork = b, seat: saddle = f, rack = f, guard: [behind, ahead] = [f, b], hood = f, lamp = b, chain, tape, wrap = tape, mirrors = 0.17 } = k, back = AXLE.rear, low = AXLE.crank, neck = [0, 0.92, 0.42], seat = [0, 0.86, -0.22];
   spokes(rear, back);
   spokes(fore, AXLE.fore);
   // Two triangles, the way every one of them is built.
@@ -145,7 +145,7 @@ export function weld(parts, joints, at) {
       for (let k = 0; k < n; k++) { who[k * 4] = i; share[k * 4] = 1; }
       g.setAttribute("skinIndex", new T.BufferAttribute(who, 4)); g.setAttribute("skinWeight", new T.BufferAttribute(share, 4));
       (lots.get(o.material) || lots.set(o.material, []).get(o.material)).push(g);
-      o.removeFromParent(); o.geometry.dispose();
+      o.removeFromParent(); if (!o.userData.shared) o.geometry.dispose();
     }
   }
   const bones = new T.Skeleton(joints, joints.map(() => new T.Matrix4()));

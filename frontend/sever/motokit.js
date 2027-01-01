@@ -1,6 +1,6 @@
 // What he can hang on his motorcycle, as it looks on it: a ram, plates, a searchlight, studs, a second pair of bags, bottle and pipes for
 // the fire, a canister. Drawn with a Batch in the measures of moto.js: the nose looks along +z, +x is the side of his left hand. What each
-// of them takes and does: outfit.js, how he sees it from the saddle: cockpit.js.
+// of them takes and does: outfit.js, how it looks while he rides: behind.js.
 import { BAG, FORE, HUB, REAR, canister, luggage, pipe, pouch, wheel } from "./moto.js";
 
 const P = Math.PI, E = P / 2;
@@ -62,7 +62,7 @@ export function stacks(b, { flame = 0 } = {}) {
     }
   });
 }
-export function bottle(b, x = -0.3, y = 0.47, z = 0.52) {
+function bottle(b, x = -0.3, y = 0.47, z = 0.52) {
   b.lathe("*plain", 0x2f72b8, [[0, 0], [0.05, 0], [0.068, 0.025], [0.068, 0.27], [0.05, 0.32], [0.02, 0.34]], x, y, z, 12).lathe("*metal", BRASS, [[0.02, 0], [0.024, 0.03], [0.024, 0.05], [0, 0.05]], x, y + 0.335, z, 8);
   for (const u of [0.075, 0.215]) b.lathe("*metal", BRIGHT, [[0.0705, u], [0.0705, u + 0.022]], x, y, z, 12);
   b.lathe("*plain", 0xf2ecd8, [[0.0695, 0.12], [0.0695, 0.19]], x, y, z, 12).ring("*plain", 0xc83a28, x, y + 0.4, z, 0.03, 0.008, 0, 0, 0, 9, 4);

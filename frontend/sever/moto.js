@@ -127,7 +127,7 @@ export function motorcycle(b, { hex = OLIVE, engine = true, fuel = true, front =
     pipe(b, "*metal", STEEL, 0.016, [-0.37, 1.06, 0.2], [-0.24, 1.08, 0.33], [-0.08, 1, 0.42], [0.08, 1, 0.42], [0.24, 1.08, 0.33], [0.37, 1.06, 0.2]);
     sides((s) => b.rod("plain", 0x26241f, s * 0.385, 1.056, 0.185, s * 0.27, 1.076, 0.3, 0.026, 8).rod("*metal", STEEL, s * 0.25, 1.075, 0.35, s * 0.36, 1.05, 0.26, 0.008, 5));
     // A small round mirror on each side, on a stalk.
-    sides((s) => b.rod("*metal", STEEL, s * 0.27, 1.08, 0.31, s * 0.33, 1.33, 0.3, 0.009, 5).cyl("*metal", 0x34393b, s * 0.335, 1.38, 0.3, 0.07, 0.024, 12, 0.06, E - 0.1).cyl("*plain", 0xe2eef2, s * 0.335, 1.385, 0.286, 0.06, 0.008, 12, 0.06, E - 0.1));
+    sides((s) => b.rod("*metal", STEEL, s * 0.27, 1.08, 0.31, s * 0.33, 1.33, 0.3, 0.009, 5).cyl("*metal", 0x34393b, s * 0.335, 1.38, 0.3, 0.07, 0.024, 10, 0.06, E - 0.1).cyl("*plain", 0xe2eef2, s * 0.335, 1.385, 0.286, 0.06, 0.008, 10, 0.06, E - 0.1));
     if (lamp && !kit.lamp) b.lathe("*plain", hex, [[0, 0], [0.07, 0.02], [0.108, 0.09], [0.112, 0.16], [0, 0.16]], 0, 0.88, 0.5, 14, E).lathe("*plain", 0xfff2c4, [[0.1, 0], [0.06, 0.022], [0, 0.03]], 0, 0.88, 0.662, 14, E).ring("*metal", 0xd8dede, 0, 0.88, 0.665, 0.106, 0.013, E, 0, 0, 14, 3);
     for (const k of Object.keys(kit)) if (kit[k]) KITS[k]?.bar?.(b, hex);
   }));

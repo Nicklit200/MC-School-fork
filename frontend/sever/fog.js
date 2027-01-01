@@ -260,7 +260,6 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     for (const o of field.children) sights.push({ o, edge: new T.Box3().setFromObject(o).max.z, goal: false });
     mob = createMob(scene, { kinds: run.kinds, fast: run.fast, wild: run.wild, most: (feel.bodies || feel.most) + 3, soft, far: feel.appear * 1.36, brute: engine ? 1.34 : ride ? 1.2 : 0, sign: !(car?.kit || hung)?.ram, own: ride?.own, need: ride?.need(run), grasp });
     mob.size(tall);
-    ride?.meet(run, mob);
   }
   // Steam that stands before his eyes when it boils over: behind it one picture becomes the other.
   const veil = new T.Sprite(new T.SpriteMaterial({ map: soft, color: 0xf2f5f3, transparent: true, opacity: 0, depthWrite: false, depthTest: false, fog: false }));
