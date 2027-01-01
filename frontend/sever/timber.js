@@ -39,9 +39,9 @@ const WOOD = `
   if (part < .5 && place < 10.) {
     // What the blade has done to it. 1: torn at y, 2: it stuck at y and at z, 3: burnt on the way from y to z.
     vec4 s = scars[int(place)];
-    if (s.x > .5 && s.x < 1.5) { float a = smoothstep(.034, .004, abs(arc - s.y)), b = step(.05, sin(arc * 620. + sin(p.y * 90.) * 2.)) * step(.42, G + .2 * sin(p.y * 210.)); c *= mix(vec3(1.), vec3(.62, .42, .28), a * .75); c *= 1. - a * .62 * b; high -= a * b * .0022; }
-    else if (s.x > 1.5 && s.x < 2.5) { float a = min(abs(arc - s.y), abs(arc - s.z)); c *= mix(vec3(1.), vec3(.42, .24, .14), smoothstep(.085, .012, a + (G - .5) * .03)); c *= 1. - .94 * smoothstep(.0085, .005, a); high -= smoothstep(.01, .004, a) * .006; }
-    else if (s.x > 2.5) { float a = smoothstep(s.y - .03, s.y + .02, arc) * smoothstep(s.z + .03, s.z - .02, arc), b = .5 + .5 * sin(arc * 150. + G * 3. + 2.2 * sin(arc * 31. + seed * 40.)); c *= mix(vec3(1.), vec3(.36, .18, .09), a * (.3 + .62 * b * (.55 + .45 * sin(arc * 17. + p.y * 9. + seed * 60.)))); }
+    if (s.x > .5 && s.x < 1.5) { float a = smoothstep(.06, .008, abs(arc - s.y)), b = step(.05, sin(arc * 560. + sin(p.y * 90.) * 2.)) * step(.36, G + .2 * sin(p.y * 210.)); c *= mix(vec3(1.), vec3(.5, .32, .2), a * .85); c *= 1. - a * .72 * b; high -= a * b * .0026; }
+    else if (s.x > 1.5 && s.x < 2.5) { float a = min(abs(arc - s.y), abs(arc - s.z)); c *= mix(vec3(1.), vec3(.2, .1, .06), smoothstep(.13, .015, a + (G - .5) * .07)); c *= 1. - .94 * smoothstep(.011, .006, a); high -= smoothstep(.013, .005, a) * .007; }
+    else if (s.x > 2.5) { float a = smoothstep(s.y - .03, s.y + .02, arc) * smoothstep(s.z + .03, s.z - .02, arc), b = .5 + .5 * sin(arc * 150. + G * 3. + 2.2 * sin(arc * 31. + seed * 40.)); c *= mix(vec3(1.), vec3(.3, .14, .07), a * (.42 + .56 * b * (.55 + .45 * sin(arc * 17. + p.y * 9. + seed * 60.)))); }
   }
   if (skin) {
     c = mix(B, vec3(B.g), .22) * rind * 1.75;
@@ -93,36 +93,55 @@ export const wipe = (m) => { m.userData.used = false; };
 // m: so many boards he saws out of it, spare: there is one more in it. Its slices from the front to the back: a slab of bark, the boards,
 // a slab. edges: where they end, seen from its middle.
 export const cutsOf = (m, spare) => { const n = m + (spare ? 1 : 0), half = (n * TH) / 2, R = half + max(SLAB, 0.066 - half); return { R, boards: n, edges: [R, ...Array.from({ length: n + 1 }, (_, i) => half - i * TH), -R] }; };
-// One slice, between two cuts: bark above and below, two sawn faces, two ends. It has joints along its length, so that it can bend.
-const JOINTS = 14;
-function slice(b, lie, { R, edges }, i, seed) {
-  const c = edges[i], a = edges[i + 1], first = i === 0, last = i === edges.length - 2, n = first || last ? 8 : 2, q = b.buffer("solid"), WHITE = [1, 1, 1], L = LEN / 2;
+const JOINTS = 14, NONE = 12, END = 20, BARK = 30, MARK = 9;
+// What all pieces of a log have in common: how far out its bark is, where a point of it lies, and how its corners are woven together.
+function loom(b, lie, R, i, seed, corners, faces) {
+  const q = b.buffer("solid"), WHITE = [1, 1, 1];
+  q.need(corners, faces * 3);
   // No tree is quite round, and its foot is thicker.
-  const out = (x, s) => R * (1 + 0.02 * sin(x * 8 + seed * 9 + s * 2) + 0.012 * sin(x * 19 + seed * 31 - s) + 0.022 * x), xs = Array.from({ length: JOINTS + 1 }, (_, j) => -L + (LEN * j) / JOINTS), fa = asin(max(-1, a / R)), fc = asin(min(1, c / R)), zs = Array.from({ length: n + 1 }, (_, j) => R * sin(fa + ((fc - fa) * j) / n));
+  const out = (x, s) => R * (1 + 0.02 * sin(x * 8 + seed * 9 + s * 2) + 0.012 * sin(x * 19 + seed * 31 - s) + 0.022 * x);
   // Above and below are not the same: where they meet at the very front and at the very back, they do.
   const spot = (x, s, z) => { const u = abs(z / R) ** 3, even = (out(x, 1) + out(x, -1)) / 2, r = out(x, s) * (1 - u) + even * u, w = abs(z) > R * 0.999 ? Math.sign(z) * even : max(-r, min(r, z)); return [x, s * sqrt(max(0, r * r - w * w)), w, r]; };
-  q.need((JOINTS + 1) * (n + 3) * 2 + (n + 1) * 4, (JOINTS * (n + 2) * 2 + n * 2) * 6);
   const v = ([x, y, z, r], N, kind, place) => { lie.push(r, kind, place, i); return b.vert(q, x, y, z, ...N, 0, 0, WHITE, 0); };
   // Whichever way around: it is seen from the side its normal looks to.
   const tri = (A, B, C) => { const g = q.pos, h = q.nor, e = [0, 1, 2].map((j) => g[B * 3 + j] - g[A * 3 + j]), f = [0, 1, 2].map((j) => g[C * 3 + j] - g[A * 3 + j]), d = (e[1] * f[2] - e[2] * f[1]) * h[A * 4] + (e[2] * f[0] - e[0] * f[2]) * h[A * 4 + 1] + (e[0] * f[1] - e[1] * f[0]) * h[A * 4 + 2]; q.idx[q.i++] = A; q.idx[q.i++] = d < 0 ? C : B; q.idx[q.i++] = d < 0 ? B : C; };
   const skin = (rows) => { for (let j = 1; j < rows.length; j++) for (let l = 1; l < rows[j].length; l++) { const [A, B, C, D] = [rows[j - 1][l - 1], rows[j - 1][l], rows[j][l], rows[j][l - 1]]; tri(A, B, C); tri(A, C, D); } };
-  for (const s of [1, -1]) skin(xs.map((x) => zs.map((z) => { const p = spot(x, s, z); return v(p, [0, p[1] / p[3], p[2] / p[3]], 1, 30); })));
-  for (const [z, s, place, on] of [[c, 1, i, !first], [a, -1, i + 1, !last]]) if (on) skin(xs.map((x) => [-1, 1].map((e) => v(spot(x, e, z), [0, 0, s], 0, place))));
-  for (const s of [-1, 1]) skin(zs.map((z) => [-1, 1].map((e) => v(spot(s * L, e, z), [s, 0, 0], 0, 20))));
+  return { v, skin, spot };
 }
+// One slice, between two cuts: bark above and below, two sawn faces, two ends. It has joints along its length, so that it can bend.
+function slice(b, lie, { R, edges }, i, seed, joints = JOINTS) {
+  const c = edges[i], a = edges[i + 1], first = i === 0, last = i === edges.length - 2, n = first || last ? 8 : 2, L = LEN / 2, { v, skin, spot } = loom(b, lie, R, i, seed, (joints + 1) * (n + 3) * 2 + (n + 1) * 4, joints * (n + 2) * 4 + n * 4);
+  const xs = Array.from({ length: joints + 1 }, (_, j) => -L + (LEN * j) / joints), fa = asin(max(-1, a / R)), fc = asin(min(1, c / R)), zs = Array.from({ length: n + 1 }, (_, j) => R * sin(fa + ((fc - fa) * j) / n));
+  for (const s of [1, -1]) skin(xs.map((x) => zs.map((z) => { const p = spot(x, s, z); return v(p, [0, p[1] / p[3], p[2] / p[3]], 1, BARK); })));
+  for (const [z, s, place, on] of [[c, 1, i, !first], [a, -1, i + 1, !last]]) if (on) skin(xs.map((x) => [-1, 1].map((e) => v(spot(x, e, z), [0, 0, s], 0, place))));
+  for (const s of [-1, 1]) skin(zs.map((z) => [-1, 1].map((e) => v(spot(s * L, e, z), [s, 0, 0], 0, END))));
+}
+// One end of a board that has broken at x, s: which of both. Where it gave way it has teeth.
+const TEETH = [0.5, -0.8, 0.3, -0.2, 1, -0.5, 0.2, -1, 0.1, 0.6, -0.4];
+function half(b, lie, { R, edges }, i, seed, s, x) {
+  const n = TEETH.length, { v, skin, spot } = loom(b, lie, R, i, seed, n * 8 + 8, (n - 1) * 8 + 4), at = (j, z, broken) => { const X = broken ? x + TEETH[j] * 0.034 : (s * LEN) / 2, [, h, w, r] = spot(X, 1, z); return [X, h * ((2 * j) / (n - 1) - 1), w, r]; }, rows = TEETH.map((_, j) => j), both = [edges[i], edges[i + 1]];
+  both.forEach((z, k) => skin([0, 1].map((t) => rows.map((j) => v(at(j, z, t), [0, 0, k ? -1 : 1], 0, i + k)))));
+  for (const t of [0, 1]) skin(both.map((z) => rows.map((j) => v(at(j, z, t), [t ? -s : s, 0, 0], 0, t ? NONE : END))));
+  for (const e of [-1, 1]) skin(both.map((z) => [0, 1].map((t) => v(at(e < 0 ? 0 : n - 1, z, t), [0, e, 0], 1, BARK))));
+}
+const setKnots = (uni, knots) => uni.knots.value.forEach((v, i) => { const n = knots[i]; if (n) v.set(n.x * LEN - LEN / 2 + (n.off || 0), (i % 2 ? -1 : 1) * (0.16 + 0.24 * ((n.x * 37) % 1)), n.w * LEN * 0.6, 0); });
+// So that the paint finds every corner: where in the tree it was, and what it is.
+const told = (g, rest, lie) => { g.setAttribute("rest", new T.BufferAttribute(rest, 3)); g.setAttribute("lie", new T.BufferAttribute(new Float32Array(lie), 4)); };
+// No bark is left on it: sawn wood on all sides.
+const plane = (a, from, to) => { for (let v = from; v < to; v++) { a[v * 4] += 0.012; if (a[v * 4 + 1] === 1) { a[v * 4 + 1] = 0; a[v * 4 + 2] = NONE; } } };
 export class Timber extends Puppet {
   constructor(k, m, spare, knots, { axle, reach }) {
     const cuts = cutsOf(m, spare), lie = [], seed = Math.random(), mat = mix(k, seed), { uni } = mat.userData;
     super(cuts.edges.slice(1).map((_, i) => (b) => slice(b, lie, cuts, i, seed)), { mat });
-    Object.assign(this, cuts, { m, uni, mat, bows: [] });
-    const g = this.mesh.geometry;
-    g.setAttribute("rest", new T.BufferAttribute(this.rest.slice(), 3));
-    g.setAttribute("lie", new T.BufferAttribute(new Float32Array(lie), 4));
+    Object.assign(this, cuts, { m, uni, mat, seed, bows: [] });
+    told(this.mesh.geometry, this.rest.slice(), lie);
     uni.axle.value = axle + cuts.R; uni.reach.value = reach;
     // x: where along it, w: how wide, as told by rip.js. The branch goes right through the tree, a little slanting.
-    uni.knots.value.forEach((v, i) => { const n = knots[i]; if (n) v.set(n.x * LEN - LEN / 2 + (n.off || 0), (i % 2 ? -1 : 1) * (0.16 + 0.24 * ((n.x * 37) % 1)), n.w * LEN * 0.6, 0); });
+    setKnots(uni, knots);
     for (let i = 0; i < this.n; i++) this.hide(i);
   }
+  // A board gets straight edges: its bark comes off.
+  trim(i) { const { lie } = this.mesh.geometry.attributes; plane(lie.array, this.from[i], this.from[i + 1]); lie.needsUpdate = true; }
   // What happened on this cut, and where along the log: see scars above.
   scar(cut, kind, from = 0, to = 0) { this.uni.scars.value[cut].set({ rough: 1, stuck: 2, burnt: 3 }[kind] || 0, from, to, 1); }
   // f(x): so far it gives way there, towards him. Its foot stands on the table and stays behind, its upper edge goes ahead.
@@ -134,6 +153,32 @@ export class Timber extends Puppet {
     for (let v = a; v < b; v++) { const x = R[v * 3], up = 0.55 + (0.6 * R[v * 3 + 1]) / this.R, d = f(x) * up, e = (f(x + 0.01) * up - d) / 0.01; R[v * 3 + 2] += d; N[v * 4] = max(-127, min(127, N[v * 4] - e * N[v * 4 + 2])); }
     super.set(i, m);
     R.set(z, a * 3); N.set(n, a * 4);
+  }
+  dispose() { wipe(this.mat); super.dispose(); }
+}
+// Board i of a log, broken at x: its two ends, each of them goes its own way. They are painted with what is painted on the log.
+export class Halves extends Puppet {
+  constructor(L, i, x) { const lie = []; super([-1, 1].map((s) => (b) => half(b, lie, L, i, L.seed, s, x)), { mat: L.mat }); this.mid = (L.edges[i] + L.edges[i + 1]) / 2; told(this.mesh.geometry, this.rest.slice(), lie); }
+}
+// More boards than one log has, each of them around its own middle: n good ones, then bad ones, then those he gets on top. What is bad is burnt,
+// what is on top can shine: uni.gold as in the log.
+export const TOP = 2;
+export class Stack extends Puppet {
+  constructor(k, n, bad, more, knots) {
+    const all = n + bad + more, cuts = cutsOf(6, true), lie = [], seed = Math.random(), mat = mix(k, seed), { uni } = mat.userData, which = (j) => 1 + ((j * 3 + 2) % cuts.boards);
+    super(Array.from({ length: all }, (_, j) => (b) => slice(b, lie, cuts, which(j), seed, 2)), { mat });
+    const rest = this.rest.slice();
+    for (let j = 0; j < all; j++) {
+      const i = which(j), mid = (cuts.edges[i] + cuts.edges[i + 1]) / 2;
+      // Each of them comes from another place of the tree, so none is like the one beside it.
+      for (let v = this.from[j]; v < this.from[j + 1]; v++) { rest[v * 3] = rest[v * 3] * (j % 2 ? -1 : 1) + ((j * 0.37) % 1.7) * (j > 1); this.rest[v * 3 + 2] -= mid; lie[v * 4 + 3] = j < n + bad ? 0 : TOP; if (j >= n && j < n + bad && lie[v * 4 + 2] < MARK) lie[v * 4 + 2] = MARK; }
+      plane(lie, this.from[j], this.from[j + 1]);
+      this.hide(j);
+    }
+    told(this.mesh.geometry, rest, lie);
+    Object.assign(this, { uni, mat });
+    uni.axle.value = cuts.R; uni.scars.value[MARK].set(3, -9, 9, 1); uni.gold.value.x = TOP;
+    setKnots(uni, knots);
   }
   dispose() { wipe(this.mat); super.dispose(); }
 }

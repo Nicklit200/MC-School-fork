@@ -8,6 +8,8 @@ import { START } from '../../sever/estate.js'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
+import * as labor from '../../sever/labor.js'
+// @ts-ignore: plain JS game module
 import * as stock from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
 import { ITEMS } from '../../sever/data.js'
@@ -52,6 +54,7 @@ const dice = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = M
 // much he gives way when the blade sinks, late: seconds until he does. err: how unsteady his thumb is, wood: how much he respects hard wood, learn: what the second board teaches.
 const THUMB: Record<string, any> = {
   good: { v: 0.66, ease: 0.75, ahead: 0.07, late: 0.15, listen: 0.9, err: 0.1, wood: 0.95, learn: 0.04, blind: 0.04 },
+  careful: { v: 0.6, ease: 0.7, ahead: 0.06, late: 0.18, listen: 0.85, err: 0.15, wood: 0.92, learn: 0.06, blind: 0.03 },
   ordinary: { v: 0.6, ease: 0.5, ahead: 0.045, late: 0.24, listen: 0.7, err: 0.22, wood: 0.85, learn: 0.08, blind: 0.16 },
   clumsy: { v: 0.5, ease: 0.25, ahead: 0.03, late: 0.36, listen: 0.45, err: 0.3, wood: 0.6, learn: 0.12, blind: 0.5 },
   hasty: { v: 1.05, ease: 0, ahead: 0, late: 0.3, listen: 0.25, err: 0.3, wood: 0.3, learn: 0, blind: 1 },
@@ -73,27 +76,29 @@ function saws(r: () => number, th: any, k: string, knots: Knot[], known: boolean
   }
   return { t, stuck, scar: q.scar as string, x: q.x as number }
 }
-// One log: the slab first, then as many boards as this wood asks for, and the golden one if he has earned it.
+// One log: the slab first, then as many boards as this wood asks for, and the golden one as long as he has made no mistake.
 function log(seed: number, th: any, k: string, soft = false, fps = 60) {
   const r = dice(seed), { own } = WOOD[k], knots = knotsOf(k, r) as Knot[]
-  let t = 1.2 + saws(r, th, k, knots, false, soft, fps).t, bad = 0, done = true
-  for (let i = 0; i < own; i++) { const a = saws(r, th, k, knots, true, soft, fps); t += a.t + 0.36; if (a.scar) bad++; done &&= a.x >= LONG }
-  return { t, bad, done, gift: bad <= (own > 3 ? 1 : 0) }
+  let t = 1.2 + saws(r, th, k, knots, false, soft, fps).t, bad = 0, done = true, all = own
+  for (let i = 0; i < all; i++) { const a = saws(r, th, k, knots, true, soft, fps); t += a.t + 0.36; if (a.scar) bad++; done &&= a.x >= LONG; if (i === own - 1 && own === LOT && !bad) all++ }
+  return { t, bad: bad / own, done, clean: !bad }
 }
-const many = (who: string, k: string, fps = 60, n = 100) => { const l = Array.from({ length: n }, (_, i) => log(i * 13 + 6, THUMB[who], k, who === 'clumsy', fps)); return { won: mean(l.map((q) => +q.gift)), sec: mean(l.map((q) => q.t)), done: l.every((q) => q.done) } }
+const many = (who: string, k: string, fps = 60, n = 100) => { const l = Array.from({ length: n }, (_, i) => log(i * 13 + 6, THUMB[who], k, who === 'clumsy', fps)); return { won: mean(l.map((q) => +q.clean)), lost: mean(l.map((q) => q.bad)), sec: mean(l.map((q) => q.t)), done: l.every((q) => q.done) } }
 
 describe('Sever saw: the rules', () => {
-  for (const k of KINDS) it('gives everybody his boards and the good ones one more: ' + k, () => {
+  for (const k of KINDS) it('can be done without a mistake by whoever takes care, and spoils it for whoever does not: ' + k, () => {
     const all = Object.fromEntries(Object.keys(THUMB).map((who) => [who, many(who, k)]))
-    console.info(k.padEnd(11), Object.entries(all).map(([who, q]) => who + ' ' + round(q.won * 100) + ' % in ' + q.sec.toFixed(0) + ' s').join(', '))
+    console.info(k.padEnd(11), Object.entries(all).map(([who, q]) => who + ' clean ' + round(q.won * 100) + ' %, spoilt ' + round(q.lost * 100) + ' %, ' + q.sec.toFixed(0) + ' s').join(' | '))
     for (const q of Object.values(all)) expect(q.done).toBe(true)
-    expect(all.good.won).toBeGreaterThanOrEqual(0.9)
-    expect(all.ordinary.won).toBeGreaterThanOrEqual(0.6)
-    expect(all.clumsy.won).toBeGreaterThanOrEqual(0.1)
+    expect(all.good.won).toBeGreaterThanOrEqual(0.8)
+    expect(all.careful.won).toBeGreaterThanOrEqual(0.8)
+    expect(all.ordinary.won).toBeGreaterThanOrEqual(0.4)
+    expect(all.ordinary.won).toBeGreaterThan(all.hasty.won)
     // Where there are knots in every log haste wins nothing. Birch and maple may be clear for once.
-    expect(all.hasty.won).toBeLessThanOrEqual(WOOD[k].knots[0] ? 0 : 0.35)
-    // Haste costs seconds, never boards.
-    expect(all.hasty.sec).toBeGreaterThan(all.good.sec * (WOOD[k].knots[0] ? 1.05 : 0.9))
+    expect(all.hasty.won).toBeLessThanOrEqual(WOOD[k].knots[0] ? 0 : 0.55)
+    expect(all.hasty.lost).toBeGreaterThan(WOOD[k].knots[0] ? 0.9 : 0.33)
+    // And it is hardly any faster.
+    expect(all.hasty.sec).toBeGreaterThan(all.good.sec * 0.85)
     expect(all.good.sec).toBeLessThan(26)
     expect(all.hasty.sec).toBeLessThan(55)
   })
@@ -170,7 +175,7 @@ describe('Sever saw in the game', () => {
   // luck: a die of its own, so that every run saws the same logs.
   function open(k: string, n: number, { level = 1, went = 0, size = [734, 373] as At, luck = 11 } = {}) {
     ;[W, H] = size; Object.assign(window, { innerWidth: W, innerHeight: H })
-    s.count = Object.fromEntries(Object.entries(s.count).filter(([c]) => !/^(by|go|clean):/.test(c)))
+    s.count = Object.fromEntries(Object.entries(s.count).filter(([c]) => !/^(by|go|clean|table|before):/.test(c)))
     if (went) Object.assign(s.count, { 'go:carpentry': went, ['by:' + k]: 9 })
     s.chest.length = 0; s.bag.fill(null); s.built.length = 0; s.orders = {}; s.keep = {}; s.estate = { ...START, house: 1, workshop: 1, carpentry: level }; s.folk = level > 1 ? { carpenter: { x: -11, z: 2, rot: 0 } } : {}
     s.built.push({ t: 'saw', x: -12.8, z: 3.2, rot: 1.57, grade: level - 1 }, ...Array.from({ length: 6 }, (_, i) => ({ t: 'wardrobe', x: i, z: -14, rot: 0 })))
@@ -193,8 +198,8 @@ describe('Sever saw in the game', () => {
   beforeEach(() => { if (g.panel.mode) g.panel.close(true); Object.assign(s, { zone: 0, step: 99, wave: 0, time: 5000, hp: 90, food: 90, water: 90 }); shouts = []; for (const k of ['error', 'warn'] as const) vi.spyOn(console, k).mockImplementation((...a) => { shouts.push(a.map(String).join(' ').slice(0, 400)) }) })
   afterEach(() => { vi.restoreAllMocks(); if (g.crafts.on) { g.crafts.close(); for (let i = 0; i < 30 && g.crafts.on; i++) g.crafts.frame(0.05) } })
 
-  // Where a slice of the log is just now: at the blade, on the pile or on its way, never hanging in the air.
-  const height = (L: any, i: number) => { const e = L.pose[i].elements, y0 = L.mesh.parent.position.y; let low = 9; const p = L.mesh.geometry.attributes.position.array; for (let v = L.from[i]; v < L.from[i + 1]; v++) low = min(low, p[v * 3 + 1]); return { low, x: e[12], flat: abs(e[9]) > 0.9, y0 } }
+  // All boards that lie somewhere just now: of the log, and those that came by themselves. low: how high, z: how near to him.
+  const lying = () => { const S = saw(), list: { low: number; z: number; flat: boolean }[] = []; for (const [L, a, b] of [[S.log, 1, S.log?.boards], [S.more, 0, S.more?.n - 1]] as any[]) if (L) for (let i = a; i <= b; i++) if (!L.off[i] && !(L === S.log && i >= S.piece && !S.over)) { const p = L.mesh.geometry.attributes.position.array, l: number[] = [], z: number[] = []; for (let v = L.from[i]; v < L.from[i + 1]; v++) { l.push(p[v * 3 + 1]); z.push(p[v * 3 + 2]) } list.push({ low: min(...l), z: mean(z), flat: max(...l) - min(...l) < 0.032 }) } return list }
   for (const [i, k] of KINDS.entries()) it('saws ' + k + ' at every size, and nothing is in the way', () => {
     const size = ([[734, 373], [667, 375], [844, 390], [734, 373]] as At[])[i], before = goods()
     open(k, LOT, { size, level: i > 1 ? 2 : 1, luck: 20 + i })
@@ -225,35 +230,47 @@ describe('Sever saw in the game', () => {
     expect(got).toBe(LOT + 1); expect(sec).toBeGreaterThan(14); expect(sec).toBeLessThan(33)
     expect(calls).toBeLessThanOrEqual(45); expect(faces).toBeLessThan(15000)
   })
-  it('lays every board on the pile, and none of them hangs in the air', () => {
-    open('oakplank', LOT * 2)
-    let checked = 0
-    play(good, () => {
-      const S = saw()
-      if (S.flying || !S.logs.length || now().el.classList.contains('fast')) return
-      const heights: number[] = []
-      for (const L of S.logs) for (let i = 1; i <= L.boards; i++) if (!L.off[i] && !(L === S.log && i >= S.piece)) { const h = height(L, i); expect(h.flat, 'board ' + i).toBe(true); expect(h.x).toBeLessThan(-0.4); heights.push(h.low) }
-      heights.sort((a, b) => a - b).forEach((h, i) => expect(abs(h - (0.885 + i * 0.026)), 'board ' + i + ' of the pile').toBeLessThan(0.012))
-      if (heights.length) { expect(heights.length).toBe(S.laid); checked = max(checked, heights.length) }
-    })
-    // Two logs, and one more from each of them.
-    expect([checked, shouts]).toEqual([LOT * 2 + 2, []])
+  it('lays every board on the pile, and none of them hangs in the air, also when they come by themselves', () => {
+    for (const [k, n] of [['oakplank', 12], ['plank', 35]] as const) {
+      open(k, n)
+      let last: any[] = [], heaps: number[] = []
+      play(good, () => { const S = saw(); if (S.over) { last = lying(); heaps = [...S.heaps] } })
+      const got = labor.yieldOf(n, 1)
+      expect([k, last.length, heaps.reduce((a, b) => a + b, 0), last.every((q) => q.flat), shouts]).toEqual([k, got, got, true, []])
+      // One pile, or two beside each other when it would be too high for him.
+      for (const [m, near] of [[0, (z: number) => z > 0.24], [1, (z: number) => z < 0.24]] as const) { const l = last.filter((q) => near(q.z)).map((q) => q.low).sort((a, b) => a - b); expect(l.length, k + ' pile ' + m).toBe(heaps[m]); l.forEach((h, i) => expect(abs(h - (0.885 + i * 0.026)), k + ' board ' + i + ' of pile ' + m).toBeLessThan(0.012)) }
+      expect(max(...heaps)).toBeLessThanOrEqual(20); expect(heaps[1] > 0).toBe(got > 17)
+    }
   })
-  it('takes hardly longer for twelve boards than for six, and is quick when he has done it often', () => {
-    const time = (n: number, went = 0) => { open('plank', n, { went }); return play(good) }, six = time(6), twelve = time(12), often = time(12, 6)
-    console.info('six', six.toFixed(1), 'twelve', twelve.toFixed(1), 'twelve after many times', often.toFixed(1))
-    expect(twelve).toBeLessThan(six * 1.3); expect(often).toBeLessThan(six * 0.8)
+  it('is over after one log, whatever he has ordered, and takes hardly longer for ninety nine than for six', () => {
+    const go = (n: number, went = 0) => { open('plank', n, { went }); const logs = new Set<any>(); let cuts = 0, was = false, told: any; const sec = play(good, () => { const S = saw(), on = now().want?.how === 'swipe'; if (S.log) logs.add(S.log); if (on && !was) cuts++; was = on; told = now().k.log?.[0] || told }); return { sec, logs: logs.size, cuts, told } }
+    const [six, twelve, most] = [6, 12, 99].map((n) => go(n)), often = go(99, 6)
+    console.info('six', six.sec.toFixed(1), 'twelve', twelve.sec.toFixed(1), 'ninety nine', most.sec.toFixed(1), 'after many times', often.sec.toFixed(1))
+    // The slab, six boards and the golden one. Later the slab and three boards, and he sees the rest of the log go by itself.
+    expect([six, twelve, most, often].map((q) => [q.logs, q.cuts])).toEqual([[1, 8], [1, 8], [1, 8], [1, 4]])
+    expect(most.sec).toBeLessThan(six.sec + 2.2); expect(most.sec).toBeLessThan(30); expect(six.sec).toBeGreaterThan(16)
+    expect(often.sec).toBeLessThan(six.sec * 0.65)
+    // What comes by itself comes quickly.
+    for (const q of [six, twelve, most]) expect(q.told.whole - q.told.sec).toBeLessThan(3)
+    expect(shouts).toEqual([])
   })
-  it('never gives a hasty thumb the extra board, but all he has paid for', () => {
-    for (const k of KINDS) { open(k, LOT, { went: 1 }); const from = goods(), sec = play(wild(330)); expect([k, g.crafts.on, goods()[k] - (from[k] || 0), sec < 90]).toEqual([k, false, LOT, true]) }
+  it('breaks what he has forced, and he gets as much less as it says', () => {
+    for (const k of KINDS) for (const n of k === 'plank' ? [1, 3, 6, 35] : [12]) {
+      open(k, n, { went: 2 }); const from = goods(); let told: any, line = '', split = 0
+      const sec = play(wild(330), () => { told = now().k.log?.[0] || told; split = max(split, saw().split.length); if (told && !line) line = now().line })
+      const got = (goods()[k] || 0) - (from[k] || 0), want = labor.yieldOf(n, labor.skillOf(told.bad, told.own))
+      expect([k, n, g.crafts.on, got, line, sec < 60]).toEqual([k, n, false, want, labor.verdict(k, n, want, told.skill), true])
+      // As many of those he has sawn himself have broken before his eyes as he has lost, and never more.
+      expect(split, k + n).toBe(min(n - want, told.bad)); if (WOOD[k].knots[0] && n > 1) expect(want).toBeLessThan(n)
+    }
     expect(shouts).toEqual([])
   })
   it('gives back what it has taken, however often he comes', () => {
     const materials = new Set<any>()
     for (let i = 0; i < 6; i++) {
       open(KINDS[i % 4], i > 3 ? LOT * 2 + 1 : LOT + 1, { went: i, luck: 40 + i }); const gone = new Set<any>(), own: any[] = []
-      // He also goes in the middle of a board, and while the next log rolls on.
-      play(i % 2 && i < 4 ? wild(260) : good, (t) => { const S = saw(); for (const m of [...S.logs.map((l: any) => l.mesh), S.blade]) if (!own.includes(m)) { own.push(m); m.geometry.addEventListener('dispose', () => gone.add(m)); materials.add(m.material) } return (i === 1 && t > 9) || (i > 3 && / из /.test(now().line)) })
+      // He also goes in the middle of a board, and while the pile grows.
+      play(i % 2 && i < 4 ? wild(260) : good, (t) => { const S = saw(); for (const m of [S.log, S.more, ...S.split].filter(Boolean).map((l: any) => l.mesh).concat(S.blade)) if (!own.includes(m)) { own.push(m); m.geometry.addEventListener('dispose', () => gone.add(m)); materials.add(m.material) } return (i === 1 && t > 9) || (i > 3 && !!S.more) })
       if (g.crafts.on) { g.crafts.close(); for (let j = 0; j < 30 && g.crafts.on; j++) g.crafts.frame(0.05) }
       expect([own.length > 1, own.length - gone.size, document.querySelector('#hands')]).toEqual([true, 0, null])
     }
