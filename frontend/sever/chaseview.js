@@ -267,8 +267,8 @@ export function createRide({ scene, cam, feel, soft, hand, bike, grasp, gun = nu
       k = min(1, dt * 22);
       if (did === "stumble") { J(TORSO, 1.15, 0, s * 0.3); J(UP0, -2.2, 0, -0.3); J(UP1, -2, 0, 0.3); J(HEAD, -0.7); y = -0.12; }
       if (did === "reach") {
-        // Nearer and nearer: first one hand, then his face.
-        const u = clamp(1 - f.rest / f.ring), lay = ease(u * 1.15);
+        // He comes up beside him, and then nearer and nearer: first one hand, then his face.
+        const u = clamp(1 - f.rest / f.ring), lay = ease(clamp((u - 0.2) * 1.4));
         roll = near * 0.16 * lay; pitch = -0.06 * lay;
         yaw = P + near * (0.1 + 1.25 * lay);
         J(TORSO, 0.3 - 0.1 * lay, near * 0.55 * lay, near * -0.12 * lay); J(HEAD, -0.24, near * (0.5 + 0.35 * lay), near * 0.14);

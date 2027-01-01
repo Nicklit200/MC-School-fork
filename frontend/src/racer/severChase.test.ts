@@ -140,12 +140,29 @@ describe('Sever ride: who hears him', () => {
     expect(far).toBeLessThan(near * 0.5)
   })
 
-  it('the engine is heard from farther away, and the searchlight wakes them earlier still, but he sees them earlier as well', () => {
+  it('the engine is heard from farther away, and the searchlight wakes nobody: it only lets him see and hit them earlier', () => {
     const at = (by: string, kit: object = {}) => { const run = empty(by, { kit }, farm), f = add(run, 90, 1); until(run, () => f.do !== 'stand'); return f.z - run.m }
     expect(at('bike')).toBeCloseTo(BICYCLE.ear * 0.92, 0)
     expect(at('moto')).toBeGreaterThan(at('bike') * 1.3)
-    expect(at('moto', { lamp: 1 })).toBeGreaterThan(at('moto') * 1.15)
+    expect(at('moto', { lamp: 1 })).toBeCloseTo(at('moto'), 5)
+    expect(empty('moto', { kit: { lamp: 1 } }).feel.range).toBeGreaterThan(MOTORCYCLE.range * 1.15)
     expect(empty('moto', { kit: { lamp: 1 } }).feel.appear - empty('moto').feel.appear).toBeGreaterThan(12)
+  })
+
+  it('they let him pass, fall behind and come up from there little by little: he sees them for seconds before one is beside him', () => {
+    for (const by of ['bike', 'moto']) for (const lag of [0, 1]) {
+      const run = empty(by), f = add(run, 60, 3, { lag, breath: 30, lead: true })
+      until(run, () => f.do !== 'stand')
+      const heard = run.t
+      let back = 0, near = 0
+      until(run, () => { back = max(back, run.m - f.z); if (back > 3.9) near ||= run.t; return f.do === 'reach' }, {}, 15)
+      expect([f.do, back > 3.9, back < 11], by + lag).toEqual(['reach', true, true])
+      // From behind him to beside him, and from the first cry to there.
+      expect(run.t - near, by + lag).toBeGreaterThan(1.1)
+      expect(run.t - heard, by + lag).toBeGreaterThan(4.5)
+      // Then he runs beside him for more than a second, and nearly all of that time a blow throws him off.
+      expect([f.ring > 1.2, run.feel.win > f.ring * 0.7]).toEqual([true, true])
+    }
   })
 })
 
@@ -229,14 +246,49 @@ describe('Sever ride: the elbow in time', () => {
     expect(g.z - run.m).toBeLessThan(-6)
   })
 
-  it('too early the arm goes into the air and needs its time, and there is still time for a second blow', () => {
-    const { run, f } = reached(1)
-    steps(run, 0.2)
-    expect(names(stepRun(run, { blow: RIGHT }))).toEqual(['early'])
+  it('too early he is only pushed back and comes again, and the second blow throws him off whatever the moment', () => {
+    for (const [look, soft] of [['sprinter', 1], ['heavy', 2]] as const) {
+      const run = empty(), f = behind(run, 1, { look, hp: look === 'heavy' ? 2 : 1, breath: 60 })
+      for (let i = 0; i < soft; i++) {
+        until(run, () => f.do === 'reach', {}, 20)
+        steps(run, 0.15)
+        const log = stepRun(run, { blow: RIGHT })
+        expect([names(log), log[0].push, f.do, f.state, elbow(run, 1), run.hp], look + i).toEqual([['early'], true, 'stumble', 'seen', null, 100])
+        // He falls back where one can see it.
+        steps(run, 0.7)
+        expect(run.m - f.z, look + i).toBeGreaterThan(2.5)
+      }
+      until(run, () => f.do === 'reach', {}, 20)
+      steps(run, 0.15)
+      expect([names(stepRun(run, { blow: RIGHT })), f.state, run.hp], look).toEqual([['elbow'], 'past', 100])
+    }
+  })
+
+  it('whoever stands still ahead is not within reach yet: too early the arm goes into the air and needs its time', () => {
+    const run = empty(), f = add(run, 30, 1.6, { slow: true })
+    until(run, () => f.do === 'snatch')
+    steps(run, 0.15)
+    const log = stepRun(run, { blow: RIGHT })
+    expect([names(log), log[0].push, f.do]).toEqual([['early'], false, 'snatch'])
     // Hammering on it helps nothing as long as the arm is not back.
     expect(names(steps(run, BICYCLE.rest - 0.2, { blow: RIGHT }))).toEqual([])
     steps(run, 0.22)
     expect([names(stepRun(run, { blow: RIGHT })), f.state, run.hp]).toEqual([['elbow'], 'past', 100])
+  })
+
+  it('a thumb that steered there before goes on steering, until it is lifted once', () => {
+    const run = empty(), f = behind(run, 1)
+    Object.assign(run, { x: -5 })
+    f.x = -3.6
+    until(run, () => f.z > run.m - 0.6)
+    until(run, () => f.do === 'reach', { dir: 1 })
+    let x = run.x
+    steps(run, 0.3, { dir: 1 })
+    expect([f.do, run.x - x > 1]).toEqual(['reach', true])
+    steps(run, 0.3)
+    x = run.x
+    steps(run, 0.3, { dir: 1 })
+    expect([f.do, abs(run.x - x) < 0.3]).toEqual(['reach', true])
   })
 
   it('a thumb that was on its way already when he came is no blow', () => {
@@ -388,7 +440,7 @@ describe('Sever ride: tipping over', () => {
   })
 
   it('two at once hold each other upright but brake him, and they bite', () => {
-    const { run, f } = hung(1), g = behind(run, -1, { n: 1 })
+    const { run, f } = hung(1), g = behind(run, -1, { n: 1, z: -0.6 })
     run.chase.gap = 0
     run.hp = run.max = 1000
     until(run, () => g.do === 'hang')
@@ -411,7 +463,7 @@ describe('Sever ride: tipping over', () => {
     // He had reached out before: then the first one loses his hold.
     Object.assign(g, { do: 'reach', state: 'grab', side: 1, ring: 1, rest: 0.05, from: 1.25, start: -1.7 })
     run.chase.ring[1] = g
-    steps(run, 0.2)
+    steps(run, 0.1 + BICYCLE.late)
     expect([run.chase.hang[1], f.do]).toEqual([g, 'fly'])
     // The ride it was found on: he lay on the ground and never got up again.
     const ride = go(bor, { by: 'bike', kind: 'normal', seed: 103, knife: 1 }).run
@@ -501,13 +553,13 @@ describe('Sever ride: what hangs on the motorcycle', () => {
 })
 
 describe('Sever ride: how it goes on', () => {
-  it('they get out of breath after six to nine seconds and stay behind', () => {
+  it('they get out of breath after seven to eleven seconds and stay behind', () => {
     for (const by of ['bike', 'moto']) {
       const run = empty(by), l = [0, 1, 2].map((i) => behind(run, i % 2 ? 1 : -1, { breath: run.feel.breath[0] + i }))
       run.chase.gap = 1e3
       const log = until(run, () => l.every((f) => f.do === 'spent'), {}, 12)
       expect(log.filter((e) => e.t === 'spent').length, by).toBe(3)
-      expect([run.feel.breath[0], run.feel.breath[1] <= 9, run.t < 9.5]).toEqual([6, true, true])
+      expect([run.feel.breath[0], run.feel.breath[1] <= 11, run.t < 10.5]).toEqual([7, true, true])
       steps(run, 2)
       for (const f of l) expect(run.m - f.z, by).toBeGreaterThan(8)
     }
@@ -551,7 +603,7 @@ describe('Sever ride: how it goes on', () => {
 
   it('counts who was shot, torn off or run over, and nobody who was only thrown off', () => {
     const s: any = {}, { run } = go(depot, { by: 'bike', seed: 2, kind: 'good', shots: 12, rate: 0.5, hp: 1e4, max: 1e4 }), { stats } = run.chase
-    expect([run.state, stats.hits > 4, run.killed.length > 2]).toEqual(['done', true, true])
+    expect([run.state, stats.hits > 2, run.killed.length > 2]).toEqual(['done', true, true])
     for (const id of run.killed) expect(run.foes.find((f: any) => f.id === id).state).toBe('down')
     expect(run.foes.filter((f: any) => f.do === 'fly').every((f: any) => !run.killed.includes(f.id))).toBe(true)
     expect(finishRun(s, run).killed).toBe(run.killed.length)
@@ -575,17 +627,21 @@ describe('Sever ride: how it goes on', () => {
 })
 
 describe('Sever ride: how hard it is', () => {
-  // Three kinds of riders without armour and without a shot: one who strikes well, an average one, and one who sleeps. And what a knife at his belt is worth.
+  // Riders without armour and without a shot: one who strikes well, an average one, and one who sleeps. With a knife at his belt also one who plays it for
+  // the first time and does everything late, and one who strikes as soon as he sees somebody beside him.
   const N = 14
   it.each(RIDES.map(([road, by]) => [road.id + ' with the ' + by, road, by] as const))('%s', async (_, road, by) => {
     const many = async (kind: string, knife: number) => { let ok = 0, hp = 0, sec = 0; for (let seed = 1; seed <= N; seed++, await breathe()) { const { run } = go(road, { by, kind, seed: seed * 5, back: seed % 2 === 0, knife }); if (run.state === 'done') { ok++; hp += run.hp; sec += run.t } } return { ok: ok / N, hp: ok ? hp / ok : 0, sec: ok ? sec / ok : 0 } }
-    const good = await many('good', 0), normal = await many('normal', 0), armed = await many('normal', 1), sleepy = await many('sleepy', 1)
-    expect(good.ok).toBeGreaterThan(0.84)
+    const good = await many('good', 0), normal = await many('normal', 0), armed = await many('normal', 1), sleepy = await many('sleepy', 1), slow = await many('slow', 1), hasty = await many('hasty', 1)
+    expect(good.ok).toBeGreaterThan(0.75)
     expect(good.hp).toBeGreaterThan(60)
     expect(normal.ok).toBeGreaterThan(0.44)
-    expect(normal.hp).toBeLessThan(good.hp - 1)
+    expect(normal.hp).toBeLessThan(good.hp + 3)
+    expect(slow.hp).toBeLessThan(good.hp - 4)
     expect(armed.ok).toBeGreaterThanOrEqual(Math.max(0.8, normal.ok))
-    expect(sleepy.ok).toBe(0)
+    // Whoever does nothing at all gets hardly anywhere, not even with the knife.
+    expect(sleepy.ok).toBeLessThan(0.2)
+    expect([slow.ok > 0.7, hasty.ok > 0.84]).toEqual([true, true])
     expect(good.sec).toBeGreaterThan(road.length / (by === 'bike' ? 11.2 : 17.2))
     expect(good.sec).toBeLessThan(75)
   }, 180000)
@@ -733,7 +789,7 @@ describe('Sever ride: his thumbs', () => {
     let f = alone(-1)
     wait(() => f.do === 'reach')
     frames(0.05)
-    expect([$('.tip').textContent, $('.hint').hidden, s.count['met:run:elbow']]).toEqual(['Бейте локтем, когда кольцо сожмётся', false, 1])
+    expect([$('.tip').textContent, $('.hint').hidden, s.count['met:run:elbow']]).toEqual(['Он рядом. Бейте его локтем!', false, 1])
     wait(() => ripe(run, -1))
     thumb('pointerdown', XL())
     frames(0.1)
@@ -744,7 +800,7 @@ describe('Sever ride: his thumbs', () => {
     wait(() => f.do === 'reach')
     frames(0.05)
     expect([next.chase.gentle, $('.hint').hidden, $('.tip').textContent!.includes('локтем')]).toEqual([false, true, false])
-    for (const text of ['Бейте локтем, когда кольцо сожмётся', 'Сбейте его, пока не упали!', 'Прижимайте их к обломкам', 'Он сзади! Влево, вправо, влево', 'Коснитесь экрана, чтобы встать', 'Нож сломан', 'Нож выдержит ещё раз']) expect(text.length).toBeLessThanOrEqual(48)
+    for (const text of ['Он рядом. Бейте его локтем!', 'Сбейте его, пока не упали!', 'Прижимайте их к обломкам', 'Он сзади! Влево, вправо, влево', 'Коснитесь экрана, чтобы встать', 'Нож сломан', 'Нож выдержит ещё раз']) expect(text.length).toBeLessThanOrEqual(48)
   })
 
   it('the mirror is drawn at every other picture at most, and hardly ever while nobody is behind him', () => {

@@ -42,9 +42,9 @@ export function createGlass({ run, view, box, play, say, teach, lose, slowly, on
     return false;
   }
   const up = (id) => struck.delete(id);
-  // Does this finger steer? Not as long as its button is an elbow, and not for a moment after a blow.
+  // Does this finger steer? Not as long as its button is an elbow, unless it did so before, and not for a moment after a blow.
   function steers(id, s) {
-    if (elbow(run, s)) return false;
+    if (elbow(run, s)) return run.chase.held[s] && !struck.has(id);
     const q = struck.get(id);
     if (!q) return true;
     if (run.off) return false;
@@ -65,7 +65,11 @@ export function createGlass({ run, view, box, play, say, teach, lose, slowly, on
         ride.blow(s, "elbow", f, e.crack); play(e.crack ? "crack" : "elbow", 1, undefined, pan * 0.6); slowly(e.crack ? 0.34 : 0.2);
         pulse(s, e.crack ? "best" : "good"); hint.hidden = true;
         return true;
-      case "early": ride.blow(s, "early", f); play("whoosh", 1, undefined, pan); pulse(s, "bad"); return true;
+      case "early":
+        // He has met him all the same and pushed him back.
+        if (e.push) { ride.blow(s, "pound", f); play("pound", 1, undefined, pan * 0.7); pulse(s, "good"); hint.hidden = true; return true; }
+        ride.blow(s, "early", f); play("whoosh", 1, undefined, pan); pulse(s, "bad");
+        return true;
       case "pound": ride.blow(s, "pound", f); play("pound", 1, undefined, pan * 0.7); pulse(s, "good"); return true;
       case "off": play("elbow", 0.7, undefined, pan * 0.6); return true;
       case "domino": play("bonk", 0.7, undefined, pan); return true;
@@ -88,7 +92,7 @@ export function createGlass({ run, view, box, play, say, teach, lose, slowly, on
       default: return false;
     }
   }
-  function teachElbow(s) { if (told) return; told = true; if (teach("elbow", "Бейте локтем, когда кольцо сожмётся", 3.2)) { hint.hidden = false; hint.classList.toggle("r", s > 0); } }
+  function teachElbow(s) { if (told) return; told = true; if (teach("elbow", "Он рядом. Бейте его локтем!", 3.2)) { hint.hidden = false; hint.classList.toggle("r", s > 0); } }
   // The button answers: gold when it was right, pale when it was too soon.
   function pulse(s, how) { const { hoop } = el[s], m = hoop.cloneNode(); m.className = "hoop burst " + how; hoop.parentNode.append(m); setTimeout(() => m.remove(), 420); }
 
