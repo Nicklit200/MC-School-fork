@@ -21,6 +21,9 @@ function dent(run, n, tell) {
 }
 const cost = (run, n) => Math.round(n * share(run) * 10) / 10;
 
+// Somebody who hangs on it beats on the tin. True when that was the end of it.
+export const beaten = (run, n, tell) => { tell("", cost(run, n)); return dent(run, n, tell); };
+
 // f: whom it hits. drop(f): he is done for, tell(what, how much, hard). True when the car has had enough.
 export function plough(run, f, feel, drop, tell) {
   const { car } = run, big = f.look === "heavy", hot = car.boost > 0, hard = big && !car.kit.ram && !hot, dx = f.x - run.x;
