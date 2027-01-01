@@ -73,7 +73,7 @@ export function createRest({ stage, car, body, far, play, puff }) {
   }
   return {
     front, turning, base, set, give, pose, now,
-    get off() { return off; }, get moving() { return t < 1 || !!move; },
+    get off() { return off; }, get moving() { return t < 1 || !!move || off !== 0; },
     // u: how far it has come away from the wall, w: how far the front wheel looks to the side by then, legs: folded up at 1.
     stand(u, w = 0) { free = u; swing = w; pose(); },
     step(dt) {

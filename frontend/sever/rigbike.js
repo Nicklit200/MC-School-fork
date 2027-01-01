@@ -33,6 +33,8 @@ function wheel(b) {
   for (const a of [0.8, 0.8 + P]) b.add("paint", box, 0xe87a1c, [0.012, sin(a) * 0.2, cos(a) * 0.2], [0.008, 0.075, 0.03], [-a, 0, 0]);
   b.rod("chrome", GOLD, [0, 0.3, 0], [0, 0.262, 0], 0.0045, { n: 7 });
 }
+// What the sun draws of the spokes on the wall behind them. So thin a thing would get lost there, so for the sun they are thicker.
+function shade(b) { for (let i = 0; i < 32; i++) { const s = i % 2 ? 1 : -1, a = (i / 32) * 2 * P, t = a + (i % 4 < 2 ? 0.95 : -0.95); b.rod("plain", 0, [s * 0.02, sin(t) * 0.026, cos(t) * 0.026], [s * 0.004, sin(a) * 0.31, cos(a) * 0.31], 0.0052, { n: 4 }); } }
 
 // ---------- the frame ----------
 function lug(b, a, c, r, long = 0.05) { const d = V(c).sub(V(a)).normalize().multiplyScalar(long), e = V(a).add(d).toArray(); b.rod("paint", PAINT, a, e, r * 1.24, { r2: r * 1.12, n: 14 }).rod("paint", CREAM, mix(a, e, 0.94), V(e).add(d.multiplyScalar(0.07)).toArray(), r * 1.16, { n: 14 }); }
@@ -172,7 +174,7 @@ function carrier(b) {
   b.add("wood", box, 0x8a6a44, [0, 0.818, at[2]], [0.54, 0.016, 0.46]);
   for (let i = 0; i < 4; i++) b.add("wood", box, tone[(i * 3 + 1) % 4], [0, 1.193, at[2] - 0.197 + i * 0.131], [0.6, 0.026, 0.125], [0, (i - 1.5) * 0.004, 0]);
   // Iron at the corners, nails, two straps with their buckles.
-  for (const x of [-1, 1]) for (const z of [-1, 1]) { b.add("chrome", box, 0x5a6468, [x * 0.279, 0.99, at[2] + z * 0.2], [0.006, 0.33, 0.07]).add("chrome", box, 0x5a6468, [x * 0.247, 0.99, at[2] + z * 0.248], [0.07, 0.33, 0.006]); for (let i = 0; i < 3; i++) b.add("chrome", ball, 0xb8c0c2, [x * 0.247, 0.875 + i * 0.107, at[2] + z * 0.252], [0.013, 0.013, 0.006]).add("chrome", ball, 0xb8c0c2, [x * 0.283, 0.875 + i * 0.107, at[2] + z * 0.2], [0.006, 0.013, 0.013]); }
+  for (const x of [-1, 1]) for (const z of [-1, 1]) { b.add("chrome", box, 0x5a6468, [x * 0.2815, 0.99, at[2] + z * 0.2], [0.006, 0.33, 0.07]).add("chrome", box, 0x5a6468, [x * 0.247, 0.99, at[2] + z * 0.248], [0.07, 0.33, 0.006]); for (let i = 0; i < 3; i++) b.add("chrome", ball, 0xb8c0c2, [x * 0.247, 0.875 + i * 0.107, at[2] + z * 0.252], [0.013, 0.013, 0.006]).add("chrome", ball, 0xb8c0c2, [x * 0.283, 0.875 + i * 0.107, at[2] + z * 0.2], [0.006, 0.013, 0.013]); }
   for (const x of [-0.13, 0.13]) { b.add("plain", box, 0x5a3324, [x, 1.21, at[2]], [0.042, 0.007, 0.51]); for (const z of [-1, 1]) b.add("plain", box, 0x5a3324, [x, 1.1, at[2] + z * 0.2515], [0.042, 0.225, 0.007]); b.add("chrome", box, GOLD, [x, 1.09, at[2] - 0.257], [0.058, 0.042, 0.006]).add("plain", box, 0x5a3324, [x, 1.09, at[2] - 0.26], [0.034, 0.02, 0.006]); }
   // A red eye at the back.
   b.lathe("chrome", STEEL, [[0, 0], [0.034, 0], [0.034, 0.012], [0, 0.012]], [0, 0.9, -0.978], [-P / 2, 0, 0], 20).lathe("paint", 0xe03a20, [[0.03, 0.01], [0.026, 0.02], [0.012, 0.026], [0, 0.027]], [0, 0.9, -0.978], [-P / 2, 0, 0], 20);
@@ -231,8 +233,8 @@ export const BIKE = {
   leans: true, lift: LIFT, mid: MID, wide: 1.0, high: 1.46,
   pieces: [
     { k: "bikeframe", big: 1.2, at: [0, 0.66, 0.02], see: [side(18), 0.16, 1.06], from: [0, 0.5, 0], how: "push", way: [0, 1], sound: "frame", draw: frame, fork },
-    { k: "wheel", big: 0.8, at: REAR, see: [side(-4), 0.14, 1.28], from: [0, -0.32, -0.1], how: "push", way: [0, -1], sound: "wheel", spin: true, local: true, draw: wheel },
-    { k: "wheel", big: 0.8, at: FORE, see: [side(26), 0.14, 1.28], from: [0, -0.32, 0.06], how: "push", way: [0, -1], sound: "wheel", spin: true, local: true, turns: true, draw: wheel },
+    { k: "wheel", big: 0.8, at: REAR, see: [side(-4), 0.14, 1.28], from: [0, -0.32, -0.1], how: "push", way: [0, -1], sound: "wheel", spin: true, local: true, draw: wheel, shade },
+    { k: "wheel", big: 0.8, at: FORE, see: [side(26), 0.14, 1.28], from: [0, -0.32, 0.06], how: "push", way: [0, -1], sound: "wheel", spin: true, local: true, turns: true, draw: wheel, shade },
     { k: "chain", big: 0.86, at: [RINGS.x, 0.41, -0.33], see: [side(4), 0.1, 1.7], from: [-0.26, 0.1, 0], how: "hold", sound: "chain", chain: true },
     { k: "bikebar", big: 0.66, at: [0, 1.07, 0.38], see: [side(34), 0.34, 1.5], from: [0, 0.3, -0.12], how: "push", way: [0, 1], sound: "bar", turns: true, draw: handlebar },
     { k: "bikeseat", big: 0.34, at: [0, 0.97, -0.2], see: [side(-18), 0.36, 1.6], from: [0, 0.28, -0.1], how: "push", way: [0, 1], sound: "seat", draw: saddle },

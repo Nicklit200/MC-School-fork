@@ -53,12 +53,12 @@ export function createRig(g) {
     const sun = hall.sun || new T.DirectionalLight(0xffdcae, 2.5), sky = hall.sky || new T.HemisphereLight(0xc2d0dc, 0x7a5a3e, 1.5), lamps = [], [lx, ly, lz] = hall.lamp, big = kit.room.round || 1.1, grand = max(1, big / 1.3), power = hall.power || 7.5, bright = sun.intensity;
     scene.fog = hall.fog || new T.Fog(0x0d0906, 60, 90);
     if (!hall.sun) {
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.012;
-    Object.assign(sun.shadow.camera, { left: -big * 2.1, right: big * 2.1, top: big * 2, bottom: -big * 1.6, near: 0.5, far: 14 * grand });
-    sun.position.set(2.1 * grand, 4.7 * grand, 2.7 * grand);
-    scene.add(sun, sun.target, sky);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(2048, 2048);
+      sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.012;
+      Object.assign(sun.shadow.camera, { left: -big * 2.1, right: big * 2.1, top: big * 2, bottom: -big * 1.6, near: 0.5, far: 14 * grand });
+      sun.position.set(2.1 * grand, 4.7 * grand, 2.7 * grand);
+      scene.add(sun, sun.target, sky);
     }
     scene.add(hall.root, hall.stage);
     let count = 0;
@@ -193,7 +193,7 @@ export function createRig(g) {
 
     // ---------- the lamp in front ----------
     let head = null;
-    function lit(power) { const q = (work.nodes || work.pieces).find((o) => o.lamp && (o.in || o.shown >= 1)); if (!q) return; if (!head) { head = hall.sprite(0.6, 0.6, { opacity: 0 }); head.position.set(0, 0.0, 0.06).add(V(...(q.shine || [0, 0.985, 0.525])).sub(q.local || V())); head.renderOrder = 8; q.g.add(head); } head.userData.goal = power; }
+    function lit(power) { const q = (work.nodes || work.pieces).find((o) => o.lamp && (o.in || o.shown >= 1)); if (!q) return; if (!head) { head = hall.sprite(0.6, 0.6, { opacity: 0 }); head.position.set(0, 0.0, 0.06).add(V(...(q.shine || [0, 0.985, 0.525])).sub(q.local || V())); head.renderOrder = 8; q.g.add(head); } head.userData.goal = power * (hall.level > 2 ? 0.34 : 1); }
 
     // ---------- it is done ----------
     function through() {
@@ -316,21 +316,25 @@ export function createRig(g) {
       const small = min(dt, 0.033);
       for (const [a, b, k0, c0] of [["y", "vy", 520, 20], ["r", "vr", 300, 14], ["t", "vt", 300, 15]]) { nudge[b] += (-k0 * nudge[a] - c0 * nudge[b]) * small; nudge[a] += nudge[b] * small; }
       if (lean) { lean.step(dt); body.position.y = nudge.y * 0.2; }
-      else {
-      car.position.y = hall.high + kit.lift + nudge.y * 0.3;
-      car.rotation.set(nudge.t * 0.05, 0, nudge.r * 0.06);
-      }
+      else { car.position.y = hall.high + kit.lift + nudge.y * 0.3; car.rotation.set(nudge.t * 0.05, 0, nudge.r * 0.06); }
       GHOST.uniforms.t.value = clock;
       GHOST.uniforms.k.value = 0.86 + 0.14 * sin(clock * 2.1);
       air.forEach((q, i) => { const o = floating[i]; o.x = q.x + sin(clock * 0.13 * q.w + q.a) * 0.24; o.y = ((q.y + clock * 0.018 * q.w) % 2.2) + 0.06; o.z = q.z + cos(clock * 0.11 * q.w + q.a * 2) * 0.2; o.a = (0.16 + 0.2 * sin(clock * q.w + q.a) ** 2) * LAMP.value; });
       kit.step?.(dt, (at, n, f) => puff(body.localToWorld(v2.set(...at)), n, f));
       dust.step(dt); glow.step(dt);
       const flick = LAMP.value * (1 + 0.02 * sin(clock * 7.3) + 0.014 * sin(clock * 12.9 + 1));
-      lamps[0].intensity = power * grand * flick; hall.bulb.material.opacity = 0.55 * flick; hall.beam.material.opacity = 0.3 * flick; sun.intensity = bright * (0.55 + 0.45 * LAMP.value);
+      lamps[0].intensity = power * grand * flick; hall.bulb.material.opacity = (hall.shine ?? 0.55) * flick; hall.beam.material.opacity = 0.3 * flick; sun.intensity = bright * (0.55 + 0.45 * LAMP.value);
       if (head) { head.material.opacity += (head.userData.goal - head.material.opacity) * min(1, dt * 5); head.scale.setScalar(0.35 + head.material.opacity * 0.5); }
       if (told < 1e8 && told > -1) { told -= dt; if (told <= 0) { bar.className = "line"; told = -2; } }
     }
-    function paint() { R.setClearColor(hall.clear ?? 0x0d0906, 1); R.render(scene, cam); }
+    // At its wall the sun draws the shadows anew only while something moves, and now and then in between: that is half of the work.
+    let beat = 0;
+    function paint() {
+      const map = R.shadowMap, auto = map.autoUpdate;
+      if (lean && phase === "work" && !work.busy && !lean.moving && beat++ % 5) map.autoUpdate = false;
+      R.setClearColor(hall.clear ?? 0x0d0906, 1); R.render(scene, cam);
+      map.autoUpdate = auto;
+    }
 
     // ---------- he goes ----------
     function shut() {
@@ -359,6 +363,8 @@ export function createRig(g) {
 
     // ---------- everything stands there ----------
     document.body.classList.add("rigging");
+    // What the yard has said last does not belong into this picture.
+    document.getElementById("toast")?.removeAttribute("class");
     document.body.append(el);
     if (kit.leans) lean = createRest({ stage: hall.stage, car, body, far: -WALL, play: g.play, puff });
     work = (kit.nodes ? createNodes : createPieces)({
