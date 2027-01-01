@@ -152,3 +152,23 @@ button.ware:active, .self .cell:active, .place:active { background: #24504a; }
 /* On the narrowest phones what he sits on, its box and a dish that still works would not fit beside all of the words. */
 @media (max-width: 700px) { .leave p:has(.seat) > span:not(.seat) { display: none; } }
 .leave .seat b { font-weight: 600; font-size: 1.1em; }
+/* On a phone the classes are small round signs and the pictures on the left are as small as those of the backpack on the right: five in a row, and nearly all of a class is seen
+   without scrolling. What something is called he reads below as soon as he has touched it, which class it is stands above them. */
+@media (max-height: 520px) {
+  /* The classes are round signs, as on the shelves. A thumb finds them all the same: what can be touched is larger than what is seen. */
+  .classes { width: 40px; gap: 0; justify-content: space-evenly; }
+  .window .classes button { flex: none; width: 38px; height: 38px; min-height: 0; padding: 0; border-radius: 50%; background: #0f1816b8; border: 1.5px solid #ffffff38; }
+  .window .classes .on { background: #1f7268; border-color: var(--teal); box-shadow: 0 0 10px #3fd0bb55; }
+  .classes button::after { content: ""; position: absolute; inset: -7px -4px; border-radius: 50%; }
+  .classes svg { width: 18px; height: 18px; }
+  .classes span, .ware span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .classes i { right: 0; top: 1px; width: 8px; height: 8px; }
+  .wares { --pic: 36px; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 3px; }
+  .ware { height: 47px; min-height: 0; padding: 2px; justify-content: center; }
+  .ware:has(> em) .art { margin-bottom: 4px; }
+  .ware b { top: auto; right: 1px; bottom: 1px; font-size: 0.92em; }
+  .ware:has(> em) b { bottom: 7px; }
+  .ware em { position: absolute; left: 13%; bottom: 4px; }
+  .ware u { left: 2px; top: 2px; }
+  .ware u svg { width: 0.95em; height: 0.95em; }
+}

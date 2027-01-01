@@ -91,6 +91,11 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #build svg { width: 56%; height: 56%; }
 #quick { right: calc(var(--er) + var(--k) * 59.6); bottom: calc(var(--eb) + var(--k) * 106); }
 #quick .art { width: 74%; height: 74%; }
+/* What he has in his other hand lies where the bandages are otherwise, those move on to the left then. */
+#off { right: calc(var(--er) + var(--k) * 55.6); bottom: calc(var(--eb) + var(--k) * 101.500); width: calc(var(--k) * 48.700); height: calc(var(--k) * 48.700); }
+#off .art { width: 92%; height: 92%; flex: none; }
+#off b { position: absolute; right: 8%; bottom: 4%; font-weight: 500; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+#off:not([hidden]) ~ #quick { right: calc(var(--er) + var(--k) * 110); }
 #quick b, .cell b { position: absolute; right: 6%; bottom: 2%; font-weight: 500; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
 #hit { right: calc(var(--er) - var(--k) * 0.6); bottom: calc(var(--eb) + var(--k) * 59.8); width: calc(var(--k) * 61.3); height: calc(var(--k) * 61.3); border-color: transparent; }
 .round .wear { position: absolute; inset: -2px; width: calc(100% + 4px); height: calc(100% + 4px); transform: rotate(-90deg); fill: none; stroke: #ffffff30; stroke-width: 5; }

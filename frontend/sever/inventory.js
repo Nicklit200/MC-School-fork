@@ -188,13 +188,15 @@ export function pour(from, fromLimit, to, toLimit, keep) {
   return clean;
 }
 export const slotOf = (k) => ITEMS[k].slot || (ITEMS[k].quick ? "quick" : null);
-export function equip(s, list, i) {
-  const o = list[i], slot = o && slotOf(o.k);
-  if (!slot) return false;
+// He has two hands. The first one (weapon) is for what he strikes with, the second one (quick) holds whatever he puts there: bandages, food,
+// another weapon, a second gun. list may be what he has on him, then both things change their places. to: into which place, if not its own.
+export function equip(s, list, i, to) {
+  const o = list[i], slot = o && (to || slotOf(o.k));
+  if (!slot || (slot !== "quick" && slotOf(o.k) !== slot) || (list === s.gear && i === slot)) return false;
   const old = s.gear[slot];
   // A smaller backpack must not swallow what lies in the last rows.
   if (slot === "back" && s.bag.slice(POCKETS + packSize(s, o)).some(Boolean)) return false;
-  if (slot === "quick" && old?.k === o.k) {
+  if (slot === "quick" && old?.k === o.k && max(o.k) > 1) {
     const add = Math.min(o.n, max(o.k) - old.n);
     old.n += add;
     o.n -= add;
@@ -205,6 +207,18 @@ export function equip(s, list, i) {
   list[i] = old || null;
   return true;
 }
+// From one place on him to another one. What has lain there comes back to where the other thing was, or into the backpack if it does not fit.
+export function pass(s, from, to) {
+  const o = s.gear[from], old = s.gear[to];
+  if (!o || from === to || (to !== "quick" && slotOf(o.k) !== to) || (from === "back" && s.bag.slice(POCKETS).some(Boolean))) return false;
+  if (old && from !== "quick" && slotOf(old.k) !== from && !unequip(s, to)) return false;
+  s.gear[from] = s.gear[to];
+  s.gear[to] = o;
+  return true;
+}
+export const isCure = (o) => !!ITEMS[o?.k]?.quick;
+// What heals him on the way: in his second hand, or else the first of it in his pockets and his backpack. [the list, the place].
+export const remedy = (s) => { if (isCure(s.gear.quick)) return [s.gear, "quick"]; const i = s.bag.findIndex(isCure); return i < 0 ? null : [s.bag, i]; };
 // How good a piece of clothing is: what it holds off, and of two of a kind the one that is more whole.
 export const warmth = (o) => (ITEMS[o?.k]?.def || 0) + 0.9 * leftOf(o);
 // Puts on the best of what hangs in the wardrobe, lies in the backpack or, when both are full, on the shelves. What he wore
@@ -249,7 +263,7 @@ export function tire(s) {
 }
 // Out of a hundred, so much of a wound never arrives: clothes, armour and a good meal.
 export const guard = (s) => Math.round(100 - (100 - defence(s)) * (buffed(s, "hard") ? 0.8 : 1));
-export const defence = (s) => { const all = Object.values(s.gear).map((o) => ITEMS[o?.k] || {}); return Math.min(Math.max(70, ...all.map((it) => it.cap || 0)), all.reduce((a, it) => a + (it.def || 0), 0)); };
+export const defence = (s) => { const all = Object.entries(s.gear).map(([slot, o]) => (slot === "quick" ? {} : ITEMS[o?.k] || {})); return Math.min(Math.max(70, ...all.map((it) => it.cap || 0)), all.reduce((a, it) => a + (it.def || 0), 0)); };
 // What a level costs. Every next one costs more: 80 on the first, 300 on the fifth, 800 on the tenth, 2550 on the twentieth.
 export const needOf = (l) => 80 + 35 * (l - 1) + 5 * (l - 1) ** 2;
 export const level = (s) => {
@@ -268,11 +282,11 @@ export const KIN = { axe: ["axe", "chainsaw"], pick: ["titanpick", "pick"],
   // What a rusty lock gives way to. A disc saw does as well, see below.
   lock: ["crowbar"] };
 export function findTool(s, k) {
-  const kin = KIN[k] || [k], bag = s.bag.slice(0, slotCount(s));
+  const kin = KIN[k] || [k], bag = s.bag.slice(0, slotCount(s)), near = [s.gear.quick, ...bag];
   if (kin.includes(s.gear.weapon?.k)) return s.gear.weapon;
-  for (const q of kin) { const o = bag.find((v) => v?.k === q); if (o) return o; }
+  for (const q of kin) { const o = near.find((v) => v?.k === q); if (o) return o; }
   // The saw is no weapon and is never in his hand. Without a disc it cuts nothing.
-  if (k === "lock" && bag.some((o) => o?.k === "disc")) return bag.find((o) => o?.k === "cutter") || null;
+  if (k === "lock" && bag.some((o) => o?.k === "disc")) return near.find((o) => o?.k === "cutter") || null;
   return null;
 }
 // In the hands of a master tools, blades and clothes last longer: so often they take no wear at all.
@@ -288,7 +302,8 @@ export function mend(s, o) {
 // Uses the tool once and removes it when it breaks. Returns true on a break. n: how much of it that takes.
 export function wearOut(s, item, n = 1) {
   if (!item || spared(s) || (item.w -= n) > 0) return false;
-  if (s.gear.weapon === item) s.gear.weapon = null;
+  const hand = ["weapon", "quick"].find((p) => s.gear[p] === item);
+  if (hand) s.gear[hand] = null;
   else s.bag[s.bag.indexOf(item)] = null;
   return true;
 }

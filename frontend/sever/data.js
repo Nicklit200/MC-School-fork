@@ -230,7 +230,7 @@ export const BUFFS = {
 // Clothes and armour: what the wardrobe in the house takes.
 export const WEARS = ["head", "body", "legs", "feet", "back"];
 export const SLOTS = {
-  weapon: "Оружие", gun: "Огнестрел", knife: "Нож", back: "Рюкзак", quick: "Быстрый слот",
+  weapon: "Первая рука", gun: "Огнестрел", knife: "Нож", back: "Рюкзак", quick: "Вторая рука",
   head: "Голова", body: "Тело", legs: "Ноги", feet: "Обувь",
 };
 
