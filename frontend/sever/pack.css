@@ -42,6 +42,6 @@ i.ware { background: #0c15134d; border-color: #ffffff0a; }
 @keyframes arrive { 40% { transform: scale(1.09); border-color: #bff5ea; } }
 .drag.fly { z-index: 45; }
 /* While he drags something, the side where it can go lights up. */
-.view-packing:is([data-drag="chest"], [data-drag="closet"]) .kit .bags, .view-boot:is([data-drag="chest"], [data-drag="closet"], [data-drag="bag"]) .store .bin,
+.view-packing[data-drag="chest"] .kit .bags, .view-boot:is([data-drag="chest"], [data-drag="bag"]) .store .bin,
 .view-packing:is([data-drag="bag"], [data-drag="gear"], [data-drag="bike"], [data-drag="moto"], [data-drag="grom"]) .goods .bin, .view-boot:is([data-drag="bike"], [data-drag="moto"], [data-drag="grom"]) .goods .bin { outline: 2px dashed #3fd0bb; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .view-packing .pop, .view-boot .pop { animation: none; } }

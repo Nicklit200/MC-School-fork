@@ -40,7 +40,7 @@ const rich = (more: object = {}) => {
   E.sync(s)
   return s
 }
-const tally = (s: any) => { const all: Record<string, number> = {}; for (const l of [s.bag, s.chest, s.closet, ...s.built.map((b: any) => b.store || [])]) for (const o of l) if (o) all[o.k] = (all[o.k] || 0) + o.n; return all }
+const tally = (s: any) => { const all: Record<string, number> = {}; for (const l of [s.bag, s.chest, ...s.built.map((b: any) => b.store || [])]) for (const o of l) if (o) all[o.k] = (all[o.k] || 0) + o.n; return all }
 const dice = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
 const world = (s: any) => createWorld(new Group(), s, true) as any
 const again = (s: any) => inv.restore(JSON.stringify(s), null) as any

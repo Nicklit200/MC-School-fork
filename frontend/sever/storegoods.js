@@ -201,9 +201,11 @@ const bars = (k) => (b, i) => { const [x, y] = grid(i, 5, 1, 0.082, 0, 0.056), a
 const inBox = (i, r = 0.07) => { const [x, y, z] = [[0, 0, 0], [1, 0, 0.9], [-1, 0, 0.7], [0.9, 0, -0.9], [-0.95, 0, -0.85], [0.1, 1, 0.1]][i % 6]; return [x * r, y, z * r]; };
 const small = (draw, lift = 0.04, r) => (b, i) => { const [x, y, z] = inBox(i, r); b.frame(x, y * lift, z, 0, i * 1.3 + 0.3, 0, () => draw(b, i), 1.25); };
 const model = (k, scale, turn = 0.5, lay = 0) => (b, i) => b.frame(0, lay * i, 0, 0, turn + i * 0.4, 0, () => { const f = loose(k); if (f) f(b, 1); else pour(b, ready(k)); }, scale);
-// The same as it is, but so large that it fills its place, whatever its own size is.
-function fitted(k, turn, size = 0.4, tip = 0) {
-  return (b, i) => { const s = ready(k), lo = [9, 9, 9], hi = [-9, -9, -9]; for (let j = 0; j < s.p.length; j++) { lo[j % 3] = min(lo[j % 3], s.p[j]); hi[j % 3] = max(hi[j % 3], s.p[j]); } const u = size / max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]); b.frame(i * 0.05, 0.005, i * -0.05, tip, turn, 0, () => b.frame((-(lo[0] + hi[0]) / 2) * u, -lo[1] * u, (-(lo[2] + hi[2]) / 2) * u, 0, 0, 0, () => pour(b, s), u)); };
+// A tyre on its rim, lying: y: how high, r: how large, h: how thick. star: a rim with five arms.
+function tread(b, y, r, h, rim, star) {
+  b.lathe("plain", 0x25272a, [[r * 0.9, y], [r, y + h * 0.2], [r, y + h * 0.8], [r * 0.9, y + h], [r * 0.62, y + h * 0.96]], 0, 0, 0, 14).lathe("*metal", star ? 0x3a4046 : 0x6a747a, [[r * 0.62, y + h * 0.9], [0, y + h * 0.7]], 0, 0, 0, 12);
+  for (let j = 0; j < (star ? 5 : 3); j++) b.box("*metal", rim, 0, y + h * 0.8, 0, r * 1.2, 0.02, star ? 0.036 : 0.026, 0, (j * P) / (star ? 5 : 3) + 0.3);
+  b.lathe("*metal", rim, [[r * 0.2, y + h * 0.8], [r * 0.18, y + h * 1.02], [0, y + h * 1.02]], 0, 0, 0, 8);
 }
 const PILES = {
   ...Object.fromEntries(Object.keys(BARK).map((k) => [k, wood(k)])), ...Object.fromEntries(Object.keys(PLANK).map((k) => [k, boards(k)])), ...Object.fromEntries(Object.keys(ORE).map((k) => [k, ore(k)])), ...Object.fromEntries(Object.keys(BAR).map((k) => [k, bars(k)])),
@@ -230,8 +232,12 @@ const PILES = {
   soda(b, i) { const [x, , z] = grid(i, 6, 2, 0.084, 0.11, 0); flask(b, x, 0.01, z, 0xf08a2a, 0xf6eed6, 0xd02c1e); },
   egg(b, i) { const [x, , z] = grid(i, 6, 2, 0.078, 0.1, 0); b.ball("*plain", mixed(i, 0xf4ead8, 0xe2b48c, 0xf8f2e6), x, 0.055, z, 0.033, 0.043, 0.033, 7, 4); },
   berry(b, i) { const [x, y, z] = heap(i, 0.34, 0.24, 0.036); b.ball("*plain", mixed(i, 0xc81e30, 0xe03a3a, 0xa8182c), x, y + 0.04, z, 0.04, 0.038, 0.04, 6, 4); },
-  // A ham on a hook.
-  meat(b, i, p) { const w = (p?.w || 2) / 6, x = ((i % 6) - 2.5) * w; b.rod("*metal", 0xc8d0d4, x, 0.02, 0, x, -0.09, 0, 0.008, 4); b.frame(x, -0.08, 0, 0, i * 0.7, 0.08, () => b.lathe("*plain", 0xc03436, [[0.02, -0.02], [0.045, -0.09], [0.088, -0.22], [0.07, -0.31], [0, -0.34]].map((v) => v).reverse(), 0, 0, 0, 8).lathe("plain", 0xf2dcc6, [[0.072, -0.302], [0.03, -0.338], [0, -0.342]].reverse(), 0, -0.004, 0, 8).lathe("plain", 0xf6ead8, [[0.014, -0.04], [0.016, 0.02]], 0, 0, 0, 5)); },
+  // A steak on a hook, with its white rim and its bone, as in the picture.
+  meat(b, i, p) {
+    const x = ((i % 6) - 2.5) * ((p?.w || 2) / 6);
+    b.rod("*metal", 0xc8d0d4, x, 0.03, 0, x, -0.1, 0, 0.008, 4);
+    b.frame(x, -0.24, 0, E, 0, 0, () => b.frame(0, 0, 0, 0, wob(0.5), 0, () => b.lathe("*plain", 0xf0dcc8, [[0.1, -0.022], [0.118, 0], [0.1, 0.022], [0, 0.022]], 0, 0, 0, 10, 0, 0, 0, 1, 1.34).lathe("*plain", 0xc8302e, [[0.088, 0.0225], [0, 0.03]], 0, 0, 0, 10, 0, 0, 0, 1, 1.34).lathe("plain", 0xf6ead8, [[0.03, 0.028], [0, 0.036]], -0.02, 0, -0.07, 7).box("plain", 0xe0665c, 0.03, 0.027, 0.04, 0.09, 0.004, 0.014, 0, 0.5)));
+  },
   roast(b, i) { const [x, y, z] = grid(i, 3, 2, 0.145, 0.13, 0.05); b.frame(x, y, z, 0, wob(0.5), 0, () => b.lathe("*plain", 0x8a4a22, [[0.05, 0], [0.066, 0.026], [0.05, 0.048], [0, 0.05]], 0, 0, 0, 8, 0, 0, 0, 1, 0.78).box("plain", 0x3c1f12, 0, 0.049, 0.014, 0.08, 0.004, 0.012, 0, 0.5).box("plain", 0x3c1f12, 0, 0.049, -0.016, 0.08, 0.004, 0.012, 0, 0.5)); },
   can(b, i) { const [x, y, z] = grid(i, 4, 2, 0.108, 0.112, 0.118); tin(b, x, y, z, 0.048, 0.115, 0xd8281c, 0xf4c838); },
   stew(b, i) { const [x, y, z] = grid(i, 4, 2, 0.108, 0.112, 0.09); tin(b, x, y, z, 0.05, 0.086, 0x1f6a40, 0xf2ecd8); },
@@ -285,8 +291,15 @@ const PILES = {
   battery(b, i) { const [x, y, z] = grid(i, 1, 2, 0, 0.2, 0.22); b.frame(x, y, z, 0, 0.14, 0, () => loose("battery")(b), 0.95); },
   engine: (b, i) => b.frame(i * 0.1 - 0.03, 0, i * -0.14 + 0.03, 0, 0.4, 0, () => loose("engine")(b), 1.35),
   frame: model("frame", 1.35, 0), gastank: model("gastank", 1.25, 0.3), block: model("block", 1.25, 0.2), v8: model("v8", 1.5, 0.3), radiator: model("radiator", 1.3, 0.35), gearbox: model("gearbox", 1.4, 0.3), pump: model("pump", 1.4, 0.4), airradio: model("airradio", 1.4, 0.3), plan: model("plan", 1.1, 0.2), plan2: model("plan2", 1.1, 0.2), plan3: model("plan3", 1.1, 0.2),
-  tyre: model("tyre", 1.15, 0.2, 0.13), bigwheel: (b, i) => b.frame((i % 2) * 0.05 - 0.02, floor(i) * 0.12, 0, 0, i * 0.5, 0, () => loose("bigwheel")(b, 1), 1.2),
-  ...Object.fromEntries(["bikeframe", "bikebar", "bikeseat", "pedals", "carrier", "wheel", "chain"].map((k) => [k, fitted(k, 0.5, k === "bikeseat" || k === "pedals" ? 0.34 : 0.46)])),
+  tyre: (b, i) => tread(b, i * 0.125, 0.18, 0.1, 0x9aa6ac, 0), bigwheel: (b, i) => tread(b, i * 0.145, 0.2, 0.13, 0xe4eaec, 1),
+  // ---------- the bicycle ----------
+  bikeframe(b, i) { const q = [[-0.25, 0.09], [-0.06, 0.06], [-0.12, 0.31], [0.16, 0.33], [0.175, 0.25], [0.25, 0.07]], rod = (c, d, hex, r = 0.016) => b.rod("*plain", hex, q[c][0], q[c][1], 0, q[d][0], q[d][1], 0, r, 5); b.frame(0, 0, i * -0.1, -0.12, 0.25, 0, () => { for (const [c, d] of [[0, 1], [0, 2], [1, 2], [2, 3], [1, 4], [3, 5]]) rod(c, d, 0x37b092); b.box("*metal", 0xe4e9ea, -0.12, 0.31, 0, 0.03, 0.05, 0.03).box("*metal", 0xe4e9ea, 0.16, 0.33, 0, 0.034, 0.04, 0.034); }, 1.1); },
+  wheel(b, i) { b.frame(i * 0.05 - 0.04, 0.2, i * -0.055 + 0.06, -0.16, 0.35, 0, () => { b.ring("plain", 0x26282b, 0, 0, 0, 0.186, 0.017, E, 0, 0, 16, 4).ring("plain", 0xd8a860, 0, 0, 0.003, 0.168, 0.012, E, 0, 0, 14, 3).ring("*metal", 0xc8d2d4, 0, 0, 0.003, 0.153, 0.007, E, 0, 0, 12, 3); for (let j = 0; j < 5; j++) b.box("*metal", 0xd4dcde, 0, -0.15, 0.002, 0.006, 0.3, 0.004, 0, 0, (j * P) / 5); b.lathe("*metal", 0xe4e9ea, [[0.02, -0.02], [0.02, 0.02], [0, 0.02]], 0, 0, 0, 7, E, 0, 0); }); },
+  chain(b, i) { for (let j = 0; j < 16; j++) { const a = (j / 16) * 2 * P; b.box("*metal", j % 2 ? 0x7c878d : 0xb4bec4, cos(a) * 0.15, i * 0.05, sin(a) * 0.1, 0.03, 0.034, 0.06, 0, -Math.atan2(cos(a) * 0.1, -sin(a) * 0.15) + E); } },
+  bikebar(b, i) { const q = [[-0.21, 0.19, 0.06], [-0.1, 0.24, 0], [0, 0.2, -0.02], [0.1, 0.24, 0], [0.21, 0.19, 0.06]]; b.frame(0, 0, i * -0.08, 0, 0.3, 0, () => { for (let j = 0; j < 4; j++) b.rod("*metal", 0xe4e9ea, ...q[j], ...q[j + 1], 0.013, 5); b.rod("*metal", 0xc8d2d4, 0, 0, -0.02, 0, 0.2, -0.02, 0.016, 6); for (const e of [-1, 1]) b.rod("plain", 0x6a3a22, e * 0.14, 0.222, 0.025, e * 0.225, 0.184, 0.068, 0.02, 6); b.ball("*metal", 0xe8c04a, 0.06, 0.25, 0, 0.026, 0.026, 0.026, 7, 4); }, 1.1); },
+  bikeseat(b, i) { b.frame(0, 0, i * -0.1, 0, 0.5, 0, () => b.rod("*metal", 0xc8d2d4, 0, 0, 0, 0, 0.14, 0, 0.018, 6).soft("plain", 0x9a4e26, 0, 0.14, -0.07, 0.22, 0.06, 0.14, 0.028).soft("plain", 0x8a4520, 0, 0.145, 0.07, 0.085, 0.052, 0.2, 0.026), 1.25); },
+  pedals(b) { for (const [x, y, z] of [[-0.08, 0.02, 0.05], [0.09, 0.05, -0.04]]) b.box("plain", 0x26282b, x, y, z, 0.13, 0.034, 0.08).box("*metal", 0xe4e9ea, x, y + 0.002, z + 0.042, 0.134, 0.03, 0.008).box("*metal", 0xe4e9ea, x, y + 0.002, z - 0.042, 0.134, 0.03, 0.008).box("*plain", 0xf0922a, x + 0.03, y + 0.034, z, 0.03, 0.004, 0.06); b.bar("*metal", 0xc8d2d4, -0.02, 0.04, 0.05, 0.03, 0.07, -0.04, 0.024); },
+  carrier(b) { for (const x of [-1, 1]) for (const z of [-1, 1]) b.box("plain", 0x6c7743, x * 0.13, 0, z * 0.09, 0.04, 0.12, 0.04); b.box("plank", 0xd8a664, 0, 0.1, 0, 0.36, 0.2, 0.26).box("plank", 0xc08e50, 0, 0.3, 0, 0.38, 0.035, 0.28); for (const x of [-0.1, 0.1]) b.box("plain", 0x6a3d22, x, 0.1, 0.001, 0.035, 0.24, 0.285); },
   ...Object.fromEntries(["gnome", "flamingo", "owl"].map((k) => [k, (b) => b.frame(0, 0, 0, 0, 0.5, 0, () => DECOR[k].draw(b), 0.62)])),
 };
 const roomFor = (k) => ROOM[k] || (BARK[k] ? ROOM.log : PLANK[k] ? ROOM.plank : ROOM[{ food: "food", parts: "box", soft: "soft", metal: "metal", iron: "iron", big: "big", tools: "box" }[sortOf(k)]] || ROOM.big);

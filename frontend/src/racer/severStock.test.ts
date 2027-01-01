@@ -26,7 +26,7 @@ const game = (bag: Goods = {}, shelf: Goods = {}, more: object = {}) => {
   return Object.assign(s, more)
 }
 const shelf = (t: string) => ({ t, x: 0, z: 0, rot: 0 }) as never
-const lists = (s: any): (Stack | null)[] => [...s.bag, ...s.chest, ...s.closet, ...Object.values(s.gear), ...s.built.flatMap((b: any) => b.store || [])] as never
+const lists = (s: any): (Stack | null)[] => [...s.bag, ...s.chest, ...Object.values(s.gear), ...s.built.flatMap((b: any) => b.store || [])] as never
 const all = (s: any): Goods => stock.tally(lists(s))
 const of = (list: any[], k: string) => inv.sumOf(list, k)
 const filled = (n: number) => Array.from({ length: n }, () => ({ k: 'stone', n: 20 }))
@@ -93,13 +93,12 @@ describe('Sever storehouse', () => {
     expect([stock.stow(s, 'iron', 3), stock.used(s)]).toEqual([0, 15])
   })
 
-  it('puts clothes and armour into the wardrobe, and on the shelves when that is full', () => {
+  it('puts clothes and armour there like everything else, there is no wardrobe', () => {
     const s = game()
-    expect([stock.stow(s, 'vest', 1), s.closet[0]?.k, stock.used(s)]).toEqual([0, 'vest', 0])
-    s.closet.fill(inv.make('cap'))
+    expect([stock.stow(s, 'vest', 1), of(s.chest, 'vest'), stock.used(s), s.closet]).toEqual([0, 1, 1, undefined])
     expect([stock.stow(s, 'helmet', 1), of(s.chest, 'helmet')]).toEqual([0, 1])
-    // From there it is still the best he has.
-    expect([inv.dress(s), s.gear.head?.k]).toEqual([1, 'helmet'])
+    // From there he puts on the best he has.
+    expect([inv.dress(s), s.gear.head?.k, s.gear.body?.k]).toEqual([2, 'helmet', 'vest'])
     s.chest = filled(15) as never
     expect(stock.stow(s, 'vest', 1)).toBe(1)
   })
@@ -154,7 +153,7 @@ describe('Sever coming home', () => {
     expect(Object.fromEntries(moved)).toEqual({ log: 2, bandage: 1, can: 2, iron: 9, meat: 2, hide: 1, spear: 1, vest: 1 })
     // As many bandages as before, the medicine he used is there again, and the discs belong to the saw.
     expect(stock.tally(s.bag)).toEqual({ bandage: 3, water: 1, axe: 1, disc: 2, med: 1 })
-    expect([of(s.closet, 'vest'), of(s.chest, 'iron'), s.took]).toEqual([1, 9, undefined])
+    expect([of(s.chest, 'vest'), of(s.chest, 'iron'), s.took]).toEqual([1, 9, undefined])
     expect(all(s)).toEqual(before)
     sound(s)
   })
@@ -358,7 +357,7 @@ describe('Sever stations', () => {
       expect(got?.n, k).toBe(RECIPES[k].n || 1)
       for (const i of Object.keys({ ...before, ...now })) expect(now[i] || 0, i + ' for ' + k).toBe((before[i] || 0) - (RECIPES[k].cost[i] || 0) + (i === k ? got.n : 0))
       // It lies on the shelves among its kind, or in the wardrobe, and only the first tool of its kind is with him.
-      const at = got.hand ? s.gear[ITEMS[k].slot] : (['axe', 'pick', 'crowbar'].includes(k) ? s.bag : [...s.chest, ...s.closet]).find((o: any) => o?.k === k)
+      const at = got.hand ? s.gear[ITEMS[k].slot] : (['axe', 'pick', 'crowbar'].includes(k) ? s.bag : s.chest).find((o: any) => o?.k === k)
       expect([!!at, at?.w], k).toEqual([true, ITEMS[k].wear])
       expect([stock.most(s, k), stock.produce(s, k)], k).toEqual([0, null])
       sound(s)
@@ -495,7 +494,7 @@ describe('Sever games with boxes and machines', () => {
   const old = (more: object) => ({ ...inv.fresh(), count: { 'open:chest': 1 }, fire: { t: 'fire', in: [null, null], out: [null, null, null], burnt: 0 }, ...more })
   const open = (s: object) => inv.restore(JSON.stringify(s), null)
   // Everything he had, wherever it lay. Written down without the code of the game.
-  const owned = (s: any) => { const m: Goods = {}; for (const l of [s.bag, s.chest, s.closet, s.truck, Object.values(s.gear), ...s.built.flatMap((b: any) => [b.store, b.in, b.out, b.line]), s.fire.in, s.fire.out]) for (const o of (Array.isArray(l) ? l : []) as any[]) if (o) m[o.k] = (m[o.k] || 0) + o.n; return m }
+  const owned = (s: any) => { const m: Goods = {}; for (const l of [s.bag, s.chest, s.truck, Object.values(s.gear), ...s.built.flatMap((b: any) => [b.store, b.in, b.out, b.line]), s.fire.in, s.fire.out]) for (const o of (Array.isArray(l) ? l : []) as any[]) if (o) m[o.k] = (m[o.k] || 0) + o.n; return m }
 
   it('becomes one storehouse: what lay in boxes, in the furnace, on the saw and over the fire', () => {
     const s = old({

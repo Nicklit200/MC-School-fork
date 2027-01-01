@@ -87,7 +87,7 @@ describe('Sever what his hands know, in the game', () => {
     if (g.table.on) g.table.close()
     if (g.panel.mode) g.panel.close(true)
     g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
-    Object.assign(s, { zone: 0, l: 0, hp: 100, step: 99, wave: 0, folk: {}, town: undefined, riding: '', skills: {}, orders: {}, chest: [], closet: [], x: 2, z: -6 })
+    Object.assign(s, { zone: 0, l: 0, hp: 100, step: 99, wave: 0, folk: {}, town: undefined, riding: '', skills: {}, orders: {}, chest: [], x: 2, z: -6 })
     Object.assign(s.estate, { house: 1, workshop: 1, smeltery: 1, carpentry: 1 })
     s.count = { 'open:chest': 1, house: 1 }
     s.bag.fill(null); s.built.length = 0

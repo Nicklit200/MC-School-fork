@@ -56,7 +56,7 @@ const game = (things: Goods = {}, more: object = {}) => {
 }
 const lay = (s: any, things: Goods) => { for (const [k, n] of Object.entries(things)) for (let r = n; r > 0;) { const m = Math.min(r, ITEMS[k].max || 1); s.chest.push({ k, n: m }); r -= m } stock.arrange(s) }
 const at = (t: string, more: object = {}) => ({ t, x: 0, z: 0, rot: 0, ...more })
-const of = (s: any, k: string) => inv.sumOf(s.chest, k) + inv.sumOf(s.closet, k)
+const of = (s: any, k: string) => inv.sumOf(s.chest, k)
 // Time passes in steps, as in the game.
 const pass = (s: any, sec: number, step = 2) => { const out: any[] = []; for (let t = 0; t < sec; t += step) { s.time += step; out.push(...works.work(s)) } return out }
 // What this one has to do.

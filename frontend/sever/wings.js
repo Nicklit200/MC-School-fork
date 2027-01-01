@@ -260,14 +260,16 @@ const PARTS = {
   },
   // First the shelves in the hall, so nothing here; a store room behind it, a barn, and a warehouse with a second tier.
   store(c, l) {
-    const { put, b } = c, [x0, z0, x1, z1] = WINGS.store;
-    if (l < 2) return;
+    const { b, W } = c, [x0, z0, x1, z1] = WINGS.store;
+    // A lantern over the corner with the shelf and one by the hooks.
+    if (l < 2) return void c.plan.inside.push(() => { c.put("lantern", -2.72, -10.84, 0, { lift: 1.62 }); W.lamp(-2.6, 1.7, -10.1, 0xffb468, 9, 4.4); W.lamp(2.6, 1.9, -9.9, 0xffc080, 6, 4); });
     if (l === 2) {
       const r = [-1.6, -15.2, x1, z1];
       c.room("Кладовая", r, { floor: ["plank", 0xb09470], wall: ["plank", 0xc0a07c], ...SKIN.mended });
       c.v(x1, "window", -13, 1.2, { lit: 0x8a4c18 });
       c.roof("store", r, (q) => gable(q, r, { kind: "wood", rise: 1.6, axis: "z", ends: [0, 1], skin: SKIN.mended.skin, attic: true, more: (k) => dormer(k, 1, 0.2, 2.2, { kind: "wood", w: 1.1 }) }));
-      return void c.plan.inside.push(() => { put("sacks", 4.35, -11.75, 0, { n: 3 }); put("crates", -0.95, -11.75, 0.1); put("ladder", -1.6, -13.2, E); lamp(c, 1.6, -13, 2.05, 13, 7); });
+      // What stands in it is drawn by storeroom.js.
+      return void c.plan.inside.push(() => { lamp(c, 1.2, -12.9, 2.05, 13, 7); W.lamp(1.4, 2.1, -14.2, 0xffd29a, 9, 4.5); W.lamp(-0.5, 2, -13.3, 0xffc890, 7, 4); W.lamp(4, 2, -13.9, 0xffd29a, 8, 4); });
     }
     const s = l > 3 ? SKIN.strong : SKIN.mended, tall = l > 3 ? 1.1 : 0.35;
     c.room("Склад", WINGS.store, { floor: ["plank", 0xa88c68], wall: ["plank", 0xc4a078], ...s, skin: ["plank", l > 3 ? 0x8a3c2c : 0xb98a5c] });
@@ -280,7 +282,8 @@ const PARTS = {
         if (l > 3) { skylight(r, 1, -1.7, 2.4, 1, 1.4); skylight(r, 1, 0.1, 2.4, 1, 1.4); skylight(r, 1, 1.9, 2.4, 1, 1.4); lantern(q, 0, r.top, 1.5); } else { dormer(r, 1, -1.3, 3.2, { kind: "wood", w: 1.3 }); dormer(r, 1, 1.3, 3.2, { kind: "wood", w: 1.3 }); }
       } });
     });
-    c.plan.inside.push(() => { lamp(c, 0.5, -13, 2.3, 20, 10); lamp(c, 0.5, -15.8, 2.3, 14, 8); });
+    // A warm light over the middle, and one before every part of the show, see storeroom.js.
+    c.plan.inside.push(() => { lamp(c, 1.1, -13.4, 2.3, 16, 9); W.lamp(0.35, 2.15, -15.9, 0xffd29a, 15, 5); W.lamp(-2.1, 2.05, -15.2, 0xffe0b8, 5, 3.6); W.lamp(-1.5, 2.2, -13.6, 0xffcf96, 8, 4.6); W.lamp(3.6, 2.2, -15.3, 0xffd6a4, 12, 4.6); W.lamp(-1.6, 1.9, -11.9, 0xffc890, 6, 3.6); });
     void b;
   },
   // The furnace in a niche of brick, a real smeltery, and in the end the great furnace under its tall chimney.

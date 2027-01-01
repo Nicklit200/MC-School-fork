@@ -24,9 +24,9 @@ const HOME = Object.fromEntries(Object.entries(SORTS).flatMap(([id, l]) => l.spl
 export const sortOf = (k) => HOME[k]?.[0] || "parts";
 // Weapons, tools and clothes are shown one by one, each of them where it hangs.
 export const single = (k) => !!ITEMS[k]?.slot || k === "cutter";
-// What his hand means before them: the tab of the window, see pack.js, and its name.
-const TABS = { arms: ["arms", "Оружие"], tools: ["tools", "Инструменты"], wear: ["wear", "Одежда"], food: ["food", "Еда"] };
-export const tabOf = (id) => TABS[id] || ["all", "Склад"];
+// What his hand means before them: the tab of the window, see pack.js, its name and its sign.
+const TABS = { arms: ["arms", "Оружие", "gun"], tools: ["tools", "Инструменты", "craft"], wear: ["wear", "Одежда", "shirt"], food: ["food", "Еда", "food"] };
+const signOf = (tab) => TABS[tab]?.[2] || "";
 
 // ---------- how much is to be seen ----------
 // A pile: so many pieces at most, and how many of the thing that is. Small numbers are shown as they are, then every piece stands for more.
@@ -71,7 +71,7 @@ export const roomOf = (level) => ROOMS[level] || null;
 
 // A unit is a piece of furniture with its back to a wall or with room around it. x, z: the middle of its back, turn: where it looks, w and
 // d: how wide and how deep. In it u runs along it to its right, v away from its back.
-const unit = (id, x, z, turn, w, d, h, more) => ({ id, tab: tabOf(id)[0], name: tabOf(id)[1], x, z, turn, w, d, h, ...more });
+const unit = (id, x, z, turn, w, d, h, more) => ({ id, tab: TABS[id]?.[0] || "all", name: TABS[id]?.[1] || "Склад", x, z, turn, w, d, h, ...more });
 export const spotIn = (q, u, v) => [q.x + u * cos(q.turn) + v * sin(q.turn), q.z - u * sin(q.turn) + v * cos(q.turn)];
 // The ground it takes: [left, top, right, bottom].
 export function groundOf(q) {
@@ -107,12 +107,12 @@ function plan(level) {
   const named = (sort, a = 0, b = 99) => SORTS[sort].split(" ").slice(a, b);
 
   if (level < 2) {
-    // In the hall of the old house: the shelf that came with it, a few hooks, and on the floor under the window the wood.
+    // In the hall of the old house: the shelf that came with it, beside it on the floor the wood, and a few hooks.
     const first = add("shelf", -3.3, -10.86, 0, 1.04, 0.44, 1.5, { main: true }), boards = [[0.09, 0.3], [0.5, 0.32], [0.92, 0.5]];
     boards.forEach(([y, h]) => piles(first, [0, 0, 0], 0.22, y, 0.36, { sort: "board", small: true, h }, -0.47, 0.94));
     if (level) { const two = add("shelf", -2.24, -10.86, 0, 0.98, 0.42, 1.5, { fresh: true }); boards.forEach(([y, h]) => piles(two, [0, 0, 0], 0.21, y, 0.34, { sort: "board", small: true, h }, -0.45, 0.9)); }
-    const floor2 = add("ground", 1.07, -10.86, 0, 1.2, 0.62, 0.6);
-    piles(floor2, [0, 0, 0], 0.33, 0.1, 0.56, { sort: "floor", small: true });
+    const floor2 = add("ground", -3.86, -9.84, E, 1.08, 0.76, 0.6);
+    piles(floor2, [0, 0, 0], 0.38, 0.1, 0.7, { sort: "floor", small: true });
     // Hooks for what he strikes and works with, a rail for what he wears, a barrel for what finds no hook.
     const pegs = level ? 8 : 5, rack = add("hooks", level ? -3.86 : 2.42, level ? -9.72 : -10.86, level ? E : 0, level ? 1.16 : 0.92, 0.16, 2, { tab: "arms", name: "Оружие" });
     for (let i = 0; i < pegs; i++) { const u = -rack.w / 2 + (rack.w * (i + 0.5)) / pegs; spare("hook", place(rack, u, 0.1, 1.02, { form: "up", k: 0.84, w: 0.2 })); }
@@ -120,10 +120,10 @@ function plan(level) {
     Object.assign(cloth, { tab: "wear", name: "Одежда" });
     for (let i = 0; i < (level ? 5 : 3); i++) { const n = level ? 5 : 3; spare("hanger", place(cloth, -cloth.w / 2 + (cloth.w * (i + 0.5)) / n, 0.3, 1.72, { form: "worn", k: 0.9, yaw: 0.5 })); }
     for (let i = 0; i < (level ? 4 : 2); i++) { const n = level ? 4 : 2; spare("foot", place(cloth, -cloth.w / 2 + (cloth.w * (i + 0.5)) / n, 0.34, 0.08, { form: "stood", k: 1, yaw: 0.45 })); spare("head", place(cloth, -cloth.w / 2 + (cloth.w * (i + 0.5)) / n, 0.16, 1.98, { form: "stood", k: 1, yaw: 0.5 })); }
-    const keg = add("barrel", 1.9, -10.72, 0, 0.4, 0.4, 0.62);
+    const keg = add("barrel", 1.9, -10.72, 0, 0.4, 0.4, 0.62, { tab: "arms", name: "Оружие" });
     bunch(keg, place, (p) => spare("keg", p), 12);
     // What finds no hanger lies folded on a box.
-    const box = add("stool", level ? -3.66 : 2.66, level ? -9.42 : -10.74, 0, 0.4, 0.4, 0.3, { tab: "wear", name: "Одежда" });
+    const box = add("stool", 1.3, -10.8, 0, 0.4, 0.4, 0.3, { tab: "wear", name: "Одежда" });
     for (let i = 0; i < 9; i++) spare("fold", place(box, 0, 0.2, 0.3 + i * 0.06, { form: "folded", k: 0.9, yaw: (i % 3) * 0.12 - 0.12 }));
     return { level, units, own, free, room: null };
   }
@@ -172,17 +172,18 @@ function plan(level) {
   const row = (list, n, at, y, form, yaw, wide = w2 - 0.16) => { const ids = list.flatMap((t) => Array.from({ length: n }, (_, i) => t + "#" + i)); ids.forEach((id, i) => give(id, place(wear, wide / 2 - (wide * (i + 0.5)) / ids.length, at, y, { form, k: 1, yaw }))); };
   row(["boots", "berets", "pack", "bigpack", "armypack"], big ? 2 : 1, 0.62, 0.3, "stood", -0.5);
   row(["cap", "helmet", "visor"], big ? 3 : 2, 0.16, 2.02, "stood", -0.5);
-  // What finds no hanger any more lies folded on a stool at the end of the rail.
-  for (let i = 0; i < 12; i++) spare("fold", place(wear, -half - 0.24, 0.3, 0.46 + i * 0.07, { form: "folded", k: 1, yaw: (i % 3) * 0.12 - 0.12 }));
-  add("stool", ...spotIn(wear, -half - 0.24, 0.08), E, 0.42, 0.44, 0.46, { tab: "wear", name: "Одежда" });
+  // What finds no hanger any more lies folded on a stool at the end of the rail. In the big storehouse a ladder leads up to the gallery there.
+  const stool = add("stool", ...(level > 3 ? [x0, -11.5] : spotIn(wear, -half - 0.24, 0.08)), E, 0.42, 0.44, 0.46, { tab: "wear", name: "Одежда" });
+  for (let i = 0; i < 12; i++) spare("fold", place(stool, 0, 0.22, 0.46 + i * 0.07, { form: "folded", k: 1, yaw: (i % 3) * 0.12 - 0.12 }));
+  if (level > 3) add("ladder", ...spotIn(wear, -half - 0.24, -0.72), E, 0.44, 0.5, 2.4);
 
   // ---------- the near side and the middle ----------
   if (big) {
-    const wood = add("wood", -0.55, -14.95, 0, 1.84, 1.7, 0.7, { main: true });
+    const wood = add("wood", -0.4, -14.82, 0, 1.8, 1.7, 0.7, { main: true });
     piles(wood, named("wood", 0, 4), 0.47, 0.1, 0.92); piles(wood, named("wood", 4), 1.3, 0.1, 0.72);
-    const metal = add("metal", 2.9, -14.95, 0, 2.1, 1.7, 0.6);
+    const metal = add("metal", 2.9, -14.76, 0, 2.1, 1.7, 0.6);
     piles(metal, named("metal", 0, 4), 0.26, 0.08, 0.48); piles(metal, named("metal", 4, 8), 0.8, 0.08, 0.48); piles(metal, named("metal", 8), 1.36, 0.14, 0.52);
-    const bench = add("parts", -1.82, z1, P, 4.08, 0.68, 0.8), list = named("parts");
+    const bench = add("parts", level > 3 ? -1.58 : -1.82, z1, P, level > 3 ? 3.6 : 4.08, 0.68, 0.8), list = named("parts");
     piles(bench, list.slice(0, 14), 0.5, 0.86, 0.28); piles(bench, [...list.slice(14), 0], 0.19, 0.78, 0.28);
     const soft = add("soft", 3.38, z1, P, 2.9, 0.62, 0.6);
     piles(soft, named("soft"), 0.31, 0.42, 0.5);
@@ -213,7 +214,7 @@ function bunch(q, place, put, n) {
 const PLANS = new Map();
 export function planOf(level) { const l = max(0, min(4, floor(level) || 0)); if (!PLANS.has(l)) PLANS.set(l, plan(l)); return PLANS.get(l); }
 // What stops somebody there: boxes on the ground, [middle, half of its size]. Over a board one walks no less than under it.
-export const solidsOf = (level) => planOf(level).units.filter((q) => q.id !== "deck" && q.id !== "hooks").map((q) => { const [a, b, c, d] = groundOf(q.back === undefined ? q : { ...q, ...behind(q) }); return { id: q.id, tab: q.tab, name: q.name, main: !!q.main, x: (a + c) / 2, z: (b + d) / 2, hw: (c - a) / 2, hd: (d - b) / 2, tall: q.h > 1.3 }; });
+export const solidsOf = (level) => planOf(level).units.filter((q) => q.id !== "deck").map((q) => { const [a, b, c, d] = groundOf(q.back === undefined ? q : { ...q, ...behind(q) }); return { id: q.id, tab: q.tab, name: q.name, sign: signOf(q.tab), main: !!q.main, x: (a + c) / 2, z: (b + d) / 2, hw: (c - a) / 2, hd: (d - b) / 2, tall: q.h > 1.3 }; });
 // What stands before a board stands before all that is under it, up to the wall.
 const behind = (q) => (q.turn ? { x: q.back - 0.1, d: q.x - q.back + 0.1 + q.d } : { z: q.back - 0.1, d: q.z - q.back + 0.1 + q.d });
 

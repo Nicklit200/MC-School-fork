@@ -17,7 +17,6 @@ const game = (chest: O[] = [], bag: O[] = [], gear: object = {}, more: object = 
   s.gear = { ...SLOTS, back: m('pack'), ...gear }
   s.bag = fill(bag, s.bag.length)
   s.chest = fill(chest, 40)
-  s.closet = Array(12).fill(null)
   s.truck = Array(15).fill(null)
   Object.assign(s.count, { 'open:chest': 1 })
   for (let i = 0; i < 4; i++) s.built.push({ t: 'box', x: i, z: 0, rot: 0 })
@@ -25,7 +24,7 @@ const game = (chest: O[] = [], bag: O[] = [], gear: object = {}, more: object = 
 }
 const bike = (...box: O[]) => ({ t: 'bike', x: 0, z: 0, rot: 0, store: fill(box, 15) }), moto = (...box: O[]) => ({ t: 'moto', x: 3, z: 0, rot: 0, store: fill(box, 45) })
 // Everything he owns, wherever it is: nothing may ever get lost or come twice.
-const all = (s: any) => { const t: Record<string, number> = {}; for (const o of [...s.bag, ...s.chest, ...s.closet, ...s.truck, ...Object.values(s.gear), ...s.built.flatMap((b: any) => b.store || [])] as O[]) if (o) t[o.k] = (t[o.k] || 0) + o.n; return t }
+const all = (s: any) => { const t: Record<string, number> = {}; for (const o of [...s.bag, ...s.chest, ...s.truck, ...Object.values(s.gear), ...s.built.flatMap((b: any) => b.store || [])] as O[]) if (o) t[o.k] = (t[o.k] || 0) + o.n; return t }
 const at = (list: O[], k: string) => list.findIndex((o) => o?.k === k), sum = (list: O[], k: string) => list.reduce((a, o) => a + (o?.k === k ? o.n : 0), 0)
 const keys = (s: any, c: string, on = '') => pack.goods(s, c, on).map((o: any) => o.k)
 
@@ -46,9 +45,9 @@ describe('Sever all he owns at home, in one list', () => {
     expect(new Set(pack.goods(s, 'arms').map((o: any) => o.id)).size).toBe(6)
   })
 
-  it('leaves out nothing that is his: the wardrobe, the box of what he leaves at home, and the boot he has looked into', () => {
+  it('leaves out nothing that is his: the clothes, the box of what he leaves at home, and the boot he has looked into', () => {
     const s = game([m('bat')], [], {}, {}) as any
-    s.closet[0] = m('vest')
+    s.chest[7] = m('vest')
     s.truck[2] = m('water', 2)
     s.built.push(bike(m('zipgun', 1, 9)), moto(m('rope', 4), m('zipgun', 1, 9)))
     expect([keys(s, 'wear'), keys(s, 'arms', 'bike'), keys(s, 'raw', 'bike'), keys(s, 'food')]).toEqual([['vest'], ['zipgun', 'bat'], ['rope'], []])
@@ -102,7 +101,7 @@ describe('Sever taking along and putting back', () => {
   it('goes home again from his hands and out of the backpack, and nothing is thrown away', () => {
     const s = game([], [m('rope', 3), m('vest')], { weapon: m('bat'), quick: m('bandage', 4) }), before = all(s)
     expect([pack.giveBack(s, 'gear', 'weapon'), pack.giveBack(s, 'bag', 0), pack.giveBack(s, 'bag', 1)]).toMatchObject([{ k: 'bat', to: [['home']] }, { k: 'rope', n: 3 }, { k: 'vest' }])
-    expect([s.closet[0]?.k, sum(s.chest, 'bat'), s.gear.weapon]).toEqual(['vest', 1, null])
+    expect([sum(s.chest, 'vest'), sum(s.chest, 'bat'), s.gear.weapon]).toEqual([1, 1, null])
     // Dragged onto a cell of the backpack it stays with him.
     expect([pack.giveBack(s, 'gear', 'quick', 7), s.bag[7]]).toMatchObject([{ to: [['bag', 7]] }, { k: 'bandage', n: 4 }])
     expect(all(s)).toEqual(before)
@@ -157,11 +156,11 @@ describe('Sever the box of what he rides', () => {
     const r = () => (x = (x * 16807) % 2147483647) / 2147483647, any = <T,>(l: T[]) => l[Math.floor(r() * l.length)]
     for (let round = 0; round < 12; round++) {
       const s = riding(); s.built.push(moto(m('zipgun', 1, 3), m('log', 7)))
-      const before = all(s), sides = ['chest', 'closet', 'bag', 'gear', 'bike', 'moto'], spot = (side: string) => (side === 'gear' ? any(Object.keys(SLOTS)) : Math.floor(r() * (pack.listOf(s, side) as O[]).length))
+      const before = all(s), sides = ['chest', 'bag', 'gear', 'bike', 'moto'], spot = (side: string) => (side === 'gear' ? any(Object.keys(SLOTS)) : Math.floor(r() * (pack.listOf(s, side) as O[]).length))
       for (let i = 0; i < 160; i++) {
         const side = any(sides), a = spot(side), to = any(sides)
         if (to === 'bike' || to === 'moto') { if (side !== to) pack.stash(s, side, a, to, r() < 0.5 ? Math.floor(r() * 15) : -1) }
-        else if (to === 'chest' || to === 'closet') { if (!['chest', 'closet'].includes(side)) pack.giveBack(s, side, a) }
+        else if (to === 'chest') { if (side !== 'chest') pack.giveBack(s, side, a) }
         else if (side !== 'gear') pack.grab(s, side, a, to === 'gear' ? ['gear', r() < 0.3 ? 'quick' : undefined] : r() < 0.5 ? [] : ['bag', Math.floor(r() * 15)])
         else pack.giveBack(s, 'gear', a, r() < 0.5 ? Math.floor(r() * 15) : undefined)
         expect(all(s), round + ':' + i).toEqual(before)

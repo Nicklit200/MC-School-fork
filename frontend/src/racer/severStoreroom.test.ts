@@ -5,9 +5,27 @@ import { ORDER, SIZE, SORTS, amounts, createPlaces, groundOf, mostOf, pieces, pl
 import { ITEMS } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { WINGS } from '../../sever/plot.js'
+// @ts-ignore: three comes without types
+import * as T from 'three'
+// @ts-ignore: plain JS game module
+import { createWorld } from '../../sever/world.js'
+// @ts-ignore: plain JS game module
+import { fresh, make, restore } from '../../sever/inventory.js'
+// @ts-ignore: plain JS game module
+import * as stock from '../../sever/stock.js'
+// @ts-ignore: plain JS game module
+import { baked, draw, shows } from '../../sever/storegoods.js'
 
 // The machine of the checks is a slow one: a long game in a test may take its time.
 vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
+
+vi.hoisted(() => {
+  const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
+  HTMLCanvasElement.prototype.getContext = (() => new Proxy({} as Record<string, unknown>, {
+    get: (t, k: string) => (k === 'getImageData' || k === 'createImageData' ? blank : /Gradient|Pattern/.test(k) ? () => ({ addColorStop() {} }) : k in t ? t[k] : () => undefined),
+    set: (t, k: string, v) => { t[k] = v; return true },
+  })) as never
+})
 
 type Place = { unit: string; x: number; y: number; z: number; form?: string; w: number; d: number }
 const ALL = Object.keys(ITEMS), LEVELS = [0, 1, 2, 3, 4], spot = (p: Place) => [p.x, p.y, p.z].map((v) => v.toFixed(3)).join(' ')
@@ -88,6 +106,90 @@ describe('What lies where in the storehouse', () => {
     for (const level of LEVELS) for (const q of planOf(level).units) {
       const [a, b, c, d] = groundOf(q), [x0, z0, x1, z1] = level < 2 ? WINGS.house : level < 3 ? [-1.6, -15.2, 5, -11] : WINGS.store
       expect([a >= x0, b >= z0, c <= x1, d <= z1], level + q.id + [a, b, c, d]).toEqual([true, true, true, true])
+    }
+  })
+})
+
+// The yard at home on this level, with these things on the shelves.
+const yard = (level: number, chest: any[], more: object = {}) => { const s = Object.assign(fresh(), { zone: 0, chest: [...chest], count: { 'open:chest': 1 } }, more); s.estate.store = level; if (level > 1) s.estate.house = 2; const world = createWorld(new T.Scene(), s, true); return { s, world, store: world.store } }
+const pass = (store: any, sec: number) => { let n = 0; for (let t = 0; t < sec; t += 1 / 30) if (store.step(1 / 30)) n++; return n }
+const faces = (g: any) => { let n = 0, calls = 0; g.traverse((m: any) => { if (m.isMesh) { calls++; n += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3 } }); return [n, calls] }
+
+describe('How the storehouse looks', () => {
+  it('shows what he owns from the first moment on, and nothing else', () => {
+    for (const level of LEVELS) {
+      const { store } = yard(level, [{ k: 'log', n: 3 }, { k: 'axe', n: 1, w: 30 }, null, { k: 'can', n: 2 }])
+      expect([...store.shown].sort(), 'level ' + level).toEqual(['axe#0', 'can#0', 'can#1', 'log#0', 'log#1', 'log#2'])
+      expect(store.waiting).toBe(0)
+    }
+    expect(yard(4, []).store.shown).toEqual([])
+  })
+
+  it('takes a thing away at once, and brings a new one to its place when he stands in the room', () => {
+    const { s, store } = yard(4, [{ k: 'log', n: 3 }, { k: 'axe', n: 1, w: 30 }, { k: 'pistol', n: 1, w: 9 }])
+    // He is out in the yard: what has gone is gone, what has come waits for him.
+    Object.assign(s, { x: 3, z: 8 })
+    s.chest = [{ k: 'log', n: 2 }, { k: 'axe', n: 1, w: 30 }, { k: 'bat', n: 1, w: 20 }, { k: 'can', n: 2 }]
+    store.sync()
+    expect([[...store.shown].sort(), store.waiting]).toEqual([['axe#0', 'log#0', 'log#1'], 3])
+    pass(store, 3)
+    expect(store.waiting).toBe(3)
+    // He walks in: one after the other.
+    Object.assign(s, { x: 1, z: -13 })
+    pass(store, 0.3)
+    expect(store.waiting).toBeGreaterThan(0)
+    pass(store, 2)
+    expect([[...store.shown].sort(), store.waiting]).toEqual([['axe#0', 'bat#0', 'can#0', 'can#1', 'log#0', 'log#1'], 0])
+    // Nothing is left of what was on its way, and nothing of what he takes.
+    const [, calls] = faces(store.g)
+    s.chest.pop(); store.sync(); pass(store, 1)
+    expect([store.shown.includes('can#0'), faces(store.g)[1]]).toEqual([false, calls - 1])
+    store.g.traverse((m: any) => { if (m.isMesh) for (const v of m.geometry.attributes.position.array) if (!Number.isFinite(v)) throw new Error('NaN') })
+  })
+
+  it('does not hold him up when he brings a whole carload', () => {
+    const { s, store } = yard(4, []), list = fill(ALL.filter((k) => !single(k)), 20)
+    Object.assign(s, { x: 1, z: -13 })
+    s.chest = list
+    store.sync()
+    expect(store.waiting).toBeGreaterThan(300)
+    pass(store, 6)
+    expect(store.waiting).toBe(0)
+  })
+
+  it('stays quick: few pictures, few facets, however full it is', () => {
+    const everything = ALL.flatMap((k) => Array.from({ length: single(k) ? 2 : 1 }, () => ({ k, n: Math.min(20, ITEMS[k].max || 1) }))).concat(Array.from({ length: 60 }, (_, i) => ({ k: ['log', 'plank', 'stone', 'ingot', 'nails', 'can'][i % 6], n: 10 })))
+    const [none, before] = faces(yard(4, []).store.g), [all, after] = faces(yard(4, everything).store.g)
+    expect(all - none).toBeLessThan(60000)
+    expect(after - before).toBeLessThanOrEqual(25)
+  })
+
+  it('leaves out only what nobody can see from where he is looked at', () => {
+    // From above, from the south and from the east it is seen, from below, from the north and from the west never.
+    expect([shows(0, 1, 0), shows(0, 0, 1), shows(1, 0, 0), shows(0, -1, 0), shows(0, 0, -1), shows(-1, 0, 0)]).toEqual([true, true, true, false, false, false])
+    const places = createPlaces(4)
+    for (const k of ALL.filter((v) => !['head', 'body', 'legs', 'feet', 'back'].includes(ITEMS[v].slot))) { const o = baked((b: any) => draw(b, k, 0, places.of(k, 0))); expect(o.idx.length, k).toBeGreaterThan(6); expect([...o.idx].every((i: number) => i < o.n), k).toBe(true) }
+  })
+
+  it('stands in for the wardrobe: what hung there hangs here, as worn as it was, also when it is full', () => {
+    const old = { ...fresh(), closet: [make('vest'), null, { k: 'jeans', n: 1, w: 7 }, { k: 'cap', n: 1, w: 3 }], chest: Array.from({ length: 15 }, () => ({ k: 'stone', n: 20 })), count: { 'open:chest': 1 } }
+    const s = restore(JSON.stringify(old), null)
+    expect([s.closet, s.chest.filter(Boolean).length, s.news.rail]).toEqual([undefined, 18, true])
+    for (const [k, w] of [['vest', ITEMS.vest.wear], ['jeans', 7], ['cap', 3]]) expect(s.chest.find((o: any) => o?.k === k)?.w, k as string).toBe(w)
+    // And only once.
+    expect(restore(JSON.stringify(s), null).chest.filter(Boolean).length).toBe(18)
+    // What is new goes there too.
+    const t = Object.assign(fresh(), { count: { 'open:chest': 1 } })
+    expect([stock.stow(t, 'jacket', 1, 5), t.chest.find((o: any) => o?.k === 'jacket')]).toEqual([0, { k: 'jacket', n: 1, w: 5 }])
+  })
+
+  it('has something for his hand before every part of it', () => {
+    for (const level of LEVELS) {
+      const { world } = yard(level, []), own = world.objects.filter((o: any) => o.store === 'chest' && !o.hid), at = (tab: string) => own.filter((o: any) => o.tab === tab)
+      expect(own.filter((o: any) => o.t === 'chest').length, 'level ' + level).toBe(1)
+      for (const [tab, name] of [['arms', 'Оружие'], ['wear', 'Одежда'], ...(level > 1 ? [['food', 'Еда'], ['tools', 'Инструменты']] : []), ['all', 'Склад']]) expect(new Set(at(tab).map((o: any) => o.name)), level + tab).toEqual(new Set([name]))
+      // Each of them stops whoever walks.
+      for (const o of own) expect(world.blocked(o.x, o.z, 0.2), level + o.name).toBe(true)
     }
   })
 })

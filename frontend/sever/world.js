@@ -318,7 +318,7 @@ export function createWorld(scene, s, arrive) {
     // What he can use at home. Where it stands is told by the plan of the house, see plot.js; all the rest is drawn with it.
     add("stove", ...stoveAt(s.estate));
     // The storehouse is drawn by storeroom.js: here is what stops him there, and what his hand means before every part of it.
-    for (const q of solidsOf(s.estate?.store)) Object.assign(add(q.main ? "chest" : "stand", q.x, q.z, 0, { store: "chest", tab: q.tab, name: q.name, body: new T.Group() }), { hw: q.hw, hd: q.hd, r: 0 });
+    for (const q of solidsOf(s.estate?.store)) Object.assign(add(q.main ? "chest" : "stand", q.x, q.z, 0, { store: "chest", tab: q.tab, name: q.name, sign: q.sign, body: new T.Group() }), { hw: q.hw, hd: q.hd, r: 0 });
     add("sofa", ...PLACED.sofa);
     add("board", ...PLACED.board, { body: new T.Group(), r: 0.34 });
     add("truck", ...CRASH, { store: "truck", name: "«Гром»", wide: 2.84826, body: car(shape(s)) });

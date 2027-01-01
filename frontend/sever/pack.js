@@ -20,8 +20,8 @@ export const classOf = (k) => { const it = ITEMS[k]; return WEARS.includes(it.sl
 const high = (k) => ITEMS[k].max || 1;
 // The boxes of what he rides have the names of what they belong to.
 const BOXES = { bike: "Багажник", moto: "Сумки", grom: "Багажник" }, isBox = (where) => where in BOXES;
-// Where something of his lies: on the shelves, in the wardrobe, in such a box, in his backpack, on him.
-export const listOf = (s, where) => (isBox(where) ? boxes(s)[where] : { chest: s.chest, closet: s.closet, bag: s.bag, gear: s.gear }[where]);
+// Where something of his lies: on the shelves, in such a box, in his backpack, on him.
+export const listOf = (s, where) => (isBox(where) ? boxes(s)[where] : { chest: s.chest, bag: s.bag, gear: s.gear }[where]);
 // How good something is in its place. A gun: the hits it is good for, a dozen of them is enough for a road. A blade that is
 // about to break is no good any more, and what was made for fighting comes before a tool.
 // Clothes hold off as much as ever until they are through, but of two of a kind the one in rags is the worse one.
@@ -51,11 +51,11 @@ function sorted(s, list) {
   const group = (k) => (isHeavy(k) ? 99 : TOOLS.includes(k) ? TOOLS.indexOf(k) : GROUP.indexOf(slotOf(k)) + 10), meal = (k) => (ITEMS[k].buff ? 1000 : 0) + (ITEMS[k].food || 0) * 2 + (ITEMS[k].water || 0);
   return list.sort((a, b) => group(a.k) - group(b.k) || worth(s, b) - worth(s, a) || meal(b.k) - meal(a.k) || ORDER.indexOf(a.k) - ORDER.indexOf(b.k) || (b.w || 0) - (a.w || 0));
 }
-// All of a kind that lies at home: on the shelves, in the wardrobe and in the boxes of everything he does not set out on, so that nothing
+// All of a kind that lies at home: on the shelves and in the boxes of everything he does not set out on, so that nothing
 // of his lies where he does not see it. Piles of the same kind as one, single things one by one. on: whose box stands on the other side.
 export function goods(s, cls, on = "") {
   const out = [];
-  for (const where of ["chest", "closet", ...Object.keys(BOXES).filter((k) => k !== on)])
+  for (const where of ["chest", ...Object.keys(BOXES).filter((k) => k !== on)])
     listOf(s, where)?.forEach((o, i) => {
       if (!o || classOf(o.k) !== cls) return;
       const kind = (isBox(where) ? where + " " : "") + o.k + (high(o.k) > 1 ? "" : " " + o.w), twins = out.filter((v) => v.kind === kind);
@@ -96,7 +96,7 @@ function into(list, limit, o, j, side, to) {
   was.forEach((n, i) => (list[i]?.n || 0) > n && to.push([side, i]));
   return left;
 }
-// Takes something along, from the shelves, from the wardrobe, out of a box or out of the backpack. It goes into its place when
+// Takes something along, from the shelves, out of a box or out of the backpack. It goes into its place when
 // that is empty or holds something worse, otherwise into the backpack. to: the side and the very place he let go of it over.
 // Returns { k, n, to: [[side, place]], old }, or in one word why nothing happened.
 export function grab(s, where, i, [side, spot] = []) {
@@ -163,7 +163,7 @@ export function stash(s, where, i, box, j = -1) {
   if (isHeavy(o.k)) return "heavy";
   let got = "full";
   attempt(s, () => {
-    const heap = high(o.k) > 1 && ["chest", "closet"].includes(where), want = heap ? Math.min(lot(o.k), sumOf(from, o.k)) : o.n, cells = [];
+    const heap = high(o.k) > 1 && where === "chest", want = heap ? Math.min(lot(o.k), sumOf(from, o.k)) : o.n, cells = [];
     if (where === "gear") from[i] = null; else out(from, +i, want, heap);
     if (where === "gear" && i === "back" && !squeeze(s, POCKETS)) { got = "back"; return false; }
     const left = into(to, to.length, same(o, want), +j, box, cells);

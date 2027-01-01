@@ -166,7 +166,7 @@ describe('Sever saw in the game', () => {
     if (!q.down || q.p[0] < 80) { if (q.down) put('pointerup', q.p); return put('pointerdown', [...(w.path[0] as At)] as At) }
     put('pointermove', [q.p[0] - fast * dt, q.p[1]])
   }
-  const goods = () => { const m: Record<string, number> = {}, add = (o: any) => { for (const [k, n] of Object.entries(o || {})) m[k] = (m[k] || 0) + (n as number) }; add(stock.tally([...s.chest, ...s.closet, ...s.bag])); for (const b of s.built) add(b?.mine?.took); return m }
+  const goods = () => { const m: Record<string, number> = {}, add = (o: any) => { for (const [k, n] of Object.entries(o || {})) m[k] = (m[k] || 0) + (n as number) }; add(stock.tally([...s.chest, ...s.bag])); for (const b of s.built) add(b?.mine?.took); return m }
   // luck: a die of its own, so that every run saws the same logs.
   function open(k: string, n: number, { level = 1, went = 0, size = [734, 373] as At, luck = 11 } = {}) {
     ;[W, H] = size; Object.assign(window, { innerWidth: W, innerHeight: H })

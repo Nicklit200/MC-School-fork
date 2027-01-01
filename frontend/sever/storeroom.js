@@ -32,9 +32,9 @@ function pegs(b, q, plan, hex, lit) {
   for (const [id, p] of plan.own) {
     const k = id.split("#")[0];
     if (p.unit !== q.id || p.turn !== q.turn || !SIZE[k]) continue;
-    outline(b, k, p, hex ?? (q.third && abs(p.x - q.x - q.pole / 2) < q.third / 2 ? 0x4a1411 : 0x1c352e), 0.08);
+    outline(b, k, p, hex ?? (q.third && abs(p.x - q.x - q.pole / 2) < q.third / 2 ? 0xa04a3e : 0x4f7d6c), 0.08);
     const [, low, high] = SIZE[k], lies = p.form === "along" || p.form === "flat", c = cos(p.turn), n = sin(p.turn);
-    for (const s of lies ? [-low * 0.5, high * 0.5] : [high * 0.62]) for (const e of lies ? [0] : [-0.035, 0.035]) b.at(p.x + (lies ? s * p.k : e) * c, p.z - (lies ? s * p.k : e) * n, p.turn, p.y + (lies ? -0.03 : s * p.k)).box("*metal", lit, 0, 0, -0.03, 0.016, 0.016, 0.1);
+    for (const s of lies ? [-low * 0.5, high * 0.5] : [high * 0.62]) for (const e of lies ? [0] : [-0.035, 0.035]) b.at(p.x + (lies ? s * p.k : e) * c, p.z - (lies ? s * p.k : e) * n, p.turn, p.y + (lies ? -0.03 : s * p.k)).box("*metal", lit, 0, 0, -0.045, 0.018, 0.018, 0.07);
   }
 }
 const lampOver = (b, x, y, z, w) => b.box("*metal", BRASS, x, y + 0.03, z - 0.14, 0.03, 0.03, 0.3).box("*metal", BRASS, x, y, z, w, 0.045, 0.08).box("!plain", 0xffe0a0, x, y - 0.012, z, w * 0.94, 0.014, 0.055);
@@ -92,6 +92,7 @@ const DRAW = {
     for (const u of [-w / 2 + 0.08, -w / 6, w / 6, w / 2 - 0.08]) b.box("grain", OAK, u, 0, 0.6, 0.06, 0.255, 0.34);
     b.box("plain", 0x2a211a, 0, 0.01, 0.56, w - 0.1, 0.24, 0.24);
   },
+  ladder(b, q, { room: R }) { at(b, q, -q.w / 2); for (const v of [0.04, q.d - 0.04]) b.bar("grain", OAK, 0, 0, v, q.w, R.top + 0.34, v, 0.05, 0.06); for (let i = 1; i < 9; i++) b.box("grain", PALE, (q.w * i) / 9, ((R.top + 0.34) * i) / 9, q.d / 2, 0.045, 0.03, q.d - 0.06); },
   stool(b, q) { at(b, q, 0, q.d / 2); b.box("grain", OAK, 0, 0, 0, q.w - 0.06, q.h - 0.05, q.d - 0.06).box("grain", PALE, 0, q.h - 0.05, 0, q.w, 0.05, q.d); },
   wood(b, q) {
     at(b, q);
@@ -167,14 +168,14 @@ function carpet(b, level) {
   for (const s of [-1, 1]) b.box("fabric", edge, s * (w / 2 - 0.07), 0, 0, 0.05, 0.025, l - 0.1).box("fabric", edge, 0, 0, s * (l / 2 - 0.06), w, 0.025, 0.05).box("fabric", edge, s * (w / 2 - 0.15), 0, 0, 0.016, 0.0245, l - 0.24);
 }
 // Everything that stands there when the storehouse is empty. wall: "north", "west" or "" for what stands on the floor.
-const wallOf = (q) => (q.id === "iron" || q.id === "soft" || q.id === "parts" ? "" : ["arms", "tools", "food", "wear", "deck", "hooks"].includes(q.id) ? (q.turn ? "west" : "north") : "");
+const wallOf = (q) => (q.id === "iron" || q.id === "soft" || q.id === "parts" ? "" : ["arms", "tools", "food", "wear", "deck", "hooks", "ladder"].includes(q.id) ? (q.turn ? "west" : "north") : "");
 export function furniture(level, wall) {
   const b = new Batch(), plan = planOf(level);
   b.base = FLOOR;
   apart(5300 + level, () => {
     for (const q of plan.units) if (wallOf(q) === wall) {
       DRAW[q.id]?.(b, q, plan);
-      if (q.id === "arms" || q.id === "tools") pegs(b, q, plan, q.id === "tools" ? 0x7fa8a0 : null, q.id === "tools" ? 0xc8d0d4 : BRASS);
+      if (q.id === "arms" || q.id === "tools") pegs(b, q, plan, q.id === "tools" ? 0x6a9890 : null, q.id === "tools" ? 0xc8d0d4 : BRASS);
       if (q.id === "arms" && level > 2) { at(b, q); for (const i of level > 3 ? [0, 1, 2] : [1]) lampOver(b, -q.w / 2 + q.pole + q.third * (i + 0.5), plan.room.top - 0.06, 0.22, i === 1 ? q.third * 0.7 : q.third * 0.5); }
     }
     let n = 0;
@@ -210,6 +211,18 @@ function sewn(list) {
 // What lies together is one drawing: the show on each wall, the food, the floor, the bench under the near wall, and what stands up on the gallery.
 const GROUP = { arms: "arms", tools: "arms", stand: "arms", barrel: "arms", crate: "arms", food: "food", wear: "wear", stool: "wear", wood: "floor", metal: "floor", iron: "floor", ground: "floor", shelf: "floor", hooks: "arms", rail: "wear", parts: "near", soft: "near", deck: "deck" };
 
+// For a picture in the window: the whole storehouse of a level with a good deal in it.
+const SAMPLE = { log: 40, plank: 40, birchplank: 30, stone: 30, iron: 20, coal: 20, copper: 14, ingot: 30, steel: 20, copperbar: 12, nails: 30, bolts: 20, tape: 8, wire: 9, cog: 6, spring: 6, cloth: 30, rope: 20, hide: 10, plastic: 12, water: 8, can: 8, jam: 6, apple: 12, corn: 9, gourd: 3, potato: 12, meat: 4, bandage: 7, med: 3, fuel: 2, wheel: 1, battery: 1, tyre: 1 };
+const SHOWN = ["bat", "axe", "pick", "crowbar", "machete", "spear", "rifle", "shotgun", "pistol", "crossbow", "jacket", "vest", "jeans", "boots", "berets", "helmet", "cap", "pack"];
+export function showroom(level) {
+  const g = new T.Group(), few = level < 2, take = Object.entries(SAMPLE).filter((_, i) => !few || i % 3 === 0), list = contents([...take.map(([k, n]) => ({ k, n: few ? Math.ceil(n / 4) : n })), ...(few ? SHOWN.filter((_, i) => i % 3 === 0) : SHOWN).map((k) => ({ k, n: 1 }))], level), cloth = [], rest = [];
+  for (const wall of ["north", "west", ""]) g.add(...furniture(level, wall).children);
+  for (const [k, i, p] of list) { const c = isWorn(k, p) && clothes(k, { ...p, y: p.y + FLOOR }); if (c) cloth.push(c); else rest.push(baked((b) => { b.base = FLOOR; draw(b, k, i, p); })); }
+  g.add(meshOf(joined(rest), solid()));
+  if (cloth.length) g.add(meshOf(sewn(cloth), cloth[0].stuff));
+  return g;
+}
+
 // ---------- a faint light behind what is rare ----------
 const LIGHT = { 4: 0xb468ff, 5: 0xffb02e };
 let halo = null;
@@ -227,8 +240,8 @@ function halos(list) {
     if (r < 4) continue;
     const [wide, low, high] = SIZE[k] || [0.5, 0, 0.5], s = p.k || 1, lies = p.form === "along" || p.form === "flat", hangs = SIZE[k] && p.form !== "stuck" && p.form !== "lying", c = cos(p.turn), n = sin(p.turn);
     // Behind it on the wall, or around it on the ground.
-    const w = hangs ? (lies ? low + high : wide) * s * 0.5 + 0.2 : 0.42, h = hangs ? (lies ? wide : low + high) * s * 0.5 + 0.2 : 0.42, mid = hangs ? (lies ? ((high - low) / 2) * s : 0) : 0, y = p.y + FLOOR + (hangs ? (lies ? 0 : ((high - low) / 2) * s) : p.form === "worn" ? -0.42 : 0.012), a = pos.length / 3, flat = !hangs && p.form !== "worn";
-    hue.setHex(LIGHT[r]).multiplyScalar(r > 4 ? 0.5 : 0.42);
+    const w = hangs ? (lies ? low + high : wide) * s * 0.5 + 0.24 : 0.48, h = hangs ? (lies ? wide : low + high) * s * 0.5 + 0.24 : 0.48, mid = hangs ? (lies ? ((high - low) / 2) * s : 0) : 0, y = p.y + FLOOR + (hangs ? (lies ? 0 : ((high - low) / 2) * s) : p.form === "worn" ? -0.42 : 0.012), a = pos.length / 3, flat = !hangs && p.form !== "worn";
+    hue.setHex(LIGHT[r]).multiplyScalar((r > 4 ? 0.36 : 0.3) * (hangs || p.form === "worn" ? 1 : 0.3));
     for (const [e, f] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const u = mid + e * w, v = flat ? -f * h : -0.062; pos.push(p.x + u * c + v * n, y + (flat ? 0 : f * h), p.z - u * n + v * c); uv.push((e + 1) / 2, (f + 1) / 2); col.push(hue.r, hue.g, hue.b); }
     idx.push(a, a + 1, a + 2, a, a + 2, a + 3);
   }
@@ -242,7 +255,7 @@ function halos(list) {
 }
 
 // ---------- together ----------
-const FLY = 0.46, LAND = 0.2, LEAVE = 0.3, MANY = 90;
+const FLY = 0.46, LAND = 0.2, LEAVE = 0.3;
 const ease = (t) => t * t * (3 - 2 * t);
 // s: the game, W: the house it stands in, root: where it hangs. Returns what the world asks of it: sync() after every change of his things, step()
 // in every picture, true when something came to lie just now.
@@ -251,7 +264,8 @@ export function createStoreroom({ s, W, root, level }) {
   const inHouse = level < 2 ? WINGS.house : [room.in[0] - 0.1, room.in[1] - 0.1, room.in[2] + 0.1, room.in[3] + 0.1];
   for (const [name, h] of Object.entries(walls)) { h.add(furniture(level, name)); g.add(h); }
   root.add(g);
-  let coming = [], going = [], flying = [], wait = 0, glow = null, now = 0;
+  let coming = [], going = [], flying = [], wait = 0, gap = 0.1, pack = 1, glow = null, now = 0, k = 0;
+  const eye = { x: 0, z: 0 };
   const unitOf = (p) => planOf(level).units.find((q) => q.id === p.unit && (!["deck", "tools", "shelf"].includes(q.id) || abs(q.turn - p.turn) < 0.1)) || planOf(level).units.find((q) => q.id === p.unit);
   const zoneOf = (p) => { const wall = wallOf(unitOf(p)) || (p.form && p.form !== "pile" ? "north" : ""), key = (GROUP[p.unit] || "floor") + wall; if (!zones.has(key)) zones.set(key, { key, list: new Set(), stale: true, at: walls[wall], solid: null, cloth: null }); return zones.get(key); };
   // Worked out once: what one sees of this very piece.
@@ -271,13 +285,13 @@ export function createStoreroom({ s, W, root, level }) {
   }
   // A piece for itself, as long as it is on its way.
   function loose(o) {
-    const { p } = ready(o), m = o.cloth ? meshOf(sewn([o.cloth]), o.cloth.stuff) : meshOf(joined([o.stamp]), solid()), h = new T.Group(), y = p.y + FLOOR - (p.form === "worn" ? 0.1 : 0);
+    const { p } = ready(o), all = [o, ...(o.with || []).map(ready)], m = o.cloth ? meshOf(sewn([o.cloth]), o.cloth.stuff) : meshOf(joined(all.map((v) => v.stamp)), solid()), h = new T.Group(), y = p.y + FLOOR - (p.form === "worn" ? 0.1 : 0);
     m.position.set(-p.x, -y, -p.z); m.updateMatrix(); m.frustumCulled = false;
     h.add(m); g.add(h);
     return Object.assign(o, { h, home: [p.x, y, p.z], t: 0 });
   }
   const drop = (o) => { if (o.h) { o.h.removeFromParent(); o.h.children[0].geometry.dispose(); o.h = null; } };
-  const settle = (o) => { drop(o); o.zone.list.add(o); o.zone.stale = true; };
+  const settle = (o) => { drop(o); for (const v of [o, ...(o.with || [])]) if (here.get(v.id) === v) o.zone.list.add(v); delete o.with; o.zone.stale = true; };
   // Does he stand in it just now?
   const looks = () => !s.zone && !(s.l > 0) && inside(s.x, s.z, inHouse);
   function sync(first) {
@@ -287,7 +301,7 @@ export function createStoreroom({ s, W, root, level }) {
       here.delete(id); any = true;
       if (single(o.k) || !o.i) places.leave(o.k, o.i);
       if (coming.includes(o)) { coming.splice(coming.indexOf(o), 1); continue; }
-      if (flying.includes(o)) { flying.splice(flying.indexOf(o), 1); drop(o); continue; }
+      if (!o.zone.list.has(o)) { const i = flying.indexOf(o); if (i >= 0 && !o.with?.length) { flying.splice(i, 1); drop(o); } continue; }
       o.zone.list.delete(o); o.zone.stale = true;
       if (sees && going.length < 24) going.push(loose(o));
     }
@@ -296,6 +310,8 @@ export function createStoreroom({ s, W, root, level }) {
       here.set(id, o); any = true;
       if (first) o.zone.list.add(o); else coming.push(o);
     }
+    // So many of them that he need not wait: then they follow each other faster, and several of a kind jump together.
+    if (coming.length) { gap = min(0.11, 2.8 / coming.length); pack = Math.ceil(coming.length / 150); gap *= pack; }
     if (any) { for (const z of zones.values()) if (z.stale) weave(z); light(); }
     return any;
   }
@@ -317,6 +333,9 @@ export function createStoreroom({ s, W, root, level }) {
     for (const name of ["north", "west"]) { const line = lines[name] ??= W?.houses.find((h) => h.id === "manor")?.lines.filter((l) => l.dir === (name === "north" ? "h" : "v") && abs(l.at - (name === "north" ? inHouse[1] : inHouse[0])) < 0.3)[0] || {}; walls[name].visible = line.now === undefined || line.now > line.high - 0.4; }
     if (glow) glow.material.opacity = 0.86 + sin(now * 1.9) * 0.14;
     const sees = looks();
+    // In there the picture comes nearer and looks a little more at the show than at him.
+    k += ((room && sees ? 1 : 0) - k) * min(1, dt * 2.4);
+    for (const [c, to] of room && sees ? [["x", -0.1], ["z", room.in[1] + 2.5]] : []) eye[c] += (max(-1.5, min(1.5, (to - s[c]) * 0.34)) - eye[c]) * min(1, dt * 4);
     let done = false;
     for (const o of going) {
       o.t += dt;
@@ -327,10 +346,14 @@ export function createStoreroom({ s, W, root, level }) {
     going = going.filter((o) => !o.gone);
     if (!sees) { if (flying.length) { flying.forEach(settle); flying = []; done = true; } }
     else if (coming.length) {
-      // So many of them that he need not wait: then they follow each other faster.
-      wait -= dt;
-      const gap = min(0.11, 2.8 / max(1, coming.length + flying.length));
-      while (coming.length && wait <= 0) { wait += gap; const o = coming.shift(); loose(o).from = [s.x, 1.15, s.z]; fly(o, 0); flying.push(o); if (flying.length > MANY) break; }
+      wait = max(-0.2, wait - dt);
+      while (coming.length && wait <= 0) {
+        wait += gap;
+        const o = coming.shift();
+        o.with = [];
+        while (o.with.length + 1 < pack && coming[0]?.p === o.p) o.with.push(coming.shift());
+        loose(o).from = [s.x, 1.15, s.z]; fly(o, 0); flying.push(o);
+      }
     }
     if (flying.length) {
       for (const o of flying) if (!o.lies && fly(o, dt)) { o.lies = true; done = true; }
@@ -345,8 +368,9 @@ export function createStoreroom({ s, W, root, level }) {
   sync(true);
   return {
     g, level, sync: () => sync(false), step, walls,
+    gaze: (at) => (k < 0.001 ? at : { x: at.x + eye.x * k, z: at.z + eye.z * k }), get near() { return 1 - 0.16 * k; },
     // For tests and pictures: what stands there now, and how many pieces are still on their way.
-    get shown() { return [...here.values()].filter((o) => o.zone.list.has(o)).map((o) => o.id); }, get waiting() { return coming.length + flying.length; },
+    get shown() { return [...here.values()].filter((o) => o.zone.list.has(o)).map((o) => o.id); }, get waiting() { return flying.reduce((n, o) => n + 1 + (o.with?.length || 0), coming.length); },
     clear() { for (const o of [...flying, ...going]) drop(o); g.removeFromParent(); g.traverse((m) => m.isMesh && m.geometry.dispose()); },
   };
 }
