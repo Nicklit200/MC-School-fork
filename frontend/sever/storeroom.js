@@ -125,12 +125,12 @@ const DRAW = {
   },
   // ---------- in the hall of the old house ----------
   shelf(b, q) {
-    const w = q.w, old = !q.fresh, hex = old ? 0xccb898 : 0xd8ac78, post = old ? hex : OAK, m = old ? "wood" : "grain";
+    const w = q.w, old = !q.fresh, hex = old ? 0xccb898 : 0xa47446, post = old ? hex : 0x7a5232, m = old ? "wood" : "grain";
     at(b, q);
     for (const s of [-1, 1]) for (const v of [0.03, q.d - 0.03]) b.box(m, post, s * (w / 2 - 0.02), 0, v, 0.045, 1.02, 0.05);
     for (const y of [0.05, 0.46, 0.88]) b.box(m, hex, 0, y, q.d / 2, w, 0.04, q.d);
     b.bar(m, hex, -w / 2 + 0.03, 0.06, 0.01, w / 2 - 0.03, 0.96, 0.01, 0.05, 0.018);
-    // A dark back, so that one sees what stands on the light boards.
+    // A dark back, so that one sees what stands before it.
     if (!old) b.box("grain", 0x6a4830, 0, 0.06, 0.012, w - 0.05, 0.94, 0.02);
     // Somebody mended it with fresh wood.
     if (old) b.box("wood", 0xf0d09a, 0.06, 0.5, 0.01, w * 0.8, 0.09, 0.02, 0, 0, 0.07).box("wood", 0xf0d09a, w * 0.2, 0.885, q.d / 2, w * 0.3, 0.042, q.d + 0.01);
