@@ -546,7 +546,7 @@ function crowd(run, tell, v, feel, dt, m0 = run.m, x0 = run.x, out = []) {
     behave(run, tell, f, v, feel, dt);
     if (f.state === "past" || f.state === "down" || f.state === "hidden") continue;
     // Something high: they run around it. But when he has led them close past it himself, whoever looks only at him runs into it, and stays there.
-    if (f.do === "chase" || f.do === "come") for (const o of run.things) { if (o.z + o.d < f.z - 1) continue; if (o.z - o.d > f.z + 1) break; if (o.high && abs(f.x - o.x) < o.w + 0.22 && abs(f.z - o.z) < o.d + 0.3) { if (!(run.t - o.passed < 1.6)) { f.x = o.x + (sign(f.x - o.x) || 1) * (o.w + 0.24); continue; } if (c.turn === f) c.turn = null; torn(run, tell, f, sign(f.x - run.x) || 1, o); break; } }
+    if (f.do === "chase" || f.do === "come") for (const o of run.things) { if (o.z + o.d < f.z - 1) continue; if (o.z - o.d > f.z + 1) break; if (o.high && abs(f.x - o.x) < o.w + 0.22 && abs(f.z - o.z) < o.d + 0.3) { if (run.off || !(run.t - o.passed < 1.6)) { f.x = o.x + (sign(f.x - o.x) || 1) * (o.w + 0.24); continue; } if (c.turn === f) c.turn = null; torn(run, tell, f, sign(f.x - run.x) || 1, o); break; } }
     if (f.state === "down" || ["reach", "hang", "ride", "pounce"].includes(f.do) || f.hit || run.off) continue;
     if (f.z - run.m > 2 || f.z - run.m < -1 || gap(x0 - fx, fz - m0, run.x - f.x, f.z - run.m) > f.r) continue;
     // Whoever runs beside him is only pushed away when he swerves into him, and stumbles.

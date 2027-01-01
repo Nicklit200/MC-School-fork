@@ -275,6 +275,8 @@ function weed(run, feel, laid) {
   for (let i = laid.length; i--; ) {
     const f = laid[i], x = at(f);
     if (goes(f)) continue;
+    // Nobody lies in the grass where something high hides him until it is too late.
+    if ((f.do === "crawl" || f.do === "lie") && run.things.some((q) => q.high && abs(q.z - f.z) < q.d + 2 && abs(q.x - f.x) < q.w + 2.2)) { laid.splice(i, 1); run.foes.splice(run.foes.indexOf(f), 1); continue; }
     const row = all().filter((o) => o !== f && !goes(o) && abs(o.z - f.z) < feel.deep).map(at);
     if (!row.some((q) => abs(q - x) > TIGHT && abs(q - x) < feel.apart && !row.some((v) => v > min(q, x) && v < max(q, x)))) continue;
     laid.splice(i, 1);

@@ -270,7 +270,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
   veil.visible = false;
   cam.add(veil);
   let mist = 0;
-  let kick = 0, thrust = 0, step = 0, sway = 0, clock = 0, shake = 0, jolt = 0, hop = 0, roll = 0, tall = 390, down = 0, bump = 0, fallen = 0, revs = 0, dead = null;
+  let kick = 0, thrust = 0, step = 0, sway = 0, clock = 0, shake = 0, jolt = 0, hop = 0, roll = 0, tall = 390, down = 0, bump = 0, fallen = 0, flat = 0, revs = 0, dead = null;
   // What was hit and flies: straw and boards go to pieces, a wreck turns over and lies there.
   const thrown = [];
   function smash(o, side, power = 1) {
@@ -313,12 +313,12 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     veil.material.opacity = Math.min(1, mist * 1.5);
     // Thrown off: over the handlebar into the grass, he looks at the sky, and gets up again.
     if (run.off && !(ride && run.off.tip)) {
-      const t = run.off.t, ease = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); }, lies = ease(t / 0.42) * (1 - ease((t - 1.25) / 0.75)), way = down < 0 ? -1 : 1, spin = Math.sin(Math.min(1, t / 0.6) * P);
+      const t = run.off.t, ease = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); }, goal = ease(t / 0.42) * (1 - ease((t - 1.25) / 0.75)), lies = (flat += (goal - flat) * Math.min(1, dt * 16)), way = down < 0 ? -1 : 1, spin = Math.sin(Math.min(1, t / 0.6) * P);
       cam.position.y += (0.34 - EYE) * lies + spin * 0.3;
       cam.position.x += way * lies * 0.5;
       cam.rotation.set(cam.rotation.x + lies * 0.5 - spin * 0.75, way * lies * -0.3, roll + way * (lies * 0.95 + spin * 0.25), "YXZ");
       fallen = lies;
-    } else fallen = Math.max(0, fallen - dt * 4);
+    } else { fallen = Math.max(0, fallen - dt * 4); flat = 0; }
     // He is dead: he goes down on his side into the grass, looks up once more, and does not get up again.
     if (dead) {
       const u = Math.min(1, (dead.t += dt) / 0.9), lies = u * u * (3 - 2 * u);

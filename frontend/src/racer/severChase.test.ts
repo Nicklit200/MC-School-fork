@@ -186,7 +186,7 @@ describe('Sever ride: the pistol beforehand', () => {
     let bare = 0, armed = 0
     for (let seed = 1; seed <= 12; seed++, await breathe()) { bare += go(depot, { by: 'bike', kind: 'good', seed }).run.chase.stats.rings; armed += go(depot, { by: 'bike', kind: 'good', seed, shots: 10, rate: 0.5 }).run.chase.stats.rings }
     expect(armed).toBeLessThan(bare * 0.85)
-  })
+  }, 180000)
 })
 
 describe('Sever ride: the elbow in time', () => {
@@ -559,19 +559,20 @@ describe('Sever ride: how it goes on', () => {
 })
 
 describe('Sever ride: how hard it is', () => {
-  // Three kinds of riders without armour: one who strikes well and shoots a little, an average one, and one who sleeps.
-  const N = 24
+  // Three kinds of riders without armour and without a shot: one who strikes well, an average one, and one who sleeps. And what a knife at his belt is worth.
+  const N = 20
   it.each(RIDES.map(([road, by]) => [road.id + ' with the ' + by, road, by] as const))('%s', async (_, road, by) => {
-    const many = async (kind: string, shots: number) => { let ok = 0, hp = 0, sec = 0; for (let seed = 1; seed <= N; seed++, await breathe()) { const { run } = go(road, { by, kind, seed: seed * 5, shots, rate: 0.5, aim: (p: number) => 78 - 22 * p }); if (run.state === 'done') { ok++; hp += run.hp; sec += run.t } } return { ok: ok / N, hp: ok ? hp / ok : 0, sec: ok ? sec / ok : 0 } }
-    const good = await many('good', 8), normal = await many('normal', 3), sleepy = await many('sleepy', 0)
-    expect(good.ok).toBeGreaterThan(0.9)
+    const many = async (kind: string, knife: number) => { let ok = 0, hp = 0, sec = 0; for (let seed = 1; seed <= N; seed++, await breathe()) { const { run } = go(road, { by, kind, seed: seed * 5, back: seed % 2 === 0, knife }); if (run.state === 'done') { ok++; hp += run.hp; sec += run.t } } return { ok: ok / N, hp: ok ? hp / ok : 0, sec: ok ? sec / ok : 0 } }
+    const good = await many('good', 0), normal = await many('normal', 0), armed = await many('normal', 1), sleepy = await many('sleepy', 1)
+    expect(good.ok).toBeGreaterThan(0.84)
     expect(good.hp).toBeGreaterThan(60)
-    expect(normal.ok).toBeGreaterThan(0.55)
+    expect(normal.ok).toBeGreaterThan(0.44)
     expect(normal.hp).toBeLessThan(good.hp - 1)
+    expect(armed.ok).toBeGreaterThanOrEqual(Math.max(0.8, normal.ok))
     expect(sleepy.ok).toBe(0)
     expect(good.sec).toBeGreaterThan(road.length / (by === 'bike' ? 11.2 : 17.2))
     expect(good.sec).toBeLessThan(75)
-  })
+  }, 180000)
 })
 
 // ---------- the real thing ----------

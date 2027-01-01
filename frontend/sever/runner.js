@@ -147,6 +147,8 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
   window.addEventListener("resize", fit);
   fit();
 
+  // Is one of them as good as there? Or does he lie on the ground?
+  const near = () => !!run.off || run.near.some((f) => f.state !== "down" && f.state !== "past" && !f.hit && f.z - run.m > -3 && f.z - run.m < 6.5 && Math.abs(f.x - run.x) < 3.5 && (f.state === "grab" || ["hunt", "charge", "chase", "reach"].includes(f.do)));
   // ---------- what happens ----------
   function pause(on) {
     if (over) return;
@@ -156,7 +158,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     // Out of a grip nobody turns round, and badly hurt he would not get far either: this is no door out of his death.
     // Two thumbs need a moment until they lie where they lay.
     if (!on && ride) slow = Math.max(slow, 0.9);
-    const stuck = retry || tour ? "" : run.held || run.chase?.hang[-1] || run.chase?.hang[1] ? "Вас держат, назад не повернуть." : run.hp <= run.max / 4 ? "Вы ранены, назад не добежать." : "";
+    const stuck = retry || tour ? "" : run.held || run.chase?.hang[-1] || run.chase?.hang[1] ? "Вас держат, назад не повернуть." : near() ? "Они уже рядом, назад не повернуть." : run.hp <= run.max / 4 ? "Вы ранены, назад не добежать." : "";
     card(on ? "<h1>Пауза</h1><p>" + names.to + ": ещё " + num(Math.ceil(road.length - run.m), "метр", "метра", "метров") + ". " + (retry || tour ? "" : stuck || "Если повернуть назад, рюкзак цел, но убитые не в счёт.") + '</p><footer><button data-run="on" class="gold">Продолжить</button>' + (stuck ? "" : '<button data-run="quit">' + (retry || tour ? "Вернуться" : "Повернуть назад") + "</button>") + "</footer>" : null);
   }
   function card(html) { const c = $(".slip"); if (html && c.hidden) shown = performance.now(); c.hidden = !html; c.innerHTML = html || ""; c.querySelector("button")?.focus({ preventScroll: true }); }
