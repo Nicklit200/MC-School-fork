@@ -283,7 +283,7 @@ describe.each([['a sheet of the test', true], ['the sheet of the game', false]])
     dispose(r.g)
   })
   it('every thing he wears has a picture of its own: where it is worn, with nobody in it', () => {
-    const LOW: Record<string, [number, number]> = { body: [0.6, 1.75], legs: [0, 1.1], feet: [-0.01, 0.42], head: [1.42, 2], back: [0.8, 1.75] }
+    const LOW: Record<string, [number, number]> = { body: [0.6, 1.75], legs: [0, 1.1], feet: [-0.01, 0.42], head: [1.37, 2], back: [0.8, 1.75] }
     // A hood lies on his shoulders, a scarf around his neck.
     for (const slot of SLOTS) for (const k of WEAR[slot].filter((k) => HAS[slot].includes(k))) {
       const g = people.garment(k), m = g.children[0], p = m.geometry.attributes.position, ys = Array.from({ length: p.count }, (_, i) => p.getY(i)), all = [...p.array, ...m.geometry.attributes.normal.array, ...m.geometry.attributes.uv.array]

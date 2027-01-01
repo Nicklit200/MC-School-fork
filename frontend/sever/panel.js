@@ -250,9 +250,9 @@ export function createPanel(g) {
     const gift = !build && tab === "loom" && r.also && several ? attire.more(s, recipe, n, true) : 0;
     const stats = [r.n > 1 && num(r.n, "штука", "штуки", "штук") + " за раз", !build && tab === "loom" && r.also && several && "из каждых трёх выходит четыре", !build && facts(recipe), r.cells && "мест: " + r.cells].filter(Boolean).join(", "), where = build ? (r.shelf ? '<p class="have">' + shelves() + "</p>" : "") : have(recipe);
     return (
-      '<section class="plan make"><div class="blue">' + art(recipe) + "<h2>" + it.name + "</h2><small>" + (answer(recipe) || [gradeTag(recipe), stats].filter(Boolean).join(", ")) + "</small>" + where + pin(recipe) + "</div><p" + (it.buff ? ' class="tale"' : "") + ">" + (build ? it.note : about(recipe, true)) + "</p>" + (it.buff ? '<p class="gain">' + glyph(BUFFS[it.buff].icon) + "<b>" + BUFFS[it.buff].name + ", " + it.long / 60 + " минут</b>" + BUFFS[it.buff].note + "</p>" : "") + (!build && tabled(recipe) && !locked && !hasOne(s, recipe) ? skillLine(s, recipe) : "") + mats(r.cost, n) +
+      '<section class="plan make"><div class="blue">' + art(recipe) + "<h2>" + it.name + "</h2><small>" + (answer(recipe) || [gradeTag(recipe), stats].filter(Boolean).join(", ")) + "</small>" + where + pin(recipe) + "</div><p" + (it.buff ? ' class="tale"' : "") + ">" + (build ? it.note : about(recipe, true)) + "</p>" + (it.buff ? '<p class="gain">' + glyph(BUFFS[it.buff].icon) + "<b>" + BUFFS[it.buff].name + ", " + it.long / 60 + " минут</b>" + BUFFS[it.buff].note + "</p>" : "") + (!build && tabled(recipe) && !locked && !hasOne(s, recipe) ? skillLine(s, labor.knack(tab, recipe)) : "") + mats(r.cost, n) +
       (locked ? '<p class="warn">' + (r.town && !s.town ? "Нужен посёлок: пять жителей." : r.who && !lives(s, r.who) ? "Нужен " + FOLK[r.who].job + ". " + SEEK + "." : !r.at ? "" : built(s, r.at) ? "Сначала улучшите: " + BUILDS[r.at].name.toLowerCase() + ", уровень " + r.lvl + "." : "Сначала постройте дома: " + BUILDS[r.at].name.toLowerCase() + ".") + "</p>" : build && s.zone ? '<p class="warn">Поставить можно только дома.</p>' : "") +
-      (several && !locked ? dial(top) : "") + "<footer>" + btn("make", "<span>" + (done ? "Уже построено" : hasOne(s, recipe) ? "Уже есть" : (g.table?.begun(recipe) || (build || powered(recipe) ? "Собрать" : tab === "loom" ? SEWS[recipe] || "Сшить" : DO[tab] || "Сделать")) + (n * (r.n || 1) > 1 ? ", " + n * (r.n || 1) : "") + (gift ? " + " + gift : "")) + (!build && !locked && !Object.keys(miss).length && !hasOne(s, recipe) ? "<small>" + (tabled(recipe) && mastered(s, recipe) ? "сразу" : "своими руками") + "</small>" : "") + "</span>", "gold wide", !!Object.keys(miss).length || locked || done || hasOne(s, recipe) || (build && (s.zone || s.wave))) + "</footer></section>");
+      (several && !locked ? dial(top) : "") + "<footer>" + btn("make", "<span>" + (done ? "Уже построено" : hasOne(s, recipe) ? "Уже есть" : (g.table?.begun(recipe) || (build || powered(recipe) ? "Собрать" : tab === "loom" ? SEWS[recipe] || "Сшить" : DO[tab] || "Сделать")) + (n * (r.n || 1) > 1 ? ", " + n * (r.n || 1) : "") + (gift ? " + " + gift : "")) + (!build && !locked && !Object.keys(miss).length && !hasOne(s, recipe) ? "<small>" + (tabled(recipe) && mastered(s, labor.knack(tab, recipe)) ? "сразу" : "своими руками") + "</small>" : "") + "</span>", "gold wide", !!Object.keys(miss).length || locked || done || hasOne(s, recipe) || (build && (s.zone || s.wave))) + "</footer></section>");
   }
   // Those who live here, and what is known of the others: a sign of life, but neither a name nor a trade.
   function folk() {
@@ -381,7 +381,7 @@ export function createPanel(g) {
   // What the gold button does: by hand at once, at a station so long as it takes him, see labor.js. Two quick taps are one.
   function make() {
     // What his hands know is there at once, all of it, wherever it is made, and he may tap as fast as he can.
-    const k = recipe, sure = (tabled(k) || labor.played(tab, k)) && mastered(s, k), now = performance.now(), quick = now - lately < (sure ? 120 : 260);
+    const k = recipe, cast = labor.played(tab, k), sure = (tabled(k) || cast) && mastered(s, labor.knack(tab, k)), now = performance.now(), quick = now - lately < (sure ? 120 : 260);
     lately = now;
     if (quick) return;
     if (hand) return void (hand = null);
@@ -391,9 +391,9 @@ export function createPanel(g) {
       return BUILDS[k].hand ? begin("make", k, 1, labor.handOf(k), set) : set();
     }
     // Everything else he makes himself on the table, part by part: of small things the first one, the others go fast then.
-    if (g.table?.has(k)) return g.table.open(k, n, tab);
-    if (!sure && !WHO[tab]) return begin("make", k, n, labor.handOf(k), () => { times = Math.max(1, times - 1); return g.craft(k, 1, tab); });
-    if (!sure && labor.ownOf(k)) { times = 1; return g.toil(tab, k, n); }
+    if (g.table?.has(k) && !cast) return g.table.open(k, n, tab);
+    if (!sure && !WHO[tab] && !cast) return begin("make", k, n, labor.handOf(k), () => { times = Math.max(1, times - 1); return g.craft(k, 1, tab); });
+    if (!sure && (cast || labor.ownOf(k))) { times = 1; return g.toil(tab, k, n); }
     const was = spots(k), got = g.craft(k, sure ? n : 1, tab);
     if (got) { finished(k, got, was, sure ? readyLine(k, got) : ""); render(); fly(); }
   }
