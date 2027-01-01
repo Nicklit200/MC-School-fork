@@ -5,9 +5,10 @@ import * as T from "three";
 import { Batch } from "./batch.js";
 import { stance } from "./brood.js";
 import { HOLD, LEAP } from "./chase.js";
+import { hold } from "./grasp.js";
 import { beast, infected } from "./models.js";
 
-const P = Math.PI, { sin, cos, abs, min, max, sign, atan2, acos, hypot, exp, random } = Math, clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ease = (t) => { const v = clamp(t); return v * v * (3 - 2 * v); };
+const P = Math.PI, { sin, cos, abs, min, max, sign, atan2, hypot, exp, random } = Math, clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ease = (t) => { const v = clamp(t); return v * v * (3 - 2 * v); };
 const EYE = 1.65, SIDES = [-1, 1];
 // Only the mirror sees what is behind him: it has a layer of its own, and whoever is there costs the large picture nothing.
 const BEHIND = 2, FRONT = 1, BACK = 1 << BEHIND;
@@ -21,22 +22,6 @@ const TORSO = 0, HEAD = 1, UP0 = 2, LOW0 = 3, UP1 = 4, LOW1 = 5, THIGH0 = 6, SHI
 const J = (i, x, y = 0, z = 0) => { want[i * 3] = x; want[i * 3 + 1] = y; want[i * 3 + 2] = z; };
 const jointsOf = (r) => [r.torso, r.head, r.arms[0].up, r.arms[0].low, r.arms[1].up, r.arms[1].low, r.legs[0].up, r.legs[0].low, r.legs[1].up, r.legs[1].low];
 function follow(b, k) { b.j ||= jointsOf(b.r); b.j.forEach((o, i) => { const q = o.rotation, n = i * 3; o.rotation.set(q.x + (want[n] - q.x) * k, q.y + (want[n + 1] - q.y) * k, q.z + (want[n + 2] - q.z) * k); }); }
-// A hand that holds something: shoulder and elbow follow from where it is. at: in the world, out: to which side the elbow points, in the same.
-function hold(arm, at, out, k) {
-  const { up, low, hand } = arm, body = up.parent, l1 = abs(low.position.y) || 0.27, l2 = (abs(hand.position.y) || 0.27) + 0.045;
-  N.copy(body.matrixWorld).invert();
-  A.copy(at).applyMatrix4(N).sub(up.position);
-  const far = clamp(A.length(), 0.14, l1 + l2 - 0.004), a = acos(clamp((l1 * l1 + far * far - l2 * l2) / (2 * l1 * far), -1, 1)), e = P - acos(clamp((l1 * l1 + l2 * l2 - far * far) / (2 * l1 * l2), -1, 1));
-  A.normalize();
-  B.copy(out).transformDirection(N).addScaledVector(A, -B.dot(A)).normalize();
-  // C: where the upper arm points, D: to which side the lower one bends.
-  C.copy(A).multiplyScalar(cos(a)).addScaledVector(B, sin(a)).normalize();
-  D.copy(A).addScaledVector(C, -A.dot(C)).normalize();
-  C.negate();
-  M.makeBasis(B.crossVectors(C, D).normalize(), C, D);
-  up.quaternion.slerp(Q.setFromRotationMatrix(M), k);
-  low.rotation.set(low.rotation.x + (-e - low.rotation.x) * k, 0, 0);
-}
 
 // ---------- his own arm ----------
 // Where fist and elbow are, as he sees them, for the left arm: at the grip, drawn back, and out. Mirrored it is the right one.
@@ -176,7 +161,7 @@ function createMirror(scene, glass, mild, fov = 54) {
 
 // ---------- all of it ----------
 // hand: makes one of his hands, see fog.js. bike: what he sits on, handlebar.js or cockpit.js: glass says where its mirror is.
-export function createRide({ scene, cam, feel, soft, hand, bike, gun = null, steady = false, mild = false, play = () => {} }) {
+export function createRide({ scene, cam, feel, soft, hand, bike, grasp, gun = null, steady = false, mild = false, play = () => {} }) {
   const engine = !!feel.engine, bits = createBits(scene), mirror = createMirror(scene, bike.glass, mild), crows = createCrows(scene, mild ? 8 : 13), wind = createWind(cam, mild ? 9 : 16), post = createSign(scene);
   let mob = null, lastM = 0, lean = 0, hit = 0, hitAt = 1, jerk = 0, fear = 0, down = null, looks = false, clock = 0, watcher = null, wolves = null, rush = 0, pedal = 0;
   // His arms with the elbow: they are only there for a blow.
@@ -215,6 +200,8 @@ export function createRide({ scene, cam, feel, soft, hand, bike, gun = null, ste
     const f = b.f, { r } = b, g = r.g, c = run.chase, dz = f.z - run.m, dx = run.x - f.x, did = f.do, n = f.n;
     layer(b, dz);
     // Whoever is dead falls as everybody does in the fog, only who was torn off at something has a picture of his own.
+    // The one who was over him sinks down right there.
+    if (f.state === "down" && b.upon) { const e = ease(b.sunk = min(1, b.sunk + dt * 3.2)); g.position.y = 0.1 * e; g.rotation.set(-0.5 * e, b.yaw, 1.45 * e * (f.side || 1)); J(TORSO, 0.3); J(HEAD, -0.3, 0, 0.3); J(UP0, -0.9, 0, -0.5); J(LOW0, -0.4); J(UP1, -0.9, 0, 0.5); J(LOW1, -0.4); follow(b, min(1, dt * 9)); return true; }
     if (f.state === "down" && did !== "smash") return false;
     b.idle += dt;
     // He lies there, and this one is over him.
@@ -329,24 +316,24 @@ export function createRide({ scene, cam, feel, soft, hand, bike, gun = null, ste
     }
     return true;
   }
-  // On his knees before the face of whoever lies there, wherever that one looks: bent down to him, both claws at his shoulders.
-  const ahead = new T.Vector3(), HOLDS = [[-0.24, -0.24, -0.42], [0.24, -0.24, -0.42]];
+  // On his knees before the face of whoever lies there, wherever that one looks: bent down to him, both claws at his shoulders, see grasp.js.
+  const ahead = new T.Vector3();
   function over(b, run, dt, now) {
-    const { r } = b, g = r.g, [L, R] = r.arms, u = (b.upon = min(1, (b.upon || 0) + dt * 5)), e = ease(u), big = b.look === "heavy" ? 1.22 : 1, w = sin(now * 23) * 0.03;
+    const { r } = b, g = r.g, has = run.held?.id === b.f.id || run.taken === b.f.id, e = ease((b.upon = min(1, (b.upon || 0) + dt * 4.5))), big = b.look === "heavy" ? 1.2 : 1, w = sin(now * 23) * 0.025;
     cam.updateMatrixWorld(true);
     ahead.set(0, 0, -1).applyQuaternion(cam.quaternion); ahead.y = 0; ahead.normalize();
-    // From where he was to where he wants to be.
-    const x = cam.position.x + ahead.x * 0.98 * big, z = cam.position.z + ahead.z * 0.98 * big;
-    g.position.set(mix(g.position.x, x, 0.25 + 0.75 * e), 0, mix(g.position.z, z, 0.25 + 0.75 * e));
+    const far = mix(1.16, 1, grasp.near) * big;
+    g.position.set(mix(g.position.x, cam.position.x + ahead.x * far, 0.2 + 0.8 * e), 0, mix(g.position.z, cam.position.z + ahead.z * far, 0.2 + 0.8 * e));
     b.yaw = atan2(-ahead.x, -ahead.z);
     g.rotation.set(0, b.yaw, w);
-    r.hips.position.y = mix(0.92, 0.52, e);
-    J(TORSO, 0.98 + w, 0, 0.06); J(HEAD, -0.98 + sin(now * 17) * 0.07, 0, 0.16 + w * 2);
+    // Down to him with his face, as low as he lies himself.
+    r.hips.position.y = mix(0.92, 0.36, e);
+    J(TORSO, 1.14 * e + w, 0, 0.06); J(HEAD, -1.1 * e + sin(now * 17) * 0.06, 0, 0.16 + w * 2);
     J(UP0, -1.7, 0, -0.2); J(LOW0, -0.3); J(UP1, -1.7, 0, 0.2); J(LOW1, -0.3);
-    J(THIGH0, -1.25, 0, -0.26); J(SHIN0, 1.95); J(THIGH1, -0.35, 0, 0.26); J(SHIN1, 1.72);
+    J(THIGH0, -1.5, 0, -0.3); J(SHIN0, 2.2); J(THIGH1, -0.9, 0, 0.3); J(SHIN1, 2.2);
     follow(b, 0.3 + 0.7 * e);
     g.updateMatrixWorld(true);
-    for (const [arm, at] of [[L, 1], [R, 0]]) hold(arm, E.set(...HOLDS[at]).applyMatrix4(cam.matrixWorld), away.set(0, -1, 0), 0.5 + 0.5 * e);
+    if (has) grasp.take(r);
   }
   // Each claw takes the shoulder on its own side, whichever way he sits.
   const near0 = (L, R, left, right, first) => { L.up.getWorldPosition(C); const l = C.x; R.up.getWorldPosition(C); return (first ? l < C.x : l >= C.x) ? left : right; };

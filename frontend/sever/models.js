@@ -630,6 +630,7 @@ export function item(k, picture = false) {
   if (k === "axe") handle(0.85).add("shiny", box, 0x8f9aa0, [0, 0.64, 0.09], [0.05, 0.15, 0.17]).add("shiny", box, 0xc5ced0, [0, 0.64, 0.2], [0.025, 0.26, 0.09]);
   if (k === "pick") { handle(0.9); for (let i = -3; i <= 3; i++) g.add("shiny", box, 0x7f8a90, [0, 0.72 - i * i * 0.016, i * 0.1], [0.06 - Math.abs(i) * 0.008, 0.08 - Math.abs(i) * 0.012, 0.115], [i * 0.2, 0, 0]); }
   if (k === "knife") g.add("wood", box, 0xd8b48a, [0, 0.02, 0], [0.055, 0.24, 0.075]).add("plain", torus, 0xb39a68, [0, 0.12, 0], [0.075, 0.095, 0.12], [P / 2, 0, 0]).add("shiny", box, 0x9aa6aa, [0, 0.32, 0.005], [0.024, 0.36, 0.09]).add("shiny", box, 0xd4dcde, [0, 0.31, 0.052], [0.012, 0.34, 0.03]).add("shiny", box, 0x9aa6aa, [0, 0.51, 0.02], [0.022, 0.1, 0.07], [0.55, 0, 0]);
+  if (k === "armyknife") return tool(k);
   if (k === "spear") { handle(1.7, 0.03); g.add("shiny", cone, 0xc4cbca, [0, 1.68, 0], [0.11, 0.3, 0.05]).add("plain", cyl, 0xb39a68, [0, 1.5, 0], [0.075, 0.12, 0.075]); }
   if (k === "fork") fork(g);
   if (k === "machete") g.add("plain", box, 0x33241b, [0, 0, 0], [0.045, 0.2, 0.06]).add("shiny", box, 0xc2ccd0, [0, 0.36, 0.015], [0.018, 0.54, 0.1]).add("shiny", box, 0xc2ccd0, [0, 0.63, 0.03], [0.018, 0.13, 0.1], [0.5, 0, 0]);

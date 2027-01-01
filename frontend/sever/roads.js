@@ -468,7 +468,8 @@ export function stepRun(run, input = {}, dt = RUN.step) {
   for (const f of run.near) {
     if (f.state === "down" || f.state === "past") continue;
     const away = f.z - run.m, fx = f.x, fz = f.z;
-    if (away < -1.1) { f.state = "past"; say(run, out, "past", f); continue; }
+    // Behind him, unless he has run right through him between two pictures.
+    if (away < -1.1 && (f.hit || gap(x0 - fx, fz - m0, run.x - fx, away) > f.r)) { f.state = "past"; say(run, out, "past", f); continue; }
     if (f.state === "hidden" && away <= feel.appear) { f.state = "seen"; say(run, out, "seen", f); }
     act(run, f, away, feel, dt, tell);
     if (f.state === "hidden") continue;

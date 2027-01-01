@@ -16,7 +16,7 @@ import { LIGHT, SOFT } from "./ramming.js";
 import { createRide } from "./chaseview.js";
 import { createGrasp } from "./grasp.js";
 
-const P = Math.PI, AIR = 0xaebcb4, WARM = new T.Color(0xffc77a), EYE = 1.65;
+const P = Math.PI, { sin } = Math, AIR = 0xaebcb4, WARM = new T.Color(0xffc77a), EYE = 1.65;
 const pick = (l) => l[Math.floor(rand() * l.length)], wob = (n) => (rand() - 0.5) * n;
 const canvas = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
 const puff = () => canvas(128, 128, (c, n) => { const g = c.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.35, "rgba(255,255,255,.45)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.fillRect(0, 0, n, n); });
@@ -239,10 +239,8 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
   // In the car he sits in the car.
   if (feel.car) { dash = createDash({ soft, hand, look: car?.look, kit: car?.kit, steady }); scene.add(dash.root, dash.beams, dash.pool, dash.bits); }
   if (bike) { bike.all.position.set(0, -0.3, -0.62); bike.all.scale.setScalar(1.12); cam.add(bike.all); }
-  const ride = ridden ? createRide({ scene, cam, feel, soft, hand, bike, gun, steady, mild, play }) : null;
-  // The hands of whoever has got him.
-  const grasp = createGrasp(cam, steady);
-  let pulled = 0;
+  // Whoever has got him holds him like this.
+  const grasp = createGrasp(cam, steady), ride = ridden ? createRide({ scene, cam, feel, soft, hand, bike, grasp, gun, steady, mild, play }) : null;
 
   // The grass he runs through, and everybody who comes out of the fog.
   const lawn = turf(road, { mild, back, deep: Math.min(64, feel.appear * 1.4) });
@@ -259,7 +257,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     loose.forEach((o, i) => { const g = new T.Group(), inner = new T.Group(); things(tools, [o], 77 + i * 13); faces += tools.build(inner); inner.position.set(-o.x, 0, o.z); g.position.set(o.x, 0, -o.z); g.add(inner); field.add(g); o.body = g; });
     field.updateMatrixWorld(true);
     for (const o of field.children) sights.push({ o, edge: new T.Box3().setFromObject(o).max.z, goal: false });
-    mob = createMob(scene, { kinds: run.kinds, fast: run.fast, wild: run.wild, most: (feel.bodies || feel.most) + 3, soft, far: feel.appear * 1.36, brute: engine ? 1.34 : ride ? 1.2 : 0, sign: !(car?.kit || hung)?.ram, own: ride?.own, need: ride?.need(run) });
+    mob = createMob(scene, { kinds: run.kinds, fast: run.fast, wild: run.wild, most: (feel.bodies || feel.most) + 3, soft, far: feel.appear * 1.36, brute: engine ? 1.34 : ride ? 1.2 : 0, sign: !(car?.kit || hung)?.ram, own: ride?.own, need: ride?.need(run), grasp });
     mob.size(tall);
     ride?.meet(run, mob, [root.children[0], dome, ...field.children]);
   }
@@ -426,13 +424,13 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     if (ride && !dead) fallen = Math.max(fallen, ride.move(run, dt, clock, { left, right }));
     // They pull him towards them, and his own hands are nowhere to be seen.
     const pull = grasp.move(dt, clock);
-    pulled += (pull - pulled) * Math.min(1, dt * 22);
-    if (pulled > 0.01) {
-      const way = grasp.dead ? 1 : 0.55, j = steady ? 0.25 : 1;
-      cam.rotation.x += pulled * (0.03 + way * 0.05) + Math.sin(clock * 41) * 0.007 * pulled * j; cam.rotation.z += pulled * (way * 0.07 + Math.sin(clock * 29) * 0.012) * j;
-      cam.position.z -= pulled * way * 0.1; cam.position.y -= pulled * way * 0.03;
-      left.visible = false; if (!blade.visible || grasp.dead) right.visible = false;
-      if (grasp.dead) blade.visible = false;
+    cam.position.y -= grasp.low;
+    if (pull) {
+      const near = grasp.near, way = 0.5 + 0.5 * near, j = steady ? 0.2 : 1;
+      cam.rotation.x += pull * (0.02 + near * 0.05 + (run.off ? 0.09 : 0)) + sin(clock * 41) * 0.007 * pull * j; cam.rotation.z += pull * (way * 0.06 + sin(clock * 29) * 0.012) * j;
+      cam.position.z -= pull * way * 0.06; cam.position.y -= pull * way * 0.03;
+      left.visible = false;
+      if (grasp.dead) blade.visible = right.visible = false;
     }
     mob?.move(run, dt, clock);
   }
@@ -454,7 +452,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     stab() { thrust = 1; grasp.free(); },
     hurt() { shake = 1; },
     // Somebody has got him, side: on which one he came. end: nothing can be done any more, and after CUT seconds the picture is cut off.
-    seize(f, side, end = false) { shake = 1; grasp.seize(f, side, end); },
+    seize(f, side, end = false) { shake = 1; grasp.seize(side, end, !!f && !ride && (f.do === "crawl" || f.do === "lie")); },
     release() { grasp.free(); },
     get gone() { return grasp.dead; },
     // The car, as long as he sits in it, see dash.js.

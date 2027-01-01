@@ -67,7 +67,8 @@ export const shotsFor = (n, bad) => Math.round(n * (bad ? 1 : CLEAN));
 export const skillLine = (s, k) => { const n = cleanOf(s, k); return '<p class="knack' + (n >= CLEANS ? " on" : "") + '">' + '<i></i>'.repeat(n) + "<u></u>".repeat(CLEANS - n) + "<span>" + (n >= CLEANS ? "Освоено: делаете сразу, без ошибок" : "Без ошибок " + n + " из " + CLEANS + ", потом делаете сразу") + "</span></p>"; };
 // What clean work is worth to him. "shots": more of them, "wear": it lasts longer, "more": one on top for every five of a small thing,
 // "left": one piece of the material is left over: the one there is most of.
-export const prizeOf = (k) => (ITEMS[k].slot === "gun" ? "shots" : ITEMS[k].wear ? "wear" : (ITEMS[k].max || 1) > 1 ? "more" : "left");
+// A knife for the road does what it does, clean or not: of that something is left over.
+export const prizeOf = (k) => (ITEMS[k].slot === "gun" ? "shots" : ITEMS[k].wear && ITEMS[k].slot !== "knife" ? "wear" : (ITEMS[k].max || 1) > 1 ? "more" : "left");
 export const leftOf = (k) => KITS[k]?.left || Object.entries(RECIPES[k].cost).sort((a, b) => b[1] - a[1])[0][0];
 // He has made it so often that he does it half in his sleep.
 export const DEFT = 3;

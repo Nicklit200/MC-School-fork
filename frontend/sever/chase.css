@@ -33,10 +33,13 @@
 /* Dead: for four tenths of a second he sees their hands, then the picture is cut off. Black, with the red of his own eyelids, and that goes out. */
 #run.taken .haze { opacity: 1; background: #050100; animation: taken 0.42s step-end both; }
 #run.taken .haze::before { opacity: 0; transition: none; }
-#run.taken .haze::after { opacity: 1; background: radial-gradient(ellipse at 50% 46%, #b3160a 0%, #6e0c05 24%, #2a0402 52%, #050100 82%); animation: lids 1.5s 0.42s cubic-bezier(0.2, 0.5, 0.3, 1) both; }
+#run.taken .haze::after { opacity: 0; background: radial-gradient(ellipse at 50% 46%, #b3160a 0%, #6e0c05 24%, #2a0402 52%, #050100 82%); animation: lids 1.5s 0.42s cubic-bezier(0.2, 0.5, 0.3, 1) forwards; }
 /* The knife: one white stroke through the picture. */
-#run .kit::before { content: ""; position: fixed; left: -10vw; top: 46vh; width: 120vw; height: max(5px, 1.9vh); opacity: 0; background: linear-gradient(90deg, #fff0 4%, #eafcff 42%, #fff 62%, #fff0 96%); transform: rotate(-24deg); box-shadow: 0 0 26px 7px #d8f4ff80; clip-path: polygon(0 50%, 60% 0, 100% 50%, 60% 100%); }
-#run.cut .kit::before { animation: cut 0.26s ease-out; }
+#run::after { content: ""; position: absolute; left: -12%; top: 47%; width: 124%; height: max(5px, 2.2vh); opacity: 0; pointer-events: none; background: linear-gradient(90deg, #fff0 4%, #eafcff 42%, #fff 62%, #fff0 96%); transform: rotate(-24deg); filter: drop-shadow(0 0 9px #c8f0ff); clip-path: polygon(0 50%, 60% 0, 100% 50%, 60% 100%); }
+#run.cut::after { animation: cut 0.26s ease-out; }
+/* The knife has to be pressed, but his face has to be seen: the button lies below it, where both thumbs get to. */
+#run .grip { top: auto; bottom: calc(var(--sb) + 6px); width: 104px; height: 104px; margin: 0 -52px; }
+#run .grip > svg:not(:first-child) { width: 36px; height: 36px; }
 @keyframes held { from { opacity: 0.72; } to { opacity: 1; } }
 @keyframes taken { from { background-color: transparent; } to { background-color: #050100; } }
 @keyframes lids { from { opacity: 1; } to { opacity: 0.16; } }

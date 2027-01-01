@@ -1,6 +1,6 @@
 // What he forges, files and drives together at the bench: see kits.js. The first number goes along the handle, the second down to him.
 // Everything is drawn as it is when it is done, show(0) takes it back: what glows is clay in his hands, see knead() in shapes.js.
-import { beat, clay, die, ends, flash, gone, hard, knead, mix, on, out, rings, sheen, smooth, span, star } from "./shapes.js";
+import { beat, clay, die, ends, flash, gone, hard, knead, mix, on, out, place, rings, sheen, smooth, span, star } from "./shapes.js";
 
 const P = Math.PI, { sin, cos, min, max, abs, sign, hypot, floor, exp } = Math;
 const TAPE = 0x2f6fb0, DARK = 0x14181b, IRON = 0x59666e, STEEL = 0xb4bec2, PALE = 0xc8d2d6, RED = 0xb8342a, BRASS = 0xd8b86a;
@@ -66,7 +66,71 @@ function shape(c, u, q) {
 const BODY = [[-0.122, -0.012, 0.02], [-0.105, -0.044, 0.03], [0, -0.042, 0.05], [0.2, -0.033, 0.1], [0.4, -0.042, 0.06], [0.462, -0.088, 0.05], [0.53, -0.128, 0.05], [0.64, -0.138, 0.06], [0.755, -0.112, 0.05], [0.8, -0.066, 0.02], [0.796, -0.036, 0.006], [0.64, -0.028, 0.006], [0.626, -0.01, 0.01], [0.626, 0.118, 0.02], [0.585, 0.142, 0.03], [0.5, 0.128, 0.04], [0.45, 0.082, 0.04], [0.4, 0.044, 0.05], [0.2, 0.034, 0.1], [0, 0.044, 0.05], [-0.105, 0.046, 0.03], [-0.122, 0.014, 0.02]];
 const JAW = [[0.6, 0, 0.004], [0.79, -0.004, 0.004], [0.806, 0.018, 0.014], [0.78, 0.06, 0.03], [0.71, 0.096, 0.03], [0.65, 0.112, 0.012], [0.6, 0.112, 0.006]], WHEEL = [0.532, 0.061], WIDE = 0.085, holes = () => [circle(-0.082, 0, 0.017, 18), box(0.49, 0.016, 0.574, 0.106, 0.008)];
 
+// ---------- the knife of the army ----------
+// A clipped point, teeth along the back, and an edge that is still rough: that one he grinds himself. From the guard to the tip, [along, down].
+const K0 = 0.112, TIPK = [0.53, 0.016], SPINE = [[K0, -0.034], [0.34, -0.0365], [0.366, -0.0345], [0.45, -0.0125], TIPK], CUTK = smooth([[K0, 0.04], [0.2, 0.0435], [0.32, 0.0465], [0.41, 0.044], [0.475, 0.0345], [0.512, 0.0235], TIPK], 30);
+const WHET = [0.16, 0.26, 0.36, 0.44, 0.5].map((a) => [a, on(CUTK, a)[1] - 0.004]), TEETH = Array.from({ length: 7 }, (_, i) => 0.158 + i * 0.0245);
+// A strip along the edge, so wide from it towards the middle.
+const rim = (wide, out = 0) => [...CUTK.map(([a, b]) => [a, b + out]), ...CUTK.map(([a, b], i) => [a - 0.012 * (i / 30), b - wide * (1 - 0.55 * (i / 30) ** 3)]).reverse()];
+
 export const KIT = {
+  // ---------------------------------------------------------------- dark steel, rings of leather, a green cord, and the whetstone
+  armyknife: {
+    where: "forge", scale: 590, at: [-84, -18], show: "roll", held: true, left: "rope",
+    parts: [
+      {
+        id: "blade", name: "Клинок", at: [124, 118, -3], from: [0.16, 0], sound: "steel", act: "settle",
+        draw(o) {
+          // The tang goes through the whole handle.
+          o.slab("shiny", 0x6d7a82, box(-0.128, -0.011, 0.13, 0.011, 0.003), 0.013, { bevel: 0.002 });
+          o.slab("shiny", 0x4b565d, [...SPINE.map(([a, b]) => [a, b, 0.002]), ...CUTK.slice(0, -1).reverse().map(([a, b]) => [a, b])], 0.0225, { bevel: 0.0055, steps: 3, fine: 0.02, worn: 0.5, ink: steel(5, { turn: 0.2, many: 20, deep: 0.3 }) });
+          for (const a of TEETH) o.slab("shiny", 0x59656d, [[a - 0.0115, -0.032], [a - 0.0035, -0.0495, 0.001], [a + 0.0115, -0.032]], 0.0205, { bevel: 0.0035, steps: 2, worn: 0.8 });
+          // A groove along its middle, and the number they have struck into it.
+          o.mark(0x1f272b, box(0.142, -0.0105, 0.338, 0.0035, 0.006), 0.0225).mark(0x7d8b93, box(0.146, 0.0022, 0.334, 0.0042, 0.001), 0.0229);
+          for (let i = 0; i < 4; i++) o.line(0x2a3338, [0.124 + i * 0.0042, -0.0075], [0.124 + i * 0.0042, 0.0005], 0.0011, 0.0228);
+          scratches(o, 6, [0.17, -0.027, 0.33, -0.014], 0.0226, 4);
+          o.own("edge", [0.3, 0.036, 0]).slab("shiny", 0xe2ebef, rim(0.0135, 0.0006), 0.0155, { bevel: 0.0045, steps: 2, worn: 0, ink: steel(2, { turn: 1.2, many: 46, deep: 0.2 }) });
+          o.own("_dull", [0.3, 0.036, 0]).slab("metal", 0x5d686f, rim(0.0165, 0.0026), 0.0205, { bevel: 0.004, steps: 2 });
+          star(o, "_glint", 0.47, 0.03, 0.03);
+        },
+      },
+      {
+        id: "grip", name: "Рукоять", at: [-226, 96, 4], from: [-0.24, 0], sound: "wood", act: "slip",
+        draw(o) {
+          // Ring beside ring of leather, pressed together, between two pieces of steel.
+          const n = 13, r = [[-0.1, 0, 0.001], [-0.1, 0, 0.0265]];
+          for (let i = 0; i < n; i++) { const a = -0.1 + (i * 0.186) / n, w = 0.186 / n, k = 0.0305 - 0.0022 * cos((i / (n - 1)) * 2 * P); r.push([a + w * 0.12, 0, k], [a + w * 0.88, 0, k], [a + w, 0, k - 0.0032]); }
+          r.push([0.086, 0, 0.001]);
+          o.skin("plain", 0xffffff, rings(r, 16), { tone: (i) => { const q = floor((i - 2) / 3) % 3, v = (i - 2) % 3 === 2 ? 0.42 : 1, c = [lin(0x7c5233), lin(0x5f3b23), lin(0x8a6040)][max(0, q)]; return c.map((x) => x * v); }, worn: 0.2 });
+          o.slab("shiny", 0x98a4ab, [[0.084, -0.066, 0.012], [0.104, -0.066, 0.008], [0.104, 0.074, 0.008], [0.084, 0.074, 0.012]], 0.046, { bevel: 0.007, steps: 3, fine: 0.02, worn: 1, ink: steel(3, { turn: 1.5, many: 30 }) });
+          o.skin("shiny", 0x98a4ab, rings([[-0.136, 0, 0.001], [-0.136, 0, 0.02], [-0.13, 0, 0.0285], [-0.112, 0, 0.0305], [-0.1, 0, 0.0285], [-0.1, 0, 0.001]], 16), { worn: 0.8 });
+        },
+      },
+      {
+        id: "cord", name: "Верёвка", at: [-258, -74, 0], from: [0, 0.08], sound: "cloth", act: "rest",
+        draw(o) {
+          const q = o.own("_roll", [0, 0, 0]);
+          for (let i = 0; i < 3; i++) q.wire("plain", [0x6d7a45, 0x5a6638, 0x788650][i], Array.from({ length: 31 }, (_, k) => { const w = (k / 30) * 2 * P; return [(i - 1) * 0.009, cos(w) * (0.052 + i * 0.006), sin(w) * (0.046 + i * 0.006)]; }), 0.0062, 6);
+        },
+        then: { do: "wind", text: "Обмотайте рукоять", what: "rope", path: [[-0.082, 0], [0.066, 0]], r: [0.0335, 0.0335], turns: 4, thick: 0.0105, hex: 0x64713f },
+      },
+    ],
+    last: {
+      do: "rub", text: "Наточите клинок", tool: "stone", on: "blade", path: WHET, times: 2, x: -0.014,
+      show(u, c) {
+        if (ends(c, u)) return;
+        // The rough iron goes off from the guard to the tip, under it the edge is white.
+        const far = min(1, u * 1.04), glint = c.own("_glint");
+        c.go(c.own("_dull"), far, [[K0 - 0.01, 0.03], [0.56, 0.03]]); gone(c, "_dull", far >= 1);
+        c.grow(glint, 0);
+        if (!c.live) return;
+        if (u < 1) { if (c.tool) { c.sparks(c.tool[0] + 0.02, c.tool[1] + 0.02, 2); } return; }
+        c.play("tool-ring");
+        c.move(0.36, (v) => { const [a, b] = place(CUTK, 0.03 + 0.95 * v); c.slide(glint, a - 0.47, b - 0.03); c.grow(glint, 1.2 * sin(P * min(1, v * 1.02)) ** 0.6); c.spin(glint, v * 0.9); }, () => c.grow(glint, 0));
+      },
+    },
+  },
+
   // ---------------------------------------------------------------- a bar that glows, a dark handle, three blows
   machete: {
     where: "forge", scale: 450, at: [10, -10], show: "roll", held: true, left: "ingot",

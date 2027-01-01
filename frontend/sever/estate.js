@@ -34,7 +34,7 @@ export const PARTS = {
   ] },
   smeltery: { name: "Плавильня", folk: "smelter", levels: [
     { name: "Печь", say: "Печь в кирпичной нише и наковальня", at: "bench", cost: { stone: 12, iron: 3 }, gives: [["fire", "Слитки, сталь, части оружия"], ["sword", "Мачете, лом, каска"]], marks: ["build:furnace"], goal: ["build:furnace"] },
-    { name: "Плавильня", say: "Кирпич, труба и новая печь", who: "smelter", cost: { steel: 6, stone: 16, copperbar: 4, coal: 6 }, gives: [["fire", "Титан"]], goal: ["up:furnace"] },
+    { name: "Плавильня", say: "Кирпич, труба и новая печь", who: "smelter", cost: { steel: 6, stone: 16, copperbar: 4, coal: 6 }, gives: [["fire", "Титан"], ["sword", "Армейский нож"]], goal: ["up:furnace"] },
     { name: "Большая плавильня", say: "Печь до потолка, ковш и кран", who: "smelter", town: true, cost: { stone: 16, ingot: 12, plank: 12, bolts: 6, steel: 2 }, gives: [["fire", "Бронеплиты"], ["craft", "Заказы на пятую часть дешевле"]], marks: ["build:smeltery"], goal: ["build:smeltery"] },
   ] },
   store: { name: "Склад", levels: [

@@ -21,7 +21,8 @@ function alarm() {
 // How near somebody has to be to be drawn at all: before that the fog has swallowed him. brute: for somebody with an engine the big
 // ones are what counts: so much taller they are than the others then, and red. sign: and they have a sign over their heads.
 // own: on a ride somebody else says who can be seen and how he holds himself, see chaseview.js. need: how many of each kind there are then at once.
-export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far = 36, quick = null, brute = 0, sign: marked = false, own = null, need = null }) {
+// grasp: how one of them holds the hero, see there.
+export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far = 36, quick = null, brute = 0, sign: marked = false, own = null, need = null, grasp = null }) {
   const free = new Map(), all = [], red = new Map(), alert = brute && marked ? alarm() : null;
   const tint = (m) => { if (!red.has(m)) { const q = m.clone(); q.onBeforeCompile = m.onBeforeCompile; q.customProgramCacheKey = m.customProgramCacheKey; q.color?.setRGB(1.75, 0.62, 0.46); red.set(m, q); } return red.get(m); };
   function grow(look) {
@@ -76,7 +77,7 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
     if (!b) return null;
     b.f = f;
     f.body = b;
-    b.up = b.fall = b.push = b.slip = b.lean = b.swing = b.fly = b.still = b.lies = 0;
+    b.up = b.fall = b.push = b.slip = b.lean = b.swing = b.fly = b.still = b.lies = b.upon = b.sunk = 0;
     b.seen = false;
     b.x = f.x;
     b.yaw = facing(f, null);
@@ -124,7 +125,7 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
     const lunge = held ? 1 : grabs && !down ? clamp((5.4 - away) / 4, 0, 1) : 0;
     if (down) b.fall = min(1, b.fall + dt * 2.7);
     const e = b.fall * b.fall, s = sin(b.phase), c = cos(b.phase), w = b.swing, breath = sin(b.idle * 1.7) * 0.02, [L, R] = r.arms, [l1, l2] = r.legs;
-    if (f.look === "leaper" && b.look === "leaper") {
+    if (f.look === "leaper" && b.look === "leaper" && !held) {
       // On all fours, see brood.js. In the air he is as high as a man's chest.
       const how = down ? "lie" : { aim: "coil", pounce: "leap", sprawl: "lie" }[did] || "", u = down ? 0.5 : did === "aim" ? min(1, f.t / f.sign) : did === "pounce" ? min(1, f.t / WILD.air) : 0.5;
       stance("leaper", r, { do: how, u, idle: b.idle, phase: b.phase, move: 0 });
@@ -150,7 +151,7 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
     b.lean += (lean - b.lean) * min(1, dt * 8);
     r.torso.rotation.set(b.lean, s * (runs ? 0.26 : 0.12) * w, sin(b.idle * 0.9 + f.turn) * 0.05);
     // Eyes and hands stay on the hero although the body goes its own way.
-    const look = awake && !down ? clamp(atan2(dx, max(0.5, away)) - b.yaw, -0.9, 0.9) : 0;
+    const look = held ? 0 : awake && !down ? clamp(atan2(dx, max(0.5, away)) - b.yaw, -0.9, 0.9) : 0;
     r.head.rotation.set(nod, look, tilt * (1 - lunge * 0.6));
     // ---------- arms ----------
     const claw = sin(b.idle * 9) * 0.14 * lunge, near = dx > 0 ? 1 : -1, pump = runs && !grabs ? 1 : 0;
@@ -195,7 +196,8 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
       return;
     }
     const x = f.x + b.slip * max(0, b.push - 0.4) * 1.8;
-    if (held) { g.position.set(run.x + sin(clock * 31) * 0.02, 0, -run.m - 0.98); g.rotation.set(0.06 + sin(clock * 23) * 0.03, 0, 0); return; }
+    // His face right before the face of the hero, and both hands on him.
+    if (held) { const q = grasp?.near || 0; g.position.set(run.x + sin(clock * 31) * 0.02, 0.02 * q - (grasp?.low || 0), -run.m - mix(0.98, 0.8, q)); g.rotation.set(0.06 + 0.12 * q + sin(clock * 23) * 0.03, 0, 0); if (grasp) { g.updateMatrixWorld(true); grasp.take(r); } return; }
     if (did === "crawl" && !down) { g.position.set(x - sin(b.yaw) * 0.9, 0.17 + abs(s) * 0.03, -f.z - cos(b.yaw) * 0.9); g.rotation.set(1.42, b.yaw, sin(b.phase) * 0.06); return; }
     // On his back like the others who have been lying here for long. Then he sits up, and stands.
     const flat = did === "lie" ? 1 : did === "rise" ? 1 - ease(clamp(f.t / 0.9, 0, 1)) : 0;
@@ -221,7 +223,8 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
         if (f && f.z < run.m - (own ? 34 : 6)) give(b);
         if (b.sign) b.sign.visible = false;
         if (!b.f) { shade.setMatrixAt(i, NONE); glow[i * 2] = glow[i * 2 + 1] = 0; continue; }
-        if (own) own.put(b, run, dt, clock); else put(b, run, dt, clock, has(run, f));
+        // Whoever is dead falls here as everybody does, also when somebody else says how he has held himself before.
+        if (!own || !own.put(b, run, dt, clock)) put(b, run, dt, clock, has(run, f));
         // Never smaller than a thumb nail in the picture, however far he is, and gone when it is too late for it.
         const off = f.z - run.m;
         if (b.sign && brute && f.state !== "down" && off > 3) { const k = max(0.8, off * 0.056) * (1 + 0.07 * sin(clock * 9)); b.sign.visible = true; b.sign.scale.set(k, k, 1); b.sign.position.set(b.r.g.position.x, 1.95 * brute + k * 0.55, b.r.g.position.z); b.sign.material.opacity = clamp((off - 3) / 6, 0, 1); }
