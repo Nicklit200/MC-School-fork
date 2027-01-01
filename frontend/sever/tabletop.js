@@ -13,7 +13,7 @@ import { lives } from "./people.js";
 import { attempt, bounty, bring, produce, taught } from "./stock.js";
 import { shotsOf } from "./guns.js";
 import { knows, seek } from "./prints.js";
-import { PARTS, deft, did, doneOf, has, keep, known, learned, leftOf, nameOf, next, prizeOf, shotsFor, stateOf, twice, word } from "./table.js";
+import { CLEANS, PARTS, cleanOf, deft, did, doneOf, has, keep, known, learned, leftOf, mastered, nameOf, next, prizeOf, shotsFor, stateOf, twice, word } from "./table.js";
 import { KITS } from "./kits.js";
 import { FINGER, createGestures } from "./gestures.js";
 import { rareOf } from "./rarity.js";
@@ -616,13 +616,13 @@ export function createTable(g) {
       // Only now he pays for it, and only now it is his.
       const prize = prizeOf(k), w = prize === "shots" ? shotsFor(shotsOf(s, k), bad) : prize === "wear" ? shotsFor(ITEMS[k].wear, bad) : undefined, got = produce(s, k, times, w);
       if (!got || got === "full") { phase = "last"; g.say(got ? g.nowhere() : "Не хватает деталей"); return shut(); }
-      given = { ...got, clean: !bad, w, before: learned(s, k) };
+      given = { ...got, clean: !bad, w, before: learned(s, k), knew: mastered(s, k) };
       // Clean work leaves something over: a piece of the material, or one on top for every five.
       if (!bad && prize === "left") given.left = gift(leftOf(k), 1) && leftOf(k);
       if (!bad && prize === "more") { given.more = Math.floor(got.n / 5); if (given.more && !gift(k, given.more)) given.more = 0; }
       // And what his trained hand has got out of it besides.
       given.top = bounty(s, k, times)[0];
-      if (did(s, k) && lives(s, "gunsmith")) s.watched = k;
+      if (did(s, k, bad) && lives(s, "gunsmith")) s.watched = k;
       g.gainXp(taught(k, got.n));
       // For the story it counts at once. What the story says to it he hears when he has got up, see changed().
       note(s, "craft:" + k, got.n);
@@ -659,14 +659,16 @@ export function createTable(g) {
     // What is made in a moment needs no page of its own: that it is ready, how many there are, and he is back in the window.
     const small = kit && rareOf(k) < 3;
     // What clean work has brought him, in words.
-    const gain = () => (given.clean ? '<p class="clean">Без ошибок' + ({ wear: ": на 15% прочнее", left: given.left ? ". Осталось: " + ITEMS[given.left].name.toLowerCase() : "", more: given.more ? ": ещё " + given.more + " сверху" : "" }[prizeOf(k)] || "") + "</p>" : "") + (given.top ? '<p class="clean">' + (given.top.k === k ? "Мастер: ещё " + given.top.n + " сверху" : "Мастер сберёг: " + ITEMS[given.top.k].name.toLowerCase()) + "</p>" : "");
+    // So many times of three, and then that he need not sit at the table for it again.
+    const counted = () => (given.knew || !given.clean ? "" : mastered(s, k) ? " Освоено: дальше делаете сразу." : " " + cleanOf(s, k) + " из " + CLEANS + ".");
+    const gain = () => (given.clean ? '<p class="clean">Без ошибок' + ({ wear: ": на 15% прочнее", left: given.left ? ". Осталось: " + ITEMS[given.left].name.toLowerCase() : "", more: given.more ? ": ещё " + given.more + " сверху" : "" }[prizeOf(k)] || "") + (counted() && "." + counted()) + "</p>" : "") + (given.top ? '<p class="clean">' + (given.top.k === k ? "Мастер: ещё " + given.top.n + " сверху" : "Мастер сберёг: " + ITEMS[given.top.k].name.toLowerCase()) + "</p>" : "");
     const above = () => (given.more || 0) + (given.top?.k === k ? given.top.n : 0);
-    function tally() { const w = $(".prize"), sum = given.n + above(); w.innerHTML = "<h1>" + ITEMS[k].name + (sum > 1 ? ": " + sum : " " + isReady(k)) + "</h1>" + (given.more || given.left || given.top || prizeOf(k) === "wear" ? gain() : ""); w.hidden = false; void w.offsetWidth; w.classList.add("on"); }
+    function tally() { const w = $(".prize"), sum = given.n + above(); w.innerHTML = "<h1>" + ITEMS[k].name + (sum > 1 ? ": " + sum : " " + isReady(k)) + "</h1>" + (given.more || given.left || given.top || counted() || prizeOf(k) === "wear" ? gain() : ""); w.hidden = false; void w.offsetWidth; w.classList.add("on"); }
     function card() {
       const it = ITEMS[k], t = twice(s, k), master = lives(s, "gunsmith") ? FOLK.gunsmith.name : "Оружейник", w = $(".prize"), more = room(k), now = learned(s, k);
       if (kit) {
         w.innerHTML = "<h1>" + it.name + (given.n > 1 ? ": " + given.n : " " + isReady(k)) + "</h1>" + (gain() || "<p>Ошибок: " + bad + "</p>") + '<div><button data-t="have" class="gold">Забрать</button></div>';
-      } else w.innerHTML = "<h1>" + it.name + (it.she ? " готова" : " готов") + "</h1><p" + (given.clean ? ' class="clean">Без ошибок: на 15% прочнее' : ">Ошибок: " + bad + ". Без них было бы на 15% прочнее") + "</p>" + (t && !given.before ? "<p>" + pips(t) + (now ? master + " теперь соберёт " + (it.she ? "её" : "его") + " сам" : master + " сможет собирать сам: " + t[0] + " из " + t[1]) + "</p>" : "") +
+      } else w.innerHTML = "<h1>" + it.name + (it.she ? " готова" : " готов") + "</h1><p" + (given.clean ? ' class="clean">Без ошибок: на 15% прочнее' + (counted() && "." + counted()) : ">Ошибок: " + bad + ". Без них было бы на 15% прочнее") + "</p>" + (t && !given.before ? "<p>" + pips(t) + (now ? master + " теперь соберёт " + (it.she ? "её" : "его") + " сам" : master + " сможет собирать сам: " + t[0] + " из " + t[1]) + "</p>" : "") +
         '<div><button data-t="have" class="gold">Забрать</button>' + (more && more !== "full" ? '<button data-t="again">Собрать ещё</button>' : "") + "</div>";
       w.hidden = false;
       void w.offsetWidth;
@@ -916,7 +918,8 @@ export function createTable(g) {
   // ---------- what the game asks ----------
   let asked = 0;
   return {
-    has, open,
+    // Once his hands know it there is no table for it any more.
+    has: (k) => has(k) && !mastered(s, k), open,
     // What the button says when something of it lies there already.
     begun: (k) => { const o = has(k) && stateOf(s, k); return o && o.n ? "Продолжить, " + o.n + " из " + PARTS[k].length : ""; },
     get on() { return !!on; },

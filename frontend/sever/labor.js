@@ -7,6 +7,7 @@ import { built, hasOne, put, staffed, sumOf, take, missing } from "./inventory.j
 import { arrange, attempt, bounty, bring, most, stow } from "./stock.js";
 import { isGun } from "./guns.js";
 import { brisk } from "./skills.js";
+import { mastered } from "./table.js";
 
 // ---------- the numbers ----------
 // Seconds for one piece by hand: two of them, for these a little more or less.
@@ -32,6 +33,8 @@ export const isFire = (t) => FIRE.includes(t);
 // What burned before there was such a game burns down as it was.
 export const played = (t, k) => t === "furnace" || t === "smeltery" || ((t === "saw" || t === "sawmill") && /plank$/.test(k));
 export const burns = (t, q) => isFire(t) && !q.own;
+// Does it lie there until he comes? Not in the fire, once he can do it in his sleep.
+const waitsFor = (s, t, k) => played(t, k) && !(isFire(t) && mastered(s, k));
 
 // ---------- what lies at a station ----------
 // The stove belongs to the house and is no building of his.
@@ -79,8 +82,8 @@ export function refuses(s, t, k) {
 export function start(s, t, k, n = 1) {
   if (!(n >= 1) || refuses(s, t, k)) return false;
   const b = desk(s, t), old = b.mine;
-  if (old?.k === k) { old.n = Math.min(MANY, old.n + n); if (played(t, k)) old.own = 1; return true; }
-  const mine = { k, n: Math.min(MANY, Math.floor(n)), done: 0, t: 0, ...(played(t, k) ? { own: 1 } : {}) };
+  if (old?.k === k) { old.n = Math.min(MANY, old.n + n); if (waitsFor(s, t, k)) old.own = 1; return true; }
+  const mine = { k, n: Math.min(MANY, Math.floor(n)), done: 0, t: 0, ...(waitsFor(s, t, k) ? { own: 1 } : {}) };
   // The old one goes first: its material may be what the new one needs.
   if (old) drop(s, t);
   if (!fetch(s, mine)) return false;

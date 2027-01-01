@@ -3,7 +3,7 @@
 // how long, and what is missing. What an order costs and how the masters work comes from works.js, what his own work costs
 // him from labor.js, how it looks is in orders.css.
 import { gradeTag } from "./rarity.js";
-import { PARTS as GUNPARTS, stateOf as onTable } from "./table.js";
+import { PARTS as GUNPARTS, has as tabled, mastered, skillLine, stateOf as onTable } from "./table.js";
 import { BUILDS, FOLK, ITEMS, RECIPES, madeAt } from "./data.js";
 import { built, count, replaced, sumOf } from "./inventory.js";
 import { glyph } from "./icons.js";
@@ -113,11 +113,11 @@ export function createOrders(g) {
     const many = (v) => (pieces(k, v) > 1 ? ", " + pieces(k, v) : ""), less = Object.keys(r.cost).some((i) => cheap[i] < r.cost[i] * n), small = (text) => (text ? "<small>" + text + "</small>" : "");
     // His own hands. A weapon has no time: he puts it together himself. What waits half done here goes on with this button. As long as
     // nobody does it for him yet, this is the golden one.
-    const made = !!GUNPARTS[k], laid = made ? onTable(s, k).n : 0, goes = begun && !labor.burns(t, begun) && begun.k === k, self = labor.played(t, k), lesson = works.lesson(s, k), mine = home && !lesson ? "teal" : "gold wide", own1 = locked || r.order ? "" : goes ? btn("order:go", "<span>Продолжить" + small(labor.count(begun) + (self ? "" : ", " + secs(labor.rest(begun, s)))) + "</span>", mine) : btn("make", "<span>" + (laid ? "Продолжить, " + laid + " из " + GUNPARTS[k].length : gun ? "Собрать" : DO[t] || "Сделать") + many(mineN) + small(gun || !can ? "" : begun && begun.k !== k && !made ? "вместо: " + low(ITEMS[begun.k].name) : self || made ? "своими руками" : secs(labor.takes(s, k, mineN))) + "</span>", mine, !can);
+    const made = !!GUNPARTS[k], laid = made ? onTable(s, k).n : 0, goes = begun && !labor.burns(t, begun) && begun.k === k, self = labor.played(t, k) && !mastered(s, k), lesson = works.lesson(s, k), mine = home && !lesson ? "teal" : "gold wide", own1 = locked || r.order ? "" : goes ? btn("order:go", "<span>Продолжить" + small(labor.count(begun) + (self ? "" : ", " + secs(labor.rest(begun, s)))) + "</span>", mine) : btn("make", "<span>" + (laid ? "Продолжить, " + laid + " из " + GUNPARTS[k].length : gun ? "Собрать" : DO[t] || "Сделать") + many(mineN) + small(gun || !can ? "" : begun && begun.k !== k && !made ? "вместо: " + low(ITEMS[begun.k].name) : self || made ? "своими руками" : secs(labor.takes(s, k, mineN))) + "</span>", mine, !can);
     const put = home ? btn("order:put", "<span>Заказать" + many(m) + small(lesson ? "сначала сами: " + lesson[0] + " из " + lesson[1] : works.span(p.sec) + (less ? ", дешевле" : "")) + "</span>", (lesson ? "teal" : "gold wide") + (no || s.count["once:order"] ? "" : " first"), !!no || !!s.wave) : "";
     // Beside the order: so many of it always lie ready, if he says so once.
     const kept = works.kept(s, k), keep = home && works.piles(k) && works.able(s, k) && !lesson ? btn("order:keep", "<span>" + (kept || (n > 1 ? pieces(k, n) : works.STOCK)) + small(kept ? "держит" : "держать") + "</span>", "keep" + (kept ? " on" : "")) : "";
-    return '<section class="plan make' + (home || hall ? " hall" : "") + (word ? " told" : "") + '"><div class="blue">' + art(k) + "<h2>" + it.name + "</h2><small>" + (answer(k) || [gradeTag(k), r.n > 1 && num(r.n, "штука", "штуки", "штук") + " за раз", facts(k)].filter(Boolean).join(", ")) + "</small>" + have(k) + pin(k) + "</div>" + tale(k) + mats + word + dial + (own1 + put ? "<footer" + (keep ? ' class="trio">' : ">") + own1 + put + keep + "</footer>" : "") + "</section>";
+    return '<section class="plan make' + (home || hall ? " hall" : "") + (word ? " told" : "") + '"><div class="blue">' + art(k) + "<h2>" + it.name + "</h2><small>" + (answer(k) || [gradeTag(k), r.n > 1 && num(r.n, "штука", "штуки", "штук") + " за раз", facts(k)].filter(Boolean).join(", ")) + "</small>" + have(k) + pin(k) + "</div>" + tale(k) + ((tabled(k) || labor.played(t, k)) && !locked && !r.order && hands !== false ? skillLine(s, k) : "") + mats + word + dial + (own1 + put ? "<footer" + (keep ? ' class="trio">' : ">") + own1 + put + keep + "</footer>" : "") + "</section>";
   }
 
   // ---------- the page about the work ----------
