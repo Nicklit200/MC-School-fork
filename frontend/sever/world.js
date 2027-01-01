@@ -413,7 +413,7 @@ export function createWorld(scene, s, arrive) {
     if (!fill.got) for (const [k, x, z] of q.guard) foe(k, q.at[0] + x, q.at[1] + z, { guard: true });
   }
   plan.length = 0;
-  // To the wood and the quarry he walks: what he rides comes along only when he has been further out on the same outing.
+  // What he has come on waits where one comes in. Before he has a bicycle he walks to the wood and to the quarry.
   if (zone && !place) { const ride = s.cycle?.out && waiting(s); if (ride && ride.t !== "truck") add(ride.t, spots[0][0] + 1.6, spots[0][1] + 0.4, 0.6, { built: ride, store: ride, name: BUILDS[ride.t].name }); }
   // Doors somebody knocks at from inside, and who or what is behind them.
   const taps = furnish({ s, zone, place, root, objects, spawns, add, start: spots[0], edge, odd });

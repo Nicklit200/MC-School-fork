@@ -91,7 +91,6 @@
 /* Why he does not get there yet. */
 .view-map .plan > .why { display: flex; align-items: center; gap: 0.4em; padding: 2px 0; font-size: 0.93em !important; line-height: 1.2 !important; letter-spacing: -0.01em; color: #ffcf9a; }
 .view-map .why svg { flex: none; width: 1.45em; height: 1.45em; }
-.view-map .tiles .art { width: 2.3em; height: 2em; }
 /* Only while the map is open: the window keeps its name when it closes. */
 .view-map:not([hidden]) ~ #toast { bottom: auto; top: max(10px, var(--st)); }
 /* The way out of the map, over its card or, without one, in the corner. */

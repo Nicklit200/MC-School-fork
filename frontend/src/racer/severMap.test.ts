@@ -111,11 +111,10 @@ describe('Sever map: what it says', () => {
     expect([d.why, d.button?.dataset.op]).toEqual(['Сначала дорога до бора: 0%', 'place:1:pine1'])
   })
 
-  it('says for every place far out what he needs in one line, and for the bicycle all it takes', () => {
+  it('says for every place far out what he needs in one line, and nothing else', () => {
     const s = game(), { card } = desk(s, [3])
     let c = card()
-    expect([!!c.e.querySelector('.far'), c.why, c.e.querySelectorAll('.tiles i[aria-label]').length, c.button]).toEqual([true, 'Нужен велосипед', 10, null])
-    expect([...c.e.querySelectorAll('footer button')].map((e) => e.getAttribute('data-op'))).toEqual(['place:1:pine1'])
+    expect([c.name, c.why, c.e.querySelectorAll('.tiles, footer').length, c.text]).toEqual(['Грузовое депо', 'Нужен велосипед', 0, 'СложноГрузовое депоНужен велосипед'])
     c = card(4)
     expect([c.name, c.why, c.button, c.text]).toEqual(['Тихая ферма', 'Нужен мотоцикл', null, 'СреднеТихая фермаНужен мотоцикл'])
     c = card(8)

@@ -67,13 +67,6 @@ export function addTrunk(s) {
   return true;
 }
 
-// ---------- the road to the airfield ----------
-// What it takes, and what of it is there: a list with ticks.
-export const airway = (s) => [
-  [!!built(s, "garage"), "Гараж"],
-  [!!built(s, "moto"), "Мотоцикл"],
-];
-
 // ---------- where he works ----------
 // In the yard: where he stands, what he looks at, and what his hands do there, see workshop.js. lvl: from which level on, or only
 // up to which. moto: only when it is there.

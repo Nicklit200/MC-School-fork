@@ -31,6 +31,8 @@ i.ware { background: #0c15134d; border-color: #ffffff0a; }
 
 /* His inventory: in the first row both hands, and beyond a gap the holster and the belt. */
 .kit .hands .at-gun { grid-column: 4; }
+/* Every line counts here: that the box of what he rides comes below has to be seen without rolling. */
+.window .kit .shelf + .shelf { margin-top: max(calc(var(--u) * 0.4), 3px); padding-top: max(calc(var(--u) * 0.4), 3px); }
 .goods .bin { scrollbar-width: none; }
 .goods .bin::-webkit-scrollbar { display: none; }
 .kit header > span { white-space: nowrap; }
