@@ -242,6 +242,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .cells { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
 .window .cells { grid-template-columns: repeat(5, var(--cell)); }
 .window .store:not(.stock) .cells { grid-template-columns: repeat(5, minmax(var(--cell), 1fr)); }
+/* The words below the cells never make the box wider than its cells: a long line would push half the window off the screen. */
+.window .store:not(.stock) > .note { width: 0; min-width: 100%; }
 .cell { position: relative; aspect-ratio: 1; background: #0c1513a8; border: 1px solid #ffffff12; width: 100%; }
 .cell:hover:not(:disabled) { background: #1a2a27b8; }
 .cell .art { width: 82%; height: 82%; }
@@ -663,9 +665,10 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .worth .art { flex: none; width: 1.7em; height: 1.5em; }
 .worth b { font-weight: 500; color: #8fe6a0; white-space: nowrap; }
 .worth li:nth-child(2) b { color: #ff8b6e; }
-/* The storehouse: the shelves get all the room there is, and a round button for every kind of thing stands beside them. */
+/* The storehouse: the shelves get all the room there is, and a round button for every kind of thing stands to the right of them, under his thumb. */
 .window .stock { flex: 1; flex-direction: row; gap: calc(var(--u) * 1); max-width: calc(var(--u) * 66); }
 .rack { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.window .stock .classes { order: 1; }
 .stock header small { color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stock header span, .shelves { white-space: nowrap; }
 .tight, .window header > .tight { color: #ffc04a; }
