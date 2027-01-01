@@ -17,6 +17,7 @@ import com.mcschool.flashcard.sever.saves.SeverSaveService.Put;
 import com.mcschool.flashcard.users.User;
 import com.mcschool.flashcard.users.UserRepository;
 import jakarta.servlet.http.Cookie;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -69,7 +70,7 @@ class SeverSaveIntegrationTest extends AbstractIntegrationTest {
     }
 
     private JsonNode read(MockHttpServletResponse response) throws Exception {
-        return json.readTree(response.getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
+        return json.readTree(response.getContentAsString(StandardCharsets.UTF_8));
     }
 
     private List<Long> kept() {

@@ -39,7 +39,9 @@ import com.mcschool.flashcard.sever.saves.SeverSaveService.Seen;
 import com.mcschool.flashcard.users.Role;
 import com.mcschool.flashcard.users.UserRepository;
 import jakarta.servlet.http.Cookie;
+import java.sql.SQLException;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -59,6 +61,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.ObjectMapper;
@@ -92,7 +95,7 @@ class SeverSaveApiTest {
     }
 
     private static Map<String, Object> game(Object... more) {
-        Map<String, Object> body = new java.util.HashMap<>(Map.of("data", GAME, "info", INFO));
+        Map<String, Object> body = new HashMap<>(Map.of("data", GAME, "info", INFO));
         for (int i = 0; i < more.length; i += 2) body.put((String) more[i], more[i + 1]);
         return body;
     }
@@ -125,7 +128,7 @@ class SeverSaveApiTest {
         when(saves.create(GAME, INFO)).thenReturn(new Made(CODE, 1, AT));
         mvc.perform(ask("new", game()).header("Origin", "https://school.invalid")).andExpect(status().isCreated())
                 .andExpect(content().json("{\"code\":\"482913077561\",\"rev\":1,\"at\":\"2027-01-01T12:00:00.250Z\"}",
-                        org.springframework.test.json.JsonCompareMode.STRICT))
+                        JsonCompareMode.STRICT))
                 .andExpect(header().string("Cache-Control", containsString("no-store")))
                 .andExpect(result -> {
                     Cookie set = result.getResponse().getCookie("sever_save");
@@ -154,7 +157,7 @@ class SeverSaveApiTest {
     void puttingNeedsTheCodeInTheBody() throws Exception {
         when(saves.put(CODE, 3, GAME, INFO, false)).thenReturn(Optional.of(new Put(true, SEEN)));
         mvc.perform(ask("put", game("code", "482 913 077 561", "rev", 3))).andExpect(status().isOk())
-                .andExpect(content().json("{\"rev\":4,\"at\":\"2027-01-01T12:00:00.250Z\"}", org.springframework.test.json.JsonCompareMode.STRICT))
+                .andExpect(content().json("{\"rev\":4,\"at\":\"2027-01-01T12:00:00.250Z\"}", JsonCompareMode.STRICT))
                 .andExpect(header().string("Set-Cookie", containsString("sever_save=482913077561;")));
         mvc.perform(ask("put", game("rev", 3)).cookie(cookie(CODE))).andExpect(status().isBadRequest());
         mvc.perform(ask("put", game("rev", 3, "code", "")).cookie(cookie(CODE))).andExpect(status().isBadRequest());
@@ -167,7 +170,7 @@ class SeverSaveApiTest {
         when(saves.put(CODE, 2, GAME, INFO, true)).thenReturn(Optional.of(new Put(true, new Seen(5, AT, INFO))));
         mvc.perform(ask("put", game("code", CODE, "rev", 2))).andExpect(status().isConflict())
                 .andExpect(content().json("{\"rev\":4,\"at\":\"2027-01-01T12:00:00.250Z\",\"info\":{\"name\":\"Артур\",\"level\":7,\"title\":\"Мастерская\"}}",
-                        org.springframework.test.json.JsonCompareMode.STRICT))
+                        JsonCompareMode.STRICT))
                 .andExpect(header().doesNotExist("Set-Cookie"));
         mvc.perform(ask("put", game("code", CODE, "rev", 2, "force", true))).andExpect(status().isOk()).andExpect(jsonPath("$.rev").value(5));
     }
@@ -180,7 +183,7 @@ class SeverSaveApiTest {
         String seen = "{\"rev\":4,\"at\":\"2027-01-01T12:00:00.250Z\",\"info\":{\"name\":\"Артур\",\"level\":7,\"title\":\"Мастерская\"}}";
 
         mvc.perform(ask("look", "{}").cookie(cookie(CODE))).andExpect(status().isOk())
-                .andExpect(content().json(seen, org.springframework.test.json.JsonCompareMode.STRICT)).andExpect(header().doesNotExist("Set-Cookie"));
+                .andExpect(content().json(seen, JsonCompareMode.STRICT)).andExpect(header().doesNotExist("Set-Cookie"));
         mvc.perform(ask("look", Map.of("code", CODE)).cookie(cookie("111111111111"))).andExpect(status().isOk());
         mvc.perform(ask("look", Map.of("code", "111111111111")).cookie(cookie(CODE))).andExpect(status().isNotFound());
         mvc.perform(ask("get", "{}").cookie(cookie(CODE))).andExpect(status().isOk())
@@ -261,7 +264,7 @@ class SeverSaveApiTest {
     @Test
     void troubleOfTheDatabaseIsToldWithoutTheGame(CapturedOutput output) throws Exception {
         when(saves.put(any(), anyLong(), any(), any(), anyBoolean())).thenThrow(new DataIntegrityViolationException(
-                "ERROR: Failing row contains (" + CODE + ", " + GAME + ")", new java.sql.SQLException("row (" + CODE + ")", "23502")));
+                "ERROR: Failing row contains (" + CODE + ", " + GAME + ")", new SQLException("row (" + CODE + ")", "23502")));
         for (int i = 0; i < 31; i++) {
             mvc.perform(ask("put", game("code", CODE))).andExpect(status().isInternalServerError())
                     .andExpect(content().string(not(containsString(CODE)))).andExpect(content().string(not(containsString("gear"))));
