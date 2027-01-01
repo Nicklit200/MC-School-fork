@@ -2252,7 +2252,8 @@ function upwards() {
   const l = s.l || 0, next = l < 0 ? l + 1 : l - 1, all = world.place?.stairs.filter((f) => (f.a === l && f.b === next) || (f.b === l && f.a === next)).map((f) => world.ends(f, l)[0]) || [];
   return circuit.exit() || (all.length ? { ...all.reduce((a, p) => (Math.hypot(p.x - s.x, p.z - s.z) < Math.hypot(a.x - s.x, a.z - s.z) ? p : a)), l } : undefined);
 }
-const hunted = (far) => siege.near(far) || foes.some((f) => f.alert && !f.sleep && !hidden(f) && !f.spec.timid && dist(f) < far);
+const chased = (far = 7) => foes.some((f) => f.alert && !f.sleep && !hidden(f) && !f.spec.timid && dist(f) < far);
+const hunted = (far) => siege.near(far) || chased(far);
 function place(t) {
   if (paused || away) return;
   if (s.zone) return fail("Строить можно только дома");
@@ -2330,7 +2331,7 @@ function stands() {
   growth.start(id, to, was, roomy(id, to) ? "close" : "");
 }
 let goesOn = false;
-// He builds his half himself, see handiwork.js: then only the other half takes its time.
+// He builds it himself, see handiwork.js: with the last stroke it stands.
 function lend() {
   if (!s.site) return;
   if (hunted(10)) return fail("Сначала отбейтесь от зомби");
@@ -2338,7 +2339,7 @@ function lend() {
   const { id, to, hand } = s.site;
   handiwork.open(id, to, { from: hand, left: site.left(s), done(share) {
     const won = site.lend(s, share);
-    if (won > 1 && !site.due(s)) say((s.site.hand > 0.999 ? "Ваша половина готова. Остальное: " : "Быстрее на " + site.span(won) + ". Ещё ") + site.span(site.left(s)));
+    if (won > 1 && !site.due(s)) say("Быстрее на " + site.span(won) + ". Ещё " + site.span(site.left(s)));
     hudAt = 0;
     save();
   } });
@@ -2713,8 +2714,14 @@ $("quest").onclick = (e) => {
   onward();
   play("click");
 };
-// Travelling starts at the green border only.
-$("map").onclick = () => say("Чтобы уйти отсюда, перейдите зелёную границу");
+// The small map: at home it is a way out as well, he need not walk around his own fences to the border first. Out there he gets home over the border
+// only, or it would be a door out of every fight. Whoever stands at the fence keeps nobody from leaving, whoever is after him does.
+$("map").onclick = () => {
+  if (s.zone) return say("Чтобы уйти отсюда, перейдите зелёную границу");
+  if (chased()) return say("Рядом зомби. Сначала отбейтесь");
+  play("click");
+  chooses();
+};
 $("gear").innerHTML = glyph("gear");
 $("gear").onclick = () => panel.open("settings");
 $("build").innerHTML = glyph("home");
@@ -3656,7 +3663,7 @@ function hud() {
   if (aim.clear && !s.wave && !(!side && step?.tasks.some((t) => t.goal === "road:" + aim.clear.id))) html += '<span class="hint">' + "Сначала очистить дорогу " + ZONES[aim.clear.to].to.toLowerCase() + ": " + cleared(s, aim.clear) + "%</span>";
   if (aim.empty && !s.wave) html += '<span class="hint">Здесь больше никого. Они вернутся к следующей вылазке</span>';
   if (aim.tip && !s.wave) html += '<span class="hint tip">' + aim.tip + "</span>";
-  if (aim.zone !== undefined && !s.wave) html += '<span class="hint">' + (aim.zone ? "К зелёной границе: " : "Домой через зелёную границу: ") + ZONES[aim.zone].name + "</span>";
+  if (aim.zone !== undefined && !s.wave) html += '<span class="hint">' + (aim.zone ? (s.zone ? "К зелёной границе: " : "Откройте карту: ") : "Домой через зелёную границу: ") + ZONES[aim.zone].name + "</span>";
   if (s.wave) html += '<span class="hint">Волна ' + s.wave + " из 3, врагов: " + (foes.filter(isWave).length + reserve.length) + "</span>";
   // Under it what he has pinned. It is made: the pin comes off.
   const made = pins.done(s);

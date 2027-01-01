@@ -260,6 +260,29 @@ describe('Sever storehouse window', () => {
     expect(now()).toEqual([1, true, true, 2])
     finger('pointercancel', window, 50, 88)
     expect(now()).toEqual([0, false, true, 2])
+    // A thumb goes up in an arc: it sets out slantwise, and the list still rolls under it, also where the browser does nothing by itself.
+    let top = 40
+    Object.defineProperty(bin, 'scrollTop', { configurable: true, get: () => top, set: (v) => { top = v } })
+    finger('pointerdown', c, 90, 200)
+    finger('pointermove', window, 82, 194)
+    finger('pointermove', window, 70, 150)
+    finger('pointermove', window, 30, 120)
+    expect([...now(), top]).toEqual([0, false, true, 2, 40 + 194 - 120])
+    finger('pointerup', window, 30, 120)
+    expect(now()).toEqual([0, false, true, 2])
+    // A little to the side is nothing yet: neither the list nor the thing moves.
+    finger('pointerdown', c, 90, 90)
+    finger('pointermove', window, 78, 88)
+    expect(now()).toEqual([0, false, true, 2])
+    finger('pointercancel', window, 78, 88)
+    // Whoever rests on a thing takes it along, in whichever direction he goes then.
+    vi.useFakeTimers()
+    finger('pointerdown', c, 90, 90)
+    vi.advanceTimersByTime(420)
+    vi.useRealTimers()
+    finger('pointermove', window, 92, 40)
+    expect(now()).toEqual([1, true, true, 2])
+    finger('pointercancel', window, 92, 40)
     style.mockRestore()
   })
 

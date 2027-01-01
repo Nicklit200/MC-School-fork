@@ -109,8 +109,8 @@ describe('Sever fields in the fog', () => {
         if (road.by === 'foot') expect([run.state, run.m < 100], name).toEqual(['lost', true])
         else if (run.state === 'done') through++
       }
-      // A car breaks through the first ones and is stopped later. On a bicycle nobody is very strong, and once in many somebody is lucky.
-      expect(through, road.id).toBeLessThanOrEqual(road.by === 'cycle' ? 2 : 0)
+      // A car breaks through the first ones and is stopped later. On two wheels few of them come, and once in many somebody is lucky.
+      expect(through, road.id).toBeLessThanOrEqual(road.by === 'car' || road.by === 'foot' ? 0 : 2)
     }
   })
 
