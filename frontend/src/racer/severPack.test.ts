@@ -107,7 +107,7 @@ describe('Sever taking along and putting back', () => {
     expect([pack.giveBack(s, 'gear', 'quick', 7), s.bag[7]]).toMatchObject([{ to: [['bag', 7]] }, { k: 'bandage', n: 4 }])
     expect(all(s)).toEqual(before)
     // The backpack only when what it holds finds room in his pockets.
-    s.bag.forEach((o: O, i: number) => { if (i < inv.slotCount(s)) s.bag[i] = m('stone', 20) })
+    s.bag.forEach((_: O, i: number) => { if (i < inv.slotCount(s)) s.bag[i] = m('stone', 20) })
     expect(pack.giveBack(s, 'gear', 'back')).toBe('back')
     s.chest = Array.from({ length: 75 }, () => m('stone', 20))
     expect(pack.giveBack(s, 'bag', 0)).toBe('shelf')
