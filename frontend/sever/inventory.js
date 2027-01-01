@@ -19,6 +19,7 @@ import { errand as works } from "./works.js";
 import { handy } from "./table.js";
 import { MENDS, effort, heals, life, rank, rollPrice, roomy, solid, spares } from "./skills.js";
 import { check } from "./pins.js";
+import { lose, settleFallen } from "./fallen.js";
 import { BUILDS, FOLK, ITEMS, REGROW, ZONES, STAYS, STEPS, RECIPES, FORT, GRADES, SKILLS, LEVELS, RANKS, TOP, FIXES, HEAVY, HEARTY, STANDS, STURDY, WEARS } from "./data.js";
 export const POCKETS = 10;
 export const PACK = 5;
@@ -353,14 +354,20 @@ export function advance(s) {
 
 // He has died. out: not at home, that is on a map or on the way through the fog. Then everything in his backpack is gone but for what
 // nobody finds twice, see STAYS in data.js. What he has in his hands and on himself stays, and what lies in the box of whatever he has
-// come on is not in the backpack. At home he loses nothing. Returns what is gone: [thing, how many].
-export function afterDeath(s, out = !!s.zone) {
-  const lost = {};
+// come on is not in the backpack. At home he loses nothing. Returns what is gone: [thing, how many]. It is not gone for good: it lies
+// where he fell, and the backpack itself with it, see fallen.js. at: where on a road that was.
+export function afterDeath(s, out = !!s.zone, at = null) {
+  const lost = {}, fell = [];
   if (out) s.bag.forEach((o, i) => {
     if (!o || STAYS.includes(o.k)) return;
     lost[o.k] = (lost[o.k] || 0) + o.n;
+    fell.push(o);
     s.bag[i] = null;
   });
+  const shelf = (o) => { let { n } = o; while ((n = put(s.chest, s.chest.length, o.k, n, o.w)) > 0) s.chest.push(null); };
+  if (out) lose(s, fell, at).forEach(shelf);
+  // Without a backpack he has his pockets only: what stays with him goes there.
+  s.bag.forEach((o, i) => { if (!o || i < slotCount(s)) return; s.bag[i] = null; const n = put(s.bag, slotCount(s), o.k, o.n, o.w); if (n) shelf({ ...o, n }); });
   s.hp = Math.round(maxHp(s) * 0.7);
   s.food = Math.max(s.food, 45);
   s.water = Math.max(s.water, 45);
@@ -592,7 +599,7 @@ export function restore(raw, oldRaw) {
       // A place this version does not know: start at home.
       if (!ZONES[s.zone]) Object.assign(s, { zone: 0, x: base.x, z: base.z, l: 0 });
       while (s.bag.length < base.bag.length) s.bag.push(null);
-      return check(settleIn(handy(recall(settleWild(rigged(saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell(reforge(fit(retrain({ ...base, estate: undefined, story: 1, cleared: 0, rides: 0, parts: 0, plans: null, cycle: null, rig: null, pace: 1, arms: 1, learns: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }))))), { put, slotCount })))))))))))));
+      return settleFallen(check(settleIn(handy(recall(settleWild(rigged(saddle(revive(settled(gather(rekindle(yard(rearm(repace(retell(reforge(fit(retrain({ ...base, estate: undefined, story: 1, cleared: 0, rides: 0, parts: 0, plans: null, cycle: null, rig: null, pace: 1, arms: 1, learns: 1, ...s, gear: { ...base.gear, ...s.gear }, sound: { ...base.sound, ...s.sound } }))))), { put, slotCount }))))))))))))));
     }
   } catch { /* A damaged save starts a new game. */ }
   try {

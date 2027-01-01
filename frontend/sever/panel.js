@@ -60,7 +60,7 @@ export function createPanel(g) {
   // So many places has the best backpack.
   const MOST = Math.max(...Object.values(ITEMS).filter((v) => v.slot === "back").map((v) => v.cells || 0));
   // The boxes of what he rides, as they stand under his backpack when he comes home. goes: what one tap would put on the shelves now.
-  const BOXES = { bike: "Короб", moto: "Сумки", grom: "Багажник" };
+  const BOXES = { bike: "Короб", moto: "Сумки", grom: "Багажник", fallen: "С дороги" };
   let goes = new Set();
   const at = (ref) => ref && (ref[0] === "gear" ? s.gear[ref[1]] : listOf(ref[0])?.[ref[1]]);
   const same = (a, b) => a && b && a[0] === b[0] && String(a[1]) === String(b[1]);
@@ -624,7 +624,7 @@ export function createPanel(g) {
         play("drop");
         g.changed();
       }
-    } else if (cmd === "takeall") { const all = tracked(() => pour(store.list, store.list.length, s.bag, slotCount(s))); play("pick"); if (all && (store.loot || store.once)) return close(); if (!all) g.say("Ваш инвентарь полон"); }
+    } else if (cmd === "takeall") { const all = tracked(() => (store.first?.(), pour(store.list, store.list.length, s.bag, slotCount(s)))); play("pick"); if (all && (store.loot || store.once)) return close(); if (!all) g.say("Ваш инвентарь полон"); }
     else if (cmd === "putall") { if (!tracked(() => pour(s.bag, slotCount(s), store.list, store.list.length, (o) => (store.only ? !store.only.includes(ITEMS[o.k].slot) : ITEMS[o.k].slot === "weapon" || isGun(o.k))))) g.say(store.only ? "Шкаф полон" : "Ящик полон"); play("drop"); }
     else if (cmd === "dress") { if (tracked(() => dress(s))) { play("equip"); g.say("Надето лучшее из того, что есть"); } else g.say("На вас уже лучшее"); }
     // What he puts together part by part has a picture of its own: the button opens it, or a second tap on its card.

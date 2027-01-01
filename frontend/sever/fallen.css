@@ -1,0 +1,6 @@
+/* The backpack he has lost: its sign on the line of the run and on the map. What it is: fallen.js. */
+#run .way .flare { position: absolute; top: 50%; width: 21px; height: 21px; margin: -17px 0 0 -7px; text-decoration: none; filter: drop-shadow(0 1px 1px #000a) drop-shadow(0 0 5px #ff3a22); animation: flaring 0.9s ease-in-out infinite alternate; transition: opacity 0.3s; }
+#run .way .flare svg { display: block; width: 100%; height: 100%; fill: #ff5a46; }
+#run .way .flare.off { opacity: 0.45; filter: none; animation: none; }
+#run .way .flare.got { opacity: 0; }
+@keyframes flaring { from { opacity: 1; } to { opacity: 0.74; } }
