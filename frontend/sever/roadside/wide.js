@@ -18,7 +18,8 @@ const WAS = { bor: [150, 35, 65, 95, 125], farm: [150, 35, 65, 95, 125], quarry:
 // Up to here the old lane stays as it is, a track in the middle of the field. From LANE on everything belongs to its sides.
 const LANE = 3.6, REST = 0.8;
 export const oldLength = (road) => WAS[road.id][0];
-export const edgeAt = (road, m) => widthAt(road, m, RUN.side);
+// side: for somebody who rides the way is narrower, see chase.js, and everything beside it flies past him.
+export const edgeAt = (road, m) => widthAt(road, m, road.side || RUN.side);
 
 export function widen(b, road) {
   const [old, ...was] = WAS[road.id], L = road.length, pts = [[-1e4, 0], [6, 0], ...was.flatMap((m, i) => [[m - 12, road.groups[i].at - m], [m + 12, road.groups[i].at - m]]), [old - 5, L - old], [1e4, L - old]];

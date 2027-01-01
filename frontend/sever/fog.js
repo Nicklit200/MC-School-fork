@@ -13,6 +13,7 @@ import { SIDES } from "./roadside/index.js";
 import { edges, turf } from "./roadside/wide.js";
 import { rock, things } from "./roadside/things.js";
 import { LIGHT, SOFT } from "./ramming.js";
+import { createRide } from "./chaseview.js";
 
 const P = Math.PI, AIR = 0xaebcb4, WARM = new T.Color(0xffc77a), EYE = 1.65;
 const pick = (l) => l[Math.floor(rand() * l.length)], wob = (n) => (rand() - 0.5) * n;
@@ -135,9 +136,10 @@ function hand(gun) {
 // How far he sees at all, and how near the end is when its shape in the fog is as large as the real thing.
 const SAME = 41;
 // by: what he rides, see feelOf(). hung: what hangs on his motorcycle. car: how «Гром» looks and what hangs on it, { look, kit }, when it is that. play: for what can be
-// heard inside of it.
-export function createFog({ road, by = "", back = false, gun = null, quiet = false, mild = false, steady = false, car = null, hung = null, play = () => {} }) {
-  let feel = feelOf(road, by, car?.kit || hung), BLIND = feel.appear * 2.1, dash = null;
+// heard inside of it. ridden: how it feels when he rides and they are after him, see chase.js: the way is narrower then, and chaseview.js draws them.
+export function createFog({ road, by = "", back = false, gun = null, quiet = false, mild = false, steady = false, car = null, hung = null, ridden = null, play = () => {} }) {
+  if (ridden) road = { ...road, side: ridden.side + 1.5 };
+  let feel = ridden || feelOf(road, by, car?.kit || hung), BLIND = feel.appear * (ridden ? 1.8 : 2.1), dash = null;
   const side = SIDES[road.id], FOG = side.air ?? AIR, thick = 1.27 / feel.appear, rides = feel !== RUN, engine = !!feel.engine;
   // From a motorcycle he sees the place he is heading for from further away as well.
   let near41 = engine ? Math.min(66, feel.appear * 0.98) : SAME;
@@ -236,6 +238,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
   // In the car he sits in the car.
   if (feel.car) { dash = createDash({ soft, hand, look: car?.look, kit: car?.kit, steady }); scene.add(dash.root, dash.beams, dash.pool, dash.bits); }
   if (bike) { bike.all.position.set(0, -0.3, -0.62); bike.all.scale.setScalar(1.12); cam.add(bike.all); }
+  const ride = ridden ? createRide({ scene, cam, feel, soft, hand, bike, gun, steady, mild }) : null;
 
   // The grass he runs through, and everybody who comes out of the fog.
   const lawn = turf(road, { mild, back, deep: Math.min(64, feel.appear * 1.4) });
@@ -252,8 +255,9 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     loose.forEach((o, i) => { const g = new T.Group(), inner = new T.Group(); things(tools, [o], 77 + i * 13); faces += tools.build(inner); inner.position.set(-o.x, 0, o.z); g.position.set(o.x, 0, -o.z); g.add(inner); field.add(g); o.body = g; });
     field.updateMatrixWorld(true);
     for (const o of field.children) sights.push({ o, edge: new T.Box3().setFromObject(o).max.z, goal: false });
-    mob = createMob(scene, { kinds: run.kinds, fast: run.fast, wild: run.wild, most: (feel.bodies || feel.most) + 3, soft, far: feel.appear * 1.36, brute: engine ? 1.34 : 0, sign: !(car?.kit || hung)?.ram });
+    mob = createMob(scene, { kinds: run.kinds, fast: run.fast, wild: run.wild, most: (feel.bodies || feel.most) + 3, soft, far: feel.appear * 1.36, brute: engine ? 1.34 : ride ? 1.2 : 0, sign: !(car?.kit || hung)?.ram, own: ride?.own, need: ride?.need(run) });
     mob.size(tall);
+    ride?.meet(run, mob, [root.children[0], dome, ...field.children]);
   }
   const lean = engine ? 0.2 : rides ? 0.13 : 0;
   // Steam that stands before his eyes when it boils over: behind it one picture becomes the other.
@@ -306,7 +310,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     veil.visible = mist > 0.01;
     veil.material.opacity = Math.min(1, mist * 1.5);
     // Thrown off: over the handlebar into the grass, he looks at the sky, and gets up again.
-    if (run.off) {
+    if (run.off && !(ride && run.off.tip)) {
       const t = run.off.t, ease = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); }, lies = ease(t / 0.42) * (1 - ease((t - 1.25) / 0.75)), way = down < 0 ? -1 : 1, spin = Math.sin(Math.min(1, t / 0.6) * P);
       cam.position.y += (0.34 - EYE) * lies + spin * 0.3;
       cam.position.x += way * lies * 0.5;
@@ -321,7 +325,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
       cam.rotation.set(cam.rotation.x + lies * 0.36, dead.side * lies * -0.35, cam.rotation.z + dead.side * lies * (steady ? 0.5 : 1.05), "YXZ");
       fallen = Math.max(fallen, lies);
     }
-    lawn.move(x, z, m);
+    lawn.move(x, ride?.looks ? z + 50 : z, m);
     U.focus.value[0].set(x, 0, z, 0);
     for (const v of sights) v.o.visible = v.goal ? length - m < near41 : z - v.edge < BLIND;
     far.position.set(x * 0.94, 0, z);
@@ -414,11 +418,12 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     const hit = thrust > 0 ? Math.sin(Math.min(1, (1 - thrust) * 2.2) * P) : 0;
     blade.position.set(0.27 * wide - hit * 0.2, -0.17 + hit * 0.05 + Math.sin(clock * 9) * 0.006, -0.5 - hit * 0.24);
     blade.rotation.set(0.5 - hit * 0.35, 0.35 + hit * 0.2, 0);
+    if (ride && !dead) fallen = Math.max(fallen, ride.move(run, dt, clock, { left, right }));
     mob?.move(run, dt, clock);
   }
   const A = new T.Vector3(), B = new T.Vector3();
   return {
-    scene, cam, faces, meet, move,
+    scene, cam, faces, meet, move, ride,
     // run and f: the one he aimed at. The last shot of a gun is the end of it.
     shot(run, f, hit) { kick = 1; bullet(f, hit, run); },
     disarm() { gun = null; right.userData.gun.visible = false; },
@@ -461,10 +466,10 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     trip(high) { jolt = 1; hop = high ? 0 : 1; if (high) shake = Math.max(shake, 0.7); },
     get drawn() { return mob?.drawn || 0; },
     // Everybody is drawn once behind the curtain, so that nobody costs a picture when he comes out of the fog.
-    warm(R) { mob.show(true); R.render(scene, cam); mob.show(false); },
+    warm(R) { mob.show(true); R.render(scene, cam); ride?.mirror(R); mob.show(false); },
     // Where a zombie is on the picture, from -1 to 1. Outside of that he needs an arrow.
     side(f) { A.set(f.x, 1.1, -f.z).project(cam); return A.x; },
     size(w, h) { tall = h * (globalThis.devicePixelRatio || 1); cam.aspect = w / h; cam.updateProjectionMatrix(); mob?.size(tall); },
-    clear() { bike?.drop?.(); dash?.clear(); mob?.clear(); lawn.mesh.geometry.dispose(); dispose(scene); scene.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); soft.dispose(); junk.forEach((t) => t.dispose()); },
+    clear() { ride?.clear(); bike?.drop?.(); dash?.clear(); mob?.clear(); lawn.mesh.geometry.dispose(); dispose(scene); scene.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); soft.dispose(); junk.forEach((t) => t.dispose()); },
   };
 }
