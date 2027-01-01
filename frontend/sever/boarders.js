@@ -28,7 +28,7 @@ export function beginBoard(run, road, feel, calm = 1) {
   for (const s of [-1, 1]) for (let m = 64 + run.rnd() * 30; m < road.length - feel.quiet * 0.6; m += mix(...POSTS, run.rnd())) {
     const k = kinds[Math.floor(run.rnd() * kinds.length)], o = THINGS[k], x = s * (widthAt(road, m, feel.side) - o.w * 0.6 - 0.2);
     if (run.things.some((q) => abs(q.z - m) < q.d + o.d + 3 && abs(q.x - x) < q.w + o.w + 2.6)) continue;
-    run.things.push({ k, x, z: m, w: o.w, d: o.d, high: o.high, hit: false, bumped: false, turn: k === "tree" || k === "rock" ? run.rnd() * 6.3 : (run.rnd() - 0.5) * 0.24, n: 0 });
+    run.things.push({ k, post: true, x, z: m, w: o.w, d: o.d, high: o.high, hit: false, bumped: false, turn: k === "tree" || k === "rock" ? run.rnd() * 6.3 : (run.rnd() - 0.5) * 0.24, n: 0 });
   }
   run.things.sort((a, b) => a.z - b.z).forEach((o, i) => (o.n = i));
 }
