@@ -224,7 +224,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     // Nothing is used up before it is on.
     else if (e.t === "torn" && !f) { play("rend", 0.8); say("Перевязку сорвали", 1.4); }
     else if (e.t === "heal") { onHeal?.(run.hp); play("equip"); }
-    else if (e.t === "rise") { onHurt?.(run.hp, true); view.release(); play("level"); say("Ещё не конец: вы поднялись на ноги"); }
+    else if (e.t === "rise") { onHurt?.(run.hp, true); view.release(); play("level"); say("Ещё не конец: вы поднялись на ноги"); box.classList.add("again"); }
     else if (e.t === "held") { seized(); noteUntil = 0; view.seize(f, Math.sign(pan)); play("grasp", 1, undefined, pan * 0.5); }
     else if (e.t === "stab") { view.stab(); onStab?.(); play("slash", 1); setTimeout(() => play("die"), 90); if (e.left) say("Нож выдержит ещё раз", 1.6); else { setTimeout(() => play("snap"), 260); say("Нож сломан", 1.6); } box.classList.remove("cut"); void box.offsetWidth; box.classList.add("cut"); }
     // They have him. There is nothing to be done any more: their hands, and then it is dark.

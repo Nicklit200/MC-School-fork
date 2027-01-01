@@ -34,6 +34,8 @@
 #run.taken .haze { opacity: 1; background: #050100; animation: taken 0.42s step-end both; }
 #run.taken .haze::before { opacity: 0; transition: none; }
 #run.taken .haze::after { opacity: 0; background: radial-gradient(ellipse at 50% 46%, #b3160a 0%, #6e0c05 24%, #2a0402 52%, #050100 82%); animation: lids 1.5s 0.42s cubic-bezier(0.2, 0.5, 0.3, 1) forwards; }
+/* Iron health: it was dark already, and he opens his eyes once more. */
+#run.again .haze::after { background: radial-gradient(ellipse at 50% 46%, #8e1109 0%, #4a0804 30%, #160201 70%, #050100 100%); animation: again 0.9s ease-in; }
 /* The knife: one white stroke through the picture. */
 #run::after { content: ""; position: absolute; left: -12%; top: 47%; width: 124%; height: max(5px, 2.2vh); opacity: 0; pointer-events: none; background: linear-gradient(90deg, #fff0 4%, #eafcff 42%, #fff 62%, #fff0 96%); transform: rotate(-24deg); filter: drop-shadow(0 0 9px #c8f0ff); clip-path: polygon(0 50%, 60% 0, 100% 50%, 60% 100%); }
 #run.cut::after { animation: cut 0.26s ease-out; }
@@ -43,6 +45,7 @@
 @keyframes held { from { opacity: 0.72; } to { opacity: 1; } }
 @keyframes taken { from { background-color: transparent; } to { background-color: #050100; } }
 @keyframes lids { from { opacity: 1; } to { opacity: 0.16; } }
+@keyframes again { from { opacity: 1; } 25% { opacity: 1; } to { opacity: 0; } }
 @keyframes cut { 0% { opacity: 0; transform: rotate(-24deg) scaleX(0.2) translateX(-60vw); } 35% { opacity: 1; transform: rotate(-24deg) scaleX(1) translateX(0); } 100% { opacity: 0; transform: rotate(-24deg) scaleX(1.1) scaleY(0.2) translateX(9vw); } }
 @keyframes burst { from { transform: scale(1); opacity: 1; } to { transform: scale(1.75); opacity: 0; } }
 @keyframes rise { from { transform: translateY(0); } to { transform: translateY(calc(var(--k) * -6)); } }

@@ -427,7 +427,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     cam.position.y -= grasp.low;
     if (pull) {
       const near = grasp.near, way = 0.5 + 0.5 * near, j = steady ? 0.2 : 1;
-      cam.rotation.x += pull * (0.02 + near * 0.05 + (run.off ? 0.09 : 0)) + sin(clock * 41) * 0.007 * pull * j; cam.rotation.z += pull * (way * 0.06 + sin(clock * 29) * 0.012) * j;
+      cam.rotation.x += pull * (0.02 + near * 0.05 + (run.off ? (run.off.tip ? 0.09 : 0.24) : 0)) + sin(clock * 41) * 0.007 * pull * j; cam.rotation.z += pull * (way * 0.06 + sin(clock * 29) * 0.012) * j;
       cam.position.z -= pull * way * 0.06; cam.position.y -= pull * way * 0.03;
       left.visible = false;
       if (grasp.dead) blade.visible = right.visible = false;

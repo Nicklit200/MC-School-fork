@@ -77,7 +77,7 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
     if (!b) return null;
     b.f = f;
     f.body = b;
-    b.up = b.fall = b.push = b.slip = b.lean = b.swing = b.fly = b.still = b.lies = b.upon = b.sunk = 0;
+    b.up = b.fall = b.push = b.slip = b.lean = b.swing = b.fly = b.still = b.lies = b.upon = b.sunk = b.deep = 0;
     b.seen = false;
     b.x = f.x;
     b.yaw = facing(f, null);
@@ -197,12 +197,13 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
     }
     const x = f.x + b.slip * max(0, b.push - 0.4) * 1.8;
     // His face right before the face of the hero, and both hands on him.
-    if (held) { const q = grasp?.near || 0; g.position.set(run.x + sin(clock * 31) * 0.02, 0.02 * q - (grasp?.low || 0), -run.m - mix(0.98, 0.8, q)); g.rotation.set(0.06 + 0.12 * q + sin(clock * 23) * 0.03, 0, 0); if (grasp) { g.updateMatrixWorld(true); grasp.take(r); } return; }
+    if (held) { const q = grasp?.near || 0; b.deep = grasp?.low || 0; g.position.set(run.x + sin(clock * 31) * 0.02, 0.02 * q - b.deep, -run.m - mix(0.98, 0.8, q)); g.rotation.set(0.06 + 0.12 * q + sin(clock * 23) * 0.03, 0, 0); if (grasp) { g.updateMatrixWorld(true); grasp.take(r); } return; }
     if (did === "crawl" && !down) { g.position.set(x - sin(b.yaw) * 0.9, 0.17 + abs(s) * 0.03, -f.z - cos(b.yaw) * 0.9); g.rotation.set(1.42, b.yaw, sin(b.phase) * 0.06); return; }
     // On his back like the others who have been lying here for long. Then he sits up, and stands.
     const flat = did === "lie" ? 1 : did === "rise" ? 1 - ease(clamp(f.t / 0.9, 0, 1)) : 0;
     if (flat > 0) { g.position.set(x, 0.12 * flat, -f.z); g.rotation.set(-1.5 * flat, b.yaw, 0); return; }
-    g.position.set(x, down ? 0.12 * e : 0, -f.z + lunge * 0.22 - b.push - (down ? e * 0.35 : 0));
+    // Whoever has held him from down there goes down there as well.
+    g.position.set(x, down ? 0.12 * e - b.deep * (1 - e) : 0, -f.z + lunge * 0.22 - b.push - (down ? e * 0.35 : 0));
     g.rotation.set(down ? -1.5 * e : (runs ? 0.1 : 0.06) + lunge * 0.16, b.yaw, down ? 0.25 * e * f.side : sin(b.idle * 0.8 + f.turn) * 0.035 - (runs ? clamp(f.vx * 0.05, -0.2, 0.2) : 0));
   }
   const ARMS = [[0, -1], [1, 1]];

@@ -326,9 +326,9 @@ export function createRide({ scene, cam, feel, soft, hand, bike, grasp, gun = nu
     g.position.set(mix(g.position.x, cam.position.x + ahead.x * far, 0.2 + 0.8 * e), 0, mix(g.position.z, cam.position.z + ahead.z * far, 0.2 + 0.8 * e));
     b.yaw = atan2(-ahead.x, -ahead.z);
     g.rotation.set(0, b.yaw, w);
-    // Down to him with his face, as low as he lies himself.
-    r.hips.position.y = mix(0.92, 0.36, e);
-    J(TORSO, 1.14 * e + w, 0, 0.06); J(HEAD, -1.1 * e + sin(now * 17) * 0.06, 0, 0.16 + w * 2);
+    // Down to him with his face, as low as he lies himself. A big one has to bend further.
+    r.hips.position.y = mix(0.92, big > 1 ? 0.2 : 0.36, e);
+    J(TORSO, (big > 1 ? 1.28 : 1.14) * e + w, 0, 0.06); J(HEAD, -1.1 * e + sin(now * 17) * 0.06, 0, 0.16 + w * 2);
     J(UP0, -1.7, 0, -0.2); J(LOW0, -0.3); J(UP1, -1.7, 0, 0.2); J(LOW1, -0.3);
     J(THIGH0, -1.5, 0, -0.3); J(SHIN0, 2.2); J(THIGH1, -0.9, 0, 0.3); J(SHIN1, 2.2);
     follow(b, 0.3 + 0.7 * e);

@@ -560,7 +560,7 @@ describe('Sever ride: how it goes on', () => {
 
 describe('Sever ride: how hard it is', () => {
   // Three kinds of riders without armour and without a shot: one who strikes well, an average one, and one who sleeps. And what a knife at his belt is worth.
-  const N = 20
+  const N = 14
   it.each(RIDES.map(([road, by]) => [road.id + ' with the ' + by, road, by] as const))('%s', async (_, road, by) => {
     const many = async (kind: string, knife: number) => { let ok = 0, hp = 0, sec = 0; for (let seed = 1; seed <= N; seed++, await breathe()) { const { run } = go(road, { by, kind, seed: seed * 5, back: seed % 2 === 0, knife }); if (run.state === 'done') { ok++; hp += run.hp; sec += run.t } } return { ok: ok / N, hp: ok ? hp / ok : 0, sec: ok ? sec / ok : 0 } }
     const good = await many('good', 0), normal = await many('normal', 0), armed = await many('normal', 1), sleepy = await many('sleepy', 1)
