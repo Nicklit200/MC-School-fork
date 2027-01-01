@@ -531,9 +531,6 @@ h1, h2, p { margin: 0; font-weight: 500; }
 #run .way b { font-size: 1.7em; font-weight: 500; line-height: 1.1; }
 #run .way .line { position: relative; height: 4px; margin-top: 0.35em; background: #14201c80; }
 #run .way .line i { background: var(--gold); transition: none; }
-#run .way small { display: table; margin: 0.6em auto 0; padding: 0.22em 0.7em 0.28em; background: #0a1513a8; font-size: 1em; line-height: 1.1; color: #eef2ec; transition: color 0.4s; }
-#run .way small:empty { display: none; }
-#run .way small.hit { color: #ffc94f; transition: none; }
 #run .way u { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px; background: #e2503c; transform: rotate(45deg); }
 #run .way u.off { background: #dfe6df; opacity: 0.6; }
 #run .hold { position: absolute; right: calc(var(--sr) + var(--er)); top: calc(var(--k) * 11 + var(--st)); width: calc(var(--k) * 34); height: calc(var(--k) * 34); border-radius: 50%; background: #18222080; }

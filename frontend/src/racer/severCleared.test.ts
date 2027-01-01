@@ -4,7 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game modules
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore
-import { ROADS, RUNS, cleared, clearedAt, finishRun, foesOf, isClear, percent, progressOf, startRun, total } from '../../sever/roads.js'
+import { ROADS, RUNS, cleared, clearedAt, finishRun, foesOf, isClear, percent, progressOf, startRun, total, drop } from '../../sever/roads.js'
 // @ts-ignore
 import { bar, how, saying, shade } from '../../sever/clearing.js'
 
@@ -78,7 +78,7 @@ describe('Sever: how far a road is cleared', () => {
   it('stays the same share in a game from before the crowds were as large as now, and damaged ones do no harm', () => {
     const old = { roads: { depot: { v: 1, of: 26, dead: everybody(ROADS.depot).slice(0, 13) } } } as any
     expect(cleared(old, ROADS.depot)).toBe(50)
-    expect(total(ROADS.depot)).toBe(56)
+    expect(total(ROADS.depot)).toBe(44)
     for (const roads of [undefined, null, [], 'x', { bor: null }, { bor: { dead: 'x' } }, { bor: { dead: [1, null, 'fence1', 'fence1', 'nobody'] } }]) expect(cleared({ roads } as any, ROADS.bor)).toBe(JSON.stringify(roads)?.includes('fence1') ? 6 : 0)
     // The same through the whole of an old game.
     const s = inv.restore(JSON.stringify({ ...inv.fresh(), roads: { bor: { of: 24, dead: ['fence1', 'fence2', 'fence3', 'fence4', 'fence5', 'fence6'] } } }), null) as any
@@ -127,7 +127,7 @@ describe('Sever: a road in percent, in the game', () => {
   const until = async (fine: () => boolean) => { for (let i = 0; i < 900 && !fine(); i++) await new Promise((go) => setTimeout(go, 10)); expect(fine()).toBe(true) }
   const setOut = async (to: number) => { g.leave(to); await until(() => !!g.runner && !document.querySelector('#fade')!.className) }
   const pack = (place: number) => { if (g.panel.mode) g.panel.close(true); g.panel.open('map', { place }); $('[data-op="go"]').click() }
-  const kill = (n: number) => { const { run } = g.runner; for (let i = 0; i < n; i++) run.killed.push('t' + i) }
+  const kill = (n: number) => { const { run } = g.runner; for (let i = 0; i < n; i++) drop(run, { id: 't' + i, z: 0 }) }
 
   beforeAll(async () => {
     document.body.innerHTML = readFileSync(resolve(process.cwd(), 'sever/index.html')).toString().replace(/^[\s\S]*<body>/, '').replace(/<script[\s\S]*$/, '')
@@ -184,15 +184,15 @@ describe('Sever: a road in percent, in the game', () => {
     expect([text('.leave .cleared'), text('.leave .how')]).toEqual(['Трасса зачищена на 38%', 'Стреляйте и добегите: убитые не вернутся'])
   })
 
-  it('stands on top of the run and goes up with everybody he gets, and it is what he has when he arrives', async () => {
+  it('is no number on the way: he sees it when he has arrived, and it grows from where it stood', async () => {
     await setOut(1)
     g.runner.frame(DT)
-    const top = () => { g.runner.frame(DT); return text('#run .way small') }
-    expect(top()).toBe('Зачищено 38%')
+    const told = () => { g.runner.frame(DT); return document.querySelector('#run')!.textContent!.match(/%|[Зз]ачищен/) }
+    expect(told()).toBe(null)
     kill(1)
-    expect(top()).toBe('Зачищено 44%')
+    expect(told()).toBe(null)
     kill(4)
-    expect(top()).toBe('Зачищено 69%')
+    expect(told()).toBe(null)
     Object.assign(g.runner.run, { m: ROADS.bor.length - 1, mercy: 99 })
     for (let i = 0; i < 60 && !g.runner.over; i++) g.runner.frame(DT)
     // The card begins where it stood before, and the bar grows from there.
@@ -201,20 +201,20 @@ describe('Sever: a road in percent, in the game', () => {
     const seen = new Set<string>()
     for (let i = 0; i < 60; i++) { g.runner.frame(DT); seen.add(card()[1]!) }
     expect([card(), seen.size > 8]).toEqual([['Трасса зачищена на 69%', '69%'], true])
-    expect([...document.querySelectorAll('#run .slip .fields li')].map((e) => e.textContent)).toEqual(['Пробежали300 м', 'Убито5'])
-    expect([$('#run .slip').textContent!.includes('Осталось'), text('#run .way small'), cleared(s, ROADS.bor)]).toEqual([false, '', 69])
+    // Nothing else stands there: where he is, how far the road is, and the way on.
+    expect([text('#run .slip'), cleared(s, ROADS.bor)]).toEqual([text('#run .slip h1') + 'Трасса зачищена на 69%Дальше', 69])
     g.runner.act('next')
     await until(() => s.zone === 1 && !g.paused)
   })
 
-  it('and when nobody is left there, that is the news', async () => {
+  it('he hears at once that it is done, the run goes on to its end, and the card says what is open now', async () => {
     await setOut(1)
     kill(12)
     g.runner.frame(DT)
-    expect(text('#run .way small')).toBe('Зачищено 100%')
+    expect([g.runner.run.free, g.runner.over, /Дорога зачищена/.test(text('#run')!)]).toEqual([true, false, true])
     Object.assign(g.runner.run, { m: ROADS.bor.length - 1, mercy: 99 })
     for (let i = 0; i < 120; i++) g.runner.frame(DT)
-    expect([text('#run .slip .cleared'), /Дорога свободна\. Сосновый бор связан с домом\..*Открылись новые места/.test(text('#run .slip p')!), !!$('#run .slip .cleared svg')]).toEqual(['Трасса свободна', true, true])
+    expect([text('#run .slip .cleared'), /^Открылось: Ржавый карьер/.test([...document.querySelectorAll('#run .slip p')].at(-1)!.textContent!), !!$('#run .slip .cleared svg')]).toEqual(['Трасса свободна', true, true])
     g.runner.act('next')
     await until(() => s.zone === 1 && !g.paused)
   })

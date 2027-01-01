@@ -70,7 +70,7 @@ export const ROADS = {
   // The first one of the game: over the field to the edge of the pines.
   bor: {
     // The very first one: fewer of them, further apart, because every shot counts as long as he has no better gun.
-    id: "bor", from: 0, to: 1, by: "foot", length: 300, hard: 0, calm: { few: 0.75, air: 1.35 }, link: "Сосновый бор связан с домом.",
+    id: "bor", from: 0, to: 1, by: "foot", length: 300, hard: 0, calm: { few: 0.75, air: 1.35 },
     groups: [
       { id: "fence", name: "Изгородь", at: 62, n: 4, look: ["citizen", "walker", "farmer"] },
       { id: "hay", name: "Сено", at: 124, n: 4, look: ["farmer", "citizen", "walker"] },
@@ -80,37 +80,37 @@ export const ROADS = {
     field: [[34, 92, 8, ["rail", "rail", "stump", "bale"]], [92, 158, 7, ["bale", "bale", "log"]], [158, 214, 6, ["log", "log", "tree", "stump"]], [200, 286, 5.5, ["tree", "tree", "tree", "log", "stump"]]],
   },
   farm: {
-    id: "farm", from: 0, to: 4, by: "moto", after: "depot", length: 620, hard: 0.35, wild: ["leaper"], link: "Ферма связана с домом.",
+    id: "farm", from: 0, to: 4, by: "moto", after: "depot", length: 620, hard: 0.35, wild: ["leaper"],
     groups: [
-      { id: "fence", name: "Изгородь", at: 130, n: 13, look: ["citizen", "farmer", "walker"] },
-      { id: "hay", name: "Сено", at: 255, n: 13, look: ["farmer", "farmer", "citizen"] },
-      { id: "tree", name: "Дерево", at: 385, n: 13, look: ["farmer", "walker", "citizen"] },
-      { id: "cart", name: "Телега", at: 515, n: 13, look: ["farmer", "citizen", "farmer"] },
+      { id: "fence", name: "Изгородь", at: 130, n: 10, look: ["citizen", "farmer", "walker"] },
+      { id: "hay", name: "Сено", at: 255, n: 10, look: ["farmer", "farmer", "citizen"] },
+      { id: "tree", name: "Дерево", at: 385, n: 10, look: ["farmer", "walker", "citizen"] },
+      { id: "cart", name: "Телега", at: 515, n: 10, look: ["farmer", "citizen", "farmer"] },
     ],
     field: [[60, 190, 15, ["rail", "stump", "bale"]], [190, 330, 13, ["bale", "bale", "log"]], [330, 450, 14, ["tree", "log", "stump"]], [450, 590, 13, ["bale", "rail", "tub", "crates"]]],
   },
   quarry: {
-    id: "quarry", from: 0, to: 2, by: "foot", after: "bor", length: 360, hard: 0.07, wild: ["bloater"], link: "Карьер связан с домом.",
+    id: "quarry", from: 0, to: 2, by: "foot", after: "bor", length: 360, hard: 0.07, wild: ["bloater"],
     groups: [
-      { id: "rocks", name: "Валуны", at: 78, n: 10, look: ["walker", "citizen", "walker"] },
-      { id: "poles", name: "Столбы", at: 152, n: 10, look: ["citizen", "walker", "farmer"] },
-      { id: "digger", name: "Экскаватор", at: 228, n: 10, look: ["heavy", "walker", "citizen"] },
-      { id: "belt", name: "Конвейер", at: 302, n: 10, look: ["walker", "heavy", "walker"] },
+      { id: "rocks", name: "Валуны", at: 78, n: 5, look: ["walker", "citizen", "walker"] },
+      { id: "poles", name: "Столбы", at: 152, n: 5, look: ["citizen", "walker", "farmer"] },
+      { id: "digger", name: "Экскаватор", at: 228, n: 5, look: ["heavy", "walker", "citizen"] },
+      { id: "belt", name: "Конвейер", at: 302, n: 5, look: ["walker", "heavy", "walker"] },
     ],
     field: [[34, 112, 6.5, ["rock", "rock", "stump", "rail"]], [112, 190, 7.5, ["drum", "pole", "rock", "pipe"]], [190, 266, 6.5, ["rock", "tyres", "pipe", "drum"]], [266, 340, 6.5, ["tub", "rock", "pipe", "crates"]]],
   },
   depot: {
-    id: "depot", from: 1, to: 3, by: "cycle", after: "bor", length: 600, hard: 0.3, wild: ["bloater"], link: "Депо связано с бором.",
+    id: "depot", from: 1, to: 3, by: "cycle", after: "bor", length: 600, hard: 0.3, wild: ["bloater"],
     groups: [
-      { id: "timber", name: "Лесовоз", at: 125, n: 14, look: ["walker", "farmer", "citizen"] },
-      { id: "bar", name: "Шлагбаум", at: 250, n: 14, look: ["cop", "walker", "citizen"] },
-      { id: "boxes", name: "Контейнеры", at: 375, n: 14, look: ["walker", "heavy", "citizen", "walker"] },
-      { id: "crane", name: "Кран", at: 495, n: 14, look: ["heavy", "walker", "cop"] },
+      { id: "timber", name: "Лесовоз", at: 125, n: 11, look: ["walker", "farmer", "citizen"] },
+      { id: "bar", name: "Шлагбаум", at: 250, n: 11, look: ["cop", "walker", "citizen"] },
+      { id: "boxes", name: "Контейнеры", at: 375, n: 11, look: ["walker", "heavy", "citizen", "walker"] },
+      { id: "crane", name: "Кран", at: 495, n: 11, look: ["heavy", "walker", "cop"] },
     ],
     field: [[60, 185, 13, ["log", "tree", "stump"]], [185, 310, 14, ["barrier", "pallets", "drum"]], [310, 440, 14, ["box", "crates", "pallets", "barrier"]], [440, 570, 13, ["drum", "pipe", "crates", "box"]]],
   },
   hospital: {
-    id: "hospital", from: 0, to: 6, by: "car", after: "town", length: 680, hard: 0.5, wild: ["leaper", "bloater"], link: "Больница связана с домом.",
+    id: "hospital", from: 0, to: 6, by: "car", after: "town", length: 680, hard: 0.5, wild: ["leaper", "bloater"],
     groups: [
       { id: "ambulance", name: "Скорая", at: 145, n: 15, look: ["medic", "patient", "citizen"] },
       { id: "stop", name: "Остановка", at: 285, n: 15, look: ["citizen", "patient", "citizen"] },
@@ -120,63 +120,63 @@ export const ROADS = {
     field: [[60, 210, 14, ["wreck", "tyres", "barrier"]], [210, 350, 14, ["wreck", "wreck", "crates"]], [350, 490, 12, ["barrier", "barrier", "wreck", "tyres"]], [490, 640, 13, ["crates", "barrier", "pallets"]]],
   },
   town: {
-    id: "town", from: 0, to: 5, by: "moto", after: "farm", length: 740, hard: 0.65, wild: ["leaper", "bloater"], link: "Городок связан с домом.",
+    id: "town", from: 0, to: 5, by: "moto", after: "farm", length: 740, hard: 0.65, wild: ["leaper", "bloater"],
     groups: [
-      { id: "crash", name: "Авария", at: 155, n: 18, look: ["citizen", "walker", "citizen", "cop"] },
-      { id: "board", name: "Щит", at: 310, n: 18, look: ["citizen", "walker", "citizen"] },
-      { id: "bus", name: "Автобус", at: 465, n: 18, look: ["citizen", "citizen", "walker"] },
-      { id: "wall", name: "Баррикада", at: 620, n: 18, look: ["cop", "citizen", "cop", "walker"] },
+      { id: "crash", name: "Авария", at: 155, n: 14, look: ["citizen", "walker", "citizen", "cop"] },
+      { id: "board", name: "Щит", at: 310, n: 14, look: ["citizen", "walker", "citizen"] },
+      { id: "bus", name: "Автобус", at: 465, n: 14, look: ["citizen", "citizen", "walker"] },
+      { id: "wall", name: "Баррикада", at: 620, n: 14, look: ["cop", "citizen", "cop", "walker"] },
     ],
     field: [[60, 230, 13, ["wreck", "wreck", "barrier"]], [230, 390, 13, ["wreck", "tyres", "crates"]], [390, 540, 12, ["wreck", "barrier", "wreck"]], [540, 700, 12, ["wreck", "barrier", "tyres", "crates"]]],
   },
   // Where the pines end: a forest road between old oaks.
   oak: {
-    id: "oak", from: 0, to: 9, by: "cycle", after: "bor", length: 560, hard: 0.25, wild: ["leaper"], link: "Дубовый лес связан с домом.",
+    id: "oak", from: 0, to: 9, by: "cycle", after: "bor", length: 560, hard: 0.25, wild: ["leaper"],
     groups: [
-      { id: "ford", name: "Брод", at: 118, n: 12, look: ["walker", "farmer", "citizen"] },
-      { id: "trunk", name: "Упавший дуб", at: 232, n: 12, look: ["farmer", "walker", "walker"] },
-      { id: "caravan", name: "Трейлер", at: 348, n: 12, look: ["citizen", "walker", "citizen"] },
-      { id: "stand", name: "Засидка", at: 462, n: 12, look: ["walker", "heavy", "farmer"] },
+      { id: "ford", name: "Брод", at: 118, n: 9, look: ["walker", "farmer", "citizen"] },
+      { id: "trunk", name: "Упавший дуб", at: 232, n: 9, look: ["farmer", "walker", "walker"] },
+      { id: "caravan", name: "Трейлер", at: 348, n: 9, look: ["citizen", "walker", "citizen"] },
+      { id: "stand", name: "Засидка", at: 462, n: 9, look: ["walker", "heavy", "farmer"] },
     ],
     field: [[60, 175, 13, ["log", "stump", "tree"]], [175, 290, 13, ["log", "log", "tree", "rock"]], [290, 405, 14, ["tree", "stump", "crates"]], [405, 530, 13, ["tree", "tree", "log", "rail"]]],
   },
   // Along the ore railway, behind the first mines.
   deep: {
-    id: "deep", from: 0, to: 10, by: "cycle", after: "quarry", length: 640, hard: 0.35, wild: ["bloater"], link: "Глубокий рудник связан с домом.",
+    id: "deep", from: 0, to: 10, by: "cycle", after: "quarry", length: 640, hard: 0.35, wild: ["bloater"],
     groups: [
-      { id: "sidings", name: "Тупик", at: 135, n: 13, look: ["walker", "citizen", "walker"] },
-      { id: "wagons", name: "Вагонетки", at: 268, n: 13, look: ["walker", "heavy", "citizen"] },
-      { id: "slag", name: "Отвал", at: 402, n: 13, look: ["heavy", "walker", "farmer"] },
-      { id: "headframe", name: "Копёр", at: 535, n: 13, look: ["walker", "heavy", "walker"] },
+      { id: "sidings", name: "Тупик", at: 135, n: 11, look: ["walker", "citizen", "walker"] },
+      { id: "wagons", name: "Вагонетки", at: 268, n: 11, look: ["walker", "heavy", "citizen"] },
+      { id: "slag", name: "Отвал", at: 402, n: 11, look: ["heavy", "walker", "farmer"] },
+      { id: "headframe", name: "Копёр", at: 535, n: 11, look: ["walker", "heavy", "walker"] },
     ],
     field: [[60, 200, 14, ["rock", "pole", "drum"]], [200, 335, 13, ["tub", "tub", "rock", "pipe"]], [335, 470, 13, ["rock", "rock", "pipe"]], [470, 610, 14, ["tub", "pole", "rock", "crates"]]],
   },
   // Into the wood nobody comes back from. The fog is thicker there.
   black: {
-    id: "black", from: 0, to: 11, by: "moto", after: "oak", length: 900, hard: 0, link: "Чёрный лес связан с домом.",
+    id: "black", from: 0, to: 11, by: "moto", after: "oak", length: 900, hard: 0,
     groups: [
-      { id: "crosses", name: "Кресты", at: 185, n: 14, look: ["walker", "farmer", "walker"] },
-      { id: "swamp", name: "Гать", at: 375, n: 14, look: ["walker", "citizen", "walker"] },
-      { id: "masts", name: "Вышки", at: 565, n: 14, look: ["soldier", "walker", "walker"] },
-      { id: "gate", name: "Заслон", at: 755, n: 14, look: ["soldier", "walker", "heavy"] },
+      { id: "crosses", name: "Кресты", at: 185, n: 12, look: ["walker", "farmer", "walker"] },
+      { id: "swamp", name: "Гать", at: 375, n: 12, look: ["walker", "citizen", "walker"] },
+      { id: "masts", name: "Вышки", at: 565, n: 12, look: ["soldier", "walker", "walker"] },
+      { id: "gate", name: "Заслон", at: 755, n: 12, look: ["soldier", "walker", "heavy"] },
     ],
     field: [[70, 275, 16, ["tree", "tree", "log"]], [275, 470, 16, ["log", "stump", "tree"]], [470, 660, 17, ["tree", "barrier", "rock"]], [660, 850, 16, ["tree", "barrier", "log", "crates"]]],
   },
   // The old road of the army, from the quarry to the bunker. Only the motorcycle gets that far.
   bunker: {
-    id: "bunker", from: 2, to: 7, by: "moto", length: 900, hard: 0, link: "Бункер связан с карьером.",
+    id: "bunker", from: 2, to: 7, by: "moto", length: 900, hard: 0,
     groups: [
-      { id: "post", name: "КПП", at: 185, n: 13, look: ["soldier", "walker", "citizen"] },
-      { id: "column", name: "Сгоревшая колонна", at: 375, n: 13, look: ["walker", "soldier", "citizen"] },
-      { id: "hedgehogs", name: "Ежи", at: 565, n: 13, look: ["soldier", "medic", "walker"] },
-      { id: "lights", name: "Прожекторы", at: 755, n: 13, look: ["soldier", "walker", "walker"] },
+      { id: "post", name: "КПП", at: 185, n: 12, look: ["soldier", "walker", "citizen"] },
+      { id: "column", name: "Сгоревшая колонна", at: 375, n: 12, look: ["walker", "soldier", "citizen"] },
+      { id: "hedgehogs", name: "Ежи", at: 565, n: 12, look: ["soldier", "medic", "walker"] },
+      { id: "lights", name: "Прожекторы", at: 755, n: 12, look: ["soldier", "walker", "walker"] },
     ],
     field: [[70, 275, 17, ["barrier", "tyres", "drum"]], [275, 470, 16, ["wreck", "tyres", "crates"]], [470, 660, 18, ["barrier", "pallets", "rock"]], [660, 850, 17, ["drum", "crates", "barrier", "pipe"]]],
   },
   // The old motorway to the trading city. Only the car gets that far, and the first time it has no ram: so there are longer breaks
   // between them here, and fewer big ones.
   city: {
-    id: "city", from: 4, to: 8, by: "car", length: 1100, hard: 0, mild: { air: 2.2, big: 0.03, rows: 0.05, few: 0.8 }, link: "Торговый город связан с фермой.",
+    id: "city", from: 4, to: 8, by: "car", length: 1100, hard: 0, mild: { air: 2.2, big: 0.03, rows: 0.05, few: 0.8 },
     groups: [
       { id: "jam", name: "Пробка", at: 230, n: 18, look: ["citizen", "citizen", "walker"] },
       { id: "span", name: "Мост", at: 460, n: 18, look: ["citizen", "cop", "walker"] },
@@ -187,7 +187,7 @@ export const ROADS = {
   },
   // The straight road of concrete to the old airfield, through fields of dry grass. As with the trading city only the car gets that far.
   air: {
-    id: "air", from: 4, to: 12, by: "car", length: 1200, hard: 0, mild: { air: 2.2, big: 0.03, rows: 0.05, few: 0.8 }, link: "Аэродром связан с фермой.",
+    id: "air", from: 4, to: 12, by: "car", length: 1200, hard: 0, mild: { air: 2.2, big: 0.03, rows: 0.05, few: 0.8 },
     groups: [
       { id: "beacons", name: "Огни", at: 250, n: 16, look: ["walker", "farmer", "citizen"] },
       { id: "glider", name: "Планёр", at: 500, n: 16, look: ["citizen", "farmer", "walker"] },
@@ -361,7 +361,7 @@ export function drop(run, f) {
   f.state = "down";
   f.fell = f.z;
   run.killed.push(f.id);
-  // The last one of this road: nobody else has a heart for it. They all turn away.
+  // That was the last one of this road: from the next time on it is free. This run he plays to its end all the same, and nobody makes way for him.
   if (run.living && run.killed.length >= run.living) run.free = true;
 }
 // One step of the clock. input: dir -1, 0 or 1, shoot with the id of a zombie, stab while one of them
@@ -472,7 +472,6 @@ export function stepRun(run, input = {}, dt = RUN.step) {
   for (const f of run.near) {
     if (f.state === "down" || f.state === "past") continue;
     const away = f.z - run.m, fx = f.x, fz = f.z;
-    if (run.free) { f.x += Math.sign(f.x - run.x || 1) * 1.4 * dt; f.state = f.state === "hidden" ? "hidden" : "seen"; if (away < -1) f.state = "past"; else if (away < feel.appear && f.state === "hidden") f.state = "seen"; continue; }
     if (away < -1.1) { f.state = "past"; say(run, out, "past", f); continue; }
     if (f.state === "hidden" && away <= feel.appear) { f.state = "seen"; say(run, out, "seen", f); }
     act(run, f, away, feel, dt, tell);

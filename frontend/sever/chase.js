@@ -435,8 +435,8 @@ export function stepChase(run, { dir = 0, shoot = null, armed = 0, heal = 0, lon
   run.m += v * dt;
   if (abs(run.x) > W) { const s = sign(run.x); run.x = s * W; if (run.vx * s > 0) { if (run.vx * s > 2) tell("edge"); run.vx = 0; } }
   if (beside(run, out, tell, feel, m0, x0, dt)) return out;
-  // The last one who lives here is gone, or he is as good as there: they stand still and look after him.
-  if (!c.over && (run.free || run.m > road.length - feel.quiet)) { c.over = true; release(run, tell); }
+  // He is as good as there: they stand still and look after him.
+  if (!c.over && run.m > road.length - feel.quiet) { c.over = true; release(run, tell); }
   crowd(run, tell, v, feel, dt, m0, x0, out);
   if (run.state !== "run" || run.off) return out;
   // ---------- who has him ----------
