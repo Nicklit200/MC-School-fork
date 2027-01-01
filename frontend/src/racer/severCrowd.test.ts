@@ -101,6 +101,52 @@ describe('Sever crowd without its files', () => {
   })
 })
 
+// The way its two files take into the game, with loaders of the test: each of them comes when the test says so, or not at all. The hero's are not there.
+describe('Sever crowd on its way into the game', () => {
+  const file = (f: string) => { const b = readFileSync(GAME + '/' + f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer }
+  async function start() {
+    vi.resetModules()
+    // @ts-ignore: three comes without types
+    const three: any = await import('three'), open: Record<string, { come: (v?: any) => void; lost: () => void }> = {}, name = (url: string) => url.replace(/[?#].*$/, '').split('/').pop()!
+    const way = (m: any, url: string, come: (v: any) => void, off: any) => ({ come: (v?: any) => { come(v); m.itemEnd(url) }, lost: () => { off?.(new Error('lost')); m.itemError(url); m.itemEnd(url) } })
+    vi.spyOn(three.FileLoader.prototype, 'load').mockImplementation(function (this: any, url: any, on: any, _: any, off: any) { this.manager.itemStart(url); const w = way(this.manager, url, on, off); if (name(url).startsWith('crowd')) open[name(url)] = w; else queueMicrotask(w.lost) } as any)
+    vi.spyOn(three.TextureLoader.prototype, 'load').mockImplementation(function (this: any, url: any, on: any, _: any, off: any) {
+      const t = new three.Texture()
+      this.manager.itemStart(url)
+      const w = way(this.manager, url, () => { t.image = { width: 8, height: 8 }; on?.(t) }, off)
+      if (name(url).startsWith('crowd')) open[name(url)] = w; else queueMicrotask(() => w.come())
+      return t
+    } as any)
+    // @ts-ignore: plain JS game module
+    const models: any = await import('../../sever/models.js')
+    let ready = false
+    models.textures.then(() => (ready = true))
+    const wait = async () => { for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r, 0)) }
+    await wait()
+    return { open, wait, get ready() { return ready }, real: () => !!models.infected(Object.keys(KINDS)[0], 0).crowd }
+  }
+  it('the game does not begin before both of them have arrived, and then the new ones stand there', async () => {
+    const g = await start()
+    expect(Object.keys(g.open).sort()).toEqual(['crowd.bin', 'crowd.webp'])
+    expect([g.ready, g.real()]).toEqual([false, false])
+    g.open['crowd.webp'].come(); await g.wait()
+    expect([g.ready, g.real()]).toEqual([false, false])
+    g.open['crowd.bin'].come(file('crowd.bin')); await g.wait()
+    expect([g.ready, g.real()]).toEqual([true, true])
+  })
+  it.each([['the bones', 'crowd.bin', 'crowd.webp'], ['the colours', 'crowd.webp', 'crowd.bin']])('when %s are lost on the way the game begins all the same, with the old ones', async (_, lost, other) => {
+    const g = await start()
+    g.open[lost].lost(); g.open[other].come(other === 'crowd.bin' ? file(other) : undefined); await g.wait()
+    expect([g.ready, g.real()]).toEqual([true, false])
+  })
+  it('a broken file is no reason to stand still either', async () => {
+    const g = await start(), told = vi.spyOn(console, 'error').mockImplementation(() => {})
+    g.open['crowd.webp'].come(); g.open['crowd.bin'].come(new ArrayBuffer(64)); await g.wait()
+    expect([g.ready, g.real()]).toEqual([true, false])
+    expect(told).toHaveBeenCalled()
+  })
+})
+
 describe('Sever crowd', () => {
   beforeAll(bring)
 

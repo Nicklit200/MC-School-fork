@@ -6,6 +6,7 @@ import * as T from "three";
 import { WORDS } from "./people.js";
 import { pose } from "./models.js";
 import { villager } from "./homes.js";
+import { rest } from "./folk3d.js";
 import { CAGE } from "./cage.js";
 import { COMBINE } from "./cab.js";
 import { SHOP } from "./shop.js";
@@ -253,6 +254,9 @@ export function createDen({ play, burst, spot, host, puff }) {
       }
       if (guest) {
         pose(guest, { idle });
+        // Whoever stands there waiting does so at ease, in a place with rules of its own he sits. His hands are on the bars or on the wheel.
+        if (!own) rest(guest, idle, 1, { taken: true });
+        guest.fists?.(true, true);
         const look = turned(Math.atan2(s.x - o.x - site.guest.at[0], s.z - o.z - site.guest.at[1]));
         // Which of the three knocks, and how far his arm is.
         site.guest.act(guest, { idle, knock: beat < KNOCK * 3 ? (beat % KNOCK) / KNOCK : 1, look: Math.max(-0.9, Math.min(0.9, look)), near: far() < 9, ...(own ? { mood: own.mood, look } : {}) });
