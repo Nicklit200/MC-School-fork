@@ -15,6 +15,7 @@ import { isBig, jobs as inside } from "./halls.js";
 import { busyAt } from "./works.js";
 import { arms, hang, laid, posture, spotOf, strokes, tools } from "./workshop.js";
 import * as farm from "./farmwork.js";
+import { rest, second } from "./folk3d.js";
 import { createPlate } from "./bubble.js";
 import { SEATS, SIT, beside as access } from "./pot.js";
 import { idle } from "./village.js";
@@ -514,6 +515,9 @@ export function createLife(g) {
     p.move += (moves - p.move) * Math.min(1, dt * 10);
     p.phase += dt * p.v * (run ? 2.35 : 4.2);
     pose(rig, { phase: p.phase, move: p.move, idle: p.idle + p.k.length });
+    // Whoever does not walk stands at ease, each of them in a time of his own.
+    rest(rig, p.idle + p.k.length * 5, 1 - p.move * 8 - p.sit - (p.low || 0), { taken: true });
+    const about = rig.fists ? rig.head.rotation.y : 0;
     // On the bench, or on the ground at the fire when they are hungry: hips down, knees up.
     const low = !p.seat && !!p.at?.low && !p.way && !p.aside, down = p.seat && far(o, p.seat) < 0.07 && p.left >= 0 && !alarm;
     p.sit += ((down || low ? 1 : 0) - p.sit) * Math.min(1, dt * 7);
@@ -531,10 +535,16 @@ export function createLife(g) {
     if (p.k === "mechanic") { p.dt = dt; posture(p, p.t, Math.max(0, Math.min(1, p.w))); }
     // His head follows whoever is near.
     const d = far(o, s), eye = p.lit && d > 1.8 ? 0 : d < 5 ? Math.max(-1, Math.min(1, angle(Math.atan2(s.x - o.x, s.z - o.z) - p.dir))) : 0;
-    rig.head.rotation.y += ((Math.abs(eye) > 0.95 && !p.aside ? 0 : eye) - rig.head.rotation.y) * Math.min(1, dt * 5);
+    p.eye += ((Math.abs(eye) > 0.95 && !p.aside ? 0 : eye) - p.eye) * Math.min(1, dt * 5);
+    p.lone += ((d < 5 || p.lit ? 0 : 1) - p.lone) * Math.min(1, dt * 3);
+    rig.head.rotation.y = p.eye + about * p.lone;
     const tool = p.lit && TOOLS[p.at.hands] ? p.at.hands : null;
     if (tool && !p.tools[tool]) { const own = farm.WORN.includes(tool), m = (p.tools[tool] = TOOLS[tool]().mesh(own ? rig.torso : rig.hold)); m.rotation.x = own ? 0 : HANG[tool]; }
-    for (const k in p.tools) p.tools[k].visible = k === loaded(p) || (k === tool && p.w > 0.3 && p.hands === tool);
+    let holds = "";
+    for (const k in p.tools) { p.tools[k].visible = k === loaded(p) || (k === tool && p.w > 0.3 && p.hands === tool); if (p.tools[k].visible && !farm.WORN.includes(k) && k !== "stone") holds = k; }
+    // His fist closes around it, and a long handle wants the other one as well.
+    rig.fists?.(!!holds, holds === "hoe");
+    if (holds === "hoe") second(rig, p.tools.hoe, 0.36, p.w);
     place(p);
   }
   function place(p) { const { o } = p, y = floor(o); o.g.position.set(o.x, y, o.z); o.g.rotation.y = p.dir; if (p.low !== undefined) laid(p, y); }
@@ -689,7 +699,7 @@ export function createLife(g) {
         if (!home) continue;
         // Nobody bumps into him and no way leads around him.
         o.r = 0;
-        list.push({ k: o.folk, o, rig: o.rig, home, dir: o.rot || 0, rot: o.rot, v: 0, move: 0, phase: dice() * 6, idle: dice() * 20, w: 0, hands: null, tools: {}, open: 0, at: null, way: null, t: 0, n: 0, left: 0, wait: 0, look: 0, thing: null, tried: 0, load: false, seat: null, sit: 0, deep: 0 });
+        list.push({ k: o.folk, o, rig: o.rig, home, dir: o.rot || 0, rot: o.rot, v: 0, move: 0, phase: dice() * 6, idle: dice() * 20, w: 0, hands: null, eye: 0, lone: 0, tools: {}, open: 0, at: null, way: null, t: 0, n: 0, left: 0, wait: 0, look: 0, thing: null, tried: 0, load: false, seat: null, sit: 0, deep: 0 });
       }
       for (const p of list) {
         if (alarm) { hide(p, true); continue; }

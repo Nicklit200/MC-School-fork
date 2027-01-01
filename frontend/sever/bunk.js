@@ -4,6 +4,7 @@ import * as T from "three";
 import { Batch } from "./batch.js";
 import { apart, rand } from "./dice.js";
 import { human, pose, unpack } from "./models.js";
+import { living } from "./folk3d.js";
 
 const P = Math.PI, any = (l) => l[Math.floor(rand() * l.length)], wob = (v) => (rand() - 0.5) * v;
 const TICK = 0xc9bb98, STRIPE = 0x7f4a3c, SHEET = 0xe6dcc6, TIN = 0xc2b48c, WAX = 0xf4e6c4, WOOD = 0xb48a5c, DARK = 0x5c4630, IRON = 0x6a7276;
@@ -89,7 +90,7 @@ export function flames([x, z], y, wide = 2.1) {
 }
 // Somebody who has not lived to see it: he lies on his mattress, his blanket over him up to his chest.
 export function sleeper([x, z, turn], y, seed) {
-  const g = new T.Group(), r = human({ skin: 0x9a8f80, hairColor: [0x3a2c22, 0x8a8478, 0x5a3820][seed % 3], hair: seed % 2 ? 0 : 4, beard: seed % 3 ? 2 : 0, top: [0x5a5f58, 0x6a4a40, 0x44505e][seed % 3], pants: 0x3c3a38, boots: 0x2a2421 });
+  const g = new T.Group(), look = { who: "sleeper", skin: 0x9a8f80, hairColor: [0x3a2c22, 0x8a8478, 0x5a3820][seed % 3], hair: seed % 2 ? 0 : 4, beard: seed % 3 ? 2 : 0, top: [0x5a5f58, 0x6a4a40, 0x44505e][seed % 3], pants: 0x3c3a38, boots: 0x2a2421 }, r = living(look) || human(look);
   pose(r, { idle: 0 });
   r.head.rotation.set(0.1, 0.5, 0);
   r.arms[0].up.rotation.set(-0.5, 0, 0.18); r.arms[0].low.rotation.x = -1.7;

@@ -3,6 +3,7 @@
 // the mechanic from what is left of a bus, the farmer white and blue under a roof of straw.
 import * as T from "three";
 import { FACES, Kit, M, ball, box, clone, coarsely, cone, cyl, fuse, human, torus } from "./models.js";
+import { living } from "./folk3d.js";
 import { apart, rand } from "./dice.js";
 
 const P = Math.PI, any = (a) => a[Math.floor(rand() * a.length)];
@@ -17,7 +18,10 @@ export const HOMES = {
 // Whoever lives here is drawn with one mesh instead of fifteen, like the crowd. The cloth of his vest has no picture then,
 // only the colour it has on the whole.
 const bodies = {}, CLOTH = [0.1, 0.09, 0.054];
-export function villager(k) {
+// lit: how much he shines in the dark.
+export function villager(k, lit = 0) {
+  const real = living(FACES[k], { lit });
+  if (real) return real;
   if (!bodies[k]) {
     const r = coarsely(() => human(FACES[k]));
     r.g.traverse((m) => { if (m.isMesh && m.material === M.atlas) { const { array } = m.geometry.attributes.color; for (let i = 0; i < array.length; i++) array[i] *= CLOTH[i % 3]; } });

@@ -34,13 +34,16 @@ import { bicycle } from "./mounts.js";
 import { machine } from "./fittings.js";
 import { isBig } from "./halls.js";
 import { arrived, load as sculpted, person } from "./people3d.js";
+import * as crowd from "./crowd3d.js";
+import { KINDS } from "./crowdkinds.js";
+import { BEASTS } from "./beasts3d.js";
 import { isTool, tool } from "./heldtools.js";
 export { rand, reseed };
 
 const manager = new T.LoadingManager(), loader = new T.TextureLoader(manager);
 // Resolves even when a texture fails: the game is playable without it.
 const painted = new Promise((done) => (manager.onLoad = done));
-export const textures = Promise.all([painted, arrived]);
+export const textures = Promise.all([painted, arrived, crowd.arrived]);
 export function tex(url, then) {
   const m = loader.load(url, then, undefined, then);
   m.colorSpace = T.SRGBColorSpace;
@@ -49,6 +52,8 @@ export function tex(url, then) {
 }
 // The hero as a real model comes together with the pictures, see people3d.js.
 sculpted(manager, tex);
+// Everybody else comes in a second file, see crowd3d.js.
+crowd.load(manager, tex);
 const pick = (a) => a[Math.floor(rand() * a.length)];
 
 function paint(size, draw) {
@@ -432,10 +437,10 @@ function titanium(k, part, w = 1) {
   if (part === "arm") k.add("shiny", ball, 0x6fa9cc, [0, -0.12, 0.012], [0.115, 0.2, 0.12]);
 }
 export const FACES = {
-  gunsmith: { skin: 0xd39a78, hairColor: 0x8c8a86, hair: 0, beard: 2, top: 0x7a4a34, trim: 0x4a3324, jacket: true, vest: true, pants: 0x4a5058, boots: 0x3a2a20, cap: 0x3f4a44, capTrim: 0x59665c },
-  carpenter: { skin: 0xe4b08c, hairColor: 0xb4541c, hair: 0, beard: 2, top: 0xb23a28, pants: 0x46536a, boots: 0x54391f, wide: 1.17, bare: true, more: woodsman },
-  mechanic: { skin: 0xd8a184, hairColor: 0x9a968e, hair: 1, beard: 3, top: 0x3c4650, trim: 0x26384f, pants: 0x32507a, boots: 0x2a2624, cap: 0xd8702a, capTrim: 0xb8581c, wide: 1.1, more: overall },
-  smelter: { skin: 0xa8714d, hairColor: 0x1d1a18, hair: 5, beard: 3, top: 0x5a5148, trim: 0x2e2a26, vest: true, pants: 0x35383c, boots: 0x26211e },
+  gunsmith: { who: "gunsmith", skin: 0xd39a78, hairColor: 0x8c8a86, hair: 0, beard: 2, top: 0x7a4a34, trim: 0x4a3324, jacket: true, vest: true, pants: 0x4a5058, boots: 0x3a2a20, cap: 0x3f4a44, capTrim: 0x59665c },
+  carpenter: { who: "carpenter", skin: 0xe4b08c, hairColor: 0xb4541c, hair: 0, beard: 2, top: 0xb23a28, pants: 0x46536a, boots: 0x54391f, wide: 1.17, bare: true, more: woodsman },
+  mechanic: { who: "mechanic", skin: 0xd8a184, hairColor: 0x9a968e, hair: 1, beard: 3, top: 0x3c4650, trim: 0x26384f, pants: 0x32507a, boots: 0x2a2624, cap: 0xd8702a, capTrim: 0xb8581c, wide: 1.1, more: overall },
+  smelter: { who: "smelter", skin: 0xa8714d, hairColor: 0x1d1a18, hair: 5, beard: 3, top: 0x5a5148, trim: 0x2e2a26, vest: true, pants: 0x35383c, boots: 0x26211e },
   farmer: FACE,
 };
 // A crowd is drawn with one mesh per head instead of fifteen: every corner follows exactly one joint.
@@ -490,7 +495,8 @@ export { fuse, clone };
 export const coarsely = (f) => { rough = true; try { return f(); } finally { rough = false; } };
 // v: which of the five of his kind, so that in a crowd no two neighbours wear the same.
 export function infected(kind, v = Math.floor(Math.random() * 5)) {
-  const key = kind + v;
+  const key = kind + v, real = KINDS[kind] && crowd.figure(key, () => KINDS[kind](v));
+  if (real) return real;
   if (!bodies[key]) { rough = true; bodies[key] = apart(kind.length * 991 + kind.charCodeAt(0) * 37 + v * 4513, () => fuse(dead(kind, v))); rough = false; }
   return clone(bodies[key]);
 }
@@ -515,31 +521,14 @@ function dead(kind, v) {
   return human({ ...base, top: pick([0x6a4a44, 0x4f5a4c, 0x5a5548, 0x475566, 0x74624c]) });
 }
 export function beast(kind) {
-  const deer = kind === "deer", g = new T.Group(), body = joint(g, 0, deer ? 0.95 : 0.62), black = kind === "hound", fur = deer ? 0x8d5f3c : black ? 0x1b1b20 : 0x5d5f62, pale = deer ? 0xcdb393 : black ? 0x5c3820 : 0x8f8f8c;
-  const k = new Kit();
-  k.add("plain", ball, fur, [0, 0, 0], deer ? [0.38, 0.45, 1.05] : [0.32, 0.38, 0.95]).add("plain", ball, fur, [0, 0.04, deer ? 0.3 : 0.26], deer ? [0.36, 0.47, 0.5] : [0.36, 0.44, 0.48]);
-  k.add("plain", ball, pale, [0, -0.09, 0], deer ? [0.31, 0.34, 0.86] : [0.25, 0.28, 0.75]);
-  k.add("plain", deer ? ball : cone, deer ? 0xe8dcc8 : fur, [0, deer ? 0.1 : 0.02, deer ? -0.53 : -0.62], deer ? [0.1, 0.17, 0.1] : [0.15, 0.55, 0.15], [deer ? 0.4 : -2, 0, 0]);
-  if (black) k.add("shiny", torus, 0xd8301c, [0, 0.09, 0.42], [0.3, 0.33, 0.5], [0.5, 0, 0]);
-  k.mesh(body);
-  const head = joint(body, 0, deer ? 0.13 : 0.1, deer ? 0.44 : 0.42), n = new Kit();
-  if (deer) n.add("plain", capsule(0.09, 0.4), fur, [0, 0.2, 0.11], [1, 1, 1.15], [0.5, 0, 0]);
-  const hy = deer ? 0.47 : 0.12, hz = deer ? 0.28 : 0.13;
-  n.add("plain", ball, fur, [0, hy, hz], [0.2, 0.21, 0.27]).add("plain", ball, pale, [0, hy - 0.04, hz + 0.16], [0.11, 0.11, 0.24]).add("plain", ball, 0x15110f, [0, hy - 0.02, hz + 0.27], [0.055, 0.045, 0.04]);
-  for (const i of [-1, 1]) {
-    n.add("plain", cone, fur, [i * (deer ? 0.13 : 0.07), hy + 0.13, hz - 0.05], [0.08, 0.17, 0.05], [0, 0, i * (deer ? -0.95 : -0.15)]);
-    n.add(deer ? "plain" : "glow", ball, deer ? 0x120e0c : 0xffc65a, [i * 0.082, hy + 0.03, hz + 0.075], [0.03, 0.03, 0.03]);
-    if (deer) for (const [x, y, z, l, r] of [[0.1, 0.25, -0.03, 0.34, -0.35], [0.19, 0.4, -0.01, 0.2, 0.25], [0.2, 0.42, -0.06, 0.24, -0.85]]) n.add("plain", cyl, 0xb59d79, [i * x, hy + y, hz + z], [0.028, l, 0.028], [0, 0, i * r]);
-  }
-  n.mesh(head);
-  const legs = [];
-  for (const z of [0.33, -0.35]) for (const i of [-1, 1]) {
-    const up = joint(body, i * 0.12, -0.08, z), low = joint(up, 0, deer ? -0.42 : -0.26), len = deer ? 0.42 : 0.26;
-    new Kit().add("plain", capsule(0.055, len * 0.7), fur, [0, -len / 2, 0], [1, 1, 1.35]).mesh(up);
-    new Kit().add("plain", capsule(0.03, len * 0.8), fur, [0, -len / 2, 0]).add("plain", ball, 0x1f1915, [0, -len, 0.015], [0.075, 0.07, 0.1]).mesh(low);
-    legs.push({ up, low });
-  }
-  return { g, hips: body, torso: body, head, arms: [], legs, beast: true };
+  const r = clone((bodies["beast-" + kind] ??= fuse(wild(BEASTS[kind]()))));
+  return Object.assign(r, { arms: [], beast: true });
+}
+// A body of low facets on its joints, to be fused into one mesh.
+function wild({ y, head: at, body, face, eyes, legs, leg: [x, h, front, back, knee] }) {
+  const g = new T.Group(), trunk = joint(g, 0, y), head = joint(trunk, ...at), put = (c, where, m = M.plain) => { const q = new T.BufferGeometry(); for (const [name, l] of [["position", c.at], ["normal", c.to], ["color", c.tint]]) q.setAttribute(name, new T.Float32BufferAttribute(l, 3)); q.setIndex(c.tri); where.add(new T.Mesh(q, m)); };
+  put(body, trunk); put(face, head); put(eyes, head, M.glow);
+  return { g, hips: trunk, torso: trunk, head, arms: [], legs: legs.map(([a, b], i) => { const up = joint(trunk, i % 2 ? x : -x, h, i < 2 ? front : back), low = joint(up, 0, knee); put(a, up); put(b, low); return { up, low }; }) };
 }
 
 // Walk cycle, crouch, swing. act runs 0..1 through one attack.
@@ -569,10 +558,12 @@ export function pose(r, { phase = 0, move = 0, crouch = 0, act = 0, left = 0, id
     a.up.rotation.set((i ? s : -s) * 0.55 * move + 0.05 - crouch * 0.35, 0, (i ? 1 : -1) * (0.13 + breath));
     a.low.rotation.set(-0.32 - 0.42 * move - crouch * 0.4, 0, 0);
   });
+  // How far somebody is bent by himself says crowdkinds.js. His hands stay as high as they are, and he looks up at whom he comes for.
+  const bend = (undead && r.bend) || 0;
   if (undead) {
-    lean += 0.16;
-    r.arms[0].up.rotation.set(-1.15 + Math.sin(idle * 2.1) * 0.1, 0, -0.12);
-    r.arms[1].up.rotation.set(-1.32 + Math.cos(idle * 1.8) * 0.1, 0, 0.1);
+    lean += 0.16 + bend;
+    r.arms[0].up.rotation.set(-1.15 - bend * 0.7 + Math.sin(idle * 2.1) * 0.1, 0, -0.12);
+    r.arms[1].up.rotation.set(-1.32 - bend * 0.7 + Math.cos(idle * 1.8) * 0.1, 0, 0.1);
     r.head.rotation.z = Math.sin(idle * 1.3) * 0.16 + 0.1;
   }
   if (act > 0) {
@@ -607,7 +598,7 @@ export function pose(r, { phase = 0, move = 0, crouch = 0, act = 0, left = 0, id
     r.arms[0].low.rotation.set(-0.3, 0, 0);
   }
   r.torso.rotation.set(lean, twist, 0);
-  r.head.rotation.x = -lean * 0.55;
+  r.head.rotation.x = -lean * 0.55 - bend * 0.3;
 }
 
 // The motorcycle and what belongs to it, see moto.js.

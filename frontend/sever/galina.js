@@ -44,7 +44,7 @@ export function countrywoman(k, part, w = 1) {
     k.add("plain", box, 0xb84a44, [0, 0.063, 0.111], [0.06, 0.016, 0.018]);
   }
 }
-export const FACE = { female: true, skin: 0xe2a98a, hairColor: HAIR, hair: 5, top: 0x3f63a2, bare: true, pants: 0x4a4038, boots: BOOT, wide: 1.13, more: countrywoman };
+export const FACE = { who: "farmer", female: true, skin: 0xe2a98a, hairColor: HAIR, hair: 5, top: 0x3f63a2, bare: true, pants: 0x4a4038, boots: BOOT, wide: 1.13, more: countrywoman };
 
 // Four tines on a long handle. The hand takes it at a third of its length: g: the pieces, all along y.
 export function fork(g) {

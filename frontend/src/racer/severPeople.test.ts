@@ -104,7 +104,12 @@ describe('Sever hero on his way into the game', () => {
     vi.resetModules()
     // @ts-ignore: three comes without types
     const three: any = await import('three'), open: Record<string, { come: (v?: any) => void; lost: () => void }> = {}, name = (url: string) => url.replace(/[?#].*$/, '').split('/').pop()!
-    vi.spyOn(three.FileLoader.prototype, 'load').mockImplementation(function (this: any, url: any, on: any, _: any, off: any) { this.manager.itemStart(url); open[name(url)] = { come: (v) => { on(v); this.manager.itemEnd(url) }, lost: () => { off?.(new Error('lost')); this.manager.itemError(url); this.manager.itemEnd(url) } } } as any)
+    vi.spyOn(three.FileLoader.prototype, 'load').mockImplementation(function (this: any, url: any, on: any, _: any, off: any) {
+      this.manager.itemStart(url)
+      // The file of everybody else is no matter of this test, see severCrowd.test.ts: it is lost at once.
+      if (!name(url).startsWith('people')) { queueMicrotask(() => { off?.(new Error('not here')); this.manager.itemEnd(url) }); return }
+      open[name(url)] = { come: (v) => { on(v); this.manager.itemEnd(url) }, lost: () => { off?.(new Error('lost')); this.manager.itemError(url); this.manager.itemEnd(url) } }
+    } as any)
     vi.spyOn(three.TextureLoader.prototype, 'load').mockImplementation(function (this: any, url: any, on: any, _: any, off: any) {
       const t = new three.Texture(), came = () => { t.image = { width: 8, height: 8 }; on?.(t); this.manager.itemEnd(url) }
       this.manager.itemStart(url)
@@ -341,6 +346,8 @@ describe.each([['a sheet of the test', true], ['the sheet of the game', false]])
       expect(r.legs.every((l: any) => l.low.rotation.x >= 0 && l.low.rotation.x < 0.8)).toBe(true)
     }
     expect([far[0] < 0.012, far[1] < 0.012, Math.min(...hips) < -0.03, Math.max(...hips) > 0.03]).toEqual([true, true, true, true])
+    // On the way there his legs take the shortest way: none of them goes once around.
+    for (let k = 0; k <= 1.001; k += 0.1) { pose(r, { idle: 5 }); people.stand(r, 5, k); for (const l of r.legs) expect(Math.abs(l.up.rotation.x), 'k ' + k).toBeLessThan(1) }
     pose(r, { idle: 3 }); people.stand(r, 3, 0)
     const now = [r.hips.position.x, r.hips.rotation.z, r.torso.rotation.z, r.head.rotation.y, r.head.rotation.z, ...r.legs.map((l: any) => l.up.rotation.y), ...r.arms.flatMap((a: any) => [a.up.rotation.y, a.hand.rotation.x, a.hand.rotation.y])]
     expect(now.map((v) => v + 0)).toEqual(now.map(() => 0))

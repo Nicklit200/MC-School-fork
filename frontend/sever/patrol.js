@@ -5,6 +5,7 @@
 import { WORDS, heard } from "./people.js";
 import { pose } from "./models.js";
 import { villager } from "./homes.js";
+import { rest } from "./folk3d.js";
 import { BACK, CAR, CHASE, DOOR, FAINT, FEW, HATCH, HOWL, LISTEN, LOOK, LOW, NEAR, PACE, REST, SHUT, SILL, START, TIMES, TOUCH, YARD, duty, howling, lamp, left, ready, spent } from "./lure.js";
 import { beacon, flash, glow, moved, shine } from "./shop.js";
 import { wail } from "./wail.js";
@@ -154,6 +155,7 @@ export function createPatrol(g) {
     const to = walks ? p.dir + (back ? 0 : P) : at > 0 ? P : 0;
     her.dir += turned(to - her.dir) * Math.min(1, dt * 9);
     pose(her, { phase: her.phase, move: her.move, idle: clock, crouch: pulls ? 0.3 : 0 });
+    rest(her, clock, pulls ? 0 : 1 - her.move * 8, { taken: true });
     const [a, b] = her.arms, heave = pulls ? Math.max(0, Math.sin((clock * 2 * P) / 0.55)) : 0;
     // She pulls with both hands, or she holds the lamp up and waves.
     if (pulls) { for (const q of [a, b]) { q.up.rotation.x = -1.25 + heave * 0.5; q.low.rotation.x = -0.5 - heave * 0.6; } her.torso.rotation.x = 0.35 - heave * 0.55; }
