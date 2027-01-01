@@ -298,7 +298,7 @@ export function sawing(k, o) {
     *own() {
       it.g.visible = true;
       // The slab and the boards he saws himself, or as many as this wood asks for. golden: one more is in the log, as long as he makes no mistake.
-      const { all } = o, lot = min(LOT, all), own = min(lot, o.deft ? 3 : w.own), t0 = k.clock(), passes = [], say = (text) => { if (o.talk) k.line(text); }, mild = o.first || o.talk; let bad = 0, lost = 0, golden = o.prize, there = true;
+      const { all } = o, lot = min(LOT, all), own = min(lot, o.deft ? 3 : w.own), t0 = k.clock(), passes = [], say = (text) => { if (o.talk) k.line(text); }, mild = o.first || o.talk; let bad = 0, lost = 0, broke = 0, golden = o.prize, there = true;
       k.stand(view.p, view.at, 7);
       yield* comes(lot, golden);
       gild = golden ? 1 : 0; log.gold = lot + 1; log.uni.gold.value.x = lot + 1;
@@ -309,10 +309,10 @@ export function sawing(k, o) {
         if (!j) { slides(0); say(o.k === "birchplank" ? "Не останавливайтесь" : knots.length ? "На сучке потише" : ""); } else {
           if (scar) bad++;
           if (bad && golden) { golden = false; loses(); }
-          // Every one of them is his as soon as it is through. One that costs him something breaks, a small mistake still makes a board.
-          const gone = o.costs(skillOf(bad, own)) > lost;
-          there = o.piece(!gone);
-          if (gone) { lost++; breaks(j, scar); } else falls(j, scar);
+          // Every one of them is his as soon as it is through. What he has spoilt breaks: the first one is made up for by the golden one, the others
+          // cost him as much as they have to, and what is spoilt beyond that is a rough board, but a board.
+          const cost = o.costs(skillOf(bad, own));
+          if (scar && broke < cost + (o.prize ? 1 : 0)) { broke++; if (cost > lost) { lost++; there = o.piece(false); } breaks(j, scar); } else { there = o.piece(); falls(j, scar); }
         }
         yield* draws(j);
       }

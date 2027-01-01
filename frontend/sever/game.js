@@ -2576,7 +2576,7 @@ const crafts = createCrafts({
   made(k, n) { gainXp(taught(k, n)); note(s, "craft:" + k, n); },
   // Whatever goes wrong with the picture: metal melts by itself, and at the saw he stands as before.
   alone(t) { const q = labor.mineOf(s, t), o = standing(t); if (!q) return; if (labor.isFire(t)) { delete q.own; play("smelt"); changed(); } else if (o) job = { o, t: 0, craft: true, k: q.k, word: labor.doing(t, q.k) }; },
-  after({ t, k, n, top, spent, end, sure, goes }) {
+  after({ t, k, n, top, spent, end, sure, goes, line, lost }) {
     burn(spent);
     mastered(works.work(s));
     const o = standing(t), at = o && (o.desk || o);
@@ -2586,7 +2586,7 @@ const crafts = createCrafts({
     const back = from;
     from = null;
     // He has seen it often enough, and stands in the window again from which he came: one tap makes the next ones.
-    if (back?.tab === t && n && !showOf(s, k) && !s.wave && !panel.mode) return void panel.open("craft", { ...back, recipe: k, made: { k, n: n + top, to: ["chest"], line: sure ? knownLine(k) : readyLine(k, n + top) } });
+    if (back?.tab === t && n && !showOf(s, k) && !s.wave && !panel.mode) return void panel.open("craft", { ...back, recipe: k, made: { k, n: n + top, to: ["chest"], line: sure ? knownLine(k) : line ? (lost ? '<i class="lost">' + line + "</i>" : line) : readyLine(k, n + top) } });
     if (sure) say(knownLine(k));
     if (end === "short") fail("Материал кончился");
     else if (n) sigh(t, k, goes);

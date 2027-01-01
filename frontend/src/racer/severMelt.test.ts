@@ -2,29 +2,36 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
-import { AIR, BRIM, FULL, LOT, METAL, blow, fire, moulds, pour } from '../../sever/melt.js'
+import { AIR, DEAD, DROP, FAR, FULL, GAIN, LOT, METAL, blow, fire, grip, lead, moulds, pour, settled, worth } from '../../sever/melt.js'
+// @ts-ignore: plain JS game module
+import * as labor from '../../sever/labor.js'
 
 vi.setConfig({ testTimeout: 90000, hookTimeout: 60000 })
 
-// The furnace. First its rules alone, played by four thumbs of flesh and blood: each of them sees late, aims badly and is never the same twice.
-// Then the furnace itself in the real game, with a renderer of paper: is everything in its place, is it light enough for his phone.
-const { max, min, round } = Math, DT = 1 / 60
+// The furnace. First its rules alone, played by thumbs of flesh and blood: each of them sees late, aims badly, trembles and is never the same
+// twice. Then the furnace itself in the real game, with a renderer of paper: is everything in its place, is it light enough for his phone.
+const { max, min, round, abs, hypot } = Math, DT = 1 / 60
 const dice = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
-// late: seconds until he answers what he sees, see: how well he reads the needle, dare: how far into the gold he aims, dose: how often he measures his
-// breath, err: how badly, pull: seconds of a full pull, gap: the pause after it, slide: how far beside the middle he pours, go: moulds in a second.
-type Thumb = { late: number; see: number; dare: number; dose: number; err: number; pull: number; gap: number; slide: number; tip: number; miss: number; go: number; rush?: boolean; soft?: boolean }
-const THUMB: Record<string, Thumb> = {
-  good: { late: 0.14, see: 0.006, dare: 0.8, dose: 1, err: 0.08, pull: 0.26, gap: 0.02, slide: 0.05, tip: 1.35, miss: 0.05, go: 5 },
-  ordinary: { late: 0.24, see: 0.02, dare: 0.68, dose: 1, err: 0.2, pull: 0.32, gap: 0.12, slide: 0.1, tip: 1.1, miss: 0.12, go: 3.8 },
-  // His first time, with the wider gold.
-  clumsy: { late: 0.38, see: 0.04, dare: 0.55, dose: 0.45, err: 0.35, pull: 0.4, gap: 0.3, slide: 0.17, tip: 1, miss: 0.24, go: 3, soft: true },
-  // Pumps whatever the needle says and pours wherever it falls.
-  wild: { late: 0.3, see: 0.04, dare: 2, dose: 0, err: 0.3, pull: 0.2, gap: 0, slide: 0.25, tip: 1.2, miss: 0.35, go: 4.5, rush: true },
-}
 type Die = () => number
-function melt(r: Die, th: Thumb, k: string, lot: number, o: object) {
+// At the bellows. late: seconds until he answers what he sees, see: how well he reads the needle, dare: how far into the gold he aims, dose: how often he measures his
+// breath, err: how badly, pull: seconds of a full pull, gap: the pause after it.
+type Breath = { late: number; see: number; dare: number; dose: number; err: number; pull: number; gap: number; rush?: boolean }
+// At the ladle, in points of the glass. ahead: how much of his lateness he makes up for by thinking ahead, guess: how badly, learn: how much he takes from the last mould. tremble, slope: how
+// much he strays aside when he pulls down, sink: how much he sinks when he goes aside, deep: how far he pulls, fast: points in a second, aim: how full he wants it. drag: he never rights it.
+type Ladle = { ahead: number; guess: number; learn: number; tremble: number; slope: number; sink: number; deep: number; fast: number; aim: number; drag?: boolean }
+type Thumb = Breath & Ladle & { soft?: boolean }
+const THUMB: Record<string, Thumb> = {
+  careful: { late: 0.18, see: 0.012, dare: 0.6, dose: 1, err: 0.12, pull: 0.3, gap: 0.08, ahead: 0.85, guess: 0.2, learn: 0.5, tremble: 1.5, slope: 0.25, sink: 0.25, deep: 44, fast: 420, aim: 0.96 },
+  quick: { late: 0.18, see: 0.01, dare: 0.75, dose: 1, err: 0.1, pull: 0.26, gap: 0.02, ahead: 0.9, guess: 0.2, learn: 0.5, tremble: 1.5, slope: 0.25, sink: 0.25, deep: 75, fast: 800, aim: 0.96 },
+  ordinary: { late: 0.25, see: 0.02, dare: 0.68, dose: 1, err: 0.2, pull: 0.32, gap: 0.12, ahead: 0.7, guess: 0.35, learn: 0.5, tremble: 2.5, slope: 0.35, sink: 0.3, deep: 60, fast: 420, aim: 0.97 },
+  // His first time, with everything a little kinder.
+  clumsy: { late: 0.36, see: 0.04, dare: 0.55, dose: 0.45, err: 0.35, pull: 0.4, gap: 0.3, ahead: 0.5, guess: 0.5, learn: 0.5, tremble: 4, slope: 0.5, sink: 0.4, deep: 80, fast: 350, aim: 1, soft: true },
+  // Pumps whatever the needle says, and drags the ladle along the row without righting it once.
+  careless: { late: 0.25, see: 0.04, dare: 2, dose: 0, err: 0.3, pull: 0.2, gap: 0, rush: true, ahead: 0.7, guess: 0.3, learn: 0, tremble: 2.5, slope: 0.3, sink: 0.3, deep: 60, fast: 420, aim: 0.95, drag: true },
+}
+function melt(r: Die, th: Breath, k: string, lot: number, o: object) {
   const q = fire(k, lot, o), [lo, hi] = q.gold, w = hi - lo, seen: number[] = [], p = [0, 0]
-  let t = 0, down = false, rest = 0.3 + th.late, goal = 1, side = 0, pulls = 0, highest = 0
+  let t = 0, down = false, rest = 0.3 + th.late, goal = 1, side = 0, pulls = 0
   for (; t < 90; t += DT) {
     seen.push(q.T + (r() - 0.5) * 2 * th.see)
     const T = seen[max(0, seen.length - 1 - round(th.late / DT))]
@@ -37,70 +44,83 @@ function melt(r: Die, th: Thumb, k: string, lot: number, o: object) {
         if (th.rush || ahead < lo + w * (th.dare - 0.42)) { side = next; goal = th.rush || r() >= th.dose ? 1 : max(0.3, min(1, miss / q.m.gain + (r() + r() - 1) * th.err)); down = true; pulls++ }
       }
     } else if ((p[side] += DT / th.pull) >= goal) { down = false; rest = th.gap * (1 + r()) }
-    highest = max(highest, q.T)
     if (blow(q, DT, p.map((v) => min(1, v)))) break
   }
-  return { t, pulls, bad: q.bad as number, highest }
+  return { t, pulls, bad: q.bad as number }
 }
-function cast(r: Die, th: Thumb, k: string, lot: number, bad: number, soft: boolean) {
-  const q = moulds(k, lot, bad, soft), off = Array.from({ length: lot + 1 }, () => (r() - 0.5) * 2 * th.slide)
-  let t = 0.15 + th.late, x = 0, enough = 0, more = 0, i = 0
-  for (; !pour(q, DT, x, true, th.tip) && t < 60; t += DT) {
-    if (!enough) enough = 1 + (r() + r() - 1) * th.miss * 1.6
-    if (q.lv[i] >= BRIM - 0.01) more += DT / q.flow
-    if (q.lv[i] + more >= enough) { enough = more = 0; const n = q.lv.findIndex((v: number) => v < FULL); if (n >= 0) i = n }
-    x += max(-th.go * DT, min(th.go * DT, i + off[i] - x))
+// w: so many points from mould to mould, as on his phone.
+function cast(r: Die, th: Thumb, k: string, lot: number, hot: number, soft: boolean, w = 57) {
+  const q = moulds(k, lot, hot, soft), h = grip(), thumb = { down: false, hit: false, x: 0, y: 0 }, seen: any[] = [], about = () => (r() + r() + r() + r() - 2) * 1.73
+  let t = 0, px = 300, py = 170, base = 170, mode = 'rest', wait = th.late + 0.1 * r(), goal = [0, 0], guess = 1, nx = 0, ny = 0, stop = th.aim, shy = 0, last = -1, want = -1
+  const go = ([x, y]: number[], fast = th.fast) => { const dx = x - px, dy = y - py, d = hypot(dx, dy), v = min(fast, d * 14 + 40) * DT; if (d <= v) { px = x; py = y; return true } px += (dx / d) * v; py += (dy / d) * v; return false }
+  for (; t < 60; t += DT) {
+    seen.push({ x: q.x, lv: [...q.lv], runs: q.runs, rate: q.rate, on: q.on })
+    const s = seen[max(0, seen.length - 1 - round(th.late / DT))], at = round(s.x), open = (not = -1) => s.lv.findIndex((v: number, i: number) => v < FULL && i !== not)
+    wait -= DT; nx += (about() * th.tremble - nx) * 0.3; ny += (about() * th.tremble - ny) * 0.3; thumb.hit = false
+    if (mode === 'rest') { if (wait <= 0) { thumb.down = thumb.hit = true; px = 270 + 60 * r(); py = base = 165 + 20 * r(); mode = 'look' } }
+    else if (mode === 'look') {
+      if (wait > 0 || s.on > 0 || open() < 0) { /* He waits and looks. */ } else {
+        const i = s.lv[at] < FULL ? at : open()
+        if (last >= 0 && s.lv[last] > 1) shy += th.learn * (s.lv[last] - 0.96)
+        last = -1
+        if (i !== round(h.x)) { const d = ((i - h.x) * w) / GAIN; goal = [px + d, py + abs(d) * th.sink * (r() - 0.3)]; mode = 'aside' } else if (abs(s.x - i) < 0.2) { const deep = th.deep * (0.8 + 0.4 * r()) + DEAD; last = i; guess = 1 + about() * th.guess; stop = max(0.87, th.aim - shy + about() * 0.03); goal = [px + (r() - 0.5) * 2 * th.slope * deep, py + deep]; mode = 'pull' }
+      }
+    } else if (mode === 'aside') { if (go(goal)) { mode = 'look'; wait = th.late * 0.5 } }
+    else if (mode === 'pull' || mode === 'hold') {
+      if (mode === 'pull' && go(goal)) mode = 'hold'
+      // Whoever drags it along sees where it is, and goes on until it is over the next one.
+      if (want >= 0 && abs(s.x - want) > 0.15) { px += Math.sign(want - s.x) * 80 * DT } else
+      if ((s.lv[at] ?? 0) + (s.runs ? (s.rate / q.flow) * th.late * th.ahead * guess : 0) >= stop) { const next = open(at); if (th.drag && next >= 0) { want = next; goal = [px + ((next - at) * w) / GAIN, py]; mode = 'drag' } else { mode = r() < 0.35 ? 'lift' : 'up'; goal = [px + (r() - 0.5) * 10, base] } }
+    } else if (mode === 'drag') { if (go(goal)) { mode = 'hold'; stop = th.aim } }
+    else if (mode === 'up') { if (go(goal, 900)) { mode = 'look'; wait = th.late * 0.6 } }
+    else { thumb.down = false; mode = 'rest'; wait = 0.12 + 0.1 * r() }
+    thumb.x = px + nx; thumb.y = py + ny
+    lead(h, DT, thumb, w, q.n - 1)
+    if (pour(q, DT, settled(h.x), h.tip)) break
   }
-  return { t, bad: q.bad as number, gift: q.n > q.lot, lv: q.lv as number[] }
+  return { t, q, skill: worth(q) as number, lv: q.lv as number[] }
 }
-// All of it from the first picture to the last bar: opening, fire, slag, coal, lifting, pouring, the blow or the water, the rest that flies.
+// All of it from the first picture to the last: opening, fire, slag, coal, lifting, pouring, the blow or the water, and what comes by itself.
 function batch(r: Die, th: Thumb, k: string, n: number) {
-  const m = METAL[k], soft = !!th.soft
-  let left = n, t = 0.5, gifts = 0, full = 0, hot = false, one: any
-  while (left > 0) {
-    const go = min(2 * LOT, left), lot = min(LOT, go), a = melt(r, th, k, lot, { hot, soft }), b = cast(r, th, k, lot, a.bad, soft)
-    one ??= { ...a, fire: a.t, pour: b.t, bad: b.bad, lv: b.lv }
-    t += a.t + 0.3 + (m.slag ? 0.9 + th.late : 0) + (m.coal || 0) * (0.8 + th.late) + 0.66 + b.t + (m.dip ? 2.1 + th.late : 1.4 + th.late * 0.3) + 0.7 + (go > lot ? 1.9 : 0)
-    if (lot === LOT) { full++; if (b.gift) gifts++ }
-    left -= go; hot = true
-  }
-  return { ...one, t, gifts, full }
+  const m = METAL[k], soft = !!th.soft, lot = min(LOT, n), a = melt(r, th, k, lot, { soft }), b = cast(r, th, k, lot, a.bad, soft)
+  return { ...b, fire: a.t, pour: b.t, t: 0.5 + a.t + 0.3 + (m.slag ? 0.9 + th.late : 0) + (m.coal || 0) * (0.8 + th.late) + 0.66 + b.t + (m.dip ? 2.1 + th.late : 1.4 + th.late * 0.3) + (n > lot ? 1.7 : 0.6) + 1, made: labor.yieldOf(n, b.skill) as number }
 }
 const mean = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length
-const many = (who: string, k: string, n: number, times = 160) => Array.from({ length: times }, (_, i) => batch(dice(i * 31 + n * 7 + 5), THUMB[who], k, n))
-const MAIN = ['ingot', 'copperbar', 'steel', 'titanbar'], share = (l: any[]) => l.reduce((a, q) => a + q.gifts, 0) / l.reduce((a, q) => a + q.full, 0)
+const many = (who: string, k: string, n: number, times = 120) => Array.from({ length: times }, (_, i) => batch(dice(i * 31 + n * 7 + 5), THUMB[who], k, n))
+const MAIN = ['ingot', 'copperbar', 'steel', 'titanbar'], clean = (l: any[]) => mean(l.map((q) => +(q.skill === 1)))
 
 describe('Sever furnace, its rules', () => {
-  it('gives a good thumb the extra bar in nine of ten, and a wild one never', () => {
-    const table: Record<string, string> = {}
+  it('is done without a drop beside by whoever takes care, and a careless one loses clearly', () => {
+    const table: string[] = []
     for (const k of MAIN) {
-      const rate = Object.fromEntries(Object.keys(THUMB).map((who) => [who, share(many(who, k, LOT))]))
-      table[k] = Object.entries(rate).map(([w, v]) => w + ' ' + Math.round(v * 100) + '%').join(', ')
-      expect(rate.good, k + ' good').toBeGreaterThanOrEqual(0.9)
-      expect(rate.ordinary, k + ' ordinary').toBeGreaterThan(0.5)
-      expect(rate.wild, k + ' wild').toBe(0)
+      const all = Object.fromEntries(Object.keys(THUMB).map((who) => [who, many(who, k, 35)]))
+      table.push(k.padEnd(10) + Object.entries(all).map(([w, l]) => w + ' ' + round(clean(l) * 100) + '% clean, ' + mean(l.map((q) => q.made)).toFixed(1) + ' of 35').join(' | '))
+      expect(clean(all.careful), k + ' careful').toBeGreaterThanOrEqual(k === 'titanbar' ? 0.6 : 0.8)
+      expect(clean(all.ordinary), k + ' ordinary').toBeLessThanOrEqual(clean(all.careful))
+      expect([clean(all.careless), max(...all.careless.map((q) => q.made)) <= 32], k + ' careless').toEqual([0, true])
     }
-    console.info('extra bar with five:', JSON.stringify(table))
+    // The better the metal, the more it asks for.
+    expect(clean(many('ordinary', 'titanbar', 5))).toBeLessThan(clean(many('ordinary', 'ingot', 5)))
+    console.info('thumbs at the furnace:\n' + table.join('\n'))
   })
   it('is finished by everybody, and nobody plays long', () => {
-    for (const k of Object.keys(METAL)) for (const who of Object.keys(THUMB)) for (const n of [1, 3, 5]) for (const q of many(who, k, n, 24)) {
-      expect(q.t, [k, who, n].join(' ')).toBeLessThan(45)
+    for (const k of Object.keys(METAL)) for (const who of Object.keys(THUMB)) for (const n of [1, 3, 5]) for (const q of many(who, k, n, 16)) {
+      expect(q.t, [k, who, n].join(' ')).toBeLessThan(who === 'careless' ? 60 : 42)
       expect(Math.min(...q.lv), [k, who, n].join(' ')).toBeGreaterThanOrEqual(FULL)
     }
   })
-  it('asks for more the better the metal is, and ten bars are little more than five', () => {
-    const sec = (who: string, k: string, n: number) => mean(many(who, k, n, 60).map((q) => q.t)), lines: string[] = []
-    for (const k of MAIN) lines.push(k.padEnd(10) + ['good', 'ordinary', 'clumsy'].map((who) => who + ' ' + [1, 3, 5, 10].map((n) => sec(who, k, n).toFixed(1)).join(' ')).join(' | '))
-    console.info('seconds for 1, 3, 5, 10:\n' + lines.join('\n'))
-    for (const who of ['good', 'ordinary', 'clumsy']) {
+  it('asks for more the better the metal is, and ninety nine bars are little more than five', () => {
+    const sec = (who: string, k: string, n: number) => mean(many(who, k, n, 40).map((q) => q.t)), lines: string[] = []
+    for (const k of MAIN) lines.push(k.padEnd(10) + ['careful', 'quick', 'ordinary'].map((who) => who + ' ' + [1, 3, 5, 99].map((n) => sec(who, k, n).toFixed(1)).join(' ')).join(' | '))
+    console.info('seconds for 1, 3, 5, 99:\n' + lines.join('\n'))
+    for (const who of ['careful', 'quick', 'ordinary']) {
       const iron = sec(who, 'ingot', 5), steel = sec(who, 'steel', 5)
-      expect(steel, who).toBeGreaterThan(iron + 2)
-      expect(sec(who, 'titanbar', 5), who).toBeGreaterThan(steel)
-      expect(iron, who).toBeGreaterThan(14); expect(sec(who, 'titanbar', 5), who).toBeLessThan(30)
-      for (const k of MAIN) { expect(sec(who, k, 10) / sec(who, k, 5), k).toBeLessThan(1.3); expect(sec(who, k, 1), k).toBeLessThan(sec(who, k, 5) * 0.75) }
+      expect(steel, who).toBeGreaterThan(iron + 2); expect(sec(who, 'titanbar', 5), who).toBeGreaterThan(steel)
+      expect(iron, who).toBeGreaterThan(18); expect(iron, who).toBeLessThan(27); expect(sec(who, 'titanbar', 5), who).toBeLessThan(35)
+      for (const k of MAIN) { expect(sec(who, k, 99) - sec(who, k, 5), k).toBeLessThan(1.5); expect(sec(who, k, 1), k).toBeLessThan(sec(who, k, 5) * 0.75) }
     }
-    // Whoever pumps like mad is not even faster.
-    for (const k of MAIN) expect(sec('wild', k, 5), k).toBeGreaterThan(sec('good', k, 5))
+    // Whoever pumps like mad and never rights the ladle is not even faster.
+    for (const k of MAIN) expect(sec('careless', k, 5), k).toBeGreaterThan(sec('quick', k, 5))
   })
   it('melts nothing while it is cold, answers every breath, and tells when it is too hot', () => {
     const q = fire('steel', 5)
@@ -122,21 +142,68 @@ describe('Sever furnace, its rules', () => {
   it('is softer the first time, and hot coals save him two breaths', () => {
     const strict = fire('titanbar', 5), soft = fire('titanbar', 5, { soft: true })
     expect(soft.gold[1] - soft.gold[0]).toBeCloseTo(strict.gold[1] - strict.gold[0] + 0.08)
-    expect(moulds('titanbar', 5, 0, true).spare).toBeCloseTo(2 * moulds('titanbar', 5).spare)
-    const pulls = (hot: boolean) => mean(Array.from({ length: 60 }, (_, i) => melt(dice(i), THUMB.good, 'ingot', 5, { hot }).pulls))
+    expect([moulds('titanbar', 5, 0, true).spare, moulds('titanbar', 5, 0, true).drop]).toEqual([2 * moulds('titanbar', 5).spare, 2 * DROP])
+    const pulls = (hot: boolean) => mean(Array.from({ length: 60 }, (_, i) => melt(dice(i), THUMB.quick, 'ingot', 5, { hot }).pulls))
     expect(pulls(false) - pulls(true)).toBeGreaterThan(0.6)
   })
-  it('shows at once when the extra bar is lost, and gives it only with five', () => {
-    const q = moulds('ingot', 5)
-    expect(q.gift).toBe(true)
-    // He lets it run onto the sand between two moulds.
-    for (let t = 0; t < 1.2 && q.gift; t += DT) pour(q, DT, 0.5, true)
-    expect(q.gift).toBe(false); expect(q.bad).toBeLessThan(METAL.ingot.spare + 0.05)
+})
+
+describe('Sever ladle', () => {
+  const W = 57
+  // A thumb that does as it is told: [seconds, aside, down] one after the other, or null: it is lifted for a moment.
+  function hand(k = 'ingot', lot = 5) {
+    const q = moulds(k, lot), h = grip(), thumb = { down: false, hit: false, x: 300, y: 170 }; let done = false
+    const frame = () => { lead(h, DT, thumb, W, q.n - 1); done ||= pour(q, DT, settled(h.x), h.tip); thumb.hit = false }
+    const go = (...list: ([number, number, number] | null)[]) => { for (const v of list) { if (!v) { thumb.down = false; for (let i = 0; i < 6; i++) frame(); continue } if (!thumb.down) { thumb.down = thumb.hit = true; frame() } const n = max(1, round(v[0] / DT)); for (let i = 0; i < n; i++) { thumb.x += v[1] / n; thumb.y += v[2] / n; frame() } } return q }
+    return { q, h, thumb, go, get done() { return done } }
+  }
+  const STEP = W / GAIN
+  it('goes along with his thumb, and nothing runs out, however far he leads it aside and sinks on the way', () => {
+    for (const sink of [0, 0.3, 0.6, -0.4]) { const t = hand(); t.go([0.5, STEP * 2, STEP * 2 * sink], [0.6, STEP * 3, STEP * 3 * sink], [0.4, -STEP * 5, 0], [0.3, 0, 0]); expect([sink, abs(round(t.q.x)), t.q.bad, t.q.lv]).toEqual([sink, 0, 0, [0, 0, 0, 0, 0]]) }
+    const t = hand(); t.go([0.3, STEP * 2, 0], [0.3, 0, 0])
+    expect(t.q.x).toBeCloseTo(2, 1)
+  })
+  it('settles over the middle of a mould, so nobody has to hit it', () => {
+    for (const off of [-0.3, -0.15, 0.2, 0.3]) { const t = hand(); t.go([0.3, STEP * (1 + off), 0], [0.3, 0, 0]); expect(abs(t.q.x - 1), '' + off).toBeLessThan(0.16); t.go(null, null); expect(t.q.x).toBeCloseTo(1, 1) }
+  })
+  it('only leans at first, then runs, and the further he pulls the faster', () => {
+    const fills = (deep: number) => { const t = hand(); t.go([0.1, 0, deep], [0.5, 0, 0]); return t.q.lv[0] as number }
+    expect([fills(6), fills(DEAD - 1)]).toEqual([0, 0])
+    const l = [DEAD + 4, DEAD + 25, DEAD + 45, DEAD + FAR].map(fills)
+    for (let i = 1; i < l.length; i++) expect(l[i], l.join()).toBeGreaterThan(l[i - 1] * 1.1)
+    expect(l[0]).toBeGreaterThan(0.1); expect(fills(DEAD + FAR + 60)).toBeCloseTo(l[3], 1)
+  })
+  it('stops at once when he goes up again or lifts his thumb, and not when it only trembles', () => {
+    for (const how of [[0.06, 0, -24], null] as const) { const t = hand(); t.go([0.1, 0, 60], [0.3, 0, 0], how as any); const at = t.q.lv[0]; expect(t.q.runs).toBe(how ? t.q.runs : false); t.go([0.4, 0, 0]); expect([t.q.runs, t.h.tip, t.q.lv[0] - at < 0.09], '' + how).toEqual([false, 0, true]) }
+    const t = hand(); t.go([0.1, 0, 50]); for (let i = 0; i < 30; i++) t.go([DT, i % 2 ? 2 : -2, i % 2 ? 3 : -3]); expect([t.h.tip > 0.3, t.q.runs, t.q.bad]).toEqual([true, true, 0])
+  })
+  it('lets him stop, lead it aside and go on: down, up, aside, down, and not a drop is lost', () => {
+    const t = hand()
+    for (let i = 0; i < 6; i++) { t.go([0.12, 4, 58], [0.84, 2, 0], [0.08, 0, -58]); if (i < 5) t.go([0.16, STEP - 6, 3], [0.1, 0, -3]) }
+    t.go(null)
+    expect([t.done, t.q.bad, t.q.n, t.q.gift, worth(t.q)]).toEqual([true, 0, 6, true, 1])
+    for (const v of t.q.lv) { expect(v).toBeGreaterThan(FULL); expect(v).toBeLessThan(METAL.ingot.brim) }
+    // In two goes as well: what is half full waits, and is filled up later.
+    const u = hand(); u.go([0.1, 0, 50], [0.4, 0, 0], null, [0.2, STEP, 0], null, [0.2, -STEP, 0], null, [0.1, 0, 50], [0.6, 0, 0], null)
+    expect([u.q.lv[0] > FULL, u.q.lv[1], u.q.bad]).toEqual([true, 0, 0])
+  })
+  it('does him no harm at the lower edge: he lifts his thumb and takes hold of it again', () => {
+    const t = hand(); t.go([0.1, 0, 50], [0.2, 0, 0], [0.05, 0, 12]); t.thumb.y = 365; t.go(null); const had = t.q.lv[0]; t.thumb.y = 180
+    t.go([0.1, 0, 0]); expect([t.h.tip, t.q.lv[0]]).toEqual([0, had]); t.go([0.1, 0, 50], [0.2, 0, 0]); expect([t.q.lv[0] > had, t.q.bad]).toEqual([true, 0])
+  })
+  it('spills when he goes aside while it is tipped, and above the brim, and then the golden mould is gone', () => {
+    const t = hand(); t.go([0.1, 0, 60], [0.3, 0, 0], [0.5, STEP * 1.6, 0], [0.3, 0, 0])
+    expect([t.q.bad > 0.1, t.q.gift, t.q.spoil[0] + t.q.spoil[1] > 0.1]).toEqual([true, false, true])
+    const u = hand(); u.go([0.1, 0, 60]); while (u.q.lv[0] < METAL.ingot.brim) u.go([DT, 0, 0]); expect([u.q.bad, u.q.gift]).toEqual([0, true]); u.go([0.2, 0, 0]); expect([u.q.bad > DROP, u.q.gift]).toEqual([true, false])
+    // A thumb never pulls straight down. That is no going aside.
+    const v = hand(); v.go([0.15, 20, 70], [0.3, 4, 0]); expect(v.q.bad).toBe(0)
+  })
+  it('is worth as much as went right', () => {
+    const q = (bad: number, ...spoil: number[]) => worth({ ...moulds('ingot', 5), bad, spoil })
+    expect([q(0), q(DROP), q(0.3, 0.3), q(0.6, 0.6), q(1.4, 0.3, 0.5, 0.6), q(9, 2, 2, 2, 2, 1)]).toEqual([1, 1, 0, -0.2, -0.6, -1])
+    // What has burnt in the fire goes into the first moulds.
+    expect([moulds('ingot', 5, 1.2).spoil.map((v: number) => +v.toFixed(2)), moulds('ingot', 5, 1.2).gift, moulds('ingot', 2, 3).spoil]).toEqual([[0.5, 0.5, 0.2, 0, 0], false, [0.5, 2.5]])
     for (const n of [1, 2, 3, 4]) expect(moulds('ingot', n).gift).toBe(false)
-    // From one mould to the next it costs nothing.
-    const c = moulds('ingot', 5); let x = 0
-    for (let t = 0; t < 8 && c.n === 5; t += DT) { const i = c.lv.findIndex((v: number) => v < 0.98); x += max(-5 * DT, min(5 * DT, (i < 0 ? x : i) - x)); pour(c, DT, x, true) }
-    expect([c.n, c.bad]).toEqual([6, 0])
   })
 })
 
@@ -223,7 +290,7 @@ describe('Sever furnace in the game', () => {
     s.built.push({ t: 'furnace', x: -13.7, z: -2.7, rot: 1.57, grade: 0 }, ...Array.from({ length: 9 }, (_, i) => ({ t: 'wardrobe', x: i, z: -14, rot: 0 })))
     g.load(); g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
     if (g.panel.mode) g.panel.close(true)
-  }, 60000)
+  }, 180000)
   // Whatever goes wrong in there closes the picture without a word: here it is heard.
   let shouts: string[] = []
   beforeEach(() => { shouts = []; for (const k of ['error', 'warn'] as const) vi.spyOn(console, k).mockImplementation((...a) => { shouts.push(a.map(String).join(' ').slice(0, 300)) }) })

@@ -214,8 +214,9 @@ function bunch(q, place, put, n) {
 }
 const PLANS = new Map();
 export function planOf(level) { const l = max(0, min(4, floor(level) || 0)); if (!PLANS.has(l)) PLANS.set(l, plan(l)); return PLANS.get(l); }
-// What stops somebody there: boxes on the ground, [middle, half of its size]. Over a board one walks no less than under it.
-export const solidsOf = (level) => planOf(level).units.filter((q) => q.id !== "deck").map((q) => { const [a, b, c, d] = groundOf(q.back === undefined ? q : { ...q, ...behind(q) }); return { id: q.id, tab: q.tab, name: q.name, sign: signOf(q.tab), main: !!q.main, x: (a + c) / 2, z: (b + d) / 2, hw: (c - a) / 2, hd: (d - b) / 2, tall: q.h > 1.3 }; });
+// What stops somebody there: boxes on the ground, [middle, half of its size]. Over a board one walks no less than under it. Behind the two
+// boards in the corner there is no room for anybody.
+export const solidsOf = (level) => planOf(level).units.filter((q) => q.id !== "deck").map((q) => { const [u, b, c, d] = groundOf(q.back === undefined ? q : { ...q, ...behind(q) }), a = q.id === "tools" && !q.side ? roomOf(level).in[0] - 0.1 : u; return { id: q.id, tab: q.tab, name: q.name, sign: signOf(q.tab), main: !!q.main, x: (a + c) / 2, z: (b + d) / 2, hw: (c - a) / 2, hd: (d - b) / 2, tall: q.h > 1.3 }; });
 // What stands before a board stands before all that is under it, up to the wall.
 const behind = (q) => (q.turn ? { x: q.back - 0.1, d: q.x - q.back + 0.1 + q.d } : { z: q.back - 0.1, d: q.z - q.back + 0.1 + q.d });
 

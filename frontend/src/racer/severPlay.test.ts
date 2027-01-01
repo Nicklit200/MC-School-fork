@@ -678,12 +678,13 @@ describe('Sever storehouse in the game', () => {
   })
 
   it('takes what he picks up in the yard at once, says so, and shows it', () => {
-    const o = near('stick'), fill = () => near('chest').fill
-    expect(fill()).toBe(0)
+    const o = near('stick'), store = g.world.store
+    expect([store.shown.length, store.waiting]).toEqual([0, 0])
     Object.assign(s, { x: o.x + 0.5, z: o.z })
     g.use(o)
     run(1)
-    expect([of(s.chest, 'log'), of(s.bag, 'log'), fill()]).toEqual([1, 0, 1])
+    // It hops to its place in the storehouse as soon as he walks in there.
+    expect([of(s.chest, 'log'), of(s.bag, 'log'), store.waiting]).toEqual([1, 0, 1])
     expect([...document.querySelectorAll('#floats span')].at(-1)?.textContent).toBe('+1 Сосновое бревно на склад')
     // On full shelves it goes into the backpack.
     s.chest.fill({ k: 'stone', n: 20 })
@@ -783,7 +784,8 @@ describe('Sever storehouse in the game', () => {
     Object.assign(s, { step: step('get:coal'), base: {} })
     Object.assign(s.count, { 'get:coal': 0 })
     s.chest[0] = { k: 'pick', n: 1, w: 45 }
-    expect(mark()).toEqual(['chest', 'Кирка: возьмите со склада'])
+    // To the board where it hangs.
+    expect(mark()).toEqual(['stand', 'Кирка: возьмите со склада'])
     g.give('pick', 1)
     s.chest[0] = null
     expect(mark()).toEqual([2])
@@ -833,7 +835,7 @@ describe('Sever storehouse in the game', () => {
     s.chest[3] = { k: 'log', n: 1 }
     expect(mark()).toEqual(['craft', 'zipgun', 'Сначала соберите самопал'])
     s.chest[4] = { k: 'pistol', n: 1, w: 9 }
-    expect(mark()).toEqual(['chest', 'Возьмите со склада оружие'])
+    expect(mark()).toEqual(['stand', 'Возьмите со склада оружие'])
     // In the wood he is sent home for it.
     s.zone = 1
     expect(mark()).toEqual([0, 'Стрелять нечем. Оружие лежит дома на складе'])

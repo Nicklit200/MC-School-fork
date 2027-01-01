@@ -8,7 +8,7 @@ import { kit } from "./props.js";
 import { rareOf } from "./rarity.js";
 import { play } from "./sound.js";
 import { WINGS, inside } from "./plot.js";
-import { SIZE, createPlaces, planOf, roomOf, scene as contents, single, spotIn } from "./storeplan.js";
+import { ORDER, SIZE, createPlaces, planOf, roomOf, scene as contents, single, spotIn } from "./storeplan.js";
 import { baked, clothes, draw, isWorn, outline, scaleOf } from "./storegoods.js";
 
 const P = Math.PI, E = P / 2, { abs, cos, hypot, max, min, sin } = Math, { pick, wob } = kit;
@@ -125,12 +125,12 @@ const DRAW = {
   },
   // ---------- in the hall of the old house ----------
   shelf(b, q) {
-    const w = q.w, old = !q.fresh, hex = old ? 0xccb898 : 0xd8ac78, post = old ? hex : OAK, m = old ? "wood" : "grain";
+    const w = q.w, old = !q.fresh, hex = old ? 0xccb898 : 0xa47446, post = old ? hex : 0x7a5232, m = old ? "wood" : "grain";
     at(b, q);
     for (const s of [-1, 1]) for (const v of [0.03, q.d - 0.03]) b.box(m, post, s * (w / 2 - 0.02), 0, v, 0.045, 1.02, 0.05);
     for (const y of [0.05, 0.46, 0.88]) b.box(m, hex, 0, y, q.d / 2, w, 0.04, q.d);
     b.bar(m, hex, -w / 2 + 0.03, 0.06, 0.01, w / 2 - 0.03, 0.96, 0.01, 0.05, 0.018);
-    // A dark back, so that one sees what stands on the light boards.
+    // A dark back, so that one sees what stands before it.
     if (!old) b.box("grain", 0x6a4830, 0, 0.06, 0.012, w - 0.05, 0.94, 0.02);
     // Somebody mended it with fresh wood.
     if (old) b.box("wood", 0xf0d09a, 0.06, 0.5, 0.01, w * 0.8, 0.09, 0.02, 0, 0, 0.07).box("wood", 0xf0d09a, w * 0.2, 0.885, q.d / 2, w * 0.3, 0.042, q.d + 0.01);
@@ -228,14 +228,14 @@ function sewn(list) {
 // What lies together is one drawing: the show on each wall, the food, the floor, the bench under the near wall, and what stands up on the gallery.
 const GROUP = { arms: "arms", tools: "arms", stand: "arms", barrel: "arms", crate: "arms", food: "food", wear: "wear", stool: "wear", wood: "floor", metal: "floor", iron: "floor", ground: "floor", shelf: "floor", hooks: "arms", rail: "wear", parts: "near", soft: "near", deck: "deck" };
 
-// For a picture in the window: the whole storehouse of a level with a good deal in it.
+// For a picture in the window: the whole storehouse of a level with a good deal in it. Of the hall only the corner with the shelves.
 const SAMPLE = { log: 40, plank: 40, birchplank: 30, stone: 30, iron: 20, coal: 20, copper: 14, ingot: 30, steel: 20, copperbar: 12, nails: 30, bolts: 20, tape: 8, wire: 9, cog: 6, spring: 6, cloth: 30, rope: 20, hide: 10, plastic: 12, water: 8, can: 8, jam: 6, apple: 12, corn: 9, gourd: 3, potato: 12, meat: 4, bandage: 7, med: 3, fuel: 2, wheel: 1, battery: 1, tyre: 1 };
 const SHOWN = ["bat", "axe", "pick", "crowbar", "machete", "spear", "rifle", "shotgun", "pistol", "crossbow", "jacket", "vest", "jeans", "boots", "berets", "helmet", "cap", "pack"];
 export function showroom(level) {
-  const g = new T.Group(), few = level < 2, take = Object.entries(SAMPLE).filter((_, i) => !few || i % 3 === 0), list = contents([...take.map(([k, n]) => ({ k, n: few ? Math.ceil(n / 4) : n })), ...(few ? SHOWN.filter((_, i) => i % 3 === 0) : SHOWN).map((k) => ({ k, n: 1 }))], level), cloth = [], rest = [];
-  for (const wall of ["north", "west", ""]) g.add(...furniture(level, wall).children);
+  const g = new T.Group(), few = level < 2, shown = (q) => !few || q.x < -1.5, take = Object.entries(SAMPLE).filter((_, i) => !few || i % 3 === 0), list = contents([...take.map(([k, n]) => ({ k, n: few ? Math.ceil(n / 4) : n })), ...(few ? SHOWN.filter((_, i) => i % 3 === 0) : SHOWN).map((k) => ({ k, n: 1 }))], level).filter(([, , p]) => shown(p)), cloth = [], rest = [];
+  for (const m of [...furniture(level, shown).children]) g.add(m);
   for (const [k, i, p] of list) { const c = isWorn(k, p) && clothes(k, { ...p, y: p.y + FLOOR }); if (c) cloth.push(c); else rest.push(baked((b) => { b.base = FLOOR; draw(b, k, i, p); })); }
-  g.add(meshOf(joined(rest), solid()));
+  if (rest.length) g.add(meshOf(joined(rest), solid()));
   if (cloth.length) g.add(meshOf(sewn(cloth), cloth[0].stuff));
   return g;
 }
@@ -272,6 +272,8 @@ function halos(list) {
 }
 
 // ---------- together ----------
+// One number for all that lies there: it is another one as soon as something has come or gone.
+const WORTH = Object.fromEntries(ORDER.map((k, i) => [k, ((i + 1) * 7919) % 99991])), worth = (list) => { let n = 0; for (const o of list) if (o) n += (o.n || 1) * (WORTH[o.k] || 3); return n; };
 const FLY = 0.46, LAND = 0.2, LEAVE = 0.3;
 const ease = (t) => t * t * (3 - 2 * t);
 // s: the game, W: the house it stands in, root: where it hangs. Returns what the world asks of it: sync() after every change of his things, step()
@@ -281,7 +283,7 @@ export function createStoreroom({ s, W, root, level }) {
   const inHouse = level < 2 ? WINGS.house : [room.in[0] - 0.1, room.in[1] - 0.1, room.in[2] + 0.1, room.in[3] + 0.1];
   for (const [name, h] of Object.entries(walls)) { h.add(furniture(level, name)); g.add(h); }
   root.add(g);
-  let coming = [], going = [], flying = [], wait = 0, gap = 0.1, pack = 1, glow = null, now = 0, k = 0;
+  let seen = -1, glance = 0, coming = [], going = [], flying = [], wait = 0, gap = 0.1, pack = 1, glow = null, now = 0, k = 0;
   const eye = { x: 0, z: 0 };
   const unitOf = (p) => planOf(level).units.find((q) => q.id === p.unit && (!["deck", "tools", "shelf"].includes(q.id) || abs(q.turn - p.turn) < 0.1)) || planOf(level).units.find((q) => q.id === p.unit);
   const zoneOf = (p) => { const wall = wallOf(unitOf(p)) || (p.form && p.form !== "pile" ? "north" : ""), key = (GROUP[p.unit] || "floor") + wall; if (!zones.has(key)) zones.set(key, { key, list: new Set(), stale: true, at: walls[wall], solid: null, cloth: null }); return zones.get(key); };
@@ -312,6 +314,7 @@ export function createStoreroom({ s, W, root, level }) {
   // Does he stand in it just now?
   const looks = () => !s.zone && !(s.l > 0) && inside(s.x, s.z, inHouse);
   function sync(first) {
+    seen = worth(s.chest);
     const next = new Map(contents(s.chest, level, places).map(([k, i, p]) => [k + "#" + i, [k, i, p]])), sees = !first && looks();
     let any = false;
     for (const [id, o] of here) if (!next.has(id)) {
@@ -346,6 +349,8 @@ export function createStoreroom({ s, W, root, level }) {
   let heard = -1;
   function step(dt) {
     now += dt;
+    // The people of the house take their meals from here, and the mine brings its ore, without asking him.
+    if ((glance -= dt) < 0) { glance = 0.5; if (worth(s.chest) !== seen) sync(false); }
     // What hangs on a wall goes when the wall sinks before him.
     for (const name of ["north", "west"]) { const line = lines[name] ??= W?.houses.find((h) => h.id === "manor")?.lines.filter((l) => l.dir === (name === "north" ? "h" : "v") && abs(l.at - (name === "north" ? inHouse[1] : inHouse[0])) < 0.3)[0] || {}; walls[name].visible = line.now === undefined || line.now > line.high - 0.4; }
     if (glow) glow.material.opacity = 0.86 + sin(now * 1.9) * 0.14;

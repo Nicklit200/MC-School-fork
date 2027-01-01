@@ -11,7 +11,7 @@ import { carry, clamp, ease, hard, over, pull, strike, wait } from "./deeds.js";
 import { apart, rand } from "./dice.js";
 import { flames, motes } from "./worksite.js";
 import { voice } from "./craftsound.js";
-import { AIR, DEAD, FULL, GAIN, LOT, METAL, blow, fire, grip, lead, moulds, pour, settled, worth } from "./melt.js";
+import { AIR, DEAD, FULL, GAIN, FEW, LOT, METAL, blow, dropOf, fire, grip, lead, moulds, pour, settled, worth } from "./melt.js";
 import { castings, dial, halos, jet, pool, tick, warm } from "./molten.js";
 
 const P = Math.PI, E = P / 2, { sin, cos, tan, atan, atan2, max, min, abs, exp, floor, round } = Math, UP = V(0, 1, 0), DOWN = V(0, -1, 0), wob = (v) => (rand() - 0.5) * v, smooth = (a, b, v) => ease(clamp((v - a) / (b - a)));
@@ -96,17 +96,20 @@ function* pump(k, q, { step, at }) {
 // Aside the ladle goes along with his thumb, wherever that lies, and nothing runs out. Down it is tipped, the further the faster it runs, up again or
 // lifted it rights itself. What his thumb means: lead() in melt.js. row(): where the first mould is on the glass, and how far it is to the next.
 function* stream(k, q, { row, step }) {
-  const h = grip();
-  let base = 0;
+  // As long as the small hand shows how it is done, the ladle goes along with that, but nothing runs.
+  const h = grip(), ghost = grip(), shows = (x, y, down) => { hand = { x, y, down: !!down }; };
+  let base = 0, hand = null;
   for (;;) {
     const dt = yield, { thumb } = k, { x: x0, w } = row();
     if (thumb.hit) base = thumb.y;
     lead(h, dt, thumb, w, q.n - 1);
-    const done = pour(q, dt, settled(h.x), h.tip), over2 = clamp(round(h.x), 0, q.n - 1), open = q.lv.findIndex((v) => v < FULL), i = q.lv[over2] < FULL || open < 0 ? over2 : open, full = q.lv[over2] + (q.runs ? (q.rate * 0.11) / q.flow : 0) >= 0.94 || q.lv[over2] >= FULL && h.tip <= 0;
-    // What a good thumb does now, for the robots, and what the small hand shows: down and up, aside, down and up.
-    const a = [clamp(x0 + over2 * w, k.W * 0.2, k.W * 0.66), k.H * 0.5], deep = 56, side = w / GAIN, put = (x, y) => [a[0] + x, a[1] + y];
-    k.want = { how: "swipe", path: [put(0, 0), put(0, deep), put(0, 0), put(side, 0), put(side, deep), put(side, 0)], next: !thumb.down ? a : full || i !== over2 ? (h.tip > 0 || q.on > 0 ? [thumb.x, base] : [thumb.x + ((i - h.x) * w) / GAIN, base]) : [thumb.x, h.top + DEAD + 44] };
-    step(q, dt, h);
+    lead(ghost, dt, (!thumb.down && hand) || { down: false }, w, q.n - 1);
+    const shown = !thumb.down && hand ? ghost : null; if (!shown) ghost.x = q.x; hand = null;
+    const done = pour(q, dt, settled(h.x), h.tip), over2 = clamp(round(h.x), 0, q.n - 1), open = q.lv.findIndex((v) => v < FULL), i = q.lv[over2] < FULL || open < 0 ? over2 : open, full = q.lv[over2] + (q.runs ? (q.rate * 0.11) / q.flow : 0) >= 0.94 || (q.lv[over2] >= FULL && h.tip <= 0);
+    // What a good thumb does now, for the robots, and what the small hand shows: down and up, aside, down and up. Over a full one it goes aside first.
+    const fresh = q.lv[over2] < FULL, side = ((fresh ? (over2 < q.n - 1 ? 1 : -1) : i - over2) * w) / GAIN, a = [clamp(x0 + over2 * w, k.W * 0.16 + max(0, -side), k.W * 0.8 - max(0, side)), k.H * 0.5], put = (x, y) => [a[0] + x, a[1] + y], way = [put(0, 0), put(side, 0), put(side, 56), put(side, 0)];
+    k.want = { how: "swipe", kind: "ladle", sec: fresh ? 3.4 : 2.6, shows, path: fresh ? [way[0], put(0, 56), ...way] : way, next: !thumb.down ? a : full || i !== over2 ? (h.tip > 0 || q.on > 0 ? [thumb.x, base] : [thumb.x + ((i - h.x) * w) / GAIN, base]) : [thumb.x, h.top + DEAD + 44] };
+    step(q, dt, h, shown);
     if (done) break;
   }
   k.want = null;
@@ -186,7 +189,7 @@ export function foundry(k, o) {
   // The same, but it turns around its lip, and that is where it is told to be.
   const lipAt = V(), tip = (p, tilt, side = 0) => { ladle.quaternion.copy(EU(tilt, 0, side)).premultiply(F.q); lipAt.copy(LIP).applyQuaternion(ladle.quaternion); stand(V().copy(p).sub(lipAt), tilt, side); lipAt.copy(p); };
   // The table with the sand and the moulds: one more than the row has, the small golden one. All of it is one thing that can be tipped.
-  const wide = (LOT + 1) * STEP + 0.14, bed = new T.Group(), half = (STEP * m.wide) / 2, X = (i, n) => (i === LOT ? LOT - (LOT - 1) / 2 : i - (n - 1) / 2) * STEP;
+  const wide = (LOT + 1) * STEP + 0.14, bed = new T.Group(), half = (STEP * m.wide) / 2, X = (i, n) => ((i === LOT ? n : i) - (n - 1) / 2) * STEP;
   k.scene.add(bed);
   const table = mesh((b) => {
     const x = STEP / 2, w = wide + 0.06;
@@ -262,8 +265,8 @@ export function foundry(k, o) {
   return {
     weight: 1, view: () => view.fire,
     *own() {
-      // The whole order is one crucible and one row of moulds.
-      const { all } = o, lot = min(LOT, all), t0 = k.clock(), q = fire(o.k, lot, { hot: o.hot, soft: o.first, brief: o.brief }), say = (text) => { if (o.talk) k.line(text); }, full = 0.03 + 0.008 * lot, sink = spots.map(() => 0);
+      // The whole order is one crucible and one row of moulds. slot: the golden one is the last of the row, however long that is.
+      const { all } = o, lot = min(o.deft ? FEW : LOT, all), slot = (j) => (j < lot ? j : LOT), t0 = k.clock(), q = fire(o.k, lot, { hot: o.hot, soft: o.first, brief: o.brief }), say = (text) => { if (o.talk) k.line(text); }, full = 0.005 * lot - 0.005, sink = spots.map(() => 0);
       S.T = q.T; k.stand(view.fire.p, view.fire.at, 7);
       bath.m.visible = false; stand(home); spots.forEach((s, i) => { ore.put(i, s.p, s.q); hotOre[i](0); });
       // ---------- the fire ----------
@@ -275,7 +278,7 @@ export function foundry(k, o) {
         S.T = v.T; S.good = right ? 1 : 0; good ||= right;
         if (!good && o.talk && o.first && k.clock() - t0 > 3) { good = true; k.line("Держите стрелку в золоте"); }
         // What burns is lost: he is told once.
-        if (v.bad > 0 && !burnt) { burnt = true; k.line("Слишком жарко, металл горит"); if (o.prize) k.play("craft-lost"); }
+        if (v.bad > dropOf(o.first) && !burnt) { burnt = true; k.line("Слишком жарко, металл горит"); if (o.prize) k.play("craft-lost"); }
         for (const [i, l] of pairs.entries()) {
           const a = v.p[i], push = (a - max(0, l.a)) / max(dt, 1e-3) / AIR.down;
           // Every stroke is answered at once: the breath, the flames, the light, and he leans into it.
@@ -323,12 +326,12 @@ export function foundry(k, o) {
       bath.u.flash.value = S.pile = 0; lampAt.copy(F.at(0.1, 0.86, z + 0.05));
       // ---------- out of the fire, by himself ----------
       k.rest(9);
-      const c = moulds(o.k, lot, q.bad, o.first, o.brief), cool = Array(LOT + 1).fill(0), paid = [], hot = bright(max(q.T, q.gold[0])), rest = [];
+      const c = moulds(o.k, lot, q.bad, o.first, o.brief, o.prize), cool = Array(LOT + 1).fill(0), paid = [], hot = bright(max(q.T, q.gold[0])), rest = [];
       k.ladle = c;
       for (let i = 0; i <= LOT; i++) { const on = i < lot || (i === LOT && o.prize); for (const d of [forms, marks]) if (on) d.put(i, F.at(X(i, lot), SAND, z), F.q); else d.hide(i); fill(i, lot, 0, 0); }
-      rim.position.copy(F.at(X(LOT), SAND + HIGH - 0.006, z)); rim.quaternion.copy(F.q); rim.visible = c.gift;
+      rim.position.copy(F.at(X(LOT, lot), SAND + HIGH - 0.006, z)); rim.quaternion.copy(F.q); rim.visible = c.gift;
       // How far it has to be tipped so that it just runs over: the less there is in it, the further. When nothing is to run it stands upright.
-      const REST = 0.22, tilt0 = atan((LIP.y - full) / EDGE), lean = () => tilt0 + (1.16 - tilt0) * clamp(c.lv.reduce((s, v) => s + v, 0) / (lot + (c.gift ? 1 : 0.4))) ** 0.9, mouthAt = (x) => F.at(x, SAND + 0.36, z - 0.085), p0 = ladle.position.clone(), q1 = V();
+      const REST = 0.05, tilt0 = atan((LIP.y - full) / EDGE), lean = () => tilt0 + (1.16 - tilt0) * clamp(c.lv.reduce((s, v) => s + v, 0) / (lot + (c.gift ? 1 : 0.4))) ** 0.9, mouthAt = (x) => F.at(x, SAND + 0.36, z - 0.085), p0 = ladle.position.clone(), q1 = V();
       k.stand(view.pour.p, view.pour.at, 6);
       for (const l of pairs) l.doll.mesh.castShadow = false;
       ladle.quaternion.copy(EU(REST, 0, 0)).premultiply(F.q); q1.copy(mouthAt(X(0, lot))).sub(V().copy(LIP).applyQuaternion(ladle.quaternion));
@@ -354,14 +357,15 @@ export function foundry(k, o) {
       }
       // ---------- into the moulds ----------
       say("Ведите вбок, тяните вниз и лейте");
-      const t1 = k.clock(), off = { v: 0, x: X(0, lot), tilt: REST };
+      const t1 = k.clock(), off = { v: 0, x: X(0, lot), tilt: REST, g: 0 };
       let told = 0, bad = c.bad, hiss = 0, gush = 0, lost = 0, wet = null;
       // A mould that is full is his at once. What has gone wrong by then takes one of them away.
       const pays = (v) => v.lv.forEach((l, j) => { if (l < FULL || paid[j] || (v.runs && v.into === j)) return; paid[j] = true; if (j >= lot) { o.gift(); return; } const gone = o.costs(worth(v)) > lost; o.piece(!gone); if (gone) lost++; });
-      yield* stream(k, c, { row: () => { const a2 = k.pixels(F.at(X(0, lot), SAND + HIGH, z)), b2 = k.pixels(F.at(X(0, lot) + STEP, SAND + HIGH, z)); return { x: a2[0], w: b2[0] - a2[0] }; }, step(v, dt, h) {
-        const i = round(v.x), lx = X(0, lot) + v.x * STEP, run = v.runs, into = v.into >= 0, y = into ? SAND + 0.013 + 0.053 * min(1, v.lv[i]) : SAND + HIGH * (abs(v.x - i) < m.wide / 2 + 0.09 ? 1 : 0.02), thick = (v.rate - 0.4) / 1.1;
+      yield* stream(k, c, { row: () => { const a2 = k.pixels(F.at(X(0, lot), SAND + HIGH, z)), b2 = k.pixels(F.at(X(0, lot) + STEP, SAND + HIGH, z)); return { x: a2[0], w: b2[0] - a2[0] }; }, step(v, dt, h, shown) {
+        off.g += ((shown ? settled(shown.x) - v.x : 0) - off.g) * (1 - exp(-dt * (k.thumb.down ? 30 : 12)));
+        const i = round(v.x), lx = X(0, lot) + (v.x + off.g) * STEP, near = shown ? max(shown.near, shown.tip && 1) : h.near, run = v.runs, into = v.into >= 0, y = into ? SAND + 0.013 + 0.053 * min(1, v.lv[i]) : SAND + HIGH * (abs(v.x - i) < m.wide / 2 + 0.09 ? 1 : 0.02), thick = (v.rate - 0.4) / 1.1;
         // It leans the way it goes: it is heavy. In the dead way of his thumb it leans over already, and runs when that is behind him.
-        off.v += ((lx - off.x) / max(dt, 1e-3) - off.v) * (1 - exp(-dt * 12)); off.x = lx; const goal = h.tip > 0 ? lean() + 0.09 * h.tip : REST + (lean() - REST) * 0.7 * h.near; off.tilt += (goal - off.tilt) * (1 - exp(-dt * (h.tip > 0 ? 26 : 18)));
+        off.v += ((lx - off.x) / max(dt, 1e-3) - off.v) * (1 - exp(-dt * 12)); off.x = lx; const goal = h.tip > 0 ? lean() + 0.09 * h.tip : REST + (lean() - REST) * 0.7 * near; off.tilt += (goal - off.tilt) * (1 - exp(-dt * (h.tip > 0 ? 26 : 18)));
         level = LIP.y - EDGE * tan(lean());
         tip(mouthAt(lx + clamp(off.v * 0.035, -0.03, 0.03)), off.tilt, clamp(-off.v * 0.14, -0.13, 0.13)); tongs(ladle.position);
         bath.u.heat.value = hot; bath.u.skin.value = 0.12; pot.heat(min(q.T, 0.92) * 0.95, level, off.tilt);
@@ -387,13 +391,13 @@ export function foundry(k, o) {
           bad = v.bad;
         } else if (!run) wet = null;
         hiss -= dt;
-        if (!v.gift && rim.visible) { rim.visible = false; k.play("craft-lost"); for (let e = 0; e < 8; e++) spray(F.at(X(LOT) + wob(0.12), SAND + HIGH, z + wob(0.3)), UP, 1, 1, 0.4); }
+        if (!v.gift && rim.visible) { rim.visible = false; k.play("craft-lost"); for (let e = 0; e < 8; e++) spray(F.at(X(LOT, lot) + wob(0.12), SAND + HIGH, z + wob(0.3)), UP, 1, 1, 0.4); }
         if (v.n > v.lot && !told) { told = 1; say("Хватит ещё на один"); k.play("craft-gold"); }
         // The mark is reached: it rings.
         v.lv.forEach((l, j) => { if (l >= FULL && !v.rung?.[j]) { (v.rung ??= [])[j] = true; k.play("craft-full", 1, j); k.buzz(6); spray(F.at(X(j, lot), SAND + HIGH, z + MARK), UP, 8, 1, 0.6); } });
         pays(v);
         S.row = 0;
-        v.lv.forEach((l, j) => { if (l <= 0) return; const here = run && v.into === j; cool[j] = here ? max(0, cool[j] - dt * 2) : cool[j] + dt; const heat = max(0.45, hot + 0.04 - 0.125 * cool[j] ** 0.8); S.row += heat * 0.2; fill(j, lot, l, heat, here ? 0.5 + 0.5 * thick : exp(-cool[j] * 2.6) * 0.6, here ? clamp((v.x - i) * 5, -0.7, 0.7) : 0); });
+        v.lv.forEach((l, j) => { if (l <= 0) return; const here = run && v.into === j; cool[j] = here ? max(0, cool[j] - dt * 2) : cool[j] + dt; const heat = max(0.45, hot + 0.04 - 0.125 * cool[j] ** 0.8); S.row += heat * 0.2; fill(slot(j), lot, l, heat, here ? 0.5 + 0.5 * thick : exp(-cool[j] * 2.6) * 0.6, here ? clamp((v.x - i) * 5, -0.7, 0.7) : 0); });
         needle(q.T, 0, dt);
       } });
       pays(c);
@@ -401,7 +405,7 @@ export function foundry(k, o) {
       k.log = [{ all, lot, fire: a, hot: q.bad, pour: b, bad: c.bad, spoil: c.spoil, skill, sec: k.clock() - t0 }];
       jetty.m.visible = false; S.run = 0; rays.set(2, foot, 0, 0); rays.set(3, foot, 0, 0); rim.visible = false;
       // ---------- one blow ----------
-      const p2 = ladle.position.clone(), tilt2 = off.tilt, aside = F.at(-0.86, 0.137, front + 0.5), heats = c.lv.map((_, j) => max(0.45, hot + 0.04 - 0.125 * cool[j] ** 0.8)), chill = (u) => c.lv.forEach((l, j) => fill(j, lot, l, heats[j] + (0.5 - heats[j]) * u));
+      const p2 = ladle.position.clone(), tilt2 = off.tilt, aside = F.at(-0.86, 0.137, front + 0.5), heats = c.lv.map((_, j) => max(0.45, hot + 0.04 - 0.125 * cool[j] ** 0.8)), chill = (u) => c.lv.forEach((l, j) => fill(slot(j), lot, l, heats[j] + (0.5 - heats[j]) * u));
       yield* over(0.44, (u) => { const w = ease(u); stand(V().lerpVectors(p2, aside, w).addScaledVector(UP, 0.08 * sin(w * P)), tilt2 * (1 - w)); tongs(ladle.position); chill(u * 0.6); pot.heat(min(q.T, 0.92) * (0.95 - 0.52 * u), -0.1); rays.set(1, ladle.position, 0.2, 0.36 * (1 - u), 0.15, SOFT[2]); });
       bath.m.visible = false; k.rest(9); k.play("hand-stone", 0.6);
       bars.mesh.visible = true;
@@ -421,7 +425,7 @@ export function foundry(k, o) {
         yield* pull(k, { at: F.at(STEP / 2, SAND + HIGH, z + 0.1), pulls: 1, long: 105, sound: "hand-none", step(u) { lay(0.95 * u); grips(); chill(0.6 + 0.4 * u); } });
         yield* over(1.15, (u, t) => {
           lay(0.95 + 0.06 * sin(min(1, t * 6) * P)); grips(); slide = min(0.5, 2.8 * t * t);
-          c.lv.forEach((l, j) => fill(j, lot, slide < 0.48 ? l : 0, 0.5, 0, 0, slide));
+          c.lv.forEach((l, j) => fill(slot(j), lot, slide < 0.48 ? l : 0, 0.5, 0, 0, slide));
           if (slide > 0.3 && !in2) { in2 = true; k.play("hand-steam"); k.jolt(0.6, UP, 1); k.halt(0.05); for (let j = 0; j < 26; j++) spray(F.at(STEP / 2 + (Math.random() - 0.5) * 1.1, 0.36, z + 0.47), UP, 1, 1, 1); }
           // They glow on under the water for a while, and the steam is lit by them.
           const w = in2 ? 1 - ease(clamp((u - 0.35) / 0.6)) : 0;
@@ -436,7 +440,7 @@ export function foundry(k, o) {
         // The light goes with his eyes: to the hammer now, to the pile afterwards.
         lampAt.copy(hit).addScaledVector(UP, 0.42).addScaledVector(F.n, 0.24).addScaledVector(F.u, -0.1); S.pile = 0.6;
         k.busy(k.right);
-        yield* strike(k, { tool: "smith", blows: 1, beat: 0.56, at: () => hit, axis: V().copy(IN).addScaledVector(F.u, -0.35), front: DOWN, show: () => {}, sound: "craft-knock", last: "craft-knock", dull: true, spark: "hot", force: 2.2, blow: (_, good2) => { k.halt(good2 ? 0.07 : 0.03); k.puff(hit, UP, 3, 0.8, [0.36, 0.27, 0.2]); for (let j = 0; j < 5; j++) k.puff(F.at(X(j), SAND + 0.02, z + 0.2), F.n, 1, 0.7, [0.42, 0.32, 0.24]); } });
+        yield* strike(k, { tool: "smith", blows: 1, beat: 0.56, at: () => hit, axis: V().copy(IN).addScaledVector(F.u, -0.35), front: DOWN, show: () => {}, sound: "craft-knock", last: "craft-knock", dull: true, spark: "hot", force: 2.2, blow: (_, good2) => { k.halt(good2 ? 0.07 : 0.03); k.puff(hit, UP, 3, 0.8, [0.36, 0.27, 0.2]); for (let j = 0; j < lot; j++) k.puff(F.at(X(j, lot), SAND + 0.02, z + 0.2), F.n, 1, 0.7, [0.42, 0.32, 0.24]); } });
       }
       // ---------- what has become of his order ----------
       // All of it is his before it is shown. They leap out of their moulds, still dark red, and onto the pile, and the rest comes after them by itself.

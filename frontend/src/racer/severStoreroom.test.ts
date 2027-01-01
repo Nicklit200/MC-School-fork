@@ -97,6 +97,8 @@ describe('What lies where in the storehouse', () => {
       expect(free(1.1, -11.45), 'door').toBe(true)
       while (todo.length) { const [x, z] = todo.pop()!; if (seen.has(id(x, z)) || !free(x, z)) continue; seen.add(id(x, z)); for (const [a, b] of [[0.1, 0], [-0.1, 0], [0, 0.1], [0, -0.1]]) todo.push([x + a, z + b]) }
       if (level > 2) expect(seen.has(id(4.5, -14.6)), 'gate').toBe(true)
+      // Nobody gets into a place from which there is no way out: everything that is free is on the way.
+      for (let i = -60; i < 45; i++) for (let j = -65; j < 10; j++) { const x = 1.1 + i * 0.1, z = -11.45 + j * 0.1; if (free(x, z)) expect([0, 1, -1].some((a) => [0, 1, -1].some((b) => seen.has(id(x + a * 0.1, z + b * 0.1)))), level + ' ' + [x.toFixed(1), z.toFixed(1)]).toBe(true) }
       // The board with the tools hangs behind the stand with the others.
       for (const o of list) if (o.id !== 'tools') expect([...seen].some((v) => { const [x, z] = v.split(':').map((n) => +n / 10); return Math.hypot(Math.max(0, Math.abs(x - o.x) - o.hw), Math.max(0, Math.abs(z - o.z) - o.hd)) < 0.9 }), level + o.id).toBe(true)
     }
@@ -145,6 +147,15 @@ describe('How the storehouse looks', () => {
     s.chest.pop(); store.sync(); pass(store, 1)
     expect([store.shown.includes('can#0'), faces(store.g)[1]]).toEqual([false, calls - 1])
     store.g.traverse((m: any) => { if (m.isMesh) for (const v of m.geometry.attributes.position.array) if (!Number.isFinite(v)) throw new Error('NaN') })
+  })
+
+  it('notices by itself what somebody else has taken or brought', () => {
+    const { s, store } = yard(3, [{ k: 'can', n: 3 }, { k: 'iron', n: 4 }])
+    Object.assign(s, { x: 1, z: -13 })
+    s.chest[0].n--; pass(store, 0.6)
+    expect(store.shown.filter((id: string) => id.startsWith('can')).length).toBe(2)
+    s.chest[1].n++; pass(store, 2)
+    expect(store.shown.filter((id: string) => id.startsWith('iron')).length).toBe(5)
   })
 
   it('does not hold him up when he brings a whole carload', () => {

@@ -140,6 +140,23 @@ describe('Sever note in the game', () => {
     expect(scene(game.now())).not.toBe('table')
   })
 
+  it('his settings have a switch for it, and nobody else finds one there', async () => {
+    const button = () => document.querySelector('#overlay [data-op="mic"]') as HTMLElement | null
+    g.panel.open('settings'); expect(button()).toBeNull(); g.panel.close(true)
+    // @ts-ignore: plain JS game module
+    const notes = await import('../../sever/notes.js')
+    n.away()
+    await notes.begin(game, false)
+    g.panel.open('settings')
+    expect([button()?.textContent, !!$('#note button')]).toEqual(['Микрофон: включён', true])
+    button()!.click(); await until(() => button()?.textContent === 'Микрофон: выключен')
+    expect($('#note button')).toBeNull()
+    button()!.click(); await until(() => button()?.textContent === 'Микрофон: включён')
+    expect(!!$('#note button')).toBe(true)
+    button()!.click(); await until(() => !$('#note button'))
+    g.panel.close(true); localStorage.removeItem('mindcrafti.sever.v3.mic.off')
+  })
+
   it('the settings have a button for a code only as long as somebody takes one', () => {
     const button = () => document.querySelector('#overlay [data-op="code"]') as HTMLElement | null
     g.panel.open('settings'); expect(button()).toBeNull(); g.panel.close(true)
