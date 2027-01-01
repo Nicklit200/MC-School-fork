@@ -106,7 +106,7 @@ const until = async (fn: () => boolean) => { for (let i = 0; i < 400 && !fn(); i
     g.panel.open('bag')
     $('[data-op=unload]').click()
     expect([of(s.chest, 'log'), of(s.chest, 'chain'), s.bag.filter(Boolean), $('[data-op=unload]')]).toEqual([5, 1, [], null])
-    expect($('.mine header').textContent).toMatch(/Склад: 2/)
+    expect($('.goods h3 .full, .goods .bin h3 span').textContent).toMatch(/^2 \/ \d+$/)
   })
   it('puts all of it on the shelves with one tap, what he took along stays with him, and the next tap is the end', async () => {
     bring({ k: 'log', n: 5 }, { k: 'bandage', n: 2 }, { k: 'axe', n: 1, w: 30 })
@@ -165,13 +165,19 @@ const until = async (fn: () => boolean) => { for (let i = 0; i < 400 && !fn(); i
     expect(g.panel.mode).toBe('stock')
   })
   it('shows the places of a better backpack, pale and empty, and puts nothing there', () => {
-    const shut = (back: string | null, skills = {}) => { s.gear.back = back && inv.make(back); s.skills = skills; g.panel.open('bag'); const n = all('.mine .cell.locked').length; g.panel.close(true); return n }
+    const shut = (back: string | null, zone: number) => { s.gear.back = back && inv.make(back); s.skills = {}; s.zone = zone; g.panel.open('bag'); const n = all('.mine .cell.locked, .own .cell.locked').length; g.panel.close(true); return n }
     bring()
-    expect([shut(null), shut('pack'), shut('bigpack'), shut('armypack')]).toEqual([20, 15, 10, 0])
-    s.gear.back = inv.make('pack'); s.skills = {}
-    g.panel.open('bag')
-    for (const e of all('.mine .cell.locked')) expect([e.dataset.slot, e.innerHTML]).toEqual([undefined, ''])
-    all('.mine .cell.locked')[0].click()
-    expect($('#toast').textContent).toBe('Нужен рюкзак больше')
+    // Out there all of them, at home, where the shelves lie below it, as many as fill up the last row.
+    expect([shut(null, 1), shut('pack', 1), shut('bigpack', 1), shut('armypack', 1)]).toEqual([20, 15, 10, 0])
+    expect([shut(null, 0), shut('pack', 0), shut('bigpack', 0), shut('armypack', 0)]).toEqual([6, 1, 4, 0])
+    for (const [zone, where] of [[1, '.mine'], [0, '.own']] as const) {
+      s.gear.back = inv.make('pack'); s.zone = zone
+      g.panel.open('bag')
+      for (const e of all(where + ' .cell.locked')) expect([e.dataset.slot, e.innerHTML]).toEqual([undefined, ''])
+      $('#toast').textContent = ''
+      all(where + ' .cell.locked')[0].click()
+      expect($('#toast').textContent).toBe('Нужен рюкзак больше')
+      g.panel.close(true)
+    }
   })
 })
