@@ -420,8 +420,8 @@ describe('Sever bicycle in the game', () => {
     // Only what he can walk to is not locked: his house, the woods and the mines around it.
     expect([...document.querySelectorAll<HTMLElement>('.pin:not(.shut)')].map((e) => e.dataset.pin)).toEqual(['0', '1:pine1', '1:pine2', '1:pine3', '2:mine1', '2:mine2'])
     expect($('[data-op=go]')).toBeNull()
-    $('.pin[data-op^="place:1"]').click()
-    expect([text('.view-map h1'), $('.marks .rare').getAttribute('aria-label')]).toEqual(['Северный бор', expect.stringMatching(/Части велосипеда/)])
+    $('.pin[data-pin="1:pine1"]').click()
+    expect([text('.view-map h1'), text('.common .rare')]).toEqual(['Северный бор', 'Части велосипеда'])
   })
 
   it('leads the story to the bicycle first: its stand, the frame, what he finds, and then the rest', () => {
