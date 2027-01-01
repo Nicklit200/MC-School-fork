@@ -208,6 +208,17 @@ function icon(k) {
   if (iconCache[k]) return iconCache[k];
   // The pump of his well has the same name as the one for petrol.
   if (views[k] && !ITEMS[k]) return views[k]();
+  // What he can do is shown by himself: in the middle of a somersault, for the page of the skills.
+  if (k === "roll") {
+    const { back, weapon, gun, knife, quick, ...gear } = s.gear, look = { ...s, gear }, r = survivor(look), holder = new T.Group();
+    kitOut(r, look);
+    pose(r, { idle: 1 });
+    somersault(r, ROLL.time * 0.24, 1);
+    holder.add(r.g);
+    holder.rotation.x = 0.25;
+    holder.updateMatrixWorld(true);
+    return (iconCache[k] = framed(holder, 160, 160, 0.7));
+  }
   // What he wears is shown as he wears it. Only his cap is a picture of its own.
   const worn = k === "cap" ? null : garment(k);
   if (worn) return (iconCache[k] = framed(worn, 160, 160, 0.7));
@@ -1505,6 +1516,7 @@ function damage(n, from, by = null) {
   float(s, "−" + d, "hurt");
   burst(s.x, 1.2, s.z, [0x7a1512], 4, 0.6, 0.06);
   if (by !== 0) rip(n, by);
+  if (by) note(s, "struck");
   if (job && !job.o.spec) job = null;
   if (s.hp <= 0) return die(from);
   // Whoever is hit on a bicycle or a motorcycle does not sit on it any more.
@@ -2769,11 +2781,12 @@ const twice = pairs();
 $("sneak").addEventListener("touchend", (e) => e.preventDefault());
 // Seconds until he crouches after a press in the middle of a fight.
 let ducking = 0;
-// One press crouches, a second one right after it makes him roll. In a fight he waits with the crouching until it is clear
-// that no second press follows. After a roll he stays on his feet for a while: a press too many, or one that comes a little
+// One press crouches, the next one stands up again, at once. Whoever has learnt to roll does that with a second press right after the
+// first: then he waits with the crouching in a fight until it is clear that no second press follows. After a roll he stays on his feet for a while: a press too many, or one that comes a little
 // too late, must not bring him to his knees among them.
 function duck(at) {
   ducking = 0;
+  if (!skill.rolls(s)) { play("click"); return setSneak(!sneaking); }
   if (twice(at) && !placing) { setSneak(false); return dive(); }
   play("click");
   if (clock - rolledAt < ROLL.stand) return;
@@ -2781,7 +2794,7 @@ function duck(at) {
   ducking = ROLL.twice;
 }
 function dive() {
-  if (taken2()) return;
+  if (taken2() || !skill.rolls(s)) return;
   // A little too early: he rolls as soon as he has his breath back.
   if (roll || winded > 0) return void (eager = ROLL.wait);
   if (paused || placing) return;
@@ -2844,13 +2857,13 @@ const TRACK = 0.3, leapOf = (f) => (isBoss(f) ? 0 : heavy(f) ? 1.7 : quick(f) ? 
 function lunge(f) {
   Object.assign(f, { act: Math.max(0.01, stage(f)), done: false, at: null, wait: f.spec.delay + leadOf(f) - f.aim, sign: clock - f.aim, dir: Math.atan2(f.prey.x - f.x, f.prey.z - f.z), aim: 0 });
 }
-// The first heavy blow of his life: everything slows down, and a plate at the button says how to get away from it. The
+// The first heavy blow since he has learnt to roll: everything slows down, and a plate at the button says how to get away from it. The
 // button glows until he has done it.
 function lesson(f) {
-  if (s.count["once:roll"] || roll || taken2() || !heavy(f) || weak(s).length) return;
+  if (!skill.rolls(s) || s.count["once:roll"] || roll || taken2() || !heavy(f) || weak(s).length) return;
   s.count["once:roll"] = 1;
   slowed = 2.5;
-  bubble.hint("sneak", (window.matchMedia?.("(hover: hover) and (pointer: fine)").matches ? "Дважды X" : "Дважды быстро") + ": перекат", 0.9);
+  bubble.hint("sneak", (window.matchMedia?.("(hover: hover) and (pointer: fine)").matches ? "Дважды X" : "Дважды быстро") + ": кувырок", 0.9);
   $("sneak").classList.add("glow");
   setTimeout(() => $("sneak").classList.remove("glow"), 12000);
 }
@@ -2900,7 +2913,7 @@ function moveHero(dt) {
       }
     }
   }
-  const moving = !!(dx || dz), speed = (sneaking ? 2.3 : 4.5) * skill.fleet(s) * (skill.rushes(s) && clock - rolledAt < skill.RUSH.long ? skill.RUSH.fast : 1) * (buffed(s, "swift") ? 1.15 : 1) * (ITEMS[s.gear.body?.k]?.fleet || 1) * pace * skill.stride(s, swing > 0 ? 0.42 : gunAt > 2 ? gun()?.slow || 0.6 : power.slow()) * (s.food <= 0 || s.water <= 0 ? 0.8 : 1) * kinds.drag();
+  const moving = !!(dx || dz), speed = (sneaking ? 2.3 * skill.creep(s) : 4.5 * skill.fleet(s)) * (skill.rushes(s) && clock - rolledAt < skill.RUSH.long ? skill.RUSH.fast : 1) * (buffed(s, "swift") ? 1.15 : 1) * (ITEMS[s.gear.body?.k]?.fleet || 1) * pace * skill.stride(s, swing > 0 ? 0.42 : gunAt > 2 ? gun()?.slow || 0.6 : power.slow()) * (s.food <= 0 || s.water <= 0 ? 0.8 : 1) * kinds.drag();
   going = [dx, dz];
   if (moving) {
     const turn = Math.atan2(dx, dz) - facing;
@@ -2914,7 +2927,7 @@ function moveHero(dt) {
     phase += dt * speed * 2.35;
     stepAt -= dt * speed;
     // His steps are heard by those with good ears, unless he crouches.
-    if (stepAt < 0) { stepAt = 1.33; play("step", sneaking ? 0.3 : 0.9, world.hard(s.x, s.z, s.l || 0)); noise(0, s, sneaking ? 0.45 : 4); }
+    if (stepAt < 0) { stepAt = 1.33; play("step", sneaking ? 0.3 : 0.9, world.hard(s.x, s.z, s.l || 0)); noise(0, s, skill.soft(s) ? 0 : sneaking ? 0.45 : 4); }
   }
   hero.move = (hero.move || 0) + ((moving ? Math.min(1, speed / 4) : 0) - (hero.move || 0)) * Math.min(1, dt * 12);
   rim();
@@ -3755,15 +3768,15 @@ function update(dt) {
   if (paused) return;
   // Needs. A fed and watered hero heals slowly outside of a fight.
   const need = effort(s) / (buffed(s, "full") ? 2 : 1), dry = s.food < 20 || s.water < 20;
-  s.food = Math.max(0, s.food - (dt / 13) * need);
-  s.water = Math.max(0, s.water - (dt / 10) * need);
+  s.food = Math.max(0, s.food - (dt / skill.USES.food) * need);
+  s.water = Math.max(0, s.water - (dt / skill.USES.water) * need);
   // So often he has been hungry or thirsty: the page of the skills has a word of advice for him.
   if (!dry && (s.food < 20 || s.water < 20)) note(s, "dry");
   if (s.buff && !buffed(s)) { say("Действие закончилось: " + BUFFS[s.buff.k].name.toLowerCase()); s.buff = null; changed(); }
   drain += dt;
   if (drain > 4) { drain = 0; if (!s.food || !s.water) { s.hp -= 2; float(s, "−2", "hurt"); if (s.hp <= 0) return die(s.water ? "голод" : "жажда"); } }
   const fire = world.objects.find((o) => o.t === "fire"), warm = fire && dist(fire) < 2.6;
-  regen += dt * (combat > 0 ? 0 : warm ? 3 : s.food > 40 && s.water > 40 ? 0.45 : 0) * (buffed(s, "mend") ? 3 : 1) * skill.hale(s) * (!s.zone && s.estate?.house > 2 ? 2 : 1);
+  regen += dt * (combat > 0 ? 0 : warm ? 3 : Math.min(s.food, s.water) > skill.sated(s) ? 0.45 : 0) * (buffed(s, "mend") ? 3 : 1) * skill.hale(s) * (!s.zone && s.estate?.house > 2 ? 2 : 1);
   if (regen > 1) { regen = 0; if (s.hp < maxHp(s)) s.hp = Math.min(maxHp(s), s.hp + 1); }
   if (!s.count.house && !s.zone && world.inHouse(s.x, s.z)) event("house");
   if (!s.zone && Math.floor(clock / 5) !== Math.floor((clock - dt) / 5)) world.sprout();
@@ -4055,7 +4068,7 @@ function loop(now) {
 // Said once to somebody who played before something was changed: a card, one line for every thing. What there is to do about
 // it follows by itself: the star glows as long as there are points, and the new trace is the one he is after.
 function news() {
-  const { guns, skills: anew8, store, folk, ride, back, full, fog, allies, horn, car, district, moved, estate, pack, rig: parted, crafts: hands, death, died } = s.news, list = [];
+  const { guns, skills: anew8, store, folk, ride, back, full, fog, allies, horn, car, district, moved, estate, pack, rig: parted, crafts: hands, death, died, roll: rolled } = s.news, list = [];
   delete s.news;
   if (back) list.push(["home", full ? TIGHT : BACK]);
   // His yard has become one great house: everything he had built is a part of it.
@@ -4068,6 +4081,7 @@ function news() {
   if (store) list.push(["shelf", "Ящики стали полками: лут сам ложится на склад."]);
   if (guns) list.push(["gun", "Патронов нет: у оружия свой запас выстрелов."]);
   if (anew8) list.push(["skills", "Навыки стали понятнее. Очки вернулись."]);
+  if (rolled) list.push(["skills", "Кувырок теперь отдельный навык. Выучите его."]);
   if (allies) list.push(["friend", "Спасённые теперь дерутся рядом с вами."]);
   if (car) list.push(["car", "Во дворе стоит «Гром». Его можно толкать, а в «Базе» для него есть гараж."]);
   if (district) list.push(["print", "Оружие собирают по целым чертежам. Их ищут в сейфах и ящиках военных."], ["map", "Карта стала больше: лес и рудники вокруг дома, ферма и городок дальше."]);

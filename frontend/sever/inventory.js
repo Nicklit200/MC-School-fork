@@ -56,7 +56,7 @@ export function fresh() {
     v: 2, story: 3, begun: BEGUN, cleared: 1, rides: 1, parts: 1, arms: 2, crafts: 1, look: null, zone: 0, x: WAKE[0], z: WAKE[1], l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
     skills: {}, risen: false,
     // Which skills these are: since the second edition there are eight, see retrain().
-    learns: 2,
+    learns: 2, rolls: 1,
     // Whoever dies out there loses his backpack: in this game that has been so from the beginning, see restore().
     mortal: 1,
     bag: Array(POCKETS + BIGPACK + ROW).fill(null),
@@ -583,6 +583,8 @@ export function restore(raw, oldRaw) {
       if (!s.crafts) { if (s.count?.["craft:ingot"] || s.count?.["craft:plank"]) s.news = { ...s.news, crafts: true }; s.crafts = 1; }
       // From before motorcycle and car had nodes: he may have to be told, see rigged() in rig.js.
       s.nodes ??= 0;
+      // From before the roll had to be learnt: whoever has used it is told once.
+      if (!s.rolls) { if (s.count?.roll > 0) s.news = { ...s.news, roll: true }; s.rolls = 1; }
       // From before he could really die out there: he is told once what it costs him now.
       if (!s.mortal) { if (s.trips) s.news = { ...s.news, death: true }; s.mortal = 1; }
       // From before the wide fields: once, everybody on the roads has come back.

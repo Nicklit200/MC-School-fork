@@ -449,7 +449,7 @@ export const isTree = (t) => t === "tree" || t === "birch" || t === "oak" || t =
 export const madeAt = (k) => (RECIPES[k] ? RECIPES[k].at || "items" : BUILDS[k].hand ? "items" : BUILDS[k].at || "build");
 // How far the burglar has to be trained.
 export const HEAVY = 3, SAFES = 5;
-// Eight skills, ten ranks each, in the order in which he gets something out of them. The first five ranks cost one point, the other five
+// Nine skills, ten ranks each, in the order in which he gets something out of them. The first five ranks cost one point, the other five
 // two, and one comes with every level: for all of it that is not enough, he has to know what he wants. first: what the very first rank
 // brings, he has to feel it at once, step: what every one after that adds. note: the one thing it promises. marks: what comes on top at a
 // rank. What all of that does in the game, and the numbers of its page: skills.js.
@@ -458,9 +458,11 @@ export const TOP = 100;
 export const SKILLS = {
   gather: { name: "Добытчик", art: "axe", first: 0.2, step: 0.075, note: "Больше с дерева, камня, куста и туши", marks: { 5: "Дерево и камень: на удар меньше", 10: "Топор и кирка не ломаются" } },
   smith: { name: "Мастер", art: "bench", first: 0.15, step: 0.05, note: "Делаете быстрее, иногда сразу две вещи", marks: { 3: "Чините инструменты и биты", 5: "Оружие и вещи в 1,5 раза крепче", 10: "Запчасть из сломанного оружия" } },
-  legs: { name: "Ноги", art: "boots", first: 0.08, step: 0.02, note: "Быстрее бег, дальше и чаще перекат", marks: { 5: "Бьёте и стреляете на ходу", 10: "После переката рывок" } },
+  legs: { name: "Ноги", art: "boots", first: 0.08, step: 0.02, note: "Быстрее бег, быстрее крадётесь", marks: { 5: "Бьёте и стреляете на ходу", 10: "Бегуны не слышат ваших шагов" } },
+  // Without the first rank of it he cannot do it at all, so that one is the whole roll, and what every next one adds makes it longer.
+  roll: { name: "Кувырок", art: "roll", first: 1, step: 0.06, note: "Уходите кувырком из-под удара", marks: { 1: "Дважды быстро «Пригнуться»", 5: "Кувырок вдвое дешевле", 10: "После кувырка рывок" } },
   shoot: { name: "Стрелок", art: "pistol", first: 0.12, step: 0.035, note: "Меньше тратите выстрелов, чаще попадаете", marks: { 5: "Стрельба на 25% быстрее", 10: "Первый выстрел точный" } },
-  stamina: { name: "Выносливость", art: "water", first: 0.15, step: 0.05, note: "Меньше тратите еды и воды", marks: { 5: "Перекат вдвое дешевле", 10: "Ещё один ряд в рюкзаке" } },
+  stamina: { name: "Выносливость", art: "water", first: 0.15, step: 0.05, note: "Меньше тратите еды и воды", marks: { 5: "Раны заживают и натощак", 10: "Ещё один ряд в рюкзаке" } },
   melee: { name: "Сила", art: "machete", first: 0.1, step: 0.03, note: "Бьёте сильнее и чаще", marks: { 5: "Удар может оглушить", 10: "Каждый 4-й удар мощный" } },
   health: { name: "Здоровье", art: "med", first: 0.1, step: 0.03, note: "Больше здоровья, лучше лечат бинты", marks: { 5: "Раны заживают вдвое быстрее", 10: "Второй шанс раз за вылазку" } },
   lock: { name: "Взломщик", art: "crowbar", first: 0.2, step: 0.04, note: "Замки и сейфы быстрее и тише", marks: { 3: "Режете решётки пилой", 5: "Вскрываете сейфы", 10: "Взлом почти бесшумный" } },

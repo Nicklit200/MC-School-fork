@@ -69,7 +69,7 @@ function stage(o = {}) {
   if (g.panel.mode) g.panel.close(true)
   empty()
   for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ']) press(k, 'keyup')
-  Object.assign(s, { x: -9, z: -2, hp: 100, food: 100, water: 100, step: 99, wave: 0, raid: null, buff: null, skills: {}, follow: null, built: [], hordes: 0 }, o)
+  Object.assign(s, { x: -9, z: -2, hp: 100, food: 100, water: 100, step: 99, wave: 0, raid: null, buff: null, skills: { roll: 1 }, follow: null, built: [], hordes: 0 }, o)
   Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'call:lodge': 1, 'call:adit': 1, call: 1, 'once:smoke': 1, 'open:chest': 1 })
   for (const k of Object.keys(TOLD)) s.count['met:' + k] = 1
   s.gear = { weapon: null, gun: null, knife: null, back: null, quick: null, head: null, body: null, legs: null, feet: null }
@@ -133,7 +133,7 @@ describe('Sever kinds of zombies', () => {
     g.animate(DT)
     const line = document.getElementById('kin')!, plate = document.querySelector<HTMLElement>('#floats .kin')!
     expect([line.hidden, plate.hidden, plate.textContent, s.count['met:leaper'], g.panel.mode]).toEqual([false, false, 'Прыгун', 1, null])
-    expect(line.textContent).toMatch(/^Прыгун.*Перекат вбок/)
+    expect(line.textContent).toMatch(/^Прыгун.*Шаг вбок/)
     s.hp = 1e4
     run(8)
     expect([line.hidden, plate.hidden]).toEqual([true, true])
