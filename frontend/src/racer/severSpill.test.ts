@@ -110,10 +110,13 @@ describe('Sever what the dead leave, in the game', () => {
   beforeEach(() => { clean(); Object.assign(s, { zone: 0, l: 0, hp: 100, step: 99, wave: 0, x: 4, z: 6, riding: '' }); s.bag.fill(null) })
   it('lies around him as soon as he falls, each thing in the light of how rare it is', () => {
     const c = fall({ k: 'cloth', n: 1 }, { k: 'steel', n: 2 }, { k: 'gold', n: 1 })
-    expect(g.spill.list.map((q: any) => [q.o.k, q.rare, q.lit.length])).toEqual([['cloth', 1, 1], ['steel', 3, 3], ['gold', 4, 3]])
+    expect(g.spill.list.map((q: any) => [q.o.k, q.rare])).toEqual([['cloth', 1], ['steel', 3], ['gold', 4]])
     for (const q of g.spill.list) expect(Math.hypot(q.x - c.x, q.z - c.z)).toBeLessThan(1.4)
     step(1.2)
     expect([g.spill.list.length, s.bag.filter(Boolean)]).toEqual([3, []])
+    // A light under each of them and a beam over the good ones, drawn in two strokes however many there are.
+    const lights = g.spill.list[0].g.parent.children.filter((m: any) => m.isInstancedMesh && m.material.blending === 2 && !m.material.fog && m.count)
+    expect(lights.map((m: any) => m.count)).toEqual([3, 2])
   })
   it('flies to whoever goes past, and then the dead one has nothing more on him', () => {
     const c = fall({ k: 'cloth', n: 2 }, { k: 'steel', n: 1 })
