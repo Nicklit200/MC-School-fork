@@ -402,6 +402,22 @@ describe('Sever ride: tipping over', () => {
     expect([elbow(run, 1), elbow(run, -1), run.off]).toEqual([null, null, null])
   })
 
+  it('has room for one of them on every side: nobody claws him whom he cannot strike', () => {
+    // Somebody hangs there already: whoever was on his way to the same side lets it be.
+    const { run, f } = hung(1, {}, 'bike', { hp: 1e4, max: 1e4 }), g = behind(run, 1, { n: 1 })
+    run.chase.turn = g; run.chase.due = 9
+    steps(run, 1)
+    expect([run.chase.turn === g, run.chase.ring[1], run.chase.hang[1]]).toEqual([false, null, f])
+    // He had reached out before: then the first one loses his hold.
+    Object.assign(g, { do: 'reach', state: 'grab', side: 1, ring: 1, rest: 0.05, from: 1.25, start: -1.7 })
+    run.chase.ring[1] = g
+    steps(run, 0.2)
+    expect([run.chase.hang[1], f.do]).toEqual([g, 'fly'])
+    // The ride it was found on: he lay on the ground and never got up again.
+    const ride = go(bor, { by: 'bike', kind: 'normal', seed: 103, knife: 1 }).run
+    expect([ride.state === 'run', ride.t < 90]).toEqual([false, true])
+  })
+
   it('whoever has no strength left is pulled down, and then it is his knife or the end', () => {
     const { run, f } = hung(1, {}, 'bike', { hp: 20 })
     const log = until(run, () => run.state !== 'run')

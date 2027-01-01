@@ -187,7 +187,9 @@ function away(run, f, s, hard) {
 // ---------- what they do ----------
 // One of them has got hold of him.
 function grip(run, tell, f, s) {
-  const c = run.chase, { feel } = run, n = max(1, round(feel.claw * (c.gentle ? GENTLE.claw : 1) * (feel.hurt || 1) * (1 - run.armor / 100)));
+  const c = run.chase, { feel } = run, was = c.hang[s], n = max(1, round(feel.claw * (c.gentle ? GENTLE.claw : 1) * (feel.hurt || 1) * (1 - run.armor / 100)));
+  // There is room for one on every side: whoever hung there before has lost his hold.
+  if (was && was !== f) away(run, was, s, 0.6);
   c.ring[s] = null;
   c.hang[s] = f;
   c.stats.late++;
@@ -312,6 +314,8 @@ function behave(run, tell, f, v, feel, dt) {
       if ((f.breath -= dt) <= 0 && c.turn !== f) { f.do = "spent"; f.state = "past"; f.t = 0; c.stats.spent++; tell("spent", f); return; }
       // Each of them has his place behind him, one after the other. Whoever is next comes close.
       let j = 0;
+      // Somebody else got there first: it is not his turn any more.
+      if (c.turn === f && (c.ring[f.side] || c.hang[f.side])) c.turn = null;
       for (const o of run.near) if (o !== f && o.do === "chase" && o.side === f.side && (o === c.turn || (f !== c.turn && o.z > f.z))) j++;
       const mine = c.turn === f, tz = mine ? -1.7 : -3 - j * 2.1, tx = f.side * (mine ? 1.25 : 1.05 + j * 0.35) + sin(run.t * 2.1 + f.turn) * 0.25, top = run.trim?.boost > 0 ? pace * 0.95 : pace + feel.near;
       // As long as he is beside him he keeps his distance, whichever way the hero steers. To his other side he gets behind his back, never through him.
