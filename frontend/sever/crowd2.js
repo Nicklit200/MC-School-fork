@@ -10,6 +10,7 @@ export const KINDS2 = {
     dye: { skin: pick([0xb4bd84, 0xa6b086, 0xbcbb80, 0x9fae7c, 0xb2b68c], v), body: pick([0x66704a, 0x5f5a44, 0x56684e, 0x6c6646, 0x4f5c4c], v), legs: pick([0x3a4034, 0x443c32, 0x34403e, 0x403c30, 0x3a3a3c], v), feet: 0x2e2a22, eyes: [0xe4ff7a, 1], sack: [0x86c81e, 0.24], pus: [0xa4f032, 0.9] },
     more: { neck: ["torso", 0, 1.42, 0.03], sac: ["neck", 0, 1.62, 0.08] }, hang: { head: ["neck", 0, 1.92, 0.08] },
   }),
+  // As wide as he is tall to the shoulder, and about to burst.
   bloater: (v) => dead(v, {
     wear: { body: "shirt", belly: "burst", legs: "pants", feet: pick(["shoes", "shoe", "shoes", "none", "shoe"], v), hair: pick(["strands", "none", "none", "strands", "none"], v) },
     dye: { skin: pick([0xc0a565, 0xb79d62, 0xc4aa74, 0xb0a060, 0xbe9c5c], v), body: pick([0x6b5236, 0x5a4a52, 0x4d5a44, 0x6a4038, 0x57503c], v), legs: pick([0x3c3a48, 0x46403a, 0x3a4240, 0x3c3c40, 0x443a34], v), feet: 0x2c2622, eyes: [0xffd75a, 1], pus: [0xff7a14, 0.9] },
@@ -23,6 +24,7 @@ export const KINDS2 = {
     size: { torso: [0.92, 1.02, 0.95], head: [0.97, 1, 1], up: [0.9, 1.2, 0.9], low: [0.9, 1.24, 0.9], hand: [1, 1.15, 1], shin: [0.9, 1, 0.9] },
     more: { maw: ["head", 0, 1.575, 0.115] }, torn: { body: 0, legs: 0 },
   }),
+  // On all fours, a dog's head, bones along his back.
   leaper: (v) => dead(v, {
     wear: { skin: "raw", face: "hound", spine: "ridge", arms: "fore", legs: "shorts", hands: "paw", hair: "none" },
     dye: { skin: pick([0xb9744c, 0xa96a48, 0xc08052, 0xa2644a, 0xb57a58], v), legs: pick([0x7a3216, 0x5a3a2a, 0x8a4020, 0x4c3a34, 0x6e4426], v), eyes: [0xffe04a, 1], ember: [0xff7a22, 0.9], nails: 0xe8dcc4, bone: 0xdccaa8 },
@@ -49,9 +51,22 @@ export const KINDS2 = {
     size: { torso: [1.16, 1, 1.14], hips: [1.16, 1, 1.14], thigh: [1.16, 1, 1.14], shin: [1.14, 1, 1.12], head: [1.05, 1, 1.05], up: [1.2, 1, 1.2], low: [1.2, 1, 1.2], hand: [1.15, 1, 1.15] }, torn: { body: 0, legs: 0 },
     more: { flame: ["hand1", 0.212, 0.74, 0.46] },
   }),
+  // Coat, cape and cap of an officer, a mask for a face. He hunts by ear: nobody has ever seen his eyes.
   commandant: (v) => dead(v, {
     wear: { skin: "raw", face: "mask", body: "coat", cape: "long", legs: "low", feet: "boots", hands: "fist", head: "officer", belt: "yes", hair: "none" },
     dye: { body: 0x46543b, legs: 0x2f382c, feet: 0x141617, hands: 0x1c1e20, belt: 0x4a3222, trim: 0x9a2c22, brass: 0xc8983a, buckle: 0xc8983a, eyes: [0xb7e04a, 1] },
     size: { torso: [1.36, 1, 1.24], hips: [1.34, 1, 1.24], thigh: [1.34, 1, 1.24], shin: [1.3, 1, 1.24], head: [1.14, 1.08, 1.14], up: [1.34, 1, 1.34], low: [1.3, 1, 1.3], hand: [1.3, 1.05, 1.3] }, torn: { body: 0, legs: 0 },
+  }),
+  // An orange vest over a heavy body, and yellow muffs: he has not heard anybody for years.
+  storekeeper: (v) => dead(v, {
+    wear: { body: "barrel", sleeves: "plain", legs: "trousers", feet: "boots", hands: "fist", ears: "muffs", beard: "wild", belt: "yes", hair: "none" },
+    dye: { skin: 0x9aa088, hair: 0x3a3630, body: 0x4a5560, sleeves: 0x4a5560, vest: [0xe0641a, 0.1], band: [0xe8f04a, 0.45], muffs: [0xe8b41c, 0.06], legs: 0x353c46, feet: 0x201c18, hands: 0xc8922c, belt: 0x241e1a, buckle: 0x8a8f94, eyes: [0xffb030, 1] },
+    size: { torso: [1.42, 1, 1.26], hips: [1.4, 1, 1.26], thigh: [1.4, 1, 1.26], shin: [1.34, 1, 1.24], head: [1.14, 1.06, 1.14], up: [1.34, 1, 1.34], low: [1.3, 1, 1.3], hand: [1.34, 1.05, 1.34] }, torn: { body: 1, legs: 1 }, shirt: 0x3c464f,
+  }),
+  // A giant in a harness, and the yellow helmet of the airfield.
+  tug: (v) => dead(v, {
+    wear: { body: "harness", arms: "strong", legs: "trousers", feet: "boots", hands: "fist", head: "hard", face: "goggles", ears: "muffs", pads: "yes", hair: "none" },
+    dye: { skin: 0x8f9a80, body: 0x3a4650, belt: 0x3a281a, band: [0xe8b21c, 0.5], buckle: 0xc8a048, trim: 0x2c3236, muffs: 0x3a4246, head: [0xe0a818, 0.06], legs: 0x4a4034, feet: 0x1a1816, hands: 0x5a3a22, eyes: [0xffe04a, 1] },
+    size: { torso: [1.52, 1.03, 1.4], hips: [1.42, 1, 1.32], thigh: [1.42, 1, 1.34], shin: [1.36, 1, 1.3], head: [1.14, 1.08, 1.14], up: [1.44, 1, 1.44], low: [1.4, 1, 1.4], hand: [1.44, 1.05, 1.44] }, torn: { body: 1, legs: 1, head: 2 },
   }),
 };
