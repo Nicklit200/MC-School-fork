@@ -247,7 +247,7 @@ describe('Sever skills: the game does what their page says', () => {
     const r = skill.rollOf(know('roll', 10), ROLL)
     expect([r.time < ROLL.time, r.time > ROLL.safe, r.rest < 0.05]).toEqual([true, true, true])
     // A master shoots off out of his roll.
-    const after = (n: number) => { know('roll', n); lane(); run(2); g.face(Math.PI / 2); s.water = s.food = 100; twice(); run(0.5); const x = s.x, z = s.z; g.stick(0.8, -0.58); run(0.5); g.stick(0, 0); return Math.hypot(s.x - x, s.z - z) }
+    const after = (n: number) => { know('roll', n); lane(); run(2); g.face(Math.PI / 2); s.water = s.food = 100; twice(); run(0.4); const x = s.x, z = s.z; g.stick(0.8, -0.58); run(0.25); g.stick(0, 0); return Math.hypot(s.x - x, s.z - z) }
     expect(after(10) / after(9)).toBeGreaterThan(1.2)
   })
 

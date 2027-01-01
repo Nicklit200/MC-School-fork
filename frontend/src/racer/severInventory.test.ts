@@ -293,9 +293,9 @@ describe('Sever inventory', () => {
     }
   })
 
-  it('gives one point per level: five cheap ranks, five dear ones, and nobody gets all eight skills', () => {
+  it('gives one point per level: five cheap ranks, five dear ones, and nobody gets all nine skills', () => {
     const s = inv.fresh(), all = Object.keys(SKILLS)
-    expect(all).toEqual(['gather', 'smith', 'legs', 'shoot', 'stamina', 'melee', 'health', 'lock'])
+    expect(all).toEqual(['gather', 'smith', 'legs', 'roll', 'shoot', 'stamina', 'melee', 'health', 'lock'])
     expect([inv.level(s).l, inv.points(s), inv.maxHp(s)]).toEqual([1, 1, 100])
     // Nothing has to be learnt before something else.
     for (const k of all) expect(inv.canLearn(s, k), k).toBe(true)
@@ -316,7 +316,7 @@ describe('Sever inventory', () => {
     // One point is not enough for a dear rank.
     s.skills = Object.fromEntries(all.map((k) => [k, 5]))
     s.xp = 0
-    for (let l = 1; l < 41; l++) s.xp += inv.needOf(l)
+    for (let l = 1; l < 46; l++) s.xp += inv.needOf(l)
     expect([inv.points(s), all.some((k) => inv.canLearn(s, k))]).toEqual([1, false])
   })
 

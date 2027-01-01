@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 // @ts-ignore: plain JS game module
-import { FOES } from '../../sever/data.js'
+import { FOES, ITEMS } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { OWN, TOLD } from '../../sever/kinds.js'
 // @ts-ignore: plain JS game module
@@ -212,7 +212,7 @@ describe('Прыгун', () => {
       return 500 - f.hp
     }
     const stands = blow(''), lies = blow('lie')
-    expect(stands).toBeGreaterThan(15)
+    expect(stands).toBeGreaterThan(ITEMS.bat.dmg * 0.75)
     expect(lies).toBeGreaterThan(stands * 1.65)
   })
 
@@ -260,8 +260,8 @@ describe('Бурдюк', () => {
     expect(hp - big.hp).toBeGreaterThan(50)
     expect(hp - big.hp).toBeLessThan(70)
     expect(away.hp).toBe(FOES.walker.hp)
-    // He is a dead one like all others now, with something in his pockets.
-    expect(g.corpses.some((c: any) => c.name === 'Бурдюк' && c.store.list.some(Boolean))).toBe(true)
+    // He is a dead one like all others now, with pockets to look into.
+    expect(g.corpses.some((c: any) => c.name === 'Бурдюк' && c.store.list.length === 10)).toBe(true)
   })
 
   it('does nothing to the one who rolls away after the last blow', () => {
@@ -498,7 +498,7 @@ describe('Щитоносец', () => {
     const hp = b.hp
     g.attack()
     run(0.4)
-    expect(hp - b.hp).toBeGreaterThan(34 * 2 * 0.9)
+    expect(hp - b.hp).toBeGreaterThan(ITEMS.machete.dmg * 2 * 0.9)
     expect(words()).toContain('×2')
     // A bullet as well.
     stage()
@@ -507,7 +507,7 @@ describe('Щитоносец', () => {
     const p = meet('riot', 4)
     p.dir = p.face = -Math.PI / 2
     for (let i = 0; i < 4; i++) { g.fire(); run(0.45) }
-    expect(p.hp).toBe(130)
+    expect(p.hp).toBe(FOES.riot.hp)
   })
 
   it('is always hurt in whole points, whatever the special ones make of a blow', () => {
@@ -565,7 +565,7 @@ describe('Щитоносец', () => {
     for (let i = 0; i < 3; i++) { expect(f.bare, 'blow ' + i).toBeFalsy(); f.dir = f.face = -Math.PI / 2; s.x = f.x - 1.5; s.z = f.z; expect(blow(f)).toBe(0) }
     expect([f.bare, words().includes('Щит сломан')]).toEqual([true, true])
     s.x = f.x - 1.5; s.z = f.z
-    expect(blow(f)).toBeGreaterThan(20)
+    expect(blow(f)).toBeGreaterThan(ITEMS.crowbar.dmg * 0.9)
     stage()
     s.gear.gun = { k: 'shotgun', n: 1, w: 20 }
     s.skills = { shoot: 10 }
@@ -653,20 +653,21 @@ describe('Слухач', () => {
     expect(q.alert).toBe(true)
   })
 
-  it('falls to a stab in the back and the blow after it', () => {
+  it('loses a third to a stab in the back, and as long as he reels there is time for more', () => {
     armed('machete')
-    s.skills = { melee: 5 }
     const f = quiet('listener', 1.6)
     f.dir = Math.PI / 2
     g.setSneak(true)
     g.face(Math.PI / 2)
     g.attack()
     run(0.45)
-    expect(FOES.listener.hp - f.hp).toBeGreaterThan(34 * 2.5 * 0.9)
+    expect(FOES.listener.hp - f.hp).toBe(Math.ceil(FOES.listener.hp / 3))
+    expect(f.stun).toBeGreaterThan(0.5)
+    const hp = f.hp
     press('Space')
-    run(1, () => !g.foes.includes(f))
+    run(0.95)
     press('Space', 'keyup')
-    expect([g.foes.includes(f), s.hp]).toEqual([false, 100])
+    expect([hp - f.hp > ITEMS.machete.dmg * 0.9, s.hp]).toEqual([true, 100])
   })
 })
 
