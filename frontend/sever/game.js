@@ -86,6 +86,7 @@ import { createSaddle } from "./saddle.js";
 import * as gear from "./outfit.js";
 import { createTurntable, ridden } from "./turntable.js";
 import { both as twoHanded, doze, garment, hands as grasp, jolt, stand as relax } from "./people3d.js";
+import { living } from "./folk3d.js";
 import { car, twin } from "./car.js";
 import { follow } from "./parking.js";
 import { createCircuits } from "./circuits.js";
@@ -911,13 +912,14 @@ function hordeWon() {
   save();
   setTimeout(() => { banner("Побед над Ордой: " + lv, "Орда отбита"); panel.brought(Object.entries(prize), false, [], [], "Награда"); }, 1500);
 }
-// Survivors. A freed one walks with the hero and settles at home.
+// Survivors. A freed one walks with the hero and settles at home. As long as the real people are not there, one of balls and tubes.
+const somebody = (o) => living(o) || human(o);
 let mate = null, homeAt = 0;
 function escort() {
   if (mate) { scene.remove(mate.g); dispose(mate.g); }
   mate = null;
   if (!s.follow) return;
-  const r = human(FACES[s.follow.k]);
+  const r = somebody(FACES[s.follow.k]);
   scene.add(r.g);
   const { x, z } = s.follow, known = s.zone && Number.isFinite(x) && Number.isFinite(z);
   mate = { ...r, rig: r, t: "mate", k: s.follow.k, name: nameOf(s, s.follow.k), r: 0.3, size: 1, x: s.x, z: s.z, l: s.l || 0, dir: facing, phase: 0, move: 0, think: 0, still: 0 };
@@ -2335,14 +2337,14 @@ const knocks = createKnocks(Object.setPrototypeOf({
   // One beside the other, so that all three can be read.
   tuk: ({ x, z, l }) => { const n = live.filter((q) => q.el.className === "tuk" && q.t < 1).length - 0.6; float({ x: x + n * 0.85 * COS, z: z - n * 0.85 * SIN, l }, "тук", "tuk"); }, give: (k, n) => bring(s, k, n), busy: () => combat > 0 || moment.on || paused,
   mark: ({ spot, kind }) => say("Новая метка на карте: " + told(spot, kind), 4200), stumble() { setAuto(false); way = swingAt = null; swing = 0; },
-  figure(face) { const r = human(face); scene.add(r.g); return { ...r, rig: r, t: "guest", name: face.female ? "Незнакомка" : "Незнакомец", r: 0.3, size: 1, x: 0, z: 0, l: 0, dir: 0, phase: 0, move: 0 }; }, leave(m) { bubble.drop?.(m); scene.remove(m.g); dispose(m.g); },
+  figure(face) { const r = somebody(face); scene.add(r.g); return { ...r, rig: r, t: "guest", name: face.female ? "Незнакомка" : "Незнакомец", r: 0.3, size: 1, x: 0, z: 0, l: 0, dir: 0, phase: 0, move: 0 }; }, leave(m) { bubble.drop?.(m); scene.remove(m.g); dispose(m.g); },
 }, helpers));
 den.join("cab", createCombine(helpers));
 // What they say to each other when he is free, and where he waits when the hero does not want him yet, see invite.js.
 const invite = createInvite({
   s, bubble, ally, den, slide, unstick, foot, gainXp, changed, get world() { return world; }, get foes() { return foes; }, set mate(m) { mate = m; }, hunted, chase: chaseOf, halt: () => setAuto(false),
   scene: () => moment.seen, seen: helpers.seen,
-  figure(k) { const r = human(FACES[k]); scene.add(r.g); return { ...r, rig: r, t: "mate", k, name: nameOf(s, k), r: 0.3, size: 1, x: 0, z: 0, l: 0, dir: 0, phase: 0, move: 0, think: 0, still: 0 }; },
+  figure(k) { const r = somebody(FACES[k]); scene.add(r.g); return { ...r, rig: r, t: "mate", k, name: nameOf(s, k), r: 0.3, size: 1, x: 0, z: 0, l: 0, dir: 0, phase: 0, move: 0, think: 0, still: 0 }; },
   leave(m) { scene.remove(m.g); dispose(m.g); },
 });
 // The crowd before the shop in the town, and the siren that leads it away, see patrol.js.

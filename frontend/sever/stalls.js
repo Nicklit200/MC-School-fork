@@ -6,6 +6,7 @@ import { X8, Z8 } from "./mall.js";
 import { ITEMS } from "./data.js";
 import { count } from "./inventory.js";
 import { FACES, ball, beast, box, clone, coarsely, cyl, dispose, fuse, human, pose } from "./models.js";
+import { living, rest } from "./folk3d.js";
 import { apart } from "./dice.js";
 import { DOG, DWELLERS, STALLS, behind } from "./rooftop.js";
 import { PRINT, TRADERS, deal, dealNo, lackPrints, offers } from "./market.js";
@@ -17,22 +18,22 @@ const { hypot, sin, cos, atan2, min, max, random, PI } = Math, turned = (a) => a
 const scarf = (hex, knot) => (k, part) => { if (part === "head") k.add("plain", ball, hex, [0, 0.19, -0.02], [0.26, 0.25, 0.28]).add("plain", ball, hex, [0, 0.03, -0.13], [0.14, 0.16, 0.1], [0.4, 0, 0]).add("plain", ball, knot, [0.03, 0.09, -0.16], [0.07, 0.06, 0.06]); };
 const PEOPLE = {
   // The one with the food: a green apron, a red scarf.
-  food: { female: true, skin: 0xe0aa88, hairColor: 0x7a5a3c, hair: 1, top: 0xf0e4c8, apron: 0x3a8a4a, pants: 0x5a4a5c, boots: 0x5e4028, bare: true, more: scarf(0xc83a30, 0xe85a48) },
+  food: { who: "food", female: true, skin: 0xe0aa88, hairColor: 0x7a5a3c, hair: 1, top: 0xf0e4c8, apron: 0x3a8a4a, pants: 0x5a4a5c, boots: 0x5e4028, bare: true, more: scarf(0xc83a30, 0xe85a48) },
   // Everything about him has something in a pocket.
-  parts: { skin: 0xd09a78, hairColor: 0x2c2622, hair: 1, beard: 1, top: 0x2f6ea8, trim: 0x24486a, pants: 0x34485a, boots: 0x2a2624, cap: 0xe08a2c, capTrim: 0xa85c18, bare: true, more(k, part) { if (part === "torso") { k.add("plain", box, 0x24486a, [0, 0.12, 0.13], [0.3, 0.3, 0.03]); for (const i of [-1, 1]) k.add("plain", box, 0x24486a, [i * 0.1, 0.38, 0.115], [0.05, 0.3, 0.03]).add("shiny", cyl, 0xc8d0d4, [i * 0.07, 0.17, 0.155], [0.03, 0.16, 0.03]); } if (part === "head") for (const i of [-1, 1]) k.add("shiny", cyl, 0x8ac0dc, [i * 0.05, 0.255, 0.11], [0.085, 0.03, 0.085], [1.2, 0, 0]); } },
+  parts: { who: "parts", skin: 0xd09a78, hairColor: 0x2c2622, hair: 1, beard: 1, top: 0x2f6ea8, trim: 0x24486a, pants: 0x34485a, boots: 0x2a2624, cap: 0xe08a2c, capTrim: 0xa85c18, bare: true, more(k, part) { if (part === "torso") { k.add("plain", box, 0x24486a, [0, 0.12, 0.13], [0.3, 0.3, 0.03]); for (const i of [-1, 1]) k.add("plain", box, 0x24486a, [i * 0.1, 0.38, 0.115], [0.05, 0.3, 0.03]).add("shiny", cyl, 0xc8d0d4, [i * 0.07, 0.17, 0.155], [0.03, 0.16, 0.03]); } if (part === "head") for (const i of [-1, 1]) k.add("shiny", cyl, 0x8ac0dc, [i * 0.05, 0.255, 0.11], [0.085, 0.03, 0.085], [1.2, 0, 0]); } },
   // He counts gold without looking at it.
-  arms: { skin: 0xb8846a, hairColor: 0x3a2e28, hair: 5, beard: 2, top: 0x3c3a38, armor: 0x2c3430, pouch: 0x4a4038, pants: 0x3a3e36, boots: 0x1c1a18, wide: 1.2, bare: true, more(k, part) { if (part === "head") k.add("plain", box, 0x141212, [0.045, 0.165, 0.115], [0.075, 0.05, 0.02]).add("plain", box, 0x141212, [0, 0.2, 0.02], [0.225, 0.016, 0.24], [0, 0, -0.18]); if (part === "torso") k.add("plain", box, 0x6a4a2c, [0, 0.24, 0.17], [0.06, 0.56, 0.02], [0, 0, 0.6]); } },
+  arms: { who: "arms", skin: 0xb8846a, hairColor: 0x3a2e28, hair: 5, beard: 2, top: 0x3c3a38, armor: 0x2c3430, pouch: 0x4a4038, pants: 0x3a3e36, boots: 0x1c1a18, wide: 1.2, bare: true, more(k, part) { if (part === "head") k.add("plain", box, 0x141212, [0.045, 0.165, 0.115], [0.075, 0.05, 0.02]).add("plain", box, 0x141212, [0, 0.2, 0.02], [0.225, 0.016, 0.24], [0, 0, -0.18]); if (part === "torso") k.add("plain", box, 0x6a4a2c, [0, 0.24, 0.17], [0.06, 0.56, 0.02], [0, 0, 0.6]); } },
   // As old as some of his maps.
-  maps: { skin: 0xe0b498, hairColor: 0xeeeae2, hair: 5, beard: 2, top: 0x6a4a8a, coat: 0x5a3e78, trim: 0xd8b060, pants: 0x4a4048, boots: 0x3a2e28, hat: 0x7a5a3a, more(k, part) { if (part === "head") { k.add("plain", ball, 0xeeeae2, [0, -0.03, 0.07], [0.15, 0.26, 0.1]); for (const i of [-1, 1]) k.add("shiny", cyl, 0xd8b050, [i * 0.047, 0.155, 0.122], [0.07, 0.014, 0.07], [1.5, 0, 0]); } if (part === "torso") k.add("plain", box, 0xd8b060, [0, 0.2, 0.125], [0.03, 0.5, 0.02]); } },
-  guard: { skin: 0xc89070, hairColor: 0x2a2420, hair: 1, beard: 1, top: 0x4a5a3c, trim: 0x8a7656, jacket: true, vest: true, pants: 0x3e4638, boots: 0x23221f, cap: 0x3c4a3a, capTrim: 0x5a6a50 },
-  keeper: { female: true, skin: 0xd8a080, hairColor: 0x8a3a20, hair: 3, top: 0x5a4a3c, trim: 0x3a2e26, jacket: true, armor: 0x3c4638, pants: 0x2f3a44, boots: 0x3a2a20 },
-  cook: { skin: 0xb07a58, hairColor: 0x1e1a18, hair: 5, beard: 3, top: 0xe8e0d0, apron: 0xc8b89a, pants: 0x46423c, boots: 0x2a2420, wide: 1.14, bare: true },
-  smoker: { skin: 0xd8a484, hairColor: 0x9a968e, hair: 0, beard: 2, top: 0x8a5a3a, trim: 0xb89a6a, jacket: true, pants: 0x3f4a56, boots: 0x3a2a20 },
-  washer: { female: true, skin: 0xe8b898, hairColor: 0xd8b060, hair: 4, top: 0x5a9ab0, pants: 0x3a4a6a, boots: 0x5e4028, bare: true },
-  gardener: { female: true, skin: 0x9a6848, hairColor: 0x1c1816, hair: 3, top: 0xd8a03c, pants: 0x4a5a44, boots: 0x4a6a3a, bare: true, hat: 0xe0c078 },
+  maps: { who: "maps", skin: 0xe0b498, hairColor: 0xeeeae2, hair: 5, beard: 2, top: 0x6a4a8a, coat: 0x5a3e78, trim: 0xd8b060, pants: 0x4a4048, boots: 0x3a2e28, hat: 0x7a5a3a, more(k, part) { if (part === "head") { k.add("plain", ball, 0xeeeae2, [0, -0.03, 0.07], [0.15, 0.26, 0.1]); for (const i of [-1, 1]) k.add("shiny", cyl, 0xd8b050, [i * 0.047, 0.155, 0.122], [0.07, 0.014, 0.07], [1.5, 0, 0]); } if (part === "torso") k.add("plain", box, 0xd8b060, [0, 0.2, 0.125], [0.03, 0.5, 0.02]); } },
+  guard: { who: "guard", skin: 0xc89070, hairColor: 0x2a2420, hair: 1, beard: 1, top: 0x4a5a3c, trim: 0x8a7656, jacket: true, vest: true, pants: 0x3e4638, boots: 0x23221f, cap: 0x3c4a3a, capTrim: 0x5a6a50 },
+  keeper: { who: "keeper", female: true, skin: 0xd8a080, hairColor: 0x8a3a20, hair: 3, top: 0x5a4a3c, trim: 0x3a2e26, jacket: true, armor: 0x3c4638, pants: 0x2f3a44, boots: 0x3a2a20 },
+  cook: { who: "cook", skin: 0xb07a58, hairColor: 0x1e1a18, hair: 5, beard: 3, top: 0xe8e0d0, apron: 0xc8b89a, pants: 0x46423c, boots: 0x2a2420, wide: 1.14, bare: true },
+  smoker: { who: "smoker", skin: 0xd8a484, hairColor: 0x9a968e, hair: 0, beard: 2, top: 0x8a5a3a, trim: 0xb89a6a, jacket: true, pants: 0x3f4a56, boots: 0x3a2a20 },
+  washer: { who: "washer", female: true, skin: 0xe8b898, hairColor: 0xd8b060, hair: 4, top: 0x5a9ab0, pants: 0x3a4a6a, boots: 0x5e4028, bare: true },
+  gardener: { who: "gardener", female: true, skin: 0x9a6848, hairColor: 0x1c1816, hair: 3, top: 0xd8a03c, pants: 0x4a5a44, boots: 0x4a6a3a, bare: true, hat: 0xe0c078 },
 };
 for (const [k, v] of Object.entries(PEOPLE)) FACES[k + "8"] = v;
-const bodies = {}, body = (k) => clone((bodies[k] ??= apart(k.length * 811 + k.charCodeAt(0) * 53, () => fuse(coarsely(() => human(PEOPLE[k]))))));
+const bodies = {}, body = (k) => living(PEOPLE[k]) || clone((bodies[k] ??= apart(k.length * 811 + k.charCodeAt(0) * 53, () => fuse(coarsely(() => human(PEOPLE[k]))))));
 // Small, sandy, one ear hangs.
 function hound() { const r = beast("dog"); r.g.scale.setScalar(0.72); return r; }
 // ---------- how they stand ----------
@@ -120,6 +121,7 @@ export function createStalls(g) {
         const d = far(p), to = d < 3.4 ? atan2(s.x - p.x, s.z - p.z) : p.home, wide = p.does === "sell" ? 0.7 : p.does === "stand" ? 2.4 : 0.3, want = p.home + max(-wide, min(wide, turned(to - p.home)));
         p.dir += turned(want - p.dir) * min(1, dt * 4);
         pose(p.rig, { idle: p.idle });
+        rest(p.rig, p.idle, p.does === "sit" || p.does === "stoop" ? 0 : 1, { taken: true });
         HOW[p.does]?.(p.rig, p.idle, g.bubble.speaks(p) || p.busy > 0);
         p.g.rotation.y = p.dir;
       }

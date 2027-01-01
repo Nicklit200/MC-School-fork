@@ -6,6 +6,7 @@ import { clamp, mix, smooth } from "../tracer.js";
 
 const { PI, abs, cos, floor, hypot, max, min, round, sin, sqrt } = Math;
 export const SHEET = 1024, RIM = 3, UNIT = 16384, LIMBS = 5;
+// A limb without a sign is the one on the side of the point, with - the one at x < 0, with + behind its name the one at x > 0, wherever the point is.
 // The last three are joints that only some of the dead have: a sack, a belly, a shield. Where they are says crowdkinds.js.
 export const BONES = ["hips", "torso", "head", "up", "low", "hand", "thigh", "shin", "up-", "low-", "hand-", "thigh-", "shin-", "x1", "x2", "x3"];
 
@@ -139,7 +140,7 @@ export function write(list, where) {
     his.forEach((v, c) => {
       const l = p.bones(v).filter((b) => b[1] > 0.004).sort((a, b) => b[1] - a[1]).slice(0, 3), sum = l.reduce((a, b) => a + b[1], 0);
       let left = 255;
-      l.forEach(([name, share], o) => { let b = BONES.indexOf(name); if (b < 0) throw new Error(p.id + ": no joint " + name); if (!p.sides && b > 2 && b < 8 && v[0] < 0) b += LIMBS; const t = o === l.length - 1 ? left : min(left, round((share / sum) * 255)); own[c * 3 + o] = b; w[c * 3 + o] = t; left -= t; });
+      l.forEach(([name, share], o) => { let b = BONES.indexOf(name.replace("+", "")); if (b < 0) throw new Error(p.id + ": no joint " + name); if (!p.sides && !name.endsWith("+") && b > 2 && b < 8 && v[0] < 0) b += LIMBS; const t = o === l.length - 1 ? left : min(left, round((share / sum) * 255)); own[c * 3 + o] = b; w[c * 3 + o] = t; left -= t; });
     });
     const q = { id: p.id, for: [p.for].flat(), at, w: W, h: H, place: [r.x + RIM, r.y + RIM, r.w, r.h], m: 3 * fields.reduce((n, f) => n + [[1, 2], [2, 3]].filter(([a, b]) => hypot(...cross(sub(f.q[a], f.q[0]), sub(f.q[b], f.q[0]))) > 1e-9).length, 0) }, turned = (forms[0].flip ? 1 : 0) + (forms[1].flip ? 2 : 0);
     if (p.ring === false) q.open = 1;
