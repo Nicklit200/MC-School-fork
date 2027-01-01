@@ -1,5 +1,5 @@
-/* Packing before an outing and the box of what he rides, see pack.js: on the left all he owns at home, section after section in one list, on
-   the right his inventory, or the box. Both sides have the cells of the inventory. */
+/* Packing before an outing and the box of what he rides, see pack.js: on the left all he owns at home, everything or one kind of it by its tab,
+   on the right his inventory, or the box. Both sides have the cells of the inventory. */
 .view-packing .window, .view-boot .window { gap: calc(var(--u) * 2.2); }
 .window .hoard { flex-direction: row; gap: max(calc(var(--u) * 1), 7px); width: calc(var(--u) * 40 + 46px); }
 /* The signs stand under the left thumb, as round as on the shelves. A thumb finds them: what can be touched is larger than what is seen. */
@@ -15,7 +15,7 @@
 .goods .bin .cell, .kit .cell, .view-boot .store .cell { touch-action: pan-y; }
 .goods .cell { aspect-ratio: 1.42; }
 .goods .cell .art { width: 72%; height: 96%; }
-/* The name of a section stays above it until the next one pushes it away. */
+/* The name of the open tab stays above its things. */
 .sect h3 { position: sticky; top: 0; z-index: 2; margin: 0 -3px; padding: 0.35em 5px 0.3em; font-size: 0.9em; font-weight: 400; line-height: 1.15; letter-spacing: 0.02em; text-transform: uppercase; color: #dbe5df; background: linear-gradient(#2c342ffa 82%, #2c342f00); }
 .sect + .sect { margin-top: 3px; }
 /* From here something was taken. */
