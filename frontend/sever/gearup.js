@@ -11,7 +11,7 @@ import { M, dispose, item } from "./models.js";
 const { PI: P, max, min } = Math;
 const ON_BACK = ["spear", "fork", "pick", "titanpick", "sledge", "chainsaw", "cutter"], BLADES = ["machete", "sabre"], THIGH = ["pistol", "zipgun"], CHEST = ["smg"];
 // How far his front and his back reach with this on: what hangs there lies on it.
-const FRONT = { jacket: 0.158, flightjacket: 0.162, vest: 0.205, armor: 0.2, titanarmor: 0.2, suit: 0.215 }, BEHIND = { jacket: 0.15, flightjacket: 0.152, vest: 0.17, armor: 0.18, titanarmor: 0.19, suit: 0.19 };
+const FRONT = { jacket: 0.158, flightjacket: 0.162, vest: 0.205, armor: 0.2, titanarmor: 0.2, suit: 0.215, cloak: 0.172, leather: 0.162, platevest: 0.222, platecarrier: 0.222 }, BEHIND = { jacket: 0.15, flightjacket: 0.152, vest: 0.17, armor: 0.18, titanarmor: 0.19, suit: 0.19, cloak: 0.212, leather: 0.15, platevest: 0.196, platecarrier: 0.214 };
 // Everything here is drawn larger than life, so that one knows it from above. What hangs on him is a little smaller, or it would hide him.
 const SMALL = { thigh: 0.74, chest: 0.6, rear: 0.78, back: 0.9, belt: 0.84, knife: 0.5 };
 const LEATHER = 0x3c2a1e, DARK = 0x241b16, STEEL = 0x9aa6ac, CANVAS = 0x8c8a6c;

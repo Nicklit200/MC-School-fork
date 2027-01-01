@@ -4,6 +4,7 @@
 import * as T from "three";
 import { ITEMS, LOOKS, RAGS } from "./data.js";
 import list from "./people.json";
+import { wholeOf } from "./sets.js";
 
 const { abs, acos, atan2, cos, exp, floor, hypot, max, min, PI: P, round, sin, sqrt } = Math;
 const clamp = (v, a = 0, b = 1) => max(a, min(b, v)), ease = (u) => { const v = clamp(u); return v * v * (3 - 2 * v); };
@@ -73,6 +74,9 @@ const VEILED = ["hood", "goggles", "mask", "nvhelmet"];
 export function words({ body, legs, feet, head, back, weapon }, look) {
   const w = new Set(["always", "sex:" + (look.sex ? "lady" : "man"), look.sex ? "lady" : "man", "hair:" + (look.hair ?? 0), "beard:" + (look.sex || VEILED.includes(head?.k) ? 0 : look.beard ?? 0), "hold:" + (weapon ? "yes" : "no"), "grip:no"]);
   for (const [slot, o] of Object.entries({ body, legs, feet, head, back })) w.add(slot + ":" + (o?.k || "none"));
+  // From head to foot of one kind: then he has its badge on his sleeves.
+  const whole = wholeOf({ body, legs, feet, head });
+  if (whole) w.add("set:" + whole);
   // Some of what he wears brings its own gloves, as soon as there is a pair of them for it.
   const gloves = "hands:gloves", pair = kit.pieces.some((p) => p.on.some((v) => v.includes(gloves) && v.every((q) => q === gloves || w.has(q))));
   return w.add(pair ? gloves : "hands:bare");
@@ -178,7 +182,8 @@ export const tornBy = (gear) => Object.fromEntries(["body", "legs", "feet", "hea
 // ---------- the material ----------
 // One for everybody. What makes somebody himself comes with his bones, in the place of one more matrix: the colours of his skin, his
 // hair and what is below his jacket, and how torn everything is. mark: with every corner, 1 skin, 2 hair or 3 something hard on soft
-// cloth, then the part of him it belongs to (1 trunk, 2 arm, 3 leg, 4 shoe, 5 head), nothing for what cannot be torn.
+// cloth, 4 stubble, 5 what glows by itself, then the part of him it belongs to (1 trunk, 2 arm, 3 leg, 4 shoe, 5 head), nothing for what cannot
+// be torn.
 export const VERTEX = [["#include <common>", `#include <common>
   attribute vec2 mark;
   varying vec3 vDye, vUnder, vRest;
@@ -236,6 +241,9 @@ function fabric() {
     sh.uniforms.tears = { value: tears() };
     for (const [what, by] of VERTEX) sh.vertexShader = sh.vertexShader.replace(what, by);
     for (const [what, by] of FRAGMENT) sh.fragmentShader = sh.fragmentShader.replace(what, by);
+    // The slits of his mask, the glasses for the night and the sign of a whole set glow in the colour they are painted with.
+    sh.vertexShader = sh.vertexShader.replace("varying vec2 vTorn;", "varying vec2 vTorn;\n  varying float vLit;").replace("vRest = position;", "vRest = position;\n    vLit = step(4.5, mark.x);").replace("mark.x > 3.5 ?", "mark.x > 4.5 ? vec3(1.) : mark.x > 3.5 ?");
+    sh.fragmentShader = sh.fragmentShader.replace("varying vec2 vTorn;", "varying vec2 vTorn;\n  varying float vLit;").replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * vLit * 1.35;");
   };
   cloth.customProgramCacheKey = () => "people";
   return cloth;
@@ -296,7 +304,7 @@ export function garment(k) {
   r.g.updateMatrixWorld(true);
   r.fine.skeleton.update();
   // Without his gloves, and without what is his own: the neck in the collar, the hair below the hat.
-  const list = kit.pieces.filter((p) => fits(p.on, w) && p.on.some((v) => v.includes(word)) && !p.on.some((v) => v.some((q) => q.startsWith("hands:"))) && [0, 3].includes(mark.getX(p.corners[0])));
+  const list = kit.pieces.filter((p) => fits(p.on, w) && p.on.some((v) => v.includes(word)) && !p.on.some((v) => v.some((q) => q.startsWith("hands:"))) && [0, 3, 5].includes(mark.getX(p.corners[0])));
   const pos = [], nor = [], at = [], p = new T.Vector3(), q = new T.Vector3(), up = new T.Vector3();
   for (const o of list) for (const i of o.corners) {
     q.fromBufferAttribute(position, i).addScaledVector(up.fromBufferAttribute(normal, i), 0.01);
@@ -609,7 +617,7 @@ export function assemble({ v, sheet: size, unit, bones, pieces }, buffer) {
   }), total = both.reduce((n, { p, a }) => n + a.points.length * (p.sides ? 2 : 1), 0), pos = [0, 1].map(() => new Float32Array(total * 3)), nor = [0, 1].map(() => new Int8Array(total * 4)), uv = new Uint16Array(total * 2), own = new Uint8Array(total * 4), share = new Uint8Array(total * 4), mark = new Uint8Array(total * 2);
   let at = 0;
   for (const { p, a, b, joints, weights } of both) {
-    const on = [p.for].flat().map((v) => v.split(/[&+]/)), corners = [], dye = { skin: 1, hair: 2, stubble: 4 }[p.tint] || 0;
+    const on = [p.for].flat().map((v) => v.split(/[&+]/)), corners = [], dye = { skin: 1, hair: 2, stubble: 4, glow: 5 }[p.tint] || 0;
     // His skin and his hair look out of something, that does not mean that it has been made.
     if (!dye) for (const v of on.flat()) known.add(v);
     // Only what is a thing of its own can be torn, not what is seen without it as well.

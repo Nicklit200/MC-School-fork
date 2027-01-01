@@ -24,7 +24,7 @@ export const spun = (p, along, list, n = 8, turn = 0.5) => {
   return list.map(([d, r]) => (r ? Array.from({ length: n }, (_, i) => at(d, r, ((i + turn) / n) * 2 * PI)) : point(n, at(d, 0, 0))));
 };
 // The head of a bolt or a stud.
-export const stud = (p, out, r, high, n = 6) => spun(p, out, [[-0.004, 0], [-0.003, r], [high * 0.6, r], [high, r * 0.55], [high, 0]], n);
+export const stud = (p, out, r, high, n = 5) => spun(p, out, [[-0.004, 0], [-0.003, r * 1.1], [high, r * 0.62], [high, 0]], n);
 // A link, a tooth, a buckle: a box around a point with its own axes, [across, along, deep].
 export const brick = (p, across, along, [w, h, d]) => { const x = unit(across), z = unit(cross(x, along)), y = cross(z, x), at = (a, b, c) => p.map((v, i) => v + x[i] * a * w * 0.5 + y[i] * b * h * 0.5 + z[i] * c * d * 0.5), r = (b) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, c]) => at(a, b, c)); return [point(4, at(0, -1, 0)), r(-1), r(1), point(4, at(0, 1, 0))]; };
 // Something sewn on that follows the cloth below it, its edge sunk into it. from: FRONT, BACK or SIDE, place(u, v): where a corner lies, u and v
@@ -71,7 +71,7 @@ const HOOD = [
   arc([[0, 0.158, 1.8], [0, 0.09, 1.828], [0, 0.022, 1.84], [0, -0.042, 1.837], [0, -0.11, 1.82], [0, -0.18, 1.79], [0, -0.234, 1.752]], [0, 0.108, 1.757]),
 ];
 // The net before his face: from the cheekbones over nose and mouth down to his neck, half a row from the middle outwards.
-const wide = (l) => [...l.slice(1).reverse().map(([x, z, y]) => [-x, y, z]), ...l.map(([x, z, y]) => [x, y, z])];
+export const wide = (l) => [...l.slice(1).reverse().map(([x, z, y]) => [-x, y, z]), ...l.map(([x, z, y]) => [x, y, z])];
 const NETTING = [
   wide([[0, 0.092, 1.47], [0.034, 0.088, 1.472], [0.068, 0.06, 1.476], [0.086, 0.016, 1.48]]), wide([[0, 0.124, 1.532], [0.032, 0.112, 1.533], [0.061, 0.079, 1.536], [0.078, 0.038, 1.54]]),
   wide([[0, 0.13, 1.582], [0.032, 0.117, 1.582], [0.063, 0.088, 1.583], [0.08, 0.043, 1.584]]), wide([[0, 0.15, 1.621], [0.025, 0.124, 1.621], [0.063, 0.092, 1.62], [0.082, 0.047, 1.618]]),
@@ -210,11 +210,11 @@ const WING = [
 // The collar stands up behind his neck and falls open into two points: columns from the middle of his back to the lower end, each of them from
 // the inside over the rim to the outside.
 const REVERS = [
-  [[0, 1.488, -0.08], [0, 1.556, -0.094], [0, 1.56, -0.108], [0, 1.47, -0.148], [0, 1.462, -0.126]],
-  [[0.054, 1.488, -0.064], [0.061, 1.554, -0.08], [0.068, 1.558, -0.093], [0.095, 1.466, -0.134], [0.088, 1.46, -0.11]],
-  [[0.076, 1.488, -0.01], [0.091, 1.543, -0.012], [0.102, 1.546, -0.013], [0.147, 1.489, -0.015], [0.138, 1.474, -0.014]],
-  [[0.06, 1.488, 0.03], [0.076, 1.524, 0.046], [0.088, 1.526, 0.06], [0.14, 1.474, 0.082], [0.128, 1.46, 0.066]],
-  [[0.04, 1.454, 0.074], [0.05, 1.478, 0.102], [0.062, 1.476, 0.12], [0.145, 1.424, 0.13], [0.132, 1.416, 0.112]],
+  [[0, 1.488, -0.09], [0, 1.55, -0.151], [0, 1.552, -0.163], [0, 1.468, -0.157], [0, 1.46, -0.13]],
+  [[0.054, 1.488, -0.07], [0.092, 1.548, -0.119], [0.1, 1.55, -0.13], [0.1, 1.464, -0.139], [0.09, 1.458, -0.112]],
+  [[0.076, 1.488, -0.01], [0.142, 1.534, -0.012], [0.152, 1.536, -0.013], [0.152, 1.487, -0.015], [0.14, 1.472, -0.014]],
+  [[0.06, 1.488, 0.03], [0.118, 1.515, 0.067], [0.128, 1.516, 0.077], [0.143, 1.474, 0.085], [0.13, 1.46, 0.068]],
+  [[0.04, 1.454, 0.074], [0.07, 1.476, 0.119], [0.08, 1.474, 0.133], [0.145, 1.424, 0.133], [0.132, 1.416, 0.112]],
   [[0.022, 1.405, 0.112], [0.026, 1.414, 0.138], [0.038, 1.412, 0.153], [0.094, 1.398, 0.158], [0.086, 1.394, 0.142]],
   [[0.014, 1.358, 0.134], [0.015, 1.364, 0.153], [0.026, 1.362, 0.17], [0.128, 1.372, 0.162], [0.118, 1.364, 0.146]],
   [[0.022, 1.262, 0.14], [0.022, 1.262, 0.153], [0.027, 1.263, 0.164], [0.05, 1.262, 0.166], [0.046, 1.262, 0.15]],
@@ -222,7 +222,7 @@ const REVERS = [
 const COLLAR = [0, 1, 2, 3, 4].map((r) => [...REVERS.slice(1).reverse().map((c) => c[r]).map(([x, y, z]) => [-x, y, z]), ...REVERS.map((c) => c[r])]);
 // What lies on his back: a round badge, and the head of a wolf on it, half of its outline.
 const BACKAT = (x, y) => onto(JACKET, BACK(x, y), bonesTrunk), disc = (r, high, y0 = 1.262) => { const c = BACKAT(0, y0), at = (k, h) => Array.from({ length: 14 }, (_, i) => { const a = ((i + 0.5) / 14) * 2 * PI, q = BACKAT(sin(a) * r * k, y0 + cos(a) * r * k); return led([q.p[0], q.p[1], Math.min(q.p[2], c.p[2] + 0.004) - h], q.w); }), m = led([0, y0, c.p[2] - high], c.w); return [at(1, -0.004), at(1, high), at(0.94, high + 0.001), Array.from({ length: 14 }, () => led([...m], m.w))]; };
-const WOLF = [[[0, -0.06], [0.013, -0.057]], [[0, -0.034], [0.021, -0.028]], [[0, -0.008], [0.052, -0.006]], [[0, 0.018], [0.049, 0.03]], [[0.013, 0.025], [0.046, 0.066]]];
+export const WOLF = [[[0, -0.06], [0.013, -0.057]], [[0, -0.034], [0.021, -0.028]], [[0, -0.008], [0.052, -0.006]], [[0, 0.018], [0.049, 0.03]], [[0.013, 0.025], [0.046, 0.066]]];
 const onBack = (rows, high, y0 = 1.258) => rows.map((r) => r.map(([x, y]) => { const q = BACKAT(x, y0 + y); return led([x, y0 + y, q.p[2] - high], q.w); }));
 // A line that runs over the jacket: from one place on his chest to another.
 const seam = (pts, w, high) => pts.map(([x, y]) => [-w, w].map((d) => { const h = onto(JACKET, FRONT(x + d, y), bonesTrunk); return led(add(h.p, h.n, high), h.w); }));
