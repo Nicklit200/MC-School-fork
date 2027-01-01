@@ -251,6 +251,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
       play("death");
       // A try costs nothing, and he may go once more. In earnest he is dead: he falls, what is on the glass goes, and the rest is said
       // by whoever has sent him here. A tree is no zombie.
+      if (retry && ride && !view.gone) view.die(bitten);
       if (retry) return card("<h1>Вас повалили</h1><p>До цели оставалось " + num(left, "метр", "метра", "метров") + ". Зомби этого забега остались в тумане.</p>" + '<footer><button data-run="again" class="gold">Ещё раз</button><button data-run="quit">Вернуться</button></footer>');
       dead = true;
       letGo();

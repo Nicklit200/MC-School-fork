@@ -455,7 +455,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
       step = 0;
     },
     // Somebody small flies aside, or a big one throws him. side: where that one is.
-    ram(big) { shake = Math.max(shake, big ? 0.8 : 0.45); },
+    ram(big) { shake = Math.max(shake, big ? 0.8 : 0.45); out?.ram(big); },
     thrown(side) { shake = 1; out?.thrown(side); },
     // The last of all pictures. side: where the one was who has got him, he falls to the other one.
     die(side) { dead = { t: 0, side: -side || 1 }; shake = 1; out?.die(side); },

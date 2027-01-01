@@ -18,6 +18,7 @@ export function ray(strong) {
 }
 
 // Four tongues, two on each side, out of the pipes beside the bags, and their light on the ground. They begin with a jet and are torn back by the wind.
+// lean: how far the motorcycle leans over, the light stays flat on the ground.
 const ENDS = [-1, 1].flatMap((s) => [0, 0.115].map((d) => [s * 0.6, 0.49 + d * 0.26, -0.36 - d * 0.7, s * 0.5, 0.71, -0.5]));
 export function flames() {
   const pts = [], uv = [], idx = [], who = [], A = new T.Vector3(), B = new T.Vector3(), C = new T.Vector3();
@@ -30,8 +31,8 @@ export function flames() {
   });
   for (const s of [-1, 1]) { const k = pts.length / 3; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pts.push(s * 0.7 + u * 1.5, 0.05, -0.9 + v * 1.9); uv.push(u, v); who.push(9); } idx.push(k, k + 1, k + 2, k, k + 2, k + 3); }
   const m = mesh(plain(pts, uv, idx, { who }), shine({
-    uniforms: { t: { value: 0 }, burn: { value: 0 } },
-    vertexShader: "attribute float who; uniform float t, burn; varying vec2 vU; varying float vW; void main() { vU = uv; vW = who; vec3 p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }",
+    uniforms: { t: { value: 0 }, burn: { value: 0 }, lean: { value: 0 } },
+    vertexShader: "attribute float who; uniform float lean; varying vec2 vU; varying float vW; void main() { vU = uv; vW = who; vec3 p = position; if (who > 8.) { float c = cos(lean), s = sin(lean); p.xy = vec2(c * p.x + s * p.y, c * p.y - s * p.x); } gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }",
     fragmentShader: `uniform float t, burn; varying vec2 vU; varying float vW;
       void main() {
         if (vW > 8.) { float d = max(0., 1. - dot(vU, vU)); gl_FragColor = vec4(vec3(1., .42, .12) * d * d * .5 * burn * (.85 + .15 * sin(t * 41.)), 1.); return; }

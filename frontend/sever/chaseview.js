@@ -88,6 +88,8 @@ const PIECES = { tree: [0x55683a, 0x6a4a30, 30, 0.07, 3.5], bale: [0xe0c070, 0xb
 // out: he himself on what he rides, see behind.js.
 export function createRide({ scene, cam, feel, out, mild = false, play = () => {} }) {
   const { bits, puffs } = out, stir = U.stir.value[0], crows = createCrows(scene, mild ? 8 : 13), wind = createWind(cam, mild ? 9 : 16), post = createSign(scene);
+  // Who sticks to something high right now, and how near its front is.
+  const flat = { f: null, z: 0 };
   let mob = null, watcher = null, wolves = null, rush = 0;
   // ---------- the bodies ----------
   const away = new T.Vector3();
@@ -99,7 +101,7 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
     if (f.state === "down" && did !== "smash") return false;
     b.idle += dt;
     // dx, dz: where he is beside the hero. A body that was somebody else before begins anew.
-    if (b.who !== f) { b.who = f; b.dx = -dx; b.dz = -dz; b.dy = b.home = 0; }
+    if (b.who !== f) { b.who = f; b.dx = -dx; b.dz = -dz; b.dy = b.home = b.px = b.pz = 0; }
     // He lies there, and this one is over him.
     if (did === "pin" || run.held?.id === f.id || run.taken === f.id) { over(b, run, dt, now); return true; }
     const v = hypot(f.vx, f.vz), t = f.t, [L, R] = r.arms, near = f.side;
@@ -196,8 +198,21 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
         J(THIGH0, -1.5, 0, -0.55); J(SHIN0, 1.7); J(THIGH1, -1.5, 0, 0.55); J(SHIN1, 1.7);
       }
     }
-    // He does not always lie where the rules have put him down: whoever comes for him comes to where he is.
-    if (run.off && !tied) { const e = clamp(1.25 - hypot(dx, dz) / 3.2); out.spot("chest", 0, A); x += (A.x - run.x) * e; z += (A.z + run.m) * e; const q = out.bike(A), far = hypot(x - q.x, z - q.z); if (far < 1.1) { x = q.x + ((x - q.x) / (far || 1)) * 1.1; z = q.z + ((z - q.z) / (far || 1)) * 1.1; } }
+    // He does not always lie where the rules have put him down: whoever comes for him comes to where he is. They stand around him, but nobody between him and
+    // whoever looks on, and nobody in what he rides.
+    let px = 0, pz = 0;
+    if (run.off && !tied) {
+      const e = clamp(1.25 - hypot(dx, dz) / 3.2);
+      out.spot("chest", 0, D);
+      px = (D.x - run.x) * e; pz = (D.z + run.m) * e;
+      const rx = x + px - D.x, rz = z + pz - D.z;
+      if (rz > -1.3 && abs(rx) < 1.35) { if (rz > -0.5) px += (sign(rx) || near) * 1.35 - rx; else pz -= rz + 1.3; }
+      const q = out.bike(A), qx = x + px - q.x, qz = z + pz - q.z, far = hypot(qx, qz) || 1;
+      if (far < 1.15) { px += qx * (1.15 / far - 1); pz += qz * (1.15 / far - 1); }
+    }
+    b.px += (px - b.px) * min(1, dt * 7); b.pz += (pz - b.pz) * min(1, dt * 7);
+    if (!tied) { x += b.px; z += b.pz; }
+    if (run.off && !tied && v <= 0.6) yaw = atan2(D.x - x, D.z - z);
     // Whoever is at him moves with him: from one hold to the next without a jump.
     if (tied) { const e = min(1, dt * 11); b.dx += (x - run.x - b.dx) * e; b.dy += (y - b.dy) * e; b.dz += (z + run.m - b.dz) * e; x = run.x + b.dx; y = b.dy; z = b.dz - run.m; }
     else { b.dx = x - run.x; b.dy = y; b.dz = z + run.m; }
@@ -246,7 +261,7 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
       J(TORSO, -0.1); J(HEAD, 0.2, 1.1 * s, 0); J(UP0, -0.4, 0, -1.9 + fall * 1.2); J(LOW0, -0.2, 0, 0); J(UP1, -0.4, 0, 1.9 - fall * 1.2); J(LOW1, -0.2); J(THIGH0, 0, 0, -0.55); J(SHIN0, 0.1); J(THIGH1, 0, 0, 0.55); J(SHIN1, 0.1);
       b.yaw = P;
       follow(b, 0.7);
-      g.position.set(f.x, 0.35 * (1 - fall) + 0.1, -f.z + 0.35 + fall * 0.5);
+      g.position.set(f.x, 0.35 * (1 - fall) + 0.1, 0.35 - (flat.f === f ? flat.z : f.z) + fall * 0.5);
       g.rotation.set(0.06 - fall * 1.5, b.yaw, 0);
       return;
     }
@@ -318,7 +333,8 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
     grip() { out.jerk(); },
     // Torn off at something high: needles, boards, rust or stone fly, and what has leaves shakes them.
     wreck(f, o) {
-      const [a, b2, many, size, long] = PIECES[o.k] || PIECES.box, x = mix(f.x, o.x, 0.4), z = -f.z;
+      const [a, b2, many, size, long] = PIECES[o.k] || PIECES.box, x = mix(f.x, o.x, 0.4), z = -min(f.z, o.z - o.d + 0.2);
+      flat.f = f; flat.z = -z;
       out.jerk();
       for (let i = 0; i < many; i++) bits.add(x + (random() - 0.5) * 0.7, 0.5 + random() * 1.4, z, (random() - 0.5) * 6.5, 1.2 + random() * 4, 1.5 - random() * 9, size * (0.5 + random()), i % 2 ? a : b2, 1, i % 3 ? long : 1);
       for (let i = 0; i < 7; i++) puffs.add(x + (random() - 0.5) * 0.6, 0.4 + i * 0.22, z + 0.1, (random() - 0.5) * 3.4, 0.5 + random(), -3 - random() * 3, 0.5, 2.6, a, 0.8, 0.6);

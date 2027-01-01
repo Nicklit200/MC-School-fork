@@ -179,8 +179,8 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
     // Whoever is over him, where his chest is: that is what he defends himself against.
     set foe(p) { tumble.foe = p; },
     stab() { tumble.stab(); },
-    // Something throws him over the handlebar. side: where it is.
-    thrown(side) { from = side; },
+    // Something throws him over the handlebar. side: where it is, he flies past it on the other one.
+    thrown(side) { from = -side; },
     // The last of his health is gone, and nobody has got hold of him: down he goes. side: where it came from.
     die(side) { if (!tumble.on) { over = true; from = side; } },
     // So much farther than the rules say he has rolled when it was over.
@@ -198,11 +198,13 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
     shot(f, out) { kick = 1; mark = f; aim = max(aim, 0.75); return this.muzzle(out); },
     muzzle(out) { return muzzle.getWorldPosition(out); },
     disarm() { gun = null; },
+    // The plough throws somebody aside: a jolt, and dirt flies. big: one of the heavy ones.
+    ram(big) { swing += (random() < 0.5 ? -1 : 1) * (big ? 1.6 : 0.7); for (let i = 0; i < (big ? 12 : 6); i++) { const q = (random() - 0.5) * 2; puffs.add(all.position.x + q * 0.5, 0.2 + random() * 0.5, all.position.z - 1.3, q * 3, 0.8 + random() * 1.4, -3 - random() * 3, 0.45, 2.4, dirt, 0.55, 0.6); bits.add(all.position.x + q * 0.4, 0.2, all.position.z - 1.3, q * 5, 1.5 + random() * 2.5, -6 - random() * 6, 0.04 + random() * 0.05, random() < 0.5 ? 0x5a4630 : 0xb08a48, 0.7); } },
     // He has run into something: over a low thing he hops, a high one stops him.
     trip(tall) { hop = 1; high = tall; for (let i = 0; i < 5; i++) puffs.add(all.position.x + (random() - 0.5), 0.15, all.position.z - 0.4, (random() - 0.5) * 2, 0.8 + random(), -3, 0.5, 2, dirt, 0.5, 0.8); },
     move(run, dt, cam, z, clock, shake) {
       const { x } = run, way = clamp(run.vx / run.feel.strafe, -1, 1);
-      if ((run.off && (!tumble.on || tumble.rises)) || (over && !tumble.on)) tumble.begin({ side: run.off?.side || from || sign(x - last), tip: !run.off || !!run.off.tip, lean, v: pace, shift: last - x });
+      if ((run.off && (!tumble.on || tumble.rises)) || (over && !tumble.on)) { tumble.begin({ side: run.off?.side || from || sign(x - last), tip: !run.off || !!run.off.tip, lean, v: pace, shift: last - x }); from = 0; }
       all.position.set(x, 0, z);
       if (tumble.on) {
         // He has let go of everything, and lies there with it.
@@ -225,7 +227,7 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
       if (tumble.on) { m.g.getWorldPosition(A); blot(0, A.x, A.z, -yaw, 2.2, moto ? 3.5 : 3); r.hips.getWorldPosition(A); blot(1, A.x, A.z, 0, 2.1, 1.3); } else blot(1, 0, 0, 0, 0, 0);
       shade.instanceMatrix.needsUpdate = true;
       if (light) { light.rotation.y = turn * 0.7; light.material.uniforms.glow.value = (kit.lamp ? 0.62 : 0.42) + sin(clock * 27) * 0.015; }
-      if (fire) { const { burn, t } = fire.material.uniforms, hot = run.trim?.boost > 0; burn.value += ((hot ? 1 : 0) - burn.value) * min(1, dt * (hot ? 14 : 7)); t.value = clock; fire.visible = burn.value > 0.02; }
+      if (fire) { const { burn, t, lean: tilt } = fire.material.uniforms, hot = run.trim?.boost > 0; burn.value += ((hot ? 1 : 0) - burn.value) * min(1, dt * (hot ? 14 : 7)); t.value = clock; tilt.value = m.g.rotation.z; fire.visible = burn.value > 0.02; }
       puffs.move(dt); bits.move(dt);
       eye.move(cam, { x, z: z - tumble.ahead * lies, sway: way, shake, rush: run.trim?.boost > 0 ? 1 : 0, lies, lean }, dt, clock);
       // Whoever holds on to him wants to know where he is.

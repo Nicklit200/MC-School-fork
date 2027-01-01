@@ -7,7 +7,7 @@ const { atan2, min, abs, sin } = Math, mix = (a, b, t) => a + (b - a) * t;
 // up: so high above the road, back: so far behind him. It looks at a spot so far ahead of him, low: so high. fov: how wide it sees.
 export const VIEW = {
   bike: { up: 4.2, back: 6, ahead: 6, low: 0.1, fov: 58 },
-  moto: { up: 4.1, back: 6, ahead: 6.6, low: 0.1, fov: 60 },
+  moto: { up: 4, back: 5.7, ahead: 6.6, low: 0.1, fov: 60 },
   grom: { up: 5.4, back: 9.6, ahead: 8, low: 0, fov: 58 },
 };
 // The same when he lies on the ground: nearer, and it looks down at him, so that he lies above the red button.
