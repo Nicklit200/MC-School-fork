@@ -274,10 +274,14 @@ describe('Sever strip, what his hand says', () => {
     expect(g.strips.means(c)).toBe('strip')
     // «Авто» leaves the cars alone, and so does everybody who only walks past.
     const before = JSON.stringify(s.places[5]?.strip || {})
-    document.querySelector<HTMLElement>('[data-a="auto"], #auto')?.click()
-    run(4)
+    g.setAuto(true)
+    run(6, () => now())
     expect([now(), JSON.stringify(s.places[5]?.strip || {})]).toEqual([null, before])
-    g.stick(0, 0)
+    // And it is over as soon as he bends down himself: nobody walks away from under his own hands.
+    beside(c, c.m.hw + 0.4, c.m.axle); g.setAuto(true)
+    g.strips.open(c)
+    expect([!!now(), g.auto]).toEqual([true, false])
+    g.strips.close()
   })
 })
 
@@ -413,7 +417,9 @@ describe('Sever strip, what goes on around him', () => {
     expect(foe.alert).toBe(true)
     run(2, () => { f.step(); return red() > 0.15 })
     expect([red() > 0.15, far > 3]).toEqual([true, true])
-    run(6, () => { f.step(); return Math.hypot(foe.x - s.x, foe.z - s.z) < 3.5 })
+    const close = () => document.querySelector('#strip')!.classList.contains('near')
+    run(14, () => { f.step(); return close() })
+    expect([close(), s.hp]).toEqual([true, 100])
     document.querySelector<HTMLElement>('#strip .shut')!.click()
     expect(run(1, () => !g.strips.on)).toBeLessThan(0.25)
     expect(s.hp).toBe(100)

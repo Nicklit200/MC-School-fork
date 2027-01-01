@@ -751,6 +751,8 @@ export function createStrip(g) {
       veil(c, false);
       if (strip.touched(s, c)) g.cars.refit(c);
       document.body.classList.remove("stripping");
+      // He takes in his hand again what he had there.
+      g.still();
       g.hide(false);
       g.changed();
     }
