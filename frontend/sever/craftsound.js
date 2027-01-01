@@ -12,6 +12,8 @@ more(({ tone, hiss, rnd, sfx, echo }) => ({
   // One heavy blow on the end of the table, and a bar that falls onto the others. i: which one.
   "craft-knock"(t, v) { tone(58, t, 0.4, 1.3 * v, "sine", sfx(), 0.002, 0.55); tone(132, t, 0.14, 0.7 * v, "triangle", sfx(), 0.001, 0.6); tone(340, t, 0.07, 0.35 * v, "triangle", sfx(), 0.001, 0.5); for (const [f, d] of [[523, 0.9], [1308, 0.7], [2141, 0.5], [3302, 0.3]]) tone(f * rnd(0.99, 1.01), t, d, 0.11 * v, "sine", sfx(), 0.001).connect(echo()); hiss(t, 0.06, 1500, 1.1 * v, { wet: 0.3 }); for (let i = 0; i < 6; i++) hiss(t + 0.04 + rnd(0, 0.2), 0.02, rnd(1800, 4200), 0.14 * v); },
   "craft-bar"(t, v, i = 0) { const f = [880, 988, 1175, 1319, 1480, 1760, 1976][Math.min(6, i)] * rnd(0.99, 1.01); for (const [k, d, g] of [[1, 0.55, 0.13], [2.76, 0.34, 0.075], [5.4, 0.18, 0.04]]) tone(f * k, t, d, g * v, "sine", sfx(), 0.001).connect(echo()); hiss(t, 0.018, 3600, 0.3 * v); tone(170, t, 0.06, 0.3 * v, "sine", sfx(), 0.001, 0.7); },
+  // A spoilt one breaks on the stones: no bell in it.
+  "craft-crack"(t, v) { tone(120, t, 0.12, 0.7 * v, "sine", sfx(), 0.001, 0.55); for (const [f, d] of [[412, 0], [286, 0.05], [355, 0.11]]) tone(f * rnd(0.96, 1.04), t + d, 0.07, 0.2 * v, "triangle", sfx(), 0.001, 0.6); hiss(t, 0.05, 900, 0.7 * v, { type: "lowpass" }); for (let i = 0; i < 5; i++) hiss(t + 0.03 + rnd(0, 0.18), 0.014, rnd(1200, 2600), 0.16 * v); },
   // A lump goes under.
   "craft-lump"(t, v) { tone(rnd(168, 190), t, 0.18, 0.5 * v, "sine", sfx(), 0.004, 0.45); tone(rnd(430, 480), t + 0.01, 0.13, 0.17 * v, "sine", sfx(), 0.004, 0.42); hiss(t + 0.02, 0.2, 1900, 0.3 * v, { bend: 0.6, attack: 0.01 }); },
   // All of it is liquid.
@@ -31,6 +33,8 @@ more(({ tone, hiss, rnd, sfx, echo }) => ({
   // A clean board sounds like a bar of a marimba, every next one a step higher. A torn one is only wood.
   "craft-clean"(t, v, i = 0) { const f = [392, 440, 494, 587, 659, 784, 988][Math.min(6, i)]; tone(f, t, 0.5, 0.15 * v, "sine", sfx(), 0.002).connect(echo()); tone(f * 3.93, t, 0.09, 0.045 * v, "sine", sfx(), 0.001); tone(f * 2, t, 0.22, 0.04 * v, "triangle", sfx(), 0.002); },
   "craft-dull"(t, v) { tone(172, t, 0.09, 0.34 * v, "triangle", sfx(), 0.001, 0.6); hiss(t, 0.05, 520, 0.3 * v, { type: "lowpass" }); },
+  // A spoilt one breaks: dry, in two cracks, and its splinters fall.
+  "craft-snap"(t, v) { hiss(t, 0.03, 1700, 1.1 * v, { wet: 0.2 }); hiss(t + 0.045, 0.02, 2600, 0.6 * v); tone(196, t, 0.1, 0.6 * v, "triangle", sfx(), 0.001, 0.5); tone(92, t, 0.14, 0.7 * v, "sine", sfx(), 0.001, 0.6); for (let i = 0; i < 6; i++) hiss(t + 0.07 + rnd(0, 0.2), 0.014, rnd(1500, 3600), 0.2 * v); },
   // The wood closes on the blade: it shrieks and stands. Then the wedge: one blow, and the cut springs open.
   "craft-pinch"(t, v) { tone(610, t, 0.34, 0.09 * v, "sawtooth", sfx(), 0.006, 0.32); tone(1480, t, 0.24, 0.05 * v, "sine", sfx(), 0.01, 0.5); hiss(t, 0.3, 2400, 0.3 * v, { attack: 0.01, bend: 0.35, q: 1.6 }); tone(70, t + 0.2, 0.2, 0.7 * v, "sine", sfx(), 0.002, 0.5); },
   "craft-wedge"(t, v) { tone(92, t, 0.2, 0.9 * v, "sine", sfx(), 0.002, 0.5); tone(228, t, 0.1, 0.46 * v, "triangle", sfx(), 0.001, 0.6); for (const f of [1180, 1890, 2950]) tone(f, t, 0.12, 0.05 * v, "sine", sfx(), 0.001); hiss(t, 0.03, 1500, 0.5 * v, { wet: 0.2 }); for (let i = 0; i < 5; i++) hiss(t + 0.05 + i * 0.026 + rnd(0, 0.01), 0.016, rnd(1500, 3200), 0.34 * v * (1 - i * 0.14)); tone(330, t + 0.06, 0.12, 0.16 * v, "triangle", sfx(), 0.002, 0.7); },

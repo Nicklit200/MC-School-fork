@@ -126,14 +126,14 @@ describe('Sever what his hands know, in the game', () => {
     const five = (tab: string, k: string) => { page(tab, k); for (let i = 1; i < 5; i++) ($('[data-op="times:' + (i + 1) + '"]') as HTMLButtonElement).click(); const b = $('[data-op="make"]') as HTMLButtonElement, said = b.textContent; b.click(); return [said, g.panel.mode, g.crafts.on, g.job, $('.plan .won')?.textContent] }
     expect(five('furnace', 'ingot')).toEqual(['Выплавить, 5сразу', 'craft', false, null, 'Слиток железа: 6'])
     expect([of(s.chest, 'ingot'), of(s.chest, 'iron'), labor.mineOf(s, 'furnace'), s.count['craft:ingot']]).toEqual([26, 10, null, 5])
-    expect(five('saw', 'plank')).toEqual(['Распилить, 5сразу', 'craft', false, null, 'Сосновая доска: 5'])
-    expect([of(s.chest, 'plank'), s.count['table:plank']]).toEqual([5, 10])
+    expect(five('saw', 'plank')).toEqual(['Распилить, 5сразу', 'craft', false, null, 'Сосновая доска: 6'])
+    expect([of(s.chest, 'plank'), s.count['table:plank']]).toEqual([6, 10])
     // What lies there from before he knew it is finished with one tap as well, and he stays in the window.
     const log = of(s.chest, 'log')
     s.built.find((b: any) => b.t === 'saw').mine = { k: 'plank', n: 4, done: 1, t: 0, took: { log: 1 }, own: 1 }
     page('saw', 'plank')
     ;($('[data-op="order:go"]') as HTMLButtonElement).click()
-    expect([labor.mineOf(s, 'saw'), of(s.chest, 'plank'), of(s.chest, 'log'), g.panel.mode, g.crafts.on]).toEqual([null, 8, log - 2, 'craft', false])
+    expect([labor.mineOf(s, 'saw'), of(s.chest, 'plank'), of(s.chest, 'log'), g.panel.mode, g.crafts.on]).toEqual([null, 9, log - 2, 'craft', false])
     // Nobody stands at the fire while they come over the fence.
     s.wave = 1
     page('furnace', 'ingot').click()
