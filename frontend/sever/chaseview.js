@@ -70,7 +70,7 @@ function createBits(scene, most = 54) {
 }
 
 // ---------- what there is to see between two of them ----------
-// Crows that sit on the way and fly up before his wheel.
+// Crows that sit on the way and fly up before his wheel, over his head and past his ears.
 function createCrows(scene, n = 13) {
   const g = new T.BufferGeometry(), p = [], i = [];
   // A body like a small boat and two wings that are bent in the middle.
@@ -83,17 +83,58 @@ function createCrows(scene, n = 13) {
   let at = null, t = -1;
   return {
     // x and z of the world, and to which side they fly.
-    sit(x, z, side) { at = { x, z, side }; t = -1; m.visible = true; birds.forEach((q) => Object.assign(q, { x: x + (random() - 0.5) * 5, z: z - random() * 6, v: 5 + random() * 3, out: side * (1.5 + random() * 4), up: 2.6 + random() * 2, lag: random() * 0.5, a: random() * 6 })); },
+    sit(x, z, side) { at = { x, z, side }; t = -1; m.visible = true; birds.forEach((q) => Object.assign(q, { x: x + (random() - 0.5) * 4.4, z: z - random() * 7, v: -3 + random() * 7, out: side * (random() * 5 - 1.2), up: 1.9 + random() * 2.2, lag: random() * 0.5, a: random() * 6 })); },
     fly() { if (at && t < 0) { t = 0; return true; } return false; },
     get near() { return at; },
     move(dt, clock) {
       if (!at) return;
       if (t >= 0) t += dt;
-      birds.forEach((q, k) => { const u = max(0, t - q.lag), on = u > 0, flap = on ? sin(clock * 21 + q.a) : -0.9, pick = on ? 0 : 0.35 * max(0, sin(clock * 2.3 + q.a * 3)); m.setMatrixAt(k, M.compose(A.set(q.x + q.out * u, 0.1 + q.up * u * (1 - 0.06 * u), q.z - q.v * u), Q.setFromEuler(EU.set(on ? 0.25 : pick, on ? atan2(-q.out, q.v) : q.a, 0)), B.set(on ? 1 : 0.34, on ? flap * 1.1 : 0.6, 1))); });
+      birds.forEach((q, k) => { const u = max(0, t - q.lag), on = u > 0, flap = on ? sin(clock * 21 + q.a) : -0.9, pick = on ? 0 : 0.35 * max(0, sin(clock * 2.3 + q.a * 3)); m.setMatrixAt(k, M.compose(A.set(q.x + q.out * u, 0.22 + q.up * u * (1 - 0.06 * u), q.z - q.v * u), Q.setFromEuler(EU.set(on ? 0.25 : pick, on ? atan2(-q.out, q.v || 0.1) : q.a, 0)), B.set(on ? 1.35 : 0.5, on ? flap * 1.5 : 1.1, 1.35))); });
       m.instanceMatrix.needsUpdate = true;
       if (t > 4.5) { at = null; m.visible = false; }
     },
     clear() { m.dispose(); },
+  };
+}
+
+// ---------- wind ----------
+// Thin streaks that fly past at the edges of the picture, the faster he is and the more of them are after him. In front of his eyes, so never in the middle.
+function createWind(cam, n = 16) {
+  const m = new T.InstancedMesh(new T.BoxGeometry(0.006, 0.006, 1), new T.MeshBasicMaterial({ color: 0xf3f6f2, transparent: true, opacity: 0, depthWrite: false, fog: false }), n), list = Array.from({ length: n }, (_, i) => ({ a: (i % 2 ? 0 : P) + (random() - 0.5) * 1.5, r: 1 + random() * 0.9, z: -random() * 9, v: 0.8 + random() * 0.6 }));
+  m.frustumCulled = false; m.renderOrder = 5; m.visible = false;
+  cam.add(m);
+  return {
+    move(dt, much, speed) {
+      m.material.opacity = much * 0.34;
+      m.visible = much > 0.03;
+      if (!m.visible) return;
+      list.forEach((q, i) => { q.z += speed * q.v * dt; if (q.z > 0) { q.z = -8 - random() * 3; q.a = (random() < 0.5 ? 0 : P) + (random() - 0.5) * 1.5; q.r = 1 + random() * 0.9; } m.setMatrixAt(i, M.compose(A.set(cos(q.a) * q.r * 1.5, sin(q.a) * q.r, q.z), Q.identity(), B.set(1, 1, 0.5 + speed * 0.07))); });
+      m.instanceMatrix.needsUpdate = true;
+    },
+    clear() { m.dispose(); },
+  };
+}
+// A sign over what he can press them against while somebody hangs on that side.
+function createSign(scene) {
+  const c = document.createElement("canvas"), x = c.getContext("2d");
+  c.width = c.height = 64;
+  x.lineCap = x.lineJoin = "round";
+  for (const [w, hex] of [[20, "#2a1602"], [11, "#ffcf4a"]]) { x.lineWidth = w; x.strokeStyle = hex; for (const y of [12, 32]) { x.beginPath(); x.moveTo(14, y); x.lineTo(32, y + 16); x.lineTo(50, y); x.stroke(); } }
+  const t = new T.CanvasTexture(c), s = new T.Sprite(new T.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false, fog: false, toneMapped: false }));
+  t.colorSpace = T.SRGBColorSpace;
+  s.visible = false; s.renderOrder = 6;
+  scene.add(s);
+  return {
+    // Over the next high thing on that side that he can still reach.
+    move(run, side, now) {
+      const o = side && run.things.find((q) => q.high && !q.bumped && q.z > run.m + 1.5 && q.z < run.m + 34 && (q.x - run.x) * side > 0);
+      s.visible = !!o;
+      if (!o) return;
+      const d = o.z - run.m, k = max(0.55, d * 0.05);
+      s.position.set(o.x - sign(o.x) * 0.2, min(3, o.high) + k * (0.75 + 0.16 * sin(now * 9)), -o.z);
+      s.scale.set(k, k, 1);
+    },
+    clear() { t.dispose(); s.material.dispose(); },
   };
 }
 
@@ -106,7 +147,7 @@ function createMirror(scene, glass, fov = 54) {
   const m = new T.Mesh(disc, new T.MeshBasicMaterial({ map: rt.texture, fog: false })), rim = new T.Mesh(new T.TorusGeometry(glass.r * 1.01, glass.r * 0.06, 8, 32), new T.MeshStandardMaterial({ color: 0xaab2b2, roughness: 0.4, metalness: 0.3 }));
   eye.layers.set(BEHIND);
   for (const o of [m, rim]) { o.position.set(glass.x, glass.y, glass.z); o.rotation.set(glass.lean || 0, glass.turn || 0, 0); o.frustumCulled = false; o.renderOrder = 7; glass.at.add(o); }
-  let n = 0;
+  let n = 0, aim = 0.07;
   return {
     mesh: m,
     // busy: somebody is there. At rest it keeps its last picture: an empty road in the fog looks the same for a long time.
@@ -117,7 +158,9 @@ function createMirror(scene, glass, fov = 54) {
       m.getWorldPosition(A);
       eye.position.set(A.x, max(0.5, A.y + 0.05), A.z);
       // It looks back past his shoulder, a little downwards, and lies over with him.
-      eye.rotation.set(-0.07, P - 0.07 * sign(glass.x), this.roll || 0, "YXZ");
+      // Whoever sits right behind him fills it.
+      aim += ((this.near ? 0.3 : 0.07) - aim) * 0.3;
+      eye.rotation.set(-0.07, P - aim * sign(glass.x), this.roll || 0, "YXZ");
       if (gleam) gleam.uniforms.size.value = size * 2.2;
       R.setClearColor(fogHue, 1);
       R.setRenderTarget(rt);
@@ -134,8 +177,8 @@ function createMirror(scene, glass, fov = 54) {
 // ---------- all of it ----------
 // hand: makes one of his hands, see fog.js. bike: what he sits on, handlebar.js or cockpit.js: glass says where its mirror is.
 export function createRide({ scene, cam, feel, soft, hand, bike, gun = null, steady = false, mild = false }) {
-  const engine = !!feel.engine, bits = createBits(scene), mirror = createMirror(scene, bike.glass), crows = createCrows(scene, mild ? 8 : 13);
-  let mob = null, lastM = 0, lean = 0, hit = 0, hitAt = 1, jerk = 0, fear = 0, down = null, looks = false, clock = 0, watcher = null, wolves = null, gloom = 0, pedal = 0;
+  const engine = !!feel.engine, bits = createBits(scene), mirror = createMirror(scene, bike.glass), crows = createCrows(scene, mild ? 8 : 13), wind = createWind(cam, mild ? 9 : 16), post = createSign(scene);
+  let mob = null, lastM = 0, lean = 0, hit = 0, hitAt = 1, jerk = 0, fear = 0, down = null, looks = false, clock = 0, watcher = null, wolves = null, rush = 0, pedal = 0;
   // His arms with the elbow: they are only there for a blow.
   const arms = Object.fromEntries(SIDES.map((s) => {
     const fist = hand(s > 0 ? gun : null), upper = sleeve(), all = new T.Group();
@@ -273,7 +316,7 @@ export function createRide({ scene, cam, feel, soft, hand, bike, gun = null, ste
     if (did === "hang" || did === "ride" || (did === "reach" && f.rest < f.ring * 0.55)) {
       g.updateMatrixWorld(true);
       const u = did === "reach" ? ease(1 - f.rest / (f.ring * 0.55)) : 1;
-      if (did === "ride") { const roof = beside(D.clone(), run, 0.26, 1.42, 0.16), left = beside(D.clone(), run, -0.26, 1.42, 0.16); away.set(0, 1, 0); hold(L, near0(L, R, left, roof, true), away, 0.6); hold(R, near0(L, R, left, roof, false), away, 0.6); }
+      if (did === "ride") { const roof = beside(D.clone(), run, 0.34, 1.5, 0.36), left = beside(D.clone(), run, -0.34, 1.5, 0.36); away.set(0, 1, 0); hold(L, near0(L, R, left, roof, true), away, 0.6); hold(R, near0(L, R, left, roof, false), away, 0.6); }
       else {
         // The bar and the grip: one claw on each.
         // Both claws on the bar, one beside the stem and one before his own fist, where he can see them.
@@ -390,6 +433,12 @@ export function createRide({ scene, cam, feel, soft, hand, bike, gun = null, ste
       const rock = engine || steady ? 0 : sin(pedal) * (0.007 + 0.011 * fear);
       cam.position.x += rock * 1.6;
       cam.rotation.set(cam.rotation.x - hit * 0.02 + sin(now * 41) * jerk * 0.012, cam.rotation.y + hitAt * hit * 0.055, cam.rotation.z - k + rock + hitAt * hit * 0.045 + sin(now * 37) * jerk * 0.02, "YXZ");
+      // As long as nobody is there he looks far ahead. When they come everything gets wider and faster.
+      rush += ((n || hang ? 1 : 0) - rush) * min(1, dt * 1.6);
+      const fov = (engine ? 68 : 64) + rush * (steady ? 3 : 8) + (bike.burn || 0) * (steady ? 4 : 10);
+      if (abs(cam.fov - fov) > 0.05) { cam.fov = fov; cam.updateProjectionMatrix(); }
+      wind.move(dt, run.off ? 0 : clamp((0.25 + 0.55 * rush) * v - 0.1 + (bike.burn || 0) * 0.6), feel.speed * v);
+      post.move(run, hang && !(c.hang[-1] && c.hang[1]) && hang.t > 0.25 ? hang.side : 0, now);
       for (const s of SIDES) { const busy = swing(s, dt), h = s < 0 ? hands.left : hands.right; if (busy) h.visible = false; }
       const fallen = lying(run, dt);
       cam.updateMatrixWorld(true);
@@ -398,7 +447,7 @@ export function createRide({ scene, cam, feel, soft, hand, bike, gun = null, ste
       if (hang && abs(c.tilt) > 0.68 && random() < dt * 70) { const s = sign(c.tilt); beside(A, run, s * 0.75, 0.04, 1.5 + random() * 0.5); for (let i = 0; i < 2; i++) bits.add(A.x, max(0.05, A.y), A.z, s * (0.6 + random() * 1.6), 1.4 + random() * 2.2, -(7 + random() * 6) * v, 0.022, random() < 0.5 ? 0xffd27a : 0xff8a2a, 0.3 + random() * 0.25, 2.6); }
       bits.move(dt);
       sights(run, dt, now);
-      mirror.roll = k;
+      mirror.roll = k; mirror.near = !!c.seat;
       return fallen;
     },
     // Before the large picture: what is behind him, small and round.
@@ -432,7 +481,7 @@ export function createRide({ scene, cam, feel, soft, hand, bike, gun = null, ste
       for (let i = 0; i < 22; i++) bits.add(f.x + (random() - 0.5) * 0.8, 0.5 + random() * 1.3, -f.z, (random() - 0.5) * 5, 1 + random() * 3.4, -(2 + random() * 8), 0.016 + random() * 0.034, hex[i % 2], 0.9, i % 3 ? 0.4 : 1);
       if (["wreck", "box", "drum", "tub", "crates"].includes(o.k)) for (let i = 0; i < 12; i++) bits.add(f.x, 0.8 + random() * 0.6, -f.z, (random() - 0.5) * 4, 1 + random() * 3, -(6 + random() * 7), 0.02, random() < 0.5 ? 0xffe0a0 : 0xff9a3a, 0.4, 2.4);
     },
-    clear() { bits.clear(); crows.clear(); mirror.clear(); for (const m of darker.values()) m.dispose(); if (watcher) scene.remove(watcher.r.g); },
+    clear() { bits.clear(); crows.clear(); wind.clear(); post.clear(); mirror.clear(); for (const m of darker.values()) m.dispose(); if (watcher) scene.remove(watcher.r.g); },
   };
 
   // ---------- between two of them ----------
@@ -440,16 +489,16 @@ export function createRide({ scene, cam, feel, soft, hand, bike, gun = null, ste
     lastM = run.m;
     for (const q of run.chase.sights) {
       const dz = q.at - run.m;
-      if (q.done || dz > feel.appear * 1.1) continue;
+      if (q.done || dz > (q.k === "wolves" ? feel.speed * 2.5 : feel.appear * 1.1)) continue;
       if (!q.on) { q.on = true; if (q.k === "crows") crows.sit(run.x * 0.4, -q.at, q.side); else if (q.k === "watcher") watch(q); else pack(q); }
-      if (q.k === "crows") { if (dz < 15 && crows.fly()) { q.done = true; q.cry = true; } }
+      if (q.k === "crows") { if (dz < feel.speed * 1.25 && crows.fly()) { q.done = true; q.cry = true; } }
       else if (dz < -10) q.done = true;
     }
     crows.move(dt, now);
     if (watcher) {
       // He stands in the middle of the way and only looks. Whoever comes near finds nobody there: he goes backwards into the fog.
       const dz = watcher.z - run.m;
-      if (dz < 27) watcher.v = min(feel.speed * 1.9, watcher.v + dt * 26);
+      if (dz < feel.speed * 1.6) watcher.v = min(feel.speed * 1.9, watcher.v + dt * 26);
       watcher.z += watcher.v * dt;
       const { r } = watcher, h = sin(now * 1.1) * 0.05;
       r.g.position.set(watcher.x, 0, -watcher.z); r.g.rotation.set(0, atan2(run.x - watcher.x, max(1, dz)), h * 0.5);
@@ -472,11 +521,12 @@ export function createRide({ scene, cam, feel, soft, hand, bike, gun = null, ste
     }
   }
   function watch(q) {
-    const r = infected("patient", 1);
-    r.g.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.frustumCulled = false; } });
+    // A woman in a long dress. She never does anything.
+    const r = infected("screamer", 1);
+    r.g.traverse((o) => { if (o.isMesh) { o.material = dark(o.material); o.castShadow = o.receiveShadow = false; o.frustumCulled = false; } });
     r.g.rotation.order = "YXZ";
     scene.add(r.g);
-    watcher = { r, x: q.side * 0.7, z: q.at, v: 0 };
+    watcher = { r, x: q.side * 1.1, z: q.at, v: 0 };
   }
-  function pack(q) { const list = [0, 0.42, 0.8].map((lag, i) => { const r = beast("wolf"); r.g.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; } }); r.g.rotation.order = "YXZ"; scene.add(r.g); return { r, lag, x: 0, z: q.at - 6 + i * 1.3, v: 10.5 }; }); wolves = { side: q.side, t: 0, list }; }
+  function pack(q) { const list = [0, 0.42, 0.8].map((lag, i) => { const r = beast("wolf"); r.g.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; } }); r.g.rotation.order = "YXZ"; scene.add(r.g); return { r, lag, x: 0, z: q.at - 2 + i * 1.5, v: 10.5 }; }); wolves = { side: q.side, t: 0, list }; }
 }

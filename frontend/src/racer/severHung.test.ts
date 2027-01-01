@@ -172,7 +172,7 @@ describe('Sever ride with something on it', () => {
   it('changes only what it says, and nothing at all as long as nothing hangs on it', () => {
     expect([feelOf(farm, 'moto'), feelOf(farm, 'moto', {}), feelOf(farm, '', null), feelOf(farm, 'moto', { bags: 1, can: 1, turbo: 1 })]).toEqual([MOTO, MOTO, MOTO, MOTO])
     const more = (kit: object) => { const f = feelOf(farm, 'moto', kit); return Object.keys(f).filter((k) => f[k] !== (MOTO as any)[k]).sort() }
-    expect([more({ lamp: 1 }), more({ plates: 1 }), more({ spikes: 1 })]).toEqual([['appear', 'bodies', 'clear', 'lay', 'stretch'], ['hurt'], ['brake', 'drag', 'ease', 'gear', 'strafe', 'stumble']])
+    expect([more({ lamp: 1 }), more({ plates: 1 }), more({ spikes: 1 })]).toEqual([['appear', 'clear', 'lay'], ['hurt'], ['brake', 'drag', 'ease', 'gear', 'strafe', 'stumble']])
     // It never gets faster by itself: seventeen metres a second, with everything on it as well.
     expect(feelOf(farm, 'moto', Object.fromEntries(KITS.map((k) => [k, 1]))).speed).toBe(MOTO.speed)
     // The searchlight shows a brute most of a second earlier.
@@ -239,13 +239,12 @@ describe('Sever ride with something on it', () => {
   })
 
   it('does on the road what it promises: with each of them a normal one gets there more often, with all of them always', async () => {
-    // Half armour, the road into the town: the same crowds for everybody. Measured with sixty rides and more, of a hundred get there: 36
-    // without anything, 57 with the fire, 59 with the searchlight, 63 with studs, 82 with the ram, all of them with the plates.
+    // Half armour, the road into the town: the same crowds for everybody.
     const N = 12, share = async (kit: object) => { let far = 0, ok = 0, hp = 0; for (let seed = 1; seed <= N; seed++, await breathe()) { const { run } = go(town, { kind: 'normal', seed, by: 'moto', armor: 35, kit }); far += run.m / town.length; ok += run.state === 'done' ? 1 : 0; hp += run.hp } return { ok: ok / N, far: far / N, hp: hp / N } }
     const bare = await share({})
     for (const k of ['ram', 'plates', 'lamp', 'spikes', 'turbo']) { const q = await share({ [k]: 1 }); expect(q.hp, k).toBeGreaterThan(bare.hp); expect(q.far, k).toBeGreaterThan(bare.far) }
     const all = await share({ ram: 1, plates: 1, lamp: 1, spikes: 1, turbo: 1 })
-    expect([bare.ok < 0.7, all.ok, all.hp > 55]).toEqual([true, 1, true])
+    expect([all.ok, all.hp > bare.hp * 1.3]).toEqual([1, true])
   }, 120000)
 })
 

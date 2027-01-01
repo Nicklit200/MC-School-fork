@@ -99,10 +99,10 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
       case "step": return f.side * 1.1;
       case "lie": case "rise": return f.do === "rise" && f.t > 0.4 ? atan2(dx, away) : f.turn;
       case "charge": return atan2(f.vx, f.v);
-      case "cut": return atan2(f.vx, 1.6);
       case "perch": case "aim": return atan2((f.mark ?? run?.x ?? 0) - f.x, 0.4);
       case "pounce": case "sprawl": return f.side > 0 ? -P / 2 : P / 2;
-      case "chase": return f.z - (run?.m || 0) > 0.6 && f.state === "grab" ? sign(dx || 1) * 1.9 : P - sign(dx || 1) * 0.4;
+      // Somebody who ran beside him when it happened.
+      case "chase": case "reach": case "come": return f.vz > 1 ? P - sign(dx || 1) * 0.4 : atan2(dx, away);
       default: return atan2(dx, away);
     }
   }
@@ -113,7 +113,7 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
     const f = b.f, { r } = b, g = r.g, away = f.z - run.m, dx = run.x - f.x, down = f.state === "down", v = abs(f.x - b.x) / max(dt, 1e-3), did = f.do;
     b.x = f.x;
     b.idle += dt;
-    const runs = did === "charge" || did === "cut" || did === "chase", moves = down ? 0 : runs ? 1 : did === "stand" || did === "lie" || did === "lurk" || did === "turn" ? 0 : did === "rise" ? 0 : min(1, 0.45 + v * 0.3);
+    const runs = did === "charge", moves = down ? 0 : runs ? 1 : did === "stand" || did === "lie" || did === "lurk" || did === "turn" ? 0 : did === "rise" ? 0 : min(1, 0.45 + v * 0.3);
     b.swing += (moves - b.swing) * min(1, dt * 7);
     b.phase += dt * (runs ? 12.5 : 2.2 + min(5, v * 2.4)) * (moves ? 1 : 0.25);
     const want = held ? 0 : facing(f, run), turn = atan2(sin(want - b.yaw), cos(want - b.yaw));
@@ -209,7 +209,7 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
     // Everybody at once, once for every picture.
     move(run, dt, clock) {
       for (const f of run.near) {
-        const away = f.z - run.m, back = f.do === "chase" ? -1.4 : -1.25, shown = own ? own.shown(f, away, far) : f.state === "down" ? away > -2.6 : f.do === "chase" ? f.loud && away > back : away < far && away > back && !(f.state === "past" && away < -1);
+        const away = f.z - run.m, shown = own ? own.shown(f, away, far) : f.state === "down" ? away > -2.6 : away < far && away > -1.25 && !(f.state === "past" && away < -1);
         if (shown || run.held?.id === f.id) f.body || take(f);
         else if (f.body) give(f.body);
       }

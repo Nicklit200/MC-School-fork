@@ -336,7 +336,7 @@ describe('Sever ride on the motorcycle', () => {
 
   it('knocks a small one aside for six health and a jolt, and he counts', () => {
     const run = empty(), f = add(run, 0.2, 14), log = steps(run, 1.4)
-    expect(log.map((e) => e.t)).toEqual(['seen', 'grab', 'ram'])
+    expect(log.map((e) => e.t)).toEqual(['seen', 'ram'])
     expect([run.hp, f.state, run.rammed, run.killed.length, Math.abs(f.flung)]).toEqual([94, 'down', 1, 1, 1])
     // A bicycle would have been held or bitten at the same spot, and he goes on.
     expect(run.state).toBe('run')
@@ -353,12 +353,14 @@ describe('Sever ride on the motorcycle', () => {
     const run = empty({ knife: true }), f = add(run, 0.1, 12, 'heavy')
     add(run, 0.4, 14)
     const log = steps(run, 1.2)
-    expect(log.map((e) => e.t).filter((t) => t !== 'grab')).toEqual(['seen', 'seen', 'thrown'])
+    expect(log.map((e) => e.t)).toEqual(['seen', 'seen', 'thrown'])
     expect([run.hp, !!run.off, run.knife, run.held, f.state === 'down']).toEqual([75, true, 1, null, false])
     const m = run.m
     steps(run, 0.5, { dir: 1 })
     expect([run.m, run.vx]).toEqual([m, 0])
-    const up = steps(run, 2)
+    // After a second and a half one tap is enough, and not before.
+    expect(steps(run, 0.3, { tap: true })).toEqual([])
+    const up = steps(run, 1.4, { tap: true })
     expect(up.map((e) => e.t)).toContain('mount')
     // Whoever stands right behind the big one flies aside, and it costs nothing now.
     expect([run.off, run.hp, up.filter((e) => e.t === 'ram').length]).toEqual([null, 75, 1])
@@ -374,9 +376,9 @@ describe('Sever ride on the motorcycle', () => {
 
   it('leaves the bicycle as it is, only an oiled chain makes it a little quicker', () => {
     expect([cycle.oiled(game({ built: [bike()] })), cycle.oiled(game({ built: [bike(), { t: 'garage', x: 0, z: 0, rot: 0 }] }))]).toEqual([1, 1.08])
-    const far = (smooth?: number) => { const run = Object.assign(startRun({}, farm, false, 7, { by: 'bike', ...(smooth ? { smooth } : {}) }) as any, { next: Infinity, foes: [], near: [], things: [] }); steps(run, 2, { dir: 1 }); return [run.m, run.x] }
+    const far = (smooth?: number) => { const run = Object.assign(startRun({}, farm, false, 7, { by: 'bike', ...(smooth ? { smooth } : {}) }) as any, { next: Infinity, foes: [], near: [], things: [] }); steps(run, 0.7, { dir: 1 }); return [run.m, run.x] }
     expect(far(1)).toEqual(far())
-    expect(far()[0]).toBeCloseTo(RIDE.speed * 2, 0)
+    expect(far()[0]).toBeCloseTo(RIDE.speed * 0.7, 0)
     expect(far(1.08)[0] / far()[0]).toBeCloseTo(1.08, 5)
     expect(far(1.08)[1]).toBeGreaterThan(far()[1])
   })
@@ -384,25 +386,25 @@ describe('Sever ride on the motorcycle', () => {
   it('can be lost, and nobody who only holds one finger down comes through', () => {
     const run = empty({ hp: 20 })
     add(run, 0, 12, 'heavy')
-    expect(steps(run, 1.2).map((e) => e.t)).toEqual(['seen', 'grab', 'thrown', 'lost'])
+    expect(steps(run, 1.2).map((e) => e.t)).toEqual(['seen', 'thrown', 'lost'])
     for (const dir of [0, -1, 1]) for (let seed = 1; seed <= 4; seed++) expect(go(farm, { dir, seed, by: 'moto', armor: 17 }).run.state, dir + ' ' + seed).toBe('lost')
   }, 60000)
 
   it('makes the road emptier with everybody it takes along, and only once', () => {
-    const s: any = {}, { run } = go(town, { seed: 3, by: 'moto', hp: 1e4, max: 1e4, kind: 'normal' }), n = left(s, town).reduce((a: number, b: number) => a + b, 0)
-    expect(run.rammed).toBeGreaterThan(3)
+    const s: any = {}, { run } = go(town, { seed: 3, by: 'moto', hp: 1e4, max: 1e4, kind: 'normal', shots: 12 }), n = left(s, town).reduce((a: number, b: number) => a + b, 0)
+    expect(run.killed.length).toBeGreaterThan(5)
     const end = finishRun(s, run)
     expect([end.killed, left(s, town).reduce((a: number, b: number) => a + b, 0)]).toEqual([run.killed.length, n - run.killed.length])
     expect(finishRun(s, run)).toBe(end)
   })
 
-  it('is as hard as it should be: with half armour a normal one comes through two times out of three', async () => {
+  it('is as hard as it should be: with half armour a normal one comes through, and who never strikes does not', async () => {
     const N = 40, share = async (kind: string) => { let ok = 0; for (let seed = 1; seed <= N; seed++, await breathe()) ok += go(farm, { kind, seed, by: 'moto', armor: 35 }).run.state === 'done' ? 1 : 0; return ok / N }
     const sleepy = await share('sleepy'), normal = await share('normal'), good = await share('good')
-    expect(sleepy).toBeLessThan(0.45)
-    expect(normal).toBeGreaterThan(0.52)
-    expect(normal).toBeLessThan(0.92)
-    expect(good).toBeGreaterThan(0.75)
+    // How much of him arrives, on every road: severChase.test.ts.
+    expect(sleepy).toBeLessThan(0.05)
+    expect(normal).toBeGreaterThan(0.8)
+    expect(good).toBeGreaterThan(0.95)
   }, 120000)
 })
 
@@ -617,7 +619,7 @@ describe('Sever motorcycle in the game', () => {
     expect([g.runner.run.by, of(s.chest, 'fuel'), s.cycle.tank, s.cycle.out]).toEqual(['moto', 1, 1, 'moto'])
     Object.assign(g.runner.run, { hp: 1e4, max: 1e4 })
     for (let i = 0; i < 6000 && g.runner.run.state === 'run'; i++) g.runner.frame(1 / 30)
-    expect([g.runner.run.state, g.runner.run.rammed > 3, text('#run .slip')]).toEqual(['done', true, expect.stringMatching(/Проехали620 м.*Убито и сбито/)])
+    expect([g.runner.run.state, text('#run .slip')]).toEqual(['done', expect.stringMatching(/Проехали620 м.*Убито/)])
     s.hp = 100
     ;(document.querySelector('[data-run=next]') as HTMLElement).click()
     await until(() => s.zone === 4 && !g.paused)

@@ -16,6 +16,8 @@ import { recruits } from '../../sever/kinds.js'
 // @ts-ignore: plain JS game module
 import { WILD } from '../../sever/crowd.js'
 // @ts-ignore: plain JS game module
+import { LEAP } from '../../sever/chase.js'
+// @ts-ignore: plain JS game module
 import { BITE, ROADS, RUNS, RUN, feelOf, startRun, stepRun } from '../../sever/roads.js'
 
 // The machine of the checks is a slow one: a long game in a test may take its time.
@@ -732,7 +734,7 @@ describe('The new kinds in the run through the fog', () => {
         if (heard.includes('coil')) { coil = true; expect(f.line[1]).toBeLessThan(0) }
         if (f.do === 'aim') sign += RUN.step
       }
-      expect(sign, road.id).toBeCloseTo(WILD.ride, 1)
+      expect(sign, road.id).toBeCloseTo(LEAP.sign, 1)
       expect(WILD.sign).toBeGreaterThanOrEqual(0.7)
       expect(r.hp < 100, [road.id, dir, feel.speed].join()).toBe(dir === 0)
     }

@@ -171,7 +171,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     if (e.t === "wake") voice("groan", 0.85, pan, 0.3);
     else if (e.t === "seen") { if (f.do === "drift" || f.do === "stand") voice("groan", 0.35, pan, 0.8); }
     // A runner is heard before he is seen, and from which side.
-    else if (e.t === "howl") { play("howl", f.do === "chase" ? 0.9 : 0.75, undefined, f.do === "chase" ? f.side * 0.9 : pan); hush = run.t + 0.5; }
+    else if (e.t === "howl") { play("howl", 0.75, undefined, pan); hush = run.t + 0.5; }
     else if (e.t === "grab") voice("attack", 0.7, pan, 0.22);
     else if (e.t === "close") {
       play("whoosh", 1, undefined, pan);
@@ -349,12 +349,10 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     if (fear > 0.22 && run.t > beatAt) { beatAt = run.t + 0.86 - fear * 0.42; play("heart", 0.35 + fear * 0.65); }
   }
   // On wheels the wind blows in his ears, and somebody who runs beside him can be heard breathing.
-  let gustAt = 1.5, pantAt = 0;
+  let gustAt = 1.5;
   function rush() {
     if (run.t > gustAt) { gustAt = run.t + (engine ? 3.4 : 1.9) + Math.random() * 1.6; play("gust", 0.7 + Math.random() * 0.4, undefined, Math.random() - 0.5); }
-    if (ride) return ride.hear();
-    if (run.t < pantAt) return;
-    for (const f of run.near) if (f.do === "chase" && f.loud && f.state !== "down" && f.t < 5.2 && Math.abs(f.z - run.m) < 9) { pantAt = run.t + 0.36; play("pant", 1, undefined, Math.sign(f.x - run.x) * 0.8); return; }
+    ride?.hear();
   }
   const set = (el, k, v) => { if (el[k] !== v) el[k] = v; };
   function hud() {
@@ -405,7 +403,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     if (!inside && !ride) for (const f of run.near) {
       const away = f.z - run.m;
       if ((f.state !== "seen" && f.state !== "grab") || f.hit || away > 9 || f.do === "stand") continue;
-      if (f.do === "chase" ? away > 2.5 : away < 0.4 || Math.abs(view.side(f)) < 0.97 || Math.abs(f.x - run.x) > 5) continue;
+      if (away < 0.4 || Math.abs(view.side(f)) < 0.97 || Math.abs(f.x - run.x) > 5) continue;
       if (f.x < run.x) l = true; else r = true;
     }
     $(".arrow.l").classList.toggle("on", l);
