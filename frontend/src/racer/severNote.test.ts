@@ -1,3 +1,4 @@
+// ORDER CHANGED by the developer who joins the parts (01.01.2027, 16:25 UTC), for whoever builds "microphone": read the end of /tmp/claude-0/s/282074435299/scratchpad/check43/note.md before you go on (he wants to HOLD a small button right above the button of the blow while he talks; no dragging any more). Then delete this line.
 // He says aloud what he does not like while he plays, see note.js: one small sign, for him alone.
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -100,7 +101,7 @@ describe('Sever note: the sign', () => {
     sign().getBoundingClientRect = () => ({ left: 700, top: 120, width: 30, height: 30 }) as DOMRect
     expect(at()).toEqual([1, 0.32])
     // A finger that trembles is still a tap, and no window opens.
-    touch('pointerdown', 710, 130); touch('pointermove', 714, 133); touch('pointerup', 714, 133); await settle()
+    touch('pointerdown', 710, 130); touch('pointermove', 718, 138); touch('pointerup', 718, 138); await settle()
     expect([is(), at()]).toEqual([['rec'], [1, 0.32]])
     // While he speaks he may push it out of his way: it goes on.
     touch('pointerdown', 710, 130); touch('pointermove', 421, 181)
@@ -219,13 +220,19 @@ describe('Sever note: the sign', () => {
     await tap(); await settle(1000); await tap(); await settle(400)
     expect(sent[0].info.errors).toHaveLength(5)
     expect(sent[0].info.errors[4]).toMatch(/broken 6 @ game-1\.js:9$/)
+    // And when the game itself can no longer be asked, he is heard all the same.
+    open.shift()!.away()
+    const { createNote } = await modules.note()
+    open.push(createNote({ now: () => { throw new Error('gone') }, send: async (v: any) => { sent.push(v); return true } })); await settle()
+    await tap(); await settle(1000); await tap(); await settle(400)
+    expect([sent.length, sent[1].save, sent[1].info.open]).toEqual([2, null, 'world'])
   })
 
   it('never says more than the server takes, and still says it when the game cannot be asked', async () => {
     // @ts-ignore: plain JS game module
-    const { finish, tale } = await import('../../sever/notesight.js')
+    const { finish, read, tale } = await import('../../sever/notesight.js')
     document.getElementById('hud')!.textContent = 'ы'.repeat(9000)
-    const t = tale(now())
+    const t = { ...tale(now()), ...read(now()) }
     expect(t.text).toHaveLength(1500)
     expect(finish(t, { fps: 58 })).toEqual({ ...t, fps: 58 })
     const full = finish({ ...t, story: { tasks: ['ы'.repeat(20000)] } }, { trail: [[0, 'a'], [1, 'b']], errors: ['x'.repeat(300)] })

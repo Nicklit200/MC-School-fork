@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
-import { scene, tale } from '../../sever/notesight.js'
+import { read, scene, tale } from '../../sever/notesight.js'
 // @ts-ignore: plain JS game module
 import { takers } from '../../sever/keypad.js'
 // @ts-ignore: plain JS game module
@@ -111,7 +111,7 @@ describe('Sever note in the game', () => {
   })
 
   it('every scene has a name, and its words are the ones he reads', () => {
-    const told = () => { const t = tale(game.now()); expect(t.missing, t.open).toBeUndefined(); return t }
+    const told = () => { const t = { ...tale(game.now()), ...read(game.now()) }; expect(t.missing, t.open).toBeUndefined(); return t }
     expect([scene(game.now()), told().text.includes('Робот')]).toEqual(['world', true])
     for (const [mode, word] of [['bag', 'Инвентарь'], ['craft', 'руками'], ['settings', 'Настройки'], ['journal', 'Журнал'], ['skills', 'Навыки'], ['map', 'Старый дом']] as const) {
       g.panel.open(mode)
@@ -121,7 +121,7 @@ describe('Sever note in the game', () => {
     g.base.open(); expect(scene(game.now())).toBe('base'); expect(told().text).toMatch(/Усадьба|Дом/); g.base.close()
     ;['log', 'stone', 'rope', 'cloth'].forEach((k, i) => { s.bag[i] = inv.make(k, 5) })
     expect(g.table.open('spear')).toBe(true)
-    expect([scene(game.now()), told().open]).toEqual(['table', 'table'])
+    expect([scene(game.now()), told().open, told().what]).toEqual(['table', 'table', 'spear'])
     g.table.close()
     expect(scene(game.now())).not.toBe('table')
   })

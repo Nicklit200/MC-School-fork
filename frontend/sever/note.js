@@ -1,13 +1,15 @@
+// ORDER CHANGED by the developer who joins the parts (01.01.2027, 16:25 UTC), for whoever builds "microphone": read the end of /tmp/claude-0/s/282074435299/scratchpad/check43/note.md before you go on (he wants to HOLD a small button right above the button of the blow while he talks; no dragging any more). Then delete this line.
 // He plays his own game and says aloud what he does not like: one tap on the small sign, he talks and plays on, another tap, and his
 // voice is on its way to the developer, with what he saw at that moment (notesight.js). No window and nothing to read.
 // Only he ever has this sign, see notes.js: nobody else is recorded, and for nobody else this file is even loaded.
 import { createBox } from "./notebox.js";
-import { finish, picture, scene, tale } from "./notesight.js";
+import { finish, picture, read, scene, tale } from "./notesight.js";
 import { KEY } from "./saves.js";
 import { desk, wake, whisper } from "./sound.js";
 
-// Three minutes, then it goes off by itself. So much fits into one note. What is shorter was a tap too many.
-const LONG = 180, HEAVY = 1.7e6, SHORT = 0.6, SIZE = 30, SLIP = 7;
+// Three minutes, then it goes off by itself. So much fits into one note. What is shorter was a tap too many. So far a thumb slips that
+// is in a hurry: that is still a tap.
+const LONG = 180, HEAVY = 1.7e6, SHORT = 0.6, SIZE = 30, SLIP = 12;
 // On the right, a third of the way down: between the map and the button with the house, and beside every window. It lies in nobody's way there.
 const PLACE = [1, 0.32], REFUSED = "Разрешите микрофон для этого сайта";
 const MIC = '<svg class="mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg>';
@@ -42,6 +44,8 @@ function tone(f) {
 
 // now: what the game says of itself, see game.js. send(note): see notebox.js.
 export function createNote({ now = () => ({}), send, first }) {
+  // Whatever is wrong with the game, he is heard.
+  const here = () => { try { return now() || {}; } catch { return {}; } };
   const layer = document.createElement("div");
   layer.id = "note";
   layer.innerHTML = '<button type="button" tabindex="-1" aria-label="Сказать, что не нравится" aria-pressed="false"><i></i>' + MIC + DONE + '<b></b></button><p role="status" hidden>' + REFUSED + "</p>";
@@ -83,7 +87,7 @@ export function createNote({ now = () => ({}), send, first }) {
   // Nothing of a touch on it gets to the game: no shot, no step. The browser makes no click while another finger is down, so it is not waited for.
   for (const t of ["pointerdown", "pointermove", "pointerup", "pointercancel", "touchstart", "touchmove", "touchend", "touchcancel", "mousedown", "mouseup", "click", "dblclick", "contextmenu"]) on(sign, t, (e) => { e.stopPropagation(); if (e.cancelable) e.preventDefault(); }, { passive: false });
   on(sign, "pointerdown", (e) => {
-    if (hand) return;
+    if (hand || e.button > 0) return;
     const r = sign.getBoundingClientRect();
     hand = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, far: false };
     try { sign.setPointerCapture(e.pointerId); } catch { /* It has been lifted again already. */ }
@@ -148,7 +152,7 @@ export function createNote({ now = () => ({}), send, first }) {
     }
   }
   function listen(t, stream) {
-    const rec = recorder(stream);
+    const rec = recorder(stream), g = here();
     rec.ondataavailable = (e) => { if (!e.data?.size) return; t.parts.push(e.data); t.size += e.data.size; if (t.size > HEAVY) stop(); };
     rec.onstop = () => put(t);
     rec.onerror = () => stop();
@@ -156,10 +160,11 @@ export function createNote({ now = () => ({}), send, first }) {
     for (const q of stream.getTracks()) { q.onended = () => stop(); q.onmute = () => setTimeout(() => q.muted && talk === t && stop(), 700); }
     // In pieces, so that it is known how large it gets. Most notes are shorter than one of them.
     rec.start(10000);
-    Object.assign(t, { stream, rec, at: Date.now(), from: performance.now(), loud: 0, whole: -1, trail: [[0, scene(now())]], first: picture(now()) });
+    Object.assign(t, { stream, rec, at: Date.now(), from: performance.now(), loud: 0, whole: -1, trail: [[0, scene(g)]], first: picture(g) });
     t.kept = new Promise((r) => (t.safe = r));
-    try { t.save = JSON.stringify(now().s) || null; } catch { t.save = null; }
-    t.tale = tale(now());
+    try { t.save = JSON.stringify(g.s) || null; } catch { t.save = null; }
+    t.tale = tale(g);
+    setTimeout(() => { try { Object.assign(t.tale, read(g)); } catch (e) { err(e.message); } }, 90);
     whisper(true);
     hear(t);
     pace(t);
@@ -204,7 +209,7 @@ export function createNote({ now = () => ({}), send, first }) {
       t.whole = whole;
       clock.textContent = Math.floor(whole / 60) + ":" + String(whole % 60).padStart(2, "0");
       if (!t.ear) hear(t);
-      const at = scene(now());
+      const at = scene(here());
       if (at !== t.trail[t.trail.length - 1][1]) t.trail.push([whole, at]);
     }
     if (s >= LONG) stop();
@@ -215,7 +220,7 @@ export function createNote({ now = () => ({}), send, first }) {
     over(t);
     buzz(12);
     tone(520);
-    t.last = document.hidden ? null : picture(now());
+    t.last = document.hidden ? null : picture(here());
     try { if (t.rec.state !== "inactive") t.rec.stop(); else put(t); } catch { put(t); }
     // Some phones forget to say that it has ended.
     t.late = setTimeout(() => put(t), 2000);

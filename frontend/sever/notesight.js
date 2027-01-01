@@ -19,13 +19,19 @@ function words(g) {
 }
 const thing = (o) => (o ? { k: o.k, ...(o.n > 1 && { n: o.n }), ...(o.w !== undefined && { w: Math.round(o.w) }) } : null);
 
+// What the browser has to measure out first: the words on the glass and its edges. Asked a moment after all the rest, so that it does not
+// fall into the same picture.
+export function read(g = {}) {
+  const css = getComputedStyle(document.documentElement);
+  return { insets: ["--st", "--sr", "--sb", "--sl"].map((n) => parseFloat(css.getPropertyValue(n)) || 0), text: words(g) };
+}
 // g: what the game says of itself, see now() in game.js. Nothing in here may keep him from being heard: what cannot be told is left out.
 export function tale(g = {}) {
   const out = { build: parts().map((v) => v.split("/").pop()), glass: [innerWidth, innerHeight, +(devicePixelRatio || 1).toFixed(2)], since: Math.round(performance.now() / 1000), agent: navigator.userAgent.slice(0, 200) };
   const tell = (f) => { try { Object.assign(out, f()); } catch (e) { out.missing = [...(out.missing || []), String(e?.message || e).slice(0, 120)].slice(0, 5); } };
   const s = g.s, round = (v) => Math.round((v || 0) * 10) / 10;
-  tell(() => { const css = getComputedStyle(document.documentElement); return { insets: ["--st", "--sr", "--sb", "--sl"].map((n) => parseFloat(css.getPropertyValue(n)) || 0) }; });
-  tell(() => ({ open: scene(g), ...(g.detail && { detail: g.detail }), text: words(g) }));
+  // what: the thing that is on the table or on the stand, the part of the house he looks at.
+  tell(() => ({ open: scene(g), ...(g.what && { what: g.what }) }));
   if (s) {
     tell(() => ({ place: (spotOf(s.spot) || ZONES[s.zone] || {}).name || "", zone: s.zone }));
     tell(() => { const c = current(s); return { story: { step: s.step, title: CHAPTERS[c?.chapter]?.title || "", tasks: (c?.tasks || []).map((t) => (t.text || t.goal || t.key) + " " + howFar(s, t)), track: s.track || "" } }; });
