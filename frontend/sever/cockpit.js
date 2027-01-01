@@ -84,8 +84,8 @@ export function cockpit(soft, kit = {}) {
     b.box("*metal", 0x9aa2a2, s * 0.262, -0.008, 0.008, 0.034, 0.034, 0.036).rod("*metal", 0xd8dcd8, s * 0.262, 0.004, -0.018, s * 0.4, -0.022, 0.036, 0.0066, 6).ball("*metal", 0xd8dcd8, s * 0.402, -0.022, 0.037, 0.0095, 0.0095, 0.0095, 7, 5);
     b.rod("plain", DARK, s * 0.25, 0, -0.01, s * 0.15, 0.05, -0.12, 0.005, 5).rod("plain", DARK, s * 0.15, 0.05, -0.12, s * 0.06, -0.03, -0.22, 0.005, 5);
   }
-  // A mirror on the left: a pale round glass. Who sees somebody in it is told by chaseview.js.
-  b.rod("*metal", STEEL, -0.29, 0.01, 0.02, -0.36, 0.07, -0.03, 0.006, 6).rod("*metal", STEEL, -0.36, 0.07, -0.03, -0.405, 0.105, -0.046, 0.006, 6).cyl("*metal", 0x3a3e3e, -0.42, 0.155, -0.03, 0.076, 0.02, 18, 0.064, P / 2, 0.26).cyl("*plain", 0xbcccca, -0.4175, 0.155, -0.0185, 0.069, 0.004, 18, 0.069, P / 2, 0.26);
+  // A mirror on each side: a pale round glass. Who sees somebody in them is told by chaseview.js.
+  for (const s of [-1, 1]) b.rod("*metal", STEEL, s * 0.29, 0.01, 0.02, s * 0.36, 0.07, -0.03, 0.006, 6).rod("*metal", STEEL, s * 0.36, 0.07, -0.03, s * 0.405, 0.105, -0.046, 0.006, 6).cyl("*metal", 0x3a3e3e, s * 0.42, 0.155, -0.03, 0.076, 0.02, 18, 0.064, P / 2, s * -0.26).cyl("*plain", 0xbcccca, s * 0.4175, 0.155, -0.0185, 0.069, 0.004, 18, 0.069, P / 2, s * -0.26);
   // The head with the clocks, the key and the lamp in front of it.
   b.box("*metal", 0x8a9090, 0, -0.045, -0.13, 0.2, 0.028, 0.11).cyl("*metal", DARK, 0, -0.02, -0.075, 0.019, 0.02, 12).box("*metal", 0xd8c070, 0, 0, -0.075, 0.007, 0.03, 0.022, 0, 0.4);
   dial(b, -0.083, 0.052, -0.17, 0.064, 12, 2);
@@ -142,7 +142,7 @@ export function cockpit(soft, kit = {}) {
   const tip = kit.turbo ? tongue() : null, blaze = !tip ? [] : [-1, 1].flatMap((s) => [flare(soft, 0xff7a24, s * 0.6, -0.42, -0.16, 1.5, 1.2, 0.75), ...[0.44, 0.53, 0.63, 0.74].map((x, i) => flare(tip, i % 2 ? 0xffb860 : 0xff8a3c, s * x, -0.4 + (i % 2) * 0.03, -0.2, 0.17, 0.34 + (i % 3) * 0.06, 0.95))]).concat(flare(soft, 0xffb050, -0.4175, 0.15, -0.01, 0.18, 0.18, 0.95, turning));
   let turn = 0, burn = 0;
   return {
-    all, beam, pool, glass: { at: turning, x: -0.4165, y: 0.155, z: -0.0155, r: 0.071, turn: 0.26 },
+    all, beam, pool, glass: { at: turning, x: 0.4165, y: 0.155, z: -0.0155, r: 0.071, turn: 0.26 },
     // How far the grips are apart, for his hands.
     reach: 0.36,
     // steer: from -1 to 1. wobble: how badly he has lost his balance. pace: from 0 to 1, rev: how fast the engine turns. hot: is there fire

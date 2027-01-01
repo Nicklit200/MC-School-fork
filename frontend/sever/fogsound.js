@@ -18,10 +18,8 @@ more(({ tone, hiss, growl, rnd, sfx, echo }) => ({
   gust(t, v) { hiss(t, 0.7, 520, 0.2 * v, { attack: 0.3, q: 0.5, bend: 1.3 }); },
   // Somebody has heard the chain: a hoarse cry that climbs and breaks.
   cry(t, v) { const f = rnd(150, 190); growl(t, f, 0.62, 0.75 * v, 1.9); growl(t + 0.05, f * 1.48, 0.5, 0.3 * v, 1.6); tone(f * 2.6, t + 0.06, 0.42, 0.045 * v, "sawtooth", sfx(), 0.08, 1.7); hiss(t, 0.5, 1700, 0.2 * v, { q: 1.5, attack: 0.1, bend: 1.5, wet: 0.5 }); },
-  // His elbow: a dull crack, and what is left of a voice. Less of it for somebody who hangs there and is beaten off, and one that is perfect.
-  elbow(t, v) { tone(78, t, 0.17, 0.95 * v, "sine", sfx(), 0.001, 0.4); hiss(t, 0.05, 1500, 0.8 * v, { q: 0.7 }); hiss(t + 0.012, 0.13, 420, 0.75 * v, { type: "lowpass" }); for (let i = 0; i < 3; i++) hiss(t + 0.02 + i * 0.022, 0.03, rnd(900, 2100), 0.35 * v, { q: 1.6 }); growl(t + 0.03, 205, 0.36, 0.5 * v, 0.45); },
-  crack(t, v) { tone(64, t, 0.3, 1.1 * v, "sine", sfx(), 0.001, 0.4); hiss(t, 0.035, 2600, 1.1 * v, { q: 0.6, wet: 0.5 }); hiss(t, 0.18, 360, 0.95 * v, { type: "lowpass", wet: 0.3 }); for (let i = 0; i < 5; i++) hiss(t + 0.02 + i * 0.02, 0.028, rnd(1100, 2700), 0.45 * v, { q: 1.8 }); tone(118, t + 0.01, 0.12, 0.5 * v, "triangle", sfx(), 0.001, 0.5); growl(t + 0.05, 240, 0.55, 0.6 * v, 0.34); },
-  pound(t, v) { tone(104, t, 0.1, 0.6 * v, "sine", sfx(), 0.002, 0.5); hiss(t, 0.07, 620, 0.55 * v, { type: "lowpass" }); tone(rnd(900, 1100), t + 0.01, 0.16, 0.05 * v, "triangle", sfx(), 0.001, 0.97); growl(t + 0.02, 165, 0.18, 0.32 * v, 0.7); },
+  // Somebody loses his hold: a dull blow, and what is left of a voice.
+  shed(t, v) { tone(78, t, 0.17, 0.95 * v, "sine", sfx(), 0.001, 0.4); hiss(t, 0.05, 1500, 0.8 * v, { q: 0.7 }); hiss(t + 0.012, 0.13, 420, 0.75 * v, { type: "lowpass" }); for (let i = 0; i < 3; i++) hiss(t + 0.02 + i * 0.022, 0.03, rnd(900, 2100), 0.35 * v, { q: 1.6 }); growl(t + 0.03, 205, 0.36, 0.5 * v, 0.45); },
   // Somebody has the handlebar: steel rings under his claws.
   bar(t, v) { for (const [f, k] of [[612, 0.15], [1236, 0.1], [1871, 0.06], [2790, 0.035]]) tone(f * rnd(0.985, 1.015), t, 0.7, k * v, "triangle", sfx(), 0.001, 0.985); hiss(t, 0.05, 2300, 0.5 * v); tone(122, t, 0.15, 0.55 * v, "sine", sfx(), 0.002, 0.5); hiss(t + 0.04, 0.24, 980, 0.26 * v, { attack: 0.03, bend: 0.6 }); },
   // Feet behind him, and a breath close to his ear.

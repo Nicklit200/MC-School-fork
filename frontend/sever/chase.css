@@ -1,28 +1,17 @@
-/* A ride with somebody behind him: the button that turns into an elbow, the ring that closes around it, and the edge that glows. See chaseglass.js. */
+/* A ride with somebody behind him: the edge that glows on his side, and the arrow that turns gold when something stands there. See chaseglass.js. */
 #run .edge { position: absolute; top: 0; bottom: 0; width: min(21vw, 170px); opacity: 0; }
 #run .edge.l { left: 0; background: radial-gradient(ellipse at 0% 58%, #ff2a12b8 0%, #e01c0a5c 38%, #c0140600 72%); }
 #run .edge.r { right: 0; background: radial-gradient(ellipse at 100% 58%, #ff2a12b8 0%, #e01c0a5c 38%, #c0140600 72%); }
-#run .pad .joint { display: none; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; width: calc(var(--k) * 37); height: calc(var(--k) * 37); }
-#run .pad .joint .a { stroke-width: 5; }
-#run .pad .joint .c { fill: currentColor; stroke: none; }
-#run .pad .joint .b { stroke-width: 1.9; }
-#run .pad.r .joint { transform: scaleX(-1); }
 #run .pad > * { grid-area: 1 / 1; }
-#run .pad.elbow > svg:first-child { display: none; }
-#run .pad.elbow .joint { display: block; }
-#run .pad.elbow { background: radial-gradient(closest-side, #a82412d9 79%, #a8241200 81.5%); border-color: #ffb09a; color: #fff; }
-#run .pad.elbow.ripe { background: radial-gradient(closest-side, #e0a01ee0 79%, #e0a01e00 81.5%); border-color: #fff1c0; color: #2a1704; box-shadow: 0 0 26px #ffc94f90; }
-#run .pad .hoop { position: absolute; inset: calc(var(--k) * -1.4); border: max(2px, calc(var(--k) * 2.1)) solid #fff; border-radius: 50%; opacity: 0; will-change: transform; }
-#run .pad.ripe .hoop { border-color: #ffd76a; }
-#run .pad .hoop.burst { opacity: 1; animation: burst 0.4s ease-out forwards; }
-#run .pad .hoop.burst.good { border-color: #ffe08a; }
-#run .pad .hoop.burst.best { border-color: #fff; border-width: max(4px, calc(var(--k) * 4.5)); }
-#run .pad .hoop.burst.bad { border-color: #b8c4c8; animation-duration: 0.3s; }
 /* He lies there: any finger gets him up again, and both buttons say so. */
 #run .pad.rise { border-color: #fff; color: #fff; background: radial-gradient(closest-side, #ffffff30 79%, #ffffff00 81.5%); animation: rise 0.5s ease-in-out infinite alternate; }
 #run .pad.rise > svg:first-child { transform: rotate(90deg); }
 #run .pad.r.rise > svg:first-child { transform: rotate(-90deg); }
 /* Shown once in his life: a hand that taps the button. */
+/* Something stands ahead on that side: steer there, and he is torn off. */
+#run .pad.lure { border-color: #ffd76a; color: #ffe08a; background: radial-gradient(closest-side, #7a4a0cd0 79%, #7a4a0c00 81.5%); box-shadow: 0 0 22px #ffc94f80; }
+#run .pad.lure > svg { animation: lure 0.5s ease-in-out infinite alternate; }
+#run .pad.r.lure > svg { --to: 1; }
 #run .hint { position: absolute; left: calc(var(--sl) + var(--el) + var(--k) * 42); bottom: calc(var(--sb) + var(--k) * 4); width: calc(var(--k) * 40); height: calc(var(--k) * 40); color: #fff; filter: drop-shadow(0 2px 5px #000c); animation: hint 0.5s ease-in infinite alternate; }
 #run .hint.r { left: auto; right: calc(var(--sr) + var(--er) + var(--k) * -2); }
 #run .hint[hidden] { display: none; }
@@ -49,5 +38,6 @@
 @keyframes cut { 0% { opacity: 0; transform: rotate(-24deg) scaleX(0.2) translateX(-60vw); } 35% { opacity: 1; transform: rotate(-24deg) scaleX(1) translateX(0); } 100% { opacity: 0; transform: rotate(-24deg) scaleX(1.1) scaleY(0.2) translateX(9vw); } }
 @keyframes burst { from { transform: scale(1); opacity: 1; } to { transform: scale(1.75); opacity: 0; } }
 @keyframes rise { from { transform: translateY(0); } to { transform: translateY(calc(var(--k) * -6)); } }
+@keyframes lure { to { transform: translateX(calc(var(--k) * 3 * var(--to, -1))); } }
 @keyframes hint { from { transform: translate(0, calc(var(--k) * 7)); } to { transform: translate(0, 0) scale(0.92); } }
-@media (prefers-reduced-motion: reduce) { #run .pad.rise, #run .hint, #run.held .haze::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #run .pad.rise, #run .pad.lure > svg, #run .hint, #run.held .haze::before { animation: none; } }
