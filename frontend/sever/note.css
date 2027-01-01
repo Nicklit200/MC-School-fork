@@ -1,0 +1,31 @@
+/* The small sign with which he says aloud what he does not like, see note.js. It lies above everything, and its field is the safe part
+   of the glass: --x and --y are its place in there, from 0 to 1. */
+#note { position: fixed; z-index: 120; inset: calc(var(--st) + 3px) calc(var(--sr) + 3px) calc(var(--sb) + 3px) calc(var(--sl) + 3px); pointer-events: none; font-size: 13px; }
+#note button { position: absolute; left: calc((100% - 30px) * var(--x)); top: calc((100% - 30px) * var(--y)); width: 30px; height: 30px; border-radius: 50%; pointer-events: auto; color: #f4ecd9; background: #0d1614; box-shadow: 0 0 0 1.2px #ffffff5c; opacity: 0.5; transition: opacity 0.2s, background 0.2s; }
+/* The finger needs more room than the eye. */
+#note button::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; }
+#note svg { position: absolute; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+#note .mic rect { fill: currentColor; stroke: none; }
+#note .done { opacity: 0; stroke-width: 2.6; }
+#note b { position: relative; font-size: 11px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: #fff; }
+/* It breathes with his voice. */
+#note i { position: absolute; inset: 0; border-radius: 50%; border: 2px solid #ff5a45; opacity: 0; transition: transform 0.1s linear, opacity 0.2s; }
+#note .held { opacity: 1; box-shadow: 0 0 0 2px #ffe39a; transition: none; }
+#note .ask { opacity: 1; animation: notice 0.5s ease-in-out infinite alternate; }
+#note .rec { opacity: 1; background: #d0301f; box-shadow: 0 0 0 1.2px #ffffff90; }
+#note .rec i { opacity: 0.85; animation: breath 1.6s ease-in-out infinite; }
+#note .rec i[style*="scale"] { animation: none; }
+#note .rec svg { opacity: 0; }
+#note .away { opacity: 0.8; }
+#note .sent { opacity: 1; background: #1f7a3c; box-shadow: 0 0 0 1.2px #8df0a6; }
+#note .sent .mic { opacity: 0; }
+#note .sent .done { opacity: 1; }
+/* No net: it has been kept and goes off later. */
+#note .waits::before { content: ""; position: absolute; right: -1px; top: -1px; width: 8px; height: 8px; border-radius: 50%; background: #ffb52e; box-shadow: 0 0 0 1.5px #0d1614; }
+#note .no { animation: refused 0.4s ease-in-out; }
+#note p { position: absolute; top: calc((100% - 30px) * var(--y)); right: calc((100% - 30px) * (1 - var(--x)) + 40px); height: 30px; display: flex; align-items: center; padding: 0 12px; white-space: nowrap; color: #fff3dc; background: #0b1412ea; border-right: 3px solid #ff7a5e; }
+#note.left p { right: auto; left: calc((100% - 30px) * var(--x) + 40px); border-right: 0; border-left: 3px solid #ff7a5e; }
+@keyframes notice { to { box-shadow: 0 0 0 4px #ffe39a90; } }
+@keyframes breath { 50% { transform: scale(1.35); opacity: 0.4; } }
+@keyframes refused { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+@media (prefers-reduced-motion: reduce) { #note .rec i, #note .ask, #note .no { animation: none; } }

@@ -22,6 +22,7 @@ export function wake() {
   const squash = ac.createDynamicsCompressor();
   squash.threshold.value = -16;
   master = ac.createGain();
+  if (far) master.gain.value = 0.2;
   master.connect(squash).connect(ac.destination);
   music = ac.createGain();
   sfx = ac.createGain();
@@ -72,6 +73,14 @@ export function wake() {
   nextNote = ac.currentTime + 0.5;
   nextCrow = ac.currentTime + 7;
   timer ??= setInterval(score, 400);
+}
+// While he speaks into the microphone the game is only heard from far away, see note.js. An iPhone puts its sound to sleep when the
+// microphone comes and when it goes, and wakes it if it is asked, often only a moment later.
+let far = false;
+export function whisper(on) {
+  far = on;
+  if (ac) master.gain.setTargetAtTime(on ? 0.2 : 1, ac.currentTime, 0.06);
+  for (const ms of [0, 300, 1200]) setTimeout(() => ac && wake(), ms);
 }
 export function setVolume(v) {
   volume = v;
