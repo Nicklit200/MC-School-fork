@@ -1717,10 +1717,10 @@ function nearest() {
   }
   // At a bed where everything only grows he can talk to the one who hoes it.
   const plot = best && ["field", "coop"].includes(best.t) && !plots.due(best) && life.close();
-  // A chair beside him, if nothing else is there for his hand and nobody stands nearer. By the fire and at the common table he means the
-  // log or the bench as long as he looks at it and is nearer to it.
+  // A chair beside him, if nothing else is there for his hand and nobody stands nearer. By the fire he means the log as long as he
+  // looks at it and is nearer to it, and at the common table the bench if he stands right before it.
   const pal = plot || best ? null : life.close(), by = ["fire", "pot"].includes(best?.t), seat = plot || (best && !by) ? null : sitting.nearest();
-  const chair = seat && (by ? dist(seat) < dist(best) && Math.cos(Math.atan2(seat.x - s.x, seat.z - s.z) - facing) > 0.5 : !(pal && dist(pal) < dist(seat))) ? seat : null;
+  const chair = seat && (by ? dist(seat) < (best.t === "pot" ? 0.8 : dist(best)) && Math.cos(Math.atan2(seat.x - s.x, seat.z - s.z) - facing) > 0.5 : !(pal && dist(pal) < dist(seat))) ? seat : null;
   return bubble.hand(best) ? bubble.who : plot || chair || best || pal;
 }
 // wish: he has pressed the hand button while his arm was still in a blow. It counts for a moment.
