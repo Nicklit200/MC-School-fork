@@ -780,6 +780,6 @@ export function createLife(g) {
     // Somebody comes through this gate.
     near: (o, r = 1.3) => list.some((p) => !p.inside && far(p.o, o) < r),
     // The one the hero could talk to, if there is nothing else for his hand.
-    close() { let best = null, bd = 1.55; for (const p of list) { const d = far(p.o, s); if (!p.inside && !p.out && !p.guard && d < bd) { bd = d; best = p.o; } } return best; },
+    close() { let best = null, bd = 1.55; for (const p of list) { const d = far(p.o, s); if (!p.inside && !p.out && d < bd) { bd = d; best = p.o; } } return best; },
   };
 }

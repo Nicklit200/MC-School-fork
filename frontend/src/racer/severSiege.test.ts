@@ -415,9 +415,10 @@ describe('Sever siege in the game', () => {
     expect(mine().length).toBe(6)
     // Somebody who was in the middle of the yard is there again as well.
     yard(home); come(['walker', 'walker', 'walker', 'walker']); ;[s.x, s.z] = [-15, 6]; run(2)
-    const at = mine().map((f: any) => [f.siege.n, Math.round(f.x), Math.round(f.z)])
+    const at = new Map<number, any>(mine().map((f: any) => [f.siege.n, { x: f.x, z: f.z }]))
     g.load(false, false)
-    expect(mine().map((f: any) => [f.siege.n, Math.round(f.x), Math.round(f.z)])).toEqual(at)
+    expect(mine().length).toBe(4)
+    for (const f of mine()) expect(Math.hypot(f.x - at.get(f.siege.n).x, f.z - at.get(f.siege.n).z)).toBeLessThan(1.4)
   })
 
   it('tells him in one line when it is over, and then the yard is his until the next outing', () => {

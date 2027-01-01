@@ -1523,7 +1523,8 @@ function die(from) {
 function perish(out) {
   const who = mate, lost = afterDeath(s, out);
   reserve = [];
-  if (!out) { saddle.forget(); siege.faint(); }
+  if (!out) saddle.forget();
+  siege.faint();
   carried(s);
   bound();
   if (out) fallen(s);
@@ -3819,7 +3820,7 @@ function animate(dt) {
   workshop.tick(dt);
   if (big) {
     // No piece of the fence sinks before those who hang at it, and no door opens for them.
-    const near = foes.filter((f) => !hidden(f) && !siege.pressed(f) && dist(f) < 9).sort((a, b) => dist(a) - dist(b)), who = [{ x: s.x, z: s.z, l: s.l || 0, y: floorY, dx: going[0], dz: going[1] }, ...[...(mate ? [mate] : []), ...near].slice(0, 3).map((o) => ({ x: o.x, z: o.z, l: o.l || 0, y: foot(o) }))], scene2 = s.zone ? null : growth.focus || base.focus, by = s.zone ? null : [...who.slice(0, mate ? 2 : 1), ...life.list.map((p) => p.o), ...near.filter((f) => !f.siege)];
+    const near = foes.filter((f) => !hidden(f) && !siege.outside(f) && dist(f) < 9).sort((a, b) => dist(a) - dist(b)), who = [{ x: s.x, z: s.z, l: s.l || 0, y: floorY, dx: going[0], dz: going[1] }, ...[...(mate ? [mate] : []), ...near].slice(0, 3).map((o) => ({ x: o.x, z: o.z, l: o.l || 0, y: foot(o) }))], scene2 = s.zone ? null : growth.focus || base.focus, by = s.zone ? null : [...who.slice(0, mate ? 2 : 1), ...life.list.map((p) => p.o), ...near.filter((f) => !f.siege)];
     // While he looks at his plans, or while something grows, all roofs are closed, whoever stands under them.
     if (scene2) Object.assign(who[0], { ...scene2, l: 0, y: 0, dx: 0, dz: 0 });
     if (!s.zone) big.W.heart = growth.heart || base.heart;

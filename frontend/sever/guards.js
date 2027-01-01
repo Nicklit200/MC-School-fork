@@ -25,7 +25,8 @@ export function createGuards(g) {
     // Whatever he was doing he puts down.
     if (p.pal) p.pal = p.pal.pal = null;
     for (const t in p.tools) p.tools[t].visible = false;
-    Object.assign(p, { guard: m, inside: false, seat: null, out: null, at: null, way: null, aside: null, carry: null, load: false, lit: 0, v: 0, w: 0, sit: 0, ...(p.low !== undefined ? { low: 0 } : {}) });
+    // out: nobody in life.js wants anything of him now.
+    Object.assign(p, { guard: m, out: m, inside: false, seat: null, at: null, way: null, aside: null, carry: null, load: false, lit: 0, v: 0, w: 0, sit: 0, ...(p.low !== undefined ? { low: 0 } : {}) });
     Object.assign(o, { x: m.x, z: m.z, empty: true });
     o.g.visible = true;
     rig.head.rotation.y = 0;
@@ -40,7 +41,7 @@ export function createGuards(g) {
     if (tool.way === "saw" && tool.on !== "off") { tool.on = "off"; if (g.motor === "off") hush(true); }
     m.rig.hips.position.z = 0;
     g.gauge(m.o, 1, false, 1);
-    Object.assign(p, { guard: null, dir: m.dir, phase: m.phase, at: null, way: null, was: null });
+    Object.assign(p, { guard: null, out: null, dir: m.dir, phase: m.phase, at: null, way: null, was: null });
     m.o.empty = false;
     list.splice(list.indexOf(m), 1);
   }
@@ -174,7 +175,8 @@ export function createGuards(g) {
     enter() { list = []; calm = 0; },
     // n: so many of the dead are in the yard. near: where the fight is, when he comes home in the middle of it.
     fight(n, near = null) {
-      const people = g.people().filter((p) => !s.folk[p.k]?.raw), want = fighters(people.map((p) => p.k), n), busy = list.filter((m) => m.state !== "bars").length;
+      // Whoever has just come home with the hero goes on fighting beside him.
+      const people = g.people(), new1 = people.filter((p) => s.folk[p.k]?.raw).map((p) => p.k), want = [...new1, ...fighters(people.map((p) => p.k).filter((k) => !new1.includes(k)), n - new1.length * 3)], busy = list.filter((m) => m.state !== "bars").length;
       for (const m of [...list]) if (m.state === "bars") release(m);
       if (busy >= want.length) return;
       for (const k of want) { const p = people.find((v) => v.k === k); if (!p.guard) enlist(p, "out", near?.() || p.o); }
