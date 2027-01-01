@@ -67,7 +67,7 @@ import { lurk } from "./lurk.js";
 import { hasTrunk, berthOf } from "./bay.js";
 import { createWorkshop } from "./workshop.js";
 import { createTable } from "./tabletop.js";
-import { counted, has as tabled, keep as keepTable, knownLine, leftOf as leftOver, mastered as knowsHow, prizeOf, shotsFor, showOf } from "./table.js";
+import { counted, has as tabled, keep as keepTable, knownLine, leftOf as leftOver, mastered as knowsHow, prizeOf, readyLine, shotsFor, showOf } from "./table.js";
 import { createHandiwork } from "./handiwork.js";
 import { createCrafts } from "./crafts.js";
 import * as rig from "./rig.js";
@@ -2182,14 +2182,15 @@ function craft(k, times = 1) {
   play(r.at === "stove" ? "fire" : r.at === "furnace" ? "smelt" : "craft");
   if (!panel.mode) say((r.at === "stove" ? "Готово: " : "Создано: ") + ITEMS[k].name + (got.n > 1 ? ", " + got.n : "") + (got.hand && isGun(k) ? ", уже в руках" : ""));
   if (prize === "left" && !bring(s, leftOver(k), 1)) float(s, "+1 " + ITEMS[leftOver(k)].name, "top", leftOver(k));
-  if (prize === "more") { const more = cast ? labor.extra(k, got.n / (r.n || 1)) * (r.n || 1) : Math.floor(got.n / 5); if (more) bring(s, k, more); }
+  let sum = got.n;
+  if (prize === "more") { const more = cast ? labor.extra(k, got.n / (r.n || 1)) * (r.n || 1) : Math.floor(got.n / 5); if (more) sum += more - bring(s, k, more); }
   // That is one more he has made, and what lay half done on the table is done with it.
   if (sure) { counted(s, k); if (tabled(k)) keepTable(s, k, 0, 0); }
-  for (const v of bounty(s, k, times)) float(s, "+" + v.n + " " + ITEMS[v.k].name, "top", v.k);
+  for (const v of bounty(s, k, times)) { float(s, "+" + v.n + " " + ITEMS[v.k].name, "top", v.k); if (v.k === k) sum += v.n; }
   gainXp(taught(k, got.n));
   event("craft:" + k, got.n);
   save();
-  return got.n;
+  return sum;
 }
 
 // The yard from above, see builder.js. t: what he chose in the window; without it he goes round what stands already.
@@ -2530,7 +2531,7 @@ const crafts = createCrafts({
     const back = from;
     from = null;
     // He has seen it often enough, and stands in the window again from which he came: one tap makes the next ones.
-    if (back && n && !showOf(s, k) && !s.wave && !panel.mode) return void panel.open("craft", { tab: back.tab, recipe: k, made: { k, n: n + top, to: ["chest"], line: sure ? knownLine(k) : ITEMS[k].name + ": " + (n + top) } });
+    if (back && n && !showOf(s, k) && !s.wave && !panel.mode) return void panel.open("craft", { tab: back.tab, recipe: k, made: { k, n: n + top, to: ["chest"], line: sure ? knownLine(k) : readyLine(k, n + top) } });
     if (sure) say(knownLine(k));
     if (end === "short") fail("Материал кончился");
     else if (n) sigh(t, k, goes);

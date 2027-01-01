@@ -15,7 +15,7 @@ import { lives } from "./people.js";
 import { attempt, bounty, bring, produce, taught } from "./stock.js";
 import { shotsOf } from "./guns.js";
 import { knows, seek } from "./prints.js";
-import { PARTS, did, doneOf, has, keep, known, knownLine, learned, leftOf, mastered, nameOf, next, paceOf, prizeOf, shotsFor, showOf, stateOf, twice, word } from "./table.js";
+import { PARTS, did, doneOf, has, keep, known, knownLine, learned, leftOf, mastered, nameOf, next, paceOf, prizeOf, readyLine, shotsFor, showOf, stateOf, twice, word } from "./table.js";
 import { KITS } from "./kits.js";
 import { FINGER, createGestures } from "./gestures.js";
 import { rareOf } from "./rarity.js";
@@ -78,9 +78,6 @@ const LINE = {
     }`,
 };
 const GOLD = 0xffc65a;
-// "The axe is ready": in Russian this depends on the word itself.
-const ODD = { cloth: "готова", ragout: "готово" };
-export const isReady = (k) => { const w = ITEMS[k].name.split(" ")[0]; return ODD[k] || (/[ая]$/.test(w) ? "готова" : /[оеё]$/.test(w) ? "готово" : /[ыи]$/.test(w) ? "готовы" : "готов"); };
 const layout = (k) => SET[k] || { scale: KITS[k].scale, at: KITS[k].at, parts: Object.fromEntries(KITS[k].parts.map((p) => [p.id, p.at])) };
 
 // g: what the game lends: { R, scene, s, play, say, gainXp, save, changed, nowhere, resize, mild, panel, rest, resume, tell, waits }.
@@ -701,8 +698,7 @@ export function createTable(g) {
     // What clean work has brought him, in words.
     const gain = () => (given.clean ? '<p class="clean">Без ошибок' + ({ wear: ": на 15% прочнее", left: given.left ? ". Осталось: " + ITEMS[given.left].name.toLowerCase() : "", more: given.more ? ": ещё " + given.more + " сверху" : "" }[prizeOf(k)] || "") + "</p>" : "") + (given.top ? '<p class="clean">' + (given.top.k === k ? "Мастер: ещё " + given.top.n + " сверху" : "Мастер сберёг: " + ITEMS[given.top.k].name.toLowerCase()) + "</p>" : "");
     const above = () => (given.more || 0) + (given.top?.k === k ? given.top.n : 0);
-    // "Самопал готов", or how many of them there are.
-    const ready = () => { const sum = given.n + above(); return ITEMS[k].name + (sum > 1 ? ": " + sum : " " + isReady(k)); };
+    const ready = () => readyLine(k, given.n + above());
     function tally() { const w = $(".prize"); w.innerHTML = "<h1>" + ready() + "</h1>" + (show > 1 && (given.more || given.left || given.top || prizeOf(k) === "wear") ? gain() : ""); w.classList.toggle("quick", show < 2); w.hidden = false; void w.offsetWidth; w.classList.add("on"); }
     // The gunsmith has learned it, or he himself: that is told in one line, wherever there is no page for it.
     const master = () => (lives(s, "gunsmith") ? FOLK.gunsmith.name : "Оружейник"), taught2 = () => master() + " теперь соберёт " + (ITEMS[k].she ? "её" : "его") + " сам";
@@ -710,7 +706,7 @@ export function createTable(g) {
     function card() {
       const it = ITEMS[k], t = twice(s, k), w = $(".prize"), more = room(k), now = learned(s, k);
       if (kit) {
-        w.innerHTML = "<h1>" + it.name + (given.n > 1 ? ": " + given.n : " " + isReady(k)) + "</h1>" + (gain() || "<p>Ошибок: " + bad + "</p>") + '<div><button data-t="have" class="gold">Забрать</button></div>';
+        w.innerHTML = "<h1>" + readyLine(k, given.n) + "</h1>" + (gain() || "<p>Ошибок: " + bad + "</p>") + '<div><button data-t="have" class="gold">Забрать</button></div>';
       } else w.innerHTML = "<h1>" + it.name + (it.she ? " готова" : " готов") + "</h1><p" + (given.clean ? ' class="clean">Без ошибок: на 15% прочнее' : ">Ошибок: " + bad + ". Без них было бы на 15% прочнее") + "</p>" + (t && !given.before ? "<p>" + pips(t) + (now ? taught2() : master() + " сможет собирать сам: " + t[0] + " из " + t[1]) + "</p>" : "") +
         '<div><button data-t="have" class="gold">Забрать</button>' + (more && more !== "full" ? '<button data-t="again">Собрать ещё</button>' : "") + "</div>";
       w.hidden = false;

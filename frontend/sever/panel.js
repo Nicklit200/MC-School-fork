@@ -28,7 +28,7 @@ import * as rig from "./rig.js";
 import { addTrunk, berthOf } from "./bay.js";
 import { DAY, EATS, TOWN } from "./village.js";
 import { CROWD, MOST, WHO, isHall, unknown } from "./works.js";
-import { has as tabled, mastered, skillLine } from "./table.js";
+import { has as tabled, mastered, readyLine, skillLine } from "./table.js";
 import * as labor from "./labor.js";
 import * as pins from "./pins.js";
 import { lineOf as wearLine, mendWord, share } from "./wear.js";
@@ -378,13 +378,13 @@ export function createPanel(g) {
     if (!sure && labor.ownOf(k)) { times = 1; return g.toil(tab, k, n); }
     const was = spots(k), got = g.craft(k, sure ? n : 1);
     times = 1;
-    if (got) { finished(k, got, was); render(); fly(); }
+    if (got) { finished(k, got, was, sure ? readyLine(k, got) : ""); render(); fly(); }
   }
   // The answer stays for a moment: how many, and where they lie now.
   let fading = 0;
-  function finished(k, n, was) {
+  function finished(k, n, was, line) {
     const now = spots(k);
-    answered(k, n, Object.keys(now).filter((w) => now[w] > was[w]));
+    answered(k, n, Object.keys(now).filter((w) => now[w] > was[w]), line);
   }
   function answered(k, n, to, line = "") {
     made = { k, n, to, line };

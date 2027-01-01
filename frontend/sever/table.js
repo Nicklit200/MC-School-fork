@@ -82,7 +82,11 @@ export const skillLine = (s, k) => {
   const n = TENTH - 1 - leftTo(s, k), c = Math.min(n, cleanOf(s, k));
   return mastered(s, k) ? '<p class="knack on"><b></b><span>Освоено</span></p>' : '<p class="knack">' + '<i class="clean"></i>'.repeat(c) + "<i></i>".repeat(n - c) + "<u></u>".repeat(TENTH - 1 - n) + "<b></b><span>Ещё " + leftTo(s, k) + ", и делаете сразу</span></p>";
 };
-// The same the moment it happens, as one line.
+// "The axe is ready": in Russian this depends on the word itself. Of several pieces: how many there are.
+const ODD = { cloth: "готова", ragout: "готово" };
+export const isReady = (k) => { const w = ITEMS[k].name.split(" ")[0]; return ODD[k] || (/[ая]$/.test(w) ? "готова" : /[оеё]$/.test(w) ? "готово" : /[ыи]$/.test(w) ? "готовы" : "готов"); };
+export const readyLine = (k, n = 1) => ITEMS[k].name + (n > 1 ? ": " + n : " " + isReady(k));
+// The moment his hands know it, as one line.
 export const knownLine = (k) => ITEMS[k].name + ": дальше сразу";
 // What clean work is worth to him. "shots": more of them, "wear": it lasts longer, "more": one on top for every five of a small thing,
 // "left": one piece of the material is left over: the one there is most of.
