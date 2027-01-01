@@ -15,8 +15,9 @@
 
 /* In the settings, beside what was there before. */
 .view-settings .window { height: auto; align-items: flex-start; }
-.view-settings .window > .plan { width: calc(var(--u) * 42); flex: 0 1 auto; }
-.view-settings .window > .cloud { width: calc(var(--u) * 38); }
+.view-settings .window > .plan { width: calc(var(--u) * 45); flex: 0 1 auto; }
+.view-settings .window > .cloud { width: calc(var(--u) * 37); }
+.view-settings .stack button { padding: 0 0.3em; }
 .cloud header svg { color: var(--teal); }
 .plan.cloud > p { margin: 0; }
 .cloud .kept { display: flex; align-items: center; gap: 0.6em; }
@@ -26,7 +27,6 @@
 .cloud .there { color: #f0cd7c; }
 .plan.cloud > .code { display: flex; justify-content: space-between; gap: 0.3em; padding: 0.3em 0.7em; background: #0c151390; border-left: 3px solid var(--gold); font-size: clamp(20px, calc(var(--u) * 3.5), 46px) !important; line-height: 1.25 !important; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
 .cloud .code b { color: var(--ink); font-weight: 500; letter-spacing: 0.04em; user-select: text; -webkit-user-select: text; }
-.cloud .stack button { padding: 0 0.4em; }
 .cloud .stack button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
 .dialog .found { display: grid; gap: 0.2em; justify-items: center; padding: 0.7em 1em; background: #0c151390; border-left: 3px solid var(--gold); }

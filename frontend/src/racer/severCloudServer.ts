@@ -1,6 +1,6 @@
 // A small server in memory for the tests of the copy, see cloud.js: it keeps exactly to what was agreed with the real one. And phones, each with a
 // browser of its own: what is stored in it, its cookie, its page.
-import { vi } from 'vitest'
+import { expect, vi } from 'vitest'
 // @ts-ignore: plain JS game module
 import { createCloud } from '../../sever/cloud.js'
 // @ts-ignore: plain JS game module

@@ -146,7 +146,7 @@ describe('Sever: when the browser has thrown everything away', () => {
     await p.play(400, { step: 4, xp: 30 })
     const own = p.note().code
     expect(own).not.toBe(code)
-    const { card } = await wait(p.c.find(code))
+    const { card } = await wait<any>(p.c.find(code))
     expect([card.name, card.level, card.title]).toEqual(['Артур', inv.level(old.s).l, titleOf(12)])
     // Looking at it has changed nothing.
     expect([p.jar.cookie, p.local().step]).toEqual([own, 4])
