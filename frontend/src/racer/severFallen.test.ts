@@ -139,9 +139,11 @@ describe('Sever: the backpack beside the road', () => {
   const at = { m: 120, x: 6 }
   // As runner.js does it: the backpack is put beside the road before the first step.
   const begin = (road: any, back: boolean, seed: number, o: object, where: object = at) => { const r = startRun({}, road, back, seed, { hp: 1e9, max: 1e9, ...o }); r.pack = wayside.stand(r, road, where); wayside.room(r, r.foes); return r }
-  // Straight to it, or past it on the other side. Nobody hurts him, only this counts here.
+  // Straight to it, or past it on the other side. Nobody hurts him, and he rides around everything that stands farther away: only this
+  // counts here.
   const run = (road: any, back: boolean, o: any, aim: (p: any) => number) => {
     const r = begin(road, back, 11, o), seen: any[] = []
+    r.things = r.things.filter((v: any) => !v.high || Math.abs(v.z - r.pack.m) < v.d + 10)
     for (let i = 0; i < 60 * 240 && r.state === 'run'; i++) {
       r.near.length = 0; r.foes.length = 0; r.next = Infinity
       const goal = aim(r.pack), dir = Math.abs(goal - r.x) < 0.25 ? 0 : Math.sign(goal - r.x)
