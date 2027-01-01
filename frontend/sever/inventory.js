@@ -25,7 +25,8 @@ export const PACK = 5;
 // The largest there is: so many places the list has for it.
 export const BIGPACK = 20;
 export const STORE = 15;
-// So many shots are left in the first pistol of the game: enough for the first road, if he aims a little.
+// So many shots are left in the first pistol of the game: enough for the first road, if he aims a little. It is old and worn, what he makes
+// himself later is good for many times as many.
 export const GIFT = 20;
 export const ROW = 5;
 // Skills: what they do for him is in skills.js.
@@ -53,7 +54,7 @@ export const leftOf = (o) => { const all = ITEMS[o?.k]?.wear; return !o ? 0 : al
 
 export function fresh() {
   return {
-    v: 2, story: 3, begun: BEGUN, cleared: 1, rides: 1, parts: 1, arms: 2, crafts: 1, look: null, zone: 0, x: WAKE[0], z: WAKE[1], l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
+    v: 2, story: 3, begun: BEGUN, cleared: 1, rides: 1, parts: 1, arms: 3, crafts: 1, look: null, zone: 0, x: WAKE[0], z: WAKE[1], l: 0, xp: 0, hp: 100, food: 92, water: 90, kills: 0, time: 0,
     skills: {}, risen: false,
     // Which skills these are: since the second edition there are eight, see retrain().
     learns: 2,

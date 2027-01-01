@@ -110,7 +110,7 @@ export function createTable(g) {
     const { R } = g, kit = KITS[k] || null, set = layout(k), S = set.scale, start = performance.now(), scene = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 2, 0.02, 40), junk = [], keepJunk = (v) => (junk.push(v), v), moves = [];
     const light = glows(), where = !kit ? (k === "zipgun" ? "ground" : "bench") : kit.where === "hand" ? (s.zone ? "ground" : "home") : kit.where, outside = where === "ground", day = where === "kitchen", forge = where === "forge", first = !known(s, k), pace = paceOf(s, k), show = showOf(s, k), lie0 = k === "crossbow" ? LIE.belly : LIE.side;
     for (const o of Object.values(light)) keepJunk(o);
-    let { n, bad, open: undone } = stateOf(s, k), rests = n - (undone ? 1 : 0), work = null, still2 = 0, seenFor = 0, slips = 0, phase = "build", grip = null, clock = 0, wall = 0, size = "", W = 0, H = 0, f = 1, cx = 0, cy = 0, wide = WIDE, table = null, reading = 0, read = false, shown = null, given = null, quake = 0, over = false;
+    let { n, bad, open: undone } = stateOf(s, k), rests = n - (undone ? 1 : 0), work = null, still2 = 0, seenFor = 0, slips = 0, phase = "build", grip = null, clock = 0, wall = 0, ready0 = 0, size = "", W = 0, H = 0, f = 1, cx = 0, cy = 0, wide = WIDE, table = null, reading = 0, read = false, shown = null, given = null, quake = 0, over = false;
 
     // ---------- the frame around the picture ----------
     const el = document.createElement("div");
@@ -638,6 +638,7 @@ export function createTable(g) {
     function done() {
       if (phase !== "last") return;
       phase = "rise";
+      ready0 = wall;
       still();
       told = 0;
       el.classList.remove("holds");
@@ -765,8 +766,8 @@ export function createTable(g) {
         if (e.isPrimary && gone()) letAll();
         heard.set(e.pointerId, wall);
         if (read) return look(false);
-        // He is quicker than the picture.
-        if (phase === "won" && small) return press("have");
+        // He is quicker than the picture. Only the finished thing is not gone before he has seen it: a thumb that was still at work does not count.
+        if (phase === "rise" || phase === "won") { if (wall - ready0 > 0.3) { if (phase === "won" && small) press("have"); else hurry(); } return; }
         if (late()) hurry();
         if (over) return;
         if (!begins(e)) { if (phase === "build" && !holds.length && pageAt((e.clientX - cx) / f, (e.clientY - cy) / f)) return look(true); idle.set(e.pointerId, { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, type: e.pointerType, t: clock }); }
