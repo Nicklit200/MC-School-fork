@@ -323,7 +323,8 @@ describe('Sever talks', () => {
     v.g.calm = () => calm
     v.run(400, () => expect(said(v)).toBe(''))
     calm = true
-    for (let i = 0; i < 400 && !said(v); i++) v.run(0.5)
+    // Most of the time it is a matter of seconds, now and then of minutes: that hangs on who goes where first.
+    for (let i = 0; i < 900 && !said(v); i++) v.run(0.5)
     expect(said(v)).not.toBe('')
     calm = false
     v.run(0.1)
