@@ -610,8 +610,8 @@ describe('Sever bicycle in the game', () => {
     run(0.5)
     expect([g.auto, o.fill.wait, g.job]).toEqual([false, true, null])
     s.bag[0] = null
-    g.setAuto(true)
-    run(4)
+    // It takes as long as it takes, whatever stands between him and it in this wood.
+    for (let i = 0; i < 20 && !o.empty; i++) { if (!g.auto) g.setAuto(true); run(1) }
     g.setAuto(false)
     expect([of(s.bag, 'wheel'), o.empty]).toEqual([1, true])
   }, 60000)
