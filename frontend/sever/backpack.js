@@ -33,9 +33,9 @@ export function createBackpack(g) {
     // What lies in a cellar hangs under a node of its own, see places.js: down there the yard is out of sight.
     if (at.l < 0) g.world.place?.deep?.add(o.g);
   }
-  // A free spot near a point that he can walk to, rather on the side of `to`. far: so near to it at the least.
-  function beside(p, to, far) {
-    const { world } = g, l = p.l || 0, a0 = atan2(to.x - p.x, to.z - p.z), fine = (x, z) => !world.blocked(x, z, 0.34, null, l) && !world.objects.some((q) => q !== o && (q.l || 0) === l && hypot(q.x - x, q.z - z) < Math.max(q.r || 0, q.hw || 0, q.hd || 0) * 0.8 + 0.45) && !world.place?.parted?.({ x: p.x, z: p.z }, { x, z }, l);
+  // A free spot near a point that he can walk to, rather on the side of `to`. far: so near to it at the least, turn: so far to the side of that.
+  function beside(p, to, far, turn = 0) {
+    const { world } = g, l = p.l || 0, a0 = atan2(to.x - p.x, to.z - p.z) + turn, fine = (x, z) => !world.blocked(x, z, 0.34, null, l) && !world.objects.some((q) => q !== o && (q.l || 0) === l && hypot(q.x - x, q.z - z) < Math.max(q.r || 0, q.hw || 0, q.hd || 0) * 0.8 + 0.45) && !world.place?.parted?.({ x: p.x, z: p.z }, { x, z }, l);
     for (let r = far; r < far + 3.2; r += 0.4) for (let i = 0; i < 16; i++) { const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (PI / 8), x = p.x + sin(a) * r, z = p.z + cos(a) * r; if (Math.max(abs(x), abs(z)) < world.edge - 0.5 && fine(x, z)) return { x, z, l }; }
     return { x: p.x, z: p.z, l };
   }
@@ -54,8 +54,8 @@ export function createBackpack(g) {
       else if (s.zone || g.world.blocked(at.x, at.z, 0.2, null, at.l)) g.unstick(at);
       put();
     },
-    // He has arrived with it. from: where he appears, far: what he has come on needs room as well.
-    arrive([x, z], far = 1) { clear(); layDown(s, beside({ x, z, l: 0 }, { x: x * 0.4 + 1, z: z * 0.4 + 1.4 }, far)); put(); },
+    // He has arrived with it, and here he appears. far: what he has come on needs room as well, then it lies beside that and not before its wheel.
+    arrive([x, z], far = 1) { clear(); layDown(s, beside({ x, z, l: 0 }, { x: x * 0.4 + 1, z: z * 0.4 + 1.4 }, far, far > 1.5 ? -1.25 : 0)); put(); },
     // auto: he takes what he can carry without opening a window.
     open(auto) {
       const list = opened(s), had = g.had(), done = () => { shut(s); g.onwards(had); g.changed(); };
