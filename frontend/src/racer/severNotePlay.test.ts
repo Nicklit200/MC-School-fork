@@ -51,7 +51,9 @@ describe('Sever note in the game', () => {
   const $ = (q: string) => document.querySelector(q) as HTMLElement
   const until = async (fine: () => boolean) => { for (let i = 0; i < 900 && !fine(); i++) await new Promise((go) => setTimeout(go, 10)); expect(fine()).toBe(true) }
   const finger = (e: Element, type: string, id: number) => e.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }), { pointerId: id, pointerType: 'touch', isPrimary: id === 1 }))
-  const tap = () => { const b = $('#note button'); finger(b, 'pointerdown', 2); finger(b, 'pointerup', 2) }
+  const sign = () => $('#note button'), hold = () => finger(sign(), 'pointerdown', 2), letGo = () => finger(sign(), 'pointerup', 2), tap = () => { hold(); letGo() }
+  // The buttons of the game listen with a property, which this browser of paper does not know.
+  const thumb = (q: string, type: string, id: number, x = 5, y = 5) => ($(q) as any)['on' + type](Object.assign(new MouseEvent(type, { clientX: x, clientY: y }), { pointerId: id, pointerType: 'touch' }))
   const frames = (k: number) => { for (let i = 0; i < k; i++) (globalThis as any).frame(performance.now() + (at += 40)) }
   let at = 5000
 
@@ -101,13 +103,25 @@ describe('Sever note in the game', () => {
     expect(sent[0].info.missing).toBeUndefined()
   })
 
-  it('a tap on it is no blow and no step, also with his thumb on the stick', async () => {
-    const hero = () => JSON.stringify([s.x, s.z, s.hp, s.gear, g.panel.mode, document.querySelector('#hit')!.className, document.querySelector('#stick')!.className]), before = hero()
-    finger($('#stick'), 'pointerdown', 1)
-    tap(); await until(() => n.state === 'rec')
-    tap(); await until(() => n.state === '')
+  it('holding it is no blow and no step, and his other thumb goes on walking and striking', async () => {
+    const stick = $('#stick'), hero = () => JSON.stringify([s.hp, s.gear, g.panel.mode, $('#hit').className]), before = hero(), from = [s.x, s.z]
+    stick.getBoundingClientRect = () => ({ left: 30, top: 225, width: 90, height: 90 }) as DOMRect
+    // His left thumb pulls him along, his right one holds the sign and wanders over the button he strikes with.
+    thumb('#stick', 'pointerdown', 1, 118, 270)
+    hold(); await until(() => n.state === 'rec')
+    finger(sign(), 'pointermove', 2)
+    for (let i = 0; i < 20; i++) g.update(0.05)
+    expect([n.state, hero()]).toEqual(['rec', before])
+    expect(Math.hypot(s.x - from[0], s.z - from[1])).toBeGreaterThan(0.5)
+    await new Promise((go) => setTimeout(go, 400))
+    letGo(); await until(() => n.state === '')
     expect(hero()).toBe(before)
-    finger($('#stick'), 'lostpointercapture', 1)
+    thumb('#stick', 'lostpointercapture', 1)
+    // And the other way round: he strikes while it listens without his finger.
+    tap(); await until(() => n.state === 'rec')
+    thumb('#hit', 'pointerdown', 3); expect($('#hit').classList.contains('down')).toBe(true); thumb('#hit', 'lostpointercapture', 3)
+    expect(n.state).toBe('rec')
+    tap(); await until(() => n.state === '')
   })
 
   it('every scene has a name, and its words are the ones he reads', () => {

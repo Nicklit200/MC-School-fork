@@ -29,15 +29,14 @@
 /* The seconds stand beside it: on it lies his thumb. */
 #note b { position: absolute; right: calc(100% + var(--k) * 16); padding: 0 7px 1px; border-radius: 9px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: #ffe3dd; background: #0b1412d8; }
 #note b:empty { display: none; }
-/* In a window there is room above it and none beside it. */
-#overlay:not([hidden]) ~ #note b { right: auto; bottom: calc(100% + var(--k) * 15); }
+/* In a window there is room above it and none beside it, and on the road the bandage lies there. */
+#overlay:not([hidden]) ~ #note b, .running #note#note b { right: auto; bottom: calc(100% + var(--k) * 15); }
 /* It breathes with his voice, wider than his thumb. */
 #note i { position: absolute; inset: 0; border-radius: 50%; border: 2px solid #ff5a45; opacity: 0; transition: transform 0.1s linear, opacity 0.2s; }
 #note .ask { opacity: 1; animation: notice 0.5s ease-in-out infinite alternate; }
 #note .rec { opacity: 1; background: #d0301f; box-shadow: 0 0 0 1.2px #ffffff90; }
 #note .rec i { opacity: 0.9; animation: breath 1.6s ease-in-out infinite; }
 #note .rec i[style*="scale"] { animation: none; }
-#note .away { opacity: 0.8; }
 /* No net: it has been kept and goes off later. */
 #note .waits { opacity: 0.85; }
 #note .waits::before { content: ""; position: absolute; right: -1px; top: -1px; width: 8px; height: 8px; border-radius: 50%; background: #ffb52e; box-shadow: 0 0 0 1.5px #0d1614; }

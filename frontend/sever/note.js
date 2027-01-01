@@ -53,7 +53,8 @@ export function createNote({ now = () => ({}), send, first }) {
   const sign = layer.firstChild, line = layer.lastChild, ring = sign.querySelector("i"), clock = sign.querySelector("b");
   // talk: the recording that is going on, or is about to. hand: the finger on the sign. mic: the microphone as long as it is at hand.
   // errors: what has gone wrong in the page since he has the sign.
-  let state = "", talk = null, hand = null, mic = null, near = 0, waits = 0, sent = 0, told = 0;
+  // last: the newest note until it has been put away.
+  let state = "", talk = null, hand = null, mic = null, last = null, near = 0, waits = 0, sent = 0, told = 0;
   const errors = [], gone = new AbortController(), on = (to, type, f, more) => to.addEventListener(type, f, { signal: gone.signal, ...more });
   const err = (text) => { errors.push(Math.round(performance.now() / 1000) + " s: " + String(text).slice(0, 300)); if (errors.length > 5) errors.shift(); };
   on(window, "error", (e) => e.message && err(e.message + (e.filename ? " @ " + e.filename.split("/").pop() + ":" + e.lineno : "")));
@@ -117,10 +118,10 @@ export function createNote({ now = () => ({}), send, first }) {
     if (gone.signal.aborted) { silence(got); throw new Error("gone"); }
     mic = got;
     // A call takes it away: for good, or it only brings nothing any more.
+    const lost = () => mic === got && (talk?.rec ? stop() : release());
     for (const q of got.getTracks()) { q.onended = lost; q.onmute = () => setTimeout(() => q.muted && lost(), 700); }
     return mic;
   }
-  const lost = () => (talk?.rec ? stop() : release());
   // The phone stops showing that it could listen, and the game gets its sound back.
   function release() {
     clearTimeout(near);
@@ -129,7 +130,7 @@ export function createNote({ now = () => ({}), send, first }) {
     mic = null;
     whisper(false);
   }
-  const keep = () => { clearTimeout(near); if (document.hidden) release(); else near = setTimeout(release, NEAR); };
+  const keep = () => { clearTimeout(near); if (document.hidden) release(); else near = setTimeout(() => talk || release(), NEAR); };
 
   // ---------- his voice ----------
   function start() {
@@ -163,7 +164,7 @@ export function createNote({ now = () => ({}), send, first }) {
     buzz(20);
     tone(740);
     Object.assign(t, { stream: mic, rec, at: Date.now(), from: performance.now(), loud: 0, top: 0, whole: -1, trail: [[0, scene(g)]], first: picture(g) });
-    t.kept = new Promise((r) => (t.safe = r));
+    const kept = (last = new Promise((r) => (t.safe = r)).then(() => { if (last === kept) last = null; }));
     try { t.save = JSON.stringify(g.s) || null; } catch { t.save = null; }
     t.tale = tale(g);
     setTimeout(() => { try { Object.assign(t.tale, read(g)); } catch (e) { err(e.message); } }, 90);
@@ -196,7 +197,7 @@ export function createNote({ now = () => ({}), send, first }) {
   // Twelve times a second, the rest is done by the style sheet: nothing of it lies in the loop of the game.
   function beat() {
     const t = talk;
-    if (!t?.rec || t.over) return;
+    if (!t?.rec) return;
     const s = (performance.now() - t.from) / 1000, whole = Math.floor(s);
     if (t.ear) {
       let sum = 0;
@@ -219,34 +220,32 @@ export function createNote({ now = () => ({}), send, first }) {
     }
     if (s >= LONG) stop();
   }
+  // It ends here for him, the rest happens behind his back: he may begin the next one at once, and nothing of it is lost.
   function stop() {
     const t = talk;
-    if (!t?.rec || t.over) return;
+    if (!t?.rec) return;
     over(t);
     buzz(12);
     tone(520);
     t.last = document.hidden ? null : picture(here());
-    try { if (t.rec.state !== "inactive") t.rec.stop(); else put(t); } catch { put(t); }
     // Some phones forget to say that it has ended.
     t.late = setTimeout(() => put(t), 2000);
+    try { if (t.rec.state !== "inactive") t.rec.stop(); else put(t); } catch { put(t); }
   }
   function over(t) {
-    t.over = true;
     t.long = (performance.now() - t.from) / 1000;
     clearInterval(t.beat);
-    show("away");
+    try { t.source?.disconnect(); } catch { /* It never was. */ }
+    if (talk === t) { talk = null; show(""); }
   }
   async function put(t) {
     if (t.put) return;
     t.put = true;
     // It has stopped by itself.
-    if (!t.over) over(t);
+    if (t.long === undefined) over(t);
     clearTimeout(t.late);
     // The game can be heard again. The microphone stays at hand for a while: the next note begins with its first word.
-    keep();
-    try { t.source?.disconnect(); } catch { /* It never was. */ }
-    whisper(false);
-    if (talk === t) { talk = null; show(""); }
+    if (!talk) { keep(); whisper(false); }
     try {
       const mime = t.rec.mimeType || t.parts[0]?.type || "audio/mp4", voice = new Blob(t.parts, { type: mime.split(";")[0] });
       // Nothing was said. top: 0 where nobody could measure it, then it goes off all the same.
@@ -267,7 +266,7 @@ export function createNote({ now = () => ({}), send, first }) {
     layer,
     get state() { return state; },
     // Before the page is left: null, or a promise that what he is just saying has been put away.
-    end() { const t = talk; if (!t?.rec) return null; stop(); return t.kept; },
+    end() { if (talk?.rec) stop(); return last; },
     away() { const t = talk; talk = null; clearInterval(t?.beat); release(); gone.abort(); layer.remove(); },
   };
 }

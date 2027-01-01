@@ -146,6 +146,25 @@ describe('Sever note: the sign', () => {
     expect(tracks[2].stopped).toBe(1)
   })
 
+  it('he lets go and presses again at once: the next one begins while the first is still being put away', async () => {
+    const sent: any[] = [], n = await create(async (v) => { sent.push(v); return true })
+    await down(); await settle(2000)
+    // This phone takes its time to say that it has ended.
+    const slow = Recorder.all[0]; let say!: () => void
+    slow.stop = function () { this.state = 'inactive'; say = () => { this.piece(); this.onstop() } }
+    touch('pointerup', 10, 10); touch('pointerdown', 10, 10); await settle(1000)
+    expect([n.state, Recorder.all.length, sent.length]).toEqual(['rec', 2, 0])
+    say(); await settle(400)
+    expect([n.state, sent.length, Math.round(sent[0].seconds)]).toEqual(['rec', 1, 2])
+    // The minute of the first one does not take the microphone from the second.
+    await settle(65000); expect([n.state, tracks.length, tracks[0].stopped]).toEqual(['rec', 1, 0])
+    await up(); expect([n.state, sent.length, Math.round(sent[1].seconds)]).toEqual(['', 2, 66])
+    await settle(61000); expect(tracks[0].stopped).toBe(1)
+    // A phone that never says it: what there is goes off all the same.
+    await down(); await settle(11000); const mute = Recorder.all[2]; mute.piece(50); mute.stop = function () { this.state = 'inactive' }
+    await up(3000); expect([sent.length, sent[2].audio.byteLength]).toEqual([3, 50])
+  })
+
   it('the first time his phone asks: nothing is recorded behind his back, and one line says that it is ready', async () => {
     const n = await create(), slow = (ms: number) => ask.mockImplementationOnce(() => new Promise((yes) => setTimeout(() => { const t = new Track(); tracks.push(t); yes({ getTracks: () => [t] }) }, ms)))
     slow(4000)
@@ -255,7 +274,10 @@ describe('Sever note: the sign', () => {
     expect(n.end()).toBeNull()
     await tap(); await settle(1000)
     const put = n.end(); await settle(400); await put
-    expect([n.state, sent.length]).toEqual(['', 4])
+    expect([n.state, sent.length, n.end()]).toEqual(['', 4, null])
+    // Also when he has just let go and it is only on its way into the box.
+    await down(); await settle(1000); touch('pointerup', 10, 10)
+    const on = n.end(); expect(on).toBeInstanceOf(Promise); await settle(400); await on; expect(sent).toHaveLength(5)
   })
 
   it('tells what has gone wrong in the page', async () => {
