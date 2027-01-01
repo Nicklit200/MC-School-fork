@@ -43,11 +43,11 @@ export const OWN = {
 };
 // What he is told once about each of them, when he has one before him for the first time.
 export const TOLD = {
-  leaper: ["Прыгун", "Прыгает по прямой. Перекат вбок, потом бейте"],
+  leaper: ["Прыгун", "Прыгает по прямой. Шаг вбок, потом бейте"],
   bloater: ["Бурдюк", "Лопнет, когда упадёт. Ударьте и сразу прочь"],
   spitter: ["Плевун", "Выйдите из круга и бегите к нему"],
   screamer: ["Крикун", "Зовёт толпу. Ударьте, пока набирает воздух"],
-  riot: ["Щитоносец", "Щит спереди. Перекатитесь ему за спину"],
+  riot: ["Щитоносец", "Щит спереди. Обойдите его со спины"],
   listener: ["Слухач", "Слепой, но слышит шаги. Пригнитесь"],
   commandant: TOLD_CHIEF,
   storekeeper: TOLD_PORTER,

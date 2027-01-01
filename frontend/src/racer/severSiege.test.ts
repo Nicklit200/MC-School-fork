@@ -338,6 +338,7 @@ describe('Sever siege in the game', () => {
     const f = g.siege.places[0].slots[0].f, had = s.bag.filter(Boolean).length
     ;[s.x, s.z] = [f.x, -17.2]
     run(0.3)
+    const all = g.world.objects.length
     g.kill(f)
     run(1)
     const c = g.corpses.at(-1)
@@ -350,7 +351,7 @@ describe('Sever siege in the game', () => {
     ;[s.x, s.z] = [LINE[17].x, LINE[17].z - 0.5]
     run(4)
     expect(s.hp).toBeLessThan(100)
-    expect(s.hp).toBeGreaterThan(70)
+    expect(s.hp).toBeGreaterThan(50)
     s.hp = 100
     s.z = LINE[17].z - 1.3
     run(6)

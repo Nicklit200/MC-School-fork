@@ -145,7 +145,7 @@ export function share(s, zone, finds, rolled) {
 }
 // ---------- pockets ----------
 // How strong he was. 0: one of the many, 1: one who asks for care, 2: a strong one, 3: a boss.
-export const classOf = (spec) => (spec.boss ? 3 : spec.animal ? 0 : spec.hp >= 180 || spec.big ? 2 : spec.hp >= 100 || spec.hue || spec.armor ? 1 : 0);
+export const classOf = (spec) => (spec.boss ? 3 : spec.animal ? 0 : spec.hp >= 250 || spec.big ? 2 : spec.hp >= 100 || spec.hue || spec.armor ? 1 : 0);
 // Nothing jumps out of anybody: he opens the pockets of a dead one as he opens a box, and there is hardly anything in them. HAS: so many of a
 // hundred have anything at all, one thing of their own kind. PART: with so many there is a part of an engine as well, that is what a strong one
 // is worth. ARMED: and very rarely somebody still has a tool in his belt with which he once went out.
