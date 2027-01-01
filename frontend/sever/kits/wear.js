@@ -15,6 +15,11 @@ const alone = (c, u) => !c.q.in && u < 1;
 const spring = (v, fast = 7, often = 17) => (v < 1 ? 1 - exp(-v * fast) * cos(v * often) * (1 - v) : 1);
 // A curve that goes up and comes down again.
 const arc = (v) => sin(clamp(v) * P);
+// A quick hand lays the next part down while he still works on the one before: it waits beside it, or it would hide what he does. to: where.
+// busy() says so at every step of the work, waits() is asked as soon as the next one is in, comes() lets it go to its place at the end.
+const busy = (c, u) => { c.q.busy = u < 1; };
+const waits = (c, u, id, [a, b]) => { const w = c.q.in && c.part(id).q.busy; if (w || !c.live) { c.q.beside = w && [a, b]; c.slide(c.body, w ? a * soft(u) : 0, w ? b * soft(u) : 0, w ? -0.05 * arc(u) : 0); } return w; };
+const comes = (c, id) => { const p = c.part(id), to = p.q.beside; if (!to) return; p.q.beside = null; if (!c.live) return c.slide(p.body, 0, 0); c.move(0.26, (v) => c.slide(p.body, to[0] * (1 - soft(v)), to[1] * (1 - soft(v)), -0.05 * arc(v)), () => { c.slide(p.body, 0, 0); c.play("desk-cloth"); c.push(0, 50, 0); }); };
 
 // ---------- the vest ----------
 // His tape goes across the line where the plates meet, and comes back below it.
@@ -23,7 +28,7 @@ function vestState(c, { left, right, tight, radio }) {
   bend(c.part("back").own("all"), A.vestBack, { left: 1 - left, right: 1 - right, wings: 1 - tight });
   bend(c.own("all"), A.vestFront, { slack: 1 - 0.22 * (left + right) - 0.56 * tight });
   c.slide(c.own("one"), 0, 0.016 * (1 - left)); c.slide(c.own("two"), 0, 0.016 * (1 - right));
-  c.slide(c.own("radio"), TUCKED[0] * (1 - radio), TUCKED[1] * (1 - radio), -0.006 * (1 - radio) - 0.09 * arc(radio)); c.spin(c.own("radio"), radio < 1 ? 0.12 * (1 - radio) - 1.1 * arc(radio) : 0);
+  c.slide(c.own("radio"), TUCKED[0] * (1 - radio), TUCKED[1] * (1 - radio), 0.004 * (1 - radio) - 0.09 * arc(radio)); c.spin(c.own("radio"), radio < 1 ? 0.1 * (1 - radio) - 2 * P * soft(radio) : 0);
 }
 
 // ---------- the armour ----------
@@ -63,6 +68,7 @@ export const KIT = {
           do: "pull", text: "Приклейте пластины", tool: "hand", sound: "desk-tape", from: [-TX + 0.02, T1], to: [TX - 0.02, T1],
           show(u, c) {
             if (ends(c, u)) return;
+            busy(c, u); if (u >= 1 && c.live) c.wait(0.3, () => comes(c, "front")); else if (u >= 1) comes(c, "front");
             const all = c.own("all"), roll = c.own("_roll"), set = (one, two) => bend(c.own("tape"), A.strips, { one, two }), at = (k, x) => { c.slide(roll, x, k ? T2 : T1); c.spin(roll, (x / 0.07) * (k ? -1 : 1)); };
             if (c.live && floor(u * 5) > floor((c.held || 0) * 5)) c.play("wear-rattle", 0.5 * (1 - u));
             c.held = u;
@@ -78,9 +84,9 @@ export const KIT = {
       },
       {
         id: "front", name: "Чехол", at: [212, 46, 0], from: [0, 0.1], sound: "cloth",
-        draw(o) { lay(o.own("all"), A.vestFront({})); lay(o.own("one"), A.buckle(-1)); lay(o.own("two"), A.buckle(1)); lay(o.own("radio"), A.radio()); lay(o.own("lamp"), A.lamp()); },
+        draw(o) { lay(o.own("all"), A.vestFront({})); lay(o.own("one"), A.buckle(-1)); lay(o.own("two"), A.buckle(1)); lay(o.own("radio", [...A.PLACE(0.1, 1.468, 0.14), 0]), A.radio()); lay(o.own("lamp"), A.lamp()); },
         // It sinks onto the iron, and the plates press through.
-        act: { sec: 0.26, sound: ["desk-puff", 0.6], show(u, c) { if (c.q.in) bend(c.own("all"), A.vestFront, { slack: 1 - 0.9 * (1 - spring(u, 8, 9)) }); } },
+        act: { sec: 0.26, sound: ["desk-puff", 0.6], show(u, c) { waits(c, u, "plates", [0.48, 0.06]); if (c.q.in) bend(c.own("all"), A.vestFront, { slack: 1 - 0.9 * (1 - spring(u, 8, 9)) }); } },
       },
     ],
     last: {
@@ -120,8 +126,9 @@ export const KIT = {
           do: "hold", text: "Выдавите купол", tool: "hand", at: [-0.02, 0.1], sec: 1, sound: "wear-swell",
           show(u, c) {
             if (ends(c, u)) return;
-            // Whoever was quick has laid the cover on it already: it swells up with the steel.
-            const lid = c.part("cover"), set = (swell) => { bend(c.own("all"), A.dome, { swell }); if (lid.q.in) bend(lid.own("all"), A.cover, { swell }); };
+            busy(c, u);
+            // Whoever was quick has laid the cover on it already: it is lifted by the steel.
+            const lid = c.part("cover"), set = (swell) => { bend(c.own("all"), A.dome, { swell: lid.q.in ? min(1, swell) : swell }); if (lid.q.in) bend(lid.own("all"), A.cover, { flat: 1 - clamp(swell) }); };
             if (u < 1) return set(u < 0.03 ? 0 : 0.84 * u + 0.006 * sin(u * 90) * u);
             if (!c.live) return set(1);
             // It jumps into its form, and everything on the bench hears it.
@@ -136,7 +143,7 @@ export const KIT = {
         id: "cover", name: "Чехол", at: [212, 92, 0], from: [0, -0.16], sound: "cloth",
         draw(o) { lay(o.own("all"), A.cover({})); },
         // It slides down over the steel, and its edge jumps in below the brim.
-        act: { sec: 0.42, sound: ["desk-puff", 0.7], show(u, c) { const off = alone(c, u), v = clamp(u * 1.3); bend(c.own("all"), A.cover, { flat: off ? 1 : 0, on: off ? 1 : v < 1 ? 0.94 * soft(v) : 1 - 0.06 * exp(-(u - 0.77) * 30) }); beat(c, "over", u > 0.74, () => { c.play("desk-click", 0.6); c.push(0, 60, 0); for (const a of [-0.24, 0.24]) c.dust(a, 0.08, 1, 0xa8b894); }); } },
+        act: { sec: 0.42, sound: ["desk-puff", 0.7], show(u, c) { const off = alone(c, u), v = clamp(u * 1.3); if (c.q.in && c.part("sheet").q.busy) { if (u < 0.1) bend(c.own("all"), A.cover, { flat: 1, on: 1 }); return; } bend(c.own("all"), A.cover, { flat: off ? 1 : 0, on: off ? 1 : v < 1 ? 0.94 * soft(v) : 1 - 0.06 * exp(-(u - 0.77) * 30) }); beat(c, "over", u > 0.74, () => { c.play("desk-click", 0.6); c.push(0, 60, 0); for (const a of [-0.24, 0.24]) c.dust(a, 0.08, 1, 0xa8b894); }); } },
       },
       {
         id: "belt", name: "Ремень", at: [224, -62, 0], from: [0.1, 0.05], sound: "leather",
@@ -173,7 +180,7 @@ export const KIT = {
         id: "kevlar", name: "Кевлар", at: [-222, 146, 0], from: [0, -0.1], sound: "cloth",
         draw(o) { lay(o.own("all"), A.suit({})); },
         // The roll is so heavy that the vest gives way below it, and the tape that held it tears.
-        act: { sec: 0.42, show(u, c) { const off = alone(c, u), v = clamp(u * 2.2); bend(c.own("all"), A.suit, { flat: off ? 1 : u >= 1 ? 0 : 1 - soft(v), high: off || u >= 1 ? 0 : arc(v), held: off ? 1 : u > 0.5 ? 0 : 1, rock: off || u < 0.45 || u >= 1 ? 0 : exp(-(u - 0.45) * 6) * sin((u - 0.45) * 22) }); if (c.q.in || u >= 1) c.grow(c.part("vest").own("radio"), u > 0.42 ? 0 : 1); beat(c, "fell", u > 0.46 && c.q.in, () => { c.play("wear-drop"); c.play("wear-tear", 0.7); c.quake(0.8); c.push(0, 110, 0.05); for (const a of [-0.2, 0.2]) c.dust(a, -0.24, 1, 0xe0d4b4); }); } },
+        act: { sec: 0.42, show(u, c) { const off = alone(c, u), v = clamp(u * 2.2); bend(c.own("all"), A.suit, { flat: off ? 1 : u >= 1 ? 0 : 1 - soft(v), high: off || u >= 1 ? 0 : arc(v), held: off ? 1 : u > 0.5 ? 0 : 1, rock: off || u < 0.45 || u >= 1 ? 0 : exp(-(u - 0.45) * 6) * sin((u - 0.45) * 22) }); c.grow(c.part("vest").own("radio"), u >= 1 || (c.q.in && u > 0.42) ? 0 : 1); beat(c, "fell", u > 0.46 && c.q.in, () => { c.play("wear-drop"); c.play("wear-tear", 0.7); c.quake(0.8); c.push(0, 110, 0.05); for (const a of [-0.2, 0.2]) c.dust(a, -0.24, 1, 0xe0d4b4); }); } },
         then: {
           do: "pull", text: "Раскатайте кевлар", tool: "hand", sound: "wear-roll", from: [0, -0.235], to: [0, 0.15],
           show(u, c) {
@@ -220,7 +227,7 @@ export const KIT = {
     ],
     // He tests it. It does not give way: the hammer flies back.
     last: {
-      do: "hit", text: "Проверьте броню", on: "plate", at: HITS, tool: "hammer", sound: "desk-hit",
+      do: "hit", text: "Проверьте броню", on: "plate", at: HITS, tool: "hammer", sound: "wear-bare",
       show(u, c) {
         if (ends(c, u)) return;
         if (!c.live) { c.blows = 0; return; }
@@ -263,6 +270,7 @@ export const KIT = {
           do: "cut", text: "Разрежьте штанины", tool: "scissors", path: [0, 1].map((u) => L.onPants(0, L.slit(u), 0).slice(0, 2)), falls: "_thread",
           show(u, c) {
             if (ends(c, u)) return;
+            busy(c, u); if (u >= 1) comes(c, "shields");
             bend(c.own("all"), L.kevlar, { cut: u });
             c.hide(c.part("jeans").own("all"), u >= 1); c.grow(c.own("_thread"), u > 0.5 && u < 1 ? 1 : 0);
             if (u < 1 || !c.live) { c.grow(c.own("pouches"), u >= 1 ? 1 : 0); return; }
@@ -280,6 +288,7 @@ export const KIT = {
           sec: 0.3,
           show(u, c) {
             const off = alone(c, u);
+            waits(c, u, "kevlar", [-0.46, 0]);
             bend(c.own("straps"), L.straps, { tight: off ? 0 : soft(clamp(u * 1.5 - 0.3)) });
             gone(c, "_film", u >= 1 && !c.q.in);
             for (const i of [0, 1]) c.grow(c.own("_star" + i), 0);

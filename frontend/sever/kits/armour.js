@@ -94,7 +94,7 @@ export const radio = (put = V) => [["plain", INK, chest([0.1, 1.468, 0.125], [0.
 export const lamp = (put = V) => [["glow", 0x9dff8a, knob(put([0.111, 1.486, 0.162], 0.009), 0.0058, 0.004, 8), { ring: true, fine: true }]];
 
 // ---------------------------------------------------------------- the helmet
-const GREEN = 0x6f7f63, BRIM = 0x55634f, BAND = 0xb0a67a, STRAP = 0x43382a, STEEL = 0xb2c0ca, RING = Array.from({ length: 12 }, (_, i) => (i * 30 - 180) * D);
+const GREEN = 0x6f7f63, BRIM = 0x55634f, BAND = 0xb0a67a, STRAP = 0x43382a, STEEL = 0xa4b3be, RING = Array.from({ length: 12 }, (_, i) => (i * 30 - 180) * D);
 // It is seen as in his bag: turned a little to the left and from above.
 export const HEAD = { k: 1.9, y: 1.712, z: 0.17, low: -0.19, yaw: -0.62, pitch: 0.36 };
 const seen = (spin = 0, tip = 1, more = 0) => stage({ ...HEAD, yaw: HEAD.yaw + spin, pitch: mix(P / 2, HEAD.pitch, tip) + more });
@@ -104,24 +104,23 @@ const SHELL = [[1.833, 1.833, 0.0006, 0.0006, 0.0006], [1.822, 1.82, 0.055, 0.06
 // more: so much outside of it, but not at the crown, or there would be a hole.
 const loop = ([f, b, x, a, c], w, out = 0) => { const more = out * min(1, x / 0.03); return [sin(w) * (x + more), mix(f, b, (1 - cos(w)) / 2), cos(w) * ((cos(w) > 0 ? a : c) + more)]; }, around = (t, w, more) => { const i = min(SHELL.length - 2, Math.floor(t)); return loop(SHELL[i].map((v, c) => mix(v, SHELL[i + 1][c], t - i)), w, more); };
 // What swells up: every point of the helmet as it was when all of it was a flat round sheet. q: how far from its middle.
-const swollen = ([x, y, z], q, w, s, more = 0) => { const r = 0.0008 + 0.1262 * q, high = s ** 1.5, wide = soft(min(1, s * 1.1)); return [mix(sin(w) * r, x, wide), mix(1.672 + more + 0.007 * (1 - q * q), y, high), mix(cos(w) * r - 0.004, z, wide)]; };
+const swollen = ([x, y, z], q, w, s) => { const r = 0.0008 + 0.1262 * q, high = s ** 1.5, wide = soft(min(1, s * 1.1)); return [mix(sin(w) * r, x, wide), mix(1.672 + 0.007 * (1 - q * q), y, high), mix(cos(w) * r - 0.004, z, wide)]; };
 // The sheet of steel. swell: from a flat round of it to the whole dome, tip: seen from straight above as long as it lies there alone.
 const TURN = row(35, -P, P - P / 18), DEEP = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5.4, 6, 7];
 export function dome({ swell = 1, tip = 1, spin = 0, rock = 0 }) {
   const put = seen(spin, tip, rock), rows = DEEP.map((t, i) => TURN.map((w) => put(swollen(around(t, w, -0.002), i / (DEEP.length - 1), w, swell))));
   return [["shiny", STEEL, rows, { ring: true, fade: 0, ink: (c, a, b, x, i) => { const j = Math.floor(i / 6) % 36, q = Math.floor(i / 216); c.multiplyScalar((0.86 + 0.2 * cos(j * 0.52 + 0.6) + 0.1 * cos(j * 1.05 + 2)) * (q % 2 ? 0.96 : 1.03) * (q > 8 ? 1.25 : 1)); } }]];
 }
-// Its cover of cloth. on: how far it has slid down over the steel: 0 a limp thing that lies on top. flat: it lies on the table by itself. swell:
-// whoever was quick has laid it on the sheet before: then both of them swell up.
+// Its cover of cloth. on: how far it has slid down over the steel: 0 a limp thing that lies on top. flat: it lies there by itself, on the table or
+// on the sheet that has not swollen yet.
 const COVER = SHELL.map((s) => RING.map((w) => loop(s, w, 0.003)));
-export function cover({ on = 1, flat = 0, spin = 0, swell = 1 }) {
+export function cover({ on = 1, flat = 0, spin = 0 }) {
   const put = seen(spin), list = [], edge = mix(1.845, 1.664, on), limp = 1 - on, lie = ([x, y, z], v, w) => {
     const fold = sin(w * 7 + v) * 0.5 + 0.5 * sin(w * 4 - v * 2), r = hypot(x, z) || 1e-6;
-    if (swell < 1) { const k = (1 - swell) * clamp(v / 4) * 0.02 * fold; [x, y, z] = swollen([x, y, z], v / 8.4, w, swell, 0.006 + k); }
     // What has not slid down yet hangs around the rim of it in folds.
     if (y < edge && limp) { const t = clamp((edge - y) / 0.17), [a, , c] = over3(edge, w), k = 1 + (0.014 + 0.022 * fold * t + 0.03 * t) * limp / (hypot(a, c) || 1); [x, y, z] = [mix(x, a * k, limp), edge - 0.03 * t * limp - 0.01 * fold * limp, mix(z, c * k, limp)]; }
     if (flat) { const k = (1 + 0.05 * fold * clamp(v / 4)) * 0.94; x = mix(x, x * k, flat); y = mix(y, 1.7 + (y - 1.664) * 0.34 + 0.012 * fold * clamp(v / 3), flat); z = mix(z, z * k, flat); }
-    return put([x, y, z]);
+    return put([x, y, z], 0.014 * flat);
   };
   const rows = finer(COVER, 2, 2, { ring: true, fn: (p, v, u) => lie(p, v, (u * 30 - 180) * D) });
   list.push(["cloth", 0xffffff, rows, { ring: true, low: 0.3, fade: 0.22, paint: (i) => (i < 9 ? GREEN : i < 11 ? BRIM : 0x6b7962) }]);
