@@ -57,6 +57,7 @@ import { said } from "./plans.js";
 import { roomy } from "./estate.js";
 import { flank, createSigns, heavy, leadOf, reach, stage, tempo, threaten, quick, windOf } from "./blows.js";
 import * as quiet from "./stealth.js";
+import { createWary } from "./wary.js";
 import { createPower, powered, handOver } from "./power.js";
 import { EAR, HEED, createDen } from "./den.js";
 import { createKnocks } from "./knocker.js";
@@ -2630,6 +2631,8 @@ function press(id, down, up) {
 }
 function setAuto(on) {
   if (auto === on) return;
+  // What he does by himself crouched he does not leave behind like that.
+  if (!on && sneaking && way?.hunt) setSneak(false);
   auto = on;
   job = way = null;
   $("auto").classList.toggle("on", on);
@@ -2735,19 +2738,17 @@ function everywhere() {
   const p = world.place;
   return s.zone && p ? [...things(), ...knocks.hands, ...p.finds.filter((f) => !f.R || f.R.open)] : around(14);
 }
+// What he does about the dead when he works by himself.
+const wary = createWary({
+  s, dist, hidden, walkTo, attack: () => attack(), setSneak, cure, heal, straight, yields: () => power.yields(), pressed: (f) => siege.pressed(f), prey: () => stealth.prey(), stop(text) { setAuto(false); fail(text); },
+  blow: () => weapon(striker("weapon")).dmg * skill.force(s), beat: () => (powered(s.gear.weapon?.k) ? 0.2 : weapon(striker("weapon")).rate / skill.tempo(s)), reach: () => weapon(striker("weapon")).reach,
+  get foes() { return foes; }, get world() { return world; }, get mate() { return !!mate && !mate.down; }, get way() { return way; }, set way(v) { way = v; }, get sneaking() { return sneaking; }, get swings() { return swing > 0; }, get busy() { return !!job || swing > 0; }, get time() { return clock; },
+});
 // He could not get there. The second time he gives it up for good, or he would walk to and fro between two such things for ever.
 const passBy = (o, sec = 25) => { if (o) { o.skip = clock + sec; o.vain = (o.vain || 0) + 1; } };
 function advanceAuto() {
-  // Danger first, then loot, then whatever the bag and tools allow.
-  const f = closestFoe(4.2);
-  if (f && !f.spec.timid && (f.alert || dist(f) < 2.4) && !(siege.pressed(f) && dist(f) > weapon().reach + 0.3)) {
-    // Nothing left to heal him with, and they strike hard: from here on he needs his own hands, and room to roll away.
-    if (s.hp < maxHp(s) * 0.4) { if (cure()) heal(); else if (s.hp < maxHp(s) * 0.3) { setAuto(false); return fail("Мало здоровья: бейте и уходите сами"); } }
-    // With the saw he fights only himself. In automatic mode he takes what he had before.
-    if (!power.yields()) { setAuto(false); return fail("Рядом зомби: держите кнопку удара"); }
-    if (dist(f) <= weapon().reach + 0.3) { way = null; return attack(); }
-    return walkTo(f, f);
-  }
+  // Danger first, see wary.js, then loot, then whatever the bag and tools allow.
+  if (wary.step()) return;
   if (mate && s.follow.go) {
     if (job || swing > 0) return;
     if (mate.down && dist(mate) < 1.4) return use(mate);
@@ -2761,7 +2762,7 @@ function advanceAuto() {
   // The nearest first, but on the whole map: he goes on as long as there is a tool for something and room for it.
   let best = null, bd = 1e9;
   for (const o of everywhere()) {
-    if (o.skip > clock || o.vain > 1 || o.empty || circuit.mined(o) || (o.l || 0) !== (s.l || 0) || !(o.node || o.loot || o.t === "corpse" || o.t === "wreck" || (o.t === "find" && !o.lock)) || (o.node?.tool && !findTool(s, o.node.tool)) || (o.node?.gives && !fits(o.node.gives[0])) || (o.t === "wreck" && o.fill.wait && !fits(o.fill.got))) continue;
+    if (o.skip > clock || o.vain > 1 || o.empty || circuit.mined(o) || wary.shuns(o) || (o.l || 0) !== (s.l || 0) || !(o.node || o.loot || o.t === "corpse" || o.t === "wreck" || (o.t === "find" && !o.lock)) || (o.node?.tool && !findTool(s, o.node.tool)) || (o.node?.gives && !fits(o.node.gives[0])) || (o.t === "wreck" && o.fill.wait && !fits(o.fill.got))) continue;
     if (Math.max(Math.abs(o.x), Math.abs(o.z)) > world.edge - 0.6) continue;
     const d = dist(o) - (wanted.includes(o.t) ? 6 : 0) + (foes.some((e) => !e.spec.timid && !e.sleep && dist(e, o) < 5) ? 9 : 0) + (o.node?.tool ? 2 : 0);
     if (d < bd) { bd = d; best = o; }
