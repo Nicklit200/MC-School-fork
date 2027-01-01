@@ -115,7 +115,7 @@ export const KIT = {
 
   // ---------------------------------------------------------------- a flat sheet swells up under his finger, a cover, a band that is wound on
   helmet: {
-    where: "bench", scale: 400, at: [0, -4], show: "sway", left: "steel",
+    where: "forge", scale: 400, at: [0, -4], show: "sway", left: "steel",
     parts: [
       {
         id: "sheet", name: "Лист", at: [-226, 62, 0], from: [0, -0.1], sound: "steel",
