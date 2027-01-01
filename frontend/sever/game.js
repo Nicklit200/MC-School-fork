@@ -2787,6 +2787,8 @@ let ducking = 0;
 // too late, must not bring him to his knees among them.
 function duck(at) {
   ducking = 0;
+  // He has found the button: nobody has to point at it any more.
+  if (!slowed) { bubble.calm(); $("sneak").classList.remove("glow"); }
   if (!skill.rolls(s)) { play("click"); return setSneak(!sneaking); }
   if (twice(at) && !placing) { setSneak(false); return dive(); }
   play("click");

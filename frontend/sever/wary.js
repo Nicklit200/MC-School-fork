@@ -10,7 +10,7 @@ const { sin, cos, atan2, hypot, min, max, ceil } = Math, gap = (a, b) => hypot(a
 // FAR: whom he reckons with. HUNT: so far he goes for somebody who knows nothing of him. SLIPS: this part of their blows still gets him when he
 // steps back from them, and from the quick ones there is no stepping back. MOST:
 // more than this part of his health he does not risk, EASY: and for so little of it he does not go down on his knees.
-export const FAR = 7.5, HUNT = 12, SLIPS = 0.35, MOST = 0.5, EASY = 0.1;
+export const FAR = 7.5, HUNT = 12, SLIPS = 0.35, MOST = 0.5, EASY = 0.05;
 // What a fight against all of these would cost him, by and large: how long he needs for one after the other, and what those who are still on
 // their feet do to him meanwhile. blow, beat: what one of his takes off and how long it lasts, shell: out of a hundred so much never arrives.
 export function cost(list, blow, beat, shell = 0) {
@@ -40,7 +40,8 @@ export function createWary(g) {
   function fight(list) {
     const f = list.reduce((a, o) => (g.dist(o) < g.dist(a) ? o : a)), d = g.dist(f);
     if (g.sneaking) g.setSneak(false);
-    if (d > 4.2 && !g.way?.back && list.every((o) => g.dist(o) > 4.2)) return false;
+    // Whoever follows him he goes for, rather than have him at his back all the time. Is there no getting at him he lets him be until he is near.
+    if (d > 4.2 && !g.way?.back && g.time - (f.met ??= g.time) > 8) return false;
     // The blow has begun: now nobody can take it back any more, and right after it is the moment. As long as somebody only takes aim he lets
     // him come, unless that one stands on his toes already. From a quick one nobody gets away like that: against him only blow after blow helps.
     const close = list.filter((o) => !quick(o) && g.dist(o) < reach(o.spec) + 1.2), begun = close.some((o) => o.act > 0 && o.act < 0.5), aims = close.filter((o) => !o.act && o.aim > 0);

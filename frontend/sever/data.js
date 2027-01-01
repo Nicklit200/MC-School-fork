@@ -507,7 +507,7 @@ export const FOES = {
   runner: { name: "Бегун", hp: 30, speed: 3.7, hit: 10, sight: 8.5, ear: 2.6, delay: 1.1, size: 0.96, xp: 18, loot: { cloth: 0.4, bandage: 0.45, tape: 0.2 } },
   heavy: { name: "Громила", hp: 240, speed: 1.1, hit: 34, sight: 6.5, delay: 1.9, size: 1.24, xp: 32, loot: { bolts: 0.5, nails: 0.5, tape: 0.35, can: 0.35, powder: 0.4, gasket: [1, 2, 0.2] } },
   boss: { name: "Смотритель", hp: 620, speed: 1.75, hit: 34, sight: 9, delay: 1.7, size: 1.45, xp: 90, loot: { med: 1, tape: 1, bolts: 1, can: 1 } },
-  wolf: { name: "Волк", hp: 34, speed: 4, hit: 7, sight: 7, delay: 1.2, size: 1, xp: 16, animal: true, loot: { meat: 1, hide: 1 } },
+  wolf: { name: "Волк", hp: 22, speed: 4, hit: 7, sight: 7, delay: 1.2, size: 1, xp: 16, animal: true, loot: { meat: 1, hide: 1 } },
   // The big places. Without armour a few blows are enough.
   farmer: { name: "Фермер", hp: 60, speed: 1.6, hit: 16, sight: 7, delay: 1.35, size: 1, xp: 20, loot: { nails: 0.3, rope: 0.25, apple: [1, 1, 0.3], corn: [1, 1, 0.25], cloth: 0.25, rubber: [1, 1, 0.12], seeds: [1, 1, 0.1] } },
   citizen: { name: "Горожанин", hp: 75, speed: 1.9, hit: 19, sight: 8, delay: 1.25, size: 1, xp: 24, loot: { cloth: 0.3, tape: [1, 1, 0.18], nails: 0.2, can: [1, 1, 0.14], choco: [1, 1, 0.12], bandage: [1, 1, 0.15], bulb: [1, 1, 0.06] } },
@@ -583,13 +583,13 @@ export const CHAPTERS = [
   { title: "Заселение", part: "Один", story: "Вы очнулись у разбитой машины. Рядом кто-то шевелится.", steps: [
     { say: "Как же болит голова... Где я?", tasks: [t("open:truck", 1, "Открыть багажник машины", "truck")] },
     { say: "Бита! Уже спокойнее.", tasks: [t("equip:weapon", 1, "Вооружиться битой", "bag")] },
-    { say: "Он поднимается... Надо бить первым.", tasks: [t("kill", 1, "Убить зомби", "foe", { fresh: true })] },
+    { say: "Он поднимается... Ударил и сразу назад.", tasks: [t("kill", 1, "Убить зомби", "foe", { fresh: true })] },
     // Whatever he gathered before counts too: with the automatic mode the yard can be empty when the task comes.
     { tasks: [t("get:berry", 3, "Собрать ягоды", "bush")] },
     { tasks: [t("eat", 1, "Съесть ягоды", "bag", { fresh: true })] },
   ] },
   { title: "Порядок дома", story: "За деревьями стоит брошенный дом. Стены ещё держатся, но две из них сломаны.", steps: [
-    { tasks: [t("house", 1, "Осмотреть дом", "house"), t("kill:home", 1, "Зачистить дом", "foe")] },
+    { tasks: [t("house", 1, "Осмотреть дом", "house"), t("kill:home", 1, "Убрать зомби у дома, лучше тихо", "foe")] },
     { say: "Тут можно жить. Но сперва порядок.", tasks: [t("open:chest", 1, "Осмотреть полку", "chest")] },
     { tasks: [t("get:stone", 3, "Собрать известняк", "pebble"), t("get:log", 3, "Собрать брёвна", "stick"), t("get:fiber", 4, "Собрать волокно", "grass")] },
   ] },
@@ -610,7 +610,7 @@ export const CHAPTERS = [
   ] },
   { title: "Шорох в бору", story: "Ночью из бора доносились шаги. Много шагов.", steps: [
     { tasks: [t("craft:spear", 1, "Сделать копьё", "craft:spear")] },
-    { tasks: [t("kill:1", 6, "Убить заражённых в бору", "foe:1", { fresh: true }), t("open:crate", 2, "Обыскать ящики", "crate:1", { fresh: true })] },
+    { say: "Их много. Буду брать по одному, со спины.", tasks: [t("kill:1", 6, "Убить заражённых в бору", "foe:1", { fresh: true }), t("open:crate", 2, "Обыскать ящики", "crate:1", { fresh: true })] },
     { say: "Перебью всех в тумане, и откроется путь дальше.", tasks: [t("clear:bor", 16, "Очистить дорогу до Соснового бора", "road:bor")] },
   ] },
   { title: "Ржавая жила", story: "Для брони и рации нужно железо. Его много в старом карьере.", steps: [

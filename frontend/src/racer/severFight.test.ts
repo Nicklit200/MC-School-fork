@@ -6,7 +6,11 @@ import { measure } from '../../sever/tools/fighter.js'
 // @ts-ignore: plain JS game module
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
-import { ITEMS } from '../../sever/data.js'
+import { FOES, ITEMS } from '../../sever/data.js'
+// @ts-ignore: plain JS game module
+import * as quiet from '../../sever/stealth.js'
+// @ts-ignore: plain JS game module
+import { LANDS } from '../../sever/wild.js'
 
 // How hard a fight is: a robot with the eyes and the thumbs of a player fights in the real game without a picture. Only the renderer is
 // made of paper, and nobody loads the pictures of the big places.
@@ -52,20 +56,188 @@ beforeAll(async () => {
   s = g.s
   g.items = ITEMS
   s.look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: 'Робот' }
-  Object.assign(s, { step: 99, trips: 5 })
-  Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, kill: 1, house: 1, 'once:roll': 1, 'once:sly': 1, 'once:zipgun': 1, 'once:two': 1, 'open:chest': 1 })
-  g.arrive(1)
-  if (g.panel.mode) g.panel.close(true)
-  // An open field: neither trees nor walls.
-  if (!process.env.WOOD) Object.assign(g.world, { blocked: () => false, between: () => null, inHouse: () => false, path: () => [], edge: 90 })
-  if (!process.env.WOOD) g.world.objects.length = 0
-}, 60000)
+}, 180000)
+
+// Out of the yard into the wood, and there an open field: neither trees nor walls.
+let out = false
+function field(open = true) {
+  if (!out) {
+    out = true
+    Object.assign(s, { step: 99, trips: 5 })
+    Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, kill: 1, house: 1, 'once:roll': 1, 'once:sly': 1, 'once:zipgun': 1, 'once:two': 1, 'open:chest': 1 })
+    g.arrive(1)
+    if (g.panel.mode) g.panel.close(true)
+  }
+  if (!open) return
+  Object.assign(g.world, { blocked: () => false, between: () => null, inHouse: () => false, path: () => [], edge: 90 })
+  g.world.objects.length = 0
+}
+const DT = 1 / 30, $ = (q: string) => document.querySelector(q) as HTMLElement
+const run = (sec: number, each?: () => unknown) => { for (let t = 0; t < sec - 1e-9; t += DT) { g.update(DT); if (each?.()) return t + DT } return null }
+const empty = () => { for (const f of g.foes.splice(0)) f.g.removeFromParent() }
+
+describe('Sever quiet work: the rules', () => {
+  const foe = (k: string, o = {}) => ({ x: 0, z: 0, dir: 0, hp: FOES[k].hp, spec: FOES[k], alert: false, act: 0, ...o })
+
+  it('takes one of the many at once, and the stronger he is the less', () => {
+    expect(['walker', 'runner', 'farmer', 'citizen'].map((k) => quiet.takes(foe(k)))).toEqual(['walker', 'runner', 'farmer', 'citizen'].map((k) => FOES[k].hp))
+    expect(['heavy', 'cop', 'riot'].map((k) => quiet.takes(foe(k)))).toEqual([144, 126, 108])
+    expect(['soldier', 'brute'].map((k) => quiet.takes(foe(k)))).toEqual([87, 160])
+    expect([quiet.takes(foe('boss'), false, true), quiet.takes(foe('zero'))]).toEqual([62, 130])
+    // With nothing but his hands half of it.
+    expect([quiet.takes(foe('walker'), true), quiet.takes(foe('heavy'), true)]).toEqual([20, 72])
+  })
+
+  it('works from behind and from the side, not from before him, and not when he has noticed', () => {
+    const at = (x: number, z: number, o = {}) => quiet.ready(foe('walker', o), { x, z })
+    expect([at(0, -1.5), at(1.5, 0), at(-1.5, 0), at(0, 1.5), at(0.5, 1.4)]).toEqual([true, true, true, false, false])
+    expect([at(0, -1.5, { alert: true }), at(0, -1.5, { act: 0.2 }), at(0, -1.5, { sleep: true }), at(0, -1.5, { hp: 0 })]).toEqual([false, false, false, false])
+  })
+
+  it('lets him come as near as his blow reaches, from behind and from the side, whatever he holds and whoever it is', () => {
+    for (const [k, spec] of Object.entries(FOES) as [string, any][]) {
+      if (spec.timid) continue
+      for (const [x, z] of [[0, -1], [1, 0], [-1, -0.2]]) expect(quiet.eyes(foe(k), { x, z }, true), k).toBeLessThan(1.45 + spec.size * 0.45 - 0.3)
+      // Before his eyes he has to keep clear of him, and upright he is seen from far away.
+      expect(quiet.eyes(foe(k), { x: 0, z: 1 }, true), k).toBeGreaterThan(2)
+      expect(quiet.eyes(foe(k), { x: 0, z: 1 }, false), k).toBe(spec.sight)
+    }
+  })
+
+  it('finds no ring in which everybody looks at everybody: those who stand together look about the same way', () => {
+    const turned = (a: number) => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)))
+    for (let n = 0; n < 40; n++) {
+      const list = Array.from({ length: 3 }, (_, i) => foe('walker', { x: 6 + Math.sin(i * 2.1) * 1.5, z: 4 + Math.cos(i * 2.1) * 1.5, home: {} })) as any[]
+      quiet.muster(list, [0, 0])
+      for (const a of list) for (const b of list) expect(turned(a.dir - b.dir)).toBeLessThan(0.95)
+      // So at least one of them can be reached from behind without one of the others looking on.
+      expect(list.some((f) => list.every((o) => { const x = f.x - Math.sin(f.dir) * 1.5, z = f.z - Math.cos(f.dir) * 1.5; return o === f || Math.hypot(x - o.x, z - o.z) > quiet.eyes(o, { x, z }, true) }))).toBe(true)
+    }
+  })
+
+  it('turns round now and then, and slowly enough to wait for it', () => {
+    const f = foe('walker', { home: { x: 0, z: 0 }, guard: true, think: 1 }) as any
+    let was = f.dir, most = 0, all = 0, still = 0
+    for (let t = 0; t < 240; t += DT) { const go = quiet.stroll(f, DT); if (go) { f.x += go[0] * 0.57 * DT; f.z += go[1] * 0.57 * DT } const d = Math.abs(Math.atan2(Math.sin(f.dir - was), Math.cos(f.dir - was))); most = Math.max(most, d / DT); all += d; if (!d && !go) still += DT; was = f.dir }
+    expect(most).toBeLessThan(1.3)
+    // He does turn, and most of the time he stands.
+    expect(all).toBeGreaterThan(6)
+    expect(still).toBeGreaterThan(100)
+  })
+})
+
+describe('Sever beginning of the game', () => {
+  it('goes well with the bat out of the car: one stands up before him, the other one at the house he takes from behind', () => {
+    vi.spyOn(Math, 'random').mockImplementation(luck)
+    expect([s.zone, s.trips, s.gear.weapon]).toEqual([0, 0, null])
+    while (g.panel.mode) g.panel.close(true)
+    s.gear.weapon = s.truck[0]
+    s.truck[0] = null
+    s.count['equip:weapon'] = 1
+    g.changed()
+    g.setAuto(true)
+    const first = run(40, () => s.kills > 0)
+    expect(first).not.toBeNull()
+    expect(s.hp).toBeGreaterThan(55)
+    // Then he comes to the house.
+    const [other] = g.foes
+    g.setAuto(false)
+    Object.assign(s, { x: other.x + 5, z: other.z + 6, hp: 100 })
+    g.unstick(s)
+    expect(other.alert).toBe(false)
+    let n = 0
+    g.setAuto(true)
+    run(60, () => { if (process.env.DEBUG && !(n++ % 20)) console.log(s.x.toFixed(1), s.z.toFixed(1), g.auto, $('#sneak').className, s.hp, g.job?.o?.t, g.way && g.way.list.length, other.alert, other.x.toFixed(1), other.z.toFixed(1), other.dir.toFixed(1), other.hp); if (!g.auto) g.setAuto(true); return s.kills > 1 })
+    expect([s.kills, s.hp > 50]).toEqual([2, true])
+    expect(s.count.quiet || 0).toBeGreaterThanOrEqual(1)
+    g.setAuto(false)
+    vi.restoreAllMocks()
+  }, 120000)
+})
+
+describe('Sever quiet work in the game', () => {
+  const stage = (o: any = {}) => { field(); empty(); dressed(); Object.assign(s, { x: 0, z: 0, l: 0, hp: 100, food: 90, water: 90, xp: 0 }); s.gear.weapon = o.hand === null ? null : { k: o.hand || 'axe', n: 1, w: 40 }; s.gear.gun = null; if (o.knife) s.gear.knife = { k: 'knife', n: 1 }; g.setSneak(false); g.setAuto(false); g.changed(); run(7) ; s.hp = 100; $('#floats').querySelectorAll('span').forEach((e) => e.remove()) }
+  // Somebody before the hero who looks away from him.
+  const foe = (k: string, x = 0, z = 1.7, dir = 0) => { const f = g.spawn(k, x, z, { guard: true }); Object.assign(f, { dir, look2: dir, watch: dir, think: 99 }); return f }
+  const said = () => [...document.querySelectorAll('#floats span')].map((e) => e.textContent)
+  const stab = () => { g.setSneak(true); run(0.2); g.attack(); run(0.5) }
+
+  it('one blow, whatever he holds: nobody hears it, the blade does not suffer, and it brings half as much again', () => {
+    for (const hand of ['axe', 'pick', 'bat', 'spear', 'sledge']) {
+      stage({ hand })
+      const f = foe('walker'), near = foe('walker', 1.2, 2.2), far = foe('walker', -1.8, 2.2)
+      stab()
+      expect([g.foes.includes(f), near.alert, far.alert], hand).toEqual([false, true, false])
+      expect([s.gear.weapon.w, s.xp, s.hp], hand).toEqual([40, Math.round(FOES.walker.xp * 1.5), 100])
+      expect(said()).toContain('Тихо')
+    }
+  })
+
+  it('shows that it can be done: a blade over his head and the same one on the button, and only then', () => {
+    stage()
+    g.setSneak(true)
+    const f = foe('walker', 0, 4), sign = () => { run(0.1); g.animate(0.01); return [$('#hit').classList.contains('sly'), !$('#blade').hidden] }
+    expect(sign()).toEqual([false, false])
+    f.z = 1.7
+    expect(sign()).toEqual([true, true])
+    // He turns round to him.
+    f.dir = f.look2 = Math.PI
+    expect(sign()).toEqual([false, false])
+    f.alert = false
+    f.dir = f.look2 = 0
+    expect(sign()).toEqual([true, true])
+    // Whoever stands up behind him is heard at once.
+    g.setSneak(false)
+    run(0.5)
+    g.setSneak(true)
+    expect([f.alert, ...sign()]).toEqual([true, false, false])
+  })
+
+  it('only hurts whoever is strong, who reels then, and without a blade half of it', () => {
+    const left = (k: string, o = {}) => { stage(o); const f = foe(k); stab(); return [f.spec.hp - f.hp, f.stun > 0, f.alert] }
+    expect(left('heavy')).toEqual([144, true, true])
+    expect(left('boss')).toEqual([62, false, true])
+    expect(left('walker', { hand: null })).toEqual([20, true, true])
+    // The knife at his belt does as well, and it does not break by this.
+    stage({ hand: null, knife: true })
+    const f = foe('walker')
+    stab()
+    expect([g.foes.includes(f), s.gear.knife?.k]).toEqual([false, 'knife'])
+  })
+
+  it('tells him once how it is done, at the button for it', () => {
+    stage()
+    delete s.count['once:sly']
+    const f = foe('walker', 0, 6)
+    run(0.5)
+    g.animate(0.01)
+    expect([s.count['once:sly'] === 1 || !f.g.visible, quiet.HINT.length <= 48]).toEqual([true, true])
+  })
+})
 
 describe('Sever fights', () => {
   // FIGHTS=20 OUT=file: the whole table, as it stands in the report.
   const N = +(process.env.FIGHTS || 0)
+  it('one with an axe is work, two are death for whoever only stands there, and a good weapon changes everything', () => {
+    field()
+    vi.spyOn(Math, 'random').mockImplementation(luck)
+    const go = (kinds: string[], k: string, manner: string, n = 4) => { dressed(); dice = 7; const gun = ITEMS[k].slot === 'gun'; return measure(g, n, { kinds, hand: gun ? null : k, gun: gun ? k : null, manner }) }, W = 'walker'
+    const one = go([W], 'axe', 'stands')
+    expect([one.blows, one.won]).toEqual([7, 100])
+    expect([one.lost > 22, one.lost < 50], 'about a third of his health: ' + one.lost).toEqual([true, true])
+    // Whoever steps back in time is hardly touched.
+    expect(go([W], 'axe', 'back').lost).toBeLessThan(13)
+    expect(go([W, W], 'axe', 'stands', 2).won).toBe(0)
+    expect(go([W, W], 'machete', 'stands').lost).toBeLessThan(35)
+    expect(go([W], 'machete', 'stands').blows).toBe(2)
+    expect(go([W, W, W], 'smg', 'stands').lost).toBeLessThan(10)
+    // From behind nobody gets to strike at all.
+    expect(go([W, W], 'axe', 'sly', 3)).toMatchObject({ won: 100, lost: 0, blows: 0 })
+    vi.restoreAllMocks()
+  }, 180000)
   it.runIf(N > 0)('measures the whole table', () => {
     const rows: string[] = [], T0 = Date.now()
+    field()
     vi.spyOn(Math, 'random').mockImplementation(luck)
     const teams: Record<string, string[]> = JSON.parse(process.env.TEAMS || 'null') || { one: ['walker'], two: ['walker', 'walker'], three: ['walker', 'walker', 'walker'], runner: ['runner'], heavy: ['heavy'], soldier: ['soldier'] }
     const arms = (process.env.ARMS || 'fist,axe,bat,nailbat,machete,zipgun,pistol,smg').split(','), manners = (process.env.HOW || 'stands,back,clumsy,sly').split(',')
@@ -89,6 +261,7 @@ describe('Sever fights', () => {
   it.runIf(W > 0)('measures how he gets on by himself in the wood', async () => {
     vi.spyOn(Math, 'random').mockImplementation(luck)
     const rows: string[] = []
+    field(false)
     for (let n = 0; n < W; n++) {
       await new Promise((r) => setTimeout(r, 20))
       dice = 100 + n * 977

@@ -90,7 +90,7 @@ export function createStealth(g) {
     if (g.busy || g.fights || !s.count.kill || !g.reach()) return;
     if (!g.foes.some((f) => !f.spec.animal && !f.alert && !f.sleep && !g.hidden(f) && f.g.visible && g.dist(f) < 8.5 && g.dist(f) > 3 && g.onScreen(f) && !g.parted(f))) return;
     s.count["once:sly"] = 1;
-    g.hint(HINT, 6);
+    g.hint(HINT, 5);
   }
   return {
     prey,
