@@ -118,7 +118,8 @@ describe('Sever siege: where they stand and how long it holds', () => {
       // A heap and no line: the first ones stand at the bars, in the middle, and the next ones behind them before the ends are full.
       expect([list[0].row, Math.abs(list[0].u) < 0.3]).toEqual([0, true])
       if (!q.gate) expect(list.slice(0, 8).some((p: any) => p.row > 0)).toBe(true)
-      expect(list.some((p: any) => p.slit)).toBe(true)
+      // Through a gate of steel nobody gets his arms.
+      expect(list.some((p: any) => p.slit)).toBe(!(lvl === 3 && q.gate))
     })
   })
   it('gathers them at one or two places and at a gate, and everybody has a place', () => {
@@ -133,6 +134,8 @@ describe('Sever siege: where they stand and how long it holds', () => {
     }
     // Only where somebody fits, and where he can get at them.
     expect(S.gather(5, (i: number) => (i === 4 ? 9 : 0), () => 0.7, dice(3))).toEqual([[4, 5]])
+    expect(S.gather(5, (i: number) => (i === 4 ? 9 : 0), () => 0, dice(3))).toEqual([[4, 5]])
+    expect(S.gather(5, () => 0, () => 1, dice(3))).toEqual([])
   })
   it('wears a fence down within some minutes and not within seconds, and the better it is the slower', () => {
     const holds = (lvl: number, n: number) => 1 / S.pressure(lvl, n)
@@ -233,6 +236,11 @@ describe('Sever siege in the game', () => {
     expect(door.d.barred).toBe(false)
     run(9)
     expect(inHouse()).toBe(1)
+    // A new start of the page does not mend it.
+    g.load(false, false); run(0.2)
+    const same = g.siege.fronts.find((o: any) => o.d?.id === door.d.id)
+    expect([!!same.d.broke, !!same.d.barred, inHouse()]).toEqual([true, false, 1])
+    door.d = same.d
     // When the last one of them has gone it is whole again.
     for (const f of [...mine()]) g.kill(f)
     run(0.3)
@@ -253,6 +261,7 @@ describe('Sever siege in the game', () => {
     expect(mine().reduce((a: number, f: any) => a + f.hp, 0)).toBeLessThan(was - 30)
     // One who is worn out falls back into the house, and comes again when he has got his breath.
     const m = g.siege.guards[0]
+    Object.assign(m, { state: 'out', hp: 100 })
     g.siege.hurt(m, 1e4)
     expect([m.hp, m.state]).toEqual([1, 'back'])
     for (const f of mine().slice(1)) g.kill(f)
@@ -425,7 +434,7 @@ describe('Sever siege in the game', () => {
     yard({ ...home, fence: 1 })
     come(['walker', 'walker'])
     run(1)
-    const b = s.built.find((v: any) => v.mod === 'fence' && v.i === s.siege.spots[0]), all = b.hp
+    const b = s.built.find((v: any) => v.mod === 'fence' && v.i === s.siege.spots[0]), all = inv.fortHp(b, s)
     b.hp = all * 0.9
     for (const f of [...mine()]) g.kill(f)
     const said: string[] = []

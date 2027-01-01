@@ -79,12 +79,13 @@ export const outward = (i) => { const q = LINE[i]; return q.along ? [0, q.z < 0 
 // How far from the middle of the fence the first row stands, and how far one row stands behind the other.
 export const FRONT = 0.47, ROW = 0.46;
 // Where they stand at one piece of it: shoulder to shoulder, the best places first, and who comes later stands behind them. u: how far
-// along, row: 0 stands at the bars. slit: there is a slit before him, at the wall only every second one has one.
+// along, row: 0 stands at the bars. slit: there is a gap before him for his arms: at the wall only every second one has one, and at its gate
+// of steel nobody.
 export function slots(i, lvl) {
   const q = LINE[i], [nx, nz] = outward(i), stone = lvl > 2 && !q.gate, slit = q.half / 2, gap = !stone ? 0.54 : slit < 1 ? slit : slit / 2, far = stone ? q.half - gap : q.half - (q.gate ? 0.3 : 0.5), many = max(1, floor((far * 2) / gap + 0.01) + 1), list = [];
   for (let row = 0; row < 4; row++) for (let k = 0; k < many - (row % 2); k++) {
     const u = (k - (many - 1 - (row % 2)) / 2) * gap, d = FRONT + row * ROW;
-    list.push({ u, row, slit: !row && (!stone || abs(round(u / slit) * slit - u) < 0.01), x: q.x + nx * d + (q.along ? u : 0), z: q.z + nz * d + (q.along ? 0 : u), look: Math.atan2(-nx, -nz) });
+    list.push({ u, row, slit: !row && !(lvl > 2 && q.gate) && (!stone || abs(round(u / slit) * slit - u) < 0.01), x: q.x + nx * d + (q.along ? u : 0), z: q.z + nz * d + (q.along ? 0 : u), look: Math.atan2(-nx, -nz) });
   }
   // A crowd is a heap and no line: first the middle of the first row, then those behind them, and only then its ends.
   return list.sort((a, b) => abs(a.u) + a.row * 1.15 - abs(b.u) - b.row * 1.15);
@@ -92,7 +93,7 @@ export function slots(i, lvl) {
 // Where they gather: at one or two places, and at a gate. room(i): how many of them find room at that piece, near(i): how well he can get at
 // it from inside, and see them, from 0 to 1. Returns [[piece, how many]].
 export function gather(n, room, near, dice = random) {
-  const all = LINE.map((q, i) => ({ i, q, worth: near(i) + dice() * 0.45, many: room(i) })).filter((v) => v.many > 2 && v.worth > 0.45), list = [];
+  const fit = LINE.map((q, i) => ({ i, q, worth: near(i) + dice() * 0.45, many: room(i) })).filter((v) => v.many > 2), good = fit.filter((v) => v.worth > 0.45), all = good.length ? good : fit, list = [];
   // Never two places side by side.
   const add = (gate) => { const v = all.filter((o) => !!o.q.gate === gate && !list.some((w) => hypot(w.q.x - o.q.x, w.q.z - o.q.z) < 11)).sort((a, b) => b.worth - a.worth)[0]; if (v) list.push(v); };
   add(n > 5 || dice() < 0.35);

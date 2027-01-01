@@ -78,11 +78,9 @@ export function createSiege(g) {
     // The pieces they had chosen are still there, or they choose anew. Who comes later goes to the place with the most room.
     if (!places.length || places.some((p) => !built(p.i))) {
       for (const f of list) leave(f);
-      const kept2 = q.spots.length && q.spots.every((i) => built(i)) ? q.spots.map((i) => [i, 99]) : choose(list.length);
-      places = kept2.map(([i, m]) => Object.assign(placeAt(i), { want: m }));
+      const old = q.spots.length > 0 && q.spots.every((i) => built(i)), all = old ? q.spots.map((i) => [i, Math.ceil(list.length / q.spots.length)]) : choose(list.length);
+      places = all.map(([i, m]) => { const p = placeAt(i); return Object.assign(p, { want: min(m, p.slots.length) }); });
       q.spots = places.map((p) => p.i);
-      // As many as belong there, and those who are near already first.
-      for (const p of places) { p.want = min(p.want, p.slots.length); if (kept2[0][1] === 99) p.want = Math.ceil(list.length / places.length); }
     }
     for (const f of list) if (!f.siege.slot) {
       if (f.siege.post) leave(f);
@@ -163,15 +161,19 @@ export function createSiege(g) {
     on = first = true;
     latches();
     survey();
+    // A door that had given way before the page went away hangs open still.
+    for (const o of fronts) if (o.d && q.doors[o.d.id] >= 1) { o.d.broke = { x: o.x + o.out[0], z: o.z + o.out[1] }; g.world.latch(o.d, false); }
     const fresh = q.list.filter((v) => !isFinite(v.x)), safe = whole(s);
-    // Who has just come stands where he belongs already, and who was there before the page went away where he was.
+    // Who has just come stands where he belongs already, and who was there before the page went away where he was. Of those who roam the
+    // yard the first one is in sight, the others come later.
+    let far = 4;
     for (const v of q.list) raise(v, isFinite(v.x) ? v : { x: 0, z: 0 });
     for (const f of mine()) if (f.siege.fresh) { const [x, z] = safe ? [0, g.world.edge - 1] : [DOOR[0] + random(), DOOR[1] + 2]; Object.assign(f, { x, z }); }
     assign();
     for (const f of mine()) {
       const v = f.siege, p = v.slot || v.post;
       if (!v.fresh) continue;
-      if (p) Object.assign(f, { x: p.x, z: p.z, dir: p.look }); else { const at = somewhere(f, 9, { x: ARRIVE[0], z: ARRIVE[1] }); Object.assign(f, { x: at.x, z: at.z, dir: random() * 6 }); }
+      if (p) Object.assign(f, { x: p.x, z: p.z, dir: p.look }); else { const at = somewhere(f, min(11, (far += 2.5)), { x: ARRIVE[0], z: ARRIVE[1] }); Object.assign(f, { x: at.x, z: at.z, dir: random() * 6 }); }
       Object.assign(v, { there: !!p, fresh: false });
       f.g.position.set(f.x, g.foot(f), f.z);
       f.home = { x: f.x, z: f.z };
@@ -239,7 +241,7 @@ export function createSiege(g) {
       const a = turned(atan2(s.x - f.x, s.z - f.z) - p.look), far = gap(f, s);
       v.want += ((far < 10 && abs(a) < 1.5 ? ease((10 - far) / 6) : 0) - v.want) * min(1, dt * 2);
       turn(f, p.look + max(-0.5, min(0.5, a)) * v.want, dt * 4);
-      if (!p.slit) fists(f, dt, () => knock(f));
+      if (!p.slit && !p.row) fists(f, dt, () => knock(f));
     // Where the door has gone he only waits for his turn.
     } else { turn(f, p.look, dt * 6); if (!v.front.d?.broke) fists(f, dt, () => knock(f)); }
     return [null, 0];
@@ -275,7 +277,8 @@ export function createSiege(g) {
     if (k) return { ...k, sure: true };
     for (let i = 0; i < 10; i++) {
       const a = random() * 7, d = 2 + random() * 4.5, n = Math.ceil(d / 0.4), x = f.x + sin(a) * d, z = f.z + cos(a) * d;
-      if (!in1 && (!indoors({ x, z }, -1) || g.world.inHouse(x, z))) continue;
+      // Whoever has got in stays in the house, and nobody else strays into it.
+      if (g.world.inHouse(x, z) !== in1 || !indoors({ x, z }, -1)) continue;
       let free = true;
       for (let k = 1; k <= n && free; k++) free = !g.world.blocked(f.x + ((x - f.x) * k) / n, f.z + ((z - f.z) * k) / n, 0.3, "dead");
       if (free) return { x, z };
