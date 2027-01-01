@@ -26,9 +26,8 @@ export function createParts(g) {
     hang('<span class="shine">' + g.art(k) + "</span><h3>" + ITEMS[k].name + "</h3><div><strong>" + sum + " из " + ALL + "</strong>" +
       slots.map(([v, have, fresh]) => '<i class="' + (have ? "have" : "") + (fresh ? " new" : "") + '">' + g.art(v) + "</i>").join("") + "</div>", 5600);
   }
-  // It stands in the yard: that he has to sit on it and ride over the border himself, and where he can get with it from now on. The
-  // mark stands over it until he does.
-  const ready = () => { const open = ZONES.filter((z, i) => isFar(i) && !isBeyond(i) && !lockOf(s, i)).map((z) => z.name); hang('<span class="shine">' + g.art("bike") + "</span><h3>Велосипед готов</h3><div><p>" + (open.length ? "Сядьте на него и выезжайте за зелёную границу. Доедет: " + open.join(", ") : "Осталось очистить дорогу до бора") + "</p></div>", 7600); if (open.length) g.toward?.("bike"); };
+  // It stands in the yard: from now on he rides wherever he goes, and that is how far it gets him.
+  const ready = () => { const open = ZONES.filter((z, i) => isFar(i) && !isBeyond(i) && !lockOf(s, i)).map((z) => z.name); hang('<span class="shine">' + g.art("bike") + "</span><h3>Велосипед готов</h3><div><p>" + (open.length ? "Теперь вы всегда на колёсах. Доедет и туда: " + open.join(", ") : "Теперь вы всегда на колёсах") + "</p></div>", 7600); };
   // A whole big thing of the motorcycle or of the car: a rare stroke of luck, and what it is good for.
   function piece(k) {
     hang('<span class="shine">' + g.art(k) + "</span><h3>" + ITEMS[k].name + "</h3><div><p>Редкая удача: " + (LIE[k].car ? "на «Гром»" : "на мотоцикл") + " встанет целиком</p></div>", 6200);
@@ -40,7 +39,7 @@ export function createParts(g) {
     g.play("clang");
     setTimeout(() => g.play("level"), 260);
     if (got.k === "moto") {
-      setTimeout(() => { if (!g.busy()) hang('<span class="shine">' + g.art("moto") + "</span><h3>Мотоцикл готов</h3><div><p>Увозит 45 ячеек. На дорогу сквозь туман нужна канистра. В гараже к нему делают таран, щитки и ещё пять улучшений</p></div>", 7600); g.toward?.("moto"); }, 500);
+      setTimeout(() => { if (!g.busy()) hang('<span class="shine">' + g.art("moto") + "</span><h3>Мотоцикл готов</h3><div><p>Увозит 45 ячеек. На дорогу сквозь туман нужна канистра. В гараже к нему делают таран, щитки и ещё пять улучшений</p></div>", 7600); }, 500);
       // The mechanic has the first word.
       return void setTimeout(() => g.speak(RUNS), 5000);
     }

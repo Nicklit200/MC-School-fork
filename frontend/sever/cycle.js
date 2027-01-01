@@ -29,7 +29,7 @@ export const owns = (s, k) => (k === "grom" ? runs(s) : !!(k === "moto" ? moto(s
 // Why nothing of his gets him to a place now: "none", he has nothing to ride, "home", it stands in the yard and he is out on
 // foot, "dry", "thirst" and "broken": what he has has no petrol or has to be mended first. "beast" and "car": he has nothing that
 // gets so far, "stable" and "boxed": it stands at home. "tank": the motorcycle has no petrol for a place that only it reaches.
-// "tow": the car has broken down on the way, so first he has to go home. Whether he sits on it already: see afoot().
+// "tow": the car has broken down on the way, so first he has to go home. What he takes of all of it: see mountOf().
 export function grounded(s, place) {
   const far = farOf(place), on = came(s);
   if (towed(s)) return place ? "tow" : "";
@@ -55,31 +55,26 @@ export const needOf = (s, place) => (!farOf(place) || FLEET.some((k) => RANGE[k]
 export const rides = (s) => (owns(s, s.riding) ? s.riding : "");
 // What has come with him on this outing and waits out there for him: the same names, or "".
 export const came = (s) => (!s.zone || towed(s) ? "" : ENGINES.includes(s.cycle?.out) ? s.cycle.out : s.cycle?.out ? "bike" : "");
-// He cannot set out for a place as he is now, but something of his gets there: what he has to sit on first, "feet" when he has to
-// get off, or nothing. Out there whatever he has come on goes with him wherever he goes, so nothing is ever left behind. Only with
-// somebody at his side, whom he leads home, he walks and pushes it.
-export function afoot(s, place) {
+// What he sets out on for a place, by itself: whoever has something to ride never walks any more. At home it is what he sits on, if that
+// gets there, else his bicycle, and where only an engine gets the best one that starts. Out there it is what he has come on, so nothing is
+// ever left behind. Only with somebody at his side, whom he leads home, he walks and pushes it. "" on his own feet.
+export function mountOf(s, place) {
   const on = rides(s);
-  if (s.follow) return "";
-  if (s.zone) { const k = came(s); return k && k !== on ? k : ""; }
+  if (s.follow) return on;
+  if (s.zone) return came(s);
   if (!place || grounded(s, place)) return "";
-  if (on ? RANGE[on] >= farOf(place) && fit(s, on, smooth(s, place)) : !isFar(place)) return "";
-  return steed(s, place) || "feet";
+  // Nobody burns petrol for a way his feet know, unless he sits on it already.
+  return on && carries(s, on, place) ? on : bike(s) || isFar(place) ? steed(s, place) : "";
 }
-export const SIT = { bike: "Сядьте на велосипед", moto: "Сядьте на мотоцикл", grom: "Сядьте в «Гром»", feet: "Бак пуст. Слезьте, туда дойти можно и пешком" };
-export const FORGOT = { bike: "Велосипед забуду!", moto: "Мотоцикл забуду!", grom: "«Гром» тут не брошу!" };
-// The same as the one line on the card of a place. A tap on it leads the mark to what he has to sit on, see toward() in game.js.
-export const lineOf = (s, place) => { const k = afoot(s, place), on = rides(s); return !k ? "" : (s.zone || k === "feet" ? "" : !on ? "Пешком не дойти. " : RANGE[on] < farOf(place) ? "На этом не доехать. " : "Бензина нет. ") + SIT[k]; };
+// Why nothing of his gets there, in one short line.
 export const WHY = {
-  none: "Пешком не дойти: зомби там слишком быстрые. Нужен велосипед", home: "Ваш транспорт стоит дома, вернитесь за ним", dry: "Мотоциклу нужна канистра бензина. Велосипед ездит и без неё",
-  beast: "Туда доедет только мотоцикл или «Гром»", stable: "Туда доедет только мотоцикл или «Гром». Вернитесь за ним домой", tank: "Мотоциклу нужна канистра бензина",
-  empty: "Бак пуст, мотоцикл не заводится. Канистры лежат в багажниках, гаражах и в депо",
-  car: "Туда доедет только «Гром»", boxed: "Туда доедет только «Гром». Он стоит дома, вернитесь за ним", thirst: "«Грому» нужны две канистры бензина", broken: "«Гром» разбит. Почините его в гараже", tow: "«Гром» заглох на дороге. Сначала домой, Михалыч его притащит",
+  none: "Нужен велосипед", home: "Велосипед ждёт дома", dry: "Мотоциклу нужна канистра бензина", beast: "Нужен мотоцикл", stable: "Мотоцикл ждёт дома", tank: "Мотоциклу нужна канистра бензина",
+  empty: "Бак пуст, нужна канистра бензина", car: "Нужен «Гром»", boxed: "«Гром» ждёт дома", thirst: "«Грому» нужны две канистры бензина", broken: "«Гром» разбит. Почините его в гараже", tow: "«Гром» заглох. Сначала домой",
 };
 
 // ---------- the motorcycle ----------
 // s.cycle.out: what he has come on, on this outing, true for the bicycle, "moto" for the motorcycle, "grom" for the car. at: where
-// it stands out there, [x, z, rot]. pick: what he sat on last.
+// it stands out there, [x, z, rot].
 // tank: one canister lasts there and back. 1: it is in the tank and nothing has come of it yet, 2: he is out with it. half: with the
 // canister on its frame, see outfit.js, it is good for a second outing, and the first one is behind him.
 // So neither a lost run nor a new start of the page costs a second one, and back home, however he got there, it is empty.
@@ -92,12 +87,10 @@ export const filled = (s) => s.grom?.tank > 0 || petrol(s) >= CANS;
 // Where every stretch of the way is free nothing is used up, and nothing has to be in the tank for it either.
 export const smooth = (s, place) => place !== null && place !== undefined && !trip(s, s.zone, place).road;
 const fit = (s, k, free) => owns(s, k) && (k === "bike" || (k === "moto" ? free || fuelled(s) : !dead(s) && (free || filled(s))));
-// What he would take if he set out from home now: "grom", "moto", "bike", or "" when nothing of it gets there. His own choice
-// first, then the best one.
-export function steed(s, place = null) {
-  const free = smooth(s, place), can = FLEET.filter((k) => RANGE[k] >= farOf(place) && fit(s, k, free)), { pick } = s.cycle || {};
-  return can.includes(pick) ? pick : can[0] || "";
-}
+// Does this one get him to a place, and does it start?
+const carries = (s, k, place) => RANGE[k] >= farOf(place) && fit(s, k, smooth(s, place));
+// What he takes from home for a place: the bicycle wherever it gets, else the best that starts, or "" when nothing of his gets there.
+export const steed = (s, place = null) => ["bike", ...FLEET].find((k) => carries(s, k, place)) || "";
 const ENGINES = ["moto", "grom"];
 // Why it does not start: "empty", "thirst", "broken", or nothing. Without petrol it still runs as far as every road is free. What
 // he has come on always starts, or he would never get home.
@@ -288,7 +281,7 @@ const whole = (v, top) => Math.min(top, Math.max(0, Math.floor(+v) || 0)), THING
 export function saddle(s) {
   fitted(s);
   const old = !s.cycle || typeof s.cycle !== "object", v = old ? {} : s.cycle, lying = (Array.isArray(v.wrecks) ? v.wrecks : [v.wreck]).filter((w) => w && NEAR.includes(w.zone) && Number.isFinite(w.seed)).filter((w, i, l) => stays(w) || l.slice(0, i).filter((q) => !stays(q)).length < 3).slice(0, 9), has = bike(s), big = moto(s), out = isFar(s.zone) || isFar(s.due), on = big && v.out === "moto" ? "moto" : runs(s) && v.out === "grom" ? "grom" : !!has && !!v.out;
-  s.cycle = { dry: whole(v.dry, 99), had: { ...Object.fromEntries(PARTS.map((k) => [k, old || v.had?.[k] === undefined ? got(s, k) : whole(v.had[k], 99)])), bike: !!has }, ...(Number.isFinite(v.day) ? { day: v.day } : {}), wrecks: lying.map((w) => ({ zone: w.zone, seed: w.seed, look: whole(w.look, LOOKS - 1), ...(w.frame ? { frame: true } : {}), got: THINGS.includes(w.got) ? w.got : w.got ? "no" : "", ...(stays(w) ? { wait: true } : {}) })), out: on, tank: big ? Math.min(2, whole(v.tank, 2)) : 0, ...(big && v.half && v.tank > 0 ? { half: 1 } : {}), ...(FLEET.includes(v.pick) ? { pick: v.pick } : {}), ...(v.drop && s.zone ? { drop: true } : {}), ...(s.zone && spotted(v.at) ? { at: v.at } : {}), parts: null };
+  s.cycle = { dry: whole(v.dry, 99), had: { ...Object.fromEntries(PARTS.map((k) => [k, old || v.had?.[k] === undefined ? got(s, k) : whole(v.had[k], 99)])), bike: !!has }, ...(Number.isFinite(v.day) ? { day: v.day } : {}), wrecks: lying.map((w) => ({ zone: w.zone, seed: w.seed, look: whole(w.look, LOOKS - 1), ...(w.frame ? { frame: true } : {}), got: THINGS.includes(w.got) ? w.got : w.got ? "no" : "", ...(stays(w) ? { wait: true } : {}) })), out: on, tank: big ? Math.min(2, whole(v.tank, 2)) : 0, ...(big && v.half && v.tank > 0 ? { half: 1 } : {}), ...(v.drop && s.zone ? { drop: true } : {}), ...(s.zone && spotted(v.at) ? { at: v.at } : {}), parts: null };
   s.cycle.parts = settle(s, v.parts);
   for (const b of s.built || []) if (b.from && !spotted(b.from)) delete b.from;
   // Who sat on something when the page went away sits on it again.

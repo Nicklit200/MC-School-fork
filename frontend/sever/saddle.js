@@ -109,13 +109,12 @@ export function createSaddle(g) {
       if (abs(o.x - s.x) > 3 || abs(o.z - s.z) > 3 || s.l) continue;
       const f = FEEL[o.t], [, v] = seen(o, s), q = spot(o, 0, clamp(v, -f.long, f.long)), d = hypot(q.x - s.x, q.z - s.z);
       if (d >= bd || (world().place ? world().place.parted(s, q, 0) : apart(s, q))) continue;
-      const box = o.built.store, n = box ? box.filter(Boolean).length : 0, aft = v < -f.long * 0.62, back = !!box && aft && (!!s.zone || n > 0), no = still(s, o.t);
-      // At home the bags are empty, and behind it his hand means what can be hung on it, see outfit.js.
-      const tune = o.t === "moto" && aft && !back && !o.down && !s.zone && !s.wave && !!garageOf(s) && many(s) < KITS.length;
+      // Behind it stands its box, at home as well. What can be hung on the motorcycle his hand means at its front wheel, see outfit.js.
+      const box = o.built.store, n = box ? box.filter(Boolean).length : 0, back = !!box && v < -f.long * 0.62, no = still(s, o.t), tune = o.t === "moto" && v > f.long * 0.62 && !o.down && !s.zone && !s.wave && !!garageOf(s) && many(s) < KITS.length;
       bd = d;
-      best = Object.assign((o.hand ??= { t: "saddle", r: 0.35, size: 1, l: 0, of: o }), back || tune ? spot(o, 0, -0.75) : { x: o.x, z: o.z }, { what: back ? "box" : tune ? "tune" : "sit", gap: d, no });
+      best = Object.assign((o.hand ??= { t: "saddle", r: 0.35, size: 1, l: 0, of: o }), back || tune ? spot(o, 0, back ? -0.75 : 0.75) : { x: o.x, z: o.z }, { what: back ? "box" : tune ? "tune" : "sit", gap: d, no });
       best.label = back ? BOX[o.t] + ": " + n + " из " + box.length : tune ? "Улучшить мотоцикл" : no ? NAME[o.t] + ": бак пуст" : o.down ? "Поднять и сесть" : ON[o.t];
-      best.sub = tune ? "стоит улучшений: " + many(s) + " из " + KITS.length : back || !box ? "" : s.zone ? "сзади " + BOX[o.t].toLowerCase() + ": " + n + " из " + box.length : "";
+      best.sub = tune ? "стоит улучшений: " + many(s) + " из " + KITS.length : back || !box ? "" : "сзади " + BOX[o.t].toLowerCase() + ": " + n + " из " + box.length;
       best.sign = back ? "pack" : tune ? "gears" : o.t;
     }
     return best;
@@ -134,7 +133,7 @@ export function createSaddle(g) {
     const b = o.built;
     if (!s.zone) b.from ||= [b.x, b.z, b.rot || 0];
     take(o);
-    s.riding = s.cycle.pick = on.k;
+    s.riding = on.k;
     const [u] = seen(on.body, s);
     on.side = u < 0 ? -1 : 1;
     show(true);
@@ -214,10 +213,13 @@ export function createSaddle(g) {
     const { k } = on;
     if (k === "moto") { g.play("kick"); g.noise(9); } else g.play("ratchet2");
     g.play("prop", 0.6);
-    if (!s.count["once:saddle"]) { g.note("once:saddle"); g.say("Ведите джойстиком. Слезть: круглая кнопка", 4600); }
     show(true);
+    // Whoever gets on at home wants to go somewhere: the map lies before him. When he closes it he sits there and may ride about.
+    if (!s.zone && !s.wave && !g.hunted(7)) g.whither();
   }
   function rides(dt, dir) {
+    // The first time that he sits on something and has it in his hands.
+    if (!s.count["once:saddle"] && !on.halt) { g.note("once:saddle"); g.say("Ведите джойстиком. Слезть: круглая кнопка", 4600); }
     const { k, body, o } = on, base = FEEL[k], kit = o.built.kit || {}, f = k === "bike" ? { ...base, fast: base.fast * oiled(s) } : kit.spikes ? { ...base, ...STUDS } : base, no = bad(k), w = world();
     if (on.halt) dir = null;
     const pull = dir ? { ...dir, k: min(1, g.pull()) } : null, v0 = body.v, got = ride(body, pull, dt, f, no), limit = w.edge + 1.1;
@@ -304,7 +306,8 @@ export function createSaddle(g) {
   }
 
   // ---------- he comes in on it ----------
-  // Where he has come from the border it rolls out the last two metres, then the stick is his. home: a spot in the yard to stop at.
+  // Where he has come from the border it rolls out the last two metres, then the stick is his. home: in his yard he gets off where it has
+  // come to a stop: there is nothing to be done from up there.
   function come(k, start, home) {
     const o = find(k) || lay(k);
     if (!o) return void (s.riding = "");
@@ -324,7 +327,7 @@ export function createSaddle(g) {
     if (!s.zone && homed(k)) o.built.loose = 1;
     take(o);
     s.riding = k;
-    Object.assign(on, { way: "ride", t: 0, lift: 0, tip: 0, y: world().floor(on.body.x, on.body.z, 0) });
+    Object.assign(on, { way: "ride", t: 0, lift: 0, tip: 0, halt: !!home, y: world().floor(on.body.x, on.body.z, 0) });
     on.body.v = coming(run, f);
     keep(o, on.body);
     s.x = on.body.x; s.z = on.body.z; s.l = 0;

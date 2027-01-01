@@ -51,14 +51,16 @@ export function stow(s, k, n = 1, w) {
   arrange(s);
   return n;
 }
-// Something new comes into his hands. At home raw things go straight to the shelves, everything else into the backpack, and
-// what finds no room goes to the other one. Away from home there is only the backpack. Returns how many found no place.
-export function bring(s, k, n = 1, w) {
-  if (!knows(s)) return give(s, k, n, w);
-  const ways = isLoot(k) ? [stow, give] : [give, stow];
-  for (const way of ways) if (n) n = way(s, k, n, w);
-  return n;
-}
+// What he works with outside. The first one he gets stays with him, or he would stand before the next vein without it.
+const WORK = ["axe", "pick", "crowbar"], ARMS = ["weapon", "gun", "knife"];
+const without = (s, k) => WORK.includes(k) && ![s.gear.weapon, s.gear.quick, ...s.bag.slice(0, slotCount(s))].some((o) => o?.k === k);
+const into = (s, ways, k, n, w) => { for (const way of ways) if (n) n = way(s, k, n, w); return n; };
+// Something new that he has made, or that somebody gives him. At home it lies on the shelves among its kind: there he looks for it when he
+// packs. What finds no room there goes into the backpack, and the first axe, pick or crowbar goes there first. Away from home there is only
+// the backpack. Returns how many found no place.
+export const bring = (s, k, n = 1, w) => (knows(s) ? into(s, without(s, k) ? [give, stow] : [stow, give], k, n, w) : give(s, k, n, w));
+// What he has picked in his own yard to eat he keeps on him, everything else goes on to the shelves as well.
+export const pluck = (s, k, n = 1) => (knows(s) && !isLoot(k) ? into(s, [give, stow], k, n) : bring(s, k, n));
 // Something that must not be lost, a prize for example: without any room it lies at home on top of the full shelves.
 export function grant(s, k, n = 1, w) {
   n = bring(s, k, n, w);
@@ -69,8 +71,6 @@ export function grant(s, k, n = 1, w) {
 // What he has in his hands and on his belt. Clothes are no part of it: what he takes off goes to the wardrobe.
 const held = (s) => Object.values(s.gear).filter((o) => o && !WEARS.includes(ITEMS[o.k].slot));
 export const tally = (list) => { const m = {}; for (const o of list) if (o) m[o.k] = (m[o.k] || 0) + o.n; return m; };
-// What he works with outside. The first one he gets stays with him, or he would stand before the next vein without it.
-const WORK = ["axe", "pick", "crowbar"], ARMS = ["weapon", "gun", "knife"];
 // What he takes along when he leaves his door: so much of it stays with him when he comes back.
 export function pack(s) {
   s.took = tally([...held(s), ...s.bag.slice(0, slotCount(s))].filter((o) => o && !isLoot(o.k)));
@@ -82,6 +82,25 @@ export function pack(s) {
 export function spoils(s) { const t = JSON.parse(JSON.stringify(s)); Object.assign(t, { chest: [], closet: [] }); return unload(t).moved; }
 // What he rides has a box: whose it is, and what lies in it.
 export const loads = (s) => ({ bike: s.built.find((b) => b.t === "bike")?.store, moto: s.built.find((b) => b.t === "moto")?.store, grom: runs(s) ? s.truck : null });
+// The same and the boot of the car before it runs, as soon as he has looked into it: everywhere in the yard where something of his can lie.
+export const boxes = (s) => ({ ...loads(s), grom: runs(s) || s.count?.["open:truck"] ? s.truck : null });
+// What he has put into such a box at home himself stays in it when he goes and when he comes back. s.stays says how much of what that is,
+// for every box: what he brings home in it lies there on top of that. fn: what his hand does with the boxes at home.
+export function packed(s, fn) {
+  if (s.zone) return fn();
+  const was = Object.entries(loads(s)).filter(([, l]) => l).map(([id, l]) => [id, l, tally(l)]), got = fn();
+  for (const [id, list, old] of was) {
+    const now = tally(list), own = s.stays?.[id] || {}, out = {};
+    for (const k of Object.keys(now)) {
+      const had = old[k] || 0, mine = Math.min(own[k] || 0, had);
+      // What he takes out is first of all what he has brought.
+      const n = now[k] >= had ? mine + now[k] - had : Math.min(mine, now[k]);
+      if (n) out[k] = n;
+    }
+    if (Object.keys(out).length) (s.stays ||= {})[id] = out; else if (s.stays) delete s.stays[id];
+  }
+  return got;
+}
 export function unload(s, all = false) {
   const moved = {}, list = s.bag, keep = { ...s.took }, lack = new Set();
   let gun = !!s.gear.gun;
@@ -108,11 +127,18 @@ export function unload(s, all = false) {
     if (slot === "gun" && stay) gun = true;
     if (stay < n) away(list, i, n - stay);
   }
-  // Bicycle and motorcycle carry only what he put there on the way.
-  for (const b of s.built) if (b.store) b.store.forEach((o, i) => { if (o) away(b.store, i, o.n, b.t === "moto" ? "moto" : "trunk"); });
-  // So does the car, since it runs. Before that its boot is a box in the yard like any other.
-  if (runs(s)) s.truck.forEach((o, i) => { if (o) away(s.truck, i, o.n, "grom"); });
-  if (!all) delete s.took;
+  // Out of the boxes goes what he has brought in them, and with all of it what he had put there himself as well. The boot of the car is
+  // one of them since it runs, before that it is a box in the yard like any other.
+  for (const [id, box] of Object.entries(loads(s))) {
+    const mine = all ? {} : { ...s.stays?.[id] };
+    box?.forEach((o, i) => {
+      if (!o) return;
+      const stay = Math.min(o.n, mine[o.k] || 0);
+      mine[o.k] = (mine[o.k] || 0) - stay;
+      if (stay < o.n) away(box, i, o.n - stay, { bike: "trunk", moto: "moto", grom: "grom" }[id]);
+    });
+  }
+  if (all) delete s.stays; else delete s.took;
   return { moved: Object.entries(moved), lack: [...lack] };
 }
 export const where = (lack) => (lack.length > 1 ? "в рюкзаке и в багажнике" : lack[0] === "trunk" ? "в багажнике велосипеда" : lack[0] === "moto" ? "в сумках мотоцикла" : lack[0] === "grom" ? "в багажнике «Грома»" : "в рюкзаке");

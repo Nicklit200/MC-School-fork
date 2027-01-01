@@ -246,8 +246,9 @@ export function createCars(g) {
     const drives = c.is.alive && ignite(c);
     show(true);
     for (const f of g.foes) if (f.alert && !f.spec.timid && !String(f.id).startsWith("wave")) { const d = hypot(f.x - s.x, f.z - s.z); if (d > 11 || !!g.world.between(f, s)) { f.alert = false; f.home = { x: f.x, z: f.z }; f.calm = 0; } }
+    // At home he wants to go somewhere: the map lies before him, as on the bicycle, see saddle.js.
+    if (drives) { if (!s.zone && !g.known()) g.drive(); }
     // A word about it at the first quiet moment.
-    if (drives) { if (!s.count["once:wheel"]) { s.count["once:wheel"] = 1; g.say("Ведите джойстиком. За зелёной границей путь", 5200); } }
     else if (!c.is.alive && !s.count["once:seat"] && !g.foes.some((f) => f.alert && hypot(f.x - s.x, f.z - s.z) < 12)) { s.count["once:seat"] = 1; g.say("В машине вас не найдут, если не видели", 5200); }
   }
   function sitting(dt) {
@@ -320,7 +321,7 @@ export function createCars(g) {
     // The stick that has brought him here does not drive off with him at once.
     sat.wait = g.pull() > 0.1 ? WAIT : 0;
     sat.from = { x: c.x, z: c.z, l: 0 };
-    s.riding = s.cycle.pick = "grom";
+    s.riding = "grom";
     if (!s.zone) s.grom.from ||= [c.x, c.z, around(c.rot), homed(s)];
     c.lit = true;
     c.fade = 0;
@@ -332,7 +333,7 @@ export function createCars(g) {
   function board(c) {
     wakeUp(c);
     sat = { c, way: "sit", t: 0, from: { x: c.x, z: c.z, l: 0 }, still: true, hits: 0, since: 0, dir: c.rot, deep: 1, wait: WAIT, pull: null, body: { x: c.x, z: c.z, rot: c.rot, v: 0, w: 0, gear: 1, turn: 0 } };
-    s.riding = s.cycle.pick = "grom";
+    s.riding = "grom";
     if (!s.zone) s.grom.from ||= [c.x, c.z, around(c.rot), homed(s)];
     c.lit = true;
     c.lid = 0;
@@ -357,6 +358,7 @@ export function createCars(g) {
   // How much of it would be in something there.
   const solid = (c) => { const w = g.world, skip = c.thing || c.solid || c, far = w.edge + 1.25; return chassis2([c.m.hw, c.m.hd], (x, z, r) => w.blocked(x, z, r, skip, 0) || max(abs(x), abs(z)) > far - r || (w.inHouse(x, z, 0) && !garaged(s, x, z))); };
   function drive(dt) {
+    if (!s.count["once:wheel"]) { s.count["once:wheel"] = 1; g.say("Ведите джойстиком. За зелёной границей путь", 5200); }
     const { c, body: b } = sat, bad = solid(c), hard = g.world.hard(b.x, b.z, 0);
     // Where there is a runway it may run, and beside it the ground holds it: a place may have a feel of its own.
     const own = s.zone && g.world.place?.plan.feel?.(b, hard), f = own ? { ...AFIELD, ...own } : s.zone ? AFIELD : FEEL.grom;
