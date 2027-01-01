@@ -28,7 +28,7 @@ export const BICYCLE = {
 };
 export const MOTORCYCLE = {
   side: 8.4, range: 56, strafe: 9.5, ease: 0.6, brake: 0.5,
-  start: 104, span: 122, tail: 84, quiet: 60, ear: 46, aside: 3.3, turn: 0.32, meet: 8, wide: 2.5, bend: 13,
+  start: 104, span: 116, tail: 84, quiet: 60, ear: 46, aside: 3.3, turn: 0.32, meet: 8, wide: 2.5, bend: 13,
   ring: 0.76, win: 0.32, late: 0.08, crack: 0.12, rest: 0.42, again: 0.27, claw: 10, fall: 25,
   pull: 0.24, over: 0.25, drift: 7, scrape: 1.6, near: 6.4, legs: 27, breath: [6, 8], beat: [1.15, 0.72], more: 1, posts: [17, 26],
 };
@@ -246,7 +246,7 @@ function behave(run, tell, f, v, feel, dt) {
       if (!w || dz < -6) return;
       // The first of them hears him, or a shot. His cry wakes the others, one after the other, whoever is not too far from him.
       const heard = w.cried === null ? d < feel.ear * (f.lead ? 1 : 0.92) : run.t > w.cried + 0.15 + f.lag * 0.55 && d < feel.ear * 1.12;
-      if (!heard && !f.roused) return;
+      if (!heard && !(run.t > f.roused)) return;
       const first = w.cried === null;
       if (first) w.cried = run.t;
       c.wave = max(c.wave, w.i);
@@ -280,7 +280,7 @@ function behave(run, tell, f, v, feel, dt) {
       // Each of them has his place behind him, one after the other. Whoever is next comes close.
       let j = 0;
       for (const o of run.near) if (o !== f && o.do === "chase" && o.side === f.side && (o === c.turn || (f !== c.turn && o.z > f.z))) j++;
-      const mine = c.turn === f, tz = mine ? -1.7 : -3 - j * 2.1, tx = f.side * (mine ? 1.25 : 1.05 + j * 0.35) + sin(run.t * 2.1 + f.turn) * 0.25, top = pace + feel.near;
+      const mine = c.turn === f, tz = mine ? -1.7 : -3 - j * 2.1, tx = f.side * (mine ? 1.25 : 1.05 + j * 0.35) + sin(run.t * 2.1 + f.turn) * 0.25, top = run.trim?.boost > 0 ? pace * 0.95 : pace + feel.near;
       // As long as he is beside him he keeps his distance, whichever way the hero steers. To his other side he gets behind his back, never through him.
       const level = dz > -1.4 && !mine, wx = level ? clamp((s * 1.75 - dx) * 5, -6, 6) + run.vx : clamp((run.x + tx - f.x) * 2.6, -4.5, 4.5) + run.vx * 0.5, wz = clamp(v + clamp((tz - dz) * 1.9, -5, feel.near), 0, top);
       legs(f, wx, wz, feel.legs, dt);
@@ -347,6 +347,7 @@ function reach(run, tell, f, s, left) {
 // Who comes next, and when. It never gets unfair: nobody reaches for him while something lies right ahead, and two at once only where that belongs.
 function direct(run, v, feel, dt) {
   const c = run.chase, w = c.waves[max(0, c.wave)];
+  if (!w) return;
   c.gap -= dt;
   // Whoever does not get there in time leaves it to the next one.
   if (c.turn && (c.turn.do !== "chase" || c.turn.state === "past" || (c.due -= dt) < 0)) c.turn = null;
@@ -462,7 +463,7 @@ function shot(run, out, tell, id) {
   tell(hit ? "shot" : "miss", f, { dead });
   if (dead && f.look === "bloater") blast(run, out, f);
   const w = c.waves[f.wave];
-  for (const o of run.near) if (o.state !== "down" && o.do === "stand" && !o.slow && hypot(o.x - f.x, o.z - f.z) < run.noisy) { o.roused = true; if (w && w.cried === null) w.cried = run.t + 0.1; }
+  for (const o of run.near) if (o.state !== "down" && o.do === "stand" && !o.slow && hypot(o.x - f.x, o.z - f.z) < run.noisy) { o.roused = min(o.roused ?? 1e9, run.t + 0.2 + o.lag * 0.6); if (w && w.cried === null) w.cried = run.t + 0.2; }
 }
 // Everything that stands or lies in his way, and what it is good for.
 function beside(run, out, tell, feel, m0, x0, dt) {

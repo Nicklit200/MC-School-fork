@@ -140,7 +140,7 @@ function createSign(scene) {
 
 // ---------- the mirror ----------
 // Round, on a thin stalk. A second small camera looks back through it, at every other picture at most and only while there is something to see.
-function createMirror(scene, glass, fov = 54) {
+function createMirror(scene, glass, mild, fov = 54) {
   const size = 176, rt = new T.WebGLRenderTarget(size, size, { depthBuffer: true, samples: 0 }), eye = new T.PerspectiveCamera(fov, 1, 0.12, 60), disc = new T.CircleGeometry(glass.r, 30), uv = disc.attributes.uv;
   // Left is left in a mirror.
   for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
@@ -153,7 +153,7 @@ function createMirror(scene, glass, fov = 54) {
     // busy: somebody is there. At rest it keeps its last picture: an empty road in the fog looks the same for a long time.
     draw(R, scene, busy, gleam, fogHue) {
       if (!R.setRenderTarget || !R.getRenderTarget) return false;
-      if (n++ > 1 && n % (busy ? 2 : 24)) return false;
+      if (n++ > 1 && n % (busy ? (mild ? 3 : 2) : 24)) return false;
       const old = R.getRenderTarget(), was = gleam?.uniforms.size.value;
       m.getWorldPosition(A);
       eye.position.set(A.x, max(0.5, A.y + 0.05), A.z);
@@ -176,8 +176,8 @@ function createMirror(scene, glass, fov = 54) {
 
 // ---------- all of it ----------
 // hand: makes one of his hands, see fog.js. bike: what he sits on, handlebar.js or cockpit.js: glass says where its mirror is.
-export function createRide({ scene, cam, feel, soft, hand, bike, gun = null, steady = false, mild = false }) {
-  const engine = !!feel.engine, bits = createBits(scene), mirror = createMirror(scene, bike.glass), crows = createCrows(scene, mild ? 8 : 13), wind = createWind(cam, mild ? 9 : 16), post = createSign(scene);
+export function createRide({ scene, cam, feel, soft, hand, bike, gun = null, steady = false, mild = false, play = () => {} }) {
+  const engine = !!feel.engine, bits = createBits(scene), mirror = createMirror(scene, bike.glass, mild), crows = createCrows(scene, mild ? 8 : 13), wind = createWind(cam, mild ? 9 : 16), post = createSign(scene);
   let mob = null, lastM = 0, lean = 0, hit = 0, hitAt = 1, jerk = 0, fear = 0, down = null, looks = false, clock = 0, watcher = null, wolves = null, rush = 0, pedal = 0;
   // His arms with the elbow: they are only there for a blow.
   const arms = Object.fromEntries(SIDES.map((s) => {
@@ -491,14 +491,14 @@ export function createRide({ scene, cam, feel, soft, hand, bike, gun = null, ste
       const dz = q.at - run.m;
       if (q.done || dz > (q.k === "wolves" ? feel.speed * 2.5 : feel.appear * 1.1)) continue;
       if (!q.on) { q.on = true; if (q.k === "crows") crows.sit(run.x * 0.4, -q.at, q.side); else if (q.k === "watcher") watch(q); else pack(q); }
-      if (q.k === "crows") { if (dz < feel.speed * 1.25 && crows.fly()) { q.done = true; q.cry = true; } }
+      if (q.k === "crows") { if (dz < feel.speed * 1.25 && crows.fly()) { q.done = true; play("caw", 1); } }
       else if (dz < -10) q.done = true;
     }
     crows.move(dt, now);
     if (watcher) {
       // He stands in the middle of the way and only looks. Whoever comes near finds nobody there: he goes backwards into the fog.
       const dz = watcher.z - run.m;
-      if (dz < feel.speed * 1.6) watcher.v = min(feel.speed * 1.9, watcher.v + dt * 26);
+      if (dz < feel.speed * 1.6) { if (!watcher.v) play("breath", 0.5); watcher.v = min(feel.speed * 1.9, watcher.v + dt * 26); }
       watcher.z += watcher.v * dt;
       const { r } = watcher, h = sin(now * 1.1) * 0.05;
       r.g.position.set(watcher.x, 0, -watcher.z); r.g.rotation.set(0, atan2(run.x - watcher.x, max(1, dz)), h * 0.5);
@@ -528,5 +528,5 @@ export function createRide({ scene, cam, feel, soft, hand, bike, gun = null, ste
     scene.add(r.g);
     watcher = { r, x: q.side * 1.1, z: q.at, v: 0 };
   }
-  function pack(q) { const list = [0, 0.42, 0.8].map((lag, i) => { const r = beast("wolf"); r.g.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; } }); r.g.rotation.order = "YXZ"; scene.add(r.g); return { r, lag, x: 0, z: q.at - 2 + i * 1.5, v: 10.5 }; }); wolves = { side: q.side, t: 0, list }; }
+  function pack(q) { play("wolf", 0.9, undefined, q.side * 0.7); const list = [0, 0.42, 0.8].map((lag, i) => { const r = beast("wolf"); r.g.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; } }); r.g.rotation.order = "YXZ"; scene.add(r.g); return { r, lag, x: 0, z: q.at - 2 + i * 1.5, v: 10.5 }; }); wolves = { side: q.side, t: 0, list }; }
 }
