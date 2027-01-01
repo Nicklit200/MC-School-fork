@@ -357,6 +357,8 @@ export function createNodes(t) {
   // ---------- what rigview.js asks of it ----------
   tint();
   bag.lay();
+  // Whose lamp is on already shines.
+  if (nodes.some((q) => q.lamp && q.shown >= 1)) t.later(0, () => t.lit(0.4));
   return {
     nodes, bag, tray, go, home, everything, under, whole,
     get focus() { return focus?.id || ""; }, get busy() { return !!flights.length || !!rush || after > 1; }, get row() { return row; }, get thumb() { return null; },
