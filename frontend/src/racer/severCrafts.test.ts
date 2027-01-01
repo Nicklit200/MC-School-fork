@@ -69,8 +69,8 @@ describe('Sever crafts in the game', () => {
   const goods = () => { const m: Record<string, number> = {}, add = (o: any) => { for (const [k, n] of Object.entries(o || {})) m[k] = (m[k] || 0) + (n as number) }; add(stock.tally([...s.chest, ...s.closet, ...s.bag])); for (const b of [...s.built, s.stove]) add(b?.mine?.took); return m }
   const home = (level: number, things: Record<string, number>) => {
     s.chest.length = 0; s.bag.fill(null); s.built.length = 0; s.stove = { t: 'stove' }; s.orders = {}; s.keep = {}
-    // Nobody has learned anything yet: after three clean ones he would not come to the fire any more.
-    for (const k of Object.keys(s.count)) if (k.startsWith('clean:')) delete s.count[k]
+    // Nobody has learned anything yet: after three clean ones, or the tenth time, he would not come to the fire any more.
+    for (const k of Object.keys(s.count)) if (/^(clean|table|before):/.test(k)) delete s.count[k]
     s.estate = { ...START, house: 1, workshop: 1, smeltery: level, carpentry: level }; s.folk = level > 1 ? { smelter: { x: -11, z: -3, rot: 0 }, carpenter: { x: -11, z: 2, rot: 0 } } : {}
     s.built.push({ t: 'furnace', x: -13.7, z: -2.7, rot: 1.57, grade: level - 1 }, { t: 'saw', x: -12.8, z: 3.2, rot: 1.57, grade: level - 1 }, ...Array.from({ length: 6 }, (_, i) => ({ t: 'wardrobe', x: i, z: -14, rot: 0 })))
     lay(things); g.load(); g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
@@ -188,6 +188,43 @@ describe('Sever crafts in the game', () => {
     for (let i = 0; i < 4; i++) { beside('furnace'); delete s.count['clean:ingot']; labor.start(s, 'furnace', 'ingot', 1); g.crafts.open('furnace'); play(good); said.push(s.count['hint:no:smelter'] ? 'said' : undefined) }
     expect(said).toEqual([undefined, undefined, 'said', 'said'])
     expect(s.count['go:smeltery']).toBe(4)
+  })
+  it('goes faster with every go, and from the fifth one on he stands in the window again from which he came, one tap from the next', () => {
+    for (const [t, k, things] of [['furnace', 'ingot', { iron: 40, log: 40 }], ['saw', 'plank', { log: 60 }]] as const) {
+      const once = (times: number) => {
+        home(1, things)
+        for (const q of Object.keys(s.count)) if (/^(go:|by:)/.test(q)) delete s.count[q]
+        // So often he has done it already, and not one of them was clean: three of those would do it as well.
+        Object.assign(s.count, { ['table:' + k]: times, ['by:' + k]: times * 5, 'go:smeltery': times, 'go:carpentry': times })
+        beside(t)
+        g.panel.open('craft', { tab: t, recipe: k, times: 5 })
+        ;(document.querySelector('[data-op="make"]') as HTMLButtonElement).click(); go()
+        const sec = play(good)
+        expect([s.count['table:' + k], g.crafts.on, g.job], k).toEqual([times + 1, false, null])
+        return { sec, mode: g.panel.mode, won: document.querySelector('.plan .won')?.textContent, more: (document.querySelector('[data-op="make"]') as HTMLButtonElement)?.disabled }
+      }
+      const [third, seventh, ninth] = [once(2), once(6), once(8)]
+      expect(seventh.sec, k + ' the third time ' + third.sec.toFixed(1)).toBeLessThan(third.sec * 0.86)
+      expect([third.mode, third.won]).toEqual([null, undefined])
+      expect([seventh.mode, seventh.more, seventh.won]).toEqual(['craft', false, expect.stringMatching(ITEMS[k].name + ': [56]')])
+      // From now on without him.
+      expect([ninth.won, document.querySelector('.knack')?.textContent]).toEqual([ITEMS[k].name + ': дальше сразу', 'Освоено'])
+      const had = s.chest.reduce((a: number, o: any) => a + (o?.k === k ? o.n : 0), 0)
+      ;(document.querySelector('[data-op="make"]') as HTMLButtonElement).click()
+      expect([g.crafts.on, g.panel.mode, s.chest.reduce((a: number, o: any) => a + (o?.k === k ? o.n : 0), 0)]).toEqual([false, 'craft', had + 1])
+      g.panel.close(true)
+    }
+  })
+  it('makes what is left at once, when his hands know it in the middle of a long row', () => {
+    home(1, { iron: 60, log: 60 })
+    Object.assign(s.count, { 'table:ingot': 8, 'by:ingot': 40, 'go:smeltery': 8 })
+    beside('furnace')
+    labor.start(s, 'furnace', 'ingot', 23)
+    expect(g.crafts.open('furnace')).toBe(true)
+    play(good)
+    // One go of ten, and the other thirteen are there when he looks up: with one on top for every five.
+    expect([labor.mineOf(s, 'furnace'), s.count['table:ingot'], s.chest.reduce((a: number, o: any) => a + (o?.k === 'iron' ? o.n : 0), 0)]).toEqual([null, 10, 60 - 46])
+    expect(s.chest.reduce((a: number, o: any) => a + (o?.k === 'ingot' ? o.n : 0), 0)).toBeGreaterThanOrEqual(23 + 2)
   })
   it('stands at the great smeltery and the sawmill of the settlement as well', () => {
     for (const [t, k, id, things] of [['smeltery', 'steel', 'smeltery', { ingot: 30, coal: 30 }], ['sawmill', 'oakplank', 'carpentry', { oaklog: 30 }]] as const) {

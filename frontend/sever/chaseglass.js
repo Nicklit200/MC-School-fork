@@ -12,9 +12,9 @@ const ARM = '<svg class="joint" viewBox="0 0 24 24" aria-hidden="true"><path cla
 // A finger that has struck steers again only after so long, if it has stayed on the glass.
 const REST = 0.32;
 
-// say, teach, lose, slowly, shine: what runner.js does with them: a short line, one that is said once, the number that goes off his health, a slow
+// say, teach, lose, slowly: what runner.js does with them: a short line, one that is said once, the number that goes off his health, a slow
 // moment, and the share that lights up.
-export function createGlass({ run, view, box, play, say, teach, lose, slowly, shine, onHurt, engine, mouse }) {
+export function createGlass({ run, view, box, play, say, teach, lose, slowly, onHurt, engine, mouse }) {
   const c = run.chase, ride = view.ride, sides = [-1, 1], el = { "-1": {}, 1: {} }, struck = new Map();
   let blow = 0, tap = false, steps = 0, breath = 0, hoofs = { "-1": 0, 1: 0 }, last = { "-1": null, 1: null }, told = false, rose = false;
   for (const s of sides) {
@@ -75,7 +75,7 @@ export function createGlass({ run, view, box, play, say, teach, lose, slowly, sh
         return true;
       case "claw": ride.grip(s); play("attack", 0.8, undefined, pan * 0.5); play("hurt"); onHurt?.(run.hp); lose(e.n); return true;
       case "wrecked":
-        ride.wreck(f, e.o); play("smash", 0.9, undefined, pan * 0.6); play("die", 1, undefined, pan * 0.6); shine();
+        ride.wreck(f, e.o); play("smash", 0.9, undefined, pan * 0.6); play("die", 1, undefined, pan * 0.6);
         if (abs(f.z - run.m) < 3) { slowly(0.42); teach("wreck", "Прижимайте их к обломкам"); }
         return true;
       case "spent": play("wheeze", 0.7, undefined, pan * 0.5); return true;

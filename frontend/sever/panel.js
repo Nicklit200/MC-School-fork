@@ -27,7 +27,7 @@ import * as rig from "./rig.js";
 import { addTrunk, berthOf } from "./bay.js";
 import { DAY, EATS, TOWN } from "./village.js";
 import { CROWD, MOST, WHO, isHall, unknown } from "./works.js";
-import { has as tabled, mastered, skillLine } from "./table.js";
+import { has as tabled, mastered, readyLine, skillLine } from "./table.js";
 import * as labor from "./labor.js";
 import * as pins from "./pins.js";
 import { lineOf as wearLine, mendWord, share } from "./wear.js";
@@ -157,7 +157,7 @@ export function createPanel(g) {
   // How much of a thing he has, and where. After he has made some the number there jumps.
   const spots = (k) => ({ chest: s.zone ? 0 : sumOf(s.chest, k), bag: sumOf(s.bag, k), closet: s.zone ? 0 : sumOf(s.closet, k), gear: Object.values(s.gear).reduce((a, o) => a + (o?.k === k ? o.n : 0), 0) });
   const have = (k) => { const list = Object.entries(spots(k)).filter(([, n]) => n); return list.length ? '<p class="have">У вас' + list.map(([w, n]) => '<i class="' + (made?.k === k && made.to.includes(w) ? "new" : "") + '" aria-label="' + SPOTS[w][1] + ": " + n + '">' + glyph(SPOTS[w][0]) + n + "</i>").join("") + "</p>" : ""; };
-  const answer = (k) => (made?.k === k ? '<b class="won">Готово' + (made.n > 1 ? ", " + made.n : "") + ": " + (k === "knife" && made.to[0] === "gear" ? "уже на поясе" : SPOTS[made.to[0] || "bag"][1]) + "</b>" : "");
+  const answer = (k) => (made?.k === k ? '<b class="won">' + (made.line ? made.line + "</b>" : "Готово" + (made.n > 1 ? ", " + made.n : "") + ": " + (k === "knife" && made.to[0] === "gear" ? "уже на поясе" : SPOTS[made.to[0] || "bag"][1]) + "</b>") : "");
   // What it takes: how much of it there is, and how much is needed for so many.
   // What is missing comes first, so that he sees at once why the button does nothing.
   const mats = (cost, x = 1, where = source) => '<div class="mats"><div class="head"><span>' + (s.zone ? "Материалы из рюкзака" : "Материалы со склада") + "</span><b>есть / нужно</b></div>" + Object.entries(cost).map(([k, one]) => [k, one * x]).sort(([a, n], [b, m]) => (count(s, a) >= n) - (count(s, b) >= m)).map(([k, n]) => { const own = count(s, k), low = own < n; return '<div class="' + (low ? "short" : "") + '">' + art(k) + "<span>" + ITEMS[k].name + (low && where(k) ? "<small>" + where(k) + afar(s, k) + "</small>" : "") + "</span><b>" + own + " / " + n + "</b></div>"; }).join("") + "</div>";
@@ -234,7 +234,7 @@ export function createPanel(g) {
     return (
       '<section class="plan make"><div class="blue">' + art(recipe) + "<h2>" + it.name + "</h2><small>" + (answer(recipe) || [gradeTag(recipe), stats].filter(Boolean).join(", ")) + "</small>" + where + pin(recipe) + "</div><p" + (it.buff ? ' class="tale"' : "") + ">" + (build ? it.note : about(recipe, true)) + "</p>" + (it.buff ? '<p class="gain">' + glyph(BUFFS[it.buff].icon) + "<b>" + BUFFS[it.buff].name + ", " + it.long / 60 + " минут</b>" + BUFFS[it.buff].note + "</p>" : "") + (!build && tabled(recipe) && !locked && !hasOne(s, recipe) ? skillLine(s, recipe) : "") + mats(r.cost, n) +
       (locked ? '<p class="warn">' + (r.town && !s.town ? "Нужен посёлок: пять жителей." : r.who && !lives(s, r.who) ? "Нужен " + FOLK[r.who].job + ". " + SEEK + "." : !r.at ? "" : built(s, r.at) ? "Сначала улучшите: " + BUILDS[r.at].name.toLowerCase() + ", уровень " + r.lvl + "." : "Сначала постройте дома: " + BUILDS[r.at].name.toLowerCase() + ".") + "</p>" : build && s.zone ? '<p class="warn">Поставить можно только дома.</p>' : "") +
-      (several && !locked ? dial(top) : "") + "<footer>" + btn("make", "<span>" + (done ? "Уже построено" : hasOne(s, recipe) ? "Уже есть" : (g.table?.begun(recipe) || (build || powered(recipe) ? "Собрать" : DO[tab] || "Сделать")) + (n * (r.n || 1) > 1 ? ", " + n * (r.n || 1) : "")) + (!build && !locked && !Object.keys(miss).length && !hasOne(s, recipe) ? "<small>своими руками</small>" : "") + "</span>", "gold wide", !!Object.keys(miss).length || locked || done || hasOne(s, recipe) || (build && (s.zone || s.wave))) + "</footer></section>");
+      (several && !locked ? dial(top) : "") + "<footer>" + btn("make", "<span>" + (done ? "Уже построено" : hasOne(s, recipe) ? "Уже есть" : (g.table?.begun(recipe) || (build || powered(recipe) ? "Собрать" : DO[tab] || "Сделать")) + (n * (r.n || 1) > 1 ? ", " + n * (r.n || 1) : "")) + (!build && !locked && !Object.keys(miss).length && !hasOne(s, recipe) ? "<small>" + (tabled(recipe) && mastered(s, recipe) ? "сразу" : "своими руками") + "</small>" : "") + "</span>", "gold wide", !!Object.keys(miss).length || locked || done || hasOne(s, recipe) || (build && (s.zone || s.wave))) + "</footer></section>");
   }
   // Those who live here, and what is known of the others: a sign of life, but neither a name nor a trade.
   function folk() {
@@ -318,6 +318,7 @@ export function createPanel(g) {
   HELP.unshift(["«Гром»", "Постройте гараж с воротами и закатите туда машину со двора: держите кнопку руки и ведите. Собирают её прямо там, узел за узлом: колёса, двигатель, карбюратор, радиатор, коробку, насос и электрику. В каждый узел идёт мелочь из ящиков, прокладки, клапаны, свечи: ставьте сколько есть и в любом порядке, она останется на месте. Так же собирают и мотоцикл. Если повезёт найти двигатель или колёса целиком, узел готов сразу, а схема двигателя заменит половину его деталей. На поездку сквозь туман уходят две канистры, зато мест 60. В тумане машина давит мелких, а громилы, деревья и камни мнут железо. Если она заглохнет, дальше вы бежите сами, а механик привезёт её домой. Чинят её сталью. Там же вешают таран, броню и всё остальное, для этого нужны механик и гараж 3 уровня"]);
   HELP.unshift(["Сборы", "Перед каждой вылазкой слева лежит всё, что есть дома, по классам: лучшее первым. Линия под вещью показывает, сколько от неё осталось. Одно касание берёт вещь, справа касание возвращает её домой. Коснитесь пустого места, и слева останется только то, что туда подходит. Нож нужен только в тумане: он спасёт от захвата один раз"]);
   HELP.unshift(["Печь и пила", "Металл и доски вы делаете своими руками. У печи тяните рычаг мехов вниз и держите стрелку в золотом, пока руда не расплавится, потом ведите струю по формам. Бревно толкайте через пилу, на сучках медленнее. Медь, сталь и титан просят больше внимания, у каждого дерева тоже свой характер. За чистую работу получается один слиток или одна доска сверху. Начатое подождёт, руда и брёвна не пропадают. Когда у вас живёт шахтёр или плотник, он делает всё это на заказ"]);
+  HELP.unshift(["Мастерство", "Чем чаще вы делаете вещь, тем быстрее идёт дело. С десятого раза, или после трёх раз без ошибок, она готова сразу, без сборки. Так же у печи и у пилы"]);
   HELP.unshift(["Кувырок", "Быстро нажмите «Пригнуться» два раза (X или Ctrl): герой катится туда, куда тянет джойстик, и удар проходит мимо. Когда враг замахивается, вокруг него растёт красный круг. Успейте, пока он не заполнился. Кувырок стоит немного воды и еды: сейчас %WATER и %FOOD. Без сил не получится, поэтому ешьте и пейте. Полторы секунды после кувырка герой не приседает, чтобы лишнее нажатие не мешало в бою"], ["Склад", "Всё, что вы приносите домой, лежит у вас в рюкзаке, пока вы его не разгрузите: кнопка есть на складе и в инвентаре. То, что вы взяли с собой из дома, остаётся при вас. По полкам видно, сколько занято. Подойдите к любой: круглые кнопки покажут только материалы, оружие, еду или одежду. Чтобы взять вещь, коснитесь её дважды или перетащите. Нет места: поставьте ещё полку"], ["Костёр", "Подойдите и нажмите кнопку с огнём. Нужно сырое мясо и любое бревно, одного хватает на три куска. Жареное сытно и лечит, от сырого плохо"]);
   function dialog() {
     const d = store;
@@ -360,43 +361,44 @@ export function createPanel(g) {
   }
   // What the gold button does: by hand at once, at a station so long as it takes him, see labor.js. Two quick taps are one.
   function make() {
-    const now = performance.now(), quick = now - lately < 260;
+    // What his hands know is there at once, all of it, wherever it is made, and he may tap as fast as he can.
+    const k = recipe, sure = (tabled(k) || labor.played(tab, k)) && mastered(s, k), now = performance.now(), quick = now - lately < (sure ? 120 : 260);
     lately = now;
     if (quick) return;
     if (hand) return void (hand = null);
-    const k = recipe, n = RECIPES[k] && many(k) ? Math.max(1, Math.min(times, most(s, k) || 1)) : 1;
+    const n = RECIPES[k] && many(k) ? Math.max(1, Math.min(times, most(s, k) || 1)) : 1;
     if (BUILDS[k]) {
       const set = () => { close(); g.place(k); };
       return BUILDS[k].hand ? begin("make", k, 1, labor.handOf(k), set) : set();
     }
     // Everything else he makes himself on the table, part by part: of small things the first one, the others go fast then.
     if (g.table?.has(k)) return g.table.open(k, n);
-    // His hands know it: a few seconds, and it is there, wherever it was made before.
-    if (tabled(k) && mastered(s, k)) return begin("make", k, n, labor.handOf(k), () => { times = Math.max(1, times - 1); return g.craft(k, 1); });
-    if (!WHO[tab]) return begin("make", k, n, labor.handOf(k), () => { times = Math.max(1, times - 1); return g.craft(k, 1); });
-    if (labor.ownOf(k)) { times = 1; return g.toil(tab, k, n); }
-    const was = spots(k), got = g.craft(k, 1);
-    if (got) { finished(k, got, was); render(); fly(); }
+    if (!sure && !WHO[tab]) return begin("make", k, n, labor.handOf(k), () => { times = Math.max(1, times - 1); return g.craft(k, 1); });
+    if (!sure && labor.ownOf(k)) { times = 1; return g.toil(tab, k, n); }
+    const was = spots(k), got = g.craft(k, sure ? n : 1);
+    if (got) { finished(k, got, was, sure ? readyLine(k, got) : ""); render(); fly(); }
   }
   // The answer stays for a moment: how many, and where they lie now.
   let fading = 0;
-  function finished(k, n, was) {
+  function finished(k, n, was, line) {
     const now = spots(k);
-    answered(k, n, Object.keys(now).filter((w) => now[w] > was[w]));
+    answered(k, n, Object.keys(now).filter((w) => now[w] > was[w]), line);
   }
-  function answered(k, n, to) {
-    made = { k, n, to };
+  function answered(k, n, to, line = "") {
+    made = { k, n, to, line };
     clearTimeout(fading);
     fading = setTimeout(() => { made = null; if (["craft", "fire"].includes(mode)) redraw(); }, 2400);
   }
-  // The new thing flies to where it lies now, and the number there jumps.
-  function fly() {
+  // The new thing flies to where it lies now, and the number there jumps. off: [x, y, how wide] it comes from the table, where he has just
+  // seen it.
+  function fly(off) {
     const from = root.querySelector(".blue > .art, .spit i"), to = root.querySelector(".have .new");
     if (!from?.animate || !to || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const el = document.createElement("div"), at = (e, size) => { const r = e.getBoundingClientRect(); return "translate(" + (r.left + r.width / 2) + "px," + (r.top + r.height / 2) + "px) translate(-50%,-50%) scale(" + size + ")"; };
     el.className = "drag";
     el.innerHTML = art(made.k);
     root.append(el);
+    if (off) return void (el.animate([{ transform: "translate(" + off[0] + "px," + off[1] + "px) translate(-50%,-50%) scale(" + off[2] / (el.offsetWidth || 80) + ")" }, { transform: at(to, 0.3), opacity: 0.6 }], { duration: 420, easing: "cubic-bezier(0.5, 0, 0.7, 1)" }).onfinish = () => el.remove());
     el.animate([{ transform: at(from, 0.9) }, { transform: at(from, 1.2), offset: 0.3 }, { transform: at(to, 0.3), opacity: 0.5 }], { duration: 560, easing: "ease-in-out" }).onfinish = () => el.remove();
   }
   // Only the plan anew: the list beside it stays where it is.
@@ -461,8 +463,8 @@ export function createPanel(g) {
     mode = id;
     hand = null;
     sel = tapped = made = null;
-    // He comes back from the table: here he reads that it is ready and where it lies.
-    if (o.made) answered(o.made.k, o.made.n, o.made.to);
+    // He comes back from the table: here he reads that it is ready and where it lies. His next tap counts at once.
+    if (o.made) { answered(o.made.k, o.made.n, o.made.to, o.made.line); since = -1e9; }
     trash = false;
     sift = "all";
     word = "";
@@ -481,6 +483,9 @@ export function createPanel(g) {
     if (id === "look") picked = "", look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: "Выживший", ...s.look };
     root.hidden = false;
     render();
+    // He comes back from his work: the list is where he has left it.
+    if (o.down) { const list = root.querySelector(".list"); if (list) list.scrollTop = o.down; }
+    if (o.made?.from) fly(o.made.from);
     // It takes a moment to knead the land: the finger that opened the map may still be on the glass after that.
     if (id === "map") since = performance.now();
   }

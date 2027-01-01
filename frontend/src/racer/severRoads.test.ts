@@ -378,7 +378,7 @@ describe('Sever roads that get free', () => {
   }
   it('count everybody he gets, whoever it was, and only when he arrives', () => {
     const s = {}
-    expect(runs.map(total)).toEqual([16, 52, 40, 56, 60, 72, 48, 52, 56, 52, 72, 64])
+    expect(runs.map(total)).toEqual([16, 40, 20, 44, 60, 56, 36, 44, 48, 48, 72, 64])
     // The story asks for all of them on the first road, not for half.
     expect(STEPS.flatMap((v: any) => v.tasks).find((v: any) => v.key === 'clear:bor').n).toBe(total(bor))
     const lost = startRun(s, bor, false, 5)
@@ -407,15 +407,17 @@ describe('Sever roads that get free', () => {
     expect(one).toBeGreaterThan(all * 0.45)
   }, 60000)
 
-  it('are free for ever with the last one, and from that moment nobody bites', () => {
+  it('are free for ever with the last one, but this run he plays to its end: nobody makes way for him', () => {
     const s: any = { roads: { bor: { dead: everybody(bor).slice(1) } } }
     const run = startRun(s, bor, false, 3)
     while (!run.near.some((f: any) => canShoot(run, f))) stepRun(run)
     const f = run.near.find((v: any) => canShoot(run, v))
     stepRun(run, { shoot: f.id, armed: 1 })
     expect(run.free).toBe(true)
-    while (run.state === 'run') stepRun(run)
-    expect([run.state, run.hp >= 100 - 5 * RUN.knock]).toEqual(['done', true])
+    // They go on coming for him: whoever does not look where he runs is bitten as before.
+    const after: string[] = []
+    while (run.state === 'run') { run.hp = 100; for (const e of stepRun(run)) after.push(e.t) }
+    expect([run.state, after.includes('hurt') || after.includes('held')]).toEqual(['done', true])
     expect(finishRun(s, run)).toMatchObject({ killed: 1, freed: true })
     expect(isClear(s, bor)).toBe(true)
     expect(startRun(s, bor, false, 99).foes).toEqual([])
@@ -434,7 +436,7 @@ describe('Sever roads that get free', () => {
       for (const r of runs) expect(isClear(q, r), ids.join() + r.id).toBe(false)
     }
     // The same for a game that knows the wide fields already, when the district has grown.
-    const wide: any = { roads: { bor: { v: 2, of: 24, dead: Array.from({ length: 24 }, (_, i) => 'x' + i) }, quarry: { v: 2, of: 40, dead: everybody(quarry) } } }
+    const wide: any = { roads: { bor: { v: 2, of: 24, dead: Array.from({ length: 24 }, (_, i) => 'x' + i) }, quarry: { v: 2, of: 40, dead: Array.from({ length: 40 }, (_, i) => 'y' + i) } } }
     expect([4, 5, 6].filter((i) => !lockOf(wide, i))).toEqual([])
     widened(wide)
     expect([4, 5, 6].filter((i) => !lockOf(wide, i))).toEqual([4])
@@ -447,7 +449,7 @@ describe('Sever roads that get free', () => {
     expect(returned(s)).toBe(true)
     expect(s.fog).toBe(2)
     for (const r of runs) expect(isClear(s, r)).toBe(false)
-    expect([sum(left(s, bor)), sum(left(s, quarry))]).toEqual([16, 40])
+    expect([sum(left(s, bor)), sum(left(s, quarry))]).toEqual([16, 20])
     expect([1, 2, 3, 4, 5, 6].filter((i) => !lockOf(s, i))).toEqual([1, 2, 3, 4])
     expect(progressOf(s, bor).been).toBe(true)
     // What was closed opens as before.

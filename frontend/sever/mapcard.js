@@ -1,9 +1,7 @@
 // What the map says: which place is closed and why, the pins over the landscape, and the narrow card of the place that has been
 // tapped. Rules and words only: the landscape itself is in mapland.js, how it moves in mapview.js.
-import { BUILDS, ITEMS, ZONES } from "./data.js";
+import { ITEMS, ZONES } from "./data.js";
 import { PINS, RINGS, WAYS, isWild, spotOf, spotsOf } from "./atlas.js";
-import { count } from "./inventory.js";
-import * as rig from "./rig.js";
 import { glyph, mark } from "./icons.js";
 import { PLACES } from "./boxes.js";
 import { ROADS, cleared, firstLock, isClear, left, lockOf } from "./roads.js";
@@ -46,13 +44,8 @@ export function createChart({ g, s, btn, art, at }) {
   // Another road comes first: where that one leads, how far it is cleared, and his thumb gets him there.
   const first = (place, name, to, road) => head(place, name) + finds(place) + why(glyph("lock"), "Сначала дорога " + ZONES[to].to.toLowerCase() + ": " + cleared(s, road) + "%") +
     "<footer>" + btn("place:" + keyOf(to), ZONES[to].name, "gold wide") + "</footer></section>";
-  // Too far for him: what he needs, and as long as that is the bicycle what it is made of. What lies at home counts wherever he looks at the map.
-  function tooFar(place, name, ride) {
-    const home = { ...s, zone: 0 }, parts = ride === "none", near = parts && lack(s).length ? [[1, "В лес"], [2, "На рудник"]].filter(([i]) => i !== s.zone && !lockOf(s, i)) : [];
-    return head(place, name, parts ? "far" : "") + finds(place) + why(isBeyond(place) ? BY[NEED[farOf(place)]][0]() : glyph("bike"), WHY[ride]) +
-      (parts ? '<div class="tiles"><p><span>Для велосипеда</span>есть / нужно</p>' + Object.entries(BUILDS.bike.cost).map(([k, n]) => { const own = count(home, k) + rig.on(s, "bike", k); return '<i class="' + (own < n ? "short" : "") + '" aria-label="' + ITEMS[k].name + ": " + own + " из " + n + '">' + art(k) + "<b>" + own + " / " + n + "</b></i>"; }).join("") + "</div>" : "") +
-      "<footer>" + (parts ? near.map(([i, word]) => btn("place:" + keyOf(i), word, "wide")).join("") : s.zone ? btn("place:0", "Домой", "gold wide") : "") + "</footer></section>";
-  }
+  // Too far for him: what he needs, and nothing else.
+  const tooFar = (place, name, ride) => head(place, name) + finds(place) + why(isBeyond(place) ? BY[NEED[farOf(place)]][0]() : glyph("bike"), WHY[ride]) + (s.zone ? "<footer>" + btn("place:0", "Домой", "gold wide") + "</footer>" : "") + "</section>";
   // Before a run, and before every trip from home, he packs. On a safe way back nobody needs that.
   const packs = (place, spot) => !here(place, spot) && (!s.zone || !!trip(place, spot).road);
   const here = (place, spot) => place === s.zone && !beside(place, spot);

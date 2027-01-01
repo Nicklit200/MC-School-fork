@@ -611,7 +611,7 @@ describe('Sever motorcycle in the game', () => {
     expect([g.runner.run.by, of(s.chest, 'fuel'), s.cycle.tank, s.cycle.out]).toEqual(['moto', 1, 1, 'moto'])
     Object.assign(g.runner.run, { hp: 1e4, max: 1e4 })
     for (let i = 0; i < 6000 && g.runner.run.state === 'run'; i++) g.runner.frame(1 / 30)
-    expect([g.runner.run.state, text('#run .slip')]).toEqual(['done', expect.stringMatching(/Проехали620 м.*Убито/)])
+    expect([g.runner.run.state, text('#run .slip')]).toEqual(['done', expect.stringMatching(/Трасса зачищена на \d+%/)])
     s.hp = 100
     ;(document.querySelector('[data-run=next]') as HTMLElement).click()
     await until(() => s.zone === 4 && !g.paused)

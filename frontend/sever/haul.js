@@ -144,30 +144,35 @@ export function share(s, zone, finds, rolled) {
   return { held, inside, more };
 }
 // ---------- pockets ----------
-// What one of them has on him, before anybody looks. odd: the special things of this place, see haul(): a second one is not there. Those
-// who lead the others keep what they always had.
-export function pockets(s, spec, list, odd) {
-  if (spec.boss) return;
-  const L = luckOf(s), gone = brought(s, L);
-  list.forEach((o, i) => { if (!o || !special(o.k)) return; if (L.not.includes(o.k) || gone.includes(o.k) || odd?.has(o.k)) list[i] = null; else odd?.add(o.k); });
-  if (!list.some(Boolean) && s.zone) put(list, list.length, "cloth", 1);
-}
-// The stronger he was, the better is what he has on him. 0: one of the many, 1: one who asks for care, 2: a strong one, 3: a boss, who has his own.
+// How strong he was. 0: one of the many, 1: one who asks for care, 2: a strong one, 3: a boss.
 export const classOf = (spec) => (spec.boss ? 3 : spec.animal ? 0 : spec.hp >= 180 || spec.big ? 2 : spec.hp >= 100 || spec.hue || spec.armor ? 1 : 0);
+// Nothing jumps out of anybody: he opens the pockets of a dead one as he opens a box, and there is hardly anything in them. HAS: so many of a
+// hundred have anything at all, one thing of their own kind. PART: with so many there is a part of an engine as well, that is what a strong one
+// is worth. ARMED: and very rarely somebody still has a tool in his belt with which he once went out.
+export const HAS = [0.45, 0.7, 0.9], PART = [0.01, 0.12, 0.35], ARMED = [0.004, 0.012, 0.03], HOME = 0.35;
 // [thing, least, most, weight, worn from, to]
-const GOOD = [["bolts", 2, 3, 5], ["tape", 1, 2, 4], ["plastic", 1, 2, 4], ["ingot", 1, 2, 4], ["copperbar", 1, 1, 3], ["powder", 1, 2, 3], ["med", 1, 1, 2], ["hose", 1, 1, 1.5], ["bearing", 1, 1, 1.5], ["belt", 1, 1, 1.5], ["plug", 1, 1, 1.5], ["filter", 1, 1, 1.5], ["seeds", 1, 1, 0.6]];
-const BETTER = [["steel", 1, 2, 5], ["spring", 1, 1, 4], ["plate", 1, 1, 3], ["tube", 1, 1, 2.5], ["receiver", 1, 1, 2.5], ["disc", 1, 2, 2], ["kevlar", 1, 1, 2], ["kit", 1, 1, 1.2], ["piston", 1, 1, 1.2], ["motor", 1, 1, 0.9], ["battery", 1, 1, 0.9], ["pistol", 1, 1, 1.2, 0.3, 0.7], ["helmet", 1, 1, 0.9, 0.3, 0.7], ["vest", 1, 1, 0.7, 0.3, 0.7]];
-const BEST = [["gold", 1, 2, 3], ["titan", 1, 2, 2.4], ["chip", 1, 1, 1.6], ["shotgun", 1, 1, 0.8, 0.3, 0.6], ["rifle", 1, 1, 0.5, 0.3, 0.6]];
+const PARTS = [["cog", 1, 1, 5], ["bolts", 1, 2, 5], ["spring", 1, 1, 3], ["tape", 1, 1, 3], ["plastic", 1, 1, 2], ["bearing", 1, 1, 2], ["belt", 1, 1, 2], ["hose", 1, 1, 2], ["plug", 1, 1, 2], ["powder", 1, 2, 2], ["filter", 1, 1, 1.5], ["med", 1, 1, 1], ["battery", 1, 1, 0.4]];
+const BELT = [["knife", 1, 1, 4], ["axe", 1, 1, 4, 0.25, 0.6], ["bat", 1, 1, 3, 0.25, 0.6], ["crowbar", 1, 1, 2, 0.25, 0.6], ["nailbat", 1, 1, 1, 0.25, 0.6]];
+// A gun on one of them is as rare as that.
+const GUN = 0.1;
 // What he has found once in a while for his first bed: until then it is a little less rare, from the third outing on.
 const wanting = (s) => s.trips >= 3 && !(s.count?.["get:seeds"] > 0) && !["potato", "cabbage", "corn", "gourd"].some((k) => s.count?.["get:" + k] > 0);
-// Adds to his pockets what he is worth. At home, where they come in crowds, the many have next to nothing with them.
-export function enrich(s, spec, list, odd, r = Math.random) {
-  const c = classOf(spec), L = luckOf(s), not = [...(odd || []), ...L.not, ...brought(s, L)];
-  if (!s.zone && !c && !spec.animal) list.forEach((o, i) => { if (o && r() < 0.6) list[i] = null; });
-  const one = (pool) => { const q = any(pool.filter(([k]) => !not.includes(k)), r), [k, a, b] = q; put(list, list.length, k, a + Math.floor(r() * (b - a + 1)), q[4] && ITEMS[k].wear ? Math.max(1, Math.round(ITEMS[k].wear * (q[4] + r() * (q[5] - q[4])))) : undefined); };
-  if (c === 1) { one(GOOD); if (r() < 0.16) one(BETTER); }
-  if (c === 2) { one(BETTER); if (r() < 0.6) one(GOOD); if (r() < 0.14) one(BEST); }
-  if (!spec.animal && s.zone && r() < (wanting(s) ? 0.1 : 0.012)) put(list, list.length, "seeds", 1);
+// His pockets, ten of them. odd: special things that lie in this place already, none of them is there twice.
+export function carries(s, spec, odd, r = Math.random) {
+  const list = Array(10).fill(null), c = Math.min(2, classOf(spec)), L = luckOf(s), not = [...(odd || []), ...L.not, ...brought(s, L)], home = s.zone ? 1 : HOME;
+  const own = Object.entries(spec.loot || {}).map(([k, v]) => { const [a, b, share, ...left] = Array.isArray(v) ? v : [1, 1, v]; return [k, a, b, share * (ITEMS[k].slot === "gun" ? GUN : 1), ...left]; });
+  const piece = (pool, share) => {
+    const free = pool.filter(([k]) => !not.includes(k));
+    if (r() >= share * home || !free.length) return;
+    const [k, a, b, , from = 0.25, to = 0.6] = any(free, r), { wear } = ITEMS[k];
+    put(list, list.length, k, a + Math.floor(r() * (b - a + 1)), wear ? Math.max(1, Math.round(wear * (from + r() * (to - from)))) : undefined);
+    if (special(k)) { not.push(k); odd?.add(k); }
+  };
+  piece(own, HAS[c]);
+  piece(PARTS, PART[c]);
+  piece(BELT, ARMED[c]);
+  if (s.zone && r() < (wanting(s) ? 0.1 : 0.012)) put(list, list.length, "seeds", 1);
+  return list;
 }
 // Whatever else is put into this place, the rucksack behind a door for one: draw(not) gives [[thing, how many]] without those it is told.
 export function once(s, odd, draw) {

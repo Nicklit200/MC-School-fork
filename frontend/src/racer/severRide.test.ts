@@ -233,8 +233,8 @@ describe('Sever riding in the game', () => {
   // Under the roof of the garage: that wing of the great house is made for them.
   const roofed = (q: any) => q.x > WINGS.garage[0] - 0.3 && q.x < WINGS.garage[2] + 0.3 && q.z > WINGS.garage[1] && q.z < WINGS.garage[3] + 1.2
   const ALL = ['bor', 'quarry', 'depot', 'farm', 'hospital', 'town', 'bunker', 'city', 'oak', 'deep', 'black']
-  // Beside it, as he would walk up to it, and on it by the hand button.
-  const beside = (k: string) => { const o = k === 'grom' ? g.cars.grom : find(k), u = k === 'grom' ? o.m.hw + 0.45 : 0.9, v = k === 'grom' ? o.m.door : 0, c = cos(o.rot), n = sin(o.rot); Object.assign(s, { x: o.x + u * c + v * n, z: o.z + v * c - u * n }) }
+  // Beside it, as he would walk up to it, and on it by the hand button. The bicycle leans against a wall: he comes from the other side.
+  const beside = (k: string) => { const o = k === 'grom' ? g.cars.grom : find(k), c = cos(o.rot), n = sin(o.rot), u = k === 'grom' ? o.m.hw + 0.45 : o.leans && c < 0 ? -0.9 : 0.9, v = k === 'grom' ? o.m.door : 0; Object.assign(s, { x: o.x + u * c + v * n, z: o.z + v * c - u * n }) }
   // He has looked at what he brought home, and now he gets on. At home the map opens at once: he closes it and only rides about.
   const mount = (k: string) => { if (g.panel.mode) g.panel.close(true); beside(k); run(0.15); g.use(); run(k === 'grom' ? 1.4 : 0.9); if (g.panel.mode === 'map') { g.panel.close(true); run(0.05) } }
   const on = () => (g.cars.drives ? 'grom' : g.saddle.on), at = () => (g.cars.drives ? g.cars.grom : g.saddle.body)
@@ -287,8 +287,8 @@ describe('Sever riding in the game', () => {
       expect([g.saddle.on, s.riding, s.count['once:saddle'], !!find(k), g.hero().g.rotation.z === 0 || abs(g.hero().g.rotation.z) < 0.05], k).toEqual([k, k, 1, false, true])
       // Neither blow nor shot nor roll as long as he sits there.
       const from = { x: s.x, z: s.z }, way = g.saddle.body.rot
-      // Far enough for it to stay there: near its place it would roll home by itself.
-      g.attack(); g.fire(); run(k === 'bike' ? 2.4 : 1.4, way + 0.5)
+      // Far enough for it to stay there: near its place it would roll home by itself. The bicycle leaves its wall for the open yard.
+      g.attack(); g.fire(); run(k === 'bike' ? 2.8 : 1.4, k === 'bike' ? 0.4 : way + 0.5)
       expect(hypot(s.x - from.x, s.z - from.z), k).toBeGreaterThan(3)
       run(1.6)
       expect(g.saddle.body.v, k).toBe(0)
@@ -434,16 +434,16 @@ describe('Sever riding in the game', () => {
     const slot = { x: find('bike').x, z: find('bike').z }
     expect(roofed(slot)).toBe(true)
     mount('bike')
-    run(1.8, 0.3)
+    run(3.4, 0.3)
     expect(inv.built(s, 'bike').loose).toBe(1)
-    run(1.5); g.saddle.off(); run(0.8)
+    run(1.5); g.saddle.off(); run(1.2)
     const o = find('bike')
-    expect(hypot(o.x - slot.x, o.z - slot.z)).toBeGreaterThan(2.6)
+    expect(hypot(o.x - slot.x, o.z - slot.z)).toBeGreaterThan(4)
     again()
     expect(hypot(find('bike').x - o.x, find('bike').z - o.z)).toBeLessThan(0.01)
     // Back before the gate: he only gets off, the rest it does by itself.
     mount('bike')
-    Object.assign(g.saddle.body, { x: 13.2, z: 5, rot: PI, v: 0 }); run(0.2)
+    Object.assign(g.saddle.body, { x: 13.2, z: 3.4, rot: PI, v: 0 }); run(0.2)
     g.saddle.off(); run(2)
     expect(hypot(find('bike').x - slot.x, find('bike').z - slot.z)).toBeLessThan(0.02)
     expect([inv.built(s, 'bike').loose, g.saddle.tidy]).toEqual([undefined, false])

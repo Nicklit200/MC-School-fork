@@ -1,7 +1,7 @@
-/* Packing before an outing and the box of what he rides, see pack.js: on the left all he owns at home, section after section in one list, on
-   the right his inventory, or the box. Both sides have the cells of the inventory. */
+/* Packing before an outing and the box of what he rides, see pack.js: on the left all he owns at home, everything or one kind of it by its tab,
+   on the right his inventory, or the box. Both sides have the cells of the inventory. */
 .view-packing .window, .view-boot .window { gap: calc(var(--u) * 2.2); }
-.window .hoard { flex-direction: row; gap: max(calc(var(--u) * 1), 7px); width: calc(var(--u) * 40 + 46px); }
+.window .hoard { flex-direction: row; gap: max(calc(var(--u) * 1), 7px); flex: 1 1 0; max-width: calc(var(--u) * 62); }
 /* The signs stand under the left thumb, as round as on the shelves. A thumb finds them: what can be touched is larger than what is seen. */
 .classes { flex: none; display: flex; flex-direction: column; justify-content: space-evenly; width: max(calc(var(--u) * 4.6), 40px); }
 .window .classes button { position: relative; flex: none; width: max(calc(var(--u) * 4.4), 38px); height: max(calc(var(--u) * 4.4), 38px); padding: 0; border-radius: 50%; background: #0f1816b8; border: 1.5px solid #ffffff38; color: #cfdcd4; }
@@ -13,9 +13,8 @@
 .goods { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .goods .bin { position: relative; padding: 0 3px 3px; overscroll-behavior: contain; }
 .goods .bin .cell, .kit .cell, .view-boot .store .cell { touch-action: pan-y; }
-.goods .cell { aspect-ratio: 1.42; }
-.goods .cell .art { width: 72%; height: 96%; }
-/* The name of a section stays above it until the next one pushes it away. */
+.window .goods .cells { grid-template-columns: repeat(auto-fill, minmax(var(--cell), 1fr)); }
+/* The name of the open tab stays above its things. */
 .sect h3 { position: sticky; top: 0; z-index: 2; margin: 0 -3px; padding: 0.35em 5px 0.3em; font-size: 0.9em; font-weight: 400; line-height: 1.15; letter-spacing: 0.02em; text-transform: uppercase; color: #dbe5df; background: linear-gradient(#2c342ffa 82%, #2c342f00); }
 .sect + .sect { margin-top: 3px; }
 /* From here something was taken. */
@@ -32,10 +31,8 @@ i.ware { background: #0c15134d; border-color: #ffffff0a; }
 
 /* His inventory: in the first row both hands, and beyond a gap the holster and the belt. */
 .kit .hands .at-gun { grid-column: 4; }
-/* Every line counts here: the first row of the box has to be seen without rolling. */
-.window .kit .shelf + .shelf { margin-top: max(calc(var(--u) * 0.5), 3px); padding-top: max(calc(var(--u) * 0.5), 4px); }
-.kit .bags, .goods .bin { scrollbar-width: none; }
-.kit .bags::-webkit-scrollbar, .goods .bin::-webkit-scrollbar { display: none; }
+.goods .bin { scrollbar-width: none; }
+.goods .bin::-webkit-scrollbar { display: none; }
 .kit header > span { white-space: nowrap; }
 .kit .no, .view-boot .store .no { font-weight: 500; color: #ffb27a; }
 .window .kit footer .gold { flex: 1; font-size: 1.16em; }
@@ -48,5 +45,3 @@ i.ware { background: #0c15134d; border-color: #ffffff0a; }
 .view-packing:is([data-drag="chest"], [data-drag="closet"]) .kit .bags, .view-boot:is([data-drag="chest"], [data-drag="closet"], [data-drag="bag"]) .store .bin,
 .view-packing:is([data-drag="bag"], [data-drag="gear"], [data-drag="bike"], [data-drag="moto"], [data-drag="grom"]) .goods .bin, .view-boot:is([data-drag="bike"], [data-drag="moto"], [data-drag="grom"]) .goods .bin { outline: 2px dashed #3fd0bb; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .view-packing .pop, .view-boot .pop { animation: none; } }
-@media (max-height: 520px) { .goods .cell { aspect-ratio: 1.5; } }
-@media (max-height: 380px) { .goods .cell { aspect-ratio: 1.54; } }

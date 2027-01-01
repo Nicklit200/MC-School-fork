@@ -123,7 +123,7 @@ describe('Sever storehouse window', () => {
 
   it('tells by a line how much of a thing is left, by its length and its colour, and never by a number', () => {
     s.chest.fill(null)
-    const W = { pistol: 50, axe: 45, minigun: 500 } as Record<string, number>
+    const W = { pistol: ITEMS.pistol.wear, axe: 45, minigun: 500 } as Record<string, number>
     Object.entries({ pistol: 1, axe: 0.5, minigun: 0.2 }).forEach(([k, u], i) => { s.chest[i] = { k, n: 1, w: Math.round(W[k] * u) } })
     open('chest')
     const line = (i: number) => { const e = cell('store:' + i).querySelector('em')!; return [e.className, (e.firstElementChild as HTMLElement).style.width, cell('store:' + i).textContent] }
@@ -414,7 +414,7 @@ describe('Sever station windows', () => {
     finger('pointerup', window)
   })
 
-  it('tells where a thing went: onto the belt, into the backpack. A gun is put together on the table instead, see severTable', () => {
+  it('tells that a thing is ready, and where it lies now: onto the belt, into the backpack. A gun is put together on the table instead, see severTable', () => {
     fill(s.chest, { log: 9, stone: 9, cloth: 3, berry: 3, nails: 6, tape: 1, bolts: 1 })
     // Both are made at the table, with a good thumb.
     const made = (k: string) => {
@@ -423,9 +423,9 @@ describe('Sever station windows', () => {
       const { good } = thumbs(() => g.table.now, () => [innerWidth, innerHeight])
       for (let i = 0; i < 2400 && g.table.on; i++) { good(1 / 60); g.table.now?.step(1 / 60) }
       expect([g.table.on, g.panel.mode], k).toEqual([false, 'craft'])
-      return text('.blue small')
+      return [text('.blue small'), $('.have .new').getAttribute('aria-label')]
     }
-    expect([made('knife'), made('bandage')]).toEqual(['Готово: уже на поясе', 'Готово: на складе'])
+    expect([made('knife'), made('bandage')]).toEqual([['Нож готов', 'уже в руках: 1'], ['Бинт готов', expect.stringMatching(/^(на складе|в рюкзаке): 1$/)]])
     // A gun is no matter of a button: he puts it together himself.
     g.panel.open('craft', { tab: 'items', recipe: 'zipgun' }); op('make').click()
     expect([g.table.on, s.gear.gun, sum(s.chest, 'nails')]).toEqual([true, null, 6])

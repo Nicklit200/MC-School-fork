@@ -10,9 +10,11 @@ export const ease = (u) => u * u * (3 - 2 * u), out = (u) => 1 - (1 - u) ** 3, h
 const I = new T.Quaternion(), M = new T.Matrix4();
 // What he has done another day is done at once and without a picture: everything below knows it, see story() in handiwork.js.
 export const past = { on: false };
+// How fast everything goes that goes by itself: at furnace and saw the faster the more often he has done it, see crafts.js, elsewhere as it is.
+export const tempo = { of: 1 };
 // So long something takes: fn gets 0 to 1.
-export function* over(sec, fn) { if (past.on) return void fn(1, sec); let t = 0; while (t < sec) { t += yield; fn(min(1, t / sec), t); } }
-export function* wait(sec) { if (past.on) return; let t = 0; while (t < sec) t += yield; }
+export function* over(sec, fn) { if (past.on) return void fn(1, sec); let t = 0; while (t < sec) { t += (yield) * tempo.of; fn(min(1, t / sec), t); } }
+export function* wait(sec) { if (past.on) return; let t = 0; while (t < sec) t += (yield) * tempo.of; }
 // Two stories at the same time, until both are over.
 export function* both(...list) { let live = [...list]; for (const g of live) g.next(); while (live.length) { const dt = yield; live = live.filter((g) => !g.next(dt).done); } }
 // Turned so that y points along axis and -z along front, as the tools are drawn.
@@ -104,16 +106,17 @@ export function* strike(k, o) {
   right.stiff = 30;
   pose();
   for (;;) {
-    const dt = yield;
+    const dt = (yield) * tempo.of;
     t += dt;
     if (t > T1) { t = 0; if (tries++ > 2) k.nudge = true; }
-    const u = min(1, t / T0), hot = abs(t - T0) < 0.17;
+    // Whoever has done it a few times strikes as he likes: every blow is a good one.
+    const u = min(1, t / T0), hot = abs(t - T0) < 0.17 * tempo.of;
     s += (0.35 + 0.65 * ease(min(1, u * 1.5)) - s) * (1 - exp(-dt * 16));
     pose();
     k.ring(o.at(deep), u, hot);
-    k.want = { how: "tap", at: o.at(deep), good: hot, due: max(0, T0 - t) };
+    k.want = { how: "tap", at: o.at(deep), good: hot, due: max(0, T0 - t) / tempo.of };
     if (!thumb.hit) continue;
-    const good = hot || thumb.easy, s0 = s;
+    const good = hot || thumb.easy || tempo.of > 1.3, s0 = s;
     k.ring(null);
     k.want = null;
     yield* over(0.062, (w) => { s = s0 * (1 - hard(w)); pose(); });

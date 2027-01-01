@@ -2,18 +2,20 @@
 // does what it does, in between he sews, winds or strikes, the last touch is his, and then it rises and turns in the light. Weapons
 // are told here, everything else in kits.js. Which part comes when, what he may keep and who has learned something from it is in
 // table.js, how the parts look in gunparts.js, what lies around them in desk.js, what his hand does in gestures.js.
+// The more often he has made a thing the faster all of it goes, and at no time has he to wait for it: both thumbs count, and whatever
+// still moves by itself when he touches the glass is done at once.
 // The world stands still meanwhile. The page is drawn by the renderer of the game, with a scene of its own that is gone again as
 // soon as he gets up.
 import * as T from "three";
 import { FOLK, ITEMS } from "./data.js";
 import { M } from "./models.js";
 import { glyph } from "./icons.js";
-import { hasOne, note } from "./inventory.js";
+import { hasOne, note, sumOf } from "./inventory.js";
 import { lives } from "./people.js";
 import { attempt, bounty, bring, produce, taught } from "./stock.js";
 import { shotsOf } from "./guns.js";
 import { knows, seek } from "./prints.js";
-import { CLEANS, PARTS, cleanOf, deft, did, doneOf, has, keep, known, learned, leftOf, mastered, nameOf, next, prizeOf, shotsFor, stateOf, twice, word } from "./table.js";
+import { PARTS, did, doneOf, has, keep, known, knownLine, learned, leftOf, mastered, nameOf, next, paceOf, prizeOf, readyLine, shotsFor, showOf, stateOf, twice, word } from "./table.js";
 import { KITS } from "./kits.js";
 import { FINGER, createGestures } from "./gestures.js";
 import { rareOf } from "./rarity.js";
@@ -76,9 +78,6 @@ const LINE = {
     }`,
 };
 const GOLD = 0xffc65a;
-// "The axe is ready": in Russian this depends on the word itself.
-const ODD = { cloth: "готова", ragout: "готово" };
-export const isReady = (k) => { const w = ITEMS[k].name.split(" ")[0]; return ODD[k] || (/[ая]$/.test(w) ? "готова" : /[оеё]$/.test(w) ? "готово" : /[ыи]$/.test(w) ? "готовы" : "готов"); };
 const layout = (k) => SET[k] || { scale: KITS[k].scale, at: KITS[k].at, parts: Object.fromEntries(KITS[k].parts.map((p) => [p.id, p.at])) };
 
 // g: what the game lends: { R, scene, s, play, say, gainXp, save, changed, nowhere, resize, mild, panel, rest, resume, tell, waits }.
@@ -109,13 +108,17 @@ export function createTable(g) {
   // ---------- he sits down ----------
   function sit(k, times) {
     const { R } = g, kit = KITS[k] || null, set = layout(k), S = set.scale, start = performance.now(), scene = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 2, 0.02, 40), junk = [], keepJunk = (v) => (junk.push(v), v), moves = [];
-    const light = glows(), where = !kit ? (k === "zipgun" ? "ground" : "bench") : kit.where === "hand" ? (s.zone ? "ground" : "home") : kit.where, outside = where === "ground", day = where === "kitchen", forge = where === "forge", first = !known(s, k), sure = deft(s, k), lie0 = k === "crossbow" ? LIE.belly : LIE.side;
+    const light = glows(), where = !kit ? (k === "zipgun" ? "ground" : "bench") : kit.where === "hand" ? (s.zone ? "ground" : "home") : kit.where, outside = where === "ground", day = where === "kitchen", forge = where === "forge", first = !known(s, k), pace = paceOf(s, k), show = showOf(s, k), lie0 = k === "crossbow" ? LIE.belly : LIE.side;
     for (const o of Object.values(light)) keepJunk(o);
-    let { n, bad, open: undone } = stateOf(s, k), rests = n - (undone ? 1 : 0), work = null, still2 = 0, seenFor = 0, slips = 0, phase = "build", held = null, grip = null, clock = 0, size = "", W = 0, H = 0, f = 1, cx = 0, cy = 0, wide = WIDE, table = null, reading = 0, read = false, shown = null, given = null, quake = 0, over = false;
+    let { n, bad, open: undone } = stateOf(s, k), rests = n - (undone ? 1 : 0), work = null, still2 = 0, seenFor = 0, slips = 0, phase = "build", grip = null, clock = 0, wall = 0, ready0 = 0, size = "", W = 0, H = 0, f = 1, cx = 0, cy = 0, wide = WIDE, table = null, reading = 0, read = false, shown = null, given = null, quake = 0, over = false;
+
+    // How far down the list in the window was: there he finds it again.
+    const down0 = document.querySelector("#overlay .list")?.scrollTop || 0;
 
     // ---------- the frame around the picture ----------
     const el = document.createElement("div");
     el.id = "table";
+    el.style.setProperty("--pace", pace.toFixed(2));
     el.innerHTML = '<p class="line" role="status"></p><b class="tag" hidden></b><i class="ring" hidden><b></b><i></i></i><i class="mark" hidden></i><i class="finger" hidden>' + FINGER + '</i><button class="shut" data-t="shut" aria-label="Закрыть">' + glyph("close") + '</button><div class="prize" hidden></div>';
     const $ = (q) => el.querySelector(q), bar = $(".line"), tag = $(".tag");
     let told = 0;
@@ -219,8 +222,8 @@ export function createTable(g) {
     // Everything that changes a thing of kits.js, in the order in which it happens: what a part does by itself, what his hand does with
     // it, the last touch. made: what is done. all: as it will be at the very end, for the outline.
     const made = new Set(), paced = (step) => { if (ease === 1 || !["rub", "wind", "turn"].includes(step.do)) return step; if (!quick.has(step)) quick.set(step, { ...step, ...(step.do === "rub" ? { times: max(1, (step.times || 3) * ease) } : step.do === "turn" ? { turns: (step.turns || 2) * ease } : {}) }); return quick.get(step); };
-    // Whoever has made it often, or has a trained hand, is done with it sooner.
-    const ease = (sure ? 0.6 : 1) * (1 - brisk(s)), quick = new Map(), chain = !kit ? [] : [...parts.flatMap((q) => [q.spec.act, q.spec.then].filter((o) => typeof o === "object" && o).map((o) => [paced(o), q])), [paced(kit.last), of(kit.last.on) || parts.at(-1)]];
+    // Whoever has made it before, or has a trained hand, is done with it sooner.
+    const ease = (1 - brisk(s)) / pace, quick = new Map(), chain = !kit ? [] : [...parts.flatMap((q) => [q.spec.act, q.spec.then].filter((o) => typeof o === "object" && o).map((o) => [paced(o), q])), [paced(kit.last), of(kit.last.on) || parts.at(-1)]];
     function restate(all) {
       for (const [o, q] of [...chain].reverse()) if (!all && !made.has(o)) hands.set(o, q, 0);
       for (const [o, q] of chain) if (all || made.has(o)) hands.set(o, q, 1);
@@ -289,6 +292,9 @@ export function createTable(g) {
     // ---------- things that move ----------
     function move(sec, fn, then) { moves.push({ t: 0, sec, fn, then }); }
     const wait = (sec, then) => move(sec, () => {}, then);
+    // Does he have to wait for something that moves by itself? Then it is done at once, as soon as he touches the glass.
+    const late = () => phase === "rise" || ((phase === "hand" || (phase === "last" && !!kit)) && (!work || work.over)) || (phase === "build" && n >= parts.length);
+    function hurry() { for (let i = 0; i < 99 && moves.length && late(); i++) for (const m of moves.splice(0)) { m.fn(1); if (over) return; m.then?.(); if (over) return; } }
     // The bench booms, and what lies around on it jumps, everything as it likes, and rattles when it lands.
     const hop = (n) => { for (const o of table.root.children) { if (!o.userData.hops) continue; const home2 = (o.userData.home ??= [o.position.y, o.rotation.x, o.rotation.z]), high = (13 + Math.random() * 12) * n, a = (Math.random() - 0.5) * 0.3 * n, b = (Math.random() - 0.5) * 0.3 * n; move(0.3 + Math.random() * 0.12, (u) => { const v = sin(min(1, u * 1.55) * P), w = u > 0.65 ? 0.22 * sin(((u - 0.65) / 0.35) * P) : 0; o.position.y = home2[0] + high * max(v, w); o.rotation.x = home2[1] + a * max(0, v); o.rotation.z = home2[2] + b * max(0, v); }, () => { o.position.y = home2[0]; o.rotation.x = home2[1]; o.rotation.z = home2[2]; g.play("desk-lay", 0.5); }); } };
     // The weapon gives way a little when something hits it, and swings back.
@@ -342,7 +348,7 @@ export function createTable(g) {
         const [u, w, turn] = set.parts[q.id], to = ground(px(u), py(w), q.low);
         q.rest = { p: V(to.x, q.low, to.z), a: new T.Quaternion().setFromAxisAngle(V(0, 1, 0), (-turn * P) / 180).multiply(q.lie) };
         q.rim = null;
-        if (!q.in) { q.job = null; q.g.position.copy(q.rest.p); q.g.quaternion.copy(q.rest.a); }
+        if (!q.in) { q.job = null; q.waits = false; q.g.position.copy(q.rest.p); q.g.quaternion.copy(q.rest.a); }
       }
       draw();
       place.userData.of = null;
@@ -367,8 +373,8 @@ export function createTable(g) {
       const u = (x - cx) / f, w = (y - cy) / f;
       let best = null, bd = 1e9;
       for (const q of parts) {
-        if (q.in) continue;
-        // One that is still sliding back can be caught on its way.
+        if (q.in || hangs(q)) continue;
+        // One that is still sliding back, or waits over its place, can be caught there.
         if (q.job) { const [a, b] = point(q.g.position), d = hypot(a - u, b - w) + 5; if (d < min(40, bd)) { bd = d; best = q; } continue; }
         const { rim, cover } = shapeOf(q), p = ground(x, y, q.low), o = outline(q), small = min(o.w, o.h) < 24 / f;
         // What he touches is what he means. Beside it a small part has more room around it than a large one.
@@ -387,10 +393,17 @@ export function createTable(g) {
     // ---------- he pulls a part ----------
     const loud = (q, base = 1) => g.play({ wood: "desk-wood", steel: "desk-steel", slide: "desk-steel", bolt: "desk-steel", cloth: "desk-cloth", leather: "desk-leather", stone: "desk-stone", rope: "desk-rope", splash: "desk-splash", glass: "desk-glass", dough: "desk-dough", click: "desk-click", spring: "desk-spring", mag: "desk-mag", tape: "desk-tape", lid: "desk-lid", shells: "desk-click", string: "desk-string", box: "desk-mag" }[q.spec.sound] || "desk-steel", base);
     const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* Not everywhere. */ } };
+    // What hangs on his fingers: with two thumbs he may hold two parts at once.
+    const holds = [], heldBy = (id) => holds.find((o) => o.id === id), hangs = (q) => holds.some((o) => o.q === q);
+    // Is it the turn of this part? 2: yes. 1: as soon as the one before it is in, which hangs on his other thumb or wants his hand. 0: no.
+    const turnOf = (q) => (q.i === n && phase === "build" ? 2 : q.i >= n && parts.slice(n, q.i).every((p) => p.waits || hangs(p)) ? 1 : 0);
+    // What is done so far is written down. open: his hand is not done with the last of them.
+    const write = () => { keep(s, k, n, bad, phase === "hand"); g.save(); };
     function take(q, e) {
       const p = ground(e.clientX, e.clientY, q.g.position.y);
-      held = { q, id: e.pointerId, x: e.clientX, y: e.clientY, off: V(q.g.position.x - p.x, 0, q.g.position.z - p.z), touch: e.pointerType !== "mouse", t: 0, vx: 0, vz: 0 };
+      holds.push({ q, id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, off: V(q.g.position.x - p.x, 0, q.g.position.z - p.z), touch: e.pointerType !== "mouse", t: 0, vx: 0, vz: 0 });
       q.job = null;
+      q.waits = false;
       tag.textContent = nameOf(k, q.id);
       tag.hidden = false;
       g.play("desk-take");
@@ -403,25 +416,31 @@ export function createTable(g) {
       const from = q.g.position.clone(), a = q.g.quaternion.clone(), job = (q.job = {}), high = max(0, from.y - q.rest.p.y);
       move(sec, (u) => { if (q.job !== job) return; const w = out(u); q.g.position.lerpVectors(from, q.rest.p, w); q.g.position.y = q.rest.p.y + high * (1 - soft(u)); q.g.quaternion.slerpQuaternions(a, q.rest.a, w); }, () => { if (q.job === job) { q.job = null; g.play("desk-lay", 0.8); } });
     }
-    function drop() {
-      if (!held) return;
-      const { q } = held;
-      held = null;
-      tag.hidden = true;
-      el.classList.remove("holds");
-      if (place.userData.of === q) shineFor = 0;
-      return q;
+    function drop(o) {
+      holds.splice(holds.indexOf(o), 1);
+      const more = holds.at(-1);
+      if (more) tag.textContent = nameOf(k, more.q.id);
+      tag.hidden = !more;
+      el.classList.toggle("holds", !!more);
+      if (place.userData.of === o.q) shineFor = 0;
+      return o.q;
     }
-    function release() {
-      const q = held?.q, t = held?.t;
-      if (!q) return;
-      const [u, w] = point(q.g.position), d = gapOf(q), mine = next(k, n) === q.id;
-      drop();
+    // Where his finger wants it. The part comes along a little late: a quick flick is over before it has got there, and counts all the same.
+    const wish = (o, high) => ground(o.x, o.y - (o.touch ? 15 * out(min(1, o.t / 0.3)) : 0) * f, high).add(o.off);
+    function release(o) {
+      const { q } = o, far = hypot(o.x - o.x0, o.y - o.y0) / f, [u, w] = point(wish(o, max(q.low + 30 / S, q.g.position.y))), [a, b] = point(target(q).p), d = min(gapOf(q), hypot(u - a, w - b)), turn = turnOf(q);
+      drop(o);
       // A mere touch: it hops and lies there again.
-      if (t < 0.12 && d > 60) return lay(q, 0.2);
-      if (mine && (d < 95 || zone(u, w, 12))) return seat(q);
-      if (!mine && (d < 60 || zone(u, w, -4))) return refuse(q);
+      if (far < 12 && d > 60) return lay(q, 0.2);
+      if (turn && (d < 95 || zone(u, w, 12) || zone((o.x - cx) / f, (o.y - cy) / f))) return turn > 1 ? seat(q) : stay(q);
+      if (!turn && (d < 60 || zone(u, w, -4))) return refuse(q);
       lay(q);
+    }
+    // The one before it is not in yet: it waits over its place, and goes in by itself as soon as it can, see step().
+    function stay(q) {
+      const from = q.g.position.clone(), a = q.g.quaternion.clone(), job = (q.job = {});
+      q.waits = true;
+      move(0.14, (u) => { if (q.job !== job) return; const to = target(q, q.spec.from || [0, 0]), w = soft(u); q.g.position.lerpVectors(from, to.p, w); q.g.position.y = from.y + (max(to.p.y, height() + q.tall * 0.5) + 14 / S - from.y) * w; q.g.quaternion.slerpQuaternions(a, to.a, w); });
     }
     // How far it is from its place, in points as he sees it.
     const gapOf = (q) => { const [a, b] = point(q.g.position), [c, d] = point(target(q).p); return hypot(a - c, b - d); };
@@ -429,8 +448,7 @@ export function createTable(g) {
     function refuse(q) {
       bad++;
       slips++;
-      keep(s, k, n, bad);
-      g.save();
+      write();
       const from = q.g.position.clone(), to = target(q).p, dx = to.x - from.x, dz = to.z - from.z, l = hypot(dx, dz) || 1, step = min(l, 13 / S), job = (q.job = {});
       move(0.075, (u) => { if (q.job !== job) return; q.g.position.x = from.x + (dx / l) * step * hard(u); q.g.position.z = from.z + (dz / l) * step * hard(u); q.g.position.y = from.y - (from.y - q.low) * 0.35 * hard(u); }, () => {
         g.play("desk-no");
@@ -447,8 +465,7 @@ export function createTable(g) {
       q.in = true;
       // His hand has something to do with this one: until that is done nothing else can be taken, also while it is still busy with itself.
       if (q.spec.then) phase = "hand";
-      keep(s, k, n, bad, !!q.spec.then);
-      g.save();
+      write();
       if (bar.classList.contains("warn")) told = 0;
       const from = q.g.position.clone(), a = q.g.quaternion.clone(), way = q.spec.from || [0, 0], job = (q.job = {});
       const inn = () => {
@@ -478,14 +495,15 @@ export function createTable(g) {
     // down while the one before it is still busy with itself: the last touch waits for both of them.
     function onward() {
       if (++rests >= parts.length) wait(0.22, last);
-      else if (first) wait(0.25, () => { if (phase === "build" && !held && n < parts.length) shine(of(next(k, n)), 2.2); });
+      else if (first) wait(0.25, () => { if (phase === "build" && !holds.length && n < parts.length) shine(of(next(k, n)), 2.2); });
     }
     // He works on what has just gone in, see gestures.js. Nothing else can be taken meanwhile.
     function handle(q) {
       phase = "hand";
       still2 = 0;
       const step = paced(q.spec.then);
-      work = hands.start(step, q, () => { made.add(step); work = null; phase = "build"; told = 0; keep(s, k, n, bad); g.save(); measure(); draw(); onward(); });
+      work = hands.start(step, q, () => { made.add(step); work = null; phase = "build"; told = 0; write(); measure(); draw(); onward(); });
+      adopt();
     }
     // What a part does by itself as soon as it is in: it takes "sec" seconds and is told like a movement of his hand, see kits.js.
     function byItself(q, end) {
@@ -556,7 +574,7 @@ export function createTable(g) {
     function last() {
       phase = "last";
       shineFor = 0;
-      if (kit) { still2 = 0; const step = paced(kit.last); work = hands.start(step, of(kit.last.on) || parts.at(-1), () => { made.add(step); work = null; done(); }); return; }
+      if (kit) { still2 = 0; const step = paced(kit.last); work = hands.start(step, of(kit.last.on) || parts.at(-1), () => { made.add(step); work = null; done(); }); return adopt(); }
       line(L.text, 1e9);
       const q = of(L.id), src = q.own.spin || q.own.cord || q.body;
       for (const o of (src === q.body ? src.children[0] : src.children[0]).children) { const m = new T.Mesh(o.geometry, hot); m.renderOrder = 6; m.userData.lent = true; halo.add(m); }
@@ -567,14 +585,16 @@ export function createTable(g) {
       arrow.rotation.y = -turn;
       arrow.userData.home = arrow.position.clone();
       arrow.visible = true;
+      adopt();
     }
     const rackTo = (v2) => { const q = of(L.id); q.body.position.y = -L.back * v2; };
     function begin(e) {
       const u = (e.clientX - cx) / f, w = (e.clientY - cy) / f;
-      if (!zone(u, w, 46)) return;
+      if (!zone(u, w, 46)) return false;
       grip = { id: e.pointerId, x: e.clientX, y: e.clientY, v: 0, notch: 0, armed: false, ly: e.clientY, sum: 0 };
       g.play("desk-take", 0.7);
       el.classList.add("holds");
+      return true;
     }
     function pulls(e) {
       if (L.how === "pull") {
@@ -621,13 +641,16 @@ export function createTable(g) {
     function done() {
       if (phase !== "last") return;
       phase = "rise";
+      ready0 = wall;
       still();
       told = 0;
       el.classList.remove("holds");
       // Only now he pays for it, and only now it is his.
-      const prize = prizeOf(k), w = prize === "shots" ? shotsFor(shotsOf(s, k), bad) : prize === "wear" ? shotsFor(ITEMS[k].wear, bad) : undefined, got = produce(s, k, times, w);
+      const prize = prizeOf(k), w = prize === "shots" ? shotsFor(shotsOf(s, k), bad) : prize === "wear" ? shotsFor(ITEMS[k].wear, bad) : undefined, was = lies(), got = produce(s, k, times, w);
       if (!got || got === "full") { phase = "last"; g.say(got ? g.nowhere() : "Не хватает деталей"); return shut(); }
       given = { ...got, clean: !bad, w, before: learned(s, k), knew: mastered(s, k) };
+      // And where it lies now.
+      given.to = Object.entries(lies()).filter(([at2, c]) => c > was[at2]).map(([at2]) => at2);
       // Clean work leaves something over: a piece of the material, or one on top for every five.
       if (!bad && prize === "left") given.left = gift(leftOf(k), 1) && leftOf(k);
       if (!bad && prize === "more") { given.more = Math.floor(got.n / 5); if (given.more && !gift(k, given.more)) given.more = 0; }
@@ -638,8 +661,11 @@ export function createTable(g) {
       // For the story it counts at once. What the story says to it he hears when he has got up, see changed().
       note(s, "craft:" + k, got.n);
       g.save();
-      wait(0.3, rise);
+      // The fifth time he has seen it often enough: he is at the next one already.
+      if (!show) { g.play("desk-done", 0.7); buzz(20); return shut(true); }
+      if (show > 1) wait(0.3, rise); else rise();
     }
+    const lies = () => ({ gear: Object.values(s.gear).reduce((a, o) => a + (o?.k === k ? o.n : 0), 0), bag: sumOf(s.bag, k), closet: sumOf(s.closet, k), chest: sumOf(s.chest, k) });
     // One more, for which nothing is taken: if there is no room at all it is not there.
     const gift = (i, c) => attempt(s, () => !bring(s, i, c));
     const centre = V(), upTo = V(), veil = new T.Mesh(new T.PlaneGeometry(6, 4).rotateX(-P / 2), keepJunk(new T.MeshBasicMaterial({ color: 0x0c0906, transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false })));
@@ -665,23 +691,27 @@ export function createTable(g) {
       scene.add(aura);
       g.play("desk-rise");
       shown = { t: 0, a: 0, p: at0, size: 1 };
-      move(small ? 0.7 : 1.55, (u) => { const w = soft(min(1, u * 1.45)); shown.p = at0.clone().lerp(upTo, w); shown.size = 1 + (size1 - 1) * w; shown.w = w; const turn = soft(span(u, 0.12, 1));
+      // Only a glance: half a second by the clock on the wall, and nothing to tap.
+      if (show < 2) tally();
+      move(show < 2 ? 0.4 * pace : small ? 0.7 : 1.55, (u) => { const w = soft(min(1, u * 1.45)); shown.p = at0.clone().lerp(upTo, w); shown.size = 1 + (size1 - 1) * w; shown.w = w; const turn = soft(span(u, 0.12, 1));
         // Once around. The bow is too wide for that: it is shown from one side and from the other.
-        shown.a = rolls ? (small ? P * 0.5 * sin(turn * P) : 2 * P * turn) : (kit?.show === "turn" ? 0.16 : 0.5) * sin(turn * 2 * P); shown.turn = kit?.show === "turn" ? 2 * P * turn : 0; veil.material.opacity = 0.62 * span(w, 0.3, 1); aura.material.opacity = 0.5 * w; }, () => { shown.a = 0; g.play("desk-done"); buzz(20); fly(upTo.x, upTo.y, upTo.z, 22, 420 / S, 0xffe0a0, 13); if (small) { phase = "won"; tally(); wait(0.75, () => press("have")); } else card(); });
+        shown.a = rolls ? (small || show < 2 ? P * 0.5 * sin(turn * P) : 2 * P * turn) : (kit?.show === "turn" ? 0.16 : 0.5) * sin(turn * (show < 2 ? 1 : 2) * P); shown.turn = kit?.show !== "turn" ? 0 : show < 2 ? P * 0.3 * sin(turn * P) : 2 * P * turn; veil.material.opacity = 0.62 * span(w, 0.3, 1); aura.material.opacity = 0.5 * w; }, () => { shown.a = 0; g.play("desk-done"); buzz(20); fly(upTo.x, upTo.y, upTo.z, 22, 420 / S, 0xffe0a0, 13); if (show < 2) { phase = "won"; wait(0.1 * pace, () => shut(true)); } else if (small) { phase = "won"; tally(); wait(0.75, () => press("have")); } else card(); });
     }
     // What is made in a moment needs no page of its own: that it is ready, how many there are, and he is back in the window.
     const small = kit && rareOf(k) < 3;
     // What clean work has brought him, in words.
-    // So many times of three, and then that he need not sit at the table for it again.
-    const counted = () => (given.knew || !given.clean ? "" : mastered(s, k) ? " Освоено: дальше делаете сразу." : " " + cleanOf(s, k) + " из " + CLEANS + ".");
-    const gain = () => (given.clean ? '<p class="clean">Без ошибок' + ({ wear: ": на 15% прочнее", left: given.left ? ". Осталось: " + ITEMS[given.left].name.toLowerCase() : "", more: given.more ? ": ещё " + given.more + " сверху" : "" }[prizeOf(k)] || "") + (counted() && "." + counted()) + "</p>" : "") + (given.top ? '<p class="clean">' + (given.top.k === k ? "Мастер: ещё " + given.top.n + " сверху" : "Мастер сберёг: " + ITEMS[given.top.k].name.toLowerCase()) + "</p>" : "");
+    const gain = () => (given.clean ? '<p class="clean">Без ошибок' + ({ wear: ": на 15% прочнее", left: given.left ? ". Осталось: " + ITEMS[given.left].name.toLowerCase() : "", more: given.more ? ": ещё " + given.more + " сверху" : "" }[prizeOf(k)] || "") + "</p>" : "") + (given.top ? '<p class="clean">' + (given.top.k === k ? "Мастер: ещё " + given.top.n + " сверху" : "Мастер сберёг: " + ITEMS[given.top.k].name.toLowerCase()) + "</p>" : "");
     const above = () => (given.more || 0) + (given.top?.k === k ? given.top.n : 0);
-    function tally() { const w = $(".prize"), sum = given.n + above(); w.innerHTML = "<h1>" + ITEMS[k].name + (sum > 1 ? ": " + sum : " " + isReady(k)) + "</h1>" + (given.more || given.left || given.top || counted() || prizeOf(k) === "wear" ? gain() : ""); w.hidden = false; void w.offsetWidth; w.classList.add("on"); }
+    const ready = () => readyLine(k, given.n + above());
+    function tally() { const w = $(".prize"); w.innerHTML = "<h1>" + ready() + "</h1>" + (show > 1 && (given.more || given.left || given.top || prizeOf(k) === "wear") ? gain() : ""); w.classList.toggle("quick", show < 2); w.hidden = false; void w.offsetWidth; w.classList.add("on"); }
+    // The gunsmith has learned it, or he himself: that is told in one line, wherever there is no page for it.
+    const master = () => (lives(s, "gunsmith") ? FOLK.gunsmith.name : "Оружейник"), taught2 = () => master() + " теперь соберёт " + (ITEMS[k].she ? "её" : "его") + " сам";
+    const news = () => (show < 2 && !given.before && learned(s, k) ? taught2() : !given.knew && mastered(s, k) ? knownLine(k) : ready());
     function card() {
-      const it = ITEMS[k], t = twice(s, k), master = lives(s, "gunsmith") ? FOLK.gunsmith.name : "Оружейник", w = $(".prize"), more = room(k), now = learned(s, k);
+      const it = ITEMS[k], t = twice(s, k), w = $(".prize"), more = room(k), now = learned(s, k);
       if (kit) {
-        w.innerHTML = "<h1>" + it.name + (given.n > 1 ? ": " + given.n : " " + isReady(k)) + "</h1>" + (gain() || "<p>Ошибок: " + bad + "</p>") + '<div><button data-t="have" class="gold">Забрать</button></div>';
-      } else w.innerHTML = "<h1>" + it.name + (it.she ? " готова" : " готов") + "</h1><p" + (given.clean ? ' class="clean">Без ошибок: на 15% прочнее' + (counted() && "." + counted()) : ">Ошибок: " + bad + ". Без них было бы на 15% прочнее") + "</p>" + (t && !given.before ? "<p>" + pips(t) + (now ? master + " теперь соберёт " + (it.she ? "её" : "его") + " сам" : master + " сможет собирать сам: " + t[0] + " из " + t[1]) + "</p>" : "") +
+        w.innerHTML = "<h1>" + readyLine(k, given.n) + "</h1>" + (gain() || "<p>Ошибок: " + bad + "</p>") + '<div><button data-t="have" class="gold">Забрать</button></div>';
+      } else w.innerHTML = "<h1>" + it.name + (it.she ? " готова" : " готов") + "</h1><p" + (given.clean ? ' class="clean">Без ошибок: на 15% прочнее' : ">Ошибок: " + bad + ". Без них было бы на 15% прочнее") + "</p>" + (t && !given.before ? "<p>" + pips(t) + (now ? taught2() : master() + " сможет собирать сам: " + t[0] + " из " + t[1]) + "</p>" : "") +
         '<div><button data-t="have" class="gold">Забрать</button>' + (more && more !== "full" ? '<button data-t="again">Собрать ещё</button>' : "") + "</div>";
       w.hidden = false;
       void w.offsetWidth;
@@ -707,28 +737,64 @@ export function createTable(g) {
 
     // ---------- fingers and keys ----------
     let hover = "";
-    const press = (what) => { g.play("click"); if (what === "shut") shut(); else if (what === "have") shut(true); else if (what === "again") { shut(true, true); if (!open(k)) leave(); } };
+    const press = (what) => { g.play("click"); if (what === "shut") shut(); else if (what === "have") shut(true); else if (what === "again") { shut(true, true); if (mastered(s, k) || !open(k)) leave(); } };
+    // Fingers that lie on the glass and hold nothing: when something for them comes while they are there, they have it at once.
+    const idle = new Map();
+    // What a finger begins that comes down here. false: there is nothing for it to do yet.
+    function begins(e) {
+      if (phase === "last") return kit ? !!work && work.id === undefined && (work.down(e), true) : !grip && begin(e);
+      if (phase === "hand" && work && work.id === undefined) { work.down(e); return true; }
+      const q = phase === "build" || phase === "hand" ? at(e.clientX, e.clientY) : null;
+      if (q) take(q, e);
+      return !!q;
+    }
+    function adopt() {
+      for (const [id, i] of [...idle]) {
+        const e = { pointerId: id, pointerType: i.type, clientX: i.x0, clientY: i.y0 };
+        // A thumb that only rests there is none of them.
+        if (clock - i.t > 0.5 * pace && hypot(i.x - i.x0, i.y - i.y0) < 8 || !begins(e)) continue;
+        idle.delete(id);
+        touch.pointermove({ ...e, clientX: i.x, clientY: i.y });
+      }
+    }
+    // Everything that hangs on a finger lies where it was.
+    const letAll = () => { for (const o of [...holds]) lay(drop(o)); idle.clear(); heard.clear(); work?.cancel(); letGo(); };
+    // When each of them was last heard of. One that lies on the glass is never quite still: silent for a second, it has gone and nobody has told.
+    const heard = new Map(), gone = () => [...holds.map((o) => o.id), grip?.id, work?.id].some((id) => id !== undefined && wall - (heard.get(id) ?? wall) > 1);
     const touch = {
       pointerdown(e) {
-        const b = e.target.closest?.("[data-t]");
-        if (b) return;
+        if (e.target.closest?.("[data-t]")) return;
         e.preventDefault();
-        if (e.button > 0 || held || grip || over || work?.id !== undefined) return;
+        if (e.button > 0 || over || heldBy(e.pointerId)) return;
+        if (e.isPrimary && gone()) letAll();
+        heard.set(e.pointerId, wall);
         if (read) return look(false);
-        if (work) { work.down(e); try { el.setPointerCapture?.(e.pointerId); } catch { /* The finger is up again already. */ } return; }
-        const u = (e.clientX - cx) / f, w = (e.clientY - cy) / f;
-        if (phase === "last") begin(e);
-        else if (phase === "build") { const q = at(e.clientX, e.clientY); if (q) take(q, e); else if (pageAt(u, w)) look(true); else return; }
+        // He is quicker than the picture. Only the finished thing is not gone before he has seen it: a thumb that was still at work does not count.
+        if (phase === "rise" || phase === "won") { if (wall - ready0 > 0.3) { if (phase === "won" && small) press("have"); else hurry(); } return; }
+        if (late()) hurry();
+        if (over) return;
+        if (!begins(e)) { if (phase === "build" && !holds.length && pageAt((e.clientX - cx) / f, (e.clientY - cy) / f)) return look(true); idle.set(e.pointerId, { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, type: e.pointerType, t: clock }); }
         try { el.setPointerCapture?.(e.pointerId); } catch { /* The finger is up again already. */ }
       },
       pointermove(e) {
-        if (held?.id === e.pointerId) { held.x = e.clientX; held.y = e.clientY; }
+        const o = heldBy(e.pointerId), i = idle.get(e.pointerId);
+        if (heard.has(e.pointerId)) heard.set(e.pointerId, wall);
+        if (o) { o.x = e.clientX; o.y = e.clientY; }
         else if (work?.id === e.pointerId) work.move(e);
         else if (grip?.id === e.pointerId) pulls(e);
-        else if (e.pointerType === "mouse" && !held && !grip) { const now = phase === "build" && !read && (at(e.clientX, e.clientY) || pageAt((e.clientX - cx) / f, (e.clientY - cy) / f)) ? "grab" : phase === "last" && zone((e.clientX - cx) / f, (e.clientY - cy) / f, 30) ? "grab" : ""; if (now !== hover) el.style.cursor = hover = now; }
+        else if (i) { i.x = e.clientX; i.y = e.clientY; }
+        else if (e.pointerType === "mouse" && !holds.length && !grip) { const now = phase === "build" && !read && (at(e.clientX, e.clientY) || pageAt((e.clientX - cx) / f, (e.clientY - cy) / f)) ? "grab" : phase === "last" && zone((e.clientX - cx) / f, (e.clientY - cy) / f, 30) ? "grab" : ""; if (now !== hover) el.style.cursor = hover = now; }
       },
-      pointerup(e) { if (work?.id === e.pointerId) work.up(e); else if (held?.id === e.pointerId) { held.x = e.clientX; held.y = e.clientY; release(); } else if (grip?.id === e.pointerId) letGo(); },
-      pointercancel(e) { if (work?.id === e.pointerId) work.cancel(); else if (held?.id === e.pointerId) lay(drop()); else if (grip?.id === e.pointerId) letGo(); },
+      // Where he lets go counts as well: of a quick flick nothing else may have been told.
+      pointerup(e) {
+        const o = heldBy(e.pointerId);
+        idle.delete(e.pointerId);
+        heard.delete(e.pointerId);
+        if (work?.id === e.pointerId) work.up(e);
+        else if (o) { o.x = e.clientX; o.y = e.clientY; release(o); }
+        else if (grip?.id === e.pointerId) { pulls(e); letGo(); }
+      },
+      pointercancel(e) { const o = heldBy(e.pointerId); idle.delete(e.pointerId); if (work?.id === e.pointerId) work.cancel(); else if (o) lay(drop(o)); else if (grip?.id === e.pointerId) letGo(); },
       click(e) { const b = e.target.closest?.("[data-t]"); if (b) press(b.dataset.t); },
       contextmenu(e) { e.preventDefault(); },
     };
@@ -738,42 +804,47 @@ export function createTable(g) {
     addEventListener("keydown", key, true);
     addEventListener("keyup", key, true);
     // A call, another window: whatever he holds lies where it was.
-    const away2 = () => { if (held) lay(drop()); work?.cancel(); letGo(); };
+    const away2 = letAll;
     addEventListener("blur", away2);
 
     // ---------- one picture ----------
-    function step(dt) {
+    // real: seconds on the wall. Everything that moves by itself goes as fast as his hands know the thing by now.
+    function step(real) {
+      const dt = real * pace;
+      wall += real;
       clock += dt;
-      if (size !== innerWidth + "x" + innerHeight) { if (held) drop(); work?.cancel(); letGo(); fit(); }
+      if (size !== innerWidth + "x" + innerHeight) { for (const o of [...holds]) drop(o); idle.clear(); work?.cancel(); letGo(); fit(); }
       work?.tick(dt);
       if (over) return;
       hands.tick(dt);
       // Whoever has never sat here, or waits for long, is shown by a small hand how a part gets to its place.
-      if (phase === "build" && !held && !read && n < parts.length) { still2 += dt; seenFor = still2 > (first ? 0.9 : 0) ? hands.small(wants(), still2, seenFor, dt, first ? 4 : 7) : 0; } else if (phase === "build") { still2 = 0; seenFor = hands.small(null, 0, 0, dt); }
+      if (phase === "build" && !holds.length && !read && n < parts.length) { still2 += dt; seenFor = still2 > (first ? 0.9 : 0) ? hands.small(wants(), still2, seenFor, dt, first ? 4 : 7) : 0; } else if (phase === "build") { still2 = 0; seenFor = hands.small(null, 0, 0, dt); }
       // The part under his finger follows it, a little late, and leans into the way it goes.
-      if (held) {
-        const { q } = held, mine = next(k, n) === q.id;
-        held.t += dt;
-        const lift = (30 / S) * out(min(1, held.t / 0.16)), up = held.touch ? 15 * out(min(1, held.t / 0.3)) : 0, to = ground(held.x, held.y - up * f, max(lift + q.low, q.g.position.y)).add(held.off), t = target(q), d = gapOf(q);
+      for (const o of [...holds]) {
+        const { q } = o, turn = turnOf(q);
+        o.t += dt;
+        const lift = (30 / S) * out(min(1, o.t / 0.16)), to = wish(o, max(lift + q.low, q.g.position.y)), t = target(q), d = gapOf(q);
         // Near its place it is drawn there.
-        const draws = mine ? 0.5 * span(d, 78, 34) : 0, near = soft(span(d, 125, 45)), x = to.x + (t.p.x - to.x) * draws, z = to.z + (t.p.z - to.z) * draws, w = 1 - exp(-dt * 24), px0 = q.g.position.x, pz0 = q.g.position.z;
+        const draws = turn ? 0.5 * span(d, 78, 34) : 0, near = soft(span(d, 125, 45)), x = to.x + (t.p.x - to.x) * draws, z = to.z + (t.p.z - to.z) * draws, w = 1 - exp(-dt * 24), px0 = q.g.position.x, pz0 = q.g.position.z;
         q.g.position.x += (x - px0) * w;
         q.g.position.z += (z - pz0) * w;
         q.g.position.y += (max(lift + q.low, max(near, over2(q)) * (height() + q.tall * 0.4)) - q.g.position.y) * w;
-        held.vx += ((q.g.position.x - px0) / max(dt, 0.004) - held.vx) * min(1, dt * 12);
-        held.vz += ((q.g.position.z - pz0) / max(dt, 0.004) - held.vz) * min(1, dt * 12);
-        const lean = new T.Quaternion().setFromEuler(new T.Euler(max(-0.22, min(0.22, held.vz * 0.16)), 0, max(-0.22, min(0.22, -held.vx * 0.16))));
+        o.vx += ((q.g.position.x - px0) / max(dt, 0.004) - o.vx) * min(1, dt * 12);
+        o.vz += ((q.g.position.z - pz0) / max(dt, 0.004) - o.vz) * min(1, dt * 12);
+        const lean = new T.Quaternion().setFromEuler(new T.Euler(max(-0.22, min(0.22, o.vz * 0.16)), 0, max(-0.22, min(0.22, -o.vx * 0.16))));
         q.g.quaternion.slerp(lean.multiply(q.rest.a.clone().slerp(t.a, near)), w);
         const [a, b] = point(q.g.position);
-        tag.style.transform = "translate(" + px(max(-WIDE / 2 + 34, min(WIDE / 2 - 60, a))).toFixed(1) + "px," + py(max(-150, b - q.tall * S * 0.5 - (q.spec.lie === "round" ? 50 : max(22, reach(q))))).toFixed(1) + "px) translate(-50%,-100%)";
+        if (o === holds.at(-1)) tag.style.transform = "translate(" + px(max(-WIDE / 2 + 34, min(WIDE / 2 - 60, a))).toFixed(1) + "px," + py(max(-150, b - q.tall * S * 0.5 - (q.spec.lie === "round" ? 50 : max(22, reach(q))))).toFixed(1) + "px) translate(-50%,-100%)";
         // As soon as it is near enough it goes by itself, or it knocks.
-        if (held.t > 0.12 && mine && d < 30) { drop(); seat(q); }
-        else if (held.t > 0.2 && !mine && d < 24) { drop(); refuse(q); }
+        if (o.t > 0.12 && turn > 1 && d < 30) { drop(o); seat(q); }
+        else if (o.t > 0.2 && !turn && d < 24) { drop(o); refuse(q); }
       }
+      // The one that had to wait for another: now it goes in, or back when the other one has been laid down again.
+      for (const q of parts) if (q.waits) { const turn = turnOf(q); if (turn === 1) continue; q.waits = false; if (turn) seat(q); else lay(q); }
       // At the beginning they are laid out one after the other.
       for (const q of parts) if (q.fall !== undefined) {
         q.fall += dt;
-        if (q.in || q.job || held?.q === q || q.fall > 0.36) { if (!q.in && !q.job && held?.q !== q) q.g.position.y = q.rest.p.y; delete q.fall; continue; }
+        if (q.in || q.job || hangs(q) || q.fall > 0.36) { if (!q.in && !q.job && !hangs(q)) q.g.position.y = q.rest.p.y; delete q.fall; continue; }
         const u = span(q.fall, 0, 0.2);
         q.g.position.y = q.rest.p.y + ((1 - hard(u)) * 40 + (u < 1 ? 0 : 4 * sin(span(q.fall, 0.2, 0.36) * P))) / S;
         if (u === 1 && !q.fell) { q.fell = true; if (q.i % 2 === 0) g.play("desk-lay", 0.55); }
@@ -811,7 +882,7 @@ export function createTable(g) {
       }
       if (spinning.on) { spinning.on += dt; spinning.w += (46 - spinning.w) * min(1, dt * 1.9); if (spinning.on > 1.5) spinning.w *= exp(-(spinning.on - 1.5) * 0.16); of("barrels").own.spin.rotation.y += min(spinning.w, 46) * dt * (spinning.on > 1.7 ? max(0, 1 - (spinning.on - 1.7) / 2.4) : 1); quake = max(quake, 0.12 * min(1, spinning.on)) * (spinning.on > 2 ? 0 : 1); }
       for (const m of motes) { if (m.life <= 0) continue; m.life -= dt; const u = max(0, m.life / m.all); m.vy -= 1.1 * dt * m.fall; m.o.position.x += m.vx * dt; m.o.position.y += m.vy * dt; m.o.position.z += m.vz * dt; m.vx *= 1 - dt * 3; m.vz *= 1 - dt * 3; m.o.visible = m.life > 0; m.o.scale.setScalar(m.big * (0.4 + u)); m.o.material.opacity = min(1, u * 1.6); }
-      if (told < 1e8 && told > -1) { told -= dt; if (told <= 0) { bar.classList.remove("on"); told = -2; } }
+      if (told < 1e8 && told > -1) { told -= real; if (told <= 0) { bar.classList.remove("on"); told = -2; } }
       // The lamp lives a little.
       const flick = forge ? 1 + 0.13 * sin(clock * 6.1) + 0.08 * sin(clock * 11.9 + 1) + 0.05 * sin(clock * 23.3) : 1 + 0.025 * sin(clock * 7.3) + 0.018 * sin(clock * 12.9 + 1);
       // Now and then a spark climbs out of the coals.
@@ -835,10 +906,13 @@ export function createTable(g) {
 
     // ---------- he gets up ----------
     // taken: he has what he wanted. on2: he goes on with another one, so nothing is shown in between.
+    let seat0 = null;
     function shut(taken = false, on2 = false) {
       if (over) return;
       over = true;
-      if (held) drop();
+      // Where the finished thing was last seen, and how wide, in pixels.
+      if (given) { const [u, w] = point(shown ? shown.p : home.clone().add(middle.clone().applyQuaternion(lie0))); seat0 = [px(u), py(w), (whole.max.y - whole.min.y) * S * f * (shown ? shown.size * 1.1 : 1)]; }
+      for (const o of [...holds]) drop(o);
       work?.close();
       work = null;
       hands.dispose();
@@ -863,17 +937,14 @@ export function createTable(g) {
       g.resize();
       g.changed();
       const panel = g.panel();
-      // From the window he came from he goes on: there he sees how many there are now.
-      if (given && KITS[k] && panel.mode) panel.open(panel.mode, { recipe: k, times: 1, made: { k, n: given.n + above(), to: [given.hand ? "gear" : s.zone ? "bag" : "chest"] } });
-      else if (given) {
-        panel.close(true);
-        if (!panel.mode) g.resume();
-        g.say(ITEMS[k].name + (given.hand ? ": уже в руках" : s.zone ? ": в рюкзаке" : ": на складе"));
-      } else if (panel.mode) panel.open(panel.mode); else g.resume();
+      // From the window he came from he goes on: it flies from the table to where it lies now, and one tap makes the next one.
+      if (given && panel.mode) panel.open(panel.mode, { recipe: k, times, made: { k, n: given.n + above(), to: given.to, line: news(), from: seat0 }, down: down0 });
+      else if (given) { g.resume(); g.say(news()); }
+      else if (panel.mode) panel.open(panel.mode, { down: down0 }); else g.resume();
     }
 
     // ---------- everything is laid out ----------
-    const hands = createGestures({ S, scene, gun, whole, light, ink, keep: keepJunk, move, wait, play: (...a) => g.play(...a), buzz, fly, push, quake: (v) => { quake = max(quake, v); }, hop, line, el, lie: lie0, height, of, scale: () => f, pixel: (p) => { const [u, w] = point(p); return [px(u), py(w)]; }, paper: (x, y, high) => { const p = gun.worldToLocal(ground(x, y, high)); return [p.y, p.z]; } });
+    const hands = createGestures({ S, pace, scene, gun, whole, light, ink, keep: keepJunk, move, wait, play: (...a) => g.play(...a), buzz, fly, push, quake: (v) => { quake = max(quake, v); }, hop, line, el, lie: lie0, height, of, scale: () => f, pixel: (p) => { const [u, w] = point(p); return [px(u), py(w)]; }, paper: (x, y, high) => { const p = gun.worldToLocal(ground(x, y, high)); return [p.y, p.z]; } });
     // What a good finger does now, for the small hand and for a robot.
     const undone2 = () => phase !== "build";
     const wants = () => { const q = of(next(k, n)); if (!q || q.job) return null; const a = out0(q), [c, d] = point(target(q).p); return { how: "drag", from: a, to: [px(c), py(d) + 15 * f], lift: 0, free: true }; };
@@ -911,13 +982,13 @@ export function createTable(g) {
     else if (n >= parts.length) wait(0.3, last);
     else {
       if (!known(s, k) && !n) line("Соберите по порядку", 2.2);
-      if (first) wait(0.55, () => { if (phase === "build" && !held && n < parts.length) shine(of(next(k, n)), 2.6); });
+      if (first) wait(0.55, () => { if (phase === "build" && !holds.length && n < parts.length) shine(of(next(k, n)), 2.6); });
     }
     g.play("desk-take");
     return {
       k, parts, scene, cam, gun, hinge, SET: set, took: performance.now() - start, frame(dt) { step(min(dt, 0.1)); if (!over) paint(); }, step, paint, shut, at, outline, zone, point, look, el,
       gun, pixel: (p) => { const [u, w] = point(p); return [px(u), py(w)]; },
-      get n() { return n; }, get bad() { return bad; }, get phase() { return phase; }, get f() { return f; }, get mid() { return [cx, cy]; }, get table() { return table; }, get read() { return read; }, get told() { return told > 0 ? bar.textContent : ""; }, get held() { return held?.q.id || null; }, get given() { return given; }, where, get work() { return work; }, get want() { return over ? null : work ? work.want : phase === "build" && n < parts.length && !undone2() ? wants() : null; },
+      get n() { return n; }, get bad() { return bad; }, get phase() { return phase; }, get f() { return f; }, get mid() { return [cx, cy]; }, get table() { return table; }, get read() { return read; }, get told() { return told > 0 ? bar.textContent : ""; }, get held() { return holds[0]?.q.id || null; }, get holds() { return holds.map((o) => o.q.id); }, pace, show, get given() { return given; }, where, get work() { return work; }, get want() { return over ? null : work ? work.want : phase === "build" && n < parts.length && !undone2() ? wants() : null; },
       // Where a part lies, and where it belongs, as points of the screen: for a robot that plays it.
       from: (id) => { const q = shapeOf(of(id)), o = outline(q), m = ground(px(o.mid[0]), py(o.mid[1]), q.low); let best = m, bd = 1e9; if (!covers(q.cover, m.x, m.z)) for (let i = 0; i < q.rim.length; i += 2) { const d = hypot(q.rim[i] - m.x, q.rim[i + 1] - m.z); if (d < bd) { bd = d; best = V(q.rim[i], q.low, q.rim[i + 1]); } } const [u, w] = point(best); return [px(u), py(w)]; }, to: (id) => { const [u, w] = point(target(of(id)).p); return [px(u), py(w)]; },
     };
@@ -938,7 +1009,7 @@ export function createTable(g) {
     // Once his hands know it there is no table for it any more.
     has: (k) => has(k) && !mastered(s, k), open,
     // What the button says when something of it lies there already.
-    begun: (k) => { const o = has(k) && stateOf(s, k); return o && o.n ? "Продолжить, " + o.n + " из " + PARTS[k].length : ""; },
+    begun: (k) => { const o = has(k) && !mastered(s, k) && stateOf(s, k); return o && o.n ? "Продолжить, " + o.n + " из " + PARTS[k].length : ""; },
     get on() { return !!on; },
     get now() { return on; },
     frame(dt) { on?.frame(dt); },

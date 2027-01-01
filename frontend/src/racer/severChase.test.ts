@@ -485,13 +485,13 @@ describe('Sever ride: how it goes on', () => {
     for (const id of run.killed) expect(run.foes.find((f: any) => f.id === id).state).toBe('down')
     expect(run.foes.filter((f: any) => f.do === 'fly').every((f: any) => !run.killed.includes(f.id))).toBe(true)
     expect(finishRun(s, run).killed).toBe(run.killed.length)
-    // With the last one of the road everybody lets him go.
-    const last = startRun({ roads: { depot: { v: 2, of: 56, dead: depot.groups.flatMap((g: any) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1))).slice(1) } } }, depot, false, 3, { by: 'bike' })
+    // With the last one the road is free from the next time on. This ride goes on as it was: nobody makes way for him.
+    const last = startRun({ roads: { depot: { v: 2, of: 44, dead: depot.groups.flatMap((g: any) => Array.from({ length: g.n }, (_, i) => g.id + (i + 1))).slice(1) } } }, depot, false, 3, { by: 'bike' })
     const f = last.near.find((q: any) => q.do === 'stand') || (until(last, () => last.near.some((q: any) => q.state === 'seen')), last.near.find((q: any) => q.state === 'seen'))
     until(last, () => canShoot(last, f))
     stepRun(last, { shoot: f.id, armed: 1 })
     steps(last, 1)
-    expect([last.free, last.chase.over, last.killed.length]).toEqual([true, true, 1])
+    expect([last.free, last.chase.over, last.killed.length]).toEqual([true, false, 1])
   })
 
   it('the very first ride is gentle: fewer of them, and the ring takes its time', () => {

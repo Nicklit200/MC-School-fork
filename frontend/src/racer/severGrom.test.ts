@@ -549,7 +549,7 @@ describe('«Гром» in the game', () => {
     Object.assign(g.runner.run, { hp: 1e4, max: 1e4 })
     for (let i = 0; i < 9000 && g.runner.run.state === 'run'; i++) g.runner.frame(DT)
     expect([g.runner.run.state, g.runner.run.by, g.runner.view.dash, s.grom.hp]).toEqual(['done', 'foot', null, 0])
-    expect(text('#run .slip')).toMatch(/Проехали\d+ м/)
+    expect(text('#run .slip')).toMatch(/Трасса зачищена на \d+%/)
     s.hp = 100
     ;(document.querySelector('[data-run=next]') as HTMLElement).click()
     await there(4)
