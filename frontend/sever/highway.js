@@ -3,6 +3,14 @@
 // as it is, in metres. roadside/wide.js keeps the grass away from it.
 import { tileOf } from "./batch.js";
 
+// The same hills and hollows as in the shader of the ground, reckoned with numbers as short as they are there: where water stands on the picture, water flies
+// up when the car goes through it. x: to the right, y: along the road, both in metres, as the shader has them.
+const { fround: r, floor } = Math, part = (v) => r(v - floor(v)), step = (a, b, v) => { const u = Math.max(0, Math.min(1, (v - a) / (b - a))); return u * u * (3 - 2 * u); };
+function dots(x, y) { const a = part(r(x * r(0.1031))), b = part(r(y * r(0.1127))), d = r(r(a * r(b + r(33.33))) + r(b * r(a + r(33.33)))), p = r(a + d), q = r(b + d); return part(r(r(r(p + q) * q) * 17)); }
+function soft(x, y) { const i = floor(x), j = floor(y), u = step(0, 1, x - i), v = step(0, 1, y - j), a = dots(i, j), b = dots(i, j + 1); return a + (dots(i + 1, j) - a) * u + (b + (dots(i + 1, j + 1) - b) * u - a - (dots(i + 1, j) - a) * u) * v; }
+// From 0, dry, to 1. It is the same line as "water" below.
+export const poolAt = (x, y) => step(0.66, 0.74, soft(x * 0.42 + 9, y * 0.15 + 9) + (soft(x * 2.3, y * 2.3) - 0.5) * 0.1);
+
 export function tarmac({ tar: half, tone = [1, 1, 1] }) {
   const T = half.toFixed(2), layer = tileOf("asphalt").layer + ".";
   return {

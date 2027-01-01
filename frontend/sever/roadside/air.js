@@ -14,7 +14,8 @@ const broad = (k, m, draw) => { const [, n] = k.moved(0, m); k.b.raw = true; k.b
 
 // ---------- what moves ----------
 // The lights of the way, all of them in one call: a soft glow each, and four of them share a beat, so that they run towards the field
-// one after the other like in the old days. [x, y, metres of the long way, size, beat, colour]
+// one after the other like in the old days. Each is drawn as if it were a little nearer: seen from above half of it would be in the ground.
+// [x, y, metres of the long way, size, beat, colour]
 function lights(k, list) {
   const g = new T.BufferGeometry(), set = (name, n, get) => g.setAttribute(name, new T.Float32BufferAttribute(list.flatMap(get), n));
   set("position", 3, ([x, y, n]) => [x, y, -n]); set("look", 2, ([, , , size, beat]) => [size, beat]); set("tint", 3, (q) => [16, 8, 0].map((v) => ((q[5] >> v) & 255) / 255));
@@ -22,7 +23,7 @@ function lights(k, list) {
     uniforms: { wind: U.wind, high: { value: 400 } }, transparent: true, depthWrite: false,
     vertexShader: `attribute vec2 look; attribute vec3 tint; uniform float wind, high; varying vec3 glow; varying float force;
       void main() { vec4 p = modelViewMatrix * vec4(position, 1.); float d = max(.1, -p.z), t = fract(wind * 1.5 - look.y);
-      glow = tint; force = clamp((104. - d) / 60., 0., 1.) * clamp((d - 1.5) / 5., 0., 1.) * (.34 + .66 * max(0., 1. - t * 1.7)); gl_PointSize = look.x * projectionMatrix[1][1] * high / d; gl_Position = projectionMatrix * p; }`,
+      glow = tint; force = clamp((104. - d) / 60., 0., 1.) * clamp((d - 1.5) / 5., 0., 1.) * (.34 + .66 * max(0., 1. - t * 1.7)); gl_PointSize = look.x * projectionMatrix[1][1] * high / d; p.xyz *= 1. - min(.4, 3.6 / d); gl_Position = projectionMatrix * p; }`,
     fragmentShader: `varying vec3 glow; varying float force; void main() { float r = length(gl_PointCoord - .5) * 2., v = max(0., 1. - r), hot = 1. - smoothstep(.08, .3, r); gl_FragColor = vec4(mix(glow, vec3(1., .95, .8), hot), min(1., pow(v, 1.4) * 1.1 + hot) * force); }`,
   }), o = new T.Points(g, look), size = new T.Vector2();
   o.frustumCulled = false; o.renderOrder = 3; o.onBeforeRender = (R) => { look.uniforms.high.value = R.getDrawingBufferSize(size).y / 2; };

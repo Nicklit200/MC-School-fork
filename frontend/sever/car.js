@@ -566,8 +566,8 @@ function glass(h, { drop }) {
   h.pane(windscreen(), 0, true).pane(rearGlass(), 1, true);
   for (const s of [-1, 1]) {
     const side = (a, b, c, d) => seq(3, (v) => seq(3, (u) => { const low = mix(a, b, u), top = mix(c, d, u); return [s * (mix(0.79, 0.612, v) + 0.012 * sin(v * P)), mix(BELT - 0.01, RT - 0.004, v), mix(low, top, v)]; }));
-    // window: which corners of all the glass are the one beside the driver, for the moment when it bursts.
-    if (s > 0) h.window = [h.glass.reduce((n, g) => n + g.index.count, 0), 54];
+    // windows: which corners of all the glass are the one in the door, on the side of the driver, 1, and on the other one, -1: for the moment when it bursts.
+    (h.windows ??= {})[s] = [h.glass.reduce((n, g) => n + g.index.count, 0), 54];
     if (!(drop && s > 0)) h.pane(side(-0.45, 0.68, -0.41, 0.19), 2, s > 0);
     h.pane(side(-0.96, -0.47, -0.64, -0.43), 2, s > 0);
   }
@@ -801,7 +801,7 @@ export function car({ rust = 1, kit = {}, hex = ORANGE, ink = INK, flat = rust >
     // Without air in one wheel it hangs to that side.
     if (flat) { body.rotation.set(0.018, 0, -0.022); body.position.y = -0.03; }
     // The handles for the rules, see cars.js.
-    Object.assign(root.userData, { kind: "grom", hex, body, door: { j: dj, open: -1.12, rest: -door }, lids: [{ j: bj, axis: "x", shut: 0, open: 1.5 }], hood: { j: nj, shut: 0, open: -1.02 }, roof: lidOf.children.slice(), thin: l.thin, rims, seat: SEAT, lamps: [[-0.7, 0.65, 2.4], [-0.47, 0.65, 2.4], [0.47, 0.65, 2.4], ...(gone ? [] : [[0.7, 0.65, 2.4]])], nose: 2.45, tub: TUB, window: h.window, front });
+    Object.assign(root.userData, { kind: "grom", hex, body, door: { j: dj, open: -1.12, rest: -door }, lids: [{ j: bj, axis: "x", shut: 0, open: 1.5 }], hood: { j: nj, shut: 0, open: -1.02 }, roof: lidOf.children.slice(), thin: l.thin, rims, seat: SEAT, lamps: [[-0.7, 0.65, 2.4], [-0.47, 0.65, 2.4], [0.47, 0.65, 2.4], ...(gone ? [] : [[0.7, 0.65, 2.4]])], nose: 2.45, tub: TUB, windows: h.windows, front });
     return root;
   });
 }

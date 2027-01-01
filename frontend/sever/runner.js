@@ -398,7 +398,9 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     dots.forEach((d, i) => d.classList.toggle("off", marks[i].m < run.m || run.free || !quietAt[road.groups.indexOf(marks[i].g)]));
     // Where his backpack stands. What he has he looks for no more, and what lies behind him stays for the next time.
     if (run.pack) { const c = $(".way .flare").classList; c.toggle("got", run.pack.got); c.toggle("off", !run.pack.got && run.m > run.pack.m + 2); }
-    const fire = $(".fire"), blaze = torch();
+    // Whom he could hit is in his sights.
+    const mark = n && !run.held && !over && !run.cure ? target() : null, fire = $(".fire"), blaze = torch();
+    view.aim(mark);
     fire.hidden = !gun || over || !!run.off || (inside && !run.board) || tour;
     const hot = $(".boost");
     hot.hidden = over || !blaze;

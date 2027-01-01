@@ -12,7 +12,7 @@ import { createFogpack } from "./fogpack.js";
 import { kit } from "./roadside/kit.js";
 import { ENDS, raise, shape } from "./roadside/ends.js";
 import { SIDES } from "./roadside/index.js";
-import { tarmac } from "./highway.js";
+import { poolAt, tarmac } from "./highway.js";
 import { edges, turf } from "./roadside/wide.js";
 import { rock, things } from "./roadside/things.js";
 import { LIGHT, SOFT } from "./ramming.js";
@@ -221,13 +221,14 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
   let trail = 0, cloud = 0;
   streak.renderOrder = 5;
   scene.add(streak);
+  // From the muzzle to where it goes.
+  function fly() { streak.position.copy(A).lerp(END, 0.5); streak.scale.z = A.distanceTo(END); streak.lookAt(END); }
   function bullet(f, hit, run) {
     // A miss goes past him, on the side of the gun, and into the road behind.
-    A.set(cam.position.x + 0.17, EYE - 0.17, -run.m - 0.95);
+    if (out?.shot) out.shot(f, A, hit); else A.set(cam.position.x + 0.17, EYE - 0.17, -run.m - 0.95);
     if (hit) B.set(f.x, 1.2, -f.z); else B.set(f.x + (A.x < f.x ? -0.9 : 0.9), 0.05, -f.z - 2.6);
-    streak.position.copy(A).lerp(B, 0.5);
-    streak.scale.z = A.distanceTo(B);
-    streak.lookAt(B);
+    END.copy(B);
+    fly();
     trail = 1;
     if (hit) return;
     cloud = 1;
@@ -252,7 +253,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
 
   let out = rides && figure && !feel.car ? createBehind({ scene, by: engine ? "moto" : "bike", figure, grade, kit: hung || {}, steady }) : null;
   // In the car he sees himself as well, and the car around him.
-  if (feel.car) { out = dash = createOutcar({ figure, look: car?.look, kit: car?.kit, play, steady, mild }); scene.add(dash.all); }
+  if (feel.car) { const { tar = 0, edge = 3.2 } = side.ground || {}; out = dash = createOutcar({ figure, gun, look: car?.look, kit: car?.kit, play, steady, mild, tar: !!tar, edge: tar || edge, wet: (x, m) => (back ? poolAt(-x, length / 2 - m) : poolAt(x, m - length / 2)) }); scene.add(dash.all); }
   // The grass he runs through, and everybody who comes out of the fog.
   const lawn = turf(road, { mild, back, tar: side.ground?.tar || 0, deep: Math.min(64, feel.appear * 1.4) });
   scene.add(lawn.mesh);
@@ -401,7 +402,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
       left.rotation.set(-0.12, -0.3 + a, 0.16 + tilt);
       if (!gun) { right.position.set(reach * Math.cos(a), w.y + 0.028 + Math.sin(tilt) * reach, w.z + 0.1 - Math.sin(a) * reach); right.rotation.set(-0.12, 0.3 + a, -0.16 + tilt); }
     }
-    flash.material.opacity = kick > 0.72 && !quiet ? 1 : 0;
+    flash.material.opacity = kick > 0.72 && !quiet && !out ? 1 : 0;
     // He binds his arm: it comes up across the picture, the gun is down, and the other hand goes round and round with the roll.
     if (tend && !bike && !dash) {
       const u = run.cure ? Math.min(1, run.cure.t / run.cure.long) : 1, n = u * turns.length, w = clock * 7.6, z = 0.125 + Math.min(6, n) * 0.0235, mix = (a, b) => a + (b - a) * tend, r = 0.15;
@@ -423,6 +424,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     trail = Math.max(0, trail - dt * 11);
     streak.material.opacity = trail * (quiet ? 0.35 : 0.9);
     streak.visible = trail > 0;
+    if (out?.muzzle && trail > 0) { out.muzzle(A, END); fly(); }
     cloud = Math.max(0, cloud - dt * 1.7);
     for (const s of dust) { const u = s.userData, t = 1 - cloud; s.visible = cloud > 0; if (s.visible) { s.position.set(u.x + u.side * t, 0.15 + u.up * t * (1.7 - t), u.z); s.scale.setScalar((0.65 + t * 1.5) * (u.big || 1)); s.material.opacity = 0.95 * cloud; } }
     // The knife is in his hand while he is held, and strikes once.
@@ -448,13 +450,15 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     mob?.move(run, dt, clock);
     lost?.move(run, dt, { left, right, busy: !!dash || !!dead || !!run.held || fallen > 0.4 });
   }
-  const A = new T.Vector3(), B = new T.Vector3();
+  const A = new T.Vector3(), B = new T.Vector3(), END = new T.Vector3();
   let lost = null;
   return {
     scene, cam, faces, meet, move, ride,
     // run and f: the one he aimed at. The last shot of a gun is the end of it.
     shot(run, f, hit) { kick = 1; bullet(f, hit, run); },
-    disarm() { gun = null; right.userData.gun.visible = false; },
+    disarm() { gun = null; right.userData.gun.visible = false; out?.disarm?.(); },
+    // Whom he could hit right now, or nobody.
+    aim(f) { out?.aim?.(f); },
     // Somebody bursts over there: a cloud, and a wave over the ground.
     blast(f) {
       mob.burst(f);

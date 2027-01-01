@@ -5,8 +5,9 @@
 #run .life.car .line i { background: #ff9a3c; }
 #run .life.car[data-k="low"] .line i { background: #ee4a35; }
 #run .life.car em { left: 6.6em; }
-/* Seen from outside the crowd comes out of the fog in the upper third of the picture: what is said stands above that, and a blow for the car does not hide it. */
-#run.driving .tip { top: calc(var(--top) + var(--st) + 3.9em); }
+/* Seen from outside the crowd comes out of the fog in the upper third of the picture: what is said stands below the car, between his thumbs, and a blow for
+   the car does not hide what comes. */
+#run.driving .tip { top: auto; bottom: calc(var(--sb) + 10px); max-width: calc(100vw - 2 * (var(--sr) + var(--er) + var(--k) * 150)); }
 #run.driving.bite .haze::after { animation-name: dent; }
 @keyframes dent { from { opacity: 0.5; } to { opacity: 0; } }
 #run.driving .haze { background: radial-gradient(ellipse at 50% 46%, transparent 58%, #0f120f80 118%); }
@@ -68,8 +69,8 @@
 #run .skip::after { content: ""; position: absolute; inset: -7px 0; }
 #run .skip:active { background: #1f7268; }
 /* The motorcycle: how it is, and what can be hung on it, see motoview.js. */
-/* In the fog the fire of the motorcycle has its button over the right one for steering: the gun and the bandage stay where they are. */
-#run.riding .boost { right: calc(var(--sr) + var(--er) + var(--k) * 6); bottom: calc(var(--sb) + var(--k) * 97); width: calc(var(--k) * 58); height: calc(var(--k) * 58); }
+/* In the fog the fire has its button over the right one for steering: the gun and the bandage stay where they are. */
+#run.riding .boost, #run.driving .boost { right: calc(var(--sr) + var(--er) + var(--k) * 6); bottom: calc(var(--sb) + var(--k) * 97); width: calc(var(--k) * 58); height: calc(var(--k) * 58); }
 .make.moto.grom .blue .art { left: 0; top: 0; bottom: 0; width: 66%; }
 .turns { touch-action: none; cursor: grab; }
 .turns canvas { display: block; width: 100%; height: 100%; }

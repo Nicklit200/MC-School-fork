@@ -6,8 +6,11 @@ import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { AXLE, HOOD, LID, PIPES, SEAT, TAILS, WHEEL, car, crumple } from "./car.js";
 import { createBoardView } from "./boardview.js";
+import { SLOTS } from "./boarders.js";
 import { createFollow } from "./follow.js";
+import { hold } from "./grasp.js";
 import { SCARS } from "./grom.js";
+import { item } from "./models.js";
 import { grip } from "./people3d.js";
 import { createPlume } from "./plume.js";
 import { break8 } from "./ramming.js";
@@ -169,9 +172,11 @@ function createTracks(n = 26) {
 
 const RISES = { lift: 1.3, drag: 1.5 }, SMOKES = { lift: 1, drag: 1.1 }, FIRE = { glow: 1, drag: 3 }, MIST = [0xf4f7f6, 0xdfe5e3, 0xc6cecc];
 // ---------- all of it ----------
-// figure: makes the hero in his own clothes. look: how the car looks, see shape() in grom.js, kit: what hangs on it. soil: what its wheels throw up, on the
-// lane and beside it, wet(x, m): how much water stands there, edge: where the lane ends. mild: a weak device.
-export function createOutcar({ figure, look = {}, kit = {}, steady = false, mild = false, play = () => {}, soil = [0xb4aea0, 0x9c8c62], wet = () => 0, edge = 3.4 }) {
+// What its wheels throw up, on the lane and beside it. SPRAY: what water does in the air, RUBBER: what burns when they stand or spin on tarmac.
+const SOIL = [0xb4aea0, 0x9c8c62], SPRAY = { lift: -5.5, drag: 1.1 }, RUBBER = 0xa9acad;
+// figure: makes the hero in his own clothes. gun: what he shoots with. look: how the car looks, see shape() in grom.js, kit: what hangs on it. edge: where the
+// lane ends, tar: it is one of tarmac, wet(x, m): how much water stands at that spot of it. mild: a weak device.
+export function createOutcar({ figure, gun = null, look = {}, kit = {}, steady = false, mild = false, play = () => {}, edge = 3.4, tar = false, wet = () => 0 }) {
   const all = new T.Group(), root = car({ ...look, flat: false, crack: false, dent: false, drop: false, gone: false, door: 0, ride: true }), u = root.userData, { body } = u, eye = createFollow("grom", steady), junk = [], own = (t) => (junk.push(t), t), calm = steady ? 0.35 : 1;
   const plume = createPlume({ most: mild ? 90 : 150 }), pieces = createPieces(mild ? 40 : 64), ground = createGround(!!kit.rack, own), tracks = createTracks(), lid = u.lids[0].j, hood = u.hood.j, door = u.door.j;
   all.add(root, ground.all, tracks.mesh, pieces.mesh, plume.mesh);
@@ -181,7 +186,7 @@ export function createOutcar({ figure, look = {}, kit = {}, steady = false, mild
   root.traverse((m) => { if (m.isMesh) { m.castShadow = m.receiveShadow = false; m.frustumCulled = false; } });
 
   // ---------- paint and glass that the road leaves its marks on ----------
-  const HOME = new T.Matrix4(), spots = Array.from({ length: 8 }, () => new T.Vector4(0, 0, 0, 0)), turns = Array.from({ length: 8 }, () => new T.Vector4()), marks = { home: { value: HOME }, spots: { value: spots }, turns: { value: turns }, stain: { value: own(splash()) }, wear: { value: own(wear()) }, web: { value: own(crack()) }, worn: { value: 0 }, mud: { value: 0 }, broken: { value: 0 }, clay: { value: new T.Color(soil[0]) } };
+  const HOME = new T.Matrix4(), spots = Array.from({ length: 8 }, () => new T.Vector4(0, 0, 0, 0)), turns = Array.from({ length: 8 }, () => new T.Vector4()), marks = { home: { value: HOME }, spots: { value: spots }, turns: { value: turns }, stain: { value: own(splash()) }, wear: { value: own(wear()) }, web: { value: own(crack()) }, worn: { value: 0 }, mud: { value: 0 }, broken: { value: 0 }, clay: { value: new T.Color(SOIL[1]) } };
   const live = (m, name, what) => {
     const q = own(m.clone()), old = m.onBeforeCompile;
     q.onBeforeCompile = (sh, R) => {
@@ -232,22 +237,53 @@ export function createOutcar({ figure, look = {}, kit = {}, steady = false, mild
   const held = [0, 0, 0], along = [0, 0, 0];
   // turn: how far the wheel in his hands is turned, lean, nod: where he is thrown.
   function drives(turn, lean, nod) {
-    he.torso.rotation.set(-0.1 + nod, turn * 0.12, lean);
-    he.head.rotation.set(0.06 - nod * 0.6, -turn * 0.3, -lean * 0.7);
+    const to = aims[1] - aims[0];
+    he.torso.rotation.set(-0.1 + nod, turn * 0.12 + to * 0.35, lean);
+    he.head.rotation.set(0.06 - nod * 0.6, -turn * 0.3 + to * 0.8, -lean * 0.7);
     if (!he.fine) return;
     for (const i of [0, 1]) { const a = (i ? 0.1 : P - 0.1) + turn * 0.9, c = cos(a) * 0.18, s = sin(a) * 0.18; held[0] = c; held[1] = WHEEL[1] + s * 0.93 - he.g.position.y; held[2] = WHEEL[2] + s * 0.37 - he.g.position.z; along[0] = -sin(a); along[1] = cos(a) * 0.93; along[2] = cos(a) * 0.37; grip(he, i, held, along); }
+    if (aims[0] || aims[1]) for (const i of [0, 1]) if (aims[i]) points(i);
+  }
+  // ---------- he shoots at who hangs on it ----------
+  const part = (name) => body.children.find((m) => m.name === name);
+  // One hand stays at the wheel. With the other one he aims out of his own window, or past the empty seat through the one over there: 0 is his right hand, 1 his left one.
+  const fist = new T.Group(), muzzle = new T.Object3D(), aims = [0, 0], chest = [new T.Vector3(-1.1, 1.05, 0), new T.Vector3(1.1, 1.05, 0)], DOWN = new T.Vector3(0, -1, 0), FROM = new T.Vector3(), TO = new T.Vector3(), Q = new T.Quaternion(), HAND = new T.Quaternion();
+  let mark = null, kick = 0, flare = 0, last = 1;
+  fist.position.set(0, -0.03, 0.03); fist.visible = false; fist.add(muzzle);
+  const open = (s) => { const { index } = part("glass").geometry, [from, n] = u.windows[s]; if (index.getX(from + 1) === index.getX(from)) return false; for (let i = from; i < from + n; i++) index.setX(i, 0); index.needsUpdate = true; return true; };
+  if (gun && he) { const q = item(gun).mesh(fist); q.rotation.x = P; muzzle.position.set(0, -new T.Box3().setFromObject(q, true).max.y, 0.02); fist.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.frustumCulled = false; } }); open(1); }
+  function aimed(dt, busy) {
+    kick = max(0, kick - dt * 6);
+    const s = gun && mark && !busy ? -mark.side : 0;
+    if (s) { const i = s > 0 ? 1 : 0; chest[i].set(s * 1.1, 1.08, SLOTS[mark.slot] - 0.05); if (i !== last || !fist.parent) { last = i; he?.arms[i].hand.add(fist); } }
+    for (const i of [0, 1]) { const want = s && (i ? 1 : -1) === s ? 1 : 0; aims[i] += (want - aims[i]) * min(1, dt * (want ? 12 : 7)); if (aims[i] < 0.01) aims[i] = 0; }
+    fist.visible = aims[last] > 0.4;
+  }
+  // The arm goes out to him, and the gun looks at his chest.
+  function points(i) {
+    const arm = he.arms[i], k = aims[i], s = i ? 1 : -1, to = chest[i];
+    he.torso.updateMatrixWorld(true);
+    body.localToWorld(TO.copy(to)); arm.up.getWorldPosition(FROM);
+    // His own window is right beside him: there the hand is outside of it.
+    if (i) body.localToWorld(A.set(0.96 - kick * 0.05, 1.09 + kick * 0.05, clamp(to.z * 0.3, -0.32, 0.2))); else A.copy(TO).sub(FROM).setLength(0.56 - kick * 0.06).add(FROM).addScaledVector(DOWN, -0.05 - kick * 0.05);
+    hold(arm, A, B.set(0, -1, 0), k);
+    arm.up.updateMatrixWorld(true);
+    arm.hand.getWorldPosition(B);
+    arm.low.getWorldQuaternion(Q).invert();
+    arm.hand.quaternion.slerp(HAND.setFromUnitVectors(DOWN, TO.sub(B).normalize().applyQuaternion(Q)), k);
+    fist.updateWorldMatrix(true, true);
   }
 
   // ---------- what the road has done to it ----------
   // One after the other, see SCARS in grom.js. He may set out with some of them, and then they are there without a word.
-  const part = (name) => body.children.find((m) => m.name === name), scars = new Set();
+  const scars = new Set();
   // Whatever shines in this box of its iron shines no more.
   const dim = ([x0, x1], [y0, y1], [z0, z1], on = part("parts")) => { const { position: p, color: q } = on.geometry.attributes; for (let i = 0; i < p.count; i++) if (p.getX(i) > x0 && p.getX(i) < x1 && p.getY(i) > y0 && p.getY(i) < y1 && p.getZ(i) > z0 && p.getZ(i) < z1) q.setXYZW(i, 0.02, 0.008, 0.006, 0.05); q.needsUpdate = true; };
   let ajar = 0, limp = 0, blind = 0;
   const SCAR = {
     crack() { marks.broken.value = 1; },
     dent() { crumple(part("paint").geometry); crumple(part("parts").geometry, undefined, false); for (const [j, from] of [[hood, HOOD], [lid, LID]]) for (const m of j.children) crumple(m.geometry, from, m.name === "paint"); ajar = 1; },
-    drop() { marks.broken.value = 2; const { index } = part("glass").geometry, [from, n] = u.window; for (let i = from; i < from + n; i++) index.setX(i, 0); index.needsUpdate = true; },
+    drop() { marks.broken.value = 2; open(1); },
     gone() { red.setDrawRange(108, 108); dim([-0.82, -0.2], [0.64, 0.77], [-2.6, -2.34]); dim([0.58, 0.82], [0.54, 0.76], [2.33, 2.6], u.front.children[0]); blind = 1; },
     flat() { limp = 1; },
   };
@@ -267,7 +303,10 @@ export function createOutcar({ figure, look = {}, kit = {}, steady = false, mild
   // ---------- how it moves ----------
   // Springs: how far it dives, leans and stands up, each with its speed.
   const dive = [0, 0], tip = [0, 0], heave = [0, 0], surge = [0, 0], spring = (q, k, c, dt) => { q[1] += (-k * q[0] - c * q[1]) * dt; q[0] += q[1] * dt; };
-  let yaw = 0, turnBy = 0, pace = null, revs = 0.2, shake = 0, clock = 0, gear = 0, dead = 0, air = 0, rise = 0, x0 = null, vx0 = 0, brake = 0, thrown = 0, spun = 0, vapour = 0, blown = 0, spat = 0, hoodV = 0, lifted = 0, dragged = 0, tilt = 0, roll = 0, rollV = 0, skid = 0, free = 0, heat = 0, ends = null, far = 0, known = false, stroke = 0, ajar0 = 0, ajarV = 0;
+  let yaw = 0, turnBy = 0, pace = null, revs = 0.2, shake = 0, clock = 0, gear = 0, dead = 0, air = 0, rise = 0, vx0 = 0, brake = 0, thrown = 0, spun = 0, vapour = 0, blown = 0, spat = 0, hoodV = 0, lifted = 0, dragged = 0, tilt = 0, roll = 0, rollV = 0, skid = 0, free = 0, heat = 0, ends = null, far = 0, known = false, ajar0 = 0, ajarV = 0;
+  // How wet its two rear wheels are, and when it was last heard.
+  const soaked = [0, 0];
+  let swash = -9;
   const A = new T.Vector3(), B = new T.Vector3(), at = (x, y, z) => A.set(x, y, z).applyMatrix4(body.matrixWorld);
   // Something red on it. x: how far to the left of its middle.
   let drop = 0;
@@ -314,7 +353,7 @@ export function createOutcar({ figure, look = {}, kit = {}, steady = false, mild
       if (hard > 1.2) {
         shake = 2.4; heave[1] += 1; marks.broken.value = 2;
         for (let i = 0; i < 22; i++) { at(-side * (0.95 - random() * 0.3), 0.2 + random() * 1, wob(2.2)); pieces.add(i % 3 ? "glass" : "sparks", A.x, 0.15, A.z, side * (1 + random() * 4) + wob(2), 1.5 + random() * 4, -speed * (0.4 + random() * 0.6) + wob(3), 1.2); }
-        for (let i = 0; i < 9; i++) { at(-side * 0.9, 0.5, wob(2.3)); plume.add(A.x + side * random(), 0.3, A.z, side * (1 + random() * 2.5), 0.6 + random(), -speed * 0.5, 0.4, 2, soil[0], 0.6, 0.9); }
+        for (let i = 0; i < 9; i++) { at(-side * 0.9, 0.5, wob(2.3)); plume.add(A.x + side * random(), 0.3, A.z, side * (1 + random() * 2.5), 0.6 + random(), -speed * 0.5, 0.4, 2, SOIL[0], 0.6, 0.9); }
       }
     }
     if (was < 1.4) return;
@@ -322,7 +361,7 @@ export function createOutcar({ figure, look = {}, kit = {}, steady = false, mild
     for (dragged += speed * dt; dragged > 0.5; dragged -= 0.5) {
       at(-side * 0.97, 0.3 + random() * 0.6, wob(2.1));
       for (let i = 0; i < 2; i++) pieces.add("sparks", A.x, 0.06, A.z, wob(3), 1 + random() * 2.6, -speed * (0.3 + random() * 0.5), 0.55);
-      plume.add(A.x, 0.2, A.z, wob(1), 0.5, -speed * 0.35, 0.26, 1.5, soil[0], 0.5, 0.7);
+      plume.add(A.x, 0.2, A.z, wob(1), 0.5, -speed * 0.35, 0.26, 1.5, SOIL[0], 0.5, 0.7);
     }
   }
   // Smoke comes out of both sides of the bonnet, the more and the darker the less is left of it, and what hangs down or has no air any more strikes sparks.
@@ -339,7 +378,27 @@ export function createOutcar({ figure, look = {}, kit = {}, steady = false, mild
     dragged += speed * dt;
     if (dragged > 1.4) { dragged = random() * 0.6; at(-0.9, 0.06, -2.36); for (let i = 0; i < 2; i++) pieces.add("sparks", A.x, 0.07, A.z, wob(1.5), 0.8 + random() * 1.8, -speed * (0.3 + random() * 0.3), 0.45); if (limp) { at(0.86, 0.05, 1.45); pieces.add("sparks", A.x, 0.07, A.z, -1 - random() * 2, 1 + random() * 1.5, -speed * 0.5, 0.4); plume.add(A.x, 0.2, A.z, -0.8, 0.5, -speed * 0.5, 0.2, 1.2, 0x3a3836, 0.34, 0.6); } }
   }
-  const board = createBoardView({ body, plume, pieces, splat, soil });
+  // One wheel, how much it has under it: water where some stands, earth and grass beside the lane. On dry tarmac there is nothing, as long as it neither stands
+  // nor spins: then it smokes. i: 0 on the right, 1 on the left.
+  function throws(i, speed, hard) {
+    const s = i ? 1 : -1;
+    at(s * 0.84, 0.1, -1.6);
+    const beside = abs(A.x) > edge, pool = tar && !beside ? wet(A.x, -A.z) : 0, was = soaked[i];
+    soaked[i] = beside ? 0 : max(pool, was - 0.045);
+    if (pool > 0.35) {
+      // Into it: a wall of water to the outside. Through it: a fan behind the wheel.
+      const into = was < 0.3, n = into ? 6 : 3;
+      if (into && clock - swash > 0.5) { swash = clock; play("puddle", 0.8, undefined, -s * 0.4); }
+      for (let k = 0; k < n; k++) plume.add(A.x - s * random() * 0.2, 0.12, A.z + random() * 0.8, -s * (1.8 + random() * (into ? 5.5 : 3.4)), 1.7 + random() * (into ? 2.8 : 1.7), -speed * (0.3 + random() * 0.25), 0.1 + random() * 0.08, 1.5 + random(), 0xe6eef0, 0.5, 0.42 + random() * 0.25, SPRAY);
+    } else if (!beside && soaked[i] > 0.12) plume.add(A.x, 0.14, A.z + random() * 0.5, -s * random() * 0.8, 0.9 + random() * 0.8, -speed * 0.4, 0.1, 1.3, 0xdde5e6, 0.34 * soaked[i], 0.35, SPRAY);
+    if (beside || !tar) {
+      plume.add(A.x + wob(0.12), 0.16, A.z + random() * 0.6, -s * (0.5 + random() * 1.2), 0.5 + random() * 0.9, -speed * 0.32, 0.16 + random() * 0.1, 1.5 + hard, SOIL[beside ? 1 : 0], (beside ? 0.6 : 0.42) + hard * 0.3, 0.5 + random() * 0.3);
+      if (beside && random() < 0.4) pieces.add("turf", A.x, 0.15, A.z, -s * (0.5 + random() * 2), 1.8 + random() * 2.4, -speed * 0.35, 0.8);
+    } else if (hard && pool < 0.3) plume.add(A.x + wob(0.1), 0.14, A.z + random() * 0.5, -s * (0.3 + random()), 0.5 + random() * 0.7, -speed * 0.28, 0.2, 2.2, RUBBER, 0.55, 0.6 + random() * 0.3);
+  }
+  // Where the flash is, in the world: at the end of the gun, and never on this side of the glass.
+  function mouth(to) { muzzle.getWorldPosition(to); body.worldToLocal(to); const s = last ? 1 : -1; if (!fist.visible || !he?.fine) to.set(s * 0.9, 1.12, 0.1); to.x = s * max(0.84, s * to.x); return body.localToWorld(to); }
+  const board = createBoardView({ body, plume, pieces, splat, soil: SOIL[1] });
   return {
     all, body, board,
     // Somebody or something is hit. side: from where it comes, seen by him, from -1, on the left, to 1.
@@ -347,6 +406,26 @@ export function createOutcar({ figure, look = {}, kit = {}, steady = false, mild
     stop(side) { dive[1] += 1.5; tip[1] -= side * 1.5; heave[1] += 0.8; shake = 2.2; brake = 1; },
     jump() { rise = max(rise, 2.5); dive[1] -= 1.1; shake = max(shake, 0.6); },
     splat, fly,
+    // f: whoever he could hit right now, or nobody.
+    aim(f) { mark = f?.board === "on" ? f : null; },
+    // It goes off. to: where its flash is, hit: it was no miss.
+    shot(f, to, hit) {
+      const i = f.side < 0 ? 1 : 0, s = i ? 1 : -1;
+      kick = flare = 1; last = i; aims[i] = max(aims[i], 0.8);
+      chest[i].set(s * 1.1, 1.08, SLOTS[f.slot] - 0.05);
+      mouth(to);
+      // The one over there is still up, the first time.
+      if (!i && open(-1)) { play("shatter", 0.6); for (let k = 0; k < 9; k++) pieces.add("glass", to.x, to.y, to.z + wob(0.3), -s * (1 + random() * 3), 0.6 + random() * 1.6, -pace * 25 * 0.7, 1); }
+      for (let k = 0; k < 2; k++) plume.add(to.x - s * 0.1, to.y, to.z, -s * (0.6 + random()), 0.5 + random() * 0.4, -pace * 25 * 0.75, 0.1, 1, 0xd8d8d4, 0.5, 0.45);
+      if (!hit) return;
+      // Dark and little, and gone at once.
+      at(chest[i].x + s * 0.1, chest[i].y, chest[i].z);
+      for (let k = 0; k < 3; k++) plume.add(A.x, A.y, A.z, -s * (0.6 + random() * 1.6), 0.6 + random(), -pace * 25 * 0.8, 0.07, 0.8, 0x5c1410, 0.6, 0.3);
+      board.event({ t: "hit8", side: f.side }, f);
+    },
+    // from: where a bullet starts, to: where it goes. Both go on with the car.
+    muzzle(from, to) { mouth(from); if (to) body.localToWorld(to.copy(chest[last])); },
+    disarm() { gun = null; },
     boil() { dead = 0; shake = 1.6; dive[1] += 1.2; hoodV = -7; for (let i = 0; i < 14; i++) steam(1); },
     get revs() { return revs; }, get fog() { return vapour; },
     move(run, dt, cam) {
@@ -354,7 +433,7 @@ export function createOutcar({ figure, look = {}, kit = {}, steady = false, mild
       // He is there: the rules stand still, and he brakes and rolls out.
       if (run.state === "done") { ends ??= run.pace; if (ends > 0 && dt) { ends = max(0, ends - dt * 1.9); far += ends * run.feel.speed * dt; brake = max(brake, ends > 0.05 ? 1 : 0.4); } }
       const c = run.car, { x } = run, m = run.m + far, z = -(m - FRONT), out = !!run.wreck, top = run.feel.strafe || 8, sway = ends === null ? clamp(run.vx / top, -1, 1) : 0, hot = c.boost > 0 && ends === null, v = ends ?? run.pace, speed = run.feel.speed * v;
-      pace ??= v; x0 ??= x;
+      pace ??= v;
       // ---------- its engine ----------
       // The gears: it turns faster and faster, and drops back when he shifts up.
       const g = v < 0.3 ? 0 : v < 0.6 ? 1 : v < 0.95 ? 2 : 3, high = out ? 0.05 : [0.25 + v * 2.2, 0.2 + (v - 0.3) * 2.2, 0.32 + (v - 0.6) * 1.7, hot ? 1 : 0.62 + (v - 0.95) * 3][g];
@@ -370,7 +449,7 @@ export function createOutcar({ figure, look = {}, kit = {}, steady = false, mild
       brake = clamp(max(brake - dt * 1.7, run.wreck ? 1 - dead * 0.6 : 0));
       for (let i = 0; i < 2; i++) { spring(dive, 95, 10, dt / 2); spring(tip, 85, 9, dt / 2); spring(heave, 170, 13, dt / 2); spring(surge, 110, 15, dt / 2); }
       // Off the ground, and down again.
-      if (air > 0 || rise > 0) { rise -= 9.8 * dt; air += rise * dt; if (air <= 0) { air = 0; heave[1] -= min(1.6, -rise * 0.5); dive[1] += 0.5; shake = max(shake, 0.9); rise = 0; for (const s of [-1, 1]) for (const q of [AXLE.front, AXLE.rear]) { B.set(s * 0.9, 0.1, q).applyMatrix4(root.matrixWorld); for (let i = 0; i < 2; i++) plume.add(B.x, 0.2, B.z, -s * (1 + random() * 2), 0.8, -speed * 0.3, 0.3, 1.8, soil[abs(x) > edge ? 1 : 0], 0.45, 0.7); } } }
+      if (air > 0 || rise > 0) { rise -= 9.8 * dt; air += rise * dt; if (air <= 0) { air = 0; heave[1] -= min(1.6, -rise * 0.5); dive[1] += 0.5; shake = max(shake, 0.9); rise = 0; for (const s of [-1, 1]) for (const q of [AXLE.front, AXLE.rear]) { B.set(s * 0.9, 0.1, q).applyMatrix4(root.matrixWorld); for (let i = 0; i < 2; i++) plume.add(B.x, 0.2, B.z, -s * (1 + random() * 2), 0.8, -speed * 0.3, 0.3, 1.8, SOIL[abs(x) > edge ? 1 : 0], 0.45, 0.7); } } }
       // It looks where it goes, its tail a little later, and before it turns back its front wheels do.
       u.front.visible = out || abs(tilt) > LIFT;
       const way = -atan(run.vx / max(6, speed)) * 0.95 + (out ? 0.2 * ease(dead / 1.2) : 0), was = yaw;
@@ -405,6 +484,7 @@ export function createOutcar({ figure, look = {}, kit = {}, steady = false, mild
       vapour = out ? ease((dead - break8.OUT * 0.5) / (break8.OUT * 0.42)) : 0;
       // Its bonnet rattles, and a lid that does not close any more flaps.
       ajarV += (-(ajar0 - ajar * (0.07 + abs(rough) * 4)) * 130 - ajarV * 7 + heave[1] * 3 * ajar) * dt; ajar0 = max(0, ajar0 + ajarV * dt); lid.rotation.x = ajar0;
+      aimed(dt, out || ends !== null);
       if (he) drives(-turnBy * 2.2, clamp(tip[0] * 1.6 - sway * 0.1, -0.3, 0.3), clamp(dive[0] * 1.5, -0.12, 0.3));
 
       // ---------- its lamps ----------
@@ -417,21 +497,13 @@ export function createOutcar({ figure, look = {}, kit = {}, steady = false, mild
 
       // ---------- what it throws up ----------
       plume.move(dt); pieces.move(dt);
-      const beside = abs(x) > edge;
       if (dt && air <= 0 && !over) {
-        thrown += speed * dt;
-        while (thrown > 0.62) {
-          thrown -= 0.62;
-          for (const s of [-1, 1]) {
-            at(s * 0.84, 0.1, -1.7);
-            const hard = brake > 0.4 || (hot && v < 1.2) ? 1 : 0;
-            plume.add(A.x + wob(0.12), 0.16, A.z + random() * 0.6, -s * (0.5 + random() * 1.2), 0.5 + random() * 0.9, -speed * 0.32, 0.16 + random() * 0.1, 1.5 + hard, soil[beside ? 1 : 0], (beside ? 0.6 : 0.42) + hard * 0.3, 0.5 + random() * 0.3);
-            if (beside && random() < 0.4) pieces.add("turf", A.x, 0.15, A.z, -s * (0.5 + random() * 2), 1.8 + random() * 2.4, -speed * 0.35, 0.8);
-          }
-        }
+        const hard = brake > 0.4 || (hot && v < 1.2) ? 1 : 0;
+        for (thrown += speed * dt; thrown > 0.62; thrown -= 0.62) { throws(0, speed, hard); throws(1, speed, hard); }
       }
+      // On dry tarmac a tyre leaves nothing but where it stands or spins, a wet one its wet line.
       at(0.84, 0, -1.36); B.copy(A); at(-0.84, 0, -1.36);
-      tracks.move(B.x, B.z, A.x, A.z, air > 0 || abs(roll) > 0.9 ? 0 : max(brake > 0.4 ? 0.7 : 0, beside ? 0.3 : 0.13) * go);
+      tracks.move(B.x, B.z, A.x, A.z, air > 0 || abs(roll) > 0.9 ? 0 : max(brake > 0.4 ? 0.7 : 0, tar && abs(x) < edge ? max(soaked[0], soaked[1]) * 0.3 : abs(x) > edge ? 0.3 : 0.13) * go);
       if (dt) { if (hot) burns(dt, speed); suffers(dt, c, speed, out); }
       heat += ((hot ? min(1, c.boost * 3) : 0) - heat) * min(1, dt * 14);
       flames.visible = heat > 0.03; flames.material.uniforms.k.value = heat; flames.material.uniforms.clock.value = clock;
@@ -440,6 +512,8 @@ export function createOutcar({ figure, look = {}, kit = {}, steady = false, mild
       for (let i = 0; i < 8; i++) if (turns[i].w > 0) { turns[i].w -= dt; turns[i].z = 0.92 * min(1, turns[i].w / 4); if (turns[i].w <= 0) spots[i].w = 0; }
       // The light around its lamps.
       for (const s of [-1, 1]) { at(s * 0.52, 0.7, -2.46); if (s > 0 || !blind) plume.shine(A.x, A.y, A.z, 0.42 + brake * 0.4, 0xff2410, (0.24 + brake * 0.36) * bright); }
+      // The fire of his gun: at its mouth, or in the window it goes through.
+      if (flare > 0) { mouth(A); plume.shine(A.x, A.y, A.z, 0.2 + 0.5 * flare, 0xffc870, 0.95 * flare); plume.shine(A.x, A.y, A.z, 0.13 + 0.12 * flare, 0xffffff, flare); flare -= dt * 11; }
       plume.done();
 
       // ---------- his eyes ----------

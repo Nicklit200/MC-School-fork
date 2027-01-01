@@ -15,7 +15,7 @@ const A = new T.Vector3(), B = new T.Vector3(), OUT = new T.Vector3(), Q = new T
 // body: the car they hang on, with its springs. plume, pieces: what flies, splat: something red on the paint.
 export function createBoardView({ body, plume, pieces, splat, soil }) {
   // Dust where his feet or the whole of him have been.
-  const dust = (x, z, n, wide, hex = soil[0]) => { for (let i = 0; i < n; i++) plume.add(x + wob(wide * 0.5), 0.2, z + wob(wide * 0.5), wob(1.6), 0.4 + random() * 0.8, wob(1.2), 0.2, 1.3, hex, 0.55, 0.6 + random() * 0.3); };
+  const dust = (x, z, n, wide, hex = soil) => { for (let i = 0; i < n; i++) plume.add(x + wob(wide * 0.5), 0.2, z + wob(wide * 0.5), wob(1.6), 0.4 + random() * 0.8, wob(1.2), 0.2, 1.3, hex, 0.55, 0.6 + random() * 0.3); };
   // How he holds himself: [x, z] of torso, head, both arms and both legs, each with its lower half. k: how soon he does it.
   function pose(r, k, torso, head, [u0, z0, l0], [u1, z1, l1], [t0, w0, s0], [t1, w1, s1], hips = 0.92) {
     const to = (o, x, z = 0, y = 0) => { const q = o.rotation; q.set(q.x + (x - q.x) * k, q.y + (y - q.y) * k, q.z + (z - q.z) * k); };
@@ -53,11 +53,12 @@ export function createBoardView({ body, plume, pieces, splat, soil }) {
       }
       // ---------- he hangs there ----------
       // All of it on the side of the driver, and mirrored for the other one. toRear: to which side of his the tail of the car is.
-      const t = f.t, side = -s, i = f.slot, n = f.n, w = b.idle, hit = exp(-t * 4.5) * sin(t * 17), calm = 1 - exp(-t * 6), fast = min(1, run.pace), flap = sin(w * 7.3 + n) * 0.05 * fast, big = size;
+      // since he got hold of it, or since a bullet has hit him: both throw him about.
+      const t = f.t, side = -s, i = f.slot, n = f.n, w = b.idle, sore = b.sore > 0 ? (b.sore = max(0, b.sore - dt * 1.7)) : 0, hit = exp(-t * 4.5) * sin(t * 17) + sore * sore * sin((1 - sore) * 26) * 1.3, calm = 1 - exp(-t * 6), fast = min(1, run.pace), flap = sin(w * 7.3 + n) * 0.05 * fast, big = size;
       const wait = f.beat - t, since = WEIGHT.every - wait, up = ease(1 - wait / 0.34), blow = t > WEIGHT.first + 0.01 && since < 0.3 ? 1 - ease(since / 0.3) : 0;
       // His hips beside the sill, his feet on the road far behind him, his head over the edge of the roof.
       const roll = s * (0.5 + flap + 0.3 * hit + 0.12 * sin(w * 2.1 + n * 2)), pitch = OVER[i] + 0.06 * sin(w * 3.3 + n) + blow * 0.18 - up * 0.14, yaw = s * P * 0.5;
-      const hip = A.set(side * (1.17 + 0.1 * abs(hit) + up * 0.05), 0.8 + 0.05 * sin(w * 5.1 + n) + hit * 0.12, SLOTS[i] - 0.12 - 0.1 * hit);
+      const hip = A.set(side * (1.17 + 0.1 * abs(hit) + up * 0.05), 0.8 + 0.05 * sin(w * 5.1 + n) + hit * 0.12 - sore * 0.2, SLOTS[i] - 0.12 - 0.1 * hit);
       EU.set(pitch, yaw, roll);
       B.set(0, -0.92 * big, 0).applyEuler(EU).add(hip);
       body.localToWorld(g.position.copy(B));
@@ -69,7 +70,7 @@ export function createBoardView({ body, plume, pieces, splat, soil }) {
       pose(r, min(1, dt * 16), [0.16 + blow * 0.2, s * 0.06, s * (0.1 + up * 0.35)], [-0.35 + 0.14 * sin(w * 6 + n) + blow * 0.3, 0.1 * sin(w * 2.3), -s * 0.35 + sin(w * 3.1 + n) * 0.25], [-1.9, -0.2, -0.5], [-1.9, 0.2, -0.5], leg(a, -0.1), leg(1 - a, 0.1));
       g.updateMatrixWorld(true);
       // front: the arm on the side of the bonnet. The other one is raised and comes down on whatever is there.
-      const front = side > 0 ? 1 : 0, [c1, c2] = CLAWS[i], tight = min(1, calm + 0.35);
+      const front = side > 0 ? 1 : 0, [c1, c2] = CLAWS[i], tight = min(1, calm + 0.35) * (1 - ease(sore * 2 - 0.9) * 0.9);
       OUT.set(0, -0.6, 1).applyQuaternion(Q);
       hold(r.arms[front], body.localToWorld(A.set(side * c1[0], c1[1], c1[2])), OUT, tight);
       const high = max(up, blow * 0.2);
@@ -81,7 +82,9 @@ export function createBoardView({ body, plume, pieces, splat, soil }) {
     // What flies there. f: whom it happens to.
     event(e, f) {
       const s = e.side || 1, b = f?.body;
-      if (e.t === "leap8") dust(f.x, -f.z, 3, 0.5);
+      // One of his claws comes off, he slips, and gets hold of it again.
+      if (e.t === "hit8") { if (b && f.board === "on") b.sore = 1; }
+      else if (e.t === "leap8") dust(f.x, -f.z, 3, 0.5);
       else if (e.t === "missed8") { if (b) b.how = "miss"; dust(f.x, -f.z, 3, 0.7); }
       else if (e.t === "aboard") { body.localToWorld(A.set(-s * 0.95, 0.7, SLOTS[f.slot])); dust(A.x, A.z, 2, 0.4); for (let i = 0; i < 3; i++) pieces.add("wreck", A.x + s * 0.1, 0.7, A.z, s * (1 + random() * 2), 1.5 + random() * 2, -14 + wob(3), 0.9); }
       else if (e.t === "bang8") {
