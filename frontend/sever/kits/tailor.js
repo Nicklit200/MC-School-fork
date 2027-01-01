@@ -104,7 +104,8 @@ export function wipe(group, hex, u, [a, b], soft = 0.16) {
 
 // ---------- kevlar ----------
 // A roll of kevlar, yellow outside, its dark face inside: w: half of its length, r: how thick it is, at(x): its middle there.
-export function bolt({ w, r, at, turn = 0, tape }) {
-  const n = 14, m = 12, rows = row(m, -w, w).map((x) => { const c = at(x); return row(n - 1, 0, 2 * P - (2 * P) / n).map((v) => { const a = v + turn; return [c[0], c[1] - sin(a) * r, c[2] - cos(a) * r, -cos(a) * r]; }); });
+export function bolt({ w, r, at: way, turn = 0, tape }) {
+  // One that has run out is nowhere any more, not even as a line: all of it is one point in the cloth.
+  const at = r > 0.001 ? way : () => way(w * 0.45), n = 14, m = 12, rows = row(m, -w, w).map((x) => { const c = at(x); return row(n - 1, 0, 2 * P - (2 * P) / n).map((v) => { const a = v + turn; return [c[0], c[1] - sin(a) * r, c[2] - cos(a) * r, -cos(a) * r]; }); });
   return [["cloth", 0xffffff, rows, { ring: true, low: 0.5, fade: 0, paint: (i, j) => ((i + j) % 2 ? 0xe9bf45 : 0xd09f28) }], ...[-1, 1].map((e) => { const c = at(e * w); return ["plain", 0xffffff, [0.02, 0.24, 0.25, 0.46, 0.47, 0.72, 0.73, 0.999].map((q) => row(n - 1, 0, 2 * P - (2 * P) / n).map((v) => [c[0] + e * 0.0005, c[1] - sin(v) * q * r, c[2] - cos(v) * q * r, c[2] - cos(v) * q * r])), { ring: true, flip: e > 0, fine: true, fade: 0, paint: (i) => (i < 2 ? 0x2a2c20 : i < 4 ? 0xd9ac3a : i < 6 ? 0x4b4f38 : 0xe0b440) }]; }), ...(tape !== undefined ? [-1, 1].map((e) => ["shiny", 0x2f6fb0, row(2, -0.016, 0.016).map((x) => { const c = at(e * w * 0.5 + x); return row(n - 1, 0, 2 * P - (2 * P) / n).map((v) => [c[0], c[1] - sin(v) * (r + 0.004) * (tape || 0.001), c[2] - cos(v) * (r + 0.004) * (tape || 0.001), -cos(v) * r]); }), { ring: true, low: 0.8, fine: true }]) : [])];
 }
