@@ -7,11 +7,11 @@
 #run .pad.rise { border-color: #fff; color: #fff; background: radial-gradient(closest-side, #ffffff30 79%, #ffffff00 81.5%); animation: rise 0.5s ease-in-out infinite alternate; }
 #run .pad.rise > svg:first-child { transform: rotate(90deg); }
 #run .pad.r.rise > svg:first-child { transform: rotate(-90deg); }
-/* Shown once in his life: a hand that taps the button. */
 /* Something stands ahead on that side: steer there, and he is torn off. */
 #run .pad.lure { border-color: #ffd76a; color: #ffe08a; background: radial-gradient(closest-side, #7a4a0cd0 79%, #7a4a0c00 81.5%); box-shadow: 0 0 22px #ffc94f80; }
 #run .pad.lure > svg { animation: lure 0.5s ease-in-out infinite alternate; }
 #run .pad.r.lure > svg { --to: 1; }
+/* Shown once in his life: a hand at the button. */
 #run .hint { position: absolute; left: calc(var(--sl) + var(--el) + var(--k) * 42); bottom: calc(var(--sb) + var(--k) * 4); width: calc(var(--k) * 40); height: calc(var(--k) * 40); color: #fff; filter: drop-shadow(0 2px 5px #000c); animation: hint 0.5s ease-in infinite alternate; }
 #run .hint.r { left: auto; right: calc(var(--sr) + var(--er) + var(--k) * -2); }
 #run .hint[hidden] { display: none; }

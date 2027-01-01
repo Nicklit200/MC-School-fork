@@ -74,7 +74,7 @@ export function beginChase(run, road, feel, gentle = false) {
   const { rnd } = run, L = road.length, W = feel.side, moto = feel.engine, jump = moto || (road.wild || []).includes("leaper"), burst = !moto && (road.wild || []).includes("bloater"), hard = road.hard || 0;
   const pick = (l) => l[floor(rnd() * l.length)], order = ORDER[road.id] || ["side", "block", "pair"], quick = QUICK[road.id] || ["sprinter", "sprinter", "runner"], slow = [...new Set(road.groups.flatMap((g) => g.look))].filter((k) => k !== "heavy");
   const c = {
-    gentle, waves: [], sights: [], next: 0, wave: -1, tilt: 0, lean: 0, one: 0, gap: 0, met: 0, over: false,
+    gentle, waves: [], sights: [], next: 0, wave: -1, tilt: 0, lean: 0, one: 0, gap: 0, over: false,
     // Who is on each of his sides, -1 and 1: who runs along there, and who hangs on the handlebar.
     beside: { "-1": null, 1: null }, hang: { "-1": null, 1: null },
     seat: null, stats: { came: 0, grips: 0, falls: 0, torn: 0, off: 0, spent: 0 },
@@ -163,7 +163,6 @@ function grip(run, tell, f, s) {
   c.beside[s] = null;
   c.hang[s] = f;
   c.stats.grips++;
-  c.met = run.t;
   Object.assign(f, { do: "hang", state: "grab", hit: true, t: 0, gnaw: GNAW.first, bites: 0, side: s });
   c.tilt = clamp(c.tilt + s * 0.1, -0.9, 0.9);
   c.gap = max(c.gap, 0.7);

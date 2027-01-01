@@ -2,7 +2,6 @@
 // which he sees them coming, and how the whole picture leans over until it lies there. What happens is said by chase.js, here it only gets a body.
 // fog.js makes the road around it, mob.js lends the bodies.
 import * as T from "three";
-import { Batch } from "./batch.js";
 import { stance } from "./brood.js";
 import { HOLD, LEAP, scraper } from "./chase.js";
 import { hold } from "./grasp.js";
@@ -14,7 +13,7 @@ const EYE = 1.65, SIDES = [-1, 1];
 const BEHIND = 2, FRONT = 1, BACK = 1 << BEHIND;
 // How far the picture leans over when the bicycle lies on its side, in radians.
 const LEANS = 0.66;
-const A = new T.Vector3(), B = new T.Vector3(), C = new T.Vector3(), D = new T.Vector3(), Q = new T.Quaternion(), M = new T.Matrix4(), N = new T.Matrix4(), EU = new T.Euler(), HUE = new T.Color(), ONE = new T.Vector3(1, 1, 1);
+const A = new T.Vector3(), B = new T.Vector3(), C = new T.Vector3(), D = new T.Vector3(), Q = new T.Quaternion(), M = new T.Matrix4(), EU = new T.Euler(), HUE = new T.Color();
 
 // ---------- how they hold themselves ----------
 // The ten joints that count: body, head, and both halves of arms and legs. What a pose wants is written down here, and the body follows softly.
