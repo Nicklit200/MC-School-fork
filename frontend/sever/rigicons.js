@@ -15,7 +15,7 @@ const POSE = { moto: { frame: [P / 2 - 0.35, 0.1], block: [0.5, 0.3], carb: [1.1
 for (const [k, list] of [["moto", MOTO.nodes], ["grom", grom({ s: null }).nodes]]) for (const q of list) MORE["node-" + k + "-" + q.id] = metal(...POSE[k][q.id], ...(q.icon ? [{ batch: q.icon }] : q.bits));
 Object.assign(MORE, {
   frame: metal(P / 2 - 0.35, 0.1, ...MOTO.nodes[0].bits),
-  bikeframe: show(P / 2 - 0.3, 0.12, of("bikeframe").draw), wheel: show(P / 2 - 0.5, 0.1, of("wheel").draw), bikebar: show(0.42, 0.34, of("bikebar").draw), bikeseat: show(P / 2 + 0.55, 0.3, of("bikeseat").draw),
+  bikeframe: show(P / 2 - 0.3, 0.12, of("bikeframe").draw, of("bikeframe").fork), wheel: show(P / 2 - 0.5, 0.1, of("wheel").draw), bikebar: show(0.42, 0.34, of("bikebar").draw), bikeseat: show(P / 2 + 0.55, 0.3, of("bikeseat").draw),
   // Seen from the front and above, one up and one down: only like this are they pedals to everybody.
   pedals: show(0.42, 0.62, ...of("pedals").halves), carrier: show(P / 2 + 0.7, 0.3, of("carrier").draw),
 });

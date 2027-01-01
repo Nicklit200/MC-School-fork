@@ -13,6 +13,10 @@ import * as pins from '../../sever/pins.js'
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
 import { BUILDS, ITEMS, RECIPES, STAYS, STEPS } from '../../sever/data.js'
+// @ts-ignore: three comes without types
+import { Raycaster, Vector3 } from 'three'
+// @ts-ignore: plain JS game module
+import { START, sync } from '../../sever/estate.js'
 import { finger } from './severFinger'
 
 // The machine of the checks is a slow one: a long game in a test may take its time.
@@ -67,7 +71,7 @@ describe('Sever rig, the rules', () => {
     expect([BUILDS.moto.cost, rig.needs('grom')]).toEqual([total('moto'), total('grom')])
   })
 
-  it('has a stand from the moment the bench or the garage is there, until the thing itself stands', () => {
+  it('has its place from the moment the bench or the garage is there, until the thing itself stands', () => {
     const s = game()
     expect([rig.stands(s, 'bike'), rig.opens(s, 'bike')]).toEqual([false, false])
     s.built.push(BENCH)
@@ -368,10 +372,10 @@ describe('Sever rig in the game', () => {
   })
   const give = (...list: [string, number][]) => { for (const [k, n] of list) s.chest.push({ k, n }); g.changed() }
 
-  it('goes from the empty stand to the first ride: the frame, everything else, and then he sits on it', () => {
+  it('goes from the empty place to the first ride: the frame, everything else, and then he sits on it', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    // The stand is there with the bench, and the mark leads into the wood for the frame.
-    expect([rack().label, rack().sub, g.goal().zone]).toEqual(['Подставка для велосипеда', 'деталей: 0 из 10', 1])
+    // Its place is there with the bench, and the mark leads into the wood for the frame.
+    expect([rack().label, rack().sub, g.goal().zone]).toEqual(['Место для велосипеда', 'деталей: 0 из 10', 1])
     // The frame is in his backpack, where he has carried it home.
     s.bag[0] = { k: 'apple', n: 2 }; s.bag[1] = { k: 'bikeframe', n: 1 }
     g.changed()
@@ -655,7 +659,7 @@ describe('Sever rig in the game', () => {
     expect(g.paused).toBe(false)
   })
 
-  it('turns under one finger all around, tips only a little, and lets a finger that opened it do nothing else', () => {
+  it('lets his eye go round it under one finger, far to both sides and from low to high, with a soft end, and lets a finger that opened it do nothing else', () => {
     s.rig = { bike: { bikeframe: 1 } }
     give(['tape', 1])
     g.rigs.open('bike')
@@ -663,12 +667,82 @@ describe('Sever rig in the game', () => {
     f.cell('tape').click()
     expect([rig.on(s, 'bike', 'tape'), g.rigs.now.work.bag.picked]).toEqual([0, null])
     look(3)
-    const el = $('#rig'), ev = (type: string, x: number, y: number) => el.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), { pointerId: 5, clientX: x, clientY: y, button: 0, pointerType: 'touch' })), yaw = g.rigs.now.eye.yaw
-    ev('pointerdown', 40, 120)
-    for (let x = 40; x <= 700; x += 20) { ev('pointermove', x, 120); look(0.03) }
-    ev('pointerup', 700, 120)
-    expect(Math.abs(g.rigs.now.eye.yaw - yaw)).toBeGreaterThan(Math.PI * 1.7)
-    for (const y of [900, -900]) { ev('pointerdown', 300, 100); for (let i = 0; i <= 10; i++) { ev('pointermove', 300, 100 + (y * i) / 10); look(0.03) } ev('pointerup', 300, 100 + y); expect(g.rigs.now.eye.pitch).toBeGreaterThanOrEqual(-0.07); expect(g.rigs.now.eye.pitch).toBeLessThanOrEqual(0.73) }
+    const el = $('#rig'), ev = (type: string, x: number, y: number) => el.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), { pointerId: 5, clientX: x, clientY: y, button: 0, pointerType: 'touch' })), R = 180 / Math.PI
+    // Where he looks at it from, in degrees: to the side, and from how high. The bicycle itself stays where it leans.
+    const from = () => { const { cam, body } = g.rigs.now, { x, y, z } = cam.position, far = Math.hypot(x, z); void body; return [Math.atan2(x, z) * R, Math.atan2(y - 0.68, far) * R] }, stands = () => g.rigs.now.body.matrixWorld.elements.map((v: number) => +v.toFixed(3)).join(), still = stands()
+    const drag = (dx: number, dy: number) => { ev('pointerdown', 400, 180); for (let i = 1; i <= 24; i++) { ev('pointermove', 400 + (dx * i) / 24, 180 + (dy * i) / 24); look(0.03) } const most = from(); ev('pointerup', 400 + dx, 180 + dy); look(1.4); return [most, from()] }
+    const ends: number[][][] = []
+    // What he touches follows his finger: pulled to the left his eye goes to the right.
+    for (const [dx, dy] of [[-900, 0], [1800, 0], [0, 900], [0, -1800]]) ends.push(...[drag(dx, dy)])
+    const [right, left, high, low] = ends
+    expect([Math.round(right[1][0]), Math.round(left[1][0])]).toEqual([75, -75])
+    // It gives a little beyond the end, and comes back from there.
+    for (const q of [right, left]) { expect(Math.abs(q[0][0])).toBeGreaterThan(76); expect(Math.abs(q[0][0])).toBeLessThan(86) }
+    expect(high[1][1]).toBeGreaterThan(45); expect(high[1][1]).toBeLessThan(60)
+    expect(low[1][1]).toBeGreaterThan(-4); expect(low[1][1]).toBeLessThan(6)
+    expect([stands() === still, g.rigs.now.cam.position.y > 0.05]).toEqual([true, true])
+    g.rigs.close()
+  })
+
+  it('has every place on his side: from where his eye goes for it he sees it, with everything else put on already', () => {
+    const FULL = Object.fromEntries(things('bike').map((o) => [o.k, o.n])) as Record<string, number>
+    s.rig = { bike: { ...FULL, ingot: FULL.ingot - 1 } }
+    g.rigs.open('bike')
+    look(0.5)
+    const now = g.rigs.now, ray = new Raycaster(), from = new Vector3(), to = new Vector3(), bad: string[] = []
+    ray.params.Mesh = {} as never
+    for (const q of now.pieces) {
+      const [yaw, pitch] = q.see
+      // Nowhere does he have to go behind it, and never so far that the wall is in his way.
+      if (Math.abs(yaw) > (52 * Math.PI) / 180 || pitch < 0 || pitch > 0.6) bad.push(q.k + q.n + ' is looked at from nowhere')
+      now.look(...q.see, q.at, 60, q.turns ? now.lean.front : now.body)
+      look(0.6)
+      now.scene.updateMatrixWorld(true)
+      from.copy(now.cam.position)
+      const own: any[] = [], others: any[] = []
+      for (const o of now.pieces) (o === q ? o.ghost : o.real).traverse((m: any) => { if (m.isMesh && !m.isInstancedMesh && (o === q || o.real.visible)) (o === q ? own : others).push(m) })
+      if (!own.length) q.ghost.traverse((m: any) => m.isMesh && own.push(m))
+      let seen = 0, all = 0
+      for (const m of own) { const p = m.geometry.attributes.position, step = Math.max(1, Math.floor(p.count / (24 / own.length))); for (let i = 3; i < p.count; i += step) { to.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); all++; const far = from.distanceTo(to); ray.set(from, to.clone().sub(from).normalize()); ray.far = far - 0.012; if (!ray.intersectObjects(others, false).length) seen++ } }
+      // Of a tape around a tube half is hidden by itself, and the chain runs under its case: a good part of it is enough.
+      if (seen / all < (q.k === 'chain' ? 0.25 : 0.3)) bad.push(q.k + q.n + ' seen ' + seen + ' of ' + all)
+    }
+    expect(bad).toEqual([])
+  })
+
+  it('has behind it the place where it really leans, at the level the garage has, and the corner of the motorcycle follows that as well', () => {
+    const at = (estate: object) => { Object.assign(s, { rig: { bike: { bikeframe: 1 } }, estate: { ...START, ...estate }, built: [] }); sync(s); g.load(); empty(); g.changed(); expect(g.rigs.open('bike')).toBe(true); look(0.4); const { hall, lean, scene } = g.rigs.now, all = { level: hall.level, wall: hall.wall.id, stage: hall.stage.children.length, high: hall.high, veils: hall.veils.length, crate: lean.base.visible, lights: [0, 0] }; scene.traverse((o: any) => { if (o.isPointLight) all.lights[0]++; if (o.isDirectionalLight) all.lights[1]++ }); g.rigs.close(); return all }
+    const was = s.estate, own = s.built
+    for (const [estate, level, wall] of [[{ house: 1, workshop: 1 }, 0, 'house'], [{ house: 2, workshop: 1, kitchen: 1 }, 0, 'kitchen'], [{ house: 1, workshop: 1, garage: 1 }, 1, 'shed'], [{ house: 2, workshop: 1, garage: 2 }, 2, 'garage'], [{ house: 3, workshop: 1, garage: 3 }, 3, 'garage']] as [object, number, string][]) {
+      const q = at(estate)
+      // No stage and no stand: it is on the ground itself, and nothing but the bicycle and its crate is there. One sun, as in the yard.
+      expect([level, q.level, q.wall, q.high, q.stage, q.crate, q.lights[1]]).toEqual([level, level, wall, 0, 2, true, 1])
+      expect(q.veils).toBeGreaterThan(0)
+    }
+    // Nothing of it stays behind, and the yard has its own numbers again.
+    for (const garage of [1, 2, 3]) {
+      Object.assign(s, { rig: {}, estate: { ...START, house: 1, workshop: 1, garage }, built: [] }); sync(s); g.load(); empty()
+      expect(g.rigs.open('moto')).toBe(true)
+      expect([garage, g.rigs.now.hall.style]).toEqual([garage, ['', 'shed', 'garage', 'works'][garage]])
+      g.rigs.close()
+    }
+    Object.assign(s, { estate: was, built: own })
+  })
+
+  it('leans: a part that seats itself pushes it off the wall a little, and with both wheels on the crate goes aside', () => {
+    s.rig = { bike: { bikeframe: 1, wheel: 1 } }
+    give(['wheel', 1], ['bikebar', 1])
+    g.rigs.open('bike')
+    look(0.5)
+    const { lean } = g.rigs.now, yaw = lean.now.yaw, under = lean.base.position.z
+    expect([lean.off, Math.abs(under) < 0.15]).toEqual([0, true])
+    f.put('bikebar', '', 0)
+    let most = 0
+    for (let t = 0; t < 1.6; t += DT) { look(DT); most = Math.max(most, lean.off) }
+    // A degree or two, and then it lies against the wall again, a little differently than before.
+    expect([most > 0.006, most < 0.09, lean.off, lean.now.yaw > yaw + 0.05]).toEqual([true, true, 0, true])
+    f.put('wheel', '', 2.4)
+    expect([lean.base.position.z > 1.2, rig.on(s, 'bike', 'wheel')]).toEqual([true, 2])
     g.rigs.close()
   })
 

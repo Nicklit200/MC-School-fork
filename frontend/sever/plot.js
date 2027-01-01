@@ -39,6 +39,12 @@ export const passages = (e, site) => Object.keys(PASSAGES).filter((id) => !e[id]
 // What else has its ground: the terrace, the veranda, the roof for the motorcycle, the yard behind the kitchen, the mine, and the
 // corner that waits for the generator.
 export const TERRACE = [5, -4, 11, 0.2], VERANDA = [-4, -4, 5, -1.7], PORT = [8, 1.7, 11, 4.7], FARM = [5.6, -18.6, 18.6, -11.4], PIT = [-18.2, 9.6, -11.6, 17.2], POWER = [-18.6, -18.4, -11, -8.6];
+// The little lean-to for his bicycle, as long as he has no garage: at the south east corner of the house, and at that of the kitchen as soon
+// as somebody builds there. And where the bicycle leans then, later against the boards of the shed and the wall of the garage: every one of
+// these walls stands to the west of it, so from his camera the wall is behind it, and its nose looks to the north. face: of the rail it
+// leans on, at: the bicycle itself.
+export const NOOKS = { house: [5, -6.24, 6.35, -3.96], kitchen: [11, -6.24, 12.35, -3.96] };
+export const LEAN = { house: { face: 5.195, at: [5.52, -5.1, P] }, kitchen: { face: 11.195, at: [11.52, -5.1, P] }, shed: { face: 11.235, at: [11.56, -1.45, P] }, garage: { face: 11.195, at: [11.52, 0.45, P] } };
 // Nothing wild grows here: all of it is built on one day, or driven or walked over.
 export const CLEAR = [...Object.values(WINGS), TERRACE, VERANDA, PORT, FARM, PIT, [-10, -4, 11.5, 12], [12, 4, 18, 19], [-1.4, 4, 2.4, 19], [-16.5, -7, -10, 7.5], [14.2, -11.4, 18.6, -7.2], [7.7, 15.2, 12, 18]];
 
@@ -57,7 +63,7 @@ export const AT = {
   shelves: { smallbox: [[-2.25, -10.64, 0], [-0.75, -14.62, 0]], chest: [[-3.3, -10.58, 0], [0.4, -14.6, 0]], box: [[0, 0, 0], [1.75, -14.6, 0]], wardrobe: [[0, 0, 0], [3.7, -14.58, 0]] },
   bench: [[-6.9, -8.1, 0], [-9.42, -7.15, E]], gunbench: [-5.5, -10.42, 0],
   furnace: [[-13.7, -2.7, E], [-15.55, -2.2, E]], saw: [[-12.8, 3.2, E], [-13.4, 4.7, E]],
-  bikes: [[12, -2.6, 0], [11.8, 1.9, 0]], moto: [9.5, 3, 0], pot: [7.6, -1.9, 0], mine: [-15.4, 13.4, E],
+  bikes: [LEAN.shed.at, LEAN.garage.at], moto: [9.5, 3, 0], pot: [7.6, -1.9, 0], mine: [-15.4, 13.4, E],
   garage: [[13.6, -2.6, 0], [14.8, 0.4, 0]], carbay: [14.8, 0.4, 0],
   barn: [0.5, -14.25, 0], smeltery: [-13.25, -2.2, E], smithy: [-7, -6.4, 0], sawmill: [-13.85, 5.95, P],
   fields: [[8.2, -13.9, 0], [8.2, -16.9, 0], [11.5, -13.9, 0], [11.5, -16.9, 0]], coop: [16.4, -9.2, 0],

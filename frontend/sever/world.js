@@ -27,6 +27,7 @@ import { mist } from "./mist.js";
 import { things, tumble } from "./shelves.js";
 import { villager } from "./homes.js";
 import { deskOf, park, partsOf, berthOf } from "./bay.js";
+import { resting } from "./mounts.js";
 import * as hall from "./carbay.js";
 import { PLAN as BIG, deskOf as deskIn, isBig, partsOf as wallsOf } from "./halls.js";
 import { machine } from "./fittings.js";
@@ -253,7 +254,8 @@ export function createWorld(scene, s, arrive) {
     return o;
   }
   // Whether it stands in the garage: then it goes wherever that goes, and on the lift it stands higher.
-  const lodge = (t) => { const q = berthOf(s, t); return q ? { housed: true, lift: q.y } : {}; };
+  // The bicycle leans against its wall there, see lean.js. Both of them stand on the floor of that place and not in it.
+  const lodge = (t) => { const q = berthOf(s, t); return q ? { housed: true, lift: q.y + (place?.floor(q.x, q.z, 0) || 0), ...(q.leans ? { leans: q.leans, body: resting(s.built.find((b) => b.t === t)?.grade || 0, q.x - q.leans.face) } : {}) } : {}; };
   // What of the estate has a look of its own: the gates, the big machines, the shelves, the beds and the hens. All the rest is
   // drawn with the house, and here is only where it can be used.
   const looks = (b) => (b.mod === "fence" ? { r: 0, body: b.t === "gate" ? leaves(LINE[b.i], b.grade + 1) : new T.Group() } : isBig(b.t) ? { fill: fillOf(s, b), body: machine(b.t, b.grade, fillOf(s, b)) } : DRAWN.includes(b.t) ? { body: Object.assign(new T.Group(), { userData: { lights() {} } }) } : {});
@@ -627,13 +629,15 @@ export function createWorld(scene, s, arrive) {
       delete grids.dead;
       routes[0]?.forget(o, (o.w || Math.max(o.hw || 0, o.hd || 0) * 2) / 2 + 1.2);
     },
+    // The bicycle against this wall, or free on its two legs: another picture each.
+    lean(o, wall) { o.leans = wall || undefined; if (!wall) o.housed = false; this.restyle(o); },
     // A new grade swaps the model, everything else stays. was: how full a shelf was before, what is new falls onto it.
     restyle(o, was) {
       // The big storehouse shows and hides what lies in it, and stays what it is.
       if (was !== undefined && o.g.userData.stock) return o.g.userData.stock(o.fill);
       // The same seed grows the same tree.
       if (o.seed) reseed(o.seed);
-      const g = place?.model(o.t, o.empty) || (DRAWN.includes(o.t) && new T.Group()) || scenery(o.t, o.who ? +!!(o.empty || o.open) : o.fill || (o.built?.kit ? o.built : o.built?.grade), o.seed);
+      const g = (o.leans && resting(o.built?.grade || 0, o.x - o.leans.face)) || place?.model(o.t, o.empty) || (DRAWN.includes(o.t) && new T.Group()) || scenery(o.t, o.who ? +!!(o.empty || o.open) : o.fill || (o.built?.kit ? o.built : o.built?.grade), o.seed);
       g.position.copy(o.g.position);
       g.rotation.copy(o.g.rotation);
       g.scale.copy(o.g.scale);

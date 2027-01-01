@@ -145,7 +145,7 @@ export const ITEMS = {
   wheel: { name: "Велосипедное колесо", max: 4, note: "На велосипед нужно два. Их снимают со старых велосипедов." },
   chain: { name: "Велосипедная цепь", max: 2, note: "Без неё педали крутятся впустую. Ищите на старых велосипедах." },
   // The rest of the bicycle, see rig.js: three more to be found, two he makes himself.
-  bikeframe: { name: "Рама велосипеда", max: 1, note: "С неё всё начинается. Её ставят на подставку дома." },
+  bikeframe: { name: "Рама велосипеда", max: 1, note: "С неё всё начинается. Дома её прислоняют к стене." },
   bikebar: { name: "Руль велосипеда", max: 1, note: "Со звонком. Ищите на старых велосипедах." },
   bikeseat: { name: "Седло велосипеда", max: 1, note: "Кожа потёрта, пружины целы. Ищите на старых велосипедах." },
   // one: he needs only one of it. With a name: for that thing, and what sits on it already counts as well, see hasOne().

@@ -1,7 +1,7 @@
-// Bicycle, motorcycle and car are no recipes: at home there is a stand for each of them, and he puts it together himself. The
+// Bicycle, motorcycle and car are no recipes: at home each of them has its place, and he puts it together himself. The
 // bicycle part by part. Motorcycle and car node by node, see nodes.js: each node takes many small parts, any number at any time, and
 // what is on stays on. What belongs to each of them, what is on already, what he can put on right now, and where the rest is to be had.
-// Rules and words without a screen, so that tests can cover them. The large picture: rigview.js, the stand in the yard:
+// Rules and words without a screen, so that tests can cover them. The large picture: rigview.js, how far it is in the yard:
 // rigstand.js. What is complete on the car stands in its own book, s.grom.on, see grom.js.
 import { BUILDS, FROM, ITEMS, RECIPES, STEPS } from "./data.js";
 import { built } from "./inventory.js";
@@ -219,14 +219,14 @@ export const pieces = (n) => n + " " + (one(n) ? "деталь" : few(n) ? "де
 const FOR = { moto: "К мотоциклу", grom: "К «Грому»" };
 export const fitting = (k, n) => [FOR[k], (few(n) ? "подходят " : "подходит ") + pieces(n)], comes = (k, n) => fitting(k, n).join(" ");
 // What the hand says at the stand, and in small letters how far it is.
-export const label = (s, k) => (k !== "bike" || on(s, k, RIG[k].first) ? RIG[k].make : own(s, RIG[k].first) ? "Поставить раму" : "Подставка для велосипеда");
+export const label = (s, k) => (k !== "bike" || on(s, k, RIG[k].first) ? RIG[k].make : own(s, RIG[k].first) ? "Поставить раму" : "Место для велосипеда");
 export const below = (s, k) => { if (!noded(k)) return "деталей: " + progress(s, k); const n = fitsNow(s)[k]; return "готово " + percent(s, k) + "%" + (n ? ", есть " + pieces(n) : ""); };
 export const DONE = "Готово. Поехали!";
 
 // ---------- older games ----------
 // Whatever a game says about it, only what makes sense is used. Whoever has it already has nothing on a stand. Whoever was in the
 // middle of collecting for his bicycle when there were no stands yet is told once how it goes now.
-export const NEWS = "Велосипед теперь собирают сами, по деталям. Подставка у дома, а рама лежит в ближнем бору.", LAID = "Велосипед теперь собирают сами, по деталям. Подставка у дома, а раму вы уже нашли: она на складе.";
+export const NEWS = "Велосипед теперь собирают сами, по деталям. Место для него под навесом у дома, а рама лежит в ближнем бору.", LAID = "Велосипед теперь собирают сами, по деталям. Место для него под навесом у дома, а раму вы уже нашли: она на складе.";
 export function rigged(s) {
   if (!s.rig && !bike(s) && s.step >= STEPS.findIndex((v) => v.tasks[0].key === "own:" + RIG.bike.first)) s.news = { ...s.news, rig: true };
   // Both wheels and the chain were all that was asked for before. Whoever had them together is not sent back to the beginning.

@@ -4,7 +4,7 @@
 import { rand } from "./dice.js";
 import { Batch, LOW, setCut } from "./batch.js";
 import { kit, tree } from "./props.js";
-import { AT, BAGS, CHAMBERS, FARM, FIRE, GARDEN, GATES, LINE, PASSAGES, PIT, WINGS, YARD, passages } from "./plot.js";
+import { AT, BAGS, CHAMBERS, FARM, FIRE, GARDEN, GATES, LINE, NOOKS, PASSAGES, PIT, WINGS, YARD, passages } from "./plot.js";
 import { TONE } from "./roofs.js";
 import { BENT } from "./siege.js";
 import { planter } from "./wings.js";
@@ -57,7 +57,7 @@ function festive({ b }) {
 // ---------- what the old manor has left ----------
 // Where nothing has been built yet the low walls of the old wings lie in the grass: from the first day one sees what it once was.
 function relics({ W, b, st, stage }) {
-  const over = [...Object.entries(WINGS).filter(([k]) => st[k] || k === "house").map(([, r]) => r), ...passages(st, st.site?.id).map((k) => PASSAGES[k])];
+  const over = [...Object.entries(WINGS).filter(([k]) => st[k] || k === "house").map(([, r]) => r), ...passages(st, st.site?.id).map((k) => PASSAGES[k]), ...(st.garage ? [] : [NOOKS[st.kitchen ? "kitchen" : "house"]])];
   for (const [id, [x0, z0, x1, z1]] of Object.entries(WINGS)) {
     // Where something is being built they have been carried away.
     if (st[id] || id === "house" || st.site?.id === id) continue;

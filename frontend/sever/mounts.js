@@ -6,12 +6,15 @@ import { Batch } from "./batch.js";
 import { Kit, ball, box, cyl, unpack } from "./models.js";
 import { FORE, HEAD, HUB, REAR, motorcycle, wheel as tyred } from "./moto.js";
 import { grip } from "./people3d.js";
+import { lay, rest, steered } from "./lean.js";
 
 const P = Math.PI, { sin, cos, max, min, hypot, atan2, acos } = Math, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 // ---------- the bicycle ----------
 const PAINT = 0x3a8a76, DARK = 0x3a3e40, RIM = 0xb0b8ba, SKIN = 0x1a1b1d;
-const R = 0.36, AXLE = { fore: [0, 0.4, 0.64], rear: [0, 0.4, -0.62], crank: [0, 0.42, -0.05], bar: [0, 0.86, 0.45] }, ARM = 0.165;
+const R = 0.36, AXLE = { fore: [0, 0.4, 0.64], rear: [0, 0.4, -0.62], crank: [0, 0.42, -0.05], bar: [0, 0.86, 0.45] }, ARM = 0.165, LEGS = [0, 0.38, -0.14];
+// So far the legs turn when they are folded up.
+export const UP = 1.45;
 const hoop = new T.TorusGeometry(R, 0.042, 7, 24), ring = new T.TorusGeometry(R - 0.045, 0.014, 4, 24);
 // Part of a hoop over a wheel: from one angle to the other.
 const guard = (from, to) => { const g = new T.CylinderGeometry(R + 0.075, R + 0.075, 0.1, 12, 1, true, from, to - from); g.rotateZ(P / 2); return g; };
@@ -27,9 +30,10 @@ function spokes(k, [x, y, z]) {
 }
 // k: where each piece of it goes: { frame, bar, fore, rear, crank, stand }, all of them the same one when it only stands there.
 // grade: 1 with the big box from the garage. While he still puts it together, see rigstand.js, more of its pieces go where they are
-// told: fork, seat, rack, guard: [rear, front], hood: over the chain, lamp, and only then one sees chain and tape.
+// told: fork, seat, rack, guard: [rear, front], hood: over the chain, lamp, and only then one sees chain and tape. wrap: the tape that is not on
+// the handlebar.
 export function bicycle(k, grade = 0) {
-  const { frame: f, bar: b, fore, rear, crank: c, stand, fork = b, seat: saddle = f, rack = f, guard: [behind, ahead] = [f, b], hood = f, lamp = b, chain, tape } = k, back = AXLE.rear, low = AXLE.crank, neck = [0, 0.92, 0.42], seat = [0, 0.86, -0.22];
+  const { frame: f, bar: b, fore, rear, crank: c, stand, fork = b, seat: saddle = f, rack = f, guard: [behind, ahead] = [f, b], hood = f, lamp = b, chain, tape, wrap = tape } = k, back = AXLE.rear, low = AXLE.crank, neck = [0, 0.92, 0.42], seat = [0, 0.86, -0.22];
   spokes(rear, back);
   spokes(fore, AXLE.fore);
   // Two triangles, the way every one of them is built.
@@ -41,7 +45,8 @@ export function bicycle(k, grade = 0) {
   // The chain runs in its case, only to the right.
   rod(hood, "plain", [-0.075, 0.45, -0.62], [-0.075, 0.47, -0.05], 0.03, 0x2a2d2e);
   if (chain) { chain.add("shiny", cyl, 0xc4ccce, [-0.06, ...low.slice(1)], [0.2, 0.012, 0.2], [0, 0, P / 2]).add("shiny", cyl, 0xb4bdc0, [-0.06, ...back.slice(1)], [0.1, 0.012, 0.1], [0, 0, P / 2]); for (const s of [-1, 1]) rod(chain, "shiny", [-0.062, back[1] + s * 0.045, back[2]], [-0.062, low[1] + s * 0.095, low[2]], 0.02, 0x8d979c); }
-  if (tape) for (const [p, q] of [[[-0.25, 1.123, 0.265], [-0.29, 1.12, 0.22]], [[0.25, 1.123, 0.265], [0.29, 1.12, 0.22]], [[0, 0.68, -0.15], [0, 0.76, -0.18]]]) rod(tape, "shiny", p, q, 0.056, 0x2f7cc4);
+  if (tape) for (const s of [-1, 1]) rod(tape, "shiny", [s * 0.25, 1.123, 0.265], [s * 0.29, 1.12, 0.22], 0.056, 0x2f7cc4);
+  if (wrap) rod(wrap, "shiny", [0, 0.68, -0.15], [0, 0.76, -0.18], 0.056, 0x2f7cc4);
   // The fork, the handlebar with its grips, a lamp and the bell.
   for (const s of [-1, 1]) rod(fork, "shiny", [s * 0.055, AXLE.fore[1], AXLE.fore[2]], [s * 0.045, 0.79, 0.5], 0.028, PAINT);
   if (fork === b) rod(b, "shiny", [0, 0.76, 0.51], [0, 1.1, 0.37], 0.045, PAINT);
@@ -66,8 +71,23 @@ export function bicycle(k, grade = 0) {
     f.add("canvas", cyl, 0x98a484, [0, 1.53, -0.86], [0.2, 0.7, 0.2], [0, 0, P / 2]);
   }
   for (const x of [-1, 1]) rack.add("canvas", box, 0xa8a878, [x * 0.24, 0.58, -0.66], [0.14, 0.36, 0.42]);
-  rod(stand, "shiny", [0.06, 0.4, -0.12], [0.26, 0.02, -0.16], 0.025, DARK);
+  // Two legs under the pedals: on them it stands by itself, and they fold up to the back.
+  for (const s of [-1, 1]) rod(stand, "shiny", [s * 0.045, LEGS[1] - 0.01, LEGS[2]], [s * 0.14, 0.015, LEGS[2] - 0.02], 0.023, DARK);
 }
+
+// ---------- against its wall ----------
+// As it leans there, in one piece: the front wheel turned with its handlebar, the legs folded up. kits: as above, with front for everything
+// that turns. on: what it has, see rest() in lean.js, far: how far the wall is from where it is put, grade: 1 with the big box.
+export function leaned(draw, on, far) {
+  const q = rest(on), all = new Kit(), front = new Kit(), legs = new Kit(), turn = steered(q.turn), fold = new T.Matrix4().makeTranslation(...LEGS).multiply(new T.Matrix4().makeRotationX(UP)).multiply(new T.Matrix4().makeTranslation(...LEGS.map((v) => -v)));
+  draw(all, front, legs);
+  for (const [k, m] of [[front, turn], [legs, fold]]) for (const [kind, list] of Object.entries(k.parts)) { for (const o of list) o.applyMatrix4(m); (all.parts[kind] ??= []).push(...list); }
+  const g = new T.Group(), body = new T.Group();
+  if (Object.keys(all.parts).length) body.add(all.mesh());
+  g.add(lay(body, q, far));
+  return g;
+}
+export const resting = (grade, far) => leaned((g, front, legs) => bicycle({ frame: g, rear: g, crank: g, bar: front, fore: front, guard: [g, front], stand: legs }, grade), { wheel: 2, bar: 1, seat: 1, carrier: 1, trunk: grade > 0 }, far);
 
 // ---------- taken apart ----------
 const joint = (parent, [x, y, z]) => { const g = new T.Group(); g.position.set(x, y, z); parent.add(g); return g; };
@@ -85,14 +105,14 @@ export function mount(k, grade = 0, kit = {}) {
     for (const w of [fore, rear]) w.add(metal((b) => tyred(b, { studs: !!kit.spikes })));
     return { k, g, body, bar, fore, rear, crank: null, stand: null, wide: 0.33, seat: [0, 0.89, -0.36], grips: [0.36, 1.07, 0.21], pegs: [0.24, 0.26, -0.12], bend: 0.3, lamp: kit.lamp ? [0, 0.9, 0.78] : [0, 0.88, 0.7] };
   }
-  const kits = Object.fromEntries(["frame", "bar", "fore", "rear", "crank", "stand"].map((n) => [n, new Kit()])), crank = joint(body, AXLE.crank), stand = joint(body, [0.06, 0.4, -0.12]);
+  const kits = Object.fromEntries(["frame", "bar", "fore", "rear", "crank", "stand"].map((n) => [n, new Kit()])), crank = joint(body, AXLE.crank), stand = joint(body, LEGS);
   bicycle(kits, grade);
   body.add(kits.frame.mesh());
   hang(bar, kits.bar.mesh(), at.bar);
   hang(fore, kits.fore.mesh(), at.fore);
   hang(rear, kits.rear.mesh(), at.rear);
   hang(crank, kits.crank.mesh(), AXLE.crank);
-  hang(stand, kits.stand.mesh(), [0.06, 0.4, -0.12]);
+  hang(stand, kits.stand.mesh(), LEGS);
   return { k, g, body, bar, fore, rear, crank, stand, wide: R + 0.04, seat: [0, 1.0, -0.27], grips: [0.27, 1.13, 0.26], pegs: [0.16, 0.3, -0.05], bend: 0.42, lamp: [0, 1.0, 0.6] };
 }
 // far: metres it has rolled, turn: how far the front wheel stands to the side, pedal: how far he has turned the cranks.
@@ -100,7 +120,7 @@ export function moves(m, far, turn, pedal) {
   m.fore.rotation.x = m.rear.rotation.x = far / m.wide;
   m.bar.rotation.y = turn;
   if (m.crank) m.crank.rotation.x = pedal;
-  if (m.stand) m.stand.rotation.x = far > 0.05 ? -1.45 : 0;
+  if (m.stand) m.stand.rotation.x = far > 0.05 ? UP : 0;
 }
 
 // ---------- how he sits ----------
