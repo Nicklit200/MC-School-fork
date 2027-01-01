@@ -456,9 +456,11 @@ describe('Sever table in the game', () => {
     bolt()
     run(0.1)
     expect([t().phase, s.count['craft:zipgun']]).toEqual(['rise', 1])
-    // Touched once more, it is over at once.
-    finger('pointerdown', [300, 180]); finger('pointerup', [300, 180])
-    expect(t().phase).toBe('won')
+    // A thumb that was still at work does not take the sight of it from him. Touched once more after that, it is over at once.
+    const touch = () => { finger('pointerdown', [300, 180]); finger('pointerup', [300, 180]); return t().phase }
+    expect(touch()).toBe('rise')
+    run(0.3)
+    expect(touch()).toBe('won')
     press('have')
   }, 30000)
 
@@ -516,6 +518,16 @@ describe('Sever table in the game', () => {
     while (g.table.on && sec < 5) tick()
     expect(sec).toBeLessThan(0.5)
     expect([s.count['craft:zipgun'], s.count['clean:zipgun'], g.panel.mode, text('.plan .won'), text('.knack')]).toEqual([1, 1, 'craft', 'Самопал готов', 'Ещё 2, и делаете сразу'])
+  }, 30000)
+
+  it('does what it does by itself a third faster the third time, and twice as fast the seventh time', () => {
+    // From the last part in his hand to the last touch, while he only looks on: it flies over, is screwed in, and the arrow comes.
+    const looks = (times: number) => { delete s.table; often('zipgun', times); open('zipgun'); for (const id of ids('zipgun').slice(0, 3)) { flick(id); run(1.5) } flick('bolt'); let sec = 0; while (t().phase !== 'last' && sec < 4) { t().step(1 / 60); sec += 1 / 60 } g.table.close(); g.panel.close(true); return sec }
+    const [first, third, seventh] = [looks(0), looks(2), looks(6)]
+    expect(first).toBeGreaterThan(0.7)
+    // To a picture or two.
+    expect(Math.abs(third / first - 0.75), 'third ' + third.toFixed(2) + ' of ' + first.toFixed(2)).toBeLessThan(0.08)
+    expect(Math.abs(seventh / first - 0.5), 'seventh ' + seventh.toFixed(2) + ' of ' + first.toFixed(2)).toBeLessThan(0.08)
   }, 30000)
 
   it('shows it whole twice, for half a second the third time, and not at all from the fifth time on, and one tap makes the next one', () => {
