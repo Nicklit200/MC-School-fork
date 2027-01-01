@@ -1,3 +1,4 @@
+import MandatEdition from './MandatEdition'
 import SeverEdition from './SeverEdition'
 import RaceEdition from './RaceEdition'
 import './racer.css'
@@ -12,5 +13,6 @@ export default function GamesPage() {
     <header><h1>{uk ? 'Ігри' : 'Игры'}</h1></header>
     <RaceEdition uk={uk} />
     <SeverEdition uk={uk} />
+    <MandatEdition uk={uk} />
   </section>
 }
