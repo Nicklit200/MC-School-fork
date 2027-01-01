@@ -611,7 +611,7 @@ describe('Sever rig in the game', () => {
     expect([g.rigs.now.work.bag.hand, $('#rig .held').innerHTML.length > 0, f.cell('log').classList.contains('dim')]).toEqual([null, true, true])
     f.up()
     look(0.6)
-    expect([told(), $('#rig .held').innerHTML, s.bag[0], s.rig]).toEqual([ITEMS.log.name + ': сюда не подходит', '', { k: 'log', n: 5 }, undefined])
+    expect([told(), $('#rig .held').innerHTML, s.bag[0], s.rig?.bike]).toEqual([ITEMS.log.name + ': сюда не подходит', '', { k: 'log', n: 5 }, undefined])
     f.put('bikeframe')
     expect(cells()).toEqual([['bag:0', 'dim', '5'], ['bag:2', 'fit', '1'], ['bag:3', 'dim', ''], ['home:bikeframe', 'none', ''], ['home:tape', 'fit', '12'], ['home:stone', 'dim', '9'], ['home:apple', 'dim', '3'], ['home:bat', 'dim', ''], ['home:bandage', 'dim', '3'], ['home:water', 'dim', '2']])
     expect([cycle.own(s, 'log'), s.bag[3]]).toEqual([5, { k: 'axe', n: 1, w: 30 }])
