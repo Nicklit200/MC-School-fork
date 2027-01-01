@@ -308,11 +308,11 @@ describe('Sever map: under a finger', () => {
       const own = V.createMapView({ renderer: { setClearColor() {}, render() {} }, soil: null, chart: desk(s, [p.zone, p.spot]).chart, size: () => size, calm: () => true })
       Object.defineProperties(root.querySelector('.plan') as HTMLElement, { offsetLeft: { value: 500 }, offsetWidth: { value: 226 } })
       own.open(root, goal)
-      own.frame(0.1)
-      const at = places(), me = at[p.key], q = at[goal]
+      for (let i = 0; i < 40; i++) own.frame(1 / 30)
+      const at = places(), me = at[p.key], q = at[goal], ends = Math.abs(p.at[0] - A.PINS.find((v: any) => v.key === goal).at[0]) > 80
       expect([me.x > 20, me.x < 500 - 20, me.y > 12, me.y < size[1] - 8, root.querySelector('.pin.me')?.getAttribute('data-pin')], p.key + ' to ' + goal).toEqual([true, true, true, true, p.key])
-      // Nothing of it lies under the card.
-      expect([q.x > 20, q.x < 500 - 20, q.y > 12, q.y < size[1] - 8], p.key + ' after ' + goal + ' ' + [q.x, q.y].map(Math.round)).toEqual([true, true, true, true])
+      // Nothing of its name lies under the card, only from one end of the land to the other there is no room for two whole names.
+      expect([q.x > 20, q.x + (ends ? 20 : q.w / 2) < 500, q.y > 12, q.y < size[1] - 8], p.key + ' after ' + goal + ' ' + [q.x, q.y].map(Math.round)).toEqual([true, true, true, true])
       px[p.key + ' ' + goal] = own.eye.px
       own.close()
     }

@@ -53,7 +53,7 @@ export function createChart({ g, s, btn, art, at }) {
   const head = (i, name, cls = "") => '<section class="plan ' + cls + '">' + (i ? '<small class="risk' + i + '">' + ZONES[i].risk + "</small>" : "") + "<h1>" + name + "</h1>";
   // What he meets there again and again, in pictures and words: the wood, the boulders, what the boxes are full of. What is rare is not
   // promised. Only the parts of his bicycle are, as long as he looks for them.
-  const finds = (i) => '<ul class="common">' + (PLACES[i]?.common || []).map((k) => "<li>" + art(k) + "<span>" + SAID[k] + "</span></li>").join("") + (NEAR.includes(i) && lack(s).length ? '<li class="rare">' + mark("bike") + "<span>Части велосипеда</span></li>" : "") + "</ul>";
+  const finds = (i) => '<ul class="common">' + (PLACES[i]?.common || []).map((k) => '<li class="' + (SAID[k].length > 8 ? "long" : "") + '">' + art(k) + "<span>" + SAID[k] + "</span></li>").join("") + (NEAR.includes(i) && lack(s).length ? '<li class="rare">' + mark("bike") + "<span>Части велосипеда</span></li>" : "") + "</ul>";
   // Why he does not get there yet, in one line.
   const why = (sign, line) => '<p class="why">' + sign + "<span>" + line + "</span></p>";
   // Another road comes first: where that one leads, how far it is cleared, and his thumb gets him there.

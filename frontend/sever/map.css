@@ -33,7 +33,7 @@
 .pin.on.shut { background: #d9ddd3; }
 .pin.on.shut i svg { color: #e9ece4; }
 .view-map .chosen { position: absolute; inset: 0; pointer-events: none; }
-.view-map .goal { position: absolute; left: 0; top: 0; pointer-events: none; }
+.view-map .goal { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; }
 .view-map .goal i, .view-map .goal i:after { position: absolute; left: calc(var(--w) / -2); top: calc(var(--h) / -2); width: var(--w); height: var(--h); box-sizing: border-box; border-radius: 50%; border: 3px solid #ffd257; box-shadow: 0 0 16px #ffc13c, inset 0 0 18px #ffc13c80; }
 .view-map .goal i:after { content: ""; left: -3px; top: -3px; box-shadow: none; animation: chosen 1.7s ease-out infinite; }
 .view-map .goal svg { position: absolute; left: -15px; bottom: calc(var(--h) * 0.3); width: 30px; height: 38px; fill: #ffd257; stroke: #1c1503; stroke-width: 1.6; filter: drop-shadow(0 3px 4px #000a); animation: chooses 0.9s ease-in-out infinite alternate; }
@@ -102,9 +102,13 @@
 .view-map .plan footer button { height: 44px; padding: 0 0.4em; font-size: 1.06em; white-space: nowrap; }
 /* What he meets there again and again: a picture and its word, two beside each other. */
 .view-map .common { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.view-map .common li { display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; padding: 0 6px 0 3px; background: #ffffff12; border-radius: 4px; white-space: nowrap; line-height: 1; }
-.view-map .common span { padding-top: 2px; line-height: 1.2; }
-.view-map .common .art { flex: none; width: 26px; height: 26px; }
+.view-map .common li { display: flex; align-items: center; gap: 5px; min-width: 0; height: 28px; padding: 0 2px 0 3px; background: #ffffff12; border-radius: 4px; white-space: nowrap; line-height: 1; }
+.view-map .common span { padding-top: 2px; letter-spacing: -0.01em; line-height: 1.2; }
+.view-map .common .art { flex: none; width: 25px; height: 25px; }
+/* A long word, such as «Подшипники», stays in its tile. */
+.view-map .common .long { gap: 3px; }
+.view-map .common .long span { font-size: 0.9em; letter-spacing: -0.03em; }
+.view-map .common .long .art { width: 20px; height: 20px; }
 .view-map .common .rare { grid-column: 1 / -1; color: #ffd98a; box-shadow: inset 0 0 0 1px #ffc94f70; }
 .view-map .common svg { flex: none; width: 18px; height: 18px; margin: 0 4px; }
 .view-map .afar { line-height: 1.22; }
