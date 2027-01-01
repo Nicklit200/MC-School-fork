@@ -16,7 +16,7 @@ const SHOP = { furnace: FURNACE, smeltery: FURNACE, saw: SAW, sawmill: SAW };
 // So long the coals stay hot. So often he has done it until nothing is written there any more, and until he does it in his sleep.
 const HOT = 90, READS = 2, DEFT = 4;
 
-// g: what handiwork.js wants, and fail(text), say(text), nowhere(), made(k, n): counts as his work, after({ t, k, n, top, spent, end, goes, sure, line }), and
+// g: what handiwork.js wants, and fail(text), say(text), nowhere(), made(k, n): counts as his work, after({ t, k, n, top, spent, end, goes, sure, line, lost }), and
 // alone(t): this device cannot show it, so it is made as it was before there was a game for it. keep(): writes the game down.
 export function createCrafts(g) {
   const { s } = g, warm = {}, eyes = createHandiwork({ ...g, flow(dt) { s.time += dt; spent += dt; } });
@@ -80,7 +80,7 @@ export function createCrafts(g) {
       done: () => {
         tempo.of = 1;
         if (broken) return;
-        g.after({ t, k, n, top, spent, end, sure, line, goes: s.count[key] || 0 });
+        g.after({ t, k, n, top, spent, end, sure, line, lost, goes: s.count[key] || 0 });
       },
     });
     broken = false;
