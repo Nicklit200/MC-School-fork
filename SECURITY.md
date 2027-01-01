@@ -71,6 +71,19 @@ placeholders. A ready-to-use CI pipeline is provided at **`ci/security-scan.yml`
 `.github/workflows/security-scan.yml` — that requires pushing with a token that has
 the `workflow` scope, or adding the file via the GitHub web UI.
 
+## Accepted residual risks (documented, not changed)
+
+- **Invitation token in the create-account response / dev logs.** The token is
+  returned only to the authenticated admin/teacher who created the account (over
+  HTTPS) and is logged only by the dev-only `LoggingNotificationService` (when email
+  is disabled). Recommendation: once SMTP is enabled in production, stop returning
+  the token in the API/UI.
+- **No login rate limiting.** Brute-force protection (e.g. per-IP throttling or
+  lockout) is not implemented. Recommended before a large rollout; put the API
+  behind a rate-limiting reverse proxy or add a filter.
+- **Local-dev default DB credentials** in `application.properties` / `compose.yaml`
+  are intentional and overridden by env vars in `docker-compose.prod.yml`.
+
 ## Saved games without an account
 
 The survival game keeps a copy of a saved game on the server (`sever/saves`, V165), so that it is not lost with
@@ -95,19 +108,6 @@ but JSON, for which a browser asks first, and that question is refused.
 **What remains.** Whoever gets to see a code can read and overwrite this one game; the six versions before stay in
 the database. SHA-256 hides twelve digits from a glance, not from somebody who has the database and tries them all.
 The text of a game is stored as it came, so a page that shows a name from it has to escape it.
-
-## Accepted residual risks (documented, not changed)
-
-- **Invitation token in the create-account response / dev logs.** The token is
-  returned only to the authenticated admin/teacher who created the account (over
-  HTTPS) and is logged only by the dev-only `LoggingNotificationService` (when email
-  is disabled). Recommendation: once SMTP is enabled in production, stop returning
-  the token in the API/UI.
-- **No login rate limiting.** Brute-force protection (e.g. per-IP throttling or
-  lockout) is not implemented. Recommended before a large rollout; put the API
-  behind a rate-limiting reverse proxy or add a filter.
-- **Local-dev default DB credentials** in `application.properties` / `compose.yaml`
-  are intentional and overridden by env vars in `docker-compose.prod.yml`.
 
 ## Running the scans yourself
 
