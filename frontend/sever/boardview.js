@@ -16,14 +16,12 @@ const A = new T.Vector3(), B = new T.Vector3(), OUT = new T.Vector3(), Q = new T
 export function createBoardView({ body, plume, pieces, splat, soil }) {
   // Dust where his feet or the whole of him have been.
   const dust = (x, z, n, wide, hex = soil) => { for (let i = 0; i < n; i++) plume.add(x + wob(wide * 0.5), 0.2, z + wob(wide * 0.5), wob(1.6), 0.4 + random() * 0.8, wob(1.2), 0.2, 1.3, hex, 0.55, 0.6 + random() * 0.3); };
-  // How he holds himself: [x, z] of torso, head, both arms and both legs, each with its lower half. k: how soon he does it.
-  function pose(r, k, torso, head, [u0, z0, l0], [u1, z1, l1], [t0, w0, s0], [t1, w1, s1], hips = 0.92) {
-    const to = (o, x, z = 0, y = 0) => { const q = o.rotation; q.set(q.x + (x - q.x) * k, q.y + (y - q.y) * k, q.z + (z - q.z) * k); };
-    r.hips.position.y += (hips - r.hips.position.y) * k;
-    to(r.torso, ...torso); to(r.head, ...head);
-    to(r.arms[0].up, u0, z0); to(r.arms[0].low, l0); to(r.arms[1].up, u1, z1); to(r.arms[1].low, l1);
-    to(r.legs[0].up, t0, w0); to(r.legs[0].low, s0); to(r.legs[1].up, t1, w1); to(r.legs[1].low, s1);
-  }
+  // How he holds himself, k: how soon he does it. Trunk and head, one arm after the other, one leg after the other: the upper half, how far it is spread, the
+  // lower half.
+  let how = 1;
+  const to = (o, x, z = 0, y = 0) => { const q = o.rotation; q.set(q.x + (x - q.x) * how, q.y + (y - q.y) * how, q.z + (z - q.z) * how); };
+  const trunk = (r, k, hips, x, z, y, hx, hz, hy) => { how = k; r.hips.position.y += (hips - r.hips.position.y) * k; to(r.torso, x, z, y); to(r.head, hx, hz, hy); };
+  const limb = (o, up, wide, low) => { to(o.up, up, wide); to(o.low, low); };
   return {
     // True when he holds himself as it is done here.
     put(b, run, dt) {
@@ -35,7 +33,9 @@ export function createBoardView({ body, plume, pieces, splat, soil }) {
         // Down on his heels like a spring, his arms behind him, his face to the car that comes.
         const u = ease(f.t / 0.16), last = ease((f.t - LEAP.sign + 0.09) / 0.09), to = atan2(run.x - f.x, max(1, f.z - run.m + 3)), shiver = sin(b.idle * 60) * 0.02;
         b.yaw += atan2(sin(to - b.yaw), cos(to - b.yaw)) * min(1, dt * 14);
-        pose(r, min(1, dt * 22), [0.95 * u - last * 0.4 + shiver], [-0.8 * u], [0.9 * u - last * 2.6, -0.3, -0.7], [0.9 * u - last * 2.6, 0.3, -0.7], [-1.75 * u + last * 0.9, -0.22, 2.3 * u - last * 1.4], [-1.55 * u + last * 0.9, 0.22, 2.2 * u - last * 1.4], 0.92 - 0.44 * u + 0.3 * last);
+        trunk(r, min(1, dt * 22), 0.92 - 0.44 * u + 0.3 * last, 0.95 * u - last * 0.4 + shiver, 0, 0, -0.8 * u, 0, 0);
+        limb(r.arms[0], 0.9 * u - last * 2.6, -0.3, -0.7); limb(r.arms[1], 0.9 * u - last * 2.6, 0.3, -0.7);
+        limb(r.legs[0], -1.75 * u + last * 0.9, -0.22, 2.3 * u - last * 1.4); limb(r.legs[1], -1.55 * u + last * 0.9, 0.22, 2.2 * u - last * 1.4);
         g.position.set(f.x, 0, -f.z); g.rotation.set(0.06, b.yaw, 0);
         // His eyes flare up: that one sees from far away.
         g.updateMatrixWorld(true); r.head.getWorldPosition(A);
@@ -46,14 +46,15 @@ export function createBoardView({ body, plume, pieces, splat, soil }) {
         // In one bow to the flank, stretched out, claws first.
         const u = min(1, f.t / LEAP.air), to = atan2((run.x - f.x) || -s, mix(1.4, 0, u));
         b.yaw += atan2(sin(to - b.yaw), cos(to - b.yaw)) * min(1, dt * 16);
-        pose(r, min(1, dt * 24), [0.25], [-0.75], [-2.75, -0.16, -0.1], [-2.6, 0.16, -0.1], [0.35 + 0.5 * u, -0.1, 0.5], [-0.35 + 0.9 * u, 0.1, 0.9]);
+        trunk(r, min(1, dt * 24), 0.92, 0.25, 0, 0, -0.75, 0, 0);
+        limb(r.arms[0], -2.75, -0.16, -0.1); limb(r.arms[1], -2.6, 0.16, -0.1); limb(r.legs[0], 0.35 + 0.5 * u, -0.1, 0.5); limb(r.legs[1], -0.35 + 0.9 * u, 0.1, 0.9);
         g.position.set(f.x, 0.34 * u + 1.15 * sin(P * min(1, u * 0.94)) * (1 - 0.3 * u), -f.z);
         g.rotation.set(mix(0.5, 0.95, sin(u * P)), b.yaw, 0);
         return true;
       }
       // ---------- he hangs there ----------
-      // All of it on the side of the driver, and mirrored for the other one. toRear: to which side of his the tail of the car is.
-      // since he got hold of it, or since a bullet has hit him: both throw him about.
+      // All of it on the side of the driver, and mirrored for the other one. hit: how he is thrown about when he has just got hold of it, sore: and when a bullet
+      // has hit him.
       const t = f.t, side = -s, i = f.slot, n = f.n, w = b.idle, sore = b.sore > 0 ? (b.sore = max(0, b.sore - dt * 1.7)) : 0, hit = exp(-t * 4.5) * sin(t * 17) + sore * sore * sin((1 - sore) * 26) * 1.3, calm = 1 - exp(-t * 6), fast = min(1, run.pace), flap = sin(w * 7.3 + n) * 0.05 * fast, big = size;
       const wait = f.beat - t, since = WEIGHT.every - wait, up = ease(1 - wait / 0.34), blow = t > WEIGHT.first + 0.01 && since < 0.3 ? 1 - ease(since / 0.3) : 0;
       // His hips beside the sill, his feet on the road far behind him, his head over the edge of the roof.
@@ -66,8 +67,9 @@ export function createBoardView({ body, plume, pieces, splat, soil }) {
       b.yaw = yaw + P;
       // One foot drags over the ground and jumps, the other one looks for the sill, and sometimes it is the other way round.
       const drag = sin(w * 11 + n) * 0.22 * fast, step = sin(w * 2.7 + n * 1.7), a = ease(0.5 + sin(w * 0.9 + n) * 1.4);
-      const leg = (k, z) => [mix(0.3 + drag, -1.15 + 0.45 * step, k), z, mix(0.45 - drag, 1.6 - 0.5 * step, k)];
-      pose(r, min(1, dt * 16), [0.16 + blow * 0.2, s * 0.06, s * (0.1 + up * 0.35)], [-0.35 + 0.14 * sin(w * 6 + n) + blow * 0.3, 0.1 * sin(w * 2.3), -s * 0.35 + sin(w * 3.1 + n) * 0.25], [-1.9, -0.2, -0.5], [-1.9, 0.2, -0.5], leg(a, -0.1), leg(1 - a, 0.1));
+      trunk(r, min(1, dt * 16), 0.92, 0.16 + blow * 0.2, s * 0.06, s * (0.1 + up * 0.35), -0.35 + 0.14 * sin(w * 6 + n) + blow * 0.3, 0.1 * sin(w * 2.3), -s * 0.35 + sin(w * 3.1 + n) * 0.25);
+      limb(r.arms[0], -1.9, -0.2, -0.5); limb(r.arms[1], -1.9, 0.2, -0.5);
+      for (let i = 0; i < 2; i++) { const k = i ? 1 - a : a; limb(r.legs[i], mix(0.3 + drag, -1.15 + 0.45 * step, k), i ? 0.1 : -0.1, mix(0.45 - drag, 1.6 - 0.5 * step, k)); }
       g.updateMatrixWorld(true);
       // front: the arm on the side of the bonnet. The other one is raised and comes down on whatever is there.
       const front = side > 0 ? 1 : 0, [c1, c2] = CLAWS[i], tight = min(1, calm + 0.35) * (1 - ease(sore * 2 - 0.9) * 0.9);

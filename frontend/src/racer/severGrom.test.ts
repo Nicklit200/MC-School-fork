@@ -527,7 +527,8 @@ describe('«Гром» in the game', () => {
     await until(() => !!g.runner)
     expect([g.runner.run.by, own('fuel'), s.grom.tank, g.runner.run.car.hp, g.runner.view.dash !== null]).toEqual(['grom', 3, 1, 90, true])
     g.runner.frame(0)
-    expect([text('#run .life b'), (document.querySelector('#run .fire') as HTMLElement).hidden, (document.querySelector('#run .boost') as HTMLElement).hidden]).toEqual(['«Гром» 90', true, true])
+    // His gun is there for whoever hangs on the car, and without the turbine there is no fire.
+    expect([text('#run .life b'), (document.querySelector('#run .fire') as HTMLElement).hidden, (document.querySelector('#run .boost') as HTMLElement).hidden]).toEqual(['«Гром» 90', !s.gear.gun, true])
     for (let i = 0; i < 900 && g.runner.run.car.hp > 80; i++) g.runner.frame(DT)
     expect([s.grom.hp < 90, s.grom.hp > 40, s.zone]).toEqual([true, true, 0])
     // The page goes away in the middle: at home it stands, with that dent, and the petrol is still in it.

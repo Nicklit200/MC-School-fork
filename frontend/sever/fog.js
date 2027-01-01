@@ -474,7 +474,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     seize(f, side, end = false) { shake = 1; grasp.seize(side, end, !!f && !ride && (f.do === "crawl" || f.do === "lie")); },
     release() { grasp.free(); },
     get gone() { return grasp.dead; },
-    // The car, as long as he sits in it, see dash.js.
+    // The car, as long as he sits in it, see outcar.js.
     get dash() { return dash; }, smash,
     // Those who jump on to it, see boardview.js.
     get board() { return dash?.board; },

@@ -1,6 +1,6 @@
 // «Гром»: what it takes until the old car runs again, what can be hung on it, what it has gone through and what it carries.
 // Rules and words without a screen, so that tests can cover them. How it looks: car.js, its window: gromview.js, the work in
-// its room: fitting.js, the ride: roads.js and dash.js.
+// its room: fitting.js, the ride: roads.js and outcar.js.
 import { count, levelOf, missing, take } from "./inventory.js";
 import { lives } from "./people.js";
 import { hallOf, homed } from "./carbay.js";

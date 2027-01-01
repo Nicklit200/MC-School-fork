@@ -1,5 +1,5 @@
 // What happens when «Гром» meets somebody or something: who flies, who stops it, what it costs, and how it breaks down in the
-// end. Pure rules without a picture. roads.js keeps the clock, mob.js and dash.js draw.
+// end. Pure rules without a picture. roads.js keeps the clock, mob.js and outcar.js draw.
 const { abs, min, max, sign } = Math;
 
 // OUT: so long it rolls out in its own steam until he is on his feet. FIRE: so many seconds the turbine burns, COOL: until it
