@@ -70,7 +70,7 @@ function reach(w: any, list: [string, Rect][]) {
 function gates(w: any, s: any) {
   const e = E.plan(s), over = passages(e, s.site?.id), stands = (id: string) => id === 'house' || e[id] > (id === 'store' ? 1 : 0) || over.includes(id)
   const list = w.place.doors.filter((d: any) => !d.l).map((d: any) => ({ x: d.x, z: d.z, w: d.w, along: Math.abs(Math.cos(d.turn)) > 0.5 }))
-  for (const [k, a, b] of [['workshop', 'house', 'workshop'], ['smeltery', 'workshop', 'smeltery'], ['carpentry', 'smeltery', 'carpentry'], ['garage', 'kitchen', 'garage']]) if (stands(a) && stands(b)) { const q = DOORS[k]; list.push({ x: q.dir === 'v' ? q.line : q.at, z: q.dir === 'v' ? q.at : q.line, w: q.w, along: q.dir === 'h' }) }
+  for (const [k, a, b] of [['tailor', 'workshop', 'tailor'], ['back', 'workshop', 'back'], ['workshop', 'house', 'workshop'], ['smeltery', 'workshop', 'smeltery'], ['carpentry', 'smeltery', 'carpentry'], ['garage', 'kitchen', 'garage']]) if (stands(a) && stands(b)) { const q = DOORS[k]; list.push({ x: q.dir === 'v' ? q.line : q.at, z: q.dir === 'v' ? q.at : q.line, w: q.w, along: q.dir === 'h' }) }
   return list
 }
 // What stands nearer than this before the free width of a door, on either side of it.
@@ -94,11 +94,11 @@ function check(e: Estate, site?: { id: string; to: number }) {
 // The left and the right side of the house know nothing of each other, so one yard tries a state of both. Together they go through
 // every mix of workshop, smeltery and carpentry, and every one of kitchen, garage and house.
 const LEFT = [1, 2, 3, 5].flatMap((workshop) => [0, 1, 2, 3].flatMap((smeltery) => [0, 1, 2, 3].map((carpentry) => ({ workshop, smeltery, carpentry })))), RIGHT = [1, 2, 3].flatMap((house) => [0, 1, 2].flatMap((kitchen) => [0, 1, 2, 3, 4].map((garage) => ({ house, kitchen, garage }))))
-const MIX = LEFT.map((l, i) => ({ ...l, ...RIGHT[(i * 7) % RIGHT.length], store: [2, 3, 4, 1][i % 4] }))
+const MIX = LEFT.map((l, i) => ({ ...l, ...RIGHT[(i * 7) % RIGHT.length], store: [2, 3, 4, 1][i % 4], tailor: Math.floor(i / 4) % 4 }))
 
 describe('Sever inside: from the hall into every part of the house, and back', () => {
   it('goes through every mix of them', () => {
-    expect([MIX.length, new Set(MIX.map((e) => [e.house, e.kitchen, e.garage].join())).size]).toEqual([64, 45])
+    expect([MIX.length, new Set(MIX.map((e) => [e.house, e.kitchen, e.garage].join())).size, new Set(MIX.map((e) => [e.workshop, e.tailor].join())).size]).toEqual([64, 45, 16])
   })
   it.each([0, 1, 2, 3].map((i) => [i]))('never leads outside, on no level of any part (%i)', (i) => {
     const bad = MIX.slice(i * 16, i * 16 + 16).map((e) => check(e)).filter((q) => q.body.length || q.ways.length || q.shut.length).map(({ name, body, ways, shut }) => ({ name, body, ways, shut }))
@@ -113,6 +113,9 @@ describe('Sever inside: straight on', () => {
   it.each([1, 2, 3, 4, 5].map((l) => [l]))('from one door of the workshop to the other, level %i, and through the smeltery to the carpentry', (workshop) => {
     const { w } = yard({ house: Math.min(3, workshop), workshop, smeltery: Math.min(3, workshop), carpentry: Math.min(3, workshop) })
     expect(line(w, [door('workshop', 1), door('workshop'), door('smeltery'), [-11.25, -5.25], [-11.25, 0], [-11.25, 2.6]])).toEqual([])
+  })
+  it.each([1, 2, 3, 4, 5].map((l) => [l]))('from the workshop to the loom behind it, level %i', (workshop) => {
+    for (const tailor of [1, 2, 3]) { const { w } = yard({ house: 1, workshop, tailor, store: tailor + 1 }); expect([tailor, line(w, [door('workshop', -1), [-4.75, -7], door('back'), door('tailor', 1), door('tailor'), door('tailor', -1.2), [-5.6, -12.6]])]).toEqual([tailor, []]) }
   })
   it('from the door of the house to the storehouse behind the hall', () => {
     for (const house of [1, 2, 3]) expect([house, line(yard({ house, store: house + 1 }).w, [[0.5, -3.6], [0.5, -4.4], [1.1, -10.2], door('store', -1)])]).toEqual([house, []])
@@ -153,7 +156,7 @@ describe('Sever inside: the passages', () => {
     expect([names(yard(e).w), names(yard(e, { id: 'kitchen', to: 1 }).w), names(yard({ ...e, kitchen: 1, smeltery: 1 }).w)]).toEqual([2, 1, 0])
   })
   it('keep to the ground of what is missing, and nobody builds or grows anything in them', () => {
-    for (const [id, [x0, z0, x1, z1]] of Object.entries(PASSAGES) as [string, Rect][]) { const r = WINGS[id]; expect([id, x0 >= r[0] && z0 >= r[1] && x1 <= r[2] && z1 <= r[3]]).toEqual([id, true]) }
+    for (const [id, [x0, z0, x1, z1]] of Object.entries(PASSAGES) as [string, Rect][]) { const r = WINGS[id === 'back' ? 'workshop' : id]; expect([id, x0 >= r[0] && z0 >= r[1] && x1 <= r[2] && z1 <= r[3]]).toEqual([id, true]) }
     const { w } = yard({ house: 2, workshop: 2, garage: 1, carpentry: 2 }, { id: 'garage', to: 2 })
     for (const o of w.objects) for (const id of ['smeltery', 'kitchen']) if (!o.rig) expect([o.t, id, inside(o.x, o.z, PASSAGES[id])]).toEqual([o.t, id, false])
   })
@@ -178,8 +181,8 @@ describe('Sever inside: games from before', () => {
     const s0 = Object.assign(inv.fresh(), { zone: 0, x: -8.6, z: -7.4, folk: {}, estate: { ...E.START, house: 1, workshop: 2, garage: 1, smeltery: 1 } }) as any
     s0.built = [{ t: 'bench', x: -9.42, z: -6.3, rot: Math.PI / 2, mod: 'workshop' }, { t: 'gunbench', x: -5.5, z: -10.42, rot: 0, mod: 'workshop', grade: 0 }, { t: 'furnace', x: -13.7, z: -2.7, rot: Math.PI / 2, mod: 'smeltery', grade: 0 }, { t: 'garage', x: 13.6, z: -1.4, rot: 0, mod: 'garage', grade: 0 }, { t: 'bike', x: 12, z: -1.4, rot: 0, store: box }]
     // Something lies half done on the furnace and on the bench.
-    s0.chest = [{ k: 'iron', n: 60 }, { k: 'coal', n: 40 }, { k: 'log', n: 20 }, { k: 'ingot', n: 20 }, { k: 'tape', n: 4 }, { k: 'hide', n: 4 }]
-    labor.start(s0, 'furnace', 'ingot', 4); labor.toil(s0, 'furnace', 2); labor.start(s0, 'bench', 'vest', 1); labor.toil(s0, 'bench', 1)
+    s0.chest = [{ k: 'iron', n: 60 }, { k: 'coal', n: 40 }, { k: 'log', n: 20 }, { k: 'ingot', n: 20 }, { k: 'tape', n: 4 }, { k: 'bolts', n: 4 }]
+    labor.start(s0, 'furnace', 'ingot', 4); labor.toil(s0, 'furnace', 2); labor.start(s0, 'bench', 'pedals', 1); labor.toil(s0, 'bench', 1)
     const half = (v: any) => ['bench', 'furnace'].map((t) => v.built.find((b: any) => b.t === t).mine), was = JSON.parse(JSON.stringify(half(s0)))
     expect(was.every(Boolean)).toBe(true)
     const s = inv.restore(JSON.stringify(s0), null) as any, at = (t: string) => { const b = s.built.find((v: any) => v.t === t); return [b.x, b.z] }

@@ -548,7 +548,7 @@ export const FROM = {
   dural: "старый аэродром, самолёты", airradio: "старый аэродром, вышка", flightjacket: "аэродром, комната пилотов",
   v8: "Грузовое депо, на поддоне", radiator: "Тихая ферма, у сломанного пикапа", gearbox: "Пустой городок, автосервис", pump: "Чёрный лес", bigwheel: "Глубокий рудник",
   titan: "Глубокий рудник, светлые жилы", engine: "из старой пилы плотника", frame: "Дубовый лес, разбитый мотоцикл", gastank: "Грузовое депо, разбитый мотоцикл", tyre: "Дубовый лес", block: "Глубокий рудник, лебёдка", fuel: "багажники, гаражи, депо",
-  nightglass: "старый бункер, оружейная; у солдат, очень редко",
+  nightglass: "старый бункер, оружейная и хранилище, Барс на крыше торгового города", goggles: "торговый город, спорттовары", leather: "торговый город, магазин одежды", chaps: "торговый город, магазин одежды", highboots: "шкафы городка, торговый город",
   chip: "красные ящики в депо", berry: "ягодные кусты", roast: "жарят на костре у дома", can: "ящики, карманы зомби", water: "ящики и полки, дома из колодца", spring: "Дубовый и Чёрный лес, сундуки охотников", receiver: "награда за Орду", zipgun: "ящики в бору", pistol: "полиция, карманы полицейских", shotgun: "ферма, ружейный шкаф", rifle: "оружейные за решётками", smg: "солдаты, сейфы",
 };
 // Walls, embrasures and gates share these grades.
@@ -574,7 +574,7 @@ export const FOES = {
   brute: { name: "Мясник", hp: 280, speed: 1.45, hit: 36, sight: 7.5, delay: 1.8, size: 1.34, xp: 90, big: true, loot: { stew: [1, 3, 0.7], bolts: [1, 3, 0.6], steel: [1, 2, 0.4], med: [1, 1, 0.3], powder: [2, 4, 0.5] } },
   patient: { name: "Пациент", hp: 65, speed: 2.5, hit: 17, sight: 7, delay: 1.1, size: 0.97, xp: 26, loot: { bandage: [1, 2, 0.45], cloth: 0.35 } },
   medic: { name: "Санитар", hp: 130, speed: 1.9, hit: 24, sight: 8, delay: 1.3, size: 1.06, xp: 48, loot: { bandage: [1, 3, 0.7], med: [1, 1, 0.3], tape: [1, 1, 0.3] } },
-  soldier: { name: "Солдат", hp: 190, speed: 1.8, hit: 28, sight: 9, delay: 1.35, size: 1.08, xp: 75, armor: 0.3, loot: { smg: [1, 1, 0.25, 0.1, 0.3], powder: [1, 3, 0.5], lead: [1, 3, 0.4], kevlar: [1, 1, 0.45], kit: [1, 1, 0.08], stew: [1, 1, 0.4] } },
+  soldier: { name: "Солдат", hp: 190, speed: 1.8, hit: 28, sight: 9, delay: 1.35, size: 1.08, xp: 75, armor: 0.3, loot: { smg: [1, 1, 0.25, 0.1, 0.3], powder: [1, 3, 0.5], lead: [1, 3, 0.4], kevlar: [1, 1, 0.45], kit: [1, 1, 0.08], stew: [1, 1, 0.4], nightglass: [1, 1, 0.03] } },
   // The one who gave the orders under the ground, see commandant.js.
   commandant: { name: "Комендант", hp: 900, speed: 2.5, hit: 56, sight: 13, delay: 1.5, size: 1.6, xp: 420, big: true, boss: true, armor: 0.75, hue: "#b7e04a", loot: { kit: [1, 2, 1], kevlar: [3, 5, 1], chip: [2, 3, 1], titanbar: [2, 3, 1], smg: [1, 1, 1, 0.7, 0.9], berets: [1, 1, 0.6] } },
   // The one with the trolleys in the hall of the trading city, see storekeeper.js.

@@ -2,6 +2,7 @@
 // then a sewing machine with a treadle, rolls of cloth, a mirror; in the end the great table for armour, a press, leather and plates.
 // Everything is drawn around the origin with its front to the south, like the furniture in props.js. Where it stands: wings.js and
 // plot.js, what is made there: data.js and sets.js.
+import { Batch } from "./batch.js";
 import { rand } from "./dice.js";
 import { kit } from "./props.js";
 
@@ -169,3 +170,6 @@ export const SHOP = {
     for (let i = 0; i < 6; i++) { const y = 0.5 + i * 0.15; for (const s of [-1, 1]) b.rod("plain", CREAM, s * 0.42, y, 0.008, s * 0.67, y + 0.04, 0, 0.006, 3); } for (let i = 0; i < 6; i++) { const x = -0.34 + i * 0.136; b.rod("plain", CREAM, x, 1.31, 0.008, x + 0.03, 1.5, 0.01, 0.006, 3).rod("plain", CREAM, x, 0.43, 0.008, x + 0.03, 0.25, 0.01, 0.006, 3); }
   })],
 };
+// What he works at on each level, as a thing of its own, for its picture in a window.
+export const DESKS = { loom: "loom", loom2: "sewing", loom3: "armortable" };
+export function exhibit(k) { const b = new Batch(); b.at(0, 0).on({ name: "thing" }, () => SHOP[DESKS[k]][3](b, {})); return b.mesh(); }

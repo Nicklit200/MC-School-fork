@@ -6,6 +6,10 @@
 .list h3.set > i { display: flex; gap: 3px; }
 .list h3.set > i > * { width: 0.5em; height: 0.5em; border-radius: 1px; background: rgb(var(--rare) / 0.22); }
 .list h3.set > i > b { background: rgb(var(--rare)); box-shadow: 0 0 5px rgb(var(--rare) / 0.7); }
+/* What the room becomes next lies over them, no higher than a line: the clothes are what he has come for. */
+.view-craft .list .card.slim { grid-column: 1 / -1; flex-direction: row; justify-content: flex-start; gap: 0.6em; min-height: 0; padding: 0.1em 0.6em; opacity: 0.85; text-align: left; }
+.view-craft .list .card.slim > .art { width: 2.3em; height: 2.3em; flex: none; margin: 0; }
+.plan p b.named:is(.r2, .r3, .r4, .r5), .note b.named:is(.r2, .r3, .r4, .r5) { color: rgb(var(--rare)); }
 /* Beside his protection: a boot for how fast he is, an ear for how far he is heard, each with an arrow when it differs from a shirt. */
 .vital .cost { display: inline-flex; align-items: center; gap: 1px; opacity: 0.55; transition: opacity 0.2s; }
 .vital .cost.up, .vital .cost.down { opacity: 1; }

@@ -32,6 +32,7 @@ import { car, emblem } from "./car.js";
 import { carhall } from "./carhall.js";
 import { bicycle } from "./mounts.js";
 import { machine } from "./fittings.js";
+import { DESKS, exhibit } from "./loomshop.js";
 import { isBig } from "./halls.js";
 import { arrived, load as sculpted, person } from "./people3d.js";
 import * as crowd from "./crowd3d.js";
@@ -723,6 +724,7 @@ export function item(k, picture = false) {
   if (k === "bigpack") g.add("plain", ball, 0xc6b98c, [0, 0.42, 0], [0.86, 1.1, 0.6]).add("plain", ball, 0x74774a, [0, 0.24, 0.3], [0.5, 0.36, 0.16]).add("plain", cyl, 0xa03c2e, [0, 0.98, 0.02], [0.24, 0.86, 0.24], [0, 0, P / 2]).add("plain", box, 0x3b2b1d, [-0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("plain", box, 0x3b2b1d, [0.2, 0.62, 0.28], [0.05, 0.5, 0.04], [-0.3, 0, 0]).add("plain", box, 0x64402a, [0.44, 0.3, 0], [0.16, 0.4, 0.34]).add("plain", box, 0x64402a, [-0.44, 0.3, 0], [0.16, 0.4, 0.34]);
   // Pictures of what stands at home are taken from the thing itself.
   if (["furnace", "saw", "gunbench", "loop", "gate", "siren", "bike", "moto", "sofa", "table", "chair", "stove", "cabinet", "rug", "board", "junk", "tire", "barrel", "fire", "stump", "camp", "hut"].includes(k)) return { mesh: (at) => { const m = scenery(k); at?.add(m); return m; } };
+  if (DESKS[k]) return { mesh: (at) => { const m = exhibit(k); m.rotation.set(0.34, -0.62, 0, "XYZ"); at?.add(m); return m; } };
   if (k === "pot") return { mesh: (at) => { const m = pot(1); m.rotation.set(0.35, -0.95, 0, "XYZ"); at?.add(m); return m; } };
   if (k === "mine") return { mesh: (at) => { const m = mine(); m.rotation.set(0.22, -1.12, 0, "XYZ"); at?.add(m); return m; } };
   if (isBig(k)) return { mesh: (at) => { const m = machine(k, 0, 3); m.rotation.set(0.3, k === "barn" ? -0.62 : -0.5, 0, "XYZ"); at?.add(m); return m; } };

@@ -11,7 +11,7 @@ import { MALL } from "./mall.js";
 // whoever makes it could buy what it takes and sell what comes out, for ever.
 export const WORTH = {
   log: 1, birchlog: 1.2, oaklog: 1.4, maplelog: 1.6, plank: 1, birchplank: 1.2, oakplank: 2.8, mapleplank: 3.2, stone: 0.8, iron: 1.6, copper: 2, coal: 1.6, titan: 8, dural: 7, sulfur: 2, lead: 1.6, fiber: 0.5, hide: 4,
-  ingot: 4, copperbar: 5, steel: 9, titanbar: 19, plate: 8, spring: 9, tube: 19, receiver: 23, disc: 5, powder: 1.2, nails: 0.8, bolts: 1.6, tape: 3, plastic: 2.5, cloth: 1.5, rope: 1.5, kevlar: 12, chip: 16, battery: 15, motor: 22, engine: 60, fuel: 9.5,
+  ingot: 4, copperbar: 5, steel: 9, titanbar: 19, plate: 8, spring: 9, tube: 19, receiver: 23, disc: 5, powder: 1.2, nails: 0.8, bolts: 1.6, tape: 3, nightglass: 62, plastic: 2.5, cloth: 1.5, rope: 1.5, kevlar: 12, chip: 16, battery: 15, motor: 22, engine: 60, fuel: 9.5,
   berry: 0.8, meat: 3, can: 4, stew: 7, crackers: 2.2, choco: 3, jam: 4, honey: 6, apple: 1.6, corn: 1.6, gourd: 4, potato: 1.8, cabbage: 1.8, egg: 2.2, roast: 5, soda: 3, water: 3, skewer: 9, broth: 9.5, ragout: 13, porridge: 13, pie: 16, soup: 12, omelet: 9,
   bandage: 2.3, med: 10, kit: 26,
   axe: 5, pick: 5, crowbar: 14, cutter: 75, bat: 6, nailbat: 10, spear: 7, machete: 16, wrench: 28, fork: 22, titanpick: 24, sledge: 44, chainsaw: 130, knife: 4, zipgun: 7, pistol: 50, shotgun: 80, rifle: 110, crossbow: 45, smg: 140, minigun: 330, sabre: 105, carbine: 170,
@@ -44,7 +44,7 @@ export const TRADERS = {
     takes: ["gold", "gem"],
     // The first two: something for his hands and something to wear.
     sets: [["sabre", "carbine", "smg", "rifle"], ["visor", "suit", "armor", "berets"]],
-    gives: [["sabre", 1, 1, 3, 1], ["carbine", 1, 1, 3, 1], ["smg", 1, 1, 2, 1], ["rifle", 1, 1, 2, 1], ["visor", 1, 1, 3, 1], ["suit", 1, 1, 3, 1], ["armor", 1, 1, 2, 1], ["berets", 1, 1, 1, 1], ["kevlar", 2, 4, 3, 2], ["powder", 12, 20, 3, 3], ["lead", 12, 20, 2, 2], ["kit", 1, 1, 2, 1], ["spring", 2, 4, 1.5, 2]],
+    gives: [["sabre", 1, 1, 3, 1], ["carbine", 1, 1, 3, 1], ["smg", 1, 1, 2, 1], ["rifle", 1, 1, 2, 1], ["visor", 1, 1, 3, 1], ["suit", 1, 1, 3, 1], ["armor", 1, 1, 2, 1], ["berets", 1, 1, 1, 1], ["kevlar", 2, 4, 3, 2], ["powder", 12, 20, 3, 3], ["lead", 12, 20, 2, 2], ["kit", 1, 1, 2, 1], ["spring", 2, 4, 1.5, 2], ["nightglass", 1, 1, 2, 1]],
   },
   maps: {
     name: "Матвей", trade: "диковины", note: "Семена, гномы, старые чертежи. Берёт сладкое и блестящее.", hello: ["О, живая душа. Гляди.", "Тут каждой вещи сто лет."], done: ["Она вам обрадуется.", "Носите на здоровье."], idle: ["Семена! Сам собирал!", "Гном. Смотрит за огородом.", "Была карта. Куда я её дел?"],
