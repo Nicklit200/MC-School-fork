@@ -11,7 +11,7 @@ import { ROADS, cleared, clearedAt, feelOf, isClear, left, lockOf, opensWith, pr
 import { bar, saying, shade } from "./clearing.js";
 import { WORDS, caller } from "./people.js";
 import * as cycle from "./cycle.js";
-import { BY, HAPPENED, NEED, happenedSign, mapGlyph, placeSign, trips } from "./mapsigns.js";
+import { BY, HAPPENED, NEED, flareOn, happenedSign, mapGlyph, placeSign, strayLine, trips } from "./mapsigns.js";
 import * as bay from "./bayview.js";
 
 const { NEAR, WHY, farOf, grounded, isBeyond, lack, owns, rides } = cycle;
@@ -49,7 +49,7 @@ export function createChart({ g, s, btn, art, at }) {
   const whoIn = (i, spot) => { const t = WORDS[heardAt(i, spot)]?.afar; return t ? '<p class="afar">' + mark("friend") + t + ".</p>" : ""; };
   const kindOf = (kind) => ({ ...HAPPENED[kind], ...g.events?.[kind] });
   const told = (spot) => signsAt(s, spot).map((q) => { const v = kindOf(q.kind); return '<p class="told"><i>' + happenedSign(q.kind) + "</i><span>" + (v.hint || v.name || "Там что-то случилось") + "<b>" + trips(q.left) + "</b></span></p>"; }).join("");
-  const head = (i, name, cls = "") => '<section class="plan ' + cls + '"><small class="risk' + i + '">' + ZONES[i].risk + "</small><h1>" + name + "</h1>";
+  const head = (i, name, cls = "") => '<section class="plan ' + cls + '"><small class="risk' + i + '">' + ZONES[i].risk + "</small><h1>" + name + "</h1>" + strayLine(s, i, at()[1]);
   // What is to be found there and hardly anywhere else, in six pictures. The rarest thing of all comes first.
   const finds = (i) => '<div class="marks">' + (NEAR.includes(i) && lack(s).length ? '<i class="rare" role="img" aria-label="Части велосипеда, на старых велосипедах">' + mark("bike") + "</i>" : "") + (PLACES[i]?.shows || []).map((k) => '<i class="thing" role="img" aria-label="' + ITEMS[k].name + '">' + art(k) + "</i>").join("") + "</div>";
   // How he goes, how far it is and how long it takes, and what waits on the way.
@@ -72,7 +72,7 @@ export function createChart({ g, s, btn, art, at }) {
   }
   // Too far for him: why, and what he still needs. What lies at home counts wherever he looks at the map.
   function tooFar(place, name, { ride }) {
-    if (isBeyond(place)) return bay.beyond(s, { ...ZONES[place], name }, place, WHY[ride], ride === "stable" || ride === "boxed" ? "<footer>" + btn("place:0", "Домой", "gold wide") + "</footer>" : "").replace("</h1><p>", "</h1>" + finds(place) + '<p class="info">');
+    if (isBeyond(place)) return bay.beyond(s, { ...ZONES[place], name }, place, WHY[ride], ride === "stable" || ride === "boxed" ? "<footer>" + btn("place:0", "Домой", "gold wide") + "</footer>" : "").replace("</h1><p>", "</h1>" + strayLine(s, place) + finds(place) + '<p class="info">');
     const home = { ...s, zone: 0 }, lock = lockOf(s, place), rare = lack(s).length, ready = !rig.missing(s, "bike").length, top = head(place, name, "far") + finds(place) + '<p class="info">' + ZONES[place].info + '.</p><p class="trail">' + glyph("bike") + WHY[ride] + "</p>", road = lock ? '<p class="note">И очистите дорогу ' + ZONES[lock.to].to.toLowerCase() + ".</p>" : "";
     if (ride !== "none") return top + road + "<footer>" + (s.zone ? btn("place:0", "Домой", "gold wide") : "") + "</footer></section>";
     return top + '<div class="tiles"><p><span>Для велосипеда</span>есть / нужно</p>' + Object.entries(BUILDS.bike.cost).map(([k, n]) => { const own = count(home, k) + rig.on(s, "bike", k); return '<i class="' + (own < n ? "short" : "") + '" aria-label="' + ITEMS[k].name + ": " + own + " из " + n + '">' + art(k) + "<b>" + own + " / " + n + "</b></i>"; }).join("") + "</div>" +
@@ -115,7 +115,7 @@ export function createChart({ g, s, btn, art, at }) {
   // What has been announced: it glows, and everybody sees how long it is still there.
   const news = () => PINS.filter((p) => p.spot).flatMap((p) => signsAt(s, p.spot).map((q) => '<button data-op="place:' + p.key + '" data-news="' + p.spot + '" class="news ' + q.kind + '" aria-label="' + p.name + ": " + (kindOf(q.kind).name || "") + ", " + trips(q.left) + '">' + "<i>" + happenedSign(q.kind) + "</i><span>" + trips(q.left) + "</span></button>")).join("");
   const rings = () => RINGS.map(({ by }, i) => '<em class="ring" data-ring="' + i + '">' + BY[by][0]() + BY[by][1] + "</em>").join("");
-  const view = () => '<div class="atlas" data-op="ground"><div class="pins">' + rings() + pins() + news() + "</div></div>" + '<button data-op="whole" class="whole" aria-label="Вся карта"><i>' + mapGlyph("whole") + "</i><i>" + mapGlyph("near") + "</i></button>" + card();
+  const view = () => '<div class="atlas" data-op="ground"><div class="pins">' + rings() + pins() + news() + flareOn(s) + "</div></div>" + '<button data-op="whole" class="whole" aria-label="Вся карта"><i>' + mapGlyph("whole") + "</i><i>" + mapGlyph("near") + "</i></button>" + card();
 
   // What the landscape has to know of his game, see build() in mapland.js.
   function state() {

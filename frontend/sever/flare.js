@@ -8,39 +8,52 @@ const both = (draw) => { draw(-1); draw(1); };
 
 // ---------- what stands there ----------
 // As large as they are, they stand on the ground and look along +z. Drawn into a Batch, so the yard and the road have them in their own materials.
+// lit: on the road he comes towards it with the sun in his eyes, and all he would see is a black shape. There it shines a little by itself.
+const shaded = (hex, k) => ((((hex >> 16) & 255) * k) << 16) | ((((hex >> 8) & 255) * k) << 8) | ((hex & 255) * k);
 const PACKS = {
   // Old canvas, one pocket, a blanket on top.
-  pack(b) {
-    b.soft("canvas", 0x77804e, 0, 0, 0, 0.46, 0.5, 0.28, 0.1, -0.1).soft("canvas", 0x858e58, 0, 0.4, 0.03, 0.48, 0.17, 0.32, 0.07, 0.1).soft("canvas", 0x5f683f, 0, 0.05, 0.17, 0.32, 0.25, 0.12, 0.05);
-    both((s) => b.box("*plain", 0x40291a, s * 0.12, 0.05, 0.165, 0.036, 0.46, 0.14).box("*metal", 0xc8b070, s * 0.12, 0.33, 0.235, 0.05, 0.035, 0.012));
-    b.cyl("canvas", 0xa04434, 0, 0.63, -0.02, 0.085, 0.54, 10, 0.085, 0, 0, P / 2);
-    both((s) => b.ring("*plain", 0x40291a, s * 0.16, 0.63, -0.02, 0.088, 0.013, 0, P / 2, 0, 12, 5));
-    b.ring("*plain", 0x40291a, 0, 0.56, -0.15, 0.06, 0.014, 0.2, 0, 0, 12, 5);
+  pack({ cloth, hide, brass, roll }) {
+    cloth(0x9aa466, 0, 0, 0, 0.46, 0.5, 0.28, 0.1, -0.1); cloth(0xaab474, 0, 0.4, 0.03, 0.48, 0.17, 0.32, 0.07, 0.1); cloth(0x7f8a52, 0, 0.05, 0.17, 0.32, 0.25, 0.12, 0.05);
+    both((s) => { hide(0x5a3a24, s * 0.12, 0.05, 0.165, 0.036, 0.46, 0.14); brass(s * 0.12, 0.33, 0.235, 0.05, 0.035); });
+    roll(0xc0503a, 0.3, 0.6, -0.02, 0.085, 0.17);
   },
   // Sand coloured and round, leather at its sides.
-  bigpack(b) {
-    b.soft("canvas", 0xc2b384, 0, 0, 0, 0.54, 0.62, 0.34, 0.14, -0.08).soft("canvas", 0xcfc194, 0, 0.5, 0.03, 0.56, 0.2, 0.38, 0.09, 0.1).soft("canvas", 0x767a4c, 0, 0.05, 0.21, 0.36, 0.28, 0.12, 0.05);
-    both((s) => b.soft("*plain", 0x6a452d, s * 0.29, 0.08, 0.02, 0.13, 0.3, 0.22, 0.05).box("*plain", 0x3c2a1c, s * 0.14, 0.08, 0.2, 0.042, 0.56, 0.16).box("*metal", 0xc8b070, s * 0.14, 0.38, 0.283, 0.056, 0.04, 0.012));
-    b.cyl("canvas", 0xa83c2c, 0, 0.79, -0.02, 0.105, 0.68, 12, 0.105, 0, 0, P / 2);
-    both((s) => b.ring("*plain", 0x3c2a1c, s * 0.2, 0.79, -0.02, 0.108, 0.015, 0, P / 2, 0, 12, 5));
+  bigpack({ cloth, hide, brass, roll }) {
+    cloth(0xd2c392, 0, 0, 0, 0.54, 0.62, 0.34, 0.14, -0.08); cloth(0xe0d2a2, 0, 0.5, 0.03, 0.56, 0.2, 0.38, 0.09, 0.1); cloth(0x8b9058, 0, 0.05, 0.21, 0.36, 0.28, 0.12, 0.05);
+    both((s) => { hide(0x8a5a3a, s * 0.29, 0.08, 0.02, 0.12, 0.3, 0.22); hide(0x5a3a24, s * 0.14, 0.08, 0.2, 0.042, 0.56, 0.16); brass(s * 0.14, 0.38, 0.283, 0.056, 0.04); });
+    roll(0xc84a34, 0.36, 0.76, -0.02, 0.105, 0.21);
   },
   // Tall, in the colours of the army, pouches all around and a mat under it.
-  armypack(b) {
-    b.cyl("canvas", 0x56664f, 0, 0.1, 0.02, 0.1, 0.62, 12, 0.1, 0, 0, P / 2).soft("canvas", 0x5c6747, 0, 0.16, 0, 0.56, 0.72, 0.34, 0.09, -0.06).soft("canvas", 0x69744f, 0, 0.78, 0.03, 0.58, 0.18, 0.38, 0.08, 0.08);
-    b.soft("canvas", 0x4b563a, 0, 0.22, 0.21, 0.38, 0.28, 0.13, 0.05).soft("canvas", 0x535e40, 0, 0.55, 0.19, 0.34, 0.16, 0.1, 0.04);
-    both((s) => b.soft("canvas", 0x4b563a, s * 0.33, 0.2, 0, 0.14, 0.4, 0.26, 0.05).box("*plain", 0x23281f, s * 0.14, 0.2, 0.2, 0.045, 0.72, 0.15).box("*plain", 0x14181a, s * 0.14, 0.52, 0.28, 0.06, 0.045, 0.014));
-    for (const [x, y, z, w] of [[-0.16, 0.66, 0.15, 0.13], [0.12, 0.42, 0.15, 0.1], [0.19, 0.74, 0.14, 0.12]]) b.soft("canvas", 0x39422c, x, y, z, w, w * 0.6, 0.06, 0.02);
+  armypack({ cloth, hide, brass, roll }) {
+    roll(0x84987a, 0.32, 0.1, 0.02, 0.1, 0.2);
+    cloth(0x93a170, 0, 0.16, 0, 0.56, 0.72, 0.34, 0.09, -0.06); cloth(0xa3b27e, 0, 0.78, 0.03, 0.58, 0.18, 0.38, 0.08, 0.08); cloth(0x7d8b5c, 0, 0.22, 0.21, 0.38, 0.28, 0.13, 0.05); cloth(0x869565, 0, 0.55, 0.19, 0.34, 0.16, 0.1, 0.04);
+    both((s) => { cloth(0x7d8b5c, s * 0.33, 0.2, 0, 0.14, 0.4, 0.26, 0.05); hide(0x31382a, s * 0.14, 0.2, 0.2, 0.045, 0.72, 0.15); hide(0x1c2022, s * 0.14, 0.52, 0.28, 0.06, 0.045, 0.014); });
+    for (const [x, y, z, w] of [[-0.16, 0.66, 0.15, 0.13], [0.12, 0.42, 0.15, 0.1], [0.19, 0.74, 0.14, 0.12]]) cloth(0x586842, x, y, z, w, w * 0.6, 0.06, 0.02);
   },
 };
-// Without a backpack: a cloth with all of it in it, its corners tied together.
-function bundle(b) {
-  b.soft("fabric", 0xb9a071, 0, 0, 0, 0.5, 0.34, 0.44, 0.16).soft("fabric", 0xc6ad7c, 0.02, 0.2, 0.01, 0.34, 0.2, 0.3, 0.09);
-  for (const x of [-0.13, 0, 0.13]) b.soft("fabric", 0x8f4a38, x, 0.012, 0, 0.03, 0.335, 0.448, 0.012);
-  b.cyl("fabric", 0xb9a071, 0, 0.36, 0.01, 0.055, 0.07, 9, 0.045).ball("fabric", 0xa88f62, 0, 0.44, 0.01, 0.062, 0.05, 0.062, 9, 6);
-  for (const [a, l] of [[0.5, 0.2], [2.4, 0.17], [3.9, 0.19], [5.5, 0.16]]) b.rod("fabric", a > 3 ? 0xc6ad7c : 0xb39a6c, 0, 0.44, 0.01, cos(a) * l, 0.5 + l * 0.2, 0.01 + sin(a) * l, 0.03, 6, 0.012);
+// Without a backpack: a chequered cloth with all of it in it, its corners tied together.
+function bundle({ b, m, lit }) {
+  const wool = m("plaid"), hue = (hex) => (lit ? shaded(hex, 0.5) : hex);
+  b.soft(wool, hue(0xd87a5c), 0, 0, 0, 0.5, 0.34, 0.44, 0.16).soft(wool, hue(0xe08a6a), 0.02, 0.19, 0.01, 0.34, 0.2, 0.3, 0.09);
+  b.cyl(wool, hue(0xd87a5c), 0, 0.36, 0.01, 0.055, 0.07, 9, 0.045).ball(wool, hue(0xc06a50), 0, 0.44, 0.01, 0.062, 0.05, 0.062, 9, 6);
+  // The four corners stand out of the knot like ears.
+  for (const [a, l] of [[0.5, 0.2], [2.4, 0.17], [3.9, 0.19], [5.5, 0.16]]) b.rod(wool, hue(a > 3 ? 0xe89878 : 0xd87a5c), 0, 0.44, 0.01, cos(a) * l, 0.5 + l * 0.2, 0.01 + sin(a) * l, 0.034, 6, 0.014);
 }
 // k: which backpack, or null: the bundle.
-export const drawPack = (b, k) => (k ? PACKS[k] || PACKS.pack : bundle)(b);
+export function drawPack(b, k, lit = false) {
+  const m = (name) => (lit ? "!" : "") + name, tone = (hex) => (lit ? shaded(hex, 0.86) : hex);
+  const box = (name, hex, x, y, z, w, h, d) => b.box(m(name), tone(hex), x, y, z, w, h, d);
+  const pen = {
+    b, m, lit,
+    cloth: (hex, x, y, z, w, h, d, r, lean = 0, name = m("canvas")) => b.soft(name, tone(hex), x, y, z, w, h, d, r, lean),
+    // Smooth leather is bright enough as it is.
+    hide: (hex, ...at) => box("plain", lit ? shaded(hex, 0.6) : hex, ...at),
+    brass: (x, y, z, w, h) => b.box("*metal", 0xd8bc74, x, y, z, w, h, 0.014),
+    // A blanket or a mat, rolled up, with a strap around it on both sides. half: how long to each side, y: how high its middle is.
+    roll(hex, half, y, z, r, at) { b.rod(m("canvas"), tone(hex), -half, y, z, half, y, z, r, 12); for (const s of [-1, 1]) { b.rod(m("plain"), tone(shaded(hex, lit ? 0.5 : 0.72)), s * half, y, z, s * (half + 0.006), y, z, r * 0.72, 12); b.rod(m("plain"), tone(lit ? 0x36231a : 0x5a3a24), s * at - 0.018, y, z, s * at + 0.018, y, z, r + 0.007, 12); } },
+  };
+  (k ? PACKS[k] || PACKS.pack : bundle)(pen);
+}
 // How high its strap is, where he grabs it.
 export const STRAP = { pack: 0.6, bigpack: 0.74, armypack: 0.96, null: 0.46 };
 // The flare: a red tube of paper on a spike, its end burnt black. burnt: as far as it has gone when it is out.
@@ -75,15 +88,15 @@ const quads = (n) => {
 const SMOKE = {
   vertexShader: `attribute vec4 luck; uniform float t, high, wide, thin; uniform vec2 wind; varying vec2 vU; varying float vAge, vK, vTop;
     void main() {
-      float u = fract(luck.x + t * .17), a = luck.y * 6.283 + u * 1.3, s = sin(a), c = cos(a), q = pow(u, .75);
+      float u = fract(luck.x + t * .15), a = luck.y * 6.283 + u * 1.3, s = sin(a), c = cos(a), q = u * (1.25 - .25 * u);
       vec3 p = vec3(wind.x * u * u + sin(luck.z * 6.3 + t * .5 + u * 5.) * .2 * u, q * high, wind.y * u * u + cos(luck.w * 6.3 + t * .4 + u * 4.) * .2 * u);
-      float size = mix(.09, wide * (.75 + .5 * luck.z), pow(u, .8));
+      float size = mix(.1, wide * (.8 + .4 * luck.z), pow(u, .62));
       vec4 w = modelViewMatrix * vec4(p, 1.);
       w.xy += mat2(c, s, -s, c) * position.xy * size;
       gl_Position = projectionMatrix * w;
       vU = position.xy * .5 + .5; vAge = u; vTop = dot(vec2(s, c), position.xy) * .5 + .5;
       // Right before his eyes it is thin, or he would run into a red wall.
-      vK = smoothstep(0., .05, u) * pow(1. - u, 1.25) * smoothstep(.5, 3., -w.z) * thin;
+      vK = smoothstep(0., .025, u) * pow(1. - u, 1.1) * smoothstep(.5, 3., -w.z) * thin;
     }`,
   fragmentShader: `uniform sampler2D map; uniform vec3 hot, body, air; uniform float seen, glow; varying vec2 vU; varying float vAge, vK, vTop;
     void main() {
@@ -106,22 +119,26 @@ const SPARKS = {
       gl_Position = projectionMatrix * w;
       vK = (1. - u * u) * k; vP = position.xy;
     }`,
-  fragmentShader: `varying float vK; varying vec2 vP; void main() { gl_FragColor = vec4(mix(vec3(1., .32, .12), vec3(1., .9, .75), vK) * 1.6, vK * (1. - dot(vP, vP) * .5)); #include <colorspace_fragment>
+  fragmentShader: `varying float vK; varying vec2 vP; void main() { gl_FragColor = vec4(mix(vec3(1., .32, .12), vec3(1., .9, .75), vK) * 1.6, vK * (1. - dot(vP, vP) * .5));
+      #include <colorspace_fragment>
     }`,
 };
 // size: how wide and how high all of it is, wind: where the smoke leans to. out: it has burnt out, only a little smoke is left. low: on a weak device
-// there is less of it. g stands with its foot where the flare is stuck in.
-export function createFlare({ size = 1, high = 9, wind = [3.4, -1.2], out = false, low = false } = {}) {
+// there is less of it. thick: how much one sees through the smoke. g stands with its foot where the flare is stuck in.
+export function createFlare({ size = 1, high = 9, wind = [3.4, -1.2], out = false, low = false, thick = 1.15 } = {}) {
   pictures();
   const g = new T.Group(), own = [], keep = (v) => (own.push(v), v), add = { transparent: true, depthWrite: false, fog: false, blending: T.AdditiveBlending }, V = (hex) => new T.Color(hex);
-  const fume = { t: { value: 0 }, high: { value: out ? 1.5 : high }, wide: { value: (out ? 0.32 : 1.5) * size }, thin: { value: out ? 0.34 : 0.95 }, wind: { value: new T.Vector2(...(out ? [0.3, -0.1] : wind)) }, map: { value: rag }, hot: { value: V(out ? 0xb8a49c : 0xff5a3a) }, body: { value: V(out ? 0x9a918c : 0xc41f1a) }, air: { value: V(0xaebcb4) }, seen: { value: 1 }, glow: { value: out ? 0 : 1 } };
+  const fume = { t: { value: 0 }, high: { value: out ? 2.3 : high }, wide: { value: out ? 0.52 : 2 * size }, thin: { value: out ? 0.55 : thick }, wind: { value: new T.Vector2(...(out ? [0.5, -0.3] : wind)) }, map: { value: rag }, hot: { value: V(out ? 0xb8a49c : 0xff5a3a) }, body: { value: V(out ? 0x9a918c : 0xd01812) }, air: { value: V(0xaebcb4) }, seen: { value: 1 }, glow: { value: out ? 0 : 1 } };
   const mesh = (geo, m, order) => { const q = new T.Mesh(keep(geo), keep(m)); q.frustumCulled = false; q.renderOrder = order; q.position.set(...TIP); g.add(q); return q; };
-  const smoke = mesh(quads(out ? 9 : low ? 20 : 30), new T.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: fume, ...SMOKE }), 4);
-  let spray = null, core = null, ball = null, pool = null;
+  const smoke = mesh(quads(out ? 9 : low ? 26 : 38), new T.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: fume, ...SMOKE }), 4);
+  let spray = null, core = null, ball = null, pool = null, haze = null;
   const fly = { t: { value: 0 }, k: { value: 1 } };
   if (!out) {
     spray = mesh(quads(low ? 12 : 20), new T.ShaderMaterial({ ...add, uniforms: fly, ...SPARKS }), 5);
-    const sprite = (hex, s, k) => { const q = new T.Sprite(keep(new T.SpriteMaterial({ map: halo, color: hex, opacity: k, ...add }))); q.scale.setScalar(s); q.position.set(...TIP); q.renderOrder = 5; q.userData = { s, k }; g.add(q); return q; };
+    const sprite = (hex, s, k, more = {}) => { const q = new T.Sprite(keep(new T.SpriteMaterial({ map: halo, color: hex, opacity: k, ...add, ...more }))); q.scale.setScalar(s); q.position.set(...TIP); q.renderOrder = 5; q.userData = { s, k }; g.add(q); return q; };
+    // In pale fog light alone cannot be seen from afar: there a red cloud hangs around it.
+    haze = sprite(0xf01c10, 3.4 * size, 0, { blending: T.NormalBlending });
+    haze.renderOrder = 3;
     ball = sprite(RED, 2.9 * size, 0.8);
     core = sprite(0xffe6dc, 0.62 * size, 1);
     // What it throws onto the ground around it.
@@ -144,6 +161,9 @@ export function createFlare({ size = 1, high = 9, wind = [3.4, -1.2], out = fals
       fume.glow.value = f;
       fly.k.value = seen;
       spray.visible = seen > 0.25;
+      const veil = Math.min(1, Math.max(0, (far - 9) / 24));
+      haze.visible = veil > 0;
+      haze.material.opacity = 0.8 * glow * veil * (0.9 + 0.1 * f); haze.scale.setScalar(haze.userData.s * 0.8 + far * 0.1); haze.position.y = TIP[1] + far * 0.022;
       ball.material.opacity = ball.userData.k * glow * (0.86 + 0.14 * f); ball.scale.setScalar((ball.userData.s + far * 0.085) * (0.94 + 0.06 * f));
       core.material.opacity = Math.min(1, glow * 1.2); core.scale.setScalar((core.userData.s + far * 0.02) * (0.7 + 0.45 * f));
       pool.material.opacity = 0.62 * seen * f * (0.4 + 0.6 * near);

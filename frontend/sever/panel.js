@@ -99,11 +99,12 @@ export function createPanel(g) {
     // The places a better backpack would give him are there already, only pale and shut: nothing can be put there.
     const wide = packSize(s), more = wide - (ITEMS[s.gear.back?.k]?.cells || ITEMS.pack.cells), from = s.gear.back ? wide : 0, all = MOST + more;
     const shut = from < all ? '<div class="cells">' + '<button class="cell locked" data-op="bigger" aria-label="Нужен рюкзак больше"></button>'.repeat(all - from) + "</div>" : "";
-    const boxes = mode === "stock" ? Object.entries(loads(s)).filter(([, l]) => l?.some(Boolean)) : [];
+    const boxes = mode === "stock" ? Object.entries(loads(s)).filter(([, l]) => l?.some(Boolean)) : [], box = ([k, l]) => '<div class="shelf box"><label>' + BOXES[k] + "</label>" + only(k, l) + "</div>";
     return '<section data-drop="bag" class="mine' + (boxes.length || more ? " huge" : " roomy") + '"><header>' + glyph("pack") + "<h2>Инвентарь</h2><span>" + (it ? '<b class="named ' + gradeOf(o.k) + '">' + it.name + "</b>" : mode === "bag" && !s.zone ? (spare() && load().mark !== "full" ? btn("unload", glyph("shelf") + "На склад", "put teal") : shelves()) : "") + "</span></header>" +
-      '<div class="bags"><div class="shelf"><label>Карманы</label>' + grid("bag", s.bag, 0, POCKETS) + "</div>" +
+      // What he has fetched back from the road comes first, see fallen.js: that is what he wants to see.
+      '<div class="bags">' + boxes.filter(([k]) => k === "fallen").map(box).join("") + '<div class="shelf"><label>Карманы</label>' + grid("bag", s.bag, 0, POCKETS) + "</div>" +
       '<div class="shelf"><label>Рюкзак</label>' + grid("bag", s.bag, POCKETS, s.gear.back ? packSize(s) : 0) + shut + "</div>" +
-      boxes.map(([k, l]) => '<div class="shelf box"><label>' + BOXES[k] + "</label>" + only(k, l) + "</div>").join("") + "</div>" +
+      boxes.filter(([k]) => k !== "fallen").map(box).join("") + "</div>" +
       '<footer>' + btn("use", name, "gold", !it || !usable(it)) + (it?.wear && canMend(s, o) ? mender(o) : btn("split", "Разделить", "", !(o?.n > 1 && sel[0] !== "gear"))) + btn("sort", glyph("sort"), "square teal") + btn("trash", trash && o ? "Точно?" : glyph("trash"), "square" + (trash && o ? " red" : ""), !o) + "</footer></section>";
   }
   function hero() {

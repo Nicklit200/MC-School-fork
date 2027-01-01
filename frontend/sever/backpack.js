@@ -23,7 +23,7 @@ export function createBackpack(g) {
     const { at, list } = s.fallen, look = lookOf(s.fallen), body = new T.Group(), pack = picture((b) => drawPack(b, look), 3), stick = picture((b) => drawFlare(b, !!at.out), 5);
     // It has been thrown down: it leans back a little. The one that still burns stands as he has lost it.
     if (at.out) pack.rotation.set(-0.2, 0, 0.12);
-    flare = createFlare({ size: 1.1, high: 6.4, wind: [1.9, -1.1], out: !!at.out });
+    flare = createFlare({ size: 0.8, high: 6.4, wind: [1.9, -1.1], out: !!at.out, thick: 0.8 });
     stick.position.set(at.out ? 0.44 : 0.54, 0, at.out ? 0.16 : 0.02);
     flare.g.position.copy(stick.position);
     if (at.out) { stick.rotation.z = -0.5; flare.g.position.x += 0.14; flare.g.position.y -= 0.12; }
@@ -51,7 +51,7 @@ export function createBackpack(g) {
       put();
     },
     // He has arrived with it. from: where he appears, far: what he has come on needs room as well.
-    arrive([x, z], far = 1.25) { clear(); layDown(s, beside({ x, z, l: 0 }, { x: x * 0.4 + 1, z: z * 0.4 + 1.4 }, far)); put(); },
+    arrive([x, z], far = 1) { clear(); layDown(s, beside({ x, z, l: 0 }, { x: x * 0.4 + 1, z: z * 0.4 + 1.4 }, far)); put(); },
     // auto: he takes what he can carry without opening a window.
     open(auto) {
       const list = opened(s), had = g.had(), done = () => { shut(s); g.onwards(had); g.changed(); };

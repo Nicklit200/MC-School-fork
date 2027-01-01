@@ -1,6 +1,17 @@
 /* The backpack he has lost: its sign on the line of the run and on the map. What it is: fallen.js. */
-#run .way .flare { position: absolute; top: 50%; width: 21px; height: 21px; margin: -17px 0 0 -7px; text-decoration: none; filter: drop-shadow(0 1px 1px #000a) drop-shadow(0 0 5px #ff3a22); animation: flaring 0.9s ease-in-out infinite alternate; transition: opacity 0.3s; }
-#run .way .flare svg { display: block; width: 100%; height: 100%; fill: #ff5a46; }
+.torch path { fill: #ff4a36; } .torch path + path { fill: #ffe2a6; }
+#run .way .flare { position: absolute; top: 50%; width: 22px; height: 22px; margin: 4px 0 0 -11px; text-decoration: none; filter: drop-shadow(0 1px 1px #000a) drop-shadow(0 0 5px #ff3a22); animation: flaring 0.9s ease-in-out infinite alternate; transition: opacity 0.3s; }
+#run .way .flare svg { display: block; width: 100%; height: 100%; }
 #run .way .flare.off { opacity: 0.45; filter: none; animation: none; }
-#run .way .flare.got { opacity: 0; }
+#run .way .flare.got { opacity: 0; animation: none; }
 @keyframes flaring { from { opacity: 1; } to { opacity: 0.74; } }
+/* On the map: the flare stands at that point of the road, or beside the place, with its red light around it. No sign ever lies over the card. */
+.pins { isolation: isolate; }
+.pins .flare { position: absolute; left: 0; top: 0; z-index: 2; width: 24px; height: 24px; min-width: 0; min-height: 0; padding: 0; pointer-events: auto; background: none; color: #ff604a; will-change: transform; }
+.pins .flare svg { position: relative; display: block; width: 24px; height: 24px; filter: drop-shadow(0 0 1px #2a0502) drop-shadow(0 1px 2px #000); }
+.pins .flare:before { content: ""; position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -32px -26px; border-radius: 50%; background: radial-gradient(circle, #ff3a22e6, #ff3a2266 36%, #ff3a2200 69%); animation: flaring 0.9s ease-in-out infinite alternate; }
+/* For a finger it is as large as it has to be. */
+.pins .flare:after { content: ""; position: absolute; inset: -10px; border-radius: 22px; }
+.view-map .plan .stray { display: flex; align-items: center; gap: 5px; padding: 5px 5px 5px 6px; background: #4c130c99; border-left: 3px solid #ff5a46; color: #ffc4b8; font-size: 0.96em !important; line-height: 1.2 !important; letter-spacing: -0.01em; }
+.view-map .plan .stray svg { flex: none; width: 1.35em; height: 1.35em; color: #ff6a54; filter: drop-shadow(0 0 4px #ff3a22); }
+@media (prefers-reduced-motion: reduce) { #run .way .flare, .pins .flare:before { animation: none; } }
