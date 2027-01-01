@@ -13,13 +13,14 @@ const only = (name) => () => [[name, 1]], left = (f) => ([x, y, z]) => f([-x, y,
 // ---------- what is there already ----------
 // Skin that looks out of what is made here, and the shirt below an open jacket: those of dead.js are worn with these words as well.
 const also = (id, ...on) => { const p = made(id); p.for = [...[p.for].flat(), ...on]; };
-also("gullet", "neck:bare"); also("ribs", "chest:bare"); also("bare-arm", "arms:bare");
+also("ribs", "chest:bare"); also("bare-arm", "arms:bare");
 // Below long sleeves nobody sees his arms: hands without them.
 for (const id of ["palm", "finger0", "finger1", "finger2", "finger3"]) also(id, "hands:sleeved");
 made("bare-forearm").for = ["skin:dead&hands:claw"];
 
 const looksOut = [
   // Below a short sleeve, below a skirt: no more of him than one sees.
+  { ...made("gullet"), id: "neck", for: "neck:bare", size: [60, 30], rows: both(made("gullet").rows(0).slice(1)) },
   { ...made("bare-arm"), id: "arm-low", for: "arms:half", size: [50, 40], rows: both([...made("bare-arm").rows(0).slice(0, 4)]) },
   { ...made("bare-leg"), id: "leg-low", for: ["legs:skirt", "legs:shorts"], size: [60, 110], rows: both([...made("bare-leg").rows(0).slice(0, 7)]) },
 ];
@@ -145,6 +146,7 @@ const back = (x, y, u) => [x, y, lay(SHIRT, u, y, 0.012)[2]];
 const bib = [
   // One corner has come off and hangs forward.
   { id: "bib", for: "bib:yes", ring: false, away: [0, 1.1, 0], size: [90, 60], soft: 0.12, bones: bonesTrunk, tint: "legs", paint: ({ p }) => wool(p, 0.35 * blot(p, [0.02, 1.08, 0.1], [0.1, 0.06, 0.1]), 0.6 * blot(p, [-0.05, 1.2, 0.12], [0.05, 0.08, 0.1])), rows: both(slab(SHIRT, [[0.975, [3.6, 5, 6, 7, 8.4]], [1.1, [3.9, 5, 6, 7, 8.1]], [1.3, [4.55, 5, 6, 7, 7.45]]], 0.013).map((r, j) => (j < 3 ? r : r.map(([x, y, z], i) => (i > 4 ? [x + 0.01, y - 0.07, z + 0.034] : i === 4 ? [x, y - 0.02, z + 0.012] : [x, y, z]))))) },
+  { id: "bib-hips", for: "bib:yes", size: [90, 24], soft: 0.2, bones: bonesSkirt, tint: "legs", paint: ({ p, j }) => over(wool(p, 0.3 * blot(p, [-0.13, 0.9, 0.08], [0.07, 0.07, 0.1])), DARK, j ? 0.5 : 0), rows: both([[0.835, 0.026], [1.02, 0.014], [1.022, -0.004]].map(([y, d]) => SHIRT[1].map((_, i) => lay(SHIRT.slice(1), i, y < 0.9 && i % 6 === 0 ? y - 0.05 : y, d)))) },
   { id: "bib-strap", for: "bib:yes", ring: false, away: [-0.06, 1.35, 0], size: [80, 16], soft: 0, bones: bonesTrunk, tint: "legs", paint: plain(0.8), rows: both(mirror(across(SHIRT, [[7.4, 1.26], [7.42, 1.34], [7.35, 1.42], [7.3, 1.465]], [[-1.1, 1.44], [-0.7, 1.33], [-0.1, 1.2], [0.6, 1.1], [1.1, 1.02]], 0.092, 0.018, 0.01))) },
   { id: "bib-strap-loose", for: "bib:yes", ring: false, away: [0.06, 1.2, 0], size: [12, 50], soft: 0, bones: bonesTrunk, tint: "legs", paint: plain(0.8), rows: both([[0.066, 1.02, -1], [0.092, 1.1, -1.3], [0.1, 1.2, -1.5], [0.112, 1.12, -1.7], [0.13, 1.0, -2]].map(([x, y, u], i) => back(x, y, u).map((v, c) => (c === 2 ? v - (i > 2 ? 0.022 : 0) : v))).map(([x, y, z]) => [[x - 0.015, y, z], [x + 0.015, y, z]])) },
 ];
@@ -157,7 +159,7 @@ const legs = [
   { id: "pants-stripe", for: "stripe:yes", sides: true, ring: false, away: [0.095, 0.8, 0], size: [10, 50], soft: 0, rows: both(stripe(PANTS, [0.61, 0.75, 0.82, 0.91, 0.99], 0.004)), bones: bonesPants, tint: "trim", paint: plain(0.95) },
   { id: "pants-stripe-low", for: "stripe:yes", ring: false, away: [-0.095, 0.3, 0], size: [10, 50], soft: 0, rows: both(mirror(stripe(SHIN, [0.1, 0.3, 0.42, 0.475, 0.61], 0.004))), bones: left(bonesPants), tint: "trim", paint: plain(0.95) },
   { id: "sleeve-stripe", for: "stripe:yes", sides: true, ring: false, away: [0.212, 1.1, 0], size: [10, 60], soft: 0, rows: both(stripe(SLEEVE, [0.85, 1.035, 1.082, 1.128, 1.3, 1.376, 1.43], 0.004)), bones: bonesArm, tint: "trim", paint: plain(0.95) },
-  { id: "shaft", for: "feet:shaft", sides: true, size: [60, 50], soft: 0.15, rows: both(flat([[0.1, 0.095, -0.004, 0.042, 0.045, 0.05, 0.056], [0.2, 0.095, -0.006, 0.046, 0.05, 0.052, 0.064], [0.29, 0.095, -0.008, 0.055, 0.06, 0.06, 0.074], [0.288, 0.095, -0.008, 0.045, 0.05, 0.05, 0.062]])), bones: bonesLeg, tint: "feet", paint: ({ j, p }) => over(wool(p), DARK, j > 1 ? 0.6 : 0) },
+  { id: "shaft", for: "feet:shaft", sides: true, size: [60, 50], soft: 0.15, rows: both(flat([[0.09, 0.095, -0.004, 0.051, 0.055, 0.06, 0.068], [0.2, 0.095, -0.006, 0.057, 0.061, 0.066, 0.08], [0.285, 0.095, -0.008, 0.063, 0.068, 0.07, 0.088], [0.283, 0.095, -0.008, 0.05, 0.055, 0.056, 0.07]])), bones: bonesLeg, tint: "feet", paint: ({ j, p }) => over(wool(p), DARK, j > 1 ? 0.6 : 0) },
 ];
 // The trousers of dead.js go with them from the knee upwards.
 made("pants").for = ["legs:pants", "legs:whole"];
