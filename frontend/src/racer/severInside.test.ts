@@ -83,10 +83,12 @@ function shut(w: any, s: any) {
   }
   return [...new Set(bad.map((t) => t.split(' at ')[0]))]
 }
+// No inner door leads into the open: half a metre before and behind it there is a roof.
+const stray = (w: any, list: [string, Rect][]) => Object.entries(DOORS as Record<string, any>).filter(([, q]) => w.place.doors.some((d: any) => Math.abs(d.x - (q.dir === 'v' ? q.line : q.at)) < 0.01 && Math.abs(d.z - (q.dir === 'v' ? q.at : q.line)) < 0.01)).filter(([, q]) => [-0.5, 0.5].some((o) => { const x = q.dir === 'v' ? q.line + o : q.at, z = q.dir === 'v' ? q.at : q.line + o; return !list.some(([, r]) => inside(x, z, r)) })).map(([k]) => k)
 const named = (e: Estate) => Object.entries(e).filter(([, v]) => v).map(([k, v]) => k + v).join(' ')
 function check(e: Estate, site?: { id: string; to: number }) {
   const { s, w } = yard(e, site), name = named(e) + (site ? ' site ' + site.id + site.to : ''), list = roofs(s)
-  return { name, ...reach(w, list), shut: shut(w, s), s, w, list }
+  return { name, ...reach(w, list), shut: [...shut(w, s), ...stray(w, list)], s, w, list }
 }
 
 // The left and the right side of the house know nothing of each other, so one yard tries a state of both. Together they go through
@@ -155,6 +157,10 @@ describe('Sever inside: the passages', () => {
     const { w } = yard({ house: 2, workshop: 2, garage: 1, carpentry: 2 }, { id: 'garage', to: 2 })
     for (const o of w.objects) for (const id of ['smeltery', 'kitchen']) if (!o.rig) expect([o.t, id, inside(o.x, o.z, PASSAGES[id])]).toEqual([o.t, id, false])
   })
+  it('let nobody through the fence', () => {
+    const { w } = yard({ house: 1, workshop: 1, garage: 1, carpentry: 1, fence: 1 }), out = { x: -20.3, z: 3 }
+    for (const q of [{ x: 1.25, z: -5.25 }, { x: 8.25, z: -4.75 }, { x: -11.25, z: -3.25 }]) expect([q, w.joined(out, q, 'foe'), w.joined({ x: 4.6, z: 4.4 }, q, 'foe')]).toEqual([q, false, true])
+  })
   it('have walls all around: from the yard one only gets in through the doors of the house', () => {
     const { w } = yard({ house: 1, workshop: 2, garage: 2, carpentry: 2 })
     for (const id of ['smeltery', 'kitchen']) {
@@ -181,5 +187,14 @@ describe('Sever inside: games from before', () => {
     expect(half(s)).toEqual(was)
     expect(s.built.find((b: any) => b.t === 'bike').store.slice(0, 3)).toEqual(box)
     expect(s.built.filter((b: any) => b.t === 'bench').length).toBe(1)
+  })
+  it('bring home what he has left where a passage stands now', () => {
+    const s = Object.assign(inv.fresh(), { zone: 0, folk: {}, estate: { ...E.START, house: 1, workshop: 1 }, built: [{ t: 'bike', x: 8, z: -4.6, rot: 1, loose: true, store: [{ k: 'iron', n: 2 }] }], spots: { truck: [8.2, -3.4, 0] } }) as any
+    E.sync(s)
+    expect([s.built.find((b: any) => b.t === 'bike').loose, s.spots.truck]).toEqual([true, [8.2, -3.4, 0]])
+    s.estate.garage = 1
+    E.sync(s)
+    const b = s.built.find((v: any) => v.t === 'bike')
+    expect([b.loose, b.x, b.z, b.store, s.spots.truck]).toEqual([undefined, AT.bikes[0][0], AT.bikes[0][1], [{ k: 'iron', n: 2 }], undefined])
   })
 })
