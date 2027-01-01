@@ -148,7 +148,7 @@ const SEEN = VIEW.grom.back + FRONT;
 // heard inside of it. steel: which knife he has. ridden: how it feels when he rides and they are after him, see chase.js: the way is narrower then, and chaseview.js draws them.
 export function createFog({ road, by = "", back = false, gun = null, quiet = false, mild = false, steady = false, car = null, hung = null, ridden = null, steel = "knife", figure = null, grade = 0, play = () => {} }) {
   if (ridden) road = { ...road, side: ridden.side + 1.5 };
-  let feel = ridden || feelOf(road, by, car?.kit || hung), BLIND = feel.car ? feel.appear * 1.5 - SEEN : feel.appear * (ridden ? 1.5 : 2.1), dash = null;
+  let feel = ridden || feelOf(road, by, car?.kit || hung), BLIND = feel.car ? feel.appear * 1.42 - SEEN : feel.appear * (ridden ? 1.5 : 2.1), dash = null;
   const side = SIDES[road.id], FOG = side.air ?? AIR, thick = 1.27 / feel.appear, rides = feel !== RUN, engine = !!feel.engine;
   // From a motorcycle he sees the place he is heading for from further away as well.
   let near41 = engine ? Math.min(66, feel.appear * 0.98) : SAME;

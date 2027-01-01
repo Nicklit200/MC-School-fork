@@ -183,8 +183,9 @@ export function createOutcar({ figure, gun = null, look = {}, kit = {}, steady =
   const plume = createPlume({ most: mild ? 90 : 150 }), pieces = createPieces(mild ? 40 : 64), ground = createGround(!!kit.rack, own), tracks = createTracks(), lid = u.lids[0].j, hood = u.hood.j, door = u.door.j;
   all.add(root, ground.all, tracks.mesh, pieces.mesh, plume.mesh);
   weld(body, [hood, lid, door, u.front]); for (const j of [hood, lid, door]) weld(j);
-  // Its face, its engine and its belly are only there when one gets to see them: when it stands there, or lies there.
-  u.front.visible = false;
+  // Its face, its engine, its belly and the bonnet from below are only there when one gets to see them: when it stands there, or lies there.
+  const face = [u.front, ...hood.children.filter((m) => m.name === "parts")];
+  for (const m of face) m.visible = false;
   root.traverse((m) => { if (m.isMesh) { m.castShadow = m.receiveShadow = false; m.frustumCulled = false; } });
 
   // ---------- paint and glass that the road leaves its marks on ----------
@@ -457,7 +458,7 @@ export function createOutcar({ figure, gun = null, look = {}, kit = {}, steady =
       // Off the ground, and down again.
       if (air > 0 || rise > 0) { rise -= 9.8 * dt; air += rise * dt; if (air <= 0) { air = 0; heave[1] -= min(1.6, -rise * 0.5); dive[1] += 0.5; shake = max(shake, 0.9); rise = 0; for (const s of BOTH) for (const q of [AXLE.front, AXLE.rear]) { B.set(s * 0.9, 0.1, q).applyMatrix4(root.matrixWorld); for (let i = 0; i < 2; i++) plume.add(B.x, 0.2, B.z, -s * (1 + random() * 2), 0.8, -speed * 0.3, 0.3, 1.8, SOIL[abs(x) > edge ? 1 : 0], 0.45, 0.7); } } }
       // It looks where it goes, its tail a little later, and before it turns back its front wheels do.
-      u.front.visible = out || abs(tilt) > LIFT;
+      for (const m of face) m.visible = out || abs(tilt) > LIFT;
       const way = -atan(run.vx / max(6, speed)) * 0.95 + (out ? 0.2 * ease(dead / 1.2) : 0), was = yaw;
       yaw += (way - yaw) * min(1, dt * 7);
       turnBy += ((way - yaw) * 2.4 + (dt ? (yaw - was) / dt : 0) * 0.05 - turnBy) * min(1, dt * 12);

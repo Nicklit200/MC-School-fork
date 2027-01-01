@@ -96,6 +96,8 @@ function plainly(g) {
 }
 const join = (list) => { const g = mergeGeometries(list.map(plainly)); list.forEach((o) => o.dispose()); return g; };
 const soft = (w, h, d, r = 0.03, n = 1) => new RoundedBoxGeometry(w, h, d, n, min(r, w * 0.48, h * 0.48, d * 0.48));
+// The same with sharp edges, where nobody gets near it.
+const plain = (w, h, d) => new T.BoxGeometry(w, h, d);
 const rod = (r, h, n = 10, top = r) => new T.CylinderGeometry(top, r, h, n);
 const turnOf = (pts, n = 18) => new T.LatheGeometry(pts.map(([r, y]) => new T.Vector2(r, y)), n);
 
@@ -576,8 +578,8 @@ function glass(h, { drop }) {
 
 // ---------- wheels ----------
 // The tyre stands still, only the rim turns: nobody sees a round thing turn. low: how flat it is.
-function tyre(h, at, wide, { low = 0, turn = 0, rust = 1 }) {
-  const g = turnOf([[0.225, -0.44], [0.29, -0.5], [0.326, -0.46], [0.345, -0.36], [0.345, 0.36], [0.326, 0.46], [0.29, 0.5], [0.225, 0.44]].map(([r, x]) => [r, x * wide]), 26).rotateZ(-E), line = turnOf([[0.272, wide * 0.494], [0.284, wide * 0.505]], 26).rotateZ(-E * at[3]);
+function tyre(h, at, wide, { low = 0, turn = 0, rust = 1, round = 26 }) {
+  const g = turnOf([[0.225, -0.44], [0.29, -0.5], [0.326, -0.46], [0.345, -0.36], [0.345, 0.36], [0.326, 0.46], [0.29, 0.5], [0.225, 0.44]].map(([r, x]) => [r, x * wide]), round).rotateZ(-E), line = turnOf([[0.272, wide * 0.494], [0.284, wide * 0.505]], round).rotateZ(-E * at[3]);
   const flat = (q) => { if (!low) return q; const p = q.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), down = clamp((-y - 0.19) / 0.15); if (y < -0.345 + low) p.setY(i, -0.345 + low + (y + 0.345 - low) * 0.12); p.setX(i, p.getX(i) * (1 + down * 0.34)); } q.computeVertexNormals(); return q; };
   const put = (q, hex, k) => { flat(q).rotateY(turn).translate(at[0], at[1] - low, at[2]); h.add(q, hex, k); };
   put(g, RUBBER, 0.05);
@@ -586,9 +588,9 @@ function tyre(h, at, wide, { low = 0, turn = 0, rust = 1 }) {
 // far: nobody gets near it, so its edges are plain and its bolts are missing.
 function rim(h, rust, wide, s, far = false) {
   const metal = rust > 0.4 ? 0x57524c : 0x7a7f80, k = 0.9 - rust * 0.55, x = wide * 0.44;
-  const ring = turnOf([[0.232, x], [0.226, x + 0.008], [0.214, x], [0.2, x - 0.06], [0.05, x - 0.085], [0.001, x - 0.085]], 22).rotateZ(-E);
+  const ring = turnOf([[0.232, x], [0.226, x + 0.008], [0.214, x], [0.2, x - 0.06], [0.05, x - 0.085], [0.001, x - 0.085]], far ? 16 : 22).rotateZ(-E);
   h.add(ring, metal, k);
-  h.add(turnOf([[0.198, x - 0.058], [0.05, x - 0.078], [0.001, x - 0.078]], 18).rotateZ(-E), 0x17181a, 0.1);
+  h.add(turnOf([[0.198, x - 0.058], [0.05, x - 0.078], [0.001, x - 0.078]], far ? 10 : 18).rotateZ(-E), 0x17181a, 0.1);
   for (let i = 0; i < 5; i++) { const a = (i / 5) * P * 2; h.add(far ? new T.BoxGeometry(0.03, 0.155, 0.075) : soft(0.03, 0.155, 0.075, 0.012), metal, k, [x - 0.045, cos(a) * 0.125, sin(a) * 0.125], [a, 0, 0]); }
   h.add(rod(0.05, 0.05, 12, 0.042), rust > 0.4 ? 0x9c6a48 : CHROME, k, [x - 0.03, 0, 0], [0, 0, -E]);
   if (!far) for (let i = 0; i < 5; i++) { const a = ((i + 0.5) / 5) * P * 2; h.add(rod(0.011, 0.02, 5), 0x5a5654, 0.3, [x - 0.058, cos(a) * 0.075, sin(a) * 0.075], [0, 0, -E]); }
@@ -597,26 +599,27 @@ function rim(h, rust, wide, s, far = false) {
 
 // ---------- the armour of later days ----------
 const STEELY = 0x6d747a, PLATE = 0x59606a;
+// h: where it goes, edge: how a plate is made, e: where everything goes that one does not see from behind.
 const KITS = {
   // A plough of pipes and spikes before the grille.
-  ram(h) {
+  ram(h, edge = soft, e = h) {
     const y0 = 0.3, y1 = 0.82, z = 2.68;
-    for (const y of [y0, 0.47, 0.64, y1]) h.add(tube(seq(8, (t) => { const x = mix(-0.94, 0.94, t); return [x, y, z - 0.2 * (x / 0.94) ** 2]; }), 0.032, 6), STEELY, 0.35);
-    for (const x of [-0.8, -0.42, 0, 0.42, 0.8]) h.add(tube([[x, y0 - 0.02, z - 0.2 * (x / 0.94) ** 2], [x, y1 + 0.02, z - 0.2 * (x / 0.94) ** 2]], 0.036, 6), STEELY, 0.35);
-    for (const x of [-0.6, -0.2, 0.2, 0.6]) for (const y of [0.4, 0.72]) h.add(rod(0.035, 0.26, 6, 0.002), 0xb4babc, 0.5, [x, y, z + 0.1 - 0.2 * (x / 0.94) ** 2], [E, 0, 0]);
-    for (const x of [-0.5, 0.5]) h.add(tube([[x, 0.36, 2.3], [x, 0.44, z - 0.05]], 0.04, 6), 0x3a3f43, 0.2);
-    // A hoop over the bonnet: he sees it from his seat.
+    for (const y of [y0, 0.47, 0.64, y1]) (y < y1 ? e : h).add(tube(seq(8, (t) => { const x = mix(-0.94, 0.94, t); return [x, y, z - 0.2 * (x / 0.94) ** 2]; }), 0.032, 6), STEELY, 0.35);
+    for (const x of [-0.8, -0.42, 0, 0.42, 0.8]) e.add(tube([[x, y0 - 0.02, z - 0.2 * (x / 0.94) ** 2], [x, y1 + 0.02, z - 0.2 * (x / 0.94) ** 2]], 0.036, 6), STEELY, 0.35);
+    for (const x of [-0.6, -0.2, 0.2, 0.6]) for (const y of [0.4, 0.72]) e.add(rod(0.035, 0.26, 6, 0.002), 0xb4babc, 0.5, [x, y, z + 0.1 - 0.2 * (x / 0.94) ** 2], [E, 0, 0]);
+    for (const x of [-0.5, 0.5]) e.add(tube([[x, 0.36, 2.3], [x, 0.44, z - 0.05]], 0.04, 6), 0x3a3f43, 0.2);
+    // A hoop over the bonnet: that is what one sees of it from behind.
     h.add(tube([[-0.56, y1, z - 0.07], [-0.5, 1.0, z - 0.1], [-0.4, 1.05, z - 0.11], [0.4, 1.05, z - 0.11], [0.5, 1.0, z - 0.1], [0.56, y1, z - 0.07]], 0.034, 6), STEELY, 0.35);
     for (const x of [-0.26, 0, 0.26]) h.add(rod(0.03, 0.17, 6, 0.002), 0xb4babc, 0.5, [x, 1.14, z - 0.11]);
   },
   // Riveted plates on the flanks and before the glass.
-  plates(h) {
+  plates(h, edge = soft) {
     for (const s of [-1, 1]) {
-      for (const [a, b] of [[-0.52, 0.04], [0.1, 0.66], [-2.16, -1.86]]) { const z = (a + b) / 2, w = b - a; h.add(soft(0.022, 0.4, w, 0.008), PLATE, 0.25, [s * (flank(z, 0.55) + 0.02), 0.52, z], [0, 0, s * 0.05]); for (const i of [-1, 1]) for (const j of [-1, 1]) h.add(new T.SphereGeometry(0.014, 6, 4), 0xaab0b4, 0.5, [s * (flank(z, 0.55) + 0.034), 0.52 + j * 0.165, z + i * (w / 2 - 0.04)]); }
-      h.add(soft(0.02, 0.2, 0.9, 0.006), PLATE, 0.25, [s * 0.735, 1.05, 0.02], [0, 0, s * 0.46]);
+      for (const [a, b] of [[-0.52, 0.04], [0.1, 0.66], [-2.16, -1.86]]) { const z = (a + b) / 2, w = b - a; h.add(edge(0.022, 0.4, w, 0.008), PLATE, 0.25, [s * (flank(z, 0.55) + 0.02), 0.52, z], [0, 0, s * 0.05]); for (const i of [-1, 1]) for (const j of [-1, 1]) h.add(new T.SphereGeometry(0.014, 6, 4), 0xaab0b4, 0.5, [s * (flank(z, 0.55) + 0.034), 0.52 + j * 0.165, z + i * (w / 2 - 0.04)]); }
+      h.add(edge(0.02, 0.2, 0.9, 0.006), PLATE, 0.25, [s * 0.735, 1.05, 0.02], [0, 0, s * 0.46]);
     }
-    for (let i = 0; i < 6; i++) h.add(soft(0.05, 0.02, 0.62, 0.008), PLATE, 0.25, [-0.55 + i * 0.22, 1.13, 0.53], [0.54, 0, 0]);
-    h.add(soft(1.3, 0.05, 0.03, 0.01), PLATE, 0.25, [0, 1.0, 0.78], [0.54, 0, 0]);
+    for (let i = 0; i < 6; i++) h.add(edge(0.05, 0.02, 0.62, 0.008), PLATE, 0.25, [-0.55 + i * 0.22, 1.13, 0.53], [0.54, 0, 0]);
+    h.add(edge(1.3, 0.05, 0.03, 0.01), PLATE, 0.25, [0, 1.0, 0.78], [0.54, 0, 0]);
   },
   // Spikes that turn with nobody: along the sills and on the bonnet.
   spikes(h) { for (const s of [-1, 1]) for (let i = 0; i < 7; i++) h.add(rod(0.03, 0.2, 6, 0.002), 0xb4babc, 0.5, [s * (flank(-0.5 + i * 0.2, 0.3) + 0.09), 0.3, -0.5 + i * 0.2], [0, 0, -s * E]); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) h.add(rod(0.024, 0.13, 6, 0.002), 0xb4babc, 0.5, [s * 0.8, EDGE(1.2 + i * 0.3) + 0.055, 1.2 + i * 0.3], [0, 0, -s * 0.4]); },
@@ -733,7 +736,7 @@ export function car({ rust = 1, kit = {}, hex = ORANGE, ink = INK, flat = rust >
     h.add(rod(0.075, 0.022, 16, 0.068), rust > 0.4 ? 0x77716a : CHROME, 0.75, [0.79, 0.985, -1.78], [0, 0, -0.1]).add(rod(0.03, 0.02, 8), 0x7d7f80, 0.5, [0.79, 0.998, -1.78]);
     h.add(tube([[-0.82, 0.89, 0.98], [-0.86, 1.1, 0.94], [-0.98, 1.32, 0.8]], 0.005, 4), 0x5a5e5e, 0.4);
     h.add(soft(0.02, 0.028, 0.17, 0.008), CHROME, 0.6, [-0.915, 0.78, -0.42]);
-    for (const [k, on] of Object.entries(kit)) if (on && k !== "rack" && k !== "lamps") KITS[k](h);
+    for (const [k, on] of Object.entries(kit)) if (on && k !== "rack" && k !== "lamps") KITS[k](h, ride ? plain : soft, e);
     const hit = (heap, from) => { if (dent) { heap.paint.forEach((g) => crumple(g, from)); heap.rest.forEach((g) => crumple(g, from, false)); } };
     hit(h);
     h.mesh(body);
@@ -785,7 +788,7 @@ export function car({ rust = 1, kit = {}, hex = ORANGE, ink = INK, flat = rust >
     for (const s of [1, -1]) for (const z of [AXLE.front, AXLE.rear]) {
       const fore = z > 0, wide = fore ? 0.235 : 0.29, low = flat && !ride && fore && s > 0 ? 0.075 : 0, at = [s * (fore ? AXLE.x : AXLE.x + 0.005), AXLE.y, z, s], r = new Heap(l);
       rim(r, worn, wide, s, ride);
-      if (ride) tyre(r, [0, 0, 0, s], wide, { rust: worn }); else tyre(w, at, wide, { low, turn: fore ? steer : 0, rust: worn });
+      if (ride) tyre(r, [0, 0, 0, s], wide, { rust: worn, round: 18 }); else tyre(w, at, wide, { low, turn: fore ? steer : 0, rust: worn });
       // The spikes turn with them.
       if (kit.spikes) { r.add(rod(0.05, 0.22, 7, 0.003), 0xb4babc, 0.6, [s * (wide * 0.44 + 0.09), 0, 0], [0, 0, -s * E]); for (let i = 0; i < 5; i++) { const a = ((i + 0.5) / 5) * P * 2; r.add(rod(0.022, 0.12, 6, 0.002), 0xb4babc, 0.6, [s * (wide * 0.44 + 0.04), cos(a) * 0.17, sin(a) * 0.17], [0, 0, -s * E]); } }
       const spin = r.mesh(), axle = new T.Group();
