@@ -197,8 +197,10 @@ export function createOutcar({ figure, gun = null, look = {}, kit = {}, steady =
       // Every corner knows where it is on the whole car, also one of the bonnet.
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform mat4 home; varying vec3 vCar;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvCar = (home * modelMatrix * vec4(position, 1.)).xyz;");
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
-        uniform vec4 spots[8], turns[8]; uniform sampler2D stain, wear, web; uniform float worn, mud, broken; uniform vec3 clay; varying vec3 vCar;
-        vec4 blood() { vec4 b = vec4(0.); for (int i = 0; i < 8; i++) if (spots[i].w > 0.) { vec3 q = (vCar - spots[i].xyz) / spots[i].w; vec2 p = mat2(turns[i].x, turns[i].y, -turns[i].y, turns[i].x) * vec2(q.x, q.z - q.y * .8); if (max(abs(p.x), abs(p.y)) < .96) { vec4 t = texture2D(stain, p * .25 + .25 + .5 * vec2(mod(float(i), 2.), floor(mod(float(i), 4.) * .5))); b = mix(b, vec4(t.rgb, 1.), t.a * turns[i].z); } } return b; }`).replace("#include <color_fragment>", "#include <color_fragment>\n" + what);
+        uniform vec4 spots[8], turns[8]; uniform sampler2D stain, wear, web; uniform float worn, mud, broken; uniform vec3 clay; varying vec3 vCar; float red = 0.;
+        vec4 blood() { vec4 b = vec4(0.); for (int i = 0; i < 8; i++) if (spots[i].w > 0.) { vec3 q = (vCar - spots[i].xyz) / spots[i].w; vec2 p = mat2(turns[i].x, turns[i].y, -turns[i].y, turns[i].x) * vec2(q.x, q.z - q.y * .8); if (max(abs(p.x), abs(p.y)) < .96) { vec4 t = texture2D(stain, p * .25 + .25 + .5 * vec2(mod(float(i), 2.), floor(mod(float(i), 4.) * .5))); b = mix(b, vec4(t.rgb * .8, 1.), smoothstep(.1, .6, t.a) * turns[i].z); } } red = b.a; return b; }`).replace("#include <color_fragment>", "#include <color_fragment>\n" + what)
+        // It does not shine like paint and glass.
+        .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\ntotalEmissiveRadiance *= 1. - red; material.specularColor *= 1. - red; material.specularF90 *= 1. - red;");
     };
     q.customProgramCacheKey = () => "out:" + name;
     return q;
@@ -305,7 +307,7 @@ export function createOutcar({ figure, gun = null, look = {}, kit = {}, steady =
   // ---------- how it moves ----------
   // Springs: how far it dives, leans and stands up, each with its speed.
   const dive = [0, 0], tip = [0, 0], heave = [0, 0], surge = [0, 0], spring = (q, k, c, dt) => { q[1] += (-k * q[0] - c * q[1]) * dt; q[0] += q[1] * dt; };
-  let yaw = 0, turnBy = 0, pace = null, revs = 0.2, shake = 0, clock = 0, gear = 0, dead = 0, air = 0, rise = 0, vx0 = 0, brake = 0, thrown = 0, spun = 0, vapour = 0, blown = 0, spat = 0, hoodV = 0, lifted = 0, dragged = 0, tilt = 0, roll = 0, rollV = 0, skid = 0, free = 0, heat = 0, ends = null, far = 0, known = false, ajar0 = 0, ajarV = 0;
+  let yaw = 0, turnBy = 0, pace = null, revs = 0.2, shake = 0, clock = 0, gear = -1, dead = 0, air = 0, rise = 0, vx0 = 0, brake = 0, thrown = 0, spun = 0, vapour = 0, blown = 0, spat = 0, hoodV = 0, lifted = 0, dragged = 0, tilt = 0, roll = 0, rollV = 0, skid = 0, free = 0, heat = 0, ends = null, far = 0, known = false, ajar0 = 0, ajarV = 0;
   // How wet its two rear wheels are, and when it was last heard.
   const soaked = [0, 0], sight = { x: 0, z: 0, sway: 0, shake: 0, lean: 0, rush: 0, lies: 0 };
   let swash = -9;
@@ -313,7 +315,7 @@ export function createOutcar({ figure, gun = null, look = {}, kit = {}, steady =
   // Something red on it. x: how far to the left of its middle.
   let drop = 0;
   function splat(x, big = 1, where = null) {
-    const i = drop++ % 8, r = where === null ? random() : 2, size = (0.24 + random() * 0.2) * big;
+    const i = drop++ % 8, r = where === null ? random() : 2, size = (0.19 + random() * 0.17) * big;
     // Most of it goes over the bonnet, some over the glass and the roof, and a little comes down behind.
     if (r > 1) spots[i].set(x, 0.85, where, size); else if (r < 0.5) spots[i].set(clamp(x, -0.7, 0.7), 0.95, 1 + random() * 1.1, size); else if (r < 0.8) spots[i].set(clamp(x, -0.5, 0.5), 1.33, -0.45 + random() * 0.6, size); else spots[i].set(clamp(x, -0.6, 0.6), 1.05, -1.5 + random() * 0.6, size * 0.8);
     const a = random() * 6.28;
@@ -440,6 +442,7 @@ export function createOutcar({ figure, gun = null, look = {}, kit = {}, steady =
       // ---------- its engine ----------
       // The gears: it turns faster and faster, and drops back when he shifts up.
       const g = v < 0.3 ? 0 : v < 0.6 ? 1 : v < 0.95 ? 2 : 3, high = out ? 0.05 : g === 0 ? 0.25 + v * 2.2 : g === 1 ? 0.2 + (v - 0.3) * 2.2 : g === 2 ? 0.32 + (v - 0.6) * 1.7 : hot ? 1 : 0.62 + (v - 0.95) * 3;
+      if (gear < 0) gear = g;
       if (g !== gear) { if (g > gear && !out && dt) { play("shift", 0.7); dive[1] += 0.3; for (const [px, py, pz] of PIPES) { at(px, py, pz); plume.add(A.x, A.y, A.z, 0, 0.4, -speed * 0.5, 0.16, 1.1, 0x8a8c8c, 0.4, 0.7); } } gear = g; }
       revs += (clamp(high, 0, 1) - revs) * min(1, dt * 8);
 
