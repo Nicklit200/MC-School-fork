@@ -104,7 +104,12 @@ describe('Sever hero on his way into the game', () => {
     vi.resetModules()
     // @ts-ignore: three comes without types
     const three: any = await import('three'), open: Record<string, { come: (v?: any) => void; lost: () => void }> = {}, name = (url: string) => url.replace(/[?#].*$/, '').split('/').pop()!
-    vi.spyOn(three.FileLoader.prototype, 'load').mockImplementation(function (this: any, url: any, on: any, _: any, off: any) { this.manager.itemStart(url); open[name(url)] = { come: (v) => { on(v); this.manager.itemEnd(url) }, lost: () => { off?.(new Error('lost')); this.manager.itemError(url); this.manager.itemEnd(url) } } } as any)
+    vi.spyOn(three.FileLoader.prototype, 'load').mockImplementation(function (this: any, url: any, on: any, _: any, off: any) {
+      this.manager.itemStart(url)
+      // The file of everybody else is no matter of this test, see severCrowd.test.ts: it is lost at once.
+      if (!name(url).startsWith('people')) { queueMicrotask(() => { off?.(new Error('not here')); this.manager.itemEnd(url) }); return }
+      open[name(url)] = { come: (v) => { on(v); this.manager.itemEnd(url) }, lost: () => { off?.(new Error('lost')); this.manager.itemError(url); this.manager.itemEnd(url) } }
+    } as any)
     vi.spyOn(three.TextureLoader.prototype, 'load').mockImplementation(function (this: any, url: any, on: any, _: any, off: any) {
       const t = new three.Texture(), came = () => { t.image = { width: 8, height: 8 }; on?.(t); this.manager.itemEnd(url) }
       this.manager.itemStart(url)

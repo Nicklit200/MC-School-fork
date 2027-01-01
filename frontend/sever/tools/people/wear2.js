@@ -275,3 +275,5 @@ const heads = [
 ];
 
 export const PIECES = [...vest, ...armor, ...titan, ...suit, ...gloves, ...heads];
+// The same for plain.js.
+export { behind, both, forward, loop, plate, ring, shell };
