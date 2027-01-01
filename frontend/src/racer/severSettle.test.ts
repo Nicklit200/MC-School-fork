@@ -240,9 +240,11 @@ describe('Sever settlement in the game', () => {
     delete s.count['once:food']
     yard(['carpenter'], { can: 2 }, [], [-2.2, 3.2])
     const near = { x: s.x, z: s.z }
-    Object.assign(s, { x: 17, z: 17 })
+    // Wherever they stroll to, nobody gets near him.
+    const apart = () => { Object.assign(s, { x: 17, z: 17 }); for (const p of g.life.list) if (Math.hypot(p.o.x - 17, p.o.z - 17) < 15) Object.assign(p.o, { x: -12, z: -10 }) }
+    apart()
     for (const p of g.life.list) Object.assign(p.o, { x: -12, z: -10 })
-    run(100, () => { s.x = 17; s.z = 17 })
+    run(100, apart)
     expect(s.count['once:food'], 'nobody has said it').toBeUndefined()
     Object.assign(s, near)
     const late: string[] = []

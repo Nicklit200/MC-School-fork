@@ -300,7 +300,8 @@ describe('Sever loom in the game', () => {
     const root = document.querySelector('#overlay')!
     expect(root.querySelector('.knack')?.textContent).toContain('Освоено')
     ;(root.querySelector('[data-op="make"]') as HTMLElement).click()
-    expect([g.crafts.on, sum('cloth'), sum('fiber')]).toEqual([false, 13, 0])
+    // What his hands know is exactly what the button says, the loom's third with it. More only comes out of work he does himself.
+    expect([g.crafts.on, sum('cloth'), sum('fiber')]).toEqual([false, 12, 0])
   })
   it('opens from its window, and the hints lie free on every screen', () => {
     for (const q of [[734, 373], [844, 390], [667, 375]] as At[]) {

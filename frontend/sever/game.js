@@ -67,7 +67,7 @@ import { lurk } from "./lurk.js";
 import { hasTrunk, berthOf } from "./bay.js";
 import { createWorkshop } from "./workshop.js";
 import { createTable } from "./tabletop.js";
-import { counted, did, has as tabled, knownLine, leftOf as leftOver, mastered as knowsHow, prizeOf, readyLine, shotsFor, showOf, wearFor } from "./table.js";
+import { counted, did, has as tabled, knownLine, mastered as knowsHow, readyLine, shotsFor, showOf, wearFor } from "./table.js";
 import { createHandiwork } from "./handiwork.js";
 import { createCrafts } from "./crafts.js";
 import * as rig from "./rig.js";
@@ -2182,17 +2182,16 @@ function craft(k, times = 1, at = "") {
   // Nobody stands at the fire while they come over the fence.
   if (s.wave && cast) { panel.close(); return fail("Сначала отбейте атаку"); }
   // What his hands know from the table, the furnace or the saw they make without a mistake.
-  const sure = (tabled(k) || cast) && knowsHow(s, hand), prize = sure && (cast ? "more" : prizeOf(k)), w = isGun(k) ? shotsOf(s, k) : ITEMS[k].wear, got = produce(s, k, times, sure && w ? (isGun(k) ? shotsFor(w, 0) : wearFor(k, 0)) : isGun(k) ? w : undefined);
+  const sure = (tabled(k) || cast) && knowsHow(s, hand), w = isGun(k) ? shotsOf(s, k) : ITEMS[k].wear, got = produce(s, k, times, sure && w ? (isGun(k) ? shotsFor(w, 0) : wearFor(k, 0)) : isGun(k) ? w : undefined);
   if (got === "full") { play("full"); return say(nowhere()); }
   if (!got) return play("full");
   const o = ["saw", "furnace"].includes(r.at) && standing(r.at);
   if (o) { o.hot = clock + 2.5; if (r.at === "saw") burst(o.x, 1, o.z, [0xe6cfae, 0xb8946c], 12, 0.9, 0.06); }
   play(r.at === "stove" ? "fire" : r.at === "furnace" ? "smelt" : "craft");
   if (!panel.mode) say((r.at === "stove" ? "Готово: " : "Создано: ") + ITEMS[k].name + (got.n > 1 ? ", " + got.n : "") + (got.hand && isGun(k) ? ", уже в руках" : ""));
-  if (prize === "left" && !bring(s, leftOver(k), 1)) float(s, "+1 " + ITEMS[leftOver(k)].name, "top", leftOver(k));
+  // It comes out as sound as his clean work, but not a piece more: that only comes out of work he does himself, at the table, the saw or the fire.
   let sum = got.n;
-  if (prize === "more") { const lots = got.n / (r.n || 1), more = cast ? (labor.yieldOf(lots, 1) - lots) * (r.n || 1) : Math.floor(got.n / 5); if (more) sum += more - bring(s, k, more); }
-  // The loom gets more out of the same material, see sets.js.
+  // The loom gets more out of the same material, whoever weaves: that is what its button says, see sets.js.
   if (at === "loom") { const n = attire.more(s, k, got.n); if (n) sum += n - bring(s, k, n); }
   // That is one more he has made himself, and what lay half done on the table is done with it. The gunsmith learns from it as well.
   if (sure && cast) counted(s, hand); else if (sure && did(s, k) && lives(s, "gunsmith")) s.watched = k;

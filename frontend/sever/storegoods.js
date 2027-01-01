@@ -144,17 +144,6 @@ const TURNS = { up: [0, 0, 1, 0, 1, 0, -1, 0, 0], along: [0, 1, 0, 0, 0, -1, -1,
 const mul = (A, B) => [0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => A[r * 3] * B[c] + A[r * 3 + 1] * B[c + 3] + A[r * 3 + 2] * B[c + 6]));
 function turned(b, F, draw) { const old = b.R; b.R = mul(old, F); draw(b); b.R = old; }
 
-// Where it hangs when it is there: its outline, painted on the wall behind it. hex: one colour. far: how far behind it the wall is.
-export function outline(b, k, p, hex, far) {
-  const s = ready(k === "carbine" ? "rifle" : k), F = TURNS[p.form] || [1, 0, 0, 0, 1, 0, 0, 0, 1], q = b.at(p.x, p.z, p.turn, p.y, p.k).buffer("solid"), n = s.p.length / 3;
-  tint.setHex(hex); q.need(n, n);
-  for (let i = 0; i < n; i += 3) {
-    // Only what looks at him: that is all of its outline.
-    if (s.n[i * 3] * F[6] + s.n[i * 3 + 1] * F[7] + s.n[i * 3 + 2] * F[8] < 0.25) continue;
-    for (let j = i; j < i + 3; j++) { const x = s.p[j * 3], y = s.p[j * 3 + 1], z = s.p[j * 3 + 2]; q.idx[q.i++] = b.vert(q, F[0] * x + F[1] * y + F[2] * z, F[3] * x + F[4] * y + F[5] * z, -far / p.k, 0, 0, 1, x, y, [tint.r, tint.g, tint.b], PLAIN); }
-  }
-}
-
 // ---------- piles ----------
 const mixed = (i, ...l) => l[i % l.length], wob = (v) => (rand() - 0.5) * v;
 // Where the pieces of a heap in a crate lie: seven below, four on them, two on top, and so on.
