@@ -147,7 +147,7 @@ const SEEN = VIEW.grom.back + FRONT;
 // heard inside of it. steel: which knife he has. ridden: how it feels when he rides and they are after him, see chase.js: the way is narrower then, and chaseview.js draws them.
 export function createFog({ road, by = "", back = false, gun = null, quiet = false, mild = false, steady = false, car = null, hung = null, ridden = null, steel = "knife", figure = null, grade = 0, play = () => {} }) {
   if (ridden) road = { ...road, side: ridden.side + 1.5 };
-  let feel = ridden || feelOf(road, by, car?.kit || hung), BLIND = feel.appear * (ridden ? 1.5 : 2.1), dash = null;
+  let feel = ridden || feelOf(road, by, car?.kit || hung), BLIND = feel.car ? feel.appear * 1.5 - SEEN : feel.appear * (ridden ? 1.5 : 2.1), dash = null;
   const side = SIDES[road.id], FOG = side.air ?? AIR, thick = 1.27 / feel.appear, rides = feel !== RUN, engine = !!feel.engine;
   // From a motorcycle he sees the place he is heading for from further away as well.
   let near41 = engine ? Math.min(66, feel.appear * 0.98) : SAME;
@@ -267,7 +267,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     loose.forEach((o, i) => { const g = new T.Group(), inner = new T.Group(); things(tools, [o], 77 + i * 13); faces += tools.build(inner); inner.position.set(-o.x, 0, o.z); g.position.set(o.x, 0, -o.z); g.add(inner); field.add(g); o.body = g; });
     field.updateMatrixWorld(true);
     for (const o of field.children) sights.push({ o, edge: new T.Box3().setFromObject(o).max.z, goal: false });
-    mob = createMob(scene, { kinds: run.kinds, fast: run.fast, wild: run.wild, most: (feel.bodies || feel.most) + 3, soft, far: feel.appear * 1.36, brute: engine ? 1.34 : ride ? 1.2 : 0, sign: !(car?.kit || hung)?.ram, own: ride?.own, need: ride?.need(run), grasp, seen: feel.car ? SEEN + 1.5 : 0, board: dash?.board });
+    mob = createMob(scene, { kinds: run.kinds, fast: run.fast, wild: run.wild, most: (feel.bodies || feel.most) + 3, soft, far: dash ? feel.appear * 1.3 - SEEN : feel.appear * 1.36, brute: engine ? 1.34 : ride ? 1.2 : 0, sign: !(car?.kit || hung)?.ram, own: ride?.own, need: ride?.need(run), grasp, seen: feel.car ? SEEN + 1.5 : 0, board: dash?.board });
     mob.size(tall);
     ride?.meet(run, mob, [root.children[0], dome, ...field.children]);
   }
@@ -354,14 +354,14 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     goal.material.opacity = rest < 26 ? Math.max(0, (rest - 12) / 14) : 1;
     goal.material.color.copy(fog).lerp(C.set(0x44524a), 0.36 * Math.max(0, Math.min(1, (rest - near41 - 7) / 30)));
     // The light ends in the lantern beside the road.
-    const flicker = 0.9 + Math.sin(clock * 9) * 0.04 + Math.sin(clock * 23) * 0.03, t = Math.max(0, Math.min(1, (110 - rest) / 60)), way = length - m, d = Math.min(53, way + 0.8), q = d / (way + 1), p = lamp.position, small = (d / 53) ** 0.7;
+    const flicker = 0.9 + Math.sin(clock * 9) * 0.04 + Math.sin(clock * 23) * 0.03, t = Math.max(0, Math.min(1, (110 - rest) / 60)), way = length - m + lag, d = Math.min(53, way + 0.8), q = d / (way + 1), p = lamp.position, small = (d / 53) ** 0.7;
     p.set(gx - side * 1.6, 2.6 + k * 2.2, -d);
     p.x += ((side * 4.82 - x) * q + x * 0.06 - p.x) * t;
-    p.y += (1.65 + 1.2 * q - p.y) * t;
+    p.y += (eye + (2.85 - eye) * q - p.y) * t;
     halo.position.copy(p);
     lamp.scale.setScalar((0.8 + k * 1.4) * flicker * small); halo.scale.setScalar((5 + k * 8) * flicker * small);
     lamp.material.opacity = Math.min(1, rest / 14); halo.material.opacity = 0.5 * Math.min(1, rest / 14);
-    back1.position.x = -x * 0.12; back2.position.x = -x * 0.05;
+    back1.position.set(-x * 0.12, (eye - EYE) * 0.6 - 1.2, -58); back2.position.set(-x * 0.05, (eye - EYE) * 0.6 - 1.6, -78);
     sun.position.set(x - 6, 9, z - 20); sun.target.position.set(x, 0, z);
     for (const s of rags) { const u = s.userData; u.x += dt * u.v; const q = (((u.z - m) % 38) + 38) % 38; s.position.set(x + ((((u.x - x) % 24) + 24) % 24) - 12, u.y, z - q - 1.5); s.material.opacity = 0.17 * Math.min(1, q / 5) * Math.min(1, (38 - q) / 8); }
     drift.forEach((l, i) => {
@@ -478,6 +478,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
       wreck = dash;
       wreck.leave();
       out = dash = null;
+      U.focus.value.forEach((v) => v.set(0, -99, 0, 0));
       back8 = steady ? 9 : 0;
       feel = RUN;
       BLIND = feel.appear * 2.1;
@@ -506,6 +507,6 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     // Where a zombie is on the picture, from -1 to 1. Outside of that he needs an arrow.
     side(f) { A.set(f.x, 1.1, -f.z).project(cam); return A.x; },
     size(w, h) { tall = h * (globalThis.devicePixelRatio || 1); cam.aspect = w / h; cam.updateProjectionMatrix(); mob?.size(tall); },
-    clear() { ride?.clear(); lost?.clear(); bike?.drop?.(); dash?.clear(); wreck?.clear(); mob?.clear(); lawn.mesh.geometry.dispose(); dispose(scene); scene.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); soft.dispose(); junk.forEach((t) => t.dispose()); },
+    clear() { ride?.clear(); lost?.clear(); bike?.drop?.(); dash?.clear(); wreck?.clear(); mob?.clear(); lawn.mesh.geometry.dispose(); dispose(scene); scene.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); soft.dispose(); junk.forEach((t) => t.dispose()); U.focus.value.forEach((v) => v.set(0, -99, 0, 0)); U.slim.value = 1; },
   };
 }

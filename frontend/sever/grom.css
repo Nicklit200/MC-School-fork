@@ -5,6 +5,10 @@
 #run .life.car .line i { background: #ff9a3c; }
 #run .life.car[data-k="low"] .line i { background: #ee4a35; }
 #run .life.car em { left: 6.6em; }
+/* Seen from outside the crowd comes out of the fog in the upper third of the picture: what is said stands above that, and a blow for the car does not hide it. */
+#run.driving .tip { top: calc(var(--top) + var(--st) + 3.9em); }
+#run.driving.bite .haze::after { animation-name: dent; }
+@keyframes dent { from { opacity: 0.5; } to { opacity: 0; } }
 #run.driving .haze { background: radial-gradient(ellipse at 50% 46%, transparent 58%, #0f120f80 118%); }
 #run .boost { position: absolute; right: calc(var(--sr) + var(--er) + var(--k) * 82); bottom: calc(var(--sb) + var(--k) * 20); width: calc(var(--k) * 64); height: calc(var(--k) * 64); border-radius: 50%; background: radial-gradient(closest-side, #3a1808d0 79%, #3a180800 81.5%); display: grid; place-items: center; align-content: center; color: #ffd8a8; opacity: 0.6; transition: opacity 0.15s; }
 #run .boost[hidden], #run .combo[hidden] { display: none; }
