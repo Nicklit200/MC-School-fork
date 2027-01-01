@@ -2,6 +2,8 @@
 // now. It is the very same page as the game of the owner, see nginx.conf.template, so every change is in both at once. Only this start
 // page, the place where the game is kept (saves.js) and a few rules of style (open.css) are different.
 import { LINK } from './saves.js'
+import { cloud } from './cloud.js'
+import { question } from './cloudwin.js'
 import { watchZoom } from './zoom.js'
 
 // Which files this page is made of. When the page on the site names other ones, there is a newer version.
@@ -32,16 +34,16 @@ export function welcome({ boot, status, button, play }) {
   const hint = document.createElement('small')
   hint.textContent = (touch ? 'Играйте, держа телефон горизонтально. ' : '') + (ios && !alone ? 'Чтобы игра открывалась на весь экран: «Поделиться», затем «На экран „Домой“».' : '')
   boot.append(hint)
-  status.textContent = 'Выживание против зомби. Вход не нужен, игра сохраняется в этом браузере.'
+  status.textContent = 'Выживание против зомби. Вход не нужен, игра сохраняется сама.'
   button.textContent = 'Играть'
   button.hidden = false
   let midway = () => false
   keepFresh({ mine, midway: () => midway() })
   watchZoom()
-  button.onclick = () => {
-    if (touch) document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {})
-    button.hidden = true
-    status.textContent = 'Загрузка игры…'
+  const full = () => { if (touch) document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {}) }
+  const wait = () => { button.hidden = true; status.textContent = 'Загрузка игры…' }
+  const go = () => {
+    wait()
     return play().then((busy) => { midway = busy }, () => {
       status.textContent = 'Не удалось запустить игру. Проверьте интернет и попробуйте ещё раз. Браузер должен поддерживать WebGL 2.'
       button.textContent = 'Ещё раз'
@@ -49,4 +51,11 @@ export function welcome({ boot, status, button, play }) {
       button.onclick = () => location.reload()
     })
   }
+  // Meanwhile it is asked what lies on the server, see cloud.js. It takes a few seconds at most, and only when another phone has gone on
+  // there is something to choose: with that tap the game starts as well.
+  let tapped = false, tap = null
+  const asked = cloud.begin({ tapped: new Promise((go) => { tap = go }) }).then(async (found) => {
+    if (found.ask) { await question({ boot, ask: found.ask, tap: full }); if (!tapped) await go() } else if (found.line && !tapped) { cloud.told(); status.textContent = found.line }
+  })
+  button.onclick = () => { tapped = true; tap(); full(); wait(); return asked.then(go) }
 }

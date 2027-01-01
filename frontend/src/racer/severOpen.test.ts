@@ -30,7 +30,7 @@ describe('Sever open link', () => {
     page('/sever/play/')
     await start()
     await vi.waitFor(() => expect(button().textContent).toBe('Играть'))
-    expect([document.documentElement.className, button().hidden, status()]).toEqual(['visitor', false, 'Выживание против зомби. Вход не нужен, игра сохраняется в этом браузере.'])
+    expect([document.documentElement.className, button().hidden, status()]).toEqual(['visitor', false, 'Выживание против зомби. Вход не нужен, игра сохраняется сама.'])
     button().click()
     await vi.waitFor(() => expect(document.getElementById('boot')).toBeNull())
     // Nobody has asked the site who he is, nothing of the site has been loaded for that.

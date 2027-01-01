@@ -23,6 +23,12 @@ async function play() {
   return midway
 }
 
+// His account knows where the copy of his game lies, see cloud.js. On the open link nothing of this is asked.
+const accountOf = (request) => ({
+  look: () => request('GET', '/sever-save', undefined, 15000).then((got) => (got ? { status: 200, got } : { status: 204 }), () => null),
+  bind: (code) => request('PUT', '/sever-save', { code }, 15000).then(() => true, () => false),
+})
+
 async function start() {
   // Friends have a version of their own. Usually go.js has sent them there before anything was drawn.
   if (!frame && new URLSearchParams(location.search).has('kent')) return location.replace('/sever/kent/')
@@ -34,12 +40,15 @@ async function start() {
     location.replace('/teacher/games')
     return
   }
-  const [{ api }, { canPlaySever }] = await Promise.all([import('../src/api/client'), import('../src/racer/severAccess')])
-  const user = await api.auth.me()
+  const [{ api, request }, { canPlaySever }, { cloud }, { question }] = await Promise.all([import('../src/api/client'), import('../src/racer/severAccess'), import('./cloud.js'), import('./cloudwin.js')])
+  const copy = cloud.begin({ account: accountOf(request) }), user = await api.auth.me()
   if (!canPlaySever(user)) {
     status.textContent = 'Игра недоступна для этого аккаунта.'
     return
   }
+  // Another phone has gone on: he chooses before the game is loaded.
+  const { ask } = await copy
+  if (ask) await question({ boot, ask })
   await play()
 }
 
