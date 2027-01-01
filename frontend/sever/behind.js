@@ -60,9 +60,9 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
   const sleeve = cloth(new T.CylinderGeometry(0.088, 0.082, 1, 12, 1, true), r.arms[1].up), roll = cloth(new T.CylinderGeometry(0.042, 0.042, 0.075, 12).rotateX(P / 2), r.arms[0].hand), strip = cloth(new T.BoxGeometry(0.05, 0.006, 1), scene);
   roll.position.set(0, -0.06, 0.03);
 
-  // What is behind his seat: the edge of the box, or of the blanket on the bags. And where somebody would sit there.
-  const RACK = moto ? [0.36, 0.95, -0.7] : grade ? [0.36, 1.42, -0.52] : [0.28, 1.18, -0.5], SEAT = moto ? [1, -0.72] : [1.2, -0.7];
-  let far = 0, pedal = 0, turn = 0, lean = 0, swing = 0, yaw = 0, look = 0, fear = 0, haste = 0, aim = 0, mark = null, kick = 0, drawn = null, revs = 0, dust = 0, hop = 0, high = false, peek = 0, tend = 0, last = 0, pace = 0, from = 0, over = false, glide = 0, stands = 0;
+  // What is behind his seat: the edge of the box, or of the blanket on the bags. Where somebody would sit there, and where something lies on top of it.
+  const RACK = moto ? [0.36, 0.95, -0.7] : grade ? [0.36, 1.42, -0.52] : [0.28, 1.18, -0.5], SEAT = moto ? [1, -0.72] : [1.2, -0.7], LOAD = moto ? [0.97, -0.5] : grade ? [1.62, -0.56] : [1.2, -0.44];
+  let far = 0, pedal = 0, turn = 0, lean = 0, swing = 0, yaw = 0, look = 0, fear = 0, haste = 0, aim = 0, mark = null, kick = 0, drawn = null, revs = 0, dust = 0, hop = 0, high = false, peek = 0, tend = 0, last = 0, pace = 0, from = 0, over = false, glide = 0, stands = 0, bow = 0;
   // Who is the one he looks at? Whoever has got hold of him, then whoever runs beside him, then the nearest of those who come from behind, and at that one only now and then.
   function watch(run, dt) {
     const c = run.chase;
@@ -106,8 +106,9 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
     r.g.position.set(0, rough * 0.6 + air * 1.15, m.seat[2]); r.g.rotation.set(dive * 0.5, 0, lean - stands * 0.1);
     moves(m, far, turn, pedal);
     const s = hang && !two ? sign(hang.side) : 0, twist = -s * (0.22 + 0.25 * abs(tilt));
-    sit(r, m, 1, pedal, { hurry: 0.55 + 0.35 * fear + (hot ? 0.9 : 0), look: mix(clamp(-look, -1.25, 1.25), 0.5, tend), sway: m.crank ? tread * (0.5 + haste * 0.8) : 0, stand: haste, tip: -tilt * 0.34 + way * (moto ? 0.16 : 0.05), twist: twist - clamp(look, -0.6, 0.6) * 0.4, free: aim > 0.3 || tend > 0.3 ? 0 : -1 });
+    sit(r, m, 1, pedal, { hurry: 0.55 + 0.35 * fear + (hot ? 0.9 : 0), look: mix(clamp(-look, -1.25, 1.25), 0.5, tend), sway: m.crank ? tread * (0.5 + haste * 0.8) : 0, stand: haste, tip: -tilt * 0.34 + way * (moto ? 0.16 : 0.05) + bow * 0.62, twist: twist - clamp(look, -0.6, 0.6) * 0.4, free: aim > 0.3 || tend > 0.3 ? 0 : -1 });
     r.head.rotation.x += 0.35 * tend;
+    bow = 0;
     // He is there: it stands, and so does he, with one foot on the ground.
     if (stands > 0.01) { const { up, low } = r.legs[1]; up.rotation.x += (-0.12 - up.rotation.x) * stands; up.rotation.z += (0.34 - up.rotation.z) * stands; low.rotation.x += (0.12 - low.rotation.x) * stands; }
     if (r.load) jolt(r, m.crank ? pedal : far * 1.1, pace * 0.8);
@@ -170,7 +171,7 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
       if (k === "shoulder") { r.arms[s > 0 ? 0 : 1].up.getWorldPosition(o); o.y += 0.05; return o; }
       if (k === "pack") return o.set(-s * 0.14, 0.36, -0.2).applyMatrix4(r.torso.matrixWorld);
       if (k === "chest") return tumble.on ? o.copy(tumble.chest) : o.set(0, 0.3, 0.05).applyMatrix4(r.torso.matrixWorld);
-      return (k === "rack" ? o.set(-s * RACK[0], RACK[1], RACK[2]) : o.set(0, SEAT[0], SEAT[1])).applyMatrix4(m.g.matrixWorld);
+      return (k === "rack" ? o.set(-s * RACK[0], RACK[1], RACK[2]) : k === "load" ? o.set(0, ...LOAD) : o.set(0, ...SEAT)).applyMatrix4(m.g.matrixWorld);
     },
     // Whoever is over him, where his chest is: that is what he defends himself against.
     set foe(p) { tumble.foe = p; },
@@ -183,6 +184,9 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
     get glide() { return glide; },
     // Where what he rides is, for those who stand around it.
     bike(o) { return m.g.getWorldPosition(o); },
+    // He leans out of the saddle, from -1 to 1, and the arm on the side s goes to a place in the world. k: how much of it. Both for one picture.
+    bow(v) { bow = v; },
+    reach(s, at, k) { if (tumble.on || !k) return; const a = r.arms[s > 0 ? 0 : 1]; hold(a, at, B.set(s * 0.6, 0.5, 0.4), k); a.hand.rotation.set(a.hand.rotation.x * (1 - k), a.hand.rotation.y * (1 - k), a.hand.rotation.z * (1 - k)); },
     // Somebody tears at it.
     jerk() { swing += (random() < 0.5 ? -1 : 1) * 2.2; },
     // f: whoever he could hit right now, or nobody.

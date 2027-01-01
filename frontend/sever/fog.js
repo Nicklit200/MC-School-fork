@@ -461,7 +461,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     die(side) { dead = { t: 0, side: -side || 1 }; shake = 1; out?.die(side); },
     get revs() { return out?.revs || 0; },
     // The backpack he has lost stands beside this road, see fogpack.js. at: run.pack, kind: which one it is.
-    stray(at, kind) { lost = createFogpack({ scene, cam, at, kind, low: mild, steady }); },
+    stray(at, kind) { lost = createFogpack({ scene, cam, at, kind, low: mild, steady, out }); },
     get pack() { return lost; },
     // He has run into something: over a low thing he hops, a high one stops him.
     trip(high) { jolt = 1; hop = high ? 0 : 1; if (high) shake = Math.max(shake, 0.7); out?.trip(high); },
