@@ -82,7 +82,7 @@ export function unload(s, all = false) {
   const moved = {}, list = s.bag, keep = { ...s.took }, lack = new Set();
   let gun = !!s.gear.gun;
   for (const o of held(s)) keep[o.k] = Math.max(0, (keep[o.k] || 0) - o.n);
-  for (const k of WORK) if (s.gear.weapon?.k !== k) keep[k] = Math.max(1, keep[k] || 0);
+  for (const k of WORK) if (s.gear.weapon?.k !== k && s.gear.quick?.k !== k) keep[k] = Math.max(1, keep[k] || 0);
   const away = (from, i, n, part = "bag") => {
     const o = from[i], rest = stow(s, o.k, n, o.w), gone = n - rest;
     if (gone) moved[o.k] = (moved[o.k] || 0) + gone;
@@ -115,7 +115,7 @@ export const where = (lack) => (lack.length > 1 ? "в рюкзаке и в ба�
 
 // ---------- before he leaves ----------
 // The tools for what he is after that lie on the shelves, and he has none of them with him.
-export const forgot = (s, tools = []) => tools.filter((k) => s.chest.some((o) => o?.k === k) && ![s.gear.weapon, ...s.bag.slice(0, slotCount(s))].some((o) => o?.k === k));
+export const forgot = (s, tools = []) => tools.filter((k) => s.chest.some((o) => o?.k === k) && ![s.gear.weapon, s.gear.quick, ...s.bag.slice(0, slotCount(s))].some((o) => o?.k === k));
 // Puts them into the backpack: the best one of several, and a handful of what is used up. Returns what found no room.
 export function carry(s, list) {
   return list.filter((k) => {

@@ -537,7 +537,7 @@ export function beast(kind) {
 }
 
 // Walk cycle, crouch, swing. act runs 0..1 through one attack.
-export function pose(r, { phase = 0, move = 0, crouch = 0, act = 0, idle = 0, undead = false, chop = false, aim = 0 }) {
+export function pose(r, { phase = 0, move = 0, crouch = 0, act = 0, left = 0, idle = 0, undead = false, chop = false, aim = 0 }) {
   const s = Math.sin(phase), breath = Math.sin(idle * 1.7) * 0.02;
   if (r.beast) {
     r.legs.forEach((l, i) => {
@@ -580,6 +580,14 @@ export function pose(r, { phase = 0, move = 0, crouch = 0, act = 0, idle = 0, un
       r.arms[0].low.rotation.set(-0.6 - Math.max(0, v) * 0.7, 0, 0);
     }
     twist += v * 0.55;
+    lean -= v * 0.2;
+  }
+  if (left > 0) {
+    // The same with his other hand.
+    const v = left < 0.38 ? left / 0.38 : left < 0.56 ? 1 - ((left - 0.38) / 0.18) * 1.75 : -0.75 * (1 - (left - 0.56) / 0.44);
+    r.arms[0].up.rotation.set(-1.25 - v * 1.05, 0, -0.1 + v * 0.2);
+    r.arms[0].low.rotation.set(-0.5 - Math.max(0, v) * 0.8, 0, 0);
+    twist -= v * 0.55;
     lean -= v * 0.2;
   }
   if (aim > 0) {

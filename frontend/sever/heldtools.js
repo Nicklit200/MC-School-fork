@@ -45,6 +45,7 @@ const bent = (n, line, x = 0) => line.map(([y, z, w, h], i) => { const a = line[
 // Something flat with one sharp side. Every row: [y, back, where the grinding begins, edge, half as thick as it is], y may be another one at the edge.
 const blade = (rows) => rows.map(([y, back, grind, edge, t, y2 = y, y3 = (y + y2) / 2]) => [[t * 0.8, y, back], [t, y3, grind], [0, y2, edge], [-t, y3, grind], [-t * 0.8, y, back]]);
 const ground = (flat, keen, spine = flat) => (_, i) => [flat, keen, keen, flat, spine][i];
+export { Cage, bent, ring, stem };
 // Darker just above and below some heights: there one thing sits on the other.
 const near = (...list) => ([, y]) => list.reduce((k, [at, reach, much = 0.4]) => k * (1 - much * max(0, 1 - abs(y - at) / reach)), 1);
 
