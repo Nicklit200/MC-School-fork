@@ -1,9 +1,11 @@
 /* Bicycle, motorcycle and car put together with his own hands, see rigview.js. The picture is drawn by the game, this is only what
-   stands above it: a name, the cross, the tray with the things, one line, and the sign for his thumb. */
-#rig { position: fixed; inset: 0; z-index: 12; color: #fff3dc; touch-action: none; overflow: hidden; cursor: grab; --tile: clamp(50px, calc((100vw - var(--sl) - var(--sr) - 62px) / 10), 64px); }
+   stands above it: a name, the cross, his inventory at the left edge, the small round signs below, one line, and the sign for his thumb.
+   --c: a cell of his inventory. --edge: where the column of it ends, and the picture begins. */
+#rig { position: fixed; inset: 0; z-index: 12; color: #fff3dc; touch-action: none; overflow: hidden; cursor: grab; --c: clamp(38px, 10.8vh, 50px); --edge: 190px; --mid: calc((var(--edge) + 100vw - var(--sr)) / 2); }
 #rig:active { cursor: grabbing; }
-/* The light of one lamp, dark where it does not reach. */
-#rig::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 66% 86% at 47% 42%, transparent 46%, #0b060470 86%, #0b0604c8 118%), linear-gradient(0deg, #0b0604d8, #0b060400 calc(var(--tile) * 1.7)); }
+/* The light of one lamp, dark where it does not reach. On the left, behind his things, it is darkest. */
+#rig::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, #0b0604e6, #0b0604b8 calc(var(--edge) * 0.72), #0b060400 calc(var(--edge) * 1.34)), radial-gradient(ellipse 62% 86% at 60% 46%, transparent 50%, #0b060470 88%, #0b0604c8 118%), linear-gradient(0deg, #0b0604a8, #0b060400 64px); transition: opacity 0.6s; }
+#rig.won::before { opacity: 0.55; }
 #rig .dark { position: absolute; inset: 0; background: #0d0906; pointer-events: none; animation: rigged 0.34s ease-out forwards; }
 #rig.out .dark { animation: rigout 0.36s ease-in forwards; }
 @keyframes rigged { to { opacity: 0; } }
@@ -12,66 +14,107 @@
 .rigging > :not(canvas, #rig, #toast, #rotate, #fade) { display: none !important; }
 .rigging #toast { bottom: auto; top: max(8px, var(--st)); }
 
-#rig header { position: absolute; left: calc(max(10px, var(--sl)) + 6px); top: calc(var(--st) + 8px); pointer-events: none; text-shadow: 0 1px 5px #000; }
-#rig h1 { font-size: 20px; line-height: 1.1; font-weight: 500; }
-#rig header small { display: block; margin-top: 1px; font-size: 14px; line-height: 1.2; color: #ffd36a; font-variant-numeric: tabular-nums; }
-/* The pin: what is missing for it stays on his screen. */
-#rig .keep { position: absolute; left: calc(max(10px, var(--sl)) + 4px); top: calc(var(--st) + 51px); }
-#rig .keep .pinner { position: relative; min-height: 32px; margin: 0; padding: 0 11px 0 7px; background: #140c0799; }
-#rig .keep .pinner::after { content: ""; position: absolute; inset: -6px -8px -8px; }
+#rig header { position: absolute; left: calc(max(10px, var(--sl)) + 2px); top: calc(var(--st) + 7px); pointer-events: none; text-shadow: 0 1px 5px #000; }
+#rig h1 { font-size: 19px; line-height: 1.1; font-weight: 500; white-space: nowrap; }
+#rig header small { display: block; margin-top: 1px; font-size: 13.5px; line-height: 1.2; color: #ffd36a; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* The pin: what is missing for it stays on his screen. Here it is only its sign, he knows it from the windows. */
+#rig .keep { position: absolute; left: calc(max(10px, var(--sl)) + var(--c) * 4 - 21px); top: calc(var(--st) + 11px); }
+#rig .keep .pinner { position: relative; width: 30px; height: 30px; min-height: 0; margin: 0; padding: 0; justify-content: center; border-radius: 50%; background: #140c0799; }
+#rig .keep .pinner span { display: none; }
+#rig .keep .pinner svg { width: 15px; height: 15px; }
+#rig .keep .pinner::after { content: ""; position: absolute; inset: -7px -8px; }
 #rig.won .keep { opacity: 0; pointer-events: none; transition: opacity 0.35s; }
 #rig .shut { position: absolute; z-index: 2; top: calc(var(--st) + 4px); right: max(calc(var(--sr) - 12px), 6px); width: 46px; height: 46px; border-radius: 50%; color: #f3e6cd; filter: drop-shadow(0 1px 3px #000c); }
 #rig .shut svg { width: 22px; height: 22px; }
 #rig .shut::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: #140c0780; z-index: -1; }
 
-/* The tray: one tile for each kind of thing. Lit when he has one, dark when not. */
-#rig nav { position: absolute; left: var(--sl); right: var(--sr); bottom: calc(var(--sb) * 0.6 + 6px); display: flex; justify-content: center; gap: 5px; }
-#rig nav button { position: relative; flex: none; width: var(--tile); height: calc(var(--tile) + 8px); padding: 2px 0 0; display: grid; justify-items: center; align-content: start; background: #17100cc4; border: 1px solid #ffffff14; border-radius: 4px; color: #a99c88; transition: background 0.2s, border-color 0.2s; }
-#rig nav .art { width: calc(var(--tile) - 6px); height: calc(var(--tile) - 12px); filter: brightness(0.42) saturate(0.35); transition: filter 0.25s; }
+/* His inventory: the cells of his bag, the pictures and the colours of the rare ones as he knows them, see rarity.css. */
+#rig .bag { position: absolute; left: calc(max(10px, var(--sl)) + 2px); top: calc(var(--st) + 47px); bottom: calc(var(--sb) * 0.4 + 5px); width: calc(var(--c) * 4 + 9px); transition: opacity 0.4s, transform 0.5s ease-in; }
+#rig .bag, #rig .bag * { touch-action: none; }
+#rig .rows { height: 100%; overflow: hidden; padding: 0 2px; margin: 0 -2px; }
+/* Where it goes on it fades. */
+#rig .rows.more { -webkit-mask: linear-gradient(0deg, transparent, #000 26px); mask: linear-gradient(0deg, transparent, #000 26px); }
+#rig .rows.less { -webkit-mask: linear-gradient(180deg, transparent, #000 26px); mask: linear-gradient(180deg, transparent, #000 26px); }
+#rig .rows.more.less { -webkit-mask: linear-gradient(180deg, transparent, #000 26px calc(100% - 26px), transparent); mask: linear-gradient(180deg, transparent, #000 26px calc(100% - 26px), transparent); }
+#rig .cells { grid-template-columns: repeat(4, var(--c)); gap: 3px; }
+/* The thin line: above it his backpack, below it what lies at home. */
+#rig .rows p { display: flex; align-items: center; gap: 5px; height: 15px; margin: 0; color: #ffe9c680; }
+#rig .rows p.shelf { height: 18px; }
+#rig .rows p::after { content: ""; flex: 1; height: 1px; background: #ffe9c630; }
+#rig .rows p svg { width: 11px; height: 11px; }
+#rig .cell { aspect-ratio: auto; height: var(--c); background-color: #17100cc4; transition: background-color 0.2s, border-color 0.2s; }
+#rig .cell .art { position: relative; margin: auto; transition: filter 0.2s, opacity 0.2s, transform 0.16s cubic-bezier(0.2, 1.5, 0.4, 1); }
+#rig .cell b { right: 3px; bottom: 1px; font-size: 12.5px; line-height: 1.15; font-variant-numeric: tabular-nums; }
 /* A little light behind each thing: black iron on black is seen by nobody. */
-#rig nav button::before { content: ""; position: absolute; left: 0; right: 0; top: 0; bottom: 16px; pointer-events: none; background: radial-gradient(circle at 50% 50%, #ffe9c638, transparent 66%); }
-#rig nav .art { position: relative; }
-#rig nav b { display: block; height: 16px; font-size: 13px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
-#rig nav b svg { width: 15px; height: 15px; color: #8fd06a; }
-#rig nav u { position: absolute; right: -3px; top: -6px; min-width: 20px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: #e0a62a; color: #1d1206; font-size: 12px; line-height: 17px; font-weight: 600; text-decoration: none; text-align: center; }
-#rig nav .lit { background: linear-gradient(#5a4316e0, #2c1f0ce0); border-color: #e8b23c; color: #ffe3a0; box-shadow: 0 0 12px #ffb63a52; animation: riglit 1.9s ease-in-out infinite; }
-#rig nav .lit .art, #rig nav .done .art { filter: none; }
-#rig nav .wait .art { filter: brightness(0.7) saturate(0.7); }
-#rig nav .done { background: #16211acc; border-color: #5f8a4a80; }
-#rig nav .done .art { opacity: 0.72; }
-#rig nav .bump { animation: rigbump 0.3s ease-out; }
-#rig nav .no { animation: rigno 0.3s ease-out; }
-#rig nav button:active { transform: scale(0.95); }
-#rig nav .out .art { opacity: 0.25; }
-#rig nav button { touch-action: none; }
-@keyframes riglit { 50% { box-shadow: 0 0 20px #ffc24a96; border-color: #ffdc86; } }
-@keyframes rigbump { 35% { transform: scale(1.14); } }
+#rig button.cell::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 50%, #ffe9c638, transparent 68%); }
+#rig .cell.fit { border-color: #e8b23cb8; box-shadow: inset 0 0 0 1px #ffd76a66, inset 0 -3px 0 rgb(var(--rare, 164 180 174) / 0.9), 0 0 9px #ffb63a40; animation: none; }
+/* Something else has to be there first. */
+#rig .cell.wait { border-color: #e8b23c4d; }
+#rig .cell.wait .art { filter: brightness(0.66) saturate(0.7); }
+#rig .cell.dim { background-image: none; box-shadow: none; animation: none; }
+#rig .cell.dim .art { filter: brightness(0.5) saturate(0.35); opacity: 0.62; }
+#rig .cell.dim b { opacity: 0.45; }
+#rig .cell.dim::before { opacity: 0.35; }
+#rig .cell.away .art { opacity: 0.2; }
+#rig button.cell.none { background-image: none; box-shadow: none; animation: none; }
+#rig button.cell.none > *, #rig button.cell.none::before { visibility: hidden; }
+#rig i.cell { opacity: 0.6; }
+/* He has touched it: it rises out of its cell, and its place glows. */
+#rig .cell.up { z-index: 1; border-color: #ffe39a; background-color: #5a4316d8; box-shadow: inset 0 0 0 1px #ffe39a, 0 0 16px #ffc24a9c; }
+#rig .cell.up .art { transform: translateY(-7px) scale(1.2); filter: drop-shadow(0 9px 5px #000c); }
+#rig .bump { animation: rigbump 0.32s ease-out; }
+#rig .no { animation: rigno 0.3s ease-out; }
+@keyframes rigbump { 35% { transform: scale(1.16); } }
 @keyframes rigno { 25% { transform: translateX(-4px); } 60% { transform: translateX(4px); } }
+/* What hangs on his finger, as long as it is over the column. */
+#rig .held { position: absolute; z-index: 3; left: 0; top: 0; opacity: 0; pointer-events: none; will-change: transform; }
+#rig .held .art { width: 100%; height: 100%; filter: drop-shadow(0 10px 7px #000b); }
+#rig.won .bag { opacity: 0; transform: translateX(-40px); pointer-events: none; }
 
-/* Motorcycle and car: first a card for every node with a thin line that shows how far it is, then the small parts of the one he stands before. */
-#rig nav [data-r="tile"], #rig nav .back { width: min(var(--tile), calc((100vw - var(--sl) - var(--sr) - 106px) / var(--n, 9) - 5px)); }
-#rig nav [data-r="tile"] b { white-space: nowrap; letter-spacing: -0.01em; }
-#rig nav .node s { position: absolute; left: 5px; right: 5px; bottom: 17px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, #e8b23c var(--u), #ffffff1c var(--u)); text-decoration: none; }
-#rig nav .node.done s { display: none; }
-#rig nav .node .art { filter: brightness(0.78) saturate(0.75); }
-#rig nav .node.lit .art, #rig nav .node.done .art { filter: none; }
-#rig nav .big b { font-size: 11px; color: #ffd98a; }
-#rig nav .back { min-width: 62px; display: grid; align-content: start; background: #241a11e0; border-color: #ffffff24; color: #f3e6cd; }
-#rig nav .back .art { filter: none; height: calc(var(--tile) - 22px); }
-#rig nav .back b { height: 25px; padding: 0 1px; display: grid; place-items: center; font-size: 10.5px; line-height: 11.5px; white-space: normal; letter-spacing: 0; }
-#rig nav .back i:not(.art) { position: absolute; left: 1px; top: 1px; width: 17px; height: 17px; display: grid; place-items: center; color: #ffd36a; transform: scaleX(-1); }
-#rig nav .back i svg { width: 15px; height: 15px; filter: drop-shadow(0 1px 2px #000); }
-/* Everything he has brought home, with one touch. It sits at the end of the tray. */
-#rig .all { position: absolute; z-index: 1; right: calc(var(--sr) + 8px); bottom: calc(var(--sb) * 0.6 + 6px); width: 88px; height: calc(var(--tile) + 8px); padding: 0 6px; background: linear-gradient(#a67c1c, #6d4f10); border: 1px solid #f0c04c; border-radius: 4px; color: #fff0c4; font-size: 14px; line-height: 1.15; font-weight: 500; }
+/* The signs: one for each kind of thing. An outline: missing, half full: some of it is on, full: done. */
+#rig .signs { position: absolute; left: var(--edge); right: var(--sr); bottom: calc(var(--sb) * 0.6 + 7px); display: flex; justify-content: center; align-items: center; gap: 6px; pointer-events: none; }
+#rig .signs button { position: relative; flex: none; width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 1.5px solid #ffe9c64d; background: #140c0780; pointer-events: auto; transition: border-color 0.2s, box-shadow 0.2s; }
+#rig .signs button::after { content: ""; position: absolute; inset: -12px -3px; }
+#rig .signs .art { width: 17px; height: 17px; margin: auto; filter: brightness(0.6) saturate(0.3); opacity: 0.6; }
+#rig .signs .own { border-color: #e8b23c; }
+#rig .signs .own .art { filter: none; opacity: 1; }
+#rig .signs .half { border-color: #e8b23c; background: linear-gradient(0deg, #b9861fd0 var(--u), #140c0780 0); }
+#rig .signs .half .art, #rig .signs .full .art { filter: none; opacity: 1; }
+#rig .signs .full { border-color: #8fc46e; background: #4d7a38; }
+#rig .signs .on { border-color: #ffe9b0; box-shadow: 0 0 0 2px #ffd76a80, 0 0 10px #ffc24a; }
+
+/* The nodes of motorcycle and car are what he works with: their signs are larger, and the edge of each shows how far it is. */
+#rig .signs .node { width: 32px; height: 32px; border: 0; background: radial-gradient(circle, #17100cf0 13px, transparent 13.5px), conic-gradient(#e8b23c var(--u), #ffe9c638 0); }
+#rig .signs .node::after { inset: -8px -3px; }
+#rig .signs .node .art { width: 23px; height: 23px; }
+#rig .signs .node.half .art { filter: brightness(0.85) saturate(0.8); }
+#rig .signs .node.lit .art { filter: none; opacity: 1; }
+#rig .signs .node.lit { box-shadow: 0 0 9px #ffb63a8c; }
+#rig .signs .node.full { background: radial-gradient(circle, #2c4a22 13px, transparent 13.5px), conic-gradient(#8fc46e 100%, #8fc46e 0); }
+/* Back to all of them, with the name of the one he stands before. */
+#rig .signs .back { width: auto; height: 26px; padding: 0 11px 0 5px; gap: 2px; border-radius: 13px; color: #f3e6cd; border-color: #ffe9c64d; background: #241a11e0; }
+#rig .signs .back svg { width: 15px; height: 15px; color: #ffd36a; transform: scaleX(-1); }
+#rig .signs .back b { font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+
+/* A ring of light where the magnet has caught it. */
+#rig .halo { position: absolute; width: var(--r); height: var(--r); margin: calc(var(--r) / -2) 0 0 calc(var(--r) / -2); border-radius: 50%; border: 2.5px solid #ffe9b0; box-shadow: 0 0 16px #ffc24ac0, inset 0 0 16px #ffc24a80; opacity: 0; pointer-events: none; }
+#rig .halo[hidden] { display: none; }
+#rig .halo.on { animation: rigring 0.5s ease-out; }
+@keyframes rigring { 0% { opacity: 0; transform: scale(1.25); } 25% { opacity: 1; } 100% { opacity: 0; transform: scale(0.35); } }
+
+/* Motorcycle and car: everything he has brought home, with one touch. */
+#rig .all { position: absolute; z-index: 1; right: calc(var(--sr) + 8px); bottom: calc(var(--sb) * 0.6 + 4px); height: 30px; padding: 0 10px; background: linear-gradient(#a67c1c, #6d4f10); border: 1px solid #f0c04c; border-radius: 15px; color: #fff0c4; font-size: 13px; line-height: 1; font-weight: 500; }
+#rig .all::after { content: ""; position: absolute; inset: -9px -6px -6px; }
 #rig .all[hidden] { display: none; }
 #rig .all:active { transform: scale(0.96); }
-#rig:has(.all) nav { right: calc(var(--sr) + 100px); }
 #rig.won .all { opacity: 0; pointer-events: none; transition: opacity 0.35s; }
 #rig header em { font-style: normal; color: #ffd36a; font-variant-numeric: tabular-nums; }
-#rig:has(.all) header small { font-size: 13.5px; color: #f0dcb4; }
+/* Where the next thing he lacks is found stands over the picture, his inventory begins right below the name. */
+#rig:has(.all) header small { position: fixed; left: calc(var(--edge) + 10px); top: calc(var(--st) + 11px); margin: 0; font-size: 13px; color: #f0dcb4; }
+#rig:has(.all) .bag { top: calc(var(--st) + 42px); }
 
-/* One short line over the tray, sometimes with a button that leads to where the thing is made. */
-#rig .line { position: absolute; left: 50%; bottom: calc(var(--sb) * 0.6 + var(--tile) + 24px); transform: translate(-50%, 8px); margin: 0; display: flex; align-items: center; gap: 12px; min-height: 30px; padding: 0 16px; background: #150d08e0; border-bottom: 2px solid #e8b23c; font-size: 15.5px; line-height: 1.2; white-space: nowrap; opacity: 0; transition: opacity 0.18s, transform 0.24s cubic-bezier(0.2, 1.3, 0.5, 1); pointer-events: none; }
+/* One short line over the signs, sometimes with a button that leads to where the thing is made. */
+#rig .line { position: absolute; left: var(--mid); bottom: calc(var(--sb) * 0.6 + 42px); transform: translate(-50%, 8px); margin: 0; display: flex; align-items: center; gap: 12px; min-height: 30px; padding: 0 16px; background: #150d08e0; border-bottom: 2px solid #e8b23c; font-size: 15.5px; line-height: 1.2; white-space: nowrap; opacity: 0; transition: opacity 0.18s, transform 0.24s cubic-bezier(0.2, 1.3, 0.5, 1); pointer-events: none; }
 #rig .line.on { opacity: 1; transform: translate(-50%, 0); }
 #rig .line button { height: 34px; margin: 4px -9px 4px 0; padding: 0 14px; background: #846412; border: 1px solid #e8b23c; color: #ffe39a; font-size: 14px; pointer-events: auto; position: relative; }
 #rig .line button::after { content: ""; position: absolute; inset: -8px -8px; }
@@ -88,11 +131,11 @@
 @keyframes rigway { 0% { translate: 0 calc(var(--way, 1) * -7px); opacity: 0.35; } 60% { opacity: 1; } 100% { translate: 0 calc(var(--way, 1) * 7px); opacity: 0.35; } }
 
 /* It is done. */
-#rig .won { position: absolute; left: 0; right: 0; bottom: calc(var(--sb) * 0.6 + 26px); text-align: center; font-size: 27px; font-weight: 500; color: #ffe3a4; text-shadow: 0 2px 10px #000, 0 0 24px #ff9a2a80; animation: rigwon 0.5s cubic-bezier(0.2, 1.4, 0.5, 1); }
+#rig .won { position: absolute; left: var(--sl); right: var(--sr); bottom: calc(var(--sb) * 0.6 + 26px); text-align: center; font-size: 27px; font-weight: 500; color: #ffe3a4; text-shadow: 0 2px 10px #000, 0 0 24px #ff9a2a80; animation: rigwon 0.5s cubic-bezier(0.2, 1.4, 0.5, 1); }
 #rig .won[hidden] { display: none; }
-#rig.won nav, #rig.won .shut, #rig.won .line, #rig.won header { opacity: 0; pointer-events: none; transition: opacity 0.35s; }
+#rig.won .signs, #rig.won .shut, #rig.won .line, #rig.won header { opacity: 0; pointer-events: none; transition: opacity 0.35s; }
 @keyframes rigwon { from { opacity: 0; transform: translateY(14px) scale(0.92); } }
-@media (prefers-reduced-motion: reduce) { #rig nav .lit, #rig .hint > i, #rig .hint > svg { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #rig .hint > i, #rig .hint > svg, #rig .halo.on { animation: none; } #rig .bag { transition: none; } }
 
 /* The nodes in the windows of garage and car: four in a row, gold where something fits, green what is complete. What is not is nothing bad. */
 .make .tiles.nodes { grid-template-columns: repeat(4, minmax(0, 1fr)); }

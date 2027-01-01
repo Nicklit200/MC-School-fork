@@ -13,6 +13,10 @@ more(({ tone, hiss, rnd, sfx, echo }) => {
     "rig-open"(t, v) { thud(t, 82, 0.4 * v, 0.2); hiss(t, 0.3, 520, 0.12 * v, { type: "lowpass", attack: 0.08 }); wood(t + 0.05, 176, 0.35 * v); tone(118, t + 0.08, 0.7, 0.02 * v, "sawtooth", sfx(), 0.12, 1.01); },
     "rig-take"(t, v) { ring(t, [1320, 2110, 3170], 0.07, 0.04 * v); hiss(t, 0.09, 1900, 0.13 * v, { attack: 0.02, bend: 1.5 }); },
     "rig-fly"(t, v) { hiss(t, 0.42, 620, 0.17 * v, { attack: 0.16, bend: 2.5, q: 0.8 }); },
+    // The magnet has it: a short dry click with a little body, and softer when it is pulled off again. Then it slides into its slot.
+    "rig-snap"(t, v) { thud(t, 168, 0.42 * v, 0.06); tone(1720, t, 0.022, 0.085 * v, "square", sfx(), 0.001, 0.62); hiss(t, 0.016, 3600, 0.34 * v, { q: 1.6 }); ring(t + 0.012, [2093, 3136], 0.11, 0.04 * v, true); },
+    "rig-loose"(t, v) { thud(t, 120, 0.3 * v, 0.05); tone(820, t, 0.03, 0.05 * v, "triangle", sfx(), 0.001, 0.7); },
+    "rig-slide"(t, v) { hiss(t, 0.2, 1050, 0.2 * v, { attack: 0.05, bend: 1.7, q: 1 }); tone(240, t, 0.18, 0.02 * v, "sawtooth", sfx(), 0.05, 1.25); },
     // The frame goes into the clamp, and the clamp shuts.
     "rig-frame"(t, v) { thud(t, 96, 0.7 * v, 0.2); ring(t, [392, 622, 988, 1571, 2490], 0.5, 0.075 * v, true); hiss(t, 0.05, 1500, 0.5 * v, { wet: 0.2 }); for (let i = 0; i < 4; i++) { tone(1500 + i * 130, t + 0.2 + i * 0.05, 0.022, 0.06 * v, "square", sfx(), 0.001, 0.7); hiss(t + 0.2 + i * 0.05, 0.014, 4200, 0.2 * v); } ring(t + 0.42, [1180, 1870], 0.1, 0.07 * v); },
     // It jumps into its slot and runs on, ticking.

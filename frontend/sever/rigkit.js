@@ -54,15 +54,18 @@ let skins = null;
 export const skin = () => (skins ??= { chrome: shiny(orb(chrome), 2.1, 0.7), paint: shiny(orb(lacquer), 3.1, 0.85), cast: shiny(orb(cast), 1.12, 0.3) });
 
 // ---------- what is missing ----------
+// k: how bright, h: how warm. The place for what he has in his hand just now glows like gold.
 export const GHOST = new T.ShaderMaterial({
-  transparent: true, depthWrite: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2, uniforms: { t: { value: 0 }, k: { value: 1 } },
+  transparent: true, depthWrite: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2, uniforms: { t: { value: 0 }, k: { value: 1 }, h: { value: 0 } },
   vertexShader: `varying vec3 n, v, p; void main() { vec4 a = vec4(position, 1.); vec3 b = normal;
     #ifdef USE_INSTANCING
     a = instanceMatrix * a; b = mat3(instanceMatrix) * b;
     #endif
     vec4 w = modelMatrix * a, q = viewMatrix * w; p = w.xyz; n = normalMatrix * b; v = -q.xyz; gl_Position = projectionMatrix * q; }`,
-  fragmentShader: "uniform float t, k; varying vec3 n, v, p; void main() { vec3 N = normalize(n); float f = pow(1. - abs(dot(N, normalize(v))), 1.7), up = max(0., N.y), line = smoothstep(.93, 1., fract(p.y * 1.4 - t * .16)); gl_FragColor = vec4(mix(vec3(.24, .6, .82), vec3(.78, .95, 1.), clamp(f + up * .3 + line * .7, 0., 1.)), (.2 + f * .5 + up * .1 + line * .16) * k); }",
+  fragmentShader: "uniform float t, k, h; varying vec3 n, v, p; void main() { vec3 N = normalize(n); float f = pow(1. - abs(dot(N, normalize(v))), 1.7), up = max(0., N.y), line = smoothstep(.93, 1., fract(p.y * 1.4 - t * .16)); gl_FragColor = vec4(mix(mix(vec3(.24, .6, .82), vec3(1., .6, .14), h), mix(vec3(.78, .95, 1.), vec3(1., .92, .66), h), clamp(f + up * .3 + line * .7, 0., 1.)), (.2 + f * .5 + up * .1 + line * .16) * k); }",
 });
+// The same pale shape, brighter, warmer or fainter than the others. What is faint hides nothing that glows behind it.
+export const pale = (k, h = 0) => Object.assign(GHOST.clone(), { depthWrite: k >= 1, uniforms: { t: GHOST.uniforms.t, k: { value: k }, h: { value: h } } });
 
 // ---------- drawing ----------
 // Things that are drawn in the same way as others.
