@@ -48,14 +48,15 @@ function fabric() {
 // ---------- a body ----------
 const v = new T.Vector3(), n = new T.Vector3(), o = new T.Vector3(), c = new T.Color();
 // who: { lady, wear: { skin, body, legs, feet, head, hair, hands ...: name }, dye: { skin, body, ...: colour, or [colour, how much it shines] }, torn:
-// { body, legs, feet, head: 1 or 2 }, shirt: what is below, size: { torso: [across, up, deep], ... }, more: { name: [joint, x, y, z] }, a joint of his
+// { body, legs, feet, head: 1 or 2 }, shirt: what is below, size: { torso: [across, up, deep], ... }, low for
+// both arms, low0 only for the one on the side of -x, more: { name: [joint, x, y, z] }, a joint of his
 // own, on one of the usual ones or on one named before it, hang: { head: [joint, x, y, z] }: his head sits somewhere else, on a long neck }.
 function make(who) {
   const words = new Set([who.lady ? "sex:lady" : "sex:man", ...Object.entries(who.wear).flatMap(([slot, k]) => [k].flat().map((k) => slot + ":" + k))]);
   for (const slot of ["body", "legs", "feet", "head", "hair", "hands"]) if (!who.wear[slot]) words.add(slot + ":none");
   const worn = kit.list.filter((p) => fits(p.on, words)), pos = kit.pos[who.lady ? 1 : 0], nor = kit.nor[who.lady ? 1 : 0];
   // Where his joints are with his measures: everything hangs on the one before it.
-  const size = JOINTS.map((_, i) => who.size?.[NAME[i]] || [1, 1, 1]), at = JOINTS.map(([, , ...p]) => p), to = [];
+  const size = JOINTS.map(([name], i) => who.size?.[name] || who.size?.[NAME[i]] || [1, 1, 1]), at = JOINTS.map(([, , ...p]) => p), to = [];
   JOINTS.forEach(([, on], i) => (to[i] = on < 0 ? [at[i][0], at[i][1], at[i][2]] : at[i].map((q, k) => to[on][k] + (q - at[on][k]) * size[on][k])));
   // With longer legs he stands higher.
   const sole = to[10][1] - at[10][1] * size[10][1];
