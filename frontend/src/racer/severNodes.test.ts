@@ -525,6 +525,8 @@ describe('Sever nodes in the game', () => {
     expect([some > bare, all > some, meshes < 12]).toEqual([true, true, true])
     // He has been out, and something in his backpack fits.
     s.step = STEPS.findIndex((v: any) => v.tasks[0].key === 'horde')
+    // With the dead at his door the card would wait until they are gone: severSiege.
+    s.siege = false
     s.zone = 1
     s.bag[0] = { k: 'gasket', n: 5 }; s.bag[1] = { k: 'plank', n: 2 }
     g.arrive(0)
