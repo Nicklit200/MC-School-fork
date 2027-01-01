@@ -26,7 +26,8 @@ export function createSpill(g) {
   let said = 0, clock = 0, discs = null, rays = null;
   const wipe = (q) => { q.g.removeFromParent(); q.body.traverse((m) => { if (m.isMesh) m.geometry.dispose(); }); };
   const put = (m, q, wide, tall, glow) => { const n = m.count; if (n >= MANY) return; m.count++; m.setMatrixAt(n, M.makeScale(wide, tall, wide).setPosition(q.x, q.y + 0.03, q.z)); m.setColorAt(n, C.copy(HUES[q.rare]).multiplyScalar(glow)); };
-  // Around him, where somebody can stand: the nearest free place, or at his feet.
+  // Around him, where somebody can stand: the nearest free place, or at his feet. toss: who falls outside of the fence, see siegers.js,
+  // leaves it on this side of it.
   function place(c, i) {
     const a0 = random() * 7;
     for (const r of [1.05, 0.85, 1.3, 0.6, 0.35]) for (let j = 0; j < 6; j++) { const a = a0 + i * 2.4 + j, x = c.x + sin(a) * r, z = c.z + cos(a) * r; if (!g.blocked(x, z, 0.16, c.l)) return [x, z]; }
@@ -36,7 +37,7 @@ export function createSpill(g) {
     if (!discs) { discs = lights(flat(), spot()); rays = lights(high(), ray()); g.scene.add(discs, rays); }
     c.store.list.forEach((o, i) => {
       if (!o) return;
-      const [x, z] = place(c, all.length), y = g.floor(x, z, c.l), body = unpack(laid([[o, 0, 0, 0]]), [Infinity]), root = new T.Group();
+      const [x, z] = place(c.toss || c, all.length), y = g.floor(x, z, c.l), body = unpack(laid([[o, 0, 0, 0]]), [Infinity]), root = new T.Group();
       body.scale.setScalar(SIZE);
       root.add(body);
       root.position.set(x, y, z);

@@ -66,7 +66,8 @@ describe('Sever settlement in the game', () => {
   // People at home, with this on the shelves.
   const yard = (who: string[], food: Record<string, number> = {}, built: object[] = [], at = [3.2, 9.6]) => {
     if (g.panel.mode) g.panel.close(true)
-    Object.assign(s, { zone: 0, wave: 0, folk: Object.fromEntries(who.map((k) => [k, { x: HOMES[k][0], z: HOMES[k][1], t: -9999, rot: 0 }])), built: [{ t: 'bench', x: -3, z: 5, rot: 0 }, { t: 'furnace', x: -8.5, z: 1.5, rot: 0 }, ...built.map((b) => ({ ...b }))], follow: null, chest: Array(30).fill(null), buff: null })
+    // siege: none of the dead waits at his house when he comes home, see severSiege.test.ts.
+    Object.assign(s, { zone: 0, wave: 0, siege: false, folk: Object.fromEntries(who.map((k) => [k, { x: HOMES[k][0], z: HOMES[k][1], t: -9999, rot: 0 }])), built: [{ t: 'bench', x: -3, z: 5, rot: 0 }, { t: 'furnace', x: -8.5, z: 1.5, rot: 0 }, ...built.map((b) => ({ ...b }))], follow: null, chest: Array(30).fill(null), buff: null })
     for (const [k, n] of Object.entries(food)) for (let r = n; r > 0; r -= 10) s.chest[s.chest.findIndex((o: any) => !o)] = { k, n: Math.min(10, r) }
     delete s.village
     // Everybody has a room of his own in the great house.

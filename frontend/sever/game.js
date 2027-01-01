@@ -83,6 +83,7 @@ import { ARRIVE, DOOR, RECOVER } from "./plot.js";
 import * as labor from "./labor.js";
 import { HIGH, createToil } from "./toil.js";
 import { createKinds, recruits } from "./kinds.js";
+import { createSiege } from "./siegers.js";
 import { createCars, spot as beside2 } from "./cars.js";
 import { createSaddle } from "./saddle.js";
 import * as gear from "./outfit.js";
@@ -571,6 +572,7 @@ function load(arrive, keep) {
   if (arrive) attend();
   floorY = world.floor(s.x, s.z, s.l || 0);
   if (s.wave) spawnWave();
+  siege.enter();
   life.start();
   // Whoever sits on something stays where that is.
   if (!taken2()) unstick(s);
@@ -762,6 +764,8 @@ function arrive(i, spot = null) {
   // What the masters could do until now they have done with what was there: what he brings comes after that.
   mastered(works.work(s));
   happening.leave();
+  // While he was away some of the dead have come to his house, see siege.js.
+  siege.trip(i);
   s.zone = i;
   s.l = 0;
   s.open = {};
@@ -801,10 +805,12 @@ function arrive(i, spot = null) {
   paused = false;
   // The card of what he brought says that he is home.
   if (got?.moved.length || got?.lack.length || got?.from.length) $("banner").className = "";
-  else banner(ZONES[i].risk, woodOf(s, i));
+  else if (!siege.on) banner(ZONES[i].risk, woodOf(s, i));
   event("zone:" + i);
   // The pistol broke in the fog.
-  if (got) brought(got);
+  // With the dead at his door he reads it when they are gone.
+  const tell = () => (siege.near(9) ? later.push({ t: 0.6, then: tell }) : !s.zone && brought(got));
+  if (got) tell();
   laden = i ? 0 : 0.45;
   if (garden.length) setTimeout(() => speak(BUILDS[garden[0]].name + ". Пусть стоит в саду."), 2600);
   if (!i && s.ready) { const v = s.ready; delete s.ready; gainXp(30 + v.to * 15); if (!got) setTimeout(() => speak(site.told(v) + "."), 2600); }
@@ -864,9 +870,10 @@ const hidden = (f) => !!f.den && !f.den.open;
 const SCENT = 9;
 function noise(r, at = s, soft = r) {
   if (r) kinds.heard(r, at);
+  siege.heard(Math.max(r, soft), at);
   for (const f of foes) {
     const keen = f.spec.ear && !f.busy && !f.lured && !hidden(f) ? soft * f.spec.ear : 0, d = dist(f, at);
-    if (f.sleep || f.alert || f.deaf || d > Math.max(keen, patrol.deaf(f) ? Math.min(r, 2.4) : f.busy ? r * EAR : r) || kinds.stays(f)) continue;
+    if (f.sleep || f.alert || f.deaf || d > Math.max(keen, patrol.deaf(f) ? Math.min(r, 2.4) : f.busy ? r * EAR : r) || kinds.stays(f) || siege.blind(f)) continue;
     if (hidden(f)) { f.knock ||= 0.3 + Math.random() * 1.2; continue; }
     f.alert = true;
     f.calm = 0;
@@ -941,7 +948,7 @@ let laden = 0;
 function unpack(dt) {
   if (s.zone) return void (laden = 0);
   // A room that is just growing is looked at first, and nobody is held up while he gets into his car.
-  if (s.wave || combat > 0 || job || placing || mate || panel.mode || s.riding || runner || bubble.busy || growth.busy || moment.on || workshop.busy || base.on || cars.busy || saddle.busy) return void (laden = 0.45);
+  if (s.wave || combat > 0 || job || placing || mate || panel.mode || s.riding || runner || bubble.busy || growth.busy || moment.on || workshop.busy || base.on || cars.busy || saddle.busy || siege.near(9)) return void (laden = 0.45);
   if ((laden -= dt) > 0) return;
   laden = 0;
   if (s.count["open:chest"] && spoils(s).length) panel.open("stock", { home: true, onClose: () => changed() });
@@ -1128,7 +1135,7 @@ function ambush(o, n, hard) {
 const lately = {};
 function chores() {
   unroll();
-  const quiet = !paused && !s.wave && combat <= 0 && !job && !placing && !s.zone && !mate;
+  const quiet = !paused && !s.wave && combat <= 0 && !job && !placing && !s.zone && !mate && !siege.near(12);
   if (!quiet) homeAt = clock;
   // A guest wants to know where he may sleep. First the hero looks around.
   // Nobody asks him anything under a card or a title, or the plate with the buttons would lie below it or run away from his thumb.
@@ -1190,13 +1197,15 @@ function removeCorpse(c) {
 const weapon = (hand = "weapon") => (wields(s.gear[hand]?.k) && ITEMS[s.gear[hand].k]) || { dmg: 8, rate: 0.5, reach: 1.45 };
 // With nothing in the first hand he strikes with what the other one has.
 const striker = (hand) => (hand === "weapon" && !s.gear.weapon && wields(s.gear.quick?.k) && !powered(s.gear.quick.k) ? "quick" : hand);
+// Through a slit goes a spear. Who hangs at the bars of his fence is reached with more than that.
+const slit = (f, k) => k === "spear" || siege.through(f, k);
 function closestFoe(range, k = s.gear.weapon?.k) {
   let best = null, bd = range;
   for (const f of foes) {
     if (f.sleep || hidden(f) || f.hp <= 0) continue;
     const d = dist(f) - f.spec.size * 0.25 - (f === swingAt ? 0.4 : 0) + (f.spec.timid ? 0.8 : 0);
     // In rooms the nearest one is often behind a wall while another stands right here.
-    if (d < bd && !(world.place && world.between(s, f, k === "spear"))) { bd = d; best = f; }
+    if (d < bd && !(world.place && world.between(s, f, slit(f, k)))) { bd = d; best = f; }
   }
   return best;
 }
@@ -1224,7 +1233,7 @@ function strike() {
   const own = s.gear[fist], k1 = own?.k, w = weapon(fist), f = swingAt && foes.includes(swingAt) ? swingAt : closestFoe(w.reach, k1);
   if (!f || dist(f) > w.reach + f.spec.size * 0.45) return;
   // A spear fits through a slit, everything else stops at the wall.
-  if (world.between(s, f, k1 === "spear")) return play("clang");
+  if (world.between(s, f, slit(f, k1))) return play("clang");
   // A master of close combat: every fourth blow of a held button is a heavy one.
   combo++;
   const mighty = skill.mighty(s) && combo > 0 && combo % 4 === 0, faint = skill.limp(s, k1);
@@ -1236,6 +1245,7 @@ function strike() {
   f.alert = true;
   f.calm = 0;
   f.flash = 0.16;
+  siege.hit(f);
   // A blow hurts him, it does not hold him up: he comes on and strikes back all the same, and sooner than he would have. Whoever does
   // not want to be hit has to roll away. Only one out of the dark or with the whole weight throws him back.
   const full = (mighty || stealth) && !isBoss(f) && !isBig(f), d = Math.max(0.2, dist(f)), k = isBoss(f) ? 0.8 : isBig(f) ? 1 : full ? 3.6 : 1;
@@ -1411,6 +1421,7 @@ function kill(f) {
   scene.add(c.stain);
   corpses.push(c);
   // Meat and hides are work for a knife, everything else jumps out of his pockets.
+  siege.fell(f, c);
   if (!f.spec.animal) spill.drop(c);
   // Whoever has nothing on him does not lie about for long.
   if (!c.store.list.some(Boolean)) { c.empty = true; c.age = 1e3 - 25; }
@@ -1517,6 +1528,7 @@ function perish(out) {
   const who = mate, lost = afterDeath(s, out);
   reserve = [];
   if (!out) saddle.forget();
+  siege.faint();
   carried(s);
   bound();
   if (out) fallen(s);
@@ -1611,7 +1623,8 @@ function siren() {
 // Interacting. Boxes with loot count too, emptied ones and bare corpses do not.
 const actionable = (o) => !o.empty && !o.hid && (o.deed ? circuit.on(o) : o.t === "car" || o.t === "saddle" || !!o.piece || (!!o.leads && !!den.o?.node) || o.t === "door" || o.who || o.t === "find" || o.node || o.store || o.loot || torn(o) || ["fire", "well", "bench", "radio", "corpse", "furnace", "saw", "gunbench", "siren", "print", "friend", "stove", "sofa", "board", "mine", "garage", "carbay", "wreck", "pot", "patrol", "field", "coop", "site", "rig", ...works.HALLS].includes(o.t) || (o.t === "mate" && o.down));
 // A piece of the fence that wants to be mended, or what is left of one.
-const torn = (o) => !!o.ruin || (isFort(o.built) && o.built.hp < fortHp(o.built, s) - 0.5);
+// As long as the dead hang at it his hand is not asked to mend every scratch.
+const torn = (o) => !!o.ruin || (isFort(o.built) && o.built.hp < fortHp(o.built, s) * (siege.crowds(o) ? 0.8 : 1) - 0.5);
 // In the garage his hand means the workbench, or he could not get at anything that stands in there.
 const reachOf = (o) => o.desk ? reachOf(o.desk) : (o.ruin ? 1.7 : o.t === "fire" ? 2.2 : o.node && !o.node.tool && !o.loot && !o.sill ? 1.35 : (o.hw ? Math.max(o.hw, o.hd) : o.r * (o.size || 1)) + 1.15);
 const gap = (o) => o.t === "saddle" ? o.gap : o.desk ? gap(o.desk) : (o.sill ? dist(o.sill) + Math.max(o.hw, o.hd) + 0.15 : apart(o, s)) + (o.sill ? 0 : o.hw ? Math.hypot(Math.max(0, Math.abs(s.x - o.x) - o.hw), Math.max(0, Math.abs(s.z - o.z) - o.hd)) + Math.max(o.hw, o.hd) : dist(o));
@@ -2173,7 +2186,7 @@ function upwards() {
   const l = s.l || 0, next = l < 0 ? l + 1 : l - 1, all = world.place?.stairs.filter((f) => (f.a === l && f.b === next) || (f.b === l && f.a === next)).map((f) => world.ends(f, l)[0]) || [];
   return circuit.exit() || (all.length ? { ...all.reduce((a, p) => (Math.hypot(p.x - s.x, p.z - s.z) < Math.hypot(a.x - s.x, a.z - s.z) ? p : a)), l } : undefined);
 }
-const hunted = (far) => foes.some((f) => f.alert && !f.sleep && !hidden(f) && !f.spec.timid && dist(f) < far);
+const hunted = (far) => siege.near(far) || foes.some((f) => f.alert && !f.sleep && !hidden(f) && !f.spec.timid && dist(f) < far);
 function place(t) {
   if (paused || away) return;
   if (s.zone) return fail("Строить можно только дома");
@@ -2445,11 +2458,18 @@ const circuit = createCircuits(Object.setPrototypeOf({
 const life = createLife({
   s, scene, play, burst, get world() { return world; }, get foes() { return foes; }, clock: () => clock, called: () => bubble.speaker || way?.o, usable: actionable, take: (o) => plots.take(o),
   site: () => scaffold,
+  // The dead are in the yard: whoever does not fight hides. Behind a whole fence they go on with their work.
+  danger: () => siege.alarm || foes.some((f) => f.alert && !f.sleep && !f.spec.timid && !f.siege),
   point: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; },
   // Nobody chats into a fight, or into something he has to read.
   calm: () => !s.wave && combat <= 0 && !bubble.busy && !$("toast").className && !$("banner").className && !document.querySelector(".brought"),
 
 });
+
+// The dead at his own house, see siegers.js.
+const siege = createSiege(Object.setPrototypeOf({
+  damage, hitWall, gauge, people: () => life.list, get gone() { return paused; }, get rolls() { return !!roll; }, get hides() { return cars.hides; }, get front() { return cars.front; },
+}, helpers));
 
 // What the people of the settlement eat and how they feel about it, see village.js and settle.js.
 // Orders in the big buildings, see orders.js.
@@ -2690,7 +2710,7 @@ const passBy = (o, sec = 25) => { if (o) { o.skip = clock + sec; o.vain = (o.vai
 function advanceAuto() {
   // Danger first, then loot, then whatever the bag and tools allow.
   const f = closestFoe(4.2);
-  if (f && !f.spec.timid && (f.alert || dist(f) < 2.4)) {
+  if (f && !f.spec.timid && (f.alert || dist(f) < 2.4) && !(siege.pressed(f) && dist(f) > weapon().reach + 0.3)) {
     // Nothing left to heal him with, and they strike hard: from here on he needs his own hands, and room to roll away.
     if (s.hp < maxHp(s) * 0.4) { if (cure()) heal(); else if (s.hp < maxHp(s) * 0.3) { setAuto(false); return fail("Мало здоровья: бейте и уходите сами"); } }
     // With the saw he fights only himself. In automatic mode he takes what he had before.
@@ -2980,14 +3000,17 @@ function moveFoe(f, dt) {
   const place = s.zone ? world.place : null;
   if (place && !watch(f, dt)) return;
   if (f.low) return den.creep(f, dt);
-  const { spec } = f, prey = mate ? ally.prey(f, mate) : s, d = (prey === s ? cars.reach(f) : null) ?? dist(f, prey), rad = Math.min(0.27, 0.26 * spec.size) * (f.squeeze > 0 ? 0.3 : 1);
+  // At his own house a door is a wall for those who have come there, see siegers.js.
+  const kin = f.siege ? "dead" : "foe";
+  if (f.siege) siege.mind(f, dt);
+  const { spec } = f, prey = siege.prey(f) || (mate ? ally.prey(f, mate) : s), d = (prey === s ? cars.reach(f) : null) ?? dist(f, prey), rad = Math.min(0.27, 0.26 * spec.size) * (f.squeeze > 0 ? 0.3 : 1);
   f.idle += dt;
   f.wait -= dt * (f.rush || 1);
   // Thin until the whole body fits again: whoever is inside a wall would just walk on through it.
-  if (f.squeeze > 0 && (f.squeeze -= dt) <= 0 && world.blocked(f.x, f.z, Math.min(0.27, 0.26 * spec.size) * 0.9, "foe", f.l || 0)) f.squeeze = 0.2;
+  if (f.squeeze > 0 && (f.squeeze -= dt) <= 0 && world.blocked(f.x, f.z, Math.min(0.27, 0.26 * spec.size) * 0.9, kin, f.l || 0)) f.squeeze = 0.2;
   if (f.flash > 0) f.flash -= dt;
   const kick = Math.hypot(f.push.x, f.push.z);
-  if (kick > 0.05) { slide(f, f.push.x * dt, f.push.z * dt, rad, "foe"); f.push.x *= 1 - Math.min(1, dt * 7); f.push.z *= 1 - Math.min(1, dt * 7); }
+  if (kick > 0.05) { slide(f, f.push.x * dt, f.push.z * dt, rad, kin); f.push.x *= 1 - Math.min(1, dt * 7); f.push.z *= 1 - Math.min(1, dt * 7); }
   if (f.sleep) {
     pose(f.rig, { idle: 0, crouch: 0 });
     f.g.rotation.set(-1.45, 0.9, 0, "YXZ");
@@ -3008,7 +3031,7 @@ function moveFoe(f, dt) {
   if (!f.alert) {
     // Whoever beats against a wall has eyes for nothing else, and nobody disturbs two who speak with each other.
     const behind = f.busy || Math.cos(Math.atan2(s.x - f.x, s.z - f.z) - f.dir) < -0.15, range = patrol.eyes(f) ?? spec.sight * (f.busy ? HEED : 1) * (sneaking ? (behind ? 0.2 : 0.45) : behind ? 0.7 : 1);
-    if (!invite.lull && !cars.hides && (heard ?? (place ? spotted(f, d, range, dt) : d < range && (!world.inHouse(f.x, f.z) || d < 4.6 || world.inHouse(s.x, s.z))))) {
+    if (!invite.lull && !cars.hides && !siege.blind(f) && (heard ?? (place ? spotted(f, d, range, dt) : d < range && (!world.inHouse(f.x, f.z) || d < 4.6 || world.inHouse(s.x, s.z))))) {
       f.alert = true;
       if (!spec.timid) { play(isBoss(f) ? "roar" : spec.animal ? "wolf" : "attack", 1); float(f, "!", "spot"); }
     }
@@ -3023,7 +3046,7 @@ function moveFoe(f, dt) {
   // Some do what only their kind does, see kinds.js.
   const own = kinds.act(f, dt, d, prey);
   if (paused) return;
-  let go = own?.go || null, speed = (own?.speed ?? spec.speed) * (f.alert ? f.rage || 1 : 1) * (f.rush || 1) * kinds.pace(f, dt);
+  let go = own?.go || null, speed = (own?.speed ?? spec.speed) * (f.alert ? f.rage || 1 : 1) * (f.rush || 1) * kinds.pace(f, dt) * siege.pace(f);
   if (own) f.aim = 0;
   else if (f.stun > 0) { f.stun -= dt; f.aim = 0; }
   else if (f.act > 0) {
@@ -3032,7 +3055,7 @@ function moveFoe(f, dt) {
     if (!f.done && f.act > 0.5) {
       f.done = true;
       if (f.at) { if (f.at.m) cars.bang(f, f.at); else if (s.built.includes(f.at)) hitWall(f.at, spec.hit); }
-      else if (d < 1.5 * spec.size + 0.25 && !(place && world.between(f, prey))) { const hit = spec.hit * (f.fury || 1); if (prey !== s) ally.hurt(mate, hit); else if (cars.hides) cars.bang(f); else kinds.lands(f, damage(hit, spec.name.toLowerCase(), f)); if (paused) return; }
+      else if (d < 1.5 * spec.size + 0.25 && !(place && world.between(f, prey))) { const hit = spec.hit * (f.fury || 1); if (prey !== s) (prey.guard ? siege.hurt(prey, hit) : ally.hurt(mate, hit)); else if (cars.hides) cars.bang(f); else kinds.lands(f, damage(hit, spec.name.toLowerCase(), f)); if (paused) return; }
       else play("swing");
     }
     // He throws himself forward with it: a step back is not enough to get away.
@@ -3068,9 +3091,9 @@ function moveFoe(f, dt) {
         // On another storey of the house: to the stairs first.
         const l = f.l || 0, other = l !== (prey.l || 0);
         let clear = !other;
-        for (let i = 0.4; i < d - 0.5 && clear; i += 0.4) clear = !world.blocked(f.x + ((prey.x - f.x) / d) * i, f.z + ((prey.z - f.z) / d) * i, rad, "foe", l);
-        const cutOff = !clear && !l && !world.joined(f, other ? world.lead(f, prey) : prey);
-        f.way = clear || cutOff ? null : world.path(f, prey, 30000, "foe");
+        for (let i = 0.4; i < d - 0.5 && clear; i += 0.4) clear = !world.blocked(f.x + ((prey.x - f.x) / d) * i, f.z + ((prey.z - f.z) / d) * i, rad, kin, l);
+        const cutOff = !clear && !l && !world.joined(f, other ? world.lead(f, prey) : prey, kin);
+        f.way = clear || cutOff ? null : world.path(f, prey, 30000, kin);
         // Barricaded in: go for the nearest wall the player built.
         f.shut = cutOff;
         // Walls in the way are torn down rather than walked around for long.
@@ -3079,7 +3102,7 @@ function moveFoe(f, dt) {
           const b = world.between(f, prey), long = f.way?.length > d * 3.2 + 10;
           if (isFort(b?.built) && (f.shut || (isWave(f) && long))) f.wall = b;
           else if (f.shut) f.wall = world.objects.filter((o) => isFort(o.built)).reduce((a, o) => (!a || dist(o, f) + dist(o) < dist(a, f) + dist(a) ? o : a), null);
-          if (f.wall) f.way = world.path(f, f.wall, 6000, "foe");
+          if (f.wall) f.way = world.path(f, f.wall, 6000, kin);
         }
       }
       while (f.way?.length && Math.hypot(f.way[0].x - f.x, f.way[0].z - f.z) < 0.3) f.way.shift();
@@ -3093,6 +3116,9 @@ function moveFoe(f, dt) {
         }
       }
     }
+  } else if (f.siege) {
+    // At the door of his house, or at his fence, see siegers.js.
+    [go, speed] = siege.lead(f, dt);
   } else if (f.lured) {
     // One of the crowd before the shop: to the siren, or back to the window.
     [go, speed] = patrol.lead(f, dt);
@@ -3125,10 +3151,11 @@ function moveFoe(f, dt) {
   if (go) {
     const turn = Math.atan2(go[0], go[1]) - f.dir;
     f.dir += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 7);
-    for (const o of foes) if (o !== f && !o.sleep) { const q = dist(o, f); if (q < 0.75 && q > 0.01) { go[0] += ((f.x - o.x) / q) * 0.7; go[1] += ((f.z - o.z) / q) * 0.7; } }
+    const room2 = siege.room(f);
+    for (const o of foes) if (o !== f && !o.sleep) { const q = dist(o, f); if (q < room2 && q > 0.01) { go[0] += ((f.x - o.x) / q) * 0.7; go[1] += ((f.z - o.z) / q) * 0.7; } }
     const k = Math.min(1, 1 / Math.hypot(go[0], go[1]));
     const fx = f.x, fz = f.z;
-    slide(f, go[0] * k * speed * dt, go[1] * k * speed * dt, rad, "foe");
+    slide(f, go[0] * k * speed * dt, go[1] * k * speed * dt, rad, kin);
     // At home there are stairs as well, in the finished house.
     world.place?.step(f);
     // Caught on a corner: slip through as a thinner body for a moment.
@@ -3142,6 +3169,7 @@ function moveFoe(f, dt) {
   f.g.position.set(f.x, foot(f), f.z);
   f.g.rotation.set(f.flash > 0 ? -f.flash * 1.1 : 0, f.dir, 0, "YXZ");
   kinds.stand(f, dt);
+  if (f.siege) siege.stand(f, dt);
 }
 function hitWall(b, n) {
   const o = world.objects.find((v) => v.built === b);
@@ -3632,6 +3660,8 @@ function radar() {
   // Whoever knocks can be seen as well: rings go out from him.
   if (den.wave) { const [x, y] = pinned(spot(den.o)); for (const u of [den.wave, den.wave - 0.28, den.wave - 0.56]) if (u > 0) { c.strokeStyle = "rgba(143,232,180," + 0.9 * (1 - u) + ")"; c.lineWidth = 4; c.beginPath(); c.arc(x, y, 12 + u * 34, 0, 7); c.stroke(); } }
   for (const v of knocks.waves) { const [x, y] = pinned(spot(v)); for (const u of [v.k, v.k - 0.28, v.k - 0.56]) if (u > 0) { c.strokeStyle = "rgba(255,214,140," + 0.9 * (1 - u) + ")"; c.lineWidth = 4; c.beginPath(); c.arc(x, y, 9 + u * 30, 0, 7); c.stroke(); } }
+  // Where the dead stand at his fence or bang at his doors: a red arc on the rim on that side, the longer the more they are.
+  for (const q of siege.signs()) { const [x, y] = spot(q), a = Math.atan2(y - 150, x - 150), w = 0.16 + Math.min(12, q.n) * 0.022, k = 0.72 + 0.28 * Math.sin(clock * 3.4); c.strokeStyle = "#2a0803c0"; c.lineWidth = 17; c.beginPath(); c.arc(150, 150, 134, a - w - 0.03, a + w + 0.03); c.stroke(); c.strokeStyle = "rgba(255,70,46," + k + ")"; c.lineWidth = 11; c.beginPath(); c.arc(150, 150, 134, a - w, a + w); c.stroke(); }
   if (mate) { const [x, y] = spot(mate); stamp(x, y, "friend", 34); }
   if (aim.at) {
     let [x, y] = spot(aim.at);
@@ -3750,6 +3780,8 @@ function update(dt) {
   plots.tick(dt);
   kinds.tick(dt);
   if (paused) return;
+  siege.step(dt);
+  if (paused) return;
   circuit.step(dt);
   if (paused) return;
   happening.tick(dt);
@@ -3792,7 +3824,8 @@ function animate(dt) {
   world.wind.value = clock;
   workshop.tick(dt);
   if (big) {
-    const near = foes.filter((f) => !hidden(f) && dist(f) < 9).sort((a, b) => dist(a) - dist(b)), who = [{ x: s.x, z: s.z, l: s.l || 0, y: floorY, dx: going[0], dz: going[1] }, ...[...(mate ? [mate] : []), ...near].slice(0, 3).map((o) => ({ x: o.x, z: o.z, l: o.l || 0, y: foot(o) }))], scene2 = s.zone ? null : growth.focus || base.focus, by = s.zone ? null : [...who, ...life.list.map((p) => p.o), ...near];
+    // No piece of the fence sinks before those who hang at it, and no door opens for them.
+    const near = foes.filter((f) => !hidden(f) && !siege.outside(f) && dist(f) < 9).sort((a, b) => dist(a) - dist(b)), who = [{ x: s.x, z: s.z, l: s.l || 0, y: floorY, dx: going[0], dz: going[1] }, ...[...(mate ? [mate] : []), ...near].slice(0, 3).map((o) => ({ x: o.x, z: o.z, l: o.l || 0, y: foot(o) }))], scene2 = s.zone ? null : growth.focus || base.focus, by = s.zone ? null : [...who.slice(0, mate ? 2 : 1), ...life.list.filter(siege.passes).map((p) => p.o), ...near.filter((f) => !f.siege)];
     // While he looks at his plans, or while something grows, all roofs are closed, whoever stands under them.
     if (scene2) Object.assign(who[0], { ...scene2, l: 0, y: 0, dx: 0, dz: 0 });
     if (!s.zone) big.W.heart = growth.heart || base.heart;
@@ -3833,7 +3866,7 @@ function animate(dt) {
   const near = !placing && !job && !moment.on && nearest();
   ring.visible = !!near && !near.empty && !(near.t === "patrol" && !patrol.able);
   // Wide shelves are marked where the hero would reach in.
-  if (ring.visible && (near.find || near.door || ["mine", "pot", "coop"].includes(near.t))) { ring.position.set(Math.max(near.x - near.hw, Math.min(near.x + near.hw, s.x)), 0.09 + foot(near), Math.max(near.z - near.hd, Math.min(near.z + near.hd, s.z))); ring.scale.setScalar(0.5 + Math.sin(clock * 4) * 0.03); }
+  if (ring.visible && (near.find || near.door || isFort(near.built) || ["mine", "pot", "coop"].includes(near.t))) { ring.position.set(Math.max(near.x - near.hw, Math.min(near.x + near.hw, s.x)), 0.09 + foot(near), Math.max(near.z - near.hd, Math.min(near.z + near.hd, s.z))); ring.scale.setScalar(0.5 + Math.sin(clock * 4) * 0.03); }
   else if (ring.visible && near.sill) { ring.position.set(near.sill.x, 0.09, near.sill.z); ring.scale.setScalar(0.55 + Math.sin(clock * 4) * 0.03); }
   else if (ring.visible && near.desk) { ring.position.set(near.desk.x, 0.12, near.desk.z); ring.scale.setScalar(1.1 + Math.sin(clock * 4) * 0.03); }
   else if (ring.visible) { ring.position.set(near.x, 0.09 + (big ? foot(near) : 0), near.z); ring.scale.setScalar(Math.max(0.55, (near.hw ? Math.max(near.hw, near.hd) : near.r * (near.size || 1)) + 0.25) + Math.sin(clock * 4) * 0.03); }
@@ -3887,7 +3920,7 @@ function animate(dt) {
     if (o.t === "field" || o.t === "coop") plots.show(o, clock, paused ? 0 : dt);
     if (o.t === "mine") unloaded(o, haul(o, s, paused ? 0 : dt, dist(o), play));
     if (isHouse(o.t)) halls(o, paused ? 0 : dt);
-    if (o.t === "gate") { const leaf = o.g.userData.leaf, wide = o.hw > 1 || o.hd > 1 ? 3.4 : 2, open = dist(o) < (saddle.on ? 5 : wide) || (cars.front && dist(o, cars.front) < 4.6) || life.near(o, wide - 0.4) || (cars.grom && dist2(cars.grom, o) < 4.6) ? 1.5 : 0; if (leaf) leaf.rotation.y += (open - leaf.rotation.y) * Math.min(1, dt * 9); }
+    if (o.t === "gate") { const leaf = o.g.userData.leaf, wide = o.hw > 1 || o.hd > 1 ? 3.4 : 2; let open = dist(o) < (saddle.on ? 5 : wide) || (cars.front && dist(o, cars.front) < 4.6) || life.near(o, wide - 0.4) || (cars.grom && dist2(cars.grom, o) < 4.6) ? 1.5 : 0, held = siege.gate(o); if (held !== undefined) open = held ? 1.5 : 0; if (leaf) leaf.rotation.y += (open - leaf.rotation.y) * Math.min(1, dt * 9); }
     // Something cooks on the stove.
     if (o.t === "stove" && (o.hot > clock || works.active(s, o.t)) && dist(o) < 12 && (o.steam = (o.steam || 0) - dt) < 0) { o.steam = 0.45; puffs.add(o.x + (Math.random() - 0.5) * 0.4, 1.15, o.z + (Math.random() - 0.5) * 0.3, 0xf0f2ec, 0.8, 1.4); }
     if (o.t === "furnace") {
@@ -4061,4 +4094,4 @@ export const ready = textures.then(async () => {
 setInterval(() => { if (world && !paused) save(); }, 4000);
 // travel: as if he had sat on whatever he needs for it, and there he gets off, for tests. leave: as he is.
 if (import.meta.env.DEV) window.sever = { kill, spill, get corpses() { return corpses; }, cam, R, rig, rigs, racks, base, growth, scaffold, handiwork, crafts, site, stands, relay, raisePart, s, scene, level, roast, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel: (i, spot) => { const k = afoot(s, i); lands = true; if (["bike", "moto", "grom"].includes(k)) s.riding = k; else if (k === "feet") s.riding = ""; return i > 7 && i !== s.zone && grounded(s, i) ? prepare(i, sharp()).then(() => arrive(i, spot)) : travel(i, spot); }, leave: travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, place, make, give: (k, n) => give(s, k, n), render: () => { R.setClearColor(scene.fog.color, 1); R.render(scene, cam); }, info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
-if (import.meta.env.DEV) Object.defineProperties(Object.assign(window.sever, { knocks, table, founding, orders, cars, saddle, toward, hurtHero: (n, by) => damage(n, "зомби", by), press: (v) => (using = v), stick: (x, z) => (joy = { x, z }), life, plots, combine: den.of("cab"), patrol, load, ally, moment, bubble, invite, say, news, hero: () => hero, turned: () => turned, unbar, kill, kinds, circuit, happening, arrive, R, hit: kill, hud }), { slowed: { get: () => slowed }, aim: { get: () => aim } });
+if (import.meta.env.DEV) Object.defineProperties(Object.assign(window.sever, { siege, knocks, table, founding, orders, cars, saddle, toward, hurtHero: (n, by) => damage(n, "зомби", by), press: (v) => (using = v), stick: (x, z) => (joy = { x, z }), life, plots, combine: den.of("cab"), patrol, load, ally, moment, bubble, invite, say, news, hero: () => hero, turned: () => turned, unbar, kill, kinds, circuit, happening, arrive, R, hit: kill, hud }), { slowed: { get: () => slowed }, aim: { get: () => aim } });

@@ -692,7 +692,7 @@ export function createLife(g) {
       last = { x: s.x, z: s.z };
       pace.x = pace.z = pace.v = 0;
       seen = s.hordes;
-      alarm = !!s.wave;
+      alarm = !!s.wave || !!g.danger?.();
       if (s.zone) return;
       for (const o of g.world.objects.filter((v) => v.rig && v.folk)) {
         const home = g.world.objects.find((v) => v.folk === o.folk && !v.rig);
@@ -734,11 +734,12 @@ export function createLife(g) {
       last.z = s.z;
       if (s.hordes > seen) news = { id: "won", t: now };
       seen = s.hordes;
-      const danger = !!s.wave || g.foes.some((f) => f.alert && !f.sleep && !f.spec.timid);
+      const danger = !!s.wave || (g.danger?.() ?? g.foes.some((f) => f.alert && !f.sleep && !f.spec.timid));
       if (danger !== alarm) { alarm = danger; if (danger) stop(EVERY); else for (const p of list) if (!p.inside) p.at = p.way = null; }
       // Hunger stops the work at once, and the first meal starts it again.
       if (idle(s) !== faint) { faint = !faint; for (const p of list) if (!p.inside && !p.seat && !p.out && !alarm) p.at = p.way = null; }
-      for (const p of list) { live(p, dt); draw(p, dt); }
+      // guard: he fights, see guards.js.
+      for (const p of list) if (!p.guard) { live(p, dt); draw(p, dt); }
       houses(dt);
       speak(dt);
     },
