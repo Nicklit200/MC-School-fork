@@ -12,10 +12,10 @@ export const RUN = {
   speed: 6, side: 16, strafe: 7, ease: 0.3, brake: 0.2,
   appear: 27, clear: 16, heard: 40, grab: 6.6, leap: 11.5, lunge: 1.4, touch: 0.6, room: 1.9,
   mercy: 1.1, range: 17, rate: 0.35, step: 1 / 60, lay: 37, most: 24, start: 25, quiet: 27,
-  // Nobody is caught without a fault of his own. pack: so many come for him at once, settled: whoever has not noticed him by then lets him pass. apart: two of
+  // Nobody is caught without a fault of his own. gang: so many come for him at once, settled: whoever has not noticed him by then lets him pass. apart: two of
   // them stand shoulder to shoulder or at least so far from each other, within deep metres of the way. berth: the room beside everybody that is always left
   // open somewhere, more: so much more beside one who will hear him.
-  pack: 3, settled: 9, apart: 4.5, deep: 3.5, berth: 0.65, more: 1,
+  gang: 3, settled: 9, apart: 4.5, deep: 3.5, berth: 0.65, more: 1,
   // Whoever gets him has him: so long he has time to strike with his knife, then it is over. up: whom iron health has got up again nobody touches for so long.
   hold: 1.4, up: 1.7,
   // Between two bandages.
@@ -55,7 +55,7 @@ const moto = (kit) => {
 // take from it, out of a hundred. nose: so far its front is before the one who drives.
 // The crowd: long: how far a piece of it is drawn out along the way, air: how long the breaks are, few: how many wander about,
 // thin: up to so many of the rows are missing on a good day, big: how many of the others are big, rows: the same in the rows from edge to edge, which may have spare more than all others.
-export const CAR = { ...MOTO, car: true, pack: 0, apart: 0, speed: 25.5, strafe: 8.5, ease: 0.95, brake: 0.8, appear: 80, clear: 54, heard: 104, grab: 19, leap: 30, lay: 96, lane: 10.5, most: 56, spare: 4, start: 78, quiet: 86, touch: 1.2, stumble: 0.4, gear: 1.15, loud: 1.5, long: 1.1, air: 0.3, few: 1.25, big: 0.14, rows: 0.28, thin: 0.12, bump: 2.2, wall: 28, crash: 28, hop: 4, nose: 1.25 };
+export const CAR = { ...MOTO, car: true, gang: 0, apart: 0, speed: 25.5, strafe: 8.5, ease: 0.95, brake: 0.8, appear: 80, clear: 54, heard: 104, grab: 19, leap: 30, lay: 96, lane: 10.5, most: 56, spare: 4, start: 78, quiet: 86, touch: 1.2, stumble: 0.4, gear: 1.15, loud: 1.5, long: 1.1, air: 0.3, few: 1.25, big: 0.14, rows: 0.28, thin: 0.12, bump: 2.2, wall: 28, crash: 28, hop: 4, nose: 1.25 };
 // With the searchlight on its roof he sees further.
 export const BEAM = { ...CAR, appear: 100, clear: 70, lay: 116 };
 // by: what he rides: "bike", "moto", "grom", or "foot", also when he has had to get out. That is how it feels on every road, on
@@ -74,7 +74,7 @@ export const ROADS = {
   // The first one of the game: over the field to the edge of the pines.
   bor: {
     // The very first one: fewer of them, further apart, because every shot counts as long as he has no better gun.
-    id: "bor", from: 0, to: 1, by: "foot", length: 300, hard: 0, calm: { few: 0.65, air: 1.45, pack: 2, lunge: 1.25 },
+    id: "bor", from: 0, to: 1, by: "foot", length: 300, hard: 0, calm: { few: 0.65, air: 1.45, gang: 2, lunge: 1.25 },
     groups: [
       { id: "fence", name: "Изгородь", at: 62, n: 4, look: ["citizen", "walker", "farmer"] },
       { id: "hay", name: "Сено", at: 124, n: 4, look: ["farmer", "citizen", "walker"] },
@@ -464,7 +464,7 @@ export function stepRun(run, input = {}, dt = RUN.step) {
     run.vx = (Math.sign(dx) || 1) * 2;
   }
   ahead(run, road, feel);
-  run.pack = comers(run);
+  run.gang = comers(run);
   for (const f of run.near) {
     if (f.state === "down" || f.state === "past") continue;
     const away = f.z - run.m, fx = f.x, fz = f.z;

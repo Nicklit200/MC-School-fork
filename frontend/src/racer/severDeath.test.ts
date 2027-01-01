@@ -201,10 +201,9 @@ describe('Sever: dying in the game', () => {
     expect([now.zone, has(now.bag), now.due, now.hp, now.gear.gun.k, now.roads.bor?.dead || []]).toEqual([0, [], undefined, 70, 'pistol', []])
     expect([text('#overlay .dialog h1'), /^Вас повалили в тумане, до цели остава/.test(text('.dialog .why')!), $('#run').className.includes('dead'), $('#run .slip').hidden]).toEqual(['Неизвестный принёс вас домой', true, true, true])
     expect(document.body.textContent).not.toMatch(/Ещё раз|доползли|потеряли сознание/)
-    // The picture behind the card goes on: he falls.
-    const high = g.runner.view.cam.position.y
+    // Their hands on him, a hard cut, and behind the card it stays dark.
+    expect([g.runner.view.gone, $('#run').className.includes('taken')]).toEqual([true, true])
     for (let i = 0; i < 40; i++) g.runner.frame(DT)
-    expect(g.runner.view.cam.position.y).toBeLessThan(high - 0.8)
     await press()
     expect([s.zone, has(s.bag), document.querySelector('#run'), document.body.className.includes('running')]).toEqual([0, [], null, false])
   })

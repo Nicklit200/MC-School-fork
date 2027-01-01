@@ -137,8 +137,8 @@ function hand(gun) {
 // How far he sees at all, and how near the end is when its shape in the fog is as large as the real thing.
 const SAME = 41;
 // by: what he rides, see feelOf(). hung: what hangs on his motorcycle. car: how «Гром» looks and what hangs on it, { look, kit }, when it is that. play: for what can be
-// heard inside of it. ridden: how it feels when he rides and they are after him, see chase.js: the way is narrower then, and chaseview.js draws them.
-export function createFog({ road, by = "", back = false, gun = null, quiet = false, mild = false, steady = false, car = null, hung = null, ridden = null, play = () => {} }) {
+// heard inside of it. steel: which knife he has. ridden: how it feels when he rides and they are after him, see chase.js: the way is narrower then, and chaseview.js draws them.
+export function createFog({ road, by = "", back = false, gun = null, quiet = false, mild = false, steady = false, car = null, hung = null, ridden = null, steel = "knife", play = () => {} }) {
   if (ridden) road = { ...road, side: ridden.side + 1.5 };
   let feel = ridden || feelOf(road, by, car?.kit || hung), BLIND = feel.appear * (ridden ? 1.5 : 2.1), dash = null;
   const side = SIDES[road.id], FOG = side.air ?? AIR, thick = 1.27 / feel.appear, rides = feel !== RUN, engine = !!feel.engine;
@@ -223,7 +223,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     cloud = 1;
     dust.forEach((s, i) => { s.userData = { x: B.x + (i - 1.5) * 0.13, z: B.z, up: 0.5 + i * 0.22, side: (i - 1.5) * 0.35, big: 1 }; s.material.color.setHex(i % 2 ? 0xa8977a : 0xdccfb2); });
   }
-  const blade = hand("knife");
+  const blade = hand(steel);
   blade.scale.x = -1;
   blade.visible = false;
   cam.add(left, right, flash, blade);

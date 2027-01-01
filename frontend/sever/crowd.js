@@ -350,7 +350,7 @@ function blocked(run, road, feel, to) {
 // ---------- what they do ----------
 // Whoever has not noticed him by now lets him pass: who comes for him he sees in time. And only so many come for him at once, the others go on dozing.
 // In a car he does not mind.
-const may = (run, away, feel) => !feel.pack || (away > feel.settled && run.pack < feel.pack && ++run.pack > 0);
+const may = (run, away, feel) => !feel.gang || (away > feel.settled && run.gang < feel.gang && ++run.gang > 0);
 // How many of them come for him right now.
 export const comers = (run) => { let n = 0; for (const f of run.near) if (f.state !== "down" && f.state !== "past" && !f.hit && f.z > run.m - 0.5 && (COMES[f.do] || f.state === "grab")) n++; return n; };
 const COMES = { turn: 1, hunt: 1, rise: 1, step: 1, charge: 1, aim: 1, pounce: 1 };

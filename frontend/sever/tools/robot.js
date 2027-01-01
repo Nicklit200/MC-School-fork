@@ -6,7 +6,7 @@ import { LIGHT, SOFT } from "../ramming.js";
 import { RIDERS, rider } from "./rider.js";
 
 export const KINDS = { sleepy: { react: 0.8, sees: 12, err: 0.55 }, normal: { react: 0.45, sees: 18, err: 0.3 }, good: { react: 0.3, sees: 22, err: 0.15 } };
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), KEEP = +(globalThis.process?.env?.KEEP ?? 0.1), ARM = +(globalThis.process?.env?.ARM ?? 0.55);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), KEEP = 0.1, ARM = 0.55;
 
 export function robot({ react, sees, err = 0.2, seed = 1, shoots = false }) {
   const rnd = dice(seed * 31 + 7), plans = [], shots = [];

@@ -17,13 +17,13 @@ export const sideOf = (x, w) => { const u = x / w - 0.5; return Math.abs(u) < 0.
 
 // hp, max, armor, rise, quick: the hero as he is. retry: he may start again at once, for trying a road.
 // balm: what heals him, { art, hp, long, left() }, long: so many seconds it takes to put it on. gun: its key or null, shots(): how often it still fires, few: below that
-// the number turns red, aim, rate and calm: see startRun, sound: how it fires. knife: how often his knife cuts him free. onShot and onStab take a shot and
+// the number turns red, aim, rate and calm: see startRun, sound: how it fires. knife: how often his knife cuts him free, steel: which one it is. onShot and onStab take a shot and
 // one of these away, keep() writes the progress down and tells whether that worked, onEnd(done, how, result) is called once.
 // by: "moto" when he rides the motorcycle, "grom" when he sits in the car. hung: what hangs on the motorcycle. car: how that one is, { hp, kit, look }, onDent(hp)
 // writes down what it has lost. tour: a short ride over a road that is free, see startRun: no shots, no report at the end, and one
 // tap takes him there at once.
-export function createRunner({ R, s, road, by = "", car = null, hung = null, tour = false, back = false, gun = null, art = "", sound = "shot", quiet = false, shots = () => 0, few = 0, aim = null, rate = 0, calm = 0, knife = 0, balm = null, hp = 100, max = 100, armor = 0, rise = false, quick = 1, smooth = 1, retry = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, onShot, onStab, onHeal, onHurt, onLost, onEnd, onDent }) {
-  const feel = feelOf(road, by, car?.kit || hung), wheels = feel !== RUN, engine = !!feel.engine, run = startRun(s, road, back, seed, { by, knife, hp, max, armor, rise, quick, smooth, aim, rate, calm, noisy: quiet ? 5 : 13, car, kit: hung, tour, first: !!s?.count && !s.count["met:run:elbow"] }), view = createFog({ road, by, back, gun, quiet, mild, steady, car, hung, play, ridden: run.chase ? run.feel : null }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
+export function createRunner({ R, s, road, by = "", car = null, hung = null, tour = false, back = false, gun = null, art = "", sound = "shot", quiet = false, shots = () => 0, few = 0, aim = null, rate = 0, calm = 0, knife = 0, steel = "knife", balm = null, hp = 100, max = 100, armor = 0, rise = false, quick = 1, smooth = 1, retry = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, onShot, onStab, onHeal, onHurt, onLost, onEnd, onDent }) {
+  const feel = feelOf(road, by, car?.kit || hung), wheels = feel !== RUN, engine = !!feel.engine, run = startRun(s, road, back, seed, { by, knife, hp, max, armor, rise, quick, smooth, aim, rate, calm, noisy: quiet ? 5 : 13, car, kit: hung, tour, first: !!s?.count && !s.count["met:run:elbow"] }), view = createFog({ road, by, back, gun, quiet, mild, steady, car, hung, steel, play, ridden: run.chase ? run.feel : null }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
   view.meet(run);
   // Everything is prepared before the first step, so nothing jerks when somebody comes out of the fog.
   R.compile(view.scene, view.cam);
@@ -207,7 +207,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     // The motorcycle takes the small ones along, the big ones and the trees take him off it.
     // With the ram before the wheel, or in the fire, the big ones fly as well.
     else if (e.t === "ram") { view.ram(e.big); play("ram", e.n ? 1 : 0.6, undefined, pan * 0.4); if (e.big) { play("bonk", 1, undefined, pan * 0.4); voice("roar", 0.5, pan, 0.6); } if (e.n) { onHurt?.(run.hp); lose(e.n, true); } }
-    else if (e.t === "thrown") { seized(); view.thrown(Math.sign(pan)); play("crash"); onHurt?.(run.hp); lose(e.n); say((e.thing ? "Вы вылетели из седла. " : "Громила сбил вас. ") + (engine ? "Поднимаю мотоцикл" : "Поднимаю велосипед"), 2.2); }
+    else if (e.t === "thrown") { seized(); view.thrown(Math.sign(pan)); play("crash"); onHurt?.(run.hp); lose(e.n); say(e.thing ? "Вы вылетели из седла" : "Громила сбил вас", 1.6); }
     else if (e.t === "mount") play("kick");
     else if (e.t === "edge") play("rustle", 0.6, undefined, Math.sign(run.x) * 0.8);
     else if (e.t === "shot" || e.t === "miss") {
@@ -225,7 +225,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     else if (e.t === "torn" && !f) { play("rend", 0.8); say("Перевязку сорвали", 1.4); }
     else if (e.t === "heal") { onHeal?.(run.hp); play("equip"); }
     else if (e.t === "rise") { onHurt?.(run.hp, true); view.release(); play("level"); say("Ещё не конец: вы поднялись на ноги"); }
-    else if (e.t === "held") { seized(); view.seize(f, Math.sign(pan)); play("grasp", 1, undefined, pan * 0.5); }
+    else if (e.t === "held") { seized(); noteUntil = 0; view.seize(f, Math.sign(pan)); play("grasp", 1, undefined, pan * 0.5); }
     else if (e.t === "stab") { view.stab(); onStab?.(); play("slash", 1); setTimeout(() => play("die"), 90); if (e.left) say("Нож выдержит ещё раз", 1.6); else { setTimeout(() => play("snap"), 260); say("Нож сломан", 1.6); } box.classList.remove("cut"); void box.offsetWidth; box.classList.add("cut"); }
     // They have him. There is nothing to be done any more: their hands, and then it is dark.
     else if (e.t === "caught") { seized(); ride?.drop(); view.seize(f, Math.sign(pan), true); play("grasp", 1, undefined, pan * 0.5); play("maul", 1); }
@@ -242,7 +242,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
       // Whoever was caught does not fall slowly: the hands on him, and a hard cut. Whoever has ridden into something falls as he always did.
       if (view.gone) box.classList.add("taken"); else view.die(bitten);
       box.classList.add("dead");
-      onLost?.({ left, home: back && !road.from, crash: !!run.off && !run.near.some((o) => o.id === run.off.id) });
+      onLost?.({ left, home: back && !road.from, crash: !run.taken && !!run.off && !run.near.some((o) => o.id === run.off.id) });
     } else if (e.t === "done") { if (tour) end(true); else finish(); }
   }
   // The same for the car, and it is written down at once.
