@@ -75,6 +75,14 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/story-template/download").permitAll()
                         // Staff-issued capability only; handler verifies HMAC, expiry and current lesson ownership.
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/workbook-drafts/download").permitAll()
+                        // The saved games of the survival game (sever/saves). Nobody has an account there: the
+                        // code of a save is the secret, in the body or in a cookie of these routes only. They
+                        // limit size, number, guesses and writes themselves. Exactly these four, POST only.
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/v1/public/sever-saves/new",
+                                "/api/v1/public/sever-saves/put",
+                                "/api/v1/public/sever-saves/look",
+                                "/api/v1/public/sever-saves/get").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/google-calendar/oauth/callback").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/google-meet/events").permitAll()
                         // LiveKit webhook. Exempt from JWT because the provider
