@@ -42,7 +42,7 @@ import '../../sever/stalls.js'
 // @ts-ignore: plain JS tool
 import { places, write } from '../../sever/tools/people/cage.js'
 
-const GAME = resolve(process.cwd(), 'sever'), TOOLS = GAME + '/tools/people/', { hypot, max, min, abs } = Math
+const GAME = resolve(process.cwd(), 'sever'), TOOLS = GAME + '/tools/people/', { max, min, abs } = Math
 // The files the mill takes the crowd from, as many of them as there are.
 const SET = readFileSync(TOOLS + 'low.js', 'utf8').match(/crowd: "([^"]+)"/)![1].split(',').filter((f) => existsSync(TOOLS + f))
 let PIECES: any[] = [], list: any[] = [], scale = 1
@@ -178,7 +178,7 @@ describe('Sever crowd', () => {
       const g = r.crowd.geometry, { position, normal, skinIndex: b, skinWeight: w, dye } = g.attributes, bones = r.crowd.skeleton.bones, n = JOINTS.length, out = cast(r), at = bones.map((_: any, i: number) => (i < n || i >= MORE ? spot(bones[i]) : null))
       // From every joint to the next one, or as far as his body goes there.
       const s = r.g.scale.y, END: Record<string, number[]> = { head: [0, 0.3, 0], hand0: [0, -0.16, 0.03], hand1: [0, -0.16, 0.03], shin0: [0, -0.46, 0.08], shin1: [0, -0.46, 0.08], hips: [0, -0.12, 0], load: [0, 0, 0] }
-      const end = JOINTS.map(([k, , ...p]: any, i: number) => { const next = k === 'torso' ? 2 : JOINTS.findIndex((j: any) => j[1] === i); return END[k] ? at[i].clone().add(new T.Vector3(...END[k]).multiplyScalar(s)) : at[next] })
+      const end = JOINTS.map(([k]: any, i: number) => { const next = k === 'torso' ? 2 : JOINTS.findIndex((j: any) => j[1] === i); return END[k] ? at[i].clone().add(new T.Vector3(...END[k]).multiplyScalar(s)) : at[next] })
       let far = 0, low = 9
       expect([...position.array, ...normal.array, ...dye.array].every(Number.isFinite), name).toBe(true)
       out.forEach((p, i) => {
@@ -194,7 +194,8 @@ describe('Sever crowd', () => {
         }
         expect(sum, name).toBe(255)
       })
-      expect(far, name + ' far').toBeLessThan(lives ? 0.42 : 0.7)
+      // The longest way: from a shoulder to the hem of a cape.
+      expect(far, name + ' far').toBeLessThan(lives ? 0.42 : 0.85)
       expect([low > -0.03, low < 0.03], name + ' on the ground ' + low).toEqual([true, true])
       dispose(r.g)
     }
@@ -203,8 +204,9 @@ describe('Sever crowd', () => {
     for (const { name, lives, who } of all()) {
       const l = worn(who), has = new Set(l.flatMap((p) => p.for.flatMap((v: string) => v.split(/[&+]/))))
       expect(l.length, name).toBeGreaterThan(8)
-      expect(l.filter((p) => p.tint && who.dye[p.tint] === undefined).map((p) => p.id + ' ' + p.tint), name + ' has no colour for').toEqual([])
       if (lives) {
+        // Without a colour it would come out white, as the bandages of some of the dead do.
+        expect(l.filter((p) => p.tint && who.dye[p.tint] === undefined).map((p) => p.id + ' ' + p.tint), name + ' has no colour for').toEqual([])
         expect(l.filter((p) => !p.for.some((v: string) => v.includes('skin:living'))).map((p) => p.id), name + ' wears what the dead wear').toEqual([])
         for (const [slot, k] of Object.entries(who.wear).flatMap(([slot, v]: any) => [v].flat().map((q: string) => [slot, q]))) if (!['none', 'no', 'living'].includes(k)) expect(has.has(slot + ':' + k), name + ': nothing is drawn for ' + slot + ':' + k).toBe(true)
       } else expect(l.filter((p) => p.for.every((v: string) => v.includes('skin:living'))).map((p) => p.id), name + ' wears what the living wear').toEqual([])
@@ -281,6 +283,19 @@ describe('Sever crowd', () => {
       const free = human(FACES[k]); pose(free, { phase: 1, move: 1 })
       r.legs.forEach((l: any, i: number) => { expect(l.up.rotation.x).toBeCloseTo(free.legs[i].up.rotation.x, 6); expect([l.up.rotation.y, r.hips.rotation.z, r.hips.position.x].map(abs)).toEqual([0, 0, 0]) })
       expect(toolOf('nail').make(r.hold).parent).toBe(r.hold)
+    }
+  })
+  it('from walking to standing both legs take the shortest way', () => {
+    const r = villager('gunsmith')
+    for (let t = 0; t < 40; t += 1.7) {
+      let was = null as any
+      for (let k = 0; k <= 1.001; k += 0.05) {
+        pose(r, { idle: t }); rest(r, t, k, { taken: true })
+        const now = r.legs.flatMap((l: any) => [l.up.rotation.x, l.low.rotation.x])
+        for (const v of now) expect(abs(v), 't ' + t + ' k ' + k).toBeLessThan(1)
+        if (was) now.forEach((v: number, i: number) => expect(abs(v - was[i])).toBeLessThan(0.12))
+        was = now
+      }
     }
   })
   it('companions have both hands on their weapon while somebody is near, and one of them when it is quiet', () => {
