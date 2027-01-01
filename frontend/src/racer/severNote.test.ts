@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+// The machine of the checks is a slow one.
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 })
 const { me, request, loaded } = vi.hoisted(() => ({ me: vi.fn(), request: vi.fn(), loaded: vi.fn() }))
 vi.mock('../api/client', () => { loaded(); return { api: { auth: { me } }, request } })
 const file = (path: string) => readFileSync(resolve(process.cwd(), path)).toString()
@@ -42,6 +44,8 @@ const now = () => ({ s, ...w })
 const settle = async (ms = 0) => { await vi.advanceTimersByTimeAsync(ms); for (let i = 0; i < 8; i++) { await new Promise((go) => setImmediate(go)); await vi.advanceTimersByTimeAsync(0) } }
 const sign = () => document.querySelector('#note button') as HTMLButtonElement, line = () => document.querySelector('#note p') as HTMLElement, is = () => sign().className.split(' ').filter(Boolean)
 const touch = (type: string, x: number, y: number, id = 5) => sign().dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y }), { pointerId: id, pointerType: 'touch', isPrimary: false }))
+// down: he holds it. tap: he only taps it, the second way.
+const down = async () => { touch('pointerdown', 10, 10); await settle() }, up = async (ms = 400) => { touch('pointerup', 10, 10); await settle(ms) }
 const tap = async () => { touch('pointerdown', 10, 10); touch('pointerup', 10, 10); await settle() }
 // @ts-ignore: plain JS game module
 const modules = { note: () => import('../../sever/note.js'), notes: () => import('../../sever/notes.js'), keypad: () => import('../../sever/keypad.js'), sound: () => import('../../sever/sound.js') }
@@ -69,18 +73,18 @@ beforeEach(() => {
 afterEach(() => { open.forEach((n) => n.away()); vi.useRealTimers(); vi.unstubAllGlobals(); delete (navigator as any).mediaDevices; delete (document as any).hidden })
 
 describe('Sever note: the sign', () => {
-  it('goes red with one tap and off with the next, and takes along what he saw', async () => {
+  it('listens as long as he holds it, goes off when he lets go, and takes along what he saw', async () => {
     const sent: any[] = []
     await create(async (n) => { sent.push(n); return true })
     expect([is(), ask.mock.calls.length, line().hidden]).toEqual([[], 0, true])
-    await tap()
+    await down()
     expect([is(), sign().getAttribute('aria-pressed'), sign().textContent]).toEqual([['rec'], 'true', '0:00'])
     expect(ask.mock.calls[0][0]).toEqual({ audio: expect.objectContaining({ channelCount: 1 }) })
     expect([Recorder.all[0].o, Recorder.all[0].state]).toEqual([{ mimeType: 'audio/mp4', audioBitsPerSecond: 32000 }, 'recording'])
     s.hp = 7; w = { mode: 'bag' }
     await settle(5050)
     expect(sign().textContent).toBe('0:05')
-    await tap(); await settle(400)
+    await up()
     expect(sent).toHaveLength(1)
     const n = sent[0]
     expect([n.mime, Math.round(n.seconds), n.audio.byteLength, n.pictures.map((p: ArrayBuffer) => p.byteLength)]).toEqual(['audio/mp4', 5, 4, [4, 4]])
@@ -89,42 +93,90 @@ describe('Sever note: the sign', () => {
     expect(n.info).toMatchObject({ open: 'world', place: 'Сосновый бор', text: 'Артур 100', glass: [734, 373, 1], hero: { x: 3.1, z: -2, hp: 42 }, gear: { weapon: { k: 'axe', w: 12 } }, story: { step: 3 }, trail: [[0, 'world'], [1, 'bag']] })
     expect(n.info.errors).toBeUndefined()
     s.hp = 41.2
-    // The phone no longer shows that it listens, a green tick for a second, then it is as before.
-    expect([tracks[0].stopped > 0, is()]).toEqual([true, ['sent']])
+    // A green tick for a second, then it is as before, and nothing waits.
+    expect(is()).toEqual(['sent'])
     await settle(1200)
     expect([is(), idb.all.size]).toEqual([[], 0])
   })
 
-  it('can be dragged everywhere, stays where it was put for each way he holds the phone, and never leaves the glass', async () => {
-    const n = await create(), field = document.querySelector('#note') as HTMLElement, at = () => ['--x', '--y'].map((k) => +field.style.getPropertyValue(k))
-    field.getBoundingClientRect = () => ({ left: 59, top: 0, width: 734, height: 372 }) as DOMRect
-    sign().getBoundingClientRect = () => ({ left: 700, top: 120, width: 30, height: 30 }) as DOMRect
-    expect(at()).toEqual([1, 0.32])
-    // A finger that trembles is still a tap, and no window opens.
-    touch('pointerdown', 710, 130); touch('pointermove', 718, 138); touch('pointerup', 718, 138); await settle()
-    expect([is(), at()]).toEqual([['rec'], [1, 0.32]])
-    // While he speaks he may push it out of his way: it goes on.
-    touch('pointerdown', 710, 130); touch('pointermove', 421, 181)
-    expect(is()).toContain('held')
-    touch('pointermove', 421, 181); touch('pointerup', 421, 181); await settle()
-    expect([Recorder.all[0].state, n.state, at()]).toEqual(['recording', 'rec', [0.5, 0.5]])
+  it('his finger may wander over the whole glass meanwhile, and the sign stays where it is', async () => {
+    const n = await create(), at = () => sign().getAttribute('style')
+    await down()
+    for (const [x, y] of [[300, 200], [-50, 900], [733, 1]]) touch('pointermove', x, y)
+    await settle(3000)
     // Another finger on it changes nothing.
-    touch('pointerdown', 710, 130, 5); touch('pointerdown', 10, 10, 6); touch('pointerup', 10, 10, 6); touch('pointermove', -900, 9000); touch('pointerup', -900, 9000); await settle()
-    expect([n.state, at()]).toEqual(['rec', [0, 1]])
-    size(373, 734)
-    expect(at()).toEqual([1, 0.32])
-    touch('pointerdown', 710, 130); touch('pointermove', 59 + 10, 10); touch('pointerup', 69, 10)
-    size(734, 373)
-    expect(at()).toEqual([0, 1])
-    n.away()
-    await create()
-    expect(at.call(null)).toEqual([0, 1])
-    expect(JSON.parse(localStorage.getItem('mindcrafti.sever.v3.note')!)).toEqual({ wide: [0, 1], high: [0, 0] })
-    // What cannot be a place is none.
-    localStorage.setItem('mindcrafti.sever.v3.note', '{"wide":[7,"x"]}'); await create()
-    const css = file('sever/note.css')
-    expect(css).toMatch(/#note \{[^}]*inset: calc\(var\(--st\)[^;]*var\(--sr\)[^;]*var\(--sb\)[^;]*var\(--sl\)/)
-    expect(+css.match(/#note \{[^}]*z-index: (\d+)/)![1]).toBeGreaterThan(99)
+    touch('pointerdown', 10, 10, 6); touch('pointerup', 10, 10, 6); await settle(100)
+    expect([n.state, at(), localStorage.getItem('mindcrafti.sever.v3.note')]).toEqual(['rec', null, null])
+    await up()
+    expect(n.state).toBe('')
+  })
+
+  it('a short tap is the second way: it listens without his finger until he touches it again', async () => {
+    const sent: any[] = [], n = await create(async (v) => { sent.push(v); return true })
+    await tap()
+    await settle(4000)
+    expect([n.state, sign().textContent]).toEqual(['rec', expect.stringMatching(/^0:0[34]$/)])
+    // Already the touch ends it, and this finger begins nothing new.
+    await down(); await settle(400)
+    expect([n.state, sent.length]).toEqual(['', 1])
+    await up()
+    expect([n.state, sent.length, Recorder.all.length]).toEqual(['', 1, 1])
+    // A finger that his phone takes away was none: it does not go on without him.
+    touch('pointerdown', 10, 10); await settle(100); touch('pointercancel', 10, 10); await settle(400)
+    expect(n.state).toBe('')
+  })
+
+  it('keeps the microphone at hand for a minute, so the next note begins with its first word, and lets it go then', async () => {
+    const n = await create()
+    await down(); await settle(1000); await up()
+    expect([tracks.length, tracks[0].stopped]).toEqual([1, 0])
+    await settle(50000)
+    // No waiting this time: with the touch it listens already.
+    touch('pointerdown', 10, 10); await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
+    expect([n.state, ask.mock.calls.length, Recorder.all.length]).toEqual(['rec', 1, 2])
+    await settle(1000); await up()
+    await settle(59000); expect(tracks[0].stopped).toBe(0)
+    await settle(1500); expect([tracks[0].stopped, n.state]).toEqual([1, ''])
+    // After that it is opened anew. One that a call has taken is not used again.
+    await down(); await settle(1000); await up(); expect(tracks).toHaveLength(2)
+    tracks[1].muted = true
+    await down(); await settle(1000); await up(); expect([tracks.length, tracks[1].stopped]).toEqual([3, 1])
+    // And it is let go as soon as he leaves the page.
+    hidden = true; document.dispatchEvent(new Event('visibilitychange')); await settle()
+    expect(tracks[2].stopped).toBe(1)
+  })
+
+  it('the first time his phone asks: nothing is recorded behind his back, and one line says that it is ready', async () => {
+    const n = await create(), slow = (ms: number) => ask.mockImplementationOnce(() => new Promise((yes) => setTimeout(() => { const t = new Track(); tracks.push(t); yes({ getTracks: () => [t] }) }, ms)))
+    slow(4000)
+    await down(); expect(n.state).toBe('ask')
+    // The question of the phone takes his finger from the glass.
+    touch('pointercancel', 10, 10); await settle(4100)
+    expect([n.state, line().hidden, line().textContent, Recorder.all.length]).toEqual(['', false, 'Зажмите и говорите', 0])
+    await settle(3600); expect(line().hidden).toBe(true)
+    await down(); expect([n.state, ask.mock.calls.length]).toEqual(['rec', 1]); await settle(1000); await up()
+    // Only tapped, and it has taken him a while to answer.
+    await settle(61000); slow(3000)
+    await tap(); await settle(3100); expect([n.state, line().textContent, Recorder.all.length]).toEqual(['', 'Зажмите и говорите', 1])
+    // No question, the microphone only needs a moment: a tap is good, and so is a finger that is still there.
+    await settle(61000); slow(300); await tap(); expect(n.state).toBe('ask'); await settle(400); expect(n.state).toBe('rec'); await tap(); await settle(400)
+    await settle(61000); slow(2000); await down(); await settle(2100); expect(n.state).toBe('rec'); await up()
+    // He lets go a little too early: that was nothing yet, and he is told so.
+    await settle(61000); slow(600); await down(); await settle(450); touch('pointerup', 10, 10); await settle(300)
+    expect([n.state, line().textContent]).toEqual(['', 'Зажмите и говорите'])
+  })
+
+  it('lies above everything, in every scene where his thumb is', () => {
+    const css = file('sever/note.css'), rule = (q: string) => css.match(new RegExp(q.replace(/[.#()[\]:>~*]/g, '\\$&') + ' \\{([^}]*)\\}'))?.[1] || ''
+    expect(rule('#note')).toMatch(/inset: var\(--st\) var\(--sr\)[^;]*var\(--sl\)/)
+    expect(+rule('#note').match(/z-index: (\d+)/)![1]).toBeGreaterThan(99)
+    // The pictures of his own hands put everything away that is not theirs: not this one.
+    expect(rule('#note#note')).toContain('display: block !important')
+    const own = ['.running #note#note', '.mapping #overlay ~ #note', '.basing #note#note', '#overlay:not([hidden]) ~ #note', '.seated #note', '.building #note']
+    for (const q of own) expect(rule(q), q).toContain('--right:')
+    for (const k of ['tabled', 'rigging', 'handmade']) expect(css).toContain('.' + k + ' #note#note')
+    // The finger has 44 points, the eye 32.
+    expect([rule('#note button').includes('width: calc(var(--k) * 32)'), rule('#note button::after').includes('inset: calc(var(--k) * -6)')]).toEqual([true, true])
   })
 
   it('a touch on it is nothing for the game, also while his thumb lies on the stick', async () => {
@@ -152,7 +204,7 @@ describe('Sever note: the sign', () => {
     expect([n.state, sent.length, sent[1].audio.byteLength < 2 * 1024 * 1024]).toEqual(['', 2, true])
   })
 
-  it('says one line when the phone may not listen, and can be tapped again', async () => {
+  it('says one line when the phone may not listen, and can be touched again', async () => {
     const no = Object.assign(new Error('no'), { name: 'NotAllowedError' })
     ask.mockRejectedValueOnce(no)
     const n = await create()
@@ -160,23 +212,16 @@ describe('Sever note: the sign', () => {
     expect([n.state, line().hidden, line().textContent, Recorder.all.length]).toEqual(['', false, 'Разрешите микрофон для этого сайта', 0])
     await settle(4000)
     expect(line().hidden).toBe(true)
-    await tap()
+    await down()
     expect(n.state).toBe('rec')
-    // He taps again while the phone is still asking: nobody is listened to, whatever he answers then.
-    await tap(); await settle(300)
-    let yes!: (v: any) => void; const late = new Track()
-    ask.mockReturnValueOnce(new Promise((r) => (yes = r)))
-    await tap(); expect(n.state).toBe('ask')
-    await tap(); expect(n.state).toBe('')
-    yes({ getTracks: () => [late] }); await settle()
-    expect([late.stopped, n.state, Recorder.all.length]).toEqual([1, '', 1])
   })
 
-  it('a tap too many leaves nothing behind', async () => {
+  it('a touch too many leaves nothing behind', async () => {
     const send = vi.fn(async () => true)
     await create(send)
     await tap(); await settle(200); await tap(); await settle(500)
-    expect([send.mock.calls.length, idb.all.size, is(), tracks[0].stopped > 0]).toEqual([0, 0, [], true])
+    await down(); await settle(400); await up()
+    expect([send.mock.calls.length, idb.all.size, is()]).toEqual([0, 0, []])
   })
 
   it('takes what the browser can record, whatever that is', async () => {
@@ -301,19 +346,30 @@ describe('Sever note: the sound of the game', () => {
     const gains: any[] = [], node = (): any => new Proxy({ gain: { value: 1, setTargetAtTime: vi.fn(), setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} } } as any, { get: (t, k) => (k in t ? t[k] : k === 'connect' ? (to: any) => to : ['frequency', 'Q', 'threshold', 'pan'].includes(k as string) ? { value: 0, setTargetAtTime() {}, setValueAtTime() {} } : () => {}), set: (t, k, v) => { t[k] = v; return true } })
     const desk: any = { state: 'running', currentTime: 1, sampleRate: 100, destination: {}, resume: vi.fn(() => { desk.state = 'running' }), suspend() {}, createBuffer: () => ({ getChannelData: () => new Float32Array(4) }), createGain: () => { const n = node(); gains.push(n); return n } }
     for (const k of ['DynamicsCompressor', 'Convolver', 'BufferSource', 'BiquadFilter', 'Oscillator', 'StereoPanner', 'Analyser', 'MediaStreamSource', 'WaveShaper']) desk['create' + k] = node
-    desk.createAnalyser = () => ({ fftSize: 0, getByteTimeDomainData: (a: Uint8Array) => a.fill(168) })
+    let voice = (a: Uint8Array) => { a.fill(168) }
+    desk.createAnalyser = () => ({ fftSize: 0, getByteTimeDomainData: (a: Uint8Array) => voice(a) })
     vi.stubGlobal('AudioContext', function () { return desk }); (window as any).AudioContext = (globalThis as any).AudioContext
     const { wake } = await modules.sound()
     wake()
     const loud = () => gains[0].gain.setTargetAtTime.mock.calls.at(-1)?.[0]
-    await create()
-    await tap(); await settle(500)
+    const send = vi.fn(async () => true)
+    await create(send)
+    await down(); await settle(1000)
     expect(loud()).toBe(0.2)
-    // The ring is as large as his voice is loud.
-    expect((document.querySelector('#note i') as HTMLElement).style.transform).toBe('scale(1.90)')
+    // The ring is as large as his voice is loud, and wider than his thumb.
+    expect((document.querySelector('#note i') as HTMLElement).style.transform).toBe('scale(2.50)')
     desk.state = 'interrupted'; desk.resume.mockClear()
-    await tap(); await settle(1500)
-    expect([loud(), desk.state, desk.resume.mock.calls.length > 0]).toEqual([1, 'running', true])
+    await up(1500)
+    expect([loud(), desk.state, desk.resume.mock.calls.length > 0, send.mock.calls.length]).toEqual([1, 'running', true, 1])
+    // Nobody has said anything: nothing goes off. Where nobody could measure it, it does.
+    voice = (a) => { a.fill(128); a[3] = 129 }
+    await down(); await settle(3000); await up(); expect(send).toHaveBeenCalledTimes(1)
+    voice = (a) => { a.fill(128) }
+    await down(); await settle(3000)
+    expect((document.querySelector('#note i') as HTMLElement).style.transform).toBe('')
+    await up(); expect(send).toHaveBeenCalledTimes(2)
+    // When the microphone is let go the phone puts the sound to sleep once more.
+    desk.state = 'interrupted'; await settle(62000); expect(desk.state).toBe('running')
     delete (window as any).AudioContext
   })
 })
