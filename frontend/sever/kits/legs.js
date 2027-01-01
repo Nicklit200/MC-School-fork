@@ -8,9 +8,9 @@ const { abs, cos, hypot, max, min, sin, sqrt, PI: P } = Math;
 // ---------------------------------------------------------------- trousers
 // On himself they are long and narrow. Here they lie a little shorter, so that one sees what is done at the knees.
 const short = (y) => (y > 0.8 ? y : y > 0.54 ? 0.8 - (0.8 - y) * 0.84 : y > 0.4 ? 0.5816 - (0.54 - y) * 1.04 : 0.436 - (0.4 - y) * 0.76);
-const PANTS = { k: 0.9, y: 0.604, z: 0.26, low: -0.13 }, lie = stage(PANTS);
+const PANTS = { k: 0.87, y: 0.604, z: 0.26, low: -0.13 }, lie = stage(PANTS);
 export const onPants = (x, y, z, more = 0) => lie([x, short(y), z], more);
-const DENIM = 0x6684ab, WORN = 0x93aecb, TURNUP = 0xa9bfd6, BROWN = 0x6b4a30, BRASS = 0xd2b364, FIELD = 0x6e7859, SHADY = 0x545d45, WEB = 0x2b2e2a, CLIP = 0x9aa09a;
+const DENIM = 0x6684ab, WORN = 0x93aecb, TURNUP = 0xa9bfd6, BROWN = 0x6b4a30, BRASS = 0xd2b364, FIELD = 0x666f52, SHADY = 0x4e5640, WEB = 0x2b2e2a, CLIP = 0x9aa09a;
 const SEAT = cage(9, [0, 1003, 96, 45, 1003, 98, 92, 1003, 86, 131, 1003, 49, 145, 1003, 0, 133, 1003, -48, 88, 1003, -85, 35, 1003, -92, 0, 1003, -85, 0, 1002, 104, 46, 1002, 107, 99, 1002, 93, 141, 1002, 53, 156, 1002, 0, 144, 1002, -53, 96, 1002, -95, 38, 1002, -102, 0, 1002, -95, 0, 955, 105, 48, 955, 109, 103, 955, 94, 149, 955, 53, 166, 955, -3, 153, 955, -60, 102, 955, -107, 42, 955, -116, 0, 955, -107, 0, 912, 106, 49, 912, 110, 106, 912, 96, 155, 912, 54, 174, 912, -4, 160, 912, -65, 108, 912, -114, 46, 912, -125, 0, 912, -108, 0, 862, 105, 50, 862, 109, 109, 862, 97, 160, 862, 55, 180, 862, -4, 165, 862, -67, 111, 862, -116, 48, 862, -127, 0, 862, -106, 0, 816, 99, 54, 816, 103, 112, 816, 97, 163, 816, 59, 185, 816, -3, 166, 816, -67, 113, 816, -111, 55, 816, -121, 0, 816, -90]);
 const FORK = [0, 816, -90, 1, 816, -40, 1, 816, 35, 0, 816, 99, 54, 816, 103, 112, 816, 97, 163, 816, 59, 185, 816, -3, 166, 816, -67, 113, 816, -111, 55, 816, -121, 32, 785, -90, 12, 785, -36, 12, 785, 34, 34, 785, 93, 68, 785, 99, 116, 785, 97, 164, 785, 61, 187, 785, -2, 166, 785, -66, 118, 785, -105, 71, 785, -112];
 const JEANS = cage(11, [...FORK, 66, 710, -93, 20, 710, -40, 20, 710, 37, 66, 710, 92, 101, 710, 92, 135, 710, 92, 187, 710, 37, 187, 710, -1, 187, 710, -40, 135, 710, -93, 101, 710, -93, 70, 525, -65, 35, 525, -26, 35, 525, 32, 70, 525, 76, 96, 525, 76, 122, 525, 76, 160, 525, 32, 160, 525, 3, 160, 525, -26, 122, 525, -65, 96, 525, -65, 71, 465, -63, 36, 465, -26, 36, 465, 32, 71, 465, 75, 96, 465, 75, 121, 465, 75, 157, 465, 32, 157, 465, 3, 157, 465, -26, 121, 465, -63, 96, 465, -63, 71, 415, -76, 36, 415, -32, 36, 415, 26, 71, 415, 63, 96, 415, 63, 121, 415, 63, 157, 415, 26, 157, 415, -3, 157, 415, -32, 121, 415, -76, 96, 415, -76,
@@ -39,6 +39,8 @@ export function jeans({ swing = 0 }) {
 }
 // Two colours mixed, as a number again.
 const tone = (a, b, u) => [16, 8, 0].reduce((s, k) => s + (Math.round(mix((a >> k) & 255, (b >> k) & 255, u)) << k), 0);
+// What is black and polished: dark wherever it looks away from the lamp, and where it looks to it the lamp stands in it. wide: how easily.
+const LAMP = [-0.8, -0.52, -0.3], mirror = (dark, grey, wide = 0) => (n) => { const v = n[0] * LAMP[0] + n[1] * LAMP[1] + n[2] * LAMP[2]; return tone(tone(dark, grey, soft(clamp((v - 0.62 + wide) / 0.2))), 0xdbe3e6, soft(clamp((v - 0.9 + wide) / 0.06))); };
 
 // ---------- kevlar over them ----------
 // run: how far the roll has run down over both legs: until then it lies at the waist. cut: how far the scissors have come, from below: above
@@ -54,7 +56,7 @@ const skirt = (x, y, z, cut) => {
   return [e * mix(q, q < 0.05 ? 0 : 0.045, k), y, mix(z, front ? 0.07 : -0.06, k) + 0.05 * curl * clamp((0.07 - q) / 0.04), k];
 };
 export function kevlar({ run = 1, cut = 1, flat = 0, rock = 0 }) {
-  const list = [], edge = mix(TOP, HEM - 0.01, run), R = run < 1 ? mix(0.05, 0.012, run) : 0.0001, down = flat * (MIDDLE - onPants(0, edge + 0.03, 0)[1]), sink = ([a, b, x, z]) => [a, b + down, x, z], put = ([x, y, z], more = 0) => { const q = max(y, edge), [a, b, c] = skirt(x, q, z, cut); return sink(onPants(a, b, y < edge ? mix(c, 0.1, 0.4) : c, more + 0.004)); };
+  const list = [], edge = mix(TOP, HEM - 0.01, run), R = run < 1 ? mix(0.05, 0.012, run) : 0.0001, down = flat * (MIDDLE - onPants(0, edge + 0.03, 0)[1]), sink = ([a, b, x, z]) => [a, b + down, x, z], put = ([x, y, z], more = 0) => { const q = max(y, edge), [a, b, c] = skirt(x, q, z, cut); return sink(onPants(a, b, y < edge ? mix(c, 0.1, 0.4) : c, more + 0.004 + 0.006 * clamp((y - 0.9) / 0.05))); };
   for (const e of [-1, 1]) {
     const side = (rows) => (e > 0 ? rows : other(rows));
     list.push(["cloth", FIELD, finer(side(SEAT), 1, 1, { fn: (p) => put(p) }), { low: 0.35, fade: 0.05 }], ["cloth", FIELD, finer(side(PADS), 2, 1, { ring: true, fn: (p) => put(p) }), { low: 0.35, ring: true, fade: 0.16 }]);
@@ -64,7 +66,7 @@ export function kevlar({ run = 1, cut = 1, flat = 0, rock = 0 }) {
   return list;
 }
 // Its belt, and the pouches on both thighs.
-export const waist = () => { const put = (x, y, z, more = 0) => onPants(x, y, z, more + 0.005); return [girdle(put, 0.955, 0.991, 0.0075, WEB), ...frame(put, 0.973, 0.029, 0.0175, CLIP, 0x3a3e3b)]; };
+export const waist = () => { const put = (x, y, z, more = 0) => onPants(x, y, z, more + 0.0125); return [girdle(put, 0.955, 0.991, 0.0075, WEB), ...frame(put, 0.973, 0.029, 0.0175, CLIP, 0x3a3e3b)]; };
 export const pouches = () => [-1, 1].flatMap((e) => {
   const box = (y0, y1, z0, z1, d) => { const r = (y, k, o) => [[z1, 0], [z1, 1], [z0, 1], [z0, 0]].map(([z, u]) => [0.166 + 0.05 * (y - 0.6) + u * d * o - (u ? 0 : 0.012), y, z * (u ? 0.94 : 1) * k]); return [r(y1, 1, 0), r(y1 - 0.006, 1, 1), r(y0 + 0.006, 1, 1), r(y0, 1, 0)]; }, lay3 = (rows) => (e > 0 ? rows : other(rows)).map((q) => q.map(([x, y, z]) => onPants(x, y, z, 0.006)));
   return [["cloth", FIELD, lay3(box(0.598, 0.738, -0.05, 0.05, 0.026)), { low: 0.25 }], ["cloth", SHADY, lay3(box(0.694, 0.752, -0.056, 0.056, 0.034)), { low: 0.25 }]];
@@ -78,17 +80,19 @@ export const KNEES = [-1, 1].map((e) => onPants(e * 0.0955, 0.471, 0.09).slice(0
 // One shell for each knee. high: how far above the cloth it still stands.
 export function shells({ high = 0 }) {
   return [-1, 1].flatMap((e) => { const put = ([x, y, z]) => onPants(e * 0.0955 + x, y, z, 0.01 + high), ring = (l, d, k = 1) => l.map(off(d)).map(([x, y, z]) => put([x * k, 0.47 + (y - 0.47) * k, z])), dark = ring(FACE, 0.012, 0.01);
-    return [["shiny", 0xffffff, [dark, ring(FACE, 0.01, 0.9), ring(FACE, 0.006), ring(RIM, 0.012, 0.94), ring(RIM, 0.004), ring(RIM, -0.03, 1)], { ring: true, low: 0.18, fade: 0, paint: (i) => [0x3d4346, 0x3d4346, 0x59615f, 0x2c3133, 0x23272a, 0x17191b][i] }]]; });
+    return [["shiny", 0xffffff, [dark, ring(FACE, 0.01, 0.9), ring(FACE, 0.006), ring(RIM, 0.012, 0.94), ring(RIM, 0.004), ring(RIM, -0.03, 1)], { ring: true, flip: true, low: 0.12, fade: 0, lit: mirror(0x22272a, 0x4a5357, -0.07) }]]; });
 }
 // The straps behind them. tight: 0 they lie there spread out.
 export function straps({ tight = 1 }) {
-  return [-1, 1].flatMap((e) => [[0.413, 0.064], [0.533, 0.078]].map(([y, z]) => { const pts = row(12, -1, 1).map((v) => { const a = v * 1.45, x = mix(v * 0.088, sin(a) * 0.072, tight), d = mix(0.02, z * 0.2 + cos(a) * z * 0.9, tight); return [x, d]; });
+  return [-1, 1].flatMap((e) => [[0.413, 0.064], [0.533, 0.078]].map(([y, z]) => { const pts = row(12, -1, 1).map((v) => { const a = v * 1.45, x = mix(v * (v * e > 0 ? 0.142 : 0.09), sin(a) * 0.072, tight), d = mix(0.02, z * 0.2 + cos(a) * z * 0.9, tight); return [x, d]; });
     return ["cloth", WEB, [0.013, -0.013].map((h) => pts.map(([x, d]) => onPants(e * 0.0965 + x, y + h, d, 0.009))), { thick: 0.007 }]; }));
 }
-// The lamp stands in them: two bright strokes on each, askew.
+// The lamp stands in them: two strokes of light on each, askew, and a spot at the lower edge.
 export function gloss() {
-  return [-1, 1].flatMap((e) => [[-0.02, 0.011, 0.05, 0.04], [0.008, 0.0045, 0.045, 0.045]].map(([x, w, up, low]) => ["plain", 0xc4d2da, [up, 0, -low].map((y) => { const k = 0.3 * y; return [-w, w].map((d) => onPants(e * 0.0955 + x + k + d, 0.472 + y, 0.108 - 0.5 * (abs(y) > 0.03 ? abs(y) - 0.03 : 0), 0.0116)); }), { fine: true }]));
+  return [-1, 1].flatMap((e) => [[-0.017, 0.0062, 0.036, 0.03, 0xd5e0e6], [0.0, 0.0026, 0.034, 0.03, 0x9fb0b9], [0.026, 0.0034, -0.028, 0.041, 0x7f9099]].map(([x, w, up, low, hex]) => ["plain", hex, [up, (up - low) / 2, -low].map((y, i) => { const k = 0.34 * y; return [-w, w].map((d) => onPants(e * 0.0955 + x + k + d * (i === 1 ? 1 : 0.55), 0.472 + y, 0.109 - 0.45 * max(0, abs(y) - 0.026), 0.0114)); }), { fine: true }]));
 }
+// A bit of thread that the scissors take with them.
+export const thread = () => [["plain", 0x3a4030, tube(through([[-0.012, 0.3], [0.006, 0.325], [-0.004, 0.345], [0.01, 0.37]], 9).map(([x, y]) => onPants(x, y, 0.07, 0.008)), 0.0024, 4), { ring: true, fine: true }]];
 // The film over both of them, dull and blue. gone: how far it has been pulled off, from the left to the right: it rolls itself up.
 const LEFT = -0.182, LONG = 0.364;
 export const peel = (u) => LEFT + 0.012 + u * (LONG + 0.02);
@@ -124,19 +128,19 @@ export function sole({ lift = 0 }) { const h = steps(lift); return [-1, 1].flatM
 const bar = (e, [[x, y, z], [u, v, w]], put, r, hex) => ["plain", hex, tube(row(3).map((t) => put([e * mix(x, u, t), mix(y, v, t), mix(z, w, t) + 0.003 * sin(t * P)], 0.004)), r, 6), { ring: true }];
 export function socks({ lift = 0 }) { const h = steps(lift); return [-1, 1].flatMap((e, i) => [["cloth", SOCK, turned(e)(CUFF).map((r) => r.map((p) => foot(e, h[i])(p))), { ring: true, low: 0.4 }], ...[[0.0925, 0.127], [0.12, 0.078], [0.152, 0.053]].map(([y, z], k) => bar(e, [[0.09 - k * 0.003, y, z], [0.131 - k * 0.003, y, z - 0.005]], foot(e, h[i]), 0.0068, LACE))]); }
 // The lining out of kevlar: two sleeves that stand in the boots. up: how far above their place.
-const inner = (k) => SHAFT.slice(1).map((r, i) => r.map(([x, y, z]) => [0.098 + (x - 0.098) * k, y - (i ? 0 : 0.009), -0.008 + (z + 0.008) * k]));
+const inner = (k) => [1, 2, 3, 4, 4].map((n, i) => SHAFT[n].map(([x, y, z]) => [0.098 + (x - 0.098) * k, y - [0.014, 0, 0, 0, 0.034][i], -0.008 + (z + 0.008) * k]));
 export function lining({ up = 0 }) {
-  return [-1, 1].flatMap((e) => { const put = (p) => stand([p[0], p[1] + up, p[2]]), out = turned(e)(finer(inner(0.89), 2, 1, { ring: true })).map((r) => r.map(put)); return [["cloth", 0xffffff, out, { ring: true, low: 0.35, fade: 0.1, paint: (i, j) => ((i + j) % 2 ? 0xe9bf45 : 0xd4a42c) }], ["cloth", 0x3c382f, turned(e)(inner(0.84).slice(0, 3)).map((r) => r.map(put)), { ring: true, flip: true, low: 0.4 }]]; });
+  return [-1, 1].flatMap((e) => { const put = (p) => stand([p[0], p[1] + up, p[2]]); return [["cloth", 0xffffff, turned(e)(finer(inner(0.88), 2, 1, { ring: true })).map((r) => r.map(put)), { ring: true, low: 0.35, fade: 0.1, paint: (i, j) => ((i + j) % 2 ? 0xe9bf45 : 0xd4a42c) }], ["cloth", 0x3c382f, turned(e)(inner(0.84)).map((r) => r.map(put)), { ring: true, flip: true, low: 0.4 }]]; });
 }
 // The shafts: open in front until they are laced. laced: how many of the six crossings are done, for the boot in front and the one behind it.
 export const HIGH = [0.09, 0.118, 0.148, 0.18, 0.212, 0.244];
-const gape = (y, n) => 1 - soft(clamp(n - max(0, (y - 0.1) / 0.029) + 0.25));
+const gape = (y, n) => 1 - soft(clamp(n - max(0, (y - 0.1) / 0.0345) + 0.25));
 const flap = (r, n) => { const g = gape(r[5][1], n), m = r[5].map((v, c) => (v + r[6][c]) / 2), wide = 1 + 0.16 * g * clamp((r[5][1] - 0.13) / 0.12), at = (q, k) => m.map((v, c) => mix(v, q[c], g * k)), o = ([x, y, z]) => [0.098 + (x - 0.098) * wide, y, -0.008 + (z + 0.008) * wide]; return [at(r[7], 0.95), at(r[7], 1).map((v, c) => mix(r[6][c], v, g)), ...[7, 8, 9, 10, 11, 0, 1, 2, 3, 4].map((i) => r[i]), at(r[4], 1).map((v, c) => mix(r[5][c], v, g)), at(r[4], 0.95)].map(o); };
 export function shafts({ laced = 6, up = 0 }) {
   const list = [], all = steps(laced);
   [-1, 1].forEach((e, i) => {
     const put = (p, more = 0) => stand([p[0], p[1] + up, p[2]], more + 0.002), rows = finer(SHAFT, 2, 1, { ring: true }), side = turned(e)(rows.map((r) => flap(r, all[i])));
-    list.push(["leather", BLACK, side.map((r) => r.map((p) => put(p))), { low: 0.35, fade: 0.14, thick: undefined }], ["leather", 0x2b2823, turned(e)(rows.slice(1, 7).map((r) => flap(r, all[i]).map(([x, y, z]) => [0.098 + (x - 0.098) * 0.93, y, -0.008 + (z + 0.008) * 0.93]))).map((r) => r.map((p) => put(p, -0.001))), { flip: true, low: 0.35, fine: true }]);
+    list.push(["leather", BLACK, side.map((r) => r.map((p) => put(p))), { low: 0.35, fade: 0.14, thick: undefined }], ["leather", 0x2b2823, turned(e)(rows.slice(1).map((r) => flap(r, all[i]).map(([x, y, z]) => [0.098 + (x - 0.098) * 0.93, y, -0.008 + (z + 0.008) * 0.93]))).map((r) => r.map((p) => put(p, -0.001))), { flip: true, low: 0.35, fine: true }]);
   });
   return list;
 }
@@ -149,16 +153,10 @@ export function laces({ laced = 6 }) {
   [-1, 1].forEach((e, i) => { const n = all[i], put = (p, more = 0) => stand(p, more + 0.004); HIGH.forEach((_, k) => { const u = clamp(n - k), [l, r] = holes(k, n), a = e > 0 ? l : [-r[0], r[1], r[2]], b = e > 0 ? r : [-l[0], l[1], l[2]], to = mix3(a, b, max(0.001, u)); list.push(["plain", CORD, tube(row(3).map((t) => { const p = mix3(a, to, t); return put([p[0], p[1], p[2] + 0.004 * sin(t * P)], 0.003); }), u > 0.02 ? 0.0078 : 0.0001, 6), { ring: true }]); }); });
   return list;
 }
-// His needle goes up the boot in front, from hole to hole.
-export const lacing = () => HIGH.flatMap((_, k) => holes(k, 6).map(([x, y, z], i) => stand([x + (i ? 0.004 : -0.004), y, z + 0.004]).slice(0, 2)));
-// Where the lamp stands in them when they are done: strokes of light on the toes and along the shafts.
-export const TIPS = [-1, 1].map((e) => stand([e * 0.1, 0.083, 0.166]).slice(0, 2));
-export function shine() {
-  const list = [];
-  for (const e of [-1, 1]) for (const [pts, w] of [[[[0.074, 0.083, 0.118], [0.083, 0.079, 0.15], [0.099, 0.0765, 0.172]], 0.0052], [[[0.083, 0.086, 0.124], [0.0895, 0.0835, 0.143]], 0.0028], [[[0.0605, 0.158, 0.024], [0.0635, 0.196, 0.0225], [0.0595, 0.234, 0.0285]], 0.0042], [[[0.07, 0.168, 0.034], [0.0715, 0.196, 0.033]], 0.0024]]) {
-    // On the inside of one boot and on the outside of the other: always the side that looks to the lamp.
-    const way = pts.map(([x, y, z]) => stand([e > 0 ? x : -(0.196 - x) + 0.0, y, z + 0.001], 0.006));
-    list.push(["plain", 0xdfe8ec, way.map((p, i) => { const a = way[max(0, i - 1)], b = way[min(way.length - 1, i + 1)], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, k = w * 1.34 * (i && i < way.length - 1 ? 1 : 0.3); return [-1, 1].map((s2) => [p[0] + ((b[1] - a[1]) / l) * s2 * k, p[1] - ((b[0] - a[0]) / l) * s2 * k, p[2], p[3]]); }), { fine: true, thick: 0.0008 }]);
-  }
-  return list;
+// His needle goes up the boot in front, from crossing to crossing.
+export const lacing = () => HIGH.map((_, k) => { const [l, r] = holes(k, 6); return stand(mix3(l, r, 0.5)).slice(0, 2); });
+// The same leather once more, polished: a skin over all of it in which the lamp stands, sharp like in a mirror.
+export const TIPS = [-1, 1].map((e) => stand([e * 0.096, 0.086, 0.15]).slice(0, 2));
+export function polish() {
+  return [-1, 1].flatMap((e) => [["leather", 0xffffff, turned(e)(LOW.slice(3)).map((r) => r.map((p) => foot(e)(p, 0.0012))), { ring: true, low: 0.16, fade: 0, lit: mirror(0x37352f, 0x6d6f6c) }], ["leather", 0xffffff, turned(e)(finer(SHAFT, 2, 1, { ring: true }).map((r) => flap(r, 6))).map((r) => r.map((p) => stand(p, 0.0032))), { low: 0.16, fade: 0, lit: mirror(0x37352f, 0x6d6f6c) }]]);
 }

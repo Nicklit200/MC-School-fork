@@ -59,19 +59,22 @@ export function plate(rows, { rim = 0.007, back = 0.035, drop = 0.005, wide = 0.
   const steps = (a, b, all, q) => { const l = [a, ...Array.from({ length: all - 1 }, (_, i) => i + 1), all - b]; return [-1, 0, ...l.slice(1).flatMap((v, i) => Array.from({ length: q }, (_, k) => mix(l[i], v, k / q))), all - b, all, all + 1]; }, vs = steps(top, low, R, n), us = steps(left, right, C, m), mid = mean(rows.flat().map((p) => p[0]));
   return vs.map((v) => us.map((u) => { const [x, y, z] = spot(rows, max(0, min(R, v)), max(0, min(C, u))), out = v < 0 || v > R || u < 0 || u > C, on = v <= 0 || v >= R || u <= 0 || u >= C; return [x + (out ? sign(x - mid) * wide : 0), y, z - (out ? back : on ? drop : 0)]; }));
 }
+// What is below it, never seen: without it the light would shine through it, and all it throws is the shadow of a frame.
+export const below = (rows, hex = 0x404040) => ["plain", hex, rows.map((r) => [r[0], r[r.length - 1]]), { flip: true, low: 1, fine: true }];
 // Which part of such a plate a corner of it belongs to: 2 its edge, 1 its side, 0 its face. R and C: the last of its rows and columns.
 export const part = (i, j, R, C) => { const a = min(i, j, R - i, C - j); return a === 0 ? 1 : a === 1 ? 2 : 0; };
 
 // ---------- a list of skins ----------
 // [kind, colour, rows, more], as in skin.js. low: faces instead of a round skin. paint(i, j): the colour of a corner, by its row and its
-// column. fine: too small for the page with the drawing. weave: so many times finer than usual are its threads.
+// column. fine: too small for the page with the drawing. weave: so many times finer than usual are its threads. lit([x, along, down]): the
+// colour of a corner by where it looks, for what is polished: there stands the lamp.
 const form = (rows, how) => (how?.low !== undefined ? faces(rows, how) : hull(rows, how)), family = (kind) => (["wood", "bark", "rock", "canvas"].includes(kind) ? "atlas" : kind);
 export function lay(o, list) {
   for (const [kind, hex, rows, how = {}] of list) {
-    const { paint, ring, fine, thin, weave = 2.1, fade = 0.16, worn = 0 } = how, W = ring ? rows[0].length : rows[0].length - 1, all = (rows.length - 1) * W * 6;
-    let ink = how.ink;
+    const { paint, lit, ring, fine, thin, weave = 2.1, fade = 0.16, worn = 0 } = how, W = ring ? rows[0].length : rows[0].length - 1, all = (rows.length - 1) * W * 6, f = form(rows, how);
+    let ink = lit ? (c, a, b, x, i) => c.setHex(lit([0, 1, 2].map((q) => f.nor[i * 3 + q]))) : how.ink;
     if (paint) { const old = how.ink, hue = []; ink = (c, a, b, x, i) => { const q = floor(i / 6) % (all / 6), [di, dj] = ORDER[i % 6], v = i < all ? paint(floor(q / W) + di, ((q % W) + dj) % rows[0].length) : undefined; if (v !== undefined) c.multiply((hue[v] ??= c.clone().setHex(v))); old?.(c, a, b, x, i); }; }
-    o.net(kind, hex, form(rows, how), { fade, worn, ink, thin, fine: weave, lines: fine ? [] : undefined });
+    o.net(kind, hex, f, { fade, worn, ink, thin, fine: weave, lines: fine ? [] : undefined });
   }
 }
 // The same skins once more for another state, as in skin.js: only the corners move, and how it is before and after a step is kept.
@@ -103,5 +106,5 @@ export function wipe(group, hex, u, [a, b], soft = 0.16) {
 // A roll of kevlar, yellow outside, its dark face inside: w: half of its length, r: how thick it is, at(x): its middle there.
 export function bolt({ w, r, at, turn = 0, tape }) {
   const n = 14, m = 12, rows = row(m, -w, w).map((x) => { const c = at(x); return row(n - 1, 0, 2 * P - (2 * P) / n).map((v) => { const a = v + turn; return [c[0], c[1] - sin(a) * r, c[2] - cos(a) * r, -cos(a) * r]; }); });
-  return [["cloth", 0xffffff, rows, { ring: true, flip: true, low: 0.5, fade: 0, paint: (i, j) => ((i + j) % 2 ? 0xe9bf45 : 0xd09f28) }], ...[-1, 1].map((e) => { const c = at(e * w); return ["plain", 0x3a3d2c, [[0.0001, 0], [r, 0]].map(([q]) => row(n - 1, 0, 2 * P - (2 * P) / n).map((v) => [c[0] + e * 0.001, c[1] - sin(v) * q, c[2] - cos(v) * q, c[2] - cos(v) * q])), { ring: true, fine: true }]; }), ...(tape !== undefined ? [-1, 1].map((e) => ["shiny", 0x2f6fb0, row(2, -0.016, 0.016).map((x) => { const c = at(e * w * 0.5 + x); return row(n - 1, 0, 2 * P - (2 * P) / n).map((v) => [c[0], c[1] - sin(v) * (r + 0.004) * (tape || 0.001), c[2] - cos(v) * (r + 0.004) * (tape || 0.001), -cos(v) * r]); }), { ring: true, flip: true, low: 0.8, fine: true }]) : [])];
+  return [["cloth", 0xffffff, rows, { ring: true, low: 0.5, fade: 0, paint: (i, j) => ((i + j) % 2 ? 0xe9bf45 : 0xd09f28) }], ...[-1, 1].map((e) => { const c = at(e * w); return ["plain", 0xffffff, [0.02, 0.24, 0.25, 0.46, 0.47, 0.72, 0.73, 0.999].map((q) => row(n - 1, 0, 2 * P - (2 * P) / n).map((v) => [c[0] + e * 0.0005, c[1] - sin(v) * q * r, c[2] - cos(v) * q * r, c[2] - cos(v) * q * r])), { ring: true, flip: e > 0, fine: true, fade: 0, paint: (i) => (i < 2 ? 0x2a2c20 : i < 4 ? 0xd9ac3a : i < 6 ? 0x4b4f38 : 0xe0b440) }]; }), ...(tape !== undefined ? [-1, 1].map((e) => ["shiny", 0x2f6fb0, row(2, -0.016, 0.016).map((x) => { const c = at(e * w * 0.5 + x); return row(n - 1, 0, 2 * P - (2 * P) / n).map((v) => [c[0], c[1] - sin(v) * (r + 0.004) * (tape || 0.001), c[2] - cos(v) * (r + 0.004) * (tape || 0.001), -cos(v) * r]); }), { ring: true, low: 0.8, fine: true }]) : [])];
 }

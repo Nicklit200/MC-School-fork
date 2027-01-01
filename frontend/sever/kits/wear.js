@@ -23,11 +23,12 @@ function vestState(c, { left, right, tight, radio }) {
   bend(c.part("back").own("all"), A.vestBack, { left: 1 - left, right: 1 - right, wings: 1 - tight });
   bend(c.own("all"), A.vestFront, { slack: 1 - 0.22 * (left + right) - 0.56 * tight });
   c.slide(c.own("one"), 0, 0.016 * (1 - left)); c.slide(c.own("two"), 0, 0.016 * (1 - right));
-  c.slide(c.own("radio"), TUCKED[0] * (1 - radio), TUCKED[1] * (1 - radio), 0.02 * (1 - radio) - 0.09 * arc(radio)); c.spin(c.own("radio"), radio < 1 ? 0.12 * (1 - radio) - 1.1 * arc(radio) : 0);
+  c.slide(c.own("radio"), TUCKED[0] * (1 - radio), TUCKED[1] * (1 - radio), -0.006 * (1 - radio) - 0.09 * arc(radio)); c.spin(c.own("radio"), radio < 1 ? 0.12 * (1 - radio) - 1.1 * arc(radio) : 0);
 }
 
 // ---------- the armour ----------
-const HITS = [[-0.012, -0.118], [-0.172, -0.172], [0.172, -0.172]];
+// The three places the hammer tests. How far the plate stands off until he has pressed it in, and its bolts until then.
+const HITS = [[-0.012, -0.118], [-0.172, -0.172], [0.172, -0.172]], STANDS = 0.04, LOOSE = [0, 0, 0, 0];
 
 export const KIT = {
   // ---------------------------------------------------------------- a back that falls open, five rattling plates, tape, a cover and two clicks
@@ -76,7 +77,7 @@ export const KIT = {
         },
       },
       {
-        id: "front", name: "Чехол", at: [226, 50, 0], from: [0, 0.1], sound: "cloth",
+        id: "front", name: "Чехол", at: [212, 46, 0], from: [0, 0.1], sound: "cloth",
         draw(o) { lay(o.own("all"), A.vestFront({})); lay(o.own("one"), A.buckle(-1)); lay(o.own("two"), A.buckle(1)); lay(o.own("radio"), A.radio()); lay(o.own("lamp"), A.lamp()); },
         // It sinks onto the iron, and the plates press through.
         act: { sec: 0.26, sound: ["desk-puff", 0.6], show(u, c) { if (c.q.in) bend(c.own("all"), A.vestFront, { slack: 1 - 0.9 * (1 - spring(u, 8, 9)) }); } },
@@ -188,15 +189,28 @@ export const KIT = {
         },
       },
       {
-        id: "shells", name: "Плечи", at: [222, 122, 0], from: [0, 0.1], sound: "steel",
+        id: "shells", name: "Плечи", at: [212, 120, 0], from: [0, 0.1], sound: "steel",
         draw(o) { lay(o.own("all"), A.shells({})); },
         act: { sec: 0.46, show(u, c) { const f = [0, 0.16, 0.42, 0.58].map((a) => (alone(c, u) ? 0 : soft(clamp((u - a) / 0.38)))); bend(c.own("all"), A.shells, { far: f }); f.forEach((v, i) => beat(c, "on" + i, v >= 1, () => { c.play("wear-plate", i < 2 ? 0.9 : 0.6, i / 3); c.push(i % 2 ? 50 : -50, 30, i % 2 ? 0.1 : -0.1); c.sparks((i % 2 ? 1 : -1) * 0.19, i < 2 ? -0.18 : 0.16, 3, 0xe8f0ff); })); } },
       },
       {
-        id: "plate", name: "Плита", at: [222, 8, 0], from: [0, -0.12], sound: "steel",
+        id: "plate", name: "Плита", at: [222, 14, 0], from: [0, -0.12], sound: "steel",
         draw(o) { lay(o.own("all"), A.chestplate({})); },
-        // It falls from high above, everything gives way, and it comes to rest.
-        act: { sec: 0.34, show(u, c) { beat(c, "fell", u > 0, () => { c.play("wear-slab"); c.quake(1); c.hop(0.8); c.push(0, 150, 0.1); for (const a of [-0.17, 0.17]) c.dust(a, -0.02, 1, 0xc8ccb8); c.sparks(0, -0.12, 8, 0xe8f0ff); }); bend(c.own("all"), A.chestplate, { high: u < 1 && c.q.in ? 0.09 * exp(-u * 5) * abs(cos(u * 11)) : 0, tilt: u < 1 && c.q.in ? 0.9 * exp(-u * 4) * sin(u * 16) : 0 }); } },
+        // It falls from high above, everything gives way, and it lies there askew and stands off.
+        act: { sec: 0.34, show(u, c) { const off = alone(c, u); beat(c, "fell", u > 0, () => { c.play("wear-slab"); c.quake(1); c.hop(0.8); c.push(0, 150, 0.1); for (const a of [-0.17, 0.17]) c.dust(a, -0.02, 1, 0xc8ccb8); c.sparks(0, -0.12, 8, 0xe8f0ff); }); bend(c.own("all"), A.chestplate, { high: off ? 0 : STANDS + (u < 1 ? 0.04 * exp(-u * 5) * abs(cos(u * 11)) : 0), tilt: off ? 0 : 0.8 + (u < 1 ? exp(-u * 4) * sin(u * 16) : 0), bolts: off ? A.FIRM : LOOSE }); } },
+        // Under his hand it sinks into the kevlar, and its four bolts jump in one after the other.
+        then: {
+          do: "hold", text: "Вдавите плиту", tool: "hand", at: A.chestAt(0, 1.3), sec: 0.95,
+          show(u, c) {
+            if (ends(c, u)) return;
+            const far = (c.most = c.live ? max(c.most || 0, u) : u), bolts = [0.3, 0.5, 0.7, 0.9].map((t) => soft(clamp((far - t) / 0.09)));
+            bolts.forEach((v, i) => beat(c, "bolt" + i, v > 0.5, () => { c.play("wear-plate", 0.45, 0.4 + i * 0.2); c.play("desk-click", 0.7); c.sparks(...A.chestAt(...A.BOLTS[i]), 4, 0xfff0c8); c.push(i % 2 ? 24 : -24, 20, 0); }));
+            bend(c.own("all"), A.chestplate, { high: u < 1 ? STANDS * (1 - soft(u)) : 0, tilt: u < 1 ? 0.8 * (1 - soft(u)) : 0, bolts: u < 1 ? bolts : A.FIRM });
+            if (!c.live || u < 1) return;
+            c.most = 0;
+            c.play("desk-hook"); c.quake(0.9); c.push(0, 90, 0);
+          },
+        },
       },
       {
         id: "girdle", name: "Пояс", at: [212, -96, 0], from: [0, 0.12], sound: "leather",
@@ -227,12 +241,12 @@ export const KIT = {
 
   // ---------------------------------------------------------------- his jeans, kevlar over them, scissors, and the film from both knees
   pads: {
-    where: "bench", scale: 400, at: [0, 4], show: "sway", left: "plastic",
+    where: "bench", scale: 400, at: [0, -8], show: "sway", left: "plastic",
     parts: [
       { id: "jeans", name: "Джинсы", at: [224, 16, 0], from: [0.1, 0], sound: "cloth", draw(o) { lay(o.own("all"), L.jeans({})); }, act: { sec: 0.28, show(u, c) { bend(c.own("all"), L.jeans, { swing: u < 1 && c.q.in ? exp(-u * 4) * sin(u * 14) : 0 }); } } },
       {
         id: "kevlar", name: "Кевлар", at: [-230, -10, 0], from: [0, -0.1], sound: "cloth",
-        draw(o) { lay(o.own("all"), L.kevlar({})); lay(o.own("waist"), L.waist()); lay(o.own("pouches"), L.pouches()); },
+        draw(o) { lay(o.own("all"), L.kevlar({})); lay(o.own("waist"), L.waist()); lay(o.own("pouches"), L.pouches()); lay(o.own("_thread"), L.thread()); },
         // The roll lands at his waist and runs down over both legs: for a moment his trousers are a skirt.
         act: {
           sec: 0.52,
@@ -246,11 +260,11 @@ export const KIT = {
           },
         },
         then: {
-          do: "cut", text: "Разрежьте штанины", tool: "scissors", path: [0, 1].map((u) => L.onPants(0, L.slit(u), 0).slice(0, 2)),
+          do: "cut", text: "Разрежьте штанины", tool: "scissors", path: [0, 1].map((u) => L.onPants(0, L.slit(u), 0).slice(0, 2)), falls: "_thread",
           show(u, c) {
             if (ends(c, u)) return;
             bend(c.own("all"), L.kevlar, { cut: u });
-            c.hide(c.part("jeans").own("all"), u >= 1);
+            c.hide(c.part("jeans").own("all"), u >= 1); c.grow(c.own("_thread"), u > 0.5 && u < 1 ? 1 : 0);
             if (u < 1 || !c.live) { c.grow(c.own("pouches"), u >= 1 ? 1 : 0); return; }
             // Two legs again, and a pouch jumps out on each of them.
             c.play("desk-puff", 0.8); c.push(0, 50, 0);
@@ -295,8 +309,8 @@ export const KIT = {
     where: "bench", scale: 400, at: [12, -4], show: "sway", left: "hide",
     parts: [
       {
-        id: "boots", name: "Ботинки", at: [-216, 86, 0], from: [0.1, 0], sound: "leather",
-        draw(o) { lay(o.own("low"), L.low({})); lay(o.own("sole"), L.sole({})); lay(o.own("_socks"), L.socks({})); lay(o.own("gloss"), L.shine()); L.TIPS.forEach(([a, b], i) => star(o, "_star" + i, a, b, 0.14)); },
+        id: "boots", name: "Ботинки", at: [-216, 67, 0], from: [0.1, 0], sound: "leather",
+        draw(o) { lay(o.own("low"), L.low({})); lay(o.own("sole"), L.sole({})); lay(o.own("_socks"), L.socks({})); lay(o.own("gloss"), L.polish()); L.TIPS.forEach(([a, b], i) => star(o, "_star" + i, a, b, 0.14)); },
         // They step in: first the one behind, then the one in front.
         act: {
           sec: 0.42,

@@ -1,7 +1,7 @@
 // The cut of what protects him: bulletproof vest, helmet, heavy armour. The same corners and colours as on himself (tools/people/wear2.js),
 // laid on the table and told for every state his hand brings them into. See tailor.js and wear.js.
 import { clamp, knob, mix, row, soft, stitch, through, tube } from "../skin.js";
-import { bolt, both, cage, finer, part, plate, spot, stage } from "./tailor.js";
+import { below, bolt, both, cage, finer, part, plate, spot, stage } from "./tailor.js";
 
 const { abs, cos, hypot, max, min, sin, sqrt, PI: P } = Math, D = P / 180;
 const INK = 0x23292c, TAPE = 0x2f6fb0;
@@ -9,7 +9,7 @@ const INK = 0x23292c, TAPE = 0x2f6fb0;
 // ---------------------------------------------------------------- the bulletproof vest
 const SAND = 0xc4b98f, PALE = 0xe2d8b2, EARTH = 0x8f8562, LID = 0xa99d76, WEB = 0xaca07a, LINING = 0x55503c, IRON = 0x8b979e, THREAD = 0xf0e6c4;
 // So large, and what lies in its middle.
-export const VEST = { k: 1.2, y: 1.302, z: 0.25, low: -0.125 };
+export const VEST = { k: 1.2, y: 1.302, z: 0.25, low: -0.155 };
 const V = stage(VEST);
 // The front as he wears it: rows from above downwards, [to the side, to the front].
 const FRONT = [both(1.43, [[0.07, 0.14], [0.1, 0.12]]), both(1.386, [[0.082, 0.16], [0.124, 0.134]]), both(1.302, [[0.088, 0.173], [0.146, 0.133]]), both(1.112, [[0.082, 0.146], [0.136, 0.12]]), both(1.08, [[0.07, 0.139], [0.108, 0.127]])];
@@ -31,8 +31,8 @@ function wing(put, e, open) {
 }
 // The back of it with everything that hangs on it. left, right: how far this strap lies open, wings: the bands at the sides.
 export function vestBack({ left = 0, right = 0, wings = 0, hop = 0 }, put = V) {
-  const list = [], rows = plate(BACK, { rim: 0.014, back: 0.02, drop: -0.006, wide: 0.002 }).map((r) => r.map((p) => put(p))), R = rows.length - 1, C = rows[0].length - 1;
-  list.push(["cloth", 0xffffff, rows, { low: 0.35, paint: (i, j) => [LINING, SAND, WEB][part(i, j, R, C)] }]);
+  const list = [], rows = plate(BACK, { rim: 0.014, back: 0.055, drop: -0.006, wide: 0.002 }).map((r) => r.map((p) => put(p))), R = rows.length - 1, C = rows[0].length - 1;
+  list.push(["cloth", 0xffffff, rows, { low: 0.35, paint: (i, j) => [LINING, SAND, WEB][part(i, j, R, C)] }], below(rows));
   for (const e of [-1, 1]) {
     list.push(["cloth", EARTH, wing(put, e, wings), { thick: 0.012 }]);
     for (const q of [0, 2]) list.push(["plain", THREAD, stitch(wing(put, e, wings).map((r) => r)[q].map(([a, b, x, z]) => [a, b + (q ? -0.012 : 0.012), x - 0.0075, z]), 7, 0.0045, { flat: true, lift: 0.0008 }), { fine: true }]);
@@ -51,7 +51,7 @@ export function plates({ fly = THERE, shake = CALM, t = 0 }, put = V) {
   PLATES.forEach(([x, y, w, h], n) => {
     const u = fly[n], k = n - 2, q0 = shake[n], a = (1 - u) * (k * 0.26 + 0.12) + q0 * 0.045 * sin(t * 47 + n * 2.1), px = mix(k * 0.034, x, u) + q0 * 0.0022 * sin(t * 61 + n * 1.7), py = mix(1.262 - 0.012 * k, y, u) + q0 * 0.0022 * sin(t * 53 + n * 2.9), z = 0.012 * (n > 1 ? 0 : 1) + (1 - u) * (0.018 * n) + sin(u * P) * 0.3;
     const rows = plate(block(w / 2, h / 2).map((r) => r.map(([p, q, d]) => [p, q, d])), { rim: 0.006, back: 0.02, drop: 0.004, wide: 0.001 }).map((r) => r.map(([p, q, d]) => put([px + p * cos(a) - q * sin(a), py + p * sin(a) + q * cos(a), z + d]))), R = rows.length - 1, C = rows[0].length - 1;
-    list.push(["shiny", 0xffffff, rows, { low: 0.15, paint: (i, j) => [IRON, 0x59646b, 0xc3ced4][part(i, j, R, C)] }]);
+    list.push(["shiny", 0xffffff, rows, { low: 0.15, paint: (i, j) => [IRON, 0x59646b, 0xc3ced4][part(i, j, R, C)] }], below(rows));
     for (const s of [-1, 1]) { const q = h / 2 - 0.02; list.push(["shiny", 0x4a545a, knob(put([px - s * q * sin(a), py + s * q * cos(a), z + 0.009]), 0.0085, 0.004, 8), { ring: true, fine: true }]); }
   });
   return list;
@@ -59,24 +59,25 @@ export function plates({ fly = THERE, shake = CALM, t = 0 }, put = V) {
 // Two strips of tape that hold all of them. one, two: how far each of them has run, the first from the left, the second back from the right.
 export const ROWS = [1.266, 1.176], HALF = 0.148;
 export function strips({ one = 1, two = 1 }, put = V) {
-  return [one, two].map((run, k) => ["shiny", TAPE, [0.021, 0.0205, -0.0205, -0.021].map((h, j) => row(18, -1, 1).map((u) => { const s = k ? -1 : 1, x = s * mix(-HALF, HALF, min((s * u + 1) / 2, run)), top = max(0.012, over(x, ROWS[k]) * 0.021); return put([x, ROWS[k] + h * (run > 0.001 ? 1 : 0), 0.006 + top - (j % 3 ? 0 : 0.006)], 0.004); })).map((r) => (k ? r : r)), { low: 0.5, fade: 0, worn: 0.25 }]);
+  return [one, two].map((run, k) => ["shiny", TAPE, [0.021, 0.0205, -0.0205, -0.021].map((h, j) => row(18, -1, 1).map((u) => { const s = k ? -1 : 1, x = s * mix(-HALF, HALF, min((s * u + 1) / 2, run)), top = 0.01 + 0.012 * max(over(x, ROWS[k] - 0.022), over(x, ROWS[k] + 0.022)); return put([x, ROWS[k] + h * (run > 0.001 ? 1 : 0), 0.006 + top - (j % 3 ? 0 : 0.006)], 0.004); })).map((r) => (k ? r : r)), { low: 0.5, fade: 0, worn: 0.25 }]);
 }
 // The roll they come from, lying flat: its middle is [0, 0] of the paper.
 export function tapeRoll() {
   const ring = (r, x) => row(21, 0, 2 * P - (2 * P) / 22).map((w) => [cos(w) * r, sin(w) * r, x]), low = -0.03, top = -0.078;
-  return [["shiny", TAPE, [ring(0.07, low), ring(0.07, top + 0.004), ring(0.066, top), ring(0.046, top), ring(0.044, top + 0.003)], { ring: true, fade: 0, flip: true }], ["plain", 0xcaa976, [ring(0.0445, top + 0.002), ring(0.0365, top + 0.002), ring(0.0355, low)], { ring: true, fade: 0, flip: true }], ...[0.052, 0.059].map((r) => ["shiny", 0x245488, [ring(r + 0.0016, top - 0.0006), ring(r, top - 0.0006)], { ring: true, fade: 0, flip: true, fine: true }])];
+  return [["shiny", TAPE, [ring(0.07, low), ring(0.07, top + 0.004), ring(0.066, top), ring(0.046, top), ring(0.044, top + 0.003)], { ring: true, fade: 0 }], ["plain", 0xcaa976, [ring(0.0445, top + 0.002), ring(0.0365, top + 0.002), ring(0.0355, low)], { ring: true, fade: 0 }], ...[0.052, 0.059].map((r) => ["shiny", 0x245488, [ring(r + 0.0016, top - 0.0006), ring(r, top - 0.0006)], { ring: true, fade: 0, fine: true }])];
 }
 // The front: a plate in its cover, three pouches. slack: how loose it still lies, so the iron below shows through.
 const over = (x, y) => max(...PLATES.map(([a, b, w, h]) => soft(clamp((w / 2 - abs(x - a)) / 0.012)) * soft(clamp((h / 2 - abs(y - b)) / 0.012))));
 const hang = ([x, y, z], s) => [x * (1 + 0.05 * s), y - s * (0.016 * clamp((y - 1.3) / 0.12) * (1 + 2 * abs(x)) + 0.004 * sin(x * 40)), z - s * (0.05 - 0.016 * over(x, y) - 0.007 * sin(x * 31 + y * 24) - 0.006 * sin(y * 47 - x * 13))];
 export function vestFront({ slack = 0 }, put = V) {
-  const list = [], all = plate(FRONT, { rim: 0.008, back: 0.05, n: 3, m: 4 }).map((r) => r.map((p) => put(hang(p, slack)))), R = all.length - 1, C = all[0].length - 1;
-  list.push(["cloth", 0xffffff, all, { low: 0.3, fade: 0.2, paint: (i, j) => [SAND, EARTH, PALE][part(i, j, R, C)] }]);
+  const list = [], all = plate(FRONT, { rim: 0.008, back: 0.05, n: 4, m: 5 }).map((r) => r.map((p) => put(hang(p, slack)))), R = all.length - 1, C = all[0].length - 1;
+  // As long as it is slack it is soft, drawn tight it has the big clean faces of his clothes.
+  list.push(["cloth", 0xffffff, all, { low: mix(0.28, 0.95, clamp(slack * 1.4)), fade: 0.2, paint: (i, j) => [SAND, EARTH, PALE][part(i, j, R, C)] }], below(all));
   const edge = [[0.1, 0.18], [0.1, 1.5], [0.1, 2.82], [1, 2.9], [2, 2.9], [3, 2.9], [3.85, 2.8], [3.85, 1.5], [3.85, 0.2], [3, 0.1], [2, 0.1], [1, 0.1], [0.1, 0.18]].map(([v, u]) => { const p = put(hang(spot(FRONT, v, u), slack), 0.0015); return p; });
   list.push(["plain", THREAD, stitch(edge, 44, 0.0046, { flat: true, lift: 0.001 }), { fine: true }]);
   for (const [x, a, z] of [[-0.086, -0.42, 0.134], [0, 0, 0.142], [0.086, 0.42, 0.134]]) {
-    const c = cos(a), s = sin(a), w = 0.034, h = 0.1, d = 0.034, at = (u, v, o) => put(hang([x + u * c + o * s, 1.074 + v, z + o * c - u * s], slack), 0.002), box = pouch([x, 1.074, z], a, [w, h, d]).map((r) => r.map((p) => put(hang(p, slack), 0.002)));
-    list.push(["cloth", 0xffffff, box, { low: 0.25, paint: (i) => (i < 3 ? LID : EARTH) }]);
+    const c = cos(a), s = sin(a), w = 0.034, h = 0.1, d = 0.034, at = (u, v, o) => put(hang([x + u * c + o * s, 1.074 + v, z + o * c - u * s], slack), 0.002 + 0.011 * slack), box = pouch([x, 1.074, z], a, [w, h, d]).map((r) => r.map((p) => put(hang(p, slack), 0.002 + 0.011 * slack)));
+    list.push(["cloth", 0xffffff, box, { low: 0.25, paint: (i) => (i < 3 ? LID : EARTH) }], below(box));
     list.push(["plain", THREAD, stitch([at(-w * 0.9, h * 0.63, d + 0.0075), at(w * 0.9, h * 0.63, d + 0.0075)], 5, 0.004, { flat: true, lift: 0.001 }), { fine: true }]);
     list.push(["shiny", INK, knob(at(0, h * 0.66, d + 0.0085), 0.0062, 0.005, 8), { ring: true, fine: true }]);
   }
@@ -100,7 +101,8 @@ const seen = (spin = 0, tip = 1, more = 0) => stage({ ...HEAD, yaw: HEAD.yaw + s
 export const H = seen();
 // From its crown down to the inside of its brim: how high in front and behind, how wide, how far to the front and to the back.
 const SHELL = [[1.833, 1.833, 0.0006, 0.0006, 0.0006], [1.822, 1.82, 0.055, 0.062, 0.072], [1.79, 1.784, 0.094, 0.11, 0.12], [1.746, 1.734, 0.111, 0.133, 0.142], [1.708, 1.694, 0.112, 0.136, 0.144], [1.708, 1.694, 0.112, 0.136, 0.144], [1.688, 1.67, 0.126, 0.152, 0.16], [1.682, 1.664, 0.122, 0.146, 0.154], [1.692, 1.678, 0.1, 0.122, 0.13]];
-const loop = ([f, b, x, a, c], w, more = 0) => [sin(w) * (x + more), mix(f, b, (1 - cos(w)) / 2), cos(w) * ((cos(w) > 0 ? a : c) + more)], around = (t, w, more) => { const i = min(SHELL.length - 2, Math.floor(t)); return loop(SHELL[i].map((v, c) => mix(v, SHELL[i + 1][c], t - i)), w, more); };
+// more: so much outside of it, but not at the crown, or there would be a hole.
+const loop = ([f, b, x, a, c], w, out = 0) => { const more = out * min(1, x / 0.03); return [sin(w) * (x + more), mix(f, b, (1 - cos(w)) / 2), cos(w) * ((cos(w) > 0 ? a : c) + more)]; }, around = (t, w, more) => { const i = min(SHELL.length - 2, Math.floor(t)); return loop(SHELL[i].map((v, c) => mix(v, SHELL[i + 1][c], t - i)), w, more); };
 // What swells up: every point of the helmet as it was when all of it was a flat round sheet. q: how far from its middle.
 const swollen = ([x, y, z], q, w, s, more = 0) => { const r = 0.0008 + 0.1262 * q, high = s ** 1.5, wide = soft(min(1, s * 1.1)); return [mix(sin(w) * r, x, wide), mix(1.672 + more + 0.007 * (1 - q * q), y, high), mix(cos(w) * r - 0.004, z, wide)]; };
 // The sheet of steel. swell: from a flat round of it to the whole dome, tip: seen from straight above as long as it lies there alone.
@@ -173,7 +175,7 @@ const COLLAR = cage(12, [0, 1500, -78, -35, 1498, -69, -61, 1493, -45, -70, 1485
 // The dark suit: run: how far its roll has come down from his shoulders to the hem, arms: how far the two small ones have run down his sleeves.
 const HIGH = 1.5, HEM = 0.95, WRIST = 0.83;
 export function suit({ run = 1, arms = 1, flat = 0, high = 0, held = 0, rock = 0 }) {
-  const list = [], edge = run >= 1 ? 0 : mix(HIGH, HEM, run), R = run < 1 ? mix(0.056, 0.016, run) : 0.0001, down = flat * -W([0, edge, 0])[1], sink = ([a, b, x, z]) => [a, b + down + rock * 0.02, x - high * 0.09, z], put = (p, more = 0) => sink(W([p[0], max(p[1], edge), p[2]], more)), tail = mix(1.47, WRIST - 0.01, arms), sleeve = ([x, y, z], more = 0) => sink(W([x, max(y, tail), z], more));
+  const list = [], edge = run >= 1 ? 0 : mix(HIGH, HEM, run), R = run < 1 ? mix(0.056, 0.016, run) : 0.0001, down = flat * -W([0, edge, 0])[1], sink = ([a, b, x, z]) => [a, b + down + rock * 0.02, x - high * 0.09, z], put = (p, more = 0) => sink(W([p[0], max(p[1], edge), p[2]], more)), tail = mix(1.47, WRIST - 0.01, arms), thin = clamp(arms * 9), sleeve = ([x, y, z], more = 0) => sink(W([mix(0.13 * (x < 0 ? -1 : 1), x, thin), max(y, tail), z * thin], more));
   list.push(["cloth", 0xffffff, finer(SUIT, 2, 1, { ring: true, fn: (p) => put(p) }), { ring: true, low: 0.35, fade: 0.1, paint: (i) => (i < 9 ? DUSK : WAISTY) }]);
   list.push(["cloth", 0xffffff, COLLAR.map((r) => r.map((p) => put(p, 0.002))), { ring: true, low: 0.2, paint: (i) => [0x353d38, GLEAM, GLEAM, PLATE][i] }]);
   for (const e of [-1, 1]) {
@@ -191,20 +193,21 @@ const shade = (rows) => { const R = rows.length - 1, C = rows[0].length - 1; ret
 export function shells({ far = 1 }) {
   const list = [], u = [far].flat();
   [-1, 1].forEach((e, i) => [SHOULDER, BRACER].forEach((c, k) => {
-    const v = u[i + k * 2] ?? u[0], mid = k ? [0.25, 0.958, 0] : [0.226, 1.39, 0], goal = k ? [0.056, 1.166] : [0.176, 1.172], rows = plate(c, { rim: 0.008, back: 0.016, drop: 0.004, wide: 0 }).map((r) => r.map(([x, y, z]) => {
+    const v = u[i + k * 2] ?? u[0], mid = k ? [0.25, 0.958, 0] : [0.226, 1.39, 0], goal = k ? [0.052, 1.17] : [0.204, 1.172], rows = plate(c, { rim: 0.008, back: 0.016, drop: 0.004, wide: 0 }).map((r) => r.map(([x, y, z]) => {
       // As long as they lie there they show their outside.
       const turn = (1 - v) * (k ? 0.9 : 0.78), a = x - mid[0], q = [a * cos(turn) - z * sin(turn), y - mid[1], z * cos(turn) + a * sin(turn)]; return W([e * (mix(goal[0], mid[0], v) + q[0]), mix(goal[1], mid[1], v) + q[1], q[2] + sin(v * P) * 0.25], 0.004);
     }));
     const side = e > 0 ? rows : rows.map((r) => [...r].reverse());
-    list.push(["shiny", 0xffffff, side, { low: 0.15, fade: 0.05, paint: shade(rows) }]);
+    list.push(["shiny", 0xffffff, side, { low: 0.15, fade: 0.05, paint: shade(rows) }], below(side));
   }));
   return list;
 }
-// The plate before his chest. high: how far it still stands off, tilt: askew.
+// The plate before his chest. high: how far it still stands off, in metres of the table, tilt: askew, bolts: how far each of its four has gone in.
 const CHEST = [both(1.446, [[0.07, 0.152], [0.106, 0.128]]), both(1.4, [[0.086, 0.18], [0.144, 0.138]]), both(1.318, [[0.096, 0.203], [0.164, 0.146]]), both(1.19, [[0.092, 0.17], [0.148, 0.132]]), both(1.15, [[0.074, 0.158], [0.116, 0.138]])];
-export function chestplate({ high = 0, tilt = 0 }) {
-  const c = cos(tilt * 0.1), s = sin(tilt * 0.1), rows = plate(CHEST, { rim: 0.0095, back: 0.055, drop: 0.005, wide: 0.005 }).map((r) => r.map(([x, y, z]) => { const q = y - 1.3; return W([x * c - q * s, 1.3 + x * s + q * c, z + high], 0.006); }));
-  return [["shiny", 0xffffff, rows, { low: 0.15, fade: 0.08, paint: shade(rows) }], ...[[0.098, 1.42, 0.14], [0.136, 1.208, 0.142]].flatMap(([x, y, z]) => [-1, 1].map((e) => { const q = y - 1.3, p = W([e * x * c - q * s, 1.3 + e * x * s + q * c, z + high], 0.008); return ["shiny", 0xa9b6a6, knob(p, 0.0085, 0.006, 8), { ring: true, fine: true }]; }))];
+export const BOLTS = [[-0.096, 1.418, 0.143], [0.096, 1.418, 0.143], [-0.132, 1.212, 0.143], [0.132, 1.212, 0.143]], FIRM = [1, 1, 1, 1], chestAt = (x, y) => W([x, y, 0.15]).slice(0, 2);
+export function chestplate({ high = 0, tilt = 0, bolts = FIRM }) {
+  const c = cos(tilt * 0.1), s = sin(tilt * 0.1), at = ([x, y, z], more) => { const q = y - 1.3; return W([x * c - q * s, 1.3 + x * s + q * c, z], more + high + tilt * x * 0.1); }, rows = plate(CHEST, { rim: 0.0095, back: 0.055, drop: 0.005, wide: 0.005 }).map((r) => r.map((p) => at(p, 0.006)));
+  return [["shiny", 0xffffff, rows, { low: 0.15, fade: 0.08, paint: shade(rows) }], below(rows), ...BOLTS.flatMap((p, i) => { const m = at(p, 0.008 + 0.022 * (1 - bolts[i])), six = (r, up) => row(5, 0, (5 * P) / 3).map((w) => [m[0] + sin(w + bolts[i] * 4) * r, m[1] + cos(w + bolts[i] * 4) * r, m[2] - up, m[3] - up * 2]); return [["shiny", 0xb9c6b4, [six(0.0005, 0.0075), six(0.0085, 0.0072), six(0.0108, 0.0045), six(0.0112, 0)], { ring: true, low: 0.2, fade: 0, fine: true }]]; })];
 }
 // His belt: two pouches, two plates before his hips with a tongue of cloth between them. swing: how they still swing.
 const ROUND2 = [[[93, 1006, -116], [154, 1006, -67], [176, 1006, -5], [153, 1006, 76], [98, 1006, 129]], [[104, 941, -129], [166, 941, -72], [187, 941, -5], [156, 941, 78], [99, 941, 131]]].map(around2), HANG = cage(3, [7, 950, 108, 74, 950, 104, 110, 950, 88, 7, 884, 152, 76, 884, 147, 116, 884, 128, 7, 776, 156, 72, 776, 152, 108, 776, 137, 7, 742, 150, 58, 742, 148, 90, 742, 137]);
@@ -215,7 +218,7 @@ export function girdle({ swing = 0, open = 0 }) {
   for (const e of [-1, 1]) {
     list.push(["leather", BLACK, [1.07, 0.99].map((y) => [-0.013, 0.013].map((x) => put([e * 0.088 + x, y, 0.13], 0.0035))), { thick: 0.005, fine: true }]);
     const rows = plate(HANG, { rim: 0.008, back: 0.02, drop: 0.004, wide: 0.002 }).map((r) => r.map(([x, y, z]) => put(sway([e * x, y, z], e), 0.003))), side = e > 0 ? rows : rows.map((r) => [...r].reverse());
-    list.push(["shiny", 0xffffff, side, { low: 0.15, fade: 0.06, paint: shade(rows) }]);
+    list.push(["shiny", 0xffffff, side, { low: 0.15, fade: 0.06, paint: shade(rows) }], below(side));
     list.push(["cloth", 0xffffff, pouch([e * 0.09, 1.056, 0.132], e * 0.4, [0.04, 0.09, 0.04]).map((r) => r.map((p) => put(p, 0.006))), { low: 0.22, paint: (i) => (i < 3 ? BAGLID : BAG) }]);
   }
   list.push(["shiny", CLASP, chest([0, 0.973, 0.128], [0.033, 0.024, 0.016]).map((r) => r.map((p) => put(p, 0.004))), { low: 0.1, worn: 0.3 }], ["shiny", 0x857d5c, chest([0, 0.973, 0.144], [0.019, 0.012, 0.004]).map((r) => r.map((p) => put(p, 0.004))), { low: 0.1, fine: true }]);
