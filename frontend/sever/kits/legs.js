@@ -1,7 +1,7 @@
 // The cut of his trousers and his boots: the old ones he knows and the new ones that come out of them. The same corners and colours as on
 // himself (tools/people/wear1.js), in millimetres, laid on the table and told for every state his hand brings them into. See tailor.js.
 import { clamp, mix, row, soft, stitch, through, tube } from "../skin.js";
-import { bolt, cage, finer, other, spot, stage } from "./tailor.js";
+import { bolt, cage, finer, lid, other, spot, stage } from "./tailor.js";
 
 const { abs, cos, hypot, max, sin, sqrt, PI: P } = Math;
 
@@ -24,15 +24,13 @@ const frame = (put, y, w, h, hex, mid) => { const q = (k, l) => [[-w * k, y + h 
 // Two lines for the mouths of his pockets, the seam in the middle.
 const pocket = (put, e) => through([[0.072, 0.965], [0.087, 0.926], [0.15, 0.9]], 7).map(([x, y]) => { const z = 0.102 - 0.7 * max(0, x - 0.1); return put(e * x, y, z, 0.0035); });
 
-// What closes a leg at the bottom. Without it the lamp shines through, and the shadow of the trousers has holes.
-const lid = (rows) => { const ring = rows[rows.length - 2], mid = [0, 1, 2, 3].map((i) => ring.reduce((a, p) => a + p[i], 0) / ring.length); return ["plain", 0x1d1f18, [ring, ring.map(() => mid)], { ring: true, low: 0, fine: true }]; };
 // His jeans. swing: how far their legs swing to the side when he lays them down.
 export function jeans({ swing = 0 }) {
   const list = [], put = (x, y, z, more = 0) => { const low = clamp((0.8 - y) / 0.7); return onPants(x + swing * low * 0.05, y, z, more); };
   for (const e of [-1, 1]) {
     const leg = JEANS.map((r) => r.map(([x, y, z]) => [x, y, z])), side = (rows) => (e > 0 ? rows : other(rows)), lay2 = (rows, n, m, ring) => finer(side(rows), n, m, { ring, fn: ([x, y, z]) => put(x, y, z) });
     const blue = (j, n) => (i, q) => { const r = spot(side(j), i / n, q % j[0].length, false), u = abs(r[0]) - 0.096, knee = Math.exp(-(((r[1] - 0.47) / 0.1) ** 2) - (u / 0.05) ** 2), thigh = 0.45 * Math.exp(-(((r[1] - 0.7) / 0.14) ** 2) - (u / 0.05) ** 2); return tone(DENIM, WORN, clamp(knee + thigh)); };
-    list.push(["cloth", 0xffffff, lay2(SEAT, 1, 1, false), { low: 0.35, fade: 0, paint: blue(SEAT, 1) }], ["cloth", 0xffffff, lay2(leg.slice(0, 10), 2, 1, true), { low: 0.35, ring: true, fade: 0.1, paint: blue(leg, 2) }], ["cloth", TURNUP, lay2(leg.slice(9), 1, 1, true), { low: 0.3, ring: true, fade: 0 }], lid(lay2(leg.slice(9), 1, 1, true)));
+    list.push(["cloth", 0xffffff, lay2(SEAT, 1, 1, false), { low: 0.35, fade: 0, paint: blue(SEAT, 1) }], ["cloth", 0xffffff, lay2(leg.slice(0, 10), 2, 1, true), { low: 0.35, ring: true, fade: 0.1, paint: blue(leg, 2) }], ["cloth", TURNUP, lay2(leg.slice(9), 1, 1, true), { low: 0.3, ring: true, fade: 0 }], lid(lay2(leg.slice(9), 1, 1, true).at(-2)));
     list.push(["plain", 0xe0b26a, stitch(pocket(put, e), 9, 0.0036, { flat: true, lift: 0.0006 }), { fine: true }]);
     list.push(["plain", 0xe0b26a, stitch(row(10, 0.77, 0.15).map((y) => put(e * (y > 0.71 ? 0.19 : mix(0.157, 0.187, clamp((y - 0.415) / 0.3))) * 0.9, y, mix(0.046, 0.058, clamp(y)), 0.001)), 26, 0.0034, { flat: true, lift: 0.0004 }), { fine: true }]);
   }
@@ -61,7 +59,7 @@ export function kevlar({ run = 1, cut = 1, flat = 0 }) {
   const list = [], edge = mix(TOP, HEM - 0.01, run), R = run < 1 ? mix(0.05, 0.012, run) : 0.0001, down = flat * (MIDDLE - onPants(0, edge + 0.03, 0)[1]), sink = ([a, b, x, z]) => [a, b + down, x, z], put = ([x, y, z], more = 0) => { const q = max(y, edge), [a, b, c] = skirt(x, q, z, cut); return sink(onPants(a, b, y < edge ? mix(c, 0.1, 0.4) : c, more + 0.004 + 0.006 * clamp((y - 0.9) / 0.05))); };
   for (const e of [-1, 1]) {
     const side = (rows) => (e > 0 ? rows : other(rows)), leg = finer(side(PADS), 2, 1, { ring: true, fn: (p) => put(p) });
-    list.push(["cloth", FIELD, finer(side(SEAT), 1, 1, { fn: (p) => put(p) }), { low: 0.35, fade: 0.05 }], ["cloth", FIELD, leg, { low: 0.35, ring: true, fade: 0.16 }], lid(leg));
+    list.push(["cloth", FIELD, finer(side(SEAT), 1, 1, { fn: (p) => put(p) }), { low: 0.35, fade: 0.05 }], ["cloth", FIELD, leg, { low: 0.35, ring: true, fade: 0.16 }], lid(leg.at(-2)));
     list.push(["plain", 0x3d4532, tube(pocket((x, y, z, m) => put([x, y, z], m), e), 0.0026, 4), { ring: true, fine: true }]);
   }
   list.push(...bolt({ w: 0.2, r: R, at: (x) => sink(onPants(x, edge, 0.115, R * 0.8)), turn: run * 11 }));

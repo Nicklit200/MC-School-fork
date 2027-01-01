@@ -39,7 +39,7 @@ import { income, presents } from "./income.js";
 import { boxAt, haul } from "./mine.js";
 import { label as mineLine, tale, until } from "./cart.js";
 import { blow, createGlints, lie } from "./titan.js";
-import { card as verdict, fogged } from "./doom.js";
+import { BROUGHT, LEFT, card as verdict, fogged } from "./doom.js";
 import { arrange, attempt, bounty, bring, fillOf, grant, isLoot, knows, lacking, pack, produce, room, spoils, stow, tally, taught, times as fold, used as taken, where as stayed, wider } from "./stock.js";
 import { createSpit } from "./flames.js";
 import { createLife } from "./life.js";
@@ -1536,7 +1536,7 @@ let trunk = null;
 function doom(why, { lost, home, more }, then) {
   trunk = home;
   document.body.classList.add("dead");
-  panel.open("dialog", { look: "doom", title: "Вы погибли", body: verdict({ why, lost, more, art: (k) => panel.art(k) }), actions: [["Домой", then]], onClose() { grave = null; document.body.classList.remove("dead"); } });
+  panel.open("dialog", { look: "doom", title: BROUGHT, body: verdict({ why, lost, more, art: (k) => panel.art(k) }), actions: [["Домой", then]], onClose() { grave = null; document.body.classList.remove("dead"); } });
   // With a keyboard one key is enough as soon as the card is there, and not before: he may still be hammering on it.
   if (window.matchMedia?.("(hover: hover) and (pointer: fine)").matches) setTimeout(() => document.querySelector("#overlay.doom .stack button")?.focus({ preventScroll: true }), 1500);
 }
@@ -4012,7 +4012,7 @@ function news() {
   if (back) list.push(["home", full ? TIGHT : BACK]);
   // His yard has become one great house: everything he had built is a part of it.
   if (estate) { list.push(["home", "Двор стал одним большим домом, всё построенное теперь его части. Новые комнаты растут сами: нажмите кнопку с домиком."]); if (estate.length) list.push(["home", "Стены и полки разобрали. На склад вернулось: " + estate.sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => ITEMS[k].name.toLowerCase() + ", " + n).join("; ") + (estate.length > 4 ? " и ещё" : "") + "."]); }
-  if (died) list.push(["home", "Вы погибли и очнулись дома. Всё, что было в рюкзаке, пропало."]);
+  if (died) list.push(["home", BROUGHT + ". " + LEFT + "."]);
   if (death) list.push(["zombie", "Кто погиб вне дома, теряет теперь всё из рюкзака. Что в руках и на себе, остаётся."]);
   if (pack) list.push(["home", "Рюкзаки стали меньше. Что не влезло, лежит дома на полках."]);
   if (fog) list.push(["zombie", "На дорогах снова толпы зомби. Открытые места открыты."]);

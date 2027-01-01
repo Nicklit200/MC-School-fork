@@ -96,7 +96,7 @@ describe('Sever: the card of death', () => {
     expect([shown(all).list.length, shown(all).more, shown(all.slice(0, 16)).list.length, shown(all.slice(0, 16)).more]).toEqual([15, 6, 16, 0])
     const box = document.createElement('div')
     box.innerHTML = card({ why: 'Причина: бегун', lost: all, art })
-    expect([box.querySelector('.why')!.textContent, box.querySelector('h2')!.textContent, box.querySelectorAll('.gone li').length, box.querySelector('.gone .rest')!.textContent, box.querySelector('small')!.textContent]).toEqual(['Причина: бегун', 'Потеряно', 16, 'и ещё 6', 'Оружие в руках и одежда при вас'])
+    expect([box.querySelector('.why')!.textContent, box.querySelector('h2')!.textContent, box.querySelectorAll('.gone li').length, box.querySelector('.gone .rest')!.textContent, box.querySelector('small')!.textContent]).toEqual(['Причина: бегун', 'Рюкзак он не забрал', 16, 'и ещё 6', 'Оружие в руках и одежда при вас'])
     box.innerHTML = card({ why: '', lost: [], art, more: 'Егор ждёт' })
     expect([box.querySelector('.gone'), box.querySelector('h2')!.textContent, box.querySelector('small')!.textContent]).toEqual([null, 'Рюкзак был пуст', 'Оружие в руках и одежда при вас. Егор ждёт'])
   })
@@ -168,7 +168,7 @@ describe('Sever: dying in the game', () => {
     expect([now.luck.home, now.luck.last]).toEqual([1, []])
     // Whoever has not seen the card because the page went away is told at the next start.
     expect(now.news).toEqual({ died: true })
-    expect([g.panel.mode, text('.dialog h1'), text('.dialog .why'), [...document.querySelectorAll('.gone li')].map((e) => e.getAttribute('aria-label')), $('#overlay').className]).toEqual(['dialog', 'Вы погибли', 'Причина: зомби', ['Велосипедная цепь', 'Сосновое бревно, 12', 'Топор'], 'view-dialog doom'])
+    expect([g.panel.mode, text('.dialog h1'), text('.dialog .why'), [...document.querySelectorAll('.gone li')].map((e) => e.getAttribute('aria-label')), $('#overlay').className]).toEqual(['dialog', 'Неизвестный принёс вас домой', 'Причина: зомби', ['Велосипедная цепь', 'Сосновое бревно, 12', 'Топор'], 'view-dialog doom'])
     expect([...document.querySelectorAll('#overlay button')].map((e) => e.textContent)).toEqual(['Домой'])
     // He goes down on his back while the picture gets dark. The rest of the world stands still.
     const at = g.hero().g.position.clone();
@@ -185,7 +185,7 @@ describe('Sever: dying in the game', () => {
     goods({ stone: 7 })
     Object.assign(s, { hp: 1, food: 0, water: 50 })
     for (let i = 0; i < 200 && !g.panel.mode; i++) g.update(DT)
-    expect([text('.dialog h1'), text('.dialog .why'), has(s.bag)]).toEqual(['Вы погибли', 'Причина: голод', []])
+    expect([text('.dialog h1'), text('.dialog .why'), has(s.bag)]).toEqual(['Неизвестный принёс вас домой', 'Причина: голод', []])
     await press()
   })
 
@@ -199,7 +199,7 @@ describe('Sever: dying in the game', () => {
     bite()
     const now = written()
     expect([now.zone, has(now.bag), now.due, now.hp, now.gear.gun.k, now.roads.bor?.dead || []]).toEqual([0, [], undefined, 70, 'pistol', []])
-    expect([text('#overlay .dialog h1'), /^Вас повалили в тумане, до цели остава/.test(text('.dialog .why')!), $('#run').className.includes('dead'), $('#run .slip').hidden]).toEqual(['Вы погибли', true, true, true])
+    expect([text('#overlay .dialog h1'), /^Вас повалили в тумане, до цели остава/.test(text('.dialog .why')!), $('#run').className.includes('dead'), $('#run .slip').hidden]).toEqual(['Неизвестный принёс вас домой', true, true, true])
     expect(document.body.textContent).not.toMatch(/Ещё раз|доползли|потеряли сознание/)
     // The picture behind the card goes on: he falls.
     const high = g.runner.view.cam.position.y
@@ -243,7 +243,7 @@ describe('Sever: dying in the game', () => {
     for (let i = 0; i < 1500 && !s.risen; i++) { const f = run.near.find((o: any) => o.state !== 'down' && o.z > run.m); if (f && i > 20) Object.assign(f, { state: 'grab', x: run.x, z: run.m + 0.3, hit: false, do: 'drift', t: 9 }); g.runner.frame(DT) }
     expect([s.risen, g.runner.over, has(s.bag), written().risen]).toEqual([true, false, [['log', 3]], true])
     bite()
-    expect([has(s.bag), s.risen, text('.dialog h1')]).toEqual([[], false, 'Вы погибли'])
+    expect([has(s.bag), s.risen, text('.dialog h1')]).toEqual([[], false, 'Неизвестный принёс вас домой'])
     await press()
   })
 

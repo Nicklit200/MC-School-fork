@@ -96,7 +96,7 @@ export function createPieces(t) {
     $("header small").textContent = progress(s, k);
     t.pin();
     bag.draw();
-    signs.innerHTML = many.map((p) => { const n = onIt(s, k, p), all = needs(k)[p]; return '<button data-r="sign" data-p="' + p + '" class="' + (n >= all ? "full" : n ? "half" : have(s, k, p) ? "own" : "none") + (shown === p ? " on" : "") + '" style="--u:' + Math.round((n / all) * 100) + '%" aria-label="' + ITEMS[p].name + ": " + n + " из " + all + '">' + g.art(p) + "</button>"; }).join("");
+    signs.innerHTML = many.map((p) => { const n = onIt(s, k, p), all = needs(k)[p]; return '<button data-r="sign" data-p="' + p + '" class="' + (n >= all ? "full" : n ? "half" : have(s, k, p) ? "own" : "none") + (shown === p ? " on" : "") + '" aria-label="' + ITEMS[p].name + ": " + n + " из " + all + '">' + g.art(p) + "<b>" + n + "/" + all + "</b></button>"; }).join("");
   }
   const sign = (p) => signs.querySelector('[data-p="' + p + '"]'), again = (e, name) => { if (e) { e.classList.remove(name); void e.offsetWidth; e.classList.add(name); } };
   // Which sign is meant just now.

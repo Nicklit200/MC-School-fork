@@ -93,7 +93,7 @@ export function createRig(g) {
     const rest = () => { work.calm?.(); if (to?.at || eye.zoom > 1.02) to = { yaw: eye.yaw, pitch: clamp(eye.pitch, 0.08, 0.34), zoom: 1, at: null, speed: 3.2 }; };
     // The picture has the glass to the right of his inventory for itself, down to the signs. In the end it has all of it.
     function share() {
-      const css = getComputedStyle(document.documentElement), pad = (n) => parseFloat(css.getPropertyValue(n)) || 0, edge = phase === "won" ? pad("--sl") : work.bag.fit(), side = W - pad("--sr"), bottom = ($(".signs").offsetHeight || 24) + pad("--sb") * 0.6 + 10;
+      const css = getComputedStyle(document.documentElement), pad = (n) => parseFloat(css.getPropertyValue(n)) || 0, edge = phase === "won" ? pad("--sl") : work.bag.fit(), side = W - pad("--sr"), bottom = ($(".signs").offsetHeight || 24) + pad("--sb") * 0.6 + 22;
       goal = { x: (edge + side) / 2, y: (H - bottom) / 2 + 3, h: H - bottom - 12, w: side - edge - 12 };
       el.style.setProperty("--edge", edge + "px");
     }

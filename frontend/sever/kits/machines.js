@@ -416,7 +416,7 @@ export const KIT = {
 
   // ---------------------------------------------------------------- a rack with boards on it, four walls that stand up, a lid
   carrier: {
-    where: "bench", scale: 340, at: [0, 32], show: "sway", icon: false, left: "nails",
+    where: "bench", scale: 340, at: [0, 32], show: "sway", icon: false, lean: [-0.62, 0.3], left: "nails",
     parts: [
       {
         id: "floor", name: "Днище", at: [212, -64, 0], from: [0.07, 0], sound: "wood", act: "settle",
@@ -589,7 +589,7 @@ export const KIT = {
           const t = o.own("teeth", [...a, -X]), l = o.own("label", [...a, -X]);
           for (let i = 0; i < 18; i++) {
             const grain = (c, p, q) => c.multiplyScalar(0.72 + 0.6 * die(floor(p * 330) * 3 + floor(q * 330) * 7 + i));
-            t.slab("metal", 0xdfe6e9, moved(bow(0, 0, FAR - 0.03, FAR + 0.012, 0.03, 0.319, 3), ...a, (i / 18) * 2 * P), 0.017, { x: -X, bevel: 0.003, steps: 1, fine: 0.011, worn: 0.5, ink: grain });
+            t.slab("metal", 0xdfe6e9, moved(bow(0, 0, FAR - 0.03, FAR + 0.012, 0.03, 0.319, 3), ...a, (i / 18) * 2 * P), 0.017, { x: -X, bevel: 0.003, steps: 1, fine: 0.016, worn: 0.5, ink: grain });
           }
           for (let i = 0; i < 9; i++) paint(t, 0x14181b, circle(a[0] + cos(i * P / 4.5) * 0.15, a[1] + sin(i * P / 4.5) * 0.15, 0.0068, 8), X + 0.0078);
           l.dish("shiny", 0xf08a1e, [[0.1, X + 0.006], [0.099, X + 0.0105], [0.09, X + 0.0115], [0.04, X + 0.0115]], ...a, { seg: 32 }).dish("shiny", 0xc9d2d7, [[0.043, X + 0.01], [0.043, X + 0.015], [0.039, X + 0.0175], [0, X + 0.0175]], ...a, { seg: 24 });

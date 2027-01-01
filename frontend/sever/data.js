@@ -1,8 +1,9 @@
 // Static rules of the game: items, recipes, enemies, places and the campaign.
 import { total } from "./nodes.js";
 
+// Counted by their places. In the fourth lies an old vest: the one he wears is shown as it is, like everything else he wears.
 export const SHEET = [
-  "axe", "pick", "spear", "vest", "log", "stone", "iron", "berry",
+  "axe", "pick", "spear", "", "log", "stone", "iron", "berry",
   "med", "chip", "bench", "radio", "floor", "wall", "bandage", "pack",
 ];
 // The second sheet, things.webp: painted by tools/pictures.js in this order, eight in a row.

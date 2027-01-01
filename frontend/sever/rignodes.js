@@ -72,7 +72,7 @@ export function createNodes(t) {
     end(h) { for (const v of h.lot) back(v.p, v.o); if (glows === h.to) glow(); if (!focus) t.hold(0.3); },
     aim(p) { const [q] = takers(p); return q ? glass(q) : null; }, point(p) { if (!bag.hand && !bag.picked) glow(p ? takers(p).slice(0, 1) : []); }, free: () => t.phase() === "work" && !flights.length && !rush && t.still(),
   });
-  const card = (key, cls, pic, u, say) => '<button data-r="tile" data-key="' + key + '" class="' + cls + '" style="--u:' + u + '%" aria-label="' + say + '">' + pic + "</button>", stage = (n, all, has) => (n >= all ? "full" : n ? "half" : has ? "own" : "none");
+  const card = (key, cls, pic, u, say) => '<button data-r="tile" data-key="' + key + '" class="' + cls + '" style="--u:' + u + '%" aria-label="' + say + '">' + pic + (say.includes(" из ") ? "<b>" + say.split(": ").at(-1).replace(" из ", "/") + "</b>" : "") + "</button>", stage = (n, all, has) => (n >= all ? "full" : n ? "half" : has ? "own" : "none");
   // So many pieces he has for a node.
   const has = (id) => Object.keys(nodeOf(k, id).need).reduce((a, p) => a + max(0, fits(s, k, id, p)), 0) + (bigs(s, k, id).length ? 1 : 0);
   function tray() {
@@ -105,6 +105,7 @@ export function createNodes(t) {
     const e = !focus ? sign(q.id) : q === focus ? sign(p) : null, u = !e ? 0 : !focus ? q.shown : (into(s, k, q.id, p) - flights.filter((f) => f.q === q && f.p === p && !f.in).length) / nodeOf(k, q.id).need[p];
     if (!e) return;
     e.style.setProperty("--u", u * 100 + "%");
+    if (focus) { const need = nodeOf(k, q.id).need[p]; e.querySelector("b").textContent = Math.round(u * need) + "/" + need; }
     e.classList.remove("own", "none", "half", "full"); e.classList.add(stage(u, 1, true));
   }
 
