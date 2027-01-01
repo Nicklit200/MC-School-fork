@@ -600,6 +600,8 @@ describe('Sever rig in the game', () => {
     // It waits for the frame: it does not come out, and he is told why. What does not belong here says only what it is.
     expect(f.take('wheel')).toBe(false)
     expect(told()).toBe('Сначала рама')
+    // And he sees where the frame lies.
+    expect([f.cell('bikeframe').classList.contains('bump'), sign('bikeframe').classList.contains('on')]).toEqual([true, true])
     f.up()
     f.tap(f.cell('log'))
     expect([told(), g.rigs.now.work.bag.picked]).toEqual([ITEMS.log.name + ': сюда не подходит', null])
