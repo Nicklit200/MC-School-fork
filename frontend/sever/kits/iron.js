@@ -79,7 +79,7 @@ export const KIT = {
     where: "forge", scale: 590, at: [-84, -18], show: "roll", held: true, left: "rope",
     parts: [
       {
-        id: "blade", name: "Клинок", at: [124, 118, -3], from: [0.16, 0], sound: "steel", act: "settle",
+        id: "blade", name: "Клинок", at: [106, 119, -3], from: [0.16, 0], sound: "steel", act: "settle",
         draw(o) {
           // The tang goes through the whole handle.
           o.slab("shiny", 0x6d7a82, box(-0.128, -0.011, 0.13, 0.011, 0.003), 0.013, { bevel: 0.002 });
