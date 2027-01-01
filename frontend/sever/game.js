@@ -39,7 +39,7 @@ import { boxAt, haul } from "./mine.js";
 import { label as mineLine, tale, until } from "./cart.js";
 import { blow, createGlints, lie } from "./titan.js";
 import { BROUGHT, LEFT, card as verdict, fogged } from "./doom.js";
-import { arrange, attempt, bounty, bring, fillOf, grant, isLoot, knows, lacking, pack, produce, room, spoils, stow, tally, taught, times as fold, used as taken, where as stayed, wider, pluck } from "./stock.js";
+import { arrange, attempt, bounty, bring, grant, isLoot, knows, lacking, pack, produce, room, spoils, stow, tally, taught, times as fold, used as taken, where as stayed, wider, pluck } from "./stock.js";
 import { createSpit } from "./flames.js";
 import { createLife } from "./life.js";
 import { createSettle } from "./settle.js";
@@ -342,10 +342,8 @@ function handle(toil) {
 // His hands and feet belong to what he sits on or pushes.
 const taken2 = () => cars.busy || saddle.busy;
 const inHand = () => taken2() ? null : (gunAt > 0 && s.gear.gun ? s.gear.gun.k : s.gear.weapon?.k);
-// The shelves show how much lies on them, whatever has changed it.
-function restock() {
-  if (world && !s.zone) for (const o of world.objects) if (o.store === "chest") { const n = fillOf(s, o.built || null), was = o.fill || 0; if (n !== was) { o.fill = n; world.restyle(o, was); } }
-}
+// The storehouse shows what lies there, whatever has changed it, see storeroom.js.
+const restock = () => void world?.store?.sync();
 let outfit = "";
 function changed(force) {
   const now = JSON.stringify([s.look, s.gear.back?.k, ...["head", "body", "legs", "feet"].flatMap((k) => [s.gear[k]?.k, ragged(s.gear[k])])]);
@@ -353,9 +351,6 @@ function changed(force) {
   kitOut(hero, s);
   if (swing <= 0) hold(inHand());
   s.hp = Math.min(s.hp, maxHp(s));
-  // The wardrobe shows what hangs in it, also after a recipe took something out.
-  const rail = world?.objects.find((o) => o.store === "closet"), hung = s.closet.filter(Boolean).map((v) => v.k);
-  if (rail && String(rail.fill) !== String(hung)) { rail.fill = hung; world.restyle(rail); }
   restock();
   racks.sync();
   hudAt = 0;
