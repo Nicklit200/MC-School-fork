@@ -1,7 +1,7 @@
 // The cut of what protects him: bulletproof vest, helmet, heavy armour. The same corners and colours as on himself (tools/people/wear2.js),
 // laid on the table and told for every state his hand brings them into. See tailor.js and wear.js.
 import { clamp, knob, mix, row, soft, stitch, through, tube } from "../skin.js";
-import { below, bolt, both, cage, finer, part, plate, spot, stage } from "./tailor.js";
+import { below, bolt, both, cage, finer, lid, part, plate, spot, stage } from "./tailor.js";
 
 const { abs, cos, hypot, max, min, sin, sqrt, PI: P } = Math, D = P / 180;
 const INK = 0x23292c, TAPE = 0x2f6fb0;
@@ -109,7 +109,7 @@ const swollen = ([x, y, z], q, w, s) => { const r = 0.0008 + 0.1262 * q, high = 
 const TURN = row(35, -P, P - P / 18), DEEP = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5.4, 6, 7];
 export function dome({ swell = 1, tip = 1, spin = 0, rock = 0 }) {
   const put = seen(spin, tip, rock), rows = DEEP.map((t, i) => TURN.map((w) => put(swollen(around(t, w, -0.002), i / (DEEP.length - 1), w, swell))));
-  return [["shiny", STEEL, rows, { ring: true, fade: 0, ink: (c, a, b, x, i) => { const j = Math.floor(i / 6) % 36, q = Math.floor(i / 216); c.multiplyScalar((0.86 + 0.2 * cos(j * 0.52 + 0.6) + 0.1 * cos(j * 1.05 + 2)) * (q % 2 ? 0.96 : 1.03) * (q > 8 ? 1.25 : 1)); } }]];
+  return [["shiny", STEEL, rows, { ring: true, fade: 0, ink: (c, a, b, x, i) => { const j = Math.floor(i / 6) % 36, q = Math.floor(i / 216); c.multiplyScalar((0.86 + 0.2 * cos(j * 0.52 + 0.6) + 0.1 * cos(j * 1.05 + 2)) * (q % 2 ? 0.96 : 1.03) * (q > 8 ? 1.25 : 1)); } }], lid(rows.at(-1))];
 }
 // Its cover of cloth. on: how far it has slid down over the steel: 0 a limp thing that lies on top. flat: it lies there by itself, on the table or
 // on the sheet that has not swollen yet.
