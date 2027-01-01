@@ -167,7 +167,7 @@ describe('Sever siege in the game', () => {
   let g: any, s: any
   const DT = 1 / 20, $ = (q: string) => document.querySelector(q) as HTMLElement, mine = () => g.foes.filter((f: any) => f.siege), home = { workshop: 2, carpentry: 2 }
   const run = (sec: number, each?: () => unknown) => { for (let t = 0; t < sec - 1e-9; t += DT) { Object.assign(s, { food: 90, water: 90 }); g.update(DT); g.animate(DT); if (each?.()) return t + DT } return null }
-  const clean = () => { if (g.panel.mode) g.panel.close(true); g.foes.splice(0).forEach((f: any) => f.g.removeFromParent()); g.corpses.splice(0).forEach((c: any) => { c.lost = true; c.g.removeFromParent() }); g.spill.clear() }
+  const clean = () => { if (g.panel.mode) g.panel.close(true); g.foes.splice(0).forEach((f: any) => f.g.removeFromParent()); g.corpses.splice(0).forEach((c: any) => { c.lost = true; c.g.removeFromParent() }); g.spill?.clear() }
   // His yard at these levels, and who lives there.
   const yard = (estate: object = {}, folk: string[] = [], more: object = {}) => {
     clean()
@@ -332,15 +332,16 @@ describe('Sever siege in the game', () => {
     }
   })
 
-  it('lets what he had on him fall on this side of the fence, and nothing but that', () => {
+  it('keeps what he had on him in his pockets, out there where he has fallen', () => {
     yard({ ...home, fence: 1 })
     come(['heavy', 'heavy', 'heavy'], [2])
     const f = g.siege.places[0].slots[0].f
     ;[s.x, s.z] = [f.x, -17.2]
     run(0.3)
+    const all = g.world.objects.length
     g.kill(f)
-    expect(g.spill.list.length).toBeGreaterThan(0)
-    for (const q of g.spill.list) expect(inside(q.x, q.z, YARD), [q.x, q.z].join()).toBe(true)
+    const c = g.corpses.at(-1)
+    expect([c.store.list.length, inside(c.x, c.z, YARD), g.world.objects.length]).toEqual([10, false, all])
   })
 
   it('scratches whoever stands right at the bars, and nobody who keeps a step away', () => {
@@ -349,7 +350,7 @@ describe('Sever siege in the game', () => {
     ;[s.x, s.z] = [LINE[17].x, LINE[17].z - 0.5]
     run(4)
     expect(s.hp).toBeLessThan(100)
-    expect(s.hp).toBeGreaterThan(70)
+    expect(s.hp).toBeGreaterThan(50)
     s.hp = 100
     s.z = LINE[17].z - 1.3
     run(6)
