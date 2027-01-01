@@ -66,15 +66,15 @@ export const part = (i, j, R, C) => { const a = min(i, j, R - i, C - j); return 
 
 // ---------- a list of skins ----------
 // [kind, colour, rows, more], as in skin.js. low: faces instead of a round skin. paint(i, j): the colour of a corner, by its row and its
-// column. fine: too small for the page with the drawing. weave: so many times finer than usual are its threads. lit([x, along, down]): the
+// column. fine: too small for the page with the drawing, lines: what the pen draws of it there. weave: so many times finer than usual are its threads. lit([x, along, down]): the
 // colour of a corner by where it looks, for what is polished: there stands the lamp.
 const form = (rows, how) => (how?.low !== undefined ? faces(rows, how) : hull(rows, how)), family = (kind) => (["wood", "bark", "rock", "canvas"].includes(kind) ? "atlas" : kind);
 export function lay(o, list) {
   for (const [kind, hex, rows, how = {}] of list) {
-    const { paint, lit, ring, fine, thin, weave = 2.1, fade = 0.16, worn = 0 } = how, W = ring ? rows[0].length : rows[0].length - 1, all = (rows.length - 1) * W * 6, f = form(rows, how);
+    const { paint, lit, ring, fine, thin, lines, weave = 2.1, fade = 0.16, worn = 0 } = how, W = ring ? rows[0].length : rows[0].length - 1, all = (rows.length - 1) * W * 6, f = form(rows, how);
     let ink = lit ? (c, a, b, x, i) => c.setHex(lit([0, 1, 2].map((q) => f.nor[i * 3 + q]))) : how.ink;
     if (paint) { const old = how.ink, hue = []; ink = (c, a, b, x, i) => { const q = floor(i / 6) % (all / 6), [di, dj] = ORDER[i % 6], v = i < all ? paint(floor(q / W) + di, ((q % W) + dj) % rows[0].length) : undefined; if (v !== undefined) c.multiply((hue[v] ??= c.clone().setHex(v))); old?.(c, a, b, x, i); }; }
-    o.net(kind, hex, f, { fade, worn, ink, thin, fine: weave, lines: fine ? [] : undefined });
+    o.net(kind, hex, f, { fade, worn, ink, thin, fine: weave, lines: fine ? [] : lines });
   }
 }
 // The same skins once more for another state, as in skin.js: only the corners move, and how it is before and after a step is kept.

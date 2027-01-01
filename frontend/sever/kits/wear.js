@@ -31,6 +31,9 @@ function vestState(c, { left, right, tight, radio }) {
   c.slide(c.own("radio"), TUCKED[0] * (1 - radio), TUCKED[1] * (1 - radio), 0.004 * (1 - radio) - 0.09 * arc(radio)); c.spin(c.own("radio"), radio < 1 ? 0.1 * (1 - radio) - 2 * P * soft(radio) : 0);
 }
 
+// The roll of tape at this place of the paper.
+const rolls = (c, a, b, x = 0) => c.slide(c.own("_roll"), a - A.ROLL[0], b - A.ROLL[1], x);
+
 // ---------- the armour ----------
 // The three places the hammer tests. How far the plate stands off until he has pressed it in, and its bolts until then.
 const HITS = [[-0.012, -0.118], [-0.172, -0.172], [0.172, -0.172]], STANDS = 0.04, LOOSE = [0, 0, 0, 0];
@@ -48,14 +51,14 @@ export const KIT = {
       },
       {
         id: "plates", name: "Пластины", at: [228, -68, 0], from: [0, -0.1], sound: "steel",
-        draw(o) { lay(o.own("all"), A.plates({})); lay(o.own("tape"), A.strips({})); lay(o.own("_roll", [0, 0, 0]), A.tapeRoll()); },
+        draw(o) { lay(o.own("all"), A.plates({})); lay(o.own("tape"), A.strips({})); lay(o.own("_roll", [...A.ROLL, 0]), A.tapeRoll()); },
         act: {
           sec: 0.6,
           show(u, c) {
             const off = alone(c, u), fly = [0, 1, 2, 3, 4].map((i) => (off ? 0 : soft(clamp((u - i * 0.15) / 0.36)))), k = off ? 0 : soft(clamp(u * 1.3));
             bend(c.own("all"), A.plates, { fly });
             gone(c, "_roll", u >= 1 && !c.q.in);
-            c.slide(c.own("_roll"), mix(0.15, -TX, k), mix(0.16, T1, k), -0.05 * arc(k)); c.spin(c.own("_roll"), k * 5);
+            rolls(c, mix(A.ROLL[0], -TX, k), mix(A.ROLL[1], T1, k), -0.05 * arc(k)); c.spin(c.own("_roll"), k * 5);
             fly.forEach((f, i) => beat(c, "fell" + i, f >= 1, () => { c.play("wear-plate", 0.8, i / 4); c.push((i % 3) * 16 - 16, 34, 0.04); const [a, b] = [[-0.07, -0.05], [0.07, -0.05], [-0.1, 0.16], [0, 0.16], [0.1, 0.16]][i]; c.sparks(a, b, 2, 0xe8f0ff); }));
             if (!c.live || u < 1) return;
             // Nothing holds them: they tremble until the tape has come to them.
@@ -69,7 +72,7 @@ export const KIT = {
           show(u, c) {
             if (ends(c, u)) return;
             busy(c, u); if (u >= 1 && c.live) c.wait(0.3, () => comes(c, "front")); else if (u >= 1) comes(c, "front");
-            const all = c.own("all"), roll = c.own("_roll"), set = (one, two) => bend(c.own("tape"), A.strips, { one, two }), at = (k, x) => { c.slide(roll, x, k ? T2 : T1); c.spin(roll, (x / 0.07) * (k ? -1 : 1)); };
+            const all = c.own("all"), roll = c.own("_roll"), set = (one, two) => bend(c.own("tape"), A.strips, { one, two }), at = (k, x) => { rolls(c, x, k ? T2 : T1); c.spin(roll, (x / 0.07) * (k ? -1 : 1)); };
             if (c.live && floor(u * 5) > floor((c.held || 0) * 5)) c.play("wear-rattle", 0.5 * (1 - u));
             c.held = u;
             if (u < 1) { set(u, 0); if (c.q.in) { at(0, mix(-TX, TX - 0.03, u)); gone(c, "_roll", false); } return; }
@@ -78,7 +81,7 @@ export const KIT = {
             // The strip is torn off, and the second one shoots back by itself. All five are silent.
             c.play("wear-tear"); c.quake(0.5); c.push(70, 0, 0.1);
             set(1, 0);
-            c.move(0.1, (v) => { c.slide(roll, TX - 0.03, mix(T1, T2, soft(v))); }, () => { c.play("desk-tape", 0.9); c.move(0.2, (v) => { set(1, out(v)); at(1, mix(TX - 0.03, -TX, out(v))); }, () => { set(1, 1); c.play("wear-tear", 0.8); c.push(-50, 0, -0.06); c.move(0.16, (v) => c.grow(roll, 1 - v), () => { c.grow(roll, 1); gone(c, "_roll", true); }); }); });
+            c.move(0.1, (v) => rolls(c, TX - 0.03, mix(T1, T2, soft(v))), () => { c.play("desk-tape", 0.9); c.move(0.2, (v) => { set(1, out(v)); at(1, mix(TX - 0.03, -TX, out(v))); }, () => { set(1, 1); c.play("wear-tear", 0.8); c.push(-50, 0, -0.06); c.move(0.16, (v) => c.grow(roll, 1 - v), () => { c.grow(roll, 1); gone(c, "_roll", true); }); }); });
           },
         },
       },
@@ -118,7 +121,7 @@ export const KIT = {
     where: "forge", scale: 400, at: [0, -4], show: "sway", left: "steel",
     parts: [
       {
-        id: "sheet", name: "Лист", at: [-226, 62, 0], from: [0, -0.1], sound: "steel",
+        id: "sheet", name: "Лист", at: [-215, 66, 0], from: [0, -0.1], sound: "steel",
         draw(o) { lay(o.own("all"), A.dome({})); },
         // It tips over and rocks like a coin until it lies still.
         act: { sec: 0.34, sound: ["wear-coin", 0.8], show(u, c) { bend(c.own("all"), A.dome, { tip: alone(c, u) ? 0 : out(min(1, u * 2.4)), rock: alone(c, u) || u >= 1 ? 0 : 0.17 * exp(-u * 4.2) * sin(u * 27) * min(1, u * 5) }); } },
@@ -201,7 +204,7 @@ export const KIT = {
         act: { sec: 0.46, show(u, c) { const f = [0, 0.16, 0.42, 0.58].map((a) => (alone(c, u) ? 0 : soft(clamp((u - a) / 0.38)))); bend(c.own("all"), A.shells, { far: f }); f.forEach((v, i) => beat(c, "on" + i, v >= 1, () => { c.play("wear-plate", i < 2 ? 0.9 : 0.6, i / 3); c.push(i % 2 ? 50 : -50, 30, i % 2 ? 0.1 : -0.1); c.sparks((i % 2 ? 1 : -1) * 0.19, i < 2 ? -0.18 : 0.16, 3, 0xe8f0ff); })); } },
       },
       {
-        id: "plate", name: "Плита", at: [222, 14, 0], from: [0, -0.12], sound: "steel",
+        id: "plate", name: "Плита", at: [222, 19, 0], from: [0, -0.12], sound: "steel",
         draw(o) { lay(o.own("all"), A.chestplate({})); },
         // It falls from high above, everything gives way, and it lies there askew and stands off.
         act: { sec: 0.34, show(u, c) { const off = alone(c, u); beat(c, "fell", u > 0, () => { c.play("wear-slab"); c.quake(1); c.hop(0.8); c.push(0, 150, 0.1); for (const a of [-0.17, 0.17]) c.dust(a, -0.02, 1, 0xc8ccb8); c.sparks(0, -0.12, 8, 0xe8f0ff); }); bend(c.own("all"), A.chestplate, { high: off ? 0 : STANDS + (u < 1 ? 0.04 * exp(-u * 5) * abs(cos(u * 11)) : 0), tilt: off ? 0 : 0.8 + (u < 1 ? exp(-u * 4) * sin(u * 16) : 0), bolts: off ? A.FIRM : LOOSE }); } },
@@ -252,7 +255,7 @@ export const KIT = {
     parts: [
       { id: "jeans", name: "Джинсы", at: [224, 16, 0], from: [0.1, 0], sound: "cloth", draw(o) { lay(o.own("all"), L.jeans({})); }, act: { sec: 0.28, show(u, c) { bend(c.own("all"), L.jeans, { swing: u < 1 && c.q.in ? exp(-u * 4) * sin(u * 14) : 0 }); } } },
       {
-        id: "kevlar", name: "Кевлар", at: [-230, -10, 0], from: [0, -0.1], sound: "cloth",
+        id: "kevlar", name: "Кевлар", at: [-212, -6, 0], from: [0, -0.1], sound: "cloth",
         draw(o) { lay(o.own("all"), L.kevlar({})); lay(o.own("waist"), L.waist()); lay(o.own("pouches"), L.pouches()); lay(o.own("_thread"), L.thread()); },
         // The roll lands at his waist and runs down over both legs: for a moment his trousers are a skirt.
         act: {
@@ -282,7 +285,7 @@ export const KIT = {
         },
       },
       {
-        id: "shields", name: "Щитки", at: [-230, 104, 0], from: [0, 0.1], sound: "box",
+        id: "shields", name: "Щитки", at: [-216, 106, 0], from: [0, 0.1], sound: "box",
         draw(o) { lay(o.own("straps"), L.straps({})); lay(o.own("shells"), L.shells({})); lay(o.own("gloss"), L.gloss()); lay(o.own("_film"), L.film({})); L.KNEES.forEach(([a, b], i) => star(o, "_star" + i, a, b, 0.09)); },
         act: {
           sec: 0.3,
