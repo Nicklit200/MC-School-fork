@@ -680,7 +680,8 @@ export const CHAPTERS = [
   { title: "Огонь и металл", story: "Руда сама по себе бесполезна. Её нужно расплавить.", steps: [
     { tasks: [t("build:furnace", 1, "Построить плавильную печь", "build:furnace"), t("build:saw", 1, "Построить столярный стол", "build:saw")] },
     { say: "Руда на складе. Теперь к печи и к столу.", tasks: [t("craft:ingot", 3, "Выплавить слитки железа", "craft:ingot"), t("craft:plank", 6, "Распилить сосну на доски", "craft:plank")] },
-    { tasks: [t("craft:machete", 1, "Выковать мачете", "craft:machete")] },
+    // The weaving room stands beside it, in the same step: running games know the later ones by their number.
+    { tasks: [t("craft:machete", 1, "Выковать мачете", "craft:machete"), t("build:loom", 1, "Построить ткацкую", "build:loom")] },
   ] },
   { title: "На двух колёсах", story: "До депо пешком не дойти: зомби там слишком быстрые. От велосипеда они отстанут.", steps: [
     // Two steps, as many as there have always been here: running games know the later ones by their number.

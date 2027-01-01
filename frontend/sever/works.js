@@ -305,7 +305,7 @@ export const span = (sec) => { const m = Math.max(1, Math.round(sec / 60)); retu
 const low = (k) => { const { name } = ITEMS[k]; return name[0].toLowerCase() + name.slice(1); };
 export const list = (o) => Object.entries(o).map(([k, n]) => low(k) + (n > 1 ? ", " + n : "")).join("; ");
 // What a master does with his hands, in one word before the thing.
-export const DOES = { smeltery: "Плавит", furnace: "Плавит", smithy: "Куёт", bench: "Куёт", gunbench: "Собирает", sawmill: "Пилит", saw: "Пилит", stove: "Готовит", garage: "Собирает" };
+export const DOES = { smeltery: "Плавит", furnace: "Плавит", smithy: "Куёт", bench: "Куёт", gunbench: "Собирает", sawmill: "Пилит", saw: "Пилит", stove: "Готовит", garage: "Собирает", loom: "Шьёт" };
 const WOOD = ["beam", "chainsaw"], SEWN = ["bigpack", "armypack", "pads", "berets"], MIXED = ["powder", "fuel"], PUT = ["pistol", "shotgun", "rifle", "crossbow", "smg", "minigun", "cutter", "chainsaw"];
 export const doing = (t, k) => (PUT.includes(k) ? "Собирает" : SEWN.includes(k) ? "Шьёт" : MIXED.includes(k) ? "Смешивает" : WOOD.includes(k) ? "Делает" : forged(k) ? "Куёт" : DOES[t]) + ": " + low(k);
 // What he does there when nothing is ordered, or while something is missing.

@@ -150,6 +150,8 @@ describe('Sever table, the more often the faster', () => {
     expect(see(a)).toEqual([6, 2, 3, 1, 'Ещё 3, и делаете сразу'])
     expect(see(after(9))).toEqual([0, 0, 0, 1, 'Освоено'])
     for (const k of Object.keys(rules.PARTS)) for (const line of [rules.readyLine(k), rules.readyLine(k, 12), rules.knownLine(k)]) { expect(line.length, line).toBeLessThanOrEqual(48); expect(line).not.toMatch(/[—–]/) }
+    // Several words, and the first one is an adjective: that decides nothing, the thing itself does.
+    expect(['softpants', 'highboots', 'greaves', 'ironboots', 'tacpants', 'assault', 'goggles', 'mask', 'spear'].map((k) => rules.readyLine(k).split(' ').at(-1))).toEqual(['готовы', 'готовы', 'готовы', 'готовы', 'готовы', 'готовы', 'готовы', 'готова', 'готово'])
     expect([rules.readyLine('zipgun'), rules.readyLine('rifle'), rules.readyLine('rope', 3), rules.knownLine('zipgun')]).toEqual(['Самопал готов', 'Винтовка готова', 'Верёвка: 3', 'Самопал: дальше сразу'])
   })
 })

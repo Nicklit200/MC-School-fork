@@ -196,7 +196,7 @@ export function weaving(k, o) {
       for (let i = 0; i < 5; i++) k.puff(F.at(lie.x + rnd(-0.06, 0.06), 1.0, RUN), UP, 1, 0.5, [0.95, 0.9, 0.78]);
       if (gild) { gild = 0; k.play("craft-lost", 0.8); }
       // Whoever is quicker than the loom is told so, twice at most.
-      if (++jams < 3) k.line(e === "bump" ? "Дайте бёрду отойти назад" : "Рано: челнок ещё не долетел");
+      if (++jams < 3) k.line(e === "bump" ? "Дайте раме отойти назад" : "Рано: челнок ещё не долетел");
       pic.row(r, "bad");
     }
     else if (e === "row" || e === "loose") {

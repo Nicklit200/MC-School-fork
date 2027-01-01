@@ -90,7 +90,7 @@ export const skillLine = (s, k) => {
 };
 // "The axe is ready": in Russian this depends on the word itself. Of several pieces: how many there are.
 const ODD = { cloth: "готова", ragout: "готово" };
-export const isReady = (k) => { const w = ITEMS[k].name.split(" ")[0]; return ODD[k] || (/[ая]$/.test(w) ? "готова" : /[оеё]$/.test(w) ? "готово" : /[ыи]$/.test(w) ? "готовы" : "готов"); };
+export const isReady = (k) => { const w = ITEMS[k].name.split(" ")[0]; return ODD[k] || (/[ая]$/.test(w) ? "готова" : /[ыи]е$/.test(w) ? "готовы" : /[оеё]$/.test(w) ? "готово" : /[ыи]$/.test(w) ? "готовы" : "готов"); };
 export const readyLine = (k, n = 1) => ITEMS[k].name + (n > 1 ? ": " + n : " " + isReady(k));
 // The moment his hands know it, as one line.
 export const knownLine = (k) => ITEMS[k].name + ": дальше сразу";

@@ -14,7 +14,7 @@ import * as inv from '../../sever/inventory.js'
 // @ts-ignore: plain JS game module
 import * as stock from '../../sever/stock.js'
 // @ts-ignore: plain JS game module
-import { ITEMS, LEVELS, RECIPES } from '../../sever/data.js'
+import { ITEMS, LEVELS, RECIPES, STEPS } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { rareOf } from '../../sever/rarity.js'
 // @ts-ignore: plain JS game module
@@ -208,6 +208,16 @@ describe('Sever sets: five ways to dress, each of them the best for something', 
     expect(best({ count: {} })).toEqual({})
     expect(best({ count: { 'craft:cap': 2, 'craft:hood': 1, 'craft:jacket': 1 } })).toEqual({ head: 'hood', body: 'jacket' })
     expect(best({ count: Object.fromEntries(['mask', 'platevest', 'greaves', 'ironboots', 'cloak', 'boots', 'armypack'].map((k) => ['craft:' + k, 1])) })).toEqual({ head: 'mask', body: 'platevest', legs: 'greaves', feet: 'ironboots' })
+  })
+  it('the story leads him there after the first workbench, and never asks for a bat before he has one', () => {
+    const at = (key: string) => STEPS.findIndex((q: any) => q.tasks.some((t: any) => t.key === key)), all = STEPS.flatMap((q: any) => q.tasks.map((t: any) => t.key))
+    expect(at('build:loom')).toBeGreaterThan(at('build:bench')); expect(at('build:loom')).toBeLessThan(at('build:bike'))
+    // What he has to make before there is a loom he can make with his bare hands.
+    for (const q of STEPS.slice(0, at('build:bench'))) for (const t of q.tasks) { const k = t.key.split(':')[1]; if (/^craft:/.test(t.key)) expect([k, RECIPES[k].at || '']).toEqual([k, '']) }
+    expect(all.filter((k: string) => /^craft:(bat|nailbat)$/.test(k))).toEqual([])
+    // The bat of the very first task lies in his car.
+    expect(all[1]).toBe('equip:weapon')
+    expect(JSON.stringify(inv.fresh().truck || inv.fresh())).toContain('"bat"')
   })
   it('the house has a room for it, right after the first workbench', () => {
     const l = PARTS.tailor.levels

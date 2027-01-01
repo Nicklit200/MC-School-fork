@@ -29,3 +29,7 @@
 .vital .cost.try > em { animation: costs 0.5s ease-in-out infinite alternate; }
 @keyframes costs { to { translate: 0 -2px; } }
 @media (prefers-reduced-motion: reduce) { .vital .cost.try > em { animation: none; } }
+/* The plan of the house shows what will come out of the weaving room, each thing on its own colour. */
+#base .shows { display: flex; gap: 5px; margin: 5px 0 0; }
+#base .shows > span { flex: 1 1 0; max-width: 38px; aspect-ratio: 1; display: grid; place-items: center; border-radius: 3px; background: linear-gradient(0deg, rgb(var(--rare) / 0.3), rgb(var(--rare) / 0.05) 72%), #00000030; box-shadow: inset 0 -2px 0 rgb(var(--rare) / 0.85); }
+#base .shows .art { width: 90%; height: 90%; }
