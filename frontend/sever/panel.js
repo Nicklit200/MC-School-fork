@@ -1,6 +1,6 @@
 // Full screen windows: inventory, storehouse, stations, journal, map, settings.
 import { gradeOf, gradeTag } from "./rarity.js";
-import { ITEMS, BUFFS, SLOTS, RECIPES, BUILDS, madeAt, ZONES, CHAPTERS, STEPS, LOOKS, SHEET, GRADES, FROM, FIXES, FOLK, SPOT, WEARS, LEVELS, STANDS, FORT } from "./data.js";
+import { ITEMS, BUFFS, SLOTS, RECIPES, BUILDS, madeAt, ZONES, CHAPTERS, STEPS, LOOKS, SHEET, GRADES, FROM, FIXES, FOLK, SPOT, WEARS, LEVELS, STANDS, FORT, forged } from "./data.js";
 import { POCKETS, enough, hasOne, replaced, slotCount, shift, split, tidy, pour, equip, pass, unequip, dress, slotOf, guard, buffed, lasts, level, maxHp, cureOf, count, missing, progress, howFar, note, sumOf, built, fortHp, upgrade, repair, isFort, packSize, canMend, mend, leftOf, staffed, levelOf, nextLevel, canRaise, raise, rollCost } from "./inventory.js";
 import { glyph, mark, sign } from "./icons.js";
 import { play, setVolume } from "./sound.js";
@@ -207,7 +207,7 @@ export function createPanel(g) {
   const known = (k) => !BUILDS[k] || ((!BUILDS[k].town || !!s.town) && !replaced(s, k));
   function crafting() {
     if (isHall(tab)) return hall();
-    const all = Object.fromEntries([...Object.entries(BUILDS), ...Object.entries(RECIPES)].filter(([k, r]) => madeAt(k) === tab && known(k) && !(BUILDS[k] && (partOf(k) || r.decor))).sort(([a], [b]) => first(b) - first(a)));
+    const all = Object.fromEntries([...Object.entries(BUILDS), ...Object.entries(RECIPES)].filter(([k, r]) => madeAt(k) === tab && known(k) && !(BUILDS[k] && (partOf(k) || r.decor))).sort(([a], [b]) => first(b) - first(a) || forged(a) - forged(b)));
     const bench = LEVELS[tab] ? built(s, tab) : null, next = nextLevel(bench);
     // The room of the car has only the car, and what can be done to it.
     if (tab === "carbay") { if (!car.RECIPES.includes(recipe)) recipe = "grom"; const n = car.able(s); return '<section class="recipes"><header>' + glyph("gears") + "<h2>" + STATION.carbay[1] + "</h2>" + (n ? "<span>можно: " + n + "</span>" : "") + '</header><div class="list">' + car.cards(s, recipe, art) + "</div></section>" + car.plan(s, recipe, { art, btn, mats, part, pin }); }

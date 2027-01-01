@@ -259,7 +259,7 @@ const PARTS = {
     if (!l) return;
     if (l < 2) return shed(c, "smeltery", { back: "w", side: "n", low: "e", y: 2.25, rise: 0.8, kind: "rust", wall: ["brick", 0xdcc4b8], floor: ["gravel", 0x9a948c] }, () => {
       const [x, z, turn] = AT.furnace[0];
-      chimney(b.at(0, 0), -14.45, -2.7, 0, 3.7, { w: 0.6 }); put("furnace", x, z, turn, { level: 1, solid: 0 }); put("orebins", -13, -5.52, 0, { n: 2 }); put("ingots", -14.15, -4.35, 0.1); camp(c, "smelter");
+      chimney(b.at(0, 0), -14.45, -2.7, 0, 3.7, { w: 0.6 }); put("furnace", x, z, turn, { level: 1, solid: 0 }); put("anvil", -12.6, -4.15, 0.3); put("orebins", -13, -5.52, 0, { n: 2 }); put("ingots", -14.15, -4.35, 0.1); camp(c, "smelter");
     });
     const s = SKIN.brick;
     c.skin = s;
@@ -276,7 +276,7 @@ const PARTS = {
     } }));
     c.plan.inside.push(() => {
       put("orebins", -12.28, -6.55, 0, { n: 3 });
-      if (l < 3) { const [x, z, turn] = AT.furnace[1]; put("furnace", x, z, turn, { level: 2, solid: 0 }); put("mould", -13.1, -1.9, E); put("ingots", -13.5, -0.5, P, { rich: true }); put("tools", x0, -3.8, E); } else put("ingots", -10.6, -6.57, 0, { rich: true });
+      if (l < 3) { const [x, z, turn] = AT.furnace[1]; put("furnace", x, z, turn, { level: 2, solid: 0 }); put("anvil", -14.75, -0.7, P + 0.2); put("mould", -13.1, -1.9, E); put("ingots", -13.5, -0.5, P, { rich: true }); put("tools", x0, -3.8, E); } else { put("ingots", -10.6, -6.57, 0, { rich: true }); put("anvil", -13.1, -5.25, E); }
       lamp(c, -11.7, -5.7, 2.05, 9, 6); c.W.lamp(-14.2, 1.2, -2.1, 0xff7a30, 26, 9, 0.3);
     });
   },

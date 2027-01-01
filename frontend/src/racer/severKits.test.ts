@@ -55,7 +55,7 @@ describe('Sever kits, what is written down', () => {
   for (const k of ALL) it(k + ': is told in short words, in few parts, and with something for his hand to do', () => {
     const q = KITS[k], r = RECIPES[k], names = q.parts.map((p: any) => p.name), ids = q.parts.map((p: any) => p.id)
     expect(r, 'a recipe').toBeTruthy()
-    expect(q.where, 'the table fits the place where it is made').toBe(!r.at ? 'hand' : r.at === 'stove' ? 'kitchen' : 'bench')
+    expect(q.where, 'the table fits the place where it is made').toBe(!r.at ? 'hand' : r.at === 'stove' ? 'kitchen' : r.at === 'furnace' ? 'forge' : 'bench')
     expect(['roll', 'sway', 'turn']).toContain(q.show)
     // Ordinary things are done in a moment, the rare ones are a small work.
     const rare = rareOf(k), plain = rare === 1

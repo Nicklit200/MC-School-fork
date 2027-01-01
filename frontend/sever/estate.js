@@ -21,7 +21,7 @@ export const PARTS = {
     { name: "Усадьба", say: "Второй этаж, стекло и терраса", who: "carpenter", cost: { oakplank: 14, mapleplank: 8, stone: 20, steel: 8, plastic: 8, copperbar: 6, bolts: 12 }, gives: [["heart", "Ещё +10 здоровья"], ["home", "Второй этаж"], ["mend", "Дома раны заживают вдвое быстрее"]] },
   ] },
   workshop: { name: "Мастерская", folk: "gunsmith", levels: [
-    { name: "Верстак", say: "Навес и верстак для первых вещей", cost: { log: 6, stone: 4, nails: 4 }, gives: [["craft", "Лом, мачете, броня, велосипед"]], marks: ["build:bench"], goal: ["build:bench"] },
+    { name: "Верстак", say: "Навес и верстак для первых вещей", cost: { log: 6, stone: 4, nails: 4 }, gives: [["craft", "Броня, рюкзак, велосипед"]], marks: ["build:bench"], goal: ["build:bench"] },
     { name: "Оружейная", say: "Четыре стены и оружейный верстак", at: "bench", cost: { ingot: 4, plank: 6, bolts: 4 }, gives: [["gun", "Порох и огнестрел"]], marks: ["build:gunbench"], goal: ["build:gunbench"] },
     { name: "Большая оружейная", say: "Свет, тиски, стена с инструментом", who: "gunsmith", cost: { steel: 4, oakplank: 4, plastic: 4, bolts: 4 }, gives: [["gun", "Арбалет и автомат"]], goal: ["up:gunbench"] },
     { name: "Цех оружейника", say: "Станки, вытяжка и стенд", who: "gunsmith", cost: { steel: 8, plastic: 8, lead: 6, chip: 1 }, gives: [["gun", "Миниган"]], goal: ["up:gunbench"] },
@@ -33,7 +33,7 @@ export const PARTS = {
     { name: "Лесопилка", say: "Рама с пилами, бревно идёт само", who: "carpenter", town: true, cost: { log: 16, plank: 14, ingot: 8, rope: 4 }, gives: [["logs", "Усиленные балки"], ["craft", "Заказы на пятую часть дешевле"]], marks: ["build:sawmill"], goal: ["build:sawmill"] },
   ] },
   smeltery: { name: "Плавильня", folk: "smelter", levels: [
-    { name: "Печь", say: "Печь в кирпичной нише", at: "bench", cost: { stone: 12, iron: 3 }, gives: [["fire", "Слитки, сталь, части оружия"]], marks: ["build:furnace"], goal: ["build:furnace"] },
+    { name: "Печь", say: "Печь в кирпичной нише и наковальня", at: "bench", cost: { stone: 12, iron: 3 }, gives: [["fire", "Слитки, сталь, части оружия"], ["sword", "Мачете, лом, каска"]], marks: ["build:furnace"], goal: ["build:furnace"] },
     { name: "Плавильня", say: "Кирпич, труба и новая печь", who: "smelter", cost: { steel: 6, stone: 16, copperbar: 4, coal: 6 }, gives: [["fire", "Титан"]], goal: ["up:furnace"] },
     { name: "Большая плавильня", say: "Печь до потолка, ковш и кран", who: "smelter", town: true, cost: { stone: 16, ingot: 12, plank: 12, bolts: 6, steel: 2 }, gives: [["fire", "Бронеплиты"], ["craft", "Заказы на пятую часть дешевле"]], marks: ["build:smeltery"], goal: ["build:smeltery"] },
   ] },

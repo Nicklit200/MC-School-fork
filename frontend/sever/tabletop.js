@@ -108,7 +108,7 @@ export function createTable(g) {
   // ---------- he sits down ----------
   function sit(k, times) {
     const { R } = g, kit = KITS[k] || null, set = layout(k), S = set.scale, start = performance.now(), scene = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 2, 0.02, 40), junk = [], keepJunk = (v) => (junk.push(v), v), moves = [];
-    const light = glows(), where = !kit ? (k === "zipgun" ? "ground" : "bench") : kit.where === "hand" ? (s.zone ? "ground" : "home") : kit.where, outside = where === "ground", day = where === "kitchen", first = !known(s, k), sure = deft(s, k), lie0 = k === "crossbow" ? LIE.belly : LIE.side;
+    const light = glows(), where = !kit ? (k === "zipgun" ? "ground" : "bench") : kit.where === "hand" ? (s.zone ? "ground" : "home") : kit.where, outside = where === "ground", day = where === "kitchen", forge = where === "forge", first = !known(s, k), sure = deft(s, k), lie0 = k === "crossbow" ? LIE.belly : LIE.side;
     for (const o of Object.values(light)) keepJunk(o);
     let { n, bad, open: undone } = stateOf(s, k), rests = n - (undone ? 1 : 0), work = null, still2 = 0, seenFor = 0, slips = 0, phase = "build", held = null, grip = null, clock = 0, size = "", W = 0, H = 0, f = 1, cx = 0, cy = 0, wide = WIDE, table = null, reading = 0, read = false, shown = null, given = null, quake = 0, over = false;
 
@@ -130,7 +130,7 @@ export function createTable(g) {
     scene.add(sun, sun.target, sky);
     let many = 0;
     g.scene?.traverseVisible((o) => { if (o.isPointLight) many++; });
-    for (let i = 0; i < max(1, many); i++) { const l = new T.PointLight(0xffb765, 0, 4, 1.4); lamps.push(l); scene.add(l); }
+    for (let i = 0; i < max(1, many); i++) { const l = new T.PointLight(forge ? 0xff7428 : 0xffb765, 0, 4, 1.4); lamps.push(l); scene.add(l); }
 
     // From a point of the picture to a point of the table, and back.
     const ray = new T.Raycaster(), flat = new T.Plane(V(0, 1, 0), 0), v = V(), px = (u) => cx + u * f, py = (w) => cy + w * f;
@@ -799,9 +799,11 @@ export function createTable(g) {
       for (const m of motes) { if (m.life <= 0) continue; m.life -= dt; const u = max(0, m.life / m.all); m.vy -= 1.1 * dt * m.fall; m.o.position.x += m.vx * dt; m.o.position.y += m.vy * dt; m.o.position.z += m.vz * dt; m.vx *= 1 - dt * 3; m.vz *= 1 - dt * 3; m.o.visible = m.life > 0; m.o.scale.setScalar(m.big * (0.4 + u)); m.o.material.opacity = min(1, u * 1.6); }
       if (told < 1e8 && told > -1) { told -= dt; if (told <= 0) { bar.classList.remove("on"); told = -2; } }
       // The lamp lives a little.
-      const flick = 1 + 0.025 * sin(clock * 7.3) + 0.018 * sin(clock * 12.9 + 1);
+      const flick = forge ? 1 + 0.13 * sin(clock * 6.1) + 0.08 * sin(clock * 11.9 + 1) + 0.05 * sin(clock * 23.3) : 1 + 0.025 * sin(clock * 7.3) + 0.018 * sin(clock * 12.9 + 1);
+      // Now and then a spark climbs out of the coals.
+      if (forge && Math.random() < dt * 2.6) fly((table.fire[0] + Math.random() * 30) / S, 20 / S, (table.fire[1] + (Math.random() - 0.5) * 230) / S, 1, 70 / S, 0xffb050);
       lamps[0].intensity = outside || day ? 0 : warm * flick;
-      if (beam) beam.material.opacity = 0.2 * flick;
+      if (beam) beam.material.opacity = (forge ? 0.34 : 0.2) * flick;
       steam.forEach((o, i) => { const u = (clock * 0.21 + i / steam.length) % 1; o.position.set((table.mug[0] + 5 * sin(u * 5 + i * 2)) / S, (44 + u * 70) / S, (table.mug[1] - u * 22) / S); o.scale.setScalar((17 + u * 34) / S); o.material.opacity = 0.2 * sin(u * P); o.material.rotation = i + u; });
       quake = max(0, quake - dt * 5.5);
     }
@@ -874,14 +876,15 @@ export function createTable(g) {
     // What he has done before is done, what comes later has not begun.
     if (kit) { for (const [o, q] of chain) if (q.in && o !== paced(kit.last) && !(undone && q.i === n - 1 && q.spec.then && o === paced(q.spec.then))) made.add(o); draw(); }
     measure();
-    warm = outside || day ? 0 : 0.42;
+    warm = outside || day ? 0 : forge ? 0.95 : 0.42;
     if (!outside && !day) {
       beam = new T.Sprite(keepJunk(new T.SpriteMaterial({ map: light.glow, blending: T.AdditiveBlending, depthWrite: false, depthTest: false, fog: false, opacity: 0.34 })));
-      beam.scale.set(440 / S, 380 / S, 1);
-      beam.position.set((table.lamp[0] + 26) / S, 40 / S, table.lamp[1] / S);
+      beam.scale.set((forge ? 420 : 440) / S, (forge ? 560 : 380) / S, 1);
+      if (forge) beam.material.color.setHex(0xff8a3c);
+      beam.position.set(((table.fire || table.lamp)[0] + 26) / S, 40 / S, (table.fire || table.lamp)[1] / S);
       beam.renderOrder = 2;
       scene.add(beam);
-      for (let i = 0; i < 3; i++) { const o = new T.Sprite(keepJunk(new T.SpriteMaterial({ map: light.steam, depthWrite: false, fog: false, opacity: 0 }))); steam.push(o); scene.add(o); }
+      if (!forge) for (let i = 0; i < 3; i++) { const o = new T.Sprite(keepJunk(new T.SpriteMaterial({ map: light.steam, depthWrite: false, fog: false, opacity: 0 }))); steam.push(o); scene.add(o); }
     }
     for (let i = 0; i < 26; i++) { const o = new T.Sprite(keepJunk(new T.SpriteMaterial({ map: light.spark, blending: T.AdditiveBlending, depthWrite: false, fog: false }))); o.visible = false; o.renderOrder = 9; motes.push({ o, life: 0 }); scene.add(o); }
     parts.filter((q) => !q.in).forEach((q, i) => { q.fall = -0.06 - i * 0.045; });

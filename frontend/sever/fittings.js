@@ -69,6 +69,12 @@ export const FIT = {
   mould: [1.2, 0.7, 0.4, (b) => { b.box("wood", 0xb08a5c, 0, 0, 0, 1.2, 0.2, 0.7).box("dirt", 0xb09880, 0, 0.2, 0, 1.12, 0.03, 0.62); for (let i = 0; i < 4; i++) b.box("plain", 0x2a221c, -0.4 + i * 0.27, 0.225, 0, 0.2, 0.012, 0.5).box(i < 2 ? "!plain" : "*metal", [HOT, EMBER, 0x8a959b, 0xaab6bd][i], -0.4 + i * 0.27, 0.232, 0, 0.14, 0.014, 0.44); }],
   // ---------- the workshop ----------
   // The bench of the gunsmith: a green cloth, a vice, what he is at just now; with every level more stands and hangs there.
+  // The anvil on its stump and a barrel to quench in: what is of iron is forged beside the furnace.
+  anvil: [0.66, 0.5, 0.8, (b) => {
+    b.lathe("bark", 0xe0b490, [[0.27, 0], [0.25, 0.46], [0, 0.46]], 0, 0, 0, 12).ring("*metal", IRON, 0, 0.37, 0, 0.262, 0.018, 0, 0, 0, 14, 5).box("*metal", 0x4d585f, 0, 0.46, 0, 0.34, 0.08, 0.24).box("*metal", 0x4d585f, 0, 0.54, 0, 0.19, 0.1, 0.15).box("*metal", 0x8d9aa1, -0.03, 0.64, 0, 0.5, 0.12, 0.2).lathe("*metal", 0x8d9aa1, [[0.075, 0], [0, 0.26]], 0.22, 0.7, 0, 10, 0, 0, -E);
+    // A hammer on it, and a bar that still glows a little.
+    b.box("grain", 0x9a6a42, 0.02, 0.765, 0.03, 0.34, 0.03, 0.035, 0, 0.5).box("*metal", 0x59666e, -0.12, 0.76, -0.05, 0.08, 0.07, 0.15, 0, 0.5).box("!plain", 0xe0480c, 0.09, 0.765, -0.05, 0.16, 0.025, 0.035, 0, -0.3);
+  }],
   gunbench: [2, 1, 0.95, (b, o) => {
     const l = o.level || 1, w = 2;
     for (const x of [-0.86, 0.86]) b.box("grain", OAK, x, 0, 0, 0.2, 0.82, 0.8); b.box("grain", OAK, 0, 0.16, -0.1, 1.6, 0.06, 0.6).box("grain", HONEY, 0, 0.82, 0, w, 0.09, 0.94).box("fabric", 0x4f7a5a, -0.1, 0.912, 0.1, 1.15, 0.012, 0.56);

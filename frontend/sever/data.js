@@ -31,7 +31,7 @@ export const ITEMS = {
   iron: { name: "Железная руда", max: 20, note: "Рыжие жилы в карьере. В печи превращается в слитки." },
   copper: { name: "Медная руда", max: 20, note: "Зелёные жилы в карьере. Медь идёт на огнестрел и сирену." },
   coal: { name: "Уголь", max: 20, note: "Чёрные глыбы в карьере. Нужен для стали." },
-  ingot: { name: "Слиток железа", max: 20, note: "Основа для мачете, брони и оружейного верстака." },
+  ingot: { name: "Слиток железа", max: 20, note: "Основа для мачете, лома, брони и оружейного верстака." },
   copperbar: { name: "Слиток меди", max: 20, note: "Мягкий металл для огнестрела и сирены." },
   steel: { name: "Слиток стали", max: 20, note: "Прочный сплав железа и угля. Из него отливают части оружия." },
   titan: { name: "Титановая руда", max: 20, note: "Серебристые жилы в Глубоком руднике. Плавится только в печи 2 уровня." },
@@ -287,23 +287,24 @@ export const RECIPES = {
   pie: { cost: { apple: 4, corn: 2, honey: 1, log: 1 }, at: "stove" },
   soup: { cost: { gourd: 2, corn: 2, log: 1 }, at: "stove" },
   omelet: { cost: { egg: 3, potato: 1, log: 1 }, at: "stove" },
-  machete: { cost: { ingot: 3, log: 2, tape: 1 }, at: "bench" },
+  // What is of iron is forged where the fire is, never on a table and never out of the backpack.
+  machete: { cost: { ingot: 3, log: 2, tape: 1 }, at: "furnace" },
   pedals: { cost: { ingot: 2, bolts: 2 }, at: "bench" },
   carrier: { cost: { plank: 3, nails: 4 }, at: "bench" },
   vest: { cost: { ingot: 5, hide: 2, tape: 2 }, at: "bench" },
-  crowbar: { cost: { ingot: 3, tape: 1 }, at: "bench" },
+  crowbar: { cost: { ingot: 3, tape: 1 }, at: "furnace" },
   cutter: { cost: { motor: 1, battery: 1, disc: 2, steel: 3, plastic: 2 }, at: "bench" },
   bigpack: { cost: { pack: 1, hide: 4, cloth: 5, rope: 4 }, at: "bench" },
   armypack: { cost: { bigpack: 1, kevlar: 3, plastic: 3, hide: 4 }, at: "bench" },
-  helmet: { cost: { steel: 3, hide: 1, cloth: 2 }, at: "bench" },
+  helmet: { cost: { steel: 3, hide: 1, cloth: 2 }, at: "furnace" },
   armor: { cost: { vest: 1, kevlar: 4, steel: 4, tape: 2 }, at: "bench" },
   pads: { cost: { jeans: 1, kevlar: 2, plastic: 2 }, at: "bench" },
   berets: { cost: { boots: 1, kevlar: 1, hide: 2 }, at: "bench" },
   // who: the one who has to live here for it. lvl: the level the station needs.
-  sledge: { cost: { steel: 4, oakplank: 1, tape: 2 }, at: "bench", who: "smelter" },
+  sledge: { cost: { steel: 4, oakplank: 1, tape: 2 }, at: "furnace", who: "smelter" },
   chainsaw: { cost: { engine: 1, steel: 4, spring: 2, plastic: 4, copperbar: 2 }, at: "saw", lvl: 2, who: "carpenter" },
-  // Михалыч makes a big spanner, and petrol from the corn of the farm.
-  wrench: { cost: { steel: 3, tape: 1 }, at: "garage", lvl: 2, who: "mechanic" },
+  // Михалыч knows how a big spanner has to be, and makes petrol from the corn of the farm.
+  wrench: { cost: { steel: 3, tape: 1 }, at: "furnace", who: "mechanic" },
   fuel: { cost: { corn: 5, coal: 1 }, at: "garage", lvl: 2, who: "mechanic" },
   titanbar: { cost: { titan: 2, coal: 2 }, at: "furnace", lvl: 2, who: "smelter" },
   // The saw and the furnace. Everything is ready at once.
@@ -342,7 +343,7 @@ export const BUILDS = {
   gate: { name: "Ворота", cost: { oakplank: 2, log: 2, nails: 2, bolts: 1 }, note: "Пропускают только вас. Через щель в створке тоже можно стрелять." },
   // town: only in a settlement, see works.js. It stands at once as strong as a wall of steel.
   steelfence: { name: "Стальной забор", cost: { section: 1 }, town: true, note: "Сквозь прутья можно стрелять и бить копьём. Сразу прочный, как стальная стена. Секции куют в кузнице." },
-  bench: { name: "Верстак", cost: { log: 6, stone: 4, nails: 4 }, hand: true, note: "Делается руками и ставится на базе. На нём создают печь, оружейный верстак, мачете и бронежилет.", once: true },
+  bench: { name: "Верстак", cost: { log: 6, stone: 4, nails: 4 }, hand: true, note: "Делается руками и ставится на базе. На нём делают броню, рюкзаки и детали велосипеда.", once: true },
   // Shelves: places in the one storehouse. The small one is knocked together by hand and listed with the things the hero
   // makes alone.
   smallbox: { name: "Малая полка", cost: { log: 4, nails: 2 }, cells: 10, shelf: true, hand: true, note: "Ещё 10 мест на складе. Делается руками и ставится на базе." },
@@ -383,6 +384,8 @@ export const MEND = { log: 4, nails: 2 };
 // What came with the house. He may put it elsewhere and turn it, but it cannot be taken apart.
 export const LOOSE = { chest: "Старая полка", fire: "Костёр", sofa: "Диван", stove: "Кухонная плита", cabinet: "Шкаф для одежды", table: "Стол", chair: "Стул", rug: "Ковёр", board: "Доска с планами", junk: "Куча хлама", tire: "Старые шины", barrel: "Бочка", stump: "Пенёк" };
 // Which big building does the work of an old station, and how good it is at it as soon as it stands.
+// What is forged at the fire: whatever he can hold or wear. Everything else that comes from the furnace is poured.
+export const forged = (k) => ["furnace", "smeltery"].includes(RECIPES[k]?.at) && !!ITEMS[k].slot;
 export const STANDS = { bench: ["smithy", 1], gunbench: ["smithy", 2], furnace: ["smeltery", 2], saw: ["sawmill", 2] };
 // Level two takes a rescued specialist, level three also a full blueprint.
 export const LEVELS = {
@@ -624,7 +627,7 @@ export const CHAPTERS = [
   // The first part of the game is over: until here he has done everything with his own hands. with: what counts is the first human
   // being, whoever it is and wherever he was found, see inventory.js.
   { title: "Голос в эфире", part: "Люди", story: "Всё своими руками, и конца этому не видно. А приёмник по ночам хрипит чужим голосом: где-то в депо живой человек.", steps: [
-    { say: "Его заперли. Без лома замок не сбить.", tasks: [t("craft:crowbar", 1, "Выковать лом на верстаке", "craft:crowbar")] },
+    { say: "Его заперли. Без лома замок не сбить.", tasks: [t("craft:crowbar", 1, "Выковать лом у печи", "craft:crowbar")] },
     { tasks: [t("once:saddle", 1, "Сесть на велосипед", "bike"), t("zone:3", 1, "Доехать до грузового депо", "zone:3")] },
     { tasks: [t("with:out", 1, "Вызволить человека", "voice")] },
     { tasks: [t("with:home", 1, "Привести его домой", "zone:0")] },

@@ -2,7 +2,7 @@
 // before it is ready. At a station it takes longer: there he works as long as he stands at it, and what he has begun waits for
 // him as it is. The fire of furnace and stove works alone, but only while he is at home. Rules and words without a screen, so
 // that tests can cover them. How it looks: toil.js, in the windows: orders.js, and what the others make for him: works.js.
-import { ITEMS, RECIPES } from "./data.js";
+import { ITEMS, RECIPES, STANDS, forged } from "./data.js";
 import { built, hasOne, put, staffed, sumOf, take, missing } from "./inventory.js";
 import { arrange, attempt, bounty, bring, most, stow } from "./stock.js";
 import { isGun } from "./guns.js";
@@ -31,8 +31,9 @@ const FIRE = ["furnace", "stove", "smeltery"];
 export const isFire = (t) => FIRE.includes(t);
 // Metal and boards he makes in a game of its own, see crafts.js: there no fire goes on without him. own: 1 on the record says so.
 // What burned before there was such a game burns down as it was.
-export const played = (t, k) => t === "furnace" || t === "smeltery" || ((t === "saw" || t === "sawmill") && /plank$/.test(k));
-export const burns = (t, q) => isFire(t) && !q.own;
+// What is forged has a table of its own, see kits/iron.js.
+export const played = (t, k) => ((t === "furnace" || t === "smeltery") && !forged(k)) || ((t === "saw" || t === "sawmill") && /plank$/.test(k));
+export const burns = (t, q) => isFire(t) && !q.own && !forged(q.k);
 // Does it lie there until he comes? Not in the fire, once he can do it in his sleep.
 const waitsFor = (s, t, k) => played(t, k) && !(isFire(t) && mastered(s, k));
 
@@ -159,7 +160,7 @@ export const secs = (v) => Math.max(1, Math.ceil(v)) + "\u00a0с";
 export const label = (s, t) => { const q = mineOf(s, t), of = q && q.n * batch(q.k) > 1; return !q ? "" : burns(t, q) ? (q.full !== undefined ? "склад полон, " : "") + low(q.k) + (of ? ", готово " + count(q) : ", ещё " + secs(rest(q, s))) : played(t, q.k) ? (of ? "" : "начато, ") + low(q.k) + (of ? ", " + count(q) : "") : "Продолжить: " + low(q.k) + (of ? ", " + count(q) : ""); };
 // What he does with his hands, in one word.
 const DOES = { saw: "Пилю", sawmill: "Пилю", bench: "Мастерю", gunbench: "Собираю", garage: "Собираю", smithy: "Кую" }, SEWN = ["bigpack", "armypack", "pads", "berets"], MIXED = ["powder", "fuel"];
-export const doing = (t, k) => (SEWN.includes(k) ? "Шью" : MIXED.includes(k) ? "Смешиваю" : k === "chainsaw" ? "Собираю" : DOES[t] || "Делаю") + ": " + low(k);
+export const doing = (t, k) => (SEWN.includes(k) ? "Шью" : MIXED.includes(k) ? "Смешиваю" : k === "chainsaw" ? "Собираю" : forged(k) ? "Кую" : DOES[t] || "Делаю") + ": " + low(k);
 
 // ---------- older and damaged games ----------
 export function sane(s) {
@@ -169,6 +170,9 @@ export function sane(s) {
     const q = b.mine;
     if (q === undefined) continue;
     if (!q || typeof q !== "object" || !ownOf(q.k) || !fine(q.n) || !fine(q.done) || q.done < 0 || q.done >= q.n) { delete b.mine; back(s, good(q?.took), good(q?.worn)); continue; }
+    // What is made somewhere else now lies on the shelves again.
+    const home = RECIPES[q.k].at;
+    if (b.t !== home && b.t !== STANDS[home]?.[0]) { delete b.mine; back(s, good(q.took), good(q.worn)); continue; }
     const took = good(q.took);
     b.mine = { k: q.k, n: Math.min(MANY, Math.floor(q.n)), done: Math.floor(q.done), t: Object.keys(took).length && fine(q.t) ? Math.max(0, Math.min(ownOf(q.k), q.t)) : 0, ...(Object.keys(took).length ? { took } : {}), ...(Object.keys(good(q.worn)).length ? { worn: good(q.worn) } : {}), ...(q.own ? { own: 1 } : {}), ...(fine(q.full) ? { full: q.full } : {}) };
   }

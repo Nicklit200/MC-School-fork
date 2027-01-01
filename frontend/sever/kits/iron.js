@@ -69,7 +69,7 @@ const JAW = [[0.6, 0, 0.004], [0.79, -0.004, 0.004], [0.806, 0.018, 0.014], [0.7
 export const KIT = {
   // ---------------------------------------------------------------- a bar that glows, a dark handle, three blows
   machete: {
-    where: "bench", scale: 450, at: [10, -10], show: "roll", held: true, left: "ingot",
+    where: "forge", scale: 450, at: [10, -10], show: "roll", held: true, left: "ingot",
     parts: [
       {
         id: "bar", name: "Полоса", at: [92, 118, -2], from: [0.06, 0], sound: "steel", act: "rest",
@@ -109,7 +109,7 @@ export const KIT = {
 
   // ---------------------------------------------------------------- a red bar, a claw out of the fire, and tongs
   crowbar: {
-    where: "bench", scale: 450, at: [0, -15], show: "roll", held: true, left: "ingot",
+    where: "forge", scale: 450, at: [0, -15], show: "roll", held: true, left: "ingot",
     parts: [
       {
         id: "rod", name: "Прут", at: [-90, 132, -2], from: [-0.05, 0], sound: "steel", act: "settle",
@@ -143,7 +143,7 @@ export const KIT = {
 
   // ---------------------------------------------------------------- a body with a red field, a jaw, a brass wheel that moves it
   wrench: {
-    where: "bench", scale: 430, at: [0, -30], show: "roll", held: true, left: "steel",
+    where: "forge", scale: 430, at: [0, -30], show: "roll", held: true, left: "steel",
     parts: [
       {
         id: "body", name: "Корпус", at: [-104, 116, -2], from: [0, 0.06], sound: "steel", act: "settle",
@@ -189,7 +189,7 @@ export const KIT = {
 
   // ---------------------------------------------------------------- a handle out of an oak board, a head, tape, and a wedge of steel
   sledge: {
-    where: "bench", scale: 400, at: [0, -8], show: "roll", held: true, left: "steel",
+    where: "forge", scale: 400, at: [0, -8], show: "roll", held: true, left: "steel",
     parts: [
       {
         id: "plank", name: "Доска", at: [-60, 128, -1], from: [0, -0.05], sound: "wood", act: "settle",
