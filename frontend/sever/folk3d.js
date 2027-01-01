@@ -15,10 +15,11 @@ function worn(o) {
     legs: "trousers", feet: "ankle", head: o.peaked ? "visor" : o.cap ? "beanie" : o.hat ? "brim" : o.helmet ? "steel" : "none", hair: HAIR[o.hair ?? 0] || "none", beard: o.female ? "none" : BEARD[o.beard || 0], eyes: "none", hands: "bare", glove: "none",
   };
 }
+// What is nearly black gets a little lighter: in the evening it would be a hole.
 const dyed = (o) => {
   const top = o.top, head = o.cap || o.hat || o.helmet || 0x3a3a38;
   return {
-    skin: o.skin, hands: o.gloves ?? o.skin, hair: o.hairColor ?? 0x2a211b, stubble: between(o.skin, o.hairColor ?? 0x2a211b, 0.42), body: top, trim: o.trim ?? top, edge: o.capTrim ?? head, legs: o.pants, feet: o.boots, head, band: o.capTrim ?? 0x6a3a28, knot: head,
+    skin: o.skin, hands: o.gloves ?? o.skin, hair: o.hairColor ?? 0x2a211b, stubble: between(o.skin, o.hairColor ?? 0x2a211b, 0.42), body: top, trim: o.trim ?? top, edge: o.capTrim ?? head, legs: between(o.pants, 0x8d939c, 0.1), feet: between(o.boots, 0x8d8378, 0.08), head, band: o.capTrim ?? 0x6a3a28, knot: head,
     coat: o.coat || top, apron: o.apron || 0x6a4a30, rig: o.armor || 0x8c865c, pouch: o.armor ? o.pouch ?? 0x2c2a26 : 0x7c764e, bib: o.pants, belt: 0x4a3222, strap: 0x4a3526, pack: 0x6e6a4a, roll: 0x5b6046, quilt: 0x8b6f33, hivis: [0xe9dc78, 0.16],
   };
 };

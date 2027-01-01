@@ -328,6 +328,11 @@ export function createViews(shoot, cam) {
     house(grade, mended) { const id = "house" + grade + mended; return seen[id] || take(id, model(grade, mended), 640, 640, from(10, 0.15, -6.5, 37.4)); },
     manor() { return seen.manor || take("manor", model(1), 200, 200, from(10, 0.15, -6.5, 38)); },
     pump() { return seen.pump || take("pump", drawn([{ x: 0, z: 0, draw: (q) => pump(q, true) }]), 200, 200, () => { cam.position.set(3.2, 4.3, 5.6); cam.lookAt(0, 0.78, 0); }); },
-    face(k) { return seen["face" + k] || take("face" + k, (living(FACES[k]) || human(FACES[k])).g, 200, 200, () => { cam.position.set(0.5, 1.72, 2.1); cam.lookAt(0, 1.52, 0); }); },
+    face(k) {
+      if (seen["face" + k]) return seen["face" + k];
+      // The real ones have no such big heads: nearer to them, whoever is small is looked at from lower down.
+      const real = living(FACES[k]), y = real?.g.scale.y;
+      return take("face" + k, (real || human(FACES[k])).g, 200, 200, () => { if (real) { cam.position.set(0.52, 1.7 * y, 1.5); cam.lookAt(0, 1.6 * y, 0); } else { cam.position.set(0.5, 1.72, 2.1); cam.lookAt(0, 1.52, 0); } });
+    },
   };
 }

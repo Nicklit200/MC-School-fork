@@ -130,7 +130,7 @@ export function createDen({ play, burst, spot, host, puff }) {
       if (o.empty) return void own?.enter(this, WORDS[o.t], true);
       told = n >= site.blows / 2 ? 2 : n && 1;
       if (site.guest) {
-        guest = villager(o.who, 0.07);
+        guest = villager(o.who, 0.14);
         guest.g.traverse((m) => { if (m.isMesh) Object.assign(m, { castShadow: false }, guest.crowd ? null : { material: lamplit }); });
         guest.g.position.set(site.guest.at[0], site.guest.at[2] || 0, site.guest.at[1]);
         (o.g.userData.seat || o.g).add(guest.g);

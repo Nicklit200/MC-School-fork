@@ -129,6 +129,8 @@ const patch = (R, bones, from, rows, d, sink = 0.006) => {
 };
 // A strap along places on it: [from where, x, height or depth], w: half as wide.
 const tape = (R, bones, path, w, d) => path.map(([from, x, v, k = w]) => [[-k - 0.002, -0.004], [-k, d], [k, d], [k + 0.002, -0.004]].map(([u, e]) => { const h = onto(R, from(x + u, v), bones); return led(add(h.p, h.n, e), h.w); }));
+// From his chest over the shoulder to his back: a place on every edge of the shirt that lies on the way, or a strap would dive under it there.
+const OVER = (x) => [[FRONT, x - 0.001, 1.36], [FRONT, x, 1.42], [FRONT, x + 0.002, 1.453], [TOP, x + 0.004, 0.07], [TOP, x + 0.006, 0.025], [TOP, x + 0.005, -0.03], [TOP, x + 0.002, -0.08], [BACK, x - 0.004, 1.456], [BACK, x - 0.01, 1.42]];
 const laid = { ring: false, away: [0, 1.2, 0], soft: 0.08, bones: follows, deep: 0.5 };
 // What hangs down from the waist over the trousers. angles: from where to where around him, rows: [height, how far to the front, to the side].
 // It has a back, or one would look through it from behind; what is in the middle goes with both legs.
@@ -138,31 +140,31 @@ const APRON = FALL([-84, -56, -28, 0, 28, 56, 84], [[0.5, 0.182, 0.218], [0.72, 
 // one. Below the knee it goes a little with the shins as well, or they would come through.
 const bonesFall = ([x, y, z]) => {
   if (y > 0.985) return bonesTrunk([x, y, z]);
-  const t = smooth(0.965, 0.83, y), k = smooth(0, 0.13, abs(x)), both = (z > 0 ? 0.5 : 0.36) * t * (1 - k), low = 0.45 * smooth(0.56, 0.36, y), split = (side, w) => [["thigh" + side, w * (1 - low)], ["shin" + side, w * low]];
-  return abs(x) < 1e-6 ? [["hips", 1 - both], ...split("", both / 2), ...split("-", both / 2)] : [["hips", 1 - t * k - both], ...split("", t * k + both)];
+  const t = smooth(0.965, 0.83, y), k = 0.5 + 0.5 * smooth(0, 0.13, abs(x)), low = z > 0 ? 0 : 0.45 * smooth(0.56, 0.36, y), split = (side, w) => [["thigh" + side, w * (1 - low)], ["shin" + side, w * low]];
+  return [["hips", 1 - t], ...split("", t * k), ...split(x < 0 ? "+" : "-", t * (1 - k))];
 };
 // A skirt all around him: [height, to the front, to the side, to the back].
 const around = (rows) => rows.map(([y, f, x, b, up = 0]) => half(y, [[0, f, y + up], [x * 0.34, f * 1.02, y + up * 0.4], [x * 0.66, f * 0.86], [x * 0.92, f * 0.46], [x, 0], [x * 0.92, -b * 0.48], [x * 0.62, -b * 0.9], [0, -b]]));
 const TAILS = around([[0.62, 0.15, 0.19, 0.16, 0.14], [0.52, 0.17, 0.212, 0.184, 0.2], [0.72, 0.16, 0.208, 0.172, 0.05], [0.9, 0.144, 0.199, 0.156], [1.0, 0.126, 0.176, 0.118], [1.03, 0.124, 0.175, 0.112]]);
 const overs = [
   // Braces: straight in front, crossed on his back.
-  { ...laid, id: "braces", for: "over:braces", sides: true, size: [14, 100], tint: "strap", paint: plain(0.95), rows: lady(tape(SHIRT, bonesTrunk, [[FRONT, 0.084, 0.99], [FRONT, 0.086, 1.12], [FRONT, 0.088, 1.24], [FRONT, 0.09, 1.33], [FRONT, 0.092, 1.4], [TOP, 0.098, 0.05], [TOP, 0.1, -0.01], [TOP, 0.09, -0.07], [BACK, 0.07, 1.4], [BACK, 0.03, 1.28], [BACK, -0.02, 1.13], [BACK, -0.06, 0.99]], 0.017, 0.008)) },
+  { ...laid, id: "braces", for: "over:braces", sides: true, size: [14, 100], tint: "strap", paint: plain(0.95), rows: lady(tape(SHIRT, bonesTrunk, [[FRONT, 0.084, 0.99], [FRONT, 0.086, 1.12], [FRONT, 0.088, 1.24], [FRONT, 0.089, 1.3], ...OVER(0.091), [BACK, 0.066, 1.36], [BACK, 0.036, 1.28], [BACK, -0.02, 1.13], [BACK, -0.06, 0.99]], 0.017, 0.008)) },
   { ...laid, id: "braces-clip", for: "over:braces", sides: true, ring: true, size: [14, 14], soft: 0, paint: own(0xd8b45a), rows: lady(box(SHIRT, bonesTrunk, FRONT, [[0.064, 1.0], [0.104, 1.0], [0.104, 1.034], [0.064, 1.034]], 0.014)) },
   // The bib of his overall, its pocket with a spanner in it, and straps that meet behind him.
   { ...laid, id: "bib", for: "over:bib", size: [60, 70], tint: "bib", paint: cloth(0.96, 0.95, 1.4), rows: lady(patch(SHIRT, bonesTrunk, FRONT, [[0.985, -0.136, -0.1, -0.05, 0, 0.05, 0.1, 0.136], [1.055, -0.13, -0.1, -0.05, 0, 0.05, 0.1, 0.13], [1.12, -0.116, -0.1, -0.05, 0, 0.05, 0.1, 0.116], [1.24, -0.1, -0.09, -0.05, 0, 0.05, 0.09, 0.1], [1.335, -0.096, -0.088, -0.05, 0, 0.05, 0.088, 0.096]], 0.011)) },
   { ...laid, id: "bib-back", for: "over:bib", size: [50, 40], tint: "bib", paint: cloth(0.9, 0.95, 1.4), rows: lady(patch(SHIRT, bonesTrunk, BACK, [[0.985, -0.125, -0.06, 0, 0.06, 0.125], [1.055, -0.115, -0.06, 0, 0.06, 0.115], [1.18, -0.06, -0.03, 0, 0.03, 0.06]], 0.011)) },
-  { ...laid, id: "bib-strap", for: "over:bib", sides: true, size: [14, 70], tint: "bib", paint: plain(0.8), rows: lady(tape(SHIRT, bonesTrunk, [[FRONT, 0.078, 1.3], [FRONT, 0.084, 1.38], [TOP, 0.096, 0.05], [TOP, 0.098, -0.01], [TOP, 0.086, -0.07], [BACK, 0.06, 1.37], [BACK, 0.03, 1.17]], 0.02, 0.012)) },
+  { ...laid, id: "bib-strap", for: "over:bib", sides: true, size: [14, 70], tint: "bib", paint: plain(0.8), rows: lady(tape(SHIRT, bonesTrunk, [[FRONT, 0.078, 1.3], ...OVER(0.086), [BACK, 0.06, 1.34], [BACK, 0.03, 1.17]], 0.02, 0.01)) },
   { ...laid, id: "bib-button", for: "over:bib", sides: true, ring: true, size: [12, 12], soft: 0, paint: own(0xe0b048), rows: lady(box(SHIRT, bonesTrunk, FRONT, [[0.062, 1.292], [0.096, 1.292], [0.096, 1.326], [0.062, 1.326]], 0.022, 0.25)) },
   { ...laid, id: "bib-pocket", for: "over:bib", ring: true, size: [36, 36], soft: 0, tint: "bib", paint: plain(0.72), rows: lady(box(SHIRT, bonesTrunk, FRONT, [[-0.056, 1.12], [0, 1.11], [0.056, 1.12], [0.056, 1.215], [0, 1.215], [-0.056, 1.215]], 0.018, 0.05)) },
   { ...laid, id: "bib-tool", for: "over:bib", size: [14, 34], soft: 0, paint: own(0xc3ccd0), rows: lady(patch(SHIRT, bonesTrunk, FRONT, [[1.2, 0.018, 0.034], [1.252, 0.018, 0.034], [1.266, 0.006, 0.046], [1.292, 0.01, 0.042]], 0.026, -0.008)) },
   // An apron: a bib that hangs around his neck, and a broad skirt that reaches to his knees.
   { ...laid, id: "apron-bib", for: "over:apron", size: [56, 60], tint: "apron", paint: cloth(0.97, 0.9, 1.4), rows: lady(patch(SHIRT, bonesTrunk, FRONT, [[1.02, -0.13, -0.1, -0.05, 0, 0.05, 0.1, 0.13], [1.12, -0.128, -0.1, -0.05, 0, 0.05, 0.1, 0.128], [1.24, -0.112, -0.098, -0.05, 0, 0.05, 0.098, 0.112], [1.36, -0.096, -0.086, -0.05, 0, 0.05, 0.086, 0.096]], 0.018)) },
   { id: "apron-skirt", for: "over:apron", size: [100, 70], soft: 0.3, tint: "apron", bones: bonesFall, rows: lady(APRON), paint: ({ i, p }) => grey(i > 6 && i < 9 ? 0.5 : 0.95 * mix(0.82, 1, smooth(0.5, 0.95, p[1]))) },
-  { ...laid, id: "apron-neck", for: "over:apron", sides: true, size: [12, 50], tint: "apron", paint: plain(0.66), rows: lady(tape(SHIRT, bonesTrunk, [[FRONT, 0.08, 1.33], [FRONT, 0.084, 1.4], [TOP, 0.088, 0.045], [TOP, 0.088, -0.01], [TOP, 0.07, -0.07], [BACK, 0.02, 1.42]], 0.013, 0.011)) },
+  { ...laid, id: "apron-neck", for: "over:apron", sides: true, size: [12, 50], tint: "apron", paint: plain(0.66), rows: lady(tape(SHIRT, bonesTrunk, [[FRONT, 0.08, 1.32], ...OVER(0.082).slice(0, 7), [BACK, 0.05, 1.456], [BACK, 0.006, 1.43]], 0.013, 0.008)) },
   { id: "apron-tie", for: "over:apron", size: [90, 14], soft: 0.2, tint: "apron", bones: bonesTrunk, paint: plain(0.66), rows: lady([[1.006, -0.004], [1.005, 0.0095], [1.036, 0.0095], [1.037, -0.004]].map(([y, d]) => half(y, [[0, 0.117], [0.055, 0.122], [0.108, 0.108], [0.152, 0.061], [0.168, 0.001], [0.154, -0.059], [0.103, -0.104], [0, -0.108]].map(([x, z]) => { const l = hypot(x, z); return [x * (1 + d / l), z * (1 + d / l)]; })))) },
   { ...laid, id: "apron-knot", for: "over:apron", sides: true, ring: true, size: [14, 34], soft: 0, tint: "apron", paint: plain(0.72), rows: lady([[0.86, 0.05], [0.93, 0.036], [1.02, 0.014], [1.036, 0.01]].map(([y, x], j) => [[x - 0.014, y, -0.13], [x + 0.014, y, -0.13], [x + 0.014, y, -0.142], [x - 0.014, y, -0.142]].map(([a, b, c]) => led([a, b, c + (j > 1 ? 0.012 : 0)], [["hips", 1]])))) },
   // A pocket on it, for whoever wears it at the fire.
-  { ...laid, id: "apron-pocket", for: "over:apron", ring: true, size: [40, 30], soft: 0, tint: "apron", paint: plain(0.78), rows: lady(box(SHIRT, bonesTrunk, FRONT, [[-0.07, 1.085], [0, 1.075], [0.07, 1.085], [0.07, 1.165], [0, 1.165], [-0.07, 1.165]], 0.023, 0.06)) },
+  { ...laid, id: "apron-pocket", for: "over:apron", ring: true, size: [40, 30], soft: 0, tint: "apron", paint: plain(0.78), rows: lady(box(SHIRT, bonesTrunk, FRONT, [[-0.07, 1.085], [0, 1.075], [0.07, 1.085], [0.07, 1.165], [0, 1.165], [-0.07, 1.165]], 0.028, 0.06)) },
   // A vest with pouches and a plate, or the same one harder.
   ...[["vest-belt", [28, 20]], ["vest-plate-front", [56, 56]], ["vest-plate-back", [56, 56]], ["vest-strap", [20, 50]], ["vest-pouch0", [22, 30]], ["vest-pouch1", [22, 30]], ["vest-pouch2", [22, 30]]].map(([id, size]) => ({ ...his(id), id: id.replace("vest", "rig"), for: "over:rig", size, tint: id.includes("pouch") ? "pouch" : "rig", paint: bleach(id, id.includes("pouch") ? 0x8b866c : id.includes("plate") ? 0x9f9a80 : 0x8e8a72, 0.94) })),
   // Quilted: five thick rolls, open in front.
@@ -172,12 +174,12 @@ const overs = [
   })()) },
   // Two bright bands that shine in any light: around him and over his shoulders, as they are worn beside rails.
   { id: "bands", for: "over:bands", size: [90, 12], soft: 0.2, tint: "hivis", bones: bonesTrunk, paint: plain(1), deep: 0.3, rows: lady([[1.085, 0.001], [1.085, 0.008], [1.128, 0.008], [1.128, 0.001]].map(([y, d]) => SHIRT[3].map(([x, , z]) => { const l = hypot(x, z); return [x * (1.008 + d / l), y, z * (1.008 + d / l)]; }))) },
-  { ...laid, id: "bands-up", for: "over:bands", sides: true, size: [14, 80], tint: "hivis", paint: plain(1), deep: 0.3, rows: lady(tape(SHIRT, bonesTrunk, [[FRONT, 0.098, 1.12], [FRONT, 0.1, 1.24], [FRONT, 0.104, 1.33], [FRONT, 0.106, 1.4], [TOP, 0.112, 0.05], [TOP, 0.114, -0.01], [TOP, 0.108, -0.07], [BACK, 0.1, 1.4], [BACK, 0.094, 1.27], [BACK, 0.09, 1.12]], 0.019, 0.008)) },
+  { ...laid, id: "bands-up", for: "over:bands", sides: true, size: [14, 80], tint: "hivis", paint: plain(1), deep: 0.3, rows: lady(tape(SHIRT, bonesTrunk, [[FRONT, 0.098, 1.12], [FRONT, 0.1, 1.24], [FRONT, 0.103, 1.3], ...OVER(0.106), [BACK, 0.094, 1.3], [BACK, 0.092, 1.24], [BACK, 0.09, 1.12]], 0.019, 0.008)) },
   // Gold along both edges of his coat, down to its hem.
   { ...laid, id: "stole", for: "sash:stole", sides: true, size: [12, 60], tint: "strap", paint: plain(1), deep: 0.3, rows: lady(tape(SHIRT, bonesTrunk, [[FRONT, 0.03, 1.0], [FRONT, 0.03, 1.12], [FRONT, 0.032, 1.24], [FRONT, 0.034, 1.33], [FRONT, 0.036, 1.4], [FRONT, 0.046, 1.455]], 0.011, 0.007)) },
   { ...laid, id: "stole-end", for: "sash:stole", sides: true, size: [12, 40], tint: "strap", paint: plain(1), deep: 0.3, rows: lady(tape(TAILS, bonesFall, [[FRONT, 0.09, 0.625], [FRONT, 0.05, 0.74], [FRONT, 0.034, 0.9], [FRONT, 0.03, 1.01]], 0.011, 0.007)) },
   // What a nurse listens with hangs around her neck.
-  { ...laid, id: "ear-tube", for: "sash:tube", sides: true, size: [10, 60], paint: own(0x2f3a3e), deep: 0.2, rows: lady(tape(SHIRT, bonesTrunk, [[FRONT, 0.03, 1.2], [FRONT, 0.052, 1.27], [FRONT, 0.066, 1.35], [FRONT, 0.074, 1.42], [TOP, 0.082, 0.03], [TOP, 0.08, -0.03], [BACK, 0.05, 1.455], [BACK, 0.008, 1.445]], 0.0065, 0.02)) },
+  { ...laid, id: "ear-tube", for: "sash:tube", sides: true, size: [10, 60], paint: own(0x2f3a3e), deep: 0.2, rows: lady(tape(SHIRT, bonesTrunk, [[FRONT, 0.03, 1.2], [FRONT, 0.052, 1.27], [FRONT, 0.064, 1.34], ...OVER(0.074).slice(1, 7), [BACK, 0.05, 1.456], [BACK, 0.006, 1.445]], 0.0065, 0.016)) },
   { ...laid, id: "ear-disc", for: "sash:tube", ring: true, size: [14, 12], soft: 0, paint: own(0xc8d2d4), deep: 0.2, rows: lady(box(SHIRT, bonesTrunk, FRONT, [[0.008, 1.185], [0.026, 1.172], [0.046, 1.185], [0.046, 1.212], [0.026, 1.224], [0.008, 1.212]], 0.026, 0.2)) },
   // A belt of cartridges across his chest and his back.
   { ...laid, id: "bandolier", for: "sash:cartridges", size: [20, 120], tint: "strap", paint: ({ j }) => (j % 2 ? hue(0xd0a24a) : grey(0.9)), rows: lady(tape(SHIRT, bonesTrunk, [[FRONT, 0.13, 1.05], [FRONT, 0.095, 1.12], [FRONT, 0.06, 1.18], [FRONT, 0.025, 1.24], [FRONT, -0.012, 1.3], [FRONT, -0.05, 1.36], [FRONT, -0.085, 1.42], [TOP, -0.11, 0.03], [TOP, -0.11, -0.04], [BACK, -0.08, 1.4], [BACK, -0.02, 1.28], [BACK, 0.05, 1.16], [BACK, 0.125, 1.04]], 0.026, 0.044)) },
