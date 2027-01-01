@@ -57,8 +57,8 @@ export function createPanel(g) {
       : '<i class="art sheet' + rare + '" style="background-position:' + ((n % 4) * 100) / 3 + "% " + (Math.floor(n / 4) * 100) / 3 + "%" + extra + '"></i>';
   };
   const listOf = (where) => (where === "bag" || where === "mine" ? s.bag : where === "closet" ? s.closet : BOXES[where] ? loads(s)[where] : where === "chest" || mode === "stock" ? s.chest : store?.list);
-  // Every backpack there is, the smallest one first: [which, how many places].
-  const PACKS = Object.entries(ITEMS).filter(([, v]) => v.slot === "back" && v.cells).map(([k, v]) => [k, v.cells]).sort((a, b) => a[1] - b[1]);
+  // So many places has the best backpack.
+  const MOST = Math.max(...Object.values(ITEMS).filter((v) => v.slot === "back").map((v) => v.cells || 0));
   // The boxes of what he rides, as they stand under his backpack when he comes home. goes: what one tap would put on the shelves now.
   const BOXES = { bike: "Короб", moto: "Сумки", grom: "Багажник" };
   let goes = new Set();
@@ -96,9 +96,9 @@ export function createPanel(g) {
   function inventory() {
     // What lies on the shelves has its own buttons there.
     const o = mode === "stock" && athome(sel?.[0]) ? null : at(sel), it = o && ITEMS[o.k], name = !it ? "Применить" : it.slot && sel[0] === "gear" ? "Снять" : verb(it);
-    // The places a better backpack would give him are there already, only shut: each of its rows begins with the picture of what opens it.
-    const wide = packSize(s), more = wide - (ITEMS[s.gear.back?.k]?.cells || ITEMS.pack.cells), from = s.gear.back ? wide : 0, all = PACKS.at(-1)[1] + more;
-    const shut = from < all ? '<div class="cells">' + Array.from({ length: all - from }, (_, i) => { const n = from + i - more, k = PACKS.find(([, c]) => n < c)[0], first = !i || PACKS.some(([, c]) => c === n); return '<button class="cell locked" data-op="bigger:' + k + '" aria-label="Закрыто: нужен ' + ITEMS[k].name.toLowerCase() + '">' + (first ? art(k) : "") + glyph("lock") + "</button>"; }).join("") + "</div>" : "";
+    // The places a better backpack would give him are there already, only pale and shut: nothing can be put there.
+    const wide = packSize(s), more = wide - (ITEMS[s.gear.back?.k]?.cells || ITEMS.pack.cells), from = s.gear.back ? wide : 0, all = MOST + more;
+    const shut = from < all ? '<div class="cells">' + '<button class="cell locked" data-op="bigger" aria-label="Нужен рюкзак больше"></button>'.repeat(all - from) + "</div>" : "";
     const boxes = mode === "stock" ? Object.entries(loads(s)).filter(([, l]) => l?.some(Boolean)) : [];
     return '<section data-drop="bag" class="mine' + (boxes.length || more ? " huge" : " roomy") + '"><header>' + glyph("pack") + "<h2>Инвентарь</h2><span>" + (it ? '<b class="named ' + gradeOf(o.k) + '">' + it.name + "</b>" : mode === "bag" && !s.zone ? (spare() ? btn("unload", glyph("shelf") + "На склад", "put teal") : shelves()) : "") + "</span></header>" +
       '<div class="bags"><div class="shelf"><label>Карманы</label>' + grid("bag", s.bag, 0, POCKETS) + "</div>" +
@@ -139,7 +139,7 @@ export function createPanel(g) {
   // home: he has just come home, unpacked: and has put away what he brought. What he sees then are his own things on their way: each of them
   // flies from its cell to where it lies now.
   let home = false, unpacked = false;
-  const flying = () => [...root.querySelectorAll(".mine .cell.goes, .mine .cell:not(.goes)")].filter((c) => c.querySelector(".art")).map((c) => { const r = c.getBoundingClientRect(); return { k: at(c.dataset.slot.split(":"))?.k, x: r.left + r.width / 2, y: r.top + r.height / 2, slot: c.dataset.slot }; });
+  const flying = () => [...root.querySelectorAll(".mine .cell.goes, .mine .cell:not(.goes)")].filter((c) => c.dataset.slot && c.querySelector(".art")).map((c) => { const r = c.getBoundingClientRect(); return { k: at(c.dataset.slot.split(":"))?.k, x: r.left + r.width / 2, y: r.top + r.height / 2, slot: c.dataset.slot }; });
   function land(from, moved) {
     const gone = new Set(moved.map(([k]) => k)), list = from.filter((q) => gone.has(q.k) && at(q.slot.split(":"))?.k !== q.k).slice(0, 18), rack = root.querySelector(".stock .bin, .shelves, .put");
     if (!list.length || !rack?.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -655,8 +655,7 @@ export function createPanel(g) {
       render();
       return land(from, moved);
     }
-    // A shut place: what would open it, and where that comes from.
-    else if (cmd === "bigger") { play("full"); return g.say("Нужен " + ITEMS[a].name.toLowerCase() + ": " + source(a)); }
+    else if (cmd === "bigger") return g.say("Нужен рюкзак больше");
     else if (cmd === "sift") { sift = a; if (sel && athome(sel[0])) sel = null; }
     else if (cmd === "fetch") { quick(sel); sel = null; }
     else if (cmd === "more") return g.base("store");

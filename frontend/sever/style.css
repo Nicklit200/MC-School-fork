@@ -239,10 +239,8 @@ h1, h2, p { margin: 0; font-weight: 500; }
 .cell:hover:not(:disabled) { background: #1a2a27b8; }
 .cell .art { width: 82%; height: 82%; }
 .cell.chosen { border-color: var(--teal); background: #14403ab0; box-shadow: inset 0 0 0 1px var(--teal); }
-.cell.locked { background: #ffffff06; border-color: #ffffff12; opacity: 1 !important; }
-.cell.locked > svg { position: absolute; left: 50%; top: 50%; width: 15px; height: 15px; transform: translate(-50%, -50%); color: #ffffff3d; }
-.cell.locked > .art { opacity: 0.4; filter: grayscale(0.55); }
-.cell.locked > .art + svg { left: auto; right: 3px; top: auto; bottom: 3px; width: 13px; height: 13px; transform: none; color: #ffffff8c; }
+/* There, but not his yet: no more than the outline of a place. */
+.cell.locked { background: #ffffff05; border-color: #ffffff0f; opacity: 1 !important; }
 .cells + .cells { margin-top: 2px; }
 .cell.away .art { opacity: 0.25; }
 .cell em { position: absolute; left: 8%; right: 8%; bottom: 6%; height: 4px; border-radius: 2px; background: #000b; overflow: hidden; }
