@@ -128,7 +128,9 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
 
   // ---------- his fingers ----------
   // Beyond the edge it goes harder and harder.
-  const limit = (px = eye.px) => { const k = hold((px - all().px) / (near() - all().px), 0, 1), c = all(), f = free(), side = (size()[0] - f.r) / 2 / px; return { l: mix(c.x, WORLD.l, k), r: mix(c.x, WORLD.r, k) + side, t: mix(c.z, WORLD.t, k), b: mix(c.z, WORLD.b, k) }; };
+  // kept: where it has been opened. From there he sees what he has chosen beside the card, and nothing pulls it back.
+  let kept = null;
+  const limit = (px = eye.px) => { const k = hold((px - all().px) / (near() - all().px), 0, 1), c = all(), f = free(), side = (size()[0] - f.r) / 2 / px, q = { l: mix(c.x, WORLD.l, k), r: mix(c.x, WORLD.r, k) + side, t: mix(c.z, WORLD.t, k), b: mix(c.z, WORLD.b, k) }; return kept && px >= kept.px - 0.01 ? { l: min(q.l, kept.x), r: max(q.r, kept.x), t: min(q.t, kept.z), b: max(q.b, kept.z) } : q; };
   function shift(dx, dz) {
     const q = limit();
     if ((eye.x < q.l && dx < 0) || (eye.x > q.r && dx > 0)) dx *= GIVE;
@@ -322,6 +324,7 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
         aim();
         if (take(two) || px <= least) break;
       }
+      kept = { ...eye };
       go({ ...eye }, true);
       if (!calm()) { const end = { ...eye }; Object.assign(eye, { px: end.px * 0.8, z: eye.z + 1.5 }); aim(); go(end); goal.long = 0.55; }
     },
@@ -357,7 +360,7 @@ export function createMapView({ renderer: R, soil, shadow, chart, size = () => [
       if (!stage) return;
       window.removeEventListener("keydown", press);
       stage.gone();
-      stage = host = layer = goal = run = whole = full = null;
+      stage = host = layer = goal = run = whole = full = kept = null;
       pins = rings = [];
       goalOf = null;
       fingers.clear();
