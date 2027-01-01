@@ -54,7 +54,7 @@ describe('Sever seats: the rules', () => {
     expect([seatsOf('chair', 0, 0, 0).length, seatsOf('sofa', 0, 0, 0, { w: 1.7 }).length, seatsOf('sofa', 0, 0, 0, { w: 2 }).length, seatsOf('table', 0, 0, 0).length]).toEqual([1, 2, 3, 0])
     for (const k of Object.keys(SEATS)) for (const q of seatsOf(k, 3, 4, 1, {})) {
       expect(far(q, { x: 3, z: 4 }), k).toBeLessThan(1.2)
-      expect([q.y > 0.35, q.y < 0.8, q.t], k).toEqual([true, true, 'seat'])
+      expect([q.y > 0.3, q.y < 0.8, q.t], k).toEqual([true, true, 'seat'])
       // Whoever sits beside him does not sit on him.
       for (const o of seatsOf(k, 3, 4, 1, {})) if (o.i !== q.i) expect(far(o, q), k).toBeGreaterThan(0.45)
     }
@@ -95,6 +95,18 @@ describe('Sever seats: the rules', () => {
     for (const k of ['Дом', 'Кухня', 'Комната', 'Кабинет', 'outside']) expect([...rooms]).toContain(k)
     expect(seats.filter((q: any) => q.kind === 'chair' && q.top).length).toBeGreaterThan(5)
     for (const k of ['sofa', 'pot', 'plank']) expect(seats.some((q: any) => q.kind === k), k).toBe(true)
+  })
+})
+
+// In every place there is, the wild ones with a camp in them.
+describe('Sever seats: where nobody lives any more', () => {
+  const place = (zone: number, more = {}) => createWorld(new Group(), Object.assign(inv.fresh(), { zone }, more), true) as any
+  it.each([[4, 20], [5, 100], [6, 75], [7, 85], [8, 85], [12, 80]])('in place %i there are seats to be had, and he gets up from each of them again', (zone, least) => {
+    const w = place(zone)
+    for (const d of w.place.doors) if (!d.free) w.place.W.openDoor(d, 1, true)
+    const map = walk(w), seats = w.place.W.seats, ok = seats.filter((q: any) => spots(q, (p: any) => !w.blocked(p.x, p.z, 0.25, 'hero', p.l), (p: any) => !w.place.parted(p, q, q.l)).some((p: any) => map.got(p.x, p.z, q.l)))
+    expect(seats.every((q: any) => Number.isFinite(q.x + q.z + q.y + q.dir))).toBe(true)
+    expect(ok.length, `${ok.length} of ${seats.length}`).toBeGreaterThanOrEqual(least)
   })
 })
 

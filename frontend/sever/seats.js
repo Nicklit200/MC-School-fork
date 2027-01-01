@@ -19,14 +19,26 @@ export const SEATS = {
   bench: () => row(3, 0.52, 0.04, 0.48, { back: true }),
   wheelchair: () => [{ u: 0, v: 0, y: 0.47, back: true }],
   rocker: () => [{ u: 0, v: 0.02, y: 0.45, back: true }],
+  deck: () => [{ u: 0, v: -0.02, y: 0.34, back: true, soft: true }],
   stump: (o) => (o.axe ? [] : [{ u: 0, v: 0, y: 0.48, free: true }]),
+  // Out in the town, in the cinema of the bunker, in the bus and in the plane. A seat that is folded up, or torn out, is none.
+  seat8: () => [{ u: 0, v: 0, y: 0.48, free: true }],
+  bench7: (o) => row((o.w || 1.8) > 1.6 ? 3 : 2, 0.56, 0.03, 0.465, { free: true }),
+  chairs7: (o) => row(o.n || 4, 0.56, 0.04, 0.46, { back: true }).filter((_, i) => (i * 7 + (o.k || 0)) % 3),
+  busseat: () => row(2, 0.43, 0.02, 0.45, { back: true }),
+  buscab: () => [{ u: 0, v: -0.18, y: 0.44, back: true }],
+  planeseat: (o) => (o.gone ? [] : [-1, 1].map((s) => ({ u: -0.06, v: s * 0.26, y: 0.46, back: true, face: -P / 2 }))),
+  ringseat: () => Array.from({ length: 6 }, (_, i) => ({ u: sin(i * P / 3) * 0.92, v: cos(i * P / 3) * 0.92, y: 0.46, face: i * P / 3 })),
+  // Tables that have their seats with them.
+  diner: () => [-1, 1].flatMap((s) => row(2, 0.84, s * 0.6, 0.45, { face: s < 0 ? 0 : P })),
+  messtable: (o) => [-1, 1].flatMap((s) => row(floor(((o.w || 3) - 0.3) / 0.66), 0.66, s * 0.68, 0.47, { face: s < 0 ? 0 : P })),
   picnic: () => [-1, 1].flatMap((s) => row(2, 0.8, s * 0.68, 0.465, { face: s < 0 ? 0 : P })),
   // By a fire: a log, and a bench without a back. l: how long.
-  log: (o) => row((o.l || 1.8) > 1.4 ? 2 : 1, 0.8, 0, 0.4, {}),
+  log: (o) => row((o.l || 1.8) > 1.4 ? 2 : 1, 0.8, 0, o.y || 0.4, {}),
   plank: (o) => row((o.l || 1.8) > 1.4 ? 2 : 1, 0.8, 0, 0.455, {}),
 };
 // How high the top of a table is, and how far it reaches: half of it along and across, if that is less than what stands there.
-export const TOPS = { table: [0.77], round: [0.76], desk: [0.76], parasol: [0.755], picnic: [0.785, 0.9, 0.39], chess: [0.78], coffeebar: [0.95], bar: [1.0] };
+export const TOPS = { table: [0.77], round: [0.76], desk: [0.76], parasol: [0.755], picnic: [0.785, 0.9, 0.39], diner: [0.76, 0.5, 0.38], messtable: [0.77, 9, 0.4], chess: [0.78], coffeebar: [0.95], bar: [1.0] };
 
 // One thing was put somewhere: its places in the world. turn: as it stands there, lift: how high above the ground of its storey.
 export function seatsOf(name, x, z, turn, o = {}, l = 0) {

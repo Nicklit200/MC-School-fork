@@ -18,17 +18,22 @@ const { abs, hypot, min, max, floor, ceil, cos, sin, PI } = Math
 function shape(o: any, name: string, wall = false, line?: unknown): Thing {
   const { x, z } = o, l = o.l || 0
   let pts: P[], r = 0, inside: Thing['inside']
+  // After which corners its border is open: the hill of the bunker has a way in.
+  const open = new Set<number>()
   if (o.round) {
     r = o.round
     pts = [[x, z]]
     inside = (X, Z, m = 0) => hypot(X - x, Z - z) < r + m
   } else if (o.test) {
-    pts = Array.from({ length: 48 }, (_, i) => {
+    pts = []
+    for (let i = 0; i < 48; i++) {
       const a = (i / 48) * 2 * PI, far = hypot(o.hw, o.hd) + 0.3
       let q = far
       while (q > 0.05 && !o.test(x + cos(a) * q, z + sin(a) * q, 0)) q -= 0.05
-      return [x + cos(a) * q, z + sin(a) * q] as P
-    })
+      if (q > 0.05) pts.push([x + cos(a) * q, z + sin(a) * q])
+      else open.add(pts.length - 1)
+    }
+    if (open.delete(-1)) open.add(pts.length - 1)
     inside = (X, Z, m = 0) => o.test(X, Z, m)
   } else if (o.hw) {
     const c = cos(o.turn || 0), s = sin(o.turn || 0)
@@ -40,7 +45,7 @@ function shape(o: any, name: string, wall = false, line?: unknown): Thing {
     inside = (X, Z, m = 0) => hypot(X - x, Z - z) < r + m
   }
   const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1])
-  return { name, l, x, z, pts, r, wall, line: line ?? (wall ? o.line || o : undefined), box: [min(...xs) - r, min(...zs) - r, max(...xs) + r, max(...zs) + r], inside, raw: o }
+  return { name, l, x, z, pts, r, open, wall, line: line ?? (wall ? o.line || o : undefined), box: [min(...xs) - r, min(...zs) - r, max(...xs) + r, max(...zs) + r], inside, raw: o }
 }
 // What does not count: whoever lives there walks about, and what has no body stops nobody.
 const LOOSE = ['friend', 'room', 'gate']
@@ -64,7 +69,7 @@ export function things(w: any): Thing[] {
 const nearest = (p: P, t: Thing): [number, P] => {
   let bd = 1e9, best: P = t.pts[0]
   for (let i = 0; i < t.pts.length; i++) {
-    const a = t.pts[i], b = t.pts[(i + 1) % t.pts.length], dx = b[0] - a[0], dz = b[1] - a[1], q = dx * dx + dz * dz, k = q ? max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / q)) : 0
+    const a = t.pts[i], b = t.open.has(i) ? a : t.pts[(i + 1) % t.pts.length], dx = b[0] - a[0], dz = b[1] - a[1], q = dx * dx + dz * dz, k = q ? max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / q)) : 0
     const x = a[0] + dx * k, z = a[1] + dz * k, d = hypot(p[0] - x, p[1] - z)
     if (d < bd) { bd = d; best = [x, z] }
   }
@@ -74,7 +79,7 @@ const nearest = (p: P, t: Thing): [number, P] => {
 // Points all along its border, its corners among them.
 function rim(t: Thing, step = 0.1): P[] {
   if (t.r) return Array.from({ length: 24 }, (_, i) => [t.x + cos((i / 12) * PI) * t.r, t.z + sin((i / 12) * PI) * t.r] as P)
-  return t.pts.flatMap((a, i) => { const b = t.pts[(i + 1) % t.pts.length], n = max(1, ceil(hypot(b[0] - a[0], b[1] - a[1]) / step)); return Array.from({ length: n }, (_, k) => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n] as P) })
+  return t.pts.flatMap((a, i) => { const b = t.open.has(i) ? a : t.pts[(i + 1) % t.pts.length], n = max(1, ceil(hypot(b[0] - a[0], b[1] - a[1]) / step)); return Array.from({ length: n }, (_, k) => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n] as P) })
 }
 // Quick questions about what is near a point: everything lies in squares of two metres.
 export function field(list: Thing[]) {

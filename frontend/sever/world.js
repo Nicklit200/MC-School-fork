@@ -359,7 +359,7 @@ export function createWorld(scene, s, arrive) {
   } else {
     spots.push([0, 18]);
     patches.push([0, 4, 19], [0, -10, 16], [13, 8, 9], [-13, 8, 9]);
-    for (const [x, z, r] of [[-8, 10, 0], [-8, 3.6, 0], [-12, 8, 0], [8, 10, 0], [12, 4.5, 0], [8, 0, Math.PI / 2], [-13, -5, 0], [13.7, -13.6, 0], [-6, -4.5, Math.PI / 2]]) add("container", x, z, r);
+    for (const [x, z, r] of [[-8, 10, 0], [-8, 3.32, 0], [-12, 8, 0], [8, 10, 0], [12, 5.13, 0], [8, 0, Math.PI / 2], [-13, -5.28, 0], [13.35, -13.6, 0], [-6, -4.5, Math.PI / 2]]) add("container", x, z, r);
     for (let i = -9; i < 10; i++) if (Math.abs(i) > 1) add("fence", i * 2, -18.5);
     // The booth of the guards: always locked, and sometimes somebody is in it.
     add("booth", ...BOOTH);
@@ -369,9 +369,9 @@ export function createWorld(scene, s, arrive) {
       root.add(l);
       o.light = l;
     }
-    for (const [x, z] of [[0, -15], [-10.5, 12.5], [15.5, 1], [-16, -9]]) node("cache", x, z, 0);
-    for (const [x, z] of [[5.5, 12], [-15, 3], [16.8, -13.2], [2, -2]]) node("crate", x, z, rand());
-    add("barrel", 5, 6.5); add("barrel", 5.8, 7); add("tire", -4.6, 7); add("junk", 3, -7); add("pickup", 15, 13, -0.4, { name: "Старый пикап", dead: true, body: chassis("car", { kind: "pickup", hex: 0xa87860, open: true, old: true }, { seed: 91, yard: true }) });
+    for (const [x, z] of [[0, -15], [-10.85, 12.5], [15.5, 1], [-16, -9]]) node("cache", x, z, 0);
+    for (const [x, z] of [[5.2, 12], [-15, 3], [16.8, -13.2], [2, -2]]) node("crate", x, z, rand());
+    add("barrel", 4.75, 6.5); add("barrel", 5.37, 6.92); add("tire", -4.6, 7); add("junk", 3, -7); add("pickup", 15, 13, -0.4, { name: "Старый пикап", dead: true, body: chassis("car", { kind: "pickup", hex: 0xa87860, open: true, old: true }, { seed: 91, yard: true }) });
     scatter("tree", 4, (x, z) => Math.abs(x) > 15, 5, 3); scatter("pebble", 7); scatter("grass", 9); scatter("stick", 6); scatter("bush", 3);
     for (const [k, x, z] of [["walker", 0, 7], ["runner", -4.6, 1], ["bloater", 5, 1.8], ["heavy", -15, 9], ["runner", 15, -2], ["walker", 10.5, 7], ["heavy", 3.4, -4.6], ["bloater", -9.5, -9], ["runner", -14, -13]]) foe(k, x, z);
     if (!s.count["kill:boss"]) foe("boss", 0, -11.5, { guard: true });

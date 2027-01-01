@@ -10,6 +10,8 @@ import * as E from '../../sever/estate.js'
 // @ts-ignore: plain JS game module
 import { FOLK, ZONES } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
+import { PLACES as KITS } from '../../sever/boxes.js'
+// @ts-ignore: plain JS game module
 import { KINDS } from '../../sever/events.js'
 // @ts-ignore: plain JS game module
 import { spotsOf } from '../../sever/atlas.js'
@@ -92,6 +94,22 @@ function wood(zone: number, n: number) {
   return { name: [n, ground, event || ''].join(' ').trim(), w: createWorld(new Group(), s, true) as any }
 }
 const open = (w: any) => { for (const d of w.place?.doors || []) if (!d.free) w.place.W.openDoor(d, 1, true); return w }
+
+// The places that always look the same. A box stands somewhere else there on every trip: each of its spots has to be as good as the others.
+describe('Sever room: where people used to live', () => {
+  const PLACES = [3, 5, 6, 7]
+  it.each(PLACES.map((z) => [ZONES[z].name, z] as [string, number]))('%s, every house and every storey', (_, zone) => {
+    const w = open(createWorld(new Group(), Object.assign(inv.fresh(), { zone }), true)), list = things(w).filter((t) => t.name !== 'crate' || t.raw.hw)
+    expect(wrong(w)).toEqual([])
+    const bad: string[] = []
+    for (const [x, z] of KITS[zone]?.at || []) {
+      const [box] = things({ objects: [{ t: 'crate', x, z, l: 0, r: 0.5 }] }), near = list.filter((t) => !t.l && t.box[0] < x + 2.5 && t.box[2] > x - 2.5 && t.box[1] < z + 2.5 && t.box[3] > z - 2.5)
+      bad.push(...gaps(w, { list: [...near, box] }).filter((g) => g.a === box || g.b === box).map(tell))
+      if (near.some((t) => t.inside(x, z, 0.3))) bad.push(`a box in something at ${x}, ${z}`)
+    }
+    expect(bad).toEqual([])
+  })
+})
 
 describe('Sever room: where nobody tidies up', () => {
   it.each(Object.keys(LANDS).map((z) => [ZONES[z].name, +z] as [string, number]))('%s, grown from thirty seeds', (_, zone) => {

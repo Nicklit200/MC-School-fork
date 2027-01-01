@@ -43,6 +43,8 @@ const THINGS = {
       for (const [x, z] of [[-w - 0.4, d], [w + 0.4, d], [-w - 0.4, -d], [w + 0.4, -d]]) b.rod("plain", 0xe8e2d0, x, 0.02, z, Math.sign(x) * 0.02, h, Math.sign(z) * d, 0.007, 3);
     });
     const [X, Z] = W.world(-0.5, -0.5); W.solids.push({ x: X, z: Z, hw: w, hd: d, turn: o.turn || 0 });
+    // The log by the fire: one sits on it and looks into the ashes.
+    const [A, B] = W.world(1.2, 1.8), lies = (o.turn || 0) - 0.14; W.solids.push({ x: A, z: B, hw: 0.7, hd: 0.16, turn: lies, h: 0.35 }); W.seat("log", A, B, lies + P, { l: 1.45, y: 0.34 });
     for (let i = 0; i < 8; i++) { const a = i * 0.785; b.geo("rock", pick([0xa8a098, 0x8e8880]), stone(i), 1.25 + Math.cos(a) * 0.36, 0.05, 0.9 + Math.sin(a) * 0.36, [0.13, 0.09, 0.12], 0, a); }
     b.mark("soot", 0xffffff, 1.25, 0.9, 1.2, 1.2, 0, 0.9); for (let i = 0; i < 4; i++) b.rod("bark", 0x4a3a32, 1.25 + Math.cos(i * 1.6) * 0.26, 0.03, 0.9 + Math.sin(i * 1.6) * 0.26, 1.25 - Math.cos(i * 1.6) * 0.05, 0.2, 0.9, 0.035, 5);
     b.rod("bark", 0xd8bca4, 0.5, 0.16, 1.7, 1.9, 0.16, 1.9, 0.16, 8).sign("note", 0.62, 0.02, 0.62, 0.3, 0.3, 0.4, { lean: -P / 2 }).lathe("*metal", 0x8a9294, [[0.05, 0], [0.05, 0.1], [0.04, 0.1], [0.04, 0.01], [0, 0.01]], 0.85, 0.01, 0.45, 8); b.soft("canvas", 0x5a6a48, 0.62, 0, -0.35, 0.36, 0.46, 0.24, 0.08, -0.1, 0.4);

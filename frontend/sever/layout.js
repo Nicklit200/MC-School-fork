@@ -53,6 +53,8 @@ function open(sheet, W, paint, w, s, mood = {}) {
     // Drawings that count metres along a road: they take the way as minus z.
     raw(draw, x, z, t = 0, ...more) { const [X, Z] = to(x, z); draw(b, X, -Z, turn(t), ...more); },
     put(name, x, z, t = 0, o = {}) { const [X, Z] = to(x, z); W.put(name, X, Z, turn(t), o); },
+    // Somebody can sit here, on something that is drawn elsewhere.
+    seat(name, x, z, t = 0, o = {}) { W.seat(name, ...to(x, z), turn(t), o); },
     rect(x0, z0, x1, z1) { const [a, c] = to(x0, z0), [d, e] = to(x1, z1); return [min(a, d), min(c, e), max(a, d), max(c, e)]; },
     floor(x0, z0, x1, z1, y, wood = true) { W.floor(...this.rect(x0, z0, x1, z1), y, wood); },
     strip([x0, z0, x1, z1], a) { paint.area(2, ...this.rect(x0, z0, x1, z1), a); },
@@ -232,7 +234,7 @@ function wedge(L, w) {
   const rims = new Map(), of = (o) => rims.get(o) || (rims.set(o, rim(o)), rims.get(o)), laid = [];
   const drop = (X, Z, r) => { const [x, z] = back(X, Z); laid.push([X, Z, r]); apart((w.seed % 9973) + 31 + laid.length, () => L.stone(x, z, r * 1.12)); L.round(x, z, r, { h: 0.6 }); list.push(W.solids.at(-1)); };
   // A stone may come to lie too close to something else: then there is another one between them.
-  for (let from = 0, turn = 0; turn < 9 && from < list.length; turn++) {
+  const close = (from) => { for (let turn = 0; turn < 9 && from < list.length; turn++) {
     const all = list.length;
     for (let i = 0; i < all; i++) for (let j = max(i + 1, from); j < all; j++) {
       const a = list[i], c = list[j];
@@ -252,19 +254,22 @@ function wedge(L, w) {
       }
     }
     from = all;
-  }
+  } };
+  close(0);
   if (!laid.length) return;
   // What is shut in by them now fills up as well: no corner he can look into and never get to. In quarters of a metre, for a body like his.
   const E = L.E + 0.5, N = ceil(E * 8), at = (i) => -E + (i + 0.5) / 4, cell = (v) => max(0, min(N - 1, floor((v + E) * 4))), free = new Float32Array(N * N).fill(1), near = (o) => { const q = much(o) + 1.3; for (let j = cell(o.z - q); j <= cell(o.z + q); j++) for (let i = cell(o.x - q); i <= cell(o.x + q); i++) { const n = j * N + i; if (free[n] > 0) free[n] = min(free[n], gap(o, at(i), at(j)) - 0.25); } };
   for (const o of list) near(o);
   const seen = new Uint8Array(N * N), flood = (n) => { const out = [], go = [n]; while (go.length) { const c = go.pop(), x = c % N; if (seen[c] || free[c] <= 0) continue; seen[c] = 1; out.push(c); if (x) go.push(c - 1); if (x < N - 1) go.push(c + 1); if (c >= N) go.push(c - N); if (c < N * N - N) go.push(c + N); } return out; };
-  const [S0, S1] = L.to(...L.start);
+  const [S0, S1] = L.to(...L.start), before = list.length;
   flood(cell(S1) * N + cell(S0));
   for (let n = 0; n < N * N; n++) if (!seen[n] && free[n] > 0) {
     let shut = flood(n);
-    if (shut.length > 120 || W.roomAt(at(n % N), at(floor(n / N)), 0)) continue;
+    // What lies behind a wall of rock, towards the border, is none of his business.
+    if (shut.length > 120 || W.roomAt(at(n % N), at(floor(n / N)), 0) || shut.some((c) => max(abs(at(c % N)), abs(at(floor(c / N)))) > L.E - 0.8)) continue;
     for (let k = 0; k < 9 && shut.length; k++) { const c = shut.reduce((p, q) => (free[q] > free[p] ? q : p)); drop(at(c % N), at(floor(c / N)), min(0.9, free[c] + 0.3)); near(W.solids.at(-1)); shut = shut.filter((q) => free[q] > 0); }
   }
+  close(before);
 }
 
 // ---------- what grows, who walks about, where the boxes lie ----------
