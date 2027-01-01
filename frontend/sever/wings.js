@@ -23,15 +23,15 @@ const SKIN = {
 // st: { house, workshop, ... } levels, folk: { gunsmith: true }. only: these parts and nothing else, for a picture of one of them.
 export function wings(W, st, only) {
   W.smokes = [];
-  const b = W.batch, on = (id) => !only || only.includes(id), plan = { rooms: [], h: {}, v: {}, roofs: [], porches: [], stairs: [], above: [], inside: [], after: [] };
+  const b = W.batch, on = (id) => !only || only.includes(id), joint = ties(st), plan = { rooms: [], h: {}, v: {}, roofs: [], porches: [], stairs: [], above: [], inside: [], after: [] };
   // site: these rooms are only being built.
   const hand = (plan, site) => ({
     W, b, st, plan, on, put: W.put,
     room: (name, r, o) => plan.rooms.push({ name, r, bare: true, site, ...o }),
     // An opening in the wall that runs along x at z, or along z at x.
     h: (z, ...q) => (plan.h[z] ??= []).push(q), v: (x, ...q) => (plan.v[x] ??= []).push(q),
-    roof: (id, r, draw) => plan.roofs.push({ id, r, draw }),
-    lives: (k) => !!st.folk?.[k],
+    roof: (id, r, draw) => plan.roofs.push({ id, r, draw, near: joint.beside(id.replace("way-", "")) }),
+    lives: (k) => !!st.folk?.[k], ties: joint,
   }), c = hand(plan);
   // Of what is only being built there are the walls and the roof, and in it stays what stood there before, see scaffold.js.
   const rough = (id, draw, from) => {
@@ -86,14 +86,43 @@ function timber(W, h, plan) {
 // The doors inside: every two parts that touch have one, and a passage where the part between them is still missing. In the wall of
 // a room it is a door, in the boards of a roof on posts a gap with a frame around it, see shed().
 const SIDES = { workshop: ["house", "workshop"], kitchen: ["house", "kitchen"], hall: ["house", "kitchen"], store: ["house", "store"], smeltery: ["workshop", "smeltery"], carpentry: ["smeltery", "carpentry"], garage: ["kitchen", "garage"] };
+// Through these one comes to the south or to the east, through the others to the north or to the west.
+const ONWARD = ["kitchen", "hall", "garage", "carpentry"];
+// What stands on the ground of every part now: closed walls, a roof on posts, or nothing. links: the doors there are then.
+function ties(st) {
+  const over = passages(st, st.site?.id), closed = (id) => id === "house" || over.includes(id) || roomy(id, st[id]), there = (id) => closed(id) || (st[id] > 0 && !!SHEDS[id]), links = [];
+  for (const [k, [a, b]] of Object.entries(SIDES)) if (there(a) && there(b) && !(k === "hall" ? st.kitchen > 0 : k === "kitchen" && !st.kitchen)) links.push({ k, a, b, ...DOORS[k] });
+  const rect = (id) => (over.includes(id) ? PASSAGES : closed(id) ? WINGS : SHEDS)[id];
+  // The ground of everything that has a door to this one.
+  return { over, closed, links, beside: (id) => links.filter((q) => q.a === id || q.b === id).map((q) => rect(q.a === id ? q.b : q.a)) };
+}
 function doors(c) {
-  const { st } = c, over = passages(st, st.site?.id), closed = (id) => id === "house" || over.includes(id) || roomy(id, st[id]), there = (id) => closed(id) || (st[id] > 0 && !!SHEDS[id]);
+  const { st, ties: { over, closed, links } } = c;
   for (const id of over) passage(c, id);
-  for (const [k, [a, b]] of Object.entries(SIDES)) {
-    if (!there(a) || !there(b) || !(closed(a) || closed(b)) || (k === "hall" ? st.kitchen > 0 : k === "kitchen" && !st.kitchen)) continue;
-    const { dir, line, at, w } = DOORS[k], iron = k === "smeltery" || (k === "garage" && st.garage > 1);
-    c[dir](line, "door", at, w, { trim: CREAM, hex: iron ? 0x5a6268 : 0x8a5a3a, leaf: !st.house && a === "house" ? null : iron ? "metal" : "wood" });
+  for (const q of links) {
+    const { k, a, b, dir, line, at, w } = q, iron = (k === "smeltery" && st.smeltery > 1) || (k === "garage" && st.garage > 1);
+    // The leaf opens before he is there, always away from his camera, and it hangs on that side where it hides nothing of what lies
+    // behind it.
+    if (closed(a) || closed(b)) c[dir](line, "door", at, w, { trim: CREAM, hex: iron ? 0x5a6268 : 0x8a5a3a, leaf: !st.house && a === "house" ? null : iron ? "metal" : "wood", right: dir === "h", wide: 1.8, near: 1.9, side: -1 });
+    c.plan.after.push(() => threshold(c, q));
   }
+}
+// From his camera a door in a wall is easy to overlook, and where the wall has sunk nothing is left of it but a gap. So what leads
+// through it lies on the floor: a runner, boards under an open roof. Over it hangs a lamp, and its light falls on both sides.
+function threshold(c, { k, a, b, dir, line, at, w }) {
+  const { W, ties: { closed } } = c, B = W.batch, v = dir === "v", x = v ? line : at, z = v ? at : line, turn = v ? E : 0, home = a === "house", wall = W.houses.find((h) => h.id === "manor")?.lines.find((l) => l.dir === dir && Math.abs(l.at - line) < 0.01 && l.spans.some((r) => at > r.from && at < r.to));
+  // Seen along the way: here u runs along the wall, and o across it, to the south or to the east.
+  B.at(x, z, turn);
+  for (const s of [-1, 1]) {
+    const room = closed(s > 0 === ONWARD.includes(k) ? b : a), y = room ? FLOOR : 0.06, far = 0.92;
+    if (room) {
+      const m = w - 0.3, [main, edge] = home ? [0x8f3a2c, 0xe8d4ac] : [0xb08c58, 0x4a3a2c];
+      B.box("fabric", main, 0, y, (s * far) / 2, m, 0.024, far).box("fabric", edge, 0, y, s * (far - 0.05), m, 0.027, 0.07).box("fabric", edge, 0, y, s * (far - 0.18), m, 0.027, 0.03);
+      for (const e of [-1, 1]) B.box("fabric", edge, e * (m / 2 - 0.05), y, (s * far) / 2, 0.035, 0.026, far);
+    } else for (let i = 0; i < 4; i++) B.box("wood", pick([0xe6cfae, 0xd8bc94, 0xcfae84]), ((i - 1.5) * (w - 0.1)) / 4 + wob(0.02), y, s * (0.55 + wob(0.08)), (w - 0.1) / 4 - 0.03, 0.035, 1.05 + wob(0.14), 0, wob(0.03));
+    if (wall && room) B.on({ part: wall.id, hung: 1 }, () => B.box("*metal", 0x8a6a3c, 0, 2.28, s * 0.11, 0.12, 0.14, 0.05).box("*metal", 0x8a6a3c, 0, 2.3, s * 0.18, 0.04, 0.03, 0.16).cyl("*metal", 0x8a6a3c, 0, 2.27, s * 0.25, 0.07, 0.05, 9, 0.05).ball("!plain", 0xffcf80, 0, 2.4, s * 0.25, 0.1, 0.11, 0.1, 10, 7));
+  }
+  W.lamp(x, 1.8, z, 0xffb460, 7, 3.6);
 }
 // A few steps under a low roof, in boards like what it joins: across the ground of a part that is still to come.
 function passage(c, id) {
@@ -392,7 +421,8 @@ function shed(c, id, o, more) {
       });
       for (const [a, e] of rows) { const u = (a + e) / 2, k = (e - a) / 2; W.solids.push({ x: flat ? x + u : x, z: flat ? z : z - u, hw: flat ? k : 0.1, hd: flat ? 0.1 : k, turn: 0, tall: true }); }
     }
-    W.cover(id, R, y1, (q) => lean(q, R, { low: o.low, y: o.y, rise: o.rise, kind: o.kind, patched: true }));
+    // From the part next door one looks under it, and from under it into the part next door.
+    W.cover(id, R, y1, (q) => lean(q, R, { low: o.low, y: o.y, rise: o.rise, kind: o.kind, patched: true }), c.ties.beside(id));
     W.lamp(cx, 1.9, cz, 0xffb870, 11, 6);
     more?.();
   });
@@ -476,7 +506,8 @@ function veranda(c, up) {
     for (const [x, z, l, t] of [[0, d / 2 + 0.18, w + 0.2, 0], [-w / 2 - 0.08, 0.1, d, E], [w / 2 + 0.08, 0.1, d, E]]) q.frame(x, 2.72, z, 0, t, 0, () => { q.glass(0, 0.06, 0, l, 0.78, 0, 0xcfe8ee, 0.34).box("grain", OAK, 0, 0.84, 0, l, 0.06, 0.09); for (let i = 0; i <= Math.round(l / 1.5); i++) q.box("*metal", IRON, -l / 2 + (l * i) / Math.round(l / 1.5), 0, 0, 0.05, 0.86, 0.05); });
     q.frame(-2.6, 2.72, 0.2, 0, 0, 0, () => c.W.draw("round", q, { set: 0 })); for (const s of [-1, 1]) q.frame(-2.6 + s * 0.75, 2.72, 0.2, 0, -s * E, 0, () => c.W.draw("chair", q, { pad: 0xc8603c }));
     for (const x of [1, 2.2, 3.4]) q.frame(x, 2.72, d / 2 - 0.2, 0, 0, 0, () => planter(q, 0.9));
-  });
+    // In the hall it would hang before the door to the workshop.
+  }, WINGS.house);
   put("bench", -2.7, -3.55, 0, { lift: 0.12 }); put("woodpile", 3.6, -3.62, 0, { lift: 0.12, solid: 1, w: 1.8 });
   W.lamp(-0.9, 2.1, -2.6, 0xffb860, 13, 7); W.lamp(3.4, 2.1, -2.6, 0xffb860, 11, 6);
 }
