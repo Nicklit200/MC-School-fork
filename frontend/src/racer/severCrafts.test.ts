@@ -70,7 +70,7 @@ describe('Sever crafts in the game', () => {
   const home = (level: number, things: Record<string, number>) => {
     s.chest.length = 0; s.bag.fill(null); s.built.length = 0; s.stove = { t: 'stove' }; s.orders = {}; s.keep = {}
     // Nobody has learned anything yet: after three clean ones, or the tenth time, he would not come to the fire any more.
-    for (const k of Object.keys(s.count)) if (/^(clean|table|before):/.test(k)) delete s.count[k]
+    for (const k of Object.keys(s.count)) if (/^(clean|table|before|go):/.test(k)) delete s.count[k]
     s.estate = { ...START, house: 1, workshop: 1, smeltery: level, carpentry: level }; s.folk = level > 1 ? { smelter: { x: -11, z: -3, rot: 0 }, carpenter: { x: -11, z: 2, rot: 0 } } : {}
     s.built.push({ t: 'furnace', x: -13.7, z: -2.7, rot: 1.57, grade: level - 1 }, { t: 'saw', x: -12.8, z: 3.2, rot: 1.57, grade: level - 1 }, ...Array.from({ length: 6 }, (_, i) => ({ t: 'wardrobe', x: i, z: -14, rot: 0 })))
     lay(things); g.load(); g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
@@ -145,12 +145,14 @@ describe('Sever crafts in the game', () => {
     })
   }
   it('is left at any moment, and nothing is lost', () => {
-    for (const [t, k] of [['furnace', 'steel'], ['saw', 'mapleplank']] as const) for (let i = 0; i < 14; i++) {
-      const cost = RECIPES[k].cost, n = 12
+    // The first times, and with a trained hand, which has less to do itself.
+    for (const [t, k] of [['furnace', 'steel'], ['saw', 'mapleplank']] as const) for (let i = 0; i < 20; i++) {
+      const cost = RECIPES[k].cost, n = 12, deft = i >= 14
       home(1, Object.fromEntries(Object.entries(cost).map(([q, c]) => [q, (c as number) * n])))
       beside(t); const before = goods()
+      if (deft) s.count['go:' + (t === 'furnace' ? 'smeltery' : 'carpentry')] = 7
       labor.start(s, t, k, n); g.crafts.open(t)
-      play(good, 0.3 + i * 2.3)
+      play(good, 0.3 + (deft ? i - 14 : i) * 2.3)
       const mid = labor.mineOf(s, t), done = mid ? mid.done : n
       // The page goes away and comes back.
       const saved = inv.restore(JSON.stringify(s), null)
@@ -162,8 +164,8 @@ describe('Sever crafts in the game', () => {
       const after = goods(), own = labor.mineOf(s, t)
       for (const [q, c] of Object.entries(cost)) expect(before[q] - (after[q] || 0), k + ' ' + q + ' ' + i).toBe((c as number) * (own ? own.done : n))
       expect(own ? own.done : n).toBeGreaterThanOrEqual(done)
-      // What is through is his, or it is spoilt: of twelve no more than two.
-      const lost = (own ? own.done : n) - ((after[k] || 0) - (before[k] || 0)); expect(lost).toBeGreaterThanOrEqual(own ? 0 : -1); expect(lost).toBeLessThanOrEqual(2)
+      // What is through is his, or it is spoilt: of twelve no more than two. The golden one may be his already while the others still wait.
+      const lost = (own ? own.done : n) - ((after[k] || 0) - (before[k] || 0)); expect(lost).toBeGreaterThanOrEqual(-1); expect(lost).toBeLessThanOrEqual(2)
       if (own) { expect(g.goal ? labor.waits(s, t) : true).toBe(true); expect(labor.label(s, t)).toMatch(/, \d+ из 12$/) }
       expect(document.querySelector('#hands')).toBe(null)
     }
