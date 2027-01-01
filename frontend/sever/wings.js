@@ -30,7 +30,7 @@ export function wings(W, st, only) {
     room: (name, r, o) => plan.rooms.push({ name, r, bare: true, site, ...o }),
     // An opening in the wall that runs along x at z, or along z at x.
     h: (z, ...q) => (plan.h[z] ??= []).push(q), v: (x, ...q) => (plan.v[x] ??= []).push(q),
-    roof: (id, r, draw) => plan.roofs.push({ id, r, draw, near: joint.beside(id.replace("way-", "")) }),
+    roof: (id, r, draw) => plan.roofs.push({ id, r, draw, near: joint.beside(id.replace("way-", ""), true) }),
     lives: (k) => !!st.folk?.[k], ties: joint,
   }), c = hand(plan);
   // Of what is only being built there are the walls and the roof, and in it stays what stood there before, see scaffold.js.
@@ -93,8 +93,8 @@ function ties(st) {
   const over = passages(st, st.site?.id), closed = (id) => id === "house" || over.includes(id) || roomy(id, st[id]), there = (id) => closed(id) || (st[id] > 0 && !!SHEDS[id]), links = [];
   for (const [k, [a, b]] of Object.entries(SIDES)) if (there(a) && there(b) && !(k === "hall" ? st.kitchen > 0 : k === "kitchen" && !st.kitchen)) links.push({ k, a, b, ...DOORS[k] });
   const rect = (id) => (over.includes(id) ? PASSAGES : closed(id) ? WINGS : SHEDS)[id];
-  // The ground of everything that has a door to this one.
-  return { over, closed, links, beside: (id) => links.filter((q) => q.a === id || q.b === id).map((q) => rect(q.a === id ? q.b : q.a)) };
+  // The ground of everything that has a door to this one. open: only what is a roof on posts, for all closed rooms are one house.
+  return { over, closed, links, beside: (id, open) => links.filter((q) => q.a === id || q.b === id).map((q) => (q.a === id ? q.b : q.a)).filter((k) => !open || !closed(k)).map(rect) };
 }
 function doors(c) {
   const { st, ties: { over, closed, links } } = c;
@@ -103,7 +103,7 @@ function doors(c) {
     const { k, a, b, dir, line, at, w } = q, iron = (k === "smeltery" && st.smeltery > 1) || (k === "garage" && st.garage > 1);
     // The leaf opens before he is there, always away from his camera, and it hangs on that side where it hides nothing of what lies
     // behind it.
-    if (closed(a) || closed(b)) c[dir](line, "door", at, w, { trim: CREAM, hex: iron ? 0x5a6268 : 0x8a5a3a, leaf: !st.house && a === "house" ? null : iron ? "metal" : "wood", right: dir === "h", wide: 1.8, near: 1.9, side: -1 });
+    if (closed(a) || closed(b)) c[dir](line, "door", at, w, { trim: CREAM, step: 0, mat: 0, hex: iron ? 0x5a6268 : 0x8a5a3a, leaf: !st.house && a === "house" ? null : iron ? "metal" : "wood", right: dir === "h" || k === "smeltery", wide: k === "garage" || k === "hall" || k === "smeltery" ? 1.5 : 1.8, near: 1.9, side: -1 });
     c.plan.after.push(() => threshold(c, q));
   }
 }
