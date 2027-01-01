@@ -100,7 +100,7 @@ export function createPanel(g) {
     const wide = packSize(s), more = wide - (ITEMS[s.gear.back?.k]?.cells || ITEMS.pack.cells), from = s.gear.back ? wide : 0, all = MOST + more;
     const shut = from < all ? '<div class="cells">' + '<button class="cell locked" data-op="bigger" aria-label="Нужен рюкзак больше"></button>'.repeat(all - from) + "</div>" : "";
     const boxes = mode === "stock" ? Object.entries(loads(s)).filter(([, l]) => l?.some(Boolean)) : [];
-    return '<section data-drop="bag" class="mine' + (boxes.length || more ? " huge" : " roomy") + '"><header>' + glyph("pack") + "<h2>Инвентарь</h2><span>" + (it ? '<b class="named ' + gradeOf(o.k) + '">' + it.name + "</b>" : mode === "bag" && !s.zone ? (spare() ? btn("unload", glyph("shelf") + "На склад", "put teal") : shelves()) : "") + "</span></header>" +
+    return '<section data-drop="bag" class="mine' + (boxes.length || more ? " huge" : " roomy") + '"><header>' + glyph("pack") + "<h2>Инвентарь</h2><span>" + (it ? '<b class="named ' + gradeOf(o.k) + '">' + it.name + "</b>" : mode === "bag" && !s.zone ? (spare() && load().mark !== "full" ? btn("unload", glyph("shelf") + "На склад", "put teal") : shelves()) : "") + "</span></header>" +
       '<div class="bags"><div class="shelf"><label>Карманы</label>' + grid("bag", s.bag, 0, POCKETS) + "</div>" +
       '<div class="shelf"><label>Рюкзак</label>' + grid("bag", s.bag, POCKETS, s.gear.back ? packSize(s) : 0) + shut + "</div>" +
       boxes.map(([k, l]) => '<div class="shelf box"><label>' + BOXES[k] + "</label>" + only(k, l) + "</div>").join("") + "</div>" +

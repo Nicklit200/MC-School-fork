@@ -649,6 +649,8 @@ describe('Sever bicycle in the game', () => {
   it('opens the map as soon as it stands, and tells him where he can go now', async () => {
     s.step = 99
     s.built.push(bike())
+    // The title of the place from his way home would have the first word.
+    $('#banner').className = ''
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     g.changed()
     vi.advanceTimersByTime(700)
