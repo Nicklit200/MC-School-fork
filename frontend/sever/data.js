@@ -278,7 +278,7 @@ export const RECIPES = {
   zipgun: { cost: { log: 1, nails: 3, tape: 1, bolts: 1 } },
   pack: { cost: { hide: 2, rope: 3, cloth: 2 } },
   cap: { cost: { cloth: 3, rope: 1 } },
-  bat: { cost: { log: 5, nails: 2 } },
+  bat: { cost: { log: 5, nails: 2 }, at: "bench" },
   med: { cost: { bandage: 2, berry: 3, tape: 1 } },
   nailbat: { cost: { bat: 1, nails: 6 } },
   // On the stove in the house.
