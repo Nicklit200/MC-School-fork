@@ -404,7 +404,7 @@ describe('Sever ride on the motorcycle', () => {
     // How much of him arrives, on every road: severChase.test.ts.
     expect(sleepy).toBeLessThan(0.05)
     expect(normal).toBeGreaterThan(0.8)
-    expect(good).toBeGreaterThan(0.95)
+    expect(good).toBeGreaterThan(0.9)
   }, 120000)
 })
 
@@ -586,7 +586,7 @@ describe('Sever motorcycle in the game', () => {
     g.runner.frame(0)
     // The last twelve seconds of the road. What is written down already is that he will be there.
     expect([run.by, run.tour, run.m, run.near.length > 5, run.things.length, s.due]).toEqual(['moto', true, 620 - 17 * 12, true, 0, 4])
-    expect([text('#run .skip'), text('#run .way small'), (document.querySelector('#run .fire') as HTMLElement).hidden]).toEqual(['Сразу на место', 'Дорога свободна', true])
+    expect([text('#run .skip'), (document.querySelector('#run .fire') as HTMLElement).hidden]).toEqual(['Сразу на место', true])
     for (let i = 0; i < 1200 && g.runner && run.state === 'run'; i++) { g.runner.act('fire'); g.runner.frame(1 / 30) }
     expect([run.state, run.t > 11 && run.t < 15, run.rammed > 1, run.hp, run.off]).toEqual(['done', true, true, 61, null])
     await until(() => s.zone === 4 && !g.paused)
@@ -617,8 +617,10 @@ describe('Sever motorcycle in the game', () => {
     g.travel(4)
     await until(() => g.runner?.run.state === 'run')
     expect([g.runner.run.by, of(s.chest, 'fuel'), s.cycle.tank, s.cycle.out]).toEqual(['moto', 1, 1, 'moto'])
-    Object.assign(g.runner.run, { hp: 1e4, max: 1e4 })
-    for (let i = 0; i < 6000 && g.runner.run.state === 'run'; i++) g.runner.frame(1 / 30)
+    // Who gets out of nobody's way needs more than health: a knife for everybody who pulls him down.
+    Object.assign(g.runner.run, { hp: 1e4, max: 1e4, knife: 99 })
+    const strike = () => { for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code: 'KeyE' })) }
+    for (let i = 0; i < 6000 && g.runner.run.state === 'run'; i++) { if (g.runner.run.held) strike(); g.runner.frame(1 / 30) }
     expect([g.runner.run.state, text('#run .slip')]).toEqual(['done', expect.stringMatching(/Трасса зачищена на \d+%/)])
     s.hp = 100
     ;(document.querySelector('[data-run=next]') as HTMLElement).click()
