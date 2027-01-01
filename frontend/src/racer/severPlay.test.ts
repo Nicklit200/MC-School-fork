@@ -780,7 +780,8 @@ describe('Sever storehouse in the game', () => {
     Object.assign(s, { step: step('get:coal'), base: {} })
     Object.assign(s.count, { 'get:coal': 0 })
     s.chest[0] = { k: 'pick', n: 1, w: 45 }
-    expect(mark()).toEqual(['chest', 'Кирка: возьмите со склада'])
+    // To the board where it hangs.
+    expect(mark()).toEqual(['stand', 'Кирка: возьмите со склада'])
     g.give('pick', 1)
     s.chest[0] = null
     expect(mark()).toEqual([2])
@@ -830,7 +831,7 @@ describe('Sever storehouse in the game', () => {
     s.chest[3] = { k: 'log', n: 1 }
     expect(mark()).toEqual(['craft', 'zipgun', 'Сначала соберите самопал'])
     s.chest[4] = { k: 'pistol', n: 1, w: 9 }
-    expect(mark()).toEqual(['chest', 'Возьмите со склада оружие'])
+    expect(mark()).toEqual(['stand', 'Возьмите со склада оружие'])
     // In the wood he is sent home for it.
     s.zone = 1
     expect(mark()).toEqual([0, 'Стрелять нечем. Оружие лежит дома на складе'])
