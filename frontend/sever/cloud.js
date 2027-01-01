@@ -219,11 +219,16 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
   }
   function doze() { asleep = true; if (!page.hidden) g.say(LINES.window, 5000); }
   // He is here, in this window. Was another one opened after it? If nobody has written anything since, this one just goes on. Otherwise what
-  // lies here is the newest game, and the page begins again with it. false: that is what happens now.
+  // lies here is the newest game, and the page begins again with it. false: that is what happens now. Without the net it could not be loaded,
+  // and nothing would be left of it: then it waits for his next tap.
   function awake() {
     const [owner, there] = look();
     if (owner !== leaf) {
-      if (there && there !== lies && stranger(there, g.s) !== "old") { asleep = true; g.again(); return false; }
+      if (there && there !== lies && stranger(there, g.s) !== "old") {
+        asleep = true;
+        if (win.navigator.onLine === false) g.say(LINES.away, 5000); else g.again();
+        return false;
+      }
       claim();
     }
     asleep = false;
@@ -561,7 +566,8 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     const mine = own();
     // Behind his own code still lies the game that he wants back: nothing may go over it now.
     if (code !== codeOf(read())) await home(mine);
-    const r = await one(() => ask("get", { code })), other = sift(r, null)?.other || (!nothing(r) && card.data ? card : null);
+    // In the running game the page has to be loaded once more after this. When nobody answers at all that would not work either.
+    const r = await one(() => ask("get", { code })), other = sift(r, null)?.other || ((r || !g) && !nothing(r) && card.data ? card : null);
     if (!other) return r?.status === 429 ? LINES.often : nothing(r) ? LINES.none : LINES.away;
     let seen = null;
     try { seen = await examine(other.data); } catch { return LINES.away; }
@@ -601,6 +607,8 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     if (seen.way !== "good") return LINES.bad;
     const mine = own();
     await home(mine);
+    // The same here: first somebody has to answer.
+    if (g && !(await one(() => ask("look", codeOf(read()) ? { code: codeOf(note) } : {})))) return LINES.away;
     leave();
     const n = { ...read() }, { code, rev, head, at } = was.it, same = !!codeOf(n) && code === codeOf(n);
     keep({ left: (n.left || []).slice(1) });

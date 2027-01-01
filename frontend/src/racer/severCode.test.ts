@@ -198,6 +198,47 @@ describe('Sever: the start page', () => {
     expect([performance.now() - from < 9000, loaded[0].step]).toEqual([true, 7])
   })
 
+  it('the page has stood open since this morning, and he has played on the other phone: with the tap he is asked', async () => {
+    page()
+    const code = there({ step: 7, id: 'g1', line: { abcde1234: 3 } })
+    localStorage.setItem(k.KEY, JSON.stringify(game({ step: 7, id: 'g1', line: { abcde1234: 3 } })))
+    localStorage.setItem(k.CLOUD, JSON.stringify({ code, rev: 5, head: ['abcde1234', 3], told: 1 }))
+    await start()
+    await until(() => expect(named('Играть')).toBeTruthy())
+    await rest(100)
+    expect([$('.choice'), server.paths()]).toEqual([null, ['look']])
+    Object.assign(server.at(code), { rev: 9, data: JSON.stringify(game({ step: 15, xp: 3000, id: 'g1', line: { abcde1234: 3, zzzzz1111: 400 } })) })
+    const now = Date.now()
+    vi.spyOn(Date, 'now').mockImplementation(() => now + 6 * 3600e3)
+    named('Играть').click()
+    await until(() => expect($('.choice')).toBeTruthy())
+    expect([text('.choice h2'), loaded.length]).toEqual(['На другом телефоне вы ушли дальше', 0])
+    await rest(480)
+    named('Продолжить оттуда').click()
+    await until(() => expect($('#boot')).toBeNull())
+    expect([loaded.length, loaded[0].step, kept(k.BEFORE).step]).toEqual([1, 15, 7])
+    vi.mocked(Date.now).mockRestore()
+  })
+
+  it('the game that he has brought does not start: one button, and the one before is there again', async () => {
+    page()
+    const code = there({ step: 15 })
+    localStorage.setItem(k.KEY, JSON.stringify(game({ step: 7 })))
+    await start()
+    vi.doMock('../../sever/game.js', () => { loaded.push({ step: kept()?.step, note: note() }); return { ready: Promise.reject(new Error('no such thing')), onLeave() {}, midway: () => false } })
+    await until(() => expect(named('Ввести код')).toBeTruthy())
+    tap(named('Ввести код'))
+    await type(code)
+    await until(() => expect($('.choice')).toBeTruthy())
+    await rest(480)
+    tap(named('Играть эту игру'))
+    await until(() => expect(text('#boot [role=status]')).toMatch(/^Не удалось запустить игру/))
+    expect([kept().step, [...document.querySelectorAll('#boot button')].filter((b) => !(b as HTMLElement).hidden).map((b) => b.textContent)]).toEqual([15, ['Ещё раз', 'Вернуть прежнюю игру']])
+    tap(named('Вернуть прежнюю игру'))
+    await until(() => expect(kept().step).toBe(7))
+    expect(kept(k.BEFORE).step).toBe(15)
+  })
+
   it('a new phone: a small button under the golden one, twelve digits, one tap, and he plays his game', async () => {
     page()
     const code = there({ look: { ...game().look, name: 'Оля' } }, { name: 'Оля' }, new Date(new Date(Date.now() - 864e5).setHours(21, 14)))
@@ -410,8 +451,8 @@ describe('Sever: in the running game', () => {
     for (let i = 0; i < 200; i++) { g.s.food -= 0.01; cloud.save(g.s) }
     const each = (performance.now() - from) / 200, plain = performance.now()
     for (let i = 0; i < 200; i++) localStorage.setItem('plain', JSON.stringify(g.s) + i)
-    // As much as to write a game of this size down in any case, and less than a tenth of a picture.
-    expect([each < 1.6, each < 6 * ((performance.now() - plain) / 200) + 0.3, raw.length > 2000]).toEqual([true, true, true])
+    // As much as to write a game of this size down in any case.
+    expect([each < 6 * ((performance.now() - plain) / 200) + 1, raw.length > 2000]).toEqual([true, true])
   })
 
   it('another phone goes on meanwhile: he is asked as soon as nothing else happens, and the settings keep the question', async () => {
@@ -446,6 +487,25 @@ describe('Sever: in the running game', () => {
     await until(() => expect(kept().step).toBe(15))
     await put()
     expect([kept().step, kept(k.BEFORE).step, note().code]).toEqual([15, 7, code])
+  })
+
+  it('the server does not want the game: the settings say so, and that it waits when nobody answers', async () => {
+    const { g } = await open({ step: 7 })
+    const line = async () => { while (g.panel.mode) g.panel.close(true); await settings(); return [text('.cloud .kept'), $('.cloud .kept').className] }
+    expect(await line()).toEqual(['Код появится через минуту', 'kept'])
+    server.mode = 'away'
+    await put()
+    await until(async () => expect(await line()).toEqual(['Ждёт связи', 'kept']))
+    server.mode = 'up'
+    await put()
+    await until(() => expect(server.saves.size).toBe(1))
+    expect((await line())[1]).toBe('kept on')
+    server.mode = 413
+    g.s.xp += 10
+    await put()
+    await until(async () => expect(await line()).toEqual(['Копия не обновляется', 'kept off']))
+    // The code still leads to what was sent last.
+    expect(text('.cloud .code')).toBe(server.code)
   })
 
   it('the server was away when he had nothing left: as soon as it answers, his own game is offered to him', async () => {

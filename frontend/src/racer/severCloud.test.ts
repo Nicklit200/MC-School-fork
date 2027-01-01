@@ -882,7 +882,7 @@ describe('Sever: no answer, for a long time', () => {
     expect(p.c.late()).toBe(true)
   })
 
-  it('he was offered his old game, and just now there is no net: he gets it anyway', async () => {
+  it('he was offered his old game, and just now there is no net: the page stays as it is, and he can choose again', async () => {
     const server = createServer(), p = await played(server, { step: 12, xp: 2000 })
     await p.close()
     p.clear()
@@ -891,9 +891,29 @@ describe('Sever: no answer, for a long time', () => {
     server.mode = 'up'
     await p.play(80)
     expect(p.offers.length).toBe(1)
+    // To take it the page has to be loaded once more. Without the net nothing would be left of it.
     server.mode = 'away'
-    expect(await wait(p.c.take(p.offers[0]))).toBe('')
-    expect([p.local().step, p.note().code]).toEqual([12, server.code])
+    expect(await wait(p.c.take(p.offers[0]))).toBe(LINES.away)
+    await p.play(40)
+    expect([p.reloads, p.s.step, p.local().step, p.c.state.way, p.c.state.rival.why, server.saves.size]).toEqual([0, 0, 0, 'other', 'found', 1])
+    // The server is out of its mind, but it is there: what he has been shown is good enough.
+    server.mode = 502
+    expect(await wait(p.c.take(p.c.state.rival))).toBe('')
+    expect([p.reloads, p.local().step, p.note().code]).toEqual([1, 12, server.code])
+  })
+
+  it('another window has the newest game, and just now there is no net: this one waits until he taps once more', async () => {
+    const server = createServer(), a = await played(server)
+    a.hide(); await tick(300)
+    const b = createPhone(server, { box: a.box, jar: a.jar })
+    await b.open(); await b.play(200, { step: 12 }); await b.close()
+    Object.assign(a.win.navigator, { onLine: false })
+    a.show(); await tick(100)
+    await a.play(40)
+    expect([a.reloads, a.lines.includes(LINES.away), a.local().step]).toEqual([0, true, 12])
+    Object.assign(a.win.navigator, { onLine: true })
+    a.win.dispatchEvent(new Event('pointerdown'))
+    expect([a.reloads, a.local().step]).toEqual([1, 12])
   })
 })
 
@@ -1099,11 +1119,14 @@ describe('Sever: the game that he has given up', () => {
     expect(await wait(p.c.take({ code: his }))).toBe('')
     await p.open(); await p.play(100)
     expect([p.s.step, server.game(own).time, p.note().code]).toEqual([15, time, his])
-    // Without the internet it lies beside all the same.
+    // Without the internet the page could not be loaded again: then everything stays as it is.
     server.mode = 'away'
+    expect(await wait(p.c.back())).toBe(LINES.away)
+    await p.play(8)
+    expect([p.reloads, p.s.step, p.local().step, p.c.state.left]).toEqual([1, 15, 15, true])
+    server.mode = 'up'
     expect(await wait(p.c.back())).toBe('')
     await p.open()
-    server.mode = 'up'
     await p.play(80)
     expect([p.s.step, p.note().code, server.game(own).step, server.game(his).step, server.saves.size, p.offers]).toEqual([12, own, 12, 15, 2, []])
     // The friend is asked, and nothing of his is gone.
