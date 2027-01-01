@@ -78,7 +78,8 @@ export function createBackpack(g) {
       // On his own storey, and not behind a door that is still shut. What stands outside he sees from upstairs as well.
       const R = g.world.place?.roomAt?.(o.x, o.z, o.l || 0), l = s.l || 0;
       o.g.visible = (o.l || 0) === l ? !R || R.open !== false : !o.l && l > 0 && !R;
-      if (!o.g.visible) return;
+      o.hid = !o.g.visible;
+      if (o.hid) return;
       flare.move(dt);
       const d = hypot(o.x - s.x, o.z - s.z);
       if (!flare.out && d < 9 && (hiss -= dt) < 0) { hiss = 0.3; g.play("flare", 0.7 * (1 - d / 9) ** 1.5); }
