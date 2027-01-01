@@ -11,7 +11,7 @@ import { desk, wake, whisper } from "./sound.js";
 // in which nobody talks, out of 128.
 const LONG = 180, HEAVY = 1.7e6, SHORT = 0.6, LOW = 1;
 // Shorter than that it is a tap (ms). So long the microphone stays at hand after a note: the next one begins with its first word. Whoever
-// needs longer than that to open it has been asked by his phone first.
+// needs longer than that to open it has been asked by his phone first, unless the browser knows that it is allowed.
 const TAP = 350, NEAR = 60000, ASKED = 900;
 const REFUSED = "Разрешите микрофон для этого сайта", READY = "Зажмите и говорите";
 const MIC = '<svg class="mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg>';
@@ -87,7 +87,8 @@ export function createNote({ now = () => ({}), send, first }) {
   // The finger belongs to the sign until it is lifted, wherever on the glass it wanders meanwhile.
   on(sign, "pointerdown", (e) => {
     if (hand || e.button > 0) return;
-    hand = { id: e.pointerId, from: performance.now() };
+    // When he touched it, not when the page got round to it: a tap stays a tap while the picture stutters.
+    hand = { id: e.pointerId, from: e.timeStamp };
     try { sign.setPointerCapture(e.pointerId); } catch { /* It has been lifted again already. */ }
     wake();
     // It listens without his finger: this touch is the end of it, and nothing more.
@@ -103,12 +104,14 @@ export function createNote({ now = () => ({}), send, first }) {
     // It has ended already: after three minutes, or because a call came.
     if (!t || t !== talk) return;
     // A tap: it goes on without him. A finger that the phone takes away is none.
-    if (e.type === "pointerup" && performance.now() - from < TAP) return;
+    if (e.type === "pointerup" && e.timeStamp - from < TAP) return;
     if (t.rec) stop(); else t.missed = true;
   };
   for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) on(sign, t, lift);
 
   // ---------- the microphone ----------
+  let may = null;
+  try { navigator.permissions?.query({ name: "microphone" }).then((p) => (may = p), () => {}); } catch { /* Not every browser can be asked that. */ }
   const fine = () => mic?.getTracks().every((q) => q.readyState !== "ended" && !q.muted);
   async function open() {
     clearTimeout(near);
@@ -134,14 +137,14 @@ export function createNote({ now = () => ({}), send, first }) {
 
   // ---------- his voice ----------
   function start() {
-    const t = (talk = { parts: [], size: 0 }), from = performance.now();
+    const t = (talk = { parts: [], size: 0 }), from = performance.now(), sure = may?.state === "granted";
     say("");
     clearTimeout(sent); sent = 0;
     show("ask");
     open().then(() => {
       if (talk !== t) return keep();
       // His phone has asked him first, or his finger was faster than the microphone: nothing of what he has said is there. Now it is ready.
-      if (document.hidden || t.missed || (hand?.talk !== t && performance.now() - from > ASKED)) { talk = null; show(""); keep(); return void (document.hidden || say(READY)); }
+      if (document.hidden || t.missed || (hand?.talk !== t && !sure && performance.now() - from > ASKED)) { talk = null; show(""); keep(); return void (document.hidden || say(READY)); }
       listen(t);
     }).catch((e) => {
       if (talk !== t) return;
