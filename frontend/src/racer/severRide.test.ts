@@ -285,8 +285,8 @@ describe('Sever riding in the game', () => {
       expect([g.saddle.on, s.riding, s.count['once:saddle'], !!find(k), g.hero().g.rotation.z === 0 || abs(g.hero().g.rotation.z) < 0.05], k).toEqual([k, k, 1, false, true])
       // Neither blow nor shot nor roll as long as he sits there.
       const from = { x: s.x, z: s.z }, way = g.saddle.body.rot
-      // Far enough for it to stay there: near its place it would roll home by itself. Away from the wall it leans against.
-      g.attack(); g.fire(); run(k === 'bike' ? 2.4 : 1.4, way + (sin(way + 0.5) > sin(way - 0.5) ? 0.5 : -0.5))
+      // Far enough for it to stay there: near its place it would roll home by itself. The bicycle leaves its wall for the open yard.
+      g.attack(); g.fire(); run(k === 'bike' ? 2.8 : 1.4, k === 'bike' ? 0.4 : way + 0.5)
       expect(hypot(s.x - from.x, s.z - from.z), k).toBeGreaterThan(3)
       run(1.6)
       expect(g.saddle.body.v, k).toBe(0)
@@ -432,17 +432,16 @@ describe('Sever riding in the game', () => {
     const slot = { x: find('bike').x, z: find('bike').z }
     expect(roofed(slot)).toBe(true)
     mount('bike')
-    run(1.8, 0.3)
-    console.log('DEBUG', JSON.stringify([slot, g.saddle.body, s.x, s.z]))
+    run(3.4, 0.3)
     expect(inv.built(s, 'bike').loose).toBe(1)
-    run(1.5); g.saddle.off(); run(0.8)
+    run(1.5); g.saddle.off(); run(1.2)
     const o = find('bike')
-    expect(hypot(o.x - slot.x, o.z - slot.z)).toBeGreaterThan(2.6)
+    expect(hypot(o.x - slot.x, o.z - slot.z)).toBeGreaterThan(4)
     again()
     expect(hypot(find('bike').x - o.x, find('bike').z - o.z)).toBeLessThan(0.01)
     // Back before the gate: he only gets off, the rest it does by itself.
     mount('bike')
-    Object.assign(g.saddle.body, { x: 13.2, z: 5, rot: PI, v: 0 }); run(0.2)
+    Object.assign(g.saddle.body, { x: 13.2, z: 3.4, rot: PI, v: 0 }); run(0.2)
     g.saddle.off(); run(2)
     expect(hypot(find('bike').x - slot.x, find('bike').z - slot.z)).toBeLessThan(0.02)
     expect([inv.built(s, 'bike').loose, g.saddle.tidy]).toEqual([undefined, false])
