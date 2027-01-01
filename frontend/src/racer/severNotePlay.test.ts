@@ -50,7 +50,7 @@ describe('Sever note in the game', () => {
   let game: any, g: any, s: any, n: any, sent: any[] = []
   const $ = (q: string) => document.querySelector(q) as HTMLElement
   const until = async (fine: () => boolean) => { for (let i = 0; i < 900 && !fine(); i++) await new Promise((go) => setTimeout(go, 10)); expect(fine()).toBe(true) }
-  const finger = (e: Element, type: string, id: number) => e.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }), { pointerId: id, pointerType: 'touch', isPrimary: id === 1 }))
+  const finger = (e: Element, type: string, id: number) => e.dispatchEvent(Object.defineProperty(Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }), { pointerId: id, pointerType: 'touch', isPrimary: id === 1 }), 'timeStamp', { value: performance.now() }))
   const sign = () => $('#note button'), hold = () => finger(sign(), 'pointerdown', 2), letGo = () => finger(sign(), 'pointerup', 2), tap = () => { hold(); letGo() }
   // The buttons of the game listen with a property, which this browser of paper does not know.
   const thumb = (q: string, type: string, id: number, x = 5, y = 5) => ($(q) as any)['on' + type](Object.assign(new MouseEvent(type, { clientX: x, clientY: y }), { pointerId: id, pointerType: 'touch' }))
