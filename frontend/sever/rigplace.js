@@ -26,7 +26,7 @@ export const WALL = -0.36;
 // strong, how far], shine: [how large one sees it, how bright], dusk: how late it is, 0 to 1.
 const LIGHT = [
   { sun: [41, 15, 5.2, 0xffcf96], low: [-38, 9], sky: [0xb4c4e4, 0x94785c, 2.05], lamp: [[-0.9, 1.3, 0.72], 0xffb25a, 3.4, 3.4], shine: [0.85, 0.62], dusk: 0.5 },
-  { sun: [-80, 25, 5.6, 0xffc988], low: [-62, 10], sky: [0xbccbe0, 0x9a7c5c, 2.5], lamp: [[1.3, 1.66, 0.36], 0xffb562, 4.6, 4.6], shine: [0.7, 0.5], dusk: 0.5 },
+  { sun: [-80, 25, 6.4, 0xffc988], low: [-62, 10], sky: [0xc4d2e4, 0xa88a68, 3.5], lamp: [[1.3, 1.66, 0.36], 0xffb562, 6.4, 5.2], shine: [0.7, 0.5], dusk: 0.5 },
   { sun: [46, 10, 6, 0xffc489], low: [-38, 9], sky: [0xb8c6d4, 0x7e6a54, 1.55], lamp: [[1.08, 1.62, 0.62], 0xffb062, 7, 6], shine: [1.3, 0.55], dusk: 0.55 },
   { sun: [46, 10, 3.8, 0xffcf9c], low: [-38, 9], sky: [0xe4ecf2, 0xa09a90, 2.7], lamp: [[0.05, 1.6, 0.34], 0xfff2e0, 5, 5], shine: [0.01, 0], dusk: 0.5 },
 ];
