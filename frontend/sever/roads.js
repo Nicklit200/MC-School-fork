@@ -3,7 +3,7 @@
 import { WILD, act, cells, dice, lay, scatter, stroll, widthAt } from "./crowd.js";
 import { SOFT, alight, break8, bumped, plough, runOver } from "./ramming.js";
 import { beginChase, ridden, stepChase } from "./chase.js";
-import { grabs, room, stand } from "./wayside.js";
+import { grabs, room } from "./wayside.js";
 
 // How a run on foot feels. Metres and seconds. side: how far he can go to each side of the middle, ease: until he is at full
 // speed sideways, brake: until he stands again. appear: a silhouette, clear: everything can be seen, heard: how far a
@@ -299,9 +299,8 @@ export const opensWith = (road) => Object.values(ROADS).filter((r) => isRun(r) &
 // tour: the road is free, and he rides the last stretch of it for the joy of it. Nothing can happen to him there: no tree stands
 // in his way, nobody gets hold of him, no blow counts. TOUR: so many seconds. kit: what hangs on his motorcycle.
 // On the bicycle and on the motorcycle a road that is not free is a chase with rules of its own, see chase.js. first: his very first one.
-// pack: where on this road the backpack stands that he has lost, { m, x }, see wayside.js. From then on it is run.pack.
 export const TOUR = 12;
-export function startRun(s, road, back = false, seed = 1, { by = "", knife = false, hp = 100, max = 100, armor = 0, rise = false, quick = 1, aim = null, rate = 0, calm = 0, noisy = 13, smooth = 1, car = null, kit = null, tour = false, first = false, pack = null } = {}) {
+export function startRun(s, road, back = false, seed = 1, { by = "", knife = false, hp = 100, max = 100, armor = 0, rise = false, quick = 1, aim = null, rate = 0, calm = 0, noisy = 13, smooth = 1, car = null, kit = null, tour = false, first = false } = {}) {
   // mild: what is different on this road for the car, so that it gets there without a ram as well. calm: the same for his feet,
   // on the very first road, where he has nothing to shoot with yet.
   let feel = feelOf(road, by, car?.kit || kit), soft = feel.car ? road.mild : feel === RUN ? road.calm : null; if (soft) feel = { ...feel, ...soft };
@@ -327,7 +326,6 @@ export function startRun(s, road, back = false, seed = 1, { by = "", knife = fal
     stroll(run, road, feel, from);
   }
   if (feel.chase) beginChase(run, road, feel, first);
-  if (pack) { run.pack = stand(run, road, pack); room(run, run.foes); }
   ahead(run, road, feel);
   return run;
 }

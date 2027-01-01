@@ -12,6 +12,7 @@ import "./howls.js";
 import "./flaresound.js";
 import { num } from "./guns.js";
 import { fleet } from "./skills.js";
+import { room, stand } from "./wayside.js";
 
 // Half of the screen is a direction. A narrow strip in the middle means straight on.
 export const sideOf = (x, w) => { const u = x / w - 0.5; return Math.abs(u) < 0.03 ? 0 : Math.sign(u); };
@@ -22,9 +23,9 @@ export const sideOf = (x, w) => { const u = x / w - 0.5; return Math.abs(u) < 0.
 // knife away, keep() writes the progress down and tells whether that worked, onEnd(done, how, result) is called once.
 // by: "moto" when he rides the motorcycle, "grom" when he sits in the car. hung: what hangs on the motorcycle. car: how that one is, { hp, kit, look }, onDent(hp)
 // writes down what it has lost. tour: a short ride over a road that is free, see startRun: no shots, no report at the end, and one
-// tap takes him there at once. pack: where the backpack stands that he has lost, { m, x }, see wayside.js, packed: what it looks like. onPack: he has it.
-export function createRunner({ R, s, road, by = "", car = null, hung = null, tour = false, back = false, gun = null, art = "", sound = "shot", quiet = false, shots = () => 0, few = 0, aim = null, rate = 0, calm = 0, knife = false, balm = null, hp = 100, max = 100, armor = 0, rise = false, quick = 1, smooth = 1, retry = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, pack = null, packed = null, onPack, onShot, onStab, onHeal, onHurt, onLost, onEnd, onDent }) {
-  const feel = feelOf(road, by, car?.kit || hung), wheels = feel !== RUN, engine = !!feel.engine, run = startRun(s, road, back, seed, { by, knife, hp, max, armor, rise, quick, smooth, aim, rate, calm, noisy: quiet ? 5 : 13, car, kit: hung, tour, first: !!s?.count && !s.count["met:run:elbow"], pack }), view = createFog({ road, by, back, gun, quiet, mild, steady, car, hung, play, ridden: run.chase ? run.feel : null, pack: packed }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
+// tap takes him there at once.
+export function createRunner({ R, s, road, by = "", car = null, hung = null, tour = false, back = false, gun = null, art = "", sound = "shot", quiet = false, shots = () => 0, few = 0, aim = null, rate = 0, calm = 0, knife = false, balm = null, hp = 100, max = 100, armor = 0, rise = false, quick = 1, smooth = 1, retry = false, names, seed = Date.now() % 1e9, mild = false, steady = false, keep = () => true, onShot, onStab, onHeal, onHurt, onLost, onEnd, onDent }) {
+  const feel = feelOf(road, by, car?.kit || hung), wheels = feel !== RUN, engine = !!feel.engine, run = startRun(s, road, back, seed, { by, knife, hp, max, armor, rise, quick, smooth, aim, rate, calm, noisy: quiet ? 5 : 13, car, kit: hung, tour, first: !!s?.count && !s.count["met:run:elbow"] }), view = createFog({ road, by, back, gun, quiet, mild, steady, car, hung, play, ridden: run.chase ? run.feel : null }), box = document.createElement("div"), fingers = new Map(), keys = new Set();
   view.meet(run);
   // Everything is prepared before the first step, so nothing jerks when somebody comes out of the fog.
   R.compile(view.scene, view.cam);
@@ -40,7 +41,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
   const marks = (back ? [...road.groups].reverse() : road.groups).map((g) => ({ g, m: back ? road.length - g.at : g.at }));
   box.id = "run";
   box.className = (feel.car ? "driving" : engine ? "riding" : "") + (tour ? " tour" : "");
-  box.innerHTML = '<div class="haze"></div><div class="life"><b></b><i class="line"><i></i></i><em></em></div><div class="way"><b></b><div class="line"><i></i>' + (tour ? [] : marks).map((k) => '<u style="left:' + (100 * k.m) / road.length + '%"></u>').join("") + (run.pack ? '<s class="flare" style="left:' + (100 * run.pack.m) / road.length + '%">' + flareSign() + "</s>" : "") + '</div></div><button class="hold" data-run="pause" aria-label="Пауза">' + glyph("pause") + '</button>' + (tour ? '<button class="skip" data-run="skip">Сразу на место</button>' : "") + '<div class="arrow l">' + glyph("prev") + '</div><div class="arrow r">' + glyph("next") + '</div><i class="pad l">' + glyph("prev") + '</i><i class="pad r">' + glyph("next") + '</i><button class="fire" data-run="fire" aria-label="Выстрел" hidden>' + (art || glyph("bullet")) + '<b><i></i></b></button><button class="boost" data-run="boost" aria-label="Форсаж" hidden><svg viewBox="0 0 100 100"><circle class="v" cx="50" cy="50" r="46"/></svg>' + glyph("fire") + '<b>Форсаж</b></button><button class="balm" data-run="heal" aria-label="Лечиться" hidden>' + (balm?.art || "") + '<b></b><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ring" cx="50" cy="50" r="46"/></svg></button><div class="combo" hidden></div><div class="kit"><span class="blade">' + glyph("knife") + '</span></div><p class="tip" role="status"></p><div class="grip" hidden><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><circle class="v" cx="50" cy="50" r="46"/></svg>' + glyph("knife") + '<b>Бейте ножом!</b></div><div class="slip" hidden></div>';
+  box.innerHTML = '<div class="haze"></div><div class="life"><b></b><i class="line"><i></i></i><em></em></div><div class="way"><b></b><div class="line"><i></i>' + (tour ? [] : marks).map((k) => '<u style="left:' + (100 * k.m) / road.length + '%"></u>').join("") + '</div></div><button class="hold" data-run="pause" aria-label="Пауза">' + glyph("pause") + '</button>' + (tour ? '<button class="skip" data-run="skip">Сразу на место</button>' : "") + '<div class="arrow l">' + glyph("prev") + '</div><div class="arrow r">' + glyph("next") + '</div><i class="pad l">' + glyph("prev") + '</i><i class="pad r">' + glyph("next") + '</i><button class="fire" data-run="fire" aria-label="Выстрел" hidden>' + (art || glyph("bullet")) + '<b><i></i></b></button><button class="boost" data-run="boost" aria-label="Форсаж" hidden><svg viewBox="0 0 100 100"><circle class="v" cx="50" cy="50" r="46"/></svg>' + glyph("fire") + '<b>Форсаж</b></button><button class="balm" data-run="heal" aria-label="Лечиться" hidden>' + (balm?.art || "") + '<b></b><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ring" cx="50" cy="50" r="46"/></svg></button><div class="combo" hidden></div><div class="kit"><span class="blade">' + glyph("knife") + '</span></div><p class="tip" role="status"></p><div class="grip" hidden><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><circle class="v" cx="50" cy="50" r="46"/></svg>' + glyph("knife") + '<b>Бейте ножом!</b></div><div class="slip" hidden></div>';
   document.body.append(box);
   const $ = (q) => box.querySelector(q), dots = [...box.querySelectorAll(".way u")];
   const say = (t, sec = 2) => { note = t; noteUntil = run.t + sec; };
@@ -49,6 +50,17 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
   const teach = (k, text, sec = 4) => { const c = s?.count; if (!c || c["met:run:" + k]) return false; c["met:run:" + k] = 1; say(text, sec); return true; };
   // On the bicycle and on the motorcycle they come after him: what his thumbs do then is told by chaseglass.js.
   const ride = run.chase ? createGlass({ run, view, box, play, say, teach, engine, onHurt, lose: (n) => lose(n), slowly: (sec) => { if (!steady) slow = Math.max(slow, sec); } }) : null;
+  // The backpack he has lost stands beside this road, and he is told so before the first step. at: where, { m, x } as they are written down, see
+  // wayside.js, look: which one it is, see flare.js, then: he has it.
+  let mine = null;
+  function stray(at, look, then) {
+    mine = { look, then };
+    run.pack = stand(run, road, at);
+    room(run, run.foes);
+    view.stray(run.pack, look);
+    R.compile(view.scene, view.cam);
+    $(".way .line").insertAdjacentHTML("beforeend", '<s class="flare" style="left:' + (100 * run.pack.m) / road.length + '%">' + flareSign() + "</s>");
+  }
   // The word flies up where the bullet went past.
   function miss(f) { const el = document.createElement("span"), [x, y] = view.spot(f, innerWidth, innerHeight); el.className = "miss"; el.textContent = "Мимо"; el.style.left = x + "px"; el.style.top = Math.max(60, y) + "px"; box.append(el); setTimeout(() => el.remove(), 900); }
 
@@ -167,7 +179,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
   function event(e) {
     const f = e.id ? run.near.find((o) => o.id === e.id) || run.foes.find((o) => o.id === e.id) : null, pan = f ? Math.max(-0.95, Math.min(0.95, (f.x - run.x) / 7)) : 0;
     // He has it back. The flare stays where it is, behind him.
-    if (e.t === "pack") { view.pack?.take(); play("strap"); try { navigator.vibrate?.(26); } catch { /* Not everywhere. */ } say(packed ? "Рюкзак у вас!" : "Вещи у вас!", 2.4); return void onPack?.(); }
+    if (e.t === "pack") { view.pack.take(); play("strap"); try { navigator.vibrate?.(26); } catch { /* Not everywhere. */ } say(mine.look ? "Рюкзак у вас!" : "Вещи у вас!", 2.4); return void mine.then(); }
     if (f && ["hurt", "ram", "thrown", "grip", "claw"].includes(e.t)) bitten = Math.sign(pan);
     if (ride) { if (e.t === "thrown") seized(); if (ride.event(e, f)) return; }
     if (e.t === "seen" && f.look === "bloater" && gun && armed()) teach("bloater", "Бурдюк: выстрел издали, и он снесёт всех рядом");
@@ -351,7 +363,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
   }
   // The flare hisses: louder the nearer he is, and from its side.
   let hissAt = 0;
-  function fizz() { const p = run.pack, d = Math.hypot(p.m - run.m, p.x - run.x); if (!p.got && p.m - run.m > 8 && p.m - run.m < feel.appear * 1.5) teach("pack", packed ? "Красный дым: ваш рюкзак. Пробегите рядом" : "Красный дым: ваши вещи. Пробегите рядом"); if (d < 16 && run.t > hissAt) { hissAt = run.t + 0.3; play("flare", (1 - d / 16) ** 1.5, undefined, Math.max(-0.8, Math.min(0.8, (p.x - run.x) / 4))); } }
+  function fizz() { const p = run.pack, d = Math.hypot(p.m - run.m, p.x - run.x); if (!p.got && p.m - run.m > 8 && p.m - run.m < feel.appear * 1.5) teach("pack", mine.look ? "Красный дым: ваш рюкзак. Пробегите рядом" : "Красный дым: ваши вещи. Пробегите рядом"); if (d < 16 && run.t > hissAt) { hissAt = run.t + 0.3; play("flare", (1 - d / 16) ** 1.5, undefined, Math.max(-0.8, Math.min(0.8, (p.x - run.x) / 4))); } }
   // On wheels the wind blows in his ears, and somebody who runs beside him can be heard breathing.
   let gustAt = 1.5;
   function rush() {
@@ -416,5 +428,5 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
     $(".grip").hidden = !run.held;
     if (run.held) $(".grip .v").style.strokeDashoffset = String(289 * (run.held.t / RUN.hold));
   }
-  return { run, view, frame, act, end, get paused() { return paused; }, get over() { return over; }, foesOf };
+  return { run, view, frame, stray, act, end, get paused() { return paused; }, get over() { return over; }, foesOf };
 }

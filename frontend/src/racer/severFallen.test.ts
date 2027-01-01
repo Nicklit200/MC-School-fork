@@ -136,10 +136,12 @@ describe('Sever: the backpack lies where he fell', () => {
 })
 
 describe('Sever: the backpack beside the road', () => {
-  const at = { m: 120, x: 6 }, opts = (o = {}) => ({ hp: 1e6, max: 1e6, pack: at, ...o })
+  const at = { m: 120, x: 6 }
+  // As runner.js does it: the backpack is put beside the road before the first step.
+  const begin = (road: any, back: boolean, seed: number, o: object, where: object = at) => { const r = startRun({}, road, back, seed, { hp: 1e9, max: 1e9, ...o }); r.pack = wayside.stand(r, road, where); wayside.room(r, r.foes); return r }
   // Straight to it, or past it on the other side. Nobody hurts him, only this counts here.
   const run = (road: any, back: boolean, o: any, aim: (p: any) => number) => {
-    const r = startRun({}, road, back, 11, opts(o)), seen: any[] = []
+    const r = begin(road, back, 11, o), seen: any[] = []
     for (let i = 0; i < 60 * 240 && r.state === 'run'; i++) {
       r.near.length = 0; r.foes.length = 0; r.next = Infinity
       const goal = aim(r.pack), dir = Math.abs(goal - r.x) < 0.25 ? 0 : Math.sign(goal - r.x)
@@ -151,7 +153,7 @@ describe('Sever: the backpack beside the road', () => {
 
   it('stands beside the middle of the way, where nothing else lies, and not before the eyes at either end', () => {
     for (const road of Object.values(ROADS) as any[]) for (const back of [false, true]) for (const by of ['foot', 'bike', 'moto', 'grom']) for (let seed = 1; seed < 6; seed++) for (const m of [0, 3, road.length / 2, road.length - 1]) {
-      const r = startRun({}, road, back, seed, { by, pack: { m, x: 11 } }), p = r.pack
+      const r = begin(road, back, seed, { by }, { m, x: 11 }), p = r.pack
       expect(Math.abs(p.x) >= 1 && Math.abs(p.x) <= 2.4 && p.m >= 14 && p.m <= road.length - 14, road.id + by + m).toBe(true)
       for (const o of r.things) if (Math.abs(o.z - p.m) < o.d + 0.6) expect(Math.abs(o.x - p.x), road.id + by + seed + o.k).toBeGreaterThan(o.w + 0.5)
     }
@@ -174,7 +176,7 @@ describe('Sever: the backpack beside the road', () => {
 
   it('nobody waits right on top of it: to both sides there is room for whoever takes it', () => {
     for (const [id, by] of [['bor', 'foot'], ['quarry', 'foot'], ['depot', 'bike'], ['farm', 'moto']] as const) for (let seed = 1; seed < 12; seed++) {
-      const r = startRun({}, ROADS[id], seed % 2 === 0, seed, { by, hp: 1e9, max: 1e9, pack: { m: 60 + seed * 23, x: 1.6 } }), p = r.pack
+      const r = begin(ROADS[id], seed % 2 === 0, seed, { by }, { m: 60 + seed * 23, x: 1.6 }), p = r.pack
       // As he comes nearer, piece by piece: whoever is not in sight yet keeps away from it.
       for (let i = 0; i < 60 * 90 && r.state === 'run' && r.m < p.m - 30; i++) { r.hp = r.max; stepRun(r, {}); for (const f of r.near) if (f.state === 'hidden' && Math.abs(f.z - p.m) < 1.7) expect(Math.abs(f.x - p.x), id + seed + f.do).toBeGreaterThan(2.05) }
     }

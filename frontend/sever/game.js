@@ -660,7 +660,6 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
     onDent(hp) { if (trial) return; dents(s, hp); save(); },
     // The arrival is written down together with the finish: the page may be gone before he taps on.
     keep: () => { if (!trial) { if (stray.passing(s, s.zone, i, goal2, road) === "then") stray.pickUp(s); bound(i, goal2); save(); } return !!trial || storage; },
-    pack: trial || tour ? null : stray.beside(s, road, line), packed: stray.lookOf(s.fallen), onPack() { stray.pickUp(s); save(); },
     gun: k, art: k ? panel.art(k) : "", sound: it?.sound || (it?.spread ? "blast" : "shot"), quiet: !!it?.quiet,
     shots: () => loads, few: it ? it.wear / 5 : 0, aim: k ? (part) => sureOf(s, k, part) : null, rate: k ? rateOf(s, k, RUN.rate) : 0, calm: calm(s, PAUSE) ? PAUSE : 0, knife: trial ? trial.knife : has.knife,
     balm: cure ? { art: panel.art(cure.k), hp: cureOf(s, cure.k), long: skill.tend(s, ITEMS[cure.k].tend || RUN.salve), left: () => cures } : null,
@@ -701,6 +700,8 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
       changed(true);
     },
   });
+  const lies = trial || tour ? null : stray.beside(s, road, line);
+  if (lies) runner.stray(lies, stray.lookOf(s.fallen), () => { stray.pickUp(s); save(); });
   // On a free road he is as good as there: also when the page is loaded again on the way.
   if (tour) { bound(i, goal2); save(); }
   away = false;
