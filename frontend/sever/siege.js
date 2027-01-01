@@ -110,6 +110,8 @@ export function gather(n, room, near, dice = random) {
 // seconds. Returns how much of it goes in one second, from 0 to 1.
 export const HOLDS = [0, 300, 480, 720];
 export const pressure = (lvl, n) => (n < 1 || !HOLDS[lvl] ? 0 : min(1.7, 0.3 + 0.14 * n) / HOLDS[lvl]);
+// With more than this left of it it is straight again as soon as they are gone.
+export const BENT = 0.85;
 // What goes through between the bars, and over the top of the logs. An axe or a sledge needs room for its swing.
 export const SLIM = ["spear", "machete", "bat", "nailbat", "crowbar", "fork", "sabre", "wrench"];
 // Their own arms reach so far through it. Whoever stands nearer gets scratched, and with half of a blow.

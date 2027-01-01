@@ -7,7 +7,7 @@ import { fortHp, isFort } from "./inventory.js";
 import { ARRIVE, DOOR, LINE } from "./plot.js";
 import { more } from "./sound.js";
 import { createGuards } from "./guards.js";
-import { ARM, CROWD, NEXT, SAID, SCRATCH, SLIM, batter, comes, gather, hears, indoors, leaves, level, one, outward, pressure, slots, stands, stateOf, whole } from "./siege.js";
+import { ARM, BENT, CROWD, NEXT, SAID, SCRATCH, SLIM, batter, comes, gather, hears, indoors, leaves, level, one, outward, pressure, slots, stands, stateOf, whole } from "./siege.js";
 
 const { min, max, abs, sin, cos, atan2, hypot, random, round, PI } = Math, mix = (a, b, k) => a + (b - a) * k, ease = (u) => { const v = max(0, min(1, u)); return v * v * (3 - 2 * v); };
 const gap = (a, b) => hypot(a.x - b.x, a.z - b.z), turned = (a) => atan2(sin(a), cos(a)), COS = cos(0.62), SIN = sin(0.62);
@@ -62,10 +62,12 @@ export function createSiege(g) {
   // Where they gather: where there is room for them outside, and where he can get at them from inside. In the north and in the west he sees
   // their faces, in the south their backs.
   function choose(n) {
-    const near = (i) => { const o = LINE[i], [nx, nz] = outward(i), free = [-1.4, -0.7, 0, 0.7, 1.4].filter((u) => !g.world.blocked(o.x - nx + (o.along ? u : 0), o.z - nz + (o.along ? 0 : u), 0.3, "hero")).length; 
-      // A tree before them would hide them from him.
+    const near = (i) => {
+      const o = LINE[i], [nx, nz] = outward(i), at = (d) => [-1.4, -0.7, 0, 0.7, 1.4].map((u) => [o.x - nx * d + (o.along ? u : 0), o.z - nz * d + (o.along ? 0 : u)]).filter(([x, z]) => !g.world.blocked(x, z, 0.3, "hero") && !g.world.inHouse(x, z)).length;
+      // A tree before them would hide them from him, and in the alley behind his storehouse nobody would find them.
       const trees = g.world.objects.filter((v) => isTree(v.t) && hypot(v.x - o.x + nx * 1.6, v.z - o.z + nz * 1.6) < 3.2).length;
-      return free < 3 ? 0 : (nz < 0 || nx < 0 ? 0.8 : 0.55) + (o.gate ? 0.2 : 0) - hypot(o.x, o.z - 2) * 0.006 - min(0.3, trees * 0.15); };
+      return at(1) < 3 ? 0 : (nz < 0 || nx < 0 ? 0.8 : 0.55) + (o.gate ? 0.2 : 0) - hypot(o.x, o.z - 2) * 0.006 - min(0.3, trees * 0.15) - (at(2.7) < 2 ? 0.3 : 0);
+    };
     return gather(n, (i) => slots(i, level(s)).filter((p) => p.row < 2 && fits(p)).length, near);
   }
   const built = (i) => s.built.find((b) => b.mod === "fence" && b.i === i), thing = (i) => g.world.objects.find((o) => isFort(o.built) && o.built.i === i);
@@ -120,8 +122,10 @@ export function createSiege(g) {
     if (yard.length) atDoors(yard.filter((f) => !f.alert || f.siege.post));
     return { out, yard };
   }
-  // The fence stands still again.
+  // The fence stands still again. What they have only bent is straight as soon as they are gone: nobody has to mend every scratch.
   function still() {
+    for (const p of places) { const b = built(p.i); if (b && b.hp > fortHp(b, s) * BENT) b.hp = fortHp(b, s); }
+    if (places.length) g.world.wear();
     for (const p of places) { const o = p.q.gate && thing(p.i); if (o) { o.g.position.x = o.x; o.g.position.z = o.z; g.world.latch(o, true); } }
     for (const v of U.quake.value) v.x = -1;
     places = [];
@@ -418,7 +422,11 @@ export function createSiege(g) {
     guards.step(0, true);
     Object.assign(q, { list: [], spots: [], doors: {}, heat: 0, more: 0 });
   }
-  function end() { calm(); q.clear = s.time; over = 1.1; }
+  function end() {
+    calm();
+    q.clear = s.time;
+    over = 1.1;
+  }
   function release() { for (const f of mine()) { leave(f); f.siege = null; f.alert = true; } calm(); }
   // One more has heard him: he comes along the fence, out of sight.
   function come() {
@@ -475,6 +483,7 @@ export function createSiege(g) {
     faint() { if (on) calm(); const v = stateOf(s); if (v) { Object.assign(v, { clear: s.time, list: [], spots: [], doors: {} }); delete v.left; } },
     // A gate with a crowd before it does not open by itself. Nothing for every other one.
     gate(o) { return places.some((p) => p.q.gate && o.built?.i === p.i && p.n) ? opens(o) : undefined; },
+    crowds: (o) => places.some((p) => o.built?.i === p.i && p.n > 0),
     // For the small map: where they are, and how many.
     signs() {
       if (!on) return [];

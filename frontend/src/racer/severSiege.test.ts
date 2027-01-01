@@ -425,12 +425,16 @@ describe('Sever siege in the game', () => {
     yard({ ...home, fence: 1 })
     come(['walker', 'walker'])
     run(1)
+    const b = s.built.find((v: any) => v.mod === 'fence' && v.i === s.siege.spots[0]), all = b.hp
+    b.hp = all * 0.9
     for (const f of [...mine()]) g.kill(f)
     const said: string[] = []
     run(6, () => { const t = $('#speech').hidden ? '' : $('#speech').textContent || ''; if (t && !said.includes(t)) said.push(t); return false })
     expect(said.map((t) => t.replace(/\u00a0/g, ' '))).toEqual([S.SAID.over[0]])
     run(30)
     expect([mine().length, g.siege.on, g.siege.signs()]).toEqual([0, false, []])
+    // What they have only bent nobody has to mend.
+    expect(b.hp).toBe(all)
   })
 
   it('goes with the horde when he calls one', () => {
