@@ -2239,7 +2239,7 @@ function stands() {
   growth.start(id, to, was, roomy(id, to) ? "close" : "");
 }
 let goesOn = false;
-// He takes a hand in it himself, see handiwork.js: what is left takes half as long.
+// He builds his half himself, see handiwork.js: then only the other half takes its time.
 function lend() {
   if (!s.site) return;
   if (hunted(10)) return fail("Сначала отбейтесь от зомби");
@@ -2247,7 +2247,7 @@ function lend() {
   const { id, to, hand } = s.site;
   handiwork.open(id, to, { from: hand, left: site.left(s), done(share) {
     const won = site.lend(s, share);
-    if (won > 1 && !site.due(s)) say("Быстрее на " + site.span(won));
+    if (won > 1 && !site.due(s)) say((s.site.hand > 0.999 ? "Ваша половина готова. Остальное: " : "Быстрее на " + site.span(won) + ". Ещё ") + site.span(site.left(s)));
     hudAt = 0;
     save();
   } });

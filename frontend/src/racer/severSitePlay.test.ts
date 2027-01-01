@@ -157,7 +157,7 @@ describe('Sever building site in the game', () => {
     expect(seen).toHaveLength(2)
     g.base.open()
     run(0.5)
-    expect([op('help'), text('#base .done')]).toEqual([null, 'Вы уже помогли'])
+    expect([op('help'), text('#base .done')]).toEqual([null, 'Ваша половина готова'])
     op('shut').click()
     run(1)
     open.mockRestore()
