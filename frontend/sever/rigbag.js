@@ -14,6 +14,8 @@ const { abs, ceil, exp, hypot, max, min, sin, PI: P } = Math, soft = (u) => u * 
 const COLS = 4, SLIP = 10, PRESS = 0.32, HOME = 0.3, SMALL = 36, EDGE = 186;
 // He knows how it is done: it stands in his game, so that nobody shows it to him again.
 const KNOWN = "hint:pull";
+// What is painted fills so much of its picture: the picture has to be as much larger.
+const DRAWN = 1.12;
 
 // t: { s, el, art(p), play, state(p): "fit", "wait" or nothing, see good() in rig.js, kinds(): what belongs here, in its order,
 // tap(c): he has touched a cell, lift(c): he pulls it out, { n, size, lift }: how many he has in his hand, how large that is on the glass and
@@ -69,15 +71,20 @@ export function createBag(t) {
     grip.how = got ? "take" : "no";
     if (!got) return void (c && count(c) > 0 && t.tap(c));
     picked = "";
-    hand = { cell: c, p: c.p, n: 1, size: 90, lift: 40, fx: grip.x, fy: grip.y, x: grip.x, y: grip.y, px: SMALL, t: 0, back: null, snap: false, ...got };
+    hand = { cell: c, p: c.p, n: 1, size: 90, lift: 40, fx: grip.x, fy: grip.y, x: grip.x, y: grip.y, px: SMALL, t: 0, back: null, snap: false, out: 0, free: 0, beyond: false, ...got };
     held.innerHTML = t.art(c.p);
     draw();
     float();
   }
-  // Over the column one sees its painted picture, beyond it the thing itself: in the same place, as large, and turned in the same way.
-  function float() {
-    const o = hand.snap ? 1 : clamp((hand.x - hand.px * 0.4 - edge) / 30 + 0.6, 0, 1), px = hand.px * 1.06;
-    Object.assign(held.style, { width: px + "px", height: px + "px", opacity: 1 - o, transform: "translate(" + (hand.x - px / 2).toFixed(1) + "px," + (hand.y - px / 2).toFixed(1) + "px)" });
+  // Over the column one sees its painted picture, beyond it the thing itself: in the same place, as large, and turned in the same way. Then
+  // one fades into the other. out: how far that has come, free: for how long it has been the thing itself.
+  function float(dt = 0) {
+    const h = hand, left = h.x - h.px * 0.42 - edge, far = h.snap || left > (h.beyond ? -14 : -4);
+    h.beyond = far;
+    h.out = clamp(h.out + (far ? dt : -dt) / 0.09, 0, 1);
+    h.free = h.out > 0 && far ? h.free + dt : 0;
+    const px = min(h.px, h.flat || 999) * DRAWN;
+    Object.assign(held.style, { width: px + "px", height: px + "px", opacity: 1 - h.out, transform: "translate(" + (h.x - px / 2).toFixed(1) + "px," + (h.y - px / 2).toFixed(1) + "px)" });
   }
   // It flies back into its cell, and nothing has happened.
   function back(miss = false) {
@@ -192,7 +199,7 @@ export function createBag(t) {
         // Near the upper edge it stays on the glass and hangs beside his finger.
         h.x = h.fx; h.y = max(h.fy - h.lift * out(min(1, h.t / 0.2)), min(h.fy, h.px * 0.46 + 2));
       }
-      float();
+      float(dt);
     },
   };
 }

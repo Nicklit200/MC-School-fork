@@ -304,7 +304,7 @@ export function createRig(g) {
     work = (kit.nodes ? createNodes : createPieces)({
       g, k, kit, scene, hall, body, base, cam, el, line, look, inside, pixels, ring, shade, beacons, sparks, puff, kick, lit, pin, through, play: g.play, reach, phase: () => phase, last() { phase = "last"; }, hold(sec) { hold = sec; }, later: (sec, fn) => waits.push({ t: sec, fn }),
       // Has the stage come round so far that he can aim at something on it?
-      still: () => !to || abs(to.yaw - eye.yaw) < 0.3, quiet: () => told < 0.4,
+      still: () => !to || abs(to.yaw - eye.yaw) < 0.3, quiet: () => told < 0.4, hush() { told = min(told, 0.01); },
     });
     work.tray();
     fit();

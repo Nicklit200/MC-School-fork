@@ -319,6 +319,7 @@ export function createNodes(t) {
     const { p } = c, to = takers(p);
     if (!to.length || rush || t.phase() !== "work") return null;
     const big = isBig(to[0], p), n = min(c.where === "home" || !big ? within(s, c.where, p) : 1, big ? BIG[k][to[0].id][p] : max(...to.map((q) => fits(s, k, q.id, p)))), lot = Array.from({ length: big ? 1 : min(n, 5) }, (_, i, all = big ? 1 : min(n, 5)) => ({ p, o: model(p), a: (i / all) * 2 * P + 0.5, r: all > 1 ? 15 + (i % 2) * 4 : 0 }));
+    t.hush();
     glow(to);
     if (!focus) { const q = to[0]; if (to.length < 2) look(q.see[0], q.see[1], 1 + (q.see[2] - 1) * 0.5, q.at, 5); t.hold(1e9); }
     play("rig-take", 0.7);
@@ -333,13 +334,14 @@ export function createNodes(t) {
     h.near += ((best ? 1 : 0) - h.near) * (1 - Math.exp(-dt * 14));
     const far = before(h.at || h.to[0]), grown = h.px / h.size, px = (h.big ? 92 : 30) * grown;
     t.inside(h.x, h.y, far, goal);
-    t.shade(goal, across(h.px, far) * 2.2, 1 - h.near);
+    t.shade(goal, across(h.px, far) * 2.2, (1 - h.near) * h.out);
     if (h.at) { const [x, y] = glass(h.at); h.x += (x - h.x) * h.near; h.y += (y - h.y) * h.near; }
     for (const v of h.lot) {
       const a = v.a + h.t * 0.7, r = v.r * grown * (1 - h.near * 0.35);
       t.inside(h.x + cos(a) * r, h.y + sin(a) * r, far, v.o.position);
       v.o.rotation.set(0.5 + v.a, v.a * 2 + h.t * 1.4, 0);
       v.o.scale.setScalar(across(px, far));
+      v.o.visible = h.out > 0;
     }
   }
   function drop(h) {

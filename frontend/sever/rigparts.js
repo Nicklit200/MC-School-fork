@@ -29,7 +29,8 @@ const seen = new Set();
 export function createPieces(t) {
   const { g, k, kit, body, base, cam, el, line, look, play } = t, { s } = g, many = list(k), $ = (q) => el.querySelector(q), signs = $(".signs"), hint = $(".hint");
   // lights: the places that glow. last: what he has put on last. clock: for everything that breathes.
-  let lights = [], last = null, clock = 0, shown = "";
+  // batch: what he has put on together goes one after the other, and his eye follows only the latest of them.
+  let lights = [], last = null, clock = 0, shown = "", batch = 0;
 
   // ---------- what stands there ----------
   const tally = {};
@@ -63,24 +64,32 @@ export function createPieces(t) {
   // The clamp closes around the frame.
   function jaws(shut) { const b = new Shop(); kit.stand?.(b, { shut }); for (const m of [...base.children]) { m.traverse((o) => o.isMesh && o.geometry.dispose()); m.removeFromParent(); } if (Object.keys(b.parts).length) b.mesh(base); }
   jaws(onIt(s, k, RIG[k].first) > 0);
-  // The roll he winds from: one for all the tape.
-  let roll = null;
-  function reel() {
-    if (roll) return roll;
-    const b = new Shop();
-    b.turned("tape", 0x2f7cc4, [[0.02, -0.011], [0.0325, -0.012], [0.0345, -0.009], [0.0345, 0.009], [0.0325, 0.012], [0.02, 0.011]].reverse(), [0, 0, 0], 30).turned("plain", 0xd0b485, [[0.0165, -0.0125], [0.0205, -0.0125], [0.0205, 0.0125], [0.0165, 0.0125], [0.0165, -0.0125]].reverse(), [0, 0, 0], 24);
-    roll = new T.Group();
-    b.mesh(roll);
-    roll.visible = false;
-    body.add(roll);
-    return roll;
+  // The rolls he winds from: one in his hand, and one that may still be busy with what he has put on before. They are drawn once.
+  const rolls = [];
+  let reel = null;
+  function roll() {
+    let r = rolls.find((v) => !v.userData.busy);
+    if (!r) {
+      if (!reel) {
+        const b = new Shop();
+        b.turned("tape", 0x2f7cc4, [[0.02, -0.011], [0.0325, -0.012], [0.0345, -0.009], [0.0345, 0.009], [0.0325, 0.012], [0.02, 0.011]].reverse(), [0, 0, 0], 30).turned("plain", 0xd0b485, [[0.0165, -0.0125], [0.0205, -0.0125], [0.0205, 0.0125], [0.0165, 0.0125], [0.0165, -0.0125]].reverse(), [0, 0, 0], 24);
+        reel = b.mesh();
+      }
+      rolls.push((r = new T.Group()));
+      r.add(reel.clone(true));
+      body.add(r);
+    }
+    r.userData.busy = true;
+    r.visible = false;
+    return r;
   }
+  const done = (r) => { if (r) r.userData.busy = r.visible = false; };
 
   // ---------- his inventory and the signs ----------
   const bag = createBag({
     s, el, art: g.art, play, state: (p) => good(s, k, p), kinds: () => many, tap: pick, lift, drop: let2,
     miss(h) { play("drop", 0.5); line(h.why || "Поднесите к светящемуся месту", 2.4); },
-    end(h) { for (const q of h.set) { q.hand = false; q.m = 0; still(q); dress(q); } if (roll && !pieces.some((q) => q.wind && q.job)) roll.visible = false; if (lights === h.set0) glow(); hint.hidden = true; t.hold(0.25); },
+    end(h) { for (const q of h.set) { q.hand = false; q.m = 0; still(q); dress(q); } done(h.roll); if (lights === h.set0) glow(); hint.hidden = true; t.hold(0.25); },
     aim(p) { const [q] = places(p); return q ? glass(q) : null; }, point(p) { if (!bag.hand && !bag.picked) glow(p ? places(p) : []); }, free: () => t.phase() === "work" && !pieces.some((q) => q.job) && t.still(),
   });
   function tray() {
@@ -156,21 +165,36 @@ export function createPieces(t) {
   }
 
   // ---------- on his finger ----------
+  // How it is turned in its painted picture, and how large and where its middle is then: so the one turns into the other without a jump.
+  // In his windows every picture is taken from a little above and from the side, see icon() in game.js.
+  const ABOVE = new T.Quaternion().setFromEuler(new T.Euler(0.42, 0.5, 0)), qp = new T.Quaternion();
+  const poseOf = (p) => qp.copy(ABOVE).multiply(q0.setFromEuler(e0.set(POSE[p]?.[1] ?? 0.2, POSE[p]?.[0] ?? 0, 0, "XYZ")));
+  function measure(q) {
+    if (q.mid) return;
+    const r = new T.Group(), b = new T.Box3();
+    r.quaternion.copy(poseOf(q.k));
+    r.add(q.real);
+    r.updateMatrixWorld(true);
+    b.setFromObject(r, true);
+    q.g.add(q.real);
+    const size = b.getSize(V());
+    q.wide = max(size.x, size.y); q.mid = b.getCenter(V()).applyQuaternion(r.quaternion.invert());
+  }
   function lift(c) {
     if (t.phase() !== "work") return null;
     const { p } = c, n = min(lot(s, k, p), within(s, c.where, p)), list = places(p), set = list.slice(0, n), q = set[0];
     if (!q) return null;
     hurry();
-    for (const o of set) { o.hand = true; o.m = 0; dress(o); }
-    if (q.wind) reel();
+    t.hush();
+    for (const o of set) { measure(o); o.hand = true; o.m = 0; dress(o); }
     glow(list);
     mark(p);
     look(...q.see, q.at, 5);
     t.hold(1e9);
     play("rig-take", 0.8);
     // As large as it is in its place, but never so large that it hides where it belongs. Of several each one is smaller.
-    const px = (o) => o.big / across(1, t.reach(q.see[2])), one = set.length > 1 && !q.wind, size = q.wind ? 50 : one ? clamp(px(q), 30, 84) : clamp(px(q), 56, 150);
-    return { n: q.wind ? n : set.length, set, set0: list, size, lift: clamp(size * 0.34 + 18, 36, 70), flat: FLAT[p] || 999, turn: 0, u: 0, at: 0, sy: null, tick: 0, px };
+    const px = (o) => o.big / across(1, t.reach(q.see[2])), one = set.length > 1 && !q.wind, size = q.wind ? 48 : one ? clamp(px(q), 30, 84) : clamp(px(q), 54, 140);
+    return { n: q.wind ? n : set.length, set, set0: list, size, lift: clamp(size * 0.34 + 18, 36, 70), flat: FLAT[p] || 999, roll: q.wind ? roll() : null, turn: 0, u: 0, at: 0, sy: null, tick: 0, px };
   }
   // The way from his finger to the magnet and home, in every picture anew: the stage turns under it meanwhile.
   function hang(h, dt) {
@@ -180,37 +204,43 @@ export function createPieces(t) {
     h.gap = gap; h.R = R;
     if (near && !h.snap) { h.snap = true; h.u = h.at = 0; h.sy = null; play("rig-snap"); t.ring(x, y, R); } else if (!near && h.snap) { h.snap = false; hint.hidden = true; play("rig-loose", 0.5); }
     if (h.snap && thumb(h, q, dt)) return;
-    // The nearer it comes, the more it has turned into the direction in which it belongs.
-    h.turn += ((h.back ? 0 : h.snap ? 1 : 1 - soft(clamp((gap - R) / 250, 0, 1)) * 0.92) - h.turn) * (1 - exp(-dt * (h.snap ? 16 : 4.5)));
-    const far = d * 0.84, n = h.set.length, sway = (1 - h.turn) * 0.5 + 0.16;
-    qi.copy(cam.quaternion).multiply(q0.setFromEuler(e0.set((POSE[h.p]?.[1] || 0.2) + sin(clock * 1.9) * 0.07 * sway, (POSE[h.p]?.[0] || 0) + sin(clock * 1.3) * 0.22 * sway, clamp((h.vx || 0) * -0.0005, -0.3, 0.3), "XYZ")));
-    h.vx = (h.vx || 0) * 0.86 + ((h.x - (h.px0 ?? h.x)) / max(dt, 0.004)) * 0.14; h.px0 = h.x;
-    qh.copy(qi).slerp(qb, h.turn);
-    if (q.wind) return rolls(h, q, far, a);
+    // It comes out as it is painted. The nearer it is, the more it has turned into the direction in which it belongs.
+    const loose = soft(clamp(h.free / 0.4, 0, 1));
+    h.turn += ((h.back ? 0 : h.snap ? 1 : (1 - soft(clamp((gap - R) / 250, 0, 1))) * loose) - h.turn) * (1 - exp(-dt * (h.snap ? 16 : 4.5)));
+    const far = d * 0.84, n = h.set.length, sway = loose * (1 - h.turn * 0.7);
+    h.vx = (h.vx || 0) * 0.86 + ((h.x - (h.was ?? h.x)) / max(dt, 0.004)) * 0.14; h.was = h.x;
+    poseOf(h.p);
+    qh.copy(cam.quaternion).multiply(q0.setFromEuler(e0.set(sin(clock * 1.9) * 0.06 * sway, sin(clock * 1.3) * 0.2 * sway, clamp(h.vx * -0.0005, -0.3, 0.3) * loose, "XYZ"))).multiply(qp).slerp(qb, h.turn);
+    if (q.wind) return unroll(h, q, far, a);
     // The magnet is felt a little before it has the thing: it leans over to its place.
     const pull = h.back || h.snap ? 0 : hard(clamp(2 - gap / R, 0, 1)) * 0.34, hx = h.x + (x - h.x) * pull, hy = h.y + (y - h.y) * pull;
     h.set.forEach((o, i) => {
       o.m += ((h.snap ? 1 : 0) - o.m) * a;
       const ang = (i / n) * 2 * P + clock * 0.9, r = n > 1 ? h.px * 0.5 : 0, w = q.near + (1 - q.near) * (h.u && !i ? h.u : 0.1 + 0.1 * sin(clock * 6 + i));
       t.inside(hx + cos(ang) * r, hy + sin(ang) * r * 0.8, far, pa);
-      if (!i) t.shade(pa, across(h.px, far), 1 - o.m);
+      if (!i) t.shade(pa, across(h.px, far), (1 - o.m) * h.out);
       body.localToWorld(from(o, w, pb));
-      put3(o.g, pa.lerp(pb, o.m), q0.copy(qh).slerp(qb, o.m), across(h.px, far) / o.big + (1 - across(h.px, far) / o.big) * o.m);
+      const k0 = across(h.px, far) / o.wide, k1 = k0 + (1 - k0) * o.m;
+      q0.copy(qh).slerp(qb, o.m);
+      // Its middle hangs there, not the point around which it is drawn.
+      pa.sub(v2.copy(o.mid).multiplyScalar(k0).applyQuaternion(q0));
+      put3(o.g, pa.lerp(pb, o.m), q0, k1);
+      o.real.visible = h.out > 0;
       if (o.crank) { o.real.rotation.x = (1 - w) * 24 * o.m; halves(o, 0.9 + (w - 0.9) * o.m); } else works(o, w);
       if (o.nut && o.m < 1) o.real.rotation.x += (1 - o.m) * clock * 2;
     });
   }
   // The tape: what he has in his hand is the roll.
-  function rolls(h, q, far, a) {
+  function unroll(h, q, far, a) {
     q.m += ((h.snap ? 1 : 0) - q.m) * a;
     for (const o of h.set) o.real.visible = false;
+    h.roll.visible = h.out > 0;
     beside(q);
     t.inside(h.x, h.y, far, pa);
-    t.shade(pa, across(h.px, far), 1 - q.m);
+    t.shade(pa, across(h.px, far), (1 - q.m) * h.out);
     qh.copy(cam.quaternion).multiply(q0.setFromEuler(e0.set(0.2, 0.7 + sin(clock * 1.3) * 0.3, 0)));
     const k0 = across(h.px, far) / 0.07;
-    roll.visible = true;
-    put3(roll, pa.lerp(pb, q.m), qh.slerp(qi, q.m), k0 + (BIGGER - k0) * q.m);
+    put3(h.roll, pa.lerp(pb, q.m), qh.slerp(qi, q.m), k0 + (BIGGER - k0) * q.m);
   }
   // The roll in the world, where it begins.
   function beside(q) { reeled(q, 0, -0.6); body.localToWorld(pb); qi.premultiply(qb); }
@@ -237,10 +267,11 @@ export function createPieces(t) {
     const list = give(h.p, h.cell.where), q = h.set[0];
     if (!list.length) { h.why = no(s, k, h.p); return false; }
     hint.hidden = true;
+    batch++;
     for (const o of h.set) o.hand = false;
     list.forEach((o, i) => {
       const mine = h.set.includes(o) || !!o.wind;
-      o.job = { way: "home", t: -i * (NEXT[o.sound] || 0.4), u: i ? o.near : q.near + (1 - q.near) * h.u, late: !mine, cell: mine ? null : bag.middle(bag.of(h.p) || h.cell), p: mine ? o.g.position.clone() : null, q: o.g.quaternion.clone(), k: o.g.scale.x };
+      o.job = { batch, way: "home", t: -i * (NEXT[o.sound] || 0.4), u: i ? o.near : q.near + (1 - q.near) * h.u, late: !mine, cell: mine ? null : bag.middle(bag.of(h.p) || h.cell), p: mine ? o.g.position.clone() : null, q: o.g.quaternion.clone(), k: o.g.scale.x, roll: h.roll };
       dress(o);
     });
     last = list.at(-1);
@@ -265,7 +296,9 @@ export function createPieces(t) {
     const c = bag.of(p), at = c ? bag.middle(c) : [bag.edge / 2, innerHeight / 2], list = give(p, where);
     if (!list.length) return false;
     const thumbs = hand && list.length < 2 && list[0].how;
-    list.forEach((q, i) => { q.job = q.wind && i ? { way: "home", t: -0.36 - i * NEXT.tape, u: q.near } : { way: "fly", t: -i * (NEXT[q.sound] || 0.4), at, how: thumbs ? q.how : "", u: 0, alone: 0, down: false, rung: false }; dress(q); });
+    const r = list[0].wind ? roll() : null;
+    batch++;
+    list.forEach((q, i) => { q.job = q.wind && i ? { batch, way: "home", t: -0.36 - i * NEXT.tape, u: q.near, roll: r } : { batch, roll: r, way: "fly", t: -i * (NEXT[q.sound] || 0.4), at, how: thumbs ? q.how : "", u: 0, alone: 0, down: false, rung: false }; dress(q); });
     glow(list);
     last = list.at(-1);
     look(...list[0].see, list[0].at, list[0].small ? 6.5 : 5);
@@ -296,9 +329,9 @@ export function createPieces(t) {
       body.updateWorldMatrix(true, false); body.getWorldQuaternion(qb);
       const long = q.small ? 0.36 : 0.5, u = min(1, j.t / long), w = soft(u), d = cam.position.distanceTo(world(q, v)) * 0.84;
       t.inside(...j.at, d, pa);
-      qh.copy(cam.quaternion).multiply(q0.setFromEuler(e0.set(POSE[q.k]?.[1] || 0.2, POSE[q.k]?.[0] || 0, 0, "XYZ")));
+      poseOf(q.k); qh.copy(cam.quaternion).multiply(qp);
       const small = across(44, d) / (q.wind ? 0.07 : q.big);
-      if (q.wind) { reel().visible = true; beside(q); put3(roll, pa.lerp(pb, w), qh.slerp(qi, w), small + (BIGGER - small) * w); }
+      if (q.wind) { j.roll.visible = true; beside(q); put3(j.roll, pa.lerp(pb, w), qh.slerp(qi, w), small + (BIGGER - small) * w); }
       else { body.localToWorld(from(q, q.near, pb)); put3(q.g, pa.lerp(pb, w).add(v.set(0, sin(u * P) * 0.14, 0)), qh.slerp(qb, w), small + (1 - small) * w); works(q, q.near); }
       if (u >= 1) { j.t = 0; if (j.how) { j.way = "hand"; show(q, true); } else Object.assign(j, { way: "home", u: q.near, p: null }); }
     } else if (j.way === "hand") {
@@ -343,7 +376,7 @@ export function createPieces(t) {
     const long = WAY[q.sound] || 0.34, u = min(1, j.t / long);
     if (q.wind) {
       // The roll runs around the tube, and behind it lies the tape.
-      const r = reel(), w = j.p ? soft(min(1, j.t / 0.09)) : 1;
+      const r = j.roll, w = j.p ? soft(min(1, j.t / 0.09)) : 1;
       r.visible = true;
       wind(q, u);
       reeled(q, u, -0.6 + u * 2.6 * 2 * P);
@@ -375,7 +408,7 @@ export function createPieces(t) {
     if (a >= 1) j.p = null;
   }
   // One after the other he sees where each of them goes, as long as he has nothing else in his hand.
-  const turnTo = (q) => { if (bag.hand && !bag.hand.back) return; look(...q.see, q.at, 5); t.hold(1e9); };
+  const turnTo = (q) => { if ((bag.hand && !bag.hand.back) || q.job.batch !== batch) return; look(...q.see, q.at, 5); t.hold(1e9); };
   // What one hears and feels of it.
   function strike(q) {
     const d = q.from, heavy = !q.small, p = world(q, V());
@@ -399,7 +432,7 @@ export function createPieces(t) {
     if (q.lamp) t.lit(0.55);
     if (lights.includes(q)) { const rest = lights.filter((o) => o !== q); rest.length ? glow(rest) : glow(); }
     if (onIt(s, k, q.k) >= needs(k)[q.k] && !pieces.some((o) => o.k === q.k && o.job && o.job.way !== "sit")) again(sign(q.k), "bump");
-    if (roll && !pieces.some((o) => o.wind && o.job && o.job.way !== "sit") && !bag.hand?.set[0].wind) roll.visible = false;
+    if (j.roll && !pieces.some((o) => o.job?.roll === j.roll && o.job.way !== "sit")) done(j.roll);
     if (last === q && !bag.hand && !bag.picked) { mark(); t.hold(t.phase() === "last" ? 0.3 : q.small ? 0.6 : 0.9); }
     // What it is called, unless he is told something else just now.
     if (!q.small && !q.whole && WORD[q.k] && t.phase() !== "last" && t.quiet()) line(ITEMS[q.k].name, 1.5);
@@ -454,6 +487,6 @@ export function createPieces(t) {
       if (bag.hand) hang(bag.hand, dt);
       for (const q of pieces) { if (q.job) carry(q, dt); else if (q.vel) { q.vel *= exp(-dt * 0.85); q.angle = (q.angle || 0) - q.vel * dt; q.real.rotation.x = q.angle; if (q.vel < 0.25) q.vel = 0; } }
     },
-    dispose() { for (const q of pieces) q.g.traverse((m) => { if (m.isMesh && !m.userData.lent) m.geometry.dispose(); if (m.isInstancedMesh) m.dispose(); }); roll?.traverse((m) => m.isMesh && m.geometry.dispose()); base.traverse((m) => m.isMesh && m.geometry.dispose()); },
+    dispose() { for (const q of pieces) q.g.traverse((m) => { if (m.isMesh && !m.userData.lent) m.geometry.dispose(); if (m.isInstancedMesh) m.dispose(); }); reel?.traverse((m) => m.isMesh && m.geometry.dispose()); base.traverse((m) => m.isMesh && m.geometry.dispose()); },
   };
 }
