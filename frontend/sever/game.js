@@ -84,6 +84,7 @@ import * as labor from "./labor.js";
 import { HIGH, createToil } from "./toil.js";
 import { createKinds, recruits } from "./kinds.js";
 import { createCars, spot as beside2 } from "./cars.js";
+import { createStrip } from "./stripview.js";
 import { createSaddle } from "./saddle.js";
 import * as gear from "./outfit.js";
 import { createTurntable, ridden } from "./turntable.js";
@@ -2318,7 +2319,7 @@ const driving = {
 // Whoever has been freed fights beside the hero, see ally.js, and the moment he steps out, see moment.js.
 // Every car is a thing, see cars.js.
 const cars = createCars({
-  going: driving.going, folk: driving.folk, ram, get time() { return clock; },
+  going: driving.going, folk: driving.folk, ram, get time() { return clock; }, get strip() { return strips; },
   s, play, burst, say, fail, changed, save, unstick, slide, noise, get world() { return world; }, get foes() { return foes; }, get mate() { return mate; }, get facing() { return facing; }, set facing(a) { facing = a; },
   float: (text, cls, k) => float(s, text, cls, k), shake: (v) => (shake = Math.max(shake, v)), hurt: (n) => damage(n, "зомби"), pull: () => Math.hypot(...pull()), free: (f) => !f.sleep && !hidden(f) && !f.spec.timid && !f.busy, shut: (f) => hidden(f) && !f.sleep && !f.alert,
   hush() { setAuto(false); job = way = swingAt = null; swing = gunAt = 0; hitting = firing = false; setSneak(false); hold(null); },
@@ -2393,6 +2394,11 @@ const saddle = createSaddle(Object.setPrototypeOf({
   fail, puff: puffs.add, store: (o) => openStore(o), tune: () => panel.open("craft", { tab: "garage", recipe: "moto" }), note: (k) => event(k), hurt: (n, from) => damage(n, from), get time() { return clock; }, going: driving.going, folk: driving.folk, ram, pull: driving.pull, hush: driving.hush,
 }, helpers));
 const ally = createAlly(helpers), moment = createMoment(helpers);
+// With a wrench he takes apart the cars that stand out there, right where they stand, and everything around him goes on, see stripview.js.
+const strips = createStrip(Object.setPrototypeOf({
+  R, lamp: fireLight, hunted, fail, get cars() { return cars; }, panel: () => panel, art: (k) => panel.art(k), give: (k, n) => give(s, k, n), took(k, n) { unheard(k); event("get:" + k, n); }, lay: (list, at) => dropped.lay(list, at), hush: driving.hush, noted: (k) => event(k),
+  live(dt) { update(dt); puffs.move(dt); moveBits(dt); kinds.show(dt); }, hide(on) { for (const o of [hero.g, shadow]) o.visible = !on; if (on) for (const o of [ring, foeRing, arrow]) o.visible = false; },
+}, helpers));
 // Somebody knocks at a locked door from inside, see knocker.js.
 const knocks = createKnocks(Object.setPrototypeOf({
   fail, hunted, unbar, wake: wakeRooms, get job() { return job; }, set job(j) { way = null; job = j; }, tool: (k) => findTool(s, k), skill: () => 1 / (1 - skill.pick(s)) - 1, used: (lock) => (lock === "bar" ? used(lock) : gainXp(8)),
@@ -3979,6 +3985,7 @@ function loop(now) {
   if (table.on) return table.frame(real);
   if (handiwork.on) return handiwork.frame(real);
   if (crafts.on) return crafts.frame(real);
+  if (strips.on) return strips.frame(real);
   if (rigs.on) return rigs.frame(real);
   if (panel.mode) {
     if (grave) return falling(dt);
@@ -4057,4 +4064,4 @@ export const ready = textures.then(async () => {
 setInterval(() => { if (world && !paused) save(); }, 4000);
 // travel: as if he had sat on whatever he needs for it, and there he gets off, for tests. leave: as he is.
 if (import.meta.env.DEV) window.sever = { kill, spill, get corpses() { return corpses; }, cam, R, rig, rigs, racks, base, growth, scaffold, handiwork, crafts, site, stands, relay, raisePart, s, scene, level, roast, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel: (i, spot) => { const k = afoot(s, i); lands = true; if (["bike", "moto", "grom"].includes(k)) s.riding = k; else if (k === "feet") s.riding = ""; return i > 7 && i !== s.zone && grounded(s, i) ? prepare(i, sharp()).then(() => arrive(i, spot)) : travel(i, spot); }, leave: travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, place, make, give: (k, n) => give(s, k, n), render: () => { R.setClearColor(scene.fog.color, 1); R.render(scene, cam); }, info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
-if (import.meta.env.DEV) Object.defineProperties(Object.assign(window.sever, { knocks, table, founding, orders, cars, saddle, toward, hurtHero: (n, by) => damage(n, "зомби", by), press: (v) => (using = v), stick: (x, z) => (joy = { x, z }), life, plots, combine: den.of("cab"), patrol, load, ally, moment, bubble, invite, say, news, hero: () => hero, turned: () => turned, unbar, kill, kinds, circuit, happening, arrive, R, hit: kill, hud }), { slowed: { get: () => slowed }, aim: { get: () => aim } });
+if (import.meta.env.DEV) Object.defineProperties(Object.assign(window.sever, { strips, knocks, table, founding, orders, cars, saddle, toward, hurtHero: (n, by) => damage(n, "зомби", by), press: (v) => (using = v), stick: (x, z) => (joy = { x, z }), life, plots, combine: den.of("cab"), patrol, load, ally, moment, bubble, invite, say, news, hero: () => hero, turned: () => turned, unbar, kill, kinds, circuit, happening, arrive, R, hit: kill, hud }), { slowed: { get: () => slowed }, aim: { get: () => aim } });
