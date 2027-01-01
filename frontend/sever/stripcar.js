@@ -192,7 +192,7 @@ function shapeOf(kind) {
 }
 // How high the bonnet and the lid of the boot lie at this spot: a little bent, and the middle of the bonnet stands out between two lines that
 // run out before the nose.
-const brow = (S, x, z) => S.deck(z) + 0.004 + 0.02 * (1 - (x / 0.7) ** 2), lift = (S, x, z) => brow(S, x, z) + 0.012 * clamp((0.37 - abs(x)) / 0.07) * clamp((S.bonnet[1] - 0.02 - z) / 0.22);
+const brow = (S, x, z) => S.deck(z) + 0.004 + 0.02 * (1 - (x / (S.bonnet[2] + 0.005)) ** 2), lift = (S, x, z) => brow(S, x, z) + 0.012 * clamp((0.37 - abs(x)) / 0.07) * clamp((S.bonnet[1] - 0.02 - z) / 0.22);
 const ACROSS = [-1, -0.86, -0.7, -0.53, -0.425, -0.3, -0.15, 0, 0.15, 0.3, 0.425, 0.53, 0.7, 0.86, 1];
 // How far its flank reaches out at this spot: pulled in below, a hard line along it, drawn out a little around the wheels.
 function reach(S, z, y) {
@@ -208,11 +208,14 @@ function seams(S, z0, z1) {
   for (const a of [S.ax, -S.ax]) { for (let i = 0; i <= m; i++) all.push(a - cos((i / m) * P) * ARCH); all.push(a - ARCH - 0.003, a + ARCH + 0.003); }
   return all.filter((z) => z >= z0 - 1e-6 && z <= z1 + 1e-6).sort((a, b) => a - b).filter((z, i, l) => !i || z - l[i - 1] > (far ? 0.0029 : 0.0025));
 }
+// Where a flank ends before and behind, at this height: it goes around the corner with the nose, which leans back above and below. more: how far
+// the shoulder leans back with it.
+function corner(S, y, more = 0) { const f = S.nose - 0.011 - 0.04 * clamp((0.33 - y) / 0.065) - more, b = S.tail + (S.van ? 0.029 : 0.011 + 0.026 * clamp((0.39 - y) / 0.03) + (S.truck ? 0 : more)); return (z) => min(f, max(b, z)); }
 // One flank between two places, s: 1 the side of the driver. inner: how far in the shoulder reaches. Three skins, so that the lines stay hard.
 function flank(S, z0, z1, s, inner = null) {
-  const zs = seams(S, z0, z1), out = [s, 0, 0], low = (far ? [0, 0.3, 1] : [0, 0.14, 0.34, 0.58, 0.8, 1]).map((t) => zs.map((z) => { const y = mix(archAt(S, z), LINE, t); return [s * reach(S, z, y), y, z]; })), high = (far ? [0, 1] : [0, 0.3, 0.65, 1]).map((t) => zs.map((z) => { const y = mix(LINE + 0.0005, S.top(z) - 0.03, t); return [s * (reach(S, z, y) - (t ? 0 : 0.005)), y, z]; }));
+  const zs = seams(S, z0, z1), out = [s, 0, 0], low = (far ? [0, 0.3, 1] : [0, 0.14, 0.34, 0.58, 0.8, 1]).map((t) => zs.map((z) => { const y = mix(archAt(S, z), LINE, t); return [s * reach(S, z, y), y, corner(S, y)(z)]; })), high = (far ? [0, 1] : [0, 0.3, 0.65, 1]).map((t) => zs.map((z) => { const y = mix(LINE + 0.0005, S.top(z) - 0.03, t); return [s * (reach(S, z, y) - (t ? 0 : 0.005)), y, corner(S, y, 0.008 * t)(z)]; }));
   const list = [sheet(low, out), sheet(high, out)];
-  if (inner) list.push(sheet([[0, -0.03], [0.008, -0.012], [0.026, -0.001]].map(([d, h]) => zs.map((z) => [s * (reach(S, z, S.top(z) - 0.03) - d), S.top(z) + h, z])).concat([zs.map((z) => [s * inner(z), S.top(z) + 0.003, z])]), [s * 0.4, 1, 0]));
+  if (inner) list.push(sheet([[0, -0.03, 0.008], [0.008, -0.012, 0.019], [0.026, -0.001, 0.036]].map(([d, h, e]) => zs.map((z) => [s * (reach(S, z, S.top(z) - 0.03) - d), S.top(z) + h, corner(S, 1, e)(z)])).concat([zs.map((z) => [s * inner(z), S.top(z) + 0.003, corner(S, 1, 0.036)(z)])]), [s * 0.4, 1, 0]));
   return list;
 }
 // More rust where the water stands: along the sill, and around the wheels.
@@ -252,7 +255,10 @@ function shell(f, top, glass, S, L, o, hex, after) {
   if (!van) f.add(soft(0.24, 0.13, 1.7, 0.04), 0x262422, L.cloth, [0, 0.33, 0.02]).add(box(0.96, 0.42, 0.03), 0x141312, L.dark, [0, 0.58, -1.02]);
   axles(f, S, L);
   // The nose: a skin with a soft edge, a dark band for lamps and grille, the bumper.
-  const w0 = S.wide(nose), face = (z0, way) => [...(way > 0 ? [[SILL + 0.03, -0.05], [0.33, -0.012]] : [[0.36, -0.03], [0.39, -0.006]]), [0.5, 0], [0.7, 0, 1], [0.76, -0.002, 1], [0, -0.006, 2, -0.02], [0, -0.016, 2, -0.006], [0, -0.038, 2, 0]].map(([y, d, k, h]) => seq(14, (t) => { const x = mix(-w0, w0, t) * 0.998, z = z0 + way * (d - 0.018 * (x / w0) ** 2 + 0.006); return [x, k > 1 ? brow(S, x, z) - 0.003 + h : k ? y + (S.deck(z0) - 0.81) : y, z]; }));
+  const w0 = S.wide(nose), face = (z0, way) => [...(way > 0 ? [[SILL + 0.03, -0.05], [0.33, -0.012]] : [[0.36, -0.03], [0.39, -0.006]]), [0.5, 0], [0.7, 0, 1], [0.76, -0.002, 1], [0, -0.006, 2, -0.02, 0.004], [0, -0.016, 2, -0.006, 0.015], [0, -0.036, 2, 0, 0.03]].map(([y, d, k, h, e]) => {
+    const up = S.deck(z0), yy = k ? y + up - 0.81 : y, q = k > 1 ? reach(S, z0, up - 0.03) - e : reach(S, z0, yy);
+    return seq(14, (t) => { const x = mix(-q, q, t), z = z0 + way * (d - 0.018 * (x / q) ** 2 + 0.006); return [x, k > 1 ? brow(S, x, z) - 0.003 + h : yy, z]; });
+  });
   f.add(sheet(face(nose, 1), [0, 0.2, 1]), hex, more(L.paint, 0.08));
   f.add(soft(w0 * 1.91, 0.205, 0.02, 0.008), 0x0a0b0b, L.dark, [0, ly, nose + 0.002]);
   for (const y of [ly - 0.101, ly + 0.102]) f.add(soft(w0 * 1.935, 0.014, 0.03, 0.005), CHROME, L.chrome, [0, y, nose + 0.01]);
@@ -369,7 +375,7 @@ function axles(f, S, L) {
     if (!far) for (let i = 0; i < 5; i++) f.add(ring(0.062, 0.0095, 16, 6), 0x3a4248, L.iron, [s * (tr - 0.168 - i * 0.004), 0.44 + i * 0.045, a], [E + 0.14, 0, 0]);
     for (const z of [a, -a]) {
       const x = s * (tr - 0.08), turn = [0, 0, -s * E];
-      f.add(lathe([[0.02, 0.07], [0.055, 0.07], [0.06, 0.05], [0.128, 0.046], [0.142, 0.036], [0.145, -0.02], [0.15, -0.03], [0.15, -0.045], [0.02, -0.045]], 26), IRON, more(L.iron, 0.18), [x, HUB, z], turn).add(rod(0.03, 0.04, 12), STEEL, L.steel, [s * (tr + 0.005), HUB, z], turn);
+      f.add(lathe([[0.02, -0.045], [0.15, -0.045], [0.15, -0.03], [0.145, -0.02], [0.142, 0.036], [0.128, 0.046], [0.06, 0.05], [0.055, 0.07], [0.02, 0.07]], 26), IRON, more(L.iron, 0.18), [x, HUB, z], turn).add(rod(0.03, 0.04, 12), STEEL, L.steel, [s * (tr + 0.005), HUB, z], turn);
       if (!far) for (let i = 0; i < 4; i++) { const t = (i / 4) * 2 * P + P / 4; f.add(rod(0.009, 0.05, 8), STEEL, more(L.steel, 0.1), [s * (tr - 0.01), HUB + cos(t) * STUD, z + sin(t) * STUD], turn); }
     }
   });
@@ -388,7 +394,7 @@ function bay(f, S, L, o, hex, after) {
     if (S.ax > b0) f.add(lathe([[0.1, 0], [0.095, 0.03], [0.05, 0.04], [0.03, 0.055], [0, 0.056]], 18), dark, wall, [s * 0.575, 0.76, S.ax]); if (S.ax > b0 && !far) for (let i = 0; i < 3; i++) f.add(rod(0.011, 0.018, 6), STEEL, L.steel, [s * 0.575 + cos(i * 2.1) * 0.066, 0.799, S.ax + sin(i * 2.1) * 0.066]);
   });
   // The brake and a bottle stay, and the loom of wires.
-  f.add(lathe([[0.04, 0.07], [0.1, 0.055], [0.108, 0.02], [0.108, -0.03], [0.09, -0.06]], 20), 0x1b1d1f, L.trim, [0.42, 0.735 + y0, b0 + 0.08], [E, 0, 0]).add(soft(0.05, 0.05, 0.13, 0.014), CAST, L.cast, [0.42, 0.745 + y0, b0 + 0.19]).add(soft(0.07, 0.05, 0.1, 0.014), o.burnt ? 0x2a211d : 0xd8d4c4, L.trim, [0.42, 0.79 + y0, b0 + 0.19]);
+  f.add(lathe([[0.09, -0.06], [0.108, -0.03], [0.108, 0.02], [0.1, 0.055], [0.04, 0.07], [0, 0.07]], 20), 0x1b1d1f, L.trim, [0.42, 0.735 + y0, b0 + 0.08], [E, 0, 0]).add(soft(0.05, 0.05, 0.13, 0.014), CAST, L.cast, [0.42, 0.745 + y0, b0 + 0.19]).add(soft(0.07, 0.05, 0.1, 0.014), o.burnt ? 0x2a211d : 0xd8d4c4, L.trim, [0.42, 0.79 + y0, b0 + 0.19]);
   if (!o.burnt) f.add(soft(0.13, 0.18, 0.15, 0.03), 0xcfd2c4, [0, 0.4, 0, L.dust], [bw - 0.165, 0.64, b1 - 0.19]).add(rod(0.026, 0.02, 12), 0x2458a0, L.trim, [bw - 0.165, 0.74, b1 - 0.19]);
   f.add(pipe([[bw - 0.055, 0.83 + y1, b0 + 0.05], [bw - 0.04, 0.835 + y1, m], [bw - 0.075, 0.81 + y1, b1 - 0.12]], 0.011, 6), BLACK, L.gum).add(pipe([[0.055 - bw, 0.83 + y0, b0 + 0.05], [-0.3, 0.85 + y0, b0 + 0.02], [0.3, 0.84 + y0, b0 + 0.02]], 0.012, 6), BLACK, L.gum);
   // Two arms that hold the engine.
@@ -410,7 +416,7 @@ function engine(S, L, o) {
   b.add(soft(0.205, 0.012, 0.49, 0.004), CAST, L.cast, [0, 0.04, 0]).add(rod(0.03, 0.026, 14), BLACK, L.trim, [0.0, 0.135, -0.1]).add(rod(0.032, 0.05, 14), BLACK, L.trim, [-0.15, -0.085, 0.19]).add(lathe([[0.03, 0], [0.034, 0.02], [0.02, 0.03]], 12), BLACK, L.trim, [-0.15, -0.06, 0.19]);
   for (let i = 0; i < 4; i++) { const Z = z(i); if (far) { b.add(box(0.07, 0.03, 0.03), 0xb0301e, L.trim, [-0.17, 0.05, Z]); continue; } b.add(rod(0.011, 0.05, 8), 0xe8e4d8, L.lens, [-0.125, 0.02, Z], [0, 0, 0.9]).add(rod(0.0155, 0.04, 8), BLACK, L.gum, [-0.152, 0.042, Z], [0, 0, 0.9]); if (!o.burnt) b.add(pipe([[-0.165, 0.052, Z], [-0.2, 0.085, Z], [-0.19, 0.075, mix(Z, 0.19, 0.6)], [-0.15 + (i - 1.5) * 0.012, -0.03, 0.19]], 0.0078, 6, 12), 0xb0301e, L.trim); }
   c.add(lathe([[0, -0.036], [0.125, -0.036], [0.135, -0.03], [0.137, 0.02], [0.13, 0.034], [0.05, 0.036], [0.045, 0.03], [0, 0.03]], 28), o.burnt ? 0x3a302a : 0xc06a22, more(L.paint, 0), [0.24, 0.13, -0.03]).add(rod(0.013, 0.02, 8), STEEL, L.steel, [0.24, 0.17, -0.03]).add(pipe([[0.24, 0.12, 0.1], [0.25, 0.12, 0.2], [0.28, 0.1, 0.28]], 0.03, 10), GUM, L.gum);
-  for (const [x, y, r] of [[0, -0.25, 0.07], [0, -0.05, 0.055], [0.2, -0.13, 0.04]]) d.add(lathe([[0.01, 0.012], [r * 0.9, 0.014], [r, 0.01], [r * 0.86, 0], [r, -0.01], [r * 0.9, -0.014], [0.01, -0.012]], 20), STEEL, L.steel, [x, y, 0.285], Z90);
+  for (const [x, y, r] of [[0, -0.25, 0.07], [0, -0.05, 0.055], [0.2, -0.13, 0.04]]) d.add(lathe([[0.01, -0.012], [r * 0.9, -0.014], [r, -0.01], [r * 0.86, 0], [r, 0.01], [r * 0.9, 0.014], [0.01, 0.012]], 20), STEEL, L.steel, [x, y, 0.285], Z90);
   if (!o.burnt) d.add(pipe([[-0.066, -0.25, 0.285], [-0.054, -0.05, 0.285], [0, 0.006, 0.285], [0.06, -0.02, 0.285], [0.22, -0.095, 0.285], [0.232, -0.15, 0.285], [0.05, -0.305, 0.285], [-0.04, -0.3, 0.285], [-0.066, -0.25, 0.285]], 0.0085, 6, 40), GUM, L.gum);
   d.add(rod(0.03, 0.05, 12), STEEL, L.steel, [0, -0.05, 0.315], Z90); for (let i = 0; i < 5; i++) { const t = (i / 5) * 2 * P + 0.3; d.add(soft(0.055, 0.13, 0.006, 0.002), o.burnt ? 0x2a2320 : 0xc8b23c, more(L.paint, 0), [sin(t) * 0.095, -0.05 + cos(t) * 0.095, 0.325], [0, 0.5, -t]); }
   return [b, c, d, a];
@@ -592,6 +598,7 @@ export function stripCar(c, st, { plain = false } = {}) {
   let hex = o.hex;
   if (burnt) hex = 0x33261f; else if (hex === undefined) { const live = { roof: new Batch(), ground: new Batch(), hex: PAINTS[0] }; for (const b of [live.roof, live.ground]) b.at(0, 0); try { apart(c.seed || 1, () => { const b = new Batch(); b.at(0, 0); plainCar(b, { ...o, live }); }); } catch { /* Without its pictures it gets the first colour. */ } hex = live.hex; }
   const L = looksOf(burnt ? 0.56 : (o.old ? 0.52 : 0.36) + r() * 0.1, burnt ? 0.35 : 0.62 + r() * 0.2), skin = skinOf(seed), glassy = glassOf(seed), root = new T.Group(), body = new T.Group(), spots = placesOf(S, o), parts = {};
+  if (burnt) L.chrome = [0.6, 0.4, 0.66, L.dust];
   // A part that is rusty looks like it, and one that has rusted fast is nothing else any more.
   const lookOf = (id) => { const k = plan.state[id]; if (!k) return L; const n = k > 1 ? 0.62 : 0.17, q = looksOf(clamp(L.rust + n, 0, 0.99), L.dust * (k > 1 ? 0.5 : 0.9)); if (k > 1) for (const v of Object.values(q)) if (Array.isArray(v) && v !== q.cloth) v[2] = max(v[2], v === q.gum || v === q.trim || v === q.lens ? 0.62 : 0.86); return q; };
   const draw = (id) => { const { kind: k } = SPOTS[id]; return k === "door" ? door(S, lookOf(id), o, hex, id === "d0" ? 1 : -1) : DRAW[k](S, lookOf(id), o, hex); };
@@ -603,7 +610,7 @@ export function stripCar(c, st, { plain = false } = {}) {
   // ---------- how it stands ----------
   // Without a wheel it lies on its hub, and the corner opposite comes up a little.
   const lie = (id) => (off(id) ? -0.178 : o.flat ? -0.06 : 0);
-  const stand = () => { const [a, b, d, e] = ["w0", "w1", "w2", "w3"].map(lie), one = [a, b, d, e].filter((v) => v < -0.1).length === 1 ? 1.28 : 1; return { y: (a + b + d + e) / 4, x: -(((a + b) / 2 - (d + e) / 2) / (2 * S.ax)) * one + (o.tilt || 0) * 0.5, z: ((a + d) / 2 - (b + e) / 2) / 1.44 * one + (o.roll || 0) * 0.5 }; };
+  const stand = () => { const [a, b, d, e] = ["w0", "w1", "w2", "w3"].map(lie), one = [a, b, d, e].filter((v) => v < -0.1).length === 1 ? 1.28 : 1; return { y: (a + b + d + e) / 4, x: -(((a + b) / 2 - (d + e) / 2) / (2 * S.ax)) * one + (o.tilt || 0) * 0.5, z: ((a + d) / 2 - (b + e) / 2) / (S.tr * 2 - 0.08) * one + (o.roll || 0) * 0.5 }; };
   const set = (q) => { body.position.y = q.y; body.rotation.set(q.x, 0, q.z, "YXZ"); };
   set(stand());
   body.updateMatrix();
@@ -630,7 +637,8 @@ export function stripCar(c, st, { plain = false } = {}) {
   if (roof) body.add(roof);
   if (panes) body.add(panes);
   // What is written on its doors, and the leaves on it, are pictures of the big drawing.
-  if (!c.thing) decals(S, o, body, parts, burnt, off);
+  const soot = c.thing ? null : decals(c.m || MEASURES[kind], S, o, root, body, parts, burnt, off);
+  if (soot && !plain) root.add(soot);
 
   // ---------- its nuts ----------
   let nuts = null;
@@ -645,7 +653,7 @@ export function stripCar(c, st, { plain = false } = {}) {
 
   // ---------- what the rules of the cars take in their hands ----------
   const { hw } = MEASURES[kind], x = hw - 0.04, lids = burnt || S.truck ? [] : bootLids(S, L, skin, hex, body), d = parts.d0;
-  const u = { kind, body, roof: [roof, panes].filter(Boolean), rims: ["w0", "w1", "w2", "w3"].map((id) => parts[id]?.g).filter(Boolean), lids, door: d ? { j: d.g, gap: null, open: -1.05, rest: o.open ? -0.95 : 0 } : null, soot: null, lamps: ["l0", "l1"].filter((id) => !off(id)).map((id) => spots[id].pin), nose: S.nose + 0.05, seat: S.van ? [0.42, 0.86, 1.02] : [0.36, 0.5, 0.06] };
+  const u = { kind, body, roof: [roof, panes].filter(Boolean), rims: ["w0", "w1", "w2", "w3"].map((id) => parts[id]?.g).filter(Boolean), lids, door: d ? { j: d.g, gap: null, open: -1.05, rest: o.open ? -0.95 : 0 } : null, soot: plain ? soot : null, lamps: ["l0", "l1"].filter((id) => !off(id)).map((id) => spots[id].pin), nose: S.nose + 0.05, seat: S.van ? [0.42, 0.86, 1.02] : [0.36, 0.5, 0.06] };
   root.userData = u;
   root.name = "strip";
   return Object.assign(root, { strip: { S, L, hex, spots, parts, nuts, left, lie, body, skin, glass: glassy, stand, set, off, x, up, panes, roof, dispose() { root.traverse((m) => { if (m.isMesh) m.geometry.dispose(); }); skin.dispose(); glassy.dispose(); } } });
@@ -662,13 +670,16 @@ function bootLids(S, L, skin, hex, body) {
   b.add(box(1.31, 0.012, 0.5), BLACK, [0, 0, 0, 0], [0, 0.945, -1.79]);
   return [make([0, 0.93, -1.53], "x", 1.15, a, b)];
 }
-// Words on its doors and dry leaves on its roof, as the big drawing has them. What is on a door goes with it.
-function decals(S, o, body, parts, burnt, off) {
-  const on = (to, draw, at) => { const b = new Batch(); b.name = "car"; b.at(0, 0); draw(b); const g = b.mesh(); if (at) g.position.set(-at.x, -at.y, -at.z); to.add(g); return g; };
+// Words on its doors and dry leaves on its roof, as the big drawing has them. What is on a door goes with it. Under it the ground is dark, and
+// black around one that has burnt: that stays where it is, whoever pushes the car away.
+function decals({ hw, hd }, S, o, root, body, parts, burnt, off) {
+  const on = (to, draw, at) => { const b = new Batch(); b.name = "car"; b.at(0, 0); draw(b); const g = b.mesh(); if (at) g.position.set(-at.x, -at.y, -at.z); to?.add(g); return g; };
   try {
+    on(root, (b) => b.shade(hw * 2, hd * 2, 0.5));
     const z = (S.bonnet[0] + S.bonnet[1]) / 2, lid = parts.hood;
     if (!burnt && o.leaves !== 0) { on(body, (b) => b.mark("leavesA", 0xffffff, 0.05, S.van ? -0.6 : -0.32, 1.1, 1.1, 2, 0.95, S.roof + 0.053)); if (!off("hood")) on(lid?.g || body, (b) => b.mark("leavesB", 0xffffff, -0.1, z - 0.08, 0.7, 0.5, 1, 0.9, brow(S, 0, z) + 0.02), lid?.g.position); }
     if (o.side && S.van) on(body, (b) => { for (const s of [-1, 1]) b.sign(o.side, s * 0.955, 0.86, -0.72, 1.6, undefined, (s * P) / 2); });
     else if (o.side) for (const [id, s] of [["d0", 1], ["d1", -1]]) if (!off(id)) on(parts[id]?.g || body, (b) => b.sign(o.side, s * (reach(S, 0.2, 0.6) + 0.006), 0.42, 0.235, 0.98, undefined, (s * P) / 2), parts[id]?.g.position);
-  } catch { /* A place without these pictures. */ }
+    return burnt ? on(null, (b) => b.mark("soot", 0xffffff, 0, 0, 3.6, 5.4, 0, 0.9, 0.009)) : null;
+  } catch { return null; /* A place without these pictures. */ }
 }

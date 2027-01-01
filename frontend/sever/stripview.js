@@ -27,15 +27,16 @@ const FOV = 30, LOW = 0.05, HIGH = 0.62, DOWN = 0.85, UP = 0.36, FLED = 0.16;
 const TURN = 5.5, STIFF = 0.2, TOOTH = 0.4, HOP = 0.14;
 // So far he pulls on the glass until something comes free, and that takes at least so long.
 const PULL = 84, HEAVE = 0.44;
-// From so far away he notices somebody who is after him.
-const WATCH = 9;
+// From so far away he notices somebody who is after him. So far apart two rings are on the glass.
+const WATCH = 9, APART = 38;
 
 // g: the helpers of game.js, and { R, lamp, live(dt): the world goes on, hide(on): what belongs to the other picture, art(k), give(k, n): what
 // found no room, took(k, n), lay(list, at), panel(), cars }.
 export function createStrip(g) {
   const { s } = g;
   let on = null;
-  const at = (c, u, v) => v > c.m.hd - 0.35 || (abs(u) > c.m.hw - 0.15 && abs(abs(v) - c.m.axle) < 0.62);
+  // At its nose or at a wheel. What does not roll any more is there for nothing else, whichever side he stands on.
+  const at = (c, u, v) => v > c.m.hd - 0.35 || (abs(u) > c.m.hw - 0.15 && (abs(abs(v) - c.m.axle) < 0.62 || !strip.rolls(s, c)));
   // What his hand means here: "strip", "none" when he lacks the wrench, or nothing.
   const means = (c) => { const [u, v] = seen(c, s); return !strip.can(s, c) || strip.stripped(s, c) || !at(c, u, v) || g.hunted(strip.THROAT) ? "" : strip.wrench(s) ? "strip" : "none"; };
   function open(c) {
@@ -80,10 +81,14 @@ export function createStrip(g) {
     el.id = "strip";
     el.innerHTML = '<i class="edge l"></i><i class="edge r"></i><i class="edge t"></i><i class="edge b"></i><div class="spots"></div><div class="gauge" hidden><i></i></div><header><h1></h1><small></small></header><section class="bag"><p>' + glyph("pack") + '</p><div class="cells"></div></section><div class="way" hidden><i></i>' + glyph("hand") + '</div><p class="said" role="status"></p><b class="won" hidden></b><button class="back" data-r="back" aria-label="Назад" hidden>' + glyph("next") + '</button><button class="shut" data-r="shut" aria-label="Закрыть">' + glyph("close") + "</button>";
     const $ = (q) => el.querySelector(q), line = $(".said"), cells = $(".cells"), bag = $(".bag"), wayOf = $(".way"), gauge = $(".gauge"), won = $(".won"), edges = [..."lrtb"].map((k) => $(".edge." + k));
-    let told = 0;
-    const say = (text, sec = 2.2, bad = false) => { line.textContent = text; line.className = "said on" + (bad ? " bad" : ""); told = sec; };
+    // lesson: the line on the glass teaches him something, and is wiped off as soon as he does something else.
+    let told = 0, lesson = false;
+    const say = (text, sec = 2.2, bad = false) => { line.textContent = text; line.className = "said on" + (bad ? " bad" : ""); told = sec; lesson = false; };
     // What he has to know is said once in his life, after that he sees it.
-    const once = (k, text, sec) => { const key = "hint:strip:" + k; if (s.count[key]) return; s.count[key] = 1; say(text, sec); };
+    const once = (k, text, sec) => { const key = "hint:strip:" + k; if (s.count[key]) return; s.count[key] = 1; say(text, sec); lesson = true; };
+    const wipe = () => { if (lesson) told = min(told, 0.02); };
+    // So often he has done this with his own hand: after that the hand on the glass waits before it shows him how.
+    const did = (k) => { const key = "hint:strip:did:" + k; if ((s.count[key] || 0) < 9) s.count[key] = (s.count[key] || 0) + 1; };
     const again = (e, name) => { if (e) { e.classList.remove(name); void e.offsetWidth; e.classList.add(name); } };
     function head() {
       const all = Object.keys(SPOTS).filter((k) => k !== "lid" && (parts[k] || strip.gone(st, k)) && !strip.fast(c, st, k)), n = all.filter((k) => strip.gone(st, k)).length;
@@ -140,11 +145,17 @@ export function createStrip(g) {
       for (const m of [dust.m, glow.m]) m.material.uniforms.high.value = (H * R.getPixelRatio()) / tan((FOV * P) / 360);
       size = W + "x" + H;
     }
-    // As far away that all of it fits beside his backpack, whichever side he looks at.
-    const reach = () => { const wide = abs(sin(eye.yaw)) * hd * 2.1 + abs(cos(eye.yaw)) * hw * 2; return max(5.1, (wide * 1.13 * H) / (2 * tan((FOV * P) / 360) * free.w) + abs(cos(eye.yaw)) * 0.9); };
+    // As far away that all of it fits beside his backpack, whichever side he looks at: its eight corners are asked.
+    const S = car.strip.S, high = (S.nose - S.tail) / 2, mid = S.van ? 0.94 : 0.64, half = tan((FOV * P) / 360);
+    function reach() {
+      const a = sin(eye.yaw), b = cos(eye.yaw), e = sin(eye.pitch), f = cos(eye.pitch);
+      let d = 5.1;
+      for (const x of [-hw, hw]) for (const z of [-high, high]) for (const y of [0.1 - mid, S.roof - mid]) { const to = x * a + z * b, deep = y * e + to * f; d = max(d, deep + (abs(x * b - z * a) * H * 1.03) / (half * free.w), deep + (abs(y * f - to * e) * 1.06) / half); }
+      return d;
+    }
     const inWorld = (id, p) => (spots[id].ground ? car : body).localToWorld(v3.set(...p)).clone();
     function goal() {
-      if (!focus) return { at: car.localToWorld(V(0, c.kind === "van" ? 0.86 : 0.6, 0)), az: c.rot + eye.yaw, el: eye.pitch, d: reach() };
+      if (!focus) return { at: car.localToWorld(V(0, mid, 0)), az: c.rot + eye.yaw, el: eye.pitch, d: reach() };
       const p = spots[focus], to = inWorld(focus, p.at), q = phase === "nuts" && now ? nutAt(now) : null;
       // With every nut he moves on a little, so that it lies in the middle under his finger.
       if (q) to.lerp(q, 0.72);
@@ -232,16 +243,21 @@ export function createStrip(g) {
       for (const id of Object.keys(SPOTS)) {
         let q = rings.get(id);
         if (!list.includes(id)) { if (q?.a > 0) { q.a = max(0, q.a - dt * 7); q.e.style.opacity = q.a; if (!q.a) q.e.hidden = true; } continue; }
-        if (!q) { const e = document.createElement("div"); e.className = "spot"; e.dataset.id = id; e.innerHTML = "<i></i>"; spotsEl.append(e); rings.set(id, (q = { id, e, a: 0, x: 0, y: 0 })); }
+        if (!q) { const e = document.createElement("div"); e.className = "spot"; e.dataset.id = id; e.innerHTML = "<i></i>"; spotsEl.append(e); rings.set(id, (q = { id, e, a: 0, x: 0, y: 0, dx: 0, dy: 0 })); }
         const p = spots[id], to = markAt(id), w = v2.set(...p.way).normalize().transformDirection(car.matrixWorld).dot(v.subVectors(cam.position, to).normalize()), [x, y] = pixels(to), want = w > 0.16 && x > edge + 6 && x < W - 4 && y > 4 && y < H - 4 ? clamp((w - 0.16) * 5) : 0;
         q.a += (want - q.a) * min(1, dt * 10);
-        q.on = want > 0.3; q.x = x; q.y = y;
+        if (want > 0.3 && !q.on) q.dx = q.dy = 0;
+        q.on = want > 0.3; q.px = x; q.py = y; q.x = x + q.dx; q.y = y + q.dy;
         q.e.hidden = q.a < 0.02;
         q.e.className = "spot" + (strip.fast(c, st, id) ? " fast" : strip.rusty(c, st, id) ? " rust" : "") + (id === "lid" ? " open" : "") + (q.no > 0 ? " no" : "");
         if (q.no > 0) q.no -= dt;
         q.e.style.opacity = q.a.toFixed(2);
-        q.e.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)";
+        q.e.style.transform = "translate(" + q.x.toFixed(1) + "px," + q.y.toFixed(1) + "px)";
       }
+      // Two that would lie on top of each other make room, so that a thumb finds each of them.
+      const seen1 = [...rings.values()].filter((q) => q.on), want = seen1.map((q) => [q.px, q.py]);
+      for (let n = 0; n < 5; n++) for (let i = 0; i < want.length; i++) for (let j = 0; j < i; j++) { const [a, b] = [want[i], want[j]], dx = a[0] - b[0], dy = a[1] - b[1], d = hypot(dx, dy) || 1, k = (APART - d) / 2; if (k > 0) { a[0] += (dx / d) * k; a[1] += (dy / d) * k; b[0] -= (dx / d) * k; b[1] -= (dy / d) * k; } }
+      seen1.forEach((q, i) => { const k = min(1, dt * 9); q.dx += (want[i][0] - q.px - q.dx) * k; q.dy += (want[i][1] - q.py - q.dy) * k; });
     }
     // The bonnet has its ring where its edge is, whether it is open or not.
     const markAt = (id) => inWorld(id, spots[id].mark);
@@ -310,7 +326,7 @@ export function createStrip(g) {
     // What there is to be done here now.
     function next() {
       const id = focus, { nuts: n, kind } = SPOTS[id];
-      pullOf = null; ratchet = null; told = min(told, 0.02);
+      pullOf = null; ratchet = null; wipe();
       if (kind === "lid") { phase = "pull"; wrench.want = 0; once("open", SAYS.open, 3); return; }
       if (strip.rusty(c, st, id)) { phase = "hit"; strikeAt = -1; wrench.want = 1; now = null; once("hit", SAYS.hit, 3); return; }
       const list = rest1(id);
@@ -333,6 +349,7 @@ export function createStrip(g) {
       eye.yaw = abs(near(eye.yaw, a)) > 0.9 ? a : mix(eye.yaw, eye.yaw + near(eye.yaw, a), 0.6);
       eye.pitch = clamp(SPOTS[id].after === "lid" || id === "lid" ? 0.5 : eye.pitch, LOW, HIGH); eye.w = eye.p = 0;
       focus = ""; now = null; phase = "round"; wrench.want = 0; strikeAt = -1; pullOf = null; turned = 0.6;
+      wipe();
       head();
       if (!strip.rest(c, st).length) through();
     }
@@ -346,6 +363,7 @@ export function createStrip(g) {
     function struck() {
       const id = focus, list = rest1(id);
       strip.strike(st, id);
+      did("hit");
       for (const q of list) { q.shed = 0.7; const p = nutAt(q), n = nutWay(q); sparks(p, 9, 1.5, n); flakes(p, 16, 1.5, 0.03); puff(p, 2, 0.5, 0.03); }
       g.play("strip-hit");
       jolt(1.5);
@@ -403,6 +421,7 @@ export function createStrip(g) {
       if (q.u >= 1) offNut(q);
     }
     function offNut(q) {
+      did("nuts");
       const list = strip.nut(c, st, q.id) || [], p = nutAt(q), n = nutWay(q), left1 = rest1(q.id).length - 1, all = SPOTS[q.id].nuts;
       q.hidden = true; nuts.draw(q);
       g.play("strip-nut", 0.85, 1 - left1 / all);
@@ -445,6 +464,7 @@ export function createStrip(g) {
     // The bonnet stands open, and all of the engine lies before him.
     function lift() {
       st.n.lid = OFF;
+      did("pull");
       fresh = true;
       swing("lid", spots.lid.swing, 0.5);
       g.play("strip-lid");
@@ -459,6 +479,7 @@ export function createStrip(g) {
     function comes() {
       const id = focus, part = parts[id], p = spots[id], at1 = inWorld(id, p.at), list = strip.take(c, st, id) || [], x = pullOf.x ?? free.x, y = pullOf.y ?? free.y;
       phase = "free"; pullOf = null;
+      did("pull");
       spend(COST.part);
       fresh = true;
       const fly = pocket(list, at1);
@@ -564,7 +585,7 @@ export function createStrip(g) {
       phase = "won"; wonAt = 0;
       g.play("strip-done");
       g.noted?.("strip");
-      later(0.3, () => { won.textContent = SAYS.done; won.hidden = false; });
+      later(0.3, () => { told = 0; line.className = "said"; won.textContent = SAYS.done; won.hidden = false; });
       eye.pitch = 0.26; eye.w = 0;
     }
 
@@ -588,7 +609,7 @@ export function createStrip(g) {
     // ---------- the way is shown ----------
     function hints(dt) {
       if (!finger) idle += dt;
-      const first1 = !(s.count["hint:strip:done:" + phase] > 1), wait = first1 ? 0.25 : 1.5, show1 = !over && idle > wait && look.d < 2.4 && (phase === "nuts" || phase === "hit" || phase === "pull");
+      const wait = s.count["hint:strip:did:" + phase] > 2 ? 1.5 : 0.25, show1 = !over && idle > wait && look.d < 2.4 && (phase === "nuts" || phase === "hit" || phase === "pull");
       wayOf.hidden = !show1;
       gauge.hidden = !(phase === "nuts" && now && now.u > 0.01 && !now.hidden && hop >= 1);
       if (!gauge.hidden) { const [x, y] = pixels(nutAt(now)); gauge.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)"; gauge.style.setProperty("--r", round((now.r * 1.75 * H) / (2 * tan((FOV * P) / 360) * look.d) + 7) + "px"); gauge.style.setProperty("--u", now.u.toFixed(3)); }
@@ -735,7 +756,7 @@ export function createStrip(g) {
     g.play("strip-open");
     frame1(0.0001);
     g.save();
-    if (!s.count["hint:strip:first"]) later(DOWN + 0.2, () => once("first", SAYS.first, 2.6));
+    if (!s.count["hint:strip:first"]) later(DOWN + 0.2, () => phase === "round" && once("first", SAYS.first, 2.6));
     return {
       c, st, car, cam, eye, el, took: performance.now() - start, go, back, shut, paint, step: frame1, pixels,
       // real: the world goes on first, and then he looks at it again.
