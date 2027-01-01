@@ -2,6 +2,7 @@
 // somebody and what can be shot through is laid out in world.js, and it is the same in both looks.
 import * as T from "three";
 import { FACES, Kit, ball, box, cone, cyl, dispose, torus, floorPiece, houseWall, human } from "./models.js";
+import { living } from "./folk3d.js";
 import { apart, rand } from "./dice.js";
 
 const P = Math.PI, H = 1.95, STEP = 0.278, ROWS = 7;
@@ -327,6 +328,6 @@ export function createViews(shoot, cam) {
     house(grade, mended) { const id = "house" + grade + mended; return seen[id] || take(id, model(grade, mended), 640, 640, from(10, 0.15, -6.5, 37.4)); },
     manor() { return seen.manor || take("manor", model(1), 200, 200, from(10, 0.15, -6.5, 38)); },
     pump() { return seen.pump || take("pump", drawn([{ x: 0, z: 0, draw: (q) => pump(q, true) }]), 200, 200, () => { cam.position.set(3.2, 4.3, 5.6); cam.lookAt(0, 0.78, 0); }); },
-    face(k) { return seen["face" + k] || take("face" + k, human(FACES[k]).g, 200, 200, () => { cam.position.set(0.5, 1.72, 2.1); cam.lookAt(0, 1.52, 0); }); },
+    face(k) { return seen["face" + k] || take("face" + k, (living(FACES[k]) || human(FACES[k])).g, 200, 200, () => { cam.position.set(0.5, 1.72, 2.1); cam.lookAt(0, 1.52, 0); }); },
   };
 }

@@ -9,6 +9,7 @@ import { BEAT, BREATH, EAR, EMPTY, FIRST, GUESTS, HAND, OVER, SAYS, SHY, bag, kn
 import { BOXES, ROOMS, boxOf, boxesIn, bunk, doorAt, doorOf } from "./rooms.js";
 import { belongings, boards, flames, latch, picture, rucksack, sleeper } from "./bunk.js";
 import { pose } from "./models.js";
+import { rest } from "./folk3d.js";
 import { long } from "./bubble.js";
 import { once } from "./haul.js";
 import { more } from "./sound.js";
@@ -319,6 +320,7 @@ export function createKnocks(g) {
     m.high = max(ground, m.high - dt * 1.8);
     if (ground > m.high) m.high = ground;
     pose(m.rig, { phase: m.phase, move: m.move, idle: m.idle, crouch: 0 });
+    rest(m.rig, m.idle, 1 - m.move * 8, { taken: true });
     // He lifts his hand to say thank you.
     if (m.step === "talk") { m.rig.arms[1].up.rotation.set(-0.9, 0, 0.25); m.rig.arms[1].low.rotation.x = -1.5 + sin(m.idle * 5) * 0.12; }
     m.g.position.set(m.x, m.high, m.z);

@@ -265,3 +265,5 @@ const berets = [
 ];
 
 export const PIECES = [...jacket, ...flight, ...jeans, ...pads, ...boots, ...berets];
+// What a tailor needs, for whoever else is dressed here: plain.js.
+export { BACK, CORNER, FRONT, SIDE, TOP, add, arm, bonesCoat, box, buckle, cuff, follows, girdle, lady, led, onto, shoe, strip };
