@@ -2,6 +2,7 @@
 // run along beside him, get hold of him and are dragged along, and how they are torn off. What happens is said by chase.js, here it only gets a body.
 // He himself: behind.js, the road around it: fog.js, mob.js lends the bodies.
 import * as T from "three";
+import { U } from "./batch.js";
 import { stance } from "./brood.js";
 import { HOLD, LEAP, scraper } from "./chase.js";
 import { hold } from "./grasp.js";
@@ -86,10 +87,13 @@ function createSign(scene) {
   };
 }
 
+// What flies when somebody is torn off there: two colours, how many pieces, how large, and how much longer than wide.
+const PIECES = { tree: [0x55683a, 0x6a4a30, 30, 0.07, 3.5], bale: [0xe0c070, 0xb8944a, 34, 0.05, 5], crates: [0xb88c58, 0x7a5a38, 22, 0.06, 6], pallets: [0xb88c58, 0x7a5a38, 22, 0.06, 6], pole: [0x8a6a48, 0x5a4430, 18, 0.05, 6], rock: [0x9a9488, 0x6a645a, 20, 0.09, 1], drum: [0x9a5a34, 0x5a5550, 18, 0.06, 2], box: [0x8a8f92, 0xa86a40, 18, 0.06, 2] };
+
 // ---------- all of it ----------
 // out: he himself on what he rides, see behind.js.
 export function createRide({ scene, cam, feel, out, mild = false, play = () => {} }) {
-  const { bits } = out, crows = createCrows(scene, mild ? 8 : 13), wind = createWind(cam, mild ? 9 : 16), post = createSign(scene);
+  const { bits, puffs } = out, stir = U.stir.value[0], crows = createCrows(scene, mild ? 8 : 13), wind = createWind(cam, mild ? 9 : 16), post = createSign(scene);
   let mob = null, watcher = null, wolves = null, rush = 0;
   // ---------- the bodies ----------
   const away = new T.Vector3();
@@ -100,6 +104,8 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
     if (f.state === "down" && b.upon) { const e = ease(b.sunk = min(1, b.sunk + dt * 3.2)); g.position.y = 0.1 * e; g.rotation.set(-0.5 * e, b.yaw, 1.45 * e * (f.side || 1)); J(TORSO, 0.3); J(HEAD, -0.3, 0, 0.3); J(UP0, -0.9, 0, -0.5); J(LOW0, -0.4); J(UP1, -0.9, 0, 0.5); J(LOW1, -0.4); follow(b, min(1, dt * 9)); return true; }
     if (f.state === "down" && did !== "smash") return false;
     b.idle += dt;
+    // dx, dz: where he is beside the hero. A body that was somebody else before begins anew.
+    if (b.who !== f) { b.who = f; b.dx = -dx; b.dz = -dz; b.dy = b.home = 0; }
     // He lies there, and this one is over him.
     if (did === "pin" || run.held?.id === f.id || run.taken === f.id) { over(b, run, dt, now); return true; }
     const v = hypot(f.vx, f.vz), t = f.t, [L, R] = r.arms, near = f.side;
@@ -109,8 +115,11 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
       const u = did === "aim" ? min(1, t / LEAP.sign) : did === "pounce" ? min(1, t / LEAP.air) : 0.5;
       b.yaw += clamp(atan2(sin(atan2(dx, max(0.5, dz)) - b.yaw), cos(atan2(dx, max(0.5, dz)) - b.yaw)), -dt * 9, dt * 9);
       stance("leaper", r, { do: { aim: "coil", pounce: "leap", sprawl: "lie" }[did] || "", u, idle: b.idle, phase: b.phase, move: 0 });
-      g.position.set(x, did === "pounce" ? 1.25 * sin(P * min(1, u * 0.92)) : 0, z);
+      // Whoever will land on the motorcycle flies over it, on to the seat behind him.
+      b.home += ((feel.engine && did === "pounce" && c.beside[f.side] === f ? 1 : 0) - b.home) * min(1, dt * 7);
+      g.position.set(x, did === "pounce" ? mix(1.25, 1.9, b.home) * sin(P * min(1, u * mix(0.92, 0.74, b.home))) : 0, mix(z, 0.7 - run.m, b.home * u));
       g.rotation.set(did === "pounce" ? -0.25 : 0, b.yaw, 0);
+      b.dx = -dx; b.dy = g.position.y; b.dz = g.position.z + run.m;
       return true;
     }
     if (did === "stand" || did === "halt") {
@@ -191,8 +200,8 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
       }
     }
     // Whoever is at him moves with him: from one hold to the next without a jump.
-    if (did === "reach" || did === "hang" || did === "ride") { const e = min(1, dt * 11); b.dx += (x - run.x - b.dx) * e; b.dz += (z + run.m - b.dz) * e; x = run.x + b.dx; z = b.dz - run.m; }
-    else { b.dx = x - run.x; b.dz = z + run.m; }
+    if (did === "reach" || did === "hang" || did === "ride") { const e = min(1, dt * 11); b.dx += (x - run.x - b.dx) * e; b.dy += (y - b.dy) * e; b.dz += (z + run.m - b.dz) * e; x = run.x + b.dx; y = b.dy; z = b.dz - run.m; }
+    else { b.dx = x - run.x; b.dy = y; b.dz = z + run.m; }
     b.yaw += atan2(sin(yaw - b.yaw), cos(yaw - b.yaw)) * min(1, dt * turn);
     follow(b, k);
     b.x = f.x;
@@ -301,19 +310,22 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
       post.move(run, to ? to.side : 0, now);
       // Towards the end sparks come from whatever scrapes along the ground.
       if (hang && abs(c.tilt) > 0.68 && random() < dt * 70) { const s = sign(c.tilt); for (let i = 0; i < 2; i++) bits.add(run.x + s * (0.5 + random() * 0.2), 0.06, -run.m + 0.1 + random() * 0.4, s * (0.6 + random() * 1.6), 1.2 + random() * 2, -(3 + random() * 4) * v, 0.03, random() < 0.5 ? 0xffd27a : 0xff8a2a, 0.3 + random() * 0.25, 2.6); }
+      stir.w = max(0, stir.w - dt * 1.6);
       sights(run, dt, now);
     },
     // ---------- what happens ----------
     // One has got hold of him: he is shaken.
     grip() { out.jerk(); },
-    // Torn off at something high: boards, rust or needles fly.
+    // Torn off at something high: needles, boards, rust or stone fly, and what has leaves shakes them.
     wreck(f, o) {
+      const [a, b2, many, size, long] = PIECES[o.k] || PIECES.box, x = mix(f.x, o.x, 0.4), z = -f.z;
       out.jerk();
-      const hex = { tree: [0x4a5a34, 0x6a4a30], bale: [0xd8b868, 0xb8944a], crates: [0xa88050, 0x7a5a38], rock: [0x8a8478, 0x6a645a], drum: [0x9a5a34, 0x5a5550], pole: [0x7a5c40, 0x5a4430] }[o.k] || [0x8a8f92, 0xa86a40];
-      for (let i = 0; i < 22; i++) bits.add(f.x + (random() - 0.5) * 0.8, 0.5 + random() * 1.3, -f.z, (random() - 0.5) * 5, 1 + random() * 3.4, -(2 + random() * 8), 0.016 + random() * 0.034, hex[i % 2], 0.9, i % 3 ? 0.4 : 1);
-      if (["wreck", "box", "drum", "tub", "crates"].includes(o.k)) for (let i = 0; i < 12; i++) bits.add(f.x, 0.8 + random() * 0.6, -f.z, (random() - 0.5) * 4, 1 + random() * 3, -(6 + random() * 7), 0.02, random() < 0.5 ? 0xffe0a0 : 0xff9a3a, 0.4, 2.4);
+      for (let i = 0; i < many; i++) bits.add(x + (random() - 0.5) * 0.7, 0.5 + random() * 1.4, z, (random() - 0.5) * 6.5, 1.2 + random() * 4, 1.5 - random() * 9, size * (0.5 + random()), i % 2 ? a : b2, 1, i % 3 ? long : 1);
+      for (let i = 0; i < 7; i++) puffs.add(x + (random() - 0.5) * 0.6, 0.4 + i * 0.22, z + 0.1, (random() - 0.5) * 3.4, 0.5 + random(), -3 - random() * 3, 0.5, 2.6, a, 0.8, 0.6);
+      if (["wreck", "box", "drum", "tub"].includes(o.k)) for (let i = 0; i < 14; i++) bits.add(x, 0.8 + random() * 0.6, z, (random() - 0.5) * 6, 1 + random() * 3.4, -(3 + random() * 7), 0.035, random() < 0.5 ? 0xffe0a0 : 0xff9a3a, 0.45, 2.6);
+      if (o.k === "tree") { stir.set(o.x, -o.z, 3.4, 1.6); }
     },
-    clear() { crows.clear(); wind.clear(); post.clear(); for (const m of darker.values()) m.dispose(); if (watcher) scene.remove(watcher.r.g); },
+    clear() { stir.w = 0; crows.clear(); wind.clear(); post.clear(); for (const m of darker.values()) m.dispose(); if (watcher) scene.remove(watcher.r.g); },
   };
 
   // ---------- between two of them ----------

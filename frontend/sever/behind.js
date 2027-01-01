@@ -8,6 +8,7 @@ import { hold } from "./grasp.js";
 import { dispose, item } from "./models.js";
 import { mount, moves, sit } from "./mounts.js";
 import { jolt } from "./people3d.js";
+import { flames, ray } from "./rideglow.js";
 import { createBits, createPuffs } from "./spray.js";
 
 const P = Math.PI, { sin, cos, abs, min, max, sign, atan2, hypot, random } = Math, clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ease = (t) => { const v = clamp(t); return v * v * (3 - 2 * v); };
@@ -15,23 +16,9 @@ const P = Math.PI, { sin, cos, abs, min, max, sign, atan2, hypot, random } = Mat
 const BEND = { bike: 0.4, moto: 0.52 }, LEANS = 0.74;
 const A = new T.Vector3(), B = new T.Vector3(), DOWN = new T.Vector3(0, -1, 0), FAR = new T.Vector3();
 
-// The light of the motorcycle: it lies on the way before it, narrow at the lamp, wide and pale where it ends. strong: that of the searchlight.
-function ray(strong) {
-  const pts = [], uv = [], idx = [], ROWS = 9, COLS = 4, [near, wide, long] = strong ? [0.5, 6.4, 34] : [0.3, 3.4, 17], g = new T.BufferGeometry();
-  for (let i = 0; i <= ROWS; i++) for (let j = 0; j <= COLS; j++) { const v = (i / ROWS) ** 1.5, u = (j / COLS) * 2 - 1; pts.push(u * (near + (wide - near) * v), 0, v * long); uv.push(u, v); if (i && j) { const k = i * (COLS + 1) + j; idx.push(k - COLS - 2, k - 1, k, k - COLS - 2, k, k - COLS - 1); } }
-  g.setAttribute("position", new T.Float32BufferAttribute(pts, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-  const m = new T.Mesh(g, new T.ShaderMaterial({
-    transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { glow: { value: 1 }, hue: { value: new T.Color(0xffdfa4) } },
-    vertexShader: "varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-    fragmentShader: "uniform float glow; uniform vec3 hue; varying vec2 vU; void main() { float e = 1. - vU.x * vU.x; gl_FragColor = vec4(hue * glow * e * e * pow(1. - vU.y, 1.5) * smoothstep(0., .05, vU.y), 1.); }",
-  }));
-  m.renderOrder = 2; m.frustumCulled = false;
-  return m;
-}
-
 // figure: makes the hero in his own clothes, with his weapons on him. grade: the box of the bicycle, kit: what hangs on the motorcycle, gun: what he shoots
 // with, soft: the picture of a puff. dirt: the colour of the way, wet: how deep its ruts are.
-export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun = null, dirt = 0x9a8468, wet = 1, steady = false, mild = false }) {
+export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun = null, dirt = 0xd2bf9c, wet = 1, steady = false, mild = false }) {
   const moto = by === "moto", eye = createFollow(by, steady), all = new T.Group(), m = mount(moto ? "moto" : "bike", grade, kit), r = figure(), bits = createBits(scene), puffs = createPuffs(scene, soft, mild ? 40 : 72);
   if (m.stand) m.stand.visible = false;
   r.fists?.(true, true);
@@ -40,13 +27,18 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
   all.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.frustumCulled = false; } });
   all.rotation.order = "YXZ";
   scene.add(all);
-  // The shadow below both of them.
-  const shade = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-P / 2), new T.MeshBasicMaterial({ color: 0x0c0a08, transparent: true, opacity: 0.62, depthWrite: false, map: soft }));
-  shade.renderOrder = 1;
+  // The shadow below both of them: long, dark in its middle.
+  const shade = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-P / 2), new T.ShaderMaterial({
+    transparent: true, depthWrite: false, vertexShader: "varying vec2 vU; void main() { vU = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+    fragmentShader: "varying vec2 vU; void main() { gl_FragColor = vec4(.02, .016, .012, .68 * smoothstep(1., .12, length(vU))); }",
+  }));
+  shade.renderOrder = 1; shade.frustumCulled = false;
   scene.add(shade);
   // With the searchlight the light is wide and goes far, and at the lamp itself there is a star.
   const light = moto ? ray(!!kit.lamp) : null, star = light && new T.Sprite(new T.SpriteMaterial({ map: soft, color: 0xffe6b8, transparent: true, opacity: 0.9, depthWrite: false, fog: false, blending: T.AdditiveBlending }));
   if (light) { light.position.set(0, 0.06, m.lamp[2] + 0.2); star.position.fromArray(m.lamp); star.scale.setScalar(kit.lamp ? 0.8 : 0.45); all.add(light); m.g.add(star); }
+  const fire = kit.turbo ? flames() : null;
+  if (fire) m.g.add(fire);
   // What he shoots with lies in his right hand as soon as there is somebody to shoot at.
   const fist = new T.Group(), muzzle = new T.Object3D(), flash = new T.Sprite(new T.SpriteMaterial({ map: soft, color: 0xffd890, transparent: true, opacity: 0, depthWrite: false, fog: false, blending: T.AdditiveBlending }));
   fist.position.set(0, -0.03, 0.03); fist.visible = false;
@@ -125,20 +117,15 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
   }
   // Dust behind the wheel, water and mud out of the ruts.
   function throws(run, dt, v) {
-    const z = -run.m, side = sign(run.vx) || 1;
-    if (v < 1) return;
-    dust -= dt * (v / 11);
-    const rut = abs(abs(run.x) - 1.02) < 0.42 && wet > 0.3;
-    if (dust > 0) return;
-    dust = rut ? 0.045 : moto ? 0.06 : 0.1;
-    const bx = run.x - sin(yaw) * 0.5, bz = z + 0.72;
-    if (rut && random() < wet) {
-      for (let i = 0; i < 3; i++) { const q = random() < 0.5 ? -1 : 1; puffs.add(bx + q * 0.08, 0.06, bz - random() * 0.9, q * (0.8 + random() * 1.4), 1.3 + random() * 1.5, -v * (0.45 + random() * 0.3), 0.07 + random() * 0.07, 0.25, random() < 0.4 ? 0xdfe3dc : 0x8d8878, 0.85, 0.42, 7.5); }
-      puffs.add(bx, 0.16, bz, (random() - 0.5) * 0.8, 0.5, -v * 0.3, 0.4, 1.6, 0xcfd0c6, 0.3, 0.45);
-    } else {
-      const hard = abs(run.vx) / run.feel.strafe;
-      puffs.add(bx - side * 0.1, 0.1, bz + random() * 0.3, -side * hard * 1.6 + (random() - 0.5) * 0.5, 0.35 + random() * 0.4, -v * 0.24, 0.34, 1.5 + hard, dirt, 0.2 + 0.22 * hard, 0.75);
-    }
+    if (v < 1 || (dust -= dt * (0.4 + v / 18)) > 0) return;
+    const hard = clamp(abs(run.vx) / run.feel.strafe), s = -sign(run.vx) || 1, bx = run.x - sin(yaw) * 0.6, bz = -run.m + 0.75, rut = wet > 0.3 && abs(abs(run.x) - 1.02) < 0.4;
+    dust = rut ? 0.035 : 0.05;
+    if (rut) {
+      // To both sides, as high as his knees, and the wheel carries some of it up with it.
+      for (const q of [-1, 1]) { bits.add(bx + q * 0.06, 0.06, bz - random(), q * (1.1 + random() * 1.7), 1.4 + random() * 1.7, -v * (0.5 + random() * 0.3), 0.016 + random() * 0.02, random() < 0.5 ? 0xc3cdca : 0x7f7666, 0.5, 2.2); puffs.add(bx + q * 0.16, 0.14, bz - random() * 0.5, q * (0.9 + random()), 0.9 + random() * 0.8, -v * 0.36, 0.42, 1.9, 0xe2e6de, 0.75, 0.4); }
+    } else puffs.add(bx + s * hard * 0.12 + (random() - 0.5) * 0.3, 0.1, bz - random() * 0.35, s * hard * 2.2 + (random() - 0.5) * 1.5, 0.6 + random() * 0.8, -v * (0.5 + random() * 0.28), 0.42, 2.1 + hard * 1.2, dirt, (moto ? 0.66 : 0.52) + 0.3 * hard, 0.7);
+    // Leaves and clods, where it throws itself around.
+    if (hard > 0.5 && random() < 0.5) bits.add(bx, 0.08, bz, s * (1 + random() * 2.4), 1 + random() * 1.8, -v * 0.5, 0.035 + random() * 0.05, random() < 0.5 ? 0x5a4630 : 0xb08a48, 0.7, 0.6);
   }
   return {
     all, m, r, bits, puffs,
@@ -164,8 +151,9 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
       all.position.set(x, 0, z);
       shoots(run, dt);
       throws(run, dt, v);
-      shade.position.set(x + sin(lean) * 0.55, 0.035, z + 0.05); shade.rotation.y = -yaw; shade.scale.set(1.9 + abs(lean) * 1.2, 1, moto ? 4.2 : 3.7);
-      if (light) { light.rotation.y = turn * 0.7; light.material.uniforms.glow.value = (kit.lamp ? 0.85 : 0.5) + sin(clock * 27) * 0.02; }
+      shade.position.set(x + sin(lean) * 0.55, 0.035, z + 0.05); shade.rotation.y = -yaw; shade.scale.set(1.5 + abs(lean) * 1.3, 1, moto ? 3.5 : 3);
+      if (light) { light.rotation.y = turn * 0.7; light.material.uniforms.glow.value = (kit.lamp ? 0.62 : 0.42) + sin(clock * 27) * 0.015; }
+      if (fire) { const { burn, t } = fire.material.uniforms, hot = run.trim?.boost > 0; burn.value += ((hot ? 1 : 0) - burn.value) * min(1, dt * (hot ? 14 : 7)); t.value = clock; fire.visible = burn.value > 0.02; }
       puffs.move(dt); bits.move(dt);
       eye.move(cam, { x, z, sway: way, shake, rush: run.trim?.boost > 0 ? 1 : 0, lean }, dt, clock);
       // Whoever holds on to him wants to know where he is.
@@ -174,6 +162,6 @@ export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun
       if (flash.visible) flash.position.setFromMatrixPosition(muzzle.matrixWorld);
     },
     size(h) { puffs.size(h); },
-    clear() { bits.clear(); puffs.clear(); dispose(all); shade.geometry.dispose(); shade.material.dispose(); flash.material.dispose(); light?.material.dispose(); star?.material.dispose(); },
+    clear() { bits.clear(); puffs.clear(); dispose(all); shade.geometry.dispose(); shade.material.dispose(); flash.material.dispose(); for (const o of [light, star, fire]) o?.material.dispose(); },
   };
 }

@@ -243,7 +243,7 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
       }
       omens.begin(dt);
       for (const f of run.near) {
-        if (!f.line || f.do === "sprawl" || f.do === "ride" || f.do === "hang" || f.state === "down" || !f.body) continue;
+        if (!f.line || (f.do !== "aim" && f.do !== "pounce") || f.state === "down" || !f.body) continue;
         const [a, z] = f.line, long = abs(z - a), sure = f.do === "pounce";
         omens.put(LINE, HUES.leaper, (a + z) / 2, 0, -f.z, 0.62, { fill: sure ? 1 : min(1, f.t / f.sign), light: sure ? 1 - f.t / WILD.air : min(1, f.t * 8), long: long / 2, own: long, turn: z > a ? P / 2 : -P / 2 });
       }
