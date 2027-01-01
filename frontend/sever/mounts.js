@@ -5,6 +5,7 @@ import * as T from "three";
 import { Batch } from "./batch.js";
 import { Kit, ball, box, cyl, unpack } from "./models.js";
 import { FORE, HEAD, HUB, REAR, motorcycle, wheel as tyred } from "./moto.js";
+import { grip } from "./people3d.js";
 
 const P = Math.PI, { sin, cos, max, min, hypot, atan2, acos } = Math, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -128,11 +129,15 @@ export function sit(r, m, k, pedal, { hurry = 0, look = 0, over = 0, sway = 0 } 
   mix(r.head.rotation, "x", -bend * 0.75);
   mix(r.head.rotation, "y", look);
   const [w, gy, gz] = m.grips, t = m.bar.rotation.y;
+  // Real arms do not get longer in a bend: he goes with the handlebar.
+  if (r.fine) { const far = Math.abs(t) * 0.4; mix(r.torso.rotation, "x", bend + far); mix(r.torso.rotation, "y", sway * 0.12 + t * 0.75); mix(r.head.rotation, "x", -(bend + far) * 0.75); mix(r.head.rotation, "y", look - t * 0.75); }
   r.arms.forEach((arm, i) => {
     const s = i ? 1 : -1, x = s * w * cos(t) + (gz - m.bar.position.z) * sin(t), z = m.bar.position.z + (gz - m.bar.position.z) * cos(t) - s * w * sin(t), y = gy - (hy + 0.435 * cos(bend)), far = z - (sz + 0.435 * sin(bend)), [u, v] = reach(y, far, UPPER, LOWER, -1);
     mix(arm.up.rotation, "x", u - bend);
     mix(arm.low.rotation, "x", v);
     mix(arm.up.rotation, "z", s * 0.08 + (x - s * 0.212) * 0.9);
+    // A real hand closes around the grip, his thumbs point to the middle, see people3d.js.
+    if (r.fine) grip(r, i, [x, gy, z - sz], [-s * cos(t), 0, s * sin(t)], k);
   });
   return hy;
 }

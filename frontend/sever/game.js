@@ -85,6 +85,7 @@ import { createCars, spot as beside2 } from "./cars.js";
 import { createSaddle } from "./saddle.js";
 import * as gear from "./outfit.js";
 import { createTurntable, ridden } from "./turntable.js";
+import { both as twoHanded, doze, garment, hands as grasp, jolt, stand as relax } from "./people3d.js";
 import { car, twin } from "./car.js";
 import { follow } from "./parking.js";
 import { createCircuits } from "./circuits.js";
@@ -158,7 +159,8 @@ resize();
 const studio = new T.Scene(), studioCam = new T.PerspectiveCamera(24, 1, 0.1, 30), key = new T.DirectionalLight(0xfff0dc, 3.4), rimLight = new T.DirectionalLight(0x7fd6cc, 2.2);
 key.position.set(-3, 4, 5);
 rimLight.position.set(4, 2, -4);
-studio.add(key, rimLight, new T.HemisphereLight(0xdfe8f5, 0x6b6257, 1.7));
+const air = new T.HemisphereLight(0xdfe8f5, 0x6b6257, 1.7);
+studio.add(key, rimLight, air);
 function shoot(object, canvas, w, h, frame) {
   studio.add(object);
   studioCam.aspect = w / h;
@@ -200,9 +202,12 @@ function icon(k) {
   if (iconCache[k]) return iconCache[k];
   // The pump of his well has the same name as the one for petrol.
   if (views[k] && !ITEMS[k]) return views[k]();
+  // What he wears is shown as he wears it, unless he sewed it himself at the table.
+  const worn = onTable(k) ? null : garment(k);
+  if (worn) return (iconCache[k] = framed(worn, 160, 160, 0.7));
   // The car in the window is the one that stands in the yard, with everything that has been done to it. "with-ram", "tone-2": the
   // same with what he could hang on it, or in another colour.
-  const [how, one] = k.split("-"), auto = k === "grom" || how === "with" || how === "tone", own = k === "grom" && cars?.grom?.model, holder = new T.Group(), kit = onTable(k), m = own ? twin(own) : auto && k !== "grom" ? car(dressed(how, one)) : (k === "moto" ? ridden(gear.kitOf(s)) : kit ? arm(k) : item(k)).mesh(holder);
+  const [how, one] = k.split("-"), auto = k === "grom" || how === "with" || how === "tone", own = k === "grom" && cars?.grom?.model, holder = new T.Group(), kit = onTable(k), m = own ? twin(own) : auto && k !== "grom" ? car(dressed(how, one)) : (k === "moto" ? ridden(gear.kitOf(s)) : kit ? arm(k) : item(k, true)).mesh(holder);
   if (auto && !m.parent) { m.position.set(0, 0, 0); m.scale.setScalar(1); holder.add(m); }
   if (k === "bat" || k === "machete") m.rotation.set(0, 0.9, 0);
   holder.rotation.set(0.42, ["box", "smallbox", "chest", "crate", "plank", "birchplank", "oakplank", "mapleplank", "wardrobe", "cloth", "furnace", "saw", "gunbench", "loop", "gate", "siren"].includes(k) ? -0.6 : ["bat", "machete", "hide", "jeans", "jacket", "water"].includes(k) ? 0 : 0.5, -(TILT[k] ?? 0), "XYZ");
@@ -218,38 +223,66 @@ function icon(k) {
   // The car in its best light, on a picture of its own shape.
   const [w, h] = auto ? [440, 260] : [160, 160];
   if (auto) { m.rotation.set(0, -0.86, 0); holder.rotation.set(0.4, 0, 0); }
+  // The body of the car belongs to the one in the yard.
+  return (iconCache[k] = framed(holder, w, h, auto ? 0.4 : 1, !own));
+}
+// Something as large as its picture allows. deep: how much of its depth lies before the camera.
+function framed(holder, w, h, deep = 1, gone = true) {
   const bounds = new T.Box3().setFromObject(holder, true), size = bounds.getSize(new T.Vector3()), mid = bounds.getCenter(new T.Vector3()), c = document.createElement("canvas");
   shoot(holder, c, w, h, () => {
-    studioCam.position.set(mid.x, mid.y, mid.z + size.z / 2 * (auto ? 0.4 : 1) + (Math.max((size.x * h) / w, size.y) * 0.56) / Math.tan(0.21));
+    studioCam.position.set(mid.x, mid.y, mid.z + (size.z / 2) * deep + (Math.max((size.x * h) / w, size.y) * 0.56) / Math.tan(0.21));
     studioCam.lookAt(mid);
   });
-  // Its body belongs to the one in the yard.
-  if (!own) dispose(holder);
-  return (iconCache[k] = c.toDataURL());
+  if (gone) dispose(holder);
+  return c.toDataURL();
 }
 // The motorcycle in its window, turned with a finger, see turntable.js.
 const turntable = createTurntable({ shoot, cam: studioCam, kit: () => gear.kitOf(s) });
 // The map of the district, as long as its window is open.
 let land = null;
-let figure = null;
+let figure = null, turned = 0;
 function setFigure(host, look) {
   if (figure) dispose(figure.rig.g);
   figure = null;
   if (!host) return;
-  const rig = survivor(look ? { look, gear: { ...s.gear, back: null, head: null } } : s), k = !look && s.gear.weapon?.k, canvas = document.createElement("canvas");
+  // Before the mirror he stands as he came: his skin and his hair are what is chosen there.
+  const rig = survivor(look ? { look, gear: {} } : s), k = !look && s.gear.weapon?.k, canvas = document.createElement("canvas");
   if (k) { const w = item(k).mesh(rig.hold); w.rotation.x = Math.PI / 2; }
   host.append(canvas);
   figure = { rig, canvas, host, spin: !!look, t: 0 };
+  // One finger turns him.
+  let from = null;
+  host.onpointerdown = (e) => { from = e.clientX; host.setPointerCapture?.(e.pointerId); };
+  host.onpointermove = (e) => { if (from !== null) { turned += (e.clientX - from) * 0.013; from = e.clientX; } };
+  host.onpointerup = host.onpointercancel = () => (from = null);
 }
+const ground = new T.Vector3();
 function drawFigure(dt) {
-  const f = figure, b = f.host.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
+  const f = figure, { fine } = f.rig, b = f.host.getBoundingClientRect(), d = Math.min(fine ? 3 : 2, devicePixelRatio || 1);
   if (b.width < 20 || b.height < 20) return;
   f.t += dt;
   pose(f.rig, { idle: f.t });
-  if (s.gear.weapon && !f.spin) { f.rig.arms[1].up.rotation.x = 0.1; f.rig.arms[1].low.rotation.x = -0.9; }
+  f.rig.g.rotation.y = turned + (f.spin && fine ? 0.08 : 0.25 + Math.sin(f.t * 0.5) * (fine ? 0.12 : f.spin ? 0.9 : 0.35));
+  if (fine) relax(f.rig, f.t + 2, 1, { tool: f.spin ? "" : s.gear.weapon?.k, taken: !f.spin && powered(s.gear.weapon?.k), gaze: -f.rig.g.rotation.y });
+  else if (s.gear.weapon && !f.spin) { f.rig.arms[1].up.rotation.x = 0.1; f.rig.arms[1].low.rotation.x = -0.9; }
   if (powered(s.gear.weapon?.k) && !f.spin) power.brace(f.rig, s.gear.weapon.k, f.rig.hold.children.at(-1), STILL);
-  f.rig.g.rotation.y = 0.25 + Math.sin(f.t * 0.5) * (f.spin ? 0.9 : 0.35);
-  shoot(f.rig.g, f.canvas, b.width * d, b.height * d, () => { studioCam.position.set(0, 1.25, 5.3); studioCam.lookAt(0, 0.93, 0); });
+  // What he carries may reach behind the slots on both sides: his picture is wider than its place, see .figure.wide.
+  const wide = fine && !f.spin ? 1.5 : 1;
+  f.host.classList.toggle("wide", wide > 1);
+  shoot(f.rig.g, f.canvas, b.width * wide * d, b.height * d, () => {
+    if (!fine) { studioCam.position.set(0, 1.25, 5.3); studioCam.lookAt(0, 0.93, 0); return; }
+    // He fills his window from the soles to the top of his hair, and to its sides with what he carries. A strong lamp stands beside him and
+    // draws every facet of that side, before him it is half dark: so he looks like cut out of wood, and not like plastic.
+    const far = Math.max(4.75, (2.45 * b.height) / b.width);
+    studioCam.position.set(0, 1.2, far); studioCam.lookAt(0, 0.93, 0);
+    key.position.set(-0.6, 3.2, 5); key.intensity = 1.45; key.color.setHex(0xffe6c8); rimLight.position.set(5, 1.9, 0.4); rimLight.intensity = 3.3; rimLight.color.setHex(0xfff2d8); air.intensity = 1; air.color.setHex(0xb8b6a4); air.groundColor.setHex(0x4a3626);
+  });
+  if (fine) {
+    key.position.set(-3, 4, 5); key.intensity = 3.4; key.color.setHex(0xfff0dc); rimLight.position.set(4, 2, -4); rimLight.intensity = 2.2; rimLight.color.setHex(0x7fd6cc); air.intensity = 1.7; air.color.setHex(0xdfe8f5); air.groundColor.setHex(0x6b6257);
+    // The ring lies on the ground he stands on.
+    const feet = ((1 - ground.set(0, 0, 0).project(studioCam).y) * 50).toFixed(1) + "%";
+    if (f.feet !== feet) f.host.style.setProperty("--feet", (f.feet = feet));
+  }
 }
 
 let hero, world, foes = [], corpses = [], held, clock = 0, paused = false, placing = false, joy = { x: 0, z: 0 }, facing = 2.4, sneaking = false, crouch = 0, auto = false, hitting = false, using = false;
@@ -271,6 +304,20 @@ function hold(k = null) {
   if (held?.m) { hero.hold.remove(held.m); dispose(held.m); }
   held = { k, m: k ? item(k).mesh(hero.hold) : null };
   if (held.m) held.m.rotation.x = ITEMS[k].slot === "gun" ? Math.PI : Math.PI / 2 - 0.25;
+}
+// Whoever has nothing to do stands at ease, and the moment there is something he no longer does.
+function atEase(dt, busy) {
+  const calm = combat <= 0 && hero.move < 0.12 && crouch < 0.1 && swing <= 0 && gunAt <= 0 && !job && !busy && !roll && !taken2(), k = hero.calm || 0;
+  hero.calm = Math.max(0, Math.min(1, k + (calm ? 2.6 : -7) * dt));
+  jolt(hero, phase, hero.move);
+  relax(hero, clock, hero.calm * hero.calm * (3 - 2 * hero.calm), { tool: held?.k, taken: powered(held?.k) });
+}
+// His hands lie on whatever he holds, rides or pushes, see people3d.js.
+function handle(toil) {
+  if (!hero.fine || roll) return;
+  // At a bench something else than his weapon is in his hand, see toil.js.
+  const k = held?.m ? held.k : hero.hold.children.length ? "work" : "", on = saddle.way;
+  grasp(hero, { tool: k, pries: toil && job.sound === "pry" ? clock : 0, act: swing > 0 ? 1 - swing / swingLen : 0, gun: gunAt > 0 && swing <= 0 && !job && ITEMS[k]?.slot === "gun" ? 1 + recoil : 0, power: powered(k) || (toil && job.sound === "grind"), rides: !!on && on !== "fall", drives: !!cars.sat, pushes: !!cars.grip });
 }
 // His hands and feet belong to what he sits on or pushes.
 const taken2 = () => cars.busy || saddle.busy;
@@ -2274,7 +2321,7 @@ const helpers = {
   get corpses() { return corpses; }, get motor() { return power.motor; }, host: floats, muzzle, spot: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, puff: (x, y, z, hex, wide, long) => puffs.add(x, y + floorY, z, hex, wide, long),
   // For a scene: the hero puts down whatever he was doing, and stands.
   still() { cars.leave(); saddle.leave(); rest(); getUp(); paused = false; swing = gunAt = 0; hold(inHand()); },
-  stance(more) { pose(hero, { phase, move: (hero.move = 0), idle: clock, ...more }); power.brace(hero, held?.k, held?.m, STILL); hero.g.position.set(s.x, floorY, s.z); hero.g.rotation.y = facing; },
+  stance(more) { pose(hero, { phase, move: (hero.move = 0), idle: clock, ...more }); if (hero.fine) relax(hero, clock, (hero.calm = 0)); power.brace(hero, held?.k, held?.m, STILL); hero.g.position.set(s.x, floorY, s.z); hero.g.rotation.y = facing; },
 };
 // The bicycle and the motorcycle: he sits on them and rides himself, see saddle.js.
 const saddle = createSaddle(Object.setPrototypeOf({
@@ -3579,7 +3626,7 @@ function update(dt) {
     swing -= dt;
     if (!struck && swing < swingLen * 0.52) { struck = true; if (swingAt?.node) chop(swingAt); else strike(); }
     if (swing <= 0 && !(job && job.o.node?.tool)) hold(inHand());
-  } else if (!job) hold(inHand()); else if (job.craft) hold(null);
+  } else if (!job) hold(inHand()); else if (job.craft || job.rest) hold(null);
   if (ducking > 0 && (ducking -= dt) <= 0) setSneak(true);
   if ((eager -= dt) > 0 && !roll && winded <= 0) { eager = 0; dive(); }
   if (roll) tumble(dt); else moveHero(dt);
@@ -3606,7 +3653,8 @@ function update(dt) {
   crouch += ((sneaking || (job && !job.craft && !job.o.node?.tool) ? 1 : 0) - crouch) * Math.min(1, dt * 11);
   const toil = job && !way && ["pry", "grind"].includes(job.sound);
   if (toil) hold(job.sound === "pry" ? "crowbar" : "cutter");
-  pose(hero, { phase, move: hero.move, crouch: job?.rest ? 1 : job?.deep ? Math.max(crouch, Math.min(1, job.t * 4, (job.long - job.t) * 4)) : toil ? 0.12 : job && !job.craft && !job.o.node?.tool ? Math.max(crouch, 0.4) * 1.05 : crouch, act: swing > 0 ? 1 - swing / swingLen : (toil && job.sound === "pry") || job?.deep ? 0.3 + Math.sin(clock * 7) * 0.16 : 0, idle: clock, aim: toil && job.sound === "grind" ? 1 + Math.random() * 0.12 : gunAt > 0 && swing <= 0 && !job ? 1 + recoil : 0, chop: !!s.gear.weapon || !!swingAt?.node });
+  pose(hero, { phase, move: hero.move, crouch: job?.rest ? 1 : job?.deep ? Math.max(crouch, Math.min(1, job.t * 4, (job.long - job.t) * 4)) : toil ? 0.12 : job && !job.craft && !job.o.node?.tool ? Math.max(crouch, 0.4) * 1.05 : crouch, act: swing > 0 ? 1 - swing / swingLen : (toil && job.sound === "pry") || job?.deep ? 0.3 + Math.sin(clock * 7) * 0.16 : 0, idle: clock, aim: toil && job.sound === "grind" ? 1 + Math.random() * 0.12 : gunAt > 0 && swing <= 0 && !job ? 1 + recoil : 0, chop: hero.fine ? twoHanded(held?.k) : !!s.gear.weapon || !!swingAt?.node });
+  if (hero.fine) atEase(dt, toil);
   power.brace(hero, held?.k, held?.m, { step: phase, move: hero.move, crouch });
   toils.pose(hero, job?.craft && !way ? job : null, dt);
   floorY += (foot(s) - floorY) * Math.min(1, dt * 14);
@@ -3616,7 +3664,8 @@ function update(dt) {
   cars.posture(hero);
   saddle.posture(hero);
   saddle.upright(hero);
-  if (job?.rest) { const { x, z, rot } = job.o, c = Math.cos(rot), n = Math.sin(rot); hero.g.position.set(x - 0.36 * c + 0.1 * n, floorY - 0.02, z + 0.1 * c + 0.36 * n); hero.g.rotation.y = rot; }
+  handle(toil);
+  if (job?.rest) { const { x, z, rot } = job.o, c = Math.cos(rot), n = Math.sin(rot); hero.g.position.set(x - 0.36 * c + 0.1 * n, floorY - 0.02, z + 0.1 * c + 0.36 * n); hero.g.rotation.y = rot; if (hero.fine) doze(hero, clock); }
   for (const f of [...foes]) { moveFoe(f, dt); if (paused) return; }
   plots.tick(dt);
   kinds.tick(dt);
@@ -3923,4 +3972,4 @@ export const ready = textures.then(async () => {
 setInterval(() => { if (world && !paused) save(); }, 4000);
 // travel: as if he had sat on whatever he needs for it, and there he gets off, for tests. leave: as he is.
 if (import.meta.env.DEV) window.sever = { cam, R, rig, rigs, racks, base, growth, scaffold, handiwork, crafts, site, stands, relay, raisePart, s, scene, level, roast, craft, get runner() { return runner; }, runRoad, ROADS, zoom: (v) => (fixed = v), errand: () => errand(s), get mate() { return mate; }, get spun() { return spun; }, STEPS, recipes: RECIPES, builds: BUILDS, T, panel, travel: (i, spot) => { const k = afoot(s, i); lands = true; if (["bike", "moto", "grom"].includes(k)) s.riding = k; else if (k === "feet") s.riding = ""; return i > 7 && i !== s.zone && grounded(s, i) ? prepare(i, sharp()).then(() => arrive(i, spot)) : travel(i, spot); }, leave: travel, spawn, update, animate, attack, use, walkTo, event, changed, goal, setAuto, setSneak, heal, place, make, give: (k, n) => give(s, k, n), render: () => { R.setClearColor(scene.fog.color, 1); R.render(scene, cam); }, info: () => ({ ...R.info.render, ...R.info.memory, programs: R.info.programs.length }), get foes() { return foes; }, get world() { return world; }, get corpses() { return corpses; }, get placing() { return placing; }, get job() { return job; }, den, get way() { return way; }, get auto() { return auto; }, get paused() { return paused; }, get reserve() { return reserve; }, fire, startRaid, smash, hitWall, project: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; }, set firing(v) { firing = v; }, unstick, nearest, face: (a) => (facing = a) };
-if (import.meta.env.DEV) Object.defineProperties(Object.assign(window.sever, { knocks, table, founding, orders, cars, saddle, toward, hurtHero: (n, by) => damage(n, "зомби", by), press: (v) => (using = v), stick: (x, z) => (joy = { x, z }), life, plots, combine: den.of("cab"), patrol, load, ally, moment, bubble, invite, say, news, hero: () => hero, unbar, kill, kinds, circuit, happening, arrive, R, hit: kill, hud }), { slowed: { get: () => slowed }, aim: { get: () => aim } });
+if (import.meta.env.DEV) Object.defineProperties(Object.assign(window.sever, { knocks, table, founding, orders, cars, saddle, toward, hurtHero: (n, by) => damage(n, "зомби", by), press: (v) => (using = v), stick: (x, z) => (joy = { x, z }), life, plots, combine: den.of("cab"), patrol, load, ally, moment, bubble, invite, say, news, hero: () => hero, turned: () => turned, unbar, kill, kinds, circuit, happening, arrive, R, hit: kill, hud }), { slowed: { get: () => slowed }, aim: { get: () => aim } });

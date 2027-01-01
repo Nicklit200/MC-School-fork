@@ -33,17 +33,22 @@ import { carhall } from "./carhall.js";
 import { bicycle } from "./mounts.js";
 import { machine } from "./fittings.js";
 import { isBig } from "./halls.js";
+import { arrived, load as sculpted, person } from "./people3d.js";
+import { isTool, tool } from "./heldtools.js";
 export { rand, reseed };
 
 const manager = new T.LoadingManager(), loader = new T.TextureLoader(manager);
 // Resolves even when a texture fails: the game is playable without it.
-export const textures = new Promise((done) => (manager.onLoad = done));
-export function tex(url) {
-  const m = loader.load(url);
+const painted = new Promise((done) => (manager.onLoad = done));
+export const textures = Promise.all([painted, arrived]);
+export function tex(url, then) {
+  const m = loader.load(url, then, undefined, then);
   m.colorSpace = T.SRGBColorSpace;
   m.anisotropy = 4;
   return m;
 }
+// The hero as a real model comes together with the pictures, see people3d.js.
+sculpted(manager, tex);
 const pick = (a) => a[Math.floor(rand() * a.length)];
 
 function paint(size, draw) {
@@ -370,7 +375,9 @@ export function human(o) {
   return { g, hips, torso, head, arms, legs, hold };
 }
 export function survivor(s) {
-  const l = s.look || { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2 }, gear = s.gear;
+  const l = s.look || { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2 }, gear = s.gear, real = person(gear, l);
+  if (real) return real;
+  // Without his pictures he is put together from balls and tubes, as everybody else.
   const body = gear.body?.k;
   return human({
     female: !!l.sex, skin: LOOKS.skin[l.skin], hairColor: LOOKS.tone[l.tone], hair: l.hair, beard: l.sex ? 0 : l.beard,
@@ -595,8 +602,10 @@ const metalwork = (draw, seed) => { const b = new Batch(); b.at(0, 0); draw(b); 
 const ICONS = { ...RIDES, ...UPRIGHT, ...CURIOS, ...SMALLPARTS };
 // What is drawn elsewhere with the tools of this file, and told here once that is there: the parts of the bicycle, see rigicons.js.
 export const MORE = {};
-export function item(k) {
+// picture: for the windows. Tools and weapons are other models there than those in his hand and in the world, see heldtools.js.
+export function item(k, picture = false) {
   if (MORE[k]) return MORE[k]();
+  if (!picture && isTool(k)) return tool(k);
   // What can be hung on the car, for its window.
   if (k.startsWith("kit-")) return { mesh: (at) => { const g = new T.Group(), m = emblem(k.slice(4)); m.rotation.y = { ram: -0.9, rack: -0.7, spikes: -1.15, plates: -1.2, turbo: -0.35 }[k.slice(4)]; g.add(m); at?.add(g); return g; } };
   if (ICONS[k]) return { mesh: (at) => { const m = metalwork(ICONS[k][0]), g = new T.Group(); m.rotation.y = ICONS[k][1]; g.add(m); at?.add(g); return g; } };
