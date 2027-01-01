@@ -362,7 +362,7 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
   // ---------- while he plays ----------
   // text: the game as it was written down last, state: the game itself, upAt: when something went out last, still: not before that.
   // refused: the server does not want this game, it is too large.
-  let on = false, g = null, rules = null, text = "", state = null, last = null, timer = 0, due = 0, queued = false, upAt = 0, still = 0, tries = 0, seenAt = 0, gone = 0, talk = 0, eyes = null, offered = false, refused = false;
+  let on = false, g = null, rules = null, text = "", state = null, last = null, timer = 0, due = 0, queued = false, upAt = 0, still = 0, tries = 0, seenAt = 0, gone = 0, talk = 0, eyes = null, offered = false, posing = false, refused = false;
   const played = () => ({ raw: text, game: state, line: { ...state.line } });
   const stale = () => lost || !codeOf(read()) || !alike(headOf(state.line), note.head);
   // Said, or shown, when nobody is at his throat and no window is open.
@@ -482,7 +482,11 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
   }
   // The question itself. Should he put it away it waits in the settings, and as long as it is open nothing of his game goes out: so he is
   // asked once more when he comes back to the page, and a minute after nobody has answered his choice.
-  const pose = () => calm(() => rival && rival.why !== "new" && g.offer(rival), 300);
+  function pose() {
+    if (posing) return;
+    posing = true;
+    calm(() => { posing = false; if (rival && rival.why !== "new") g.offer(rival); }, 300);
+  }
   async function create(mine) {
     // Nobody would ever find it again.
     if (blind && win.navigator.cookieEnabled === false) return true;
