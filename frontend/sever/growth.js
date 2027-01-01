@@ -3,7 +3,7 @@
 // Whoever lives here comes and looks. Everything is paid and written down before it begins, so nothing can be lost on the way.
 import * as T from "three";
 import { U } from "./batch.js";
-import { FARM, GATES, PIT, PORT, SHEDS, TERRACE, VERANDA, WINGS } from "./plot.js";
+import { FARM, GATES, PASSAGES, PIT, PORT, SHEDS, TERRACE, VERANDA, WINGS, passages } from "./plot.js";
 import { topOfHouse } from "./wings.js";
 import { box } from "./models.js";
 import { rand } from "./dice.js";
@@ -94,7 +94,13 @@ export function createGrowth(g) {
     q.parts = how ? [] : skeleton(q);
     // From the left of the picture to the right, posts first.
     q.parts.sort((a, b) => (b.s[1] > 1) - (a.s[1] > 1) || a.y - b.y || (a.x - b.x) * COS - (a.z - b.z) * SIN);
-    if (!q.ring && !how) { U.rise.value.set(x0 - m, z0 - m, x1 + m, z1 + m); U.lift.value = q.from || 0; }
+    if (!q.ring && !how) {
+      const e = g.world.place.W.state.estate, box = [x0 - m, z0 - m, x1 + m, z1 + m];
+      // A passage that leads to it from now on grows with it. What stands at its other end is left alone.
+      for (const k of passages(e)) if (!passages({ ...e, [id]: level - 1 }).includes(k)) { const r = PASSAGES[k]; box.splice(0, 4, ...over(box, [r[0] + 0.13, r[1] - 0.5, r[2] - 0.13, r[3]])); if (k === "smeltery") box[2] = r[2] + 0.1; }
+      U.rise.value.set(...box);
+      U.lift.value = q.from || 0;
+    }
     rows = (how === "found" ? g.site.things() : mine()).filter((o) => !was.includes(o.t + ":" + o.built?.i) && !o.g.userData.work && !o.g.userData.stock && o.g.children.length).map((o) => ({ o, size: o.g.scale.x, done: null }));
     bodies(0);
     if (how === "found") g.site.rise(0);

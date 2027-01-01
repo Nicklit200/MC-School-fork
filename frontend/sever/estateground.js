@@ -4,7 +4,7 @@
 import { rand } from "./dice.js";
 import { Batch, LOW, setCut } from "./batch.js";
 import { kit, tree } from "./props.js";
-import { AT, BAGS, CHAMBERS, FARM, FIRE, GARDEN, GATES, LINE, PIT, WINGS, YARD } from "./plot.js";
+import { AT, BAGS, CHAMBERS, FARM, FIRE, GARDEN, GATES, LINE, PASSAGES, PIT, WINGS, YARD, passages } from "./plot.js";
 import { TONE } from "./roofs.js";
 import { planter } from "./wings.js";
 
@@ -56,6 +56,7 @@ function festive({ b }) {
 // ---------- what the old manor has left ----------
 // Where nothing has been built yet the low walls of the old wings lie in the grass: from the first day one sees what it once was.
 function relics({ W, b, st, stage }) {
+  const over = [...Object.entries(WINGS).filter(([k]) => st[k] || k === "house").map(([, r]) => r), ...passages(st, st.site?.id).map((k) => PASSAGES[k])];
   for (const [id, [x0, z0, x1, z1]] of Object.entries(WINGS)) {
     // Where something is being built they have been carried away.
     if (st[id] || id === "house" || st.site?.id === id) continue;
@@ -64,7 +65,7 @@ function relics({ W, b, st, stage }) {
       for (let i = 0; i < n; i++) {
         const t = (i + 0.5) / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
         // Not where another wing stands by now, and with gaps.
-        if (rand() < 0.42 || Object.entries(WINGS).some(([k, r]) => (st[k] || k === "house") && x > r[0] - 0.3 && x < r[2] + 0.3 && z > r[1] - 0.3 && z < r[3] + 0.3)) continue;
+        if (rand() < 0.42 || over.some((r) => x > r[0] - 0.3 && x < r[2] + 0.3 && z > r[1] - 0.3 && z < r[3] + 0.3)) continue;
         const h = 0.1 + rand() * 0.2 + (rand() < 0.12 ? 0.3 : 0);
         b.at(x, z, turn + wob(0.16)).box("rock", pick(STONE), 0, -0.04, 0, 0.6 + wob(0.16), h, 0.34 + wob(0.08), wob(0.1), 0, wob(0.08));
         if (rand() < 0.3) b.plant("fern", 0xc8d8a8, 0.1, 0.3, 0.6, 0.45, rand() * 3, 2, 0.4);

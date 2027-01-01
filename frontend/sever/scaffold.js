@@ -6,7 +6,7 @@ import * as T from "three";
 import { U } from "./batch.js";
 import { levelOf, plan, roomy } from "./estate.js";
 import { site as ground } from "./growth.js";
-import { ARRIVE, AT, GATES, LINE, PORT, SHEDS, TERRACE, VERANDA, WINGS, inside } from "./plot.js";
+import { ARRIVE, AT, GATES, LINE, PASSAGES, PORT, SHEDS, TERRACE, VERANDA, WINGS, inside, passages } from "./plot.js";
 import { box } from "./models.js";
 import { sketch } from "./places.js";
 import { part } from "./site.js";
@@ -128,11 +128,11 @@ export function stateAt(id, to, from, p, n) {
 // ---------- the site in the yard ----------
 // The free sides of a wing: where no other part of the house stands against it. [side, from, to].
 function openSides(s, id, r) {
-  const e = plan(s), others = Object.keys(WINGS).filter((k) => k !== id && (k === "house" || roomy(k, e[k] || 0))).map((k) => roomOf(k, e[k])), all = [];
+  const e = plan(s), others = [...Object.keys(WINGS).filter((k) => k !== id && (k === "house" || e[k])).map((k) => (k === "house" || roomy(k, e[k]) ? roomOf(k, e[k]) : SHEDS[k])), ...passages(e, id).map((k) => PASSAGES[k])].filter(Boolean), all = [];
   for (const side of ["s", "e", "n", "w"]) {
     const flat = side === "n" || side === "s", line = { n: r[1], s: r[3], w: r[0], e: r[2] }[side];
     let free = [flat ? [r[0], r[2]] : [r[1], r[3]]];
-    for (const q of others) if (Math.abs((flat ? (side === "n" ? q[3] : q[1]) : side === "w" ? q[2] : q[0]) - line) < 0.1) free = free.flatMap(([a, b]) => { const [c, d] = flat ? [q[0], q[2]] : [q[1], q[3]]; return d <= a || c >= b ? [[a, b]] : [[a, c], [d, b]].filter(([u, v]) => v - u > 0.6); });
+    for (const q of others) if (Math.abs((flat ? (side === "n" ? q[3] : q[1]) : side === "w" ? q[2] : q[0]) - line) < 0.15) free = free.flatMap(([a, b]) => { const [c, d] = flat ? [q[0], q[2]] : [q[1], q[3]]; return d <= a || c >= b ? [[a, b]] : [[a, c], [d, b]].filter(([u, v]) => v - u > 0.6); });
     for (const [a, b] of free) all.push({ side, flat, line, out: side === "s" || side === "e" ? 1 : -1, a, b });
   }
   return all;
@@ -234,7 +234,7 @@ export function createScaffold(g) {
   function place(site, W) {
     const { world } = g, cost = g.cost(site.id, site.to), kinds = [...new Set(Object.keys(cost).map((k) => KIND[k]).filter(Boolean))].slice(0, 3), taken = [];
     const doors = [...W.doors.map((d) => ({ x: d.x, z: d.z, r: d.w / 2 + 0.9 })), ...world.openings.map((o) => ({ x: o.x, z: o.z, r: 1.3 }))], court = [0.5, 2.5];
-    const e = plan(s), full = [...Object.keys(WINGS).filter((k) => k === "house" || e[k]).map((k) => WINGS[k]), PORT, ...(e.kitchen ? [TERRACE] : []), VERANDA];
+    const e = plan(s), full = [...Object.keys(WINGS).filter((k) => k === "house" || e[k]).map((k) => WINGS[k]), ...passages(e, site.id).map((k) => PASSAGES[k]), PORT, ...(e.kitchen ? [TERRACE] : []), VERANDA];
     const ways = (x, z, far) => !full.some((q) => inside(x, z, q, 0.3)) && !world.blocked(x, z, far, "hero") && !doors.some((d) => Math.hypot(d.x - x, d.z - z) < d.r) && !taken.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2) && Math.hypot(s.x - x, s.z - z) > 1 && Math.hypot(ARRIVE[0] - x, ARRIVE[1] - z) > 1.6;
     const spots = [];
     for (const { side, flat, line, out, a, b } of [...new Set(now.places)].length ? sidesOf(now) : []) for (const o of [1.9, 2.5, 3.2]) for (const u of steps(a, b, 0.7)) { const [x, z] = flat ? [u, line + out * o] : [line + out * o, u]; spots.push({ x, z, rot: flat ? 0 : P / 2, far: Math.hypot(x - court[0], z - court[1]) + o * 0.6, side }); }

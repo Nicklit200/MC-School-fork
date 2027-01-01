@@ -55,9 +55,9 @@ export const SCRIPTS = {
       { say: "Зажгите лампу", do: [["cord", { lamp: [-5.5, -9.6] }]] },
     ] },
     // Pipes for the smoke with bolts in them, a wheel that spins, the target, and the current.
-    { room: { clear: [[-9.84, 0.15, -6.2, -9, 2.6, -4.14]] }, sun: [6, 14, -12, 6], end: { at: [-6.8, -6.3] }, rounds: [
+    { sun: [6, 14, -12, 6], end: { at: [-6.8, -6.3] }, rounds: [
       { say: "Соедините трубу", do: [["series", { what: "duct", on: [-9, -8.4, 0], size: [0.3, 0.56], places: [[-0.75, 2.02, 0.2, E], [-0.19, 2.02, 0.2, E], [0.37, 2.02, 0.2, E], [0.6, 1.62, 0.2, 0, 0.3, 0.5], [0.6, 1.12, 0.2, 0, 0.3, 0.5]], done: 1, own: 1, fix: { by: "bolt", at: [[0, 0.29]], say: "Затяните болт" }, view: { eye: 1.75, far: 0.95 } }]] },
-      { say: "Наденьте маховик", do: [["fit", { what: "wheel", on: [[-4, -7.2, W], [-4, -5.55, W]], at: [0, 1.3, 0.16], size: [0.56, 0.56], fix: { by: "bolt", at: [[0, 1.3, 0.21]], say: "Закрепите маховик" }, then: { spin: -4 } }]] },
+      { say: "Наденьте маховик", do: [["fit", { what: "wheel", on: [-4, -9.25, W], at: [0, 1.3, 0.16], size: [0.56, 0.56], fix: { by: "bolt", at: [[0, 1.3, 0.21]], say: "Закрепите маховик" }, then: { spin: -4 } }]] },
       { say: "Повесьте мишень", do: [["hang", { item: "target" }]] },
       { say: "Включите цех", do: [["lever", { on: [-7, -9.3, E], at: [0, 1.42], then: { lamps: [[-7.4, -6.2], [-5.5, -9.6]], sound: "hand-hum", look: [-6.6, 1.7, -6], stay: 1.4 } }]] },
     ] },
@@ -150,11 +150,11 @@ export const SCRIPTS = {
   // ---------- the garage ----------
   garage: [
     // Sheets of iron with screws in them, the bench of the mechanic, a wheel on the wall, a lantern.
-    { sun: [34, 20, 12, 8], roof: 0, end: { at: [13.8, -1.4] }, rounds: [
-      { say: "Приложите лист", do: [["series", { what: "sheet", on: [13.6, -4.5, 0, 0.06], thick: 0.06, size: [0.7, 1.7], places: [[-0.72, 1.0], [0, 1.0], [0.72, 1.0], [1.44, 1.0], [-1.44, 1.0]], done: 1, own: 1, fix: { by: "screw", at: [[-0.25, 0.42], [0.25, 0.42]], say: "Закрутите шуруп" }, from: [0.05, -0.1, 0.4], view: { eye: 1.6, far: 0.9 } }]] },
+    { sun: [34, 20, 12, 8], roof: 0, end: { at: [13.8, -2.6] }, rounds: [
+      { say: "Приложите лист", do: [["series", { what: "sheet", on: [13.6, -5.7, 0, 0.06], thick: 0.06, size: [0.7, 1.7], places: [[-0.72, 1.0], [0, 1.0], [0.72, 1.0], [1.44, 1.0], [-1.44, 1.0]], done: 1, own: 1, fix: { by: "screw", at: [[-0.25, 0.42], [0.25, 0.42]], say: "Закрутите шуруп" }, from: [0.05, -0.1, 0.4], view: { eye: 1.6, far: 0.9 } }]] },
       { say: "Поставьте верстак", do: [["place", { item: "carbench", from: [0.3, 0.8] }]] },
-      { say: "Повесьте колесо", do: [["fit", { what: "wheel", on: [11.16, -1.4, E, 0.06], thick: 0.06, at: [0, 1.4, 0.1], size: [0.56, 0.56], then: { swing: 0.2 } }]] },
-      { say: "Повесьте фонарь", do: [["fit", { what: "lantern", on: [15.6, -4.44, 0, 0.06], thick: 0.06, at: [0, 1.9, 0.12], hold: "one", glow: { power: 13, far: 8 }, then: { swing: 0.3 } }]] },
+      { say: "Повесьте колесо", do: [["fit", { what: "wheel", on: [11.16, -2.6, E, 0.06], thick: 0.06, at: [0, 1.4, 0.1], size: [0.56, 0.56], then: { swing: 0.2 } }]] },
+      { say: "Повесьте фонарь", do: [["fit", { what: "lantern", on: [15.6, -5.64, 0, 0.06], thick: 0.06, at: [0, 1.9, 0.12], hold: "one", glow: { power: 13, far: 8 }, then: { swing: 0.3 } }]] },
     ] },
     // The leaf of the great gate, tools on their board, the red chest, and light over the pit.
     { sun: [12, 15, -8, 6], end: { at: [14.4, -0.4] }, rounds: [

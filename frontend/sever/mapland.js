@@ -1,7 +1,7 @@
 // The miniature of the district, like a model on a table: hills, water, woods and everything that stands in them, kneaded out of
 // clay, see clay.js. It is made anew every time the map opens and thrown away when it closes. Nothing here needs a screen
 // except the picture of the ground, that is painted on a canvas. How it is lit and moved is in mapview.js.
-import { FIRE, GATES, SHEDS, WELL, WINGS, WRECK, YARD as YARD_ } from "./plot.js";
+import { FIRE, GATES, PASSAGES, SHEDS, WELL, WINGS, WRECK, YARD as YARD_, passages } from "./plot.js";
 import { RINGS, SITES, SPOTS, WAYS, spotOf } from "./atlas.js";
 import { Clay, KIND } from "./clay.js";
 import { apart, rand } from "./dice.js";
@@ -197,6 +197,8 @@ function house({ m, stand, keep, state, ground }) {
     if (l > 1 || id === "house") for (const u of id === "house" ? [-0.9, 0.95] : [0]) glass(m, u, h > 1.5 ? 1.05 : 0.3, b / 2, 0.55, 0.36);
     if (id === "house" && h > 1.5) for (const u of [-0.7, 0.7]) glass(m, u, 0.3, b / 2, 0.7, 0.4);
   }
+  // A low passage where a part is still missing.
+  for (const id of passages(lv, state.site?.id)) { const [x0, z0, x1, z1] = PASSAGES[id], turned = id === "smeltery", w = (x1 - x0) * Y, d = (z1 - z0) * Y; stand(((x0 + x1) / 2) * Y, ((z0 + z1) / 2) * Y, turned ? PI / 2 : 0); m.box(0, 0, 0, turned ? d : w, 0.7, turned ? w : d, 0x9a6e4a).roof(0, 0.7, 0, turned ? d : w, 0.25, turned ? w : d, 0x9a5c3c, { wall: 0x9a6e4a, over: 0.05 }); }
   const pipe = (x, z, y, h, hex, r = 0.13) => { stand(x * Y, z * Y); m.box(0, y, 0, r * 2, h, r * 2, hex, { top: DARK }); };
   if (lv.house) { pipe(-0.6, -10.3, 1, 1.4 + (lv.house > 2 ? 0.9 : 0), 0x93564a); stand(-0.6 * Y, -10.3 * Y); m.smoke(0, 2.6 + (lv.house > 2 ? 0.8 : 0), 0, 2.2, 1, 0.2, [0xb9b6ae, 0xcac7c0, 0xdad8d2]); }
   if (lv.smeltery > 1) pipe(-15.8, -2.2, 0.8, lv.smeltery > 2 ? 2 : 1.3, 0xa8604a, 0.16);
