@@ -2187,7 +2187,7 @@ function craft(k, times = 1) {
   if (!panel.mode) say((r.at === "stove" ? "Готово: " : "Создано: ") + ITEMS[k].name + (got.n > 1 ? ", " + got.n : "") + (got.hand && isGun(k) ? ", уже в руках" : ""));
   if (prize === "left" && !bring(s, leftOver(k), 1)) float(s, "+1 " + ITEMS[leftOver(k)].name, "top", leftOver(k));
   let sum = got.n;
-  if (prize === "more") { const more = cast ? labor.extra(k, got.n / (r.n || 1)) * (r.n || 1) : Math.floor(got.n / 5); if (more) sum += more - bring(s, k, more); }
+  if (prize === "more") { const lots = got.n / (r.n || 1), more = cast ? (labor.yieldOf(lots, 1) - lots) * (r.n || 1) : Math.floor(got.n / 5); if (more) sum += more - bring(s, k, more); }
   // That is one more he has made himself, and what lay half done on the table is done with it. The gunsmith learns from it as well.
   if (sure && cast) counted(s, k); else if (sure && did(s, k) && lives(s, "gunsmith")) s.watched = k;
   for (const v of bounty(s, k, times)) { float(s, "+" + v.n + " " + ITEMS[v.k].name, "top", v.k); if (v.k === k) sum += v.n; }

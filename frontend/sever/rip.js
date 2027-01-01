@@ -2,7 +2,7 @@
 // fast the blade turns, from 0 to 1. Clear wood follows his finger, a knot wants patience.
 export const LOT = 6, LONG = 1;
 const { max, min, exp } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v));
-// own: so many boards of a log he saws himself. hard: the wood itself, knots: so many of them [from, to], tough: how much harder a knot
+// own: so many boards of his log he saws himself, they stand for all that he has ordered. hard: the wood itself, knots: so many of them [from, to], tough: how much harder a knot
 // is. scorch: slower than this (logs in a second) it burns, if he keeps pushing. pinch: here the cut closes on the blade. mind: how
 // much clear wood minds being pushed too fast, from 0 to 1: in pine only the knots do.
 export const WOOD = {
@@ -14,7 +14,7 @@ export const WOOD = {
 // feed: so much clear wood it eats in a second at full speed. up: how soon it is fast again, eat: what sawing costs it, press: what it costs
 // when he pushes faster than it can eat, and most: more than so much too fast does not count, or nobody could answer in time. stall: here it sticks, sing: below this it tears the wood.
 // stuck: seconds it stands, back: so far it throws the log back. lag, slack: how close the log follows his finger. soft: the first time.
-export const BLADE = { feed: 1.5, up: 2.2, eat: 1.5, press: 6, most: 0.35, stall: 0.32, sing: 0.42, stuck: 0.7, back: 0.03, lag: 0.055, slack: 0.02, burn: 0.45, soft: 0.7 };
+export const BLADE = { feed: 1.5, up: 2.2, eat: 1.5, press: 6, most: 0.35, stall: 0.32, sing: 0.38, stuck: 0.7, back: 0.03, lag: 0.055, slack: 0.02, burn: 0.45, soft: 0.7 };
 // The knots of one log: where along it, and how wide. They lie at the same places for every board of it. r: a die.
 export function knotsOf(k, r) { const [a, b] = WOOD[k].knots, n = a + Math.floor(r() * (b - a + 0.999)); return Array.from({ length: n }, (_, i) => ({ x: 0.2 + ((i + 0.2 + r() * 0.6) * 0.68) / max(1, n), w: 0.042 + r() * 0.024 })); }
 export const hardAt = (w, knots, x) => w.hard + knots.reduce((a, q) => a + w.tough * exp(-(((x - q.x) / q.w) ** 2)), 0);
