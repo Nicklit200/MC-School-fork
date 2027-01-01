@@ -31,8 +31,18 @@ CREATE TABLE sever_save_codes (
 );
 CREATE INDEX ix_sever_save_codes_save ON sever_save_codes(save_id);
 
--- What a save was before it was overwritten, the newest six. To bring one back by hand, copy it over the save and count rev of the save
--- up by one: then the next phone is asked which of the two games it wants to keep.
+-- What a save was before it was overwritten: the newest six, and the one that had come furthest. They belong to the save of a code:
+--   SELECT b.id, b.rev, b.level, b.title, b.saved_at FROM sever_save_backups b JOIN sever_save_codes c USING (save_id)
+--   WHERE c.code_hash = encode(sha256('the twelve digits'), 'hex') ORDER BY b.id;
+-- To bring one back by hand, keep what is there now and copy the old one over it, all with one statement. rev goes up by one, and the
+-- line of the game gets an entry of its own (see cloud.js in frontend/sever): without that entry a phone that has gone on from there
+-- would take it for an old version of its own game. With it, it asks which of the two he wants to keep.
+--   WITH old AS (SELECT * FROM sever_save_backups WHERE id = 17),
+--        now AS (INSERT INTO sever_save_backups (save_id, rev, data, name, level, title, saved_at)
+--                SELECT s.id, s.rev, s.data, s.name, s.level, s.title, s.saved_at FROM sever_saves s, old WHERE s.id = old.save_id)
+--   UPDATE sever_saves s SET rev = s.rev + 1, name = old.name, level = old.level, title = old.title, saved_at = now(),
+--          data = regexp_replace(old.data, '"line":\{([^{}]+)\}', '"line":{\1,"byhand' || (s.rev + 1) || '":1}')
+--   FROM old WHERE s.id = old.save_id;
 CREATE TABLE sever_save_backups (
     id       BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     save_id  UUID NOT NULL REFERENCES sever_saves(id) ON DELETE CASCADE,

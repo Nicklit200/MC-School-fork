@@ -1024,6 +1024,27 @@ describe('Sever: the browser loses something', () => {
     expect([c.s.step, server.at(code).data === broken, c.note().code !== code, JSON.parse(c.box.get(c.k.BEFORE)!).step]).toEqual([0, true, true, 7])
   })
 
+  it('not even the name of the window can be written down, and one that is gone long ago still stands there: this one never sleeps', async () => {
+    const server = createServer(), p = await played(server)
+    await p.close()
+    p.box.set(p.k.PAGE, 'gone12345')
+    const set = p.box.set.bind(p.box)
+    p.box.set = ((k: string, v: string) => { if (k === p.k.PAGE || v.length > 10) throw new Error('full'); return set(k, v) }) as never
+    await p.open()
+    await p.play(400, { step: 12 })
+    p.win.dispatchEvent(new Event('pointerdown'))
+    await p.play(80)
+    expect([p.fine, p.reloads, p.lines.includes(LINES.window), server.game().step, server.game().time > p.s.time - 70]).toEqual([false, 0, false, 12, true])
+    // As soon as there is room again another window may put this one to sleep.
+    p.box.set = set
+    const q = createPhone(server, { box: p.box, jar: p.jar })
+    await q.open({ choose: 'there' })
+    await q.play(40)
+    expect([q.s.step, p.lines.includes(LINES.window)]).toEqual([12, true])
+    p.win.dispatchEvent(new Event('pointerdown'))
+    expect([p.reloads, q.local().step]).toEqual([1, 12])
+  })
+
   it('a game that the server finds too large: he goes on, it does not ask every minute, and the settings know', async () => {
     const server = createServer(), p = await played(server)
     server.mode = 413
@@ -1103,6 +1124,26 @@ describe('Sever: the game that he has given up', () => {
     // The other phone has gone on from there, so nothing of that one is missing.
     await b.open({ choose: '' })
     expect([b.found.ask?.why, b.found.ask?.behind, b.found.ask?.there.title]).toEqual(['phone', false, titleOf(20)])
+  })
+
+  it('an older version was brought back by hand on the server: the phone asks, although it has gone on from there', async () => {
+    const server = createServer(), p = await played(server, { step: 12, xp: 2000 }), good = server.at().data
+    // Something has gone wrong with it since then. That is the newest version everywhere.
+    await p.play(300, { bag: [], step: 3 })
+    await p.close()
+    expect(server.game().bag).toEqual([])
+    // See V165: the line gets an entry of its own.
+    const rev = server.at().rev + 1
+    Object.assign(server.at(), { rev, data: good.replace(/"line":\{([^{}]+)\}/, '"line":{$1,"byhand' + rev + '":1}') })
+    await p.open({ choose: 'there' })
+    expect([p.found.ask.why, p.found.ask.there.title, p.s.step]).toEqual(['phone', titleOf(12), 12])
+    await p.play(80)
+    expect([server.game().step, server.saves.size, p.offers]).toEqual([12, 1, []])
+    // Without that entry it would have gone over it in silence.
+    Object.assign(server.at(), { rev: rev + 50, data: good })
+    await p.close()
+    await p.open({ choose: '' })
+    expect(p.found).toEqual({ line: '' })
   })
 
   it('he has given up nothing: there is no button, and no way leads anywhere', async () => {

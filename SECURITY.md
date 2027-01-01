@@ -117,7 +117,7 @@ the browser of a phone.
   an hour. After the last wrong code a typed code is refused as well when it is right. Whoever plays goes on all the same:
   the cookie carries a seal behind the code (HMAC, the key is made anew at every start), so he is not guessing.
 - A save is only overwritten by somebody who names its newest version, `force` or not. Six older versions are kept, and the
-  one that had come furthest.
+  one that had come furthest. How one of them is brought back by hand stands in the migration V165.
 - A save has at most 96 KB, a longer body is not read to its end. New ones are refused (503) from 50,000 saves or 1 GB on,
   every write from 2 GB on: the disk belongs to the whole school. What nobody has touched for 540 days is deleted.
 - `GET` and `PUT /api/v1/sever-save` are for the account of the owner, everybody else gets 404.
@@ -132,10 +132,10 @@ but JSON, for which a browser asks first, and that question is refused.
 `frontend/sever/honest.js` turns every value into what it has to be before the game reads it. No text in it can hold a
 sign that begins a tag or ends an attribute, and the cards with a name from the server write it as text only.
 
-**What remains.** Whoever gets to see a code can read and overwrite this one game. A script can use up the new saves of an
-hour or the wrong codes of a day for everybody: then new games get their copy later and typed codes have to wait, and who
-plays already notices nothing. SHA-256 hides twelve digits from a glance, not from somebody who has the database and tries
-them all. The text of a game is stored as it came.
+**What remains.** Whoever gets to see a code can read and overwrite this one game. A script can use up the new saves and the
+writes of an hour or the wrong codes of a day for everybody: then copies come later and typed codes have to wait. No game is
+lost by that, it lies in the browser in which it is played. SHA-256 hides twelve digits from a glance, not from somebody who
+has the database and tries them all. The text of a game is stored as it came.
 
 ## Running the scans yourself
 

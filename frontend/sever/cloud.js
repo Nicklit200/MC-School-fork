@@ -47,9 +47,9 @@ const isObject = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 // { k3f9ax7a2: 57, ... }: one entry for every page in which it was played, in this order, and how often it was written down there. The last
 // one is this version itself. So a version is part of another one if that one knows its last entry. What is older than forty pages is
 // forgotten: then he is asked once more than he would have to be.
-const PAGES = 40, BROWSER = 5;
+const PAGES = 40, BROWSER = 5, PAGE = /^[a-z\d=.]{6,40}$/;
 export function lineOf(g, raw) {
-  const all = Object.entries(isObject(g?.line) ? g.line : {}).filter(([k, n]) => k.length > BROWSER && whole(n)).slice(-PAGES);
+  const all = Object.entries(isObject(g?.line) ? g.line : {}).filter(([k, n]) => PAGE.test(k) && whole(n)).slice(-PAGES);
   // From before there were lines: then the text itself is the name of the version.
   return all.length ? Object.fromEntries(all) : { ["=" + sumOf(raw)]: 1 };
 }
@@ -200,11 +200,16 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
 
   // ---------- several windows ----------
   // leaf: this page in the line of the game. Only the page that was opened last writes the game down: the others sleep until he comes back.
-  // lies: what this page has written down last, or read.
-  let leaf = "", asleep = false, lies = null;
+  // lies: what this page has written down last, or read. mute: where not even a name can be written nobody knows who else is there, and
+  // then no window ever waits for another one.
+  let leaf = "", asleep = false, lies = null, mute = false;
   function claim() {
     leaf ||= me() + random(4);
-    try { const box = store(), was = box.getItem(names.PAGE); box.setItem(names.PAGE, leaf); return !!was && was !== leaf; } catch { return false; /* Blocked: nobody else can read it either. */ }
+    try { const box = store(), was = box.getItem(names.PAGE); box.setItem(names.PAGE, leaf); mute = false; return !!was && was !== leaf; } catch { mute = true; return false; }
+  }
+  // Which window writes the game down, and what lies there.
+  function look() {
+    try { const box = store(); return [mute ? leaf : box.getItem(names.PAGE), box.getItem(names.KEY)]; } catch { return [leaf, null]; /* Blocked: nobody else is there. */ }
   }
   // Another window has begun. What he has done here in the last seconds belongs to the game it is about to read, unless it has written already.
   function sleep() {
@@ -216,8 +221,7 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
   // He is here, in this window. Was another one opened after it? If nobody has written anything since, this one just goes on. Otherwise what
   // lies here is the newest game, and the page begins again with it. false: that is what happens now.
   function awake() {
-    let owner = leaf, there = null;
-    try { owner = store().getItem(names.PAGE); there = store().getItem(names.KEY); } catch { /* Blocked: nobody else is there. */ }
+    const [owner, there] = look();
     if (owner !== leaf) {
       if (there && there !== lies && stranger(there, g.s) !== "old") { asleep = true; g.again(); return false; }
       claim();
@@ -243,9 +247,8 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     // Without its start page nothing of this happens: in the tests of the game, and in a viewer.
     if (!on) try { store().setItem(names.KEY, JSON.stringify(s)); return true; } catch { return false; }
     if (asleep) return true;
-    let owner = leaf, there = null, fine = true;
-    try { owner = store().getItem(names.PAGE); there = store().getItem(names.KEY); } catch { /* Blocked: nobody else is there. */ }
-    const other = there && there !== lies ? stranger(there, s) : "old";
+    const [owner, there] = look(), other = there && there !== lies ? stranger(there, s) : "old";
+    let fine = true;
     // Another window was opened after this one. If it is gone again, what it has left behind is the newest game.
     if (owner !== leaf && (owner || other !== "old")) { doze(); return true; }
     if (!owner) claim();
@@ -391,7 +394,7 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     win.addEventListener("pagehide", () => { try { if (store().getItem(names.PAGE) === leaf) store().removeItem(names.PAGE); } catch { /* Blocked. */ } });
     for (const t of ["focus", "pointerdown", "keydown"]) win.addEventListener(t, () => asleep && !page.hidden && awake(), true);
     // A page that was frozen hears of it hours later.
-    win.addEventListener("storage", (e) => { try { if (e.key === names.PAGE && e.newValue && e.newValue !== leaf && store().getItem(names.PAGE) === e.newValue) sleep(); } catch { /* Blocked. */ } });
+    win.addEventListener("storage", (e) => { try { if (e.key === names.PAGE && e.newValue && e.newValue !== leaf && store().getItem(names.PAGE) === e.newValue) { mute = false; sleep(); } } catch { /* Blocked. */ } });
     win.addEventListener("online", () => { if (tries) { still = 0; plan(now() + MOMENT); } });
   }
   // The game has just been written down. This may happen in the middle of a picture, so nothing is done here but to remember it.

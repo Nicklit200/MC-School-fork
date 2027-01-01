@@ -9,7 +9,7 @@ import { BUFFS, FOLK, ITEMS, LOOKS } from "./data.js";
 
 // So deep and so wide a game never is.
 const DEEP = 10, WIDE = 20000, LONG = 200;
-const own = Object.hasOwn, isObject = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k), isObject = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 // Nothing invisible, nothing that turns the direction of a text, and none of the signs with which a tag, a value of one or a word of a
 // program begins.
 const SIGNS = /[<>&"'`\\\p{C}\p{Zl}\p{Zp}]/gu, NEVER = ["__proto__", "constructor", "prototype"];
@@ -103,8 +103,8 @@ const SHAPE = {
   roads: each(shaped({ v: num(), of: num(), dead: list(id), been: flag, open: flag })),
   // What he is told once, see news() in game.js: texts of the game, and what came back to the storehouse.
   news: shaped({ moved: list(words(LONG)), estate: list((v) => (Array.isArray(v) && id(v[0]) !== undefined && Number.isFinite(v[1]) ? [v[0], v[1]] : undefined)) }),
-  // The name of this game, see cloud.js.
-  id,
+  // The name of this game, and in which pages it was played, see cloud.js.
+  id, line: each(whole(1, 1e12)),
 };
 const all = shaped(SHAPE);
 // s: what stood in the text. Gives it back, or null when it is no game at all.

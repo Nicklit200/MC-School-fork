@@ -31,6 +31,7 @@ import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -223,6 +224,37 @@ class SeverSaveIntegrationTest extends AbstractIntegrationTest {
         String other = saves.create(game(1), LOW).code();
         saves.put(other, 1, game(2), LOW, true);
         assertThat(kept()).as("each save has its own six").hasSize(7).endsWith(1L);
+    }
+
+    /** Exactly the two statements that stand in V165: whoever needs them one day has no time to try them out. */
+    @Test
+    void aKeptVersionComesBackByHand() throws Exception {
+        String sql = new ClassPathResource("db/migration/V165__sever_saves.sql").getContentAsString(StandardCharsets.UTF_8);
+        String find = byHand(sql, "SELECT b.id, b.rev"), bring = byHand(sql, "WITH old AS");
+        String good = "{\"story\":3,\"gear\":{},\"bag\":[{\"k\":\"axe\"}],\"chest\":[],\"built\":[{\"line\":[]}],\"line\":{\"abcde1234\":57,\"fghij5678\":4}}";
+        String bad = good.replace("{\"k\":\"axe\"}", "").replace(":4}}", ":9}}");
+        String code = saves.create(good, HIGH).code(), other = saves.create(game(5), LOW).code();
+        saves.put(code, 1, bad, LOW, true);
+        assertThat(saves.put(other, 1, game(6), LOW, true).orElseThrow().written()).isTrue();
+
+        List<Map<String, Object>> found = db.queryForList(find.replace("the twelve digits", code));
+        assertThat(found).hasSize(1).first().extracting("rev", "level", "title").containsExactly(1L, 12, "Гараж");
+        assertThat(db.update(bring.replace("17", found.get(0).get("id").toString()))).isEqualTo(1);
+
+        Opened now = saves.get(code).orElseThrow();
+        assertThat(now.data()).isEqualTo(good.replace("\"fghij5678\":4}", "\"fghij5678\":4,\"byhand3\":1}"));
+        assertThat(now.rev()).isEqualTo(3);
+        assertThat(now.info()).isEqualTo(HIGH);
+        assertThat(db.queryForList("SELECT b.data FROM sever_save_backups b JOIN sever_saves s ON s.id = b.save_id WHERE s.level = 12 ORDER BY b.id", String.class))
+                .as("what was there is kept as well").containsExactly(good, bad);
+        assertThat(saves.get(other).orElseThrow().data()).as("nobody else is touched").isEqualTo(game(6));
+        // The phone that has gone on knows an older version, so it has to ask first.
+        assertThat(saves.put(code, 2, bad + " ", LOW, false).orElseThrow().written()).isFalse();
+    }
+
+    private static String byHand(String sql, String from) {
+        String text = sql.substring(sql.indexOf("--   " + from));
+        return text.substring(0, text.indexOf(';')).replaceAll("(?m)^-- +", "");
     }
 
     @Test
