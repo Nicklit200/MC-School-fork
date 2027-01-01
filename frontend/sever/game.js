@@ -59,7 +59,7 @@ import { flank, createSigns, heavy, leadOf, reach, stage, tempo, threaten, quick
 import * as quiet from "./stealth.js";
 import { createWary } from "./wary.js";
 import { createPower, powered, handOver } from "./power.js";
-import { EAR, HEED, createDen } from "./den.js";
+import { EAR, createDen } from "./den.js";
 import { createKnocks } from "./knocker.js";
 import { told, needs } from "./knock.js";
 import { createCombine } from "./combine.js";
@@ -2787,8 +2787,8 @@ $("sneak").addEventListener("touchend", (e) => e.preventDefault());
 // Seconds until he crouches after a press in the middle of a fight.
 let ducking = 0;
 // One press crouches, the next one stands up again, at once. Whoever has learnt to roll does that with a second press right after the
-// first: then he waits with the crouching in a fight until it is clear that no second press follows. After a roll he stays on his feet for a while: a press too many, or one that comes a little
-// too late, must not bring him to his knees among them.
+// first: then he waits with the crouching in a fight until it is clear that no second press follows. After a roll he stays on his feet
+// for a while: a press too many, or one that comes a little too late, must not bring him to his knees among them.
 function duck(at) {
   ducking = 0;
   // He has found the button: nobody has to point at it any more.
@@ -3033,6 +3033,8 @@ function spotted(f, d, range, dt) {
   f.look = 0.15 + Math.random() * 0.2;
   return !world.between(f, s, true) || (d < 1.8 && !sneaking);
 }
+// Since some of them hit the hero harder: this part of it his people and his walls feel, as much as ever.
+const MILD = { walker: 0.67, runner: 0.6, farmer: 0.88, heavy: 0.56, brute: 0.75, boss: 0.7 };
 function moveFoe(f, dt) {
   // At home they come over the edge and tear down what is in their way, see the fence in estate.js.
   const place = s.zone ? world.place : null;
@@ -3092,8 +3094,8 @@ function moveFoe(f, dt) {
     if (!f.done && f.act > 0.5 && !f.at && prey === s && slipped(f, d)) { f.done = true; play("swing"); float(s, "Мимо", "dodge"); note(s, "dodge"); }
     if (!f.done && f.act > 0.5) {
       f.done = true;
-      if (f.at) { if (f.at.m) cars.bang(f, f.at); else if (s.built.includes(f.at)) hitWall(f.at, spec.hit * FENCE); }
-      else if (d < 1.5 * spec.size + 0.25 && !(place && world.between(f, prey))) { const hit = spec.hit * (f.fury || 1); if (prey !== s) (prey.guard ? siege.hurt(prey, hit) : ally.hurt(mate, hit)); else if (cars.hides) cars.bang(f); else kinds.lands(f, damage(hit, spec.name.toLowerCase(), f)); if (paused) return; }
+      if (f.at) { if (f.at.m) cars.bang(f, f.at); else if (s.built.includes(f.at)) hitWall(f.at, spec.hit * (MILD[f.kind] || 1)); }
+      else if (d < 1.5 * spec.size + 0.25 && !(place && world.between(f, prey))) { const hit = spec.hit * (f.fury || 1); if (prey !== s) { const mild = hit * (MILD[f.kind] || 1); prey.guard ? siege.hurt(prey, mild) : ally.hurt(mate, mild); } else if (cars.hides) cars.bang(f); else kinds.lands(f, damage(hit, spec.name.toLowerCase(), f)); if (paused) return; }
       else play("swing");
     }
     // He throws himself forward with it: a step back is not enough to get away.
@@ -3204,8 +3206,6 @@ function moveFoe(f, dt) {
   kinds.stand(f, dt);
   if (f.siege) siege.stand(f, dt);
 }
-// What hits him hard does not break his walls any sooner.
-const FENCE = 0.6;
 function hitWall(b, n) {
   const o = world.objects.find((v) => v.built === b);
   b.hp -= n * 0.9;

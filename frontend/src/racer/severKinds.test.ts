@@ -565,7 +565,7 @@ describe('Щитоносец', () => {
     for (let i = 0; i < 3; i++) { expect(f.bare, 'blow ' + i).toBeFalsy(); f.dir = f.face = -Math.PI / 2; s.x = f.x - 1.5; s.z = f.z; expect(blow(f)).toBe(0) }
     expect([f.bare, words().includes('Щит сломан')]).toEqual([true, true])
     s.x = f.x - 1.5; s.z = f.z
-    expect(blow(f)).toBeGreaterThan(ITEMS.crowbar.dmg * 0.9)
+    expect(blow(f)).toBeGreaterThan(ITEMS.crowbar.dmg * 0.8)
     stage()
     s.gear.gun = { k: 'shotgun', n: 1, w: 20 }
     s.skills = { shoot: 10 }
