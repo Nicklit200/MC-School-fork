@@ -3,7 +3,9 @@
 // page, the place where the game is kept (saves.js) and a few rules of style (open.css) are different.
 import { LINK } from './saves.js'
 import { cloud } from './cloud.js'
-import { question } from './cloudwin.js'
+import { createKeys, question } from './cloudwin.js'
+import { takers } from './keypad.js'
+import { offer } from './notes.js'
 import { watchZoom } from './zoom.js'
 
 // Which files this page is made of. When the page on the site names other ones, there is a newer version.
@@ -37,13 +39,22 @@ export function welcome({ boot, status, button, play }) {
   status.textContent = 'Выживание против зомби. Вход не нужен, игра сохраняется сама.'
   button.textContent = 'Играть'
   button.hidden = false
+  // Whoever has a code, and nobody else has to know what it is good for: twelve digits bring his game from another phone, eight make this
+  // phone his for the microphone, see notes.js. In the game the settings have the same button.
+  const key = document.createElement('button')
+  key.type = 'button'
+  key.className = 'key'
+  key.textContent = 'Ввести код'
+  button.after(key)
   let midway = () => false
   keepFresh({ mine, midway: () => midway() })
   watchZoom()
   const full = () => { if (touch) document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {}) }
-  const wait = () => { button.hidden = true; status.textContent = 'Загрузка игры…' }
+  const wait = () => { button.hidden = key.hidden = true; status.textContent = 'Загрузка игры…' }
   const go = () => {
     wait()
+    // From now on the settings of the game say which codes there are.
+    takers.clear()
     return play().then((busy) => { midway = busy }, () => {
       status.textContent = 'Не удалось запустить игру. Проверьте интернет и попробуйте ещё раз. Браузер должен поддерживать WebGL 2.'
       button.textContent = 'Ещё раз'
@@ -52,10 +63,15 @@ export function welcome({ boot, status, button, play }) {
     })
   }
   // Meanwhile it is asked what lies on the server, see cloud.js. It takes a few seconds at most, and only when another phone has gone on
-  // there is something to choose: with that tap the game starts as well.
-  let tapped = false, tap = null
+  // there is something to choose: with that tap the game starts as well. As long as he types a code nothing else is put before him.
+  let tapped = false, tap = null, typing = null, brought = false
   const asked = cloud.begin({ tapped: new Promise((go) => { tap = go }) }).then(async (found) => {
+    await typing
+    if (brought) return
     if (found.ask) { await question({ boot, ask: found.ask, tap: full }); if (!tapped) await go() } else if (found.line && !tapped) { cloud.told(); status.textContent = found.line }
   })
+  const keys = createKeys({ boot, cloud, tap: full })
+  offer()
+  key.onclick = () => { typing = keys().then(async (ok) => { if (ok) { brought = true; await go() } }) }
   button.onclick = () => { tapped = true; tap(); full(); wait(); return asked.then(go) }
 }

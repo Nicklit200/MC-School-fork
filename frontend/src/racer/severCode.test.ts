@@ -45,16 +45,19 @@ const $ = (q: string) => document.querySelector(q) as HTMLElement, text = (q: st
 const named = (t: string, from: ParentNode = document) => [...from.querySelectorAll('button')].find((b) => b.textContent!.includes(t) || b.getAttribute('aria-label') === t) as HTMLButtonElement
 const titleOf = (step: number) => CHAPTERS[STEPS[step].chapter].title
 let server: Server, jar: { cookie: string }, k: ReturnType<typeof names>
+// What the routes of the microphone answer, see notes.js. null: nobody is there.
+let spoken: ((path: string, body: any) => Response) | null = null
 const note = () => JSON.parse(localStorage.getItem(k.CLOUD) || '{}'), kept = (key = k.KEY) => JSON.parse(localStorage.getItem(key) || 'null')
 // The page as it comes from the site. link: the open one, otherwise his own in the frame of the cabinet.
 function page(link = true) {
   while (closing.length) closing.pop()!()
   watchPage()
+  // First the address: what the page before is still loading would otherwise make the names of its own game those of this one.
+  window.history.replaceState({}, '', link ? '/sever/play/' : '/sever/index.html')
   vi.resetModules()
   document.documentElement.className = ''
   document.body.className = ''
   document.body.innerHTML = html
-  window.history.replaceState({}, '', link ? '/sever/play/' : '/sever/index.html')
   k = names(link)
   Object.defineProperty(window, 'frameElement', { configurable: true, value: link ? null : Object.assign(document.createElement('iframe'), {}) })
   if (!link) window.frameElement!.setAttribute('data-sever', '')
@@ -78,8 +81,12 @@ function watchPage() {
 }
 beforeEach(() => {
   localStorage.clear(); sessionStorage.clear()
-  server = createServer(); server.slow = 5; jar = { cookie: '' }
-  vi.stubGlobal('fetch', vi.fn((url: string, o: any) => (String(url).startsWith('/api/v1/public/sever-saves/') ? server.send(jar)(String(url), o) : Promise.reject(new TypeError('no net')))))
+  server = createServer(); server.slow = 5; jar = { cookie: '' }; spoken = null
+  vi.stubGlobal('fetch', vi.fn((url: string, o: any) => {
+    if (String(url).startsWith('/api/v1/public/sever-saves/')) return server.send(jar)(String(url), o)
+    if (spoken && String(url).startsWith('/api/v1/public/sever-notes/')) return Promise.resolve(spoken(String(url).split('/').pop()!, JSON.parse(o.body)))
+    return Promise.reject(new TypeError('no net'))
+  }))
   window.matchMedia = vi.fn().mockReturnValue({ matches: false }) as never
   me.mockReset().mockResolvedValue({}); client.mockReset(); request.mockReset()
   // jsdom cannot load a page once more, and says so.
@@ -94,6 +101,10 @@ const there = (o: object = {}, info: object = {}, at = new Date()) => {
   return '700100200300'
 }
 const rest = (ms: number) => new Promise((go) => setTimeout(go, ms))
+// A real finger, as the phone tells of it.
+const finger = (e: Element, type: string) => e.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, detail: 1, button: 0 }), { pointerId: 7, pointerType: 'touch', isPrimary: true }))
+const tap = (e: Element) => { finger(e, 'pointerdown'); finger(e, 'pointerup'); e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })) }
+const type = async (code: string) => { for (const d of code) { tap($('#keypad [data-key="' + d + '"]')); await rest(5) } }
 
 describe('Sever: the start page', () => {
   // What the game would have found when it was loaded.
@@ -181,6 +192,109 @@ describe('Sever: the start page', () => {
     expect([performance.now() - from < 2800, loaded[0].step]).toEqual([true, 7])
   })
 
+  it('a new phone: a small button under the golden one, twelve digits, one tap, and he plays his game', async () => {
+    page()
+    const code = there({ look: { ...game().look, name: 'Оля' } }, { name: 'Оля' }, new Date(new Date(Date.now() - 864e5).setHours(21, 14)))
+    await start()
+    await vi.waitFor(() => expect(named('Ввести код')).toBeTruthy())
+    // No word more on the page than before, and nobody has to read anything about it.
+    expect([...document.querySelectorAll('#boot > *')].map((e) => e.tagName + ' ' + e.textContent)).toEqual(['B Северный рубеж', 'SPAN Выживание против зомби. Вход не нужен, игра сохраняется сама.', 'BUTTON Играть', 'BUTTON Ввести код', 'SMALL '])
+    tap(named('Ввести код'))
+    // One place for both codes.
+    expect([$('#keypad').querySelectorAll('.cells i').length, $('#keypad [data-key="ok"]').style.visibility]).toEqual([12, 'hidden'])
+    await type('000000000000')
+    await vi.waitFor(() => expect(text('#keypad p')).toBe('Такого кода нет'))
+    await type(code)
+    await vi.waitFor(() => expect(text('#keypad p')).toMatch(/^Оля, ур\. \d+, вчера 21:14$/))
+    await vi.waitFor(() => expect($('.choice')).toBeTruthy(), { timeout: 3000 })
+    const level = inv.level({ xp: 2000 }).l
+    expect([$('#keypad'), text('.choice h2'), [...document.querySelectorAll('.choice .phone')].map((e) => [...e.children].map((c) => c.textContent)), [...document.querySelectorAll('.choice button')].map((b) => b.textContent + ' ' + b.className)]).toEqual([null, 'Игра найдена', [['Оля', 'ур. ' + level, titleOf(12), 'вчера 21:14']], ['Играть эту игру gold', 'Назад ']])
+    // Nothing has happened yet, and he may think better of it.
+    await rest(480)
+    tap(named('Назад'))
+    await vi.waitFor(() => expect($('.choice')).toBeNull())
+    expect([kept(), loaded.length, named('Играть').hidden, $('#boot').className, jar.cookie]).toEqual([null, 0, false, '', ''])
+    tap(named('Ввести код'))
+    await type(code)
+    await vi.waitFor(() => expect($('.choice')).toBeTruthy(), { timeout: 3000 })
+    await rest(480)
+    // Just now there is no net: he reads it there, and taps once more.
+    server.mode = 'away'
+    tap(named('Играть эту игру'))
+    await vi.waitFor(() => expect(text('.choice p')).toBe('Нет связи, попробуйте ещё раз'))
+    expect([loaded.length, kept()]).toEqual([0, null])
+    server.mode = 'up'
+    tap(named('Играть эту игру'))
+    await vi.waitFor(() => expect($('#boot')).toBeNull())
+    expect([loaded.length, loaded[0].step, loaded[0].note.code, kept().look.name, jar.cookie]).toEqual([1, 12, code, 'Оля', code])
+  })
+
+  it('a code on a phone on which somebody plays: he sees both games, and the one that goes is kept', async () => {
+    page()
+    const code = there({}, { name: '<b>Оля' })
+    localStorage.setItem(k.KEY, JSON.stringify(game({ step: 7 })))
+    await start()
+    await vi.waitFor(() => expect(named('Ввести код')).toBeTruthy())
+    tap(named('Ввести код'))
+    await type(code)
+    await vi.waitFor(() => expect($('.choice')).toBeTruthy(), { timeout: 3000 })
+    expect([[...document.querySelectorAll('.choice h3')].map((e) => e.textContent), document.querySelectorAll('.choice .phone b').length]).toEqual([['<b>Оля', 'Здесь'], 2])
+    await rest(480)
+    tap(named('Играть эту игру'))
+    await vi.waitFor(() => expect($('#boot')).toBeNull())
+    expect([loaded.length, loaded[0].step, kept(k.BEFORE).step]).toEqual([1, 12, 7])
+  })
+
+  it('while he types nothing else is put before him, and a game that he has brought himself is not asked about', async () => {
+    page()
+    server.slow = 150
+    const code = there({ step: 15 })
+    server.saves.set('700100200301', { ...server.at(code), rev: 7, data: JSON.stringify(game({ step: 12, id: 'g1' })) })
+    localStorage.setItem(k.KEY, JSON.stringify(game({ step: 7, id: 'g1' })))
+    localStorage.setItem(k.CLOUD, JSON.stringify({ code: '700100200301', rev: 3, sum: 'x', id: 'g1', told: 1 }))
+    await start()
+    await vi.waitFor(() => expect(named('Ввести код')).toBeTruthy())
+    tap(named('Ввести код'))
+    await rest(700)
+    expect([!!$('#keypad'), $('.choice')]).toEqual([true, null])
+    // He closes the keys without a code: now he is asked.
+    tap($('#keypad [data-key="away"]'))
+    await vi.waitFor(() => expect(text('.choice h2')).toBe('На другом телефоне вы ушли дальше'))
+    // The same once more, and this time he brings a game.
+    page()
+    await start()
+    await vi.waitFor(() => expect(named('Ввести код')).toBeTruthy())
+    tap(named('Ввести код'))
+    await type(code)
+    await vi.waitFor(() => expect(text('.choice h2')).toBe('Игра найдена'), { timeout: 4000 })
+    await rest(480)
+    tap(named('Играть эту игру'))
+    await vi.waitFor(() => expect($('#boot')).toBeNull())
+    expect([loaded.length, loaded[0].step, document.querySelectorAll('.choice').length]).toEqual([1, 15, 0])
+  })
+
+  it('eight digits and the tick there make the phone his for the microphone, and nothing else changes', async () => {
+    page()
+    const asked: string[] = []
+    spoken = (path, body) => { asked.push(path + ' ' + body.code); return new Response(JSON.stringify({ paired: true }), { status: body.code === '48291307' ? 200 : 404 }) }
+    await start()
+    await vi.waitFor(() => expect(named('Ввести код')).toBeTruthy())
+    tap(named('Ввести код'))
+    await type('48291308')
+    expect($('#keypad [data-key="ok"]').style.visibility).toBe('')
+    tap($('#keypad [data-key="ok"]'))
+    await vi.waitFor(() => expect(text('#keypad p')).toBe('Код не подошёл'))
+    await type('48291307')
+    tap($('#keypad [data-key="ok"]'))
+    await vi.waitFor(() => expect(text('#keypad p')).toBe('Микрофон включён'))
+    await vi.waitFor(() => expect($('#keypad')).toBeNull(), { timeout: 3000 })
+    expect([asked, localStorage.getItem(k.KEY + '.mic'), named('Играть').hidden, $('.choice'), loaded.length, document.querySelector('#note')]).toEqual([['pair 48291308', 'pair 48291307'], '1', false, null, 0, null])
+    // The game begins with one tap as always.
+    tap(named('Играть'))
+    await vi.waitFor(() => expect($('#boot')).toBeNull())
+    expect(loaded.length).toBe(1)
+  })
+
   it('in the cabinet his account finds the game, and another computer of his is asked about', async () => {
     page(false)
     there({ step: 15 })
@@ -218,10 +332,6 @@ describe('Sever: in the running game', () => {
     while (g.panel.mode) g.panel.close(true)
     return { g, cloud, found }
   }
-  // A real finger, as the phone tells of it.
-  const finger = (e: Element, type: string) => e.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, detail: 1, button: 0 }), { pointerId: 7, pointerType: 'touch', isPrimary: true }))
-  const tap = (e: Element) => { finger(e, 'pointerdown'); finger(e, 'pointerup'); e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })) }
-  const type = async (code: string) => { for (const d of code) { tap($('#keypad [data-key="' + d + '"]')); await rest(5) } }
   const settings = async () => { tap($('#gear')); await vi.waitFor(() => expect($('#overlay').className).toBe('view-settings')); await rest(320) }
   const put = async () => { window.dispatchEvent(new Event('pagehide')); await rest(120) }
 

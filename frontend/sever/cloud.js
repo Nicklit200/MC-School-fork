@@ -155,28 +155,31 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
   // ---------- before the game is loaded ----------
   // way: "dark" as long as the server has not answered, "clear", or "other": then nothing goes out any more until he has chosen.
   // lost: the server knows nothing of this game any more, rival: the other one.
-  let way = "dark", lost = false, rival = null, ready = false, news = "";
+  // turn: goes on when he has taken a game by its code. What was still being asked for the one before is of no use then.
+  let way = "dark", lost = false, rival = null, ready = false, news = "", turn = 0;
   // account: his own version asks his account as well. tapped: he wants to play. As long as he only looks at the start page nobody is in
   // a hurry. Answers { line }: what he is told, and { ask }: another phone has gone on, and he has to choose before the game is loaded.
   async function begin({ account = null, tapped = null } = {}) {
     bank = account;
     ready = true;
     try {
-      const all = here(), real = begun(all?.game) ? all : null, n = read();
+      const all = here(), real = begun(all?.game) ? all : null, n = read(), since = turn;
       if (n.news) { news = String(n.news); keep({ news: undefined }); }
       // He has begun again himself: nothing is brought back.
       if (!real && n.anew) return {};
       const got = await Promise.race([one(() => inquire(real)), Promise.all([rest(real ? PATIENCE.mine : PATIENCE.none), tapped]).then(() => undefined)]);
       if (got === undefined) cut?.abort();
-      if (!got) return { line: news };
+      if (!got || turn !== since) return { line: news };
       way = "clear";
       lost = !!got.none;
       const other = got.other && (await weigh(got.other, real));
-      if (!other) return { line: news };
+      if (!other || turn !== since) return { line: news };
       way = "other";
       rival = other;
       if (other.why === "new") return { line: (news = LINES.newer) };
-      const own = real && (await examine(all.raw)), bring = (o) => { place(o); way = "clear"; rival = null; return returned(o); };
+      const own = real && (await examine(all.raw));
+      if (turn !== since) return { line: news };
+      const bring = (o) => { place(o); way = "clear"; rival = null; return returned(o); };
       // This page is older than what lies here.
       if (own?.way === "new") return { line: (news = LINES.newer) };
       // Nothing of his own, or only what is put away when everybody begins again.
@@ -372,13 +375,19 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     try { seen = await examine(other.data); } catch { return LINES.away; }
     if (seen.way !== "good") return seen.way === "new" ? LINES.newer : LINES.bad;
     on = false;
-    g.stop();
-    place({ ...other, ...seen.info }, true);
-    g.again();
+    turn++;
+    g?.stop();
+    place({ ...other, ...seen.info }, !!g);
+    g?.again();
     return "";
   }
+  // Who plays here, before the game is loaded. null: nobody yet, or nothing that would be missed.
+  async function mine() {
+    const all = here(), own = begun(all?.game) && (await examine(all.raw));
+    return own?.way === "good" ? { ...own.info, at: read().seen || 0 } : null;
+  }
   return {
-    begin, join, mark, flush, find, take, stay, again: () => g.again(),
+    begin, join, mark, flush, find, take, stay, mine, again: () => g.again(),
     // He begins once more: the code stays, and the server keeps the old game when the new one comes.
     reset() { if (ready) keep({ anew: true, force: true }); on = false; },
     // The start page has told him already.

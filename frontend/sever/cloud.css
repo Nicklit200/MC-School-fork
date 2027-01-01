@@ -1,5 +1,8 @@
-/* The copy on the server, see cloudwin.js: the question on the start page, the part in the settings, the card with a game that
-   was found. */
+/* The copy on the server, see cloudwin.js: the question on the start page and the small button for a code, the part in the settings, the
+   card with a game that was found. */
+.visitor #boot .key { margin: 0; padding: 0 16px; height: 42px; font-size: 15px; text-transform: none; color: #cdd8d1; background: #0d1614a0; border: 1px solid #ffffff38; }
+/* Over the start page lie the keys as well. */
+#boot ~ #keypad { z-index: 70; }
 #boot.asking > :not(.choice) { display: none; }
 #boot .choice { display: grid; grid-template-columns: repeat(2, minmax(0, 13em)); gap: 10px 12px; text-align: left; }
 .choice h2 { grid-column: 1 / -1; margin-bottom: 4px; font-size: clamp(19px, 6.4vh, 34px); line-height: 1.1; font-weight: 500; white-space: nowrap; text-shadow: 0 1px 7px #000a; }
@@ -10,6 +13,9 @@
 .choice .phone small, .visitor #boot .choice .phone small { color: #f0cd7c; font-size: 14px; }
 #boot .choice button, .visitor #boot .choice button { margin: 0; padding: 0 0.6em; height: 50px; font-size: 16px; text-transform: none; color: var(--ink); background: #0d1614c0; border: 1px solid #ffffff40; }
 #boot .choice button.gold, .visitor #boot .choice button.gold { color: #ffe5a6; background: #8a6512; border-color: #c9982f; }
+.choice p { grid-column: 1 / -1; margin: 0; color: #ff9a80; }
+.choice p:empty { display: none; }
+#boot .choice.one { grid-template-columns: minmax(0, 17em); }
 .choice.done { opacity: 0.5; pointer-events: none; }
 @media (orientation: portrait) { .visitor #boot .choice { width: 100%; grid-template-columns: 1fr 1fr; } .choice h2 { font-size: 22px; white-space: normal; } }
 

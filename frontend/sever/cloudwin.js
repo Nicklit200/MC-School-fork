@@ -24,30 +24,62 @@ export const told = (i, now) => [i.name, "ур. " + i.level, when(i.at, now)].fi
 const el = (tag, cls, text, ...inside) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; e.append(...inside); return e; };
 const press = (f) => { const b = el("button"); b.type = "button"; b.onclick = f; return b; };
 
-// On the start page, before the game is loaded: the other phone has gone on. He chooses once. tap: what a tap on this page does besides.
-export function question({ boot, ask, tap = () => {} }) {
+// On the start page, before the game is loaded: cards with games, and under them what he can do. buttons: [words, what, golden]. what() may
+// answer with a line: then it has not worked, he reads that and may choose again. Gives the number of the button that did.
+// tap: what a tap on this page does besides.
+function choice({ boot, title, cards, buttons, tap = () => {} }) {
   return new Promise((go) => {
-    const side = (head, i) => el("div", "phone", "", el("h3", "", head), el("b", "", "ур. " + i.level), el("span", "", i.title), el("small", "", when(i.at))), since = performance.now();
-    const choose = (what) => press(async () => {
-      // The finger was still on its way to the button that stood here before.
-      if (performance.now() - since < 450 || box.classList.contains("done")) return;
-      box.classList.add("done");
-      // Whatever goes wrong here, the game starts.
-      try { tap(); } catch { /* No full screen. */ }
-      try { await what(); } catch { /* Then with what lies here, and he is asked once more the next time. */ }
-      box.remove();
-      boot.classList.remove("asking");
-      go();
-    });
-    const there = choose(ask.take), here = choose(ask.stay);
-    there.textContent = "Продолжить оттуда";
-    here.textContent = "Остаться здесь";
-    // The one that is ahead is the golden one.
-    (ask.behind ? here : there).className = "gold";
-    const box = el("div", "choice", "", el("h2", "", ask.why === "found" ? "Нашлась ваша прежняя игра" : ask.behind ? "Игра шла и на другом телефоне" : "На другом телефоне вы ушли дальше"), side("Там", ask.there), side("Здесь", ask.here), there, here);
+    const since = performance.now(), line = el("p"), card = ([head, i]) => el("div", "phone", "", el("h3", "", head), el("b", "", "ур. " + i.level), el("span", "", i.title), el("small", "", when(i.at)));
+    line.setAttribute("role", "status");
+    const box = el("div", "choice" + (cards.length < 2 ? " one" : ""), "", el("h2", "", title), ...cards.map(card), ...buttons.map(([words, what, gold], n) => {
+      const b = press(async () => {
+        // The finger was still on its way to the button that stood here before.
+        if (performance.now() - since < 450 || box.classList.contains("done")) return;
+        box.classList.add("done");
+        line.textContent = "";
+        const said = await what(tap);
+        if (said) { line.textContent = said; return void box.classList.remove("done"); }
+        box.remove();
+        boot.classList.remove("asking");
+        go(n);
+      });
+      b.textContent = words;
+      if (gold) b.className = "gold";
+      return b;
+    }), line);
     boot.classList.add("asking");
     boot.append(box);
   });
+}
+// Another phone has gone on. He chooses once, and with that tap the game begins.
+export function question({ boot, ask, tap }) {
+  // Whatever goes wrong here, the game starts: without full screen, or with what lies here, and then he is asked once more the next time.
+  const then = (what) => async (tap) => { try { tap(); } catch { /* No full screen. */ } try { await what(); } catch { /* The next time. */ } };
+  return choice({
+    boot, tap, title: ask.why === "found" ? "Нашлась ваша прежняя игра" : ask.behind ? "Игра шла и на другом телефоне" : "На другом телефоне вы ушли дальше",
+    // The one that is ahead is the golden one.
+    cards: [["Там", ask.there], ["Здесь", ask.here]], buttons: [["Продолжить оттуда", then(ask.take), !ask.behind], ["Остаться здесь", then(ask.stay), ask.behind]],
+  });
+}
+// The small button on the start page, see open.js: twelve digits bring a game before there is one here. open() shows the keys, and then
+// what was found. True: he has that game now.
+export function createKeys({ boot, cloud, tap }) {
+  let card = null;
+  takers.set(12, async (code) => {
+    const r = await cloud.find(code);
+    card = r.card || null;
+    return { ok: !!card, line: r.line || told(card) };
+  });
+  return () => new Promise((done) => enter(async () => {
+    const found = card;
+    card = null;
+    if (!found) return done(false);
+    const mine = await cloud.mine();
+    done(!(await choice({
+      boot, tap, title: "Игра найдена", cards: [[found.name, found], ...(mine ? [["Здесь", mine]] : [])],
+      buttons: [["Играть эту игру", (tap) => { try { tap(); } catch { /* No full screen. */ } return cloud.take(found); }, true], ["Назад", () => ""]],
+    })));
+  }));
 }
 
 const CLOUD = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 19a5 5 0 0 1-.6-9.960 6 6 0 0 1 11.500 1.260A4.400 4.400 0 0 1 17.500 19Zm5-8.300-3.500 3.500 1.400 1.400 1.100-1.100V18h2v-3.500l1.100 1.100 1.400-1.400Z"/></svg>';
@@ -64,7 +96,7 @@ export function createCloudwin({ cloud, say, open, live }) {
     return '<section class="plan narrow cloud"><header>' + CLOUD + '<h2>Сохранение</h2></header><p class="kept' + (other ? " off" : c.code && !c.waits ? " on" : "") + '">' + line + "</p>" +
       (other ? '<p class="there">Там: ур. ' + c.rival.level + (c.rival.at ? ", " + when(c.rival.at) : "") + "</p>" : "") +
       (c.code ? '<p class="code" aria-label="Код для другого телефона">' + groups(c.code).map((v) => "<b>" + v + "</b>").join("") + "</p>" : "") +
-      '<div class="stack">' + (other ? button("copy:choose", "Выбрать игру", "gold") : "") + (c.code ? button("copy:copy", "Копировать") + (navigator.share ? button("copy:send", "Отправить себе") : "") : "") + button("copy:type", "Ввести код") + "</div></section>";
+      '<div class="stack">' + (other ? button("copy:choose", "Выбрать игру", "gold") : "") + (c.code ? button("copy:copy", "Копировать") + (navigator.share ? button("copy:send", "Отправить себе") : "") : "") + button("code", "Ввести код") + "</div></section>";
   }
   // While the settings are open the line goes with what happens.
   cloud.watch(() => { const old = live()?.querySelector(".cloud"); if (!old || !button) return; const t = document.createElement("template"); t.innerHTML = view(); old.replaceWith(t.content); });
@@ -83,7 +115,6 @@ export function createCloudwin({ cloud, say, open, live }) {
   }
   const shown = () => groups(cloud.state.code).join(" ");
   async function run(what) {
-    if (what === "type") return enter();
     if (what === "choose") return cloud.again();
     if (what === "copy") return say((await copy(shown())) ? "Код скопирован" : "Не получилось, запишите код");
     // The address is that of the open game, the code stands only in the words.
