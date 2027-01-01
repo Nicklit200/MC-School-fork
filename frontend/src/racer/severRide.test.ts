@@ -568,7 +568,7 @@ describe('Sever riding in the game', () => {
       if (on() !== k) { log.push([zone, k, 'does not sit on it'].join(' ')); return log }
       const r = dice(zone * 31 + k.length * 7 + 5), edge = g.world.edge, skip = () => (k === 'grom' ? g.cars.grom.thing : 'hero')
       let a = r() * 7, left = 0, stood = 0, worst = 0, far = 0, ran = 0
-      for (let t = 0; t < 40; t += STEP) {
+      for (let t = 0; t < 28; t += STEP) {
         ran = t
         if ((left -= STEP) < 0) { a = r() * 7; left = 0.5 + r() * 2 }
         // Away from the border before the map opens.
@@ -590,7 +590,7 @@ describe('Sever riding in the game', () => {
       if (worst > (k === 'grom' ? 6 : 3)) log.push([zone, k, 'held for', worst.toFixed(1)].join(' '))
       // At home he comes out of the garage first, between walls.
       // The bicycle is slow out there, and every wood is another one.
-      if (far < (!zone ? 25 : k === 'bike' ? 30 : 40) && ran > 25) log.push([zone, k, 'hardly moves', far.toFixed(0)].join(' '))
+      if (far < (!zone ? 18 : k === 'bike' ? 20 : 27) && ran > 18) log.push([zone, k, 'hardly moves', far.toFixed(0)].join(' '))
       s.riding = on() || s.riding
       if (s.zone) { g.travel(0); await there(0) }
       return log

@@ -139,8 +139,10 @@ describe('Sever talks in the game', () => {
     if (s.zone) { s.follow = null; g.load(); await go(0) }
     Object.assign(s, { hp: 100, food: 100, water: 100, step: 99, wave: 0, buff: null, skills: {}, folk: {}, follow: null, built: [{ t: 'bike', x: 15, z: 15, rot: 0, store: Array(15).fill(null) }], prints: [], track: 'main', open: {}, cast: { trailer9: 'carpenter', wagon10: 'smelter', cell: 'gunsmith' }, hordes: 0, risen: false })
     for (const k of Object.keys(s.count)) if (/^(out|met|way|own|craft|once|part|parts):/.test(k)) delete s.count[k]
-    // What he thinks when he has no gun comes on a clock of its own, and would lie among the words that are looked at here.
-    Object.assign(s.count, { 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'once:zipgun': 1, 'open:chest': 1, 'open:truck': 1, 'call:trailer9': 1, 'call:wagon10': 1, call: 1, 'zone:3': 1 })
+    // What he thinks when he has no gun comes on a clock of its own, and would lie among the words that are looked at here. So does what he is told once
+    // about the quiet blow, and about what he has lost out there.
+    s.fallen = null
+    Object.assign(s.count, { 'once:sly': 1, 'told:stray': 1, 'equip:weapon': 1, 'kill:home': 1, house: 1, 'once:roll': 1, 'once:gate': 1, 'once:zipgun': 1, 'open:chest': 1, 'open:truck': 1, 'call:trailer9': 1, 'call:wagon10': 1, call: 1, 'zone:3': 1 })
     s.gear = { weapon: inv.make('machete'), gun: null, knife: null, back: { k: 'pack', n: 1 }, quick: null, head: null, body: null, legs: null, feet: null }
     s.bag.fill(null)
     s.bag[0] = inv.make('axe'); s.bag[1] = inv.make('pick'); s.bag[2] = inv.make('crowbar')
@@ -295,8 +297,6 @@ describe('Sever talks in the game', () => {
     Object.assign(s.count, { 'met:carpenter': 1, 'way:carpenter': 1, 'out:carpenter': 1 })
     // Nobody stands at the door when they come home, or the title and all he has to say would wait: severSiege.
     Object.assign(s, { follow: { k: 'carpenter', hp: 100, left: 0, met: 1, go: 1 }, track: 'trailer9', zone: 1, x: 0, z: 0, siege: false })
-    // And what he has lost out there before is no news any more.
-    delete s.fallen; s.count['told:stray'] = 1
     g.load()
     await go(0)
     windows = []

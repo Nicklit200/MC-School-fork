@@ -76,7 +76,7 @@ export function createGlass({ run, view, box, play, say, teach, lose, slowly, on
     const lies = !over && run.off && run.off.t >= LIE.least;
     if (lies && !rose) { rose = true; teach("up", "Коснитесь экрана, чтобы встать", 2); }
     for (const s of sides) {
-      const q = el[s], f = over ? null : at(run, s), u = over ? null : closing(run, s), on = lies ? "rise" : f && f.do !== "snatch" && scraper(run, s) ? "lure" : "";
+      const q = el[s], f = over ? null : at(run, s), u = over ? null : closing(run, s), on = lies ? "rise" : f && (f.do === "reach" || f.do === "hang") && scraper(run, s) ? "lure" : "";
       if (q.on !== on) { q.on = on; q.pad.classList.remove("lure", "rise"); if (on) q.pad.classList.add(on); }
       const red = f ? (u === null ? 0.7 + 0.2 * sin(run.t * 9) : 0.2 + 0.45 * u) : 0;
       if (abs(q.red - red) > 0.02) { q.red = red; q.edge.style.opacity = red.toFixed(2); }
