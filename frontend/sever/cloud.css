@@ -17,7 +17,7 @@
 .choice p:empty { display: none; }
 #boot .choice.one { grid-template-columns: minmax(0, 17em); }
 .choice.done { opacity: 0.5; pointer-events: none; }
-@media (orientation: portrait) { .visitor #boot .choice { width: 100%; grid-template-columns: 1fr 1fr; } .choice h2 { font-size: 22px; white-space: normal; } }
+@media (orientation: portrait) { .visitor #boot .choice { width: 100%; grid-template-columns: 1fr 1fr; } .visitor #boot .choice.one { grid-template-columns: 1fr; } .choice h2 { font-size: 22px; white-space: normal; } }
 
 /* In the settings, beside what was there before. */
 .view-settings .window { height: auto; align-items: flex-start; }

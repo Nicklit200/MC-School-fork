@@ -1,0 +1,149 @@
+// A saved game can be handed over with a code, so nothing of it is believed, see honest.js. Every value of real saves becomes a piece of a
+// page here, one after the other, and then every window of the real game is opened and searched for it.
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+// Three games that were really played: one far in the story, one with people at work, one at its end.
+import SAVES from './severSaves.json'
+// @ts-ignore: plain JS game modules
+import { honest } from '../../sever/honest.js'
+// @ts-ignore
+import * as inv from '../../sever/inventory.js'
+
+vi.setConfig({ testTimeout: 600000, hookTimeout: 120000 })
+vi.hoisted(() => {
+  const blank = (...a: number[]) => { const [w, h] = a.slice(-2); return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
+  HTMLCanvasElement.prototype.getContext = (() => new Proxy({} as Record<string, unknown>, {
+    get: (t, k: string) => (k === 'getImageData' || k === 'createImageData' ? blank : /Gradient|Pattern/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 10 }) : k in t ? t[k] : () => undefined),
+    set: (t, k: string, v) => { t[k] = v; return true },
+  })) as never
+  HTMLCanvasElement.prototype.toDataURL = () => 'data:,'
+  Element.prototype.setPointerCapture = () => {}
+  Object.assign(globalThis, { Path2D: class {} })
+  window.requestAnimationFrame = () => 0
+})
+vi.mock('three', async (load) => {
+  const real = await load<Record<string, any>>()
+  class WebGLRenderer {
+    domElement = document.createElement('canvas'); shadowMap = {}; info = { render: {}, memory: {}, programs: [] }
+    getPixelRatio() { return 1 }
+    setPixelRatio() {} setSize() {} setViewport() {} setScissor() {} setScissorTest() {} setClearColor() {} clear() {} render() {} compile() {}
+  }
+  class TextureLoader {
+    constructor(private manager: any) {}
+    load(url: string) { this.manager.itemStart(url); setTimeout(() => this.manager.itemEnd(url)); return new real.Texture() }
+  }
+  return { ...real, WebGLRenderer, TextureLoader }
+})
+vi.mock('../../sever/batch.js', async (load) => ({ ...(await load<Record<string, any>>()), loadArt: async () => {} }))
+
+type Path = string[]
+const text = (o: unknown) => JSON.stringify(o), copy = <T,>(o: T): T => structuredClone(o), MARK = '"><x-pwn></x-pwn><i title="'
+function* leaves(o: any, path: Path = []): Generator<Path> { if (o && typeof o === 'object' && Object.keys(o).length) for (const k of Object.keys(o)) yield* leaves(o[k], [...path, k]); else yield path }
+const put = (o: any, path: Path, v: unknown) => { let at = o; for (const k of path.slice(0, -1)) at = at[k]; at[path[path.length - 1]] = v; return o }
+// Of a hundred equal things in a list one is enough.
+const places = (o: any) => { const seen = new Set<string>(); return [...leaves(o)].filter((p) => { const like = p.map((k) => (/^\d+(:|$)/.test(k) ? '#' : k)).join('.'); return seen.has(like) ? false : !!seen.add(like) }) }
+
+describe('Sever: an honest save', () => {
+  it('is not touched: the text of it stays the same, letter by letter', () => {
+    for (const s of [...SAVES, inv.fresh(), { ...inv.fresh(), look: { sex: 1, skin: 4, tone: 5, hair: 5, beard: 3, name: 'Д. Ёлкина-2' } }]) expect(text(honest(copy(s)))).toBe(text(s))
+  })
+
+  it('keeps what a later version may have added, as long as it is harmless', () => {
+    const more = { ...inv.fresh(), lost: { at: 4, road: 'bor', things: [{ k: 'axe', n: 1 }, null], deep: { a: [1, 2, { b: true }] } }, mood: 'calm', far: 12.5, on: false }
+    expect(text(honest(copy(more)))).toBe(text(more))
+    expect(inv.restore(text(more), null).lost).toEqual(more.lost)
+  })
+})
+
+describe('Sever: a save from somebody else', () => {
+  it('no value of it is ever a piece of a page, and no name of one either', async () => {
+    for (const s of SAVES) for (const p of places(s)) {
+      if (Math.random() < 0.05) await new Promise((go) => setTimeout(go))
+      expect(text(inv.restore(text(put(copy(s), p, MARK)), null)), p.join('.')).not.toMatch(/[<>]/)
+      // The same as the name of something.
+      const at = copy(s) as any; let o = at; for (const k of p.slice(0, -1)) o = o[k]
+      if (!Array.isArray(o)) { o[MARK] = o[p[p.length - 1]]; expect(text(inv.restore(text(at), null)), p.join('.')).not.toMatch(/[<>]/) }
+    }
+  })
+
+  it('numbers are numbers, and choices are some of those there are', () => {
+    const all: [string, unknown, unknown][] = [
+      ['xp', 'много', 0], ['xp', 1e300, 1e8], ['xp', -5, 0], ['kills', MARK, 0], ['kills', 3.9, 3], ['hp', {}, 100], ['hp', 1e9, 1000], ['food', null, 92], ['water', [1], 90], ['time', '12', 0], ['wave', MARK, 0], ['wave', 400, 9],
+      ['step', 'x', 0], ['step', -3, 0], ['zone', 77, 0], ['zone', '1', 0], ['risen', MARK, false], ['won', 1, false], ['steady', MARK, undefined], ['steady', true, true], ['raid', MARK, null], ['raid', 'horde', 'horde'], ['raid', 'toString', null],
+      ['sound', { music: MARK, sfx: 4 }, { music: 0.7, sfx: 1 }], ['sound', 'x', { music: 0.7, sfx: 0.9 }], ['look', MARK, null], ['riding', 'toString', ''], ['skills', { axe: MARK, constructor: 9 }, {}], ['trips', MARK, 0], ['hordes', 'x', 0],
+    ]
+    for (const [k, v, want] of all) expect(inv.restore(text({ ...inv.fresh(), trips: 0, [k]: v }), null)[k], k + ' ' + text(v)).toEqual(want)
+    const look = (o: object) => inv.restore(text({ ...inv.fresh(), look: o }), null).look
+    expect(look({ sex: 7, skin: 99, tone: -1, hair: 2.5, beard: 'x', name: '<b>Ар"тур&\u202e\n' })).toEqual({ sex: 1, skin: 4, tone: 0, hair: 2, name: 'bАртур' })
+    expect(look({ name: 'я'.repeat(80) }).name.length).toBe(24)
+    // Of a thing: what it is, how many, and how much is left of it.
+    const s = inv.restore(text({ ...inv.fresh(), chest: [{ k: 'axe', n: MARK, w: MARK }, { k: '__proto__', n: 1 }, { k: 'log', n: '5' }, 'log', 7, { k: 'log', n: 4 }] }), null)
+    expect(s.chest.filter(Boolean).sort((a: any, b: any) => (a.k < b.k ? -1 : 1))).toEqual([{ k: 'axe', n: 1, w: expect.any(Number) }, { k: 'log', n: 5 }])
+    expect(text(s)).not.toMatch(/pwn|proto/)
+    expect(inv.restore(text({ ...inv.fresh(), buff: { k: 'toString', until: 9 } }), null).buff).toBeNull()
+    expect(inv.restore(text({ ...inv.fresh(), folk: { carpenter: MARK, robber: { x: 1, z: 1, t: 1 } }, follow: { k: 'robber' }, cast: { cell: MARK } }), null)).toMatchObject({ folk: {}, follow: null, cast: {} })
+  })
+
+  it('nothing in it reaches beyond it, and it can neither be endless nor bottomless', () => {
+    const evil = text(inv.fresh()).slice(0, -1) + ',"__proto__":{"evil":1},"constructor":{"prototype":{"evil":1}},"deep":' + '['.repeat(900) + ']'.repeat(900) + ',"count":{"__proto__":{"evil":1}}}', s = inv.restore(evil, null)
+    expect([({} as any).evil, s.evil, s.count.evil, s.v, JSON.stringify(s.deep).length < 40]).toEqual([undefined, undefined, undefined, 2, true])
+    // A million axes: nobody waits for them.
+    const from = performance.now(), many = inv.restore(text({ ...inv.fresh(), chest: Array.from({ length: 400 }, () => ({ k: 'axe', n: 1e6 })) }), null)
+    expect([many.chest.length < 7000, performance.now() - from < 20000]).toEqual([true, true])
+  })
+})
+
+describe('Sever: a save from somebody else in the real game', () => {
+  let g: any, s: any
+  beforeAll(async () => {
+    document.body.innerHTML = readFileSync(resolve(process.cwd(), 'sever/index.html')).toString().replace(/^[\s\S]*<body>/, '').replace(/<script[\s\S]*$/, '')
+    localStorage.setItem('mindcrafti.sever.v3', text({ ...SAVES[0], zone: 0, x: 6, z: 9 }))
+    // @ts-ignore: plain JS game module
+    await (await import('../../sever/game.js')).ready
+    g = (window as any).sever; s = g.s
+  })
+  const WINDOWS = ['bag', 'craft', 'journal', 'map', 'settings', 'look', 'village', 'trade', 'field', 'stock', 'fire', 'skills', 'help', 'packing']
+  const play = (r: any) => { for (const k of Object.keys(s)) delete s[k]; Object.assign(s, copy(r)) }
+  // Every window, and the glass itself. What stands in them, and what went wrong.
+  const look = (r: any) => {
+    const found: string[] = [], broke: string[] = []
+    for (const w of ['', ...WINDOWS]) {
+      play(r)
+      try { if (g.panel.mode) g.panel.close(true); if (w) g.panel.open(w); else { g.changed(); g.hud() } } catch (e) { broke.push((w || 'glass') + ': ' + String(e).slice(0, 120)) }
+      if (document.querySelector('x-pwn') || document.body.innerHTML.includes('x-pwn&gt;')) found.push(w || 'glass')
+      document.querySelectorAll('x-pwn').forEach((e) => e.remove())
+    }
+    try { if (g.panel.mode) g.panel.close(true) } catch { /* The next one. */ }
+    return { found, broke }
+  }
+
+  // Without these it is no game of this version any more, and a new one begins. They take their turn alone.
+  const ALONE = ['v', 'story', 'begun', 'cleared', 'rides', 'parts']
+  it('every value of it is a strange piece of a page: no window shows it, and every window opens', async () => {
+    const noise = vi.spyOn(console, 'error').mockImplementation(() => {}), base = { ...SAVES[0], zone: 0, x: 6, z: 9 }, bad: string[] = []
+    expect(look(inv.restore(text(base), null))).toEqual({ found: [], broke: [] })
+    const all = places(base), some = all.filter((p) => !ALONE.includes(p[0])), rows = Math.ceil(some.length / 8)
+    // Eight of them at once, from eight different corners of the game: one by one it takes minutes.
+    const sets = [...all.filter((p) => ALONE.includes(p[0])).map((p) => [p]), ...Array.from({ length: rows }, (_, i) => some.filter((_, j) => j % rows === i))]
+    for (const set of sets) {
+      const s = copy(base)
+      for (const p of set) put(s, p, MARK)
+      const r = inv.restore(text(s), null)
+      // Whoever has no face chooses one before he sees anything else.
+      r.look ||= { sex: 0, skin: 0, tone: 0, hair: 0, beard: 0, name: 'Новый' }
+      const { found, broke } = look(r)
+      if (found.length || broke.length) bad.push(set.map((p) => p.join('.')).join(', ') + ' ' + text({ found, broke }))
+      await new Promise((go) => setTimeout(go))
+    }
+    noise.mockRestore()
+    expect(bad).toEqual([])
+    expect(all.length).toBeGreaterThan(300)
+  })
+
+  it('would have found it: what nobody has looked at does come into the page', () => {
+    const noise = vi.spyOn(console, 'error').mockImplementation(() => {}), r = inv.restore(text({ ...SAVES[0], zone: 0, x: 6, z: 9 }), null)
+    expect(look({ ...r, kills: MARK }).found).toContain('journal')
+    noise.mockRestore()
+  })
+})
