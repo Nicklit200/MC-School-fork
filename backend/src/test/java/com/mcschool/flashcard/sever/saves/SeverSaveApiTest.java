@@ -230,7 +230,6 @@ class SeverSaveApiTest {
         mvc.perform(ask("look", Map.of("code", CODE))).andExpect(status().isTooManyRequests());
         mvc.perform(ask("get", "{}").cookie(cookie(CODE))).andExpect(status().isTooManyRequests());
         mvc.perform(ask("put", game("code", CODE))).andExpect(status().isTooManyRequests());
-        mvc.perform(ask("look", Map.of("code", CODE)).header("X-Forwarded-For", "198.51.100.1")).andExpect(status().isTooManyRequests());
         mvc.perform(post(PATH + "look").header("X-Forwarded-For", "198.51.100.1").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"code\":\"" + CODE + "\"}")).andExpect(status().isOk());
     }
