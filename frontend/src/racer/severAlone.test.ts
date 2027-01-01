@@ -90,7 +90,7 @@ describe('Sever alone', () => {
   })
 
   it('older games go on where they were, and nobody has to find his first friend twice', () => {
-    const old = STEPS.map((v: any) => v.tasks[0].key).filter((k: string) => !['craft:crowbar', 'once:saddle', 'with:out', 'with:home', 'with:place', 'with:order', 'bits:moto', 'build:garage', 'with:mechanic'].includes(k))
+    const old = STEPS.map((v: any) => v.tasks[0].key).filter((k: string) => !['craft:crowbar', 'zone:3', 'with:out', 'with:home', 'with:place', 'with:order', 'bits:moto', 'build:garage', 'with:mechanic'].includes(k))
     old.forEach((key: string, step: number) => {
       const s = again(before({ step }))
       // Whoever has just built his bicycle and is alone hears the voice now.

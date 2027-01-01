@@ -37,8 +37,8 @@ export function createChart({ g, s, btn, art, at }) {
   const whoIn = (i, spot) => { const t = WORDS[heardAt(i, spot)]?.afar; return t ? '<p class="afar">' + mark("friend") + t + ".</p>" : ""; };
   const kindOf = (kind) => ({ ...HAPPENED[kind], ...g.events?.[kind] });
   // How many outings it is still there says its sign on the map.
-  const told = (spot) => signsAt(s, spot).map((q) => '<p class="told"><i>' + happenedSign(q.kind) + "</i>" + (kindOf(q.kind).name || "Там что-то случилось") + "</p>").join("");
-  const head = (i, name, cls = "") => '<section class="plan ' + cls + '"><small class="risk' + i + '">' + ZONES[i].risk + "</small><h1>" + name + "</h1>";
+  const told = (spot) => signsAt(s, spot).map((q) => { const v = kindOf(q.kind); return '<p class="told"><i>' + happenedSign(q.kind) + "</i>" + (v.hint || v.name || "Там что-то случилось") + "</p>"; }).join("");
+  const head = (i, name, cls = "") => '<section class="plan ' + cls + '">' + (i ? '<small class="risk' + i + '">' + ZONES[i].risk + "</small>" : "") + "<h1>" + name + "</h1>";
   // What is to be found there and hardly anywhere else, in six pictures. The rarest thing of all comes first.
   const finds = (i) => '<div class="marks">' + (NEAR.includes(i) && lack(s).length ? '<i class="rare" role="img" aria-label="Части велосипеда, на старых велосипедах">' + mark("bike") + "</i>" : "") + (PLACES[i]?.shows || []).map((k) => '<i class="thing" role="img" aria-label="' + ITEMS[k].name + '">' + art(k) + "</i>").join("") + "</div>";
   // Why he does not get there yet, in one line.
