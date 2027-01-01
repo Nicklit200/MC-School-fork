@@ -283,7 +283,7 @@ export function createRide({ scene, cam, feel, out, mild = false, play = () => {
     return darker.get(m);
   };
   const own = {
-    dark,
+    dark, near: -4.9,
     shown: (f, far0, far) => f.state !== "hidden" && far0 < far && far0 > -28,
     // Their eyes light up when they have noticed him.
     gleam: (f) => (f.state === "down" || f.state === "past" ? 0 : f.do === "stand" || f.do === "perch" ? 0 : f.do === "turn" ? clamp(f.t * 6) * 1.4 : 1.25),

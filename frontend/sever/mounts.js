@@ -2,6 +2,7 @@
 // that the wheels and the pedals turn and the front wheel goes with the handlebar. And how he sits on them: his feet follow the
 // pedals, his hands the grips. The nose looks along +z, a wheel turns around x. How they are driven: drive.js, the game: saddle.js.
 import * as T from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Batch } from "./batch.js";
 import { Kit, ball, box, cyl, unpack } from "./models.js";
 import { FORE, HEAD, HUB, REAR, motorcycle, wheel as tyred } from "./moto.js";
@@ -123,6 +124,32 @@ export function moves(m, far, turn, pedal) {
   m.bar.rotation.y = turn;
   if (m.crank) m.crank.rotation.x = pedal;
   if (m.stand) m.stand.rotation.x = far > 0.05 ? UP : 0;
+}
+
+// All the meshes in these parts become as few as there are materials, and every corner goes with its joint: for whoever is in the picture all the time. parts:
+// what is taken to pieces, joints: what still moves. at: where the new meshes hang.
+export function weld(parts, joints, at) {
+  const lots = new Map(), M = new T.Matrix4();
+  for (const p of parts) {
+    p.updateWorldMatrix(true, true);
+    const all = [];
+    p.traverse((o) => o.isMesh && !o.isSkinnedMesh && all.push(o));
+    for (const o of all) {
+      let on = o.parent;
+      while (on && !joints.includes(on)) on = on.parent;
+      if (!on) continue;
+      const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(), n = g.attributes.position.count, i = joints.indexOf(on), who = new Uint8Array(n * 4), share = new Float32Array(n * 4);
+      g.applyMatrix4(M.copy(on.matrixWorld).invert().multiply(o.matrixWorld));
+      for (const k of Object.keys(g.attributes)) if (!["position", "normal", "uv", "color"].includes(k)) g.deleteAttribute(k);
+      if (!g.attributes.uv) g.setAttribute("uv", new T.BufferAttribute(new Float32Array(n * 2), 2));
+      for (let k = 0; k < n; k++) { who[k * 4] = i; share[k * 4] = 1; }
+      g.setAttribute("skinIndex", new T.BufferAttribute(who, 4)); g.setAttribute("skinWeight", new T.BufferAttribute(share, 4));
+      (lots.get(o.material) || lots.set(o.material, []).get(o.material)).push(g);
+      o.removeFromParent(); o.geometry.dispose();
+    }
+  }
+  const bones = new T.Skeleton(joints, joints.map(() => new T.Matrix4()));
+  for (const [m, l] of lots) { const q = new T.SkinnedMesh(mergeGeometries(l), m); q.bind(bones, new T.Matrix4()); q.frustumCulled = false; at.add(q); for (const g of l) g.dispose(); }
 }
 
 // ---------- how he sits ----------

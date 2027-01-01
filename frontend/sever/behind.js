@@ -5,8 +5,8 @@ import * as T from "three";
 import { createFollow } from "./follow.js";
 import { reveal } from "./gearup.js";
 import { hold } from "./grasp.js";
-import { dispose, item } from "./models.js";
-import { mount, moves, sit } from "./mounts.js";
+import { coarsely, dispose, item } from "./models.js";
+import { mount, moves, sit, weld } from "./mounts.js";
 import { jolt } from "./people3d.js";
 import { flames, ray } from "./rideglow.js";
 import { createBits, createPuffs } from "./spray.js";
@@ -20,11 +20,14 @@ const A = new T.Vector3(), B = new T.Vector3(), M = new T.Matrix4(), Q = new T.Q
 // figure: makes the hero in his own clothes, with his weapons on him. grade: the box of the bicycle, kit: what hangs on the motorcycle, gun: what he shoots
 // with, steel: his knife, soft: the picture of a puff. dirt: the colour of the way, wet: how deep its ruts are.
 export function createBehind({ scene, soft, by, figure, grade = 0, kit = {}, gun = null, steel = "knife", dirt = 0xd2bf9c, wet = 1, steady = false, mild = false }) {
-  const moto = by === "moto", eye = createFollow(by, steady), all = new T.Group(), m = mount(moto ? "moto" : "bike", grade, kit), r = figure(), bits = createBits(scene), puffs = createPuffs(scene, soft, mild ? 40 : 72);
-  if (m.stand) m.stand.visible = false;
+  const moto = by === "moto", eye = createFollow(by, steady), all = new T.Group(), m = coarsely(() => mount(moto ? "moto" : "bike", grade, kit)), r = figure(), bits = createBits(scene), puffs = createPuffs(scene, soft, mild ? 40 : 72);
+  m.stand?.removeFromParent();
   r.fists?.(true, true);
-  r.g.rotation.order = "YXZ";
+  r.g.rotation.order = m.g.rotation.order = "YXZ";
   all.add(m.g, r.g);
+  // All of it is a handful of meshes, with everything that hangs on him. Only the gun comes and goes.
+  reveal(r, "", false);
+  weld([m.g, ...(r.kit?.list || []).filter((o) => o.away?.visible && o.slot !== "gun").map((o) => o.away)], [m.body, m.bar, m.fore, m.rear, m.crank, r.hips, r.torso, ...r.legs.map((l) => l.up)].filter(Boolean), all);
   all.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.frustumCulled = false; } });
   all.rotation.order = "YXZ";
   scene.add(all);
