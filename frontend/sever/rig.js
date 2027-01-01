@@ -147,7 +147,7 @@ export const have = (s, k, p) => Math.min(needs(k)[p] - on(s, k, p), own(s, p));
 export function spot(s, k, p) { const n = on(s, k, p); let end = 0; for (const m of SPOTS[k]?.[p] || [1, 1]) if ((end += m) > n) return end - n; return 0; }
 export const lot = (s, k, p) => (no(s, k, p) ? 0 : Math.min(spot(s, k, p), have(s, k, p)));
 // Where he reaches for it: a cell of his backpack, by its number, or "home", everything that lies there. So many are in it.
-const home = (s) => [s.chest, ...lists(s).filter((l) => l !== s.chest && l !== s.bag)];
+export const home = (s) => [s.chest, ...lists(s).filter((l) => l !== s.chest && l !== s.bag)];
 export const within = (s, where, p) => (where === "home" ? home(s).flat() : [s.bag[where]]).reduce((a, o) => a + (o?.k === p ? o.n : 0), 0);
 // What a thing he has is good for here: "fit", it can go on now, "wait", something else has to be there first, or nothing. id: only for
 // this node.

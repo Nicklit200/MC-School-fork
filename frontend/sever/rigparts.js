@@ -118,7 +118,7 @@ export function createPieces(t) {
   function pick(c) {
     const { p } = c, state = good(s, k, p), twice = bag.picked?.id === c.id;
     if (t.phase() !== "work") return;
-    if (state !== "fit") { play("desk-no", 0.5); bag.shake(c); return line(state ? no(s, k, p) : ITEMS[p].name, state ? 3 : 1.3); }
+    if (state !== "fit") { play("desk-no", 0.5); bag.shake(c); return line(state ? no(s, k, p) : ITEMS[p].name + ": сюда не подходит", state ? 3 : 1.8); }
     hurry();
     bag.pick(c.id);
     const list = places(p), q = list[0];

@@ -66,7 +66,7 @@ export function createRig(g) {
     // ---------- above the picture ----------
     const el = document.createElement("div");
     el.id = "rig";
-    el.innerHTML = '<header><h1>' + RIG[k].name + '</h1><small></small></header><div class="keep"></div><section class="bag"><div class="rows"></div></section><button class="shut" data-r="shut" aria-label="Закрыть">' + glyph("close") + '</button><nav class="signs"></nav>' + (kit.nodes ? '<button class="all" data-r="all" hidden>Поставить всё</button>' : "") +
+    el.innerHTML = '<header><h1>' + RIG[k].name + '</h1><small></small></header><div class="keep"></div><section class="bag"><div class="rows"></div><i class="thumb" hidden></i></section><button class="shut" data-r="shut" aria-label="Закрыть">' + glyph("close") + '</button><nav class="signs"></nav>' + (kit.nodes ? '<button class="all" data-r="all" hidden>Поставить всё</button>' : "") +
       '<p class="line" role="status"><span></span><button data-r="make" hidden>Сделать</button></p><i class="halo" hidden></i><i class="hint" hidden><i></i>' + glyph("next") + '</i><b class="won" hidden></b><i class="guide"></i><i class="held"></i><i class="dark"></i>';
     const $ = (q) => el.querySelector(q), bar = $(".line"), word = $(".line span"), make = $(".line button"), won = $(".won"), halo = $(".halo");
     let wants = "";

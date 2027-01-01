@@ -247,7 +247,7 @@ export function createNodes(t) {
   function pick(c) {
     const { p } = c, why = bar(s, k), to = takers(p), twice = bag.picked?.id === c.id;
     if (t.phase() !== "work" || rush) return;
-    if (!to.length) { play("desk-no", 0.5); bag.shake(c); return line(good(s, k, p, focus?.id) && why ? why : ITEMS[p].name, why ? 3 : 1.3); }
+    if (!to.length) { play("desk-no", 0.5); bag.shake(c); return line(good(s, k, p, focus?.id) && why ? why : ITEMS[p].name + ": сюда не подходит", why ? 3 : 1.8); }
     bag.pick(c.id);
     glow(to);
     play("rig-near", 0.7);

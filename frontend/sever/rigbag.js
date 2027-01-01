@@ -1,17 +1,17 @@
-// His inventory at the left edge of the large pictures, as he knows it from his bag: first the backpack with everything that is in it, and
-// under a thin line what lies at home and fits. What fits is bright in a frame of gold: he pulls it out with his finger, or touches it and
-// it rises in its cell. What becomes of it then is the affair of rigparts.js and rignodes.js, which both use this.
+// His inventory at the left edge of the large pictures: his backpack is open there as he knows it, every thing in its place, and when he
+// rolls on comes all that lies on his shelves. What fits is in a frame of gold: he pulls it out with his finger, or touches it and it rises
+// in its cell. Anything else he can take in his hand as well, only it flies home again. What becomes of it then is the affair of rigparts.js and rignodes.js, which both use this.
 // Nothing is taken from him here. As long as something hangs on his finger it only looks as if the cell had one less.
 import { ITEMS } from "./data.js";
 import { glyph } from "./icons.js";
 import { slotCount } from "./inventory.js";
-import { within } from "./rig.js";
+import { home as shelves, within } from "./rig.js";
 import { lineOf } from "./wear.js";
 
-const { abs, ceil, exp, hypot, max, min, sin, PI: P } = Math, soft = (u) => u * u * (3 - 2 * u), out = (u) => 1 - (1 - u) ** 3, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const { abs, exp, hypot, max, min, sin, PI: P } = Math, soft = (u) => u * u * (3 - 2 * u), out = (u) => 1 - (1 - u) ** 3, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // Four in a row. So far may his thumb slip, and it is still a touch. Pressed for so long it comes out as well. So long is its way home. So
-// wide is a picture in its cell, and where the column ends when nobody can measure it.
-const COLS = 4, SLIP = 10, PRESS = 0.32, HOME = 0.3, SMALL = 36, EDGE = 186;
+// wide is a picture in its cell, and where the column ends when nobody can measure it. HEAD: so high are the two words over the cells.
+const COLS = 4, SLIP = 10, PRESS = 0.32, HOME = 0.3, SMALL = 36, EDGE = 186, HEAD = 24;
 // He knows how it is done: it stands in his game, so that nobody shows it to him again.
 const KNOWN = "hint:pull";
 // What is painted fills so much of its picture: the picture has to be as much larger.
@@ -24,25 +24,37 @@ const DRAWN = 1.12;
 export function createBag(t) {
   const { s, el } = t, box = el.querySelector(".bag"), list = box.querySelector(".rows"), held = el.querySelector(".held"), guide = el.querySelector(".guide");
   // hand: what hangs on his finger or flies home. grip: the finger on the column. run: how fast it still rolls. picked: the cell he has touched.
+  const thumb = box.querySelector(".thumb");
   let cells = [], hand = null, grip = null, run = 0, picked = "", edge = EDGE;
   const find = (id) => list.querySelector('[data-cell="' + id + '"]'), again = (e, name) => { if (e) { e.classList.remove(name); void e.offsetWidth; e.classList.add(name); } };
   const count = (c) => within(s, c.where, c.p) - (hand?.cell.id === c.id ? hand.n : 0);
 
   // ---------- what one sees ----------
   const packed = () => s.bag.slice(0, slotCount(s)).flatMap((o, i) => (o ? [{ id: "bag:" + i, where: i, p: o.k, o }] : []));
-  const shelved = () => t.kinds().filter((p) => t.state(p) && within(s, "home", p) > 0).map((p) => ({ id: "home:" + p, where: "home", p, o: { k: p } }));
-  // Laid out once: nothing changes its place under his finger. What fits lies in front, the rest as it lies in his bag.
+  // All that lies at home, each kind once and in the order of the storehouse. Only what belongs here comes before the rest.
+  function shelved() {
+    const all = new Map(), kinds = t.kinds(), rank = (p) => (t.state(p) ? kinds.indexOf(p) : 1e3);
+    for (const o of shelves(s).flat()) if (o && !all.has(o.k)) all.set(o.k, o);
+    return [...all].map(([p, o]) => ({ id: "home:" + p, where: "home", p, o })).sort((a, b) => rank(a.p) - rank(b.p));
+  }
+  const shelf = () => list.querySelector(".shelf"), start = () => { const e = shelf()?.nextElementSibling; return e ? e.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop - HEAD : 0; };
+  // Laid out once: nothing changes its place under his finger. Whoever has been down at the shelves is there again.
   function lay() {
-    const mine = packed().sort((a, b) => !t.state(a.p) - !t.state(b.p)), home = shelved(), none = '<i class="cell none"></i>';
-    const cell = (c) => '<button class="cell" data-cell="' + c.id + '" data-p="' + c.p + '">' + t.art(c.p) + "<b></b>" + lineOf(c.o) + "</button>", mark = (k) => '<p class="' + k + '">' + glyph(k) + "</p>";
+    const mine = packed(), home = shelved(), free = '<i class="cell none"></i>', room = slotCount(s), deep = cells.length > 0 && list.scrollTop > 0 && list.scrollTop >= start() - 4;
+    const cell = (c) => '<button class="cell" data-cell="' + c.id + '" data-p="' + c.p + '">' + t.art(c.p) + "<b></b>" + lineOf(c.o) + "</button>", head = (k, name) => '<p class="' + k + '">' + glyph(k) + "<span>" + name + "</span><small></small></p>";
     cells = [...mine, ...home];
-    list.innerHTML = mark("pack") + '<div class="cells">' + mine.map(cell).join("") + none.repeat(max(1, ceil(mine.length / COLS)) * COLS - mine.length) + "</div>" + (home.length ? mark("shelf") + '<div class="cells">' + home.map(cell).join("") + "</div>" : "");
-    list.scrollTop = run = 0;
+    list.innerHTML = head("pack", "Рюкзак") + '<div class="cells">' + Array.from({ length: room }, (_, i) => { const c = mine.find((v) => v.where === i); return c ? cell(c) : free; }).join("") + "</div>" + head("shelf", "Склад") + '<div class="cells">' + (home.map(cell).join("") || free.repeat(COLS)) + "</div>";
+    run = 0;
+    list.scrollTop = deep ? start() : 0;
     draw();
   }
   function draw() {
     // Something has come back to him that was not there before.
-    if (!hand && [...packed(), ...shelved()].some((c) => !cells.some((v) => v.id === c.id && v.p === c.p))) { const was = list.scrollTop; cells = []; lay(); list.scrollTop = was; return; }
+    if (!hand && [...packed(), ...shelved()].some((c) => !cells.some((v) => v.id === c.id && v.p === c.p))) { const was = list.scrollTop; cells = []; lay(); list.scrollTop = was; return fade(); }
+    // How full it is, and how many kinds of things on the shelves are good for something here.
+    const good = cells.filter((c) => c.where === "home" && count(c) > 0 && t.state(c.p)).length, says = (k, text, on) => { const e = list.querySelector("." + k + " small"); if (e.textContent !== text) e.textContent = text; e.className = on ? "on" : ""; };
+    says("pack", packed().length + " / " + slotCount(s));
+    says("shelf", good ? "подходит " + good : "нет деталей", good > 0);
     for (const c of cells) {
       const b = find(c.id), n = count(c), mine = hand?.cell.id === c.id, state = n > 0 || mine ? t.state(c.p) : "", text = n > 0 && (state || n > 1 || (ITEMS[c.p].max || 1) > 1) ? n : "", e = b.querySelector("b");
       b.className = "cell " + (n > 0 ? state || "dim" : mine ? "away" : "none") + (picked === c.id && n > 0 ? " up" : "");
@@ -51,8 +63,8 @@ export function createBag(t) {
     }
     fade();
   }
-  // Where it goes on above or below the edge it fades out.
-  const fade = () => { const rest = list.scrollHeight - list.clientHeight - list.scrollTop; list.classList.toggle("more", rest > 4); list.classList.toggle("less", list.scrollTop > 4); };
+  // A thin line at its edge: how far he has rolled, and how much there is.
+  const fade = () => { const all = list.scrollHeight, see = list.clientHeight, long = all > see + 4; thumb.hidden = !long; if (long) Object.assign(thumb.style, { height: max(9, (100 * see) / all) + "%", top: ((100 - max(9, (100 * see) / all)) * list.scrollTop) / (all - see) + "%" }); };
   // The middle of a cell on the glass, as far as it can be seen.
   function middle(c) {
     const r = find(c.id)?.getBoundingClientRect(), b = list.getBoundingClientRect();
@@ -60,18 +72,21 @@ export function createBag(t) {
   }
   const shake = (c) => again(find(c.id), "no"), bump = (c) => again(find(c.id), "bump");
   // So that he sees the cell that is meant.
-  const reveal = (c) => { const e = find(c.id); if (!e?.offsetHeight) return; const top = e.offsetTop - list.offsetTop - 6, low = top + e.offsetHeight + 12 - list.clientHeight; list.scrollTop = clamp(list.scrollTop, low, top); fade(); };
+  const reveal = (c) => { const e = find(c.id); if (!e?.offsetHeight) return; const top = e.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop - HEAD - 4, low = top + HEAD + 8 + e.offsetHeight + (c.where === "home" ? 0 : HEAD) - list.clientHeight; run = 0; list.scrollTop = clamp(list.scrollTop, low, top); fade(); };
 
   // ---------- something on his finger ----------
   const own = (c) => { const r = find(c.id)?.getBoundingClientRect(); return !!r?.width && grip.x > r.left - 4 && grip.x < r.right + 4 && grip.y > r.top - 4 && grip.y < r.bottom + 4; };
   function lift() {
     const c = grip.cell;
     end();
-    const got = c && count(c) > 0 && t.state(c.p) === "fit" ? t.lift(c) : null;
+    if (!c || !(count(c) > 0)) return void (grip.how = "no");
+    // dud: it is good for nothing here. It hangs on his finger as its picture and flies home when he lets go.
+    const fits = t.state(c.p) === "fit", got = fits ? t.lift(c) : { size: 58, lift: 30, dud: true };
     grip.how = got ? "take" : "no";
-    if (!got) return void (c && count(c) > 0 && t.tap(c));
+    if (!got) return void t.tap(c);
     picked = "";
     hand = { cell: c, p: c.p, n: 1, size: 90, lift: 40, fx: grip.x, fy: grip.y, x: grip.x, y: grip.y, px: SMALL, t: 0, back: null, snap: false, out: 0, free: 0, beyond: false, ...got };
+    if (hand.dud) t.play("rig-take", 0.5);
     held.innerHTML = t.art(c.p);
     draw();
     float();
@@ -79,7 +94,7 @@ export function createBag(t) {
   // Over the column one sees its painted picture, beyond it the thing itself: in the same place, as large, and turned in the same way. Then
   // one fades into the other. out: how far that has come, free: for how long it has been the thing itself.
   function float(dt = 0) {
-    const h = hand, left = h.x - h.px * 0.42 - edge, far = h.snap || left > (h.beyond ? -14 : -4);
+    const h = hand, left = h.x - h.px * 0.42 - edge, far = !h.dud && (h.snap || left > (h.beyond ? -14 : -4));
     h.beyond = far;
     h.out = clamp(h.out + (far ? dt : -dt) / 0.09, 0, 1);
     h.free = h.out > 0 && far ? h.free + dt : 0;
@@ -91,14 +106,14 @@ export function createBag(t) {
     if (!hand || hand.back) return;
     hand.snap = false;
     hand.back = { x: hand.x, y: hand.y, px: hand.px, t: 0 };
-    if (miss) t.miss(hand);
+    if (miss && !hand.dud) t.miss(hand);
   }
   function end() {
     const h = hand;
     if (!h) return;
     hand = null;
     clear();
-    t.end(h);
+    if (!h.dud) t.end(h);
     draw();
     if (h.back) bump(h.cell);
   }
@@ -110,7 +125,7 @@ export function createBag(t) {
   let wait = 1.6, show = null;
   function teach(dt) {
     if (s.count[KNOWN] || grip || hand || picked || !t.free()) { if (show) hide(); return void (wait = max(wait, 1.6)); }
-    if (!show) { if ((wait -= dt) > 0) return; const c = cells.find((v) => count(v) > 0 && t.state(v.p) === "fit"); if (!c || !t.aim(c.p)) return void (wait = 1); show = { c, t: 0 }; guide.innerHTML = t.art(c.p) + glyph("hand"); t.point(c.p); }
+    if (!show) { if ((wait -= dt) > 0) return; const c = cells.find((v) => count(v) > 0 && t.state(v.p) === "fit"); if (!c || !t.aim(c.p)) return void (wait = 1); show = { c, t: 0 }; reveal(c); guide.innerHTML = t.art(c.p) + glyph("hand"); t.point(c.p); }
     const [x, y] = middle(show.c), to = t.aim(show.c.p), v = (show.t += dt), w = soft(clamp((v - 0.55) / 1.15, 0, 1));
     if (!to || v > 2.5) { hide(); return void (wait = 1.5); }
     guide.style.transform = "translate(" + (x + (to[0] - x) * w).toFixed(1) + "px," + (y + (to[1] - y) * w - sin(w * P) * 24).toFixed(1) + "px)";
@@ -121,14 +136,15 @@ export function createBag(t) {
 
   return {
     lay, draw, middle, shake, bump, reveal, end,
-    get hand() { return hand; }, get cells() { return cells.map((c) => ({ ...c, n: count(c) })); }, get edge() { return edge; },
+    // What is good for nothing here is no part: the picture beside it knows nothing of it.
+    get hand() { return hand?.dud ? null : hand; }, get cells() { return cells.map((c) => ({ ...c, n: count(c) })); }, get edge() { return edge; },
     get picked() { return cells.find((c) => c.id === picked && count(c) > 0) || null; },
     // id: this cell, or nothing any more.
     pick(id) { picked = id || ""; draw(); },
     // The cell he would take this from.
     of(p) { return cells.find((c) => c.p === p && count(c) > 0) || null; },
-    // Measured anew when the glass has changed.
-    fit() { edge = box.getBoundingClientRect().right || EDGE; fade(); return edge; },
+    // Measured anew when the glass has changed: where it stands, not where it is while it still slides in.
+    fit() { edge = box.offsetLeft + box.offsetWidth || EDGE; fade(); return edge; },
     // ---------- fingers ----------
     down(e) {
       if (!e.target.closest?.(".bag")) return false;
@@ -137,7 +153,7 @@ export function createBag(t) {
       run = 0;
       if (show) hide();
       wait = 5;
-      grip = { id: e.pointerId, cell: cells.find((c) => c.id === id) || null, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: 0, at: performance.now(), how: "", rolls: list.scrollHeight > list.clientHeight + 4 };
+      grip = { id: e.pointerId, down: !!e.target.closest(".shelf"), cell: cells.find((c) => c.id === id) || null, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: 0, at: performance.now(), how: "", rolls: list.scrollHeight > list.clientHeight + 4 };
       // The cells may be drawn anew while it is down: its way is told to the whole page.
       try { el.setPointerCapture?.(e.pointerId); } catch { /* The finger is up again already. */ }
       return true;
@@ -165,9 +181,12 @@ export function createBag(t) {
       if (how === "take" && hand) {
         hand.fx = grip.x; hand.fy = grip.y;
         // His thumb has only slipped in the cell: that was a touch.
-        if (slip) end(); else if (t.drop(hand)) { s.count[KNOWN] = 1; hand = null; clear(); draw(); } else back(true);
+        if (slip) end(); else if (hand.dud) { back(); t.tap(cell); } else if (t.drop(hand)) { s.count[KNOWN] = 1; hand = null; clear(); draw(); } else back(true);
       }
+      const far = !how && grip.down;
       grip = null;
+      // A touch on the word over his shelves brings them up.
+      if (far) { list.scrollTop = start(); fade(); t.play("click", 0.6); }
       if ((slip || !how) && cell && count(cell) > 0) t.tap(cell);
       return true;
     },

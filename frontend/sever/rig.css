@@ -28,37 +28,33 @@
 #rig .shut svg { width: 22px; height: 22px; }
 #rig .shut::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: #140c0780; z-index: -1; }
 
-/* His inventory: the cells of his bag, the pictures and the colours of the rare ones as he knows them, see rarity.css. */
-#rig .bag { position: absolute; left: calc(max(10px, var(--sl)) + 2px); top: calc(var(--st) + 47px); bottom: calc(var(--sb) * 0.4 + 5px); width: calc(var(--c) * 4 + 9px); transition: opacity 0.4s, transform 0.5s ease-in; }
+/* His backpack, open at the left edge as in his own window: the same glass, the same cells, and below it everything on his shelves. */
+#rig .bag { position: absolute; left: max(8px, var(--sl)); top: calc(var(--st) + 47px); bottom: calc(var(--sb) * 0.4 + 6px); width: calc(var(--c) * 4 + 21px); background: linear-gradient(160deg, #2b3a36f0, #18211ff2 70%); border: 1px solid #ffffff24; box-shadow: 0 8px 26px #0009; transition: opacity 0.4s, transform 0.5s ease-in; animation: rigbag 0.36s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
+@keyframes rigbag { from { transform: translateX(-110%); opacity: 0.4; } }
 #rig .bag, #rig .bag * { touch-action: none; }
-#rig .rows { height: 100%; overflow: hidden; padding: 0 2px; margin: 0 -2px; }
-/* Where it goes on it fades. */
-#rig .rows.more { -webkit-mask: linear-gradient(0deg, transparent, #000 26px); mask: linear-gradient(0deg, transparent, #000 26px); }
-#rig .rows.less { -webkit-mask: linear-gradient(180deg, transparent, #000 26px); mask: linear-gradient(180deg, transparent, #000 26px); }
-#rig .rows.more.less { -webkit-mask: linear-gradient(180deg, transparent, #000 26px calc(100% - 26px), transparent); mask: linear-gradient(180deg, transparent, #000 26px calc(100% - 26px), transparent); }
+#rig .rows { height: 100%; overflow: hidden; padding: 0 6px 6px; }
 #rig .cells { grid-template-columns: repeat(4, var(--c)); gap: 3px; }
-/* The thin line: above it his backpack, below it what lies at home. */
-#rig .rows p { display: flex; align-items: center; gap: 5px; height: 15px; margin: 0; color: #ffe9c680; }
-#rig .rows p.shelf { height: 18px; }
-#rig .rows p::after { content: ""; flex: 1; height: 1px; background: #ffe9c630; }
-#rig .rows p svg { width: 11px; height: 11px; }
-#rig .cell { aspect-ratio: auto; height: var(--c); background-color: #17100cc4; transition: background-color 0.2s, border-color 0.2s; }
+#rig .cells + p { margin-top: 5px; }
+/* The two words stay where he can see them: above what he looks at, and the shelves below as long as he has not come to them. */
+#rig .rows p { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 5px; height: 24px; margin: 0 -6px; padding: 0 8px; color: #e9efe9; background: #24312df7; font-size: 12px; line-height: 1; letter-spacing: 0.03em; text-transform: uppercase; }
+#rig .rows p.shelf { bottom: 0; cursor: pointer; box-shadow: 0 -1px 0 #ffffff1f; }
+#rig .rows p svg { width: 13px; height: 13px; }
+#rig .rows p small { margin-left: auto; font-size: 11.5px; letter-spacing: 0; text-transform: none; color: #b9c6bf; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#rig .rows p small.on { color: #ffd36a; }
+#rig .thumb { position: absolute; right: 1px; width: 3px; border-radius: 2px; background: #ffffff4d; pointer-events: none; }
+#rig .cell { aspect-ratio: auto; height: var(--c); transition: background-color 0.2s, border-color 0.2s; }
 #rig .cell .art { position: relative; margin: auto; transition: filter 0.2s, opacity 0.2s, transform 0.16s cubic-bezier(0.2, 1.5, 0.4, 1); }
 #rig .cell b { right: 3px; bottom: 1px; font-size: 12.5px; line-height: 1.15; font-variant-numeric: tabular-nums; }
-/* A little light behind each thing: black iron on black is seen by nobody. */
-#rig button.cell::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 50%, #ffe9c638, transparent 68%); }
-#rig .cell.fit { border-color: #e8b23cb8; box-shadow: inset 0 0 0 1px #ffd76a66, inset 0 -3px 0 rgb(var(--rare, 164 180 174) / 0.9), 0 0 9px #ffb63a40; animation: none; }
+#rig .cell.fit { border-color: #f0bb45; box-shadow: inset 0 0 0 1px #ffd76a8c, inset 0 -3px 0 rgb(var(--rare, 164 180 174) / 0.9), 0 0 10px #ffb63a66; }
 /* Something else has to be there first. */
-#rig .cell.wait { border-color: #e8b23c4d; }
-#rig .cell.wait .art { filter: brightness(0.66) saturate(0.7); }
-#rig .cell.dim { background-image: none; box-shadow: none; animation: none; }
-#rig .cell.dim .art { filter: brightness(0.5) saturate(0.35); opacity: 0.62; }
-#rig .cell.dim b { opacity: 0.45; }
-#rig .cell.dim::before { opacity: 0.35; }
+#rig .cell.wait { border-color: #e8b23c73; }
+#rig .cell.wait .art { filter: brightness(0.78) saturate(0.8); }
+/* Good for nothing here, but it is his. */
+#rig .cell.dim .art { filter: brightness(0.72) saturate(0.65); opacity: 0.8; }
+#rig .cell.dim b { opacity: 0.7; }
 #rig .cell.away .art { opacity: 0.2; }
 #rig button.cell.none { background-image: none; box-shadow: none; animation: none; }
-#rig button.cell.none > *, #rig button.cell.none::before { visibility: hidden; }
-#rig i.cell { opacity: 0.6; }
+#rig button.cell.none > * { visibility: hidden; }
 /* He has touched it: it rises out of its cell, and its place glows. */
 #rig .cell.up { z-index: 1; border-color: #ffe39a; background-color: #5a4316d8; box-shadow: inset 0 0 0 1px #ffe39a, 0 0 16px #ffc24a9c; }
 #rig .cell.up .art { transform: translateY(-7px) scale(1.2); filter: drop-shadow(0 9px 5px #000c); }
@@ -145,7 +141,7 @@
 #rig .won[hidden] { display: none; }
 #rig.won .signs, #rig.won .shut, #rig.won .line, #rig.won header { opacity: 0; pointer-events: none; transition: opacity 0.35s; }
 @keyframes rigwon { from { opacity: 0; transform: translateY(14px) scale(0.92); } }
-@media (prefers-reduced-motion: reduce) { #rig .hint > i, #rig .hint > svg, #rig .halo.on { animation: none; } #rig .bag { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #rig .hint > i, #rig .hint > svg, #rig .halo.on { animation: none; } #rig .bag { transition: none; animation: none; } }
 
 /* The nodes in the windows of garage and car: four in a row, gold where something fits, green what is complete. What is not is nothing bad. */
 .make .tiles.nodes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
