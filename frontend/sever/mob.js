@@ -21,8 +21,9 @@ function alarm() {
 // How near somebody has to be to be drawn at all: before that the fog has swallowed him. brute: for somebody with an engine the big
 // ones are what counts: so much taller they are than the others then, and red. sign: and they have a sign over their heads.
 // own: on a ride somebody else says who can be seen and how he holds himself, see chaseview.js. need: how many of each kind there are then at once.
-// grasp: how one of them holds the hero, see there. seen: so many metres behind him is who sees him from outside: as far back one sees all of them.
-export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far = 36, quick = null, brute = 0, sign: marked = false, own = null, need = null, grasp = null, seen = 0 }) {
+// grasp: how one of them holds the hero, see there. seen: so many metres behind him is who sees him from outside: as far back one sees all of them. board: how those hold
+// themselves who jump on to the car, see boardview.js.
+export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far = 36, quick = null, brute = 0, sign: marked = false, own = null, need = null, grasp = null, seen = 0, board = null }) {
   const free = new Map(), all = [], red = new Map(), alert = brute && marked ? alarm() : null;
   const tint = (m) => { if (!red.has(m)) { const q = m.clone(); q.onBeforeCompile = m.onBeforeCompile; q.customProgramCacheKey = m.customProgramCacheKey; q.color?.setRGB(1.75, 0.62, 0.46); red.set(m, q); } return red.get(m); };
   function grow(look) {
@@ -77,7 +78,7 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
     if (!b) return null;
     b.f = f;
     f.body = b;
-    b.up = b.fall = b.push = b.slip = b.lean = b.swing = b.spin = b.fly = b.upon = b.sunk = b.deep = 0;
+    b.up = b.fall = b.push = b.slip = b.lean = b.swing = b.spin = b.fly = b.how = b.upon = b.sunk = b.deep = 0;
     b.seen = false;
     b.x = f.x;
     b.yaw = facing(f, null);
@@ -179,7 +180,7 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
       b.push = (f.hit ? 1 : clamp((1.2 - abs(dx)) / 0.5, 0, 1)) * max(0, 1.25 - away);
     }
     // Hit by something with an engine.
-    if (f.flung && down && f.speed !== undefined) { soar(b, run, dt); return; }
+    if ((f.flung && down && f.speed !== undefined) || did === "sprawl8") { soar(b, run, dt); return; }
     // Hit by a motorcycle: he is carried along for a moment, turns over in the air and comes down beside the way.
     if (f.flung && down) {
       b.fly += dt;
@@ -206,11 +207,16 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
   const OVER = [[-2.9, 0], [-2.5, 0.9], [-1.5, 1], [-0.5, 1.36], [0.2, 1.36], [0.8, 0.98], [2.3, 0.88], [2.7, 0]], TURN = new T.Euler(0, 0, 0, "YXZ");
   const tin = (z) => { if (z <= OVER[0][0] || z >= OVER[7][0]) return 0; let i = 1; while (z > OVER[i][0]) i++; const [a, h] = OVER[i - 1], [c, k] = OVER[i]; return mix(h, k, (z - a) / (c - a)); };
   function soar(b, run, dt) {
-    const f = b.f, { r } = b, g = r.g, s = f.flung, car = !!run.feel?.car, big = g.scale.y, half = 0.92 * big, u = (f.n * 0.37) % 1, w = (f.n * 0.61) % 1, v = (run.feel?.speed || 17) * min(1.3, f.speed);
+    const f = b.f, { r } = b, g = r.g, s = f.flung || f.side, car = !!run.feel?.car, big = g.scale.y, half = 0.92 * big, u = (f.n * 0.37) % 1, w = (f.n * 0.61) % 1, v = (run.feel?.speed || 17) * min(1.3, f.speed ?? 1);
     if (!b.fly) {
-      b.mid.set(g.position.x, half, g.position.z);
-      b.v.set(s * (f.over ? 0.3 + 1.5 * w : 3 + 3 * w), (f.over ? 2.2 : 2.9) * f.high + u, -v * (f.over ? 0.4 + 0.16 * u : 0.46 + 0.2 * u));
-      b.tip = 0.35; b.spin = f.over ? 8 + 3 * w : 5 + 3 * w; b.twist = s * (f.over ? w * 2 : 3.5 + 2 * u);
+      // From where he is, standing, in the air or on the flank of the car. how: he was torn off it at something, thrown off it, or has missed it.
+      const { how } = b;
+      r.hips.getWorldPosition(b.mid);
+      if (how === "torn") b.v.set(s * (0.6 + w), 2 + u * 1.5, -v * (0.1 + 0.16 * u));
+      else if (how === "miss") b.v.set(((f.mark ?? f.x) - (f.from || f.x)) * 1.6, 0.6, -2 - 2 * u);
+      else if (how === "shed") b.v.set(s * (4.5 + 2.5 * w), 3 + u * 1.5, -v * 0.62);
+      else b.v.set(s * (f.over ? 0.3 + 1.5 * w : 3 + 3 * w), (f.over ? 2.2 : 2.9) * f.high + u, -v * (f.over ? 0.4 + 0.16 * u : 0.46 + 0.2 * u));
+      b.tip = how ? 0.9 : 0.35; b.spin = how === "torn" ? -9 - 3 * w : f.over ? 8 + 3 * w : 5 + 3 * w; b.twist = (s || 1) * (f.over ? w * 2 : 3.5 + 2 * u);
     }
     b.fly += dt;
     b.v.y -= 15 * dt;
@@ -258,7 +264,7 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
         if (b.sign) b.sign.visible = false;
         if (!b.f) { shade.setMatrixAt(i, NONE); glow[i * 2] = glow[i * 2 + 1] = 0; continue; }
         // Whoever is dead falls here as everybody does, also when somebody else says how he has held himself before.
-        if (!own || !own.put(b, run, dt, clock)) put(b, run, dt, clock, has(run, f));
+        if (!own?.put(b, run, dt, clock) && !board?.put(b, run, dt)) put(b, run, dt, clock, has(run, f));
         // Never smaller than a thumb nail in the picture, however far he is, and gone when it is too late for it.
         const off = f.z - run.m;
         if (b.sign && brute && f.state !== "down" && off > 3) { const k = max(0.8, (off + seen) * 0.056) * (1 + 0.07 * sin(clock * 9)); b.sign.visible = true; b.sign.scale.set(k, k, 1); b.sign.position.set(b.r.g.position.x, 1.95 * brute + k * 0.55, b.r.g.position.z); b.sign.material.opacity = clamp((off - 3) / 6, 0, 1); }

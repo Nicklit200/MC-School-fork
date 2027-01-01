@@ -267,7 +267,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     loose.forEach((o, i) => { const g = new T.Group(), inner = new T.Group(); things(tools, [o], 77 + i * 13); faces += tools.build(inner); inner.position.set(-o.x, 0, o.z); g.position.set(o.x, 0, -o.z); g.add(inner); field.add(g); o.body = g; });
     field.updateMatrixWorld(true);
     for (const o of field.children) sights.push({ o, edge: new T.Box3().setFromObject(o).max.z, goal: false });
-    mob = createMob(scene, { kinds: run.kinds, fast: run.fast, wild: run.wild, most: (feel.bodies || feel.most) + 3, soft, far: feel.appear * 1.36, brute: engine ? 1.34 : ride ? 1.2 : 0, sign: !(car?.kit || hung)?.ram, own: ride?.own, need: ride?.need(run), grasp, seen: feel.car ? SEEN + 1.5 : 0 });
+    mob = createMob(scene, { kinds: run.kinds, fast: run.fast, wild: run.wild, most: (feel.bodies || feel.most) + 3, soft, far: feel.appear * 1.36, brute: engine ? 1.34 : ride ? 1.2 : 0, sign: !(car?.kit || hung)?.ram, own: ride?.own, need: ride?.need(run), grasp, seen: feel.car ? SEEN + 1.5 : 0, board: dash?.board });
     mob.size(tall);
     ride?.meet(run, mob, [root.children[0], dome, ...field.children]);
   }
@@ -471,6 +471,8 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
     get gone() { return grasp.dead; },
     // The car, as long as he sits in it, see dash.js.
     get dash() { return dash; }, smash,
+    // Those who jump on to it, see boardview.js.
+    get board() { return dash?.board; },
     // It has broken down, and he is out of it: nothing but the road, his feet, and what he has in his hands. It stands there, and he looks back at it once.
     alight() {
       wreck = dash;
