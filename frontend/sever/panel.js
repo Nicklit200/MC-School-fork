@@ -158,7 +158,7 @@ export function createPanel(g) {
   // How much of a thing he has, and where. After he has made some the number there jumps.
   const spots = (k) => ({ chest: s.zone ? 0 : sumOf(s.chest, k), bag: sumOf(s.bag, k), closet: s.zone ? 0 : sumOf(s.closet, k), gear: Object.values(s.gear).reduce((a, o) => a + (o?.k === k ? o.n : 0), 0) });
   const have = (k) => { const list = Object.entries(spots(k)).filter(([, n]) => n); return list.length ? '<p class="have">У вас' + list.map(([w, n]) => '<i class="' + (made?.k === k && made.to.includes(w) ? "new" : "") + '" aria-label="' + SPOTS[w][1] + ": " + n + '">' + glyph(SPOTS[w][0]) + n + "</i>").join("") + "</p>" : ""; };
-  const answer = (k) => (made?.k === k ? '<b class="won">Готово' + (made.n > 1 ? ", " + made.n : "") + ": " + (k === "knife" && made.to[0] === "gear" ? "уже на поясе" : SPOTS[made.to[0] || "bag"][1]) + "</b>" : "");
+  const answer = (k) => (made?.k === k ? '<b class="won">' + (made.line ? made.line + "</b>" : "Готово" + (made.n > 1 ? ", " + made.n : "") + ": " + (k === "knife" && made.to[0] === "gear" ? "уже на поясе" : SPOTS[made.to[0] || "bag"][1]) + "</b>") : "");
   // What it takes: how much of it there is, and how much is needed for so many.
   // What is missing comes first, so that he sees at once why the button does nothing.
   const mats = (cost, x = 1, where = source) => '<div class="mats"><div class="head"><span>' + (s.zone ? "Материалы из рюкзака" : "Материалы со склада") + "</span><b>есть / нужно</b></div>" + Object.entries(cost).map(([k, one]) => [k, one * x]).sort(([a, n], [b, m]) => (count(s, a) >= n) - (count(s, b) >= m)).map(([k, n]) => { const own = count(s, k), low = own < n; return '<div class="' + (low ? "short" : "") + '">' + art(k) + "<span>" + ITEMS[k].name + (low && where(k) ? "<small>" + where(k) + afar(s, k) + "</small>" : "") + "</span><b>" + own + " / " + n + "</b></div>"; }).join("") + "</div>";
@@ -235,7 +235,7 @@ export function createPanel(g) {
     return (
       '<section class="plan make"><div class="blue">' + art(recipe) + "<h2>" + it.name + "</h2><small>" + (answer(recipe) || [gradeTag(recipe), stats].filter(Boolean).join(", ")) + "</small>" + where + pin(recipe) + "</div><p" + (it.buff ? ' class="tale"' : "") + ">" + (build ? it.note : about(recipe, true)) + "</p>" + (it.buff ? '<p class="gain">' + glyph(BUFFS[it.buff].icon) + "<b>" + BUFFS[it.buff].name + ", " + it.long / 60 + " минут</b>" + BUFFS[it.buff].note + "</p>" : "") + (!build && tabled(recipe) && !locked && !hasOne(s, recipe) ? skillLine(s, recipe) : "") + mats(r.cost, n) +
       (locked ? '<p class="warn">' + (r.town && !s.town ? "Нужен посёлок: пять жителей." : r.who && !lives(s, r.who) ? "Нужен " + FOLK[r.who].job + ". " + SEEK + "." : !r.at ? "" : built(s, r.at) ? "Сначала улучшите: " + BUILDS[r.at].name.toLowerCase() + ", уровень " + r.lvl + "." : "Сначала постройте дома: " + BUILDS[r.at].name.toLowerCase() + ".") + "</p>" : build && s.zone ? '<p class="warn">Поставить можно только дома.</p>' : "") +
-      (several && !locked ? dial(top) : "") + "<footer>" + btn("make", "<span>" + (done ? "Уже построено" : hasOne(s, recipe) ? "Уже есть" : (g.table?.begun(recipe) || (build || powered(recipe) ? "Собрать" : DO[tab] || "Сделать")) + (n * (r.n || 1) > 1 ? ", " + n * (r.n || 1) : "")) + (!build && !locked && !Object.keys(miss).length && !hasOne(s, recipe) ? "<small>своими руками</small>" : "") + "</span>", "gold wide", !!Object.keys(miss).length || locked || done || hasOne(s, recipe) || (build && (s.zone || s.wave))) + "</footer></section>");
+      (several && !locked ? dial(top) : "") + "<footer>" + btn("make", "<span>" + (done ? "Уже построено" : hasOne(s, recipe) ? "Уже есть" : (g.table?.begun(recipe) || (build || powered(recipe) ? "Собрать" : DO[tab] || "Сделать")) + (n * (r.n || 1) > 1 ? ", " + n * (r.n || 1) : "")) + (!build && !locked && !Object.keys(miss).length && !hasOne(s, recipe) ? "<small>" + (tabled(recipe) && mastered(s, recipe) ? "сразу" : "своими руками") + "</small>" : "") + "</span>", "gold wide", !!Object.keys(miss).length || locked || done || hasOne(s, recipe) || (build && (s.zone || s.wave))) + "</footer></section>");
   }
   // Those who live here, and what is known of the others: a sign of life, but neither a name nor a trade.
   function folk() {
@@ -362,22 +362,22 @@ export function createPanel(g) {
   }
   // What the gold button does: by hand at once, at a station so long as it takes him, see labor.js. Two quick taps are one.
   function make() {
-    const now = performance.now(), quick = now - lately < 260;
+    // What his hands know is there at once, all of it, wherever it is made, and he may tap as fast as he can.
+    const k = recipe, sure = (tabled(k) || labor.played(tab, k)) && mastered(s, k), now = performance.now(), quick = now - lately < (sure ? 120 : 260);
     lately = now;
     if (quick) return;
     if (hand) return void (hand = null);
-    const k = recipe, n = RECIPES[k] && many(k) ? Math.max(1, Math.min(times, most(s, k) || 1)) : 1;
+    const n = RECIPES[k] && many(k) ? Math.max(1, Math.min(times, most(s, k) || 1)) : 1;
     if (BUILDS[k]) {
       const set = () => { close(); g.place(k); };
       return BUILDS[k].hand ? begin("make", k, 1, labor.handOf(k), set) : set();
     }
     // Everything else he makes himself on the table, part by part: of small things the first one, the others go fast then.
     if (g.table?.has(k)) return g.table.open(k, n);
-    // His hands know it: a few seconds, and it is there, wherever it was made before.
-    if (tabled(k) && mastered(s, k)) return begin("make", k, n, labor.handOf(k), () => { times = Math.max(1, times - 1); return g.craft(k, 1); });
-    if (!WHO[tab]) return begin("make", k, n, labor.handOf(k), () => { times = Math.max(1, times - 1); return g.craft(k, 1); });
-    if (labor.ownOf(k)) { times = 1; return g.toil(tab, k, n); }
-    const was = spots(k), got = g.craft(k, 1);
+    if (!sure && !WHO[tab]) return begin("make", k, n, labor.handOf(k), () => { times = Math.max(1, times - 1); return g.craft(k, 1); });
+    if (!sure && labor.ownOf(k)) { times = 1; return g.toil(tab, k, n); }
+    const was = spots(k), got = g.craft(k, sure ? n : 1);
+    times = 1;
     if (got) { finished(k, got, was); render(); fly(); }
   }
   // The answer stays for a moment: how many, and where they lie now.
@@ -386,19 +386,21 @@ export function createPanel(g) {
     const now = spots(k);
     answered(k, n, Object.keys(now).filter((w) => now[w] > was[w]));
   }
-  function answered(k, n, to) {
-    made = { k, n, to };
+  function answered(k, n, to, line = "") {
+    made = { k, n, to, line };
     clearTimeout(fading);
     fading = setTimeout(() => { made = null; if (["craft", "fire"].includes(mode)) redraw(); }, 2400);
   }
-  // The new thing flies to where it lies now, and the number there jumps.
-  function fly() {
+  // The new thing flies to where it lies now, and the number there jumps. off: [x, y, how wide] it comes from the table, where he has just
+  // seen it.
+  function fly(off) {
     const from = root.querySelector(".blue > .art, .spit i"), to = root.querySelector(".have .new");
     if (!from?.animate || !to || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const el = document.createElement("div"), at = (e, size) => { const r = e.getBoundingClientRect(); return "translate(" + (r.left + r.width / 2) + "px," + (r.top + r.height / 2) + "px) translate(-50%,-50%) scale(" + size + ")"; };
     el.className = "drag";
     el.innerHTML = art(made.k);
     root.append(el);
+    if (off) return void (el.animate([{ transform: "translate(" + off[0] + "px," + off[1] + "px) translate(-50%,-50%) scale(" + off[2] / (el.offsetWidth || 80) + ")" }, { transform: at(to, 0.3), opacity: 0.6 }], { duration: 420, easing: "cubic-bezier(0.5, 0, 0.7, 1)" }).onfinish = () => el.remove());
     el.animate([{ transform: at(from, 0.9) }, { transform: at(from, 1.2), offset: 0.3 }, { transform: at(to, 0.3), opacity: 0.5 }], { duration: 560, easing: "ease-in-out" }).onfinish = () => el.remove();
   }
   // Only the plan anew: the list beside it stays where it is.
@@ -463,8 +465,8 @@ export function createPanel(g) {
     mode = id;
     hand = null;
     sel = tapped = made = null;
-    // He comes back from the table: here he reads that it is ready and where it lies.
-    if (o.made) answered(o.made.k, o.made.n, o.made.to);
+    // He comes back from the table: here he reads that it is ready and where it lies. His next tap counts at once.
+    if (o.made) { answered(o.made.k, o.made.n, o.made.to, o.made.line); since = -1e9; }
     trash = false;
     sift = "all";
     word = "";
@@ -482,6 +484,7 @@ export function createPanel(g) {
     if (id === "look") picked = "", look = { sex: 0, skin: 0, tone: 0, hair: 0, beard: 2, name: "Выживший", ...s.look };
     root.hidden = false;
     render();
+    if (o.made?.from) fly(o.made.from);
     // It takes a moment to knead the land: the finger that opened the map may still be on the glass after that.
     if (id === "map") since = performance.now();
   }

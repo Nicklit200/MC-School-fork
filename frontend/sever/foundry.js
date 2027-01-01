@@ -322,7 +322,7 @@ export function foundry(k, o) {
         bath.u.flash.value = S.pile = 0; lampAt.copy(F.at(0.1, 0.86, z + 0.05));
         // ---------- out of the fire, by himself ----------
         k.rest(9);
-        const c = moulds(o.k, lot, q.bad, o.first), cool = Array(LOT + 1).fill(0), paid = [], hot = bright(max(q.T, q.gold[0])), rest = [];
+        const c = moulds(o.k, lot, q.bad, o.first, o.brief), cool = Array(LOT + 1).fill(0), paid = [], hot = bright(max(q.T, q.gold[0])), rest = [];
         for (let i = 0; i <= LOT; i++) { if (i < lot || i === LOT) forms.put(i, F.at(X(i, lot), SAND, z), F.q); else forms.hide(i); fill(i, lot, 0, 0); }
         rim.position.copy(F.at(X(LOT), SAND + HIGH - 0.006, z)); rim.quaternion.copy(F.q); rim.visible = c.gift;
         // How far it has to be tipped so that it just runs over: the less there is in it, the further.

@@ -4,7 +4,7 @@
 // sawblade.js, what is told to the rest of the game: crafts.js.
 import * as T from "three";
 import { steps } from "./chores.js";
-import { clamp, ease, hard, over, span, strike, wait } from "./deeds.js";
+import { clamp, ease, hard, over, span, strike, tempo, wait } from "./deeds.js";
 import { frame, mesh, EU } from "./layers.js";
 import { Hand, V, around } from "./palms.js";
 import { dusty, sawblade } from "./sawblade.js";
@@ -252,7 +252,7 @@ export function sawing(k, o) {
   let nth = 0;
   k.alive.push((t, dt) => {
     if (nth < 5) { nth++; saw.mesh.visible = nth > 1; heap.visible = nth > 2; for (const l of logs) l.mesh.visible = nth > 2; if (air.beams) air.beams.visible = nth > 3; }
-    for (const q of [...flying]) { q.t += dt; const u = min(1, q.t / q.sec); q.go(u); if (u >= 1) { flying.splice(flying.indexOf(q), 1); q.end?.(); } }
+    for (const q of [...flying]) { q.t += dt * tempo.of; const u = min(1, q.t / q.sec); q.go(u); if (u >= 1) { flying.splice(flying.indexOf(q), 1); q.end?.(); } }
     // Its load is seen and heard: full speed melts the teeth, in a knot they can be counted and its voice is low.
     const speed = held ? 0 : clamp(turn - 0.27 * load);
     spin += ((held ? 0 : 1.6 + 33 * speed ** 2.6) - spin) * min(1, dt * (held ? 26 : 11));

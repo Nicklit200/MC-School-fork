@@ -1,6 +1,6 @@
 // He puts his weapons together himself, part by part, on a table. What belongs to each of them and in which order it goes in,
-// how often he has to do it before his gunsmith can, and what is kept of a work that is not finished. Pure rules, no picture:
-// how the parts look is in gunparts.js, the table itself in tabletop.js.
+// how often he has to do it before his gunsmith can, how his hands get faster with every time, and what is kept of a work that is not
+// finished. Pure rules, no picture: how the parts look is in gunparts.js, the table itself in tabletop.js.
 import { ITEMS, RECIPES } from "./data.js";
 import { KITS } from "./kits.js";
 
@@ -46,32 +46,48 @@ export function keep(s, k, n, bad, open) {
 // The part whose turn it is, or nothing when all of them are in.
 export const next = (k, n) => PARTS[k][n]?.[0] ?? null;
 export const nameOf = (k, id) => PARTS[k].find(([v]) => v === id)?.[1] || "";
-// Three times without a single mistake, and his hands know it: from then on he needs no game for it, it is made at once and as well as his
-// best. The same for the furnace and the saw, see crafts.js. So long the page of the recipe shows how often he has done it already.
+
+// ---------- what his hands know ----------
+// Every time he has made a thing it is counted, at the table, at the furnace and at the saw: "table:" stands for all of them. What he had
+// made before there was such a count lies under "before:", see handy().
+const sat = (s, k) => whole(s.count?.["table:" + k]);
+export const timesOf = (s, k) => sat(s, k) + whole(s.count?.["before:" + k]);
+export const counted = (s, k) => (s.count["table:" + k] = sat(s, k) + 1);
+// From the tenth time on there is no game any more: it is there at once.
+export const TENTH = 10;
+export const leftTo = (s, k) => Math.max(0, TENTH - 1 - timesOf(s, k));
+// With every time all that goes by itself goes faster: as it is shown to him the first time, by a third the third time, twice as fast the
+// seventh time.
+export const paceOf = (s, k) => 1 + Math.min(TENTH - 1, timesOf(s, k)) / 6;
+// And what he is shown at the end gets shorter: 2 the whole of it, with its page, 1 only a glance, 0 nothing, he is at the next one already.
+export const showOf = (s, k) => (timesOf(s, k) < 2 ? 2 : timesOf(s, k) < 4 ? 1 : 0);
+// Three times without a single mistake do it as well. It is as good as his best then. The same for the furnace and the saw, see crafts.js.
 export const CLEANS = 3;
 export const cleanOf = (s, k) => Math.min(CLEANS, whole(s.count?.["clean:" + k]));
-export const mastered = (s, k) => cleanOf(s, k) >= CLEANS;
-export const clean = (s, k) => { if (!mastered(s, k)) s.count["clean:" + k] = cleanOf(s, k) + 1; return cleanOf(s, k); };
+export const mastered = (s, k) => cleanOf(s, k) >= CLEANS || !leftTo(s, k);
+export const clean = (s, k) => { if (cleanOf(s, k) < CLEANS) s.count["clean:" + k] = cleanOf(s, k) + 1; return cleanOf(s, k); };
 // He has put it together: that is one more he has done himself. Returns whether the gunsmith can do it from now on.
 export function did(s, k, bad = 1) {
   const before = learned(s, k);
   if (!bad) clean(s, k);
   if (taughtBy(k)) (s.hands ??= {})[k] = doneOf(s, k) + 1;
-  s.count["table:" + k] = (s.count["table:" + k] || 0) + 1;
+  counted(s, k);
   keep(s, k, 0, 0);
   return !before && learned(s, k);
 }
 // So many shots it has: his own work without a mistake is good for more, and never for less.
 export const shotsFor = (n, bad) => Math.round(n * (bad ? 1 : CLEAN));
-// In words, for the page of the recipe: what he still has to show, and that he need not any more.
-export const skillLine = (s, k) => { const n = cleanOf(s, k); return '<p class="knack' + (n >= CLEANS ? " on" : "") + '">' + '<i></i>'.repeat(n) + "<u></u>".repeat(CLEANS - n) + "<span>" + (n >= CLEANS ? "Освоено: делаете сразу, без ошибок" : "Без ошибок " + n + " из " + CLEANS + ", потом делаете сразу") + "</span></p>"; };
+// For the page of the recipe: ten dots, one for every time, those without a mistake shine, and the tenth is the one for which there is no game.
+export const skillLine = (s, k) => {
+  const n = TENTH - 1 - leftTo(s, k), c = Math.min(n, cleanOf(s, k));
+  return mastered(s, k) ? '<p class="knack on"><b></b><span>Освоено</span></p>' : '<p class="knack">' + '<i class="clean"></i>'.repeat(c) + "<i></i>".repeat(n - c) + "<u></u>".repeat(TENTH - 1 - n) + "<b></b><span>Ещё " + leftTo(s, k) + ", и делаете сразу</span></p>";
+};
+// The same the moment it happens, as one line.
+export const knownLine = (k) => ITEMS[k].name + ": дальше сразу";
 // What clean work is worth to him. "shots": more of them, "wear": it lasts longer, "more": one on top for every five of a small thing,
 // "left": one piece of the material is left over: the one there is most of.
 export const prizeOf = (k) => (ITEMS[k].slot === "gun" ? "shots" : ITEMS[k].wear ? "wear" : (ITEMS[k].max || 1) > 1 ? "more" : "left");
 export const leftOf = (k) => KITS[k]?.left || Object.entries(RECIPES[k].cost).sort((a, b) => b[1] - a[1])[0][0];
-// He has made it so often that he does it half in his sleep.
-export const DEFT = 3;
-export const deft = (s, k) => !taughtBy(k) && s.count?.["table:" + k] >= DEFT;
 
 // ---------- older games ----------
 // Whoever made this weapon before there was a table has done it often enough. Runs at every start, so it also throws out
@@ -83,6 +99,9 @@ export function handy(s) {
   const lies = s.table && typeof s.table === "object" ? s.table : {};
   delete s.table;
   for (const k of Object.keys(PARTS)) { const { n, bad, open } = stateOf({ table: lies }, k); keep(s, k, n, bad, open); }
+  // Before every time was counted: what he had made by then is behind him, once. Later on "craft:" also tells what others make for him.
+  if (!s.tenth) for (const [k, r] of Object.entries(RECIPES)) { const n = Math.floor(whole(s.count?.["craft:" + k]) / (r.n || 1)) - sat(s, k); if (n > 0 && !r.order) s.count["before:" + k] = n; }
+  s.tenth = 1;
   // What the gunsmith still wants to say about it.
   if (typeof s.watched !== "string" || !taughtBy(s.watched) || !learned(s, s.watched)) delete s.watched;
   return s;
