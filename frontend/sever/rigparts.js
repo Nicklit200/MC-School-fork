@@ -265,16 +265,21 @@ export function createPieces(t) {
     if (!h.snap) { const [x, y, R] = glass(h.set[0]); if (min(hypot(h.x - x, h.y - y), hypot(h.fx - x, h.fy - y)) > R) return false; }
     return fix(h);
   }
+  // When each of them starts: one after the other, and a little later when the stand has to turn its other side to him first.
+  function starts(list) {
+    let at = 0;
+    return list.map((q, i) => { if (i) { const far = abs(q.see[0] - list[i - 1].see[0]) % (2 * P); at += (NEXT[q.sound] || 0.4) + (min(far, 2 * P - far) > 1.2 ? 0.3 : 0); } return at; });
+  }
   // It is in its place: it stands in his book at once, and every piece of it goes the last bit of its way.
   function fix(h) {
-    const list = give(h.p, h.cell.where), q = h.set[0];
+    const list = give(h.p, h.cell.where), q = h.set[0], when = starts(list);
     if (!list.length) { h.why = no(s, k, h.p); return false; }
     hint.hidden = true;
     batch++;
     for (const o of h.set) { o.hand = false; if (!list.includes(o)) { still(o); dress(o); } }
     list.forEach((o, i) => {
       const mine = h.set.includes(o) || !!o.wind;
-      o.job = { batch, i, way: "home", t: -i * (NEXT[o.sound] || 0.4), u: i ? o.near : q.near + (1 - q.near) * h.u, late: !mine, cell: mine ? null : bag.middle(bag.of(h.p) || h.cell), p: mine ? o.g.position.clone() : null, q: o.g.quaternion.clone(), k: o.g.scale.x, roll: h.roll };
+      o.job = { batch, i, way: "home", t: -when[i], u: i ? o.near : q.near + (1 - q.near) * h.u, late: !mine, cell: mine ? null : bag.middle(bag.of(h.p) || h.cell), p: mine ? o.g.position.clone() : null, q: o.g.quaternion.clone(), k: o.g.scale.x, roll: h.roll };
       dress(o);
     });
     last = list.at(-1);
@@ -299,9 +304,9 @@ export function createPieces(t) {
     const c = bag.of(p), at = c ? bag.middle(c) : [bag.edge / 2, innerHeight / 2], list = give(p, where);
     if (!list.length) return false;
     const thumbs = hand && list.length < 2 && list[0].how;
-    const r = list[0].wind ? roll() : null;
+    const r = list[0].wind ? roll() : null, when = starts(list);
     batch++;
-    list.forEach((q, i) => { q.job = q.wind && i ? { batch, i, way: "home", t: -0.36 - i * NEXT.tape, u: q.near, roll: r } : { batch, i, roll: r, way: "fly", t: -i * (NEXT[q.sound] || 0.4), at, how: thumbs ? q.how : "", u: 0, alone: 0, down: false, rung: false }; dress(q); });
+    list.forEach((q, i) => { q.job = q.wind && i ? { batch, i, way: "home", t: -0.36 - when[i], u: q.near, roll: r } : { batch, i, roll: r, way: "fly", t: -when[i], at, how: thumbs ? q.how : "", u: 0, alone: 0, down: false, rung: false }; dress(q); });
     glow(list);
     last = list.at(-1);
     look(...list[0].see, list[0].at, list[0].small ? 6.5 : 5);

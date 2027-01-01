@@ -62,7 +62,7 @@ export function createNodes(t) {
     for (const q of nodes) { const glass = !!focus?.clear?.includes(q.id) && !focus.hidden; if (glass !== !!q.glass) { q.glass = glass; if (glass) { q.grown?.set(0); q.real.visible = false; q.ghost.visible = true; } else grow(q, q.shown); } }
     for (const q of nodes) { const hot = glows.includes(q); for (const m of q.ghost.children) { m.material = q.hidden ? kit.veil(q, hot) : hot ? HOT : !focus && !glows.length ? GHOST : q === focus ? CLEAR : FAINT; m.renderOrder = hot ? 5 : 4; } }
   }
-  const glow = (list = []) => { glows = list; tint(); };
+  const glow = (list = []) => { glows = list; tint(); t.beacons(list.map((q) => [q.spot, clamp(q.wide * 0.45, 0.25, 1.1)])); };
 
   // ---------- his inventory and the signs ----------
   const again = (e, name) => { if (e) { e.classList.remove(name); void e.offsetWidth; e.classList.add(name); } }, sign = (key) => signs.querySelector('[data-key="' + key + '"]');
@@ -280,12 +280,12 @@ export function createNodes(t) {
     const q = of(id);
     if (!q || t.phase() !== "work" || rush) return;
     bag.end(); bag.pick("");
-    focus = q; asked = ""; glows = [];
+    focus = q; asked = "";
     play("rig-near", 0.7);
     look(...q.see, q.at, fast);
     t.hold(1e9);
     after = 0;
-    tint(); bag.lay(); tray();
+    glow(); bag.lay(); tray();
     const why = bar(s, k);
     if (why) line(why, 3.4);
     else if (!seen.has("pull") && ready(s, k).includes(id)) { seen.add("pull"); line("Тяните детали на место", 2.6); }
@@ -293,10 +293,10 @@ export function createNodes(t) {
   function home() {
     if (focus) play("click");
     bag.end(); bag.pick("");
-    focus = null; asked = ""; glows = [];
+    focus = null; asked = "";
     row = order(s, k);
     look(kit.see[0], kit.see[1], 1, null, 3.6);
-    tint(); bag.lay(); tray();
+    glow(); bag.lay(); tray();
   }
   // Which node lies under his finger. A finger is wide: what lies close to it counts as well.
   const ray = new T.Raycaster(), RIM = [[0, 0], [13, 0], [-13, 0], [0, 13], [0, -13], [20, 14], [-20, 14], [20, -14], [-20, -14]];
