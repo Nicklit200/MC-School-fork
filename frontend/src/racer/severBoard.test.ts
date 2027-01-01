@@ -1,11 +1,13 @@
 // Those who jump on to «Гром»: crouch, leap, hold on, beat and pull, and how the driver gets rid of them.
 import { describe, expect, it } from 'vitest'
 // @ts-ignore: plain JS game module
-import { POSTS, LEAP, SLOTS, WEIGHT, aboard, many, scraper, shootable } from '../../sever/boarders.js'
+import { AGAIN, POSTS, LEAP, SLOTS, WEIGHT, aboard, many, scraper, shootable } from '../../sever/boarders.js'
 // @ts-ignore: plain JS game module
 import { THINGS, widthAt } from '../../sever/crowd.js'
 // @ts-ignore: plain JS game module
 import { CAR, ROADS, RUN, canShoot, finishRun, left, startRun, stepRun } from '../../sever/roads.js'
+// @ts-ignore: plain JS game module
+import { ITEMS } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import { break8 } from '../../sever/ramming.js'
 // @ts-ignore: plain JS game module
@@ -149,12 +151,20 @@ describe('how he gets rid of them', () => {
   it('out of the window he shoots who hangs there, first on the side where more of them are, and nobody else', () => {
     const run = empty({}, 1e6), r = hung(run, 1, 3), l = hung(run, -1, 1), far = add(run, 0.4, 30, 'walker', { state: 'seen' })
     expect([canShoot(run, far), canShoot(run, r[0]), canShoot(run, l[0])]).toEqual([false, true, true])
-    const order: any[] = []
-    for (let i = 0; i < 4; i++) { const f = shootable(run)!; order.push(f); const log = stepRun(run, { shoot: f.id, armed: 9 }); expect(log.filter((e: any) => e.t === 'shot').map((e: any) => e.id)).toEqual([f.id]); run.wait = 0; expect([f.state, f.board, run.killed.includes(f.id)]).toEqual(['down', '', true]) }
+    const order: any[] = [], shoot = (f: any) => { run.wait = 0; return stepRun(run, { shoot: f.id, armed: 9 }).filter((e: any) => ['shot', 'hit8', 'miss'].includes(e.t)).map((e: any) => [e.t, e.id]) }
+    // A pistol has to hit him twice, a shotgun once.
+    for (let i = 0; i < 4; i++) {
+      const f = shootable(run)!
+      order.push(f)
+      run.punch = ITEMS[i < 2 ? 'pistol' : 'shotgun'].dmg
+      if (i < 2) { expect(shoot(f)).toEqual([['hit8', f.id]]); expect([f.board, shootable(run), run.wait]).toEqual(['on', f, AGAIN]) }
+      expect(shoot(f)).toEqual([['shot', f.id]])
+      expect([f.state, f.board, run.killed.includes(f.id)]).toEqual(['down', '', true])
+    }
     // The window is at the front: from there to the back, and the other side as soon as as many hang there.
     expect(order).toEqual([r[2], r[0], expect.anything(), expect.anything()])
     expect(new Set(order)).toEqual(new Set([...r, ...l]))
-    expect([many(run), shootable(run), run.shots]).toEqual([0, null, 4])
+    expect([many(run), shootable(run), run.shots]).toEqual([0, null, 6])
   })
 
   it('beside spikes nobody holds out for long, but at the boot there are none', () => {

@@ -1,7 +1,7 @@
 // Roads that have to be run, seen through the eyes of the hero: numbers, progress and rules.
 // Who waits in the fog is in crowd.js, the picture in fog.js. Everything here works without a screen.
 import { WILD, act, cells, comers, dice, lay, scatter, stroll, widthAt } from "./crowd.js";
-import { beginBoard, leave, scrapes, shotOff, showered, slowed, stepBoard } from "./boarders.js";
+import { AGAIN, beginBoard, leave, scrapes, shotOff, showered, slowed, stepBoard } from "./boarders.js";
 import { SOFT, alight, beaten, break8, bumped, plough, runOver } from "./ramming.js";
 import { beginChase, ridden, stepChase } from "./chase.js";
 import { grabs, room } from "./wayside.js";
@@ -305,14 +305,14 @@ export const opensWith = (road) => Object.values(ROADS).filter((r) => isRun(r) &
 // in his way, nobody gets hold of him, no blow counts. TOUR: so many seconds. kit: what hangs on his motorcycle.
 // On the bicycle and on the motorcycle a road that is not free is a chase with rules of its own, see chase.js. first: his very first one.
 export const TOUR = 12;
-export function startRun(s, road, back = false, seed = 1, { by = "", knife = 0, hp = 100, max = 100, armor = 0, rise = false, quick = 1, aim = null, rate = 0, calm = 0, noisy = 13, smooth = 1, car = null, kit = null, tour = false, first = false } = {}) {
+export function startRun(s, road, back = false, seed = 1, { by = "", knife = 0, hp = 100, max = 100, armor = 0, rise = false, quick = 1, aim = null, rate = 0, punch = 40, calm = 0, noisy = 13, smooth = 1, car = null, kit = null, tour = false, first = false } = {}) {
   // mild: what is different on this road for the car, so that it gets there without a ram as well. calm: the same for his feet,
   // on the very first road, where he has nothing to shoot with yet.
   let feel = feelOf(road, by, car?.kit || kit), soft = feel.car ? road.mild : feel === RUN ? road.calm : null; if (soft) feel = { ...feel, ...soft };
   if (!tour && !feel.car && feel.speed > 8) feel = ridden(feel, kit);
   const rnd = dice(seed * 7919 + 13), living = left(s, road).reduce((a, b) => a + b, 0), share = living / total(road);
   const run = {
-    id: "run" + seed, road: road.id, by, back, smooth, m: 0, x: 0, vx: 0, hp: Math.max(1, Math.min(max, hp)), max, armor, rise, quick, mercy: 0, balm: 0, cure: null, gait: 1, slow: 0, t: 0, wait: 0, shots: 0, aim, rate: rate || RUN.rate, calm, noisy, last: -1e3, luck: dice(seed ^ 0x5bd1e995), knife: +knife || 0, held: null, killed: [], state: "run", free: false,
+    id: "run" + seed, road: road.id, by, back, smooth, m: 0, x: 0, vx: 0, hp: Math.max(1, Math.min(max, hp)), max, armor, rise, quick, mercy: 0, balm: 0, cure: null, gait: 1, slow: 0, t: 0, wait: 0, shots: 0, aim, punch, rate: rate || RUN.rate, calm, noisy, last: -1e3, luck: dice(seed ^ 0x5bd1e995), knife: +knife || 0, held: null, killed: [], state: "run", free: false,
     // living: so many are left on this road. With each of them the crowd gets a little thinner, but it stays a crowd.
     living, dense: living ? 0.6 + 0.4 * share : 0, hard: road.hard || 0, rnd, foes: [], near: [], things: scatter(road, feel.side, rnd, back), beat: 0, pattern: "", song: [], next: living ? feel.start : Infinity, sure: feel.start - 4, reach: cells(), alive: 0,
     kinds: [...new Set((back ? [...road.groups].reverse() : road.groups).flatMap((g) => g.look))], fast: "sprinter", wild: road.wild || [],
@@ -423,13 +423,15 @@ export function stepRun(run, input = {}, dt = RUN.step) {
   if (shoot && armed > 0 && run.wait <= 1e-9) {
     const f = run.near.find((o) => o.id === shoot);
     if (f && canShoot(run, f)) {
-      const luck = run.luck() * 100, hit = f.board === "on" || !run.aim || (run.calm > 0 && run.t - run.last >= run.calm) || luck < run.aim((f.z - run.m) / feel.appear);
+      const luck = run.luck() * 100, hit = !run.aim || (run.calm > 0 && run.t - run.last >= run.calm) || luck < run.aim((f.z - run.m) / feel.appear);
       run.wait = run.rate;
       run.last = run.t;
       run.shots++;
-      if (hit) { if (f.board) shotOff(run, f, (q) => drop(run, q)); else drop(run, f); }
+      const hangs = !!f.board, stays = hit && hangs && !shotOff(run, f, run.punch, (q) => drop(run, q));
+      if (hit && !hangs) drop(run, f);
+      if (run.board) run.wait = Math.max(run.wait, AGAIN);
       if (hit && f.look === "bloater") blast(run, out, f);
-      say(run, out, hit ? "shot" : "miss", f);
+      say(run, out, stays ? "hit8" : hit ? "shot" : "miss", f);
       wake(run, f.x, f.z, run.noisy, tell);
     }
   }

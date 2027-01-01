@@ -19,6 +19,8 @@ export const SLOTS = [0.45, -0.75, -1.85], MID = 1.26, HALF = 0.9;
 // much of its speed each of them takes. scrape: so near past something high, and it takes him along. spikes: so long he holds out beside them.
 export const WEIGHT = { first: 1.5, every: 1.4, dent: 0.7, pull: 0.044, over: 0.06, back: 0.9, draw: 0.55, drag: 0.03, scrape: 1.15, spikes: 3.5 };
 
+// So much a bullet has to do before somebody lets go, and so long it takes until he shoots again with one hand at the wheel.
+export const TOUGH = 60, AGAIN = 0.6;
 // Along both edges stands something high every so many metres, so that there is always something to lead them against.
 export const POSTS = [32, 50];
 // calm: so many times longer they leave him alone on this road, for the one he drives first, without a ram.
@@ -77,7 +79,12 @@ export function shootable(run) {
   const l = aboard(run, -1), r = aboard(run, 1), side = l.length > r.length || (l.length === r.length && run.board?.tilt < 0) ? l : r;
   return side.reduce((a, f) => (!a || f.slot < a.slot ? f : a), null);
 }
-export function shotOff(run, f, drop) { off(run, f, f.side, "shot8", drop, () => {}); }
+// punch: how hard the gun hits. Most of them need two of those before they let go. True when he is off, else he only slips a little.
+export function shotOff(run, f, punch, drop) {
+  if ((f.hurt = (f.hurt || 0) + punch) < TOUGH) { f.beat = f.t + WEIGHT.every; return false; }
+  off(run, f, f.side, "shot8", drop, () => {});
+  return true;
+}
 // Who leaps next? Somebody small who stands beside its way, as near as possible to where a leap ends, and only when he has the time for it.
 function pick(run, feel, tell) {
   const b = run.board, v = feel.speed * run.pace, need = LEAP.sign + LEAP.air;
