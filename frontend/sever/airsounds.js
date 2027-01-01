@@ -3,7 +3,7 @@
 // All of it by synthesis, like everything in sound.js.
 import { more } from "./sound.js";
 
-more(({ tone, hiss, growl, rnd, sfx, echo }) => ({
+more(({ tone, hiss, growl, rumble, rnd, sfx, echo }) => ({
   // Two notes first, then somebody who speaks: one hears that it are words, and not which.
   tannoy12(t, v) {
     for (const [i, f] of [659, 523].entries()) { tone(f, t + i * 0.3, 0.55, 0.13 * v, "sine", echo(), 0.01, 0.995); tone(f * 2, t + i * 0.3, 0.3, 0.03 * v, "triangle", echo(), 0.01, 1); }
@@ -16,7 +16,7 @@ more(({ tone, hiss, growl, rnd, sfx, echo }) => ({
   pump12(t, v) { for (const d of [0, 0.17]) { hiss(t + d, 0.12, 520, 0.24 * v, { attack: 0.03, q: 1.6, bend: 1.5 }); tone(118, t + d, 0.09, 0.12 * v, "triangle", sfx(), 0.01, 1.2); } },
   pour12(t, v) { for (let i = 0; i < 9; i++) tone(rnd(300, 420) + i * 26, t + i * 0.045, 0.06, 0.07 * v, "sine", sfx(), 0.004, 1.3); hiss(t, 0.45, 1500, 0.14 * v, { attack: 0.05, bend: 1.4 }); tone(700, t + 0.46, 0.05, 0.1 * v, "square", sfx(), 0.001, 0.8); },
   // The tractor: a slow heavy engine, a horn of two notes that has gone wrong, wheels that slide, mud that sucks, steel on steel.
-  engine12(t, v) { growl(t, 52, 0.75, 0.62 * v, 1.25); for (let i = 0; i < 8; i++) { const a = t + i * (0.1 - i * 0.004); tone(rnd(42, 50), a, 0.09, 0.4 * v, "sine", sfx(), 0.003, 0.7); hiss(a, 0.05, 280, 0.24 * v, { type: "lowpass" }); } },
+  engine12(t, v) { rumble(t, 52, 0.75, 0.62 * v, 1.25); for (let i = 0; i < 8; i++) { const a = t + i * (0.1 - i * 0.004); tone(rnd(42, 50), a, 0.09, 0.4 * v, "sine", sfx(), 0.003, 0.7); hiss(a, 0.05, 280, 0.24 * v, { type: "lowpass" }); } },
   horn12(t, v) { for (const [f, k] of [[185, 0.2], [233, 0.16], [370, 0.05]]) { tone(f, t, 0.62, k * v, "sawtooth", echo(), 0.02, 0.99); tone(f * 0.94, t + 0.66, 0.34, k * v, "sawtooth", echo(), 0.02, 0.96); } hiss(t, 0.9, 760, 0.08 * v, { attack: 0.02 }); growl(t + 0.1, 78, 0.9, 0.5 * v, 1.2); },
   skid12(t, v) { hiss(t, 0.85, rnd(820, 980), 0.5 * v, { q: 2.4, attack: 0.04, bend: 0.55 }); tone(560, t, 0.7, 0.05 * v, "sawtooth", sfx(), 0.05, 0.6); hiss(t, 0.7, 260, 0.36 * v, { type: "lowpass" }); },
   mud12(t, v) { hiss(t, 0.5, 340, 0.9 * v, { type: "lowpass", wet: 0.3 }); tone(74, t, 0.45, 0.7 * v, "sine", sfx(), 0.004, 0.4); for (let i = 0; i < 6; i++) { tone(rnd(120, 210), t + 0.12 + i * 0.1, 0.1, 0.14 * v, "sine", sfx(), 0.02, 1.8); hiss(t + 0.12 + i * 0.1, 0.08, rnd(420, 760), 0.24 * v, { q: 2 }); } growl(t + 0.35, 66, 1, 0.55 * v, 0.7); },

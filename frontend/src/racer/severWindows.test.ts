@@ -219,6 +219,8 @@ describe('Sever storehouse window', () => {
     s.chest = [...Array.from({ length: 14 }, () => ({ k: 'stone', n: 20 })), { k: 'spear', n: 1, w: 20 }, { k: 'log', n: 20 }]
     s.gear.weapon = { k: 'machete', n: 1, w: 80 }
     s.gear.gun = { k: 'rifle', n: 1, w: 45 }
+    // Both hands are full: the new one changes places with the first.
+    s.gear.quick = { k: 'bandage', n: 2 }
     open('chest')
     tap('store:' + at(s.chest, 'spear'))
     ;($('.stock [data-op=use]') as HTMLButtonElement).click()
@@ -508,15 +510,17 @@ describe('Sever packing before an outing', () => {
     fill(s.bag, { zipgun: 1 })
     pack()
     // It glows and shows what it could be.
-    expect([cell('gear:gun').classList.contains('can'), words()]).toEqual([true, { knife: 'Нож' + 'спасёт от захвата' + 'взять со склада', gun: 'Огнестрел' + 'выбрать слева', quick: 'Лечение' + 'взять со склада', weapon: 'В руку' + 'нет, драться нечем' }])
+    expect([cell('gear:gun').classList.contains('can'), words()]).toEqual([true, { knife: 'Нож' + 'спасёт от захвата' + 'взять со склада', gun: 'Огнестрел' + 'выбрать слева', quick: 'Вторая рука' + 'выбрать слева', weapon: 'В руку' + 'нет, драться нечем' }])
     tap('gear:gun')
     expect([text('.goods h2'), tiles(), s.gear.gun]).toEqual(['Огнестрел', ['Арбалет|', 'Пистолет|', 'Самопал|'], null])
     tile(3)
     expect([s.gear.gun.k, names(s.bag)]).toEqual(['zipgun', []])
-    // One knife, one kind of medicine: there is nothing to choose.
+    // One knife: there is nothing to choose. His second hand takes anything, what heals lies first, and a second tap takes that.
     tap('gear:knife')
     tap('gear:quick')
-    expect([s.gear.knife, s.gear.quick]).toEqual([{ k: 'knife', n: 1 }, { k: 'bandage', n: 3 }])
+    expect([s.gear.knife, s.gear.quick, text('.goods h2'), tiles()[0]]).toEqual([{ k: 'knife', n: 1 }, null, 'Вторая рука', 'Бинт|3'])
+    tap('gear:quick')
+    expect(s.gear.quick).toEqual({ k: 'bandage', n: 3 })
     expect(words().knife).toBe('Нож' + 'спасёт от захвата в тумане')
     // Nothing at all: he is told where such things come from.
     tap('gear:head')
@@ -686,7 +690,7 @@ describe('Sever packing before an outing', () => {
       if (JSON.stringify(Object.entries(now).sort()) !== JSON.stringify(Object.entries(have).sort())) expect({ after: log.slice(-4), now }).toEqual({ after: log.slice(-4), now: have })
       for (const o of [...s.bag, ...s.chest, ...s.closet, ...Object.values(s.gear)] as any[]) if (o && !(o.n > 0 && o.n <= (ITEMS[o.k].max || 1))) throw new Error(log.slice(-3).join(', ') + ': ' + JSON.stringify(o))
       if (s.bag.slice(10 + (s.gear.back ? ITEMS[s.gear.back.k].cells : 0)).some(Boolean)) throw new Error('beyond the backpack after ' + log.slice(-3).join(', '))
-      for (const [p, o] of Object.entries(s.gear) as any[]) if (o && (ITEMS[o.k].slot || 'quick') !== p) throw new Error(o.k + ' is no ' + p + ' after ' + log.slice(-3).join(', '))
+      for (const [p, o] of Object.entries(s.gear) as any[]) if (o && p !== 'quick' && ITEMS[o.k].slot !== p) throw new Error(o.k + ' is no ' + p + ' after ' + log.slice(-3).join(', '))
     }
   }, 30000)
 
@@ -697,7 +701,7 @@ describe('Sever packing before an outing', () => {
     s.zone = 1
     pack(0)
     expect([$('.classes'), $('.load'), text('.goods h2'), $$('.hoard .cell').length]).toEqual([null, null, 'Карманы', 10])
-    expect(words()).toEqual({ knife: 'Нож' + 'спасёт от захвата' + 'нет: 2 1 1', gun: 'Огнестрел' + 'нет, только уклоняться', quick: 'Лечение' + 'взять из карманов', weapon: 'В руку' + 'нет, драться нечем' })
+    expect(words()).toEqual({ knife: 'Нож' + 'спасёт от захвата' + 'нет: 2 1 1', gun: 'Огнестрел' + 'нет, только уклоняться', quick: 'Вторая рука' + 'выбрать слева', weapon: 'В руку' + 'нет, драться нечем' })
     tap('gear:gun')
     expect(s.gear.gun).toBeNull()
     // A tap takes it into his hand, another one puts it back.

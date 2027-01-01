@@ -454,12 +454,12 @@ export function grip(r, i, at, along, k = 1) { inward(r); clasp(r, i, place(r, s
 // What wants two hands: how far apart they are on the shaft. A long one is thrust.
 const BOTH = { axe: 0.19, pick: 0.19, titanpick: 0.2, sledge: 0.21, bat: 0.1, nailbat: 0.1, crowbar: 0.2, spear: 0.4, fork: 0.42 }, SHORT = ["pistol", "zipgun"];
 export const both = (tool) => tool in BOTH;
-// tool: what is in his left hand. act: how far a blow is, as in pose(). gun: how much he aims, more than 1 when it has just gone off. rides,
+// tool: what is in his left hand, other: what is in the other one. act, left: how far a blow is with the one or the other, as in pose(). gun: how much he aims, more than 1 when it has just gone off. rides,
 // drives, pushes: what his hands lie on. pries: the clock while he breaks something open. power: a tool with a motor, its grips are found in
 // saw.js.
-export function hands(r, { tool = "", act = 0, gun = 0, pries = 0, rides = false, drives = false, pushes = false, power = false } = {}) {
-  const holds = !!tool, two = (act > 0 || pries) && both(tool);
-  r.fists(!pushes && (holds || rides || drives || act > 0), !pushes && (rides || drives || (holds && (power || two || gun > 0))));
+export function hands(r, { tool = "", other = "", act = 0, left = 0, gun = 0, pries = 0, rides = false, drives = false, pushes = false, power = false } = {}) {
+  const holds = !!tool, two = (act > 0 || pries) && both(tool) && !other;
+  r.fists(!pushes && (holds || rides || drives || act > 0), !pushes && (rides || drives || !!other || left > 0 || (holds && (power || two || gun > 0))));
   if (rides) return;
   if (drives) { for (const i of [0, 1]) wring(r, i, across.set(i ? -0.5 : 0.5, 0.8, 0.2).normalize()); return; }
   if (pushes) return flat(r);
@@ -470,6 +470,12 @@ export function hands(r, { tool = "", act = 0, gun = 0, pries = 0, rides = false
     inward(r);
     spot.set(0.1, 1.08 + 0.05 * u, 0.2 - 0.04 * u); lie.setFromAxisAngle(X, 1.5 - 0.16 * u); line.copy(Y).applyQuaternion(lie);
     return grab(r, 1, BOTH[tool]);
+  }
+  if (left > 0) {
+    // The arm that does not strike swings back.
+    const v = left < 0.38 ? left / 0.38 : left < 0.56 ? 1 - ((left - 0.38) / 0.18) * 1.75 : -0.75 * (1 - (left - 0.56) / 0.44), k = ease(left / 0.14) * (1 - ease((left - 0.8) / 0.2)), o = r.arms[1];
+    mixed(o.up.rotation, "x", 0.12 + 0.4 * v, k); mixed(o.up.rotation, "z", 0.3, k); mixed(o.low.rotation, "x", -0.62, k);
+    return;
   }
   if (act > 0) {
     // As in pose(): he winds up, strikes and comes back.

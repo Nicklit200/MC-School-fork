@@ -2,7 +2,7 @@
 // big diesel, with the bats of the reel in front of it.
 import { desk, more } from "./sound.js";
 
-more(({ tone, hiss, growl, rnd, sfx, echo }) => ({
+more(({ tone, hiss, growl, rumble, rnd, sfx, echo }) => ({
   // Three long blasts of an old horn, two notes that do not quite fit. far: from 0, close by, to 1, then the field answers.
   horn(t, v, far = 0) {
     for (let i = 0; i < 3; i++) {
@@ -25,7 +25,7 @@ more(({ tone, hiss, growl, rnd, sfx, echo }) => ({
   // A bang out of the pipe.
   backfire(t, v) { hiss(t, 0.06, 1500, 0.95 * v, { wet: 0.6, q: 0.5 }); hiss(t, 0.34, 320, 0.75 * v, { type: "lowpass", wet: 0.6 }); tone(120, t, 0.2, 0.7 * v, "sine", sfx(), 0.001, 0.3); hiss(t + 0.3, 0.9, 700, 0.06 * v, { attack: 0.2, bend: 0.5 }); },
   // And this time it stays.
-  ignite(t, v) { growl(t, 46, 1.9, 0.8 * v, 1.9); tone(38, t, 1.3, 0.7 * v, "sine", sfx(), 0.05, 1.7); hiss(t, 1.2, 240, 0.6 * v, { type: "lowpass", attack: 0.1, bend: 2.2, wet: 0.4 }); hiss(t + 0.1, 0.9, 1800, 0.12 * v, { attack: 0.3, bend: 1.6 }); },
+  ignite(t, v) { rumble(t, 46, 1.9, 0.8 * v, 1.9); tone(38, t, 1.3, 0.7 * v, "sine", sfx(), 0.05, 1.7); hiss(t, 1.2, 240, 0.6 * v, { type: "lowpass", attack: 0.1, bend: 2.2, wet: 0.4 }); hiss(t + 0.1, 0.9, 1800, 0.12 * v, { attack: 0.3, bend: 1.6 }); },
   // Somebody comes under the bats.
   mow(t, v) { tone(96, t, 0.2, 0.62 * v, "sine", sfx(), 0.002, 0.42); hiss(t, 0.12, 640, 0.6 * v, { type: "lowpass" }); for (let i = 0; i < 4; i++) hiss(t + 0.03 + i * 0.045, 0.05, rnd(900, 2400), 0.3 * v); tone(rnd(300, 380), t + 0.02, 0.12, 0.12 * v, "triangle", sfx(), 0.002, 0.7); },
   // A bale goes to pieces.
