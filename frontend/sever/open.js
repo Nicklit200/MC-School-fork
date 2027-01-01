@@ -55,13 +55,14 @@ export function welcome({ boot, status, button, play }) {
     wait()
     // From now on the settings of the game say which codes there are.
     takers.clear()
-    return play().then((busy) => { midway = busy }, () => {
+    return play().then((busy) => { midway = busy }, (e) => {
       status.textContent = 'Не удалось запустить игру. Проверьте интернет и попробуйте ещё раз. Браузер должен поддерживать WebGL 2.'
       button.textContent = 'Ещё раз'
       button.hidden = false
       button.onclick = () => location.reload()
-      // It may be the game itself that he has brought here. Then the one before is still there.
-      if (!cloud.state.left) return
+      // It may be the game itself that he has brought here. Then the one before is still there. Not when only the net was gone: then the
+      // browser says that it has found no module.
+      if (/module/i.test(e?.message) || !cloud.state.left) return
       key.textContent = 'Вернуть прежнюю игру'
       key.hidden = false
       key.onclick = async () => { const line = await cloud.back(); if (line) status.textContent = line; else location.reload() }

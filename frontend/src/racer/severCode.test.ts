@@ -233,10 +233,19 @@ describe('Sever: the start page', () => {
     await rest(480)
     tap(named('Играть эту игру'))
     await until(() => expect(text('#boot [role=status]')).toMatch(/^Не удалось запустить игру/))
-    expect([kept().step, [...document.querySelectorAll('#boot button')].filter((b) => !(b as HTMLElement).hidden).map((b) => b.textContent)]).toEqual([15, ['Ещё раз', 'Вернуть прежнюю игру']])
+    const buttons = () => [...document.querySelectorAll('#boot button')].filter((b) => !(b as HTMLElement).hidden).map((b) => b.textContent)
+    expect([kept().step, buttons()]).toEqual([15, ['Ещё раз', 'Вернуть прежнюю игру']])
     tap(named('Вернуть прежнюю игру'))
     await until(() => expect(kept().step).toBe(7))
     expect(kept(k.BEFORE).step).toBe(15)
+    // The next time only the net is gone: that is no reason to change anything.
+    page()
+    await start()
+    vi.doMock('../../sever/game.js', () => ({ ready: Promise.reject(new TypeError('Failed to fetch dynamically imported module: /assets/game.js')), onLeave() {}, midway: () => false }))
+    await until(() => expect(named('Играть')?.hidden).toBe(false))
+    named('Играть').click()
+    await until(() => expect(text('#boot [role=status]')).toMatch(/^Не удалось запустить игру/))
+    expect([kept().step, buttons()]).toEqual([7, ['Ещё раз']])
   })
 
   it('a new phone: a small button under the golden one, twelve digits, one tap, and he plays his game', async () => {

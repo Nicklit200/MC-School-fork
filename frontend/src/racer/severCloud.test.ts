@@ -848,6 +848,30 @@ describe('Sever: no answer, for a long time', () => {
     expect(a.found.ask.there.title).toBe(titleOf(20))
   })
 
+  it('he has put the question away: nothing of his game goes out, so he is asked again when he comes back to the page', async () => {
+    const server = createServer(), [a, b] = await pairOf(server)
+    await a.open()
+    await b.open(); await b.play(200, { step: 12 })
+    await a.play(80)
+    expect([a.offers.length, a.c.state.way]).toEqual([1, 'other'])
+    // A glance at his messages is no reason to ask.
+    a.hide(); await tick(20000); a.show(); await a.play(20)
+    expect(a.offers.length).toBe(1)
+    a.hide(); await tick(300000); a.show(); await a.play(12)
+    expect([a.offers.length, a.offers[1].why, a.reloads]).toEqual([2, 'phone', 0])
+    // In the middle of a fight it waits.
+    a.idle = false
+    a.hide(); await tick(300000); a.show(); await a.play(12)
+    expect(a.offers.length).toBe(2)
+    a.idle = true
+    await a.play(8)
+    expect(a.offers.length).toBe(3)
+    a.c.stay()
+    await tick(3000)
+    a.hide(); await tick(300000); a.show(); await a.play(12)
+    expect([a.offers.length, server.game().step, JSON.parse(server.at().kept[0].data).step]).toEqual([3, 7, 12])
+  })
+
   it('the phone is unlocked, and for three seconds there is no net: he is asked all the same', async () => {
     const server = createServer(), [a, b] = await pairOf(server)
     await a.open(); await a.play(80); a.hide(); await tick(300)
@@ -895,7 +919,10 @@ describe('Sever: no answer, for a long time', () => {
     server.mode = 'away'
     expect(await wait(p.c.take(p.offers[0]))).toBe(LINES.away)
     await p.play(40)
-    expect([p.reloads, p.s.step, p.local().step, p.c.state.way, p.c.state.rival.why, server.saves.size]).toEqual([0, 0, 0, 'other', 'found', 1])
+    expect([p.reloads, p.s.step, p.local().step, p.c.state.way, p.c.state.rival.why, server.saves.size, p.offers.length]).toEqual([0, 0, 0, 'other', 'found', 1, 1])
+    // He has chosen already, so he need not look for it: a minute later he is asked once more.
+    await p.play(40)
+    expect(p.offers.length).toBe(2)
     // The server is out of its mind, but it is there: what he has been shown is good enough.
     server.mode = 502
     expect(await wait(p.c.take(p.c.state.rival))).toBe('')

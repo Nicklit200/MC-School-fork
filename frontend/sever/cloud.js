@@ -478,8 +478,11 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     // He is asked once. Whoever stays while the other phone goes on as well is only told from then on.
     if (seen.why === "new") tell(LINES.newer, 300);
     else if (offered) tell(LINES.other, 300);
-    else { offered = true; calm(() => rival && g.offer(rival), 300); }
+    else { offered = true; pose(); }
   }
+  // The question itself. Should he put it away it waits in the settings, and as long as it is open nothing of his game goes out: so he is
+  // asked once more when he comes back to the page, and a minute after nobody has answered his choice.
+  const pose = () => calm(() => rival && rival.why !== "new" && g.offer(rival), 300);
   async function create(mine) {
     // Nobody would ever find it again.
     if (blind && win.navigator.cookieEnabled === false) return true;
@@ -524,8 +527,9 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
   // something he is asked later. A phone that has just been unlocked has no net yet, so it is asked again for a minute.
   function shown() {
     if (!awake()) return;
-    if (way === "clear" && long(gone, now()) && codeOf(read()) && begun(state)) peek(now());
-    if (way !== "other") plan(Math.max(still, now() + MOMENT));
+    const away = long(gone, now());
+    if (way === "clear" && away && codeOf(read()) && begun(state)) peek(now());
+    if (way !== "other") plan(Math.max(still, now() + MOMENT)); else if (away) pose();
   }
   const peek = (since) => one(async () => {
     if (!on || asleep || way !== "clear" || page.hidden) return;
@@ -568,7 +572,10 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     if (code !== codeOf(read())) await home(mine);
     // In the running game the page has to be loaded once more after this. When nobody answers at all that would not work either.
     const r = await one(() => ask("get", { code })), other = sift(r, null)?.other || ((r || !g) && !nothing(r) && card.data ? card : null);
-    if (!other) return r?.status === 429 ? LINES.often : nothing(r) ? LINES.none : LINES.away;
+    if (!other) {
+      if (on && !r && rival) setTimeout(pose, MINUTE);
+      return r?.status === 429 ? LINES.often : nothing(r) ? LINES.none : LINES.away;
+    }
     let seen = null;
     try { seen = await examine(other.data); } catch { return LINES.away; }
     if (seen.way !== "good") return seen.way === "new" ? LINES.newer : LINES.bad;
