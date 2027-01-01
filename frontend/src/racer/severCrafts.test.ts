@@ -66,7 +66,7 @@ describe('Sever crafts in the game', () => {
   const { at, finger, good, clumsy, fresh } = thumbs(() => now(), () => [W, H])
 
   const lay = (things: Record<string, number>) => { for (const [k, n] of Object.entries(things)) for (let r = n; r > 0;) { const m = Math.min(r, ITEMS[k].max || 1); s.chest.push(inv.make(k, m)); r -= m } stock.arrange(s) }
-  const goods = () => { const m: Record<string, number> = {}, add = (o: any) => { for (const [k, n] of Object.entries(o || {})) m[k] = (m[k] || 0) + (n as number) }; add(stock.tally([...s.chest, ...s.closet, ...s.bag])); for (const b of [...s.built, s.stove]) add(b?.mine?.took); return m }
+  const goods = () => { const m: Record<string, number> = {}, add = (o: any) => { for (const [k, n] of Object.entries(o || {})) m[k] = (m[k] || 0) + (n as number) }; add(stock.tally([...s.chest, ...s.bag])); for (const b of [...s.built, s.stove]) add(b?.mine?.took); return m }
   const home = (level: number, things: Record<string, number>) => {
     s.chest.length = 0; s.bag.fill(null); s.built.length = 0; s.stove = { t: 'stove' }; s.orders = {}; s.keep = {}
     // Nobody has learned anything yet: after three clean ones, or the tenth time, he would not come to the fire any more.

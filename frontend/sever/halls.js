@@ -3,14 +3,16 @@
 // machines look: fittings.js, what is made there: works.js. Everything is seen from the place of the machine, x to its right,
 // z before it; where that is and how it is turned: AT in plot.js. The walls belong to the house.
 import { inYard, inside } from "./bay.js";
+import { AT } from "./plot.js";
+import { solidsOf } from "./storeplan.js";
 
 // half: half as wide and half as deep as the room. desk: what the hand button means in there. solid: tall ones stop shots as
 // well. work: where the master stands, what he looks at and what his hands do.
 export const PLAN = {
-  // Racks along three walls, two stacks in the middle.
+  // What stands in the big storehouse is told by a plan of its own, see storeplan.js.
   barn: {
-    half: [4.5, 3.25], desk: { x: -0.1, z: -0.3, hw: 2.15, hd: 0.75 },
-    solid: [{ x: 0, z: -2.8, hw: 4.1, hd: 0.34, tall: true }, { x: -4, z: 0.2, hw: 0.34, hd: 2.05, tall: true }, { x: 3.5, z: 2.75, hw: 0.82, hd: 0.34, tall: true }, { x: -1.6, z: -0.27, hw: 0.6, hd: 0.64 }, { x: 1.4, z: -0.27, hw: 0.6, hd: 0.64 }],
+    half: [4.5, 3.25], desk: { x: 0.6, z: 0.9, hw: 0.6, hd: 1.2 },
+    solid: solidsOf(4).map((q) => ({ x: q.x - AT.barn[0], z: q.z - AT.barn[1], hw: q.hw, hd: q.hd, tall: q.tall })),
     work: [{ x: -0.1, z: -1.7, look: [-0.1, -2.8], hands: "nail" }],
   },
   // The great furnace, the bed of sand with the moulds before it, the crane, the bars that have cooled.

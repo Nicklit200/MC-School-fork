@@ -665,7 +665,7 @@ export function createTable(g) {
       if (!show) { g.play("desk-done", 0.7); buzz(20); return shut(true); }
       if (show > 1) wait(0.3, rise); else rise();
     }
-    const lies = () => ({ gear: Object.values(s.gear).reduce((a, o) => a + (o?.k === k ? o.n : 0), 0), bag: sumOf(s.bag, k), closet: sumOf(s.closet, k), chest: sumOf(s.chest, k) });
+    const lies = () => ({ gear: Object.values(s.gear).reduce((a, o) => a + (o?.k === k ? o.n : 0), 0), bag: sumOf(s.bag, k), chest: sumOf(s.chest, k) });
     // One more, for which nothing is taken: if there is no room at all it is not there.
     const gift = (i, c) => attempt(s, () => !bring(s, i, c));
     const centre = V(), upTo = V(), veil = new T.Mesh(new T.PlaneGeometry(6, 4).rotateX(-P / 2), keepJunk(new T.MeshBasicMaterial({ color: 0x0c0906, transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false })));
