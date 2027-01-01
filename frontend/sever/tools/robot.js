@@ -6,11 +6,11 @@ import { LIGHT, SOFT } from "../ramming.js";
 import { RIDERS, rider } from "./rider.js";
 
 export const KINDS = { sleepy: { react: 0.8, sees: 12, err: 0.55 }, normal: { react: 0.45, sees: 18, err: 0.3 }, good: { react: 0.3, sees: 22, err: 0.15 } };
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), KEEP = 0.1, ARM = 0.55;
 
 export function robot({ react, sees, err = 0.2, seed = 1, shoots = false }) {
   const rnd = dice(seed * 31 + 7), plans = [], shots = [];
-  let goal = 0, next = 0, fire = null;
+  let goal = 0, next = 0, fire = null, plan = 0;
   // What he sees: where they are, how they move, whether they come for him. Then he imagines for every spot of the field how
   // it would go if he ran there, a tenth of a second after the other.
   const N = 40, X = new Float64Array(N), Z = new Float64Array(N), V = new Float64Array(N), R = new Float64Array(N), A = new Float64Array(N), S = new Float64Array(N), K = new Uint8Array(N), x = new Float64Array(N), z = new Float64Array(N), v = new Float64Array(N), a = new Float64Array(N), k = new Uint8Array(N), least = new Float64Array(N), when = new Float64Array(N), H = new Float64Array(N);
@@ -23,8 +23,8 @@ export function robot({ react, sees, err = 0.2, seed = 1, shoots = false }) {
       if (n >= N || (f.state !== "seen" && f.state !== "grab") || f.hit || away < (f.do === "chase" ? -4 : -0.6) || away > (f.do === "crawl" || f.do === "lie" ? Math.min(far, 14) : far)) continue;
       // Of somebody who leaps he sees the line on the ground: there he will be.
       X[n] = (f.mark ?? f.x) + (rnd() + rnd() - 1) * err * 1.5; Z[n] = away; R[n] = f.r; A[n] = f.aim ?? f.x; S[n] = f.v;
-      // 0 stands, 1 goes his own way, 2 comes for him, 3 has chosen his spot, 4 draws level and cuts in.
-      K[n] = f.do === "chase" ? 4 : f.do === "drift" || f.do === "charge" || f.do === "cut" ? 1 : f.state === "grab" ? 3 : f.do === "hunt" || f.do === "turn" || f.do === "step" || f.do === "rise" ? 2 : 0;
+      // 0 stands, 1 goes his own way, 2 comes for him, 3 has chosen his spot, 4 draws level and cuts in, 5 crawls after his legs.
+      K[n] = f.do === "chase" ? 4 : f.do === "crawl" ? 5 : f.do === "drift" || f.do === "charge" || f.do === "cut" ? 1 : f.state === "grab" ? 3 : f.do === "hunt" || f.do === "turn" || f.do === "step" || f.do === "rise" ? 2 : 0;
       // On a motorcycle the small ones only cost a little, a big one everything. In the fog he sees that somebody stands
       // there before he can tell how big he is.
       // In a car he hardly minds the small ones, and with the ram on it nobody at all.
@@ -34,24 +34,31 @@ export function robot({ react, sees, err = 0.2, seed = 1, shoots = false }) {
     }
     let best = run.x, lowest = 1e9;
     for (let c = -W; c <= W; c += 0.8) {
-      let me = run.x, speed = run.vx, m = 0, cost = 0.05 * Math.abs(c - run.x) + Math.max(0, Math.abs(c) - feel.side + 3) * 0.12;
+      // Nobody changes his mind ten times a second: to the side he has chosen he goes on, unless another one is clearly better.
+      let me = run.x, speed = run.vx, m = 0, q = 0, was = goal, cost = 0.05 * Math.abs(c - run.x) + Math.max(0, Math.abs(c) - feel.side + 3) * 0.12 + KEEP * Math.min(5, Math.abs(c - plan));
       for (let i = 0; i < n; i++) { x[i] = X[i]; z[i] = Z[i]; v[i] = V[i]; a[i] = A[i]; k[i] = K[i]; least[i] = 9; }
       for (let t = 0; t < (far + 2) / feel.speed; t += dt) {
-        const d = c - me, slide = (speed * Math.abs(speed) * feel.brake) / (2 * top), want = Math.abs(d - slide) < 0.3 ? 0 : Math.sign(d - slide) * top, push = (top / (want ? feel.ease : feel.brake)) * dt;
+        // What he decides now his thumb does only a moment later, and he knows it: until then it does what he has decided before.
+        while (q < plans.length && plans[q][0] <= run.t + t) was = plans[q++][1];
+        const d = (t < react ? was : c) - me, slide = (speed * Math.abs(speed) * feel.brake) / (2 * top), want = Math.abs(d - slide) < 0.3 ? 0 : Math.sign(d - slide) * top, push = (top / (want ? feel.ease : feel.brake)) * dt;
         speed += clamp(want - speed, -push, push);
         me = clamp(me + speed * dt, -W, W);
         m += feel.speed * dt;
         for (let i = 0; i < n; i++) {
           const away = z[i] - m;
           if (away < -1 && k[i] !== 4) continue;
-          if (k[i] === 1) x[i] += v[i] * dt;
+          // Who only stands there reaches for somebody who comes past him too near.
+          if (k[i] === 0) { if (away < 3.4 && Math.abs(me - X[i]) < 1.9) x[i] += clamp(X[i] + clamp(me - X[i], -ARM, ARM) - x[i], -1.8 * dt, 1.8 * dt); }
+          // Who wanders about turns to him when he comes close before him.
+          else if (k[i] === 1) { x[i] += v[i] * dt; if (!when[i] && !feel.car && away < 5 && Math.abs(me - x[i]) < 2.4) { k[i] = 3; a[i] = clamp(me, x[i] - feel.lunge * 0.8, x[i] + feel.lunge * 0.8); } }
+          else if (k[i] === 5) x[i] += clamp(me - x[i], -0.75 * dt, 0.75 * dt);
           else if (k[i] === 2) { v[i] += clamp(clamp((me - x[i]) * 2, -S[i], S[i]) - v[i], -7 * dt, 7 * dt); x[i] += v[i] * dt; if (away < feel.grab) { k[i] = 3; a[i] = clamp(me + speed * 0.1, x[i] - feel.lunge * 0.8, x[i] + feel.lunge * 0.8); } }
           else if (k[i] === 3) x[i] += clamp(a[i] - x[i], -feel.lunge * dt, feel.lunge * dt);
           else if (k[i] === 4) { z[i] += (feel.speed + (away < 1.2 ? 3.4 : -2)) * dt; if (away > 0) x[i] += clamp(me - x[i], -4.4 * dt, 4.4 * dt); }
           z[i] -= when[i] * dt;
-          const q = Math.hypot(me - x[i], Math.max(0, Math.abs(away) - 0.35)) - R[i];
-          if (q < least[i]) least[i] = q;
-          if (q < 0.1 && least[i] > -5) { cost += (9 * H[i]) / (0.45 + t); least[i] = -9; }
+          const near = Math.hypot(me - x[i], Math.max(0, Math.abs(away) - 0.35)) - R[i];
+          if (near < least[i]) least[i] = near;
+          if (near < 0.1 && least[i] > -5) { cost += (9 * H[i]) / (0.45 + t); least[i] = -9; }
         }
         if (cost > lowest) break;
       }
@@ -71,7 +78,8 @@ export function robot({ react, sees, err = 0.2, seed = 1, shoots = false }) {
     const road = ROADS[run.road], feel = run.feel || feelOf(road, run.by);
     if (run.t >= next) {
       next = run.t + 0.13;
-      plans.push([run.t + react, choose(run, road, feel)]);
+      plan = choose(run, road, feel);
+      plans.push([run.t + react, plan]);
       if (shoots && armed > 0) { const f = run.near.filter((v) => canShoot(run, v) && v.z - run.m < Math.min(sees, feel.range) && Math.abs(v.x - run.x) < 5).sort((a, b) => a.z - b.z)[0]; shots.push([run.t + react, f?.id || null]); }
     }
     while (plans.length && plans[0][0] <= run.t) goal = plans.shift()[1];

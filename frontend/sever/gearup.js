@@ -94,8 +94,8 @@ function hang(rig, k, s1, { body, back }) {
   return g;
 }
 // His knife in its sheath, in front on the belt.
-function sheath(rig, body) {
-  const g = spot(rig.hips, HIPS, [0.112, 0.962, (body ? 0.135 : 0.112) + 0.02]), c = new Cage(), m = item("knife").mesh(g), box = (y, x, z) => [[-x, y, -z], [x, y, -z], [x, y, z], [-x, y, z]];
+function sheath(rig, body, k) {
+  const g = spot(rig.hips, HIPS, [0.112, 0.962, (body ? 0.135 : 0.112) + 0.02]), c = new Cage(), m = item(k).mesh(g), box = (y, x, z) => [[-x, y, -z], [x, y, -z], [x, y, z], [-x, y, z]];
   m.scale.multiplyScalar(SMALL.knife); m.rotation.set(P, P / 2, 0);
   c.body([box(-0.325, 0.014, 0.01), box(-0.28, 0.036, 0.015), box(-0.055, 0.044, 0.018)], LEATHER);
   c.body([box(-0.085, 0.046, 0.02), box(-0.055, 0.046, 0.02)], STEEL);
@@ -123,7 +123,7 @@ function inFist(at, k) {
 export const wields = (k) => ITEMS[k]?.slot === "weapon";
 // Everything new: whenever he has changed what he has on him, or himself.
 export function kitOut(rig, { gear }) {
-  const now = [gear.weapon?.k, gear.quick?.k, gear.gun?.k, !!gear.knife, gear.body?.k, !!gear.back].join();
+  const now = [gear.weapon?.k, gear.quick?.k, gear.gun?.k, gear.knife?.k, gear.body?.k, !!gear.back].join();
   if (rig.kit?.now === now) return;
   for (const o of rig.kit?.list || []) for (const g of [o.hand, o.away]) if (g) { g.removeFromParent(); dispose(g); }
   const on = { body: gear.body?.k, back: !!gear.back }, list = [], { weapon, quick, gun, knife } = gear;
@@ -143,7 +143,7 @@ export function kitOut(rig, { gear }) {
     else if (!it.slot || it.slot === "knife") o.hand = inFist(rig.other, k);
     list.push(o);
   }
-  if (knife) list.push({ slot: "knife", k: "knife", away: sheath(rig, on.body) });
+  if (knife) list.push({ slot: "knife", k: knife.k, away: sheath(rig, on.body, knife.k) });
   rig.kit = { now, list };
 }
 // first: what is in his first hand, second: whether the other one is free to hold what it has. calm: how much he stands at ease, from 0 to 1.

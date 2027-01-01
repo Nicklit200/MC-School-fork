@@ -83,7 +83,7 @@ export function createGlass({ run, view, box, play, say, teach, lose, slowly, on
       case "shake": play("whoosh", 0.7, undefined, pan); return true;
       case "bump": play("bonk", 0.7, undefined, pan); return true;
       case "calm": return true;
-      case "thrown": if (!e.tip) return false; play("crash"); play("slide"); onHurt?.(run.hp); lose(e.n); slowly(0.25); return true;
+      case "thrown": if (!e.tip) return false; play("crash"); play("slide"); onHurt?.(run.hp); if (e.n) lose(e.n); slowly(0.25); return true;
       case "mount": play("ring", 0.5); return !engine;
       default: return false;
     }

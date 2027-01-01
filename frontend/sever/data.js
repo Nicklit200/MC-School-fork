@@ -17,6 +17,7 @@ export const PICTURES = [
   "nails", "bolts", "fiber", "hide", "meat", "roast", "can", "stew",
   "crackers", "choco", "jam", "honey", "bluecard", "redcard", "gem", "gold",
   "machete", "wrench", "crowbar", "cutter", "fuel", "water", "soda", "kit",
+  "armyknife",
 ];
 
 export const ITEMS = {
@@ -178,8 +179,10 @@ export const ITEMS = {
   wrench: { name: "Разводной ключ", slot: "weapon", dmg: 30, rate: 0.66, reach: 1.7, wear: 110, stun: 4, note: "Тяжёлый. Каждый четвёртый удар оглушает." },
   // through: whoever stands behind the one he strikes at gets the same.
   fork: { name: "Вилы", slot: "weapon", dmg: 26, rate: 0.7, reach: 2.6, wear: 90, through: 2, note: "Длинные. Достают двоих, если они стоят друг за другом." },
-  // One at a time. It is no weapon: it saves the hero once from a zombie that holds him on the road.
+  // One at a time. They are no weapons: whoever has got hold of the hero on the road is cut off with them, and nothing else helps against that. wear: so
+  // often it does that, see knives.js.
   knife: { name: "Нож", slot: "knife", max: 1, one: true, note: "Спасает один раз, если зомби схватит вас в тумане. После удара ломается, драться им нельзя." },
+  armyknife: { name: "Армейский нож", slot: "knife", max: 1, one: true, wear: 2, note: "Спасает два раза, если зомби схватит вас в тумане. Сталь с пилой по обуху, рукоять из кожи." },
   spear: { name: "Копьё", slot: "weapon", dmg: 24, rate: 0.72, reach: 2.5, wear: 50, note: "Достаёт раньше, чем враг успеет ударить." },
   machete: { name: "Мачете", slot: "weapon", dmg: 34, rate: 0.52, reach: 1.8, wear: 80, note: "Надёжный клинок, быстрый и острый." },
   // def: out of a hundred so much of a blow never arrives. wear: so many blows it takes before it is through, see wear.js. Every blow
@@ -305,6 +308,8 @@ export const RECIPES = {
   berets: { cost: { boots: 1, kevlar: 1, hide: 2 }, at: "bench" },
   // who: the one who has to live here for it. lvl: the level the station needs.
   sledge: { cost: { steel: 4, oakplank: 1, tape: 2 }, at: "furnace", who: "smelter" },
+  // Only in the second furnace: until then he has seen what the fog does to somebody with a knife of stone, and the far roads lie before him.
+  armyknife: { cost: { steel: 2, hide: 1, rope: 1 }, at: "furnace", lvl: 2 },
   chainsaw: { cost: { engine: 1, steel: 4, spring: 2, plastic: 4, copperbar: 2 }, at: "saw", lvl: 2, who: "carpenter" },
   // Михалыч knows how a big spanner has to be, and makes petrol from the corn of the farm.
   wrench: { cost: { steel: 3, tape: 1 }, at: "furnace", who: "mechanic" },
@@ -397,7 +402,7 @@ export const LEVELS = {
     { who: "gunsmith", cost: { steel: 8, plastic: 8, lead: 6, chip: 1 }, gives: ["minigun"] },
   ],
   saw: [{ who: "carpenter", cost: { steel: 4, birchplank: 14, bolts: 6, tape: 3 }, gives: ["chainsaw"] }],
-  furnace: [{ who: "smelter", cost: { steel: 6, stone: 16, copperbar: 4, coal: 6 }, gives: ["titanbar"] }],
+  furnace: [{ who: "smelter", cost: { steel: 6, stone: 16, copperbar: 4, coal: 6 }, gives: ["armyknife", "titanbar"] }],
   // cells: so many places the storehouse has then.
   barn: [{ who: "carpenter", cost: { beam: 6, plank: 30, steel: 6, bolts: 10 }, cells: 400, gives: [] }],
   smithy: [{ who: "gunsmith", cost: { steel: 8, plastic: 8, lead: 6, chip: 1 }, gives: ["minigun"] }],
@@ -469,7 +474,7 @@ export const SKILLS = {
 // armour anybody can mend, with a little of what they are made of.
 export const FIXES = {
   axe: { log: 1, stone: 1 }, pick: { log: 1, stone: 1 }, spear: { log: 1, stone: 1 }, bat: { log: 1 }, nailbat: { log: 1, nails: 2 }, machete: { ingot: 1 },
-  crowbar: { ingot: 1 }, wrench: { ingot: 1 }, fork: { log: 1, ingot: 1 }, titanpick: { steel: 1 }, sledge: { steel: 1 },
+  crowbar: { ingot: 1 }, wrench: { ingot: 1 }, fork: { log: 1, ingot: 1 }, titanpick: { steel: 1 }, sledge: { steel: 1 }, armyknife: { steel: 1 },
   cap: { cloth: 1 }, jacket: { cloth: 2 }, jeans: { cloth: 2 }, boots: { hide: 1 }, berets: { hide: 1 }, flightjacket: { hide: 1 },
   pads: { plastic: 1 }, vest: { ingot: 1 }, helmet: { steel: 1 }, visor: { steel: 1 }, armor: { steel: 1 }, suit: { kevlar: 1 }, titanarmor: { titanbar: 1 },
 };

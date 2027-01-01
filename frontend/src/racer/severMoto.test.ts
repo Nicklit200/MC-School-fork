@@ -334,21 +334,21 @@ describe('Sever ride on the motorcycle', () => {
     expect(hard.hp).toBe(95)
   })
 
-  it('is thrown by a big one: twenty five health, two seconds, and then he is safe for a moment', () => {
-    const run = empty({ knife: true }), f = add(run, 0.1, 12, 'heavy')
+  it('is thrown by a big one, twenty five health, and that one has him: only a knife gets him out of it, then he is safe for a moment', () => {
+    const run = empty({ knife: 1 }), f = add(run, 0.1, 12, 'heavy')
     add(run, 0.4, 14)
-    const log = steps(run, 1.2)
+    const log = steps(run, 0.9)
     expect(log.map((e) => e.t)).toEqual(['seen', 'seen', 'thrown'])
     expect([run.hp, !!run.off, run.knife, run.held, f.state === 'down']).toEqual([75, true, 1, null, false])
     const m = run.m
-    steps(run, 0.5, { dir: 1 })
-    expect([run.m, run.vx]).toEqual([m, 0])
-    // After a second and a half one tap is enough, and not before.
-    expect(steps(run, 0.3, { tap: true })).toEqual([])
+    expect(steps(run, 0.5, { dir: 1 }).map((e) => e.t)).toEqual(['held'])
+    expect([run.m, run.vx, run.held.id]).toEqual([m, 0, f.id])
+    // The knife in time, and one tap is enough.
+    expect(steps(run, 1 / 60, { stab: true }).map((e) => e.t)).toEqual(['stab'])
     const up = steps(run, 1.4, { tap: true })
     expect(up.map((e) => e.t)).toContain('mount')
     // Whoever stands right behind the big one flies aside, and it costs nothing now.
-    expect([run.off, run.hp, up.filter((e) => e.t === 'ram').length]).toEqual([null, 75, 1])
+    expect([run.off, run.hp, run.knife, up.filter((e) => e.t === 'ram').length]).toEqual([null, 75, 0, 1])
     // A tree does the same. A log only shakes him.
     const tree = empty()
     tree.things = [{ k: 'tree', x: 0.1, z: 9, w: 0.3, d: 0.3, high: 6, hit: false, bumped: false, turn: 0, n: 0 }]
@@ -371,7 +371,7 @@ describe('Sever ride on the motorcycle', () => {
   it('can be lost, and nobody who only holds one finger down comes through', () => {
     const run = empty({ hp: 20 })
     add(run, 0, 12, 'heavy')
-    expect(steps(run, 1.2).map((e) => e.t)).toEqual(['seen', 'thrown', 'lost'])
+    expect(steps(run, 2).map((e) => e.t)).toEqual(['seen', 'thrown', 'caught', 'lost'])
     for (const dir of [0, -1, 1]) for (let seed = 1; seed <= 4; seed++) expect(go(farm, { dir, seed, by: 'moto', armor: 17 }).run.state, dir + ' ' + seed).toBe('lost')
   }, 60000)
 
