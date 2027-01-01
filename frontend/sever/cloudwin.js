@@ -1,6 +1,7 @@
 // What he sees of the copy on the server, see cloud.js: the question on the start page when another phone has gone on, the part «Сохранение»
 // in the settings with the code for another phone, and the card with a game that was found. Names come from other phones: they are only
 // ever written as text.
+import { LINES } from "./cloud.js";
 import { enter, takers } from "./keypad.js";
 import { OPEN } from "./saves.js";
 
@@ -51,12 +52,14 @@ function choice({ boot, title, cards, buttons, tap = () => {} }) {
     boot.append(box);
   });
 }
+// What has happened, in one line: there is another game than the one that is played here.
+const TITLE = (i) => (i.why === "found" ? "Нашлась ваша прежняя игра" : i.behind ? "Игра шла и на другом телефоне" : "На другом телефоне вы ушли дальше");
 // Another phone has gone on. He chooses once, and with that tap the game begins.
 export function question({ boot, ask, tap }) {
   // Whatever goes wrong here, the game starts: without full screen, or with what lies here, and then he is asked once more the next time.
   const then = (what) => async (tap) => { try { tap(); } catch { /* No full screen. */ } try { await what(); } catch { /* The next time. */ } };
   return choice({
-    boot, tap, title: ask.why === "found" ? "Нашлась ваша прежняя игра" : ask.behind ? "Игра шла и на другом телефоне" : "На другом телефоне вы ушли дальше",
+    boot, tap, title: TITLE(ask),
     // The one that is ahead is the golden one.
     cards: [["Там", ask.there], ["Здесь", ask.here]], buttons: [["Продолжить оттуда", then(ask.take), !ask.behind], ["Остаться здесь", then(ask.stay), ask.behind]],
   });
@@ -91,12 +94,12 @@ export function createCloudwin({ cloud, say, open, live }) {
     button = btn || button;
     const c = cloud.state;
     if (!c.on) return "";
-    const other = c.way === "other" && c.rival?.why === "phone";
-    const line = other ? "Игра открыта и на другом телефоне" : c.waits ? "Ждёт связи" : c.code ? "На сервере: " + ago(c.at) : c.begun ? "Код появится через минуту" : "Код появится, когда вы начнёте играть";
-    return '<section class="plan narrow cloud"><header>' + CLOUD + '<h2>Сохранение</h2></header><p class="kept' + (other ? " off" : c.code && !c.waits ? " on" : "") + '">' + line + "</p>" +
+    const other = c.way === "other" && ["phone", "found"].includes(c.rival?.why);
+    const line = other ? (c.rival.why === "phone" ? LINES.other : TITLE(c.rival)) : c.refused ? "Копия не обновляется" : c.waits ? "Ждёт связи" : c.code ? "На сервере: " + ago(c.at) : c.begun ? "Код появится через минуту" : "Код появится, когда вы начнёте играть";
+    return '<section class="plan narrow cloud"><header>' + CLOUD + '<h2>Сохранение</h2></header><p class="kept' + (other || c.refused ? " off" : c.code && !c.waits ? " on" : "") + '">' + line + "</p>" +
       (other ? '<p class="there">Там: ур. ' + c.rival.level + (c.rival.at ? ", " + when(c.rival.at) : "") + "</p>" : "") +
       (c.code ? '<p class="code" aria-label="Код для другого телефона">' + groups(c.code).map((v) => "<b>" + v + "</b>").join("") + "</p>" : "") +
-      '<div class="stack">' + (other ? button("copy:choose", "Выбрать игру", "gold") : "") + (c.code ? button("copy:copy", "Копировать") + (navigator.share ? button("copy:send", "Отправить себе") : "") : "") + button("code", "Ввести код") + "</div></section>";
+      '<div class="stack">' + (other ? button("copy:choose", "Выбрать игру", "gold") : "") + (c.code ? button("copy:copy", "Копировать") + (navigator.share ? button("copy:send", "Отправить себе") : "") : "") + button("code", "Ввести код") + (c.left ? button("copy:back", "Вернуть прежнюю игру") : "") + "</div></section>";
   }
   // While the settings are open the line goes with what happens.
   cloud.watch(() => { const old = live()?.querySelector(".cloud"); if (!old || !button) return; const t = document.createElement("template"); t.innerHTML = view(); old.replaceWith(t.content); });
@@ -115,7 +118,8 @@ export function createCloudwin({ cloud, say, open, live }) {
   }
   const shown = () => groups(cloud.state.code).join(" ");
   async function run(what) {
-    if (what === "choose") return cloud.again();
+    if (what === "choose") return offer(cloud.state.rival);
+    if (what === "back") { const { card, line } = await cloud.earlier(); return card ? show(card, "Прежняя игра", { take: () => cloud.back() }) : say(line, 5000); }
     if (what === "copy") return say((await copy(shown())) ? "Код скопирован" : "Не получилось, запишите код");
     // The address is that of the open game, the code stands only in the words.
     if (what === "send") try { await navigator.share({ title: "Северный рубеж", text: "Северный рубеж, код моей игры: " + shown(), ...(OPEN ? { url: location.origin + location.pathname } : {}) }); } catch { /* He has thought better of it. */ }
@@ -128,14 +132,16 @@ export function createCloudwin({ cloud, say, open, live }) {
     return { ok: !!card, line: line || told(card) };
   }
   // What was found, and one golden button. stay: he goes on with what is here.
-  function show(card, title, stay = () => {}) {
+  function show(card, title, { take = () => cloud.take(card), stay = () => {}, word = "Играть эту игру" } = {}) {
     open({
       title, body: '<p class="found"><b>' + safe(told(card)) + "</b>" + (card.title ? "<span>Глава «" + safe(card.title) + "»</span>" : "") + "</p>",
-      actions: [["Играть эту игру", async () => { say("Загрузка игры…", 20000); const line = await cloud.take(card); if (line) say(line, 5000); }], ["Остаться здесь", stay]],
+      actions: [[word, async () => { say("Загрузка игры…", 20000); const line = await take(); if (line) say(line, 5000); }], ["Остаться здесь", stay]],
     });
   }
+  // Another phone has gone on while he plays, or his old game has come to light: he is asked as soon as nothing else happens.
+  const offer = (card) => card && show(card, TITLE(card), { stay: () => cloud.stay(), word: card.why === "phone" ? "Продолжить оттуда" : undefined });
   return { view, run,
     // The game is there, see join() in cloud.js.
-    join(game) { cloud.join({ say, offer: (card) => show(card, "Нашлась ваша прежняя игра", cloud.stay), ...game }); if (cloud.state.on) takers.set(12, typed); },
+    join(game) { cloud.join({ say, offer, ...game }); if (cloud.state.on) takers.set(12, typed); },
   };
 }

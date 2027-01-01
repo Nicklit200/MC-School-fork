@@ -13,6 +13,8 @@ const leave = () => frame?.dispatchEvent(new Event('sever-leave'))
 let notes = null
 
 async function play() {
+  // From now on it is this window that writes the game down, see cloud.js: another one may still be open.
+  await (await import('./cloud.js')).cloud.claim()
   const game = await import('./game.js'), { onLeave, midway, ready } = game
   await ready
   // What he is just saying is put away before the page is gone.

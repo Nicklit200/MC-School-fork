@@ -16,7 +16,7 @@ export function createServer() {
   const reply = (status: number, body?: unknown, cookie = '') => ({ status, body, cookie })
   const good = (info: any) => typeof info?.name === 'string' && info.name.length <= 24 && Number.isInteger(info.level) && info.level > 0 && info.level < 100 && typeof info.title === 'string' && info.title.length <= 60
   const isSave = (data: any) => { try { return typeof data === 'string' && !!JSON.parse(data).v } catch { return false } }
-  // What is kept of the old one: when the newest kept one is older than six hours, when the level drops, or when it goes over it by force.
+  // What is kept of the old one: when the newest kept one is older than six hours, when the level drops, or when he has decided against it.
   const put = (code: string, data: string, info: any, force: boolean) => {
     const o = saves.get(code)!
     if (force || info.level < o.info.level || !o.kept.length || Date.now() - o.kept[0].at > 6 * 36e5) o.kept = [{ data: o.data, at: Date.now() }, ...o.kept].slice(0, 6)
@@ -36,7 +36,9 @@ export function createServer() {
     if (path === 'look') return reply(200, { rev: o.rev, at: o.at, info: o.info })
     if (path === 'get') return reply(200, { code, rev: o.rev, at: o.at, info: o.info, data: o.data }, code)
     if (!isSave(b.data) || !good(b.info)) return reply(400)
-    return b.rev !== o.rev && b.force !== true ? reply(409, { rev: o.rev, at: o.at, info: o.info }) : put(code, b.data, b.info, b.force === true)
+    // The same once more changes nothing. Everything else goes only over the version that it names, whoever wants it.
+    if (b.data === o.data) return reply(200, { rev: o.rev, at: o.at }, code)
+    return b.rev !== o.rev ? reply(409, { rev: o.rev, at: o.at, info: o.info }) : put(code, b.data, b.info, b.force === true)
   }
   const server = {
     saves, log,
@@ -91,20 +93,26 @@ export type Server = ReturnType<typeof createServer>
 
 // A game as far as somebody is with it.
 export const game = (o: object = {}) => Object.assign(inv.fresh(), { step: 7, time: 900, xp: 400, look: { sex: 0, skin: 0, tone: 0, hair: 0, beard: 1, name: 'Артур' } }, o) as any
-export const names = (link: boolean) => { const own = 'mindcrafti.sever' + (link ? '.play' : ''); return { KEY: own + '.v3', LAST: own + '.v2', OLD: own + '.v1', BEFORE: own + '.before', CLOUD: own + '.cloud', TRIP: link ? 'sever.play.go' : 'sever.go' } }
+export const names = (link: boolean) => { const own = 'mindcrafti.sever' + (link ? '.play' : ''); return { KEY: own + '.v3', LAST: own + '.v2', OLD: own + '.v1', BEFORE: own + '.before', CLOUD: own + '.cloud', PAGE: own + '.page', TRIP: link ? 'sever.play.go' : 'sever.go' } }
 // One after the other: whatever is waiting gets its turn, also the files of the game.
 export const tick = async (ms = 0) => { await vi.advanceTimersByTimeAsync(ms); for (let i = 0; i < 6; i++) { await new Promise((go) => setImmediate(go)); await vi.advanceTimersByTimeAsync(0) } }
 
+// Who shares a browser: of what one window stores the others hear a moment later.
+const windows = new Map<Map<string, string>, Set<any>>()
 // A phone. open(): the page is opened, as start.js and game.js do it. play(): he plays for so many seconds, and the game writes itself down.
 export function createPhone(server: Server, { link = true, box = new Map<string, string>(), jar = { cookie: '' } } = {}) {
   const k = names(link), way = { full: false, blocked: false }
   const store = {
     getItem: (key: string) => { if (way.blocked) throw new Error('blocked'); return box.get(key) ?? null },
-    setItem: (key: string, v: string) => { if (way.blocked || way.full) throw new Error('full'); box.set(key, String(v)) },
+    setItem: (key: string, v: string) => {
+      if (way.blocked || way.full) throw new Error('full')
+      box.set(key, String(v))
+      for (const o of windows.get(box) || []) if (o !== p && o.win && !o.life.gone) setTimeout(() => o.win.dispatchEvent(Object.assign(new Event('storage'), { key, newValue: String(v) })), 5)
+    },
     removeItem: (key: string) => { if (way.blocked) throw new Error('blocked'); box.delete(key) },
   }
   const p = {
-    k, box, jar, way, lines: [] as string[], offers: [] as any[], idle: true, reloads: 0, s: null as any, c: null as any, page: null as any, win: null as any, found: null as any, took: 0, life: { gone: false },
+    k, box, jar, way, lines: [] as string[], offers: [] as any[], idle: true, reloads: 0, s: null as any, c: null as any, page: null as any, win: null as any, found: null as any, took: 0, fine: true, life: { gone: false },
     note: () => JSON.parse(box.get(k.CLOUD) || '{}'),
     local: () => JSON.parse(box.get(k.KEY) || 'null'),
     // All that the browser has thrown away. A cookie of the server stays.
@@ -123,11 +131,13 @@ export function createPhone(server: Server, { link = true, box = new Map<string,
       if (found.ask && choose) await Promise.all([choose === 'there' ? found.ask.take() : found.ask.stay(), tick(50)])
       if (found.ask && !choose) return p
       // The game is loaded: it reads what lies there.
-      p.s = way.blocked ? (c.handed ? inv.restore(c.handed, null) : inv.fresh()) : inv.restore(c.handed ?? box.get(k.KEY) ?? null, null)
+      await Promise.all([c.claim(), tick(200)])
+      const raw = c.handed ?? (way.blocked ? null : box.get(k.KEY) ?? null)
+      p.s = inv.restore(raw, null)
       let wiped = false
-      p.save = () => { if (wiped) return; const raw = JSON.stringify(p.s); try { store.setItem(k.KEY, raw) } catch { /* No room. */ } c.mark(p.s, raw) }
-      c.join({ s: p.s, say: (t: string) => p.lines.push(t), idle: () => p.idle, offer: (o: any) => p.offers.push(o), stop: () => { wiped = true }, again: () => { p.reloads++ } })
-      p.reset = () => { wiped = true; for (const q of [k.KEY, k.LAST, k.OLD]) box.delete(q); c.reset() }
+      p.save = () => { if (!wiped && !life.gone) p.fine = c.save(p.s) }
+      c.join({ s: p.s, raw, save: () => p.save(), say: (t: string) => p.lines.push(t), idle: () => p.idle, offer: (o: any) => p.offers.push(o), stop: () => { wiped = true }, again: () => { p.reloads++ } })
+      p.reset = () => { p.save(); c.reset(); wiped = true; for (const q of [k.KEY, k.LAST, k.OLD]) box.delete(q) }
       p.save()
       await tick()
       return p
@@ -137,7 +147,8 @@ export function createPhone(server: Server, { link = true, box = new Map<string,
     hide() { p.page.hidden = true; p.save(); p.c.flush(); p.page.dispatchEvent(new Event('visibilitychange')) },
     show() { p.page.hidden = false; p.page.dispatchEvent(new Event('visibilitychange')) },
     // The page is gone: nothing of it goes on.
-    async close() { p.hide(); await tick(200); p.life.gone = true },
+    async close() { p.hide(); p.win.dispatchEvent(new Event('pagehide')); await tick(200); p.life.gone = true },
   }
+  windows.set(box, (windows.get(box) || new Set()).add(p))
   return p
 }

@@ -119,14 +119,15 @@ try {
     clear();
     // A trip the page was loaded again for belonged to the old game.
     sessionStorage.removeItem(TRIP);
-    cloud.reset();
+    cloud.reset(raw);
     anew = true;
   }
 } catch { /* Storage may be blocked. */ }
 // The game as it was before its yard became one house is kept once, in case something of it is missed. Without room there is no copy.
 try { const raw = localStorage.getItem(KEY); if (raw && !raw.includes('"estate":{') && !localStorage.getItem(KEY + ".yard")) localStorage.setItem(KEY + ".yard", raw); } catch { /* No room, or storage is blocked. */ }
-// handed: it has come from the server, and the browser had no room for it, see cloud.js.
-try { s = restore(cloud.handed ?? localStorage.getItem(KEY), localStorage.getItem(OLD)); } catch { storage = false; s = cloud.handed ? restore(cloud.handed) : fresh(); }
+// handed: it has come from the server, and the browser had no room for it, see cloud.js. began: the text this game begins with.
+let began = null;
+try { began = cloud.handed ?? localStorage.getItem(KEY); s = restore(began, localStorage.getItem(OLD)); } catch { storage = false; began = cloud.handed; s = began ? restore(began) : fresh(); }
 // Who sits where: drawn once in every game, and written down with it.
 s.cast = draw(s);
 let wiped = false;
@@ -135,9 +136,7 @@ let shelf = null;
 function save() {
   if (wiped) return;
   if (shelf) world.place.remember(shelf.f, shelf.mine());
-  let raw = "";
-  try { raw = JSON.stringify(s); localStorage.setItem(KEY, raw); storage = true; } catch { storage = false; }
-  if (raw) cloud.mark(s, raw);
+  storage = cloud.save(s);
 }
 setVolume(s.sound);
 
@@ -2582,7 +2581,7 @@ const panel = createPanel({
   pause() { if (base.on) base.close(); rest(); },
   resume() { paused = away; hudAt = 0; if (!s.look) panel.open("look"); },
   leave: () => { stash(); $("overlay").dispatchEvent(new Event("leave")); },
-  reset() { wiped = true; try { for (const k of [KEY, LAST, OLD]) localStorage.removeItem(k); } catch { /* Storage may be blocked. */ } cloud.reset(); location.reload(); },
+  reset() { save(); cloud.reset(); wiped = true; try { for (const k of [KEY, LAST, OLD]) localStorage.removeItem(k); } catch { /* Storage may be blocked. */ } location.reload(); },
   journey, hands,
   // What he needs for his task: the window before an outing reminds him of it.
   tools: () => goal().tools,
@@ -4115,7 +4114,7 @@ export const ready = textures.then(async () => {
   for (const at of [new URL("./items.webp", import.meta.url), new URL("./things.webp", import.meta.url)]) new Image().src = at.href;
   try { const go = sessionStorage.getItem(TRIP); sessionStorage.removeItem(TRIP); if (go !== null) { const [i, how, spot] = [].concat(JSON.parse(go)); renewed = true; if (how) runRoad(i, ROADS[how.road], how); else travel(i, spot); } } catch { /* A private window without storage. */ }
   last = performance.now();
-  copy.join({ s, idle: () => !paused && !midway(), stop: () => (wiped = true), again: () => location.reload() });
+  copy.join({ s, raw: began, save, idle: () => !paused && !midway(), stop: () => (wiped = true), again: () => location.reload() });
   requestAnimationFrame(loop);
 });
 setInterval(() => { if (world && !paused) save(); }, 4000);

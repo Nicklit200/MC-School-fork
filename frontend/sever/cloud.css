@@ -33,7 +33,7 @@
 .cloud .there { color: #f0cd7c; }
 .plan.cloud > .code { display: flex; justify-content: space-between; gap: 0.3em; padding: 0.3em 0.7em; background: #0c151390; border-left: 3px solid var(--gold); font-size: clamp(20px, calc(var(--u) * 3.5), 46px) !important; line-height: 1.25 !important; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
 .cloud .code b { color: var(--ink); font-weight: 500; letter-spacing: 0.04em; user-select: text; -webkit-user-select: text; }
-.cloud .stack button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.cloud .stack button:last-child:nth-child(odd), .cloud .stack [data-op="copy:back"] { grid-column: 1 / -1; }
 
 .dialog .found { display: grid; gap: 0.2em; justify-items: center; padding: 0.7em 1em; background: #0c151390; border-left: 3px solid var(--gold); }
 .dialog .found b { font-size: 1.35em; color: var(--ink); font-weight: 500; }

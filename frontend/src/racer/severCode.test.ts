@@ -130,9 +130,9 @@ describe('Sever: the start page', () => {
   it('asks when another phone has gone on: two cards with level, chapter and hour, nothing of them is ever more than text', async () => {
     page()
     const at = new Date(); at.setHours(0, 20)
-    const code = there({ look: { ...game().look, name: '<img src=x>' } }, {}, at), mine = new Date(Date.now() - 864e5)
+    const code = there({ id: 'g1', look: { ...game().look, name: '<img src=x>' } }, {}, at), mine = new Date(Date.now() - 864e5)
     localStorage.setItem(k.KEY, JSON.stringify(game({ step: 7, id: 'g1' })))
-    localStorage.setItem(k.CLOUD, JSON.stringify({ code, rev: 3, sum: 'x', id: 'g1', told: 1, seen: +mine }))
+    localStorage.setItem(k.CLOUD, JSON.stringify({ code, rev: 3, head: ['abcde1234', 3], told: 1, seen: +mine }))
     await start()
     await vi.waitFor(() => expect($('.choice')).toBeTruthy())
     const two = (n: number) => String(n).padStart(2, '0'), cards = [...document.querySelectorAll('.choice .phone')].map((e) => [...e.children].map((c) => c.textContent))
@@ -153,9 +153,9 @@ describe('Sever: the start page', () => {
   it('he stays with what is here, also when he has tapped before there was an answer', async () => {
     page()
     server.slow = 300
-    const code = there({}, { name: '<b>' })
+    const code = there({ id: 'g1' }, { name: '<b>' })
     localStorage.setItem(k.KEY, JSON.stringify(game({ step: 7, xp: 9000, id: 'g1' })))
-    localStorage.setItem(k.CLOUD, JSON.stringify({ code, rev: 3, sum: 'x', id: 'g1', told: 1 }))
+    localStorage.setItem(k.CLOUD, JSON.stringify({ code, rev: 3, head: ['abcde1234', 3], told: 1 }))
     await start()
     await vi.waitFor(() => expect(named('Играть')).toBeTruthy())
     named('Играть').click()
@@ -166,15 +166,18 @@ describe('Sever: the start page', () => {
     await rest(480)
     named('Остаться здесь').click()
     await vi.waitFor(() => expect($('#boot')).toBeNull())
-    expect([loaded.length, loaded[0].step, loaded[0].note.force, loaded[0].note.rev]).toEqual([1, 7, true, 5])
+    expect([loaded.length, loaded[0].step, loaded[0].note.code]).toEqual([1, 7, code])
+    // What he has decided is done at once, and the other one is kept: there and here.
+    await vi.waitFor(() => expect(server.game().step).toBe(7))
+    expect([JSON.parse(server.at().kept[0].data).step, kept(k.BEFORE).step, server.puts().map((l) => [l.body.rev, l.body.force])]).toEqual([12, 12, [[5, true]]])
   })
 
   it('a slow answer is good enough as long as he only looks at the page', async () => {
     page()
     server.slow = 2900
-    there()
+    there({ id: 'g1' })
     localStorage.setItem(k.KEY, JSON.stringify(game({ step: 7, id: 'g1' })))
-    localStorage.setItem(k.CLOUD, JSON.stringify({ code: '700100200300', rev: 3, sum: 'x', id: 'g1', told: 1 }))
+    localStorage.setItem(k.CLOUD, JSON.stringify({ code: '700100200300', rev: 3, head: ['abcde1234', 3], told: 1 }))
     await start()
     await vi.waitFor(() => expect($('.choice')).toBeTruthy(), { timeout: 15000 })
     expect([text('.choice h2'), loaded.length]).toEqual(['На другом телефоне вы ушли дальше', 0])
@@ -251,7 +254,7 @@ describe('Sever: the start page', () => {
     const code = there({ step: 15 })
     server.saves.set('700100200301', { ...server.at(code), rev: 7, data: JSON.stringify(game({ step: 12, id: 'g1' })) })
     localStorage.setItem(k.KEY, JSON.stringify(game({ step: 7, id: 'g1' })))
-    localStorage.setItem(k.CLOUD, JSON.stringify({ code: '700100200301', rev: 3, sum: 'x', id: 'g1', told: 1 }))
+    localStorage.setItem(k.CLOUD, JSON.stringify({ code: '700100200301', rev: 3, head: ['abcde1234', 3], told: 1 }))
     await start()
     await vi.waitFor(() => expect(named('Ввести код')).toBeTruthy())
     tap(named('Ввести код'))
@@ -358,7 +361,7 @@ describe('Sever: in the running game', () => {
     await vi.waitFor(() => expect(text('#keypad p')).toBe('Такого кода нет'))
     server.mode = 429
     await type('000000000001')
-    await vi.waitFor(() => expect(text('#keypad p')).toBe('Слишком часто, подождите час'))
+    await vi.waitFor(() => expect(text('#keypad p')).toBe('Много попыток, попробуйте позже'))
     server.mode = 'up'
     expect([kept().step, server.at(own).rev]).toEqual([7, 1])
     await type(code)
@@ -374,7 +377,7 @@ describe('Sever: in the running game', () => {
     g.s.xp += 50
     await put()
     window.dispatchEvent(new Event('blur'))
-    expect([kept().step, kept().look.name, kept(k.BEFORE).step, note().code, note().was, server.game(own).step]).toEqual([12, 'Оля', 7, code, own, 7])
+    expect([kept().step, kept().look.name, kept(k.BEFORE).step, note().code, note().left[0].code, server.game(own).step]).toEqual([12, 'Оля', 7, code, own, 7])
   })
 
   it('a code is typed on his own keys as well, and the game hears nothing of it', async () => {
@@ -401,22 +404,45 @@ describe('Sever: in the running game', () => {
     // And what is remembered each time costs next to nothing.
     // @ts-ignore: plain JS game module
     const { cloud } = await import('../../sever/cloud.js'), raw = JSON.stringify(g.s), from = performance.now()
-    for (let i = 0; i < 1000; i++) cloud.mark(g.s, raw)
-    expect((performance.now() - from) / 1000).toBeLessThan(0.2)
+    for (let i = 0; i < 200; i++) { g.s.food -= 0.01; cloud.save(g.s) }
+    const each = (performance.now() - from) / 200, plain = performance.now()
+    for (let i = 0; i < 200; i++) localStorage.setItem('plain', JSON.stringify(g.s) + i)
+    // As much as to write a game of this size down in any case, and less than a tenth of a picture.
+    expect([each < 1.6, each < 6 * ((performance.now() - plain) / 200) + 0.3, raw.length > 2000]).toEqual([true, true, true])
   })
 
-  it('another phone goes on meanwhile: one line, the settings say where, and a button leads to the choice', async () => {
-    const { g } = await open({ step: 7 })
+  it('another phone goes on meanwhile: he is asked as soon as nothing else happens, and the settings keep the question', async () => {
+    const { g } = await open({ step: 7, id: 'g1' })
     await put()
     const code = server.code, o = server.at(code)
-    Object.assign(o, { rev: 9, data: JSON.stringify(game({ step: 15, xp: 3000 })), info: { name: 'Артур', level: 9, title: 'x' } })
+    Object.assign(o, { rev: 9, data: JSON.stringify(game({ step: 15, xp: 3000, id: 'g1', line: { zzzzz1111: 400 } })), info: { name: 'Артур', level: 9, title: 'x' } })
     await rest(50)
     g.s.xp += 30
     await put()
+    await vi.waitFor(() => expect($('#overlay').className).toBe('view-dialog'), { timeout: 9000 })
+    expect([text('.dialog h1'), [...document.querySelectorAll('.dialog button')].map((b) => b.textContent + ' ' + b.className), server.at(code).rev]).toEqual(['На другом телефоне вы ушли дальше', ['Продолжить оттуда gold', 'Остаться здесь '], 9])
+    // He puts the question away with his key. It waits in the settings.
+    g.panel.close(true)
     await settings()
     await vi.waitFor(() => expect(text('.cloud .kept')).toBe('Игра открыта и на другом телефоне'))
-    expect([text('.cloud .there'), named('Выбрать игру').className, server.at(code).rev]).toEqual([expect.stringMatching(/^Там: ур\. \d+, сегодня \d\d:\d\d$/), 'gold', 9])
-    // Without the internet it says that it waits.
+    expect([text('.cloud .there'), named('Выбрать игру').className]).toEqual([expect.stringMatching(/^Там: ур\. \d+, сегодня \d\d:\d\d$/), 'gold'])
+    tap(named('Выбрать игру'))
+    await vi.waitFor(() => expect($('#overlay').className).toBe('view-dialog'))
+    await rest(320)
+    tap(named('Остаться здесь'))
+    await vi.waitFor(() => expect(server.game(code).step).toBe(7))
+    expect([server.at(code).rev, JSON.parse(server.at(code).kept[0].data).step]).toEqual([10, 15])
+    // And should he have tapped the wrong button, there is a way back.
+    await settings()
+    expect(named('Вернуть прежнюю игру')).toBeTruthy()
+    tap(named('Вернуть прежнюю игру'))
+    await vi.waitFor(() => expect(text('.dialog h1')).toBe('Прежняя игра'))
+    expect([text('.found b'), text('.found span')]).toEqual([expect.stringMatching(/^Артур, ур\. \d+, сегодня \d\d:\d\d$/), 'Глава «' + titleOf(15) + '»'])
+    await rest(320)
+    tap(named('Играть эту игру'))
+    await vi.waitFor(() => expect(kept().step).toBe(15))
+    await put()
+    expect([kept().step, kept(k.BEFORE).step, note().code]).toEqual([15, 7, code])
   })
 
   it('the server was away when he had nothing left: as soon as it answers, his own game is offered to him', async () => {
@@ -444,7 +470,7 @@ describe('Sever: in the running game', () => {
     await settings()
     tap(named('Новая игра')); await rest(10)
     tap(named('Точно начать заново?'))
-    expect([kept(), note().anew, note().force, note().code]).toEqual([null, true, true, own])
+    expect([kept(), note().anew, note().code, kept(k.BEFORE).step]).toEqual([null, true, own, 7])
     await put()
     expect([kept(), server.game(own).step]).toEqual([null, 7])
     const again = await open(null)

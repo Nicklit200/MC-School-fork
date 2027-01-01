@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPhone, createServer, game, tick } from './severCloudServer'
 // @ts-ignore: plain JS game modules
-import { AGAIN, LINES, PATIENCE, begun, clean, examine, returned, sumOf } from '../../sever/cloud.js'
+import { AGAIN, LINES, PATIENCE, begun, clean, examine, headOf, holds, lineOf, returned, sumOf } from '../../sever/cloud.js'
 // @ts-ignore
 import * as inv from '../../sever/inventory.js'
 // @ts-ignore
@@ -151,7 +151,7 @@ describe('Sever: when the browser has thrown everything away', () => {
     // Looking at it has changed nothing.
     expect([p.jar.cookie, p.local().step]).toEqual([own, 4])
     expect(await wait(p.c.take(card))).toBe('')
-    expect([p.reloads, p.local().step, JSON.parse(p.box.get(p.k.BEFORE)!).step, p.note().code, p.note().was, p.jar.cookie]).toEqual([1, 12, 4, code, own, code])
+    expect([p.reloads, p.local().step, JSON.parse(p.box.get(p.k.BEFORE)!).step, p.note().code, p.note().left[0].code, p.jar.cookie]).toEqual([1, 12, 4, code, own, code])
     // Its own copy is as new as it was.
     expect(server.game(own).time).toBe(p.s.time)
     await p.open()
@@ -206,11 +206,11 @@ describe('Sever: two phones', () => {
     await a.close()
     // And back again: now the other one is asked. Here he stays with what he has.
     expect(server.at().info.level).toBe(inv.level(a.s).l)
-    await b.open({ choose: 'here' })
     const kept = server.at().kept.length
+    await b.open({ choose: 'here' })
     expect([!!b.found.ask, b.s.step]).toEqual([true, 12])
     await b.play(80)
-    const put = server.log.filter((l) => l.path === 'put').pop()!
+    const put = server.log.filter((l) => l.path === 'put' && l.body.force).pop()!
     expect([put.status, server.at().kept.length]).toEqual([200, kept + 1])
     expect([server.log.filter((l) => l.path === 'put' && l.body.force).length, b.note().force]).toEqual([1, undefined])
     // Once: the next time nobody asks.
@@ -219,29 +219,45 @@ describe('Sever: two phones', () => {
     expect(b.found.ask).toBeUndefined()
   })
 
-  it('at the same time: the one that comes too late stops, says so in one line, and is asked at its next start', async () => {
+  it('at the same time: the one that comes too late goes over nothing, and he is asked as soon as nothing else happens', async () => {
     const server = createServer(), [a, b] = await pair(server)
     await a.open()
-    await Promise.all([b.play(0), a.play(0)])
     await a.play(80, { xp: 900 })
-    a.s = { ...a.s }
-    await b.play(200)
-    // Not one of them has gone over the other.
-    expect([server.game().xp, b.lines.includes(LINES.other), b.c.state.way, b.c.state.rival.level]).toEqual([900, true, 'other', inv.level(a.s).l])
-    // Nothing goes out any more, also not when the page is put away.
-    const n = server.log.length
+    b.idle = false
+    await b.play(120)
+    // In a fight nobody disturbs him, and his game goes over nothing.
+    expect([server.game().xp, b.offers.length, b.c.state.way]).toEqual([900, 0, 'other'])
+    b.idle = true
+    await b.play(8)
+    expect([b.offers.map((o: any) => [o.why, o.level, o.behind]), b.lines.includes(LINES.other)]).toEqual([[['phone', inv.level(a.s).l, false]], false])
+    // Nothing goes out any more as long as he has not chosen, also not when the page is put away.
+    const n = server.puts().filter((l) => l.status === 200).length
     await b.play(400)
     b.hide(); await tick(500)
-    expect([server.log.length, b.lines.filter((l: string) => l === LINES.other).length]).toEqual([n, 1])
-    b.show()
+    expect([server.puts().filter((l) => l.status === 200).length - n, b.offers.length, b.lines.includes(LINES.other)]).toEqual([0, 1, false])
+    b.show(); await tick(100)
     await a.play(80)
     await b.open({ choose: 'here' })
     expect(b.found.ask.there.level).toBe(inv.level(a.s).l)
     await b.play(80)
-    // Now the first one is too late.
+    // Now the first one is too late. It was the other one that stayed, and what it went over is kept.
     await a.play(80)
-    expect([server.game().time, a.lines.pop(), server.most]).toEqual([server.game().time, LINES.other, 1])
+    expect([server.game().time, a.offers.length, a.c.state.way, server.most]).toEqual([b.s.time > 0 ? server.game().time : 0, 1, 'other', 1])
     expect(JSON.parse(server.at().kept[0].data).xp).toBe(900)
+  })
+
+  it('both stay where they are: after the first time there is no window any more, only one line', async () => {
+    const server = createServer(), [a, b] = await pair(server)
+    await a.open()
+    for (let i = 0; i < 3; i++) {
+      await a.play(80, { xp: 900 + i }); await b.play(80, { xp: 700 + i })
+      for (const p of [a, b]) if (p.c.state.way === 'other') p.c.stay()
+      await tick(3000)
+    }
+    expect([a.offers.length <= 1, b.offers.length <= 1, [...a.lines, ...b.lines].filter((l: string) => l === LINES.other).length > 0]).toEqual([true, true, true])
+    // Whatever went over the other one was named, and the one that went is there.
+    for (const l of server.puts().filter((l) => l.status === 200 && l.body.force)) expect(l.body.rev).toBeGreaterThan(0)
+    expect(server.at().kept.length).toBeGreaterThan(1)
   })
 
   it('a page that was open all the time begins again when he has played elsewhere meanwhile, if nothing is lost by it', async () => {
@@ -267,7 +283,7 @@ describe('Sever: two phones', () => {
     a.show(); await tick(500)
     a.idle = true
     await tick(4000)
-    expect([a.reloads, a.lines.includes(LINES.other), a.c.state.way]).toEqual([1, true, 'other'])
+    expect([a.reloads, a.offers.length, a.c.state.way]).toEqual([1, 1, 'other'])
   })
 
   it('an answer that was lost is not another phone', async () => {
@@ -359,17 +375,17 @@ describe('Sever: the server is slow, away or out of its mind', () => {
   })
 
   it('another phone that has gone on is asked about also when the answer comes after the start', async () => {
-    const server = createServer(), a = await played(server)
+    const server = createServer(), a = await played(server), b = createPhone(server)
     await a.close()
-    const b = createPhone(server)
-    b.box.set(b.k.KEY, JSON.stringify(game({ id: 'g1' })))
-    b.box.set(b.k.CLOUD, JSON.stringify({ code: server.code, rev: 1, sum: 'x', id: 'g1', told: 1 }))
+    await b.open(); await wait(b.c.take({ code: server.code })); await b.open(); await b.close()
+    await a.open(); await a.play(200, { step: 12 }); await a.close()
     server.mode = 'away'
     await b.open()
     expect([b.found, b.s.step]).toEqual([{ line: '' }, 7])
     server.mode = 'up'
+    const rev = server.at().rev
     await b.play(80)
-    expect([b.lines, b.c.state.way, server.saves.size, server.puts().length]).toEqual([[LINES.other], 'other', 1, server.puts().length])
+    expect([b.offers.map((o: any) => o.why), b.c.state.way, server.saves.size, server.at().rev]).toEqual([['phone'], 'other', 1, rev])
   })
 
   for (const mode of [500, 502, 429, 503, 404, 403, 'web', 'broken'] as any[]) it('answers with ' + mode + ': the game starts, nothing is changed, and nothing is lost', async () => {
@@ -401,25 +417,26 @@ describe('Sever: the server is slow, away or out of its mind', () => {
     expect([server.saves.size, p.note().code === server.code, p.note().was, server.code !== old]).toEqual([1, true, old, true])
   })
 
-  it('a copy nobody can read is refused, and the game that is here stays', async () => {
-    const server = createServer(), p = await played(server)
-    await p.close()
-    for (const data of ['{"v":2,"bag":3}', '{"v":2,"bag":[],"gear":5,"story":3,"begun":2,"built":7}', '[]', '"v"']) {
-      Object.assign(server.at(), { data, rev: server.at().rev + 1 })
+  it('a copy nobody can read is left alone: the game that is here stays, and gets a copy of its own', async () => {
+    for (const data of ['{"v":2,"bag":3}', '{"v":2,"bag":', '[]', '"v"']) {
+      const server = createServer(), p = await played(server), code = server.code
+      await p.close()
+      Object.assign(server.at(code), { data, rev: 50 })
       await p.open()
       expect([p.found, p.s.step, p.box.has(p.k.BEFORE)], data).toEqual([{ line: '' }, 7, false])
       await p.play(20)
-      // The good one goes over it, and it is kept for whoever wants to look at it.
-      expect([server.game().step, server.at().kept[0].data]).toEqual([7, data])
+      // Somebody may still be able to read it one day. Nothing goes over it.
+      expect([server.at(code).data, server.at(code).rev, server.saves.size, server.game(p.note().code).step, p.note().code !== code, p.note().was], data).toEqual([data, 50, 2, 7, true, code])
       await p.close()
+      await p.open()
+      expect([p.found, p.s.step]).toEqual([{ line: '' }, 7])
+      // Nothing is here: the same.
+      const q = createPhone(server, { jar: { cookie: code } })
+      await q.open()
+      expect(q.s.step).toBe(0)
+      await q.play(330)
+      expect([server.saves.size, server.at(code).data, q.note().code === code]).toEqual([3, data, false])
     }
-    // Nothing is here: the unreadable one is left alone, the new game gets a code of its own.
-    Object.assign(server.at(), { data: '{"v":2,"bag":3}', rev: 50 })
-    p.clear()
-    await p.open()
-    expect(p.s.step).toBe(0)
-    await p.play(330)
-    expect([server.saves.size, server.at().rev, server.at().data, p.note().code === server.code]).toEqual([2, 50, '{"v":2,"bag":3}', false])
   })
 })
 
@@ -498,7 +515,7 @@ describe('Sever: he begins again', () => {
     await b.close()
     await a.open()
     await a.play(40, { step: 4 })
-    expect([server.game().step, a.c.state.way, a.lines]).toEqual([12, 'other', [LINES.other]])
+    expect([server.game().step, a.c.state.way, a.offers.length, a.lines]).toEqual([12, 'other', 1, []])
     await a.open({ choose: '' })
     expect([a.found.ask.there.level > a.found.ask.here.level, a.found.ask.behind]).toEqual([true, false])
   })
@@ -537,7 +554,7 @@ describe('Sever: a code is typed in', () => {
   it('a newer one at the start is no reason to forget anything: nothing goes over it', async () => {
     const server = createServer(), p = await played(server)
     await p.close()
-    Object.assign(server.at(), { data: JSON.stringify({ ...server.game(), begun: 3 }), rev: 9 })
+    Object.assign(server.at(), { data: JSON.stringify({ ...server.game(), begun: 3, line: { ...server.game().line, newer1: 4 } }), rev: 9 })
     await p.open()
     expect([p.found, p.s.step]).toEqual([{ line: LINES.newer }, 7])
     await p.play(200)
@@ -573,8 +590,8 @@ describe('Sever: a browser without room', () => {
     expect([server.game().step, p.local().step]).toEqual([9, 7])
     await p.close()
     await p.open()
-    // Nothing can be written: the game goes from hand to hand.
-    expect([p.found.ask?.there.title, p.s.step]).toEqual([titleOf(9), 9])
+    // Nothing can be written: the game goes from hand to hand. It is his own, so he is not asked.
+    expect([p.found, p.s.step, p.fine]).toEqual([{ line: returned({ name: 'Артур', level: inv.level(p.s).l }) }, 9, false])
     await p.play(90)
     expect([server.game().step, p.lines.includes(LINES.other)]).toEqual([9, false])
     p.way.full = false
@@ -700,14 +717,16 @@ describe('Sever: two windows, and games that have nothing to do with each other'
     await b.open()
     await b.play(40)
     expect([b.s.step, b.note().code]).toEqual([15, code])
-    // The first window goes on and writes its own game down.
+    // The first window is still there. It writes nothing down and sends nothing.
     await a.play(200, { step: 8 })
-    expect([server.game(code).step, server.game(own).step, a.local().step]).toEqual([15, 7, 8])
-    // And whoever comes next is asked which of them it shall be.
-    await a.close()
+    expect([server.game(code).step, server.game(own).step, a.local().step, a.lines.includes(LINES.window)]).toEqual([15, 7, 15, true])
+    // As soon as he touches it the page begins again, with the game that is played now.
+    a.win.dispatchEvent(new Event('pointerdown'))
+    expect(a.reloads).toBe(1)
+    await b.close(); await a.close()
     const c = createPhone(server, { box: a.box, jar: a.jar })
     await c.open({ choose: '' })
-    expect([c.found.ask?.there.title, c.found.ask?.here.title]).toEqual([titleOf(15), titleOf(8)])
+    expect([c.found, c.s.step]).toEqual([{ line: '' }, 15])
   })
 
   it('the same game in two windows is no other phone', async () => {
@@ -733,5 +752,379 @@ describe('Sever: two windows, and games that have nothing to do with each other'
     const n = server.puts().length
     await p.play(400)
     expect(server.puts().length).toBeGreaterThan(n)
+  })
+})
+
+// ---------- what goes wrong by itself ----------
+// Every one of these has lost a game once, in a simulator with thousands of random evenings.
+describe('Sever: which version has come out of which', () => {
+  it('every game carries its line with it, and of two it is always known whether one contains the other', () => {
+    const line = { a1b2c3: 4, d4e5f6: 9 }
+    expect([headOf(lineOf({ line }, '')), headOf({}), headOf(null)]).toEqual([['d4e5f6', 9], null, null])
+    expect([holds(line, ['a1b2c3', 4]), holds(line, ['a1b2c3', 5]), holds(line, ['d4e5f6', 9]), holds(line, ['zzzzzz', 1]), holds(line, null), holds(undefined, ['a1b2c3', 1])]).toEqual([true, false, true, false, false, false])
+    // From before there were lines: the same text is the same version.
+    const old = lineOf({ v: 2 }, 'text')
+    expect([holds(old, headOf(lineOf({ v: 2 }, 'text'))), holds(old, headOf(lineOf({ v: 2 }, 'texs')))]).toEqual([true, false])
+    // Whatever somebody writes into it, it is a line or none.
+    for (const bad of [5, 'x', [1], { '__proto__': 4 }, { abcdefg: 'x' }, { abcdefg: -1 }, { abcdefg: 1.5 }, { ab: 4 }, null]) expect(Object.keys(lineOf({ line: bad }, 'text'))).toEqual(Object.keys(lineOf({}, 'text')))
+    expect(Object.keys(lineOf({ line: Object.fromEntries(Array.from({ length: 90 }, (_, i) => ['page' + String(i).padStart(3, '0'), 1])) }, '')).length).toBe(40)
+  })
+
+  it('it grows by one entry for every page that was opened, and by a number for every change, nothing else of the text is touched', async () => {
+    const server = createServer(), p = await played(server)
+    const first = p.local().line, [page, n] = headOf(first)!
+    expect([Object.keys(first).length, n > 10, page.startsWith(p.note().me)]).toEqual([2, true, true])
+    // Nothing is new: nothing is written, and no number is used up.
+    const text = p.box.get(p.k.KEY)
+    for (let i = 0; i < 5; i++) p.save()
+    expect(p.box.get(p.k.KEY)).toBe(text)
+    p.s.food = 41
+    p.save()
+    expect(p.local()).toEqual({ ...JSON.parse(text!), food: 41, line: { ...first, [page]: n + 1 } })
+    expect(p.box.get(p.k.KEY)).toBe(JSON.stringify(p.s))
+    for (let i = 0; i < 45; i++) { await p.close(); await p.open(); await p.play(4) }
+    expect(Object.keys(p.local().line).length).toBe(40)
+  })
+
+  it('whoever only opens the game has made no new version of it', async () => {
+    const server = createServer(), [a, b] = await pairOf(server), rev = server.at().rev
+    await a.open(); await tick(30000); await a.close()
+    await b.open(); await tick(30000)
+    expect([server.at().rev, a.found, b.found, a.offers, b.offers]).toEqual([rev, { line: '' }, { line: '' }, [], []])
+  })
+})
+const pairOf = async (server: any) => {
+  const a = await played(server)
+  await a.close()
+  const b = createPhone(server)
+  await b.open()
+  await wait(b.c.take({ code: server.code }))
+  await b.open()
+  await b.close()
+  return [a, b]
+}
+
+describe('Sever: no answer, for a long time', () => {
+  it('a long tunnel in which every answer is lost: it is still his own game, and nobody asks', async () => {
+    const server = createServer(), p = await played(server)
+    // The last one arrives, its answer does not. Then thirty tries get nowhere.
+    await p.play(30)
+    server.lose = 1
+    p.hide(); await tick(300); p.show()
+    server.mode = 'away'
+    for (let i = 0; i < 30; i++) { await p.play(40); p.hide(); await tick(100); p.show() }
+    server.mode = 'up'
+    await p.play(310)
+    expect([p.offers, p.lines.includes(LINES.other), p.c.state.way, server.game().time > p.s.time - 70]).toEqual([[], false, 'clear', true])
+    await p.close()
+    await p.open({ choose: '' })
+    expect(p.found).toEqual({ line: '' })
+  })
+
+  it('what was on its way for hours arrives at last: it goes over nothing', async () => {
+    const server = createServer(), p = await played(server), late = { ...server.log.filter((l) => l.path === 'new')[0].body, code: server.code, rev: 1 }
+    await p.play(300)
+    const now = server.at().data
+    for (const force of [false, true]) {
+      const r = await wait<Response>(server.send({ cookie: '' })('/api/v1/public/sever-saves/put', { method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store', credentials: 'omit', body: JSON.stringify({ ...late, force }), signal: new AbortController().signal }))
+      expect([r.status, server.at().data === now]).toEqual([409, true])
+    }
+    await p.play(80)
+    expect([p.c.state.way, p.offers]).toEqual(['clear', []])
+  })
+
+  it('he stays with this phone, locks it at once, and plays for hours on the other one: none of that is run over', async () => {
+    const server = createServer(), [a, b] = await pairOf(server)
+    await b.open(); await b.play(200, { step: 12 }); await b.close()
+    await a.open({ choose: 'here' })
+    a.hide()
+    await b.open(); await b.play(2000, { step: 20 }); await b.close()
+    const there = server.at().data
+    a.show()
+    await tick(5000)
+    // Meanwhile he was away for so long that the page begins again, and there he is asked.
+    expect([server.at().data === there, a.reloads]).toEqual([true, 1])
+    await a.open({ choose: '' })
+    expect(a.found.ask.there.title).toBe(titleOf(20))
+  })
+
+  it('the phone is unlocked, and for three seconds there is no net: he is asked all the same', async () => {
+    const server = createServer(), [a, b] = await pairOf(server)
+    await a.open(); await a.play(80); a.hide(); await tick(300)
+    await b.open({ choose: 'there' }); await b.play(2000, { step: 20 }); await b.close()
+    server.mode = 'away'
+    a.show(); await tick(3000)
+    server.mode = 'up'
+    await a.play(12)
+    expect(a.reloads + a.offers.length).toBe(1)
+    // In the middle of a fight the page stays as it is, and he is asked when that is over.
+    await a.open({ choose: 'here' }); await a.play(80); a.hide(); await tick(300)
+    await b.open({ choose: 'here' }); await b.play(200); await b.close()
+    const n = a.reloads
+    a.idle = false
+    a.show(); await a.play(40)
+    expect([a.reloads - n, a.offers.length, a.c.state.way]).toEqual([0, 0, 'other'])
+    a.idle = true
+    await a.play(8)
+    expect([a.reloads - n, a.offers.length]).toEqual([0, 1])
+  })
+
+  it('the start page stands open for two hours: then it is asked once more', async () => {
+    const server = createServer(), p = createPhone(server)
+    await p.open()
+    expect(p.c.late()).toBe(false)
+    await tick(61000)
+    expect(p.c.late()).toBe(true)
+    // Also when somebody has turned the clock back.
+    await wait(p.c.begin({}))
+    expect(p.c.late()).toBe(false)
+    vi.setSystemTime(Date.now() - 864e5)
+    expect(p.c.late()).toBe(true)
+  })
+
+  it('he was offered his old game, and just now there is no net: he gets it anyway', async () => {
+    const server = createServer(), p = await played(server, { step: 12, xp: 2000 })
+    await p.close()
+    p.clear()
+    server.mode = 'away'
+    await p.open(); await p.play(40)
+    server.mode = 'up'
+    await p.play(80)
+    expect(p.offers.length).toBe(1)
+    server.mode = 'away'
+    expect(await wait(p.c.take(p.offers[0]))).toBe('')
+    expect([p.local().step, p.note().code]).toEqual([12, server.code])
+  })
+})
+
+describe('Sever: several windows', () => {
+  const two = async (o: object = {}) => {
+    const server = createServer(), a = await played(server, o)
+    a.hide(); await tick(300)
+    const b = createPhone(server, { box: a.box, jar: a.jar })
+    await b.open()
+    return { server, a, b }
+  }
+
+  it('an evening in the second one is not lost when he goes back to the first one', async () => {
+    const { server, a, b } = await two()
+    await b.play(3600, { step: 12, xp: 2000 })
+    await b.close()
+    // The phone wakes the old page up: its clocks run before it knows that it is seen.
+    a.save()
+    expect([a.local().step, server.game().step]).toEqual([12, 12])
+    a.show(); await tick(100)
+    expect([a.reloads, a.local().step, a.c.state.way]).toEqual([1, 12, 'clear'])
+    await a.open()
+    expect([a.found, a.s.step, a.s.time]).toEqual([{ line: '' }, 12, b.s.time])
+    await a.play(80)
+    expect([server.game().step, a.box.has(a.k.BEFORE)]).toEqual([12, false])
+  })
+
+  it('the second one was only opened: the first one goes on where it was, without beginning again', async () => {
+    const { server, a, b } = await two()
+    b.hide(); await tick(100)
+    a.show(); await tick(100)
+    await a.play(200, { step: 9 })
+    expect([a.reloads, server.game().step, a.local().step]).toEqual([0, 9, 9])
+    // And now the second one has to stop.
+    b.save()
+    b.show(); await tick(100)
+    expect([b.reloads, a.local().step]).toEqual([1, 9])
+  })
+
+  it('the second one was thrown out by the phone in the middle of it: what it had written stays', async () => {
+    const { server, a, b } = await two()
+    await b.play(600, { step: 12 })
+    b.life.gone = true
+    a.show(); a.save(); await tick(100)
+    expect([a.reloads, a.local().step]).toEqual([1, 12])
+    await a.open(); await a.play(80)
+    expect([a.s.step, server.game().step]).toEqual([12, 12])
+  })
+
+  it('both are seen on one screen: what was done in the first one a moment ago goes along into the second one', async () => {
+    const server = createServer(), a = await played(server)
+    // Not written down yet.
+    a.s.food = 33
+    const b = createPhone(server, { box: a.box, jar: a.jar })
+    await b.open()
+    expect([b.s.food, a.lines.includes(LINES.window)]).toEqual([33, true])
+    await b.play(40)
+    // The first one runs on behind the other. He hears nothing more of it, and it writes nothing.
+    await a.play(40, { food: 1 })
+    expect([b.local().food, b.reloads]).toEqual([33, 0])
+    a.win.dispatchEvent(new Event('focus'))
+    expect(a.reloads).toBe(1)
+  })
+
+  it('a page of the version before is still open somewhere and writes its old game down: the newer one comes back', async () => {
+    const server = createServer(), a = await played(server), old = a.box.get(a.k.KEY)!
+    await a.play(400, { step: 12 })
+    // That page knows nothing of all this.
+    a.box.set(a.k.KEY, old)
+    await a.play(4)
+    expect([a.local().step, a.reloads, a.box.has(a.k.BEFORE)]).toEqual([12, 0, false])
+    // It does so once more when the newer one is closed: then the copy on the server is the newer one.
+    await a.close()
+    a.box.set(a.k.KEY, old)
+    await a.open()
+    expect([a.found.line, a.s.step]).toEqual([returned({ name: 'Артур', level: inv.level(a.s).l }), 12])
+  })
+})
+
+describe('Sever: the browser loses something', () => {
+  it('it was full for an hour: the next time nothing of that hour is missing, and nobody asks', async () => {
+    const server = createServer(), p = await played(server)
+    p.way.full = true
+    await p.play(3600, { step: 12 })
+    expect([p.fine, p.local().step]).toEqual([false, 7])
+    await p.close()
+    p.way.full = false
+    await p.open()
+    expect([p.found, p.s.step, p.s.time > 4500]).toEqual([{ line: returned({ name: 'Артур', level: inv.level(p.s).l }) }, 12, true])
+    await p.play(80)
+    expect([server.game().time > 4500, p.offers, p.box.has(p.k.BEFORE)]).toEqual([true, [], false])
+  })
+
+  it('the phone has gone out: what it remembers is a little older than the copy, and the copy comes back', async () => {
+    const server = createServer(), p = await played(server)
+    const then = new Map(p.box)
+    await p.play(400, { step: 12 })
+    p.life.gone = true
+    p.box.clear(); for (const [k, v] of then) p.box.set(k, v)
+    await p.open()
+    expect([p.s.step, p.found.line?.startsWith('Игра восстановлена')]).toEqual([12, true])
+  })
+
+  it('there is no room for the game any more: what was put aside goes first', async () => {
+    const server = createServer(), p = await played(server)
+    p.box.set(p.k.KEY + '.yard', 'y'); p.box.set(p.k.LAST, 'l'); p.box.set(p.k.OLD, 'o'); p.box.set(p.k.BEFORE, 'b')
+    const set = p.box.set.bind(p.box)
+    // So many keys have room, and not one more.
+    p.box.set = ((k: string, v: string) => { if (k === p.k.KEY && p.box.has(p.k.OLD)) throw new Error('full'); return set(k, v) }) as never
+    await p.play(8, { step: 9 })
+    expect([p.fine, p.local().step, p.box.has(p.k.KEY + '.yard'), p.box.has(p.k.LAST), p.box.has(p.k.OLD), p.box.has(p.k.BEFORE)]).toEqual([true, 9, false, false, false, true])
+  })
+
+  it('this version cannot read the game that lies here: it is not thrown away, and its copy is not touched', async () => {
+    const server = createServer(), p = await played(server), good = p.box.get(p.k.KEY)!, code = server.code
+    await p.close()
+    const there = server.at(code).data
+    // As if a mistake of a new version had made it a new game.
+    const read = vi.spyOn(JSON, 'parse')
+    read.mockRestore()
+    const c = createPhone(server, { box: p.box, jar: p.jar })
+    c.box.set(c.k.KEY, good.replace('"bag":[', '"gear":7,"bag":['))
+    Object.assign(server.at(code), { data: there.replace('"bag":[', '"gear":7,"bag":[') })
+    const broken = server.at(code).data
+    await c.open()
+    if (c.s.step === 7) return // It can read that after all.
+    await c.play(400)
+    expect([c.s.step, server.at(code).data === broken, c.note().code !== code, JSON.parse(c.box.get(c.k.BEFORE)!).step]).toEqual([0, true, true, 7])
+  })
+
+  it('a game that the server finds too large: he goes on, it does not ask every minute, and the settings know', async () => {
+    const server = createServer(), p = await played(server)
+    server.mode = 413
+    const n = server.log.length
+    await p.play(1500)
+    expect([p.c.state.refused, server.log.length - n <= 7, p.offers, p.lines.includes(LINES.other)]).toEqual([true, true, [], false])
+    server.mode = 'up'
+    await p.play(310)
+    expect([p.c.state.refused, server.game().time > p.s.time - 70]).toEqual([false, true])
+  })
+})
+
+describe('Sever: the game that he has given up', () => {
+  it('he has begun again by mistake: his own code still leads back, and so does the button', async () => {
+    const server = createServer(), p = await played(server, { step: 12, xp: 2000 }), { code } = p.note()
+    await p.play(30)
+    const time = p.s.time
+    p.reset()
+    await p.open(); await p.play(40)
+    expect([p.s.step, p.c.state.left]).toEqual([0, true])
+    // The code: the new game has not gone over it yet.
+    const { card } = await wait<any>(p.c.find(code))
+    expect([card.level, card.title]).toEqual([inv.level({ xp: 2000 }).l, titleOf(12)])
+    expect(await wait(p.c.take(card))).toBe('')
+    await p.open()
+    expect([p.s.step, p.note().anew, p.note().code]).toEqual([12, undefined, code])
+    // The same with the button, when the new game has gone over it long ago.
+    await p.play(80)
+    p.reset()
+    await p.open(); await p.play(400, { step: 4 })
+    expect([server.game(code).step, server.saves.size]).toEqual([4, 1])
+    const was = await wait<any>(p.c.earlier())
+    expect([was.card.level, was.card.title, was.card.at > 0]).toEqual([inv.level({ xp: 2000 }).l, titleOf(12), true])
+    expect(await wait(p.c.back())).toBe('')
+    expect([p.reloads, p.local().step, p.local().time >= time, JSON.parse(p.box.get(p.k.BEFORE)!).step]).toEqual([2, 12, true, 4])
+    await p.open()
+    expect([p.found, p.s.step]).toEqual([{ line: returned(was.card) }, 12])
+    await p.play(80)
+    expect([server.game(code).step, server.saves.size, p.offers, p.c.state.way]).toEqual([12, 1, [], 'clear'])
+    // And to the new one again, as often as he likes.
+    expect(await wait(p.c.back())).toBe('')
+    await p.open(); await p.play(80)
+    expect([p.s.step, server.game(code).step, p.offers]).toEqual([4, 4, []])
+  })
+
+  it('a friend has sent his code: he looks at it, plays it, and gets his own game back with a copy of its own', async () => {
+    const server = createServer(), friend = await played(server, { step: 15, xp: 3000 }), his = server.code
+    await friend.close()
+    const p = await played(server, { step: 12, xp: 2000 }), own = p.note().code
+    await p.play(20)
+    const time = p.s.time
+    expect(await wait(p.c.take({ code: his }))).toBe('')
+    await p.open(); await p.play(100)
+    expect([p.s.step, server.game(own).time, p.note().code]).toEqual([15, time, his])
+    // Without the internet it lies beside all the same.
+    server.mode = 'away'
+    expect(await wait(p.c.back())).toBe('')
+    await p.open()
+    server.mode = 'up'
+    await p.play(80)
+    expect([p.s.step, p.note().code, server.game(own).step, server.game(his).step, server.saves.size, p.offers]).toEqual([12, own, 12, 15, 2, []])
+    // The friend is asked, and nothing of his is gone.
+    await friend.open({ choose: '' })
+    expect([friend.found.ask?.why, friend.s.step]).toEqual(['phone', 15])
+  })
+
+  it('he has stayed here and wanted the other one: that lies beside as well', async () => {
+    const server = createServer(), [a, b] = await pairOf(server)
+    await b.open(); await b.play(3000, { step: 20, xp: 5000 }); await b.close()
+    await a.open({ choose: 'here' }); await a.play(200)
+    expect([server.game().step, a.s.step]).toEqual([7, 7])
+    const { card } = await wait<any>(a.c.earlier())
+    expect(card.title).toBe(titleOf(20))
+    expect(await wait(a.c.back())).toBe('')
+    await a.open(); await a.play(80)
+    expect([a.s.step, server.game().step, server.saves.size]).toEqual([20, 20, 1])
+    // The other phone has gone on from there, so nothing of that one is missing.
+    await b.open({ choose: '' })
+    expect([b.found.ask?.why, b.found.ask?.behind, b.found.ask?.there.title]).toEqual(['phone', false, titleOf(20)])
+  })
+
+  it('he has given up nothing: there is no button, and no way leads anywhere', async () => {
+    const server = createServer(), p = await played(server)
+    expect([p.c.state.left, await wait(p.c.earlier()), await wait(p.c.back())]).toEqual([false, { line: LINES.none }, LINES.none])
+  })
+
+  it('before the game is loaded a code brings a game as well, and his own one goes to the server first', async () => {
+    const server = createServer(), other = await played(server, { step: 15, xp: 3000 }), code = server.code
+    await other.close()
+    const p = createPhone(server)
+    p.box.set(p.k.KEY, JSON.stringify(game({ step: 9 })))
+    // Only the start page is open.
+    p.page = Object.assign(new EventTarget(), { hidden: false }); p.win = Object.assign(new EventTarget(), { navigator: { cookieEnabled: true }, sessionStorage: { removeItem() {} } })
+    // @ts-ignore: plain JS game module
+    const { createCloud } = await import('../../sever/cloud.js')
+    const c = createCloud({ names: p.k, link: true, store: () => ({ getItem: (k: string) => p.box.get(k) ?? null, setItem: (k: string, v: string) => p.box.set(k, v), removeItem: (k: string) => p.box.delete(k) }), send: server.send(p.jar), page: p.page, win: p.win })
+    await wait(c.begin({}))
+    expect(await wait(c.mine())).toEqual({ name: 'Артур', level: inv.level(game()).l, title: titleOf(9), at: 0 })
+    expect(await wait(c.take({ code }))).toBe('')
+    expect([p.local().step, server.saves.size, server.game(p.note().left[0].code).step, JSON.parse(p.box.get(p.k.BEFORE)!).step]).toEqual([15, 2, 9, 9])
+    expect(await wait(c.back())).toBe('')
+    expect(p.local().step).toBe(9)
   })
 })

@@ -1,6 +1,10 @@
 // The game is never lost: a copy of it lies on the server, and a code of twelve digits leads to it from any other phone. Here are the
 // rules without a screen: what is asked before the game starts, when the copy is renewed, and who wins when two phones have gone on.
 // What he sees of it is in cloudwin.js. The code is the only key to a copy: it never stands in an address or in a log.
+//
+// Three things keep a game from going over another one. Every game carries its line with it, see lineOf(): so it is known which of two has
+// come out of the other, whatever clocks and lost answers say. The server only ever overwrites the version that was named to it. And of
+// several windows with the same game only the one that was opened last writes it down. What he gives up himself stays beside, see back().
 import * as saves from "./saves.js";
 
 const MINUTE = 60000, ROAD = "/api/v1/public/sever-saves/", CODE = /^\d{12}$/;
@@ -13,11 +17,15 @@ export const AGAIN = [MINUTE, 2 * MINUTE, 5 * MINUTE];
 const LIMIT = 15000, FIRST = 12000, MOMENT = 1500, APART = 15000;
 // What may still go out while the page is being closed. Browsers allow 64 KB.
 const LIGHT = 60000;
+// Another window may still write down its last seconds before this one reads the game.
+const LAST = 150;
+// He stays here while somebody is still playing on the other phone: so many seconds of that are part of what he has decided against.
+const MEANWHILE = 600;
 // Everything he is told, a line at a time.
 export const LINES = {
   kept: "Прогресс теперь хранится и на сервере", code: "Код для другого телефона: в настройках", other: "Игра открыта и на другом телефоне",
-  newer: "Игра из новой версии, обновите страницу", none: "Такого кода нет", often: "Слишком часто, подождите час", away: "Нет связи, попробуйте ещё раз",
-  mine: "Это код этой игры", bad: "Эту игру не открыть",
+  newer: "Игра из новой версии, обновите страницу", none: "Такого кода нет", often: "Много попыток, попробуйте позже", away: "Нет связи, попробуйте ещё раз",
+  mine: "Это код этой игры", bad: "Эту игру не открыть", window: "Игра открыта в другом окне",
 };
 export const returned = (i) => "Игра восстановлена: " + i.name + ", ур. " + i.level;
 
@@ -29,13 +37,34 @@ export function sumOf(text) {
   for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = (Math.imul(b, 33) + c) | 0; }
   return [text.length, a >>> 0, b >>> 0].map((n) => n.toString(36)).join(".");
 }
-const newId = () => Math.random().toString(36).slice(2, 12), whole = (n) => Number.isInteger(n) && n > 0, digits = (v) => String(v ?? "").replace(/\D/g, ""), day = (v) => Date.parse(v) || 0;
+// Somebody may have turned the clock back meanwhile: then that is long ago as well.
+const long = (from, to) => Math.abs(to - from) > MINUTE;
+const random = (n) => Array.from({ length: n }, () => Math.floor(Math.random() * 36).toString(36)).join("");
+const whole = (n) => Number.isInteger(n) && n > 0, digits = (v) => String(v ?? "").replace(/\D/g, ""), day = (v) => Date.parse(v) || 0;
+const isObject = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+
+// ---------- the line of a game ----------
+// { k3f9ax7a2: 57, ... }: one entry for every page in which it was played, in this order, and how often it was written down there. The last
+// one is this version itself. So a version is part of another one if that one knows its last entry. What is older than forty pages is
+// forgotten: then he is asked once more than he would have to be.
+const PAGES = 40, BROWSER = 5;
+export function lineOf(g, raw) {
+  const all = Object.entries(isObject(g?.line) ? g.line : {}).filter(([k, n]) => k.length > BROWSER && whole(n)).slice(-PAGES);
+  // From before there were lines: then the text itself is the name of the version.
+  return all.length ? Object.fromEntries(all) : { ["=" + sumOf(raw)]: 1 };
+}
+export const headOf = (line) => Object.entries(line || {}).pop() || null;
+export const holds = (line, head) => !!head && (line?.[head[0]] || 0) >= head[1];
+const alike = (a, b) => !!a && !!b && a[0] === b[0] && a[1] === b[1];
+// Everything that one of them contains.
+const both = (...lines) => { const all = {}; for (const l of lines) for (const [k, n] of Object.entries(l || {})) all[k] = Math.max(all[k] || 0, n); return all; };
+
 // What another phone has sent is never more than words, and no more of them than there may be.
 const words = (v, n) => (typeof v === "string" ? v.slice(0, n).replace(/\p{C}/gu, "").trim() : "");
 export const clean = (i) => ({ name: words(i?.name, 24) || "Выживший", level: Math.min(99, Math.max(1, Math.floor(i?.level) || 1)), title: words(i?.title, 60) });
 
 // The rules of the game itself are large, and only needed when something has come from the server.
-const load = () => Promise.all([import("./inventory.js"), import("./data.js")]);
+const load = async () => [await import("./inventory.js"), await import("./data.js")];
 // Who that is, how far and in which chapter.
 const infoOf = ([{ level }, { CHAPTERS, STEPS }], s) => clean({ name: s.look?.name, level: level(s).l, title: CHAPTERS[STEPS[s.step]?.chapter ?? CHAPTERS.length - 1].title });
 // A game is looked at with the eyes of this version before it may take the place of anything. way: "good", "old": from before everybody has
@@ -43,7 +72,7 @@ const infoOf = ([{ level }, { CHAPTERS, STEPS }], s) => clean({ name: s.look?.na
 export async function examine(raw) {
   let g = null;
   try { g = JSON.parse(raw); } catch { /* No text of a game. */ }
-  if (!g || typeof g !== "object") return { way: "bad" };
+  if (!isObject(g)) return { way: "bad" };
   const rules = await load(), [inv] = rules, now = inv.fresh(), mark = "m" + Math.random();
   if (["v", "story", "begun"].some((k) => g[k] > now[k])) return { way: "new" };
   if (g.v !== now.v || !Array.isArray(g.bag)) return { way: "bad" };
@@ -58,13 +87,15 @@ export async function examine(raw) {
 // the account of the owner does the same.
 export function createCloud({ names = saves, link = saves.OPEN, store = () => localStorage, send = (...a) => fetch(...a), now = () => Date.now(), page = document, win = window } = {}) {
   // ---------- what this browser knows ----------
-  // code, rev: the last version it has seen, sum: what that was, id: which game that is, sent: what has gone out and was never answered,
-  // at: when the copy was renewed, seen: when he played here last, force: he has decided against the version on the server, anew: he has
-  // begun again, bound: the code his account knows, told: what he was told already, skip: a copy nobody can read, was: the code before.
+  // code, rev, head: the copy, the last version of it that this browser has seen, and which version of the game that was. over: the line of
+  // what he has given up himself, his game may go over that. me: the name of this browser. at: when the copy was renewed, seen: when he
+  // played here last, anew: he has begun again, bound: the code his account knows, told: what he was told already, skip: a copy nobody can
+  // read, apart: a game that has nothing to do with the one the cookie leads to, left: the games he has given up, see back(), stayed: the
+  // version he has decided against, as long as his own has not gone over it.
   let note = {}, blind = false;
   function read() {
     // What could not be written is only in the memory.
-    if (!blind) try { const n = JSON.parse(store().getItem(names.CLOUD)); if (n && typeof n === "object") note = n; } catch { /* Blocked, or nobody can read it. */ }
+    if (!blind) try { const n = JSON.parse(store().getItem(names.CLOUD)); if (isObject(n)) note = n; } catch { /* Blocked, or nobody can read it. */ }
     return note;
   }
   function keep(o) {
@@ -72,15 +103,31 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     try { store().setItem(names.CLOUD, JSON.stringify(note)); blind = false; } catch { blind = true; }
   }
   const codeOf = (n) => (CODE.test(n.code) && whole(n.rev) ? n.code : "");
-  // Every game has a name of its own, see join(). Only the game of which this browser knows the copy may renew it, or one that he has put in
-  // its place himself. Another one may lie here: in a second window, or when his own was lost and nobody has answered yet.
-  const same = (g) => !!read().force || (!!g?.id && note.id === g.id);
+  function me() {
+    const { me } = read();
+    if (/^[a-z][a-z0-9]{4}$/.test(me)) return me;
+    const own = "abcdefghijkmnpqrstuvwxyz"[Math.floor(Math.random() * 24)] + random(BROWSER - 1);
+    keep({ me: own });
+    return own;
+  }
   // The game that lies here. Whatever cannot be read is none.
   function here() {
     try {
       const raw = store().getItem(names.KEY) ?? store().getItem(names.LAST), game = JSON.parse(raw);
-      return game?.v === 2 && Array.isArray(game.bag) ? { raw, game } : null;
+      return game?.v === 2 && Array.isArray(game.bag) ? { raw, game, line: lineOf(game, raw) } : null;
     } catch { return null; }
+  }
+  // The browser may be full. Then what was put aside goes, the oldest first, and the game itself stays.
+  function put(key, text) {
+    const box = store(), spare = [names.KEY + ".yard", names.LAST, names.OLD, names.BEFORE];
+    for (;;) {
+      try { return void box.setItem(key, text); } catch (e) {
+        let k;
+        do k = spare.shift(); while (k && (k === key || box.getItem(k) === null));
+        if (!k) throw e;
+        box.removeItem(k);
+      }
+    }
   }
 
   // ---------- the server ----------
@@ -97,20 +144,25 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     } catch { return null; } finally { clearTimeout(timer); }
   }
   const nothing = (r) => r?.status === 204 || r?.status === 404;
-  // What /get has answered. mine: see inquire(), its text and the game itself.
+  // May this game go over that version? It has come out of it, or he has given it up.
+  const over = (mine, head) => holds(mine.line, head) || holds(read().over, head);
+  // What /get has answered. mine: the game that is played here, { raw, game, line }.
   function sift(r, mine) {
     if (nothing(r)) return { none: true };
     const { rev, at, data } = (r?.status === 200 && r.got) || {}, code = digits(r?.got?.code);
     if (!CODE.test(code) || !whole(rev) || typeof data !== "string" || !data) return null;
-    const sum = sumOf(data), n = read();
-    if (sum === n.skip) return { none: true };
-    // An answer was lost on its way, but what was sent has arrived: this is his own.
-    if (mine && (sum === sumOf(mine.raw) || (same(mine.game) && [...(n.sent || []), n.sum].includes(sum)))) { keep({ code, rev, sum, id: mine.game.id, sent: [] }); return { same: true }; }
-    return { other: { code, rev, at: day(at), data, since: now() } };
+    const sum = sumOf(data);
+    if (sum === read().skip) return { none: true };
+    let game = null;
+    try { game = JSON.parse(data); } catch { /* See weigh(). */ }
+    const line = lineOf(game, data), head = headOf(line);
+    // Also when an answer was lost on its way: what was sent has arrived, and this is his own.
+    if (mine && over(mine, head)) { keep({ code, rev, head }); return { same: true }; }
+    return { other: { code, rev, at: day(at), data, line, head, since: now() } };
   }
-  // Where does this phone stand? null: no answer. none: there is nothing for it. same: the server has what this phone knows.
+  // Where does this phone stand? null: no answer. none: there is nothing for it. same: the game here may go over what lies there.
   // other: another phone has gone on, or there is a game this phone knows nothing of.
-  // mine: the game that is played here, { raw, game }. Without one the other is fetched in any case.
+  // mine: the game that is played here. Without one the other is fetched in any case.
   async function inquire(mine) {
     const code = codeOf(read());
     const seek = async (by) => {
@@ -118,50 +170,128 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
         const r = await ask("look", by);
         if (nothing(r)) return { none: true };
         if (r?.status !== 200 || !whole(r.got?.rev)) return null;
-        if (by.code && r.got.rev === read().rev && same(mine.game)) return { same: true };
+        if (by.code && r.got.rev === read().rev && over(mine, read().head)) return { same: true };
       }
       return sift(await ask("get", by), mine);
     };
     const found = code ? await seek({ code }) : { none: true };
-    if (!found?.none) return found;
+    if (!found?.none || read().apart) return found;
     return bank ? sift(await bank.look(), mine) : link ? seek({}) : found;
   }
   // May it take the place of what is here? Only what this version can read, and what somebody has really played. Over anything else the
-  // game of this phone goes, and the server keeps the other one. What nobody can read is left alone as long as nothing is here.
+  // game of this phone goes, and the server keeps the other one. What nobody can read is left alone: the game here gets a copy of its own.
+  // own: all of the game here is in it, and there is nothing to ask. This browser has written it itself and has lost it since, because it
+  // was full or the phone has gone out. Or the other phone was only opened for a moment.
   async function weigh(other, mine) {
     const seen = await examine(other.data);
     if (seen.way === "new") return { ...other, why: "new" };
-    if (seen.way === "good" && begun(seen.game)) return { ...other, ...seen.info, why: mine && codeOf(read()) === other.code && same(mine.game) ? "phone" : "found" };
-    if (mine || seen.way !== "bad") keep({ code: other.code, rev: other.rev, force: true, sent: [] });
-    else keep({ code: "", was: other.code, skip: sumOf(other.data) });
+    if (seen.way === "good" && begun(seen.game)) {
+      const a = mine?.game, b = seen.game, time = b.time || 0, more = time - (a?.time || 0), { stayed } = read();
+      if (a && stayed && holds(other.line, stayed.head) && time - stayed.time < MEANWHILE) { against(other, stayed); return null; }
+      return {
+        ...other, ...seen.info, time, why: a?.id && a.id === b.id ? "phone" : "found", behind: !!a && (a.xp || 0) > (b.xp || 0),
+        own: !!a && more >= 0 && holds(other.line, headOf(mine.line)) && (other.head[0].startsWith(me()) || (more < 60 && a.xp === b.xp && a.step === b.step)),
+      };
+    }
+    if (seen.way === "bad") keep({ code: "", was: other.code, skip: sumOf(other.data) });
+    else keep({ code: other.code, rev: other.rev, head: other.head, over: both(read().over, other.line) });
     return null;
   }
-  // The game goes where the other one was, and that one beside it.
+
+  // ---------- several windows ----------
+  // leaf: this page in the line of the game. Only the page that was opened last writes the game down: the others sleep until he comes back.
+  // lies: what this page has written down last, or read.
+  let leaf = "", asleep = false, lies = null;
+  function claim() {
+    leaf ||= me() + random(4);
+    try { const box = store(), was = box.getItem(names.PAGE); box.setItem(names.PAGE, leaf); return !!was && was !== leaf; } catch { return false; /* Blocked: nobody else can read it either. */ }
+  }
+  // Another window has begun. What he has done here in the last seconds belongs to the game it is about to read, unless it has written already.
+  function sleep() {
+    if (!on || asleep) return;
+    try { if (store().getItem(names.KEY) === lies) put(names.KEY, (lies = written(state || g.s))); } catch { /* No room. */ }
+    doze();
+  }
+  function doze() { asleep = true; if (!page.hidden) g.say(LINES.window, 5000); }
+  // He is here, in this window. Was another one opened after it? If nobody has written anything since, this one just goes on. Otherwise what
+  // lies here is the newest game, and the page begins again with it. false: that is what happens now.
+  function awake() {
+    let owner = leaf, there = null;
+    try { owner = store().getItem(names.PAGE); there = store().getItem(names.KEY); } catch { /* Blocked: nobody else is there. */ }
+    if (owner !== leaf) {
+      if (there && there !== lies && stranger(there, g.s) !== "old") { asleep = true; g.again(); return false; }
+      claim();
+    }
+    asleep = false;
+    return true;
+  }
+  // What lies here has not been written by this page. "old": all of it is in the game of this page as well, it comes from a page of the version
+  // before, which knows nothing of all this. Otherwise the game itself, { raw, game, line }.
+  function stranger(raw, s) {
+    try { const game = JSON.parse(raw), line = lineOf(game, raw); return holds(s.line, headOf(line)) ? "old" : { raw, game, line }; } catch { return "old"; /* No game. */ }
+  }
+  // The text of the game. With every change it gets its next number, and that is put into the finished text: to write everything twice
+  // would be felt in the picture.
+  function written(s) {
+    const raw = JSON.stringify(s), n = s.line[leaf] || 0;
+    if (raw === text) return raw;
+    s.line[leaf] = n + 1;
+    return n ? raw.replace('"' + leaf + '":' + n, '"' + leaf + '":' + (n + 1)) : JSON.stringify(s);
+  }
+  // The game writes itself down, every few seconds and in the middle of a picture. false: there is no room.
+  function save(s) {
+    // Without its start page nothing of this happens: in the tests of the game, and in a viewer.
+    if (!on) try { store().setItem(names.KEY, JSON.stringify(s)); return true; } catch { return false; }
+    if (asleep) return true;
+    let owner = leaf, there = null, fine = true;
+    try { owner = store().getItem(names.PAGE); there = store().getItem(names.KEY); } catch { /* Blocked: nobody else is there. */ }
+    const other = there && there !== lies ? stranger(there, s) : "old";
+    // Another window was opened after this one. If it is gone again, what it has left behind is the newest game.
+    if (owner !== leaf && (owner || other !== "old")) { doze(); return true; }
+    if (!owner) claim();
+    // It has written something in its very last moment. A whole game stays beside, a few seconds do not.
+    if (other !== "old" && begun(other.game) && (other.game.time || 0) > (s.time || 0) + 60) aside(other);
+    const raw = written(s);
+    try { if (there !== raw) put(names.KEY, raw); lies = raw; } catch { fine = false; }
+    mark(s, raw);
+    return fine;
+  }
+
+  // ---------- one game goes, another one comes ----------
+  // The one that goes stays beside the other: he may have tapped the wrong button. about: where its copy lies.
+  function aside({ raw, line }, about = {}) {
+    const n = read(), list = Array.isArray(n.left) ? n.left : [], it = { code: codeOf(n), rev: n.rev, head: n.head, of: headOf(line), at: n.seen || now(), ...about };
+    let there = true;
+    try { put(names.BEFORE, raw); } catch { there = false; /* No room for two of them: then only its code leads back. */ }
+    if (there || it.code) keep({ left: [it, ...list.filter((q) => q?.code && q.code !== it.code)].slice(0, 6) });
+  }
+  // text: what lies here from now on, mine: what was played here until now.
   let handed = null;
-  function place({ code, rev, at, data, name, level }, tell) {
-    const old = here(), was = codeOf(read()), sum = sumOf(data), game = JSON.parse(data), id = (game.id ||= newId());
-    data = JSON.stringify(game);
+  function place(text, mine, facts) {
+    if (mine) aside(mine);
+    claim();
     handed = null;
-    try {
-      const box = store(), aside = () => { if (old && begun(old.game)) box.setItem(names.BEFORE, old.raw); };
-      try { aside(); } catch { for (const k of [names.KEY + ".yard", names.LAST, names.OLD]) box.removeItem(k); try { aside(); } catch { /* No room for two of them. */ } }
-      box.setItem(names.KEY, data);
-    } catch { handed = data; /* No storage at all, or no room: the game gets it from hand to hand. */ }
+    try { put(names.KEY, text); } catch { handed = text; /* No storage at all, or no room: the game gets it from hand to hand. */ }
+    lies = text;
     // A trip the page was loaded again for belonged to the other game.
     try { win.sessionStorage.removeItem(names.TRIP); } catch { /* Blocked. */ }
-    keep({ code, rev, id, sum, sent: [], at: at || now(), seen: at, force: undefined, anew: undefined, skip: undefined, news: tell ? returned({ name, level }) : undefined, ...(was && was !== code ? { was } : {}) });
+    keep({ over: undefined, stayed: undefined, anew: undefined, skip: undefined, apart: undefined, news: undefined, ...facts });
   }
+  const bring = (o, mine, tell) => place(o.data, mine, { code: o.code, rev: o.rev, head: o.head, at: o.at || now(), seen: o.at, news: tell ? returned(o) : undefined });
 
   // ---------- before the game is loaded ----------
   // way: "dark" as long as the server has not answered, "clear", or "other": then nothing goes out any more until he has chosen.
-  // lost: the server knows nothing of this game any more, rival: the other one.
-  // turn: goes on when he has taken a game by its code. What was still being asked for the one before is of no use then.
-  let way = "dark", lost = false, rival = null, ready = false, news = "", turn = 0;
+  // lost: the server knows nothing of this game any more, rival: the other one. turn: goes on when another game has come here. What was
+  // still being asked for the one before is of no use then. asked: when it was asked last what lies there.
+  let way = "dark", lost = false, rival = null, ready = false, news = "", turn = 0, asked = 0;
   // account: his own version asks his account as well. tapped: he wants to play. As long as he only looks at the start page nobody is in
   // a hurry. Answers { line }: what he is told, and { ask }: another phone has gone on, and he has to choose before the game is loaded.
   async function begin({ account = null, tapped = null } = {}) {
     bank = account;
     ready = true;
+    asked = now();
+    way = "dark";
+    rival = null;
     try {
       const all = here(), real = begun(all?.game) ? all : null, n = read(), since = turn;
       if (n.news) { news = String(n.news); keep({ news: undefined }); }
@@ -172,67 +302,100 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
       if (!got || turn !== since) return { line: news };
       way = "clear";
       lost = !!got.none;
-      const other = got.other && (await weigh(got.other, real));
+      const other = got.other && (await weigh(got.other, real)), his = other && real && (await examine(all.raw));
       if (!other || turn !== since) return { line: news };
       way = "other";
       rival = other;
-      if (other.why === "new") return { line: (news = LINES.newer) };
-      const own = real && (await examine(all.raw));
-      if (turn !== since) return { line: news };
-      const bring = (o) => { place(o); way = "clear"; rival = null; return returned(o); };
-      // This page is older than what lies here.
-      if (own?.way === "new") return { line: (news = LINES.newer) };
-      // Nothing of his own, or only what is put away when everybody begins again.
-      if (own?.way !== "good") return { line: (news = bring(other)) };
+      // That one is newer than this page, or what lies here is.
+      if (other.why === "new" || his?.way === "new") return { line: (news = LINES.newer) };
+      const take = (o) => {
+        // What this version cannot read is kept as well, but no way leads back to it. And all of his own may be in the other one.
+        if (his && his.way !== "good") try { put(names.BEFORE, all.raw); } catch { /* No room for two of them. */ }
+        bring(o, his?.way === "good" && !other.own ? own() : null);
+        way = "clear";
+        rival = null;
+        return returned(o);
+      };
+      if (his?.way !== "good" || other.own) return { line: (news = take(other)) };
       return { ask: {
-        why: other.why, there: other, here: { ...own.info, at: n.seen || 0 }, behind: (all.game.xp || 0) > (JSON.parse(other.data).xp || 0),
+        why: other.why, there: other, here: { ...his.info, at: n.seen || 0 }, behind: other.behind,
         // He may have thought about it for a while, and the other phone has gone on meanwhile.
         take: async () => {
           let newest = other;
           try {
-            const late = now() - other.since > MINUTE ? await Promise.race([one(() => inquire(null)), rest(PATIENCE.none)]) : null, seen = late?.other && (await examine(late.other.data));
+            const late = long(other.since, now()) ? await Promise.race([one(() => inquire(null)), rest(PATIENCE.none)]) : null, seen = late?.other && (await examine(late.other.data));
             if (seen?.way === "good") newest = { ...late.other, ...seen.info };
           } catch { /* What he has been shown is good enough. */ }
-          bring(newest);
+          take(newest);
         },
         stay: () => stay(),
       } };
     } catch { return { line: news }; }
   }
-  // He stays with what is here: the next one goes over the version he has seen.
+  // His game may go over this version, and it stays beside. stayed: what he had seen of it when he decided.
+  function against({ code, rev, head, line, data, at, time }, stayed = { head, time }) {
+    aside({ raw: data, line }, { code, rev, head, at });
+    keep({ code, rev, head, over: both(read().over, line), stayed, skip: undefined, apart: undefined });
+  }
+  // He stays with what is here: it may go over the version he has seen, and over none that comes much later.
   function stay() {
-    keep({ code: rival.code, rev: rival.rev, force: true, sent: [] });
+    if (!rival || (on && !awake())) return;
+    against(rival);
     way = "clear";
     lost = false;
     rival = null;
-    if (on) plan(now() + MOMENT);
+    // At once: the other phone may still be playing, and its next version would be one that he has not seen.
+    still = 0;
+    if (on) return void plan(now());
+    const mine = own();
+    if (mine) one(() => step(mine, true)).catch(() => {});
   }
 
   // ---------- while he plays ----------
   // text: the game as it was written down last, state: the game itself, upAt: when something went out last, still: not before that.
-  let on = false, g = null, rules = null, text = "", state = null, last = null, timer = 0, due = 0, queued = false, upAt = 0, still = 0, tries = 0, seenAt = 0, gone = 0, talk = 0, eyes = null;
-  const stale = () => lost || !codeOf(read()) || sumOf(text) !== note.sum;
+  // refused: the server does not want this game, it is too large.
+  let on = false, g = null, rules = null, text = "", state = null, last = null, timer = 0, due = 0, queued = false, upAt = 0, still = 0, tries = 0, seenAt = 0, gone = 0, talk = 0, eyes = null, offered = false, refused = false;
+  const played = () => ({ raw: text, game: state, line: { ...state.line } });
+  const stale = () => lost || !codeOf(read()) || !alike(headOf(state.line), note.head);
   // Said, or shown, when nobody is at his throat and no window is open.
   const calm = (f, wait = 1200) => { const at = Math.max(now() + wait, talk + 6000); talk = at; setTimeout(function look() { if (g.idle()) f(); else setTimeout(look, 3000); }, at - now()); };
   const tell = (words, wait) => calm(() => g.say(words, 5000), wait);
-  // The game is there. s: the game itself, say: a line on the glass, idle: nothing happens that must not be disturbed, offer: a window with a game that was
-  // found, stop: it writes nothing down any more, again: the page is loaded once more.
+  // The game is there. s: the game itself, raw: the text it was read from, say: a line on the glass, idle: nothing happens that must not be
+  // disturbed, offer: a window with a game that was found, stop: it writes nothing down any more, again: the page is loaded once more.
   function join(game) {
-    // Without its start page nothing of this happens: in the tests of the game, and in a viewer.
     if (!ready || on) return;
     on = true;
     g = game;
-    if (g.s) g.s.id ||= newId();
-    upAt = now() - MINUTE + FIRST;
+    const { s, raw } = g;
+    claim();
+    let was = null;
+    lies = raw || null;
+    try { was = raw ? JSON.parse(raw) : null; } catch { /* A new one. */ }
+    // What could not be read has become a new game. The old one stays beside it, and nothing of its line is in the new one.
+    const goes = !!was && (was.id ? s.id === was.id : (s.time || 0) >= (was.time || 0));
+    if (was && !goes && begun(was)) aside({ raw, line: lineOf(was, raw) });
+    if (!goes) delete s.id;
+    s.id ||= random(10);
+    s.line = Object.fromEntries(Object.entries(goes ? lineOf(was, raw) : {}).slice(1 - PAGES));
+    // To open a game is no new version of it.
+    if (goes) { text = JSON.stringify(s); state = s; }
+    // He has tapped, and then the phone was locked: what was answered before is no longer true.
+    if (long(asked, now())) way = "dark";
+    upAt = now() - MINUTE + (way === "dark" ? MOMENT : FIRST);
     load().then((v) => (rules = v)).catch(() => {});
     if (news) tell(news);
-    plan(now() + FIRST);
-    page.addEventListener("visibilitychange", () => { if (page.hidden) gone = now(); else back(); });
+    plan(upAt + MINUTE);
+    page.addEventListener("visibilitychange", () => { if (page.hidden) gone = now(); else shown(); });
+    win.addEventListener("pageshow", (e) => e.persisted && shown());
+    // Whoever opens the next window need not wait for this one.
+    win.addEventListener("pagehide", () => { try { if (store().getItem(names.PAGE) === leaf) store().removeItem(names.PAGE); } catch { /* Blocked. */ } });
+    for (const t of ["focus", "pointerdown", "keydown"]) win.addEventListener(t, () => asleep && !page.hidden && awake(), true);
+    // A page that was frozen hears of it hours later.
+    win.addEventListener("storage", (e) => { try { if (e.key === names.PAGE && e.newValue && e.newValue !== leaf && store().getItem(names.PAGE) === e.newValue) sleep(); } catch { /* Blocked. */ } });
     win.addEventListener("online", () => { if (tries) { still = 0; plan(now() + MOMENT); } });
   }
   // The game has just been written down. This may happen in the middle of a picture, so nothing is done here but to remember it.
   function mark(s, raw) {
-    if (!on) return;
     text = raw;
     state = s;
     if (now() - seenAt > 30000) { seenAt = now(); keep({ seen: seenAt }); }
@@ -262,139 +425,211 @@ export function createCloud({ names = saves, link = saves.OPEN, store = () => lo
     clearTimeout(timer);
     timer = 0;
     const real = begun(state);
-    if (!on || queued || !text || way === "other" || !(real ? way === "dark" || stale() : way === "dark" && !read().anew)) return line;
+    if (!on || asleep || queued || !text || way === "other" || !(real ? way === "dark" || stale() : way === "dark" && !read().anew)) return line;
     queued = true;
     return one(async () => {
       queued = false;
-      if (!on) return;
+      if (!on || asleep) return;
       upAt = now();
       let ok = false;
-      try { ok = await step(); } catch { /* As good as no answer. */ }
+      try { ok = await step(played()); } catch { /* As good as no answer. */ }
       tries = ok ? 0 : tries + 1;
-      still = ok ? 0 : now() + AGAIN[Math.min(tries, AGAIN.length) - 1];
+      still = ok ? 0 : now() + AGAIN[refused ? 2 : Math.min(tries, AGAIN.length) - 1];
       // Whatever was planned while it was on its way waits as well.
       if (!ok) { clearTimeout(timer); timer = 0; plan(still); }
       try { eyes?.(); } catch { /* What is drawn must not stop what is kept. */ }
     });
   }
-  // One errand. false: no answer.
-  async function step() {
-    const raw = text, real = begun(state) ? { raw, game: state } : null;
+  // One errand. false: no answer. quiet: he is told nothing.
+  async function step(mine, quiet = false) {
+    const real = begun(mine.game) ? mine : null;
     // Before something new is created, and before he goes over something, it is asked what lies there.
-    if (way === "dark" || lost || !codeOf(read()) || note.force || !same(state)) {
+    if (way === "dark" || lost || !codeOf(read()) || !holds(mine.line, read().head)) {
       const got = await inquire(real);
       if (!got) return false;
       way = "clear";
       lost = !!got.none;
-      if (got.other && !(await pass(got.other, real))) return true;
+      if (got.other && !(await pass(got.other, real, quiet))) return true;
     }
     if (!real) return true;
     rules ??= await load();
-    if (lost || !codeOf(read())) return create(raw);
+    if (lost || !codeOf(read())) return create(real);
     // The one before has brought it already.
-    return sumOf(raw) === note.sum && !note.force ? true : renew(raw);
+    return alike(headOf(real.line), read().head) ? true : renew(real, quiet);
   }
-  // Somebody else is there. true: the game of this phone may go over it.
-  async function pass(other, mine) {
+  // Somebody else is there. true: the game of this phone may go over it. quiet: then it is found once more the next time.
+  async function pass(other, mine, quiet) {
     const seen = await weigh(other, mine);
-    if (!seen) return true;
-    way = "other";
-    rival = seen;
-    if (seen.why === "found") calm(() => g.offer(seen)); else tell(seen.why === "new" ? LINES.newer : LINES.other, 300);
+    if (!seen) { lost = !codeOf(read()); return true; }
+    way = quiet ? "dark" : "other";
+    if (!quiet) tellOf(seen);
     return false;
   }
-  const sending = (sum) => keep({ id: state.id, sent: [...(read().sent || []), sum].slice(-6) });
-  async function create(raw) {
+  function tellOf(seen) {
+    rival = seen;
+    // He is asked once. Whoever stays while the other phone goes on as well is only told from then on.
+    if (seen.why === "new") tell(LINES.newer, 300);
+    else if (offered) tell(LINES.other, 300);
+    else { offered = true; calm(() => rival && g.offer(rival), 300); }
+  }
+  async function create(mine) {
     // Nobody would ever find it again.
     if (blind && win.navigator.cookieEnabled === false) return true;
-    const sum = sumOf(raw);
-    sending(sum);
-    const r = await ask("new", { data: raw, info: infoOf(rules, state) }), code = digits(r?.got?.code);
-    return CODE.test(code) && whole(r.got.rev) ? done(code, r.got.rev, sum) : false;
+    const r = await ask("new", { data: mine.raw, info: infoOf(rules, mine.game) }), code = digits(r?.got?.code);
+    refused = [400, 413].includes(r?.status);
+    return CODE.test(code) && whole(r.got.rev) ? done(code, r.got.rev, mine) : false;
   }
-  async function renew(raw, once) {
-    const sum = sumOf(raw), { code, rev, force } = read(), before = note.sent || [];
-    sending(sum);
-    const r = await ask("put", { code, rev, data: raw, info: infoOf(rules, state), force: !!force });
-    if (r?.status === 200 && whole(r.got?.rev)) return done(code, r.got.rev, sum);
+  async function renew(mine, quiet, once) {
+    const { code, rev, head } = read();
+    // force: what goes there is not part of this game, so the server keeps it for certain.
+    const r = await ask("put", { code, rev, data: mine.raw, info: infoOf(rules, mine.game), force: !holds(mine.line, head) });
+    refused = [400, 413].includes(r?.status);
+    if (r?.status === 200 && whole(r.got?.rev)) return done(code, r.got.rev, mine);
     // Nobody knows whether it has arrived.
     if (!r || r.status === 200 || r.status >= 500) return false;
-    keep({ sent: before });
     if (r.status === 404) lost = true;
     if (r.status !== 409 || once) return false;
-    const mine = { raw, game: state }, got = await inquire(mine);
+    const got = await inquire(mine);
     if (!got || got.none) return false;
-    return got.other && !(await pass(got.other, mine)) ? true : renew(raw, true);
+    return got.other && !(await pass(got.other, mine, quiet)) ? true : renew(mine, quiet, true);
   }
-  async function done(code, rev, sum) {
+  async function done(code, rev, mine) {
     // He has begun again or taken another game while the answer was on its way.
-    if (!on) return true;
-    const first = !read().told, was = codeOf(note);
-    keep({ code, rev, sum, id: state.id, sent: [], at: now(), seen: now(), force: undefined, anew: undefined, skip: undefined, told: note.told || 1, ...(was && was !== code ? { was } : {}) });
+    if (ready && g && !on) return true;
+    const first = !read().told;
+    const was = codeOf(note);
+    keep({ code, rev, head: headOf(mine.line), at: now(), seen: now(), over: undefined, stayed: undefined, anew: undefined, skip: undefined, apart: undefined, told: note.told || 1, ...(was && was !== code ? { was } : {}) });
     lost = false;
-    if (first) tell(LINES.kept);
+    if (first && g) tell(LINES.kept);
     // His account finds it also where nothing of it is left in the browser.
     if (bank && note.bound !== code && (await bank.bind(code))) keep({ bound: code });
     return true;
   }
   // The page goes away: what is new goes out at once.
   function flush() {
-    if (!on || !text) return;
+    if (!on || asleep || !text) return;
     keep({ seen: (seenAt = now()) });
     if (begun(state)) go();
   }
-  // He comes back to a page that has been open all the time. Meanwhile he may have played on another phone: then the page begins again, and
-  // he is asked there. If something of this game would be lost, or he is in the middle of something, he is only told.
-  function back() {
-    const long = now() - gone > MINUTE, safe = !stale();
-    if (way === "clear" && long && codeOf(read()) && begun(state)) one(async () => {
-      const mine = { raw: text, game: state }, got = await inquire(mine), other = got?.other && (await weigh(got.other, mine));
-      if (!other) return;
-      if (safe && g.idle()) return g.again();
-      way = "other";
-      rival = other;
-      tell(other.why === "new" ? LINES.newer : LINES.other, 300);
-    });
+  // He comes back to a page that has been open all the time. Meanwhile he may have played in another window or on another phone: then the
+  // page begins again, and he is asked there. Nothing is lost by that, what is here has been written down. Only when he is in the middle of
+  // something he is asked later. A phone that has just been unlocked has no net yet, so it is asked again for a minute.
+  function shown() {
+    if (!awake()) return;
+    if (way === "clear" && long(gone, now()) && codeOf(read()) && begun(state)) peek(now());
     if (way !== "other") plan(Math.max(still, now() + MOMENT));
   }
+  const peek = (since) => one(async () => {
+    if (!on || asleep || way !== "clear" || page.hidden) return;
+    const mine = played(), got = await inquire(mine), soon = !long(since, now());
+    if (!got) return void (soon && setTimeout(peek, 3000, since));
+    const other = got.other && (await weigh(got.other, mine));
+    if (!other || !on) return;
+    if (soon && other.why !== "new" && g.idle()) return g.again();
+    way = "other";
+    tellOf(other);
+  });
 
   // ---------- the code ----------
   // What lies behind a code that he has typed: { card } or { line }.
   async function find(code) {
-    if (code === codeOf(read())) return { line: LINES.mine };
+    // His own one: of the game he plays, unless he has just begun again or another phone has gone on. Then it still leads there.
+    if (code === codeOf(read()) && !note.anew && way !== "other") return { line: LINES.mine };
     const r = await one(() => ask("look", { code }));
     if (r?.status === 200 && whole(r.got?.rev)) return { card: { code, at: day(r.got.at), ...clean(r.got.info) } };
     return { line: r?.status === 429 ? LINES.often : nothing(r) || r?.status === 400 ? LINES.none : LINES.away };
   }
-  // He plays that one from now on. His own one is renewed on the server before it goes, if there is an answer. Returns a line when it cannot be.
-  async function take({ code }) {
-    if (way !== "other" && begun(state) && stale()) await Promise.race([go(), rest(PATIENCE.none)]).catch(() => {});
-    const r = await one(() => ask("get", { code })), other = sift(r, null)?.other;
+  // What he plays here, or what lies here as long as no game is loaded. Only if he has really begun.
+  function own() {
+    if (on) g.save?.();
+    const mine = on && text ? played() : here();
+    return begun(mine?.game) ? mine : null;
+  }
+  // His own game goes to the server once more before another one takes its place. Without an answer it only stays beside.
+  async function home(mine) {
+    if (!mine || way === "other" || (!lost && codeOf(read()) && alike(headOf(mine.line), note.head))) return;
+    await Promise.race([one(() => step(mine, true)), rest(PATIENCE.none)]).catch(() => {});
+  }
+  // He plays that one from now on. card: what he was shown, perhaps with the game itself: that is good enough when nobody answers now.
+  // Returns a line when it cannot be.
+  async function take(card) {
+    const { code } = card;
+    if (on && !awake()) return "";
+    const mine = own();
+    // Behind his own code still lies the game that he wants back: nothing may go over it now.
+    if (code !== codeOf(read())) await home(mine);
+    const r = await one(() => ask("get", { code })), other = sift(r, null)?.other || (!nothing(r) && card.data ? card : null);
     if (!other) return r?.status === 429 ? LINES.often : nothing(r) ? LINES.none : LINES.away;
     let seen = null;
     try { seen = await examine(other.data); } catch { return LINES.away; }
     if (seen.way !== "good") return seen.way === "new" ? LINES.newer : LINES.bad;
-    on = false;
-    turn++;
-    g?.stop();
-    place({ ...other, ...seen.info }, !!g);
+    leave();
+    bring({ ...other, ...seen.info }, mine, !!g);
     g?.again();
     return "";
   }
-  // Who plays here, before the game is loaded. null: nobody yet, or nothing that would be missed.
-  async function mine() {
-    const all = here(), own = begun(all?.game) && (await examine(all.raw));
-    return own?.way === "good" ? { ...own.info, at: read().seen || 0 } : null;
+  function leave() { on = false; turn++; way = "clear"; rival = null; g?.stop(); }
+
+  // ---------- the game that he has given up ----------
+  // Which one that was: because he took another one, stayed where he was, or began again. null: there is none.
+  function beside() {
+    const it = Array.isArray(read().left) ? note.left[0] : null;
+    if (!isObject(it)) return null;
+    try {
+      const raw = store().getItem(names.BEFORE), line = lineOf(JSON.parse(raw), raw);
+      if (alike(headOf(line), it.of)) return { it, raw, line };
+    } catch { /* There was no room for it. */ }
+    return CODE.test(it.code) && it.code !== codeOf(note) ? { it } : null;
+  }
+  async function earlier() {
+    const was = beside();
+    if (!was) return { line: LINES.none };
+    if (!was.raw) return find(was.it.code);
+    const seen = await examine(was.raw);
+    return seen.way === "good" ? { card: { ...seen.info, at: was.it.at } } : { line: LINES.bad };
+  }
+  // It changes places with the one he plays, and so he can also come back from it.
+  async function back() {
+    if (on && !awake()) return "";
+    const was = beside();
+    if (!was) return LINES.none;
+    if (!was.raw) return take(was.it);
+    const seen = await examine(was.raw);
+    if (seen.way !== "good") return LINES.bad;
+    const mine = own();
+    await home(mine);
+    leave();
+    const n = { ...read() }, { code, rev, head, at } = was.it, same = !!codeOf(n) && code === codeOf(n);
+    keep({ left: (n.left || []).slice(1) });
+    // The same copy for both: it may go over what he has given up for it now.
+    place(was.raw, mine, { ...(same ? { code, rev: n.rev, head: n.head, over: both(n.over, mine?.line) } : { code, rev, head, apart: !CODE.test(code) || undefined }), seen: at, news: g ? returned(seen.info) : undefined });
+    g?.again();
+    return "";
   }
   return {
-    begin, join, mark, flush, find, take, stay, mine, again: () => g.again(),
-    // He begins once more: the code stays, and the server keeps the old game when the new one comes.
-    reset() { if (ready) keep({ anew: true, force: true }); on = false; },
+    begin, join, save, flush, find, take, stay, earlier, back,
+    // Before the game is loaded: from now on it is this window that writes it down. Another one that is still open may do so a last time.
+    claim: async () => { if (claim()) await rest(LAST); },
+    // Who plays here, before the game is loaded. null: nobody yet, or nothing that would be missed.
+    async mine() { const mine = own(), seen = mine && (await examine(mine.raw)); return seen?.way === "good" ? { ...seen.info, at: read().seen || 0 } : null; },
+    // He has looked at the start page for so long that somebody may have gone on elsewhere.
+    late: () => long(asked, now()),
+    // He begins once more: the code stays, and the new game goes over the old one as soon as it has really begun. raw: a game that everybody
+    // had to put away, see game.js. That one lies beside already, and no way leads back to it.
+    reset(raw) {
+      const mine = raw ? null : own();
+      let old = mine?.line || null;
+      try { if (raw) old = lineOf(JSON.parse(raw), raw); } catch { /* No line, then. */ }
+      if (mine) aside(mine);
+      if (ready) { const { head, over } = read(); keep({ anew: true, over: both(over, old, head && { [head[0]]: head[1] }) }); }
+      on = false;
+      turn++;
+    },
     // The start page has told him already.
     told() { news = ""; },
     watch(f) { eyes = f; },
     get handed() { return handed; },
-    get state() { const n = read(); return { on, code: codeOf(n), at: n.at || 0, way, rival, waits: tries > 0, begun: begun(state), blind }; },
+    get state() { const n = read(); return { on, code: codeOf(n), at: n.at || 0, way, rival, waits: tries > 0, refused, begun: begun(state), blind, left: !!beside() }; },
   };
 }
 export const cloud = createCloud();

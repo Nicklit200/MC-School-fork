@@ -60,18 +60,29 @@ export function welcome({ boot, status, button, play }) {
       button.textContent = 'Ещё раз'
       button.hidden = false
       button.onclick = () => location.reload()
+      // It may be the game itself that he has brought here. Then the one before is still there.
+      if (!cloud.state.left) return
+      key.textContent = 'Вернуть прежнюю игру'
+      key.hidden = false
+      key.onclick = async () => { const line = await cloud.back(); if (line) status.textContent = line; else location.reload() }
     })
   }
   // Meanwhile it is asked what lies on the server, see cloud.js. It takes a few seconds at most, and only when another phone has gone on
   // there is something to choose: with that tap the game starts as well. As long as he types a code nothing else is put before him.
-  let tapped = false, tap = null, typing = null, brought = false
-  const asked = cloud.begin({ tapped: new Promise((go) => { tap = go }) }).then(async (found) => {
+  let tapped = false, tap = null, typing = null, brought = false, chosen = false
+  const ask = (tapped) => cloud.begin({ tapped }).then(tell)
+  async function tell(found) {
     await typing
     if (brought) return
-    if (found.ask) { await question({ boot, ask: found.ask, tap: full }); if (!tapped) await go() } else if (found.line && !tapped) { cloud.told(); status.textContent = found.line }
-  })
+    if (found.ask) { await question({ boot, ask: found.ask, tap: full }); chosen = true; if (!tapped) await go() } else if (found.line && !tapped) { cloud.told(); status.textContent = found.line }
+  }
+  const asked = ask(new Promise((go) => { tap = go }))
   const keys = createKeys({ boot, cloud, tap: full })
   offer()
   key.onclick = () => { typing = keys().then(async (ok) => { if (ok) { brought = true; await go() } }) }
-  button.onclick = () => { tapped = true; tap(); full(); wait(); return asked.then(go) }
+  button.onclick = () => {
+    tapped = true; tap(); full(); wait()
+    // The page may have stood open since yesterday: then it is asked once more.
+    return asked.then(() => (!chosen && cloud.late() ? ask(null) : undefined)).then(go)
+  }
 }
