@@ -896,7 +896,7 @@ export function createTable(g) {
     gun.updateMatrixWorld(true);
     step(0);
     paint();
-    if (undone) wait(0.3, () => handle(parts[n - 1]));
+    if (undone) { phase = "hand"; wait(0.3, () => handle(parts[n - 1])); }
     else if (n >= parts.length) wait(0.3, last);
     else {
       if (!known(s, k) && !n) line("Соберите по порядку", 2.2);

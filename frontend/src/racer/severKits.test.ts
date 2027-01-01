@@ -160,6 +160,18 @@ describe('Sever kits in the game', () => {
       hand(0)
       expect(t().n).toBe(1)
     })
+    const busy = KITS[k].parts.findIndex((p: any, i: number) => p.then && i < parts - 1)
+    if (busy >= 0) it('lets nothing else in while a part waits for his hand, also right after he comes back', () => {
+      const other = () => { const id = rules.PARTS[k][busy + 1][0], a = t().from(id) as At, b = t().to(id) as At; robot.finger('pointerup', a); robot.fresh(); robot.finger('pointerdown', a); for (let n = 1; n <= 20; n++) { robot.finger('pointermove', [a[0] + ((b[0] - a[0]) * n) / 20, a[1] + ((b[1] - a[1]) * n) / 20]); t().step(1 / 60) } robot.finger('pointerup', b); run(0.1) }
+      g.table.open(k)
+      until(() => t().n > busy, 40, robot.good)
+      other()
+      expect([t().n, t().bad], 'just laid down').toEqual([busy + 1, 0])
+      g.table.close()
+      expect(g.table.open(k)).toBe(true)
+      other()
+      expect([t().n, t().bad, t().phase], 'just come back').toEqual([busy + 1, 0, 'hand'])
+    })
     it('stays as he has left it, after every part and in the middle of every movement', () => {
       g.table.open(k)
       let rounds = 0
