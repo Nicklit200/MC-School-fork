@@ -138,7 +138,8 @@ describe('Sever kits in the game', () => {
       for (const [c, n] of Object.entries(r.cost)) expect(have(c), c).toBe(before[c] - (n as number) + (left === c ? 1 : 0))
       expect(have(k) - had).toBe((r.n || 1) + more)
       expect([t().given.clean, t().bad]).toEqual([true, 0])
-      if (one.wear) expect(t().given.w).toBe(Math.round(one.wear * 1.15))
+      // A knife for the road cuts him free as often as it does, clean or not.
+      if (one.wear && one.slot !== 'knife') expect(t().given.w).toBe(Math.round(one.wear * 1.15))
       // Counted are the pieces: of powder there are three in one go.
       expect(s.count['craft:' + k]).toBe(r.n || 1)
       expect(s.table?.[k]).toBeUndefined()

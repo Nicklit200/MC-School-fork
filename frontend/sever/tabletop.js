@@ -868,7 +868,7 @@ export function createTable(g) {
       else if (given) {
         panel.close(true);
         if (!panel.mode) g.resume();
-        g.say(ITEMS[k].name + (given.hand ? ": уже в руках" : s.zone ? ": в рюкзаке" : ": на складе"));
+        g.say(ITEMS[k].name + (given.hand ? (ITEMS[k].slot === "knife" ? ": уже на поясе" : ": уже в руках") : s.zone ? ": в рюкзаке" : ": на складе"));
       } else if (panel.mode) panel.open(panel.mode); else g.resume();
     }
 

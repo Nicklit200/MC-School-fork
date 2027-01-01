@@ -107,10 +107,13 @@ export const KIT = {
         },
       },
       {
-        id: "cord", name: "Верёвка", at: [-258, -74, 0], from: [0, 0.08], sound: "cloth", act: "rest",
+        id: "cord", name: "Верёвка", at: [212, -84, 0], from: [0, -0.08], sound: "cloth", act: "rest",
         draw(o) {
-          const q = o.own("_roll", [0, 0, 0]);
-          for (let i = 0; i < 3; i++) q.wire("plain", [0x6d7a45, 0x5a6638, 0x788650][i], Array.from({ length: 31 }, (_, k) => { const w = (k / 30) * 2 * P; return [(i - 1) * 0.009, cos(w) * (0.052 + i * 0.006), sin(w) * (0.046 + i * 0.006)]; }), 0.0062, 6);
+          const q = o.own("_roll", [-0.088, 0, 0]);
+          for (let i = 0; i < 3; i++) q.wire("plain", [0x6d7a45, 0x5a6638, 0x788650][i], Array.from({ length: 31 }, (_, k) => { const w = (k / 30) * 2 * P; return [(i - 1) * 0.009, -0.088 + cos(w) * (0.052 + i * 0.006), sin(w) * (0.046 + i * 0.006)]; }), 0.0062, 6);
+          // Its end is tied around the handle first.
+          const e = o.own("+tie", [-0.088, 0, 0]);
+          for (let i = 0; i < 2; i++) e.wire("plain", i ? 0x5a6638 : 0x6d7a45, Array.from({ length: 23 }, (_, k) => { const w = (k / 22) * 2 * P; return [-sin(w) * 0.0345, -0.0925 + i * 0.0085 + cos(w) * 0.0015, cos(w) * 0.0345]; }), 0.0052, 6);
         },
         then: { do: "wind", text: "Обмотайте рукоять", what: "rope", path: [[-0.082, 0], [0.066, 0]], r: [0.0335, 0.0335], turns: 4, thick: 0.0105, hex: 0x64713f },
       },
