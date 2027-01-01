@@ -166,7 +166,7 @@ export function createNote({ now = () => ({}), send, first }) {
     rec.start(10000);
     buzz(20);
     tone(740);
-    Object.assign(t, { stream: mic, rec, at: Date.now(), from: performance.now(), loud: 0, top: 0, whole: -1, trail: [[0, scene(g)]], first: picture(g) });
+    Object.assign(t, { stream: mic, rec, at: Date.now(), from: performance.now(), loud: 0, top: 0, heard: 0, whole: -1, trail: [[0, scene(g)]], first: picture(g) });
     const kept = (last = new Promise((r) => (t.safe = r)).then(() => { if (last === kept) last = null; }));
     try { t.save = JSON.stringify(g.s) || null; } catch { t.save = null; }
     t.tale = tale(g);
@@ -185,7 +185,8 @@ export function createNote({ now = () => ({}), send, first }) {
       if (!ac) return;
       t.source = ac.createMediaStreamSource(t.stream);
       t.ear = ac.createAnalyser();
-      t.ear.fftSize = 512;
+      // As long as from one beat to the next, so that nothing he says falls in between.
+      t.ear.fftSize = 4096;
       t.source.connect(t.ear);
       t.wave = new Uint8Array(t.ear.fftSize);
     } catch { t.ear = null; }
@@ -210,6 +211,7 @@ export function createNote({ now = () => ({}), send, first }) {
       t.still = sum ? 0 : (t.still || 0) + 1;
       const now = Math.sqrt(sum / t.wave.length);
       t.top = Math.max(t.top, now);
+      t.heard++;
       t.loud = Math.max(Math.min(1, now / 30), t.loud * 0.75);
       // Wider than his thumb, or he would not see it.
       ring.style.transform = t.still > 12 ? "" : "scale(" + (1.5 + t.loud).toFixed(2) + ")";
@@ -251,8 +253,9 @@ export function createNote({ now = () => ({}), send, first }) {
     if (!talk) { keep(); whisper(false); }
     try {
       const mime = t.rec.mimeType || t.parts[0]?.type || "audio/mp4", voice = new Blob(t.parts, { type: mime.split(";")[0] });
-      // Nothing was said. top: 0 where nobody could measure it, then it goes off all the same.
-      if (t.long < SHORT || !voice.size || (t.top > 0 && t.top < LOW)) return;
+      // Nothing was said: only where it has been measured all the time. Rather a silent note too many than one of his words lost.
+      const silent = t.top > 0 && t.top < LOW && t.heard > t.long * 8;
+      if (t.long < SHORT || !voice.size || silent) return;
       const pictures = (await Promise.all([t.first, t.last])).filter(Boolean);
       await box.add({ id: t.at + "-" + Math.random().toString(36).slice(2), at: t.at, mime, seconds: Math.round(t.long * 10) / 10, audio: await bytes(voice), info: finish(t.tale, { errors, fps: t.fps, trail: t.trail }), save: t.save, pictures: await Promise.all(pictures.map(bytes)) });
     } catch (e) { err("note: " + (e?.message || e)); } finally { t.safe?.(); }

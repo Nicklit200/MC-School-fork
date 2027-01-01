@@ -404,10 +404,13 @@ describe('Sever note: the sound of the game', () => {
     // Nobody has said anything: nothing goes off. Where nobody could measure it, it does.
     voice = (a) => { a.fill(128); a[3] = 129 }
     await down(); await settle(3000); await up(); expect(send).toHaveBeenCalledTimes(1)
+    // For two seconds nobody could measure anything, so what he said then must not be taken for silence.
+    desk.state = 'interrupted'; const sleep = desk.resume; desk.resume = vi.fn()
+    await down(); await settle(2000); desk.state = 'running'; desk.resume = sleep; await settle(1500); await up(); expect(send).toHaveBeenCalledTimes(2)
     voice = (a) => { a.fill(128) }
     await down(); await settle(3000)
     expect((document.querySelector('#note i') as HTMLElement).style.transform).toBe('')
-    await up(); expect(send).toHaveBeenCalledTimes(2)
+    await up(); expect(send).toHaveBeenCalledTimes(3)
     // When the microphone is let go the phone puts the sound to sleep once more.
     desk.state = 'interrupted'; await settle(62000); expect(desk.state).toBe('running')
     delete (window as any).AudioContext
