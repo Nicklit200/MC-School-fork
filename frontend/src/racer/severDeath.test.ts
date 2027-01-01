@@ -266,6 +266,8 @@ describe('Sever: dying in the game', () => {
     const { run } = g.runner
     for (let i = 0; i < 120; i++) g.runner.frame(DT)
     for (const f of run.near.slice(0, 2)) { f.state = 'down'; f.fell = f.z; run.killed.push(f.id) }
+    // Nobody is at his heels: then the card says something else.
+    for (const f of run.near) if (f.state !== 'down') f.z = run.m + 30
     g.runner.act('pause')
     expect([text('#run .slip')!.includes('Если повернуть назад, рюкзак цел, но убитые не в счёт.'), text('#run [data-run=quit]')]).toEqual([true, 'Повернуть назад'])
     // But this is no door out of his death: not out of a grip, and not when he is badly hurt.
