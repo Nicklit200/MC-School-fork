@@ -568,10 +568,12 @@ export function pose(r, { phase = 0, move = 0, crouch = 0, act = 0, idle = 0, un
     a.up.rotation.set((i ? s : -s) * 0.55 * move + 0.05 - crouch * 0.35, 0, (i ? 1 : -1) * (0.13 + breath));
     a.low.rotation.set(-0.32 - 0.42 * move - crouch * 0.4, 0, 0);
   });
+  // How far somebody is bent by himself says crowdkinds.js. His hands stay as high as they are, and he looks up at whom he comes for.
+  const bend = (undead && r.bend) || 0;
   if (undead) {
-    lean += 0.16;
-    r.arms[0].up.rotation.set(-1.15 + Math.sin(idle * 2.1) * 0.1, 0, -0.12);
-    r.arms[1].up.rotation.set(-1.32 + Math.cos(idle * 1.8) * 0.1, 0, 0.1);
+    lean += 0.16 + bend;
+    r.arms[0].up.rotation.set(-1.15 - bend * 0.7 + Math.sin(idle * 2.1) * 0.1, 0, -0.12);
+    r.arms[1].up.rotation.set(-1.32 - bend * 0.7 + Math.cos(idle * 1.8) * 0.1, 0, 0.1);
     r.head.rotation.z = Math.sin(idle * 1.3) * 0.16 + 0.1;
   }
   if (act > 0) {
@@ -598,7 +600,7 @@ export function pose(r, { phase = 0, move = 0, crouch = 0, act = 0, idle = 0, un
     r.arms[0].low.rotation.set(-0.3, 0, 0);
   }
   r.torso.rotation.set(lean, twist, 0);
-  r.head.rotation.x = -lean * 0.55;
+  r.head.rotation.x = -lean * 0.55 - bend * 0.3;
 }
 
 // The motorcycle and what belongs to it, see moto.js.

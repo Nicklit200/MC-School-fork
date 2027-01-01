@@ -1,0 +1,198 @@
+// What the common dead wear: whoever lived here before. One wardrobe for all of them: a jacket, a coat, a skirt, a cap are made once and painted
+// bright and grey, the colours come from crowd1.js. The body below all of it: dead.js. Garments are words of the slot body and have the colour
+// body, what lies on top of them (vest, apron, bag ...) has a slot and a colour of its own.
+import { clamp, mix, smooth } from "../tracer.js";
+import { blot, eight, half, over, point, stroke } from "./cage.js";
+import { PIECES as DEAD, both } from "./dead.js";
+import { bonesArm, bonesFoot, bonesHead, bonesLeg, bonesPants, bonesTrunk } from "./man.js";
+
+const { PI, abs, cos, floor, hypot, sin } = Math, D = PI / 180;
+const made = (id) => DEAD.find((p) => p.id === id), flat = (l) => l.map((r) => eight(r)), mirror = (rows) => rows.map((r) => r.map(([x, y, z]) => [-x, y, z]));
+const only = (name) => () => [[name, 1]], left = (f) => ([x, y, z]) => f([-x, y, z]);
+
+// ---------- what is there already ----------
+// Skin that looks out of what is made here, and the shirt below an open jacket: those of dead.js are worn with these words as well.
+const also = (id, ...on) => { const p = made(id); p.for = [...[p.for].flat(), ...on]; };
+also("gullet", "neck:bare"); also("ribs", "chest:bare"); also("bare-arm", "arms:bare"); also("bare-leg", "legs:skirt", "legs:shorts");
+// Below long sleeves nobody sees his arms: hands without them.
+for (const id of ["palm", "finger0", "finger1", "finger2", "finger3"]) also(id, "hands:sleeved");
+made("bare-forearm").for = ["skin:dead&hands:claw"];
+
+// ---------- where something lies ----------
+// A place on a cage: u counts its columns (0 is the middle of a back, 6 the middle in front, 9 the side of +x), y is how high, d how far above it.
+const lay = (R, u, y, d = 0) => {
+  const W = R[0].length, line = (i) => { const k = ((i % W) + W) % W; let j = 0; while (j < R.length - 2 && y > R[j + 1][k][1]) j++; const a = R[j][k], b = R[j + 1][k], t = clamp((y - a[1]) / (b[1] - a[1] || 1), -0.6, 1.6); return [mix(a[0], b[0], t), mix(a[2], b[2], t)]; };
+  const all = R[0].map((_, i) => line(i)), cx = all.reduce((s, p) => s + p[0], 0) / W, cz = all.reduce((s, p) => s + p[1], 0) / W, i = floor(u), a = line(i), b = line(i + 1), x = mix(a[0], b[0], u - i), z = mix(a[1], b[1], u - i), l = hypot(x - cx, z - cz) || 1;
+  return [x + ((x - cx) / l) * d, y, z + ((z - cz) / l) * d];
+};
+// Something that lies flat on it: rows of [y, its columns, how far above], and an edge that goes down to the cloth all around.
+const slab = (R, rows, d, sink = -0.004) => { const H = rows.length, W = rows[0][1].length, near = (v, n) => clamp(v, 0, n - 1); return Array.from({ length: H + 2 }, (_, j) => Array.from({ length: W + 2 }, (_, i) => { const [y, us, e = d] = rows[near(j - 1, H)], k = near(i - 1, W); return lay(R, us[k], y, j && i && j <= H && i <= W ? e[k] ?? e : sink); })); };
+// A band all around it, from y0 to y1, each of them a height or one for every column.
+const girdle = (R, y0, y1, d, sink = -0.004) => [[y0, sink], [y0, d], [y1, d], [y1, sink]].map(([y, e]) => R[0].map((_, i) => lay(R, i, y[i] ?? y, e)));
+// A ribbon along places [u, y] of it, so wide, upright or lying.
+const ribbon = (R, l, w, d, down = false) => [-1, 1].map((s) => l.map(([u, y, e = d]) => (down ? lay(R, u + s * w, y, e) : lay(R, u, y + s * w, e))));
+
+// ---------- whom it follows ----------
+// What hangs down over his legs goes with them, each side with its own leg and the middle with both: so no step cuts through a skirt.
+const bonesSkirt = ([x, y]) => { if (y > 0.985) return bonesTrunk([x, y]); const t = smooth(0.975, 0.78, y), k = smooth(0, 0.065, abs(x)); return abs(x) < 1e-6 ? [["hips", 1 - t], ["thigh", t / 2], ["thigh-", t / 2]] : [["hips", 1 - t * k], ["thigh", t * k]]; };
+
+// ---------- paint ----------
+const CLOTH = [0.93, 0.93, 0.92], OLD = [0.52, 0.42, 0.38], BLOOD = [0.34, 0.07, 0.06], DARK = [0.3, 0.28, 0.27];
+// Dirt from the ground upwards, and where he has bled.
+const wool = (p, dirt = 0, blood = 0) => over(over(CLOTH, OLD, clamp(0.45 * smooth(0.5, 0.1, p[1]) + dirt)), BLOOD, blood), plain = (v) => () => [v, v, v * 0.99];
+const rough = (i) => [0.4, 1, 0.1, 0.75, 0.3, 0.95, 0.2, 0.85, 0.5, 1, 0.15, 0.7][i % 12], rag = (r, long, seed = 0) => r.map(([x, y, z], i) => [x, y - long * rough(i + seed), z]);
+
+// ---------- jackets, closed ----------
+// Cut for somebody who has eaten: it hangs straight down from his shoulders. Without anything on it a sweater, with a collar, a hood, bands or a
+// belt everything else.
+const TOP = [
+  rag(half(0.905, [[0, 0.122], [0.062, 0.13], [0.136, 0.096], [0.17, 0.004], [0.148, -0.08], [0.064, -0.124], [0, -0.118]]), 0.03, 4),
+  half(1.0, [[0, 0.112], [0.06, 0.12], [0.128, 0.09], [0.158, 0.004], [0.138, -0.075], [0.061, -0.118], [0, -0.112]]),
+  half(1.14, [[0, 0.118], [0.061, 0.13], [0.132, 0.1], [0.16, 0.006], [0.144, -0.078], [0.065, -0.13], [0, -0.126]]),
+  half(1.3, [[0, 0.142], [0.064, 0.156], [0.142, 0.122], [0.18, 0.014], [0.168, -0.09], [0.074, -0.164], [0, -0.162]]),
+  half(1.42, [[0, 0.13], [0.062, 0.138], [0.14, 0.106], [0.19, 0.016], [0.177, -0.08], [0.076, -0.16], [0, -0.162]]),
+  half(1.484, [[0, 0.106], [0.054, 0.108], [0.118, 0.08], [0.158, 0.016], [0.146, -0.058], [0.07, -0.126], [0, -0.132]]),
+  half(1.52, [[0, 0.096, 1.502], [0.043, 0.092, 1.51], [0.074, 0.06], [0.092, 0.018], [0.084, -0.036], [0.047, -0.08], [0, -0.086]]),
+];
+const SLEEVE = flat([
+  [0.822, 0.212, 0.007, 0.036, 0.038, 0.041, 0.039], [0.872, 0.212, 0.006, 0.042, 0.045, 0.049, 0.045], [1.035, 0.212, 0.002, 0.046, 0.052, 0.056, 0.05], [1.082, 0.212, -0.001, 0.042, 0.048, 0.044, 0.058], [1.128, 0.212, 0, 0.046, 0.051, 0.057, 0.051],
+  [1.3, 0.212, 0.001, 0.053, 0.061, 0.066, 0.063], [1.376, 0.212, 0.002, 0.059, 0.07, 0.069, 0.067], [1.43, 0.197, 0.003, 0.055, 0.058, 0.061, 0.059],
+]).concat([point(8, [0.108, 1.482, 0])]);
+const SHORT = [rag(flat([[1.205, 0.212, 0.001, 0.056, 0.064, 0.068, 0.066]])[0], 0.035, 6), ...SLEEVE.slice(5)];
+const wear = (...l) => l.map((k) => "body:" + k), LONG = wear("hoodie", "track", "uniform", "blouse", "work", "suit", "coat");
+const jackets = [
+  { id: "top", for: wear("hoodie", "track", "uniform", "blouse", "gown", "tee"), size: [140, 110], soft: 0.32, rows: both(TOP), bones: bonesSkirt, tint: "body", paint: ({ p }) => wool(p, 0.5 * blot(p, [0.1, 1.0, 0.1], [0.12, 0.1, 0.2]), 0.85 * blot(p, [-0.06, 1.33, 0.13], [0.07, 0.14, 0.12])) },
+  { id: "sleeve", for: LONG, sides: true, size: [60, 110], soft: 0.28, rows: both(SLEEVE), bones: bonesArm, tint: "body", paint: ({ p, j }) => over(wool([0, 1, 0]), OLD, (j < 1 ? 0.45 : 0) + 0.3 * smooth(0.95, 0.85, p[1])) },
+  { id: "sleeve-short", for: wear("gown", "tee"), sides: true, size: [60, 50], soft: 0.3, rows: both(SHORT), bones: bonesArm, tint: "body", paint: ({ p }) => wool(p) },
+  // A collar that stands, open in front.
+  { id: "collar", for: wear("track", "uniform"), size: [90, 30], soft: 0.15, bones: bonesTrunk, tint: "trim", paint: plain(0.9), rows: both([half(1.5, [[0, 0.1, 1.478], [0.046, 0.1, 1.49], [0.08, 0.066, 1.5], [0.097, 0.018, 1.508], [0.089, -0.038, 1.51], [0.05, -0.084, 1.512], [0, -0.09, 1.513]]), half(1.55, [[0, 0.118, 1.5], [0.05, 0.116, 1.545], [0.085, 0.076, 1.556], [0.097, 0.018, 1.562], [0.088, -0.038, 1.566], [0.05, -0.084, 1.57], [0, -0.092, 1.572]]), half(1.54, [[0, 0.1, 1.496], [0.04, 0.1, 1.53], [0.066, 0.064], [0.074, 0.018], [0.068, -0.028], [0.038, -0.062], [0, -0.068]])]) },
+  { id: "zip", for: wear("track", "hoodie"), ring: false, away: [0, 1.2, 0], size: [8, 60], soft: 0, bones: bonesSkirt, paint: () => [0.1, 0.1, 0.1], rows: both([0.9, 1.0, 1.14, 1.3, 1.42, 1.484].map((y) => [-0.006, 0.006].map((x) => [x, y, lay(TOP, 6, y, 0.003)[2]]))) },
+  { id: "pocket", for: wear("hoodie"), ring: false, away: [0, 1, 0], size: [60, 30], soft: 0.1, bones: bonesSkirt, tint: "body", paint: plain(0.78), rows: both(slab(TOP, [[0.965, [4.6, 6, 7.4]], [1.03, [4.5, 6, 7.5]], [1.11, [5.05, 6, 6.95]]], 0.011)) },
+];
+
+// ---------- jackets and coats that are open ----------
+// Six points from the edge in front to the middle of the back, and before them one on his side: from the edge the lining goes back to there, so
+// nobody looks through between the jacket and him.
+const open = (rows) => rows.map(([y, l, long = 0]) => { const r = [...l.slice(1).reverse().map(([x, z, h = y]) => [-x, h, z]), ...l.slice(1).map(([x, z, h = y]) => [x, h, z])], n = l.length - 1, back = l[n], mid = [0, back[2] ?? y, back[1]], lin = ([x, z, h = y], s) => [s * x, h, z]; return rag([lin(l[0], -1), ...l.slice(1, n).map((p) => lin(p, -1)), mid, ...l.slice(1, n).reverse().map((p) => lin(p, 1)), lin(l[0], 1)], long, 2); });
+const OPEN = open([
+  [0.9, [[0.11, 0.05], [0.096, 0.13], [0.146, 0.1], [0.184, 0.004], [0.16, -0.086], [0.07, -0.134], [0, -0.13]], 0.04],
+  [1.03, [[0.1, 0.03], [0.09, 0.128], [0.138, 0.1], [0.172, 0.004], [0.151, -0.083], [0.068, -0.132], [0, -0.128]]],
+  [1.16, [[0.1, 0.03], [0.08, 0.138], [0.138, 0.11], [0.172, 0.008], [0.155, -0.088], [0.07, -0.146], [0, -0.144]]],
+  [1.3, [[0.1, 0.085], [0.07, 0.154], [0.142, 0.126], [0.186, 0.014], [0.174, -0.094], [0.076, -0.168], [0, -0.166]]],
+  [1.42, [[0.06, 0.1], [0.062, 0.137], [0.14, 0.11], [0.192, 0.016], [0.179, -0.082], [0.078, -0.162], [0, -0.164]]],
+  [1.486, [[0.045, 0.085], [0.054, 0.108], [0.118, 0.083], [0.16, 0.016], [0.148, -0.06], [0.071, -0.128], [0, -0.134]]],
+  [1.536, [[0.046, 0.07], [0.06, 0.096], [0.086, 0.066], [0.098, 0.018], [0.09, -0.042], [0.051, -0.088], [0, -0.096]]],
+]);
+// The long part of a coat, a little wider than the jacket it hangs on.
+const TAILS = open([
+  [0.45, [[0.12, 0.07], [0.118, 0.158], [0.188, 0.122], [0.238, 0], [0.208, -0.116], [0.094, -0.186], [0, -0.18]], 0.05],
+  [0.66, [[0.12, 0.07], [0.108, 0.152], [0.174, 0.118], [0.22, 0.002], [0.192, -0.106], [0.086, -0.168], [0, -0.164]]],
+  [0.84, [[0.12, 0.065], [0.1, 0.144], [0.162, 0.11], [0.204, 0.004], [0.177, -0.098], [0.079, -0.152], [0, -0.148]]],
+  [0.985, [[0.11, 0.05], [0.094, 0.134], [0.144, 0.104], [0.18, 0.004], [0.158, -0.088], [0.072, -0.137], [0, -0.133]]],
+]);
+const lining = ({ i, p }) => (i === 0 || i === 11 ? DARK : null) || wool(p, 0.5 * blot(p, [-0.12, 1.0, 0.1], [0.1, 0.1, 0.14]), 0.8 * blot(p, [0.12, 1.24, 0.12], [0.06, 0.1, 0.08]));
+const SHIRT = made("shirt").rows(0);
+const opened = [
+  { id: "open", for: wear("work", "suit", "coat"), ring: false, away: [0, 1.2, 0], size: [140, 110], soft: 0.3, rows: both(OPEN), bones: bonesSkirt, tint: "body", paint: lining },
+  { id: "tails", for: wear("coat"), ring: false, away: [0, 0.7, 0], size: [140, 80], soft: 0.3, rows: both(TAILS), bones: bonesSkirt, tint: "body", paint: lining },
+  { id: "lapel", for: wear("suit", "coat"), sides: true, ring: false, away: [0, 1.38, 0], size: [20, 50], soft: 0, bones: bonesTrunk, tint: "body", paint: plain(0.74), rows: both([[1.2, 0.078, 0.082], [1.35, 0.064, 0.118], [1.43, 0.058, 0.132], [1.455, 0.056, 0.1], [1.53, 0.056, 0.082]].map(([y, a, b]) => [[a - 0.004, y, lay(SHIRT, 7, y, 0.022)[2] + 0.006], [b, y + 0.006, lay(SHIRT, 7 + (b - 0.06) / 0.068, y, 0.022)[2]]])) },
+  // Of the shirt below it only what one sees.
+  { id: "front", for: wear("suit", "coat"), ring: false, away: [0, 1.2, -0.05], size: [70, 80], soft: 0.3, bones: bonesTrunk, tint: "under", paint: ({ p }) => wool(p, 0, 0.9 * blot(p, [0.03, 1.24, 0.13], [0.06, 0.13, 0.1])), rows: both([0.96, ...SHIRT.slice(1).map((r) => r[6][1])].map((y, j) => [3.4, 4, 5, 6, 7, 8, 8.6].map((u) => (j ? [lay(SHIRT, u, 0)[0] * 0, 0, 0] && lay(SHIRT, u, Math.min(y, 1.5)) : lay(SHIRT, u, 0.97, -0.02))))) },
+  { id: "tie", for: "tie:yes", ring: false, away: [0, 1.3, 0], size: [16, 60], soft: 0, bones: bonesTrunk, tint: "tie", paint: plain(0.92), rows: both([[1.1, 0.002, 0.03], [1.14, 0.03, 0.01], [1.3, 0.021, 0.006], [1.43, 0.014, 0], [1.455, 0.02, 0], [1.485, 0.018, 0]].map(([y, w, dx]) => [-1, 0, 1].map((s) => [dx * 1.6 + s * w, y, lay(SHIRT, 6, y, s ? 0.012 : 0.02)[2]]))) },
+];
+
+// ---------- skirts ----------
+const SKIRT = [
+  rag(half(0.55, [[0, 0.19], [0.09, 0.2], [0.194, 0.152], [0.238, 0.004], [0.21, -0.122], [0.092, -0.192], [0, -0.182]]), 0.07),
+  half(0.7, [[0, 0.17], [0.082, 0.18], [0.176, 0.136], [0.216, 0.004], [0.19, -0.108], [0.083, -0.17], [0, -0.162]]),
+  half(0.87, [[0, 0.148], [0.072, 0.157], [0.157, 0.118], [0.192, 0.004], [0.169, -0.094], [0.074, -0.148], [0, -0.141]]),
+  half(0.99, [[0, 0.124], [0.063, 0.132], [0.137, 0.1], [0.169, 0.004], [0.148, -0.081], [0.066, -0.127], [0, -0.121]]),
+  half(1.06, [[0, 0.113], [0.06, 0.121], [0.127, 0.093], [0.156, 0.005], [0.138, -0.076], [0.063, -0.122], [0, -0.117]]),
+];
+const skirts = [
+  { id: "skirt", for: "legs:skirt", size: [120, 80], soft: 0.3, rows: both(SKIRT), bones: bonesSkirt, tint: "legs", paint: ({ p }) => wool(p, 0.4 * smooth(0.64, 0.5, p[1]), 0.7 * blot(p, [0.12, 0.72, 0.16], [0.1, 0.13, 0.12])) },
+];
+
+// ---------- belts, vests ----------
+const belts = [
+  { id: "belt", for: "belt:yes", size: [90, 12], soft: 0.05, bones: bonesTrunk, tint: "belt", paint: plain(0.9), rows: both(girdle(TOP, 0.972, 1.018, 0.011)) },
+  { id: "belt-buckle", for: "belt:yes", ring: false, away: [0, 1, 0], size: [12, 12], soft: 0, bones: bonesTrunk, tint: "metal", paint: plain(0.95), rows: both(slab(TOP, [[0.974, [5.62, 6.38]], [1.016, [5.62, 6.38]]], 0.019)) },
+];
+// Without sleeves: in front and behind it reaches up to the neck, at the sides it ends below the arm.
+const EDGE = [1.45, 1.452, 1.42, 1.262, 1.385, 1.45, 1.446], brim = (i) => EDGE[i <= 6 ? 6 - i : i - 6], VEST = [[1.045, -0.004], [1.045, 0.02], [1.16, 0.021], [1.3, 0.022], [9, 0.016], [9, -0.006]].map(([y, d]) => TOP[0].map((_, i) => lay(TOP, i, Math.min(y, brim(i)), d)));
+const vests = [
+  { id: "vest", for: ["vest:plate", "vest:soft"], size: [140, 90], soft: 0.12, bones: bonesTrunk, tint: "vest", paint: ({ p, j }) => over(wool([0, 1, 0], 0.4 * smooth(1.14, 1.04, p[1])), DARK, j === 0 || j === 4 ? 0.5 : 0), rows: both(VEST) },
+  { id: "vest-strap", for: ["vest:plate", "vest:soft"], sides: true, ring: false, away: [0.1, 1.4, 0], size: [16, 40], soft: 0, bones: bonesTrunk, tint: "vest", paint: plain(0.82), rows: both([[1.43, 0.16], [1.478, 0.116], [1.51, 0.06], [1.528, 0.006], [1.514, -0.05], [1.48, -0.118], [1.42, -0.176]].map(([y, z]) => [[0.064, y + 0.004, z], [0.108, y - 0.006, z]])) },
+  { id: "pouches", for: "vest:plate", ring: false, away: [0, 1.1, 0], size: [90, 30], soft: 0, bones: bonesTrunk, tint: "pouch", paint: ({ v }) => over([0.92, 0.92, 0.9], [0.66, 0.66, 0.64], v > 0.62 ? 1 : 0), rows: both(slab(TOP, [1.062, 1.142, 1.16].map((y, k) => [y, [4.1, 5.3, 5.42, 6.58, 6.7, 7.9], k === 1 ? [0.056, 0.056, 0.022, 0.056, 0.056, 0.056].map((v, i) => (i === 2 || i === 3 ? 0.06 : v)) : 0.052]), 0.05)) },
+  // What shines of it in the dark: a field on the chest and a broader one between the shoulders.
+  { id: "patch", for: "vest:plate", ring: false, away: [0, 1.3, 0], size: [20, 10], soft: 0, bones: bonesTrunk, tint: "patch", paint: plain(1), deep: 0, rows: both(ribbon(VEST.slice(1, 5), [[4.3, 1.33], [5, 1.33], [5.6, 1.33]], 0.02, 0.006)) },
+  { id: "patch-back", for: "vest:plate", ring: false, away: [0, 1.3, 0], size: [40, 12], soft: 0, bones: bonesTrunk, tint: "patch", paint: plain(1), deep: 0, rows: both(ribbon(VEST.slice(1, 5), [[-1.6, 1.36], [-1, 1.36], [0, 1.36], [1, 1.36], [1.6, 1.36]], 0.024, 0.006)) },
+];
+
+// ---------- dungarees ----------
+const back = (x, y, u) => [x, y, lay(SHIRT, u, y, 0.012)[2]];
+const bib = [
+  // One corner has come off and hangs forward.
+  { id: "bib", for: "bib:yes", ring: false, away: [0, 1.1, 0], size: [90, 60], soft: 0.12, bones: bonesTrunk, tint: "legs", paint: ({ p }) => wool(p, 0.35 * blot(p, [0.02, 1.08, 0.1], [0.1, 0.06, 0.1]), 0.6 * blot(p, [-0.05, 1.2, 0.12], [0.05, 0.08, 0.1])), rows: both(slab(SHIRT, [[0.975, [3.6, 5, 6, 7, 8.4]], [1.1, [3.9, 5, 6, 7, 8.1]], [1.3, [4.55, 5, 6, 7, 7.45]]], 0.013).map((r, j) => (j < 3 ? r : r.map(([x, y, z], i) => (i > 4 ? [x + 0.01, y - 0.07, z + 0.034] : i === 4 ? [x, y - 0.02, z + 0.012] : [x, y, z]))))) },
+  { id: "bib-strap", for: "bib:yes", ring: false, away: [-0.06, 1.35, 0], size: [16, 80], soft: 0, bones: bonesTrunk, tint: "legs", paint: plain(0.8), rows: both([[-0.082, 1.285, 4.4], [-0.09, 1.42, 4.4]].map(([x, y, u]) => back(x, y, u)).concat([[-0.094, 1.493, 0.064], [-0.094, 1.522, 0.016], [-0.086, 1.506, -0.05]], [[-0.07, 1.42, 1], [-0.005, 1.24, 0], [0.066, 1.03, -1]].map(([x, y, u]) => back(x, y, u))).map(([x, y, z]) => [[x - 0.017, y, z], [x + 0.017, y + 0.003, z]])) },
+  { id: "bib-strap-loose", for: "bib:yes", ring: false, away: [0.06, 1.2, 0], size: [12, 50], soft: 0, bones: bonesTrunk, tint: "legs", paint: plain(0.8), rows: both([[0.066, 1.02, -1], [0.092, 1.1, -1.3], [0.1, 1.2, -1.5], [0.112, 1.12, -1.7], [0.13, 1.0, -2]].map(([x, y, u], i) => back(x, y, u).map((v, c) => (c === 2 ? v - (i > 2 ? 0.022 : 0) : v))).map(([x, y, z]) => [[x - 0.015, y, z], [x + 0.015, y, z]])) },
+];
+
+// ---------- trousers, shoes ----------
+const PANTS = made("pants").rows(0), SHIN = mirror(made("pants-long").rows(0)), stripe = (R, ys, d) => ribbon(R, ys.map((y) => [5.5, y]), 0.34, d, true);
+const legs = [
+  // Two whole legs, for whoever has had boots on.
+  { id: "pants-whole", for: "legs:whole", sides: true, size: [80, 90], soft: 0.3, rows: both(SHIN), bones: bonesPants, tint: "legs", paint: ({ p }) => wool(p) },
+  { id: "pants-stripe", for: "stripe:yes", sides: true, ring: false, away: [0.095, 0.8, 0], size: [10, 50], soft: 0, rows: both(stripe(PANTS, [0.61, 0.75, 0.82, 0.91, 0.99], 0.004)), bones: bonesPants, tint: "trim", paint: plain(0.95) },
+  { id: "pants-stripe-low", for: "stripe:yes", ring: false, away: [-0.095, 0.3, 0], size: [10, 50], soft: 0, rows: both(mirror(stripe(SHIN, [0.1, 0.3, 0.42, 0.475, 0.61], 0.004))), bones: left(bonesPants), tint: "trim", paint: plain(0.95) },
+  { id: "sleeve-stripe", for: "stripe:yes", sides: true, ring: false, away: [0.212, 1.1, 0], size: [10, 60], soft: 0, rows: both(stripe(SLEEVE, [0.85, 1.035, 1.082, 1.128, 1.3, 1.376, 1.43], 0.004)), bones: bonesArm, tint: "trim", paint: plain(0.95) },
+  { id: "shaft", for: "feet:shaft", sides: true, size: [60, 50], soft: 0.15, rows: both(flat([[0.1, 0.095, -0.004, 0.042, 0.045, 0.05, 0.056], [0.2, 0.095, -0.006, 0.046, 0.05, 0.052, 0.064], [0.29, 0.095, -0.008, 0.055, 0.06, 0.06, 0.074], [0.288, 0.095, -0.008, 0.045, 0.05, 0.05, 0.062]])), bones: bonesLeg, tint: "feet", paint: ({ j, p }) => over(wool(p), DARK, j > 1 ? 0.6 : 0) },
+];
+// The trousers of dead.js go with them from the knee upwards.
+made("pants").for = ["legs:pants", "legs:whole"];
+
+// ---------- on his head ----------
+// Around it: how high in front and behind, how far to the side, to the front and to the back.
+const TURN = [0, 30, 60, 90, 120, 150, 180].map((a) => a * D), lap = (front, rear, x, f, b) => half(front, TURN.map((a) => [sin(a) * x, cos(a) * (cos(a) > 0 ? f : b), mix(front, rear, (1 - cos(a)) / 2)]));
+const askew = (rows, a) => rows.map((r) => r.map(([x, y, z]) => [x * cos(a) + (z - 0.02) * sin(a), y, 0.02 + (z - 0.02) * cos(a) - x * sin(a)]));
+const head = (id, on, rows, tint, paint, more = {}) => ({ id, for: on, size: [90, 60], soft: 0.14, rows: () => rows, bones: bonesHead, tint, paint, reach: 0.05, ...more });
+// Six points from deep inside over the rim to the middle of the back. Above his brow it closes and hangs forward: his face lies in the dark.
+const HOOD = open([
+  [1.46, [[0.03, 0.07], [0.056, 0.116], [0.112, 0.09], [0.158, 0.012], [0.122, -0.096], [0.06, -0.158], [0, -0.168]].map(([x, z], i) => [x, z, [1.48, 1.484, 1.468, 1.47, 1.452, 1.43, 1.415][i]])],
+  [1.54, [[0.036, 0.06], [0.064, 0.118], [0.096, 0.08], [0.108, 0.01], [0.086, -0.078], [0.046, -0.122], [0, -0.132]]],
+  [1.61, [[0.058, 0.05], [0.084, 0.112], [0.104, 0.066], [0.112, 0], [0.092, -0.08], [0.05, -0.122], [0, -0.134]]],
+  [1.69, [[0.072, 0.05], [0.086, 0.134], [0.104, 0.076], [0.112, 0], [0.094, -0.086], [0.052, -0.132], [0, -0.146]]],
+  [1.75, [[0.05, 0.09], [0.056, 0.164], [0.092, 0.09], [0.1, 0.002], [0.084, -0.08], [0.048, -0.128], [0, -0.148]]],
+  [1.8, [[0.01, 0.1], [0.016, 0.176], [0.054, 0.096], [0.062, 0.004], [0.052, -0.062], [0.034, -0.1], [0, -0.136]].map(([x, z], i) => [x, z, [1.76, 1.772, 1.806, 1.812, 1.808, 1.798, 1.79][i]])],
+  [1.82, [[0, 0.1, 1.76], [0, 0.178, 1.778], [0, 0.1, 1.826], [0, 0.01, 1.838], [0, -0.05, 1.832], [0, -0.09, 1.82], [0, -0.13, 1.802]]],
+]);
+const bonesHood = ([, y]) => { const t = smooth(1.48, 1.6, y); return [["torso", 1 - t], ["head", t]]; };
+const CAP = [lap(1.708, 1.672, 0.08, 0.134, 0.084), lap(1.702, 1.666, 0.09, 0.147, 0.097), lap(1.75, 1.726, 0.091, 0.14, 0.098), lap(1.79, 1.782, 0.07, 0.102, 0.08), lap(1.811, 1.809, 0.034, 0.048, 0.042), point(12, [0, 1.817, 0.004])];
+// The cap of an officer: a stiff band and above it a plate that stands out all around.
+const PEAK = [lap(1.702, 1.672, 0.084, 0.136, 0.088), lap(1.7, 1.67, 0.091, 0.147, 0.097), lap(1.74, 1.716, 0.092, 0.146, 0.098), lap(1.79, 1.766, 0.128, 0.176, 0.132), lap(1.808, 1.782, 0.122, 0.166, 0.126), point(12, [0, 1.816, 0.014])];
+const VISOR = [[[-0.084, 1.694, 0.052], [-0.054, 1.704, 0.118], [0, 1.708, 0.143], [0.054, 1.704, 0.118], [0.084, 1.694, 0.052]], [[-0.088, 1.67, 0.078], [-0.064, 1.68, 0.18], [0, 1.688, 0.22], [0.064, 1.68, 0.18], [0.088, 1.67, 0.078]]], visor = [...VISOR, ...VISOR.map((r) => r.map(([x, y, z]) => [x * 0.98, y - 0.009, z - 0.003])).reverse()];
+// Straw: its brim is broken, one piece is gone and another one hangs down.
+const RIM = [[0.225, -0.012], [0.232, -0.024], [0.225, 0.004], [0.235, 0.012], [0.246, -0.02], [0.228, -0.062], [0.215, -0.03], [0.14, 0.004], [0.232, 0.018], [0.246, 0.01], [0.236, -0.026], [0.222, -0.02]], brimmed = (dy, k = 1) => RIM.map(([r, y], i) => { const a = (180 - 30 * i) * D; return [-sin(a) * r * k, 1.716 + y + dy, 0.022 + cos(a) * r * k]; });
+const STRAW = [lap(1.712, 1.7, 0.082, 0.136, 0.086), brimmed(-0.006), brimmed(0.004), lap(1.724, 1.712, 0.094, 0.148, 0.1), lap(1.748, 1.736, 0.09, 0.14, 0.096), lap(1.806, 1.8, 0.07, 0.108, 0.074), lap(1.792, 1.794, 0.03, 0.05, 0.03), point(12, [0, 1.79, 0.01])];
+const HELMET = [half(1.7, [[0, 0.13, 1.71], [0.05, 0.118, 1.702], [0.085, 0.06, 1.664], [0.095, 0, 1.646], [0.086, -0.055, 1.632], [0.05, -0.09, 1.624], [0, -0.098, 1.62]]), half(1.7, [[0, 0.162, 1.7], [0.06, 0.142, 1.694], [0.106, 0.068, 1.656], [0.117, 0, 1.638], [0.105, -0.064, 1.624], [0.06, -0.108, 1.616], [0, -0.12, 1.612]]), lap(1.752, 1.724, 0.11, 0.146, 0.116), lap(1.8, 1.79, 0.09, 0.114, 0.096), lap(1.828, 1.826, 0.046, 0.058, 0.05), point(12, [0, 1.837, 0.004])];
+const heads = [
+  head("hood", "head:hood", HOOD, "body", ({ i, p }) => (i === 0 || i === 11 ? DARK.map((v) => v * 0.5) : wool(p, 0.4 * blot(p, [-0.08, 1.74, -0.06], [0.08, 0.07, 0.1]))), { ring: false, away: [0, 1.66, 0], size: [120, 90], bones: bonesHood, soft: 0.26 }),
+  head("cap", "head:cap", askew(CAP, 0.3), "head", ({ p }) => wool([0, 1, 0], 0.5 * blot(p, [-0.05, 1.75, 0.08], [0.06, 0.05, 0.08]))),
+  head("cap-visor", "head:cap", askew(visor, 0.3), "brim", ({ j }) => over(CLOTH, DARK, j ? 0.6 : 0), { ring: false, away: [0, 1.69, 0.1], size: [50, 30] }),
+  head("peak", "head:peak", PEAK, "head", ({ j }) => (j < 2 ? [0.42, 0.42, 0.42] : j < 3 ? [0.8, 0.8, 0.8] : CLOTH)),
+  head("peak-visor", "head:peak", visor, "brim", ({ j }) => over(CLOTH, DARK, j ? 0.6 : 0), { ring: false, away: [0, 1.69, 0.1], size: [50, 30] }),
+  head("peak-badge", "head:peak", [[1.728, 0.014, 0.151], [1.752, 0.02, 0.158], [1.772, 0.012, 0.168]].map(([y, w, z]) => [[-w, y, z - 0.004], [0, y, z + 0.004], [w, y, z - 0.004]]), "metal", plain(1), { ring: false, away: [0, 1.74, 0], size: [10, 12], soft: 0, deep: 0 }),
+  head("straw", "head:straw", STRAW, "head", ({ j, p }) => (j === 3 ? [0.42, 0.26, 0.2] : over([0.95, 0.94, 0.9], [0.62, 0.52, 0.4], j < 1 ? 0.8 : 0.5 * blot(p, [0.1, 1.72, -0.1], [0.12, 0.05, 0.1]))), { size: [120, 90], soft: 0.08 }),
+  head("helmet", "head:helmet", HELMET, "head", ({ j }) => (j < 2 ? [0.6, 0.6, 0.6] : CLOTH), { size: [90, 70] }),
+  // A band of cloth over the hair.
+  head("sweatband", "band:yes", [[1.69, 0.082, 0.138, 0.088], [1.692, 0.088, 0.147, 0.094], [1.732, 0.085, 0.138, 0.092], [1.734, 0.076, 0.124, 0.08]].map(([y, x, f, b]) => lap(y, y - 0.014, x, f, b)), "trim", plain(0.95), { size: [90, 14], deep: 0.3 }),
+];
+
+// ---------- hair below a hat ----------
+const UNDER = ["cap", "peak", "straw", "helmet", "hardhat"], below = (k) => UNDER.map((h) => "hair:" + k + "&head:" + h), lower = (id, top) => made(id).rows(0).slice(0, 3).map((r) => r.map(([x, y, z]) => [x * 0.97, Math.min(y, top), z > 0.07 ? Math.min(z, 0.1) : z * 0.97]));
+const tufts = [
+  { ...made("locks-short"), id: "tufts-short", for: below("short"), size: [90, 30], rows: () => lower("locks-short", 1.7) },
+  { ...made("locks-long"), id: "tufts-long", for: below("long"), size: [90, 70], rows: () => lower("locks-long", 1.7) },
+];
+
+export const PIECES = [...jackets, ...opened, ...skirts, ...belts, ...vests, ...bib, ...legs, ...heads, ...tufts].map((p) => ({ deep: 0.75, ...p }));
