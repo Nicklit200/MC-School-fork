@@ -19,6 +19,7 @@ import { isWild } from "./atlas.js";
 import { weather } from "./weather.js";
 import { createGrid } from "./grid.js";
 import { ROOMS, boxOf, doorAt } from "./rooms.js";
+import { SEATS, TOPS, pair, seatsOf } from "./seats.js";
 
 const P = Math.PI;
 const ROUND = new Set(["round", "parasol", "stool", "barstool", "barrel", "biobarrel", "cask", "stump", "well", "tires", "fountain", "silo", "carousel", "bucket", "milkcan", "bin", "ficus", "hydrant"]);
@@ -67,7 +68,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
     return y ?? W.houses.find((h) => h.l === l)?.y ?? 0;
   };
   const W = {
-    zone, edge: E, half, batch, root, deep, walls, openings, movers, stirs, junk, grid: grid2, state, cars: [], beds: [], houses: [], rooms: [], doors: [], stairs: [], pits: [], chart: [], finds: [], spawns: [], nodes: [], parts: 1, l: 0, level: null, inside: null, floorAt,
+    zone, edge: E, half, batch, root, deep, walls, openings, movers, stirs, junk, grid: grid2, state, cars: [], beds: [], seats: [], tops: [], houses: [], rooms: [], doors: [], stairs: [], pits: [], chart: [], finds: [], spawns: [], nodes: [], parts: 1, l: 0, level: null, inside: null, floorAt,
     part() { if (draw) return 0; if (W.parts > PARTS) throw new Error("Too many walls and rooms"); return W.parts++; },
     roomAt: (x, z, l = W.l) => W.rooms.find((R) => R.l === l && x > R.r[0] && x < R.r[2] && z > R.r[1] && z < R.r[3]) || null,
     // Places a thing: turn 0 looks south, a quarter turn looks east.
@@ -99,6 +100,8 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
       batch.bare = false;
       // What is round stops him as a round thing: its corners would be there and not to be seen.
       if (w && o.solid !== 0) W.solids.push({ x, z, hw, hd, turn, h, tall: h > 1.3, name, ...(ROUND.has(name) && hw === hd ? { round: hw, test: (X, Z, m) => Math.hypot(X - x, Z - z) < hw + m } : {}) });
+      // Where one can sit, and the tables before which one does, see seats.js. What hangs over his head is for nobody.
+      if (!(o.lift > 0.6)) { if (SEATS[name] && o.seat !== 0) W.seat(name, x, z, turn, o); if (TOPS[name]) { const [y, a = 9, b = 9] = TOPS[name]; W.tops.push({ x, z, y, turn, l: W.l, hw: Math.min(a, hw), hd: Math.min(b, hd), ...(ROUND.has(name) ? { r: hw } : {}) }); } }
       // Where somebody can lie, for knocker.js: along its own x, his head at the left end.
       if (name === "mattress") W.beds.push([x, z, turn - Math.PI / 2]);
       if (find) stock(W, find, name, x, z, turn, o, R, [hw * 2, hd * 2], lift, 0);
@@ -111,6 +114,8 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
     pack(x, z, kinds, r = 2.4, o = {}) { kinds.forEach((k, i) => { const a = i * 2.4 + x, d = i ? r * (0.4 + (i % 3) * 0.3) : 0; W.foe(k, x + Math.cos(a) * d, z + Math.sin(a) * d, o); }); },
     node(t, x, z, o = {}) { W.nodes.push({ t, x, z, ...o }); },
     draw: (name, b, o = {}) => ALL[name][3](b, o, W),
+    // Somebody can sit here, on something that is drawn elsewhere.
+    seat(name, x, z, turn = 0, o = {}) { W.seats.push(...seatsOf(name, x, z, turn, o, W.l)); },
     rock(x, z, s, hex = kit.pick([0xc0b8b0, 0xa8a29a, 0xd0c8bc])) { batch.at(x, z, rand() * 6).shade(s * 1.3, s * 1.1, 0.5).geo("rock", hex, stone(), 0, s * 0.18, 0, [s, s * 0.62, s * 0.85], 0, 0, 0, 1.4); if (s > 0.5) W.solids.push({ x, z, hw: s * 0.75, hd: s * 0.65, turn: 0 }); },
     // A rail beside or across a flight of stairs: `u` to the right, `v` up the stairs.
     post2(f, u, v, hu, hv) { W.solids.push({ x: f.x0 - f.dz * u + f.dx * v, z: f.z0 + f.dx * u + f.dz * v, hw: f.dz ? hu : hv, hd: f.dz ? hv : hu, turn: 0 }); },
@@ -181,6 +186,7 @@ export function createPlace(zone, { root: scene, walls, openings, mood, state, a
   if (draw) { draw(W); batch.build(root, deep); return { root, W }; }
   const paint = brush(half);
   plan.build(W, paint);
+  pair(W.seats, W.tops);
   grade(W, "tier");
   for (const d of W.doors) if (d.lock && d.lock !== "yard") bolt(W, d);
   const free = grid(W);

@@ -26,6 +26,8 @@ import { corners, haul } from "./haul.js";
 import { mist } from "./mist.js";
 import { solidsOf } from "./storeplan.js";
 import { createStoreroom } from "./storeroom.js";
+import { seatsOf } from "./seats.js";
+import { SEATS as BENCHES, SIT } from "./pot.js";
 import { villager } from "./homes.js";
 import { deskOf, inYard, park, partsOf, berthOf } from "./bay.js";
 import { resting } from "./mounts.js";
@@ -322,6 +324,7 @@ export function createWorld(scene, s, arrive) {
     // The storehouse is drawn by storeroom.js: here is what stops him there, and what his hand means before every part of it.
     for (const q of solidsOf(s.estate?.store)) Object.assign(add(q.main ? "chest" : "stand", q.x, q.z, 0, { store: "chest", tab: q.tab, name: q.name, sign: q.sign, body: new T.Group() }), { hw: q.hw, hd: q.hd, r: 0 });
     add("sofa", ...PLACED.sofa);
+    place.W.seats.push(...seatsOf("sofa", ...PLACED.sofa, { w: 1.7 }));
     // It stands in the corner, its legs reach to the walls.
     Object.assign(add("board", ...PLACED.board, { body: new T.Group(), r: 0 }), { hw: 0.36, hd: 0.34 });
     add("truck", ...CRASH, { store: "truck", name: "«Гром»", wide: 2.84826, body: car(shape(s)) });
@@ -395,6 +398,8 @@ export function createWorld(scene, s, arrive) {
   if (!zone) park(s);
   if (!zone) for (const b of s.built) if (BUILDS[b.t]) add(b.t, b.x, b.z, b.rot, { built: b, ...looks(b), ...(b.loose ? {} : lodge(b.t)), ...(b.t === "field" ? { fill: seen(b) } : {}), store: b.store ? b : null, name: b.store ? BUILDS[b.t].name : undefined });
   if (!zone) for (const o of objects) if (o.hid && isShelf(o.built)) { o.r = 0; delete o.hw; delete o.hd; delete o.parts; delete o.desk; }
+  // At the common table he can sit down as well as they do, see pot.js.
+  for (const o of zone ? [] : objects) if (o.t === "pot") { const c = Math.cos(o.rot), n = Math.sin(o.rot); place.W.seats.push(...BENCHES.map((q, i) => ({ t: "seat", kind: "pot", i, l: 0, x: o.x + q.x * c + q.z * n, z: o.z + q.z * c - q.x * n, y: SIT, dir: o.rot + q.face, top: 0.735, edge: 0.38 }))); }
   const store = zone ? null : createStoreroom({ s, W: place?.W, root, level: s.estate?.store || 0 });
   if (!zone) for (const k of Object.keys(s.folk)) {
     // Everybody has a chamber in his own wing, or a sleeping bag by the fire. It is drawn with the house: here is only its place.

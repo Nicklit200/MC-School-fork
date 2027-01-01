@@ -113,10 +113,10 @@ function court(c) {
 function camp(c) {
   const { W, b, st, stage, put } = c, [fx, fz] = FIRE;
   // Something to sit on: two logs, later benches in a half circle, open towards the door of the house.
-  if (stage < 3) for (const [a, l] of [[2.4, 1.9], [4.1, 1.7]]) { const x = fx + Math.sin(a) * 2.1, z = fz + Math.cos(a) * 2.1; b.at(x, z, a).rod("bark", 0xe0b494, -l / 2, 0.2, 0, l / 2, 0.2, 0, 0.2, 9); for (const s of [-1, 1]) b.cyl("plain", 0xeac890, s * (l / 2 + 0.004), 0.2, 0, 0.18, 0.012, 9, 0.18, 0, 0, E); W.solids.push({ x, z, hw: l / 2, hd: 0.2, turn: a }); }
+  if (stage < 3) for (const [a, l] of [[2.4, 1.9], [4.1, 1.7]]) { const x = fx + Math.sin(a) * 2.1, z = fz + Math.cos(a) * 2.1; b.at(x, z, a).rod("bark", 0xe0b494, -l / 2, 0.2, 0, l / 2, 0.2, 0, 0.2, 9); for (const s of [-1, 1]) b.cyl("plain", 0xeac890, s * (l / 2 + 0.004), 0.2, 0, 0.18, 0.012, 9, 0.18, 0, 0, E); W.solids.push({ x, z, hw: l / 2, hd: 0.2, turn: a }); W.seat("log", x, z, a + P, { l }); }
   else {
     for (let i = 0; i < 26; i++) { const a = (i / 26) * P * 2; b.at(fx + Math.sin(a) * 1.18, fz + Math.cos(a) * 1.18, a).box("rock", pick(STONE), 0, -0.02, 0, 0.27, 0.13, 0.2); }
-    for (const a of [1.35, 3.05, 4.3]) { const x = fx + Math.sin(a) * 2.3, z = fz + Math.cos(a) * 2.3; b.at(x, z, a).box("grain", 0xc08c58, 0, 0.36, 0, 1.75, 0.09, 0.44); for (const s of [-1, 1]) b.box("rock", 0xc8c0b4, s * 0.62, 0, 0, 0.26, 0.36, 0.4); W.solids.push({ x, z, hw: 0.88, hd: 0.22, turn: a }); }
+    for (const a of [1.35, 3.05, 4.3]) { const x = fx + Math.sin(a) * 2.3, z = fz + Math.cos(a) * 2.3; b.at(x, z, a).box("grain", 0xc08c58, 0, 0.36, 0, 1.75, 0.09, 0.44); for (const s of [-1, 1]) b.box("rock", 0xc8c0b4, s * 0.62, 0, 0, 0.26, 0.36, 0.4); W.solids.push({ x, z, hw: 0.88, hd: 0.22, turn: a }); W.seat("plank", x, z, a + P, { l: 1.75 }); }
   }
   // Lights on strings over it.
   if (stage > 3) {
@@ -148,7 +148,7 @@ function garden(c) {
   if (stage > 0) W.solids.push({ x: -7.4, z: 12.2, hw: 0.24, hd: 0.24, turn: 0 }); if (stage > 1) W.solids.push(stage > 2 ? round(...RED, 0.86) : { x: RED[0], z: RED[1], hw: 0.24, hd: 0.24, turn: 0 });
   if (stage > 2) {
     // Round the tree a bench, and beds in the lawn.
-    for (let i = 0; i < 6; i++) { const a = (i * P) / 3; b.at(RED[0] + Math.sin(a) * 0.72, RED[1] + Math.cos(a) * 0.72, a).box("wood", 0xc89868, 0, 0.36, 0, 0.8, 0.06, 0.3).box("wood", 0x9a7450, 0, 0, 0, 0.07, 0.36, 0.2); }
+    for (let i = 0; i < 6; i++) { const a = (i * P) / 3; b.at(RED[0] + Math.sin(a) * 0.72, RED[1] + Math.cos(a) * 0.72, a).box("wood", 0xc89868, 0, 0.36, 0, 0.8, 0.06, 0.3).box("wood", 0x9a7450, 0, 0, 0, 0.07, 0.36, 0.2); W.seat("plank", RED[0] + Math.sin(a) * 0.74, RED[1] + Math.cos(a) * 0.74, a, { l: 0.8 }); }
     for (const [x, z, r] of [[-4.1, 13.4, 1.15], [5.4, 11.6, 1.05]]) {
       for (let i = 0; i < 16; i++) { const a = (i / 16) * P * 2; b.at(x + Math.sin(a) * r, z + Math.cos(a) * r, a).box("rock", pick(STONE), 0, -0.03, 0, 0.42, 0.18, 0.2); }
       b.at(x, z).cyl("dirt", 0x9a8878, 0, 0, 0, r * 0.95, 0.09, 16);
