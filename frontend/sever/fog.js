@@ -16,6 +16,7 @@ import { rock, things } from "./roadside/things.js";
 import { LIGHT, SOFT } from "./ramming.js";
 import { createRide } from "./chaseview.js";
 import { createGrasp } from "./grasp.js";
+import { createBehind } from "./behind.js";
 
 const P = Math.PI, { sin } = Math, AIR = 0xaebcb4, WARM = new T.Color(0xffc77a), EYE = 1.65;
 const pick = (l) => l[Math.floor(rand() * l.length)], wob = (n) => (rand() - 0.5) * n;
@@ -139,7 +140,7 @@ function hand(gun) {
 const SAME = 41;
 // by: what he rides, see feelOf(). hung: what hangs on his motorcycle. car: how «Гром» looks and what hangs on it, { look, kit }, when it is that. play: for what can be
 // heard inside of it. steel: which knife he has. ridden: how it feels when he rides and they are after him, see chase.js: the way is narrower then, and chaseview.js draws them.
-export function createFog({ road, by = "", back = false, gun = null, quiet = false, mild = false, steady = false, car = null, hung = null, ridden = null, steel = "knife", play = () => {} }) {
+export function createFog({ road, by = "", back = false, gun = null, quiet = false, mild = false, steady = false, car = null, hung = null, ridden = null, steel = "knife", figure = null, grade = 0, play = () => {} }) {
   if (ridden) road = { ...road, side: ridden.side + 1.5 };
   let feel = ridden || feelOf(road, by, car?.kit || hung), BLIND = feel.appear * (ridden ? 1.5 : 2.1), dash = null;
   const side = SIDES[road.id], FOG = side.air ?? AIR, thick = 1.27 / feel.appear, rides = feel !== RUN, engine = !!feel.engine;
@@ -243,6 +244,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
   // Whoever has got him holds him like this.
   const grasp = createGrasp(cam, steady), ride = ridden ? createRide({ scene, cam, feel, soft, bike, grasp, steady, mild, play }) : null;
 
+  const out = rides && figure ? createBehind({ scene, by: feel.car ? "grom" : engine ? "moto" : "bike", figure, grade, kit: hung || {}, steady }) : null;
   // The grass he runs through, and everybody who comes out of the fog.
   const lawn = turf(road, { mild, back, deep: Math.min(64, feel.appear * 1.4) });
   scene.add(lawn.mesh);
@@ -433,6 +435,7 @@ export function createFog({ road, by = "", back = false, gun = null, quiet = fal
       left.visible = false;
       if (grasp.dead) blade.visible = right.visible = false;
     }
+    if (out) { out.move(run, dt, cam, dash ? dash.body.position.z : z, clock, shake); if (bike) bike.all.visible = false; left.visible = right.visible = false; far.position.set(cam.position.x * 0.94, 0, cam.position.z); }
     mob?.move(run, dt, clock);
     lost?.move(run, dt, { left, right, busy: !!dash || !!dead || !!run.held || fallen > 0.4 });
   }

@@ -345,7 +345,7 @@ export function createRide({ scene, cam, feel, soft, bike, grasp, steady = false
     g.rotation.copy(EU);
   }
   // In front of him they are in the large picture, behind him only in the mirror. Whoever lies on the ground looks back at all of them.
-  function layer(b, dz) { const q = looks || b.f.do === "pin" ? FRONT | BACK : dz > 1.6 ? FRONT : dz < -0.5 ? BACK : FRONT | BACK; if (b.mask === q) return; b.mask = q; for (const o of b.parts) o.layers.mask = q; }
+  function layer(b, dz) { const q = true || looks || b.f.do === "pin" ? FRONT | BACK : dz > 1.6 ? FRONT : dz < -0.5 ? BACK : FRONT | BACK; if (b.mask === q) return; b.mask = q; for (const o of b.parts) o.layers.mask = q; }
   // In the fog everything gets pale, but they stay dark shapes in it for longer: whoever looks ahead sees in time that somebody stands there.
   const darker = new Map(), dark = (m) => {
     if (!darker.has(m)) {
