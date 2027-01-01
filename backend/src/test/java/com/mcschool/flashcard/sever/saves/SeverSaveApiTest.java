@@ -46,7 +46,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -62,6 +62,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.json.JsonCompareMode;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.ObjectMapper;
@@ -79,18 +80,21 @@ class SeverSaveApiTest {
     private static final Instant AT = Instant.parse("2027-01-01T12:00:00.250Z");
     private static final Info INFO = new Info("Артур", 7, "Мастерская");
     private static final Seen SEEN = new Seen(4, AT, INFO);
-    private static final AtomicInteger ADDRESS = new AtomicInteger();
 
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper json;
     @MockitoBean private SeverSaveService saves;
     @MockitoBean private JwtService jwt;
     @MockitoBean private UserRepository users;
-    /** The limits are counted by address and the tests share them, so each test is another visitor. */
-    private final String address = "203.0.113." + ADDRESS.incrementAndGet();
+    @Autowired private SeverSaveLimiter limiter;
 
+    /** The tests share the limits. Each of them has a day of its own. */
+    @BeforeEach
+    void anotherDay() { ((Map<?, ?>) ReflectionTestUtils.getField(limiter, "counts")).clear(); }
+
+    /** Behind the proxies every visitor may have the same address, so here they all have it. */
     private MockHttpServletRequestBuilder ask(String route, Object body) {
-        return post(PATH + route).header("X-Forwarded-For", address + ", 10.0.0.1").contentType(MediaType.APPLICATION_JSON)
+        return post(PATH + route).header("X-Forwarded-For", "203.0.113.7, 10.0.0.1").contentType(MediaType.APPLICATION_JSON)
                 .content(body instanceof String text ? text : json.writeValueAsString(body));
     }
 
@@ -100,7 +104,11 @@ class SeverSaveApiTest {
         return body;
     }
 
-    private static Cookie cookie(String code) { return new Cookie("sever_save", code); }
+    /** As a browser brings it back: the code and the seal behind it. */
+    private static Cookie cookie(String code) { return new Cookie("sever_save", code.isEmpty() ? "" : SeverSaveCode.sealed(code)); }
+
+    /** Somebody has written it himself. */
+    private static Cookie made(String value) { return new Cookie("sever_save", value); }
 
     private static UsernamePasswordAuthenticationToken account(UUID id, Role role) {
         return UsernamePasswordAuthenticationToken.authenticated(new AuthenticatedUser(id, null, role), null,
@@ -132,7 +140,7 @@ class SeverSaveApiTest {
                 .andExpect(header().string("Cache-Control", containsString("no-store")))
                 .andExpect(result -> {
                     Cookie set = result.getResponse().getCookie("sever_save");
-                    assertThat(set.getValue()).isEqualTo(CODE);
+                    assertThat(set.getValue()).matches(CODE + "\\.[0-9a-f]{32}");
                     assertThat(set.isHttpOnly()).isTrue();
                     assertThat(set.getSecure()).isTrue();
                     assertThat(set.getPath()).isEqualTo("/api/v1/public/sever-saves");
@@ -158,7 +166,7 @@ class SeverSaveApiTest {
         when(saves.put(CODE, 3, GAME, INFO, false)).thenReturn(Optional.of(new Put(true, SEEN)));
         mvc.perform(ask("put", game("code", "482 913 077 561", "rev", 3))).andExpect(status().isOk())
                 .andExpect(content().json("{\"rev\":4,\"at\":\"2027-01-01T12:00:00.250Z\"}", JsonCompareMode.STRICT))
-                .andExpect(header().string("Set-Cookie", containsString("sever_save=482913077561;")));
+                .andExpect(header().string("Set-Cookie", containsString("sever_save=482913077561.")));
         mvc.perform(ask("put", game("rev", 3)).cookie(cookie(CODE))).andExpect(status().isBadRequest());
         mvc.perform(ask("put", game("rev", 3, "code", "")).cookie(cookie(CODE))).andExpect(status().isBadRequest());
         verify(saves, times(1)).put(anyString(), anyLong(), anyString(), any(), anyBoolean());
@@ -189,11 +197,17 @@ class SeverSaveApiTest {
         mvc.perform(ask("get", "{}").cookie(cookie(CODE))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(CODE)).andExpect(jsonPath("$.rev").value(4)).andExpect(jsonPath("$.data").value(GAME))
                 .andExpect(jsonPath("$.info.name").value("Артур")).andExpect(jsonPath("$.at").value("2027-01-01T12:00:00.250Z"))
-                .andExpect(header().string("Set-Cookie", containsString("sever_save=482913077561;")));
+                .andExpect(header().string("Set-Cookie", containsString("sever_save=482913077561.")));
         mvc.perform(ask("get", "{}")).andExpect(status().isNoContent()).andExpect(content().string(""));
         mvc.perform(ask("look", "{\"code\":null}").cookie(cookie(""))).andExpect(status().isNoContent());
         mvc.perform(ask("look", "").cookie(cookie(CODE))).andExpect(status().isOk());
-        mvc.perform(ask("look", "{}").cookie(cookie("%zz"))).andExpect(status().isNotFound());
+        for (String rubbish : List.of("%zz", "."+ CODE, "\"><script>", "x." + CODE)) {
+            mvc.perform(ask("look", "{}").cookie(made(rubbish))).andExpect(status().is(rubbish.startsWith(".") ? 204 : 404));
+        }
+        // A cookie without its seal, or with that of another code, is as good as a code that was typed.
+        for (String value : List.of(CODE, CODE + ".", CODE + "." + "0".repeat(32), CODE + SeverSaveCode.sealed("111111111111").substring(12))) {
+            mvc.perform(ask("look", "{}").cookie(made(value))).andExpect(status().isOk());
+        }
     }
 
     @Test
@@ -211,39 +225,49 @@ class SeverSaveApiTest {
     }
 
     @Test
-    void oneAddressMakesTwelveSavesAnHour() throws Exception {
+    void sixHundredNewGamesAnHourForEverybodyTogether() throws Exception {
         when(saves.create(any(), any())).thenReturn(new Made(CODE, 1, AT));
+        when(saves.put(eq(CODE), anyLong(), any(), any(), anyBoolean())).thenReturn(Optional.of(new Put(true, SEEN)));
         // What is no save does not count.
-        for (int i = 0; i < 20; i++) mvc.perform(ask("new", "{}")).andExpect(status().isBadRequest());
-        for (int i = 0; i < 12; i++) mvc.perform(ask("new", game())).andExpect(status().isCreated());
+        for (int i = 0; i < 700; i++) mvc.perform(ask("new", "{}")).andExpect(status().isBadRequest());
+        for (int i = 0; i < 600; i++) mvc.perform(ask("new", game())).andExpect(status().isCreated());
         mvc.perform(ask("new", game())).andExpect(status().isTooManyRequests());
-        verify(saves, times(12)).create(any(), any());
-        mvc.perform(ask("look", "{}")).andExpect(status().isNoContent());
+        verify(saves, times(600)).create(any(), any());
+        // Whoever plays already notices nothing of it.
+        mvc.perform(ask("put", game("code", CODE))).andExpect(status().isOk());
     }
 
     @Test
-    void thirtyWrongCodesShutEveryDoorForThisAddress() throws Exception {
+    void tooManyWrongCodesShutTheDoorForTypedOnesAndForNobodyWhoPlays() throws Exception {
         when(saves.look(CODE)).thenReturn(Optional.of(SEEN));
         when(saves.get(CODE)).thenReturn(Optional.of(new Opened(CODE, 4, AT, INFO, GAME)));
         when(saves.put(eq(CODE), anyLong(), any(), any(), anyBoolean())).thenReturn(Optional.of(new Put(true, SEEN)));
-        for (int i = 0; i < 40; i++) mvc.perform(ask("look", Map.of("code", CODE))).andExpect(status().isOk());
-        for (int i = 0; i < 10; i++) {
-            mvc.perform(ask("look", Map.of("code", "1000000000" + (10 + i)))).andExpect(status().isNotFound());
-            mvc.perform(ask("get", "{}").cookie(cookie("2000000000" + (10 + i)))).andExpect(status().isNotFound());
-            mvc.perform(ask("put", game("code", "3000000000" + (10 + i)))).andExpect(status().isNotFound());
+        for (int i = 0; i < 4999; i++) {
+            String wrong = String.valueOf(100_000_000_000L + i);
+            mvc.perform(i % 3 == 0 ? ask("look", Map.of("code", wrong)) : i % 3 == 1 ? ask("get", "{}").cookie(made(wrong)) : ask("put", game("code", wrong)))
+                    .andExpect(status().isNotFound());
         }
+        // One child alone has typed them all, and the next one still gets in.
+        mvc.perform(ask("get", Map.of("code", CODE))).andExpect(status().isOk());
+        mvc.perform(ask("get", Map.of("code", "111111111111"))).andExpect(status().isNotFound());
         mvc.perform(ask("look", Map.of("code", CODE))).andExpect(status().isTooManyRequests());
-        mvc.perform(ask("get", "{}").cookie(cookie(CODE))).andExpect(status().isTooManyRequests());
-        mvc.perform(ask("put", game("code", CODE))).andExpect(status().isTooManyRequests());
-        mvc.perform(post(PATH + "look").header("X-Forwarded-For", "198.51.100.1").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"code\":\"" + CODE + "\"}")).andExpect(status().isOk());
+        mvc.perform(ask("get", "{}").cookie(made(CODE))).andExpect(status().isTooManyRequests());
+        mvc.perform(ask("put", game("code", CODE)).cookie(made(CODE + "." + "0".repeat(32)))).andExpect(status().isTooManyRequests());
+        // With the cookie it is no guess: his game is found and goes on being copied.
+        mvc.perform(ask("get", "{}").cookie(cookie(CODE))).andExpect(status().isOk());
+        mvc.perform(ask("look", Map.of("code", CODE)).cookie(cookie(CODE))).andExpect(status().isOk());
+        mvc.perform(ask("put", game("code", CODE)).cookie(cookie(CODE))).andExpect(status().isOk());
+        // The cookie of one game is no key to another one.
+        mvc.perform(ask("look", Map.of("code", "700100200300")).cookie(cookie(CODE))).andExpect(status().isTooManyRequests());
     }
 
     @Test
-    void oneAddressWritesThreeHundredTimesAnHour() throws Exception {
-        when(saves.put(eq(CODE), anyLong(), any(), any(), anyBoolean())).thenReturn(Optional.of(new Put(true, SEEN)));
-        for (int i = 0; i < 300; i++) mvc.perform(ask("put", game("code", CODE))).andExpect(status().isOk());
-        mvc.perform(ask("put", game("code", CODE))).andExpect(status().isTooManyRequests());
+    void oneGameIsCopiedTwoHundredAndFortyTimesAnHour() throws Exception {
+        String busy = "555666777888";
+        when(saves.put(anyString(), anyLong(), any(), any(), anyBoolean())).thenReturn(Optional.of(new Put(true, SEEN)));
+        for (int i = 0; i < 240; i++) mvc.perform(ask("put", game("code", busy)).cookie(cookie(busy))).andExpect(status().isOk());
+        mvc.perform(ask("put", game("code", busy)).cookie(cookie(busy))).andExpect(status().isTooManyRequests());
+        mvc.perform(ask("put", game("code", CODE)).cookie(cookie(CODE))).andExpect(status().isOk());
     }
 
     /** With the cookie a browser brings something along by itself. Another site gets nothing out of that. */

@@ -88,12 +88,12 @@ class SeverSaveIntegrationTest extends AbstractIntegrationTest {
         String code = first.path("code").stringValue();
         assertThat(code).matches("[1-9][0-9]{11}");
         assertThat(first.path("rev").longValue()).isEqualTo(1);
-        assertThat(made.getCookie("sever_save").getValue()).isEqualTo(code);
+        assertThat(made.getCookie("sever_save").getValue()).matches(code + "\\.[0-9a-f]{32}");
 
         // Another phone, where the code was typed in, and this one after its memory was wiped.
         for (MockHttpServletResponse got : List.of(ask("get", null, "code", code.replaceAll("(...)", "$1 ")), ask("get", code))) {
             assertThat(got.getStatus()).isEqualTo(200);
-            assertThat(got.getCookie("sever_save").getValue()).isEqualTo(code);
+            assertThat(got.getCookie("sever_save").getValue()).isEqualTo(made.getCookie("sever_save").getValue());
             JsonNode game = read(got);
             assertThat(game.path("data").stringValue()).isEqualTo(text);
             assertThat(game.path("code").stringValue()).isEqualTo(code);
@@ -135,11 +135,26 @@ class SeverSaveIntegrationTest extends AbstractIntegrationTest {
         assertThat(saves.get(code).orElseThrow().data()).isEqualTo(game(2));
         assertThat(ask("put", null, "code", code, "data", game(3), "info", info).getStatus()).as("knows no version").isEqualTo(409);
 
-        JsonNode forced = read(ask("put", null, "code", code, "rev", 1, "data", game(3), "info", info, "force", true));
+        // He may decide against the version he has been shown. One that has come after it is never meant by that.
+        assertThat(ask("put", null, "code", code, "rev", 1, "data", game(3), "info", info, "force", true).getStatus()).isEqualTo(409);
+        assertThat(saves.get(code).orElseThrow().data()).isEqualTo(game(2));
+        JsonNode forced = read(ask("put", null, "code", code, "rev", 2, "data", game(3), "info", info, "force", true));
         assertThat(forced.path("rev").longValue()).isEqualTo(3);
         assertThat(saves.get(code).orElseThrow().data()).isEqualTo(game(3));
         assertThat(kept()).containsExactly(1L, 2L);
         assertThat(ask("put", null, "code", "482913077561", "rev", 1, "data", game(3), "info", info, "force", true).getStatus()).isEqualTo(404);
+    }
+
+    /** It hung in a tunnel, or the browser has sent it twice. Meanwhile the game went on. */
+    @Test
+    void aRequestThatComesMuchTooLateOverwritesNothing() {
+        String code = saves.create(game(1), LOW).code();
+        for (int rev = 1; rev <= 5; rev++) assertThat(saves.put(code, rev, game(rev + 1), HIGH, rev == 3).orElseThrow().written()).isTrue();
+        for (int rev = 0; rev <= 5; rev++) {
+            for (boolean force : new boolean[] {false, true}) assertThat(saves.put(code, rev, game(90 + rev), HIGH, force).orElseThrow().written()).isFalse();
+        }
+        assertThat(saves.get(code)).map(Opened::data).contains(game(6));
+        assertThat(saves.look(code).orElseThrow().rev()).isEqualTo(6);
     }
 
     /** The answer did not reach the phone, so it sends the same game again. That is neither a conflict nor a new version. */
@@ -196,12 +211,18 @@ class SeverSaveIntegrationTest extends AbstractIntegrationTest {
         assertThat(kept()).containsExactly(1L, 6L, 7L);
         assertThat(db.queryForObject("SELECT data || level || title FROM sever_save_backups WHERE rev = 7", String.class))
                 .isEqualTo(game(7) + 12 + "Гараж");
-        for (int rev = 8; rev <= 11; rev++) saves.put(code, 0, game(rev + 1), LOW, true);
+        for (int rev = 8; rev <= 11; rev++) saves.put(code, rev, game(rev + 1), LOW, true);
         assertThat(kept()).as("the newest six").containsExactly(6L, 7L, 8L, 9L, 10L, 11L);
+        for (int rev = 12; rev <= 30; rev++) saves.put(code, rev, game(rev + 1), LOW, true);
+        assertThat(kept()).as("the newest six, and the one that had come furthest").containsExactly(7L, 25L, 26L, 27L, 28L, 29L, 30L);
+        // As soon as the new game has come further it is as good as all the others.
+        saves.put(code, 31, game(32), new Info("Артур", 20, "Дальше"), false);
+        for (int rev = 32; rev <= 38; rev++) saves.put(code, rev, game(rev + 1), new Info("Артур", 20, "Дальше"), true);
+        assertThat(kept()).containsExactly(33L, 34L, 35L, 36L, 37L, 38L);
 
         String other = saves.create(game(1), LOW).code();
         saves.put(other, 1, game(2), LOW, true);
-        assertThat(kept()).as("each save has its own six").hasSize(7);
+        assertThat(kept()).as("each save has its own six").hasSize(7).endsWith(1L);
     }
 
     @Test

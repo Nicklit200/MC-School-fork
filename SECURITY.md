@@ -111,21 +111,31 @@ the browser of a phone.
   save is a code of twelve random digits (`SecureRandom`). It travels in the body of a POST or in the cookie, never
   in an address. The database knows only its SHA-256. Refusals are fixed texts: no code and no part of a game gets
   into a refusal, an error or a log.
-- Counted in memory for each address (IPv6: for each /64 network): 12 new saves, 300 writes and 30 wrong codes an
-  hour. After the thirtieth wrong code right ones are refused as well. A save has at most 96 KB, a longer body is not
-  read to its end. New ones are refused (503) from 50,000 saves or 1 GB on, every write from 2 GB on: the disk belongs
-  to the whole school. What nobody has touched for 540 days is deleted.
+- Nothing is counted by address: behind the proxies an address is either shared by all visitors, and then one child with
+  wrong codes would lock everybody out, or made up. For everybody together: 600 new saves and 20,000 writes an hour, 5,000
+  wrong codes in 24 hours (for each save that is one chance in 180 million a day). For one save: 240 writes and 600 reads
+  an hour. After the last wrong code a typed code is refused as well when it is right. Whoever plays goes on all the same:
+  the cookie carries a seal behind the code (HMAC, the key is made anew at every start), so he is not guessing.
+- A save is only overwritten by somebody who names its newest version, `force` or not. Six older versions are kept, and the
+  one that had come furthest.
+- A save has at most 96 KB, a longer body is not read to its end. New ones are refused (503) from 50,000 saves or 1 GB on,
+  every write from 2 GB on: the disk belongs to the whole school. What nobody has touched for 540 days is deleted.
 - `GET` and `PUT /api/v1/sever-save` are for the account of the owner, everybody else gets 404.
 
-**What the cookie changes.** `sever_save` holds the code of a save: `HttpOnly`,
+**What the cookie changes.** `sever_save` holds the code of a save and its seal: `HttpOnly`,
 `Secure`, `SameSite=Strict`, `Path=/api/v1/public/sever-saves`, 400 days. It signs nobody in, and a browser sends it
 to no other route. CSRF protection can stay off, because the cookie alone only reads: `put` wants the code in the
 body. Another site can not read the answer (no CORS credentials), and it can not even ask: the routes take nothing
 but JSON, for which a browser asks first, and that question is refused.
 
-**What remains.** Whoever gets to see a code can read and overwrite this one game; the six versions before stay in
-the database. SHA-256 hides twelve digits from a glance, not from somebody who has the database and tries them all.
-The text of a game is stored as it came, so a page that shows a name from it has to escape it.
+**What comes out of a save.** Anybody can hand over a game with its code, so the game believes nothing of it:
+`frontend/sever/honest.js` turns every value into what it has to be before the game reads it. No text in it can hold a
+sign that begins a tag or ends an attribute, and the cards with a name from the server write it as text only.
+
+**What remains.** Whoever gets to see a code can read and overwrite this one game. A script can use up the new saves of an
+hour or the wrong codes of a day for everybody: then new games get their copy later and typed codes have to wait, and who
+plays already notices nothing. SHA-256 hides twelve digits from a glance, not from somebody who has the database and tries
+them all. The text of a game is stored as it came.
 
 ## Running the scans yourself
 

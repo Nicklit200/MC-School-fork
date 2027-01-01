@@ -1,9 +1,9 @@
 package com.mcschool.flashcard.sever.saves;
 
 import static com.mcschool.flashcard.sever.saves.SeverSaveLimiter.Kind.NEW;
-import static com.mcschool.flashcard.sever.saves.SeverSaveLimiter.Kind.PUT;
+import static com.mcschool.flashcard.sever.saves.SeverSaveLimiter.Kind.PUT_ONE;
+import static com.mcschool.flashcard.sever.saves.SeverSaveLimiter.Kind.READ_ONE;
 
-import com.mcschool.flashcard.auth.LoginThrottle;
 import com.mcschool.flashcard.sever.saves.SeverSaveService.Info;
 import com.mcschool.flashcard.sever.saves.SeverSaveService.Made;
 import com.mcschool.flashcard.sever.saves.SeverSaveService.Opened;
@@ -53,7 +53,7 @@ public class SeverSaveController {
         JsonNode body = reader.body(request);
         String data = reader.data(body);
         Info info = reader.info(body);
-        limiter.count(NEW, LoginThrottle.addressOf(request));
+        limiter.count(NEW);
         Made made = saves.create(data, info);
         return ResponseEntity.status(HttpStatus.CREATED).header(HttpHeaders.SET_COOKIE, cookie(made.code(), request)).body(made);
     }
@@ -66,10 +66,8 @@ public class SeverSaveController {
         if (code.isEmpty()) throw SeverSaveReader.notASave();
         String data = reader.data(body);
         Info info = reader.info(body);
-        String address = LoginThrottle.addressOf(request);
-        limiter.count(PUT, address);
-        Put put = limiter.open(address, () -> saves.put(code, reader.rev(body), data, info, reader.force(body)))
-                .orElseThrow(SeverSaveController::unknown);
+        Put put = limiter.open(PUT_ONE, code, SeverSaveCode.isSealed(code, remembered(request)),
+                () -> saves.put(code, reader.rev(body), data, info, reader.force(body))).orElseThrow(SeverSaveController::unknown);
         if (!put.written()) return ResponseEntity.status(HttpStatus.CONFLICT).body(put.now());
         return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, cookie(code, request))
                 .body(new Written(put.now().rev(), put.now().at()));
@@ -89,12 +87,16 @@ public class SeverSaveController {
     /** The code in the body counts, without one the cookie. Without both there is nothing to say. */
     private <T> ResponseEntity<?> answer(HttpServletRequest request, Function<String, Optional<T>> find,
                                          Function<T, ResponseEntity<?>> found) {
-        String typed = reader.code(reader.body(request));
-        Cookie remembered = typed.isEmpty() ? WebUtils.getCookie(request, COOKIE) : null;
-        String code = remembered == null ? typed : remembered.getValue();
+        String typed = reader.code(reader.body(request)), remembered = remembered(request);
+        String code = typed.isEmpty() && remembered != null ? SeverSaveCode.inCookie(remembered) : typed;
         if (code.isEmpty()) return ResponseEntity.noContent().build();
-        return found.apply(limiter.open(LoginThrottle.addressOf(request), () -> find.apply(code))
+        return found.apply(limiter.open(READ_ONE, code, SeverSaveCode.isSealed(code, remembered), () -> find.apply(code))
                 .orElseThrow(SeverSaveController::unknown));
+    }
+
+    private static String remembered(HttpServletRequest request) {
+        Cookie cookie = WebUtils.getCookie(request, COOKIE);
+        return cookie == null ? null : cookie.getValue();
     }
 
     /**
@@ -102,7 +104,7 @@ public class SeverSaveController {
      * stays, and with it the way back to the game.
      */
     private static String cookie(String code, HttpServletRequest request) {
-        return ResponseCookie.from(COOKIE, code).httpOnly(true).secure(!onThisComputer(request)).sameSite("Strict")
+        return ResponseCookie.from(COOKIE, SeverSaveCode.sealed(code)).httpOnly(true).secure(!onThisComputer(request)).sameSite("Strict")
                 .path(PATH).maxAge(Duration.ofDays(400)).build().toString();
     }
 

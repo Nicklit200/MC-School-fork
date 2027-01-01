@@ -95,8 +95,10 @@ public class SeverSaveService {
     }
 
     /**
-     * Overwrites a save, if this phone knows its newest version or is told to do it all the same. The row stays locked from the first
-     * look to the end, so that of two phones at the same moment only one is right. Empty: nobody knows this code.
+     * Overwrites a save, if this phone names its newest version: whatever somebody else has written meanwhile is never overwritten, also
+     * not by a request that was on its way for an hour. The row stays locked from the first look to the end, so that of two phones at the
+     * same moment only one is right. force: his player has decided against the version that goes, so it is kept. Empty: nobody knows
+     * this code.
      */
     public Optional<Put> put(String code, long rev, String data, Info info, boolean force) {
         // Whoever plays already may go on when no new ones may come any more, but not without an end.
@@ -112,7 +114,7 @@ public class SeverSaveService {
             // The same game once more: the answer was lost on its way to the phone. Nothing is overwritten, so nothing is kept either,
             // and no older game is pushed out by it.
             if (old.data().equals(data)) return new Put(true, old.seen());
-            if (old.seen().rev() != rev && !force) return new Put(false, old.seen());
+            if (old.seen().rev() != rev) return new Put(false, old.seen());
             keep(old.id(), force || info.level() < old.seen().info().level());
             return new Put(true, first("""
                     UPDATE sever_saves s SET rev = s.rev + 1, data = ?, name = ?, level = ?, title = ?,
@@ -173,7 +175,10 @@ public class SeverSaveService {
         db.update("UPDATE sever_save_codes SET used_at = now() WHERE code_hash = ? AND used_at < now() - interval '1 hour'", hash);
     }
 
-    /** Puts the old version aside before it is overwritten: always, or when none was for six hours. The newest six stay. */
+    /**
+     * Puts the old version aside before it is overwritten: always, or when none was for six hours. The newest six stay, and of the
+     * others the one that had come furthest: whoever has begun again by mistake may notice it only next week.
+     */
     private void keep(UUID save, boolean always) {
         int kept = db.update("""
                 INSERT INTO sever_save_backups(save_id, rev, data, name, level, title, saved_at)
@@ -184,7 +189,8 @@ public class SeverSaveService {
         if (kept > 0) db.update("""
                 DELETE FROM sever_save_backups WHERE save_id = ? AND id NOT IN (
                     SELECT id FROM sever_save_backups WHERE save_id = ? ORDER BY id DESC LIMIT 6)
-                """, save, save);
+                    AND id <> (SELECT id FROM sever_save_backups WHERE save_id = ? ORDER BY level DESC, id DESC LIMIT 1)
+                """, save, save, save);
     }
 
     private String newCode(UUID save, boolean forAccount) {

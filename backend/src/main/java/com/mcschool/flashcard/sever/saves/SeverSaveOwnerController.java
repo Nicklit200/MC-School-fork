@@ -1,7 +1,6 @@
 package com.mcschool.flashcard.sever.saves;
 
 import com.mcschool.flashcard.auth.AuthenticatedUser;
-import com.mcschool.flashcard.auth.LoginThrottle;
 import com.mcschool.flashcard.common.FullVersionTeachers;
 import com.mcschool.flashcard.sever.saves.SeverSaveService.Opened;
 import com.mcschool.flashcard.sever.saves.SeverSaveService.Seen;
@@ -23,12 +22,10 @@ public class SeverSaveOwnerController {
 
     private final SeverSaveService saves;
     private final SeverSaveReader reader;
-    private final SeverSaveLimiter limiter;
 
-    public SeverSaveOwnerController(SeverSaveService saves, SeverSaveReader reader, SeverSaveLimiter limiter) {
+    public SeverSaveOwnerController(SeverSaveService saves, SeverSaveReader reader) {
         this.saves = saves;
         this.reader = reader;
-        this.limiter = limiter;
     }
 
     /** The same people as in RacerController: for everybody else there is nothing here. */
@@ -49,7 +46,6 @@ public class SeverSaveOwnerController {
         authorize(user);
         String code = reader.code(reader.body(request));
         if (code.isEmpty()) throw SeverSaveReader.notASave();
-        return limiter.open(LoginThrottle.addressOf(request), () -> saves.bind(code, user.id()))
-                .orElseThrow(SeverSaveController::unknown);
+        return saves.bind(code, user.id()).orElseThrow(SeverSaveController::unknown);
     }
 }
