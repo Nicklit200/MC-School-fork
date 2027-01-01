@@ -101,6 +101,8 @@ export function createPieces(t) {
   const sign = (p) => signs.querySelector('[data-p="' + p + '"]'), again = (e, name) => { if (e) { e.classList.remove(name); void e.offsetWidth; e.classList.add(name); } };
   // Which sign is meant just now.
   const mark = (p = "") => { shown = p; for (const e of signs.children) e.classList.toggle("on", e.dataset.p === p); };
+  // Something else has to be there first: he sees in which cell that lies, if he has it.
+  function before(why) { const p = many.find((q) => why === "Сначала " + WORD[q].toLowerCase()), c = p && bag.of(p); if (!c) return; mark(p); bag.reveal(c); bag.bump(c); }
   // He touches a sign: there it belongs, and this is what it is called, or where it is to be had.
   function ask(p) {
     const all = needs(k)[p], n = onIt(s, k, p), list = n >= all ? [] : places(p), q = list[0] || of(p).at(-1), c = bag.of(p), why = n >= all ? "" : no(s, k, p), lack = why && !c;
@@ -112,13 +114,14 @@ export function createPieces(t) {
     mark(p);
     if (!lack) play("click"); else { play("desk-no", 0.6); again(sign(p), "no"); }
     if (c) { bag.reveal(c); bag.bump(c); }
+    if (why && c) before(why);
     line(why || ITEMS[p].name + (all > 1 ? ": " + n + " из " + all : ""), lack ? 3.6 : 2, lack && made(p) && !why.startsWith("Сначала") ? p : "");
   }
   // A plain touch of a cell puts nothing on: the thing rises in its cell and its place glows. A touch of that place, and there it goes.
   function pick(c) {
     const { p } = c, state = good(s, k, p), twice = bag.picked?.id === c.id;
     if (t.phase() !== "work") return;
-    if (state !== "fit") { play("desk-no", 0.5); bag.shake(c); return line(state ? no(s, k, p) : ITEMS[p].name, state ? 3 : 1.3); }
+    if (state !== "fit") { const why = state && no(s, k, p); play("desk-no", 0.5); bag.shake(c); if (why) before(why); return line(why || ITEMS[p].name, why ? 3 : 1.3); }
     hurry();
     bag.pick(c.id);
     const list = places(p), q = list[0];
