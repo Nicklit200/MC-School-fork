@@ -1,6 +1,6 @@
 // What the map says: which place is closed and why, the pins over the landscape, and the narrow card of the place that has been
 // tapped. Rules and words only: the landscape itself is in mapland.js, how it moves in mapview.js.
-import { ITEMS, ZONES } from "./data.js";
+import { ZONES } from "./data.js";
 import { PINS, RINGS, WAYS, isWild, spotOf, spotsOf } from "./atlas.js";
 import { glyph, mark } from "./icons.js";
 import { PLACES } from "./boxes.js";
@@ -20,6 +20,20 @@ export const signsAt = (s, spot) => (Array.isArray(s.signs) ? s.signs : []).filt
 // So far everything is clear: as far as the best thing gets him that he owns.
 export const reachOf = (s) => (owns(s, "grom") ? 150 : RINGS[owns(s, "moto") ? 2 : owns(s, "bike") ? 1 : 0].edge);
 
+// The way from one place to another as he goes it, in the lines of the map: most roads begin at his house, some branch off behind another place.
+const off = (a, b) => Math.hypot(a.path.at(-1)[0] - b.path[0][0], a.path.at(-1)[1] - b.path[0][1]);
+function leads(key) {
+  const w = WAYS.find((q) => q.key === key), from = w && ROADS[w.road].from;
+  return !w ? [] : !from ? [w] : [...leads(WAYS.filter((q) => ROADS[q.road].to === from).sort((a, b) => off(a, w) - off(b, w))[0].key), w];
+}
+export function wayTo(from, to) {
+  const a = leads(from), b = leads(to);
+  while (a.length && b.length && a[0] === b[0]) { a.shift(); b.shift(); }
+  return [...a.reverse().map((w) => [...w.path].reverse()), ...b.map((w) => w.path)];
+}
+// What stands in the boxes and grows out there, in the word one says for it.
+const SAID = { log: "Сосна", birchlog: "Берёза", oaklog: "Дуб", maplelog: "Клён", stone: "Валуны", iron: "Железо", copper: "Медь", coal: "Уголь", lead: "Свинец", sulfur: "Сера", berry: "Ягоды", corn: "Кукуруза", apple: "Яблоки", rubber: "Резина", wire: "Провода", gasket: "Прокладки", bulb: "Лампочки", plug: "Свечи", hose: "Шланги", valve: "Клапаны", piston: "Поршни", jet: "Жиклёры", bearing: "Подшипники", cog: "Шестерёнки" };
+
 export function createChart({ g, s, btn, art, at }) {
   // A place that cannot be reached yet: what he needs for it, or the road that has to be free first.
   const closed = (i) => (i > 0 && i !== s.zone ? (grounded(s, i) ? { ride: grounded(s, i) } : lockOf(s, i)) : null);
@@ -37,8 +51,9 @@ export function createChart({ g, s, btn, art, at }) {
   // How many outings it is still there says its sign on the map.
   const told = (spot) => signsAt(s, spot).map((q) => { const v = kindOf(q.kind); return '<p class="told"><i>' + happenedSign(q.kind) + "</i>" + (v.hint || v.name || "Там что-то случилось") + "</p>"; }).join("");
   const head = (i, name, cls = "") => '<section class="plan ' + cls + '">' + (i ? '<small class="risk' + i + '">' + ZONES[i].risk + "</small>" : "") + "<h1>" + name + "</h1>";
-  // What is to be found there and hardly anywhere else, in six pictures. The rarest thing of all comes first.
-  const finds = (i) => '<div class="marks">' + (NEAR.includes(i) && lack(s).length ? '<i class="rare" role="img" aria-label="Части велосипеда, на старых велосипедах">' + mark("bike") + "</i>" : "") + (PLACES[i]?.shows || []).map((k) => '<i class="thing" role="img" aria-label="' + ITEMS[k].name + '">' + art(k) + "</i>").join("") + "</div>";
+  // What he meets there again and again, in pictures and words: the wood, the boulders, what the boxes are full of. What is rare is not
+  // promised. Only the parts of his bicycle are, as long as he looks for them.
+  const finds = (i) => '<ul class="common">' + (PLACES[i]?.common || []).map((k) => "<li>" + art(k) + "<span>" + SAID[k] + "</span></li>").join("") + (NEAR.includes(i) && lack(s).length ? '<li class="rare">' + mark("bike") + "<span>Части велосипеда</span></li>" : "") + "</ul>";
   // Why he does not get there yet, in one line.
   const why = (sign, line) => '<p class="why">' + sign + "<span>" + line + "</span></p>";
   // Another road comes first: where that one leads, how far it is cleared, and his thumb gets him there.
@@ -84,7 +99,9 @@ export function createChart({ g, s, btn, art, at }) {
   const news = () => PINS.filter((p) => p.spot).flatMap((p) => signsAt(s, p.spot).map((q) => '<button data-op="place:' + p.key + '" data-news="' + p.spot + '" class="news ' + q.kind + '" aria-label="' + p.name + ": " + (kindOf(q.kind).name || "") + ", " + trips(q.left) + '">' + "<i>" + happenedSign(q.kind) + "</i><span>" + trips(q.left) + "</span></button>")).join("");
   // Whoever has a bicycle goes nowhere on foot any more.
   const rings = () => RINGS.map(({ by }, i) => (by === "foot" && owns(s, "bike") ? "" : '<em class="ring" data-ring="' + i + '">' + BY[by][0]() + BY[by][1] + "</em>")).join("");
-  const view = () => '<div class="atlas" data-op="ground"><div class="pins">' + rings() + pins() + news() + "</div></div>" + '<button data-op="whole" class="whole" aria-label="Вся карта"><i>' + mapGlyph("whole") + "</i><i>" + mapGlyph("near") + "</i></button>" + card();
+  // What he has chosen shines: a ring around it, a sign above it, and the way from him to there. mapview.js lays them over the land.
+  const CHOSEN = '<div class="chosen" aria-hidden="true" hidden><svg class="route"><polyline class="under"/><polyline/></svg><em class="goal"><i></i><svg viewBox="0 0 24 30"><path d="M12 29C7 21 2 16.500 2 11a10 10 0 0 1 20 0c0 5.500-5 10-10 18Z"/><circle cx="12" cy="11" r="4"/></svg></em></div>';
+  const view = () => '<div class="atlas" data-op="ground">' + CHOSEN + '<div class="pins">' + rings() + pins() + news() + "</div></div>" + '<button data-op="whole" class="whole" aria-label="Вся карта"><i>' + mapGlyph("whole") + "</i><i>" + mapGlyph("near") + "</i></button>" + card();
 
   // What the landscape has to know of his game, see build() in mapland.js.
   function state() {
@@ -96,5 +113,5 @@ export function createChart({ g, s, btn, art, at }) {
   }
   // Where he is and where a place lies on the map.
   const point = (key) => PINS.find((p) => p.key === key)?.at || [0, 0];
-  return { card, view, state, closed, packs, trip, here, pick, point, get me() { return keyOf(s.zone, spotHere(s)); } };
+  return { card, view, state, closed, packs, trip, here, pick, point, way: (key) => wayTo(keyOf(s.zone, spotHere(s)), key), get me() { return keyOf(s.zone, spotHere(s)); } };
 }

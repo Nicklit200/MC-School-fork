@@ -87,17 +87,37 @@ describe('Sever map: what it says', () => {
     const c = card()
     expect([c.name, c.button?.dataset.op, c.button?.textContent, c.button?.disabled]).toEqual(['Северный бор', 'go', 'Собраться', false])
     // How hard it is, what it is called, what lies there, how far the road is cleared: nothing else.
-    expect([c.road, c.text]).toEqual(['Дорога зачищена на 0%', 'ЛегкоСеверный борДорога зачищена на 0%Собраться'])
-    // The rarest thing first.
-    expect([...c.e.querySelectorAll('.marks i')].map((e) => e.getAttribute('aria-label')).slice(0, 2)).toEqual(['Части велосипеда, на старых велосипедах', 'Сосновое бревно'])
-    // Then six things that lie there and hardly anywhere else.
-    expect([...c.e.querySelectorAll('.marks > .thing')].map((e) => e.getAttribute('aria-label'))).toEqual(['Сосновое бревно', 'Шкура', 'Спицы', 'Резина', 'Рычаг', 'Лампочка'])
+    expect([c.road, c.text]).toEqual(['Дорога зачищена на 0%', 'ЛегкоСеверный борСоснаБерёзаВалуныЯгодыЧасти велосипедаДорога зачищена на 0%Собраться'])
+    // What he meets there again and again has a picture and its word, and no number. The parts of a bicycle as long as he looks for them.
+    const things = (e: Element) => [...e.querySelectorAll('.common li')].map((q) => [(q.querySelector('.art') as HTMLElement | null)?.title || '', q.textContent])
+    expect(things(c.e)).toEqual([['log', 'Сосна'], ['birchlog', 'Берёза'], ['stone', 'Валуны'], ['berry', 'Ягоды'], ['', 'Части велосипеда']])
+    expect(things(desk(own(game(), 'bike'), [1, 'pine1']).card().e)).toHaveLength(4)
+    for (let i = 1; i < D.ZONES.length; i++) for (const [k, word] of things(desk(own(game(), 'bike'), [i]).card().e)) { expect(D.ITEMS[k!], String(k)).toBeTruthy(); expect(word, String(k)).toMatch(/^[А-ЯЁ][а-яё]{2,10}$/) }
+  })
+
+  it('lays the way from him to there over the land, in the order he goes it', () => {
+    const near = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]), at = (key: string) => A.PINS.find((p: any) => p.key === key).at
+    const ways = (from: string, to: string) => M.wayTo(from, to) as number[][][]
+    expect(ways('0', '0')).toEqual([])
+    expect(ways('0', '1:pine1')).toEqual([A.WAYS[0].path])
+    expect(ways('1:pine1', '0')).toEqual([[...A.WAYS[0].path].reverse()])
+    // From wood to wood he goes past his house, from there to a place behind another one through that one.
+    expect(ways('1:pine1', '1:pine2')).toHaveLength(2)
+    expect(ways('0', '8')).toHaveLength(2)
+    expect(ways('4', '8')).toHaveLength(1)
+    for (const p of A.PINS) for (const q of A.PINS) {
+      if (p === q) continue
+      const l = ways(p.key, q.key)
+      expect(l.length, p.key + ' ' + q.key).toBeGreaterThan(0)
+      expect(near(l[0][0], at(p.key)), p.key + ' ' + q.key).toBeLessThan(11)
+      expect(near(l.at(-1)!.at(-1)!, at(q.key)), p.key + ' ' + q.key).toBeLessThan(11)
+    }
   })
 
   it('names the road that has to be free first in one line, and leads him there', () => {
     const s = game(), { card } = desk(s, [2, 'mine2'])
     let c = card()
-    expect([c.name, c.why, c.road, c.button?.dataset.op, c.button?.textContent, c.text]).toEqual(['Старый рудник', 'Сначала дорога до бора: 0%', '', 'place:1:pine1', 'Сосновый бор', 'СреднеСтарый рудникСначала дорога до бора: 0%Сосновый бор'])
+    expect([c.name, c.why, c.road, c.button?.dataset.op, c.button?.textContent, c.text]).toEqual(['Старый рудник', 'Сначала дорога до бора: 0%', '', 'place:1:pine1', 'Сосновый бор', 'СреднеСтарый рудникЖелезоМедьУгольВалуныЧасти велосипедаСначала дорога до бора: 0%Сосновый бор'])
     s.roads.bor.dead = R.ROADS.bor.groups.flatMap(R.foesOf).slice(0, 6)
     expect(card().why).toBe('Сначала дорога до бора: 38%')
     clear(s, 'bor')
@@ -111,13 +131,12 @@ describe('Sever map: what it says', () => {
     expect([d.why, d.button?.dataset.op]).toEqual(['Сначала дорога до бора: 0%', 'place:1:pine1'])
   })
 
-  it('says for every place far out what he needs in one line, and for the bicycle all it takes', () => {
+  it('says for every place far out what he needs in one line, and nothing of how he gets it', () => {
     const s = game(), { card } = desk(s, [3])
     let c = card()
-    expect([!!c.e.querySelector('.far'), c.why, c.e.querySelectorAll('.tiles i[aria-label]').length, c.button]).toEqual([true, 'Нужен велосипед', 10, null])
-    expect([...c.e.querySelectorAll('footer button')].map((e) => e.getAttribute('data-op'))).toEqual(['place:1:pine1'])
+    expect([c.why, c.text, c.e.querySelectorAll('button').length]).toEqual(['Нужен велосипед', 'СложноГрузовое депоПроводаПрокладкиСвечиСоснаНужен велосипед', 0])
     c = card(4)
-    expect([c.name, c.why, c.button, c.text]).toEqual(['Тихая ферма', 'Нужен мотоцикл', null, 'СреднеТихая фермаНужен мотоцикл'])
+    expect([c.name, c.why, c.button, c.text]).toEqual(['Тихая ферма', 'Нужен мотоцикл', null, 'СреднеТихая фермаДубКукурузаЯблокиРезинаНужен мотоцикл'])
     c = card(8)
     expect([c.name, c.why, c.button]).toEqual(['Торговый город', 'Нужен «Гром»', null])
     // Out in the wood on foot, and his bicycle stands at home.

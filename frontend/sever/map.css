@@ -21,7 +21,31 @@
 .pin u svg { width: 17px; height: 17px; }
 /* The same sign as before every line of his task: this is where it leads. */
 .pin b { position: absolute; left: -3px; top: -5px; width: 10px; height: 10px; background: #f5a326; transform: rotate(45deg); box-shadow: 0 0 0 1.5px #1c1408, 0 0 7px 1px #ffb83cb0; }
-.pin.on { background: #173f39f2; box-shadow: 0 0 0 2px var(--teal), 0 2px 10px #000b; z-index: 3; }
+/* What he has chosen shines golden, so that he sees it without looking for it: its name, a ring around the place, a sign above it and the way
+   from him to there. */
+.pin.on { z-index: 4; }
+.pin.on.me { background: #173f39f2; box-shadow: 0 0 0 2px var(--teal), 0 2px 10px #000b; }
+.pin.on:not(.me) { height: 30px; padding: 0 13px 0 5px; border-radius: 16px; background: #ffd257; box-shadow: 0 0 0 2px #fff6da, 0 3px 16px #000c; }
+.pin.on:not(.me) span { color: #1c1503; font-weight: 600; }
+.pin.on:not(.me) i { width: 21px; height: 21px; background: #1c1503; }
+.pin.on:not(.me) i svg { width: 15px; height: 15px; color: #ffd257; }
+.pin.on.shut { background: #d9ddd3; }
+.pin.on.shut i svg { color: #e9ece4; }
+.view-map .chosen { position: absolute; inset: 0; pointer-events: none; }
+.view-map .goal { position: absolute; left: 0; top: 0; pointer-events: none; }
+.view-map .goal i, .view-map .goal i:after { position: absolute; left: calc(var(--w) / -2); top: calc(var(--h) / -2); width: var(--w); height: var(--h); box-sizing: border-box; border-radius: 50%; border: 3px solid #ffd257; box-shadow: 0 0 16px #ffc13c, inset 0 0 18px #ffc13c80; }
+.view-map .goal i:after { content: ""; left: -3px; top: -3px; box-shadow: none; animation: chosen 1.7s ease-out infinite; }
+.view-map .goal svg { position: absolute; left: -15px; bottom: calc(var(--h) * 0.3); width: 30px; height: 38px; fill: #ffd257; stroke: #1c1503; stroke-width: 1.6; filter: drop-shadow(0 3px 4px #000a); animation: chooses 0.9s ease-in-out infinite alternate; }
+.view-map .goal circle { fill: #1c1503; stroke: none; }
+.view-map .chosen.shut i { border-color: #d9ddd3; box-shadow: 0 0 12px #d9ddd390; }
+.view-map .chosen.shut .goal svg { fill: #d9ddd3; }
+.view-map .route { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.view-map .route polyline { fill: none; stroke: #ffe08a; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 9 10; animation: goes 0.7s linear infinite; }
+.view-map .route .under { stroke: #1c1503b0; stroke-width: 8.5; stroke-dasharray: none; animation: none; }
+.view-map .chosen.shut polyline:not(.under) { stroke: #d9ddd3; animation: none; }
+@keyframes goes { to { stroke-dashoffset: -19; } }
+@keyframes chosen { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(1.34); } }
+@keyframes chooses { to { transform: translateY(-9px); } }
 .pin.me { z-index: 2; }
 .pin.me i { background: var(--teal); }
 .pin.me:before { content: ""; position: absolute; left: 12px; top: 50%; width: 30px; height: 30px; margin: -15px; border-radius: 50%; border: 2px solid var(--teal); opacity: 0; animation: here 2.4s ease-out infinite; }
@@ -60,7 +84,7 @@
 .whole svg { width: 21px; height: 21px; }
 .whole i + i, .whole.on i:first-child { display: none; }
 .whole.on i + i { display: grid; }
-@media (prefers-reduced-motion: reduce) { .pin.me:before, .news:before { display: none; } .plume b { animation-play-state: paused; } }
+@media (prefers-reduced-motion: reduce) { .pin.me:before, .news:before, .view-map .goal i:after { display: none; } .view-map .goal svg, .view-map .route polyline { animation: none; } .plume b { animation-play-state: paused; } }
 
 /* The card: narrow, over the right edge of the map. What does not fit scrolls, its button stays. */
 .view-map .window .plan { position: absolute; right: calc(var(--sr) * 0.7 + 8px); bottom: calc(var(--sb) * 0.6 + 8px); max-height: calc(100% - var(--sb) * 0.6 - 16px); width: clamp(214px, calc(var(--k) * 226), 330px); padding: 11px 12px 0; gap: 7px; overflow: hidden auto; touch-action: pan-y; background: linear-gradient(165deg, #1c2d28f5, #0f1a17f5 70%); border: 1px solid #ffffff24; box-shadow: 0 6px 26px #000b; font-size: clamp(12px, calc(var(--k) * 12.6), 17px); }
@@ -75,15 +99,13 @@
 .view-map .plan footer:empty { padding: 0 0 4px; }
 .view-map .plan:not(:has(footer)) { padding-bottom: 12px; }
 .view-map .plan footer button { height: 44px; padding: 0 0.4em; font-size: 1.06em; white-space: nowrap; }
-.view-map .marks { display: flex; flex-wrap: wrap; gap: 4px; }
-.view-map .marks > i { display: grid; place-items: center; width: 25px; height: 25px; background: #0c151399; border-radius: 4px; }
-.view-map .marks svg { width: 17px; height: 17px; }
-/* Six pictures in one row, however narrow the card is. */
-.view-map .marks:has(.thing) { flex-wrap: nowrap; gap: 3px; align-items: center; }
-.view-map .marks > .thing { flex: 0 1 30px; width: auto; height: auto; aspect-ratio: 1; }
-.view-map .marks > .rare { flex: none; }
-.view-map .marks .thing .art { width: 90%; height: 90%; }
-.view-map .marks .rare { box-shadow: 0 0 0 1px #ffc94f, 0 0 8px #ffc94f66; }
+/* What he meets there again and again: a picture and its word, two beside each other. */
+.view-map .common { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.view-map .common li { display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; padding: 0 6px 0 3px; background: #ffffff12; border-radius: 4px; white-space: nowrap; line-height: 1; }
+.view-map .common span { padding-top: 2px; line-height: 1.2; }
+.view-map .common .art { flex: none; width: 26px; height: 26px; }
+.view-map .common .rare { grid-column: 1 / -1; color: #ffd98a; box-shadow: inset 0 0 0 1px #ffc94f70; }
+.view-map .common svg { flex: none; width: 18px; height: 18px; margin: 0 4px; }
 .view-map .afar { line-height: 1.22; }
 .view-map .told { display: flex; align-items: center; gap: 8px; padding: 5px 7px; background: #4a340e8c; border-left: 3px solid #ffc94f; line-height: 1.2; color: #ffe2a0; }
 .view-map .told i { flex: none; display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; background: #f0b43c; color: #2a1a04; }

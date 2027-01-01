@@ -276,6 +276,7 @@ export function createPanel(g) {
     root.querySelectorAll("[data-pin]").forEach((e) => e.classList.toggle("on", e.dataset.pin === key));
     if (i >= 0 && !chart.closed(i)) g.warm(i);
     chartview?.redraw();
+    chartview?.choose();
     if (key) chartview?.show(key);
   }
   // Puts it on. What he had on before goes where such things lie at home.
