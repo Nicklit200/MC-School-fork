@@ -1,11 +1,11 @@
 // The special ones of the dead and the three who rule a place. Each of them has to be known from above, in the dark, by his outline and by one
 // colour: so everything here is large, and what shines is a piece of its own. What the common dead are made of: dead.js. Who wears what:
 // crowd2.js. How they hold themselves, and what swells or is taken from them: brood.js and the files of the bosses; x1, x2, x3 are their joints
-// in the order of more in crowd2.js. Slots of our own: arms, neck, spine, face, tank and
-// so on. Not back: what is worn there is a bag for people3d.js, and no bag follows the measures of a body.
+// in the order of more in crowd2.js. Slots of our own: arms, neck, spine, face, tank and so on. Not back: what is worn there is a bag for
+// people3d.js, and no bag follows the measures of a body.
 import { clamp, mix, smooth } from "../tracer.js";
-import { blot, eight, half, hue, over, point, stroke } from "./cage.js";
-import { PIECES as DEAD, both } from "./dead.js";
+import { blot, eight, half, over, point, stroke } from "./cage.js";
+import { PIECES as DEAD } from "./dead.js";
 import { PIECES as MAN, bonesArm, bonesFoot, bonesHand, bonesHead, bonesLeg, bonesPants, bonesTrunk } from "./man.js";
 
 const { PI, abs, cos, hypot, max, min, sin } = Math;
@@ -234,7 +234,7 @@ const shieldPaint = ({ p: [x, y, z], i, n }) => {
   if (Y > 0.215 && Y < 0.385) return over([0.16, 0.4, 0.72], [0.24, 0.52, 0.84], smooth(-0.35, 0.35, X));
   if (Y > 0.13 && Y < 0.19) return [0.93, 0.95, 0.96];
   // Glass: darker below, and the sky lies across it in two bands.
-  const s = Y + X * 1.25, sky = (a, b) => smooth(a - 0.012, a + 0.012, s) * smooth(b + 0.012, b - 0.012, s);
+  const s = Y + X * 1.25, sky = (a, b) => smooth(a - 0.017, a + 0.017, s) * smooth(b + 0.017, b - 0.017, s);
   return over(over([0.3, 0.45, 0.6], [0.56, 0.72, 0.84], smooth(-0.6, 0.6, Y)), [0.8, 0.9, 0.96], 0.55 * (sky(-0.32, -0.06) + sky(0.02, 0.09) + sky(0.52, 0.66)));
 };
 const VISOR = [[-0.104, 0.05], [-0.086, 0.108], [-0.048, 0.146], [0, 0.158], [0.048, 0.146], [0.086, 0.108], [0.104, 0.05]];
@@ -261,9 +261,10 @@ const riot = [
   { id: "riot-helm", for: "head:riot", size: [90, 60], soft: 0.3, rows: () => HELM, bones: bonesHead, paint: ({ j }) => (j ? [0.95, 0.95, 0.95] : [0.3, 0.3, 0.3]), tint: "head" },
   { id: "riot-stripe", for: "head:riot", ring: false, size: [14, 60], soft: 0.2, away: [0, 1.7, 0], rows: () => [...[1.06, 2, 3, 4, 4.9].map((j) => [-0.34, 0, 0.34].map((k) => spot(HELM, 6 + k, j, 0.004))), ...[4.9, 4, 3, 2, 1.2].map((j) => [0.34, 0, -0.34].map((k) => spot(HELM, k, j, 0.004)))], bones: bonesHead, paint: () => [0.88, 0.91, 0.93] },
   { id: "riot-visor", for: "head:riot", ring: false, size: [60, 30], soft: 0.35, away: [0, 1.65, 0], rows: () => [VISOR.map(([x, z], i) => [x * 0.94, [1.612, 1.604, 1.63, 1.655, 1.69, 1.684, 1.692][i], z - 0.006]), VISOR.map(([x, z], i) => [x, 1.705, z]), VISOR.map(([x, z], i) => [x * 1.02, 1.728, z - 0.003])], bones: bonesHead, paint: ({ p, v }) => (v > 0.84 ? [0.1, 0.14, 0.2] : over([0.5, 0.72, 0.86], [0.12, 0.26, 0.42], smooth(0.1, 0.75, v)).map((c) => (abs(p[0] * 1.2 + p[1] - 1.6) < 0.018 ? min(1, c * 1.5) : c))) },
-  { id: "shield", for: "shield:yes", size: [100, 130], soft: 0, rows: () => SHIELD, bones: on("x1"), deep: 0.2, paint: shieldPaint },
+  { id: "shield", for: "shield:yes", size: [170, 140], soft: 0, rows: () => SHIELD, bones: on("x1"), deep: 0.2, paint: shieldPaint },
   { id: "shield-grip", for: "shield:yes", size: [20, 40], soft: 0.15, rows: () => snake([[0.84, -0.03, 0], [0.85, -0.06, 0.016], [0.93, -0.095, 0.016], [1.07, -0.095, 0.016], [1.15, -0.06, 0.016], [1.16, -0.03, 0]].map(([y, z, r]) => [-0.04, y + 0.12, AHEAD + z, r]), 5, [1, 0, 0]), bones: on("x1"), paint: () => [0.12, 0.13, 0.15] },
-  { id: "baton", for: "tool:baton", size: [20, 60], soft: 0.15, rows: () => snake([[0.212, 0.79, -0.1, 0], [0.212, 0.788, -0.095, 0.019], [0.212, 0.768, 0.03, 0.017], [0.212, 0.758, 0.09, 0.022], [0.212, 0.7, 0.45, 0.02], [0.212, 0.699, 0.456, 0]], 6), bones: () => [["hand", 1]], paint: ({ j }) => (j === 2 ? [0.7, 0.72, 0.74] : [0.11, 0.12, 0.14]) },
+  // It leans outwards, past the edge of the shield.
+  { id: "baton", for: "tool:baton", size: [20, 60], soft: 0.15, rows: () => snake([[-0.1, 0], [-0.095, 0.019], [0.03, 0.017], [0.09, 0.022], [0.44, 0.02], [0.446, 0]].map(([z, r]) => [0.212 + 0.5 * (z - 0.034), 0.772 - 0.13 * z, z, r]), 6), bones: () => [["hand", 1]], paint: ({ j }) => (j === 2 ? [0.7, 0.72, 0.74] : [0.11, 0.12, 0.14]) },
 ];
 
 // ---------- coats ----------

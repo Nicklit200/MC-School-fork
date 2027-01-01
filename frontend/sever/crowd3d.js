@@ -48,9 +48,9 @@ function fabric() {
 // ---------- a body ----------
 const v = new T.Vector3(), n = new T.Vector3(), o = new T.Vector3(), c = new T.Color();
 // who: { lady, wear: { skin, body, legs, feet, head, hair, hands ...: name }, dye: { skin, body, ...: colour, or [colour, how much it shines] }, torn:
-// { body, legs, feet, head: 1 or 2 }, shirt: what is below, size: { torso: [across, up, deep], ... }, low for
-// both arms, low0 only for the one on the side of -x, more: { name: [joint, x, y, z] }, a joint of his
-// own, on one of the usual ones or on one named before it, hang: { head: [joint, x, y, z] }: his head sits somewhere else, on a long neck }.
+// { body, legs, feet, head: 1 or 2 }, shirt: what is below, size: { torso: [across, up, deep], ... }: low for both arms,
+// low0 only for the one on the side of -x, more: { name: [joint, x, y, z] }: a joint of his own, on one of the usual ones or on one named before
+// it, hang: { head: [joint, x, y, z] }: his head sits somewhere else, on a long neck }.
 function make(who) {
   const words = new Set([who.lady ? "sex:lady" : "sex:man", ...Object.entries(who.wear).flatMap(([slot, k]) => [k].flat().map((k) => slot + ":" + k))]);
   for (const slot of ["body", "legs", "feet", "head", "hair", "hands"]) if (!who.wear[slot]) words.add(slot + ":none");
