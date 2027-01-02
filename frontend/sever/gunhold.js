@@ -2,7 +2,7 @@
 // hands go to where they belong on it, so they are always on it, whatever it does. For everybody with the bones of people3d.js.
 import * as T from "three";
 import { HOLD as FIST, clasp } from "./people3d.js";
-import { C, HOLD, LEVER } from "./gunmoves.js";
+import { C, HOLD, KICK, LEVER, createMoves } from "./gunmoves.js";
 
 const { PI: P, acos, cos, max, min, sin, sqrt } = Math;
 const clamp = (v, a = 0, b = 1) => max(a, min(b, v)), ease = (u) => { const v = clamp(u); return v * v * (3 - 2 * v); }, mix = (a, b, k) => a + (b - a) * k;
@@ -217,4 +217,18 @@ export function wield(r, m, mesh, { draw = null, standing = 1, crouch = 0, calm 
   if (m.k === "crossbow") off.set(0, 0.34, -0.047); else if (m.k === "shotgun") off.set(0, 0.27, -0.014); else if (h.mag) off.set(h.mag[2], h.mag[0], h.mag[1]); else off.set(0, 0, 0);
   if (t.parent !== mesh && t.parent?.parent) { const j = t.parent.parent, x = -j.rotation.x, y = a.y - j.position.y, z = a.z - j.position.z; a.y = y * cos(x) - z * sin(x) + j.position.y; a.z = y * sin(x) + z * cos(x) + j.position.z; }
   t.position.copy(a.sub(off));
+}
+
+// For whoever has no clock of his own: he only stands there with it, or aims. gun: how much he aims, more than 1 when it has just gone off, 0: he carries it.
+const clocks = new WeakMap();
+export function bears(r, k, mesh, gun = 0) {
+  if (!HOLD[k]) return;
+  let m = clocks.get(r);
+  if (!m) clocks.set(r, (m = createMoves()));
+  m.take(k, mesh?.scale.x || 1);
+  const o = KICK[k], kick = max(0, gun - 1);
+  m.up = gun > 0 ? 1 : 0; m.near = 1;
+  m.back.x = o.back * kick; m.rise.x = o.up * kick; m.twist.x = o.twist * kick; m.lean.x = -o.lean * kick;
+  m.step(0, { aim: gun > 0, near: true });
+  wield(r, m, mesh);
 }

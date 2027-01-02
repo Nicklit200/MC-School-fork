@@ -59,7 +59,7 @@ import { createViews } from "./manor.js";
 import { createMapView } from "./mapview.js";
 import { soil } from "./models.js";
 import { createBubble, long } from "./bubble.js";
-import { createDoing, shareOf } from "./doing.js";
+import { BRIEF, createDoing, shareOf } from "./doing.js";
 import { createInvite } from "./invite.js";
 import { said } from "./plans.js";
 import { roomy } from "./estate.js";
@@ -105,6 +105,8 @@ import { createTurntable, ridden } from "./turntable.js";
 import { both as twoHanded, garment, hands as grasp, jolt, stand as relax } from "./people3d.js";
 import { living } from "./folk3d.js";
 import { kitOut, reveal, wields } from "./gearup.js";
+import { createGunplay, shows } from "./gunplay.js";
+import { SETTLE, createLoader, fillOf, magOf, shotsIn } from "./magazine.js";
 import { HANDS, bladeOf, bladePlace, buttons, fights, front, freeFor, grips, gunOf, gunPlace, handFor, inHands, longGun } from "./inhand.js";
 import { car, twin } from "./car.js";
 import { follow } from "./parking.js";
@@ -322,9 +324,9 @@ function drawFigure(dt) {
   f.rig.g.rotation.y = turned + (f.spin && fine ? 0.08 : 0.25 + Math.sin(f.t * 0.5) * (fine ? 0.12 : f.spin ? 0.9 : 0.35));
   // What lies in both of his hands: a tool on his shoulder, a pistol beside it, a long gun before his chest.
   const { right, left } = grips(s.gear), tool = (!f.spin && s.gear[right]?.k) || "";
-  if (fine) relax(f.rig, f.t + 2, 1, { tool: longGun(tool) ? "" : tool, taken: !!powered(tool), gaze: -f.rig.g.rotation.y });
+  if (fine) relax(f.rig, f.t + 2, 1, { tool: isGun(tool) ? "" : tool, taken: !!powered(tool), gaze: -f.rig.g.rotation.y });
   else if (tool) { f.rig.arms[1].up.rotation.x = 0.1; f.rig.arms[1].low.rotation.x = -0.9; }
-  if (!f.spin) { const other = reveal(f.rig, right, left, 1); if (fine) grasp(f.rig, { tool, other, port: longGun(tool), power: powered(tool) }); }
+  if (!f.spin) { const other = reveal(f.rig, right, left, 1); if (fine && !shows(f.rig, tool, f.rig.hold.children.at(-1), dt)) grasp(f.rig, { tool, other, power: powered(tool) }); }
   if (powered(tool)) power.brace(f.rig, tool, f.rig.hold.children.at(-1), STILL);
   // What he carries may reach behind the slots on both sides: his picture is wider than its place, see .figure.wide.
   const wide = fine && !f.spin ? 1.5 : 1;
@@ -357,7 +359,9 @@ function dressHero() {
   scene.add(hero.g);
   if (old) { scene.remove(old.g); dispose(old.g); }
   held = null;
+  guns.fresh();
   kitOut(hero, s);
+  guns.plan(0);
   hold(atRest());
 }
 // What his left hand holds right now. It lets go of it when both are needed: to aim, to work, to ride, or for something that is too heavy
@@ -367,7 +371,7 @@ const TWO = ["pick", "titanpick", "sledge", "spear", "fork"];
 let strikes = { o: null, left: false };
 function otherHand(toil) {
   kitOut(hero, s);
-  const needs = taken2() || !!job || toil || !!hero.hold.children.length !== !!held?.m || powered(held?.k) || longGun(held?.k) || gunAt > 0 || (swing > 0 && !roll && !strikes.left && TWO.includes(held?.k));
+  const needs = taken2() || !!job || toil || !!hero.hold.children.length !== !!held?.m || powered(held?.k) || longGun(held?.k) || gunAt > 0 || (out && isGun(held?.k)) || (swing > 0 && !roll && !strikes.left && TWO.includes(held?.k));
   return reveal(hero, held?.p || held?.k, needs ? "" : grips(s.gear).left, hero.calm || 0);
 }
 // Is there something in it at this moment?
@@ -379,16 +383,18 @@ const atRest = () => s.gear[grips(s.gear).right] || null;
 function hold(o = null) {
   const look = !o ? null : typeof o === "string" ? o : looks(o), k = look && plainOf(look), p = !o ? "" : Object.keys(s.gear).find((v) => (o.k ? s.gear[v] === o : s.gear[v]?.k === k)) || "";
   if (held?.look === look) return void (held.p = p);
-  if (held?.m) { hero.hold.remove(held.m); dispose(held.m); }
-  held = { k, look, p, m: k ? item(look).mesh(hero.hold) : null };
-  if (held.m) held.m.rotation.x = ITEMS[k].slot === "gun" ? Math.PI : Math.PI / 2 - 0.25;
+  const was = held;
+  held = { k, look, p, m: k ? guns.mesh(look, hero.hold) || item(look).mesh(hero.hold) : null };
+  if (held.m && !isGun(k)) held.m.rotation.x = Math.PI / 2 - 0.25;
+  // In a fight and at work it is in his hand at once, otherwise one sees where it comes from, see sling.js.
+  guns.change(was, held, swing <= 0 && !job && !roll && !taken2() && !powered(k));
 }
 // Whoever has nothing to do stands at ease, and the moment there is something he no longer does.
 function atEase(dt, busy) {
   const calm = combat <= 0 && hero.move < 0.12 && crouch < 0.1 && swing <= 0 && gunAt <= 0 && !job && !busy && !roll && !taken2(), k = hero.calm || 0;
   hero.calm = Math.max(0, Math.min(1, k + (calm ? 2.6 : -7) * dt));
   jolt(hero, phase, hero.move);
-  relax(hero, clock, hero.calm * hero.calm * (3 - 2 * hero.calm), { tool: longGun(held?.k) ? "" : held?.k, taken: !!powered(held?.k) });
+  relax(hero, clock, hero.calm * hero.calm * (3 - 2 * hero.calm), { tool: isGun(held?.k) ? "" : held?.k, taken: !!powered(held?.k) });
 }
 // His hands lie on whatever he holds, rides or pushes, see people3d.js.
 function handle(toil) {
@@ -396,11 +402,12 @@ function handle(toil) {
   if (!hero.fine || roll) return;
   // At a bench something else than his weapon is in his hand, see toil.js.
   const k = held?.m ? held.k : hero.hold.children.length ? "work" : "", on = saddle.way;
-  grasp(hero, { tool: k, pries: toil && job.sound === "pry" ? clock : 0, other, act: strikes.left ? 0 : blow, left: strikes.left ? blow : 0, gun: gunAt > 0 && swing <= 0 && !job && isGun(k) ? 1 + recoil + 3 * Math.sin((Math.PI * feed) / RELOAD) : 0, port: longGun(k) && !job, power: powered(k) || (toil && job.sound === "grind"), rides: !!on && on !== "fall", drives: !!cars.sat, pushes: !!cars.grip });
+  if (guns.pose({ free: isGun(k) && swing <= 0 && !job && !toil && !taken2(), standing: 1 - Math.min(1, hero.move * 5), crouch, calm: hero.calm * hero.calm * (3 - 2 * hero.calm), busy: !!other })) return;
+  grasp(hero, { tool: k, pries: toil && job.sound === "pry" ? clock : 0, other, act: strikes.left ? 0 : blow, left: strikes.left ? blow : 0, power: powered(k) || (toil && job.sound === "grind"), rides: !!on && on !== "fall", drives: !!cars.sat, pushes: !!cars.grip });
 }
 // His hands and feet belong to what he sits on or pushes.
 const taken2 = () => cars.busy || saddle.busy || sitting.on;
-const inHand = () => (taken2() ? null : (gunAt > 0 && gunOf(s)) || atRest());
+const inHand = () => (taken2() ? null : (guns.jams && ruined) || ((gunAt > 0 || out || fetch || loader.t !== null) && gunOf(s)) || atRest());
 // The storehouse shows what lies there, whatever has changed it, see storeroom.js.
 const restock = () => void world?.store?.sync();
 let outfit = "";
@@ -408,6 +415,7 @@ function changed(force) {
   const now = JSON.stringify([s.look, s.gear.back?.k, ...["head", "body", "legs", "feet"].flatMap((k) => [s.gear[k]?.k, ragged(s.gear[k])])]);
   if (force || now !== outfit) { outfit = now; dressHero(); }
   kitOut(hero, s);
+  guns.tidy(s.gear);
   if (swing <= 0) hold(inHand());
   s.hp = Math.min(s.hp, maxHp(s));
   restock();
@@ -468,6 +476,13 @@ for (let i = 0; i < 12; i++) {
   scene.add(f);
 }
 const spit = createSpit(YAW), puffs = createPuffs(scene, sprite([[0, "#ffffffc0"], [0.45, "#ffffff70"], [1, "#ffffff00"]]));
+// How he holds, shoots and loads his guns, and how they come from his back into his hands. out: he has drawn one, and as long as something is near it stays in his hands. ruined: the one
+// that has just jammed, he still looks at it.
+const guns = createGunplay({ scene, s, hero: () => hero, play: (...a) => play(...a), puff: (...a) => puffs.add(...a), floor: (x, z) => world.floor(x, z, s.l || 0) });
+let out = false, calmed = 0, ruined = null;
+// What is in the gun in front, and how he loads it by himself. fetch: it has to be in his hands for that.
+const loader = createLoader();
+let fetch = false;
 const signs = createSigns(scene), glints = createGlints(scene);
 const den = createDen({ play, burst, puff: puffs.add, host: $("floats"), spot: (x, y, z) => { v3.set(x, y, z).project(cam); return [((v3.x + 1) * innerWidth) / 2, ((1 - v3.y) * innerHeight) / 2]; } });
 let blaze = 0;
@@ -1285,6 +1300,8 @@ function attack(own = blade()) {
   struck = false;
   swingAt = f;
   gunAt = 0;
+  out = false;
+  loader.breaks();
   hold((sly && s.gear.knife) || (strikes.left || !own ? atRest() : own));
   if (f) facing = Math.atan2(f.x - s.x, f.z - s.z);
   play("swing", sly ? 0.35 : 1);
@@ -1360,8 +1377,8 @@ flash.visible = false;
 scene.add(flash);
 // o: who shoots, and where he looks.
 function tracer(x, z, o = s, dir = facing) {
-  const m = sparks.reduce((a, b) => (b.life < a.life ? b : a)), ox = o.x + Math.sin(dir) * 0.95, oz = o.z + Math.cos(dir) * 0.95, l = Math.hypot(x - ox, z - oz);
-  m.position.set((x + ox) / 2, 1.3 + floorY, (z + oz) / 2);
+  const from = o === s && guns.mouth(v3), m = sparks.reduce((a, b) => (b.life < a.life ? b : a)), ox = from ? from.x : o.x + Math.sin(dir) * 0.95, oz = from ? from.z : o.z + Math.cos(dir) * 0.95, l = Math.hypot(x - ox, z - oz);
+  m.position.set((x + ox) / 2, from ? from.y * 0.7 + (1.2 + floorY) * 0.3 : 1.3 + floorY, (z + oz) / 2);
   m.rotation.y = Math.atan2(x - ox, z - oz);
   m.scale.z = l;
   m.life = 0.07;
@@ -1390,6 +1407,8 @@ function bringUp(p) {
   if (!front(s, p)) return false;
   gunAt = spun = 0;
   levels();
+  // Whatever he takes stays in his hands for a while, and it takes as long as he needs until he can shoot.
+  out = isGun(s.gear[gunPlace(s)]?.k); calmed = 0; guns.plan(gunCd);
   note(s, "swap");
   play("equip");
   changed();
@@ -1423,8 +1442,10 @@ function snapped(o) {
   play(gone ? "snap" : "jam");
   const x = s.x + Math.sin(facing) * 0.7, z = s.z + Math.cos(facing) * 0.7;
   if (gone) burst(x, 1.25, z, [0x3c464c, 0x75838a, 0x7d5a3c], 12, 1.1, 0.08); else for (let i = 0; i < 3; i++) puffs.add(x, 1.3 + i * 0.07, z, 0x8a9094, 0.34, 0.7);
-  if (another()) { gunCd = 0; levels(); float(s, broke(k) + ". В руках " + (gunOf(s).k !== k ? gun().name.toLowerCase() : gun().she ? "следующая" : "следующий"), "warn"); }
-  else { float(s, wanted(s, k), "warn"); improvise(); if (gone) ruin = { k, at: clock }; }
+  // Another one comes at once. Without one he looks at it, hits it, and lets it hang.
+  ruined = !gone && !gunOf(s) ? o : null;
+  if (another()) { ruined = null; gunCd = 0; levels(); guns.plan(gunCd); out = true; float(s, broke(k) + ". В руках " + (gunOf(s).k !== k ? gun().name.toLowerCase() : gun().she ? "следующая" : "следующий"), "warn"); }
+  else { float(s, wanted(s, k), "warn"); improvise(); if (gone) ruin = { k, at: clock }; else guns.jam(); }
   if (part) float(s, "+1 " + ITEMS[part].name, "good", part);
   changed();
 }
@@ -1437,37 +1458,38 @@ function stuck() {
   play("jam", 0.7);
   say(wanted(s, pulled().k));
 }
-// due: he has pulled, and it goes off as soon as the barrel is up. lifting: so long that still takes. salvo: so many in a row by now, from a
-// magazine that has only so many: then he puts in the next one. REST: after so long a pause he has done that already. feed: so long he still has
-// his hands on it, and the gun points up meanwhile.
-let wideAt = -9, due = false, lifting = 0, salvo = 0, feed = 0;
-const REST = 0.7, RELOAD = 0.75;
+// due: he has pulled, and it goes off as soon as the barrel is up. lifting: so long that still takes.
+let wideAt = -9, due = false, lifting = 0;
 function fire() {
   const g = pulled(), it = specOf(g);
   if (taken2()) return;
   if (!g || gunCd > 0 || swing > 0 || paused || placing) return;
   if (jammed(g)) return stuck();
+  // Nothing in it: he loads it, and as long as his thumb stays down he goes on with it then.
+  if (front1(g).empty) { due = false; out = fetch = true; calmed = 0; return; }
   const f = aimAt(it.range);
   job = null;
   // Whoever he meant is out of sight before the barrel was up: then it is not kept for the next one.
   if (!f) { due = false; if (!firing || (it.auto && clock - shotAt < 4)) return; firing = false; return say("Цели не видно. Стреляйте через бойницу или окно"); }
   facing = Math.atan2(f.x - s.x, f.z - s.z);
   if (it.spin) { gunAt = 2.5; hold(g); if (spun < it.spin) return; }
-  if (it.lift) { if (gunAt <= 0) lifting = it.lift; if (lifting > 0) { gunAt = 2.5; due = true; return hold(g); } }
+  // Before it goes off it has to be in his hands, and a long barrel has to be up.
+  const waits = Math.max(gunAt <= 0 ? it.lift || 0 : 0, held?.look === looks(g) ? 0 : guns.quick(Object.keys(s.gear).find((p) => s.gear[p] === g)));
+  if (waits > 0) { lifting = Math.max(lifting, waits); guns.plan(waits, false); }
+  if (lifting > 0) { gunAt = 2.5; due = out = true; return hold(g); }
   due = false;
   const sure = calm(s, clock - shotAt), fresh1 = sure ? 1.5 : 1, moves = Math.hypot(...going) > 0.1;
-  salvo = clock - shotAt > REST ? 1 : salvo + 1;
   shotAt = clock;
-  gunCd = rateOf(s, g);
-  if (salvo >= it.burst) { salvo = 0; gunCd = feed = RELOAD; later.push({ t: 0.14, then: () => play("reload") }); }
+  const last = loader.fired();
+  gunCd = last ? SETTLE : rateOf(s, g);
   gunAt = 2.5;
+  out = true; calmed = 0;
   recoil = 1;
-  shake = it.spread ? 0.22 : it.auto ? 0.06 : it.quiet ? 0.04 : 0.12;
+  shake = Math.max(shake, guns.jolt(g.k));
+  guns.shot(g, gunCd, last);
   play(it.sound || (it.spread ? "blast" : "shot"));
   hold(g);
-  flash.position.set(s.x + Math.sin(facing), 1.32 + floorY, s.z + Math.cos(facing));
-  flash.scale.setScalar(it.spread ? 1.5 : 1);
-  flash.life = it.quiet ? 0 : it.auto ? 0.04 : 0.06;
+  if (!hero.fine) { flash.position.set(s.x + Math.sin(facing), 1.32 + floorY, s.z + Math.cos(facing)); flash.scale.setScalar(it.spread ? 1.5 : 1); flash.life = it.quiet ? 0 : it.auto ? 0.04 : 0.06; }
   // Everyone in line or in the cone gets a share. A bullet hits or goes past, in the cone everybody has his own luck.
   const lucky = (o) => sure || Math.random() * 100 < sureOf(s, g, dist(o) / it.range, moves, sneaking);
   const all = [f, ...foes.filter((o) => { if (o === f || o.sleep || hidden(o) || dist(o) > it.range || o.spec.timid) return false; const a = Math.atan2(o.x - s.x, o.z - s.z) - facing, off = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); return off < (it.spread || (it.pierce ? 0.09 : 0)) && !world.between(s, o, true); }).sort((a, b) => dist(a) - dist(b))].slice(0, it.spread ? 4 : it.pierce || 1);
@@ -1507,14 +1529,28 @@ function wide(f, it) {
   float(f, "Мимо", "miss");
   play("miss", 0.8);
 }
+// The ring around its button closes together with the line under his feet.
+let ring7 = null;
+function ringed(share) { if (share === ring7) return; const b = $("fire"); if (share === null || ring7 === null) b.classList.toggle("fills", share !== null); if (share !== null) b.style.setProperty("--fill", share.toFixed(3)); ring7 = share; }
+// The gun in front, and so long he needs to load it.
+const front1 = (g) => { loader.take(magOf(g) ? g : null, fillOf(s, g)); return loader; };
+// He loads it by himself, also while he walks. A blow, a roll, work and everything else that takes his hands breaks it off, and he begins anew.
+function loads(dt) {
+  const g = gunOf(s), what = front1(g).step(dt, swing <= 0 && !job && !roll && !placing && !powered(held?.k) && !taken2(), !hero.fine || guns.ready(looks(g)));
+  fetch = what === "wants" || (fetch && loader.empty && loader.t === null);
+  if (what === "done") { doing.end(); guns.load(null); $("fire").classList.remove("filled"); void $("fire").offsetWidth; $("fire").classList.add("filled"); }
+  guns.load(loader.share);
+  ringed(loader.share);
+  if (loader.t !== null || fetch) calmed = 0;
+}
 function gunTick(dt) {
   gunCd -= dt;
   const turning = gun()?.spin && (firing || keys.has("KeyQ"));
   spun = Math.max(0, Math.min(gun()?.spin || 0, spun + (turning ? dt : -dt * 1.5)));
   gunAt -= dt;
   recoil = Math.max(0, recoil - dt * 6);
-  feed = Math.max(0, feed - dt);
   lifting -= dt;
+  loads(dt);
   if (gunAt <= 0) due = false;
   if (firing || keys.has("KeyQ") || (due && lifting <= 0)) fire();
 }
@@ -2376,7 +2412,7 @@ const workshop = createWorkshop({
   },
 });
 // Whatever his hands and feet were doing stops.
-function rest() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = other = using = firing = false; job = way = null; doing.drop(); power.stop(); }
+function rest() { paused = true; joy = { x: 0, z: 0 }; keys.clear(); hitting = other = using = firing = false; job = way = null; doing.drop(); loader.breaks(); power.stop(); }
 // What he had no room for out there lies on the ground, see dropped.js.
 const dropped = createDropped({ s, play, fail, changed, gain, finish: (o) => finish(o), give: (k, n, w) => give(s, k, n, w), get facing() { return facing; }, get world() { return world; } });
 // The backpack he has lost, see backpack.js.
@@ -4012,8 +4048,12 @@ function update(dt) {
   crouch += ((sneaking || (job && !job.craft && !job.o.node?.tool) ? 1 : 0) - crouch) * Math.min(1, dt * 11);
   const toil = job && !way && ["pry", "grind"].includes(job.sound);
   if (toil) hold(job.sound === "pry" ? "crowbar" : "cutter");
+  // As long as something is near his gun stays in his hands, and ready.
+  const wary = combat > 0 || gunAt > 0 || hunted(9);
+  if ((calmed = wary ? 0 : calmed + dt) > 0.8 || job || swing > 0) out = false;
+  guns.step(dt, { aim: gunAt > 1.5 || (due && lifting > 0), near: wary, move: hero.move, phase, crouch, spin: gun()?.spin ? spun / gun().spin : 0, dead: isGun(held?.k) && jammed(s.gear[held.p]), empty: isGun(held?.k) && shotsIn(s.gear[held.p]) < 1 && magOf(s.gear[held.p]) > 0 });
   const left = swing > 0 && strikes.left && !roll;
-  pose(hero, { phase, move: hero.move, left: left ? 1 - swing / swingLen : 0, crouch: job?.deep ? Math.max(crouch, Math.min(1, job.t * 4, (job.long - job.t) * 4)) : toil ? 0.12 : job && !job.craft && !job.o.node?.tool ? Math.max(crouch, 0.4) * 1.05 : crouch, act: left ? 0 : swing > 0 ? 1 - swing / swingLen : (toil && job.sound === "pry") || job?.deep ? 0.3 + Math.sin(clock * 7) * 0.16 : 0, idle: clock, aim: toil && job.sound === "grind" ? 1 + Math.random() * 0.12 : gunAt > 0 && swing <= 0 && !job ? 1 + recoil : 0, chop: hero.fine ? twoHanded(held?.k) && !full() : !!held?.m || !!swingAt?.node });
+  pose(hero, { phase, move: hero.move, left: left ? 1 - swing / swingLen : 0, crouch: job?.deep ? Math.max(crouch, Math.min(1, job.t * 4, (job.long - job.t) * 4)) : toil ? 0.12 : job && !job.craft && !job.o.node?.tool ? Math.max(crouch, 0.4) * 1.05 : crouch, act: left ? 0 : swing > 0 ? 1 - swing / swingLen : (toil && job.sound === "pry") || job?.deep ? 0.3 + Math.sin(clock * 7) * 0.16 : 0, idle: clock, aim: toil && job.sound === "grind" ? 1 + Math.random() * 0.12 : gunAt > 0 && swing <= 0 && !job && !hero.fine ? 1 + recoil : 0, chop: hero.fine ? twoHanded(held?.k) && !full() : !!held?.m || !!swingAt?.node });
   if (hero.fine) atEase(dt, toil);
   power.brace(hero, held?.k, held?.m, { step: phase, move: hero.move, crouch });
   toils.pose(hero, job?.craft && !way ? job : null, dt);
@@ -4100,7 +4140,8 @@ function animate(dt) {
   scene.fog.near = m.near + (13 - m.near) * dark;
   scene.fog.far = m.far + (27 - m.far) * dark;
   cam.updateMatrixWorld();
-  doing.tick(job && !way && {
+  const fills = loader.share !== null && loader.long >= BRIEF && !job && !paused;
+  doing.tick(fills ? { share: loader.share, word: "Перезаряжаюсь", feet: beneath(0), head: beneath(2.2 - crouch * 0.5) } : job && !way && {
     share: shareOf(job, { blows: () => den.share(swing > 0 && !struck) / 100, piece: () => { const q = labor.mineOf(s, job.o.t); return q ? q.t / labor.ownOf(q.k) : 0; } }),
     word: wordOf(job), feet: beneath(0), head: beneath(2.2 - crouch * 0.5),
   }, dt);

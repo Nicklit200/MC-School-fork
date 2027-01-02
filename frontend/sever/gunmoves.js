@@ -126,26 +126,17 @@ export const CYCLE = {
   },
   // His whole hand goes down with the lever and up again, the muzzle nods to it.
   carbine: { wait: 0.13, long: 0.34, first: [0, "grip", 0.45, "lever", 0.55, "lever", 1, "grip"], lever: [0, 0, 0.45, 1, 0.55, 1, 1, 0], brass: 0.42, pitch: [0, 0, 0.45, 0.2, 0.6, 0.18, 1, 0], y: [0, 0, 0.45, 0.02, 1, 0], roll: [0, 0, 0.45, 0.12, 1, 0], says: [[0.38, "gun-draw"], [0.92, "gun-shut"]] },
-  // The time between two shots of these two is their loading.
-  crossbow: {
-    wait: 0.14, long: 0.9, other: [0, "fore", 0.16, "string", 0.46, "string", 0.6, "quiver", 0.66, "quiver", 0.84, "rail", 0.9, "rail", 1, "fore"], draw: [0.16, 0, 0.44, 1], has: [0.63, 0.88], says: [[0.18, "gun-string"], [0.45, "gun-latch"], [0.87, "gun-slip"]],
-    x: [0, 0, 0.14, -0.03, 0.88, -0.03, 1, 0], y: [0, 0, 0.16, -0.24, 0.5, -0.17, 0.88, -0.14, 1, 0], z: [0, 0, 0.16, 0.06, 0.46, 0.02, 1, 0], pitch: [0, 0, 0.16, -0.62, 0.46, -0.3, 0.88, -0.1, 1, 0], lean: [0, 0, 0.18, 0.2, 0.45, -0.1, 0.6, 0.06, 1, 0], twist: [0, 0, 0.2, -0.3, 0.5, 0.1, 0.9, -0.1, 1, 0], nod: [0, 0, 0.15, 0.24, 0.88, 0.2, 1, 0],
-  },
-  zipgun: {
-    wait: 0.3, long: 0.76, other: [0, "fore", 0.22, "belt", 0.32, "belt", 0.56, "rear", 0.64, "off", 0.72, "rear", 0.78, "rear", 1, "fore"], has: [0.28, 0.6], says: [[0.08, "gun-fizz"], [0.56, "gun-slip"], [0.72, "gun-slap"]],
-    x: [0, 0, 0.2, -0.06, 0.8, -0.06, 1, 0], y: [0, 0, 0.2, -0.12, 0.8, -0.12, 1, 0], z: [0, 0, 0.2, -0.16, 0.7, -0.16, 0.74, -0.12, 1, 0], pitch: [0, 0, 0.2, 0.35, 0.7, 0.3, 1, 0], nod: [0, 0, 0.2, 0.3, 0.8, 0.28, 1, 0], look: [0, 0, 0.2, 0.3, 0.8, 0.3, 1, 0],
-  },
 };
 // So he loads it. How long that takes is a rule, see magazine.js: here are only the shares of it.
 export const LOAD = {
   pistol: {
     other: [0, "fore", 0.06, "fore", 0.3, "belt", 0.38, "belt", 0.58, "under", 0.68, "mag", 0.76, "mag", 0.93, "fore"], out: 0.12, has: [0.34, 0.68], open: 0.85,
-    x: [0, 0, 0.14, -0.03, 0.8, -0.03, 1, 0], y: [0, 0, 0.14, -0.05, 0.66, -0.07, 0.69, -0.02, 0.8, -0.05, 1, 0], z: [0, 0, 0.14, -0.17, 0.8, -0.17, 1, 0], pitch: [0, 0, 0.14, 0.5, 0.64, 0.46, 0.7, 0.66, 0.8, 0.4, 1, 0], roll: [0, 0, 0.14, -0.6, 0.7, -0.55, 0.92, 0], nod: [0, 0, 0.16, 0.22, 0.78, 0.2, 1, 0], twist: [0, 0, 0.3, 0.12, 0.68, -0.06, 1, 0],
+    x: [0, 0, 0.14, 0.02, 0.8, 0.02, 1, 0], y: [0, 0, 0.14, -0.06, 0.64, -0.1, 0.69, 0.0, 0.8, -0.05, 1, 0], z: [0, 0, 0.14, -0.15, 0.8, -0.15, 1, 0], yaw: [0, 0, 0.14, -0.35, 0.78, -0.3, 1, 0], pitch: [0, 0, 0.14, 0.95, 0.64, 0.85, 0.7, 1.15, 0.8, 0.6, 1, 0], roll: [0, 0, 0.14, -0.75, 0.7, -0.7, 0.92, 0], nod: [0, 0, 0.16, 0.26, 0.78, 0.24, 1, 0], twist: [0, 0, 0.32, 0.26, 0.66, -0.12, 1, 0], lean: [0, 0, 0.34, 0.06, 0.66, -0.05, 1, 0],
     says: [[0.11, "gun-out"], [0.67, "gun-in"], [0.84, "gun-slide"]],
   },
   smg: {
     other: [0, "fore", 0.03, "fore", 0.13, "mag", 0.17, "mag", 0.25, "under", 0.4, "belt", 0.46, "belt", 0.58, "under", 0.66, "mag", 0.7, "mag", 0.79, "bolt", 0.9, "bolt", 1, "fore"], out: 0.19, has: [0.43, 0.66], bolt: [0.8, 0, 0.86, 1, 0.89, 1, 0.91, 0],
-    y: [0, 0, 0.12, -0.03, 0.64, -0.04, 0.68, 0, 0.8, -0.02, 1, 0], z: [0, 0, 0.12, -0.04, 0.9, -0.04, 1, 0], pitch: [0, 0, 0.12, 0.3, 0.64, 0.26, 0.68, 0.4, 0.8, 0.2, 0.87, 0.28, 1, 0], roll: [0, 0, 0.12, -0.42, 0.72, -0.4, 0.8, -0.1, 1, 0], nod: [0, 0, 0.14, 0.2, 0.7, 0.18, 1, 0], twist: [0, 0, 0.4, 0.1, 0.66, -0.08, 0.87, 0.06, 1, 0],
+    y: [0, 0, 0.12, -0.03, 0.64, -0.04, 0.68, 0, 0.8, -0.02, 1, 0], z: [0, 0, 0.12, -0.04, 0.9, -0.04, 1, 0], pitch: [0, 0, 0.12, 0.55, 0.62, 0.48, 0.68, 0.72, 0.8, 0.34, 0.87, 0.46, 1, 0], yaw: [0, 0, 0.12, -0.12, 0.9, -0.1, 1, 0], roll: [0, 0, 0.12, -0.6, 0.72, -0.56, 0.8, -0.1, 1, 0], nod: [0, 0, 0.14, 0.24, 0.7, 0.22, 1, 0], twist: [0, 0, 0.4, 0.22, 0.66, -0.16, 0.87, 0.12, 1, 0], lean: [0, 0, 0.4, 0.07, 0.66, -0.06, 1, 0],
     says: [[0.17, "gun-out"], [0.65, "gun-in"], [0.84, "gun-draw"], [0.91, "gun-shut"]],
   },
   // It breaks open, two shells fly over his shoulder, two go in, and it snaps shut with a jerk.
@@ -156,14 +147,23 @@ export const LOAD = {
   },
   rifle: {
     other: [0, "fore", 0.03, "fore", 0.12, "mag", 0.16, "mag", 0.24, "under", 0.36, "belt", 0.42, "belt", 0.53, "under", 0.6, "mag", 0.64, "mag", 0.73, "bolt", 0.92, "bolt", 1, "fore"], out: 0.18, has: [0.39, 0.6], lift: [0.73, 0, 0.77, 1, 0.87, 1, 0.91, 0], bolt: [0.77, 0, 0.81, 1, 0.83, 1, 0.87, 0],
-    x: [0, 0, 0.12, -0.03, 0.92, -0.03, 1, 0], y: [0, 0, 0.12, -0.1, 0.58, -0.12, 0.62, -0.08, 0.92, -0.07, 1, 0], z: [0, 0, 0.12, 0.02, 1, 0], pitch: [0, 0, 0.12, 0.36, 0.58, 0.32, 0.62, 0.44, 0.74, 0.16, 0.81, 0.24, 0.88, 0.1, 1, 0], roll: [0, 0, 0.12, -0.42, 0.66, -0.4, 0.76, -0.16, 1, 0], nod: [0, 0, 0.14, 0.18, 0.9, 0.12, 1, 0], twist: [0, 0, 0.38, 0.12, 0.6, -0.14, 0.81, 0.05, 1, 0],
+    x: [0, 0, 0.12, -0.03, 0.92, -0.03, 1, 0], y: [0, 0, 0.12, -0.1, 0.58, -0.12, 0.62, -0.08, 0.92, -0.07, 1, 0], z: [0, 0, 0.12, 0.02, 1, 0], pitch: [0, 0, 0.12, 0.6, 0.57, 0.52, 0.62, 0.76, 0.74, 0.24, 0.81, 0.36, 0.88, 0.14, 1, 0], yaw: [0, 0, 0.12, -0.14, 0.9, -0.1, 1, 0], roll: [0, 0, 0.12, -0.55, 0.66, -0.5, 0.76, -0.2, 1, 0], nod: [0, 0, 0.14, 0.22, 0.9, 0.14, 1, 0], twist: [0, 0, 0.38, 0.24, 0.6, -0.2, 0.81, 0.1, 1, 0], lean: [0, 0, 0.38, 0.08, 0.6, -0.05, 1, 0],
     says: [[0.15, "gun-out"], [0.59, "gun-in"], [0.78, "gun-draw"], [0.87, "gun-shut"]],
   },
   // One after the other through the gate at its side with his thumb, then once the lever.
   carbine: {
     other: [0, "fore", 0.05, "fore", 0.2, "belt", 0.26, "belt", 0.38, "gate", 0.43, "gate", 0.48, "off", 0.54, "gate", 0.59, "gate", 0.64, "off", 0.7, "gate", 0.75, "gate", 0.84, "fore"], has: [0.23, 0.74], first: [0.8, "grip", 0.88, "lever", 0.91, "lever", 1, "grip"], lever: [0.8, 0, 0.88, 1, 0.91, 1, 1, 0],
-    x: [0, 0, 0.14, -0.04, 0.8, -0.04, 1, 0], y: [0, 0, 0.14, -0.12, 0.8, -0.1, 1, 0], z: [0, 0, 0.14, 0.04, 0.8, 0.04, 1, 0], pitch: [0, 0, 0.14, 0.2, 0.78, 0.2, 0.89, 0.24, 1, 0], roll: [0, 0, 0.14, 0.5, 0.76, 0.5, 0.86, 0.1, 1, 0], nod: [0, 0, 0.16, 0.26, 0.78, 0.24, 1, 0], twist: [0, 0, 0.24, 0.12, 0.4, -0.16, 0.8, -0.14, 1, 0],
+    x: [0, 0, 0.14, -0.04, 0.8, -0.04, 1, 0], y: [0, 0, 0.14, -0.12, 0.8, -0.1, 1, 0], z: [0, 0, 0.14, 0.04, 0.8, 0.04, 1, 0], pitch: [0, 0, 0.14, 0.34, 0.42, 0.3, 0.45, 0.38, 0.54, 0.3, 0.6, 0.38, 0.7, 0.3, 0.76, 0.38, 0.89, 0.34, 1, 0], yaw: [0, 0, 0.14, -0.16, 0.78, -0.16, 1, 0], roll: [0, 0, 0.14, 0.55, 0.76, 0.55, 0.86, 0.1, 1, 0], nod: [0, 0, 0.16, 0.28, 0.78, 0.26, 1, 0], twist: [0, 0, 0.24, 0.24, 0.4, -0.16, 0.8, -0.14, 1, 0],
     says: [[0.41, "gun-click"], [0.57, "gun-click"], [0.73, "gun-click"], [0.87, "gun-draw"], [0.98, "gun-shut"]],
+  },
+  // The time between two shots of these two is their loading.
+  crossbow: {
+    other: [0, "fore", 0.16, "string", 0.46, "string", 0.6, "quiver", 0.66, "quiver", 0.84, "rail", 0.9, "rail", 1, "fore"], draw: [0.16, 0, 0.44, 1], has: [0.63, 0.88], says: [[0.18, "gun-string"], [0.45, "gun-latch"], [0.87, "gun-slip"]],
+    x: [0, 0, 0.14, -0.03, 0.88, -0.03, 1, 0], y: [0, 0, 0.16, -0.24, 0.5, -0.17, 0.88, -0.14, 1, 0], z: [0, 0, 0.16, 0.06, 0.46, 0.02, 1, 0], pitch: [0, 0, 0.16, -0.62, 0.46, -0.3, 0.88, -0.1, 1, 0], lean: [0, 0, 0.18, 0.2, 0.45, -0.1, 0.6, 0.06, 1, 0], twist: [0, 0, 0.2, -0.3, 0.5, 0.1, 0.9, -0.1, 1, 0], nod: [0, 0, 0.15, 0.24, 0.88, 0.2, 1, 0],
+  },
+  zipgun: {
+    other: [0, "fore", 0.22, "belt", 0.32, "belt", 0.56, "rear", 0.64, "off", 0.72, "rear", 0.78, "rear", 1, "fore"], has: [0.28, 0.6], says: [[0.08, "gun-fizz"], [0.56, "gun-slip"], [0.72, "gun-slap"]],
+    x: [0, 0, 0.2, -0.06, 0.8, -0.06, 1, 0], y: [0, 0, 0.2, -0.12, 0.8, -0.12, 1, 0], z: [0, 0, 0.2, -0.16, 0.7, -0.16, 0.74, -0.12, 1, 0], pitch: [0, 0, 0.2, 0.35, 0.7, 0.3, 1, 0], nod: [0, 0, 0.2, 0.3, 0.8, 0.28, 1, 0], look: [0, 0, 0.2, 0.3, 0.8, 0.3, 1, 0],
   },
 };
 // It has jammed: he looks at it, hits it with his flat hand, once more, and shakes his head over it.
@@ -229,8 +229,8 @@ export function createMoves() {
   let was = 0;
   const begin = (does, long, wait = 0) => { Object.assign(m, { does, u: 0, long, wait }); was = -1; };
   const track = () => (m.does === "load" ? LOAD[m.k] : m.does === "jam" ? JAM : m.does === "cycle" ? CYCLE[m.k] : null);
-  // Everything on the gun is where it belongs.
-  const whole = () => Object.assign(parts, { slide: 0, bolt: 0, lift: 0, hinge: 0, lever: 0, draw: 1, mag: 1, round: 1 });
+  // Everything on the gun is where it belongs. Of an empty one the slide stays back, and a crossbow is not drawn.
+  const whole = () => Object.assign(parts, { slide: m.empty && CYCLE[m.k]?.slide ? 1 : 0, bolt: 0, lift: 0, hinge: 0, lever: 0, draw: m.empty && LOAD[m.k]?.draw ? 0 : 1, mag: 1, round: m.empty && LOAD[m.k]?.draw ? 0 : 1 });
   return Object.assign(m, {
     // Another gun, or none. size: how large it is, see HOLD.
     take(k, size = 1) {
@@ -251,18 +251,18 @@ export function createMoves() {
       push(m.back, o.back, o.quick); push(m.rise, o.up * (0.85 + abs(aside) * 0.3), o.quick); push(m.side, o.side * aside, o.quick); push(m.turn, o.roll * aside, o.quick);
       push(m.twist, o.twist, o.slow); push(m.lean, -o.lean, o.slow); push(m.nod, o.nod, o.slow); push(m.dip, o.dip, o.slow);
       if (o.climb) m.climb = min(o.most, m.climb + o.climb);
+      m.does = "";
       whole();
       if (!c) return;
-      if (m.k === "crossbow") parts.draw = parts.round = 0;
       // The last one: what is done now is the loading, and not one more stroke of the bolt.
-      if (last && LOAD[m.k]) { m.does = ""; if (c.brass !== undefined && !c.wait) heard.push("brass"); if (c.slide) parts.slide = 1; return; }
+      if (last && LOAD[m.k]) { if (c.brass !== undefined && !c.wait) heard.push("brass"); return; }
       begin("cycle", min(c.long, max(0.05, (gap - c.wait) * 0.96)), c.wait);
     },
     // share: how far he is with loading, from 0 to 1, or nothing when he does not. Whatever he was at before is over then.
     load(share) {
-      if (share === null || share === undefined) { if (m.does === "load") { m.does = ""; whole(); if (m.empty && CYCLE[m.k]?.slide) parts.slide = 1; } return; }
+      if (share === null || share === undefined) { if (m.does === "load") { m.does = ""; whole(); } return; }
       if (!LOAD[m.k]) return;
-      if (m.does !== "load" || share < m.u - 0.02) { begin("load", 1); parts.mag = parts.round = 1; }
+      if (m.does !== "load" || share < m.u - 0.02) { begin("load", 1); whole(); }
       m.u = share;
     },
     jam() { if (m.k) { begin("jam", JAM.long); m.up = 1; m.dead = 0; } },
@@ -270,9 +270,10 @@ export function createMoves() {
     drop() { m.does = ""; whole(); },
     busy: () => !!m.does && m.wait <= 0,
     // aim: he shoots, near: something is near, move, phase: his steps as in pose(), crouch, spin: how fast the barrels turn, from 0 to 1. dead: it has jammed and hangs
-    // down. still: nothing shivers.
-    step(dt, { aim = false, near = false, move = 0, phase = 0, crouch = 0, spin = 0, dead = false, still = false } = {}) {
+    // down. still: nothing shivers. empty: there is nothing in it.
+    step(dt, { aim = false, near = false, move = 0, phase = 0, crouch = 0, spin = 0, dead = false, still = false, empty = m.empty } = {}) {
       if (!m.k) return m;
+      if (m.empty !== empty) { m.empty = empty; if (!m.does) whole(); }
       const o = KICK[m.k], s = stances(m.k, m.size);
       m.t += dt; m.since += dt;
       // Up it goes fast, down again he takes his time.
@@ -298,7 +299,7 @@ export function createMoves() {
       q[C.y] += breath * 0.004 * calm; q[C.pitch] += breath * 0.01 * calm * (1 - up * 0.7); q[C.yaw] += sin(m.t * 0.83 + 1) * 0.02 * calm * (1 - up * 0.8);
       // ---------- what his hands are at ----------
       if (m.wait > 0) m.wait -= dt;
-      else if (m.does && m.does !== "load" && (m.u += dt / m.long) >= 1) { m.does = ""; whole(); if (m.empty && CYCLE[m.k].slide) parts.slide = 1; }
+      else if (m.does && m.does !== "load" && (m.u += dt / m.long) >= 1) { m.does = ""; whole(); }
       const c = m.wait > 0 ? null : track(), { u } = m;
       m.flat = m.carries = 0;
       if (c?.other) along(c.other, u, m.two); else { m.two.from = m.two.to = "fore"; m.two.u = 0; }
@@ -315,13 +316,13 @@ export function createMoves() {
         if (c.open && m.empty) parts.slide = u < c.open ? 1 : 0;
         if (c.has) m.carries = u > c.has[0] && u < c.has[1] ? 1 : 0;
         if (c.out !== undefined) parts.mag = parts.round = u < c.out ? 1 : u < c.has[1] ? 0 : 1;
-        else if (c.has && m.does === "cycle") parts.round = u < c.has[1] ? 0 : 1;
+        else if (c.has && c.draw) parts.round = u < c.has[1] ? 0 : 1;
         if (c.flat) m.flat = u > c.flat[0] && u < c.flat[1] ? 1 : 0;
         if (c.out > was && c.out <= u) heard.push("out");
         if (c.brass > was && c.brass <= u) heard.push("brass");
         if (c.says) for (const [v, name] of c.says) if (v > was && v <= u) heard.push(name);
         was = u;
-      } else if (!m.does) { parts.draw = parts.round = parts.mag = 1; }
+      }
       // With both hands at work nothing hangs free.
       if (c) { q[C.free] *= 1 - ease(u * 7) * (1 - ease((u - 0.9) * 10)); q[C.loose] = 0; q[C.mid] = 0; }
       // ---------- the kick ----------

@@ -1,0 +1,101 @@
+// The guns of the hero in the yard and out there: what game.js has decided becomes a movement here. He gets a gun from where it hangs and puts it back, stands with
+// it, shoots and loads it; its casings, its flash and its sounds come along. Which shot hits what, and when he may shoot, game.js knows.
+import { dispose } from "./models.js";
+import { createGunfx } from "./gunfx.js";
+import { live } from "./gunlive.js";
+import { HOLD, KICK, createMoves, smokes } from "./gunmoves.js";
+import { wield } from "./gunhold.js";
+import { createSling } from "./sling.js";
+import { bare, read, specOf } from "./gunmods.js";
+import { hasty } from "./skills.js";
+import "./guns.css";
+import "./gunsound.js";
+
+const { PI: P, min } = Math;
+// So many seconds it takes until he shoots with a gun that hangs on him, by where that is, with slow hands. A gun he has in his hands goes off at once.
+export const DRAW = { thigh: 0.26, chest: 0.24, belt: 0.3, side: 0.42, back: 0.46 };
+// How heavy a gun sounds while he loads it, from 0 to 1.
+export const WEIGHT = { pistol: 0, zipgun: 0.2, smg: 0.45, carbine: 0.5, crossbow: 0.5, shotgun: 0.8, rifle: 0.85, minigun: 1 };
+// For a calm change of what he has in his hand, when nobody waits for it.
+const SLOW = 0.78;
+// How large a gun is in his hand: as the one who drew it has scaled it.
+const fist = (mesh, k) => { const h = HOLD[k], u = mesh.scale.x; if (h) mesh.position.set(0, h.grip[0] * u, h.grip[1] * u); };
+
+// fits(mesh, look): makes a drawing as large as it has to be in a hand. hero(): his figure, it changes with his clothes.
+export function createGunplay({ scene, s, hero, play, puff, floor, fits = (m) => m }) {
+  const m = createMoves(), sling = createSling(), fx = createGunfx(scene, { floor, size: 1.35, puff });
+  // Every gun he has with him is built once and stays ready: in the middle of a fight there is no time for it.
+  const ready = new Map();
+  let now = null, plan = null, side = 1, shown = false, seen = 0;
+  const awayOf = (h) => hero().kit?.list.find((o) => o.slot === h?.p || (h?.p === "" && o.k === h?.k))?.away || null;
+  const isLive = (mesh) => !!mesh?.userData.live;
+  function mesh(look) {
+    let g = ready.get(look);
+    if (!g) { g = live(look); fits(g, look); g.rotation.x = P; ready.set(look, g); }
+    fist(g, read(look).k);
+    g.visible = true;
+    return g;
+  }
+  return {
+    m, fx, sling, KICK,
+    // A gun for his hand, or nothing for everything else. hand: where it hangs on.
+    mesh(look, hand) { const k = bare(look); if (!HOLD[k]) return null; const g = mesh(look); hand.add(g); return g; },
+    // What he carries has changed: what he no longer has is not kept.
+    tidy(gear) { const has = [gear.weapon, gear.gun, gear.quick].filter(Boolean).map((o) => (o.mods?.length ? o.k + "+" + o.mods.join("+") : o.k)); for (const [look, g] of ready) if (!has.includes(look) && now?.look !== look) { g.removeFromParent(); dispose(g); ready.delete(look); } },
+    // How the next change goes: sec: so much time there is for it, hands: whether his hand brings the old thing back. Without a word it is a calm one.
+    plan(sec, hands = true) { plan = { sec, hands }; },
+    // was, held: { k, look, p, m }, as in hold() of game.js. Whatever was in his hand leaves it, and the new thing comes.
+    change(was, held, calm = true) {
+      const r = hero(), how = plan || (calm ? { sec: SLOW, hands: true } : { sec: 0, hands: false }), old = was?.m, gone = () => { old.removeFromParent(); if (!isLive(old)) dispose(old); };
+      plan = null; now = held;
+      if (held?.m) m.take(held.k, held.m.scale.x); else m.take("");
+      if (!r.fine || !r.kit) { if (old) gone(); return; }
+      sling.change(r, old ? { k: was.k, mesh: old, away: awayOf(was) } : null, held?.m ? { k: held.k, mesh: held.m, away: awayOf(held) } : null, { ...how, done: old ? gone : undefined });
+    },
+    // His figure is a new one: nothing is on its way any more.
+    fresh() { sling.finish(); now = null; plan = null; m.take(""); },
+    // So long he needs until this gun can go off. at: the place on him it is in.
+    quick(p) { const d = hero().kit?.list.find((o) => o.slot === p)?.away?.userData; return hero().fine && d?.place ? (DRAW[d.place] || 0.3) * (1 - hasty(s)) : 0; },
+    // It goes off. g: the gun, gap: until it can go off again, last: nothing is left in it.
+    shot(g, gap, last = false) { m.shot(gap, last); side = -side; shown = true; seen = 0; },
+    // share: how far he is with loading, see magazine.js. ready(): this gun is in his hands, and nothing is on its way any more.
+    load(share) { m.load(share); },
+    ready: (look) => now?.look === look && !sling.busy,
+    jam() { m.jam(); },
+    drop() { m.drop(); },
+    get jams() { return m.does === "jam"; },
+    get busy() { return sling.busy; },
+    // So much the picture shakes from it. With steady eyes it does not.
+    jolt: (k) => (s.steady ? 0 : KICK[k]?.jolt || 0.1),
+    // Where his gun ends, in the world. Nothing when it is not in his hand.
+    mouth(to) { const g = now?.m; if (!isLive(g) || !g.parent || !g.visible) return null; g.updateWorldMatrix(true, false); return g.localToWorld(to.copy(g.userData.live.mouth)); },
+    // In every frame before his figure is posed. o: see step() in gunmoves.js.
+    step(dt, o) { m.step(dt, { ...o, still: !!s.steady }); sling.step(dt); fx.step(dt); },
+    // After everything else has moved him. free: his hands have nothing else to do than to hold it. Returns whether they do.
+    pose({ free, standing, crouch, calm, busy }) {
+      const r = hero(), g = now?.m, gun = isLive(g);
+      if (!r.fine) return false;
+      for (const o of r.kit?.list || []) if (o.away) { const v = sling.hangs(o.away); if (v !== null) o.away.visible = v; }
+      if (!gun || !free) { if (gun) fist(g, now.k); if (!gun) m.heard.length = 0; if (!(gun && !free)) sling.show(r); else if (sling.busy) sling.finish(); return false; }
+      wield(r, m, g, { draw: sling.draw, standing, crouch, calm, busy, kneel: 1 });
+      sling.show(r, true);
+      // What came out of it in this moment.
+      if (shown) { shown = false; fx.flash(g, now.k, !!specOf(now.look)?.quiet); }
+      for (const e of m.heard) { const part = g.userData.live.part; if (e === "brass") fx.brass(g, now.k); else if (e === "out") { if (now.k === "shotgun") fx.shells(g); else fx.drop(part.mag, g); } else play(e, 0.75, WEIGHT[now.k]); }
+      m.heard.length = 0;
+      fx.breath(g, smokes(m) && !specOf(now.look)?.quiet, (seen = 1 / 60));
+      return true;
+    },
+  };
+}
+// For a figure that only shows him, in a window: he stands there with it, and nothing happens.
+const still = new WeakMap();
+export function shows(r, k, mesh, dt) {
+  if (!HOLD[k] || !r.fists) return false;
+  let m = still.get(r);
+  if (!m) still.set(r, (m = createMoves()));
+  m.take(k, mesh.scale.x); m.step(min(dt, 0.1));
+  wield(r, m, mesh, { standing: 1, calm: 1 });
+  return true;
+}
+

@@ -85,7 +85,7 @@ export function createGunfx(at, { floor = null, size = 1, puff = null, order = 5
       mesh.getWorldQuaternion(Q); if (!at.isScene) Q.premultiply(at.getWorldQuaternion(spin).invert());
       m.geometry = leaf(k); m.position.copy(A); m.quaternion.copy(Q).multiply(spin.setFromAxisAngle(axis.set(0, 1, 0), random() * P));
       m.scale.set((0.85 + random() * 0.4) * size, (0.8 + random() * 0.45) * size, (0.85 + random() * 0.4) * size); m.userData.life = k === "shotgun" || k === "zipgun" ? 0.075 : 0.045; m.visible = true;
-      if (shine && floor) { shine.position.set(A.x, floor(A.x, A.z) + 0.06, A.z); shine.scale.setScalar(k === "shotgun" ? 2.6 : 1.9); shine.material.uniforms.k.value = k === "smg" || k === "minigun" ? 0.5 : 0.75; shine.visible = true; }
+      if (shine && floor) { shine.position.set(A.x, floor(A.x, A.z) + 0.06, A.z); shine.scale.setScalar(k === "shotgun" ? 2.3 : 1.6); shine.material.uniforms.k.value = k === "smg" || k === "minigun" ? 0.3 : 0.48; shine.visible = true; }
       if (k === "zipgun") for (let i = 0; i < 4; i++) puff?.(A.x + wob(0.12), A.y + wob(0.1), A.z + wob(0.12), 0xb9b4a8, 0.3 + random() * 0.2, 0.9); else if (k === "shotgun") for (let i = 0; i < 2; i++) puff?.(A.x + wob(0.1), A.y, A.z + wob(0.1), 0xc9c6bd, 0.3, 0.6);
     },
     // An empty casing. Two red shells for the shotgun: then it is open, and they come out of both barrels.

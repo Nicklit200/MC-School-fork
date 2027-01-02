@@ -5,6 +5,7 @@ import * as T from "three";
 import { ITEMS, LOOKS, RAGS } from "./data.js";
 import list from "./people.json";
 import { wholeOf } from "./sets.js";
+import { bears } from "./gunhold.js";
 
 const { abs, acos, atan2, cos, exp, floor, hypot, max, min, PI: P, round, sin, sqrt } = Math;
 const clamp = (v, a = 0, b = 1) => max(a, min(b, v)), ease = (u) => { const v = clamp(u); return v * v * (3 - 2 * v); };
@@ -470,7 +471,7 @@ function settle(r) {
   if (r.held) { r.hips.rotation.y = 0; r.hips.position.z = 0; r.held = false; }
   if (r.slid) { r.slid.position.set(0, 0, 0); r.slid = null; }
 }
-// At ease: a tool lies on his shoulder and leans back, the end of a spear stands on the ground, a pistol he holds beside his shoulder with its muzzle up.
+// At ease: a tool lies on his shoulder and leans back, the end of a spear stands on the ground. How he rests with a gun: gunmoves.js.
 function carry(r, tool, k) {
   const m = r.hold.children.at(-1);
   inward(r);
@@ -480,12 +481,6 @@ function carry(r, tool, k) {
     // So far his hand has gone up along the shaft.
     if (m) { m.position.set(0, -0.99 * k, 0).applyQuaternion(m.quaternion); r.slid = m; }
     return;
-  }
-  if (SHORT.includes(tool)) {
-    spot.set(0.25, 0.3, 0.2); aim.set(0.16, 1, 0.1).normalize(); pole.set(-0.8, 0, 0.6).addScaledVector(aim, -pole.dot(aim)).normalize(); line.copy(pole).negate();
-    clasp(r, 1, spot, line, k);
-    aim.set(0.16, 1, 0.1).normalize(); pole.copy(line).negate();
-    return point(r, lie.setFromRotationMatrix(basis.makeBasis(third.crossVectors(aim, pole), aim, pole)), k);
   }
   spot.set(0.21, 0.34, 0.19); line.set(0.04, tool === "sabre" ? 0.5 : 0.62, -0.78).normalize();
   clasp(r, 1, spot, line, k);
@@ -499,7 +494,7 @@ const place = (r, v) => v.sub(r.hips.position).applyQuaternion(trunk);
 // A handle that belongs to something else, as the world sees both when he stands in the middle of it and looks forward.
 export function grip(r, i, at, along, k = 1) { inward(r); clasp(r, i, place(r, spot.fromArray(at)), line.fromArray(along).applyQuaternion(trunk), k); }
 // What wants two hands: how far apart they are on the shaft. A long one is thrust.
-const BOTH = { axe: 0.19, pick: 0.19, titanpick: 0.2, sledge: 0.21, bat: 0.1, nailbat: 0.1, crowbar: 0.2, spear: 0.4, fork: 0.42 }, SHORT = ["pistol", "zipgun"];
+const BOTH = { axe: 0.19, pick: 0.19, titanpick: 0.2, sledge: 0.21, bat: 0.1, nailbat: 0.1, crowbar: 0.2, spear: 0.4, fork: 0.42 };
 export const both = (tool) => tool in BOTH;
 // tool: what is in his left hand, other: what is in the other one. act, left: how far a blow is with the one or the other, as in pose(). gun: how much he aims, more than 1 when it has just gone off. rides,
 // port: a long gun he only carries, with both hands before his chest. drives, pushes: what his hands lie on. pries: the clock while he breaks something open. power: a tool with a motor, its grips are found in
@@ -540,30 +535,7 @@ export function hands(r, { tool = "", other = "", act = 0, left = 0, gun = 0, po
     const a = 0.34 + 1.8 * u, b = -1.35 + 3.2 * u ** 1.25, w = 0.47 - 0.02 * u;
     spot.set(0.03, 1.37 + cos(a) * w, 0.03 + sin(a) * w); lie.setFromAxisAngle(X, b); line.copy(Y).applyQuaternion(lie);
     grab(r, k, BOTH[tool]);
-  } else if (gun > 0 && holds) {
-    // A long one lies at his shoulder, that side goes back and the other hand carries it in front. A short one is held with both.
-    const kick = max(0, gun - 1), short = SHORT.includes(tool), side = short ? 0.3 : 0.78;
-    r.torso.rotation.y = side; r.head.rotation.y = -side;
-    inward(r);
-    spot.set(short ? 0.06 : 0.13, 1.37, (short ? 0.47 : 0.38) - 0.045 * kick); lie.setFromAxisAngle(X, P / 2 - 0.16 * kick);
-    if (tool === "minigun") { spot.y = 1.2; }
-    ahead.copy(spot).add(short ? off.set(-0.012, -0.062, 0.004) : off.set(-0.01, tool === "minigun" ? 0.17 : -0.02, 0.22));
-    line.set(0, 1, 0);
-    nearer(r);
-    clasp(r, 1, spot, line);
-    // Below the barrel his palm looks up.
-    clasp(r, 0, ahead, short ? line : line.set(0, 0, 1).applyQuaternion(trunk));
-    point(r, lie, 1);
-  } else if (port && holds) {
-    // The muzzle to the side of his other hand and a little down, that one under the barrel. Crouched it comes down with him.
-    inward(r);
-    aim.set(0.8, -0.3, 0.52).normalize(); pole.set(0, -1, 0).addScaledVector(aim, aim.y).normalize();
-    spot.set(-0.02, 1.13 + r.hips.position.y - 0.92, 0.27); ahead.copy(spot).addScaledVector(aim, 0.2).add(off.set(0, -0.02, 0.02));
-    lie.setFromRotationMatrix(basis.makeBasis(third.crossVectors(aim, pole), aim, pole)); line.copy(aim);
-    nearer(r);
-    clasp(r, 1, spot, line); clasp(r, 0, ahead, line);
-    point(r, lie, 1);
-  }
+  } else if ((gun > 0 || port) && holds) bears(r, tool, r.hold.children.at(-1), gun);
 }
 // From the world to his trunk. His arm is only so long: then the whole thing comes nearer.
 function nearer(r) {
