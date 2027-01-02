@@ -281,7 +281,7 @@ export function createRunner({ R, s, road, by = "", car = null, hung = null, tou
       // Used up. With another one in his hands he goes on with that at once.
       const next = all()[0];
       const ends = one.jams ? "jam" : "snap";
-      if (next?.of && next.of !== one.of) { const was = one.broke; setTimeout(() => play(ends), 160); bear(next); say(was + ". В руках " + ITEMS[bare(gun)].name.toLowerCase(), 2.2); }
+      if (next?.of && next.of !== one.of) { const was = one.broke, k0 = bare(gun), k = bare(next.gun); setTimeout(() => play(ends), 160); bear(next); say(was + ". В руках " + (k !== k0 ? ITEMS[k].name.toLowerCase() : ITEMS[k].she ? "следующая" : "следующий"), 2.2); }
       // One that has jammed stays on its button, with the sign that it has to be mended.
       else if (!armed()) { dry = true; view.disarm(); setTimeout(() => play(ends), 160); say((one.broke || names.broke) + ". Уклоняйтесь", 2.6); if (one.jams) { $(".fire").classList.add("jammed"); $(".fire").insertAdjacentHTML("beforeend", '<i class="jam">' + glyph("craft") + "</i>"); } }
     }

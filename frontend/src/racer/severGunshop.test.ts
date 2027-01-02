@@ -574,6 +574,11 @@ describe('Sever: he works on his guns', () => {
       expect([by, shines(), run.punch, small.hidden, fireOf().classList.contains('jammed'), !!fireOf().querySelector('i.jam')]).toEqual([by, false, ITEMS.pistol.dmg * 0.85, true, false, false])
       await comeHome()
     }
+    // After one pistol comes the next one, as he is told in the yard as well.
+    await setOut('', { weapon: gun('pistol', 1), gun: gun('pistol', 50, 'laser') })
+    onward(2400, () => { if (s.gear.weapon.w) g.runner.act('fire'); return !s.gear.weapon.w })
+    expect([$('#run')!.textContent, s.gear.gun]).toEqual([expect.stringContaining('Пистолет заклинило. В руках следующий'), gun('pistol', 50, 'laser')])
+    await comeHome()
   }, 120000)
 
   it('takes another gun while a part is still on its way back into its card, or a finger rests on one', () => {
