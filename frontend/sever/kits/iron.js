@@ -2,6 +2,7 @@
 // Everything is drawn as it is when it is done, show(0) takes it back: what glows is clay in his hands, see knead() in shapes.js.
 import { ARMYKNIFE, rough, whet } from "../bladeknife.js";
 import { CROWBAR, END, SPLIT, TIP, WHEEL, WRENCH, claw as cold, curl, deep, notch, rust, width } from "../bladecrowbar.js";
+import { SLEDGE } from "../bladesledge.js";
 import { M0, M1, MACHETE, MBACK, MBELLY, steel, tang } from "../blademachete.js";
 import { beat, clay, die, ends, flash, gone, hard, knead, mix, on, out, place, rings, sheen, smooth, span, star } from "./shapes.js";
 
@@ -160,7 +161,7 @@ export const KIT = {
         draw: CROWBAR.rod,
       },
       {
-        id: "claw", name: "Коготь", at: [214, 92, 14], from: [0.22, 0], sound: "steel", act: "slam",
+        id: "claw", name: "Коготь", at: [172, 98, 10], from: [0.22, 0], sound: "steel", act: "slam",
         draw(o) { cold(o.own("+steel", [END + 0.05, 0.08, 0])); clay(o.own("iron"), "shiny", claw(1), coldClaw); clay(o.own("_heat"), "glow", claw(1), () => [1, 0.4, 0.05]); },
       },
     ],
@@ -215,55 +216,38 @@ export const KIT = {
 
   // ---------------------------------------------------------------- a handle out of an oak board, a head, tape, and a wedge of steel
   sledge: {
-    where: "forge", scale: 400, at: [0, -8], show: "roll", held: true, left: "steel",
+    where: "forge", scale: 384, at: [0, -8], show: "roll", held: true, left: "steel",
     parts: [
       {
         id: "plank", name: "Доска", at: [-60, 128, -1], from: [0, -0.05], sound: "wood", act: "settle",
         draw(o) {
-          const oak = (o2, line, half) => o2.skin("wood", 0xe4bd90, half === undefined ? rings(line, 16) : line.map(([a, b, r, h]) => [...Array.from({ length: 9 }, (_, j) => { const w = half > 0 ? P * 0.5 - (P * j) / 8 : P * 1.5 - (P * j) / 8; return [a, b + cos(w) * r, sin(w) * h]; }), [a, b, half > 0 ? h : -h].map((v, c) => (c === 2 ? (half > 0 ? h : -h) : v))]), { tone: (i, j) => 1.25 + 0.12 * sin(j * 2.2 + sin(i * 0.4)), seed: 2 });
-          oak(o, smooth([[-0.125, 0, 0.001, 0.001], [-0.124, 0, 0.034, 0.032], [-0.1, 0, 0.039, 0.036], [-0.03, 0, 0.034, 0.032], [0.1, 0, 0.0285, 0.027], [0.35, 0, 0.028, 0.0265], [0.55, 0, 0.03, 0.028], [0.7, 0, 0.031, 0.029], [0.75, 0, 0.031, 0.029]], 38));
-          // Behind the head the end is split: two halves that the wedge drives apart.
-          for (const d of [-1, 1]) {
-            const q = o.own(d < 0 ? "far" : "near", [0.74, 0, 0]), rows = [0.74, 0.77, 0.8, 0.826, 0.835].map((a, i) => { const k = [1, 1, 1, 0.97, 0.86][i], lean = 0.25 * (a - 0.74); return Array.from({ length: 10 }, (_, j) => { const w = d > 0 ? P * 0.5 - (P * j) / 9 : P * 1.5 - (P * j) / 9; return [a, d * lean + cos(w) * 0.031 * k, sin(w) * 0.029 * k]; }); });
-            q.skin("wood", 0xe4bd90, rows, { tone: () => 1.25, seed: 2 });
-            // Where it is torn open the wood is pale.
-            q.skin("plain", 0xf0c98c, rows.map((r) => [r[0], r[9]].map(([a, , up]) => [a, d * 0.25 * (a - 0.74), up])).map((r) => (d > 0 ? r : r)), { worn: 0, fade: 0, both: false });
-            const end = rows.at(-1), mid = [0.836, d * 0.25 * 0.096 + d * 0.012, 0];
-            q.skin("plain", 0xf0c98c, [end, end.map(() => mid)], { worn: 0, fade: 0, tone: () => 1.1 });
-          }
-          o.own("_board", [0.35, -0.01, 0]).slab("wood", 0xf0cfa0, box(-0.13, -0.055, 0.84, 0.042), 0.08, { bevel: 0.004 });
-          o.own("_waste", [0.35, 0.07, 0]).slab("wood", 0xf0cfa0, box(-0.13, 0.044, 0.84, 0.095), 0.08, { bevel: 0.004 });
+          // Behind the head its end is split: two halves that the wedge drives apart. See bladesledge.js.
+          SLEDGE.plank(o);
+          o.own("_board", [0.35, -0.01, 0]).slab("oiled", 0x8f6d45, box(-0.142, -0.05, 0.885, 0.038), 0.066, { bevel: 0.003 });
+          o.own("_waste", [0.35, 0.07, 0]).slab("oiled", 0x8f6d45, box(-0.142, 0.04, 0.885, 0.088), 0.066, { bevel: 0.003 });
         },
-        then: { do: "cut", text: "Выпилите рукоять", tool: "saw", path: [[-0.12, 0.043], [0.83, 0.043]], falls: ["_board", "_waste"], x: -0.042 },
+        then: { do: "cut", text: "Выпилите рукоять", tool: "saw", path: [[-0.13, 0.039], [0.87, 0.039]], falls: ["_board", "_waste"], x: -0.036 },
       },
       {
         id: "head", name: "Боёк", at: [262, 60, 0], from: [0.24, 0], sound: "steel", act: "slam",
-        draw(o) {
-          // One heavy block with broken corners, a waist on both sides of the eye, and two faces that have struck a lot.
-          const half = [[0.585, 0.052, 0.012], [0.592, 0.078, 0.01], [0.59, 0.146, 0.01], [0.603, 0.158, 0.006], [0.727, 0.158, 0.006], [0.74, 0.146, 0.01], [0.738, 0.078, 0.01], [0.745, 0.052, 0.012]];
-          o.slab("shiny", 0x46596a, [...half.map(([a, b, r]) => [a, -b, r]), ...half.map((p) => p).reverse()], 0.148, { bevel: 0.024, steps: 3, fine: 0.022, worn: 0.8, ink: sheen2(2, { turn: 1.35, many: 19, deep: 0.3 }) });
-          for (const d of [-1, 1]) {
-            o.slab("shiny", 0x9eabb2, [[0.6, d * 0.15, 0.004], [0.73, d * 0.15, 0.004], [0.727, d * 0.171, 0.008], [0.603, d * 0.171, 0.008]], 0.138, { bevel: 0.02, steps: 3, fine: 0.02, worn: 1, ink: sheen2(5 + d, { turn: 0.1, many: 40, deep: 0.25 }) });
-            o.line(0x222c34, [0.594, d * 0.0985], [0.736, d * 0.0985], 0.0035, 0.1484).line(0x6f8596, [0.594, d * 0.1025], [0.736, d * 0.1025], 0.002, 0.1484);
-          }
-          scratches(o, 7, [0.615, -0.13, 0.715, 0.13], 0.1484, 6, 1.3);
-        },
+        draw: SLEDGE.head,
       },
       {
         id: "tape", name: "Изолента", at: [-262, 46, 0], from: [0, 0.08], sound: "tape", act: "rest",
-        draw(o) { roll(o, "_roll", -0.005, 0); wound(o.own("+grip", [0, 0, 0]), -0.09, 0.08, 0.041, 6); },
-        then: { do: "wind", text: "Примотайте боёк", what: "tape", path: [[0.5, 0], [0.58, 0]], r: [0.03, 0.029], turns: 3, hex: TAPE },
+        // Turn after turn it comes up below the head.
+        draw(o) { roll(o, "_roll", 0.01, 0); SLEDGE.tape(o); },
+        then: { do: "wind", text: "Примотайте боёк", what: "own", path: [[0.655, 0], [0.73, 0]], r: [0.03, 0.029], turns: 3, show: (u, c) => c.come(c.own("+neck"), u, [[0.64, 0], [0.742, 0]]) },
       },
       {
         id: "wedge", name: "Клин", at: [206, 158, 0], from: [0.12, 0], sound: "steel", act: "tap",
-        draw(o) { o.own("wedge", [0.8, 0, 0]).slab("shiny", 0xc9d4d9, [[0.712, -0.0015], [0.842, -0.0245, 0.004], [0.85, -0.021, 0.003], [0.85, 0.021, 0.003], [0.842, 0.0245, 0.004], [0.712, 0.0015]], 0.05, { bevel: 0.005, steps: 3, fine: 0.012, worn: 1, ink: sheen2(7, { turn: 1.4, many: 60 }) }); },
+        draw: SLEDGE.wedge,
       },
     ],
     last: {
-      do: "hit", text: "Вбейте клин", tool: "forge", sound: "iron-blow", on: "wedge", at: [[0.93, 0], [0.9, 0], [0.87, 0]],
+      do: "hit", text: "Вбейте клин", tool: "forge", sound: "iron-blow", on: "wedge", at: [[0.965, 0], [0.935, 0], [0.905, 0]],
       show(u, c) {
         c.slide(c.own("wedge"), 0.085 * (1 - u), 0);
-        for (const [n, d] of [["far", 1], ["near", -1]]) c.spin(c.part("plank").own(n), d * 0.24 * (1 - u));
+        for (const [n, d] of [["far", 1], ["near", -1]]) c.spin(c.part("plank").own(n), d * 0.1 * (1 - u));
         beat(c, "boom", u >= 1, () => { c.play("iron-boom"); c.quake(1); c.hop(1); c.push(-120, 0, 0.3); });
       },
     },
