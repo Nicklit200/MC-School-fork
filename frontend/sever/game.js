@@ -424,7 +424,7 @@ function handle(toil, dt) {
   // At a bench something else than his weapon is in his hand, see toil.js.
   const k = held?.m ? held.k : hero.hold.children.length ? "work" : "", on = saddle.way, sits = taken2(), free = isGun(k) && swing <= 0 && !job && !toil && !sits;
   // Who says how he stands now: a gun, a weapon, his work, a roll. One after the other, and none of them with a jerk, see takeover.js.
-  takeover(hero, roll ? "roll" : sits ? "sits" : (free ? (gunAt > 0 ? "aims " : "gun ") : toil ? "toil " : job && !swing ? "job " : "") + (held?.look || k), dt, sits ? 0.001 : roll ? 0.1 : free && gunAt > 0 && !guns.draws ? 0.08 : undefined);
+  takeover(hero, roll ? "roll" : sits ? "sits" : (free ? (gunAt > 0 ? "aims " : "gun ") + (loader.t === null ? "" : "loads ") : toil ? "toil " : job && !job.o.node?.tool ? "job " : "") + (held?.look || k), dt, sits ? 0.001 : roll ? 0.1 : free && gunAt > 0 && !guns.draws ? 0.08 : undefined);
   if (roll) { guns.pose({}); guns.brings(); return leave(hero); }
   // A gun he holds as he holds a gun, see gunplay.js.
   const posed = guns.pose({ free, standing: 1 - Math.min(1, hero.move * 5), crouch, calm: hero.calm * hero.calm * (3 - 2 * hero.calm), busy: !!other });
