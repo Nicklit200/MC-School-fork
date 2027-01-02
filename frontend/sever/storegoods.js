@@ -8,14 +8,14 @@ import { ITEMS, WEARS } from "./data.js";
 import { isTool, tool } from "./heldtools.js";
 import { isBlade, shapeOf } from "./blades.js";
 import { drawsOf, isArm } from "./gunparts.js";
-import { gunwords } from "./gunforge.js";
+import { fewer, gunwords } from "./gunforge.js";
 import { STUFF, aged, isStuff } from "./gunmetal.js";
 import { read } from "./gunmods.js";
-import { CURIOS, DECOR } from "./curios.js";
+import { DECOR } from "./curios.js";
 import { loose } from "./finds.js";
 import { item } from "./models.js";
 import { garment } from "./people3d.js";
-import { ORDER, single, sortOf } from "./storeplan.js";
+import { ORDER, largeOf, single, sortOf } from "./storeplan.js";
 
 const P = Math.PI, E = P / 2, { abs, cos, floor, hypot, max, min, sin } = Math;
 
@@ -91,11 +91,12 @@ function ironOf(g) {
 // ---------- guns from far away ----------
 // The very parts he puts together at his table, drawn by another brush: outlines without broken edges, tubes with five sides, and nothing
 // of what is smaller than a finger.
-// What they are made of is another word there, see gunmetal.js, and its colours are meant for metal that mirrors: here they have to be lighter.
-const METAL = ["steel", "bare", "brass", "lens"], paper = new T.Color();
+// What they are made of is another word there, see gunmetal.js. Beside the one in his hand they must not look as if they were of another kind: dark steel stays dark, only what is rubbed
+// bare shines.
+const BRIGHT = ["bare", "brass", "lens"], PALER = { oiled: 1.5, steel: 1.25, bare: 0.8, lens: 1.2 }, paper = new T.Color();
 function coarse(s, to = (v) => v, lost = false) {
-  const code = (kind) => (kind === "glow" ? PLAIN + 64 : METAL.includes(stuffOf(kind, 0x444444)[0]) ? SHINY : stuffOf(kind, 0x444444)[0] === "oiled" ? CODE("grain") : PLAIN);
-  const stuffOf = (kind, hex) => (isStuff(kind) || kind === "glow" ? [kind, hex] : aged(kind, hex)), hue = (kind, hex) => { const [what, c] = stuffOf(kind, hex); return what === "glow" ? c : paper.setHex(c).multiplyScalar(what === "oiled" ? 2.1 : METAL.includes(what) ? 1.5 : 1.4).getHex(); };
+  const code = (kind) => (kind === "glow" ? PLAIN + 64 : BRIGHT.includes(stuffOf(kind, 0x444444)[0]) ? SHINY : stuffOf(kind, 0x444444)[0] === "oiled" ? CODE("grain") : PLAIN);
+  const stuffOf = (kind, hex) => (isStuff(kind) || kind === "glow" ? [kind, hex] : aged(kind, hex)), hue = (kind, hex) => { const [what, c] = stuffOf(kind, hex); return what === "glow" ? c : paper.setHex(c).multiplyScalar(PALER[what] || 1.15).getHex(); };
   // Turned the right way round: everything looks away from its own middle.
   const face = (pts, mid, hex, k, tone) => { const a = pts.map(to), [p, q, r] = a, n = [(q[1] - p[1]) * (r[2] - p[2]) - (q[2] - p[2]) * (r[1] - p[1]), (q[2] - p[2]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[2] - p[2]), (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])], m = to(mid), c = [0, 1, 2].map((i) => a.reduce((t, v) => t + v[i], 0) / a.length - m[i]); if (!lost) s.flat(n[0] * c[0] + n[1] * c[1] + n[2] * c[2] < 0 ? a.reverse() : a, hex, k, tone); };
   const bounds = (l) => [0, 1].map((c) => { const v = l.map((p) => p[c]); return [min(...v), max(...v)]; });
@@ -128,6 +129,15 @@ function coarse(s, to = (v) => v, lost = false) {
       if (rows.at(-1)[0] - rows[0][0] < 0.03 || (b - a) + (d - c) < 0.03) return o;
       hex = hue(kind, hex);
       rows.slice(1).forEach((r, i) => { const A = at(rows[i]), B = at(r), mid = [x + (a + b) / 2, (rows[i][0] + r[0]) / 2, (c + d) / 2]; A.forEach((_, j) => { const n = (j + 1) % A.length; face([A[j], A[n], B[n], B[j]], mid, hex, k); }); if (!i) face(A, mid, hex, k); if (i === rows.length - 2) face(B, mid, hex, k); });
+      return o;
+    },
+    // What is carved or sewn: few rings with six points.
+    hull(kind, hex, rings, { x = 0, loop } = {}) {
+      const all = fewer(rings, 6, 0.012, loop).map((l) => l.map(([a, b, c]) => [a + x, b, c])), flat = all.flat(), wide = [0, 1, 2].map((c) => { const v = flat.map((p) => p[c]); return max(...v) - min(...v); }).sort((a, b) => b - a), k = code(kind), mid = (l) => [0, 1, 2].map((c) => l.reduce((m, p) => m + p[c], 0) / l.length);
+      if (wide[0] < 0.05 || wide[0] * wide[1] < 0.0012) return o;
+      hex = hue(kind, hex);
+      for (let r = 1; r < all.length + (loop ? 1 : 0); r++) { const A = all[r - 1], B = all[r % all.length], m = mid([...A, ...B]); A.forEach((_, i) => { const j = (i + 1) % A.length; face([A[i], A[j], B[j], B[i]], m, hex, k); }); }
+      if (!loop) { const m = mid(flat); face(all[0], m, hex, k); face(all.at(-1), m, hex, k); }
       return o;
     },
     rod(kind, hex, from, end, z, r, { x = 0, r2 = r } = {}) { if (r > 0.006 || abs(end - from) > 0.1) tube(kind, hex, [x, from, z], [x, end, z], max(r, 0.01), max(r2, 0.01), r > 0.03 ? 7 : 5); return o; },
@@ -170,19 +180,20 @@ function ready(look) {
   return s;
 }
 
-// Only what is on a gun that has a drawing of its own.
-function onIt(look) {
-  const s = SOUPS.get("on " + look) || new Soup();
-  if (!SOUPS.has("on " + look)) { const brush = coarse(s); for (const p of drawsOf(look)) p.draw(brush); SOUPS.set("on " + look, s); }
-  return s;
-}
-
-// How long it is from one end to the other. With a longer barrel it is drawn a little smaller on its pegs, so that it does not reach over to
-// the next shelf.
-const LONG = new Map();
-function longOf(look) {
-  if (!LONG.has(look)) { const { p } = ready(look); let a = 1e9, z = -1e9; for (let i = 1; i < p.length; i += 3) { a = min(a, p[i]); z = max(z, p[i]); } LONG.set(look, z - a); }
-  return LONG.get(look);
+// From where to where it reaches, and where the two pegs are on which it lies: [how far along it, how high they reach], one under its back half and one under the front one, each where it
+// has the highest belly, so that no magazine and no ring for a finger is in the way. bow: that one lies with its back to the wall.
+const REACH = new Map();
+function reachOf(look, bow) {
+  if (!REACH.has(look)) {
+    const { p } = ready(look), high = (i) => (bow ? p[i - 1] : -p[i + 1]);
+    let a = 1e9, z = -1e9;
+    for (let i = 1; i < p.length; i += 3) { a = min(a, p[i]); z = max(z, p[i]); }
+    // What lies between two corners counts as well: a long straight edge has none in its middle.
+    const belly = (y) => { let low = 1e9; for (let t = 0; t < p.length; t += 9) for (let j = 0; j < 3; j++) { const b = t + 1 + j * 3, c = t + 1 + ((j + 1) % 3) * 3, u = p[c] === p[b] ? 0 : (y - p[b]) / (p[c] - p[b]); if (u >= 0 && u <= 1 && min(abs(y - p[b]), abs(y - p[c])) < 9) low = min(low, abs(p[c] - p[b]) < 1e-6 ? (abs(y - p[b]) < 0.01 ? min(high(b), high(c)) : 1e9) : high(b) + (high(c) - high(b)) * u); } return low; };
+    const peg = (from, to) => { let best = [a + (z - a) * from, -1e9]; for (let i = 0; i <= 8; i++) { const y = a + (z - a) * (from + ((to - from) * i) / 8), h = min(belly(y - 0.012), belly(y), belly(y + 0.012)); if (h < 1e8 && h > best[1]) best = [y, h]; } return best; };
+    REACH.set(look, { a, z, pegs: [peg(0.14, 0.4), peg(0.58, 0.84)] });
+  }
+  return REACH.get(look);
 }
 
 // ---------- how it hangs ----------
@@ -356,7 +367,10 @@ const seed = (k, i) => 11 + ORDER.indexOf(k) * 97 + i * 13;
 export function draw(b, k, i, p, look = k) {
   apart(seed(k, i), () => {
     rand(); rand();
-    b.at(p.x, p.z, p.turn, p.y, (p.k || 1) * (look !== k && p.form === "along" && k !== "carbine" ? min(1, (1.03 * longOf(k)) / longOf(look)) : 1));
+    const lies = single(k) && (p.form === "along" || p.form === "flat" || (p.form === "lying" && isArm(k))), { a = 0, z = 0, pegs = [] } = lies ? reachOf(look, p.form === "flat") : {};
+    // It lies in the middle of its place, a gun whatever is on it, and if that is too long for the place, it is drawn a little smaller.
+    const large = largeOf(k, p) * (p.room ? min(1, p.room / ((z - a) * largeOf(k, p) || 1)) : 1);
+    b.at(p.x, p.z, p.turn, p.y, large);
     // Folded, one on the other. Also when his pictures could not be loaded.
     if (isCloth(k)) {
       const c = CLOTH[k] || 0x8a8a70;
@@ -364,10 +378,13 @@ export function draw(b, k, i, p, look = k) {
       return;
     }
     if (!single(k)) return void b.frame(0, 0, 0, 0, 0, 0, () => (PILES[k] || PILES.bolts)(b, i, p), p.form === "hooked" ? 1 : scaleOf(k, p));
-    const put = () => { if (k === "carbine") CURIOS.carbine[0](b); if (k !== "carbine") pour(b, ready(look)); else if (look !== k) pour(b, onIt(look)); };
-    if (p.form === "stuck") b.frame(0, 0, 0, p.tip * cos(p.lean), 0, -p.tip * sin(p.lean), () => b.frame(0, 0.1, 0, 0, p.lean * 1.7, 0, put));
-    else if (TURNS[p.form]) turned(b, TURNS[p.form], put);
+    const put = () => pour(b, ready(look)), mid = (a + z) / 2;
+    // In a barrel even a short one looks out for a hand's breadth.
+    if (p.form === "stuck") { const top = isArm(k) ? reachOf(look).z : 9; b.frame(0, 0, 0, p.tip * cos(p.lean), 0, -p.tip * sin(p.lean), () => b.frame(0, max(0.1, 0.56 / large - top), 0, 0, p.lean * 1.7, 0, put)); }
+    else if (TURNS[p.form]) b.frame(lies ? -mid : 0, 0, 0, 0, 0, 0, () => turned(b, TURNS[p.form], put));
     else put();
+    // The pegs it lies on: out of the wall, under its belly, with a small knob in front.
+    if (lies && p.form !== "lying") for (const [y, h] of pegs) { const r = 0.009 / large, back = p.form === "flat" ? -0.15 / large : -0.1 / large, u = y - mid; b.rod("*metal", 0x8a7040, u, h - r, back, u, h - r, 0.045 / large, r, 6).ball("*metal", 0xa88a50, u, h - r * 0.6, 0.048 / large, r * 1.7, r * 1.7, r * 1.7, 6, 4); }
   });
 }
 // The cloth of one thing at its place: { pos, nor, uv } without an index, and the stuff it is painted on.

@@ -14,12 +14,12 @@ const around = (l) => l.reduce((a, [x, y], i) => a + hypot(l[(i + 1) % l.length]
 // ---------- triangles ----------
 // A corner is [where, which way it looks, how much it is rubbed, how much dirt is there].
 class Heap {
-  pos = []; nor = []; edge = []; dirt = [];
+  pos = []; nor = []; edge = []; dirt = []; uv = [];
   tri(a, b, c) {
     const [p, q, r] = [a[0], b[0], c[0]], u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], v = [r[0] - p[0], r[1] - p[1], r[2] - p[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
     if (hypot(...n) < 1e-12) return;
     const s = [0, 1, 2].reduce((t, i) => t + n[i] * (a[1][i] + b[1][i] + c[1][i]), 0);
-    for (const o of s < 0 ? [a, c, b] : [a, b, c]) { this.pos.push(...o[0]); this.nor.push(...o[1]); this.edge.push(o[2] || 0); this.dirt.push(o[3] || 0); }
+    for (const o of s < 0 ? [a, c, b] : [a, b, c]) { this.pos.push(...o[0]); this.nor.push(...o[1]); this.edge.push(o[2] || 0); this.dirt.push(o[3] || 0); if (o[4]) this.uv.push(o[4][0], o[4][1]); }
   }
   quad(a, b, c, d) { this.tri(a, b, c); this.tri(a, c, d); }
   geo() {
@@ -226,6 +226,89 @@ export function drawn(rows, { bevel = 0.0025, open = false, dirt = 0, few = fals
   return h.geo();
 }
 
+// ---------- a skin over ribs ----------
+// What has been carved, sewn, wound or cast and has no flat side: rings, one behind the other, each of them goes around once, [across, along, down], and all have as many points.
+// A ring may say as well how much it is rubbed and how dirty it is there: { pts, rub, dirt }, a number, or one for every point. Where two faces meet more sharply than crease they
+// keep an edge, everything else is smooth. bevel: so much its two ends are broken, worn: and rubbed there. open: nobody looks at its ends. loop: after the last ring comes the first
+// one again. wrap: what is woven, wound or cut into it goes around with it, otherwise it is a solid piece one sees the grain of, like wood. fine: so many times finer it is woven.
+const less = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], over = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dots = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a) => { const l = hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const blend = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u), center = (l) => l.reduce((a, p) => [a[0] + p[0] / l.length, a[1] + p[1] / l.length, a[2] + p[2] / l.length], [0, 0, 0]), plainRing = (r) => (Array.isArray(r) ? r : r.pts);
+const around3 = (l) => { const c = center(l); return l.reduce((a, p, i) => { const n = over(less(p, c), less(l[(i + 1) % l.length], c)); return [a[0] + n[0], a[1] + n[1], a[2] + n[2]]; }, [0, 0, 0]); };
+export function skin(rings, { crease = 0.62, bevel = 0.0016, worn = 0.8, open = false, loop = false, wrap = false, fine = 1 } = {}) {
+  const h = new Heap(), of = (v, i) => (Array.isArray(v) ? v[i] : v) || 0;
+  let all = rings.map((r) => ({ rub: 0, dirt: 0, ...(Array.isArray(r) ? { pts: r } : r) }));
+  const n = all[0].pts.length;
+  if (!open && !loop && bevel) {
+    const end = (a, b) => { const c = center(a.pts), far = hypot(...less(center(b.pts), c)) || 1, at = (d, rub) => ({ ...a, rub, pts: a.pts.map((p, i) => blend(p, b.pts[i], min(0.45, d / far))) }); return [{ ...a, rub: worn, pts: a.pts.map((p) => blend(p, c, min(0.5, bevel / (hypot(...less(p, c)) || 1)))) }, at(bevel, worn), ...(far > 0.012 ? [at(bevel + 0.0055, a.rub)] : [])]; };
+    all = [...end(all[0], all[1]), ...all.slice(1, -1), ...end(all.at(-1), all.at(-2)).reverse()];
+  }
+  const R = all.length, rows = loop ? R : R - 1, P3 = (r, i) => all[r % R].pts[i % n], mids = all.map((r) => center(r.pts));
+  let sense = 0;
+  for (let r = 0; r < rows; r++) sense += dots(around3(all[r].pts), less(mids[(r + 1) % R], mids[r]));
+  const s = sense < 0 ? -1 : 1, flats = Array.from({ length: rows }, (_, r) => Array.from({ length: n }, (_, i) => { const m = over(less(P3(r + 1, i + 1), P3(r, i)), less(P3(r + 1, i), P3(r, i + 1))); return [m[0] * s, m[1] * s, m[2] * s]; })), units = flats.map((l) => l.map(unit)), sharp = cos(crease);
+  const look = (r, i, own) => { const m = [0, 0, 0]; for (const a of [r - 1, r]) { const q = loop ? (a + R) % R : a; if (q < 0 || q >= rows) continue; for (const b of [i - 1, i]) { const j = (b + n) % n; if (dots(units[q][j], own) > sharp) for (let c = 0; c < 3; c++) m[c] += flats[q][j][c]; } } return m[0] || m[1] || m[2] ? unit(m) : own; };
+  // So far around and so far along it lies, for the picture that goes with it.
+  const wide = max(...all.map((r) => r.pts.reduce((a, p, i) => a + hypot(...less(r.pts[(i + 1) % n], p)), 0))) / n, run = [0], off = [abs(all[0].pts[0][1] * 7.31) % 1, abs(all[0].pts[0][2] * 5.17) % 1];
+  for (let r = 1; r <= R; r++) run.push(run[r - 1] + hypot(...less(mids[r % R], mids[r - 1])));
+  const corner = (r, i, own) => { const q = all[r % R]; return [P3(r, i), look(r % R, i % n, own), of(q.rub, i % n), of(q.dirt, i % n), ...(wrap ? [[(i * wide + off[0]) * fine, (run[r] + off[1]) * fine]] : [])]; };
+  for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) { const own = units[r][i]; h.quad(corner(r, i, own), corner(r, i + 1, own), corner(r + 1, i + 1, own), corner(r + 1, i, own)); }
+  if (!open && !loop) for (const [r, way] of [[0, -s], [R - 1, s]]) {
+    const q = all[r], d = unit(around3(q.pts)), u = unit(over(d, abs(d[0]) < 0.8 ? [1, 0, 0] : [0, 1, 0])), v = over(d, u), look2 = [d[0] * way, d[1] * way, d[2] * way];
+    for (const t of fill([q.pts.map((p, i) => { const e = less(p, mids[r]); return [dots(e, u), dots(e, v), i]; })])) h.tri(...t.map(([a, b, i]) => [q.pts[i], look2, of(q.rub, i) * 0.4, of(q.dirt, i), ...(wrap ? [[(a + off[0]) * fine, (b + off[1]) * fine]] : [])]));
+  }
+  const g = h.geo();
+  if (wrap) { g.setAttribute("uv", new T.Float32BufferAttribute(h.uv, 2)); g.userData.wound = true; }
+  return g;
+}
+// The same with fewer ribs, for far away: around as many points as that, and only those rings that stand out by more than "off" from the line between their neighbours.
+export function fewer(rings, around2 = 8, off = 0.006, loop = false) {
+  const all = rings.map(plainRing), n = all[0].length, step = max(1, round(n / around2)), thin = (l) => l.filter((_, i) => i % step === 0), keep = new Set([0, all.length - 1]);
+  const mids = all.map(center), split = (a, b) => { if (b - a < 2) return; const d = less(mids[b], mids[a]), long = dots(d, d) || 1; let worst = 0, at = -1; for (let k = a + 1; k < b; k++) { const u = max(0, min(1, dots(less(mids[k], mids[a]), d) / long)); for (let i = 0; i < n; i += step) { const e = hypot(...less(all[k][i], blend(all[a][i], all[b][i], u))); if (e > worst) { worst = e; at = k; } } } if (worst > off) { keep.add(at); split(a, at); split(at, b); } };
+  if (loop) return all.filter((_, i) => i % max(1, round(all.length / 10)) === 0).map(thin);
+  split(0, all.length - 1);
+  return [...keep].sort((a, b) => a - b).map((k) => thin(all[k]));
+}
+// What a hand has carved, told in cuts across the barrel: [how far along, its upper edge, its lower edge, half of how wide, how square: 2 an egg, 4 nearly a box, so much wider below than
+// above]. Between them it flows. ring(y, grow, lean): once around it there, so much thicker, and so far aslant; it begins below. rings(): many of them from one place to another.
+export function loft(cuts, n = 20) {
+  const l = cuts.map(([y, a, b, w, p = 2.6, e = 0]) => [y, a, b, w, p, e]).sort((a, b) => a[0] - b[0]), N = l.length, run = l.slice(1).map((q, i) => q.map((v, c) => (v - l[i][c]) / (q[0] - l[i][0])));
+  // It never swings farther than the cuts themselves.
+  const lean = l.map((_, i) => l[0].map((_, c) => { const a = run[i - 1]?.[c], b = run[i]?.[c]; return a === undefined ? b : b === undefined ? a : a * b <= 0 ? 0 : (2 * a * b) / (a + b); }));
+  const at = (y) => { let i = 0; while (i < N - 2 && y > l[i + 1][0]) i++; const d = l[i + 1][0] - l[i][0], t = max(0, min(1, (y - l[i][0]) / d)), t2 = t * t, t3 = t2 * t; return [1, 2, 3, 4, 5].map((c) => (2 * t3 - 3 * t2 + 1) * l[i][c] + (t3 - 2 * t2 + t) * d * lean[i][c] + (3 * t2 - 2 * t3) * l[i + 1][c] + (t3 - t2) * d * lean[i + 1][c]); };
+  const pow = (v, p) => (v < 0 ? -1 : 1) * abs(v) ** (2 / p), spot = (y, w, grow = 0, tilt = 0) => { const [a, b, half, p, e] = at(y), c = pow(cos(w), p), h = (b - a) / 2; return [(half * (1 + e * c) + grow) * pow(sin(w), p), y + tilt * c, (a + b) / 2 + (h + grow) * c]; };
+  const ring = (y, grow, tilt) => Array.from({ length: n }, (_, i) => spot(y, ((i + 0.5) / n) * 2 * P, grow, tilt));
+  return {
+    at, spot, ring, n,
+    rings: (a, b, many, grow, tilt) => Array.from({ length: many + 1 }, (_, i) => ring(a + ((b - a) * i) / many, grow, tilt)),
+    // A field on its surface: from a to b, and between two angles that may change from one end to the other (0 is below, a quarter to the right side, then above): side(u) gives them. So thick it stands out.
+    field: (a, b, many, side, grow = 0.0006, m = 7) => Array.from({ length: many + 1 }, (_, i) => { const u = i / many, y = a + (b - a) * u, [v, w] = side(u), out = Array.from({ length: m }, (_, j) => spot(y, v + ((w - v) * j) / (m - 1), grow)), low = Array.from({ length: m }, (_, j) => spot(y, w - ((w - v) * j) / (m - 1), -0.0015)); return [...out, ...low]; }),
+  };
+}
+// Something round whose middle runs from a towards b, wherever that is: [[how thick, how far from a, how much it is rubbed there], ...]: rings for a skin.
+export function shaft(a, b, pts, seg = 12, turn = 0) {
+  const d = unit(less(b, a)), u = unit(over(d, abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), v = over(d, u);
+  return pts.map(([r, t, rub = 0, dirt = 0]) => ({ rub, dirt, pts: Array.from({ length: seg }, (_, i) => { const w = (i / seg) * 2 * P + turn, c = cos(w) * r, s = sin(w) * r; return [0, 1, 2].map((k) => a[k] + d[k] * t + u[k] * c + v[k] * s); }) }));
+}
+// A flat band along a line of points, as a strap of leather lies: so wide to the side (that is across, if nothing else is said), so thick.
+export function band(pts, wide, thick, side = [1, 0, 0]) {
+  return pts.map((p, i) => {
+    const a = pts[max(0, i - 1)], b = pts[min(pts.length - 1, i + 1)], t = unit(less(b, a)), s = unit(less(side, t.map((v) => v * dots(side, t)))), m = over(t, s), w = (Array.isArray(wide) ? wide[i] : wide) / 2, h = thick / 2, c = min(h * 0.8, w * 0.4);
+    return [[-w, -h + c], [-w + c, -h], [w - c, -h], [w, -h + c], [w, h - c], [w - c, h], [-w + c, h], [-w, h - c]].map(([x, y]) => [0, 1, 2].map((k) => p[k] + s[k] * x + m[k] * y));
+  });
+}
+// A band that is pulled tight around whatever lies in it: shapes: points [across, along, down], so much thicker. It begins below.
+export function girdle(shapes, grow = 0, n = 24) {
+  const all = shapes.flat(), y = all.reduce((a, p) => a + p[1], 0) / all.length, l = all.flatMap(([x, , z]) => Array.from({ length: grow ? 10 : 1 }, (_, i) => [x + cos((i / 5) * P) * grow, z + sin((i / 5) * P) * grow])).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const turn = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), half = (list) => { const h = []; for (const p of list) { while (h.length > 1 && turn(h.at(-2), h.at(-1), p) <= 0) h.pop(); h.push(p); } return h.slice(0, -1); }, hull = [...half(l), ...half([...l].reverse())];
+  const from = hull.reduce((a, p, i) => (p[1] - abs(p[0]) * 0.2 > hull[a][1] - abs(hull[a][0]) * 0.2 ? i : a), 0), loop = hull.map((_, i) => hull[(from + i) % hull.length]), long = loop.map((p, i) => hypot(loop[(i + 1) % loop.length][0] - p[0], loop[(i + 1) % loop.length][1] - p[1])), all2 = long.reduce((a, b) => a + b, 0);
+  return Array.from({ length: n }, (_, k) => { let d = (k / n) * all2, i = 0; while (d > long[i] && i < loop.length - 1) d -= long[i++]; const a = loop[i], b = loop[(i + 1) % loop.length], u = d / (long[i] || 1); return [a[0] + (b[0] - a[0]) * u, y, a[1] + (b[1] - a[1]) * u]; });
+}
+// Cloth or tape, turn by turn, every one a little over the one before. turns: [where it begins, how wide, how much aslant, how thick it lies]. at(place, thickness, aslant): once around
+// what it is wound about, all in the measure of whoever draws. Returns the rings of each turn.
+export const wound = (turns, at) => turns.map(([a, wide, lean = 0, grow = 0.9]) => [[a, grow - 0.2, 0.55], [a + 1, grow + 0.55, 0.12], [a + wide * 0.45, grow + 0.3, 0], [a + wide, grow - 0.3, 0.3]].map(([u, g, dirt]) => ({ pts: at(u, g, lean), dirt })));
+// A soft line through a few points, with so many steps from one of them to the next.
+export const flowing = (pts, many = 6) => pts.slice(1).flatMap((_, i) => { const at = (k) => pts[max(0, min(pts.length - 1, k))], [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]; return Array.from({ length: many + (i === pts.length - 2 ? 1 : 0) }, (_, j) => { const t = j / many; return b.map((_, k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t)); }); });
+
 // ---------- every corner once ----------
 // While a weapon is drawn each of its triangles has corners of its own, and most of them are the same as those of its neighbours. Kept once and counted instead it takes half the room
 // in a phone, and he may have five of them with him. Two corners are the same when everything about them is, to the last digit.
@@ -297,6 +380,8 @@ export const gunwords = (self) => ({
 // along the barrel, down: what runs along the barrel elsewhere, grain, threads, turns of a cord, runs down the grip here.
 // Seen from so far nothing is left of what covers less than this.
 const SMALL = 0.0008;
+// Of a line for the lathe only the corners that lie apart from the one before, and both its ends.
+const sparse = (pts) => pts.reduce((l, p, i) => { const q = l.at(-1); if (!q || i === pts.length - 1 || abs(p[1] - q[1]) > 0.006 || abs(p[0] - q[0]) > 0.004) l.push(p); return l; }, []);
 // far: the same words, but what is smaller than a finger is not there, and its edges are broken wide, so that they shine: a weapon in his hand in the yard is thirty points long.
 export function smith(k, own, top, bent, far = false) {
   let many = 0;
@@ -349,6 +434,8 @@ export function smith(k, own, top, bent, far = false) {
     // Steel wire wound around something.
     coil: (hex, from, to, z, R, r, turns, { x = 0, ...more } = {}) => { const n = ceil(turns * 12), l = to - from; return put("shiny", wire(Array.from({ length: n + 1 }, (_, i) => { const u = i / n, a = u * turns * 2 * P, flat2 = max(0, min(1, (u - 0.06) / 0.88)); return [x + cos(a) * R, from + r + flat2 * (l - 2 * r), z + sin(a) * R]; }), r, 7), hex, { dirt: 0.12, ...more }); },
     wire: (kind, hex, pts, r, seg, more) => put(kind, wire(pts, r, seg), hex, more),
+    // What is neither flat nor round: a skin over rings, see skin(), and loft(), shaft() and band() that make such rings.
+    hull: (kind, hex, rings, { x = 0, crease, bevel, worn, open, loop, wrap, fine, ...more } = {}) => put(kind, skin(rings, { crease, bevel, worn, open, loop, wrap, fine }).translate(x, 0, 0), hex, more),
     ball: (kind, hex, y, z, r, { x = 0, flat: low = 1, ...more } = {}) => put(kind, new T.SphereGeometry(r, 14, 10).scale(low, 1, 1).translate(x, y, z), hex, more),
     own, top: () => smith(k, own, true, bent, far),
   };
@@ -361,10 +448,11 @@ export function smith(k, own, top, bent, far = false) {
     },
     bar(kind, hex, from, to, cut, { x = 0 } = {}) { const rows = Array.isArray(from) ? from : [[from, cut], [to, cut]], wide = rows[0][1].map((v) => v[0]), high = rows[0][1].map((v) => v[1]); return (rows.at(-1)[0] - rows[0][0]) * max(max(...wide) - min(...wide), max(...high) - min(...high)) > SMALL * 1.5 ? put(kind, drawn(rows, { bevel: 0.004, few: true }).translate(x, 0, 0), hex) : t; },
     rod: (kind, hex, from, to, z, r, { x = 0, r2 = r } = {}) => (2 * r * (to - from) > SMALL ? put(kind, round2([[0, from], [r, from], [r2, to], [0, to]], 8, "none", { cut: 0.003 }).translate(x, 0, z), hex) : t),
-    lathe: (kind, hex, pts, z, { x = 0, soot } = {}) => { const r = pts.map((p) => p[0]), y = pts.map((p) => p[1]); return 2 * max(...r) * (max(...y) - min(...y)) > SMALL ? put(kind, round2(pts.filter((p, i) => !i || i === pts.length - 1 || abs(p[1] - pts[i - 1][1]) > 0.006 || abs(p[0] - pts[i - 1][0]) > 0.004), 8, "none", { cut: 0.003 }).translate(x, 0, z), hex, { soot }) : t; },
+    lathe: (kind, hex, pts, z, { x = 0, soot } = {}) => { const r = pts.map((p) => p[0]), y = pts.map((p) => p[1]); return 2 * max(...r) * (max(...y) - min(...y)) > SMALL ? put(kind, round2(sparse(pts), 8, "none", { cut: 0.003 }).translate(x, 0, z), hex, { soot }) : t; },
     pin: (kind, hex, y, z, r, thick, { x = 0 } = {}) => (2 * r * thick > SMALL ? put(kind, round2([[0, -thick / 2], [r, -thick / 2], [r, thick / 2], [0, thick / 2]], 8, "none", { cut: 0.003 }).rotateZ(-P / 2).translate(x, y, z), hex) : t),
     coil: (hex, from, to, z, R, r, turns, { x = 0 } = {}) => t.rod("bare", hex, from, to, z, R, { x }),
     wire: (kind, hex, pts, r) => (r > 0.004 ? put(kind, wire(pts, r, 4), hex) : t),
+    hull(kind, hex, rings, { x = 0, open, loop, rub, dirt, soot } = {}) { const size = [0, 1, 2].map((c) => { const v = rings.flatMap(plainRing).map((p) => p[c]); return max(...v) - min(...v); }).sort((a, b) => b - a); return size[0] * size[1] > SMALL ? put(kind, skin(fewer(rings, 8, 0.006, loop), { crease: 1.1, bevel: 0.003, open, loop }).translate(x, 0, 0), hex, { rub, dirt, soot }) : t; },
     ball: (kind, hex, y, z, r, { x = 0 } = {}) => (r > 0.012 ? put(kind, new T.SphereGeometry(r, 7, 5).translate(x, y, z), hex) : t),
     rail: (kind, hex, from, to, z, { x = 0, wide = 0.03, high = 0.011, under = false } = {}) => t.slab(kind, hex, plate(from, under ? z - 0.002 : z - high, to, under ? z + high : z + 0.002), wide, { x }),
     mark: (hex, pts, thick, { kind = "shiny", x = 0 } = {}) => (abs(area(pts)) > 0.0011 ? t.slab(kind, hex, pts, thick + 0.002, { x }) : t),

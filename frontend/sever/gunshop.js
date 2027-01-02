@@ -36,7 +36,7 @@ const TURNS = [1.7, 0.6], OUT = { muzzle: 0.055, rail: 0.016, mag: 0.075 };
 // From where he looks at each place when he goes near it.
 const SIDE = { muzzle: { yaw: -0.58, roll: 0.16 }, rail: { yaw: -0.44, roll: -0.24 }, mag: { yaw: 0.34, roll: 0.05 } };
 // The bow is not to be seen from the side: that one hangs so that he looks a little down on it.
-const HANG = { crossbow: { yaw: -0.3, roll: 0.62 } };
+const HANG = { crossbow: { yaw: -0.25, roll: 0.6 } };
 // So many times its own length he can wipe in a second, however fast his thumb is.
 const WIPE = 1.7;
 // What he wipes, where it is not one barrel.
