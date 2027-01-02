@@ -414,10 +414,11 @@ export class Batch {
 // See stripview.js. The shadow of all that stays.
 // rise: in this box of the ground nothing is drawn above lift, because it is only growing. mark: this one glows as much as lure
 // says: he has chosen it.
-// Shared by all materials: heights of the walls, who has to stay visible, wind: the seconds that whatever moves by itself goes
+// Shared by all materials: heights of the walls, who has to stay visible: where he is, and how wide the hole is before him. slim: so much narrower it is in what is
+// solid than in leaves. wind: the seconds that whatever moves by itself goes
 // by, and where plants are shaken: x, z, how far around, how hard. The air is calm: a plant moves only where it is touched. quake: a part
 // that trembles: which one, how far its top gives way in x and z, and how high it is.
-export const U = { tilesMap: { value: null }, decorMap: { value: null }, wordsMap: { value: null }, cuts: { value: Array.from({ length: 64 }, () => new T.Vector4(99, 99, 99, 99)) }, focus: { value: Array.from({ length: 4 }, () => new T.Vector4()) }, wind: { value: 0 }, stir: { value: Array.from({ length: 7 }, () => new T.Vector4(0, 0, 0, 0)) }, quake: { value: Array.from({ length: 3 }, () => new T.Vector4(-1, 0, 0, 2)) }, air: { value: new T.Color(0x9fb4c4) }, rise: { value: new T.Vector4() }, lift: { value: 99 }, heat: { value: 1 }, mark: { value: new T.Vector4() }, lure: { value: 0 }, hollow: { value: 0 }, gap: { value: Array.from({ length: 3 }, () => new T.Vector4()) }, rough: { value: tiles.names.map((n) => LAYER[n][1]) } };
+export const U = { tilesMap: { value: null }, decorMap: { value: null }, wordsMap: { value: null }, cuts: { value: Array.from({ length: 64 }, () => new T.Vector4(99, 99, 99, 99)) }, focus: { value: Array.from({ length: 4 }, () => new T.Vector4()) }, wind: { value: 0 }, stir: { value: Array.from({ length: 7 }, () => new T.Vector4(0, 0, 0, 0)) }, quake: { value: Array.from({ length: 3 }, () => new T.Vector4(-1, 0, 0, 2)) }, air: { value: new T.Color(0x9fb4c4) }, rise: { value: new T.Vector4() }, lift: { value: 99 }, heat: { value: 1 }, mark: { value: new T.Vector4() }, lure: { value: 0 }, hollow: { value: 0 }, slim: { value: 1 }, gap: { value: Array.from({ length: 3 }, () => new T.Vector4()) }, rough: { value: tiles.names.map((n) => LAYER[n][1]) } };
 // Walls keep the height they are cut at, 99 is a whole wall. Closed rooms keep the height of the dark
 // that covers them, OPENING is added while it sinks, and BRIGHT rooms are open.
 export const setCut = (id, v) => U.cuts.value[id >> 2].setComponent(id & 3, v);
@@ -453,7 +454,7 @@ const PLACE = `
   }
   #endif
   vAt = (modelMatrix * vec4(transformed, 1.)).xyz;`;
-const FRAGMENT = `precision highp sampler2DArray; uniform sampler2DArray tilesMap; uniform sampler2D decorMap, wordsMap; uniform vec4 focus[4], gap[3], rise, mark; uniform vec3 air; uniform float rough[32], lift, heat, lure, hollow; varying vec4 vTint; varying vec2 vArt; varying vec3 vAt;`;
+const FRAGMENT = `precision highp sampler2DArray; uniform sampler2DArray tilesMap; uniform sampler2D decorMap, wordsMap; uniform vec4 focus[4], gap[3], rise, mark; uniform vec3 air; uniform float rough[32], lift, heat, lure, hollow, slim; varying vec4 vTint; varying vec2 vArt; varying vec3 vAt;`;
 // Nothing tall may hide the hero: what stands between him and the camera gets a hole.
 const HOLE = `
   bool grows = vAt.x > rise.x && vAt.x < rise.z && vAt.z > rise.y && vAt.z < rise.w; if (grows && vAt.y > lift) discard;
@@ -468,8 +469,11 @@ const HOLE = `
   #ifdef HOLES
   { float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
     for (int i = 0; i < 4; i++) if (focus[i].w > 0.) {
-      vec3 ray = normalize(cameraPosition - focus[i].xyz), off = vAt - focus[i].xyz; float t = dot(off, ray);
-      if (t > .55 && smoothstep(focus[i].w * .5, focus[i].w, length(off - ray * t)) < grain) discard;
+      vec3 ray = normalize(cameraPosition - focus[i].xyz), off = vAt - focus[i].xyz; float t = dot(off, ray), wide = focus[i].w;
+      #ifndef PLANTS
+      wide *= slim;
+      #endif
+      if (t > .55 && smoothstep(wide * .5, wide, length(off - ray * t)) < grain) discard;
     } }
   #endif`;
 const inject = (m, { defines = {}, map, rough, normal, light, end }) => {

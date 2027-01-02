@@ -226,6 +226,8 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
         if (!b.f) { shade.setMatrixAt(i, NONE); glow[i * 2] = glow[i * 2 + 1] = 0; continue; }
         // Whoever is dead falls here as everybody does, also when somebody else says how he has held himself before.
         if (!own || !own.put(b, run, dt, clock)) put(b, run, dt, clock, has(run, f));
+        // Whoever is behind the eye of whoever looks on is not drawn at all.
+        if (own) b.r.g.visible = f.z - run.m > own.near;
         // Never smaller than a thumb nail in the picture, however far he is, and gone when it is too late for it.
         const off = f.z - run.m;
         if (b.sign && brute && f.state !== "down" && off > 3) { const k = max(0.8, off * 0.056) * (1 + 0.07 * sin(clock * 9)); b.sign.visible = true; b.sign.scale.set(k, k, 1); b.sign.position.set(b.r.g.position.x, 1.95 * brute + k * 0.55, b.r.g.position.z); b.sign.material.opacity = clamp((off - 3) / 6, 0, 1); }
@@ -233,17 +235,17 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
         M.makeScale(1.7 * flat, 1, 1.5 * flat).setPosition(p.x, 0.03, p.z + (f.do === "crawl" ? 0.8 : 0));
         shade.setMatrixAt(i, M);
         b.r.g.updateMatrixWorld(true);
-        const e = b.r.head.matrixWorld.elements, on = own ? own.gleam(f) : f.state === "down" || f.do === "lie" ? 0 : 1, to = own && off < 0 ? -2 : 2;
+        const e = b.r.head.matrixWorld.elements, on = own ? own.gleam(f) : f.state === "down" || f.do === "lie" ? 0 : 1;
         for (let k = 0; k < 2; k++) {
           const x = k ? 0.045 : -0.045, y = 0.158, z = 0.135;
           at[j + k * 3] = e[0] * x + e[4] * y + e[8] * z + e[12]; at[j + k * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; at[j + k * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
           // They only shine for somebody who is in front of them.
-          glow[i * 2 + k] = on * max(0, min(1, e[10] * to));
+          glow[i * 2 + k] = on * max(0, min(1, e[10] * 2));
         }
       }
       omens.begin(dt);
       for (const f of run.near) {
-        if (!f.line || f.do === "sprawl" || f.do === "ride" || f.do === "hang" || f.state === "down" || !f.body) continue;
+        if (!f.line || (f.do !== "aim" && f.do !== "pounce") || f.state === "down" || !f.body) continue;
         const [a, z] = f.line, long = abs(z - a), sure = f.do === "pounce";
         omens.put(LINE, HUES.leaper, (a + z) / 2, 0, -f.z, 0.62, { fill: sure ? 1 : min(1, f.t / f.sign), light: sure ? 1 - f.t / WILD.air : min(1, f.t * 8), long: long / 2, own: long, turn: z > a ? P / 2 : -P / 2 });
       }
@@ -261,8 +263,6 @@ export function createMob(scene, { kinds, fast, wild = [], most = 26, soft, far 
     // The head of somebody in the world, or null when he has no body.
     head(f, out) { return f.body ? out.setFromMatrixPosition(f.body.r.head.matrixWorld) : null; },
     get drawn() { let n = 0; for (const b of all) if (b.f) n++; return n; },
-    // What the mirror needs of it, see chaseview.js.
-    bodies: all, spark, shade, gleam,
     clear() { shade.dispose(); alert?.dispose(); for (const m of red.values()) m.dispose(); },
     V,
   };

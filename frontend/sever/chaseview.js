@@ -1,46 +1,21 @@
-// The ride as he sees it: how they stand in the fog, turn round, run beside him, hang on his handlebar and are torn off it, the mirrors in
-// which he sees them coming, and how the whole picture leans over until it lies there. What happens is said by chase.js, here it only gets a body.
-// fog.js makes the road around it, mob.js lends the bodies.
+// Those who are after him on the bicycle and on the motorcycle, as he sees them from behind and above: how they stand in the fog, turn round, come up,
+// run along beside him, get hold of him and are dragged along, and how they are torn off. What happens is said by chase.js, here it only gets a body.
+// He himself: behind.js, the road around it: fog.js, mob.js lends the bodies.
 import * as T from "three";
+import { U } from "./batch.js";
 import { stance } from "./brood.js";
 import { HOLD, LEAP, scraper } from "./chase.js";
 import { hold } from "./grasp.js";
-import { beast, infected } from "./models.js";
+import { HEAD, J, LOW0, LOW1, SHIN0, SHIN1, THIGH0, THIGH1, TORSO, UP0, UP1, follow } from "./joints.js";
+import { beast } from "./models.js";
+import { shatter } from "./spray.js";
 
 const P = Math.PI, { sin, cos, abs, min, max, sign, atan2, hypot, exp, random } = Math, clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ease = (t) => { const v = clamp(t); return v * v * (3 - 2 * v); };
-const EYE = 1.65, SIDES = [-1, 1];
-// Only the mirror sees what is behind him: it has a layer of its own, and whoever is there costs the large picture nothing.
-const BEHIND = 2, FRONT = 1, BACK = 1 << BEHIND;
-// How far the picture leans over when the bicycle lies on its side, in radians.
-const LEANS = 0.66;
-const A = new T.Vector3(), B = new T.Vector3(), C = new T.Vector3(), D = new T.Vector3(), Q = new T.Quaternion(), M = new T.Matrix4(), EU = new T.Euler(), HUE = new T.Color();
+const A = new T.Vector3(), B = new T.Vector3(), C = new T.Vector3(), D = new T.Vector3(), Q = new T.Quaternion(), M = new T.Matrix4(), EU = new T.Euler();
 
-// ---------- how they hold themselves ----------
-// The ten joints that count: body, head, and both halves of arms and legs. What a pose wants is written down here, and the body follows softly.
-const TORSO = 0, HEAD = 1, UP0 = 2, LOW0 = 3, UP1 = 4, LOW1 = 5, THIGH0 = 6, SHIN0 = 7, THIGH1 = 8, SHIN1 = 9, want = new Float32Array(30);
-const J = (i, x, y = 0, z = 0) => { want[i * 3] = x; want[i * 3 + 1] = y; want[i * 3 + 2] = z; };
-const jointsOf = (r) => [r.torso, r.head, r.arms[0].up, r.arms[0].low, r.arms[1].up, r.arms[1].low, r.legs[0].up, r.legs[0].low, r.legs[1].up, r.legs[1].low];
-function follow(b, k) { b.j ||= jointsOf(b.r); b.j.forEach((o, i) => { const q = o.rotation, n = i * 3; o.rotation.set(q.x + (want[n] - q.x) * k, q.y + (want[n + 1] - q.y) * k, q.z + (want[n + 2] - q.z) * k); }); }
-
-// ---------- what flies about ----------
-// Teeth, drops, splinters and sparks: small boxes, all in one draw call, and none as long as nothing happens.
-function createBits(scene, most = 54) {
-  const m = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial({ toneMapped: false }), most), list = [];
-  m.frustumCulled = false; m.count = 0; m.visible = false; m.layers.enable(BEHIND);
-  m.setColorAt(0, HUE.setHex(0xffffff));
-  scene.add(m);
-  return {
-    add(x, y, z, vx, vy, vz, size, hex, long = 0.8, thin = 1) { if (list.length >= most) list.shift(); list.push({ x, y, z, vx, vy, vz, size, hex, t: 0, long, thin, a: random() * 6, v: 6 + random() * 9 }); },
-    move(dt) {
-      let n = 0;
-      for (let i = list.length; i--; ) { const p = list[i]; if ((p.t += dt) > p.long) { list.splice(i, 1); continue; } p.vy -= 9.5 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.y < 0.03) { p.y = 0.03; p.vy *= -0.3; p.vx *= 0.5; p.vz *= 0.5; } }
-      for (const p of list) { const s = p.size * min(1, (p.long - p.t) * 5); m.setMatrixAt(n, M.compose(A.set(p.x, p.y, p.z), Q.setFromEuler(EU.set(p.a + p.t * p.v, p.a * 2 + p.t * p.v * 0.7, 0)), B.set(s, s * p.thin, s))); m.setColorAt(n++, HUE.setHex(p.hex)); }
-      m.count = n; m.visible = n > 0;
-      if (n) m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
-    },
-    clear() { m.dispose(); },
-  };
-}
+const SIDES = [-1, 1], SPRING = new Set(["perch", "aim", "pounce", "sprawl", "stand"]);
+// Somebody who has stretched out his arms for a moment already.
+const reaching = (f) => (f?.do === "reach" && f.t > 0.3 ? f : null);
 
 // ---------- what there is to see between two of them ----------
 // Crows that sit on the way and fly up before his wheel, over his head and past his ears.
@@ -111,83 +86,41 @@ function createSign(scene) {
   };
 }
 
-// ---------- the mirrors ----------
-// Two round ones on thin stalks: in the left one he sees who comes up on his left, in the right one who comes on his right. One small camera looks
-// back for both of them, each shows its own side of that picture and a little of the other one: at every other picture at most, and only while there
-// is something to see. part: so much of its width one of them shows.
-function createMirrors(scene, glass, mild, fov = 54) {
-  const size = 176, part = 0.64, rt = new T.WebGLRenderTarget(Math.round(size / part), size, { depthBuffer: true, samples: 0 }), eye = new T.PerspectiveCamera(fov, 1 / part, 0.12, 60), face = new T.MeshBasicMaterial({ map: rt.texture, fog: false });
-  const edge = new T.TorusGeometry(glass.r * 1.01, glass.r * 0.06, 8, 32), steel = new T.MeshStandardMaterial({ color: 0xaab2b2, roughness: 0.4, metalness: 0.3 });
-  const both = [-1, 1].map((s) => {
-    const disc = new T.CircleGeometry(glass.r, 30), m = new T.Mesh(disc, face), rim = new T.Mesh(edge, steel);
-    for (const o of [m, rim]) { o.position.set(s * glass.x, glass.y, glass.z); o.rotation.set(glass.lean || 0, -s * glass.turn, 0); o.frustumCulled = false; o.renderOrder = 7; glass.at.add(o); }
-    return { s, m, uv: disc.attributes.uv, x: Float32Array.from({ length: disc.attributes.uv.count }, (_, i) => disc.attributes.uv.getX(i)) };
-  });
-  eye.layers.set(BEHIND);
-  // in: 0 each its own side, 1 both the middle. Left is left in a mirror.
-  let shown = -1;
-  function look(to) {
-    if (abs(to - shown) < 0.004) return;
-    shown = to;
-    for (const { s, uv, x } of both) { const at = (1 - part) * (0.5 + s * 0.5 * (1 - to)); for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - at - x[i] * part); uv.needsUpdate = true; }
-  }
-  look(0);
-  let n = 0, aim = 0;
-  return {
-    meshes: both.map((v) => v.m),
-    // busy: somebody is there. At rest they keep their last picture: an empty road in the fog looks the same for a long time.
-    draw(R, scene, busy, gleam, fogHue) {
-      if (!R.setRenderTarget || !R.getRenderTarget) return false;
-      if (n++ > 1 && n % (busy ? (mild ? 3 : 2) : 24)) return false;
-      const old = R.getRenderTarget(), was = gleam?.uniforms.size.value;
-      both[0].m.getWorldPosition(A); both[1].m.getWorldPosition(B); A.add(B).multiplyScalar(0.5);
-      eye.position.set(A.x, max(0.5, A.y + 0.05), A.z);
-      // It looks back past his shoulders, a little downwards, and lies over with him. Whoever sits right behind him fills both of them.
-      aim += ((this.near ? 0.85 : 0) - aim) * 0.3;
-      look(aim < 0.01 ? 0 : aim);
-      eye.rotation.set(-0.07, P, this.roll || 0, "YXZ");
-      if (gleam) gleam.uniforms.size.value = size * 2.2;
-      R.setClearColor(fogHue, 1);
-      R.setRenderTarget(rt);
-      R.clear?.();
-      R.render(scene, eye);
-      R.setRenderTarget(old);
-      if (gleam) gleam.uniforms.size.value = was;
-      return true;
-    },
-    clear() { rt.dispose(); for (const v of both) v.m.geometry.dispose(); face.dispose(); edge.dispose(); steel.dispose(); },
-  };
-}
-
 // ---------- all of it ----------
-// bike: what he sits on, handlebar.js or cockpit.js: glass says where its mirrors are.
-export function createRide({ scene, cam, feel, soft, bike, grasp, steady = false, mild = false, play = () => {} }) {
-  const engine = !!feel.engine, bits = createBits(scene), mirrors = createMirrors(scene, bike.glass, mild), crows = createCrows(scene, mild ? 8 : 13), wind = createWind(cam, mild ? 9 : 16), post = createSign(scene);
-  let mob = null, lastM = 0, lean = 0, jerk = 0, fear = 0, down = null, looks = false, clock = 0, watcher = null, wolves = null, rush = 0, pedal = 0;
-  const E = new T.Vector3();
+// out: he himself on what he rides, see behind.js.
+export function createRide({ scene, cam, feel, out, mild = false, play = () => {} }) {
+  const { bits } = out, stir = U.stir.value[0], crows = createCrows(scene, mild ? 8 : 13), wind = createWind(cam, mild ? 9 : 16), post = createSign(scene);
+  // Who sticks to something high right now, and how near its front is.
+  const flat = { f: null, z: 0 };
+  let wolves = null, rush = 0;
   // ---------- the bodies ----------
-  // Where something is that leans over with him. x, y, z: beside him, above the ground, before him.
-  const beside = (out, run, x, y, z) => out.set(run.x + x * cos(lean) + y * sin(lean), y * cos(lean) - x * sin(lean), -run.m - z);
-  const grips = { "-1": new T.Vector3(), 1: new T.Vector3() }, away = new T.Vector3();
+  const away = new T.Vector3();
   function put(b, run, dt, now) {
     const f = b.f, { r } = b, g = r.g, c = run.chase, dz = f.z - run.m, dx = run.x - f.x, did = f.do, n = f.n;
-    layer(b, dz);
     // Whoever is dead falls as everybody does in the fog, only who was torn off at something has a picture of his own.
     // The one who was over him sinks down right there.
     if (f.state === "down" && b.upon) { const e = ease(b.sunk = min(1, b.sunk + dt * 3.2)); g.position.y = 0.1 * e; g.rotation.set(-0.5 * e, b.yaw, 1.45 * e * (f.side || 1)); J(TORSO, 0.3); J(HEAD, -0.3, 0, 0.3); J(UP0, -0.9, 0, -0.5); J(LOW0, -0.4); J(UP1, -0.9, 0, 0.5); J(LOW1, -0.4); follow(b, min(1, dt * 9)); return true; }
     if (f.state === "down" && did !== "smash") return false;
     b.idle += dt;
+    // dx, dz: where he is beside the hero. A body that was somebody else before begins anew.
+    if (b.who !== f) { b.who = f; b.dx = -dx; b.dz = -dz; b.dy = b.home = b.px = b.pz = b.late = 0; }
     // He lies there, and this one is over him.
-    if (did === "pin" || run.held?.id === f.id || run.taken === f.id) { over(b, run, dt, now); return true; }
-    const v = hypot(f.vx, f.vz), t = f.t, [L, R] = r.arms, near = f.side;
-    let yaw = b.yaw, turn = 8, k = min(1, dt * 14), x = f.x, y = 0, z = -f.z, pitch = 0, roll = 0;
+    if (did === "pin" || run.held?.id === f.id || run.taken === f.id) { over(b, dt, now); return true; }
+    // It is over, and nobody counts their steps any more: they run on until they are there.
+    const wide = hypot(dx, dz), past = (b.late = run.state === "lost" ? b.late + dt : 0) * hypot(f.vx, f.vz), come = past ? min(1, past / max(0.1, wide - 1.3)) * max(0, 1 - 1.3 / max(1.3, wide)) : 0;
+    const v = come && past > wide - 1.3 ? 0 : hypot(f.vx, f.vz), t = f.t, [L, R] = r.arms, near = f.side;
+    const tied = did === "reach" || did === "hang" || did === "ride";
+    let yaw = b.yaw, turn = 8, k = min(1, dt * 14), x = f.x + dx * come, y = 0, z = -f.z + dz * come, pitch = 0, roll = 0;
     r.hips.position.y = 0.92;
-    if (f.look === "leaper" && b.look === "leaper" && ["perch", "aim", "pounce", "sprawl", "stand"].includes(did)) {
+    if (f.look === "leaper" && b.look === "leaper" && SPRING.has(did)) {
       const u = did === "aim" ? min(1, t / LEAP.sign) : did === "pounce" ? min(1, t / LEAP.air) : 0.5;
       b.yaw += clamp(atan2(sin(atan2(dx, max(0.5, dz)) - b.yaw), cos(atan2(dx, max(0.5, dz)) - b.yaw)), -dt * 9, dt * 9);
       stance("leaper", r, { do: { aim: "coil", pounce: "leap", sprawl: "lie" }[did] || "", u, idle: b.idle, phase: b.phase, move: 0 });
-      g.position.set(x, did === "pounce" ? 1.25 * sin(P * min(1, u * 0.92)) : 0, z);
+      // Whoever will land on the motorcycle flies over it, on to the seat behind him.
+      b.home += ((feel.engine && did === "pounce" && c.beside[f.side] === f ? 1 : 0) - b.home) * min(1, dt * 7);
+      g.position.set(x, did === "pounce" ? mix(1.25, 1.9, b.home) * sin(P * min(1, u * mix(0.92, 0.74, b.home))) : 0, mix(z, 0.7 - run.m, b.home * u));
       g.rotation.set(did === "pounce" ? -0.25 : 0, b.yaw, 0);
+      b.dx = -dx; b.dy = g.position.y; b.dz = g.position.z + run.m;
       return true;
     }
     if (did === "stand" || did === "halt") {
@@ -213,7 +146,7 @@ export function createRide({ scene, cam, feel, soft, bike, grasp, steady = false
       J(TORSO, 0.42, 0, 0); J(HEAD, -0.3, 0, 0.15); J(UP0, -1.6 + w, 0, -0.06); J(LOW0, -0.16); J(UP1, -1.5 - w, 0, 0.06); J(LOW1, -0.12);
       J(THIGH0, -0.35, 0, -0.05); J(SHIN0, 0.4); J(THIGH1, 0.35, 0, 0.06); J(SHIN1, 0.3);
     } else if (did === "fly" || did === "smash") {
-      tumbling(b, run, dt, did, t, now);
+      tumbling(b, dt, did, t, now);
       return true;
     } else if (did === "spent") {
       // Hands on his knees, and he looks after him.
@@ -238,79 +171,93 @@ export function createRide({ scene, cam, feel, soft, bike, grasp, steady = false
       else if (style === 1) { J(UP0, -1.75 + s * 0.28, 0, -0.14); J(LOW0, -0.3 - q * 0.2); J(UP1, -1.6 - s * 0.28, 0, 0.14); J(LOW1, -0.3 + q * 0.2); }
       else { J(UP0, 0.95 + s * 0.16, 0, -0.42); J(LOW0, -0.12 - abs(q) * 0.3); J(UP1, 0.95 - s * 0.16, 0, 0.42); J(LOW1, -0.12 - abs(q) * 0.3); }
       k = min(1, dt * 22);
+      // He lies there, and this one stands over him and reaches down.
+      if (run.off && v < 2.5 && hypot(dx, dz) < 2) { J(TORSO, 0.75, 0, 0.1 * sin(b.idle * 3)); J(HEAD, -0.4); J(UP0, -1.5 + sin(b.idle * 7) * 0.2, 0, -0.1); J(LOW0, -0.3); J(UP1, -1.4 - sin(b.idle * 7) * 0.2, 0, 0.1); J(LOW1, -0.3); J(THIGH0, -0.5, 0, -0.12); J(SHIN0, 0.6); J(THIGH1, 0.2, 0, 0.12); J(SHIN1, 0.5); r.hips.position.y = 0.84; }
       if (did === "stumble") { J(TORSO, 1.15, 0, s * 0.3); J(UP0, -2.2, 0, -0.3); J(UP1, -2, 0, 0.3); J(HEAD, -0.7); y = -0.12; }
       if (did === "reach") {
-        // He comes up beside him, and then nearer and nearer: first one hand, then his face.
-        const u = clamp(1 - f.rest / f.along), lay = ease(clamp((u - 0.3) * 1.5));
-        roll = near * 0.16 * lay; pitch = -0.06 * lay;
-        yaw = P + near * (0.1 + 1.25 * lay);
-        J(TORSO, 0.3 - 0.1 * lay, near * 0.55 * lay, near * -0.12 * lay); J(HEAD, -0.24, near * (0.5 + 0.35 * lay), near * 0.14);
-        // The one behind is raised to strike, the other one goes for the handlebar.
-        const far = near > 0 ? UP1 : UP0, farLow = far + 1, here = near > 0 ? UP0 : UP1;
-        J(far, -2.5 + sin(now * 13) * 0.12, 0, (near > 0 ? 1 : -1) * 0.35); J(farLow, -0.9);
-        J(here, -1.5 * lay - 0.3, 0, 0); J(here + 1, -0.3);
+        // He runs beside him, turned to him with his trunk and his face, and both arms go out to him: nearer and nearer.
+        const u = clamp(1 - f.rest / f.along), lay = ease(u * 2.2);
+        z += 0.85 * lay; yaw = P + near * 0.34 * lay; roll = near * 0.1 * lay;
+        J(TORSO, 0.24, near * 0.62 * lay, near * -0.1 * lay); J(HEAD, -0.2, near * (0.3 + 0.45 * lay), near * 0.12);
+        J(UP0, -1.5, 0, -0.2); J(LOW0, -0.3); J(UP1, -1.4, 0, 0.2); J(LOW1, -0.3);
       } else if (did === "hang") {
-        // He hangs on it with both hands, his face beside the shoulder, and his feet look for the ground.
-        const w = 0.5 + 0.5 * sin(b.idle * 5.2), pull = ease(t * 4) * (0.06 + abs(c.tilt) * 0.16);
-        // The mirrors are in the way: he hangs a little farther out.
-        beside(A, run, near * (1.13 + pull), 0.08 - w * 0.05 - pull * 0.5, 0.98);
-        x = A.x; y = A.y; z = A.z;
-        yaw = -near * 0.66; turn = 12; pitch = 0.1; roll = near * (0.1 + pull);
-        J(TORSO, 0.14 + w * 0.08, near * 0.1, near * -0.1); J(HEAD, -0.26 + sin(b.idle * 11) * 0.06, near * -0.06, near * 0.12 + sin(b.idle * 7) * 0.05);
-        J(THIGH0, 0.5 + s * 0.6, 0, -0.1); J(SHIN0, 0.5 + max(0, q) * 0.7); J(THIGH1, 0.5 - s * 0.6, 0, 0.1); J(SHIN1, 0.5 + max(0, -q) * 0.7);
-        b.phase -= dt * 5;
+        // Both claws in him, and his legs cannot keep up: a few steps, then they only drag behind.
+        const w = ease(0.5 + 0.9 * sin(b.idle * 2.6 + n)), jerk = max(0, sin(b.idle * 6.3)) ** 3, low = min(1, t * 1.5) * (0.35 + 0.65 * abs(c.tilt)), big = f.look === "heavy" ? 1.3 : 1;
+        out.spot("shoulder", near, A);
+        pitch = 0.3 + 0.34 * low; yaw = P + near * (0.75 - 0.2 * low); roll = near * (-0.1 - 0.14 * low - 0.08 * jerk); turn = 12;
+        r.hips.position.y = 0.9 - 0.16 * low;
+        // Where his own shoulders are: beside and a little behind the one he holds on to, and never higher.
+        const tall = (r.hips.position.y + 0.42) * big;
+        EU.set(pitch, b.yaw, roll, "YXZ");
+        B.set(0, tall, 0).applyEuler(EU);
+        x = A.x + near * (0.42 * big + 0.06 * jerk) - B.x; y = max(-0.06, min(0.12, A.y - 0.1 - B.y)); z = A.z + 0.16 - B.z;
+        J(TORSO, 0.12 + 0.12 * jerk, near * 0.16, near * 0.1); J(HEAD, -0.34 + sin(b.idle * 11) * 0.06, near * 0.3, near * 0.16 + sin(b.idle * 7) * 0.07);
+        J(THIGH0, mix(-s * 0.9, 0.34 + s * 0.16, w), 0, -0.12); J(SHIN0, mix(0.3 + max(0, -q) * 1.3, 0.34 + q * 0.16, w)); J(THIGH1, mix(s * 0.9, 0.5 - s * 0.16, w), 0, 0.12); J(SHIN1, mix(0.3 + max(0, q) * 1.3, 0.3 - q * 0.16, w));
       } else if (did === "ride") {
-        // On the seat behind him, both claws on his shoulders.
-        beside(A, run, sin(b.idle * 6) * 0.05, 0.16, -0.52);
-        x = A.x; y = A.y; z = A.z; yaw = P; turn = 20; pitch = 0; roll = sin(b.idle * 7) * 0.07;
-        J(TORSO, 0.16, 0, 0); J(HEAD, -0.1 + abs(sin(b.idle * 8)) * 0.3, sin(b.idle * 4) * 0.3, 0);
-        J(THIGH0, -1.2, 0, -0.5); J(SHIN0, 1.3); J(THIGH1, -1.2, 0, 0.5); J(SHIN1, 1.3);
+        // On the seat behind him, both claws on his shoulders, his knees around him.
+        out.spot("seat", 0, A);
+        x = A.x; y = A.y - 0.62; z = A.z; yaw = P - out.yaw; turn = 20; pitch = 0.1; roll = sin(b.idle * 7) * 0.07 - out.lean;
+        r.hips.position.y = 0.62;
+        J(TORSO, 0.34, 0, 0); J(HEAD, -0.3 + abs(sin(b.idle * 8)) * 0.3, sin(b.idle * 4) * 0.3, 0);
+        J(THIGH0, -1.5, 0, -0.55); J(SHIN0, 1.7); J(THIGH1, -1.5, 0, 0.55); J(SHIN1, 1.7);
       }
     }
+    // He does not always lie where the rules have put him down: whoever comes for him comes to where he is. They stand around him, but nobody between him and
+    // whoever looks on, and nobody in what he rides.
+    let px = 0, pz = 0;
+    if (run.off && !tied) {
+      const e = clamp(1.25 - hypot(dx, dz) / 3.2);
+      out.spot("chest", 0, D);
+      px = (D.x - run.x) * e; pz = (D.z + run.m) * e;
+      const rx = x + px - D.x, rz = z + pz - D.z;
+      if (rz > -1.3 && abs(rx) < 1.35) { if (rz > -0.5) px += (sign(rx) || near) * 1.35 - rx; else pz -= rz + 1.3; }
+      const q = out.bike(A), qx = x + px - q.x, qz = z + pz - q.z, far = hypot(qx, qz) || 1;
+      if (far < 1.15) { px += qx * (1.15 / far - 1); pz += qz * (1.15 / far - 1); }
+    }
+    b.px += (px - b.px) * min(1, dt * 7); b.pz += (pz - b.pz) * min(1, dt * 7);
+    if (!tied) { x += b.px; z += b.pz; }
+    if (run.off && !tied && v <= 0.6) yaw = atan2(D.x - x, D.z - z);
+    // Whoever is at him moves with him: from one hold to the next without a jump.
+    if (tied) { const e = min(1, dt * 11); b.dx += (x - run.x - b.dx) * e; b.dy += (y - b.dy) * e; b.dz += (z + run.m - b.dz) * e; x = run.x + b.dx; y = b.dy; z = b.dz - run.m; }
+    else { b.dx = x - run.x; b.dy = y; b.dz = z + run.m; }
     b.yaw += atan2(sin(yaw - b.yaw), cos(yaw - b.yaw)) * min(1, dt * turn);
     follow(b, k);
     b.x = f.x;
     g.position.set(x, y, z);
     g.rotation.set(pitch, b.yaw, roll);
-    // Whoever holds on to him leans over with him, whichever way he looks.
-    if (did === "hang" || did === "ride") g.quaternion.premultiply(Q.setFromAxisAngle(A.set(0, 0, 1), -lean));
-    if (did === "hang" || did === "ride" || (did === "reach" && f.rest < f.along * 0.4)) {
+    if (tied) {
       g.updateMatrixWorld(true);
-      const u = did === "reach" ? ease(1 - f.rest / (f.along * 0.4)) : 1;
-      if (did === "ride") { const roof = beside(D.clone(), run, 0.34, 1.5, 0.36), left = beside(D.clone(), run, -0.34, 1.5, 0.36); away.set(0, 1, 0); hold(L, near0(L, R, left, roof, true), away, 0.6); hold(R, near0(L, R, left, roof, false), away, 0.6); }
+      const shiver = 0.02 * sin(now * 31 + n), mine = near > 0 ? L : R, other = near > 0 ? R : L;
+      if (did === "ride") for (const s of SIDES) { out.spot("shoulder", s, A); hold(s > 0 ? R : L, A, away.set(s * 0.6, 0.6, 0), 0.8); }
       else {
-        // The bar and the grip: one claw on each.
-        // Both claws on the bar, one beside the stem and one before his own fist, where he can see them.
-        const mine = near > 0 ? L : R, other = near > 0 ? R : L;
-        if (did === "hang") { hold(mine, E.set(near * 0.25, 0.035, -0.02).applyMatrix4(bike.all.matrixWorld), away.set(near, 0.7, 0), 0.7); hold(other, E.set(near * 0.45, 0.03, 0.02).applyMatrix4(bike.all.matrixWorld), away.set(near, 0.5, 0), 0.7); }
-        else hold(mine, grips[near], away.set(near, 0.5, 0), u * 0.6);
+        // One claw on his shoulder, the other one in his backpack or on what is behind his seat.
+        const u = did === "hang" ? 0.85 : ease(1 - f.rest / f.along) * 0.75;
+        out.spot("shoulder", near, A); A.y += shiver; hold(mine, A, away.set(near, 0.3, 0.2), u);
+        out.spot(did === "hang" && n % 3 === 2 ? "rack" : "pack", near, A); A.y -= shiver; hold(other, A, away.set(near, -0.6, 0.4), u);
       }
     }
     return true;
   }
-  // On his knees before the face of whoever lies there, wherever that one looks: bent down to him, both claws at his shoulders, see grasp.js.
-  const ahead = new T.Vector3();
-  function over(b, run, dt, now) {
-    const { r } = b, g = r.g, has = run.held?.id === b.f.id || run.taken === b.f.id, e = ease((b.upon = min(1, (b.upon || 0) + dt * 4.5))), big = b.look === "heavy" ? 1.2 : 1, w = sin(now * 23) * 0.025;
-    cam.updateMatrixWorld(true);
-    ahead.set(0, 0, -1).applyQuaternion(cam.quaternion); ahead.y = 0; ahead.normalize();
-    const far = mix(1.16, 1, grasp.near) * big;
-    g.position.set(mix(g.position.x, cam.position.x + ahead.x * far, 0.2 + 0.8 * e), 0, mix(g.position.z, cam.position.z + ahead.z * far, 0.2 + 0.8 * e));
-    b.yaw = atan2(-ahead.x, -ahead.z);
+  // Over him who lies there: on his knees on the far side of him, his face to whoever looks on, bent down, both claws on his shoulders.
+  function over(b, dt, now) {
+    const { r } = b, g = r.g, e = ease((b.upon = min(1, (b.upon || 0) + dt * 4.5))), big = b.look === "heavy" ? 1.2 : 1, w = sin(now * 23) * 0.025;
+    out.spot("chest", 0, D);
+    g.position.set(mix(g.position.x, D.x, 0.2 + 0.8 * e), 0, mix(g.position.z, D.z - 0.62 * big, 0.2 + 0.8 * e));
+    b.yaw += atan2(sin(-b.yaw), cos(-b.yaw)) * min(1, dt * 12);
     g.rotation.set(0, b.yaw, w);
-    // Down to him with his face, as low as he lies himself. A big one has to bend further.
-    r.hips.position.y = mix(0.92, big > 1 ? 0.2 : 0.36, e);
-    J(TORSO, (big > 1 ? 1.28 : 1.14) * e + w, 0, 0.06); J(HEAD, -1.1 * e + sin(now * 17) * 0.06, 0, 0.16 + w * 2);
-    J(UP0, -1.7, 0, -0.2); J(LOW0, -0.3); J(UP1, -1.7, 0, 0.2); J(LOW1, -0.3);
+    r.hips.position.y = mix(0.92, big > 1 ? 0.3 : 0.44, e);
+    J(TORSO, 0.95 * e + w, 0, 0.06); J(HEAD, -0.75 * e + sin(now * 17) * 0.06, 0, 0.16 + w * 2);
+    J(UP0, -1.5, 0, -0.2); J(LOW0, -0.3); J(UP1, -1.5, 0, 0.2); J(LOW1, -0.3);
     J(THIGH0, -1.5, 0, -0.3); J(SHIN0, 2.2); J(THIGH1, -0.9, 0, 0.3); J(SHIN1, 2.2);
     follow(b, 0.3 + 0.7 * e);
     g.updateMatrixWorld(true);
-    if (has) grasp.take(r);
+    out.foe = g.localToWorld(B.set(0, r.hips.position.y + 0.34, 0.3));
+    for (const s of SIDES) { out.spot("shoulder", s, A); A.y += 0.02 * sin(now * 31 + s); hold(near0(r.arms[0], r.arms[1], s), A, away.set(s, 0.6, 0), e * 0.9); }
   }
-  // Each claw takes the shoulder on its own side, whichever way he sits.
-  const near0 = (L, R, left, right, first) => { L.up.getWorldPosition(C); const l = C.x; R.up.getWorldPosition(C); return (first ? l < C.x : l >= C.x) ? left : right; };
+  // The arm on that side of the picture, whichever way he sits.
+  const near0 = (L, R, s) => { L.up.getWorldPosition(C); const l = C.x; R.up.getWorldPosition(C); return l < C.x === s < 0 ? L : R; };
   // Thrown off: his face gives way, he turns over in the air and rolls away. Or something stood in his way.
-  function tumbling(b, run, dt, did, t, now) {
+  function tumbling(b, dt, did, t, now) {
     const f = b.f, { r } = b, g = r.g, s = f.flung, h = f.hard || 1, loose = exp(-t * 1.6), w = now * 17 + f.n;
     if (did === "smash") {
       // Flat against it with all four limbs, for a moment. Then he slides down.
@@ -318,7 +265,7 @@ export function createRide({ scene, cam, feel, soft, bike, grasp, steady = false
       J(TORSO, -0.1); J(HEAD, 0.2, 1.1 * s, 0); J(UP0, -0.4, 0, -1.9 + fall * 1.2); J(LOW0, -0.2, 0, 0); J(UP1, -0.4, 0, 1.9 - fall * 1.2); J(LOW1, -0.2); J(THIGH0, 0, 0, -0.55); J(SHIN0, 0.1); J(THIGH1, 0, 0, 0.55); J(SHIN1, 0.1);
       b.yaw = P;
       follow(b, 0.7);
-      g.position.set(f.x, 0.35 * (1 - fall) + 0.1, -f.z + 0.35 + fall * 0.5);
+      g.position.set(f.x, 0.35 * (1 - fall) + 0.1, 0.35 - (flat.f === f ? flat.z : f.z) + fall * 0.5);
       g.rotation.set(0.06 - fall * 1.5, b.yaw, 0);
       return;
     }
@@ -344,8 +291,6 @@ export function createRide({ scene, cam, feel, soft, bike, grasp, steady = false
     g.position.set(f.x + A.x, high + A.y, -f.z + A.z);
     g.rotation.copy(EU);
   }
-  // In front of him they are in the large picture, behind him only in the mirror. Whoever lies on the ground looks back at all of them.
-  function layer(b, dz) { const q = looks || b.f.do === "pin" ? FRONT | BACK : dz > 1.6 ? FRONT : dz < -0.5 ? BACK : FRONT | BACK; if (b.mask === q) return; b.mask = q; for (const o of b.parts) o.layers.mask = q; }
   // In the fog everything gets pale, but they stay dark shapes in it for longer: whoever looks ahead sees in time that somebody stands there.
   const darker = new Map(), dark = (m) => {
     if (!darker.has(m)) {
@@ -357,120 +302,56 @@ export function createRide({ scene, cam, feel, soft, bike, grasp, steady = false
     return darker.get(m);
   };
   const own = {
-    dark,
+    dark, near: -4.9,
     shown: (f, far0, far) => f.state !== "hidden" && far0 < far && far0 > -28,
     // Their eyes light up when they have noticed him.
     gleam: (f) => (f.state === "down" || f.state === "past" ? 0 : f.do === "stand" || f.do === "perch" ? 0 : f.do === "turn" ? clamp(f.t * 6) * 1.4 : 1.25),
     put,
   };
 
-  // ---------- he lies there ----------
-  // It lies on its side and slides, the world turns around him, and he looks back at whoever comes running.
-  function lying(run, dt) {
-    const off = run.off?.tip ? run.off : null;
-    if (off && !down) down = { side: off.side, t: 0, up: 0, yaw: 0 };
-    if (!down) return 0;
-    down.t += dt;
-    if (!off && run.state === "run") down.up += dt / 0.5;
-    if (down.up >= 1) { down = null; looks = false; return 0; }
-    const s = down.side, t = down.t, back = 1 - ease(down.up), fell = ease(t / 0.36), spun = ease((t - 0.1) / 0.85), w = fell * back;
-    const shakeIt = t < 0.5 ? (random() - 0.5) * 0.05 * (1 - t * 2) : 0;
-    cam.position.y = mix(cam.position.y, 0.42 + 0.14 * spun + sin(clock * 2.6) * 0.012, w) + shakeIt;
-    cam.position.x += s * 0.55 * w;
-    down.yaw = -s * 2.72 * spun * back;
-    // First all the way over, then he props himself up on his elbow: the horizon is nearly level again.
-    cam.rotation.set(mix(cam.rotation.x, 0.02 + 0.05 * spun, w), down.yaw, mix(cam.rotation.z, -s * mix(1.25, 0.3, spun), w) + shakeIt, "YXZ");
-    looks = abs(down.yaw) > 1.2;
-    return w;
-  }
-
   return {
     own,
-    get looks() { return looks; },
     // How many of each kind can be there at once: as many bodies are made.
     need(run) {
       const all = {}, far = feel.appear * 1.36 + 34;
       for (const f of run.foes) { const l = (all[f.look] ||= { z: [], n: 0 }); l.z.push(f.z); while (f.z - l.z[0] > far) l.z.shift(); l.n = max(l.n, l.z.length); }
       return Object.fromEntries(Object.entries(all).map(([k, l]) => [k, l.n]));
     },
-    meet(run, m, root) { mob = m; for (const o of [mob.spark, mob.shade]) o.layers.enable(BEHIND); scene.traverse((o) => o.isLight && o.layers.enable(BEHIND)); root.forEach((o) => o?.layers.enable(BEHIND)); },
-    // hands: his left and right one on the grips. Returns how far he lies on the ground, from 0 to 1.
-    move(run, dt, now, hands) {
-      clock = now;
-      const c = run.chase, v = run.pace, on = run.state === "run" ? 1 : 0, hang = c.hang[-1] || c.hang[1];
-      let n = 0;
-      for (const f of run.near) if (["come", "chase", "reach", "hang", "ride"].includes(f.do) && f.state !== "down") n++;
-      fear += (min(1, n / 3) - fear) * min(1, dt * 2.5);
-      lean += (c.tilt * LEANS * (steady ? 0.7 : 1) - lean) * min(1, dt * 10);
-      jerk = max(0, jerk - dt * 3.2);
-      // The whole of it leans over around the line where the wheels touch the ground.
-      const shiver = hang ? sin(now * 23) * 0.012 * (0.4 + abs(c.tilt)) : 0, k = lean + shiver;
-      cam.position.x += sin(k) * EYE;
-      cam.position.y -= (1 - cos(k)) * EYE;
-      // He rocks as he pedals, the harder the more of them are after him.
-      pedal += dt * on * (engine ? 0 : 5.6 * v);
-      const rock = engine || steady ? 0 : sin(pedal) * (0.007 + 0.011 * fear);
-      cam.position.x += rock * 1.6;
-      cam.rotation.set(cam.rotation.x + sin(now * 41) * jerk * 0.012, cam.rotation.y, cam.rotation.z - k + rock + sin(now * 37) * jerk * 0.02, "YXZ");
-      // As long as nobody is there he looks far ahead. When they come everything gets wider and faster.
-      rush += ((n || hang ? 1 : 0) - rush) * min(1, dt * 1.6);
-      const fov = (engine ? 68 : 64) + rush * (steady ? 3 : 8) + (bike.burn || 0) * (steady ? 4 : 10);
-      if (abs(cam.fov - fov) > 0.05) { cam.fov = fov; cam.updateProjectionMatrix(); }
-      wind.move(dt, run.off ? 0 : clamp((0.25 + 0.55 * rush) * v - 0.1 + (bike.burn || 0) * 0.6), feel.speed * v);
-      const to = hang || [c.beside[-1], c.beside[1]].find((f) => f?.do === "reach" && f.t > 0.3);
+    move(run, dt, now) {
+      const c = run.chase, v = run.pace, hang = c.hang[-1] || c.hang[1];
+      // When they come everything gets faster.
+      rush += ((out.after ? 1 : 0) - rush) * min(1, dt * 1.6);
+      wind.move(dt, run.off ? 0 : clamp((0.25 + 0.55 * rush) * v - 0.1 + (run.trim?.boost > 0 ? 0.6 : 0)), feel.speed * v);
+      const to = hang || reaching(c.beside[-1]) || reaching(c.beside[1]);
       post.move(run, to ? to.side : 0, now);
-      const fallen = lying(run, dt);
-      cam.updateMatrixWorld(true);
-      for (const s of SIDES) grips[s].set(s * (bike.reach || 0.36) * 1.02, 0.012, 0.055).applyMatrix4(bike.all.matrixWorld);
-      // Towards the end sparks come from the pedal that scrapes along the ground.
-      if (hang && abs(c.tilt) > 0.68 && random() < dt * 70) { const s = sign(c.tilt); beside(A, run, s * 0.75, 0.04, 1.5 + random() * 0.5); for (let i = 0; i < 2; i++) bits.add(A.x, max(0.05, A.y), A.z, s * (0.6 + random() * 1.6), 1.4 + random() * 2.2, -(7 + random() * 6) * v, 0.022, random() < 0.5 ? 0xffd27a : 0xff8a2a, 0.3 + random() * 0.25, 2.6); }
-      bits.move(dt);
+      // Towards the end sparks come from whatever scrapes along the ground.
+      if (hang && abs(c.tilt) > 0.68 && random() < dt * 70) { const s = sign(c.tilt); for (let i = 0; i < 2; i++) bits.add(run.x + s * (0.5 + random() * 0.2), 0.06, -run.m + 0.1 + random() * 0.4, s * (0.6 + random() * 1.6), 1.2 + random() * 2, -(3 + random() * 4) * v, 0.03, random() < 0.5 ? 0xffd27a : 0xff8a2a, 0.3 + random() * 0.25, 2.6); }
+      stir.w = max(0, stir.w - dt * 1.6);
       sights(run, dt, now);
-      mirrors.roll = k; mirrors.near = !!c.seat;
-      return fallen;
-    },
-    // Before the large picture: what is behind him, small and round.
-    mirror(R) {
-      if (!mob || looks || down) return false;
-      let busy = false;
-      for (const b of mob.bodies) if (b.f && b.f.z - lastM < 1 && b.f.z - lastM > -26) { busy = true; break; }
-      return mirrors.draw(R, scene, busy, mob.gleam, scene.fog.color);
     },
     // ---------- what happens ----------
-    // One has got hold of it: the handlebar jerks, he is shaken.
-    grip() { jerk = 1; },
-    // Torn off at something high: boards, rust or needles fly.
+    // One has got hold of him: he is shaken.
+    grip() { out.jerk(); },
+    // Torn off at something high: needles, boards, rust or stone fly, and what has leaves shakes them.
     wreck(f, o) {
-      jerk = 1;
-      const hex = { tree: [0x4a5a34, 0x6a4a30], bale: [0xd8b868, 0xb8944a], crates: [0xa88050, 0x7a5a38], rock: [0x8a8478, 0x6a645a], drum: [0x9a5a34, 0x5a5550], pole: [0x7a5c40, 0x5a4430] }[o.k] || [0x8a8f92, 0xa86a40];
-      for (let i = 0; i < 22; i++) bits.add(f.x + (random() - 0.5) * 0.8, 0.5 + random() * 1.3, -f.z, (random() - 0.5) * 5, 1 + random() * 3.4, -(2 + random() * 8), 0.016 + random() * 0.034, hex[i % 2], 0.9, i % 3 ? 0.4 : 1);
-      if (["wreck", "box", "drum", "tub", "crates"].includes(o.k)) for (let i = 0; i < 12; i++) bits.add(f.x, 0.8 + random() * 0.6, -f.z, (random() - 0.5) * 4, 1 + random() * 3, -(6 + random() * 7), 0.02, random() < 0.5 ? 0xffe0a0 : 0xff9a3a, 0.4, 2.4);
+      const z = -min(f.z, o.z - o.d + 0.2);
+      flat.f = f; flat.z = -z;
+      out.passes();
+      shatter(out, o, mix(f.x, o.x, 0.4), z);
     },
-    clear() { bits.clear(); crows.clear(); wind.clear(); post.clear(); mirrors.clear(); for (const m of darker.values()) m.dispose(); if (watcher) scene.remove(watcher.r.g); },
+    clear() { stir.w = 0; crows.clear(); wind.clear(); post.clear(); for (const m of darker.values()) m.dispose(); },
   };
 
   // ---------- between two of them ----------
   function sights(run, dt, now) {
-    lastM = run.m;
     for (const q of run.chase.sights) {
       const dz = q.at - run.m;
       if (q.done || dz > (q.k === "wolves" ? feel.speed * 2.5 : feel.appear * 1.1)) continue;
-      if (!q.on) { q.on = true; if (q.k === "crows") crows.sit(run.x * 0.4, -q.at, q.side); else if (q.k === "watcher") watch(q); else pack(q); }
+      if (!q.on) { q.on = true; if (q.k === "crows") crows.sit(run.x * 0.4, -q.at, q.side); else pack(q); }
       if (q.k === "crows") { if (dz < feel.speed * 1.25 && crows.fly()) { q.done = true; play("caw", 1); } }
       else if (dz < -10) q.done = true;
     }
     crows.move(dt, now);
-    if (watcher) {
-      // He stands in the middle of the way and only looks. Whoever comes near finds nobody there: he goes backwards into the fog.
-      const dz = watcher.z - run.m;
-      if (dz < feel.speed * 1.6) { if (!watcher.v) play("breath", 0.5); watcher.v = min(feel.speed * 1.9, watcher.v + dt * 26); }
-      watcher.z += watcher.v * dt;
-      const { r } = watcher, h = sin(now * 1.1) * 0.05;
-      r.g.position.set(watcher.x, 0, -watcher.z); r.g.rotation.set(0, atan2(run.x - watcher.x, max(1, dz)), h * 0.5);
-      r.torso.rotation.set(0.08, 0, h); r.head.rotation.set(0.05, 0, 0.42); r.arms[0].up.rotation.set(-0.05, 0, -0.06); r.arms[1].up.rotation.set(-0.05, 0, 0.06); r.arms[0].low.rotation.x = r.arms[1].low.rotation.x = -0.1;
-      r.g.visible = dz > 0 && dz < feel.appear * 1.36;
-      if (watcher.v && dz > feel.appear * 1.36) { scene.remove(r.g); watcher = null; }
-    }
     if (wolves) {
       wolves.t += dt;
       let gone = true;
@@ -484,14 +365,6 @@ export function createRide({ scene, cam, feel, soft, bike, grasp, steady = false
       }
       if (gone) { for (const w of wolves.list) scene.remove(w.r.g); wolves = null; }
     }
-  }
-  function watch(q) {
-    // A woman in a long dress. She never does anything.
-    const r = infected("screamer", 1);
-    r.g.traverse((o) => { if (o.isMesh) { o.material = dark(o.material); o.castShadow = o.receiveShadow = false; o.frustumCulled = false; } });
-    r.g.rotation.order = "YXZ";
-    scene.add(r.g);
-    watcher = { r, x: q.side * 1.1, z: q.at, v: 0 };
   }
   function pack(q) { play("wolf", 0.9, undefined, q.side * 0.7); const list = [0, 0.42, 0.8].map((lag, i) => { const r = beast("wolf"); r.g.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; } }); r.g.rotation.order = "YXZ"; scene.add(r.g); return { r, lag, x: 0, z: q.at - 2 + i * 1.5, v: 10.5 }; }); wolves = { side: q.side, t: 0, list }; }
 }
