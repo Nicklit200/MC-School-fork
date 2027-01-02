@@ -149,7 +149,7 @@ export function cook(K, o) {
   const NONE = new T.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < MANY; i++) slices.setMatrixAt(i, NONE);
   // ---------- the pieces ----------
   // One of them is taken out of the pie in the end, the others lie on plates around it: one drawing of a piece for all of them. Made now, filled when it is baked.
-  const STEP = TAU / 6, COLS = 19, slab = new T.BufferGeometry(), faces = new T.BufferGeometry(), wedge = new T.Group(), HIGH = 62, part = { from: 0 }, SMALL = 0.86, holder = new T.Object3D(), few = Array.from({ length: 8 }, () => new T.Object3D()), bits = new T.InstancedMesh(cut, apple3, few.length), dish = plate({ n: 30 });
+  const STEP = TAU / 6, COLS = 19, slab = new T.BufferGeometry(), faces = new T.BufferGeometry(), wedge = new T.Group(), HIGH = 62, SMALL = 0.86, FEW = 8, holder = new T.Object3D(), bits = new T.InstancedMesh(cut, apple3, FEW), dish = plate({ n: 30 });
   { const nv = ROW.length * COLS, idx = []; for (const [name, k2] of [["position", 3], ["normal", 3], ["data", 4], ["rest", 2]]) slab.setAttribute(name, new T.BufferAttribute(new Float32Array(nv * k2), k2)); for (let r = 0; r < ROW.length - 1; r++) for (let j = 0; j < COLS - 1; j++) { const a = r * COLS + j, b = a + COLS; idx.push(a, b, a + 1, a + 1, b, b + 1); } slab.setIndex(idx); for (const [name, k2] of [["position", 3], ["normal", 3], ["cut2", 3]]) faces.setAttribute(name, new T.BufferAttribute(new Float32Array(HIGH * 12 * k2), k2)); faces.setDrawRange(0, 0); }
   const gap = new T.Mesh(faces, inner), side2 = new T.Mesh(faces, inner), slice1 = new T.Mesh(skin.m.geometry, dough2), slice2 = new T.InstancedMesh(cut, apple2, MANY); slice2.instanceMatrix = slices.instanceMatrix;
   for (const m of [gap, side2, slice1, slice2]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.position.y = IRONED; } gap.visible = false; wedge.visible = false; wedge.add(side2, slice1, slice2); pie.add(gap, wedge);
@@ -253,11 +253,12 @@ export function cook(K, o) {
     for (let j = 0; j < ROUND; j++) curl[j] += (0.5 * (curl[(j + 1) % ROUND] + curl[(j + ROUND - 1) % ROUND]) - curl[j]) * min(1, dt * 9) * (curl[j] < 1 ? 1 : 0); lay(); return c;
   }
   function* fanning() {
-    const { thumb } = k, f = fans(q), p = V(), goal = V(), side = V(); let t = 0, folds = 0, held = false; L.hand = 0;
+    const { thumb } = k, f = fans(q), p = V(), goal = V(), side = V(); let t = 0, folds = 0, held = false, begun = false; L.hand = 0;
     K.say("Ведите по краю: дольки лягут сами");
     for (;;) {
       const dt = yield; t += dt; let w = null;
-      if (thumb.down) { const [x, z] = local(k.ray(thumb.x, thumb.y - 14, point(0, 0, 0.01), UP)); if (hypot(x, z) > 34) w = atan2(x, z); held = true; } else held = false;
+      // It begins with a new touch: the last stroke of the pin is none.
+      begun ||= thumb.hit; held = begun && thumb.down; if (held) { const [x, z] = local(k.ray(thumb.x, thumb.y - 14, point(0, 0, 0.01), UP)); if (hypot(x, z) > 34) w = atan2(x, z); }
       for (const e of lays(q, dt, w)) {
         if (!slots.length) for (let i = 0; i < MANY; i++) slots.push(slot(i, f.a0, f.way || 1));
         if (e === "lays") { const i = f.laid > 1 ? [...slots.keys()].find((n) => slots[n].t < 0) : 0; if (i === 1) for (let j = 1; j < MANY; j++) slots[j] = slot(j, f.a0, f.way || 1); slots[i].t = 0; k.play("pie-lay", 0.8, i); k.buzz(4); }
@@ -285,14 +286,14 @@ export function cook(K, o) {
   const HELD = 0.2, HOT = { c: 0.095, y: RACK + 0.002 }, BEFORE = DEEP + 0.28, SHOVE = { p: K.at(0, 0.93, DEEP + 0.56), at: K.at(0, 0.4, 0.3) }, look = { p: K.at(0.0, 0.69, DEEP + 0.165), at: K.at(0, 0.39, 0.085) }, both = (stiff = 50, side = K.F.u, front = K.F.h) => { for (const h of k.hands) K.holds(h, serving.position, HELD, h.side, stiff, side, front, 0.02); };
   function* carries() {
     const from = V().copy(serving.position), mid = K.at(-0.52, TOP + 0.08, 0.8), end = K.at(0, HOT.y + 0.05, BEFORE), a = V(), b = V(), e0 = k.eye.pp.clone(), a0 = k.eye.aa.clone(), e1 = SHOVE.p, a1 = SHOVE.at; let open = false;
-    back2.m.visible = true; cloth.visible = true;
+    back2.m.visible = true;
     yield* over(0.95, (u) => {
       const w = ease(u); serving.position.copy(a.lerpVectors(from, mid, w)).lerp(b.lerpVectors(mid, end, w), w).addScaledVector(UP, 0.1 * sin(min(1, u * 1.5) * P)); k.stand(a.lerpVectors(e0, e1, w).addScaledVector(UP, 0.05 * sin(u * P)), b.lerpVectors(a0, a1, ease(min(1, u * 1.15))), 60); both(60);
       if (!open && u > 0.3) { open = true; k.play("pie-door", 1); } K.oven.open = ease(clamp((u - 0.3) / 0.34)) * (1 + 0.04 * sin(clamp((u - 0.6) / 0.4) * 9) * (1 - u)); K.oven.heat = ease(clamp((u - 0.3) / 0.5)); L.face = 0.1 * ease(clamp((u - 0.4) / 0.6));
     });
   }
   function* pushes() {
-    const { thumb } = k; let t = 0, u = 0, top = 0; K.say("В печь: толкните от себя"); k.stand(SHOVE.p, SHOVE.at, 5);
+    const { thumb } = k; let t = 0, u = 0, top = thumb.y; K.say("В печь: толкните от себя"); k.stand(SHOVE.p, SHOVE.at, 5);
     for (;;) {
       const dt = yield; t += dt; if (thumb.hit || !thumb.down) top = thumb.y + u * 84; const want = thumb.down ? clamp((top - thumb.y) / 84) : 0; u += clamp(want - u, -dt * 3, dt * 7); serving.position.copy(K.at(0, HOT.y + 0.05 * (1 - ease(min(1, u * 2.4))), BEFORE - (BEFORE - HOT.c) * 0.45 * u)); both(44);
       const a = k.safe(serving.position, 0, -100); k.want = { how: "pull", kind: "in", at: a, dir: [0, -1], long: 96, free: t > 0.12, quiet: !o.talk };
@@ -310,11 +311,11 @@ export function cook(K, o) {
       hold(h, thumb); let turn = null;
       // Wherever he takes hold of it: it goes with his thumb.
       if (thumb.down) { const dx = thumb.x - cx, dy = (thumb.y - cy) / flat2, a = atan2(dx, -dy); if (thumb.hit || was === null) { k.play("pie-hook", 0.7); turn = 0; side = clamp(dx / 130, -0.9, 0.9); } else { const d = a - was; turn = clamp(d - TAU * Math.round(d / TAU), -0.4, 0.4) * clamp(hypot(dx, dy) / 40); } was = a; } else was = null;
-      for (const e of bake(q, dt, turn)) { if (e === "smokes") { k.play("pie-smokes", 0.9); } else if (e === "golden" && !told) { told = true; k.play("pie-golden", 1); k.buzz(12); K.say("Золотистый! Тяните к себе"); } }
+      for (const e of bake(q, dt, turn)) { if (e === "smokes") { k.play("pie-smokes", 0.9); if (!told) K.say("Дымит: поверните другой стороной"); } else if (e === "golden" && !told) { told = true; k.play("pie-golden", 1); k.buzz(12); K.say("Золотистый! Тяните к себе"); } }
       slid += abs(ov.v) * dt; if (slid > 0.5) { slid = 0; k.play("pie-scrapes", 0.7); if (thumb.down) k.buzz(3); }
       // The tip of his hook sticks to the near rim and goes along with it, as far as his arm goes.
       if (turn !== null) { side = clamp(side - turn, -0.95, 0.95); } L.hook += ((turn !== null ? 1 : 0) - L.hook) * (1 - exp(-dt * 16)); goal.copy(point(sin(side) * (IRON + 2), cos(side) * (IRON + 2), 0.008 + 0.035 * (1 - L.hook))); tip.lerp(goal, 1 - exp(-dt * 30)); pokes(tip, hand, way);
-      const ready2 = told || ov.golden > 0.94; k.want = ready2 && t > 1 ? { how: "swipe", kind: "out", sec: 1.3, path: [[cx, clamp(cy - 20, 60, k.H - 150)], [cx, clamp(cy + 110, 90, k.H - 24)]], next: thumb.down ? [cx, thumb.y + 90] : [cx, clamp(cy - 20, 60, k.H - 150)], quiet: !o.talk && ov.dark < 0.1 } : { how: "turn", kind: "spin", at: [cx, cy], r: 74, speed: 3.4, quiet: !o.talk };
+      k.want = ov.all || ov.dark > 0.3 ? { how: "swipe", kind: "out", sec: 1.3, path: [[cx, clamp(cy - 20, 60, k.H - 150)], [cx, clamp(cy + 110, 90, k.H - 24)]], next: thumb.down ? [cx, thumb.y + 90] : [cx, clamp(cy - 20, 60, k.H - 150)], quiet: !o.talk && ov.dark < 0.1 } : { how: "turn", kind: "spin", at: [cx, cy], r: 74, speed: 3.4, quiet: !o.talk };
       const pulled = h.pull >= OUT && h.far <= h.pull * STRAY; if ((pulled && lets(q)) || gone(q)) break;
       // It is not ready: it only comes a little way, and goes back.
       if (pulled && !tugs) { tugs = true; L.tug = 1; k.play("pie-scrapes", 1); } else if (!pulled) tugs = false; L.tug *= exp(-dt * 7); serving.position.copy(K.at(0, HOT.y, HOT.c + 0.03 * L.tug * (1 - L.tug) * 4));
@@ -330,11 +331,10 @@ export function cook(K, o) {
   // It is baked: now one can say what a piece of it looks like. to: which way the piece that is taken out points.
   function cutsIt(to3) {
     const w0 = to3 - STEP / 2, mean = (f) => Array.from({ length: RINGS + 1 }, (_, i) => { let v = 0; for (let j = 0; j < ROUND; j++) v += f[i * ROUND + j]; return v / ROUND; }), R1 = mean(far), H1 = mean(q.h), src = skin.m.geometry.attributes, from = (((w0 - angle[RINGS * ROUND]) / TAU) * ROUND % ROUND + ROUND) % ROUND;
-    part.from = w0; for (const [m, v] of [[dough, 1], [apple, 1], [dough2, -1], [apple2, -1]]) m.userData.uni.piece.value.set(w0, STEP, v);
+    for (const [m, v] of [[dough, 1], [apple, 1], [dough2, -1], [apple2, -1]]) m.userData.uni.piece.value.set(w0, STEP, v);
     // Its crust: so many columns of the whole one, a little more than it needs: the paint cuts them off.
     const j0 = floor(from) - 2; for (const [name, k2] of [["position", 3], ["normal", 3], ["data", 4], ["rest", 2]]) { const a = slab.attributes[name].array, b = src[name].array; for (let r = 0; r < ROW.length; r++) for (let j = 0; j < COLS; j++) { const u = (r * COLS + j) * k2, v = (r * ROUND + ((j0 + j + ROUND) % ROUND)) * k2; for (let c = 0; c < k2; c++) a[u + c] = b[v + c]; } slab.attributes[name].needsUpdate = true; }
-    // Both of its sides: a band of crust, and what it holds.
-    // What it holds is as high as the slices that lie there, and between their rings there is only dough.
+    // Both of its sides: a band of crust, and what it holds: as high as the slices that lie there, and between their rings there is only dough.
     const hump = (x, a, l, h) => h * clamp((x - a + 1) / 5) ** 0.5 * clamp((a + l - x) / 5) ** 0.5; let n = 0; const A = faces.attributes, add = (w, [x, y, c], sg) => { const i = n++ * 3; A.position.array.set([sin(w) * x * M, y * M, cos(w) * x * M], i); A.normal.array.set([cos(w) * sg, 0, -sin(w) * sg], i); A.cut2.array.set([x * M, y * M, c], i); };
     for (const [w, sg] of [[w0, -1], [w0 + STEP, 1]]) {
       const top2 = [], low = []; R1.forEach((r, i) => { bends(w, r, H1[i], 1, 0); top2.push([px, py, 0]); bends(w, r, H1[i], -1, 0); low.push([px, py, 1]); });
@@ -345,7 +345,7 @@ export function cook(K, o) {
     faces.setDrawRange(0, n); for (const a of Object.values(A)) a.needsUpdate = true;
     // On a plate it lies with its point to him.
     const c = V(sin(to3) * 0.078, 0, cos(to3) * 0.078).multiplyScalar(SMALL); holder.rotation.y = P - to3; holder.scale.setScalar(SMALL); holder.position.copy(c).applyAxisAngle(UP, P - to3).multiplyScalar(-1); holder.updateMatrix();
-    const near2 = slots.map((v, i) => [abs(Math.atan2(sin(v.w - to3), cos(v.w - to3))) + (i >= FAN.outer + FAN.inner ? 0.24 : 0), i]).sort((a, b) => a[0] - b[0]).slice(0, few.length); near2.forEach(([d, i], j) => { slices.getMatrixAt(i, X); if (d > STEP * 0.52) X.makeScale(0, 0, 0); bits.setMatrixAt(j, X.premultiply(holder.matrix)); });
+    const near2 = slots.map((v, i) => [abs(Math.atan2(sin(v.w - to3), cos(v.w - to3))) + (i >= FAN.outer + FAN.inner ? 0.24 : 0), i]).sort((a, b) => a[0] - b[0]).slice(0, FEW); near2.forEach(([d, i], j) => { slices.getMatrixAt(i, X); if (d > STEP * 0.52) X.makeScale(0, 0, 0); bits.setMatrixAt(j, X.premultiply(holder.matrix)); });
     const b = q.oven.b.reduce((a, v) => a + v, 0) / PARTS, u = apple.userData.uni; for (const m of [apple2, apple3]) for (const name of ["glaze", "soft"]) m.userData.uni[name].value = u[name].value; apple3.userData.uni.baked.value = b * 0.95; dough2.userData.uni.glaze.value = dough.userData.uni.glaze.value;
   }
 
@@ -361,10 +361,10 @@ export function cook(K, o) {
     },
     // Sugar falls on it like snow, it is cut, and the first piece comes out with its steam.
     *last() {
-      const to3 = 0.42 + q.oven.a, dir = V(sin(to3), 0, cos(to3)); cutsIt(to3); let snows = false, comes = false;
+      const to3 = 0.42 + q.oven.a, dir = V(sin(to3), 0, cos(to3)); cutsIt(to3); gap.visible = wedge.visible = true; let snows = false, comes = false;
       yield* over(1.25, (_, t) => {
         const snow = clamp((t - 0.05) / 0.5), u = ease(clamp((t - 0.5) / 0.42)); for (const m of [dough, dough2]) m.userData.uni.sugar.value = 0.8 * snow; for (const m of [apple, apple2, apple3]) m.userData.uni.glaze.value = max(m.userData.uni.glaze.value, 0.95 * clamp(t / 0.6));
-        if (!snows && t > 0.1) { snows = true; k.play("pie-sugar", 0.8); } if (!comes && t > 0.46) { comes = true; gap.visible = wedge.visible = true; k.play("pie-cuts", 0.9); k.buzz(8); for (let i = 0; i < 4; i++) K.steam.add(serving.localToWorld(at.copy(dir).multiplyScalar(rnd(0.03, 0.11)).applyAxisAngle(UP, pie.rotation.y).add(to.set(0, 0.02, 0))), rnd(0.06, 0.1), rnd(0.4, 0.6), 0, rnd(0.8, 1.2)); }
+        if (!snows && t > 0.1) { snows = true; k.play("pie-sugar", 0.8); } if (!comes && t > 0.46) { comes = true; k.play("pie-cuts", 0.9); k.buzz(8); for (let i = 0; i < 4; i++) K.steam.add(serving.localToWorld(at.copy(dir).multiplyScalar(rnd(0.03, 0.11)).applyAxisAngle(UP, pie.rotation.y).add(to.set(0, 0.02, 0))), rnd(0.06, 0.1), rnd(0.4, 0.6), 0, rnd(0.8, 1.2)); }
         wedge.position.copy(dir).multiplyScalar(0.034 * u); wedge.position.y = 0.0045 * sin(u * P * 0.5);
       });
     },

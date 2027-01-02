@@ -267,19 +267,18 @@ export function cook(K, o) {
   const low2 = (x, z) => { at.set(x, 0, z).sub(serving.position); const u = at.dot(K.F.u) * 1000, v = at.dot(K.F.h) * 1000, r = hypot(u, v); if (r > SWEET + 16) return K.F.base + TOP + 0.002; if (r > SWEET + 2) return serving.position.y + BOWL.high; const n = clamp(floor((v + WIDTH / 2) / GRAIN), 0, FINE - 1) * FINE + clamp(floor((u + WIDTH / 2) / GRAIN), 0, FINE - 1); return serving.position.y + BOWL.deep + (relief[n] + (q.honey?.a[n] || 0)) * M; };
   const dips = (p, tip = 0, stiff = 40) => { K.wield({ g: dip.g, r: dip.r, stick: dip.g, lean: dip.lean, at: dip.at, way: dip.way }, p, { yaw: -0.6, lean: 0.74 + tip, stiff, held: 0.212 }); };
   function* honeys() {
-    const { thumb } = k, p = V(), goal = V(), from = pot2.position.clone().addScaledVector(UP, JAR.high + 0.012), up = on3(70, -40, high2), tip = V(); let t = 0, held = false, flows = 0, drops = 0, wait = 0, aim = null;
+    const { thumb } = k, p = V(), goal = V(), from = pot2.position.clone().addScaledVector(UP, JAR.high + 0.012), up = on3(70, -40, high2), tip = V(); let t = 0, begun = false, held = false, flows = 0, wait = 0, aim = null;
     fill(q); k.stand(HONEY.p, HONEY.at, 4.5); k.play("honey-out", 0.9); dip.g.visible = true;
     // Out of the jar with it, and over the bowl.
     yield* over(0.42, (u) => { const w = ease(u); p.lerpVectors(from, up, w).addScaledVector(UP, 0.07 * sin(w * P)); dips(p, 0, 50); });
     K.say("Ведите мёд по кругу, к середине");
     for (;;) {
       const dt = yield; t += dt;
-      // It runs where his thumb is, a little over it, so he sees what he draws; the dipper hangs above that place.
-      if (thumb.down) { const [x, z] = local2(k.ray(thumb.x, thumb.y - 32, on3(0, 0), UP)), r = hypot(x, z), rim = SWEET + 34, s = r > rim ? rim / r : 1; aim = [x * s, z * s]; held = true; wait = 0; } else if (held) { held = false; drops = 1; } else wait += dt;
+      // It runs where his thumb is, a little over it, so he sees what he draws; the dipper hangs above that place. It begins with a new touch: whoever is still stirring does not pour.
+      begun ||= thumb.hit; if (begun && thumb.down) { const [x, z] = local2(k.ray(thumb.x, thumb.y - 32, on3(0, 0), UP)), r = hypot(x, z), rim = SWEET + 34, s = r > rim ? rim / r : 1; aim = [x * s, z * s]; held = true; wait = 0; } else { held = false; wait += dt; }
       if (aim) on3(aim[0], aim[1], high2, goal); else goal.copy(up); p.lerp(goal, 1 - exp(-dt * (held ? 17 : 6))); flows += ((held && q.honey.left > 0 ? 1 : 0) - flows) * (1 - exp(-dt * 16)); dips(p, 0.3 * flows); dip.left(sqrt(q.honey.left));
       tip.copy(p).addScaledVector(UP, DIPPER.low + 0.001); const down = line.runs(dt, tip, flows > 0.35, low2), spot = down ? local2(down) : null;
       const left = sweetens(q, dt, spot); spreads(dt); if (held && left > 0) voice("honey", 0.8, 0.3 + 0.4 * left, 1);
-      if (drops && !flows) { drops = 0; }
       const u = 1 - left, [nx, nz] = spiral(clamp(u + 0.05)), px = (x, z) => { const [a, b] = k.pixels(on3(x, z)); return [clamp(a, 40, k.W - 60), clamp(b + 32, 50, k.H - 20)]; }; k.want = { how: "swipe", kind: "honey", sec: 3.4, quiet: !o.talk, path: Array.from({ length: 31 }, (_, i) => px(...spiral(i / 30))), next: px(nx * 1.12, nz * 1.12) };
       if (left <= 0 || (t > 14 && wait > 6)) break;
     }
