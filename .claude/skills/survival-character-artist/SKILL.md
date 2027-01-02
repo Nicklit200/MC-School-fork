@@ -59,6 +59,8 @@ description: "Использовать при любой работе над п�
 
 Владелец поставил себе ещё набор `blender-agent-skills` (28 навыков и проверок, лицензия MIT). В новом чате его нет, пока он не поставлен снова: `claude plugin marketplace add EL4CTEO/blender-skills`, затем `claude plugin install blender-agent-skills@blender-agent-skills`. Без него всё остальное работает тоже. Его проверки запускаются внутри нашего Blender: `/opt/blender/env/bin/python scripts/tool.py FILE.blend TOOL`, где TOOL это `rig_check --armature Rig`, `qa_check`, `stress_poses`, `loop_check`, `texel_density`, `mesh_stats`, `check_export`, `make_lods`.
 
+Справочник по командам Blender без интернета даёт навык `blender-cli` (ставится командой `npx skills add thanhdongnguyen/Blender-Skill --skill blender-cli --agent claude-code --yes --global`): `python3 ~/.claude/skills/blender-cli/scripts/docs.py search "bpy.ops.object.bake"`.
+
 В облаке нет видеокарты: рисует только Cycles на процессоре, Eevee и Workbench не работают. Картинка 300x430 с шумоподавлением и 14 проб занимает 3-5 секунд. Долгое запускать в фоне.
 
 ## Наша игра в цифрах
