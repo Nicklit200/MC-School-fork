@@ -30,7 +30,7 @@ import * as village from '../../sever/village.js'
 // @ts-ignore: plain JS game module
 import { NODES, SMALL } from '../../sever/nodes.js'
 // @ts-ignore: plain JS game module
-import { FOLK, ITEMS } from '../../sever/data.js'
+import { FOLK, ITEMS, RECIPES } from '../../sever/data.js'
 // @ts-ignore: plain JS game module
 import * as labor from '../../sever/labor.js'
 
@@ -523,6 +523,8 @@ describe('Sever people who fetch what they need', () => {
   })
 
   it('says it himself the first time, in one short line, and the plan of the house says it before', () => {
+    // Whatever he may be waiting for while there is some of it, his line stays one line.
+    for (const [w, all] of Object.entries(forage.USUAL) as [string, Goods][]) for (const k of Object.keys(all).flatMap((v) => Object.keys((forage.SMALL[v] || RECIPES[v]).cost))) expect(works.spares(k).length, w + ' ' + k).toBeLessThanOrEqual(48)
     for (const w of ALL) for (const text of forage.BEGINS[w]) { expect(text.length, text).toBeLessThanOrEqual(48); expect(text).toMatch(/^[А-ЯЁа-яё ,.!?]+$/); expect(text, text).not.toMatch(/\b(ты|твой|тебе|забирай|бери)\b/i) }
     const s = house({ carpentry: 2 }, ['carpenter'])
     expect([forage.news(s, 'carpenter'), forage.news(s, 'smelter')]).toEqual([forage.BEGINS.carpenter[0], ''])

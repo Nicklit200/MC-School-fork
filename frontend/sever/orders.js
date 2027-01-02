@@ -53,13 +53,15 @@ export function createOrders(g) {
     const { why, k: what } = works.waits(s, k);
     if (why === "dead") return [glyph("boot"), "Ждёт, у дома мертвецы", "Потом пойдёт " + AFTER[k], true];
     if (why === "walk") return [glyph("boot"), "Собирается " + AFTER[k], "Скоро выйдет", true];
-    if (why === "lack") return [art(what), small ? 'Ждёт: <i class="miss">' + art(what) + "</i>" : "Ждёт материал", ITEMS[what].name];
+    if (why === "lack") return [art(what), small ? 'Ждёт: <i class="miss">' + art(what) + "</i>" : "Ждёт материал", sumOf(s.chest, what) ? "Последнее оставляет вам" : ITEMS[what].name];
     if (why === "full") return [glyph("shelf"), "На складе мало места", wider(s)];
     if (why === "done") return [glyph("turn"), "Запас готов", "Можно заказать ещё", true];
     return [glyph("plus"), small ? form(k, "Свободен", "Свободна") : "Заказов нет", form(k, "Свободен, ждёт дела", "Свободна, ждёт дела")];
   }
+  // He is out, and there is an order for which everything lies there: that calls him home.
+  const called = (q) => !!q.out && q.lacks.some((v) => !v);
   // In words beside his face. What is missing is shown in pictures: words would push his name out of the row.
-  const state = (q, art) => (q.off ? form(q.who, "Голодный", "Голодная") + ", не работает" : q.full ? "Склад полон" : q.out ? gone(q.who) : q.stuck ? "Нет: " + missing(q.stuck, art) : q.jobs.length ? "Ещё " + works.span(q.sum) : q.extra ? "Делает запас" : idle(q.who, art, true)[1]);
+  const state = (q, art) => (q.off ? form(q.who, "Голодный", "Голодная") + ", не работает" : q.full ? "Склад полон" : called(q) ? "Идёт домой" : q.out ? gone(q.who) : q.stuck ? "Нет: " + missing(q.stuck, art) : q.jobs.length ? "Ещё " + works.span(q.sum) : q.extra ? "Делает запас" : idle(q.who, art, true)[1]);
   const face = (k) => '<i class="pic" style="background-image:url(' + g.views.face(k) + ')"></i>';
   // His own work at this station: over the fire it goes on while he looks, with his hands it waits until he is back at it.
   function mine(t, art) {
@@ -76,8 +78,8 @@ export function createOrders(g) {
   const rows = (t, art) => mine(t, art) + row(t, art);
   // What the window shows, in one line: as long as it stays the same only the numbers in it change.
   const sum = (t) => { const q = works.stateOf(s, t), m = labor.mineOf(s, t); return JSON.stringify([q.jobs.map((v, i) => [v.k, v.n, v.done, v === q.at, !!q.lacks[i]]), q.extra?.k, q.stuck, q.full, q.off, !!q.out, q.free && !q.extra && works.waits(s, t), m && [m.k, m.n, m.done, m.full !== undefined]]); };
-  // Does anything go on here now?
-  const alive = (t) => (!!labor.mineOf(s, t) && !labor.waits(s, t)) || !!works.busyAt(s, works.masterOf(t));
+  // Does anything go on here now? Whoever is on his way home for an order is waited for as well.
+  const alive = (t) => (!!labor.mineOf(s, t) && !labor.waits(s, t)) || !!works.busyAt(s, works.masterOf(t)) || (!!works.outOf(s, works.masterOf(t)) && called(works.stateOf(s, t)));
   // The numbers run on where they stand: no button is exchanged under his finger.
   function live(t, root) {
     const q = works.stateOf(s, t), m = labor.mineOf(s, t), put = (e, text) => { if (e && e.textContent !== text) e.textContent = text; };
@@ -232,7 +234,7 @@ export function createOrders(g) {
     if (k) { said(s, k); spoke = s.time; g.play("task"); return void (wish = k); }
     if (!wish || !works.stateOf(s, wish).free || works.hands(s, wish)) return;
     const { why, k: what } = works.waits(s, wish);
-    if (why !== "lack" || g.tell(wish, works.says("lack", wish, 0, { [what]: 1 }))) wish = "";
+    if (why !== "lack" || g.tell(wish, sumOf(s.chest, what) ? works.spares(what) : works.says("lack", wish, 0, { [what]: 1 }))) wish = "";
   }
   // For the card at home: { who, things: [thing, how many], more: in words, lack: [thing, how many] }.
   const told = () => works.harvest(s).map(([k, made, stuck, full]) => ({ who: FOLK[k].name, things: made, more: full ? "склад полон" : stuck.length ? "не хватает" : "", lack: full ? [] : stuck }));

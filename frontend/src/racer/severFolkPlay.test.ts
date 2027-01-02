@@ -196,6 +196,17 @@ describe('Sever people who go out and come home, in the game', () => {
     expect([p.trip, p.at?.id, p.carry]).toEqual(['back', 'store', 'logs_log_log_log'])
     expect(run(60, () => !p.trip)).toBeLessThan(59)
     expect([wood(), p.o.z < -11]).toEqual([had + 5, true])
+    // When he is away he comes home for it, also as long as the hero stays in the window and waits.
+    expect(run(300, () => him().gone)).toBeLessThan(299)
+    const sum = wood()
+    g.panel.open('craft', { tab: 'sawmill', recipe: 'plank' })
+    expect([text($('.queue p')), look(5)]).toEqual(['ЕгорУшёл за брёвнами', 0])
+    ;($('[data-op="order:put"]') as HTMLButtonElement).click()
+    expect(text($('.queue p'))).toBe('ЕгорИдёт домой')
+    expect(look(60, () => !works.jobsOf(s, 'carpenter').length)).toBeLessThan(forage.HOME + 6)
+    g.panel.close()
+    expect(run(60, () => !him().gone && !him().come && him().at?.id === 'work')).toBeLessThan(59)
+    expect(wood() + of('birchlog') + of('birchplank') - sum).toBe(6)
   }, 60000)
 
   it('comes home with it before the eyes of the hero, also when something else was before them at the time', () => {
@@ -348,18 +359,26 @@ describe('Sever people who go out and come home, in the game', () => {
   }, 60000)
 
   it('says as well what he needs when there is nothing to begin with, and the windows say it in pictures', () => {
-    home(['carpenter'], { carpentry: 2 }, { log: 9 })
-    for (const k of ['self:', 'goes:']) delete s.count[k + 'carpenter']
-    s.count['get:log'] = 9
-    const p = him(), said = vi.spyOn(g.bubble, 'say'), heard = () => said.mock.calls.map((c: any[]) => c[1]).filter((v: any) => forage.BEGINS.carpenter.includes(v) || /Мне бы|Нужно:/.test(v))
-    run(60, () => { Object.assign(s, { x: p.o.x + 1.5, z: p.o.z + 1 }) })
-    expect(heard()).toEqual([forage.BEGINS.carpenter[0], 'Стою. Мне бы: сосновое бревно'])
-    said.mockRestore()
+    // With nine logs on the shelf he says why he does not take them: otherwise nobody would understand what he is waiting for.
+    for (const [log, line, about] of [[0, 'Стою. Мне бы: сосновое бревно', 'Сосновое бревно'], [9, 'Последнее не беру. Нужно ещё: сосновое бревно', 'Последнее оставляет вам']] as [number, string, string][]) {
+      home(['carpenter'], { carpentry: 2 }, { log })
+      for (const k of ['self:', 'goes:']) delete s.count[k + 'carpenter']
+      s.count['get:log'] = 9
+      const p = him(), said = vi.spyOn(g.bubble, 'say'), heard = () => said.mock.calls.map((c: any[]) => c[1]).filter((v: any) => forage.BEGINS.carpenter.includes(v) || /Мне бы|Нужно/.test(v))
+      run(60, () => { Object.assign(s, { x: p.o.x + 1.5, z: p.o.z + 1 }) })
+      expect(heard()).toEqual([forage.BEGINS.carpenter[0], line])
+      expect(line.length).toBeLessThanOrEqual(48)
+      said.mockRestore()
+      g.panel.open('village')
+      ;($('[data-op="town:page:work"]') as HTMLButtonElement).click()
+      expect(text($('.works li .has'))).toBe('Ждёт материал' + about)
+      g.panel.close()
+    }
     g.panel.open('craft', { tab: 'saw', recipe: 'plank' })
     expect([text($('.queue p')), !!$('.queue p .miss .art')]).toEqual(['ЕгорЖдёт:', true])
     g.panel.open('village')
     ;($('[data-op="town:page:work"]') as HTMLButtonElement).click()
-    expect([text($('.works li .has')), !!$('.works li .has .art'), $('.works li button').className]).toEqual(['Ждёт материалСосновое бревно', true, 'free'])
+    expect([!!$('.works li .has .art'), $('.works li button').className]).toEqual([true, 'free'])
     g.panel.close()
     lay({ log: 40 })
     expect(run(40, () => of('plank') > 1)).toBeLessThan(39)

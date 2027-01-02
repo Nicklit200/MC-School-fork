@@ -293,8 +293,8 @@ export function work(s) {
         if (besieged(s) && !o.out.laid) { o.out.till = Math.max(o.out.till, end + HOME); break; }
         // What an order of his was waiting for lies there now: he comes home for it.
         if (lacking(s, o).some((l) => !l.length)) o.out.till = Math.min(o.out.till, end + HOME);
-        // Whom one has seen go one sees come home as well: it waits until he puts it down, see life.js.
-        const due = o.out.till + ((o.out.far || o.out.here) && !s.zone ? LATE : 0);
+        // Whom one has seen go one sees come home as well: it waits until he puts it down, see life.js. An order does not wait for that.
+        const due = o.out.till + ((o.out.far || o.out.here) && !s.zone && !o.jobs.length ? LATE : 0);
         if (due > end) break;
         now = Math.max(now, due);
         o.ready = [...(o.ready || []), ...o.out.load.map(([k, n]) => ({ k, n }))];
@@ -421,6 +421,8 @@ export const SAYS = {
   farmer: { took: ["Сварю. Руки мыть!", "Уже на плите. Не подглядывай."], done: ["Готово. Ешь, пока горячее.", "Обед на складе, угощайся."], lack: ["Кастрюля пустая: %", "Варить не из чего: %"] },
   mechanic: { took: ["Сделаем! Мотор любит порядок.", "Принято. Где мой ключ?"], done: ["Готово! Как с завода.", "Сделал. Забирай на складе."], lack: ["Застрял. Нужно: %", "Без этого никак: %"] },
 };
+// There is some of it, and that stays for the hero: whoever works by himself says so, or nobody would understand what he is waiting for.
+export const spares = (k) => "Последнее не беру. Нужно ещё: " + low(k);
 export const says = (what, k, n = 0, lack = {}) => { const l = SAYS[k]?.[what], [thing] = Object.entries(lack); return l ? l[n % l.length].replace("%", thing ? low(thing[0]) + (thing[1] > 1 ? ", " + thing[1] : "") : "материал") : ""; };
 // The moment itself: what one of them says, what another one says to that, and the hero after it.
 export const SPOKEN = "Это уже не двор. Это посёлок.", REPLY = { gunsmith: "Тогда и забор нужен по росту.", carpenter: "Тогда и строить будем по-большому!", smelter: "Пятеро. Сходится. Работы хватит всем.", mechanic: "Вот это бригада! Заживём, братцы!", farmer: "Теперь нас много. Всех накормлю, цыплятки!" };
