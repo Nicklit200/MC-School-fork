@@ -5,7 +5,7 @@ import { createGunfx } from "./gunfx.js";
 import { live } from "./gunlive.js";
 import { HOLD, KICK, createMoves, smokes } from "./gunmoves.js";
 import { wield } from "./gunhold.js";
-import { createSling } from "./sling.js";
+import { aside, createSling } from "./sling.js";
 import { bare, read, specOf } from "./gunmods.js";
 import { hasty } from "./skills.js";
 import "./guns.css";
@@ -26,9 +26,10 @@ export function createGunplay({ scene, s, hero, play, puff, floor, fits = (m) =>
   const m = createMoves(), sling = createSling(), fx = createGunfx(scene, { floor, size: 1.15, puff });
   // Every gun he has with him is built once and stays ready: in the middle of a fight there is no time for it.
   const ready = new Map();
-  // fires: it has just gone off, and its flash is still to come, now that one knows where the gun is. tick: how long this picture is.
+  // fires: it has just gone off, and its flash is still to come, now that one knows where the gun is, and as soon as he has it up, see takeover.js. tick: how long this picture is.
   let now = null, plan = null, fires = false, tick = 0;
-  const awayOf = (h) => hero().kit?.list.find((o) => o.slot === h?.p || (h?.p === "" && o.k === h?.k))?.away || null;
+  // What hangs on him for it. Two things have perhaps just changed their places: then the thing itself counts, and not where it was.
+  const awayOf = (h) => { const list = hero().kit?.list || [], same = (o) => (o.look || o.k) === h?.look; return (list.find((o) => o.slot === h?.p && same(o)) || list.find(same))?.away || null; };
   const isLive = (mesh) => !!mesh?.userData.live;
   function mesh(look) {
     let g = ready.get(look);
@@ -45,7 +46,7 @@ export function createGunplay({ scene, s, hero, play, puff, floor, fits = (m) =>
     // What he carries has changed: what he no longer has is not kept.
     tidy(gear) { const has = [gear.weapon, gear.gun, gear.quick].filter(Boolean).map((o) => (o.mods?.length ? o.k + "+" + o.mods.join("+") : o.k)); for (const [look, g] of ready) if (!has.includes(look) && now?.look !== look) { g.removeFromParent(); dispose(g); ready.delete(look); } },
     // How the next change goes: sec: so much time there is for it, hands: whether his hand brings the old thing back. Without a word it is a calm one.
-    plan(sec, hands = true) { plan = { sec, hands }; },
+    plan(sec, hands = true) { plan = sec === null ? null : { sec, hands }; },
     // was, held: { k, look, p, m }, as in hold() of game.js. Whatever was in his hand leaves it, and the new thing comes.
     change(was, held, calm = true) {
       const r = hero(), how = plan || (calm ? { sec: SLOW, hands: true } : { sec: 0, hands: false }), old = was?.m, gone = () => { old.removeFromParent(); if (!isLive(old)) dispose(old); };
@@ -58,6 +59,8 @@ export function createGunplay({ scene, s, hero, play, puff, floor, fits = (m) =>
     fresh() { sling.finish(); now = null; plan = null; m.take(""); },
     // So long he needs until this gun can go off. at: the place on him it is in.
     quick(p) { const d = hero().kit?.list.find((o) => o.slot === p)?.away?.userData; return hero().fine && d?.place ? (DRAW[d.place] || 0.3) * (1 - hasty(s)) : 0; },
+    // The same for the one that is already on its way into his hands: he hurries now.
+    hurry(p) { const d = sling.draw; if (!d) return 0; const sec = this.quick(p) * (d.v < 0 ? 1 : 1 - d.v); sling.hurry(sec); return sec; },
     // It goes off. gap: until it can go off again, last: nothing is left in it.
     shot(gap, last = false) { m.shot(gap, last); fires = true; },
     // share: how far he is with loading, see magazine.js. ready(): this gun is in his hands, and nothing is on its way any more.
@@ -67,6 +70,9 @@ export function createGunplay({ scene, s, hero, play, puff, floor, fits = (m) =>
     drop() { m.drop(); },
     get jams() { return m.does === "jam"; },
     get busy() { return sling.busy; },
+    get draws() { return !!sling.draw; },
+    // His hand is on its way with the old one.
+    get puts() { return !!sling.putting?.hands; },
     // So much the picture shakes from it. With steady eyes it does not.
     jolt: (k) => (s.steady ? 0 : KICK[k]?.jolt || 0.1),
     // Where his gun ends, in the world. Nothing when it is not in his hand.
@@ -78,16 +84,18 @@ export function createGunplay({ scene, s, hero, play, puff, floor, fits = (m) =>
       const r = hero(), g = now?.m, gun = isLive(g);
       if (!r.fine) return false;
       for (const o of r.kit?.list || []) if (o.away) { const v = sling.hangs(o.away); if (v !== null) o.away.visible = v; }
-      if (!gun || !free) { if (gun) fist(g, now.k); if (!gun) m.heard.length = 0; if (!(gun && !free)) sling.show(r); else if (sling.busy) sling.finish(); return false; }
+      if (!gun || !free) { if (gun) fist(g, now.k); if (!gun) m.heard.length = 0; if (gun && !free && sling.busy) sling.finish(); return false; }
       wield(r, m, g, { draw: sling.draw, standing, crouch, calm, busy, kneel: 1, deep });
       sling.show(r, true);
       // What came out of it in this moment.
-      if (fires) { fires = false; fx.flash(g, now.k, !!specOf(now.look)?.quiet); }
+      if (fires && !(r.over?.k > 0.35)) { fires = false; fx.flash(g, now.k, !!specOf(now.look)?.quiet); }
       for (const e of m.heard) { const part = g.userData.live.part; if (e === "brass") fx.brass(g, now.k); else if (e === "out") { if (now.k === "shotgun") fx.shells(g); else fx.drop(part.mag); } else play(e, 0.75, WEIGHT[now.k]); }
       m.heard.length = 0;
       fx.breath(g, smokes(m) && !specOf(now.look)?.quiet, tick);
       return true;
     },
+    // And what is no gun finds its way after he has been told how to stand with it, or his hand would be somewhere else. What lies in his other hand as well.
+    brings() { const r = hero(); if (!r.fine) return; if (!isLive(now?.m)) sling.show(r); aside(r, tick); },
   };
 }
 // For a figure that only shows him, in a window: he stands there with it, and nothing happens.
