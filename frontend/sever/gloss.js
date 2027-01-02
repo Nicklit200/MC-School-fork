@@ -16,6 +16,15 @@ export const WET = `uniform sampler2D hills, slopes; uniform mat3 normalMatrix; 
     float R = mix(.2, .42, r.x * r.x) * grown; vec2 d = g - i - mix(vec2(R + .05), vec2(.95 - R), k), px = fwidth(g); float l = length(d) / max(R, .001), w = min(.9, max(px.x, px.y) / max(R, .001));
     return vec4(d / max(R, .001), sqrt(max(0., 1. - l * l)), smoothstep(1. + w * .5, 1. - w, l) * step(.02, grown) * smoothstep(.7, .4, w));
   }
+  // A surface that is never quite still: how it leans.
+  vec2 ripple(vec2 p) { return vec2(.8, .6) * cos(dot(p, vec2(.8, .6)) * 61. + t * 2.1) + vec2(-.5, .87) * cos(dot(p, vec2(-.5, .87)) * 83. - t * 2.7 + 1.3) + vec2(.97, -.26) * cos(dot(p, vec2(.97, -.26)) * 117. + t * 3.3 + 4.) * .7 + vec2(.2, -.98) * cos(dot(p, vec2(.2, -.98)) * 139. - t * 3.9 + 2.2) * .6; }
+  // Foam: bubbles of three sizes, side by side. How it leans in xy, how light it is in z, and in w whether there is a bubble of the two larger kinds.
+  vec4 froth3(vec2 p) {
+    vec4 a = beads(p, .0032, 1., 0.), b = beads(p * 1.07 + .03, .0056, .92, 0.), c = beads(p * .94 + .06, .0112, .44, 0.); vec2 n = a.xy * a.w * .34; float s = .93 + .08 * a.w;
+    n = mix(n, b.xy * .52, b.w * .85); s = mix(s, 1.03 - .15 * smoothstep(.6, 1., length(b.xy)), b.w * .85); n = mix(n, c.xy * .7, c.w); s = mix(s, 1.08 - .24 * smoothstep(.68, 1., length(c.xy)), c.w);
+    // The light of the window in every one of them.
+    s += .2 * c.w * smoothstep(.34, .16, length(c.xy - vec2(.36, -.34))) + .12 * b.w * (1. - c.w) * smoothstep(.4, .15, length(b.xy - vec2(.34, -.32))); return vec4(n, s, max(b.w, c.w));
+  }
   // What the room looks like in something that mirrors: r: the way the eye goes on, told in the world. soft: 0 a mirror, 1 dull.
   vec3 room(vec3 r, float soft) {
     vec3 W = vec3(.7767, .5876, .2266), X = vec3(-.2801, 0., .96), Y = vec3(.5641, -.8091, .1646); float k = dot(r, W), e = mix(.03, .5, soft); vec2 q = vec2(dot(r, X), -dot(r, Y)) / max(k, .05);

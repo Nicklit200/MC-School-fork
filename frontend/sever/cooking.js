@@ -10,8 +10,13 @@
 import { kitchen } from "./kitchen.js";
 import * as broth from "./dishes/brothlook.js";
 import * as omelet from "./dishes/omeletlook.js";
+import * as pie from "./dishes/pielook.js";
+import * as porridge from "./dishes/porridgelook.js";
+import * as ragout from "./dishes/ragoutlook.js";
+import * as skewer from "./dishes/skewerlook.js";
+import * as soup from "./dishes/souplook.js";
 
-const LOOKS = { broth, omelet };
+const LOOKS = { skewer, broth, ragout, porridge, pie, omelet, soup };
 export function cooking(k, o) {
   const K = kitchen(k, o), dish = LOOKS[o.k].cook(K, o), t0 = k.clock();
   // Everything that will be seen is made ready now: nothing has to be compiled while he cooks.

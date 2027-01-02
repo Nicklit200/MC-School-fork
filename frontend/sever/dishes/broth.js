@@ -8,7 +8,7 @@ const { max, min, abs, hypot, sqrt, exp, sin, cos, floor } = Math, clamp = (v, a
 // WIDE: half as wide as the broth is. SCOOP: of the ladle, LOAD: so many clots go into it. DEPTH: so far is it from the broth up to the rim of the pot.
 export const WIDE = 141, SCOOP = 45, LOAD = 15, DEPTH = 46;
 // first, then: so many clots come before it rises and after that. warm: until the first of them is there, wave: so long they go on coming, sinks: so long one of them floats.
-export const FOAM = { first: 30, then: 16, warm: 0.7, wave: [3.4, 2.3], sinks: 6.4, size: 15 };
+export const FOAM = { first: 34, then: 17, warm: 0.5, wave: [3, 2], sinks: 6.6, size: 15 };
 // waits: after so many seconds it rises, over: until it stands at the rim, calms: off the flame until it is quiet again. way: points of the glass until the pot is off it.
 export const RISE = { waits: [4.6, 5.4], over: 2.1, calms: 1.15, way: 78 };
 // So much of the foam may have sunk, so many seconds may it run over, and so much of the ladle may be spilt: nothing at all, and a small mistake.

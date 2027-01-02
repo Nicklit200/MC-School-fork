@@ -124,10 +124,11 @@ export function kitchen(k, o) {
   // What lies beside it: a fork, a spoon, black bread on a little board, a mug.
   const lies = (m, p, turn) => { m.position.copy(p); m.rotation.y = turn; return put(m); }, steel = 0xb4bec4;
   lies(mesh((b) => {
-    b.frame(-0.226, 0, 0.02, 0, 0.06, 0, () => { b.soft("*metal", steel, 0, 0.0015, 0.05, 0.009, 0.0028, 0.13, 0.0012).soft("*metal", steel, 0, 0.0015, -0.03, 0.021, 0.0028, 0.034, 0.0012); for (const x of [-0.0078, -0.0026, 0.0026, 0.0078]) b.soft("*metal", steel, x, 0.0018, -0.064, 0.003, 0.0024, 0.042, 0.001); });
-    b.frame(0.23, 0, 0.02, 0, -0.05, 0, () => b.soft("*metal", steel, 0, 0.0015, 0.045, 0.009, 0.0028, 0.14, 0.0012).ball("*metal", steel, 0, 0.0045, -0.05, 0.0185, 0.0042, 0.028, 16, 8));
+    b.frame(-0.226, 0, 0.02, 0, 0.06, 0, () => { b.soft("*plain", steel, 0, 0.0015, 0.05, 0.009, 0.0028, 0.13, 0.0012).soft("*plain", steel, 0, 0.0015, -0.03, 0.021, 0.0028, 0.034, 0.0012); for (const x of [-0.0078, -0.0026, 0.0026, 0.0078]) b.soft("*plain", steel, x, 0.0018, -0.064, 0.003, 0.0024, 0.042, 0.001); });
+    b.frame(0.23, 0, 0.02, 0, -0.05, 0, () => b.soft("*plain", steel, 0, 0.0015, 0.045, 0.009, 0.0028, 0.14, 0.0012).ball("*plain", steel, 0, 0.0045, -0.05, 0.0185, 0.0042, 0.028, 16, 8));
   }), dine.main, dine.turn);
-  lies(mesh((b) => { b.soft("grain", 0xb98a54, 0, 0, 0, 0.2, 0.013, 0.125, 0.005); for (const [x, r, t] of [[-0.03, 0.1, 0.05], [0.035, -0.12, -0.02]]) b.frame(x, 0.014, 0.004, 0.06, r, t, () => b.soft("concrete", 0x6a3d20, 0, 0, 0, 0.088, 0.014, 0.096, 0.007).soft("concrete", 0xc08f5e, 0, 0.0035, 0.001, 0.077, 0.0118, 0.084, 0.005)); }), dine.gaps[0], dine.turn + 0.5);
+  const slice = (() => { const h = new T.Shape(), r = 0.014; h.moveTo(-0.036, 0); h.lineTo(0.036, 0); h.quadraticCurveTo(0.041, 0, 0.041, 0.006); h.lineTo(0.0405, 0.04); h.bezierCurveTo(0.055, 0.062, 0.03, 0.074, 0, 0.074); h.bezierCurveTo(-0.03, 0.074, -0.055, 0.062, -0.0405, 0.04); h.lineTo(-0.041, 0.006); h.quadraticCurveTo(-0.041, 0, -0.036, 0); return new T.ExtrudeGeometry(h, { depth: r, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0015, bevelSegments: 1, curveSegments: 7 }).rotateX(-E); })();
+  lies(mesh((b) => { b.soft("grain", 0xb98a54, 0, 0, 0, 0.21, 0.013, 0.125, 0.005); for (const [x, z, r, t] of [[-0.045, 0.036, 0.12, 0], [0.036, 0.032, -0.1, 0.11]]) b.frame(x, 0.0145 + t * 0.03, z, 0.0, r, t, () => b.geo("plain", 0x6b3c1c, slice, 0, 0, 0).geo("concrete", 0xd8a46c, slice, 0, 0.0022, -0.0045, [0.87, 1, 0.87])); }), dine.gaps[0], dine.turn + 0.3);
   lies(mug(), dine.gaps[1] || dine.at(0.3, -0.3), dine.turn + 0.7);
   k.glows.push(lampOf(dine.at(-0.25, 0.1, 0.6), () => 0.85 * S.serve, 2.6, 0xffc07a));
 

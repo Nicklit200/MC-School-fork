@@ -32,7 +32,7 @@ const white = () => dye("white", {
     // How brown: the thin edge first, and every bubble has a little rim of its own.
     float v = A.b * (1. + rag * .55) + ring * .28 * smoothstep(.2, .6, A.b) - hole * .1; burnt = smoothstep(1.1, 1.7, v) * firm; c = mix(c, toast(v), smoothstep(.24, .56, v) * firm);
     vec4 o3 = beads(vG + .07, .0085, pepper, 0.); c = mix(c, ${lin(0x2c1d13)}, o3.w * smoothstep(.5, .34, length(o3.xy)) * firm);
-    vec2 s = (texture2D(slopes, vG / .17 * .8 + t * .012).rg - .5) * .1 * wet + (texture2D(slopes, vG / .17 * 1.1).rg - .5) * .13 * firm + (texture2D(slopes, vG / .17 * 3.1).rg - .5) * .3 * firm * smoothstep(.3, .8, v), q = clamp(vec2(A.a - X.a, A.a - Z.a) / (e * 1000.), -1.5, 1.5), d = o.xy * o.w * smoothstep(.2, .9, length(o.xy)) * .45 + o2.xy * o2.w * .35;
+    vec2 s = ripple(vG) * .022 * wet + (texture2D(slopes, vG / .17 * 1.1).rg - .5) * .13 * firm + (texture2D(slopes, vG / .17 * 3.1).rg - .5) * .3 * firm * smoothstep(.3, .8, v), q = clamp(vec2(A.a - X.a, A.a - Z.a) / (e * 1000.), -1.5, 1.5), d = o.xy * o.w * smoothstep(.2, .9, length(o.xy)) * .45 + o2.xy * o2.w * .35;
     lie = vec3(-q.x + s.x - d.x, 0., -q.y + s.y - d.y); gloss = mix(mix(.27, .07, wet), .55, burnt); wetness = mix(.75, 1., wet) * (1. - .7 * burnt); c = mix(c, vec3(.93, .9, .74), brim * .55); diffuseColor = vec4(c, edge * mix(.2 + .42 * body + .34 * brim, 1., firm));`,
   light: `
     vec3 m = mirror(normal, eye, mix(.16, 0., wet)) * sheen(normal, eye, .05) * wetness;

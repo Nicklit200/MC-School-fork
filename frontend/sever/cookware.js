@@ -60,9 +60,9 @@ export const spoon = () => { const g = mesh((b) => {
 }); g.visible = false; g.userData.name = "spoon of wood"; return g; };
 // His ladle: its bowl is at the origin, the rim of it at y = 0, the stick goes up from its edge, over x. lean(a): how far the stick leans away from upright: it has to come over the wall of the pot.
 // at(d): a point of the stick, so far from the bowl, in the space of the ladle.
-export const LADLE = { r: 0.046, deep: 0.031, long: 0.27 };
+export const LADLE = { r: 0.046, deep: 0.031, long: 0.25 };
 export function ladle() {
-  const g = new T.Group(), hex = 0xa9b4ba, r = LADLE.r, stick = mesh((b) => b.geo("*metal", hex, loop([[0, -0.006, 0], [0.002, 0.03, 0], [0.004, 0.1, 0], [0.004, 0.2, 0], [0, LADLE.long - 0.03, 0], [-0.004, LADLE.long - 0.004, 0], [-0.016, LADLE.long + 0.008, 0], [-0.03, LADLE.long, 0], [-0.033, LADLE.long - 0.016, 0]], 0.0046, 44)).soft("*metal", hex, -0.001, -0.02, 0, 0.0036, 0.026, 0.016, 0.0014));
+  const g = new T.Group(), hex = 0xa9b4ba, r = LADLE.r, stick = mesh((b) => b.geo("*metal", hex, loop([[0, -0.006, 0], [0.002, 0.03, 0], [0.004, 0.1, 0], [0.003, 0.18, 0], [0, LADLE.long, 0]], 0.0046, 26)).soft("*metal", hex, -0.001, -0.02, 0, 0.0036, 0.026, 0.016, 0.0014).ball("*metal", hex, 0, LADLE.long, 0, 0.0075, 0.0075, 0.0075, 10, 6));
   const cup = mesh((b) => b.lathe("*metal", hex, [[0, -LADLE.deep], [r * 0.4, -LADLE.deep * 0.95], [r * 0.74, -LADLE.deep * 0.68], [r * 0.95, -LADLE.deep * 0.27], [r, 0], [r * 1.02, 0.0016], [r * 0.965, 0.0016], [r * 0.91, -LADLE.deep * 0.25], [r * 0.7, -LADLE.deep * 0.63], [r * 0.38, -LADLE.deep * 0.88], [0, -LADLE.deep * 0.93]], 0, 0, 0, 36));
   stick.position.x = r * 0.985; g.add(cup, stick); g.visible = false;
   return { g, cup, stick, lean(a) { stick.rotation.z = -a; }, at: (d, to = new T.Vector3()) => to.set(0.003, d, 0).applyQuaternion(stick.quaternion).add(stick.position), way: (to = new T.Vector3()) => to.set(0, 1, 0).applyQuaternion(stick.quaternion) };
