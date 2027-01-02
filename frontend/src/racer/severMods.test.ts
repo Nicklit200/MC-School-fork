@@ -358,6 +358,53 @@ describe('Sever: where the parts come from', () => {
   })
 })
 
+describe('Sever: it is seen on the gun', () => {
+  const size = (g: any) => { let n = 0; g.traverse((m: any) => { if (m.isMesh) n += m.geometry.attributes.position.count }); return n }, meshes = (g: any) => { let n = 0; g.traverse((m: any) => { n += +!!m.isMesh }); return n }
+  it('in every drawing of it, and a gun without anything is drawn as ever', async () => {
+    // @ts-ignore: plain JS game module
+    const { item } = await import('../../sever/models.js')
+    const { Box3 } = await import('three') as any
+    for (const k of LASTING) {
+      const plain = item(k).mesh()
+      for (const id of FITS[k]) {
+        const g = item(k + '+' + id).mesh()
+        expect(size(g), k + ' ' + id).not.toBe(size(plain))
+        // All of it stays one drawing: hardly a call more than without, and the quiet carbine has a drawing of its own.
+        expect(meshes(g) - meshes(plain), k + ' ' + id).toBeLessThanOrEqual(k === 'carbine' ? 3 : 2)
+        const a = new Box3().setFromObject(plain, true), b = new Box3().setFromObject(g, true)
+        if (MODS[id].at === 'muzzle') expect(b.max.y, k + ' ' + id + ' reaches out in front').toBeGreaterThan(a.max.y + 0.03)
+        if (id === 'foregrip' || id === 'bigmag') expect(b.max.z, k + ' ' + id + ' reaches down').toBeGreaterThan(a.max.z - 0.001)
+      }
+    }
+    expect(size(item('pistol').mesh())).toBe(size(item(mods.looks(gun('pistol', 9))).mesh()))
+  })
+
+  it('knows for every gun where its parts sit, from where they come and where the red light leaves it', async () => {
+    // @ts-ignore: plain JS game module
+    const { eyeOf, spotOf, SEATS, WAY } = await import('../../sever/gunextras.js')
+    for (const k of LASTING) {
+      for (const at of mods.placesOf(k)) expect(spotOf(k, at).every(Number.isFinite), k + ' ' + at).toBe(true)
+      expect(eyeOf(k).every(Number.isFinite), k).toBe(true)
+      expect(SEATS[k], k).toBeTruthy()
+    }
+    for (const id of IDS) expect(WAY[id].some((v: number) => v !== 0), id).toBe(true)
+  })
+
+  it('shines from the gun to whoever he aims at, and goes out again', async () => {
+    // @ts-ignore: plain JS game module
+    const { createBeam } = await import('../../sever/gunbeam.js')
+    const { Group, Scene } = await import('three') as any
+    const scene = new Scene(), mesh = new Group(), beam = createBeam(scene)
+    scene.add(mesh)
+    for (let i = 0; i < 20; i++) beam.shine(mesh, 'pistol', [0, 5, 1], 0.05)
+    expect([beam.on, beam.line.visible, Math.round(beam.to.y)]).toEqual([true, true, 5])
+    for (let i = 0; i < 20; i++) beam.off(0.05)
+    expect([beam.on, beam.line.visible, beam.dot.visible]).toEqual([false, false, false])
+    beam.dispose()
+    expect(scene.children.length).toBe(1)
+  })
+})
+
 describe('Sever: what he feels of it on the road', () => {
   const drive = (o: any, seed: number) => {
     const s = home()

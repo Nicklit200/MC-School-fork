@@ -271,6 +271,53 @@ describe('Sever: he works on his guns', () => {
     expect(document.querySelector('#overlay .cell i.jam')).toBeTruthy()
   })
 
+  // In the yard, with somebody before him.
+  const yard = (o: any, far = 3.5, hp = 40) => {
+    Object.assign(s, { x: 0, z: 16, l: 0, hp: 100 })
+    s.gear.gun = o
+    g.changed()
+    g.foes.splice(0).forEach((f: any) => f.g.removeFromParent())
+    const f = g.spawn('walker', s.x + far, s.z, { alert: false })
+    f.hp = hp
+    for (let i = 0; i < 20; i++) g.update(0.05)
+    return f
+  }
+  const said = () => (document.body.textContent || '')
+
+  it('jams in his hand after the last shot and says so, and with another gun on him he goes on with that', () => {
+    yard(gun('pistol', 1, 'laser'), 3, 900)
+    g.fire()
+    expect(s.gear.gun).toEqual(gun('pistol', 0, 'laser'))
+    g.animate(0.05)
+    expect(said()).toContain('Заклинило. Почините на верстаке')
+    // It is still on its button, and there it says so too.
+    g.hud()
+    expect([document.getElementById('fire')!.hidden, !!document.querySelector('#fire i.jam')]).toEqual([false, true])
+    // Nothing goes off any more.
+    for (let i = 0; i < 30; i++) g.update(0.05)
+    g.fire()
+    expect(s.gear.gun.w).toBe(0)
+    // With another one in his backpack he has that in his hand after the last shot.
+    s.bag[3] = gun('smg', 90, 'silencer')
+    yard(gun('pistol', 1), 3, 900)
+    g.fire()
+    expect([s.gear.gun, s.bag[3]]).toEqual([gun('smg', 90, 'silencer'), gun('pistol', 0)])
+  })
+
+  it('has more shots in a row with the larger magazine before he puts in the next one', () => {
+    const shots = (o: any) => {
+      yard(o, 4, 1e6)
+      const was = s.gear.gun.w
+      g.firing = true
+      for (let i = 0; i < 420; i++) { s.hp = 100; for (const f of g.foes) Object.assign(f, { hp: 1e6, x: s.x + 4, z: s.z }); g.firing = true; g.update(0.04) }
+      g.firing = false
+      return was - s.gear.gun.w
+    }
+    const few = shots(gun('smg', 1500)), many = shots(gun('smg', 1500, 'bigmag'))
+    expect(few).toBeGreaterThan(60)
+    expect(many).toBeGreaterThan(few + 3)
+  })
+
   it('is no harm on a small screen: everything stays on it', () => {
     for (const [w, h] of [[667, 375], [852, 393], [734, 373]]) {
       Object.assign(window, { innerWidth: w, innerHeight: h })
