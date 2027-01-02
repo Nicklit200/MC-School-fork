@@ -148,20 +148,23 @@ export function createStage(g, air = null) {
   // ---------- his eye ----------
   // f: how much it looks at a place of the gun (aim) instead of at its middle (mid). near: his two fingers. All of it in the gun's own measure.
   const eye = { yaw: REST.yaw - 0.9, roll: 0.3, zoom: 0.9, f: 0, ax: 0, ay: 0, az: 0, mx: 0, my: 0, mz: 0, near: 1, px: 0, py: 0, size: 1, w: 0, p: 0 };
-  let to = { yaw: REST.yaw, roll: REST.roll, zoom: 1, at: null, pace: 4 }, mid = [0, 0, 0], size = 1, scale = 1, W = 1, H = 1, f = 1, box = { l: 0, t: 0, w: WIDE, h: HIGH }, cx = 0, cy = 0, far0 = 8, clock = 0, held = false;
+  // rest: how this one hangs as long as nobody touches it.
+  let rest = REST, to = { yaw: REST.yaw, roll: REST.roll, zoom: 1, at: null, pace: 4 }, mid = [0, 0, 0], size = 1, scale = 1, W = 1, H = 1, f = 1, box = { l: 0, t: 0, w: WIDE, h: HIGH }, cx = 0, cy = 0, far0 = 8, clock = 0, held = false;
   const turnTo = (yaw) => yaw + round((eye.yaw - yaw) / (2 * P)) * 2 * P;
   // It glides there by itself. at: a place of the gun, [across, along, down]. lift: so many points higher on the glass than the middle.
-  function look({ yaw = REST.yaw, roll = REST.roll, zoom = 1, at = null, lift = 0 } = {}, pace = 13) {
+  function look({ yaw = rest.yaw, roll = rest.roll, zoom = 1, at = null, lift = 0 } = {}, pace = 13) {
     to = { yaw: turnTo(yaw), roll, zoom, at, lift, pace };
     eye.w = eye.p = 0;
     if (at && eye.f < 0.06) { [eye.ax, eye.ay, eye.az] = at; for (const k of ["ax", "ay", "az"]) if (eye.speed) eye.speed[k] = 0; }
   }
-  // Its middle and how large it is: [across, along, down]. now: without gliding there.
-  function frame(lo, hi, now = false) {
-    mid = lo.map((a, i) => (a + hi[i]) / 2);
-    size = min(REST.wide / (hi[1] - lo[1]), REST.high / (hi[2] - lo[2])) / UNIT;
+  // at: the middle around which it turns, in its own measure, [across, along, down]. points: for one of its units. now: without gliding there.
+  function frame(at, points, now = false) {
+    mid = at;
+    size = points / UNIT;
     if (now) { scale = size; [eye.mx, eye.my, eye.mz] = mid; eye.size = 1; eye.speed = {}; }
   }
+  // How a gun hangs from now on, and how that turns it: whoever wants to know what one sees of it asks with that.
+  const hang = (h) => { rest = { yaw: REST.yaw, roll: REST.roll, ...h }; return new T.Quaternion().setFromAxisAngle(right, rest.roll).multiply(q1.setFromAxisAngle(up, rest.yaw)).multiply(base); };
   function fit() {
     const css = getComputedStyle(document.documentElement), pad = (name) => parseFloat(css.getPropertyValue(name)) || 0;
     W = innerWidth; H = innerHeight;
@@ -202,7 +205,7 @@ export function createStage(g, air = null) {
     get f() { return f; }, get box() { return box; }, get W() { return W; }, get H() { return H; }, get scale() { return scale; }, get middle() { return [cx, cy]; }, get size() { return W + "x" + H; },
     // A point of the safe glass, in points, as one of the glass.
     spot: (x, y) => [box.l + x * f, box.t + y * f],
-    fit, look, frame,
+    fit, look, frame, hang, get rest() { return rest; },
     // His finger has it: dx, dy on the glass, in so many seconds.
     turn(dx, dy, sec) {
       const a = (dx / f) * 0.0098, b = (dy / f) * 0.0098;
@@ -229,7 +232,7 @@ export function createStage(g, air = null) {
     glass(p) { v2.copy(p).project(cam); return [((v2.x + 1) * W) / 2, ((1 - v2.y) * H) / 2]; },
     ray(x, y) { ray.setFromCamera({ x: (x / W) * 2 - 1, y: 1 - (y / H) * 2 }, cam); return ray; },
     under(x, y, p, out = V()) { plane.setFromNormalAndCoplanarPoint(back, p); this.ray(x, y); return ray.ray.intersectPlane(plane, out) || out.copy(p); },
-    sparks(p, n, { far = 0.7, hue = [1, 0.5, 0.12], size: big = 0.07, fall = 2.6, way = null } = {}) { for (let i = 0; i < n; i++) { const a = rnd(0, 2 * P), r = rnd(0.25, 1) * far; sparkle.add({ x: p.x, y: p.y, z: p.z + 0.03, vx: cos(a) * r + (way?.x || 0), vy: sin(a) * r + 0.2 * far + (way?.y || 0), vz: rnd(0, 0.5) * far + (way?.z || 0), life: rnd(0.16, 0.5), s: rnd(0.4, 1) * big, r: hue[0], g: hue[1], b: hue[2], a: 1, fall, drag: 1.6 }); } },
+    sparks(p, n, { far = 0.7, hue = [1, 0.5, 0.12], size: big = 0.05, fall = 2.6, way = null } = {}) { for (let i = 0; i < n; i++) { const a = rnd(0, 2 * P), r = rnd(0.25, 1) * far; sparkle.add({ x: p.x, y: p.y, z: p.z + 0.03, vx: cos(a) * r + (way?.x || 0), vy: sin(a) * r + 0.2 * far + (way?.y || 0), vz: rnd(0, 0.5) * far + (way?.z || 0), life: rnd(0.16, 0.5), s: rnd(0.4, 1) * big, r: hue[0], g: hue[1], b: hue[2], a: 1, fall, drag: 1.6 }); } },
     puff(p, n, { way = null, big = 0.1, grow = 0.5, a = 0.16, life = 1, hue = 0.78 } = {}) { for (let i = 0; i < n; i++) cloud.add({ x: p.x + rnd(-0.02, 0.02), y: p.y + rnd(-0.02, 0.02), z: p.z, vx: (way?.x || 0) * rnd(0.4, 1) + rnd(-0.1, 0.1), vy: (way?.y || 0) * rnd(0.4, 1) + rnd(0.02, 0.2), vz: (way?.z || 0) * rnd(0.4, 1), life: rnd(0.6, 1) * life, s: big * rnd(0.7, 1.2), grow, a: a * rnd(0.6, 1), r: hue, g: hue, b: hue * 0.98, drag: 2.2, fall: -0.1 }); },
     // One step of the clock. calm: how much it breathes by itself.
     step(dt, calm = 1) {
@@ -267,7 +270,7 @@ export function createStage(g, air = null) {
       if (blaze > 0.02) { near.position.copy(near.userData.at); near.color.setHex(0xffc27a); near.intensity = 9 * blaze; near.distance = 7; }
       else { near.color.setHex(0xfff2e2); near.distance = 2.6; near.intensity = 3.4 * level.dark * k; v.set(eye.ax - eye.mx, eye.ay - eye.my, eye.az - eye.mz).multiplyScalar(scale).applyQuaternion(sit.quaternion); near.position.set(v.x - 0.35, v.y + 0.62, v.z + 0.95); }
       haze[0].material.opacity = 0.1 * k + 0.16 * blaze; haze[1].material.opacity = 0.05 * k * (1 - level.dark) + 0.05 * blaze;
-      if (run > 0) { run = max(0, run - dt); const u = 1 - run / gleam.userData.all; gleam.intensity = 5 * sin(u * P) * k; gleam.position.set(-3.2 + 6.4 * soft(u), 0.7, 1.1); } else gleam.intensity = 0;
+      if (run > 0) { run = max(0, run - dt); const u = 1 - run / gleam.userData.all; gleam.intensity = 3 * sin(u * P) * k; gleam.position.set(-3.2 + 6.4 * soft(u), 0.7, 1.1); } else gleam.intensity = 0;
       // Dust comes in again at the other side.
       for (const q of air0) { if (q.x > 4) q.x = -4; else if (q.x < -4) q.x = 4; if (q.y > 2.1) q.y = -2.1; else if (q.y < -2.1) q.y = 2.1; }
       sparkle.step(dt); cloud.step(dt);

@@ -98,7 +98,7 @@
 #gunshop .tell b { font-size: calc(var(--p) * 15.5); line-height: 1.1; font-weight: 500; color: rgb(var(--rare)); filter: brightness(1.12); white-space: nowrap; }
 #gunshop .tell span { font-size: calc(var(--p) * 12.5); line-height: 1.2; color: #d9e3de; }
 #gunshop .tell i { font-style: normal; color: #ff9a84; }
-#gunshop .do { flex: none; min-width: calc(var(--p) * 116); height: calc(var(--p) * 46); padding: 0 calc(var(--p) * 14); font-size: calc(var(--p) * 15); font-weight: 500; border: 1px solid #cfe6dd66; background: #16221fd0; color: #e9efe9; }
+#gunshop .do { flex: none; min-width: calc(var(--p) * 116); height: calc(var(--p) * 46); padding: 0 calc(var(--p) * 14); font-size: calc(var(--p) * 15); font-weight: 500; border: 1px solid #cfe6dd66; background: #16221fd0; color: #e9efe9; text-transform: none; }
 #gunshop .do.gold, #gunshop .line button { background: linear-gradient(#9a741b, #735410); border-color: #f0c050; color: #fff0c4; }
 #gunshop .do.make { border-color: #e8b23ca0; color: #ffd98a; background: #2a2312d0; }
 #gunshop .do:active { filter: brightness(1.3); }

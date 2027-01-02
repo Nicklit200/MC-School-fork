@@ -17,7 +17,7 @@ import { FITS, MODS, PLACES, has, inPlace, jammed, looks, modsOf, placesOf, want
 import { atBench, canCare, care, careOf, gunAt, guns, knowsCare, knowsFit, mount, pick, pickFor, unmount } from "./gunwork.js";
 import { createBeam } from "./gunbeam.js";
 import { FREE, REST, UNIT, createStage } from "./gunstage.js";
-import { FIELD, WORD, arrange, createLines, shade } from "./gunfields.js";
+import { FIELD, WORD, arrange, createLines, outline, shade } from "./gunfields.js";
 import { BARS, compare, other, told as tells } from "./gunbars.js";
 import { WORKS, createTry } from "./guntry.js";
 import { FINGER } from "./gestures.js";
@@ -32,6 +32,8 @@ const low = (k) => ITEMS[k].name.toLowerCase(), soft = (u) => u * u * (3 - 2 * u
 const TURNS = [1.7, 0.6], OUT = { muzzle: 0.055, rail: 0.016, mag: 0.075 };
 // From where he looks at each place when he goes near it.
 const SIDE = { muzzle: { yaw: -0.58, roll: 0.16 }, rail: { yaw: -0.44, roll: -0.24 }, mag: { yaw: 0.34, roll: 0.05 } };
+// The bow is not to be seen from the side: that one hangs so that he looks a little down on it.
+const HANG = { crossbow: { yaw: -0.3, roll: 0.62 } };
 // What he wipes, where it is not one barrel.
 const WIPES = { shotgun: "стволы", minigun: "стволы", crossbow: "арбалет" };
 // Before he knows it: what his finger has to do, each of them once in the game.
@@ -151,18 +153,15 @@ export function createGunshop(g) {
         if (works) gun.add(works.root);
         // In its own measure, wherever it hangs just now.
         const was = gun.parent;
-        gun.removeFromParent(); gun.position.set(0, 0, 0); gun.scale.setScalar(1);
+        gun.removeFromParent(); gun.position.set(0, 0, 0); gun.scale.setScalar(1); gun.updateMatrixWorld(true);
         box.setFromObject(core, true); if (small) box.expandByObject(small, true); if (works) box.expandByObject(works.root, true);
         was.add(gun);
       }
       for (const [id, q] of fitted) if (!has(o, id)) { clear(q.root); fitted.delete(id); }
       for (const id of modsOf(o)) if (!fitted.has(id)) { const q = extra(id); gun.add(q.root); fitted.set(id, q); pose(q); }
-      const b = corners();
-      stage.frame(b.min.toArray(), b.max.toArray(), fresh);
-      S = stage.scale * UNIT;
       stands();
       dirt();
-      layout();
+      layout(fresh);
       draw();
     }
     // What one sees of it: where a ghost stands the part below it is out of the way.
@@ -196,7 +195,7 @@ export function createGunshop(g) {
       for (const root of [core, small, works?.root]) root?.traverse((m) => {
         const c = m.isMesh && m.geometry.attributes.color, d = m.userData;
         if (!c) return;
-        if (!d.clean) { const p = m.geometry.attributes.position; let up = 0; for (let q = m.parent; q && q !== gun; q = q.parent) up += q.position.y; d.clean = c.array.slice(); d.lane = new Uint8Array(p.count); d.grime = new Float32Array(p.count); for (let i = 0; i < p.count; i++) { const y = p.getY(i) + up; d.lane[i] = laneOf(y); d.grime[i] = 0.6 + 0.4 * die(Math.floor(y * 60), Math.floor(p.getZ(i) * 60)); } }
+        if (!d.clean) { const p = m.geometry.attributes.position; let up = 0; for (let q = m.parent; q && q !== gun; q = q.parent) up += q.position.y; d.clean = c.array.slice(); d.soil = m.geometry.attributes.skin?.array.slice(); d.lane = new Uint8Array(p.count); d.grime = new Float32Array(p.count); for (let i = 0; i < p.count; i++) { const y = p.getY(i) + up; d.lane[i] = laneOf(y); d.grime[i] = 0.6 + 0.4 * die(Math.floor(y * 60), Math.floor(p.getZ(i) * 60)); } }
         paint.push(m);
       });
       lanes.fill(1 - k);
@@ -208,9 +207,11 @@ export function createGunshop(g) {
       if (sum === LANES && black === LANES && paint.every((m) => m.userData.done)) return;
       black = sum;
       for (const m of paint) {
-        const c = m.geometry.attributes.color, { clean, lane, grime } = m.userData, n = c.itemSize;
-        for (let i = 0; i < lane.length; i++) { const d = (1 - lanes[lane[i]]) * grime[i], j = i * n; c.array[j] = clean[j] * (1 - 0.8 * d) + 0.02 * d; c.array[j + 1] = clean[j + 1] * (1 - 0.85 * d) + 0.013 * d; c.array[j + 2] = clean[j + 2] * (1 - 0.9 * d) + 0.007 * d; }
+        const c = m.geometry.attributes.color, skin = m.geometry.attributes.skin, { clean, soil, lane, grime } = m.userData, n = c.itemSize;
+        for (let i = 0; i < lane.length; i++) { const d = (1 - lanes[lane[i]]) * grime[i], j = i * n; c.array[j] = clean[j] * (1 - 0.8 * d) + 0.02 * d; c.array[j + 1] = clean[j + 1] * (1 - 0.85 * d) + 0.013 * d; c.array[j + 2] = clean[j + 2] * (1 - 0.9 * d) + 0.007 * d; if (soil) skin.array[i * 4 + 3] = max(soil[i * 4 + 3], 255 * d); }
         c.needsUpdate = true;
+        // Steel that knows dirt, see gunmetal.js, is told so as well.
+        if (soil) skin.needsUpdate = true;
         m.userData.done = sum === LANES;
       }
     }
@@ -222,19 +223,27 @@ export function createGunshop(g) {
     // Where a line ends: on the thing that is there, else at the bare place.
     const endOf = (where) => { const q = [...fitted.values()].find((p) => p.place === where) || (spectre?.place === where ? spectre : null); if (!q) { if (where !== "muzzle") return pointOf(where); const [y, z, , x] = SEATS[o.k].muzzle[0]; return [x, y, z]; } return where === "mag" ? [q.c.x, q.c.y, q.c.z] : where === "muzzle" ? [q.c.x, q.c.y, q.c.z] : pointOf(where); };
     const safeH = () => stage.box.h, safeW = () => stage.box.w;
-    function layout() {
-      const { w, h } = stage.box, b = corners(), mid = [0, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2], k = min(REST.wide / (b.max.y - b.min.y), REST.high / (b.max.z - b.min.z)), [mx, my] = stage.middle, mine = [(mx - stage.box.l) / stage.f, (my - stage.box.t) / stage.f];
-      const roots = [core, small, works?.root, ...[...fitted.values()].map((q) => q.root)], map = shade(gun, roots, { w, h, at: mine, mid, S: k });
-      spots = Object.fromEntries(placesOf(o.k).map((where) => { const [, y, z] = endOf(where); return [where, [mine[0] + (y - mid[1]) * k, mine[1] + (z - mid[2]) * k]]; }));
-      const worn = wantsCare(o), taken = [[0, 0, FREE.left - 6, h], [w - FREE.right - 4, 0, w, 196], [w - 58, 0, w, 52], [0, 0, 158, 46], [0, h - 84, 116, h], worn ? [w - 206, h - 104, w, h] : [w - 78, h - 72, w, h]], found = arrange(map, { w, h, spots, taken });
+    // How large it may be and where its middle is, and then where there is room for the fields beside it. fresh: another gun.
+    function layout(fresh = false) {
+      const { w, h } = stage.box, roots = [core, small, works?.root, ...[...fitted.values()].map((q) => q.root)], turn = stage.hang(HANG[kind]), seen = outline(gun, roots, turn), k = min(REST.wide / (seen.hi[0] - seen.lo[0]), REST.high / (seen.hi[1] - seen.lo[1])), [mx, my] = stage.middle, mine = [(mx - stage.box.l) / stage.f, (my - stage.box.t) / stage.f];
+      // It turns around the middle of its box, moved so that what one sees of it hangs in the middle of the stage.
+      const mid = corners().getCenter(V()), flat = mid.clone().applyQuaternion(turn), see = (p) => { const q = V(...p).applyQuaternion(turn); return [mine[0] + (q.x - seen.mid[0]) * k, mine[1] + (-q.y - seen.mid[1]) * k]; };
+      mid.add(V(seen.mid[0] - flat.x, -seen.mid[1] - flat.y, 0).applyQuaternion(turn.clone().invert()));
+      stage.frame(mid.toArray(), k, fresh);
+      S = stage.scale * UNIT;
+      spots = Object.fromEntries(placesOf(o.k).map((where) => [where, see(endOf(where))]));
+      const map = shade(seen, { w, h, at: mine, S: k }), worn = wantsCare(o), taken = [[0, 0, FREE.left - 6, h], [w - 164, 0, w, 196], [w - 58, 0, w, 52], [0, 0, 158, 46], [0, h - 84, 116, h], worn ? [w - 206, h - 104, w, h] : [w - 78, h - 72, w, h]], found = arrange(map, { w, h, spots, taken });
       fields = Object.entries(found).map(([where, [tx, ty]]) => { const old = fields.find((q) => q.at === where && q.k === o.k); return Object.assign(old || { at: where, k: o.k, x: tx, y: ty, a: 0, speed: {} }, { tx, ty }); });
     }
     // The field of the open place stands at the right below it, out of the way of the gun and near his thumb.
     const beside = () => [safeW() - FREE.right - 46, safeH() - 152];
+    // Seen from its other side the mouth looks to the left: then the fields change sides as well.
+    let other2 = false;
     function placeFields(dt) {
-      const list = [], busy = phase !== "free" && phase !== "seat" && !work?.fast, turned = stage.loose && !place, [hx, hy] = beside();
+      const way = cos(stage.eye.yaw), list = [], mirror = ((stage.middle[0] - stage.box.l) / stage.f) * 2, busy = phase !== "free" && phase !== "seat" && !work?.fast, turned = stage.loose && !place, close = stage.eye.near > 1.35, [hx, hy] = beside();
+      if (abs(way) > 0.16) other2 = way < 0;
       for (const q of fields) {
-        const own = q.at === place, a = busy ? 0 : place ? (own ? 1 : 0) : turned ? 0.72 : 1, x = own ? hx : q.tx, y = own ? hy : q.ty, k = 1 - exp(-dt * 15);
+        const own = q.at === place, a = busy || close ? 0 : place ? (own ? 1 : 0) : turned ? 0.72 : 1, x = own ? hx : other2 ? mirror - q.tx : q.tx, y = own ? hy : q.ty, k = 1 - exp(-dt * 15);
         q.x += (x - q.x) * k; q.y += (y - q.y) * k; q.a += (a - q.a) * (1 - exp(-dt * (a > q.a ? 9 : 16)));
         const [gx, gy] = stage.spot(q.x, q.y), e = q.el;
         if (e) { e.style.transform = "translate(calc(var(--p) * " + q.x.toFixed(2) + "), calc(var(--p) * " + q.y.toFixed(2) + "))"; const o2 = q.a.toFixed(2); if (e.style.opacity !== o2) { e.style.opacity = o2; e.style.pointerEvents = q.a > 0.5 ? "auto" : "none"; } }
@@ -593,7 +602,7 @@ export function createGunshop(g) {
       grip = two = null;
       hush();
       load();
-      Object.assign(stage.eye, { yaw: REST.yaw - 0.75, roll: 0.24, zoom: 0.86 });
+      Object.assign(stage.eye, { yaw: stage.rest.yaw - 0.75, roll: stage.rest.roll + 0.16, zoom: 0.86 });
       stage.look({}, 5.5);
       stage.gleam(0.9);
       g.play("smith-touch", 0.8);
@@ -687,7 +696,7 @@ export function createGunshop(g) {
       const [x, y] = stage.middle;
       $(".dim").style.setProperty("--x", x + "px"); $(".dim").style.setProperty("--y", y - 20 * f + "px");
       size = innerWidth + "x" + innerHeight;
-      if (kind) { const b = corners(); stage.frame(b.min.toArray(), b.max.toArray(), false); layout(); for (const q of fields) { q.x = q.tx; q.y = q.ty; } draw(); }
+      if (kind) { layout(); for (const q of fields) { q.x = q.tx; q.y = q.ty; } draw(); }
     }
 
     // ---------- one picture ----------
@@ -775,8 +784,8 @@ export function createGunshop(g) {
     document.body.classList.add("tuning");
     document.getElementById("toast")?.removeAttribute("class");
     document.body.append(el);
-    load();
     fit();
+    load();
     stage.mood(1);
     // Steel needs programs that the yard has not. Until they are there only the dark is to be seen, and the gun comes out of it a moment later.
     const appear = () => { if (ready || over) return; ready = true; gun.visible = true; stage.look({}, 4.2); stage.gleam(1); };
@@ -788,7 +797,7 @@ export function createGunshop(g) {
       scene, cam: stage.cam, el, stage, frame(dt) { step(min(dt, 0.1)); if (!over) stage.paint(); }, step, shut, care: begin, try: test, enter, leave, choose,
       // The part he comes for from its page: its place, and it stands there.
       show(id) { enter(MODS[id].at, id); },
-      get phase() { return phase; }, get at() { return at; }, get gun() { return o; }, get place() { return place; }, get picked() { return picked; }, get ready() { return ready; },
+      get phase() { return phase; }, get at() { return at; }, get gun() { return o; }, get place() { return place; }, get shots() { return tryer.left; }, get picked() { return picked; }, get ready() { return ready; },
       get told() { return told > 0 ? $(".line span").textContent : place && picked ? says(picked) : ""; }, get held() { return hand?.id || ""; }, get turn() { return { ...stage.eye }; }, get fitted() { return [...fitted.keys()]; }, get ghost() { return spectre?.id || ""; }, get lanes() { return lanes; }, get wide() { return S; },
       // For a robot: where on the glass a part belongs, where its card is, where the barrel begins and ends, where the fields stand, and what stands there.
       spot: placeOf, card: cardAt, barrel: () => [worldOf([box.min.y, axisOf(o.k)]), worldOf([box.max.y, axisOf(o.k)])].map((p) => stage.glass(p)), fields: () => fields.map((q) => ({ at: q.at, x: q.tx, y: q.ty, a: q.a })), box, group: gun,

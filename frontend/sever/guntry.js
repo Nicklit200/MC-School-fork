@@ -109,7 +109,7 @@ export function createTry(stage, { s, play, buzz, steady }) {
       load();
       next = READY + (it.spin || 0);
       stage.look(VIEW, 11);
-      stage.mood(0.82, 0.2);
+      stage.mood(1, 0.1);
       // Where the barrel will look when his eye has come to rest, and there the plate comes down.
       const { yaw, roll } = VIEW, k = stage.scale;
       dir.set(cos(yaw), sin(yaw) * sin(roll), -sin(yaw) * cos(roll));

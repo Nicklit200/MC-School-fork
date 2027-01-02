@@ -10,27 +10,36 @@ const CELL = 6, CLEAR = 9, APART = 12;
 // Where it would like to stand, seen from its place: the mouth above, the rail below before it, the magazine behind.
 const LIKES = { muzzle: [16, -84], rail: [58, 92], mag: [-96, 74] };
 
-// What the gun covers, in cells. roots: what is drawn of it, in the gun's own measure: [across, along, down]. at: where its middle is, S: points for
-// one of its units.
+// Everything of the gun as he sees it, hanging as it does when nobody touches it: [to the right, down], in its own measure. turn: how it hangs. Returns the
+// corners of all its triangles, and how far it reaches.
 const v = new T.Vector3(), into = new T.Matrix4(), own = new T.Matrix4();
-export function shade(gun, roots, { w, h, at, mid, S }) {
-  const nx = ceil(w / CELL), ny = ceil(h / CELL), map = new Uint8Array(nx * ny);
+export function outline(gun, roots, turn) {
+  const list = [], lo = [1e9, 1e9], hi = [-1e9, -1e9];
   gun.updateMatrixWorld(true);
-  into.copy(gun.matrixWorld).invert();
+  into.copy(gun.matrixWorld).invert().premultiply(new T.Matrix4().makeRotationFromQuaternion(turn));
   for (const root of roots) root?.traverse((m) => {
     if (!m.isMesh || !m.geometry.attributes.position) return;
-    const p = m.geometry.attributes.position, idx = m.geometry.index, n = idx ? idx.count : p.count, xy = new Float32Array(p.count * 2);
+    const p = m.geometry.attributes.position, xy = new Float32Array(p.count * 2);
     own.multiplyMatrices(into, m.matrixWorld);
-    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(own); xy[i * 2] = (at[0] + (v.y - mid[1]) * S) / CELL; xy[i * 2 + 1] = (at[1] + (v.z - mid[2]) * S) / CELL; }
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(own); const x = (xy[i * 2] = v.x), y = (xy[i * 2 + 1] = -v.y); if (x < lo[0]) lo[0] = x; if (x > hi[0]) hi[0] = x; if (y < lo[1]) lo[1] = y; if (y > hi[1]) hi[1] = y; }
+    list.push({ xy, idx: m.geometry.index, n: m.geometry.index ? m.geometry.index.count : p.count });
+  });
+  return { list, lo, hi, mid: [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2] };
+}
+// What it covers on the glass, in cells. at: where its middle is, S: points for one of its units.
+export function shade({ list, mid }, { w, h, at, S }) {
+  const nx = ceil(w / CELL), ny = ceil(h / CELL), map = new Uint8Array(nx * ny);
+  for (const { xy, idx, n } of list) {
+    for (let i = 0; i < xy.length; i += 2) { xy[i] = (at[0] + (xy[i] - mid[0]) * S) / CELL; xy[i + 1] = (at[1] + (xy[i + 1] - mid[1]) * S) / CELL; }
     for (let i = 0; i < n; i += 3) {
-      const [a, b, c] = [0, 1, 2].map((j) => (idx ? idx.getX(i + j) : i + j) * 2), x0 = min(xy[a], xy[b], xy[c]), x1 = max(xy[a], xy[b], xy[c]), y0 = min(xy[a + 1], xy[b + 1], xy[c + 1]), y1 = max(xy[a + 1], xy[b + 1], xy[c + 1]), small = x1 - x0 < 2 && y1 - y0 < 2;
+      const a = (idx ? idx.getX(i) : i) * 2, b = (idx ? idx.getX(i + 1) : i + 1) * 2, c = (idx ? idx.getX(i + 2) : i + 2) * 2, x0 = min(xy[a], xy[b], xy[c]), x1 = max(xy[a], xy[b], xy[c]), y0 = min(xy[a + 1], xy[b + 1], xy[c + 1]), y1 = max(xy[a + 1], xy[b + 1], xy[c + 1]), small = x1 - x0 < 2 && y1 - y0 < 2;
       for (let y = max(0, floor(y0)); y <= min(ny - 1, floor(y1)); y++) for (let x = max(0, floor(x0)); x <= min(nx - 1, floor(x1)); x++) {
         if (map[y * nx + x]) continue;
-        if (!small) { const u = x + 0.5, w2 = y + 0.5, e = (p2, q) => (xy[q] - xy[p2]) * (w2 - xy[p2 + 1]) - (xy[q + 1] - xy[p2 + 1]) * (u - xy[p2]), r = [e(a, b), e(b, c), e(c, a)]; if (min(...r) < -2 && max(...r) > 2) continue; }
+        if (!small) { const e = (p, q) => (xy[q] - xy[p]) * (y + 0.5 - xy[p + 1]) - (xy[q + 1] - xy[p + 1]) * (x + 0.5 - xy[p]), r = e(a, b), s = e(b, c), t = e(c, a); if (min(r, s, t) < -2 && max(r, s, t) > 2) continue; }
         map[y * nx + x] = 1;
       }
     }
-  });
+  }
   return { map, nx, ny };
 }
 // spots: { muzzle: [x, y], … }, where the places lie in side view. taken: what stands there already, [x0, y0, x1, y1].
@@ -44,7 +53,7 @@ export function arrange({ map, nx, ny }, { w, h, spots, taken }) {
   for (const [at, p] of Object.entries(spots)) {
     let best = null, least = 1e9;
     const [lx, ly] = LIKES[at];
-    for (let y = 46 + half; y <= h - 8 - WORD - half; y += CELL) for (let x = half + 4; x <= w - half - 4; x += CELL) {
+    for (let y = 13 + half; y <= h - 8 - WORD - half; y += CELL) for (let x = half + 4; x <= w - half - 4; x += CELL) {
       const r = [x - half, y - half, x + half, y + half + WORD];
       if (covered(r[0] - CLEAR, r[1] - CLEAR, r[2] + CLEAR, r[3] + CLEAR / 2) || full.some((q) => r[0] < q[2] + APART && r[2] > q[0] - APART && r[1] < q[3] + APART && r[3] > q[1] - APART)) continue;
       let cost = hypot(x - p[0] - lx, y - p[1] - ly);
