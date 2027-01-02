@@ -14,6 +14,8 @@ import { TALKS } from '../../sever/gossip.js'
 // @ts-ignore: plain JS game module
 import * as village from '../../sever/village.js'
 // @ts-ignore: plain JS game module
+import { POOLS } from '../../sever/loot.js'
+// @ts-ignore: plain JS game module
 import { STEP, victories } from '../../sever/siege.js'
 import SAVES from './severSaves.json'
 
@@ -68,9 +70,10 @@ describe('Sever: the end of the story', () => {
 
   it('has neither the one nor the other any more: no part, no thing to make, and nothing that only they gave', () => {
     expect([E.IDS.includes('mast'), E.IDS.length, 'mast' in E.START, BUILDS.siren, BUILDS.radio, E.partOf('siren'), E.partOf('radio')]).toEqual([false, 11, false, undefined, undefined, null, null])
-    // What the prize was made of is out there as well.
-    for (const k of ['receiver', 'steel', 'springs', 'chip', 'bolts'].filter((v) => ITEMS[v])) expect(FROM[k] || RECIPES[k], k).toBeTruthy()
-    expect(FROM.receiver).toMatch(/сейфы/)
+    // What the prize was made of he finds or makes, and where the best of it lies is true.
+    for (const k of ['receiver', 'powder', 'steel', 'bandage', 'bolts']) expect(FROM[k] || RECIPES[k], k).toBeTruthy()
+    const lies = Object.keys(POOLS).filter((p) => POOLS[p].items?.some(([k]: any) => k === 'receiver'))
+    expect([FROM.receiver, lies.includes('safe'), lies.length > 1]).toEqual(['сейфы, оружейные за решётками', true, true])
   })
 
   it('leaves no word about them anywhere in the game: only the siren of the police car in the town still howls', () => {
