@@ -216,6 +216,21 @@ describe('Sever seats in the game', () => {
       run(1)
     }
   })
+  it('told to work by himself he gets up and begins, and told to sit down he stops working', () => {
+    const q = seats('chair').find((v: any) => v.top), on = () => $('#auto').getAttribute('aria-pressed')
+    seated(q)
+    g.setAuto(true)
+    expect(run(1, () => !g.sitting.on)).toBeLessThan(0.36)
+    expect(on()).toBe('true')
+    g.setAuto(false)
+    before(q)
+    quiet()
+    g.setAuto(true)
+    use()
+    expect([run(5, () => g.sitting.sits) !== null, on()]).toEqual([true, 'false'])
+    run(1)
+    expect(g.sitting.sits).toBe(true)
+  })
   it('he sits the way a person sits: soles on the floor, hands on the table or on his knees, his head over everything', () => {
     const r = g.hero(), at = (o: any, x = 0, y = 0, z = 0) => o.localToWorld(new Vector3(x, y, z)), bad: string[] = []
     const all = g.world.place.W.seats.filter((q: any, i: number, list: any[]) => list.findIndex((v) => v.kind === q.kind && !!v.top === !!q.top) === i)

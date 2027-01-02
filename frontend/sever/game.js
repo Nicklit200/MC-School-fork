@@ -1746,7 +1746,7 @@ function use(o, own) {
   if (!o && bubble.hand(nearest())) return void bubble.yes();
   o ||= nearest();
   if (!o) return;
-  if (o.t === "seat") return sitting.use(o);
+  if (o.t === "seat") { setAuto(false); return sitting.use(o); }
   facing = Math.atan2((o.desk || o).x - s.x, (o.desk || o).z - s.z);
   if (o.t === "car") return cars.use(o);
   if (o.t === "saddle") return saddle.use(o);
@@ -3016,8 +3016,8 @@ function moveHero(dt) {
   const lead = l > 0.05 ? { x: (jx * COS + jz * SIN) / l, z: (jz * COS - jx * SIN) / l } : null;
   if (saddle.hold(dt, lead)) { if (auto) setAuto(false); job = way = null; hero.move = 0; return rim(); }
   if (cars.hold(dt, lead, using || keys.has("KeyE"))) { if (auto) setAuto(false); job = way = null; if (!cars.drives) going = [0, 0]; hero.move = 0; return rim(); }
-  // On a chair he gets up first, see sitting.js.
-  if (sitting.hold(dt, lead, !!wants() || firing)) { if (auto) setAuto(false); job = way = null; going = [0, 0]; hero.move = 0; return rim(); }
+  // On a chair he gets up first, see sitting.js. That is what it means as well when he is told to work by himself.
+  if (sitting.hold(dt, lead, !!wants() || firing || auto)) { job = way = null; going = [0, 0]; hero.move = 0; return rim(); }
   let dx = 0, dz = 0, pace = 1;
   if (l > 0.05) {
     if (auto) setAuto(false);
