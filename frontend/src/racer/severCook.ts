@@ -47,8 +47,8 @@ const SIZES: At[] = [[852, 393], [734, 373], [667, 375], [932, 430]]
 // Where his stove stands: in the hall of a ruin, in that of a house, in a kitchen of his own and in the big one.
 const HOUSES = [[0, 0], [0, 2], [1, 1], [2, 1]]
 
-// sec: so long it takes a good hand the first time, at least and at most. lines: so many different ones he reads at most before the last one. loses: a good hand that stops in the middle loses
-// nothing: so many seconds into it he still may go. bad(play): how somebody spoils it who does nothing right.
+// k: the dish, sec: so long it takes a good hand the first time, at least and at most, lines: so many different ones he reads at most before the last one, calls: so many drawings at most.
+// The robots do what stands in k.want of the scene, see severThumbs.ts. MANY=40 and -t "many times over" says how often a good hand and a clumsy one do it right.
 export function inTheGame(k: string, o: { sec: [number, number]; lines?: number; calls?: number }) {
   describe('Sever: he cooks it himself, in the game: ' + k, () => {
     let g: any, s: any, W = 852, H = 393
