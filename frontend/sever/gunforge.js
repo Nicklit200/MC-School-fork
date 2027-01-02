@@ -3,8 +3,9 @@
 // into them with a floor and with dirt in their corners, a muzzle is a real hole, screws have a place for a key. What things are made of: gunmetal.js.
 // Whoever draws in the old words with the old colours gets dark steel and oiled wood all the same, see aged().
 import * as T from "three";
-import { wire } from "./gunparts.js";
+import { wire } from "./gunwire.js";
 import { TONE, aged, isStuff, laid, skinned } from "./gunmetal.js";
+export { ruler } from "./gunmetal.js";
 
 const P = Math.PI, { abs, atan2, ceil, cos, floor, hypot, max, min, round, sin } = Math;
 const area = (l) => l.reduce((a, [x, y], i) => a + x * l[(i + 1) % l.length][1] - l[(i + 1) % l.length][0] * y, 0) / 2;
@@ -256,9 +257,6 @@ const LINES = {
 };
 
 // ---------- shapes one needs again and again ----------
-// For whoever draws after real measures: everything in millimetres from a corner of the weapon that is easy to find. m: so long one of them is in our world, y and z: where that
-// corner lies. mm(): corners [forward, down, how round, how wide the edge is broken that begins here].
-export const ruler = (m, y, z) => { const Y = (a) => y + a * m, Z = (b) => z + b * m; return { M: m, Y, Z, mm: (l) => l.map(([a, b, r = 0, w]) => [Y(a), Z(b), r * m, ...(w === undefined ? [] : [w * m])]) }; };
 export const disc = (y, z, r, n = 14) => Array.from({ length: n }, (_, i) => [y + cos((i / n) * 2 * P) * r, z + sin((i / n) * 2 * P) * r]);
 export const hexagon = (y, z, r, turn = 0) => Array.from({ length: 6 }, (_, i) => [y + cos((i / 3) * P + turn) * r, z + sin((i / 3) * P + turn) * r]);
 // n slots beside each other, from a to b (down) and w wide, the first one begins at y, they lean by so much.

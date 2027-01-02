@@ -61,6 +61,13 @@ describe('Sever: what weapons are made of', () => {
     expect(aged('shiny', 0xcf9a45)[0]).toBe('brass')
     for (const k of ['black', 'graphite', 'slate', 'dark']) expect(light((TONE as any)[k]), k).toBeLessThan(0.07)
   })
+  // The drawings measure while they are being loaded, and the brush, the drawings and the list of guns know each other: the workshop could not be opened when the brush came first.
+  it.each(['gunforge', 'gunpistol', 'gunsmg', 'gunextras', 'gunparts'])('can be loaded whichever comes first: %s', async (first) => {
+    vi.resetModules()
+    await import(`../../sever/${first}.js`)
+    const { arm: again } = await import('../../sever/gunparts.js' as string)
+    for (const k of ['pistol', 'smg']) expect(again(k).mesh()).toBeTruthy()
+  })
   it('has a grain in which every shade is as frequent as every other one, the same every time', () => {
     const a = grains(64), b = grains(64)
     expect(a).toEqual(b)

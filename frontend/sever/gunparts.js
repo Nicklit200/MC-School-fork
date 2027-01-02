@@ -13,6 +13,7 @@ import { isMod, read } from "./gunmods.js";
 import { INSTEAD, extra } from "./gunextras.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { smith, weld } from "./gunforge.js";
+import { shape, wire } from "./gunwire.js";
 import { PISTOL } from "./gunpistol.js";
 import { SMG } from "./gunsmg.js";
 
@@ -65,35 +66,8 @@ function carve(outer, holes, thick, bevel, steps, fine) {
   for (const f of T.ShapeUtils.triangulateShape(v2(inner[0]), inner.slice(1).map(v2))) for (const side of [-1, 1]) tri(f.map((i) => [[side * half, ...all[i]], [side, 0, 0]]));
   return shape(pos, nor);
 }
-// The grain of wood runs along the barrel, and a piece is as large on the picture as it is long.
-function shape(pos, nor, idx) {
-  const g = new T.BufferGeometry(), n = pos.length / 3, uv = new Float32Array(n * 2), lo = [1e9, 1e9], hi = [-1e9, -1e9];
-  for (let i = 0; i < n; i++) for (const c of [0, 1]) { const v = pos[i * 3 + 1 + c]; lo[c] = min(lo[c], v); hi[c] = max(hi[c], v); }
-  const l = max(hi[0] - lo[0], hi[1] - lo[1], 0.2), off = (1 - (hi[1] - lo[1]) / l) * (abs(lo[0] * 7.3 + hi[1] * 3.1) % 1);
-  for (let i = 0; i < n; i++) uv.set([(pos[i * 3 + 2] - lo[1]) / l + off, (pos[i * 3 + 1] - lo[0]) / l], i * 2);
-  g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-  g.setAttribute("normal", new T.Float32BufferAttribute(nor, 3));
-  g.setAttribute("uv", new T.BufferAttribute(uv, 2));
-  if (idx) g.setIndex(idx);
-  return g;
-}
 // Something turned on a lathe: [how thick, how far along], round the barrel.
 const turned = (pts, seg) => new T.LatheGeometry(pts.map(([r, a]) => new T.Vector2(max(r, 1e-4), a)), seg);
-// Wire along a line of points, for springs and strings.
-function wire(points, r, seg = 6) {
-  const pos = [], nor = [], idx = [], n = points.length, d = new T.Vector3(), a = new T.Vector3(), b = new T.Vector3(), v = points.map((p) => new T.Vector3(...p));
-  for (let i = 0; i < n; i++) {
-    d.subVectors(v[min(n - 1, i + 1)], v[max(0, i - 1)]).normalize();
-    a.set(0, 1, 0);
-    if (abs(d.y) > 0.9) a.set(1, 0, 0);
-    a.cross(d).normalize();
-    b.crossVectors(d, a);
-    for (let j = 0; j < seg; j++) { const w = (j / seg) * 2 * P, c = cos(w), s = sin(w), m = [a.x * c + b.x * s, a.y * c + b.y * s, a.z * c + b.z * s]; pos.push(v[i].x + m[0] * r, v[i].y + m[1] * r, v[i].z + m[2] * r); nor.push(...m); }
-    if (i) for (let j = 0; j < seg; j++) { const p = (i - 1) * seg + j, q = (i - 1) * seg + ((j + 1) % seg); idx.push(p, q, p + seg, q, q + seg, p + seg); }
-  }
-  return shape(pos, nor, idx);
-}
-export { wire };
 
 // ---------- the tools of the drawings ----------
 const tint = new T.Color(), pale = new T.Color();
@@ -454,7 +428,7 @@ const GUNS = {
 export const isArm = (k) => Object.hasOwn(GUNS, k) || !!KITS[k]?.held;
 export const partOf = (k, id) => GUNS[k]?.[id] || KITS[k].parts.find((p) => p.id === id);
 export const partsOf = (k) => PARTS[k].map(([id]) => id);
-export { round };
+export { round, wire };
 // What he makes at the table to put it on a gun is of the same stuff as the gun. Such a work knows more words than a weapon needs, a wire that is bent, a thing that changes under his hand:
 // those come from the brush above, and everything of steel, wood and rubber from the one for weapons.
 const IRON = ["slab", "rod", "lathe", "bore", "pin", "screw", "ball"];
