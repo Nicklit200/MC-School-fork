@@ -127,7 +127,7 @@ export const leftOf = ({ left }) => (left > 1 ? "ещё " + left + " вылаз�
 
 // ---------- in the wood ----------
 // What goes on around the thing itself while he is there: he sees it, those who lie there stand up, and when everything is taken
-// it has done its time. stage: { kind, x, z, r } from the drawing.
+// it has done its time. stage: { kind, x, z, r } from the drawing. warm(): what he thinks at the fire of a camp.
 export function createHappening(g) {
   const { s } = g;
   let stage = null, told = 0, look = 0;
@@ -142,7 +142,7 @@ export function createHappening(g) {
       look = 0.2;
       if (!told && far(stage) < stage.r + 6.5 && !g.busy()) { told = 1; find(s); g.speak(spy(stage.kind, s.wild.seed)); g.save(); }
       // The fire of a camp is still warm: once on every trip, when he comes near it, he thinks of his meat.
-      else if (told && stage.kind === "camp" && !s.wild.warm && !s.wild.fire && far(stage) < 5 && !g.busy()) { s.wild.warm = 1; g.speak(g.warm()); }
+      else if (told && stage.kind === "camp" && g.warm && !s.wild.warm && !s.wild.fire && far(stage) < 5 && !g.busy()) { s.wild.warm = 1; g.speak(g.warm()); }
       // One after the other, and only those he has come near to.
       for (const f of g.foes) if (f.dormant && Math.hypot(f.x - s.x, f.z - s.z) < 4.6) { f.dormant = false; f.rise = 0.6 - Math.random() * 1.4; }
     },

@@ -90,7 +90,7 @@ describe('Sever: the fire in a camp, by the rules', () => {
     expect(settleWild({ wild: camp(1, 5) }).wild.event).toBe('camp')
   })
   it('says in one short line what to do next and where wood is, and what he thinks when he stands before it', () => {
-    const lines = [{}, { meat: 3 }, { meat: 3, log: 1 }].flatMap((v) => { const s = out(v); return [pit.advice(s), pit.thought(s)] })
+    const lines = ([{}, { meat: 3 }, { meat: 3, log: 1 }] as Record<string, number>[]).flatMap((v) => { const s = out(v); return [pit.advice(s), pit.thought(s)] })
     expect(lines).toEqual(['Сырое мясо дают олени и волки.', 'Костёр ещё тёплый. Мяса бы сюда.', 'Не хватает дров: подойдёт любое бревно, ветки лежат вокруг.', 'Костёр ещё тёплый. Найти бы бревно.', 'Одного бревна хватает на три куска. Подойдёт любое.', 'Костёр ещё тёплый. Можно пожарить мясо.'])
     for (const t of lines) expect(t).not.toMatch(/[–—]|[a-z]|двор|склад|дом/i)
     for (const t of lines.filter((_, i) => i % 2)) expect(t.length, t).toBeLessThanOrEqual(48)
@@ -141,7 +141,7 @@ describe('Sever: the fire in a camp, in the game', () => {
   const step = (dt: number) => { if (g.crafts.on) g.crafts.frame(dt); else if (!g.panel.mode) { g.update(dt); g.animate(dt) } }
   const read = new Set<string>()
   function play(sec: number, thumb: ((dt: number) => void) | null = good, until?: () => unknown) { const dt = 1 / 60; for (let t = 0; t < sec; t += dt) { if (!g.crafts.on && thumb) return t; if (g.crafts.on) thumb?.(dt); step(dt); if (now()?.line) read.add(now().line); if (until?.()) return t } return sec }
-  // He stands at the fire of a camp, with this in his backpack. times: so often he has done it. D: how far from it.
+  // He stands at the fire of a camp, with this in his backpack. times: so often he has done it. slots: so many free places are left, d: how far from it he stands.
   function go(things: Record<string, number>, { times = 0, wild = camp(1, 4711, 'glade'), slots, d = 1.5 }: any = {}) {
     if (g.panel.mode) g.panel.close(true)
     // What he has lost or laid down in another test would lie before his hand.
@@ -183,6 +183,8 @@ describe('Sever: the fire in a camp, in the game', () => {
   for (const [zone, sky] of [[1, 'day'], [2, 'dust'], [9, 'rain'], [11, 'snow'], [10, 'night'], [1, 'mist'], [11, 'storm']] as const)
   it(['he roasts there with his own hands what he carries: it is in his backpack, and at home nothing has moved:', zone, sky].join(' '), () => {
     const o = go({ meat: 7, log: 2, birchlog: 1 }, { wild: camp(zone, 4711 + zone, undefined, sky), times: 2 }), home = JSON.stringify([s.chest, s.fire]), made = s.count.roast || 0
+    // He sits down in the very moment of a flash: in the picture it is as dark as between two of them.
+    if (sky === 'storm') g.world.mood.power += 2.4
     sit(5); expect([sky, g.crafts.on, g.panel.mode, has()]).toEqual([sky, true, null, [7, 2, 0]])
     play(0.3, null)
     // Through his own eyes: the light, the fog and the weather of that place, the ground where it lies, and no second ring of stones through the large one.
