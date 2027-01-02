@@ -6,11 +6,11 @@ import { U } from "./batch.js";
 import { halo } from "./chores.js";
 import { warm } from "./molten.js";
 import { voice } from "./craftsound.js";
-import { carry, clamp, ease, out, over, pull, span, wait } from "./deeds.js";
+import { carry, clamp, ease, out, over, pull, span } from "./deeds.js";
 import { apart, rand } from "./dice.js";
 import { EU, frame, mesh } from "./layers.js";
 import { V, around } from "./palms.js";
-import { COAL, GOLD, OFF, begin, calls, fault, gone, grip, hold, inFlame, inside, push, raw, ready, sear, turn, way, worth } from "./sear.js";
+import { COAL, GOLD, OFF, begin, calls, fault, gone, grip, hold, inside, push, raw, sear, turn, way, worth } from "./sear.js";
 import { CUT, HIGH, LONG, PITCH, grains, mix, piece, loaf, pool, steak, wipe } from "./steak.js";
 import { flames, motes } from "./worksite.js";
 
@@ -106,7 +106,7 @@ function hearth(side) {
     for (let i = 0; i < 11; i++) { const a = (i / 11) * 2 * P + wob(0.16), r = 0.6 + wob(0.05), s = 0.15 + rand() * 0.05; b.frame(cos(a) * r, 0.09 + 0.03 * rand(), sin(a) * r, wob(0.5), rand() * 6, wob(0.5), () => b.lathe("rock", [0xb4aeae, 0xa09a9c, 0xc4bcb8][i % 3], [[0, -0.8], [0.6, -0.72], [0.96, -0.25], [1, 0.2], [0.74, 0.66], [0.3, 0.84], [0, 0.86]].map(([q, y]) => [q * s, y * s * 0.8]), 0, 0, 0, 9, 0, 0, 0, 1, 0.82)); }
   })), logs = mesh((b) => apart(139, () => { for (const [a, x, c, y, l] of [[0.5, 0.05, -0.06, 0.2, 0.92], [2.1, -0.06, 0.02, 0.235, 0.86], [3.5, 0.08, 0.1, 0.17, 0.8], [1.25, -0.16, -0.1, 0.19, 0.7]]) b.frame(x, y, c, P / 2 - 0.1, a, 0, () => b.lathe("bark", 0x7c5e48, [[0, -l / 2], ...Array.from({ length: 11 }, (_, i) => [0.05 * (1 + wob(0.14)), -l / 2 + (l * i) / 10]), [0, l / 2]], 0, 0, 0, 10)); })), m = logs.children[0], v = V();
   // Bark outside, coal inside.
-  warm(m.geometry, 0, m.geometry.attributes.tint.count, 22)((i, x, y, z) => { const r = hypot(x, z * 1.15), n = 0.5 + 0.5 * sin(x * 61 + z * 47) * sin(y * 83 + x * 29); v.set(x, y, z); return clamp(span(r, 0.37, 0.12) * (0.34 + 0.5 * n) * (0.8 + 0.5 * clamp(0.5 + x * side * 1.6))); }, 1.2);
+  warm(m.geometry, 0, m.geometry.attributes.tint.count, 22)((_, x, y, z) => { const r = hypot(x, z * 1.15), n = 0.5 + 0.5 * sin(x * 61 + z * 47) * sin(y * 83 + x * 29); v.set(x, y, z); return clamp(span(r, 0.37, 0.12) * (0.34 + 0.5 * n) * (0.8 + 0.5 * clamp(0.5 + x * side * 1.6))); }, 1.2);
   g.add(logs);
   return g;
 }
@@ -130,7 +130,7 @@ const knife = () => { const g = mesh((b) => {
 }); g.visible = false; g.userData.name = "carver"; return g; };
 
 export function roasting(k, o) {
-  const F = frame(k, { on: [...k.script.open.at.filter((_, i) => i !== 1), k.script.open.turn || 0, k.script.open.at[1]], free: true }), IN = V().copy(F.h).negate(), { light } = k, { sun, sky } = light, hot = o.side;
+  const F = frame(k, { on: [...k.script.open.at.filter((_, i) => i !== 1), k.script.open.turn || 0, k.script.open.at[1]], free: true }), { light } = k, { sun, sky } = light, hot = o.side;
   const put = (m) => { k.scene.add(m); return m; }, place = (g, a, b, c) => { g.position.copy(F.at(a, b, c)); g.quaternion.copy(F.q); return put(g); };
 
   // ---------- the light ----------
@@ -166,10 +166,9 @@ export function roasting(k, o) {
   for (const q of fat.all) q.life = 0;
   put(fat.m); k.drops.push(() => { fat.m.geometry.dispose(); fat.m.removeFromParent(); });
   place(ironwork(), 0, G, 0);
-  const stump = place(block(), ...BOARD), cutter = knife(), tool = tongs(), steam = clouds(22);
+  place(block(), ...BOARD); const cutter = knife(), tool = tongs(), steam = clouds(22);
   put(steam.m); k.drops.push(() => steam.m.dispose());
   for (const g of [cutter, tool.g]) { k.tools.set(g.userData.name, put(g)); }
-  void stump;
 
   // ---------- the meat ----------
   const meat = steak(o.seed ?? Math.random()), { uni } = meat, juice = pool(meat.mat), W = (u) => u * REACH, half = V(0, (HIGH * K) / 2, 0), mid = V(), lay = new T.Quaternion(), at = V(), spin = new T.Quaternion();
@@ -290,7 +289,8 @@ export function roasting(k, o) {
       const px = x, e = 1 - exp(-dt * 24); x += (q.x - x) * e; z += (q.z - z) * e; vx += ((x - px) / max(dt, 1e-3) - vx) * (1 - exp(-dt * 14));
       const lift = clamp(q.pull / OFF), fl = q.flare;
       L.p.copy(F.at(W(x), G + 0.0006 * sin(k.clock() * 61) * fry + 0.06 * lift, z * NEAR + 0.07 * lift)).add(half); L.roll = clamp(-vx * 0.03, -0.1, 0.1); L.tip = -0.34 * lift; L.yaw = YAW + clamp(vx * 0.02, -0.06, 0.06); pose();
-      const moved = abs(q.x - was), i = q.down; (i ? uni.calm.value : uni.calm.value)[i ? "y" : "x"] = max(0.35, (i ? uni.calm.value.y : uni.calm.value.x) - moved * 0.5 * (q.a[i] > 0.3 ? 1 : 0.2));
+      // Whoever pushes it about while it browns smears the stripes.
+      const moved = abs(q.x - was), i = q.down, axis = i ? "y" : "x"; uni.calm.value[axis] = max(0.35, uni.calm.value[axis] - moved * 0.5 * (q.a[i] > 0.3 ? 1 : 0.2));
       if (moved > 0.01 && Math.random() < 0.6) spit(on(-Math.sign(q.x - was) * LONG, -0.026, rnd(-0.07, 0.07)), 1, 0.8);
       if ((ask += moved) > 0.5) { ask = 0; k.play("roast-slide", 0.7); }
       // Soot where the flame stands.
@@ -379,7 +379,7 @@ export function roasting(k, o) {
       }));
     }
     if (skill > 0) k.play("craft-gold"); else if (skill < 0) k.play("craft-lost");
-    yield* wait(1.3);
+    // He bends over it once more.
+    yield* over(1.4, (u) => k.stand(at.copy(view.end.p).lerp(view.end.at, 0.13 * ease(u)), view.end.at, 3));
   }
 }
-void ready; void inFlame;
