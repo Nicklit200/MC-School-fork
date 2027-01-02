@@ -286,6 +286,26 @@ describe('Sever people who go out and come home, in the game', () => {
     expect([wood(), of('birchlog') + of('birchplank')]).toEqual([19, 2])
   }, 60000)
 
+  it('takes the way through the gate again after a fight that has called him from the grass outside, and brings what he has', () => {
+    for (const on of ['off', 'come']) {
+      home(['gunsmith'], { fence: 0 }, { log: 40 })
+      const p = him('gunsmith')
+      expect(run(260, () => (on === 'off' ? p.off && p.o.z > 20.3 : p.come && p.o.z < 21.5)), on).toBeLessThan(259)
+      const { load } = works.outOf(s, 'gunsmith')
+      s.siege = { list: [1, 2, 3].map((n) => ({ n, k: 'walker', v: 0 })), spots: [], doors: {}, no: 3, heat: 0, more: 0 }
+      Object.assign(s, { x: 0, z: 8 })
+      g.siege.enter()
+      expect(run(5, () => p.guard, true), on).toBeLessThan(5)
+      expect([p.off, p.come, p.carry], on).toEqual([null, null, null])
+      for (const f of [...g.foes]) { f.hp = 0; g.kill(f) }
+      run(4, undefined, true)
+      s.siege = { list: [], spots: [], doors: {} }
+      // Off the paths he walks outside only. Who had not been away yet sets out anew, and who was home already brings it.
+      expect(run(200, () => { if (p.off || p.come) expect(p.o.z, on).toBeGreaterThan(18); return on === 'off' ? p.gone : !works.outOf(s, 'gunsmith') && !p.trip && !p.come }), on).toBeLessThan(199)
+      for (const [k, n] of load) expect([on, k, of(k)]).toEqual([on, k, on === 'off' ? 0 : n])
+    }
+  }, 60000)
+
   it('runs home with it when the horde comes, and brings it to the storehouse afterwards', () => {
     home(['carpenter'])
     const p = him()
