@@ -2,6 +2,7 @@
 // and it may cost next to nothing there. How it is drawn for his hands: gunforge.js. How it hangs in the storehouse: storegoods.js. Where it lies in a strange house: finds.js.
 import * as T from "three";
 import { tileOf } from "./batch.js";
+import { isBlade, shapeOf } from "./blades.js";
 import { fewer, gunwords } from "./gunforge.js";
 import { STUFF, aged, isStuff } from "./gunmetal.js";
 import { drawsOf } from "./gunparts.js";
@@ -42,7 +43,7 @@ export function pour(b, s, seen = null) {
 export function ironOf(g) {
   const s = new Soup(), { position: p, normal: n, color: c, skin } = g.attributes, names = Object.keys(STUFF);
   for (const v of g.index.array) {
-    const what = names[Math.round(skin.getX(v) * 255)], bright = BRIGHT.includes(what), much = PALER[what] || 1.15, rub = bright || ["steel", "paint"].includes(what) ? 0.45 * skin.getZ(v) : 0;
+    const what = names[Math.round(skin.getX(v) * 255)], bright = BRIGHT.includes(what), much = PALER[what] || 1.15, rub = bright || ["steel", "paint"].includes(what) ? 0.2 * skin.getZ(v) : 0;
     s.p.push(p.getX(v), p.getY(v), p.getZ(v)); s.n.push(n.getX(v), n.getY(v), n.getZ(v)); s.c.push(...[c.getX(v), c.getY(v), c.getZ(v)].map((h) => min(1, h * much + (0.26 - h * much) * rub))); s.k.push(bright ? SHINY : what === "oiled" ? CODE("grain") : PLAIN);
   }
   return s;
@@ -129,9 +130,10 @@ function coarse(s, to = (v) => v, lost = false) {
   return Object.assign(o, gunwords(() => o, true), { bolt: () => o, seam: () => o, stamp: () => o });
 }
 const ROUGH = new Map(), SPAN = new Map();
-// look: what it is, and what is on it if he has worked on it.
+// look: what it is, and what is on it if he has worked on it. What he strikes with has a drawing for far away of its own.
 export function rough(look) {
   let s = ROUGH.get(look);
+  if (!s && isBlade(look)) ROUGH.set(look, (s = ironOf(shapeOf(look, true))));
   if (!s) { s = new Soup(); const brush = coarse(s); for (const p of drawsOf(look)) if (!p.inside) p.draw(brush, true); ROUGH.set(look, s); }
   return s;
 }

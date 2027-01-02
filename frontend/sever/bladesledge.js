@@ -3,14 +3,14 @@
 import { dents, die, mix, on, slice, smooth, span } from "./bladeforge.js";
 
 const { PI: P, abs, cos, max, min, sin } = Math;
-const OAK = 0x4a3019, END = 0x85643c, BLUE = 0x1d3c5e, IRON = 0x2b3033, FACE = 0x8b979f, CORD = 0x4d4534;
+const OAK = 0x4a3019, END = 0x85643c, BLUE = 0x1d3c5e, IRON = 0x2b3033, FACE = 0x8b979f, CORD = 0x4d4534, CREAM = 0xa69f8b;
 
 // ---------- the sledgehammer ----------
 const HANDLE = smooth([[-0.137, 0.005, 0.0188, 0.0248, 2.2], [-0.118, 0.0035, 0.022, 0.029, 2.2], [-0.088, 0.001, 0.0202, 0.0258, 2.2], [-0.03, 0, 0.0184, 0.0226, 2.2], [0.1, -0.001, 0.0176, 0.022, 2.2], [0.4, -0.001, 0.0174, 0.0224, 2.3], [0.62, 0, 0.0182, 0.0236, 2.3], [0.72, 0, 0.0196, 0.0256, 2.2], [0.8, 0, 0.0204, 0.0264, 2.2], [0.88, 0, 0.0204, 0.0264, 2.2]], 56);
 // The head: where its middle is on the handle, and half of it, cut after cut from the eye to the face: [down, half as high, half as thick, how much of its corners is broken].
 export const MID = 0.79;
 const HALF = [[0, 0.0562, 0.0536, 0.017], [0.034, 0.0562, 0.0536, 0.017], [0.046, 0.0548, 0.0518, 0.018], [0.056, 0.054, 0.0508, 0.0185], [0.095, 0.054, 0.0508, 0.0185], [0.108, 0.0552, 0.052, 0.018], [0.117, 0.0572, 0.054, 0.017], [0.1325, 0.0578, 0.0546, 0.017], [0.1385, 0.0556, 0.0524, 0.016], [0.1425, 0.0508, 0.0476, 0.014]];
-const block = ([z, a, h, b], more) => slice(z, MID - a, MID + a, h, { b, n: 7, ...more });
+const block = ([z, a, h, b], more) => slice(z, MID - a, MID + a, h, { b, n: 1, calm: true, ...more });
 // Its upper end is split in two, and the wedge drives both halves apart. d: 1 or -1, which of them.
 const SPLIT0 = 0.838, SPLIT1 = 0.876, LEAN = 0.1;
 export const half = (o, d) => {
@@ -34,7 +34,7 @@ export const SLEDGE = {
       o.web("bare", FACE, [1, 0.8, 0.55, 0.28, 0].map(ring), { round: true, out: [0, 0, s], wear: 0.3, dirt: 0.03 });
     }
     // So heavy it is.
-    o.onto((y, z) => on(HALF, abs(z))[2], (q) => { for (const s of [-1, 1]) q.stamp("8 КГ", s < 0 ? 0.762 : 0.818, 0.072, 0.0165, 0, { side: s, kind: "bare", hex: 0x5d686f, fat: 0.17 }); });
+    o.onto((y, z) => on(HALF, abs(z))[2], (q) => { for (const s of [-1, 1]) q.stamp("8 КГ", MID + s * 0.0195, 0.079, 0.0132, 0, { side: s, kind: "paint", hex: CREAM, fat: 0.19 }); });
   },
   // Blue tape below the head, and around the grip.
   tape(o) { const q = o.own("+neck", [0.69, 0, 0]), g = o.own("+grip", [0, 0, 0]); q.strip("poly", BLUE, HANDLE, 0.645, 0.738, { wide: 0.0185, high: 0.0024, rub: 2 }); g.strip("poly", BLUE, HANDLE, -0.092, 0.118, { wide: 0.0185, high: 0.0024, rub: 2 }); },

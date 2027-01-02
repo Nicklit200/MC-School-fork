@@ -287,6 +287,9 @@ function icon(look) {
   lie(k, holder, m);
   // What he strikes with lies across the picture, its head above at the right.
   if (isBlade(k)) { m.setRotationFromMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(1, 0, 0), new T.Vector3(0, -1, 0))); holder.rotation.set(0.3, -0.35, 0.72); }
+  // One sees all four tines. What is long and thin is drawn a little stouter, so that there is something to see of it.
+  if (k === "fork") m.rotateY(Math.PI / 2);
+  if (k === "fork" || k === "spear") m.scale.set(1.5, 1, 1.5);
   if (kit) { m.setRotationFromMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(1, 0, 0), new T.Vector3(0, -1, 0))); m.position.set(0, 0, 0); holder.position.set(0, 0, 0); holder.rotation.set(...(kit.icon || POSE[kit.show])); }
   // The car in its best light, on a picture of its own shape.
   const [w, h] = auto ? [440, 260] : [160, 160];
