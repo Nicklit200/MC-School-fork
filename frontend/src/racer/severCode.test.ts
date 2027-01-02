@@ -117,6 +117,12 @@ describe('Sever: the start page', () => {
     // @ts-ignore: plain JS game module
     await import('../../sever/start.js')
   }
+  // In the cabinet nobody taps first, so there the game begins after PATIENCE, with an answer or without one. A busy machine needs longer than
+  // that to read the modules of a page that is made of paper, and that is not what is tried here.
+  const calm = async () => {
+    // @ts-ignore: plain JS game module
+    Object.assign((await import('../../sever/cloud.js')).PATIENCE, { mine: 60000, none: 60000 })
+  }
 
   it('says who was found before he taps, and plays that game', async () => {
     page()
@@ -356,12 +362,14 @@ describe('Sever: the start page', () => {
     there({ step: 15 })
     const data = server.at()
     request.mockImplementation(async (method: string, path: string, body: any) => { if (path !== '/sever-save') throw new Error(path); if (method === 'PUT') return { rev: 1, body }; return { code: '700100200300', rev: data.rev, at: data.at, info: data.info, data: data.data } })
+    await calm()
     await start()
     await until(() => expect($('#boot')).toBeNull())
     expect([loaded[0].step, loaded[0].note.code, request.mock.calls.map((c) => c[0] + ' ' + c[1]), server.paths()]).toEqual([15, '700100200300', ['GET /sever-save'], []])
     page(false)
     localStorage.clear()
     localStorage.setItem(k.KEY, JSON.stringify(game({ step: 7 })))
+    await calm()
     await start()
     await until(() => expect($('.choice')).toBeTruthy())
     expect([text('.choice h2'), loaded.length, jar.cookie]).toEqual(['Нашлась ваша прежняя игра', 0, ''])
