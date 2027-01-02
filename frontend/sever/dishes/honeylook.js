@@ -17,6 +17,8 @@ export const amber = (name = "amber", more2 = {}) => dye(name, {
 });
 // How honey lies on something: h: so many millimetres of it. What it lies on shows through where it is thin. For the painters of porridge and pie.
 export const LIES = `vec3 honeyed(vec3 below, float h) { vec3 soaked = below * vec3(.98, .62, .2); vec3 c = mix(soaked, mix(${lin(0xde7c08)}, ${lin(0x7c3002)}, smoothstep(.5, 3.4, h)), 1. - exp(-h * 1.35)); return mix(below, c, smoothstep(.04, .3, h)); }`;
+// The lamp over his head stands in it as well, wherever he looks from: a line of light on every slope that leans to him.
+export const LAMP = `vec3 lamp(vec3 n, vec3 eye) { float up = inverseTransformDirection(reflect(-eye, n), viewMatrix).y; return vec3(1., .86, .62) * (.5 * smoothstep(.955, .992, up) + .06 * smoothstep(.7, 1., up)); }`;
 // The light of the window goes through it and comes out on its far side: that makes it glow. h: as above, in the words of the painter. It belongs to what gives light.
 export const through = (h) => `
   #if NUM_DIR_LIGHTS > 0
@@ -35,16 +37,17 @@ export function jar(paint) {
   return g;
 }
 const pane = () => dye("jarglass", { transparent: true, depthWrite: false, paint: `gloss = .05; diffuseColor = vec4(${lin(0xfff2dc)}, .05);`, light: "float f = sheen(normal, eye, .05); vec3 m = mirror(normal, eye, 0.) * f; totalEmissiveRadiance += m * 1.4; diffuseColor.a = min(.9, .05 + .5 * pow(1. - max(0., dot(normal, eye)), 3.) + (m.r + m.g) * .8);" });
-// Its head at the origin, the stick goes up from there. Six rings with the honey between them, and more of it all around.
-export const DIPPER = { r: 0.0155, low: -0.021, long: 0.2 };
+// Its head at the origin, the stick goes up from there. Six rings with the honey between them, more of it all around, and at its lowest point a drop from which the thread runs: low.
+export const DIPPER = { r: 0.0155, low: -0.0275, long: 0.27 };
 export function dipper(paint) {
   const g = new T.Group(), rows = [[0, -0.019]]; for (let i = 0; i < 6; i++) { const y = -0.0175 + i * 0.0066, r = 0.0125 * sqrt(1 - ((i - 2.4) / 4.2) ** 2) + 0.002; rows.push([r * 0.86, y], [r, y + 0.0009], [r, y + 0.0031], [r * 0.86, y + 0.0039], [0.0068, y + 0.0043], [0.0068, y + 0.0062]); } rows.push([0.005, 0.024]);
   const stick = mesh((b) => { b.lathe("plain", 0xc08a4e, rows, 0, 0, 0, 22).rod("grain", 0xcf9a5e, 0, 0.022, 0, 0, DIPPER.long, 0, 0.0046, 12, 0.0052).ball("grain", 0xb98048, 0, DIPPER.long, 0, 0.0078, 0.0078, 0.0078, 12, 7); });
-  // Honey in all its grooves, a drop at its end.
-  const skin = [[0, -0.0275], [0.0028, -0.0262], [0.0062, -0.0228]]; for (let i = 0; i <= 15; i++) { const y = -0.0195 + i * 0.00275, r = 0.0125 * sqrt(max(0.05, 1 - ((y / 0.0066 + 0.25) / 4.2) ** 2)) + 0.0041 + 0.0005 * sin(y * 950); skin.push([r, y]); } skin.push([0.0098, 0.0252], [0.0062, 0.0272], [0.0048, 0.0295]);
-  const coat = new T.Mesh(new T.LatheGeometry(skin.map(([r, y]) => new T.Vector2(r, y)), 28), paint);
-  g.add(stick, coat); g.visible = false;
-  return { g, coat, r: DIPPER.r, lean(a) { stick.rotation.z = -a; }, at: (d, to = V()) => to.set(0, d, 0).applyQuaternion(stick.quaternion), way: (to = V()) => to.set(0, 1, 0).applyQuaternion(stick.quaternion) };
+  const turned = (list, n) => { const m = new T.Mesh(new T.LatheGeometry(list.map(([r, y]) => new T.Vector2(r, y)), n), paint); m.castShadow = true; return m; }, skin = [[0, -0.0232], [0.0052, -0.0224], [0.0096, -0.0202]];
+  for (let i = 0; i <= 15; i++) { const y = -0.0175 + i * 0.0027; skin.push([0.0125 * sqrt(max(0.05, 1 - ((y / 0.0066 + 0.25) / 4.2) ** 2)) + 0.0036 + 0.0006 * sin(y * 950), y]); } skin.push([0.0084, 0.0262], [0.0058, 0.0282], [0.0044, 0.0296]);
+  const coat = turned(skin, 28), drop = turned([[0, -0.0275], [0.0017, -0.0268], [0.0031, -0.0245], [0.0042, -0.021], [0.0056, -0.0165], [0.0088, -0.0115], [0.0108, -0.006], [0, 0]], 18);
+  stick.add(coat); g.add(stick, drop); g.visible = false;
+  // left: how much of it still hangs there.
+  return { g, r: DIPPER.r, left(u) { coat.scale.set(0.8 + 0.2 * u, 1, 0.8 + 0.2 * u); drop.scale.set(0.72 + 0.28 * u, 1, 0.72 + 0.28 * u); }, lean(a) { stick.rotation.z = -a; }, at: (d, to = V()) => to.set(0, d, 0).applyQuaternion(stick.quaternion), way: (to = V()) => to.set(0, 1, 0).applyQuaternion(stick.quaternion) };
 }
 
 // ---------- the thread ----------

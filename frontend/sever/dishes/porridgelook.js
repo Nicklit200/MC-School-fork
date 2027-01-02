@@ -10,7 +10,7 @@ import { MAIN, SIDE, over } from "../kitchen.js";
 import { EU, mesh } from "../layers.js";
 import { V } from "../palms.js";
 import { more } from "../sound.js";
-import { JAR, LIES, amber, dipper, gives, jar, thread, through } from "./honeylook.js";
+import { DIPPER, JAR, LAMP, LIES, amber, dipper, gives, jar, thread, through } from "./honeylook.js";
 import { CATCH, CELL, CORN, GRAIN, IN, INSIDE, M as FINE, N, SIZE, SWEET, WIDE, WIDTH, begin, carried, fill, gone, leads, on2, spiral, stir, sweetens, worth } from "./porridge.js";
 
 const P = Math.PI, { sin, cos, max, min, abs, hypot, exp, floor, sqrt } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), M = 0.001, UP = V(0, 1, 0), rnd = (a, b) => a + Math.random() * (b - a), wob = (v) => (rand() - 0.5) * v;
@@ -36,6 +36,7 @@ const corn = () => dye("mash", {
     float e = .0032, R = length(vG) / wide, h = tall(vG); vec4 A = lies(vG), D = went(vG); vec2 q = clamp((h - vec2(tall(vG + vec2(e, 0.)), tall(vG + vec2(0., e)))) / e, -1.9, 1.9), ga = (vG + D.xy) / .17, gb = (vG + D.zw) / .17;
     // It is carried along, and would be drawn out for ever: so it is painted twice, each of them begins anew while the other one is seen.
     vec4 G = mix(texture2D(hills, gb * .8), texture2D(hills, ga * .8), turns), H = mix(texture2D(hills, gb * 2.3 + .3), texture2D(hills, ga * 2.3 + .3), turns), K = mix(texture2D(hills, gb * 5.6 + .6), texture2D(hills, ga * 5.6 + .6), turns);
+    float drawnOut = length(fwidth(ga * turns + gb * (1. - turns))) / max(1e-6, length(fwidth(vG / .17))), whole = smoothstep(2.6, 1.2, drawnOut); K = mix(vec4(.5), K, whole);
     float there = max(0., A.r), cloud = 1. - exp(-there * (.25 + 1.5 * G.r + .9 * H.r) * 1.25); body = mix(cloud, 1., smoothstep(.26, .46, thick));
     vec3 c = mash(G, H, K, thick); c *= mix(.9 + .22 * H.g, 1., thick);
     // Single grains, as long as it is thin.
@@ -45,20 +46,22 @@ const corn = () => dye("mash", {
     float bare = smoothstep(-.006, -.017, A.a * .001) * smoothstep(.15, .6, A.b); c = mix(c, mix(${lin(0x6d3a14)}, ${lin(0x2a140a)}, H.r), bare);
     // ---------- what swells ----------
     float skin = 0., hole = 0.; for (int i = 0; i < ${DOMES}; i++) { vec4 o = domes[i]; if (o.z > 0.) { float l = length(vG - o.xy) / o.z, v = o.w - 2.; if (l < 1.3) { if (o.w < 1.5) skin = max(skin, smoothstep(1., .35, l) * o.w); else if (o.w < 3.5) hole = max(hole, smoothstep(.66 * (1. - v * v), .4 * (1. - v * v), l) * (1. - v)); } } }
-    c = mix(c, c * vec3(1.1, 1.06, .9) + .03, skin * .6); c = mix(c, ${lin(0x8a4d0c)}, hole * .85);
+    c = mix(c, mix(c, ${lin(0xffd257)}, .55) * 1.12, skin * .8); c = mix(c, ${lin(0x8a4d0c)}, hole * .85);
     // Deep in its road it is darker, and where it leans against the wall there is a skin.
     c *= clamp(1. + h * 20., .5, 1.1); c = mix(c, c * vec3(.94, .8, .56), smoothstep(.955, .995, R) * .7 * smoothstep(.3, .6, thick));
     // ---------- as long as it is water ----------
     // Bubbles come up in the middle and burst, and round his spoon it makes rings.
     vec4 b = beads(vG + .01, .026, hot * smoothstep(1., .2, R) * (1. - smoothstep(.35, .6, thick)), 2.3), b2 = beads(vG + .04, .0125, hot * 1.15 * smoothstep(1.05, .3, R) * (1. - smoothstep(.45, .8, thick)), 3.1); vec2 dome = b.xy * b.w * smoothstep(0., .9, length(b.xy)) + b2.xy * b2.w * .8;
+    // And when it is thick: little holes that open and close again, all over it but where his spoon is.
+    vec4 o3 = beads(vG * .97 + .021, .031, min(1., hot * 2.) * .5 * smoothstep(.3, .5, thick) * smoothstep(.03, .08, length(vG - stir.xy)) * smoothstep(.99, .85, R) * (1. - skin), .62); float pl = length(o3.xy), pit = o3.w * smoothstep(.66, .34, pl); dome += o3.xy * o3.w * mix(-1.1, .75, smoothstep(.45, .7, pl)); c = mix(c, c * vec3(.66, .5, .3), pit);
     float calm = smoothstep(.55, .12, thick); vec2 ring = vG - stir.xy; float far = length(ring); q += normalize(ring + 1e-5) * sin(far * 410. - t * 21.) * exp(-far * 25.) * stir.z * .22 * calm; vec2 s = ripple(vG) * .03 * calm;
     c = mix(c, c * 1.2 + .02, max(b.w, b2.w) * .5);
     // Its grain: coarse and wet.
-    vec2 k2 = mix(texture2D(slopes, gb * 2.6), texture2D(slopes, ga * 2.6), turns).rg - .5, k3 = mix(texture2D(slopes, gb * 6.1), texture2D(slopes, ga * 6.1), turns).rg - .5; float drawnOut = length(fwidth(ga * turns + gb * (1. - turns))) / max(1e-6, length(fwidth(vG / .17))), firm = smoothstep(.3, .85, thick) * (1. - .75 * skin) * smoothstep(3., 1.3, drawnOut);
+    vec2 k2 = mix(texture2D(slopes, gb * 2.6), texture2D(slopes, ga * 2.6), turns).rg - .5, k3 = mix(texture2D(slopes, gb * 6.1), texture2D(slopes, ga * 6.1), turns).rg - .5; float firm = smoothstep(.3, .85, thick) * (1. - .8 * skin) * whole;
     lie = vec3(-q.x + s.x - dome.x * .7 + (k2.x * .42 + k3.x * .5) * firm, 0., -q.y + s.y - dome.y * .7 + (k2.y * .42 + k3.y * .5) * firm);
-    gloss = mix(mix(.08, .2, body), .36 + .16 * K.r, firm); gloss = mix(gloss, .14, skin * .7); gloss = mix(gloss, .7, crumb * .7); shine = mix(1., .62, firm) * (1. - .8 * hole);
+    gloss = mix(mix(.08, .2, body), .36 + .16 * K.r, firm); gloss = mix(gloss, .1, skin * .85); gloss = mix(gloss, .7, crumb * .7); shine = mix(mix(1., .62, firm), 1.5, skin) * (1. - .8 * hole);
     vec3 water = mix(${lin(0xa9966a)}, ${lin(0xd9c592)}, .5 + .5 * G.r); c = mix(water, c, smoothstep(.02, .5, body)); diffuseColor = vec4(c, mix(.2, 1., smoothstep(.0, .72, body)) * smoothstep(1., .996, R));`,
-  light: "vec3 m = mirror(normal, eye, mix(.1, .42, smoothstep(.2, .8, thick))) * sheen(normal, eye, .06) * shine; totalEmissiveRadiance += m + diffuseColor.rgb * .12 * body; diffuseColor.a = max(diffuseColor.a, min(1., (m.r + m.g) * .6) * step(R, .99));",
+  light: "vec3 m = mirror(normal, eye, mix(.1, .42, smoothstep(.2, .8, thick))) * sheen(normal, eye, .06) * shine; totalEmissiveRadiance += m + diffuseColor.rgb * vec3(.24, .17, .07) * body; diffuseColor.a = max(diffuseColor.a, min(1., (m.r + m.g) * .6) * step(R, .99));",
 });
 // A pot of copper, hammered by hand: what the brush of the house has drawn, seen as metal.
 const copper = () => dye("copper", {
@@ -78,17 +81,17 @@ const lump = () => dye("mashlump", {
 // wide the pool around it is.
 const BOWLNET = `uniform sampler2D sheet; ${SPLINE} vec4 lies(vec2 p) { return spline(sheet, p / ${(WIDTH * M).toFixed(5)} + .5, ${FINE}.); }`;
 const served = () => dye("mashbowl", {
-  uni: { sheet: null, melt: new T.Vector3(), dirt: 0, wide: BOWL.wide }, vertex: "varying vec2 vG; " + BOWLNET, place: "vG = position.xz; transformed.y += lies(position.xz).a * .001;", head: "uniform vec3 melt; uniform float dirt, wide; varying vec2 vG; float wet = 0., deep = 0.; " + BOWLNET + GRITS + LIES,
+  uni: { sheet: null, melt: new T.Vector3(), dirt: 0, wide: BOWL.wide }, vertex: "varying vec2 vG; " + BOWLNET, place: "vG = position.xz; transformed.y += lies(position.xz).a * .001;", head: "uniform vec3 melt; uniform float dirt, wide; varying vec2 vG; float wet = 0., deep = 0.; " + BOWLNET + GRITS + LIES + LAMP,
   paint: `
-    float e = .0022, R = length(vG) / wide; vec4 A = lies(vG), X = lies(vG + vec2(e, 0.)), Z = lies(vG + vec2(0., e)); vec2 q = clamp(vec2(A.a - X.a, A.a - Z.a) / (e * 1000.), -1.6, 1.6), g = vG / .17; vec4 G = texture2D(hills, g * .8 + .2), H = texture2D(hills, g * 2.3 + .5), K = texture2D(hills, g * 5.6 + .1);
+    float e = .003, R = length(vG) / wide; vec4 A = lies(vG), X = lies(vG + vec2(e, 0.)), Z = lies(vG + vec2(0., e)); vec2 q = clamp(vec2(A.a - X.a, A.a - Z.a) / (e * 1000.) + vec2(A.r - X.r, A.r - Z.r) / (e * 1000.) * 1.9 * exp(-A.r * .7), -1.7, 1.7), g = vG / .17; vec4 G = texture2D(hills, g * .8 + .2), H = texture2D(hills, g * 2.3 + .5), K = texture2D(hills, g * 5.6 + .1);
     vec3 c = mash(G, H, K, 1.); c = mix(c, c * ${lin(0xd89a58)}, smoothstep(.02, .7, dirt) * .7); float crumb = smoothstep(.64 - .3 * dirt, .74 - .28 * dirt, H.g * .55 + K.g * .45) * smoothstep(.0, .14, dirt); c = mix(c, ${lin(0x33190c)}, crumb * .9);
     // In the folds it is darker. Around the honey it has soaked in, around the butter it swims.
     c *= clamp(.8 + .055 * A.g, .62, 1.08); c = mix(c, c * vec3(1., .78, .42), smoothstep(.0, .8, A.b) * .75); float pool = smoothstep(melt.z * 1.06, melt.z * .86, length(vG - melt.xy) + (G.r - .5) * .008) * step(.001, melt.z); c = mix(c, c * vec3(1.02, .86, .44) + ${lin(0xffc23c)} * .14, pool * .9);
     float h = max(0., A.r - .05), on = smoothstep(.1, .42, h); c = honeyed(c, h); deep = h; wet = max(on, pool * .8);
     vec2 a = texture2D(slopes, g * 2.6 + .2).rg - .5, b = texture2D(slopes, g * 6.1 + .4).rg - .5; lie = vec3(-q.x, 0., -q.y) + vec3(a.x * .42 + b.x * .5, 0., a.y * .42 + b.y * .5) * (1. - wet * .93); gloss = mix(.38 + .16 * K.r, .06, wet); c *= mix(1., .9, smoothstep(.93, 1., R)); diffuseColor = vec4(c, 1.);`,
-  light: "vec3 m = mirror(normal, eye, mix(.42, .02, wet)) * sheen(normal, eye, mix(.045, .07, wet)) * mix(.6, 1.35, wet); totalEmissiveRadiance += m + diffuseColor.rgb * .11;" + through("deep"),
+  light: "vec3 m = mirror(normal, eye, mix(.42, .02, wet)) * sheen(normal, eye, mix(.045, .07, wet)) * mix(.6, 1.35, wet) + lamp(normal, eye) * wet; totalEmissiveRadiance += m + diffuseColor.rgb * vec3(.2, .14, .07);" + through("deep"),
 });
-const butterfat = () => dye("butter", { uni: { warm: 0 }, head: "uniform float warm;", paint: `float side = 1. - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.); vec3 c = mix(${lin(0xfff0ae)}, ${lin(0xf7cf56)}, side * .7); gloss = mix(.36, .1, warm); diffuseColor = vec4(c, 1.);`, light: "totalEmissiveRadiance += mirror(normal, eye, mix(.4, .1, warm)) * sheen(normal, eye, .05) + diffuseColor.rgb * .13;" });
+const butterfat = () => dye("butter", { uni: { warm: 0 }, head: "uniform float warm;", paint: `float side = 1. - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.); vec3 c = mix(${lin(0xffe488)}, ${lin(0xf2b52c)}, side * .8); gloss = mix(.3, .08, warm); diffuseColor = vec4(c, 1.);`, light: "totalEmissiveRadiance += mirror(normal, eye, mix(.4, .1, warm)) * sheen(normal, eye, .05) + diffuseColor.rgb * .13;" });
 const fruit = () => dye("raspberry", { vertex: "varying vec3 vL;", place: "vL = position;", head: "varying vec3 vL;", paint: `float side = 1. - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.), deep = smoothstep(.62, 1.02, length(vL * vec3(1., .9, 1.))); vec3 c = mix(${lin(0x5c0714)}, ${lin(0xd3203a)}, deep); c = mix(c, ${lin(0xf0708a)}, side * side * .5 * deep); gloss = .22; diffuseColor = vec4(c, 1.);`, light: "totalEmissiveRadiance += mirror(normal, eye, .12) * sheen(normal, eye, .05) * 1.1 + diffuseColor.rgb * .1;" });
 const green = () => dye("mint", { side: T.DoubleSide, vertex: "varying vec3 vL;", place: "vL = position;", head: "varying vec3 vL;", paint: `float vein = smoothstep(.07, .0, abs(vL.z)) + .6 * smoothstep(.09, .0, abs(fract(vL.x * 5. - abs(vL.z) * 3.) - .5) * .5); vec3 c = mix(${lin(0x3f8a2e)}, ${lin(0x8cc653)}, clamp(vein, 0., 1.) * .6 + .3 * texture2D(hills, vL.xz * .6).r); gloss = .4; diffuseColor = vec4(c, 1.);`, light: "totalEmissiveRadiance += mirror(normal, eye, .4) * sheen(normal, eye, .05) + diffuseColor.rgb * .09;" });
 
@@ -155,7 +158,7 @@ export function cook(K, o) {
     const was = phase; phase += dt * clamp(runs / 60, 0, 0.75); drifts.forEach((d, i) => { if (floor(phase + i * 0.5) > floor(was + i * 0.5)) { d.x.fill(0); d.z.fill(0); } else if (runs > 0.5) { carried(q, dt, d.x, spare); carried(q, dt, d.z, spare); for (const n of IN) { d.x[n] -= q.u[n] * dt; d.z[n] -= q.v[n] * dt; } } });
     uni.turns.value = 1 - abs(2 * (((phase % 1) + 1) % 1) - 1);
     const [a, b] = drifts, put = (n, m) => { map.put(n, q.c[m], q.f[m], q.b[m], q.h[m]); way.put(n, a.x[m], a.z[m], b.x[m], b.z[m]); }; for (const n of IN) put(n, n); for (let i = 0; i < NEXT.length; i += 2) put(NEXT[i], NEXT[i + 1]); map.done(); way.done();
-    uni.domes.value.forEach((v, i) => { const e = q.domes[i]; if (!e) return void v.set(0, 0, 0, 0); v.set(e.x * M, e.z * M, e.r * M, e.hit ? 4 + clamp((e.gone || 0) / 0.26) : e.u > 1 ? 2 + clamp((e.gone || 0) / 0.62) : e.u); });
+    uni.domes.value.forEach((v, i) => { const e = q.domes[i]; if (!e) return void v.set(0, 0, 0, 0); const from = e.hit ? 1 - Math.cbrt(ease(e.w)) : 0; v.set(e.x * M, e.z * M, e.r * M, e.hit ? 4 + from + (1 - from) * clamp((e.gone || 0) / 0.26) : e.u > 1 ? 2 + clamp((e.gone || 0) / 0.66) : clamp(e.u + 0.05 * hard(e.u) * sin(q.t * 43 + e.seed * 9), 0, 1)); });
   }
   // The spoon stands in it up to where its stick begins. heavy: his hand gives way a little.
   const wield = (stiff = 40) => K.wield(spoon, point(q.spoon.x, q.spoon.z, -0.026 + L.lift, at), { pot: { at: g.position }, yaw: L.yaw, lean: L.lean, tip: 0, stiff, held: 0.215 });
@@ -198,7 +201,7 @@ export function cook(K, o) {
       // A little over his thumb, so that he sees it. Past the wall it only scrapes along there.
       if (thumb.down && t > (o.talk ? 0.35 : 0.1)) spot = local(k.ray(thumb.x, thumb.y - 30, point(0, 0), UP));
       for (const e of stir(q, dt, spot)) {
-        if (e === "all") { k.later(0.02, () => (L.holds = 0.2)); k.play("cook-clay", 0.4); if (o.talk) k.line("Густеет! Мешайте до самого дна"); }
+        if (e === "all") { k.later(0.02, () => (L.holds = 0.2)); k.play("cook-clay", 0.4); if (o.talk) k.line("Густеет! Мешайте, а то пригорит"); }
         else if (e === "swells") { k.play("cook-blub", 0.5, 1); if (o.talk && !told) { told = 1; k.line("Где пыхтит, там и мешайте"); } }
         else if (e === "sighs") { k.play("porridge-sigh", 0.9); k.buzz(7); const p = point(q.spoon.x, q.spoon.z, 0.01); for (let i = 0; i < 3; i++) K.steam.add(V().copy(p).add(V(rnd(-0.02, 0.02), 0, rnd(-0.02, 0.02))), rnd(0.05, 0.09), rnd(0.35, 0.6), 0, rnd(1, 1.5)); }
         else if (e === "bursts") { const b = q.burst, p = point(b.x, b.z, 0.014); k.play("porridge-puff", 1); k.jolt(0.1, UP); k.buzz(10); K.spit(p, 11, 1.15, [1, 0.74, 0.2]); for (let i = 0; i < 5; i++) K.steam.add(V().copy(p).add(V(rnd(-0.015, 0.015), 0, rnd(-0.015, 0.015))), rnd(0.06, 0.11), rnd(0.5, 0.8), clamp(0.3 + q.burnt * 2), rnd(1.2, 1.8)); }
@@ -231,22 +234,22 @@ export function cook(K, o) {
   }
   // ---------- two ladles into the bowl ----------
   function* heaps() {
-    const in2 = (x, z, y) => point(x, z, y), out = K.at(0.13, TOP + 0.2, 0.42), goal = V().copy(serving.position).addScaledVector(UP, BOWL.high + 0.07), spots = [[46, 34], [-30, 52]], hold = { pot: { at: g.position }, yaw: -0.62, lean: 1.0, stiff: 44 }; let from = out;
-    k.line(null);
-    for (const [i, [x, z]] of spots.entries()) {
-      const low = in2(x, z, -0.022), high = in2(x, z, 0.075), lay2 = V().copy(goal).addScaledVector(K.F.u, i ? -0.016 : 0.014).addScaledVector(K.F.h, i ? 0.012 : -0.01), p = V(), p0 = V().copy(from); let heard = false;
+    const goal = V().copy(serving.position).addScaledVector(UP, BOWL.high + 0.07), hold = { pot: { at: g.position }, yaw: -0.62, lean: 1.0, stiff: 48 }, p = V(), from = K.at(0.2, TOP + 0.13, 0.58), away = K.at(0.52, TOP + 0.26, 0.34);
+    for (const [i, [x, z]] of [[46, 34], [-30, 52]].entries()) {
+      const low = point(x, z, -0.022), high = point(x, z, 0.075), lay2 = V().copy(goal).addScaledVector(K.F.u, i ? -0.016 : 0.014).addScaledVector(K.F.h, i ? 0.012 : -0.01), b = V().copy(serving.position).addScaledVector(UP, BOWL.bed + 0.02 + 0.022 * i).addScaledVector(K.F.u, i ? -0.014 : 0.012), a = V(); let heard = false;
       if (i) k.stand(HONEY.p, HONEY.at, 3);
-      yield* over(0.3, (u) => { const w = ease(u); p.lerpVectors(p0, low, w).addScaledVector(UP, 0.1 * sin(w * P)); K.wield(scoop, p, { ...hold, pot: u > 0.5 ? hold.pot : null }); if (u > 0.85 && !heard) { heard = true; k.play("cook-plop", 0.6, 1); dents(x, z); } stir(q, k.dt, null); });
+      yield* over(0.22, (u) => { const w = ease(u); p.lerpVectors(from, low, w).addScaledVector(UP, 0.1 * sin(w * P)); K.wield(scoop, p, { ...hold, pot: u > 0.5 ? hold.pot : null }); if (u > 0.85 && !heard) { heard = true; k.play("cook-plop", 0.6, 1); dents(x, z); } stir(q, k.dt, null); });
       load.visible = true;
-      yield* over(0.16, (u) => { p.lerpVectors(low, high, ease(u)); K.wield(scoop, p, hold); hangs(1); stir(q, k.dt, null); });
-      yield* over(0.26, (u) => { const w = ease(u); p.lerpVectors(high, lay2, w).addScaledVector(UP, 0.03 * sin(w * P)); K.wield(scoop, p, { ...hold, pot: null }); hangs(1); });
+      yield* over(0.11, (u) => { p.lerpVectors(low, high, ease(u)); K.wield(scoop, p, hold); hangs(1); stir(q, k.dt, null); });
+      yield* over(0.2, (u) => { const w = ease(u); p.lerpVectors(high, lay2, w).addScaledVector(UP, 0.03 * sin(w * P)); K.wield(scoop, p, { ...hold, pot: null }); hangs(1); });
       // It hangs, lets go, and lies there.
-      const drop = V(), a = V(), b = V().copy(serving.position).addScaledVector(UP, BOWL.bed + 0.02 + 0.022 * i).addScaledVector(K.F.u, i ? -0.014 : 0.012);
-      yield* over(0.13, (u) => { K.wield(scoop, p, { ...hold, pot: null, tip: 1.35 * ease(u) }); hangs(1); a.copy(load.position); });
-      yield* over(0.1, (u) => { K.wield(scoop, p, { ...hold, pot: null, tip: 1.35 }); drop.lerpVectors(a, b, hard(u)); load.position.copy(drop); load.scale.set(0.039, 0.036 + 0.012 * u, 0.039); });
-      k.play("porridge-falls", 1); k.jolt(0.18, UP); k.buzz(9); from = V().copy(p);
-      yield* over(0.17, (u) => { const w = 1 - (1 - u) ** 2; filled.visible = true; load.scale.set(0.039 + 0.03 * w, 0.036 - 0.026 * w, 0.039 + 0.03 * w); load.position.copy(b).addScaledVector(UP, -0.006 * w); level(0.12 * (1 - i) * (1 - w) + (i + w) / 2); K.wield(scoop, p.lerpVectors(from, i ? K.at(0.5, TOP + 0.24, 0.36) : from, ease(u)), { ...hold, pot: null, tip: 1.35 * (1 - w) }); });
-      load.visible = false; for (let j = 0; j < 4; j++) K.steam.add(V().copy(b).add(V(rnd(-0.05, 0.05), 0.03, rnd(-0.05, 0.05))), rnd(0.08, 0.13), rnd(0.3, 0.55), 0, rnd(0.8, 1.2)); from = V().copy(p);
+      yield* over(0.1, (u) => { K.wield(scoop, p, { ...hold, pot: null, tip: 1.35 * ease(u) }); hangs(1); a.copy(load.position); });
+      yield* over(0.09, (u) => { K.wield(scoop, p, { ...hold, pot: null, tip: 1.35 }); load.position.lerpVectors(a, b, hard(u)); load.scale.set(0.039, 0.036 + 0.012 * u, 0.039); });
+      k.play("porridge-falls", 1); k.jolt(0.18, UP); k.buzz(9); filled.visible = true; a.copy(p);
+      for (let j = 0; j < 4; j++) K.steam.add(V().copy(b).add(V(rnd(-0.05, 0.05), 0.03, rnd(-0.05, 0.05))), rnd(0.08, 0.13), rnd(0.3, 0.55), 0, rnd(0.8, 1.2));
+      // It spreads while he is on his way again already.
+      yield* over(0.17, (u) => { const w = 1 - (1 - u) ** 2; load.scale.set(0.039 + 0.03 * w, 0.036 - 0.026 * w, 0.039 + 0.03 * w); load.position.copy(b).addScaledVector(UP, -0.006 * w); level(0.12 * (1 - i) * (1 - w) + (i + w) / 2); K.wield(scoop, p.lerpVectors(a, i ? away : lay2, ease(u)), { ...hold, pot: null, tip: 1.35 * (1 - w) }); });
+      load.visible = false; from.copy(p);
     }
     scoop.g.visible = false; k.rest(8);
   }
@@ -262,7 +265,7 @@ export function cook(K, o) {
   const HONEY = K.look(0.27, 0.11, [-0.005, 0.37, 0.255], [0.006, 0.075, -0.006]), high2 = 0.118;
   const on3 = (x, z, y = 0, v = V()) => v.set(x * M, BOWL.deep + y, z * M).applyQuaternion(K.F.q).add(serving.position), local2 = (p) => { at.copy(p).sub(serving.position); return [at.dot(K.F.u) * 1000, at.dot(K.F.h) * 1000]; };
   const low2 = (x, z) => { at.set(x, 0, z).sub(serving.position); const u = at.dot(K.F.u) * 1000, v = at.dot(K.F.h) * 1000, r = hypot(u, v); if (r > SWEET + 16) return K.F.base + TOP + 0.002; if (r > SWEET + 2) return serving.position.y + BOWL.high; const n = clamp(floor((v + WIDTH / 2) / GRAIN), 0, FINE - 1) * FINE + clamp(floor((u + WIDTH / 2) / GRAIN), 0, FINE - 1); return serving.position.y + BOWL.deep + (relief[n] + (q.honey?.a[n] || 0)) * M; };
-  const dips = (p, tip = 0, stiff = 40) => { K.wield({ g: dip.g, r: dip.r, stick: dip.g, lean: dip.lean, at: dip.at, way: dip.way }, p, { yaw: -0.66, lean: 0.72 + tip, stiff, held: 0.14 }); };
+  const dips = (p, tip = 0, stiff = 40) => { K.wield({ g: dip.g, r: dip.r, stick: dip.g, lean: dip.lean, at: dip.at, way: dip.way }, p, { yaw: -0.6, lean: 0.74 + tip, stiff, held: 0.212 }); };
   function* honeys() {
     const { thumb } = k, p = V(), goal = V(), from = pot2.position.clone().addScaledVector(UP, JAR.high + 0.012), up = on3(70, -40, high2), tip = V(); let t = 0, held = false, flows = 0, drops = 0, wait = 0, aim = null;
     fill(q); k.stand(HONEY.p, HONEY.at, 4.5); k.play("honey-out", 0.9); dip.g.visible = true;
@@ -273,8 +276,8 @@ export function cook(K, o) {
       const dt = yield; t += dt;
       // It runs where his thumb is, a little over it, so he sees what he draws; the dipper hangs above that place.
       if (thumb.down) { const [x, z] = local2(k.ray(thumb.x, thumb.y - 32, on3(0, 0), UP)), r = hypot(x, z), rim = SWEET + 34, s = r > rim ? rim / r : 1; aim = [x * s, z * s]; held = true; wait = 0; } else if (held) { held = false; drops = 1; } else wait += dt;
-      if (aim) on3(aim[0], aim[1], high2, goal); else goal.copy(up); p.lerp(goal, 1 - exp(-dt * (held ? 17 : 6))); flows += ((held && q.honey.left > 0 ? 1 : 0) - flows) * (1 - exp(-dt * 16)); dips(p, 0.34 * flows); dip.coat.scale.set(0.8 + 0.2 * sqrt(q.honey.left), 1, 0.8 + 0.2 * sqrt(q.honey.left));
-      tip.copy(p).addScaledVector(UP, -0.024); const down = line.runs(dt, tip, flows > 0.35, low2), spot = down ? local2(down) : null;
+      if (aim) on3(aim[0], aim[1], high2, goal); else goal.copy(up); p.lerp(goal, 1 - exp(-dt * (held ? 17 : 6))); flows += ((held && q.honey.left > 0 ? 1 : 0) - flows) * (1 - exp(-dt * 16)); dips(p, 0.3 * flows); dip.left(sqrt(q.honey.left));
+      tip.copy(p).addScaledVector(UP, DIPPER.low + 0.001); const down = line.runs(dt, tip, flows > 0.35, low2), spot = down ? local2(down) : null;
       const left = sweetens(q, dt, spot); spreads(dt); if (held && left > 0) voice("honey", 0.8, 0.3 + 0.4 * left, 1);
       if (drops && !flows) { drops = 0; }
       const u = 1 - left, [nx, nz] = spiral(clamp(u + 0.05)), px = (x, z) => { const [a, b] = k.pixels(on3(x, z)); return [clamp(a, 40, k.W - 60), clamp(b + 32, 50, k.H - 20)]; }; k.want = { how: "swipe", kind: "honey", sec: 3.4, quiet: !o.talk, path: Array.from({ length: 31 }, (_, i) => px(...spiral(i / 30))), next: px(nx * 1.12, nz * 1.12) };

@@ -18,10 +18,11 @@ export { IN, INSIDE };
 // ---------- the numbers ----------
 // falls: so many seconds until all of the corn is in, as long as he stirs. boils: and so many more until it is thick. spot: there it falls in.
 export const CORN = { falls: 2.9, boils: 6.6, spot: [-52, -44] };
-// calm: so long it lies quiet where no spoon comes by, swells: so long a bubble swells there, in which he can still drive through it, most: so many of them at once. from: as thick as this it has to be.
-export const CATCH = { calm: 1.75, swells: 1.3, most: 4, from: 0.3, reach: 33 };
+// calm: so long it lies quiet where no spoon comes by, swells: so long a bubble swells there, in which he can still drive through it, most: so many of them at once, wide: how large they are. from: as thick
+// as this it has to be. scorch: so much of the bottom has caught under one that has burst.
+export const CATCH = { calm: 1.65, swells: 1.45, most: 4, wide: [23, 32], from: 0.22, reach: 33, scorch: 0.046 };
 // So much of the bottom may have caught, so much may have gone over the rim, and so much of it may stay without honey: nothing at all, and a small mistake.
-export const BURNT = [0.06, 0.24], SLOPPED = [0.1, 0.5], BARE = [0.46, 0.7];
+export const BURNT = [0.06, 0.24], SLOPPED = [0.12, 0.6], BARE = [0.46, 0.7];
 
 // soft: his first one ever. brief: this part of the time it takes a trained hand.
 export function begin({ soft = false, brief = 1, dice = Math.random } = {}) {
@@ -95,7 +96,7 @@ function stands(q, dt, on) {
   }
   // All of it together is as much as before.
   for (const n of IN) mean += h[n]; mean /= IN.length; q.wave = 0; for (const n of IN) { h[n] -= mean; if (R[n] > WIDE - 11) q.wave = max(q.wave, h[n]); }
-  if (lost > 0) { q.slopped += lost * 0.0022 * (q.soft ? 0.6 : 1); q.slops = (q.slops || 0) - dt; if (q.slops <= 0) { q.slops = 0.22; on.push("slops"); } } else q.slops = 0;
+  if (lost > 0) { q.slopped += min(lost * 0.0022, dt * 0.36) * (q.soft ? 0.6 : 1); q.slops = (q.slops || 0) - dt; if (q.slops <= 0) { q.slops = 0.22; on.push("slops"); } } else q.slops = 0;
 }
 
 // ---------- one picture ----------
@@ -128,15 +129,15 @@ export function stir(q, dt, to = null) {
   // ---------- what swells there ----------
   if (!q.ready && hot > 0 && (q.next -= dt) <= 0) {
     q.next = 0.14; let best = -1, top = CATCH.calm * (q.soft ? 1.25 : 1);
-    if (q.domes.length < CATCH.most) for (let i = 0; i < 70; i++) { const n = IN[floor(q.dice() * IN.length)]; if (R[n] < 112 && q.s[n] > top && hypot(X[n] - s.x, Z[n] - s.z) > 46 && q.domes.every((o) => hypot(o.x - X[n], o.z - Z[n]) > 52)) { top = q.s[n]; best = n; } }
-    if (best >= 0) { q.domes.push({ x: X[best], z: Z[best], r: 15 + 8 * q.dice(), u: 0, age: 0, seed: q.dice() }); on.push("swells"); }
+    if (q.domes.length < CATCH.most) for (let i = 0; i < 70; i++) { const n = IN[floor(q.dice() * IN.length)]; if (R[n] < 106 && q.s[n] > top && hypot(X[n] - s.x, Z[n] - s.z) > 52 && q.domes.every((o) => hypot(o.x - X[n], o.z - Z[n]) > 64)) { top = q.s[n]; best = n; } }
+    if (best >= 0) { q.domes.push({ x: X[best], z: Z[best], r: mix(...CATCH.wide, q.dice()), u: 0, age: 0, seed: q.dice() }); on.push("swells"); }
   }
   for (const o of q.domes) {
     o.age += dt; if (o.u > 1) { o.gone = (o.gone || 0) + dt; continue; }
     const was = o.u; o.u += dt / (CATCH.swells * (q.soft ? 1.3 : 1));
     // He drives through it, and it sinks with a sigh.
-    if (s.in && s.fast > 60 && hypot(o.x - s.x, o.z - s.z) < o.r * (0.5 + 0.5 * o.u) + 17) { o.u = 2; o.hit = true; on.push("sighs"); for (const n of IN) if (hypot(X[n] - o.x, Z[n] - o.z) < 40) q.s[n] *= 0.15; continue; }
-    if (was <= 1 && o.u > 1) { o.u = 2; on.push("bursts"); q.burst = o; const r = o.r + 11; q.burnt += (r / WIDE) ** 2; for (const n of IN) { const l = hypot(X[n] - o.x, Z[n] - o.z); if (l < r) b[n] = min(1, b[n] + 0.9 * (1 - (l / r) ** 2)); if (l < 44) q.s[n] *= 0.35; } }
+    if (s.in && s.fast > 60 && hypot(o.x - s.x, o.z - s.z) < o.r * (0.45 + 0.45 * o.u) + 14) { o.w = o.u; o.u = 2; o.hit = true; on.push("sighs"); for (const n of IN) if (hypot(X[n] - o.x, Z[n] - o.z) < 44) q.s[n] *= 0.15; continue; }
+    if (was <= 1 && o.u > 1) { o.u = 2; on.push("bursts"); q.burst = o; const r = o.r * 0.8 + 8; q.burnt += CATCH.scorch; for (const n of IN) { const l = hypot(X[n] - o.x, Z[n] - o.z); if (l < r) b[n] = min(1, b[n] + 0.9 * (1 - (l / r) ** 2)); if (l < 48) q.s[n] *= 0.35; } }
   }
   q.domes = q.domes.filter((o) => !(o.gone > 0.7));
   if (!q.ready && q.thick >= 1) { q.ready = true; on.push("ready"); }
