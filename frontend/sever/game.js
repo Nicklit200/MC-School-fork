@@ -698,8 +698,8 @@ async function runRoad(i, road, { back = false, trial = null, tour = false, spot
   // On whatever he sits, and where that has broken down he goes on foot, also when he tries once more.
   const by = trial ? trial.by || "" : s.riding && !(s.riding === "grom" && s.grom.hp <= 0) ? s.riding : "foot", has = hands(), cure = trial ? trial.balm : remedyOf(), lent = trial?.gun ? gunFor({ k: trial.gun }) : null;
   let loads = trial ? trial.shots || 0 : 0, cures = cure?.n || 0;
-  // The gun in front, and the one he has beside it.
-  const arms = () => (trial ? [lent].filter(Boolean) : inHands(s).filter((o) => isGun(o.k) && (o.w ?? 1) > 0).map(gunFor));
+  // The gun in front, and the one he has beside it. The road asks for them in every frame.
+  const kept = new Map(), arms = () => (trial ? [lent].filter(Boolean) : inHands(s).filter((o) => isGun(o.k) && (o.w ?? 1) > 0).map((o) => { if (!kept.has(o)) kept.set(o, gunFor(o)); return kept.get(o); }));
   // Which of the lines on the map he runs along, and whether the backpack he has lost stands beside it, see fallen.js.
   const line = trial ? null : stray.lineOf(s, i, road, goal2);
   // Both pictures at once are too much for a phone: the place he leaves is put away.
