@@ -87,7 +87,7 @@ describe('Sever: the end of the story', () => {
   it('says every new line in the words of his phone: short, polite, without a dash', () => {
     const lines = [...CHAPTERS.map((c: any) => c.story), ...STEPS.flatMap((v: any) => v.tasks.map((t: any) => t.text)), ...['copper', 'copperbar', 'plate', 'bolts', 'chip', 'minigun'].map((k) => ITEMS[k].note), 'Мачту разобрали, материалы на складе.', ...E.IDS.flatMap((id: string) => E.PARTS[id].levels.flatMap((l: any) => (l.gives || []).map(([, t]: string[]) => t)))].filter(Boolean)
     for (const t of lines) { expect(t).not.toMatch(/[—–]/); expect(t).not.toMatch(/(?<![а-яё])(ты|тебя|тебе|твой|твоя|твоё|твои)(?![а-яё])/i) }
-    for (const k of ['copper', 'copperbar', 'plate', 'bolts', 'chip', 'minigun']) expect(ITEMS[k].note.length, k).toBeLessThanOrEqual(52)
+    for (const t of [...['copper', 'copperbar', 'plate', 'bolts', 'chip', 'minigun'].map((k) => ITEMS[k].note), ...CHAPTERS.filter((c: any) => ['Крепость', 'Ржавая жила'].includes(c.title)).map((c: any) => c.story)]) expect(t.length, t).toBeLessThanOrEqual(48)
     for (const t of TALKS as any[]) for (const [, x] of t.say) expect(x).not.toMatch(/[—–]/)
   })
 })
@@ -120,6 +120,10 @@ describe('Sever: games that have a siren or a radio station', () => {
       expect([stock(s), s.news?.mast, s.site]).toEqual([{}, undefined, (more as any).site])
     }
     expect([stock(again(inv.fresh())), again(inv.fresh()).news]).toEqual([stock(inv.fresh()), undefined])
+  })
+
+  it('takes the pin off what nobody can build any more, and leaves every other one', () => {
+    expect(['part:mast', 'build:siren', 'build:radio', 'part:kitchen'].map((id) => again(old({ pin: { id, so: 0 } })).pin)).toEqual([null, null, null, { id: 'part:kitchen', so: 0 }])
   })
 
   it('finds room for it on the fullest shelves, and all that lay there is still there', () => {
