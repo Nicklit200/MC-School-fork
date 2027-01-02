@@ -22,9 +22,9 @@ more(({ tone, hiss, rnd, sfx }) => ({
 // How often there is something on the air when he comes home, how long it has to be quiet for it, and the table it stands on.
 // MORE: with the set from the tower of the airfield, which hears further.
 export const OFTEN = 0.5, MORE = 0.85, HUSH = [5, 11], TABLE = { x: 9.3, z: -6.6 };
-// A post that is still held, see posts.js. SHOTS: first he hears it himself, far away: three short bursts, at these seconds. CALM: so long nobody wants
-// anything from him before that, THEN: so long after the first of them the voice comes.
-export const SHOTS = [0, 1.5, 2.7], CALM = 3, THEN = 4.6;
+// A post that is still held, see posts.js. First he hears it himself, far away: three bursts, see sentrysounds.js. CALM: so long nobody wants anything from
+// him before that, THEN: so long after the first shot the voice comes.
+export const CALM = 3, THEN = 4.6;
 // Sentences for the plates over a head: two short ones go on one, long ones one after the other.
 export const plates = (text) => { const list = []; for (const v of text.match(/[^.!?]+[.!?]+/g)?.map((q) => q.trim()) || [text]) { if (list.length && (list.at(-1) + " " + v).length <= FITS) list[list.length - 1] += " " + v; else list.push(v); } return list; };
 
@@ -43,7 +43,7 @@ export function createRadio(g) {
       if (s.wild) s.wild.air = s.trips;
       // Whoever has nothing else to go for follows it from now on.
       if (s.step >= STEPS.length - 1) s.track = "post";
-      SHOTS.forEach((t, i) => g.after(t * 1000, () => g.play("fire-far", 0.9 - i * 0.12, undefined, pan)));
+      g.play("fire-far", 0.9, undefined, pan);
       g.save();
       return true;
     }
